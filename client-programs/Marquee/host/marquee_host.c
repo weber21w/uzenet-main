@@ -185,6 +185,7 @@ static void shot_input(const struct shot *s, struct game_in *g)
     g->pl[0].y = s->y << 16;
     g->pl[0].ang = s->ang;
     g->pl[0].alive = 1;
+    g->pl[0].weapon = WPN_SHOTGUN;                   /* what everyone spawns with */
     for (int i = 0; i < 3; i++) {
         if (s->ox[i] < 0) continue;
         g->pl[1 + i].x = s->ox[i] << 16;
@@ -393,14 +394,14 @@ int main(int argc, char **argv)
             struct shot sh = { "boom", 256, 236, 256, { 300, 190, -1 }, { 396, 330, 0 }, { 768, 0, 0 } };
             shot_input(&sh, &g);
             g.pl[0].ang = f < 22 ? 292 : 292 - (f - 22 < 6 ? (f - 22) * 4 : 24);
-            g.weapon = WPN_LAUNCHER;
-            g.fire = f == 2 || f == 30;
+            g.pl[0].weapon = WPN_LAUNCHER;
+            g.pl[0].fire = f == 2 || f == 30;
         } else {                /* far: across the canal into the hedge, 300 units off */
             struct shot sh = { "boom", 530, 100, 0, { 600, -1, -1 }, { 40, 0, 0 }, { 512, 0, 0 } };
             shot_input(&sh, &g);
             g.pl[0].ang = (f & 1) ? 4 : 0;
-            g.weapon = WPN_LAUNCHER;
-            g.fire = f == 62 || f == 66 || f == 70;
+            g.pl[0].weapon = WPN_LAUNCHER;
+            g.pl[0].fire = f == 62 || f == 66 || f == 70;
         }
         render(&g, &st, &steps);
         char name[32];
@@ -424,13 +425,20 @@ int main(int argc, char **argv)
         int w = f / ARMS_SEG, t = f % ARMS_SEG;
         struct shot sh = { "arms", 256, 236, 292, { 300, 190, -1 }, { 396, 330, 0 }, { 768, 0, 0 } };
         shot_input(&sh, &g);
-        g.weapon = w;
+        g.pl[0].weapon = w;
         switch (w) {
-        case WPN_SHOTGUN:  g.fire = t == 2 || t == 14; break;
-        case WPN_COACHGUN: g.fire = t == 2 || t == 6; break;          /* both barrels */
-        case WPN_SMG:      g.fire = t >= 2 && t < 17 && t % 3 == 2; break;
-        case WPN_LAUNCHER: g.fire = t == 2; break;
-        default:           g.fire = t == 2 || t == 13; break;
+        case WPN_KNIFE:    g.pl[0].fire = t == 2 || t == 10; break;
+        case WPN_SHOTGUN:  g.pl[0].fire = t == 2 || t == 14; break;
+        case WPN_COACHGUN: g.pl[0].fire = t == 2 || t == 6; break;          /* both barrels */
+        case WPN_SMG:      g.pl[0].fire = t >= 2 && t < 17 && t % 3 == 2; break;
+        case WPN_PLASMA:   g.pl[0].fire = t >= 2 && t < 17 && t % 2 == 0; break;
+        case WPN_LAUNCHER: g.pl[0].fire = t == 2; break;
+        default:                                     /* the cannon, then player 2's across the view */
+            g.pl[0].fire = t == 2;
+            g.pl[2].weapon = WPN_CANNON;
+            g.pl[2].ang = 12;
+            g.pl[2].fire = t == 9;
+            break;
         }
         render(&g, &st, &steps);
         char name[32];

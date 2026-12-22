@@ -211,40 +211,53 @@ held MegaDoom to about 20 Hz over the internet.
 
 ## Weapons
 
-Five weapons, weakest first. Everyone spawns with the shotgun. Starting
+A combat knife that everyone always carries, then six guns, weakest first.
+Everyone spawns with the knife and the shotgun. Starting
 numbers, to be tuned in play: times are at the 30 Hz server tick. Health is
 100, and armour (up to 100) absorbs two thirds of each hit until it runs
 out.
 
 | # | Weapon | Kind | Damage | Spread | Fire rate | Load, reload | Move speed |
 |---|--------|------|--------|--------|-----------|--------------|------------|
+| 0 | Combat knife | melee, traced 40 units | 65 | none | 1 per 0.45 s | none | 105% |
 | 1 | Shotgun (spawn) | pump, 8 pellets | 8 each, 64 max | small, ±3° | 1 per 0.6 s | tube of 8, 0.4 s a shell | 100% |
 | 2 | Coachgun | side-by-side double, 2 × 10 pellets | 9 each, 90 a barrel, 180 both | wide, ±8° | both barrels in 0.25 s | 2, then 2.5 s to reload both | 100% |
 | 3 | SMG | 9 mm automatic, hitscan | 12 | ±1.5°, growing to ±4° held | 12 a second | 30, 2.0 s | 100% |
-| 4 | Rocket launcher | projectile, 300 units/s | 100 direct; splash up to 90 within 96 units, half to yourself | none | 1 per 1.2 s | 1 in the tube; carry 10 | 90% |
-| 5 | Particle cannon (super weapon) | hitscan beam | 150 | none | 1 per 0.5 s | cells: 10 a pickup | 85% |
+| 4 | Plasma gun | projectile, 420 units/s, small splash | 20; splash 10 within 24 units | ±0.5° | 15 a second | cells: 50 a pickup | 100% |
+| 5 | Rocket launcher | projectile, 300 units/s | 100 direct; splash up to 90 within 96 units, half to yourself | none | 1 per 1.2 s | 1 in the tube; carry 10 | 90% |
+| 6 | Particle cannon (super weapon) | hitscan beam | 150 | none | 1 per 0.5 s | cells: 10 a pickup | 85% |
 
+- **Combat knife:** high damage, but you have to be right on someone.
+  Swinging is quicker than reloading anything else.
 - **Shotgun:** dependable at close range; tight enough to reach across a
   room.
 - **Coachgun:** a close-range finisher. It can fire one barrel or both at
   once, then has a long reload.
 - **SMG:** steady damage at range; spread grows if you hold the trigger.
+- **Plasma gun:** rapid fire with dodgeable bolts. It hits harder per
+  second than the SMG, but only if you lead your target.
 - **Rocket launcher:** splash damage and rocket jumps. It slows you only a
   little, and you have to plan around its reload.
 - **Particle cannon:**
   - one pickup per map, on a long respawn timer (90 s);
   - kills from full health and no armour in one shot, and through armour
     in two;
-  - its beam shows where the shot came from.
+  - its beam shows where the shot came from, and lingers for a few frames.
 
 Rendering (vm/render.c, `fire_weapon`):
-- The game sends `weapon` and `fire`; the VM draws the weapon with its muzzle
-  flash and recoil.
+- The game sends each player's `weapon` and `fire`. The VM makes the
+  effects for everyone's shots, and draws the viewer's weapon with its
+  muzzle flash (behind the barrel) and recoil. The knife's second frame is
+  a slash that sweeps across instead of a flash.
 - Hitscan weapons are traced through the sectors for their effects: a flash,
   a spark and dust where each shot lands. The shotgun shows 3 traces, the
   coachgun 5, the SMG 1.
-- The cannon leaves a row of glowing beads along its beam and a small blast
-  where it lands.
+- Plasma bolts fly at 14 units a frame with cyan sparks behind them, and
+  burst on walls, floors and ceilings.
+- The cannon's beam is a chain of 32-unit segments laid along its trace. Each
+  segment is clipped to its own sector's snapshot and drawn as textured
+  columns through the beam's cross-section (slot SLOT_BEAM). The beam thins
+  and cools over 7 frames. A small blast marks where it lands.
 - Damage, ammo, reload timers and lag-compensated hits belong to the server
   (milestone 4).
 

@@ -32,6 +32,7 @@ NPLAYER = 4
 NPSHADE = 4                  # each player gets 4 shaded recolour tables
 
 SLOT_WALLS, SLOT_SKY, SLOT_FLAT0, SLOT_SPRITES, SLOT_LIGHT, SLOT_WEAPON, SLOT_FX = 1, 2, 3, 11, 12, 13, 10
+SLOT_BEAM = 9
 BUF_RAW, BUF_TEX_LUT, BUF_SPRITE_SHEET = 0x00, 0x01, 0x06
 
 WALLS = ['brick', 'stucco', 'tile', 'wood', 'curtain', 'poster', 'screen', 'door', 'mirror', 'lamp',
@@ -863,9 +864,11 @@ OUTLINE_CODE = 0x01                                            # rgb(0, 0, 1): d
 
 WPN_W, WPN_H = 40, 40
 WPN_HEAD = 8                                                    # rows above the muzzle for the flash
+FLASH_LIFT = 6                                                  # the flash frame is drawn this much higher
 
 
-WEAPONS = ['shotgun', 'coachgun', 'smg', 'launcher', 'cannon']
+WEAPONS = ['knife', 'shotgun', 'coachgun', 'smg', 'plasma', 'launcher', 'cannon']
+PLASMA = [(1.0, 1.0, 1.0), (0.6, 0.95, 1.0), (0.25, 0.8, 1.0), (0.15, 0.45, 1.0), (0.1, 0.2, 0.7)]
 GUNMETAL = (2 / 7, 2 / 7, 1 / 3)
 BLUED = (0.3, 0.27, 0.28)
 WALNUT = (0.42, 0.22, 0.1)
@@ -1039,6 +1042,131 @@ def wpn_cannon():
     return img
 
 
+def blade(img, base, tip, width, steel=STEEL):
+    """a clip-point blade from base to tip: a bright edge on one side, a
+    darker spine and a fuller groove on the other"""
+    bx, by = base
+    ax, ay = tip[0] - bx, tip[1] - by
+    ln = math.hypot(ax, ay)
+    ux, uy = ax / ln, ay / ln
+    for y in range(WPN_H):
+        for x in range(WPN_W):
+            px_, py_ = x + 0.5 - bx, y + 0.5 - by
+            t = (px_ * ux + py_ * uy) / ln                     # 0 base .. 1 tip
+            p = px_ * -uy + py_ * ux                            # across the blade
+            if not 0 <= t <= 1:
+                continue
+            spine = width * (1 - max(0, t - 0.7) / 0.3 * 0.9)   # the clip toward the tip
+            edge = width * (1 - t ** 3)
+            if -spine <= p <= edge:
+                if p > edge - 1:
+                    c = HILITE                                  # honed edge
+                elif p < -spine + 1:
+                    c = mul(steel, 0.55)                        # spine
+                elif 0.12 < t < 0.6 and abs(p + spine * 0.35) < 0.6:
+                    c = mul(steel, 0.45)                        # fuller
+                else:
+                    c = mix(steel, HILITE, 0.25 + 0.3 * (p / max(edge, 0.1)))
+                img[y][x] = c
+
+
+def fist(img, x0, y0, tilt=0):
+    """a gloved right fist round a grip, seen from behind the hand: four
+    knuckles along the top, finger joints below, the thumb over the
+    index finger, an armoured cuff at the wrist. tilt shifts each row
+    right by tilt/8 pixels, leaning the hand."""
+    def put(x, y, c):
+        x = int(x + (y - y0) * tilt / 8)
+        if 0 <= x < WPN_W and 0 <= y < WPN_H:
+            img[y][x] = c
+    for y in range(y0, y0 + 10):                               # fingers
+        for x in range(x0, x0 + 13):
+            r = y - y0
+            c = GLOVE
+            if r % 3 == 2:
+                c = mul(GLOVE, 0.5)                             # joint creases
+            if x == x0 + 12:
+                c = mul(GLOVE, 0.6)
+            put(x, y, c)
+    for k in range(4):                                         # knuckles
+        for x in range(x0 + 1 + 3 * k, x0 + 3 + 3 * k):
+            put(x, y0 - 1, mix(GLOVE, HILITE, 0.35))
+    for y in range(y0 + 1, y0 + 6):                            # thumb across the front
+        for x in range(x0 - 2, x0 + 5 - (y - y0) // 2):
+            put(x, y, mix(GLOVE, HILITE, 0.15) if y < y0 + 3 else GLOVE)
+        put(x0 - 2, y, mul(GLOVE, 0.55))
+    for y in range(y0 + 10, WPN_H):                            # cuff
+        for x in range(x0 - 1, x0 + 15):
+            put(x, y, STEEL if y == y0 + 10 else DARKSTEEL)
+
+
+def guard(img, cx, cy, ux, uy, half):
+    """a crossguard across the blade axis (ux, uy)"""
+    for k in range(-half, half + 1):
+        for w in (0, 1):
+            x = int(round(cx - uy * k + ux * w))
+            y = int(round(cy + ux * k + uy * w))
+            if 0 <= x < WPN_W and 0 <= y < WPN_H:
+                img[y][x] = BRASS if w == 0 else mul(BRASS, 0.55)
+
+
+def wpn_knife():
+    """a heavy combat knife held point-up in the right fist"""
+    img = [[None] * WPN_W for _ in range(WPN_H)]
+    base, tip = (26, 25), (11, 1)
+    blade(img, base, tip, 4.4)
+    ln = math.hypot(tip[0] - base[0], tip[1] - base[1])
+    guard(img, base[0], base[1], (tip[0] - base[0]) / ln, (tip[1] - base[1]) / ln, 6)
+    fist(img, 23, 28, tilt=2)
+    return img
+
+
+def wpn_knife_swing():
+    """mid-slash: the blade swept across to the left, nearly flat"""
+    img = [[None] * WPN_W for _ in range(WPN_H)]
+    base, tip = (24, 25), (1, 14)
+    for k, y0 in enumerate((19, 23)):                          # motion streaks
+        for x in range(3 + 5 * k, 22):
+            if (x + k) % 3:
+                img[y0 + k][x] = mul(STEEL, 0.5)
+    blade(img, base, tip, 4.6)
+    ln = math.hypot(tip[0] - base[0], tip[1] - base[1])
+    guard(img, base[0], base[1], (tip[0] - base[0]) / ln, (tip[1] - base[1]) / ln, 6)
+    fist(img, 22, 28, tilt=-3)
+    return img
+
+
+def wpn_plasma():
+    """plasma gun: an angular housing, a ring emitter at the muzzle, a
+    glowing cell down its back"""
+    img = [[None] * WPN_W for _ in range(WPN_H)]
+    cx, top = WPN_W // 2, WPN_HEAD + 3
+    for y in range(top + 3, WPN_H):                            # housing: flat top, chamfered sides
+        h = 4 + (y - top) * 6 // (WPN_H - top)
+        for x in range(cx - h, cx + h + 1):
+            side = abs(x - cx) >= h - 1
+            img[y][x] = mul(GUNMETAL, 0.55) if side else mix(GUNMETAL, HILITE, 0.08)
+        img[y][cx - h] = img[y][cx + h] = OUT
+    for y in range(top + 6, WPN_H - 4):                        # the cell, in a slot along the top
+        if (y - top) % 5 != 0:
+            img[y][cx] = PLASMA[1]
+            img[y][cx - 1] = PLASMA[2]
+            img[y][cx + 1] = PLASMA[3]
+    for y in range(top, top + 6):                              # ring emitter
+        for x in range(cx - 7, cx + 8):
+            d = math.hypot((x + 0.5 - cx - 0.5) / 6, (y + 0.5 - top - 2.5) / 2.8)
+            if 0.55 < d < 1.0:
+                img[y][x] = STEEL if y < top + 2.5 else DARKSTEEL
+            elif d <= 0.55:
+                img[y][x] = PLASMA[2] if d > 0.3 else PLASMA[0]
+    for y in range(WPN_H - 12, WPN_H):                         # side vents
+        for sgn in (-1, 1):
+            x = cx + sgn * (5 + (y - top) * 6 // (WPN_H - top))
+            if (y % 3) and 0 <= x < WPN_W:
+                img[y][x] = PLASMA[3]
+    return img
+
+
 def wpn_launcher():
     """first-person view: a riveted copper rocket tube held low and pointing
     into the screen, widening toward the viewer"""
@@ -1094,9 +1222,11 @@ def wpn_launcher():
 
 # muzzles: (centre x, centre y, flash half-width, half-height, tongues, seed)
 FLASHES = {
+    'knife':    [],
+    'plasma':   [(20.5, WPN_HEAD + 5.5, 9, 8, 9, 12)],
     'shotgun':  [(20.5, WPN_HEAD + 2.5, 11, 9, 9, 3)],
     'coachgun': [(17.9, WPN_HEAD + 2.5, 11, 10, 8, 5), (23.1, WPN_HEAD + 2.5, 11, 10, 8, 6)],
-    'smg':      [(20.5, WPN_HEAD + 4.0, 6, 6, 6, 8)],
+    'smg':      [(20.5, WPN_HEAD + 4.0, 9, 9, 7, 8)],
     'launcher': [(20.0, WPN_HEAD + 3.5, 14, 11, 11, 21)],
     'cannon':   [(20.5, WPN_HEAD + 3.0, 15, 9, 14, 9)],
 }
@@ -1109,9 +1239,12 @@ def weapon():
     for n in WEAPONS:
         img = globals()['wpn_' + n]()
         frames.append(outline(img_bytes(img, WPN_W, WPN_H), WPN_W, WPN_H))
+        if n == 'knife':                                       # the knife's second frame is its slash
+            frames.append(outline(img_bytes(wpn_knife_swing(), WPN_W, WPN_H), WPN_W, WPN_H))
+            continue
         fl = [[None] * WPN_W for _ in range(WPN_H)]
         for f in FLASHES[n]:
-            muzzle_flash(fl, *f, white=n == 'cannon')
+            muzzle_flash(fl, *f, pal={'cannon': 'white', 'plasma': 'plasma'}.get(n, 'fire'))
         frames.append(img_bytes(fl, WPN_W, WPN_H))
     out = []
     for y in range(WPN_H):
@@ -1146,13 +1279,19 @@ def fire(t):
     return mix(FIRE[i], FIRE[i + 1], t - i)
 
 
-def muzzle_flash(img, cx, cy, sx, sy, n, seed, white=False):
-    """a ring of flame tongues bursting from a muzzle; white: an energy
-    discharge that stays white-hot to the tips"""
+def muzzle_flash(img, cx, my, sx, sy, n, seed, pal='fire'):
+    """a ring of flame tongues bursting from the muzzle at (cx, my) of the
+    weapon frame, away from the viewer: the burst is centred a little beyond
+    the muzzle and nothing is drawn below it. The flash frame is drawn
+    FLASH_LIFT rows higher, so rows here are shifted down by that much.
+    pal: 'fire', 'white' (an energy discharge, white-hot to the tips) or
+    'plasma' (cyan)"""
     rnd = random.Random(seed)
+    my += FLASH_LIFT
+    cy = my - 2.5
     tongues = [(a, rnd.uniform(0.7, 1.0)) for a in
                [math.pi * (-0.05 + 1.1 * k / (n - 1)) for k in range(n)]]
-    for y in range(0, min(WPN_H, int(cy + sy))):
+    for y in range(0, min(WPN_H, int(my) + 1)):
         for x in range(WPN_W):
             dx, dy = (x + 0.5 - cx) / sx, (y + 0.5 - cy) / sy
             d = math.hypot(dx, dy)
@@ -1162,12 +1301,15 @@ def muzzle_flash(img, cx, cy, sx, sy, n, seed, white=False):
                 da = abs(ang - a)
                 if da < 0.3:
                     reach = max(reach, l * (1 - 0.6 * da / 0.3))
-            if dy > 0.3:
-                reach = min(reach, 0.75)                   # little flame below the bore
+            if dy > 0:
+                reach = min(reach, 0.6)
             if d < reach:
                 t = d / reach
-                img[y][x] = fire(t * (0.45 if white else 0.95))
-                if white and t > 0.8:
+                if pal == 'plasma':
+                    img[y][x] = PLASMA[min(4, int(t * 4.2))]
+                    continue
+                img[y][x] = fire(t * (0.45 if pal == 'white' else 0.95))
+                if pal == 'white' and t > 0.8:
                     img[y][x] = FB[1]
 
 
@@ -1250,14 +1392,67 @@ def bead():
     return img
 
 
+def plasma_orb():
+    """a plasma bolt: white core, cyan body, a dithered blue fringe"""
+    n = FXS
+    img = [[None] * n for _ in range(n)]
+    for y in range(n):
+        for x in range(n):
+            d = math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2)
+            if d < 3.5:
+                img[y][x] = PLASMA[0]
+            elif d < 5:
+                img[y][x] = PLASMA[1]
+            elif d < 6:
+                img[y][x] = PLASMA[2]
+            elif d < 7.5 and (x + y) % 2:
+                img[y][x] = PLASMA[3]
+    return img
+
+
+def plasma_spark():
+    n = FXS
+    img = [[None] * n for _ in range(n)]
+    for y in range(n):
+        for x in range(n):
+            dx, dy = abs(x + 0.5 - n / 2), abs(y + 0.5 - n / 2)
+            if dx + dy < 7 and (dx < 1.2 or dy < 1.2 or dx + dy < 3):
+                img[y][x] = PLASMA[min(4, int((dx + dy) / 1.8))]
+    return img
+
+
+def beam_tex():
+    """the particle cannon's beam: 4 columns of 16, hottest first, each a
+    cross-section from edge to edge (0 = transparent)"""
+    cols = []
+    for k in range(4):
+        col = []
+        for v in range(16):
+            p = abs(v + 0.5 - 8) / 8 + k * 0.12               # 0 centre .. 1 edge, cooler as it fades
+            if p < 0.25:
+                c = FIRE[0]
+            elif p < 0.5:
+                c = FIRE[1]
+            elif p < 0.75:
+                c = FIRE[2]
+            elif p < 0.95:
+                c = FIRE[3]
+            else:
+                col.append(0)
+                continue
+            col.append(px(c, 0, v, False) or OUTLINE_CODE)
+        cols += col
+    return bytes(cols)
+
+
 FXS = 16
-FX_FRAMES = 9
+FX_FRAMES = 11
 
 
 def fx_sheet():
     """FX_FRAMES frames of FXS x FXS, side by side: puffs 0..5, spark, rocket"""
     rnd = random.Random(31)
-    frames = [puff(random.Random(40 + i), i) for i in range(6)] + [spark(), rocket(), bead()]
+    frames = [puff(random.Random(40 + i), i) for i in range(6)] + [spark(), rocket(), bead(), plasma_orb(), plasma_spark()]
     out = [0] * (FXS * FX_FRAMES * FXS)
     for f, img in enumerate(frames):
         b = img_bytes(img, FXS, FXS)
@@ -1319,7 +1514,8 @@ def main():
              (SLOT_SPRITES, BUF_SPRITE_SHEET, bytes(sheet)),
              (SLOT_LIGHT, BUF_TEX_LUT, light_tables()),
              (SLOT_WEAPON, BUF_SPRITE_SHEET, weapon()),
-             (SLOT_FX, BUF_SPRITE_SHEET, fx_sheet())]
+             (SLOT_FX, BUF_SPRITE_SHEET, fx_sheet()),
+             (SLOT_BEAM, BUF_RAW, beam_tex())]
     slots += [(SLOT_FLAT0 + i, BUF_RAW, f) for i, f in enumerate(flats)]
     with open(os.path.join(out_dir, 'assets.bin'), 'wb') as f:
         for s, t, d in slots:
@@ -1337,8 +1533,8 @@ def main():
          '#define SKY_W %d' % SKY_W, '#define SKY_H %d' % SKY_H, '#define LOG2_SKY_H 5',
          '#define SPR_W %d' % SPR_W, '#define SPR_H %d' % SPR_H, '#define SPR_STRIDE %d' % (SPR_W * SPR_ROT),
          '#define SLOT_WEAPON %d' % SLOT_WEAPON,
-         '#define WPN_W %d' % WPN_W, '#define WPN_H %d' % WPN_H, '#define WPN_STRIDE %d' % (2 * WPN_W * len(WEAPONS)),
-         '#define SLOT_FX %d' % SLOT_FX, '#define FXS %d' % FXS, '#define FX_STRIDE %d' % (FXS * FX_FRAMES),
+         '#define WPN_W %d' % WPN_W, '#define WPN_H %d' % WPN_H, '#define WPN_STRIDE %d' % (2 * WPN_W * len(WEAPONS)), '#define FLASH_LIFT %d' % FLASH_LIFT,
+         '#define SLOT_FX %d' % SLOT_FX, '#define SLOT_BEAM %d  /* 4 columns of 16, column-major */' % SLOT_BEAM, '#define FXS %d' % FXS, '#define FX_STRIDE %d' % (FXS * FX_FRAMES),
          '#define PLAYER_H 64            /* world units */',
          '#define PLAYER_W %d' % round(64 * SPR_W / SPR_H),
          '#define NLIGHT %d' % NLIGHT,

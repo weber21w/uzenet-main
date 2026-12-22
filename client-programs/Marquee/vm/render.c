@@ -644,7 +644,11 @@ static void put_clip(int so, int cx0, int cx1, int wl);
 #define FX_TRAIL  3                  /* small smoke behind rockets and chunks */
 #define FX_SPARK  4
 #define FX_CHUNK  5                  /* burning debris that smokes as it flies */
-#define FX_BEAM   6                  /* a bead of the particle cannon's beam */
+#define FX_BEAM   6                  /* a segment of the particle cannon's beam; v = its length */
+#define FX_PLASMA 7                  /* a plasma bolt in flight */
+#define FX_PSPARK 8                  /* cyan sparkle behind and around plasma */
+#define FX_PBURST 9                  /* a plasma bolt bursting on a wall */
+#define BEAM_R    (5 * FIX_ONE)      /* the beam's radius at full strength */
 #define GRAV      (FIX_ONE / 3)      /* units per frame per frame */
 
 static int fx_kind[MAX_FX], fx_age[MAX_FX], fx_life[MAX_FX], fx_size[MAX_FX];
@@ -657,10 +661,11 @@ static int recoil;                   /* pixels the weapon is kicked down this fr
 
 /* per weapon: frames of muzzle flash, recoil in pixels, spread between
  * traced shots (1024 = full turn), and how many traces show the spread */
-static const int wflash[NWEAPONS]  = { 2, 3, 1, 3, 3 };
-static const int wkick[NWEAPONS]   = { 3, 5, 1, 2, 3 };
-static const int wspread[NWEAPONS] = { 8, 14, 0, 0, 0 };
-static const int wtraces[NWEAPONS] = { 3, 5, 1, 0, 1 };
+static const int wflash[NWEAPONS]  = { 4, 2, 3, 1, 1, 3, 3 };   /* knife: frames of slash */
+static const int wkick[NWEAPONS]   = { 0, 3, 5, 1, 1, 2, 3 };
+static const int wspread[NWEAPONS] = { 0, 8, 14, 0, 0, 0, 0 };
+static const int wtraces[NWEAPONS] = { 1, 3, 5, 1, 0, 0, 1 };
+static const int wrange[NWEAPONS]  = { 40, 640, 640, 640, 0, 0, 640 };
 
 static int rnd(int n)
 {
@@ -760,7 +765,7 @@ static int tr_x, tr_y;
 static int trace(int x, int y, int z, int sn, int a, int maxd, int beads)
 {
     struct sector *s;
-    int d, ns, step, dx = fcos(a), dy = fsin(a);
+    int d, ns, step, dx = fcos(a), dy = fsin(a), bx = x, by = y, bs = sn, bd = 0, f;
     for (d = 0; d < maxd; d += step) {
         step = 16;
         ns = locate(sn, x + dx * step, y + dy * step);
@@ -776,8 +781,26 @@ static int trace(int x, int y, int z, int sn, int a, int maxd, int beads)
         x += dx * step;
         y += dy * step;
         sn = ns;
-        if (beads && d >= 16 && (d & 16))
-            fx_new(FX_BEAM, x, y, z, sn, 5, 9);
+        if (beads && d + step - bd >= 32) {
+            if (bd >= 16) {                      /* nothing in the shooter's face */
+                f = fx_new(FX_BEAM, bx, by, z, bs, 7, 0);
+                if (f >= 0) {
+                    fx_vx[f] = x - bx;
+                    fx_vy[f] = y - by;
+                }
+            }
+            bx = x;
+            by = y;
+            bs = sn;
+            bd = d + step;
+        }
+    }
+    if (beads && bd >= 16 && (x != bx || y != by)) {
+        f = fx_new(FX_BEAM, bx, by, z, bs, 7, 0);
+        if (f >= 0) {
+            fx_vx[f] = x - bx;
+            fx_vy[f] = y - by;
+        }
     }
     tr_x = x;
     tr_y = y;
@@ -801,13 +824,33 @@ static void impact(int x, int y, int z, int sec)
         fx_vz[f] = FIX_ONE / 3;
 }
 
-static void fire_weapon(int w, int sn)
+/* a plasma bolt bursting: a flash of cyan and sparks thrown back */
+static void plasma_burst(int x, int y, int z, int sec)
 {
-    struct player *me = &gin.pl[gin.self];
+    int i, f, a;
+    fx_new(FX_PBURST, x, y, z, sec, 5, 12);
+    for (i = 0; i < 3; i++) {
+        f = fx_new(FX_PSPARK, x, y, z, sec, 6 + rnd(4), 6);
+        if (f >= 0) {
+            a = rnd(1024);
+            fx_vx[f] = fcos(a) * 2;
+            fx_vy[f] = fsin(a) * 2;
+            fx_vz[f] = (rnd(5) - 1) * FIX_ONE / 2;
+        }
+    }
+}
+
+/* Player p fires weapon w from sector sn. Everyone's shots make the same
+ * effects; only the viewer's own gets a muzzle flash and recoil. */
+static void fire_weapon(int p, int w, int sn)
+{
+    struct player *me = &gin.pl[p];
     int f, i, j, n, a, z, hs;
     z = (map_sectors[sn].floorz + EYE - 3) * FIX_ONE;
-    flash = wflash[w];
-    recoil = wkick[w];
+    if (p == gin.self) {
+        flash = wflash[w];
+        recoil = wkick[w];
+    }
     if (w == WPN_LAUNCHER) {
         f = fx_new(FX_ROCKET, me->x + fcos(me->ang) * 10, me->y + fsin(me->ang) * 10,
                    z, sn, 90, 8);
@@ -817,12 +860,24 @@ static void fire_weapon(int w, int sn)
         }
         return;
     }
+    if (w == WPN_PLASMA) {                       /* medium speed: 14 units a frame */
+        a = (me->ang + rnd(5) - 2) & 1023;
+        f = fx_new(FX_PLASMA, me->x + fcos(a) * 12, me->y + fsin(a) * 12, z, sn, 60, 11);
+        if (f >= 0) {
+            fx_vx[f] = fcos(a) * 14;
+            fx_vy[f] = fsin(a) * 14;
+        }
+        return;
+    }
     n = wtraces[w];
     for (i = 0; i < n; i++) {
         a = me->ang + (i - n / 2) * wspread[w];
         if (w == WPN_SMG)
             a += rnd(9) - 4;                     /* a little wander */
-        hs = trace(me->x, me->y, z, sn, a & 1023, 640, w == WPN_CANNON);
+        hs = trace(me->x, me->y, z, sn, a & 1023, wrange[w], w == WPN_CANNON);
+        if (w == WPN_KNIFE && ((tr_x - me->x) >> 16) * ((tr_x - me->x) >> 16) +
+                              ((tr_y - me->y) >> 16) * ((tr_y - me->y) >> 16) >= 36 * 36)
+            continue;                            /* the slash met nothing */
         impact(tr_x, tr_y, z, hs);
         if (w == WPN_CANNON) {                   /* a small blast where the beam lands */
             for (j = 0; j < 3; j++) {
@@ -843,16 +898,16 @@ static void fx_kill(int f)
 
 static void fx_step(void)
 {
-    struct player *me = &gin.pl[gin.self];
     struct sector *s;
-    int f, ns, nx, ny, nz, sn;
+    struct player *pl;
+    int f, ns, nx, ny, nz, p;
     if (flash > 0)
         flash--;
     recoil = 0;
-    if (gin.fire && me->alive && gin.weapon >= 0 && gin.weapon < NWEAPONS) {
-        sn = find_sector(me->x, me->y);
-        if (sn >= 0)
-            fire_weapon(gin.weapon, sn);
+    for (p = 0; p < MAX_PLAYERS; p++) {
+        pl = &gin.pl[p];
+        if (pl->fire && pl->alive && pl->weapon >= 0 && pl->weapon < NWEAPONS && psec[p] >= 0)
+            fire_weapon(p, pl->weapon, psec[p]);
     }
     for (f = 0; f < MAX_FX; f++) {
         if (!fx_kind[f])
@@ -861,8 +916,8 @@ static void fx_step(void)
             fx_kill(f);
             continue;
         }
-        if (fx_age[f] <= 0)
-            continue;
+        if (fx_age[f] <= 0 || fx_kind[f] == FX_BEAM)
+            continue;                            /* beams do not move: v is their length */
         if (fx_kind[f] == FX_SPARK || fx_kind[f] == FX_CHUNK)
             fx_vz[f] -= GRAV;
         nx = fx_x[f] + fx_vx[f];
@@ -881,6 +936,16 @@ static void fx_step(void)
             }
             if (fx_age[f] > 3)                           /* not in the shooter's face */
                 fx_new(FX_TRAIL, fx_x[f], fx_y[f], fx_z[f], fx_sec[f], 10, 7);
+        } else if (fx_kind[f] == FX_PLASMA) {
+            if (!s || nz < s->floorz * FIX_ONE ||
+                (!(s->flags & SECTOR_SKY) && nz > s->ceilz * FIX_ONE)) {
+                plasma_burst(fx_x[f], fx_y[f], fx_z[f], fx_sec[f]);
+                fx_kill(f);
+                continue;
+            }
+            if (fx_age[f] > 1 && (fx_age[f] & 1))
+                fx_new(FX_PSPARK, fx_x[f], fx_y[f], fx_z[f] + (rnd(5) - 2) * FIX_ONE,
+                       fx_sec[f], 5, 6);
         } else if (!s) {                                 /* hit a wall: stop dead */
             fx_vx[f] = fx_vy[f] = 0;
             continue;
@@ -910,9 +975,15 @@ static int fx_frame(int f, int *size)
     *size = fx_size[f];
     if (k == FX_ROCKET)
         return 7;
-    if (k == FX_BEAM) {
-        *size = fx_size[f] - a;
-        return 8;
+    if (k == FX_PLASMA)
+        return 9;
+    if (k == FX_PSPARK) {
+        *size = fx_size[f] - (a >> 1);
+        return 10;
+    }
+    if (k == FX_PBURST) {
+        *size = fx_size[f] + 2 * a;
+        return a < 3 ? 9 : 10;
     }
     if (k == FX_SPARK) {
         *size = fx_size[f] - (a >> 2);
@@ -946,6 +1017,8 @@ static int fx_visible(int f)
     int dx, dy, tx, tz, size, k = fx_kind[f];
     if (!k || fx_age[f] <= 0 || fx_sec[f] < 0)
         return 0;
+    if (k == FX_BEAM)
+        return 1;                                        /* draw_beam does its own culling */
     fx_frame(f, &size);
     if (size < 1)
         return 0;
@@ -966,12 +1039,18 @@ static int fx_visible(int f)
     return 1;
 }
 
+static void draw_beam(int f);
+
 static void draw_fx(int f)
 {
     int dx, dy, tx, tz, sc, r, sxc, w, x0, yc, cx0, cx1, so, frame, size, i, lit;
     so = snap[MAX_PLAYERS + f];
     if (so < 0)
         return;
+    if (fx_kind[f] == FX_BEAM) {
+        draw_beam(f);
+        return;
+    }
     frame = fx_frame(f, &size);
     if (size < 1)
         return;
@@ -1001,6 +1080,104 @@ static void draw_fx(int f)
            BB_COLCLIP | (lit ? BB_LIGHT : 0) | (cam.flip ? BB_FLIP_X : 0),
            i < NLIGHT - 1 ? i : NLIGHT - 1);
     rstats.sprites++;
+}
+
+/* One segment of the particle cannon's beam, from (x, y) to (x, y) + v at
+ * height z. Both ends are projected (the near one cut at the near plane),
+ * then each screen column it crosses gets one textured column through the
+ * beam's cross-section, clipped to its sector's snapshot like a sprite. The
+ * beam thins and cools over its few frames. */
+static void draw_beam(int f)
+{
+    struct tcol *c;
+    int ax, ay, bx, by, atx, atz, btx, btz, t, sc, r, so, span, slope, tslope;
+    int sxa, sxb, sya, syb, tha, thb, x, cx0, cx1, xl, xr, yl, yr, th, top, bot, col;
+    so = snap[MAX_PLAYERS + f];
+    ax = fx_x[f] - cam.x;
+    ay = fx_y[f] - cam.y;
+    bx = ax + fx_vx[f];
+    by = ay + fx_vy[f];
+    atz = __mulq(ax, cam.fx) + __mulq(ay, cam.fy);
+    atx = __mulq(ax, cam.rx) + __mulq(ay, cam.ry);
+    btz = __mulq(bx, cam.fx) + __mulq(by, cam.fy);
+    btx = __mulq(bx, cam.rx) + __mulq(by, cam.ry);
+    if (atz < NEARZ && btz < NEARZ)
+        return;
+    if (atz < NEARZ) {
+        t = __divq(NEARZ - atz, btz - atz);
+        atx += __mulq(btx - atx, t);
+        atz = NEARZ;
+    }
+    if (btz < NEARZ) {
+        t = __divq(NEARZ - btz, atz - btz);
+        btx += __mulq(atx - btx, t);
+        btz = NEARZ;
+    }
+    r = (BEAM_R >> 3) * (8 - fx_age[f]);
+    if (r < FIX_ONE / 2)
+        r = FIX_ONE / 2;
+    sc = __divq(FOC << 16, atz);
+    sxa = (W / 2 << 16) + clampi(__divq(atx, atz), -MAXRATIO, MAXRATIO) * FOC;
+    sya = (HZ << 16) + __mulq((cam.eye << 16) - fx_z[f], sc);
+    tha = __mulq(r, sc);
+    sc = __divq(FOC << 16, btz);
+    sxb = (W / 2 << 16) + clampi(__divq(btx, btz), -MAXRATIO, MAXRATIO) * FOC;
+    syb = (HZ << 16) + __mulq((cam.eye << 16) - fx_z[f], sc);
+    thb = __mulq(r, sc);
+    if (sxa > sxb) {                                     /* left to right */
+        t = sxa; sxa = sxb; sxb = t;
+        t = sya; sya = syb; syb = t;
+        t = tha; tha = thb; thb = t;
+    }
+    cx0 = sxa >> 16;
+    cx1 = (sxb >> 16) + 1;
+    if (cx0 < 0) cx0 = 0;
+    if (cx1 > W) cx1 = W;
+    if (cx0 >= cx1)
+        return;
+    put_clip(so, cx0, cx1, H);
+    span = sxb - sxa;
+    slope = tslope = 0;
+    if (span > FIX_ONE) {
+        slope = __divq(syb - sya, span);
+        tslope = __divq(thb - tha, span);
+    }
+    col = fx_age[f] >> 1;
+    if (col > 3)
+        col = 3;
+    for (x = cx0; x < cx1; x++) {
+        if (span > FIX_ONE) {
+            xl = x << 16 < sxa ? sxa : x << 16;
+            xr = (x + 1) << 16 > sxb ? sxb : (x + 1) << 16;
+            yl = sya + __mulq(xl - sxa, slope);
+            yr = sya + __mulq(xr - sxa, slope);
+            th = tha + __mulq(xr - sxa, tslope);
+        } else {                                         /* end-on: one column covers it */
+            yl = sya;
+            yr = syb;
+            th = tha > thb ? tha : thb;
+        }
+        if (yl > yr) {
+            t = yl; yl = yr; yr = t;
+        }
+        top = ROW_AT(yl - th);
+        bot = ROW_AT(yr + th);
+        if (bot <= top)
+            bot = top + 1;
+        if (top < 0) top = 0;
+        if (bot > H) bot = H;
+        if (top >= bot)
+            continue;
+        c = (struct tcol *)rec(OP_TEX_COLUMNS, SLOT_BEAM, RF_TRANSPARENT | RF_COLCLIP, 4, 20);
+        c->x = x;
+        c->y0 = top;
+        c->y1 = bot;
+        c->col = col;
+        c->v0 = 0;
+        c->dv = (16 << 16) / (bot - top);
+        c->light = 0;
+        rstats.columns++;
+    }
 }
 
 /* ---- players ------------------------------------------------------------ */
@@ -1123,12 +1300,20 @@ static void draw_players(void)
 /* The first-person weapon, lit like the room the viewer stands in. */
 static void draw_weapon(int light)
 {
-    int k, w = gin.weapon;
+    int k, w = gin.pl[gin.self].weapon;
     if (w < 0 || w >= NWEAPONS)
         return;
-    for (k = 0; k < (flash ? 2 : 1); k++)                /* the flash is not shaded */
+    if (w == WPN_KNIFE) {                                /* held right; a slash sweeps left */
+        put_bb(SLOT_WEAPON, (flash ? 1 : 0) * WPN_W, WPN_W, WPN_H, WPN_STRIDE,
+               W / 2 - WPN_W / 2 + (flash ? flash * 10 - 18 : 30), H - WPN_H + (flash ? 2 : 4),
+               WPN_W, WPN_H, BB_LIGHT, light);
+        return;
+    }
+    /* the flash first and unshaded, then the weapon over it: fire leaves the
+     * muzzle away from us, so the barrel is always in front of it */
+    for (k = flash ? 1 : 0; k >= 0; k--)
         put_bb(SLOT_WEAPON, (w * 2 + k) * WPN_W, WPN_W, WPN_H, WPN_STRIDE,
-               W / 2 - WPN_W / 2, H - WPN_H + recoil,
+               W / 2 - WPN_W / 2, H - WPN_H + recoil - (k ? FLASH_LIFT : 0),
                WPN_W, WPN_H, k ? 0 : BB_LIGHT, light);
 }
 

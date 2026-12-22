@@ -11,28 +11,30 @@
 #define VIEW_W 128
 #define VIEW_H 80
 #define MAX_PLAYERS 4
-/* Weapons, weakest first; see DESIGN.md for their stats */
-#define WPN_SHOTGUN  0
-#define WPN_COACHGUN 1
-#define WPN_SMG      2
-#define WPN_LAUNCHER 3
-#define WPN_CANNON   4
-#define NWEAPONS     5
+/* Weapons: the knife, then weakest first; see DESIGN.md for their stats */
+#define WPN_KNIFE    0
+#define WPN_SHOTGUN  1
+#define WPN_COACHGUN 2
+#define WPN_SMG      3
+#define WPN_PLASMA   4
+#define WPN_LAUNCHER 5
+#define WPN_CANNON   6
+#define NWEAPONS     7
 
-#define MAX_FX      32             /* particles: fireballs, smoke, sparks, rockets */
+#define MAX_FX      48             /* particles: fireballs, smoke, sparks, rockets */
 
 struct player {
     int x, y;              /* Q16.16 world units */
     int ang;               /* 0..1023, 0 = east, 256 = north */
     int alive;
+    int weapon;            /* WPN_* */
+    int fire;              /* nonzero: fired this frame */
 };
 
 /* Written by the 644 (VM_STEP in_offset) or by the host before each frame. */
 struct game_in {
     int self;              /* the player whose view is drawn */
     struct player pl[MAX_PLAYERS];
-    int weapon;            /* the viewer's weapon, WPN_* */
-    int fire;              /* nonzero: the viewer fired this frame */
 };
 
 /* Read back after each frame (VM_STEP out_offset). */
