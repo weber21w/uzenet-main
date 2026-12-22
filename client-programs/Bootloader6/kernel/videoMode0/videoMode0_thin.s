@@ -25,7 +25,6 @@
 .global cur_buf
 .global audio_buf
 .global res_sd_sector
-.global ClearVram
 
 
 #define PIXOUT VIDEO_PORT
@@ -337,12 +336,3 @@ frame_end:
 	sbi   _SFR_IO_ADDR(GPIOR0), 6   ; Signal VSYNC to foreground
 	sbi   _SFR_IO_ADDR(TIFR1), OCF1A
 	ret
-
-
-.section .text.ClearVram
-ClearVram:
-	ldi   r24,     lo8(VRAM_SIZE)
-	ldi   r25,     hi8(VRAM_SIZE)
-	ldi   XL,      lo8(vram)
-	ldi   XH,      hi8(vram)
-	rjmp  ClearRAM

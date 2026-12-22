@@ -319,10 +319,14 @@ class AvrSim:
                 sec_idx = self.regs[22]
                 assert sec_idx < 120
                 data = bytes(self.ram.get(sd_sec + i, 0) for i in range(512))
-                self.app_flash[sec_idx * 512:(sec_idx + 1) * 512] = data
-                self.prog_pages.append((sec_idx * 2, data[:256]))
-                self.prog_pages.append((sec_idx * 2 + 1, data[256:]))
-                self.regs[24] = 1
+                cur = bytes(self.app_flash[sec_idx * 512:(sec_idx + 1) * 512])
+                if cur == data:
+                    self.regs[24] = 3
+                else:
+                    self.app_flash[sec_idx * 512:(sec_idx + 1) * 512] = data
+                    self.prog_pages.append((sec_idx * 2, data[:256]))
+                    self.prog_pages.append((sec_idx * 2 + 1, data[256:]))
+                    self.regs[24] = 1
                 self.Z = False
                 self.pc = self.stack.pop()
                 continue
@@ -724,6 +728,50 @@ def test_bootld_request_tflag(sym, ops, rom):
     assert bytes(sim.app_flash[:512]) == payload
 
 
+def test_bar_match_vs_written(sym, ops, rom):
+    # Test 4-sector ROM (8 cells per sector): sectors 0 & 2 match flash, 1 & 3 differ.
+    sim = AvrSim(sym, ops, rom)
+    uze_hdr = bytearray(512)
+    uze_hdr[0:6] = b'UZEBOX'
+    uze_hdr[8:12] = (4 * 512).to_bytes(4, 'little')
+    sec0 = bytes([0x11] * 512)
+    sec1 = bytes([0x22] * 512)
+    sec2 = bytes([0x33] * 512)
+    sec3 = bytes([0x44] * 512)
+    sim.app_flash[0:512] = sec0
+    sim.app_flash[1024:1536] = sec2
+    sim.fat_sectors = [bytes(uze_hdr), sec0, sec1, sec2, sec3]
+    res = sim.run('Res_Prog_Uze_Nw', stop_symbols=('APP_0x0000', 'Thin_Show_Error'))
+    assert res == 'APP_0x0000', f'expected APP_0x0000, got {res}'
+    bar = [sim.ram.get(0x0500 + 11 * 38 + 3 + i, 0) for i in range(32)]
+    has_match = (sim.ram.get(0x0100 + 256 + 111, 0) == 0xA8)
+    if has_match:
+        expected = [111] * 8 + [112] * 8 + [111] * 8 + [112] * 8
+        assert bar == expected, f'expected matched/written bar {expected}, got {bar}'
+        # Also test multi-sector-per-cell sticky written behavior (64 sectors = 2 sectors/cell):
+        # Cell 0: sec 0 written, sec 1 matched -> sticky 112 (FILL)
+        # Cell 1: sec 2 matched, sec 3 matched -> 111 (MATCH)
+        # Cell 2: sec 4 matched, sec 5 written -> sticky 112 (FILL)
+        sim2 = AvrSim(sym, ops, rom)
+        hdr2 = bytearray(512)
+        hdr2[0:6] = b'UZEBOX'
+        hdr2[8:12] = (64 * 512).to_bytes(4, 'little')
+        secs = [bytes([i & 0xFF] * 512) for i in range(64)]
+        for i in range(64):
+            sim2.app_flash[i * 512:(i + 1) * 512] = secs[i]
+        # Mutate sec 0 (first half of cell 0) and sec 5 (second half of cell 2)
+        sim2.app_flash[0] ^= 0xFF
+        sim2.app_flash[5 * 512] ^= 0xFF
+        sim2.fat_sectors = [bytes(hdr2)] + secs
+        res2 = sim2.run('Res_Prog_Uze_Nw', stop_symbols=('APP_0x0000', 'Thin_Show_Error'), max_steps=1000000)
+        assert res2 == 'APP_0x0000', f'64-sector flash failed: {res2}'
+        bar2 = [sim2.ram.get(0x0500 + 11 * 38 + 3 + i, 0) for i in range(32)]
+        exp2 = [112, 111, 112] + [111] * 29
+        assert bar2 == exp2, f'expected sticky cell bar {exp2}, got {bar2}'
+    else:
+        assert bar == [112] * 32, f'BL_BAR_MATCH=0 should draw all 112, got {bar}'
+
+
 def main():
     elf = pathlib.Path(sys.argv[1])
     sym, ops, rom = load_elf(elf)
@@ -731,7 +779,8 @@ def main():
     test_all_rpc_opcodes(sym, ops, rom)
     test_offline_untool_fallback(sym, ops, rom)
     test_bootld_request_tflag(sym, ops, rom)
-    print('BL6 Thin-Client AVR tests OK: probe/baud switch, all 10 RPC opcodes, bounds/flash/CRC guards, UN_TOOL.UZE fallback, error screens, Bootld_Request')
+    test_bar_match_vs_written(sym, ops, rom)
+    print('BL6 Thin-Client AVR tests OK: probe/baud switch, all 10 RPC opcodes, bounds/flash/CRC guards, UN_TOOL.UZE fallback, error screens, Bootld_Request, bar match/written')
 
 
 if __name__ == '__main__':

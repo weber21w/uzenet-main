@@ -701,13 +701,8 @@ SD_Read_Data:
 	cpi   r24,     0xFE    ; Data token OK
 	brne  sdlib_ret_fl_03r
 
-	; Data is ready to be read. Do it along with CRC calculation (or fast path if CRC OFF)
+	; Data is ready to be read. Do it along with CRC calculation (or skip CRC if SPR0 == 0)
 
-#ifdef THIN_CLIENT
-	in    r23,     SPI_CR
-	sbrs  r23,     SPR0
-	rjmp  SD_Read_Sector_fast
-#endif
 	ldi   r24,     0x00
 	ldi   r25,     0x00    ; CRC value begin
 	rcall sdlib_wait_spi_with_FF
@@ -718,6 +713,10 @@ SD_Read_Sector_l:
 	sbc   r0,      r0
 	out   SPI_DR,  r0
 	st    Z+,      r22     ; Store byte
+#ifdef THIN_CLIENT
+	in    r0,      SPI_CR
+	sbrc  r0,      SPR0    ; Skip CRC16 when CRC OFF (SPR0 == 0 -> 14.3 MHz)
+#endif
 	rcall SD_CRC16_Byte
 	rcall sdlib_wait_spi
 	cp    ZL,      r20
@@ -728,6 +727,11 @@ SD_Read_Sector_l:
 
 	in    r21,     SPI_DR
 	rcall sdlib_wait_spi_with_FF
+#ifdef THIN_CLIENT
+	in    r0,      SPI_CR
+	sbrs  r0,      SPR0
+	rjmp  sdlib_ret_okr
+#endif
 	in    r20,     SPI_DR
 	sub   r24,     r20
 	sbc   r25,     r21
@@ -736,24 +740,6 @@ SD_Read_Sector_l:
 	; Done, correct read
 
 	rjmp  sdlib_ret_okr    ; Success
-
-#ifdef THIN_CLIENT
-SD_Read_Sector_fast:
-	rcall sdlib_wait_spi_with_FF
-	movw  r20,     ZL
-	subi  r21,     0xFE    ; End of target (+ 512 bytes); carry set
-1:
-	in    r22,     SPI_DR
-	sbc   r0,      r0
-	out   SPI_DR,  r0
-	st    Z+,      r22
-	rcall sdlib_wait_spi
-	cp    ZL,      r20
-	cpc   ZH,      r21
-	brcs  1b
-	rcall sdlib_wait_spi_with_FF ; Clock & discard second trailing CRC byte
-	rjmp  sdlib_ret_okr
-#endif
 
 
 

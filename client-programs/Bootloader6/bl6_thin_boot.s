@@ -23,7 +23,7 @@
 main:
 	rcall thin_disp_reset
 	rcall ReadEeprom_Head
-	mov   r9,      r24
+	mov   r17,     r24
 	brtc  1f
 	rjmp  main_bootld_req_bypass
 1:
@@ -48,10 +48,9 @@ main:
 	brlo  main_enter_loader
 
 	; Boot flashed app if EEPROM[0x16] != 0 and != 2 (2 = return-to-ROM armed)
-	mov   r24,     r9
-	cpi   r24,     2
+	cpi   r17,     2
 	breq  main_enter_loader
-	cpse  r9,      r1
+	cpse  r17,     r1
 	rjmp  Prog_Uze_Boot_Game
 
 main_enter_loader:
@@ -182,7 +181,8 @@ main_bootld_req_bypass:
 	ldi   r24,     4                ; bit 2: check SPI RAM custom bar mailbox (0x1FF00)
 	sts   ui_ctrl + 4, r24
 	rcall Res_FAT_Init
-	brne  Thin_Error_Flash
+	breq  Res_Prog_Uze_Nw
+	rjmp  Thin_Error_Flash
 
 Res_Prog_Uze_Nw:
 	rcall Res_FAT_Read_Sector
@@ -227,6 +227,9 @@ Res_Prog_Uze_Nw:
 	rcall prog_draw_bar
 	sbrc  r17,     2                ; Bootld_Request only: optional 4.25s safety delay
 	rcall prog_maybe_safe_delay
+#if BL_BAR_MATCH
+	ldi   r17,     3                ; Sticky cell status: bit 1 stays 1 only if all sectors matched
+#endif
 prog_uze_loop:
 	rcall Res_FAT_Next_Sector
 	brne  Thin_Error_Flash
@@ -236,6 +239,9 @@ prog_uze_loop:
 	mov   r22,     r16
 	rcall Prog_Sector
 	breq  Thin_Error_Flash
+#if BL_BAR_MATCH
+	and   r17,     r24              ; 3&3=3 (matched), 3&1=1 or 1&3=1 (written)
+#endif
 	inc   r16
 	rcall prog_draw_bar
 	cp    r16,     r12
@@ -263,8 +269,7 @@ Thin_Error_Flash:
 	; Compact Flash-font Error Screen (r16 = byte offset in str_err_table)
 	; ------------------------------------------------------------------
 Thin_Show_Error:
-	rcall thin_disp_reset
-	rcall ClearVram
+	rcall thin_disp_clear
 
 	; Unpack tiny 11-glyph offline mini-font into ram_font (0x0100..0x04FF)
 	ldi   ZL,      lo8(offline_mini_font)
@@ -318,16 +323,49 @@ thin_disp_reset:
 	st    Z,       r24              ; pal_fg[0] = white
 	ret
 
-; Standalone black-screen progress bar init (offline fallback / Bootld_Request)
-; Preserves r12 and r1 (=0).
-prog_init_standalone:
+; Reset display + clear ram_font, vram, linecol, and black background.
+; Preserves r12, r16, r17, r1 (=0).
+thin_disp_clear:
 	rcall thin_disp_reset
 	std   Z + 16,  r1               ; pal_bg[0] = black
 	ldi   XL,      lo8(ram_font)
 	ldi   XH,      hi8(ram_font)
 	ldi   r24,     lo8(1024 + VRAM_SIZE + 192)
 	ldi   r25,     hi8(1024 + VRAM_SIZE + 192)
-	rcall ClearRAM                  ; Zero ram_font + vram + linecol
+	rjmp  ClearRAM                  ; Zero ram_font + vram + linecol
+
+; Standalone black-screen progress bar init (offline fallback / Bootld_Request)
+; Preserves r12 and r1 (=0).
+prog_init_standalone:
+	rcall thin_disp_clear
+#if BL_BAR_MATCH
+	; Build 6x8 bar glyphs 111 (MATCH), 112 (FILL), 113 (EMPTY), 114 (HALF) on rows 1..6
+	ldi   XL,      lo8(ram_font + 128 + 111)
+	ldi   XH,      hi8(ram_font + 128 + 111)
+	ldi   r18,     6
+	ldi   r23,     0xFC
+1:
+	mov   r22,     r23              ; Rows 1 & 6: top/bottom rail for all 4 glyphs
+	mov   r24,     r23
+	mov   r25,     r23
+	cpi   r18,     6
+	breq  2f
+	cpi   r18,     1
+	breq  2f
+	ldi   r22,     0xA8             ; Glyph 111 (MATCH): every-other-pixel stripes inside rails
+	clr   r25                       ; Glyph 113 (EMPTY): hollow middle = 0x00
+	ldi   r24,     0xE0             ; Glyph 114 (HALF): left 3px
+2:
+	st    X+,      r22              ; 111 MATCH
+	st    X+,      r23              ; 112 FILL (always 0xFC)
+	st    X+,      r25              ; 113 EMPTY
+	st    X,       r24              ; 114 HALF
+	subi  XL,      lo8(-(128 - 3))
+	sbci  XH,      hi8(-(128 - 3))
+	dec   r18
+	brne  1b
+	ret
+#else
 	; Build 6x8 bar glyphs 112 (FILL), 113 (EMPTY), 114 (HALF) on rows 1..6
 	ldi   XL,      lo8(ram_font + 128 + 112)
 	ldi   XH,      hi8(ram_font + 128 + 112)
@@ -350,6 +388,7 @@ prog_init_standalone:
 	dec   r18
 	brne  1b
 	ret
+#endif
 
 ; Check 128 KiB SPI RAM 'B','S' custom loading screen mailbox @ 0x1FF00 (uzenet_bar.h).
 ; Header @ 0x1FF00 (5 B): 'B','S', bar_row(0..23), bar_col(0..37), bar_cells(1..38).
@@ -368,9 +407,8 @@ prog_check_spiram_bar:
 	rcall spiram_xfer
 	sbi   _SFR_IO_ADDR(PORTA), PA4
 	; Begin READ @ 0x1FF00
-	ldi   r24,     0x03
 	ldi   r25,     0xFF
-	rcall spiram_start_addr
+	rcall spiram_read_addr
 	rcall spiram_xfer
 	cpi   r24,     'B'
 	brne  spiram_bar_end
@@ -394,9 +432,8 @@ prog_check_spiram_bar:
 	brsh  spiram_bar_end
 	sbi   _SFR_IO_ADDR(PORTA), PA4
 	; Stream 2,560 B from SPI RAM 0x1F400 -> AVR SRAM 0x0100..0x0AFF
-	ldi   r24,     0x03
 	ldi   r25,     0xF4
-	rcall spiram_start_addr
+	rcall spiram_read_addr
 	ldi   XL,      lo8(ram_font)
 	ldi   XH,      hi8(ram_font)
 1:
@@ -424,6 +461,8 @@ spiram_bar_end:
 	sbi   _SFR_IO_ADDR(PORTA), PA4
 	ret
 
+spiram_read_addr:
+	ldi   r24,     0x03
 spiram_start_addr:
 	cbi   _SFR_IO_ADDR(PORTA), PA4
 	rcall spiram_xfer               ; cmd (0x03 READ or 0x02 WRITE)
@@ -477,11 +516,25 @@ prog_draw_bar:
 	brsh  2f
 	ori   r18,     1                ; Keep animated tip visible at head while r16 < r12
 2:
+#if BL_BAR_MATCH
+	clr   r20                       ; r20 = 1 if any cell just transitioned to completed
+20:
+#endif
 	ldi   r24,     113              ; BL6_GLYPH_PROG_EMPTY
 	cpi   r18,     2
 	brlo  3f
-	ldi   r24,     112              ; BL6_GLYPH_PROG_FILL
 	subi  r18,     2
+#if BL_BAR_MATCH
+	ld    r24,     X                ; Preserve already-completed cells (111 MATCH / 112 FILL)
+	cpi   r24,     113
+	brlo  4f
+	ldi   r20,     1
+	ldi   r24,     112              ; BL6_GLYPH_PROG_FILL (written)
+	sbrc  r17,     1
+	ldi   r24,     111              ; BL6_GLYPH_PROG_MATCH (all sectors in cell matched)
+#else
+	ldi   r24,     112              ; BL6_GLYPH_PROG_FILL
+#endif
 	rjmp  4f
 3:
 	tst   r18
@@ -497,7 +550,13 @@ prog_draw_bar:
 4:
 	st    X+,      r24
 	dec   r19
+#if BL_BAR_MATCH
+	brne  20b
+	sbrc  r20,     0
+	ldi   r17,     3                ; Reset sticky accumulator for the next cell
+#else
 	brne  2b
+#endif
 	ret
 
 ; Wait up to r16 frames for any joypad button or keyboard key.
@@ -548,10 +607,9 @@ bl6_read_ee_flags:
 	ldi   r24,     0x17
 	clr   r25
 	rcall ReadEeprom
-	mov   r25,     r24
-	andi  r25,     0xF0
-	cpi   r25,     0xA0
-	breq  1f
+	subi  r24,     0xA0
+	cpi   r24,     0x10
+	brlo  1f
 	clr   r24
 1:
 	ret

@@ -20,7 +20,8 @@
  *   0x1FF00..0x1FF04    (5 B): header: 'B','S', bar_row(0..23), bar_col(0..37), bar_cells(1..38)
  *
  * Bar glyph indices in ram_font:
- *   112 = filled segment, 113 = empty segment, 114 = half-step segment
+ *   111 = matched/skipped segment (when BL_BAR_MATCH=1, default), 112 = written/filled segment,
+ *   113 = empty segment, 114 = half-step segment
  *   115..118 = optional 4-frame animated leading tip (when UZENET_BAR_ANIM_TIP is set)
  *
  * Caller must have detected >=128 KiB SPI RAM and ensure ISRs do not access SPI.
@@ -47,6 +48,7 @@
 #define UZENET_BAR_ROWS           24U
 #define UZENET_BAR_HIDDEN         200U
 
+#define UZENET_BAR_GLYPH_MATCH    111U /* Verified/already-matching segment (BL_BAR_MATCH=1) */
 #define UZENET_BAR_GLYPH_FILL     112U
 #define UZENET_BAR_GLYPH_EMPTY    113U
 #define UZENET_BAR_GLYPH_HALF     114U
@@ -171,11 +173,13 @@ static inline void UzenetLoadingBegin(uint8_t bg_color) {
     uzenet_bar_spi(UZENET_BAR_HIDDEN); /* +7 cur_y */
     uzenet_bar_end_write();
 
-    /* Default crisp 6x8 bar glyphs 112 (FILL), 113 (EMPTY), 114 (HALF) */
+    /* Default crisp 6x8 bar glyphs 111 (MATCH), 112 (FILL), 113 (EMPTY), 114 (HALF) */
     for (uint8_t r = 1; r <= 6; ++r) {
-        uint8_t rail = (r == 1 || r == 6) ? 0xFC : 0x00;
-        uint8_t half = (r == 1 || r == 6) ? 0xFC : 0xE0;
-        uzenet_bar_begin_write(UZENET_BAR_PAYLOAD_ADDR + UZENET_BAR_OFF_RAM_FONT + (uint16_t)r * 128U + UZENET_BAR_GLYPH_FILL);
+        uint8_t match = (r == 1 || r == 6) ? 0xFC : 0xA8;
+        uint8_t rail  = (r == 1 || r == 6) ? 0xFC : 0x00;
+        uint8_t half  = (r == 1 || r == 6) ? 0xFC : 0xE0;
+        uzenet_bar_begin_write(UZENET_BAR_PAYLOAD_ADDR + UZENET_BAR_OFF_RAM_FONT + (uint16_t)r * 128U + UZENET_BAR_GLYPH_MATCH);
+        uzenet_bar_spi(match);
         uzenet_bar_spi(0xFC);
         uzenet_bar_spi(rail);
         uzenet_bar_spi(half);
