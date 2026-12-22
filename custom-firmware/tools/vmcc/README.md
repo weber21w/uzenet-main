@@ -86,6 +86,7 @@ compiler it supplies equivalent C, so the same file builds natively for testing:
 | `__divq(a, b)` | `(a << 16) / b` (one instruction; `b == 0` faults the VM) |
 | `__yield()` | end this `VM_STEP`; the next one continues here |
 | `__halt()` | stop the program |
+| `__fb_draw(p, n)` | run `n` bytes of `COPROC_FB_OP_*` records at `p` (`SYS FB_DRAW`); returns 0 or a `COPROC_ERR_*` code |
 
 `fixed`, `FIX(x)`, `FIX_INT(f)` and `FIX_ONE` are helper macros.
 
@@ -146,10 +147,16 @@ cc -std=c99 -O2 -Iinclude src/uzenet_coproc.c src/uzenet_coproc_cpu.c tools/vmcc
 build/vmrun game.code.bin game.data.bin --entry 0 --in 1032:01000000 --frames 3 --out 4:16
 ```
 
-## Possible VM additions
+## Drawing from the VM
 
-The v1 ISA covers what the compiler needs. One generic addition would still
-help a renderer: a `SYS` call that queues another coprocessor command (a
-framebuffer draw, for instance), so a VM program can batch work without a
-round trip to the 644. `SYS` codes `0x02`–`0xFF` are reserved for this kind
-of thing today.
+`__fb_draw()` hands a display list in the data slot to the framebuffer, so a
+VM program can batch its own drawing without a round trip to the 644. Each op
+costs one unit of fuel. In a host build, `vmcc.h` turns it into a call to
+`__vmcc_host_fb_draw()`, which the host program supplies (for example by
+sending `COPROC_CMD_FB_DRAW` to a `coproc_ctx_t`). `vmrun --fb WxH --fb-out
+FILE` configures an 8bpp framebuffer and saves it afterwards.
+`client-programs/Marquee/` uses this for a whole 2.5D renderer.
+
+Performance note: only 4 locals per function live in registers (r8–r11);
+the rest are loaded and stored around every use. Hot loops with many live
+values pay for this; a register allocator would be the next big gain.
