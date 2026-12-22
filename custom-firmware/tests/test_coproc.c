@@ -1984,7 +1984,116 @@ int main(void) {
         assert((ctx.fb_dirty_rows[0] & (1u << 3)) != 0u);
     }
 
+    /* 28. PARTICLE_BATCH (0x11, incl. Z-buffer + VM SYS FB_DRAW) & ON_READ/ADDR_IDX Bank Rules */
+    {
+        /* 28a. FB with Z-buffer, custom 12B stride, size==0 skip, CIRCLE, ZTEST/ZWRITE */
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 33, 0, NULL, 0);
+        coproc_cmd_fb_config_t fbc; memset(&fbc, 0, sizeof(fbc));
+        fbc.width = 16; fbc.height = 16; fbc.out_fmt = COPROC_FMT_8BPP;
+        fbc.flags = COPROC_FB_FLAG_ZBUFFER;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 34, 0, &fbc, sizeof(fbc));
+        coproc_fb_op_clear_t clr = { COPROC_FB_OP_CLEAR, 0x00 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 35, 0, &clr, sizeof(clr));
+        /* Put a close wall pixel at (4,4) with z=50 via TRI_Z */
+        coproc_fb_op_tri_z_t wall = { COPROC_FB_OP_TRI_Z, 0xEE, 50, 0, 2, 2, 6, 2, 4, 8 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 36, 0, &wall, sizeof(wall));
+        assert(ctx.fb_pixels[4 * 16 + 4] == 0xEE && ctx.fb_zbuf[4 * 16 + 4] == 50);
+
+        /* VM_DATA slot 0: particle array @ 0 (stride 12), draw list @ 64 */
+        uint8_t vdata[128]; memset(vdata, 0, sizeof(vdata));
+        /* p0: occluded behind wall (z=100 > 50) at (4,4) */
+        coproc_particle_rec_t p0 = { 4, 4, 0x11, 1, 100, 0 };
+        /* p1: closer than wall (z=20 < 50) at (4,4) */
+        coproc_particle_rec_t p1 = { 4, 4, 0x22, 1, 20, 0 };
+        /* p2: dead particle (size=0) at (10,10) */
+        coproc_particle_rec_t p2 = { 10, 10, 0x33, 0, 10, 0 };
+        /* p3: visible 3x3 circle at (12,12) */
+        coproc_particle_rec_t p3 = { 12, 12, 0x44, 3, 40, 0 };
+        memcpy(vdata + 0,  &p0, sizeof(p0));
+        memcpy(vdata + 12, &p1, sizeof(p1));
+        memcpy(vdata + 24, &p2, sizeof(p2));
+        memcpy(vdata + 36, &p3, sizeof(p3));
+        coproc_fb_op_particle_batch_t pb; memset(&pb, 0, sizeof(pb));
+        pb.op = COPROC_FB_OP_PARTICLE_BATCH;
+        pb.src_slot = 0; pb.src_off = 0; pb.count = 4; pb.stride = 12;
+        pb.flags = COPROC_PB_FLAG_ZTEST | COPROC_PB_FLAG_ZWRITE | COPROC_PB_FLAG_CIRCLE;
+        memcpy(vdata + 64, &pb, sizeof(pb));
+        load_slot(&ctx, &env, 0, COPROC_BUF_VM_DATA, vdata, sizeof(vdata));
+
+        /* 28b. Trigger PARTICLE_BATCH from a VM program via ONE SYS FB_DRAW call */
+        uint16_t vcode[] = {
+            vm_insi(COPROC_VM_OP_LDI8, 1, 64),
+            vm_insi(COPROC_VM_OP_LDI8, 2, (int8_t)sizeof(pb)),
+            vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_FB_DRAW),
+            vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_HALT)
+        };
+        load_slot(&ctx, &env, 1, COPROC_BUF_VM_CODE, vcode, sizeof(vcode));
+        coproc_cmd_vm_config_t vc = { 1, 0, 0, 124, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_CONFIG, 37, 0, &vc, sizeof(vc));
+        coproc_cmd_vm_step_t vs = { 100, 0, 0, 0, 0, 1, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_STEP, 38, 0, &vs, sizeof(vs));
+        assert(env.last_op == COPROC_RSP_VM_RESULT);
+        coproc_rsp_vm_result_t vr; memcpy(&vr, env.last_data, sizeof(vr));
+        assert(vr.status == COPROC_VM_STATUS_HALTED);
+        /* p0 skipped (z=100>50), p1 drew (z=20<50 & updated zbuf), p2 skipped (size=0), p3 circle @ (12,12) */
+        assert(ctx.fb_pixels[4 * 16 + 4] == 0x22 && ctx.fb_zbuf[4 * 16 + 4] == 20);
+        assert(ctx.fb_pixels[10 * 16 + 10] == 0x00);
+        assert(ctx.fb_pixels[12 * 16 + 12] == 0x44 && ctx.fb_pixels[11 * 16 + 12] == 0x44 &&
+               ctx.fb_pixels[11 * 16 + 11] == 0x00); /* corner excluded by circle mask */
+
+        /* 28c. Read-triggered ADDR_IDX bankswitching (Atari 2600 F8 style: $1FF8->b0, $1FF9->b1) */
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 39, 0, NULL, 0);
+        static uint8_t f8_pages[2 * COPROC_PAGE_SIZE];
+        memset(f8_pages, 0xEA, sizeof(f8_pages));
+        /* Bank 0 @ $1000: LDA $1FF9 (switches to bank 1 after reading 0x11), LDA $1100, HLT(BRK/STP) */
+        f8_pages[0x000] = 0xAD; f8_pages[0x001] = 0xF9; f8_pages[0x002] = 0x1F; /* LDA $1FF9 */
+        f8_pages[0x003] = 0xAD; f8_pages[0x004] = 0x00; f8_pages[0x005] = 0x11; /* LDA $1100 */
+        f8_pages[0x006] = 0x02; /* JAM/HALT */
+        f8_pages[0xFF9] = 0x11; /* hotspot byte in bank 0 */
+        f8_pages[COPROC_PAGE_SIZE + 0x100] = 0x77; /* bank 1 byte @ $1100 */
+        /* Reset vector at $FFFC -> $1000 (mirrors into bank 0 with page_count=2) */
+        f8_pages[0xFFC] = 0x00; f8_pages[0xFFD] = 0x10;
+        f8_pages[COPROC_PAGE_SIZE + 0xFFC] = 0x00; f8_pages[COPROC_PAGE_SIZE + 0xFFD] = 0x10;
+        coproc_cmd_arena_load_t al8 = { 2, COPROC_BUF_CPU_MEM, 0, 8192 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 40, 0, &al8, sizeof(al8));
+        assert(env.last_op == COPROC_RSP_ACK);
+        coproc_cmd_cpu_config_t cc; memset(&cc, 0, sizeof(cc));
+        cc.cpu_kind = COPROC_CPU_6502; cc.mem_slot = 2; cc.flags = COPROC_CPU_CFG_RESET;
+        cc.init_pc = 0x1000; cc.init_sp = 0xFD;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_CONFIG, 41, 0, &cc, sizeof(cc));
+        coproc_cmd_cpu_pager_t pg; memset(&pg, 0, sizeof(pg));
+        pg.mode = COPROC_PAGER_HOST; pg.num_frames = 2;
+        pg.page_count = 2; pg.ram_pages = 0;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_PAGER, 42, 0, &pg, sizeof(pg));
+        memcpy(f8_pages + COPROC_PAGE_SIZE + 0x003, f8_pages + 0x003, 4);
+        for (uint16_t p = 0; p < 2u; p++) {
+            for (uint16_t off = 0; off < COPROC_PAGE_SIZE; off += 1024u) {
+                uint8_t pl[sizeof(coproc_cmd_cpu_page_load_t) + 1024];
+                coproc_cmd_cpu_page_load_t ph = { p, off };
+                memcpy(pl, &ph, sizeof(ph));
+                memcpy(pl + sizeof(ph), f8_pages + p * COPROC_PAGE_SIZE + off, 1024u);
+                dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_PAGE_LOAD, 43, 0, pl, sizeof(pl));
+                assert(env.last_op == COPROC_RSP_ACK);
+            }
+        }
+        struct { coproc_cmd_cpu_bank_map_t h; coproc_bank_rule_t r; } bm2;
+        memset(&bm2, 0, sizeof(bm2));
+        bm2.h.rule_count = 1;
+        bm2.r.wr_lo = 0x1FF8; bm2.r.wr_hi = 0x1FF9;
+        bm2.r.win_lo = 0x1000; bm2.r.win_pages = 1;
+        bm2.r.bank_mask = 1; bm2.r.bank_base = 0; bm2.r.val_shift = 0;
+        bm2.r.flags = COPROC_BANK_FLAG_ENABLE | COPROC_BANK_FLAG_ON_READ | COPROC_BANK_FLAG_ADDR_IDX;
+        bm2.r.cur_bank = 0;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_BANK_MAP, 44, 0, &bm2, sizeof(bm2));
+        coproc_cmd_cpu_step_t cs = { 64, 0, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_STEP, 45, 0, &cs, sizeof(cs));
+        assert(env.last_op == COPROC_RSP_CPU_RESULT);
+        coproc_rsp_cpu_result_t cr; memcpy(&cr, env.last_data, sizeof(cr));
+        assert(cr.status == COPROC_CPU_STATUS_HALTED && cr.a == 0x77);
+        assert(ctx.pager.bank_rules[0].cur_bank == 1u);
+    }
+
     coproc_ctx_free(&ctx);
-    printf("test_coproc: all 27 suites passed\n");
+    printf("test_coproc: all 28 suites passed\n");
     return 0;
 }
