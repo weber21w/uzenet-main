@@ -1687,6 +1687,24 @@ int main(void) {
         coproc_cmd_apu_render_t r_sid = { 32u, COPROC_APU_OUT_MONO_S8, 0u };
         dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 235, 0, &r_sid, sizeof(r_sid));
         assert(env.last_op == COPROC_RSP_APU_PCM);
+        /* Verify lazy echo buffer repeats signal after delay_bytes, then frees on 0 */
+        coproc_apu_op_echo_t ec = { COPROC_APU_W_ECHO, COPROC_APU_ECHO_ENABLE, 64u, 200u, 128u, 220u, 0xFFu };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 236, 0, &ec, sizeof(ec));
+        assert(env.last_op == COPROC_RSP_ACK);
+        coproc_cmd_apu_render_t r_ec1 = { 80u, COPROC_APU_OUT_MONO_S8, 0u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 237, 0, &r_ec1, sizeof(r_ec1));
+        assert(env.last_op == COPROC_RSP_APU_PCM);
+        /* Gate voice 4 off: pure echo tail should remain non-zero */
+        coproc_apu_op_gate_t go4 = { COPROC_APU_W_GATE, 4, COPROC_APU_GATE_OFF, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 238, 0, &go4, sizeof(go4));
+        coproc_cmd_apu_render_t r_ec2 = { 64u, COPROC_APU_OUT_MONO_S8, 0u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 239, 0, &r_ec2, sizeof(r_ec2));
+        int echo_nz = 0;
+        for (int i = 0; i < 64; i++) if (env.last_data[sizeof(pr) + i] != 0u) echo_nz++;
+        assert(echo_nz > 0);
+        ec.delay_bytes = 0u; ec.flags = 0u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 240, 0, &ec, sizeof(ec));
+        assert(env.last_op == COPROC_RSP_ACK);
         /* Verify FREE releases APU completely */
         coproc_cmd_apu_config_t af;
         memset(&af, 0, sizeof(af));
