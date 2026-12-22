@@ -385,6 +385,143 @@ int main(void) {
         /* VM_STEP must reject while FIBERS owns the shared engine union */
         dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_STEP, 23, 0, &vs, sizeof(vs));
         assert(env.last_op == COPROC_RSP_ERROR);
+
+        /* VM v1 extended ISA: V/C flags, ADDI, MUL/DIV/MOD, SXTB/ZXTH, EXT LD/ST, LDI32, BR16, CALL16 */
+        assert(sizeof(coproc_vm_state_t) == 72u);
+        {
+            uint8_t d[256]; memset(d, 0, sizeof(d));
+            uint16_t ext[96];
+            size_t n = 0;
+            /* Helpers: vm_ins(op, rd, ra, rb) */
+            /* 1. ADDI: r1=10, ADDI r1,-15 -> -5, ADDI r0,5 -> still 0 */
+            ext[n++] = vm_insi(COPROC_VM_OP_LDI8, 1, 10);
+            ext[n++] = vm_insi(COPROC_VM_OP_SYS, 1, (uint8_t)-15); /* -5 */
+            ext[n++] = vm_insi(COPROC_VM_OP_SYS, 0, 0x7F); /* reserved no-op */
+            ext[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST32, 1, 0);
+            ext[n++] = 0; /* d[0] = -5 */
+            /* 2. LDI32: r2 = 0x80000000 (INT32_MIN), r3 = 1; CMP r2, r3 -> LT=1, GT=0, VS=1, LO=0, HI=1 */
+            ext[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_LDI32, 0, 2);
+            ext[n++] = 0x0000; ext[n++] = 0x8000;
+            ext[n++] = vm_insi(COPROC_VM_OP_LDI8, 3, 1);
+            ext[n++] = vm_ins(COPROC_VM_OP_BIT, 2, 3, COPROC_VM_BIT_CMP);
+            ext[n++] = vm_insi(COPROC_VM_OP_BR, COPROC_VM_BR_LT, 1);
+            ext[n++] = vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_HALT); /* fail if LT wrong */
+            ext[n++] = vm_insi(COPROC_VM_OP_BR, COPROC_VM_BR_VS, 1);
+            ext[n++] = vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_HALT);
+            ext[n++] = vm_insi(COPROC_VM_OP_BR, COPROC_VM_BR_HI, 1);
+            ext[n++] = vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_HALT);
+            /* 3. Signed overflow opposite: INT32_MAX vs -1 -> GT=1, LT=0, VS=1, LO=1 */
+            ext[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_LDI32, 0, 4);
+            ext[n++] = 0xFFFF; ext[n++] = 0x7FFF;
+            ext[n++] = vm_insi(COPROC_VM_OP_LDI8, 5, (uint8_t)-1);
+            ext[n++] = vm_ins(COPROC_VM_OP_BIT, 4, 5, COPROC_VM_BIT_CMP);
+            ext[n++] = vm_insi(COPROC_VM_OP_BR, COPROC_VM_BR_GT, 1);
+            ext[n++] = vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_HALT);
+            ext[n++] = vm_insi(COPROC_VM_OP_BR, COPROC_VM_BR_LO, 1);
+            ext[n++] = vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_HALT);
+            /* 4. MUL, SDIV, UDIV, SMOD, UMOD, INT32_MIN / -1, INT32_MIN % -1 */
+            ext[n++] = vm_ins(COPROC_VM_OP_BIT, 2, 5, COPROC_VM_BIT_SDIV); /* r2 = INT32_MIN */
+            ext[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST32, 2, 0); ext[n++] = 4;
+            ext[n++] = vm_ins(COPROC_VM_OP_BIT, 2, 5, COPROC_VM_BIT_SMOD); /* r2 = 0 */
+            ext[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST32, 2, 0); ext[n++] = 8;
+            ext[n++] = vm_insi(COPROC_VM_OP_LDI8, 6, (uint8_t)-7);
+            ext[n++] = vm_insi(COPROC_VM_OP_LDI8, 7, 6);
+            ext[n++] = vm_ins(COPROC_VM_OP_BIT, 6, 7, COPROC_VM_BIT_MUL);  /* r6 = -42 */
+            ext[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST32, 6, 0); ext[n++] = 12;
+            ext[n++] = vm_ins(COPROC_VM_OP_BIT, 5, 7, COPROC_VM_BIT_UDIV); /* 0xFFFFFFFF / 6 = 715827882 */
+            ext[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST32, 5, 0); ext[n++] = 16;
+            ext[n++] = vm_insi(COPROC_VM_OP_LDI8, 5, (uint8_t)-1);
+            ext[n++] = vm_ins(COPROC_VM_OP_BIT, 5, 7, COPROC_VM_BIT_UMOD); /* 0xFFFFFFFF % 6 = 3 */
+            ext[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST32, 5, 0); ext[n++] = 20;
+            /* 5. Extended ST8/LD8/LD8S/ST16/LD16/LD16U + SXTB/ZXTH at offset 120 (>60) & negative off -4 from fp */
+            ext[n++] = vm_insi(COPROC_VM_OP_LDI8, 8, (uint8_t)-1);
+            ext[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST8, 8, 0); ext[n++] = 120;
+            ext[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_LD8, 9, 0); ext[n++] = 120;   /* 255 */
+            ext[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_LD8S, 10, 0); ext[n++] = 120; /* -1 */
+            ext[n++] = vm_ins(COPROC_VM_OP_BIT, 11, 9, COPROC_VM_BIT_SXTB);                 /* -1 */
+            ext[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST16, 8, 0); ext[n++] = 124;
+            ext[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_LD16U, 12, 0); ext[n++] = 124;/* 65535 */
+            ext[n++] = vm_ins(COPROC_VM_OP_BIT, 14, 12, COPROC_VM_BIT_ZXTH);                /* 65535 */
+            /* Negative offset off r1 (base = 128) */
+            ext[n++] = vm_insi(COPROC_VM_OP_LDI8, 1, 127);
+            ext[n++] = vm_insi(COPROC_VM_OP_SYS, 1, 1); /* 128 */
+            ext[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST32, 9, 1); ext[n++] = (uint16_t)-104; /* d[24] = 255 */
+            ext[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST32, 10, 0); ext[n++] = 28; /* d[28] = -1 */
+            ext[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST32, 11, 0); ext[n++] = 32; /* d[32] = -1 */
+            ext[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST32, 12, 0); ext[n++] = 36; /* d[36] = 65535 */
+            ext[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST32, 14, 0); ext[n++] = 40; /* d[40] = 65535 */
+            /* 6. CALL16 + BR16 preserving r14 */
+            ext[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_CALL16, 0, 0); ext[n++] = 3; /* skip BR16(2) + fail HALT(1) */
+            ext[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_BR16, 0, COPROC_VM_BR_ALWAYS); ext[n++] = 4; /* skip fail HALT(1) + callee(3) */
+            ext[n++] = vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_HALT); /* unreachable fail */
+            /* callee (3 words): store r14 to d[44], return */
+            ext[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST32, 14, 0); ext[n++] = 44;
+            ext[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_CALL_RET, 0, 0);
+            /* pass halt */
+            ext[n++] = vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_HALT);
+            assert(n <= 96);
+
+            load_slot(&ctx, &env, 14, COPROC_BUF_VM_CODE, ext, (uint16_t)(n * 2u));
+            load_slot(&ctx, &env, 15, COPROC_BUF_VM_DATA, d, sizeof(d));
+            coproc_cmd_vm_config_t vc2 = { 14, 15, 0, 256, 0 };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_CONFIG, 30, 0, &vc2, sizeof(vc2));
+            coproc_cmd_vm_step_t vs2 = { 200, 0, 0, 0, 48, 1, 0 };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_STEP, 31, 0, &vs2, sizeof(vs2));
+            assert(env.last_op == COPROC_RSP_VM_RESULT);
+            coproc_rsp_vm_result_t vr2; memcpy(&vr2, env.last_data, sizeof(vr2));
+            assert(vr2.status == COPROC_VM_STATUS_HALTED && vr2.fault_code == 0 && vr2.out_bytes == 48);
+            int32_t outw[12]; memcpy(outw, env.last_data + sizeof(vr2), 48);
+            assert(outw[0] == -5);
+            assert(outw[1] == (int32_t)0x80000000);
+            assert(outw[2] == 0);
+            assert(outw[3] == -42);
+            assert(outw[4] == 715827882);
+            assert(outw[5] == 3);
+            assert(outw[6] == 255);
+            assert(outw[7] == -1);
+            assert(outw[8] == -1);
+            assert(outw[9] == 65535);
+            assert(outw[10] == 65535);
+            assert(outw[11] == 65535);
+            /* Divide by zero fault */
+            uint16_t divz[] = { vm_insi(COPROC_VM_OP_LDI8, 1, 5), vm_ins(COPROC_VM_OP_BIT, 1, 0, COPROC_VM_BIT_SDIV), vm_insi(COPROC_VM_OP_SYS, 0, 0) };
+            load_slot(&ctx, &env, 13, COPROC_BUF_VM_CODE, divz, sizeof(divz));
+            coproc_cmd_vm_config_t vc_dz = { 13, 15, 0, 256, 0 };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_CONFIG, 32, 0, &vc_dz, sizeof(vc_dz));
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_STEP, 33, 0, &vs2, sizeof(vs2));
+            memcpy(&vr2, env.last_data, sizeof(vr2));
+            assert(vr2.status == COPROC_VM_STATUS_FAULT && vr2.fault_code == 2);
+            /* Truncated LDI32 fault */
+            uint16_t trunc[] = { vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_LDI32, 0, 1), 0x1234 };
+            load_slot(&ctx, &env, 12, COPROC_BUF_VM_CODE, trunc, sizeof(trunc));
+            coproc_cmd_vm_config_t vc_tr = { 12, 15, 0, 256, 0 };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_CONFIG, 34, 0, &vc_tr, sizeof(vc_tr));
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_STEP, 35, 0, &vs2, sizeof(vs2));
+            memcpy(&vr2, env.last_data, sizeof(vr2));
+            assert(vr2.status == COPROC_VM_STATUS_FAULT && vr2.fault_code == 1);
+            /* OOB EXT_LD32 / EXT_ST32 / CALL16 stack faults */
+            uint16_t oob[] = {
+                vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_LD32, 1, 0), 254,
+                vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST32, 1, 0), (uint16_t)-4,
+                vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_CALL16, 0, 0), 0
+            };
+            load_slot(&ctx, &env, 11, COPROC_BUF_VM_CODE, oob, sizeof(oob));
+            coproc_cmd_vm_config_t vc_ol = { 11, 15, 0, 256, 0 };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_CONFIG, 36, 0, &vc_ol, sizeof(vc_ol));
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_STEP, 37, 0, &vs2, sizeof(vs2));
+            memcpy(&vr2, env.last_data, sizeof(vr2));
+            assert(vr2.status == COPROC_VM_STATUS_FAULT && vr2.fault_code == 3);
+            coproc_cmd_vm_config_t vc_os = { 11, 15, 2, 256, 0 };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_CONFIG, 38, 0, &vc_os, sizeof(vc_os));
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_STEP, 39, 0, &vs2, sizeof(vs2));
+            memcpy(&vr2, env.last_data, sizeof(vr2));
+            assert(vr2.status == COPROC_VM_STATUS_FAULT && vr2.fault_code == 4);
+            coproc_cmd_vm_config_t vc_oc = { 11, 15, 4, 0, 0 };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_CONFIG, 40, 0, &vc_oc, sizeof(vc_oc));
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_STEP, 41, 0, &vs2, sizeof(vs2));
+            memcpy(&vr2, env.last_data, sizeof(vr2));
+            assert(vr2.status == COPROC_VM_STATUS_FAULT && vr2.fault_code == 5);
+        }
     }
 
     /* 8. MOS 6502 (LDA #20; ADC #22; STA $10; JAM) */
