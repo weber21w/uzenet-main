@@ -1792,7 +1792,72 @@ int main(void) {
         (void)apu_flash;
     }
 
+    /* 23. Generic Physics / Particle Batch (0x18 -> 0x8E) */
+    {
+        uint8_t pgrid[64]; memset(pgrid, 0, sizeof(pgrid));
+        for (int x = 0; x < 8; x++) { pgrid[x] = 1; pgrid[56 + x] = 1; }
+        for (int y = 0; y < 8; y++) { pgrid[y * 8] = 1; pgrid[y * 8 + 7] = 1; }
+        load_slot(&ctx, &env, 7, COPROC_BUF_RAW, pgrid, sizeof(pgrid));
+
+        struct { coproc_cmd_phys_batch_t h; coproc_phys_body_t b[2]; } pb;
+        memset(&pb, 0, sizeof(pb));
+        pb.h.slot = 0xFFu; pb.h.grid_slot = 7u; pb.h.grid_w = 8u; pb.h.grid_h = 8u;
+        pb.h.tile_shift = 3u; pb.h.bounce = 200u; pb.h.drag = 255u;
+        pb.h.flags = COPROC_PHYS_FLAG_DEC_LIFE | COPROC_PHYS_FLAG_RETURN_BODIES;
+        pb.h.gx = 0; pb.h.gy = 1; pb.h.count = 2u; pb.h.substeps = 1u;
+        /* Body 0: inside room, falls with gravity */
+        pb.b[0].x = 24; pb.b[0].y = 24; pb.b[0].vx = 2; pb.b[0].vy = 0; pb.b[0].life = 10; pb.b[0].flags = COPROC_PHYS_BODY_ACTIVE;
+        /* Body 1: moving fast into right wall -> bounces + HIT flag */
+        pb.b[1].x = 50; pb.b[1].y = 24; pb.b[1].vx = 10; pb.b[1].vy = 0; pb.b[1].life = 10; pb.b[1].flags = COPROC_PHYS_BODY_ACTIVE;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_PHYS_BATCH, 2, 0, &pb, sizeof(pb));
+        assert(env.last_op == COPROC_RSP_PHYS_RESULT);
+        coproc_rsp_phys_result_t pr; memcpy(&pr, env.last_data, sizeof(pr));
+        assert(pr.alive_count == 2u && pr.hit_count == 1u);
+        coproc_phys_body_t outb[2]; memcpy(outb, env.last_data + sizeof(pr), sizeof(outb));
+        assert(outb[0].x == 26 && outb[0].y == 25 && outb[0].vy == 1 && outb[0].life == 9);
+        assert((outb[1].flags & COPROC_PHYS_BODY_HIT) != 0u && outb[1].vx < 0);
+    }
+
+    /* 24. Procedural Generators (0x19: fBm, Voronoi, Cave CA, BSP Rooms) */
+    {
+        for (uint8_t mode = 0; mode < 4u; mode++) {
+            coproc_cmd_proc_gen_t pg;
+            memset(&pg, 0, sizeof(pg));
+            pg.dst_slot = 0xFFu; pg.mode = mode; pg.width = 16u; pg.height = 16u;
+            pg.param0 = (mode == COPROC_PROC_CAVE_CA) ? 45u : (mode == COPROC_PROC_VORONOI ? 6u : 4u);
+            pg.param1 = (mode == COPROC_PROC_VORONOI) ? 1u : 3u;
+            pg.seed = 0xCAFEBABEu;
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_PROC_GEN, (uint8_t)(10 + mode), 0, &pg, sizeof(pg));
+            assert(env.last_op == COPROC_RSP_DATA_BLOB && env.last_len == 256u);
+            int varies = 0;
+            for (int i = 1; i < 256; i++) if (env.last_data[i] != env.last_data[0]) { varies = 1; break; }
+            assert(varies);
+        }
+    }
+
+    /* 25. 2D Dynamic Lightmap with Wall Occlusion (0x1A -> 0x8F) */
+    {
+        uint8_t lgrid[64]; memset(lgrid, 0, sizeof(lgrid));
+        for (int y = 0; y < 8; y++) lgrid[y * 8 + 4] = 1; /* solid wall at x=4 */
+        load_slot(&ctx, &env, 8, COPROC_BUF_RAW, lgrid, sizeof(lgrid));
+
+        struct { coproc_cmd_lightmap_t h; coproc_light_src_t l; } lm;
+        memset(&lm, 0, sizeof(lm));
+        lm.h.grid_slot = 8u; lm.h.grid_w = 8u; lm.h.grid_h = 8u; lm.h.ambient = 10u; lm.h.light_count = 1u;
+        lm.l.x = 2u; lm.l.y = 3u; lm.l.radius = 6u; lm.l.intensity = 240u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_LIGHTMAP, 20, 0, &lm, sizeof(lm));
+        assert(env.last_op == COPROC_RSP_LIGHTMAP && env.last_len == sizeof(coproc_rsp_lightmap_t) + 64u);
+        const uint8_t *m = env.last_data + sizeof(coproc_rsp_lightmap_t);
+        assert(m[3 * 8 + 2] == 250u); /* light origin = ambient + intensity */
+        assert(m[3 * 8 + 6] == 10u);  /* occluded behind wall at x=4 */
+
+        /* Verify PACK4 halves output payload */
+        lm.h.flags = COPROC_LIGHT_PACK4 | COPROC_LIGHT_LIT_WALLS;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_LIGHTMAP, 21, 0, &lm, sizeof(lm));
+        assert(env.last_op == COPROC_RSP_LIGHTMAP && env.last_len == sizeof(coproc_rsp_lightmap_t) + 32u);
+    }
+
     coproc_ctx_free(&ctx);
-    printf("test_coproc: all 22 suites passed\n");
+    printf("test_coproc: all 25 suites passed\n");
     return 0;
 }
