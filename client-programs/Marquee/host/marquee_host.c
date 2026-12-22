@@ -11,6 +11,7 @@
  */
 #include "uzenet_coproc.h"
 #include "render.h"
+#include "assets.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -198,13 +199,23 @@ static void shot_input(const struct shot *s, struct game_in *g)
 /* ---- rendering -------------------------------------------------------------- */
 
 static int use_vm;
+static long arena_cap;                   /* --arena N: the coprocessor's arena size */
 static unsigned long *prof;              /* --profile: VM steps per code word */
 static long prof_words;
 static long vm_gin, vm_stats;
 
+static uint8_t *wpn_blocks;              /* --weapons: trimmed builds swap the held weapon in */
+static int wpn_loaded = -1;
+static void load_slot(uint8_t slot, uint8_t type, const uint8_t *d, long n);
+
 static void render(const struct game_in *g, struct render_stats *st, unsigned long *steps)
 {
     *steps = 0;
+    if (wpn_blocks && g->pl[g->self].weapon != wpn_loaded) {   /* as the 644 does */
+        wpn_loaded = g->pl[g->self].weapon;
+        load_slot(SLOT_WEAPON, COPROC_BUF_SPRITE_SHEET,
+                  wpn_blocks + (long)wpn_loaded * 2 * WPN_W * WPN_H, 2L * WPN_W * WPN_H);
+    }
     if (!use_vm) {
         gin = *g;
         render_frame();
@@ -285,6 +296,11 @@ int main(int argc, char **argv)
         if (!strcmp(argv[i], "--vm") && i + 3 < argc) {
             vcode = argv[++i]; vdata = argv[++i]; vmap = argv[++i];
             use_vm = 1;
+        } else if (!strcmp(argv[i], "--weapons") && i + 1 < argc) {
+            long wn;
+            wpn_blocks = read_file(argv[++i], &wn);
+        } else if (!strcmp(argv[i], "--arena") && i + 1 < argc) {
+            arena_cap = atol(argv[++i]);
         } else if (!strcmp(argv[i], "--arms")) {
             arms = 1;
         } else if (!strcmp(argv[i], "--boom") && i + 1 < argc) {
@@ -305,10 +321,12 @@ int main(int argc, char **argv)
     }
 
     static uint8_t arena[160 * 1024];
+    if (arena_cap <= 0 || arena_cap > (long)sizeof(arena))
+        arena_cap = sizeof(arena);
     static coproc_platform_t plat;
     plat.trng_fn = trng;
     plat.cpu_mhz = 160;
-    coproc_ctx_init(&ctx, &plat, arena, sizeof(arena));
+    coproc_ctx_init(&ctx, &plat, arena, (uint32_t)arena_cap);
 
     coproc_cmd_fb_config_t fc;
     memset(&fc, 0, sizeof(fc));
@@ -344,7 +362,8 @@ int main(int argc, char **argv)
         free(code);
         free(data);
     }
-    printf("mode=%s arena=%ld bytes\n", use_vm ? "vm" : "native", arena_used);
+    printf("mode=%s arena=%ld bytes loaded, %u of %ld in use\n", use_vm ? "vm" : "native",
+           arena_used, (unsigned)ctx.arena_used, arena_cap);
 
     struct game_in g;
     struct render_stats st;

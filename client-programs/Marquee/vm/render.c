@@ -311,9 +311,9 @@ static void put_col(int x, int y0, int y1, int yanchor)
     c->x = x;
     c->y0 = y0;
     c->y1 = y1;
-    c->col = c_tex + ((c_u >> 16) & (TEX_SIZE - 1));
-    c->v0 = __mulq((y0 << 16) + 0x8000 - yanchor, c_dv);
-    c->dv = c_dv;
+    c->col = c_tex + ((c_u >> (16 + TEX_SHIFT)) & (TEX_SIZE - 1));
+    c->v0 = __mulq((y0 << 16) + 0x8000 - yanchor, c_dv) >> TEX_SHIFT;
+    c->dv = c_dv >> TEX_SHIFT;
     c->light = c_light;
     rstats.columns++;
 }
@@ -501,14 +501,14 @@ static void put_span(int y, int x0, int x1)
     p->x1 = x1;
     p->light = shade(plane_light, dist);
     p->r = 0;
-    p->u0 = wx >> 1;
-    p->v0 = wy >> 1;
+    p->u0 = wx >> (1 + TEX_SHIFT);
+    p->v0 = wy >> (1 + TEX_SHIFT);
     if (plane_water) {                               /* the current runs north */
-        p->u0 += tick << 12;
-        p->v0 += tick << 14;
+        p->u0 += tick << (12 - TEX_SHIFT);
+        p->v0 += tick << (14 - TEX_SHIFT);
     }
-    p->du = __mulq(k, cam.rx) >> 1;
-    p->dv = __mulq(k, cam.ry) >> 1;
+    p->du = __mulq(k, cam.rx) >> (1 + TEX_SHIFT);
+    p->dv = __mulq(k, cam.ry) >> (1 + TEX_SHIFT);
     rstats.spans++;
 }
 
@@ -1224,7 +1224,7 @@ static void draw_player(int p)
     rel = (fatan2(cam.y - pl->y, cam.x - pl->x) - pl->ang) & 1023;
     frame = (4 - ((rel + 128) >> 8)) & 3;
 
-    i = (map_sectors[psec[p]].light + pass + (tz >> 22)) >> 1;
+    i = ((map_sectors[psec[p]].light + pass + (tz >> 22)) >> 1) * NPSHADE >> 2;
     put_bb(SLOT_SPRITES, frame * SPR_W, SPR_W, SPR_H, SPR_STRIDE, x0, y1 - h, w, h,
            BB_COLCLIP | BB_LIGHT | (cam.flip ? BB_FLIP_X : 0),
            LIGHT_PLAYER0 + p * NPSHADE + (i < NPSHADE - 1 ? i : NPSHADE - 1));
@@ -1312,7 +1312,7 @@ static void draw_weapon(int light)
     /* the flash first and unshaded, then the weapon over it: fire leaves the
      * muzzle away from us, so the barrel is always in front of it */
     for (k = flash ? 1 : 0; k >= 0; k--)
-        put_bb(SLOT_WEAPON, (w * 2 + k) * WPN_W, WPN_W, WPN_H, WPN_STRIDE,
+        put_bb(SLOT_WEAPON, ((WPN_RESIDENT ? 0 : w * 2) + k) * WPN_W, WPN_W, WPN_H, WPN_STRIDE,
                W / 2 - WPN_W / 2, H - WPN_H + recoil - (k ? FLASH_LIFT : 0),
                WPN_W, WPN_H, k ? 0 : BB_LIGHT, light);
 }

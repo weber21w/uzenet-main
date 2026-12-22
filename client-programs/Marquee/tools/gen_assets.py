@@ -10,12 +10,15 @@ Everything is painted in floating-point RGB, then reduced to RGB332
 
 Writes:
   OUT/assets.bin   arena slot images: repeated [slot u8, buf_type u8, len u32] + bytes
-  vm/assets.h      slot ids and layout constants for the VM program
-  vm/tables.c      quarter-wave sine table
+  GEN/assets.h     slot ids and layout constants for the VM program
+  GEN/tables.c     quarter-wave sine table
+  OUT/weapons.bin  (trimmed builds) each weapon's two frames, 80x40, in order
+
+Set MARQUEE_TRIM=1 for the trimmed art; see TRIM below.
 
 Index 0 is transparent in sprites.
 
-usage: gen_assets.py OUT_DIR VM_DIR
+usage: gen_assets.py OUT_DIR GEN_DIR
 """
 import math
 import os
@@ -30,6 +33,15 @@ SPR_W, SPR_H, SPR_ROT = 24, 40, 4
 NLIGHT = 8                   # shade tables 0 (bright) .. 7 (dark)
 NPLAYER = 4
 NPSHADE = 4                  # each player gets 4 shaded recolour tables
+
+# MARQUEE_TRIM=1 builds art that fits beside the VM in a 64 KB coprocessor
+# arena: wall, flat and sky textures at half resolution (the renderer samples
+# them at half the texel density, TEX_SHIFT), 2 shades per player instead of
+# 4, and only the held weapon resident: the 644 loads its frames from
+# weapons.bin when you switch.
+TRIM = os.environ.get('MARQUEE_TRIM') == '1'
+if TRIM:
+    NPSHADE = 2
 
 SLOT_WALLS, SLOT_SKY, SLOT_FLAT0, SLOT_SPRITES, SLOT_LIGHT, SLOT_WEAPON, SLOT_FX = 1, 2, 3, 11, 12, 13, 10
 SLOT_BEAM = 9
@@ -644,9 +656,13 @@ def sky():
 
 def skyline_bytes():
     img = skyline()
+    return skyline_raw(half(img) if TRIM else img)
+
+
+def skyline_raw(img):
     out = []
-    for x in range(SKY_W):
-        for y in range(SKY_H):
+    for x in range(len(img[0])):
+        for y in range(len(img)):
             c = img[y][x]
             v = 0 if c is None else px(c, x, y, False)
             if c is not None and v == 0:
@@ -1476,13 +1492,38 @@ def shade_level(c, i):
     return (r * k, g * k * 0.96, min(1.0, b * k ** 0.8 + 0.16 * (1 - k) * min(1.0, lum * 2)))
 
 
+def half(img):
+    """average 2x2 blocks: the image at half resolution"""
+    h, w = len(img) // 2, len(img[0]) // 2
+    out = canvas(w, h)
+    for y in range(h):
+        for x in range(w):
+            cs = [img[2 * y + j][2 * x + i] for j in (0, 1) for i in (0, 1)]
+            cs = [c for c in cs if c is not None]
+            special = [c for c in cs if isinstance(c[0], str)]   # fullbright and key colours
+            if len(cs) < 2:
+                out[y][x] = None
+            elif special:
+                out[y][x] = special[0]
+            else:
+                out[y][x] = tuple(sum(c[k] for c in cs) / len(cs) for k in range(3))
+    return out
+
+
+def tex_bytes(img, colmajor, dither=True):
+    if not TRIM:
+        return to_bytes(img, colmajor, dither)
+    return to_bytes(half(img), colmajor, dither)
+
+
 def light_tables():
     out = bytearray()
     for i in range(NLIGHT):
         for c in range(256):
             out.append(c if c in FB_CODES else q(shade_level(split(c), i), 0, 0, False))
     for p in range(NPLAYER):
-        for s in range(NPSHADE):
+        for s0 in range(NPSHADE):
+            s = s0 * 4 // NPSHADE                               # the same 4 steps, fewer of them
             for c in range(256):
                 if c in KEYS:
                     col = PLAYER_COLS[p][KEYS.index(c)]
@@ -1501,8 +1542,8 @@ def main():
     out_dir, vm_dir = sys.argv[1], sys.argv[2]
     os.makedirs(out_dir, exist_ok=True)
     rnd = random.Random(1)
-    walls = b''.join(to_bytes(globals()['tex_' + n](rnd), True) for n in WALLS)
-    flats = [to_bytes(globals()['flat_' + n](rnd), False) for n in FLATS]
+    walls = b''.join(tex_bytes(globals()['tex_' + n](rnd), True) for n in WALLS)
+    flats = [tex_bytes(globals()['flat_' + n](rnd), False) for n in FLATS]
     sheet = [0] * (SPR_W * SPR_ROT * SPR_H)
     frnd = random.Random(5)
     for r in range(SPR_ROT):
@@ -1510,10 +1551,17 @@ def main():
         for y in range(SPR_H):
             for x in range(SPR_W):
                 sheet[y * SPR_W * SPR_ROT + r * SPR_W + x] = f[y * SPR_W + x]
-    slots = [(SLOT_WALLS, BUF_RAW, walls), (SLOT_SKY, BUF_RAW, to_bytes(sky(), True) + skyline_bytes()),
+    wsheet = weapon()
+    wsw = 2 * WPN_W * len(WEAPONS)
+    wblocks = [bytes(wsheet[y * wsw + w * 2 * WPN_W + x] for y in range(WPN_H) for x in range(2 * WPN_W))
+               for w in range(len(WEAPONS))]                 # each weapon's 2 frames, 80 wide
+    if TRIM:
+        with open(os.path.join(out_dir, 'weapons.bin'), 'wb') as f:
+            f.write(b''.join(wblocks))
+    slots = [(SLOT_WALLS, BUF_RAW, walls), (SLOT_SKY, BUF_RAW, tex_bytes(sky(), True) + skyline_bytes()),
              (SLOT_SPRITES, BUF_SPRITE_SHEET, bytes(sheet)),
              (SLOT_LIGHT, BUF_TEX_LUT, light_tables()),
-             (SLOT_WEAPON, BUF_SPRITE_SHEET, weapon()),
+             (SLOT_WEAPON, BUF_SPRITE_SHEET, wblocks[1] if TRIM else wsheet),
              (SLOT_FX, BUF_SPRITE_SHEET, fx_sheet()),
              (SLOT_BEAM, BUF_RAW, beam_tex())]
     slots += [(SLOT_FLAT0 + i, BUF_RAW, f) for i, f in enumerate(flats)]
@@ -1524,16 +1572,18 @@ def main():
 
     h = ['/* Generated by tools/gen_assets.py. Do not edit. */',
          '#ifndef MARQUEE_ASSETS_H', '#define MARQUEE_ASSETS_H',
-         '#define SLOT_WALLS   %d  /* %d textures, %dx%d, column-major */' % (SLOT_WALLS, len(WALLS), TEX, TEX),
-         '#define SLOT_SKY     %d  /* clouds then skyline, %dx%d each, column-major */' % (SLOT_SKY, SKY_W, SKY_H),
-         '#define SLOT_FLAT0   %d  /* %d flats, %dx%d, row-major, one per slot */' % (SLOT_FLAT0, len(FLATS), TEX, TEX),
+         '#define SLOT_WALLS   %d  /* %d textures, %dx%d, column-major */' % (SLOT_WALLS, len(WALLS), TEX >> TRIM, TEX >> TRIM),
+         '#define SLOT_SKY     %d  /* clouds then skyline, %dx%d each, column-major */' % (SLOT_SKY, SKY_W >> TRIM, SKY_H >> TRIM),
+         '#define SLOT_FLAT0   %d  /* %d flats, %dx%d, row-major, one per slot */' % (SLOT_FLAT0, len(FLATS), TEX >> TRIM, TEX >> TRIM),
          '#define SLOT_SPRITES %d' % SLOT_SPRITES,
          '#define SLOT_LIGHT   %d' % SLOT_LIGHT,
-         '#define TEX_SIZE %d' % TEX, '#define LOG2_TEX %d' % LOG2_TEX,
-         '#define SKY_W %d' % SKY_W, '#define SKY_H %d' % SKY_H, '#define LOG2_SKY_H 5',
+         '#define TEX_SIZE %d' % (TEX >> TRIM), '#define LOG2_TEX %d' % (LOG2_TEX - TRIM),
+         '#define TEX_SHIFT %d   /* texels are 2^TEX_SHIFT world texels wide */' % TRIM,
+         '#define SKY_W %d' % (SKY_W >> TRIM), '#define SKY_H %d' % (SKY_H >> TRIM), '#define LOG2_SKY_H %d' % (5 - TRIM),
          '#define SPR_W %d' % SPR_W, '#define SPR_H %d' % SPR_H, '#define SPR_STRIDE %d' % (SPR_W * SPR_ROT),
          '#define SLOT_WEAPON %d' % SLOT_WEAPON,
-         '#define WPN_W %d' % WPN_W, '#define WPN_H %d' % WPN_H, '#define WPN_STRIDE %d' % (2 * WPN_W * len(WEAPONS)), '#define FLASH_LIFT %d' % FLASH_LIFT,
+         '#define WPN_W %d' % WPN_W, '#define WPN_H %d' % WPN_H, '#define WPN_STRIDE %d' % (2 * WPN_W * (1 if TRIM else len(WEAPONS))),
+         '#define WPN_RESIDENT %d  /* 1: only the held weapon is in SLOT_WEAPON */' % TRIM, '#define FLASH_LIFT %d' % FLASH_LIFT,
          '#define SLOT_FX %d' % SLOT_FX, '#define SLOT_BEAM %d  /* 4 columns of 16, column-major */' % SLOT_BEAM, '#define FXS %d' % FXS, '#define FX_STRIDE %d' % (FXS * FX_FRAMES),
          '#define PLAYER_H 64            /* world units */',
          '#define PLAYER_W %d' % round(64 * SPR_W / SPR_H),
