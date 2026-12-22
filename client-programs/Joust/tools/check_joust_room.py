@@ -11,6 +11,7 @@ p=argparse.ArgumentParser();p.add_argument('emulator',type=Path);p.add_argument(
 p.add_argument('--firmware',type=Path,default=ROOT.parents[2]/'uzenet-master')
 p.add_argument('--steps',type=int,default=260)
 p.add_argument('--late-join-step',type=int,default=40)
+p.add_argument('--baud',type=int,default=9600,choices=(9600,115200))
 p.add_argument('--menu-test',action='store_true');args=p.parse_args()
 sys.path.insert(0,str(args.emulator_source.resolve()/'tools'))
 from test_uzenet_room import port
@@ -22,7 +23,8 @@ original_run=uzenet_local.run
 def build_service(*arguments):
  values=list(arguments)
  if values and values[0]=='cc' and any(str(v).endswith('room-server-local.c') for v in values):
-  values.insert(1,str(args.firmware/'uzenet-audit/native.c'))
+  if not any(str(v).endswith('uzenet-audit/native.c') for v in values):
+   values.insert(1,str(args.firmware/'uzenet-audit/native.c'))
   if subprocess.check_output(['openssl','version'],text=True).startswith('OpenSSL 1.'):
    values.insert(1,'-DSSL_get1_peer_certificate=SSL_get_peer_certificate')
  return original_run(*values)
@@ -41,7 +43,7 @@ ram_size=1213
 rom=(ROOT/'default/JOUST78.UZE').read_bytes()
 binary=out/'flash.bin';subprocess.run(['avr-objcopy','-O','binary','-R','.eeprom',str(ROOT/'default/JOUST78.elf'),str(binary)],check=True)
 assert rom[512:]==binary.read_bytes(),'Packaged ROM differs from ELF'
-local=LocalNetwork(args.firmware,out/'services');apis=[];processes=[];logs=[]
+local=LocalNetwork(args.firmware,out/'services',baud=args.baud);apis=[];processes=[];logs=[]
 seen=[{},{}];steps=[0,0];matched=0;guest_entered=False;join_frame=None;preserved=None;ended=[False,False];line_deviation=0;uart_checks=0;transfer_fields=0
 menu_seen=[False,False];back_seen=[False,False];names_seen=[False,False]
 def read(i,name,n=1):return apis[i].memory('SRAM',sym[name],n)

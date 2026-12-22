@@ -9,7 +9,8 @@ enum { JNET_OFF,JNET_CONNECT,JNET_WAITING,JNET_ROOM,JNET_BARRIER,
        JNET_HASH,JNET_FINISH,JNET_FINISH_NEXT,JNET_UPLOAD,JNET_DOWNLOAD,JNET_JOIN_COMMIT,
        JNET_INFO,JNET_FORMAT,JNET_MAP,JNET_POLICY,JNET_START,
        JNET_STATUS_LOBBY,JNET_POLL,JNET_STATUS_INPUT,JNET_RETRY_INPUT,
-       JNET_NAME0,JNET_NAME1,JNET_SETUP_NEXT,JNET_NAME_NEXT };
+       JNET_NAME0,JNET_NAME1,JNET_SETUP_NEXT,JNET_NAME_NEXT,
+       JNET_LOBBY_TEXT,JNET_FAIL_STATUS };
 #if WITH_UZENET
 void JoustNet_Init(void);
 void JoustNet_Start(u8 setup[25]);
@@ -24,6 +25,7 @@ void JoustNet_End(void);
 u8 JoustNet_Players(void);
 u8 JoustNet_Status(void);
 u8 JoustNet_Reason(void);
+const char *JoustNet_StatusText(void);
 bool JoustNet_Stalled(void);
 const u8 *JoustNet_Name(u8 seat);
 /* Native command pool: borrowed only in lobby/transfer or its final 16
@@ -42,6 +44,7 @@ u8 *JoustNet_Workspace(void);
 #define JoustNet_End() ((void)0)
 #define JoustNet_Status() 0
 #define JoustNet_Reason() 0
+#define JoustNet_StatusText() ((const char *)0)
 #define JoustNet_Stalled() false
 #endif
 #endif

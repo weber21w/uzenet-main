@@ -197,6 +197,10 @@ def main():
     palette_header=(args.kernel/'videoMode13/paletteTable.h').read_text()
     for table in ('PaletteStandardToExtendedTable','PaletteExtendedToStandardTable'):
         palette_header=palette_header.replace(f'{table}[] PROGMEM',f'{table}[] __attribute__((section(".joust_palette_tables"),aligned(256),used,externally_visible))')
+    # PaletteEncodingTable[0..224] equals PaletteExtendedToStandardTable[0..224] & 0xF,
+    # and entry 225 is 0x0. Append that final 0x00 so SetPalette/SetPaletteColor reuse
+    # PaletteExtendedToStandardTable without duplicating 226 bytes in flash.
+    palette_header=palette_header.replace('\t0x0E\n};', '\t0x0E,0x00\n};', 1)
     (shadow/'videoMode13/paletteTable.h').write_text(palette_header)
     shutil.copyfile(ROOT/'tools/native_mode13_span_avr.h',shadow/'videoMode13/native_mode13_span_avr.h')
     # Stock extended-palette blitting ignores sprite flip flags. Add that
@@ -214,6 +218,7 @@ def main():
     process_begin=video.index('\tvoid ProcessSprites(){')
     process_end=video.index('\n\t#if SCROLLING == 1',process_begin)
     video=video[:process_begin]+(ROOT/'tools/native_mode13_compositor.c').read_text()+video[process_end:]
+    video = video.replace('PaletteEncodingTable[i]', 'PaletteExtendedToStandardTable[i]')
     (shadow / 'videoMode13/videoMode13.c').write_text(video)
     (shadow / 'uzeboxVideoEngine.c').write_text((args.kernel / 'uzeboxVideoEngine.c').read_text())
     engine_core = (args.kernel / 'uzeboxVideoEngineCore.s').read_text()
@@ -267,6 +272,7 @@ def main():
     prolog_end = core.index('\t; Non-scrolling mode uses', prolog)
     core = core[:prolog] + '\tWAIT r16,7*MAX_RAMTILES+5\n\tWAIT r16,7*MAX_RAMTILES+4\n\n' + core[prolog_end:]
     core = core.replace('call RestoreBackground', '/* RAM composition persists; no automatic restoration. */')
+    core = core.replace('\nBlitSprite:\n', '\n.section .text.BlitSprite\nBlitSprite:\n')
     core = re.sub(r'^.*ram_tiles_restore:.*\n', '', core, flags=re.M)
     core = core.replace('.global ram_tiles_restore', '')
     video = re.sub(r'^.*extern struct BgRestoreStruct ram_tiles_restore\[\];.*\n', '', video, flags=re.M)
@@ -392,7 +398,7 @@ def main():
             run([cc, *profile, *flags, '-c', source, '-o', obj])
             objects.append(obj)
         data_start=(0x800100+256+count*32+((args.screen_lines+7)//8)*20+1+1)&~1
-        run([cc, '-mmcu=atmega644', '-flto', '-mcall-prologues', '-Wl,--gc-sections,--relax,-Map=' + str(build / 'JOUST78.map'),
+        run([cc, '-mmcu=atmega644', '-Os', '-flto', '-fno-inline-small-functions', '-fmerge-all-constants', '-mcall-prologues', '-Wl,--gc-sections,--relax,-Map=' + str(build / 'JOUST78.map'),
              f'-Wl,--section-start=.data={data_start:#x}',
              '-T', linkscript, *objects, '-o', elf])
         symbols = run([shutil.which('avr-nm'), '-n', elf])

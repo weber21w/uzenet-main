@@ -28,6 +28,7 @@ u8 joust_native_tile_scratch[(JOUST_VIEW_TILE_COLUMNS * SCREEN_TILES_V + 7u) / 8
 volatile u8 joust_native_compositor_busy;
 volatile u8 joust_native_prepare_stage;
 extern void ProcessSprites(void);
+extern void CopyTileToRam(unsigned char romTile, unsigned char ramTile);
 extern u8 free_tile_index;
 extern u8 ram_tiles[];
 extern const u8 PaletteExtendedToStandardTable[] PROGMEM;

@@ -12,6 +12,7 @@ extern uint8_t UCSR0B,UCSR0A,UBRR0H,UBRR0L,UCSR0C,PORTD,DDRD,SREG;
 #define UCSZ00 1
 #define RXEN0 4
 #define TXEN0 3
+#define PD1 1
 #define PD3 3
 #define _BV(x) (1u<<(x))
 ''')

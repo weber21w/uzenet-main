@@ -13,13 +13,14 @@ u8 joust_buttons[2],joust_pressed[2];
 struct SpriteStruct sprites[7];
 static u8 phase,starts,stops,begins,ends,players=1;
 static u16 seed=0x527a;
-void JoustNet_Start(u8 *setup){assert(setup==(u8 *)sprites);starts++;phase=JNET_CONNECT;}
+void JoustNet_Start(u8 setup[25]){assert(setup==(u8 *)sprites);starts++;phase=JNET_CONNECT;}
 void JoustNet_Stop(void){stops++;phase=JNET_OFF;}
 u8 JoustNet_Phase(void){return phase;}
 u16 JoustNet_Seed(void){return seed;}
 u8 JoustNet_Players(void){return players;}
 u8 JoustNet_Status(void){return 3;}
 u8 JoustNet_Reason(void){return 0;}
+const char *JoustNet_StatusText(void){return 0;}
 bool JoustNet_Stalled(void){return false;}
 const u8 *JoustNet_Name(u8 seat){return (const u8 *)(seat?"PLAYER 2":"PLAYER 1");}
 bool JoustNet_Playing(void){return (phase>=JNET_BARRIER && phase<=JNET_END) || phase>=JNET_HASH;}

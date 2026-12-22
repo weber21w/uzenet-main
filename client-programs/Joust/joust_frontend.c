@@ -176,10 +176,20 @@ bool FrontendFrameGate(void){
  if((u8)(R8(TimerLo)-R8(GamePacingTimer))<2)return false;
  W8(GamePacingTimer,R8(TimerLo));return true;
 }
-static void text(void (*tile)(void *,u8,u8,u8),u8 x,u8 y,const char *s){
- char c;while((c=JOUST_READ_BYTE(s,0))){
-  u8 glyph=c>='A'&&c<='Z'?c-'A'+0x17:c>='0'&&c<='9'?c-'0'+1:0;
-  tile(NULL,x++,y,glyph?JOUST_VIEW_TILE_GLYPH_BASE+glyph:JoustViewTile_Empty);s++;
+static __attribute__((noinline)) u8 glyph_tile(u8 c){
+ if((u8)(c-'a')<26u)c-=32u;
+ u8 glyph=(u8)(c-'A')<26u?c-'A'+0x17:(u8)(c-'0')<10u?c-'0'+1:0;
+ return glyph?JOUST_VIEW_TILE_GLYPH_BASE+glyph:JoustViewTile_Empty;
+}
+static __attribute__((noinline)) void text(void (*tile)(void *,u8,u8,u8),u8 x,u8 y,const char *s){
+ char c;while((c=JOUST_READ_BYTE(s,0))){tile(NULL,x++,y,glyph_tile((u8)c));s++;}
+}
+static __attribute__((noinline)) void text_ram(void (*tile)(void *,u8,u8,u8),u8 y,const char *s){
+ u8 x=1;
+ for(;*s;s++){
+  u8 c=(u8)*s;
+  if(c=='\n'){y+=2;x=1;continue;}
+  if(x<19u)tile(NULL,x++,y,glyph_tile(c));
  }
 }
 void JoustFrontend_Draw(void (*tile)(void *,u8,u8,u8)){
@@ -205,10 +215,7 @@ void JoustFrontend_Draw(void (*tile)(void *,u8,u8,u8)){
   if(JoustNet_Playing())for(u8 seat=0;seat<2;seat++){
    u8 y=16+seat*2;text(tile,2,y,seat?JOUST_PSTR("P2"):JOUST_PSTR("P1"));
    const u8 *name=JoustNet_Name(seat);
-   for(u8 i=0;i<8;i++){
-    u8 c=name[i],glyph=c>='A'&&c<='Z'?c-'A'+0x17:c>='0'&&c<='9'?c-'0'+1:0;
-    tile(NULL,5+i,y,glyph?JOUST_VIEW_TILE_GLYPH_BASE+glyph:JoustViewTile_Empty);
-   }
+   for(u8 i=0;i<8;i++)tile(NULL,5+i,y,glyph_tile(name[i]));
   }
 #endif
   return;
@@ -223,26 +230,16 @@ void JoustFrontend_Draw(void (*tile)(void *,u8,u8,u8)){
   text(tile,4,18,level);text(tile,3,20,JOUST_PSTR("A START  P2 JOIN"));
  }else{
   text(tile,6,8,JOUST_PSTR("UZENET"));
-  const char *message;
   u8 phase=JoustNet_Phase(),reason=JoustNet_Reason();
-  if(joust_frontend_mode==JERROR){
-   if(reason==255)message=JOUST_PSTR("UPDATE ESP FIRMWARE");
-   else if(reason==254)message=JOUST_PSTR("CONNECTION TIMEOUT");
-   else if((reason>>4)==3 || reason==0x26)message=JOUST_PSTR("GAME DESYNC");
-   else if(reason==0x27)message=JOUST_PSTR("DELAY MISMATCH");
-   else if(reason==0x2a)message=JOUST_PSTR("SYNC FAILED");
-   else message=JOUST_PSTR("CONNECTION ERROR");
-  }else if(phase>=JNET_UPLOAD && phase<=JNET_JOIN_COMMIT)message=JOUST_PSTR("SYNCING GAME");
-  else switch(JoustNet_Status()){
-   case 2:message=JOUST_PSTR("JOINING ROOM");break;
-   case 3:message=JOUST_PSTR("WAITING PLAYER");break;
-   case 4:message=JOUST_PSTR("WAITING READY");break;
-   case 5:message=JOUST_PSTR("SYNCING GAME");break;
-   case 7:message=JOUST_PSTR("WAITING INPUT");break;
-   case 8:message=JOUST_PSTR("RECONNECTING");break;
-   default:message=JOUST_PSTR("CONNECTING");break;
+  const char *st=JoustNet_StatusText();
+  if(phase>=JNET_UPLOAD && phase<=JNET_JOIN_COMMIT)text(tile,1,12,JOUST_PSTR("SYNCING GAME"));
+  else if(st && !(joust_frontend_mode==JERROR && reason==255))text_ram(tile,12,st);
+  else{
+   const char *message=JOUST_PSTR("CONNECTING");
+   if(joust_frontend_mode==JERROR)message=reason==255?JOUST_PSTR("UPDATE FIRMWARE"):JOUST_PSTR("CONNECTION ERROR");
+   else if(JoustNet_Status()==3)message=JOUST_PSTR("WAITING PLAYER");
+   text(tile,1,12,message);
   }
-  text(tile,1,12,message);
   if(!(phase>=JNET_UPLOAD && phase<=JNET_JOIN_COMMIT))text(tile,5,18,JOUST_PSTR("B CANCEL"));
  }
 }
