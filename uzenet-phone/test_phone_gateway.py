@@ -348,8 +348,12 @@ def main() -> None:
             st = wait_for_op(conn, guest_id, PHN_SV_STATE)
             assert st[1] == PHN_CS_ERROR and st[2] == PHN_RSN_GUEST_DENIED, st
 
-            # 4. Toll-fraud / 911 / international blocked on shared trunk
-            for bad_num in (b"911", b"19005551212", b"442079460000"):
+            # 4. Global emergency numbers & toll-fraud / international blocked on shared trunk
+            for bad_num in (
+                b"911", b"1911", b"933", b"988", b"112", b"999", b"000", b"111",
+                b"01144999", b"00112", b"49112", b"61000", b"19115551212", b"13129111234",
+                b"19005551212", b"442079460000",
+            ):
                 send_room_frame(conn, alice_id, bytes([PHN_CL_DIAL, 0, len(bad_num)]) + bad_num)
                 st = wait_for_op(conn, alice_id, PHN_SV_STATE)
                 assert st[1] == PHN_CS_ERROR and st[2] == PHN_RSN_NUMBER_BLOCKED, (bad_num, st)
@@ -439,10 +443,16 @@ def main() -> None:
             st = wait_for_op(conn, alice_id, PHN_SV_STATE)
             assert st[1] == PHN_CS_ERROR and st[2] == PHN_RSN_QUOTA_EXCEEDED, st
 
-            # 8. Bob uses his personal BYO SIP (407 SHA-256 Digest + international prefix allowed)
+            # 8. Bob uses his personal BYO SIP: global emergency numbers STILL blocked,
+            #    while normal international numbers (442079460000) work via 407 SHA-256 Digest
             send_room_frame(conn, bob_id, bytes([PHN_CL_HELLO, 1]))
             binfo = wait_for_op(conn, bob_id, PHN_SV_INFO)
             assert binfo[2] == PHN_TRUNK_PERSONAL
+            for emerg in (b"911", b"1911", b"933", b"112", b"999", b"000", b"111", b"01144999", b"00112", b"49112", b"81110", b"2710111"):
+                send_room_frame(conn, bob_id, bytes([PHN_CL_DIAL, 0, len(emerg)]) + emerg)
+                est = wait_for_op(conn, bob_id, PHN_SV_STATE)
+                assert est[1] == PHN_CS_ERROR and est[2] == PHN_RSN_NUMBER_BLOCKED, (emerg, est)
+            assert personal_sip.invites_seen == 0
             send_room_frame(conn, bob_id, bytes([PHN_CL_DIAL, 0, 12]) + b"442079460000")
             bmedia = wait_for_op(conn, bob_id, PHN_SV_MEDIA_READY)
             assert bmedia[10] == PHN_TRUNK_PERSONAL

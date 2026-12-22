@@ -619,6 +619,55 @@ static bool csv_prefix_matches(const char *csv, const char *number) {
     return false;
 }
 
+static bool is_emergency_number(const char *num) {
+    /* Strip leading international exit prefixes (011 or 00) before inspection */
+    const char *p = num;
+    if (strncmp(p, "011", 3) == 0) p += 3;
+    else if (strncmp(p, "00", 2) == 0) p += 2;
+
+    /* Exact global emergency & crisis short codes (with or without leading 1) */
+    static const char *const EXACT_EMERG[] = {
+        "911", "1911", "933", "1933", "988", "1988",
+        "112", "999", "000", "111", "106",
+        "110", "113", "114", "115", "117", "118", "119",
+        "15", "17", "18", "061", "062", "080", "091", "092",
+        "100", "101", "102", "103", "104", "107", "108", "109",
+        "120", "122", "123", "130", "131", "132", "133", "144",
+        "150", "155", "158", "166", "177",
+        "190", "191", "192", "193", "194", "197", "199",
+        "912", "990", "991", "992", "993", "994", "995", "997", "998",
+        "10111", "10177",
+        /* Country-code + emergency combinations (e.g. 44999, 49112, 61000, 64111) */
+        "44999", "44112", "49110", "49112", "33112", "3315", "3317", "3318",
+        "39112", "39113", "39115", "39118", "34112", "31112", "32112",
+        "46112", "47112", "47113", "45112", "41112", "41117", "41118", "41144",
+        "43112", "43122", "43133", "43144", "48112", "48997", "48998", "48999",
+        "61000", "61112", "64111", "81110", "81119", "82112", "82119",
+        "86110", "86119", "86120", "91112", "91100", "91101", "91102", "91108",
+        "55190", "55192", "55193", "52911", "2710111", "2710177", "27112",
+        NULL
+    };
+    for (size_t i = 0; EXACT_EMERG[i] != NULL; ++i) {
+        if (strcmp(num, EXACT_EMERG[i]) == 0 || strcmp(p, EXACT_EMERG[i]) == 0) {
+            return true;
+        }
+    }
+    /* Block any number prefixed with emergency short codes (e.g. 911xxxx, 1911xxx, 112xxx, 999xxx, 000xxx) */
+    if (strncmp(p, "911", 3) == 0 || strncmp(p, "1911", 4) == 0 ||
+        strncmp(p, "933", 3) == 0 || strncmp(p, "1933", 4) == 0 ||
+        strncmp(p, "988", 3) == 0 || strncmp(p, "1988", 4) == 0 ||
+        strncmp(p, "112", 3) == 0 || strncmp(p, "999", 3) == 0 ||
+        strncmp(p, "000", 3) == 0 || strncmp(p, "111", 3) == 0) {
+        return true;
+    }
+    /* Block NANP N11 area codes (1-X11-...) and N11 exchanges (1-XXX-X11-...) */
+    if (strlen(p) == 11 && p[0] == '1') {
+        if (p[2] == '1' && p[3] == '1') return true;
+        if (p[5] == '1' && p[6] == '1') return true;
+    }
+    return false;
+}
+
 static uint8_t normalize_and_validate_number(const char *raw, size_t raw_len,
                                              const phone_trunk_t *trunk,
                                              char out_num[PHN_MAX_DIGITS + 2]) {
@@ -636,16 +685,23 @@ static uint8_t normalize_and_validate_number(const char *raw, size_t raw_len,
     }
     out_num[n] = '\0';
 
-    /* Always block emergency short codes on every trunk */
-    if (strcmp(out_num, "911") == 0 || strcmp(out_num, "1911") == 0 ||
-        strcmp(out_num, "988") == 0 || strcmp(out_num, "1988") == 0) {
+    /* Unconditionally block emergency numbers worldwide on ALL trunks (shared & BYO SIP) */
+    if (is_emergency_number(out_num)) {
         return PHN_RSN_NUMBER_BLOCKED;
     }
     /* Allow VoIP.ms free echo test (4443) for audio verification */
     if (strcmp(out_num, "4443") == 0) {
         return PHN_RSN_OK;
     }
-    if (n < 7u || n > 15u) return PHN_RSN_BAD_NUMBER;
+    /* Reject all other short codes (< 7 digits, or < 7 digits after stripping 011/00) */
+    {
+        const char *stripped = out_num;
+        if (strncmp(stripped, "011", 3) == 0) stripped += 3;
+        else if (strncmp(stripped, "00", 2) == 0) stripped += 2;
+        if (n < 7u || n > 15u || strlen(stripped) < 7u) {
+            return PHN_RSN_NUMBER_BLOCKED;
+        }
+    }
 
     /* Convenience: normalize 10-digit NANP NXX-NXX-XXXX -> 1NXXNXXXXXX */
     if (n == 10u && out_num[0] >= '2' && out_num[0] <= '9') {
@@ -654,7 +710,20 @@ static uint8_t normalize_and_validate_number(const char *raw, size_t raw_len,
         n++;
     }
 
+    /* Re-check emergency / N11 rules after 10->11 NANP normalization */
+    if (is_emergency_number(out_num)) {
+        return PHN_RSN_NUMBER_BLOCKED;
+    }
+
     if (trunk->trunk_kind == PHN_TRUNK_SHARED) {
+        /* When shared trunk restricts to NANP ('1'), enforce strict 11-digit 1-NXX-NXX-XXXX */
+        if (strcmp(trunk->allowed_prefixes, "1") == 0) {
+            if (n != 11u || out_num[0] != '1' ||
+                out_num[1] < '2' || out_num[1] > '9' ||
+                out_num[4] < '2' || out_num[4] > '9') {
+                return PHN_RSN_NUMBER_BLOCKED;
+            }
+        }
         if (trunk->blocked_prefixes[0] && csv_prefix_matches(trunk->blocked_prefixes, out_num)) {
             return PHN_RSN_NUMBER_BLOCKED;
         }
