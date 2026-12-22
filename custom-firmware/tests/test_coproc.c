@@ -521,6 +521,89 @@ int main(void) {
             dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_STEP, 41, 0, &vs2, sizeof(vs2));
             memcpy(&vr2, env.last_data, sizeof(vr2));
             assert(vr2.status == COPROC_VM_STATUS_FAULT && vr2.fault_code == 5);
+
+            /* SYS_FB_DRAW (0x02): execute display list from VM_DATA with zero recursion */
+            {
+                uint8_t dfb[256]; memset(dfb, 0, sizeof(dfb));
+                coproc_fb_op_clear_t clr = { COPROC_FB_OP_CLEAR, 0x05 };
+                coproc_fb_op_rect_t rect = { COPROC_FB_OP_RECT, 0x0A, 1, 2, 3, 2 };
+                memcpy(dfb + 64, &clr, sizeof(clr));
+                memcpy(dfb + 64 + sizeof(clr), &rect, sizeof(rect));
+                uint16_t dlist_len = (uint16_t)(sizeof(clr) + sizeof(rect));
+                dfb[128] = 0xEE; /* invalid FB opcode */
+                uint16_t sys_fb[] = {
+                    /* entry 0: valid display list -> store r1 (err=0) to dfb[0] */
+                    vm_insi(COPROC_VM_OP_LDI8, 1, 64),
+                    vm_insi(COPROC_VM_OP_LDI8, 2, (int8_t)dlist_len),
+                    vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_FB_DRAW),
+                    vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST32, 1, 0), 0,
+                    vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_HALT),
+                    /* entry 6: zero-length display list -> no-op, r1=0 */
+                    vm_insi(COPROC_VM_OP_LDI8, 1, 77),
+                    vm_insi(COPROC_VM_OP_LDI8, 2, 0),
+                    vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_FB_DRAW),
+                    vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST32, 1, 0), 4,
+                    vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_HALT),
+                    /* entry 12: bad FB opcode -> r1=COPROC_ERR_BAD_OPCODE */
+                    vm_insi(COPROC_VM_OP_LDI8, 1, 127),
+                    vm_insi(COPROC_VM_OP_SYS, 1, 1), /* 128 */
+                    vm_insi(COPROC_VM_OP_LDI8, 2, 1),
+                    vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_FB_DRAW),
+                    vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST32, 1, 0), 8,
+                    vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_HALT),
+                    /* entry 19: OOB display list -> fault 3 */
+                    vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_LDI32, 0, 1), 250, 0,
+                    vm_insi(COPROC_VM_OP_LDI8, 2, 16),
+                    vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_FB_DRAW),
+                    vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_HALT)
+                };
+                static uint8_t arena_fb[4096];
+                coproc_ctx_t fctx;
+                mock_env_t fenv; memset(&fenv, 0, sizeof(fenv));
+                coproc_platform_t fplat = plat; fplat.user = &fenv;
+                coproc_ctx_init(&fctx, &fplat, arena_fb, sizeof(arena_fb));
+                load_slot(&fctx, &fenv, 0, COPROC_BUF_VM_CODE, sys_fb, sizeof(sys_fb));
+                load_slot(&fctx, &fenv, 1, COPROC_BUF_VM_DATA, dfb, sizeof(dfb));
+                coproc_cmd_fb_config_t fbc = { 8, 8, COPROC_FMT_8BPP, 0, 0, 0, {0}, {0}, {0} };
+                dispatch_via_wire(&fctx, &fenv, COPROC_CMD_FB_CONFIG, 42, 0, &fbc, sizeof(fbc));
+                assert(fenv.last_op == COPROC_RSP_ACK);
+                coproc_cmd_vm_step_t vs_fb = { 100, 0, 0, 0, 12, 1, 0 };
+                coproc_cmd_vm_config_t vcf = { 0, 1, 0, 256, 0 };
+                dispatch_via_wire(&fctx, &fenv, COPROC_CMD_VM_CONFIG, 43, 0, &vcf, sizeof(vcf));
+                dispatch_via_wire(&fctx, &fenv, COPROC_CMD_VM_STEP, 44, 0, &vs_fb, sizeof(vs_fb));
+                memcpy(&vr2, fenv.last_data, sizeof(vr2));
+                assert(vr2.status == COPROC_VM_STATUS_HALTED && vr2.fault_code == 0);
+                int32_t fb_err; memcpy(&fb_err, fenv.last_data + sizeof(vr2), 4);
+                assert(fb_err == 0);
+                /* Confirm cleared + rect pixels via FB_READ_LINES */
+                coproc_cmd_fb_read_lines_t rl = { 0, 4, COPROC_FB_PACK_RAW, 0 };
+                dispatch_via_wire(&fctx, &fenv, COPROC_CMD_FB_READ_LINES, 45, 0, &rl, sizeof(rl));
+                assert(fenv.last_op == COPROC_RSP_FB_LINES);
+                const uint8_t *px = fenv.last_data + sizeof(coproc_rsp_fb_lines_t);
+                assert(px[0] == 0x05 && px[2 * 8 + 0] == 0x05 && px[2 * 8 + 1] == 0x0A && px[3 * 8 + 3] == 0x0A && px[3 * 8 + 4] == 0x05);
+                /* Zero-length no-op */
+                vcf.entry_pc = 6;
+                dispatch_via_wire(&fctx, &fenv, COPROC_CMD_VM_CONFIG, 46, 0, &vcf, sizeof(vcf));
+                dispatch_via_wire(&fctx, &fenv, COPROC_CMD_VM_STEP, 47, 0, &vs_fb, sizeof(vs_fb));
+                memcpy(&vr2, fenv.last_data, sizeof(vr2));
+                assert(vr2.status == COPROC_VM_STATUS_HALTED && vr2.fault_code == 0);
+                memcpy(&fb_err, fenv.last_data + sizeof(vr2) + 4, 4);
+                assert(fb_err == 0);
+                /* Invalid FB opcode returns COPROC_ERR_BAD_OPCODE in r1 without faulting VM */
+                vcf.entry_pc = 12;
+                dispatch_via_wire(&fctx, &fenv, COPROC_CMD_VM_CONFIG, 48, 0, &vcf, sizeof(vcf));
+                dispatch_via_wire(&fctx, &fenv, COPROC_CMD_VM_STEP, 49, 0, &vs_fb, sizeof(vs_fb));
+                memcpy(&vr2, fenv.last_data, sizeof(vr2));
+                assert(vr2.status == COPROC_VM_STATUS_HALTED && vr2.fault_code == 0);
+                memcpy(&fb_err, fenv.last_data + sizeof(vr2) + 8, 4);
+                assert(fb_err == COPROC_ERR_BAD_OPCODE);
+                /* Out-of-bounds display list faults with code 3 */
+                vcf.entry_pc = 19;
+                dispatch_via_wire(&fctx, &fenv, COPROC_CMD_VM_CONFIG, 50, 0, &vcf, sizeof(vcf));
+                dispatch_via_wire(&fctx, &fenv, COPROC_CMD_VM_STEP, 51, 0, &vs_fb, sizeof(vs_fb));
+                memcpy(&vr2, fenv.last_data, sizeof(vr2));
+                assert(vr2.status == COPROC_VM_STATUS_FAULT && vr2.fault_code == 3);
+            }
         }
     }
 
