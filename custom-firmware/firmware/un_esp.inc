@@ -625,6 +625,12 @@ static void un_gpio_sample(TimerHandle_t timer) {
 static void un_exit_locked(void) {
     uint8_t chunk[32],n;
     un_net_close();
+#ifdef CONFIG_UN_MUX
+    un_mux_stop();
+#endif
+#ifdef CONFIG_UN_COPROC
+    ucp_exit_locked();
+#endif
     un_pending_baud=0;un_pending_batch=0;
     if(!un_exit_mode){
         if(un_saved_baud){

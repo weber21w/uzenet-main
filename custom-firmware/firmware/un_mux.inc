@@ -37,9 +37,9 @@ static un_mux_evq_t *umx_evq;
 
 static bool un_mux_coproc_fenced(void) {
 #ifdef CONFIG_UN_COPROC
-    return ucp_active;
+    return ucp_active || un_session.active != 0;
 #else
-    return false;
+    return un_session.active != 0;
 #endif
 }
 
