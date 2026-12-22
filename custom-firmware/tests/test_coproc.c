@@ -1504,7 +1504,237 @@ int main(void) {
         ctx.plat.umx_io_fn = NULL;
     }
 
+    /* 22. Batched textured raster ops (COL_CLIP, TEX_COLUMNS, TEX_SPANS,
+     *     SPRITE_SCALED, LIGHT_TABLE) and the CCC pack mode */
+    {
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 150, 0, NULL, 0);
+        coproc_cmd_fb_config_t fbc; memset(&fbc, 0, sizeof(fbc));
+        fbc.width = 16; fbc.height = 16; fbc.out_fmt = COPROC_FMT_8BPP;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 151, 0, &fbc, sizeof(fbc));
+        assert(env.last_op == COPROC_RSP_ACK);
+#define FBPX(x, y) ctx.fb_pixels[(y) * 16 + (x)]
+        static uint8_t dl[1024];
+        uint16_t n;
+
+        /* Wall texture: 2 columns x 8 rows, column-major; column 1 has a hole (0) */
+        uint8_t wall[16];
+        for (int i = 0; i < 8; i++) { wall[i] = (uint8_t)(1 + i); wall[8 + i] = (uint8_t)(0x10 + i); }
+        wall[8 + 3] = 0;
+        load_slot(&ctx, &env, 2, COPROC_BUF_RAW, wall, sizeof(wall));
+        /* Light tables: 0 = identity, 1 = inverted */
+        static uint8_t lights[512];
+        for (int i = 0; i < 256; i++) { lights[i] = (uint8_t)i; lights[256 + i] = (uint8_t)(i ^ 0xFF); }
+        load_slot(&ctx, &env, 3, COPROC_BUF_RAW, lights, 512);
+
+        /* TEX_COLUMNS: exact rows, half-speed wrap, clip rect, transparency, light */
+        {
+            coproc_fb_op_clear_t cl = { COPROC_FB_OP_CLEAR, 0xEE };
+            coproc_fb_op_light_table_t lt = { COPROC_FB_OP_LIGHT_TABLE, 3, 2, 0 };
+            coproc_fb_op_clip_t clip = { COPROC_FB_OP_CLIP, 0, 0, 1, 16, 14 }; /* rows 1..14 */
+            coproc_fb_op_tex_columns_t tc = { COPROC_FB_OP_TEX_COLUMNS, 2, COPROC_RASTER_TRANSPARENT | COPROC_RASTER_LIGHT, 3, 4, 0 };
+            coproc_tex_column_t c[4];
+            memset(c, 0, sizeof(c));
+            c[0].x = 3; c[0].y0 = 2; c[0].y1 = 10; c[0].col = 1; c[0].v0 = 0; c[0].dv = 0x10000;
+            c[1].x = 4; c[1].y0 = -4; c[1].y1 = 20; c[1].col = 0; c[1].v0 = 6 << 16; c[1].dv = 0x8000;
+            c[2].x = 5; c[2].y0 = 0; c[2].y1 = 16; c[2].col = 0; c[2].v0 = 0; c[2].dv = 0x10000; c[2].light = 1;
+            c[3].x = 6; c[3].y0 = 0; c[3].y1 = 16; c[3].col = 2; /* column 2 is outside the texture: skipped */
+            n = 0;
+            memcpy(dl + n, &cl, sizeof(cl)); n += sizeof(cl);
+            memcpy(dl + n, &lt, sizeof(lt)); n += sizeof(lt);
+            memcpy(dl + n, &clip, sizeof(clip)); n += sizeof(clip);
+            memcpy(dl + n, &tc, sizeof(tc)); n += sizeof(tc);
+            memcpy(dl + n, c, sizeof(c)); n += sizeof(c);
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 152, 0, dl, n);
+            assert(env.last_op == COPROC_RSP_ACK);
+            for (int y = 0; y < 16; y++) {
+                uint8_t e3 = (y >= 2 && y < 10) ? (y == 5 ? 0xEE : (uint8_t)(0x10 + y - 2)) : 0xEE;
+                assert(FBPX(3, y) == e3);
+                int32_t v = (6 << 16) + (y + 4) * 0x8000;
+                uint8_t e4 = (y >= 1 && y < 15) ? (uint8_t)(1 + ((v >> 16) & 7)) : 0xEE;
+                assert(FBPX(4, y) == e4);
+                uint8_t e5 = (y >= 1 && y < 15) ? (uint8_t)((1 + (y & 7)) ^ 0xFF) : 0xEE;
+                assert(FBPX(5, y) == e5);
+                assert(FBPX(6, y) == 0xEE);
+            }
+        }
+
+        /* COL_CLIP: SET, INTERSECT, OPEN; only ops with COLCLIP respect it */
+        {
+            coproc_fb_op_clear_t cl = { COPROC_FB_OP_CLEAR, 0x00 };
+            coproc_fb_op_clip_t clip = { COPROC_FB_OP_CLIP, 0, 0, 0, 0, 0 };
+            coproc_fb_op_col_clip_t cs = { COPROC_FB_OP_COL_CLIP, COPROC_COLCLIP_SET, 7, 2 };
+            coproc_colclip_range_t rs[2] = { { 4, 9 }, { -5, 40 } };
+            coproc_fb_op_col_clip_t ci = { COPROC_FB_OP_COL_CLIP, COPROC_COLCLIP_INTERSECT, 7, 1 };
+            coproc_colclip_range_t ri = { 6, 12 };
+            coproc_fb_op_tex_columns_t tc = { COPROC_FB_OP_TEX_COLUMNS, 2, COPROC_RASTER_COLCLIP, 3, 2, 0 };
+            coproc_tex_column_t c[2];
+            memset(c, 0, sizeof(c));
+            c[0].x = 7; c[0].y0 = 0; c[0].y1 = 16; c[0].dv = 0x10000;
+            c[1].x = 8; c[1].y0 = 0; c[1].y1 = 16; c[1].dv = 0x10000;
+            coproc_fb_op_tex_columns_t tn = tc; tn.flags = 0; tn.count = 1;
+            coproc_tex_column_t c9 = c[0]; c9.x = 9;
+            n = 0;
+            memcpy(dl + n, &cl, sizeof(cl)); n += sizeof(cl);
+            memcpy(dl + n, &clip, sizeof(clip)); n += sizeof(clip);
+            memcpy(dl + n, &cs, sizeof(cs)); n += sizeof(cs);
+            memcpy(dl + n, rs, sizeof(rs)); n += sizeof(rs);
+            memcpy(dl + n, &ci, sizeof(ci)); n += sizeof(ci);
+            memcpy(dl + n, &ri, sizeof(ri)); n += sizeof(ri);
+            memcpy(dl + n, &tc, sizeof(tc)); n += sizeof(tc);
+            memcpy(dl + n, c, sizeof(c)); n += sizeof(c);
+            memcpy(dl + n, &tn, sizeof(tn)); n += sizeof(tn);
+            memcpy(dl + n, &c9, sizeof(c9)); n += sizeof(c9);
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 153, 0, dl, n);
+            assert(env.last_op == COPROC_RSP_ACK);
+            for (int y = 0; y < 16; y++) {
+                assert(FBPX(7, y) == ((y >= 6 && y < 9) ? (uint8_t)(1 + (y & 7)) : 0));
+                assert(FBPX(8, y) == (uint8_t)(1 + (y & 7)));   /* -5..40 clamps to the FB */
+                assert(FBPX(9, y) == (uint8_t)(1 + (y & 7)));   /* no COLCLIP flag */
+            }
+            coproc_fb_op_col_clip_t co = { COPROC_FB_OP_COL_CLIP, COPROC_COLCLIP_OPEN, 0, 16 };
+            n = 0;
+            memcpy(dl + n, &cl, sizeof(cl)); n += sizeof(cl);
+            memcpy(dl + n, &co, sizeof(co)); n += sizeof(co);
+            memcpy(dl + n, &tc, sizeof(tc)); n += sizeof(tc);
+            memcpy(dl + n, c, sizeof(c)); n += sizeof(c);
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 154, 0, dl, n);
+            assert(env.last_op == COPROC_RSP_ACK);
+            for (int y = 0; y < 16; y++) assert(FBPX(7, y) == (uint8_t)(1 + (y & 7)));
+        }
+
+        /* TEX_SPANS: 4x4 row-major floor, wrapping u, clipped x, light clamp */
+        {
+            uint8_t flat[16];
+            for (int i = 0; i < 16; i++) flat[i] = (uint8_t)((i >> 2) * 16 + (i & 3) + 1);
+            load_slot(&ctx, &env, 4, COPROC_BUF_RAW, flat, sizeof(flat));
+            coproc_fb_op_clear_t cl = { COPROC_FB_OP_CLEAR, 0xEE };
+            coproc_fb_op_tex_spans_t ts = { COPROC_FB_OP_TEX_SPANS, 4, COPROC_RASTER_LIGHT, 2, 2, 0, 3 };
+            coproc_tex_span_t s[3];
+            memset(s, 0, sizeof(s));
+            s[0].y = 7; s[0].x0 = -2; s[0].x1 = 20; s[0].u0 = 0; s[0].v0 = 1 << 16; s[0].du = 0x10000;
+            s[1].y = 8; s[1].x0 = 3; s[1].x1 = 6; s[1].u0 = 0; s[1].v0 = 0; s[1].dv = 0x10000; s[1].light = 9;
+            s[2].y = 30; s[2].x0 = 0; s[2].x1 = 16;   /* off-screen row */
+            n = 0;
+            memcpy(dl + n, &cl, sizeof(cl)); n += sizeof(cl);
+            memcpy(dl + n, &ts, sizeof(ts)); n += sizeof(ts);
+            memcpy(dl + n, s, sizeof(s)); n += sizeof(s);
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 155, 0, dl, n);
+            assert(env.last_op == COPROC_RSP_ACK);
+            for (int x = 0; x < 16; x++) {
+                assert(FBPX(x, 7) == (uint8_t)(16 + ((x + 2) & 3) + 1));
+                uint8_t e = (x >= 3 && x < 6) ? (uint8_t)((((x - 3) & 3) * 16 + 1) ^ 0xFF) : 0xEE;
+                assert(FBPX(x, 8) == e);
+                assert(FBPX(x, 6) == 0xEE);
+            }
+        }
+
+        /* SPRITE_SCALED: 2x2 -> 4x4 upscale, FLIP_X, 4x4 -> 2x2 downscale, COLCLIP */
+        {
+            uint8_t sheet[16];
+            for (int i = 0; i < 16; i++) sheet[i] = (uint8_t)(0x20 + i);   /* 4x4, stride 4 */
+            load_slot(&ctx, &env, 5, COPROC_BUF_RAW, sheet, sizeof(sheet));
+            coproc_fb_op_clear_t cl = { COPROC_FB_OP_CLEAR, 0x00 };
+            coproc_fb_op_sprite_scaled_t up = { COPROC_FB_OP_SPRITE_SCALED, 5, 0, 0, 0, 0, 4, 4, 2, 2, 0, 4 };
+            coproc_fb_op_sprite_scaled_t fl = up; fl.dst_x = 4; fl.flags = COPROC_RASTER_FLIP_X;
+            coproc_fb_op_sprite_scaled_t dn = { COPROC_FB_OP_SPRITE_SCALED, 5, 0, 0, 8, 0, 2, 2, 4, 4, 0, 4 };
+            coproc_fb_op_col_clip_t cs = { COPROC_FB_OP_COL_CLIP, COPROC_COLCLIP_SET, 12, 1 };
+            coproc_colclip_range_t r = { 2, 3 };
+            coproc_fb_op_sprite_scaled_t cc = up; cc.dst_x = 12; cc.flags = COPROC_RASTER_COLCLIP;
+            n = 0;
+            memcpy(dl + n, &cl, sizeof(cl)); n += sizeof(cl);
+            memcpy(dl + n, &up, sizeof(up)); n += sizeof(up);
+            memcpy(dl + n, &fl, sizeof(fl)); n += sizeof(fl);
+            memcpy(dl + n, &dn, sizeof(dn)); n += sizeof(dn);
+            memcpy(dl + n, &cs, sizeof(cs)); n += sizeof(cs);
+            memcpy(dl + n, &r, sizeof(r)); n += sizeof(r);
+            memcpy(dl + n, &cc, sizeof(cc)); n += sizeof(cc);
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 156, 0, dl, n);
+            assert(env.last_op == COPROC_RSP_ACK);
+            for (int y = 0; y < 4; y++) {
+                for (int x = 0; x < 4; x++) {
+                    assert(FBPX(x, y) == sheet[(y / 2) * 4 + x / 2]);
+                    assert(FBPX(4 + x, y) == sheet[(y / 2) * 4 + (1 - x / 2)]);
+                    uint8_t ec = (x == 0) ? (y == 2 ? sheet[4] : 0) : sheet[(y / 2) * 4 + x / 2];
+                    assert(FBPX(12 + x, y) == ec);
+                }
+            }
+            for (int y = 0; y < 2; y++)
+                for (int x = 0; x < 2; x++)
+                    assert(FBPX(8 + x, y) == sheet[(2 * y + 1) * 4 + 2 * x + 1]);
+        }
+
+        /* Truncated batch -> BAD_LENGTH; unknown op 0x15 -> BAD_OPCODE (probe) */
+        {
+            coproc_fb_op_tex_columns_t tc = { COPROC_FB_OP_TEX_COLUMNS, 2, 0, 3, 5, 0 };
+            coproc_tex_column_t c; memset(&c, 0, sizeof(c));
+            n = 0;
+            memcpy(dl + n, &tc, sizeof(tc)); n += sizeof(tc);
+            memcpy(dl + n, &c, sizeof(c)); n += sizeof(c);
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 157, 0, dl, n);
+            coproc_rsp_error_t er; memcpy(&er, env.last_data, sizeof(er));
+            assert(env.last_op == COPROC_RSP_ERROR && er.err_code == COPROC_ERR_BAD_LENGTH &&
+                   er.bad_opcode == COPROC_FB_OP_TEX_COLUMNS && er.detail == 0);
+            uint8_t probe[4] = { 0x15, 0, 0, 0 };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 158, 0, probe, sizeof(probe));
+            memcpy(&er, env.last_data, sizeof(er));
+            assert(env.last_op == COPROC_RSP_ERROR && er.err_code == COPROC_ERR_BAD_OPCODE && er.bad_opcode == 0x15);
+        }
+
+        /* CCC pack: a known block, then random content against BTC4 */
+        {
+            coproc_fb_op_clear_t cl = { COPROC_FB_OP_CLEAR, 0x42 };
+            coproc_fb_op_rect_t rr = { COPROC_FB_OP_RECT, 0xFF, 0, 0, 2, 4 };
+            coproc_fb_op_rect_t rd = { COPROC_FB_OP_RECT, 0x00, 2, 0, 2, 4 };
+            n = 0;
+            memcpy(dl + n, &cl, sizeof(cl)); n += sizeof(cl);
+            memcpy(dl + n, &rr, sizeof(rr)); n += sizeof(rr);
+            memcpy(dl + n, &rd, sizeof(rd)); n += sizeof(rd);
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 159, 0, dl, n);
+            coproc_cmd_fb_read_lines_t rl = { 0, 4, COPROC_FB_PACK_CCC, 0 };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_LINES, 160, 0, &rl, sizeof(rl));
+            assert(env.last_op == COPROC_RSP_FB_LINES);
+            coproc_rsp_fb_lines_t rh; memcpy(&rh, env.last_data, sizeof(rh));
+            assert(rh.start_line == 0 && rh.line_count == 4 && rh.raw_stride == 4 && rh.pack_mode == COPROC_FB_PACK_CCC);
+            assert(env.last_len == sizeof(rh) + 16u);
+            const uint8_t *o = env.last_data + sizeof(rh);
+            assert(o[0] == 0xFF && o[1] == 0x00 && o[2] == 0x42 && o[3] == 0x42);
+            assert(o[8] == 0xCC && o[9] == 0x00 && o[12] == 0xCC && o[13] == 0x00);
+
+            uint32_t seed = 12345u;
+            for (int i = 0; i < 256; i++) { seed = seed * 1103515245u + 12345u; ctx.fb_pixels[i] = (uint8_t)(seed >> 16); }
+            static uint8_t btc[COPROC_MAX_PAYLOAD];
+            coproc_cmd_fb_read_lines_t rb = { 4, 12, COPROC_FB_PACK_BTC4, 0 };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_LINES, 161, 0, &rb, sizeof(rb));
+            assert(env.last_op == COPROC_RSP_FB_LINES && env.last_len == sizeof(rh) + 48u);
+            memcpy(btc, env.last_data + sizeof(rh), 48);
+            rl.start_line = 4; rl.line_count = 12;
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_LINES, 162, 0, &rl, sizeof(rl));
+            assert(env.last_op == COPROC_RSP_FB_LINES && env.last_len == sizeof(rh) + 48u);
+            memcpy(&rh, env.last_data, sizeof(rh));
+            assert(rh.line_count == 12);
+            o = env.last_data + sizeof(rh);
+            for (int by = 0; by < 3; by++) {
+                for (int bx = 0; bx < 4; bx++) {
+                    const uint8_t *b = btc + (by * 4 + bx) * 4;
+                    uint16_t m = (uint16_t)(b[2] | (b[3] << 8));
+                    uint8_t pat[2] = { 0, 0 };
+                    for (int py = 0; py < 4; py++)
+                        for (int px = 0; px < 4; px++)
+                            if (m & (1u << (py * 4 + px)))
+                                pat[py >> 1] |= (uint8_t)(0x80u >> ((py & 1) * 4 + px));
+                    const uint8_t *row = o + by * 16;
+                    assert(row[2 * bx] == b[1] && row[2 * bx + 1] == b[0]);
+                    assert(row[8 + bx] == pat[0] && row[12 + bx] == pat[1]);
+                }
+            }
+            rl.start_line = 2;
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_LINES, 163, 0, &rl, sizeof(rl));
+            assert(env.last_op == COPROC_RSP_ERROR);
+        }
+#undef FBPX
+    }
+
     coproc_ctx_free(&ctx);
-    printf("test_coproc: all 21 suites passed\n");
+    printf("test_coproc: all 22 suites passed\n");
     return 0;
 }

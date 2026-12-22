@@ -231,7 +231,8 @@ enum {
     COPROC_FB_PACK_XOR_RLE   = 0x02,
     COPROC_FB_PACK_DIRTY_XOR = 0x03, /* row-dirty bitmask + XOR_RLE changed rows */
     COPROC_FB_PACK_BTC4      = 0x04, /* 4x4 2-color block (4 B/block, optional delta) */
-    COPROC_FB_PACK_DIRTY_RLE = 0x05  /* row-dirty bitmask + RLE (0 B shadow FB) */
+    COPROC_FB_PACK_DIRTY_RLE = 0x05, /* row-dirty bitmask + RLE (0 B shadow FB) */
+    COPROC_FB_PACK_CCC       = 0x06  /* 4x4 2-color, UzenetTube CCC row layout (see below) */
 };
 
 #define COPROC_FB_READ_EVEN      (1u << 0) /* interlace: even rows only */
@@ -594,7 +595,14 @@ enum {
     COPROC_FB_OP_ROTOZOOM    = 0x0C,
     COPROC_FB_OP_CLIP        = 0x0D,
     COPROC_FB_OP_BLIT_COPY   = 0x0E,
-    COPROC_FB_OP_GLYPH_RUN   = 0x0F
+    COPROC_FB_OP_GLYPH_RUN   = 0x0F,
+    /* Batched textured raster ops: generic building blocks for software 2.5D/3D
+     * renderers (wall columns, floor spans, billboards, light remaps). */
+    COPROC_FB_OP_COL_CLIP      = 0x10,
+    COPROC_FB_OP_TEX_COLUMNS   = 0x11,
+    COPROC_FB_OP_TEX_SPANS     = 0x12,
+    COPROC_FB_OP_SPRITE_SCALED = 0x13,
+    COPROC_FB_OP_LIGHT_TABLE   = 0x14
 };
 
 typedef struct COPROC_PACKED {
@@ -629,6 +637,116 @@ typedef struct COPROC_PACKED {
     int16_t  x, y;
     uint8_t  count;        /* Number of character bytes immediately following */
 } coproc_fb_op_glyph_run_t;
+
+/* ---- Batched textured raster ops (0x10..0x14) ------------------------------
+ * All take 8bpp texels (BBGGGRRR, like the framebuffer) from arena slots and
+ * honour COPROC_FB_OP_CLIP and the blend state. Unknown to older firmware:
+ * FB_DRAW then answers COPROC_ERR_BAD_OPCODE, so clients can probe for them.
+ * Each op counts as one op for VM SYS FB_DRAW fuel, however many runs it has.
+ *
+ * Column clip buffer: one [top, bottom) row range per framebuffer column,
+ * allocated on first use and fully open after FB_CONFIG. Ops with
+ * COPROC_RASTER_COLCLIP draw only inside it (portal windows, sprite occlusion).
+ */
+#define COPROC_RASTER_TRANSPARENT (1u << 0) /* texel value 0 is not drawn */
+#define COPROC_RASTER_FLIP_X      (1u << 1) /* SPRITE_SCALED: mirror horizontally */
+#define COPROC_RASTER_COLCLIP     (1u << 2) /* also clip to the column clip buffer */
+#define COPROC_RASTER_LIGHT       (1u << 3) /* remap texels through the light table */
+
+enum {
+    COPROC_COLCLIP_OPEN      = 0, /* columns x0..x0+count-1 become [0, fb_h); no data */
+    COPROC_COLCLIP_SET       = 1, /* data: count x {int16 top, int16 bottom} */
+    COPROC_COLCLIP_INTERSECT = 2  /* data as SET; top = max, bottom = min */
+};
+
+typedef struct COPROC_PACKED {
+    uint8_t  op;           /* COPROC_FB_OP_COL_CLIP */
+    uint8_t  mode;         /* COPROC_COLCLIP_* */
+    uint16_t x0;
+    uint16_t count;        /* followed by count x coproc_colclip_range_t unless OPEN */
+} coproc_fb_op_col_clip_t;
+
+typedef struct COPROC_PACKED {
+    int16_t  top;          /* first visible row */
+    int16_t  bottom;       /* one past the last visible row */
+} coproc_colclip_range_t;
+
+/* Vertical texture runs (walls). The texture is column-major: column c is
+ * (1 << log2_h) bytes at slot offset c << log2_h. Row y0 samples texel row
+ * v0 >> 16; each row down adds dv (Q16.16). Rows wrap modulo the height. */
+typedef struct COPROC_PACKED {
+    uint8_t  op;           /* COPROC_FB_OP_TEX_COLUMNS */
+    uint8_t  tex_slot;
+    uint8_t  flags;        /* COPROC_RASTER_* */
+    uint8_t  log2_h;       /* texture height = 1 << log2_h (0..8) */
+    uint16_t count;        /* followed by count x coproc_tex_column_t */
+    uint16_t reserved;
+} coproc_fb_op_tex_columns_t;
+
+typedef struct COPROC_PACKED {
+    int16_t  x;
+    int16_t  y0;           /* first row */
+    int16_t  y1;           /* one past the last row */
+    uint16_t col;          /* texture column */
+    int32_t  v0;           /* Q16.16 texel row at y0 */
+    int32_t  dv;           /* Q16.16 per row */
+    uint8_t  light;        /* light table index (with COPROC_RASTER_LIGHT) */
+    uint8_t  reserved[3];
+} coproc_tex_column_t;
+
+/* Horizontal texture runs (floors, ceilings). The texture is row-major,
+ * (1 << log2_w) x (1 << log2_h); both coordinates wrap. Column x0 samples
+ * (u0 >> 16, v0 >> 16); each column right adds (du, dv) (Q16.16). */
+typedef struct COPROC_PACKED {
+    uint8_t  op;           /* COPROC_FB_OP_TEX_SPANS */
+    uint8_t  tex_slot;
+    uint8_t  flags;        /* COPROC_RASTER_* */
+    uint8_t  log2_w;       /* 0..8 */
+    uint8_t  log2_h;       /* 0..8 */
+    uint8_t  reserved;
+    uint16_t count;        /* followed by count x coproc_tex_span_t */
+} coproc_fb_op_tex_spans_t;
+
+typedef struct COPROC_PACKED {
+    int16_t  y;
+    int16_t  x0;           /* first column */
+    int16_t  x1;           /* one past the last column */
+    uint8_t  light;
+    uint8_t  reserved;
+    int32_t  u0, v0;       /* Q16.16 */
+    int32_t  du, dv;       /* Q16.16 per column */
+} coproc_tex_span_t;
+
+/* A row-major sheet region (like COPROC_FB_OP_SPRITE) scaled to dst_w x dst_h
+ * with nearest sampling at pixel centres. */
+typedef struct COPROC_PACKED {
+    uint8_t  op;           /* COPROC_FB_OP_SPRITE_SCALED */
+    uint8_t  sheet_slot;
+    uint8_t  flags;        /* COPROC_RASTER_* */
+    uint8_t  light;
+    int16_t  dst_x, dst_y;
+    uint16_t dst_w, dst_h;
+    uint16_t src_w, src_h;
+    uint16_t src_offset;
+    uint16_t sheet_stride;
+} coproc_fb_op_sprite_scaled_t;
+
+/* Selects count 256-byte remap tables in a slot (table i at offset i*256).
+ * Ops with COPROC_RASTER_LIGHT draw table[min(light, count-1)][texel].
+ * slot 0xFF (or count 0) turns light remapping off. */
+typedef struct COPROC_PACKED {
+    uint8_t  op;           /* COPROC_FB_OP_LIGHT_TABLE */
+    uint8_t  slot;
+    uint8_t  count;
+    uint8_t  reserved;
+} coproc_fb_op_light_table_t;
+
+/* COPROC_FB_PACK_CCC output, per 4-row block row of bw = ceil(fb_w/4) blocks:
+ *   fg0, bg0, fg1, bg1, ... (2*bw bytes), pat_hi[bw], pat_lo[bw]
+ * Colours are BTC4's (fg = brighter, bg = darker). pat_hi holds pixel rows 0
+ * (bits 7..4) and 1 (bits 3..0), pat_lo rows 2 and 3; the MSB of each nibble
+ * is the leftmost pixel and a 1 selects fg. start_line must be a multiple of
+ * 4 and only whole block rows are sent. */
 
 enum {
     COPROC_BLEND_REPLACE     = 0u,
@@ -1386,6 +1504,9 @@ typedef struct {
     uint8_t             blend_mode;
     uint8_t             blend_flags;
     uint8_t             blend_tint;
+    uint8_t             light_slot;    /* COPROC_FB_OP_LIGHT_TABLE (0xFF = off) */
+    uint8_t             light_count;
+    int16_t            *col_clip;      /* fb_w x {top, bottom}, lazily allocated */
     uint8_t             ham_base[4];
     uint8_t             ham_r[4];
     uint8_t             ham_g[4];
