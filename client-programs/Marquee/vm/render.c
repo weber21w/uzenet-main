@@ -44,15 +44,20 @@
 #define OP_CLEAR          0x01
 #define OP_BLEND_STATE    0x0B
 #define OP_CLIP           0x0D
-#define OP_COL_CLIP       0x10
-#define OP_TEX_COLUMNS    0x11
-#define OP_TEX_SPANS      0x12
-#define OP_SPRITE_SCALED  0x13
-#define OP_LIGHT_TABLE    0x14
-#define RF_TRANSPARENT    1
+#define OP_BILLBOARD_Z    0x12
+#define OP_COL_CLIP       0x16
+#define OP_TEX_COLUMNS    0x17
+#define OP_TEX_SPANS      0x18
+#define OP_LIGHT_TABLE    0x19
+#define RF_TRANSPARENT    1          /* COPROC_RASTER_*, for columns and spans */
 #define RF_FLIP_X         2
 #define RF_COLCLIP        4
 #define RF_LIGHT          8
+#define BB_KEY            0x01       /* COPROC_BB_FLAG_*, for billboards */
+#define BB_FLIP_X         0x02
+#define BB_COLCLIP        0x20
+#define BB_LIGHT          0x40
+#define COLCLIP_OPEN      0
 #define COLCLIP_SET       1
 
 struct game_in gin;
@@ -177,6 +182,32 @@ static void put16(unsigned char *p, int v)
     p[1] = (v >> 8) & 255;
 }
 
+/* A BILLBOARD_Z (22 bytes; key colour 0 is transparent) and an empty
+ * COL_CLIP after it, so records that follow stay 4-byte aligned. */
+static void put_bb(int slot, int src_off, int sw, int sh, int stride,
+                   int x, int y, int w, int h, int flags, int light)
+{
+    unsigned char *o = raw(28);
+    o[0] = OP_BILLBOARD_Z;
+    o[1] = slot;
+    put16(o + 2, src_off);
+    put16(o + 4, sw);
+    put16(o + 6, sh);
+    put16(o + 8, stride);
+    put16(o + 10, x);
+    put16(o + 12, y);
+    put16(o + 14, w);
+    put16(o + 16, h);
+    o[18] = 0;                                   /* depth: no z-buffer */
+    o[19] = 0;                                   /* key colour */
+    o[20] = flags | BB_KEY;
+    o[21] = light;
+    o[22] = OP_COL_CLIP;
+    o[23] = COLCLIP_OPEN;
+    put16(o + 24, 0);
+    put16(o + 26, 0);
+}
+
 /* ---- maths -------------------------------------------------------------- */
 
 static int fsin(int a)
@@ -249,6 +280,13 @@ static short mtop[W], mbot[W];
 static int psec[NT];                     /* sector of each thing, -1 if none */
 static int pvis[NT];                     /* drawn in this pass */
 static int vlist[NT], nvis;              /* the things drawn in this pass */
+/* The things in each sector, as lists through tnext; a head is valid only when
+ * its stamp is this pass's, so nothing needs clearing between passes. */
+#define MAX_SECTORS 128
+static short shead[MAX_SECTORS];
+static int sstamp[MAX_SECTORS];
+static short tnext[NT];
+static int stamp;
 static short snap_main[NT], snap_mir[NT];
 static short *snap;                      /* this pass's snapshot offsets */
 static unsigned char pool[POOL];         /* x0, x1, tops[n], bots[n] */
@@ -531,10 +569,11 @@ static void sky_columns(int x0, int x1)
 
 static void snapshot(int sn, int x0, int x1)
 {
-    int p, k, x, off = -1, n = x1 - x0;
-    for (k = 0; k < nvis; k++) {
-        p = vlist[k];
-        if (psec[p] != sn || snap[p] >= 0)
+    int p, x, off = -1, n = x1 - x0;
+    if (sstamp[sn] != stamp)
+        return;                                  /* nothing to draw in this sector */
+    for (p = shead[sn]; p >= 0; p = tnext[p]) {
+        if (snap[p] >= 0)
             continue;
         if (off < 0) {
             if (poolen + 2 + 2 * n > POOL)
@@ -605,6 +644,7 @@ static void put_clip(int so, int cx0, int cx1, int wl);
 #define FX_TRAIL  3                  /* small smoke behind rockets and chunks */
 #define FX_SPARK  4
 #define FX_CHUNK  5                  /* burning debris that smokes as it flies */
+#define FX_BEAM   6                  /* a bead of the particle cannon's beam */
 #define GRAV      (FIX_ONE / 3)      /* units per frame per frame */
 
 static int fx_kind[MAX_FX], fx_age[MAX_FX], fx_life[MAX_FX], fx_size[MAX_FX];
@@ -613,6 +653,14 @@ static int fx_vx[MAX_FX], fx_vy[MAX_FX], fx_vz[MAX_FX];
 static int fx_sec[MAX_FX];
 static int rng = 1;
 static int flash;                    /* frames of muzzle flash left */
+static int recoil;                   /* pixels the weapon is kicked down this frame */
+
+/* per weapon: frames of muzzle flash, recoil in pixels, spread between
+ * traced shots (1024 = full turn), and how many traces show the spread */
+static const int wflash[NWEAPONS]  = { 2, 3, 1, 3, 3 };
+static const int wkick[NWEAPONS]   = { 3, 5, 1, 2, 3 };
+static const int wspread[NWEAPONS] = { 8, 14, 0, 0, 0 };
+static const int wtraces[NWEAPONS] = { 3, 5, 1, 0, 1 };
 
 static int rnd(int n)
 {
@@ -702,6 +750,92 @@ static void explode(int x, int y, int z, int sec)
     }
 }
 
+/* Hitscan: march from (x, y) along angle a until a wall, or a floor or
+ * ceiling at height z, or maxd units. Leaves the last open point in
+ * tr_x/tr_y and returns its sector. Steps 16 units, then 8 before giving
+ * up, so a thin sector is not stepped over. With beads, drops a beam bead
+ * every other step, in the sector it is passing through. */
+static int tr_x, tr_y;
+
+static int trace(int x, int y, int z, int sn, int a, int maxd, int beads)
+{
+    struct sector *s;
+    int d, ns, step, dx = fcos(a), dy = fsin(a);
+    for (d = 0; d < maxd; d += step) {
+        step = 16;
+        ns = locate(sn, x + dx * step, y + dy * step);
+        if (ns < 0) {
+            step = 8;
+            ns = locate(sn, x + dx * step, y + dy * step);
+        }
+        if (ns < 0)
+            break;
+        s = &map_sectors[ns];
+        if (z < s->floorz * FIX_ONE || (!(s->flags & SECTOR_SKY) && z > s->ceilz * FIX_ONE))
+            break;
+        x += dx * step;
+        y += dy * step;
+        sn = ns;
+        if (beads && d >= 16 && (d & 16))
+            fx_new(FX_BEAM, x, y, z, sn, 5, 9);
+    }
+    tr_x = x;
+    tr_y = y;
+    return sn;
+}
+
+/* a bullet or pellet hitting a wall: a hot flash, a spark and dust */
+static void impact(int x, int y, int z, int sec)
+{
+    int f, a;
+    f = fx_new(FX_PUFF, x, y, z, sec, 3, 10);
+    f = fx_new(FX_SPARK, x, y, z, sec, 5 + rnd(4), 8);
+    if (f >= 0) {
+        a = rnd(1024);
+        fx_vx[f] = fcos(a) * 2;
+        fx_vy[f] = fsin(a) * 2;
+        fx_vz[f] = (1 + rnd(3)) * FIX_ONE;
+    }
+    f = fx_new(FX_TRAIL, x, y, z, sec, 12, 10);
+    if (f >= 0)
+        fx_vz[f] = FIX_ONE / 3;
+}
+
+static void fire_weapon(int w, int sn)
+{
+    struct player *me = &gin.pl[gin.self];
+    int f, i, j, n, a, z, hs;
+    z = (map_sectors[sn].floorz + EYE - 3) * FIX_ONE;
+    flash = wflash[w];
+    recoil = wkick[w];
+    if (w == WPN_LAUNCHER) {
+        f = fx_new(FX_ROCKET, me->x + fcos(me->ang) * 10, me->y + fsin(me->ang) * 10,
+                   z, sn, 90, 8);
+        if (f >= 0) {
+            fx_vx[f] = fcos(me->ang) * 10;
+            fx_vy[f] = fsin(me->ang) * 10;
+        }
+        return;
+    }
+    n = wtraces[w];
+    for (i = 0; i < n; i++) {
+        a = me->ang + (i - n / 2) * wspread[w];
+        if (w == WPN_SMG)
+            a += rnd(9) - 4;                     /* a little wander */
+        hs = trace(me->x, me->y, z, sn, a & 1023, 640, w == WPN_CANNON);
+        impact(tr_x, tr_y, z, hs);
+        if (w == WPN_CANNON) {                   /* a small blast where the beam lands */
+            for (j = 0; j < 3; j++) {
+                f = fx_new(FX_PUFF, tr_x, tr_y, z, hs, 12, 16 + rnd(8));
+                if (f >= 0)
+                    fx_age[f] = -j;
+            }
+            for (j = 0; j < 3; j++)
+                impact(tr_x, tr_y, z, hs);
+        }
+    }
+}
+
 static void fx_kill(int f)
 {
     fx_kind[f] = 0;
@@ -714,17 +848,11 @@ static void fx_step(void)
     int f, ns, nx, ny, nz, sn;
     if (flash > 0)
         flash--;
-    if (gin.fire && me->alive) {
+    recoil = 0;
+    if (gin.fire && me->alive && gin.weapon >= 0 && gin.weapon < NWEAPONS) {
         sn = find_sector(me->x, me->y);
-        if (sn >= 0) {
-            f = fx_new(FX_ROCKET, me->x + fcos(me->ang) * 10, me->y + fsin(me->ang) * 10,
-                       (map_sectors[sn].floorz + EYE - 3) * FIX_ONE, sn, 90, 8);
-            if (f >= 0) {
-                fx_vx[f] = fcos(me->ang) * 10;
-                fx_vy[f] = fsin(me->ang) * 10;
-            }
-            flash = 3;
-        }
+        if (sn >= 0)
+            fire_weapon(gin.weapon, sn);
     }
     for (f = 0; f < MAX_FX; f++) {
         if (!fx_kind[f])
@@ -782,6 +910,10 @@ static int fx_frame(int f, int *size)
     *size = fx_size[f];
     if (k == FX_ROCKET)
         return 7;
+    if (k == FX_BEAM) {
+        *size = fx_size[f] - a;
+        return 8;
+    }
     if (k == FX_SPARK) {
         *size = fx_size[f] - (a >> 2);
         return 6;
@@ -801,9 +933,41 @@ static int fx_frame(int f, int *size)
     return 5;
 }
 
+/* Distance level of detail, decided before any projection or clipping work:
+ * nothing behind the camera or off the side of the view, nothing under
+ * FX_MIN_PX wide, and once fireballs and smoke are small only every other one
+ * (they overlap, so the cloud still reads). Sizes compare without a divide:
+ * width in pixels = size * FOC / z. */
+#define FX_MIN_PX  2
+#define FX_THIN_PX 8
+
+static int fx_visible(int f)
+{
+    int dx, dy, tx, tz, size, k = fx_kind[f];
+    if (!k || fx_age[f] <= 0 || fx_sec[f] < 0)
+        return 0;
+    fx_frame(f, &size);
+    if (size < 1)
+        return 0;
+    dx = (fx_x[f] - cam.x) >> 8;                         /* Q8, so far points fit */
+    dy = (fx_y[f] - cam.y) >> 8;
+    tz = (__mulq(dx, cam.fx) + __mulq(dy, cam.fy)) >> 8; /* whole units */
+    if (tz < 8)
+        return 0;
+    tx = (__mulq(dx, cam.rx) + __mulq(dy, cam.ry)) >> 8;
+    if (tx < 0)
+        tx = -tx;
+    if (tx > tz + size)                                  /* outside the 90 degree view */
+        return 0;
+    if (size * FOC < FX_MIN_PX * tz)
+        return 0;
+    if ((f & 1) && (k == FX_PUFF || k == FX_TRAIL) && size * FOC < FX_THIN_PX * tz)
+        return 0;
+    return 1;
+}
+
 static void draw_fx(int f)
 {
-    unsigned char *sp;
     int dx, dy, tx, tz, sc, r, sxc, w, x0, yc, cx0, cx1, so, frame, size, i, lit;
     so = snap[MAX_PLAYERS + f];
     if (so < 0)
@@ -832,20 +996,10 @@ static void draw_fx(int f)
         return;
     put_clip(so, cx0, cx1, H);
     lit = frame == 4 || frame == 5;                      /* smoke is lit, fire glows */
-    sp = raw(20);
-    sp[0] = OP_SPRITE_SCALED;
-    sp[1] = SLOT_FX;
-    sp[2] = RF_TRANSPARENT | RF_COLCLIP | (lit ? RF_LIGHT : 0) | (cam.flip ? RF_FLIP_X : 0);
     i = map_sectors[psec[MAX_PLAYERS + f]].light + pass + (tz >> 22);
-    sp[3] = i < NLIGHT - 1 ? i : NLIGHT - 1;
-    put16(sp + 4, x0);
-    put16(sp + 6, yc - w / 2);
-    put16(sp + 8, w);
-    put16(sp + 10, w);
-    put16(sp + 12, FXS);
-    put16(sp + 14, FXS);
-    put16(sp + 16, frame * FXS);
-    put16(sp + 18, FX_STRIDE);
+    put_bb(SLOT_FX, frame * FXS, FXS, FXS, FX_STRIDE, x0, yc - w / 2, w, w,
+           BB_COLCLIP | (lit ? BB_LIGHT : 0) | (cam.flip ? BB_FLIP_X : 0),
+           i < NLIGHT - 1 ? i : NLIGHT - 1);
     rstats.sprites++;
 }
 
@@ -855,7 +1009,6 @@ static void draw_fx(int f)
 static void draw_player(int p)
 {
     struct player *pl = &gin.pl[p];
-    unsigned char *sp;
     int dx, dy, tx, tz, sc, r, sxc, w, h, x0, y1, cx0, cx1, i, rel, frame;
     int so, wl;
 
@@ -894,20 +1047,10 @@ static void draw_player(int p)
     rel = (fatan2(cam.y - pl->y, cam.x - pl->x) - pl->ang) & 1023;
     frame = (4 - ((rel + 128) >> 8)) & 3;
 
-    sp = raw(20);
-    sp[0] = OP_SPRITE_SCALED;
-    sp[1] = SLOT_SPRITES;
-    sp[2] = RF_TRANSPARENT | RF_COLCLIP | RF_LIGHT | (cam.flip ? RF_FLIP_X : 0);
     i = (map_sectors[psec[p]].light + pass + (tz >> 22)) >> 1;
-    sp[3] = LIGHT_PLAYER0 + p * NPSHADE + (i < NPSHADE - 1 ? i : NPSHADE - 1);
-    put16(sp + 4, x0);
-    put16(sp + 6, y1 - h);
-    put16(sp + 8, w);
-    put16(sp + 10, h);
-    put16(sp + 12, SPR_W);
-    put16(sp + 14, SPR_H);
-    put16(sp + 16, frame * SPR_W);
-    put16(sp + 18, SPR_STRIDE);
+    put_bb(SLOT_SPRITES, frame * SPR_W, SPR_W, SPR_H, SPR_STRIDE, x0, y1 - h, w, h,
+           BB_COLCLIP | BB_LIGHT | (cam.flip ? BB_FLIP_X : 0),
+           LIGHT_PLAYER0 + p * NPSHADE + (i < NPSHADE - 1 ? i : NPSHADE - 1));
     rstats.sprites++;
 }
 
@@ -980,23 +1123,13 @@ static void draw_players(void)
 /* The first-person weapon, lit like the room the viewer stands in. */
 static void draw_weapon(int light)
 {
-    unsigned char *sp;
-    int k;
-    for (k = 0; k < (flash ? 2 : 1); k++) {
-        sp = raw(20);
-        sp[0] = OP_SPRITE_SCALED;
-        sp[1] = SLOT_WEAPON;
-        sp[2] = RF_TRANSPARENT | (k ? 0 : RF_LIGHT);     /* the flash is not shaded */
-        sp[3] = light;
-        put16(sp + 4, W / 2 - WPN_W / 2);
-        put16(sp + 6, H - WPN_H + (flash == 3 ? 2 : 0)); /* recoil */
-        put16(sp + 8, WPN_W);
-        put16(sp + 10, WPN_H);
-        put16(sp + 12, WPN_W);
-        put16(sp + 14, WPN_H);
-        put16(sp + 16, k * WPN_W);
-        put16(sp + 18, WPN_STRIDE);
-    }
+    int k, w = gin.weapon;
+    if (w < 0 || w >= NWEAPONS)
+        return;
+    for (k = 0; k < (flash ? 2 : 1); k++)                /* the flash is not shaded */
+        put_bb(SLOT_WEAPON, (w * 2 + k) * WPN_W, WPN_W, WPN_H, WPN_STRIDE,
+               W / 2 - WPN_W / 2, H - WPN_H + recoil,
+               WPN_W, WPN_H, k ? 0 : BB_LIGHT, light);
 }
 
 /* ---- frame -------------------------------------------------------------- */
@@ -1029,13 +1162,21 @@ static void set_players(int with_self, short *s, int reset)
     int p;
     snap = s;
     nvis = 0;
+    stamp++;
     for (p = 0; p < NT; p++) {
         if (p < MAX_PLAYERS)
             pvis[p] = gin.pl[p].alive && psec[p] >= 0 && (with_self || p != gin.self);
         else
-            pvis[p] = fx_kind[p - MAX_PLAYERS] && fx_age[p - MAX_PLAYERS] > 0 && psec[p] >= 0;
-        if (pvis[p])
+            pvis[p] = fx_visible(p - MAX_PLAYERS);
+        if (pvis[p]) {
             vlist[nvis++] = p;
+            if (sstamp[psec[p]] != stamp) {
+                sstamp[psec[p]] = stamp;
+                shead[psec[p]] = -1;
+            }
+            tnext[p] = shead[psec[p]];
+            shead[psec[p]] = p;
+        }
         if (reset)
             snap[p] = -1;
     }

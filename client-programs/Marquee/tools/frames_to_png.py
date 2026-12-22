@@ -149,7 +149,8 @@ def main():
     d = sys.argv[1]
     scale = int(sys.argv[2]) if len(sys.argv) > 2 else 4
     names = sorted(os.path.basename(p)[:-3] for p in glob.glob(os.path.join(d, '*.fb')))
-    shots = [n for n in names if not n.startswith(('walk', 'boom'))]
+    shots = [n for n in names if not n.startswith(('walk', 'boom', 'arms'))]
+    arms = [n for n in names if n.startswith('arms')]
     walk = [n for n in names if n.startswith('walk')]
     boom = [n for n in names if n.startswith('boom')]
     tiles = []
@@ -169,6 +170,11 @@ def main():
         frames = [with_hud(ccc_image(open(os.path.join(d, n + '.ccc'), 'rb').read()), 3)
                   for n in walk]
         frames[0].save(os.path.join(d, 'walk.gif'), save_all=True, append_images=frames[1:],
+                       duration=33, loop=0)
+    if arms:
+        frames = [with_hud(ccc_image(open(os.path.join(d, n + '.ccc'), 'rb').read()), 3)
+                  for n in arms]
+        frames[0].save(os.path.join(d, 'arms.gif'), save_all=True, append_images=frames[1:],
                        duration=33, loop=0)
     if boom:
         frames = [with_hud(ccc_image(open(os.path.join(d, n + '.ccc'), 'rb').read()), 3)

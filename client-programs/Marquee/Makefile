@@ -34,8 +34,8 @@ $(B)/marquee.code.bin: $(VM_SRC) vm/render.h vm/map.h vm/assets.h
 
 shots: all
 	@rm -rf $(B)/native $(B)/vm && mkdir -p $(B)/native $(B)/vm
-	$(B)/marquee_host $(B)/assets.bin $(B)/native --walk 90 --boom 60
-	$(B)/marquee_host $(B)/assets.bin $(B)/vm --vm $(B)/marquee.code.bin $(B)/marquee.data.bin $(B)/marquee.map --walk 90 --boom 60
+	$(B)/marquee_host $(B)/assets.bin $(B)/native --walk 90 --boom 110 --arms
+	$(B)/marquee_host $(B)/assets.bin $(B)/vm --vm $(B)/marquee.code.bin $(B)/marquee.data.bin $(B)/marquee.map --walk 90 --boom 110 --arms
 	@for f in $(B)/native/*.fb $(B)/native/*.ccc; do cmp -s $$f $(B)/vm/$$(basename $$f) || { echo "MISMATCH $$f"; exit 1; }; done
 	@echo "native and VM frames are identical"
 	python3 tools/frames_to_png.py $(B)/native

@@ -11,6 +11,14 @@
 #define VIEW_W 128
 #define VIEW_H 80
 #define MAX_PLAYERS 4
+/* Weapons, weakest first; see DESIGN.md for their stats */
+#define WPN_SHOTGUN  0
+#define WPN_COACHGUN 1
+#define WPN_SMG      2
+#define WPN_LAUNCHER 3
+#define WPN_CANNON   4
+#define NWEAPONS     5
+
 #define MAX_FX      32             /* particles: fireballs, smoke, sparks, rockets */
 
 struct player {
@@ -23,7 +31,8 @@ struct player {
 struct game_in {
     int self;              /* the player whose view is drawn */
     struct player pl[MAX_PLAYERS];
-    int fire;              /* nonzero: the viewer fired a rocket this frame */
+    int weapon;            /* the viewer's weapon, WPN_* */
+    int fire;              /* nonzero: the viewer fired this frame */
 };
 
 /* Read back after each frame (VM_STEP out_offset). */

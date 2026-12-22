@@ -209,6 +209,45 @@ held MegaDoom to about 20 Hz over the internet.
 - **Bots** are optional and use the server's own input path to fill empty
   seats.
 
+## Weapons
+
+Five weapons, weakest first. Everyone spawns with the shotgun. Starting
+numbers, to be tuned in play: times are at the 30 Hz server tick. Health is
+100, and armour (up to 100) absorbs two thirds of each hit until it runs
+out.
+
+| # | Weapon | Kind | Damage | Spread | Fire rate | Load, reload | Move speed |
+|---|--------|------|--------|--------|-----------|--------------|------------|
+| 1 | Shotgun (spawn) | pump, 8 pellets | 8 each, 64 max | small, ±3° | 1 per 0.6 s | tube of 8, 0.4 s a shell | 100% |
+| 2 | Coachgun | side-by-side double, 2 × 10 pellets | 9 each, 90 a barrel, 180 both | wide, ±8° | both barrels in 0.25 s | 2, then 2.5 s to reload both | 100% |
+| 3 | SMG | 9 mm automatic, hitscan | 12 | ±1.5°, growing to ±4° held | 12 a second | 30, 2.0 s | 100% |
+| 4 | Rocket launcher | projectile, 300 units/s | 100 direct; splash up to 90 within 96 units, half to yourself | none | 1 per 1.2 s | 1 in the tube; carry 10 | 90% |
+| 5 | Particle cannon (super weapon) | hitscan beam | 150 | none | 1 per 0.5 s | cells: 10 a pickup | 85% |
+
+- **Shotgun:** dependable at close range; tight enough to reach across a
+  room.
+- **Coachgun:** a close-range finisher. It can fire one barrel or both at
+  once, then has a long reload.
+- **SMG:** steady damage at range; spread grows if you hold the trigger.
+- **Rocket launcher:** splash damage and rocket jumps. It slows you only a
+  little, and you have to plan around its reload.
+- **Particle cannon:**
+  - one pickup per map, on a long respawn timer (90 s);
+  - kills from full health and no armour in one shot, and through armour
+    in two;
+  - its beam shows where the shot came from.
+
+Rendering (vm/render.c, `fire_weapon`):
+- The game sends `weapon` and `fire`; the VM draws the weapon with its muzzle
+  flash and recoil.
+- Hitscan weapons are traced through the sectors for their effects: a flash,
+  a spark and dust where each shot lands. The shotgun shows 3 traces, the
+  coachgun 5, the SMG 1.
+- The cannon leaves a row of glowing beads along its beam and a small blast
+  where it lands.
+- Damage, ammo, reload timers and lag-compensated hits belong to the server
+  (milestone 4).
+
 ## Sound
 
 The 644 plays sound effects from samples in its own flash or SPI RAM, on
@@ -283,6 +322,12 @@ a per-word instruction histogram to `profile.txt`.
   red to lit smoke, plus sparks and smoking debris under gravity. The game
   only sends `fire`. Particles are clipped and depth-sorted with players
   and show in mirrors. Fire is drawn unshaded; smoke takes the room light.
+  Distance level of detail (fx_visible): particles behind the camera, off
+  the side of the view or under 2 px wide are skipped before any projection
+  work, and below 8 px only every other fireball or smoke puff is drawn.
+  The firmware's PHYS_BATCH (0x18) is not used: it is a 2D tile-grid command
+  a VM program cannot issue, and simulating particles is a small part of
+  their cost; drawing them is most of it.
   Keep one rnd() call per statement: gcc and vmcc evaluate function
   arguments in different orders, and native and VM frames must match.
 - Maps use the full sector model: walls at any angle and per-sector floor

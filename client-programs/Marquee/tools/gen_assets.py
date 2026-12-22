@@ -865,7 +865,181 @@ WPN_W, WPN_H = 40, 40
 WPN_HEAD = 8                                                    # rows above the muzzle for the flash
 
 
-def weapon():
+WEAPONS = ['shotgun', 'coachgun', 'smg', 'launcher', 'cannon']
+GUNMETAL = (2 / 7, 2 / 7, 1 / 3)
+BLUED = (0.3, 0.27, 0.28)
+WALNUT = (0.42, 0.22, 0.1)
+GLOVE = (0.3, 0.19, 0.09)
+
+
+def cyl_row(img, y, x0, x1, base, hot=0.32, edge=True):
+    """one row of a lit cylinder: bright stripe left of centre, dark edges"""
+    w = x1 - x0
+    for x in range(max(0, x0), min(WPN_W, x1)):
+        t = (x - x0 + 0.5) / w
+        k = 0.4 + 1.0 * math.exp(-((t - hot) / 0.14) ** 2) + 0.3 * (1 - abs(t - 0.5) * 2)
+        img[y][x] = mul(base, k)
+    if edge:
+        for x in (x0, x1 - 1):
+            if 0 <= x < WPN_W:
+                img[y][x] = OUT
+
+
+def bore(img, cx, cy, rx, ry, rim):
+    """a muzzle seen end-on: a lit rim around a dark hole"""
+    for y in range(int(cy - ry - 1), int(cy + ry + 2)):
+        for x in range(int(cx - rx - 1), int(cx + rx + 2)):
+            if not (0 <= x < WPN_W and 0 <= y < WPN_H):
+                continue
+            d = math.hypot((x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry)
+            if d < 0.55:
+                img[y][x] = (0.06, 0.03, 0.03)
+            elif d < 1.0:
+                img[y][x] = mix(rim, HILITE, 0.4) if y + 0.5 < cy else mul(rim, 0.6)
+
+
+def gloved_hand(img, x0, y0, w, h, side):
+    """fingers wrapped round a grip, knuckles toward the viewer's side"""
+    for y in range(y0, min(WPN_H, y0 + h)):
+        for x in range(x0, x0 + w):
+            if not 0 <= x < WPN_W:
+                continue
+            k = (y - y0) % 3
+            c = GLOVE if k else mix(GLOVE, HILITE, 0.25)             # knuckle ridges
+            if (x == x0 and side < 0) or (x == x0 + w - 1 and side > 0):
+                c = mul(GLOVE, 0.55)
+            img[y][x] = c
+
+
+def wpn_shotgun():
+    """pump gun: one barrel, a grooved walnut pump, a dark receiver"""
+    img = [[None] * WPN_W for _ in range(WPN_H)]
+    cx, top = WPN_W // 2, WPN_HEAD + 2
+    for y in range(top, WPN_H):
+        h = 2 + (y - top) * 3 // (WPN_H - top)
+        cyl_row(img, y, cx - h, cx + h + 1, GUNMETAL)
+    for y in range(20, 31):                                    # the pump
+        h = 5 + (y - 20) // 4
+        cyl_row(img, y, cx - h, cx + h + 1, WALNUT, 0.35)
+        if y % 2 == 0:
+            for x in range(cx - h + 1, cx + h):
+                img[y][x] = mul(img[y][x], 0.55)               # grooves
+    for y in range(31, WPN_H):                                 # receiver
+        h = 6 + (y - 31) // 3
+        cyl_row(img, y, cx - h, cx + h + 1, BLUED, 0.3)
+    for y in range(33, 37):                                    # ejection port
+        for x in range(cx + 3, cx + 6):
+            img[y][x] = (0.05, 0.04, 0.06)
+    bore(img, cx + 0.5, top + 0.5, 2.6, 1.8, GUNMETAL)
+    img[top - 1][cx] = mix(BRASS, HILITE, 0.6)                 # bead sight
+    gloved_hand(img, cx - 9, 23, 4, 8, -1)
+    return img
+
+
+def wpn_coachgun():
+    """side-by-side double: two long barrels, a walnut forend, outside hammers"""
+    img = [[None] * WPN_W for _ in range(WPN_H)]
+    cx, top = WPN_W / 2, WPN_HEAD + 2
+    for y in range(top, WPN_H):
+        t = (y - top) / (WPN_H - top)
+        sep, h = 2.6 + 2.6 * t, 2.2 + 2.2 * t
+        for sgn in (-1, 1):
+            c = cx + sgn * sep
+            cyl_row(img, y, int(c - h), int(c + h + 1), BLUED, 0.3)
+        img[y][int(cx)] = mix(BRASS, HILITE, 0.3) if y % 3 else BRASS   # rib
+    for y in range(24, 34):                                    # forend
+        t = (y - top) / (WPN_H - top)
+        h = int(2.6 + 2.6 * t + 2.2 + 2.2 * t + 2)
+        cyl_row(img, y, int(cx) - h, int(cx) + h + 1, WALNUT, 0.35)
+        if y in (27, 30):
+            for x in range(int(cx) - h + 2, int(cx) + h - 1, 2):
+                img[y][x] = mul(WALNUT, 0.5)                   # checkering
+    for y in range(34, WPN_H):                                 # action
+        h = 10 + (y - 34) // 3
+        cyl_row(img, y, int(cx) - h, int(cx) + h + 1, GUNMETAL, 0.3)
+    for sgn in (-1, 1):                                        # hammers
+        hx = int(cx) + sgn * 8
+        for y in range(29, 35):
+            for x in (hx, hx + sgn):
+                img[y][x] = STEEL if y < 31 else GUNMETAL
+        img[29][hx] = HILITE
+    for sgn in (-1, 1):
+        bore(img, cx + sgn * 2.6, top + 0.5, 2.3, 1.6, BLUED)
+    return img
+
+
+def wpn_smg():
+    """compact 9mm: hooded front sight, slotted barrel shroud, cocking tube,
+    boxy receiver"""
+    img = [[None] * WPN_W for _ in range(WPN_H)]
+    cx, top = WPN_W // 2, WPN_HEAD + 4
+    for y in range(top, 25):                                   # barrel shroud
+        h = 3 + (y - top) // 7
+        cyl_row(img, y, cx - h, cx + h + 1, GUNMETAL)
+        if (y - top) % 4 in (1, 2):
+            img[y][cx] = (0.05, 0.04, 0.06)                    # vent slots
+            img[y][cx + 1] = (0.05, 0.04, 0.06)
+    for y in range(top + 2, 25):                               # cocking tube on the left
+        cyl_row(img, y, cx - 7, cx - 4, STEEL, 0.4)
+    for y in range(25, WPN_H):                                 # receiver with a top rail
+        h = 5 + (y - 25) // 5
+        cyl_row(img, y, cx - h, cx + h + 1, GUNMETAL, 0.3)
+        img[y][cx] = OUT if y % 2 else STEEL
+        img[y][cx + 1] = OUT if y % 2 else DARKSTEEL
+    for y in range(34, 38):                                    # rear sight drum
+        for x in range(cx - 2, cx + 3):
+            img[y][x] = STEEL if y == 34 else DARKSTEEL
+    for y in range(top - 4, top + 1):                          # front sight hood
+        for x in range(cx - 4, cx + 5):
+            d = math.hypot((x - cx) / 4, (y - (top - 2)) / 2.5)
+            if 0.7 < d < 1.15:
+                img[y][x] = STEEL if y < top - 2 else GUNMETAL
+    img[top - 2][cx] = STEEL                                   # sight post
+    img[top - 1][cx] = GUNMETAL
+    gloved_hand(img, cx + 5, 20, 5, 8, 1)
+    return img
+
+
+def wpn_cannon():
+    """the particle cannon: a heavy gunmetal housing wrapped in copper coils,
+    a white-hot core showing through a slot, an orb held between two prongs"""
+    img = [[None] * WPN_W for _ in range(WPN_H)]
+    cx, top = WPN_W // 2, WPN_HEAD + 6
+    for y in range(top, WPN_H):
+        h = 8 + (y - top) * 6 // (WPN_H - top)
+        cyl_row(img, y, cx - h, cx + h + 1, GUNMETAL, 0.3)
+    for y0 in range(top + 3, WPN_H - 2, 6):                    # coils
+        for y in (y0, y0 + 1):
+            h = 9 + (y - top) * 6 // (WPN_H - top)
+            cyl_row(img, y, cx - h, cx + h + 1, COPPER if y == y0 else mul(COPPER, 0.7), 0.3)
+    for y in range(top, WPN_H):                                # the core, through a slot
+        if img[y][cx] is not None and (y - top - 3) % 6 > 1:
+            img[y][cx - 1] = FB[1]
+            img[y][cx] = FB[0]
+            img[y][cx + 1] = FB[1]
+    for y in range(WPN_H - 12, WPN_H):                         # side fins
+        for sgn in (-1, 1):
+            h = 8 + (y - top) * 6 // (WPN_H - top)
+            for k in range(1, 4):
+                x = cx + sgn * (h + k)
+                if 0 <= x < WPN_W:
+                    img[y][x] = mul(DARKSTEEL, 0.8) if k < 3 else OUT
+    for sgn in (-1, 1):                                        # prongs
+        for y in range(WPN_HEAD - 1, top + 2):
+            x = cx + sgn * (5 + (top + 2 - y) // 4)
+            img[y][x] = STEEL if sgn < 0 else DARKSTEEL
+            img[y][x + sgn] = OUT
+    for y in range(WPN_HEAD, top + 2):                         # the orb
+        for x in range(cx - 4, cx + 5):
+            d = math.hypot(x - cx, (y - (WPN_HEAD + 3)) * 1.1)
+            if d < 1.6:
+                img[y][x] = FB[0]
+            elif d < 3.0:
+                img[y][x] = FB[1]
+    return img
+
+
+def wpn_launcher():
     """first-person view: a riveted copper rocket tube held low and pointing
     into the screen, widening toward the viewer"""
     img = [[None] * WPN_W for _ in range(WPN_H)]
@@ -915,11 +1089,34 @@ def weapon():
                 img[y][x] = mul(DARKSTEEL, 1.2 if dy < 0 else 0.7)
     img[top + 1][cx + 6] = FB[2]                               # glowing sight
     img[top + 2][cx + 6] = FB[3]
-    a = outline(img_bytes(img, WPN_W, WPN_H), WPN_W, WPN_H)
-    b = img_bytes(muzzle_flash(), WPN_W, WPN_H)
+    return img
+
+
+# muzzles: (centre x, centre y, flash half-width, half-height, tongues, seed)
+FLASHES = {
+    'shotgun':  [(20.5, WPN_HEAD + 2.5, 11, 9, 9, 3)],
+    'coachgun': [(17.9, WPN_HEAD + 2.5, 11, 10, 8, 5), (23.1, WPN_HEAD + 2.5, 11, 10, 8, 6)],
+    'smg':      [(20.5, WPN_HEAD + 4.0, 6, 6, 6, 8)],
+    'launcher': [(20.0, WPN_HEAD + 3.5, 14, 11, 11, 21)],
+    'cannon':   [(20.5, WPN_HEAD + 3.0, 15, 9, 14, 9)],
+}
+
+
+def weapon():
+    """every weapon as two frames, side by side: the weapon (shaded by the
+    room) and its muzzle flash (drawn unshaded over it)"""
+    frames = []
+    for n in WEAPONS:
+        img = globals()['wpn_' + n]()
+        frames.append(outline(img_bytes(img, WPN_W, WPN_H), WPN_W, WPN_H))
+        fl = [[None] * WPN_W for _ in range(WPN_H)]
+        for f in FLASHES[n]:
+            muzzle_flash(fl, *f, white=n == 'cannon')
+        frames.append(img_bytes(fl, WPN_W, WPN_H))
     out = []
     for y in range(WPN_H):
-        out += a[y * WPN_W:(y + 1) * WPN_W] + b[y * WPN_W:(y + 1) * WPN_W]
+        for f in frames:
+            out += f[y * WPN_W:(y + 1) * WPN_W]
     return bytes(out)
 
 
@@ -949,16 +1146,15 @@ def fire(t):
     return mix(FIRE[i], FIRE[i + 1], t - i)
 
 
-def muzzle_flash():
-    """a ring of flame tongues bursting from the muzzle (drawn unlit, over the tube)"""
-    rnd = random.Random(21)
-    img = [[None] * WPN_W for _ in range(WPN_H)]
-    cx, cy = WPN_W / 2, WPN_HEAD + 3.5
+def muzzle_flash(img, cx, cy, sx, sy, n, seed, white=False):
+    """a ring of flame tongues bursting from a muzzle; white: an energy
+    discharge that stays white-hot to the tips"""
+    rnd = random.Random(seed)
     tongues = [(a, rnd.uniform(0.7, 1.0)) for a in
-               [math.pi * (-0.05 + 1.1 * k / 10) for k in range(11)]]
-    for y in range(0, WPN_HEAD + 10):
+               [math.pi * (-0.05 + 1.1 * k / (n - 1)) for k in range(n)]]
+    for y in range(0, min(WPN_H, int(cy + sy))):
         for x in range(WPN_W):
-            dx, dy = (x + 0.5 - cx) / 14, (y + 0.5 - cy) / 11
+            dx, dy = (x + 0.5 - cx) / sx, (y + 0.5 - cy) / sy
             d = math.hypot(dx, dy)
             ang = math.atan2(-dy, dx)
             reach = 0.45
@@ -969,8 +1165,10 @@ def muzzle_flash():
             if dy > 0.3:
                 reach = min(reach, 0.75)                   # little flame below the bore
             if d < reach:
-                img[y][x] = fire(d / reach * 0.95)
-    return img
+                t = d / reach
+                img[y][x] = fire(t * (0.45 if white else 0.95))
+                if white and t > 0.8:
+                    img[y][x] = FB[1]
 
 
 def puff(rnd, stage):
@@ -1036,14 +1234,30 @@ def rocket():
     return img
 
 
+def bead():
+    """a particle-cannon bead: a white-hot core in a pale yellow ring"""
+    n = FXS
+    img = [[None] * n for _ in range(n)]
+    for y in range(n):
+        for x in range(n):
+            d = math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2)
+            if d < 3:
+                img[y][x] = FIRE[0]
+            elif d < 5.5:
+                img[y][x] = FIRE[1]
+            elif d < 7.5 and (x + y) % 2:
+                img[y][x] = FIRE[2]
+    return img
+
+
 FXS = 16
-FX_FRAMES = 8
+FX_FRAMES = 9
 
 
 def fx_sheet():
     """FX_FRAMES frames of FXS x FXS, side by side: puffs 0..5, spark, rocket"""
     rnd = random.Random(31)
-    frames = [puff(random.Random(40 + i), i) for i in range(6)] + [spark(), rocket()]
+    frames = [puff(random.Random(40 + i), i) for i in range(6)] + [spark(), rocket(), bead()]
     out = [0] * (FXS * FX_FRAMES * FXS)
     for f, img in enumerate(frames):
         b = img_bytes(img, FXS, FXS)
@@ -1123,7 +1337,7 @@ def main():
          '#define SKY_W %d' % SKY_W, '#define SKY_H %d' % SKY_H, '#define LOG2_SKY_H 5',
          '#define SPR_W %d' % SPR_W, '#define SPR_H %d' % SPR_H, '#define SPR_STRIDE %d' % (SPR_W * SPR_ROT),
          '#define SLOT_WEAPON %d' % SLOT_WEAPON,
-         '#define WPN_W %d' % WPN_W, '#define WPN_H %d' % WPN_H, '#define WPN_STRIDE %d' % (2 * WPN_W),
+         '#define WPN_W %d' % WPN_W, '#define WPN_H %d' % WPN_H, '#define WPN_STRIDE %d' % (2 * WPN_W * len(WEAPONS)),
          '#define SLOT_FX %d' % SLOT_FX, '#define FXS %d' % FXS, '#define FX_STRIDE %d' % (FXS * FX_FRAMES),
          '#define PLAYER_H 64            /* world units */',
          '#define PLAYER_W %d' % round(64 * SPR_W / SPR_H),

@@ -7,7 +7,7 @@
  * it writes OUT/NAME.fb (raw RGB332) and OUT/NAME.ccc (FB_READ_LINES in the
  * CCC layout the 644 kernel displays), and prints draw statistics.
  *
- * usage: marquee_host ASSETS.bin OUT_DIR [--vm CODE.bin DATA.bin MAP] [--walk N] [--boom N]
+ * usage: marquee_host ASSETS.bin OUT_DIR [--vm CODE.bin DATA.bin MAP] [--walk N] [--boom N] [--arms]
  */
 #include "uzenet_coproc.h"
 #include "render.h"
@@ -76,14 +76,14 @@ static void dump(const uint8_t *b, unsigned n)
                 printf("  y=%d x=%d..%d l=%u\n", c.y, c.x0, c.x1, c.light);
             }
             pos += 8 + 24u * h.count;
-        } else if (op == COPROC_FB_OP_SPRITE_SCALED) {
-            coproc_fb_op_sprite_scaled_t h; memcpy(&h, b + pos, sizeof(h));
-            printf("SPRITE light=%u x=%d y=%d w=%u h=%u src=%u flags=%u\n", h.light, h.dst_x, h.dst_y,
+        } else if (op == COPROC_FB_OP_BILLBOARD_Z) {
+            coproc_fb_op_billboard_z_t h; memcpy(&h, b + pos, sizeof(h));
+            printf("BILLBOARD light=%u x=%d y=%d w=%u h=%u src=%u flags=%u\n", h.light, h.dst_x, h.dst_y,
                    h.dst_w, h.dst_h, h.src_offset, h.flags);
             pos += sizeof(h);
         } else if (op == COPROC_FB_OP_COL_CLIP) {
             coproc_fb_op_col_clip_t h; memcpy(&h, b + pos, sizeof(h));
-            pos += sizeof(h) + 4u * h.count;
+            pos += sizeof(h) + (h.mode == COPROC_COLCLIP_OPEN ? 0u : 4u * h.count);
         } else return;
     }
 }
@@ -279,11 +279,13 @@ int main(int argc, char **argv)
     }
     const char *assets = argv[1], *out = argv[2];
     const char *vcode = NULL, *vdata = NULL, *vmap = NULL;
-    int walk = 0, boom = 0;
+    int walk = 0, boom = 0, arms = 0;
     for (int i = 3; i < argc; i++) {
         if (!strcmp(argv[i], "--vm") && i + 3 < argc) {
             vcode = argv[++i]; vdata = argv[++i]; vmap = argv[++i];
             use_vm = 1;
+        } else if (!strcmp(argv[i], "--arms")) {
+            arms = 1;
         } else if (!strcmp(argv[i], "--boom") && i + 1 < argc) {
             boom = atoi(argv[++i]);
         } else if (!strcmp(argv[i], "--walk") && i + 1 < argc) {
@@ -365,6 +367,7 @@ int main(int argc, char **argv)
     };
     unsigned long maxsteps = 0, sumsteps = 0, bmax = 0, bsum = 0;
     int fxmax = 0;
+    unsigned long fmax = 0, fsum = 0;
     for (int f = 0; f < walk; f++) {
         int seg = (int)(sizeof(path) / sizeof(path[0])) - 1;
         int k = f * seg * 256 / walk;
@@ -386,11 +389,19 @@ int main(int argc, char **argv)
     }
     /* boom: fire two rockets down the foyer past a player at the far wall */
     for (int f = 0; f < boom; f++) {
-        struct shot sh = { "boom", 256, 236, 256, { 300, 190, -1 }, { 396, 330, 0 }, { 768, 0, 0 } };
-        shot_input(&sh, &g);
-        sh.ang = f < 22 ? 292 : 292 - (f - 22 < 6 ? (f - 22) * 4 : 24);
-        g.pl[0].ang = sh.ang;
-        g.fire = f == 2 || f == 30;
+        if (f < 60) {           /* close: down the foyer */
+            struct shot sh = { "boom", 256, 236, 256, { 300, 190, -1 }, { 396, 330, 0 }, { 768, 0, 0 } };
+            shot_input(&sh, &g);
+            g.pl[0].ang = f < 22 ? 292 : 292 - (f - 22 < 6 ? (f - 22) * 4 : 24);
+            g.weapon = WPN_LAUNCHER;
+            g.fire = f == 2 || f == 30;
+        } else {                /* far: across the canal into the hedge, 300 units off */
+            struct shot sh = { "boom", 530, 100, 0, { 600, -1, -1 }, { 40, 0, 0 }, { 512, 0, 0 } };
+            shot_input(&sh, &g);
+            g.pl[0].ang = (f & 1) ? 4 : 0;
+            g.weapon = WPN_LAUNCHER;
+            g.fire = f == 62 || f == 66 || f == 70;
+        }
         render(&g, &st, &steps);
         char name[32];
         snprintf(name, sizeof(name), "boom%03d", f);
@@ -398,11 +409,41 @@ int main(int argc, char **argv)
         if (st.err) printf("%s err=%d\n", name, st.err);
         if (steps > bmax) bmax = steps;
         bsum += steps;
+        if (f >= 60) { if (steps > fmax) fmax = steps; fsum += steps; }
         if (st.fx > fxmax) fxmax = st.fx;
     }
     if (boom && use_vm)
         printf("boom: %d frames, vm_steps max=%lu mean=%lu, particles max=%d\n",
                boom, bmax, bsum / boom, fxmax);
+    if (boom > 60 && use_vm)
+        printf("boom far (frames 60..%d): vm_steps max=%lu mean=%lu\n", boom - 1, fmax, fsum / (boom - 60));
+    /* arms: each weapon in turn at the foyer pillar, ARMS_SEG frames apiece */
+    enum { ARMS_SEG = 20 };
+    unsigned long amax[NWEAPONS] = { 0 }, asum[NWEAPONS] = { 0 };
+    for (int f = 0; f < arms * NWEAPONS * ARMS_SEG; f++) {
+        int w = f / ARMS_SEG, t = f % ARMS_SEG;
+        struct shot sh = { "arms", 256, 236, 292, { 300, 190, -1 }, { 396, 330, 0 }, { 768, 0, 0 } };
+        shot_input(&sh, &g);
+        g.weapon = w;
+        switch (w) {
+        case WPN_SHOTGUN:  g.fire = t == 2 || t == 14; break;
+        case WPN_COACHGUN: g.fire = t == 2 || t == 6; break;          /* both barrels */
+        case WPN_SMG:      g.fire = t >= 2 && t < 17 && t % 3 == 2; break;
+        case WPN_LAUNCHER: g.fire = t == 2; break;
+        default:           g.fire = t == 2 || t == 13; break;
+        }
+        render(&g, &st, &steps);
+        char name[32];
+        snprintf(name, sizeof(name), "arms%03d", f);
+        save(out, name);
+        if (st.err) printf("%s err=%d\n", name, st.err);
+        if (steps > amax[w]) amax[w] = steps;
+        asum[w] += steps;
+    }
+    if (arms && use_vm)
+        for (int w = 0; w < NWEAPONS; w++)
+            printf("arms %d: vm_steps max=%lu mean=%lu\n", w, amax[w], asum[w] / ARMS_SEG);
+
     if (prof) {
         FILE *f = fopen("profile.txt", "w");
         for (long i = 0; i < prof_words; i++) if (prof[i]) fprintf(f, "%ld %lu\n", i, prof[i]);
