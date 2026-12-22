@@ -147,6 +147,9 @@ static void un_net_disconnect(void) {
     if(un_socket>=0){close(un_socket);un_socket=-1;}
     (void)un_power_end();
 }
+static void un_net_init(void) {
+    ug_reset(&un_game);ue_reset(&un_endpoint);
+}
 static uint8_t un_cancelling;
 static void un_net_close(void) {
     un_score_mode=false;
@@ -375,6 +378,7 @@ static void un_net_poll(void) {
 #else
 #define un_client_ready() false
 #define un_net_acquire() true
+#define un_net_init() ((void)0)
 #define un_net_close() ((void)0)
 #define un_net_poll() ((void)0)
 #ifdef CONFIG_UN_RUNTIME_TRACE

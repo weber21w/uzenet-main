@@ -1129,3 +1129,22 @@ on `--boot6 --deferred-link` builds):
 - Cold boot skipped `E1 03` and `E4 04` completely and sat in the live
   `BARBNET1` waiting room for the full 30 s wait (`E3 02` / `CONNECTION TIMEOUT`
   is Barbarian's label for `UMP_CONNECT` expiring when no second player joins).
+
+5. **Cold-boot `E4 08` (web) / `E4 07` (hardware) from missing `ue_reset()` at boot**
+   - Loopback capture on `uzenet-room` (`lo` UDP `34567`, `2026-12-22 03:16:53 UTC`)
+     caught the first `US_HELLO` pair right after `UR_READY`:
+     - Web → Hardware: `01 01 00 04 11 04` (`tick = 17`)
+     - Hardware → Web: `01 01 00 04 00 04` (`tick = 0`)
+   - `un_services.c:135` rejected `p[4] < 10`, raising `E4 08` (`UE_METADATA`)
+     on the web emulator immediately (`US_END` sent 97 ms later) and leaving
+     hardware to time out with `E4 07` (`UE_NEGOTIATION`).
+   - Root cause: `static UnEndpoint un_endpoint;` (`un_net.inc:50`) is zeroed in
+     BSS, and `ue_reset(&un_endpoint)` (which sets `policy[3]=17`, `read_peer=4`,
+     `name_fallback='?'`) was only called inside `un_net_close()` on session exit,
+     never on cold boot. Both `cu_esp_uzenet.c` and `browser_endpoint.c` called
+     `ue_reset()` on init/connect, hiding the bug in emulation. On hardware,
+     retrying ran `un_net_close()` → `ue_reset()`, so the second attempt sent
+     `01 01 00 04 11 04` and succeeded.
+   - Fix (`custom-firmware/firmware/un_net.inc`, `un_esp.inc`): added
+     `un_net_init()` calling `ug_reset(&un_game); ue_reset(&un_endpoint);` and
+     invoked it from `un_start()` at boot.

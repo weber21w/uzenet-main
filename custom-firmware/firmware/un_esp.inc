@@ -961,6 +961,7 @@ static esp_at_cmd_struct un_identity_command[]={
 static void un_start(void) {
     /* Pin entry is the only entry path. Never advertise readiness without a
      * worker and a running sampler. The identity query cannot enter game mode. */
+    un_net_init();
     un_ready=un_task_handle!=NULL && un_gpio_timer!=NULL &&
         xTimerStart(un_gpio_timer,0)==pdPASS;
     esp_at_custom_cmd_array_regist(un_identity_command,sizeof un_identity_command/sizeof *un_identity_command);
