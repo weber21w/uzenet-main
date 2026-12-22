@@ -14,7 +14,7 @@
     "tx",
     "idle"
   ],
-  "spi_minimum_byte_cycles": 16,
+  "spi_minimum_byte_cycles": 19,
   "predictor_and_output_checked": true,
   "cursor_carry_and_terminal_checked": true,
   "full_kernel_tested": false,

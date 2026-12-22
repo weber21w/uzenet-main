@@ -165,7 +165,7 @@ update_sound:
     ldd r16,Y+3
     ldd r17,Y+4
     ldd ZH,Y+5
-    JPAD 7
+    JPAD 10
     ldd ZL,Y+0
     out _SFR_IO_ADDR(SPDR),ZL
     /* Only the selected playing/armed voice may mutate its cursor. */
@@ -176,12 +176,12 @@ update_sound:
 .Larmed:
     ldi ZH,1
     std Y+5,ZH
-    nop
+    JPAD 2
     rjmp .Ladvance
 .Lordinary:
     tst ZH
     breq .Lstopped
-    JPAD 5
+    JPAD 6
 .Ladvance:
     subi r16,1
     sbci r17,0
@@ -207,18 +207,18 @@ update_sound:
     JPAD 12
     rjmp .Lfetch
 .Lstop:
-    JPAD 12
+    JPAD 13
     out _SFR_IO_ADDR(SPDR),r1
     clr ZH
     std Y+5,ZH
     JPAD 12
     rjmp .Lfetch
 .Lstopped:
-    JPAD 11
+    JPAD 12
     out _SFR_IO_ADDR(SPDR),r1
     JPAD 17
 .Lfetch:
-    JPAD 11
+    JPAD 7
     in r16,_SFR_IO_ADDR(SPDR)
     sbi _SFR_IO_ADDR(PORTA),4
     neg ZH

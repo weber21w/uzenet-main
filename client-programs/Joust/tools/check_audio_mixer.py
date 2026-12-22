@@ -71,12 +71,12 @@ def execute(phase,enabled,mode0,mode1,remaining,parity,uart,seed=0):
         elif op=='swap':d=reg(a[0]);r[d]=((r[d]<<4)|(r[d]>>4))&255
         elif op=='in':
             port=number(a[1])
-            if port==46:assert cycles-last_spi>=16,'SPI read before transfer completed'
+            if port==46:assert cycles-last_spi>=19,'SPI read before transfer completed'
             r[reg(a[0])]=spi_result if port==46 else io.get(port,0)
         elif op=='out':
             port=number(a[0]);v=r[reg(a[1])];io[port]=v
             if port==46:
-                assert cycles-last_spi>=16,('SPI byte overwritten',cycles,last_spi)
+                assert cycles-last_spi>=19,('SPI byte overwritten',cycles,last_spi)
                 writes.append((cycles,v));last_spi=cycles;transaction.append(v)
                 if len(transaction)==5:
                     address=(transaction[1]<<16)|(transaction[2]<<8)|transaction[3]
@@ -178,4 +178,4 @@ if __name__=='__main__':
     print('cases',cases,'timings',timings)
     print('refill paths',breakdown)
     assert timings[(2,0)]==timings[(2,1)]==timings[(2,2)]=={242}
-    (ROOT/'generated/dual-adpcm4-mixer.json').write_text(json.dumps(dict(cases=cases,voices=2,synth_fallback=True,synth_phase_noise_output_checked=True,lut_bytes=256,signed_symmetry_checked=True,sample_rate_per_voice=15180,normal_cycles=242,equalization_rise_cycles=62,hsync_rise_cycles=129,uart_paths=['rx','tx','idle'],spi_minimum_byte_cycles=16,predictor_and_output_checked=True,cursor_carry_and_terminal_checked=True,full_kernel_tested=False,hardware_tested=False),indent=2)+'\n')
+    (ROOT/'generated/dual-adpcm4-mixer.json').write_text(json.dumps(dict(cases=cases,voices=2,synth_fallback=True,synth_phase_noise_output_checked=True,lut_bytes=256,signed_symmetry_checked=True,sample_rate_per_voice=15180,normal_cycles=242,equalization_rise_cycles=62,hsync_rise_cycles=129,uart_paths=['rx','tx','idle'],spi_minimum_byte_cycles=19,predictor_and_output_checked=True,cursor_carry_and_terminal_checked=True,full_kernel_tested=False,hardware_tested=False),indent=2)+'\n')
