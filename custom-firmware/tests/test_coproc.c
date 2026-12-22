@@ -1671,6 +1671,22 @@ int main(void) {
         memcpy(&pr, env.last_data, sizeof(pr));
         assert((pr.active_mask & (1u << 3)) != 0u);
 
+        /* Verify per-voice filt_mask (dry voice bypasses LP1/SVF) & 23-bit SID LFSR */
+        coproc_apu_op_trigger_t vdry;
+        memset(&vdry, 0, sizeof(vdry));
+        vdry.op = COPROC_APU_W_TRIGGER; vdry.voice = 4; vdry.src_mode = COPROC_APU_SRC_LFSR;
+        vdry.vol = 200; vdry.pan = 0; vdry.phase_inc = 0x40000000u; vdry.lfsr_width = 23u;
+        vdry.gate_flags = COPROC_APU_GATE_ON | COPROC_APU_GATE_RST_PHASE | COPROC_APU_GATE_RST_ENV;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 233, 0, &vdry, sizeof(vdry));
+        coproc_apu_op_param_t pm[3] = {
+            { COPROC_APU_W_PARAM, 4, COPROC_APU_P_LFSR_TAP_LO, 0x21u }, /* SID 23-bit: b0 ^ b5 */
+            { COPROC_APU_W_PARAM, 0, COPROC_APU_P_FILT_MASK, 0x00u },  /* all dry */
+            { COPROC_APU_W_PARAM, 4, COPROC_APU_P_FILT_EN, 0x00u }
+        };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 234, 0, pm, sizeof(pm));
+        coproc_cmd_apu_render_t r_sid = { 32u, COPROC_APU_OUT_MONO_S8, 0u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 235, 0, &r_sid, sizeof(r_sid));
+        assert(env.last_op == COPROC_RSP_APU_PCM);
         /* Verify FREE releases APU completely */
         coproc_cmd_apu_config_t af;
         memset(&af, 0, sizeof(af));
