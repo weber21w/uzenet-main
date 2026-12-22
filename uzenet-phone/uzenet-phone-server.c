@@ -638,6 +638,10 @@ static uint8_t normalize_and_validate_number(const char *raw, size_t raw_len,
         strcmp(out_num, "988") == 0 || strcmp(out_num, "1988") == 0) {
         return PHN_RSN_NUMBER_BLOCKED;
     }
+    /* Allow VoIP.ms free echo test (4443) for audio verification */
+    if (strcmp(out_num, "4443") == 0) {
+        return PHN_RSN_OK;
+    }
     if (n < 7u || n > 15u) return PHN_RSN_BAD_NUMBER;
 
     /* Convenience: normalize 10-digit NANP NXX-NXX-XXXX -> 1NXXNXXXXXX */
@@ -1162,7 +1166,8 @@ static void call_feed_uv_uplink(phone_call_t *c, const struct sockaddr_in *from,
 static void *call_worker_thread(void *arg) {
     phone_call_t *c = (phone_call_t *)arg;
     uint8_t end_reason = PHN_RSN_OK;
-    const char *log_status = "completed";
+    char log_status_buf[32] = "completed";
+    const char *log_status = log_status_buf;
     uint64_t invite_sent_ms = 0;
     uint64_t next_retrans_ms = 500;
     int retrans_count = 0;
@@ -1380,22 +1385,27 @@ static void *call_worker_thread(void *arg) {
                             break;
                         }
                     } else if (code >= 400) {
+                        char status_line[96] = "";
+                        const char *eol = strstr(buf, "\r\n");
+                        size_t slen = eol ? (size_t)(eol - buf) : strlen(buf);
+                        if (slen >= sizeof(status_line)) slen = sizeof(status_line) - 1;
+                        memcpy(status_line, buf, slen);
+                        status_line[slen] = '\0';
+                        syslog(LOG_INFO, "call uid=%u trunk=%u rejected: %s",
+                               (unsigned)c->uid, (unsigned)c->trunk.trunk_kind, status_line);
                         send_sip_simple(c, "ACK", c->cseq, c->branch);
+                        snprintf(log_status_buf, sizeof(log_status_buf), "sip_%d", code);
+                        log_status = log_status_buf;
                         if (code == 401 || code == 403 || code == 407) {
                             end_reason = PHN_RSN_SIP_AUTH_FAIL;
-                            log_status = "auth_rejected";
                         } else if (code == 486 || code == 600) {
                             end_reason = PHN_RSN_BUSY;
-                            log_status = "busy";
                         } else if (code == 408 || code == 480) {
                             end_reason = PHN_RSN_NO_ANSWER;
-                            log_status = "no_answer";
                         } else if (code == 404 || code == 484) {
                             end_reason = PHN_RSN_BAD_NUMBER;
-                            log_status = "not_found";
                         } else {
                             end_reason = PHN_RSN_SIP_ERROR;
-                            log_status = "sip_error";
                         }
                         break;
                     }
