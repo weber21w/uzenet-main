@@ -60,7 +60,7 @@ static void release_session(struct session *s)
 {
     for (unsigned i=0;i<32;i++) if (recoveries[i]==s) recoveries[i]=NULL;
     /* The schedule API also supports cancellation on libwebsockets 4.0. */
-    lws_sul_schedule(s->context, 0, &s->reap, NULL, LWS_SET_TIMER_USEC_CANCEL);
+    lws_sul_cancel(&s->reap);
     close_raw(&s->control); close_raw(&s->udp);
     OPENSSL_cleanse(&s->gateway,sizeof s->gateway);
     OPENSSL_cleanse(s->resume,sizeof s->resume); free(s);
@@ -122,7 +122,7 @@ static int reattach(struct ws_session *link,struct session *fresh,struct lws *ws
         !CRYPTO_memcmp(recoveries[i]->resume,token,32)){s=recoveries[i];break;}
     if(!s || !s->control || !s->udp || s->resetting || s->closing || s->in_setup ||
        (!s->ws && lws_now_usecs()>=s->resume_until))return fail(fresh,1008,"Recovery expired; rejoin the game");
-    lws_sul_schedule(s->context, 0, &s->reap, NULL, LWS_SET_TIMER_USEC_CANCEL);
+    lws_sul_cancel(&s->reap);
     if(s->ws){
         struct ws_session *old=lws_wsi_user(s->ws);
         if(old)old->session=NULL;
