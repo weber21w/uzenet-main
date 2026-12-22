@@ -329,70 +329,120 @@ static void cancel_test(void){
     puts("PASS: out-of-band cancel clears deferred/burst/duplex/timed/recovery state, ignores stale uploads, preserves diagnostic and restarts at tag 1");
 }
 static void status_text_icon_test(void){
-    char out[96];unsigned icon=0,len=0,off=0;
+    char out[96];unsigned icon=0,meta=0,len=0,off=0;
     ue_reset(&e);uc_reset(&c);ug_reset(&g);tag=0;
+    /* Icons: 1bpp (8B), 2bpp (16B), 4bpp (32B = 2x16B), animation counts & wrap */
+    static const uint8_t expect_frames[8]={1,4,4,2,4,4,1,2};
     for(unsigned i=0;i<=UE_ICON_ERROR;i++){
-        uint8_t id=(uint8_t)i;
-        assert(request(UE_STATUS_ICON,&id,1,1)==12 && rx.data[2]==UE_OK && rx.data[3]==id);
+        uint8_t q1[4]={(uint8_t)i,UE_ICON_1BPP,0,0};
+        assert(request(UE_STATUS_ICON,q1,4,1)==15 && rx.data[2]==UE_OK && rx.data[3]==i);
+        assert(rx.data[4]==expect_frames[i] && rx.data[5]==8 && rx.data[6]==0);
+        uint8_t q2[4]={(uint8_t)i,UE_ICON_2BPP,0,0};
+        assert(request(UE_STATUS_ICON,q2,4,2)==23 && rx.data[2]==UE_OK && rx.data[5]==16);
+        uint8_t b4[32],b1[8];memcpy(b1,q1,0);
+        assert(request(UE_STATUS_ICON,q1,4,3)==15);memcpy(b1,rx.data+7,8);
+        uint8_t q4a[4]={(uint8_t)i,UE_ICON_4BPP,0,0},q4b[4]={(uint8_t)i,UE_ICON_4BPP,0,16};
+        assert(request(UE_STATUS_ICON,q4a,4,4)==23 && rx.data[2]==UE_OK && rx.data[5]==32);
+        memcpy(b4,rx.data+7,16);
+        assert(request(UE_STATUS_ICON,q4b,4,5)==23 && rx.data[2]==UE_OK && rx.data[6]==16);
+        memcpy(b4+16,rx.data+7,16);
+        /* 1bpp silhouette matches non-zero pixels of 4bpp */
+        for(unsigned r=0;r<8;r++){
+            uint8_t mask=0;
+            for(unsigned k=0;k<4;k++){
+                uint8_t px=b4[r*4+k];
+                if(px>>4)mask|=(uint8_t)(1u<<(7-k*2));
+                if(px&15)mask|=(uint8_t)(1u<<(6-k*2));
+            }
+            assert(b1[r]==mask);
+        }
     }
-    {uint8_t bad=UE_ICON_ERROR+1;assert(request(UE_STATUS_ICON,&bad,1,2)==4 && rx.data[2]==UE_ERROR);}
-    /* Invalid dimensions and offset */
-    {uint8_t bad[3]={7,2,0};assert(request(UE_STATUS_TEXT,bad,3,3)==4 && rx.data[2]==UE_ERROR);}
-    {uint8_t bad[3]={33,2,0};assert(request(UE_STATUS_TEXT,bad,3,4)==4 && rx.data[2]==UE_ERROR);}
-    {uint8_t bad[3]={16,0,0};assert(request(UE_STATUS_TEXT,bad,3,5)==4 && rx.data[2]==UE_ERROR);}
-    {uint8_t bad[3]={16,7,0};assert(request(UE_STATUS_TEXT,bad,3,6)==4 && rx.data[2]==UE_ERROR);}
-    {uint8_t q[3]={16,2,0};
-     assert(request(UE_STATUS_TEXT,q,3,7)>=6 && rx.data[2]==UE_OK);
-     assert(rx.data[3]==UE_ICON_NONE && rx.data[4]==7 && !memcmp(rx.data+6,"OFFLINE",7));
-     q[2]=8;assert(request(UE_STATUS_TEXT,q,3,8)==4 && rx.data[2]==UE_ERROR);}
-    /* Helper to fetch full wrapped string across 19-byte chunks */
-    #define FETCH_STATUS(COLS,LINES) do { \
+    /* WAIT hourglass animates and wraps modulo frame_count */
+    {uint8_t w0[8],w2[8],w4[8];
+     assert(request(UE_STATUS_ICON,(uint8_t[]){UE_ICON_WAIT,UE_ICON_1BPP,0,0},4,6)==15);memcpy(w0,rx.data+7,8);
+     assert(request(UE_STATUS_ICON,(uint8_t[]){UE_ICON_WAIT,UE_ICON_1BPP,2,0},4,7)==15);memcpy(w2,rx.data+7,8);
+     assert(request(UE_STATUS_ICON,(uint8_t[]){UE_ICON_WAIT,UE_ICON_1BPP,4,0},4,8)==15);memcpy(w4,rx.data+7,8);
+     assert(memcmp(w0,w2,8)!=0 && !memcmp(w0,w4,8));}
+    assert(request(UE_STATUS_ICON,(uint8_t[]){UE_ICON_ERROR+1,0,0,0},4,9)==4 && rx.data[2]==UE_ERROR);
+    assert(request(UE_STATUS_ICON,(uint8_t[]){0,3,0,0},4,10)==4 && rx.data[2]==UE_ERROR);
+    assert(request(UE_STATUS_ICON,(uint8_t[]){0,UE_ICON_1BPP,0,9},4,11)==4 && rx.data[2]==UE_ERROR);
+    /* Status text v2: invalid dimensions and offset */
+    assert(request(UE_STATUS_TEXT,(uint8_t[]){7,2,0,0},4,12)==4 && rx.data[2]==UE_ERROR);
+    assert(request(UE_STATUS_TEXT,(uint8_t[]){33,2,0,0},4,13)==4 && rx.data[2]==UE_ERROR);
+    assert(request(UE_STATUS_TEXT,(uint8_t[]){16,0,0,0},4,14)==4 && rx.data[2]==UE_ERROR);
+    assert(request(UE_STATUS_TEXT,(uint8_t[]){16,7,0,0},4,15)==4 && rx.data[2]==UE_ERROR);
+    assert(request(UE_STATUS_TEXT,(uint8_t[]){16,2,0,0},4,16)==14 && rx.data[2]==UE_OK);
+    assert(rx.data[3]==UE_ICON_NONE && rx.data[4]==UE_META(UE_SEV_IDLE,UE_ACT_NONE) && rx.data[5]==7 && !memcmp(rx.data+7,"OFFLINE",7));
+    assert(request(UE_STATUS_TEXT,(uint8_t[]){16,2,0,8},4,17)==4 && rx.data[2]==UE_ERROR);
+    /* Helper to fetch full wrapped string across 18-byte chunks */
+    #define FETCH_STATUS(COLS,LINES,FLAGS) do { \
         off=0;len=0;memset(out,0,sizeof out); \
         for(;;){ \
-            uint8_t q_[3]={(COLS),(LINES),(uint8_t)off}; \
-            unsigned n_=request(UE_STATUS_TEXT,q_,3,10+off); \
-            assert(n_>=6 && rx.data[2]==UE_OK); \
-            icon=rx.data[3];len=rx.data[4];assert(rx.data[5]==off && len<sizeof out); \
-            unsigned c_=n_-6;assert(off+c_<=len && c_<=19); \
-            if(c_)memcpy(out+off,rx.data+6,c_); \
+            uint8_t q_[4]={(COLS),(LINES),(FLAGS),(uint8_t)off}; \
+            unsigned n_=request(UE_STATUS_TEXT,q_,4,20+off); \
+            assert(n_>=7 && rx.data[2]==UE_OK); \
+            icon=rx.data[3];meta=rx.data[4];len=rx.data[5];assert(rx.data[6]==off && len<sizeof out); \
+            unsigned c_=n_-7;assert(off+c_<=len && c_<=18); \
+            if(c_)memcpy(out+off,rx.data+7,c_); \
             off+=c_;if(off>=len)break; \
         } \
     } while(0)
-    /* WAITING FOR OPPONENT wraps across 2 chunks when cols=20,lines=2 */
+    /* 2-player waiting noun flags: PLAYER / OPPONENT / TEAMMATE; 3-4 player: PLAYERS */
     c.state=UC_WAITING;c.config[17]=2;
-    FETCH_STATUS(20,2);
-    assert(icon==UE_ICON_WAIT && len==20 && !strcmp(out,"WAITING FOR\nOPPONENT"));
+    FETCH_STATUS(20,2,UE_TXT_WAIT_PLAYER);
+    assert(icon==UE_ICON_WAIT && meta==UE_META(UE_SEV_WAIT,UE_ACT_WAIT) && !strcmp(out,"WAITING FOR\nPLAYER"));
+    FETCH_STATUS(20,2,UE_TXT_WAIT_OPPONENT);
+    assert(icon==UE_ICON_WAIT && meta==UE_META(UE_SEV_WAIT,UE_ACT_WAIT) && !strcmp(out,"WAITING FOR\nOPPONENT"));
+    FETCH_STATUS(20,2,UE_TXT_WAIT_TEAMMATE);
+    assert(icon==UE_ICON_WAIT && meta==UE_META(UE_SEV_WAIT,UE_ACT_WAIT) && !strcmp(out,"WAITING FOR\nTEAMMATE"));
     c.config[17]=4;
-    FETCH_STATUS(20,2);
-    assert(icon==UE_ICON_WAIT && len==19 && !strcmp(out,"WAITING FOR\nPLAYERS"));
+    FETCH_STATUS(20,2,UE_TXT_WAIT_OPPONENT);
+    assert(icon==UE_ICON_WAIT && !strcmp(out,"WAITING FOR\nPLAYERS"));
     /* Named peer left */
     setup(3,1,2);c.services.known=2;c.services.length[1]=4;memcpy(c.services.names[1],"Hero",4);
     c.services.end_code=US_ENDED;
-    FETCH_STATUS(20,2);
-    assert(icon==UE_ICON_LEFT && !strcmp(out,"Hero\nLEFT"));
+    FETCH_STATUS(20,2,0);
+    assert(icon==UE_ICON_LEFT && meta==UE_META(UE_SEV_PEER_LEFT,UE_ACT_FIND_MATCH) && !strcmp(out,"Hero\nLEFT"));
     /* UE_UPPERCASE mapping applies to status text too */
     ue_reset(&e);uc_reset(&c);ug_reset(&g);tag=0;
     {uint8_t fmt[2]={UE_UPPERCASE,'?'};assert(request(UE_NAME_FORMAT,fmt,2,40)==3 && rx.data[2]==UE_OK);}
     c.history.all=3;c.history.local=1;
     c.services.known=2;c.services.length[1]=4;memcpy(c.services.names[1],"Hero",4);
     c.services.end_code=US_ENDED;
-    FETCH_STATUS(20,2);
+    FETCH_STATUS(20,2,0);
     assert(icon==UE_ICON_LEFT && !strcmp(out,"HERO\nLEFT"));
-    /* Wrapping on narrow cols=10 */
+    /* Friendly error text drops E4 code by default; UE_TXT_SHOW_CODE appends it */
     e.name_mode=UE_ASCII;
     c.services.end_code=0;c.services.failure=UE_NEGOTIATION;
-    FETCH_STATUS(20,2);assert(icon==UE_ICON_ERROR && !strcmp(out,"SETTINGS\nMISMATCH"));
+    FETCH_STATUS(20,2,0);assert(icon==UE_ICON_ERROR && meta==UE_META(UE_SEV_FATAL,UE_ACT_CHECK_ROM) && !strcmp(out,"SETTINGS\nMISMATCH"));
     c.services.failure=UE_METADATA;
-    FETCH_STATUS(20,2);assert(icon==UE_ICON_ERROR && !strcmp(out,"INVALID\nPEER DATA"));
+    FETCH_STATUS(20,2,0);assert(icon==UE_ICON_ERROR && !strcmp(out,"INVALID\nPEER DATA"));
     c.services.failure=0;c.services.desync=1;
-    FETCH_STATUS(20,2);assert(icon==UE_ICON_ERROR && !strcmp(out,"OUT OF SYNC\nCHECK ROM"));
-    c.services.desync=0;c.state=UC_FAILED;c.error=0x04;
-    FETCH_STATUS(20,2);assert(icon==UE_ICON_ERROR && !strcmp(out,"ROOM ERROR\nE4 04"));
+    FETCH_STATUS(20,2,0);assert(icon==UE_ICON_ERROR && !strcmp(out,"OUT OF SYNC\nCHECK ROM"));
+    c.services.desync=0;c.state=UC_FAILED;
+    c.error=4;FETCH_STATUS(20,3,0);
+    assert(icon==UE_ICON_ERROR && meta==UE_META(UE_SEV_FATAL,UE_ACT_FIND_MATCH) && !strcmp(out,"ROOM FULL\nOR CLOSED"));
+    FETCH_STATUS(20,3,UE_TXT_SHOW_CODE);
+    assert(!strcmp(out,"ROOM FULL\nOR CLOSED\nE4 04"));
+    c.error=13;FETCH_STATUS(20,2,0);
+    assert(icon==UE_ICON_ERROR && meta==UE_META(UE_SEV_FATAL,UE_ACT_OPEN_UNTOOL) && !strcmp(out,"NETWORK\nUNAVAILABLE"));
+    c.error=8;FETCH_STATUS(20,2,0);
+    assert(icon==UE_ICON_LEFT && meta==UE_META(UE_SEV_PEER_LEFT,UE_ACT_FIND_MATCH) && !strcmp(out,"MATCH ENDED"));
+    c.error=11;FETCH_STATUS(20,2,0);
+    assert(icon==UE_ICON_ERROR && meta==UE_META(UE_SEV_FATAL,UE_ACT_RETRY) && !strcmp(out,"CONNECTION\nLOST"));
+    c.error=0x63;FETCH_STATUS(20,2,0);
+    assert(icon==UE_ICON_ERROR && !strcmp(out,"ROOM ERROR\nE4 63"));
+    /* Waiting for input respects UE_TXT_PREFER_NAME */
+    setup(3,1,2);c.services.known=2;c.services.length[1]=4;memcpy(c.services.names[1],"Hero",4);
+    e.sampled=1;e.granted=0;e.running=1;
+    FETCH_STATUS(20,2,0);assert(icon==UE_ICON_LAG && meta==UE_META(UE_SEV_RECOVERING,UE_ACT_WAIT) && !strcmp(out,"WAITING FOR\nINPUT"));
+    FETCH_STATUS(20,2,UE_TXT_PREFER_NAME);assert(!strcmp(out,"WAITING FOR\nHero"));
+    /* Wrapping on narrow cols=10 */
     c.state=UC_WAITING;c.config[17]=2;
-    FETCH_STATUS(10,3);
+    FETCH_STATUS(10,3,UE_TXT_WAIT_OPPONENT);
     assert(icon==UE_ICON_WAIT && !strcmp(out,"WAITING\nFOR\nOPPONENT"));
     #undef FETCH_STATUS
-    puts("PASS: firmware status text, chunking, wrapping, display_char mapping, peer-left and 8x8 network icons");
+    puts("PASS: v2 status text (flags/severity/friendly errors/code toggle/peer name/wrapping) and 1/2/4-bpp animated icons");
 }
 int main(void){
     cancel_test();
