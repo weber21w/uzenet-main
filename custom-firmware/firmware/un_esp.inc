@@ -19,7 +19,10 @@
 static UnSession un_session;
 static UnTrigger un_trigger;
 static TimerHandle_t un_gpio_timer;
+#define UN_PIN_RETRY_MS 1500u
 static volatile bool un_pin_requested;
+static uint32_t un_pin_requested_at;
+static uint8_t un_pin_retry_armed,un_pin_link_ready,un_enter_fail_mask;
 static SemaphoreHandle_t un_rx_lock,un_tx_lock,un_writer_lock;
 static TaskHandle_t un_task_handle;
 static volatile bool un_ready;
@@ -100,6 +103,17 @@ static inline bool un_uart_direct(void) {
 static uint32_t un_saved_baud,un_pending_baud;
 static uint16_t un_saved_features;
 static uint8_t un_saved_features_valid,un_exit_mode;
+static esp_err_t un_uart_switch_baud(uint32_t target){
+    uint32_t prev=0;
+    (void)uart_get_baudrate(esp_at_uart_port,&prev);
+    (void)uart_wait_tx_done(esp_at_uart_port,pdMS_TO_TICKS(20));
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+    /* uart_wait_tx_done returns when TX FIFO empties while the final byte is
+     * still in the hardware shift register (~1.04 ms @ 9600, ~100 us @ 115200). */
+    ets_delay_us((prev<=19200u)?2000u:250u);
+#endif
+    return uart_set_baudrate(esp_at_uart_port,target);
+}
 uint8_t un_session_set_baud(uint32_t baud,uint32_t *actual){
     uint32_t target=baud?baud:un_saved_baud;
     if(target<9600u || target>2000000u)return 0;
@@ -231,7 +245,10 @@ static int32_t un_at_read(uint8_t *buf,int32_t n) {
         result=(n<0 || n>un_inject_count)?un_inject_count:n;
         if(buf)memcpy(buf,un_inject+un_inject_pos,result);
         un_inject_pos+=(uint8_t)result;un_inject_count-=(uint8_t)result;
-    }else
+        xSemaphoreGive(un_rx_lock);
+        UN_RT_BYTES(UN_RT_READ,result);UN_RT_STAGE(UN_RT_READ,0);
+        return result;
+    }
 #endif
 #ifdef CONFIG_UN_BOOT6_HOST
     if(un_boot6_eligible() && at_port_get_data_length()>0 && un_tx_lock){
@@ -277,8 +294,12 @@ static int32_t un_at_available(void) {
     xSemaphoreTake(un_rx_lock,portMAX_DELAY);
     UN_RT_STAGE(UN_RT_AVAILABLE,2);
 #ifdef CONFIG_UN_RELAY
-    if(un_inject_count && un_transparent)result=un_inject_count;
-    else
+    if(un_inject_count && un_transparent){
+        result=un_inject_count;
+        xSemaphoreGive(un_rx_lock);
+        UN_RT_STAGE(UN_RT_AVAILABLE,0);
+        return result;
+    }
 #endif
 #ifdef CONFIG_UN_BOOT6_HOST
     if(un_boot6_eligible() && at_port_get_data_length()>0 && un_tx_lock){
@@ -532,6 +553,7 @@ static void un_uart_overflow(void) {
 }
 static bool un_enter(void) {
     bool entered=false;
+    uint8_t fail=0;
     uint32_t baud;
     if(un_uart_direct_comparison)return false;
     if(!un_ready) return false;
@@ -539,19 +561,23 @@ static bool un_enter(void) {
     xSemaphoreTake(un_tx_lock,portMAX_DELAY);
     /* Do not steal bytes already submitted to an AT command/socket. Caller
      * retries only after the UART becomes idle. Nothing is flushed/discarded. */
-    if(!un_session.active &&
+    if(un_session.active)fail|=0x01u;
 #ifdef CONFIG_UN_BOOT_STREAM
-       !un_legacy_writer && !un_boot_owned() && !un_boot_up_count &&
+    if(un_legacy_writer || un_boot_owned() || un_boot_up_count)fail|=0x02u;
 #endif
 #ifdef CONFIG_UN_RADIO_PACING
-       !un_radio_partial_pending &&
+    if(un_radio_partial_pending)fail|=0x04u;
 #endif
-       gpio_get_level(UN_ENTRY_GPIO) &&
-       at_port_get_data_length()==0 && at_port_wait_write_complete(250) &&
-       uart_get_baudrate(esp_at_uart_port,&baud)==ESP_OK && baud &&
-       un_net_acquire() &&
-       gpio_set_level(UN_ENTRY_GPIO,0)==ESP_OK &&
-       gpio_set_direction(UN_ENTRY_GPIO,GPIO_MODE_OUTPUT_OD)==ESP_OK) {
+    if(!gpio_get_level(UN_ENTRY_GPIO))fail|=0x08u;
+    if(!fail){
+        if(at_port_get_data_length()!=0)fail|=0x10u;
+        else if(!at_port_wait_write_complete(250))fail|=0x20u;
+        else if(uart_get_baudrate(esp_at_uart_port,&baud)!=ESP_OK || !baud)fail|=0x40u;
+        else if(!un_net_acquire() ||
+                gpio_set_level(UN_ENTRY_GPIO,0)!=ESP_OK ||
+                gpio_set_direction(UN_ENTRY_GPIO,GPIO_MODE_OUTPUT_OD)!=ESP_OK)fail|=0x80u;
+    }
+    if(!fail) {
 #ifdef CONFIG_IDF_TARGET_ESP8266
         un_rx_timeout_saved=un_rx_timeout_swap(UART_RX_TOUT_EN | (1UL<<UART_RX_TOUT_THRHD_S));
 #endif
@@ -565,7 +591,10 @@ static bool un_enter(void) {
         un_session_enter(&un_session);
         un_ack_low=true;
         un_ack_at=(uint32_t)xTaskGetTickCount()*portTICK_PERIOD_MS;
+        un_enter_fail_mask=0u;
         entered=true;
+    }else{
+        un_enter_fail_mask|=fail;
     }
     xSemaphoreGive(un_tx_lock);
     xSemaphoreGive(un_rx_lock);
@@ -596,8 +625,7 @@ static void un_exit_locked(void) {
         if(un_saved_baud){
             uint32_t cur=0;
             if(uart_get_baudrate(esp_at_uart_port,&cur)==ESP_OK && cur!=un_saved_baud){
-                (void)uart_wait_tx_done(esp_at_uart_port,pdMS_TO_TICKS(20));
-                (void)uart_set_baudrate(esp_at_uart_port,un_saved_baud);
+                (void)un_uart_switch_baud(un_saved_baud);
             }
         }
         if(un_saved_features_valid)(void)un_rx_filter_set_mask(un_saved_features);
@@ -620,7 +648,8 @@ static void un_exit_locked(void) {
 #endif
     un_session.active=0;un_session_rx_reset(&un_session);
     un_exiting=un_ack_low=false;un_tx_pos=un_tx_used=un_rx_pending_n=0;
-    un_pin_requested=false;memset(&un_trigger,0,sizeof(un_trigger));
+    un_pin_requested=false;un_pin_retry_armed=un_pin_link_ready=un_enter_fail_mask=0u;
+    un_pin_requested_at=0u;memset(&un_trigger,0,sizeof(un_trigger));
 #ifdef CONFIG_UN_DEFERRED_LINK
     memset(&un_link_pulse,0,sizeof(un_link_pulse)); /* the session used the pin as flow control */
 #endif
@@ -630,12 +659,33 @@ static void un_service(void) {
         uint32_t now;
         if(un_ready) {
             UN_RT_STAGE(UN_RT_WORKER,1);
+            if(un_pin_requested){
 #ifdef CONFIG_UN_DEFERRED_LINK
-            /* A held saved link starts before the session enters over it. */
-            if(un_pin_requested && un_link_entry_ready()) {un_pin_requested=false;un_enter();}
-            un_link_service();
+                /* A held saved link starts before the session enters over it. */
+                if(!un_pin_link_ready && un_link_entry_ready())un_pin_link_ready=1u;
+                if(un_pin_link_ready){
 #else
-            if(un_pin_requested) {un_pin_requested=false;un_enter();}
+                {
+#endif
+                    if(un_enter()){
+                        un_pin_requested=false;
+                        un_pin_retry_armed=un_pin_link_ready=un_enter_fail_mask=0u;
+                        un_pin_requested_at=0u;
+                    }else{
+                        uint32_t retry_now=(uint32_t)xTaskGetTickCount()*portTICK_PERIOD_MS;
+                        if(!un_pin_retry_armed){
+                            un_pin_retry_armed=1u;un_pin_requested_at=retry_now;
+                        }else if((uint32_t)(retry_now-un_pin_requested_at)>=UN_PIN_RETRY_MS){
+                            un_diag_fault(0x06000300u|(uint32_t)un_enter_fail_mask);
+                            un_pin_requested=false;
+                            un_pin_retry_armed=un_pin_link_ready=un_enter_fail_mask=0u;
+                            un_pin_requested_at=0u;
+                        }
+                    }
+                }
+            }
+#ifdef CONFIG_UN_DEFERRED_LINK
+            un_link_service();
 #endif
             uint32_t profile_at=un_profile_start();
             xSemaphoreTake(un_rx_lock,portMAX_DELAY);
@@ -685,8 +735,7 @@ static void un_service(void) {
                 if(un_pending_baud && !un_tx_used && !un_io_failed &&
                    !((READ_PERI_REG(UART_STATUS(esp_at_uart_port))>>UART_TXFIFO_CNT_S)&UART_TXFIFO_CNT)){
                     uint32_t target=un_pending_baud;un_pending_baud=0;
-                    (void)uart_wait_tx_done(esp_at_uart_port,pdMS_TO_TICKS(20));
-                    if(uart_set_baudrate(esp_at_uart_port,target)==ESP_OK)
+                    if(un_uart_switch_baud(target)==ESP_OK)
                         un_session.tx_batch=UN_PA7_TX_BATCH_FOR_BAUD(target);
                 }
                 if(un_exiting && !un_tx_used && !un_io_failed &&
@@ -796,7 +845,7 @@ static void un_worker(void *unused) {
         un_service();
         /* A 1 ms active receive/pump cadence; stock mode keeps the old idle
          * budget. UART notifications still wake immediately. */
-        TickType_t delay=pdMS_TO_TICKS((un_session.active
+        TickType_t delay=pdMS_TO_TICKS((un_session.active || un_pin_requested
 #ifdef CONFIG_UN_BOOT_STREAM
             || un_boot_owned()
 #endif

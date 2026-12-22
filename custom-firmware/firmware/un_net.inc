@@ -93,12 +93,12 @@ static volatile bool un_transparent;
 /* Status callbacks can disconnect/reconnect between worker polls. */
 static volatile uint32_t un_boot_connection_epoch;
 #endif
-static uint8_t un_inject[25],un_inject_pos,un_inject_count;
+static uint8_t un_inject[25],un_open_req[25],un_inject_pos,un_inject_count;
 static uint8_t un_control[260];
 static uint16_t un_control_used;
 static bool un_capture,un_ticket_pending;
-static uint8_t un_peer_query;
-static uint32_t un_peer_query_at,un_direct_at;
+static uint8_t un_peer_query,un_open_retries;
+static uint32_t un_peer_query_at,un_direct_at,un_open_sent_at;
 static uint32_t un_now(void) {return (uint32_t)xTaskGetTickCount()*portTICK_PERIOD_MS;}
 static void un_net_send_raw(const uint8_t *packet,const uint8_t address[6]) {
     struct sockaddr_in endpoint={0};endpoint.sin_family=AF_INET;
@@ -235,6 +235,11 @@ static bool    un_lan_room_bind_config(const uint8_t cfg[UR_CONFIG]);
 static int     un_lan_room_open(const uint8_t req[UR_REQUEST], uint8_t reply[UR_TICKET]);
 #endif
 
+static void un_net_queue_open(uint32_t now) {
+    memcpy(un_inject,un_open_req,25);
+    un_inject_pos=0;un_inject_count=25;
+    un_open_sent_at=now;
+}
 uint8_t ue_start(const uint8_t p[19],uint32_t now) {
     if(!un_client_ready())return UE_BACKEND;
 #ifdef CONFIG_UN_LAN_ROOM
@@ -256,7 +261,9 @@ uint8_t ue_start(const uint8_t p[19],uint32_t now) {
     if(!un_power_begin()){uc_note_failure(&un_client,5,UE_BACKEND,0);uc_restart(&un_client);return UE_BACKEND;}
     uint8_t score_open[9]={USCORE_OPEN},score_reply[22];memcpy(score_open+1,p,8);
     (void)uscores_command(&un_scores,score_open,9,now,score_reply);
+    memcpy(un_open_req,un_inject,25);
     un_score_mode=false;un_cancelling=0;ug_reset(&un_game);un_inject_pos=0;un_inject_count=25;
+    un_open_sent_at=now;un_open_retries=0;
     un_capture=un_ticket_pending=true;un_peer_query_at=now;un_peer_query=0;return 0;
 }
 static uint8_t un_net_extension(uint8_t type,const uint8_t *p,uint8_t n) {
@@ -346,6 +353,15 @@ static void un_net_poll(void) {
        uscores_next(&un_scores,now,un_inject)){
         if(un_client.state==UC_IDLE)un_score_mode=true;
         un_inject_pos=0;un_inject_count=USCORE_REQUEST_BYTES;un_capture=true;
+    }
+    /* If UR_OPEN was consumed during the ESP-AT trans_config_reinit window
+     * (before at_transparent_transmit_set_func finished registering), resend
+     * the exact same request with the same nonce (idempotent on room server). */
+    if(un_session.active && un_transparent && un_client.state==UC_TICKET && un_ticket_pending &&
+       !un_inject_count && !un_control_used && un_open_retries<4u &&
+       (uint32_t)(now-un_open_sent_at)>=1000u){
+        un_net_queue_open(now);
+        un_open_retries++;
     }
     if(un_session.active && un_transparent && un_client.protocol>=UR_PROFILE && un_client.state>=UC_WAITING && un_client.state<=UC_READY &&
        !un_inject_count && !un_ticket_pending && now-un_peer_query_at>=(now-un_client.born<5000?250u:2000u)){
