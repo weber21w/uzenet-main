@@ -9,6 +9,9 @@ void BA_NetworkPoll(BA_Async *play);
 void BA_NetworkLoaded(void);
 void BA_NetworkClose(void);
 u8 BA_NetworkPhase(void);
+u8 BA_NetworkError(void);
 u32 BA_NetworkSeed(void);
+const char *BA_NetworkStatusText(void);
+u8 BA_NetworkStatusRev(void);
 void BA_NetworkWaitVsync(BA_Async *play, u8 frames);
 #endif

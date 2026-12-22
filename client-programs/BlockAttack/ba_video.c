@@ -5,6 +5,8 @@
 #include "blockattack_bg_maps.inc"
 #include <stdint.h>
 
+static void BA_VideoDrawTextP(u8 x, u8 y, const char *s);
+
 /* vram is owned by videoModeBlockAttack.s. */
 extern u8 vram[];
 
@@ -1486,17 +1488,8 @@ void BA_VideoDrawStartOverlay(const BA_Versus *vs, u8 overlay)
 	ba_ui_start_overlay = overlay;
 
 	if (overlay == BA_START_OVERLAY_PRESS_START) {
-		SetTile(9u, 1u, BA_TILE_GLYPH_P);
-		SetTile(10u, 1u, BA_TILE_GLYPH_R);
-		SetTile(11u, 1u, BA_TILE_GLYPH_E);
-		SetTile(12u, 1u, BA_TILE_GLYPH_S);
-		SetTile(13u, 1u, BA_TILE_GLYPH_S);
+		BA_VideoDrawTextP(9u, 1u, PSTR("PRESS START"));
 		SetTile(14u, 1u, BA_VideoGameplayBgTile(14u, 1u));
-		SetTile(15u, 1u, BA_TILE_GLYPH_S);
-		SetTile(16u, 1u, BA_TILE_GLYPH_T);
-		SetTile(17u, 1u, BA_TILE_GLYPH_A);
-		SetTile(18u, 1u, BA_TILE_GLYPH_R);
-		SetTile(19u, 1u, BA_TILE_GLYPH_T);
 	}
 	else if (BA_VideoStartOverlayIsCountdown(overlay)) {
 		BA_VideoDrawCountdownField(BA_FIELD_P1, overlay);
@@ -1582,18 +1575,12 @@ void BA_VideoDrawResultBanner(const BA_Versus *vs, u8 visible)
 	}
 
 	if (vs->winner == 1u || vs->winner == 2u) {
-		SetTile(12u, 0u, BA_TILE_GLYPH_P);
-		SetTile(13u, 0u, (vs->winner == 1u) ? BA_TILE_GLYPH_1 : BA_TILE_GLYPH_2);
+		BA_VideoDrawTextP(12u, 0u, (vs->winner == 1u) ? PSTR("P1 WIN") : PSTR("P2 WIN"));
 		SetTile(14u, 0u, BA_VideoGameplayBgTile(14u, 0u));
-		SetTile(15u, 0u, BA_TILE_GLYPH_W);
-		SetTile(16u, 0u, BA_TILE_GLYPH_I);
-		SetTile(17u, 0u, BA_TILE_GLYPH_N);
 	}
 	else {
 		/* No D glyph is needed: TIE fits the existing compact font. */
-		SetTile(13u, 0u, BA_TILE_GLYPH_T);
-		SetTile(14u, 0u, BA_TILE_GLYPH_I);
-		SetTile(15u, 0u, BA_TILE_GLYPH_E);
+		BA_VideoDrawTextP(13u, 0u, PSTR("TIE"));
 	}
 }
 
@@ -1721,19 +1708,15 @@ void BA_VideoDrawPauseMenu(u8 visible, u8 selected)
 }
 
 
+static const u8 ba_digit_glyph[10] PROGMEM = {
+	BA_TILE_GLYPH_0, BA_TILE_GLYPH_1, BA_TILE_GLYPH_2, BA_TILE_GLYPH_3, BA_TILE_GLYPH_4,
+	BA_TILE_GLYPH_5, BA_TILE_GLYPH_6, BA_TILE_GLYPH_7, BA_TILE_GLYPH_8, BA_TILE_GLYPH_9
+};
+
 static u8 BA_VideoDigitTile(u8 value)
 {
-	switch (value) {
-	case 1u: return BA_TILE_GLYPH_1;
-	case 2u: return BA_TILE_GLYPH_2;
-	case 3u: return BA_TILE_GLYPH_3;
-	case 4u: return BA_TILE_GLYPH_4;
-	case 5u: return BA_TILE_GLYPH_5;
-	case 6u: return BA_TILE_GLYPH_6;
-	case 7u: return BA_TILE_GLYPH_7;
-	case 8u: return BA_TILE_GLYPH_8;
-	default: return BA_TILE_GLYPH_9;
-	}
+	if (value > 9u) value = 9u;
+	return pgm_read_byte(&ba_digit_glyph[value]);
 }
 
 static void BA_VideoTitleSetBlock(u8 tx, u8 ty, u8 color)
@@ -1753,37 +1736,62 @@ static void BA_VideoTitleSetGarbage(u8 tx, u8 ty, u8 grey)
 	SetTile((u8)(tx + 1u), (u8)(ty + 1u), BA_GARBAGE_TILE(base, 3u));
 }
 
+#if BA_ROOM
+#include "ba_network.h"
+#endif
+
+static const u8 ba_alpha_glyph[26] PROGMEM = {
+	BA_TILE_GLYPH_A, BA_TILE_GLYPH_B, BA_TILE_GLYPH_C, BA_TILE_EMPTY,
+	BA_TILE_GLYPH_E, BA_TILE_GLYPH_F, BA_TILE_GLYPH_G, BA_TILE_EMPTY,
+	BA_TILE_GLYPH_I, BA_TILE_EMPTY,   BA_TILE_GLYPH_K, BA_TILE_GLYPH_L,
+	BA_TILE_EMPTY,   BA_TILE_GLYPH_N, BA_TILE_GLYPH_O, BA_TILE_GLYPH_P,
+	BA_TILE_GLYPH_Q, BA_TILE_GLYPH_R, BA_TILE_GLYPH_S, BA_TILE_GLYPH_T,
+	BA_TILE_GLYPH_U, BA_TILE_GLYPH_V, BA_TILE_GLYPH_W, BA_TILE_EMPTY,
+	BA_TILE_GLYPH_Y, BA_TILE_GLYPH_Z
+};
+
+static u8 BA_VideoCharTile(char c)
+{
+	if (c >= 'A' && c <= 'Z') return pgm_read_byte(&ba_alpha_glyph[(u8)(c - 'A')]);
+	if (c >= '0' && c <= '9') return BA_VideoDigitTile((u8)(c - '0'));
+	return BA_TILE_EMPTY;
+}
+
+static void __attribute__((noinline)) BA_VideoDrawTextP(u8 x, u8 y, const char *s)
+{
+	while (x < BA_SCREEN_TILES_W) {
+		char c = (char)pgm_read_byte(s++);
+		if (!c) break;
+		if (c != ' ') {
+			u8 tile = BA_VideoCharTile(c);
+			if (tile != BA_TILE_EMPTY) SetTile(x, y, tile);
+		}
+		x++;
+	}
+}
+
 static void BA_VideoClearTitleStatus(void)
 {
-	u8 x;
-	for (x = 10u; x <= 19u; x++) {
-		SetTile(x, 18u, BA_VideoGameplayBgTile(x, 18u));
+	u8 x, y;
+	for (y = 18u; y <= 19u; y++) {
+		for (x = 6u; x <= 23u; x++) {
+			SetTile(x, y, BA_VideoGameplayBgTile(x, y));
+		}
 	}
 }
 
 static void BA_VideoTitleDrawPrompt(u8 visible)
 {
 	if (visible) {
-		SetTile(11u, 22u, BA_TILE_GLYPH_A);
-		SetTile(13u, 22u, BA_TILE_GLYPH_S);
-		SetTile(14u, 22u, BA_TILE_GLYPH_T);
-		SetTile(15u, 22u, BA_TILE_GLYPH_A);
-		SetTile(16u, 22u, BA_TILE_GLYPH_R);
-		SetTile(17u, 22u, BA_TILE_GLYPH_T);
+		BA_VideoDrawTextP(11u, 22u, PSTR("A START"));
 	}
 	else {
-		SetTile(11u, 22u, BA_VideoGameplayBgTile(11u, 22u));
-		SetTile(13u, 22u, BA_VideoGameplayBgTile(13u, 22u));
-		SetTile(14u, 22u, BA_VideoGameplayBgTile(14u, 22u));
-		SetTile(15u, 22u, BA_VideoGameplayBgTile(15u, 22u));
-		SetTile(16u, 22u, BA_VideoGameplayBgTile(16u, 22u));
-		SetTile(17u, 22u, BA_VideoGameplayBgTile(17u, 22u));
+		u8 x;
+		for (x = 11u; x <= 17u; x++) {
+			SetTile(x, 22u, BA_VideoGameplayBgTile(x, 22u));
+		}
 	}
-	SetTile(11u, 23u, BA_TILE_GLYPH_B);
-	SetTile(13u, 23u, BA_TILE_GLYPH_Q);
-	SetTile(14u, 23u, BA_TILE_GLYPH_U);
-	SetTile(15u, 23u, BA_TILE_GLYPH_I);
-	SetTile(16u, 23u, BA_TILE_GLYPH_T);
+	BA_VideoDrawTextP(11u, 23u, PSTR("B QUIT"));
 }
 
 static void BA_VideoTitleDrawDecor(u8 anim_tick)
@@ -1834,53 +1842,45 @@ void BA_VideoEnterTitle(void)
 	}
 
 	/* BLOCK ATTACK */
-	SetTile(9u, 5u, BA_TILE_GLYPH_B);
-	SetTile(10u, 5u, BA_TILE_GLYPH_L);
-	SetTile(11u, 5u, BA_TILE_GLYPH_O);
-	SetTile(12u, 5u, BA_TILE_GLYPH_C);
-	SetTile(13u, 5u, BA_TILE_GLYPH_K);
+	BA_VideoDrawTextP(9u, 5u, PSTR("BLOCK ATTACK"));
 	SetTile(14u, 5u, BA_TILE_EMPTY);
-	SetTile(15u, 5u, BA_TILE_GLYPH_A);
-	SetTile(16u, 5u, BA_TILE_GLYPH_T);
-	SetTile(17u, 5u, BA_TILE_GLYPH_T);
-	SetTile(18u, 5u, BA_TILE_GLYPH_A);
-	SetTile(19u, 5u, BA_TILE_GLYPH_C);
-	SetTile(20u, 5u, BA_TILE_GLYPH_K);
 
 	/* SINGLE / LEVEL */
 #if BA_ENABLE_AI
-	SetTile(10u, 10u, BA_TILE_GLYPH_S);
-	SetTile(11u, 10u, BA_TILE_GLYPH_I);
-	SetTile(12u, 10u, BA_TILE_GLYPH_N);
-	SetTile(13u, 10u, BA_TILE_GLYPH_G);
-	SetTile(14u, 10u, BA_TILE_GLYPH_L);
-	SetTile(15u, 10u, BA_TILE_GLYPH_E);
+	BA_VideoDrawTextP(10u, 10u, PSTR("SINGLE"));
 	SetTile(16u, 10u, BA_TILE_EMPTY);
-	SetTile(18u, 10u, BA_TILE_GLYPH_L);
-	SetTile(19u, 10u, BA_TILE_GLYPH_E);
-	SetTile(20u, 10u, BA_TILE_GLYPH_V);
-	SetTile(21u, 10u, BA_TILE_GLYPH_E);
-	SetTile(22u, 10u, BA_TILE_GLYPH_L);
+	BA_VideoDrawTextP(18u, 10u, PSTR("LEVEL"));
 #endif
 
-	/* VERSUS */
-	SetTile(10u, 12u, BA_TILE_GLYPH_V);
-	SetTile(11u, 12u, BA_TILE_GLYPH_E);
-	SetTile(12u, 12u, BA_TILE_GLYPH_R);
-	SetTile(13u, 12u, BA_TILE_GLYPH_S);
-	SetTile(14u, 12u, BA_TILE_GLYPH_U);
-	SetTile(15u, 12u, BA_TILE_GLYPH_S);
-
-	/* UZENET */
-	SetTile(10u, 14u, BA_TILE_GLYPH_U);
-	SetTile(11u, 14u, BA_TILE_GLYPH_Z);
-	SetTile(12u, 14u, BA_TILE_GLYPH_E);
-	SetTile(13u, 14u, BA_TILE_GLYPH_N);
-	SetTile(14u, 14u, BA_TILE_GLYPH_E);
-	SetTile(15u, 14u, BA_TILE_GLYPH_T);
+	/* VERSUS / UZENET */
+	BA_VideoDrawTextP(10u, 12u, PSTR("VERSUS"));
+	BA_VideoDrawTextP(10u, 14u, PSTR("UZENET"));
 
 	BA_VideoTitleDrawDecor(ba_title_anim_tick);
 }
+
+#if BA_ROOM
+static u8 ba_title_net_rev;
+static void BA_VideoDrawCenteredStatus(const char *s)
+{
+	u8 y = 18u;
+	while (*s && y <= 19u) {
+		const char *p = s;
+		u8 len = 0u, x;
+		while (*p && *p != '\n') { p++; len++; }
+		if (len > 18u) len = 18u;
+		x = (u8)(6u + ((18u - len) >> 1u));
+		while (len--) {
+			char c = *s++;
+			u8 tile = BA_VideoCharTile(c);
+			if (tile != BA_TILE_EMPTY) SetTile(x, y, tile);
+			x++;
+		}
+		s = (*p == '\n') ? (p + 1) : p;
+		y++;
+	}
+}
+#endif
 
 void BA_VideoDrawTitleMenu(u8 selected, u8 ai_level, u8 status)
 {
@@ -1901,32 +1901,43 @@ void BA_VideoDrawTitleMenu(u8 selected, u8 ai_level, u8 status)
 		SetTile(24u, 10u, BA_VideoDigitTile(ai_level));
 		ba_title_ai_level = ai_level;
 	}
+#if BA_ROOM
+	u8 net_rev = BA_NetworkStatusRev();
+	if (status != ba_title_status ||
+	    ((status == BA_TITLE_STATUS_WAIT || status == BA_TITLE_STATUS_NET_ERROR) && net_rev != ba_title_net_rev)) {
+		const char *st = BA_NetworkStatusText();
+		BA_VideoClearTitleStatus();
+		if (status == BA_TITLE_STATUS_WAIT) {
+			if (st) BA_VideoDrawCenteredStatus(st);
+			else BA_VideoDrawTextP(13u, 18u, PSTR("WAIT"));
+		}
+		else if (status == BA_TITLE_STATUS_NET_ERROR) {
+			if (st) BA_VideoDrawCenteredStatus(st);
+			else BA_VideoDrawTextP(12u, 18u, PSTR("ERROR"));
+		}
+		else if (status == BA_TITLE_STATUS_NET_OFF) {
+			BA_VideoDrawTextP(12u, 18u, PSTR("NET OFF"));
+			SetTile(15u, 18u, BA_TILE_EMPTY);
+		}
+		ba_title_status = status;
+		ba_title_net_rev = net_rev;
+	}
+#else
 	if (status != ba_title_status) {
 		BA_VideoClearTitleStatus();
 		if (status == BA_TITLE_STATUS_WAIT) {
-			SetTile(13u, 18u, BA_TILE_GLYPH_W);
-			SetTile(14u, 18u, BA_TILE_GLYPH_A);
-			SetTile(15u, 18u, BA_TILE_GLYPH_I);
-			SetTile(16u, 18u, BA_TILE_GLYPH_T);
+			BA_VideoDrawTextP(13u, 18u, PSTR("WAIT"));
 		}
 		else if (status == BA_TITLE_STATUS_NET_ERROR) {
-			SetTile(12u, 18u, BA_TILE_GLYPH_E);
-			SetTile(13u, 18u, BA_TILE_GLYPH_R);
-			SetTile(14u, 18u, BA_TILE_GLYPH_R);
-			SetTile(15u, 18u, BA_TILE_GLYPH_O);
-			SetTile(16u, 18u, BA_TILE_GLYPH_R);
+			BA_VideoDrawTextP(12u, 18u, PSTR("ERROR"));
 		}
 		else if (status == BA_TITLE_STATUS_NET_OFF) {
-			SetTile(12u, 18u, BA_TILE_GLYPH_N);
-			SetTile(13u, 18u, BA_TILE_GLYPH_E);
-			SetTile(14u, 18u, BA_TILE_GLYPH_T);
+			BA_VideoDrawTextP(12u, 18u, PSTR("NET OFF"));
 			SetTile(15u, 18u, BA_TILE_EMPTY);
-			SetTile(16u, 18u, BA_TILE_GLYPH_O);
-			SetTile(17u, 18u, BA_TILE_GLYPH_F);
-			SetTile(18u, 18u, BA_TILE_GLYPH_F);
 		}
 		ba_title_status = status;
 	}
+#endif
 }
 
 void BA_VideoBeginGameplay(void)
