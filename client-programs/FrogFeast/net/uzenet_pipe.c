@@ -244,8 +244,8 @@ void UzeNet_Pump(void){
                 net.request[2]=UM_STATUS_TEXT;
                 net.request[3]=NET_STATUS_COLS;
                 net.request[4]=2u;
-                net.request[5]=net_st_off;
-                net.request[6]=(uint8_t)(UM_TXT_WAIT_OPPONENT|UM_TXT_PREFER_NAME);
+                net.request[5]=(uint8_t)(UM_TXT_WAIT_OPPONENT|UM_TXT_PREFER_NAME);
+                net.request[6]=net_st_off;
                 um_request(&net.serial,net.request,4);
             }else if(ph>=NET_BARRIER &&
                      ((uint8_t)(net_re_line-sync_pulse)>=48u ||
