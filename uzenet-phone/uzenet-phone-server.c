@@ -319,7 +319,10 @@ static int read_full(int fd, void *buf, size_t len) {
     while (len > 0) {
         ssize_t r = recv(fd, p, len, 0);
         if (r < 0) {
-            if (errno == EINTR) continue;
+            if (errno == EINTR) {
+                if (g_stop) return -1;
+                continue;
+            }
             return -1;
         }
         if (r == 0) return 0;
