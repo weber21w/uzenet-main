@@ -2961,6 +2961,10 @@ static uint8_t doom_range_has_gap(int16_t x0,int16_t x1)
 #define DOOM_HORIZONTAL_CLIP 1
 #endif
 
+#ifndef DOOM_WALL_STIPPLE
+#define DOOM_WALL_STIPPLE 1
+#endif
+
 #ifndef DOOM_BSP_BOUNDS_CULL
 #define DOOM_BSP_BOUNDS_CULL 0
 #endif
@@ -3095,16 +3099,51 @@ static void doom_mark_solid(int16_t x0,int16_t x1)
     }
 }
 
-#if DOOM_PORTAL_HLR
-/* Intersect the current aperture with a projected two-sided portal opening.
- * top0/top1 are the lower of the two ceilings in screen Y (larger Y wins),
- * bottom0/bottom1 are the higher of the two floors (smaller Y wins). */
-static void doom_tighten_portal(int16_t x0,int16_t x1,
-                                int16_t top0,int16_t top1,
-                                int16_t bottom0,int16_t bottom1)
+#if DOOM_WALL_STIPPLE
+/* 3 non-zero ordered 4x4 stipple patterns (12.5%, 25%, 50%) packed as vertical
+ * Mode 23 page bytes indexed by [shade-1][x & 3], plus barrel-shift-free masks. */
+static const uint8_t doom_wall_stipple_lut[3][4] PROGMEM={
+    {0x11u,0x00u,0x44u,0x00u},
+    {0x11u,0x44u,0x22u,0x88u},
+    {0x55u,0xAAu,0x55u,0xAAu}
+};
+static const uint8_t doom_page_top_mask[8] PROGMEM={
+    0xFFu,0xFEu,0xFCu,0xF8u,0xF0u,0xE0u,0xC0u,0x80u
+};
+static const uint8_t doom_page_bot_mask[8] PROGMEM={
+    0x01u,0x03u,0x07u,0x0Fu,0x1Fu,0x3Fu,0x7Fu,0xFFu
+};
+static __attribute__((noinline)) void doom_or_col_span(uint8_t ux,int16_t a,int16_t b,uint8_t pat)
+{
+    if(clip_top[ux]>clip_bottom[ux]) return;
+    if(a<(int16_t)clip_top[ux]) a=(int16_t)clip_top[ux];
+    if(b>(int16_t)clip_bottom[ux]) b=(int16_t)clip_bottom[ux];
+    if(a>b || !pat) return;
+    const uint8_t p0=(uint8_t)((uint8_t)a>>3);
+    const uint8_t p1=(uint8_t)((uint8_t)b>>3);
+    uint8_t *col=sBuffer+(uint16_t)p0*DOOM_SCREEN_W+ux;
+    for(uint8_t p=p0;p<=p1;++p,col+=DOOM_SCREEN_W){
+        uint8_t m=0xFFu;
+        if(p==p0) m&=pgm_read_byte(&doom_page_top_mask[(uint8_t)a&7u]);
+        if(p==p1) m&=pgm_read_byte(&doom_page_bot_mask[(uint8_t)b&7u]);
+        *col|=(uint8_t)(pat&m);
+    }
+}
+#endif
+
+#if DOOM_PORTAL_HLR || DOOM_WALL_STIPPLE
+/* Shared portal-tighten (mode==0) and vertical-byte wall stipple fill
+ * (mode==1..3) over a screen quad [x0..x1] x [top..bottom]. Sharing the
+ * clipping + DoomYStep walk keeps the tight 60 KiB map ROMs under budget. */
+static __attribute__((noinline)) void doom_quad_op(
+    int16_t x0,int16_t x1,int16_t top0,int16_t top1,
+    int16_t bottom0,int16_t bottom1,uint8_t mode)
 {
     int16_t lo,hi,tlo,thi,blo,bhi;
     DoomYStep ts,bs;
+#if DOOM_RENDER_PROFILE && (!DOOM_PROFILE_RASTER || DOOM_SEG_PROFILE_DETAIL)
+    if(mode) return;
+#endif
     if(x0>x1){
         int16_t t;
         t=x0;x0=x1;x1=t;
@@ -3112,9 +3151,8 @@ static void doom_tighten_portal(int16_t x0,int16_t x1,
         t=bottom0;bottom0=bottom1;bottom1=t;
     }
     if(x0==x1){
-        lo=hi=x0;
-        tlo=thi=top0;
-        blo=bhi=bottom0;
+        if(mode) return;
+        lo=hi=x0; tlo=thi=top0; blo=bhi=bottom0;
     }else{
         lo=x0<0?0:x0;
         hi=x1>=DOOM_SCREEN_W?DOOM_SCREEN_W-1:x1;
@@ -3130,27 +3168,38 @@ static void doom_tighten_portal(int16_t x0,int16_t x1,
     doom_ystep_init(&bs,blo,bhi,(uint16_t)(hi-lo));
     for(int16_t x=lo;x<=hi;++x){
         const uint8_t ux=(uint8_t)x;
-        int16_t nt=ts.y;
-        int16_t nb=bs.y;
         if(clip_top[ux] <= clip_bottom[ux]){
-            if(nt<0) nt=0;
-            if(nb>=DOOM_SCREEN_H) nb=DOOM_SCREEN_H-1;
-            if(nt>=DOOM_SCREEN_H || nb<0 || nt>nb){
-                clip_top[ux]=DOOM_SCREEN_H;
-                clip_bottom[ux]=0u;
-#if DOOM_APERTURE_BITSET
-                doom_open_clear_column(ux);
+#if DOOM_WALL_STIPPLE
+            if(mode){
+                if(x>x0 && x<x1)
+                    doom_or_col_span(ux,(int16_t)(ts.y+2),(int16_t)(bs.y-2),
+                                     pgm_read_byte(&doom_wall_stipple_lut[mode-1u][ux&3u]));
+            }else
 #endif
-            }else{
-                if(nt>(int16_t)clip_top[ux]) clip_top[ux]=(uint8_t)nt;
-                if(nb<(int16_t)clip_bottom[ux]) clip_bottom[ux]=(uint8_t)nb;
-                if(clip_top[ux]>clip_bottom[ux]){
+            {
+#if DOOM_PORTAL_HLR
+                int16_t nt=ts.y;
+                int16_t nb=bs.y;
+                if(nt<0) nt=0;
+                if(nb>=DOOM_SCREEN_H) nb=DOOM_SCREEN_H-1;
+                if(nt>=DOOM_SCREEN_H || nb<0 || nt>nb){
                     clip_top[ux]=DOOM_SCREEN_H;
                     clip_bottom[ux]=0u;
 #if DOOM_APERTURE_BITSET
                     doom_open_clear_column(ux);
 #endif
+                }else{
+                    if(nt>(int16_t)clip_top[ux]) clip_top[ux]=(uint8_t)nt;
+                    if(nb<(int16_t)clip_bottom[ux]) clip_bottom[ux]=(uint8_t)nb;
+                    if(clip_top[ux]>clip_bottom[ux]){
+                        clip_top[ux]=DOOM_SCREEN_H;
+                        clip_bottom[ux]=0u;
+#if DOOM_APERTURE_BITSET
+                        doom_open_clear_column(ux);
+#endif
+                    }
                 }
+#endif
             }
         }
         doom_ystep_next(&ts);
@@ -3321,6 +3370,19 @@ static void doom_render_seg(uint16_t si,uint16_t ssid)
 
     ft1=doom_project_y(s.fc,sc1); ft2=doom_project_y(s.fc,sc2);
     fb1=doom_project_y(s.ff,sc1); fb2=doom_project_y(s.ff,sc2);
+#if DOOM_WALL_STIPPLE
+    uint8_t wall_shade;
+    {
+        const uint16_t sc_avg=(uint16_t)((sc1+sc2)>>1);
+        int16_t dxw=(int16_t)(wx2-wx1), dyw=(int16_t)(wy2-wy1);
+        uint8_t sh=(sc_avg>=360u)?3u:(sc_avg>=180u)?2u:(sc_avg>=88u)?1u:0u;
+        if(dxw<0) dxw=(int16_t)-dxw;
+        if(dyw<0) dyw=(int16_t)-dyw;
+        if(dyw>dxw){ if(sh<3u && sc_avg>=56u) ++sh; }
+        else if(sh>1u){ --sh; }
+        wall_shade=sh;
+    }
+#endif
 
     {
         if(doom_seg_blocking(&s)){
@@ -3328,6 +3390,9 @@ static void doom_render_seg(uint16_t si,uint16_t ssid)
 
 
             if((s.flags&DOOM_SEG_TWOSIDED) || !(s.render_flags&DOOM_RF_MID_SKY)){
+#if DOOM_WALL_STIPPLE
+                if(wall_shade) doom_quad_op(sx1,sx2,ft1,ft2,fb1,fb2,wall_shade);
+#endif
                 if(!(s.render_flags&DOOM_RF_FRONT_CEIL_SKY))
                     doom_draw_visible_line(sx1,ft1,sx2,ft2);
                 doom_draw_visible_line(sx1,fb1,sx2,fb2);
@@ -3336,7 +3401,9 @@ static void doom_render_seg(uint16_t si,uint16_t ssid)
             }
 #else
 
-
+#if DOOM_WALL_STIPPLE
+            if(wall_shade) doom_quad_op(sx1,sx2,ft1,ft2,fb1,fb2,wall_shade);
+#endif
             doom_draw_visible_line(sx1,ft1,sx2,ft2);
             doom_draw_visible_line(sx1,fb1,sx2,fb2);
             if(!(s.flags & DOOM_SEG_NOVT1)) doom_draw_visible_line(sx1,ft1,sx1,fb1);
@@ -3361,6 +3428,9 @@ static void doom_render_seg(uint16_t si,uint16_t ssid)
 #if DOOM_SKY_SPECIAL
         if(s.bc < s.fc){
             if(!(s.render_flags&DOOM_RF_UPPER_SKY)){
+#if DOOM_WALL_STIPPLE
+                if(wall_shade) doom_quad_op(sx1,sx2,ft1,ft2,bt1,bt2,wall_shade);
+#endif
                 if(!(s.render_flags&DOOM_RF_FRONT_CEIL_SKY))
                     doom_draw_visible_line(sx1,ft1,sx2,ft2);
                 if(!(s.render_flags&DOOM_RF_BACK_CEIL_SKY))
@@ -3374,6 +3444,9 @@ static void doom_render_seg(uint16_t si,uint16_t ssid)
         }
         if(s.bf > s.ff){
             if(!(s.render_flags&DOOM_RF_LOWER_SKY)){
+#if DOOM_WALL_STIPPLE
+                if(wall_shade) doom_quad_op(sx1,sx2,bb1,bb2,fb1,fb2,wall_shade);
+#endif
                 doom_draw_visible_line(sx1,bb1,sx2,bb2);
                 doom_draw_visible_line(sx1,fb1,sx2,fb2);
                 if(!(s.flags & DOOM_SEG_NOVT1)) doom_draw_visible_line(sx1,bb1,sx1,fb1);
@@ -3384,6 +3457,9 @@ static void doom_render_seg(uint16_t si,uint16_t ssid)
         }
 #else
         if(s.bc < s.fc){
+#if DOOM_WALL_STIPPLE
+            if(wall_shade) doom_quad_op(sx1,sx2,ft1,ft2,bt1,bt2,wall_shade);
+#endif
             doom_draw_visible_line(sx1,ft1,sx2,ft2);
             doom_draw_visible_line(sx1,bt1,sx2,bt2);
             if(!(s.flags & DOOM_SEG_NOVT1)) doom_draw_visible_line(sx1,ft1,sx1,bt1);
@@ -3392,6 +3468,9 @@ static void doom_render_seg(uint16_t si,uint16_t ssid)
             doom_draw_visible_line(sx1,ft1,sx2,ft2);
         }
         if(s.bf > s.ff){
+#if DOOM_WALL_STIPPLE
+            if(wall_shade) doom_quad_op(sx1,sx2,bb1,bb2,fb1,fb2,wall_shade);
+#endif
             doom_draw_visible_line(sx1,bb1,sx2,bb2);
             doom_draw_visible_line(sx1,fb1,sx2,fb2);
             if(!(s.flags & DOOM_SEG_NOVT1)) doom_draw_visible_line(sx1,bb1,sx1,fb1);
@@ -3405,11 +3484,11 @@ static void doom_render_seg(uint16_t si,uint16_t ssid)
          * higher floor.  In screen coordinates that is max(ceiling Y) and
          * min(floor Y), respectively. */
 #if DOOM_PORTAL_HLR
-        doom_tighten_portal(sx1,sx2,
-                            ft1>bt1?ft1:bt1,
-                            ft2>bt2?ft2:bt2,
-                            fb1<bb1?fb1:bb1,
-                            fb2<bb2?fb2:bb2);
+        doom_quad_op(sx1,sx2,
+                     ft1>bt1?ft1:bt1,
+                     ft2>bt2?ft2:bt2,
+                     fb1<bb1?fb1:bb1,
+                     fb2<bb2?fb2:bb2,0u);
 #endif
     }
 #if DOOM_RENDER_PROFILE && DOOM_SEG_PROFILE_DETAIL
@@ -3420,60 +3499,21 @@ static void doom_render_seg(uint16_t si,uint16_t ssid)
 static uint16_t doom_trace_world_t10(int16_t ax,int16_t ay,int16_t bx,int16_t by,
                                      int16_t *hx,int16_t *hy);
 
-/* Opponents are outlined every frame.  A one-pixel-on/one-pixel-off stipple
- * moves by one sample each frame, making actors visually distinct from static
- * world geometry on every presentation. Like the normal
- * line path, this remains clipped to the current BSP portal aperture. */
-#if DOOM_ENEMY_STIPPLE
+/* Solid-filled Doom marine silhouettes packed as {x0, x1, y0, y1} where x is
+ * in half-width halves (-4..4) and y is in height eighths (0..8). Filling the
+ * entire body solid white makes opponents pop cleanly over stippled walls. */
+typedef struct __attribute__((packed)) {
+    int8_t x0,x1;
+    uint8_t y0,y1;
+} DoomPlayerRect;
 
-
-static void doom_draw_visible_stipple_line(int16_t x0,int16_t y0,
-                                           int16_t x1,int16_t y1)
-{
-#if DOOM_RENDER_PROFILE && (!DOOM_PROFILE_RASTER || DOOM_SEG_PROFILE_DETAIL)
-    (void)x0;(void)y0;(void)x1;(void)y1;
-#else
-    const uint8_t phase=(uint8_t)(render_phase&1u);
-    const int16_t dx=(x1>=x0)?(int16_t)(x1-x0):(int16_t)(x0-x1);
-    const int16_t dy=(y1>=y0)?(int16_t)(y1-y0):(int16_t)(y0-y1);
-    const int16_t sx=(x0<x1)?1:-1;
-    const int16_t sy=(y0<y1)?1:-1;
-    int16_t err=(int16_t)(dx-dy);
-    uint8_t step=0u;
-    for(;;){
-        if(((step^phase)&1u)==0u &&
-           x0>=0 && x0<DOOM_SCREEN_W && y0>=0 && y0<DOOM_SCREEN_H){
-            const uint8_t ux=(uint8_t)x0,uy=(uint8_t)y0;
-            if(clip_top[ux]<=clip_bottom[ux] &&
-               uy>=clip_top[ux] && uy<=clip_bottom[ux])
-                sBuffer[(uint16_t)(uy>>3)*DOOM_SCREEN_W+ux]|=(uint8_t)(1u<<(uy&7u));
-        }
-        if(x0==x1 && y0==y1) break;
-        {
-            const int16_t e2=(int16_t)(err<<1);
-            if(e2>-(int16_t)dy){err=(int16_t)(err-dy);x0=(int16_t)(x0+sx);}
-            if(e2<dx){err=(int16_t)(err+dx);y0=(int16_t)(y0+sy);}
-        }
-        ++step;
-    }
-#endif
-}
-#define DOOM_PLAYER_LINE doom_draw_visible_stipple_line
-#else
-#define DOOM_PLAYER_LINE doom_draw_visible_line
-#endif
-
-/* Packed points: high nibble = X+2 (-2..2), low nibble = Y (0..8).
- * Shared projection keeps the death poses smaller than duplicated drawing. */
-static const uint8_t doom_player_lines[][2] PROGMEM={
-    {16,48},{16,18},{48,50},{18,50},
-    {3,67},{34,38},{3,22},{67,54},{38,8},{38,72},
-    /* Kneeling, hands at throat and elbows lowered; shins folded inward. */
-    {18,50},{18,19},{50,51},{19,51},
-    {4,68},{35,38},{4,6},{6,19},
-    {68,70},{70,51},{38,8},{8,24},{38,72},{72,56},
-    /* Collapsed silhouette along the floor. */
-    {7,23},{23,24},{24,72},{39,72}
+static const DoomPlayerRect doom_player_rects[10] PROGMEM={
+    /* Standing (0..4): helmet, broad shoulders, waist, left leg, right leg */
+    {-1, 1, 0, 2}, {-3, 3, 2, 4}, {-2, 2, 4, 5}, {-2,-1, 5, 8}, { 1, 2, 5, 8},
+    /* Kneeling death (5..7): slumped helmet, hunched torso, folded knees */
+    {-1, 1, 2, 4}, {-3, 3, 4, 6}, {-2, 2, 6, 8},
+    /* Collapsed corpse (8..9): fallen body + helmet */
+    {-4, 4, 7, 8}, {-2, 0, 6, 7}
 };
 
 static __attribute__((noinline)) void doom_render_player_outline(const DoomPlayer *p,uint16_t ssid)
@@ -3504,31 +3544,31 @@ static __attribute__((noinline)) void doom_render_player_outline(const DoomPlaye
     half=doom_round_shift8((int32_t)2*sc);
     if(half<1) half=1;
     if(half>10) half=10;
-    const uint8_t first=p->respawn_ticks?(p->respawn_ticks<30u?10u:24u):0u;
-    const uint8_t end=first==0u?10u:first==10u?24u:28u;
-    chest=first==24u?feet:(int16_t)(head+((feet-head)>>1));
+    const int16_t span=(int16_t)(feet-head);
+    const uint8_t first=p->respawn_ticks?(p->respawn_ticks<30u?5u:8u):0u;
+    const uint8_t end=first==0u?5u:first==5u?8u:10u;
+    chest=first==8u?feet:(int16_t)(head+(span>>1));
+#if !(DOOM_RENDER_PROFILE && (!DOOM_PROFILE_RASTER || DOOM_SEG_PROFILE_DETAIL))
     for(uint8_t i=first;i<end;++i){
-        const uint8_t *line=doom_player_lines[i];
-        int16_t xy[4];
-        for(uint8_t j=0u;j<2u;++j){
-            const uint8_t point=pgm_read_byte(line+j);
-            const int8_t dx=(int8_t)(((int8_t)(point>>4)-2)*half); /* bounded -20..20 */
-            xy[j*2u]=(int16_t)(sx+dx/2);
-            xy[j*2u+1u]=(int16_t)(head+((feet-head)*(point&15u)>>3));
-        }
-        DOOM_PLAYER_LINE(xy[0],xy[1],xy[2],xy[3]);
+        const int8_t rx0=(int8_t)pgm_read_byte(&doom_player_rects[i].x0);
+        const int8_t rx1=(int8_t)pgm_read_byte(&doom_player_rects[i].x1);
+        const uint8_t ry0=pgm_read_byte(&doom_player_rects[i].y0);
+        const uint8_t ry1=pgm_read_byte(&doom_player_rects[i].y1);
+        int16_t x0=(int16_t)(sx+(((int16_t)rx0*half)>>1));
+        int16_t x1=(int16_t)(sx+(((int16_t)rx1*half)>>1));
+        const int16_t y0=(int16_t)(head+((span*ry0)>>3));
+        const int16_t y1=(int16_t)(head+((span*ry1)>>3));
+        if(x0<0) x0=0;
+        if(x1>=DOOM_SCREEN_W) x1=DOOM_SCREEN_W-1;
+        for(int16_t x=x0;x<=x1;++x)
+            doom_or_col_span((uint8_t)x,y0,y1,0xFFu);
     }
-#if DOOM_ENEMY_STIPPLE
-    /* Keep one clipped chest pixel stable so a very distant one-pixel actor is
-     * still present on both stipple phases. */
-    if(sx>=0 && sx<DOOM_SCREEN_W && chest>=(int16_t)clip_top[(uint8_t)sx] &&
-       chest<=(int16_t)clip_bottom[(uint8_t)sx]){
-        const uint8_t uy=(uint8_t)chest;
-        sBuffer[(uint16_t)(uy>>3)*DOOM_SCREEN_W+(uint8_t)sx]|=(uint8_t)(1u<<(uy&7u));
-    }
+    /* Keep one clipped chest pixel so a distant 1-pixel opponent never vanishes. */
+    if((uint16_t)sx<DOOM_SCREEN_W) doom_or_col_span((uint8_t)sx,chest,chest,0xFFu);
+#else
+    (void)first;(void)end;(void)chest;
 #endif
 }
-#undef DOOM_PLAYER_LINE
 
 static void doom_render_projectile_outline(const DoomProjectile *pr)
 {
@@ -5252,6 +5292,10 @@ static void doom_video_tint_hit(uint8_t damage)
     doom_video_ddr_write(0x07u); /* BBGGGRRR: 00 000 111 = full red. */
 }
 
+static const uint8_t doom_pain_tint_lut[8] PROGMEM={
+    0xffu,0xbfu,0x7fu,0x3fu,0x27u,0x17u,0x0fu,0x07u
+};
+
 static void doom_video_tint_update(uint8_t elapsed_vsyncs)
 {
     uint8_t mask=0xffu;
@@ -5272,18 +5316,15 @@ static void doom_video_tint_update(uint8_t elapsed_vsyncs)
     if(damage_tint_vsyncs){
         damage_tint_vsyncs=(damage_tint_vsyncs>elapsed_vsyncs)?
                            (uint8_t)(damage_tint_vsyncs-elapsed_vsyncs):0u;
-        /* DDRC is BBGGGRRR. Keep R=7 throughout, restore G first, then B,
-         * producing red -> orange/yellow -> warm white -> full white. */
-        switch(damage_tint_vsyncs){
-        case 0u: mask=0xffu;break; /* B=3, G=7, R=7 */
-        case 1u: mask=0xbfu;break; /* B=2, G=7, R=7 */
-        case 2u: mask=0x7fu;break; /* B=1, G=7, R=7 */
-        case 3u: mask=0x3fu;break; /* B=0, G=7, R=7 */
-        case 4u: mask=0x27u;break; /* B=0, G=4, R=7 */
-        case 5u: mask=0x17u;break; /* B=0, G=2, R=7 */
-        case 6u: mask=0x0fu;break; /* B=0, G=1, R=7 */
-        default: mask=0x07u;break; /* B=0, G=0, R=7 */
-        }
+        /* DDRC is BBGGGRRR. Keep R=7 throughout, restore G first, then B. */
+        mask=pgm_read_byte(&doom_pain_tint_lut[damage_tint_vsyncs<7u?damage_tint_vsyncs:7u]);
+    }else if(players[local_slot].muzzle_ticks){
+        /* Muzzle flash tint: electric cyan for plasma, warm gold/amber for others. */
+        if(players[local_slot].weapon==DOOM_WEAPON_PLASMA) mask=0xf8u;
+        else mask=(players[local_slot].muzzle_ticks>=2u)?0x3fu:0x7fu;
+    }else if(pickup_notice_ticks>=12u){
+        /* Brief classic Doom pickup flash (bright emerald-gold). */
+        mask=0x3cu;
     }
     doom_video_ddr_write(mask);
 }
@@ -6531,6 +6572,9 @@ static void doom_bot_decide(uint8_t bi)
 
 static void doom_bot_tick(void)
 {
+#if defined(__AVR__) && DOOM_UZENET && DOOM_CHAINLOAD
+    return;
+#else
     uint8_t ready=0xffu;
 #if DOOM_UZENET
     if(game_mode==DOOM_MODE_CONNECT || game_mode==DOOM_MODE_LINK)return;
@@ -6570,6 +6614,7 @@ static void doom_bot_tick(void)
         bot_decision_ticks[ready]=(uint8_t)(doom_bot_decision_reload()+1u);
         bot_decision_cursor=(uint8_t)((ready-first+1u)%count);
     }
+#endif
 }
 
 
@@ -6600,14 +6645,24 @@ static void doom_begin_link(void)
 #endif
 }
 
+#if DOOM_UZENET && DOOM_CHAINLOAD
+static void doom_show_net_error(void);
+#endif
 static void doom_cancel_link(void)
 {
+#if DOOM_UZENET && DOOM_CHAINLOAD
+    const uint8_t failed=DoomNetFailed();
+#endif
     doom_chat_reset();
     link_mouse_turn_pending=0;link_mouse_turn_target=0xffffu;link_mouse_turn_code=0;
     link_pending_input_actions=link_pending_aux_actions=0u;
     link_sample_target=0xffffu;link_sample_raw=link_sample_aux=0u;link_sample_pitch=0;
     link_frame=0u;
-    SerialLink_Stop();game_mode=DOOM_MODE_TITLE;local_slot=0u;link_seed=DOOM_PRACTICE_SEED;
+    SerialLink_Stop();
+#if DOOM_UZENET && DOOM_CHAINLOAD
+    if(failed) doom_show_net_error();
+#endif
+    game_mode=DOOM_MODE_TITLE;local_slot=0u;link_seed=DOOM_PRACTICE_SEED;
     for(uint8_t i=0u;i<DOOM_MAX_PLAYERS;++i) players[i].frags=0u;
     doom_reset_match();desired_weapon=DOOM_WEAPON_SSG;
 }
@@ -6736,12 +6791,14 @@ static const DoomWeaponLine doom_muzzle_plasma[] PROGMEM={
     {59,38,69,38},{64,33,64,40}
 };
 
-static void __attribute__((noinline)) doom_draw_weapon_lines(const DoomWeaponLine *line,uint8_t count,int16_t dy)
+static uint8_t doom_bob_prev,doom_bob_phase,doom_bob_amp;
+
+static void __attribute__((noinline)) doom_draw_weapon_lines(const DoomWeaponLine *line,uint8_t count,int8_t dx,int16_t dy)
 {
     do{
-        const int16_t x1=(int16_t)pgm_read_byte(&line->x1);
+        const int16_t x1=(int16_t)pgm_read_byte(&line->x1)+dx;
         const int16_t y1=(int16_t)pgm_read_byte(&line->y1)+dy;
-        const int16_t x2=(int16_t)pgm_read_byte(&line->x2);
+        const int16_t x2=(int16_t)pgm_read_byte(&line->x2)+dx;
         const int16_t y2=(int16_t)pgm_read_byte(&line->y2)+dy;
         ArduboyDrawLine(x1,y1,x2,y2,1);
         ++line;
@@ -6752,42 +6809,60 @@ static void doom_draw_weapon_overlay(void)
 {
     DoomPlayer *p=&players[local_slot];
     int16_t d=0;
+    int8_t bx=0;
     if(p->respawn_ticks) return;
+
+    {
+        const uint8_t mv=(uint8_t)((uint8_t)(p->x88>>6)^(uint8_t)(p->y88>>6));
+        if(mv!=doom_bob_prev){
+            doom_bob_prev=mv;
+            doom_bob_phase=(uint8_t)(doom_bob_phase+2u);
+            if(doom_bob_amp<4u) ++doom_bob_amp;
+        }else if(doom_bob_amp){
+            --doom_bob_amp;
+        }
+        if(doom_bob_amp){
+            const uint8_t ph=(uint8_t)(doom_bob_phase&31u);
+            int8_t tri=(int8_t)(ph<16u?((int8_t)ph-8):(24-(int8_t)ph));
+            bx=(doom_bob_amp>=3u)?(int8_t)(tri>>1):(int8_t)(tri>>2);
+            d=(int16_t)((bx<0?-bx:bx)>>1);
+        }
+    }
 
     if(p->weapon==DOOM_WEAPON_SSG){
         const uint8_t cd=p->cooldown;
         if(cd){
             if(cd>DOOM_SSG_OPEN_AT)
-                d=(int16_t)(((uint16_t)(DOOM_SSG_COOLDOWN-cd)*10u)/(DOOM_SSG_COOLDOWN-DOOM_SSG_OPEN_AT));
-            else if(cd>DOOM_SSG_CLOSE_AT) d=10;
-            else d=(int16_t)(((uint16_t)cd*10u)/DOOM_SSG_CLOSE_AT);
+                d+=(int16_t)(((uint16_t)(DOOM_SSG_COOLDOWN-cd)*10u)/(DOOM_SSG_COOLDOWN-DOOM_SSG_OPEN_AT));
+            else if(cd>DOOM_SSG_CLOSE_AT) d+=10;
+            else d+=(int16_t)(((uint16_t)cd*10u)/DOOM_SSG_CLOSE_AT);
         }
-        doom_draw_weapon_lines(doom_weapon_ssg,(uint8_t)(sizeof(doom_weapon_ssg)/sizeof(doom_weapon_ssg[0])),d);
+        doom_draw_weapon_lines(doom_weapon_ssg,(uint8_t)(sizeof(doom_weapon_ssg)/sizeof(doom_weapon_ssg[0])),bx,d);
         return;
     }
 
-    d=(p->muzzle_ticks?3:(p->cooldown?1:0));
+    d+=(p->muzzle_ticks?3:(p->cooldown?1:0));
     if(p->weapon==DOOM_WEAPON_ROCKET){
         d+=5;
-        doom_draw_weapon_lines(doom_weapon_rocket,(uint8_t)(sizeof(doom_weapon_rocket)/sizeof(doom_weapon_rocket[0])),d);
+        doom_draw_weapon_lines(doom_weapon_rocket,(uint8_t)(sizeof(doom_weapon_rocket)/sizeof(doom_weapon_rocket[0])),bx,d);
     }else if(p->weapon==DOOM_WEAPON_PLASMA){
         d+=5;
-        doom_draw_weapon_lines(doom_weapon_plasma,(uint8_t)(sizeof(doom_weapon_plasma)/sizeof(doom_weapon_plasma[0])),d);
+        doom_draw_weapon_lines(doom_weapon_plasma,(uint8_t)(sizeof(doom_weapon_plasma)/sizeof(doom_weapon_plasma[0])),bx,d);
     }else{
-        doom_draw_weapon_lines(doom_weapon_chain,(uint8_t)(sizeof(doom_weapon_chain)/sizeof(doom_weapon_chain[0])),d);
+        doom_draw_weapon_lines(doom_weapon_chain,(uint8_t)(sizeof(doom_weapon_chain)/sizeof(doom_weapon_chain[0])),bx,d);
     }
 
     if(p->muzzle_ticks){
         if(p->weapon==DOOM_WEAPON_CHAINGUN){
             const int16_t my=(int16_t)(38+d);
-            const int16_t mx=(sim_frame&1u)?61:67;
+            const int16_t mx=(int16_t)(((sim_frame&1u)?61:67)+bx);
             ArduboyDrawLine(mx,my,(int16_t)(mx-2),(int16_t)(my-4),1);
             ArduboyDrawLine(mx,my,(int16_t)(mx+2),(int16_t)(my-4),1);
             ArduboyDrawPixel(mx,(int16_t)(my-6),1);
         }else if(p->weapon==DOOM_WEAPON_ROCKET){
-            doom_draw_weapon_lines(doom_muzzle_rocket,(uint8_t)(sizeof(doom_muzzle_rocket)/sizeof(doom_muzzle_rocket[0])),d);
+            doom_draw_weapon_lines(doom_muzzle_rocket,(uint8_t)(sizeof(doom_muzzle_rocket)/sizeof(doom_muzzle_rocket[0])),bx,d);
         }else if(p->weapon==DOOM_WEAPON_PLASMA){
-            doom_draw_weapon_lines(doom_muzzle_plasma,(uint8_t)(sizeof(doom_muzzle_plasma)/sizeof(doom_muzzle_plasma[0])),d);
+            doom_draw_weapon_lines(doom_muzzle_plasma,(uint8_t)(sizeof(doom_muzzle_plasma)/sizeof(doom_muzzle_plasma[0])),bx,d);
         }
     }
 }
@@ -6825,8 +6900,10 @@ static void doom_draw_char(int16_t x,int16_t y,char ch)
     else if(ch=='-') ArduboyDrawLine(x,(int16_t)(y+2),(int16_t)(x+2),(int16_t)(y+2),1u);
     else if(ch==':'){ArduboyDrawPixel((int16_t)(x+1),(int16_t)(y+1),1u);ArduboyDrawPixel((int16_t)(x+1),(int16_t)(y+3),1u);}
     else if(ch=='>'){ArduboyDrawPixel(x,y,1u);ArduboyDrawPixel((int16_t)(x+1),(int16_t)(y+1),1u);ArduboyDrawPixel((int16_t)(x+2),(int16_t)(y+2),1u);ArduboyDrawPixel((int16_t)(x+1),(int16_t)(y+3),1u);ArduboyDrawPixel(x,(int16_t)(y+4),1u);}
-#if WITH_KEYBOARD || WITH_LINK_CHAT
+#if DOOM_UZENET || WITH_KEYBOARD || WITH_LINK_CHAT
     else if(ch=='.') ArduboyDrawPixel((int16_t)(x+1),(int16_t)(y+4),1u);
+#endif
+#if WITH_KEYBOARD || WITH_LINK_CHAT
     else if(ch==','){ArduboyDrawPixel((int16_t)(x+1),(int16_t)(y+3),1u);ArduboyDrawPixel(x,(int16_t)(y+4),1u);}
     else if(ch=='!'){ArduboyDrawLine((int16_t)(x+1),y,(int16_t)(x+1),(int16_t)(y+2),1u);ArduboyDrawPixel((int16_t)(x+1),(int16_t)(y+4),1u);}
     else if(ch=='?'){ArduboyDrawLine(x,y,(int16_t)(x+2),y,1u);ArduboyDrawPixel((int16_t)(x+2),(int16_t)(y+1),1u);ArduboyDrawPixel((int16_t)(x+1),(int16_t)(y+2),1u);ArduboyDrawPixel((int16_t)(x+1),(int16_t)(y+4),1u);}
@@ -6992,6 +7069,46 @@ static void doom_draw_title(void)
 #endif
 }
 
+#if DOOM_UZENET && DOOM_CHAINLOAD
+static __attribute__((noinline)) void doom_show_net_error(void)
+{
+    doom_acquire_draw_buffer();
+    ArduboyClear();
+    doom_draw_title();
+    const uint8_t *icon=DoomNetStatusIcon();
+    if(icon){
+        for(uint8_t r=0u;r<8u;++r){
+            uint8_t bits=icon[r];
+            for(uint8_t c=0u;c<8u;++c)
+                if(bits&(uint8_t)(0x80u>>c)) ArduboyDrawPixel((int16_t)(60+c),(int16_t)(14+r),1u);
+        }
+    }
+    const char *txt=DoomNetStatusText();
+    if(txt){
+        int16_t x=12,y=26;
+        while(*txt && y<=44){
+            char ch=*txt++;
+            if(ch=='\n'){x=12;y=(int16_t)(y+7);continue;}
+            if(x<=120){if(ch!=' ')doom_draw_char(x,y,ch);x=(int16_t)(x+4);}
+        }
+    }else{
+        doom_draw_text_P(36,28,PSTR("NET ERR"));
+        doom_draw_uint(68,28,DoomNetError());
+        if(DoomNetErrorSub()){
+            doom_draw_char(84,28,'-');
+            doom_draw_uint(88,28,DoomNetErrorSub());
+        }
+    }
+    doom_draw_text_P(40,56,PSTR("PRESS START"));
+#if DOOM_ADPCM4
+    DoomWaitHsyncWindow(120u);
+#endif
+    ArduboyDisplay();
+    while(doom_poll_controller()){DoomSound_Pump();WaitVsync(1u);}
+    while(!(doom_poll_controller()&(BTN_START|BTN_SELECT|BTN_A|BTN_B))){DoomSound_Pump();WaitVsync(1u);}
+}
+#endif
+
 static void doom_draw_uint(int16_t x,int16_t y,uint16_t v)
 {
     uint8_t hundreds=0u;
@@ -7067,16 +7184,22 @@ static void doom_draw_scoreboard(void)
 
 static void doom_draw_status_overlay(void)
 {
+    if(game_mode==DOOM_MODE_CONNECT){
+#if DOOM_UZENET
+        doom_draw_text_P(44,28,PSTR("CONNECTING"));
+        doom_draw_text_P(38,54,PSTR("SELECT CANCEL"));
+#else
+        ArduboyDrawLine(58,4,62,8,1);ArduboyDrawLine(62,8,58,12,1);
+        ArduboyDrawLine(70,4,66,8,1);ArduboyDrawLine(66,8,70,12,1);
+        if(link_phase) ArduboyDrawLine(62,8,66,8,1);
+#endif
+        return;
+    }
     DoomPlayer *p=&players[local_slot];
     doom_draw_plus(2,2);doom_draw_uint(6,2,p->health);
     doom_draw_x(2,9);doom_draw_uint(6,9,doom_ammo(p,p->weapon));
     doom_draw_char(2,16,'A');doom_draw_uint(6,16,p->armor);
     if(p->respawn_ticks || game_menu) doom_draw_scoreboard();
-    if(game_mode==DOOM_MODE_CONNECT){
-        ArduboyDrawLine(58,4,62,8,1);ArduboyDrawLine(62,8,58,12,1);
-        ArduboyDrawLine(70,4,66,8,1);ArduboyDrawLine(66,8,70,12,1);
-        if(link_phase) ArduboyDrawLine(62,8,66,8,1);
-    }
 }
 
 
@@ -7216,31 +7339,63 @@ static __attribute__((noinline)) void doom_draw_game_menu(void)
 #endif
 }
 
+/* Yaw- and pitch-locked sky starfield drawn only in open sky columns above
+ * rooflines (automatically occluded wherever a wall or stipple sits above). */
+static __attribute__((noinline)) void doom_draw_sky_stars(void)
+{
+    const uint16_t yaw=player_angle;
+    const int8_t horizon=(int8_t)(DOOM_HALF_H-3+view_shear_px);
+    for(uint8_t i=0u;i<32u;++i){
+        const uint16_t rel=(uint16_t)((yaw-(uint16_t)i*37u)&1023u);
+        if(rel>=256u) continue;
+        const int8_t sy=(int8_t)(((uint8_t)(i*13u)&23u)+view_shear_px);
+        if(sy<1 || sy>=horizon) continue;
+        const uint8_t pg=(uint8_t)((uint8_t)sy>>3);
+        const uint8_t bit=(uint8_t)((uint8_t)sy&7u);
+        uint8_t *col=sBuffer+(uint8_t)(rel>>1);
+        uint8_t hit=0u;
+        for(uint8_t p=0u;p<pg;++p,col+=DOOM_SCREEN_W) hit|=*col;
+        hit|=(uint8_t)(*col&pgm_read_byte(&doom_page_bot_mask[bit]));
+        if(!hit) *col|=(uint8_t)(1u<<bit);
+    }
+}
+
 static void doom_draw_crosshair_overlay(void)
 {
+    uint8_t *const p3=sBuffer+3u*DOOM_SCREEN_W;
+    uint8_t *const p4=sBuffer+4u*DOOM_SCREEN_W;
     if(players[local_slot].respawn_ticks) return;
     if(hitmarker_ticks){
-        /* Confirmed local damage overrides the normal blink phase briefly. */
-        ArduboyDrawLine((int16_t)(DOOM_HALF_W-3),(int16_t)(DOOM_HALF_H-3),
-                        (int16_t)(DOOM_HALF_W-1),(int16_t)(DOOM_HALF_H-1),1u);
-        ArduboyDrawLine((int16_t)(DOOM_HALF_W+1),(int16_t)(DOOM_HALF_H+1),
-                        (int16_t)(DOOM_HALF_W+3),(int16_t)(DOOM_HALF_H+3),1u);
-        ArduboyDrawLine((int16_t)(DOOM_HALF_W+3),(int16_t)(DOOM_HALF_H-3),
-                        (int16_t)(DOOM_HALF_W+1),(int16_t)(DOOM_HALF_H-1),1u);
-        ArduboyDrawLine((int16_t)(DOOM_HALF_W-1),(int16_t)(DOOM_HALF_H+1),
-                        (int16_t)(DOOM_HALF_W-3),(int16_t)(DOOM_HALF_H+3),1u);
+        /* Clear a dark halo behind the 7x7 hitmarker so it pops over stippled walls. */
+        for(uint8_t x=(uint8_t)(DOOM_HALF_W-4u);x<=(uint8_t)(DOOM_HALF_W+4u);++x){
+            p3[x]&=0x0Fu; p4[x]&=0xE0u;
+        }
+        for(uint8_t k=1u;k<=3u;++k){
+            const uint8_t hi=(uint8_t)(0x80u>>(k-1u));
+            const uint8_t lo=(uint8_t)(1u<<k);
+            p3[DOOM_HALF_W-k]|=hi; p3[DOOM_HALF_W+k]|=hi;
+            p4[DOOM_HALF_W-k]|=lo; p4[DOOM_HALF_W+k]|=lo;
+        }
         return;
     }
-#if DOOM_BLINK_CROSSHAIR
+#if DOOM_BLINK_CROSSHAIR && !DOOM_WALL_STIPPLE
     if(render_phase & 1u) return;
 #endif
-    /* Five-pixel center cross. It remains screen-centered while Y-shear moves
-     * the world, matching the pitched weapon trajectory. */
-    ArduboyDrawPixel(DOOM_HALF_W,DOOM_HALF_H,1u);
-    ArduboyDrawPixel((int16_t)(DOOM_HALF_W-2),DOOM_HALF_H,1u);
-    ArduboyDrawPixel((int16_t)(DOOM_HALF_W+2),DOOM_HALF_H,1u);
-    ArduboyDrawPixel(DOOM_HALF_W,(int16_t)(DOOM_HALF_H-2),1u);
-    ArduboyDrawPixel(DOOM_HALF_W,(int16_t)(DOOM_HALF_H+2),1u);
+    /* Steady black-haloed tactical crosshair centered at (64, 32): 1-px dark
+     * margin around four 2-px arms + center dot for crisp readability over both
+     * black voids and 50% stippled walls. */
+    for(uint8_t x=(uint8_t)(DOOM_HALF_W-4u);x<=(uint8_t)(DOOM_HALF_W+4u);++x){
+        p3[x]&=0x7Fu; p4[x]&=0xFCu;
+    }
+    for(uint8_t x=(uint8_t)(DOOM_HALF_W-1u);x<=(uint8_t)(DOOM_HALF_W+1u);++x){
+        p3[x]&=0x0Fu; p4[x]&=0xE0u;
+    }
+    p4[DOOM_HALF_W-3u]|=0x01u;
+    p4[DOOM_HALF_W-2u]|=0x01u;
+    p4[DOOM_HALF_W+2u]|=0x01u;
+    p4[DOOM_HALF_W+3u]|=0x01u;
+    p3[DOOM_HALF_W]   |=0x60u;
+    p4[DOOM_HALF_W]   |=0x0Du; /* center dot (bit 0) + lower arm (bits 2..3) */
 }
 
 #if WITH_LINK_CHAT
@@ -7339,12 +7494,16 @@ int main(void)
 
     old_pad=doom_poll_controller(); /* Consume buttons held through chainloading. */
     DoomSound_LevelLoaded();
+#if defined(__AVR__) && DOOM_UZENET && DOOM_CHAINLOAD
+    doom_begin_link();
+#else
     if(chain_state.link) doom_begin_link();
     else{
         game_mode=DOOM_MODE_BOT;
         link_seed=(uint16_t)(doom_seed_now()^0xb07u);
         doom_reset_match();doom_bot_reset();
     }
+#endif
     render_ticks=DOOM_FRAME_TICKS;
 #endif
     last_tick=GetVsyncCounter();
@@ -7592,7 +7751,16 @@ int main(void)
                     const uint8_t *pads=DoomNetExchange(link_sample_raw,link_sample_aux,link_sample_pitch);
                     if(!pads){
                         if(DoomNetFailed()){doom_cancel_link();break;}
-                        if(DoomNetJoining()){pending_ticks=0u;break;}
+                        if(DoomNetJoining()){
+                            uint16_t wait=GetVsyncCounter();
+                            do{
+                                (void)DoomNetExchange(0u,0u,0);
+                                if(!DoomNetJoining() || DoomNetFailed())break;
+                                DoomSound_Pump();
+                            }while(GetVsyncCounter()==wait);
+                            pending_ticks=DoomNetJoining()?(uint8_t)(DOOM_GAME_VSYNC_TICKS-1u):0u;
+                            break;
+                        }
                         /* Use idle time for UART work; a ready grant takes
                          * priority over another render of the same state. */
                         uint16_t wait=GetVsyncCounter();
@@ -7629,6 +7797,27 @@ int main(void)
 #endif
                     pending_ticks=(uint8_t)(pending_ticks-DOOM_GAME_VSYNC_TICKS);
                 }
+#if DOOM_UZENET
+                /* Pipeline the next tick's UM_EXCHANGE before rendering so UART TX,
+                 * Internet RTT, and remote render overlap with doom_render_world(). */
+                if(game_mode==DOOM_MODE_LINK && render_ticks>=DOOM_FRAME_TICKS &&
+                   !DoomNetJoining() && !DoomNetFailed()){
+                    const uint16_t target=(uint16_t)(link_frame+1u);
+                    if(target!=link_sample_target){
+                        if(target!=link_mouse_turn_target){
+                            link_mouse_turn_code=doom_take_mouse_turn(&link_mouse_turn_pending);
+                            link_mouse_turn_target=target;
+                        }
+                        link_sample_raw=(uint8_t)(raw|link_pending_input_actions);
+                        link_sample_aux=(uint8_t)((state_aux&DA_STATE_MASK)|link_pending_aux_actions|
+                             (((uint8_t)link_mouse_turn_code&0x0fu)<<DA_TURN_SHIFT));
+                        link_sample_pitch=doom_clamp_pitch_q4(view_shear_q4);
+                        link_pending_input_actions=0u;link_pending_aux_actions=0u;
+                        link_sample_target=target;
+                    }
+                    DoomNetPreSend(link_sample_raw,link_sample_aux,link_sample_pitch);
+                }
+#endif
             }
         }
 
@@ -7658,7 +7847,8 @@ int main(void)
             doom_draw_status_overlay();
 #if DOOM_UZENET
         }else if(DoomNetJoining()){
-            doom_draw_text_P(28,28,PSTR("PLAYER JOINING"));
+            doom_draw_title();
+            doom_draw_text_P(36,28,PSTR("PLAYER JOINING"));
 #endif
         }else if(match_over){
             doom_draw_match_end();
@@ -7670,6 +7860,7 @@ int main(void)
 #if DOOM_RENDER_PROFILE
             overlay_start=doom_profile_stamp();
 #endif
+            doom_draw_sky_stars();
             doom_draw_status_overlay();
             doom_draw_pickup_notice();
             doom_draw_weapon_overlay();
@@ -7683,6 +7874,9 @@ int main(void)
         }
 #if DOOM_FPS_COUNTER
         doom_draw_fps();
+#endif
+#if DOOM_ADPCM4
+        DoomWaitHsyncWindow(120u);
 #endif
         ArduboyDisplay();
         doom_draw_release_tick=GetVsyncCounter();

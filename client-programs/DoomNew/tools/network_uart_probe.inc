@@ -1,7 +1,7 @@
 /* Private emulator fixture, never compiled into the game. Byte arrival is
  * timed in AVR clocks and continues during masked interrupts. Two hardware
- * RX slots; PA7 pause deliberately permits the full 13-byte ESP tail. */
-static unsigned np_at,np_active,np_ack,np_w,np_r,np_tw,np_tr,np_count,np_tail,np_low,np_overrun,np_received;
+ * RX slots; PA7 pause permits the negotiated ESP tail (2 at 9600, 9 at 115200 cap 8). */
+static unsigned np_active,np_ack,np_w,np_r,np_tw,np_tr,np_count,np_tail,np_low,np_overrun,np_received;
 static uint8 np_in[256],np_out[256],np_fifo[2];
 static auint np_next,np_tx_ready;
 static unsigned np_ready(void){
@@ -12,8 +12,8 @@ static auint np_byte_cycles(void){
   ((cpu_state.iors[CU_IO_UCSR0A]&2U)?8U:16U);
 }
 static void np_pump(void){
- auint cycle=cpu_state.cycle,period=np_byte_cycles();unsigned ready=np_at||np_ready();
- if(np_low && !ready)np_tail=13;
+ auint cycle=cpu_state.cycle,period=np_byte_cycles();unsigned ready=np_ready();
+ if(np_low && !ready)np_tail=(period>10000U)?2U:9U;
  np_low=ready;
  if(!(cpu_state.iors[CU_IO_UCSR0B]&16U) || np_r==np_w || (!ready&&!np_tail)){
   np_next=cycle+period;return;
@@ -46,10 +46,10 @@ static void np_write(auint b){
 }
 int cu_avr_net_probe(unsigned op,unsigned value){
  if(op==0){
-  np_at=np_active=1;np_ack=np_w=np_r=np_tw=np_tr=np_count=np_tail=np_low=np_overrun=np_received=0;
+  np_active=1;np_ack=np_w=np_r=np_tw=np_tr=np_count=np_tail=np_low=np_overrun=np_received=0;
   np_next=cpu_state.cycle+2480;np_tx_ready=cpu_state.cycle;return 0;
  }
- if(op==1){if(value)np_at=0;np_ack=value;return 0;}
+ if(op==1){np_ack=value;return 0;}
  if(op==2){
   if(((np_w+1U)&255U)==np_r)return -1;
   /* A newly injected response starts now, not at the last UART status read

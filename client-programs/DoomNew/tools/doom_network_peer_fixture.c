@@ -9,7 +9,7 @@ static UrGame game[4];
 static UnRx rx[4];
 static unsigned active,started,humans,phase,epoch;
 static uint32_t base,seq[4];
-static uint8_t out[4][256],first_config[19];
+static uint8_t out[4][256],first_config[19],baud_ok[4];
 static unsigned head[4],tail[4];
 void un_put(uint8_t b){assert(head[active]-tail[active]<256);out[active][head[active]++&255]=b;}
 int us_profile_read(uint8_t local,uint8_t text[24]){
@@ -42,14 +42,26 @@ uint8_t ue_start(const uint8_t cfg[19],uint32_t now){
 }
 void fixture_reset(void){
     memset(head,0,sizeof head);memset(tail,0,sizeof tail);memset(rx,0,sizeof rx);
-    memset(seq,0,sizeof seq);
+    memset(seq,0,sizeof seq);memset(baud_ok,0,sizeof baud_ok);
     started=humans=phase=epoch=base=0;
     for(unsigned i=0;i<4;i++){ue_reset(ep+i);uc_reset(client+i);ug_reset(game+i);}
 }
 void fixture_byte(unsigned i,uint8_t b,uint32_t now){
     active=i;
     unsigned n=un_receive(rx+i,b);
-    if(n && rx[i].data[0]==UE_REQUEST)
+    if(!n)return;
+    if(rx[i].data[0]==UN_SET_BAUD && (n==5 || n==6)){
+        uint32_t baud=(uint32_t)rx[i].data[1]|((uint32_t)rx[i].data[2]<<8)|
+                      ((uint32_t)rx[i].data[3]<<16)|((uint32_t)rx[i].data[4]<<24);
+        uint8_t batch=(baud==115200UL)?12u:1u;
+        if(n==6 && rx[i].data[5]>=1u && rx[i].data[5]<batch)batch=rx[i].data[5];
+        uint8_t reply[5]={(uint8_t)baud,(uint8_t)(baud>>8),(uint8_t)(baud>>16),(uint8_t)(baud>>24),batch};
+        un_send(UN_SET_BAUD_REPLY,reply,5);
+        if(baud==115200UL)baud_ok[i]=batch;
+        return;
+    }
+    if(rx[i].data[0]==UN_EXIT && n<=2){un_send(0x83,0,0);return;}
+    if(rx[i].data[0]==UE_REQUEST)
         ue_command(ep+i,game+i,client+i,rx[i].data+1,n-1,now);
 }
 void fixture_poll(uint32_t now){
@@ -100,3 +112,4 @@ unsigned fixture_epoch(void){return epoch;}
 unsigned fixture_phase(void){return phase;}
 unsigned fixture_humans(void){return humans;}
 unsigned fixture_snapshot(unsigned i){return client[i].join.total;}
+unsigned fixture_baud_ok(unsigned i){return baud_ok[i];}

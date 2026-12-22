@@ -186,15 +186,21 @@ gameplay remains confirmed lockstep; rendering never predicts game state.
 This requires custom UART-v4 Uzenet firmware and a Room server with the
 four-seat drop-in extension described in `custom-firmware/DROPIN.md`, plus
 network/account setup already saved on the ESP and PA7 connected to GPIO0.
-Startup escapes the saved 9600-baud passthrough, disables echo, requests
-temporary 115200 baud and waits for its acknowledgement at the old rate.
-It verifies AT at the new rate and resumes TLS passthrough with `AT+CIPSEND`.
-Saved baud, server and Wi-Fi settings stay intact. A startup failure stops
-connection. Stock ESP AT firmware is not compatible. Building uses the sibling
-`uzenet-master/custom-firmware` client sources; set `UZENET_FIRMWARE` to override
-their location. Building the ROM does not update firmware, native/browser
-emulators, or the server. Old two-player Doom builds use a different game ID
-and cannot accidentally match this version.
+Startup uses pure binary PA7 entry at 9600 baud (with UART RX/TX masked until
+`UM_ENTRY` and cold-boot `UM_LOW_ACK` retries), switches live baud via binary
+`UN_SET_BAUD(115200, max_batch=8)` (falling back to 5-byte `UN_SET_BAUD(115200)`
+on pre-2026122113 firmware), configures `UM_NAME_FORMAT(UPPERCASE)`, and starts
+matchmaking with `UM_START`. No legacy AT commands or `+++` escapes are sent;
+saved baud, server, and Wi-Fi settings stay intact. Host drop-in snapshots
+upload 16 bytes per `UM_JOIN` transaction. On network errors, MegaDoom queries
+`UM_STATUS_TEXT` v2 and 1-bpp `UM_STATUS_ICON` from the ESP and displays the
+wrapped message before returning to the launcher. Chainloaded exits send
+`UN_CANCEL` followed by `UN_EXIT` so the ESP restores 9600 baud and exits PA7
+cleanly without dropping Wi-Fi or TLS. Stock ESP AT firmware is not compatible.
+Building uses the sibling `custom-firmware` client sources; set
+`UZENET_FIRMWARE` to override their location. Building the ROM does not update
+firmware, native/browser emulators, or the server. Old two-player Doom builds
+use a different game ID and cannot accidentally match this version.
 
 The bundle contains one launcher, six offline/wired ROMs and six Uzenet ROMs.
 Using separate level records keeps the network client out of the almost-full

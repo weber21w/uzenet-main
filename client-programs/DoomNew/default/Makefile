@@ -664,9 +664,9 @@ SerialLink.o: $(KERNEL_SHADOW_STAMP) ../SerialLink.c ../SerialLink.h ../NetworkW
 	$(CC) $(INCLUDES) $(CFLAGS) $(EPISODE_CFLAGS) $(COLD_SIZE_CFLAGS) -c ../SerialLink.c -o $@
 
 DoomUzenet.o: ../DoomUzenet.c ../DoomUzenet.h ../flash_data/doom_net_compat.h
-	$(CC) $(INCLUDES) $(CFLAGS) $(EPISODE_CFLAGS) -c $< -o $@
+	$(CC) $(INCLUDES) $(CFLAGS) $(EPISODE_CFLAGS) $(COLD_SIZE_CFLAGS) -c $< -o $@
 un_uart_avr.o: $(UZENET_FIRMWARE)/client/un_uart_avr.c
-	$(CC) $(INCLUDES) $(CFLAGS) $(EPISODE_CFLAGS) -c $< -o $@
+	$(CC) $(INCLUDES) $(CFLAGS) $(EPISODE_CFLAGS) $(COLD_SIZE_CFLAGS) -c $< -o $@
 un_pad.o: $(UZENET_FIRMWARE)/client/un_pad.c
 	$(CC) $(INCLUDES) $(CFLAGS) $(EPISODE_CFLAGS) -c $< -o $@
 un_minimal_avr.o: $(UZENET_FIRMWARE)/client/un_minimal_avr.S

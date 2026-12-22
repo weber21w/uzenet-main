@@ -22,7 +22,7 @@ def record(kind,payload):
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--emulator',type=Path,default=R/'flash_test/uzenet_emulator/emulator/cuzebox')
-    ap.add_argument('--firmware',type=Path,default=Path('/mnt/c/uzenet-master/custom-firmware'))
+    ap.add_argument('--firmware',type=Path,default=R.parents[1]/'custom-firmware')
     ap.add_argument('--map',default='E1M1',choices=['E1M1','MAP01','MAP07','MAP32','GDM03','DW501'])
     ap.add_argument('--bundle',type=Path,default=R/'default/MEGADOOM.UZE')
     ap.add_argument('--steps',type=int,default=300)
@@ -50,7 +50,6 @@ def main():
         native_size=native.doom_sim_state(None,0)
     apis=[];processes=[];logs=[];seen={};steps=[0]*4;ack=[0]*4;entered=[False]*4
     matched=0;now=0;dropped=False;burst=False;minimum=[];enabled=1;last_epoch=0;stage_matches=0;admissions=[];takeovers={};human_inputs=[set() for _ in range(4)];human_positions=[set() for _ in range(4)]
-    at_lines=[bytearray() for _ in range(4)];at_stage=[0]*4
     def read(i,n,k=1):return apis[i].memory('SRAM',sym[n],k)
     def probe(i,cmd=''):
         v=apis[i].command('NET_PROBE '+cmd)
@@ -58,20 +57,7 @@ def main():
             'scanline',read(i,'vm23_scanline').hex(),
             'uart',read(i,'un_uart',98).hex())
         for b in v['tx']:
-            if at_stage[i]==5:
-                lib.fixture_byte(i,b,now);continue
-            at_lines[i].append(b)
-            if at_lines[i]==b'+++':at_lines[i].clear();continue
-            if b!=10:continue
-            line=bytes(at_lines[i]);at_lines[i].clear()
-            if line==b'\r\n':continue
-            commands=[b'AT\r\n',b'ATE0\r\n',b'AT+UART_CUR=115200,8,1,0,0\r\n',b'AT\r\n',b'AT+CIPSEND\r\n']
-            assert line==commands[at_stage[i]],(i,at_stage[i],line)
-            divisor=int.from_bytes(apis[i].memory('IO',0xc4,2),'little')
-            assert divisor==(372 if at_stage[i]<3 else 30),(i,at_stage[i],divisor)
-            reply=b'>' if at_stage[i]==4 else b'\r\nOK\r\n'
-            at_stage[i]+=1
-            apis[i].command('NET_PROBE RX '+' '.join(map(str,reply)))
+            lib.fixture_byte(i,b,now)
         return v
     try:
         for i in range(4):
@@ -161,7 +147,7 @@ def main():
                 phase=read(i,'un_uart',42)[34]
                 if phase==3 and not ack[i]:probe(i,'ACK 1');ack[i]=field+3
                 if ack[i] and field>=ack[i] and not entered[i]:
-                    probe(i,'ACK 0');probe(i,'RX '+' '.join(map(str,record(0x80,[85,78,4,2,255,1,0,13,12,40]))));entered[i]=True
+                    probe(i,'ACK 0');probe(i,'RX '+' '.join(map(str,record(0x80,[85,78,4,2,255,1,0,2,1,40]))));entered[i]=True
                 assert phase!=7,('transport fault',i,field,phase,read(i,'un_uart',98).hex())
             lib.fixture_poll(now)
             for i in range(enabled):
@@ -191,7 +177,7 @@ def main():
                 os.kill(processes[enabled-1].pid,signal.SIGCONT)
             if field%200==0:print('fields',field,'steps',steps,'entered',entered,flush=True)
             if matched>=a.steps:break
-        assert at_stage==[5]*4,at_stage
+        assert all(lib.fixture_baud_ok(i)==8 for i in range(4)),[lib.fixture_baud_ok(i) for i in range(4)]
         assert matched>=a.steps and dropped and burst,(matched,steps,entered)
         for i,api in enumerate(apis):
             v=api.command('STACK_PROBE');v['gap']=v['minimum_sp']+1-sym['__bss_end'];assert v['gap']>=32,v;minimum.append(v)
