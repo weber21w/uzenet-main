@@ -1857,7 +1857,64 @@ int main(void) {
         assert(env.last_op == COPROC_RSP_LIGHTMAP && env.last_len == sizeof(coproc_rsp_lightmap_t) + 32u);
     }
 
+    /* 26. Generic VIC-II Helpers (BM_FLAG_ATTR2 + TILE_FMT_2BPP_PACKED) */
+    {
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 21, 0, NULL, 0);
+        assert(env.last_op == COPROC_RSP_ACK);
+        coproc_cmd_fb_config_t fbc; memset(&fbc, 0, sizeof(fbc));
+        fbc.width = 16; fbc.height = 8; fbc.out_fmt = COPROC_FMT_8BPP;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 22, 0, &fbc, sizeof(fbc));
+
+        /* 26a. CELL8 2bpp + ATTR2 (C64 multicolor bitmap: 4 px/byte -> 2 cells for w=8) */
+        uint8_t mc[128]; memset(mc, 0, sizeof(mc));
+        mc[0]  = 0x1B; /* cell 0 row 0: 00 01 10 11 */
+        mc[8]  = 0xE4; /* cell 1 row 0: 11 10 01 00 */
+        mc[32] = 0x25; /* attr cell 0: hi=2 (v=1), lo=5 (v=2) */
+        mc[33] = 0x67; /* attr cell 1: hi=6 (v=1), lo=7 (v=2) */
+        mc[48] = 0x09; /* color cell 0: lo=9 (v=3) */
+        mc[49] = 0x0A; /* color cell 1: lo=10 (v=3) */
+        load_slot(&ctx, &env, 0, COPROC_BUF_RAW, mc, sizeof(mc));
+        coproc_cmd_fb_blit_bitmap_t bm; memset(&bm, 0, sizeof(bm));
+        bm.mem_slot = 0; bm.fmt = COPROC_BM_2BPP; bm.layout = COPROC_BM_LAYOUT_CELL8;
+        bm.flags = COPROC_BM_FLAG_ATTR2 | COPROC_BM_FLAG_CLEAR_FIRST;
+        bm.width = 8; bm.height = 8; bm.src_off = 0; bm.attr_off = 32; bm.color_off = 48;
+        for (int i = 0; i < 16; i++) bm.pal[i] = (uint8_t)(0xA0u + i);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_BLIT_BITMAP, 23, 0, &bm, sizeof(bm));
+        assert(env.last_op == COPROC_RSP_ACK);
+        assert(ctx.fb_pixels[0] == 0xA0u && ctx.fb_pixels[1] == 0xA2u &&
+               ctx.fb_pixels[2] == 0xA5u && ctx.fb_pixels[3] == 0xA9u);
+        assert(ctx.fb_pixels[4] == 0xAAu && ctx.fb_pixels[5] == 0xA7u &&
+               ctx.fb_pixels[6] == 0xA6u && ctx.fb_pixels[7] == 0xA0u);
+
+        /* 26b. FB_TILE_BLIT 2bpp packed (BG + asymmetric XFLIP sprite) */
+        uint8_t tv[128]; memset(tv, 0, sizeof(tv));
+        tv[0] = 0x1B; /* tile 0 row 0 px 0..3: 0,1,2,3 */
+        tv[1] = 0x6C; /* tile 0 row 0 px 4..7: 1,2,3,0 */
+        tv[32] = 0; tv[33] = 0; /* map: tile 0, tile 0 */
+        tv[48] = 0; tv[49] = 8; tv[50] = 0; tv[51] = COPROC_TILE_ATTR_XFLIP; /* spr 0 @ x=8, XFLIP */
+        load_slot(&ctx, &env, 1, COPROC_BUF_RAW, tv, sizeof(tv));
+        coproc_cmd_fb_tile_blit_t tb; memset(&tb, 0, sizeof(tb));
+        tb.mem_slot = 1; tb.fmt = COPROC_TILE_FMT_2BPP_PACKED;
+        tb.flags = COPROC_TILE_FLAG_CLEAR_FIRST;
+        tb.map_w_tiles = 2; tb.map_h_tiles = 1; tb.spr_count = 1;
+        tb.tile_off = 0; tb.map_off = 32; tb.oam_off = 48; tb.line_count = 1;
+        tb.bg_pal[0] = 0x10; tb.bg_pal[1] = 0x11; tb.bg_pal[2] = 0x12; tb.bg_pal[3] = 0x13;
+        tb.spr_pal[1] = 0x21; tb.spr_pal[2] = 0x22; tb.spr_pal[3] = 0x23;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_TILE_BLIT, 24, 0, &tb, sizeof(tb));
+        assert(env.last_op == COPROC_RSP_ACK);
+        /* BG tile 0: 0,1,2,3, 1,2,3,0 */
+        assert(ctx.fb_pixels[0] == 0x10 && ctx.fb_pixels[1] == 0x11 &&
+               ctx.fb_pixels[2] == 0x12 && ctx.fb_pixels[3] == 0x13 &&
+               ctx.fb_pixels[4] == 0x11 && ctx.fb_pixels[5] == 0x12 &&
+               ctx.fb_pixels[6] == 0x13 && ctx.fb_pixels[7] == 0x10);
+        /* XFLIP sprite @ x=8: reversed -> 0(trans->bg 0),3,2,1, 3,2,1,0(trans->bg 0) */
+        assert(ctx.fb_pixels[8] == 0x10 && ctx.fb_pixels[9] == 0x23 &&
+               ctx.fb_pixels[10] == 0x22 && ctx.fb_pixels[11] == 0x21 &&
+               ctx.fb_pixels[12] == 0x23 && ctx.fb_pixels[13] == 0x22 &&
+               ctx.fb_pixels[14] == 0x21 && ctx.fb_pixels[15] == 0x10);
+    }
+
     coproc_ctx_free(&ctx);
-    printf("test_coproc: all 25 suites passed\n");
+    printf("test_coproc: all 26 suites passed\n");
     return 0;
 }
