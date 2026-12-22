@@ -2,11 +2,11 @@
   "room_rom_id": "FIREFGT1",
   "title": "FireFighter",
   "file_name": "FIREFGHT.UZE",
-  "build": 3,
-  "version": "2026-12-18 build 3",
+  "build": 4,
+  "version": "2026-12-22 build 4",
   "description": "Twin-stick firefighting across 12 levels: spray out fires, close gas valves, push crates and lead trapped workers to the exit. Uzebox port of Bill Kendrick's Atari 8-bit game.",
-  "release_notes": "Build 3: 2P gives each pad its own firefighter; UZENET 2P plays it online, one firefighter per console. Fire grows and spreads faster with the level and with two players, and embers start flare-ups. Extra water animation frame and reworked fire crackle.",
-  "sha256": "25b25c9f9ac8a295a284351841c0504152c694eb8f6fbd67a7e33d70144ad9d9",
-  "file_size": 61814,
+  "release_notes": "Build 4: upgrade UzeNet to pure binary PA7 9600-bps cold boot with UM_LOW_ACK retries, UN_SET_BAUD(149148, max_batch=12) with 115200 fallback, live UM_STATUS_TEXT v2 lobby/error status, and low-latency lockstep polling.",
+  "sha256": "fe1a98319208d6fee73f9bbeff5cac6dea3357a376b66748b38ee9fdaa319b18",
+  "file_size": 61852,
   "release_url": "https://uzenet.us/downloads/firefighter-20261218-build3/"
 }

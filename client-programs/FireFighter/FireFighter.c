@@ -1144,7 +1144,7 @@ u8 Title(){//returns the chosen menu item
 #include "network/vendor/uzenet_rom_identity.h"
 /* Lets Uzenet's ROM catalog check which game and build this is. Raise the
 	 build for each release published there */
-UZENET_ROM_IDENTITY_DEFINE(rom_identity, "FIREFGT1", 3);
+UZENET_ROM_IDENTITY_DEFINE(rom_identity, "FIREFGT1", 4);
 
 int main(){
 	UZENET_ROM_IDENTITY_KEEP(rom_identity);
