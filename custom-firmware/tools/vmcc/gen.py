@@ -548,6 +548,8 @@ class FuncGen:
         if n == '__halt':
             self.insi(I.SYS, 0, I.SYS_HALT)
             return None
+        if n == '__fb_draw':
+            return self.fb_draw(e)
         a = self.gen_operand(e.args[0])
         b, (a,) = self.hold([a], e.args[1], lambda: self.gen_operand(e.args[1]))
         d = a[0] if a[1] else (b[0] if b[1] else self.alloc(e.tok))
@@ -557,6 +559,31 @@ class FuncGen:
         if b[1] and b[0] != d:
             self.free(b[0])
         return d
+
+    def fb_draw(self, e):
+        """SYS FB_DRAW takes r1 = data offset, r2 = length and returns r1.
+        Same register discipline as a call: live temporaries go to the stack
+        while r1/r2 are in use."""
+        live = sorted(self.used)
+        size = 4 * (2 + len(live))
+        self.addi(SP, SP, -size)
+        for j, r in enumerate(live):
+            self.store(4, r, SP, 4 * (2 + j))
+            self.used.discard(r)
+        for i, a in enumerate(e.args):
+            r = self.gen_expr(a)
+            self.store(4, r, SP, 4 * i)
+            self.free(r)
+        self.load(T_INT, 1, SP, 0)
+        self.load(T_INT, 2, SP, 4)
+        self.insi(I.SYS, 0, I.SYS_FB_DRAW)
+        self.used.update(live)
+        res = self.alloc(e.tok)
+        self.mov(res, 1)
+        for j, r in enumerate(live):
+            self.load(T_INT, r, SP, 4 * (2 + j))
+        self.addi(SP, SP, size)
+        return res
 
     # ---- assignment --------------------------------------------------------
     def x_assign(self, e, want=True):

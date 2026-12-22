@@ -93,6 +93,15 @@ def same_type(a, b):
         return same_type(a.base, b.base)
     if a.kind == 'func':
         return same_type(a.ret, b.ret)
+    if a.kind == 'struct':
+        # the same struct declared in each file (through a shared header)
+        if a.tag != b.tag or a.is_union != b.is_union:
+            return False
+        if not (a.complete and b.complete):
+            return True
+        return a.size == b.size and len(a.members) == len(b.members) and all(
+            m.name == n.name and m.offset == n.offset and same_type(m.ty, n.ty)
+            for m, n in zip(a.members, b.members))
     return a.kind == 'void'
 
 
@@ -175,6 +184,7 @@ INTRINSICS = {
     '__halt': (T_VOID, 0),
     '__mulq': (T_INT, 2),
     '__divq': (T_INT, 2),
+    '__fb_draw': (T_INT, 2),
 }
 
 
@@ -1481,7 +1491,10 @@ class Parser:
             rty, n = INTRINSICS[fn.name]
             if len(args) != n:
                 raise CompileError('%s takes %d arguments' % (fn.name, n), tok)
-            args = [self.convert(a, T_INT, tok) for a in args]
+            if fn.name == '__fb_draw' and args and self.rval(args[0]).ty.kind == 'ptr':
+                args = [self.rval(args[0]), self.convert(args[1], T_INT, tok)]
+            else:
+                args = [self.convert(a, T_INT, tok) for a in args]
             return Node('intrin', tok, rty, name=fn.name, args=args)
         fn = self.rval(fn)
         if fn.ty.kind != 'ptr' or fn.ty.base.kind != 'func':

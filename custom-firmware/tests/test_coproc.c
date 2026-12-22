@@ -2401,7 +2401,79 @@ int main(void) {
         assert(ares[0] == 8192 && ares[1] == 32768 && ares[2] == 49152);
     }
 
+    /* 33. Merged raster ops (0x16..0x19), unified BILLBOARD_Z (COLCLIP+LIGHT), PACK_CCC */
+    {
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 86, 0, NULL, 0);
+        coproc_cmd_fb_config_t fbc; memset(&fbc, 0, sizeof(fbc));
+        fbc.width = 16; fbc.height = 8; fbc.out_fmt = COPROC_FMT_8BPP;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 87, 0, &fbc, sizeof(fbc));
+        coproc_fb_op_clear_t clr = { COPROC_FB_OP_CLEAR, 0x00 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 88, 0, &clr, sizeof(clr));
+
+        /* Light table slot 0: table 0 = identity, table 1 = +0x80 */
+        uint8_t ltab[512];
+        for (int i = 0; i < 256; i++) { ltab[i] = (uint8_t)i; ltab[256 + i] = (uint8_t)(i ^ 0x80); }
+        load_slot(&ctx, &env, 0, COPROC_BUF_RAW, ltab, sizeof(ltab));
+        /* Texture slot 1: 4x4 texels (0x10..0x1F) */
+        uint8_t tex[16];
+        for (int i = 0; i < 16; i++) tex[i] = (uint8_t)(0x10 + i);
+        load_slot(&ctx, &env, 1, COPROC_BUF_RAW, tex, sizeof(tex));
+
+        /* LIGHT_TABLE + COL_CLIP SET col 4 -> [2, 5) + TEX_COLUMNS + TEX_SPANS */
+        coproc_fb_op_light_table_t lt = { COPROC_FB_OP_LIGHT_TABLE, 0, 2, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 89, 0, &lt, sizeof(lt));
+        struct { coproc_fb_op_col_clip_t h; coproc_colclip_range_t r; } cc;
+        cc.h.op = COPROC_FB_OP_COL_CLIP; cc.h.mode = COPROC_COLCLIP_SET; cc.h.x0 = 4; cc.h.count = 1;
+        cc.r.top = 2; cc.r.bottom = 5;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 90, 0, &cc, sizeof(cc));
+
+        /* TEX_COLUMNS @ x=4, col=0 (tex[0..3]=0x10..0x13), light=1 (^0x80), COLCLIP [2,5) */
+        struct { coproc_fb_op_tex_columns_t h; coproc_tex_column_t c; } tc;
+        memset(&tc, 0, sizeof(tc));
+        tc.h.op = COPROC_FB_OP_TEX_COLUMNS; tc.h.tex_slot = 1;
+        tc.h.flags = COPROC_RASTER_COLCLIP | COPROC_RASTER_LIGHT;
+        tc.h.log2_h = 2; tc.h.count = 1;
+        tc.c.x = 4; tc.c.y0 = 0; tc.c.y1 = 8; tc.c.col = 0;
+        tc.c.v0 = 0; tc.c.dv = 65536; tc.c.light = 1;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 91, 0, &tc, sizeof(tc));
+        assert(ctx.fb_pixels[1 * 16 + 4] == 0x00); /* clipped above top=2 */
+        assert(ctx.fb_pixels[2 * 16 + 4] == (0x12 ^ 0x80));
+        assert(ctx.fb_pixels[5 * 16 + 4] == 0x00); /* clipped at bottom=5 */
+
+        /* TEX_SPANS @ y=1, x=[0,4), light=0 */
+        struct { coproc_fb_op_tex_spans_t h; coproc_tex_span_t s; } ts;
+        memset(&ts, 0, sizeof(ts));
+        ts.h.op = COPROC_FB_OP_TEX_SPANS; ts.h.tex_slot = 1;
+        ts.h.flags = COPROC_RASTER_LIGHT;
+        ts.h.log2_w = 2; ts.h.log2_h = 2; ts.h.count = 1;
+        ts.s.y = 1; ts.s.x0 = 0; ts.s.x1 = 4; ts.s.du = 65536;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 92, 0, &ts, sizeof(ts));
+        assert(ctx.fb_pixels[1 * 16 + 0] == 0x10 && ctx.fb_pixels[1 * 16 + 3] == 0x13);
+
+        /* Unified BILLBOARD_Z with COLCLIP + LIGHT over col 4 ([2,5)) */
+        uint8_t bspr[1] = { 0x22 };
+        load_slot(&ctx, &env, 2, COPROC_BUF_RAW, bspr, 1);
+        coproc_fb_op_billboard_z_t bb; memset(&bb, 0, sizeof(bb));
+        bb.op = COPROC_FB_OP_BILLBOARD_Z; bb.sheet_slot = 2;
+        bb.src_w = 1; bb.src_h = 1; bb.sheet_stride = 1;
+        bb.dst_x = 4; bb.dst_y = 0; bb.dst_w = 1; bb.dst_h = 8;
+        bb.flags = COPROC_BB_FLAG_COLCLIP | COPROC_BB_FLAG_LIGHT;
+        bb.light = 1;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 93, 0, &bb, sizeof(bb));
+        assert(ctx.fb_pixels[0 * 16 + 4] == 0x00); /* clipped by COLCLIP */
+        assert(ctx.fb_pixels[3 * 16 + 4] == (0x22 ^ 0x80)); /* lit by LIGHT_TABLE[1] */
+        assert(ctx.fb_pixels[6 * 16 + 4] == 0x00); /* clipped by COLCLIP */
+
+        /* COPROC_FB_PACK_CCC (16x4 -> 4 blocks x 4B = 16B payload) */
+        coproc_cmd_fb_read_lines_t rl = { 0, 4, COPROC_FB_PACK_CCC, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_LINES, 94, 0, &rl, sizeof(rl));
+        assert(env.last_op == COPROC_RSP_FB_LINES);
+        coproc_rsp_fb_lines_t rsp; memcpy(&rsp, env.last_data, sizeof(rsp));
+        assert(rsp.line_count == 4u && rsp.raw_stride == 4u && rsp.pack_mode == COPROC_FB_PACK_CCC);
+        assert(env.last_len == sizeof(rsp) + 16u);
+    }
+
     coproc_ctx_free(&ctx);
-    printf("test_coproc: all 32 suites passed\n");
+    printf("test_coproc: all 33 suites passed\n");
     return 0;
 }
