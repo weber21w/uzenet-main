@@ -92,7 +92,7 @@ static uint16_t vm_insi(uint8_t op, uint8_t rd, int8_t imm8) {
 }
 
 static int mock_umx_calls;
-static uint8_t mock_umx_last_op, mock_umx_last_sid, mock_umx_last_buf[16];
+static uint8_t mock_umx_last_op, mock_umx_last_sid, mock_umx_last_buf[48];
 static uint16_t mock_umx_last_len;
 
 static int mock_umx_io(void *user, const coproc_cmd_umx_io_t *cmd,
@@ -1501,6 +1501,30 @@ int main(void) {
         assert(env.last_op == COPROC_RSP_UMX_IO);
         memcpy(&ur, env.last_data, sizeof(ur));
         assert(ur.status == 0xFFu);
+
+        /* START (42 B coproc_umx_start_t) and STOP */
+        assert(sizeof(coproc_umx_start_t) == 42u);
+        uint8_t stbuf[sizeof(coproc_cmd_umx_io_t) + sizeof(coproc_umx_start_t)];
+        coproc_cmd_umx_io_t stcmd = { COPROC_UMX_OP_START, 0u, 0u, 0u };
+        coproc_umx_start_t cfg;
+        memset(&cfg, 0, sizeof(cfg));
+        cfg.session_id = 0x555A5442u;
+        cfg.port = 8444u;
+        cfg.ip[0] = 54u; cfg.ip[1] = 91u; cfg.ip[2] = 103u; cfg.ip[3] = 195u;
+        for (uint8_t i = 0; i < 32u; i++) cfg.key[i] = (uint8_t)(0xA0u + i);
+        memcpy(stbuf, &stcmd, sizeof(stcmd));
+        memcpy(stbuf + sizeof(stcmd), &cfg, sizeof(cfg));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_UMX_IO, 144, 0, stbuf, sizeof(stbuf));
+        assert(env.last_op == COPROC_RSP_UMX_IO);
+        memcpy(&ur, env.last_data, sizeof(ur));
+        assert(ur.status == 0u && mock_umx_last_op == COPROC_UMX_OP_START);
+        assert(mock_umx_last_len == 42u && memcmp(mock_umx_last_buf, &cfg, sizeof(cfg)) == 0);
+
+        coproc_cmd_umx_io_t spcmd = { COPROC_UMX_OP_STOP, 0u, 0u, 0u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_UMX_IO, 145, 0, &spcmd, sizeof(spcmd));
+        assert(env.last_op == COPROC_RSP_UMX_IO);
+        memcpy(&ur, env.last_data, sizeof(ur));
+        assert(ur.status == 0u && mock_umx_last_op == COPROC_UMX_OP_STOP);
         ctx.plat.umx_io_fn = NULL;
     }
 

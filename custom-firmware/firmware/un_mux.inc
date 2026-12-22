@@ -142,6 +142,21 @@ static void un_mux_stop(void) {
     umx_peer_port = 0;
 }
 
+static int un_mux_start_raw(uint32_t sid, const uint8_t key[32],
+                            const struct sockaddr_in *sa, uint16_t port) {
+    un_mux_stop();
+    umx_ctx = (umx_ctx_t *)calloc(1, sizeof(*umx_ctx));
+    if (!umx_ctx) return -1;
+    umx_fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (umx_fd < 0) { un_mux_stop(); return -1; }
+    int fl = fcntl(umx_fd, F_GETFL, 0);
+    if (fl >= 0) (void)fcntl(umx_fd, F_SETFL, fl | O_NONBLOCK);
+    umx_peer = *sa;
+    umx_peer_port = port;
+    umx_init(umx_ctx, sid, key, 0u, umx_fw_send, umx_fw_event, NULL);
+    return umx_send_hello(umx_ctx, umx_now_ms());
+}
+
 static void un_mux_tick(void) {
     if (!umx_ctx || umx_fd < 0) return;
     if (!un_mux_coproc_fenced()) un_mux_evq_flush_at();
@@ -164,6 +179,35 @@ static int un_mux_bridge_io(const coproc_cmd_umx_io_t *cmd,
                             coproc_rsp_umx_io_t *out, uint8_t *out_data,
                             uint16_t out_cap, uint16_t *out_len) {
     *out_len = 0;
+    if (cmd->op == COPROC_UMX_OP_STOP) {
+        un_mux_stop();
+        return 0;
+    }
+    if (cmd->op == COPROC_UMX_OP_START) {
+        if (!data || data_len != sizeof(coproc_umx_start_t)) return -1;
+        coproc_umx_start_t cfg;
+        memcpy(&cfg, data, sizeof(cfg));
+        const uint8_t *raw = (const uint8_t *)&cfg;
+        uint32_t sid = (uint32_t)raw[0] | ((uint32_t)raw[1] << 8)
+                     | ((uint32_t)raw[2] << 16) | ((uint32_t)raw[3] << 24);
+        uint16_t port = (uint16_t)((uint16_t)raw[4] | ((uint16_t)raw[5] << 8));
+        if (port == 0u) {
+            memset(cfg.key, 0, sizeof(cfg.key));
+            return -1;
+        }
+        struct sockaddr_in sa;
+        memset(&sa, 0, sizeof(sa));
+        sa.sin_family = AF_INET;
+        sa.sin_port = htons(port);
+        memcpy(&sa.sin_addr, cfg.ip, 4);
+        int rc = un_mux_start_raw(sid, cfg.key, &sa, port);
+        memset(cfg.key, 0, sizeof(cfg.key));
+        if (umx_ctx) {
+            out->connected = umx_ctx->connected ? 1u : 0u;
+            out->pending = umx_evq ? umx_evq->count : 0u;
+        }
+        return rc;
+    }
     if (!umx_ctx || umx_fd < 0) return -1;
     uint32_t now = umx_now_ms();
     int rc = 0;
@@ -254,19 +298,10 @@ static uint8_t un_setup_unmux(uint8_t para_num) {
         sa.sin_port = htons((uint16_t)port);
         if (inet_pton(AF_INET, (const char *)ip_s, &sa.sin_addr) != 1)
             return ESP_AT_RESULT_CODE_ERROR;
-        un_mux_stop();
-        umx_ctx = (umx_ctx_t *)calloc(1, sizeof(*umx_ctx));
-        if (!umx_ctx) return ESP_AT_RESULT_CODE_ERROR;
-        umx_fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-        if (umx_fd < 0) { un_mux_stop(); return ESP_AT_RESULT_CODE_ERROR; }
-        int fl = fcntl(umx_fd, F_GETFL, 0);
-        if (fl >= 0) (void)fcntl(umx_fd, F_SETFL, fl | O_NONBLOCK);
-        umx_peer = sa;
-        umx_peer_port = (uint16_t)port;
         uint32_t sid = ((uint32_t)sid_b[0] << 24) | ((uint32_t)sid_b[1] << 16) |
                        ((uint32_t)sid_b[2] << 8)  |  (uint32_t)sid_b[3];
-        umx_init(umx_ctx, sid, key, 0u, umx_fw_send, umx_fw_event, NULL);
-        (void)umx_send_hello(umx_ctx, umx_now_ms());
+        if (un_mux_start_raw(sid, key, &sa, (uint16_t)port) != 0)
+            return ESP_AT_RESULT_CODE_ERROR;
         return ESP_AT_RESULT_CODE_OK;
     }
     if (op == 2 && (para_num == 3 || para_num == 4) && umx_ctx) {
