@@ -1759,6 +1759,30 @@ int main(void) {
         int gnz = 0;
         for (int i = 0; i < 64; i++) if (env.last_data[sizeof(pr) + i] != 0u) gnz++;
         assert(gnz > 10);
+        /* Verify SID_COMBO (TRI+SAW+PULSE), ADSR_EXP, W_LFO (vib+trem) */
+        coproc_apu_op_trigger_t sc;
+        memset(&sc, 0, sizeof(sc));
+        sc.op = COPROC_APU_W_TRIGGER; sc.voice = 6; sc.src_mode = COPROC_APU_SRC_SID_COMBO;
+        sc.duty_shape = 0x87u; /* hi4=0x80 (50% PW), lo4=TRI|SAW|PULSE */
+        sc.vol = 200; sc.pan = 0; sc.phase_inc = 0x06000000u;
+        sc.gate_flags = COPROC_APU_GATE_ON | COPROC_APU_GATE_RST_PHASE | COPROC_APU_GATE_RST_ENV;
+        coproc_apu_op_env_t se_exp = { COPROC_APU_W_ENV, 6, COPROC_APU_ENV_ADSR_EXP, 0, 255, 64, 64, 32, 0, 0 };
+        coproc_apu_op_lfo_t lf = { COPROC_APU_W_LFO, 0, 32, 80, 60, 0 };
+        coproc_apu_op_param_t lfp = { COPROC_APU_W_PARAM, 6, COPROC_APU_P_LFO_FLAGS, COPROC_APU_LFO_VIB | COPROC_APU_LFO_TREM };
+        uint8_t sbuf2[sizeof(sc) + sizeof(se_exp) + sizeof(lf) + sizeof(lfp)];
+        size_t o = 0;
+        memcpy(sbuf2 + o, &sc, sizeof(sc)); o += sizeof(sc);
+        memcpy(sbuf2 + o, &se_exp, sizeof(se_exp)); o += sizeof(se_exp);
+        memcpy(sbuf2 + o, &lf, sizeof(lf)); o += sizeof(lf);
+        memcpy(sbuf2 + o, &lfp, sizeof(lfp)); o += sizeof(lfp);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 253, 0, sbuf2, (uint16_t)o);
+        assert(env.last_op == COPROC_RSP_ACK);
+        coproc_cmd_apu_render_t sr_s = { 64u, COPROC_APU_OUT_MONO_S8, 0u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 254, 0, &sr_s, sizeof(sr_s));
+        assert(env.last_op == COPROC_RSP_APU_PCM);
+        int snz = 0;
+        for (int i = 0; i < 64; i++) if (env.last_data[sizeof(pr) + i] != 0u) snz++;
+        assert(snz > 0);
         /* Verify FREE releases APU completely */
         coproc_cmd_apu_config_t af;
         memset(&af, 0, sizeof(af));
