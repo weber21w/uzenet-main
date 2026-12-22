@@ -190,7 +190,7 @@ static void ur_room_expire(uint64_t now) {
             for(j=0;j<4;j++)if(r->peer[j].used && now-r->peer[j].last_seen>3000000)ur_arena_leave(r,j);
             ur_arena_tick(r,now);continue;
         }
-        if((!UR_IS_LIVE(r->config[18]) && now-r->born>UR_LIFETIME_US) || (!r->started && now-r->born>120000000)){
+        if(!UR_IS_LIVE(r->config[18]) && now-r->born>UR_LIFETIME_US){
             ur_room_end(r,now);continue;
         }
         if(un_recovery_enabled(r->config)){ur_recovery_expire(r,now);continue;}

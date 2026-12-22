@@ -77,13 +77,12 @@ static void ucp_send_frame(void *user, uint8_t opcode, uint8_t seq,
     ucp_send_raw(&crc, 1);
 }
 
+static esp_err_t un_uart_switch_baud(uint32_t target);
 static int ucp_set_baud(void *user, uint32_t baud) {
     (void)user;
-    /* Wait briefly for ACK bytes to leave the UART TX FIFO before flipping. */
-    uart_wait_tx_done(esp_at_uart_port, pdMS_TO_TICKS(10));
     if (baud == 0) {
         if (ucp_saved_baud) {
-            uart_set_baudrate(esp_at_uart_port, ucp_saved_baud);
+            (void)un_uart_switch_baud(ucp_saved_baud);
             ucp_saved_baud = 0;
         }
         return 0;
@@ -92,7 +91,7 @@ static int ucp_set_baud(void *user, uint32_t baud) {
         uint32_t cur = 0;
         if (uart_get_baudrate(esp_at_uart_port, &cur) == ESP_OK) ucp_saved_baud = cur;
     }
-    return uart_set_baudrate(esp_at_uart_port, baud) == ESP_OK ? 0 : -1;
+    return un_uart_switch_baud(baud) == ESP_OK ? 0 : -1;
 }
 
 #ifdef CONFIG_UN_MUX
@@ -221,8 +220,7 @@ static void ucp_exit_locked(void) {
     ucp_active = false;
     ucp_pa7_prev = 1;
     if (ucp_saved_baud) {
-        uart_wait_tx_done(esp_at_uart_port, pdMS_TO_TICKS(20));
-        uart_set_baudrate(esp_at_uart_port, ucp_saved_baud);
+        (void)un_uart_switch_baud(ucp_saved_baud);
         ucp_saved_baud = 0;
     }
 }
@@ -324,9 +322,8 @@ static uint8_t un_setup_coproc(uint8_t para_num) {
     if (!ok) return ESP_AT_RESULT_CODE_ERROR;
     if (param > 0) {
         uint32_t cur = 0;
-        uart_wait_tx_done(esp_at_uart_port, pdMS_TO_TICKS(20));
         if (uart_get_baudrate(esp_at_uart_port, &cur) == ESP_OK) ucp_saved_baud = cur;
-        uart_set_baudrate(esp_at_uart_port, (uint32_t)param);
+        (void)un_uart_switch_baud((uint32_t)param);
     }
     if (un_task_handle) xTaskNotifyGive(un_task_handle);
     return ESP_AT_RESULT_CODE_PROCESS_DONE;
