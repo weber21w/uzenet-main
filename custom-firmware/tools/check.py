@@ -127,6 +127,7 @@ print(run(OUT/'test_scores').strip())
 run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/uzenet_coproc.c','src/uzenet_coproc_cpu.c',
     'tests/test_coproc.c','-o',OUT/'test_coproc')
 print(run(OUT/'test_coproc').strip())
+print('vmcc: ' + run(sys.executable, ROOT/'tools/vmcc/tests/run_tests.py').strip().splitlines()[-1])
 run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/uzenet_coproc.c','src/uzenet_coproc_cpu.c',
     'tests/test_coproc_client.c','-o',OUT/'test_coproc_client')
 print(run(OUT/'test_coproc_client').strip())
