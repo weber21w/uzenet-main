@@ -1,6 +1,8 @@
 """Guest opt-in, persistent certificate issuance and token isolation over TLS."""
 import os
 from pathlib import Path
+import ssl
+import struct
 import tempfile
 from test_device_pairing import tls_request
 from test_enrollment_ca_overlap_e2e import (
@@ -8,6 +10,7 @@ from test_enrollment_ca_overlap_e2e import (
 )
 from account_store import AccountStore
 from enroll_protocol import unpack_response
+from esp_at_pki import parse_items
 import signup_terms
 
 
@@ -42,6 +45,17 @@ def run(root):
             result = unpack_response(payload)
             assert result['status'] == 0 and result['display_name'].startswith('Guest')
             (root/'guest-credential.bin').write_bytes(payload)
+            cert_blob = result['certificate']
+            magic, clen, klen = struct.unpack_from('<4sHH', cert_blob, 0)
+            assert magic == b'UZP2' and 8 + clen + klen == len(cert_blob)
+            cert_pem = parse_items(cert_blob[8:8+clen])[0][2]
+            key_pem = parse_items(cert_blob[8+clen:])[0][2]
+            assert b'BEGIN CERTIFICATE' in cert_pem and b'PRIVATE KEY' in key_pem
+            cert_path, key_path = root/'guest.crt', root/'guest.key'
+            cert_path.write_bytes(cert_pem); key_path.write_bytes(key_pem)
+            # Confirm the issued PEM cert and private key form a valid mTLS identity.
+            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            ctx.load_cert_chain(certfile=str(cert_path), keyfile=str(key_path))
             with store.connect() as db:
                 assert db.execute('SELECT COUNT(*) FROM users').fetchone()[0] == 1
                 assert db.execute('SELECT COUNT(*) FROM device_certificates').fetchone()[0] == 1
