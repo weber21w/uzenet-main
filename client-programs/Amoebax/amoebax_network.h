@@ -16,6 +16,8 @@ u8 AX_NetworkPhase(void);
 u8 AX_NetworkError(void);
 u8 AX_NetworkWaiting(void);
 u32 AX_NetworkSeed(void);
+const char *AX_NetworkStatusText(void);
+u8 AX_NetworkStatusRev(void);
 /* Valid in ROOM only, before AX_NetworkLoaded reuses the scratch packet. */
 const char *AX_NetworkName(u8 seat);
 #else

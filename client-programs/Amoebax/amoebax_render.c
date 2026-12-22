@@ -1456,20 +1456,38 @@ void AX_RenderTitle(u8 selected, u8 ai_level)
 }
 
 #if AX_NET
+static u8 ax_net_rev_cache;
 void AX_RenderNetworkStatus(u8 phase)
 {
-	if(ax_title_drawn==2u && ax_title_sel_cache==phase) return;
+	u8 rev = AX_NetworkStatusRev();
+	const char *st;
+	if(ax_title_drawn==2u && ax_title_sel_cache==phase && ax_net_rev_cache==rev) return;
 	AX_BeginVideoFrame();ClearVram();
 	AX_DrawFrame(3u,7u,24u,13u);
 	AX_DrawText(11u,9u,"UZENET");
-	AX_DrawText(5u,12u,phase==AX_NETWORK_ERROR?"CONNECTION STOPPED":
-	            (phase==AX_NETWORK_ENTER?"ENTERING FIRMWARE":"WAITING FOR PLAYER"));
+	st = AX_NetworkStatusText();
+	if(st) {
+		u8 x = 5u, y = 11u;
+		while(*st) {
+			char c = *st++;
+			if(c == '\n') {
+				if(y >= 13u) break;
+				y = (u8)(y + 2u);
+				x = 5u;
+				continue;
+			}
+			if(x < 25u) AX_PutTile(x++, y, AX_FontTile(c));
+		}
+	} else {
+		AX_DrawText(5u,12u,phase==AX_NETWORK_ERROR?"CONNECTION STOPPED":
+		            (phase==AX_NETWORK_ENTER?"ENTERING FIRMWARE":"WAITING FOR PLAYER"));
+	}
 	if(phase==AX_NETWORK_ERROR) {
-		AX_DrawText(10u,14u,"ERR");
-		AX_DrawTwoDigits(14u,14u,AX_NetworkError());
+		AX_DrawText(10u,15u,"ERR");
+		AX_DrawTwoDigits(14u,15u,AX_NetworkError());
 	}
 	AX_DrawText(5u,17u,"B CANCEL");
-	ax_title_drawn=2u;ax_title_sel_cache=phase;
+	ax_title_drawn=2u;ax_title_sel_cache=phase;ax_net_rev_cache=rev;
 }
 #endif
 
