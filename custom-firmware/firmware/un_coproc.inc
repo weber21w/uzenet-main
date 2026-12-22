@@ -12,7 +12,7 @@
 #define UN_COPROC_ARENA_BYTES 16384u
 #endif
 #ifndef UN_COPROC_ONLINE_ARENA_BYTES
-#define UN_COPROC_ONLINE_ARENA_BYTES 8192u
+#define UN_COPROC_ONLINE_ARENA_BYTES 12288u
 #endif
 
 static volatile bool ucp_active;   /* true only in standalone AT+COPROC mode */
@@ -239,6 +239,8 @@ static bool ucp_mux_byte(uint8_t byte) {
     if ((byte == COPROC_SYNC_MAGIC || byte == COPROC_SYNC_SHORT) &&
         un_session.rx.count == 0 && !(un_session.rx.flags & 2u)) {
         if (!ucp_ensure_ctx(UN_COPROC_ONLINE_ARENA_BYTES, COPROC_XPORT_UART, false) &&
+            !(UN_COPROC_ONLINE_ARENA_BYTES > 8192u &&
+              ucp_ensure_ctx(8192u, COPROC_XPORT_UART, false)) &&
             !ucp_ensure_ctx(1024u, COPROC_XPORT_UART, false)) return false;
         (void)coproc_rx_feed(ucp_rx, byte);
         return true;

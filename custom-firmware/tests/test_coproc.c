@@ -2473,7 +2473,223 @@ int main(void) {
         assert(env.last_len == sizeof(rsp) + 16u);
     }
 
+    /* 34. COPROC_CMD_PORTAL_RENDER (0x10): compact & std 2.5D BSP+portal HLR,
+     *     wireframe line list, solid + outlines + Z-buffer, parallax skybox,
+     *     textured walls + textured floors/ceilings, wall spans & billboards */
+    {
+        assert((coproc_ctx_capabilities(&ctx) & COPROC_CAP_PORTAL_3D) != 0u);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 95, 0, NULL, 0);
+
+        /* Configure 64x32 8bpp FB with Z-buffer */
+        coproc_cmd_fb_config_t cfg; memset(&cfg, 0, sizeof(cfg));
+        cfg.width = 64; cfg.height = 32; cfg.out_fmt = COPROC_FMT_8BPP;
+        cfg.flags = COPROC_FB_FLAG_ZBUFFER;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 96, 0, &cfg, sizeof(cfg));
+
+        /* Two-room portal scene (right-handed Y-up, cam at (0,0,32) facing +X):
+         *   Leaf 0 (x < 64): left jamb (64,64)->(64,24), portal (64,24)->(64,-24),
+         *                    right jamb (64,-24)->(64,-64)
+         *   Leaf 1 (x >= 64): solid back wall (160,64)->(160,-64), sky ceiling */
+        coproc_portal_vert_t verts[6] = {
+            {  64,  64 }, {  64,  24 }, {  64, -24 }, {  64, -64 },
+            { 160,  64 }, { 160, -64 }
+        };
+        /* Compact 9B root node at x=64, dx=0, dy=-1: cross = -1*(0-64) = +64 > 0 => c0=leaf0, c1=leaf1 */
+        uint16_t c0 = (uint16_t)(COPROC_PNODE9_LEAF | 0u);
+        uint16_t c1 = (uint16_t)(COPROC_PNODE9_LEAF | 1u);
+        coproc_portal_node9_t nodes9[1] = {{
+            64, 0, 0, -1,
+            (uint8_t)(c0 & 0xFFu), (uint8_t)(c1 & 0xFFu),
+            (uint8_t)(((c0 >> 8) & 0x0Fu) | (((c1 >> 8) & 0x0Fu) << 4))
+        }};
+        uint16_t leaves2[3] = { 0u, 3u, 4u };
+        coproc_portal_seg6_t segs6[4] = {
+            { 0, 1, 0x00, 0, 0xFF, 0x11 }, /* left jamb (solid) */
+            { 1, 2, (uint8_t)(COPROC_PSEG_TWO_SIDE << 4), 0, 1, 0x22 }, /* doorway portal */
+            { 2, 3, 0x00, 0, 0xFF, 0x11 }, /* right jamb (solid) */
+            { 4, 5, 0x00, 1, 0xFF, 0x33 }  /* back wall (solid) */
+        };
+        /* z_shift=3 (*8): sec0 floor=0 ceil=64; sec1 floor=16 ceil=48 + SKY_CEIL */
+        coproc_portal_sec4_t secs4[2] = {
+            { 0, 8, (uint8_t)(0x05 | (0x06 << 4)), 0x0F },
+            { 2, 6, (uint8_t)(0x07 | (0x08 << 4)), (uint8_t)(0x0E | (COPROC_PSEC_SKY_CEIL << 4)) }
+        };
+        coproc_portal_aabb_t aabbs[1] = {{ -64, 160, -64, 64 }};
+
+        /* Slot 6: 2 column-major 8x8 8bpp wall textures (tex0=0x41..0x48, tex1=0x71..0x78) */
+        uint8_t wall_tex[128];
+        for (int u = 0; u < 8; u++) {
+            for (int v = 0; v < 8; v++) {
+                wall_tex[0  + u * 8 + v] = (uint8_t)(0x41 + ((u ^ v) & 1));
+                wall_tex[64 + u * 8 + v] = (uint8_t)(0x71 + ((u ^ v) & 1));
+            }
+        }
+        /* Slot 7: row-major 8x8 8bpp flat checkerboard (mat 5/6/7/8 mapped via id%2 -> put 9 copies) */
+        uint8_t flat_tex[64 * 9];
+        for (int id = 0; id < 9; id++) {
+            for (int v = 0; v < 8; v++) {
+                for (int u = 0; u < 8; u++) {
+                    flat_tex[id * 64 + v * 8 + u] = ((u ^ v) & 1) ? 0x55 : 0x66;
+                }
+            }
+        }
+        /* Slot 8: 16x16 8bpp column-major parallax skybox (col u => 0xA0 + u) */
+        uint8_t sky_tex[256];
+        for (int u = 0; u < 16; u++) {
+            for (int v = 0; v < 16; v++) sky_tex[u * 16 + v] = (uint8_t)(0xA0 + u);
+        }
+
+        load_slot(&ctx, &env, 0, COPROC_BUF_PORTAL_SCENE, verts, sizeof(verts));
+        load_slot(&ctx, &env, 1, COPROC_BUF_PORTAL_SCENE, nodes9, sizeof(nodes9));
+        load_slot(&ctx, &env, 2, COPROC_BUF_PORTAL_SCENE, leaves2, sizeof(leaves2));
+        load_slot(&ctx, &env, 3, COPROC_BUF_PORTAL_SCENE, segs6, sizeof(segs6));
+        load_slot(&ctx, &env, 4, COPROC_BUF_PORTAL_SCENE, secs4, sizeof(secs4));
+        load_slot(&ctx, &env, 5, COPROC_BUF_PORTAL_SCENE, aabbs, sizeof(aabbs));
+        load_slot(&ctx, &env, 6, COPROC_BUF_RAW, wall_tex, sizeof(wall_tex));
+        load_slot(&ctx, &env, 7, COPROC_BUF_RAW, flat_tex, sizeof(flat_tex));
+        load_slot(&ctx, &env, 8, COPROC_BUF_RAW, sky_tex, sizeof(sky_tex));
+
+        /* 34a. Compact OUT_WIRE_LINES (mono 4B + colored 5B) */
+        coproc_cmd_portal_render_t pr; memset(&pr, 0, sizeof(pr));
+        pr.out_mode = COPROC_PORTAL_OUT_WIRE_LINES;
+        pr.flags = COPROC_PORTAL_FMT_COMPACT;
+        pr.vert_slot = 0; pr.node_slot = 1; pr.leaf_slot = 2; pr.seg_slot = 3; pr.sector_slot = 4;
+        pr.aabb_slot = 5; pr.tex_slot = 0xFF; pr.flat_slot = 0xFF; pr.sky_slot = 0xFF; pr.pal_slot = 0xFF;
+        pr.z_shift = 3; pr.root_node = 0;
+        pr.cam_x = 0; pr.cam_y = 0; pr.cam_z = 32;
+        pr.yaw = 0; pr.pitch_px = 0; pr.focal = 32; pr.near_z = 4;
+        pr.vp_w = 64; pr.vp_h = 32; pr.wire_color = 0xFF;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_PORTAL_RENDER, 97, 0, &pr, sizeof(pr));
+        assert(env.last_op == COPROC_RSP_LINE_LIST);
+        coproc_rsp_line_list_t lr; memcpy(&lr, env.last_data, sizeof(lr));
+        assert(lr.stride == 4u && lr.count >= 6u && lr.flags == 0u);
+        assert(env.last_len == sizeof(lr) + lr.count * 4u);
+
+        pr.flags = COPROC_PORTAL_FMT_COMPACT | COPROC_PORTAL_FLAG_LINE_COL;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_PORTAL_RENDER, 98, 0, &pr, sizeof(pr));
+        memcpy(&lr, env.last_data, sizeof(lr));
+        assert(lr.stride == 5u && lr.count >= 6u);
+        int saw_back_col = 0;
+        for (uint16_t i = 0; i < lr.count; i++) {
+            const uint8_t *ln = env.last_data + sizeof(lr) + i * 5u;
+            if (ln[4] == 0x33u) {
+                saw_back_col = 1;
+                /* Back wall must be clipped strictly to the open doorway columns */
+                assert(ln[0] >= 18u && ln[2] <= 46u);
+            }
+        }
+        assert(saw_back_col);
+
+        /* 34b. OUT_FB_SOLID + OUTLINE + WRITE_Z + Parallax Skybox */
+        pr.out_mode = COPROC_PORTAL_OUT_FB_SOLID;
+        pr.flags = COPROC_PORTAL_FMT_COMPACT | COPROC_PORTAL_FLAG_CLEAR_FB |
+                   COPROC_PORTAL_FLAG_OUTLINE | COPROC_PORTAL_FLAG_WRITE_Z;
+        pr.sky_slot = 8;
+        pr.sky_wh_fmt = COPROC_PTEX_FMT(0, 0, 3, 0, 0); /* 16x16 8bpp */
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_PORTAL_RENDER, 99, 0, &pr, sizeof(pr));
+        assert(env.last_op == COPROC_RSP_ACK);
+        assert(ctx.fb_pixels[16 * 64 + 6] == 0x11u);  /* solid left jamb */
+        assert(ctx.fb_pixels[16 * 64 + 32] == 0x33u); /* solid back wall via doorway */
+        assert(ctx.fb_zbuf[16 * 64 + 6] < ctx.fb_zbuf[16 * 64 + 32]); /* jamb closer than back wall */
+        int outline_px = 0;
+        for (int i = 0; i < 64 * 32; i++) if (ctx.fb_pixels[i] == 0xFFu) outline_px++;
+        assert(outline_px >= 20); /* solid outlines drawn */
+        /* Skybox visible in back sector's sky ceiling (e.g. y=11, x=32 is above back wall top ~13) */
+        uint8_t sky_yaw0 = ctx.fb_pixels[11 * 64 + 32];
+        assert(sky_yaw0 >= 0xA0u && sky_yaw0 <= 0xAFu);
+        /* Rotate yaw slightly => parallax skybox shifts column */
+        pr.yaw = 8192u; /* +45 deg, still sees sky through portal or open sky above horizon */
+        pr.cam_x = 80;  /* inside outdoor sector 1 looking at back wall + sky ceiling */
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_PORTAL_RENDER, 100, 0, &pr, sizeof(pr));
+        uint8_t sky_a = ctx.fb_pixels[2 * 64 + 32];
+        pr.yaw = 16384u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_PORTAL_RENDER, 101, 0, &pr, sizeof(pr));
+        uint8_t sky_b = ctx.fb_pixels[2 * 64 + 32];
+        assert(sky_a >= 0xA0u && sky_b >= 0xA0u && sky_a != sky_b);
+
+        /* 34c. OUT_FB_TEXTURED + TEX_FLATS (textured walls + textured checkerboard floor/ceil) */
+        segs6[0].material = 0; segs6[1].material = 0; segs6[2].material = 0; segs6[3].material = 1;
+        load_slot(&ctx, &env, 3, COPROC_BUF_PORTAL_SCENE, segs6, sizeof(segs6));
+        pr.cam_x = -32; pr.cam_y = 0; pr.yaw = 0; /* step back so floor (y>=27) & ceil (y<5) show */
+        pr.out_mode = COPROC_PORTAL_OUT_FB_TEXTURED;
+        pr.flags = COPROC_PORTAL_FMT_COMPACT | COPROC_PORTAL_FLAG_CLEAR_FB |
+                   COPROC_PORTAL_FLAG_TEX_FLATS;
+        pr.tex_slot = 6; pr.flat_slot = 7; pr.sky_slot = 8;
+        pr.tex_wh_fmt  = COPROC_PTEX_FMT(0, 0, 3, 0, 0); /* 8x8 8bpp */
+        pr.flat_wh_fmt = COPROC_PTEX_FMT(0, 0, 3, 1, 0); /* 8x8 8bpp, 2 world units/texel */
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_PORTAL_RENDER, 102, 0, &pr, sizeof(pr));
+        assert(env.last_op == COPROC_RSP_ACK);
+        uint8_t jpx = ctx.fb_pixels[16 * 64 + 16];
+        uint8_t bpx = ctx.fb_pixels[16 * 64 + 32];
+        assert(jpx == 0x41u || jpx == 0x42u); /* wall tex 0 on left jamb */
+        assert(bpx == 0x71u || bpx == 0x72u); /* wall tex 1 on back wall */
+        int saw55 = 0, saw66 = 0, csaw55 = 0, csaw66 = 0;
+        for (int y = 27; y < 32; y++) {
+            for (int x = 16; x < 48; x++) {
+                if (ctx.fb_pixels[y * 64 + x] == 0x55u) saw55++;
+                if (ctx.fb_pixels[y * 64 + x] == 0x66u) saw66++;
+            }
+        }
+        for (int y = 0; y < 5; y++) {
+            for (int x = 16; x < 48; x++) {
+                if (ctx.fb_pixels[y * 64 + x] == 0x55u) csaw55++;
+                if (ctx.fb_pixels[y * 64 + x] == 0x66u) csaw66++;
+            }
+        }
+        assert(saw55 > 10 && saw66 > 10);   /* perspective-correct textured floor */
+        assert(csaw55 > 10 && csaw66 > 10); /* perspective-correct textured ceiling */
+        pr.cam_x = 0; /* restore cam_x=0 for billboard & span tests */
+
+        /* 34d. Depth-clipped billboards: foreground sprite draws, occluded sprite hidden */
+        struct { coproc_cmd_portal_render_t h; coproc_portal_sprite_t sp[2]; } prs;
+        prs.h = pr; prs.h.sprite_count = 2;
+        memset(prs.sp, 0, sizeof(prs.sp));
+        /* Foreground sprite in front of left jamb (x=32, y=20) */
+        prs.sp[0].x = 32; prs.sp[0].y = 20; prs.sp[0].z = 16;
+        prs.sp[0].half_w = 1; prs.sp[0].height = 4; prs.sp[0].material = 0xE1;
+        prs.sp[0].flags = COPROC_PSPR_SOLID;
+        /* Hidden sprite strictly behind right jamb (x=120, y=-60 -> sx=45..50, behind x=44..63 jamb) */
+        prs.sp[1].x = 120; prs.sp[1].y = -60; prs.sp[1].z = 16;
+        prs.sp[1].half_w = 1; prs.sp[1].height = 4; prs.sp[1].material = 0xE2;
+        prs.sp[1].flags = COPROC_PSPR_SOLID;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_PORTAL_RENDER, 103, 0, &prs, sizeof(prs));
+        int saw_e1 = 0, saw_e2 = 0;
+        for (int i = 0; i < 64 * 32; i++) {
+            if (ctx.fb_pixels[i] == 0xE1u) saw_e1++;
+            if (ctx.fb_pixels[i] == 0xE2u) saw_e2++;
+        }
+        assert(saw_e1 > 5 && saw_e2 == 0);
+
+        /* 34e. Standard format (12B node, 4B leaf, 8B seg, 8B sector) + OUT_WALL_SPANS */
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 104, 0, NULL, 0);
+        coproc_plane_node_t nodes12[1] = {{ -1, 0, -64, ~0, ~1 }}; /* x <= 64 => leaf 0 */
+        coproc_portal_leaf4_t leaves4[2] = { { 0, 3, 0 }, { 3, 1, 1 } };
+        coproc_portal_seg8_t segs8[4] = {
+            { 0, 1, 0, 0xFF, 0x11, 0 },
+            { 1, 2, 0, 1,    0x22, COPROC_PSEG_TWO_SIDE },
+            { 2, 3, 0, 0xFF, 0x11, 0 },
+            { 4, 5, 1, 0xFF, 0x33, 0 }
+        };
+        coproc_portal_sec8_t secs8[2] = {
+            { 0, 64, 5, 6, 255, 0 },
+            { 16, 48, 7, 8, 224, COPROC_PSEC_SKY_CEIL }
+        };
+        load_slot(&ctx, &env, 0, COPROC_BUF_PORTAL_SCENE, verts, sizeof(verts));
+        load_slot(&ctx, &env, 1, COPROC_BUF_PLANE_TREE, nodes12, sizeof(nodes12));
+        load_slot(&ctx, &env, 2, COPROC_BUF_PORTAL_SCENE, leaves4, sizeof(leaves4));
+        load_slot(&ctx, &env, 3, COPROC_BUF_PORTAL_SCENE, segs8, sizeof(segs8));
+        load_slot(&ctx, &env, 4, COPROC_BUF_PORTAL_SCENE, secs8, sizeof(secs8));
+        pr.flags = 0; /* standard format */
+        pr.out_mode = COPROC_PORTAL_OUT_WALL_SPANS;
+        pr.aabb_slot = 0xFF; pr.tex_slot = 0xFF; pr.flat_slot = 0xFF; pr.sky_slot = 0xFF;
+        pr.z_shift = 0; pr.sprite_count = 0;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_PORTAL_RENDER, 105, 0, &pr, sizeof(pr));
+        assert(env.last_op == COPROC_RSP_SPAN_LIST);
+        uint16_t sp_cnt = (uint16_t)(env.last_data[0] | ((uint16_t)env.last_data[1] << 8));
+        assert(sp_cnt == 64u); /* all 64 columns hit either jambs or back wall through doorway */
+    }
+
     coproc_ctx_free(&ctx);
-    printf("test_coproc: all 33 suites passed\n");
+    printf("test_coproc: all 34 suites passed\n");
     return 0;
 }

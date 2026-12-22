@@ -19,6 +19,7 @@ extern "C" {
 #define COPROC_CAP_COLLIDE_RAY  (1u << 3)  /* Batch raycast & broadphase AABB */
 #define COPROC_CAP_MATH_NOISE   (1u << 4)  /* Batch atan2/hypot/2D noise      */
 #define COPROC_CAP_SPATIAL_SFX  (1u << 5)  /* 3D sound attenuation -> triggers*/
+#define COPROC_CAP_PORTAL_3D    (1u << 6)  /* 2.5D BSP+portal wireframe/tex/sky*/
 #define COPROC_CAP_HBLANK_BURST (1u << 7)  /* 9us PD1/PD0 HBLANK shift mode   */
 #define COPROC_CAP_INTERNAL_FB  (1u << 8)  /* On-ESP8266 1/2/4/8bpp + HAM4 FB */
 #define COPROC_CAP_BYTECODE_VM  (1u << 9)  /* 16-bit Q16.16 register VM       */
@@ -48,6 +49,7 @@ extern "C" {
 #define COPROC_CAPS_CORE ( \
     COPROC_CAP_2D_SPAN | COPROC_CAP_3D_XFORM | COPROC_CAP_TREE_WALK | \
     COPROC_CAP_COLLIDE_RAY | COPROC_CAP_MATH_NOISE | COPROC_CAP_SPATIAL_SFX | \
+    COPROC_CAP_PORTAL_3D | \
     COPROC_CAP_INTERNAL_FB | COPROC_CAP_BYTECODE_VM | COPROC_CAP_VM_FIBERS | \
     COPROC_CAP_FB_DELTA_RLE | COPROC_CAP_CPU_6502 | COPROC_CAP_CPU_Z80 | \
     COPROC_CAP_CPU_68000 | COPROC_CAP_CPU_PAGING | COPROC_CAP_PA7_MUX | \
@@ -117,6 +119,7 @@ enum {
     COPROC_CMD_STATE_HASH    = 0x0D,
     COPROC_CMD_DECOMPRESS    = 0x0E,
     COPROC_CMD_SPAN_WALLS    = 0x0F,
+    COPROC_CMD_PORTAL_RENDER = 0x10, /* 2.5D BSP+frustum+portal wireframe/solid/tex/sky */
     COPROC_CMD_FLOW_FIELD    = 0x12,
     COPROC_CMD_GRID_FOV      = 0x13,
     COPROC_CMD_SET_BAUD      = 0x14,
@@ -178,6 +181,7 @@ enum {
     COPROC_RSP_GRID_RESULT   = 0x8D,
     COPROC_RSP_PHYS_RESULT   = 0x8E,
     COPROC_RSP_LIGHTMAP      = 0x8F,
+    COPROC_RSP_LINE_LIST     = 0x90, /* 2D clipped line list from PORTAL_RENDER */
     COPROC_RSP_FB_LINES      = 0xA0,
     COPROC_RSP_FB_SAMPLES    = 0xA1,
     COPROC_RSP_VM_RESULT     = 0xB0,
@@ -277,7 +281,8 @@ enum {
     COPROC_BUF_VM_DATA      = 0x09,
     COPROC_BUF_CPU_MEM      = 0x0A,
     COPROC_BUF_NAV_GRID     = 0x0B,
-    COPROC_BUF_APU_DATA     = 0x0C
+    COPROC_BUF_APU_DATA     = 0x0C,
+    COPROC_BUF_PORTAL_SCENE = 0x0D
 };
 
 typedef struct COPROC_PACKED {
@@ -498,6 +503,174 @@ typedef struct COPROC_PACKED {
     uint16_t tex_tag;
     uint16_t u;            /* horizontal texture coordinate */
 } coproc_wall_span_t;
+
+/* Generic 2.5D BSP + Frustum/AABB + Projection + Portal-Aperture HLR Renderer
+ * (COPROC_CMD_PORTAL_RENDER = 0x10).
+ * Coordinate convention: right-handed Y-up (+X East, +Y North, CCW yaw 0..65535
+ * where yaw=0 faces +X; matches Doom WAD BSP / seg winding natively).
+ * Supports both Compact (9B node, 2B leaf offset, 6B seg, 4B sector) and
+ * Standard (12B coproc_plane_node_t, 4B leaf, 8B seg, 8B sector) scene layouts,
+ * wireframe line-list output, solid/Bayer-dithered walls with optional outlines,
+ * column-major 1/2/4/8bpp low-res wall textures, world-space textured floors &
+ * ceilings, cylindrical parallax skybox, and depth-clipped 3D billboards. */
+enum {
+    COPROC_PORTAL_OUT_WIRE_LINES  = 0, /* Reply: COPROC_RSP_LINE_LIST (0x90) */
+    COPROC_PORTAL_OUT_FB_WIRE     = 1, /* Draw clipped wireframe into FB */
+    COPROC_PORTAL_OUT_FB_SOLID    = 2, /* Solid/shaded walls + flats + skybox into FB */
+    COPROC_PORTAL_OUT_FB_TEXTURED = 3, /* Textured walls + flats + skybox into FB */
+    COPROC_PORTAL_OUT_WALL_SPANS  = 4  /* Reply: COPROC_RSP_SPAN_LIST (0x8C) */
+};
+
+#define COPROC_PORTAL_FMT_COMPACT    (1u << 0) /* 9B nodes, 2B leaves, 6B segs, 4B sectors */
+#define COPROC_PORTAL_FLAG_CLEAR_FB  (1u << 1) /* Clear FB before rendering */
+#define COPROC_PORTAL_FLAG_DITHER    (1u << 2) /* 4x4 Bayer dither shading (1bpp/2bpp) */
+#define COPROC_PORTAL_FLAG_OUTLINE   (1u << 3) /* Overlay wire_color outlines on solid/tex */
+#define COPROC_PORTAL_FLAG_NS_SHADE  (1u << 4) /* Subtle N/S vs E/W fake wall contrast */
+#define COPROC_PORTAL_FLAG_WRITE_Z   (1u << 5) /* Write 8-bit wall depth into fb_zbuf */
+#define COPROC_PORTAL_FLAG_TEX_FLATS (1u << 6) /* Perspective-correct textured floors/ceils */
+#define COPROC_PORTAL_FLAG_LINE_COL  (1u << 7) /* OUT_WIRE_LINES: 5B {x0,y0,x1,y1,col} */
+
+/* Segment flags (4-bit in compact segs, 8-bit in standard segs) */
+#define COPROC_PSEG_SKY_CEIL         (1u << 0) /* Suppress ceiling/upper sky edge */
+#define COPROC_PSEG_NO_VERT0         (1u << 1) /* Omit left vertical wireframe/outline */
+#define COPROC_PSEG_NO_VERT1         (1u << 2) /* Omit right vertical wireframe/outline */
+#define COPROC_PSEG_TWO_SIDE         (1u << 3) /* Explicit two-sided portal flag */
+
+/* Sector flags (4-bit in compact sectors, 8-bit in standard sectors) */
+#define COPROC_PSEC_SKY_CEIL         (1u << 0) /* Ceiling renders parallax skybox / sky_color */
+#define COPROC_PSEC_SKY_FLOOR        (1u << 1) /* Floor renders sky_color / parallax skybox */
+
+/* Texture / Flat / Sky format byte helpers:
+ *   tex_wh_fmt / flat_wh_fmt:
+ *     [1:0] = log2(W) - 3 (0=8, 1=16, 2=32, 3=64)
+ *     [3:2] = log2(H) - 3 (0=8, 1=16, 2=32, 3=64)
+ *     [5:4] = bpp (0=1bpp, 1=2bpp, 2=4bpp, 3=8bpp)
+ *     [6]   = scale_2x (1 => 2 world units per texel)
+ *     [7]   = in_flash (read from flash store via flash_read_fn)
+ *   sky_wh_fmt:
+ *     [1:0] = log2(W) - 4 (0=16, 1=32, 2=64, 3=128)
+ *     [3:2] = log2(H) - 4 (0=16, 1=32, 2=64, 3=128)
+ *     [5:4] = bpp (0=1bpp, 1=2bpp, 2=4bpp, 3=8bpp)
+ *     [6]   = tile_2x (1 => 2 full sky repeats per 360 deg, else 1)
+ *     [7]   = in_flash */
+#define COPROC_PTEX_FMT(w_code, h_code, bpp, opt, flash) \
+    ((uint8_t)(((w_code) & 3u) | (((h_code) & 3u) << 2) | \
+               (((bpp) & 3u) << 4) | (((opt) & 1u) << 6) | (((flash) & 1u) << 7)))
+
+typedef struct COPROC_PACKED {
+    int16_t  x, y;
+} coproc_portal_vert_t; /* 4 B */
+
+typedef struct COPROC_PACKED {
+    int16_t  x, y;         /* partition origin */
+    int8_t   dx, dy;       /* partition direction vector */
+    uint8_t  c0_lo;        /* child0[7:0] (front/right side) */
+    uint8_t  c1_lo;        /* child1[7:0] (back/left side) */
+    uint8_t  c_hi;         /* [3:0]=child0[11:8], [7:4]=child1[11:8]; bit 11 (0x800)=LEAF */
+} coproc_portal_node9_t; /* 9 B, up to 2048 nodes & 2048 leaves */
+
+#define COPROC_PNODE9_LEAF  0x0800u
+
+typedef struct COPROC_PACKED {
+    uint16_t first_seg;
+    uint8_t  seg_count;
+    uint8_t  sector;
+} coproc_portal_leaf4_t; /* 4 B (standard; compact uses uint16_t first_seg[N+1]) */
+
+typedef struct COPROC_PACKED {
+    int16_t  min_x, max_x, min_y, max_y;
+} coproc_portal_aabb_t; /* 8 B (optional per-node bounding box) */
+
+typedef struct COPROC_PACKED {
+    uint8_t  v0_lo;        /* v0[7:0] */
+    uint8_t  v1_lo;        /* v1[7:0] */
+    uint8_t  v_hi_flags;   /* [1:0]=v0[9:8], [3:2]=v1[9:8], [7:4]=COPROC_PSEG_* */
+    uint8_t  front_sec;    /* 0..254 */
+    uint8_t  back_sec;     /* 0xFF = solid 1-sided wall, else 0..254 portal */
+    uint8_t  material;     /* wall color or texture ID (0..255) */
+} coproc_portal_seg6_t; /* 6 B, up to 1024 verts */
+
+typedef struct COPROC_PACKED {
+    uint16_t v0, v1;
+    uint8_t  front_sec;
+    uint8_t  back_sec;     /* 0xFF = solid 1-sided wall */
+    uint8_t  material;     /* wall color or texture ID */
+    uint8_t  flags;        /* COPROC_PSEG_* */
+} coproc_portal_seg8_t; /* 8 B, up to 65535 verts */
+
+typedef struct COPROC_PACKED {
+    int8_t   floor_z;      /* world Z = floor_z << z_shift */
+    int8_t   ceil_z;       /* world Z = ceil_z << z_shift */
+    uint8_t  fc_mat;       /* [3:0]=floor color/flat ID, [7:4]=ceil color/flat ID */
+    uint8_t  light_flags;  /* [3:0]=light (0..15 -> 0..255), [7:4]=COPROC_PSEC_* */
+} coproc_portal_sec4_t; /* 4 B */
+
+typedef struct COPROC_PACKED {
+    int16_t  floor_z;
+    int16_t  ceil_z;
+    uint8_t  floor_mat;    /* floor color or flat texture ID */
+    uint8_t  ceil_mat;     /* ceiling color or flat texture ID */
+    uint8_t  light;        /* 0..255 */
+    uint8_t  flags;        /* COPROC_PSEC_* */
+} coproc_portal_sec8_t; /* 8 B */
+
+#define COPROC_PSPR_WIRE_BOX  (1u << 0) /* Draw wireframe bounding box */
+#define COPROC_PSPR_SOLID     (1u << 1) /* Draw solid/shaded billboard rectangle */
+#define COPROC_PSPR_TEXTURED  (1u << 2) /* Draw column-major textured billboard from tex_slot */
+#define COPROC_PSPR_KEY_TRANS (1u << 3) /* Skip texel 0 as transparent */
+
+typedef struct COPROC_PACKED {
+    int16_t  x, y, z;      /* world base center */
+    uint8_t  half_w;       /* world half-width (shifted by z_shift if compact) */
+    uint8_t  height;       /* world height (shifted by z_shift if compact) */
+    uint8_t  material;     /* color or texture ID in tex_slot */
+    uint8_t  flags;        /* COPROC_PSPR_* */
+    uint16_t tex_off;      /* optional override byte offset in tex_slot (0 => use material) */
+} coproc_portal_sprite_t; /* 12 B */
+
+typedef struct COPROC_PACKED {
+    uint8_t  out_mode;     /* COPROC_PORTAL_OUT_* */
+    uint8_t  flags;        /* COPROC_PORTAL_FMT_COMPACT | COPROC_PORTAL_FLAG_* */
+    uint8_t  vert_slot;
+    uint8_t  node_slot;
+    uint8_t  leaf_slot;
+    uint8_t  seg_slot;
+    uint8_t  sector_slot;
+    uint8_t  aabb_slot;    /* 0xFF = omit AABB culling */
+    uint8_t  tex_slot;     /* 0xFF = none; column-major wall/sprite textures */
+    uint8_t  flat_slot;    /* 0xFF = reuse tex_slot (or flat color if !TEX_FLATS) */
+    uint8_t  sky_slot;     /* 0xFF = flat sky_color; column-major parallax skybox */
+    uint8_t  pal_slot;     /* 0xFF = direct color; else light_bands * (16B or 256B) LUT */
+    uint8_t  tex_wh_fmt;   /* wall texture dims/bpp/flash */
+    uint8_t  flat_wh_fmt;  /* floor/ceiling flat dims/bpp/flash */
+    uint8_t  sky_wh_fmt;   /* skybox dims/bpp/tile_2x/flash */
+    uint8_t  z_shift;      /* compact sector Z & sprite scale shift (e.g. 3 => *8) */
+    uint16_t root_node;    /* BSP root index */
+    int16_t  cam_x, cam_y, cam_z;
+    uint16_t yaw;          /* 0..65535 CCW */
+    int16_t  pitch_px;     /* Y-shear horizon offset in pixels (+ looks up) */
+    uint16_t focal;        /* projection scale in pixels */
+    uint16_t near_z;       /* near clip plane (e.g. 4 or 8) */
+    uint16_t vp_w, vp_h;   /* viewport size (vp_w <= 256) */
+    uint8_t  wire_color;   /* wireframe & solid-outline color */
+    uint8_t  sky_color;    /* fallback solid sky color */
+    uint16_t max_lines;    /* cap for OUT_WIRE_LINES / OUT_WALL_SPANS (0 = max payload) */
+    uint8_t  sprite_count; /* 0..32 trailing coproc_portal_sprite_t items */
+    uint8_t  light_bands;  /* 0 = direct color; 1..16 = shade LUT bands in pal_slot */
+    /* Followed by sprite_count * coproc_portal_sprite_t */
+} coproc_cmd_portal_render_t; /* 40 B */
+
+typedef struct COPROC_PACKED {
+    uint8_t  x0, y0, x1, y1;
+    uint8_t  color;        /* only present when stride == 5 (COPROC_PORTAL_FLAG_LINE_COL) */
+} coproc_line2d_t;
+
+typedef struct COPROC_PACKED {
+    uint16_t count;
+    uint8_t  stride;       /* 4 = {x0,y0,x1,y1}, 5 = {x0,y0,x1,y1,color} */
+    uint8_t  flags;        /* bit 0: truncated at max_lines */
+    /* Followed by count * stride bytes */
+} coproc_rsp_line_list_t;
 
 /* RTS Flow-Field (shared BFS direction map for many units) */
 typedef struct COPROC_PACKED {
