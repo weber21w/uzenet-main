@@ -102,7 +102,7 @@ static inline bool un_uart_direct(void) {
 #endif
 static uint32_t un_saved_baud,un_pending_baud;
 static uint16_t un_saved_features;
-static uint8_t un_saved_features_valid,un_exit_mode;
+static uint8_t un_saved_features_valid,un_exit_mode,un_pending_batch;
 static esp_err_t un_uart_switch_baud(uint32_t target){
     uint32_t prev=0;
     (void)uart_get_baudrate(esp_at_uart_port,&prev);
@@ -119,6 +119,11 @@ uint8_t un_session_set_baud(uint32_t baud,uint32_t *actual){
     if(target<9600u || target>2000000u)return 0;
     if(actual)*actual=target;
     un_pending_baud=target;
+    return 1;
+}
+uint8_t un_session_set_baud_cap(uint8_t max_batch){
+    if(max_batch>UN_ENCODED_MAX)return 0;
+    un_pending_batch=max_batch;
     return 1;
 }
 uint8_t un_session_set_features(uint16_t mask,uint16_t *actual){
@@ -584,7 +589,7 @@ static bool un_enter(void) {
         un_tx_used=un_tx_pos=un_rx_pending_n=0;un_io_failed=un_exiting=false;
         /* Sample once per entry, before ENTERED. No baud negotiation, extra
          * wakeups or calculation in the pump; stock AT owns baud changes. */
-        un_saved_baud=baud;un_pending_baud=0;un_exit_mode=0;
+        un_saved_baud=baud;un_pending_baud=0;un_pending_batch=0;un_exit_mode=0;
         un_saved_features=(uint16_t)un_rx_filter_get_mask();
         un_saved_features_valid=1u;
         un_session.tx_batch=UN_PA7_TX_BATCH_FOR_BAUD(baud);
@@ -620,7 +625,7 @@ static void un_gpio_sample(TimerHandle_t timer) {
 static void un_exit_locked(void) {
     uint8_t chunk[32],n;
     un_net_close();
-    un_pending_baud=0;
+    un_pending_baud=0;un_pending_batch=0;
     if(!un_exit_mode){
         if(un_saved_baud){
             uint32_t cur=0;
@@ -734,9 +739,13 @@ static void un_service(void) {
                 }
                 if(un_pending_baud && !un_tx_used && !un_io_failed &&
                    !((READ_PERI_REG(UART_STATUS(esp_at_uart_port))>>UART_TXFIFO_CNT_S)&UART_TXFIFO_CNT)){
-                    uint32_t target=un_pending_baud;un_pending_baud=0;
-                    if(un_uart_switch_baud(target)==ESP_OK)
-                        un_session.tx_batch=UN_PA7_TX_BATCH_FOR_BAUD(target);
+                    uint32_t target=un_pending_baud;uint8_t cap=un_pending_batch;
+                    un_pending_baud=0;un_pending_batch=0;
+                    if(un_uart_switch_baud(target)==ESP_OK){
+                        uint8_t batch=UN_PA7_TX_BATCH_FOR_BAUD(target);
+                        if(cap && cap<batch)batch=cap;
+                        un_session.tx_batch=batch;
+                    }
                 }
                 if(un_exiting && !un_tx_used && !un_io_failed &&
                    !((READ_PERI_REG(UART_STATUS(esp_at_uart_port))>>UART_TXFIFO_CNT_S)&UART_TXFIFO_CNT) &&

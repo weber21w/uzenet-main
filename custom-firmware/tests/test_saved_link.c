@@ -71,7 +71,7 @@ int main(void){
         assert(!unsl_hold(1,0));
     }
     /* Session entry: a held link is asked to start once, then entry waits
-     * for passthrough, a failed start, or 500 ms. */
+     * for passthrough, a failed start, or 50 ms. */
     {
         UnLinkEntry e={0,0};
         assert(unsl_entry(&e,UNSL_BOOT,1,0)==UNSL_ENTER);
@@ -85,8 +85,8 @@ int main(void){
         assert(unsl_entry(&e,UNSL_HELD,0,2000)==UNSL_REQUEST);
         assert(unsl_entry(&e,UNSL_FAILED,0,2010)==UNSL_ENTER);
         assert(unsl_entry(&e,UNSL_HELD,0,0xfffffff0u)==UNSL_REQUEST);
-        assert(unsl_entry(&e,UNSL_HELD,0,0xfffffff0u+499u)==UNSL_WAIT);
-        assert(unsl_entry(&e,UNSL_HELD,0,0xfffffff0u+500u)==UNSL_ENTER); /* wrap; held on: enter anyway */
+        assert(unsl_entry(&e,UNSL_HELD,0,0xfffffff0u+49u)==UNSL_WAIT);
+        assert(unsl_entry(&e,UNSL_HELD,0,0xfffffff0u+50u)==UNSL_ENTER); /* wrap; held on: enter anyway */
     }
     /* Separate UzeNet-only record validation, conversion, and migration. */
     {
@@ -110,7 +110,7 @@ int main(void){
         stock[2]=2;stock[0]=0;assert(!unsl_from_stock(stock,&loaded));
         rec.auth=4;assert(!unsl_valid(&rec));
     }
-    puts("PASS: a UN session entry starts a held link once and enters on passthrough, a failed start or after 500 ms");
+    puts("PASS: a UN session entry starts a held link once and enters on passthrough, a failed start or after 50 ms");
     puts("PASS: saved-link start pulse 150..400 ms after 100 ms high, one per pulse, wrap-safe, disjoint from the 20..100 ms entry pulse; boot holds only an enabled link with deferral on");
     puts("PASS: separate uzenet/link record validation, stock conversion, SSL/SSLv6 migration filter");
     return 0;

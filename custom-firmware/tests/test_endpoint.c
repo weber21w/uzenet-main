@@ -328,11 +328,78 @@ static void cancel_test(void){
     assert(rx.data[2]==UE_OK && e.tag==1 && !e.cancelling && c.failure.reason==13);
     puts("PASS: out-of-band cancel clears deferred/burst/duplex/timed/recovery state, ignores stale uploads, preserves diagnostic and restarts at tag 1");
 }
+static void status_text_icon_test(void){
+    char out[96];unsigned icon=0,len=0,off=0;
+    ue_reset(&e);uc_reset(&c);ug_reset(&g);tag=0;
+    for(unsigned i=0;i<=UE_ICON_ERROR;i++){
+        uint8_t id=(uint8_t)i;
+        assert(request(UE_STATUS_ICON,&id,1,1)==12 && rx.data[2]==UE_OK && rx.data[3]==id);
+    }
+    {uint8_t bad=UE_ICON_ERROR+1;assert(request(UE_STATUS_ICON,&bad,1,2)==4 && rx.data[2]==UE_ERROR);}
+    /* Invalid dimensions and offset */
+    {uint8_t bad[3]={7,2,0};assert(request(UE_STATUS_TEXT,bad,3,3)==4 && rx.data[2]==UE_ERROR);}
+    {uint8_t bad[3]={33,2,0};assert(request(UE_STATUS_TEXT,bad,3,4)==4 && rx.data[2]==UE_ERROR);}
+    {uint8_t bad[3]={16,0,0};assert(request(UE_STATUS_TEXT,bad,3,5)==4 && rx.data[2]==UE_ERROR);}
+    {uint8_t bad[3]={16,7,0};assert(request(UE_STATUS_TEXT,bad,3,6)==4 && rx.data[2]==UE_ERROR);}
+    {uint8_t q[3]={16,2,0};
+     assert(request(UE_STATUS_TEXT,q,3,7)>=6 && rx.data[2]==UE_OK);
+     assert(rx.data[3]==UE_ICON_NONE && rx.data[4]==7 && !memcmp(rx.data+6,"OFFLINE",7));
+     q[2]=8;assert(request(UE_STATUS_TEXT,q,3,8)==4 && rx.data[2]==UE_ERROR);}
+    /* Helper to fetch full wrapped string across 19-byte chunks */
+    #define FETCH_STATUS(COLS,LINES) do { \
+        off=0;len=0;memset(out,0,sizeof out); \
+        for(;;){ \
+            uint8_t q_[3]={(COLS),(LINES),(uint8_t)off}; \
+            unsigned n_=request(UE_STATUS_TEXT,q_,3,10+off); \
+            assert(n_>=6 && rx.data[2]==UE_OK); \
+            icon=rx.data[3];len=rx.data[4];assert(rx.data[5]==off && len<sizeof out); \
+            unsigned c_=n_-6;assert(off+c_<=len && c_<=19); \
+            if(c_)memcpy(out+off,rx.data+6,c_); \
+            off+=c_;if(off>=len)break; \
+        } \
+    } while(0)
+    /* WAITING FOR OPPONENT wraps across 2 chunks when cols=20,lines=2 */
+    c.state=UC_WAITING;c.config[17]=2;
+    FETCH_STATUS(20,2);
+    assert(icon==UE_ICON_WAIT && len==20 && !strcmp(out,"WAITING FOR\nOPPONENT"));
+    c.config[17]=4;
+    FETCH_STATUS(20,2);
+    assert(icon==UE_ICON_WAIT && len==19 && !strcmp(out,"WAITING FOR\nPLAYERS"));
+    /* Named peer left */
+    setup(3,1,2);c.services.known=2;c.services.length[1]=4;memcpy(c.services.names[1],"Hero",4);
+    c.services.end_code=US_ENDED;
+    FETCH_STATUS(20,2);
+    assert(icon==UE_ICON_LEFT && !strcmp(out,"Hero\nLEFT"));
+    /* UE_UPPERCASE mapping applies to status text too */
+    ue_reset(&e);uc_reset(&c);ug_reset(&g);tag=0;
+    {uint8_t fmt[2]={UE_UPPERCASE,'?'};assert(request(UE_NAME_FORMAT,fmt,2,40)==3 && rx.data[2]==UE_OK);}
+    c.history.all=3;c.history.local=1;
+    c.services.known=2;c.services.length[1]=4;memcpy(c.services.names[1],"Hero",4);
+    c.services.end_code=US_ENDED;
+    FETCH_STATUS(20,2);
+    assert(icon==UE_ICON_LEFT && !strcmp(out,"HERO\nLEFT"));
+    /* Wrapping on narrow cols=10 */
+    e.name_mode=UE_ASCII;
+    c.services.end_code=0;c.services.failure=UE_NEGOTIATION;
+    FETCH_STATUS(20,2);assert(icon==UE_ICON_ERROR && !strcmp(out,"SETTINGS\nMISMATCH"));
+    c.services.failure=UE_METADATA;
+    FETCH_STATUS(20,2);assert(icon==UE_ICON_ERROR && !strcmp(out,"INVALID\nPEER DATA"));
+    c.services.failure=0;c.services.desync=1;
+    FETCH_STATUS(20,2);assert(icon==UE_ICON_ERROR && !strcmp(out,"OUT OF SYNC\nCHECK ROM"));
+    c.services.desync=0;c.state=UC_FAILED;c.error=0x04;
+    FETCH_STATUS(20,2);assert(icon==UE_ICON_ERROR && !strcmp(out,"ROOM ERROR\nE4 04"));
+    c.state=UC_WAITING;c.config[17]=2;
+    FETCH_STATUS(10,3);
+    assert(icon==UE_ICON_WAIT && !strcmp(out,"WAITING\nFOR\nOPPONENT"));
+    #undef FETCH_STATUS
+    puts("PASS: firmware status text, chunking, wrapping, display_char mapping, peer-left and 8x8 network icons");
+}
 int main(void){
     cancel_test();
     last_failure_test();
     stream_test();
     display_status_test();
+    status_text_icon_test();
     /* BOUND may precede the first roster: never expose an empty ready lobby. */
     for(unsigned width=1;width<=4;width++){
         setup(15,1,width);e.running=0;c.protocol=UR_PROFILE_READYSTART;
