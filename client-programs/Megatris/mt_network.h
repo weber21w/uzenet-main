@@ -3,7 +3,7 @@
 #include "mt_netplay.h"
 #include "un_minimal.h"
 enum { MT_NET_OFF, MT_NET_ENTER, MT_NET_MATCH, MT_NET_ROOM,
-       MT_NET_FENCE, MT_NET_PLAY, MT_NET_ERROR };
+       MT_NET_FENCE, MT_NET_PLAY, MT_NET_STATUS, MT_NET_ERROR };
 #define MT_NET_CHANNEL 0x6du
 typedef struct {
     UnMinimal serial;
@@ -11,6 +11,9 @@ typedef struct {
     u32 seed,tx_frame,rx_frame;
     u16 last_peer, sent_at, fence_at;
     u8 phase, op, tx_length, ready, seat, turn;
+    u8 entry_retries, last_phase, baud_state, err_code, err_sub;
+    u8 status_len;
+    u8 status_text[42];
 } MT_Network;
 
 void MT_NetworkBegin(void) __attribute__((noinline,externally_visible));
@@ -21,5 +24,7 @@ void MT_NetworkRemote(MT_Netplay *play);
 u8 MT_NetworkPhase(void);
 u32 MT_NetworkSeed(void);
 u8 MT_NetworkDrained(void);
+u8 MT_NetworkError(u8 *sub);
+const u8 *MT_NetworkStatusText(void);
 void MT_NetworkWaitVsync(MT_Netplay *play,u8 frames);
 #endif

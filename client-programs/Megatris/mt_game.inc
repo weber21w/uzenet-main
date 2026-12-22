@@ -1,11 +1,29 @@
 /* Local CPU and online modes share storage, never execution. */
+static void NetworkPrintRam(u8 y,const u8 *text) {
+    u8 col=0;
+    while(*text && y<=18u) {
+        u8 c=*text++;
+        if(c=='\n') { y++; col=0; continue; }
+        if(c<' ' || c>'Z') c=' ';
+        if(col<26u) PrintChar(7+col++,y,c);
+    }
+}
 static void NetworkMessage(const char *message) {
     ClearVram(); DrawMapRLE(3,3,map_title);
-    Print(7,16,message); Print(7,22,PSTR("SELECT TO CANCEL"));
+    if(message) Print(7,16,message);
+    Print(7,22,PSTR("SELECT TO CANCEL"));
 }
 static void NetworkFailure(void) {
+    u8 sub=0,err=MT_NetworkError(&sub);
     MT_NetworkClose(); StopSong();
-    NetworkMessage(PSTR("CONNECTION ERROR"));
+    const u8 *txt=MT_NetworkStatusText();
+    if(txt) {
+        NetworkMessage(0);
+        NetworkPrintRam(16,txt);
+    } else {
+        NetworkMessage(PSTR("LINK ERROR"));
+        PrintChar(7,18,'E'); PrintChar(8,18,(u8)('0'+err)); PrintHexByte(10,18,sub);
+    }
     while(ReadJoypad(0)) WaitVsync(1);
     while(!(ReadJoypad(0)&(BTN_START|BTN_SELECT|BTN_A))) WaitVsync(1);
 }
@@ -61,7 +79,7 @@ reconnect:
         u8 phase=MT_NetworkPhase();
         if(phase==MT_NET_ERROR) goto error;
         if(phase==MT_NET_ROOM) { NetworkPrepare(); MT_NetworkLoaded(); }
-        else if(phase!=shown && phase!=MT_NET_FENCE) {
+        else if(phase!=shown && phase<MT_NET_FENCE) {
             NetworkMessage(phase==MT_NET_MATCH?PSTR("WAITING FOR PLAYER"):PSTR("CONNECTING"));
         }
         shown=phase; MT_NetworkWaitVsync(&networkPlay,1);
