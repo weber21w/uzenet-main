@@ -330,17 +330,20 @@ JoinStreamRead:
     tst r20
     breq .LJoinStreamRead_empty
     rcall .LJoinStreamAddr
-    jmp SpiReadSmall
+    call SpiReadSmall
+    sts s240_busy,r1
+.LJoinStreamRead_empty:
+    ret
 .LJoinStreamAddr:
     mov r18,r20
     movw r20,r22
     subi r24,lo8(-46976)
     sbci r25,hi8(-46976)
     ldi r19,1
+    sts s240_busy,r19
     sbci r19,0
     movw r22,r24
     mov r24,r19
-.LJoinStreamRead_empty:
     ret
 	.size	JoinStreamRead, .-JoinStreamRead
 	.section	.text.JoinStreamWrite,"ax",@progbits
@@ -349,7 +352,8 @@ JoinStreamWrite:
     tst r20
     breq .LJoinStreamWrite_empty
     call .LJoinStreamAddr
-    jmp SpiWriteSmall
+    call SpiWriteSmall
+    sts s240_busy,r1
 .LJoinStreamWrite_empty:
     ret
 	.size	JoinStreamWrite, .-JoinStreamWrite

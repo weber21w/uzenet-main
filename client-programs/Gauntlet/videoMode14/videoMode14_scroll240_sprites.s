@@ -78,15 +78,15 @@ PaletteSpi:
     cbi _SFR_IO_ADDR(PORTA),4
     ldi r19,3
     out S240_SPI,r19
-    WAIT r25,16
+    WAIT r25,18
     out S240_SPI,r24
-    WAIT r25,16
+    WAIT r25,18
     out S240_SPI,r23
-    WAIT r25,16
+    WAIT r25,18
     out S240_SPI,r22
-    WAIT r25,16
+    WAIT r25,18
     out S240_SPI,r19
-    WAIT r25,16
+    WAIT r25,18
     ldi r19,0
     tst r18
     breq .Lpalette_pair
@@ -123,7 +123,7 @@ PaletteSpi:
     adc ZH,r1
     ld r0,Z
     st X+,r0
-    WAIT r25,6
+    WAIT r25,9
     dec r19
     brne .Lpalette_pair_loop
     sbi _SFR_IO_ADDR(PORTA),4
@@ -154,11 +154,11 @@ SpeechRefill:
     WAIT r16,16
     ldi r18,1
     out S240_SPI,r18
-    WAIT r16,16
+    WAIT r16,17
     out S240_SPI,ZH
-    WAIT r16,16
+    WAIT r16,17
     out S240_SPI,ZL
-    WAIT r16,16
+    WAIT r16,14
     ldi ZL,lo8(SpeechBuffer)
     ldi ZH,hi8(SpeechBuffer)
     ldi r18,SPEECH_BUFFER_BYTES

@@ -4,10 +4,10 @@
 extern u8 s240_workspace[];
 extern u16 BlockCrc(u16 crc,const void *data,u16 size);
 static void JoinStreamRead(u16 at,void *data,u8 size){
-    if(size){u32 address=NET_STREAM+at;SpiRamReadInto(address>>16,address,data,size);}
+    if(size){u32 address=NET_STREAM+at;s240_busy=1;SpiRamReadInto(address>>16,address,data,size);s240_busy=0;}
 }
 static void JoinStreamWrite(u16 at,void *data,u8 size){
-    if(size){u32 address=NET_STREAM+at;SpiRamWriteFrom(address>>16,address,data,size);}
+    if(size){u32 address=NET_STREAM+at;s240_busy=1;SpiRamWriteFrom(address>>16,address,data,size);s240_busy=0;}
 }
 static u8 JoinBaseline(void){
     if(!LinkBaseline())return 0;

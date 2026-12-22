@@ -10,6 +10,7 @@ typedef uint8_t u8;typedef uint16_t u16;typedef uint32_t u32;
 #define NET_STATE_MAX 32528U
 #define memcpy_P memcpy
 static u8 ram[131072],original[30592],wanted[30592],s240_workspace[2047];
+static volatile u8 s240_busy;
 static u8 gauntlet_level=10;
 static u16 gauntlet_asset_crc=0x1234,gn_size,gn_crc;
 static const char state_magic[]="GND3";

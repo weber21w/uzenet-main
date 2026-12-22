@@ -50,9 +50,9 @@ ReadDescriptors:
     st X+,r19
     dec r20
     breq 3f
-    desc_wait 8
+    desc_wait 9
     rjmp 2b
-3:  desc_wait 9
+3:  desc_wait 12
     sbi _SFR_IO_ADDR(PORTA),4
     ret
 /* ReadTile(ref r24,dst r23:r22,flash LUT r21:r20,phase r18). Decode each tile
@@ -87,9 +87,9 @@ ReadTile:
     st X+,r19
     dec r18
     breq 5f
-    desc_wait 4
+    desc_wait 6
     rjmp 4b
-5:  desc_wait 5
+5:  desc_wait 6
     sbi _SFR_IO_ADDR(PORTA),4
     ret
 .Lread_start:
@@ -98,16 +98,16 @@ ReadTile:
     cbi _SFR_IO_ADDR(PORTA),4
     ldi r19,3
     out _SFR_IO_ADDR(SPDR),r19
-    desc_wait 16
+    desc_wait 18
     out _SFR_IO_ADDR(SPDR),r0
-    desc_wait 16
+    desc_wait 18
     out _SFR_IO_ADDR(SPDR),r25
-    desc_wait 16
+    desc_wait 18
     out _SFR_IO_ADDR(SPDR),r24
-    desc_wait 16
+    desc_wait 18
     out _SFR_IO_ADDR(SPDR),r1
     movw r26,r22
-    desc_wait 11
+    desc_wait 12
     ret
 
 /* ExpandSpriteTile(raw r25:r24,palette r23:r22,cache r21:r20).
@@ -574,7 +574,7 @@ StampRows:
     /* Eight wait cycles plus count/source bookkeeping give at least sixteen
      * cycles between data writes at F_CPU/2. The final byte needs a tail wait
      * because it has no next iteration to supply those cycles. */
-    desc_wait 8
+    desc_wait 12
     dec r21
     breq .Lstamp_end
     cpi r21,2
@@ -582,12 +582,12 @@ StampRows:
     adiw r30,14
     rjmp .Lstamp_data
 .Lstamp_end:
-    desc_wait 4
+    desc_wait 3
     sbi _SFR_IO_ADDR(PORTA),4
     ret
 
 .Lstamp_wait:
-    ldi r19,3
+    ldi r19,4
 1:  dec r19
     brne 1b
     ret
@@ -745,27 +745,27 @@ NesCachePair:
     breq 1f
     inc r19
 1:  out _SFR_IO_ADDR(SPDR),r19
-    desc_wait 16
+    desc_wait 18
     ldi r19,1
     out _SFR_IO_ADDR(SPDR),r19
-    desc_wait 16
+    desc_wait 18
     out _SFR_IO_ADDR(SPDR),r25
-    desc_wait 16
+    desc_wait 18
     out _SFR_IO_ADDR(SPDR),r24
-    desc_wait 16
+    desc_wait 18
     ldi r18,64
     ldi r21,2
     tst r20
     breq .Lcache_write
     out _SFR_IO_ADDR(SPDR),r1
-    desc_wait 16
+    desc_wait 18
 .Lcache_read:
     in r19,_SFR_IO_ADDR(SPDR)
     out _SFR_IO_ADDR(SPDR),r1
     st X+,r19
     dec r18
     breq .Lcache_read_gap
-    desc_wait 10
+    desc_wait 12
     rjmp .Lcache_read
 .Lcache_read_gap:
     dec r21
@@ -780,7 +780,7 @@ NesCachePair:
     out _SFR_IO_ADDR(SPDR),r19
     dec r18
     breq .Lcache_write_gap
-    desc_wait 9
+    desc_wait 12
     rjmp .Lcache_write
 .Lcache_write_gap:
     dec r21

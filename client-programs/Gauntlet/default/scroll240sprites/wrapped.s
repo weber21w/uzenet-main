@@ -3309,7 +3309,7 @@ ld r17,X
 movw ZL,r18
 out VIDEO,r16
 in r15,S240_SPI
-out S240_SPI,r2
+nop
 mov XL,r10
 rjmp w_pair_dispatch_64
 
@@ -3347,7 +3347,7 @@ ld r17,X
 movw ZL,r18
 out VIDEO,r16
 in r15,S240_SPI
-out S240_SPI,r2
+nop
 mov XL,r10
 rjmp w_pair_dispatch_64
 
@@ -3389,7 +3389,7 @@ in r15,S240_SPI
 mov XL,r10
 out VIDEO,r17
 mov r17,r16
-out S240_SPI,r2
+nop
 ldi XH,hi8(s240_pair_lut)
 rjmp w_pair_dispatch_64
 

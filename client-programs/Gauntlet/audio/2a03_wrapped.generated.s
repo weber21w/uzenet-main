@@ -29,8 +29,8 @@ lds r31, ApuPulse1PhaseHi
 .Lwm0_1d1e:
 lds r0, ApuPulse1StepHi
 .Lwm0_1d22:
-out S240_SPI,r2
 adc r31, r0
+out S240_SPI,r2
 .Lwm0_1d24:
 sts ApuPulse1PhaseHi, r31
 .Lwm0_1d28:
@@ -641,8 +641,8 @@ lds r31, ApuPulse1PhaseHi
 .Lwm2_1d1e:
 lds r0, ApuPulse1StepHi
 .Lwm2_1d22:
-out S240_SPI,r2
 adc r31, r0
+out S240_SPI,r2
 .Lwm2_1d24:
 sts ApuPulse1PhaseHi, r31
 .Lwm2_1d28:
@@ -1253,8 +1253,8 @@ lds r31, ApuPulse1PhaseHi
 .Lwm4_1d1e:
 lds r0, ApuPulse1StepHi
 .Lwm4_1d22:
-out S240_SPI,r2
 adc r31, r0
+out S240_SPI,r2
 .Lwm4_1d24:
 sts ApuPulse1PhaseHi, r31
 .Lwm4_1d28:

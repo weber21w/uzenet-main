@@ -18,6 +18,11 @@ for tile in range(35,67):
         body=body.split(f's240_wrap_pair_dispatch_{tile+1}:' if tile<66 else 's240_bg_loop:',1)[0]
         body=body.replace('s240_wrap_','w_')
     ram,bg=body.split(f'w_bg_loop_{tile}:',1)
+    if tile==63:
+        # Column 64 immediately deasserts CS before re-seeking, so the trailing
+        # prefetch write in column 63 is unused and would violate OUT->CS_HI.
+        pos=ram.rindex('out S240_SPI,r2');ram=ram[:pos]+'nop'+ram[pos+len('out S240_SPI,r2'):]
+        pos=bg.rindex('out S240_SPI,r2');bg=bg[:pos]+'nop'+bg[pos+len('out S240_SPI,r2'):]
     if tile<=64:
         # A head's IJMP consumed Z. The RAM entry restores it in the cycle
         # normally used by the not-taken BRCS. BG needs no pointer restoration.

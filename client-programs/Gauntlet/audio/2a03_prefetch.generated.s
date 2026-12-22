@@ -29,8 +29,8 @@ lds r31, ApuPulse1PhaseHi
 .Lpf_1d1e:
 lds r0, ApuPulse1StepHi
 .Lpf_1d22:
-out S240_SPI,r2
 adc r31, r0
+out S240_SPI,r2
 .Lpf_1d24:
 sts ApuPulse1PhaseHi, r31
 .Lpf_1d28:
