@@ -1914,7 +1914,77 @@ int main(void) {
                ctx.fb_pixels[14] == 0x21 && ctx.fb_pixels[15] == 0x10);
     }
 
+    /* 27. Custom Sprite Size/2x, POLY_FLAT (0x10), and RLE_DECODE (0x1B) */
+    {
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 25, 0, NULL, 0);
+        assert(env.last_op == COPROC_RSP_ACK);
+        coproc_cmd_fb_config_t fbc; memset(&fbc, 0, sizeof(fbc));
+        fbc.width = 32; fbc.height = 16; fbc.out_fmt = COPROC_FMT_8BPP;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 26, 0, &fbc, sizeof(fbc));
+
+        /* 27a. 16x2 1bpp sprite with SPR_X2 | SPR_Y2 (draws 32x4) */
+        uint8_t sv[64]; memset(sv, 0, sizeof(sv));
+        sv[0] = 0x80; sv[1] = 0x01; /* row 0: px 0 and px 15 set */
+        sv[2] = 0x40; sv[3] = 0x00; /* row 1: px 1 set */
+        sv[32] = 0; sv[33] = 0; sv[34] = 0; sv[35] = 0; /* spr 0 @ (0,0) */
+        load_slot(&ctx, &env, 0, COPROC_BUF_RAW, sv, sizeof(sv));
+        coproc_cmd_fb_tile_blit_t tb; memset(&tb, 0, sizeof(tb));
+        tb.mem_slot = 0; tb.fmt = COPROC_TILE_FMT_1BPP;
+        tb.flags = COPROC_TILE_FLAG_CLEAR_FIRST | COPROC_TILE_FLAG_SPR_X2 | COPROC_TILE_FLAG_SPR_Y2;
+        tb.map_w_tiles = 1; tb.map_h_tiles = 1; tb.spr_count = 1;
+        tb.tile_off = 0; tb.map_off = 48; tb.oam_off = 32; tb.line_count = 4;
+        tb.spr_w = 16; tb.spr_h = 2;
+        tb.bg_pal[0] = 0x00; tb.spr_pal[1] = 0xE7;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_TILE_BLIT, 27, 0, &tb, sizeof(tb));
+        assert(env.last_op == COPROC_RSP_ACK);
+        /* row 0 doubled -> rows 0 & 1 have px 0,1 and px 30,31 */
+        assert(ctx.fb_pixels[0] == 0xE7 && ctx.fb_pixels[1] == 0xE7 && ctx.fb_pixels[2] == 0x00);
+        assert(ctx.fb_pixels[30] == 0xE7 && ctx.fb_pixels[31] == 0xE7);
+        assert(ctx.fb_pixels[32 + 0] == 0xE7 && ctx.fb_pixels[32 + 31] == 0xE7);
+        /* row 1 doubled -> rows 2 & 3 have px 2,3 */
+        assert(ctx.fb_pixels[64 + 0] == 0x00 && ctx.fb_pixels[64 + 2] == 0xE7 && ctx.fb_pixels[64 + 3] == 0xE7);
+        assert(ctx.fb_pixels[96 + 2] == 0xE7 && ctx.fb_pixels[96 + 4] == 0x00);
+
+        /* 27b. POLY_FLAT filled quad + outline */
+        coproc_fb_op_clear_t clr = { COPROC_FB_OP_CLEAR, 0x00 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 28, 0, &clr, sizeof(clr));
+        struct { coproc_fb_op_poly_flat_t h; int16_t v[8]; } poly;
+        poly.h.op = COPROC_FB_OP_POLY_FLAT; poly.h.color = 0x55; poly.h.flags = 0; poly.h.vcount = 4;
+        poly.v[0] = 2;  poly.v[1] = 2;
+        poly.v[2] = 10; poly.v[3] = 2;
+        poly.v[4] = 10; poly.v[5] = 8;
+        poly.v[6] = 2;  poly.v[7] = 8;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 29, 0, &poly, sizeof(poly));
+        assert(env.last_op == COPROC_RSP_ACK);
+        assert(ctx.fb_pixels[5 * 32 + 6] == 0x55); /* interior filled */
+        assert(ctx.fb_pixels[1 * 32 + 6] == 0x00); /* outside untouched */
+
+        poly.h.color = 0x99; poly.h.flags = COPROC_POLY_FLAG_OUTLINE;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 30, 0, &poly, sizeof(poly));
+        assert(ctx.fb_pixels[2 * 32 + 6] == 0x99); /* top edge stroked */
+        assert(ctx.fb_pixels[5 * 32 + 6] == 0x55); /* interior preserved */
+
+        /* 27c. RLE_DECODE (PackBits) -> DATA_BLOB (0xFF) and direct to FB (0xFE) */
+        const uint8_t rle_src[] = { 0xFD, 0xAA, 0x80, 0x02, 0x11, 0x22, 0x33 }; /* 4x 0xAA, nop, lit 11 22 33 */
+        uint8_t rbuf[sizeof(coproc_cmd_decompress_t) + sizeof(rle_src)];
+        coproc_cmd_decompress_t rd = { 0xFFu, 0, 7u };
+        memcpy(rbuf, &rd, sizeof(rd));
+        memcpy(rbuf + sizeof(rd), rle_src, sizeof(rle_src));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_RLE_DECODE, 31, 0, rbuf, sizeof(rbuf));
+        assert(env.last_op == COPROC_RSP_DATA_BLOB && env.last_len == 7u);
+        assert(env.last_data[0] == 0xAA && env.last_data[3] == 0xAA &&
+               env.last_data[4] == 0x11 && env.last_data[5] == 0x22 && env.last_data[6] == 0x33);
+
+        memset(ctx.fb_dirty_rows, 0, sizeof(ctx.fb_dirty_rows));
+        rd.dst_slot = 0xFEu; rd.buf_type = 3u; rd.uncompressed_len = 0u; /* row 3, auto cap */
+        memcpy(rbuf, &rd, sizeof(rd));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_RLE_DECODE, 32, 0, rbuf, sizeof(rbuf));
+        assert(env.last_op == COPROC_RSP_ACK);
+        assert(ctx.fb_pixels[3 * 32 + 0] == 0xAA && ctx.fb_pixels[3 * 32 + 6] == 0x33);
+        assert((ctx.fb_dirty_rows[0] & (1u << 3)) != 0u);
+    }
+
     coproc_ctx_free(&ctx);
-    printf("test_coproc: all 26 suites passed\n");
+    printf("test_coproc: all 27 suites passed\n");
     return 0;
 }
