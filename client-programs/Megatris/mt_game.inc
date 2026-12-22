@@ -1,11 +1,10 @@
 /* Local CPU and online modes share storage, never execution. */
 static void NetworkPrintRam(u8 y,const u8 *text) {
-    u8 col=0;
-    while(*text && y<=18u) {
-        u8 c=*text++;
-        if(c=='\n') { y++; col=0; continue; }
+    u8 x=7;
+    for(u8 c;(c=*text++) && y<=18u;) {
+        if(c=='\n') { y++; x=7; continue; }
         if(c<' ' || c>'Z') c=' ';
-        if(col<26u) PrintChar(7+col++,y,c);
+        if(x<33u) PrintChar(x++,y,c);
     }
 }
 static void NetworkMessage(const char *message) {
@@ -13,8 +12,11 @@ static void NetworkMessage(const char *message) {
     if(message) Print(7,16,message);
     Print(7,22,PSTR("SELECT TO CANCEL"));
 }
+static __attribute__((noinline)) void wait_idle(void) {
+    while(ReadJoypad(0)) WaitVsync(1);
+}
 static void NetworkFailure(void) {
-    u8 sub=0,err=MT_NetworkError(&sub);
+    u16 err=MT_NetworkError();
     MT_NetworkClose(); StopSong();
     const u8 *txt=MT_NetworkStatusText();
     if(txt) {
@@ -22,9 +24,9 @@ static void NetworkFailure(void) {
         NetworkPrintRam(16,txt);
     } else {
         NetworkMessage(PSTR("LINK ERROR"));
-        PrintChar(7,18,'E'); PrintChar(8,18,(u8)('0'+err)); PrintHexByte(10,18,sub);
+        PrintChar(7,18,'E'); PrintChar(8,18,(u8)('0'+(err>>8))); PrintHexByte(10,18,(u8)err);
     }
-    while(ReadJoypad(0)) WaitVsync(1);
+    wait_idle();
     while(!(ReadJoypad(0)&(BTN_START|BTN_SELECT|BTN_A))) WaitVsync(1);
 }
 u16 MT_GameHash(u8 player) {
@@ -48,19 +50,22 @@ __attribute__((noinline)) u8 MT_GameStep(u8 player,u16 buttons,u8 credit) {
     runStateMachine(); processAnimations(player);
     return networkAttack;
 }
-static void NetworkPrepare(void) {
-    cpuMode=false; vsMode=true; networkMode=true;
-    memset(fields,0,sizeof(fields));
+static __attribute__((noinline)) void reset_field_opts(void) {
     for(u8 i=0;i<2;i++) {
         fields[i].useGhostBlock=true;
         fields[i].dasDelay=DAS_DEFAULT; fields[i].aprDelay=APR_DEFAULT;
     }
+}
+static void NetworkPrepare(void) {
+    cpuMode=false; vsMode=true; networkMode=true;
+    memset(fields,0,sizeof(fields));
+    reset_field_opts();
     /* Match rules do not inherit either console's local options. */
     P1Level=P2Level=20;
     networkGarbageRng[0]=networkGarbageRng[1]=(u16)(MT_NetworkSeed()>>16)^0xace1u;
     networkButtons[0]=networkButtons[1]=0;
     DrawMapRLE(0,0,map_main); initFields();
-    Print(15,3,networkPlay.role==1?PSTR("YOU P1"):PSTR("YOU P2"));
+    Print(15,3,PSTR("YOU P")); PrintChar(20,3,(u8)('0'+networkPlay.role));
     StartSongNo(songNo);
 }
 static void NetworkMatch(void) {
@@ -71,7 +76,7 @@ static void NetworkMatch(void) {
     bool savedGhost[2]={fields[0].useGhostBlock,fields[1].useGhostBlock};
     cpuMode=false;
 reconnect:
-    NetworkMessage(PSTR("CONNECTING")); MT_NetworkBegin();
+    MT_NetworkBegin();
     u8 shown=255, choice=0; bool result=false, released=false; u16 previous=0;
     while(MT_NetworkPhase()!=MT_NET_PLAY) {
         MT_NetworkPoll(&networkPlay);
@@ -82,15 +87,13 @@ reconnect:
         else if(phase!=shown && phase<MT_NET_FENCE) {
             NetworkMessage(phase==MT_NET_MATCH?PSTR("WAITING FOR PLAYER"):PSTR("CONNECTING"));
         }
-        shown=phase; MT_NetworkWaitVsync(&networkPlay,1);
+        shown=phase; MT_NetworkWaitVsync(&networkPlay);
     }
     for(;;) {
-        MT_NetworkWaitVsync(&networkPlay,1);
+        MT_NetworkWaitVsync(&networkPlay);
         u16 joy=ReadJoypad(0);
         if((joy&(BTN_START|BTN_SELECT))==(BTN_START|BTN_SELECT)) goto leave;
-        if(MT_NetworkPhase()==MT_NET_ERROR) {
-            if(!result) goto error;
-        }
+        if(MT_NetworkPhase()==MT_NET_ERROR && !result) goto error;
         for(u8 replay=0;replay<4u;replay++) MT_NetworkRemote(&networkPlay);
         if(networkPlay.state>=MT_NETPLAY_STATE_TIMED_OUT) goto error;
         if(networkPlay.stopped) {
@@ -98,11 +101,9 @@ reconnect:
                 if(!result) {
                     if(!fields[0].gameOver && !fields[1].gameOver) goto error;
                     StopSong(); StartSong(song_ending);
-                    Print(2,15,fields[0].gameOver?strYouLose:strYouWin);
-                    Print(28,15,fields[1].gameOver?strYouLose:strYouWin);
-                    if(fields[0].gameOver && fields[1].gameOver) {
-                        Print(2,15,PSTR("DRAW     ")); Print(28,15,PSTR("DRAW     "));
-                    }
+                    u8 draw=(fields[0].gameOver && fields[1].gameOver);
+                    for(u8 p=0;p<2;p++)
+                        Print(p?28:2,15,draw?PSTR("DRAW     "):(fields[p].gameOver?strYouLose:strYouWin));
                     Print(15,19,PSTR("CONTINUE")); Print(15,20,PSTR("QUIT"));
                     SetTile(14,19,CURSOR_TILE); result=true;
                 }
@@ -115,19 +116,16 @@ reconnect:
                 } else if(down&(BTN_A|BTN_START)) {
                     if(choice) goto leave;
                     MT_NetworkClose(); StopSong();
-                    while(ReadJoypad(0)) WaitVsync(1);
+                    wait_idle();
                     goto reconnect;
                 }
+                continue;
             }
-            if(!result) {
-                MT_NetplayCaptureLocalInput(&networkPlay,0);
-                MT_NetworkPoll(&networkPlay);
-            }
-            continue;
+            joy=0;
         }
-        /* The local owner advances without waiting for remote input. A full
-         * retained-send buffer applies bounded backpressure, never drops input. */
-        MT_NetplayCaptureLocalInput(&networkPlay,joy&~BTN_START);
+        /* Bound clock drift so a faster console cannot build a large queue. */
+        if((s16)(networkPlay.local_tick-networkPlay.remote_tick)<6)
+            MT_NetplayCaptureLocalInput(&networkPlay,joy&~BTN_START);
         MT_NetworkPoll(&networkPlay);
     }
 error:
@@ -139,14 +137,11 @@ leave:
         fields[i].dasDelay=savedDas[i]; fields[i].aprDelay=savedApr[i];
         fields[i].useGhostBlock=savedGhost[i];
     }
-    while(ReadJoypad(0)) WaitVsync(1);
+    wait_idle();
 }
 static void NetworkMain(void) {
     InitMusicPlayer(patches); SetFontTable((const char*)fonts); SetTileTable((const char*)tetrisTiles);
-    for(u8 i=0;i<2;i++) {
-        fields[i].useGhostBlock=true;
-        fields[i].dasDelay=DAS_DEFAULT; fields[i].aprDelay=APR_DEFAULT;
-    }
+    reset_field_opts();
     u8 option=0;
     for(;;) {
         ClearVram(); DrawMapRLE(3,3,map_title);
@@ -171,10 +166,10 @@ static void NetworkMain(void) {
             if(down&(BTN_START|BTN_A)) break;
         }
         srand(GetVsyncCounter());
-        while(ReadJoypad(0)) WaitVsync(1);
+        wait_idle();
         if(option==2) NetworkMatch();
         else if(option==3) OptionsMenu();
         else { cpuMode=option==4; vsMode=option!=0; game(); }
-        while(ReadJoypad(0)) WaitVsync(1);
+        wait_idle();
     }
 }

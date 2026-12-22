@@ -5,7 +5,7 @@
 #include <string.h>
 #include "un_endpoint.h"
 #include "../mt_network.c"
-static u8 missing_names, baud_seen, fmt_seen, retry_once, retry_dropped, status_seen;
+static u8 missing_names, baud_seen, fmt_seen, burst_seen, status_seen, retry_once, retry_dropped;
 static char name_tiles[2][13];
 static unsigned name_draws;
 void PrintChar(int x,int y,char c) {
@@ -31,8 +31,7 @@ s16 UartReadChar(void) {
     if(rx_head==rx_tail) return -1;
     u8 v=rx_wire[rx_tail];rx_tail=(rx_tail+1u)&63u;
     /* Finish an input reply on the next VSync, after Poll sampled time. */
-    if(!clock_crossed && v==UN_DELIM && net.serial.rx.count==12u &&
-       (net.op==UM_INPUT_SEND || net.op==UM_INPUT_READ)) {
+    if(!clock_crossed && v==UN_DELIM && net.serial.rx.count>=12u && net.op==UM_BURST) {
         millis+=17u;clock_crossed=1;
     }
     return v;
@@ -75,9 +74,13 @@ static void uart_tick(void) {
             }
             assert(command.data[0]==UM_REQUEST);requests++;
             if(command.data[2]==UM_NAME_FORMAT) fmt_seen=1;
+            if(command.data[2]==UM_BURST) {
+                assert(command.data[3]==UM_BURST_INPUT);
+                burst_seen=1;
+            }
             if(command.data[2]==UM_STATUS_TEXT) status_seen=1;
             assert(command.data[2]!=UM_EXCHANGE && command.data[2]!=UM_REPLAY_READ);
-            discard=(u8)(!drop_done && command.data[2]==UM_INPUT_SEND);
+            discard=(u8)(!drop_done && command.data[2]==UM_BURST && n>5u);
             if(discard) { drop_done=1;dropped++; }
             ue_command(&endpoint,&game,&client,command.data+1,(u8)(n-1u),millis);
             discard=0;
@@ -130,7 +133,7 @@ int main(int argc,char **argv) {
         if(started) radio_tick();
         assert(MT_NetworkPhase()!=MT_NET_ERROR);
     }
-    assert(baud_seen && fmt_seen);
+    assert(baud_seen && fmt_seen && burst_seen);
     if(missing_names) assert(!name_draws);
     else assert(name_draws==24 && !strcmp(name_tiles[0],"ALICE       ") && !strcmp(name_tiles[1],"LONGOPPONENT"));
     assert(started && compared>1000 && dropped==1 && records>10);
@@ -173,12 +176,24 @@ int main(int argc,char **argv) {
         else accept(&local,sizeof(valid)-(kind==3));
         assert(net.phase==MT_NET_ERROR && name_draws==draws);
     }
+    /* Verify UM_START waiting keeps CONNECTING (MT_NET_ENTER) until
+     * UM_COMPACT_STATUS reports UM_STATUS_WAIT_PLAYERS -> MT_NET_MATCH. */
+    rx_head=rx_tail=tx_head=tx_tail=0;
+    net.phase=MT_NET_ENTER; net.baud_state=4u; net.ready=0; net.op=UM_COMPACT_STATUS;
+    net.serial.phase=UM_READY; net.serial.pending=0; net.serial.length=0;
+    u8 cs_conn[]={UM_REPLY,0,UM_OK,UM_STATUS_CONNECTING,0,0,0};
+    memcpy(net.serial.rx.data,cs_conn,sizeof(cs_conn));accept(&local,sizeof(cs_conn));
+    assert(MT_NetworkPhase()==MT_NET_ENTER);
+    net.op=UM_COMPACT_STATUS;
+    u8 cs_wait[]={UM_REPLY,0,UM_OK,UM_STATUS_WAIT_PLAYERS,0,0,0};
+    memcpy(net.serial.rx.data,cs_wait,sizeof(cs_wait));accept(&local,sizeof(cs_wait));
+    assert(MT_NetworkPhase()==MT_NET_MATCH);
     /* Matchmaking must not abort on a >5s held reply. */
     rx_head=rx_tail=tx_head=tx_tail=0;mute_entry=0;entered_sent=0;
     net.phase=MT_NET_MATCH;net.serial.phase=UM_READY;net.serial.pending=1;net.serial.length=0;
     net.sent_at=now();millis+=7000;MT_NetworkPoll(&local);
     assert(MT_NetworkPhase()==MT_NET_MATCH);
     puts("UN_SET_BAUD(149148,12), UM_NAME_FORMAT, UM_DISPLAY_NAME, UM_STATUS_TEXT v2 OK");
-    puts("Entry/barrier/peer timeouts, patient matchmaking, immediate input catch-up: OK");
+    puts("UM_COMPACT_STATUS wait gate, UM_BURST_INPUT(4x), patient matchmaking: OK");
     return 0;
 }

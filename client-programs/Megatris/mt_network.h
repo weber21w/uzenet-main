@@ -12,7 +12,7 @@ typedef struct {
     u16 last_peer, sent_at, fence_at;
     u8 phase, op, tx_length, ready, seat, turn;
     u8 entry_retries, last_phase, baud_state, err_code, err_sub;
-    u8 status_len;
+    u8 status_len, tx_sent;
     u8 status_text[42];
 } MT_Network;
 
@@ -24,7 +24,7 @@ void MT_NetworkRemote(MT_Netplay *play);
 u8 MT_NetworkPhase(void);
 u32 MT_NetworkSeed(void);
 u8 MT_NetworkDrained(void);
-u8 MT_NetworkError(u8 *sub);
+u16 MT_NetworkError(void);
 const u8 *MT_NetworkStatusText(void);
-void MT_NetworkWaitVsync(MT_Netplay *play,u8 frames);
+void MT_NetworkWaitVsync(MT_Netplay *play);
 #endif

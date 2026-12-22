@@ -3,7 +3,7 @@
 #include <uzebox.h>
 #define MT_NET_QUEUE 16u
 #define MT_NET_PACKET 6u
-#define MT_NET_RX_QUEUE 2u
+#define MT_NET_RX_QUEUE 4u
 enum { MT_NETPLAY_STATE_RUNNING, MT_NETPLAY_STATE_STALLED, MT_NETPLAY_STATE_TIMED_OUT, MT_NETPLAY_STATE_DESYNC };
 typedef struct {
     u8 stage[MT_NET_QUEUE][4];

@@ -58,23 +58,23 @@ int main(void) {
         }
         assert(n[1].state==MT_NETPLAY_STATE_DESYNC);
     }
-    /* A received record leaves room for the next SEND's piggyback reply. */
+    /* A full receive queue refuses an extra record without faulting until drained. */
     memset(ticks,0,sizeof ticks);memset(hashes,0,sizeof hashes);
     MT_NetplayInit(n,1);MT_NetplayInit(n+1,2);
-    u8 records[3][MT_NET_PACKET];
-    for(unsigned i=0;i<3;i++) {
+    u8 records[MT_NET_RX_QUEUE+1][MT_NET_PACKET];
+    for(unsigned i=0;i<=MT_NET_RX_QUEUE;i++) {
         context=0;assert(MT_NetplayCaptureLocalInput(n,BTN_LEFT));
         assert(MT_NetplayFlush(n,records[i])==MT_NET_PACKET);
     }
     context=1;
-    assert(MT_NetplayReceive(n+1,records[0],MT_NET_PACKET));
-    assert(MT_NetplayReceive(n+1,records[1],MT_NET_PACKET));
-    assert(!MT_NetplayReceive(n+1,records[2],MT_NET_PACKET));
+    for(unsigned i=0;i<MT_NET_RX_QUEUE;i++)
+        assert(MT_NetplayReceive(n+1,records[i],MT_NET_PACKET));
+    assert(!MT_NetplayReceive(n+1,records[MT_NET_RX_QUEUE],MT_NET_PACKET));
     assert(!n[1].state);
     MT_NetplayRemote(n+1,records[0]);
-    assert(MT_NetplayReceive(n+1,records[2],MT_NET_PACKET));
-    MT_NetplayRemote(n+1,records[1]);MT_NetplayRemote(n+1,records[2]);
-    assert(!n[1].state && !n[1].rx_count && n[1].remote_tick==3);
+    assert(MT_NetplayReceive(n+1,records[MT_NET_RX_QUEUE],MT_NET_PACKET));
+    for(unsigned i=1;i<=MT_NET_RX_QUEUE;i++) MT_NetplayRemote(n+1,records[i]);
+    assert(!n[1].state && !n[1].rx_count && n[1].remote_tick==MT_NET_RX_QUEUE+1);
     assert(hashes[0][0]==hashes[1][0]);
     MT_Netplay malformed;u8 bad[MT_NET_PACKET]={0};
     MT_NetplayInit(&malformed,2);assert(!MT_NetplayReceive(&malformed,bad,5));

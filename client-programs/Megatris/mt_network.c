@@ -1,6 +1,6 @@
 /* Uzenet UART v4: pure binary PA7 entry (9600 -> UN_SET_BAUD 149148 cap 12),
- * cold-boot UM_LOW_ACK retry, UM_STATUS_TEXT v2, UM_DISPLAY_NAME, and
- * independent owner input transport. No AT commands are sent. */
+ * cold-boot UM_LOW_ACK retry, UM_COMPACT_STATUS waiting gate, UM_STATUS_TEXT v2,
+ * UM_DISPLAY_NAME, and UM_BURST_INPUT catch-up. No AT commands are sent. */
 #include <string.h>
 #ifdef __AVR__
 #include <avr/io.h>
@@ -74,7 +74,7 @@ void MT_NetworkBegin(void) {
 u8 MT_NetworkPhase(void) { return net.phase; }
 u32 MT_NetworkSeed(void) { return net.seed; }
 u8 MT_NetworkDrained(void) { return !net.tx_length; }
-u8 MT_NetworkError(u8 *sub) { if(sub) *sub=net.err_sub; return net.err_code; }
+u16 MT_NetworkError(void) { return ((u16)net.err_code<<8)|net.err_sub; }
 const u8 *MT_NetworkStatusText(void) { return net.status_len?net.status_text:0; }
 void MT_NetworkLoaded(void) {
     if(net.phase==MT_NET_ROOM) { net.phase=MT_NET_FENCE; net.ready=0; net.last_peer=net.fence_at=now(); }
@@ -86,67 +86,76 @@ void MT_NetworkRemote(MT_Netplay *play) {
 }
 static __attribute__((noinline)) void accept(MT_Netplay *play,u8 length) {
     u8 *v=net.serial.rx.data;
-    u8 op=net.op;
-    if(net.phase==MT_NET_ENTER && net.baud_state==1u) {
-        if(v[0]==UN_SET_BAUD_REPLY && length==6u) {
+    u8 op=net.op, v0=v[0], v2=v[2], v3=v[3];
+    if(net.baud_state==1u) {
+        if(v0==UN_SET_BAUD_REPLY && length==6u) {
 #ifdef __AVR__
             for(u8 w=0;w<2u;) { WaitVsync(1); if(IsUartTxBufferEmpty()) w++; }
 #endif
             uart_init(1); net.baud_state=2u; net.sent_at=now();
-        } else if(v[0]==UN_ERROR) fail_code(1u,(u8)(0xf0u|(v[2]&15u)));
+        } else if(v0==UN_ERROR) fail_code(1u,(u8)(0xf0u|(v2&15u)));
         return;
     }
-    u8 status=v[2];
-    if(v[0]!=UM_REPLY || length<3u || (status&(UM_ERROR|UM_REPAIR))) {
-        fail_code(4u,(length==4u && v[3])?v[3]:1u); return;
+    if(v0!=UM_REPLY || length<3u || (v2&(UM_ERROR|UM_REPAIR))) {
+        fail_code(4u,(length==4u && v3)?v3:1u); return;
     }
-    if(!(status&UM_OK)) {
-        if(status) fail_code(4u,status);
-        net.turn=(op==UM_INPUT_SEND); net.op=0; return;
+    if(!(v2&UM_OK)) {
+        if(v2) fail_code(4u,v2);
+            if(op==UM_START) net.baud_state=4u;
+        net.turn=(u8)(op==UM_BURST && net.tx_sent); net.op=0; return;
     }
     if(op==UM_STATUS_TEXT) {
         if(length<7u || v[6]!=net.status_len) { fail_final(); return; }
         u8 total=v[5]>40u?40u:v[5];
         u8 chunk=(u8)(length-7u);
-        for(u8 i=0;i<chunk && net.status_len<total;i++) net.status_text[net.status_len++]=v[7u+i];
-        net.status_text[net.status_len]=0;
+        u8 *d=net.status_text+net.status_len;
+        for(u8 i=0;i<chunk && net.status_len<total;i++,net.status_len++) *d++=v[7u+i];
+        *d=0;
         net.op=0;
         if(!chunk || net.status_len>=total) fail_final();
         return;
     }
-    if(op==UM_NAME_FORMAT) {
+    if(op==UM_COMPACT_STATUS) {
+        if(length!=7u) goto bad2;
+        if(v3==UM_STATUS_WAIT_PLAYERS) net.phase=MT_NET_MATCH;
+    } else if(op==UM_NAME_FORMAT) {
         if(length!=3u) goto bad2;
         net.baud_state=3u;
     } else if(op==UM_START || op==UM_POLL) {
-        if(length!=10u || (v[3]!=1u && v[3]!=2u) || v[4]!=3u || v[5]!=4u) goto bad2;
-        memcpy(&net.seed,v+6,4); net.ready=v[3];
+        if(length!=10u || (u8)(v3-1u)>1u || v[4]!=3u || v[5]!=4u) goto bad2;
+        memcpy(&net.seed,v+6,4); net.ready=v3;
     } else if(op==UM_DISPLAY_NAME) {
-        if(length<5u || v[3]!=net.ready || v[4]>12u || length!=(u8)(5u+v[4])) goto bad2;
+        u8 n=v[4];
+        if(length<5u || v3!=net.ready || n>12u || length!=(u8)(5u+n)) goto bad2;
         u8 x=(net.ready?28u:2u);
-        for(u8 i=0;i<12u;i++) PrintChar(x+i,27,i<v[4]?v[5u+i]:' ');
+        v+=5u;
+        for(u8 i=0;i<12u;i++) PrintChar(x++,27,i<n?*v++:' ');
         ++net.ready; net.last_peer=now();
     } else if(op==UM_BARRIER) {
         if(length!=3u) goto bad2;
         net.phase=MT_NET_PLAY; net.last_peer=now();
-    } else {
-        if(op==UM_INPUT_SEND) {
-            if(length!=3u && length!=11u) goto bad2;
+    } else if(op==UM_BURST) {
+        if(net.tx_sent) {
             net.tx_frame++;
             if(net.tx[4] && (net.tx[0]&1u)) play->final_sent=1;
             net.tx_length=0;
             if(length==3u) goto done;
-        } else if(op!=UM_INPUT_READ) goto bad2;
-        if(length!=11u) goto bad2;
-        u32 frame;
-        memcpy(&frame,v+3,4);
-        if(frame!=net.rx_frame || play->rx_count==MT_NET_RX_QUEUE) goto bad2;
-        u8 *record=net.rx+play->rx_count*MT_NET_PACKET;
-        record[0]=(u8)frame; record[1]=(u8)(frame>>8); memcpy(record+2,v+7,4);
-        if(!MT_NetplayReceive(play,record,MT_NET_PACKET)) goto bad2;
-        net.rx_frame++; net.last_peer=now();
-    }
+        }
+        if(length<8u) goto bad2;
+        u32 frame; memcpy(&frame,v+3,4);
+        u8 count=v[7];
+        if(!count || length!=(u8)(8u+count*4u) || frame!=net.rx_frame) goto bad2;
+        u8 *rec=net.rx+play->rx_count*MT_NET_PACKET;
+        v+=8u;
+        while(count--) {
+            rec[0]=(u8)frame; rec[1]=(u8)(frame>>8); memcpy(rec+2,v,4);
+            if(!MT_NetplayReceive(play,rec,MT_NET_PACKET)) goto bad2;
+            rec+=MT_NET_PACKET; v+=4; frame++; net.rx_frame++;
+        }
+        net.last_peer=now();
+    } else goto bad2;
 done:
-    net.op=net.turn=0;
+    net.op=net.turn=net.tx_sent=0;
     return;
 bad2:
     fail_code(2u,net.phase);
@@ -184,53 +193,49 @@ void MT_NetworkPoll(MT_Netplay *play) {
     }
     if(net.serial.length || net.serial.phase!=UM_READY) return;
     u8 *r=net.request;
-    switch(phase) {
-    case MT_NET_STATUS:
+    if(phase==MT_NET_STATUS) {
         if((u16)(time-net.sent_at)>20u) { fail_final(); return; }
         r[3]=20u; r[4]=2u; r[5]=UM_TXT_WAIT_OPPONENT; r[6]=net.status_len;
         send_req(UM_STATUS_TEXT,4u);
-        break;
-    case MT_NET_ENTER:
-        if(!net.baud_state) {
-            if(um_set_baud_cap(&net.serial,r,149148UL,12u)) {
-                net.baud_state=1u; net.sent_at=time; net.serial.since=ms;
-            }
-        } else if(net.baud_state==2u) {
-            r[3]=UM_NAME_UPPERCASE; r[4]=' ';
-            send_req(UM_NAME_FORMAT,2u);
-        } else if(net.baud_state==3u) {
-            memcpy_P(r+3,mtStartCfg,21u);
-            if(send_req(UM_START,21u)) net.phase=MT_NET_MATCH;
-        }
-        break;
-    case MT_NET_MATCH:
+    } else if(phase==MT_NET_ENTER || phase==MT_NET_MATCH) {
+        u8 bs=net.baud_state;
         if(net.ready) {
             net.seat=(u8)(net.ready-1u);
             MT_NetplayInit(play,net.ready); net.phase=MT_NET_ROOM;
-        } else send_req(UM_POLL,0);
-        break;
-    case MT_NET_FENCE:
+        } else if(phase==MT_NET_MATCH || bs==4u) {
+            if(phase==MT_NET_ENTER && (u16)(time-net.last_peer)>=16u) {
+                net.last_peer=time; send_req(UM_COMPACT_STATUS,0);
+            } else send_req(UM_POLL,0);
+        } else if(!bs) {
+            if(um_set_baud_cap(&net.serial,r,149148UL,12u)) {
+                net.baud_state=1u; net.sent_at=time; net.serial.since=ms;
+            }
+        } else if(bs==2u) { r[3]=UM_NAME_UPPERCASE; r[4]=' '; send_req(UM_NAME_FORMAT,2u); }
+        else if(bs==3u) { memcpy_P(r+3,mtStartCfg,21u); send_req(UM_START,21u); }
+    } else if(phase==MT_NET_FENCE) {
         if(net.ready<2u) {
             if((u16)(time-net.last_peer)>=60u) { ++net.ready; net.last_peer=time; }
             else { r[3]=net.ready; r[4]=12u; send_req(UM_DISPLAY_NAME,2u); }
         } else { r[3]=1u; send_req(UM_BARRIER,1u); }
-        break;
-    case MT_NET_PLAY:
+    } else if(phase==MT_NET_PLAY) {
         if(play->state>=MT_NETPLAY_STATE_TIMED_OUT) { fail_code(4u,0); return; }
         if((u16)(time-net.last_peer)>300u) { fail_code(3u,phase); return; }
         if(!net.tx_length) net.tx_length=MT_NetplayFlush(play,net.tx);
-        if(play->rx_count==MT_NET_RX_QUEUE) return;
+        u8 room=(u8)(MT_NET_RX_QUEUE-play->rx_count);
+        if(!room) return;
+        r[3]=UM_BURST_INPUT; r[4]=room; r[5]=16u;
         if(net.tx_length && !net.turn) {
-            memcpy(r+3,&net.tx_frame,4);
-            memcpy(r+7,net.tx+2,4);
-            send_req(UM_INPUT_SEND,8u);
-        } else if(time!=net.sent_at || net.turn) send_req(UM_INPUT_READ,0);
-        break;
+            memcpy(r+6,&net.tx_frame,4);
+            memcpy(r+10,net.tx+2,4);
+            if(send_req(UM_BURST,11u)) net.tx_sent=1u;
+        } else if(time!=net.sent_at || net.turn) {
+            if(send_req(UM_BURST,3u)) net.tx_sent=0;
+        }
     }
 }
-void MT_NetworkWaitVsync(MT_Netplay *play,u8 frames) {
+void MT_NetworkWaitVsync(MT_Netplay *play) {
     u16 start=now();
-    while((u16)(now()-start)<frames) MT_NetworkPoll(play);
+    while(now()==start) MT_NetworkPoll(play);
 }
 void MT_NetworkClose(void) {
 #ifdef __AVR__
