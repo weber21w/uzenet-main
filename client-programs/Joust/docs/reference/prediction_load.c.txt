@@ -1,0 +1,14 @@
+/* Original logical-RAM loader; noncompiled production reference. */
+void JoustPreview_Load(JoustPreviewMotion *v,u8 slot){
+#define LOAD(field,address) v->field=R8Array(address,slot)
+ LOAD(xlo,GameObjectXCoordLo);LOAD(x,GameObjectXCoordHi);
+ LOAD(ylo,GameObjectYCoordLo);LOAD(y,GameObjectYCoordHi);
+ LOAD(xv,GameObjectXVelocity);LOAD(yvlo,GameObjectYVelocityLo);LOAD(yvhi,GameObjectYVelocityHi);
+ LOAD(direction,GameObjectDirection);LOAD(air,GameObjectInAir);
+ LOAD(fire,P0FireDebounce);LOAD(last_fire,P0LastFire);LOAD(current_fire,P0CurrentFire);
+ LOAD(joydelay,P0JoyDelay);LOAD(skid,GameObjectSkidDirection);
+ LOAD(charge,GameObjectChargingTimer);LOAD(foot_timer,GameObjectFootstepAnimTimer);
+ LOAD(foot,GameObjectFootstepAnimIndex);LOAD(animation,GameObjectAnimationFrame);
+ LOAD(skip,GameObjectPlatformSkipState);
+#undef LOAD
+}

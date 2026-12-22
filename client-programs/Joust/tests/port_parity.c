@@ -3,6 +3,7 @@
 #include "joust7800_game.h"
 #include "joust7800_ram.h"
 #include "joust7800_ram_layout.h"
+#include "original_ram_regions.h"
 #include "joust7800_platform.h"
 #include "joust7800_view.h"
 #include <stdio.h>
@@ -14,11 +15,16 @@ static JoustViewSprite commands[64];
 static u8 count;
 static u32 hash;
 
+static u8 canonical_value(u16 a,u8 v){
+ if((u16)(a-0xf3u)<10 || (u16)(a-0x2272u)<25 || (u16)(a-0x14au)<10)return v&1;
+ if((u16)(a-0x233au)<25 || (u16)(a-0x202eu)<10)return v&1?(v&128?255:1):0;
+ return v;
+}
 static void hash_byte(u8 value) { hash = (hash ^ value) * 16777619u; }
 static bool live_address(u16 address)
 {
 #define LIVE(base, length, offset) if((u16)(address-(base)) < (length))return true;
-	JOUST_COMPACT_RAM_REGIONS(LIVE)
+	JOUST_CANONICAL_RAM_REGIONS(LIVE)
 #undef LIVE
 	return false;
 }
@@ -84,16 +90,18 @@ static void snapshot(void)
 
 int main(int argc,char **argv)
 {
+ FILE *states=argc==3 && !strcmp(argv[1],"--states")?fopen(argv[2],"wb"):NULL;
 	/* Exercise literal-base fast paths and indices crossing packed gaps. */
 #define CHECK_ARRAY(base, length, offset) \
 	for(u16 slot=0;slot<256u;slot++){ \
 		u16 address=(u16)((base)+slot); \
 		if(live_address(address)){ \
-			W8Array(base,slot,(u8)(address^0xa5u)); \
-			if(R8(address)!=(u8)(address^0xa5u) || R8Array(base,slot)!=R8(address))return 2; \
+			u8 value=canonical_value(address,(u8)(address^0xa5u)); \
+			W8Array(base,slot,value); \
+			if(R8(address)!=value || R8Array(base,slot)!=R8(address))return 2; \
 		} \
 	}
-	JOUST_COMPACT_RAM_REGIONS(CHECK_ARRAY)
+	JOUST_CANONICAL_RAM_REGIONS(CHECK_ARRAY)
 	CHECK_ARRAY(GameObjectXCoordHi,0,0)
 	CHECK_ARRAY(GameObjectYCoordHi,0,0)
 #undef CHECK_ARRAY
@@ -118,6 +126,12 @@ int main(int argc,char **argv)
 			Platform_SetInput(&input);
 			Frame();
 			snapshot();
+			if(states && (frame==0 || frame==74 || frame==149 || frame==299 || frame==674 || frame==1199)){
+			 fputc(scenario,states);fputc(Cpu_GetCarry(),states);
+#define EMIT_CANONICAL(base,length,offset) for(u16 k=0;k<length;k++)fputc(R8(base+k),states);
+			 JOUST_CANONICAL_RAM_REGIONS(EMIT_CANONICAL)
+#undef EMIT_CANONICAL
+			}
 			if(argc==4 && scenario==(u8)atoi(argv[1]) && frame==(u16)atoi(argv[2])){
 				FILE *dump=fopen(argv[3],"wb");
 				if(!dump)return 3;
@@ -126,5 +140,6 @@ int main(int argc,char **argv)
 			}
 		}
 	}
+ if(states)fclose(states);
 	return 0;
 }

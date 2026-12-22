@@ -1,0 +1,58 @@
+#ifndef JOUST7800_NATIVE_RAM_LAYOUT_H
+#define JOUST7800_NATIVE_RAM_LAYOUT_H
+/* Build 147: discard four obsolete Atari display objects (16 bytes). */
+#define JOUST_COMPACT_RAM_REGIONS(X) \
+ X(0x000Cu, 0x0002u, 0u) \
+ X(0x0040u, 0x001Cu, 2u) \
+ X(0x005Eu, 0x000Bu, 30u) \
+ X(0x006Au, 0x0005u, 41u) \
+ X(0x0070u, 0x0026u, 46u) \
+ X(0x0097u, 0x0001u, 84u) \
+ X(0x009Du, 0x0056u, 85u) \
+ X(0x0154u, 0x003Cu, 171u) \
+ X(0x01A0u, 0x0001u, 231u) \
+ X(0x01A3u, 0x0001u, 232u) \
+ X(0x0280u, 0x0001u, 233u) \
+ X(0x0282u, 0x0001u, 234u) \
+ X(0x1A13u, 0x0008u, 235u) \
+ X(0x1A6Du, 0x0009u, 243u) \
+ X(0x1C34u, 0x0006u, 252u) \
+ X(0x1C8Au, 0x000Cu, 258u) \
+ X(0x1D43u, 0x0004u, 270u) \
+ X(0x1D96u, 0x0001u, 274u) \
+ X(0x1DF0u, 0x0001u, 275u) \
+ X(0x1E4Bu, 0x0001u, 276u) \
+ X(0x1EA5u, 0x0001u, 277u) \
+ X(0x1EFFu, 0x0001u, 278u) \
+ X(0x1F4Cu, 0x0010u, 279u) \
+ X(0x1F60u, 0x0004u, 295u) \
+ X(0x1FA2u, 0x0018u, 299u) \
+ X(0x1FC1u, 0x0014u, 323u) \
+ X(0x1FD7u, 0x0014u, 343u) \
+ X(0x1FFCu, 0x000Au, 363u) \
+ X(0x2010u, 0x001Eu, 373u) \
+ X(0x2038u, 0x0004u, 403u) \
+ X(0x2100u, 0x0004u, 407u) \
+ X(0x2108u, 0x0004u, 411u) \
+ X(0x2110u, 0x0010u, 415u) \
+ X(0x220Eu, 0x0064u, 431u) \
+ X(0x228Bu, 0x0064u, 531u) \
+ X(0x2308u, 0x0032u, 631u) \
+ X(0x2360u, 0x0019u, 681u) \
+ X(0x237Au, 0x005Bu, 706u) \
+ X(0x23DAu, 0x0051u, 797u) \
+ X(0x2659u, 0x000Cu, 878u) \
+ X(0x26C4u, 0x0030u, 890u) \
+ X(0x0253u, 0x0001u, 938u) \
+ X(0x026Cu, 0x0001u, 939u) \
+ X(0x27D0u, 0x0019u, 940u) \
+ X(0x27F0u, 0x0006u, 965u) \
+ X(0x27F6u, 0x0001u, 971u)
+#define JOUST_COMPACT_RAM_BYTES 972u
+#define JOUST_PACKED_FLAGS_OFFSET 940u
+#define JOUST_NATIVE_COMPACT_HUD 1
+#define JOUST_NATIVE_HUD_OFFSET 878u
+#define JOUST_NATIVE_COMPACT_WAVE_FLAGS 1
+#define JOUST_WAVE_FLAGS_OFFSET 971u
+#define JOUST_NATIVE_COMPACT_FOOT_INDEX 1
+#endif

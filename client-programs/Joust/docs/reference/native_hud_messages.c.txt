@@ -1,0 +1,75 @@
+/* Build-132 message buffers/timers and popup expiry. Noncompiled reference. */
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
+void ClearHudDisplayStringBuffer(void)
+{
+	memset(RP(HudDisplayStringBuffer), 0, 0x68u);
+	for(u8 i = 0u; i < 4u; i++){
+		W8(MessageLine0Enable + i, 0xFFu);
+		W8(MessageLine0Timer + i, 0xFFu);
+	}
+	for(u8 i = 0u; i < 12u; i++){
+		W8(ScorePopup_ActiveTimerBase + i, 0u);
+	}
+}
+
+void DisplayGameMessage(u8 message_index)
+{
+	if(message_index >= 19u){
+		return;
+	}
+	W8(MessageLine0Enable + JOUST_READ_BYTE(MessageLineNumber, message_index), message_index);
+}
+
+static void UpdateDLWithMessageString(u8 line, u8 message)
+{
+	u16 dst = JOUST_READ_WORD(MsgBufferAddr, line & 0x03u);
+	for(u8 i = 0u; i < 16u; i++){
+		W8(dst + i, JOUST_READ_BYTE(GameMessages[message], i));
+	}
+}
+
+static void DisplayMessageAndSetTimer(u8 message)
+{
+	u8 line;
+	if(message >= 19u){
+		return;
+	}
+	line = JOUST_READ_BYTE(MessageLineNumber, message);
+	W8(MessageLine0Timer + line, JOUST_READ_BYTE(MessageDisplayTime, message));
+	UpdateDLWithMessageString(line, message);
+	if(message == 0u){
+		u8 hi = (u8)(R8(LevelBCD) >> 4u);
+		if(hi != 0u){
+			W8(HudWaveNumberDigit1, (u8)(hi + 0x0Cu));
+		}
+		W8(HudWaveNumberDigit2, (u8)((R8(LevelBCD) & 0x0Fu) + 0x0Cu));
+	}
+}
+
+void ManageMessageTimers(void)
+{
+	for(s8 line = 3; line >= 0; line--){
+		u8 pending = R8(MessageLine0Enable + (u8)line);
+		if((pending & 0x80u) == 0u && (R8(MessageLine0Timer + (u8)line) & 0x80u) != 0u){
+			DisplayMessageAndSetTimer(pending);
+			W8(MessageLine0Enable + (u8)line, 0xFFu);
+		}
+	}
+
+	for(s8 line = 3; line >= 0; line--){
+		u8 timer = R8(MessageLine0Timer + (u8)line);
+		if(timer == 0xFFu || (timer & 0x80u) != 0u){
+			continue;
+		}
+		timer = (u8)(timer - 1u);
+		W8(MessageLine0Timer + (u8)line, timer);
+		if(timer == 0u){
+			u16 dst = JOUST_READ_WORD(MsgBufferAddr, (u8)line);
+			for(u8 i = 0u; i < 16u; i++){
+				W8(dst + i, 0u);
+			}
+		}
+	}
+}
+
+#endif

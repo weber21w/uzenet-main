@@ -1,0 +1,6 @@
+/* Build 122 score conversion, noncompiled behavioral reference. */
+u32 JoustNet_ScoreValue(u8 seat){
+ const u8 *p=RP(P0Score)+seat*(P1Score-P0Score);u32 value=0;
+ for(u8 i=0;i<3;i++)value=(value*10+(p[i]>>4))*10+(p[i]&15);
+ return value*10;
+}

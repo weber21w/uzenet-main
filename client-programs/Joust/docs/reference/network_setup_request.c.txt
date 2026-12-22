@@ -1,0 +1,12 @@
+/* Behavioral reference only; not part of the ROM build. */
+static const u8 config[25] PROGMEM={0,0,UM_START,'J','O','U','S','T','7','8','0',
+ /* Fixed delay until the shared firmware's post-admission negotiation is ready. */
+ JOUST_NET_COMPAT_BYTES,0,0,0,0,1,2,0x11,JOUST_PREVIEW_DELAY,0,0};
+void JoustNet_SetupRequest(void){
+ if(joust_network_phase==JNET_SETUP_NEXT && idle()){
+  u8 op=net.request[2],*body=JoustNet_Workspace();
+  if(op==UM_SERVICE_INFO){net.request[3]=UM_NAME_UPPERCASE;net.request[4]=' ';JoustNet_Request(JNET_FORMAT,UM_NAME_FORMAT,2);}
+  else if(net.score_flags&SC_ONLY){JoustNet_Request(JNET_SCORE_CAPS,UM_SCORES,0);}
+  else {memcpy_P(body,config,25);body[14]^=R8(Difficulty);send_request(JNET_WAITING,UM_START,21,body);}
+ }
+}

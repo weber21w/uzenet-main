@@ -13,7 +13,14 @@ u16 JoustRam_Translate(u16 addr);
 #define JOUST7800_RAM_SIZE 0x2800u
 #endif
 
+/* Room chunks include deterministic wire padding, never additional SRAM. */
+#define JOUST_ROOM_STATE_BYTES ((JOUST7800_RAM_SIZE+18u)&~15u)
 extern u8 ram[JOUST7800_RAM_SIZE];
+#include "joust7800_packed_flags.h"
+#if JOUST_PACKED_BIRD_FLAGS
+u8 JoustReadPackedRam(u16 addr);
+void JoustWritePackedRam(u16 addr,u8 value);
+#endif
 
 #if defined(__GNUC__) && JOUST_COMPACT_RAM
 #define JOUST_RAM_INLINE static inline __attribute__((always_inline))
@@ -52,11 +59,21 @@ JOUST_RAM_INLINE u16 JoustRam_Index(u16 addr)
 
 JOUST_RAM_INLINE u8 R8(u16 addr)
 {
+#if JOUST_PACKED_BIRD_FLAGS
+ if(!__builtin_constant_p(addr))return JoustReadPackedRam(addr);
+ u8 code=JoustPackedLocation(addr);
+ if(code!=255)return JoustPackedReadCode(code);
+#endif
 	return ram[JoustRam_Index(addr)];
 }
 
 JOUST_RAM_INLINE void W8(u16 addr, u8 value)
 {
+#if JOUST_PACKED_BIRD_FLAGS
+ if(!__builtin_constant_p(addr)){JoustWritePackedRam(addr,value);return;}
+ u8 code=JoustPackedLocation(addr);
+ if(code!=255){JoustPackedWriteCode(code,value);return;}
+#endif
 	ram[JoustRam_Index(addr)] = value;
 }
 
@@ -105,12 +122,50 @@ JOUST_ARRAY_INLINE u16 JoustRam_ArrayIndex(u16 base,u16 slot)
 
 JOUST_ARRAY_INLINE u8 R8Array(u16 base,u16 slot)
 {
-	return ram[JoustRam_ArrayIndex(base,slot)];
+#if JOUST_PACKED_BIRD_FLAGS
+#define PACKED_READ(baseaddr,count,code) if(base==baseaddr){if(slot<count)return JoustPackedReadField(slot,code==32?0:code==64?1:code==96?2:code==128?3:5,code>=128?3:1);return JoustReadPackedRam(base+slot);}
+ PACKED_READ(0x00f3u,10,32) PACKED_READ(0x2272u,25,64)
+ PACKED_READ(0x014au,10,96) PACKED_READ(0x233au,25,128)
+ PACKED_READ(0x202eu,10,160)
+#undef PACKED_READ
+#define PACKED_DIRECT_READ(start,length,offset) if(__builtin_constant_p(base) && (u16)(base-start)<length && slot<length-(u16)(base-start))return ram[offset+base-start+slot];
+ JOUST_COMPACT_RAM_REGIONS(PACKED_DIRECT_READ)
+#undef PACKED_DIRECT_READ
+ return JoustReadPackedRam(base+slot);
+#else
+ return ram[JoustRam_ArrayIndex(base,slot)];
+#endif
 }
 
 JOUST_ARRAY_INLINE void W8Array(u16 base,u16 slot,u8 value)
 {
-	ram[JoustRam_ArrayIndex(base,slot)]=value;
+#if JOUST_PACKED_BIRD_FLAGS
+#define PACKED_WRITE(baseaddr,count,code) if(base==baseaddr){if(slot<count)JoustPackedWriteCode(code+slot,value);else JoustWritePackedRam(base+slot,value);return;}
+ PACKED_WRITE(0x00f3u,10,32) PACKED_WRITE(0x2272u,25,64)
+ PACKED_WRITE(0x014au,10,96) PACKED_WRITE(0x233au,25,128)
+ PACKED_WRITE(0x202eu,10,160)
+#undef PACKED_WRITE
+#define PACKED_DIRECT_WRITE(start,length,offset) if(__builtin_constant_p(base) && (u16)(base-start)<length && slot<length-(u16)(base-start)){ram[offset+base-start+slot]=value;return;}
+ JOUST_COMPACT_RAM_REGIONS(PACKED_DIRECT_WRITE)
+#undef PACKED_DIRECT_WRITE
+ JoustWritePackedRam(base+slot,value);
+#else
+ ram[JoustRam_ArrayIndex(base,slot)]=value;
+#endif
+}
+
+/* Hardware register shadows used by the portable stub. */
+/* Semantic object consumers have already bounded their slot to the appropriate
+ * object class. Avoid the generic original-address alias lookup in hot views. */
+JOUST_ARRAY_INLINE u8 JoustObjectFlag(u16 base,u8 slot){
+#if JOUST_PACKED_BIRD_FLAGS
+ if(base==0x00f3u)return JoustPackedReadField(slot,0,1);
+ if(base==0x2272u)return JoustPackedReadField(slot,1,1);
+ if(base==0x014au)return JoustPackedReadField(slot,2,1);
+ if(base==0x233au)return JoustPackedReadField(slot,3,3);
+ if(base==0x202eu)return JoustPackedReadField(slot,5,3);
+#endif
+ return R8Array(base,slot);
 }
 
 /* Hardware register shadows used by the portable stub. */

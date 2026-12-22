@@ -13,7 +13,7 @@ u8 joust_buttons[2],joust_pressed[2];
 struct SpriteStruct sprites[7];
 static u8 phase,starts,stops,begins,ends,players=1;
 static u16 seed=0x527a;
-void JoustNet_Start(u8 setup[25]){assert(setup==(u8 *)sprites);starts++;phase=JNET_CONNECT;}
+void JoustNet_Start(u8 *setup){assert(setup==(u8 *)sprites);starts++;phase=JNET_CONNECT;}
 void JoustNet_Stop(void){stops++;phase=JNET_OFF;}
 u8 JoustNet_Phase(void){return phase;}
 u16 JoustNet_Seed(void){return seed;}

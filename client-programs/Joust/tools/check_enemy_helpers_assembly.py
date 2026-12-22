@@ -1,0 +1,27 @@
+"""Compare standalone AVR enemy helpers with retained independent C."""
+import argparse,json,subprocess
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+p=argparse.ArgumentParser(description=__doc__)
+p.add_argument('--build-dir',type=Path,default=ROOT/'default/native')
+a=p.parse_args();b=a.build_dir.resolve();reports=[]
+for mode in ('turn','altitude','proximity'):
+ elf=b/f'enemy_{mode}_check.elf';hexfile=elf.with_suffix('.hex');dump=elf.with_suffix('.sram')
+ flags=['-mmcu=atmega644','-Os','-DJOUST_NATIVE_VIDEO=1','-ffunction-sections','-fdata-sections','-I'+str(ROOT/'include'),'-I'+str(b/'kernel')]
+ flags+=[f'-DENEMY_{mode.upper()}_TEST=1']
+ subprocess.run(['avr-gcc',*flags,str(ROOT/'tests/native_enemy_helpers_avr.c'),str(ROOT/'src/tables.c'),str(ROOT/'tools/native_enemy_helpers_avr.S'),str(ROOT/'tools/native_random_avr.S'),str(b/'kernel/joust_ram_translate.S'),'-Wl,--gc-sections','-o',str(elf)],check=True)
+ subprocess.run(['avr-objcopy','-O','ihex',str(elf),str(hexfile)],check=True)
+ sym={v[2]:int(v[0],16) for line in subprocess.check_output(['avr-nm','-n',str(elf)],text=True).splitlines() if len(v:=line.split())==3}
+ result=subprocess.run([str(b/'video_check'),str(hexfile),str(sym['enemy_result']),'critical',str(dump)])
+ if result.returncode and dump.exists():
+  mem=dump.read_bytes()
+  def read16(name):
+   pos=sym[name]&4095;return int.from_bytes(mem[pos:pos+2],'little')
+  actual=mem[sym['ram']&4095:(sym['ram']&4095)+1213]
+  expected=mem[sym['expected']&4095:(sym['expected']&4095)+1213]
+  print(dict(mode=mode,case=read16('enemy_case'),difference=read16('enemy_difference'),c_vs_asm=[(n,actual[n],expected[n]) for n in range(1213) if actual[n]!=expected[n]][:32]),flush=True)
+ result.check_returncode();mem=dump.read_bytes()
+ totals={kind:int.from_bytes(mem[sym['enemy_'+kind+'_cycles']&4095:(sym['enemy_'+kind+'_cycles']&4095)+4],'little') for kind in ('asm','c')}
+ reports.append(dict(mode=mode,cases=8192,mismatches=0,cycles=totals,reduction_percent=round(100*(1-totals['asm']/totals['c']),1)))
+report=dict(cases=24576,ram_bytes_per_case=1213,mismatches=0,independent_c_ai_and_rng_oracle=True,return_value_and_carry_compared=True,suites=reports)
+(b/'enemy-helpers-assembly-verification.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report))

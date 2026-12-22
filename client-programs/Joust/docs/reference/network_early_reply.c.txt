@@ -1,0 +1,12 @@
+/* Build 121 early reply behavior. Noncompiled reference.
+ * 0 unhandled, 1 continue RX, 2 return from the pump. */
+u8 JoustNet_EarlyReply(u8 status,u8 n,u8 *v){
+  if(!status && n==3 && (joust_network_phase==JNET_WAITING || joust_network_phase==JNET_WAIT)){
+   joust_network_phase=joust_network_phase==JNET_WAIT?JNET_STATUS_INPUT:JNET_STATUS_LOBBY;return 1;
+  }
+  if(!status && n==3 && (joust_network_phase==JNET_BARRIER || joust_network_phase==JNET_FINISH || joust_network_phase==JNET_END))return 1;
+  /* The other seat may complete END before our cached END reply arrives. */
+  if((joust_network_phase==JNET_END || joust_network_phase==JNET_FINISH) && n==4 && status==UM_ERROR && v[3]==9){JoustNet_Stop();return 2;}
+  if(!status && n==3 && joust_network_phase==JNET_CHECK){joust_network_phase=JNET_HASH;return 1;}
+ return 0;
+}

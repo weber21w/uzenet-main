@@ -72,6 +72,7 @@ bool ObjectUsesGravity(u8 bird_type, u8 in_air)
 	return bird_type == 4u || in_air != 0u;
 }
 
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO)
 u16 ApplyGravityAndClampYVelocity(u8 y_velocity_lo, u8 y_velocity_hi, u8 weight, u8 max_fall_speed, u8 max_rise_speed_neg)
 {
 	u8 carry = 0u;
@@ -91,6 +92,7 @@ u16 ApplyGravityAndClampYVelocity(u8 y_velocity_lo, u8 y_velocity_hi, u8 weight,
 	}
 	return (u16)(((u16)hi << 8u) | lo);
 }
+#endif
 
 bool ObjectPastTopBoundary(u8 object_y)
 {
@@ -116,6 +118,7 @@ u8 GetTopBoundaryY(void)
 	return TOP_SCREEN_Y_BOUNDARY;
 }
 
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
 void UpdateAirborneObjectPhysics(u8 x)
 {
 	u8 type;
@@ -219,6 +222,7 @@ void UpdateAirborneObjectPhysics(u8 x)
 		}
 	}
 }
+#endif
 
 static void StoreEggCollisionCoords(u8 x)
 {
@@ -297,6 +301,7 @@ static void DecelerateEggXVelocity(u8 x)
 	W8Array(GameObjectXVelocity, x, DecelerateEggXVelocityValue(R8Array(GameObjectXVelocity, x)));
 }
 
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
 void UpdateEggPhysicsAndPlatformInteraction(u8 x)
 {
 	u8 y = ClampPhysicsXVelocityLutIndex(
@@ -381,7 +386,9 @@ void UpdateEggPhysicsAndPlatformInteraction(u8 x)
 		StoreEggCollisionCoords(x);
 	}
 }
+#endif
 
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
 static void RemovePterry(u8 x)
 {
 	u16 timer;
@@ -413,6 +420,7 @@ static void KillBird(u8 x)
 		SetupNextLevel();
 	}
 }
+#endif
 
 u8 GetRandomTimerDifficultyLoopCounter(u8 difficulty)
 {
@@ -482,6 +490,7 @@ u8 GetDemoPterryCountdownHi(void)
 	return 0x01u;
 }
 
+#if !defined(__AVR__) || !defined(JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
 void CalculateLevelDifficultyRandomTimer(void)
 {
 	u8 hi = InitialTimerHiByteValue;
@@ -553,6 +562,8 @@ void UpdatePterryRespawnTimer(void)
 	Cpu_SetCarry(GetPterryRespawnTimerFinalCarry(random_lo, random_hi, carry_in));
 }
 
+#endif
+
 u8 GetPlayerDeathScoreHi(void)
 {
 	return 0x00u;
@@ -613,6 +624,7 @@ u8 GetPterryLeavingVelocityForDirection(u8 direction)
 	return ((direction & 0x80u) != 0u) ? 0xFBu : 0x05u;
 }
 
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
 void StartPlayerDeath(u8 x)
 {
 	u8 previous_state;
@@ -653,3 +665,4 @@ void StartPlayerDeath(u8 x)
 		}
 	}
 }
+#endif

@@ -1,0 +1,12 @@
+/* Build-127 barrier entry and terminal-grant gates. */
+void JoustNet_Begin(void){
+ if(joust_network_phase!=JNET_ROOM || !idle()){JoustNet_Fail();return;}
+ joust_buttons[0]=joust_buttons[1]=0;
+ net.request[3]=1;JoustNet_Request(JNET_BARRIER,UM_BARRIER,1);
+}
+void JoustNet_End(void){
+ /* Both applications must consume the terminal grant before either sends
+  * END. An all-actual grant alone does not prove the peer has consumed it. */
+ if(idle()){net.request[3]=2;JoustNet_Request(JNET_FINISH,UM_BARRIER,1);}else JoustNet_Fail();
+}
+

@@ -54,10 +54,12 @@ static const JoustUzeboxSpriteAsset SpriteAssets[JOUST_UZEBOX_SPRITE_ASSET_COUNT
 
 #undef SPRITE_ASSET
 
-bool JoustUzebox_LoadSpriteAsset(u8 sprite_id, JoustUzeboxSpriteAsset *out)
-{
-	if(out == NULL){ return false; }
 #if defined(__AVR__) && JOUST_NATIVE_VIDEO
+typedef char native_sprite_descriptor_size[(sizeof(JoustUzeboxSpriteAsset)==4)?1:-1];
+/* Return the four-byte native descriptor in AVR registers, avoiding a
+ * caller-stack temporary and memcpy_P in the admission hot path. */
+uint32_t JoustUzebox_SpriteDescriptor(u8 sprite_id)
+{
 	u8 index;
 	if(sprite_id>=0x10u && sprite_id<=0x13u)index=sprite_id-0x10u;
 	else if(sprite_id>=0x20u && sprite_id<=0x23u)index=sprite_id-0x20u+4u;
@@ -67,8 +69,17 @@ bool JoustUzebox_LoadSpriteAsset(u8 sprite_id, JoustUzeboxSpriteAsset *out)
 	else if(sprite_id==JoustViewSpriteId_SpawnFeet)index=17u;
 	else if(sprite_id==JoustViewSpriteId_EggShell)index=18u;
 	else if(sprite_id==JoustViewSpriteId_LavaSparkle)index=19u;
-	else return false;
-	memcpy_P(out,&SpriteAssets[index],sizeof(*out));
+	else return 0;
+	return pgm_read_dword(&SpriteAssets[index]);
+}
+#endif
+bool JoustUzebox_LoadSpriteAsset(u8 sprite_id, JoustUzeboxSpriteAsset *out)
+{
+	if(out == NULL){ return false; }
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO
+	uint32_t descriptor=JoustUzebox_SpriteDescriptor(sprite_id);
+	if(!descriptor)return false;
+	memcpy(out,&descriptor,sizeof(*out));
 	return true;
 #else
 	for(u8 i = 0u; i < JOUST_UZEBOX_SPRITE_ASSET_COUNT; i++){

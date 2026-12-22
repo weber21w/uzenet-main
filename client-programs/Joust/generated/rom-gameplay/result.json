@@ -1,0 +1,646 @@
+{
+  "rom_sha256": "681f8d5a270518ef6cd317b239708d730337800a43a58a38a3c9b8e6d9ed6b37",
+  "cases": {
+    "ProcessBirdPlatformInteraction": 404,
+    "CheckPlatformCollision": 1000,
+    "UpdateAirborneObjectPhysics": 1000,
+    "RunAllBirdsProcessing": 3200,
+    "RunEggObjectProcessing": 3200,
+    "RunPterryProcessing": 3200,
+    "TrollAiLogic": 3200,
+    "ESRoutineScheduler": 3200
+  },
+  "failures": [
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 0,
+      "frame": 267,
+      "index": 0,
+      "differences": [
+        [
+          "0xc1",
+          24,
+          25
+        ],
+        [
+          "0xc2",
+          8,
+          9
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 0,
+      "frame": 268,
+      "index": 0,
+      "differences": [
+        [
+          "0xc1",
+          24,
+          25
+        ],
+        [
+          "0xc2",
+          8,
+          9
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 1,
+      "frame": 267,
+      "index": 0,
+      "differences": [
+        [
+          "0xc1",
+          24,
+          25
+        ],
+        [
+          "0xc2",
+          10,
+          11
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 1,
+      "frame": 268,
+      "index": 0,
+      "differences": [
+        [
+          "0xc1",
+          24,
+          25
+        ],
+        [
+          "0xc2",
+          10,
+          11
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 1,
+      "frame": 363,
+      "index": 0,
+      "differences": [
+        [
+          "0xc1",
+          22,
+          23
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 1,
+      "frame": 364,
+      "index": 0,
+      "differences": [
+        [
+          "0xc1",
+          22,
+          23
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 2,
+      "frame": 359,
+      "index": 0,
+      "differences": [
+        [
+          "0xc1",
+          23,
+          24
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 2,
+      "frame": 360,
+      "index": 0,
+      "differences": [
+        [
+          "0xc1",
+          23,
+          24
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 3,
+      "frame": 267,
+      "index": 0,
+      "differences": [
+        [
+          "0xc2",
+          23,
+          24
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 3,
+      "frame": 268,
+      "index": 0,
+      "differences": [
+        [
+          "0xc2",
+          23,
+          24
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 4,
+      "frame": 267,
+      "index": 0,
+      "differences": [
+        [
+          "0xc1",
+          8,
+          9
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 4,
+      "frame": 268,
+      "index": 0,
+      "differences": [
+        [
+          "0xc1",
+          8,
+          9
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 4,
+      "frame": 305,
+      "index": 0,
+      "differences": [
+        [
+          "0x161",
+          106,
+          114
+        ],
+        [
+          "0x162",
+          116,
+          185
+        ],
+        [
+          "0x163",
+          188,
+          86
+        ],
+        [
+          "0x164",
+          147,
+          63
+        ],
+        [
+          "0x165",
+          92,
+          96
+        ],
+        [
+          "0x166",
+          97,
+          145
+        ],
+        [
+          "0x167",
+          37,
+          105
+        ],
+        [
+          "0x168",
+          108,
+          116
+        ],
+        [
+          "0x16a",
+          79,
+          45
+        ],
+        [
+          "0x16b",
+          102,
+          80
+        ],
+        [
+          "0x17b",
+          58,
+          50
+        ],
+        [
+          "0x17c",
+          106,
+          170
+        ],
+        [
+          "0x17d",
+          98,
+          106
+        ],
+        [
+          "0x17f",
+          58,
+          98
+        ],
+        [
+          "0x180",
+          106,
+          122
+        ],
+        [
+          "0x181",
+          58,
+          122
+        ],
+        [
+          "0x183",
+          170,
+          50
+        ],
+        [
+          "0x184",
+          122,
+          170
+        ],
+        [
+          "0x232e",
+          135,
+          36
+        ],
+        [
+          "0x232f",
+          60,
+          244
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 4,
+      "frame": 306,
+      "index": 0,
+      "differences": [
+        [
+          "0x161",
+          106,
+          114
+        ],
+        [
+          "0x162",
+          116,
+          185
+        ],
+        [
+          "0x163",
+          188,
+          86
+        ],
+        [
+          "0x164",
+          147,
+          63
+        ],
+        [
+          "0x165",
+          92,
+          96
+        ],
+        [
+          "0x166",
+          97,
+          145
+        ],
+        [
+          "0x167",
+          37,
+          105
+        ],
+        [
+          "0x168",
+          108,
+          116
+        ],
+        [
+          "0x16a",
+          79,
+          45
+        ],
+        [
+          "0x16b",
+          102,
+          80
+        ],
+        [
+          "0x17b",
+          58,
+          50
+        ],
+        [
+          "0x17c",
+          106,
+          170
+        ],
+        [
+          "0x17d",
+          98,
+          106
+        ],
+        [
+          "0x17f",
+          58,
+          98
+        ],
+        [
+          "0x180",
+          106,
+          122
+        ],
+        [
+          "0x181",
+          58,
+          122
+        ],
+        [
+          "0x183",
+          170,
+          50
+        ],
+        [
+          "0x184",
+          122,
+          170
+        ],
+        [
+          "0x232e",
+          135,
+          36
+        ],
+        [
+          "0x232f",
+          60,
+          244
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 4,
+      "frame": 331,
+      "index": 0,
+      "differences": [
+        [
+          "0xc1",
+          29,
+          30
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 4,
+      "frame": 332,
+      "index": 0,
+      "differences": [
+        [
+          "0xc1",
+          29,
+          30
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 5,
+      "frame": 267,
+      "index": 0,
+      "differences": [
+        [
+          "0xc1",
+          24,
+          25
+        ],
+        [
+          "0xc2",
+          8,
+          9
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 5,
+      "frame": 268,
+      "index": 0,
+      "differences": [
+        [
+          "0xc1",
+          24,
+          25
+        ],
+        [
+          "0xc2",
+          8,
+          9
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 5,
+      "frame": 363,
+      "index": 0,
+      "differences": [
+        [
+          "0xc1",
+          26,
+          27
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 5,
+      "frame": 364,
+      "index": 0,
+      "differences": [
+        [
+          "0xc1",
+          26,
+          27
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 5,
+      "frame": 397,
+      "index": 0,
+      "differences": [
+        [
+          "0xc2",
+          22,
+          23
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 5,
+      "frame": 398,
+      "index": 0,
+      "differences": [
+        [
+          "0xc2",
+          22,
+          23
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 6,
+      "frame": 267,
+      "index": 0,
+      "differences": [
+        [
+          "0xc1",
+          24,
+          25
+        ],
+        [
+          "0xc2",
+          8,
+          9
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 6,
+      "frame": 268,
+      "index": 0,
+      "differences": [
+        [
+          "0xc1",
+          24,
+          25
+        ],
+        [
+          "0xc2",
+          8,
+          9
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 7,
+      "frame": 267,
+      "index": 0,
+      "differences": [
+        [
+          "0xc1",
+          24,
+          25
+        ],
+        [
+          "0xc2",
+          8,
+          9
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 7,
+      "frame": 268,
+      "index": 0,
+      "differences": [
+        [
+          "0xc1",
+          24,
+          25
+        ],
+        [
+          "0xc2",
+          8,
+          9
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 7,
+      "frame": 363,
+      "index": 0,
+      "differences": [
+        [
+          "0xc1",
+          26,
+          27
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 7,
+      "frame": 364,
+      "index": 0,
+      "differences": [
+        [
+          "0xc1",
+          26,
+          27
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 7,
+      "frame": 397,
+      "index": 0,
+      "differences": [
+        [
+          "0xc2",
+          22,
+          23
+        ]
+      ]
+    },
+    {
+      "routine": "ESRoutineScheduler",
+      "scenario": 7,
+      "frame": 398,
+      "index": 0,
+      "differences": [
+        [
+          "0xc2",
+          22,
+          23
+        ]
+      ]
+    }
+  ],
+  "failure_count": 30
+}

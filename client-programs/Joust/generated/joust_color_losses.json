@@ -1,0 +1,618 @@
+{
+  "reference": "assets/atari7800_ntsc_palette.json (ProSystem NTSC RGB reference)",
+  "dac": "3 red bits, 3 green bits, 2 blue bits; 256 values. Nearest means minimum squared RGB distance in this reference.",
+  "video_format": "15 simultaneous palette entries; this is separate from DAC gamut.",
+  "groups": {
+    "static_background": {
+      "original_unique": 6,
+      "nearest_dac_unique": 6,
+      "shipping_unique": 6
+    },
+    "background_plus_animated_lava": {
+      "original_unique": 7,
+      "nearest_dac_unique": 7,
+      "shipping_unique": 7
+    },
+    "platform": {
+      "original_unique": 3,
+      "nearest_dac_unique": 3,
+      "shipping_unique": 3
+    },
+    "lava": {
+      "original_unique": 3,
+      "nearest_dac_unique": 3,
+      "shipping_unique": 3
+    },
+    "player0": {
+      "original_unique": 3,
+      "nearest_dac_unique": 3,
+      "shipping_unique": 3
+    },
+    "player1": {
+      "original_unique": 3,
+      "nearest_dac_unique": 3,
+      "shipping_unique": 3
+    },
+    "bounder": {
+      "original_unique": 3,
+      "nearest_dac_unique": 3,
+      "shipping_unique": 3
+    },
+    "player_rider": {
+      "original_unique": 3,
+      "nearest_dac_unique": 3,
+      "shipping_unique": 3
+    },
+    "enemy_rider": {
+      "original_unique": 3,
+      "nearest_dac_unique": 3,
+      "shipping_unique": 3
+    },
+    "egg": {
+      "original_unique": 3,
+      "nearest_dac_unique": 3,
+      "shipping_unique": 3
+    }
+  },
+  "full_gamut_dac_collisions": {
+    "6C": [
+      "14",
+      "15"
+    ]
+  },
+  "colors": [
+    {
+      "rom_ink": "00",
+      "source_rgb": [
+        0,
+        0,
+        0
+      ],
+      "nearest_rgb332": "00",
+      "nearest_rgb": [
+        0,
+        0,
+        0
+      ],
+      "shipping_rgb332": "00",
+      "shipping_rgb": [
+        0,
+        0,
+        0
+      ],
+      "slot": 0,
+      "extra_palette_compromise": false,
+      "roles": [
+        "lava",
+        "player_rider"
+      ]
+    },
+    {
+      "rom_ink": "09",
+      "source_rgb": [
+        184,
+        184,
+        184
+      ],
+      "nearest_rgb332": "B6",
+      "nearest_rgb": [
+        182,
+        182,
+        170
+      ],
+      "shipping_rgb332": "B6",
+      "shipping_rgb": [
+        182,
+        182,
+        170
+      ],
+      "slot": 5,
+      "extra_palette_compromise": false,
+      "roles": [
+        "enemy_rider"
+      ]
+    },
+    {
+      "rom_ink": "10",
+      "source_rgb": [
+        24,
+        17,
+        0
+      ],
+      "nearest_rgb332": "20",
+      "nearest_rgb": [
+        36,
+        0,
+        0
+      ],
+      "shipping_rgb332": "20",
+      "shipping_rgb": [
+        36,
+        0,
+        0
+      ],
+      "slot": 7,
+      "extra_palette_compromise": false,
+      "roles": [
+        "platform"
+      ]
+    },
+    {
+      "rom_ink": "14",
+      "source_rgb": [
+        106,
+        98,
+        0
+      ],
+      "nearest_rgb332": "6C",
+      "nearest_rgb": [
+        109,
+        109,
+        0
+      ],
+      "shipping_rgb332": "6C",
+      "shipping_rgb": [
+        109,
+        109,
+        0
+      ],
+      "slot": 2,
+      "extra_palette_compromise": false,
+      "roles": [
+        "platform"
+      ]
+    },
+    {
+      "rom_ink": "1A",
+      "source_rgb": [
+        228,
+        221,
+        55
+      ],
+      "nearest_rgb332": "D9",
+      "nearest_rgb": [
+        219,
+        219,
+        85
+      ],
+      "shipping_rgb332": "D9",
+      "shipping_rgb": [
+        219,
+        219,
+        85
+      ],
+      "slot": 9,
+      "extra_palette_compromise": false,
+      "roles": [
+        "platform"
+      ]
+    },
+    {
+      "rom_ink": "29",
+      "source_rgb": [
+        243,
+        175,
+        70
+      ],
+      "nearest_rgb332": "F5",
+      "nearest_rgb": [
+        255,
+        182,
+        85
+      ],
+      "shipping_rgb332": "F5",
+      "shipping_rgb": [
+        255,
+        182,
+        85
+      ],
+      "slot": 10,
+      "extra_palette_compromise": false,
+      "roles": [
+        "lava"
+      ]
+    },
+    {
+      "rom_ink": "32",
+      "source_rgb": [
+        123,
+        9,
+        0
+      ],
+      "nearest_rgb332": "60",
+      "nearest_rgb": [
+        109,
+        0,
+        0
+      ],
+      "shipping_rgb332": "60",
+      "shipping_rgb": [
+        109,
+        0,
+        0
+      ],
+      "slot": 11,
+      "extra_palette_compromise": false,
+      "roles": [
+        "lava"
+      ]
+    },
+    {
+      "rom_ink": "15",
+      "source_rgb": [
+        126,
+        119,
+        0
+      ],
+      "nearest_rgb332": "6C",
+      "nearest_rgb": [
+        109,
+        109,
+        0
+      ],
+      "shipping_rgb332": "6C",
+      "shipping_rgb": [
+        109,
+        109,
+        0
+      ],
+      "slot": 2,
+      "extra_palette_compromise": false,
+      "roles": [
+        "player0"
+      ]
+    },
+    {
+      "rom_ink": "A9",
+      "source_rgb": [
+        98,
+        221,
+        213
+      ],
+      "nearest_rgb332": "7B",
+      "nearest_rgb": [
+        109,
+        219,
+        255
+      ],
+      "shipping_rgb332": "7B",
+      "shipping_rgb": [
+        109,
+        219,
+        255
+      ],
+      "slot": 1,
+      "extra_palette_compromise": false,
+      "roles": [
+        "player0"
+      ]
+    },
+    {
+      "rom_ink": "85",
+      "source_rgb": [
+        65,
+        93,
+        243
+      ],
+      "nearest_rgb332": "4F",
+      "nearest_rgb": [
+        73,
+        109,
+        255
+      ],
+      "shipping_rgb332": "2B",
+      "shipping_rgb": [
+        36,
+        73,
+        255
+      ],
+      "slot": 6,
+      "extra_palette_compromise": true,
+      "roles": [
+        "player0"
+      ]
+    },
+    {
+      "rom_ink": "0D",
+      "source_rgb": [
+        255,
+        255,
+        255
+      ],
+      "nearest_rgb332": "FF",
+      "nearest_rgb": [
+        255,
+        255,
+        255
+      ],
+      "shipping_rgb332": "FF",
+      "shipping_rgb": [
+        255,
+        255,
+        255
+      ],
+      "slot": 12,
+      "extra_palette_compromise": false,
+      "roles": [
+        "player1",
+        "egg"
+      ]
+    },
+    {
+      "rom_ink": "1C",
+      "source_rgb": [
+        255,
+        255,
+        95
+      ],
+      "nearest_rgb332": "FD",
+      "nearest_rgb": [
+        255,
+        255,
+        85
+      ],
+      "shipping_rgb332": "FD",
+      "shipping_rgb": [
+        255,
+        255,
+        85
+      ],
+      "slot": 3,
+      "extra_palette_compromise": false,
+      "roles": [
+        "player1"
+      ]
+    },
+    {
+      "rom_ink": "44",
+      "source_rgb": [
+        168,
+        34,
+        101
+      ],
+      "nearest_rgb332": "A5",
+      "nearest_rgb": [
+        182,
+        36,
+        85
+      ],
+      "shipping_rgb332": "A9",
+      "shipping_rgb": [
+        182,
+        73,
+        85
+      ],
+      "slot": 4,
+      "extra_palette_compromise": true,
+      "roles": [
+        "player1"
+      ]
+    },
+    {
+      "rom_ink": "16",
+      "source_rgb": [
+        146,
+        139,
+        0
+      ],
+      "nearest_rgb332": "90",
+      "nearest_rgb": [
+        146,
+        146,
+        0
+      ],
+      "shipping_rgb332": "6C",
+      "shipping_rgb": [
+        109,
+        109,
+        0
+      ],
+      "slot": 2,
+      "extra_palette_compromise": true,
+      "roles": [
+        "bounder"
+      ]
+    },
+    {
+      "rom_ink": "E3",
+      "source_rgb": [
+        72,
+        86,
+        0
+      ],
+      "nearest_rgb332": "48",
+      "nearest_rgb": [
+        73,
+        73,
+        0
+      ],
+      "shipping_rgb332": "48",
+      "shipping_rgb": [
+        73,
+        73,
+        0
+      ],
+      "slot": 8,
+      "extra_palette_compromise": false,
+      "roles": [
+        "bounder"
+      ]
+    },
+    {
+      "rom_ink": "E8",
+      "source_rgb": [
+        174,
+        188,
+        9
+      ],
+      "nearest_rgb332": "B4",
+      "nearest_rgb": [
+        182,
+        182,
+        0
+      ],
+      "shipping_rgb332": "B4",
+      "shipping_rgb": [
+        182,
+        182,
+        0
+      ],
+      "slot": 14,
+      "extra_palette_compromise": false,
+      "roles": [
+        "bounder"
+      ]
+    },
+    {
+      "rom_ink": "1E",
+      "source_rgb": [
+        255,
+        255,
+        136
+      ],
+      "nearest_rgb332": "FE",
+      "nearest_rgb": [
+        255,
+        255,
+        170
+      ],
+      "shipping_rgb332": "FD",
+      "shipping_rgb": [
+        255,
+        255,
+        85
+      ],
+      "slot": 3,
+      "extra_palette_compromise": true,
+      "roles": [
+        "player_rider"
+      ]
+    },
+    {
+      "rom_ink": "BC",
+      "source_rgb": [
+        161,
+        255,
+        202
+      ],
+      "nearest_rgb332": "9E",
+      "nearest_rgb": [
+        146,
+        255,
+        170
+      ],
+      "shipping_rgb332": "9E",
+      "shipping_rgb": [
+        146,
+        255,
+        170
+      ],
+      "slot": 13,
+      "extra_palette_compromise": false,
+      "roles": [
+        "player_rider"
+      ]
+    },
+    {
+      "rom_ink": "46",
+      "source_rgb": [
+        209,
+        75,
+        141
+      ],
+      "nearest_rgb332": "CA",
+      "nearest_rgb": [
+        219,
+        73,
+        170
+      ],
+      "shipping_rgb332": "A9",
+      "shipping_rgb": [
+        182,
+        73,
+        85
+      ],
+      "slot": 4,
+      "extra_palette_compromise": true,
+      "roles": [
+        "enemy_rider"
+      ]
+    },
+    {
+      "rom_ink": "84",
+      "source_rgb": [
+        45,
+        73,
+        222
+      ],
+      "nearest_rgb332": "2B",
+      "nearest_rgb": [
+        36,
+        73,
+        255
+      ],
+      "shipping_rgb332": "2B",
+      "shipping_rgb": [
+        36,
+        73,
+        255
+      ],
+      "slot": 6,
+      "extra_palette_compromise": false,
+      "roles": [
+        "enemy_rider"
+      ]
+    },
+    {
+      "rom_ink": "39",
+      "source_rgb": [
+        255,
+        152,
+        130
+      ],
+      "nearest_rgb332": "F2",
+      "nearest_rgb": [
+        255,
+        146,
+        170
+      ],
+      "shipping_rgb332": "F5",
+      "shipping_rgb": [
+        255,
+        182,
+        85
+      ],
+      "slot": 10,
+      "extra_palette_compromise": true,
+      "roles": [
+        "egg"
+      ]
+    },
+    {
+      "rom_ink": "33",
+      "source_rgb": [
+        143,
+        30,
+        8
+      ],
+      "nearest_rgb332": "84",
+      "nearest_rgb": [
+        146,
+        36,
+        0
+      ],
+      "shipping_rgb332": "60",
+      "shipping_rgb": [
+        109,
+        0,
+        0
+      ],
+      "slot": 11,
+      "extra_palette_compromise": true,
+      "roles": [
+        "egg"
+      ]
+    }
+  ],
+  "hardware_measured": false
+}

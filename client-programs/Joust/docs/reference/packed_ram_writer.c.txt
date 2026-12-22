@@ -1,0 +1,5 @@
+/* Original packed-RAM writer, retained as noncompiled behavioral reference. */
+void __attribute__((noinline)) JoustWritePackedRam(u16 addr,u8 value){
+ u8 code=JoustPackedLocation(addr);
+ if(code!=255)JoustPackedWriteCode(code,value);else ram[JoustRam_Index(addr)]=value;
+}

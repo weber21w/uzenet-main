@@ -99,7 +99,8 @@ u8 GetHunterBirdSpawnY(u8 rider_y)
 	return (u8)(rider_y - HunterBirdYOffsetAboveRider);
 }
 
-static void EggIsRiderNoShell(u8 x)
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
+void EggIsRiderNoShell(u8 x)
 {
 	u8 y;
 	u8 direction;
@@ -133,7 +134,10 @@ static void EggIsRiderNoShell(u8 x)
 	W8Array(GameObjectEventTimer1, y, 1u);
 	W8Array(GameObjectState, y, State_BirdSeekingRider);
 }
+#endif
 
+void RunGroundedEggObjectProcessing(u8 x);
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
 void RunEggObjectProcessing(u8 x)
 {
 	u8 state = R8Array(GameObjectState, x);
@@ -159,7 +163,14 @@ void RunEggObjectProcessing(u8 x)
 		}
 	}
 
-	state = R8Array(GameObjectState, x);
+	RunGroundedEggObjectProcessing(x);
+}
+#endif
+
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
+void RunGroundedEggObjectProcessing(u8 x)
+{
+	u8 state = R8Array(GameObjectState, x);
 	if(state == EggState_StandingRider){
 		return;
 	}
@@ -213,3 +224,4 @@ void RunEggObjectProcessing(u8 x)
 	W8Array(GameObjectCountdownHi, x, GetEggHatchStartCountdownHi());
 	ScheduleSFX(SFX_EggWigglingHatching);
 }
+#endif

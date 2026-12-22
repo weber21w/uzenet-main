@@ -1,0 +1,8 @@
+/* Build-132 original HUD writer. Noncompiled reference. */
+static void AddCharToScoreHudString(u8 value)
+{
+	u8 offset = R8(Temp5E);
+	W8(HudDisplayStringBuffer + offset, value);
+	W8(Temp5E, (u8)(offset + 1u));
+}
+

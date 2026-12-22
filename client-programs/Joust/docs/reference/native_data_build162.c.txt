@@ -1,0 +1,23 @@
+/* Build 162 behavioral reference; not compiled in the native build. */
+
+/* src/view_tilesprites.c */
+void JoustView_VisitBackgroundPatches(void (*sink)(void *,u8,u8,u8),void *context)
+{
+ static const u8 *const tables[3] JOUST_FLASH={JoustRomBridgePatterns,JoustRomSpawnPositions,JoustRomSpawnCells};
+ JoustView_BackgroundPatches(sink,context,tables);
+}
+
+const u8 *const JoustView_StaticTables[3] JOUST_FLASH __attribute__((used,externally_visible))={&JoustRomPlatforms[0][0],JoustRomPlatformCells,JoustRomBottomCells};
+
+/* src/ram.c */
+u8 ram[JOUST7800_RAM_SIZE];
+
+/* joust_frontend.c */
+u8 *JoustLocalScores_Workspace(void){
+#ifdef __AVR__
+ extern u8 *JoustBorrowWorkspace(void);
+ return JoustBorrowWorkspace();
+#else
+ static u8 buffer[33] __attribute__((aligned(2)));return buffer;
+#endif
+}

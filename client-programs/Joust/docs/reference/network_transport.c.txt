@@ -1,0 +1,12 @@
+/* Behavioral reference only; not part of the ROM build. */
+static __attribute__((noinline)) bool JoustNet_SendRequest(u8 phase,u8 op,u8 n,u8 *body){
+ body[2]=op;
+ if(!um_request(&net.serial,body,n))return false;
+ joust_network_phase=phase;net.serial.started=now();return true;
+}
+__attribute__((noinline,used,externally_visible)) bool JoustNet_Request(u8 phase,u8 op,u8 n){return JoustNet_SendRequest(phase,op,n,net.request);}
+__attribute__((noinline,used,externally_visible)) void JoustNet_Fail(void){
+ um_flow(&net.serial,0);
+ if(net.score_flags&SC_ONLY){UCSR0B=0;release();joust_network_phase=JNET_OFF;net.score_flags|=SC_UNAVAILABLE;if(joust_frontend_mode==JONLINE)SC_META[6]=USCORE_ERROR;}
+ else joust_network_phase=JNET_ERROR;
+}

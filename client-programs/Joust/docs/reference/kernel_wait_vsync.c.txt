@@ -1,0 +1,9 @@
+/* Build 137 behavioral C, retained as noncompiled reference. */
+void WaitVsync(int count){
+	int i;
+	//ClearVsyncFlag();
+	for(i=0;i<count;i++){
+		while(!GetVsyncFlag());
+		ClearVsyncFlag();		
+	}
+}

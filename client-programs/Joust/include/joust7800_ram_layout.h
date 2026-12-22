@@ -1,6 +1,13 @@
 #ifndef JOUST7800_RAM_LAYOUT_H
 #define JOUST7800_RAM_LAYOUT_H
 
+#if JOUST_PACKED_BIRD_FLAGS
+#if JOUST_TRIM_TITLE_RAM
+#include "joust7800_native_ram_layout.h"
+#else
+#include "joust7800_packed_ram_layout.h"
+#endif
+#else
 /* Original addresses stay visible to translated code. Each live interval is
  * packed once, preserving aliases and contiguous RP() spans. MARIA dynamic
  * display lists/render queues and HSC cartridge RAM are intentionally absent.
@@ -41,4 +48,5 @@
 
 #define JOUST_COMPACT_RAM_BYTES 1213u
 
+#endif /* unpacked layout */
 #endif

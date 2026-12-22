@@ -1,0 +1,22 @@
+{
+  "cases": 5184,
+  "voices": 2,
+  "synth_fallback": true,
+  "synth_phase_noise_output_checked": true,
+  "lut_bytes": 256,
+  "signed_symmetry_checked": true,
+  "sample_rate_per_voice": 15180,
+  "normal_cycles": 242,
+  "equalization_rise_cycles": 62,
+  "hsync_rise_cycles": 129,
+  "uart_paths": [
+    "rx",
+    "tx",
+    "idle"
+  ],
+  "spi_minimum_byte_cycles": 16,
+  "predictor_and_output_checked": true,
+  "cursor_carry_and_terminal_checked": true,
+  "full_kernel_tested": false,
+  "hardware_tested": false
+}

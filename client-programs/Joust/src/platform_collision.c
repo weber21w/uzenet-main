@@ -126,6 +126,7 @@ bool LavaBridgeEdgeXInBounds(u8 point_x, u8 object_x, u8 bridge_burning_width)
 	return right > object_x && point_x > bridge_burning_width;
 }
 
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
 u8 CheckPlatformCollisionWithPoint(u8 x, u8 point)
 {
 	u8 temp60;
@@ -285,7 +286,9 @@ u8 CheckPlatformCollisionWithPoint(u8 x, u8 point)
 	W8(Temp66, (u8)(R8(Temp5F) - temp60));
 	return R8(Temp64);
 }
+#endif
 
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
 u8 SelectEggCollisionPointAndCheck(u8 x)
 {
 	return CheckPlatformCollisionWithPoint(x, GetEggPlatformCollisionPoint());
@@ -370,3 +373,4 @@ void CheckIfBirdNearPlatformEdge(u8 x)
 {
 	PerformPlatformEdgeCheck(x, GetBirdPlatformCollisionPoint(R8Array(GameObjectSkidDirection, x)));
 }
+#endif

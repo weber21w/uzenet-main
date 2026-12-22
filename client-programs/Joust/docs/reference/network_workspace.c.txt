@@ -1,0 +1,3 @@
+/* Build-127 forwarding bodies. Production aliases share the assembly borrower. */
+u8 *JoustNet_Workspace(void){return JoustBorrowWorkspace();}
+u8 *JoustScores_Data(void){return JoustNet_Workspace();}

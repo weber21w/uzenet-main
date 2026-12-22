@@ -1,0 +1,11 @@
+/* Build 119 join entry; caller gates WAIT phase and UM_JOINING status. */
+u8 JoustNet_JoinEntry(u8 n,u8 *v,u16 time){
+ if(n==4 && (v[3]==1 || v[3]==2)){
+  joust_network_phase=v[3]==1?JNET_UPLOAD:JNET_DOWNLOAD;net.cursor=0;net.serial.started=time;
+  if(v[3]==1 && !JoustFrontend_JoinPlayer2()){JoustNet_Fail();return 2;}
+  /* The presenter must not inspect a partially overwritten guest state. */
+  joust_frontend_mode=JLOBBY;
+  return 1;
+ }
+ return 0;
+}

@@ -70,5 +70,8 @@ u8 JoustUzebox_MapSpriteTile(u8 sprite_id, u8 view_tile);
 u8 JoustUzebox_MapSpriteTileBank(u8 sprite_id, u8 view_tile);
 u8 JoustUzebox_ValidateAssetManifest(void);
 bool JoustUzebox_LoadSpriteAsset(u8 sprite_id, JoustUzeboxSpriteAsset *out);
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO
+uint32_t JoustUzebox_SpriteDescriptor(u8 sprite_id);
+#endif
 
 #endif

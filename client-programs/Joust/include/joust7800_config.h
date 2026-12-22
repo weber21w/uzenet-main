@@ -12,6 +12,17 @@
 #ifndef JOUST_COMPACT_RAM
 #define JOUST_COMPACT_RAM JOUST_NATIVE_VIDEO
 #endif
+#ifndef JOUST_PACKED_BIRD_FLAGS
+#define JOUST_PACKED_BIRD_FLAGS 0
+#endif
+/* Portable reference frontend still owns legacy title-border RAM. */
+#ifndef JOUST_TRIM_TITLE_RAM
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO
+#define JOUST_TRIM_TITLE_RAM 1
+#else
+#define JOUST_TRIM_TITLE_RAM 0
+#endif
+#endif
 #if JOUST_COMPACT_RAM && JOUST_USE_7800_HSC
 #error Compact gameplay RAM does not include the Atari high-score cartridge.
 #endif

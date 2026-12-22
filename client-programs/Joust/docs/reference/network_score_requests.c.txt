@@ -1,0 +1,20 @@
+/* Build-130 sequential score request scheduling, extracted from Pump. */
+void JoustNet_ScoreRequests(u16 time){
+ if(joust_network_phase==JNET_SCORE_QUEUE && idle()){
+  u8 seat=net.score_flags&1;u32 value=score_value(seat);
+  net.request[3]=USCORE_SUBMIT24|16u|(R8(Difficulty)&3u)|(R8(PlayerCount)?4u:0);
+  net.request[4]=value;net.request[5]=value>>8;net.request[6]=value>>16;
+  JoustNet_Request(JNET_SCORE_SEND,UM_SCORES,4);
+ }
+ if(joust_network_phase==JNET_SCORE_IDLE && idle()){
+  if(net.score_flags&SC_PENDING){memcpy(net.request+3,score_pending(),4);if(JoustNet_Request(JNET_SCORE_SEND,UM_SCORES,4))net.score_flags&=(u8)~SC_PENDING;}
+  else if((net.score_flags&SC_QUERY) && joust_frontend_mode==JONLINE){
+   u8 *body=SC_REQ;body[3]=USCORE_TOP;body[4]=SC_META[7];body[5]=8;
+   send_request(JNET_SCORE_FETCH,UM_SCORES,3,body);
+  }
+ }
+ if(joust_network_phase==JNET_SCORE_ROW_NEXT && idle() && (u16)(time-net.serial.started)>=100u){
+  u8 *body=SC_REQ;body[3]=USCORE_READ;memcpy(body+4,SC_META,4);body[8]=SC_META[5];
+  send_request(JNET_SCORE_ROW,UM_SCORES,6,body);
+ }
+}

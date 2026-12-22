@@ -24,6 +24,7 @@ typedef enum JoustViewTileId {
 #define JOUST_VIEW_TILE_SHAKE_BASE 21u
 #define JOUST_VIEW_SPRITE_FLAME_BASE 0xB0u
 #define JOUST_VIEW_TILE_GLYPH_COUNT 0x40u
+void JoustView_VisitShakeSpans(void (*sink)(void *,u8,u8,u8,s8),void *context);
 
 #define JOUST_VIEW_SCORE_POPUP_VARIANT_COUNT 6u
 

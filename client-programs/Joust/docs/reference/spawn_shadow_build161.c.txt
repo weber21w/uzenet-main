@@ -1,0 +1,19 @@
+/* Build 161 behavioral reference; not compiled. */
+
+static void StoreSpawnPlatformGfxBytes(u8 platform, u8 platform_palette_width, u8 rider_byte)
+{
+	u16 addr = (u16)(((u16)JOUST_READ_BYTE(SpawnPlatformDLObjectHiLUT, platform & 0x03u) << 8u) | JOUST_READ_BYTE(SpawnPlatformDLObjectLoLUT, platform & 0x03u));
+	W8(Temp5E, (u8)addr);
+	W8(Temp5F, (u8)(addr >> 8u));
+	W8(addr + 1u, platform_palette_width);
+	W8(addr, rider_byte);
+}
+
+void UpdatePlatformDLWithSpawnedBirdGfx(u8 x)
+{
+	u8 platform = R8Array(GameObjectSpawnPlatformIndex, x) & 0x03u;
+	StoreSpawnPlatformGfxBytes(platform, R8(Temp60PaletteAndWidth), R8(Temp61));
+	W8Array(RiderObjectPaletteAndWidth, x, R8(Temp62));
+	W8Array(BirdObjectPaletteAndWidth, x, R8(Temp63));
+	W8(RenderListDirty, 1u);
+}

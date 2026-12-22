@@ -1,0 +1,45 @@
+Joust Mode 13 global palette
+15 logical colours; sprite source nibble 0xF is transparent.
+
+ROM inks assigned jointly with perceptual hue/lightness and contrast constraints.
+Tuned DAC colours: assets/joust_mode13_palette.json (offline; no runtime cost).
+
+ 0: black      RGB332=0x00 RGB888=  0,  0,  0
+ 1: player_cyan RGB332=0x7B RGB888=109,219,255
+ 2: olive      RGB332=0x6C RGB888=109,109,  0
+ 3: player_yellow RGB332=0xFD RGB888=255,255, 85
+ 4: rider_magenta RGB332=0xA9 RGB888=182, 73, 85
+ 5: gray       RGB332=0xB6 RGB888=182,182,170
+ 6: rider_blue RGB332=0x2B RGB888= 36, 73,255
+ 7: platform_shadow RGB332=0x20 RGB888= 36,  0,  0
+ 8: dark_olive RGB332=0x48 RGB888= 73, 73,  0
+ 9: platform_gold RGB332=0xD9 RGB888=219,219, 85
+10: lava_orange RGB332=0xF5 RGB888=255,182, 85
+11: lava_red   RGB332=0x60 RGB888=109,  0,  0
+12: white      RGB332=0xFF RGB888=255,255,255
+13: player_green RGB332=0x9E RGB888=146,255,170
+14: light_olive RGB332=0xB4 RGB888=182,182,  0
+
+Semantic ramps
+bounder     : 2, 8, 14
+bridge      : 9, 7, 2
+dissolve    : 9, 7, 2
+effect      : 3, 13, 0
+egg         : 10, 12, 11
+enemy_rider : 4, 5, 6
+enemy_spawn : 10, 12, 11
+hud         : 12, 12, 12
+hud_player0 : 3, 3, 3
+hud_player1 : 13, 13, 13
+hunter      : 2, 8, 14
+lava        : 0, 10, 11
+platform    : 9, 7, 2
+player0     : 2, 1, 6
+player0_spawn: 2, 1, 6
+player1     : 12, 3, 4
+player1_spawn: 12, 3, 4
+player_rider: 3, 13, 0
+pterry      : 10, 12, 11
+pterry_alt  : 9, 7, 2
+shadowlord  : 2, 8, 14
+troll       : 9, 7, 2

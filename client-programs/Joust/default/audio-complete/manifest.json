@@ -1,0 +1,2924 @@
+{
+  "format_version": 3,
+  "codec": "megabomber-adpcm4-fast16",
+  "sample_rate": 15180,
+  "capacity": 131072,
+  "bytes": 123804,
+  "spare_bytes": 7268,
+  "sha256": "edad5010df75b4a4154c1646a4719c5ae785e690df1121f7a0ed0de1ea9113aa",
+  "samples": [
+    {
+      "index": 0,
+      "name": "arcade-ptero-intro",
+      "source": "original arcade sound ROM via MAME 6800 core",
+      "sound_rom_sha256": "16e6fe7d3f0bd84b2a23d97387ae1cca15bd8cb9ce0471a668cdbcca4619ce4f",
+      "source_sha256": "6e464e728c8ca885c6d48a511ace1b8ddf750199d0cbafcd0b7e8d675c76fa00",
+      "command_events": [
+        {
+          "seconds": 0,
+          "command": 36
+        },
+        {
+          "seconds": 0.5,
+          "command": 37
+        }
+      ],
+      "loop_verified": false,
+      "rms_error": 6.93230552673889,
+      "offset": 336,
+      "bytes": 7624,
+      "samples": 15248,
+      "duration_seconds": 1.004479578392622,
+      "crc32": "12b07ace",
+      "optimization": {
+        "index": 0,
+        "name": "arcade-ptero-intro",
+        "reference_pcm_sha256": "d2c8cd07cf00e96f2826496e8cbed2904691b8a6938ca6e69ee8b978d21c06cb",
+        "baseline": {
+          "name": "existing",
+          "loss": 0.03737817456234639,
+          "grade": 96.39686129138819,
+          "spectral_nmse": 0.02661752347492414,
+          "log_spectral_rmse_db": 6.039282057926262,
+          "waveform_nmse": 0.0751752776730015
+        },
+        "selected": {
+          "name": "butterworth-4-5000Hz",
+          "loss": 0.028365469921598878,
+          "grade": 97.2416936632692,
+          "spectral_nmse": 0.01838204708872823,
+          "log_spectral_rmse_db": 5.9014348708915,
+          "waveform_nmse": 0.05108062309394223
+        },
+        "candidates": [
+          {
+            "name": "existing",
+            "loss": 0.03737817456234639,
+            "grade": 96.39686129138819,
+            "spectral_nmse": 0.02661752347492414,
+            "log_spectral_rmse_db": 6.039282057926262,
+            "waveform_nmse": 0.0751752776730015
+          },
+          {
+            "name": "unfiltered",
+            "loss": 0.03737817456234639,
+            "grade": 96.39686129138819,
+            "spectral_nmse": 0.02661752347492414,
+            "log_spectral_rmse_db": 6.039282057926262,
+            "waveform_nmse": 0.0751752776730015
+          },
+          {
+            "name": "butterworth-2-2000Hz",
+            "loss": 0.16276186181213148,
+            "grade": 86.00213275326456,
+            "spectral_nmse": 0.16058410666998896,
+            "log_spectral_rmse_db": 12.160263775168529,
+            "waveform_nmse": 0.1689055871015207
+          },
+          {
+            "name": "butterworth-4-2000Hz",
+            "loss": 0.19157975245325096,
+            "grade": 83.92220478244765,
+            "spectral_nmse": 0.18697995678709006,
+            "log_spectral_rmse_db": 13.342346039496364,
+            "waveform_nmse": 0.19961519321097154
+          },
+          {
+            "name": "butterworth-2-3000Hz",
+            "loss": 0.05686458375214704,
+            "grade": 94.61950143600585,
+            "spectral_nmse": 0.049711156230826156,
+            "log_spectral_rmse_db": 7.955069323761247,
+            "waveform_nmse": 0.06306162241351415
+          },
+          {
+            "name": "butterworth-4-3000Hz",
+            "loss": 0.057018594449781274,
+            "grade": 94.60571509818504,
+            "spectral_nmse": 0.046468255805402425,
+            "log_spectral_rmse_db": 8.543851202811126,
+            "waveform_nmse": 0.059070581673641154
+          },
+          {
+            "name": "butterworth-2-4000Hz",
+            "loss": 0.03249647747890969,
+            "grade": 96.8526306687014,
+            "spectral_nmse": 0.02334112675507205,
+            "log_spectral_rmse_db": 6.365129145836215,
+            "waveform_nmse": 0.04825114090730668
+          },
+          {
+            "name": "butterworth-4-4000Hz",
+            "loss": 0.03090217664174569,
+            "grade": 97.00241425986584,
+            "spectral_nmse": 0.021333981972072008,
+            "log_spectral_rmse_db": 6.519602646817064,
+            "waveform_nmse": 0.041965215144860915
+          },
+          {
+            "name": "butterworth-2-5000Hz",
+            "loss": 0.031344820971103186,
+            "grade": 96.96078165772053,
+            "spectral_nmse": 0.021197045586583547,
+            "log_spectral_rmse_db": 6.047118828301021,
+            "waveform_nmse": 0.056459427602515405
+          },
+          {
+            "name": "butterworth-4-5000Hz",
+            "loss": 0.028365469921598878,
+            "grade": 97.2416936632692,
+            "spectral_nmse": 0.01838204708872823,
+            "log_spectral_rmse_db": 5.9014348708915,
+            "waveform_nmse": 0.05108062309394223
+          },
+          {
+            "name": "butterworth-2-6000Hz",
+            "loss": 0.03237700589732111,
+            "grade": 96.86383891617388,
+            "spectral_nmse": 0.022484019496971173,
+            "log_spectral_rmse_db": 5.886107387604836,
+            "waveform_nmse": 0.06175088692311483
+          },
+          {
+            "name": "butterworth-4-6000Hz",
+            "loss": 0.03125969618260872,
+            "grade": 96.96878523437674,
+            "spectral_nmse": 0.02138978754382168,
+            "log_spectral_rmse_db": 5.844454605677932,
+            "waveform_nmse": 0.05958391763871591
+          },
+          {
+            "name": "butterworth-2-6500Hz",
+            "loss": 0.03389715749907497,
+            "grade": 96.72141883230728,
+            "spectral_nmse": 0.024149548989938926,
+            "log_spectral_rmse_db": 5.9263535239779985,
+            "waveform_nmse": 0.0643427316430285
+          },
+          {
+            "name": "butterworth-4-6500Hz",
+            "loss": 0.033936788303410785,
+            "grade": 96.71771149964616,
+            "spectral_nmse": 0.02407670252631813,
+            "log_spectral_rmse_db": 5.915065755905089,
+            "waveform_nmse": 0.06514584729398264
+          }
+        ]
+      }
+    },
+    {
+      "index": 1,
+      "name": "enemy-respawn",
+      "offset": 7960,
+      "bytes": 11773,
+      "samples": 23546,
+      "duration_seconds": 1.5511198945981555,
+      "crc32": "70481810",
+      "source_sha256": "97e23e5d224204242ecd867d85a2a1cd4800ca2a7cdedee050a554d17886af7f",
+      "source_crop_seconds": null,
+      "loop_verified": false,
+      "rms_error": 2.3571927727221884,
+      "optimization": {
+        "index": 1,
+        "name": "enemy-respawn",
+        "reference_pcm_sha256": "486d8e883d5aac745dea101786eb6f2cac225addcd179f86d847d1ce363d7803",
+        "baseline": {
+          "name": "existing",
+          "loss": 0.009428499530375526,
+          "grade": 99.06595667402277,
+          "spectral_nmse": 0.00418522156842458,
+          "log_spectral_rmse_db": 4.208475442449357,
+          "waveform_nmse": 0.013317137355287943
+        },
+        "selected": {
+          "name": "butterworth-4-5000Hz",
+          "loss": 0.009413319249619734,
+          "grade": 99.06744649886159,
+          "spectral_nmse": 0.0036011181981255354,
+          "log_spectral_rmse_db": 4.492549079952095,
+          "waveform_nmse": 0.010975068064632354
+        },
+        "candidates": [
+          {
+            "name": "existing",
+            "loss": 0.009428499530375526,
+            "grade": 99.06595667402277,
+            "spectral_nmse": 0.00418522156842458,
+            "log_spectral_rmse_db": 4.208475442449357,
+            "waveform_nmse": 0.013317137355287943
+          },
+          {
+            "name": "unfiltered",
+            "loss": 0.009428499530375526,
+            "grade": 99.06595667402277,
+            "spectral_nmse": 0.00418522156842458,
+            "log_spectral_rmse_db": 4.208475442449357,
+            "waveform_nmse": 0.013317137355287943
+          },
+          {
+            "name": "butterworth-2-2000Hz",
+            "loss": 0.0299790999460622,
+            "grade": 97.08934871128625,
+            "spectral_nmse": 0.015118838210484256,
+            "log_spectral_rmse_db": 8.097954695828298,
+            "waveform_nmse": 0.01794666484350063
+          },
+          {
+            "name": "butterworth-4-2000Hz",
+            "loss": 0.03313873797403323,
+            "grade": 96.79242131226076,
+            "spectral_nmse": 0.015851323714825293,
+            "log_spectral_rmse_db": 8.63355331230716,
+            "waveform_nmse": 0.01948584201119821
+          },
+          {
+            "name": "butterworth-2-3000Hz",
+            "loss": 0.017243841865330782,
+            "grade": 98.30484676774151,
+            "spectral_nmse": 0.007188675190882691,
+            "log_spectral_rmse_db": 6.4010662450195595,
+            "waveform_nmse": 0.010327117092139652
+          },
+          {
+            "name": "butterworth-4-3000Hz",
+            "loss": 0.018913298770792793,
+            "grade": 98.14377741525118,
+            "spectral_nmse": 0.007544857544709791,
+            "log_spectral_rmse_db": 6.782165069001628,
+            "waveform_nmse": 0.010728185657583413
+          },
+          {
+            "name": "butterworth-2-4000Hz",
+            "loss": 0.01110599200556975,
+            "grade": 98.9015996252242,
+            "spectral_nmse": 0.004340066723653738,
+            "log_spectral_rmse_db": 5.033579814372905,
+            "waveform_nmse": 0.009759446943141967
+          },
+          {
+            "name": "butterworth-4-4000Hz",
+            "loss": 0.011321476212819925,
+            "grade": 98.88052647164021,
+            "spectral_nmse": 0.004265224303727859,
+            "log_spectral_rmse_db": 5.157262784470175,
+            "waveform_nmse": 0.009161241559293511
+          },
+          {
+            "name": "butterworth-2-5000Hz",
+            "loss": 0.00988037487035853,
+            "grade": 99.02162918339444,
+            "spectral_nmse": 0.0038307292510635625,
+            "log_spectral_rmse_db": 4.568672695868728,
+            "waveform_nmse": 0.011892970646327739
+          },
+          {
+            "name": "butterworth-4-5000Hz",
+            "loss": 0.009413319249619734,
+            "grade": 99.06744649886159,
+            "spectral_nmse": 0.0036011181981255354,
+            "log_spectral_rmse_db": 4.492549079952095,
+            "waveform_nmse": 0.010975068064632354
+          },
+          {
+            "name": "butterworth-2-6000Hz",
+            "loss": 0.010746835774542088,
+            "grade": 98.93674307015695,
+            "spectral_nmse": 0.00443106176770323,
+            "log_spectral_rmse_db": 4.606285622750872,
+            "waveform_nmse": 0.014628978021761389
+          },
+          {
+            "name": "butterworth-4-6000Hz",
+            "loss": 0.010867002479195545,
+            "grade": 98.9249819756166,
+            "spectral_nmse": 0.004593477092385178,
+            "log_spectral_rmse_db": 4.579371117230445,
+            "waveform_nmse": 0.015238256622643638
+          },
+          {
+            "name": "butterworth-2-6500Hz",
+            "loss": 0.010351830630727362,
+            "grade": 98.97542318260906,
+            "spectral_nmse": 0.004474965355881266,
+            "log_spectral_rmse_db": 4.486283751488474,
+            "waveform_nmse": 0.013840598524158278
+          },
+          {
+            "name": "butterworth-4-6500Hz",
+            "loss": 0.010399081972187566,
+            "grade": 98.97079459416277,
+            "spectral_nmse": 0.00455245889605138,
+            "log_spectral_rmse_db": 4.4711324443942,
+            "waveform_nmse": 0.014096960276092212
+          }
+        ]
+      }
+    },
+    {
+      "index": 2,
+      "name": "flap",
+      "offset": 19733,
+      "bytes": 1446,
+      "samples": 2892,
+      "duration_seconds": 0.19051383399209487,
+      "crc32": "51fafb5f",
+      "source_sha256": "2e61d64a58271dbd8d183fddb04a8ae778ede063294ab935790eb26793bc9000",
+      "source_crop_seconds": null,
+      "loop_verified": false,
+      "rms_error": 2.7802778053578425,
+      "optimization": {
+        "index": 2,
+        "name": "flap",
+        "reference_pcm_sha256": "46549220eb0948433d3f1ac47201c5af0e0eddb80b05f20cb4ac0d6b0bfd348b",
+        "baseline": {
+          "name": "existing",
+          "loss": 0.009568542878584023,
+          "grade": 99.05221463702689,
+          "spectral_nmse": 0.003716712540355968,
+          "log_spectral_rmse_db": 3.724570586118428,
+          "waveform_nmse": 0.023233757823620405
+        },
+        "selected": {
+          "name": "butterworth-4-5000Hz",
+          "loss": 0.00605320440013658,
+          "grade": 99.39832164207002,
+          "spectral_nmse": 0.0022277205171753853,
+          "log_spectral_rmse_db": 3.2570700375712387,
+          "waveform_nmse": 0.011798433877312121
+        },
+        "candidates": [
+          {
+            "name": "existing",
+            "loss": 0.009568542878584023,
+            "grade": 99.05221463702689,
+            "spectral_nmse": 0.003716712540355968,
+            "log_spectral_rmse_db": 3.724570586118428,
+            "waveform_nmse": 0.023233757823620405
+          },
+          {
+            "name": "unfiltered",
+            "loss": 0.009568542878584023,
+            "grade": 99.05221463702689,
+            "spectral_nmse": 0.003716712540355968,
+            "log_spectral_rmse_db": 3.724570586118428,
+            "waveform_nmse": 0.023233757823620405
+          },
+          {
+            "name": "butterworth-2-2000Hz",
+            "loss": 0.02084469870243511,
+            "grade": 97.95809306460325,
+            "spectral_nmse": 0.008815875434108996,
+            "log_spectral_rmse_db": 6.929919213766797,
+            "waveform_nmse": 0.014768229781030989
+          },
+          {
+            "name": "butterworth-4-2000Hz",
+            "loss": 0.02395816064280731,
+            "grade": 97.66024027507461,
+            "spectral_nmse": 0.009926983952228213,
+            "log_spectral_rmse_db": 7.460107755751282,
+            "waveform_nmse": 0.016951639351616553
+          },
+          {
+            "name": "butterworth-2-3000Hz",
+            "loss": 0.010100544190653546,
+            "grade": 99.0000456638951,
+            "spectral_nmse": 0.0037629833204228624,
+            "log_spectral_rmse_db": 4.841776087901787,
+            "waveform_nmse": 0.008872443386781215
+          },
+          {
+            "name": "butterworth-4-3000Hz",
+            "loss": 0.01116223475678421,
+            "grade": 98.89609853165956,
+            "spectral_nmse": 0.004012772391409806,
+            "log_spectral_rmse_db": 5.189381626552149,
+            "waveform_nmse": 0.008494027949964717
+          },
+          {
+            "name": "butterworth-2-4000Hz",
+            "loss": 0.008118378351129128,
+            "grade": 99.19469989581903,
+            "spectral_nmse": 0.002994165064786751,
+            "log_spectral_rmse_db": 3.891037173371646,
+            "waveform_nmse": 0.014108509702899022
+          },
+          {
+            "name": "butterworth-4-4000Hz",
+            "loss": 0.0072983301062649756,
+            "grade": 99.27545495826494,
+            "spectral_nmse": 0.002548859443645096,
+            "log_spectral_rmse_db": 3.899064640777063,
+            "waveform_nmse": 0.010306938724671366
+          },
+          {
+            "name": "butterworth-2-5000Hz",
+            "loss": 0.006859246721057508,
+            "grade": 99.31874820205552,
+            "spectral_nmse": 0.0024484722308663015,
+            "log_spectral_rmse_db": 3.4003336107908932,
+            "waveform_nmse": 0.014522813911965898
+          },
+          {
+            "name": "butterworth-4-5000Hz",
+            "loss": 0.00605320440013658,
+            "grade": 99.39832164207002,
+            "spectral_nmse": 0.0022277205171753853,
+            "log_spectral_rmse_db": 3.2570700375712387,
+            "waveform_nmse": 0.011798433877312121
+          },
+          {
+            "name": "butterworth-2-6000Hz",
+            "loss": 0.00821437890569682,
+            "grade": 99.18525473574256,
+            "spectral_nmse": 0.0033561267013010507,
+            "log_spectral_rmse_db": 3.5050175473442367,
+            "waveform_nmse": 0.018587745145383833
+          },
+          {
+            "name": "butterworth-4-6000Hz",
+            "loss": 0.008478293715730924,
+            "grade": 99.15929834399384,
+            "spectral_nmse": 0.003485333603229259,
+            "log_spectral_rmse_db": 3.577466272138661,
+            "waveform_nmse": 0.018880133084011923
+          },
+          {
+            "name": "butterworth-2-6500Hz",
+            "loss": 0.009081045978602443,
+            "grade": 99.10006772847511,
+            "spectral_nmse": 0.0037439533539362817,
+            "log_spectral_rmse_db": 3.6461031305258915,
+            "waveform_nmse": 0.02094584859265874
+          },
+          {
+            "name": "butterworth-4-6500Hz",
+            "loss": 0.008175296200769674,
+            "grade": 99.18909972982102,
+            "spectral_nmse": 0.0034118353035508544,
+            "log_spectral_rmse_db": 3.5139142899768308,
+            "waveform_nmse": 0.017988719314440006
+          }
+        ]
+      }
+    },
+    {
+      "index": 3,
+      "name": "arcade-player-fade",
+      "source": "original arcade sound ROM via MAME 6800 core",
+      "sound_rom_sha256": "16e6fe7d3f0bd84b2a23d97387ae1cca15bd8cb9ce0471a668cdbcca4619ce4f",
+      "source_sha256": "56b2aaa673d1ca841f5b03bd4567806041d752361fc9f2f9921f506e6902f142",
+      "command_events": [
+        {
+          "seconds": 0,
+          "command": 20
+        },
+        {
+          "seconds": 2.8,
+          "command": 0
+        }
+      ],
+      "loop_verified": false,
+      "rms_error": 2.2009359943090723,
+      "offset": 21179,
+      "bytes": 22004,
+      "samples": 44008,
+      "duration_seconds": 2.8990777338603424,
+      "crc32": "74412ffd",
+      "optimization": {
+        "index": 3,
+        "name": "arcade-player-fade",
+        "reference_pcm_sha256": "76ec3d83d8f5424092770a4d9d7cd91f43c03f58c687f3be00187212b05a187f",
+        "baseline": {
+          "name": "existing",
+          "loss": 0.008492514254009065,
+          "grade": 99.1579001198347,
+          "spectral_nmse": 0.0036643621948530946,
+          "log_spectral_rmse_db": 4.006296303225978,
+          "waveform_nmse": 0.012236331304273719
+        },
+        "selected": {
+          "name": "butterworth-4-5000Hz",
+          "loss": 0.006015169966533882,
+          "grade": 99.40207959620192,
+          "spectral_nmse": 0.002255266494456624,
+          "log_spectral_rmse_db": 3.560672129437594,
+          "waveform_nmse": 0.007601574515077811
+        },
+        "candidates": [
+          {
+            "name": "existing",
+            "loss": 0.008492514254009065,
+            "grade": 99.1579001198347,
+            "spectral_nmse": 0.0036643621948530946,
+            "log_spectral_rmse_db": 4.006296303225978,
+            "waveform_nmse": 0.012236331304273719
+          },
+          {
+            "name": "unfiltered",
+            "loss": 0.008492514254009065,
+            "grade": 99.1579001198347,
+            "spectral_nmse": 0.0036643621948530946,
+            "log_spectral_rmse_db": 4.006296303225978,
+            "waveform_nmse": 0.012236331304273719
+          },
+          {
+            "name": "butterworth-2-2000Hz",
+            "loss": 0.026419811496587748,
+            "grade": 97.42602284166107,
+            "spectral_nmse": 0.011767850837574118,
+            "log_spectral_rmse_db": 7.884946701856818,
+            "waveform_nmse": 0.013926627939690895
+          },
+          {
+            "name": "butterworth-4-2000Hz",
+            "loss": 0.029819459775682178,
+            "grade": 97.10439927187066,
+            "spectral_nmse": 0.012651303202970466,
+            "log_spectral_rmse_db": 8.466764910826878,
+            "waveform_nmse": 0.015439133738574728
+          },
+          {
+            "name": "butterworth-2-3000Hz",
+            "loss": 0.011535149418728565,
+            "grade": 98.85963928931614,
+            "spectral_nmse": 0.003969205290324144,
+            "log_spectral_rmse_db": 5.4479155623068625,
+            "waveform_nmse": 0.006061612048698857
+          },
+          {
+            "name": "butterworth-4-3000Hz",
+            "loss": 0.012917626623975782,
+            "grade": 98.72471104417149,
+            "spectral_nmse": 0.003998023461345751,
+            "log_spectral_rmse_db": 5.8805427795890255,
+            "waveform_nmse": 0.006086929235609943
+          },
+          {
+            "name": "butterworth-2-4000Hz",
+            "loss": 0.006866873612910941,
+            "grade": 99.31799587483987,
+            "spectral_nmse": 0.002318872378396438,
+            "log_spectral_rmse_db": 4.038185975424697,
+            "waveform_nmse": 0.0063056198093080955
+          },
+          {
+            "name": "butterworth-4-4000Hz",
+            "loss": 0.0069448496504460324,
+            "grade": 99.3103048639797,
+            "spectral_nmse": 0.0021754876661354183,
+            "log_spectral_rmse_db": 4.16300096004595,
+            "waveform_nmse": 0.005503385906314284
+          },
+          {
+            "name": "butterworth-2-5000Hz",
+            "loss": 0.006564646024187106,
+            "grade": 99.34781674976202,
+            "spectral_nmse": 0.0025042285388200657,
+            "log_spectral_rmse_db": 3.683745959020572,
+            "waveform_nmse": 0.008617792134484896
+          },
+          {
+            "name": "butterworth-4-5000Hz",
+            "loss": 0.006015169966533882,
+            "grade": 99.40207959620192,
+            "spectral_nmse": 0.002255266494456624,
+            "log_spectral_rmse_db": 3.560672129437594,
+            "waveform_nmse": 0.007601574515077811
+          },
+          {
+            "name": "butterworth-2-6000Hz",
+            "loss": 0.0073417708131024335,
+            "grade": 99.27117379365929,
+            "spectral_nmse": 0.00300630810841018,
+            "log_spectral_rmse_db": 3.803133914382265,
+            "waveform_nmse": 0.010135040448663342
+          },
+          {
+            "name": "butterworth-4-6000Hz",
+            "loss": 0.007276430460144299,
+            "grade": 99.27761335020813,
+            "spectral_nmse": 0.0030072829262272225,
+            "log_spectral_rmse_db": 3.779929022505894,
+            "waveform_nmse": 0.010021398371641328
+          },
+          {
+            "name": "butterworth-2-6500Hz",
+            "loss": 0.007293302743332177,
+            "grade": 99.27595043832129,
+            "spectral_nmse": 0.0031003137991384897,
+            "log_spectral_rmse_db": 3.7642897862035243,
+            "waveform_nmse": 0.00998024902840838
+          },
+          {
+            "name": "butterworth-4-6500Hz",
+            "loss": 0.007247290508051894,
+            "grade": 99.2804854799464,
+            "spectral_nmse": 0.003139114471779269,
+            "log_spectral_rmse_db": 3.7331882948017316,
+            "waveform_nmse": 0.009950118010183214
+          }
+        ]
+      }
+    },
+    {
+      "index": 4,
+      "name": "grabbed",
+      "offset": 43183,
+      "bytes": 3320,
+      "samples": 6640,
+      "duration_seconds": 0.43741765480895917,
+      "crc32": "6fdd4d9e",
+      "source_sha256": "c5b10cab5fe32528fb599a7b0157c2c04770f0ec8e7449706b586bf1209d43d4",
+      "source_crop_seconds": null,
+      "loop_verified": false,
+      "rms_error": 3.9795410524270016,
+      "optimization": {
+        "index": 4,
+        "name": "grabbed",
+        "reference_pcm_sha256": "880167595afec1d5a5e8f3b903a647566ddd1448f33f7d3e0019d8041c860645",
+        "baseline": {
+          "name": "existing",
+          "loss": 0.01361691270835081,
+          "grade": 98.65660166699796,
+          "spectral_nmse": 0.00867005011008843,
+          "log_spectral_rmse_db": 3.686320665815642,
+          "waveform_nmse": 0.030934476779726734
+        },
+        "selected": {
+          "name": "existing",
+          "loss": 0.01361691270835081,
+          "grade": 98.65660166699796,
+          "spectral_nmse": 0.00867005011008843,
+          "log_spectral_rmse_db": 3.686320665815642,
+          "waveform_nmse": 0.030934476779726734
+        },
+        "candidates": [
+          {
+            "name": "existing",
+            "loss": 0.01361691270835081,
+            "grade": 98.65660166699796,
+            "spectral_nmse": 0.00867005011008843,
+            "log_spectral_rmse_db": 3.686320665815642,
+            "waveform_nmse": 0.030934476779726734
+          },
+          {
+            "name": "unfiltered",
+            "loss": 0.01361691270835081,
+            "grade": 98.65660166699796,
+            "spectral_nmse": 0.00867005011008843,
+            "log_spectral_rmse_db": 3.686320665815642,
+            "waveform_nmse": 0.030934476779726734
+          },
+          {
+            "name": "butterworth-2-2000Hz",
+            "loss": 0.10043015641502595,
+            "grade": 90.87355468863133,
+            "spectral_nmse": 0.07509693607975161,
+            "log_spectral_rmse_db": 11.990005013772961,
+            "waveform_nmse": 0.10292400172505393
+          },
+          {
+            "name": "butterworth-4-2000Hz",
+            "loss": 0.10727632574546556,
+            "grade": 90.31169336405321,
+            "spectral_nmse": 0.07854596581627861,
+            "log_spectral_rmse_db": 12.553430942142642,
+            "waveform_nmse": 0.10916084833587011
+          },
+          {
+            "name": "butterworth-2-3000Hz",
+            "loss": 0.0632259813476285,
+            "grade": 94.05338258688052,
+            "spectral_nmse": 0.04629325831780293,
+            "log_spectral_rmse_db": 9.491131017639278,
+            "waveform_nmse": 0.06951579053891462
+          },
+          {
+            "name": "butterworth-4-3000Hz",
+            "loss": 0.06955666853923108,
+            "grade": 93.49668226235927,
+            "spectral_nmse": 0.04940412452324647,
+            "log_spectral_rmse_db": 10.195409975719647,
+            "waveform_nmse": 0.07360132073706636
+          },
+          {
+            "name": "butterworth-2-4000Hz",
+            "loss": 0.04114452146983877,
+            "grade": 96.04814503449023,
+            "spectral_nmse": 0.029835676367619697,
+            "log_spectral_rmse_db": 7.43168221912176,
+            "waveform_nmse": 0.05267651061361204
+          },
+          {
+            "name": "butterworth-4-4000Hz",
+            "loss": 0.043839588950092004,
+            "grade": 95.80016034894916,
+            "spectral_nmse": 0.0309450962788793,
+            "log_spectral_rmse_db": 7.824939995984614,
+            "waveform_nmse": 0.05509523392072636
+          },
+          {
+            "name": "butterworth-2-5000Hz",
+            "loss": 0.029005808715575666,
+            "grade": 97.18118124602414,
+            "spectral_nmse": 0.020094170732900766,
+            "log_spectral_rmse_db": 5.9844096135198495,
+            "waveform_nmse": 0.04667471142707028
+          },
+          {
+            "name": "butterworth-4-5000Hz",
+            "loss": 0.029595674140454015,
+            "grade": 97.12550519744933,
+            "spectral_nmse": 0.02016366971727127,
+            "log_spectral_rmse_db": 6.138439591434879,
+            "waveform_nmse": 0.046871221664135765
+          },
+          {
+            "name": "butterworth-2-6000Hz",
+            "loss": 0.021546550082320468,
+            "grade": 97.89079116555344,
+            "spectral_nmse": 0.014423452138126704,
+            "log_spectral_rmse_db": 4.907482955062531,
+            "waveform_nmse": 0.04135099022920507
+          },
+          {
+            "name": "butterworth-4-6000Hz",
+            "loss": 0.020186698543686165,
+            "grade": 98.02127408909539,
+            "spectral_nmse": 0.013175271844715956,
+            "log_spectral_rmse_db": 4.76372168815934,
+            "waveform_nmse": 0.039852746760081596
+          },
+          {
+            "name": "butterworth-2-6500Hz",
+            "loss": 0.01612531381344054,
+            "grade": 98.41305854757978,
+            "spectral_nmse": 0.010475937191632475,
+            "log_spectral_rmse_db": 4.211258163676652,
+            "waveform_nmse": 0.03275631495060474
+          },
+          {
+            "name": "butterworth-4-6500Hz",
+            "loss": 0.015817268548728416,
+            "grade": 98.44290217951048,
+            "spectral_nmse": 0.010163449356390844,
+            "log_spectral_rmse_db": 4.160347343161833,
+            "waveform_nmse": 0.03274190027752658
+          }
+        ]
+      }
+    },
+    {
+      "index": 5,
+      "name": "hatch",
+      "offset": 46503,
+      "bytes": 9021,
+      "samples": 18042,
+      "duration_seconds": 1.1885375494071146,
+      "crc32": "0532650e",
+      "source_sha256": "b843d4d870ca0f89de7608be30a3dc80f248f368b34a3b453ea392b96bcc2173",
+      "source_crop_seconds": null,
+      "loop_verified": false,
+      "rms_error": 3.7238687891026045,
+      "optimization": {
+        "index": 5,
+        "name": "hatch",
+        "reference_pcm_sha256": "7230403ad1d8d254a2e4612d73bb8ff5c3ed9ed716cc94645b6f301e3449d650",
+        "baseline": {
+          "name": "existing",
+          "loss": 0.010807135955529606,
+          "grade": 98.93084095164075,
+          "spectral_nmse": 0.007288994151311108,
+          "log_spectral_rmse_db": 3.5715342772734635,
+          "waveform_nmse": 0.01926963885062094
+        },
+        "selected": {
+          "name": "existing",
+          "loss": 0.010807135955529606,
+          "grade": 98.93084095164075,
+          "spectral_nmse": 0.007288994151311108,
+          "log_spectral_rmse_db": 3.5715342772734635,
+          "waveform_nmse": 0.01926963885062094
+        },
+        "candidates": [
+          {
+            "name": "existing",
+            "loss": 0.010807135955529606,
+            "grade": 98.93084095164075,
+            "spectral_nmse": 0.007288994151311108,
+            "log_spectral_rmse_db": 3.5715342772734635,
+            "waveform_nmse": 0.01926963885062094
+          },
+          {
+            "name": "unfiltered",
+            "loss": 0.010807135955529606,
+            "grade": 98.93084095164075,
+            "spectral_nmse": 0.007288994151311108,
+            "log_spectral_rmse_db": 3.5715342772734635,
+            "waveform_nmse": 0.01926963885062094
+          },
+          {
+            "name": "butterworth-2-2000Hz",
+            "loss": 0.11283835044369409,
+            "grade": 89.86031076313061,
+            "spectral_nmse": 0.07315924777409896,
+            "log_spectral_rmse_db": 13.86871424286478,
+            "waveform_nmse": 0.10343120676852688
+          },
+          {
+            "name": "butterworth-4-2000Hz",
+            "loss": 0.12042178019655982,
+            "grade": 89.25210288437682,
+            "spectral_nmse": 0.07695199046214185,
+            "log_spectral_rmse_db": 14.417340539521652,
+            "waveform_nmse": 0.11007852051269353
+          },
+          {
+            "name": "butterworth-2-3000Hz",
+            "loss": 0.08297774464360431,
+            "grade": 92.338000937322,
+            "spectral_nmse": 0.05512963000530671,
+            "log_spectral_rmse_db": 11.660785215006678,
+            "waveform_nmse": 0.08086290384258281
+          },
+          {
+            "name": "butterworth-4-3000Hz",
+            "loss": 0.09268760115940179,
+            "grade": 91.51746564516198,
+            "spectral_nmse": 0.05973646257609111,
+            "log_spectral_rmse_db": 12.536443650621253,
+            "waveform_nmse": 0.08792997334127352
+          },
+          {
+            "name": "butterworth-2-4000Hz",
+            "loss": 0.05703151251278403,
+            "grade": 94.60455891450121,
+            "spectral_nmse": 0.03878000813969338,
+            "log_spectral_rmse_db": 9.443765432321136,
+            "waveform_nmse": 0.05993318874737258
+          },
+          {
+            "name": "butterworth-4-4000Hz",
+            "loss": 0.06274509176238037,
+            "grade": 94.09594151516349,
+            "spectral_nmse": 0.04127022249090101,
+            "log_spectral_rmse_db": 10.098796343063425,
+            "waveform_nmse": 0.06435733738065169
+          },
+          {
+            "name": "butterworth-2-5000Hz",
+            "loss": 0.03551305786542452,
+            "grade": 96.5704867171226,
+            "spectral_nmse": 0.024498254842825,
+            "log_spectral_rmse_db": 7.202465691844119,
+            "waveform_nmse": 0.0426949366904346
+          },
+          {
+            "name": "butterworth-4-5000Hz",
+            "loss": 0.03740003152351857,
+            "grade": 96.39483030778463,
+            "spectral_nmse": 0.02497311583015735,
+            "log_spectral_rmse_db": 7.513361540819377,
+            "waveform_nmse": 0.04490292897863567
+          },
+          {
+            "name": "butterworth-2-6000Hz",
+            "loss": 0.021070222820663856,
+            "grade": 97.9364570281505,
+            "spectral_nmse": 0.014100367535988772,
+            "log_spectral_rmse_db": 5.439031056606765,
+            "waveform_nmse": 0.029283239707261568
+          },
+          {
+            "name": "butterworth-4-6000Hz",
+            "loss": 0.02183081243480381,
+            "grade": 97.86355899928427,
+            "spectral_nmse": 0.01407703234473631,
+            "log_spectral_rmse_db": 5.63387741435714,
+            "waveform_nmse": 0.030451778112332954
+          },
+          {
+            "name": "butterworth-2-6500Hz",
+            "loss": 0.015859850408701644,
+            "grade": 98.43877574231121,
+            "spectral_nmse": 0.010339375791576332,
+            "log_spectral_rmse_db": 4.643974546046012,
+            "waveform_nmse": 0.024436870698514395
+          },
+          {
+            "name": "butterworth-4-6500Hz",
+            "loss": 0.015524320115346477,
+            "grade": 98.47130001637152,
+            "spectral_nmse": 0.00980989650030359,
+            "log_spectral_rmse_db": 4.646918121819712,
+            "waveform_nmse": 0.024267273969805776
+          }
+        ]
+      }
+    },
+    {
+      "index": 6,
+      "name": "arcade-skid-release",
+      "source": "original arcade sound ROM via MAME 6800 core",
+      "sound_rom_sha256": "16e6fe7d3f0bd84b2a23d97387ae1cca15bd8cb9ce0471a668cdbcca4619ce4f",
+      "source_sha256": "72a19376d578e89969c1a77226ecc0d0b8ef23698e62bb49728583517a7c1569",
+      "command_events": [
+        {
+          "seconds": 0,
+          "command": 39
+        }
+      ],
+      "loop_verified": false,
+      "rms_error": 4.354797346352392,
+      "offset": 55524,
+      "bytes": 4155,
+      "samples": 8310,
+      "duration_seconds": 0.5474308300395256,
+      "crc32": "2e773bbf",
+      "optimization": {
+        "index": 6,
+        "name": "arcade-skid-release",
+        "reference_pcm_sha256": "5aa7cb4b7e52aa22ad68948985ef9dbd5c1d5e3a5f0ac78a461c7ece72f81e89",
+        "baseline": {
+          "name": "existing",
+          "loss": 0.04199440813106747,
+          "grade": 95.96980484699634,
+          "spectral_nmse": 0.022142064747353273,
+          "log_spectral_rmse_db": 7.727541043527377,
+          "waveform_nmse": 0.08081133118177715
+        },
+        "selected": {
+          "name": "butterworth-4-4000Hz",
+          "loss": 0.026896987740139176,
+          "grade": 97.3807511307117,
+          "spectral_nmse": 0.015925627091563192,
+          "log_spectral_rmse_db": 6.702294963235656,
+          "waveform_nmse": 0.032424154763908336
+        },
+        "candidates": [
+          {
+            "name": "existing",
+            "loss": 0.04199440813106747,
+            "grade": 95.96980484699634,
+            "spectral_nmse": 0.022142064747353273,
+            "log_spectral_rmse_db": 7.727541043527377,
+            "waveform_nmse": 0.08081133118177715
+          },
+          {
+            "name": "unfiltered",
+            "loss": 0.04199440813106747,
+            "grade": 95.96980484699634,
+            "spectral_nmse": 0.022142064747353273,
+            "log_spectral_rmse_db": 7.727541043527377,
+            "waveform_nmse": 0.08081133118177715
+          },
+          {
+            "name": "butterworth-2-2000Hz",
+            "loss": 0.08209631396227651,
+            "grade": 92.4132156349681,
+            "spectral_nmse": 0.07208153764480363,
+            "log_spectral_rmse_db": 9.910034687393635,
+            "waveform_nmse": 0.07711448415939731
+          },
+          {
+            "name": "butterworth-4-2000Hz",
+            "loss": 0.10402698182324027,
+            "grade": 90.57749642572635,
+            "spectral_nmse": 0.08989670713540898,
+            "log_spectral_rmse_db": 11.305524870935422,
+            "waveform_nmse": 0.0972321380441523
+          },
+          {
+            "name": "butterworth-2-3000Hz",
+            "loss": 0.03877704546353963,
+            "grade": 96.26704829175004,
+            "spectral_nmse": 0.029576478654868735,
+            "log_spectral_rmse_db": 7.517788190997577,
+            "waveform_nmse": 0.03554635275837706
+          },
+          {
+            "name": "butterworth-4-3000Hz",
+            "loss": 0.04452370139170769,
+            "grade": 95.73741588320256,
+            "spectral_nmse": 0.033018424041638746,
+            "log_spectral_rmse_db": 8.24362844415002,
+            "waveform_nmse": 0.03890392436112731
+          },
+          {
+            "name": "butterworth-2-4000Hz",
+            "loss": 0.02720216591412241,
+            "grade": 97.35181964984325,
+            "spectral_nmse": 0.01638611283851964,
+            "log_spectral_rmse_db": 6.701515796618862,
+            "waveform_nmse": 0.032636073309826145
+          },
+          {
+            "name": "butterworth-4-4000Hz",
+            "loss": 0.026896987740139176,
+            "grade": 97.3807511307117,
+            "spectral_nmse": 0.015925627091563192,
+            "log_spectral_rmse_db": 6.702294963235656,
+            "waveform_nmse": 0.032424154763908336
+          },
+          {
+            "name": "butterworth-2-5000Hz",
+            "loss": 0.02924163332769895,
+            "grade": 97.1589146434782,
+            "spectral_nmse": 0.015383379645738151,
+            "log_spectral_rmse_db": 6.88477673318182,
+            "waveform_nmse": 0.04563264681325944
+          },
+          {
+            "name": "butterworth-4-5000Hz",
+            "loss": 0.03004333978974358,
+            "grade": 97.08329362181244,
+            "spectral_nmse": 0.015253586542081752,
+            "log_spectral_rmse_db": 7.0401111778495595,
+            "waveform_nmse": 0.04749094614018144
+          },
+          {
+            "name": "butterworth-2-6000Hz",
+            "loss": 0.0332077821051635,
+            "grade": 96.78595315673073,
+            "spectral_nmse": 0.016512740530820906,
+            "log_spectral_rmse_db": 7.164333307006843,
+            "waveform_nmse": 0.06028300795949599
+          },
+          {
+            "name": "butterworth-4-6000Hz",
+            "loss": 0.03458052867051431,
+            "grade": 96.65753146205526,
+            "spectral_nmse": 0.017488606680373393,
+            "log_spectral_rmse_db": 7.311837127446288,
+            "waveform_nmse": 0.061576945566561146
+          },
+          {
+            "name": "butterworth-2-6500Hz",
+            "loss": 0.03609700740171213,
+            "grade": 96.51605910027334,
+            "spectral_nmse": 0.018393087634645706,
+            "log_spectral_rmse_db": 7.401996017454264,
+            "waveform_nmse": 0.06561224502392622
+          },
+          {
+            "name": "butterworth-4-6500Hz",
+            "loss": 0.036600252922963865,
+            "grade": 96.4692027790115,
+            "spectral_nmse": 0.018622010341416067,
+            "log_spectral_rmse_db": 7.421706021388739,
+            "waveform_nmse": 0.06751045910609876
+          }
+        ]
+      }
+    },
+    {
+      "index": 7,
+      "name": "arcade-ptero-attack",
+      "source": "original arcade sound ROM via MAME 6800 core",
+      "sound_rom_sha256": "16e6fe7d3f0bd84b2a23d97387ae1cca15bd8cb9ce0471a668cdbcca4619ce4f",
+      "source_sha256": "0cf2b80421bd114c1244be58b88c7513906cfda4afdc52ad8e91bf2edafc37a8",
+      "command_events": [
+        {
+          "seconds": 0,
+          "command": 36
+        },
+        {
+          "seconds": 2,
+          "command": 0
+        }
+      ],
+      "loop_verified": false,
+      "rms_error": 6.31226405853538,
+      "offset": 59679,
+      "bytes": 6435,
+      "samples": 12870,
+      "duration_seconds": 0.8478260869565217,
+      "crc32": "15f8c990",
+      "optimization": {
+        "index": 7,
+        "name": "arcade-ptero-attack",
+        "reference_pcm_sha256": "dd2827b1c5ac44902d93dfa0fb0859de8cfdddf31808ce9cf2be9a9ffb21355b",
+        "baseline": {
+          "name": "existing",
+          "loss": 0.03391204631229064,
+          "grade": 96.72002599899609,
+          "spectral_nmse": 0.024436880070120934,
+          "log_spectral_rmse_db": 5.800255040423388,
+          "waveform_nmse": 0.06603101340523736
+        },
+        "selected": {
+          "name": "butterworth-4-6000Hz",
+          "loss": 0.02627846875031642,
+          "grade": 97.4394407024523,
+          "spectral_nmse": 0.01767309628795208,
+          "log_spectral_rmse_db": 5.464138981486626,
+          "waveform_nmse": 0.04920700872252022
+        },
+        "candidates": [
+          {
+            "name": "existing",
+            "loss": 0.03391204631229064,
+            "grade": 96.72002599899609,
+            "spectral_nmse": 0.024436880070120934,
+            "log_spectral_rmse_db": 5.800255040423388,
+            "waveform_nmse": 0.06603101340523736
+          },
+          {
+            "name": "unfiltered",
+            "loss": 0.03391204631229064,
+            "grade": 96.72002599899609,
+            "spectral_nmse": 0.024436880070120934,
+            "log_spectral_rmse_db": 5.800255040423388,
+            "waveform_nmse": 0.06603101340523736
+          },
+          {
+            "name": "butterworth-2-2000Hz",
+            "loss": 0.17251753122323013,
+            "grade": 85.28657127682764,
+            "spectral_nmse": 0.17442648764436436,
+            "log_spectral_rmse_db": 12.063071724225704,
+            "waveform_nmse": 0.18293370308886608
+          },
+          {
+            "name": "butterworth-4-2000Hz",
+            "loss": 0.20373233646766173,
+            "grade": 83.0749469549425,
+            "spectral_nmse": 0.20349930090107057,
+            "log_spectral_rmse_db": 13.316454814857531,
+            "waveform_nmse": 0.21583324537245832
+          },
+          {
+            "name": "butterworth-2-3000Hz",
+            "loss": 0.061623754525219246,
+            "grade": 94.19533010046685,
+            "spectral_nmse": 0.05551523048312753,
+            "log_spectral_rmse_db": 8.131857397896924,
+            "waveform_nmse": 0.06630650686574611
+          },
+          {
+            "name": "butterworth-4-3000Hz",
+            "loss": 0.06169664580240519,
+            "grade": 94.18886307625316,
+            "spectral_nmse": 0.05204767107458801,
+            "log_spectral_rmse_db": 8.666150602899664,
+            "waveform_nmse": 0.0640422020285377
+          },
+          {
+            "name": "butterworth-2-4000Hz",
+            "loss": 0.03129343624006205,
+            "grade": 96.96561277902116,
+            "spectral_nmse": 0.02323440861552504,
+            "log_spectral_rmse_db": 6.269069932724638,
+            "waveform_nmse": 0.04290520376536516
+          },
+          {
+            "name": "butterworth-4-4000Hz",
+            "loss": 0.0309300507903726,
+            "grade": 96.99979152158191,
+            "spectral_nmse": 0.021779590096102096,
+            "log_spectral_rmse_db": 6.550088538971329,
+            "waveform_nmse": 0.039630756239624615
+          },
+          {
+            "name": "butterworth-2-5000Hz",
+            "loss": 0.027223786766820808,
+            "grade": 97.34977060329692,
+            "spectral_nmse": 0.018507436326566724,
+            "log_spectral_rmse_db": 5.737288923846342,
+            "waveform_nmse": 0.04650571425829791
+          },
+          {
+            "name": "butterworth-4-5000Hz",
+            "loss": 0.02664084893076992,
+            "grade": 97.40504686146905,
+            "spectral_nmse": 0.017717951609492005,
+            "log_spectral_rmse_db": 5.731808761337312,
+            "waveform_nmse": 0.045893794440232984
+          },
+          {
+            "name": "butterworth-2-6000Hz",
+            "loss": 0.027194163702383117,
+            "grade": 97.35257805550944,
+            "spectral_nmse": 0.018542688544286895,
+            "log_spectral_rmse_db": 5.530478697383944,
+            "waveform_nmse": 0.05048256935315172
+          },
+          {
+            "name": "butterworth-4-6000Hz",
+            "loss": 0.02627846875031642,
+            "grade": 97.4394407024523,
+            "spectral_nmse": 0.01767309628795208,
+            "log_spectral_rmse_db": 5.464138981486626,
+            "waveform_nmse": 0.04920700872252022
+          },
+          {
+            "name": "butterworth-2-6500Hz",
+            "loss": 0.028241549131752634,
+            "grade": 97.25341295966888,
+            "spectral_nmse": 0.01963237338379931,
+            "log_spectral_rmse_db": 5.541999054440557,
+            "waveform_nmse": 0.052870179344227684
+          },
+          {
+            "name": "butterworth-4-6500Hz",
+            "loss": 0.02852139110445068,
+            "grade": 97.22695207400366,
+            "spectral_nmse": 0.019818048125292663,
+            "log_spectral_rmse_db": 5.548288999904492,
+            "waveform_nmse": 0.05386391333135022
+          }
+        ]
+      }
+    },
+    {
+      "index": 8,
+      "name": "arcade-platform-dissolve",
+      "source": "original arcade sound ROM via MAME 6800 core",
+      "sound_rom_sha256": "16e6fe7d3f0bd84b2a23d97387ae1cca15bd8cb9ce0471a668cdbcca4619ce4f",
+      "source_sha256": "e385c985c0b92f1ef24d144091868844eb967d4e5425d831fa74d064bd968271",
+      "command_events": [
+        {
+          "seconds": 0,
+          "command": 25
+        },
+        {
+          "seconds": 1.5,
+          "command": 0
+        }
+      ],
+      "loop_verified": false,
+      "rms_error": 1.159290319889245,
+      "offset": 66114,
+      "bytes": 12099,
+      "samples": 24198,
+      "duration_seconds": 1.5940711462450592,
+      "crc32": "d4346231",
+      "optimization": {
+        "index": 8,
+        "name": "arcade-platform-dissolve",
+        "reference_pcm_sha256": "2b2f2f63512aa1b24f8c2c5959aeadba417de9fdd14f1bb87e13985a1d4e34c1",
+        "baseline": {
+          "name": "existing",
+          "loss": 0.005833760066012696,
+          "grade": 99.420007530307,
+          "spectral_nmse": 0.003471732054163686,
+          "log_spectral_rmse_db": 2.3214302421221755,
+          "waveform_nmse": 0.01502510487335689
+        },
+        "selected": {
+          "name": "butterworth-4-4000Hz",
+          "loss": 0.003546889071886913,
+          "grade": 99.64656468865475,
+          "spectral_nmse": 0.002554095504311539,
+          "log_spectral_rmse_db": 2.0403093697710712,
+          "waveform_nmse": 0.005720540824267294
+        },
+        "candidates": [
+          {
+            "name": "existing",
+            "loss": 0.005833760066012696,
+            "grade": 99.420007530307,
+            "spectral_nmse": 0.003471732054163686,
+            "log_spectral_rmse_db": 2.3214302421221755,
+            "waveform_nmse": 0.01502510487335689
+          },
+          {
+            "name": "unfiltered",
+            "loss": 0.005833760066012696,
+            "grade": 99.420007530307,
+            "spectral_nmse": 0.003471732054163686,
+            "log_spectral_rmse_db": 2.3214302421221755,
+            "waveform_nmse": 0.01502510487335689
+          },
+          {
+            "name": "butterworth-2-2000Hz",
+            "loss": 0.010480026917319283,
+            "grade": 98.96286649531403,
+            "spectral_nmse": 0.006289097729500774,
+            "log_spectral_rmse_db": 4.380915049046511,
+            "waveform_nmse": 0.009168942851232516
+          },
+          {
+            "name": "butterworth-4-2000Hz",
+            "loss": 0.010962721685653166,
+            "grade": 98.9156156354238,
+            "spectral_nmse": 0.00648204143338019,
+            "log_spectral_rmse_db": 4.474774108102983,
+            "waveform_nmse": 0.010075898617965463
+          },
+          {
+            "name": "butterworth-2-3000Hz",
+            "loss": 0.005085449064652901,
+            "grade": 99.49402818741576,
+            "spectral_nmse": 0.0032721258400967837,
+            "log_spectral_rmse_db": 2.806307840099454,
+            "waveform_nmse": 0.006230483564329127
+          },
+          {
+            "name": "butterworth-4-3000Hz",
+            "loss": 0.005361810228457905,
+            "grade": 99.46667854558356,
+            "spectral_nmse": 0.0034537136838370007,
+            "log_spectral_rmse_db": 2.9376400992676293,
+            "waveform_nmse": 0.005949566504695202
+          },
+          {
+            "name": "butterworth-2-4000Hz",
+            "loss": 0.004007791101952437,
+            "grade": 99.6008207169833,
+            "spectral_nmse": 0.0027767627514649353,
+            "log_spectral_rmse_db": 2.0993630440700666,
+            "waveform_nmse": 0.007449843024180327
+          },
+          {
+            "name": "butterworth-4-4000Hz",
+            "loss": 0.003546889071886913,
+            "grade": 99.64656468865475,
+            "spectral_nmse": 0.002554095504311539,
+            "log_spectral_rmse_db": 2.0403093697710712,
+            "waveform_nmse": 0.005720540824267294
+          },
+          {
+            "name": "butterworth-2-5000Hz",
+            "loss": 0.004583493558182846,
+            "grade": 99.54374190024282,
+            "spectral_nmse": 0.002919426419488572,
+            "log_spectral_rmse_db": 1.979184074647292,
+            "waveform_nmse": 0.011624900263010137
+          },
+          {
+            "name": "butterworth-4-5000Hz",
+            "loss": 0.004234257510678858,
+            "grade": 99.57835958303446,
+            "spectral_nmse": 0.0027940282047545064,
+            "log_spectral_rmse_db": 1.916956684675735,
+            "waveform_nmse": 0.010247228120835497
+          },
+          {
+            "name": "butterworth-2-6000Hz",
+            "loss": 0.005999874960792703,
+            "grade": 99.40359088404195,
+            "spectral_nmse": 0.0038305013516730956,
+            "log_spectral_rmse_db": 2.335104691919034,
+            "waveform_nmse": 0.014579542624106588
+          },
+          {
+            "name": "butterworth-4-6000Hz",
+            "loss": 0.005673513438945339,
+            "grade": 99.43584937227345,
+            "spectral_nmse": 0.003655085419236141,
+            "log_spectral_rmse_db": 2.276294664479491,
+            "waveform_nmse": 0.013607678657621032
+          },
+          {
+            "name": "butterworth-2-6500Hz",
+            "loss": 0.005883237668284708,
+            "grade": 99.41511723747156,
+            "spectral_nmse": 0.003539416289915544,
+            "log_spectral_rmse_db": 2.291180296929591,
+            "waveform_nmse": 0.015342609752905566
+          },
+          {
+            "name": "butterworth-4-6500Hz",
+            "loss": 0.005829955640105869,
+            "grade": 99.42038357404104,
+            "spectral_nmse": 0.0036193913589229795,
+            "log_spectral_rmse_db": 2.308815186587145,
+            "waveform_nmse": 0.014517272969059369
+          }
+        ]
+      }
+    },
+    {
+      "index": 9,
+      "name": "rescue",
+      "offset": 78213,
+      "bytes": 2953,
+      "samples": 5906,
+      "duration_seconds": 0.389064558629776,
+      "crc32": "9e60ed64",
+      "source_sha256": "40f3f02c34d1b6556d8c50f75018085915ea5ca1f2e546d8a82ee7f88b6e17ea",
+      "source_crop_seconds": null,
+      "loop_verified": false,
+      "rms_error": 1.6661812138700391,
+      "optimization": {
+        "index": 9,
+        "name": "rescue",
+        "reference_pcm_sha256": "9b562c61966da57428ee32d4444e4d84c37facf21193b532af5cf979729fac33",
+        "baseline": {
+          "name": "existing",
+          "loss": 0.006108440660168471,
+          "grade": 99.39286458464055,
+          "spectral_nmse": 0.0025375243253082133,
+          "log_spectral_rmse_db": 3.4652385880345404,
+          "waveform_nmse": 0.00833602844803174
+        },
+        "selected": {
+          "name": "butterworth-4-6500Hz",
+          "loss": 0.004694249361907493,
+          "grade": 99.53276836561083,
+          "spectral_nmse": 0.00198451675821529,
+          "log_spectral_rmse_db": 3.031098419920414,
+          "waveform_nmse": 0.00634293309977392
+        },
+        "candidates": [
+          {
+            "name": "existing",
+            "loss": 0.006108440660168471,
+            "grade": 99.39286458464055,
+            "spectral_nmse": 0.0025375243253082133,
+            "log_spectral_rmse_db": 3.4652385880345404,
+            "waveform_nmse": 0.00833602844803174
+          },
+          {
+            "name": "unfiltered",
+            "loss": 0.006108440660168471,
+            "grade": 99.39286458464055,
+            "spectral_nmse": 0.0025375243253082133,
+            "log_spectral_rmse_db": 3.4652385880345404,
+            "waveform_nmse": 0.00833602844803174
+          },
+          {
+            "name": "butterworth-2-2000Hz",
+            "loss": 0.017579750999782148,
+            "grade": 98.27239575251868,
+            "spectral_nmse": 0.006399275278954858,
+            "log_spectral_rmse_db": 6.65436071915152,
+            "waveform_nmse": 0.009600282252012052
+          },
+          {
+            "name": "butterworth-4-2000Hz",
+            "loss": 0.019250809100722417,
+            "grade": 98.11127850683707,
+            "spectral_nmse": 0.006893595126586969,
+            "log_spectral_rmse_db": 6.978004597686228,
+            "waveform_nmse": 0.010592961340449467
+          },
+          {
+            "name": "butterworth-2-3000Hz",
+            "loss": 0.01078084235506482,
+            "grade": 98.93341445511116,
+            "spectral_nmse": 0.0035081800884338653,
+            "log_spectral_rmse_db": 5.29155741290965,
+            "waveform_nmse": 0.005986636357587303
+          },
+          {
+            "name": "butterworth-4-3000Hz",
+            "loss": 0.01174149722155827,
+            "grade": 98.83947656058362,
+            "spectral_nmse": 0.0036566000379003993,
+            "log_spectral_rmse_db": 5.55747936510479,
+            "waveform_nmse": 0.006454735226258103
+          },
+          {
+            "name": "butterworth-2-4000Hz",
+            "loss": 0.00747493716010504,
+            "grade": 99.25805229644962,
+            "spectral_nmse": 0.002436391065548781,
+            "log_spectral_rmse_db": 4.301482497472325,
+            "waveform_nmse": 0.005822995182837097
+          },
+          {
+            "name": "butterworth-4-4000Hz",
+            "loss": 0.007343413408833238,
+            "grade": 99.27101191995853,
+            "spectral_nmse": 0.0023254820050985074,
+            "log_spectral_rmse_db": 4.277966912058264,
+            "waveform_nmse": 0.005763418963188086
+          },
+          {
+            "name": "butterworth-2-5000Hz",
+            "loss": 0.006066360413474078,
+            "grade": 99.3970218414836,
+            "spectral_nmse": 0.0020521080517264655,
+            "log_spectral_rmse_db": 3.6741568363710293,
+            "waveform_nmse": 0.0072350289602324865
+          },
+          {
+            "name": "butterworth-4-5000Hz",
+            "loss": 0.005605719998815211,
+            "grade": 99.44255289251717,
+            "spectral_nmse": 0.001899777817433148,
+            "log_spectral_rmse_db": 3.5184185087225837,
+            "waveform_nmse": 0.006847783532513915
+          },
+          {
+            "name": "butterworth-2-6000Hz",
+            "loss": 0.005481115999122328,
+            "grade": 99.4548762863959,
+            "spectral_nmse": 0.0021256875461369857,
+            "log_spectral_rmse_db": 3.365032751462524,
+            "waveform_nmse": 0.0070686797754982355
+          },
+          {
+            "name": "butterworth-4-6000Hz",
+            "loss": 0.005115963042348338,
+            "grade": 99.49100768165466,
+            "spectral_nmse": 0.0020182373453924815,
+            "log_spectral_rmse_db": 3.206740672452331,
+            "waveform_nmse": 0.006990534344530052
+          },
+          {
+            "name": "butterworth-2-6500Hz",
+            "loss": 0.004879773389646326,
+            "grade": 99.51439231648718,
+            "spectral_nmse": 0.002019891647305394,
+            "log_spectral_rmse_db": 3.112983799556961,
+            "waveform_nmse": 0.006506574274524125
+          },
+          {
+            "name": "butterworth-4-6500Hz",
+            "loss": 0.004694249361907493,
+            "grade": 99.53276836561083,
+            "spectral_nmse": 0.00198451675821529,
+            "log_spectral_rmse_db": 3.031098419920414,
+            "waveform_nmse": 0.00634293309977392
+          }
+        ]
+      }
+    },
+    {
+      "index": 10,
+      "name": "arcade-skid-start",
+      "source": "original arcade sound ROM via MAME 6800 core",
+      "sound_rom_sha256": "16e6fe7d3f0bd84b2a23d97387ae1cca15bd8cb9ce0471a668cdbcca4619ce4f",
+      "source_sha256": "df38fa929208ea114356336d34d9634cb03dd5bfb57457b6855c77bd68093392",
+      "command_events": [
+        {
+          "seconds": 0,
+          "command": 38
+        }
+      ],
+      "loop_verified": false,
+      "rms_error": 4.5582270581448805,
+      "offset": 81166,
+      "bytes": 7755,
+      "samples": 15510,
+      "duration_seconds": 1.0217391304347827,
+      "crc32": "c452d4d3",
+      "optimization": {
+        "index": 10,
+        "name": "arcade-skid-start",
+        "reference_pcm_sha256": "6d1bded7e5f7eb78d6140911cebced3d233b83765a8dd656de7f9f1452e36080",
+        "baseline": {
+          "name": "existing",
+          "loss": 0.042172721697982994,
+          "grade": 95.95338461466616,
+          "spectral_nmse": 0.02208492262412827,
+          "log_spectral_rmse_db": 7.706911632994225,
+          "waveform_nmse": 0.08281829319600002
+        },
+        "selected": {
+          "name": "butterworth-4-4000Hz",
+          "loss": 0.026582695869397807,
+          "grade": 97.41056458711441,
+          "spectral_nmse": 0.015758116765074832,
+          "log_spectral_rmse_db": 6.645430580534628,
+          "waveform_nmse": 0.03240449132697346
+        },
+        "candidates": [
+          {
+            "name": "existing",
+            "loss": 0.042172721697982994,
+            "grade": 95.95338461466616,
+            "spectral_nmse": 0.02208492262412827,
+            "log_spectral_rmse_db": 7.706911632994225,
+            "waveform_nmse": 0.08281829319600002
+          },
+          {
+            "name": "unfiltered",
+            "loss": 0.042172721697982994,
+            "grade": 95.95338461466616,
+            "spectral_nmse": 0.02208492262412827,
+            "log_spectral_rmse_db": 7.706911632994225,
+            "waveform_nmse": 0.08281829319600002
+          },
+          {
+            "name": "butterworth-2-2000Hz",
+            "loss": 0.0838308523775346,
+            "grade": 92.26531961203726,
+            "spectral_nmse": 0.07276392745646566,
+            "log_spectral_rmse_db": 10.138733553748487,
+            "waveform_nmse": 0.07745753181343198
+          },
+          {
+            "name": "butterworth-4-2000Hz",
+            "loss": 0.10641374586529566,
+            "grade": 90.3821019701746,
+            "spectral_nmse": 0.0912763273280552,
+            "log_spectral_rmse_db": 11.526110970428173,
+            "waveform_nmse": 0.09829885922933423
+          },
+          {
+            "name": "butterworth-2-3000Hz",
+            "loss": 0.03846280345020426,
+            "grade": 96.2961789943352,
+            "spectral_nmse": 0.029291512380938432,
+            "log_spectral_rmse_db": 7.500915627429204,
+            "waveform_nmse": 0.0350605378298087
+          },
+          {
+            "name": "butterworth-4-3000Hz",
+            "loss": 0.043498697625936465,
+            "grade": 95.83145645271046,
+            "spectral_nmse": 0.03226821513179362,
+            "log_spectral_rmse_db": 8.130547428140117,
+            "waveform_nmse": 0.03850030608789107
+          },
+          {
+            "name": "butterworth-2-4000Hz",
+            "loss": 0.027541924472528463,
+            "grade": 97.31963009814254,
+            "spectral_nmse": 0.016616150652799828,
+            "log_spectral_rmse_db": 6.747606480009885,
+            "waveform_nmse": 0.03283305459626565
+          },
+          {
+            "name": "butterworth-4-4000Hz",
+            "loss": 0.026582695869397807,
+            "grade": 97.41056458711441,
+            "spectral_nmse": 0.015758116765074832,
+            "log_spectral_rmse_db": 6.645430580534628,
+            "waveform_nmse": 0.03240449132697346
+          },
+          {
+            "name": "butterworth-2-5000Hz",
+            "loss": 0.02952154561368026,
+            "grade": 97.13249851453249,
+            "spectral_nmse": 0.015645423043306832,
+            "log_spectral_rmse_db": 7.012665970547359,
+            "waveform_nmse": 0.04315919707635787
+          },
+          {
+            "name": "butterworth-4-5000Hz",
+            "loss": 0.030176170170162216,
+            "grade": 97.07077575234752,
+            "spectral_nmse": 0.01539783955320493,
+            "log_spectral_rmse_db": 7.080287949565859,
+            "waveform_nmse": 0.04674889209054409
+          },
+          {
+            "name": "butterworth-2-6000Hz",
+            "loss": 0.03474981705478049,
+            "grade": 96.64171798032406,
+            "spectral_nmse": 0.017789155536871538,
+            "log_spectral_rmse_db": 7.352685599426371,
+            "waveform_nmse": 0.06039403687695428
+          },
+          {
+            "name": "butterworth-4-6000Hz",
+            "loss": 0.034777194317829614,
+            "grade": 96.63916111518516,
+            "spectral_nmse": 0.017539544577164144,
+            "log_spectral_rmse_db": 7.376837154929889,
+            "waveform_nmse": 0.06091621638362587
+          },
+          {
+            "name": "butterworth-2-6500Hz",
+            "loss": 0.03751657964129617,
+            "grade": 96.38400191597258,
+            "spectral_nmse": 0.019343800278666543,
+            "log_spectral_rmse_db": 7.550165917975014,
+            "waveform_nmse": 0.06717050503295371
+          },
+          {
+            "name": "butterworth-4-6500Hz",
+            "loss": 0.03683980874315736,
+            "grade": 96.44691412959789,
+            "spectral_nmse": 0.018904197590176645,
+            "log_spectral_rmse_db": 7.494877315342964,
+            "waveform_nmse": 0.06595751612693035
+          }
+        ]
+      }
+    },
+    {
+      "index": 11,
+      "name": "start",
+      "offset": 88921,
+      "bytes": 13336,
+      "samples": 26672,
+      "duration_seconds": 1.757048748353096,
+      "crc32": "ea043b80",
+      "source_sha256": "b8c7faa09b040d7ad755a0e8d32ba438e961934877f20328a720285f3faa6b0a",
+      "source_crop_seconds": null,
+      "loop_verified": false,
+      "rms_error": 4.336927277734494,
+      "quiet_tail_trimmed_samples": 0,
+      "optimization": {
+        "index": 11,
+        "name": "start",
+        "reference_pcm_sha256": "c7bc943980eeb95c601cb36928a599b34fb4ddd3fc900078d933a71ce5370e16",
+        "baseline": {
+          "name": "existing",
+          "loss": 0.03619323825309278,
+          "grade": 96.50709569248777,
+          "spectral_nmse": 0.027245092848952417,
+          "log_spectral_rmse_db": 5.985154311122965,
+          "waveform_nmse": 0.06597071301748697
+        },
+        "selected": {
+          "name": "butterworth-2-6000Hz",
+          "loss": 0.03266868081741281,
+          "grade": 96.83647994518883,
+          "spectral_nmse": 0.023812283293091395,
+          "log_spectral_rmse_db": 6.104945793745353,
+          "waveform_nmse": 0.05352288126859189
+        },
+        "candidates": [
+          {
+            "name": "existing",
+            "loss": 0.03619323825309278,
+            "grade": 96.50709569248777,
+            "spectral_nmse": 0.027245092848952417,
+            "log_spectral_rmse_db": 5.985154311122965,
+            "waveform_nmse": 0.06597071301748697
+          },
+          {
+            "name": "unfiltered",
+            "loss": 0.03619323825309278,
+            "grade": 96.50709569248777,
+            "spectral_nmse": 0.027245092848952417,
+            "log_spectral_rmse_db": 5.985154311122965,
+            "waveform_nmse": 0.06597071301748697
+          },
+          {
+            "name": "butterworth-2-2000Hz",
+            "loss": 0.2070350837288077,
+            "grade": 82.8476333024862,
+            "spectral_nmse": 0.21553236722220523,
+            "log_spectral_rmse_db": 12.598477919465838,
+            "waveform_nmse": 0.22417544877125217
+          },
+          {
+            "name": "butterworth-4-2000Hz",
+            "loss": 0.2258707832742482,
+            "grade": 81.57466624084498,
+            "spectral_nmse": 0.22939697662618755,
+            "log_spectral_rmse_db": 13.703248692348732,
+            "waveform_nmse": 0.24047838064883553
+          },
+          {
+            "name": "butterworth-2-3000Hz",
+            "loss": 0.10102849567252939,
+            "grade": 90.82417066682555,
+            "spectral_nmse": 0.09852396151268016,
+            "log_spectral_rmse_db": 9.618448241043433,
+            "waveform_nmse": 0.1081042240520096
+          },
+          {
+            "name": "butterworth-4-3000Hz",
+            "loss": 0.11440543950294838,
+            "grade": 89.73394821601231,
+            "spectral_nmse": 0.10837024050135835,
+            "log_spectral_rmse_db": 10.653306076447532,
+            "waveform_nmse": 0.1190498747577893
+          },
+          {
+            "name": "butterworth-2-4000Hz",
+            "loss": 0.05501363188347653,
+            "grade": 94.78550511378106,
+            "spectral_nmse": 0.0484348610475231,
+            "log_spectral_rmse_db": 7.668459708597078,
+            "waveform_nmse": 0.06411944558423853
+          },
+          {
+            "name": "butterworth-4-4000Hz",
+            "loss": 0.056651427861982975,
+            "grade": 94.6385888129058,
+            "spectral_nmse": 0.04765943242454361,
+            "log_spectral_rmse_db": 8.079986876175484,
+            "waveform_nmse": 0.06613810804991935
+          },
+          {
+            "name": "butterworth-2-5000Hz",
+            "loss": 0.039150039039995865,
+            "grade": 96.2324940991039,
+            "spectral_nmse": 0.030894334631236312,
+            "log_spectral_rmse_db": 6.725665982245286,
+            "waveform_nmse": 0.0536551756218208
+          },
+          {
+            "name": "butterworth-4-5000Hz",
+            "loss": 0.03977089866794792,
+            "grade": 96.17503252698278,
+            "spectral_nmse": 0.030472680631456694,
+            "log_spectral_rmse_db": 6.892728166307552,
+            "waveform_nmse": 0.05526767308528996
+          },
+          {
+            "name": "butterworth-2-6000Hz",
+            "loss": 0.03266868081741281,
+            "grade": 96.83647994518883,
+            "spectral_nmse": 0.023812283293091395,
+            "log_spectral_rmse_db": 6.104945793745353,
+            "waveform_nmse": 0.05352288126859189
+          },
+          {
+            "name": "butterworth-4-6000Hz",
+            "loss": 0.03371059848018278,
+            "grade": 96.73887463959971,
+            "spectral_nmse": 0.024228436217918346,
+            "log_spectral_rmse_db": 6.266187756841589,
+            "waveform_nmse": 0.055110413507338814
+          },
+          {
+            "name": "butterworth-2-6500Hz",
+            "loss": 0.03276249258249962,
+            "grade": 96.82768373001477,
+            "spectral_nmse": 0.02381992725133713,
+            "log_spectral_rmse_db": 6.008380158132492,
+            "waveform_nmse": 0.05628388575827816
+          },
+          {
+            "name": "butterworth-4-6500Hz",
+            "loss": 0.033370841490075284,
+            "grade": 96.77068094528813,
+            "spectral_nmse": 0.023945990749428648,
+            "log_spectral_rmse_db": 6.078672840209765,
+            "waveform_nmse": 0.05826189971703945
+          }
+        ]
+      }
+    },
+    {
+      "index": 12,
+      "name": "arcade-footstep",
+      "source": "original arcade sound ROM via MAME 6800 core",
+      "sound_rom_sha256": "16e6fe7d3f0bd84b2a23d97387ae1cca15bd8cb9ce0471a668cdbcca4619ce4f",
+      "source_sha256": "dd1243978fbee5f2a16022b8cad1345afeaf075f12c6d6f0ba8fe4a068e43ec7",
+      "command_events": [
+        {
+          "seconds": 0,
+          "command": 34
+        }
+      ],
+      "loop_verified": false,
+      "rms_error": 1.7436860888561876,
+      "offset": 102257,
+      "bytes": 816,
+      "samples": 1632,
+      "duration_seconds": 0.1075098814229249,
+      "crc32": "5b43fac1",
+      "optimization": {
+        "index": 12,
+        "name": "arcade-footstep",
+        "reference_pcm_sha256": "6c067484185f274cd6d85a0b5ee7e711f41e83d7e806de3b7b2c79bcf1f8e88f",
+        "baseline": {
+          "name": "existing",
+          "loss": 0.0329355468799995,
+          "grade": 96.8114615689738,
+          "spectral_nmse": 0.020204091972663794,
+          "log_spectral_rmse_db": 5.165836156533551,
+          "waveform_nmse": 0.08933567946462054
+        },
+        "selected": {
+          "name": "butterworth-4-4000Hz",
+          "loss": 0.017904811075615517,
+          "grade": 98.24101321844667,
+          "spectral_nmse": 0.012180606535213441,
+          "log_spectral_rmse_db": 4.763278275828535,
+          "waveform_nmse": 0.02862664782069403
+        },
+        "candidates": [
+          {
+            "name": "existing",
+            "loss": 0.0329355468799995,
+            "grade": 96.8114615689738,
+            "spectral_nmse": 0.020204091972663794,
+            "log_spectral_rmse_db": 5.165836156533551,
+            "waveform_nmse": 0.08933567946462054
+          },
+          {
+            "name": "unfiltered",
+            "loss": 0.0329355468799995,
+            "grade": 96.8114615689738,
+            "spectral_nmse": 0.020204091972663794,
+            "log_spectral_rmse_db": 5.165836156533551,
+            "waveform_nmse": 0.08933567946462054
+          },
+          {
+            "name": "butterworth-2-2000Hz",
+            "loss": 0.051397712692006305,
+            "grade": 95.11148711172225,
+            "spectral_nmse": 0.03586743043897047,
+            "log_spectral_rmse_db": 9.21091470821178,
+            "waveform_nmse": 0.04206882626128595
+          },
+          {
+            "name": "butterworth-4-2000Hz",
+            "loss": 0.05705450600806388,
+            "grade": 94.60250103624944,
+            "spectral_nmse": 0.03860590228312195,
+            "log_spectral_rmse_db": 9.828936165938202,
+            "waveform_nmse": 0.04703608619147893
+          },
+          {
+            "name": "butterworth-2-3000Hz",
+            "loss": 0.024159174442175718,
+            "grade": 97.64107230154588,
+            "spectral_nmse": 0.01638134561923021,
+            "log_spectral_rmse_db": 6.337611215267709,
+            "waveform_nmse": 0.021155565811867193
+          },
+          {
+            "name": "butterworth-4-3000Hz",
+            "loss": 0.027239770751398773,
+            "grade": 97.34825582819155,
+            "spectral_nmse": 0.016877072202878658,
+            "log_spectral_rmse_db": 7.000951353654022,
+            "waveform_nmse": 0.02332477572331035
+          },
+          {
+            "name": "butterworth-2-4000Hz",
+            "loss": 0.021291560414079702,
+            "grade": 97.91523192403086,
+            "spectral_nmse": 0.014464060893630925,
+            "log_spectral_rmse_db": 4.854109504756161,
+            "waveform_nmse": 0.04045345717829636
+          },
+          {
+            "name": "butterworth-4-4000Hz",
+            "loss": 0.017904811075615517,
+            "grade": 98.24101321844667,
+            "spectral_nmse": 0.012180606535213441,
+            "log_spectral_rmse_db": 4.763278275828535,
+            "waveform_nmse": 0.02862664782069403
+          },
+          {
+            "name": "butterworth-2-5000Hz",
+            "loss": 0.019632042953355664,
+            "grade": 98.07459533181287,
+            "spectral_nmse": 0.01323142581044985,
+            "log_spectral_rmse_db": 4.55340399893713,
+            "waveform_nmse": 0.0395592350073557
+          },
+          {
+            "name": "butterworth-4-5000Hz",
+            "loss": 0.021182620734062796,
+            "grade": 97.92567751311357,
+            "spectral_nmse": 0.012750859248217407,
+            "log_spectral_rmse_db": 4.654228056143207,
+            "waveform_nmse": 0.050099518273862755
+          },
+          {
+            "name": "butterworth-2-6000Hz",
+            "loss": 0.01999203201000581,
+            "grade": 98.03998155058042,
+            "spectral_nmse": 0.011647295894478576,
+            "log_spectral_rmse_db": 4.343062755011321,
+            "waveform_nmse": 0.05176104075922347
+          },
+          {
+            "name": "butterworth-4-6000Hz",
+            "loss": 0.02150067316053723,
+            "grade": 97.89518756810861,
+            "spectral_nmse": 0.01375905963439904,
+            "log_spectral_rmse_db": 4.665428077965082,
+            "waveform_nmse": 0.047993769290679895
+          },
+          {
+            "name": "butterworth-2-6500Hz",
+            "loss": 0.03447103757232674,
+            "grade": 96.66776194592914,
+            "spectral_nmse": 0.02325764371366571,
+            "log_spectral_rmse_db": 5.575708090548984,
+            "waveform_nmse": 0.07920500764415726
+          },
+          {
+            "name": "butterworth-4-6500Hz",
+            "loss": 0.03272809670180027,
+            "grade": 96.83090865772674,
+            "spectral_nmse": 0.02090812362771347,
+            "log_spectral_rmse_db": 5.328849977303768,
+            "waveform_nmse": 0.08196844261112873
+          }
+        ]
+      }
+    },
+    {
+      "index": 13,
+      "name": "arcade-rider-mount",
+      "source": "original arcade sound ROM via MAME 6800 core",
+      "sound_rom_sha256": "16e6fe7d3f0bd84b2a23d97387ae1cca15bd8cb9ce0471a668cdbcca4619ce4f",
+      "source_sha256": "ba41842f7001895174a1f1edd8d4c3c08df55c4be381f243252a10864fcc9a7f",
+      "command_events": [
+        {
+          "seconds": 0,
+          "command": 12
+        }
+      ],
+      "loop_verified": false,
+      "rms_error": 2.032295823390536,
+      "offset": 103073,
+      "bytes": 2607,
+      "samples": 5214,
+      "duration_seconds": 0.34347826086956523,
+      "crc32": "060e0bd2",
+      "optimization": {
+        "index": 13,
+        "name": "arcade-rider-mount",
+        "reference_pcm_sha256": "ed4be548b3a32bf2bce25afdb92a22006bbcae782d306f35568c07ef35b80266",
+        "baseline": {
+          "name": "existing",
+          "loss": 0.011142447642889002,
+          "grade": 98.89803383599774,
+          "spectral_nmse": 0.004444423365143913,
+          "log_spectral_rmse_db": 4.796757818104122,
+          "waveform_nmse": 0.013896243481752845
+        },
+        "selected": {
+          "name": "butterworth-2-6500Hz",
+          "loss": 0.008887924057416141,
+          "grade": 99.1190375218615,
+          "spectral_nmse": 0.0035547059369315675,
+          "log_spectral_rmse_db": 4.312243514448181,
+          "waveform_nmse": 0.01059799565745467
+        },
+        "candidates": [
+          {
+            "name": "existing",
+            "loss": 0.011142447642889002,
+            "grade": 98.89803383599774,
+            "spectral_nmse": 0.004444423365143913,
+            "log_spectral_rmse_db": 4.796757818104122,
+            "waveform_nmse": 0.013896243481752845
+          },
+          {
+            "name": "unfiltered",
+            "loss": 0.011142447642889002,
+            "grade": 98.89803383599774,
+            "spectral_nmse": 0.004444423365143913,
+            "log_spectral_rmse_db": 4.796757818104122,
+            "waveform_nmse": 0.013896243481752845
+          },
+          {
+            "name": "butterworth-2-2000Hz",
+            "loss": 0.030488280608581553,
+            "grade": 97.04137531864255,
+            "spectral_nmse": 0.012798417122546906,
+            "log_spectral_rmse_db": 8.607908877697286,
+            "waveform_nmse": 0.014846544369356512
+          },
+          {
+            "name": "butterworth-4-2000Hz",
+            "loss": 0.03328648784209054,
+            "grade": 96.77858094209613,
+            "spectral_nmse": 0.013318284931707133,
+            "log_spectral_rmse_db": 9.080746208370506,
+            "waveform_nmse": 0.01593316495963559
+          },
+          {
+            "name": "butterworth-2-3000Hz",
+            "loss": 0.01692028841497338,
+            "grade": 98.336124413316,
+            "spectral_nmse": 0.0059778904137007816,
+            "log_spectral_rmse_db": 6.597773940038385,
+            "waveform_nmse": 0.008278100067520083
+          },
+          {
+            "name": "butterworth-4-3000Hz",
+            "loss": 0.018662933110905017,
+            "grade": 98.16789906609146,
+            "spectral_nmse": 0.0061550202829543516,
+            "log_spectral_rmse_db": 7.017711351419336,
+            "waveform_nmse": 0.008598968104142348
+          },
+          {
+            "name": "butterworth-2-4000Hz",
+            "loss": 0.010524628242353928,
+            "grade": 98.95849859090917,
+            "spectral_nmse": 0.003729200683376384,
+            "log_spectral_rmse_db": 5.043539684484093,
+            "waveform_nmse": 0.008141288235954149
+          },
+          {
+            "name": "butterworth-4-4000Hz",
+            "loss": 0.01033810242135909,
+            "grade": 98.97676803472194,
+            "spectral_nmse": 0.0034909482141594226,
+            "log_spectral_rmse_db": 5.082295677341024,
+            "waveform_nmse": 0.00712405781923909
+          },
+          {
+            "name": "butterworth-2-5000Hz",
+            "loss": 0.009877726073931621,
+            "grade": 99.02188890606263,
+            "spectral_nmse": 0.003569855578471275,
+            "log_spectral_rmse_db": 4.706144879718728,
+            "waveform_nmse": 0.010557641088431624
+          },
+          {
+            "name": "butterworth-4-5000Hz",
+            "loss": 0.009752518017244001,
+            "grade": 99.03416749716118,
+            "spectral_nmse": 0.0035911454285867386,
+            "log_spectral_rmse_db": 4.668066927395395,
+            "waveform_nmse": 0.010298781292015504
+          },
+          {
+            "name": "butterworth-2-6000Hz",
+            "loss": 0.010577697740118186,
+            "grade": 98.95330188230234,
+            "spectral_nmse": 0.003994559010302095,
+            "log_spectral_rmse_db": 4.7796647449178655,
+            "waveform_nmse": 0.012233832089559584
+          },
+          {
+            "name": "butterworth-4-6000Hz",
+            "loss": 0.009138573072141661,
+            "grade": 99.09441841626162,
+            "spectral_nmse": 0.003571759532843788,
+            "log_spectral_rmse_db": 4.3832030453671464,
+            "waveform_nmse": 0.011058136170095493
+          },
+          {
+            "name": "butterworth-2-6500Hz",
+            "loss": 0.008887924057416141,
+            "grade": 99.1190375218615,
+            "spectral_nmse": 0.0035547059369315675,
+            "log_spectral_rmse_db": 4.312243514448181,
+            "waveform_nmse": 0.01059799565745467
+          },
+          {
+            "name": "butterworth-4-6500Hz",
+            "loss": 0.009136219750035793,
+            "grade": 99.09464950605987,
+            "spectral_nmse": 0.0036844725564868035,
+            "log_spectral_rmse_db": 4.364945813841492,
+            "waveform_nmse": 0.010887367445083337
+          }
+        ]
+      }
+    },
+    {
+      "index": 14,
+      "name": "bounce",
+      "offset": 105680,
+      "bytes": 1629,
+      "samples": 3258,
+      "duration_seconds": 0.21462450592885376,
+      "crc32": "a786de58",
+      "source_sha256": "c4ad5d66ebd3a43012905fb25ecc25908916ebb027c98d8e01137f4930de47e8",
+      "source_crop_seconds": null,
+      "loop_verified": false,
+      "rms_error": 4.482521817194048,
+      "optimization": {
+        "index": 14,
+        "name": "bounce",
+        "reference_pcm_sha256": "abf90f4db99a285de951458f34d433bbdbd5150ae2b5251f242e91a257f63229",
+        "baseline": {
+          "name": "existing",
+          "loss": 0.01062537584155397,
+          "grade": 98.94863357921265,
+          "spectral_nmse": 0.0054021300121968934,
+          "log_spectral_rmse_db": 3.8420822903207563,
+          "waveform_nmse": 0.02189102940306039
+        },
+        "selected": {
+          "name": "existing",
+          "loss": 0.01062537584155397,
+          "grade": 98.94863357921265,
+          "spectral_nmse": 0.0054021300121968934,
+          "log_spectral_rmse_db": 3.8420822903207563,
+          "waveform_nmse": 0.02189102940306039
+        },
+        "candidates": [
+          {
+            "name": "existing",
+            "loss": 0.01062537584155397,
+            "grade": 98.94863357921265,
+            "spectral_nmse": 0.0054021300121968934,
+            "log_spectral_rmse_db": 3.8420822903207563,
+            "waveform_nmse": 0.02189102940306039
+          },
+          {
+            "name": "unfiltered",
+            "loss": 0.01062537584155397,
+            "grade": 98.94863357921265,
+            "spectral_nmse": 0.0054021300121968934,
+            "log_spectral_rmse_db": 3.8420822903207563,
+            "waveform_nmse": 0.02189102940306039
+          },
+          {
+            "name": "butterworth-2-2000Hz",
+            "loss": 0.06369443841237547,
+            "grade": 94.01196094364816,
+            "spectral_nmse": 0.05598582995701786,
+            "log_spectral_rmse_db": 8.52998648625658,
+            "waveform_nmse": 0.06594428911420969
+          },
+          {
+            "name": "butterworth-4-2000Hz",
+            "loss": 0.074692163912452,
+            "grade": 93.04990150476833,
+            "spectral_nmse": 0.0652583390872953,
+            "log_spectral_rmse_db": 9.273036015381704,
+            "waveform_nmse": 0.07767514946982063
+          },
+          {
+            "name": "butterworth-2-3000Hz",
+            "loss": 0.025937286324823807,
+            "grade": 97.47184485147841,
+            "spectral_nmse": 0.01992148685359101,
+            "log_spectral_rmse_db": 5.889721455171028,
+            "waveform_nmse": 0.028990741381679994
+          },
+          {
+            "name": "butterworth-4-3000Hz",
+            "loss": 0.027595468076558435,
+            "grade": 97.3145591885286,
+            "spectral_nmse": 0.018873229212103004,
+            "log_spectral_rmse_db": 6.646196394628627,
+            "waveform_nmse": 0.02667700641017281
+          },
+          {
+            "name": "butterworth-2-4000Hz",
+            "loss": 0.015029275136568923,
+            "grade": 98.51932594411657,
+            "spectral_nmse": 0.008971337751792036,
+            "log_spectral_rmse_db": 4.669831898536532,
+            "waveform_nmse": 0.023925872198496324
+          },
+          {
+            "name": "butterworth-4-4000Hz",
+            "loss": 0.01481945871538002,
+            "grade": 98.53969505727261,
+            "spectral_nmse": 0.00909016906102788,
+            "log_spectral_rmse_db": 4.869163717849638,
+            "waveform_nmse": 0.018530612763563974
+          },
+          {
+            "name": "butterworth-2-5000Hz",
+            "loss": 0.013383927360482724,
+            "grade": 98.67928363583353,
+            "spectral_nmse": 0.00721862987246957,
+            "log_spectral_rmse_db": 4.352554085992378,
+            "waveform_nmse": 0.025268835003175158
+          },
+          {
+            "name": "butterworth-4-5000Hz",
+            "loss": 0.012304529779909569,
+            "grade": 98.78450313932856,
+            "spectral_nmse": 0.006804027895971656,
+            "log_spectral_rmse_db": 4.125423854702943,
+            "waveform_nmse": 0.023297194391525156
+          },
+          {
+            "name": "butterworth-2-6000Hz",
+            "loss": 0.011249429708599344,
+            "grade": 98.8875712185231,
+            "spectral_nmse": 0.005575453250095267,
+            "log_spectral_rmse_db": 3.8569039238542886,
+            "waveform_nmse": 0.02514677787575788
+          },
+          {
+            "name": "butterworth-4-6000Hz",
+            "loss": 0.011512881665804975,
+            "grade": 98.86181561555152,
+            "spectral_nmse": 0.006164627983723716,
+            "log_spectral_rmse_db": 3.8795845017720914,
+            "waveform_nmse": 0.024221484529008297
+          },
+          {
+            "name": "butterworth-2-6500Hz",
+            "loss": 0.013502345834607353,
+            "grade": 98.6677538645963,
+            "spectral_nmse": 0.00708417432519014,
+            "log_spectral_rmse_db": 4.217877705995003,
+            "waveform_nmse": 0.02873358540638168
+          },
+          {
+            "name": "butterworth-4-6500Hz",
+            "loss": 0.013146493203692527,
+            "grade": 98.70240944504268,
+            "spectral_nmse": 0.0065585423576693894,
+            "log_spectral_rmse_db": 4.203084047272003,
+            "waveform_nmse": 0.02869446024499039
+          }
+        ]
+      }
+    },
+    {
+      "index": 15,
+      "name": "coin",
+      "offset": 107309,
+      "bytes": 4297,
+      "samples": 8594,
+      "duration_seconds": 0.5661396574440053,
+      "crc32": "823c6328",
+      "source_sha256": "f0162b5d916b7dce4223c7a184d190f858cab8ed226be8358dca212178c8d6a1",
+      "source_crop_seconds": null,
+      "loop_verified": false,
+      "rms_error": 0.840143609519929,
+      "optimization": {
+        "index": 15,
+        "name": "coin",
+        "reference_pcm_sha256": "5e4cee0497589bca866395006426b377a66bd849a148b58e254863bf638a04dc",
+        "baseline": {
+          "name": "existing",
+          "loss": 0.001466276354631722,
+          "grade": 99.85358704638871,
+          "spectral_nmse": 0.0005235447608634957,
+          "log_spectral_rmse_db": 1.827491356946725,
+          "waveform_nmse": 0.0014963213583223441
+        },
+        "selected": {
+          "name": "existing",
+          "loss": 0.001466276354631722,
+          "grade": 99.85358704638871,
+          "spectral_nmse": 0.0005235447608634957,
+          "log_spectral_rmse_db": 1.827491356946725,
+          "waveform_nmse": 0.0014963213583223441
+        },
+        "candidates": [
+          {
+            "name": "existing",
+            "loss": 0.001466276354631722,
+            "grade": 99.85358704638871,
+            "spectral_nmse": 0.0005235447608634957,
+            "log_spectral_rmse_db": 1.827491356946725,
+            "waveform_nmse": 0.0014963213583223441
+          },
+          {
+            "name": "unfiltered",
+            "loss": 0.001466276354631722,
+            "grade": 99.85358704638871,
+            "spectral_nmse": 0.0005235447608634957,
+            "log_spectral_rmse_db": 1.827491356946725,
+            "waveform_nmse": 0.0014963213583223441
+          },
+          {
+            "name": "butterworth-2-2000Hz",
+            "loss": 0.0060531838166388826,
+            "grade": 99.39832367572507,
+            "spectral_nmse": 0.001614881281849881,
+            "log_spectral_rmse_db": 4.056704171453597,
+            "waveform_nmse": 0.003419387845213375
+          },
+          {
+            "name": "butterworth-4-2000Hz",
+            "loss": 0.006131051143703945,
+            "grade": 99.3906309583891,
+            "spectral_nmse": 0.0013602736856150042,
+            "log_spectral_rmse_db": 4.173399515629924,
+            "waveform_nmse": 0.0031783878506401915
+          },
+          {
+            "name": "butterworth-2-3000Hz",
+            "loss": 0.0034484158867604336,
+            "grade": 99.65634348192049,
+            "spectral_nmse": 0.0008550188867585693,
+            "log_spectral_rmse_db": 3.060755405148528,
+            "waveform_nmse": 0.0022208013829502246
+          },
+          {
+            "name": "butterworth-4-3000Hz",
+            "loss": 0.003433915282191015,
+            "grade": 99.6577836138591,
+            "spectral_nmse": 0.0008152358994618124,
+            "log_spectral_rmse_db": 3.0622611333482097,
+            "waveform_nmse": 0.002266189304139033
+          },
+          {
+            "name": "butterworth-2-4000Hz",
+            "loss": 0.002231968482166547,
+            "grade": 99.77730021069407,
+            "spectral_nmse": 0.0006666878562765395,
+            "log_spectral_rmse_db": 2.369471515169677,
+            "waveform_nmse": 0.0018160101945217766
+          },
+          {
+            "name": "butterworth-4-4000Hz",
+            "loss": 0.0021423473441927795,
+            "grade": 99.78622324963412,
+            "spectral_nmse": 0.0006614819099309136,
+            "log_spectral_rmse_db": 2.300799806780023,
+            "waveform_nmse": 0.0018332773384523015
+          },
+          {
+            "name": "butterworth-2-5000Hz",
+            "loss": 0.001717566622280827,
+            "grade": 99.82853783546271,
+            "spectral_nmse": 0.0006042945613815901,
+            "log_spectral_rmse_db": 1.9890518629739466,
+            "waveform_nmse": 0.0017067338407900261
+          },
+          {
+            "name": "butterworth-4-5000Hz",
+            "loss": 0.0016564761130977489,
+            "grade": 99.83462632623056,
+            "spectral_nmse": 0.000592200943907047,
+            "log_spectral_rmse_db": 1.942741778590258,
+            "waveform_nmse": 0.001685026574134509
+          },
+          {
+            "name": "butterworth-2-6000Hz",
+            "loss": 0.0015237397319317748,
+            "grade": 99.84785785184286,
+            "spectral_nmse": 0.0005397341278515544,
+            "log_spectral_rmse_db": 1.8697341390835474,
+            "waveform_nmse": 0.0015254288295195146
+          },
+          {
+            "name": "butterworth-4-6000Hz",
+            "loss": 0.0015288687104655506,
+            "grade": 99.84734651608854,
+            "spectral_nmse": 0.0005601810798701333,
+            "log_spectral_rmse_db": 1.853709178476971,
+            "waveform_nmse": 0.0015883305681235697
+          },
+          {
+            "name": "butterworth-2-6500Hz",
+            "loss": 0.0015512664062762257,
+            "grade": 99.84511362939588,
+            "spectral_nmse": 0.000527189527023417,
+            "log_spectral_rmse_db": 1.9064328099059829,
+            "waveform_nmse": 0.0015024881954403887
+          },
+          {
+            "name": "butterworth-4-6500Hz",
+            "loss": 0.0015482413936491366,
+            "grade": 99.84541519522865,
+            "spectral_nmse": 0.0005275085239617233,
+            "log_spectral_rmse_db": 1.901748250110808,
+            "waveform_nmse": 0.0015140818492223125
+          }
+        ]
+      }
+    },
+    {
+      "index": 16,
+      "name": "death",
+      "offset": 111606,
+      "bytes": 5824,
+      "samples": 11648,
+      "duration_seconds": 0.7673254281949934,
+      "crc32": "4610753d",
+      "source_sha256": "6697cd0141ce9bc09702131c0dbc90d63010d52e8b8dd5b02b02e9e809215b69",
+      "source_crop_seconds": null,
+      "loop_verified": false,
+      "rms_error": 4.7305032925788035,
+      "optimization": {
+        "index": 16,
+        "name": "death",
+        "reference_pcm_sha256": "b241f5c5a74a96d707bde6bdf49b8a7e8fd08e2c4f5ae9e64e1058aa141602ae",
+        "baseline": {
+          "name": "existing",
+          "loss": 0.015403498386328547,
+          "grade": 98.48301700646023,
+          "spectral_nmse": 0.008450967946106688,
+          "log_spectral_rmse_db": 4.435604978611113,
+          "waveform_nmse": 0.03245168870539376
+        },
+        "selected": {
+          "name": "butterworth-4-5000Hz",
+          "loss": 0.010543748000783091,
+          "grade": 98.95662626960561,
+          "spectral_nmse": 0.004688351022526076,
+          "log_spectral_rmse_db": 3.9503181065191315,
+          "waveform_nmse": 0.022640076761981313
+        },
+        "candidates": [
+          {
+            "name": "existing",
+            "loss": 0.015403498386328547,
+            "grade": 98.48301700646023,
+            "spectral_nmse": 0.008450967946106688,
+            "log_spectral_rmse_db": 4.435604978611113,
+            "waveform_nmse": 0.03245168870539376
+          },
+          {
+            "name": "unfiltered",
+            "loss": 0.015403498386328547,
+            "grade": 98.48301700646023,
+            "spectral_nmse": 0.008450967946106688,
+            "log_spectral_rmse_db": 4.435604978611113,
+            "waveform_nmse": 0.03245168870539376
+          },
+          {
+            "name": "butterworth-2-2000Hz",
+            "loss": 0.040327745863478454,
+            "grade": 96.12355375276411,
+            "spectral_nmse": 0.023717285915753852,
+            "log_spectral_rmse_db": 8.8239939277965,
+            "waveform_nmse": 0.02979199757908262
+          },
+          {
+            "name": "butterworth-4-2000Hz",
+            "loss": 0.04483369568396868,
+            "grade": 95.70901131259748,
+            "spectral_nmse": 0.025591774595697205,
+            "log_spectral_rmse_db": 9.39473925359838,
+            "waveform_nmse": 0.03307767720829453
+          },
+          {
+            "name": "butterworth-2-3000Hz",
+            "loss": 0.017279304012796665,
+            "grade": 98.30141988098684,
+            "spectral_nmse": 0.009321386585909596,
+            "log_spectral_rmse_db": 5.667853220047163,
+            "waveform_nmse": 0.01841988758611902
+          },
+          {
+            "name": "butterworth-4-3000Hz",
+            "loss": 0.022268310877193137,
+            "grade": 97.82167649723144,
+            "spectral_nmse": 0.011210504317304509,
+            "log_spectral_rmse_db": 6.856647878940884,
+            "waveform_nmse": 0.016551129068024112
+          },
+          {
+            "name": "butterworth-2-4000Hz",
+            "loss": 0.014162849489363843,
+            "grade": 98.60349356156215,
+            "spectral_nmse": 0.006490618291504953,
+            "log_spectral_rmse_db": 4.76780900503135,
+            "waveform_nmse": 0.02636022211777982
+          },
+          {
+            "name": "butterworth-4-4000Hz",
+            "loss": 0.012297049094895894,
+            "grade": 98.78523313824822,
+            "spectral_nmse": 0.005600087280090376,
+            "log_spectral_rmse_db": 4.836013858649758,
+            "waveform_nmse": 0.016270663288106453
+          },
+          {
+            "name": "butterworth-2-5000Hz",
+            "loss": 0.014509414094050491,
+            "grade": 98.5698098122621,
+            "spectral_nmse": 0.006350286815262568,
+            "log_spectral_rmse_db": 4.470870782403705,
+            "waveform_nmse": 0.034312195675302797
+          },
+          {
+            "name": "butterworth-4-5000Hz",
+            "loss": 0.010543748000783091,
+            "grade": 98.95662626960561,
+            "spectral_nmse": 0.004688351022526076,
+            "log_spectral_rmse_db": 3.9503181065191315,
+            "waveform_nmse": 0.022640076761981313
+          },
+          {
+            "name": "butterworth-2-6000Hz",
+            "loss": 0.015906907325076654,
+            "grade": 98.43421604771247,
+            "spectral_nmse": 0.0072082885636122265,
+            "log_spectral_rmse_db": 4.555464011043268,
+            "waveform_nmse": 0.038782797624005785
+          },
+          {
+            "name": "butterworth-4-6000Hz",
+            "loss": 0.014912714486702472,
+            "grade": 98.53064068723933,
+            "spectral_nmse": 0.007081916678923884,
+            "log_spectral_rmse_db": 4.4726886626289115,
+            "waveform_nmse": 0.034044237505266875
+          },
+          {
+            "name": "butterworth-2-6500Hz",
+            "loss": 0.016490415794298132,
+            "grade": 98.37771064654727,
+            "spectral_nmse": 0.008389532898416319,
+            "log_spectral_rmse_db": 4.720176659426816,
+            "waveform_nmse": 0.03511858907906729
+          },
+          {
+            "name": "butterworth-4-6500Hz",
+            "loss": 0.01721828947607825,
+            "grade": 98.30731617252512,
+            "spectral_nmse": 0.008738257164343542,
+            "log_spectral_rmse_db": 4.767493386441355,
+            "waveform_nmse": 0.03774483972062516
+          }
+        ]
+      }
+    },
+    {
+      "index": 17,
+      "name": "deflect",
+      "offset": 117430,
+      "bytes": 4195,
+      "samples": 8390,
+      "duration_seconds": 0.5527009222661396,
+      "crc32": "773df738",
+      "source_sha256": "640b52304b786bc65edbbf202c2e35d5354190203fa404e668b3a233ca4982fd",
+      "source_crop_seconds": null,
+      "loop_verified": false,
+      "rms_error": 6.898592902078327,
+      "optimization": {
+        "index": 17,
+        "name": "deflect",
+        "reference_pcm_sha256": "b8bc868cc902db1c68a34e93173987a1f8a2ab83bd78783d6a06bf1238e68f7b",
+        "baseline": {
+          "name": "existing",
+          "loss": 0.03108570521633302,
+          "grade": 96.98514827050087,
+          "spectral_nmse": 0.020221496559624894,
+          "log_spectral_rmse_db": 5.22943686070628,
+          "waveform_nmse": 0.07570943764795471
+        },
+        "selected": {
+          "name": "butterworth-4-6500Hz",
+          "loss": 0.027206794877495777,
+          "grade": 97.35138094751987,
+          "spectral_nmse": 0.017118608238609792,
+          "log_spectral_rmse_db": 5.027398817274184,
+          "waveform_nmse": 0.06609912758455146
+        },
+        "candidates": [
+          {
+            "name": "existing",
+            "loss": 0.03108570521633302,
+            "grade": 96.98514827050087,
+            "spectral_nmse": 0.020221496559624894,
+            "log_spectral_rmse_db": 5.22943686070628,
+            "waveform_nmse": 0.07570943764795471
+          },
+          {
+            "name": "unfiltered",
+            "loss": 0.03108570521633302,
+            "grade": 96.98514827050087,
+            "spectral_nmse": 0.020221496559624894,
+            "log_spectral_rmse_db": 5.22943686070628,
+            "waveform_nmse": 0.07570943764795471
+          },
+          {
+            "name": "butterworth-2-2000Hz",
+            "loss": 0.1184613942330746,
+            "grade": 89.40853972753318,
+            "spectral_nmse": 0.107022169589989,
+            "log_spectral_rmse_db": 11.348060364112655,
+            "waveform_nmse": 0.12317529425397719
+          },
+          {
+            "name": "butterworth-4-2000Hz",
+            "loss": 0.1305696045485769,
+            "grade": 88.45098930457168,
+            "spectral_nmse": 0.11548027814685055,
+            "log_spectral_rmse_db": 12.118619622921797,
+            "waveform_nmse": 0.13657821113447116
+          },
+          {
+            "name": "butterworth-2-3000Hz",
+            "loss": 0.07128145903137786,
+            "grade": 93.34615021753213,
+            "spectral_nmse": 0.06637833242255399,
+            "log_spectral_rmse_db": 8.303216024203946,
+            "waveform_nmse": 0.08202344099193802
+          },
+          {
+            "name": "butterworth-4-3000Hz",
+            "loss": 0.0756587171353112,
+            "grade": 92.96628977852706,
+            "spectral_nmse": 0.06914587572175819,
+            "log_spectral_rmse_db": 8.766124332615911,
+            "waveform_nmse": 0.08550250798748489
+          },
+          {
+            "name": "butterworth-2-4000Hz",
+            "loss": 0.05002159061476143,
+            "grade": 95.23613694595794,
+            "spectral_nmse": 0.045373610189285686,
+            "log_spectral_rmse_db": 6.619013100562452,
+            "waveform_nmse": 0.07085072922012349
+          },
+          {
+            "name": "butterworth-4-4000Hz",
+            "loss": 0.05327468180126014,
+            "grade": 94.94199540521069,
+            "spectral_nmse": 0.04777672556908106,
+            "log_spectral_rmse_db": 6.920023754183108,
+            "waveform_nmse": 0.07537851573493139
+          },
+          {
+            "name": "butterworth-2-5000Hz",
+            "loss": 0.038652198256368356,
+            "grade": 96.27861970337564,
+            "spectral_nmse": 0.03226431537055717,
+            "log_spectral_rmse_db": 5.706595450343739,
+            "waveform_nmse": 0.06831807571970136
+          },
+          {
+            "name": "butterworth-4-5000Hz",
+            "loss": 0.03975283444446704,
+            "grade": 96.1767034310893,
+            "spectral_nmse": 0.033480681913722936,
+            "log_spectral_rmse_db": 5.807565694102343,
+            "waveform_nmse": 0.06863724402801
+          },
+          {
+            "name": "butterworth-2-6000Hz",
+            "loss": 0.02968766550003898,
+            "grade": 97.11682809314591,
+            "spectral_nmse": 0.020440503656961456,
+            "log_spectral_rmse_db": 5.145498986067027,
+            "waveform_nmse": 0.06712582978793849
+          },
+          {
+            "name": "butterworth-4-6000Hz",
+            "loss": 0.02943468294137764,
+            "grade": 97.14069445792572,
+            "spectral_nmse": 0.01932031789487698,
+            "log_spectral_rmse_db": 5.113204114866267,
+            "waveform_nmse": 0.07053354743655536
+          },
+          {
+            "name": "butterworth-2-6500Hz",
+            "loss": 0.02780247231281711,
+            "grade": 97.29495958009767,
+            "spectral_nmse": 0.017861286799400793,
+            "log_spectral_rmse_db": 5.036836542495343,
+            "waveform_nmse": 0.06692370089559158
+          },
+          {
+            "name": "butterworth-4-6500Hz",
+            "loss": 0.027206794877495777,
+            "grade": 97.35138094751987,
+            "spectral_nmse": 0.017118608238609792,
+            "log_spectral_rmse_db": 5.027398817274184,
+            "waveform_nmse": 0.06609912758455146
+          }
+        ]
+      }
+    },
+    {
+      "index": 18,
+      "name": "egg-pickup",
+      "offset": 121625,
+      "bytes": 2179,
+      "samples": 4358,
+      "duration_seconds": 0.2870882740447958,
+      "crc32": "ca975028",
+      "source_sha256": "1f85bdf2c013a652b7853c9c5ff25c71a2e4a8db665dddef276f6ffc05566768",
+      "source_crop_seconds": null,
+      "loop_verified": false,
+      "rms_error": 1.8425270473311528,
+      "optimization": {
+        "index": 18,
+        "name": "egg-pickup",
+        "reference_pcm_sha256": "f192fe36e50264db90e7f623e201449ba7361e709bb3095982419a12449050d1",
+        "baseline": {
+          "name": "existing",
+          "loss": 0.005255482352324377,
+          "grade": 99.4771993344392,
+          "spectral_nmse": 0.002482717397929086,
+          "log_spectral_rmse_db": 2.9175363675580264,
+          "waveform_nmse": 0.009342682282994903
+        },
+        "selected": {
+          "name": "butterworth-2-6500Hz",
+          "loss": 0.0041001058235119615,
+          "grade": 99.59166363993666,
+          "spectral_nmse": 0.0019101020033224832,
+          "log_spectral_rmse_db": 2.584861806742706,
+          "waveform_nmse": 0.0073204631064987605
+        },
+        "candidates": [
+          {
+            "name": "existing",
+            "loss": 0.005255482352324377,
+            "grade": 99.4771993344392,
+            "spectral_nmse": 0.002482717397929086,
+            "log_spectral_rmse_db": 2.9175363675580264,
+            "waveform_nmse": 0.009342682282994903
+          },
+          {
+            "name": "unfiltered",
+            "loss": 0.005255482352324377,
+            "grade": 99.4771993344392,
+            "spectral_nmse": 0.002482717397929086,
+            "log_spectral_rmse_db": 2.9175363675580264,
+            "waveform_nmse": 0.009342682282994903
+          },
+          {
+            "name": "butterworth-2-2000Hz",
+            "loss": 0.01614416191351981,
+            "grade": 98.41123311842696,
+            "spectral_nmse": 0.007321915672431939,
+            "log_spectral_rmse_db": 6.02174809128494,
+            "waveform_nmse": 0.011189249928378707
+          },
+          {
+            "name": "butterworth-4-2000Hz",
+            "loss": 0.017253610976922025,
+            "grade": 98.30390270521109,
+            "spectral_nmse": 0.0076555558545364204,
+            "log_spectral_rmse_db": 6.251831194340754,
+            "waveform_nmse": 0.012021491830719424
+          },
+          {
+            "name": "butterworth-2-3000Hz",
+            "loss": 0.009550589364755885,
+            "grade": 99.05397614885595,
+            "spectral_nmse": 0.0037931868734060875,
+            "log_spectral_rmse_db": 4.736910034863705,
+            "waveform_nmse": 0.006945409978095512
+          },
+          {
+            "name": "butterworth-4-3000Hz",
+            "loss": 0.010047611257402682,
+            "grade": 99.00523389735119,
+            "spectral_nmse": 0.003924921868501565,
+            "log_spectral_rmse_db": 4.870394982245617,
+            "waveform_nmse": 0.007357077791857389
+          },
+          {
+            "name": "butterworth-2-4000Hz",
+            "loss": 0.0066342131691909546,
+            "grade": 99.34095095493481,
+            "spectral_nmse": 0.0025126230498000667,
+            "log_spectral_rmse_db": 3.8310997726076357,
+            "waveform_nmse": 0.006997363247861133
+          },
+          {
+            "name": "butterworth-4-4000Hz",
+            "loss": 0.006557054039156613,
+            "grade": 99.3485660834779,
+            "spectral_nmse": 0.002480144456547662,
+            "log_spectral_rmse_db": 3.8350711971009463,
+            "waveform_nmse": 0.006556502644421431
+          },
+          {
+            "name": "butterworth-2-5000Hz",
+            "loss": 0.005332081643511922,
+            "grade": 99.46961986582633,
+            "spectral_nmse": 0.0021048825966344708,
+            "log_spectral_rmse_db": 3.2123036620782073,
+            "waveform_nmse": 0.008018616093539635
+          },
+          {
+            "name": "butterworth-4-5000Hz",
+            "loss": 0.005128373741719125,
+            "grade": 99.48977922863443,
+            "spectral_nmse": 0.002015413322579442,
+            "log_spectral_rmse_db": 3.1423217859085555,
+            "waveform_nmse": 0.007841974976336522
+          },
+          {
+            "name": "butterworth-2-6000Hz",
+            "loss": 0.004951647597385526,
+            "grade": 99.50727504062273,
+            "spectral_nmse": 0.0022211341203687137,
+            "log_spectral_rmse_db": 2.919364020371168,
+            "waveform_nmse": 0.00834369512435881
+          },
+          {
+            "name": "butterworth-4-6000Hz",
+            "loss": 0.004939847944659849,
+            "grade": 99.50844342029396,
+            "spectral_nmse": 0.002205583639951494,
+            "log_spectral_rmse_db": 2.891487109987328,
+            "waveform_nmse": 0.008627211539365487
+          },
+          {
+            "name": "butterworth-2-6500Hz",
+            "loss": 0.0041001058235119615,
+            "grade": 99.59166363993666,
+            "spectral_nmse": 0.0019101020033224832,
+            "log_spectral_rmse_db": 2.584861806742706,
+            "waveform_nmse": 0.0073204631064987605
+          },
+          {
+            "name": "butterworth-4-6500Hz",
+            "loss": 0.004345806774691183,
+            "grade": 99.56729975419054,
+            "spectral_nmse": 0.0020256570773380194,
+            "log_spectral_rmse_db": 2.664133602519966,
+            "waveform_nmse": 0.007725698610670607
+          }
+        ]
+      }
+    }
+  ],
+  "note": "No 7800 recordings remain. Arcade player transporter fade replaces invulnerability; cliff destroyer replaces platform dissolve; rider mount replaces cheep. Fade capture stops at 2.8 seconds; cliff capture follows its original 90-tick allocation. Original 7800 scheduling remains; these are finite recordings, not soundboard emulation.",
+  "filter_search": {
+    "reference": "unchanged pre-ADPCM PCM; original source hashes checked",
+    "metric": "heuristic .60 spectral NMSE + .25 (log spectral RMSE dB / 30)^2 + .15 waveform NMSE",
+    "validated_perceptual_model": false,
+    "rate_and_lengths_unchanged": true,
+    "numpy_version": "1.24.4",
+    "scipy_version": "1.10.1",
+    "script_sha256": "4fe973af87b35640025ccf135b5268fda427d38452a31062bea931d3c8adb30d",
+    "cutoffs_hz": [
+      2000,
+      3000,
+      4000,
+      5000,
+      6000,
+      6500
+    ],
+    "orders": [
+      2,
+      4
+    ],
+    "zero_phase": true,
+    "stft_size": 256,
+    "stft_overlap": 192,
+    "log_floor_db": -50,
+    "baseline_sha256": "926599ac6ba72d7cadf784a0ababd4211b418955ef8aa81ad9de69d5f5e46f9e",
+    "improved_clips": 15
+  }
+}

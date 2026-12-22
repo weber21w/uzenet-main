@@ -10,16 +10,18 @@ PYTHON ?= python3
 RAM_TILES_COUNT ?= auto
 STACK_RESERVE ?= auto
 WITH_UZENET ?= 1
-UZENET_FIRMWARE ?= ../../../../uzenet-master/custom-firmware
+SAMPLE_AUDIO ?= 1
+AUDIO_PACK ?= audio-complete/JOUST.SFX
+UZENET_FIRMWARE ?= ../firmware-client
 SCREEN_LINES ?= 184
 MAX_SPRITES ?= 38
-NETWORK_BUILD ?= 2
+NETWORK_BUILD ?= 172
 
 PROJECT := JOUST78
 MCU ?= atmega644
 F_CPU ?= 28636360UL
 VIDEO_MODE ?= 3
-KERNEL_DIR ?= ../../../kernel
+KERNEL_DIR ?= ../kernel
 AVR_CC ?= avr-gcc
 AVR_OBJCOPY ?= avr-objcopy
 AVR_SIZE ?= avr-size
@@ -77,11 +79,12 @@ all: $(PROJECT).hex
 endif
 
 native:
-	$(PYTHON) $(ROOT)/tools/build_native.py --kernel $(KERNEL_DIR) --ram-tiles $(RAM_TILES_COUNT) --stack-reserve $(STACK_RESERVE) --screen-lines $(SCREEN_LINES) --max-sprites $(MAX_SPRITES) --with-uzenet $(WITH_UZENET) --uzenet-firmware $(UZENET_FIRMWARE) --network-build $(NETWORK_BUILD)
+	$(PYTHON) $(ROOT)/tools/build_native.py --kernel $(KERNEL_DIR) --ram-tiles $(RAM_TILES_COUNT) --stack-reserve $(STACK_RESERVE) --screen-lines $(SCREEN_LINES) --max-sprites $(MAX_SPRITES) --with-uzenet $(WITH_UZENET) --sample-audio $(SAMPLE_AUDIO) --audio-pack $(AUDIO_PACK) --uzenet-firmware $(UZENET_FIRMWARE) --network-build $(NETWORK_BUILD)
 	cp native/$(PROJECT).elf $(PROJECT).elf
 	cp native/$(PROJECT).hex $(PROJECT).hex
 	$(AVR_SIZE) -C --mcu=$(MCU) $(PROJECT).elf
-	@$(PACKROM) $(PROJECT).hex $(PROJECT).UZE $(INFO) > native/packrom.log 2>&1 || { cat native/packrom.log; exit 1; }
+	$(PYTHON) $(ROOT)/tools/prepare_dependency.py $(AUDIO_PACK) native/JOUST-DATA.bin --info $(INFO) --properties-out native/gameinfo.properties
+	@$(PACKROM) $(PROJECT).hex $(PROJECT).UZE native/gameinfo.properties > native/packrom.log 2>&1 || { cat native/packrom.log; exit 1; }
 	@echo "Packed $(PROJECT).UZE"
 
 uze: native
@@ -112,3 +115,4 @@ endif
 endif
 
 .PHONY: all clean native uze
+

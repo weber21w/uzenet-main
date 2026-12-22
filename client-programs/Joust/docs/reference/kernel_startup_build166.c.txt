@@ -1,0 +1,203 @@
+/* Build 166 private Uzebox startup reference.
+ * Copyright (C) 2008-2009 Alec Bourque, GPL-3.0-or-later. */
+
+void wdt_init(void)
+{
+
+#if TRUE_RANDOM_GEN == 1	
+	wdt_randomize();
+#endif
+
+    MCUSR = 0;
+    wdt_disable();
+    return;
+}
+
+/**
+ * Dynamically sets the rasterizer parameters:
+ * firstScanlineToRender = First scanline to render
+ * scanlinesToRender     = Total number of vertical lines to render. 
+ */
+void SetRenderingParameters(u8 firstScanlineToRender, u8 scanlinesToRender){        
+	render_lines_count=scanlinesToRender;
+	first_render_line=firstScanlineToRender;
+}
+
+
+/*
+ * I/O initialization table
+ * The io_set macro is used to build an array of register,value pairs.
+ * Using an array take less flash than discrete AVR instrustructions.
+ */
+#define io_set(a,b) ((_SFR_MEM_ADDR(a) & 0xff) + ((b)<<8))
+#define set_io_end  0x0001
+
+const u16 io_table[] PROGMEM ={
+	io_set(TCCR1B,0x00),	//stop timers
+	io_set(TCCR0B,0x00),
+
+	io_set(SPL, UZEBOX_STACK_TOP & 0xFFU),
+	io_set(SPH, UZEBOX_STACK_TOP >> 8),
+
+	io_set(DDRC,0xff), 		//video dac
+
+	io_set(DDRD,   (1 << PD7) | (1 << PD6) | (1 << PD4) | (1 << PD1)), // Audio-out, Chip Select, LED, UART TX
+	io_set(PORTD,  (1 << PD6) | (1 << PD4) | (1 << PD5) | (1 << PD3) | (1 << PD2) | (1 << PD0)), // Set CS high, LED on, pull-up for all inputs (PD3, PD2 are buttons)
+
+	//setup port A for joypads
+
+	io_set(DDRA,   0x0C), // Set only control lines (CLK, Latch) as outputs
+	io_set(PORTA,  0xFB), // Activate pullups on the data lines and unused pins
+
+#if MIDI_IN == 1
+	io_set(UCSR0B,(1<<RXEN0)), //set UART for MIDI in
+	io_set(UCSR0C,(1<<UCSZ01)+(1<<UCSZ00)),
+	io_set(UBRR0L,56), //31250 bauds (.5% error)
+#endif
+	
+	//clear timers
+	io_set(TCNT1H,0),
+	io_set(TCNT1L,0),
+
+	//set sync generator counter on TIMER1
+	io_set(OCR1AH,HDRIVE_CL_TWICE>>8),
+	io_set(OCR1AL,HDRIVE_CL_TWICE&0xff),
+
+	io_set(TCCR1B,(1<<WGM12)+(1<<CS10)),//CTC mode, use OCR1A for match
+	io_set(TIMSK1,(1<<OCIE1A)),			//generate interrupt on match
+
+	//set clock divider counter for AD725 on TIMER0
+	//outputs 14.31818Mhz (4FSC)
+	io_set(TCCR0A,(1<<COM0A0)+(1<<WGM01)), //toggle on compare match + CTC
+	io_set(OCR0A,0), //divide main clock by 2
+	io_set(TCCR0B,(1<<CS00)), //enable timer, no pre-scaler
+
+	//set sound PWM on TIMER2
+	io_set(TCCR2A,(1<<COM2A1)+(1<<WGM21)+(1<<WGM20)), //Fast PWM	
+	io_set(OCR2A,0), //duty cycle (amplitude)
+	io_set(TCCR2B,(1<<CS20)),  //enable timer, no pre-scaler	
+	
+	io_set(DDRB,   (1 << SYNC_PIN) | (1 << VIDEOCE_PIN) | (1 << PB3) | (1 << PB7) | (1 << PB5)), // 4FSC, SCK, MOSI
+	io_set(PORTB,  (1 << SYNC_PIN) | (1 << VIDEOCE_PIN) | (1 << PB6) | (1 << PB2) | (1 << PB1)), // Set sync & chip enable line to hi, MISO and unused pins pull-up
+	
+	//set sync generator counter, COMPB for Vsync on TIMER1
+	io_set(OCR1BL,0x1D),
+	io_set(OCR1BH,0x03)
+};
+
+
+void Initialize(void){
+
+	cli();
+
+	//Initialize I/O registers
+	u16 val;
+	u8 *ptr;
+	for(u8 j=0;j<(sizeof(io_table)>>1);j++){
+		val=pgm_read_word(&io_table[j]);
+		ptr=(u8*)(val&0xff);
+		*ptr=val>>8;
+	}
+#if (NO_EEPROM_FORMAT == 0)
+	if(!isEepromFormatted()) FormatEeprom();
+#endif
+	//InitSoundPort(); //ramp-up sound to avoid click
+
+#if (CUSTOM_SOUND_MIXER == 0)
+	#if SOUND_MIXER == MIXER_TYPE_VSYNC
+	
+		//Initialize the stock VSYNC mixer buffer
+		//ramp up to avoid initial click
+		for(int j=0;j<MIX_BANK_SIZE*2;j++){
+			mix_buf[j]=0x80;
+		}
+
+		mix_pos=mix_buf;
+		mix_bank=0;
+	#endif
+
+	#if (NO_CHANNELS == 0)
+		#if MIXER_CHAN4_TYPE == 0
+			//initialize stock mixer LFSR
+			tr4_barrel_lo=1;
+			tr4_barrel_hi=1;
+			tr4_params=0b00000001; //15 bits no divider (1)
+		#endif
+	#endif
+#endif
+
+	#if (UART > 0)
+		InitUartRxBuffer();
+		InitUartTxBuffer();
+	#endif
+
+	#if SNES_MOUSE == 1
+		snesMouseEnabled=false;
+	#endif
+
+#if (CUSTOM_SOUND_MIXER == 0) && (NO_CHANNELS == 0)
+	//silence all stock sound channels
+	for(u8 i=0;i<CHANNELS;i++){
+		mixer.channels.all[i].volume=0;
+	}
+#endif
+
+	//set sync parameters. starts at odd field, in pre-eq pulses, line 1, vsync flag cleared
+	sync_phase=0;
+	sync_flags=0;
+	sync_pulse=SYNC_PRE_EQ_PULSES+SYNC_EQ_PULSES+SYNC_POST_EQ_PULSES;
+
+	//set rendering parameters
+	render_lines_count=FRAME_LINES;
+	first_render_line=FIRST_RENDER_LINE;
+
+	sound_enabled=1;
+
+	InitializeVideoMode();
+
+	sei();
+
+	DisplayLogo();
+
+}
+
+
+	u8 UartUnreadCount(){
+		return (u8)((uart_rx_head-uart_rx_tail) & (UART_RX_BUFFER_SIZE-1));
+	}
+	void InitUartRxBuffer(){
+		uart_rx_tail=0;
+		uart_rx_head=0;
+	}
+	void InitUartTxBuffer(){
+		uart_tx_tail=0;
+		uart_tx_head=0;
+	}
+
+	void InitializeVideoMode(){
+
+		//disable sprites
+		for(int i=0;i<MAX_SPRITES;i++){
+			sprites[i].x=(SCREEN_TILES_H*TILE_WIDTH);		
+		}
+		
+		#if SCROLLING == 1
+		//	for(int i=0;i<(OVERLAY_LINES*VRAM_TILES_H);i++){
+		//		overlay_vram[i]=RAM_TILES_COUNT;
+		//	}
+			Screen.scrollHeight=VRAM_TILES_V;
+			Screen.overlayHeight=0;
+		#endif
+
+
+		//fill
+		for(unsigned int i=0;i<VRAM_SIZE;i++){
+			vram[i]=0x80+5;
+		}
+		#if SCROLLING == 0
+		//non-scrolling scanline renderer prefetches one harmless guard tile after the final visible row.
+		vram[VRAM_SIZE+(VRAM_TILES_H*OVERLAY_LINES)]=0x80+5;
+		#endif
+
+	}
+

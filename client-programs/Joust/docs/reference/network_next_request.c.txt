@@ -1,0 +1,10 @@
+/* Behavioral reference only; not part of the ROM build. */
+bool JoustNet_NextRequest(void){
+ if(joust_network_phase==JNET_NEXT && idle()){
+  u8 chat=JoustChat_Op();
+  if(chat){JoustNet_Request(JNET_CHAT_READ,chat,0);return true;}
+  UzeboxRawInput raw=UzeboxInput_ReadRaw();net.cursor=(u8)raw.p0_buttons;net.request[3]=(u8)net.cursor;
+  if(JoustNet_Request(JNET_WAIT,UM_EXCHANGE,1))net.preview=JoustPreview_Append(net.preview,(u8)raw.p0_buttons);
+ }
+ return false;
+}

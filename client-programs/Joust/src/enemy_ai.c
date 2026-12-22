@@ -444,6 +444,7 @@ u8 BuildBirdSpawnDifficultyTimerIndex(u8 bird_type, u8 bucket)
 	return (u8)((bird_type << BIRD_SPAWN_TIMER_BUCKET_SHIFT) + bucket);
 }
 
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || defined(JOUST_C_GAMEPLAY_REFERENCE)
 u8 GetBirdSpawnProgressionValue(u8 level, u8 difficulty)
 {
 	return (u8)((ClampBirdSpawnProgressionLevel(level) >> 1u) + difficulty);
@@ -495,6 +496,8 @@ u8 GetBirdSpawnAIMode(u8 bird_type, u8 level, u8 difficulty)
 	return mode;
 }
 
+#endif
+
 u8 GetAIActionValidBirdTypeCount(void)
 {
 	return AI_ACTION_VALID_BIRD_TYPE_COUNT;
@@ -523,6 +526,7 @@ bool AIActionCategoryFallsBackToDistantProfile(u8 action_category)
 		action_category != AIActionCat_FarApproach;
 }
 
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || defined(JOUST_C_GAMEPLAY_REFERENCE)
 u8 GetAIActionTimerForCategory(u8 action_category, u8 ai_mode, u8 bird_type)
 {
 	bool passive_mode;
@@ -545,6 +549,8 @@ u8 GetAIActionTimerForCategory(u8 action_category, u8 ai_mode, u8 bird_type)
 	}
 	return passive_mode ? JOUST_READ_BYTE(AITimerApproachPassive_ByType, bird_type) : JOUST_READ_BYTE(AITimerDistantPassive_Or_ApproachAggressive_ByType, bird_type);
 }
+
+#endif
 
 u8 GetTrollMinimumGrabBaseY(void)
 {
@@ -711,6 +717,9 @@ u8 GetBirdPhysicsIndexMinForType(u8 level, u8 difficulty, u8 bird_type)
 		BirdPhysicsTypeUsesFastProfile(level, bird_type));
 }
 
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO && !defined(JOUST_C_GAMEPLAY_REFERENCE)
+extern void BirdFlapOrAction(u8 x);
+#else
 static void BirdFlapOrAction(u8 x)
 {
 	if(R8Array(GameObjectState, x) == State_TrollHasBird){
@@ -720,6 +729,14 @@ static void BirdFlapOrAction(u8 x)
 	ApplyBirdFlapPhysics(x);
 }
 
+#endif
+
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO && !defined(JOUST_C_GAMEPLAY_REFERENCE)
+extern void SetBirdRandomTurnTimers(u8 x, u8 a);
+extern void DecrementAndProcessBirdTurnTimer(u8 x);
+extern u8 AdjustBirdYBasedOnAltitude(u8 x);
+extern void AdjustBirdYBasedOnAltitudeAndResetEventTimer(u8 x);
+#else
 static void SetBirdRandomTurnTimers(u8 x, u8 a)
 {
 	u8 y;
@@ -802,6 +819,11 @@ static void AdjustBirdYBasedOnAltitudeAndResetEventTimer(u8 x)
 	W8Array(GameObjectTimerResetValue, x, AdjustBirdYBasedOnAltitude(x));
 }
 
+#endif
+
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO && !defined(JOUST_C_GAMEPLAY_REFERENCE)
+extern void FindBestTargetForGameObject(u8 x);
+#else
 static void CalculateProximityMetric(u8 x, u8 y)
 {
 	u8 xdist;
@@ -843,6 +865,10 @@ static void FindBestTargetForGameObject(u8 x)
 	}
 }
 
+#endif
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO && !defined(JOUST_C_GAMEPLAY_REFERENCE)
+extern u8 CalculateProximityCategoryIndexForAI(u8 x);
+#else
 static u8 CalculateProximityCategoryIndexForAI(u8 x)
 {
 	u8 y = R8Array(GameObjectPreyIndex, x);
@@ -864,6 +890,12 @@ static u8 CalculateProximityCategoryIndexForAI(u8 x)
 	return BuildAIProximityIndex(base, R8Array(GameObjectYVelocityHi, x));
 }
 
+#endif
+
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO && !defined(JOUST_C_GAMEPLAY_REFERENCE)
+extern u8 DetermineAIActionBasedOnProximity(u8 x);
+extern void BirdAI_ReTargetOrYAdjust(u8 x);
+#else
 static u8 DetermineAIActionBasedOnProximity(u8 x)
 {
 	u8 index;
@@ -897,6 +929,14 @@ static void BirdAI_ReTargetOrYAdjust(u8 x)
 	DetermineAIActionBasedOnProximity(x);
 }
 
+#endif
+
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO && !defined(JOUST_C_GAMEPLAY_REFERENCE)
+extern void HunterBirdRepositionAfterSlideFail(u8 x);
+extern void ClampHunterSeekingVerticalVelocity(u8 x);
+extern void HunterBirdReachedRider(u8 x, u8 y);
+extern void EnemyBirdIsSeekingRider(u8 x, u8 state);
+#else
 static void HunterBirdRepositionAfterSlideFail(u8 x)
 {
 	W8Array(GameObjectDirection, x, (u8)((R8Array(GameObjectDirection, x) ^ 0xFFu) + 1u));
@@ -1000,6 +1040,9 @@ static void EnemyBirdIsSeekingRider(u8 x, u8 state)
 	}
 }
 
+#endif
+
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || defined(JOUST_C_GAMEPLAY_REFERENCE)
 void AutoPilotBirdLogic(u8 x)
 {
 	u8 state;
@@ -1083,3 +1126,5 @@ void UpdateAIParametersForLevel(void)
 	W8(PterryWave, 0u);
 }
 
+
+#endif

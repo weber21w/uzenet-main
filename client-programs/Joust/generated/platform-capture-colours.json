@@ -1,0 +1,27 @@
+{
+  "reference": "Actual AVR-emulated DAC samples in platform rectangles",
+  "platform_inks": [
+    {
+      "ink": "gold",
+      "rom_code": "1A",
+      "uzebox_dac": 118,
+      "captured_platform_pixels": 180,
+      "nearest_dac": true
+    },
+    {
+      "ink": "dark brown",
+      "rom_code": "10",
+      "uzebox_dac": 1,
+      "captured_platform_pixels": 319,
+      "nearest_dac": true
+    },
+    {
+      "ink": "olive",
+      "rom_code": "14",
+      "uzebox_dac": 27,
+      "captured_platform_pixels": 555,
+      "nearest_dac": true
+    }
+  ],
+  "missing_inks": 0
+}

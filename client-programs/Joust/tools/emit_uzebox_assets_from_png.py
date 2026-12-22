@@ -75,7 +75,7 @@ BANKS = [
 
 # Keep these counts aligned with uzebox/joust_uzebox_assets.c.
 BANK_TILE_COUNTS = {
-	BANK_BG: 0xE0,
+	BANK_BG: 0xF0,
 	BANK_ACTORS: 0xC0,
 	BANK_RIDERS_EGGS: 0x5B,
 	BANK_LARGE_EFFECTS: 0x68,
@@ -170,6 +170,9 @@ def rider_tile(rows: Sequence[Sequence[int]], role: str, encoding: str) -> bytes
 
 
 FONT_5X7 = {
+	"<": ("00010", "00100", "01000", "10000", "01000", "00100", "00010"),
+	">": ("01000", "00100", "00010", "00001", "00010", "00100", "01000"),
+	"-": ("00000", "00000", "00000", "11111", "00000", "00000", "00000"),
 	# The ROM reuses zero as letter O in messages; do not add a diagonal slash.
 	"0": ("01110", "10001", "10001", "10001", "10001", "10001", "01110"),
 	"1": ("00100", "01100", "00100", "00100", "00100", "00100", "01110"),
@@ -209,6 +212,9 @@ FONT_5X7 = {
 	"Z": ("11111", "00001", "00010", "00100", "01000", "10000", "11111"),
 }
 
+# Offline-extracted SNES shapes retain native five-column storage and spacing.
+FONT_5X7.update({k:tuple(v) for k,v in json.loads((Path(__file__).resolve().parents[1]/"assets/snes_font_adapted.json").read_text())["glyphs"].items()})
+
 LIFE_ICON_5X7 = (
 	"00100",
 	"01110",
@@ -238,6 +244,10 @@ SCORE_DIGIT_3X5 = {
 SCORE_POPUP_TEXT = ("250", "500", "750", "1000", "500", "3000")
 
 def glyph_name_for_char_code(code: int) -> Optional[str]:
+	if code == 0x31:
+		return "-"
+	if code in (0x32, 0x33):
+		return "<" if code == 0x32 else ">"
 	if 0x01 <= code <= 0x0A:
 		return str(code - 0x01)
 	if 0x0C <= code <= 0x15:
@@ -840,6 +850,8 @@ def main() -> int:
 	copied = 0
 	if sheets and refs:
 		copied = populate_from_ripped_png(banks, sheets, refs)
+		from joust_sprite_details import variants
+		banks = variants(banks, "warm")
 	args.out.mkdir(parents=True, exist_ok=True)
 	header = args.out / "joust_uzebox_asset_banks.h"
 	inc = args.out / "joust_uzebox_asset_banks.inc"
@@ -864,3 +876,4 @@ def main() -> int:
 
 if __name__ == "__main__":
 	raise SystemExit(main())
+

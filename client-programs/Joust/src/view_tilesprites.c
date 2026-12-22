@@ -6,6 +6,7 @@
 #include "joust7800_tables.h"
 
 #include <string.h>
+#include <stddef.h>
 #include "../generated/joust_rom_platforms.h"
 
 #define VIEW_SPRITE_TILE_PLAYER_BIRD_BASE 0x20u
@@ -32,6 +33,15 @@ u8 JoustView_GetScorePopupVariant(u8 char_data_lo)
 	}
 }
 
+/* Scenery tables point into the original MARIA background objects, never the
+ * object flag arrays. Keep their dynamic reads on the ordinary RAM translator. */
+#if defined(__AVR__) && JOUST_PACKED_BIRD_FLAGS
+extern u8 JoustReadScenery(u16 addr);
+static inline u8 read_scenery(u16 addr){return JoustReadScenery(addr);}
+#else
+static inline u8 read_scenery(u16 addr){return *RP(addr);}
+#endif
+
 static u8 screen_x_from_7800(u8 x)
 {
 	/* MARIA's eight-bit X coordinate clips through $FF to the left edge. */
@@ -57,18 +67,18 @@ static u8 view_flags_from_object(u8 obj)
 	else if(obj<10u && RP(GameObjectState)[obj]==State_Invincible)flags|=JoustViewSpriteFlag_PaletteFlash;
 #if defined(__AVR__) && JOUST_NATIVE_VIDEO
 	/* Hardware presentation consumes direction and the local spawn flash. */
-	if(RP(GameObjectDirection)[obj] == Direction_Left)flags|=JoustViewSpriteFlag_FlipX;
+	if(JoustObjectFlag(GameObjectDirection,obj) == Direction_Left)flags|=JoustViewSpriteFlag_FlipX;
 	return flags;
 #else
 	u8 state = RP(GameObjectState)[obj];
 
-	if(RP(GameObjectDirection)[obj] == Direction_Left){
+	if(JoustObjectFlag(GameObjectDirection,obj) == Direction_Left){
 		flags |= JoustViewSpriteFlag_FlipX;
 	}
-	if(RP(BirdInvulnerable)[obj] != 0u || state == State_Invincible){
+	if(R8Array(BirdInvulnerable,obj) != 0u || state == State_Invincible){
 		flags |= JoustViewSpriteFlag_Invulnerable;
 	}
-	if(RP(GameObjectInAir)[obj] != 0u){
+	if(JoustObjectFlag(GameObjectInAir,obj) != 0u){
 		flags |= JoustViewSpriteFlag_Airborne;
 	}
 	if(state == State_Hit || state == PterryState_DefeatedVisual){
@@ -118,9 +128,9 @@ static u8 view_rider_sprite_id(u8 obj)
 static u8 view_bird_tile_id(u8 obj)
 {
 	if(RP(GameObjectState)[obj]==State_Invincible)return obj<2u?VIEW_SPRITE_TILE_PLAYER_BIRD_BASE+(obj<<3u)+2u:VIEW_SPRITE_TILE_ENEMY_BIRD_BASE+((RP(ObjectBirdLevelAndType)[obj]&3u)<<3u)+2u;
-	u8 frame = RP(GameObjectInAir)[obj]
+	u8 frame = JoustObjectFlag(GameObjectInAir,obj)
 		? (u8)(RP(GameObjectAnimationFrame)[obj] % 3u)
-		: (u8)(3u + RP(GameObjectFootstepAnimIndex)[obj] % 5u);
+		: (u8)(3u + R8Array(GameObjectFootstepAnimIndex,obj) % 5u);
 
 	if(obj < 2u){
 		return (u8)(VIEW_SPRITE_TILE_PLAYER_BIRD_BASE + (obj << 3u) + frame);
@@ -197,28 +207,36 @@ static void put_glyph_value(JoustViewFrame *frame, u8 tx, u8 ty, u8 value)
 
 static void build_score_hud_tiles(JoustViewFrame *frame)
 {
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO
+    (void)frame; /* Native raster consumes packed original character codes. */
+#else
 	/* Scores store six BCD digits in tens; the seventh glyph is a fixed zero.
 	 * Share one readable black row, with lives next to the selected score. */
 	const u8 *buffer=RP(HudDisplayStringBuffer);
 	u8 player=(R8(TimerLo)>>7)&(R8(PlayerCount)&1u);
-	fill_tile_span(frame,2,17,21,JoustViewTile_Empty);
-	put_tile(frame,3,21,JOUST_VIEW_TILE_GLYPH_BASE+0x26u); /* P */
-	put_glyph_value(frame,4,21,player+2u);
+	fill_tile_span(frame,4,15,21,JoustViewTile_Empty);
+	put_tile(frame,4,21,JOUST_VIEW_TILE_GLYPH_BASE+0x26u); /* P */
+	put_glyph_value(frame,5,21,player+2u);
 	for(u8 col=0;col<6;col++){
 		u8 value=buffer[player*13+col];
 		if(col==5u && !value)value=1u;
 		put_glyph_value(frame,6+col,21,value);
 	}
-	put_tile(frame,13,21,JOUST_VIEW_TILE_GLYPH_BASE+0x22u); /* L */
-	u8 lives=RP(P0Lives)[player],x=14;
+	put_tile(frame,12,21,JOUST_VIEW_TILE_GLYPH_BASE+0x22u); /* L */
+	u8 lives=RP(P0Lives)[player],x=13;
 	if(lives&128u)lives=0;
 	if(lives>=100u){put_glyph_value(frame,x++,21,2);lives-=100u;}
 	u8 tens=0;
 	while(lives>=10u){lives-=10u;tens++;}
-	if(tens || x==15u)put_glyph_value(frame,x++,21,tens+1u);
+	if(tens || x==14u)put_glyph_value(frame,x++,21,tens+1u);
 	put_glyph_value(frame,x,21,lives+1u);
+#endif
 }
 
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO && !defined(JOUST_C_VIEW_MESSAGES_REFERENCE)
+extern void JoustView_MessageGlyphs(JoustViewFrame *);
+#define build_message_glyph_tiles JoustView_MessageGlyphs
+#else
 static void build_message_glyph_tiles(JoustViewFrame *frame)
 {
 	static const u8 message_rows[4] JOUST_FLASH = {4,7,9,16};
@@ -237,6 +255,8 @@ static void build_message_glyph_tiles(JoustViewFrame *frame)
 		}
 	}
 }
+
+#endif
 
 #if !(defined(__AVR__) && JOUST_NATIVE_VIDEO)
 static void update_summary_for_sprite(JoustViewFrame *frame, u8 index, u8 type, u8 priority)
@@ -319,6 +339,7 @@ static void add_pixel_sprite(JoustViewFrame *frame,u8 type,u8 object_index,
 	add_pixel_sprite(frame,type,obj,id,tile,x,y,w,h,flags)
 #endif
 
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO)
 static void build_lava_tiles(JoustViewFrame *frame)
 {
 	fill_tile_span(frame,0u,19u,23u,JoustViewTile_Lava);
@@ -326,7 +347,7 @@ static void build_lava_tiles(JoustViewFrame *frame)
 		LeftLavaLevelWave2,RightLavaLevelWave2,LeftLavaLevelWave3,RightLavaLevelWave3};
 	for(u8 i=0u;i<6u;i++){
 		u16 addr=JOUST_READ_WORD(levels,i);
-		u8 high=R8(addr),x=R8(addr+1u);
+		u8 high=read_scenery(addr),x=read_scenery(addr+1u);
 		/* These bytes are MARIA graphics-high pointers, not world Y values.
 		 * $AF..$A8 reveal one through eight rasters in the existing zone. */
 		if(high<0xA8u || high>0xAFu || (x>=160u && x<248u))continue;
@@ -338,7 +359,12 @@ static void build_lava_tiles(JoustViewFrame *frame)
 	}
 }
 
-void JoustView_VisitBackgroundPatches(void (*sink)(void *,u8,u8,u8),void *context)
+#endif
+
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO && !defined(JOUST_C_VIEW_BRIDGE_REFERENCE)
+extern void JoustView_BridgePatches(void (*sink)(void *,u8,u8,u8),void *context,const u8 *patterns);
+#else
+static void JoustView_BridgePatches(void (*sink)(void *,u8,u8,u8),void *context,const u8 *patterns)
 {
  for(u8 side=0;side<2;side++){
   u8 step=side?(u8)(0x82u-R8(BridgeRightGfxByte2)):(u8)(R8(BridgeLeftGfxByte2)+3u);
@@ -348,25 +374,87 @@ void JoustView_VisitBackgroundPatches(void (*sink)(void *,u8,u8,u8),void *contex
    s8 delta=(s8)step-(side?2:3)-k*8;
    if(delta<0)delta=0;
    u8 pattern=k==3u?9u+(u8)delta:delta>8?8u:(u8)delta;
-   sink(context,x+(side?16u:0u),20u,JOUST_READ_BYTE(JoustRomBridgePatterns,side*14u+pattern));
+   sink(context,x+(side?16u:0u),20u,JOUST_READ_BYTE(patterns,side*14u+pattern));
   }
  }
+}
+#endif
+
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO && !defined(JOUST_C_VIEW_BACKGROUND_REFERENCE)
+extern void JoustView_BackgroundPatches(void (*)(void *,u8,u8,u8),void *,const u8 *const *);
+void JoustView_VisitBackgroundPatches(void (*sink)(void *,u8,u8,u8),void *context)
+{
+ static const u8 *const tables[3] JOUST_FLASH={JoustRomBridgePatterns,JoustRomSpawnPositions,JoustRomSpawnCells};
+ JoustView_BackgroundPatches(sink,context,tables);
+}
+#else
+void JoustView_VisitBackgroundPatches(void (*sink)(void *,u8,u8,u8),void *context)
+{
+ JoustView_BridgePatches(sink,context,JoustRomBridgePatterns);
  for(u8 pad=0;pad<4;pad++){
   static const u8 present_bits[4] JOUST_FLASH={0,0x10,0x08,0x04};
   if(pad && !(R8(PlatformPresentBitmask)&JOUST_READ_BYTE(present_bits,pad)))continue;
   u16 addr=((u16)JOUST_READ_BYTE(SpawnPlatformDLObjectHiLUT,pad)<<8)|JOUST_READ_BYTE(SpawnPlatformDLObjectLoLUT,pad);
-  u8 pw=R8(addr+1u),color;
+  u8 pw=read_scenery(addr+1u),color;
   if(pw==0x9Cu)color=2;
-  else if(pw==0x7Cu && R8(addr)==0xB6u)color=0;
+  else if(pw==0x7Cu && read_scenery(addr)==0xB6u)color=0;
   else if(pw==0x7Cu)color=1;
   else continue;
   for(u8 x=0;x<3;x++)sink(context,JOUST_READ_BYTE(JoustRomSpawnPositions,pad*2)+x,
    JOUST_READ_BYTE(JoustRomSpawnPositions,pad*2+1),JOUST_READ_BYTE(JoustRomSpawnCells,pad*9+color*3+x));
  }
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO
+ /* MARIA draws lava behind the opaque base. Keep full cells outside it;
+  * only its two mixed boundary cells need a composited background tile. */
+ static const u16 lava_levels[2] __attribute__((section(".joust_bg_tail")))={LeftLavaLevelWave2,LeftLavaLevelWave3};
+ for(u8 i=0;i<2;i++){
+  u16 addr=JOUST_READ_WORD(lava_levels,i);
+  u8 high=read_scenery(addr),x=read_scenery(addr+1u);
+  if(high<0xA8u || high>0xAFu || (x>=160u && x<248u))continue;
+  u8 row=22u-i,height=0xAFu-high;
+  for(u8 col=0;col<6;col++)sink(context,col<3?col:col+14,row,JOUST_VIEW_TILE_LAVA_SURFACE_BASE+height);
+  sink(context,3u,row,0xE0u+height);
+  sink(context,16u,row,0xE0u+height);
+ }
+#endif
 }
+
+#endif
 
 static void patch_tile(void *context,u8 x,u8 y,u8 tile){put_tile(context,x,y,tile);}
 
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_VIEW_SHAKE_REFERENCE)
+void JoustView_VisitShakeSpans(void (*sink)(void *,u8,u8,u8,s8),void *context)
+{
+ static const u16 coords[4] JOUST_FLASH={Platform0XCoordinate,Platform4XCoordinate,Platform5XCoordinate,Platform6XCoordinate};
+ static const u8 original[4] JOUST_FLASH={0x37,0x2e,0,0x88};
+ static const u8 spans[4][3] JOUST_FLASH={{6,11,14},{5,11,6},{0,2,5},{17,19,5}};
+ static const u8 slots[4] JOUST_FLASH={16,14,15,15};
+ static const u8 first[4] JOUST_FLASH={0x3e,0x1c,0x2d,0x2d};
+ for(u8 i=0;i<4;i++){
+  u8 es=RP(ESRoutineIndex)[JOUST_READ_BYTE(slots,i)]&127;
+  u8 begin=JOUST_READ_BYTE(first,i);
+  s8 shift=(s8)(read_scenery(JOUST_READ_WORD(coords,i))-JOUST_READ_BYTE(original,i));
+  if(es>=begin && es<begin+8u && (shift==1 || shift==-1))sink(context,
+   JOUST_READ_BYTE(spans[i],0),JOUST_READ_BYTE(spans[i],1),JOUST_READ_BYTE(spans[i],2),shift);
+ }
+}
+
+#endif
+
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO
+const u8 *const JoustView_StaticTables[3] JOUST_FLASH __attribute__((used,externally_visible))={&JoustRomPlatforms[0][0],JoustRomPlatformCells,JoustRomBottomCells};
+#endif
+
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO && !defined(JOUST_C_VIEW_STATIC_REFERENCE)
+typedef char JoustStaticTileLayout[(JOUST_VIEW_TILE_COLUMNS==20 && JOUST_VIEW_TILE_ROWS==24 &&
+ offsetof(JoustViewFrame,tile_sink)==0 && offsetof(JoustViewFrame,sink_context)==4)?1:-1];
+extern void JoustView_StaticTiles(JoustViewFrame *,const u8 *const *);
+static void build_static_tiles(JoustViewFrame *frame)
+{
+ JoustView_StaticTiles(frame,JoustView_StaticTables);
+}
+#else
 static void build_static_tiles(JoustViewFrame *frame)
 {
 	u8 present = R8(PlatformPresentBitmask);
@@ -393,21 +481,34 @@ static void build_static_tiles(JoustViewFrame *frame)
 	for(u8 y=20u;y<23u;y++)for(u8 x=0;x<20u;x++)put_tile(frame,x,y,JOUST_READ_BYTE(JoustRomBottomCells,(y-20u)*20u+x));
 	JoustView_VisitBackgroundPatches(patch_tile,frame);
 	/* Bridge retreat must not clear the higher lava occupying the same row. */
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO)
 	build_lava_tiles(frame);
+#endif
 	build_score_hud_tiles(frame);
 	build_message_glyph_tiles(frame);
 }
 
+#endif
+
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO && !defined(JOUST_C_VIEW_BIRDS_REFERENCE)
+typedef char JoustBirdViewLayout[(sizeof(JoustViewFrame)==13 &&
+ offsetof(JoustViewFrame,sprite_sink)==2 && offsetof(JoustViewFrame,sink_context)==4 &&
+ offsetof(JoustViewFrame,sprite_room)==6 && offsetof(JoustViewFrame,actor_rotation)==10 &&
+ offsetof(JoustViewFrame,players_first)==11 && offsetof(JoustViewFrame,sprite_count)==12 &&
+ sizeof(JoustViewSprite)==9 && JOUST_VIEW_MAX_SPRITES==64)?1:-1];
+extern void JoustView_BirdRange(JoustViewFrame *,u8,u8);
+#define build_bird_range JoustView_BirdRange
+#else
 static void build_bird_range(JoustViewFrame *frame,u8 begin,u8 end)
 {
 	for(u8 iteration = begin; iteration < end; iteration++){
-		if(frame->sprite_room && !frame->sprite_room(frame->sink_context))return;
+		if(frame->sprite_room && begin>=2u && !frame->sprite_room(frame->sink_context))return;
 		u8 y = (u8)(9u - iteration);
 		if(frame->players_first != 0u){
-			u8 rotation=frame->sprite_room ? frame->actor_rotation >> 2u : frame->actor_rotation;
+			u8 rotation=frame->sprite_room ? frame->actor_rotation : frame->actor_rotation;
 			y = iteration < 2u ? iteration : (u8)(2u + ((iteration - 2u + rotation) & 7u));
 		}
-		if(frame->sprite_room && y>=2u && ((RP(GameObjectAlive)[y]==0u)!=(frame->players_first==2u)))continue;
+		if(frame->sprite_room && y>=2u && ((JoustObjectFlag(GameObjectAlive,y)==0u)!=(frame->players_first==2u)))continue;
 		u8 state = RP(GameObjectState)[y];
 		if(state != State_Dead && state != State_Born1 && state != State_Born2){
 			u8 flags = view_flags_from_object(y);
@@ -424,24 +525,24 @@ static void build_bird_range(JoustViewFrame *frame,u8 begin,u8 end)
 				3u,
 				12u,
 				10u,
-				RP(GameObjectDirection)[y],
+				JoustObjectFlag(GameObjectDirection,y),
 				RP(GameObjectAnimationFrame)[y],
 				RP(BirdObjectPaletteAndWidth)[y],
 				JoustViewPriority_Actor,
 				flags);
 			if(state==State_Invincible && !frame->sprite_room){
 				add_sprite_ext(frame,JoustViewSprite_SpawnFeet,y,JoustViewSpriteId_SpawnFeet,
-					(u8)(0xC0u+(y<2u?y:2u)),screen_x_from_7800((u8)(RP(GameObjectXCoordHi)[y]+(RP(GameObjectDirection)[y]==Direction_Right))),
+					(u8)(0xC0u+(y<2u?y:2u)),screen_x_from_7800((u8)(RP(GameObjectXCoordHi)[y]+(JoustObjectFlag(GameObjectDirection,y)==Direction_Right))),
 					screen_y_from_7800(RP(GameObjectYCoordHi)[y],5u),8u,8u,
-					0u,0u,8u,8u,RP(GameObjectDirection)[y],0u,0u,JoustViewPriority_Actor,flags);
+					0u,0u,8u,8u,JoustObjectFlag(GameObjectDirection,y),0u,0u,JoustViewPriority_Actor,flags);
 			}
-			if(RP(GameObjectAlive)[y] != 0u){
+			if(JoustObjectFlag(GameObjectAlive,y) != 0u){
 				add_sprite_ext(frame,
 					JoustViewSprite_Rider,
 					y,
 					view_rider_sprite_id(y),
 					view_rider_tile_id(y),
-					screen_x_from_7800((u8)(RP(GameObjectXCoordHi)[y] + RP(GameObjectDirection)[y])),
+					screen_x_from_7800((u8)(RP(GameObjectXCoordHi)[y] + JoustObjectFlag(GameObjectDirection,y))),
 					screen_y_from_7800(RP(GameObjectYCoordHi)[y], 0x0Fu),
 					8u,
 					8u,
@@ -449,7 +550,7 @@ static void build_bird_range(JoustViewFrame *frame,u8 begin,u8 end)
 					0u,
 					6u,
 					8u,
-					RP(GameObjectDirection)[y],
+					JoustObjectFlag(GameObjectDirection,y),
 					RP(ObjectBirdLevelAndType)[y],
 					RP(RiderObjectPaletteAndWidth)[y],
 					JoustViewPriority_Rider,
@@ -458,17 +559,22 @@ static void build_bird_range(JoustViewFrame *frame,u8 begin,u8 end)
 		}
 	}
 }
+#endif
 
 static void build_bird_sprites(JoustViewFrame *frame)
 {
 	build_bird_range(frame,0u,10u);
 }
 
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO && !defined(JOUST_C_VIEW_ACTORS_REFERENCE)
+extern void JoustView_Pterries(JoustViewFrame *);
+#define build_pterry_sprites JoustView_Pterries
+#else
 static void build_pterry_sprites(JoustViewFrame *frame)
 {
 	for(u8 iteration=0u;iteration<3u;iteration++){
 		u8 y=(u8)(2u-iteration);
-		if(frame->sprite_room)y=(u8)((iteration+(frame->actor_rotation>>2u))%3u);
+		if(frame->sprite_room)y=(u8)((iteration+frame->actor_rotation)%3u);
 		if(frame->sprite_room && !frame->sprite_room(frame->sink_context))return;
 		u8 obj = (u8)(0x0Au + y);
 		if(RP(GameObjectState)[obj] != State_Dead){
@@ -478,7 +584,7 @@ static void build_pterry_sprites(JoustViewFrame *frame)
 				JoustViewSprite_Pterry,
 				obj,
 				JoustViewSpriteId_Pterry,
-				(u8)(VIEW_SPRITE_TILE_PTERRY_BASE + (RP(GameObjectAnimationFrame)[obj] % 6u) + (RP(GameObjectDirection)[obj]==Direction_Left?6u:0u)),
+				(u8)(VIEW_SPRITE_TILE_PTERRY_BASE + (RP(GameObjectAnimationFrame)[obj] % 6u) + (JoustObjectFlag(GameObjectDirection,obj)==Direction_Left?6u:0u)),
 				screen_x_from_7800(RP(GameObjectXCoordHi)[obj]),
 				screen_y_from_7800(RP(GameObjectYCoordHi)[obj], 0x10u),
 				16u,
@@ -487,7 +593,7 @@ static void build_pterry_sprites(JoustViewFrame *frame)
 				3u,
 				16u,
 				10u,
-				RP(GameObjectDirection)[obj],
+				JoustObjectFlag(GameObjectDirection,obj),
 				RP(GameObjectAnimationFrame)[obj],
 				RP(ObjectBirdLevelAndType)[obj],
 				JoustViewPriority_ActorBack,
@@ -495,12 +601,17 @@ static void build_pterry_sprites(JoustViewFrame *frame)
 		}
 	}
 }
+#endif
 
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO && !defined(JOUST_C_VIEW_ACTORS_REFERENCE)
+extern void JoustView_EggRiders(JoustViewFrame *);
+#define build_egg_and_rider_sprites JoustView_EggRiders
+#else
 static void build_egg_and_rider_sprites(JoustViewFrame *frame)
 {
 	for(u8 iteration=0u;iteration<12u;iteration++){
 		u8 y=(u8)(11u-iteration);
-		if(frame->sprite_room)y=(u8)((iteration+(frame->actor_rotation>>2u))%12u);
+		if(frame->sprite_room)y=(u8)((iteration+frame->actor_rotation)%12u);
 		if(frame->sprite_room && !frame->sprite_room(frame->sink_context))return;
 		u8 state = RP(EggStateBase)[y];
 		u8 obj = (u8)(0x0Du + y);
@@ -556,7 +667,12 @@ static void build_egg_and_rider_sprites(JoustViewFrame *frame)
 		}
 	}
 }
+#endif
 
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO && !defined(JOUST_C_VIEW_EFFECTS_REFERENCE)
+extern void JoustView_Flames(JoustViewFrame *);
+#define build_flame_sprites JoustView_Flames
+#else
 static void build_flame_sprites(JoustViewFrame *frame)
 {
 	if(R8(BridgeBurningWidth)<0x1Eu || !R8(ESRoutineIndex+7u))return;
@@ -570,14 +686,19 @@ static void build_flame_sprites(JoustViewFrame *frame)
 			0u,0u,8u,16u,Direction_Right,low,0x3Eu,JoustViewPriority_Effect,JoustViewSpriteFlag_None);
 	}
 }
+#endif
 
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO && !defined(JOUST_C_VIEW_EFFECTS_REFERENCE)
+extern void JoustView_Effects(JoustViewFrame *);
+#define build_effect_sprites JoustView_Effects
+#else
 static __attribute__((noinline,noclone)) void build_effect_sprites(JoustViewFrame *frame)
 {
 	if(!frame->sprite_room)build_flame_sprites(frame);
 	for(u8 sparkle=0u;sparkle<3u;sparkle++){
 		if(frame->sprite_room && !frame->sprite_room(frame->sink_context))return;
 		u16 addr=sparkle==0u?0x1FB2u:sparkle==1u?0x1FC9u:0x1FCDu;
-		u8 low=R8(addr),x=R8(addr+3u);
+		u8 low=read_scenery(addr),x=read_scenery(addr+3u);
 		if(x>=160u || low<0xBEu || low>0xC3u)continue;
 		add_sprite_ext(frame,JoustViewSprite_LavaSparkle,sparkle,JoustViewSpriteId_LavaSparkle,
 			(u8)(0xD1u+low-0xBEu),x,sparkle?176u:168u,8u,8u,0u,0u,8u,8u,
@@ -686,6 +807,7 @@ static __attribute__((noinline,noclone)) void build_effect_sprites(JoustViewFram
 		}
 	}
 }
+#endif
 
 void JoustView_ClearFrame(JoustViewFrame *frame)
 {
@@ -791,6 +913,20 @@ void JoustView_VisitSpriteCommands(void (*sprite_sink)(void *, const JoustViewSp
 	visit_ordered(NULL, sprite_sink, context, rotation, false, sprite_room);
 }
 
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO && defined(JOUST_C_VIEW_SCENE_REFERENCE)
+/* Both native passes supply a room callback, including replay's always-true
+ * callback. Keep that contract visible when assembly supplies the arguments,
+ * so the compiler can discard the unused generic traversal branch. */
+void JoustView_VisitNativeCommands(void (*sprite_sink)(void *, const JoustViewSprite *),
+    void *context, u8 rotation, bool (*sprite_room)(void *)) __attribute__((nonnull(4)));
+void JoustView_VisitNativeCommands(void (*sprite_sink)(void *, const JoustViewSprite *),
+    void *context, u8 rotation, bool (*sprite_room)(void *))
+{
+    visit_ordered(NULL,sprite_sink,context,rotation,false,sprite_room);
+}
+#endif
+
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_VIEW_BACKGROUND_FRAME_REFERENCE)
 void JoustView_VisitBackground(void (*tile_sink)(void *, u8, u8, u8), void *context)
 {
 	JoustViewFrame frame;
@@ -808,3 +944,6 @@ void JoustView_VisitBackgroundSpans(void (*tile_sink)(void *, u8, u8, u8),
 	frame.tile_sink=tile_sink;frame.span_sink=span_sink;frame.sink_context=context;
 	build_static_tiles(&frame);
 }
+
+
+#endif

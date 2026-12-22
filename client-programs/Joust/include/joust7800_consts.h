@@ -66,6 +66,8 @@
 #define SFX_PlayerFootstep 0x06u
 #define SFX_PterryDefeated 0x07u
 #define SFX_PterryCharging 0x08u
+/* Audio-only cue; ScheduleSFX normalizes this to charging in gameplay RAM. */
+#define SFX_PterryArrival 0x88u
 #define SFX_PlayerBorn 0x09u
 #define SFX_Invulnerable 0x0Au
 #define SFX_EggWigglingHatching 0x0Bu

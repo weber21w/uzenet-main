@@ -1,0 +1,42 @@
+/* SD score I/O borrows tile pixels, FAT state and stack only for the transfer.
+ * Each difficulty owns a preallocated sector; no file growth or FAT writes. */
+#include <avr/io.h>
+#include <avr/pgmspace.h>
+#include <string.h>
+#include <uzebox.h>
+#include "joust_sd.h"
+#include "joust_audio.h"
+#include "joust_local_scores.h"
+#include "joust7800_ram.h"
+extern uint8_t ram_tiles[];
+extern uint8_t JAB_ScoresOnTileStack(uint8_t);
+static uint8_t transfer_scores(uint8_t writing){
+ extern volatile uint8_t sync_phase,render_lines_count;
+ #if JOUST_SAMPLE_AUDIO
+ uint8_t audio=joust_audio_enabled;
+ #endif
+ /* The mixer must stop touching SPI before SD owns it. Rendering stays black
+  * while tile pixels hold the sector buffer and the borrowed resident stack. */
+ while(sync_phase!=0){}
+ render_lines_count=0;
+ #if JOUST_SAMPLE_AUDIO
+ joust_audio_enabled=0;
+ #endif
+ uint8_t ok=JAB_ScoresOnTileStack(writing);
+ PORTD|=_BV(PD6);PORTA|=_BV(PA4);
+ #if JOUST_SAMPLE_AUDIO
+ joust_audio_enabled=audio;
+ #endif
+ memset(vram,128,VRAM_SIZE);
+ while(sync_phase!=0){}
+ render_lines_count=FRAME_LINES;
+ return ok;
+}
+uint8_t *JoustLocalScores_Load(void){
+ uint8_t *p=JoustLocalScores_Workspace();p[0]=transfer_scores(0);
+ if(!p[0])memset(p+2,0,30);
+ return p+2;
+}
+void JoustLocalScores_Save(void){
+ uint8_t *p=JoustLocalScores_Workspace();p[0]=transfer_scores(1);
+}

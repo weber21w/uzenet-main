@@ -1,0 +1,33 @@
+/* Build 160 behavioral reference. These excerpts are not compiled. */
+
+/* src/game.c */
+u8 Cpu_GetCarry(void)
+{
+	return CpuCarryFlag;
+}
+
+void Cpu_SetCarry(u8 carry)
+{
+	CpuCarryFlag = (u8)(carry != 0u);
+}
+
+
+/* src/render.c */
+void DisplayRoutineInit(void)
+{
+	W8(RenderListDirty, 1u);
+}
+
+void CommitRenderListToDisplayLists(void)
+{
+	if(R8(RenderListDirty) != 0u){
+		ProcessScorePopups();
+		W8(RenderListDirty, 0u);
+	}
+}
+/* src/platform_stub.c */
+void Video_AddSpriteStub(u8 object_index)
+{
+	(void)object_index;
+}
+

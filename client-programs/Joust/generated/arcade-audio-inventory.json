@@ -1,0 +1,216 @@
+{
+  "archive": "/mnt/c/uzebox-master/demos/demos/joust-full-quality.zip",
+  "sha256": "0b65f6101ee4212c00aef0c98c3d17be47c43d6d4a1d37ce431de165e1b57d30",
+  "wav_count": 23,
+  "samples": [
+    {
+      "name": "egg-pickup-air.wav",
+      "bytes": 27966,
+      "channels": 1,
+      "sample_rate": 44100,
+      "bits": 16,
+      "frames": 13961,
+      "duration_seconds": 0.3166
+    },
+    {
+      "name": "enemy-respawn.wav",
+      "bytes": 136846,
+      "channels": 1,
+      "sample_rate": 44100,
+      "bits": 16,
+      "frames": 68401,
+      "duration_seconds": 1.551
+    },
+    {
+      "name": "flap.wav",
+      "bytes": 16846,
+      "channels": 1,
+      "sample_rate": 44100,
+      "bits": 16,
+      "frames": 8401,
+      "duration_seconds": 0.1905
+    },
+    {
+      "name": "flap-hold.wav",
+      "bytes": 35538,
+      "channels": 1,
+      "sample_rate": 44100,
+      "bits": 16,
+      "frames": 17747,
+      "duration_seconds": 0.4024
+    },
+    {
+      "name": "grabbed.wav",
+      "bytes": 38614,
+      "channels": 1,
+      "sample_rate": 44100,
+      "bits": 16,
+      "frames": 19285,
+      "duration_seconds": 0.4373
+    },
+    {
+      "name": "hatch.wav",
+      "bytes": 104874,
+      "channels": 1,
+      "sample_rate": 44100,
+      "bits": 16,
+      "frames": 52415,
+      "duration_seconds": 1.1885
+    },
+    {
+      "name": "hiscore-bass.wav",
+      "bytes": 84286,
+      "channels": 1,
+      "sample_rate": 44100,
+      "bits": 16,
+      "frames": 42121,
+      "duration_seconds": 0.9551
+    },
+    {
+      "name": "hiscore-error.wav",
+      "bytes": 63936,
+      "channels": 1,
+      "sample_rate": 44100,
+      "bits": 16,
+      "frames": 31946,
+      "duration_seconds": 0.7244
+    },
+    {
+      "name": "hiscore-treble.wav",
+      "bytes": 96592,
+      "channels": 1,
+      "sample_rate": 44100,
+      "bits": 16,
+      "frames": 48274,
+      "duration_seconds": 1.0946
+    },
+    {
+      "name": "lose.wav",
+      "bytes": 81210,
+      "channels": 1,
+      "sample_rate": 44100,
+      "bits": 16,
+      "frames": 40583,
+      "duration_seconds": 0.9202
+    },
+    {
+      "name": "ptero.wav",
+      "bytes": 84050,
+      "channels": 1,
+      "sample_rate": 44100,
+      "bits": 16,
+      "frames": 42003,
+      "duration_seconds": 0.9524
+    },
+    {
+      "name": "ptero-alt.wav",
+      "bytes": 66540,
+      "channels": 1,
+      "sample_rate": 44100,
+      "bits": 16,
+      "frames": 33248,
+      "duration_seconds": 0.7539
+    },
+    {
+      "name": "rescue.wav",
+      "bytes": 34356,
+      "channels": 1,
+      "sample_rate": 44100,
+      "bits": 16,
+      "frames": 17156,
+      "duration_seconds": 0.389
+    },
+    {
+      "name": "skid.wav",
+      "bytes": 30210620,
+      "channels": 1,
+      "sample_rate": 48000,
+      "bits": 16,
+      "frames": 15105288,
+      "duration_seconds": 314.6935
+    },
+    {
+      "name": "start.wav",
+      "bytes": 177284,
+      "channels": 1,
+      "sample_rate": 44100,
+      "bits": 16,
+      "frames": 88620,
+      "duration_seconds": 2.0095
+    },
+    {
+      "name": "steps.wav",
+      "bytes": 52104,
+      "channels": 1,
+      "sample_rate": 44100,
+      "bits": 16,
+      "frames": 26030,
+      "duration_seconds": 0.5902
+    },
+    {
+      "name": "unknown.wav",
+      "bytes": 60622,
+      "channels": 1,
+      "sample_rate": 44100,
+      "bits": 16,
+      "frames": 30289,
+      "duration_seconds": 0.6868
+    },
+    {
+      "name": "attract.wav",
+      "bytes": 249222,
+      "channels": 1,
+      "sample_rate": 44100,
+      "bits": 16,
+      "frames": 124589,
+      "duration_seconds": 2.8251
+    },
+    {
+      "name": "bounce.wav",
+      "bytes": 18974,
+      "channels": 1,
+      "sample_rate": 44100,
+      "bits": 16,
+      "frames": 9465,
+      "duration_seconds": 0.2146
+    },
+    {
+      "name": "coin.wav",
+      "bytes": 49974,
+      "channels": 1,
+      "sample_rate": 44100,
+      "bits": 16,
+      "frames": 24965,
+      "duration_seconds": 0.5661
+    },
+    {
+      "name": "death.wav",
+      "bytes": 67722,
+      "channels": 1,
+      "sample_rate": 44100,
+      "bits": 16,
+      "frames": 33839,
+      "duration_seconds": 0.7673
+    },
+    {
+      "name": "deflect.wav",
+      "bytes": 48792,
+      "channels": 1,
+      "sample_rate": 44100,
+      "bits": 16,
+      "frames": 24374,
+      "duration_seconds": 0.5527
+    },
+    {
+      "name": "egg-pickup.wav",
+      "bytes": 25362,
+      "channels": 1,
+      "sample_rate": 44100,
+      "bits": 16,
+      "frames": 12659,
+      "duration_seconds": 0.2871
+    }
+  ],
+  "existing_pcm_directory": "/mnt/c/uzebox-master/demos/Joust/data/pcm",
+  "note": "Original masters retained in place. No encoding, trimming or production audio backend enabled."
+}

@@ -1,0 +1,12 @@
+/* The Joust shadow removed ProcessSprites and built with NO_FADER=1.
+ * The linked callback therefore contained a single RET. Palette source
+ * data is retained in kernel/videoMode13/paletteTable.h. */
+
+	//Callback invoked during hsync
+	void VideoModeVsync(){
+		
+		ProcessFading();
+		ProcessSprites();
+
+	}
+

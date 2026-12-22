@@ -1,8 +1,20 @@
 #include "joust7800_ram.h"
 
 u8 ram[JOUST7800_RAM_SIZE];
+#if JOUST_PACKED_BIRD_FLAGS
+u8 __attribute__((noinline)) JoustReadPackedRam(u16 addr){
+ u8 code=JoustPackedLocation(addr);
+ return code!=255?JoustPackedReadCode(code):ram[JoustRam_Index(addr)];
+}
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || defined(JOUST_C_PACKED_RAM_WRITER_REFERENCE)
+void __attribute__((noinline)) JoustWritePackedRam(u16 addr,u8 value){
+ u8 code=JoustPackedLocation(addr);
+ if(code!=255)JoustPackedWriteCode(code,value);else ram[JoustRam_Index(addr)]=value;
+}
+#endif
+#endif
 
-#if JOUST_COMPACT_RAM
+#if JOUST_COMPACT_RAM && !defined(__AVR__)
 #include "joust7800_flash.h"
 #include <stdlib.h>
 #ifndef __AVR__

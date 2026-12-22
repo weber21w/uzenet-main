@@ -120,6 +120,7 @@ u8 GetTrollPullVelocityHiAfterGrab(u8 y_velocity_lo, u8 y_velocity_hi, u8 pullin
 	return (u8)(y_velocity_hi + (u8)(vy >> 8u));
 }
 
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || defined(JOUST_C_GAMEPLAY_REFERENCE)
 static void SetTrollGrabGfxFrame(u8 x)
 {
 	x = ClampTrollTargetIndex(x);
@@ -257,3 +258,5 @@ void TrollAiLogic(void)
 	}
 	TrollIsRetreating();
 }
+
+#endif

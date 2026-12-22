@@ -1,0 +1,23 @@
+/* Behavioral reference only; not part of the ROM build. */
+void JoustNet_PollRequests(void){
+ if((joust_network_phase==JNET_STATUS_LOBBY || joust_network_phase==JNET_STATUS_INPUT) && idle()){
+  u16 since=net.serial.started;JoustNet_Request(joust_network_phase,UM_COMPACT_STATUS,0);net.serial.started=since;
+ }
+ if((joust_network_phase==JNET_POLL || joust_network_phase==JNET_RETRY_INPUT) && idle()){
+  u16 since=net.serial.started;net.request[3]=(u8)net.cursor;
+  if(joust_network_phase==JNET_POLL)JoustNet_Request(JNET_WAITING,UM_POLL,0);
+  else JoustNet_Request(JNET_WAIT,UM_EXCHANGE,1);
+  net.serial.started=since;
+ }
+ if(joust_network_phase==JNET_NAME_NEXT && idle()){
+  u8 seat=net.request[3]==0?1:0;net.request[3]=seat;net.request[4]=8;
+  JoustNet_Request(seat?JNET_NAME1:JNET_NAME0,UM_DISPLAY_NAME,2);
+ }
+ if(joust_network_phase==JNET_FINISH_NEXT && idle())JoustNet_Request(JNET_END,UM_END,0);
+ if((joust_network_phase==JNET_BARRIER || joust_network_phase==JNET_FINISH || joust_network_phase==JNET_END) && idle()){
+  u16 since=net.serial.started;
+  net.request[3]=joust_network_phase==JNET_BARRIER?1:2;
+  JoustNet_Request(joust_network_phase,joust_network_phase==JNET_END?UM_END:UM_BARRIER,joust_network_phase==JNET_END?0:1);
+  net.serial.started=since;
+ }
+}

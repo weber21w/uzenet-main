@@ -1,13 +1,18 @@
 #include "joust_uzebox_input.h"
 #if JOUST_NATIVE_VIDEO
 #include "joust_frontend.h"
+#ifdef __AVR__
+extern u8 joust_buttons[2],joust_pressed[2];
+#else
 u8 joust_buttons[2],joust_pressed[2];
+#endif
 #endif
 
 #if defined(JOUST_UZEBOX_USE_KERNEL_INPUT) && JOUST_UZEBOX_USE_KERNEL_INPUT
 #include "uzebox.h"
 #endif
 
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO
 static void apply_player_to_swcha(u16 buttons, bool player1, u8 *swcha)
 {
 	u8 shift = player1 ? 0u : 4u;
@@ -69,7 +74,13 @@ InputState UzeboxInput_MapRawTo7800(const UzeboxRawInput *raw)
 	return out;
 }
 
+#endif /* Portable mapper; native AVR implementation is standalone assembly. */
+
 #if defined(JOUST_UZEBOX_USE_KERNEL_INPUT) && JOUST_UZEBOX_USE_KERNEL_INPUT
+#ifdef __AVR__
+extern u16 JoustMapController8(u16);
+#define map_kernel_buttons JoustMapController8
+#else
 static u16 map_kernel_buttons(u16 joy)
 {
 	u16 out = 0u;
@@ -85,7 +96,9 @@ static u16 map_kernel_buttons(u16 joy)
 	return out;
 }
 #endif
+#endif
 
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO
 UzeboxRawInput UzeboxInput_ReadRaw(void)
 {
 	UzeboxRawInput raw;
@@ -98,7 +111,9 @@ UzeboxRawInput UzeboxInput_ReadRaw(void)
 #endif
 	return raw;
 }
+#endif /* Native raw reader is standalone assembly. */
 
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO
 void UzeboxInput_ReadAndApply(void)
 {
 	UzeboxRawInput raw = UzeboxInput_ReadRaw();
@@ -110,3 +125,5 @@ void UzeboxInput_ReadAndApply(void)
 	InputState mapped = UzeboxInput_MapRawTo7800(&raw);
 	Platform_SetInput(&mapped);
 }
+
+#endif /* Portable read/apply reference. */

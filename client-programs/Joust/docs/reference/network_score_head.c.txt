@@ -1,0 +1,20 @@
+/* Build 124 score opening and reply head, noncompiled behavioral reference. */
+void JoustNet_ScoreOpen(u8 offset){
+ net.request[3]=USCORE_OPEN_PART|offset;u8 n=offset==6?2:3;
+ memcpy_P(net.request+4,config+3+offset,n);JoustNet_Request(JNET_SCORE_OPEN,UM_SCORES,n+1);
+}
+bool JoustNet_ScoreReplyHead(u8 status,u8 n,u8 *v){
+   u8 phase=joust_network_phase;
+   if(phase==JNET_SCORE_SEND && !(net.score_flags&SC_ONLY)){
+    if(status!=UM_OK || n!=8 || v[3]!=USCORE_PENDING)net.score_flags|=SC_UNAVAILABLE;
+    net.score_flags|=2;complete_step();return true;
+   }
+   if(status!=UM_OK){JoustNet_Fail();return true;}
+   if(phase==JNET_SCORE_CAPS){if(n!=7 || v[3]!=USCORE_VERSION){JoustNet_Fail();return true;}score_open(0);return true;}
+   if(phase==JNET_SCORE_OPEN){
+    if(n!=4 || v[3]){JoustNet_Fail();return true;}u8 offset=(net.request[3]&7)+3;
+    if(offset<8)score_open(offset);else joust_network_phase=JNET_SCORE_IDLE;return true;
+   }
+   if(phase==JNET_SCORE_SEND){joust_network_phase=JNET_SCORE_IDLE;return true;}
+ return false;
+}

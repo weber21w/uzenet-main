@@ -1,0 +1,23 @@
+/* Build-133 life-icon formatting, retained without production compilation. */
+static void UpdateOnePlayerLivesDisplayed(u8 player)
+{
+	W8(Temp5E, JOUST_READ_BYTE(HudPlayerLivesStartXOffsetLUT, player));
+	for(s8 y = 3; y >= 0; y--){
+		u8 diff = (u8)((u8)y - R8(P0Lives + player));
+		if((diff & 0x80u) == 0u){
+			AddSpaceToScoreHudString();
+		}else{
+			AddCharToScoreHudString(JOUST_READ_BYTE(HudPlayerLifeIconCharLUT, player));
+		}
+	}
+}
+
+void UpdatePlayerLivesDisplayed(void)
+{
+	if(R8(DemoMode) != 0u){
+		return;
+	}
+	UpdateOnePlayerLivesDisplayed(0u);
+	UpdateOnePlayerLivesDisplayed(1u);
+}
+

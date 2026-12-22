@@ -2,14 +2,21 @@
 #include "joust7800_platform.h"
 #include "joust7800_ram.h"
 #include "joust7800_consts.h"
+#include "joust_audio.h"
 
 #include <stdio.h>
 
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO
+/* Native input is latched before the first Frame; use spare palette bytes. */
+extern InputState joust_native_input;
+#define g_input joust_native_input
+#else
 static InputState g_input = {0xFFu,0x80u,0x80u,0xFFu};
+#endif
 static bool g_hsc_present;
 static u8 g_last_hsc_status = 0x80u;
 
-static const u8 SFXSampleDurationLUT[SFX_COUNT] JOUST_FLASH = {
+const u8 SFXSampleDurationLUT[SFX_COUNT] JOUST_FLASH __attribute__((used,externally_visible)) = {
 	0x02u,0x01u,0x02u,0x01u,0x01u,0x01u,0x01u,0x04u,
 	0x02u,0x04u,0x07u,0x02u,0x04u,0x02u,0x0Eu,0x01u,
 	0x02u,0x01u,0x01u
@@ -26,7 +33,7 @@ static const u8 SFXInterruptGroups[SFX_COUNT] JOUST_FLASH = {
  * channel availability and interruption timing match the source much more
  * closely than the previous single-last-SFX latch.
  */
-static const u8 SFXStepCountLUT[SFX_COUNT] JOUST_FLASH = {
+const u8 SFXStepCountLUT[SFX_COUNT] JOUST_FLASH __attribute__((used,externally_visible)) = {
 	0x1Au,0x18u,0x07u,0x54u,0x05u,0x10u,0x01u,0x15u,
 	0x11u,0x08u,0x18u,0x0Bu,0x10u,0x04u,0x0Au,0x20u,
 	0x0Au,0x1Au,0x0Au
@@ -253,6 +260,8 @@ u8 Platform_GetSfxVoiceTimer(u8 channel)
 void ScheduleSFX(u8 sfx_index)
 {
 	u8 y;
+	u8 arrival = sfx_index == SFX_PterryArrival;
+	if(arrival){ sfx_index = SFX_PterryCharging; }
 
 	W8(Temp6ASFXIndex, sfx_index);
 	if(!Platform_SfxSchedulingAllowed(R8(GameActiveFlag), R8(DemoMode))){
@@ -263,38 +272,57 @@ void ScheduleSFX(u8 sfx_index)
 		return;
 	}
 	W8(SFXChannel0Index + y, Platform_EncodeNewSfxChannelIndex(sfx_index));
+	JoustAudio_Play(y,arrival ? 19u : sfx_index);
 }
 
 void SilenceSFXIfPlaying(u8 sfx_index)
 {
 	if(Platform_DecodeSfxChannelIndex(R8(SFXChannel0Index)) == sfx_index && !Platform_SfxChannelIndexIsAvailable(R8(SFXChannel0Index))){
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || !JOUST_PACKED_BIRD_FLAGS
 		W8(AUDV0, 0u);
+#endif
+		if(sfx_index == SFX_Skid){ JoustAudio_EndSkid(0); }else{ JoustAudio_Stop(0); }
 		W8(SFXChannel0Index, SFX_ChannelAvailable);
 	}
 	if(Platform_DecodeSfxChannelIndex(R8(SFXChannel1Index)) == sfx_index && !Platform_SfxChannelIndexIsAvailable(R8(SFXChannel1Index))){
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || !JOUST_PACKED_BIRD_FLAGS
 		W8(AUDV1, 0u);
+#endif
+		if(sfx_index == SFX_Skid){ JoustAudio_EndSkid(1); }else{ JoustAudio_Stop(1); }
 		W8(SFXChannel1Index, SFX_ChannelAvailable);
 	}
 }
 
 void MuteAudio(void)
 {
+	JoustAudio_Stop(0);JoustAudio_Stop(1);
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || !JOUST_PACKED_BIRD_FLAGS
 	W8(AUDV0, 0u);
+#endif
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || !JOUST_PACKED_BIRD_FLAGS
 	W8(AUDV1, 0u);
+#endif
 	W8(SFXChannel0Index, SFX_ChannelAvailable);
 	W8(SFXChannel1Index, SFX_ChannelAvailable);
-	for(u8 x = 0u; x < 8u; x++){
+	for(u8 x = 0u; x < (JOUST_TRIM_TITLE_RAM ? 4u : 8u); x++){
 		W8(SFXVoiceTimerBase + x, 0u);
 	}
 }
 
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO && JOUST_SAMPLE_AUDIO && !defined(JOUST_C_SFX_VOICE_REFERENCE)
+typedef char NativeSFXVoiceABI[(SFX_COUNT==19 && SFX_ChannelAvailable==255)?1:-1];
+extern void JoustServiceSFXVoice(u8 channel);
+#define ServiceSFXVoice JoustServiceSFXVoice
+#else
 static __attribute__((noinline,noclone)) void ServiceSFXVoice(u8 channel)
 {
 	u8 *state=RP(SFXChannel0Index)+channel;
 	u8 *voice_timer=RP(SFXVoiceTimerBase)+channel;
 	u8 *pitch=RP(SFXPitchCursorBase)+channel;
+#if !JOUST_SAMPLE_AUDIO
 	u8 *distortion=RP(SFXDistortionCursorBase)+channel;
 	u8 *volume=RP(SFXVolumeCursorBase)+channel;
+#endif
 	u8 index = *state;
 	u8 timer;
 	u8 cursor;
@@ -312,8 +340,10 @@ static __attribute__((noinline,noclone)) void ServiceSFXVoice(u8 channel)
 		*state = index;
 		*voice_timer = 1u;
 		*pitch = Platform_GetSfxInitialCursor();
+#if !JOUST_SAMPLE_AUDIO
 		*distortion = Platform_GetSfxInitialCursor();
 		*volume = Platform_GetSfxInitialCursor();
+#endif
 	}else{
 		index = Platform_ClampSfxIndex(index);
 	}
@@ -328,17 +358,22 @@ static __attribute__((noinline,noclone)) void ServiceSFXVoice(u8 channel)
 	cursor = Platform_GetNextSfxCursor(*pitch);
 	if(Platform_SfxCursorReachedEnd(index, cursor)){
 		*state = SFX_ChannelAvailable;
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || !JOUST_PACKED_BIRD_FLAGS
 		RP(AUDV0)[channel] = 0u;
+#endif
 		return;
 	}
 
 	*pitch = cursor;
+#if !JOUST_SAMPLE_AUDIO
 	*distortion = cursor;
 	*volume = cursor;
 	RP(AUDF0)[channel] = Platform_GetSfxFrequencyForCursor(index, cursor);
 	RP(AUDC0)[channel] = Platform_GetSfxControlForIndex(index);
 	RP(AUDV0)[channel] = Platform_GetSfxVolumeForCursor(index, cursor);
+#endif
 }
+#endif
 
 static void ServiceSFX(void)
 {
@@ -357,6 +392,7 @@ static void SampleFireInput(u8 raw_fire, u8 *last, u8 *current)
 	*current = Platform_GetFireCurrentAfterSample(raw_fire, last_fire, current_fire);
 }
 
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || !JOUST_SAMPLE_AUDIO || defined(JOUST_C_NMI_REFERENCE)
 void NmiProcessNormalGame(void)
 {
 	InputState input = Platform_GetInput();
@@ -375,11 +411,14 @@ void NmiProcessNormalGame(void)
 	W8(TimerHi, Platform_StepFrameTimerHi(lo, R8(TimerHi)));
 	W8(TimerLo, Platform_StepFrameTimerLo(lo));
 }
+#endif
 
+#ifndef JOUST_ASM_CORE_GLUE
 void Video_AddSpriteStub(u8 object_index)
 {
 	(void)object_index;
 }
+#endif
 
 bool Platform_HscPresent(void)
 {

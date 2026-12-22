@@ -1,0 +1,18 @@
+/* Build 123 local score observation, noncompiled behavioral reference. */
+void JoustScores_Observe(void){
+ if(R8(DemoMode) || (joust_frontend_mode!=JGAME && joust_frontend_mode!=JPAUSE) || (net.score_flags&SC_UNAVAILABLE))return;
+ if(net.score_flags&SC_ONLY){
+  for(u8 seat=0;seat<=(R8(PlayerCount)&1);seat++){
+   u8 bit=2u<<seat;
+   if(!(RP(P0Lives)[seat]&128)){net.score_flags&=(u8)~bit;continue;}
+   if(net.score_flags&bit)continue;
+   u32 value=score_value(seat);u8 *p=score_pending();
+   u32 old=(u32)p[1]|((u32)p[2]<<8)|((u32)p[3]<<16);
+   if(!(net.score_flags&SC_PENDING) || value>old){
+    p[0]=USCORE_SUBMIT24|16u|(R8(Difficulty)&3u)|(R8(PlayerCount)?4u:0);
+    p[1]=value;p[2]=value>>8;p[3]=value>>16;
+   }
+   net.score_flags|=bit|SC_PENDING;
+  }
+ }
+}

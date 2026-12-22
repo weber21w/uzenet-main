@@ -5,6 +5,7 @@
 #include "joust7800_ram.h"
 #include "joust7800_tables.h"
 
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
 u8 AddScoreBcdByte(u8 a, u8 b, u8 carry_in, u8 *carry_out)
 {
 	u16 lo = (u16)(a & 0x0Fu) + (u16)(b & 0x0Fu) + (u16)(carry_in != 0u);
@@ -21,6 +22,7 @@ u8 AddScoreBcdByte(u8 a, u8 b, u8 carry_in, u8 *carry_out)
 	}
 	return (u8)hi;
 }
+#endif
 
 u8 GetKilledEnemyScoreHi(u8 bird_type)
 {
@@ -157,6 +159,7 @@ bool PlayerWinsPterryJoust(u8 player_y, u8 pterry_y, u8 player_direction, u8 pte
 		PlayerDirectionBeatsPterry(player_direction, pterry_direction);
 }
 
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
 static void AwardBonusLife(u8 x)
 {
 	if(R8Array(P0Lives, x) != 0x7Fu){
@@ -225,6 +228,8 @@ void DeadPlayerChecks(u8 x)
 	}
 }
 
+#endif
+
 u8 GetObjectCollisionOffsetX(u8 object_index)
 {
 	return JOUST_READ_BYTE(ObjectOffsetXLUT, object_index);
@@ -284,6 +289,7 @@ bool ObjectCollisionDeltaYHits(u8 dy, u8 target_object_index)
 	return dy < GetObjectCollisionHeightForTarget(target_object_index);
 }
 
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
 bool GameObjCollisionDetection(u8 x, u8 y)
 {
 	u8 dx = GetObjectCollisionDeltaX(x, y);
@@ -298,14 +304,17 @@ bool GameObjCollisionDetection(u8 x, u8 y)
 		return ObjectCollisionDeltaYHits(dy, y);
 	}
 }
+#endif
 
 
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
 static u8 adc8_binary(u8 a, u8 b, u8 *carry)
 {
 	u16 v = (u16)a + (u16)b + (u16)*carry;
 	*carry = (v > 0xFFu) ? 1u : 0u;
 	return (u8)v;
 }
+#endif
 
 u8 AdjustBirdHorizontalBounceVelocity(u8 velocity)
 {
@@ -330,6 +339,9 @@ bool BirdSideBounceAirborneYOverlapTriggersVertical(u8 in_air, u8 collision_over
 	return in_air != 0u && collision_overlap >= 3u;
 }
 
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO && !defined(JOUST_C_GAMEPLAY_REFERENCE)
+extern void VerticalBirdBounce(u8 x,u8 y);
+#else
 static void RorMemory(u16 addr, u8 *carry)
 {
 	u8 old = R8(addr);
@@ -373,7 +385,9 @@ static void VerticalBirdBounce(u8 x, u8 y)
 		}
 	}
 }
+#endif
 
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
 static void BirdsHaveBounced(u8 x, u8 y)
 {
 	if(BirdBounceIsVertical(R8(TempCollisionOverlap))){
@@ -506,7 +520,9 @@ static void HandlePlayerAndBirdCollision(u8 x, u8 y)
 	}
 	BirdsHaveBounced(original_x, original_y);
 }
+#endif
 
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
 void ProcessBirdToBirdCollisionLoop(u8 x)
 {
 	if(x == 0u){
@@ -534,7 +550,9 @@ void ProcessBirdToBirdCollisionLoop(u8 x)
 		return;
 	}
 }
+#endif
 
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
 void CheckPlayerEggCollision(u8 x)
 {
 	for(u8 y = 0x0Du; y < 0x19u; y++){
@@ -653,3 +671,4 @@ void HandlePlayerVsPterry(u8 x)
 		}
 	}
 }
+#endif

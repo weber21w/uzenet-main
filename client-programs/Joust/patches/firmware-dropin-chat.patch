@@ -1,0 +1,11 @@
+--- a/src/un_endpoint.c
++++ b/src/un_endpoint.c
+@@ -305,6 +305,8 @@
+     }
+     for(unsigned peer=0;peer<4;peer++)if(uo_pending(c)&(1u<<peer)){
+         UoPeer *v=c->oob.peer+peer;
++        /* Game-owned messages must remain pending for CHAT_READ/NEXT. */
++        if(v->rx_channel!=0xcf)continue;
+         if(c->history.local!=1 && v->mask==1 &&
+            v->rx_channel==0xcf && v->rx_total>6){
+             unsigned offset=v->data[0]|((unsigned)v->data[1]<<8);

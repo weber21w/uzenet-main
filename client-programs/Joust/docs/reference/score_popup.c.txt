@@ -1,0 +1,38 @@
+/* Build 135 behavioral C, retained as noncompiled reference. */
+static const u8 ScorePopupValues[6] JOUST_FLASH = {0xB3u,0xB7u,0xBBu,0xBFu,0xC3u,0xC7u};
+
+void CreateScorePopupAtObjectLocation(void)
+{
+	u8 slot = 0x0Bu;
+	u8 a;
+	u8 value_index;
+
+	while(slot != 0xFFu && R8(ScorePopup_ActiveTimerBase + slot) != 0u){
+		slot--;
+	}
+	if(slot == 0xFFu){
+		slot = 0x0Bu;
+	}
+
+	W8(ScorePopup_ActiveTimerBase + slot, 0x1Eu);
+	a = (u8)(R8(Temp5E) - 0x10u);
+	if((a & 0x80u) != 0u && a >= 0xE0u){
+		W8(Temp5F, (u8)(R8(Temp5F) - 0x12u));
+		a = 0u;
+	}
+	W8(ScorePopup_ZoneIndexBase + slot, (u8)(a >> 3u));
+
+	a = (u8)(R8(Temp5F) - 0x26u);
+	if(a >= 0x91u){
+		if(a < 0xC0u){
+			a = 0x90u;
+		}else{
+			a = 0u;
+		}
+	}
+	W8(ScorePopup_XCoordBase + slot, a);
+
+	value_index = R8(Temp60ScoreAdd);
+	W8(ScorePopup_CharDataLoBase + slot, JOUST_READ_BYTE(ScorePopupValues, value_index % 6u));
+}
+

@@ -1,4 +1,1131 @@
-# Joust 7800 C gameplay port - v1 development (iteration 127, local changes)
+# Joust 7800 gameplay port - v1 development (local build 171; published build 147)
+
+[Download the latest development ROM](https://github.com/weber21w/Joust7800/releases/download/latest/JOUST78.UZE)
+
+The download updates after each successful build of main. Copy only
+JOUST78.UZE to your SD card. The cartridge includes its audio and data.
+[Source commit and checksums](https://github.com/weber21w/Joust7800/releases/tag/latest)
+identify the current download. [Build status](https://github.com/weber21w/Joust7800/actions/workflows/latest-rom.yml)
+shows whether the newest commit has finished building. Both online players
+must use matching builds.
+
+For the Linux continuation, read [HANDOFF.md](HANDOFF.md).
+
+Build 147 was published November 5, 2026: [archived download](https://uzenet.us/downloads/joust-v1-development-build147/JOUST78.UZE)
+and [release notes/source](https://uzenet.us/downloads/joust-v1-development-build147/).
+Both online players must use matching builds. The latest local ROM is
+`default/JOUST78.UZE` (build 171, local only). The published build 147 is retained in
+`default/native/publish147/`.
+
+
+## Current build
+
+Local build 171 completes the native assembly conversion for the game
+and private kernel. See `docs/iteration_301_assembly_rom.md`.
+
+Local build 170 moves the game entry point, renderer state and title/sprite
+assets to AVR assembly. See `docs/iteration_300_native_entry.md`.
+
+Local build 169 moves the SD-to-SPI sample loader, boot progress and audio
+state into AVR assembly. See `docs/iteration_299_audio_loader.md`.
+
+Local build 168 finishes removing compiled C from the private kernel and
+moves chat footer storage into assembly. See `docs/iteration_298_assembly_kernel.md`.
+
+Local build 167 moves private-kernel startup, video initialization, and
+UART buffer helpers to assembly. See `docs/iteration_297_kernel_startup.md`.
+
+Local build 166 moves sprite descriptor lookup and its flash table to
+AVR assembly. See `docs/iteration_296_sprite_descriptor.md`.
+
+Local build 165 moves the original gameplay lookup tables into AVR flash
+assembly. See `docs/iteration_295_game_tables.md`.
+
+Local build 164 moves sound scheduling, voice interruption, muting and
+their flash tables to assembly. See `docs/iteration_294_sound_control.md`.
+
+Local build 163 takes three more C files out of the native compile list.
+Assembly now supplies game RAM, the scenery and Pterry tables, and two
+small view and score interfaces. See `docs/iteration_293_native_data.md`.
+
+Local build 162 converts the spawned-bird display-list update to assembly and
+no longer links the C packed RAM reader. See `docs/iteration_292_spawn_shadow.md`.
+
+Local build 161 converts five native carry and display helpers to assembly.
+See `docs/iteration_291_core_glue.md`.
+
+Local build 160 replaces the local SD score load/save C wrappers with
+assembly and saves 24 bytes of program flash. The score format is unchanged.
+See `docs/iteration_290_score_wrappers.md`.
+
+Local build 159 reuses the planner's bit masks during the draw pass. The
+busiest sampled-audio battle composition takes 310 fewer cycles with the
+same sprite counts. See `docs/iteration_289_replay_masks.md`.
+
+Local build 158 keeps the rollback pointer in a register during sprite cell
+marking. The busiest battle frame prepares 1,285 cycles faster, with the same
+sprite count and 20 fewer program bytes. See `docs/iteration_288_delta_cursor.md`.
+
+Local build 157 uses a shared flash mask table to speed up sprite planning
+and rollback. The battle fixture prepares its busiest frame about 2,100
+cycles faster, with the same sprite counts and ROM size. See
+`docs/iteration_287_planner_masks.md`.
+
+Local build 156 admits three more estimated drawing lines. The ten-bird
+stress test draws all ten in 393 of 397 views. Crowded respawn draws about
+8% more bird appearances than build 155. See
+`docs/iteration_286_sprite_headroom.md` for timing and verification.
+
+Local build 155 accepts more sprites by using a less conservative drawing
+estimate and continuing to try smaller objects after a rejection. The crowded
+respawn test draws about 21% more bird appearances while maintaining 60 Hz.
+See `docs/iteration_285_sprite_admission.md` for results.
+
+Local build 154 removes a redundant saved coordinate from the coverage wrapper
+and shortens its address calculation. Each tested coverage call saves eight
+cycles and one active stack byte; the tested command-generation maximum drops
+1755 to 1723 cycles. Program size shrinks ten bytes. Whole-suite peak stack
+remains unchanged, with 62 RAM tiles and the full 176-byte reserve. Clipping,
+graphics, original gameplay and sound without SPI RAM remain intact. Only the
+padded `default/JOUST78.UZE` is needed; both peers require build 154. Nothing
+published; public build is 147. See `docs/iteration_284_coverage_handoff.md`.
+
+Local build 153 replaces repeated alignment-mask shift loops with a shared
+16-byte flash table. Coverage worst-case calls fall from 73 to 48 cycles;
+command generation's tested maximum falls from 1855 to 1755. The normal blitter
+also improves, and the ROM shrinks eight bytes overall. Worst tested composition
+falls from 97488 to 96602 cycles. There is no extra RAM, stack or SPI dependency;
+62 RAM tiles and the full 176-byte reserve remain. Only the padded
+`default/JOUST78.UZE` is needed; both peers require build 153. Nothing published;
+public build remains 147. See `docs/iteration_283_shared_alignment_masks.md`.
+
+Local build 152 speeds up the normal assembly sprite blitter and saves 24 flash
+bytes. The common packed-pixel transparency check uses an equivalent unsigned
+comparison instead of masking first. Every affected blend saves two cycles;
+all 65,536 source/destination byte pairs and 40,960 complete cells pass. Measured
+worst full-suite composition falls from 98,061 to 97,488 cycles. Graphics stay
+compact in flash; 62 RAM tiles and the full 176-byte stack reserve remain.
+Only the padded `default/JOUST78.UZE` is needed; both peers require build 152.
+Nothing was published; public build is 147. See `docs/iteration_282_normal_blend_cycles.md`.
+
+Local build 151 reduces repeated work in the assembly tint loop: source-byte
+selection advances directly, and the uniform-tint mode is chosen once per cell.
+Worst measured normal/clipped calls improve about 2.5%/3.8%; total fixture cycles
+also fall. Admission charges remain unchanged. All 62 RAM tiles and the full
+176-byte stack reserve remain, with no extra RAM or stack saves. Graphics stay
+compact in flash and sound still works without SPI RAM. Only the padded
+`default/JOUST78.UZE` is needed; both online peers require build 151. Nothing
+was published; public build remains 147. See `docs/iteration_281_tint_loop_cycles.md`.
+
+Local build 150 caches each packed source byte while tinting its two pixels.
+The assembly cell renderer is about 4% faster at its measured worst case,
+without extra RAM or stack saves. Verified admission charges are lower;
+the broad spawn scene draws about 19% more bird appearances than build 149,
+and the crowded respawn scene about 5% more. Heavy scenes still defer birds.
+All 62 RAM tiles, the 176-byte stack reserve, foot occlusion and original
+Beginner egg behavior remain. Only the padded `default/JOUST78.UZE` is needed;
+both online peers require build 150. Nothing was published; public build is 147.
+See `docs/iteration_280_packed_source_cache.md` for verification.
+
+Local build 149 reduces respawn-related flicker: the tint renderer is faster,
+and a tested cost estimate allows about 23% more bird appearances in the
+crowded-respawn regression scene. Some heavy scenes still defer birds. All
+11,120 tested video fields meet their deadlines; 62 RAM tiles and the full
+176-byte stack reserve remain. Feet still sit behind respawn platforms, and
+Beginner egg behavior is unchanged. Build 149 is local only; both online peers
+must use matching builds. Only the padded `default/JOUST78.UZE` is needed.
+See `docs/iteration_279_faster_respawn.md` for measurements and verification.
+
+Local build 148 fixes respawn feet showing through platforms. The platform
+now covers the hidden parts of the feet while the exposed parts retain their
+normal or flashing color. All 62 RAM tiles and the 176-byte stack reserve remain;
+video, gameplay, paired play and no-SPI sound pass. Beginner egg behavior is
+unchanged. Build 148 is local only; both online players need matching builds.
+See `docs/iteration_278_respawn_feet.md`. Only the padded `default/JOUST78.UZE`
+is needed, including all embedded asset/data payload.
+
+Build 147 is published: [download JOUST78.UZE](https://uzenet.us/api/roms/22/download)
+and [release notes, source and checksums](https://uzenet.us/downloads/joust-v1-development-build147/).
+Copy only the single padded `.uze` to the SD card. Both network players must
+use matching build 147. All earlier releases are retained.
+
+Local build 147 fits **62 RAM tiles**, saving 16 bytes by removing four
+obsolete Atari display objects. Live timers and flags retain their widths.
+Game RAM is 972 bytes, fixed SRAM 1935, and stack space 177 bytes with the
+176-byte reserve intact. Peak measured stack use is 145, leaving 32 untouched.
+All 62 tile slots pass source-pixel checks with both audio backends; sound
+also works without SPI RAM. Only the single padded `.uze` is needed, with all
+asset/data payload embedded through packrom's `dependency=` support. Both
+online players must use matching build 147. Published November 5, 2026; download and release files were verified by SHA-256.
+See `docs/iteration_277_62_ram_tiles.md` for validation and evidence.
+
+Local build 146 packs ten footstep animation indices into unused flag bits,
+saving ten SRAM bytes. Game RAM is now 988 bytes; the 61 tiles and required
+176-byte stack reserve remain. Measured stack use is 145 of 193 available bytes.
+The packed prediction loader is also corrected. Gameplay replay, paired play,
+all 9,220 video fields and no-SPI sound pass. The change costs 220 program bytes,
+leaving 146 free. See [iteration 276](docs/iteration_276_packed_footstep_indices.md).
+
+Download or copy **only `default/JOUST78.UZE`**. Packrom's `dependency=` support
+pads and embeds all audio/data in that single file; no separate SD data file is
+required. Build 146 is local only.
+
+Local build 145 packs eight wave/result flags into one byte, saving seven SRAM
+bytes. Game RAM is now 998 bytes; all 61 tiles and the 176-byte minimum stack
+reserve remain. There are 183 bytes available for stack, with 145 measured used.
+Room transfer padding stays on the wire. Flag isolation, wave/bonus logic,
+gameplay replay, paired play and 9,220 video fields pass; no-SPI sound remains.
+The change costs 290 program bytes, leaving 366 free. See
+[iteration 275](docs/iteration_275_packed_wave_flags.md). Local only.
+
+Local build 144 compacts the sprite planner's rollback list and reduces measured
+peak stack use from 150 to 145 bytes. All 176 bytes of stack space and 61 RAM
+tiles remain. Planner transactions, gameplay replay, paired play and all 9,220
+video fields pass. The change costs 22 program bytes and about 0.6% in observed
+maximum preparation time. See
+[iteration 274](docs/iteration_274_compact_rollback_stack.md). Local only.
+
+Local build 143 fits **61 RAM tiles** by removing 32 unused native RAM bytes.
+The full 176-byte stack reserve remains; measured peak use is 150 bytes.
+All 384 AVR gameplay replay updates and 9,220 video fields pass, including
+all 61 sprite tile slots on both audio backends. Sound without SPI RAM still
+passes all 19 effects. The program also saves 38 bytes, leaving 678 free.
+See [iteration 273](docs/iteration_273_61_ram_tiles.md). Published November 5, 2026; download and release files were verified by SHA-256.
+
+Local build 142 moves native background initialization into standalone assembly.
+All 1,024 full-RAM comparisons pass. Checked physical destinations replace repeated
+generic address lookups; the initializer measures 1,208 versus 68,006 fixture
+cycles. The program saves 84 bytes, leaving 640 free. The 60 RAM tiles, 176-byte
+stack reserve and no-SPI sound remain. See
+[iteration 272](docs/iteration_272_background_init_assembly.md).
+
+Local build 141 moves the dynamic packed-RAM writer into standalone assembly.
+All 393,216 comparisons pass, covering every address word and exhaustive packed
+flag/value pairs. The routine shrinks from 106 to 86 bytes; the program saves ten
+bytes, leaving 556 free. The 60 RAM tiles, 176-byte stack reserve and no-SPI sound
+remain intact. See [iteration 271](docs/iteration_271_packed_ram_writer_assembly.md).
+
+Local build 140 moves the UART receive reader into standalone assembly and
+captures its foreground-owned tail once. All 98,304 comparisons pass, including
+real timer-interrupt byte arrivals. The program saves eight bytes, leaving 546
+free. The 60 RAM tiles, 176-byte stack reserve and no-SPI sound remain intact.
+See [iteration 270](docs/iteration_270_uart_rx_assembly.md).
+
+Local build 139 moves both private-kernel palette setters into standalone
+assembly. All 204,800 comparisons pass, covering indices, colors, counts and
+flash wraparound. The program saves 24 bytes, leaving 538 free. Palette-tail game
+state, 60 RAM tiles, the 176-byte stack reserve and no-SPI sound remain intact.
+See [iteration 269](docs/iteration_269_kernel_palette_assembly.md).
+
+Local build 138 moves the private kernel's frame wait into standalone assembly.
+All 106,641 comparisons pass, covering signed counts, flag polling and callback
+mutation. The program saves ten bytes, leaving 514 free; the helper uses two
+fewer local stack bytes. The 60 RAM tiles, 176-byte reserve and no-SPI sound remain.
+See [iteration 268](docs/iteration_268_kernel_wait_vsync_assembly.md).
+
+Local build 137 moves network session startup into standalone assembly.
+All 139,264 comparisons pass, including session reuse, callback mutation and
+wrapping clocks. The routine shrinks from 172 to 168 bytes, leaving 504 free.
+The 60 RAM tiles, 176-byte stack reserve and sound without SPI RAM remain.
+See [iteration 267](docs/iteration_267_network_start_assembly.md).
+
+Local build 136 moves floating score-popup creation into standalone assembly.
+All 139,264 comparisons pass, covering coordinates, score bytes and slot masks.
+The routine shrinks from 156 to 106 bytes; the full program saves 112 bytes,
+leaving 500 free. The 60 RAM tiles, 176-byte stack reserve and no-SPI sound
+fallback remain. See [iteration 266](docs/iteration_266_score_popup_assembly.md).
+
+Local build 135 moves score-digit formatting into standalone assembly. All
+466,944 comparisons pass, including leading blanks, raw score nibbles and
+callback mutation. The program saves 80 bytes, leaving 388 free. The 60 RAM
+tiles, 176-byte stack reserve and synthesized sound fallback remain.
+See [iteration 265](docs/iteration_265_hud_score_digits_assembly.md).
+
+Local build 134 moves life-icon formatting into standalone assembly. All
+139,264 comparisons pass, including raw life-counter values and callback
+mutation. The helper shrinks from 110 to 72 bytes; the full ROM saves 42 bytes,
+leaving 308 free. The 60 RAM tiles and 176-byte stack reserve remain.
+See [iteration 264](docs/iteration_264_hud_lives_assembly.md).
+
+Local build 133 fits **60 RAM tiles** while keeping the 176-byte stack reserve.
+Compact HUD characters, ROM-backed message state, player inks and sound cursors
+recover 112 SRAM bytes. Together with build 132's 16 spare bytes, these fund
+four extra tiles. All 9,220 video fields, native gameplay comparisons and paired
+play pass; sound without SPI RAM still passes all 19 synthesized effects.
+See [iteration 263](docs/iteration_263_60_ram_tiles.md).
+
+Local build 132 frees 16 SRAM bytes by removing unused native title state and
+reducing Room alignment padding. Game state is 1,149 bytes; available stack
+increases to 192 bytes while preserving the 176-byte required reserve and
+56 RAM tiles. Flash size is unchanged. Native gameplay matches build 131;
+sound without SPI RAM uses the verified 19-effect synthesized fallback.
+See [iteration 262](docs/iteration_262_native_ram_savings.md).
+
+Local build 131 moves the three score-request scheduling blocks into standalone
+assembly. All 466,944 comparisons pass, including sequential callback chains,
+changing workspace pointers and wrapping deadlines. Worst fixture cost falls
+from 6,665 to 6,613 cycles. The program grows by 46 bytes, leaving 194 before
+the audio boundary; 56 RAM tiles and the 176-byte stack reserve remain.
+See [iteration 261](docs/iteration_261_network_score_requests_assembly.md).
+
+Local build 130 replaces the compiled-C UART transmit adapter with standalone
+assembly. All 270,336 queue comparisons pass. Worst fixture cost falls from
+35 to 32 cycles while preserving volatile reads and data-before-head publication.
+The adapter shrinks by six bytes, leaving 240 before the audio boundary;
+56 RAM tiles and the 176-byte stack reserve remain. See
+[iteration 260](docs/iteration_260_uart_tx_assembly.md).
+
+Local build 129 moves score-session startup into standalone assembly and
+converts Close/Board for the currently disabled online-leaderboard UI. All
+270,336 lifecycle comparisons pass, including workspace changes and callback
+mutation. Startup shrinks by two bytes, leaving 234 before the audio boundary;
+56 RAM tiles and the 176-byte stack reserve remain. The UI stays disabled.
+See [iteration 259](docs/iteration_259_score_lifecycle_assembly.md).
+
+Local build 128 moves Begin/End barrier gates into standalone assembly and
+replaces C workspace forwarding with aliases to the assembly borrower. All
+270,336 barrier comparisons and 290,816 renderer/control checks pass. The program
+recovers 10 bytes, leaving 232 before the audio boundary; 56 RAM tiles and the
+176-byte stack reserve remain. A private CUEX profile now uses the account's
+CUEX 4 certificate and auto-connects over verified SSL to uzenet.us on two tested
+boots. The score RPC adapter remains unimplemented. See
+[iteration 258](docs/iteration_258_network_barrier_assembly.md).
+
+Local build 127 moves the seven remaining network accessors into standalone
+assembly. All 273,408 comparisons pass, including timer wraparound and workspace
+callback changes; the existing 132,096 query comparisons also pass. Name lookup
+and the stall check improve their worst fixture costs. The program recovers
+24 bytes, leaving 222 before the audio boundary, while retaining 56 RAM tiles
+and the 176-byte stack reserve. See
+[iteration 257](docs/iteration_257_network_accessors_assembly.md).
+
+Local build 126 moves score FETCH replies into standalone assembly and routes
+them directly from the assembly dispatcher. All 204,800 comparisons pass,
+including workspace pointer changes, callback mutation and metadata reload
+ordering. Worst fixture cost improves from 2,698 to 2,670 cycles. The program
+grows by 54 bytes, leaving 198 before the audio boundary; 56 RAM tiles and the
+176-byte stack reserve are retained. See
+[iteration 256](docs/iteration_256_network_score_fetch_assembly.md).
+
+Local build 125 moves score-service opening and initial score replies into
+standalone assembly. All 336,896 C comparisons pass, including malformed replies,
+aliases, callback changes and flash-copy boundaries. Worst fixture cost improves
+from 1,401 to 1,375 cycles. The final program recovers 6 bytes, leaving 252 before
+the audio boundary, and removes the last memcpy_P dependency. The 56 RAM tiles
+and 176-byte stack reserve are retained. See
+[iteration 255](docs/iteration_255_network_score_head_assembly.md).
+
+Local build 124 moves local score observation into standalone assembly. All
+270,336 C comparisons pass, covering gates, exhausted lives, pending-score ties,
+player-count semantics and caller-register clobbers. Worst fixture cost falls
+from 687 to 623 cycles. The final program recovers 68 bytes, leaving 246 before
+the audio boundary; 56 RAM tiles and the 176-byte stack reserve are retained.
+See [iteration 254](docs/iteration_254_network_score_observe_assembly.md).
+
+Local build 123 moves network score conversion into standalone assembly. A
+24-bit accumulator preserves every possible input nibble while returning u32.
+All 2,401,408 comparisons pass, including all one million valid six-digit scores
+for both players. Worst fixture cost falls from 440 to 219 cycles; the final
+program recovers 58 bytes, leaving 178 before the audio boundary. The 56 RAM
+tiles and 176-byte stack reserve are retained. See
+[iteration 253](docs/iteration_253_network_score_value_assembly.md).
+
+Local build 122 moves early WAIT acknowledgments and expired END/FINISH replies
+into standalone assembly. All 204,800 C comparisons pass, including phase/status,
+phase/length and phase/reason sweeps. Each test batch improves its worst fixture
+cost by one cycle. The final program grows by 6 bytes, leaving 120 before the
+audio boundary; 56 RAM tiles and the 176-byte stack reserve are retained. See
+[iteration 252](docs/iteration_252_network_early_reply_assembly.md).
+
+Local build 121 moves ordinary room/gameplay reply handling into standalone
+assembly, preserving separate continue, break and return-from-pump outcomes.
+All 205,056 C comparisons pass, including malformed metadata, callback changes,
+reply aliases and phase/status/length sweeps. Worst fixture cost improves from
+917 to 914 cycles; the final program recovers 8 bytes, leaving 126 before the
+audio boundary. The 56 RAM tiles and 176-byte stack reserve are retained. See
+[iteration 251](docs/iteration_251_network_room_reply_assembly.md).
+
+Local build 120 moves join-entry reply validation and transfer setup into
+standalone assembly, retaining the pump's WAIT/JOINING dispatch gate. All
+140,032 comparisons pass, including every timestamp for upload and download,
+malformed replies, callback rejection and control-byte aliases. Worst fixture
+cost improves from 405 to 400 cycles. The final ROM grows by 14 bytes, leaving
+118 before the audio boundary; 56 RAM tiles and the 176-byte stack reserve are
+retained. Tests now use an isolated CUEX build to avoid shared-executable flag
+changes. See [iteration 250](docs/iteration_250_network_join_entry_assembly.md).
+
+Local build 119 moves confirmed-step completion and preview retirement into
+standalone assembly. All 143,360 comparisons pass, including every preview
+queue word with both matching and mismatching input, both seats, callback
+changes, score gating and frame wrap. Worst fixture cost falls from 629 to 553
+cycles. The final ROM recovers 88 bytes, leaving 132 before the audio boundary,
+with 56 RAM tiles and the 176-byte stack reserve retained. The step-done debugger
+marker is preserved and the old C body is only a noncompiled reference. See
+[iteration 249](docs/iteration_249_network_complete_assembly.md).
+
+Local build 118 moves join-state reply handling into standalone assembly.
+All 12,560 AVR comparisons pass, covering every download chunk, all status and
+length byte values, all carry argument bytes, callback changes, and both commit
+transitions. Keeping contiguous RAM pointers live reduces worst fixture cost
+from 727 to 504 cycles. The final program grows by 64 bytes, leaving 44 before
+the audio boundary; it retains 56 RAM tiles and the 176-byte stack reserve.
+The old C body is noncompiled reference text. See
+[iteration 248](docs/iteration_248_network_join_reply_assembly.md).
+
+Local build 117 moves the final join-state upload/download request scheduler
+into standalone assembly. All 18,944 AVR comparisons pass, covering every
+16-byte chunk and commit cursor, busy transport states, rejected requests,
+callback changes and the carry/frame-counter tail. Worst reference cost falls
+from 2,103 to 2,030 cycles. The program recovers 10 flash bytes, leaving 108 free,
+with 56 RAM tiles and the 176-byte stack reserve retained. Development now uses
+[the user's CUEX](https://github.com/weber21w/cuzebox-ex), including its Timer1
+and GPIO options and TLS support for local paired tests. See
+[iteration 247](docs/iteration_247_network_join_request_assembly.md).
+
+Local build 116 moves connection setup requests and the room configuration
+into standalone assembly. All 16,384 AVR comparisons pass, including exact
+configuration bytes and callback changes to opcode, flags and difficulty.
+The worst reference case saves 63 cycles. Linked flash grows by 12 bytes,
+leaving 98 free; it retains 56 RAM tiles and the 176-byte stack reserve.
+The old C setup body and initializer are kept only as reference notes. See
+[iteration 246](docs/iteration_246_network_setup_request_assembly.md).
+
+Local build 115 moves NEXT-phase chat/input requests and prediction-queue
+append into standalone assembly. All 81,920 AVR comparisons pass, including every
+packed queue word and callback changes to live state. The worst reference case
+saves 98 cycles. The final packaged program recovers 30 flash bytes, leaving 110
+free, with 56 RAM tiles and the 176-byte stack reserve retained. The scheduling
+C is kept only in noncompiled reference notes. See
+[iteration 245](docs/iteration_245_network_next_request_assembly.md).
+
+Local build 114 moves status/input retry scheduling, name refresh requests and
+end-of-game barrier retries to standalone assembly. All 16,384 AVR comparisons
+pass, including sequential callback-driven phase changes and timeout retention.
+The worst reference case saves 45 cycles. The linked ROM recovers 16 bytes,
+leaving 80 free, with 56 RAM tiles and the 176-byte stack reserve retained.
+The old C blocks now live only in noncompiled reference notes. See
+[iteration 244](docs/iteration_244_network_poll_requests_assembly.md).
+
+Local build 113 moves request submission and failure cleanup to standalone
+assembly. All 8,192 AVR comparisons pass, including callback ordering, deadline
+rollover and UART/PA7 state. Worst reference timing is unchanged. The linked ROM
+grows by 14 bytes, leaving 64 free; it retains 56 RAM tiles and the 176-byte stack
+reserve. These C implementations now live only in noncompiled reference notes.
+See [iteration 243](docs/iteration_243_network_transport_assembly.md).
+
+The migration target is an assembly-only game and private kernel. Preserve C
+behavioral references as noncompiled notes under `docs/reference/` when moving
+functions; the finished ROM build should require no C implementations. Evaluate
+worst-case frame costs rather than shifting heavy work into occasional ticks.
+
+Local build 112 moves capability, format, compact status and player-name reply
+handlers to standalone assembly. All 16,384 AVR comparisons pass, including
+malformed replies and callback register clobbers. The worst reference case saves
+44 cycles. Linked flash grows by 96 bytes, leaving 78 free; it retains 56 RAM
+tiles and the 176-byte stack reserve. Receive scheduling and the remaining pump
+stay in C. See [iteration 242](docs/iteration_242_network_setup_reply_assembly.md).
+
+Local build 111 moves the networking pump's bounded checksum batch to standalone
+assembly. All 8,192 AVR comparisons pass, including carry, overflow, retries and
+original timeout preservation. It recovers 72 flash bytes, leaving 174 free, and
+saves 17 cycles in the worst reference case. It retains 56 RAM tiles and the
+176-byte stack reserve. The rest of the networking pump remains C. See
+[iteration 241](docs/iteration_241_network_hash_assembly.md).
+
+Local build 110 moves preview construction, motion/platform control and the
+network preview-input helper into standalone assembly. All 98,304 AVR comparisons
+pass, including real motion leaves and every packed queue word. Worst reference
+cases improve; application flash grows by 178 bytes, leaving 102 free. It retains
+56 RAM tiles and 26 bytes of measured stack headroom. Native prediction C is now
+reference-only. See [iteration 240](docs/iteration_240_prediction_control_assembly.md).
+
+Local build 109 moves the shipped menu painter and startup notice to standalone
+assembly, preserving exact tile callbacks and layout. All 7,680 drawing
+comparisons pass. It recovers 126 flash bytes, leaving 280 free, and saves
+521 cycles in the worst shipped-profile reference case. It retains 56 RAM tiles
+and the 176-byte stack reserve. The disabled future leaderboard painter remains
+C. See [iteration 239](docs/iteration_239_menu_painter_assembly.md).
+
+Local build 108 moves player entry and the remaining menu-transition helpers
+into standalone assembly. All 16,384 AVR lifecycle comparisons pass. The linked
+ROM recovers 134 flash bytes, leaving 154 free, and the worst reference case
+saves 25 cycles. It retains 56 RAM tiles and the 176-byte stack reserve. Menu
+painting remains C. See
+[iteration 238](docs/iteration_238_menu_lifecycle_assembly.md).
+
+Local build 107 moves the complete front-end state gate into standalone
+assembly, retaining C as the comparison model. All 65,536 AVR state/input
+comparisons and host frontend regressions pass. It retains 56 RAM tiles and
+176 stack bytes; application flash is 61,420 bytes (20 free). Player entry
+initialization and menu painting remain C. See
+[iteration 237](docs/iteration_237_menu_gate_assembly.md).
+
+Published build 106 raises the default pool to 56 RAM tiles by reducing the
+reserved stack from 240 to 176 bytes. Measured peak stack remains 150 bytes,
+leaving 26 untouched. Stack canaries now cover application startup/SD audio
+loading as well as menus, attract play, and paired networking. All 56 slots
+are verified at scanout and against source pixels. Flash remains 61,298 bytes
+(142 free). Published November 1, 2026; the official download is
+https://uzenet.us/api/roms/22/download. Publication receipt and verified package:
+`default/native/publish106/`. See [iteration 236](docs/iteration_236_56_ram_tiles.md).
+
+Local build 105 moves the complete two-field rendering loop to standalone
+assembly. Its paired-cell VRAM clear saves 928 cycles in the worst reference
+case, with no extra SRAM. Boot setup, the menu painter, and the front-end state
+gate remain C. It retains 54 RAM tiles and the 240-byte stack reserve, with
+142 flash bytes free. See
+[iteration 235](docs/iteration_235_render_loop_assembly.md).
+
+Local build 104 moves `Frame()` call sequencing and attract initialization into
+standalone assembly. The front-end state gate remains C. Idle attract now
+starts two AI players on wave 20, using its original six-to-eight-enemy setup
+for the selected skill. Normal play still starts on wave 1. It retains 54 RAM
+tiles and the 240-byte stack reserve, with 146 flash bytes free. See
+[iteration 234](docs/iteration_234_frame_assembly_and_attract.md).
+
+Local build 103 adds `?`, comma and period to chat and renders unsupported
+input as `?`. The limits remain 128 bytes per message and 26 visible characters.
+Lossless sharing of coverage-mask pairs makes room for the artwork and leaves
+206 flash bytes free. It retains 54 RAM tiles and the 240-byte stack reserve.
+The firmware channel-filter patch from build 102 is still required for chat
+reception. See [iteration 233](docs/iteration_233_chat_punctuation.md).
+
+Local build 102 adds incoming UzeNet chat on the bottom eight existing lines.
+The assembly raster uses the existing font at 6×8 pixels, showing 26 characters
+and scrolling messages in packed 28-character pages. It adds 26 SRAM bytes and
+keeps all 54 RAM tiles, with the 240-byte stack reserve intact. Application
+flash is now exactly 61,440 bytes, with no free space. This is incoming chat
+only; there is no controller typing interface. Reception requires the supplied
+firmware drop-in channel-filter patch; shared firmware is untouched. Local only; public remains
+build 59. See [iteration 232](docs/iteration_232_chat_footer.md).
+
+Local build 101 moves generic packed-code accessors, foreground NMI/input/timer
+servicing and sample-profile SFX voice lifetimes into standalone assembly.
+It saves 70 flash bytes, using 60,502 and leaving 938. Parity covers 1,040,384
+cases. Worst preparation improves to 78,595 cycles; compositor timing is
+essentially unchanged at 100,010. It retains 54 RAM tiles and 155 bytes peak
+rendering stack. Local only; public remains build 59. See
+[iteration 231](docs/iteration_231_packed_nmi_sfx_assembly.md).
+
+Local build 100 moves network step dispatch and hash-state setup into
+standalone assembly. It saves 22 flash bytes, using 60,572 and leaving 868.
+The 64-tick hash schedule is unchanged; 393,216 dispatcher parity cases pass.
+All 54 RAM tiles remain usable, with unchanged video worst cases of
+78,636/100,019 cycles and 155 bytes peak rendering stack. Local only; public
+remains build 59. See [iteration 230](docs/iteration_230_network_step_assembly.md).
+
+Local build 99 returns confirmed network inputs directly in registers and
+removes the online tick's temporary output frame and saved pointer registers.
+It saves 66 flash bytes, using 60,594 and leaving 846. Admission/tick parity
+passes 203,776 cases. All 54 RAM tiles remain usable; video worst cases and
+peak rendering stack are unchanged at 78,636/100,019 cycles and 155 bytes.
+Local only; public remains build 59. See
+[iteration 229](docs/iteration_229_register_net_inputs.md).
+
+Local build 98 moves the frequent network playing/phase queries into standalone
+assembly. Both are leaf functions without local stack; exhaustive query parity
+passes 132,096 cases. The complete program costs 18 additional flash bytes,
+using 60,660 and leaving 780. Worst preparation/compositor are essentially
+unchanged at 78,636/100,019 cycles. It retains 54 RAM tiles and 155 bytes peak
+rendering stack. Local only; public remains build 59. See
+[iteration 228](docs/iteration_228_net_query_assembly.md).
+
+Local build 97 separates the unused input pointer adapter for linker removal
+and moves the game-mode predicate into standalone assembly. It recovers 32
+flash bytes, using 60,642 and leaving 798 application bytes. Worst preparation
+remains 78,645 cycles; compositor timing is essentially unchanged at 100,023.
+It retains 54 RAM tiles, 155 bytes peak rendering stack and a 110-byte rendering
+guard. Local only; public remains build 59. See
+[iteration 227](docs/iteration_227_input_mode_cleanup.md).
+
+Local build 96 moves tick coordination into standalone assembly and reuses the
+existing input mapper directly, removing online input structs from the tick.
+This costs 90 flash bytes because network routines now have separate calls;
+program size is 60,674, leaving 766 application bytes. Worst preparation falls
+from 78,709 to 78,645 cycles; worst compositor is essentially unchanged at
+100,018. It retains 54 RAM tiles, 155 bytes peak rendering stack and a 110-byte
+rendering guard. Parity, input-policy, video, networking and SD-score tests
+pass. Local only; public remains build 59. See
+[iteration 226](docs/iteration_226_tick_assembly.md).
+
+Local build 95 moves compositor-window coordination into standalone assembly.
+It saves two flash bytes, using 60,584 and leaving 856 application bytes. Peak
+rendering stack drops from 156 to 155 bytes, leaving a 110-byte rendering guard.
+Worst preparation/compositor are essentially unchanged at 78,709/100,017
+cycles. It retains 54 RAM tiles and the 240-byte minimum stack reserve. Local
+only; public remains build 59. See
+[iteration 225](docs/iteration_225_compositor_window_assembly.md).
+
+Local build 94 moves blank-line sampling and fresh-vsync waiting into
+standalone assembly. It saves six flash bytes, using 60,586 and leaving 854
+application bytes. Worst preparation improves slightly to 78,709 cycles;
+worst compositor is essentially unchanged at 100,020. It retains 54 RAM tiles,
+156 bytes peak rendering stack and a 109-byte rendering guard. Local only;
+public remains build 59. See [iteration 224](docs/iteration_224_timing_assembly.md).
+
+Local build 93 moves view-preparation reset and background-seeding dispatch
+into standalone assembly. Worst preparation falls from 78,883 to 78,727 cycles;
+worst compositor remains 100,017. Program size is unchanged at 60,592 bytes,
+leaving 848 application bytes. It retains 54 RAM tiles, 156 bytes peak rendering
+stack and a 109-byte rendering guard. Local only; public remains build 59. See
+[iteration 223](docs/iteration_223_prepare_view_assembly.md).
+
+Local build 92 moves background frame setup into standalone assembly with a
+six-byte private frame prefix; world frames stay thirteen bytes. Removing the
+unused span callback saves a net 30 flash bytes, using 60,592 and leaving 848
+application bytes. Peak rendering stack falls from 178 to 156 bytes, leaving
+109 bytes of rendering guard. Worst preparation/compositor are essentially
+unchanged at 78,883/100,017 cycles. It retains 54 RAM tiles and the 240-byte
+minimum stack reserve. Local only; public remains build 59. See
+[iteration 222](docs/iteration_222_background_frame_assembly.md).
+
+Local build 91 moves static platform/base traversal and final patch/message
+dispatch into standalone assembly. Peak rendering stack falls from 185 to 178
+bytes, leaving an 87-byte rendering guard. It costs 16 flash bytes, using 60,622
+and leaving 818 application bytes. Worst preparation/compositor are essentially
+unchanged at 78,878/100,021 cycles. It retains 54 RAM tiles. Local only; public
+remains build 59. See [iteration 221](docs/iteration_221_static_tile_assembly.md).
+
+Local build 90 moves ROM message glyph traversal into standalone assembly.
+It saves 182 flash bytes, using 60,606 and leaving 834 application bytes.
+Message-heavy preparation improves by roughly 330–340 cycles; overall worst
+preparation/compositor are essentially unchanged at 78,866/100,007 cycles.
+It retains 54 RAM tiles, 185 bytes peak rendering stack and an 80-byte rendering
+guard. Local only; public remains build 59. See
+[iteration 220](docs/iteration_220_message_glyph_assembly.md).
+
+Local build 89 completes background-patch traversal in standalone assembly,
+covering spawn pads, lava edges and the dispatcher alongside existing bridges.
+It saves 102 flash bytes, using 60,788 and leaving 652 application bytes.
+Worst preparation falls to 78,870 cycles; worst compositor is essentially
+unchanged at 100,004. It retains 54 RAM tiles, 185 bytes peak rendering stack
+and an 80-byte rendering guard. Local only; public remains build 59. See
+[iteration 219](docs/iteration_219_background_patch_assembly.md).
+
+Local build 88 moves bridge patch traversal into standalone assembly. This
+costs 190 flash bytes, using 60,890 and leaving 550 application bytes. Worst
+preparation improves slightly to 79,826 cycles; worst compositor is essentially
+unchanged at 99,996. It retains 54 RAM tiles, 185 bytes peak rendering stack
+and an 80-byte rendering guard. Local only; public remains build 59. See
+[iteration 218](docs/iteration_218_bridge_patch_assembly.md).
+
+Local build 87 moves platform-shake span traversal into standalone assembly.
+Worst preparation falls to 79,862 cycles; worst compositor remains essentially
+unchanged at 99,970. Program saves 44 bytes, using 60,700 and leaving 740
+application bytes. It retains 54 RAM tiles, 185 bytes peak rendering stack and
+an 80-byte rendering guard. Local only; public remains build 59. See
+[iteration 217](docs/iteration_217_shake_span_assembly.md).
+
+Local build 86 moves native world-scene dispatch into standalone assembly.
+Worst preparation falls to 80,199 cycles, worst compositor to 99,963, and peak
+rendering stack to 185 bytes. Program uses 60,744 bytes (12 more), leaving 696
+application bytes. It retains 54 RAM tiles and an 80-byte rendering guard.
+Local only; public remains build 59. See
+[iteration 216](docs/iteration_216_scene_dispatch_assembly.md).
+
+Local build 85 moves effects and flames into standalone assembly, completing
+the world-sprite traversal loops. Scene ordering, background selection and UI
+rendering still contain C. Worst preparation is 80,271 cycles, worst compositor
+100,035, and peak rendering stack falls to 187 bytes. Program is 60,732 bytes,
+saving 178 and leaving 708 application bytes. It still has 54 RAM tiles and a
+78-byte measured rendering guard. Video, both-audio full-pool, multiplayer and
+SD score tests pass.
+Local only; public remains build 59. See
+[iteration 215](docs/iteration_215_effect_view_assembly.md).
+
+Local build 84 moves pterry and egg/rider traversal into standalone assembly,
+sharing the bird descriptor emitter. Worst preparation falls to 80,321 cycles,
+worst compositor to 100,285, and overall peak rendering stack to 194 bytes.
+Program is 60,910 bytes, saving 138 and leaving 530 application bytes. It still
+has 54 RAM tiles and a 71-byte measured rendering guard. Video, both-audio
+full-pool, multiplayer and SD score tests pass. Local only; public remains build 59. See
+[iteration 214](docs/iteration_214_actor_view_assembly.md).
+
+Local build 83 moves bird traversal and body/rider/feet descriptor construction
+into standalone assembly. Worst preparation falls to 84,067 cycles, worst
+compositor to 105,488, and peak rendering stack to 204 bytes. Program size is
+61,048 bytes, saving 74 and leaving 392 application bytes. It still has 54 RAM
+tiles, with a 61-byte measured rendering guard. All video and both-audio
+full-pool, multiplayer and SD score tests pass. Local only; public remains build 59. See
+[iteration 213](docs/iteration_213_bird_view_assembly.md).
+
+Local build 82 moves seven renderer planning/replay control routines into
+standalone assembly. Worst preparation is 88,004 cycles and worst compositor
+is 109,374, modest improvements over build 81. It still has 54 RAM tiles and
+a 57-byte measured rendering guard. Program size is 61,122 bytes, leaving 318
+application bytes; entry points cost 18 flash bytes and linked alignment costs
+one SRAM byte. The video, both-audio full-pool, multiplayer and SD score tests pass. Local
+only; public remains build 59. See
+[iteration 212](docs/iteration_212_object_control_assembly.md).
+
+Local build 81 moves atomic object planning and rollback into standalone
+assembly. Worst preparation falls from 89,773 to 88,033 cycles, peak rendering
+stack use falls from 213 to 208 bytes, and program size falls 72 bytes to
+61,104. There are still 54 RAM tiles, with 266 stack bytes available and a
+58-byte measured rendering guard. The sixteen-scene video suite, full-pool
+tests with both audio paths, multiplayer and SD score persistence pass. Local only; public
+remains build 59. See [iteration 211](docs/iteration_211_plan_sprite_assembly.md).
+
+Local build 80 replaces the expanded sprite array with an eight-byte object
+admission plan, a saved preview pose and one transient four-byte cell. Normal
+play has **54 RAM tiles**, up from 50; fixed SRAM falls 131 bytes to 2,103, with
+265 bytes available stack. Both players lead admission and enemy rotation
+advances every image. Menus/transfers borrow five tile slots for names/scores.
+All fifteen pixel/60 Hz scenarios, multiplayer, authenticated score submission
+and SD score persistence pass. Regeneration costs more CPU: worst compositor
+is 109,435 cycles, still before scanout; heavy scenes remain time-limited.
+Program is 61,176 bytes, leaving 264 application bytes. Local only; public
+remains build 59. See [iteration 209](docs/iteration_209_object_plan.md).
+
+The new full-pool stress test demonstrates **54 distinct sprite RAM tiles** in
+one image, with all slots 0..53 referenced and no background patches counted.
+Both audio backends pass 800 fields; fifteen images per run fill the pool,
+finishing at least 35,438 cycles before visible scanout. The sixteen-scene SPI
+suite also passes. This adds tests without changing build 80. See
+[iteration 210](docs/iteration_210_full_pool_stress.md).
+
+Local build 79 moves compound sprite construction and whole-object admission/
+rollback into standalone assembly. The visitor releases its rider stack frame
+before tail-calling admission. Across eight scenes, worst preparation falls
+from 90,307 to 89,585 cycles and peak rendering stack use falls from 172 to 170
+bytes. All 69,424 visitor/admission AVR comparisons and pixel/60 Hz checks pass.
+Program is 60,508 bytes, leaving 932 application bytes. Still 50 RAM tiles and
+262 available stack bytes. Local only; public remains build 59. See
+[iteration 208](docs/iteration_208_sprite_admission.md).
+
+Local build 78 moves sprite candidate command generation into standalone
+assembly. Worst preparation across eight scenes falls from 98,125 to 90,307
+cycles; peak rendering stack use falls from 182 to 172 bytes. Program is 60,488
+bytes, leaving 952 application bytes. Still 50 RAM tiles and 262 available
+stack bytes. Pixel and 60 Hz timing checks pass. Whole-object admission and
+rollback remain in C. Local only; public remains build 59. See
+[iteration 207](docs/iteration_207_append_cells.md).
+
+Local build 77 moves platform-shake traversal/allocation into standalone
+assembly. All 7,564 AVR comparisons pass, including the real pixel shifter,
+mixed ROM/RAM edges, both directions and publication/callback ordering. Program
+is 60,636 bytes, leaving 804 application bytes. Still 50 RAM tiles and 262
+available stack bytes. Across eight scenes, worst complete preparation and
+composition remain 98,125 and 70,477 cycles; all pixel/timing checks pass.
+Local only; public remains build 59. See
+[iteration 206](docs/iteration_206_background_shift.md).
+
+Local build 76 moves background mapping, cell/span drawing and admission bitmap
+marking into standalone assembly. All 143,950 AVR callback comparisons pass.
+Worst preparation across eight scenes falls from 98,507 to 98,125 cycles;
+compositor maximum varies upward by 202 cycles to 70,477, with no deadline
+misses. Peak stack use falls from 185 to 182 bytes, leaving an 80-byte untouched
+guard. Program is 60,668 bytes, leaving 772 application bytes. Still 50 RAM
+tiles and 262 bytes available stack (240 required). Local only; public remains
+build 59. See [iteration 205](docs/iteration_205_background_visitors.md).
+
+Local build 75 packs alive/airborne/platform-skip/facing/skid state into shared
+object flags. Gameplay RAM falls from 1,213 to 1,165 bytes after network padding.
+This funds a 50th RAM tile and increases available stack from 246 to 262 bytes
+(240 required). Program is 60,672 bytes, leaving 768 application bytes.
+Canonical C/AVR gameplay parity, pixel/timing, controller and multiplayer checks
+pass. A shared-table assembly scenery reader recovers the flag-access cost:
+worst preparation across eight stress scenes falls from 105,343 to 98,507 cycles,
+with no deadline misses. Stack guard improves from 63 to 77 bytes in that corpus.
+Local only; public remains build 59. See
+[iteration 204](docs/iteration_204_packed_bird_flags.md).
+
+Local build 74 moves the sprite command loop into private-kernel standalone
+assembly. All 65,575 AVR dispatch comparisons pass. Worst complete compositor
+field falls from 70,962 to 70,535 cycles; worst preparation stays 80,993. Stack
+high-water remains 182 bytes with a 64-byte untouched guard. Program is 60,386
+bytes, saving 10 and leaving 1,054 application bytes. Still 49 RAM tiles and
+246 available stack bytes (240 required). The sprite compositor now runs in
+standalone assembly; scene preparation and admission still contain C. Local
+only; public remains build 59. See
+[iteration 203](docs/iteration_203_dispatch_kernel.md).
+
+Local build 73 moves normal sprite row dispatch and pair blending into
+private-kernel standalone assembly. All 40,960 AVR pixel comparisons pass.
+Worst complete compositor field falls from 75,905 to 70,962 cycles (6.5%);
+worst preparation falls from 81,001 to 80,993. Stack high-water remains 182
+bytes with a 64-byte untouched guard. Program is 60,396 bytes, saving 564 and
+leaving 1,044 application bytes. Still 49 RAM tiles and 246 available stack
+bytes (240 required). Command iteration remains C; ordinary and tinted sprite
+pixel rendering now use standalone assembly. Local only; public remains build
+59. See [iteration 202](docs/iteration_202_normal_kernel.md).
+
+Local build 72 moves destination RAM-tile acquisition and publication into
+private-kernel standalone assembly. Existing slots are reused, the 49-tile pool
+limit is retained, and fresh VRAM entries are published after pixels complete.
+17,920 AVR state comparisons pass. Worst complete compositor field falls from
+80,696 to 75,905 cycles; worst preparation from 81,003 to 81,001. Stack high-water
+stays 182 bytes with a 64-byte untouched guard. A final-quit race is also fixed:
+END/NOT_READY for an already closed endpoint returns cleanly, while gameplay
+and unrelated errors remain errors. Program: 60,960 bytes, saving 42 overall,
+with 480 application bytes free. Still 49 RAM tiles and 246 bytes available
+stack (240 required). Local only; public remains build 59. See
+[iteration 201](docs/iteration_201_sprite_slots.md).
+
+Local build 71 starts the next renderer conversion in the existing private
+kernel: videoMode13/joustTintCell.s implements spawn tints and flame-underlay
+pixels in standalone AVR assembly. 30,720 pixel/priority/aliasing comparisons
+pass. Worst measured cell cost falls from 6,095 to 5,428 cycles; worst complete
+compositor field across six matched scenes falls from 81,701 to 80,696 cycles.
+Worst preparation varies by one cycle (81,002 to 81,003); no deferred setup work
+is introduced. Stack high-water stays 182 bytes, with a 64-byte untouched guard.
+Program is 61,002 bytes (four more), leaving 438 application bytes. Still 49
+RAM tiles and 246 bytes available stack (240 required). Command orchestration
+and normal-row dispatch remain C. Local only; public remains build 59. See
+[iteration 200](docs/iteration_200_tint_kernel.md) and
+[private kernel notes](kernel/JOUST_KERNEL.md).
+
+Local build 70 moves just the platform-shake occupancy marker into standalone
+AVR assembly. It calculates the first cell/mask once, advances across the span,
+and preserves unrelated bitmap bits. All 38,400 AVR comparisons pass, including
+empty/reversed spans, every 20-column endpoint pair over 24 rows and four bitmap
+patterns. The isolated helper corpus uses 63.3% fewer cycles. Program: 60,998
+bytes, saving 4, with 442 application bytes free. Still 49 RAM tiles, 2,282 fixed
+SRAM bytes including alignment and 246 bytes for stack (240 required). Local
+only; public remains build 59. See
+[iteration 199](docs/iteration_199_shake_span.md).
+
+Local build 69 replaces just the seeded-background bitmap count with standalone
+AVR assembly. It clears one set bit per iteration instead of testing all eight
+bit positions in every byte, then publishes the foreground-owned count once.
+16,129 AVR comparisons pass, including every byte value at every native bitmap
+position, all byte lengths, empty input and count wrap. No bitmap bytes change.
+Program: 61,002 bytes, saving 16, with 438 application bytes free. Still 49 RAM
+tiles, 2,282 fixed SRAM bytes including alignment and 246 bytes for stack (240
+required). Local only; public remains build 59. See
+[iteration 198](docs/iteration_198_background_count.md).
+
+Local build 68 moves just the shared compositor scanline-budget calculation
+into standalone AVR assembly. Admission and compositor-window waiting retain
+the exact 16-bit sum and eight-bit return wrap, including the audio allowance.
+1,310,720 AVR comparisons pass across both audio profiles. The isolated helper
+uses 28 measured cycles versus 36 for the callable C reference; this does not
+measure a frame-wide improvement over the previous inlined callers. Program:
+61,018 bytes, saving 18, with 422 application bytes free. Still 49 RAM tiles,
+2,282 fixed SRAM bytes including alignment and 246 bytes for stack (240 required).
+Local only; public remains build 59. See
+[iteration 197](docs/iteration_197_compositor_budget.md).
+
+Local build 67 is a small raw-controller reader conversion. Standalone AVR
+reads the private kernel's two eight-bit pad bytes and reuses the existing
+mapper; P1 is a tail call. The native path needs no saved registers or local
+stack frame. All 65,536 pad-byte pairs return the correct four-byte structure,
+including zero upper bytes. The old portable C reader remains a fallback.
+Program: 61,036 bytes, saving 36, with 404 application bytes free. Still 49
+RAM tiles, 2,282 fixed SRAM bytes including alignment and 246 bytes for stack
+(240 required). Local only; public remains build 59. See
+[iteration 196](docs/iteration_196_raw_input.md).
+
+Local build 66 moves foreground audio service and play/stop/skid helpers into
+standalone AVR assembly. Sample descriptors retain their mode-last publication;
+synth fallback retains its cache rules and amplitude-last publication. Generated
+sound tables are exported once for assembly use, without changing their data.
+196,864 service cases and 330,240 control operations match the retained C.
+Isolated service measurements use 52.2% fewer cycles across the test corpus.
+Program: 61,072 bytes, saving 158, with 368 application bytes free. SRAM stays
+at 2,282 fixed bytes including alignment, 49 RAM tiles and 246 bytes for stack
+(240 required). Local only; public remains build 59. See
+[iteration 195](docs/iteration_195_audio_runtime.md).
+
+Local build 65 moves the two-player Atari input mapper and 60 Hz input-update
+path into standalone AVR assembly. Direction nibbles are packed directly;
+button-edge accumulation and mapped platform input no longer use a temporary
+stack structure. The portable C implementations remain as reference/fallback.
+196,609 mapper cases and 196,608 read/apply cases match, including null input,
+RESET, ignored upper bits and accumulated edges. Isolated non-null mapper
+measurements use 24.1% fewer cycles across the comparison corpus. Program:
+61,230 bytes, saving 54, with 210 application bytes free. SRAM remains 2,282
+fixed bytes including alignment, 49 RAM tiles and 246 bytes for stack (240
+required). Local only; public remains build 59. See
+[iteration 194](docs/iteration_194_input_policy.md).
+
+Local build 64 specializes the existing independent kernel/ copy for eight-bit
+controller input. A standalone AVR loop samples both ports with eight clocks;
+controller storage shrinks from ten bytes to two, and ReadJoypad keeps its
+16-bit return API with a zero high byte. NES-style mapping uses the first
+button to confirm/flap and the second for BACK (SNES B/Y; later A/X/L/R ignored).
+Directions, Start/Select and the four-button reset chord are retained. The
+serial-to-game mapper is also standalone assembly. GPIO checks measure 338
+cycles per poll versus 679 before (50.2% fewer); 65,536 mapper inputs pass.
+Program: 61,284 bytes, saving 98, with 156 application bytes free. Six SRAM
+bytes are freed: still 49 RAM tiles, 2,282 fixed bytes including alignment and
+246 bytes available for stack (240 required). Shared kernel and firmware are
+untouched. Local only; public remains build 59. See
+[iteration 193](docs/iteration_193_controller8.md) and
+[the private kernel notes](kernel/JOUST_KERNEL.md).
+
+Local build 63 moves background recipe application and sprite coverage/clipping
+into standalone AVR assembly. The background copy and first-three-row patch are
+fused; coverage retains wrapping, screen edges and the score-panel exclusions.
+Sprite admission counts destination cells and quadrant blits in one bitmap
+walk, removing a second command pass. Independent AVR comparisons cover 19,030
+render-helper cases plus 2,048 occupancy/blit-count batches. Isolated patch
+cycles improve 10.0%, coverage 7.7%; these are helper timings, not whole-frame
+percentages. Program: 61,382 bytes, saving 54 versus build 62 and leaving 58
+application bytes. Still 49 RAM tiles, 2,288 fixed SRAM including alignment,
+and a 240-byte stack reserve. Audio, four SD score tables and shared kernel/
+firmware are unchanged. Local only; public remains build 59. See
+[iteration 192](docs/iteration_192_render_helpers.md).
+
+Local build 62 moves local high scores from EEPROM to four preallocated SD
+sectors appended after the audio in JOUST78.UZE, one five-entry table per
+skill level. Each entry retains three initials and scores through 9,999,990.
+Only the active table borrows 32 bytes of sprite-command memory; SD sector,
+FAT state and resident-call stack borrow tile pixels during I/O. Still 49 RAM
+tiles, 2,288 fixed SRAM bytes including alignment, and a 240-byte stack reserve.
+Missing BL5/SD or an invalid save area disables local saving without blocking
+play or writing EEPROM. Tables are checked with CRC16; writes are read back.
+The program and appended audio are untouched by saves. Existing EEPROM scores
+are not imported. In the web emulator, use **Save preferences and files** to
+flush the modified ROM into browser storage; save/reload persistence is tested.
+Replacing/re-downloading the ROM replaces its embedded scores; Joust itself
+has no automatic ROM updater. Program: 61,436 bytes, four application bytes
+free; UZE: 187,904 bytes. Local only; public remains build 59. See
+[iteration 191](docs/iteration_191_sd_scores.md).
+
+Local build 61 keeps five ranked scores with three initials in the existing
+30-byte EEPROM payload. Packed-BCD scores retain the full 9,999,990-point range.
+The previous best score migrates as AAA. Qualifying finished local games prompt
+for initials; active games and network rooms save P1/P2 labels without a prompt.
+Both local players are prompted when both qualify. Any mapped button dismisses
+the ordinary table. Native load/save/insertion and entry control use standalone
+AVR assembly and borrowed command/menu bytes: still 49 RAM tiles, 2,288 fixed
+SRAM bytes and a 240-byte stack reserve. The title is losslessly compressed and
+retained between menu screens; pixels and colour animation are unchanged.
+Program: 61,028 bytes, 400 smaller than build 60, leaving 412 application bytes.
+All 14 video scenes, score checks in both audio modes, actual EEPROM/controller
+and reset tests, and 105 matching paired-network states pass. Local only;
+public remains build 59. See [iteration 190](docs/iteration_190_five_scores.md).
+
+Local build 60 corrects lava/base layering: the original exposed lava fills
+around the base without replacing its opaque pixels. Two mixed cells per visible
+lava zone borrow from the existing 49-tile pool (two to four tiles as lava rises).
+A standalone AVR leaf handles those cells without stack use; fixed SRAM and
+stack reserve stay at 2,288 and 240 bytes. Background patching is about 17% faster
+in the normal fixture. Program: 61,428 bytes, eight smaller than build 59.
+Original 7800 footstep machine code confirms 3.75/7.5/10/15 sounds per second
+as speed increases; timing and sample data are unchanged. Local only; public
+UzeNet remains build 59. See [iteration 189](docs/iteration_189_lava_and_footsteps.md).
+
+Published build 59 restores the original 7800 score plaque: flat dark olive behind
+both scores, the gold lower rim and centre divider, and the original endcaps.
+Black remains outside the platform. SNES-derived scenery detail is retained
+elsewhere. The existing white-only life-icon silhouettes remain unchanged.
+Direct AVR scanout uses zero HUD RAM tiles and no new SRAM, reusing 58 bytes
+of compositor scratch between admission passes. Still 49 RAM tiles, 2,288 fixed
+SRAM bytes and a 240-byte stack reserve. Program: 61,436 bytes, with four
+application bytes free. All 14 video scenes, both audio-backend score checks
+and 105 matching paired-network states pass. Published on UzeNet as v1 development, compatibility build 59.
+See [iteration 188](docs/iteration_188_original_score_plaque.md).
+
+Local build 58 restores the original simultaneous two-player score layout:
+3x5 numerals in 4x8 cells, seven score positions and up to four life icons per
+player, yellow P1 and green P2. Single-player mode blanks P2. Direct AVR raster
+scanout consumes no HUD RAM tiles or new SRAM. The full dual HUD uses the
+original 96-pixel-wide black panel again. Program: 61,200 bytes, saving 114
+versus build 57 and leaving 240 application bytes free. Still 49 RAM tiles,
+2,288 fixed SRAM bytes and 240 stack bytes. All 14 standard video scenes,
+focused glyph/packing/RAM-edge tests in both audio modes, and 105 matching
+paired-network states pass. Shared kernel sources are untouched. Local only;
+public remains 56. See [iteration 187](docs/iteration_187_dual_scores.md).
+
+Local build 57 adds a Joust-only AVR score scanline renderer. It reuses the
+existing glyph artwork at 6x8 spacing, reducing the black score panel from 96
+to 72 pixels and restoring rock beside it. Scoring consumes no RAM tiles or
+new SRAM; normal ROM/RAM rendering remains above/below and at the lava edges.
+Program: 61,314 bytes, with 126 application bytes free. Still 49 RAM tiles,
+2,288 fixed SRAM bytes and 240 stack bytes. All 14 standard video scenes,
+focused score/RAM-edge checks with both audio backends, and 104 matching paired
+network states pass. Shared kernel sources remain unchanged. Local only;
+public remains build 56. See [iteration 186](docs/iteration_186_score_raster.md).
+
+Local build 56 adopts A's selective ledge facets and B's richer base texture,
+keeping the existing olive/gold palette, gray spawn caps and compact bridge
+patterns. All 14 video scenes pass with no pixel, sync or compositor deadline
+errors. The native flash background bank remains 112 tiles; linked program
+size grows only 10 bytes to 60,606, leaving 834 application bytes free. Fixed
+SRAM remains 2,288 bytes, with 49 RAM tiles and a 240-byte stack reserve. Title,
+font, birds, lava, kernel and appended audio pack are unchanged. Published to
+UzeNet as build 56; the catalog download matches the verified ROM. See [iteration 185](docs/iteration_185_background_detail.md).
+
+Local build 55 adopts the approved warmer birds with matching P1/P2 leg inks,
+SNES-style capitals/digits, and a textured title retaining the original large
+letter silhouettes. The title uses a private palette and restores the full game
+palette on exit. Original gameplay background colors are retained. Program:
+60,596 bytes, with 844 application bytes free; 49 RAM tiles, 2,288 fixed SRAM
+bytes and 240 stack bytes. All 13 gameplay video scenes plus a 300-field title
+run pass with zero pixel/sync/deadline errors. Menu dismissal and 32 palette
+transitions pass. Kernel, shared firmware and appended audio pack are unchanged.
+Not published; public remains 50. See
+[iteration 184](docs/iteration_184_snes_visual_detail.md).
+
+Local build 54 moves prediction support, shallow collision and bounce response
+into standalone AVR assembly. All 49,152 new AVR comparisons pass. Isolated
+support cycles improve 39.8%, shallow paths 39.2% (including probe fallback),
+and bounce 4.5%. Program: 59,918 bytes, saving 22 versus build 53, with 1,522
+application bytes free. Fixed SRAM stays 2,288 bytes, 49 RAM tiles and 240 stack
+bytes. All 13 video scenes and 105 matching paired game states pass, including
+late join, re-entry, prediction isolation and mixed audio. Kernel, shared
+firmware and sample pack are unchanged. Not published; public remains 50.
+See [iteration 183](docs/iteration_183_collision_response_assembly.md).
+
+Local build 53 moves prediction's platform/slope/lava point probe into standalone
+AVR assembly, preserving collision scratch in caller-owned temporary memory.
+All 81,920 new AVR comparisons pass. Isolated probe cycles improve 39.5% on the
+coordinate grid and 32.5% on platform edges. Program: 59,940 bytes, saving 202
+versus build 52, with 1,500 application bytes free. Fixed SRAM stays 2,288 bytes,
+49 RAM tiles and 240 stack bytes. All 13 video scenes and 105 matching paired
+game states pass, including late join, re-entry, prediction isolation and
+mixed audio. Kernel, shared firmware and sample pack are unchanged.
+Not published; public build remains 50.
+See [iteration 182](docs/iteration_182_prediction_probe_assembly.md).
+
+Local build 52 also moves prediction physics integration into standalone AVR
+assembly, preserving speed clamps, fractional position, wrapping, gravity,
+ceiling rebound and troll cutoff. All 74,752 AVR comparisons pass. Isolated
+integration uses 27.7% fewer cycles; input uses 19.1% fewer. Program: 60,142
+bytes, 20 fewer than public build 50, with 1,298 application bytes free.
+Fixed SRAM remains 2,288 bytes, with 49 RAM tiles and 240 stack bytes.
+All 13 video scenes and 105 matching paired game states pass, including
+prediction isolation, late join, re-entry and mixed audio. Kernel, shared
+firmware and sample pack are unchanged. Not published; public remains 50.
+See [iteration 181](docs/iteration_181_prediction_physics_assembly.md).
+
+Local build 51 moves prediction flap/debounce, steering, ground acceleration
+and skid initiation into standalone AVR assembly. All 32,768 input reference
+cases pass, using 19.1% fewer isolated fixture cycles than C; 41,984 total AVR
+comparisons pass. The program is 60,158 bytes, saving 4 bytes versus build 50,
+with 1,282 application bytes free. Fixed SRAM remains 2,288 bytes, 49 RAM tiles
+and a 240-byte stack reserve. Kernel and shared firmware are unchanged.
+Not published; public build remains 50.
+See [iteration 180](docs/iteration_180_prediction_input_assembly.md).
+
+Published build 50 moves prediction state copying and ground motion into standalone
+AVR assembly. All 9,216 AVR reference cases pass; isolated copy cycles improve
+10.1% and ground cases 3.5%. The final program is 60,162 bytes, saving 16 bytes
+and leaving 1,278 application bytes free. Fixed SRAM remains 2,288 bytes, with
+49 RAM tiles and a 240-byte stack reserve. The two-step local prediction policy
+is unchanged. All 13 video scenes and 105 matching paired game states pass,
+including late join, re-entry, prediction isolation and mixed audio. Kernel
+and shared firmware are untouched. Published as v1 development build 50. See [iteration 179](docs/iteration_179_prediction_assembly.md).
+
+Local build 49 previews only the online console's own mounted bird and rider.
+It replays up to two movement steps on a disposable copy; combat, enemies,
+eggs, scores, sound, timers and checksums remain confirmed lockstep. The input
+FIFO occupies two added bytes, keeping 49 RAM tiles and the 240-byte stack
+reserve. Rendering rebases on each confirmed state and stops prediction after
+eight fields without progress, or during pause/spawn/death/transfer/unsafe
+history. Fresh unsent input is previewed when it fits the two-step budget.
+
+65,523 motion steps match the existing C primitives; 11 unsafe cases fall back.
+Sanitized queue/UART/guard checks, 216 actual AVR prediction checkpoints,
+105 matching paired game states, all 13 video scenes, menu checks and default
+web sample loading pass. Program: 60,178 bytes, 1,262 application bytes free;
+fixed SRAM: 2,288 bytes. Kernel and firmware remain untouched. Not published;
+public build is still 46. See [iteration 178](docs/iteration_178_local_prediction.md).
+
+Local build 48 removes the A START / P2 JOIN title footer. Message scheduling,
+display/expiry, HUD clearing and native popup countdowns now use standalone
+AVR assembly. All 34,560 full-RAM/carry/boundary reference cases pass. Program
+size is 56,966 bytes, saving 246 bytes overall from build 47 and leaving 4,474
+application flash bytes free. Fixed SRAM remains 2,286 bytes, with 49 RAM tiles
+and 242 stack bytes. All 13 video scenes, default web sample loading, actual-ROM
+menu inputs and paired multiplayer pass. Kernel and firmware are untouched.
+This build is not published; public build remains 46.
+See [iteration 177](docs/iteration_177_message_assembly.md).
+
+Local build 47 displays centered skill selectors such as `< INTERMEDIATE >`.
+The local high-score screen contains only its heading and score; any mapped
+button on either controller returns to the title. Its online leaderboard entry
+is removed, while background submission code is retained. Menu/button checks,
+all 13 video scenes and default web sample loading pass. Program size is
+57,212 bytes, with 49 RAM tiles and 242 stack bytes. Public build remains 46.
+See [iteration 176](docs/iteration_176_menu_cleanup.md).
+
+Build 46 fixes sample loading in the public CUEX web emulator. The UZE header
+now sets `spiram=2` (128 KB) and `sd=fast`; default normal SD initialization
+timed out before reading the appended pack. A fresh public-browser test loads
+all 123,804 audio bytes from the single UZE with no sidecar or config override.
+Application code is byte-identical to build 45 except the network build ID.
+See [iteration 175](docs/iteration_175_sample_startup_metadata.md).
+
+Single-file distribution: the sound pack is appended to `default/JOUST78.UZE`.
+Copy only that file to the SD root, keeping the filename. No separate SFX file
+is needed. Joining, re-entry and solo online game-over restart remain enabled.
+
+Build 45 moves cold start, new-game setup, lives/bonus initialization and the
+game-over delay into standalone AVR assembly. All 8,448 reference cases pass,
+including callback mutations and RAM-boundary guards. Isolated new-game setup
+uses 7.0% fewer cycles; cold start uses 15.9% fewer. Program size is 57,198 bytes,
+leaving 4,242 application bytes: 134 bytes saved from build 44. Fixed SRAM stays
+at 2,286 bytes, with 49 RAM tiles and 242 stack bytes (240-byte reserve).
+Kernel, rendering, audio and shared firmware sources are unchanged.
+See [iteration 174](docs/iteration_174_game_initialization_assembly.md).
+
+Build 43's asynchronous UzeNet score submission remains available with matching
+firmware/server support; local games submit final scores in the background and
+online consoles submit only their own seat. The local high-score screen now
+returns to the title on any button and has no online leaderboard entry. Development and future release boards are
+separate. See [online score behavior](ONLINE_SCORES.md) and the
+[firmware/server protocol](../../custom-firmware/SCORES.md).
+
+The same binary uses arcade ADPCM after successful SPI loading, or two-voice
+7800-based tone/noise synthesis when loading is unavailable. The embedded
+123,804-byte sound pack is unchanged. Build 46 is published at https://uzenet.us/api/roms/22/download. Online high scores await the firmware/browser/server rollout.
+
+EEPROM high scores are retained. They use borrowed sprite command memory,
+not a permanent SRAM score cache. SD startup storage is also reused by rendering.
+The normal build writes `default/JOUST78.UZE`, including the 123,804-byte sound
+pack. The official download is https://uzenet.us/api/roms/22/download.
+Both network peers must update. The pinned `firmware-client` snapshot makes
+builds independent of ongoing shared ESP/client changes.
+
+The current verification report, `default/native/iteration174-verification.json`,
+supersedes the historical memory budgets and audio limitations below.
+
+The sample backend uses standard 128 KB SPI RAM loaded from SD, with two
+simultaneous 4-bit ADPCM voices and no music. The current 19-clip arcade pack
+occupies 123,804 bytes including its directory/checksums. Without a usable sample
+backend, the same program produces two synthesized voices and briefly displays
+`SYNTH SOUND` / `NO SAMPLE AUDIO`. No hardware or listening validation is claimed.
+
+## Working copy and synchronized re-entry
+
+Active development now lives in `C:/uzenet-master/client-programs/Joust/`.
+The mistaken Gauntlet folder name has been corrected; the game and UzeNet identity remain Joust / JOUST780.
+A private `kernel/` snapshot makes the moved project independent of the old
+relative kernel path. Build 43 adds the shared ESP score extension; it has not been deployed or flashed.
+
+Either eliminated player can press A to re-enter while the other is still
+playing. This resets only that seat's score, bonus threshold and starting lives,
+and runs the usual spawn sequence. The wave and survivor continue. Both dead
+seats remain game over. Network re-entry uses confirmed exchanged controller
+edges, and paired AVR runs exercise P1 and P2 re-entry without diverging.
+
+The title uses all eight original ROM border phases, separate left/right edges
+and the ROM's changing border palette. A small bird drawn from the ROM replaces
+the X menu marker, using an otherwise unused flash background tile.
+
+## AVR assembly and SRAM reclaimed
+
+The dynamic compact-RAM translator is now an AVR leaf routine with three-byte
+region descriptors and cumulative offsets. Sprite coverage is another leaf
+assembly routine. The portable C references remain; the production assembly
+passes 1,213 address and 31,872 coverage cases in AVR emulation.
+
+The extended palette scans entries 0..225, leaving 30 bytes in its reserved
+256-byte SRAM page. Native state borrows 22 of those bytes (19 local). Startup
+still clears them, and palette updates stop before them. The measured lower
+stack use permits a 240-byte minimum build reserve: networking gets 49 RAM tiles
+and 247 stack bytes; local play gets 52 tiles and 250 stack bytes. The 49-tile
+rendering stress cases retain at least 52 untouched stack bytes, and paired
+networking passes a 48-byte stack guard. Networking flash is 61,428 bytes;
+local flash is 56,776 bytes. Physical hardware remains untested.
+
+`default/native/iteration128-verification.json` records the exact ROM hashes,
+rendering, title, re-entry and network checks. The 60 Hz scanout and 30 Hz
+simulation/composition cadence remain unchanged. Version is v1 development;
+published compatibility build IDs advance independently of that version.
 
 ## Fire, sprite priorities and compact score strip
 
@@ -580,7 +1707,7 @@ packed gameplay bytes, CPU carry, and the completed-step counter. Player 1's
 score/lives and the current wave are preserved. The ESP holds the snapshot;
 the guest displays SYNCING GAME while copying bounded 16-byte chunks into its
 existing gameplay RAM. Host uploads use two-byte chunks to keep the AVR
-request buffer at eight bytes; the ESP assembles the full snapshot. A 15-second
+request buffer at ten bytes; the ESP assembles the full snapshot. A 15-second
 deadline bounds the transfer. Both
 consoles commit before either resumes. The input timeline restarts beyond any
 old delayed samples. A failed transfer ends the session, never partial play.
@@ -1597,4 +2724,6 @@ Adds a compact variable-length sprite-span byte stream for the 160x192 Mode-3-li
 - Extends regression coverage to validate compact encode/decode, every compact scanline range, compact stream rendering against the unpacked reference, and compact cost/stats fields.
 
 This is closer to the real Uzebox renderer contract: a scanline loop can consume compact byte commands from a staged buffer or SPI RAM source instead of walking C structs or rebuilding sprite rows during the hot path.
+
+
 

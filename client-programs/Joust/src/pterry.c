@@ -10,11 +10,11 @@
 #define PTERRY_MIN_SPAWN_DIST_X 0x30u
 #define PTERRY_MIN_SPAWN_DIST_Y 0x20u
 
-static const u8 PterrySpawnYCoordLUT[4] JOUST_FLASH = {0x94u, 0x52u, 0x52u, 0x15u};
-static const u8 PterrySpawnXCoordLUT[2] JOUST_FLASH = {0x15u, 0xBAu};
-static const u8 PterrySpawnDirectionLUT[2] JOUST_FLASH = {Direction_Right, Direction_Left};
-static const u8 PterrySpawnXVelocityLUT[2] JOUST_FLASH = {0x05u, 0xFBu};
-static const u8 PterryFrameIndexAdjustmentLUT[4] JOUST_FLASH = {0xFFu, 0x01u, 0x01u, 0xFFu};
+const u8 PterrySpawnYCoordLUT[4] JOUST_FLASH = {0x94u, 0x52u, 0x52u, 0x15u};
+const u8 PterrySpawnXCoordLUT[2] JOUST_FLASH = {0x15u, 0xBAu};
+const u8 PterrySpawnDirectionLUT[2] JOUST_FLASH = {Direction_Right, Direction_Left};
+const u8 PterrySpawnXVelocityLUT[2] JOUST_FLASH = {0x05u, 0xFBu};
+const u8 PterryFrameIndexAdjustmentLUT[4] JOUST_FLASH = {0xFFu, 0x01u, 0x01u, 0xFFu};
 
 u8 GetPterrySpawnYIndex(u8 random_value)
 {
@@ -149,6 +149,11 @@ u8 GetPterryCountdownDelayWhenSpawnBlocked(u8 lo)
 	return (u8)(lo + 1u);
 }
 
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO && !defined(JOUST_C_GAMEPLAY_REFERENCE)
+extern u8 AdjustBirdYBasedOnAltitude(u8 x);
+extern void PterryFindBestTarget(u8 x);
+#define FindBestTargetForGameObject PterryFindBestTarget
+#else
 static u8 abs_diff_u8(u8 a, u8 b)
 {
 	u8 v = (u8)(a - b);
@@ -219,6 +224,11 @@ static void FindBestTargetForGameObject(u8 x)
 	}
 }
 
+#endif
+
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO && !defined(JOUST_C_GAMEPLAY_REFERENCE)
+extern void SetPterryInitialSpawnParameters(u8 x);
+#else
 static void SetPterryInitialSpawnParameters(u8 x)
 {
 	for(u8 attempts = 0u; attempts < 0xFFu; attempts++){
@@ -256,6 +266,9 @@ static void SetPterryInitialSpawnParameters(u8 x)
 	}
 }
 
+#endif
+
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || defined(JOUST_C_GAMEPLAY_REFERENCE)
 static void DividePterryCountdownByTwo(void)
 {
 	u16 timer = HalvePterryCountdownTimer(R8(PterryCountdownLo), R8(PterryCountdownHi));
@@ -298,7 +311,7 @@ static void SpawnPterryFromCountdown(void)
 		}
 	}
 
-	ScheduleSFX(SFX_PterryCharging);
+	ScheduleSFX(SFX_PterryArrival);
 	W8(PterryAliveCount, (u8)(R8(PterryAliveCount) + 1u));
 	for(u8 x = GetFirstPterryObjectSlot(); x <= GetLastPterryObjectSlot(); x++){
 		if(R8Array(GameObjectState, x) == State_Dead){
@@ -336,6 +349,14 @@ void RunPterryCountdown(void)
 	}
 }
 
+#endif
+
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO && !defined(JOUST_C_GAMEPLAY_REFERENCE)
+extern void SetPterryNormalVelocity(u8 x);
+extern void SetPterryVelocityForChargingScreen(u8 x);
+extern void UpdatePterryTargetingAndVerticalVelocity(u8 x, u8 vy_hi);
+extern void ProcessPterryAIAndAnimation(u8 x);
+#else
 static void SetPterryNormalVelocity(u8 x)
 {
 	W8Array(GameObjectXVelocity, x, ((R8Array(GameObjectDirection, x) & 0x80u) != 0u) ? 0xFDu : 0x03u);
@@ -395,6 +416,9 @@ static void ProcessPterryAIAndAnimation(u8 x)
 	UpdatePterryTargetingAndVerticalVelocity(x, 0u);
 }
 
+#endif
+
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || defined(JOUST_C_GAMEPLAY_REFERENCE)
 static bool ProcessPterryPlatformCollision(u8 x)
 {
 	u8 collision = CheckPterryPlatformCollision(x);
@@ -500,3 +524,5 @@ void RunPterryProcessing(u8 x)
 	}
 	Video_AddSpriteStub(x);
 }
+
+#endif

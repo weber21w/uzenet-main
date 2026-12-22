@@ -1,0 +1,40 @@
+# Local build output and emulator state
+__pycache__/
+*.py[cod]
+*.o
+*.elf
+*.hex
+*.map
+*.su
+*.exe
+*.so
+*.ram
+*.sym
+*.log
+*.zip
+*.bak
+
+# Proprietary reference ROMs
+/assets/*.bin
+/assets/*.sfc
+
+# Credentials and local connection settings
+.env
+.env.*
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+
+# Keep the current cartridge, audio build inputs and verification summary.
+/default/*
+!/default/Makefile
+!/default/JOUST78.UZE
+!/default/audio-complete/
+!/default/native/
+/default/native/*
+!/default/native/iteration301-verification.json
+
+# Generated debug executables and emulator dumps
+/generated/parity/

@@ -1,0 +1,79 @@
+/* Build 163 native sound scheduling reference.
+ * Portable definitions and the lookup-table inputs remain in src/platform_stub.c. */
+
+u8 Platform_SelectSfxChannelForSchedule(u8 sfx_index, u8 channel0_index, u8 channel1_index)
+{
+	u8 group;
+
+	if(!Platform_SfxIndexIsValid(sfx_index)){
+		return SFX_ChannelAvailable;
+	}
+	if(Platform_SfxChannelIndexIsAvailable(channel1_index)){
+		return 1u;
+	}
+	if(Platform_SfxChannelIndexIsAvailable(channel0_index)){
+		return 0u;
+	}
+
+	group = JOUST_READ_BYTE(SFXInterruptGroups, sfx_index);
+	if(group >= JOUST_READ_BYTE(SFXInterruptGroups, Platform_ClampSfxIndex(channel1_index))){
+		return 1u;
+	}
+	if(group < JOUST_READ_BYTE(SFXInterruptGroups, Platform_ClampSfxIndex(channel0_index))){
+		return SFX_ChannelAvailable;
+	}
+	return 0u;
+}
+
+void ScheduleSFX(u8 sfx_index)
+{
+	u8 y;
+	u8 arrival = sfx_index == SFX_PterryArrival;
+	if(arrival){ sfx_index = SFX_PterryCharging; }
+
+	W8(Temp6ASFXIndex, sfx_index);
+	if(!Platform_SfxSchedulingAllowed(R8(GameActiveFlag), R8(DemoMode))){
+		return;
+	}
+	y = Platform_SelectSfxChannelForSchedule(sfx_index, R8(SFXChannel0Index), R8(SFXChannel1Index));
+	if(y == SFX_ChannelAvailable){
+		return;
+	}
+	W8(SFXChannel0Index + y, Platform_EncodeNewSfxChannelIndex(sfx_index));
+	JoustAudio_Play(y,arrival ? 19u : sfx_index);
+}
+
+void SilenceSFXIfPlaying(u8 sfx_index)
+{
+	if(Platform_DecodeSfxChannelIndex(R8(SFXChannel0Index)) == sfx_index && !Platform_SfxChannelIndexIsAvailable(R8(SFXChannel0Index))){
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || !JOUST_PACKED_BIRD_FLAGS
+		W8(AUDV0, 0u);
+#endif
+		if(sfx_index == SFX_Skid){ JoustAudio_EndSkid(0); }else{ JoustAudio_Stop(0); }
+		W8(SFXChannel0Index, SFX_ChannelAvailable);
+	}
+	if(Platform_DecodeSfxChannelIndex(R8(SFXChannel1Index)) == sfx_index && !Platform_SfxChannelIndexIsAvailable(R8(SFXChannel1Index))){
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || !JOUST_PACKED_BIRD_FLAGS
+		W8(AUDV1, 0u);
+#endif
+		if(sfx_index == SFX_Skid){ JoustAudio_EndSkid(1); }else{ JoustAudio_Stop(1); }
+		W8(SFXChannel1Index, SFX_ChannelAvailable);
+	}
+}
+
+void MuteAudio(void)
+{
+	JoustAudio_Stop(0);JoustAudio_Stop(1);
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || !JOUST_PACKED_BIRD_FLAGS
+	W8(AUDV0, 0u);
+#endif
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || !JOUST_PACKED_BIRD_FLAGS
+	W8(AUDV1, 0u);
+#endif
+	W8(SFXChannel0Index, SFX_ChannelAvailable);
+	W8(SFXChannel1Index, SFX_ChannelAvailable);
+	for(u8 x = 0u; x < (JOUST_TRIM_TITLE_RAM ? 4u : 8u); x++){
+		W8(SFXVoiceTimerBase + x, 0u);
+	}
+}
+

@@ -1,0 +1,45 @@
+/* Build 138 behavioral C, retained as noncompiled reference. */
+	void SetPalette(const u8* data, u8 numColors)
+	{
+		#if EXTENDED_PALETTE == 1
+			int i;
+			for(i = 0; i < MAX_PALETTE_COLORS * MAX_PALETTE_COLORS + 1; i++)
+			{
+				u8 index = pgm_read_byte(&PaletteEncodingTable[i]) & 0xF;
+				
+				if(index < numColors)
+				{
+					u8 color = pgm_read_byte(&data[index]);
+					palette[i] = color;
+				}
+				else
+				{
+					palette[i] = 0;
+				}
+			}
+
+		#else
+			int i;
+			for(i = 0; i < numColors; i++)
+			{
+				u8 color = pgm_read_byte(&data[i]);
+				SetPaletteColorAsm(i,color);
+			}
+		#endif
+	}
+	
+	void SetPaletteColor(u8 index, u8 color)
+	{		
+		#if EXTENDED_PALETTE == 1
+			for(u8 i = 0; i < MAX_PALETTE_COLORS * MAX_PALETTE_COLORS + 1; i++)
+			{
+				if(index == (pgm_read_byte(&PaletteEncodingTable[i]) & 0xF))
+				{
+					palette[i] = color;
+				}
+			}
+		#else
+			SetPaletteColorAsm(index,color);
+		#endif
+	}
+

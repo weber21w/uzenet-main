@@ -1,0 +1,77 @@
+name: Latest ROM
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: latest-rom
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y gcc-avr avr-libc binutils-avr g++ python3-pil
+
+      - name: Build pinned PackROM
+        env:
+          CUEX_COMMIT: 70a80ad5dff491d4dab2b171fa5c2160883f5085
+        run: |
+          curl --fail --location --retry 3 \
+            "https://raw.githubusercontent.com/weber21w/cuzebox-ex/${CUEX_COMMIT}/tools/packrom/packrom.cpp" \
+            --output "$RUNNER_TEMP/packrom.cpp"
+          g++ -std=c++11 -O2 "$RUNNER_TEMP/packrom.cpp" -o "$RUNNER_TEMP/packrom"
+
+      - name: Build the padded cartridge
+        run: |
+          make -C default PACKROM="$RUNNER_TEMP/packrom" RAM_TILES_COUNT=62 STACK_RESERVE=176
+          python3 tools/check_ci_rom.py
+          mkdir -p dist
+          cp default/JOUST78.UZE dist/JOUST78.UZE
+          (cd dist && sha256sum JOUST78.UZE > SHA256SUMS.txt)
+          printf 'Source commit: %s\nWorkflow run: %s/%s/actions/runs/%s\n' \
+            "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > dist/source.txt
+
+      - name: Update the latest development download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # A queued push can supersede this build while it is compiling.
+          current=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)
+          if [ "$current" != "$GITHUB_SHA" ]; then
+            echo 'A newer main commit is queued; leaving publication to that build.'
+            exit 0
+          fi
+          cat > "$RUNNER_TEMP/release-notes.md" <<NOTES
+          Latest successful build of main at [$GITHUB_SHA]($GITHUB_SERVER_URL/$GH_REPO/commit/$GITHUB_SHA).
+
+          Download JOUST78.UZE and copy that single file to your SD card. Audio and data are embedded.
+          Both online players must use matching builds.
+
+          This development cartridge has passed packaging, assembly-input and memory-budget checks.
+          Full CUEX gameplay testing is recorded separately for verified development builds.
+
+          [Build log]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID)
+          NOTES
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest dist/JOUST78.UZE dist/SHA256SUMS.txt dist/source.txt --clobber
+            gh api --method PATCH "repos/$GH_REPO/git/refs/tags/latest" -f sha="$GITHUB_SHA" -F force=true
+            gh release edit latest --title 'Latest development build' --notes-file "$RUNNER_TEMP/release-notes.md" --prerelease
+          else
+            gh release create latest dist/JOUST78.UZE dist/SHA256SUMS.txt dist/source.txt \
+              --target "$GITHUB_SHA" --title 'Latest development build' \
+              --notes-file "$RUNNER_TEMP/release-notes.md" --prerelease
+          fi

@@ -10,6 +10,7 @@
 static const u8 HudPlayerLifeIconCharLUT[2] JOUST_FLASH = {0x0Bu, 0x16u};
 static const u8 HudPlayerLivesStartXOffsetLUT[2] JOUST_FLASH = {0x07u, 0x14u};
 
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
 static const u8 MessageLineNumber[19] JOUST_FLASH = {
 	0u,2u,3u,1u,1u,1u,1u,1u,2u,2u,3u,2u,1u,1u,1u,2u,1u,1u,1u
 };
@@ -46,8 +47,15 @@ static const u8 GameMessages[19][16] JOUST_FLASH = {
 	{0x00,0x00,0x22,0x0C,0x00,0x1C,0x20,0x17,0x1A,0x1E,0x17,0x26,0x0C,0x24,0x00,0x00}
 };
 
+#endif
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_SCORE_POPUP_REFERENCE)
 static const u8 ScorePopupValues[6] JOUST_FLASH = {0xB3u,0xB7u,0xBBu,0xBFu,0xC3u,0xC7u};
+#endif
 
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO
+extern void JoustHudChar(u8 value);
+#define AddCharToScoreHudString JoustHudChar
+#else
 static void AddCharToScoreHudString(u8 value)
 {
 	u8 offset = R8(Temp5E);
@@ -55,11 +63,14 @@ static void AddCharToScoreHudString(u8 value)
 	W8(Temp5E, (u8)(offset + 1u));
 }
 
+#endif
+
 static void AddSpaceToScoreHudString(void)
 {
 	AddCharToScoreHudString(0u);
 }
 
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_HUD_SCORE_REFERENCE)
 static void UpdateSingleScoreDisplay(u16 score_base, u8 start_offset, u8 digit_base, u8 terminator)
 {
 	u8 x = 0u;
@@ -104,6 +115,9 @@ void UpdateScoreDisplay(void)
 	}
 }
 
+#endif
+
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_HUD_LIVES_REFERENCE)
 static void UpdateOnePlayerLivesDisplayed(u8 player)
 {
 	W8(Temp5E, JOUST_READ_BYTE(HudPlayerLivesStartXOffsetLUT, player));
@@ -126,6 +140,9 @@ void UpdatePlayerLivesDisplayed(void)
 	UpdateOnePlayerLivesDisplayed(1u);
 }
 
+#endif
+
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
 void ClearHudDisplayStringBuffer(void)
 {
 	memset(RP(HudDisplayStringBuffer), 0, 0x68u);
@@ -198,6 +215,8 @@ void ManageMessageTimers(void)
 	}
 }
 
+#endif
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_SCORE_POPUP_REFERENCE)
 void CreateScorePopupAtObjectLocation(void)
 {
 	u8 slot = 0x0Bu;
@@ -233,6 +252,9 @@ void CreateScorePopupAtObjectLocation(void)
 	W8(ScorePopup_CharDataLoBase + slot, JOUST_READ_BYTE(ScorePopupValues, value_index % 6u));
 }
 
+#endif
+
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
 void ProcessScorePopups(void)
 {
 	for(s8 slot = 0x0B; slot >= 0; slot--){
@@ -266,3 +288,4 @@ void ProcessScorePopups(void)
 #endif
 	}
 }
+#endif

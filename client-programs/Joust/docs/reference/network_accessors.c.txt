@@ -1,0 +1,8 @@
+/* Build-126 read-only accessors and borrowing name lookup. */
+u8 JoustNet_Status(void){return net.status&15u;}
+u8 JoustNet_Seat(void){return net.score_flags&1u;}
+u8 JoustNet_Reason(void){return net.reason;}
+bool JoustNet_Stalled(void){return JoustNet_Playing() && JoustNet_Status()>=UM_STATUS_WAIT_INPUT && (u16)(now()-net.serial.started)>=500u;}
+const u8 *JoustNet_Name(u8 seat){return JoustNet_Workspace()+MAX_SPRITES*4u-16u+seat*8u;}
+u16 JoustNet_Seed(void){return net.seed;}
+u8 JoustNet_Players(void){return net.serial.rx.data[4]>>1;}

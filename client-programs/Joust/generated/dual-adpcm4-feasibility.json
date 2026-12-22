@@ -1,0 +1,16 @@
+{
+  "cases": 5000,
+  "voices": 2,
+  "bits_per_sample_per_voice": 4,
+  "shared_decoder_lut_bytes": 512,
+  "spi_write_gaps_cycles": [
+    20,
+    28,
+    22
+  ],
+  "seek_cycles_including_ret": 78,
+  "compressed_bytes_per_eight_samples": 8,
+  "full_hsync_scheduler_tested": false,
+  "production_audio_enabled": false,
+  "hardware_tested": false
+}

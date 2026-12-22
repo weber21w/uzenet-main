@@ -1,0 +1,7 @@
+/* Build 125 FETCH reply behavior, noncompiled reference. Caller gates FETCH
+ * after successful status and initial score-reply dispatch. */
+bool JoustNet_ScoreFetchReply(u8 n,u8 *v){
+    if(SC_REQ[4]!=SC_META[7]){joust_network_phase=JNET_SCORE_IDLE;return true;}
+    if(n!=8 || v[3]!=USCORE_PENDING){SC_META[6]=n>=4?v[3]:USCORE_ERROR;net.score_flags&=(u8)~SC_QUERY;joust_network_phase=JNET_SCORE_IDLE;return true;}
+    memcpy(SC_META,v+4,4);SC_META[4]=SC_META[5]=0;joust_network_phase=JNET_SCORE_ROW_NEXT;return true;
+}

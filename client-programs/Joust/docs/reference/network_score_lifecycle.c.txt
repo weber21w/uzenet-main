@@ -1,0 +1,13 @@
+/* Build-128 score UI lifecycle. Workspace borrowing is stateful. */
+void JoustScores_LocalBegin(void){
+ if(JoustNet_Playing() || joust_network_phase==JNET_ROOM || joust_network_phase==JNET_WAITING)return;
+ if(!(net.score_flags&SC_ONLY) || joust_network_phase==JNET_OFF){JoustNet_Start();net.score_flags=SC_ONLY;}
+ else net.score_flags&=(u8)~6u;
+}
+void JoustScores_Close(void){if(net.score_flags&SC_ONLY){JoustNet_Stop();net.score_flags=0;}}
+void JoustScores_Board(u8 board){
+ if(JoustNet_Playing())return;
+ if(!(net.score_flags&SC_ONLY) || joust_network_phase==JNET_OFF){JoustNet_Start();net.score_flags=SC_ONLY;}
+ memset(JoustNet_Workspace(),0,112);SC_META[6]=USCORE_PENDING;SC_META[7]=board;
+ net.score_flags|=SC_QUERY;
+}

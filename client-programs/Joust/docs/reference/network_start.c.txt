@@ -1,0 +1,12 @@
+/* Build 136 behavioral C, retained as noncompiled reference. */
+void JoustNet_Start(void){
+ memset(&joust_chat,0,sizeof joust_chat);
+ if((net.score_flags&SC_ONLY) && joust_network_phase!=JNET_OFF)JoustNet_Stop();
+ JoustNet_Init();memset(&net,0,sizeof net);joust_network_frame=0;
+ net.preview=JoustPreview_Reset();
+ InitUartRxBuffer();InitUartTxBuffer();
+ UCSR0A=_BV(U2X0);UBRR0H=0;UBRR0L=30;UCSR0C=_BV(UCSZ01)|_BV(UCSZ00);
+ um_reconnect(&net.serial,now(),13,2);
+ net.status=UM_STATUS_CONNECTING;
+ joust_network_phase=JNET_CONNECT;
+}

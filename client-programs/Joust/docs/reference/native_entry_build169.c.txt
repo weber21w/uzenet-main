@@ -1,0 +1,34 @@
+/* Build 169 native startup excerpt. Asset declarations and temporary
+ * renderer state are retained in joust_native.c and the generated tables. */
+
+int main(void)
+{
+	#if defined(JOUST_C_MAIN_REFERENCE) || !JOUST_DIRECT_OBJECTS
+	u8 title_palette_active=0;
+#endif
+	SetTileTable((const char *)JoustUzeboxTileBankBg);
+	SetSpritesTileBank(0u, (const char *)JoustUzeboxTileBankActors);
+	SetSpritesTileBank(1u, (const char *)JoustUzeboxTileBankRidersEggs);
+	SetSpritesTileBank(2u, (const char *)JoustUzeboxTileBankLargeEffects);
+	SetSpritesTileBank(3u, (const char *)JoustUzeboxTileBankHud);
+	SetPalette(JoustUzeboxMode13Palette, JOUST_UZEBOX_GENERATED_MODE13_COLOR_COUNT);
+	JoustAudio_Init();
+#if JOUST_SAMPLE_AUDIO
+	/* The startup bar temporarily uses the first four palette entries. */
+	SetPalette(JoustUzeboxMode13Palette, JOUST_UZEBOX_GENERATED_MODE13_COLOR_COUNT);
+	if(joust_audio_status!=0){
+	 JoustFrontend_BootError(put_tile);
+	 WaitVsync(120);
+	 memset(vram,128u,VRAM_SIZE);
+	}
+#endif
+	/* The boot-only audio status shares this byte until gameplay starts. */
+	rotation=0;
+	ColdInit();
+	JoustNet_Init();
+	WaitFreshVsync();
+	#if !defined(JOUST_C_MAIN_REFERENCE) && JOUST_DIRECT_OBJECTS
+	extern void JoustNativeRun(void) __attribute__((noreturn));
+	JoustNativeRun();
+	#endif
+}

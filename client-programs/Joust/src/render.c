@@ -6,6 +6,7 @@
 
 #if JOUST_NATIVE_VIDEO
 /* Keep gameplay palette/background shadows; native video owns its VRAM. */
+#if !defined(__AVR__) || !JOUST_PACKED_BIRD_FLAGS || defined(JOUST_C_BACKGROUND_INIT_REFERENCE)
 void UpdateDLWithBackgroundSprites(void)
 {
 	for(u8 x = 0u; x < 33u; x++){
@@ -22,7 +23,9 @@ void UpdateDLWithBackgroundSprites(void)
 	W8(RenderListCount, 0xFFu);
 	W8(RenderListDirty, 0u);
 }
+#endif
 
+#ifndef JOUST_ASM_CORE_GLUE
 void DisplayRoutineInit(void)
 {
 	W8(RenderListDirty, 1u);
@@ -35,6 +38,9 @@ void CommitRenderListToDisplayLists(void)
 		W8(RenderListDirty, 0u);
 	}
 }
+#endif
+
+
 #else
 static s16 g_render_index;
 
@@ -199,7 +205,7 @@ static void PreparePterrySpriteForRenderList(u8 y)
 {
 	u8 obj = (u8)(0x0Au + y);
 	u8 frame = R8(GameObjectAnimationFrame + obj);
-	u8 base = ((R8(GameObjectDirection + obj) & 0x80u) != 0u) ? 0x2Cu : 0x44u;
+	u8 base = ((R8Array(GameObjectDirection,obj) & 0x80u) != 0u) ? 0x2Cu : 0x44u;
 	W8(Temp5E, (u8)(base + (frame << 2u)));
 	W8(Temp5F, 0xA8u);
 	W8(Temp60PaletteAndWidth, JOUST_READ_BYTE(PterrySpritePaletteAndWidthLUT, frame % 6u));
@@ -246,7 +252,7 @@ static void PrepareRiderOnBirdSpriteForRenderList(u8 y)
 	u8 base;
 	u8 final_offset;
 	W8(Temp60PaletteAndWidth, R8(RiderObjectPaletteAndWidth + y));
-	base = ((R8(GameObjectDirection + y) & 0x80u) != 0u) ? 0x5Cu : 0x5Eu;
+	base = ((R8Array(GameObjectDirection,y) & 0x80u) != 0u) ? 0x5Cu : 0x5Eu;
 	if(y < 2u){
 		final_offset = y;
 	}else{
@@ -254,7 +260,7 @@ static void PrepareRiderOnBirdSpriteForRenderList(u8 y)
 	}
 	W8(Temp5E, (u8)(base + (final_offset << 2u)));
 	W8(Temp5F, 0xA8u);
-	W8(Temp61SpriteXCoord, (u8)(R8(GameObjectXCoordHi + y) + R8(GameObjectDirection + y) - 0x20u));
+	W8(Temp61SpriteXCoord, (u8)(R8(GameObjectXCoordHi + y) + R8Array(GameObjectDirection,y) - 0x20u));
 	W8(Temp62, 0xA1u);
 	W8(Temp63SpriteYCoord, (u8)(R8(GameObjectYCoordHi + y) - 0x0Fu));
 	AddSpriteToRenderList();
@@ -267,7 +273,7 @@ static void PrepareOnPlatformBirdSprite(u8 y)
 		u8 gfx = JOUST_READ_BYTE(BirdSpawnGfxOffsetLUT, y);
 		u8 temp66;
 		W8(Temp60PaletteAndWidth, R8(BirdObjectPaletteAndWidth + y));
-		if((R8(GameObjectDirection + y) & 0x80u) == 0u){
+		if((R8Array(GameObjectDirection,y) & 0x80u) == 0u){
 			gfx = (u8)(gfx + 0x02u);
 		}
 		W8(Temp5E, gfx);
@@ -278,23 +284,23 @@ static void PrepareOnPlatformBirdSprite(u8 y)
 		u8 frame = (u8)(R8(GameObjectFootstepAnimIndex + y) << 1u);
 		W8(Temp60PaletteAndWidth, 0x1Eu);
 		W8(Temp5F, 0xABu);
-		if((R8(GameObjectDirection + y) & 0x80u) == 0u){
+		if((R8Array(GameObjectDirection,y) & 0x80u) == 0u){
 			frame = (u8)(frame + 0x0Au);
 		}
 		W8(Temp5E, (u8)(0xC4u + frame + JOUST_READ_BYTE(BirdWalkCycleGfxOffsetLUT, y)));
 		zone = (u8)((R8(GameObjectYCoordHi + y) - 0x07u) >> 3u);
 	}
 
-	W8(Temp61SpriteXCoord, (u8)(R8(GameObjectXCoordHi + y) + (((R8(GameObjectDirection + y) & 0x80u) == 0u) ? 1u : 0u) - 0x20u));
+	W8(Temp61SpriteXCoord, (u8)(R8(GameObjectXCoordHi + y) + (((R8Array(GameObjectDirection,y) & 0x80u) == 0u) ? 1u : 0u) - 0x20u));
 	UpdateRenderList(zone);
 }
 
 static void PrepareBirdSpriteForRenderList(u8 y)
 {
-	u8 base = ((R8(GameObjectDirection + y) & 0x80u) != 0u) ? 0x00u : 0x06u;
+	u8 base = ((R8Array(GameObjectDirection,y) & 0x80u) != 0u) ? 0x00u : 0x06u;
 	u8 gfx_offset;
 	W8(Temp60PaletteAndWidth, R8(BirdObjectPaletteAndWidth + y));
-	if(R8(GameObjectInAir + y) == 0u){
+	if(R8Array(GameObjectInAir,y) == 0u){
 		gfx_offset = 0x04u;
 	}else{
 		gfx_offset = (u8)(R8(GameObjectAnimationFrame + y) << 1u);
@@ -316,10 +322,10 @@ void DisplayRoutineInit(void)
 		u8 state = R8(GameObjectState + y);
 		if(state != State_Dead && state != State_Born1){
 			PrepareBirdSpriteForRenderList(y);
-			if(R8(GameObjectInAir + y) == 0u){
+			if(R8Array(GameObjectInAir,y) == 0u){
 				PrepareOnPlatformBirdSprite(y);
 			}
-			if(R8(GameObjectAlive + y) != 0u){
+			if(R8Array(GameObjectAlive,y) != 0u){
 				PrepareRiderOnBirdSpriteForRenderList(y);
 			}
 		}

@@ -1,0 +1,45 @@
+/* Build-134 score-digit formatting, retained without production compilation. */
+static void UpdateSingleScoreDisplay(u16 score_base, u8 start_offset, u8 digit_base, u8 terminator)
+{
+	u8 x = 0u;
+
+	W8(Temp5E, start_offset);
+	while(x < 3u){
+		u8 hi = (u8)(R8(score_base + x) >> 4u);
+		u8 lo;
+		if(hi != 0u){
+			goto process_hi_digit;
+		}
+		AddSpaceToScoreHudString();
+		lo = (u8)(R8(score_base + x) & 0x0Fu);
+		if(lo != 0u){
+			goto process_lo_digit;
+		}
+		AddSpaceToScoreHudString();
+		x++;
+	}
+	AddCharToScoreHudString(terminator);
+	return;
+
+process_hi_digit:
+	for(;;){
+		u8 hi = (u8)(R8(score_base + x) >> 4u);
+		AddCharToScoreHudString((u8)(hi + digit_base));
+process_lo_digit:
+		AddCharToScoreHudString((u8)((R8(score_base + x) & 0x0Fu) + digit_base));
+		x++;
+		if(x >= 3u){
+			break;
+		}
+	}
+	AddCharToScoreHudString(terminator);
+}
+
+void UpdateScoreDisplay(void)
+{
+	UpdateSingleScoreDisplay(P0Score, 0u, 0x01u, 0x01u);
+	if(R8(PlayerCount) != 0u){
+		UpdateSingleScoreDisplay(P1Score, 0x0Du, 0x0Cu, 0x0Cu);
+	}
+}
+

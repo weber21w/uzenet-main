@@ -1,0 +1,57 @@
+#ifndef JOUST7800_NATIVE146_RAM_LAYOUT_H
+#define JOUST7800_NATIVE146_RAM_LAYOUT_H
+/* Build 146: footstep indices borrow unused flag bits 5..7 in slots 15..24. */
+#define JOUST_COMPACT_RAM_REGIONS(X) \
+ X(0x000Cu, 0x0002u, 0u) \
+ X(0x0040u, 0x001Cu, 2u) \
+ X(0x005Eu, 0x000Bu, 30u) \
+ X(0x006Au, 0x0005u, 41u) \
+ X(0x0070u, 0x0026u, 46u) \
+ X(0x0097u, 0x0001u, 84u) \
+ X(0x009Du, 0x0056u, 85u) \
+ X(0x0154u, 0x003Cu, 171u) \
+ X(0x01A0u, 0x0001u, 231u) \
+ X(0x01A3u, 0x0001u, 232u) \
+ X(0x0280u, 0x0001u, 233u) \
+ X(0x0282u, 0x0001u, 234u) \
+ X(0x1A13u, 0x0008u, 235u) \
+ X(0x1A6Du, 0x0009u, 243u) \
+ X(0x1C30u, 0x000Au, 252u) \
+ X(0x1C82u, 0x0014u, 262u) \
+ X(0x1D43u, 0x0004u, 282u) \
+ X(0x1D96u, 0x0001u, 286u) \
+ X(0x1DF0u, 0x0001u, 287u) \
+ X(0x1E4Bu, 0x0001u, 288u) \
+ X(0x1EA5u, 0x0001u, 289u) \
+ X(0x1EFFu, 0x0001u, 290u) \
+ X(0x1F4Cu, 0x0018u, 291u) \
+ X(0x1FA2u, 0x0018u, 315u) \
+ X(0x1FC1u, 0x0014u, 339u) \
+ X(0x1FD7u, 0x0014u, 359u) \
+ X(0x1FFCu, 0x000Au, 379u) \
+ X(0x2010u, 0x001Eu, 389u) \
+ X(0x2038u, 0x0004u, 419u) \
+ X(0x2100u, 0x0004u, 423u) \
+ X(0x2108u, 0x0004u, 427u) \
+ X(0x2110u, 0x0010u, 431u) \
+ X(0x220Eu, 0x0064u, 447u) \
+ X(0x228Bu, 0x0064u, 547u) \
+ X(0x2308u, 0x0032u, 647u) \
+ X(0x2360u, 0x0019u, 697u) \
+ X(0x237Au, 0x005Bu, 722u) \
+ X(0x23DAu, 0x0051u, 813u) \
+ X(0x2659u, 0x000Cu, 894u) \
+ X(0x26C4u, 0x0030u, 906u) \
+ X(0x0253u, 0x0001u, 954u) \
+ X(0x026Cu, 0x0001u, 955u) \
+ X(0x27D0u, 0x0019u, 956u) \
+ X(0x27F0u, 0x0006u, 981u) \
+ X(0x27F6u, 0x0001u, 987u)
+#define JOUST_COMPACT_RAM_BYTES 988u
+#define JOUST_PACKED_FLAGS_OFFSET 956u
+#define JOUST_NATIVE_COMPACT_HUD 1
+#define JOUST_NATIVE_HUD_OFFSET 894u
+#define JOUST_NATIVE_COMPACT_WAVE_FLAGS 1
+#define JOUST_WAVE_FLAGS_OFFSET 987u
+#define JOUST_NATIVE_COMPACT_FOOT_INDEX 1
+#endif

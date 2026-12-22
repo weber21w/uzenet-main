@@ -1,0 +1,638 @@
+/* Original game tables in AVR program memory. src/tables.c supplies
+ * the independent portable reference. Keep each section independently
+ * discardable so only tables used by the native ROM occupy flash. */
+
+.section .progmem.data.PlatformTopCoordinate,"a",@progbits
+.global PlatformTopCoordinate
+.type PlatformTopCoordinate,@object
+PlatformTopCoordinate:
+    .byte 0x32,0x3A,0x62,0x6A,0x7A,0xAA,0xAA
+.size PlatformTopCoordinate,.-PlatformTopCoordinate
+.section .progmem.data.PlatformLeftsideCoordinate,"a",@progbits
+.global PlatformLeftsideCoordinate
+.type PlatformLeftsideCoordinate,@object
+PlatformLeftsideCoordinate:
+    .byte 0xA8,0x4E,0x8D,0xAB,0x4D,0x3C,0xA4
+.size PlatformLeftsideCoordinate,.-PlatformLeftsideCoordinate
+.section .progmem.data.PlatformRightsideCoordinate,"a",@progbits
+.global PlatformRightsideCoordinate
+.type PlatformRightsideCoordinate,@object
+PlatformRightsideCoordinate:
+    .byte 0xC0,0x65,0x9D,0xC0,0x89,0x70,0xC0
+.size PlatformRightsideCoordinate,.-PlatformRightsideCoordinate
+
+/* ROM labels overlap an interleaved XY table. Point IDs are byte offsets
+ * 0,2,4,6,8,10, rather than indices into deinterleaved coordinate arrays. */
+.section .progmem.data.PlatformCollisionCheckPointXLUT,"a",@progbits
+.global PlatformCollisionCheckPointXLUT
+.type PlatformCollisionCheckPointXLUT,@object
+PlatformCollisionCheckPointXLUT:
+    .byte 0x08,0x0F,0x08,0x0A,0x04,0x05,0x10,0x09,0x08,0x0C,0x08
+.size PlatformCollisionCheckPointXLUT,.-PlatformCollisionCheckPointXLUT
+.section .progmem.data.PlatformCollisionCheckPointYLUT,"a",@progbits
+.global PlatformCollisionCheckPointYLUT
+.type PlatformCollisionCheckPointYLUT,@object
+PlatformCollisionCheckPointYLUT:
+    .byte 0x0F,0x08,0x0A,0x04,0x05,0x10,0x09,0x08,0x0C,0x08,0x0E
+.size PlatformCollisionCheckPointYLUT,.-PlatformCollisionCheckPointYLUT
+
+.section .progmem.data.PlatformXLeftEdge,"a",@progbits
+.global PlatformXLeftEdge
+.type PlatformXLeftEdge,@object
+PlatformXLeftEdge:
+    .byte 0x57,0xAB,0x18,0x8D,0x4E,0x18,0xA8
+.size PlatformXLeftEdge,.-PlatformXLeftEdge
+.section .progmem.data.PlatformXRightEdge,"a",@progbits
+.global PlatformXRightEdge
+.type PlatformXRightEdge,@object
+PlatformXRightEdge:
+    .byte 0x7B,0xCD,0x44,0xAE,0x7D,0x33,0xC4
+.size PlatformXRightEdge,.-PlatformXRightEdge
+.section .progmem.data.PlatformYTop,"a",@progbits
+.global PlatformYTop
+.type PlatformYTop,@object
+PlatformYTop:
+    .byte 0x80,0x70,0x70,0x68,0x40,0x38,0x38
+.size PlatformYTop,.-PlatformYTop
+.section .progmem.data.PlatformYBottom,"a",@progbits
+.global PlatformYBottom
+.type PlatformYBottom,@object
+PlatformYBottom:
+    .byte 0x86,0x77,0x76,0x72,0x46,0x3E,0x3E
+.size PlatformYBottom,.-PlatformYBottom
+.section .progmem.data.PlatformXLeftBounce,"a",@progbits
+.global PlatformXLeftBounce
+.type PlatformXLeftBounce,@object
+PlatformXLeftBounce:
+    .byte 0x47,0x9D,0x0A,0x80,0x46,0x11,0xA1
+.size PlatformXLeftBounce,.-PlatformXLeftBounce
+.section .progmem.data.PlatformYBottomForBounceCheckLUT,"a",@progbits
+.global PlatformYBottomForBounceCheckLUT
+.type PlatformYBottomForBounceCheckLUT,@object
+PlatformYBottomForBounceCheckLUT:
+    .byte 0x6D,0x4A,0x6A,0x47,0x2D,0x34,0x11
+.size PlatformYBottomForBounceCheckLUT,.-PlatformYBottomForBounceCheckLUT
+.section .progmem.data.PlatformYTopForBounceCheckLUT,"a",@progbits
+.global PlatformYTopForBounceCheckLUT
+.type PlatformYTopForBounceCheckLUT,@object
+PlatformYTopForBounceCheckLUT:
+    .byte 0x9F,0xA4,0x82,0x9D,0x5F,0x48,0x6B
+.size PlatformYTopForBounceCheckLUT,.-PlatformYTopForBounceCheckLUT
+.section .progmem.data.PlatformXRightBounce,"a",@progbits
+.global PlatformXRightBounce
+.type PlatformXRightBounce,@object
+PlatformXRightBounce:
+    .byte 0x8B,0xDB,0x52,0xBB,0x85,0x3A,0xCB
+.size PlatformXRightBounce,.-PlatformXRightBounce
+
+.section .progmem.data.XPositionIncrementTableLoLUT,"a",@progbits
+.global XPositionIncrementTableLoLUT
+.type XPositionIncrementTableLoLUT,@object
+XPositionIncrementTableLoLUT:
+    .byte 0x20,0xD0,0x60,0xE0,0x80,0x00,0x80,0x20,0xA0,0x30,0xE0
+.size XPositionIncrementTableLoLUT,.-XPositionIncrementTableLoLUT
+.section .progmem.data.XPositionIncrementTableHiLUT,"a",@progbits
+.global XPositionIncrementTableHiLUT
+.type XPositionIncrementTableHiLUT,@object
+XPositionIncrementTableHiLUT:
+    .byte 0xFD,0xFD,0xFE,0xFE,0xFF,0x00,0x00,0x01,0x01,0x02,0x02
+.size XPositionIncrementTableHiLUT,.-XPositionIncrementTableHiLUT
+
+.section .progmem.data.ObjectScreenWrapXRightEdgeLUT,"a",@progbits
+.global ObjectScreenWrapXRightEdgeLUT
+.type ObjectScreenWrapXRightEdgeLUT,@object
+ObjectScreenWrapXRightEdgeLUT:
+    .byte 0xBE,0xBE,0xBE,0xBE,0xBE,0xBE,0xBE,0xBE,0xBE,0xBE,0xC2,0xC2
+    .byte 0xC2,0xBB,0xBB,0xBB,0xBB,0xBB,0xBB,0xBB,0xBB,0xBB,0xBB,0xBB
+    .byte 0xBB
+.size ObjectScreenWrapXRightEdgeLUT,.-ObjectScreenWrapXRightEdgeLUT
+.section .progmem.data.ObjectScreenWrapXLeftEdgeLUT,"a",@progbits
+.global ObjectScreenWrapXLeftEdgeLUT
+.type ObjectScreenWrapXLeftEdgeLUT,@object
+ObjectScreenWrapXLeftEdgeLUT:
+    .byte 0x1A,0x1A,0x1A,0x1A,0x1A,0x1A,0x1A,0x1A,0x1A,0x1A,0x16,0x16
+    .byte 0x16,0x1F,0x1F,0x1F,0x1F,0x1F,0x1F,0x1F,0x1F,0x1F,0x1F,0x1F
+    .byte 0x1F
+.size ObjectScreenWrapXLeftEdgeLUT,.-ObjectScreenWrapXLeftEdgeLUT
+
+.section .progmem.data.BirdWeightByTypeLUT,"a",@progbits
+.global BirdWeightByTypeLUT
+.type BirdWeightByTypeLUT,@object
+BirdWeightByTypeLUT:
+    .byte 0x0C,0x14,0x1E,0x26,0x00
+.size BirdWeightByTypeLUT,.-BirdWeightByTypeLUT
+.section .progmem.data.BirdFlapLiftFactorLoLUT,"a",@progbits
+.global BirdFlapLiftFactorLoLUT
+.type BirdFlapLiftFactorLoLUT,@object
+BirdFlapLiftFactorLoLUT:
+    .byte 0x80,0x00,0x5A,0xDC,0x00
+.size BirdFlapLiftFactorLoLUT,.-BirdFlapLiftFactorLoLUT
+.section .progmem.data.BirdFlapLiftFactorHiLUT,"a",@progbits
+.global BirdFlapLiftFactorHiLUT
+.type BirdFlapLiftFactorHiLUT,@object
+BirdFlapLiftFactorHiLUT:
+    .byte 0x00,0x01,0x01,0x01,0x01
+.size BirdFlapLiftFactorHiLUT,.-BirdFlapLiftFactorHiLUT
+.section .progmem.data.BirdMaxDownVelocityByTypeLUT,"a",@progbits
+.global BirdMaxDownVelocityByTypeLUT
+.type BirdMaxDownVelocityByTypeLUT,@object
+BirdMaxDownVelocityByTypeLUT:
+    .byte 0x04,0x04,0x04,0x04,0x02
+.size BirdMaxDownVelocityByTypeLUT,.-BirdMaxDownVelocityByTypeLUT
+.section .progmem.data.BirdMaxUpVelocityByTypeLUT,"a",@progbits
+.global BirdMaxUpVelocityByTypeLUT
+.type BirdMaxUpVelocityByTypeLUT,@object
+BirdMaxUpVelocityByTypeLUT:
+    .byte 0xFC,0xFC,0xFC,0xFC,0xFD
+.size BirdMaxUpVelocityByTypeLUT,.-BirdMaxUpVelocityByTypeLUT
+
+.section .progmem.data.ObjectOffsetXLUT,"a",@progbits
+.global ObjectOffsetXLUT
+.type ObjectOffsetXLUT,@object
+ObjectOffsetXLUT:
+    .byte 0x04,0x04,0x04,0x04,0x04,0x04,0x04,0x04,0x04,0x04,0x07,0x07
+    .byte 0x07,0x02,0x02,0x02,0x02,0x02,0x02,0x02,0x02,0x02,0x02,0x02
+    .byte 0x02
+.size ObjectOffsetXLUT,.-ObjectOffsetXLUT
+.section .progmem.data.ObjectOffsetYLUT,"a",@progbits
+.global ObjectOffsetYLUT
+.type ObjectOffsetYLUT,@object
+ObjectOffsetYLUT:
+    .byte 0x05,0x06,0x05,0x05,0x05,0x05,0x05,0x05,0x05,0x05,0x05,0x05
+    .byte 0x05,0x03,0x03,0x03,0x03,0x03,0x03,0x03,0x03,0x03,0x03,0x03
+    .byte 0x03
+.size ObjectOffsetYLUT,.-ObjectOffsetYLUT
+.section .progmem.data.ObjectCollisionWidthLUT,"a",@progbits
+.global ObjectCollisionWidthLUT
+.type ObjectCollisionWidthLUT,@object
+ObjectCollisionWidthLUT:
+    .byte 0x07,0x07,0x07,0x07,0x07,0x07,0x07,0x07,0x07,0x07,0x0C,0x0C
+    .byte 0x0C,0x05,0x05,0x05,0x05,0x05,0x05,0x05,0x05,0x05,0x05,0x05
+    .byte 0x05
+.size ObjectCollisionWidthLUT,.-ObjectCollisionWidthLUT
+.section .progmem.data.ObjectCollisionHeightLUT,"a",@progbits
+.global ObjectCollisionHeightLUT
+.type ObjectCollisionHeightLUT,@object
+ObjectCollisionHeightLUT:
+    .byte 0x09,0x0B,0x09,0x09,0x09,0x09,0x09,0x09,0x09,0x09,0x09,0x09
+    .byte 0x09,0x07,0x07,0x07,0x07,0x07,0x07,0x07,0x07,0x07,0x07,0x07
+    .byte 0x07
+.size ObjectCollisionHeightLUT,.-ObjectCollisionHeightLUT
+
+.section .progmem.data.TrollGrabHeight,"a",@progbits
+.global TrollGrabHeight
+.type TrollGrabHeight,@object
+TrollGrabHeight:
+    .byte 0xB3,0xB3,0xB3,0xB3,0xB3,0xB3,0xB3,0xB3,0xB3,0xB3,0xB5,0xB5
+    .byte 0xB5,0xBA,0xBA,0xBA,0xBA,0xBA,0xBA,0xBA,0xBA,0xBA,0xBA,0xBA
+    .byte 0xBA
+.size TrollGrabHeight,.-TrollGrabHeight
+.section .progmem.data.ObjectGrabYOffsetLUT,"a",@progbits
+.global ObjectGrabYOffsetLUT
+.type ObjectGrabYOffsetLUT,@object
+ObjectGrabYOffsetLUT:
+    .byte 0x0A,0x0C,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A
+.size ObjectGrabYOffsetLUT,.-ObjectGrabYOffsetLUT
+
+.section .progmem.data.InitialBirdDirection,"a",@progbits
+.global InitialBirdDirection
+.type InitialBirdDirection,@object
+InitialBirdDirection:
+    .byte 0x01,0xFF,0x01,0xFF,0x01,0xFF,0x01,0xFF,0x01,0xFF,0x01
+.size InitialBirdDirection,.-InitialBirdDirection
+.section .progmem.data.PlayerRespawnY,"a",@progbits
+.global PlayerRespawnY
+.type PlayerRespawnY,@object
+PlayerRespawnY:
+    .byte 0xA7,0x67,0x5F,0x37
+.size PlayerRespawnY,.-PlayerRespawnY
+.section .progmem.data.PlayerRespawnX,"a",@progbits
+.global PlayerRespawnX
+.type PlayerRespawnX,@object
+PlayerRespawnX:
+    .byte 0x5E,0x29,0x9D,0x5B
+.size PlayerRespawnX,.-PlayerRespawnX
+
+.section .progmem.data.AITimerByBirdTypeAndDifficultyLoLUT,"a",@progbits
+.global AITimerByBirdTypeAndDifficultyLoLUT
+.type AITimerByBirdTypeAndDifficultyLoLUT,@object
+AITimerByBirdTypeAndDifficultyLoLUT:
+    .byte 0x00,0x00,0x00,0x00,0xC0,0xA0,0x80,0x40
+.size AITimerByBirdTypeAndDifficultyLoLUT,.-AITimerByBirdTypeAndDifficultyLoLUT
+.section .progmem.data.AITimerByBirdTypeAndDifficultyHiLUT,"a",@progbits
+.global AITimerByBirdTypeAndDifficultyHiLUT
+.type AITimerByBirdTypeAndDifficultyHiLUT,@object
+AITimerByBirdTypeAndDifficultyHiLUT:
+    .byte 0x10,0x04,0x02,0x01,0x00,0x00,0x00,0x00
+.size AITimerByBirdTypeAndDifficultyHiLUT,.-AITimerByBirdTypeAndDifficultyHiLUT
+.section .progmem.data.AIModeByBirdTypeAndDifficultyLUT,"a",@progbits
+.global AIModeByBirdTypeAndDifficultyLUT
+.type AIModeByBirdTypeAndDifficultyLUT,@object
+AIModeByBirdTypeAndDifficultyLUT:
+    .byte 0x7F,0x05,0x04,0x03,0x7F,0x04,0x03,0x02,0x7F,0x03,0x02,0x01
+.size AIModeByBirdTypeAndDifficultyLUT,.-AIModeByBirdTypeAndDifficultyLUT
+.section .progmem.data.TurnCheckTimerValuesLoLUT,"a",@progbits
+.global TurnCheckTimerValuesLoLUT
+.type TurnCheckTimerValuesLoLUT,@object
+TurnCheckTimerValuesLoLUT:
+    .byte 0x00,0x00,0x00,0x40,0x00,0xE0,0xC0,0xA0,0x80,0x00,0x80,0x40
+.size TurnCheckTimerValuesLoLUT,.-TurnCheckTimerValuesLoLUT
+.section .progmem.data.TurnCheckTimerValuesHiLUT,"a",@progbits
+.global TurnCheckTimerValuesHiLUT
+.type TurnCheckTimerValuesHiLUT,@object
+TurnCheckTimerValuesHiLUT:
+    .byte 0x10,0x03,0x02,0x01,0x01,0x00,0x00,0x00,0x02,0x02,0x01,0x01
+.size TurnCheckTimerValuesHiLUT,.-TurnCheckTimerValuesHiLUT
+.section .progmem.data.AITimerDistantAggressive_ByType,"a",@progbits
+.global AITimerDistantAggressive_ByType
+.type AITimerDistantAggressive_ByType,@object
+AITimerDistantAggressive_ByType:
+    .byte 0x02,0x03,0x01,0x02,0xFF
+.size AITimerDistantAggressive_ByType,.-AITimerDistantAggressive_ByType
+.section .progmem.data.AITimerDistantPassive_Or_ApproachAggressive_ByType,"a",@progbits
+.global AITimerDistantPassive_Or_ApproachAggressive_ByType
+.type AITimerDistantPassive_Or_ApproachAggressive_ByType,@object
+AITimerDistantPassive_Or_ApproachAggressive_ByType:
+    .byte 0x03,0x03,0x02,0x03,0xFF
+.size AITimerDistantPassive_Or_ApproachAggressive_ByType,.-AITimerDistantPassive_Or_ApproachAggressive_ByType
+.section .progmem.data.AITimerApproachPassive_ByType,"a",@progbits
+.global AITimerApproachPassive_ByType
+.type AITimerApproachPassive_ByType,@object
+AITimerApproachPassive_ByType:
+    .byte 0x04,0x04,0x04,0x05,0xFF
+.size AITimerApproachPassive_ByType,.-AITimerApproachPassive_ByType
+.section .progmem.data.AITimerCloseDefensive_ByType,"a",@progbits
+.global AITimerCloseDefensive_ByType
+.type AITimerCloseDefensive_ByType,@object
+AITimerCloseDefensive_ByType:
+    .byte 0x05,0x06,0x06,0x07,0x00
+.size AITimerCloseDefensive_ByType,.-AITimerCloseDefensive_ByType
+.section .progmem.data.AITimerEngagePassive_ByType,"a",@progbits
+.global AITimerEngagePassive_ByType
+.type AITimerEngagePassive_ByType,@object
+AITimerEngagePassive_ByType:
+    .byte 0x08,0x08,0x09,0x0A,0x01
+.size AITimerEngagePassive_ByType,.-AITimerEngagePassive_ByType
+.section .progmem.data.AITimerMixedEngageAttack_ByType,"a",@progbits
+.global AITimerMixedEngageAttack_ByType
+.type AITimerMixedEngageAttack_ByType,@object
+AITimerMixedEngageAttack_ByType:
+    .byte 0x0A,0x0B,0x0C,0x0B,0x01
+.size AITimerMixedEngageAttack_ByType,.-AITimerMixedEngageAttack_ByType
+.section .progmem.data.AITimerAttackAggressive_ByType,"a",@progbits
+.global AITimerAttackAggressive_ByType
+.type AITimerAttackAggressive_ByType,@object
+AITimerAttackAggressive_ByType:
+    .byte 0x0C,0x0C,0x0F,0x0E,0x01
+.size AITimerAttackAggressive_ByType,.-AITimerAttackAggressive_ByType
+.section .progmem.data.BirdAIActionCategoryByProximityLUT,"a",@progbits
+.global BirdAIActionCategoryByProximityLUT
+.type BirdAIActionCategoryByProximityLUT,@object
+BirdAIActionCategoryByProximityLUT:
+    .byte 0x03,0x04,0x04,0xFF,0x02,0x00,0x03,0xFF,0x01,0x01,0x02
+.size BirdAIActionCategoryByProximityLUT,.-BirdAIActionCategoryByProximityLUT
+.section .progmem.data.NextEnemyBirdLevel,"a",@progbits
+.global NextEnemyBirdLevel
+.type NextEnemyBirdLevel,@object
+NextEnemyBirdLevel:
+    .byte 0x01,0x02,0x02
+.size NextEnemyBirdLevel,.-NextEnemyBirdLevel
+.section .progmem.data.NextEggPointLevelLUT,"a",@progbits
+.global NextEggPointLevelLUT
+.type NextEggPointLevelLUT,@object
+NextEggPointLevelLUT:
+    .byte 0x01,0x02,0x03,0x03
+.size NextEggPointLevelLUT,.-NextEggPointLevelLUT
+.section .progmem.data.EggPointLevelScoreHiLUT,"a",@progbits
+.global EggPointLevelScoreHiLUT
+.type EggPointLevelScoreHiLUT,@object
+EggPointLevelScoreHiLUT:
+    .byte 0x00,0x00,0x00,0x01
+.size EggPointLevelScoreHiLUT,.-EggPointLevelScoreHiLUT
+.section .progmem.data.EggPointLevelScoreLoLUT,"a",@progbits
+.global EggPointLevelScoreLoLUT
+.type EggPointLevelScoreLoLUT,@object
+EggPointLevelScoreLoLUT:
+    .byte 0x25,0x50,0x75,0x00
+.size EggPointLevelScoreLoLUT,.-EggPointLevelScoreLoLUT
+.section .progmem.data.BirdBornSFXType,"a",@progbits
+.global BirdBornSFXType
+.type BirdBornSFXType,@object
+BirdBornSFXType:
+    .byte 0x09,0x09,0x0C,0x0C,0x0C,0x0C,0x0C,0x0C,0x0C,0x0C
+.size BirdBornSFXType,.-BirdBornSFXType
+
+.section .progmem.data.BirdSpawnInvulnAnimStateSequence_TypeA,"a",@progbits
+.global BirdSpawnInvulnAnimStateSequence_TypeA
+.type BirdSpawnInvulnAnimStateSequence_TypeA,@object
+BirdSpawnInvulnAnimStateSequence_TypeA:
+    .byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x01,0x02,0x03,0x04,0x02
+    .byte 0x03,0x04,0x02,0x03,0x04,0x02,0x03,0x04,0x02,0x03,0x04,0x02
+    .byte 0x03,0x04,0x02,0x03,0x04,0x02,0x03,0x04,0x02,0x03,0x04,0x05
+    .byte 0x06,0x05,0x06,0x05,0x06,0x05,0x06,0x05,0x06,0x05,0x06,0x05
+    .byte 0x06,0x05,0x06,0x05,0x06,0x05,0x06,0x05,0x06,0x05,0x06,0x07
+.size BirdSpawnInvulnAnimStateSequence_TypeA,.-BirdSpawnInvulnAnimStateSequence_TypeA
+
+.section .progmem.data.BirdSpawnInvulnAnimStateSequence_TypeB,"a",@progbits
+.global BirdSpawnInvulnAnimStateSequence_TypeB
+.type BirdSpawnInvulnAnimStateSequence_TypeB,@object
+BirdSpawnInvulnAnimStateSequence_TypeB:
+    .byte 0x02,0x02,0x02,0x02,0x02,0x02,0x02,0x00,0x04,0x04,0x04,0x04
+    .byte 0x04,0x04,0x03,0x03,0x03,0x03,0x03,0x03,0x02,0x02,0x02,0x02
+    .byte 0x02,0x02,0x02,0x02,0x02,0x01,0x01,0x01,0x00,0x00,0x00,0x04
+    .byte 0x04,0x04,0x04,0x03,0x03,0x03,0x03,0x02,0x02,0x02,0x02,0x02
+    .byte 0x02,0x01,0x01,0x01,0x01,0x01,0x01,0x00,0x00,0x00,0x00,0x00
+.size BirdSpawnInvulnAnimStateSequence_TypeB,.-BirdSpawnInvulnAnimStateSequence_TypeB
+
+.section .progmem.data.BirdPaletteAndWidthLUT,"a",@progbits
+.global BirdPaletteAndWidthLUT
+.type BirdPaletteAndWidthLUT,@object
+BirdPaletteAndWidthLUT:
+    .byte 0xBE,0xDE,0xFE,0xFE,0xFE,0xFE,0xFE,0xFE,0xFE,0xFE
+.size BirdPaletteAndWidthLUT,.-BirdPaletteAndWidthLUT
+.section .progmem.data.RiderPaletteAndWidthLUT,"a",@progbits
+.global RiderPaletteAndWidthLUT
+.type RiderPaletteAndWidthLUT,@object
+RiderPaletteAndWidthLUT:
+    .byte 0x7E,0x7E,0x5E,0x5E,0x5E,0x5E,0x5E,0x5E,0x5E,0x5E
+.size RiderPaletteAndWidthLUT,.-RiderPaletteAndWidthLUT
+
+.section .progmem.data.SpawnRiderPaletteAndWidthLUT,"a",@progbits
+.global SpawnRiderPaletteAndWidthLUT
+.type SpawnRiderPaletteAndWidthLUT,@object
+SpawnRiderPaletteAndWidthLUT:
+    .byte 0xB6,0xBA,0xBA,0xBA,0xBA,0xBA,0xBA,0xBA,0xBA,0xBA
+.size SpawnRiderPaletteAndWidthLUT,.-SpawnRiderPaletteAndWidthLUT
+.section .progmem.data.SpawnPlatformPaletteAndWidthLUT,"a",@progbits
+.global SpawnPlatformPaletteAndWidthLUT
+.type SpawnPlatformPaletteAndWidthLUT,@object
+SpawnPlatformPaletteAndWidthLUT:
+    .byte 0x7C,0x7C,0x9C,0x9C,0x9C,0x9C,0x9C,0x9C,0x9C,0x9C
+.size SpawnPlatformPaletteAndWidthLUT,.-SpawnPlatformPaletteAndWidthLUT
+.section .progmem.data.SpawnBirdPaletteAndWidthLUT,"a",@progbits
+.global SpawnBirdPaletteAndWidthLUT
+.type SpawnBirdPaletteAndWidthLUT,@object
+SpawnBirdPaletteAndWidthLUT:
+    .byte 0xBE,0xDE,0x9E,0x9E,0x9E,0x9E,0x9E,0x9E,0x9E,0x9E
+.size SpawnBirdPaletteAndWidthLUT,.-SpawnBirdPaletteAndWidthLUT
+.section .progmem.data.SpawnPlatformDLObjectLoLUT,"a",@progbits
+.global SpawnPlatformDLObjectLoLUT
+.type SpawnPlatformDLObjectLoLUT,@object
+SpawnPlatformDLObjectLoLUT:
+    .byte 0x60,0x8A,0x34,0x71
+.size SpawnPlatformDLObjectLoLUT,.-SpawnPlatformDLObjectLoLUT
+.section .progmem.data.SpawnPlatformDLObjectHiLUT,"a",@progbits
+.global SpawnPlatformDLObjectHiLUT
+.type SpawnPlatformDLObjectHiLUT,@object
+SpawnPlatformDLObjectHiLUT:
+    .byte 0x1F,0x1C,0x1C,0x1A
+.size SpawnPlatformDLObjectHiLUT,.-SpawnPlatformDLObjectHiLUT
+
+
+.section .progmem.data.MaxEnemyBirdCountLUT,"a",@progbits
+.global MaxEnemyBirdCountLUT
+.type MaxEnemyBirdCountLUT,@object
+MaxEnemyBirdCountLUT:
+    .byte 0x06,0x06,0x06,0x06,0x06,0x06,0x08,0x08,0x08,0x08
+.size MaxEnemyBirdCountLUT,.-MaxEnemyBirdCountLUT
+.section .progmem.data.EggWaveEnemyTypeLUT,"a",@progbits
+.global EggWaveEnemyTypeLUT
+.type EggWaveEnemyTypeLUT,@object
+EggWaveEnemyTypeLUT:
+    .byte 0x00,0x00,0x01,0x01,0x01,0x01,0x01,0x01,0x01,0x01
+.size EggWaveEnemyTypeLUT,.-EggWaveEnemyTypeLUT
+.section .progmem.data.PlatformsInLevelLUT,"a",@progbits
+.global PlatformsInLevelLUT
+.type PlatformsInLevelLUT,@object
+PlatformsInLevelLUT:
+    .byte 0x1F,0x1F,0x0F,0x0F,0x0D,0x0C,0x0C,0x04,0x0F,0x07,0x04,0x04
+    .byte 0x0F,0x0F,0x0F,0x0F,0x0E,0x0E,0x06,0x06,0x04,0x04,0x04,0x04
+    .byte 0x0F,0x0F,0x0D,0x0D,0x07,0x0D,0x05,0x05,0x0E,0x06,0x06,0x04
+    .byte 0x07,0x0D,0x05,0x05
+.size PlatformsInLevelLUT,.-PlatformsInLevelLUT
+.section .progmem.data.EnemyWaveDataLUT_A,"a",@progbits
+.global EnemyWaveDataLUT_A
+.type EnemyWaveDataLUT_A,@object
+EnemyWaveDataLUT_A:
+    .byte 0x3F,0x0F,0x0F,0x03,0x03,0x00,0x00,0x00,0x00,0x00,0x00,0x54
+    .byte 0x54,0x55,0x55,0x55,0x55,0x55,0x55,0x55,0x95,0x95,0x95,0xA5
+    .byte 0xA9,0xAA,0xAA,0xAA,0xAA,0xAA,0xAA,0xAA,0xAA,0xAA,0xAA,0xAA
+    .byte 0xAA,0xAA,0xAA,0xAA,0xAA,0xAA,0xAA,0xAA,0xAA,0xAA,0xAA,0xAA
+    .byte 0xAA,0xAA,0xAA,0xAA
+.size EnemyWaveDataLUT_A,.-EnemyWaveDataLUT_A
+.section .progmem.data.EnemyWaveDataLUT_B,"a",@progbits
+.global EnemyWaveDataLUT_B
+.type EnemyWaveDataLUT_B,@object
+EnemyWaveDataLUT_B:
+    .byte 0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0x3F,0x3F,0x0F,0x0F,0x0F
+    .byte 0x0F,0x0F,0x5F,0x5F,0x03,0x43,0x57,0x55,0x5F,0x5F,0x5F,0x5F
+    .byte 0x5F,0x5F,0x5F,0x5F,0x95,0x95,0x5F,0x95,0x55,0xA5,0x5F,0xA5
+    .byte 0xA5,0xAA,0xAF,0xAA,0xAA,0xAA,0xAF,0xAA,0xAA,0xAA,0xAF,0xAA
+    .byte 0xAA,0xAA,0xAF,0xAA
+.size EnemyWaveDataLUT_B,.-EnemyWaveDataLUT_B
+.section .progmem.data.NewEggXMaximum,"a",@progbits
+.global NewEggXMaximum
+.type NewEggXMaximum,@object
+NewEggXMaximum:
+    .byte 0x10,0x0B,0x27,0x1D,0x20,0x12,0x20,0x59
+.size NewEggXMaximum,.-NewEggXMaximum
+.section .progmem.data.NewEggXOffset,"a",@progbits
+.global NewEggXOffset
+.type NewEggXOffset,@object
+NewEggXOffset:
+    .byte 0xAB,0x23,0x51,0x90,0x23,0xAE,0x5A,0x45
+.size NewEggXOffset,.-NewEggXOffset
+.section .progmem.data.NewEggYCoordinate,"a",@progbits
+.global NewEggYCoordinate
+.type NewEggYCoordinate,@object
+NewEggYCoordinate:
+    .byte 0x32,0x32,0x3A,0x62,0x6A,0x6A,0x7A,0xAA
+.size NewEggYCoordinate,.-NewEggYCoordinate
+
+/* Exact ROM page $B000-$B0FF used by ReturnRandInA.
+ * The original routine sets Temp68/69 to $B0xx and sums four bytes
+ * through indexed-indirect reads at ($68),Y.
+ */
+/* Include the three bytes read by indexed-indirect page crossings. */
+.section .progmem.data.RandB0Page,"a",@progbits
+.global RandB0Page
+.type RandB0Page,@object
+RandB0Page:
+    .byte 0x78,0xA9,0x60,0x85,0x3C,0xA9,0x17,0x85,0x01,0xA9,0x00,0x85
+    .byte 0x38,0xD8,0xA2,0xFF,0x9A,0x20,0x87,0xB4,0x20,0x16,0x9F,0xA9
+    .byte 0x01,0x85,0x4B,0x20,0xA6,0xB0,0xA5,0x4D,0x18,0x69,0x06,0x85
+    .byte 0x8F,0x4C,0x2F,0xB0,0xA9,0x00,0x85,0x4B,0x20,0xA6,0xB0,0xA5
+    .byte 0x4E,0x85,0x8E,0xA5,0x95,0xF0,0x30,0xA5,0x90,0x10,0x04,0xA9
+    .byte 0x40,0x85,0x90,0x20,0x0B,0xD1,0xC6,0x90,0xD0,0x21,0x20,0x5F
+    .byte 0xD4,0xA9,0x00,0x8D,0xAE,0x27,0x20,0xF0,0xD8,0xA5,0x4A,0xF0
+    .byte 0x08,0xA9,0x01,0x8D,0xAE,0x27,0x20,0xF0,0xD8,0xA5,0x4C,0x85
+    .byte 0x62,0x20,0xE1,0xD8,0x4C,0x14,0xB0,0xA5,0x4B,0xF0,0x06,0xA5
+    .byte 0x4D,0xC5,0x8F,0xF0,0xA3,0xA5,0x4E,0x38,0xE5,0x8E,0xC9,0x02
+    .byte 0x90,0xF7,0xA5,0x4E,0x85,0x8E,0x20,0xED,0xD0,0x20,0xAF,0xB5
+    .byte 0x20,0xB5,0x8C,0x20,0xB7,0x96,0xA5,0x97,0xD0,0xFC,0x20,0xE2
+    .byte 0x98,0x4C,0x33,0xB0,0xA2,0xFF,0x9A,0x4C,0x28,0xB0,0xA2,0xFF
+    .byte 0x9A,0x4C,0x83,0x9F,0xA2,0xFF,0x9A,0x4C,0x14,0xB0,0x78,0xA9
+    .byte 0x60,0x85,0x3C,0x20,0x3A,0xB4,0x20,0xD1,0xB4,0x20,0x2E,0x9D
+    .byte 0x20,0xBB,0xB4,0x20,0x1A,0x9C,0x24,0x28,0x30,0xFC,0x24,0x28
+    .byte 0x10,0xFC,0xA9,0x57,0x85,0x30,0xA9,0x27,0x85,0x2C,0xA9,0x40
+    .byte 0x85,0x3C,0x20,0x88,0x95,0x20,0x58,0xB5,0x20,0xC6,0xB4,0xA9
+    .byte 0xFF,0x85,0x90,0xA9,0x10,0x85,0x6D,0xA9,0x0A,0x85,0xB5,0xA9
+    .byte 0xFF,0x85,0x9E,0xA9,0x01,0x85,0x94,0x85,0x9C,0x85,0x7A,0x20
+    .byte 0x13,0xB1,0xA5,0x4B,0xD0,0x11,0xA9,0x01,0x20,0xA1,0x96,0xA9
+    .byte 0x12,0x85,0xB9,0xA9,0x03,0x20,0x85
+.size RandB0Page,.-RandB0Page
+
+
+.section .progmem.data.BirdWalkCycleGfxOffsetLUT,"a",@progbits
+.global BirdWalkCycleGfxOffsetLUT
+.type BirdWalkCycleGfxOffsetLUT,@object
+BirdWalkCycleGfxOffsetLUT:
+    .byte 0x00,0x14,0x28,0x28,0x28,0x28,0x28,0x28,0x28,0x28
+.size BirdWalkCycleGfxOffsetLUT,.-BirdWalkCycleGfxOffsetLUT
+.section .progmem.data.BirdSpawnGfxOffsetLUT,"a",@progbits
+.global BirdSpawnGfxOffsetLUT
+.type BirdSpawnGfxOffsetLUT,@object
+BirdSpawnGfxOffsetLUT:
+    .byte 0x82,0x86,0x8A,0x8A,0x8A,0x8A,0x8A,0x8A,0x8A,0x8A
+.size BirdSpawnGfxOffsetLUT,.-BirdSpawnGfxOffsetLUT
+.section .progmem.data.BirdGfxAnimationOffsetLUT,"a",@progbits
+.global BirdGfxAnimationOffsetLUT
+.type BirdGfxAnimationOffsetLUT,@object
+BirdGfxAnimationOffsetLUT:
+    .byte 0x08,0x14,0x20,0x20,0x20,0x20,0x20,0x20,0x20,0x20
+.size BirdGfxAnimationOffsetLUT,.-BirdGfxAnimationOffsetLUT
+.section .progmem.data.PterrySpritePaletteAndWidthLUT,"a",@progbits
+.global PterrySpritePaletteAndWidthLUT
+.type PterrySpritePaletteAndWidthLUT,@object
+PterrySpritePaletteAndWidthLUT:
+    .byte 0x9C,0x9C,0x9C,0x1C,0x1C,0x1C
+.size PterrySpritePaletteAndWidthLUT,.-PterrySpritePaletteAndWidthLUT
+
+.section .progmem.data.DisplayListLoLUT,"a",@progbits
+.global DisplayListLoLUT
+.type DisplayListLoLUT,@object
+DisplayListLoLUT:
+    .byte 0x58,0xB2,0x0C,0x66,0xBB,0x13,0x6D,0xCA,0x2A,0x7F,0xDE,0x30
+    .byte 0x82,0xEC,0x43,0xA1,0xF6,0x56,0xB0,0x0A,0x4C,0xA2,0xC1,0xD7
+.size DisplayListLoLUT,.-DisplayListLoLUT
+.section .progmem.data.DisplayListHiLUT,"a",@progbits
+.global DisplayListHiLUT
+.type DisplayListHiLUT,@object
+DisplayListHiLUT:
+    .byte 0x18,0x18,0x19,0x19,0x19,0x1A,0x1A,0x1A,0x1B,0x1B,0x1B,0x1C
+    .byte 0x1C,0x1C,0x1D,0x1D,0x1D,0x1E,0x1E,0x1F,0x1F,0x1F,0x1F,0x1F
+.size DisplayListHiLUT,.-DisplayListHiLUT
+
+.section .progmem.data.GameDLStartLutLo,"a",@progbits
+.global GameDLStartLutLo
+.type GameDLStartLutLo,@object
+GameDLStartLutLo:
+    .byte 0x17,0x13,0x6D,0x71,0x30,0x34,0x8E,0x82,0x86,0x8A,0x43,0x58
+    .byte 0x54,0x5C,0x60,0x50,0x4C,0xAE,0xAA,0xB6,0xB2,0xA6,0xA2,0xC1
+    .byte 0xC5,0xD1,0xC9,0xCD,0xD7,0xDB,0xE7,0xDF,0xE3
+.size GameDLStartLutLo,.-GameDLStartLutLo
+.section .progmem.data.GameDLStartLutHi,"a",@progbits
+.global GameDLStartLutHi
+.type GameDLStartLutHi,@object
+GameDLStartLutHi:
+    .byte 0x1A,0x1A,0x1A,0x1A,0x1C,0x1C,0x1C,0x1C,0x1C,0x1C,0x1D,0x1F
+    .byte 0x1F,0x1F,0x1F,0x1F,0x1F,0x1F,0x1F,0x1F,0x1F,0x1F,0x1F,0x1F
+    .byte 0x1F,0x1F,0x1F,0x1F,0x1F,0x1F,0x1F,0x1F,0x1F
+.size GameDLStartLutHi,.-GameDLStartLutHi
+.section .progmem.data.BackgroundSpriteGfxLoLUT,"a",@progbits
+.global BackgroundSpriteGfxLoLUT
+.type BackgroundSpriteGfxLoLUT,@object
+BackgroundSpriteGfxLoLUT:
+    .byte 0xA4,0xFB,0xAA,0xBA,0x97,0xBA,0xA0,0x08,0x11,0xBA,0x17,0x00
+    .byte 0x00,0x8E,0xBA,0x20,0x20,0x8E,0x8E,0xA9,0xBE,0x3C,0x3C,0x8E
+    .byte 0x8E,0xC4,0xC0,0xC2,0x8E,0x8E,0xDE,0xC0,0xC2
+.size BackgroundSpriteGfxLoLUT,.-BackgroundSpriteGfxLoLUT
+.section .progmem.data.BackgroundSpriteGfxHiLUT,"a",@progbits
+.global BackgroundSpriteGfxHiLUT
+.type BackgroundSpriteGfxHiLUT,@object
+BackgroundSpriteGfxHiLUT:
+    .byte 0xA8,0xA0,0xA8,0xA8,0xA8,0xA8,0xA8,0xC0,0xC0,0xA8,0xC0,0xC0
+    .byte 0xC0,0xA0,0xA8,0xC0,0xC0,0xAF,0xAF,0xA0,0xA8,0xC0,0xC0,0xAF
+    .byte 0xAF,0xA0,0xA8,0xA8,0xAF,0xAF,0xA0,0xA8,0xA8
+.size BackgroundSpriteGfxHiLUT,.-BackgroundSpriteGfxHiLUT
+.section .progmem.data.BackgroundSpritePaletteWidthLUT,"a",@progbits
+.global BackgroundSpritePaletteWidthLUT
+.type BackgroundSpritePaletteWidthLUT,@object
+BackgroundSpritePaletteWidthLUT:
+    .byte 0x1A,0x1B,0x14,0x5C,0x17,0x5C,0x1C,0x17,0x1A,0x5C,0x17,0x18
+    .byte 0x18,0x05,0x5C,0x3E,0x3E,0x37,0x37,0x05,0x3F,0x3E,0x3E,0x37
+    .byte 0x37,0x06,0x3F,0x3F,0x37,0x37,0x03,0x3F,0x3F
+.size BackgroundSpritePaletteWidthLUT,.-BackgroundSpritePaletteWidthLUT
+.section .progmem.data.BackgroundSpriteXCoordLUT,"a",@progbits
+.global BackgroundSpriteXCoordLUT
+.type BackgroundSpriteXCoordLUT,@object
+BackgroundSpriteXCoordLUT:
+    .byte 0x88,0x00,0x2E,0x38,0x6D,0x7A,0x7C,0x00,0x8B,0x05,0x37,0xFD
+    .byte 0x82,0x19,0x3B,0xF7,0xA2,0xA0,0xA0,0x1B,0xB0,0xF7,0xA2,0xA0
+    .byte 0xA0,0x1B,0xB0,0xB0,0xF9,0x84,0x15,0xB0,0xB0
+.size BackgroundSpriteXCoordLUT,.-BackgroundSpriteXCoordLUT
+
+.section .progmem.data.ES_LavaSparkleAnimationPtrLoLUT,"a",@progbits
+.global ES_LavaSparkleAnimationPtrLoLUT
+.type ES_LavaSparkleAnimationPtrLoLUT,@object
+ES_LavaSparkleAnimationPtrLoLUT:
+    .byte 0xB2,0xC9,0xCD,0xDF,0xE3
+.size ES_LavaSparkleAnimationPtrLoLUT,.-ES_LavaSparkleAnimationPtrLoLUT
+.section .progmem.data.ES_LavaSparkleAnimationPtrHiLUT,"a",@progbits
+.global ES_LavaSparkleAnimationPtrHiLUT
+.type ES_LavaSparkleAnimationPtrHiLUT,@object
+ES_LavaSparkleAnimationPtrHiLUT:
+    .byte 0x1F,0x1F,0x1F,0x1F,0x1F
+.size ES_LavaSparkleAnimationPtrHiLUT,.-ES_LavaSparkleAnimationPtrHiLUT
+
+.section .progmem.data.TopFlameAnimationGfxLoLUT,"a",@progbits
+.global TopFlameAnimationGfxLoLUT
+.type TopFlameAnimationGfxLoLUT,@object
+TopFlameAnimationGfxLoLUT:
+    .byte 0x3A,0x38,0x36,0x2E,0x2C,0x2A,0x28,0x26,0x24,0x22,0x20,0x34
+    .byte 0x32,0x30,0x2E,0x2C,0x2A,0x28,0x26,0x24,0x22,0x20
+.size TopFlameAnimationGfxLoLUT,.-TopFlameAnimationGfxLoLUT
+.section .progmem.data.BottomFlameAnimationGfxLoLUT,"a",@progbits
+.global BottomFlameAnimationGfxLoLUT
+.type BottomFlameAnimationGfxLoLUT,@object
+BottomFlameAnimationGfxLoLUT:
+    .byte 0x56,0x54,0x52,0x4A,0x48,0x46,0x44,0x42,0x40,0x3E,0x3C,0x50
+    .byte 0x4E,0x4C,0x4A,0x48,0x46,0x44,0x42,0x40,0x3E,0x3C
+.size BottomFlameAnimationGfxLoLUT,.-BottomFlameAnimationGfxLoLUT
+
+.section .progmem.data.HUDCharDLAddrLoLUT,"a",@progbits
+.global HUDCharDLAddrLoLUT
+.type HUDCharDLAddrLoLUT,@object
+HUDCharDLAddrLoLUT:
+    .byte 0xBB,0xCA,0x7F,0xF6,0xBA,0xEB
+.size HUDCharDLAddrLoLUT,.-HUDCharDLAddrLoLUT
+.section .progmem.data.HUDCharDLAddrHiLUT,"a",@progbits
+.global HUDCharDLAddrHiLUT
+.type HUDCharDLAddrHiLUT,@object
+HUDCharDLAddrHiLUT:
+    .byte 0x19,0x1A,0x1B,0x1D,0x1F,0x1F
+.size HUDCharDLAddrHiLUT,.-HUDCharDLAddrHiLUT
+.section .progmem.data.MsgAndHUDCharObjectStringLoLUT,"a",@progbits
+.global MsgAndHUDCharObjectStringLoLUT
+.type MsgAndHUDCharObjectStringLoLUT,@object
+MsgAndHUDCharObjectStringLoLUT:
+    .byte 0x71,0x85,0x99,0xAD,0x59,0x00
+.size MsgAndHUDCharObjectStringLoLUT,.-MsgAndHUDCharObjectStringLoLUT
+.section .progmem.data.MsgAndHUDCharObjectStringHiLUT,"a",@progbits
+.global MsgAndHUDCharObjectStringHiLUT
+.type MsgAndHUDCharObjectStringHiLUT,@object
+MsgAndHUDCharObjectStringHiLUT:
+    .byte 0x26,0x26,0x26,0x26,0x26,0x22
+.size MsgAndHUDCharObjectStringHiLUT,.-MsgAndHUDCharObjectStringHiLUT
+.section .progmem.data.MsgAndHUDCharObjectPaletteAndWidthLUT,"a",@progbits
+.global MsgAndHUDCharObjectPaletteAndWidthLUT
+.type MsgAndHUDCharObjectPaletteAndWidthLUT,@object
+MsgAndHUDCharObjectPaletteAndWidthLUT:
+    .byte 0x90,0x90,0x90,0x90,0x68,0x92
+.size MsgAndHUDCharObjectPaletteAndWidthLUT,.-MsgAndHUDCharObjectPaletteAndWidthLUT
+.section .progmem.data.MsgAndHUDCharObjectXLUT,"a",@progbits
+.global MsgAndHUDCharObjectXLUT
+.type MsgAndHUDCharObjectXLUT,@object
+MsgAndHUDCharObjectXLUT:
+    .byte 0x2E,0x2E,0x2E,0x2E,0x20,0xA8
+.size MsgAndHUDCharObjectXLUT,.-MsgAndHUDCharObjectXLUT

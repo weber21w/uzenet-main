@@ -1,0 +1,20 @@
+/* Build 118 confirmed-step completion; noncompiled behavioral reference. */
+void JoustNet_Complete(void){
+ if(joust_network_phase!=JNET_STEP)return;
+ net.preview=JoustPreview_Retire(net.preview,joust_buttons[JoustNet_Seat()]);
+ net.status&=15u;
+ joust_network_frame++;
+ joust_chat.stamp|=64;
+#ifdef __AVR__
+ __asm__ volatile(".global joust_network_step_done\njoust_network_step_done:\nnop":::"memory");
+#endif
+ if((joust_frontend_mode&3u)==3u && !(joust_title_option&64u)){
+  memset((u8 *)JoustNet_Name(0),' ',16);joust_title_option|=64u;
+ }
+ u8 seat=net.score_flags&1;
+ if(!(RP(P0Lives)[seat]&128))net.score_flags&=(u8)~2u;
+ else if(!(net.score_flags&(2u|SC_UNAVAILABLE)) && !R8(DemoMode)){
+  joust_network_phase=JNET_SCORE_QUEUE;return;
+ }
+ complete_step();
+}

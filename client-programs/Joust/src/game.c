@@ -15,6 +15,11 @@ static u8 adc8(u8 a, u8 b, u8 *carry)
 	return (u8)v;
 }
 
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO && !defined(JOUST_C_GAMEPLAY_REFERENCE)
+extern void ClearSkidStateAndSound(u8 x);
+extern void ProcessFootstepAnimation(u8 x);
+extern void ProcessSkidDeceleration(u8 x);
+#else
 static void ClearSkidStateAndSound(u8 x)
 {
 	if(R8Array(GameObjectSkidDirection, x) == 0u){
@@ -25,7 +30,9 @@ static void ClearSkidStateAndSound(u8 x)
 	W8Array(GameObjectFootstepAnimIndex, x, 0u);
 	SilenceSFXIfPlaying(SFX_Skid);
 }
+#endif
 
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
 __attribute__((noinline)) bool ApplyBirdFlapPhysics(u8 x)
 {
 	u8 type;
@@ -49,7 +56,9 @@ __attribute__((noinline)) bool ApplyBirdFlapPhysics(u8 x)
 	if(x<2u)ScheduleSFX(SFX_PlayerBirdFlap);
 	return true;
 }
+#endif
 
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
 static void ProcessFootstepAnimation(u8 x)
 {
 	u8 a;
@@ -120,6 +129,7 @@ static void ProcessSkidDeceleration(u8 x)
 		W8Array(GameObjectChargingTimer, x, 4u);
 	}
 }
+#endif
 
 bool ObjectIndexIsEnemyBirdSlot(u8 object_index)
 {
@@ -206,6 +216,7 @@ static bool PlayerSpawnControlForcesAirSteeringExit(u8 x)
 	return SpawnControlForcesAirSteeringExit(R8Array(P0CurrentFire, x), NormalizeSpawnJoyForPlayer(x, R8(SWCHA)));
 }
 
+#ifndef JOUST_ASM_SPAWN_SHADOW
 static void StoreSpawnPlatformGfxBytes(u8 platform, u8 platform_palette_width, u8 rider_byte)
 {
 	u16 addr = (u16)(((u16)JOUST_READ_BYTE(SpawnPlatformDLObjectHiLUT, platform & 0x03u) << 8u) | JOUST_READ_BYTE(SpawnPlatformDLObjectLoLUT, platform & 0x03u));
@@ -214,7 +225,12 @@ static void StoreSpawnPlatformGfxBytes(u8 platform, u8 platform_palette_width, u
 	W8(addr + 1u, platform_palette_width);
 	W8(addr, rider_byte);
 }
+#endif
 
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO && !defined(JOUST_C_GAMEPLAY_REFERENCE)
+extern bool BirdBorn1Processing(u8 x);
+extern void BirdBorn2Processing(u8 x);
+#else
 static void FinalizeBirdSpawnAndSetState(u8 x)
 {
 	if(x < 2u){
@@ -338,8 +354,19 @@ static void BirdBorn2Processing(u8 x)
 	UpdatePlatformDLWithSpawnedBirdGfx(x);
 }
 
-static u8 CpuCarryFlag;
+#endif
 
+#if defined(__AVR__) && defined(JOUST_CARRY_IN_VIDEO_GAP)
+/* Linker-reserved byte after the video prefetch guard. ColdInit initializes
+ * it before gameplay; this avoids spending a second byte in permanent BSS. */
+extern u8 CpuCarryFlag;
+#elif defined(__AVR__) && defined(JOUST_NATIVE_VIDEO)
+u8 CpuCarryFlag;
+#else
+static u8 CpuCarryFlag;
+#endif
+
+#ifndef JOUST_ASM_CORE_GLUE
 u8 Cpu_GetCarry(void)
 {
 	return CpuCarryFlag;
@@ -349,6 +376,7 @@ void Cpu_SetCarry(u8 carry)
 {
 	CpuCarryFlag = (u8)(carry != 0u);
 }
+#endif
 
 u8 Cpu_ADC(u8 a, u8 b)
 {
@@ -371,6 +399,7 @@ u8 Cpu_ROL(u8 a)
 	return result;
 }
 
+#if !defined(__AVR__) || !defined(JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE) || defined(JOUST_C_RANDOM_REFERENCE)
 u8 ReturnRandInAWithCarry(u8 carry_in)
 {
 	u8 seed = (u8)(R8(IncrementingRandSeed) + 1u);
@@ -396,6 +425,9 @@ u8 ReturnRandInA(void)
 	return ReturnRandInAWithCarry(CpuCarryFlag);
 }
 
+#endif
+
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || defined(JOUST_C_GAMEPLAY_REFERENCE)
 void ColdInit(void)
 {
 	memset(ram, 0, JOUST7800_RAM_SIZE);
@@ -425,7 +457,7 @@ void ColdInit(void)
 
 void InitializeNewGame(void)
 {
-	memset(RP(GameObjectState), 0, 0x25u);
+	for(u8 n=0;n<0x25u;n++)W8(GameObjectState+n,0);
 	memset(RP(ESRoutineIndex), 0, 0x24u);
 	W8(Level, 0u);
 	W8(LevelBCD, 1u);
@@ -476,6 +508,11 @@ void InitPlayerLivesAndBonus(void)
 	W8(P1ExtraLifeScore + 1u, 0x00u);
 }
 
+#endif
+
+#if defined(__AVR__) && JOUST_NATIVE_VIDEO && !defined(JOUST_C_GAMEPLAY_REFERENCE) && !JOUST_USE_7800_HSC
+extern bool ProcessGameEndingDelay(void);
+#else
 static bool ProcessGameEndingDelay(void)
 {
 	if(R8(GameActiveFlag) == 0u){
@@ -505,6 +542,9 @@ static bool ProcessGameEndingDelay(void)
 	return false;
 }
 
+#endif
+
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || defined(JOUST_C_FRAME_REFERENCE)
 void Frame(void)
 {
 	NmiProcessNormalGame();
@@ -520,7 +560,9 @@ void Frame(void)
 	DisplayRoutineInit();
 	CommitRenderListToDisplayLists();
 }
+#endif
 
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || defined(JOUST_C_GAMEPLAY_REFERENCE)
 void UpdateAllGameObjects(void)
 {
 	if((R8(P0SkidDirection) | R8(P1SkidDirection)) == 0u){
@@ -546,6 +588,9 @@ void UpdateAllGameObjects(void)
 	TrollAiLogic();
 }
 
+#endif
+
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || defined(JOUST_C_GAMEPLAY_REFERENCE)
 void SpawnNewBird(u8 x)
 {
 	u8 type;
@@ -597,6 +642,9 @@ void SpawnNewBird(u8 x)
 }
 
 
+#endif
+
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || defined(JOUST_C_GAMEPLAY_REFERENCE)
 static void PlayerHitLogic(u8 x)
 {
 	if(joust_s8(R8Array(P0Lives, x)) < 0 && R8Array(GameObjectState, x) != State_Hit){
@@ -670,6 +718,8 @@ void RunAllBirdsProcessing(u8 x)
 	}
 }
 
+#endif
+
 u8 NormalizePlayerJoy(u8 object_index, u8 swcha)
 {
 	if(object_index != 0u){
@@ -709,6 +759,7 @@ bool PlayerGroundJoyDelayBlocksInput(u8 joy_delay)
 	return joy_delay != 0u;
 }
 
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
 static void HandlePlayerJoyRight_PlatformOrAir(u8 x)
 {
 	if(R8Array(GameObjectInAir, x) != 0u){
@@ -815,8 +866,10 @@ void ProcessPlayerInput(u8 x)
 		HandlePlayerJoyLeft_PlatformOrAir(x);
 	}
 }
+#endif
 
 
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
 static void ReverseBirdHorizontalState(u8 x)
 {
 	W8Array(GameObjectXVelocity, x, (u8)(0u - R8Array(GameObjectXVelocity, x)));
@@ -829,6 +882,7 @@ static void StoreCollisionCorrectedCoords(u8 x)
 	W8Array(GameObjectXCoordHi, x, R8(Temp65));
 	W8Array(GameObjectYCoordHi, x, R8(Temp66));
 }
+#endif
 
 bool BirdCollisionIsLanding(u8 collision)
 {
@@ -898,6 +952,7 @@ u8 GetHitBirdPlatformTimerResetValue(u8 bird_type)
 	return JOUST_READ_BYTE(AITimerDistantPassive_Or_ApproachAggressive_ByType, bird_type);
 }
 
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO) || defined(JOUST_C_GAMEPLAY_REFERENCE)
 static void ProcessBirdPlatformBounce(u8 x, u8 collision)
 {
 	u8 a;
@@ -1015,7 +1070,9 @@ void ProcessBirdPlatformInteraction(u8 x)
 		ProcessBirdPlatformBounce(x, collision);
 	}
 }
+#endif
 
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || defined(JOUST_C_GAMEPLAY_REFERENCE)
 u8 GetSpawnSearchStartPlatform(u8 object_index)
 {
 	return (object_index < 2u) ? 0u : 3u;
@@ -1105,6 +1162,9 @@ void SpawnPointSafetyCheck(u8 x)
 	}
 }
 
+#endif
+
+#if !(defined(__AVR__) && JOUST_NATIVE_VIDEO)
 void SetPlayersSpawnPalette(u8 x)
 {
 	if(x == 0u){
@@ -1152,6 +1212,9 @@ void SetPlayerSpawnInvulnerablePalette(u8 x)
 	}
 }
 
+#endif
+
+#ifndef JOUST_ASM_SPAWN_SHADOW
 void UpdatePlatformDLWithSpawnedBirdGfx(u8 x)
 {
 	u8 platform = R8Array(GameObjectSpawnPlatformIndex, x) & 0x03u;
@@ -1160,3 +1223,4 @@ void UpdatePlatformDLWithSpawnedBirdGfx(u8 x)
 	W8Array(BirdObjectPaletteAndWidth, x, R8(Temp63));
 	W8(RenderListDirty, 1u);
 }
+#endif

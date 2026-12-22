@@ -67,7 +67,7 @@ test: $(TEST_BIN) $(TEXT_TEST_BIN)
 	./$(TEXT_TEST_BIN)
 
 $(TEXT_TEST_BIN): tests/native_text_test.c tools/native_mode13_text.h include/joust_text.h $(ASCII_FONT_HEADER)
-	$(CC) $(CFLAGS) -I../../kernel/videoMode13 $< -o $@
+	$(CC) $(CFLAGS) -Ikernel/videoMode13 $< -o $@
 
 joust_video_mode3like.o: $(ASSET_HEADER)
 uzebox/joust_uzebox_debug.o: $(ASSET_HEADER)

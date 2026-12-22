@@ -1,0 +1,48 @@
+/* Build-132 player palettes. Only middle player inks reach native rendering. */
+void SetPlayersSpawnPalette(u8 x)
+{
+	if(x == 0u){
+		W8(P5C1_Ram, 0x15u);
+		W8(P5C2_Ram, 0xA9u);
+		W8(P5C3_Ram, 0x85u);
+	}else if(x == 1u){
+		W8(P6C1_Ram, 0x0Du);
+		W8(P6C2_Ram, 0x1Cu);
+		W8(P6C3_Ram, 0x44u);
+	}else{
+		W8(P4C1_Ram, 0x39u);
+		W8(P4C3_Ram, 0x33u);
+	}
+}
+
+void SetPlayerPaletteInRam(u8 x)
+{
+	if(x == 0u){
+		W8(P5C1_Ram, 0x1Eu);
+		W8(P5C2_Ram, 0x1Eu);
+		W8(P5C3_Ram, 0x1Eu);
+		UpdatePlayerLivesDisplayed();
+	}else if(x == 1u){
+		W8(P6C1_Ram, 0xBCu);
+		W8(P6C2_Ram, 0xBCu);
+		W8(P6C3_Ram, 0xBCu);
+		UpdatePlayerLivesDisplayed();
+	}else{
+		W8(P4C1_Ram, 0x0Du);
+		W8(P4C3_Ram, 0x0Du);
+	}
+}
+
+void SetPlayerSpawnInvulnerablePalette(u8 x)
+{
+	if(x == 0u){
+		W8(P5C1_Ram, 0x0Du);
+		W8(P5C2_Ram, 0x0Du);
+		W8(P5C3_Ram, 0x0Du);
+	}else if(x == 1u){
+		W8(P6C1_Ram, 0x0Du);
+		W8(P6C2_Ram, 0x0Du);
+		W8(P6C3_Ram, 0x0Du);
+	}
+}
+

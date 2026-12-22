@@ -1,0 +1,18 @@
+/* Build 117 join-state reply behavior; caller gates upload through commit. */
+bool JoustNet_JoinReply(u8 status,u8 n,u8 *v){
+   if(status==UM_OK){
+    if(joust_network_phase==JNET_JOIN_COMMIT){net.preview=JoustPreview_Reset();net.status&=15u;joust_buttons[0]=joust_buttons[1]=0;joust_frontend_mode=R8(JOUST_LOBBY_TIMER)?JWAIT:JGAME;joust_network_phase=JNET_NEXT;return true;}
+    if(joust_network_phase==JNET_DOWNLOAD){
+     if(n!=19){JoustNet_Fail();return false;}
+     for(u8 i=0;i<16;i++){
+      u16 at=net.cursor+i;u8 byte=v[3+i];
+      if(at<JOUST7800_RAM_SIZE)ram[at]=byte;
+      else if(at==JOUST7800_RAM_SIZE)Cpu_SetCarry(byte);
+      else ((u8 *)&joust_network_frame)[at-JOUST7800_RAM_SIZE-1]=byte;
+     }
+    }else if(n!=3){JoustNet_Fail();return false;}
+    net.cursor+=16;
+   }else if(status || n!=3){JoustNet_Fail();return false;}
+
+ return true;
+}

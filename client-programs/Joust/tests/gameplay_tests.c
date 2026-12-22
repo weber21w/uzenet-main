@@ -2406,8 +2406,8 @@ static void TestMode3LikeViewBuildsTilesAndSprites(void)
 	ASSERT_EQ_U8("view columns", frame.tile_columns, 20u);
 	ASSERT_EQ_U8("view rows", frame.tile_rows, 24u);
 	ASSERT_EQ_U8("view compact score glyph", frame.tiles[21][6], (u8)(JOUST_VIEW_TILE_GLYPH_BASE + 0x01u));
-	ASSERT_EQ_U8("view HUD black band", frame.tiles[21][2], JoustViewTile_Empty);
-	ASSERT_EQ_U8("view inline lives label", frame.tiles[21][13], JOUST_VIEW_TILE_GLYPH_BASE+0x22u);
+	ASSERT_TRUE("view HUD left border retained", frame.tiles[21][3] == 72u);
+	ASSERT_EQ_U8("view inline lives label", frame.tiles[21][12], JOUST_VIEW_TILE_GLYPH_BASE+0x22u);
 	ASSERT_EQ_U8("view lava bottom row", frame.tiles[23][0], JoustViewTile_Lava);
 	ASSERT_TRUE("view has solid platform tiles", frame.tiles[(PlatformYTop[5] - 16u) >> 3u][screen_x_from_7800_for_test(PlatformXLeftEdge[5]) >> 3u] >= JOUST_VIEW_TILE_ROM_BASE);
 	ASSERT_TRUE("view has sprites", frame.sprite_count >= 3u);
@@ -2596,19 +2596,19 @@ static void TestCompactHudAndPriority(void)
  W8(P1Score,0x65);W8(P1Score+1,0x43);W8(P1Score+2,0x21);UpdateScoreDisplay();
  for(u8 player=0;player<2;player++){
   W8(TimerLo,player*128u);JoustView_BuildMode3LikeFrame(&frame);
-  ASSERT_EQ_U8("alternating player label",frame.tiles[21][4],JOUST_VIEW_TILE_GLYPH_BASE+player+2u);
+  ASSERT_EQ_U8("alternating player label",frame.tiles[21][5],JOUST_VIEW_TILE_GLYPH_BASE+player+2u);
   for(u8 col=0;col<6;col++)ASSERT_EQ_U8("six score digits retain the tens place",frame.tiles[21][6+col],JOUST_VIEW_TILE_GLYPH_BASE+RP(HudDisplayStringBuffer)[player*13+col]);
-  ASSERT_EQ_U8("fixed score zero omitted",frame.tiles[21][12],JoustViewTile_Empty);
-  ASSERT_EQ_U8("score border stays black",frame.tiles[21][17],JoustViewTile_Empty);
+  ASSERT_EQ_U8("fixed score zero replaced by lives label",frame.tiles[21][12],JOUST_VIEW_TILE_GLYPH_BASE+0x22u);
+  ASSERT_TRUE("score right border retained",frame.tiles[21][16]==76u);
  }
- ASSERT_EQ_U8("three digit lives hundreds",frame.tiles[21][14],JOUST_VIEW_TILE_GLYPH_BASE+2u);
- ASSERT_EQ_U8("three digit lives tens",frame.tiles[21][15],JOUST_VIEW_TILE_GLYPH_BASE+3u);
- ASSERT_EQ_U8("three digit lives ones",frame.tiles[21][16],JOUST_VIEW_TILE_GLYPH_BASE+8u);
+ ASSERT_EQ_U8("three digit lives hundreds",frame.tiles[21][13],JOUST_VIEW_TILE_GLYPH_BASE+2u);
+ ASSERT_EQ_U8("three digit lives tens",frame.tiles[21][14],JOUST_VIEW_TILE_GLYPH_BASE+3u);
+ ASSERT_EQ_U8("three digit lives ones",frame.tiles[21][15],JOUST_VIEW_TILE_GLYPH_BASE+8u);
  W8(PlayerCount,0);JoustView_BuildMode3LikeFrame(&frame);
- ASSERT_EQ_U8("single player never alternates",frame.tiles[21][4],JOUST_VIEW_TILE_GLYPH_BASE+2u);
- ASSERT_EQ_U8("single digit inline lives",frame.tiles[21][14],JOUST_VIEW_TILE_GLYPH_BASE+10u);
+ ASSERT_EQ_U8("single player never alternates",frame.tiles[21][5],JOUST_VIEW_TILE_GLYPH_BASE+2u);
+ ASSERT_EQ_U8("single digit inline lives",frame.tiles[21][13],JOUST_VIEW_TILE_GLYPH_BASE+10u);
  W8(P0Lives,255);JoustView_BuildMode3LikeFrame(&frame);
- ASSERT_EQ_U8("game over lives show zero",frame.tiles[21][14],JOUST_VIEW_TILE_GLYPH_BASE+1u);
+ ASSERT_EQ_U8("game over lives show zero",frame.tiles[21][13],JOUST_VIEW_TILE_GLYPH_BASE+1u);
  memset(RP(P0Score),0,3);UpdateScoreDisplay();JoustView_BuildMode3LikeFrame(&frame);
  ASSERT_EQ_U8("zero score remains visible without fixed ones digit",frame.tiles[21][11],JOUST_VIEW_TILE_GLYPH_BASE+1u);
 

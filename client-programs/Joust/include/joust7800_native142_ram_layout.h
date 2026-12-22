@@ -1,0 +1,51 @@
+#ifndef JOUST7800_NATIVE_RAM_LAYOUT_H
+#define JOUST7800_NATIVE_RAM_LAYOUT_H
+/* Build 133: nibble HUD, ROM message IDs, two player inks, no dead sound cursors.
+ * Original logical message rows and HUD characters are reconstructed by tooling. */
+#define JOUST_COMPACT_RAM_REGIONS(X) \
+ X(0x000Cu, 0x000Fu, 0u) \
+ X(0x0034u, 0x0001u, 15u) \
+ X(0x003Cu, 0x0001u, 16u) \
+ X(0x0040u, 0x00B3u, 17u) \
+ X(0x00FDu, 0x0001u, 196u) \
+ X(0x0154u, 0x003Cu, 197u) \
+ X(0x01A0u, 0x0001u, 257u) \
+ X(0x01A3u, 0x0001u, 258u) \
+ X(0x0280u, 0x0003u, 259u) \
+ X(0x1A13u, 0x0008u, 262u) \
+ X(0x1A6Du, 0x0009u, 270u) \
+ X(0x1C30u, 0x000Au, 279u) \
+ X(0x1C82u, 0x0014u, 289u) \
+ X(0x1D43u, 0x0004u, 309u) \
+ X(0x1D96u, 0x0001u, 313u) \
+ X(0x1DF0u, 0x0001u, 314u) \
+ X(0x1E4Bu, 0x0001u, 315u) \
+ X(0x1EA5u, 0x0001u, 316u) \
+ X(0x1EFFu, 0x0001u, 317u) \
+ X(0x1F4Cu, 0x0018u, 318u) \
+ X(0x1FA2u, 0x0018u, 342u) \
+ X(0x1FC1u, 0x0014u, 366u) \
+ X(0x1FD7u, 0x0014u, 386u) \
+ X(0x1FF2u, 0x0014u, 406u) \
+ X(0x2010u, 0x001Eu, 426u) \
+ X(0x2038u, 0x0004u, 456u) \
+ X(0x2100u, 0x0004u, 460u) \
+ X(0x2108u, 0x0018u, 464u) \
+ X(0x220Eu, 0x0064u, 488u) \
+ X(0x228Bu, 0x0064u, 588u) \
+ X(0x2308u, 0x0032u, 688u) \
+ X(0x2360u, 0x0019u, 738u) \
+ X(0x237Au, 0x005Bu, 763u) \
+ X(0x23DAu, 0x0051u, 854u) \
+ X(0x2659u, 0x000Cu, 935u) \
+ X(0x26C1u, 0x0033u, 947u) \
+ X(0x27CEu, 0x0001u, 998u) \
+ X(0x0253u, 0x0001u, 999u) \
+ X(0x026Cu, 0x0001u, 1000u) \
+ X(0x27D0u, 0x001Eu, 1001u) \
+ X(0x27F0u, 0x0006u, 1031u)
+#define JOUST_COMPACT_RAM_BYTES 1037u
+#define JOUST_PACKED_FLAGS_OFFSET 1001u
+#define JOUST_NATIVE_COMPACT_HUD 1
+#define JOUST_NATIVE_HUD_OFFSET 935u
+#endif

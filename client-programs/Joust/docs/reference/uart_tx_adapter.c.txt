@@ -1,0 +1,14 @@
+/* Build-129 game adapter and private-kernel sender, retained as notes. */
+u8 um_write(u8 byte){return UartSendChar(byte)==0;}
+s8 UartSendChar(u8 data){
+
+ 		u8 next_head = ((uart_tx_head + 1) & (UART_TX_BUFFER_SIZE-1));
+
+		if (next_head != uart_tx_tail) {
+			uart_tx_buf[uart_tx_head]=data;
+			uart_tx_head=next_head;		
+			return 0;
+		}else{
+			return -1; //buffer full
+		}
+	}

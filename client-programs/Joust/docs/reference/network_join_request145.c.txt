@@ -1,0 +1,26 @@
+/* Build 145: wire-only zero padding outside RAM/carry/frame. */
+/* Build 116 join-state scheduler, retained only as noncompiled behavior. */
+void JoustNet_JoinRequest(void){
+ if(joust_network_phase>=JNET_UPLOAD && joust_network_phase<=JNET_JOIN_COMMIT && idle()){
+  u16 since=net.serial.started;
+  if(net.cursor==JOUST_ROOM_STATE_BYTES){
+   net.request[3]=net.request[4]=255;
+   net.request[5]=(u8)(JOUST_ROOM_STATE_BYTES);net.request[6]=(JOUST_ROOM_STATE_BYTES)>>8;
+   JoustNet_Request(JNET_JOIN_COMMIT,UM_JOIN,4);
+  }else{
+   u8 *body=joust_network_phase==JNET_UPLOAD?JoustNet_Workspace():net.request;
+   body[3]=(u8)net.cursor;body[4]=net.cursor>>8;
+   u8 n=2;
+   if(joust_network_phase==JNET_UPLOAD){
+    /* The frozen lobby lends command storage until reply AND TX complete. */
+    for(u8 i=0;i<16;i++){
+     u16 at=net.cursor+i;
+     body[5+i]=at<JOUST7800_RAM_SIZE?ram[at]:at==JOUST7800_RAM_SIZE?Cpu_GetCarry():at<JOUST7800_RAM_SIZE+3u?((u8 *)&joust_network_frame)[at-JOUST7800_RAM_SIZE-1]:0;
+    }
+    n=18;
+   }
+   send_request(joust_network_phase,UM_JOIN,n,body);
+  }
+  net.serial.started=since;
+ }
+}

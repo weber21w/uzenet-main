@@ -1,0 +1,18 @@
+/* Build 120 ordinary reply behavior, retained as noncompiled reference.
+ * 0 breaks RX, 1 continues RX, 2 returns from the pump. */
+u8 JoustNet_RoomReply(u8 status,u8 n,u8 *v){
+  if(status!=UM_OK){
+   /* A peer may finish first, clearing the endpoint before our END arrives.
+    * UE_NOT_READY (3) completes this explicit quit; gameplay errors stay errors. */
+   if(joust_network_phase==JNET_END && status==UM_ERROR && n==4 && v[3]==3u){JoustNet_Stop();return 2;}
+   if(n==4)net.reason=0x20|(v[3]&15);JoustNet_Fail();return 0;
+  }
+  if(joust_network_phase==JNET_WAITING && n==10 && (v[3]==1 || v[3]==2) && (v[4]==1 || v[4]==3) && v[5]==1){
+   net.score_flags=v[3]>>1;net.seed=((u16)v[6]|((u16)v[7]<<8))^((u16)v[8]|((u16)v[9]<<8));joust_network_phase=JNET_ROOM;
+  }else if(joust_network_phase==JNET_WAIT && n==5){joust_network_phase=JNET_RUN;net.status=(net.status&240u)|UM_STATUS_RUNNING;}
+  else if((joust_network_phase==JNET_BARRIER || joust_network_phase==JNET_CHECK) && n==3)joust_network_phase=JNET_NEXT;
+  else if(joust_network_phase==JNET_FINISH && n==3)joust_network_phase=JNET_FINISH_NEXT;
+  else if(joust_network_phase==JNET_END && n==3){JoustNet_Stop();return 2;}
+  else{JoustNet_Fail();return 0;}
+ return 1;
+}

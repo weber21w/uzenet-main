@@ -1,0 +1,28 @@
+{
+  "valid_address_cases": 1213,
+  "coverage_cases": 31872,
+  "shift_cases": 8192,
+  "occupancy_batches": 2048,
+  "mismatches": 0,
+  "production_assembly": true,
+  "hardware_tested": false,
+  "flap_snapshots": 2048,
+  "target_snapshots": 2048,
+  "bcd_cases": 131072,
+  "gravity_cases": 16384,
+  "sprite_descriptor_ids": 256,
+  "cycle_benchmarks": {
+    "flap": {
+      "snapshots": 2048,
+      "asm": 164661,
+      "c": 344373,
+      "reduction_percent": 52.2
+    },
+    "target": {
+      "snapshots": 2048,
+      "asm": 499421,
+      "c": 1429532,
+      "reduction_percent": 65.1
+    }
+  }
+}

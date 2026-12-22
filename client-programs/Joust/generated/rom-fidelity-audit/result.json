@@ -1,0 +1,16 @@
+{
+  "rom_sha256": "681f8d5a270518ef6cd317b239708d730337800a43a58a38a3c9b8e6d9ed6b37",
+  "cases": {
+    "ReturnRandInA": 512,
+    "ProcessBirdPlatformInteraction": 1205,
+    "CheckPlatformCollision": 3000,
+    "UpdateAirborneObjectPhysics": 3000,
+    "RunAllBirdsProcessing": 4800,
+    "RunEggObjectProcessing": 4800,
+    "RunPterryProcessing": 4800,
+    "TrollAiLogic": 4800,
+    "ESRoutineScheduler": 4800
+  },
+  "failures": [],
+  "failure_count": 0
+}

@@ -20,12 +20,15 @@ def asm_table(name,count):
  raise ValueError((name,count,len(out)))
 PALETTES=asm_table('GamePalette',24)
 def blank():return [[None]*160 for _ in range(192)]
-def paint(dst,objects,delta=0,overrides=None):
+def paint(dst,objects,delta=0,overrides=None,details=False):
+ from joust_background_details import shade_pixel
  rom=(ROOT/'assets/Joust (USA).bin').read_bytes();lo=asm_table('BackgroundSpriteGfxLoLUT',33);hi=asm_table('BackgroundSpriteGfxHiLUT',33);pw=asm_table('BackgroundSpritePaletteWidthLUT',33);xs=asm_table('BackgroundSpriteXCoordLUT',33)
  dl=[a|(b<<8) for a,b in zip(asm_table('GameDLStartLutLo',33),asm_table('GameDLStartLutHi',33))];ends=[a|(b<<8) for a,b in zip(asm_table('DisplayListLoLUT',24),asm_table('DisplayListHiLUT',24))]
  for obj in sorted(objects,key=lambda i:dl[i]):
-  old=(lo[obj],pw[obj],xs[obj])
-  if overrides and obj in overrides:lo[obj],pw[obj],xs[obj]=overrides[obj]
+  old=(lo[obj],pw[obj],xs[obj],hi[obj])
+  if overrides and obj in overrides:
+   lo[obj],pw[obj],xs[obj]=overrides[obj][:3]
+   if len(overrides[obj])>3:hi[obj]=overrides[obj][3]
   zone=max(i for i,start in enumerate(ends) if start<=dl[obj]);palette=PALETTES[(pw[obj]>>5)*3:(pw[obj]>>5)*3+3]
   for y in range(8):
    for byte in range(32-(pw[obj]&31)):
@@ -33,13 +36,16 @@ def paint(dst,objects,delta=0,overrides=None):
     v=0 if addr&0x1000 else rom[addr-0x8000]
     for px in range(4):
      color=(v>>(6-px*2))&3;x=(xs[obj]+byte*4+px+delta)&255
-     if color and x<160:dst[zone*8+y][x]=atari_color(palette[color-1])
-  lo[obj],pw[obj],xs[obj]=old
+     if color and x<160:
+      ink=atari_color(palette[color-1])
+      if details:ink=shade_pixel((old[2]+byte*4+px)&255,zone*8+y,ink)
+      dst[zone*8+y][x]=ink
+  lo[obj],pw[obj],xs[obj],hi[obj]=old
  return dst
 PLATFORM_OBJECTS=((10,),(8,),(7,9),(4,5,6),(2,3),(1,),(0,))
 @lru_cache(maxsize=1)
-def _build_scenery():
- layers=[paint(blank(),objs) for objs in PLATFORM_OBJECTS];scene=paint(blank(),range(33));tiles=[];index={};maps=[];meta=[]
+def _build_scenery(details=True):
+ layers=[paint(blank(),objs,details=details) for objs in PLATFORM_OBJECTS];scene=paint(blank(),range(33),details=details);tiles=[];index={};maps=[];meta=[]
  def add(pixels):
   flat=tuple(v or 0 for row in pixels for v in row)
   if not any(flat):return 0
@@ -75,22 +81,22 @@ def _build_scenery():
   for step in range(31):
    obj=11 if side==0 else 12
    x=(0xFD+step)&255 if side==0 else 0x82-step
-   image=paint(blank(),range(33),overrides={obj:(0,0x18,x)})
+   image=paint(blank(),range(33),overrides={obj:(0,0x18,x)},details=details)
    assert all(image[y][px]==scene[y][px] for y in range(160,168) for px in range(160) if not (px<32 if side==0 else px>=128)),('bridge patch bounds',side,step)
    phases.append([add([row[col*8:col*8+8] for row in image[160:168]]) for col in (range(4) if side==0 else range(16,20))])
   bridge.append(phases)
  spawn=[]
  for obj in (14,9,5,3):
-  image=paint(blank(),[obj]);points=[(x,y) for y,row in enumerate(image) for x,v in enumerate(row) if v is not None]
+  image=paint(blank(),[obj],details=details);points=[(x,y) for y,row in enumerate(image) for x,v in enumerate(row) if v is not None]
   x0=min(x for x,y in points)//8;y0=min(y for x,y in points)//8
   variants=[]
   for lo,pw in ((0xB6,0x7C),(0xBA,0x7C),(0xBA,0x9C)):
-   image=paint(blank(),range(33),overrides={obj:(lo,pw,asm_table('BackgroundSpriteXCoordLUT',33)[obj])})
+   image=paint(blank(),range(33),overrides={obj:(lo,pw,asm_table('BackgroundSpriteXCoordLUT',33)[obj])},details=details)
    variants.append([add([row[col*8:col*8+8] for row in image[y0*8:y0*8+8]]) for col in range(x0,x0+3)])
   spawn.append((x0,y0,variants))
  return tiles,meta,maps,bottom,scene,bridge,spawn
 
-def build_scenery():return _build_scenery()[:5]
+def build_scenery(details=True):return _build_scenery(details)[:5]
 
 def lava_pixels():
  rom=(ROOT/'assets/Joust (USA).bin').read_bytes();rows=[]

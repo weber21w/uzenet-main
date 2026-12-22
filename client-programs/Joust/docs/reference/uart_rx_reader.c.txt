@@ -1,0 +1,13 @@
+/* Build 139 behavioral C, retained as noncompiled reference. */
+	s16 UartReadChar(){
+
+		if(uart_rx_head != uart_rx_tail){
+
+			u8 data=uart_rx_buf[uart_rx_tail];
+			uart_rx_tail=((uart_rx_tail+1) & (UART_RX_BUFFER_SIZE-1));	//wrap pointer to buffer size			
+			return (data&0xff);
+
+		}else{
+			return -1;	//no data in buffer
+		}
+	}

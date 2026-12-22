@@ -61,6 +61,7 @@ u8 GetWaveTransitionRoutineIndex(u8 current_index)
 	return (current_index == 0u) ? 0x10u : current_index;
 }
 
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || defined(JOUST_C_GAMEPLAY_REFERENCE)
 u8 GetESSchedulerStartSlot(void)
 {
 	return 0x11u;
@@ -118,7 +119,15 @@ static void ScheduleThisRoutineAgainAfterDelay(u8 slot, u8 delay)
 	W8(ESRoutineIndex + slot, EncodeESThisRoutineDelayIndex(R8(ESRoutineIndex + slot)));
 }
 
+#else
+void CancelESRoutine(u8 slot);
+void ScheduleNextESRoutine(u8 slot,u8 delay);
+void ScheduleThisRoutineAgainAfterDelay(u8 slot,u8 delay);
+#endif
+
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || defined(JOUST_C_GAMEPLAY_REFERENCE)
 static u8 RolByte(u8 value, u8 *carry);
+#endif
 
 u8 DecodeEnemyWavePackedType(u8 packed, u8 slot)
 {
@@ -180,6 +189,7 @@ u8 GetPlatformsInLevel(u8 level)
 	return JOUST_READ_BYTE(PlatformsInLevelLUT, level);
 }
 
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || defined(JOUST_C_GAMEPLAY_REFERENCE)
 u8 BuildPlatformPresentBitmask(u8 platforms)
 {
 	u8 mask = 0u;
@@ -201,6 +211,8 @@ u8 BuildPlatformPresentBitmask(u8 platforms)
 	mask = RolByte(mask, &carry);
 	return mask;
 }
+
+#endif
 
 u8 GetEggWaveIndexForLevel(u8 level)
 {
@@ -279,6 +291,7 @@ bool EggWaveDistanceTooCloseOnSamePlatform(u8 dx)
 	return dx < GetEggWaveMinimumSamePlatformSpacing();
 }
 
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || defined(JOUST_C_GAMEPLAY_REFERENCE)
 static void PopulateEnemyTypesForWave(u8 packed, u8 *y)
 {
 	for(u8 i = 0u; i < 4u; i++){
@@ -425,6 +438,10 @@ message_done:
 	SetupPlatformsForWave();
 }
 
+
+#endif
+
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || defined(JOUST_C_GAMEPLAY_REFERENCE)
 void SetAnyPterrysToLeaving(void)
 {
 	W8(PterryCountdownHi, 0x0Cu);
@@ -439,6 +456,7 @@ void SetAnyPterrysToLeaving(void)
 	}
 }
 
+#endif
 
 bool GladiatorWavePlayerFailed(u8 player_was_gladiator)
 {
@@ -495,6 +513,7 @@ u8 GetEndOfWaveBonusSchedulerRoutineIndex(void)
 	return 0x10u;
 }
 
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || defined(JOUST_C_GAMEPLAY_REFERENCE)
 static void ScheduleEndOfWaveBonusScoreDisplay(void)
 {
 	W8(ESRoutineIndex + GetEndOfWaveBonusSchedulerSlot(), GetEndOfWaveBonusSchedulerRoutineIndex());
@@ -606,6 +625,9 @@ void InitializeWave(void)
 	}
 }
 
+#endif
+
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || defined(JOUST_C_GAMEPLAY_REFERENCE)
 bool EggWaveCandidateLocationIsValid(u8 egg_slot)
 {
 	u8 same_y_budget = GetEggWaveMaxEggsPerPlatform();
@@ -683,6 +705,9 @@ void SetupEggWave(void)
 	}
 }
 
+#endif
+
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || defined(JOUST_C_GAMEPLAY_REFERENCE)
 static void StartLavaRiseRoutine(u8 slot, u8 rise_count)
 {
 	W8(ESTemp6ELavaRiseCounter, rise_count);
@@ -928,7 +953,7 @@ static void ESDissolvingPlatformAnimationCleanup(u8 slot)
 	CancelESRoutine(slot);
 }
 
-static void RunActiveESRoutine(u8 slot, u8 index)
+void RunActiveESRoutine(u8 slot, u8 index)
 {
 	switch(index){
 		case 0x01u:
@@ -1114,6 +1139,9 @@ static void RunActiveESRoutine(u8 slot, u8 index)
 	}
 }
 
+#endif
+
+#if !defined(__AVR__) || !JOUST_NATIVE_VIDEO || defined(JOUST_C_GAMEPLAY_REFERENCE)
 void ESRoutineScheduler(void)
 {
 	W8(IncrementingRandSeed, (u8)(R8(IncrementingRandSeed) + 1u));
@@ -1135,3 +1163,5 @@ void ESRoutineScheduler(void)
 		}
 	}
 }
+
+#endif

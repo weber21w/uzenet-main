@@ -1,0 +1,17 @@
+/* Original native background initializer; noncompiled behavioral reference. */
+void UpdateDLWithBackgroundSprites(void)
+{
+	for(u8 x = 0u; x < 33u; x++){
+		u16 addr = (u16)(((u16)JOUST_READ_BYTE(GameDLStartLutHi, x) << 8u) | JOUST_READ_BYTE(GameDLStartLutLo, x));
+		W8(addr, JOUST_READ_BYTE(BackgroundSpriteGfxLoLUT, x));
+		W8(addr + 1u, JOUST_READ_BYTE(BackgroundSpritePaletteWidthLUT, x));
+		W8(addr + 2u, JOUST_READ_BYTE(BackgroundSpriteGfxHiLUT, x));
+		W8(addr + 3u, JOUST_READ_BYTE(BackgroundSpriteXCoordLUT, x));
+	}
+	for(u8 x = 0u; x < 10u; x++){
+		W8(BirdObjectPaletteAndWidth + x, JOUST_READ_BYTE(BirdPaletteAndWidthLUT, x));
+		W8(RiderObjectPaletteAndWidth + x, JOUST_READ_BYTE(RiderPaletteAndWidthLUT, x));
+	}
+	W8(RenderListCount, 0xFFu);
+	W8(RenderListDirty, 0u);
+}
