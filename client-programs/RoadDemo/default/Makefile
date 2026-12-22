@@ -46,7 +46,7 @@ HEX_FLASH_FLAGS = -R .eeprom
 HEX_EEPROM_FLAGS = -j .eeprom --set-section-flags=.eeprom="alloc,load"
 HEX_EEPROM_FLAGS += --change-section-lma .eeprom=0 --no-change-warnings
 
-OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngine.o uzeboxSoundEngineCore.o uzeboxVideoEngine.o $(GAME).o rows.o car.o ai.o spiram.o un_minimal.o un_pad.o
+OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngine.o uzeboxSoundEngineCore.o uzeboxVideoEngine.o $(GAME).o rows.o car.o ai.o spiram.o un_minimal.o
 INCLUDES = -I"$(KERNEL_DIR)" -I".." -I"$(NETWORK_VENDOR)"
 
 ## Build
@@ -78,9 +78,6 @@ $(GAME).o: ../$(GAME).c ../data/data.inc ../data/track.inc ../car.h ../ai.h ../n
 ## Uzenet client(vendored, see ../network/vendor/provenance.json)
 un_minimal.o: $(NETWORK_VENDOR)/un_minimal_avr.S
 	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
-
-un_pad.o: $(NETWORK_VENDOR)/un_pad.c
-	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
 ## Race cars: physics and opponents(from RCF1)
 car.o: ../car.c ../car.h ../data/track.h

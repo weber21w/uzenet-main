@@ -78,7 +78,7 @@ def drive(c, me):
     c.hold('+'.join(b), 100000)
 
 signal.signal(signal.SIGTERM, lambda *a: sys.exit("stopped"))
-net = LocalNetwork(SERVER, os.path.join(OUT, 'network')); cs = []
+net = LocalNetwork(SERVER, os.path.join(OUT, 'network'), baud=int(os.environ.get('NETBAUD', 9600))); cs = []
 try:
     net.start()
     for i, who in enumerate(net.identities):

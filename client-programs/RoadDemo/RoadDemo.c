@@ -191,6 +191,7 @@ u16 gh_x, gh_y;			//where the ghost is now, track pixels(car.h), y in 1/4
 u8 gh_h;
 u8 mode;
 u8 online;		//an Uzenet race(network/roaddemo_net.inc)
+SMALL void net_poll(void);
 PGM_P banner[3];		//two lines(the menu: three) of text in the middle, or none
 #define HAP_OFF		0
 #define HAP_LARGE	1
@@ -198,7 +199,7 @@ PGM_P banner[3];		//two lines(the menu: three) of text in the middle, or none
 #define HAP_BOTH	3
 u8 hap_want;		//what present() asks for(sent by pad_sample, below)
 u8 ban_ram;		//bit l: banner[l] is in RAM, not flash
-static char ban_buf[2][12];	//text for it in RAM
+static char ban_buf[2][14];	//text for it in RAM (13 chars + NUL)
 u8 banner_timer;		//frames until it goes(0: stays)
 u8 bump;			//frames of crash left: a rumble and the camera shaken
 /* Lap times, in frames(60 a second) since the start: kept by the race
@@ -1038,6 +1039,7 @@ void build_frame(){
 	}
 
 	/* turn every row into runs */
+	if(online) net_poll();
 	u8 ban = 0, shared = 0;
 	for(u8 r=SPAN_ROW0; r<ROWS; r++){
 		ne = 0;
@@ -1546,14 +1548,14 @@ static SMALL void strip_hud(u8 place, u8 lap, const Car *c){
 	strip_num(38, gear + 1, 1);
 }
 
-static void show(PGM_P a, PGM_P b, u8 frames_shown){
+static SMALL void show(PGM_P a, PGM_P b, u8 frames_shown){
 	banner[2] = 0;
 	banner[0] = a; banner[1] = b; banner_timer = frames_shown; ban_ram = 0;
 }
 
 #include "network/roaddemo_net.inc"
 
-static void to_menu(){
+static SMALL void to_menu(){
 	mode = M_MENU;
 	me = 0; nhumans = 1;
 	cup = cup_extra = 0;
@@ -1567,10 +1569,14 @@ static void to_menu(){
 	banner[0] = 0;
 }
 
-static void leave_online(PGM_P why){
+static SMALL void leave_online(PGM_P why){
+	u8 st = net.has_status;
 	net_end();
 	to_menu();
-	if(why) show(why, PSTR(""), 150);
+	if(st){
+		banner[0] = ban_buf[0]; banner[1] = ban_buf[1]; banner[2] = 0;
+		ban_ram = 3; banner_timer = 180;
+	}else if(why) show(why, PSTR(""), 150);
 }
 
 /* Frames since the last build: the game runs at 60 a second, the picture as
@@ -1752,7 +1758,7 @@ SMALL void play(u8 steps){
 UZENET_ROM_IDENTITY_DEFINE(rom_identity, "ROADDEM1", 14);
 
 extern u8 __bss_end;
-int main(){
+SMALL int main(){
 	UZENET_ROM_IDENTITY_KEEP(rom_identity);
 	/* mark the free RAM, to see how deep the stack goes(tests/) */
 	for(u8 *q = &__bss_end; q < (u8 *)SP - 32; q++) *q = 0xA5;
@@ -1772,16 +1778,19 @@ int main(){
 		last = now;
 		play(steps);
 		rec_write();
-		u16 f0 = GetVsyncCounter();
-		build_frame();
-		u8 vs = GetVsyncCounter() - f0;	//vsyncs this build took
-		late_frames += vs;
-		if(vs > build_vs_max) build_vs_max = vs;
-		frames++;
+		if(mode != M_LOBBY || lobby_dirty){
+			lobby_dirty = 0;
+			u16 f0 = GetVsyncCounter();
+			build_frame();
+			u8 vs = GetVsyncCounter() - f0;	//vsyncs this build took
+			late_frames += vs;
+			if(vs > build_vs_max) build_vs_max = vs;
+			frames++;
+		}
 		u8 d = GetVsyncCounter() - now;
 		pic_late = d >= 2;
 		if(pic_late) overruns++;
 		else if(d == 1 && sync_pulse < slack_min) slack_min = sync_pulse;	//lines left in the second frame
-		while((u16)(GetVsyncCounter() - now) < 2) ;
+		while((u16)(GetVsyncCounter() - now) < 2) if(online) net_poll();
 	}
 }
