@@ -1705,6 +1705,26 @@ int main(void) {
         ec.delay_bytes = 0u; ec.flags = 0u;
         dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 240, 0, &ec, sizeof(ec));
         assert(env.last_op == COPROC_RSP_ACK);
+        /* Verify OPL2 SINE waveforms 0..3 + self-feedback (mod_src == voice) */
+        for (uint8_t ws = 0; ws < 4u; ws++) {
+            coproc_apu_op_trigger_t fs;
+            memset(&fs, 0, sizeof(fs));
+            fs.op = COPROC_APU_W_TRIGGER; fs.voice = 5; fs.src_mode = COPROC_APU_SRC_SINE;
+            fs.duty_shape = ws; fs.vol = 200; fs.pan = 0; fs.phase_inc = 0x08000000u;
+            fs.gate_flags = COPROC_APU_GATE_ON | COPROC_APU_GATE_RST_PHASE | COPROC_APU_GATE_RST_ENV;
+            coproc_apu_op_mod_t fm = { COPROC_APU_W_MOD, 5, 5, COPROC_APU_MOD_PHASE_MOD, 64u, 0 };
+            uint8_t fbuf[sizeof(fs) + sizeof(fm)];
+            memcpy(fbuf, &fs, sizeof(fs));
+            memcpy(fbuf + sizeof(fs), &fm, sizeof(fm));
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, (uint8_t)(241 + ws), 0, fbuf, sizeof(fbuf));
+            assert(env.last_op == COPROC_RSP_ACK);
+            coproc_cmd_apu_render_t r_fm = { 32u, COPROC_APU_OUT_MONO_S8, 0u };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, (uint8_t)(245 + ws), 0, &r_fm, sizeof(r_fm));
+            assert(env.last_op == COPROC_RSP_APU_PCM);
+            int nz = 0;
+            for (int i = 0; i < 32; i++) if (env.last_data[sizeof(pr) + i] != 0u) nz++;
+            assert(nz > 0);
+        }
         /* Verify FREE releases APU completely */
         coproc_cmd_apu_config_t af;
         memset(&af, 0, sizeof(af));
