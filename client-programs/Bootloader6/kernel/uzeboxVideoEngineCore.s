@@ -862,15 +862,7 @@ joypad_bit:
 	ror r24
 	dec r18
 	brne joypad_bit
-	; If bit 15 is set and NOT 0xFFFF (P1 keyboard idle-low), shift 16-bit SNES mouse ext into r23:r22.
-	clr   r22
-	clr   r23
-	sbrs  r25,     7
-	ret
-	mov   r19,     r24
-	and   r19,     r25
-	cpi   r19,     0xFF
-	breq  joypad_ret
+	; Always clock 16-bit extended word into r23:r22 (mouse dy:dx; 0x0000 on joypad/unplugged).
 	ldi   r18,     16
 joypad32_bit:
 	rcall joypad_clk_bit            ; Carry = active-low data bit
@@ -878,7 +870,6 @@ joypad32_bit:
 	rol   r23
 	dec   r18
 	brne  joypad32_bit
-joypad_ret:
 	ret
 joypad_clk_bit:
 	cbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_CLOCK_PIN
