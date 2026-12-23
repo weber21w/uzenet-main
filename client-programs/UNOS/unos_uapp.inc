@@ -411,6 +411,8 @@ static uint8_t sd_open_at(mb_sdc_t *sd, uint32_t cluster, uint16_t skip_sec) {
     if (cluster == 0ul || !MBFS_HasLoader()) return 0u;
     SetRenderingParameters(FIRST_RENDER_LINE, 0);
     while (sync_phase == 3u) {}
+    uos_spi_video_request = 0u;
+    uos_spi_video_active = 0u;
     DDRA |= _BV(PA4); PORTA |= _BV(PA4);
     if (sd_mount_bl5(sd) != 0u) goto fail;
     MBFS_Select_Cluster(sd, cluster);

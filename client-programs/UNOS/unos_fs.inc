@@ -91,7 +91,7 @@ static uint8_t sd_file_io(uint32_t clus, uint16_t base_sec, uint8_t is_wr, uint3
                           void *ram_buf, uint16_t spi_addr, uint16_t len) {
     if (!clus || !MBFS_HasLoader()) return 0u;
     extern volatile uint8_t sync_phase;
-    if (uos_coproc_ready) { SetRenderingParameters(FIRST_RENDER_LINE, 0); while (sync_phase == 3u) {} }
+    if (uos_coproc_ready) { SetRenderingParameters(FIRST_RENDER_LINE, 0); while (sync_phase == 3u) {} uos_spi_video_request = 0u; uos_spi_video_active = 0u; }
     DDRA |= _BV(PA4); PORTA |= _BV(PA4);
     mb_sdc_t sd;
     uint8_t ok = 0u;

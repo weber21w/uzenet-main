@@ -110,7 +110,15 @@ int main(void) {
                 }
             }
         } else if (k) {
-            if (k == UOS_KEY_UP && scroll > 0) scroll--;
+            int i, n;
+            if (k == 0x03) { /* Ctrl+C */
+                n = (doc_len > 48) ? 48 : doc_len;
+                for (i = 0; i < n; i++) input.buf[i] = (unsigned char)doc[i];
+                host_io(MBOX_CLIP, 1, 0, n);
+            } else if (k == 0x16) { /* Ctrl+V */
+                n = host_io(MBOX_CLIP, 0, 0, 48);
+                for (i = 0; i < n; i++) append_ch((char)input.buf[i]);
+            } else if (k == UOS_KEY_UP && scroll > 0) scroll--;
             else if (k == UOS_KEY_DOWN) scroll++;
             else if (k == UOS_KEY_BKSP || k == UOS_KEY_DEL) { if (doc_len > 0) doc[--doc_len] = 0; }
             else if (k == UOS_KEY_ENTER) append_ch('\n');

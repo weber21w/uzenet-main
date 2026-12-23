@@ -305,7 +305,7 @@ static void sd_load_dir(uint32_t dir_clus, const char *path_label) {
     extern volatile uint8_t sync_phase;
     spi_restore_fast();
     if (MBFS_HasLoader()) {
-        if (uos_coproc_ready) { SetRenderingParameters(FIRST_RENDER_LINE, 0); while (sync_phase == 3u) {} }
+        if (uos_coproc_ready) { SetRenderingParameters(FIRST_RENDER_LINE, 0); while (sync_phase == 3u) {} uos_spi_video_request = 0u; uos_spi_video_active = 0u; }
         DDRA |= _BV(PA4); PORTA |= _BV(PA4);
         mb_sdc_t sd;
         if (sd_mount_bl5(&sd) == 0u) {

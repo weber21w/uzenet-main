@@ -1018,7 +1018,7 @@ static void mark_win_sub(uint8_t id, uint8_t dx, uint8_t dy, uint8_t dw, uint8_t
 #define mark_music_vu_dirty()     mark_win_sub(APP_MUSIC, 9, 44, 0, 15)
 static void mark_start_menu_dirty(void) __attribute__((noinline));
 static void mark_start_menu_dirty(void) {
-    mark_dirty_rect(START_X, 92, (int16_t)(START_W + SUB_W + 4), (int16_t)(UZEOS_TASKBAR_Y - 92));
+    mark_dirty_rect(START_X, 76, (int16_t)(START_W + SUB_W + 4), (int16_t)(UZEOS_TASKBAR_Y - 76));
 }
 static void close_start_menu(void) __attribute__((noinline));
 static void close_start_menu(void) {
@@ -1073,20 +1073,21 @@ static void launch_unpk_app(PGM_P name_p) {
 
 static void cascade_windows(void);
 static void cmd_do_fw(uint8_t do_flash);
+static void cmd_do_view(const char *arg, uint8_t mode);
 
 /* Windows 95-style cascading Start Menu (4 submenus + Cascade/Save All) */
-static const uint8_t sub_cnt_pgm[4] PROGMEM = { 7u, 6u, 9u, 4u };
+static const uint8_t sub_cnt_pgm[4] PROGMEM = { 8u, 7u, 10u, 5u };
 static const char sub_titles_pgm[] PROGMEM =
     "Programs\0Internet\0Games\0System\0Cascade\0Save All\0";
 static const char sub_items_pgm[] PROGMEM =
-    /* 0: Programs (7) */
-    "Files\0Text Edit\0UNOS Paint\0Calculator\0Img View\0Cmd Shell\080-Col\0"
-    /* 1: Internet (6) */
-    "Radio/Mus\0Uze Chat\0Retro Web\0UzeSpy\0Telnet\0YModem\0"
-    /* 2: Games (9) */
-    "Fuji Lobby\0Battleship\0Fujitzee\0" "5 Card Stud\0Fujirkle\0FujiBarrage\0Mines\0Snake\0Sokoban\0"
-    /* 3: System (4) */
-    "Control\0Sys Mon\0Apps / VM\0FW Check\0";
+    /* 0: Programs (8) */
+    "Files\0Text Edit\0UNOS Paint\0UzeCalc\0Calculator\0Img View\0Cmd Shell\080-Col\0"
+    /* 1: Internet (7) */
+    "Radio/Mus\0Uze Chat\0IRC Chat\0Retro Web\0UzeSpy\0Telnet\0YModem\0"
+    /* 2: Games (10) */
+    "Fuji Lobby\0Battleship\0Fujitzee\0" "5 Card Stud\0Fujirkle\0FujiBarrage\0Solitaire\0Mines\0Snake\0Sokoban\0"
+    /* 3: System (5) */
+    "Control\0Screen Svr\0Sys Mon\0Apps / VM\0FW Check\0";
 
 static uint8_t sub_base_idx(uint8_t cat) {
     uint8_t b = 0u;
@@ -1099,7 +1100,7 @@ static int16_t sub_menu_y(uint8_t cat) {
     int16_t h = (int16_t)(cnt * SUB_ITEM_H + 6u);
     int16_t y = (int16_t)(START_Y + 4 + (int16_t)cat * 13);
     if (y + h > UZEOS_TASKBAR_Y) y = (int16_t)(UZEOS_TASKBAR_Y - h);
-    if (y < 92) y = 92;
+    if (y < 76) y = 76;
     return y;
 }
 
@@ -1109,17 +1110,19 @@ static void launch_sub_item(uint8_t cat, uint8_t idx) {
         if (idx == 0u) open_or_focus_win(APP_FILES);
         else if (idx == 1u) launch_unpk_app(PSTR("EDIT"));
         else if (idx == 2u) launch_unpk_app(PSTR("PAINT"));
-        else if (idx == 3u) launch_unpk_app(PSTR("CALC"));
-        else if (idx == 4u) launch_unpk_app(PSTR("IMG"));
-        else if (idx == 5u) open_or_focus_win(APP_CMD);
-        else if (idx == 6u) { open_or_focus_win(APP_CMD); term80_enter(); }
+        else if (idx == 3u) launch_unpk_app(PSTR("SHEET"));
+        else if (idx == 4u) launch_unpk_app(PSTR("CALC"));
+        else if (idx == 5u) launch_unpk_app(PSTR("IMG"));
+        else if (idx == 6u) open_or_focus_win(APP_CMD);
+        else if (idx == 7u) { open_or_focus_win(APP_CMD); term80_enter(); }
     } else if (cat == 1u) {
         if (idx == 0u) open_or_focus_win(APP_MUSIC);
         else if (idx == 1u) launch_unpk_app(PSTR("CHAT"));
-        else if (idx == 2u) launch_unpk_app(PSTR("WEB"));
-        else if (idx == 3u) launch_unpk_app(PSTR("UZESPY"));
-        else if (idx == 4u) launch_unpk_app(PSTR("TELNET"));
-        else if (idx == 5u) launch_unpk_app(PSTR("YMODEM"));
+        else if (idx == 2u) launch_unpk_app(PSTR("IRC"));
+        else if (idx == 3u) launch_unpk_app(PSTR("WEB"));
+        else if (idx == 4u) launch_unpk_app(PSTR("UZESPY"));
+        else if (idx == 5u) launch_unpk_app(PSTR("TELNET"));
+        else if (idx == 6u) launch_unpk_app(PSTR("YMODEM"));
     } else if (cat == 2u) {
         if (idx == 0u) launch_unpk_app(PSTR("FNLOBBY"));
         else if (idx == 1u) launch_unpk_app(PSTR("BSHIP"));
@@ -1127,14 +1130,16 @@ static void launch_sub_item(uint8_t cat, uint8_t idx) {
         else if (idx == 3u) launch_unpk_app(PSTR("5CARD"));
         else if (idx == 4u) launch_unpk_app(PSTR("FUJIRKLE"));
         else if (idx == 5u) launch_unpk_app(PSTR("BARRAGE"));
-        else if (idx == 6u) launch_unpk_app(PSTR("MINES"));
-        else if (idx == 7u) launch_unpk_app(PSTR("SNAKE"));
-        else if (idx == 8u) launch_unpk_app(PSTR("SOKOBAN"));
+        else if (idx == 6u) launch_unpk_app(PSTR("SOLITAIR"));
+        else if (idx == 7u) launch_unpk_app(PSTR("MINES"));
+        else if (idx == 8u) launch_unpk_app(PSTR("SNAKE"));
+        else if (idx == 9u) launch_unpk_app(PSTR("SOKOBAN"));
     } else if (cat == 3u) {
         if (idx == 0u) open_or_focus_win(APP_CTRL);
-        else if (idx == 1u) launch_unpk_app(PSTR("MON"));
-        else if (idx == 2u) open_or_focus_win(APP_UAPP);
-        else if (idx == 3u) { open_or_focus_win(APP_CMD); cmd_do_fw(0u); mark_cmd_body_dirty(); }
+        else if (idx == 1u) launch_unpk_app(PSTR("SAVER"));
+        else if (idx == 2u) launch_unpk_app(PSTR("MON"));
+        else if (idx == 3u) open_or_focus_win(APP_UAPP);
+        else if (idx == 4u) { open_or_focus_win(APP_CMD); cmd_do_fw(0u); mark_cmd_body_dirty(); }
     }
 }
 
@@ -1293,13 +1298,32 @@ static void draw_uze_dialog(void) {
 
 static char edit_unfs_name[13]; /* non-empty when editing a U:/ UNOSFS file */
 
+static uint8_t has_ext_P(const char *name, PGM_P ext_p) __attribute__((noinline));
+static uint8_t has_ext_P(const char *name, PGM_P ext_p) {
+    const char *dot = strrchr(name, '.');
+    if (!dot) return 0u;
+    return ci_cmp_P(dot, ext_p, 0u);
+}
+
+static void launch_unpk_with_file(PGM_P app_p, const char *fname) __attribute__((noinline));
+static void launch_unpk_with_file(PGM_P app_p, const char *fname) {
+    char nm[12]; strcpy_P(nm, app_p);
+    uint8_t r = uapp_load_embedded(nm);
+    if (r >= 2u) {
+        char fn[14]; memset(fn, 0, sizeof(fn)); strncpy(fn, fname, 12u);
+        (void)coproc_upload_slot_ram(SLOT_VM_DATA, COPROC_BUF_VM_DATA,
+                                     (uint16_t)(uapp_gui_in_off + 16u), fn, 14u, 2048u);
+        uapp_activate(r);
+    }
+}
+
 static void open_fs_entry(uint8_t idx) {
     if (idx >= fs_count) return;
     FsEntry e;
     fs_read_entry(idx, &e);
     if (e.target & 0x80u) {
-        /* Entry lives inside UNOSFS container (U:/) */
-        if (e.type == FS_TYPE_UAPP) {
+        /* Entry lives inside UNOSFS container (U:/) — dispatch by file association! */
+        if (e.type == FS_TYPE_UAPP || has_ext_P(e.name, PSTR(".UAP"))) {
             uint8_t r = 0u;
             if (unfs_read_file_spi(e.name, UNFS_DATA_SPI, UNFS_BLK_SZ)) {
                 int32_t res = 0;
@@ -1311,6 +1335,16 @@ static void open_fs_entry(uint8_t idx) {
                 }
             }
             uapp_activate(r);
+        } else if (has_ext_P(e.name, PSTR(".CSV")) || has_ext_P(e.name, PSTR(".SHT"))) {
+            launch_unpk_with_file(PSTR("SHEET"), e.name);
+        } else if (has_ext_P(e.name, PSTR(".IMG"))) {
+            launch_unpk_with_file(PSTR("PAINT"), e.name);
+        } else if (has_ext_P(e.name, PSTR(".BMP"))) {
+            launch_unpk_app(PSTR("IMG"));
+        } else if (has_ext_P(e.name, PSTR(".BIN")) || has_ext_P(e.name, PSTR(".HEX"))) {
+            open_or_focus_win(APP_CMD);
+            cmd_do_view(e.name, 1u);
+            mark_cmd_body_dirty();
         } else {
             uint16_t n = unfs_read_file_spi(e.name, doc_slot_addr(2u), EDIT_BUF_MAX);
             uint8_t z = 0u;
@@ -1331,15 +1365,21 @@ static void open_fs_entry(uint8_t idx) {
         mark_win_dirty(APP_FILES);
     } else if (e.type == FS_TYPE_UZE) {
         request_launch_uze(idx);
+    } else if (e.type == FS_TYPE_UAPP) {
+        uint8_t r = (e.cluster != 0ul) ? uapp_load_sd_file(e.cluster, e.name) : uapp_load_embedded(e.name);
+        if (!r) uapp_init_z80_shell();
+        uapp_activate(r);
+    } else if (has_ext_P(e.name, PSTR(".CSV")) || has_ext_P(e.name, PSTR(".SHT"))) {
+        launch_unpk_app(PSTR("SHEET"));
+    } else if (has_ext_P(e.name, PSTR(".IMG"))) {
+        launch_unpk_app(PSTR("PAINT"));
+    } else if (e.type == FS_TYPE_BMP || has_ext_P(e.name, PSTR(".BMP"))) {
+        launch_unpk_app(PSTR("IMG"));
     } else if (e.type == FS_TYPE_TXT) {
         edit_unfs_name[0] = 0;
         if (e.cluster != 0ul) sd_load_txt_file(e.cluster, e.name);
         else doc_load_slot(e.target, e.name);
         launch_unpk_app(PSTR("EDIT"));
-    } else if (e.type == FS_TYPE_UAPP) {
-        uint8_t r = (e.cluster != 0ul) ? uapp_load_sd_file(e.cluster, e.name) : uapp_load_embedded(e.name);
-        if (!r) uapp_init_z80_shell();
-        uapp_activate(r);
     } else {
         open_or_focus_win(e.target);
     }
@@ -2074,7 +2114,7 @@ static void composite_dirty_on_coproc(void) {
         }
 
         /* Windows 95-Style Cascading Start Menu + Active Submenu Flyout */
-        if (start_open && cp_clip_intersect(START_X, 92, (uint16_t)(START_W + SUB_W + 2), (uint16_t)(UZEOS_TASKBAR_Y - 92))) {
+        if (start_open && cp_clip_intersect(START_X, 76, (uint16_t)(START_W + SUB_W + 2), (uint16_t)(UZEOS_TASKBAR_Y - 76))) {
             /* Main Start Menu frame + shadow */
             cp_rect(START_X + 2, START_Y + START_H, START_W, 1, 0);
             cp_rect(START_X + START_W, START_Y + 2, 1, START_H, 0);
@@ -2315,6 +2355,7 @@ static void handle_key(uint8_t key, uint8_t mods) {
         return;
     }
     if (key == UOS_KEY_F6 || ((mods & (UOS_MOD_CTRL | UOS_MOD_ALT)) && key == UOS_KEY_TAB)) {
+        if (term80_active == 1u) term80_exit();
         start_open = 0; cycle_open_window();
         return;
     }
@@ -2338,7 +2379,9 @@ static void handle_key(uint8_t key, uint8_t mods) {
     } else if (top == APP_CTRL) {
         if (key >= '1' && key <= '9') { apply_theme((uint8_t)(key - '1')); mark_win_dirty(APP_CTRL); }
     } else if (top == APP_CMD || term80_active == 1u) {
-        if ((mods & UOS_MOD_CTRL) && lk == 'v') {
+        if ((mods & UOS_MOD_CTRL) && lk == 'c') {
+            clip_set_buf(cmd_in, cmd_in_len);
+        } else if ((mods & UOS_MOD_CTRL) && lk == 'v') {
             cmd_paste_clip();
         } else if (!term80_active && key == UOS_KEY_UP && cmd_scroll > 0u) { cmd_scroll--; mark_cmd_body_dirty(); }
         else if (!term80_active && key == UOS_KEY_DOWN && cmd_scroll + 8u < cmd_line_cnt) { cmd_scroll++; mark_cmd_body_dirty(); }
@@ -2351,7 +2394,9 @@ static void handle_key(uint8_t key, uint8_t mods) {
         if (key == ' ' || key == UOS_KEY_ENTER) music_toggle_play();
         else if (key == UOS_KEY_LEFT || key == UOS_KEY_RIGHT) music_step_track((uint8_t)(key == UOS_KEY_RIGHT));
     } else if (top == APP_UAPP && uapp_mode == UAPP_MODE_VM_GUI) {
-        uapp_gui_key = key; mark_win_sub(APP_UAPP, 4, 16, 0, 0);
+        uint8_t vk = key;
+        if ((mods & UOS_MOD_CTRL) && lk >= 'a' && lk <= 'z') vk = (uint8_t)(lk - 'a' + 1u);
+        uapp_gui_key = vk; mark_win_sub(APP_UAPP, 4, 16, 0, 0);
     } else if (top == APP_UAPP && uapp_mode == UAPP_MODE_Z80_SHELL) {
         uint8_t r = key_edit_line(key, uapp_in, &uapp_in_len, sizeof(uapp_in));
         if (r == 2u) { char rb[22]; memcpy(rb, uapp_in, sizeof(rb)); uapp_in_len = 0; uapp_in[0] = 0; z80_execute_cmd(rb); }
@@ -2980,12 +3025,13 @@ int main(void) {
             }
         }
 
-        /* Live VM app auto-ticks (Snake, System Monitor, Chat, Retro Web, FujiNet Battleship) */
+        /* Live VM app auto-ticks (Screen Saver, Snake, System Monitor, Chat, Web, FujiNet) */
         if (!has_dirty && !streaming && !dlg_open && !start_open) {
             static uint8_t uapp_tick = 0u;
             uint8_t top = top_visible_win();
+            uint8_t cadence = radio_live ? 10u : 4u;
             if (top == APP_UAPP && uapp_mode == UAPP_MODE_VM_GUI &&
-                ((uapp_gui_want_tick && ++uapp_tick >= 10u) || (tnet_conn && tnet_rx_avail()))) {
+                ((uapp_gui_want_tick && ++uapp_tick >= cadence) || (tnet_conn && tnet_rx_avail()))) {
                 uapp_tick = 0u;
                 uapp_gui_tick_ev = 1u;
                 mark_win_sub(APP_UAPP, 4, 16, 0, 0);

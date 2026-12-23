@@ -75,10 +75,14 @@ int main(void) {
                 do_clip(mx >= 93);
             }
         } else if (k) {
-            if (k == UOS_KEY_ENTER) k = '=';
-            else if (k == UOS_KEY_BKSP || k == 'c') k = 'C';
-            if ((k >= '0' && k <= '9') || k == '+' || k == '-' ||
-                k == '*' || k == '/' || k == '=' || k == 'C') calc_press((char)k);
+            if (k == 0x03) do_clip(0);
+            else if (k == 0x16) do_clip(1);
+            else {
+                if (k == UOS_KEY_ENTER) k = '=';
+                else if (k == UOS_KEY_BKSP || k == 'c') k = 'C';
+                if ((k >= '0' && k <= '9') || k == '+' || k == '-' ||
+                    k == '*' || k == '/' || k == '=' || k == 'C') calc_press((char)k);
+            }
         }
         render();
         input.status = APP_ST_DIRTY;
