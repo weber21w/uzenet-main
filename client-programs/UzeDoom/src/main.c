@@ -220,6 +220,7 @@ int main(void) {
 
     for (;;) {
         /* ==================== Title & Interactive SD Map Selector ==================== */
+        doom_audio_music_stop();
         doom_hud_set_single_fb(0u);
         set_display_base_atomic(SPIRAM_FB0_BASE);
         sd_pack_get_entry(sel_map, &ent);
@@ -227,22 +228,34 @@ int main(void) {
                             g_coproc_info.has_portal_3d, g_coproc_info.arena_cap,
                             map_count, sel_map, ent.code, ent.title,
                             "PRESS START / A / ENTER TO PLAY");
+        {
+            uint32_t tlen = 0UL;
+            uint8_t  tdiv = 2u;
+            if (sd_pack_load_music(0u, &tlen, &tdiv)) {
+                doom_audio_music_start(tlen, tdiv);
+            }
+        }
 
         /* Debounce any held buttons before listening for map picker input */
         for (uint8_t d = 0; d < 10u; d++) {
             wait_vblank();
+            doom_audio_music_refill();
             doom_audio_pump();
             snes_pad_poll(&g_pad);
         }
 
         for (;;) {
             wait_vblank();
+            doom_audio_music_refill();
             doom_audio_pump();
             snes_pad_poll(&g_pad);
             uint16_t p = g_pad.pressed;
             uint8_t  k = g_pad.key;
             uint8_t changed = 0u;
 
+            if ((p & BTN_X) || k == 'N') {
+                doom_audio_music_toggle();
+            }
             if ((p & (BTN_RIGHT | BTN_DOWN)) || k == KEY_RIGHT || k == KEY_DOWN || k == 'D') {
                 sel_map = (uint8_t)((sel_map + 1u) % map_count);
                 changed = 1u;
@@ -306,8 +319,9 @@ int main(void) {
                     coproc_link_uart_pump();
                 }
                 stream_vb = read_vblank_counter();
-                doom_audio_pump();
 
+                /* Start delta stream immediately at VBLANK line 174 (don't spend VBLANK
+                 * scanlines decoding audio before streaming — pump audio right after!). */
                 if (coproc_link_fb_draw_wait()) {
                     if (coproc_link_stream_ccc_delta(SPIRAM_FB0_BASE, VIEW_ROW_START, 0u, VIEW_ROW_COUNT)) {
                         fps_frames++;
@@ -341,6 +355,7 @@ int main(void) {
                     if (td) doom_hud_draw_top_bar(&g_hud);
                     if (bd) doom_hud_draw_status_bar(&g_hud);
                 }
+                doom_audio_music_refill();
                 doom_audio_pump();
             }
             continue;
@@ -357,6 +372,7 @@ int main(void) {
             last_vb = now_vb;
 
             snes_pad_poll(&g_pad);
+            doom_audio_music_refill();
             doom_audio_pump();
             if ((g_pad.pressed & BTN_START) || g_pad.key == KEY_ESC || g_pad.key == KEY_TAB) {
                 break;

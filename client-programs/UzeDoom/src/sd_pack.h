@@ -25,4 +25,12 @@ uint8_t sd_pack_get_entry(uint8_t idx, UzPackEntry *out);
  * Returns 1 on success, 0 on I/O error. */
 uint8_t sd_pack_load_map(uint8_t idx, UzMapHeader *out_hdr);
 
+/* Return cached music track count (0..UZ_MAX_TRACKS). */
+uint8_t sd_pack_music_count(void);
+
+/* Load music track `track_idx` from SD card into SPI RAM at SPIRAM_MUSIC_BASE.
+ * Caches the currently loaded track ID so switching back doesn't re-read SD.
+ * Returns 1 on success and writes byte length + PWM divider. */
+uint8_t sd_pack_load_music(uint8_t track_idx, uint32_t *out_bytes, uint8_t *out_div);
+
 #endif /* UZEDOOM_SD_PACK_H */

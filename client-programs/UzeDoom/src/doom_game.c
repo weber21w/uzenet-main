@@ -1102,13 +1102,18 @@ uint8_t doom_game_upload_scene(void) {
 }
 
 uint8_t doom_game_load_map(uint8_t map_idx) {
+    doom_audio_music_stop();
     if (!sd_pack_load_map(map_idx, &g_map)) return 0u;
     if (g_map.door_count > UZ_MAX_DOORS) g_map.door_count = UZ_MAX_DOORS;
     if (g_map.lift_count > UZ_MAX_LIFTS) g_map.lift_count = UZ_MAX_LIFTS;
     if (g_map.pickup_count > UZ_MAX_PICKUPS) g_map.pickup_count = UZ_MAX_PICKUPS;
     sec_cache_invalidate();
+    uint32_t mus_len = 0UL;
+    uint8_t  mus_div = 2u;
+    uint8_t  mus_ok  = sd_pack_load_music(g_map.music_track, &mus_len, &mus_div);
     if (!doom_game_upload_scene()) return 0u;
     doom_game_init();
+    if (mus_ok) doom_audio_music_start(mus_len, mus_div);
     return 1u;
 }
 
@@ -1216,8 +1221,12 @@ void doom_game_tick(const SnesPadState *pad, uint8_t dt) {
         g_top_dirty = 1u;
     }
 
-    /* Weapon cycle (Y / X) or number keys 1..6 */
-    if ((p & BTN_Y) || (p & BTN_X) || k == 'Q') cycle_weapon();
+    /* Weapon cycle (Y / Q) or number keys 1..6; Music toggle (X / N) */
+    if ((p & BTN_Y) || k == 'Q') cycle_weapon();
+    if ((p & BTN_X) || k == 'N') {
+        uint8_t on = doom_audio_music_toggle();
+        set_toast_P(on ? PSTR("MUSIC ON") : PSTR("MUSIC OFF"));
+    }
     if (k >= '1' && k <= '6') {
         uint8_t w = (uint8_t)(k - '1');
         if (g_pl.weapon_mask & (1u << w)) { g_pl.weapon = w; g_bar_dirty = 1u; }
@@ -1331,39 +1340,37 @@ void doom_game_render_kick(uint8_t fps_now) {
         }
     }
 
-    /* Share stack buffer between portal sprites (288 B) and FB_DRAW ops (144 B) -> saves 144 B stack! */
-    union {
-        coproc_portal_sprite_t sprs[24];
-        uint8_t ops[144];
-    } u;
+    /* Reuse g_shared_scratch[0..287] for portal sprites (288 B) and [288..479] for pickup chunks (192 B)
+     * — keeps 288 B off the ATmega644 stack! */
+    coproc_portal_sprite_t *sprs = (coproc_portal_sprite_t *)g_shared_scratch;
     uint8_t n_spr = 0u;
     int16_t px = (int16_t)(g_pl.x_q4 >> 4);
     int16_t py = (int16_t)(g_pl.y_q4 >> 4);
 
     for (uint8_t i = 0; i < MAX_BOTS && n_spr < 24u; i++) {
         if (g_bots[i].health == 0u) continue;
-        u.sprs[n_spr].x        = g_bots[i].x;
-        u.sprs[n_spr].y        = g_bots[i].y;
-        u.sprs[n_spr].z        = g_bots[i].z;
-        u.sprs[n_spr].half_w   = 2u;  /* 8 half-Doom units */
-        u.sprs[n_spr].height   = 7u;  /* 28 half-Doom units */
-        u.sprs[n_spr].material = g_bots[i].hurt_t ? SPR_MARINE_HURT
+        sprs[n_spr].x        = g_bots[i].x;
+        sprs[n_spr].y        = g_bots[i].y;
+        sprs[n_spr].z        = g_bots[i].z;
+        sprs[n_spr].half_w   = 2u;  /* 8 half-Doom units */
+        sprs[n_spr].height   = 7u;  /* 28 half-Doom units */
+        sprs[n_spr].material = g_bots[i].hurt_t ? SPR_MARINE_HURT
                                : (g_bots[i].fire_t ? SPR_MARINE_FIRE : SPR_MARINE_IDLE);
-        u.sprs[n_spr].flags    = COPROC_PSPR_TEXTURED | COPROC_PSPR_KEY_TRANS;
-        u.sprs[n_spr].tex_off  = 0u;
+        sprs[n_spr].flags    = COPROC_PSPR_TEXTURED | COPROC_PSPR_KEY_TRANS;
+        sprs[n_spr].tex_off  = 0u;
         n_spr++;
     }
 
     for (uint8_t i = 0; i < MAX_PROJS && n_spr < 24u; i++) {
         if (!g_projs[i].active) continue;
-        u.sprs[n_spr].x        = (int16_t)(g_projs[i].x_q4 >> 4);
-        u.sprs[n_spr].y        = (int16_t)(g_projs[i].y_q4 >> 4);
-        u.sprs[n_spr].z        = (int16_t)(g_projs[i].z - 4);
-        u.sprs[n_spr].half_w   = 1u;
-        u.sprs[n_spr].height   = 2u;
-        u.sprs[n_spr].material = SPR_PROJ;
-        u.sprs[n_spr].flags    = COPROC_PSPR_TEXTURED | COPROC_PSPR_KEY_TRANS;
-        u.sprs[n_spr].tex_off  = 0u;
+        sprs[n_spr].x        = (int16_t)(g_projs[i].x_q4 >> 4);
+        sprs[n_spr].y        = (int16_t)(g_projs[i].y_q4 >> 4);
+        sprs[n_spr].z        = (int16_t)(g_projs[i].z - 4);
+        sprs[n_spr].half_w   = 1u;
+        sprs[n_spr].height   = 2u;
+        sprs[n_spr].material = SPR_PROJ;
+        sprs[n_spr].flags    = COPROC_PSPR_TEXTURED | COPROC_PSPR_KEY_TRANS;
+        sprs[n_spr].tex_off  = 0u;
         n_spr++;
     }
 
@@ -1386,36 +1393,37 @@ void doom_game_render_kick(uint8_t fps_now) {
         } else {
             mat = SPR_SPARK;
         }
-        u.sprs[n_spr].x        = (int16_t)(g_parts[i].x_q2 >> 2);
-        u.sprs[n_spr].y        = (int16_t)(g_parts[i].y_q2 >> 2);
-        u.sprs[n_spr].z        = pz;
-        u.sprs[n_spr].half_w   = hw;
-        u.sprs[n_spr].height   = 2u;
-        u.sprs[n_spr].material = mat;
-        u.sprs[n_spr].flags    = COPROC_PSPR_TEXTURED | COPROC_PSPR_KEY_TRANS;
-        u.sprs[n_spr].tex_off  = 0u;
+        sprs[n_spr].x        = (int16_t)(g_parts[i].x_q2 >> 2);
+        sprs[n_spr].y        = (int16_t)(g_parts[i].y_q2 >> 2);
+        sprs[n_spr].z        = pz;
+        sprs[n_spr].half_w   = hw;
+        sprs[n_spr].height   = 2u;
+        sprs[n_spr].material = mat;
+        sprs[n_spr].flags    = COPROC_PSPR_TEXTURED | COPROC_PSPR_KEY_TRANS;
+        sprs[n_spr].tex_off  = 0u;
         n_spr++;
     }
 
     {
         uint32_t pbase = SPIRAM_MAP_BASE + (uint32_t)g_map.off_pickups;
+        uint8_t *pk_buf = g_shared_scratch + 288u; /* 288 + 32*6 = 480 <= 592 B */
         for (uint8_t i = 0; i < g_map.pickup_count && n_spr < 24u; i += 32u) {
             uint8_t rem = (uint8_t)(g_map.pickup_count - i);
-        uint8_t cnt = (rem > 32u) ? 32u : rem;
+            uint8_t cnt = (rem > 32u) ? 32u : rem;
             spiram_read_block(pbase + (uint32_t)i * sizeof(UzPickupDef),
-                              g_shared_scratch, (uint16_t)cnt * sizeof(UzPickupDef));
-            const UzPickupDef *pk = (const UzPickupDef *)g_shared_scratch;
+                              pk_buf, (uint16_t)cnt * sizeof(UzPickupDef));
+            const UzPickupDef *pk = (const UzPickupDef *)pk_buf;
             for (uint8_t k = 0; k < cnt && n_spr < 24u; k++) {
                 if (g_pickup_cd[i + k] > 0u) continue;
                 if (dist_approx((int16_t)(pk[k].x - px), (int16_t)(pk[k].y - py)) > 260u) continue;
-                u.sprs[n_spr].x        = pk[k].x;
-                u.sprs[n_spr].y        = pk[k].y;
-                u.sprs[n_spr].z        = sec_floor_world(pk[k].sector);
-                u.sprs[n_spr].half_w   = 2u;
-                u.sprs[n_spr].height   = 3u;
-                u.sprs[n_spr].material = pickup_sprite_id(pk[k].kind);
-                u.sprs[n_spr].flags    = COPROC_PSPR_TEXTURED | COPROC_PSPR_KEY_TRANS;
-                u.sprs[n_spr].tex_off  = 0u;
+                sprs[n_spr].x        = pk[k].x;
+                sprs[n_spr].y        = pk[k].y;
+                sprs[n_spr].z        = sec_floor_world(pk[k].sector);
+                sprs[n_spr].half_w   = 2u;
+                sprs[n_spr].height   = 3u;
+                sprs[n_spr].material = pickup_sprite_id(pk[k].kind);
+                sprs[n_spr].flags    = COPROC_PSPR_TEXTURED | COPROC_PSPR_KEY_TRANS;
+                sprs[n_spr].tex_off  = 0u;
                 n_spr++;
             }
         }
@@ -1461,9 +1469,10 @@ void doom_game_render_kick(uint8_t fps_now) {
     cmd.sprite_count = n_spr;
     cmd.light_bands = 8u;
 
-    coproc_link_portal_render(&cmd, u.sprs, n_spr);
+    coproc_link_portal_render(&cmd, sprs, n_spr);
 
-    /* 3. Batch 2D HUD overlays into the ESP8266 192x84 FB (weapon + muzzle + crosshair + tint!) */
+    /* 3. Batch 2D HUD overlays into g_shared_scratch[0..143] (weapon + muzzle + crosshair + tint!) */
+    uint8_t *ops = g_shared_scratch;
     uint16_t pos = 0u;
 
     /* Weapon walk-bob & recoil kick */
@@ -1482,11 +1491,11 @@ void doom_game_render_kick(uint8_t fps_now) {
         mc.radius = (g_pl.weapon == 5u) ? 12u : (g_pl.weapon == 1u || g_pl.weapon == 3u) ? 10u : 7u;
         mc.cx     = (int16_t)(wx + 16);
         mc.cy     = (int16_t)(wy + 1);
-        pos = append_op(u.ops, pos, &mc, sizeof(mc));
+        pos = append_op(ops, pos, &mc, sizeof(mc));
 
         mc.color  = RGB332(7, 7, 3);
         mc.radius = (uint8_t)(mc.radius >> 1);
-        pos = append_op(u.ops, pos, &mc, sizeof(mc));
+        pos = append_op(ops, pos, &mc, sizeof(mc));
     }
 
     /* First-person weapon sprite (color-0 transparent) */
@@ -1502,7 +1511,7 @@ void doom_game_render_kick(uint8_t fps_now) {
         sp.src_h        = UZ_WEAPON_H;
         sp.src_offset   = 0u;
         sp.sheet_stride = UZ_WEAPON_W;
-        pos = append_op(u.ops, pos, &sp, sizeof(sp));
+        pos = append_op(ops, pos, &sp, sizeof(sp));
     }
 
     /* Crisp dark-haloed tactical crosshair at center of 192x84 viewport */
@@ -1514,15 +1523,15 @@ void doom_game_render_kick(uint8_t fps_now) {
         /* Dark halo */
         r.color = RGB332(0, 0, 0);
         r.x = cx - 4; r.y = cy_c - 1; r.w = 9; r.h = 3;
-        pos = append_op(u.ops, pos, &r, sizeof(r));
+        pos = append_op(ops, pos, &r, sizeof(r));
         r.x = cx - 1; r.y = cy_c - 4; r.w = 3; r.h = 9;
-        pos = append_op(u.ops, pos, &r, sizeof(r));
+        pos = append_op(ops, pos, &r, sizeof(r));
         /* Bright green-white cross (electric cyan for Railgun!) */
         r.color = (g_pl.weapon == 5u) ? RGB332(1, 7, 3) : RGB332(3, 7, 1);
         r.x = cx - 3; r.y = cy_c; r.w = 7; r.h = 1;
-        pos = append_op(u.ops, pos, &r, sizeof(r));
+        pos = append_op(ops, pos, &r, sizeof(r));
         r.x = cx; r.y = cy_c - 3; r.w = 1; r.h = 7;
-        pos = append_op(u.ops, pos, &r, sizeof(r));
+        pos = append_op(ops, pos, &r, sizeof(r));
     }
 
     /* Alpha-blended full-viewport red pain tint or golden pickup flash! */
@@ -1532,19 +1541,19 @@ void doom_game_render_kick(uint8_t fps_now) {
         bs.mode = COPROC_BLEND_ALPHA25;
         bs.flags = 0u;
         bs.tint_color = 0u;
-        pos = append_op(u.ops, pos, &bs, sizeof(bs));
+        pos = append_op(ops, pos, &bs, sizeof(bs));
 
         coproc_fb_op_rect_t fr;
         fr.op = COPROC_FB_OP_RECT;
         fr.color = (g_pl.hurt_t > 0u) ? RGB332(7, 0, 0) : RGB332(7, 6, 0);
         fr.x = 0; fr.y = 0; fr.w = VIEW_W; fr.h = VIEW_H;
-        pos = append_op(u.ops, pos, &fr, sizeof(fr));
+        pos = append_op(ops, pos, &fr, sizeof(fr));
 
         bs.mode = COPROC_BLEND_REPLACE;
-        pos = append_op(u.ops, pos, &bs, sizeof(bs));
+        pos = append_op(ops, pos, &bs, sizeof(bs));
     }
 
-    coproc_link_fb_draw_begin(u.ops, pos);
+    coproc_link_fb_draw_begin(ops, pos);
 }
 
 uint8_t doom_game_render_frame(uint8_t fps_now) {

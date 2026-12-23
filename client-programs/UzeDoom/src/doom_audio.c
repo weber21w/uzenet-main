@@ -7,6 +7,8 @@
  */
 #include "doom_audio.h"
 #include "doom_sfx_data.h"
+#include "doom_map_types.h"
+#include "spiram.h"
 
 #ifdef __AVR__
 #include <avr/interrupt.h>
@@ -55,6 +57,35 @@ typedef struct {
 static SfxVoice g_voices[SFX_VOICES];
 static uint8_t  g_next_voice = 0;
 
+/* ==================== Looping SPI RAM IMA ADPCM Music Voice ====================
+ * Music bytes live in SPI RAM at SPIRAM_MUSIC_BASE (up to 80 KiB).
+ * doom_audio_music_refill() safely refills a 128-byte SRAM ring buffer once per
+ * main loop tick; doom_audio_pump() ONLY reads SRAM (zero SPI bus contention!). */
+#define MUS_CACHE_SIZE 128u
+#define MUS_CACHE_MASK (MUS_CACHE_SIZE - 1u)
+
+typedef struct {
+    uint8_t  active;
+    uint8_t  enabled;
+    uint8_t  div;
+    uint8_t  sub;
+    uint8_t  nibble_lo;
+    uint8_t  cur_byte;
+    int8_t   index;
+    int8_t   prev_s8;
+    int8_t   cur_s8;
+    int16_t  pred;
+    uint32_t total_bytes;
+    uint32_t spi_pos;      /* next SPI RAM byte offset to prefetch */
+    uint32_t dec_rem;      /* remaining bytes before seamless loop wrap */
+    uint8_t  rpos;
+    uint8_t  wpos;
+    uint8_t  avail;
+    uint8_t  cache[MUS_CACHE_SIZE];
+} MusicVoice;
+
+static MusicVoice g_mus;
+
 void doom_audio_init(void) {
     for (uint16_t i = 0; i < AUDIO_RING_SIZE; i++) g_audio_ring[i] = 128u;
     g_audio_rpos = 0;
@@ -65,6 +96,80 @@ void doom_audio_init(void) {
         g_voices[v].prev_s8 = 0;
     }
     g_next_voice = 0;
+    g_mus.active      = 0u;
+    g_mus.enabled     = 1u;
+    g_mus.div         = 2u;
+    g_mus.total_bytes = 0UL;
+    g_mus.cur_s8      = 0;
+    g_mus.prev_s8     = 0;
+    g_mus.avail       = 0u;
+    g_mus.rpos        = 0u;
+    g_mus.wpos        = 0u;
+}
+
+void doom_audio_music_refill(void) {
+    if (!g_mus.active || !g_mus.enabled || g_mus.total_bytes == 0UL) return;
+    /* Top up SRAM cache in <= 64-byte SPI RAM bursts so we always hold ~2 frames */
+    while (g_mus.avail <= (MUS_CACHE_SIZE - 32u)) {
+        uint8_t space = (uint8_t)(MUS_CACHE_SIZE - g_mus.avail);
+        uint8_t contig = (uint8_t)(MUS_CACHE_SIZE - g_mus.wpos);
+        uint8_t want = (space < contig) ? space : contig;
+        if (want > 64u) want = 64u;
+        uint32_t rem_spi = g_mus.total_bytes - g_mus.spi_pos;
+        if (rem_spi == 0UL) {
+            g_mus.spi_pos = 0UL;
+            rem_spi = g_mus.total_bytes;
+        }
+        if ((uint32_t)want > rem_spi) want = (uint8_t)rem_spi;
+        spiram_read_block(SPIRAM_MUSIC_BASE + g_mus.spi_pos, &g_mus.cache[g_mus.wpos], want);
+        g_mus.spi_pos += want;
+        if (g_mus.spi_pos >= g_mus.total_bytes) g_mus.spi_pos = 0UL;
+        g_mus.wpos = (uint8_t)((g_mus.wpos + want) & MUS_CACHE_MASK);
+        g_mus.avail = (uint8_t)(g_mus.avail + want);
+    }
+}
+
+void doom_audio_music_start(uint32_t byte_len, uint8_t div) {
+    if (byte_len == 0UL) {
+        g_mus.active = 0u;
+        return;
+    }
+    g_mus.total_bytes = byte_len;
+    g_mus.div         = (div >= 2u && div <= 4u) ? div : 2u;
+    g_mus.spi_pos     = 0UL;
+    g_mus.dec_rem     = byte_len;
+    g_mus.rpos        = 0u;
+    g_mus.wpos        = 0u;
+    g_mus.avail       = 0u;
+    g_mus.pred        = 0;
+    g_mus.index       = 0;
+    g_mus.prev_s8     = g_mus.cur_s8;
+    g_mus.sub         = g_mus.div;
+    g_mus.nibble_lo   = 0u;
+    g_mus.cur_byte    = 0u;
+    g_mus.active      = 1u;
+    doom_audio_music_refill();
+}
+
+void doom_audio_music_stop(void) {
+    g_mus.active = 0u;
+    g_mus.avail  = 0u;
+    g_mus.cur_s8 = 0;
+    g_mus.prev_s8 = 0;
+    /* Silence PWM ring before SD card reads so the ~50 ms I/O pause is 100% quiet */
+    for (uint16_t i = 0; i < AUDIO_RING_SIZE; i++) g_audio_ring[i] = 128u;
+}
+
+uint8_t doom_audio_music_toggle(void) {
+    g_mus.enabled = g_mus.enabled ? 0u : 1u;
+    if (g_mus.enabled && g_mus.active) {
+        doom_audio_music_refill();
+    }
+    return g_mus.enabled;
+}
+
+uint8_t doom_audio_music_enabled(void) {
+    return g_mus.enabled;
 }
 
 static uint8_t sfx_to_pack_index(uint8_t sfx_id) {
@@ -112,6 +217,37 @@ void doom_audio_trigger(uint8_t sfx_id) {
     vc->nibble_lo   = 0u;
 }
 
+static int8_t ima_decode_nibble(uint8_t code, int16_t *pred_io, int8_t *idx_io) {
+    uint8_t idx = (uint8_t)(*idx_io);
+    uint16_t step = pgm_read_word(&IMA_STEPS[idx]);
+    uint16_t vpdiff = (uint16_t)(step >> 3);
+    if (code & 4u) vpdiff += step;
+    if (code & 2u) vpdiff += (uint16_t)(step >> 1);
+    if (code & 1u) vpdiff += (uint16_t)(step >> 2);
+
+    /* Fast 16-bit saturating add/sub (avoids 32-bit math on 8-bit AVR!) */
+    int16_t p = *pred_io;
+    if (code & 8u) {
+        int16_t res = (int16_t)((uint16_t)p - vpdiff);
+        if (vpdiff > 32767u || (p < 0 && res > p)) p = -32768;
+        else if (p >= 0 && vpdiff > (uint16_t)(p + 32768u)) p = -32768;
+        else p = res;
+    } else {
+        int16_t res = (int16_t)((uint16_t)p + vpdiff);
+        if (vpdiff > 32767u || (p >= 0 && res < p)) p = 32767;
+        else if (p < 0 && vpdiff > (uint16_t)(32767 - p)) p = 32767;
+        else p = res;
+    }
+    *pred_io = p;
+
+    int8_t ni = (int8_t)(idx + (int8_t)pgm_read_byte(&IMA_IDX_DELTA[code & 7u]));
+    if (ni < 0) ni = 0;
+    else if (ni > 88) ni = 88;
+    *idx_io = ni;
+
+    return (int8_t)(p >> 8);
+}
+
 static int8_t voice_decode_next(SfxVoice *vc) {
     uint8_t packed = pgm_read_byte(&uz_sfx_adpcm[vc->byte_ofs]);
     uint8_t code;
@@ -124,26 +260,16 @@ static int8_t voice_decode_next(SfxVoice *vc) {
         vc->byte_ofs++;
     }
     vc->rem_samples--;
+    return ima_decode_nibble(code, &vc->pred, &vc->index);
+}
 
-    uint16_t step = pgm_read_word(&IMA_STEPS[(uint8_t)vc->index]);
-    uint16_t vpdiff = (uint16_t)(step >> 3);
-    if (code & 4u) vpdiff += step;
-    if (code & 2u) vpdiff += (uint16_t)(step >> 1);
-    if (code & 1u) vpdiff += (uint16_t)(step >> 2);
-
-    int32_t pred = (int32_t)vc->pred;
-    if (code & 8u) pred -= (int32_t)vpdiff;
-    else           pred += (int32_t)vpdiff;
-    if (pred > 32767L)       pred = 32767L;
-    else if (pred < -32768L) pred = -32768L;
-    vc->pred = (int16_t)pred;
-
-    int8_t ni = (int8_t)(vc->index + (int8_t)pgm_read_byte(&IMA_IDX_DELTA[code & 7u]));
-    if (ni < 0) ni = 0;
-    else if (ni > 88) ni = 88;
-    vc->index = ni;
-
-    return (int8_t)(vc->pred >> 8);
+static int8_t interp_sample(int8_t prev_s8, int8_t cur_s8, uint8_t div, uint8_t s) {
+    if (s == 0u || div <= 1u) return prev_s8;
+    int16_t diff = (int16_t)cur_s8 - (int16_t)prev_s8;
+    if (div == 2u) return (int8_t)(prev_s8 + (diff >> 1));
+    if (div == 4u) return (int8_t)(prev_s8 + ((diff * (int16_t)s) >> 2));
+    int16_t step1 = (diff * 85) >> 8;
+    return (int8_t)(prev_s8 + ((s == 1u) ? step1 : (step1 << 1)));
 }
 
 static int8_t voice_sample(SfxVoice *vc) {
@@ -159,15 +285,40 @@ static int8_t voice_sample(SfxVoice *vc) {
         vc->prev_s8 = vc->cur_s8;
         vc->cur_s8  = voice_decode_next(vc);
     }
-    uint8_t s = vc->sub++;
-    if (s == 0u || vc->div <= 1u) return vc->prev_s8;
-    /* Overflow-safe integer linear interpolation between prev_s8 and cur_s8 */
-    int16_t diff = (int16_t)vc->cur_s8 - (int16_t)vc->prev_s8;
-    if (vc->div == 2u) return (int8_t)(vc->prev_s8 + (diff >> 1));
-    if (vc->div == 4u) return (int8_t)(vc->prev_s8 + ((diff * (int16_t)s) >> 2));
-    /* div == 3: |diff| <= 255 -> |diff * 85| <= 21675 (never overflows int16_t!) */
-    int16_t step1 = (diff * 85) >> 8;
-    return (int8_t)(vc->prev_s8 + ((s == 1u) ? step1 : (step1 << 1)));
+    return interp_sample(vc->prev_s8, vc->cur_s8, vc->div, vc->sub++);
+}
+
+static int8_t music_sample(void) {
+    if (!g_mus.active || !g_mus.enabled || (g_mus.avail == 0u && !g_mus.nibble_lo)) {
+        if (g_mus.cur_s8 > 2)       { g_mus.cur_s8 = (int8_t)(g_mus.cur_s8 - 2); return g_mus.cur_s8; }
+        else if (g_mus.cur_s8 < -2) { g_mus.cur_s8 = (int8_t)(g_mus.cur_s8 + 2); return g_mus.cur_s8; }
+        g_mus.cur_s8 = 0;
+        return 0;
+    }
+    if (g_mus.sub >= g_mus.div) {
+        g_mus.sub = 0u;
+        g_mus.prev_s8 = g_mus.cur_s8;
+        uint8_t code;
+        if (!g_mus.nibble_lo) {
+            if (g_mus.dec_rem == 0UL) {
+                /* Exact zero-crossing seamless loop wrap! */
+                g_mus.dec_rem = g_mus.total_bytes;
+                g_mus.pred    = 0;
+                g_mus.index   = 0;
+            }
+            g_mus.cur_byte = g_mus.cache[g_mus.rpos];
+            g_mus.rpos = (uint8_t)((g_mus.rpos + 1u) & MUS_CACHE_MASK);
+            g_mus.avail--;
+            g_mus.dec_rem--;
+            code = (uint8_t)(g_mus.cur_byte >> 4);
+            g_mus.nibble_lo = 1u;
+        } else {
+            code = (uint8_t)(g_mus.cur_byte & 0x0Fu);
+            g_mus.nibble_lo = 0u;
+        }
+        g_mus.cur_s8 = ima_decode_nibble(code, &g_mus.pred, &g_mus.index);
+    }
+    return interp_sample(g_mus.prev_s8, g_mus.cur_s8, g_mus.div, g_mus.sub++);
 }
 
 void doom_audio_pump(void) {
@@ -187,9 +338,11 @@ void doom_audio_pump(void) {
         filled = 32u;
     }
     uint16_t target = 700u; /* ~44.5 ms cushion (2.67 NTSC frames) */
-    uint8_t any_active = (g_voices[0].rem_samples | g_voices[1].rem_samples |
-                          (uint8_t)g_voices[0].cur_s8 | (uint8_t)g_voices[1].cur_s8) ? 1u : 0u;
-    if (!any_active) {
+    uint8_t sfx_on = (g_voices[0].rem_samples | g_voices[1].rem_samples |
+                      (uint8_t)g_voices[0].cur_s8 | (uint8_t)g_voices[1].cur_s8) ? 1u : 0u;
+    uint8_t mus_on = ((g_mus.active && g_mus.enabled && (g_mus.avail > 0u || g_mus.nibble_lo)) ||
+                      g_mus.cur_s8 != 0) ? 1u : 0u;
+    if (!sfx_on && !mus_on) {
         while (filled < target) {
             g_audio_ring[g_audio_wpos] = 128u;
             g_audio_wpos = (uint16_t)((g_audio_wpos + 1u) & AUDIO_RING_MASK);
@@ -197,8 +350,22 @@ void doom_audio_pump(void) {
         }
         return;
     }
+    if (!sfx_on) {
+        /* Fast music-only path (skip both idle SFX voices — big FPS win!) */
+        while (filled < target) {
+            int8_t mus = music_sample();
+            g_audio_ring[g_audio_wpos] = (uint8_t)(128 + (mus >> 1));
+            g_audio_wpos = (uint16_t)((g_audio_wpos + 1u) & AUDIO_RING_MASK);
+            filled++;
+        }
+        return;
+    }
     while (filled < target) {
-        int16_t mix = 128 + (int16_t)voice_sample(&g_voices[0]) + (int16_t)voice_sample(&g_voices[1]);
+        int16_t mus = mus_on ? ((int16_t)music_sample() >> 1) : 0;
+        /* Mix Freedoom music at -6 dB (>> 1) so shotguns, rockets & railgun punch clearly */
+        int16_t mix = 128 + (int16_t)voice_sample(&g_voices[0])
+                          + (int16_t)voice_sample(&g_voices[1])
+                          + mus;
         if (mix < 4) mix = 4;
         else if (mix > 251) mix = 251;
         g_audio_ring[g_audio_wpos] = (uint8_t)mix;

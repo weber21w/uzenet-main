@@ -34,6 +34,10 @@ typedef struct {
     uint32_t file_size;
     uint32_t pack_base_ofs; /* 0 for UZEDOOM.DAT, or 61952+28 for UZFILES1 in UZEDOOM.UZE */
     uint8_t  map_count;
+    uint8_t  music_count;
+    uint8_t  loaded_track;
+    uint32_t loaded_track_len;
+    uint8_t  loaded_track_div;
     /* Cached cluster cursor for O(1) sequential reads */
     uint32_t cur_clus;
     uint16_t cur_clus_idx;
@@ -368,6 +372,10 @@ static uint8_t sd_file_stream(uint32_t fpos, uint8_t *dst_ram, uint32_t spiram_d
 uint8_t sd_pack_init(void) {
     g_sd.ready = 0u;
     g_sd.map_count = 0u;
+    g_sd.music_count = 0u;
+    g_sd.loaded_track = 0xFFu;
+    g_sd.loaded_track_len = 0UL;
+    g_sd.loaded_track_div = 2u;
 
     spi_begin_sd_mode(1u);
     if (!sd_hw_init()) {
@@ -425,7 +433,16 @@ uint8_t sd_pack_init(void) {
         spi_restore_spiram_mode();
         return 0u;
     }
+    uint8_t mcnt = (uint8_t)(ph.flags & 0xFFu);
+    if (mcnt > UZ_MAX_TRACKS) mcnt = UZ_MAX_TRACKS;
+    if (mcnt > 0u) {
+        uint32_t mdir_ofs = base_ofs + sizeof(ph) + (uint32_t)ph.map_count * sizeof(UzPackEntry);
+        if (!sd_file_stream(mdir_ofs, 0, SPIRAM_MUS_DIR_BASE, (uint32_t)mcnt * sizeof(UzMusicEntry))) {
+            mcnt = 0u;
+        }
+    }
     g_sd.map_count = cnt;
+    g_sd.music_count = mcnt;
     g_sd.ready = 1u;
     spi_restore_spiram_mode();
     return cnt;
@@ -456,9 +473,43 @@ uint8_t sd_pack_load_map(uint8_t idx, UzMapHeader *out_hdr) {
     return 1u;
 }
 
+uint8_t sd_pack_music_count(void) {
+    return g_sd.ready ? g_sd.music_count : 0u;
+}
+
+uint8_t sd_pack_load_music(uint8_t track_idx, uint32_t *out_bytes, uint8_t *out_div) {
+    if (!g_sd.ready || g_sd.music_count == 0u) return 0u;
+    if (track_idx >= g_sd.music_count) track_idx = (uint8_t)(track_idx % g_sd.music_count);
+    if (g_sd.loaded_track == track_idx && g_sd.loaded_track_len > 0UL) {
+        if (out_bytes) *out_bytes = g_sd.loaded_track_len;
+        if (out_div)   *out_div   = g_sd.loaded_track_div;
+        return 1u;
+    }
+    UzMusicEntry me;
+    spiram_read_block(SPIRAM_MUS_DIR_BASE + (uint32_t)track_idx * sizeof(UzMusicEntry),
+                      (uint8_t *)&me, sizeof(me));
+    if (me.size == 0UL || me.size > SPIRAM_MUSIC_MAX) return 0u;
+
+    spi_begin_sd_mode(0u);
+    uint8_t ok = sd_file_stream(g_sd.pack_base_ofs + me.offset, 0, SPIRAM_MUSIC_BASE, me.size);
+    spi_restore_spiram_mode();
+    if (!ok) return 0u;
+
+    g_sd.loaded_track     = track_idx;
+    g_sd.loaded_track_len = me.size;
+    g_sd.loaded_track_div = (me.div >= 2u && me.div <= 4u) ? me.div : 2u;
+    if (out_bytes) *out_bytes = g_sd.loaded_track_len;
+    if (out_div)   *out_div   = g_sd.loaded_track_div;
+    return 1u;
+}
+
 #else
 uint8_t sd_pack_init(void) { return 0; }
 uint8_t sd_pack_map_count(void) { return 0; }
 uint8_t sd_pack_get_entry(uint8_t idx, UzPackEntry *out) { (void)idx; (void)out; return 0; }
 uint8_t sd_pack_load_map(uint8_t idx, UzMapHeader *out_hdr) { (void)idx; (void)out_hdr; return 0; }
+uint8_t sd_pack_music_count(void) { return 0; }
+uint8_t sd_pack_load_music(uint8_t track_idx, uint32_t *out_bytes, uint8_t *out_div) {
+    (void)track_idx; (void)out_bytes; (void)out_div; return 0;
+}
 #endif

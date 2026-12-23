@@ -390,6 +390,13 @@ def convert_to_blob(src_path: Path, code: str, title: str) -> tuple[bytes, dict]
 
     code_b  = code.encode("ascii")[:7].ljust(8, b"\x00")
     title_b = title.encode("ascii")[:15].ljust(16, b"\x00")
+    MAP_MUSIC = {
+        "E1M1": 1, "E1M2": 2, "E1M3": 3, "E1M4": 4,
+        "E1M5": 2, "E1M6": 3, "E1M7": 4, "E1M8": 5,
+        "MAP02": 6, "MAP07": 7, "MAP08": 6,
+        "DW501": 7, "DW502": 7, "GDM01": 5, "GDM03": 5,
+    }
+    mus_track = MAP_MUSIC.get(code, 1)
     hdr = struct.pack(
         "<8s16shhHHHHHHBBHBBBBBB2s14H",
         code_b, title_b,
@@ -398,7 +405,7 @@ def convert_to_blob(src_path: Path, code: str, title: str) -> tuple[bytes, dict]
         len(sectors4), 2,
         len(col_edges),
         len(doors), len(door_trigs), len(lifts), len(lift_trigs),
-        len(pickups), len(dm_starts), b"\x00\x00",
+        len(pickups), len(dm_starts), bytes([mus_track, 0]),
         *offs,
     )
     assert len(hdr) == HDR_SIZE, f"Header size {len(hdr)} != {HDR_SIZE}"
@@ -432,6 +439,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--maps-dir", type=Path, required=True)
     ap.add_argument("--out-dat", type=Path, required=True)
+    ap.add_argument("--music-dir", type=Path, default=None)
+    ap.add_argument("--music-div", type=int, default=2)
     ap.add_argument("--bundle-uze", type=Path, default=None)
     args = ap.parse_args()
 
@@ -446,7 +455,14 @@ def main() -> None:
         blobs.append(blob)
         metas.append(meta)
 
-    dir_size = 16 + len(blobs) * 32
+    music_blobs = []
+    if args.music_dir and args.music_dir.is_dir():
+        for mp in sorted(args.music_dir.glob("track_*.adpcm")):
+            mb = mp.read_bytes()
+            assert len(mb) <= 81920, f"Music track {mp.name} ({len(mb)} B) exceeds 80 KiB SPI RAM music window!"
+            music_blobs.append((mp.name, mb))
+
+    dir_size = 16 + len(blobs) * 32 + len(music_blobs) * 12
     cur_off = dir_size
     dir_bytes = bytearray()
     for blob, meta in zip(blobs, metas):
@@ -455,16 +471,23 @@ def main() -> None:
         dir_bytes += struct.pack("<8s16sII", code_b, title_b, cur_off, len(blob))
         cur_off += len(blob)
 
-    pack_hdr = struct.pack("<8sHHI", b"UZDMPAK1", len(blobs), 0, cur_off)
-    pack = pack_hdr + bytes(dir_bytes) + b"".join(blobs)
+    mus_dir_bytes = bytearray()
+    for mname, mb in music_blobs:
+        mus_dir_bytes += struct.pack("<IIBBBB", cur_off, len(mb), args.music_div, 0, 0, 0)
+        cur_off += len(mb)
+
+    pack_hdr = struct.pack("<8sHHI", b"UZDMPAK1", len(blobs), len(music_blobs), cur_off)
+    pack = pack_hdr + bytes(dir_bytes) + bytes(mus_dir_bytes) + b"".join(blobs) + b"".join(mb for _, mb in music_blobs)
     args.out_dat.parent.mkdir(parents=True, exist_ok=True)
     args.out_dat.write_bytes(pack)
 
-    print(f"Generated {args.out_dat}: {len(blobs)} maps, total = {len(pack)} B ({len(pack)/1024:.1f} KiB)")
+    print(f"Generated {args.out_dat}: {len(blobs)} maps + {len(music_blobs)} music tracks, total = {len(pack)} B ({len(pack)/1024:.1f} KiB)")
     for i, m in enumerate(metas):
         print(f"  [{i+1:02d}] {m['code']:5s} {m['title']:15s}: blob={m['blob']:5d} B, "
               f"coproc_scene={m['scene']:5d} B (total_arena={m['scene']+7168:5d} B), "
               f"sec={m['sectors']:3d} col={m['col']:3d} d={m['doors']:2d} l={m['lifts']} p={m['pickups']:2d}")
+    for i, (mname, mb) in enumerate(music_blobs):
+        print(f"  [MUS {i:02d}] {mname:22s}: {len(mb):6d} B (div={args.music_div})")
 
     if args.bundle_uze:
         bundle_uzfiles1(args.bundle_uze, args.out_dat)

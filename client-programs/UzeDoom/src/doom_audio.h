@@ -31,7 +31,15 @@ extern volatile uint16_t g_audio_rpos;
 
 void doom_audio_init(void);
 void doom_audio_trigger(uint8_t sfx_id);
-/* Call once per VBLANK (or game loop iteration) to top up g_audio_ring */
+/* Call once per VBLANK (or game loop iteration) to top up g_audio_ring (SRAM-only, safe anytime!) */
 void doom_audio_pump(void);
+
+/* Looping Freedoom 4-bit IMA ADPCM music played from SPI RAM (SPIRAM_MUSIC_BASE). */
+void    doom_audio_music_start(uint32_t byte_len, uint8_t div);
+void    doom_audio_music_stop(void);
+uint8_t doom_audio_music_toggle(void);
+uint8_t doom_audio_music_enabled(void);
+/* Call from main loop (outside video SPI scanout / delta streaming) to refill SRAM cache from SPI RAM. */
+void    doom_audio_music_refill(void);
 
 #endif /* UZEDOOM_AUDIO_H */

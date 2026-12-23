@@ -11,6 +11,7 @@
 #include <stdint.h>
 
 #define UZ_MAX_MAPS       24u
+#define UZ_MAX_TRACKS     16u
 #define UZ_MAX_DOORS      24u
 #define UZ_MAX_LIFTS       8u
 #define UZ_MAX_PICKUPS    80u
@@ -19,14 +20,19 @@
  *   0x00000..0x014FF : FB0 (5,376 B)
  *   0x02000..0x034FF : FB1 (5,376 B)
  *   0x03800..0x03AFF : UZEDOOM.DAT map directory cache (24 * 32 B = 768 B)
- *   0x04000..0x0BFFF : Active UzMapBlob (up to 32 KiB) */
-#define SPIRAM_DIR_BASE   0x03800UL
-#define SPIRAM_MAP_BASE   0x04000UL
+ *   0x03B00..0x03BFF : UZEDOOM.DAT music directory cache (16 * 12 B = 192 B)
+ *   0x04000..0x0BFFF : Active UzMapBlob (up to 32 KiB)
+ *   0x0C000..0x1FFFF : Active Freedoom IMA ADPCM music loop (up to 80 KiB!) */
+#define SPIRAM_DIR_BASE     0x03800UL
+#define SPIRAM_MUS_DIR_BASE 0x03B00UL
+#define SPIRAM_MAP_BASE     0x04000UL
+#define SPIRAM_MUSIC_BASE   0x0C000UL
+#define SPIRAM_MUSIC_MAX    81920UL
 
 typedef struct __attribute__((packed)) {
     char     magic[8];     /* "UZDMPAK1" */
     uint16_t map_count;
-    uint16_t flags;
+    uint16_t flags;        /* low byte = music track count */
     uint32_t total_bytes;
 } UzPackHeader;
 
@@ -36,6 +42,13 @@ typedef struct __attribute__((packed)) {
     uint32_t offset;       /* byte offset inside UZEDOOM.DAT */
     uint32_t size;         /* byte size of UzMapBlob */
 } UzPackEntry;
+
+typedef struct __attribute__((packed)) {
+    uint32_t offset;       /* byte offset inside UZEDOOM.DAT */
+    uint32_t size;         /* byte size of IMA ADPCM music loop (<= 81,920 B) */
+    uint8_t  div;          /* PWM divider: 2 = 7,867 Hz, 3 = 5,244 Hz */
+    uint8_t  reserved[3];
+} UzMusicEntry;
 
 typedef struct __attribute__((packed)) {
     char     code[8];
@@ -57,7 +70,8 @@ typedef struct __attribute__((packed)) {
     uint8_t  lift_trig_count;
     uint8_t  pickup_count;
     uint8_t  dm_start_count;
-    uint8_t  reserved[2];
+    uint8_t  music_track;
+    uint8_t  reserved;
     uint16_t off_verts;
     uint16_t off_nodes;
     uint16_t off_leaf_ofs;
