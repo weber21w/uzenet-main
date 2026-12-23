@@ -17,6 +17,8 @@ static int                umx_fd = -1;
 static struct sockaddr_in umx_peer;
 static uint16_t           umx_peer_port;
 static int                umx_last_tx_err;
+static uint8_t            umx_dbg_rx_pkts;
+static uint8_t            umx_dbg_last_rc = 0x80u;
 
 /* Optional lazy Stream-1 RX byte ring (opt-in via COPROC_UMX_OP_S1_CFG). */
 #define UN_MUX_S1_RING_CAP      8192u
@@ -188,6 +190,9 @@ static void umx_fw_event(void *user, const umx_pkt_t *pkt) {
 
 static void un_mux_stop(void) {
     if (umx_fd >= 0) { close(umx_fd); umx_fd = -1; }
+#if defined(CONFIG_UN_RELAY) && !defined(UN_NET_HOST_TEST)
+    if (un_session_no_link) (void)un_power_end();
+#endif
     un_mux_s1_free();
     if (umx_evq) { free(umx_evq); umx_evq = NULL; }
     if (umx_ctx) {
@@ -197,11 +202,16 @@ static void un_mux_stop(void) {
     }
     umx_peer_port = 0;
     umx_last_tx_err = 0;
+    umx_dbg_rx_pkts = 0;
+    umx_dbg_last_rc = 0x80u;
 }
 
 static int un_mux_start_raw(uint32_t sid, const uint8_t key[32],
                             const struct sockaddr_in *sa, uint16_t port) {
     un_mux_stop();
+#if defined(CONFIG_UN_RELAY) && !defined(UN_NET_HOST_TEST)
+    if (un_session_no_link) (void)un_power_begin();
+#endif
     umx_ctx = (umx_ctx_t *)calloc(1, sizeof(*umx_ctx));
     if (!umx_ctx) return -1;
     if (un_mux_coproc_fenced()) {
@@ -233,10 +243,11 @@ static void un_mux_tick(void) {
     for (int i = 0; i < 8; i++) {
         struct sockaddr_in from;
         socklen_t flen = sizeof(from);
-        int n = recvfrom(umx_fd, umx_ctx->rx_wire, sizeof(umx_ctx->rx_wire), MSG_DONTWAIT,
+        int n = recvfrom(umx_fd, umx_ctx->rx_wire, sizeof(umx_ctx->rx_wire), 0,
                          (struct sockaddr *)&from, &flen);
         if (n <= 0) break;
-        (void)umx_rx(umx_ctx, umx_ctx->rx_wire, (uint16_t)n, now);
+        umx_dbg_rx_pkts++;
+        umx_dbg_last_rc = (uint8_t)umx_rx(umx_ctx, umx_ctx->rx_wire, (uint16_t)n, now);
     }
     (void)umx_tick(umx_ctx, now);
 }
@@ -293,6 +304,9 @@ static int un_mux_bridge_io(const coproc_cmd_umx_io_t *cmd,
                 *out_len = n;
                 umx_evq->head = (uint8_t)((umx_evq->head + 1u) % UN_MUX_EVQ_CAP);
                 umx_evq->count--;
+            } else {
+                out->stream_id = umx_dbg_rx_pkts;
+                out->ext = umx_dbg_last_rc;
             }
             break;
         case COPROC_UMX_OP_DRAIN: {

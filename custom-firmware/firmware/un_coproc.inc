@@ -240,8 +240,7 @@ static bool ucp_mux_byte(uint8_t byte) {
     if ((byte == COPROC_SYNC_MAGIC || byte == COPROC_SYNC_SHORT) &&
         un_session.rx.count == 0 && !(un_session.rx.flags & 2u)) {
         if (un_session_no_link) {
-            if (!ucp_ensure_ctx(4096u, COPROC_XPORT_UART, false) &&
-                !ucp_ensure_ctx(1024u, COPROC_XPORT_UART, false)) return false;
+            if (!ucp_ensure_ctx(1024u, COPROC_XPORT_UART, false)) return false;
         } else if (!ucp_ensure_ctx(UN_COPROC_ONLINE_ARENA_BYTES, COPROC_XPORT_UART, false) &&
             !(UN_COPROC_ONLINE_ARENA_BYTES > 8192u &&
               ucp_ensure_ctx(8192u, COPROC_XPORT_UART, false)) &&
