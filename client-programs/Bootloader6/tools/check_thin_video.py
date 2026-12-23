@@ -371,12 +371,23 @@ def verify_frame(symbols, ops, rom, icon_y, hl_line, cur_y=200, cur_col=0):
 
 
 def verify_vsync(symbols, ops, rom):
-    ram = {0x3E: 0x02, (symbols['ui_ctrl'] & 0xFFFF) + 4: 0}
+    audio_base = symbols['audio_buf'] & 0xFFFF
+    ui_ctrl = symbols['ui_ctrl'] & 0xFFFF
+    ram = {
+        0x3E: 0x02,           # GPIOR0: HSYNC enabled, bit 4 = 0 (even audio byte first)
+        0x48: 0x00,           # OCR0B: rd_pair = 0
+        ui_ctrl + 4: 0,
+        ui_ctrl + 6: 0x05,    # wr_pair = 5 -> 10 PCM samples queued for the 10 VSYNC lines
+    }
+    exp_pcm = [0x10 + i * 7 for i in range(10)]
+    for i, b in enumerate(exp_pcm):
+        ram[audio_base + i] = b
     regs = [0] * 32
     stack = [0x00, 0x00]  # pushed r0/r1/ZH/ZL before sync_ret -> stop at sync_ret
     flags = {'Z': False, 'C': False}
     cycles = [145]  # sync_vsync_transfer entry is 145 cycles after previous HSYNC cbi
     edges = []  # (cycle, 'L' or 'H')
+    pcm_writes = []  # (cycle, val)
 
     def on_cbi(io_addr, bit):
         if io_addr == 0x05 and bit == 0:
@@ -390,7 +401,11 @@ def verify_vsync(symbols, ops, rom):
     for _ in range(50000):
         if pc == symbols['sync_ret']:
             break
+        prev_ocr2a = ram.get(0xB3, None)
+        size, op, argument = ops[pc]
         pc, cost = sim_step(pc, regs, ram, rom, ops, stack, flags, {'cbi': on_cbi, 'sbi': on_sbi})
+        if op == 'sts' and int(argument.split(',')[0], 0) == 0xB3:
+            pcm_writes.append((cycles[0], ram[0xB3]))
         cycles[0] += cost
     else:
         raise AssertionError('sync_vsync_transfer did not reach sync_ret')
@@ -407,6 +422,17 @@ def verify_vsync(symbols, ops, rom):
         if i > 0:
             period = fall_c - edges[(i - 1) * 2][0]
             assert period == 910, f'VSYNC half-line {i}: period={period}, expected 910'
+
+    # Continuous 15.734 kHz audio through VSYNC: exact 10 PCM samples (9 VSYNC + 1 final HSYNC)
+    assert [v for _, v in pcm_writes] == exp_pcm, (
+        f'VSYNC audio samples mismatch: got {[v for _, v in pcm_writes]}, expected {exp_pcm}'
+    )
+    for i in range(1, 9):
+        dt = pcm_writes[i][0] - pcm_writes[i - 1][0]
+        assert dt == 1820, f'VSYNC audio step {i} spacing={dt}, expected exact 1820 cy'
+    dt_last = pcm_writes[9][0] - pcm_writes[8][0]
+    assert abs(dt_last - 1820) <= 4, f'VSYNC final audio step spacing={dt_last}, expected ~1820 cy'
+    assert ram[0x48] == 0x05, f'OCR0B rd_pair after 10 VSYNC samples expected 5, got {ram[0x48]}'
 
 
 def verify_progress_bar(symbols, ops, rom):

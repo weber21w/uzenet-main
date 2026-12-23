@@ -56,8 +56,8 @@ extern "C" {
 #define BL6_CUR_H              10u
 #define BL6_CUR_HIDDEN         200u    /* Safe hidden Y (>= 192, never wraps into < 16) */
 #define BL6_ADDR_AUDIO_BUF     0x0C00u
-#define BL6_AUDIO_BUF_SIZE     512u    /* 256 pairs x 2 B = ~2 frames @ 15.18 kHz 8-bit PCM */
-#define BL6_AUDIO_SAMPLE_RATE  15180u  /* 253 HSYNC scanlines/frame x 60 Hz */
+#define BL6_AUDIO_BUF_SIZE     512u    /* 256 pairs x 2 B = ~1.95 frames @ 15.734 kHz 8-bit PCM */
+#define BL6_AUDIO_SAMPLE_RATE  15734u  /* All 262 NTSC scanlines/frame (including VSYNC) */
 #define BL6_RAM_WRITE_LO       0x0100u
 #define BL6_RAM_WRITE_HI       0x0E00u /* Exclusive upper bound (protects res_sd_sector @ 0x0E00) */
 

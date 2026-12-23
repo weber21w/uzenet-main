@@ -1923,13 +1923,13 @@ static void flush_audio_stream(UnBoot6Host *h)
         return; /* Zero UART overhead when silent */
     }
     uint8_t buffered = (uint8_t)(h->audio_wr_pair - h->audio_rd_pair);
-    const uint8_t target_pairs = 160u; /* ~1.26 frames cushion inside 255-pair ring */
+    const uint8_t target_pairs = 176u; /* ~1.34 frames cushion inside 255-pair ring @ 262/frame */
     if (buffered >= target_pairs) {
         return;
     }
     uint8_t need_pairs = (uint8_t)(target_pairs - buffered);
-    if (need_pairs > 132u) {
-        need_pairs = 132u; /* <= 264 B/frame (~1.47 ms @ 1.79 Mbps) */
+    if (need_pairs > 140u) {
+        need_pairs = 140u; /* <= 280 B/frame (~1.56 ms @ 1.79 Mbps) */
     }
 
     uint8_t *pcm = h->sec_u.tx_scratch;
