@@ -1,23 +1,48 @@
 /*
- * doom_hud.c - Razor-sharp 4x8 CCC font + classic Doom 256-color steel HUD & portrait.
- *
- * Every 4x8 character occupies exactly 1x2 4x4 CCC blocks (0 color bleed!).
- * Draws into a single 192-byte CCC block row in SRAM and writes to both FB0 & FB1.
+ * doom_hud.c - Pixel-exact 4x8 4bpp font + classic Doom 16-color steel HUD & portrait
+ *              + hardware 16-color RGB332 palette tinting (zero-cost damage/pickup flash!).
  */
 #include "doom_hud.h"
 #include "doom_map_types.h"
+#include "doom_assets_data.h"
 #include "coproc_link.h"
 #include "spiram.h"
 
 #ifdef __AVR__
 #include <avr/pgmspace.h>
+extern uint8_t g_pal_hi[256];
+extern uint8_t g_pal_lo[256];
 #else
 #define PROGMEM
 #define pgm_read_byte(p) (*(const uint8_t *)(p))
+static uint8_t g_pal_hi[256];
+static uint8_t g_pal_lo[256];
 #endif
 
-/* Compact 4x8 uppercase/digit/symbol font (ASCII 32..95, 64 glyphs x 8 bytes = 512 B PROGMEM).
- * Each byte has 4 pixels in high nibble [7:4] (MSB = left pixel). */
+/* 16-color master palette indices (matching tools/gen_uzedoom_assets.py BASE_PAL):
+ *  0=black, 1=dark charcoal, 2=mid steel, 3=bright steel, 4=tan, 5=rust/hair,
+ *  6=olive, 7=bright green, 8=cobalt blue, 9=cyan, 10=crimson red, 11=orange,
+ * 12=gold, 13=skin/sand, 14=deep navy (dark crimson on title!), 15=white */
+#define C_BLACK    0u
+#define C_DK_STL   1u
+#define C_MID_STL  2u
+#define C_HI_STL   3u
+#define C_TAN      4u
+#define C_HAIR     5u
+#define C_OLIVE    6u
+#define C_GREEN    7u
+#define C_BLUE     8u
+#define C_CYAN     9u
+#define C_RED     10u
+#define C_ORANGE  11u
+#define C_GOLD    12u
+#define C_SKIN    13u
+#define C_BANNER  14u  /* Deep crimson RGB332(4,0,0) in title palette mode 3! */
+#define C_WHITE   15u
+
+#define COLS_X    40u  /* 160 px / 4 px per glyph = 40 crisp columns */
+
+/* Compact 4x8 uppercase/digit/symbol font (ASCII 32..95, 64 glyphs x 8 bytes = 512 B PROGMEM). */
 static const uint8_t FONT4X8[64][8] PROGMEM = {
     {0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00}, /* ' ' */
     {0x40,0x40,0x40,0x40,0x40,0x00,0x40,0x00}, /* '!' */
@@ -85,73 +110,114 @@ static const uint8_t FONT4X8[64][8] PROGMEM = {
     {0x00,0x00,0x00,0x00,0x00,0x00,0xF0,0x00}, /* '_' */
 };
 
-/* Reuse g_shared_scratch (592 B) for 2 CCC block rows (384 B) -> saves 384 B SRAM! */
-#define g_hud_row0 (&g_shared_scratch[0])
-#define g_hud_row1 (&g_shared_scratch[ROW_BYTES])
 static uint8_t g_hud_single_fb = 0u;
+static uint8_t g_cur_pal_mode  = 0xFFu;
 
 void doom_hud_set_single_fb(uint8_t single) {
     g_hud_single_fb = single ? 1u : 0u;
 }
 
-static void row_clear(uint8_t *row, uint8_t bg) {
-    for (uint8_t bx = 0; bx < BLOCKS_X; bx++) {
-        row[2u * bx]       = bg;
-        row[2u * bx + 1u]  = bg;
-        row[96u + bx]      = 0x00u;
-        row[144u + bx]     = 0x00u;
+void doom_hud_set_palette(uint8_t mode) {
+    if (mode == g_cur_pal_mode) return;
+    g_cur_pal_mode = mode;
+
+    uint8_t p16[16];
+    for (uint8_t i = 0u; i < 16u; i++) {
+        uint8_t c = pgm_read_byte(&uz_master_pal[i]);
+        if (mode == 3u && i == C_BANNER) {
+            c = RGB332(4, 0, 0); /* Deep Doom crimson banner on title screen */
+        } else if (mode == 1u && i > 0u) {
+            /* Pain flash: boost red, dim green/blue */
+            uint8_t r = (uint8_t)(c & 7u);
+            uint8_t g = (uint8_t)((c >> 3) & 7u);
+            uint8_t b = (uint8_t)((c >> 6) & 3u);
+            r = (r + 3u > 7u) ? 7u : (uint8_t)(r + 3u);
+            g = (g > 1u) ? (uint8_t)(g - 1u) : 0u;
+            b = (b > 0u) ? (uint8_t)(b - 1u) : 0u;
+            c = RGB332(r, g, b);
+        } else if (mode == 2u && i > 0u) {
+            /* Pickup flash: warm golden lift */
+            uint8_t r = (uint8_t)(c & 7u);
+            uint8_t g = (uint8_t)((c >> 3) & 7u);
+            uint8_t b = (uint8_t)((c >> 6) & 3u);
+            r = (r + 2u > 7u) ? 7u : (uint8_t)(r + 2u);
+            g = (g + 2u > 7u) ? 7u : (uint8_t)(g + 2u);
+            c = RGB332(r, g, b);
+        }
+        p16[i] = c;
+    }
+
+    for (uint16_t v = 0u; v < 256u; v++) {
+        g_pal_hi[v] = p16[v >> 4];
+        g_pal_lo[v] = p16[v & 0x0Fu];
     }
 }
 
-static void row_set_block(uint8_t *row, uint8_t bx, uint8_t fg, uint8_t bg, uint8_t phi, uint8_t plo) {
-    if (bx >= BLOCKS_X) return;
-    row[2u * bx]       = fg;
-    row[2u * bx + 1u]  = bg;
-    row[96u + bx]      = phi;
-    row[144u + bx]     = plo;
+/* Strip buffer inside g_shared_scratch: 4 scanlines x 80 B = 320 B (<= 592 B!) */
+#define STRIP_LINES 4u
+#define g_strip     g_shared_scratch
+
+static void strip_clear(uint8_t lines, uint8_t bg) {
+    uint8_t pair = (uint8_t)(((bg & 0x0Fu) << 4) | (bg & 0x0Fu));
+    uint16_t n = (uint16_t)lines * FB_STRIDE;
+    for (uint16_t i = 0u; i < n; i++) g_strip[i] = pair;
 }
 
-static void commit_row_both_fbs(uint8_t by, const uint8_t *row) {
-    uint32_t ofs = (uint32_t)by * ROW_BYTES;
-    spiram_write_block(SPIRAM_FB0_BASE + ofs, row, ROW_BYTES);
+static inline void strip_pset(uint8_t x, uint8_t y, uint8_t col) {
+    if (x >= VIDEO_W || y >= STRIP_LINES) return;
+    uint16_t idx = (uint16_t)y * FB_STRIDE + (x >> 1);
+    uint8_t v = (uint8_t)(col & 0x0Fu);
+    if (x & 1u) g_strip[idx] = (uint8_t)((g_strip[idx] & 0xF0u) | v);
+    else        g_strip[idx] = (uint8_t)((g_strip[idx] & 0x0Fu) | (uint8_t)(v << 4));
+}
+
+static void strip_hline(uint8_t x0, uint8_t x1, uint8_t y, uint8_t col) {
+    for (uint8_t x = x0; x < x1; x++) strip_pset(x, y, col);
+}
+
+static void strip_commit(uint8_t y_dst, uint8_t lines) {
+    uint32_t ofs = (uint32_t)y_dst * FB_STRIDE;
+    uint16_t len = (uint16_t)lines * FB_STRIDE;
+    spiram_write_block(SPIRAM_FB0_BASE + ofs, g_strip, len);
     if (!g_hud_single_fb) {
-        spiram_write_block(SPIRAM_FB1_BASE + ofs, row, ROW_BYTES);
+        spiram_write_block(SPIRAM_FB1_BASE + ofs, g_strip, len);
     }
 }
 
-static void draw_char_pair(uint8_t bx, char ch, uint8_t fg, uint8_t bg) {
-    if (bx >= BLOCKS_X) return;
+/* Draw 4 rows (half=0: glyph rows 0..3; half=1: glyph rows 4..7) of a 4x8 char into g_strip */
+static void strip_char_half(uint8_t col, char ch, uint8_t fg, uint8_t bg, uint8_t half) {
+    if (col >= COLS_X) return;
     if (ch >= 'a' && ch <= 'z') ch = (char)(ch - 'a' + 'A');
     if (ch < 32 || ch > 95) ch = ' ';
     uint8_t idx = (uint8_t)(ch - 32);
-    uint8_t r0 = pgm_read_byte(&FONT4X8[idx][0]);
-    uint8_t r1 = pgm_read_byte(&FONT4X8[idx][1]);
-    uint8_t r2 = pgm_read_byte(&FONT4X8[idx][2]);
-    uint8_t r3 = pgm_read_byte(&FONT4X8[idx][3]);
-    uint8_t r4 = pgm_read_byte(&FONT4X8[idx][4]);
-    uint8_t r5 = pgm_read_byte(&FONT4X8[idx][5]);
-    uint8_t r6 = pgm_read_byte(&FONT4X8[idx][6]);
-    uint8_t r7 = pgm_read_byte(&FONT4X8[idx][7]);
-    row_set_block(g_hud_row0, bx, fg, bg, (uint8_t)(r0 | (r1 >> 4)), (uint8_t)(r2 | (r3 >> 4)));
-    row_set_block(g_hud_row1, bx, fg, bg, (uint8_t)(r4 | (r5 >> 4)), (uint8_t)(r6 | (r7 >> 4)));
-}
-
-static void draw_str_pair(uint8_t bx, const char *s, uint8_t fg, uint8_t bg) {
-    while (*s && bx < BLOCKS_X) {
-        draw_char_pair(bx++, *s++, fg, bg);
+    uint8_t x0 = (uint8_t)(col * 2u); /* byte index (2 bytes = 4 px!) */
+    uint8_t r0 = half ? 4u : 0u;
+    for (uint8_t gy = 0u; gy < 4u; gy++) {
+        uint8_t bits = pgm_read_byte(&FONT4X8[idx][r0 + gy]);
+        uint8_t p0 = (bits & 0x80u) ? fg : bg;
+        uint8_t p1 = (bits & 0x40u) ? fg : bg;
+        uint8_t p2 = (bits & 0x20u) ? fg : bg;
+        uint8_t p3 = (bits & 0x10u) ? fg : bg;
+        uint16_t off = (uint16_t)gy * FB_STRIDE + x0;
+        g_strip[off]      = (uint8_t)((p0 << 4) | p1);
+        g_strip[off + 1u] = (uint8_t)((p2 << 4) | p3);
     }
 }
 
-static void draw_pstr_pair(uint8_t bx, const char *ps, uint8_t fg, uint8_t bg) {
+static void strip_str_half(uint8_t col, const char *s, uint8_t fg, uint8_t bg, uint8_t half) {
+    while (*s && col < COLS_X) strip_char_half(col++, *s++, fg, bg, half);
+}
+
+static void strip_pstr_half(uint8_t col, const char *ps, uint8_t fg, uint8_t bg, uint8_t half) {
     char c;
-    while ((c = (char)pgm_read_byte(ps++)) != '\0' && bx < BLOCKS_X) {
-        draw_char_pair(bx++, c, fg, bg);
+    while ((c = (char)pgm_read_byte(ps++)) != '\0' && col < COLS_X) {
+        strip_char_half(col++, c, fg, bg, half);
     }
 }
 
-static void draw_u16_pair(uint8_t bx, uint16_t val, uint8_t width, uint8_t fg, uint8_t bg) {
+static void strip_u16_half(uint8_t col, uint16_t val, uint8_t width, uint8_t fg, uint8_t bg, uint8_t half) {
     char buf[6];
-    uint8_t n = 0;
+    uint8_t n = 0u;
     if (val == 0u) {
         buf[n++] = '0';
     } else {
@@ -161,134 +227,85 @@ static void draw_u16_pair(uint8_t bx, uint16_t val, uint8_t width, uint8_t fg, u
         }
     }
     while (n < width) buf[n++] = ' ';
-    for (uint8_t i = 0; i < n; i++) {
-        draw_char_pair((uint8_t)(bx + i), buf[n - 1u - i], fg, bg);
+    for (uint8_t i = 0u; i < n; i++) {
+        strip_char_half((uint8_t)(col + i), buf[n - 1u - i], fg, bg, half);
     }
 }
-
-/* Colors in Uzebox RGB332 (BBGGGRRR) */
-#define COL_BLACK     RGB332(0, 0, 0)
-#define COL_DARK_STL  RGB332(1, 1, 0)
-#define COL_MID_STL   RGB332(2, 2, 1)
-#define COL_HI_STL    RGB332(5, 5, 2)
-#define COL_BORDER    RGB332(3, 3, 1)
-#define COL_RED       RGB332(7, 1, 0)
-#define COL_DK_RED    RGB332(4, 0, 0)
-#define COL_ORANGE    RGB332(7, 4, 0)
-#define COL_GOLD      RGB332(7, 6, 0)
-#define COL_GREEN     RGB332(1, 7, 0)
-#define COL_CYAN      RGB332(1, 7, 3)
-#define COL_WHITE     RGB332(7, 7, 3)
-#define COL_SKIN      RGB332(6, 4, 1)
-#define COL_HAIR      RGB332(3, 1, 0)
 
 void doom_hud_draw_top_bar(const DoomHudState *hud) {
-    /* Compact 2-row (8 px) top bar: MAP_CODE | TOAST / TITLE | MODE | FPS */
-    row_clear(g_hud_row0, COL_DARK_STL);
-    row_clear(g_hud_row1, COL_DARK_STL);
-    draw_str_pair(1u, hud->map_code[0] ? hud->map_code : "DOOM", COL_GOLD, COL_DARK_STL);
-    if (hud->toast[0]) {
-        draw_str_pair(7u, hud->toast, COL_WHITE, COL_DARK_STL);
-    } else if (hud->map_title[0]) {
-        draw_str_pair(7u, hud->map_title, COL_CYAN, COL_DARK_STL);
-    } else {
-        draw_pstr_pair(7u, PSTR("UZEDOOM COPROC 256C"), COL_CYAN, COL_DARK_STL);
-    }
     const char *mstr = (hud->render_mode == 0u) ? PSTR("TEX")
                      : (hud->render_mode == 1u) ? PSTR("CEL") : PSTR("SLD");
-    draw_pstr_pair(35u, mstr, COL_GREEN, COL_DARK_STL);
-    draw_pstr_pair(40u, PSTR("FPS"), COL_HI_STL, COL_DARK_STL);
-    draw_u16_pair(44u, hud->fps, 2u, COL_GOLD, COL_DARK_STL);
-
-    commit_row_both_fbs(0u, g_hud_row0);
-    commit_row_both_fbs(1u, g_hud_row1);
+    for (uint8_t half = 0u; half < 2u; half++) {
+        strip_clear(4u, C_DK_STL);
+        strip_str_half(2u, hud->map_code[0] ? hud->map_code : "DOOM", C_GOLD, C_DK_STL, half);
+        if (hud->toast[0]) {
+            strip_str_half(7u, hud->toast, C_WHITE, C_DK_STL, half);
+        } else if (hud->map_title[0]) {
+            strip_str_half(7u, hud->map_title, C_CYAN, C_DK_STL, half);
+        } else {
+            strip_pstr_half(7u, PSTR("UZEDOOM 16C PORTAL 3D"), C_CYAN, C_DK_STL, half);
+        }
+        strip_pstr_half(28u, mstr, C_GREEN, C_DK_STL, half);
+        strip_pstr_half(32u, PSTR("FPS"), C_HI_STL, C_DK_STL, half);
+        strip_u16_half(36u, hud->fps, 2u, C_GOLD, C_DK_STL, half);
+        strip_commit((uint8_t)(half * 4u), 4u);
+    }
 }
 
-/* Draw compact 16x20 (4x5 CCC blocks) Doomguy face portrait across rows 23..27 at cols 22..25 */
-static void draw_doomguy_face_slice(uint8_t dst_idx, uint8_t slice, uint8_t face_state, uint8_t health) {
-    uint8_t *row = dst_idx ? g_hud_row1 : g_hud_row0;
-    uint8_t skin = (health < 35u) ? RGB332(5, 3, 1) : COL_SKIN;
-    uint8_t blood = (health < 45u) ? COL_RED : skin;
-    uint8_t bg = COL_BLACK;
-    switch (slice) {
-        case 0: /* Hair top */
-            row_set_block(row, 22u, COL_HAIR, bg, 0x07u, 0xFFu);
-            row_set_block(row, 23u, COL_HAIR, bg, 0xFFu, 0xFFu);
-            row_set_block(row, 24u, COL_HAIR, bg, 0xFFu, 0xFFu);
-            row_set_block(row, 25u, COL_HAIR, bg, 0x0Eu, 0xFFu);
-            break;
-        case 1: /* Forehead & brows */
-            row_set_block(row, 22u, skin, COL_HAIR, 0x37u, 0x7Fu);
-            row_set_block(row, 23u, skin, blood,    0xFFu, 0xDFu);
-            row_set_block(row, 24u, skin, blood,    0xFFu, 0xFBu);
-            row_set_block(row, 25u, skin, COL_HAIR, 0xCEu, 0xFEu);
-            break;
-        case 2: { /* Eyes (animated left/right/center/hurt/dead) */
-            uint8_t l_pat = (face_state == 1u) ? 0x62u : (face_state == 2u) ? 0x64u : 0x66u;
-            uint8_t r_pat = (face_state == 1u) ? 0x62u : (face_state == 2u) ? 0x64u : 0x66u;
-            uint8_t eye_c = (face_state == 5u) ? COL_RED : COL_BLACK;
-            if (face_state == 4u) { l_pat = 0x0Fu; r_pat = 0x0Fu; eye_c = COL_RED; }
-            row_set_block(row, 22u, skin, bg, 0x77u, 0x77u);
-            row_set_block(row, 23u, eye_c, skin, 0xF0u, l_pat);
-            row_set_block(row, 24u, eye_c, skin, 0xF0u, r_pat);
-            row_set_block(row, 25u, skin, bg, 0xEEu, 0xEEu);
-            break;
-        }
-        case 3: /* Nose & cheeks */
-            row_set_block(row, 22u, skin, bg, 0x77u, 0x33u);
-            row_set_block(row, 23u, skin, COL_HAIR, 0xFFu, 0xFEu);
-            row_set_block(row, 24u, skin, COL_HAIR, 0xFFu, 0x7Fu);
-            row_set_block(row, 25u, skin, bg, 0xEEu, 0xCCu);
-            break;
-        default: { /* Jaw & mouth */
-            uint8_t m_col = (face_state == 3u) ? COL_WHITE : (face_state == 4u ? COL_RED : COL_HAIR);
-            uint8_t m_pat = (face_state == 3u) ? 0xFFu : (face_state == 4u ? 0x77u : 0x0Fu);
-            row_set_block(row, 22u, skin, bg, 0x31u, 0x00u);
-            row_set_block(row, 23u, m_col, skin, m_pat, 0x00u);
-            row_set_block(row, 24u, m_col, skin, m_pat, 0x00u);
-            row_set_block(row, 25u, skin, bg, 0xC8u, 0x00u);
-            break;
+/* Pixel-exact 16x20 Doomguy portrait at x = 80..95, y = 110..129 (inside HUD y = 108..131) */
+static void draw_face_in_strip(uint8_t strip_y0, uint8_t face_state, uint8_t health) {
+    uint8_t skin  = (health < 35u) ? C_TAN : C_SKIN;
+    uint8_t blood = (health < 45u) ? C_RED : skin;
+    for (uint8_t sy = 0u; sy < 4u; sy++) {
+        uint8_t fy = (uint8_t)(strip_y0 + sy); /* 0..23 inside HUD */
+        if (fy < 2u || fy > 21u) continue;
+        /* Recessed dark frame x = 79..96 */
+        strip_hline(79u, 97u, sy, C_BLACK);
+        uint8_t r = (uint8_t)(fy - 2u); /* 0..19 inside portrait */
+        if (r == 0u) {
+            strip_hline(83u, 93u, sy, C_HAIR);
+        } else if (r <= 3u) {
+            strip_hline(81u, 95u, sy, C_HAIR);
+            if (r == 3u) { strip_pset(86u, sy, skin); strip_pset(89u, sy, skin); }
+        } else if (r <= 6u) {
+            strip_hline(81u, 95u, sy, skin);
+            strip_pset(81u, sy, C_HAIR); strip_pset(94u, sy, C_HAIR);
+            if (r == 5u && health < 45u) { strip_pset(84u, sy, blood); strip_pset(91u, sy, blood); }
+            if (r == 6u) { strip_hline(83u, 87u, sy, C_HAIR); strip_hline(89u, 93u, sy, C_HAIR); }
+        } else if (r <= 9u) {
+            /* Eyes */
+            strip_hline(81u, 95u, sy, skin);
+            if (r == 7u || r == 8u) {
+                uint8_t eye_c = (face_state == 5u || face_state == 4u) ? C_RED : C_BLACK;
+                uint8_t eye_bg = (face_state == 4u) ? C_RED : C_WHITE;
+                strip_hline(83u, 86u, sy, eye_bg);
+                strip_hline(90u, 93u, sy, eye_bg);
+                uint8_t lx = (face_state == 1u) ? 83u : (face_state == 2u) ? 85u : 84u;
+                uint8_t rx = (face_state == 1u) ? 90u : (face_state == 2u) ? 92u : 91u;
+                strip_pset(lx, sy, eye_c);
+                strip_pset(rx, sy, eye_c);
+            }
+        } else if (r <= 13u) {
+            /* Cheeks & nose */
+            strip_hline(81u, 95u, sy, skin);
+            if (r == 11u || r == 12u) { strip_pset(87u, sy, C_TAN); strip_pset(88u, sy, C_TAN); }
+            if (r == 13u) { strip_pset(81u, sy, C_BLACK); strip_pset(94u, sy, C_BLACK); }
+        } else if (r <= 17u) {
+            /* Mouth & jaw */
+            uint8_t inset = (r >= 16u) ? 2u : 1u;
+            strip_hline((uint8_t)(81u + inset), (uint8_t)(95u - inset), sy, skin);
+            if (r == 15u || r == 16u) {
+                uint8_t mc = (face_state == 3u) ? C_WHITE : (face_state == 4u ? C_RED : C_HAIR);
+                strip_hline(85u, 91u, sy, mc);
+            }
+        } else {
+            /* Chin */
+            strip_hline(84u, 92u, sy, (r == 18u) ? skin : C_TAN);
         }
     }
 }
 
 void doom_hud_draw_status_bar(const DoomHudState *hud) {
-    /* Row 23 (4 px): Metallic top bevel + top of Doomguy hair */
-    row_clear(g_hud_row0, COL_MID_STL);
-    for (uint8_t bx = 0; bx < BLOCKS_X; bx++) {
-        row_set_block(g_hud_row0, bx, COL_HI_STL, COL_MID_STL, 0xF0u, 0x00u);
-    }
-    draw_doomguy_face_slice(0u, 0u, hud->face_state, hud->health);
-    commit_row_both_fbs(23u, g_hud_row0);
-
-    /* Rows 24..25 (8 px): Big numeric readouts + ARMS 1..8 + Doomguy brows/eyes */
-    row_clear(g_hud_row0, COL_MID_STL);
-    row_clear(g_hud_row1, COL_MID_STL);
-    if (hud->weapon == 0u) {
-        draw_pstr_pair(2u, PSTR("---"), COL_GOLD, COL_MID_STL);
-    } else {
-        draw_u16_pair(2u, hud->ammo, 3u, COL_RED, COL_MID_STL);
-    }
-    draw_u16_pair(8u, hud->health, 3u, (hud->health < 30u) ? COL_ORANGE : COL_RED, COL_MID_STL);
-    draw_char_pair(11u, '%', COL_RED, COL_MID_STL);
-    for (uint8_t w = 0; w < 8u; w++) {
-        uint8_t owned = (hud->weapon_mask & (1u << w)) ? 1u : 0u;
-        uint8_t col = (w == hud->weapon) ? COL_CYAN : (owned ? COL_GOLD : COL_DARK_STL);
-        draw_char_pair((uint8_t)(13u + w), (char)('1' + w), col, COL_MID_STL);
-    }
-    draw_u16_pair(29u, hud->armor, 3u, COL_RED, COL_MID_STL);
-    draw_char_pair(32u, '%', COL_RED, COL_MID_STL);
-    draw_u16_pair(38u, hud->frags, 3u, COL_GOLD, COL_MID_STL);
-    draw_doomguy_face_slice(0u, 1u, hud->face_state, hud->health);
-    draw_doomguy_face_slice(1u, 2u, hud->face_state, hud->health);
-    commit_row_both_fbs(24u, g_hud_row0);
-    commit_row_both_fbs(25u, g_hud_row1);
-
-    /* Rows 26..27 (8 px): Compact labels + active weapon name + Doomguy cheeks/jaw */
-    row_clear(g_hud_row0, COL_MID_STL);
-    row_clear(g_hud_row1, COL_MID_STL);
-    draw_pstr_pair(2u, PSTR("AMMO"), COL_HI_STL, COL_MID_STL);
-    draw_pstr_pair(8u, PSTR("HLTH"), COL_HI_STL, COL_MID_STL);
     static const char W0[] PROGMEM = "KNIFE";
     static const char W1[] PROGMEM = "PISTOL";
     static const char W2[] PROGMEM = "SHOTGUN";
@@ -301,95 +318,139 @@ void doom_hud_draw_status_bar(const DoomHudState *hud) {
                       : (hud->weapon == 2u) ? W2 : (hud->weapon == 3u) ? W3
                       : (hud->weapon == 4u) ? W4 : (hud->weapon == 5u) ? W5
                       : (hud->weapon == 6u) ? W6 : W7;
-    draw_pstr_pair(14u, wname, COL_GOLD, COL_MID_STL);
-    draw_pstr_pair(29u, PSTR("ARMR"), COL_HI_STL, COL_MID_STL);
-    draw_pstr_pair(38u, PSTR("FRGS"), COL_HI_STL, COL_MID_STL);
-    draw_doomguy_face_slice(0u, 3u, hud->face_state, hud->health);
-    draw_doomguy_face_slice(1u, 4u, hud->face_state, hud->health);
-    commit_row_both_fbs(26u, g_hud_row0);
-    commit_row_both_fbs(27u, g_hud_row1);
+
+    /* 6 strips x 4 lines = 24 lines (y = 108..131) */
+    /* Strip 0 (HUD y = 0..3): Metallic top bevel + top of portrait */
+    strip_clear(4u, C_MID_STL);
+    strip_hline(0u, VIDEO_W, 0u, C_HI_STL);
+    strip_hline(0u, VIDEO_W, 1u, C_HI_STL);
+    strip_hline(0u, VIDEO_W, 2u, C_DK_STL);
+    draw_face_in_strip(0u, hud->face_state, hud->health);
+    strip_commit((uint8_t)(HUD_Y_START + 0u), 4u);
+
+    /* Strips 1..2 (HUD y = 4..11): Big numeric readouts + ARMS 1..8 */
+    for (uint8_t half = 0u; half < 2u; half++) {
+        strip_clear(4u, C_MID_STL);
+        if (hud->weapon == 0u) strip_pstr_half(1u, PSTR("---"), C_GOLD, C_MID_STL, half);
+        else                   strip_u16_half(1u, hud->ammo, 3u, C_RED, C_MID_STL, half);
+        strip_u16_half(6u, hud->health, 3u, (hud->health < 30u) ? C_ORANGE : C_RED, C_MID_STL, half);
+        strip_char_half(9u, '%', C_RED, C_MID_STL, half);
+        for (uint8_t w = 0u; w < 8u; w++) {
+            uint8_t owned = (hud->weapon_mask & (1u << w)) ? 1u : 0u;
+            uint8_t col = (w == hud->weapon) ? C_CYAN : (owned ? C_GOLD : C_DK_STL);
+            strip_char_half((uint8_t)(11u + w), (char)('1' + w), col, C_MID_STL, half);
+        }
+        strip_u16_half(26u, hud->armor, 3u, C_RED, C_MID_STL, half);
+        strip_char_half(29u, '%', C_RED, C_MID_STL, half);
+        strip_u16_half(33u, hud->frags, 3u, C_GOLD, C_MID_STL, half);
+        draw_face_in_strip((uint8_t)(4u + half * 4u), hud->face_state, hud->health);
+        strip_commit((uint8_t)(HUD_Y_START + 4u + half * 4u), 4u);
+    }
+
+    /* Strips 3..4 (HUD y = 12..19): Labels + active weapon name */
+    for (uint8_t half = 0u; half < 2u; half++) {
+        strip_clear(4u, C_MID_STL);
+        strip_pstr_half(1u, PSTR("AMMO"), C_HI_STL, C_MID_STL, half);
+        strip_pstr_half(6u, PSTR("HLTH"), C_HI_STL, C_MID_STL, half);
+        strip_pstr_half(11u, wname, C_GOLD, C_MID_STL, half);
+        strip_pstr_half(26u, PSTR("ARMR"), C_HI_STL, C_MID_STL, half);
+        strip_pstr_half(33u, PSTR("FRGS"), C_HI_STL, C_MID_STL, half);
+        draw_face_in_strip((uint8_t)(12u + half * 4u), hud->face_state, hud->health);
+        strip_commit((uint8_t)(HUD_Y_START + 12u + half * 4u), 4u);
+    }
+
+    /* Strip 5 (HUD y = 20..23): Bottom metallic bevel + portrait chin */
+    strip_clear(4u, C_MID_STL);
+    strip_hline(0u, VIDEO_W, 2u, C_DK_STL);
+    strip_hline(0u, VIDEO_W, 3u, C_BLACK);
+    draw_face_in_strip(20u, hud->face_state, hud->health);
+    strip_commit((uint8_t)(HUD_Y_START + 20u), 4u);
 }
 
-void doom_hud_draw_title(uint8_t coproc_ok, uint8_t turbo, uint8_t has_portal,
+void doom_hud_draw_title(uint8_t coproc_ok, uint8_t baud_mode, uint8_t has_portal,
                          uint32_t arena_cap, uint8_t map_count, uint8_t sel_idx,
                          const char *map_code, const char *map_title,
                          const char *status_line) {
-    /* Clear full 28-row screen to deep crimson/black */
-    for (uint8_t r = 0; r < BLOCKS_Y; r++) {
-        uint8_t bg = (r < 8u) ? COL_DK_RED : COL_BLACK;
-        row_clear(g_hud_row0, bg);
-        commit_row_both_fbs(r, g_hud_row0);
+    doom_hud_set_palette(3u); /* Deep crimson banner on slot 14 */
+
+    /* Clear screen: deep crimson header (y=0..35) + pure black body (y=36..131) */
+    spiram_fill_4bpp_lines(SPIRAM_FB0_BASE, 0u, 36u, C_BANNER);
+    spiram_fill_4bpp_lines(SPIRAM_FB0_BASE, 36u, (uint8_t)(VIDEO_H - 36u), C_BLACK);
+    if (!g_hud_single_fb) {
+        spiram_fill_4bpp_lines(SPIRAM_FB1_BASE, 0u, 36u, C_BANNER);
+        spiram_fill_4bpp_lines(SPIRAM_FB1_BASE, 36u, (uint8_t)(VIDEO_H - 36u), C_BLACK);
     }
 
-    /* Bold title banner */
-    row_clear(g_hud_row0, COL_DK_RED);
-    row_clear(g_hud_row1, COL_DK_RED);
-    draw_pstr_pair(14u, PSTR("=== U Z E D O O M ==="), COL_GOLD, COL_DK_RED);
-    commit_row_both_fbs(2u, g_hud_row0);
-    commit_row_both_fbs(3u, g_hud_row1);
+    /* Banner title (y = 8..15) */
+    for (uint8_t half = 0u; half < 2u; half++) {
+        strip_clear(4u, C_BANNER);
+        strip_pstr_half(9u, PSTR("=== U Z E D O O M ==="), C_GOLD, C_BANNER, half);
+        strip_commit((uint8_t)(8u + half * 4u), 4u);
+    }
+    /* Subtitle (y = 20..27) */
+    for (uint8_t half = 0u; half < 2u; half++) {
+        strip_clear(4u, C_BANNER);
+        strip_pstr_half(4u, PSTR("16C PIXEL-EXACT COPROC PORTAL 3D"), C_WHITE, C_BANNER, half);
+        strip_commit((uint8_t)(20u + half * 4u), 4u);
+    }
 
-    row_clear(g_hud_row0, COL_DK_RED);
-    row_clear(g_hud_row1, COL_DK_RED);
-    draw_pstr_pair(7u, PSTR("256C FREEDOOM COPROC PORTAL 3D"), COL_WHITE, COL_DK_RED);
-    commit_row_both_fbs(5u, g_hud_row0);
-    commit_row_both_fbs(6u, g_hud_row1);
-
-    /* Coprocessor & SD status */
-    row_clear(g_hud_row0, COL_BLACK);
-    row_clear(g_hud_row1, COL_BLACK);
-    if (!coproc_ok) {
-        draw_pstr_pair(6u, PSTR("ESP8266 COPROC: NOT DETECTED!"), COL_RED, COL_BLACK);
-    } else if (!has_portal) {
-        draw_pstr_pair(5u, PSTR("ESP8266: UPDATE FIRMWARE (NO 3D)"), COL_ORANGE, COL_BLACK);
-    } else {
-        const char *lbl = (turbo == 4u) ? PSTR("COPROC: 3.58M TURBO  ARENA:")
-                        : (turbo == 3u) ? PSTR("COPROC: 1.79M LINK   ARENA:")
-                        : (turbo == 2u) ? PSTR("COPROC: 895K LINK    ARENA:")
-                        : (turbo == 1u) ? PSTR("COPROC: 447K LINK    ARENA:")
-                                        : PSTR("COPROC: 9600 LINK    ARENA:");
-        draw_pstr_pair(4u, lbl, COL_GREEN, COL_BLACK);
-        draw_u16_pair(32u, (uint16_t)(arena_cap >> 10), 2u, COL_CYAN, COL_BLACK);
-        draw_pstr_pair(34u, PSTR("KB"), COL_CYAN, COL_BLACK);
-        if (g_coproc_info.fb_h) {
-            draw_u16_pair(37u, g_coproc_info.fb_h, 2u, COL_GOLD, COL_BLACK);
-            draw_pstr_pair(39u, PSTR("P"), COL_GOLD, COL_BLACK);
+    /* Coprocessor status (y = 44..51) */
+    for (uint8_t half = 0u; half < 2u; half++) {
+        strip_clear(4u, C_BLACK);
+        if (!coproc_ok) {
+            strip_pstr_half(5u, PSTR("ESP8266 COPROC: NOT DETECTED!"), C_RED, C_BLACK, half);
+        } else if (!has_portal) {
+            strip_pstr_half(4u, PSTR("ESP8266: UPDATE FIRMWARE (NO 3D)"), C_ORANGE, C_BLACK, half);
+        } else {
+            const char *lbl = (baud_mode == 4u) ? PSTR("COPROC 3.58M  ARENA:")
+                            : (baud_mode == 3u) ? PSTR("COPROC 1.79M  ARENA:")
+                            : (baud_mode == 2u) ? PSTR("COPROC 895K   ARENA:")
+                            : (baud_mode == 1u) ? PSTR("COPROC 447K   ARENA:")
+                                                : PSTR("COPROC 9600   ARENA:");
+            strip_pstr_half(2u, lbl, C_GREEN, C_BLACK, half);
+            strip_u16_half(23u, (uint16_t)(arena_cap >> 10), 2u, C_CYAN, C_BLACK, half);
+            strip_pstr_half(25u, PSTR("K "), C_CYAN, C_BLACK, half);
+            if (g_coproc_info.fb_h) {
+                strip_u16_half(27u, g_coproc_info.fb_h, 3u, C_GOLD, C_BLACK, half);
+                strip_pstr_half(30u, PSTR("P 16C"), C_GOLD, C_BLACK, half);
+            }
         }
+        strip_commit((uint8_t)(44u + half * 4u), 4u);
     }
-    commit_row_both_fbs(10u, g_hud_row0);
-    commit_row_both_fbs(11u, g_hud_row1);
 
-    /* Interactive SD Map Selector bar */
-    row_clear(g_hud_row0, map_count ? COL_DARK_STL : COL_BLACK);
-    row_clear(g_hud_row1, map_count ? COL_DARK_STL : COL_BLACK);
-    if (map_count > 0u) {
-        draw_pstr_pair(2u, PSTR("<"), COL_GOLD, COL_DARK_STL);
-        draw_u16_pair(4u, (uint16_t)(sel_idx + 1u), 2u, COL_CYAN, COL_DARK_STL);
-        draw_char_pair(6u, '/', COL_HI_STL, COL_DARK_STL);
-        draw_u16_pair(7u, map_count, 2u, COL_HI_STL, COL_DARK_STL);
-        if (map_code)  draw_str_pair(11u, map_code,  COL_GOLD,  COL_DARK_STL);
-        if (map_title) draw_str_pair(18u, map_title, COL_WHITE, COL_DARK_STL);
-        draw_pstr_pair(45u, PSTR(">"), COL_GOLD, COL_DARK_STL);
-    } else {
-        draw_pstr_pair(6u, PSTR("SD CARD: PUT UZEDOOM.UZE IN ROOT"), COL_ORANGE, COL_BLACK);
+    /* Interactive SD Map Selector bar (y = 64..71) */
+    uint8_t bar_bg = map_count ? C_DK_STL : C_BLACK;
+    for (uint8_t half = 0u; half < 2u; half++) {
+        strip_clear(4u, bar_bg);
+        if (map_count > 0u) {
+            strip_pstr_half(2u, PSTR("<"), C_GOLD, bar_bg, half);
+            strip_u16_half(4u, (uint16_t)(sel_idx + 1u), 2u, C_CYAN, bar_bg, half);
+            strip_char_half(6u, '/', C_HI_STL, bar_bg, half);
+            strip_u16_half(7u, map_count, 2u, C_HI_STL, bar_bg, half);
+            if (map_code)  strip_str_half(11u, map_code,  C_GOLD,  bar_bg, half);
+            if (map_title) strip_str_half(18u, map_title, C_WHITE, bar_bg, half);
+            strip_pstr_half(37u, PSTR(">"), C_GOLD, bar_bg, half);
+        } else {
+            strip_pstr_half(4u, PSTR("SD CARD: PUT UZEDOOM.UZE IN ROOT"), C_ORANGE, C_BLACK, half);
+        }
+        strip_commit((uint8_t)(64u + half * 4u), 4u);
     }
-    commit_row_both_fbs(14u, g_hud_row0);
-    commit_row_both_fbs(15u, g_hud_row1);
 
-    /* Controls hint */
-    row_clear(g_hud_row0, COL_BLACK);
-    row_clear(g_hud_row1, COL_BLACK);
-    draw_pstr_pair(4u, PSTR("LEFT/RIGHT: MAP   START: PLAY/MENU"), COL_HI_STL, COL_BLACK);
-    commit_row_both_fbs(19u, g_hud_row0);
-    commit_row_both_fbs(20u, g_hud_row1);
-
-    /* Status / Prompt */
-    row_clear(g_hud_row0, COL_BLACK);
-    row_clear(g_hud_row1, COL_BLACK);
-    if (status_line && status_line[0]) {
-        draw_str_pair(6u, status_line, COL_GOLD, COL_BLACK);
-    } else {
-        draw_pstr_pair(9u, PSTR("PRESS START / A / ENTER"), COL_GOLD, COL_BLACK);
+    /* Controls hint (y = 88..95) */
+    for (uint8_t half = 0u; half < 2u; half++) {
+        strip_clear(4u, C_BLACK);
+        strip_pstr_half(3u, PSTR("LEFT/RIGHT: MAP   START: PLAY/MENU"), C_HI_STL, C_BLACK, half);
+        strip_commit((uint8_t)(88u + half * 4u), 4u);
     }
-    commit_row_both_fbs(24u, g_hud_row0);
-    commit_row_both_fbs(25u, g_hud_row1);
+
+    /* Status / Prompt (y = 112..119) */
+    for (uint8_t half = 0u; half < 2u; half++) {
+        strip_clear(4u, C_BLACK);
+        if (status_line && status_line[0]) {
+            strip_str_half(4u, status_line, C_GOLD, C_BLACK, half);
+        } else {
+            strip_pstr_half(8u, PSTR("PRESS START / A / ENTER"), C_GOLD, C_BLACK, half);
+        }
+        strip_commit((uint8_t)(112u + half * 4u), 4u);
+    }
 }

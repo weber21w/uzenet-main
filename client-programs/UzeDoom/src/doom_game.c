@@ -1605,7 +1605,7 @@ void doom_game_render_kick(uint8_t fps_now) {
     for (uint8_t i = 0; i < n_spr; i++) {
         if (!g_has_sprite_tex) {
             sprs[i].flags = 0u;
-            sprs[i].material = RGB332(6, 2, 0);
+            sprs[i].material = 10u; /* Crimson 4bpp fallback */
         } else {
             sprs[i].flags = spr_fl;
         }
@@ -1643,12 +1643,12 @@ void doom_game_render_kick(uint8_t fps_now) {
     cmd.cam_z       = (int16_t)(g_pl.z + PLAYER_EYE_Z + bob_z);
     cmd.yaw         = g_pl.yaw;
     cmd.pitch_px    = g_pl.pitch_px;
-    cmd.focal       = (vh >= 72u) ? 104u : (vh >= 56u) ? 92u : 84u;
+    cmd.focal       = (vh >= 88u) ? 92u : 80u; /* Crisp 82-deg FOV on 160x100 16-color! */
     cmd.near_z      = 3u;
     cmd.vp_w        = VIEW_W;
     cmd.vp_h        = vh;
-    cmd.wire_color  = RGB332(1, 1, 0); /* Crisp dark cel outline when enabled */
-    cmd.sky_color   = RGB332(3, 1, 1);
+    cmd.wire_color  = 1u;  /* Dark charcoal cel outline (4bpp index 1) */
+    cmd.sky_color   = 14u; /* Deep navy fallback sky (4bpp index 14) */
     cmd.max_lines   = 0u;
     cmd.sprite_count = n_spr;
     cmd.light_bands = 8u;
@@ -1664,14 +1664,14 @@ void doom_game_render_kick(uint8_t fps_now) {
     int16_t bob_y = abs16((int16_t)((sin_q8((uint16_t)g_pl.bob_phase << 8) * (int16_t)g_pl.bob_amp) >> 11));
     int16_t kick  = (g_pl.muzzle_t > 0u) ? ((g_pl.weapon == 3u || g_pl.weapon == 7u) ? 4 : 2) : 0;
     int16_t wx = (int16_t)((VIEW_W / 2) - (UZ_WEAPON_W / 2) + bob_x);
-    int16_t wtuck = (vh >= 64u) ? 0 : (vh >= 52u) ? 2 : (vh >= 44u) ? 4 : 6;
+    int16_t wtuck = (vh >= 84u) ? 0 : (vh >= 72u) ? 2 : 4;
     int16_t wy = (int16_t)(vh - UZ_WEAPON_H + wtuck + bob_y + kick);
 
-    /* Muzzle flash burst behind weapon barrel (none for Knife!) */
+    /* Muzzle flash burst behind weapon barrel (4bpp palette indices: 9=cyan, 12=gold, 15=white) */
     if (g_pl.muzzle_t > 0u && g_pl.weapon != 0u) {
         coproc_fb_op_circle_t mc;
         mc.op     = COPROC_FB_OP_CIRCLE;
-        mc.color  = (g_pl.weapon == 6u || g_pl.weapon == 7u) ? RGB332(1, 7, 3) : RGB332(7, 6, 0);
+        mc.color  = (g_pl.weapon == 6u || g_pl.weapon == 7u) ? 9u : 12u;
         mc.flags  = 0u;
         mc.radius = (g_pl.weapon == 3u || g_pl.weapon == 7u) ? 13u
                   : (g_pl.weapon == 2u || g_pl.weapon == 5u) ? 10u : 7u;
@@ -1679,12 +1679,12 @@ void doom_game_render_kick(uint8_t fps_now) {
         mc.cy     = (int16_t)(wy + 1);
         pos = append_op(ops, pos, &mc, sizeof(mc));
 
-        mc.color  = RGB332(7, 7, 3);
+        mc.color  = 15u;
         mc.radius = (uint8_t)(mc.radius >> 1);
         pos = append_op(ops, pos, &mc, sizeof(mc));
     }
 
-    /* First-person multi-frame weapon sprite (color-0 transparent) */
+    /* First-person multi-frame weapon sprite (color-0 transparent, 4bpp palette indices!) */
     {
         coproc_fb_op_sprite_t sp;
         sp.op           = COPROC_FB_OP_SPRITE;
@@ -1700,44 +1700,25 @@ void doom_game_render_kick(uint8_t fps_now) {
         pos = append_op(ops, pos, &sp, sizeof(sp));
     }
 
-    /* Crisp dark-haloed tactical crosshair at center of active viewport */
+    /* Crisp dark-haloed tactical crosshair at center of active 160x100 viewport */
     {
         int16_t cx = VIEW_W / 2;
         int16_t cy_c = (int16_t)(vh >> 1);
         coproc_fb_op_rect_t r;
         r.op = COPROC_FB_OP_RECT;
-        /* Dark halo */
-        r.color = RGB332(0, 0, 0);
+        /* Black halo (index 0) */
+        r.color = 0u;
         r.x = cx - 4; r.y = cy_c - 1; r.w = 9; r.h = 3;
         pos = append_op(ops, pos, &r, sizeof(r));
         r.x = cx - 1; r.y = cy_c - 4; r.w = 3; r.h = 9;
         pos = append_op(ops, pos, &r, sizeof(r));
-        /* Bright green-white cross (electric cyan for Railgun, amber for Super Shotgun!) */
-        r.color = (g_pl.weapon == 7u) ? RGB332(1, 7, 3)
-                : (g_pl.weapon == 3u) ? RGB332(7, 6, 0) : RGB332(3, 7, 1);
+        /* Bright cross: cyan (9) for Railgun, gold (12) for Super Shotgun, green (7) default */
+        r.color = (g_pl.weapon == 7u) ? 9u
+                : (g_pl.weapon == 3u) ? 12u : 7u;
         r.x = cx - 3; r.y = cy_c; r.w = 7; r.h = 1;
         pos = append_op(ops, pos, &r, sizeof(r));
         r.x = cx; r.y = cy_c - 3; r.w = 1; r.h = 7;
         pos = append_op(ops, pos, &r, sizeof(r));
-    }
-
-    /* Alpha-blended full-viewport red pain tint or golden pickup flash! */
-    if (g_pl.hurt_t > 0u || g_pl.pickup_t > 0u) {
-        coproc_fb_op_blend_state_t bs;
-        bs.op = COPROC_FB_OP_BLEND_STATE;
-        bs.mode = COPROC_BLEND_ALPHA25;
-        bs.flags = 0u;
-        bs.tint_color = 0u;
-        pos = append_op(ops, pos, &bs, sizeof(bs));
-
-        coproc_fb_op_rect_t fr;
-        fr.op = COPROC_FB_OP_RECT;
-        fr.color = (g_pl.hurt_t > 0u) ? RGB332(7, 0, 0) : RGB332(7, 6, 0);
-        fr.x = 0; fr.y = 0; fr.w = VIEW_W; fr.h = vh;
-        pos = append_op(ops, pos, &fr, sizeof(fr));
-
-        bs.mode = COPROC_BLEND_REPLACE;
-        pos = append_op(ops, pos, &bs, sizeof(bs));
     }
 
     coproc_link_fb_draw_begin(ops, pos);
@@ -1769,6 +1750,10 @@ uint8_t doom_game_poll_hud(DoomHudState *out, uint8_t *out_top_dirty, uint8_t *o
     g_top_dirty = 0u;
     g_bar_dirty = 0u;
 
+    /* Hardware 16-color palette tint for instant, zero-cost damage/pickup flashes */
+    uint8_t ptint = g_pl.hurt_t ? 1u : (g_pl.pickup_t ? 2u : 0u);
+    doom_hud_set_palette(ptint);
+
     if (out_top_dirty) *out_top_dirty = td;
     if (out_bar_dirty) *out_bar_dirty = bd;
     if (!td && !bd) return 0u;
@@ -1782,6 +1767,7 @@ uint8_t doom_game_poll_hud(DoomHudState *out, uint8_t *out_top_dirty, uint8_t *o
     out->fps         = g_last_fps;
     out->render_mode = g_render_mode;
     out->face_state  = face;
+    out->pal_tint    = ptint;
     for (uint8_t i = 0; i < sizeof(out->map_code); i++)  out->map_code[i]  = g_map.code[i];
     for (uint8_t i = 0; i < sizeof(out->map_title); i++) out->map_title[i] = g_map.title[i];
     for (uint8_t i = 0; i < sizeof(out->toast); i++)     out->toast[i]     = g_toast[i];

@@ -17,20 +17,21 @@
 #define UZ_MAX_PICKUPS    80u
 
 /* SPI RAM layout (128 KiB = 0x00000..0x1FFFF):
- *   0x00000..0x014FF : FB0 (5,376 B)
- *   0x02000..0x034FF : FB1 (5,376 B)
- *   0x03800..0x03AFF : UZEDOOM.DAT map directory cache (24 * 32 B = 768 B)
- *   0x03B00..0x03BFF : UZEDOOM.DAT music directory cache (16 * 12 B = 192 B)
- *   0x04000..0x0BFFF : Active UzMapBlob (up to 32 KiB)
- *   0x0C000..0x197FF : Active Freedoom IMA ADPCM music loop (up to 54 KiB = 21.1 s!)
+ *   0x00000..0x0293F : FB0 (160x132 4bpp = 10,560 B)
+ *   0x02A00..0x0533F : FB1 (160x132 4bpp = 10,560 B)
+ *   0x05400..0x056FF : UZEDOOM.DAT map directory cache (24 * 32 B = 768 B)
+ *   0x05700..0x057BF : UZEDOOM.DAT music directory cache (16 * 12 B = 192 B)
+ *   0x05800..0x058FF : UZEDOOM.DAT asset directory cache (6 * 8 B = 48 B)
+ *   0x05C00..0x0CBFF : Active UzMapBlob (up to 28 KiB; largest E1M7 = 26,083 B)
+ *   0x0CC00..0x197FF : Active Freedoom IMA ADPCM music loop (up to 51 KiB = 20 s!)
  *   0x19800..0x1CFFF : All 15 Freedoom IMA ADPCM SFX (sfx.bin, up to 14 KiB)
  *   0x1D000..0x1FFFF : All 8 weapons x 4 anim frames 4bpp (weapons.bin, 12 KiB) */
-#define SPIRAM_DIR_BASE       0x03800UL
-#define SPIRAM_MUS_DIR_BASE   0x03B00UL
-#define SPIRAM_ASSET_DIR_BASE 0x03C00UL
-#define SPIRAM_MAP_BASE       0x04000UL
-#define SPIRAM_MUSIC_BASE   0x0C000UL
-#define SPIRAM_MUSIC_MAX    55296UL
+#define SPIRAM_DIR_BASE       0x05400UL
+#define SPIRAM_MUS_DIR_BASE   0x05700UL
+#define SPIRAM_ASSET_DIR_BASE 0x05800UL
+#define SPIRAM_MAP_BASE       0x05C00UL
+#define SPIRAM_MUSIC_BASE   0x0CC00UL
+#define SPIRAM_MUSIC_MAX    52224UL
 #define SPIRAM_SFX_BASE     0x19800UL
 #define SPIRAM_SFX_MAX      14336UL
 #define SPIRAM_WEAPONS_BASE 0x1D000UL

@@ -89,18 +89,35 @@ def nearest_idx(rgb, pal_rgb, start: int = 1) -> int:
     return best_i
 
 
+def build_master_pal_rgb332() -> list[int]:
+    return [0x00 if i == 0 else rgb_to_rgb332(r, g, b)
+            for i, (r, g, b, _em) in enumerate(BASE_PAL)]
+
+
 def build_pal_lut() -> list[int]:
+    """8-band Doom COLORMAP: maps (band, texel 0..15) -> shaded 4bpp palette index 0..15!"""
+    master_rgb = [rgb332_to_rgb(c) for c in build_master_pal_rgb332()]
     lut = []
     for band in range(8):
         t = 1.0 - (band / 7.0) * 0.78
         for idx, (r, g, b, em) in enumerate(BASE_PAL):
             if idx == 0:
-                lut.append(0x00)
+                lut.append(0)
+                continue
+            if band == 0:
+                lut.append(idx)
                 continue
             s = max(t, em)
-            col = rgb_to_rgb332(int(r * s), int(g * s), int(b * s))
-            lut.append(col if col else 1)
+            sr, sg, sb = int(r * s), int(g * s), int(b * s)
+            start_i = 0 if (band >= 6 and (sr + sg + sb) < 52) else 1
+            lut.append(nearest_idx((sr, sg, sb), master_rgb, start=start_i))
     return lut
+
+
+def build_weapon_pal_4bpp() -> list[int]:
+    """Map WEAPON_PAL_RGB[0..15] -> nearest 4bpp master palette index 0..15 (0 = transparent)."""
+    master_rgb = [rgb332_to_rgb(c) for c in build_master_pal_rgb332()]
+    return [0] + [nearest_idx(rgb, master_rgb, start=1) for rgb in WEAPON_PAL_RGB[1:]]
 
 
 def pack_4bpp_col_major(grid) -> list[int]:
@@ -533,42 +550,57 @@ def save_weapon_preview(out_path: Path, w_pal: list[int], all_weapons) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--freedoom-dir", type=Path, required=True)
-    ap.add_argument("--out-bin-dir", type=Path, required=True)
+    ap.add_argument("--freedoom-dir", type=Path, default=None)
+    ap.add_argument("--pal-only", action="store_true",
+                    help="Regenerate 4bpp pal.bin + doom_assets_data.h without re-reading Freedoom PNGs")
+    ap.add_argument("--out-bin-dir", type=Path,
+                    default=Path(__file__).resolve().parents[1] / "assets_bin")
     ap.add_argument("--preview", type=Path, default=None)
     args = ap.parse_args()
 
+    master_pal = build_master_pal_rgb332()
     pal_lut = build_pal_lut()
-    pal_rgb = [(0, 0, 0)] + [rgb332_to_rgb(pal_lut[i]) for i in range(1, 16)]
-
-    walls = gen_freedoom_walls(args.freedoom_dir, pal_rgb)
-    sprites = gen_freedoom_sprites(args.freedoom_dir, pal_rgb)
-    flats = gen_freedoom_flats(args.freedoom_dir, pal_rgb)
-    sky = gen_freedoom_skybox(args.freedoom_dir, pal_rgb)
-    w_pal, weapons_bin, all_weapons = gen_freedoom_weapons_4bpp(args.freedoom_dir)
-
-    if args.preview:
-        save_weapon_preview(args.preview, w_pal, all_weapons)
-        print(f"Saved weapon animation sheet preview to {args.preview}")
-
-    tex_blob = bytes(b for g in (walls + sprites) for b in pack_4bpp_col_major(g))
-    flat_blob = bytes(b for g in flats for b in pack_4bpp_row_major(g))
-    sky_blob = bytes(pack_4bpp_col_major(sky))
+    w_pal_4bpp = build_weapon_pal_4bpp()
     pal_blob = bytes(pal_lut)
-
     args.out_bin_dir.mkdir(parents=True, exist_ok=True)
     (args.out_bin_dir / "pal.bin").write_bytes(pal_blob)
-    (args.out_bin_dir / "tex.bin").write_bytes(tex_blob)
-    (args.out_bin_dir / "flats.bin").write_bytes(flat_blob)
-    (args.out_bin_dir / "sky.bin").write_bytes(sky_blob)
-    (args.out_bin_dir / "weapons.bin").write_bytes(weapons_bin)
 
-    # Write ultra-tiny Flash header (ONLY constants + 16-byte weapon palette = 16 B Flash!)
+    if args.pal_only:
+        tex_len = (args.out_bin_dir / "tex.bin").stat().st_size
+        flat_len = (args.out_bin_dir / "flats.bin").stat().st_size
+        sky_len = (args.out_bin_dir / "sky.bin").stat().st_size
+        wpn_len = (args.out_bin_dir / "weapons.bin").stat().st_size
+    else:
+        assert args.freedoom_dir is not None, "--freedoom-dir is required unless --pal-only is set"
+        pal_rgb = [(0, 0, 0)] + [rgb332_to_rgb(master_pal[i]) for i in range(1, 16)]
+
+        walls = gen_freedoom_walls(args.freedoom_dir, pal_rgb)
+        sprites = gen_freedoom_sprites(args.freedoom_dir, pal_rgb)
+        flats = gen_freedoom_flats(args.freedoom_dir, pal_rgb)
+        sky = gen_freedoom_skybox(args.freedoom_dir, pal_rgb)
+        w_pal_rgb332, weapons_bin, all_weapons = gen_freedoom_weapons_4bpp(args.freedoom_dir)
+
+        if args.preview:
+            save_weapon_preview(args.preview, w_pal_rgb332, all_weapons)
+            print(f"Saved weapon animation sheet preview to {args.preview}")
+
+        tex_blob = bytes(b for g in (walls + sprites) for b in pack_4bpp_col_major(g))
+        flat_blob = bytes(b for g in flats for b in pack_4bpp_row_major(g))
+        sky_blob = bytes(pack_4bpp_col_major(sky))
+
+        (args.out_bin_dir / "tex.bin").write_bytes(tex_blob)
+        (args.out_bin_dir / "flats.bin").write_bytes(flat_blob)
+        (args.out_bin_dir / "sky.bin").write_bytes(sky_blob)
+        (args.out_bin_dir / "weapons.bin").write_bytes(weapons_bin)
+        tex_len, flat_len, sky_len, wpn_len = len(tex_blob), len(flat_blob), len(sky_blob), len(weapons_bin)
+
+    # Write ultra-tiny Flash header (constants + 16 B master RGB332 palette + 16 B weapon 4bpp LUT)
     out_h = Path(__file__).resolve().parents[1] / "src/doom_assets_data.h"
-    wpal_str = ", ".join(f"0x{b:02X}u" for b in w_pal)
+    mpal_str = ", ".join(f"0x{b:02X}u" for b in master_pal)
+    wpal_str = ", ".join(f"0x{b:02X}u" for b in w_pal_4bpp)
     out_h.write_text(f"""/* AUTO-GENERATED by tools/gen_uzedoom_assets.py
- * All textures, flats, skybox, palette, and 8x4-frame weapons live in UZEDOOM.DAT (SD)!
- * Only constants + 16-byte weapon palette remain in ATmega644 Flash (saves ~8.5 KiB Flash!).
+ * All textures, flats, skybox, 4bpp COLORMAP, and 8x4-frame weapons live in UZEDOOM.DAT (SD)!
+ * Only constants + 16-byte master RGB332 palette + 16-byte weapon 4bpp map remain in Flash.
  */
 #ifndef UZEDOOM_ASSETS_DATA_H
 #define UZEDOOM_ASSETS_DATA_H
@@ -582,15 +614,15 @@ def main() -> None:
 #endif
 
 #define UZ_PAL_BYTES           {len(pal_blob)}u
-#define UZ_TEX_BYTES           {len(tex_blob)}u   /* 16 walls + 15 billboards (incl. walk anim), 16x16 4bpp */
-#define UZ_FLAT_BYTES          {len(flat_blob)}u   /* 12 floor/ceiling flats, 16x16 4bpp */
-#define UZ_SKY_BYTES           {len(sky_blob)}u   /* 64x32 4bpp Freedoom parallax skybox */
+#define UZ_TEX_BYTES           {tex_len}u   /* 16 walls + 15 billboards (incl. walk anim), 16x16 4bpp */
+#define UZ_FLAT_BYTES          {flat_len}u   /* 12 floor/ceiling flats, 16x16 4bpp */
+#define UZ_SKY_BYTES           {sky_len}u   /* 64x32 4bpp Freedoom parallax skybox */
 
 #define UZ_WEAPON_COUNT        8u
 #define UZ_WEAPON_FRAMES       4u
 #define UZ_WEAPON_W            32u
 #define UZ_WEAPON_H            24u
-#define UZ_WEAPON_FRAME_BYTES  768u    /* 32x24 8bpp RGB332 in ESP8266 Slot 9 */
+#define UZ_WEAPON_FRAME_BYTES  768u    /* 32x24 4bpp index-per-byte in ESP8266 Slot 9 */
 #define UZ_WEAPON_SHEET_BYTES  3072u   /* 4 frames x 768 B in ESP8266 Slot 9 */
 #define UZ_WEAPON_PACKED_BYTES 1536u   /* 4 frames x 384 B 4bpp packed in SPI RAM */
 
@@ -611,14 +643,20 @@ def main() -> None:
 #define SPR_MARINE_WALK1 29u
 #define SPR_MARINE_WALK2 30u
 
+/* Master 16-color RGB332 palette loaded into g_pal_hi/g_pal_lo on ATmega644 */
+static const uint8_t uz_master_pal[16] PROGMEM = {{
+    {mpal_str}
+}};
+
+/* Weapon 4bpp palette index map (0 = transparent, 1..15 -> master palette index) */
 static const uint8_t uz_weapon_pal[16] PROGMEM = {{
     {wpal_str}
 }};
 
 #endif /* UZEDOOM_ASSETS_DATA_H */
 """)
-    print(f"Generated SD assets in {args.out_bin_dir}: pal={len(pal_blob)}B, tex={len(tex_blob)}B, "
-          f"flats={len(flat_blob)}B, sky={len(sky_blob)}B, weapons={len(weapons_bin)}B (8x4 frames)")
+    print(f"Generated 4bpp SD assets in {args.out_bin_dir}: pal={len(pal_blob)}B, tex={tex_len}B, "
+          f"flats={flat_len}B, sky={sky_len}B, weapons={wpn_len}B (8x4 frames)")
 
 
 if __name__ == "__main__":

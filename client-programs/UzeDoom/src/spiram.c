@@ -19,12 +19,12 @@ void spiram_wait_main_safe(void) {
     for (;;) {
         uint16_t a, b;
         do { a = g_scanline; b = g_scanline; } while (a != b);
-        if (a < 50u || a >= VBLANK_LINE) {
-            /* Safe blanking window: top up SRAM music cache with >= 14 lines margin before prefetch */
+        if (a < 49u || a >= VBLANK_LINE) {
+            /* Safe blanking window: top up SRAM music cache with >= 11 lines margin before prefetch */
             if (a < 42u || a >= VBLANK_LINE) doom_audio_music_refill_raw();
             return;
         }
-        if (!pumped && a >= ACTIVE_START_LINE && a <= 152u) {
+        if (!pumped && a >= ACTIVE_START_LINE && a <= 168u) {
             doom_audio_pump();
             pumped = 1u;
         }
@@ -118,29 +118,13 @@ void spiram_write_block(uint32_t addr, const uint8_t *src, uint16_t len) {
     }
 }
 
-void spiram_fill_ccc_color(uint32_t fb_base, uint8_t start_row, uint8_t row_count, uint8_t rgb332) {
-    for (uint8_t r = 0; r < row_count; r++) {
-        uint32_t addr = fb_base + (uint32_t)(start_row + r) * ROW_BYTES;
+void spiram_fill_4bpp_lines(uint32_t fb_base, uint8_t y0, uint8_t h, uint8_t col4) {
+    uint8_t pair = (uint8_t)(((col4 & 0x0Fu) << 4) | (col4 & 0x0Fu));
+    for (uint8_t y = 0u; y < h; y++) {
+        uint32_t addr = fb_base + (uint32_t)(y0 + y) * FB_STRIDE;
         spiram_wait_main_safe();
         spiram_seq_write_begin(addr);
-        for (uint8_t i = 0; i < 96u; i++) spiram_write_byte_fast(rgb332);
-        for (uint8_t i = 0; i < 96u; i++) spiram_write_byte_fast(0x00u);
-        spiram_seq_end();
-    }
-}
-
-void spiram_copy_rows(uint32_t dst_fb, uint32_t src_fb, uint8_t start_row, uint8_t row_count) {
-    uint8_t tmp[ROW_BYTES];
-    for (uint8_t r = 0; r < row_count; r++) {
-        uint32_t ofs = (uint32_t)(start_row + r) * ROW_BYTES;
-        spiram_wait_main_safe();
-        spiram_seq_read_begin(src_fb + ofs);
-        for (uint8_t i = 0; i < ROW_BYTES; i++) tmp[i] = spiram_read_byte_fast();
-        spiram_seq_end();
-
-        spiram_wait_main_safe();
-        spiram_seq_write_begin(dst_fb + ofs);
-        for (uint8_t i = 0; i < ROW_BYTES; i++) spiram_write_byte_fast(tmp[i]);
+        for (uint8_t i = 0u; i < FB_STRIDE; i++) spiram_write_byte_fast(pair);
         spiram_seq_end();
     }
 }

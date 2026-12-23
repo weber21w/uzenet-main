@@ -4,7 +4,7 @@ CC      = avr-gcc
 OBJCOPY = avr-objcopy
 SIZE    = avr-size
 
-UZEDOOM_BUILD_NUM ?= 15
+UZEDOOM_BUILD_NUM ?= 16
 
 CFLAGS  = -mmcu=$(MCU) -DF_CPU=$(F_CPU) -DUZEDOOM_BUILD_NUM=$(UZEDOOM_BUILD_NUM)UL \
           -Os -mcall-prologues -Wall -Wextra -std=c99 -ffunction-sections -fdata-sections $(EXTRA_CFLAGS)
@@ -13,7 +13,7 @@ LDFLAGS = -mmcu=$(MCU) -Wl,--gc-sections
 
 SRCS_C  = src/main.c src/spiram.c src/sd_pack.c src/snes_pad.c src/coproc_link.c \
           src/doom_audio.c src/doom_hud.c src/doom_game.c
-SRCS_S  = src/video_ccc.S
+SRCS_S  = src/video_4bpp.S
 OBJS    = $(SRCS_C:.c=.o) $(SRCS_S:.S=.o)
 
 TARGET  = UZEDOOM

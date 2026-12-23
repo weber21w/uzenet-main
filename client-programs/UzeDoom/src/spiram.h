@@ -46,7 +46,6 @@ static inline void spiram_write_byte_fast(uint8_t b) { (void)spiram_xfer(b); }
 
 void spiram_read_block(uint32_t addr, uint8_t *dst, uint16_t len);
 void spiram_write_block(uint32_t addr, const uint8_t *src, uint16_t len);
-void spiram_fill_ccc_color(uint32_t fb_base, uint8_t start_row, uint8_t row_count, uint8_t rgb332);
-void spiram_copy_rows(uint32_t dst_fb, uint32_t src_fb, uint8_t start_row, uint8_t row_count);
+void spiram_fill_4bpp_lines(uint32_t fb_base, uint8_t y0, uint8_t h, uint8_t col4);
 
 #endif /* UZEDOOM_SPIRAM_H */

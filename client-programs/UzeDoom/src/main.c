@@ -40,14 +40,11 @@ static const UzenetRomIdentityMarker g_uzenet_rom_id PROGMEM __attribute__((used
     UZEDOOM_BUILD_NUM
 };
 
-/* Shared globals with video_ccc.S */
+/* Shared globals with video_4bpp.S */
 volatile uint16_t g_scanline = 0;
 volatile uint8_t  g_video_spi_enable = 0;
-volatile uint8_t  g_video_mode = 0;       /* Always Mode 0: 192x144 4x4 256-color CCC */
-volatile uint8_t  g_in_stream_mode = 1;   /* Enable 15.7 kHz audio PWM ring in video_ccc.S */
+volatile uint8_t  g_in_stream_mode = 1;   /* Enable 15.7 kHz audio PWM ring in video_4bpp.S */
 uint8_t           g_jitter_base = 255;
-uint8_t           g_spi_trash[48];
-uint8_t           ccc_row_buf[2][ROW_BYTES];
 
 static volatile uint32_t g_fb_display_base = SPIRAM_FB0_BASE;
 static volatile uint32_t g_fb_pending_base = SPIRAM_FB0_BASE;
@@ -91,18 +88,6 @@ static void __attribute__((noinline)) isr_vsync_line(uint16_t line) {
     }
 }
 
-static void __attribute__((noinline)) isr_prefetch_row0(uint8_t chunk) {
-    if (chunk == 0u) {
-        /* Atomically latch any pending double-buffer page flip right before frame scanout! */
-        g_fb_display_base = g_fb_pending_base;
-        spiram_seq_read_begin(g_fb_display_base);
-    }
-    uint8_t *dst = &ccc_row_buf[0][(uint8_t)(chunk << 5)];
-    for (uint8_t i = 0; i < 32u; i++) {
-        *dst++ = spiram_read_byte_fast();
-    }
-}
-
 static inline void feed_audio_pwm(void) {
     uint16_t rp = g_audio_rpos;
     AUDIO_PWM_REG = g_audio_ring[rp];
@@ -117,8 +102,10 @@ void isr_blank_line_c(void) {
         feed_audio_pwm();
     } else {
         feed_audio_pwm();
-        if (g_video_spi_enable && line >= PREFETCH_ROW0_START && line < ACTIVE_START_LINE) {
-            isr_prefetch_row0((uint8_t)(line - PREFETCH_ROW0_START));
+        if (g_video_spi_enable && line == PREFETCH_LINE) {
+            /* Atomically latch pending double-buffer page flip & open sequential SPI read! */
+            g_fb_display_base = g_fb_pending_base;
+            spiram_seq_read_begin(g_fb_display_base);
         }
     }
 
@@ -170,9 +157,10 @@ static void hardware_init(void) {
     spiram_init();
     snes_pad_init();
     doom_audio_init();
+    doom_hud_set_palette(3u);
 
-    spiram_fill_ccc_color(SPIRAM_FB0_BASE, 0u, BLOCKS_Y, 0x00u);
-    spiram_fill_ccc_color(SPIRAM_FB1_BASE, 0u, BLOCKS_Y, 0x00u);
+    spiram_fill_4bpp_lines(SPIRAM_FB0_BASE, 0u, VIDEO_H, 0u);
+    spiram_fill_4bpp_lines(SPIRAM_FB1_BASE, 0u, VIDEO_H, 0u);
 
     g_video_spi_enable = 1u;
     TCCR1A = 0u;
@@ -308,9 +296,10 @@ int main(void) {
             continue;
         }
 
-        /* Clear viewport band on both buffers before drawing compact HUD */
-        spiram_fill_ccc_color(SPIRAM_FB0_BASE, VIEW_ROW_START, VIEW_ROW_COUNT, 0x00u);
-        spiram_fill_ccc_color(SPIRAM_FB1_BASE, VIEW_ROW_START, VIEW_ROW_COUNT, 0x00u);
+        /* Switch to in-game 16-color Freedoom master palette & clear viewport band */
+        doom_hud_set_palette(0u);
+        spiram_fill_4bpp_lines(SPIRAM_FB0_BASE, VIEW_Y_START, VIEW_H, 0u);
+        spiram_fill_4bpp_lines(SPIRAM_FB1_BASE, VIEW_Y_START, VIEW_H, 0u);
         uint8_t td = 1u, bd = 1u;
         if (doom_game_poll_hud(&g_hud, &td, &bd)) {
             doom_hud_draw_top_bar(&g_hud);
@@ -323,12 +312,12 @@ int main(void) {
         uint8_t  fps_frames  = 0u;
         uint8_t  fps_display = 0u;
 
-        uint8_t view_rows = g_coproc_info.fb_h ? (uint8_t)(g_coproc_info.fb_h >> 2) : VIEW_ROW_COUNT;
-        uint8_t view_row0 = g_coproc_info.fb_h ? g_coproc_info.fb_row_start : VIEW_ROW_START;
+        uint8_t view_h  = g_coproc_info.fb_h ? g_coproc_info.fb_h : VIEW_H;
+        uint8_t view_y0 = g_coproc_info.fb_h ? g_coproc_info.fb_y_start : VIEW_Y_START;
 
-        /* Only enable COPROC_FB_READ_DELTA when plenty of DRAM exists (>=24 KiB arena):
-         * on real ESP8266, delta lazily mallocs a second fb_prev shadow buffer and would OOM! */
-        if (g_coproc_info.has_ccc_delta && g_coproc_info.arena_cap >= 24576UL) {
+        /* High-RAM ESP32 (>=24 KiB arena): single-buffer FB0 + COPROC_FB_PACK_DIRTY_XOR!
+         * Real ESP8266 (<24 KiB arena): double-buffered FB0/FB1 + COPROC_FB_PACK_RLE (0 B fb_prev)! */
+        if (g_coproc_info.arena_cap >= 24576UL) {
             doom_hud_set_single_fb(1u);
             set_display_base_atomic(SPIRAM_FB0_BASE);
             snes_pad_poll(&g_pad);
@@ -341,10 +330,8 @@ int main(void) {
                 }
                 stream_vb = read_vblank_counter();
 
-                /* Start delta stream immediately at VBLANK line 174 (don't spend VBLANK
-                 * scanlines decoding audio before streaming — pump audio right after!). */
                 if (coproc_link_fb_draw_wait()) {
-                    if (coproc_link_stream_ccc_delta(SPIRAM_FB0_BASE, view_row0, 0u, view_rows)) {
+                    if (coproc_link_stream_4bpp_xor(SPIRAM_FB0_BASE, view_y0, view_h)) {
                         fps_frames++;
                     }
                 }
@@ -356,7 +343,6 @@ int main(void) {
                 last_vb = now_vb;
 
                 snes_pad_poll(&g_pad);
-                /* Press START / ESC / TAB in-game to return to SD Map Selector! */
                 if ((g_pad.pressed & BTN_START) || g_pad.key == KEY_ESC || g_pad.key == KEY_TAB) {
                     break;
                 }
@@ -405,7 +391,7 @@ int main(void) {
             if (doom_game_render_frame(fps_display)) {
                 doom_audio_pump();
                 uint32_t back_base = back_idx ? SPIRAM_FB1_BASE : SPIRAM_FB0_BASE;
-                if (coproc_link_stream_ccc_rows(back_base, view_row0, 0u, view_rows)) {
+                if (coproc_link_stream_4bpp_rle(back_base, view_y0, view_h)) {
                     set_display_base_atomic(back_base);
                     back_idx ^= 1u;
                     fps_frames++;

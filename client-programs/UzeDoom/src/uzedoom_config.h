@@ -12,7 +12,7 @@
 #endif
 
 #ifndef UZEDOOM_BUILD_NUM
-#define UZEDOOM_BUILD_NUM 15UL
+#define UZEDOOM_BUILD_NUM 16UL
 #endif
 
 /* ==================== Standard Uzebox Pinout ==================== */
@@ -43,38 +43,36 @@
 #define UBRR_1790K      1   /* 1,789,773 baud (default coprocessor speed) */
 #define UBRR_3580K      0   /* 3,579,545 baud (turbo speed) */
 
-/* ==================== 192x112 256-Color 4x4 CCC Layout ==================== */
-#define VIDEO_W         192u
-#define VIDEO_H         112u
-#define BLOCKS_X        48u
-#define BLOCKS_Y        28u
-#define ROW_BYTES       192u    /* 96 B fg/bg + 48 B pat_hi + 48 B pat_lo */
-#define FRAME_BYTES     5376u   /* 28 * 192 B */
+/* ==================== 160x132 16-Color Pixel-Exact 4bpp Layout ==================== */
+#define VIDEO_W         160u
+#define VIDEO_H         132u
+#define FB_STRIDE       80u     /* 160 px @ 4bpp = 80 bytes/scanline (hi=left, lo=right) */
+#define FRAME_BYTES     10560u  /* 132 * 80 B */
+#define ROW_BYTES       160u    /* Safe SPI RAM chunk unit (2 scanlines = 160 B) */
 
-/* NTSC scanline window (112 active lines centered in 262-line NTSC frame ->
- * 88 bottom VBLANK lines [174..261] + 47 top blank lines [9..55] = 135 blank lines!) */
+/* NTSC scanline window (132 active lines centered in 262-line NTSC frame ->
+ * 76 bottom VBLANK lines [186..261] + 44 top blank lines [9..52] = 120 blank lines!) */
 #define NTSC_CYCLES_PER_LINE  1820u
-#define PREFETCH_ROW0_START   56u
-#define ACTIVE_START_LINE     62u
-#define ACTIVE_END_LINE       174u   /* last active line is 173 */
-#define VBLANK_LINE           174u
+#define PREFETCH_LINE         53u
+#define ACTIVE_START_LINE     54u
+#define ACTIVE_END_LINE       186u   /* last active line is 185 */
+#define VBLANK_LINE           186u
 #define TOTAL_LINES           262u
 
-/* Screen band partitioning (in 4-pixel CCC block rows):
- *   Rows  0.. 1 (y =  0..  7,  8 px): Compact top status / FPS / toast bar
- *   Rows  2..22 (y =  8.. 91, 84 px): 192x84 256-color textured 3D viewport (16,128 px <= 16,384!)
- *   Rows 23..27 (y = 92..111, 20 px): Compact half-height Doom steel HUD */
-#define VIEW_W          192u
-#define VIEW_H          84u
-#define VIEW_ROW_START  2u
-#define VIEW_ROW_COUNT  21u     /* 21 * 4 = 84 scanlines */
-#define HUD_ROW_START   23u
-#define HUD_ROW_COUNT   5u      /* 5 * 4 = 20 scanlines (compact half-height HUD) */
+/* Screen band partitioning (in exact scanlines):
+ *   y =   0..  7 (  8 px): Crisp top status / FPS / toast bar (40 cols x 4x8 font)
+ *   y =   8..107 (100 px): 160x100 16-color pixel-exact 3D viewport (8,000 B in ESP DRAM!)
+ *   y = 108..131 ( 24 px): Crisp pixel-exact Doom steel HUD + 20x22 Doomguy portrait */
+#define VIEW_W          160u
+#define VIEW_H          100u
+#define VIEW_Y_START    8u
+#define HUD_Y_START     108u
+#define HUD_H           24u
 
-/* ==================== 128 KiB SPI RAM Double-Buffered CCC FB ==================== */
+/* ==================== 128 KiB SPI RAM Double-Buffered 4bpp FB ==================== */
 #define SPIRAM_RAW_MASK 0x1FFFFUL
-#define SPIRAM_FB0_BASE 0x00000UL  /* Front/back buffer A: 0x00000..0x01AFF (6,912 B) */
-#define SPIRAM_FB1_BASE 0x02000UL  /* Front/back buffer B: 0x02000..0x03AFF (6,912 B) */
+#define SPIRAM_FB0_BASE 0x00000UL  /* Front/back buffer A: 0x00000..0x0293F (10,560 B) */
+#define SPIRAM_FB1_BASE 0x02A00UL  /* Front/back buffer B: 0x02A00..0x0533F (10,560 B) */
 
 /* ==================== Audio PCM Ring Buffer (15,734 Hz) ==================== */
 #define AUDIO_RING_SIZE 1024u
