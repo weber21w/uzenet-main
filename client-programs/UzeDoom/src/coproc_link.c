@@ -233,7 +233,7 @@ static void send_set_baud(uint32_t baud) {
 static uint8_t try_enter_coproc_at(uint16_t ubrr, uint16_t wait_ms) {
     uart_init_ubrr(ubrr);
     uart_rx_flush();
-    tx_pstr(PSTR("\r\nAT+COPROC=1\r\n"));
+    tx_pstr(PSTR("\r\nAT+COPROC=1,0\r\n"));
     return wait_for_ok(wait_ms);
 }
 
