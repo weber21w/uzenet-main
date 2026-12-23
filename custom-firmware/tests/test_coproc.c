@@ -2834,7 +2834,123 @@ int main(void) {
         assert(env.last_len == sizeof(coproc_rsp_apu_pcm_t) + 16u);
     }
 
+    /* Suite 37: CP1610 CPU (Intellivision) + COPROC_FB_OP_STIC 16-color 4bpp + collisions */
+    {
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 130, 0, NULL, 0);
+        /* Slot 0: EXEC/ROM (4 KiB @ $1000); Slot 1: SysRAM/STIC (2 KiB @ $0000);
+         * Slot 2: GROM+GRAM (2560 B @ $3000, low 2048 B RO) */
+        coproc_cmd_arena_load_t a0 = { 0, COPROC_BUF_CPU_MEM, 0, 4096 };
+        coproc_cmd_arena_load_t a1 = { 1, COPROC_BUF_CPU_MEM, 0, 2048 };
+        coproc_cmd_arena_load_t a2 = { 2, COPROC_BUF_CPU_MEM, 0, 2560 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 131, 0, &a0, sizeof(a0));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 132, 0, &a1, sizeof(a1));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 133, 0, &a2, sizeof(a2));
+
+        uint16_t prog[44]; memset(prog, 0, sizeof(prog));
+        /* ISR at $1004: MVII #$0055, R3; MVO R3, $0202; PULR R7 */
+        prog[4] = 0x02BBu; prog[5] = 0x0055u;
+        prog[6] = 0x0243u; prog[7] = 0x0202u;
+        prog[8] = 0x02B7u;
+        /* Main at $1010 */
+        prog[0x10] = 0x0001u; prog[0x11] = 0x02B8u; prog[0x12] = 0x0034u; prog[0x13] = 0x0012u;
+        prog[0x14] = 0x0270u; /* PSHR R0 */
+        prog[0x15] = 0x02B8u; prog[0x16] = 0x0000u; /* MVII #0, R0 */
+        prog[0x17] = 0x02B1u; /* PULR R1 -> $1234 */
+        prog[0x18] = 0x02BAu; prog[0x19] = 0x0004u; /* MVII #4, R2 */
+        prog[0x1A] = 0x00D0u; /* ADDR R2, R0 */
+        prog[0x1B] = 0x0012u; /* DECR R2 */
+        prog[0x1C] = 0x022Cu; prog[0x1D] = 0x0003u; /* BNEQ $101A */
+        prog[0x1E] = 0x0240u; prog[0x1F] = 0x0200u; /* MVO R0, $0200 */
+        prog[0x20] = 0x0241u; prog[0x21] = 0x0201u; /* MVO R1, $0201 */
+        prog[0x22] = 0x02BCu; prog[0x23] = 0x00AAu; /* MVII #$AA, R4 */
+        prog[0x24] = 0x0244u; prog[0x25] = 0x3000u; /* MVO R4, $3000 (GROM RO) */
+        prog[0x26] = 0x0244u; prog[0x27] = 0x3800u; /* MVO R4, $3800 (GRAM RW) */
+        prog[0x28] = 0x0002u; /* EIS */
+        prog[0x29] = 0x0034u; /* NOP */
+        prog[0x2A] = 0x0000u; /* HLT */
+
+        uint8_t wr0[sizeof(coproc_cmd_arena_load_t) + 88];
+        coproc_cmd_arena_load_t aw = { 0, COPROC_BUF_CPU_MEM, 0, 4096 };
+        memcpy(wr0, &aw, sizeof(aw));
+        for (int i = 0; i < 44; i++) {
+            wr0[sizeof(aw) + i * 2] = (uint8_t)(prog[i] & 0xFFu);
+            wr0[sizeof(aw) + i * 2 + 1] = (uint8_t)(prog[i] >> 8);
+        }
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 134, 0, wr0, sizeof(wr0));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* Map pages 0..3 */
+        uint8_t mmbuf[sizeof(coproc_cmd_cpu_mem_map_t) + 4 * sizeof(coproc_mem_region_t)];
+        coproc_cmd_cpu_mem_map_t mm = { 1, 0, 4, 0 };
+        coproc_mem_region_t regs[4] = {
+            { COPROC_MAP_ARENA_RW,  1, 0, 2048, 0, 0 },
+            { COPROC_MAP_ARENA_RO,  0, 0, 4096, 0, 0 },
+            { COPROC_MAP_UNMAPPED,  0, 0,    0, 0xFF, 0 },
+            { COPROC_MAP_ARENA_RW8, 2, 0, 2560, 0, 8 }
+        };
+        memcpy(mmbuf, &mm, sizeof(mm));
+        memcpy(mmbuf + sizeof(mm), regs, sizeof(regs));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_MEM_MAP, 135, 0, mmbuf, sizeof(mmbuf));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        coproc_cmd_cpu_config_t ccfg = { COPROC_CPU_CP1610, 0, 0x1010, 0x02F1, COPROC_CPU_CFG_RESET };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_CONFIG, 136, 0, &ccfg, sizeof(ccfg));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        coproc_cmd_cpu_step_t cst = { 500, 0, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_STEP, 137, 0, &cst, sizeof(cst));
+        assert(env.last_op == COPROC_RSP_CPU_RESULT);
+        coproc_rsp_cpu_result_t cres; memcpy(&cres, env.last_data, sizeof(cres));
+        assert(cres.status == COPROC_CPU_STATUS_HALTED && cres.a == 10u);
+
+        /* Trigger IRQ -> executes ISR at $1004, writes 0x55 to $0202, returns */
+        coproc_cmd_cpu_irq_t irq = { COPROC_CPU_IRQ_PULSE, 0, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_IRQ, 138, 0, &irq, sizeof(irq));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_STEP, 139, 0, &cst, sizeof(cst));
+        assert(env.last_op == COPROC_RSP_CPU_RESULT);
+
+        /* Verify slot 1 ($0200=10, $0201=0x1234, $0202=0x55) and slot 2 (GROM[0]=0, GRAM[0]=0xAA) */
+        uint8_t *s1 = ctx.arena + ctx.slots[1].offset;
+        uint8_t *s2 = ctx.arena + ctx.slots[2].offset;
+        assert((uint16_t)(s1[0x400] | ((uint16_t)s1[0x401] << 8)) == 10u);
+        assert((uint16_t)(s1[0x402] | ((uint16_t)s1[0x403] << 8)) == 0x1234u);
+        assert((uint16_t)(s1[0x404] | ((uint16_t)s1[0x405] << 8)) == 0x0055u);
+        assert(s2[0] == 0u && s2[2048] == 0xAAu);
+
+        /* Test COPROC_FB_OP_STIC 160x192 4bpp + MOB collisions */
+        coproc_cmd_fb_config_t fcfg; memset(&fcfg, 0, sizeof(fcfg));
+        fcfg.width = 160; fcfg.height = 192; fcfg.out_fmt = COPROC_FMT_4BPP;
+        fcfg.flags = COPROC_FB_FLAG_PACKED_4BPP;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 140, 0, &fcfg, sizeof(fcfg));
+        assert(env.last_op == COPROC_RSP_ACK);
+        memset(s1, 0, 2048);
+        memset(s2, 0, 2560);
+        memset(s2 + 2048, 0xFF, 8);
+        s1[0x28 * 2] = 1u;
+        s1[0x400] = 0x06u; s1[0x401] = 0x08u;
+        s1[0x00 * 2] = 8u;  s1[0x00 * 2 + 1] = 0x03u;
+        s1[0x08 * 2] = 8u;  s1[0x08 * 2 + 1] = 0x00u;
+        s1[0x10 * 2] = 2u;  s1[0x10 * 2 + 1] = 0x08u;
+        s1[0x01 * 2] = 10u; s1[0x01 * 2 + 1] = 0x03u;
+        s1[0x09 * 2] = 8u;  s1[0x09 * 2 + 1] = 0x00u;
+        s1[0x11 * 2] = 5u;  s1[0x11 * 2 + 1] = 0x08u;
+
+        coproc_fb_op_stic_t stic_op = {
+            COPROC_FB_OP_STIC, 1, 0x0400, 2, 2, 0, 2048, 1,
+            COPROC_STIC_FLAG_ENABLE | COPROC_STIC_FLAG_FORCE_DIRTY, 0, 0xFFFF
+        };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 141, 0, &stic_op, sizeof(stic_op));
+        assert(env.last_op == COPROC_RSP_ACK);
+        assert((ctx.fb_pixels[0] >> 4) == 2u);
+        assert((ctx.fb_pixels[4] >> 4) == 5u);
+        assert((ctx.fb_pixels[8] >> 4) == 1u);
+        uint16_t c0 = (uint16_t)(s1[0x18 * 2] | ((uint16_t)s1[0x18 * 2 + 1] << 8));
+        uint16_t c1 = (uint16_t)(s1[0x19 * 2] | ((uint16_t)s1[0x19 * 2 + 1] << 8));
+        assert((c0 & 0x0102u) == 0x0102u);
+        assert((c1 & 0x0101u) == 0x0101u);
+    }
+
     coproc_ctx_free(&ctx);
-    printf("test_coproc: all 36 suites passed\n");
+    printf("test_coproc: all 37 suites passed\n");
     return 0;
 }
