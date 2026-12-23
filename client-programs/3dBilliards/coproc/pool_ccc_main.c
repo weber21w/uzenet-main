@@ -40,7 +40,7 @@ typedef struct __attribute__((packed)) {
 static const UzenetRomIdentityMarker g_uzenet_rom_id PROGMEM __attribute__((used)) = {
     { 'U','Z','R','O','M','I','D','1' },
     { '3','D','B','I','L','L','R','D' },
-    10UL
+    11UL
 };
 
 /* ==================== Shared Globals with video_ccc.S ==================== */

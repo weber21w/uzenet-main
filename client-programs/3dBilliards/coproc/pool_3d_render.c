@@ -60,9 +60,9 @@ static const uint8_t kBallRgb332[16] PROGMEM = {
 };
 
 /* Command batch builder reusing g_shared_scratch[384].
- * Cap each FB_DRAW batch to 96 B (6 B hdr + 96 B = 102 B <= 128 B ESP8266
- * hardware UART0 RX FIFO!) so real ESP8266 never drops bytes at 894,886 bps. */
-#define OP_BUF_CAP 96u
+ * Cap each FB_DRAW batch to 58 B (6 B hdr + 58 B = 64 B <= single PA7 un_worker
+ * budget=64 wake, matching hardware-proven UNOS UCP_TX_CAP!). */
+#define OP_BUF_CAP 58u
 #define g_op_buf   g_shared_scratch
 static uint16_t g_op_len = 0u;
 static int16_t  g_band_y = 0;
@@ -172,7 +172,7 @@ static void op_text_P(int16_t x, int16_t y, const char *ps, uint8_t fg) {
     int16_t by = (int16_t)(y - g_band_y);
     if (by >= (int16_t)g_band_h || by + 8 <= 0) return;
     uint8_t len = 0u;
-    while (pgm_read_byte(ps + len) && len < 44u) len++;
+    while (pgm_read_byte(ps + len) && len < 42u) len++;
     if (!len) return;
     uint16_t tot = (uint16_t)(sizeof(coproc_fb_op_glyph_run_t) + len);
     if (g_op_len + tot > OP_BUF_CAP) (void)op_flush();
@@ -193,7 +193,7 @@ static void op_text(int16_t x, int16_t y, const char *s, uint8_t fg) {
     int16_t by = (int16_t)(y - g_band_y);
     if (by >= (int16_t)g_band_h || by + 8 <= 0) return;
     uint8_t len = 0u;
-    while (s[len] && len < 44u) len++;
+    while (s[len] && len < 42u) len++;
     if (!len) return;
     uint16_t tot = (uint16_t)(sizeof(coproc_fb_op_glyph_run_t) + len);
     if (g_op_len + tot > OP_BUF_CAP) (void)op_flush();
