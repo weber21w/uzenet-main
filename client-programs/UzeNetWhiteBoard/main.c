@@ -117,7 +117,7 @@ enum {
 static const uint8_t k_wb_rom_id[20] PROGMEM __attribute__((used)) = {
     'U','Z','R','O','M','I','D','1',
     'U','Z','W','B','0','0','0','1',
-    0x02u, 0x00u, 0x00u, 0x00u
+    0x03u, 0x00u, 0x00u, 0x00u
 };
 
 static const uint8_t wb_font5x7[95][5] PROGMEM = {
@@ -309,6 +309,12 @@ static void cp_uart_9600(void) {
 
 static void cp_uart_115200(void) {
     UCSR0A = _BV(U2X0); UBRR0H = 0u; UBRR0L = 30u;
+    UCSR0B = _BV(RXEN0) | _BV(TXEN0);
+    UCSR0C = _BV(UCSZ01) | _BV(UCSZ00);
+}
+
+static void cp_uart_895k(void) {
+    UCSR0A = 0u; UBRR0H = 0u; UBRR0L = 1u; /* 894,886 bps: ~0% err on ESP8266 */
     UCSR0B = _BV(RXEN0) | _BV(TXEN0);
     UCSR0C = _BV(UCSZ01) | _BV(UCSZ00);
 }
@@ -1780,56 +1786,158 @@ static void wb_handle_canvas_input(uint16_t pad_edge, uint8_t btn, uint8_t btn_e
 }
 
 /* =========================================================================
- * Coprocessor Initialization (AT+COPROC + 1.79 Mbps + 160x176 4bpp FB)
+ * Coprocessor Initialization (Hardware-hardened ESP8266 + CUEX + Web Emu)
+ *   - Open-drain ONLY on PA7 & PD3 (never drives 5V high into 3.3V ESP8266)
+ *   - Tries warm AT+COPROC first (no forced reset), with 2048B borrow_net=1
+ *     arena (0 B heap) so full 14,080 B 4bpp FB + UMX1 fit on real ESP8266!
+ *   - On failure: open-drain PD3 cold reset + 2.4s boot settle + AT retry,
+ *     plus pure-binary PA7 fallback (matching UNOS hardware init).
+ *   - Auto-negotiates 1,789,772 bps with 894,886 bps hardware-safe fallback.
  * ========================================================================= */
-static uint8_t wb_coproc_init(void) {
-    UnPa7Release();
-    DDRD |= _BV(PD3);
-    PORTD &= (uint8_t)~_BV(PD3);
-    WaitVsync(3u);
-    PORTD |= _BV(PD3);
-    WaitVsync(25u);
-
-    cp_uart_9600();
-    while (UCSR0A & _BV(RXC0)) (void)UDR0;
-    cp_puts_P(PSTR("AT\r\n"));
-    if (!cp_wait_substr_P(PSTR("OK"), 250000ul)) {
-        cp_uart_115200();
+static uint8_t wb_pa7_enter_once(void) {
+    DDRA &= (uint8_t)~_BV(PA7); PORTA &= (uint8_t)~_BV(PA7);
+    uint16_t hi = 0u, g = 600u;
+    while (hi < 140u) {
+        if (!g--) return 0u;
         while (UCSR0A & _BV(RXC0)) (void)UDR0;
-        cp_puts_P(PSTR("AT\r\n"));
-        if (!cp_wait_substr_P(PSTR("OK"), 80000ul)) {
-            cp_uart_9600();
+        _delay_us(900);
+        if (PINA & _BV(PA7)) hi++; else hi = 0u;
+    }
+    DDRA |= _BV(PA7);
+    _delay_ms(50); /* ~50 ms UM_PULSE (33..90 ms) */
+    DDRA &= (uint8_t)~_BV(PA7);
+    for (g = 1700u; (PINA & _BV(PA7)) && g--; ) {
+        while (UCSR0A & _BV(RXC0)) (void)UDR0;
+        _delay_us(900);
+    }
+    if (PINA & _BV(PA7)) return 0u;
+    for (g = 600u; !(PINA & _BV(PA7)) && g--; ) {
+        while (UCSR0A & _BV(RXC0)) (void)UDR0;
+        _delay_us(900);
+    }
+    if (!(PINA & _BV(PA7))) return 0u;
+    _delay_ms(4);
+    while (UCSR0A & _BV(RXC0)) (void)UDR0;
+    DDRA |= _BV(PA7); /* Assert PA7 READY */
+    uint8_t st = 0u;
+    for (uint8_t outer = 0u; outer < 6u; outer++) {
+        for (uint16_t sp = 60000u; sp--; ) {
+            if (UCSR0A & _BV(RXC0)) {
+                uint8_t b = UDR0;
+                if (b == 0x7Eu) { if (st == 4u) return 1u; st = 1u; }
+                else if (st == 1u && b == 0x80u) st = 2u;
+                else if (st == 2u && b == 'U')   st = 3u;
+                else if (st == 3u && b == 'N')   st = 4u;
+            }
+        }
+    }
+    DDRA &= (uint8_t)~_BV(PA7);
+    return 0u;
+}
+
+static uint8_t wb_try_at_enter(uint8_t *baud_mode_out) {
+    /* Try 9600 (Uzebox default) then 115200 (ESP-AT factory default) */
+    for (uint8_t bm = 0u; bm < 2u; bm++) {
+        if (bm == 0u) cp_uart_9600();
+        else          cp_uart_115200();
+        while (UCSR0A & _BV(RXC0)) (void)UDR0;
+        cp_puts_P(PSTR("\r\nAT\r\n"));
+        if (!cp_wait_substr_P(PSTR("OK"), 220000ul)) {
             while (UCSR0A & _BV(RXC0)) (void)UDR0;
+            cp_puts_P(PSTR("AT\r\n"));
+            if (!cp_wait_substr_P(PSTR("OK"), 180000ul)) continue;
+        }
+        *baud_mode_out = bm;
+        /* Request minimal 2 KiB arena with borrow_net=1 (0 B heap) so full
+         * 14,080 B 4bpp FB + UMX1 fit comfortably in real ESP8266 DRAM! */
+        static const char c0[] PROGMEM = "AT+COPROC=1,0,2048,1\r\n";
+        static const char c1[] PROGMEM = "AT+COPROC=1,0,2048\r\n";
+        static const char c2[] PROGMEM = "AT+COPROC=1,0,4096\r\n";
+        static const char c3[] PROGMEM = "AT+COPROC=1,0\r\n";
+        const char *cmds[4] = { c0, c1, c2, c3 };
+        for (uint8_t ci = 0u; ci < 4u; ci++) {
+            while (UCSR0A & _BV(RXC0)) (void)UDR0;
+            cp_puts_P(cmds[ci]);
+            if (cp_wait_substr_P(PSTR("OK"), 450000ul)) return 1u;
+        }
+    }
+    return 0u;
+}
+
+static uint8_t wb_coproc_init(void) {
+    /* Open-drain ONLY on PA7 (GPIO0) & PD3 (ESP RST); never drive 5V high! */
+    DDRA &= (uint8_t)~_BV(PA7); PORTA &= (uint8_t)~_BV(PA7);
+    DDRD &= (uint8_t)~_BV(PD3); PORTD &= (uint8_t)~_BV(PD3);
+
+    uint8_t boot_bm = 0u; /* 0=9600, 1=115200 */
+    uint8_t entered = wb_try_at_enter(&boot_bm);
+
+    if (!entered) {
+        /* Cold open-drain PD3 reset + 2.4s settle for real ESP8266 boot */
+        spi_fill_rect_disp(20u, 88u, 120u, 20u, C_NAVY);
+        spi_draw_str_P_disp(26u, 94u, PSTR("BOOTING ESP8266..."), C_YELLOW, C_NAVY, 1u);
+        DDRD |= _BV(PD3);
+        WaitVsync(4u);
+        DDRD &= (uint8_t)~_BV(PD3);
+        WaitVsync(145u); /* ~2.42 s for ESP8266 ROM + ESP-AT + WiFi settle */
+        entered = wb_try_at_enter(&boot_bm);
+    }
+
+    if (!entered) {
+        /* Fallback: pure-binary PA7 UzeNet entry (0xA5 mux @ 9600, like UNOS) */
+        cp_uart_9600();
+        boot_bm = 0u;
+        if (wb_pa7_enter_once()) {
+            uint8_t seq = cp_next_seq();
+            ucp_avr_tx_frame(COPROC_CMD_EXIT, seq, (uint8_t)(COPROC_FLAG_NO_CRC | COPROC_FLAG_NO_ACK), 0, 0u, cp_put, 0);
+            WaitVsync(4u);
+            while (UCSR0A & _BV(RXC0)) (void)UDR0;
+            entered = 1u;
         }
     }
 
-    /* Request 22 KiB arena (14,080 B 4bpp FB + 475 B font + 160 B row + scratch) */
-    cp_puts_P(PSTR("AT+COPROC=1,0,22528\r\n"));
-    if (!cp_wait_substr_P(PSTR("OK"), 500000ul)) {
-        cp_puts_P(PSTR("AT+COPROC=1,0,18432\r\n"));
-        if (!cp_wait_substr_P(PSTR("OK"), 500000ul)) { g_init_err = 1u; return 0u; }
-    }
+    if (!entered) { g_init_err = 1u; return 0u; }
 
     ucp_avr_rx_init(&g_rx, g_rx_buf, WB_RX_CAP);
     {
-        uint8_t seq = cp_next_seq();
-        ucp_avr_ping(seq, COPROC_FLAG_NO_CRC, cp_put, 0);
-        if (!cp_wait_rsp(COPROC_RSP_PONG, seq)) { g_init_err = 2u; return 0u; }
+        uint8_t pong_ok = 0u;
+        for (uint8_t tries = 0u; tries < 3u && !pong_ok; tries++) {
+            uint8_t seq = cp_next_seq();
+            ucp_avr_ping(seq, COPROC_FLAG_NO_CRC, cp_put, 0);
+            if (cp_wait_rsp(COPROC_RSP_PONG, seq)) pong_ok = 1u;
+        }
+        if (!pong_ok) { g_init_err = 2u; return 0u; }
     }
 
-    /* Switch to exact 1,789,772 bps */
+    /* Try 1,789,772 bps first; fall back cleanly to 894,886 bps (0% ESP8266 err) */
     {
+        uint8_t pong_ok = 0u;
         uint8_t seq = cp_next_seq();
         ucp_avr_set_baud(seq, 1789772ul, COPROC_FLAG_NO_ACK | COPROC_FLAG_NO_CRC, cp_put, 0);
         cp_tx_drain();
-        WaitVsync(1u);
+        WaitVsync(2u);
         cp_uart_1789k();
         while (UCSR0A & _BV(RXC0)) (void)UDR0;
-        uint8_t pong_ok = 0u;
-        for (uint8_t tries = 0u; tries < 4u && !pong_ok; tries++) {
+        for (uint8_t tries = 0u; tries < 3u && !pong_ok; tries++) {
             seq = cp_next_seq();
             ucp_avr_ping(seq, COPROC_FLAG_NO_CRC, cp_put, 0);
             if (cp_wait_rsp(COPROC_RSP_PONG, seq)) pong_ok = 1u;
+        }
+        if (!pong_ok) {
+            /* Restore boot baud and negotiate rock-solid 894,886 bps */
+            if (boot_bm == 0u) cp_uart_9600(); else cp_uart_115200();
+            WaitVsync(1u);
+            seq = cp_next_seq();
+            ucp_avr_set_baud(seq, 894886ul, COPROC_FLAG_NO_ACK | COPROC_FLAG_NO_CRC, cp_put, 0);
+            cp_tx_drain();
+            WaitVsync(2u);
+            cp_uart_895k();
+            while (UCSR0A & _BV(RXC0)) (void)UDR0;
+            for (uint8_t tries = 0u; tries < 3u && !pong_ok; tries++) {
+                seq = cp_next_seq();
+                ucp_avr_ping(seq, COPROC_FLAG_NO_CRC, cp_put, 0);
+                if (cp_wait_rsp(COPROC_RSP_PONG, seq)) pong_ok = 1u;
+            }
         }
         if (!pong_ok) { g_init_err = 3u; return 0u; }
     }
