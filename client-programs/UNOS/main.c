@@ -70,8 +70,8 @@ volatile uint8_t  uos_coproc_chat_cnt;
 volatile uint8_t  uos_coproc_web_cnt;
 
 #define UCP_RX_CAP        512u
-#define UCP_TX_CAP        120u /* 3B short hdr + 120B = 123B: fits in 128B ESP8266 UART0 RX FIFO */
-#define UCP_CHUNK_ROWS      4u /* 4 RLE rows/chunk via 256B HBlank RX ring (steps to 1 on retry) */
+#define UCP_TX_CAP         61u /* 3B 0xA6 short hdr + 61B = 64B: single ESP8266 un_worker budget=64 wake */
+#define UCP_CHUNK_ROWS      3u /* <= 3*73+10 = 229B < 255B worst-case: 0% chance of 256B ring wrap! */
 
 /* ESP8266 20 KiB Arena Slot Allocation (total 14,043 B <= 20,480 B!) */
 #define SLOT_FONT5X7        0u  /*   475 B */
@@ -178,7 +178,7 @@ static void uart_set_baud(uint8_t u2x, uint16_t ubrr) {
     UCSR0B = _BV(RXEN0) | _BV(TXEN0);
 }
 static void uart_set_9600(void)   { uart_set_baud(_BV(U2X0), 372u); }
-static void uart_set_fast(void)   { uart_set_baud(0u, 3u); } /* 447,443 bps: 640 cyc/B (ESP -0.11%), 2x FIFO margin! */
+static void uart_set_fast(void)   { uart_set_baud(0u, 4u); } /* 357,955 bps: 800 cyc/B (ESP +0.22%), 1600 > 1449 active-video gap -> 0 DOR0! */
 static void uart_tx(uint8_t b) {
     while (!(UCSR0A & _BV(UDRE0))) {}
     UDR0 = b;
@@ -214,23 +214,32 @@ extern volatile uint8_t uzos_uart_rx_ring[256];
 extern volatile uint8_t uzos_uart_rx_wr;
 static uint8_t uart_rx_rd = 0u;
 
+static uint8_t uart_rx_direct_safe(void) {
+    /* Active video (sync_phase==3, sync_pulse 228..13) and VSync serration EQ
+     * (sync_phase==1, 6x 910-clk pulses) drain UDR0 into uzos_uart_rx_ring[] with
+     * zero HSync jitter. Guard only those windows plus 120 clks before entry! */
+    if (sync_phase == 1u) return 0u;
+    if (sync_phase == 0u && sync_pulse == 1u && TCNT1 >= 790u) return 0u;
+    if (!uos_coproc_ready || sync_phase != 3u || sync_pulse <= 12u || sync_pulse > 229u) return 1u;
+    return (uint8_t)(sync_pulse == 229u && TCNT1 < 1700u);
+}
+
 static uint8_t uart_rx_try(uint8_t *out, uint8_t *err) {
+    if (uart_rx_direct_safe()) {
+        uint8_t st = UCSR0A;
+        if (st & _BV(RXC0)) {
+            uint8_t b = UDR0;
+            if (err && (st & (_BV(DOR0) | _BV(FE0)))) *err = (st & _BV(DOR0)) ? 2u : 3u;
+            if (uart_rx_rd == uzos_uart_rx_wr) {
+                *out = b;
+                return 1u;
+            }
+            uzos_uart_rx_ring[uzos_uart_rx_wr++] = b;
+        }
+    }
     if (uart_rx_rd != uzos_uart_rx_wr) {
         *out = uzos_uart_rx_ring[uart_rx_rd++];
         return 1u;
-    }
-    /* Only touch UDR0 directly when video ISR is not active/imminent */
-    if (!uos_coproc_ready || sync_phase != 3u || sync_pulse <= 12u || sync_pulse >= 236u) {
-        uint8_t st = UCSR0A;
-        if (st & _BV(RXC0)) {
-            if (uart_rx_rd != uzos_uart_rx_wr) {
-                *out = uzos_uart_rx_ring[uart_rx_rd++];
-                return 1u;
-            }
-            *out = UDR0;
-            if (err && (st & (_BV(DOR0) | _BV(FE0)))) *err = (st & _BV(DOR0)) ? 2u : 3u;
-            return 1u;
-        }
     }
     return 0u;
 }
@@ -238,7 +247,9 @@ static uint8_t uart_rx_try(uint8_t *out, uint8_t *err) {
 static void uart_flush_rx(void) __attribute__((noinline));
 static void uart_flush_rx(void) {
     uart_rx_rd = uzos_uart_rx_wr;
-    while (UCSR0A & _BV(RXC0)) { volatile uint8_t d = UDR0; (void)d; }
+    if (uart_rx_direct_safe()) {
+        while (UCSR0A & _BV(RXC0)) { volatile uint8_t d = UDR0; (void)d; }
+    }
     uart_rx_rd = uzos_uart_rx_wr;
 }
 static void uart_drain_quiet(void) __attribute__((noinline));
@@ -323,7 +334,7 @@ static void coproc_tx_frame(uint8_t op, const void *payload, uint16_t len) {
 static uint8_t coproc_send_and_ack(uint8_t op, const void *payload, uint16_t len) __attribute__((noinline));
 static uint8_t coproc_send_and_ack(uint8_t op, const void *payload, uint16_t len) {
     coproc_tx_frame(op, payload, len);
-    return coproc_recv_reply(COPROC_RSP_ACK, 1600u);
+    return coproc_recv_reply(COPROC_RSP_ACK, uos_coproc_ready ? 200u : 1600u);
 }
 
 /* =========================================================================
@@ -2454,17 +2465,22 @@ static uint8_t stream_next_chunk(void) {
     } else {
         /* Live desktop path: HBlank RX ring drains active video with zero DOR0! */
         coproc_tx_frame(COPROC_CMD_FB_READ_LINES, &rl, sizeof(rl));
-        got = coproc_recv_reply(COPROC_RSP_FB_LINES, 1200u);
+        got = coproc_recv_reply(COPROC_RSP_FB_LINES, 300u);
         if (!got) {
             stream_force_rle = 1u;
-            if (++stream_fails >= 8u) {
-                uart_drain_quiet();
+            stream_fails++;
+            if (stream_fails == 4u || stream_fails == 8u) uart_drain_quiet();
+            if (stream_fails >= 12u) {
+                /* Never lock up the desktop if ESP8266 drops a stream chunk */
+                streaming = 0u;
+                stream_force_rle = 0u;
                 stream_fails = 0u;
             }
             return 0u;
         }
     }
-    stream_force_rle = 0u;
+    /* Keep stream_force_rle set for the rest of this stream so DIRTY_RLE never skips
+     * rows whose dirty bit was already cleared by an earlier timed-out chunk! */
     stream_fails = 0u;
     const uint8_t *pl = ucp_avr_rx_payload(&ucp_rx);
     uint16_t plen = ucp_rx.hdr.length;
@@ -2498,7 +2514,7 @@ static uint8_t stream_next_chunk(void) {
         if (hit_cur) UosCursorShow();
     }
     stream_y = (uint16_t)(stream_y + (lines ? lines : want));
-    if (stream_y >= stream_y_end) { streaming = 0; uos_coproc_frames++; }
+    if (stream_y >= stream_y_end) { streaming = 0; stream_force_rle = 0u; stream_fails = 0u; uos_coproc_frames++; }
     return 1;
 }
 
@@ -3170,8 +3186,8 @@ static uint8_t init_coprocessor(void) {
     }
     if (!pong_ok) { uos_coproc_err = 2; return 0; }
 
-    /* Step 2: Binary baud switch to 447,443 bps (640 cyc/B, ESP -0.11%, 2x FIFO margin) */
-    coproc_cmd_set_baud_t sb = { 447443ul, 0u, {0, 0, 0} };
+    /* Step 2: Binary baud switch to 357,955 bps (800 cyc/B, ESP +0.22%, 2x FIFO = 1600 > 1449 raster) */
+    coproc_cmd_set_baud_t sb = { 357955ul, 0u, {0, 0, 0} };
     coproc_tx_frame(COPROC_CMD_SET_BAUD, &sb, sizeof(sb));
     spin_wait(560u); /* ~50 ms: 14B TX @ 9600 (~15 ms) + ESP 2 ms shift drain */
 

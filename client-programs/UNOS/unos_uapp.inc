@@ -377,7 +377,11 @@ static uint8_t uapp_run_from_spi(uint16_t spi_addr, const char *name, int32_t *o
         if (dlen > 1792u) goto fail;
         uint16_t vmem = 2048u;
         if (coproc_arena_cap < 14000ul) {
-            vmem = (uint16_t)((dlen + 511u) & ~255u);
+            uint16_t used = (uint16_t)(1152u + clen);
+            uint16_t avail = (coproc_arena_cap > used) ? (uint16_t)((coproc_arena_cap - used) & ~63u) : 1024u;
+            if (avail < vmem) vmem = avail;
+            uint16_t min_v = (uint16_t)((dlen + 767u) & ~63u);
+            if (vmem < min_v) vmem = min_v;
             if (vmem < 1024u) vmem = 1024u;
             if (vmem > 2048u) vmem = 2048u;
         }

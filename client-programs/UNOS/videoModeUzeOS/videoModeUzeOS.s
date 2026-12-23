@@ -248,10 +248,42 @@ uzos_uart_rx_wr:
     nop
 .endm
 
+#if UOS_COPROC && UZEOS_BPP == 2 && UZEOS_COLOR5
+/* Constant 16-clock UART RX drain into 256B page-aligned ring buffer.
+ * Clobbers r16, r18, ZL, ZH only; preserves r1, YH, r22..r27! */
+.macro UZEOS_UART_DRAIN_16 lbl
+    lds  r16,_SFR_MEM_ADDR(UCSR0A)         /* 2 */
+    sbrs r16,RXC0                          /* 1 (empty) / 2 (has byte) */
+    rjmp \lbl\()_no                        /* 2 (empty -> 5) */
+    lds  r18,_SFR_MEM_ADDR(UDR0)           /* 2 */
+    lds  ZL,uzos_uart_rx_wr                /* 2 */
+    ldi  ZH,hi8(uzos_uart_rx_ring)         /* 1 */
+    st   Z,r18                             /* 2 */
+    inc  ZL                                /* 1 */
+    sts  uzos_uart_rx_wr,ZL                /* 2 */
+    rjmp \lbl\()_end                       /* 2 => 16 clks exact */
+\lbl\()_no:
+    .rept 11
+    nop
+    .endr                                  /* => 5+11 = 16 clks exact */
+\lbl\()_end:
+.endm
+#endif
+
 /* One-time lock to a Timer1 line. No timer polling occurs inside active video. */
 .macro UZEOS_SYNC_FIRST_LINE
     ldi  r16,(1<<OCF1A)
     sts  _SFR_MEM_ADDR(TIFR1),r16
+#if UOS_COPROC && UZEOS_BPP == 2 && UZEOS_COLOR5
+    /* Drain UDR0 every ~23 clks until TCNT1 >= 1536 (<= 284 clks before OCF1A=1820),
+     * then enter the tight 5-clk OCF1A lock with zero extra HSync jitter. */
+0:
+    UZEOS_UART_DRAIN_16 .Lpre0
+    lds  r16,_SFR_MEM_ADDR(TCNT1L)
+    lds  r16,_SFR_MEM_ADDR(TCNT1H)
+    cpi  r16,6
+    brlo 0b
+#endif
 1:
     lds  r16,_SFR_MEM_ADDR(TIFR1)
     sbrs r16,OCF1A
@@ -259,11 +291,23 @@ uzos_uart_rx_wr:
     ldi  r16,(1<<OCF1A)
     sts  _SFR_MEM_ADDR(TIFR1),r16
 
+#if UOS_COPROC && UZEOS_BPP == 2 && UZEOS_COLOR5
+    /* Exact 94-clock post-sync pad: 2x16-clk UART drains (32) + 60-clk loop + 2 nop = 94 */
+    UZEOS_UART_DRAIN_16 .Lsync0
+    UZEOS_UART_DRAIN_16 .Lsync1
+    ldi  r16,20
+2:
+    dec  r16
+    brne 2b
+    nop
+    nop
+#else
     ldi  r16,31
 2:
     dec  r16
     brne 2b
     nop
+#endif
 .endm
 
 sub_video_mode_uzos:
@@ -299,28 +343,6 @@ sub_video_mode_uzos:
 #endif
 #endif
     UZEOS_SYNC_FIRST_LINE
-
-#if UOS_COPROC && UZEOS_BPP == 2 && UZEOS_COLOR5
-/* Constant 16-clock UART RX drain into 256B page-aligned ring buffer.
- * Clobbers r16, r18, ZL, ZH only; preserves r1, YH, r22..r27! */
-.macro UZEOS_UART_DRAIN_16 lbl
-    lds  r16,_SFR_MEM_ADDR(UCSR0A)         /* 2 */
-    sbrs r16,RXC0                          /* 1 (empty) / 2 (has byte) */
-    rjmp \lbl\()_no                        /* 2 (empty -> 5) */
-    lds  r18,_SFR_MEM_ADDR(UDR0)           /* 2 */
-    lds  ZL,uzos_uart_rx_wr                /* 2 */
-    ldi  ZH,hi8(uzos_uart_rx_ring)         /* 1 */
-    st   Z,r18                             /* 2 */
-    inc  ZL                                /* 1 */
-    sts  uzos_uart_rx_wr,ZL                /* 2 */
-    rjmp \lbl\()_end                       /* 2 => 16 clks exact */
-\lbl\()_no:
-    .rept 11
-    nop
-    .endr                                  /* => 5+11 = 16 clks exact */
-\lbl\()_end:
-.endm
-#endif
 
 .Luzos_line:
     /* Buffered normal update_sound is 167 clocks. Its pre-edge work keeps the

@@ -612,6 +612,16 @@ do_eq:
     pop r19
     pop r18
     ldi ZL,181-9+4-7-25
+#elif UOS_COPROC && UZEOS_BPP == 2 && UZEOS_COLOR5
+    /* Consume 40 existing delay clocks (10 * 4), preserving the 774-clk serration edge
+     * while draining up to 2 UART RX bytes every 910 clocks (zero DOR0 during VSync EQ!). */
+    push r16
+    push r18
+    UZEOS_UART_DRAIN_16 .Leq0
+    UZEOS_UART_DRAIN_16 .Leq1
+    pop r18
+    pop r16
+    ldi ZL,181-9+4-7-10
 #else
     ldi ZL,181-9+4-7
 #endif
