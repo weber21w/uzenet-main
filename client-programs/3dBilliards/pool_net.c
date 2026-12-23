@@ -2,7 +2,9 @@
 #if POOL_UZENET
 #include <string.h>
 #include "network/vendor/un_minimal.h"
+#ifndef POOL_COPROC_3D
 #include "pool_net_compat.h"
+#endif
 
 #define CF_RX_PEND   0x01u
 #define CF_RX_NEXT   0x02u
@@ -27,8 +29,15 @@ static struct {
 static uint8_t Idle(void){return !(link.pending || link.length);}
 static void UartCfg(uint16_t ubrr, uint8_t on){PoolNet_UartConfig(ubrr,on);pn.uart_on=on;}
 static void FinishFail(void){
-    pn.phase=PN_FAILED;pn.reusable=0;pn.saved_ubrr=0;
+    pn.phase=PN_FAILED;
+#ifdef POOL_COPROC_3D
+    /* Keep active 1.79 Mbaud PA7/coproc link alive so 3D UI & Y RETRY stay instant. */
+    um_abort(&link);
+    pn.reusable=(pn.saved_ubrr!=0);
+#else
+    pn.reusable=0;pn.saved_ubrr=0;
     um_abort(&link);UartCfg(POOL_UBRR_9600,0);PoolNet_Reset();
+#endif
 }
 static void Fail(uint8_t reason){
     pn.error=reason;pn.reusable=0;
@@ -59,8 +68,13 @@ static uint8_t AppendUpper(char *dst, uint8_t pos, const uint8_t *src, uint8_t n
 static void TrimEnd(char *dst, uint8_t n){while(n && dst[n-1]==' ')n--;dst[n]=0;}
 static uint8_t SendStart(void){
     memset(body,0,sizeof body);
+#ifdef POOL_COPROC_3D
+    memcpy(body+3,"3DBILLRD",8);
+    uint32_t compat=0x3DB11106UL ^ ((uint32_t)pn.net_race*0x9e3779b9UL);
+#else
     memcpy(body+3,"UZE8BALL",8);
     uint32_t compat=POOL_NET_COMPAT ^ ((uint32_t)pn.net_race*0x9e3779b9UL);
+#endif
     memcpy(body+11,&compat,4);
     body[19]=1;body[20]=2;body[21]=0x44;
     return Req(UM_START,21);
@@ -72,6 +86,10 @@ static void BeginCold(uint16_t now){
 void PoolNet_Init(void){
     char *sb=pn.status_buf;memset(&pn,0,sizeof pn);pn.status_buf=sb;
     UartCfg(POOL_UBRR_9600,0);um_abort(&link);
+}
+void PoolNet_AttachActivePa7(uint16_t ubrr){
+    pn.reusable=(ubrr!=0);
+    pn.saved_ubrr=ubrr;
 }
 void PoolNet_SetStatusBuf(char *buf){pn.status_buf=buf;}
 void PoolNet_Start(uint16_t now, uint8_t race){

@@ -3303,7 +3303,69 @@ int main(void) {
         assert((ctx.fb_dirty_rows[50u >> 3] & (1u << (50u & 7u))) == 0u);
     }
 
+    /* Suite 40: COPROC_FB_OP_SPHERE_Z (3D lit/rolling/striped/specular/shadowed spheres) */
+    {
+        coproc_cmd_fb_config_t fcfg; memset(&fcfg, 0, sizeof(fcfg));
+        fcfg.width = 64; fcfg.height = 48; fcfg.out_fmt = COPROC_FMT_8BPP;
+        fcfg.clear_color = 0x18u; /* green felt */
+        fcfg.flags = COPROC_FB_FLAG_ZBUFFER;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 191, 0, &fcfg, sizeof(fcfg));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* 1. Red solid sphere with specular + dither + shadow + ZWRITE at (20,20,r=8,z=50)
+         * 2. Striped blue sphere overlapping at (24,20,r=8,z=80) -> behind red sphere!
+         * 3. Cue ball with red measles dots at (48,20,r=7,z=40) */
+        uint8_t ops[3u * sizeof(coproc_fb_op_sphere_z_t)];
+        coproc_fb_op_sphere_z_t s0 = {
+            COPROC_FB_OP_SPHERE_Z, 0x07u, 0xFFu,
+            COPROC_SPHERE_FLAG_SPOT | COPROC_SPHERE_FLAG_SPECULAR | COPROC_SPHERE_FLAG_DITHER |
+            COPROC_SPHERE_FLAG_ZTEST | COPROC_SPHERE_FLAG_ZWRITE | COPROC_SPHERE_FLAG_SHADOW,
+            20, 20, 8, 50,  0, 0, 127,  -40, -55, 108,  3, 4
+        };
+        coproc_fb_op_sphere_z_t s1 = {
+            COPROC_FB_OP_SPHERE_Z, 0xC0u, 0xFFu,
+            COPROC_SPHERE_FLAG_STRIPE | COPROC_SPHERE_FLAG_SPECULAR |
+            COPROC_SPHERE_FLAG_ZTEST | COPROC_SPHERE_FLAG_ZWRITE,
+            24, 20, 8, 80,  0, 127, 0,  -40, -55, 108,  0, 0
+        };
+        coproc_fb_op_sphere_z_t s2 = {
+            COPROC_FB_OP_SPHERE_Z, 0xFFu, 0x07u,
+            COPROC_SPHERE_FLAG_CUE_DOTS | COPROC_SPHERE_FLAG_SPECULAR,
+            48, 20, 7, 40,  0, 0, 127,  -40, -55, 108,  0, 0
+        };
+        memcpy(ops, &s0, sizeof(s0));
+        memcpy(ops + sizeof(s0), &s1, sizeof(s1));
+        memcpy(ops + 2u * sizeof(s0), &s2, sizeof(s2));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 192, 0, ops, sizeof(ops));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* Verify red sphere won Z-test at overlap (22,20), blue visible at (30,20) */
+        uint8_t p_front = ctx.fb_pixels[20u * 64u + 22u];
+        uint8_t p_back  = ctx.fb_pixels[20u * 64u + 30u];
+        uint8_t p_back_lit = ctx.fb_pixels[18u * 64u + 29u];
+        assert((p_front & 0x07u) > 0u);          /* red/white spot from front sphere */
+        assert(((p_back >> 6) & 0x03u) >= 1u && (p_back & 0x3Fu) == 0u); /* shaded blue limb */
+        assert(((p_back_lit >> 6) & 0x03u) >= 2u); /* brighter blue toward light */
+        /* Verify striped sphere has white pole at top (25,13) outside s0 */
+        uint8_t p_pole = ctx.fb_pixels[13u * 64u + 25u];
+        assert((p_pole & 0x07u) >= 5u && ((p_pole >> 3) & 0x07u) >= 5u);
+        /* Verify contact shadow darkened felt below-right of red sphere at (23,29) */
+        uint8_t p_sh = ctx.fb_pixels[29u * 64u + 23u];
+        assert(p_sh != 0x18u && ((p_sh >> 3) & 0x07u) < 3u);
+        /* Verify cue ball center (48,20) has red measles dot (R > G,B) */
+        uint8_t p_cue = ctx.fb_pixels[20u * 64u + 48u];
+        assert((p_cue & 0x07u) > ((p_cue >> 3) & 0x07u));
+        /* Verify specular highlight produced bright white pixel in upper-left quadrant of s0 */
+        int bright_spec = 0;
+        for (int y = 14; y <= 20; y++) {
+            for (int x = 14; x <= 20; x++) {
+                if (ctx.fb_pixels[y * 64 + x] == 0xFFu) bright_spec++;
+            }
+        }
+        assert(bright_spec > 0);
+    }
+
     coproc_ctx_free(&ctx);
-    printf("test_coproc: all 39 suites passed\n");
+    printf("test_coproc: all 40 suites passed\n");
     return 0;
 }

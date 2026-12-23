@@ -17,6 +17,7 @@ enum { PN_OFF, PN_ENTER, PN_BAUD, PN_BAUD_WAIT, PN_START, PN_MATCH,
 #if POOL_UZENET
 extern char gChatTx[POOL_CHAT_MAX+1], gChatRx[POOL_CHAT_MAX+1];
 void PoolNet_Init(void);
+void PoolNet_AttachActivePa7(uint16_t ubrr);
 void PoolNet_Start(uint16_t now, uint8_t race);
 void PoolNet_Close(uint16_t now);
 void PoolNet_Pump(uint16_t now);

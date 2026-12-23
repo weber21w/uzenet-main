@@ -834,7 +834,8 @@ enum {
     COPROC_FB_OP_LIGHT_TABLE    = 0x19, /* Select 256B light remap table bank */
     COPROC_FB_OP_POLY_FLAT      = 0x1A,
     COPROC_FB_OP_STIC           = 0x1B, /* Native Intellivision AY-3-8900 STIC 16-color renderer */
-    COPROC_FB_OP_RASTER_LAYERS  = 0x1C  /* Generic 1bpp scanline bit-layer compositor + overlap mask */
+    COPROC_FB_OP_RASTER_LAYERS  = 0x1C, /* Generic 1bpp scanline bit-layer compositor + overlap mask */
+    COPROC_FB_OP_SPHERE_Z       = 0x1D  /* 3D lit/rolling/striped/specular sphere with contact shadow */
 };
 
 typedef struct COPROC_PACKED {
@@ -1076,6 +1077,29 @@ typedef struct COPROC_PACKED {
     uint8_t  bits_hi;      /* Pattern bits 32..39 */
     uint32_t bits_lo;      /* Pattern bits 0..31 */
 } coproc_raster_layer_t;
+
+#define COPROC_SPHERE_FLAG_STRIPE   (1u << 0) /* Equatorial colored band, alt_color poles */
+#define COPROC_SPHERE_FLAG_SPOT     (1u << 1) /* Dual circular alt_color spot around +/-axis */
+#define COPROC_SPHERE_FLAG_SPECULAR (1u << 2) /* Glossy white Blinn-Phong specular highlight */
+#define COPROC_SPHERE_FLAG_DITHER   (1u << 3) /* 4x4 Bayer ordered dither on RGB332 shading */
+#define COPROC_SPHERE_FLAG_ZTEST    (1u << 4) /* Depth-test against fb_zbuf */
+#define COPROC_SPHERE_FLAG_ZWRITE   (1u << 5) /* Update fb_zbuf on pass (implies ZTEST) */
+#define COPROC_SPHERE_FLAG_SHADOW   (1u << 6) /* Soft ALPHA50 contact shadow ellipse under ball */
+#define COPROC_SPHERE_FLAG_CUE_DOTS (1u << 7) /* 6-axis pro-cup alt_color spin dots */
+
+typedef struct COPROC_PACKED {
+    uint8_t  op;           /* COPROC_FB_OP_SPHERE_Z (0x1D) */
+    uint8_t  base_color;   /* RGB332 main sphere color */
+    uint8_t  alt_color;    /* RGB332 pole/spot/cue-dot color */
+    uint8_t  flags;        /* COPROC_SPHERE_FLAG_* */
+    int16_t  cx;           /* Screen center X */
+    int16_t  cy;           /* Screen center Y */
+    uint8_t  radius;       /* Pixel radius 1..63 (0 = skip) */
+    uint8_t  depth;        /* 0..255 Z value when ZTEST/ZWRITE set */
+    int8_t   ax, ay, az;   /* Q0.7 (-127..127) orientation axis in screen space */
+    int8_t   lx, ly, lz;   /* Q0.7 (-127..127) light dir (0,0,0 => default (-38,-56,108)) */
+    int8_t   sh_dx, sh_dy; /* Shadow offset px (0,0 => auto (+r/3,+r/2) when SHADOW) */
+} coproc_fb_op_sphere_z_t;
 
 typedef struct COPROC_PACKED {
     uint8_t  op;           /* COPROC_FB_OP_CLIP (w==0 or h==0 resets to full FB) */

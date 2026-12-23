@@ -1671,6 +1671,161 @@ static void fb_circle(coproc_ctx_t *ctx, int16_t cx, int16_t cy, uint8_t r, uint
     }
 }
 
+static void fb_sphere_z(coproc_ctx_t *ctx, const coproc_fb_op_sphere_z_t *sp) {
+    if (!ctx->fb_pixels || sp->radius == 0u || fb_is_2bpp(ctx) || fb_is_4bpp(ctx)) return;
+    static const uint8_t s_bayer4[16] = {
+         0,  8,  2, 10,
+        12,  4, 14,  6,
+         3, 11,  1,  9,
+        15,  7, 13,  5
+    };
+    int16_t r = (sp->radius > 63u) ? 63 : (int16_t)sp->radius;
+    int zwrite = (sp->flags & COPROC_SPHERE_FLAG_ZWRITE) != 0u;
+    int ztest = ((sp->flags & COPROC_SPHERE_FLAG_ZTEST) != 0u || zwrite) && (ctx->fb_zbuf != NULL);
+
+    /* Optional soft ALPHA50 contact shadow ellipse underneath sphere */
+    if (sp->flags & COPROC_SPHERE_FLAG_SHADOW) {
+        int16_t sdx = (sp->sh_dx || sp->sh_dy) ? (int16_t)sp->sh_dx : (int16_t)((r + 2) / 3);
+        int16_t sdy = (sp->sh_dx || sp->sh_dy) ? (int16_t)sp->sh_dy : (int16_t)((r + 1) / 2);
+        int16_t scx = (int16_t)(sp->cx + sdx);
+        int16_t scy = (int16_t)(sp->cy + sdy);
+        int32_t rx = (int32_t)r;
+        int32_t ry = (int32_t)((r * 3) / 4);
+        if (ry < 1) ry = 1;
+        int32_t rx2 = rx * rx, ry2 = ry * ry;
+        int32_t lim = rx2 * ry2;
+        for (int16_t dy = (int16_t)-ry; dy <= (int16_t)ry; dy++) {
+            int16_t yy = (int16_t)(scy + dy);
+            if (yy < ctx->clip_y0 || yy >= ctx->clip_y1) continue;
+            int32_t dy_term = (int32_t)dy * dy * rx2;
+            uint32_t row_off = (uint32_t)yy * ctx->fb_w;
+            for (int16_t dx = (int16_t)-rx; dx <= (int16_t)rx; dx++) {
+                if ((int32_t)dx * dx * ry2 + dy_term > lim) continue;
+                int16_t xx = (int16_t)(scx + dx);
+                if (xx < ctx->clip_x0 || xx >= ctx->clip_x1) continue;
+                uint32_t idx = row_off + (uint32_t)xx;
+                if (ztest && sp->depth >= ctx->fb_zbuf[idx]) continue;
+                ctx->fb_pixels[idx] = rgb332_blend50(ctx->fb_pixels[idx], 0x00u);
+                fb_mark_dirty(ctx, yy);
+            }
+        }
+    }
+
+    /* Normalize light vector L and Blinn-Phong half-vector H = norm(L + V) */
+    int32_t lx = sp->lx, ly = sp->ly, lz = sp->lz;
+    if ((lx | ly | lz) == 0) { lx = -38; ly = -56; lz = 108; }
+    else {
+        uint32_t lmag = isqrt32((uint32_t)(lx * lx + ly * ly + lz * lz));
+        if (lmag > 0u) { lx = (lx * 127) / (int32_t)lmag; ly = (ly * 127) / (int32_t)lmag; lz = (lz * 127) / (int32_t)lmag; }
+    }
+    int32_t hx = lx, hy = ly, hz = lz + 127;
+    {
+        uint32_t hmag = isqrt32((uint32_t)(hx * hx + hy * hy + hz * hz));
+        if (hmag > 0u) { hx = (hx * 127) / (int32_t)hmag; hy = (hy * 127) / (int32_t)hmag; hz = (hz * 127) / (int32_t)hmag; }
+    }
+
+    /* Orientation axis A (and orthogonal B, C for 6-axis cue-ball spin dots) */
+    int32_t ax = sp->ax, ay = sp->ay, az = sp->az;
+    if ((ax | ay | az) == 0) { ax = 0; ay = 0; az = 127; }
+    else {
+        uint32_t amag = isqrt32((uint32_t)(ax * ax + ay * ay + az * az));
+        if (amag > 0u) { ax = (ax * 127) / (int32_t)amag; ay = (ay * 127) / (int32_t)amag; az = (az * 127) / (int32_t)amag; }
+    }
+    int32_t bx = 0, by = 0, bz = 0, cx_a = 0, cy_a = 0, cz_a = 0;
+    if (sp->flags & COPROC_SPHERE_FLAG_CUE_DOTS) {
+        /* Pick reference axis least parallel to A */
+        if (ax < 90 && ax > -90) { bx = 0; by = az; bz = -ay; }
+        else { bx = -az; by = 0; bz = ax; }
+        uint32_t bmag = isqrt32((uint32_t)(bx * bx + by * by + bz * bz));
+        if (bmag > 0u) { bx = (bx * 127) / (int32_t)bmag; by = (by * 127) / (int32_t)bmag; bz = (bz * 127) / (int32_t)bmag; }
+        cx_a = (ay * bz - az * by) >> 7;
+        cy_a = (az * bx - ax * bz) >> 7;
+        cz_a = (ax * by - ay * bx) >> 7;
+    }
+
+    int32_t r2 = (int32_t)r * r + (int32_t)(r >> 1);
+    int use_stripe = (sp->flags & COPROC_SPHERE_FLAG_STRIPE) != 0u;
+    int use_spot   = (sp->flags & COPROC_SPHERE_FLAG_SPOT) != 0u;
+    int use_dots   = (sp->flags & COPROC_SPHERE_FLAG_CUE_DOTS) != 0u;
+    int use_spec   = (sp->flags & COPROC_SPHERE_FLAG_SPECULAR) != 0u;
+    int use_dither = (sp->flags & COPROC_SPHERE_FLAG_DITHER) != 0u;
+
+    for (int16_t dy = (int16_t)-r; dy <= r; dy++) {
+        int16_t yy = (int16_t)(sp->cy + dy);
+        if (yy < ctx->clip_y0 || yy >= ctx->clip_y1) continue;
+        int32_t dy2 = (int32_t)dy * dy;
+        int32_t ny = ((int32_t)dy * 127) / r;
+        if (ny < -127) ny = -127; else if (ny > 127) ny = 127;
+        uint32_t row_off = (uint32_t)yy * ctx->fb_w;
+        for (int16_t dx = (int16_t)-r; dx <= r; dx++) {
+            if ((int32_t)dx * dx + dy2 > r2) continue;
+            int16_t xx = (int16_t)(sp->cx + dx);
+            if (xx < ctx->clip_x0 || xx >= ctx->clip_x1) continue;
+            if (ztest) {
+                uint32_t zi = row_off + (uint32_t)xx;
+                if (sp->depth >= ctx->fb_zbuf[zi]) continue;
+                if (zwrite) ctx->fb_zbuf[zi] = sp->depth;
+            }
+            int32_t nx = ((int32_t)dx * 127) / r;
+            if (nx < -127) nx = -127; else if (nx > 127) nx = 127;
+            int32_t rem = 16129 - nx * nx - ny * ny;
+            int32_t nz = (rem > 0) ? (int32_t)isqrt32((uint32_t)rem) : 0;
+
+            uint8_t col = sp->base_color;
+            int32_t da = (nx * ax + ny * ay + nz * az) >> 7;
+            int32_t ada = (da < 0) ? -da : da;
+            if (use_stripe) {
+                if (ada > 70) col = sp->alt_color;
+            } else if (use_spot) {
+                if (ada >= 106) {
+                    col = (ada >= 121 && r >= 5) ? 0x00u : sp->alt_color;
+                }
+            } else if (use_dots) {
+                int32_t db = (nx * bx + ny * by + nz * bz) >> 7;
+                int32_t dc = (nx * cx_a + ny * cy_a + nz * cz_a) >> 7;
+                if (ada >= 120 || db >= 120 || db <= -120 || dc >= 120 || dc <= -120)
+                    col = sp->alt_color;
+            }
+
+            /* Lambert diffuse + soft ambient + Blinn-Phong specular */
+            int32_t ndotl = (nx * lx + ny * ly + nz * lz) >> 7;
+            int32_t lit = 56 + ((ndotl > 0) ? ((ndotl * 200) >> 7) : 0);
+            int32_t spec = 0;
+            if (use_spec) {
+                int32_t ndoth = (nx * hx + ny * hy + nz * hz) >> 7;
+                if (ndoth > 105) {
+                    int32_t s = ndoth - 105;
+                    spec = (s * s * 3) >> 2;
+                    if (spec > 255) spec = 255;
+                }
+            }
+
+            /* Unpack RGB332 (give pure-black 8-ball subtle charcoal curvature on lit side) */
+            int32_t rv, gv, bv;
+            if (col == 0x00u) {
+                rv = ((26 * lit) >> 8) + spec;
+                gv = ((26 * lit) >> 8) + spec;
+                bv = ((34 * lit) >> 8) + spec;
+            } else {
+                rv = ((((int32_t)(col & 7u) * 36) * lit) >> 8) + spec;
+                gv = ((((int32_t)((col >> 3) & 7u) * 36) * lit) >> 8) + spec;
+                bv = ((((int32_t)((col >> 6) & 3u) * 85) * lit) >> 8) + spec;
+            }
+            if (use_dither) {
+                int32_t d = (int32_t)s_bayer4[((yy & 3) << 2) | (xx & 3)] - 8;
+                rv += d * 2;
+                gv += d * 2;
+                bv += d * 5;
+            }
+            if (rv < 0) rv = 0; else if (rv > 255) rv = 255;
+            if (gv < 0) gv = 0; else if (gv > 255) gv = 255;
+            if (bv < 0) bv = 0; else if (bv > 255) bv = 255;
+            uint8_t out_c = (uint8_t)(((bv >> 6) << 6) | ((gv >> 5) << 3) | (rv >> 5));
+            fb_put(ctx, xx, yy, out_c);
+        }
+    }
+}
+
 static void fb_flood_fill(coproc_ctx_t *ctx, int16_t sx, int16_t sy,
                           uint8_t fill_c, uint8_t border_c, uint8_t mode) {
     if (!ctx->fb_pixels || sx < 0 || sy < 0 || (uint16_t)sx >= ctx->fb_w || (uint16_t)sy >= ctx->fb_h) return;
@@ -3100,6 +3255,10 @@ static uint8_t coproc_exec_fb_draw(coproc_ctx_t *ctx, const uint8_t *payload,
             coproc_fb_op_stic_t stc; memcpy(&stc, payload + pos, sizeof(stc));
             fb_stic_render(ctx, &stc);
             pos = (uint16_t)(pos + sizeof(stc));
+        } else if (op == COPROC_FB_OP_SPHERE_Z && pos + sizeof(coproc_fb_op_sphere_z_t) <= length) {
+            coproc_fb_op_sphere_z_t sp; memcpy(&sp, payload + pos, sizeof(sp));
+            fb_sphere_z(ctx, &sp);
+            pos = (uint16_t)(pos + sizeof(sp));
         } else if (op == COPROC_FB_OP_POLY_FLAT && pos + sizeof(coproc_fb_op_poly_flat_t) <= length) {
             coproc_fb_op_poly_flat_t pf; memcpy(&pf, payload + pos, sizeof(pf));
             uint32_t vbytes = (uint32_t)pf.vcount * 4u;
