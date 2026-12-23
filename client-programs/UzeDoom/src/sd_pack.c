@@ -8,6 +8,7 @@
 #include "sd_pack.h"
 #include "uzedoom_config.h"
 #include "spiram.h"
+#include "coproc_link.h"
 
 #ifdef __AVR__
 #include <avr/io.h>
@@ -422,24 +423,42 @@ uint8_t sd_pack_init(void) {
 
     UzPackHeader ph;
     if (!sd_file_stream(base_ofs, (uint8_t *)&ph, 0UL, sizeof(ph)) ||
-        !mem_eq((const uint8_t *)ph.magic, "UZDMPAK1", 8u) ||
+        !mem_eq((const uint8_t *)ph.magic, "UZDMPAK2", 8u) ||
         ph.map_count == 0u) {
         spi_restore_spiram_mode();
         return 0u;
     }
+    /* Cache 6-entry UzAssetDir (48 B) into SPI RAM (SPIRAM_ASSET_DIR_BASE) to save ATmega644 SRAM! */
+    uint32_t adir_ofs = base_ofs + sizeof(ph);
+    UzAssetEntry adir[UZ_ASSET_COUNT];
+    if (!sd_file_stream(adir_ofs, (uint8_t *)adir, 0UL, sizeof(adir)) ||
+        !sd_file_stream(adir_ofs, 0, SPIRAM_ASSET_DIR_BASE, sizeof(adir))) {
+        spi_restore_spiram_mode();
+        return 0u;
+    }
     uint8_t cnt = (ph.map_count > UZ_MAX_MAPS) ? UZ_MAX_MAPS : (uint8_t)ph.map_count;
+    uint32_t map_dir_ofs = adir_ofs + sizeof(adir);
     /* Cache map directory entries into SPI RAM (SPIRAM_DIR_BASE) */
-    if (!sd_file_stream(base_ofs + sizeof(ph), 0, SPIRAM_DIR_BASE, (uint32_t)cnt * sizeof(UzPackEntry))) {
+    if (!sd_file_stream(map_dir_ofs, 0, SPIRAM_DIR_BASE, (uint32_t)cnt * sizeof(UzPackEntry))) {
         spi_restore_spiram_mode();
         return 0u;
     }
     uint8_t mcnt = (uint8_t)(ph.flags & 0xFFu);
     if (mcnt > UZ_MAX_TRACKS) mcnt = UZ_MAX_TRACKS;
     if (mcnt > 0u) {
-        uint32_t mdir_ofs = base_ofs + sizeof(ph) + (uint32_t)ph.map_count * sizeof(UzPackEntry);
+        uint32_t mdir_ofs = map_dir_ofs + (uint32_t)ph.map_count * sizeof(UzPackEntry);
         if (!sd_file_stream(mdir_ofs, 0, SPIRAM_MUS_DIR_BASE, (uint32_t)mcnt * sizeof(UzMusicEntry))) {
             mcnt = 0u;
         }
+    }
+    /* Load ALL 15 Freedoom SFX -> SPI RAM (SPIRAM_SFX_BASE) & ALL 8x4 weapons -> SPI RAM (SPIRAM_WEAPONS_BASE) ONCE! */
+    if (adir[UZ_ASSET_SFX].size > 0UL && adir[UZ_ASSET_SFX].size <= SPIRAM_SFX_MAX) {
+        (void)sd_file_stream(base_ofs + adir[UZ_ASSET_SFX].offset, 0,
+                             SPIRAM_SFX_BASE, adir[UZ_ASSET_SFX].size);
+    }
+    if (adir[UZ_ASSET_WEAPONS].size > 0UL && adir[UZ_ASSET_WEAPONS].size <= SPIRAM_WEAPONS_MAX) {
+        (void)sd_file_stream(base_ofs + adir[UZ_ASSET_WEAPONS].offset, 0,
+                             SPIRAM_WEAPONS_BASE, adir[UZ_ASSET_WEAPONS].size);
     }
     g_sd.map_count = cnt;
     g_sd.music_count = mcnt;
@@ -503,6 +522,37 @@ uint8_t sd_pack_load_music(uint8_t track_idx, uint32_t *out_bytes, uint8_t *out_
     return 1u;
 }
 
+uint8_t sd_pack_upload_asset_to_coproc(uint8_t asset_id, uint8_t slot_id, uint8_t buf_type) {
+    if (!g_sd.ready || asset_id >= UZ_ASSET_COUNT) return 0u;
+    UzAssetEntry ae;
+    spiram_read_block(SPIRAM_ASSET_DIR_BASE + (uint32_t)asset_id * sizeof(UzAssetEntry),
+                      (uint8_t *)&ae, sizeof(ae));
+    uint32_t total = ae.size;
+    if (total == 0UL || total > 32768UL) return 0u;
+    uint32_t fbase = g_sd.pack_base_ofs + ae.offset;
+
+    /* Stream in 64 B chunks SD -> stack tmp -> UART -> ESP8266 arena (0 B Flash, 0 B SPI RAM!) */
+    uint8_t tmp[64];
+    uint16_t off = 0u;
+    spi_begin_sd_mode(0u);
+    while (off < (uint16_t)total) {
+        uint16_t chunk = (uint16_t)(total - off);
+        if (chunk > sizeof(tmp)) chunk = sizeof(tmp);
+        if (!sd_file_stream(fbase + off, tmp, 0UL, chunk)) {
+            spi_restore_spiram_mode();
+            return 0u;
+        }
+        uint8_t is_last = (off + chunk >= (uint16_t)total) ? 1u : 0u;
+        if (!coproc_link_upload_chunk(slot_id, buf_type, off, (uint16_t)total, tmp, chunk, is_last)) {
+            spi_restore_spiram_mode();
+            return 0u;
+        }
+        off += chunk;
+    }
+    spi_restore_spiram_mode();
+    return 1u;
+}
+
 #else
 uint8_t sd_pack_init(void) { return 0; }
 uint8_t sd_pack_map_count(void) { return 0; }
@@ -512,4 +562,5 @@ uint8_t sd_pack_music_count(void) { return 0; }
 uint8_t sd_pack_load_music(uint8_t track_idx, uint32_t *out_bytes, uint8_t *out_div) {
     (void)track_idx; (void)out_bytes; (void)out_div; return 0;
 }
+uint8_t sd_pack_upload_asset_to_coproc(uint8_t a, uint8_t s, uint8_t t) { (void)a; (void)s; (void)t; return 0; }
 #endif

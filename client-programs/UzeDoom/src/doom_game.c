@@ -73,6 +73,9 @@ typedef struct {
     uint16_t ammo[4];      /* 0=bullets, 1=shells, 2=rockets, 3=cells */
     uint8_t  fire_cd;
     uint8_t  muzzle_t;
+    uint8_t  anim_t;
+    uint8_t  anim_max;
+    uint8_t  reload_sfx;
     uint8_t  hurt_t;
     uint8_t  pickup_t;
     uint8_t  hurt_floor_t;
@@ -199,10 +202,10 @@ static void set_toast_P(const char *ps) {
 }
 
 static uint8_t weapon_ammo_idx(uint8_t w) {
-    if (w == 1u) return 1u;
-    if (w == 3u) return 2u;
-    if (w == 4u || w == 5u) return 3u;
-    return 0u;
+    if (w == 2u || w == 3u) return 1u; /* Shotgun & Super Shotgun -> Shells */
+    if (w == 5u) return 2u;            /* Rocket Launcher -> Rockets */
+    if (w == 6u || w == 7u) return 3u; /* Plasma & Railgun -> Cells */
+    return 0u;                         /* Pistol & Chaingun -> Bullets (Knife = infinite) */
 }
 
 /* ==================== BSP Sector Lookup & Collision (SPI RAM Backed) ==================== */
@@ -840,46 +843,96 @@ static __attribute__((noinline)) void fire_railgun(void) {
     }
 }
 
+static void fire_knife_slash(void) {
+    int16_t px = (int16_t)(g_pl.x_q4 >> 4);
+    int16_t py = (int16_t)(g_pl.y_q4 >> 4);
+    int16_t cy = cos_q8(g_pl.yaw);
+    int16_t sy = sin_q8(g_pl.yaw);
+
+    int8_t best = -1;
+    uint16_t best_d = 40u; /* ~80 Doom units melee reach */
+    for (uint8_t i = 0; i < MAX_BOTS; i++) {
+        if (g_bots[i].health == 0u) continue;
+        int16_t dx = g_bots[i].x - px;
+        int16_t dy = g_bots[i].y - py;
+        int32_t fwd = ((int32_t)dx * cy + (int32_t)dy * sy) >> 8;
+        if (fwd < 4 || fwd >= (int32_t)best_d) continue;
+        int32_t lat = abs16((int16_t)(((int32_t)dx * sy - (int32_t)dy * cy) >> 8));
+        if (lat <= 18) {
+            best_d = (uint16_t)fwd;
+            best = (int8_t)i;
+        }
+    }
+    if (best >= 0) {
+        damage_bot((uint8_t)best, 45u, 0u);
+        spawn_blood_impact(g_bots[best].x, g_bots[best].y, (int16_t)(g_bots[best].z + 14));
+    } else {
+        int16_t hx = px, hy = py;
+        uint16_t wd = raycast_wall_hit(px, py, cy, sy, 36u, &hx, &hy);
+        if (wd < 36u) {
+            int16_t hz = (int16_t)(g_pl.z + PLAYER_EYE_Z + ((int16_t)g_pl.pitch_px >> 1));
+            spawn_wall_impact(hx, hy, hz, 2u);
+        }
+    }
+}
+
 static void try_fire_weapon(void) {
     if (g_pl.fire_cd > 0u || g_pl.health == 0u) return;
-    uint8_t ai = weapon_ammo_idx(g_pl.weapon);
-    if (g_pl.ammo[ai] == 0u) {
-        /* Auto-fallback to pistol if dry */
-        if (g_pl.weapon != 0u) {
+    if (g_pl.weapon != 0u) {
+        uint8_t ai = weapon_ammo_idx(g_pl.weapon);
+        uint8_t cost = (g_pl.weapon == 3u) ? 2u : 1u;
+        if (g_pl.ammo[ai] == 0u) {
+            /* Auto-fallback to Knife if completely dry */
             g_pl.weapon = 0u;
             g_bar_dirty = 1;
+        } else {
+            g_pl.ammo[ai] = (g_pl.ammo[ai] >= cost) ? (uint16_t)(g_pl.ammo[ai] - cost) : 0u;
+            g_bar_dirty = 1;
         }
-        if (g_pl.ammo[0] == 0u) return;
     }
-    g_pl.ammo[ai]--;
-    g_bar_dirty = 1;
 
     int16_t px = (int16_t)(g_pl.x_q4 >> 4);
     int16_t py = (int16_t)(g_pl.y_q4 >> 4);
+    g_pl.reload_sfx = 0u;
     switch (g_pl.weapon) {
-        case 0u: /* Pistol */
+        case 0u: /* Combat Knife (melee slash, infinite ammo!) */
+            g_pl.fire_cd = 15u; g_pl.muzzle_t = 0u;
+            doom_audio_trigger(SFX_KNIFE);
+            fire_knife_slash();
+            break;
+        case 1u: /* Pistol */
             g_pl.fire_cd = 16u; g_pl.muzzle_t = 5u;
             doom_audio_trigger(SFX_PISTOL);
             fire_hitscan_ray(g_pl.yaw, 18u, 3u, 3u);
             break;
-        case 1u: /* Shotgun: 3 spread hitscan rays with wall spark bursts! */
+        case 2u: /* Pump Shotgun: 3 spread hitscan rays + 4-stage pump anim */
             g_pl.fire_cd = 32u; g_pl.muzzle_t = 7u;
             doom_audio_trigger(SFX_SHOTGUN);
             fire_hitscan_ray((uint16_t)(g_pl.yaw - 420u), 18u, 6u, 2u);
             fire_hitscan_ray(g_pl.yaw,                     22u, 6u, 2u);
             fire_hitscan_ray((uint16_t)(g_pl.yaw + 420u), 18u, 6u, 2u);
             break;
-        case 2u: /* Chaingun */
+        case 3u: /* Double-Barreled Super Shotgun: 6 wide devastating spread rays + break-action reload! */
+            g_pl.fire_cd = 42u; g_pl.muzzle_t = 9u; g_pl.reload_sfx = 1u;
+            doom_audio_trigger(SFX_SSG);
+            fire_hitscan_ray((uint16_t)(g_pl.yaw - 1050u), 19u, 8u, 1u);
+            fire_hitscan_ray((uint16_t)(g_pl.yaw - 620u),  21u, 8u, 2u);
+            fire_hitscan_ray((uint16_t)(g_pl.yaw - 200u),  24u, 8u, 2u);
+            fire_hitscan_ray((uint16_t)(g_pl.yaw + 200u),  24u, 8u, 2u);
+            fire_hitscan_ray((uint16_t)(g_pl.yaw + 620u),  21u, 8u, 2u);
+            fire_hitscan_ray((uint16_t)(g_pl.yaw + 1050u), 19u, 8u, 1u);
+            break;
+        case 4u: /* Chaingun */
             g_pl.fire_cd = 7u; g_pl.muzzle_t = 4u;
             doom_audio_trigger(SFX_CHAINGUN);
             fire_hitscan_ray((uint16_t)(g_pl.yaw + (int16_t)((rng_next() & 255u) - 128)), 16u, 4u, 2u);
             break;
-        case 3u: /* Rocket Launcher */
+        case 5u: /* Rocket Launcher */
             g_pl.fire_cd = 36u; g_pl.muzzle_t = 8u;
             doom_audio_trigger(SFX_ROCKET);
             spawn_projectile(0u, 0u, px, py, (int16_t)(g_pl.z + 14), g_pl.yaw);
             break;
-        case 4u: /* Plasma Rifle */
+        case 6u: /* Plasma Rifle */
             g_pl.fire_cd = 8u; g_pl.muzzle_t = 4u;
             doom_audio_trigger(SFX_PLASMA);
             spawn_projectile(1u, 0u, px, py, (int16_t)(g_pl.z + 14), g_pl.yaw);
@@ -890,6 +943,8 @@ static void try_fire_weapon(void) {
             fire_railgun();
             break;
     }
+    g_pl.anim_max = g_pl.fire_cd;
+    g_pl.anim_t   = g_pl.fire_cd;
 }
 
 static void step_projectiles(uint8_t dt) {
@@ -1037,19 +1092,19 @@ static void step_pickups(uint8_t dt) {
             uint8_t took = 0u;
             switch (kind) {
                 case 0u:
-                    g_pl.weapon_mask |= (1u << 1); g_pl.weapon = 1u;
+                    g_pl.weapon_mask |= (1u << 2); g_pl.weapon = 2u;
                     g_pl.ammo[1] = (uint16_t)(g_pl.ammo[1] + 12u);
                     set_toast_P(PSTR("GOT THE SHOTGUN!")); took = 1u; break;
                 case 1u:
-                    g_pl.weapon_mask |= (1u << 3); g_pl.weapon = 3u;
+                    g_pl.weapon_mask |= (1u << 5); g_pl.weapon = 5u;
                     g_pl.ammo[2] = (uint16_t)(g_pl.ammo[2] + 5u);
                     set_toast_P(PSTR("GOT ROCKET LAUNCHER!")); took = 1u; break;
                 case 2u:
-                    g_pl.weapon_mask |= (1u << 4); g_pl.weapon = 4u;
+                    g_pl.weapon_mask |= (1u << 6); g_pl.weapon = 6u;
                     g_pl.ammo[3] = (uint16_t)(g_pl.ammo[3] + 40u);
                     set_toast_P(PSTR("GOT PLASMA RIFLE!")); took = 1u; break;
                 case 3u:
-                    g_pl.weapon_mask |= (1u << 2); g_pl.weapon = 2u;
+                    g_pl.weapon_mask |= (1u << 4); g_pl.weapon = 4u;
                     g_pl.ammo[0] = (uint16_t)(g_pl.ammo[0] + 30u);
                     set_toast_P(PSTR("GOT THE CHAINGUN!")); took = 1u; break;
                 case 4u: case 5u:
@@ -1111,12 +1166,16 @@ uint8_t doom_game_upload_scene(void) {
                                    SPIRAM_MAP_BASE + g_map.off_sectors,
                                    (uint16_t)((uint16_t)g_map.sector_count * sizeof(UzSec4)))) return 0u;
 
-    if (!coproc_link_upload_pgm(UCP_SLOT_TEX,     COPROC_BUF_RAW, uz_tex_atlas,  sizeof(uz_tex_atlas))) return 0u;
-    if (!coproc_link_upload_pgm(UCP_SLOT_FLATS,   COPROC_BUF_RAW, uz_flat_atlas, sizeof(uz_flat_atlas))) return 0u;
-    if (!coproc_link_upload_pgm(UCP_SLOT_SKY,     COPROC_BUF_RAW, uz_sky_phobos, sizeof(uz_sky_phobos))) return 0u;
-    if (!coproc_link_upload_pgm(UCP_SLOT_PAL,     COPROC_BUF_RAW, uz_pal_lut,    sizeof(uz_pal_lut))) return 0u;
-    if (!coproc_link_upload_weapon_4bpp(UCP_SLOT_WEAPON, uz_weapons[1], uz_weapon_pal, UZ_WEAPON_BYTES)) return 0u;
-    g_uploaded_weapon = 1u;
+    /* Stream all Freedoom textures/flats/sky/palette straight from SD -> ESP8266 (0 B Flash!) */
+    if (!sd_pack_upload_asset_to_coproc(UZ_ASSET_TEX,   UCP_SLOT_TEX,   COPROC_BUF_RAW)) return 0u;
+    if (!sd_pack_upload_asset_to_coproc(UZ_ASSET_FLATS, UCP_SLOT_FLATS, COPROC_BUF_RAW)) return 0u;
+    if (!sd_pack_upload_asset_to_coproc(UZ_ASSET_SKY,   UCP_SLOT_SKY,   COPROC_BUF_RAW)) return 0u;
+    if (!sd_pack_upload_asset_to_coproc(UZ_ASSET_PAL,   UCP_SLOT_PAL,   COPROC_BUF_RAW)) return 0u;
+    /* Upload 4-frame Super Shotgun (weapon 3) sheet from SPI RAM -> ESP8266 Slot 9 */
+    if (!coproc_link_upload_weapon_spiram(UCP_SLOT_WEAPON,
+                                          SPIRAM_WEAPONS_BASE + (uint32_t)3u * UZ_WEAPON_PACKED_BYTES,
+                                          uz_weapon_pal, UZ_WEAPON_SHEET_BYTES)) return 0u;
+    g_uploaded_weapon = 3u;
     return 1u;
 }
 
@@ -1165,14 +1224,17 @@ void doom_game_init(void) {
     g_pl.z           = sec_floor_world(point_in_sector(g_map.spawn_x, g_map.spawn_y));
     g_pl.health      = 100u;
     g_pl.armor       = 50u;
-    g_pl.weapon      = 1u;          /* Start holding Shotgun, all 6 weapons unlocked for testing! */
-    g_pl.weapon_mask = 0x3Fu;       /* All 6 weapons: Pistol, Shotgun, Chaingun, Rocket, Plasma, Railgun */
+    g_pl.weapon      = 3u;          /* Start holding Double-Barreled Super Shotgun, all 8 weapons unlocked! */
+    g_pl.weapon_mask = 0xFFu;       /* All 8: Knife, Pistol, Shotgun, SuperSG, Chaingun, Rocket, Plasma, Railgun */
     g_pl.ammo[0]     = 100u;
     g_pl.ammo[1]     = 40u;
     g_pl.ammo[2]     = 20u;
     g_pl.ammo[3]     = 100u;
     g_pl.fire_cd     = 0u;
     g_pl.muzzle_t    = 0u;
+    g_pl.anim_t      = 0u;
+    g_pl.anim_max    = 0u;
+    g_pl.reload_sfx  = 0u;
     g_pl.hurt_t      = 0u;
     g_pl.pickup_t    = 0u;
     g_pl.hurt_floor_t = 0u;
@@ -1210,6 +1272,16 @@ void doom_game_tick(const SnesPadState *pad, uint8_t dt) {
     }
     if (g_pl.fire_cd > dt) g_pl.fire_cd -= dt; else g_pl.fire_cd = 0u;
     if (g_pl.muzzle_t > dt) g_pl.muzzle_t -= dt; else g_pl.muzzle_t = 0u;
+    if (g_pl.anim_t > dt) {
+        g_pl.anim_t -= dt;
+        /* Super Shotgun break-action snap click on reload close! */
+        if (g_pl.reload_sfx && g_pl.anim_t <= 14u) {
+            g_pl.reload_sfx = 0u;
+            doom_audio_trigger(SFX_DBCLS);
+        }
+    } else {
+        g_pl.anim_t = 0u;
+    }
     if (g_pl.hurt_t > dt) g_pl.hurt_t -= dt; else g_pl.hurt_t = 0u;
     if (g_pl.pickup_t > dt) g_pl.pickup_t -= dt; else g_pl.pickup_t = 0u;
 
@@ -1246,9 +1318,9 @@ void doom_game_tick(const SnesPadState *pad, uint8_t dt) {
         uint8_t on = doom_audio_music_toggle();
         set_toast_P(on ? PSTR("MUSIC ON") : PSTR("MUSIC OFF"));
     }
-    if (k >= '1' && k <= '6') {
+    if (k >= '1' && k <= '8') {
         uint8_t w = (uint8_t)(k - '1');
-        if (g_pl.weapon_mask & (1u << w)) { g_pl.weapon = w; g_bar_dirty = 1u; }
+        if (g_pl.weapon_mask & (1u << w)) { g_pl.weapon = w; g_pl.anim_t = 0u; g_bar_dirty = 1u; }
     }
 
     /* Turning (Left/Right + SNES Mouse DX) */
@@ -1351,10 +1423,11 @@ void doom_game_render_kick(uint8_t fps_now) {
         g_top_dirty = 1u;
     }
 
-    /* Swap weapon sprite into ESP8266 Slot 9 only when player switches weapon! */
+    /* Swap 4-frame weapon sheet into ESP8266 Slot 9 from SPI RAM (zero SD I/O, zero blink!) */
     if (g_pl.weapon != g_uploaded_weapon && g_pl.weapon < UZ_WEAPON_COUNT) {
-        if (coproc_link_upload_weapon_4bpp(UCP_SLOT_WEAPON, uz_weapons[g_pl.weapon],
-                                           uz_weapon_pal, UZ_WEAPON_BYTES)) {
+        if (coproc_link_upload_weapon_spiram(UCP_SLOT_WEAPON,
+                                             SPIRAM_WEAPONS_BASE + (uint32_t)g_pl.weapon * UZ_WEAPON_PACKED_BYTES,
+                                             uz_weapon_pal, UZ_WEAPON_SHEET_BYTES)) {
             g_uploaded_weapon = g_pl.weapon;
         }
     }
@@ -1373,8 +1446,12 @@ void doom_game_render_kick(uint8_t fps_now) {
         sprs[n_spr].z        = g_bots[i].z;
         sprs[n_spr].half_w   = 2u;  /* 8 half-Doom units */
         sprs[n_spr].height   = 7u;  /* 28 half-Doom units */
+        /* 4-step Freedoom marine walk stride animation + attack/hurt frames! */
+        uint8_t wstep = (uint8_t)(((g_tick_cnt >> 3) + i) & 3u);
+        uint8_t walk_mat = (wstep == 0u) ? SPR_MARINE_WALK1
+                         : (wstep == 2u) ? SPR_MARINE_WALK2 : SPR_MARINE_IDLE;
         sprs[n_spr].material = g_bots[i].hurt_t ? SPR_MARINE_HURT
-                               : (g_bots[i].fire_t ? SPR_MARINE_FIRE : SPR_MARINE_IDLE);
+                               : (g_bots[i].fire_t ? SPR_MARINE_FIRE : walk_mat);
         sprs[n_spr].flags    = COPROC_PSPR_TEXTURED | COPROC_PSPR_KEY_TRANS;
         sprs[n_spr].tex_off  = 0u;
         n_spr++;
@@ -1494,20 +1571,38 @@ void doom_game_render_kick(uint8_t fps_now) {
     uint8_t *ops = g_shared_scratch;
     uint16_t pos = 0u;
 
+    /* Compute active weapon animation frame (0..3) from 4-frame sprite sheet in Slot 9! */
+    uint8_t wframe = 0u;
+    if (g_pl.anim_t > 0u && g_pl.anim_max > 0u) {
+        uint8_t el = (uint8_t)(g_pl.anim_max - g_pl.anim_t);
+        if (g_pl.weapon == 4u) { /* Chaingun: alternating spinning barrel frames! */
+            wframe = (g_pl.muzzle_t > 0u) ? (uint8_t)(1u + ((g_tick_cnt >> 2) & 1u)) : 3u;
+        } else if (g_pl.weapon == 0u) { /* Knife: quick windup -> dramatic slash arc -> follow-through */
+            wframe = (el < 3u) ? 1u : (el < 10u) ? 2u : 3u;
+        } else if (g_pl.weapon == 3u) { /* Super Shotgun: blast -> break-open -> shell load -> snap */
+            wframe = (el < 8u) ? 1u : (el < 22u) ? 2u : (el < 36u) ? 3u : 0u;
+        } else {
+            uint8_t q1 = (uint8_t)(g_pl.anim_max >> 2);
+            uint8_t q2 = (uint8_t)(g_pl.anim_max >> 1) + (uint8_t)(q1 >> 1);
+            wframe = (el <= q1) ? 1u : (el <= q2) ? 2u : 3u;
+        }
+    }
+
     /* Weapon walk-bob & recoil kick */
     int16_t bob_x = (int16_t)((cos_q8((uint16_t)g_pl.bob_phase << 8) * (int16_t)g_pl.bob_amp) >> 10);
     int16_t bob_y = abs16((int16_t)((sin_q8((uint16_t)g_pl.bob_phase << 8) * (int16_t)g_pl.bob_amp) >> 11));
-    int16_t kick  = (g_pl.muzzle_t > 0u) ? ((g_pl.weapon == 5u) ? 4 : 3) : 0;
+    int16_t kick  = (g_pl.muzzle_t > 0u) ? ((g_pl.weapon == 3u || g_pl.weapon == 7u) ? 4 : 2) : 0;
     int16_t wx = (int16_t)((VIEW_W / 2) - (UZ_WEAPON_W / 2) + bob_x);
     int16_t wy = (int16_t)(VIEW_H - UZ_WEAPON_H + bob_y + kick);
 
-    /* Muzzle flash burst behind weapon barrel */
-    if (g_pl.muzzle_t > 0u) {
+    /* Muzzle flash burst behind weapon barrel (none for Knife!) */
+    if (g_pl.muzzle_t > 0u && g_pl.weapon != 0u) {
         coproc_fb_op_circle_t mc;
         mc.op     = COPROC_FB_OP_CIRCLE;
-        mc.color  = (g_pl.weapon == 4u || g_pl.weapon == 5u) ? RGB332(1, 7, 3) : RGB332(7, 6, 0);
+        mc.color  = (g_pl.weapon == 6u || g_pl.weapon == 7u) ? RGB332(1, 7, 3) : RGB332(7, 6, 0);
         mc.flags  = 0u;
-        mc.radius = (g_pl.weapon == 5u) ? 12u : (g_pl.weapon == 1u || g_pl.weapon == 3u) ? 10u : 7u;
+        mc.radius = (g_pl.weapon == 3u || g_pl.weapon == 7u) ? 13u
+                  : (g_pl.weapon == 2u || g_pl.weapon == 5u) ? 10u : 7u;
         mc.cx     = (int16_t)(wx + 16);
         mc.cy     = (int16_t)(wy + 1);
         pos = append_op(ops, pos, &mc, sizeof(mc));
@@ -1517,7 +1612,7 @@ void doom_game_render_kick(uint8_t fps_now) {
         pos = append_op(ops, pos, &mc, sizeof(mc));
     }
 
-    /* First-person weapon sprite (color-0 transparent) */
+    /* First-person multi-frame weapon sprite (color-0 transparent) */
     {
         coproc_fb_op_sprite_t sp;
         sp.op           = COPROC_FB_OP_SPRITE;
@@ -1528,7 +1623,7 @@ void doom_game_render_kick(uint8_t fps_now) {
         sp.dst_y        = wy;
         sp.src_w        = UZ_WEAPON_W;
         sp.src_h        = UZ_WEAPON_H;
-        sp.src_offset   = 0u;
+        sp.src_offset   = (uint16_t)wframe * UZ_WEAPON_FRAME_BYTES;
         sp.sheet_stride = UZ_WEAPON_W;
         pos = append_op(ops, pos, &sp, sizeof(sp));
     }
@@ -1545,8 +1640,9 @@ void doom_game_render_kick(uint8_t fps_now) {
         pos = append_op(ops, pos, &r, sizeof(r));
         r.x = cx - 1; r.y = cy_c - 4; r.w = 3; r.h = 9;
         pos = append_op(ops, pos, &r, sizeof(r));
-        /* Bright green-white cross (electric cyan for Railgun!) */
-        r.color = (g_pl.weapon == 5u) ? RGB332(1, 7, 3) : RGB332(3, 7, 1);
+        /* Bright green-white cross (electric cyan for Railgun, amber for Super Shotgun!) */
+        r.color = (g_pl.weapon == 7u) ? RGB332(1, 7, 3)
+                : (g_pl.weapon == 3u) ? RGB332(7, 6, 0) : RGB332(3, 7, 1);
         r.x = cx - 3; r.y = cy_c; r.w = 7; r.h = 1;
         pos = append_op(ops, pos, &r, sizeof(r));
         r.x = cx; r.y = cy_c - 3; r.w = 1; r.h = 7;

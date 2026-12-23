@@ -260,16 +260,20 @@ void doom_hud_draw_status_bar(const DoomHudState *hud) {
     draw_doomguy_face_slice(0u, 0u, hud->face_state, hud->health);
     commit_row_both_fbs(23u, g_hud_row0);
 
-    /* Rows 24..25 (8 px): Big numeric readouts + ARMS 1..6 + Doomguy brows/eyes */
+    /* Rows 24..25 (8 px): Big numeric readouts + ARMS 1..8 + Doomguy brows/eyes */
     row_clear(g_hud_row0, COL_MID_STL);
     row_clear(g_hud_row1, COL_MID_STL);
-    draw_u16_pair(2u, hud->ammo, 3u, COL_RED, COL_MID_STL);
+    if (hud->weapon == 0u) {
+        draw_pstr_pair(2u, PSTR("---"), COL_GOLD, COL_MID_STL);
+    } else {
+        draw_u16_pair(2u, hud->ammo, 3u, COL_RED, COL_MID_STL);
+    }
     draw_u16_pair(8u, hud->health, 3u, (hud->health < 30u) ? COL_ORANGE : COL_RED, COL_MID_STL);
     draw_char_pair(11u, '%', COL_RED, COL_MID_STL);
-    for (uint8_t w = 0; w < 6u; w++) {
+    for (uint8_t w = 0; w < 8u; w++) {
         uint8_t owned = (hud->weapon_mask & (1u << w)) ? 1u : 0u;
         uint8_t col = (w == hud->weapon) ? COL_CYAN : (owned ? COL_GOLD : COL_DARK_STL);
-        draw_char_pair((uint8_t)(14u + w), (char)('1' + w), col, COL_MID_STL);
+        draw_char_pair((uint8_t)(13u + w), (char)('1' + w), col, COL_MID_STL);
     }
     draw_u16_pair(29u, hud->armor, 3u, COL_RED, COL_MID_STL);
     draw_char_pair(32u, '%', COL_RED, COL_MID_STL);
@@ -284,15 +288,18 @@ void doom_hud_draw_status_bar(const DoomHudState *hud) {
     row_clear(g_hud_row1, COL_MID_STL);
     draw_pstr_pair(2u, PSTR("AMMO"), COL_HI_STL, COL_MID_STL);
     draw_pstr_pair(8u, PSTR("HLTH"), COL_HI_STL, COL_MID_STL);
-    static const char W0[] PROGMEM = "PISTOL";
-    static const char W1[] PROGMEM = "SHOTGUN";
-    static const char W2[] PROGMEM = "CHAINGN";
-    static const char W3[] PROGMEM = "ROCKET";
-    static const char W4[] PROGMEM = "PLASMA";
-    static const char W5[] PROGMEM = "RAILGUN";
+    static const char W0[] PROGMEM = "KNIFE";
+    static const char W1[] PROGMEM = "PISTOL";
+    static const char W2[] PROGMEM = "SHOTGUN";
+    static const char W3[] PROGMEM = "SUPERSG";
+    static const char W4[] PROGMEM = "CHAINGN";
+    static const char W5[] PROGMEM = "ROCKET";
+    static const char W6[] PROGMEM = "PLASMA";
+    static const char W7[] PROGMEM = "RAILGUN";
     const char *wname = (hud->weapon == 0u) ? W0 : (hud->weapon == 1u) ? W1
                       : (hud->weapon == 2u) ? W2 : (hud->weapon == 3u) ? W3
-                      : (hud->weapon == 4u) ? W4 : W5;
+                      : (hud->weapon == 4u) ? W4 : (hud->weapon == 5u) ? W5
+                      : (hud->weapon == 6u) ? W6 : W7;
     draw_pstr_pair(14u, wname, COL_GOLD, COL_MID_STL);
     draw_pstr_pair(29u, PSTR("ARMR"), COL_HI_STL, COL_MID_STL);
     draw_pstr_pair(38u, PSTR("FRGS"), COL_HI_STL, COL_MID_STL);

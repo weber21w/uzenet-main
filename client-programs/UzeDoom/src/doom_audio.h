@@ -22,7 +22,10 @@ enum {
     SFX_HURT     = 10,
     SFX_KILL     = 11,
     SFX_RAIL     = 12,
-    SFX_GIB      = 13
+    SFX_GIB      = 13,
+    SFX_SSG      = 14,
+    SFX_KNIFE    = 15,
+    SFX_DBCLS    = 16
 };
 
 /* Shared with video_ccc.S */

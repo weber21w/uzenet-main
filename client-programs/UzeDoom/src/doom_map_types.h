@@ -22,15 +22,37 @@
  *   0x03800..0x03AFF : UZEDOOM.DAT map directory cache (24 * 32 B = 768 B)
  *   0x03B00..0x03BFF : UZEDOOM.DAT music directory cache (16 * 12 B = 192 B)
  *   0x04000..0x0BFFF : Active UzMapBlob (up to 32 KiB)
- *   0x0C000..0x1FFFF : Active Freedoom IMA ADPCM music loop (up to 80 KiB!) */
-#define SPIRAM_DIR_BASE     0x03800UL
-#define SPIRAM_MUS_DIR_BASE 0x03B00UL
-#define SPIRAM_MAP_BASE     0x04000UL
+ *   0x0C000..0x197FF : Active Freedoom IMA ADPCM music loop (up to 54 KiB = 21.1 s!)
+ *   0x19800..0x1CFFF : All 15 Freedoom IMA ADPCM SFX (sfx.bin, up to 14 KiB)
+ *   0x1D000..0x1FFFF : All 8 weapons x 4 anim frames 4bpp (weapons.bin, 12 KiB) */
+#define SPIRAM_DIR_BASE       0x03800UL
+#define SPIRAM_MUS_DIR_BASE   0x03B00UL
+#define SPIRAM_ASSET_DIR_BASE 0x03C00UL
+#define SPIRAM_MAP_BASE       0x04000UL
 #define SPIRAM_MUSIC_BASE   0x0C000UL
-#define SPIRAM_MUSIC_MAX    81920UL
+#define SPIRAM_MUSIC_MAX    55296UL
+#define SPIRAM_SFX_BASE     0x19800UL
+#define SPIRAM_SFX_MAX      14336UL
+#define SPIRAM_WEAPONS_BASE 0x1D000UL
+#define SPIRAM_WEAPONS_MAX  12288UL
+
+enum {
+    UZ_ASSET_TEX     = 0,
+    UZ_ASSET_FLATS   = 1,
+    UZ_ASSET_SKY     = 2,
+    UZ_ASSET_PAL     = 3,
+    UZ_ASSET_WEAPONS = 4,
+    UZ_ASSET_SFX     = 5,
+    UZ_ASSET_COUNT   = 6
+};
 
 typedef struct __attribute__((packed)) {
-    char     magic[8];     /* "UZDMPAK1" */
+    uint32_t offset;
+    uint32_t size;
+} UzAssetEntry;
+
+typedef struct __attribute__((packed)) {
+    char     magic[8];     /* "UZDMPAK2" */
     uint16_t map_count;
     uint16_t flags;        /* low byte = music track count */
     uint32_t total_bytes;

@@ -451,8 +451,9 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--maps-dir", type=Path, required=True)
     ap.add_argument("--out-dat", type=Path, required=True)
+    ap.add_argument("--assets-dir", type=Path, required=True)
     ap.add_argument("--music-dir", type=Path, default=None)
-    ap.add_argument("--music-div", type=int, default=2)
+    ap.add_argument("--music-div", type=int, default=3)
     ap.add_argument("--bundle-uze", type=Path, default=None)
     args = ap.parse_args()
 
@@ -467,15 +468,33 @@ def main() -> None:
         blobs.append(blob)
         metas.append(meta)
 
+    asset_names = ["tex.bin", "flats.bin", "sky.bin", "pal.bin", "weapons.bin", "sfx.bin"]
+    asset_blobs = []
+    for an in asset_names:
+        ab = (args.assets_dir / an).read_bytes()
+        asset_blobs.append((an, ab))
+
     music_blobs = []
     if args.music_dir and args.music_dir.is_dir():
         for mp in sorted(args.music_dir.glob("track_*.adpcm")):
             mb = mp.read_bytes()
-            assert len(mb) <= 81920, f"Music track {mp.name} ({len(mb)} B) exceeds 80 KiB SPI RAM music window!"
+            assert len(mb) <= 55296, f"Music track {mp.name} ({len(mb)} B) exceeds 54 KiB SPI RAM music window!"
             music_blobs.append((mp.name, mb))
 
-    dir_size = 16 + len(blobs) * 32 + len(music_blobs) * 12
+    # UZDMPAK2 layout:
+    #   16 B UzPackHeader ("UZDMPAK2")
+    #   48 B UzAssetDir (6 x {offset, size}: tex, flats, sky, pal, weapons, sfx)
+    #   map_count * 32 B UzPackEntry
+    #   music_count * 12 B UzMusicEntry
+    #   asset blobs + map blobs + music blobs
+    dir_size = 16 + len(asset_blobs) * 8 + len(blobs) * 32 + len(music_blobs) * 12
     cur_off = dir_size
+
+    asset_dir_bytes = bytearray()
+    for an, ab in asset_blobs:
+        asset_dir_bytes += struct.pack("<II", cur_off, len(ab))
+        cur_off += len(ab)
+
     dir_bytes = bytearray()
     for blob, meta in zip(blobs, metas):
         code_b = meta["code"].encode("ascii")[:7].ljust(8, b"\x00")
@@ -488,18 +507,20 @@ def main() -> None:
         mus_dir_bytes += struct.pack("<IIBBBB", cur_off, len(mb), args.music_div, 0, 0, 0)
         cur_off += len(mb)
 
-    pack_hdr = struct.pack("<8sHHI", b"UZDMPAK1", len(blobs), len(music_blobs), cur_off)
-    pack = pack_hdr + bytes(dir_bytes) + bytes(mus_dir_bytes) + b"".join(blobs) + b"".join(mb for _, mb in music_blobs)
+    pack_hdr = struct.pack("<8sHHI", b"UZDMPAK2", len(blobs), len(music_blobs), cur_off)
+    pack = (pack_hdr + bytes(asset_dir_bytes) + bytes(dir_bytes) + bytes(mus_dir_bytes)
+            + b"".join(ab for _, ab in asset_blobs)
+            + b"".join(blobs)
+            + b"".join(mb for _, mb in music_blobs))
     args.out_dat.parent.mkdir(parents=True, exist_ok=True)
     args.out_dat.write_bytes(pack)
 
-    print(f"Generated {args.out_dat}: {len(blobs)} maps + {len(music_blobs)} music tracks, total = {len(pack)} B ({len(pack)/1024:.1f} KiB)")
+    print(f"Generated {args.out_dat} (UZDMPAK2): {len(asset_blobs)} assets + {len(blobs)} maps + {len(music_blobs)} tracks = {len(pack)} B ({len(pack)/1024:.1f} KiB)")
+    for an, ab in asset_blobs:
+        print(f"  [ASSET] {an:12s}: {len(ab):6d} B")
     for i, m in enumerate(metas):
         print(f"  [{i+1:02d}] {m['code']:5s} {m['title']:15s}: blob={m['blob']:5d} B, "
-              f"coproc_scene={m['scene']:5d} B (total_arena={m['scene']+7168:5d} B), "
-              f"sec={m['sectors']:3d} col={m['col']:3d} d={m['doors']:2d} l={m['lifts']} p={m['pickups']:2d}")
-    for i, (mname, mb) in enumerate(music_blobs):
-        print(f"  [MUS {i:02d}] {mname:22s}: {len(mb):6d} B (div={args.music_div})")
+              f"coproc_scene={m['scene']:5d} B (total_arena={m['scene']+9728:5d} B)")
 
     if args.bundle_uze:
         bundle_uzfiles1(args.bundle_uze, args.out_dat)

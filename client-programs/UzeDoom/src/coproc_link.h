@@ -32,17 +32,18 @@ uint8_t coproc_link_init(void);
 /* Reset arena & configure internal 8bpp RGB332 framebuffer (192x84). */
 uint8_t coproc_link_reset_and_fb(uint16_t w, uint16_t h, uint8_t clear_col);
 
-/* Upload a PROGMEM buffer into an arena slot in safe chunks. */
-uint8_t coproc_link_upload_pgm(uint8_t slot_id, uint8_t buf_type,
-                               const void *pgm_src, uint16_t total_bytes);
-
 /* Upload a SPI RAM buffer (e.g., SD-loaded map geometry) into an arena slot in safe chunks. */
 uint8_t coproc_link_upload_spiram(uint8_t slot_id, uint8_t buf_type,
                                   uint32_t spiram_addr, uint16_t total_bytes);
 
-/* Expand a 4bpp nibble-packed PROGMEM weapon sprite into 8bpp RGB332 on the fly. */
-uint8_t coproc_link_upload_weapon_4bpp(uint8_t slot_id, const uint8_t *pgm_4bpp,
-                                       const uint8_t *pgm_pal16, uint16_t out_bytes);
+/* Upload a single RAM chunk into an arena slot (used when streaming assets directly from SD). */
+uint8_t coproc_link_upload_chunk(uint8_t slot_id, uint8_t buf_type,
+                                 uint16_t byte_offset, uint16_t total_bytes,
+                                 const void *ram_src, uint16_t chunk_len, uint8_t is_last);
+
+/* Expand a 4bpp nibble-packed weapon sheet from SPI RAM into 8bpp RGB332 on the fly. */
+uint8_t coproc_link_upload_weapon_spiram(uint8_t slot_id, uint32_t spiram_4bpp_addr,
+                                         const uint8_t *pgm_pal16, uint16_t out_bytes);
 
 /* Patch a small SRAM slice inside an existing arena slot (e.g., moving door/lift sector). */
 uint8_t coproc_link_patch_ram(uint8_t slot_id, uint8_t buf_type,
