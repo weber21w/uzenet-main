@@ -1,8 +1,9 @@
 /*
- * ag_hud.c - Crisp 256-color RGB332 4x8 CCC font & Clubhouse HUD for ArduGolf.
+ * ag_hud.c - Crisp pixel-exact 16-color 4bpp 4x8 font & Clubhouse HUD for ArduGolf.
  *
- * Uses 192x112 (48x28 4x4 CCC blocks). Every 4x8 character occupies 1x2 blocks
- * with zero color bleed. Reuses g_shared_scratch[0..383] for two CCC block rows.
+ * Uses 160x112 4bpp (80 B/scanline, 40 character columns of 4x8 pixels).
+ * Buffers a 40-char band descriptor (chars + fg/bg nibbles = 80 B) and optional
+ * pixel bar, then rasterizes 8 scanlines directly into SPI RAM with zero extra SRAM!
  */
 #include "ag_hud.h"
 #include "ag_coproc.h"
@@ -83,85 +84,69 @@ static const uint8_t FONT4X8[64][8] PROGMEM = {
     {0x00,0x00,0x00,0x00,0x00,0x00,0xF0,0x00}, /* '_' */
 };
 
-#define g_hud_row0 (&g_shared_scratch[0])
-#define g_hud_row1 (&g_shared_scratch[ROW_BYTES])
+/* Reuse g_shared_scratch[0..159] for the 40-char band descriptor + 80B scanline */
+#define g_band_ch    (&g_shared_scratch[0])   /* 40 B: glyph index 0..63 */
+#define g_band_attr  (&g_shared_scratch[40])  /* 40 B: (fg << 4) | bg */
+#define g_band_line  (&g_shared_scratch[80])  /* 80 B: rendered 4bpp scanline */
+
 static uint32_t g_hud_fb_target = 0xFFFFFFFFUL;
+static uint8_t  g_bar_en = 0u;
+static uint8_t  g_bar_x0 = 0u, g_bar_w = 0u, g_bar_fill = 0u;
+static uint8_t  g_bar_c_fill = 0u, g_bar_c_trk = 0u, g_bar_c_bdr = 0u;
 
 void ag_hud_set_target_fb(uint32_t fb_base) {
     g_hud_fb_target = fb_base;
 }
 
-static void row_clear(uint8_t *row, uint8_t bg) {
-    for (uint8_t bx = 0; bx < BLOCKS_X; bx++) {
-        row[2u * bx]      = bg;
-        row[2u * bx + 1u] = bg;
-        row[96u + bx]     = 0x00u;
-        row[144u + bx]    = 0x00u;
-    }
-}
-
-static void row_set_block(uint8_t *row, uint8_t bx, uint8_t fg, uint8_t bg, uint8_t phi, uint8_t plo) {
-    if (bx >= BLOCKS_X) return;
-    row[2u * bx]      = fg;
-    row[2u * bx + 1u] = bg;
-    row[96u + bx]     = phi;
-    row[144u + bx]    = plo;
-}
-
-static void write_row_to_fb(uint8_t row_idx, const uint8_t *row) {
-    uint32_t ofs = (uint32_t)row_idx * ROW_BYTES;
+static void write_line_to_fb(uint8_t y, const uint8_t *line80) {
+    uint32_t ofs = (uint32_t)y * ROW_BYTES;
     if (g_hud_fb_target == 0xFFFFFFFFUL) {
-        spiram_write_block(SPIRAM_FB0_BASE + ofs, row, ROW_BYTES);
-        spiram_write_block(SPIRAM_FB1_BASE + ofs, row, ROW_BYTES);
+        spiram_write_block(SPIRAM_FB0_BASE + ofs, line80, ROW_BYTES);
+        spiram_write_block(SPIRAM_FB1_BASE + ofs, line80, ROW_BYTES);
     } else {
-        spiram_write_block(g_hud_fb_target + ofs, row, ROW_BYTES);
+        spiram_write_block(g_hud_fb_target + ofs, line80, ROW_BYTES);
     }
 }
 
-void ag_hud_fill_rows(uint8_t row0, uint8_t count, uint8_t bg) {
+void ag_hud_fill_lines(uint8_t y0, uint8_t line_count, uint8_t bg_idx) {
     if (g_hud_fb_target == 0xFFFFFFFFUL) {
-        spiram_fill_ccc_color(SPIRAM_FB0_BASE, row0, count, bg);
-        spiram_fill_ccc_color(SPIRAM_FB1_BASE, row0, count, bg);
+        spiram_fill_4bpp(SPIRAM_FB0_BASE, y0, line_count, bg_idx);
+        spiram_fill_4bpp(SPIRAM_FB1_BASE, y0, line_count, bg_idx);
     } else {
-        spiram_fill_ccc_color(g_hud_fb_target, row0, count, bg);
+        spiram_fill_4bpp(g_hud_fb_target, y0, line_count, bg_idx);
     }
 }
 
-void ag_hud_begin_band(uint8_t bg) {
-    row_clear(g_hud_row0, bg);
-    row_clear(g_hud_row1, bg);
+void ag_hud_begin_band(uint8_t bg_idx) {
+    uint8_t attr = (uint8_t)(((bg_idx & 0x0Fu) << 4) | (bg_idx & 0x0Fu));
+    for (uint8_t c = 0u; c < TEXT_COLS; c++) {
+        g_band_ch[c]   = 0u;
+        g_band_attr[c] = attr;
+    }
+    g_bar_en = 0u;
 }
 
-void ag_hud_band_char(uint8_t col, char ch, uint8_t fg, uint8_t bg) {
-    if (col >= BLOCKS_X) return;
+void ag_hud_band_char(uint8_t col, char ch, uint8_t fg_idx, uint8_t bg_idx) {
+    if (col >= TEXT_COLS) return;
     uint8_t uc = (uint8_t)ch;
     if (uc >= 'a' && uc <= 'z') uc = (uint8_t)(uc - 32u);
     if (uc < 32u || uc > 95u) uc = '?';
-    uint8_t idx = (uint8_t)(uc - 32u);
-    uint8_t b0 = pgm_read_byte(&FONT4X8[idx][0]);
-    uint8_t b1 = pgm_read_byte(&FONT4X8[idx][1]);
-    uint8_t b2 = pgm_read_byte(&FONT4X8[idx][2]);
-    uint8_t b3 = pgm_read_byte(&FONT4X8[idx][3]);
-    uint8_t b4 = pgm_read_byte(&FONT4X8[idx][4]);
-    uint8_t b5 = pgm_read_byte(&FONT4X8[idx][5]);
-    uint8_t b6 = pgm_read_byte(&FONT4X8[idx][6]);
-    uint8_t b7 = pgm_read_byte(&FONT4X8[idx][7]);
-    row_set_block(g_hud_row0, col, fg, bg, (uint8_t)(b0 | (b1 >> 4)), (uint8_t)(b2 | (b3 >> 4)));
-    row_set_block(g_hud_row1, col, fg, bg, (uint8_t)(b4 | (b5 >> 4)), (uint8_t)(b6 | (b7 >> 4)));
+    g_band_ch[col]   = (uint8_t)(uc - 32u);
+    g_band_attr[col] = (uint8_t)(((fg_idx & 0x0Fu) << 4) | (bg_idx & 0x0Fu));
 }
 
-void ag_hud_band_str(uint8_t col, const char *s, uint8_t fg, uint8_t bg) {
-    while (*s && col < BLOCKS_X) ag_hud_band_char(col++, *s++, fg, bg);
+void ag_hud_band_str(uint8_t col, const char *s, uint8_t fg_idx, uint8_t bg_idx) {
+    while (*s && col < TEXT_COLS) ag_hud_band_char(col++, *s++, fg_idx, bg_idx);
 }
 
-void ag_hud_band_pstr(uint8_t col, const char *ps, uint8_t fg, uint8_t bg) {
+void ag_hud_band_pstr(uint8_t col, const char *ps, uint8_t fg_idx, uint8_t bg_idx) {
     char c;
-    while ((c = (char)pgm_read_byte(ps++)) != '\0' && col < BLOCKS_X) {
-        ag_hud_band_char(col++, c, fg, bg);
+    while ((c = (char)pgm_read_byte(ps++)) != '\0' && col < TEXT_COLS) {
+        ag_hud_band_char(col++, c, fg_idx, bg_idx);
     }
 }
 
-void ag_hud_band_u16(uint8_t col, uint16_t val, uint8_t min_digits, uint8_t fg, uint8_t bg) {
+void ag_hud_band_u16(uint8_t col, uint16_t val, uint8_t min_digits, uint8_t fg_idx, uint8_t bg_idx) {
     char tmp[6];
     uint8_t n = 0u;
     do {
@@ -169,61 +154,96 @@ void ag_hud_band_u16(uint8_t col, uint16_t val, uint8_t min_digits, uint8_t fg, 
         val /= 10u;
     } while (val > 0u && n < 5u);
     while (n < min_digits && n < 5u) tmp[n++] = '0';
-    while (n > 0u && col < BLOCKS_X) ag_hud_band_char(col++, tmp[--n], fg, bg);
+    while (n > 0u && col < TEXT_COLS) ag_hud_band_char(col++, tmp[--n], fg_idx, bg_idx);
 }
 
-void ag_hud_band_hline(uint8_t sub_row, uint8_t col0, uint8_t cols, uint8_t fg, uint8_t bg) {
-    uint8_t *r = (sub_row < 4u) ? g_hud_row0 : g_hud_row1;
-    uint8_t bit = (uint8_t)(sub_row & 3u);
-    uint8_t phi = (bit == 0u) ? 0xF0u : (bit == 1u ? 0x0Fu : 0x00u);
-    uint8_t plo = (bit == 2u) ? 0xF0u : (bit == 3u ? 0x0Fu : 0x00u);
-    for (uint8_t i = 0; i < cols && (uint8_t)(col0 + i) < BLOCKS_X; i++) {
-        row_set_block(r, (uint8_t)(col0 + i), fg, bg, phi, plo);
+void ag_hud_band_bar(uint8_t col0, uint8_t cols, uint8_t fill_px,
+                     uint8_t fill_idx, uint8_t track_idx, uint8_t border_idx) {
+    g_bar_en     = 1u;
+    g_bar_x0     = (uint8_t)(col0 * 4u);
+    g_bar_w      = (uint8_t)(cols * 4u);
+    g_bar_fill   = (fill_px > g_bar_w) ? g_bar_w : fill_px;
+    g_bar_c_fill = (uint8_t)(fill_idx & 0x0Fu);
+    g_bar_c_trk  = (uint8_t)(track_idx & 0x0Fu);
+    g_bar_c_bdr  = (uint8_t)(border_idx & 0x0Fu);
+}
+
+static inline void set_px4(uint8_t *line80, uint8_t x, uint8_t col) {
+    uint8_t bi = (uint8_t)(x >> 1);
+    if (x & 1u) line80[bi] = (uint8_t)((line80[bi] & 0xF0u) | (col & 0x0Fu));
+    else        line80[bi] = (uint8_t)((line80[bi] & 0x0Fu) | ((col & 0x0Fu) << 4));
+}
+
+void ag_hud_flush_band(uint8_t y0) {
+    for (uint8_t sy = 0u; sy < 8u; sy++) {
+        uint8_t y = (uint8_t)(y0 + sy);
+        if (y >= VIDEO_H) break;
+        for (uint8_t c = 0u; c < TEXT_COLS; c++) {
+            uint8_t bits = pgm_read_byte(&FONT4X8[g_band_ch[c]][sy]);
+            uint8_t attr = g_band_attr[c];
+            uint8_t fg = (uint8_t)(attr >> 4);
+            uint8_t bg = (uint8_t)(attr & 0x0Fu);
+            uint8_t p0 = (bits & 0x80u) ? fg : bg;
+            uint8_t p1 = (bits & 0x40u) ? fg : bg;
+            uint8_t p2 = (bits & 0x20u) ? fg : bg;
+            uint8_t p3 = (bits & 0x10u) ? fg : bg;
+            g_band_line[c * 2u + 0u] = (uint8_t)((p0 << 4) | p1);
+            g_band_line[c * 2u + 1u] = (uint8_t)((p2 << 4) | p3);
+        }
+        if (g_bar_en && sy >= 1u && sy <= 6u) {
+            for (uint8_t dx = 0u; dx < g_bar_w; dx++) {
+                uint8_t x = (uint8_t)(g_bar_x0 + dx);
+                if (x >= VIDEO_W) break;
+                uint8_t col;
+                if (sy == 1u || sy == 6u || dx == 0u || dx == (uint8_t)(g_bar_w - 1u)) {
+                    col = g_bar_c_bdr;
+                } else {
+                    col = (dx <= g_bar_fill) ? g_bar_c_fill : g_bar_c_trk;
+                }
+                set_px4(g_band_line, x, col);
+            }
+        }
+        write_line_to_fb(y, g_band_line);
     }
-}
-
-void ag_hud_flush_band(uint8_t row0) {
-    write_row_to_fb(row0, g_hud_row0);
-    write_row_to_fb((uint8_t)(row0 + 1u), g_hud_row1);
 }
 
 void ag_hud_draw_topbar(const char *course_name, uint8_t hole_num, uint8_t total_holes,
                         uint8_t par, uint8_t stroke, uint8_t online_mode,
                         uint8_t is_my_turn, uint8_t fine_aim) {
-    const uint8_t bg = RGB332(0, 2, 1);
-    const uint8_t gold = RGB332(7, 6, 1);
-    const uint8_t white = RGB332(7, 7, 3);
-    const uint8_t cyan = RGB332(2, 7, 3);
-    const uint8_t lime = RGB332(2, 7, 1);
-
+    uint8_t bg = COL_WATER_DEEP;
     ag_hud_begin_band(bg);
-    /* Clean short course label on left (strip "ArduGolf " prefix and "(...)" suffix) */
-    const char *cn = course_name;
-    if ((cn[0] == 'A' || cn[0] == 'a') && (cn[1] == 'r' || cn[1] == 'R') &&
-        cn[8] == ' ' && cn[9] != '\0') cn += 9;
-    uint8_t c = 1u;
-    for (uint8_t i = 0; i < 8u && cn[i] && cn[i] != '('; i++) {
-        ag_hud_band_char(c++, cn[i], gold, bg);
+
+    /* Short course label on cols 1..7 ("CLASSIC" for "ArduGolf Classic") */
+    const char *lbl = course_name;
+    if (lbl[0] == 'A' && lbl[4] == 'G' && lbl[8] == ' ' && lbl[9]) lbl += 9;
+    for (uint8_t i = 0u; i < 7u && lbl[i]; i++) {
+        ag_hud_band_char((uint8_t)(1u + i), lbl[i], COL_GOLD, bg);
     }
-    ag_hud_band_pstr(11u, PSTR("H"), cyan, bg);
-    ag_hud_band_u16(12u, hole_num, 2u, white, bg);
-    ag_hud_band_char(14u, '/', cyan, bg);
-    ag_hud_band_u16(15u, total_holes, 2u, cyan, bg);
 
-    ag_hud_band_pstr(19u, PSTR("PAR"), lime, bg);
-    ag_hud_band_u16(23u, par, 1u, white, bg);
+    /* H01/18 */
+    ag_hud_band_char(9u, 'H', COL_CYAN, bg);
+    ag_hud_band_u16(10u, hole_num, 2u, COL_WHITE, bg);
+    ag_hud_band_char(12u, '/', COL_CYAN, bg);
+    ag_hud_band_u16(13u, total_holes, 2u, COL_CYAN, bg);
 
-    ag_hud_band_pstr(26u, PSTR("STK"), gold, bg);
-    ag_hud_band_u16(30u, stroke, 2u, white, bg);
+    /* PAR 3 */
+    ag_hud_band_pstr(16u, PSTR("PAR"), COL_GRASS_LIT, bg);
+    ag_hud_band_u16(20u, par, 1u, COL_WHITE, bg);
 
+    /* STK 01 */
+    ag_hud_band_pstr(22u, PSTR("STK"), COL_GOLD, bg);
+    ag_hud_band_u16(26u, stroke, 2u, COL_WHITE, bg);
+
+    /* Status badge cols 29..39 */
     if (online_mode) {
-        if (is_my_turn) ag_hud_band_pstr(36u, PSTR("YOUR TURN"), RGB332(3, 7, 1), RGB332(0, 3, 0));
-        else            ag_hud_band_pstr(36u, PSTR("PEER TURN"), RGB332(7, 5, 1), RGB332(2, 1, 0));
+        if (is_my_turn) ag_hud_band_pstr(29u, PSTR(" YOUR TURN "), COL_WHITE, COL_GRASS_DARK);
+        else            ag_hud_band_pstr(29u, PSTR(" PEER TURN "), COL_GOLD,  COL_WALL_DARK);
     } else if (fine_aim) {
-        ag_hud_band_pstr(39u, PSTR("FINE AIM"), RGB332(7, 7, 1), RGB332(3, 2, 0));
+        ag_hud_band_pstr(29u, PSTR(" FINE AIM  "), COL_BLACK, COL_CYAN);
     } else {
-        ag_hud_band_pstr(38u, PSTR("ARDUGOLF"), RGB332(4, 7, 2), bg);
+        ag_hud_band_pstr(30u, PSTR("ARDUGOLF"), COL_GRASS_LIT, bg);
     }
+
     ag_hud_flush_band(0u);
 }
 
@@ -231,81 +251,63 @@ void ag_hud_draw_bottom(uint8_t power, uint8_t fine_aim, uint8_t guide_on,
                         uint8_t music_on, uint8_t audio_on,
                         uint8_t online_mode, uint8_t peer_strokes,
                         const char *toast_p) {
-    const uint8_t trim_bg = RGB332(3, 1, 0);
-    const uint8_t trim_fg = RGB332(6, 4, 1);
-    const uint8_t panel_bg = RGB332(1, 2, 0);
-    const uint8_t white = RGB332(7, 7, 3);
-    const uint8_t gold = RGB332(7, 6, 1);
+    /* Band 1 (y = 96..103): Power meter + numeric power + Peer / Fine badge */
+    uint8_t bg1 = COL_GRASS_DARK;
+    ag_hud_begin_band(bg1);
+    ag_hud_band_pstr(1u, PSTR("PWR"), COL_GOLD, bg1);
 
-    /* Row 23: 4px wood border trim strip */
-    row_clear(g_hud_row0, trim_bg);
-    for (uint8_t bx = 0; bx < BLOCKS_X; bx++) {
-        row_set_block(g_hud_row0, bx, trim_fg, trim_bg, 0xF0u, 0x00u);
-    }
-    write_row_to_fb(HUD_ROW_START, g_hud_row0);
+    /* 18 cols = 72 px bar (cols 5..22) */
+    uint8_t fill_px = (uint8_t)(((uint16_t)power * 70u) / 128u);
+    uint8_t pcol = (power < 56u) ? COL_GRASS_LIT
+                 : (power < 96u) ? COL_GOLD
+                 : COL_RED;
+    ag_hud_band_bar(5u, 18u, fill_px, pcol, COL_BLACK, COL_WALL_LIT);
 
-    /* Rows 24..25: Power Meter Bar + Numeric Power + Fine / Peer info */
-    ag_hud_begin_band(panel_bg);
-    ag_hud_band_pstr(1u, PSTR("PWR"), gold, panel_bg);
-    /* 24-block (96px) smooth color-graded power bar covering power 0..128 */
-    uint8_t filled_px = (uint8_t)(((uint16_t)power * 96u + 64u) >> 7);
-    if (filled_px > 96u) filled_px = 96u;
-    for (uint8_t bx = 0u; bx < 24u; bx++) {
-        uint8_t col_x = (uint8_t)(5u + bx);
-        uint8_t seg_px = (filled_px > (uint8_t)(bx * 4u)) ? (uint8_t)(filled_px - bx * 4u) : 0u;
-        if (seg_px > 4u) seg_px = 4u;
-        uint8_t bar_col;
-        if (bx < 8u)       bar_col = RGB332(1, 7, 1); /* bright emerald */
-        else if (bx < 15u) bar_col = RGB332(6, 7, 0); /* vivid yellow-lime */
-        else if (bx < 20u) bar_col = RGB332(7, 4, 0); /* warm orange */
-        else               bar_col = RGB332(7, 1, 0); /* hot crimson */
-        uint8_t trough = RGB332(0, 1, 0);
-        uint8_t mask = (seg_px == 4u) ? 0xFu : (seg_px == 3u ? 0xEu : (seg_px == 2u ? 0xCu : (seg_px == 1u ? 0x8u : 0x0u)));
-        uint8_t phi = (uint8_t)((mask << 4) | mask);
-        /* Top half (y=1..3) + bottom half (y=4..5) bordered inside 8px band */
-        row_set_block(g_hud_row0, col_x, bar_col, trough, (uint8_t)(0x00u | mask), phi);
-        row_set_block(g_hud_row1, col_x, bar_col, trough, phi, 0x00u);
-    }
-    ag_hud_band_u16(30u, power, 3u, white, panel_bg);
-    if (fine_aim) {
-        ag_hud_band_pstr(35u, PSTR("FINE"), RGB332(7, 7, 1), RGB332(4, 2, 0));
-    } else if (online_mode) {
-        ag_hud_band_pstr(35u, PSTR("PEER:"), RGB332(3, 6, 3), panel_bg);
-        ag_hud_band_u16(40u, peer_strokes, 2u, white, panel_bg);
+    ag_hud_band_u16(24u, power, 3u, COL_WHITE, bg1);
+    if (online_mode) {
+        ag_hud_band_pstr(29u, PSTR("PEER:"), COL_CYAN, bg1);
+        ag_hud_band_u16(34u, peer_strokes, 2u, COL_WHITE, bg1);
+    } else if (fine_aim) {
+        ag_hud_band_pstr(29u, PSTR("[FINE]"), COL_CYAN, bg1);
     } else {
-        ag_hud_band_pstr(35u, PSTR("L/R:FINE"), RGB332(4, 6, 2), panel_bg);
+        ag_hud_band_pstr(29u, PSTR("L/R:FINE"), COL_SKY_HORIZ, bg1);
     }
-    ag_hud_flush_band((uint8_t)(HUD_ROW_START + 1u));
+    ag_hud_flush_band(HUD_Y_START);
 
-    /* Rows 26..27: Control badges or PROGMEM toast message */
-    ag_hud_begin_band(RGB332(0, 1, 0));
-    if (toast_p) {
-        ag_hud_band_pstr(1u, toast_p, RGB332(7, 7, 1), RGB332(0, 1, 0));
+    /* Band 2 (y = 104..111): Toast or crisp control strip */
+    uint8_t bg2 = COL_BLACK;
+    ag_hud_begin_band(bg2);
+    if (toast_p && pgm_read_byte(toast_p) != '\0') {
+        ag_hud_band_pstr(1u, toast_p, COL_GOLD, bg2);
     } else {
-        ag_hud_band_pstr(1u, PSTR("A:SHOOT"), white, RGB332(0, 1, 0));
-        ag_hud_band_pstr(10u, PSTR("B:VIEW"), RGB332(5, 6, 2), RGB332(0, 1, 0));
-        ag_hud_band_pstr(18u, guide_on ? PSTR("Y:GUIDE ON") : PSTR("Y:GUIDE OFF"),
-                         guide_on ? RGB332(2, 7, 3) : RGB332(3, 3, 1), RGB332(0, 1, 0));
-        ag_hud_band_pstr(31u, (audio_on && music_on) ? PSTR("X:MUS ON") : PSTR("X:MUS OFF"),
-                         (audio_on && music_on) ? RGB332(7, 6, 1) : RGB332(3, 3, 1), RGB332(0, 1, 0));
-        ag_hud_band_pstr(42u, PSTR("ST:MNU"), RGB332(4, 6, 2), RGB332(0, 1, 0));
+        ag_hud_band_pstr(1u, PSTR("A:SHOOT"), COL_WHITE, bg2);
+        ag_hud_band_pstr(9u, PSTR("B:MENU"), COL_SKY_HORIZ, bg2);
+        ag_hud_band_pstr(16u, guide_on ? PSTR("Y:GDE+") : PSTR("Y:GDE-"),
+                         guide_on ? COL_CYAN : COL_HILL, bg2);
+        ag_hud_band_pstr(24u, (music_on && audio_on) ? PSTR("X:MUS+") : PSTR("X:MUS-"),
+                         (music_on && audio_on) ? COL_GOLD : COL_HILL, bg2);
+        ag_hud_band_pstr(32u, PSTR("ST:OPT"), COL_GRASS_LIT, bg2);
     }
-    ag_hud_flush_band((uint8_t)(HUD_ROW_START + 3u));
+    ag_hud_flush_band((uint8_t)(HUD_Y_START + 8u));
 }
 
 void ag_hud_draw_banner_screen(const char *title_p, const char *line1_p,
-                               const char *line2_p, uint8_t accent_col) {
-    const uint8_t bg = RGB332(0, 1, 1);
-    ag_hud_fill_rows(0u, BLOCKS_Y, bg);
-    ag_hud_begin_band(accent_col);
-    ag_hud_band_pstr(4u, title_p, RGB332(7, 7, 3), accent_col);
-    ag_hud_flush_band(4u);
+                               const char *line2_p, uint8_t accent_idx) {
+    ag_hud_fill_lines(0u, VIDEO_H, COL_WATER_DEEP);
 
-    ag_hud_begin_band(bg);
-    if (line1_p) ag_hud_band_pstr(4u, line1_p, RGB332(7, 7, 2), bg);
-    ag_hud_flush_band(10u);
+    ag_hud_begin_band(accent_idx);
+    ag_hud_band_pstr(3u, title_p, COL_GOLD, accent_idx);
+    ag_hud_flush_band(16u);
 
-    ag_hud_begin_band(bg);
-    if (line2_p) ag_hud_band_pstr(4u, line2_p, RGB332(4, 7, 3), bg);
-    ag_hud_flush_band(14u);
+    ag_hud_begin_band(COL_WATER_DEEP);
+    ag_hud_band_pstr(2u, line1_p, COL_WHITE, COL_WATER_DEEP);
+    ag_hud_flush_band(48u);
+
+    ag_hud_begin_band(COL_WATER_DEEP);
+    ag_hud_band_pstr(2u, line2_p, COL_CYAN, COL_WATER_DEEP);
+    ag_hud_flush_band(68u);
+
+    ag_hud_begin_band(accent_idx);
+    ag_hud_band_pstr(3u, PSTR("16-COLOR 4BPP + ADPCM + UZENET V4"), COL_WHITE, accent_idx);
+    ag_hud_flush_band(92u);
 }

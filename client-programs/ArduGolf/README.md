@@ -1,9 +1,36 @@
-# ArduGolf for Uzebox — Coprocessor Edition (Patch 26)
+# ArduGolf for Uzebox — 16-Color Coprocessor Edition (Patch 27)
 
 This build requires **128K SPI RAM**, an SD card, and an **ESP8266 UzeNet
 Coprocessor** (real hardware, CUzeboxEX, or the `uzenet.us/try/` web emulator).
 
-## Coprocessor 256-Color 3D, Music & UzeNet v4 (Patch 26)
+## 16-Color 4bpp 3D, Music & UzeNet v4 (Patch 27)
+
+Patch 27 upgrades ArduGolf to a pixel-exact **160×112 16-color 4bpp** ESP8266
+Coprocessor edition (`ARDUGLF1`, build `2026122302`, embedded `UZROMID1` marker
++ `UZFILES1` asset trailer bundling `ARDUGOLF.DAT`), eliminating Patch 26's
+4×4 CCC color-clash artifacts and stale delta tiles while doubling rotating 3D
+framerate:
+- **160×112 pixel-exact 16-color 4bpp display** (`coproc/video_ccc.S`) with
+  true zero-tear double-buffering (`FB0`/`FB1`), dual PROGMEM Classic Sunny &
+  Serene Golden Twilight palettes (0 B SRAM), and a crisp 40-column HUD.
+- **160×88 pixel-exact 16-color 3D viewport** (`COPROC_FMT_4BPP` + stateless
+  `COPROC_FB_PACK_RLE` streaming across top & bottom blanking, ~12 fps rotating
+  with 0 UART errors): painter-sorted directional-lit courses, 3-band sky +
+  ocean + orbiting sun shimmer + clouds + rolling hills, animated crimson flag,
+  3D shaded golf ball, spaced cyan shot guide + bounce diamonds, and confetti.
+- **3 original seamless-looping IMA ADPCM golf soundtracks** (Title Clubhouse
+  Bossa Lounge, Classic Sunny Fairway, Serene Twilight) streaming from 128 KiB
+  SPI RAM + **6 IMA ADPCM golf & UI SFX** mixed at 15,734 Hz PWM (`X` toggles
+  music, `B` on Title toggles master audio).
+- **UzeNet v4 2P online multiplayer** over PA7 binary framing (`9600`/`115200`
+  entry, live `UN_SET_BAUD(894886, max_batch=12)` with `149148`/`115200`
+  fallback, Hayes `+++` escape for saved translink hardware, warm `UM_CANCEL`
+  reuse, `UM_STATUS_TEXT` v2, and idle-boundary `0x7E`/`0xA5` 3D coprocessor
+  multiplexing).
+
+See `PATCH27_16COLOR_NOTES.txt` and `VALIDATION_PATCH27.json` for details.
+
+## Previous Coprocessor Edition (Patch 26)
 
 Patch 26 upgrades ArduGolf to a 256-color RGB332 ESP8266 Coprocessor edition
 (`ARDUGLF1`, build `2026122301`, embedded `UZROMID1` marker + `UZFILES1` asset

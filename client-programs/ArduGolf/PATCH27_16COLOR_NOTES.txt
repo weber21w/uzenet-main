@@ -1,0 +1,45 @@
+ArduGolf Patch 27 — 16-Color 4bpp Coprocessor Edition (Build 2026122302)
+========================================================================
+
+Overview
+--------
+Patch 27 replaces Patch 26's 4x4 2-color CCC video path with a pixel-exact
+160x112 16-color 4bpp SPI-RAM video kernel and stateless 4bpp RLE coprocessor
+streaming, eliminating 4x4 color-clash artifacting and stale delta tiles while
+doubling rotating 3D framerate (12 fps with 0 UART/coproc errors).
+
+Key Changes
+-----------
+1. Pixel-Exact 160x112 16-Color 4bpp Video Kernel (coproc/video_ccc.S)
+   - Direct 18-cycle/byte (9.000 clks/px) SPI-RAM streaming across 112 active
+     NTSC scanlines with true zero-tear double-buffering across FB0/FB1.
+   - Dual 256-byte page-aligned PROGMEM palette LUTs (0 B SRAM) switched in
+     one byte between Classic Sunny Daylight and Serene Golden Twilight.
+   - Crisp 40-column 4x8 HUD font + pixel-bordered power bar (coproc/ag_hud.c)
+     with zero color clash and per-buffer HUD dirty caching.
+
+2. Clean 160x88 16-Color 3D Renderer & Stateless RLE Streaming
+   - ESP8266 coprocessor renders 160x88 packed 4bpp (COPROC_FMT_4BPP |
+     COPROC_FB_FLAG_PACKED_4BPP, 7,040 B) using exact ArduGolf fixed-point
+     math, overflow-free FDIST_CAMY_MOD painter's sort, pre-projected vertex
+     caching, and directional sunlight shading.
+   - Stateless COPROC_FB_PACK_RLE streaming (~1.5 KiB/frame) across both top
+     and bottom blanking windows directly into SPI RAM with adaptive backoff
+     and zero stale tiles when rotating.
+   - Crisp 3-band sky, 2-band ocean, orbiting sun + shimmer, clouds, horizon
+     hills, waving crimson flag, 3D shaded golf ball + contact shadow, spaced
+     cyan dotted shot guide + golden bounce diamonds, and sunk-putt confetti.
+
+3. Music, SFX & UzeNet v4 2P Online Multiplayer Preserved
+   - All 3 seamless-looping IMA ADPCM golf soundtracks and 6 SFX clips remain
+     bundled inside the single UZFILES1 ARDUGOLF.UZE image (277,036 B).
+   - Full UzeNet v4 PA7 networking (9600/115200 -> 894,886 bps, warm UM_CANCEL
+     reuse, UM_STATUS_TEXT v2, 64 B UART ISR catch ring, and idle-boundary
+     0x7E/0xA5 3D coprocessor mux) verified end-to-end across both seats.
+
+Build & Verification
+--------------------
+- Flash: 56,824 B (86.7% Full), Static SRAM: 3,412 B (684 B free stack)
+- Single-UZE bundle: 277,036 B (SHA-256: ecc3f122a352e65f77d1a9470c9cbb5ee42cb580b10782638836f85a39174212)
+- Solo verification: 12 fps rotating 3D, coproc err_count=0, 3 music tracks
+- Paired 2P verification: 9600 & 115200 -> 894,886 bps (UBRR=[3,3]) PASS

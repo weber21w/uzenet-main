@@ -2,7 +2,9 @@
 #define ARDUGOLF_NET_H
 #include <stdint.h>
 #ifndef AG_ROM_BUILD
-#define AG_ROM_BUILD 2026122301UL
+#ifndef AG_ROM_BUILD
+#define AG_ROM_BUILD 2026122302UL
+#endif
 #endif
 enum { AG_NET_OFF, AG_NET_ENTER, AG_NET_MATCH, AG_NET_PLAY, AG_NET_ERROR };
 void ag_net_begin(uint32_t compatibility);

@@ -1,3 +1,6 @@
+/*
+ * ag_render3d.h - 160x88 16-Color 4bpp Painter-Sorted 3D Renderer for ArduGolf.
+ */
 #ifndef AG_RENDER3D_H
 #define AG_RENDER3D_H
 
@@ -24,15 +27,14 @@ typedef struct {
     uint8_t pat_faces[5];
     const int8_t  *vy;      /* num_verts */
     const int8_t  *vxz;     /* num_verts * 2 */
-    const uint8_t *faces;   /* optional SRAM faces; if NULL, streams from SPIRAM_HOLE_BASE + faces_spi_off */
+    const uint8_t *faces;   /* optional SRAM faces; if NULL, reads from SPIRAM_HOLE_BASE + faces_spi_off */
     uint16_t faces_spi_off;
     const AgGuidePoint *guide_pts;
     uint8_t guide_count;
 } AgRenderScene;
 
-/* Render the complete 192x84 256-color Z-buffered 3D scene on the ESP8266
- * coprocessor and stream the resulting CCC blocks into dst_fb_base.
- * Returns 1 on success, 0 on transport error. */
-uint8_t ag_render3d_frame(const AgRenderScene *sc, uint32_t dst_fb_base, uint8_t force_full);
+/* Render the complete 160x88 16-color 4bpp 3D scene on the ESP8266 coprocessor
+ * and stream stateless RLE scanlines into dst_fb_base. Returns 1 on success. */
+uint8_t ag_render3d_frame(const AgRenderScene *sc, uint32_t dst_fb_base);
 
 #endif

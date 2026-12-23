@@ -89,46 +89,33 @@ def gen_textures(out_header: Path) -> None:
     """Generate 5 rich 32x32 RGB332 textures (5,120 bytes total)."""
     textures = []
 
-    # 0: Classic Sunny Mowed Fairway Grass (bold CCC-friendly 2-tone mowed lawn stripes!)
+    # 0: Classic Sunny Mowed Fairway Grass (clean 2-tone CCC-friendly lawn stripes, zero speckle!)
     t0 = bytearray(32 * 32)
     for y in range(32):
         stripe = (y // 16) & 1
+        c = rgb332(2, 7, 1) if stripe == 0 else rgb332(1, 6, 0)
         for x in range(32):
-            h = hash2(x >> 1, y >> 1, 11)
-            if stripe == 0:
-                r, g, b = (2, 7, 1) if h < 90 else (1, 7, 1)
-            else:
-                r, g, b = (1, 6, 0) if h < 95 else (0, 6, 0)
-            t0[y * 32 + x] = rgb332(r, g, b)
+            t0[y * 32 + x] = c
     textures.append(("TEX_GRASS_CLASSIC", t0))
 
-    # 1: Lush Deep Rough / Fringe Turf (rich contrast against sunlit fairway)
+    # 1: Lush Deep Rough / Fringe Turf (clean 2-tone checkerboard, zero speckle)
     t1 = bytearray(32 * 32)
     for y in range(32):
         for x in range(32):
-            h = hash2(x >> 1, y >> 1, 23)
-            if ((x // 16) ^ (y // 16)) & 1:
-                r, g, b = (1, 5, 0) if h < 110 else (0, 5, 0)
-            else:
-                r, g, b = (0, 4, 0) if h < 140 else (0, 5, 0)
-            t1[y * 32 + x] = rgb332(r, g, b)
+            c = rgb332(1, 5, 0) if (((x // 16) ^ (y // 16)) & 1) else rgb332(0, 4, 0)
+            t1[y * 32 + x] = c
     textures.append(("TEX_GRASS_DARK", t1))
 
-    # 2: Warm Polished Cedar Wood Rail (clean planks, CCC-friendly)
+    # 2: Warm Polished Cedar Wood Rail (clean 2-tone planks, CCC-friendly)
     t2 = bytearray(32 * 32)
     for y in range(32):
         plank = y & 7
+        c = rgb332(4, 2, 0) if plank == 0 else rgb332(5, 3, 1)
         for x in range(32):
-            if plank == 0:
-                r, g, b = 3, 1, 0
-            elif plank == 1:
-                r, g, b = 6, 4, 1
-            else:
-                r, g, b = (5, 3, 1) if ((x + y) & 8) else (5, 2, 0)
-            t2[y * 32 + x] = rgb332(r, g, b)
+            t2[y * 32 + x] = c
     textures.append(("TEX_WOOD_TOP", t2))
 
-    # 3: Crisp Limestone / Terracotta Course Wall (bold architectural bricks)
+    # 3: Clean Warm Sandstone / Terracotta Wall (2-tone low-clash courses)
     t3 = bytearray(32 * 32)
     for y in range(32):
         row = y // 8
@@ -137,27 +124,19 @@ def gen_textures(out_header: Path) -> None:
             bx = (x + xoff) & 15
             by = y & 7
             if by == 0 or bx == 0:
-                r, g, b = 3, 2, 1
-            elif by == 1:
-                r, g, b = 7, 5, 2
-            elif by == 7:
-                r, g, b = 4, 2, 1
+                c = rgb332(4, 2, 1)
             else:
-                r, g, b = (6, 4, 1) if (((x + xoff) // 16) ^ row) & 1 else (5, 3, 1)
-            t3[y * 32 + x] = rgb332(r, g, b)
+                c = rgb332(6, 4, 1)
+            t3[y * 32 + x] = c
     textures.append(("TEX_BRICK_WALL", t3))
 
-    # 4: Serene Twilight Emerald-Teal Mowed Fairway (lush sunset golf green!)
+    # 4: Serene Twilight Emerald-Teal Mowed Fairway (clean 2-tone sunset turf!)
     t4 = bytearray(32 * 32)
     for y in range(32):
         stripe = (y // 16) & 1
+        c = rgb332(1, 6, 1) if stripe == 0 else rgb332(0, 5, 1)
         for x in range(32):
-            h = hash2(x >> 1, y >> 1, 89)
-            if stripe == 0:
-                r, g, b = (1, 6, 1) if h < 95 else (1, 5, 1)
-            else:
-                r, g, b = (0, 5, 1) if h < 95 else (0, 4, 1)
-            t4[y * 32 + x] = rgb332(r, g, b)
+            t4[y * 32 + x] = c
     textures.append(("TEX_GRASS_SERENE", t4))
 
     lines = [

@@ -25,7 +25,7 @@ PHYSICS_VERIFIER = ../tools/verify_physics_watchdog.host
 TITLE_VERIFIER = ../tools/verify_title_menu.host
 SRAM_BYTES ?= 4096
 STACK_RESERVE ?= 512
-AG_ROM_BUILD ?= 2026122301
+AG_ROM_BUILD ?= 2026122302
 
 COMMON = -mmcu=$(MCU)
 
@@ -137,7 +137,7 @@ ag_audio.o: ../coproc/ag_audio.c ../coproc/ag_audio.h ../coproc/ag_sfx_data.h ..
 ag_sd_pack.o: ../coproc/ag_sd_pack.c ../coproc/ag_sd_pack.h ../coproc/ag_config.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
-ag_coproc.o: ../coproc/ag_coproc.c ../coproc/ag_coproc.h ../coproc/ag_textures.h ../coproc/uzenet_coproc.h ../coproc/ag_config.h
+ag_coproc.o: ../coproc/ag_coproc.c ../coproc/ag_coproc.h ../coproc/uzenet_coproc.h ../coproc/ag_config.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
 ag_hud.o: ../coproc/ag_hud.c ../coproc/ag_hud.h ../coproc/ag_config.h

@@ -1,0 +1,58 @@
+{
+  "version": "Patch 27",
+  "edition": "16-Color 4bpp Coprocessor Edition",
+  "build": 2026122302,
+  "room_rom_id": "ARDUGLF1",
+  "rom": "build/ARDUGOLF.UZE",
+  "sha256": "ecc3f122a352e65f77d1a9470c9cbb5ee42cb580b10782638836f85a39174212",
+  "size_bytes": 277036,
+  "program_bytes": 56824,
+  "static_sram_bytes": 3412,
+  "remaining_sram_bytes": 684,
+  "required_stack_reserve_bytes": 512,
+  "required_spiram_banks": 2,
+  "single_uzfiles1_uze": true,
+  "uzromid1_verified": true,
+  "uzfiles1_trailer_bytes": 215084,
+  "asset_pack_name": "ARDUGOLF.DAT",
+  "asset_pack_bytes": 215056,
+  "asset_pack_sha256": "2c12873364f0372c91c18b84498f26a4b3231c977aa0e448bd2a38cf322b41a8",
+  "courses_bytes": 21024,
+  "courses_sha256": "c2ecf00ee701f56c87688d4ce37dbcb50fa54eeb7919e986f9960e8429c3a3b5",
+  "validation": {
+    "build_and_host_sanitizers": "pass",
+    "uzenet_v4_host_suite": "pass",
+    "solo_visual_and_music": {
+      "passed": true,
+      "video_mode": "160x112 16-color 4bpp SPI-RAM double-buffered",
+      "viewport": "160x88 pixel-exact 16-color painter-sorted 3D (COPROC_FMT_4BPP + stateless PACK_RLE)",
+      "palettes": ["Classic Sunny", "Serene Golden Twilight"],
+      "rotating_title_fps": 12,
+      "coproc_err_count": 0,
+      "music_tracks": 3,
+      "sfx_clips": 6,
+      "standalone_baud": 1789772
+    },
+    "paired_serene_9600_to_894886": {
+      "passed": true,
+      "initial_baud": 9600,
+      "negotiated_ubrr": [3, 3],
+      "online_coproc_mux": true,
+      "cancel_rejoin": true,
+      "disconnect_status_text": "MATCH ENDED\nE4 08",
+      "holes": 2,
+      "stack_guard_bytes": 64
+    },
+    "paired_serene_115200_to_894886": {
+      "passed": true,
+      "initial_baud": 115200,
+      "negotiated_ubrr": [3, 3],
+      "online_coproc_mux": true,
+      "disconnect_status_text": "MATCH ENDED\nE4 08",
+      "holes": 2,
+      "stack_guard_bytes": 64
+    },
+    "standalone_reproduction": "byte-for-byte identical",
+    "physical_hardware_tested": false
+  }
+}

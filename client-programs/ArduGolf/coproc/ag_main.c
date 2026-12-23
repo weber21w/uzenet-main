@@ -43,22 +43,23 @@
 typedef uint16_t u16;
 #include "../data/ArduGolf.inc"
 
-/* ==================== Shared Globals with video_ccc.S ==================== */
+/* ==================== Shared Globals with video_ccc.S (16-Color 4bpp) ==================== */
 volatile uint16_t g_scanline = 0u;
 volatile uint8_t  g_video_spi_enable = 0u;
-volatile uint8_t  g_video_mode = 0u;
 volatile uint8_t  g_in_stream_mode = 1u;
-uint8_t           g_jitter_base = 255u;
-uint8_t           g_spi_trash[48];
-uint8_t           ccc_row_buf[2][ROW_BYTES];
+volatile uint8_t  g_pal_serene = 0u;
+
+static void ag_video_set_palette(uint8_t serene) {
+    g_pal_serene = serene ? 1u : 0u;
+}
 
 static volatile uint32_t g_fb_display_base = SPIRAM_FB0_BASE;
 static volatile uint32_t g_fb_pending_base = SPIRAM_FB0_BASE;
 static volatile uint16_t g_vblank_counter  = 0u;
 static volatile uint8_t  g_vblank_flag     = 0u;
 
-static uint32_t g_back_fb = SPIRAM_FB0_BASE;
-static uint8_t  g_fb_dirty_both = 1u;
+static uint32_t g_back_fb = SPIRAM_FB1_BASE;
+static uint8_t  g_fb_dirty_both = 2u;
 
 /* ==================== Timing & Video ISR ==================== */
 static inline void delay_loops8(uint8_t loops) {
@@ -95,17 +96,6 @@ static void __attribute__((noinline)) isr_vsync_line(uint16_t line) {
     }
 }
 
-static void __attribute__((noinline)) isr_prefetch_row0(uint8_t chunk) {
-    if (chunk == 0u) {
-        g_fb_display_base = g_fb_pending_base;
-        spiram_seq_read_begin(g_fb_display_base);
-    }
-    uint8_t *dst = &ccc_row_buf[0][(uint8_t)(chunk << 5)];
-    for (uint8_t i = 0; i < 32u; i++) {
-        *dst++ = spiram_read_byte_fast();
-    }
-}
-
 static inline void feed_audio_pwm(void) {
     uint16_t rp = g_audio_rpos;
     AUDIO_PWM_REG = g_audio_ring[rp];
@@ -120,13 +110,14 @@ void isr_blank_line_c(void) {
         feed_audio_pwm();
     } else {
         feed_audio_pwm();
-        if (line == 40u) {
-            /* Hardware safety net: release PA7 HIGH 16 lines before active video
-             * scanout so in-flight UzeNet v4 bytes finish before line 56. */
+        if (line == 44u) {
+            /* Hardware safety net: release PA7 HIGH 17 lines before line 61
+             * so in-flight UzeNet v4 bytes finish before active video scanout. */
             ag_net_isr_pause_if_active();
         }
-        if (g_video_spi_enable && line >= PREFETCH_ROW0_START && line < ACTIVE_START_LINE) {
-            isr_prefetch_row0((uint8_t)(line - PREFETCH_ROW0_START));
+        if (g_video_spi_enable && line == PREFETCH_LINE) {
+            g_fb_display_base = g_fb_pending_base;
+            spiram_seq_read_begin(g_fb_display_base);
         }
     }
 
@@ -164,10 +155,9 @@ static void set_display_base_atomic(uint32_t base) {
 }
 
 static void present_back_buffer(void) {
-    /* Single-buffer SPIRAM_FB0_BASE (updated strictly inside VBLANK) keeps
-     * COPROC_FB_READ_DELTA aligned with the exact prior frame on screen! */
-    set_display_base_atomic(SPIRAM_FB0_BASE);
-    g_back_fb = SPIRAM_FB0_BASE;
+    /* True zero-tear double-buffering across SPIRAM_FB0_BASE / SPIRAM_FB1_BASE! */
+    set_display_base_atomic(g_back_fb);
+    g_back_fb = (g_back_fb == SPIRAM_FB0_BASE) ? SPIRAM_FB1_BASE : SPIRAM_FB0_BASE;
 }
 
 /* ==================== Exact ArduGolf Types & Fixed-Point Math ==================== */
@@ -560,7 +550,7 @@ static SnesPadState   g_pad;
 #define MIN_POWER              2u
 #define MAX_POWER              128u
 #define DEFAULT_PITCH_AIM      4096
-#define DIST_AIM               (256u * 6u)
+#define DIST_AIM               (256u * 9u)
 #define DIST_ROLL              (256u * 14u)
 
 /* ==================== Audio & Music Helpers ==================== */
@@ -850,6 +840,7 @@ static void ag_select_course(uint8_t idx) {
     ag_course_id  = chdr[19];
     memcpy(ag_course_name, chdr + 20u, sizeof(ag_course_name) - 1u);
     ag_course_name[sizeof(ag_course_name) - 1u] = '\0';
+    ag_video_set_palette(ag_course_id != 0u);
     g_cached_level = 0xFFu;
     ag_save_sequence = ag_round_sequence = 0u;
     ag_save_active_slot = ag_round_active_slot = 0xFFu;
@@ -1112,7 +1103,7 @@ static uint16_t yaw_to_flag(void) {
 }
 
 static void update_camera_behind_ball(void) {
-    dvec3 ab = { ball.x, (int16_t)(ball.y + 512), ball.z };
+    dvec3 ab = { ball.x, (int16_t)(ball.y + 64), ball.z };
     update_camera_look_at(ab, yaw_aim, pitch_aim, DIST_AIM, 64u, 64u);
 }
 
@@ -1147,10 +1138,10 @@ static void render_3d_viewport(uint32_t fb_base, uint8_t show_guide) {
     sc.guide_pts = (show_guide && ag_preview_enabled) ? g_guide_pts : 0;
     sc.guide_count = (show_guide && ag_preview_enabled) ? g_guide_count : 0u;
 
-    /* Force full frame when switching buffers after a full-screen 2D menu */
-    uint8_t force_full = g_fb_dirty_both ? 1u : 0u;
-    if (ag_render3d_frame(&sc, fb_base, force_full)) {
+    if (ag_render3d_frame(&sc, fb_base)) {
         if (g_fb_dirty_both > 0u) g_fb_dirty_both--;
+    } else {
+        g_fb_dirty_both = 2u;
     }
 }
 
@@ -1165,175 +1156,170 @@ static const char *title_action_pstr(ag_title_action a) {
     }
 }
 
-static void draw_title_chrome(uint32_t fb) {
-    ag_hud_set_target_fb(fb);
-    const uint8_t top_bg = RGB332(0, 2, 1);
-    const uint8_t gold   = RGB332(7, 6, 1);
-    const uint8_t white  = RGB332(7, 7, 3);
-    const uint8_t cyan   = RGB332(2, 7, 3);
+static uint32_t g_hud_sig[2];
 
-    /* Top Bar: ARDUGOLF + < COURSE > */
-    ag_hud_begin_band(top_bg);
-    ag_hud_band_pstr(1u, PSTR("ARDUGOLF"), gold, top_bg);
-    ag_hud_band_pstr(10u, PSTR("COPROC"), RGB332(3, 7, 1), top_bg);
-    ag_hud_band_pstr(19u, PSTR("<"), cyan, top_bg);
-    uint8_t col = 21u;
-    for (uint8_t i = 0u; i < 16u && ag_course_name[i]; i++) {
-        ag_hud_band_char(col++, ag_course_name[i], white, top_bg);
+static void draw_title_chrome(uint32_t fb) {
+    uint8_t slot = (fb == SPIRAM_FB1_BASE) ? 1u : 0u;
+    uint32_t sig = 0x10000000UL | ((uint32_t)ag_course_index << 16) |
+                   ((uint32_t)title_menu_index << 8) |
+                   ((uint32_t)ag_round_available << 4) |
+                   ((uint32_t)ag_audio_enabled() << 1) |
+                   (uint32_t)ag_audio_music_enabled();
+    if (g_fb_dirty_both == 0u && g_hud_sig[slot] == sig) return;
+    g_hud_sig[slot] = sig;
+
+    ag_hud_set_target_fb(fb);
+
+    /* Top Bar (y = 0..7): ARDUGOLF  < COURSE > 18H (40 cols) */
+    ag_hud_begin_band(COL_WATER_DEEP);
+    ag_hud_band_pstr(1u, PSTR("ARDUGOLF"), COL_GOLD, COL_WATER_DEEP);
+    ag_hud_band_pstr(11u, PSTR("<"), COL_CYAN, COL_WATER_DEEP);
+    uint8_t col = 13u;
+    for (uint8_t i = 0u; i < 18u && ag_course_name[i]; i++) {
+        ag_hud_band_char(col++, ag_course_name[i], COL_WHITE, COL_WATER_DEEP);
     }
-    ag_hud_band_pstr(38u, PSTR(">"), cyan, top_bg);
-    ag_hud_band_u16(41u, ag_num_levels, 2u, gold, top_bg);
-    ag_hud_band_char(43u, 'H', gold, top_bg);
+    ag_hud_band_pstr(33u, PSTR(">"), COL_CYAN, COL_WATER_DEEP);
+    ag_hud_band_u16(36u, ag_num_levels, 2u, COL_GOLD, COL_WATER_DEEP);
+    ag_hud_band_char(38u, 'H', COL_GOLD, COL_WATER_DEEP);
     ag_hud_flush_band(0u);
 
-    /* Row 23: Warm clubhouse wood divider */
-    ag_hud_begin_band(RGB332(3, 1, 0));
-    ag_hud_band_hline(0u, 0u, BLOCKS_X, RGB332(7, 5, 1), RGB332(3, 1, 0));
-    ag_hud_flush_band(HUD_ROW_START);
-
-    /* Rows 24..25: Active menu item selector (unified clubhouse highlight pill) */
-    const uint8_t mbg = RGB332(1, 2, 0);
-    const uint8_t pbg = RGB332(0, 3, 1);
-    ag_hud_begin_band(mbg);
+    /* Bottom Bar 1 (y = 96..103): Active menu selector pill (40 cols) */
+    ag_hud_begin_band(COL_GRASS_DARK);
     ag_title_action act = ag_title_action_at_for(ag_round_available, title_menu_index);
-    ag_hud_band_pstr(2u, PSTR("UP/DN:"), RGB332(4, 6, 2), mbg);
-    for (uint8_t bx = 10u; bx <= 32u; bx++) ag_hud_band_char(bx, ' ', white, pbg);
-    ag_hud_band_pstr(10u, PSTR(">> "), gold, pbg);
-    ag_hud_band_pstr(13u, title_action_pstr(act), white, pbg);
-    ag_hud_band_pstr(30u, PSTR(" <<"), gold, pbg);
-    ag_hud_band_pstr(36u, PSTR("A:GO"), RGB332(2, 7, 1), mbg);
-    ag_hud_flush_band((uint8_t)(HUD_ROW_START + 1u));
+    ag_hud_band_pstr(1u, PSTR("U/D:"), COL_GRASS_LIT, COL_GRASS_DARK);
+    for (uint8_t bx = 6u; bx <= 31u; bx++) ag_hud_band_char(bx, ' ', COL_WHITE, COL_WATER_DEEP);
+    ag_hud_band_pstr(7u, PSTR(">> "), COL_GOLD, COL_WATER_DEEP);
+    ag_hud_band_pstr(10u, title_action_pstr(act), COL_WHITE, COL_WATER_DEEP);
+    ag_hud_band_pstr(28u, PSTR(" <<"), COL_GOLD, COL_WATER_DEEP);
+    ag_hud_band_pstr(34u, PSTR("A:GO"), COL_GRASS_LIT, COL_GRASS_DARK);
+    ag_hud_flush_band(HUD_Y_START);
 
-    /* Rows 26..27: Course / Music / Audio legend */
-    const uint8_t fbg = RGB332(0, 1, 0);
-    ag_hud_begin_band(fbg);
-    ag_hud_band_pstr(1u, PSTR("L/R:COURSE"), cyan, fbg);
-    ag_hud_band_pstr(14u, ag_audio_enabled() ? PSTR("B:SFX ON") : PSTR("B:MUTED"),
-                     ag_audio_enabled() ? RGB332(3, 7, 1) : RGB332(6, 2, 1), fbg);
-    ag_hud_band_pstr(25u, (ag_audio_enabled() && ag_audio_music_enabled()) ? PSTR("X:MUS ON") : PSTR("X:MUS OFF"),
-                     (ag_audio_enabled() && ag_audio_music_enabled()) ? gold : RGB332(3, 3, 1), fbg);
-    ag_hud_band_pstr(36u, PSTR("256C+ADPCM"), RGB332(4, 5, 3), fbg);
-    ag_hud_flush_band((uint8_t)(HUD_ROW_START + 3u));
+    /* Bottom Bar 2 (y = 104..111): Course / Music / Audio legend (40 cols) */
+    ag_hud_begin_band(COL_BLACK);
+    ag_hud_band_pstr(1u, PSTR("L/R:CRS"), COL_CYAN, COL_BLACK);
+    ag_hud_band_pstr(10u, ag_audio_enabled() ? PSTR("B:SFX+") : PSTR("B:MUTE"),
+                     ag_audio_enabled() ? COL_GRASS_LIT : COL_RED, COL_BLACK);
+    ag_hud_band_pstr(18u, (ag_audio_enabled() && ag_audio_music_enabled()) ? PSTR("X:MUS+") : PSTR("X:MUS-"),
+                     (ag_audio_enabled() && ag_audio_music_enabled()) ? COL_GOLD : COL_HILL, COL_BLACK);
+    ag_hud_band_pstr(27u, PSTR("16C 4BPP+MUS"), COL_SKY_HORIZ, COL_BLACK);
+    ag_hud_flush_band((uint8_t)(HUD_Y_START + 8u));
 }
 
 static uint8_t par_score_color(uint8_t stk, uint8_t par) {
-    if (stk == 0u || stk >= 100u) return RGB332(3, 4, 2);
-    if (stk == 1u || stk + 2u <= par) return RGB332(7, 7, 1); /* HIO / Eagle: bright gold */
-    if (stk + 1u == par)              return RGB332(2, 7, 3); /* Birdie: cyan */
-    if (stk == par)                   return RGB332(2, 7, 1); /* Par: emerald */
-    if (stk == par + 1u)              return RGB332(7, 5, 0); /* Bogey: amber */
-    return RGB332(7, 2, 1);                                   /* Double+: crimson */
+    if (stk == 0u || stk >= 100u) return COL_HILL;
+    if (stk == 1u || stk + 2u <= par) return COL_GOLD;      /* HIO / Eagle */
+    if (stk + 1u == par)              return COL_CYAN;      /* Birdie */
+    if (stk == par)                   return COL_GRASS_LIT; /* Par */
+    if (stk == par + 1u)              return COL_WALL_LIT;  /* Bogey */
+    return COL_RED;                                         /* Double+ */
 }
 
 static void draw_full_scorecard(uint32_t fb, uint8_t is_hiscores) {
+    g_hud_sig[(fb == SPIRAM_FB1_BASE) ? 1u : 0u] = 0UL;
     ag_hud_set_target_fb(fb);
-    const uint8_t bg    = RGB332(0, 1, 1);
-    const uint8_t hdrbg = RGB332(0, 3, 1);
-    const uint8_t rowbg = RGB332(0, 2, 1);
-    const uint8_t gold  = RGB332(7, 6, 1);
-    const uint8_t white = RGB332(7, 7, 3);
-    const uint8_t cyan  = RGB332(2, 7, 3);
+    const uint8_t bg    = COL_WATER_DEEP;
+    const uint8_t hdrbg = COL_GRASS_DARK;
+    const uint8_t rowbg = COL_BLACK;
 
-    if (g_fb_dirty_both) { ag_hud_fill_rows(0u, BLOCKS_Y, bg); g_fb_dirty_both = 0u; }
+    if (g_fb_dirty_both > 0u) { ag_hud_fill_lines(0u, VIDEO_H, bg); g_fb_dirty_both--; }
 
-    /* Title Header */
+    /* Title Header (y = 4) */
     ag_hud_begin_band(hdrbg);
-    ag_hud_band_pstr(2u, is_hiscores ? PSTR("CLUBHOUSE HIGH SCORES") : PSTR("SCORECARD"), gold, hdrbg);
-    ag_hud_band_str(26u, ag_course_name, white, hdrbg);
-    ag_hud_flush_band(1u);
+    ag_hud_band_pstr(1u, is_hiscores ? PSTR("HIGH SCORES") : PSTR("SCORECARD"), COL_GOLD, hdrbg);
+    ag_hud_band_str(15u, ag_course_name, COL_WHITE, hdrbg);
+    ag_hud_flush_band(4u);
 
     uint16_t tot_par = 0u, tot_stk = 0u;
     for (uint8_t half = 0u; half < 2u; half++) {
         uint8_t start = (uint8_t)(half * 9u);
         if (start >= ag_num_levels) break;
         uint8_t cnt = (uint8_t)tmin(9u, (uint8_t)(ag_num_levels - start));
-        uint8_t r0 = (uint8_t)(4u + half * 9u);
+        uint8_t y0 = (uint8_t)(16u + half * 32u);
 
-        /* Hole numbers row */
+        /* Hole numbers row (cols: label 0..3, 9 holes x 3 cols = 5..31, sum 34..38) */
         ag_hud_begin_band(rowbg);
-        ag_hud_band_pstr(1u, PSTR("HOLE"), cyan, rowbg);
+        ag_hud_band_pstr(1u, PSTR("H#"), COL_CYAN, rowbg);
         for (uint8_t i = 0u; i < cnt; i++) {
-            ag_hud_band_u16((uint8_t)(7u + i * 4u), (uint16_t)(start + i + 1u), 2u, white, rowbg);
+            ag_hud_band_u16((uint8_t)(5u + i * 3u), (uint16_t)(start + i + 1u), 2u, COL_WHITE, rowbg);
         }
-        ag_hud_band_pstr(44u, half ? PSTR("IN ") : PSTR("OUT"), gold, rowbg);
-        ag_hud_flush_band(r0);
+        ag_hud_band_pstr(34u, half ? PSTR("IN ") : PSTR("OUT"), COL_GOLD, rowbg);
+        ag_hud_flush_band(y0);
 
         /* Par row */
         uint16_t h_par = 0u, h_stk = 0u;
         ag_hud_begin_band(bg);
-        ag_hud_band_pstr(1u, PSTR("PAR "), RGB332(2, 6, 1), bg);
+        ag_hud_band_pstr(1u, PSTR("PAR"), COL_GRASS_LIT, bg);
         for (uint8_t i = 0u; i < cnt; i++) {
             uint8_t p = get_par((uint8_t)(start + i));
             h_par += p;
-            ag_hud_band_u16((uint8_t)(8u + i * 4u), p, 1u, RGB332(4, 7, 2), bg);
+            ag_hud_band_u16((uint8_t)(6u + i * 3u), p, 1u, COL_GRASS_LIT, bg);
         }
-        ag_hud_band_u16(44u, h_par, 2u, RGB332(4, 7, 2), bg);
-        ag_hud_flush_band((uint8_t)(r0 + 2u));
+        ag_hud_band_u16(35u, h_par, 2u, COL_GRASS_LIT, bg);
+        ag_hud_flush_band((uint8_t)(y0 + 8u));
 
         /* Strokes row */
         ag_hud_begin_band(rowbg);
-        ag_hud_band_pstr(1u, is_hiscores ? PSTR("BEST") : PSTR("YOU "), gold, rowbg);
+        ag_hud_band_pstr(1u, is_hiscores ? PSTR("BST") : PSTR("YOU"), COL_GOLD, rowbg);
         for (uint8_t i = 0u; i < cnt; i++) {
             uint8_t s = shots[start + i];
             uint8_t p = get_par((uint8_t)(start + i));
             if (s > 0u && s < 100u) {
                 h_stk += s;
-                ag_hud_band_u16((uint8_t)(7u + i * 4u), s, 2u, par_score_color(s, p), rowbg);
+                ag_hud_band_u16((uint8_t)(5u + i * 3u), s, 2u, par_score_color(s, p), rowbg);
             } else {
-                ag_hud_band_pstr((uint8_t)(7u + i * 4u), PSTR("--"), RGB332(2, 3, 1), rowbg);
+                ag_hud_band_pstr((uint8_t)(5u + i * 3u), PSTR("--"), COL_HILL, rowbg);
             }
         }
-        if (h_stk > 0u) ag_hud_band_u16(44u, h_stk, 2u, white, rowbg);
-        else            ag_hud_band_pstr(44u, PSTR("--"), RGB332(2, 3, 1), rowbg);
-        ag_hud_flush_band((uint8_t)(r0 + 4u));
+        if (h_stk > 0u) ag_hud_band_u16(35u, h_stk, 2u, COL_WHITE, rowbg);
+        else            ag_hud_band_pstr(35u, PSTR("--"), COL_HILL, rowbg);
+        ag_hud_flush_band((uint8_t)(y0 + 16u));
 
         tot_par += h_par;
         tot_stk += h_stk;
     }
 
-    /* Totals & Prompts */
+    /* Totals (y = 84) */
     ag_hud_begin_band(hdrbg);
-    ag_hud_band_pstr(2u, PSTR("TOTAL:"), cyan, hdrbg);
-    if (tot_stk > 0u) ag_hud_band_u16(9u, tot_stk, 2u, white, hdrbg);
-    else              ag_hud_band_pstr(9u, PSTR("--"), RGB332(3, 4, 2), hdrbg);
-    ag_hud_band_pstr(14u, PSTR("PAR:"), RGB332(2, 7, 1), hdrbg);
-    ag_hud_band_u16(19u, tot_par, 2u, white, hdrbg);
+    ag_hud_band_pstr(1u, PSTR("TOTAL:"), COL_CYAN, hdrbg);
+    if (tot_stk > 0u) ag_hud_band_u16(8u, tot_stk, 2u, COL_WHITE, hdrbg);
+    else              ag_hud_band_pstr(8u, PSTR("--"), COL_HILL, hdrbg);
+    ag_hud_band_pstr(12u, PSTR("PAR:"), COL_GRASS_LIT, hdrbg);
+    ag_hud_band_u16(17u, tot_par, 2u, COL_WHITE, hdrbg);
     if (is_hiscores) {
-        ag_hud_band_pstr(26u, PSTR("PLAYED:"), gold, hdrbg);
-        ag_hud_band_u16(34u, savedata.num_played, 1u, white, hdrbg);
+        ag_hud_band_pstr(23u, PSTR("PLAYED:"), COL_GOLD, hdrbg);
+        ag_hud_band_u16(31u, savedata.num_played, 1u, COL_WHITE, hdrbg);
     } else if (ag_online_active) {
-        ag_hud_band_pstr(26u, PSTR("PEER HOLE:"), gold, hdrbg);
-        ag_hud_band_u16(37u, ag_online.strokes[ag_net_seat() ^ 1u], 2u, white, hdrbg);
+        ag_hud_band_pstr(23u, PSTR("PEER:"), COL_GOLD, hdrbg);
+        ag_hud_band_u16(29u, ag_online.strokes[ag_net_seat() ^ 1u], 2u, COL_WHITE, hdrbg);
     }
-    ag_hud_flush_band(22u);
+    ag_hud_flush_band(84u);
 
+    /* Footer Prompt (y = 98) */
     ag_hud_begin_band(bg);
     if (is_hiscores) {
-        ag_hud_band_pstr(2u, PSTR("L/R: COURSE   B: BACK TO TITLE"), cyan, bg);
+        ag_hud_band_pstr(2u, PSTR("L/R: COURSE   B: BACK TO TITLE"), COL_CYAN, bg);
     } else if (ag_online_active) {
-        ag_hud_band_pstr(2u, ag_online.local_ready ? PSTR("WAITING FOR PEER READY...") : PSTR("A: NEXT HOLE   START+SEL: QUIT"),
-                         gold, bg);
+        ag_hud_band_pstr(2u, ag_online.local_ready ? PSTR("WAITING FOR PEER READY...") : PSTR("A: NEXT HOLE   ST+SEL: QUIT"),
+                         COL_GOLD, bg);
     } else {
         ag_hud_band_pstr(2u, (practice || leveli == ag_num_levels - 1u)
                              ? PSTR("A / B: RETURN TO TITLE")
-                             : PSTR("A: NEXT HOLE      B: QUIT TO TITLE"),
-                         gold, bg);
+                             : PSTR("A: NEXT HOLE     B: QUIT TO TITLE"),
+                         COL_GOLD, bg);
     }
-    ag_hud_flush_band(25u);
+    ag_hud_flush_band(98u);
 }
 
 static void draw_help_screen(uint32_t fb) {
+    g_hud_sig[(fb == SPIRAM_FB1_BASE) ? 1u : 0u] = 0UL;
     ag_hud_set_target_fb(fb);
-    const uint8_t bg = RGB332(0, 1, 1);
-    const uint8_t hdr = RGB332(0, 3, 1);
-    const uint8_t gold = RGB332(7, 6, 1);
-    const uint8_t white = RGB332(7, 7, 3);
-    const uint8_t cyan = RGB332(2, 7, 3);
-    if (g_fb_dirty_both) { ag_hud_fill_rows(0u, BLOCKS_Y, bg); g_fb_dirty_both = 0u; }
+    const uint8_t bg  = COL_WATER_DEEP;
+    const uint8_t hdr = COL_GRASS_DARK;
+    if (g_fb_dirty_both > 0u) { ag_hud_fill_lines(0u, VIDEO_H, bg); g_fb_dirty_both--; }
 
     ag_hud_begin_band(hdr);
-    ag_hud_band_pstr(3u, PSTR("ARDUGOLF COPROCESSOR EDITION - CONTROLS"), gold, hdr);
-    ag_hud_flush_band(1u);
+    ag_hud_band_pstr(2u, PSTR("ARDUGOLF 16-COLOR COPROC - CONTROLS"), COL_GOLD, hdr);
+    ag_hud_flush_band(4u);
 
     static const char H0[] PROGMEM = "D-PAD L/R : AIM SHOT DIRECTION";
     static const char H1[] PROGMEM = "D-PAD U/D : ADJUST SHOT POWER";
@@ -1346,17 +1332,17 @@ static void draw_help_screen(uint32_t fb) {
     static const char * const LINES[8] PROGMEM = { H0, H1, H2, H3, H4, H5, H6, H7 };
     for (uint8_t i = 0u; i < 8u; i++) {
         ag_hud_begin_band(bg);
-        ag_hud_band_pstr(3u, (const char *)pgm_read_ptr(&LINES[i]), (i & 1u) ? cyan : white, bg);
-        ag_hud_flush_band((uint8_t)(4u + i * 2u));
+        ag_hud_band_pstr(2u, (const char *)pgm_read_ptr(&LINES[i]), (i & 1u) ? COL_CYAN : COL_WHITE, bg);
+        ag_hud_flush_band((uint8_t)(16u + i * 8u));
     }
 
     ag_hud_begin_band(hdr);
-    ag_hud_band_pstr(2u, PSTR("ORIG: TIBERIUSBROWN  PORT: LEE WEBER"), gold, hdr);
-    ag_hud_flush_band(22u);
+    ag_hud_band_pstr(2u, PSTR("ORIG: TIBERIUSBROWN  PORT: LEE WEBER"), COL_GOLD, hdr);
+    ag_hud_flush_band(86u);
 
     ag_hud_begin_band(bg);
-    ag_hud_band_pstr(11u, PSTR("PRESS A / B TO RETURN"), RGB332(2, 7, 1), bg);
-    ag_hud_flush_band(25u);
+    ag_hud_band_pstr(8u, PSTR("PRESS A / B TO RETURN"), COL_GRASS_LIT, bg);
+    ag_hud_flush_band(98u);
 }
 
 /* ==================== State Transitions ==================== */
@@ -1454,7 +1440,7 @@ static void ag_online_tick(void) {
     /* Bring up idle-boundary 0xA5 coprocessor mux once PA7 baud switch settles! */
     if (!ag_online_coproc_up && ag_net_coproc_idle()) {
         ag_net_pause_for_coproc();
-        if (ag_coproc_init_online_mux(ag_net_active_ubrr())) {
+        if (ag_coproc_init_online_mux(ag_net_active_ubrr()) && ag_coproc_setup_3d_scene()) {
             ag_online_coproc_up = true;
             g_fb_dirty_both = 2u;
         }
@@ -1497,37 +1483,55 @@ static void ag_online_tick(void) {
 
 /* ==================== Frame Update & Render ==================== */
 static void draw_ingame_hud(uint32_t fb, uint8_t fine_aim, const char *toast) {
-    ag_hud_set_target_fb(fb);
+    uint8_t slot = (fb == SPIRAM_FB1_BASE) ? 1u : 0u;
     uint8_t is_my_turn = (!ag_online_active || ag_online.owner == ag_net_seat()) ? 1u : 0u;
     uint8_t stk_disp = (state == ST_HOLE) ? shots[leveli] : (uint8_t)(shots[leveli] + 1u);
+    uint8_t peer_stk = ag_online_active ? ag_online.strokes[ag_net_seat() ^ 1u] : 0u;
+    uint32_t sig = 0x20000000UL ^ ((uint32_t)ag_course_index << 24) ^
+                   ((uint32_t)leveli << 19) ^ ((uint32_t)stk_disp << 12) ^
+                   ((uint32_t)power_aim << 4) ^ ((uint32_t)fine_aim << 3) ^
+                   ((uint32_t)(ag_preview_enabled ? 1u : 0u) << 2) ^
+                   ((uint32_t)ag_audio_music_enabled() << 1) ^
+                   (uint32_t)ag_audio_enabled() ^
+                   ((uint32_t)is_my_turn << 11) ^ ((uint32_t)peer_stk << 20) ^
+                   ((uint32_t)(uintptr_t)toast << 13);
+    if (g_fb_dirty_both == 0u && g_hud_sig[slot] == sig) return;
+    g_hud_sig[slot] = sig;
+
+    ag_hud_set_target_fb(fb);
     ag_hud_draw_topbar(ag_course_name, (uint8_t)(leveli + 1u), ag_num_levels,
                        get_par(leveli), stk_disp, ag_online_active ? 1u : 0u, is_my_turn, fine_aim);
     ag_hud_draw_bottom(power_aim, fine_aim, ag_preview_enabled ? 1u : 0u,
                        ag_audio_music_enabled(), ag_audio_enabled(),
-                       ag_online_active ? 1u : 0u,
-                       ag_online_active ? ag_online.strokes[ag_net_seat() ^ 1u] : 0u,
-                       toast);
+                       ag_online_active ? 1u : 0u, peer_stk, toast);
 }
 
 static void draw_network_lobby(uint32_t fb, uint8_t is_err) {
-    ag_hud_set_target_fb(fb);
-    const uint8_t bg = RGB332(0, 1, 2);
-    const uint8_t hdr = is_err ? RGB332(5, 1, 0) : RGB332(0, 3, 2);
-    const uint8_t gold = RGB332(7, 6, 1);
-    const uint8_t white = RGB332(7, 7, 3);
-    const uint8_t cyan = RGB332(2, 7, 3);
+    uint8_t slot = (fb == SPIRAM_FB1_BASE) ? 1u : 0u;
+    const char *st = ag_net_status_text();
+    uint16_t sth = 0u;
+    if (st) { for (uint8_t i = 0u; st[i] && i < 32u; i++) sth = (uint16_t)(sth * 33u + (uint8_t)st[i]); }
+    uint32_t sig = 0x30000000UL ^ ((uint32_t)is_err << 24) ^ ((uint32_t)ag_net_phase() << 20) ^
+                   ((uint32_t)ag_online_coproc_up << 19) ^ ((uint32_t)ag_online.local_ready << 18) ^
+                   ((uint32_t)ag_net_seat() << 17) ^ ((uint32_t)ag_net_error() << 12) ^
+                   ((uint32_t)ag_course_index << 16) ^ sth;
+    if (g_fb_dirty_both == 0u && g_hud_sig[slot] == sig) return;
+    g_hud_sig[slot] = sig;
 
-    if (g_fb_dirty_both) { ag_hud_fill_rows(0u, BLOCKS_Y, bg); g_fb_dirty_both = 0u; }
+    ag_hud_set_target_fb(fb);
+    const uint8_t bg  = COL_WATER_DEEP;
+    const uint8_t hdr = is_err ? COL_RED : COL_GRASS_DARK;
+
+    if (g_fb_dirty_both > 0u) { ag_hud_fill_lines(0u, VIDEO_H, bg); g_fb_dirty_both--; }
     ag_hud_begin_band(hdr);
-    ag_hud_band_pstr(4u, is_err ? PSTR("UZENET CONNECTION ENDED") : PSTR("UZENET 2P ONLINE GOLF"), gold, hdr);
-    ag_hud_flush_band(2u);
+    ag_hud_band_pstr(2u, is_err ? PSTR("UZENET CONNECTION ENDED") : PSTR("UZENET 2P ONLINE GOLF"), COL_GOLD, hdr);
+    ag_hud_flush_band(8u);
 
     ag_hud_begin_band(bg);
-    ag_hud_band_pstr(4u, PSTR("COURSE:"), cyan, bg);
-    ag_hud_band_str(12u, ag_course_name, white, bg);
-    ag_hud_flush_band(6u);
+    ag_hud_band_pstr(2u, PSTR("COURSE:"), COL_CYAN, bg);
+    ag_hud_band_str(10u, ag_course_name, COL_WHITE, bg);
+    ag_hud_flush_band(24u);
 
-    const char *st = ag_net_status_text();
     if (is_err) {
         if (st && st[0]) {
             char line1[24], line2[24];
@@ -1537,70 +1541,71 @@ static void draw_network_lobby(uint32_t fb, uint8_t is_err) {
             if (st[i] == '\n') i++;
             while (st[i] && j < 23u) { line2[j++] = st[i++]; }
             line2[j] = '\0';
-            ag_hud_begin_band(bg); ag_hud_band_str(4u, line1, RGB332(7, 5, 2), bg); ag_hud_flush_band(11u);
-            ag_hud_begin_band(bg); ag_hud_band_str(4u, line2, white, bg); ag_hud_flush_band(14u);
+            ag_hud_begin_band(bg); ag_hud_band_str(2u, line1, COL_GOLD, bg); ag_hud_flush_band(44u);
+            ag_hud_begin_band(bg); ag_hud_band_str(2u, line2, COL_WHITE, bg); ag_hud_flush_band(56u);
         } else {
             ag_hud_begin_band(bg);
-            ag_hud_band_pstr(4u, PSTR("ERROR CODE:"), RGB332(7, 4, 1), bg);
-            ag_hud_band_u16(16u, ag_net_error(), 2u, white, bg);
-            ag_hud_flush_band(12u);
+            ag_hud_band_pstr(2u, PSTR("ERROR CODE:"), COL_GOLD, bg);
+            ag_hud_band_u16(14u, ag_net_error(), 2u, COL_WHITE, bg);
+            ag_hud_flush_band(48u);
         }
     } else if (ag_net_phase() != AG_NET_PLAY) {
         ag_hud_begin_band(bg);
-        if (st && st[0]) ag_hud_band_str(4u, st, gold, bg);
-        else             ag_hud_band_pstr(4u, PSTR("CONNECTING / FINDING OPPONENT..."), gold, bg);
-        ag_hud_flush_band(11u);
+        if (st && st[0]) ag_hud_band_str(2u, st, COL_GOLD, bg);
+        else             ag_hud_band_pstr(2u, PSTR("CONNECTING / FINDING OPPONENT..."), COL_GOLD, bg);
+        ag_hud_flush_band(44u);
         ag_hud_begin_band(bg);
-        ag_hud_band_pstr(4u, ag_online_coproc_up ? PSTR("3D COPROC MUX: READY") : PSTR("NEGOTIATING PA7 HIGH-SPEED LINK"),
-                         cyan, bg);
-        ag_hud_flush_band(14u);
+        ag_hud_band_pstr(2u, ag_online_coproc_up ? PSTR("3D COPROC MUX: READY") : PSTR("NEGOTIATING PA7 HIGH-SPEED LINK"),
+                         COL_CYAN, bg);
+        ag_hud_flush_band(58u);
     } else {
         ag_hud_begin_band(bg);
-        ag_hud_band_pstr(4u, ag_net_seat() ? PSTR("MATCH FOUND! YOU ARE PLAYER 2") : PSTR("MATCH FOUND! YOU ARE PLAYER 1"),
-                         RGB332(2, 7, 1), bg);
-        ag_hud_flush_band(11u);
+        ag_hud_band_pstr(2u, ag_net_seat() ? PSTR("MATCH FOUND! YOU ARE PLAYER 2") : PSTR("MATCH FOUND! YOU ARE PLAYER 1"),
+                         COL_GRASS_LIT, bg);
+        ag_hud_flush_band(44u);
         ag_hud_begin_band(bg);
-        ag_hud_band_pstr(4u, ag_online.local_ready ? PSTR("WAITING FOR PEER TO PRESS A...") : PSTR("PRESS A: READY TO PLAY!"),
-                         gold, bg);
-        ag_hud_flush_band(14u);
+        ag_hud_band_pstr(2u, ag_online.local_ready ? PSTR("WAITING FOR PEER TO PRESS A...") : PSTR("PRESS A: READY TO PLAY!"),
+                         COL_GOLD, bg);
+        ag_hud_flush_band(58u);
     }
 
-    ag_hud_begin_band(RGB332(0, 1, 1));
-    ag_hud_band_pstr(4u, PSTR("B: CANCEL / RETURN TO TITLE"), cyan, RGB332(0, 1, 1));
-    ag_hud_flush_band(23u);
+    ag_hud_begin_band(COL_BLACK);
+    ag_hud_band_pstr(2u, PSTR("B: CANCEL / RETURN TO TITLE"), COL_CYAN, COL_BLACK);
+    ag_hud_flush_band(92u);
 }
 
 static void draw_net_results(uint32_t fb) {
+    g_hud_sig[(fb == SPIRAM_FB1_BASE) ? 1u : 0u] = 0UL;
     ag_hud_set_target_fb(fb);
-    const uint8_t bg = RGB332(0, 1, 2);
-    const uint8_t hdr = RGB332(0, 3, 1);
+    const uint8_t bg  = COL_WATER_DEEP;
+    const uint8_t hdr = COL_GRASS_DARK;
     uint16_t own = 0u, peer = ag_online.remote_total;
     for (uint8_t i = 0u; i < ag_num_levels; i++) own += shots[i];
 
-    if (g_fb_dirty_both) { ag_hud_fill_rows(0u, BLOCKS_Y, bg); g_fb_dirty_both = 0u; }
+    if (g_fb_dirty_both > 0u) { ag_hud_fill_lines(0u, VIDEO_H, bg); g_fb_dirty_both--; }
     ag_hud_begin_band(hdr);
-    ag_hud_band_pstr(8u, PSTR("UZENET MATCH RESULTS"), RGB332(7, 6, 1), hdr);
-    ag_hud_flush_band(2u);
+    ag_hud_band_pstr(8u, PSTR("UZENET MATCH RESULTS"), COL_GOLD, hdr);
+    ag_hud_flush_band(8u);
 
     ag_hud_begin_band(bg);
-    if (own < peer)      ag_hud_band_pstr(12u, PSTR("VICTORY! YOU WIN!"), RGB332(7, 7, 1), bg);
-    else if (own > peer) ag_hud_band_pstr(14u, PSTR("PEER WINS!"), RGB332(7, 4, 1), bg);
-    else                 ag_hud_band_pstr(15u, PSTR("DRAW GAME!"), RGB332(2, 7, 3), bg);
-    ag_hud_flush_band(7u);
+    if (own < peer)      ag_hud_band_pstr(10u, PSTR("VICTORY! YOU WIN!"), COL_GOLD, bg);
+    else if (own > peer) ag_hud_band_pstr(13u, PSTR("PEER WINS!"), COL_RED, bg);
+    else                 ag_hud_band_pstr(14u, PSTR("DRAW GAME!"), COL_CYAN, bg);
+    ag_hud_flush_band(28u);
 
     ag_hud_begin_band(bg);
-    ag_hud_band_pstr(10u, PSTR("YOUR STROKES :"), RGB332(2, 7, 3), bg);
-    ag_hud_band_u16(26u, own, 2u, RGB332(7, 7, 3), bg);
-    ag_hud_flush_band(12u);
+    ag_hud_band_pstr(8u, PSTR("YOUR STROKES :"), COL_CYAN, bg);
+    ag_hud_band_u16(24u, own, 2u, COL_WHITE, bg);
+    ag_hud_flush_band(48u);
 
     ag_hud_begin_band(bg);
-    ag_hud_band_pstr(10u, PSTR("PEER STROKES :"), RGB332(7, 5, 1), bg);
-    ag_hud_band_u16(26u, peer, 2u, RGB332(7, 7, 3), bg);
-    ag_hud_flush_band(15u);
+    ag_hud_band_pstr(8u, PSTR("PEER STROKES :"), COL_GOLD, bg);
+    ag_hud_band_u16(24u, peer, 2u, COL_WHITE, bg);
+    ag_hud_flush_band(60u);
 
     ag_hud_begin_band(hdr);
-    ag_hud_band_pstr(10u, PSTR("B: RETURN TO TITLE"), RGB332(7, 7, 3), hdr);
-    ag_hud_flush_band(23u);
+    ag_hud_band_pstr(9u, PSTR("B: RETURN TO TITLE"), COL_WHITE, hdr);
+    ag_hud_flush_band(92u);
 }
 
 static void game_tick_and_render(void) {
@@ -1633,7 +1638,7 @@ static void game_tick_and_render(void) {
         ag_online_tick();
         static uint8_t err_cleared = 0u;
         if (ag_net_phase() == AG_NET_ERROR && state != ST_NET_RESULTS) {
-            if (!err_cleared) { g_fb_dirty_both = 1u; err_cleared = 1u; }
+            if (!err_cleared) { g_fb_dirty_both = 2u; err_cleared = 1u; }
             draw_network_lobby(g_back_fb, 1u);
             present_back_buffer();
             if (pressed & BTN_B) { err_cleared = 0u; reset_to_title(); }
@@ -1808,7 +1813,7 @@ static void game_tick_and_render(void) {
             }
             if (ag_online_active && ag_online.owner == ag_net_seat() &&
                 ag_online.phase == AG_TURN_AIM && !ag_online.shot_done &&
-                (nframe & 7u) == 0u && !ag_net_busy()) {
+                (nframe & 7u) == 4u && !ag_net_busy()) {
                 uint8_t p[AG_MATCH_SIZE];
                 ag_match_message(&ag_online, p, AG_MATCH_PREVIEW, ag_net_seat());
                 ag_match_put16(p + 7, yaw_aim); p[9] = power_aim;
@@ -2009,7 +2014,7 @@ static void game_tick_and_render(void) {
                 if (pressed & BTN_LEFT) c = c ? (uint8_t)(c - 1u) : (uint8_t)(ag_course_count - 1u);
                 else c = (uint8_t)((c + 1u) % ag_course_count);
                 ag_select_course(c);
-                g_fb_dirty_both = 1u;
+                g_fb_dirty_both = 2u;
                 ag_play_sfx_id(AG_AUDIO_SFX_MENU_MOVE);
             }
             ag_load_scores();
@@ -2033,7 +2038,7 @@ static void game_tick_and_render(void) {
 
         case ST_NETWORK: {
             static uint8_t prev_nphase = 0xFFu;
-            if (ag_net_phase() != prev_nphase) { prev_nphase = ag_net_phase(); g_fb_dirty_both = 1u; }
+            if (ag_net_phase() != prev_nphase) { prev_nphase = ag_net_phase(); g_fb_dirty_both = 2u; }
             if (ag_net_phase() == AG_NET_PLAY) {
                 if (!ag_online.local_ready && (pressed & BTN_A)) {
                     uint8_t p[AG_MATCH_SIZE];
@@ -2078,9 +2083,10 @@ static void hardware_init(void) {
     spiram_init();
     snes_pad_init();
     ag_audio_init();
+    ag_video_set_palette(0u);
 
-    spiram_fill_ccc_color(SPIRAM_FB0_BASE, 0u, BLOCKS_Y, RGB332(0, 1, 1));
-    spiram_fill_ccc_color(SPIRAM_FB1_BASE, 0u, BLOCKS_Y, RGB332(0, 1, 1));
+    spiram_fill_4bpp(SPIRAM_FB0_BASE, 0u, VIDEO_H, COL_WATER_DEEP);
+    spiram_fill_4bpp(SPIRAM_FB1_BASE, 0u, VIDEO_H, COL_WATER_DEEP);
 
     g_video_spi_enable = 1u;
     TCCR1A = 0u;
@@ -2096,20 +2102,20 @@ int main(void) {
     ag_load_audio_pref();
 
     ag_hud_set_target_fb(0xFFFFFFFFUL);
-    ag_hud_draw_banner_screen(PSTR("ARDUGOLF COPROCESSOR EDITION"),
+    ag_hud_draw_banner_screen(PSTR("ARDUGOLF 16-COLOR COPROC EDITION"),
                               PSTR("LOADING ARDUGOLF.DAT FROM SD..."),
-                              PSTR("COURSES + 3D TEXTURES + 3 TRACKS"),
-                              RGB332(0, 3, 2));
+                              PSTR("COURSES + 3 IMA ADPCM TRACKS"),
+                              COL_GRASS_DARK);
 
     uint8_t sd_ok  = ag_sd_pack_init();
     uint8_t crs_ok = sd_ok ? ag_validate_courses_in_spiram() : 0u;
 
-    ag_hud_draw_banner_screen(PSTR("ARDUGOLF COPROCESSOR EDITION"),
+    ag_hud_draw_banner_screen(PSTR("ARDUGOLF 16-COLOR COPROC EDITION"),
                               crs_ok ? PSTR("INITIALIZING ESP8266 3D COPROC...")
                                      : PSTR("SD CARD / ARDUGOLF.DAT ERROR!"),
-                              crs_ok ? PSTR("256-COLOR Z-BUFFER + IMA ADPCM")
+                              crs_ok ? PSTR("160X88 4BPP RLE + IMA ADPCM")
                                      : PSTR("COPY ARDUGOLF.UZE TO SD ROOT"),
-                              crs_ok ? RGB332(0, 3, 1) : RGB332(5, 1, 0));
+                              crs_ok ? COL_GRASS_DARK : COL_RED);
 
     uint8_t coproc_ok = crs_ok ? ag_coproc_init_standalone() : 0u;
     uint8_t scene_ok  = coproc_ok ? ag_coproc_setup_3d_scene() : 0u;
@@ -2120,7 +2126,7 @@ int main(void) {
                                          : !crs_ok ? PSTR("COURSE PACK CRC INVALID")
                                                    : PSTR("ESP8266 COPROC NOT DETECTED"),
                                   PSTR("CHECK SD CARD & COPROC FIRMWARE"),
-                                  RGB332(5, 1, 0));
+                                  COL_RED);
         for (;;) ag_wait_vblank();
     }
 
