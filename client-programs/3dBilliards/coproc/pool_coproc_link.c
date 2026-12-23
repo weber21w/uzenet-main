@@ -159,7 +159,8 @@ static uint8_t rx_u8_ms(uint8_t *out, uint16_t ms) {
 }
 
 static void wait_blank_window(uint8_t need_lines) {
-    if (!g_video_spi_enable) return;
+    /* Always honor VSync avoidance once NTSC video_init() is running (even if
+     * g_video_spi_enable == 0, lines 0..8 still disable interrupts for ~570 us!). */
     if (need_lines > 80u) need_lines = 80u;
     uint8_t pumped = 0u;
     for (;;) {
@@ -168,7 +169,7 @@ static void wait_blank_window(uint8_t need_lines) {
         if (sl >= VBLANK_LINE && sl <= 258u) avail = (uint8_t)(258u - sl);
         else if (sl >= 9u && sl <= 54u)      avail = (uint8_t)(54u - sl);
         if (avail >= need_lines) return;
-        if (!pumped && sl >= ACTIVE_START_LINE && sl <= 152u) {
+        if (g_video_spi_enable && !pumped && sl >= ACTIVE_START_LINE && sl <= 152u) {
             pool_ccc_audio_pump();
             pool_input_latch_vblank();
             pumped = 1u;
@@ -542,29 +543,40 @@ uint8_t pool_coproc_init(void) {
     return ok;
 }
 
+static uint8_t wait_ack_diag(uint16_t timeout_ms) {
+    uint8_t op = 0u;
+    uint16_t plen = 0u;
+    coproc_rsp_error_t er;
+    er.err_code = 0xFFu;
+    if (!rx_coproc_frame(&op, (uint8_t *)&er, sizeof(er), &plen, timeout_ms)) {
+        g_coproc.last_op  = 0u;
+        g_coproc.last_err = 0xFEu;
+        return 0u;
+    }
+    g_coproc.last_op  = op;
+    g_coproc.last_err = (op == COPROC_RSP_ERROR && plen >= sizeof(er)) ? er.err_code : 0xFFu;
+    return (op == COPROC_RSP_ACK) ? 1u : 0u;
+}
+
 static uint8_t upload_ram_slot(uint8_t slot_id, uint8_t buf_type,
                                const uint8_t *data, uint16_t total_bytes) {
     uint16_t off = 0u;
     while (off < total_bytes) {
+        /* 64 B payload + 12 B hdr = 76 B <= 128 B ESP8266 UART0 HW RX FIFO!
+         * ACK every chunk so real ESP8266 never drops bytes at 894,886 bps. */
         uint16_t chunk = (uint16_t)(total_bytes - off);
-        if (chunk > 256u) chunk = 256u;
-        uint8_t is_last = (off + chunk >= total_bytes) ? 1u : 0u;
+        if (chunk > 64u) chunk = 64u;
         coproc_cmd_arena_load_t al;
         al.slot_id     = slot_id;
         al.buf_type    = buf_type;
         al.byte_offset = off;
         al.total_bytes = total_bytes;
-        if (is_last) wait_blank_window(12u);
-        tx_coproc_hdr(COPROC_CMD_ARENA_LOAD, is_last ? 0u : COPROC_FLAG_NO_ACK,
-                      (uint16_t)(sizeof(al) + chunk));
+        wait_blank_window(28u);
+        tx_coproc_hdr(COPROC_CMD_ARENA_LOAD, 0u, (uint16_t)(sizeof(al) + chunk));
         const uint8_t *ap = (const uint8_t *)&al;
         for (uint8_t i = 0; i < sizeof(al); i++) tx_u8(ap[i]);
         for (uint16_t i = 0; i < chunk; i++) tx_u8(data[off + i]);
-        if (is_last) {
-            uint8_t op = 0u;
-            uint16_t plen = 0u;
-            if (!rx_coproc_frame(&op, 0, 0, &plen, 120u) || op != COPROC_RSP_ACK) return 0u;
-        }
+        if (!wait_ack_diag(220u)) return 0u;
         off = (uint16_t)(off + chunk);
     }
     return 1u;
@@ -575,24 +587,18 @@ uint8_t pool_coproc_upload_font_pgm(const uint8_t *font_pgm, uint16_t bytes) {
     uint16_t off = 0u;
     while (off < bytes) {
         uint16_t chunk = (uint16_t)(bytes - off);
-        if (chunk > 256u) chunk = 256u;
-        uint8_t is_last = (off + chunk >= bytes) ? 1u : 0u;
+        if (chunk > 64u) chunk = 64u;
         coproc_cmd_arena_load_t al;
         al.slot_id     = UCP_SLOT_FONT;
         al.buf_type    = COPROC_BUF_SPRITE_SHEET;
         al.byte_offset = off;
         al.total_bytes = bytes;
-        if (is_last) wait_blank_window(12u);
-        tx_coproc_hdr(COPROC_CMD_ARENA_LOAD, is_last ? 0u : COPROC_FLAG_NO_ACK,
-                      (uint16_t)(sizeof(al) + chunk));
+        wait_blank_window(28u);
+        tx_coproc_hdr(COPROC_CMD_ARENA_LOAD, 0u, (uint16_t)(sizeof(al) + chunk));
         const uint8_t *ap = (const uint8_t *)&al;
         for (uint8_t i = 0; i < sizeof(al); i++) tx_u8(ap[i]);
         for (uint16_t i = 0; i < chunk; i++) tx_u8(pgm_read_byte(font_pgm + off + i));
-        if (is_last) {
-            uint8_t op = 0u;
-            uint16_t plen = 0u;
-            if (!rx_coproc_frame(&op, 0, 0, &plen, 120u) || op != COPROC_RSP_ACK) return 0u;
-        }
+        if (!wait_ack_diag(220u)) return 0u;
         off = (uint16_t)(off + chunk);
     }
     return 1u;
@@ -605,14 +611,17 @@ uint8_t pool_coproc_setup_scene(uint8_t clear_col) {
     g_video_spi_enable = 0u;
     pa7_delay_ms(4u);
 
-    uint8_t op = 0u;
-    uint16_t plen = 0u;
     uint8_t ok = 0u;
+    g_coproc.setup_stage = 1u;
+    g_coproc.last_op     = 0u;
+    g_coproc.last_err    = 0xFFu;
 
+    wait_blank_window(28u);
     tx_coproc_hdr(COPROC_CMD_ARENA_RESET, 0u, 0u);
-    if (!rx_coproc_frame(&op, 0, 0, &plen, 200u) || op != COPROC_RSP_ACK) goto done;
+    if (!wait_ack_diag(240u)) goto done;
 
-    /* Smooth 16x16 Mahogany wood-grain texture -> UCP_SLOT_WOOD (256 B) */
+    /* Smooth 16x16 Mahogany wood-grain texture -> UCP_SLOT_WOOD (256 B, 4x64B ACKed) */
+    g_coproc.setup_stage = 2u;
     for (uint8_t y = 0; y < 16u; y++) {
         for (uint8_t x = 0; x < 16u; x++) {
             uint8_t grain = (uint8_t)((y * 2u + (x >> 2)) & 3u);
@@ -623,7 +632,8 @@ uint8_t pool_coproc_setup_scene(uint8_t clear_col) {
     }
     if (!upload_ram_slot(UCP_SLOT_WOOD, COPROC_BUF_SPRITE_SHEET, g_shared_scratch, 256u)) goto done;
 
-    /* Subtle 16x16 tournament emerald baize felt -> UCP_SLOT_FELT (256 B) */
+    /* Subtle 16x16 tournament emerald baize felt -> UCP_SLOT_FELT (256 B, 4x64B ACKed) */
+    g_coproc.setup_stage = 3u;
     for (uint8_t y = 0; y < 16u; y++) {
         for (uint8_t x = 0; x < 16u; x++) {
             uint8_t v = (uint8_t)(((x ^ y) & 3u) == 0u);
@@ -633,14 +643,14 @@ uint8_t pool_coproc_setup_scene(uint8_t clear_col) {
     if (!upload_ram_slot(UCP_SLOT_FELT, COPROC_BUF_SPRITE_SHEET, g_shared_scratch, 256u)) goto done;
 
     /* Auto-size 8bpp RGB332 FB to fit real ESP8266 DRAM alongside PA7 + WiFi/TLS:
-     *   84 px = 16,128 B (1 band, full speed when heap allows)
-     *   44 px =  8,448 B (2 seamless bands: rows 0..10 + 11..20, fits real ESP8266 PA7!)
-     *   28 px =  5,376 B (3 seamless bands: rows 0..6 + 7..13 + 14..20, tightest DRAM!)
+     *   84 px = 16,128 B (1 band)  | 44 px = 8,448 B (2 bands) | 28 px = 5,376 B (3 bands)
+     *   16 px =  3,072 B (6 bands) | 12 px = 2,304 B (7 bands)
      * Probe 1-row FB_READ_LINES immediately after FB_CONFIG to pre-allocate tx_scratch! */
-    static const uint8_t kBandH[3] PROGMEM = { 84u, 44u, 28u };
+    static const uint8_t kBandH[5] PROGMEM = { 84u, 44u, 28u, 16u, 12u };
     g_coproc.fb_band_h = 0u;
-    for (uint8_t bi = 0u; bi < 3u; bi++) {
+    for (uint8_t bi = 0u; bi < 5u; bi++) {
         uint8_t bh = pgm_read_byte(&kBandH[bi]);
+        g_coproc.setup_stage = 4u;
         coproc_cmd_fb_config_t cfg;
         uint8_t *cp = (uint8_t *)&cfg;
         for (uint8_t i = 0; i < sizeof(cfg); i++) cp[i] = 0u;
@@ -649,15 +659,19 @@ uint8_t pool_coproc_setup_scene(uint8_t clear_col) {
         cfg.out_fmt     = COPROC_FMT_8BPP;
         cfg.clear_color = clear_col;
         cfg.flags       = 0u;
+        wait_blank_window(28u);
         tx_coproc_hdr(COPROC_CMD_FB_CONFIG, 0u, sizeof(cfg));
         for (uint8_t i = 0; i < sizeof(cfg); i++) tx_u8(cp[i]);
-        if (rx_coproc_frame(&op, 0, 0, &plen, 200u) && op == COPROC_RSP_ACK) {
+        if (wait_ack_diag(240u)) {
+            g_coproc.setup_stage = 5u;
             if (pool_coproc_stream_ccc(SPIRAM_FB1_BASE, VIEW_ROW_START, 1u, 0u)) {
                 g_coproc.fb_band_h = bh;
+                g_coproc.setup_stage = 0u;
                 ok = 1u;
                 break;
             }
         }
+        pa7_delay_ms(6u);
     }
 
 done:
@@ -750,8 +764,13 @@ uint8_t pool_coproc_stream_ccc(uint32_t dst_fb_base, uint8_t dst_row0,
         }
         uint16_t plen = (uint16_t)lo | ((uint16_t)hi << 8);
         if (op != COPROC_RSP_FB_LINES || plen < sizeof(coproc_rsp_fb_lines_t)) {
+            g_coproc.last_op = op;
+            g_coproc.last_err = 0xFFu;
             uint8_t d = 0u;
-            while (plen--) (void)rx_u8_ms(&d, 10u);
+            for (uint16_t k = 0; k < plen; k++) {
+                (void)rx_u8_ms(&d, 10u);
+                if (op == COPROC_RSP_ERROR && k == 1u) g_coproc.last_err = d;
+            }
             if (g_coproc.pa7_mux) pa7_set_low(0u);
             g_coproc.err_count++;
             return 0u;

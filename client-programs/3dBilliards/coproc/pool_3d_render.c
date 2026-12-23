@@ -60,9 +60,9 @@ static const uint8_t kBallRgb332[16] PROGMEM = {
 };
 
 /* Command batch builder reusing g_shared_scratch[384].
- * Cap each FB_DRAW batch to 224 B so PA7 mux ACKs (64 B/ms) always land
- * cleanly inside the 84-line bottom VBlank window without UART drops. */
-#define OP_BUF_CAP 224u
+ * Cap each FB_DRAW batch to 96 B (6 B hdr + 96 B = 102 B <= 128 B ESP8266
+ * hardware UART0 RX FIFO!) so real ESP8266 never drops bytes at 894,886 bps. */
+#define OP_BUF_CAP 96u
 #define g_op_buf   g_shared_scratch
 static uint16_t g_op_len = 0u;
 static int16_t  g_band_y = 0;

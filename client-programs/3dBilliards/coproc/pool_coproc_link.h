@@ -15,7 +15,10 @@ typedef struct {
     uint8_t  turbo_358;   /* 1 if 3.58 Mbaud standalone turbo active */
     uint8_t  delta_cap;   /* 1 if COPROC_EXT_CAP_CCC_DELTA supported */
     uint8_t  init_err;    /* 0=OK, 1=PA7_FAIL, 2=PING_FAIL, 3=BAUD_FAIL, 4=FB_FAIL */
-    uint8_t  fb_band_h;   /* Active ESP FB band height: 84 (1-band), 44 (2-band), or 28 (3-band) */
+    uint8_t  fb_band_h;   /* Active ESP FB band height: 84, 44, 28, 16, or 12 */
+    uint8_t  setup_stage; /* 1=RESET 2=WOOD 3=FELT 4=FBCFG 5=READ */
+    uint8_t  last_op;     /* Last coproc response opcode (0=timeout) */
+    uint8_t  last_err;    /* Last COPROC_RSP_ERROR err_code (0xFF=none) */
     uint16_t ubrr;        /* active UBRR0 value */
     uint16_t err_count;
 } PoolCoprocInfo;

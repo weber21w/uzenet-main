@@ -40,7 +40,7 @@ typedef struct __attribute__((packed)) {
 static const UzenetRomIdentityMarker g_uzenet_rom_id PROGMEM __attribute__((used)) = {
     { 'U','Z','R','O','M','I','D','1' },
     { '3','D','B','I','L','L','R','D' },
-    9UL
+    10UL
 };
 
 /* ==================== Shared Globals with video_ccc.S ==================== */
@@ -879,13 +879,25 @@ int main(void) {
         static const char e1[] PROGMEM = "ERR 1: PA7 LINK TIMEOUT";
         static const char e2[] PROGMEM = "ERR 2: COPROC NO PING";
         static const char e3[] PROGMEM = "ERR 3: BAUD 895K FAIL";
-        static const char e4[] PROGMEM = "ERR 4: FB/SCENE OOM";
-        const char *ep = e0;
-        if (g_coproc.init_err == 1u)      ep = e1;
-        else if (g_coproc.init_err == 2u) ep = e2;
-        else if (g_coproc.init_err == 3u) ep = e3;
-        else if (g_coproc.init_err == 4u) ep = e4;
-        set_banner_P(ep, 0u);
+        if (g_coproc.init_err == 4u) {
+            static const char kHex[16] PROGMEM = "0123456789ABCDEF";
+            char *p = gG.banner;
+            p[0]='E'; p[1]='R'; p[2]='R'; p[3]=' '; p[4]='4'; p[5]=':'; p[6]=' ';
+            p[7]='S'; p[8]=pgm_read_byte(&kHex[g_coproc.setup_stage & 15u]); p[9]=' ';
+            p[10]='O'; p[11]='P';
+            p[12]=pgm_read_byte(&kHex[(g_coproc.last_op >> 4) & 15u]);
+            p[13]=pgm_read_byte(&kHex[g_coproc.last_op & 15u]); p[14]=' ';
+            p[15]='E';
+            p[16]=pgm_read_byte(&kHex[(g_coproc.last_err >> 4) & 15u]);
+            p[17]=pgm_read_byte(&kHex[g_coproc.last_err & 15u]);
+            p[18]=0;
+        } else {
+            const char *ep = e0;
+            if (g_coproc.init_err == 1u)      ep = e1;
+            else if (g_coproc.init_err == 2u) ep = e2;
+            else if (g_coproc.init_err == 3u) ep = e3;
+            set_banner_P(ep, 0u);
+        }
         pool_ccc_hud_draw_boot_banner("ESP8266 COPROC ERROR!", gG.banner);
         for (;;) { wait_vblank(); }
     }
