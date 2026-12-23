@@ -38,6 +38,10 @@
 .global uzos_hires_res_hi
 .global uzos_hires_bg
 .global uzos_hires_fg
+#if UOS_COPROC
+.global uzos_uart_rx_ring
+.global uzos_uart_rx_wr
+#endif
 #endif
 #endif
 .extern uos_spi_video_request
@@ -69,6 +73,11 @@ uzos_palette_tb_lut:
 .balign 256
 uzos_palette_tb_lut_lo:
     .space 256
+#if UOS_COPROC
+.balign 256
+uzos_uart_rx_ring:
+    .space 256
+#endif
 #endif
 #endif
 .align 1
@@ -91,6 +100,10 @@ uzos_hires_fg:
     .space 1
 uzos_hires_line:
     .space 1
+#if UOS_COPROC
+uzos_uart_rx_wr:
+    .space 1
+#endif
 #endif
 
 .section .text
@@ -287,6 +300,28 @@ sub_video_mode_uzos:
 #endif
     UZEOS_SYNC_FIRST_LINE
 
+#if UOS_COPROC && UZEOS_BPP == 2 && UZEOS_COLOR5
+/* Constant 16-clock UART RX drain into 256B page-aligned ring buffer.
+ * Clobbers r16, r18, ZL, ZH only; preserves r1, YH, r22..r27! */
+.macro UZEOS_UART_DRAIN_16 lbl
+    lds  r16,_SFR_MEM_ADDR(UCSR0A)         /* 2 */
+    sbrs r16,RXC0                          /* 1 (empty) / 2 (has byte) */
+    rjmp \lbl\()_no                        /* 2 (empty -> 5) */
+    lds  r18,_SFR_MEM_ADDR(UDR0)           /* 2 */
+    lds  ZL,uzos_uart_rx_wr                /* 2 */
+    ldi  ZH,hi8(uzos_uart_rx_ring)         /* 1 */
+    st   Z,r18                             /* 2 */
+    inc  ZL                                /* 1 */
+    sts  uzos_uart_rx_wr,ZL                /* 2 */
+    rjmp \lbl\()_end                       /* 2 => 16 clks exact */
+\lbl\()_no:
+    .rept 11
+    nop
+    .endr                                  /* => 5+11 = 16 clks exact */
+\lbl\()_end:
+.endm
+#endif
+
 .Luzos_line:
     /* Buffered normal update_sound is 167 clocks. Its pre-edge work keeps the
      * CBI->SBI HSync pulse width unchanged while pre-arming framebuffer SPI. */
@@ -310,10 +345,19 @@ sub_video_mode_uzos:
 .Luzos_gui_go:
     nop                                    /* +1 */
     nop                                    /* +1 => 7 clks gui (clk 190) */
+#if UOS_COPROC
+    /* Exact 72-clk delay + 2x16-clk UART RX drains (104 clks) + 1 in ZH = 105 clks -> clk 295 */
+    ldi  r16,24
+1:  dec  r16
+    brne 1b
+    UZEOS_UART_DRAIN_16 .Lgbp0
+    UZEOS_UART_DRAIN_16 .Lgbp1
+#else
     /* Exact 81-clock delay loop (3 * 27 = 81 => clk 271) */
     ldi  r16,27
 1:  dec  r16
     brne 1b
+#endif
 #else
     .rept UZEOS_PREPIXEL_PAD
     nop
@@ -323,9 +367,11 @@ sub_video_mode_uzos:
 #if UZEOS_BPP == 2 && UZEOS_COLOR5
     /* Restore ZH palette page (1 clk) and center 1440-clk raster at clk 299. */
     in   ZH,UZEOS_PAL_Z_IO
+#if !UOS_COPROC
     .rept 23
     nop
     .endr
+#endif
 uzos_color_scanline_begin:
 #include "../videoModeUzeOS/color5_scanline.inc"
 uzos_color_scanline_end:
@@ -342,10 +388,19 @@ uzos_color_scanline_end:
 
     dec  r27
 
-    /* Pad GUI path from clk 1744 -> 1789 (3 * 15 = 45 clks exact). */
+    /* Pad GUI path from clk 1744 -> 1789 (45 clks exact). */
+#if UOS_COPROC
+    UZEOS_UART_DRAIN_16 .Lgfp0             /* 16 */
+    UZEOS_UART_DRAIN_16 .Lgfp1             /* 16 */
+    ldi  r16,4                             /* 1 */
+2:  dec  r16                               /* 4 */
+    brne 2b                                /* 7 => 12 clks */
+    nop                                    /* 1 => 32+12+1 = 45 clks exact */
+#else
     ldi  r16,15
 2:  dec  r16
     brne 2b
+#endif
 
 .Luzos_line_tail:
     /* Balanced 6-clock Enterprise-128 style 4+4 taskbar palette split (1789..1795). */
@@ -545,14 +600,26 @@ uzos_hires_tiles:
     sbci r23,hi8(-81)                      /* 1 => clk 1745 */
     sbci r24,hh8(-81)                      /* 1 => clk 1746 */
     dec  r27                               /* 1 => clk 1747 */
-    /* Pad from clk 1747 -> 1786 (3 * 13 = 39 clks exact). */
+    /* Pad from clk 1747 -> 1786 (39 clks exact). */
+#if UOS_COPROC
+    UZEOS_UART_DRAIN_16 .Lhfp0             /* 16 */
+    UZEOS_UART_DRAIN_16 .Lhfp1             /* 16 */
+    .rept 7
+    nop
+    .endr                                  /* => 32+7 = 39 clks exact */
+#else
     ldi  r16,13
 4:  dec  r16
     brne 4b
+#endif
     jmp  .Luzos_line_tail                  /* 3 => clk 1789 */
 
 /* 80-column high-resolution code-tile scanline entry (entered at clk 190). */
 .Luzos_hires_line:
+#if UOS_COPROC
+    UZEOS_UART_DRAIN_16 .Lhbp0             /* 16 */
+    UZEOS_UART_DRAIN_16 .Lhbp1             /* 16 => 32 clks */
+#endif
     lds  r18,uzos_hires_bg                 /* 2: background RGB332 */
     lds  r19,uzos_hires_fg                 /* 2: foreground RGB332 */
     ldi  r17,15                            /* 1: 15 words per tile */
@@ -561,12 +628,19 @@ uzos_hires_tiles:
     mul  r25,r17                           /* 2: byte 0 * 15 -> r1:r0 */
     movw ZL,r0                             /* 1 */
     add  ZL,r20                            /* 1 */
-    adc  ZH,r21                            /* 1 => setup = 12 (clk 202) */
+    adc  ZH,r21                            /* 1 => setup = 12 (clk 202 / 234) */
+#if UOS_COPROC
+    /* Exact 63-clock delay (3 * 21 = 63 => clk 297) */
+    ldi  r16,21
+3:  dec  r16
+    brne 3b
+#else
     /* Exact 95-clock delay (3 * 31 + 2 = 95 => clk 297) */
     ldi  r16,31
 3:  dec  r16
     brne 3b
     rjmp .+0
+#endif
     ijmp                                   /* 2 => Pixel 0 at clk 299 (flush with GUI)! */
 .section .text
 #endif

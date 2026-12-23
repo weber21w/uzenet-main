@@ -70,8 +70,8 @@ volatile uint8_t  uos_coproc_chat_cnt;
 volatile uint8_t  uos_coproc_web_cnt;
 
 #define UCP_RX_CAP        512u
-#define UCP_TX_CAP         61u /* 3B 0xA6 short hdr + 61B = 64B: single un_worker budget=64 wake */
-#define UCP_CHUNK_ROWS      2u /* 2 RLE rows/chunk (auto-steps to 1 on retry) @ 447k */
+#define UCP_TX_CAP        120u /* 3B short hdr + 120B = 123B: fits in 128B ESP8266 UART0 RX FIFO */
+#define UCP_CHUNK_ROWS      4u /* 4 RLE rows/chunk via 256B HBlank RX ring (steps to 1 on retry) */
 
 /* ESP8266 20 KiB Arena Slot Allocation (total 14,043 B <= 20,480 B!) */
 #define SLOT_FONT5X7        0u  /*   475 B */
@@ -208,14 +208,46 @@ static void spin_wait(uint16_t units) {
     while (units--) { for (volatile uint8_t i = 0; i < 200u; i++) {} }
 }
 
+extern volatile uint8_t sync_phase;
+extern volatile uint8_t sync_pulse;
+extern volatile uint8_t uzos_uart_rx_ring[256];
+extern volatile uint8_t uzos_uart_rx_wr;
+static uint8_t uart_rx_rd = 0u;
+
+static uint8_t uart_rx_try(uint8_t *out, uint8_t *err) {
+    if (uart_rx_rd != uzos_uart_rx_wr) {
+        *out = uzos_uart_rx_ring[uart_rx_rd++];
+        return 1u;
+    }
+    /* Only touch UDR0 directly when video ISR is not active/imminent */
+    if (!uos_coproc_ready || sync_phase != 3u || sync_pulse <= 12u || sync_pulse >= 236u) {
+        uint8_t st = UCSR0A;
+        if (st & _BV(RXC0)) {
+            if (uart_rx_rd != uzos_uart_rx_wr) {
+                *out = uzos_uart_rx_ring[uart_rx_rd++];
+                return 1u;
+            }
+            *out = UDR0;
+            if (err && (st & (_BV(DOR0) | _BV(FE0)))) *err = (st & _BV(DOR0)) ? 2u : 3u;
+            return 1u;
+        }
+    }
+    return 0u;
+}
+
 static void uart_flush_rx(void) __attribute__((noinline));
-static void uart_flush_rx(void) { while (UCSR0A & _BV(RXC0)) { volatile uint8_t d = UDR0; (void)d; } }
+static void uart_flush_rx(void) {
+    uart_rx_rd = uzos_uart_rx_wr;
+    while (UCSR0A & _BV(RXC0)) { volatile uint8_t d = UDR0; (void)d; }
+    uart_rx_rd = uzos_uart_rx_wr;
+}
 static void uart_drain_quiet(void) __attribute__((noinline));
 static void uart_drain_quiet(void) {
     /* Wait until ESP8266 finishes any in-flight burst (~2.5 ms quiet) before retrying */
     uint16_t quiet = 0u;
+    uint8_t d;
     while (quiet < 12000u) {
-        if (UCSR0A & _BV(RXC0)) { volatile uint8_t d = UDR0; (void)d; quiet = 0u; }
+        if (uart_rx_try(&d, NULL)) quiet = 0u;
         else quiet++;
     }
 }
@@ -227,11 +259,10 @@ static uint8_t coproc_recv_reply(uint8_t expect_op, uint16_t max_k) {
     while (max_k--) {
         uint8_t j = 0u;
         do {
-            uint8_t st = UCSR0A;
-            if (st & _BV(RXC0)) {
-                uint8_t b = UDR0;
-                if (st & (_BV(DOR0) | _BV(FE0))) {
-                    ucp_last_rx_err = (st & _BV(DOR0)) ? 2u : 3u;
+            uint8_t b, rerr = 0u;
+            if (uart_rx_try(&b, &rerr)) {
+                if (rerr) {
+                    ucp_last_rx_err = rerr;
                     if (!uos_coproc_ready) uart_drain_quiet();
                     return 0u;
                 }
@@ -264,8 +295,6 @@ static uint8_t coproc_recv_reply(uint8_t expect_op, uint16_t max_k) {
     }
     return 0;
 }
-extern volatile uint8_t sync_phase;
-extern volatile uint8_t sync_pulse;
 
 static void coproc_tx_frame(uint8_t op, const void *payload, uint16_t len) __attribute__((noinline));
 static void coproc_tx_frame(uint8_t op, const void *payload, uint16_t len) {
@@ -275,9 +304,9 @@ static void coproc_tx_frame(uint8_t op, const void *payload, uint16_t len) {
                 if (!uos_audio_bank_ready && (!radio_mode || sync_phase != 3u)) {
                     UosAudioService();
                 }
-                /* At 447,443 bps (640 cyc/B), start only in early VBlank (25..46 scanlines = 1.6..2.9ms):
-                 * sync_phase != 3 (25..34 lines) | bottom border <= 12 (35..46 lines) */
-                if (sync_phase != 3u || sync_pulse <= 12u) {
+                /* HBlank UART RX ring drains active video cleanly at 447k -> fire immediately
+                 * unless live radio audio needs VBlank priority. */
+                if (!(radio_mode && music_playing) || sync_phase != 3u || sync_pulse <= 12u) {
                     break;
                 }
             } else if (!radio_mode) {
@@ -444,8 +473,8 @@ static uint8_t coproc_apu_fetch_radio(volatile uint8_t *dst, uint16_t samples) {
     uint8_t hdr_op = 0u, hdr_len = 0u;
     uint16_t spins = 60000u;
     while (spins--) {
-        if (UCSR0A & _BV(RXC0)) {
-            uint8_t b = UDR0;
+        uint8_t b;
+        if (uart_rx_try(&b, NULL)) {
             if (pos == 0u) {
                 if (b != COPROC_SYNC_SHORT) continue;
             } else if (pos == 1u) {
@@ -657,8 +686,9 @@ static void mark_dirty_rect(int16_t x, int16_t y, int16_t w, int16_t h) {
 }
 static void mark_dirty_all(void) __attribute__((noinline));
 static void mark_dirty_all(void) { mark_dirty_rect(0, 0, UZEOS_SCREEN_W, UZEOS_SCREEN_H); }
+static void queue_dirty2(int16_t x, int16_t y, int16_t w, int16_t h) __attribute__((noinline));
 static void mark_dirty_taskbar(void) __attribute__((noinline));
-static void mark_dirty_taskbar(void) { mark_dirty_rect(0, UZEOS_TASKBAR_Y, UZEOS_SCREEN_W, UZEOS_TASKBAR_H); }
+static void mark_dirty_taskbar(void) { queue_dirty2(0, UZEOS_TASKBAR_Y, UZEOS_SCREEN_W, UZEOS_TASKBAR_H); }
 
 static void draw_begin(void) { draw_pos = 0; }
 static void draw_flush(void) __attribute__((noinline));
@@ -696,6 +726,8 @@ static uint8_t cp_clip_intersect(int16_t x, int16_t y, uint16_t w, uint16_t h) {
 }
 static void cp_rect(int16_t x, int16_t y, uint16_t w, uint16_t h, uint8_t c) __attribute__((noinline));
 static void cp_rect(int16_t x, int16_t y, uint16_t w, uint16_t h, uint8_t c) {
+    if (!w || !h || x >= cur_dx1 || y >= cur_dy1 ||
+        x + (int16_t)w <= cur_dx0 || y + (int16_t)h <= cur_dy0) return;
     coproc_fb_op_rect_t op = { COPROC_FB_OP_RECT, c, x, (int16_t)(y - fb_y_off), w, h };
     draw_append(&op, sizeof(op));
 }
@@ -726,9 +758,11 @@ static void cp_wallpaper_tile(uint8_t wp_idx, int16_t x0, int16_t y0, int16_t x1
 }
 static void cp_text_ex(int16_t x, int16_t y, const void *s, uint8_t is_pgm, uint8_t fg) __attribute__((noinline));
 static void cp_text_ex(int16_t x, int16_t y, const void *s, uint8_t is_pgm, uint8_t fg) {
+    if (x >= cur_dx1 || y >= cur_dy1 || y + 7 <= cur_dy0) return;
     uint8_t len = is_pgm ? (uint8_t)strlen_P((PGM_P)s) : (uint8_t)strlen((const char *)s);
     if (len == 0) return;
     if (len > 40u) len = 40u;
+    if (x + (int16_t)((uint16_t)len * 6u) <= cur_dx0) return;
     if (draw_pos + sizeof(coproc_fb_op_glyph_run_t) + len > UCP_TX_CAP) draw_flush();
     coproc_fb_op_glyph_run_t op = {
         COPROC_FB_OP_GLYPH_RUN, SLOT_FONT5X7, fg, 0, 5, 7, 6, 32, 5,
@@ -976,7 +1010,109 @@ static void xor_outline_rect(int16_t x, int16_t y, uint16_t w, uint16_t h) {
 }
 
 static uint16_t stream_y = 0, stream_y_end = 0;
+static uint8_t  stream_bx0 = 0, stream_bx1 = UZEOS_FB_STRIDE;
 static uint8_t  stream_wait_frame = 0;
+static uint8_t  has_dirty2 = 0u;
+static int16_t  dirty2_x0, dirty2_y0, dirty2_x1, dirty2_y1;
+
+static void queue_dirty2(int16_t x, int16_t y, int16_t w, int16_t h) {
+    if (w <= 0 || h <= 0) return;
+    if (!has_dirty) { mark_dirty_rect(x, y, w, h); return; }
+    int16_t x0 = x < 0 ? 0 : x, y0 = y < 0 ? 0 : y;
+    int16_t x1 = (int16_t)(x + w), y1 = (int16_t)(y + h);
+    if (x1 > UZEOS_SCREEN_W) x1 = UZEOS_SCREEN_W;
+    if (y1 > UZEOS_SCREEN_H) y1 = UZEOS_SCREEN_H;
+    if (x0 >= x1 || y0 >= y1) return;
+    if (!has_dirty2) {
+        dirty2_x0 = x0; dirty2_y0 = y0; dirty2_x1 = x1; dirty2_y1 = y1;
+        has_dirty2 = 1u;
+    } else {
+        if (x0 < dirty2_x0) dirty2_x0 = x0;
+        if (y0 < dirty2_y0) dirty2_y0 = y0;
+        if (x1 > dirty2_x1) dirty2_x1 = x1;
+        if (y1 > dirty2_y1) dirty2_y1 = y1;
+    }
+}
+
+/* Direct SPI-RAM 2bpp rectangle blitter (pixel-exact arbitrary X alignment) for instant window moves */
+static void spi_blit_rect(int16_t sx, int16_t sy, int16_t dx, int16_t dy, uint16_t w, uint16_t h) __attribute__((noinline));
+static void spi_blit_rect(int16_t sx, int16_t sy, int16_t dx, int16_t dy, uint16_t w, uint16_t h) {
+    if (w < 2u || h < 2u) return;
+    uint8_t sbx0 = (uint8_t)((uint16_t)sx >> 2), sbx1 = (uint8_t)(((uint16_t)(sx + (int16_t)w - 1)) >> 2);
+    uint8_t dbx0 = (uint8_t)((uint16_t)dx >> 2), dbx1 = (uint8_t)(((uint16_t)(dx + (int16_t)w - 1)) >> 2);
+    uint8_t sbn = (uint8_t)(sbx1 - sbx0 + 1u), dbn = (uint8_t)(dbx1 - dbx0 + 1u);
+    uint8_t s_off = (uint8_t)(sx & 3), d_off = (uint8_t)(dx & 3);
+    uint8_t d_end = (uint8_t)((dx + (int16_t)w) & 3);
+    uint8_t lm = (uint8_t)(0xFFu >> (d_off * 2u));
+    uint8_t rm = d_end ? (uint8_t)(0xFFu << ((4u - d_end) * 2u)) : 0xFFu;
+    uint8_t has_rsh = (uint8_t)(dx + (int16_t)w < UZEOS_SCREEN_W);
+    uint8_t rsh_mask = (uint8_t)~(3u << ((3u - d_end) * 2u));
+    uint8_t wr_n = (uint8_t)(dbn + ((has_rsh && !d_end) ? 1u : 0u));
+    int8_t step = (dy > sy) ? -1 : 1;
+    int16_t r = (dy > sy) ? (int16_t)(h - 1u) : 0;
+    UosCursorHide();
+    for (uint16_t cnt = 0u; cnt < h; cnt++, r = (int16_t)(r + step)) {
+        uint16_t sa = (uint16_t)((uint16_t)(sy + r) * UZEOS_FB_STRIDE + sbx0);
+        uint16_t da = (uint16_t)((uint16_t)(dy + r) * UZEOS_FB_STRIDE + dbx0);
+        UosSpiRead(UZEOS_FB_BANK, sa, rx_buf, sbn);
+        uint8_t old0 = 0u, oldN = 0u, oldR = 0u;
+        if (d_off) UosSpiRead(UZEOS_FB_BANK, da, &old0, 1u);
+        if (d_end) UosSpiRead(UZEOS_FB_BANK, (uint16_t)(da + dbn - 1u), &oldN, 1u);
+        else if (has_rsh && r >= 2) UosSpiRead(UZEOS_FB_BANK, (uint16_t)(da + dbn), &oldR, 1u);
+        if (s_off == d_off) {
+            memcpy(row_buf, rx_buf, dbn);
+        } else {
+            int8_t sh = (int8_t)d_off - (int8_t)s_off;
+            for (uint8_t i = 0u; i < dbn; i++) {
+                uint8_t cur = (i < sbn) ? rx_buf[i] : 0u;
+                if (sh > 0) {
+                    uint8_t shb = (uint8_t)(sh * 2);
+                    uint8_t prv = (i > 0u && i - 1u < sbn) ? rx_buf[i - 1u] : 0u;
+                    row_buf[i] = (uint8_t)((cur >> shb) | (prv << (8u - shb)));
+                } else {
+                    uint8_t shb = (uint8_t)((-sh) * 2);
+                    uint8_t nxt = (i + 1u < sbn) ? rx_buf[i + 1u] : 0u;
+                    row_buf[i] = (uint8_t)((cur << shb) | (nxt >> (8u - shb)));
+                }
+            }
+        }
+        if (dbn == 1u) { uint8_t m = (uint8_t)(lm & rm); row_buf[0] = (uint8_t)((old0 & (uint8_t)~m) | (row_buf[0] & m)); }
+        else {
+            if (d_off) row_buf[0] = (uint8_t)((old0 & (uint8_t)~lm) | (row_buf[0] & lm));
+            if (d_end) row_buf[dbn - 1u] = (uint8_t)((oldN & (uint8_t)~rm) | (row_buf[dbn - 1u] & rm));
+        }
+        uint8_t wn = dbn;
+        if (has_rsh && r >= 2) {
+            if (d_end) row_buf[dbn - 1u] &= rsh_mask;
+            else { row_buf[dbn] = (uint8_t)(oldR & 0x3Fu); wn = wr_n; }
+        }
+        UosSpiWrite(UZEOS_FB_BANK, da, row_buf, wn);
+        if ((cnt & 3u) == 3u) UosAudioService();
+    }
+    /* Crisp 1px black bottom drop shadow in a single SPI read + single SPI write! */
+    int16_t bsy = (int16_t)(dy + (int16_t)h);
+    if (bsy >= 0 && bsy < UZEOS_TASKBAR_Y) {
+        int16_t x0 = (int16_t)(dx + 2), x1 = (int16_t)(dx + (int16_t)w + 1);
+        if (x1 > UZEOS_SCREEN_W) x1 = UZEOS_SCREEN_W;
+        if (x0 < x1) {
+            uint8_t b0 = (uint8_t)((uint16_t)x0 >> 2), b1 = (uint8_t)((uint16_t)(x1 - 1) >> 2);
+            uint8_t bn = (uint8_t)(b1 - b0 + 1u);
+            uint16_t ba = (uint16_t)((uint16_t)bsy * UZEOS_FB_STRIDE + b0);
+            UosSpiRead(UZEOS_FB_BANK, ba, row_buf, bn);
+            uint8_t blm = (uint8_t)(0xFFu >> ((uint8_t)(x0 & 3) * 2u));
+            uint8_t bend = (uint8_t)(x1 & 3);
+            uint8_t brm = bend ? (uint8_t)(0xFFu << ((4u - bend) * 2u)) : 0xFFu;
+            if (bn == 1u) row_buf[0] &= (uint8_t)~(blm & brm);
+            else {
+                row_buf[0] &= (uint8_t)~blm;
+                for (uint8_t i = 1u; i + 1u < bn; i++) row_buf[i] = 0u;
+                row_buf[bn - 1u] &= (uint8_t)~brm;
+            }
+            UosSpiWrite(UZEOS_FB_BANK, ba, row_buf, bn);
+        }
+    }
+    UosCursorShow();
+}
 
 /* Persistent Preferences struct in ESP Flash Sector 0 */
 typedef struct {
@@ -1275,8 +1411,8 @@ static void launch_uze_entry(uint8_t idx) {
             uint8_t ok = 0u, prev = 0u;
             for (uint16_t sp = 20000u; sp-- && !ok; ) {
                 for (uint8_t j = 0; j < 10u; j++) {
-                    if (UCSR0A & _BV(RXC0)) {
-                        uint8_t b = UDR0;
+                    uint8_t b;
+                    if (uart_rx_try(&b, NULL)) {
                         if (prev == 'O' && b == 'K') { ok = 1u; break; }
                         prev = b;
                     }
@@ -2102,9 +2238,11 @@ static void composite_dirty_on_coproc(void) {
     if (cur_wallpaper == WP_CUSTOM_IMG) img_flush_to_esp();
 
     fb_y_off = (fb_band_h < UZEOS_SCREEN_H) ? (int16_t)((dirty_y0 / fb_band_h) * fb_band_h) : 0;
-    cur_dx0 = (fb_band_h < UZEOS_SCREEN_H) ? 0 : dirty_x0;
+    /* Byte-align horizontal dirty span (4-px boundary) for safe sub-row SPI writes! */
+    cur_dx0 = (int16_t)(dirty_x0 & ~3);
+    cur_dx1 = (int16_t)((dirty_x1 + 3) & ~3);
+    if (cur_dx1 > UZEOS_SCREEN_W) cur_dx1 = UZEOS_SCREEN_W;
     cur_dy0 = dirty_y0;
-    cur_dx1 = (fb_band_h < UZEOS_SCREEN_H) ? UZEOS_SCREEN_W : dirty_x1;
     cur_dy1 = dirty_y1;
     int16_t band_end = (int16_t)(fb_y_off + fb_band_h);
     if (cur_dy1 > band_end) {
@@ -2114,8 +2252,19 @@ static void composite_dirty_on_coproc(void) {
     } else {
         has_dirty = 0;
     }
+    /* Arm streaming BEFORE draw_flush so streaming||has_dirty never blips to 0 mid-composite */
+    stream_y = (uint16_t)cur_dy0;
+    stream_y_end = (uint16_t)cur_dy1;
+    stream_bx0 = (uint8_t)((uint16_t)cur_dx0 >> 2);
+    stream_bx1 = (uint8_t)((uint16_t)cur_dx1 >> 2);
+    streaming = 1u;
 
     draw_begin();
+    if (fb_band_h < UZEOS_SCREEN_H && (cur_dx0 > 0 || cur_dx1 < UZEOS_SCREEN_W)) {
+        /* Clear unused horizontal margins to solid color 3 -> compresses to 2B RLE! */
+        coproc_fb_op_clear_t clr = { COPROC_FB_OP_CLEAR, 3u };
+        draw_append(&clr, sizeof(clr));
+    }
 
     if (cur_dy0 < UZEOS_TASKBAR_Y) {
         if (term80_active == 1u || (term80_active == 2u && term80_y0 == TERM80_Y0)) {
@@ -2260,13 +2409,13 @@ static void composite_dirty_on_coproc(void) {
 
     uos_coproc_active_win = top_visible_win();
     uos_coproc_edit_len   = edit_len;
-
-    stream_y = (uint16_t)cur_dy0;
+    /* Update stream_y_end in case term80 clamped cur_dy1 */
     stream_y_end = (uint16_t)cur_dy1;
 }
 
-static uint8_t stream_force_rle = 0u;
-static uint8_t stream_fails = 0u;
+static uint8_t  stream_force_rle = 0u;
+static uint8_t  stream_fails = 0u;
+static uint8_t  fb_desynced = 0u;
 
 static uint8_t stream_next_chunk(void) {
     if (stream_y >= stream_y_end) {
@@ -2275,11 +2424,23 @@ static uint8_t stream_next_chunk(void) {
         return 0;
     }
     uint16_t rem = (uint16_t)(stream_y_end - stream_y);
-    uint16_t max_rows = stream_force_rle ? 1u : UCP_CHUNK_ROWS;
+    uint8_t max_rows;
+    if (stream_force_rle) {
+        max_rows = 1u;
+    } else if (fb_band_h < UZEOS_SCREEN_H && (stream_bx0 > 0u || stream_bx1 < UZEOS_FB_STRIDE)) {
+        /* Cleared margins compress to 2B each -> worst-case RLE row <= bn + 5 bytes;
+         * choose max_rows <= 8 so worst-case chunk ALWAYS fits in 256B HBlank RX ring! */
+        uint8_t bn = (uint8_t)(stream_bx1 - stream_bx0);
+        max_rows = (uint8_t)(240u / (uint8_t)(bn + 5u));
+        if (max_rows > 8u) max_rows = 8u;
+        if (max_rows < 3u) max_rows = 3u;
+    } else {
+        max_rows = (fb_band_h < UZEOS_SCREEN_H) ? 3u : UCP_CHUNK_ROWS;
+    }
     uint16_t want = (rem > max_rows) ? max_rows : rem;
     coproc_cmd_fb_read_lines_t rl = {
         (uint16_t)(stream_y - fb_y_off), want,
-        (stream_force_rle || fb_band_h < UZEOS_SCREEN_H) ? COPROC_FB_PACK_RLE : COPROC_FB_PACK_DIRTY_RLE, 0u
+        (stream_force_rle || fb_desynced || fb_band_h < UZEOS_SCREEN_H) ? COPROC_FB_PACK_RLE : COPROC_FB_PACK_DIRTY_RLE, 0u
     };
     uint8_t got = 0u;
     if (!uos_coproc_ready) {
@@ -2291,17 +2452,16 @@ static uint8_t stream_next_chunk(void) {
         }
         if (!got) { uos_coproc_err = 5; streaming = 0; return 0; }
     } else {
-        /* Live desktop path: fast VBlank attempt so DOR0 never freezes cursor or abandons rows */
+        /* Live desktop path: HBlank RX ring drains active video with zero DOR0! */
         coproc_tx_frame(COPROC_CMD_FB_READ_LINES, &rl, sizeof(rl));
-        got = coproc_recv_reply(COPROC_RSP_FB_LINES, 140u);
+        got = coproc_recv_reply(COPROC_RSP_FB_LINES, 1200u);
         if (!got) {
             stream_force_rle = 1u;
-            if (++stream_fails >= 16u) {
-                /* Quiet-wire drain without blanking video so screen never vertically bounces */
+            if (++stream_fails >= 8u) {
                 uart_drain_quiet();
                 stream_fails = 0u;
             }
-            return 0u; /* Retry exact same stream_y on next early VBlank; keep cursor 60Hz! */
+            return 0u;
         }
     }
     stream_force_rle = 0u;
@@ -2317,19 +2477,20 @@ static uint8_t stream_next_chunk(void) {
     if (lines <= 8u && (!has_mask ? (slen >= 1u) : (slen >= 1u && src[0]))) {
         uint8_t dmask = has_mask ? src[0] : 0xFFu;
         uint16_t pos = has_mask ? 1u : 0u;
-        int16_t cy = UosCursorY();
+        int16_t cx = UosCursorX(), cy = UosCursorY();
         uint16_t scr_y0 = (uint16_t)(rh.start_line + fb_y_off);
-        uint8_t hit_cur = (uint8_t)(cy + 10 > (int16_t)scr_y0 &&
-                                    cy < (int16_t)(scr_y0 + lines));
+        uint8_t bx0 = stream_bx0, bn = (uint8_t)(stream_bx1 - stream_bx0);
+        uint8_t hit_cur = (uint8_t)(cx + 8 > (int16_t)(bx0 << 2) && cx < (int16_t)(stream_bx1 << 2) &&
+                                    cy + 10 > (int16_t)scr_y0 && cy < (int16_t)(scr_y0 + lines));
         if (hit_cur) UosCursorHide();
         for (uint8_t i = 0u; i < lines; i++) {
             if (!(dmask & (uint8_t)(1u << i))) continue;
             uint16_t y = (uint16_t)(scr_y0 + i);
             pos = (uint16_t)(pos + ucp_avr_decode_rle_line(
                 src + pos, (uint16_t)(slen - pos), row_buf, UZEOS_FB_STRIDE, 0u));
-            if (y < UZEOS_SCREEN_H) {
+            if (y < UZEOS_SCREEN_H && bn) {
                 UosAudioService();
-                UosSpiWrite(UZEOS_FB_BANK, (uint16_t)(y * UZEOS_FB_STRIDE), row_buf, UZEOS_FB_STRIDE);
+                UosSpiWrite(UZEOS_FB_BANK, (uint16_t)(y * UZEOS_FB_STRIDE + bx0), row_buf + bx0, bn);
                 UosAudioService();
                 uos_coproc_dirty_rows++;
             }
@@ -2544,10 +2705,37 @@ static void handle_pointer(const UosPointerInput *p) {
                 if (id != 0xFFu && (drag_mode == DRAG_MOVE || drag_mode == DRAG_RESIZE)) {
                     WmWindow *w = &wins[id];
                     if (drag_rx != w->x || drag_ry != w->y || drag_rw != w->w || drag_rh != w->h) {
-                        streaming = 0u;
-                        mark_win_dirty(id);
-                        w->x = drag_rx; w->y = drag_ry; w->w = drag_rw; w->h = drag_rh;
-                        mark_win_dirty(id);
+                        int16_t ox = w->x, oy = w->y;
+                        uint16_t ow = w->w, oh = w->h;
+                        if (drag_mode == DRAG_MOVE && !dlg_open && !start_open && !term80_active &&
+                            !(w->flags & WIN_MAX) && !streaming && !has_dirty && !has_dirty2) {
+                            /* Instant SPI-RAM blit for top window move; only redraw exposed L-strip! */
+                            spi_blit_rect(ox, oy, drag_rx, drag_ry, ow, oh);
+                            fb_desynced = 1u;
+                            w->x = drag_rx; w->y = drag_ry;
+                            int16_t ox1 = (int16_t)(ox + (int16_t)ow + 2), oy1 = (int16_t)(oy + (int16_t)oh + 2);
+                            int16_t nx1 = (int16_t)(drag_rx + (int16_t)ow + 1), ny1 = (int16_t)(drag_ry + (int16_t)oh + 1);
+                            if (drag_rx >= ox1 || nx1 <= ox || drag_ry >= oy1 || ny1 <= oy) {
+                                mark_dirty_rect(ox, oy, (int16_t)(ow + 2u), (int16_t)(oh + 2u));
+                            } else {
+                                if (drag_ry > oy)      queue_dirty2(ox, oy, (int16_t)(ow + 2u), (int16_t)(drag_ry - oy));
+                                else if (drag_ry < oy) queue_dirty2(ox, ny1, (int16_t)(ow + 2u), (int16_t)(oy1 - ny1));
+                                int16_t iy0 = (drag_ry > oy) ? drag_ry : oy;
+                                int16_t iy1 = (ny1 < oy1) ? ny1 : oy1;
+                                if (drag_rx > ox)      queue_dirty2(ox, iy0, (int16_t)(drag_rx - ox), (int16_t)(iy1 - iy0));
+                                else if (drag_rx < ox) queue_dirty2(nx1, iy0, (int16_t)(ox1 - nx1), (int16_t)(iy1 - iy0));
+                            }
+                        } else {
+                            if (streaming) {
+                                mark_dirty_rect((int16_t)(stream_bx0 << 2), (int16_t)stream_y,
+                                                (int16_t)((stream_bx1 - stream_bx0) << 2),
+                                                (int16_t)(stream_y_end - stream_y));
+                                streaming = 0u;
+                            }
+                            mark_win_dirty(id);
+                            w->x = drag_rx; w->y = drag_ry; w->w = drag_rw; w->h = drag_rh;
+                            mark_win_dirty(id);
+                        }
                     }
                 }
             }
@@ -2726,11 +2914,17 @@ static void handle_pointer(const UosPointerInput *p) {
 
         if (pressed_a && uy < 14u) {
             if (px >= w->x + (int16_t)w->w - 13) {
-                mark_win_dirty(id); w->flags &= (uint8_t)~(WIN_OPEN | WIN_MIN | WIN_MAX); mark_dirty_taskbar();
+                mark_win_dirty(id); w->flags &= (uint8_t)~(WIN_OPEN | WIN_MIN | WIN_MAX);
+                uint8_t nt = top_visible_win();
+                if (nt != 0xFFu) mark_dirty_rect(wins[nt].x, wins[nt].y, (int16_t)wins[nt].w, 14);
+                mark_dirty_taskbar();
             } else if (px >= w->x + (int16_t)w->w - 23) {
                 toggle_max_win(id);
             } else if (px >= w->x + (int16_t)w->w - 33) {
-                mark_win_dirty(id); w->flags |= WIN_MIN; mark_dirty_taskbar();
+                mark_win_dirty(id); w->flags |= WIN_MIN;
+                uint8_t nt = top_visible_win();
+                if (nt != 0xFFu) mark_dirty_rect(wins[nt].x, wins[nt].y, (int16_t)wins[nt].w, 14);
+                mark_dirty_taskbar();
             } else if (!(w->flags & WIN_MAX)) {
                 drag_mode = DRAG_MOVE; drag_ox = (int16_t)(px - w->x); drag_oy = (int16_t)(py - w->y);
                 drag_rx = w->x; drag_ry = w->y; drag_rw = w->w; drag_rh = w->h; drag_outlined = 0u;
@@ -3199,6 +3393,10 @@ int main(void) {
             mark_music_vu_dirty();
         }
 
+        if (!drag_outlined && !has_dirty && !streaming && has_dirty2) {
+            has_dirty2 = 0u;
+            mark_dirty_rect(dirty2_x0, dirty2_y0, (int16_t)(dirty2_x1 - dirty2_x0), (int16_t)(dirty2_y1 - dirty2_y0));
+        }
         if (!drag_outlined && has_dirty && !streaming && !stream_wait_frame && !uos_spi_video_request) {
             composite_dirty_on_coproc();
             streaming = 1;
@@ -3214,7 +3412,7 @@ int main(void) {
                                (uos_spi_video_active || sync_phase != 3u || sync_pulse > 12u)) {}
                         if (uos_audio_frame_counter != cur_fc) break;
                     }
-                } else if (burst > 0u && sync_phase == 3u && sync_pulse > 12u) {
+                } else if (burst > 0u && uos_audio_frame_counter != cur_fc) {
                     break;
                 }
                 if (!stream_next_chunk()) break;
