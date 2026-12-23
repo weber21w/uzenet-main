@@ -177,9 +177,13 @@ static uint8_t     g_render_mode = 0;  /* 0=TEX, 1=TEX+OUTLINE, 2=SOLID+OUTLINE 
 static uint8_t     g_uploaded_weapon = 0xFFu;
 static uint8_t     g_uploaded_wframe = 0xFFu;
 static uint8_t     g_weapon_single_frame = 0u;
+static uint8_t     g_has_wall_tex   = 1u;
 static uint8_t     g_has_sprite_tex = 1u;
 static uint8_t     g_has_flats_tex  = 1u;
 static uint8_t     g_has_sky_tex    = 1u;
+static uint8_t     g_fail_step      = 0u;
+
+uint8_t doom_game_last_fail_step(void) { return g_fail_step; }
 static uint8_t     g_top_dirty = 1;
 static uint8_t     g_bar_dirty = 1;
 static uint8_t     g_last_fps = 0;
@@ -1152,8 +1156,9 @@ static void step_pickups(uint8_t dt) {
 
 /* ==================== Public Lifecycle ==================== */
 uint8_t doom_game_upload_scene(void) {
-    if (g_map.vert_count == 0u || g_map.sector_count == 0u) return 0u;
-    if (!coproc_link_reset_and_fb(VIEW_W, VIEW_H, 0x00u)) return 0u;
+    g_fail_step = 0u;
+    if (g_map.vert_count == 0u || g_map.sector_count == 0u) { g_fail_step = 2u; return 0u; }
+    if (!coproc_link_reset_and_fb(VIEW_W, VIEW_H, 0x00u)) { g_fail_step = 3u; return 0u; }
 
     uint16_t sz_v  = (uint16_t)(g_map.vert_count * sizeof(UzVert));
     uint16_t sz_n  = (uint16_t)(g_map.node_count * sizeof(UzNode9));
@@ -1162,23 +1167,23 @@ uint8_t doom_game_upload_scene(void) {
     uint16_t sz_sc = (uint16_t)((uint16_t)g_map.sector_count * sizeof(UzSec4));
 
     if (!coproc_link_upload_spiram(UCP_SLOT_VERTS,   COPROC_BUF_PORTAL_SCENE,
-                                   SPIRAM_MAP_BASE + g_map.off_verts,   sz_v))  return 0u;
+                                   SPIRAM_MAP_BASE + g_map.off_verts,   sz_v))  { g_fail_step = 4u; return 0u; }
     if (!coproc_link_upload_spiram(UCP_SLOT_NODES,   COPROC_BUF_PORTAL_SCENE,
-                                   SPIRAM_MAP_BASE + g_map.off_nodes,   sz_n))  return 0u;
+                                   SPIRAM_MAP_BASE + g_map.off_nodes,   sz_n))  { g_fail_step = 5u; return 0u; }
     if (!coproc_link_upload_spiram(UCP_SLOT_LEAVES,  COPROC_BUF_PORTAL_SCENE,
-                                   SPIRAM_MAP_BASE + g_map.off_leaf_ofs, sz_l)) return 0u;
+                                   SPIRAM_MAP_BASE + g_map.off_leaf_ofs, sz_l)) { g_fail_step = 6u; return 0u; }
     if (!coproc_link_upload_spiram(UCP_SLOT_SEGS,    COPROC_BUF_PORTAL_SCENE,
-                                   SPIRAM_MAP_BASE + g_map.off_segs,    sz_sg)) return 0u;
+                                   SPIRAM_MAP_BASE + g_map.off_segs,    sz_sg)) { g_fail_step = 7u; return 0u; }
     if (!coproc_link_upload_spiram(UCP_SLOT_SECTORS, COPROC_BUF_PORTAL_SCENE,
-                                   SPIRAM_MAP_BASE + g_map.off_sectors, sz_sc)) return 0u;
+                                   SPIRAM_MAP_BASE + g_map.off_sectors, sz_sc)) { g_fail_step = 8u; return 0u; }
 
     /* Arena-aware art streaming: full textures/flats/sky/4-frame weapon on >=20 KiB,
-     * graceful degradation (1-frame weapon, optional sky/flats/sprite-tex) down to 12 KiB! */
+     * graceful degradation (1-frame weapon, optional sky/flats/sprite-tex) down to 10-12 KiB! */
     uint32_t used = (uint32_t)sz_v + sz_n + sz_l + sz_sg + sz_sc;
     uint32_t cap  = g_coproc_info.arena_cap;
     uint32_t rem  = (cap > used) ? (cap - used) : 0UL;
 
-    if (!sd_pack_upload_asset_to_coproc(UZ_ASSET_PAL, UCP_SLOT_PAL, COPROC_BUF_RAW)) return 0u;
+    if (!sd_pack_upload_asset_to_coproc(UZ_ASSET_PAL, UCP_SLOT_PAL, COPROC_BUF_RAW)) { g_fail_step = 9u; return 0u; }
     rem = (rem > 128UL) ? (rem - 128UL) : 0UL;
 
     /* Weapon Slot 9: 4-frame sheet (3,072 B) if plenty of room, else 1-frame animated (768 B) */
@@ -1186,15 +1191,23 @@ uint8_t doom_game_upload_scene(void) {
     uint16_t wbytes = g_weapon_single_frame ? UZ_WEAPON_FRAME_BYTES : UZ_WEAPON_SHEET_BYTES;
     if (!coproc_link_upload_weapon_spiram(UCP_SLOT_WEAPON,
                                           SPIRAM_WEAPONS_BASE + (uint32_t)3u * UZ_WEAPON_PACKED_BYTES,
-                                          uz_weapon_pal, wbytes)) return 0u;
+                                          uz_weapon_pal, wbytes)) { g_fail_step = 10u; return 0u; }
     rem = (rem > wbytes) ? (rem - wbytes) : 0UL;
 
-    /* Textures (Slot 5): full 3,968 B (walls + sprites) or wall-only 2,048 B on 12 KiB arena */
-    g_has_sprite_tex = (rem >= 3968UL) ? 1u : 0u;
-    uint16_t tcap = g_has_sprite_tex ? 0u : 2048u;
-    if (!sd_pack_upload_asset_to_coproc_capped(UZ_ASSET_TEX, UCP_SLOT_TEX, COPROC_BUF_RAW, tcap)) return 0u;
-    uint32_t tused = g_has_sprite_tex ? 3968UL : 2048UL;
-    rem = (rem > tused) ? (rem - tused) : 0UL;
+    /* Textures (Slot 5): full 3,968 B (walls + sprites) or wall-only 2,048 B on 12 KiB arena,
+     * or solid-color mode if even 2,048 B doesn't fit on a 10 KiB arena! */
+    g_has_wall_tex   = 0u;
+    g_has_sprite_tex = 0u;
+    if (rem >= 3968UL) {
+        if (!sd_pack_upload_asset_to_coproc(UZ_ASSET_TEX, UCP_SLOT_TEX, COPROC_BUF_RAW)) { g_fail_step = 11u; return 0u; }
+        g_has_wall_tex   = 1u;
+        g_has_sprite_tex = 1u;
+        rem -= 3968UL;
+    } else if (rem >= 2048UL) {
+        if (!sd_pack_upload_asset_to_coproc_capped(UZ_ASSET_TEX, UCP_SLOT_TEX, COPROC_BUF_RAW, 2048u)) { g_fail_step = 11u; return 0u; }
+        g_has_wall_tex   = 1u;
+        rem -= 2048UL;
+    }
 
     /* Flats (Slot 6, 1,536 B) & Skybox (Slot 7, 1,024 B) when remaining arena allows */
     g_has_flats_tex = 0u;
@@ -1213,7 +1226,8 @@ uint8_t doom_game_upload_scene(void) {
 
 uint8_t doom_game_load_map(uint8_t map_idx) {
     doom_audio_music_stop();
-    if (!sd_pack_load_map(map_idx, &g_map)) return 0u;
+    g_fail_step = 0u;
+    if (!sd_pack_load_map(map_idx, &g_map)) { g_fail_step = 1u; return 0u; }
     if (g_map.door_count > UZ_MAX_DOORS) g_map.door_count = UZ_MAX_DOORS;
     if (g_map.lift_count > UZ_MAX_LIFTS) g_map.lift_count = UZ_MAX_LIFTS;
     if (g_map.pickup_count > UZ_MAX_PICKUPS) g_map.pickup_count = UZ_MAX_PICKUPS;
@@ -1599,7 +1613,7 @@ void doom_game_render_kick(uint8_t fps_now) {
 
     /* 2. Build COPROC_CMD_PORTAL_RENDER packet */
     coproc_cmd_portal_render_t cmd;
-    cmd.out_mode    = (g_render_mode == 2u) ? COPROC_PORTAL_OUT_FB_SOLID : COPROC_PORTAL_OUT_FB_TEXTURED;
+    cmd.out_mode    = (!g_has_wall_tex || g_render_mode == 2u) ? COPROC_PORTAL_OUT_FB_SOLID : COPROC_PORTAL_OUT_FB_TEXTURED;
     cmd.flags       = COPROC_PORTAL_FMT_COMPACT | COPROC_PORTAL_FLAG_CLEAR_FB |
                       COPROC_PORTAL_FLAG_NS_SHADE |
                       (g_has_flats_tex ? COPROC_PORTAL_FLAG_TEX_FLATS : 0u) |

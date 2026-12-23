@@ -537,8 +537,8 @@ uint8_t sd_pack_upload_asset_to_coproc_capped(uint8_t asset_id, uint8_t slot_id,
     if (max_bytes > 0u && total > (uint32_t)max_bytes) total = (uint32_t)max_bytes;
     uint32_t fbase = g_sd.pack_base_ofs + ae.offset;
 
-    /* Stream in 64 B chunks SD -> stack tmp -> UART -> ESP8266 arena (0 B Flash, 0 B SPI RAM!) */
-    uint8_t tmp[64];
+    /* Stream in 128 B ACKed chunks SD -> stack tmp -> UART -> ESP8266 arena */
+    uint8_t tmp[128];
     uint16_t off = 0u;
     spi_begin_sd_mode(0u);
     while (off < (uint16_t)total) {

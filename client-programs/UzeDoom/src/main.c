@@ -293,11 +293,18 @@ int main(void) {
                             map_count, sel_map, ent.code, ent.title,
                             "LOADING MAP FROM SD CARD...");
         if (!doom_game_load_map(sel_map)) {
+            char fmsg[26] = "MAP FAIL S00 E00";
+            uint8_t stp = doom_game_last_fail_step();
+            uint8_t err = g_coproc_info.last_err_code;
+            fmsg[10] = (char)('0' + (stp / 10u));
+            fmsg[11] = (char)('0' + (stp % 10u));
+            static const char hx[16] PROGMEM = "0123456789ABCDEF";
+            fmsg[14] = (char)pgm_read_byte(hx + (err >> 4));
+            fmsg[15] = (char)pgm_read_byte(hx + (err & 0x0Fu));
             doom_hud_draw_title(coproc_ok, g_coproc_info.baud_mode,
                                 g_coproc_info.has_portal_3d, g_coproc_info.arena_cap,
-                                map_count, sel_map, ent.code, ent.title,
-                                "MAP LOAD FAILED (ARENA SIZE?)");
-            for (uint8_t w = 0; w < 90u; w++) { wait_vblank(); doom_audio_pump(); }
+                                map_count, sel_map, ent.code, ent.title, fmsg);
+            for (uint8_t w = 0; w < 120u; w++) { wait_vblank(); doom_audio_pump(); }
             continue;
         }
 

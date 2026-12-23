@@ -10,6 +10,7 @@
 
 /* Load map `map_idx` from SD (UZEDOOM.DAT) into SPI RAM, upload to ESP8266, and init match. */
 uint8_t doom_game_load_map(uint8_t map_idx);
+uint8_t doom_game_last_fail_step(void);
 
 /* Upload active SPI RAM map + 256-color Freedoom assets to ESP8266. */
 uint8_t doom_game_upload_scene(void);

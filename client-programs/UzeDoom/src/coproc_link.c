@@ -403,12 +403,47 @@ static uint8_t enter_pa7_and_ping(uint8_t max_attempts, uint8_t allow_reset) {
     return 1u;
 }
 
-/* Standalone AT+COPROC arena upgrade (28 KiB -> 20 KiB -> 16 KiB) for large maps (e.g. E1M7). */
+static uint8_t probe_fb_config(uint16_t w, uint16_t h) {
+    coproc_cmd_fb_config_t cfg;
+    uint8_t *cp = (uint8_t *)&cfg;
+    for (uint8_t i = 0; i < sizeof(cfg); i++) cp[i] = 0;
+    cfg.width = w;
+    cfg.height = h;
+    cfg.out_fmt = COPROC_FMT_8BPP;
+    cfg.clear_color = 0x00u;
+    cfg.flags = 0u;
+
+    uart_rx_flush();
+    wait_blank_window(14u);
+    tx_frame_hdr(COPROC_CMD_FB_CONFIG, 0u, sizeof(cfg));
+    for (uint8_t i = 0; i < sizeof(cfg); i++) tx_u8(cp[i]);
+    tx_flush();
+    uint8_t op = 0;
+    uint16_t plen = 0;
+    coproc_rsp_error_t err;
+    if (!rx_frame(&op, (uint8_t *)&err, sizeof(err), &plen, 160u)) {
+        g_coproc_info.last_err_code = 0xFEu;
+        return 0u;
+    }
+    if (op == COPROC_RSP_ACK) {
+        g_coproc_info.fb_ready = 1u;
+        return 1u;
+    }
+    if (op == COPROC_RSP_ERROR && plen >= sizeof(err)) {
+        g_coproc_info.last_err_code = err.err_code;
+    }
+    return 0u;
+}
+
+/* Standalone AT+COPROC arena negotiation: picks the LARGEST arena (28K -> 20K -> 16K -> 12K -> 10K)
+ * that ALSO leaves enough real ESP8266 DRAM heap for COPROC_CMD_FB_CONFIG(VIEW_W, VIEW_H)! */
 static uint8_t try_enter_at_coproc(uint8_t *boot_bm_out) {
     static const char c0[] PROGMEM = "AT+COPROC=1,0,28672\r\n";
     static const char c1[] PROGMEM = "AT+COPROC=1,0,20480\r\n";
     static const char c2[] PROGMEM = "AT+COPROC=1,0,16384\r\n";
-    const char *cmds[3] = { c0, c1, c2 };
+    static const char c3[] PROGMEM = "AT+COPROC=1,0,12288\r\n";
+    static const char c4[] PROGMEM = "AT+COPROC=1,0,10240\r\n";
+    const char *cmds[5] = { c0, c1, c2, c3, c4 };
 
     for (uint8_t bm = 0u; bm < 2u; bm++) {
         uart_init_boot_bm(bm);
@@ -422,11 +457,19 @@ static uint8_t try_enter_at_coproc(uint8_t *boot_bm_out) {
             if (wait_for_at_reply(220u) != 1u) continue;
         }
         *boot_bm_out = bm;
-        for (uint8_t ci = 0u; ci < 3u; ci++) {
+        for (uint8_t ci = 0u; ci < 5u; ci++) {
             uart_rx_flush();
             tx_pstr(cmds[ci]);
             tx_flush();
-            if (wait_for_at_reply(320u) == 1u) return 1u;
+            if (wait_for_at_reply(320u) != 1u) continue;
+            if ((probe_ping() || probe_ping()) && probe_fb_config(VIEW_W, VIEW_H)) {
+                return 1u;
+            }
+            /* Arena + 16 KB FB exceeded real ESP8266 heap: exit and try next smaller arena! */
+            tx_frame_hdr(COPROC_CMD_EXIT, COPROC_FLAG_NO_ACK, 0u);
+            tx_flush();
+            spin_wait(180u);
+            g_coproc_info.fb_ready = 0u;
         }
     }
     return 0u;
@@ -518,6 +561,8 @@ uint8_t coproc_link_init(void) {
     g_coproc_info.baud_mode = 0;
     g_coproc_info.pa7_mux = 0;
     g_coproc_info.init_err = 0;
+    g_coproc_info.fb_ready = 0;
+    g_coproc_info.last_err_code = 0;
     g_coproc_info.has_portal_3d = 0;
     g_coproc_info.has_ccc_delta = 0;
     g_coproc_info.capabilities = 0;
@@ -544,24 +589,25 @@ uint8_t coproc_link_init(void) {
         ok = 1u;
         boot_bm = 0u;
         /* If PA7 online arena < 20 KiB (12 KiB on ESP8266, 16 KiB on CUEX), cleanly exit PA7
-         * (draining the UN_EXIT reply with PA7 LOW!) and try AT+COPROC=1,0,<28K|20K|16K> so
-         * large maps like E1M7 fit. If AT fails, re-enter pure PA7 so we NEVER fail! */
+         * and negotiate the largest AT+COPROC arena (28K->20K->16K->12K->10K) that ALSO fits
+         * the 192x84 framebuffer in real ESP8266 DRAM! If AT fails, re-enter pure PA7! */
         if (g_coproc_info.arena_cap < 20480UL) {
-            uint32_t pa7_arena = g_coproc_info.arena_cap;
             exit_pa7_cleanly();
 
             uint8_t at_bm = 0u;
-            if (try_enter_at_coproc(&at_bm) && (probe_ping() || probe_ping()) &&
-                g_coproc_info.arena_cap >= pa7_arena) {
+            if (try_enter_at_coproc(&at_bm)) {
                 g_coproc_info.pa7_mux = 0u;
                 boot_bm = at_bm;
             } else {
                 /* Restore pure non-AT PA7 binary session immediately */
                 ok = enter_pa7_and_ping(4u, 1u);
+                if (ok) (void)probe_fb_config(VIEW_W, VIEW_H);
                 boot_bm = 0u;
             }
+        } else {
+            (void)probe_fb_config(VIEW_W, VIEW_H);
         }
-    } else if (try_enter_at_coproc(&boot_bm) && (probe_ping() || probe_ping())) {
+    } else if (try_enter_at_coproc(&boot_bm)) {
         /* Fallback for ESP-AT setups running at 115200 without PA7 wired */
         g_coproc_info.pa7_mux = 0u;
         ok = 1u;
@@ -588,34 +634,45 @@ uint8_t coproc_link_init(void) {
     return ok;
 }
 
-uint8_t coproc_link_reset_and_fb(uint16_t w, uint16_t h, uint8_t clear_col) {
-    if (!g_coproc_info.ready) return 0;
+static uint8_t wait_ack_checked(uint16_t timeout_ms) {
     uint8_t op = 0;
     uint16_t plen = 0;
+    coproc_rsp_error_t err;
+    if (!rx_frame(&op, (uint8_t *)&err, sizeof(err), &plen, timeout_ms)) {
+        g_coproc_info.last_err_code = 0xFEu;
+        g_coproc_info.err_count++;
+        return 0u;
+    }
+    if (op == COPROC_RSP_ACK) return 1u;
+    if (op == COPROC_RSP_ERROR && plen >= sizeof(err)) {
+        g_coproc_info.last_err_code = err.err_code;
+    } else {
+        g_coproc_info.last_err_code = op;
+    }
+    g_coproc_info.err_count++;
+    return 0u;
+}
 
+uint8_t coproc_link_reset_and_fb(uint16_t w, uint16_t h, uint8_t clear_col) {
+    (void)clear_col;
+    if (!g_coproc_info.ready) return 0;
+
+    uart_rx_flush();
     wait_blank_window(12u);
     tx_frame_hdr(COPROC_CMD_ARENA_RESET, 0u, 0u);
-    if (!rx_frame(&op, 0, 0, &plen, 80u) || op != COPROC_RSP_ACK) return 0;
+    if (!wait_ack_checked(140u)) return 0;
 
-    coproc_cmd_fb_config_t cfg;
-    uint8_t *cp = (uint8_t *)&cfg;
-    for (uint8_t i = 0; i < sizeof(cfg); i++) cp[i] = 0;
-    cfg.width = w;
-    cfg.height = h;
-    cfg.out_fmt = COPROC_FMT_8BPP;
-    cfg.clear_color = clear_col;
-    cfg.flags = 0u; /* PORTAL_RENDER clears FB itself; never wipe 3D scene in FB_DRAW! */
-
-    wait_blank_window(14u);
-    tx_frame_hdr(COPROC_CMD_FB_CONFIG, 0u, sizeof(cfg));
-    for (uint8_t i = 0; i < sizeof(cfg); i++) tx_u8(cp[i]);
-    if (!rx_frame(&op, 0, 0, &plen, 80u) || op != COPROC_RSP_ACK) return 0;
+    /* Avoid redundant free/malloc heap fragmentation on real ESP8266 if FB already configured! */
+    if (!g_coproc_info.fb_ready) {
+        if (!probe_fb_config(w, h)) return 0;
+    }
     return 1;
 }
 
 uint8_t coproc_link_upload_chunk(uint8_t slot_id, uint8_t buf_type,
                                  uint16_t byte_offset, uint16_t total_bytes,
                                  const void *ram_src, uint16_t chunk_len, uint8_t is_last) {
+    (void)is_last;
     if (!g_coproc_info.ready) return 0;
     coproc_cmd_arena_load_t hdr;
     hdr.slot_id = slot_id;
@@ -623,24 +680,15 @@ uint8_t coproc_link_upload_chunk(uint8_t slot_id, uint8_t buf_type,
     hdr.byte_offset = byte_offset;
     hdr.total_bytes = total_bytes;
 
-    uint8_t fl = is_last ? 0u : COPROC_FLAG_NO_ACK;
-    if (is_last) wait_blank_window(12u);
-
-    tx_frame_hdr(COPROC_CMD_ARENA_LOAD, fl, (uint16_t)(sizeof(hdr) + chunk_len));
+    /* Wait for ACK on EVERY chunk so real ESP8266's 128 B UART0 RX FIFO never overflows! */
+    wait_blank_window(14u);
+    tx_frame_hdr(COPROC_CMD_ARENA_LOAD, 0u, (uint16_t)(sizeof(hdr) + chunk_len));
     const uint8_t *hp = (const uint8_t *)&hdr;
     for (uint8_t i = 0; i < sizeof(hdr); i++) tx_u8(hp[i]);
     const uint8_t *sp = (const uint8_t *)ram_src;
     for (uint16_t i = 0; i < chunk_len; i++) tx_u8(sp[i]);
 
-    if (is_last) {
-        uint8_t op = 0;
-        uint16_t plen = 0;
-        if (!rx_frame(&op, 0, 0, &plen, 120u) || op != COPROC_RSP_ACK) {
-            g_coproc_info.err_count++;
-            return 0;
-        }
-    }
-    return 1;
+    return wait_ack_checked(160u);
 }
 
 uint8_t coproc_link_upload_weapon_spiram(uint8_t slot_id, uint32_t spiram_4bpp_addr,
@@ -649,7 +697,7 @@ uint8_t coproc_link_upload_weapon_spiram(uint8_t slot_id, uint32_t spiram_4bpp_a
     uint16_t off = 0;
     while (off < out_bytes) {
         uint16_t chunk = out_bytes - off;
-        if (chunk > 256u) chunk = 256u;
+        if (chunk > 128u) chunk = 128u;
         uint16_t pairs = (uint16_t)(chunk >> 1);
         spiram_read_block(spiram_4bpp_addr + (off >> 1), g_shared_scratch, pairs);
 
@@ -659,11 +707,8 @@ uint8_t coproc_link_upload_weapon_spiram(uint8_t slot_id, uint32_t spiram_4bpp_a
         hdr.byte_offset = off;
         hdr.total_bytes = out_bytes;
 
-        uint8_t is_last = (off + chunk >= out_bytes) ? 1u : 0u;
-        uint8_t fl = is_last ? 0u : COPROC_FLAG_NO_ACK;
-        if (is_last) wait_blank_window(12u);
-
-        tx_frame_hdr(COPROC_CMD_ARENA_LOAD, fl, (uint16_t)(sizeof(hdr) + chunk));
+        wait_blank_window(14u);
+        tx_frame_hdr(COPROC_CMD_ARENA_LOAD, 0u, (uint16_t)(sizeof(hdr) + chunk));
         const uint8_t *hp = (const uint8_t *)&hdr;
         for (uint8_t i = 0; i < sizeof(hdr); i++) tx_u8(hp[i]);
         for (uint16_t i = 0; i < pairs; i++) {
@@ -672,14 +717,7 @@ uint8_t coproc_link_upload_weapon_spiram(uint8_t slot_id, uint32_t spiram_4bpp_a
             tx_u8(pgm_read_byte(pgm_pal16 + (b & 0x0Fu)));
         }
 
-        if (is_last) {
-            uint8_t op = 0;
-            uint16_t plen = 0;
-            if (!rx_frame(&op, 0, 0, &plen, 120u) || op != COPROC_RSP_ACK) {
-                g_coproc_info.err_count++;
-                return 0;
-            }
-        }
+        if (!wait_ack_checked(160u)) return 0;
         off += chunk;
     }
     return 1;
@@ -691,7 +729,7 @@ uint8_t coproc_link_upload_spiram(uint8_t slot_id, uint8_t buf_type,
     uint16_t off = 0;
     while (off < total_bytes) {
         uint16_t chunk = total_bytes - off;
-        if (chunk > 256u) chunk = 256u;
+        if (chunk > 128u) chunk = 128u;
 
         spiram_read_block(spiram_addr + off, g_shared_scratch, chunk);
 
@@ -701,23 +739,13 @@ uint8_t coproc_link_upload_spiram(uint8_t slot_id, uint8_t buf_type,
         hdr.byte_offset = off;
         hdr.total_bytes = total_bytes;
 
-        uint8_t is_last = (off + chunk >= total_bytes) ? 1u : 0u;
-        uint8_t fl = is_last ? 0u : COPROC_FLAG_NO_ACK;
-        if (is_last) wait_blank_window(12u);
-
-        tx_frame_hdr(COPROC_CMD_ARENA_LOAD, fl, (uint16_t)(sizeof(hdr) + chunk));
+        wait_blank_window(14u);
+        tx_frame_hdr(COPROC_CMD_ARENA_LOAD, 0u, (uint16_t)(sizeof(hdr) + chunk));
         const uint8_t *hp = (const uint8_t *)&hdr;
         for (uint8_t i = 0; i < sizeof(hdr); i++) tx_u8(hp[i]);
         for (uint16_t i = 0; i < chunk; i++) tx_u8(g_shared_scratch[i]);
 
-        if (is_last) {
-            uint8_t op = 0;
-            uint16_t plen = 0;
-            if (!rx_frame(&op, 0, 0, &plen, 120u) || op != COPROC_RSP_ACK) {
-                g_coproc_info.err_count++;
-                return 0;
-            }
-        }
+        if (!wait_ack_checked(160u)) return 0;
         off += chunk;
     }
     return 1;
