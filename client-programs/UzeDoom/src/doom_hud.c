@@ -6,6 +6,7 @@
  */
 #include "doom_hud.h"
 #include "doom_map_types.h"
+#include "coproc_link.h"
 #include "spiram.h"
 
 #ifdef __AVR__
@@ -348,7 +349,11 @@ void doom_hud_draw_title(uint8_t coproc_ok, uint8_t turbo, uint8_t has_portal,
                                         : PSTR("COPROC: 9600 LINK    ARENA:");
         draw_pstr_pair(4u, lbl, COL_GREEN, COL_BLACK);
         draw_u16_pair(32u, (uint16_t)(arena_cap >> 10), 2u, COL_CYAN, COL_BLACK);
-        draw_pstr_pair(35u, PSTR("KB"), COL_CYAN, COL_BLACK);
+        draw_pstr_pair(34u, PSTR("KB"), COL_CYAN, COL_BLACK);
+        if (g_coproc_info.fb_h) {
+            draw_u16_pair(37u, g_coproc_info.fb_h, 2u, COL_GOLD, COL_BLACK);
+            draw_pstr_pair(39u, PSTR("P"), COL_GOLD, COL_BLACK);
+        }
     }
     commit_row_both_fbs(10u, g_hud_row0);
     commit_row_both_fbs(11u, g_hud_row1);

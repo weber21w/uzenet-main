@@ -1637,15 +1637,16 @@ void doom_game_render_kick(uint8_t fps_now) {
     cmd.root_node   = g_map.bsp_root;
 
     int8_t bob_z = (int8_t)((sin_q8((uint16_t)g_pl.bob_phase << 8) * (int16_t)g_pl.bob_amp) >> 11);
+    uint8_t vh = g_coproc_info.fb_h ? g_coproc_info.fb_h : VIEW_H;
     cmd.cam_x       = px;
     cmd.cam_y       = py;
     cmd.cam_z       = (int16_t)(g_pl.z + PLAYER_EYE_Z + bob_z);
     cmd.yaw         = g_pl.yaw;
     cmd.pitch_px    = g_pl.pitch_px;
-    cmd.focal       = 104u; /* Crisp 85-deg FOV on 192x84 widescreen! */
+    cmd.focal       = (vh >= 72u) ? 104u : (vh >= 56u) ? 92u : 84u;
     cmd.near_z      = 3u;
     cmd.vp_w        = VIEW_W;
-    cmd.vp_h        = VIEW_H;
+    cmd.vp_h        = vh;
     cmd.wire_color  = RGB332(1, 1, 0); /* Crisp dark cel outline when enabled */
     cmd.sky_color   = RGB332(3, 1, 1);
     cmd.max_lines   = 0u;
@@ -1663,7 +1664,8 @@ void doom_game_render_kick(uint8_t fps_now) {
     int16_t bob_y = abs16((int16_t)((sin_q8((uint16_t)g_pl.bob_phase << 8) * (int16_t)g_pl.bob_amp) >> 11));
     int16_t kick  = (g_pl.muzzle_t > 0u) ? ((g_pl.weapon == 3u || g_pl.weapon == 7u) ? 4 : 2) : 0;
     int16_t wx = (int16_t)((VIEW_W / 2) - (UZ_WEAPON_W / 2) + bob_x);
-    int16_t wy = (int16_t)(VIEW_H - UZ_WEAPON_H + bob_y + kick);
+    int16_t wtuck = (vh >= 64u) ? 0 : (vh >= 52u) ? 2 : (vh >= 44u) ? 4 : 6;
+    int16_t wy = (int16_t)(vh - UZ_WEAPON_H + wtuck + bob_y + kick);
 
     /* Muzzle flash burst behind weapon barrel (none for Knife!) */
     if (g_pl.muzzle_t > 0u && g_pl.weapon != 0u) {
@@ -1698,10 +1700,10 @@ void doom_game_render_kick(uint8_t fps_now) {
         pos = append_op(ops, pos, &sp, sizeof(sp));
     }
 
-    /* Crisp dark-haloed tactical crosshair at center of 192x84 viewport */
+    /* Crisp dark-haloed tactical crosshair at center of active viewport */
     {
         int16_t cx = VIEW_W / 2;
-        int16_t cy_c = VIEW_H / 2;
+        int16_t cy_c = (int16_t)(vh >> 1);
         coproc_fb_op_rect_t r;
         r.op = COPROC_FB_OP_RECT;
         /* Dark halo */
@@ -1731,7 +1733,7 @@ void doom_game_render_kick(uint8_t fps_now) {
         coproc_fb_op_rect_t fr;
         fr.op = COPROC_FB_OP_RECT;
         fr.color = (g_pl.hurt_t > 0u) ? RGB332(7, 0, 0) : RGB332(7, 6, 0);
-        fr.x = 0; fr.y = 0; fr.w = VIEW_W; fr.h = VIEW_H;
+        fr.x = 0; fr.y = 0; fr.w = VIEW_W; fr.h = vh;
         pos = append_op(ops, pos, &fr, sizeof(fr));
 
         bs.mode = COPROC_BLEND_REPLACE;

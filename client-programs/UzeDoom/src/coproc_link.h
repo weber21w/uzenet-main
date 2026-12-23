@@ -19,7 +19,9 @@ typedef struct {
     uint8_t  baud_mode;    /* 0=BOOT, 1=447K, 2=895K, 3=1.79M, 4=3.58M */
     uint8_t  pa7_mux;      /* 1=entered via pure non-AT PA7 binary 0x7E/0xA5 mux */
     uint8_t  init_err;     /* 0=OK, 1=PA7_FAIL, 2=PING_FAIL, 3=BAUD_FAIL */
-    uint8_t  fb_ready;     /* 1=FB_CONFIG(VIEW_W,VIEW_H) already allocated in ESP DRAM */
+    uint8_t  fb_ready;     /* 1=FB_CONFIG(VIEW_W,fb_h) + tx_scratch verified in ESP DRAM */
+    uint8_t  fb_h;         /* active FB height in px (84/72/64/56/48/44/40) */
+    uint8_t  fb_row_start; /* vertically centered CCC block row start inside VIEW_ROW_START..22 */
     uint8_t  last_err_code;/* last COPROC_RSP_ERROR code (0xFE=timeout) */
     uint8_t  has_portal_3d;
     uint8_t  has_ccc_delta;

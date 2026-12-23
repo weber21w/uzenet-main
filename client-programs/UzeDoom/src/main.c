@@ -323,7 +323,12 @@ int main(void) {
         uint8_t  fps_frames  = 0u;
         uint8_t  fps_display = 0u;
 
-        if (g_coproc_info.has_ccc_delta) {
+        uint8_t view_rows = g_coproc_info.fb_h ? (uint8_t)(g_coproc_info.fb_h >> 2) : VIEW_ROW_COUNT;
+        uint8_t view_row0 = g_coproc_info.fb_h ? g_coproc_info.fb_row_start : VIEW_ROW_START;
+
+        /* Only enable COPROC_FB_READ_DELTA when plenty of DRAM exists (>=24 KiB arena):
+         * on real ESP8266, delta lazily mallocs a second fb_prev shadow buffer and would OOM! */
+        if (g_coproc_info.has_ccc_delta && g_coproc_info.arena_cap >= 24576UL) {
             doom_hud_set_single_fb(1u);
             set_display_base_atomic(SPIRAM_FB0_BASE);
             snes_pad_poll(&g_pad);
@@ -339,7 +344,7 @@ int main(void) {
                 /* Start delta stream immediately at VBLANK line 174 (don't spend VBLANK
                  * scanlines decoding audio before streaming — pump audio right after!). */
                 if (coproc_link_fb_draw_wait()) {
-                    if (coproc_link_stream_ccc_delta(SPIRAM_FB0_BASE, VIEW_ROW_START, 0u, VIEW_ROW_COUNT)) {
+                    if (coproc_link_stream_ccc_delta(SPIRAM_FB0_BASE, view_row0, 0u, view_rows)) {
                         fps_frames++;
                     }
                 }
@@ -400,7 +405,7 @@ int main(void) {
             if (doom_game_render_frame(fps_display)) {
                 doom_audio_pump();
                 uint32_t back_base = back_idx ? SPIRAM_FB1_BASE : SPIRAM_FB0_BASE;
-                if (coproc_link_stream_ccc_rows(back_base, VIEW_ROW_START, 0u, VIEW_ROW_COUNT)) {
+                if (coproc_link_stream_ccc_rows(back_base, view_row0, 0u, view_rows)) {
                     set_display_base_atomic(back_base);
                     back_idx ^= 1u;
                     fps_frames++;

@@ -374,17 +374,21 @@ static uint8_t pa7_enter_once(void) {
 }
 
 /* Enter pure non-AT PA7 binary session + probe 0xA5 mux @ 9600 (matches UNOS init_coprocessor). */
-static uint8_t enter_pa7_and_ping(uint8_t max_attempts, uint8_t allow_reset) {
+static uint8_t enter_pa7_and_ping(uint8_t max_attempts, uint8_t allow_reset, uint8_t restore_vid) {
     uart_init_9600();
     uint8_t pa7_ok = 0u;
     for (uint8_t attempt = 0u; attempt < max_attempts && !pa7_ok; attempt++) {
         if (allow_reset && (attempt == 2u || attempt == 4u)) {
-            /* Open-drain PD3 cold reset if ESP was stuck at a fast baud from a prior session */
+            /* Open-drain PD3 cold reset if ESP was stuck at a fast baud from a prior session;
+             * keep video visible during the 2.45 s ESP boot wait so screen never goes black! */
             pa7_release();
             pd3_low();
             spin_wait(400u);
             pd3_release();
-            spin_wait(32000u); /* ~2.45 s for ESP-AT + WiFi boot */
+            g_video_spi_enable = restore_vid;
+            spin_wait(14000u); /* ~2.45 s with video scanout active (or ~1.1 s if off) */
+            g_video_spi_enable = 0u;
+            spin_wait(40u);
         }
         pa7_ok = pa7_enter_once();
     }
@@ -403,7 +407,7 @@ static uint8_t enter_pa7_and_ping(uint8_t max_attempts, uint8_t allow_reset) {
     return 1u;
 }
 
-static uint8_t probe_fb_config(uint16_t w, uint16_t h) {
+static uint8_t send_fb_config_once(uint16_t w, uint16_t h) {
     coproc_cmd_fb_config_t cfg;
     uint8_t *cp = (uint8_t *)&cfg;
     for (uint8_t i = 0; i < sizeof(cfg); i++) cp[i] = 0;
@@ -421,28 +425,90 @@ static uint8_t probe_fb_config(uint16_t w, uint16_t h) {
     uint8_t op = 0;
     uint16_t plen = 0;
     coproc_rsp_error_t err;
-    if (!rx_frame(&op, (uint8_t *)&err, sizeof(err), &plen, 160u)) {
+    if (!rx_frame(&op, (uint8_t *)&err, sizeof(err), &plen, 180u)) {
         g_coproc_info.last_err_code = 0xFEu;
         return 0u;
     }
-    if (op == COPROC_RSP_ACK) {
-        g_coproc_info.fb_ready = 1u;
-        return 1u;
-    }
+    if (op == COPROC_RSP_ACK) return 1u;
     if (op == COPROC_RSP_ERROR && plen >= sizeof(err)) {
         g_coproc_info.last_err_code = err.err_code;
     }
     return 0u;
 }
 
-/* Standalone AT+COPROC arena negotiation: picks the LARGEST arena (28K -> 20K -> 16K -> 12K -> 10K)
- * that ALSO leaves enough real ESP8266 DRAM heap for COPROC_CMD_FB_CONFIG(VIEW_W, VIEW_H)! */
+/* Verify that FB (w x h) + tx_scratch (1,024 B) + ~2 KiB transient PORTAL_RENDER
+ * workspace all fit comfortably inside real ESP8266 DRAM before committing to (w, h)!
+ * NOTE: COPROC_CMD_FB_CONFIG allocates the new FB BEFORE freeing the old one, so we
+ * release the temporary h_probe FB via a 1x1 stub before allocating final (w, h)! */
+static uint8_t probe_fb_config(uint16_t w, uint16_t h) {
+    /* On tight heaps (h <= 72), first probe (h + 10) px (+1,920 B) so PORTAL_RENDER's
+     * transient work_bytes + sprite clip arrays have guaranteed contiguous DRAM headroom! */
+    uint16_t h_probe = (h <= 72u) ? (uint16_t)(h + 10u) : h;
+    if (!send_fb_config_once(w, h_probe)) return 0u;
+
+    /* Trigger lazy 1,024 B tx_scratch allocation via a 0-line CCC read (10-byte reply!) */
+    coproc_cmd_fb_read_lines_t req;
+    req.start_line = 0u;
+    req.line_count = 0u;
+    req.pack_mode  = COPROC_FB_PACK_CCC;
+    req.reserved   = 0u;
+    uart_rx_flush();
+    wait_blank_window(14u);
+    tx_frame_hdr(COPROC_CMD_FB_READ_LINES, 0u, sizeof(req));
+    const uint8_t *rp = (const uint8_t *)&req;
+    for (uint8_t i = 0; i < sizeof(req); i++) tx_u8(rp[i]);
+    tx_flush();
+    uint8_t op = 0;
+    uint16_t plen = 0;
+    coproc_rsp_error_t err;
+    if (!rx_frame(&op, (uint8_t *)&err, sizeof(err), &plen, 180u)) {
+        g_coproc_info.last_err_code = 0xFEu;
+        (void)send_fb_config_once(1u, 1u);
+        return 0u;
+    }
+    if (op != COPROC_RSP_FB_LINES) {
+        if (op == COPROC_RSP_ERROR && plen >= sizeof(err)) {
+            g_coproc_info.last_err_code = err.err_code;
+        }
+        (void)send_fb_config_once(1u, 1u);
+        return 0u;
+    }
+
+    /* Free h_probe via 1x1 stub, then allocate final (w, h) -> leaves ~2 KiB free headroom! */
+    if (h_probe != h) {
+        (void)send_fb_config_once(1u, 1u);
+        if (!send_fb_config_once(w, h)) return 0u;
+    }
+    g_coproc_info.fb_h = (uint8_t)h;
+    g_coproc_info.fb_row_start = (uint8_t)(VIEW_ROW_START + ((VIEW_ROW_COUNT - (uint8_t)(h >> 2)) >> 1));
+    g_coproc_info.fb_ready = 1u;
+    return 1u;
+}
+
+static uint8_t probe_best_fb(uint8_t max_h, uint8_t min_h) {
+    static const uint8_t kHeights[7] PROGMEM = { 84u, 72u, 64u, 56u, 48u, 44u, 40u };
+    for (uint8_t i = 0u; i < 7u; i++) {
+        uint8_t h = pgm_read_byte(&kHeights[i]);
+        if (h > max_h) continue;
+        if (h < min_h) break;
+        if (probe_fb_config(VIEW_W, h)) return 1u;
+    }
+    return 0u;
+}
+
+/* Standalone AT+COPROC arena+FB co-negotiation:
+ *  - 28K + 84p: ESP32 / high-RAM emulator (full 84p + 3.58M + CCC delta, all 15 maps!)
+ *  - 16K + 56p..72p: mid-RAM setups
+ *  - 14K + 44p..56p: Real ESP8266 sweet spot (full E1M1 walls + sprites + flats + weapon!)
+ *  - 12K / 10K + 40p..56p: tight ESP8266 heap fallback! */
 static uint8_t try_enter_at_coproc(uint8_t *boot_bm_out) {
     static const char c0[] PROGMEM = "AT+COPROC=1,0,28672\r\n";
-    static const char c1[] PROGMEM = "AT+COPROC=1,0,20480\r\n";
-    static const char c2[] PROGMEM = "AT+COPROC=1,0,16384\r\n";
+    static const char c1[] PROGMEM = "AT+COPROC=1,0,16384\r\n";
+    static const char c2[] PROGMEM = "AT+COPROC=1,0,14336\r\n";
     static const char c3[] PROGMEM = "AT+COPROC=1,0,12288\r\n";
     static const char c4[] PROGMEM = "AT+COPROC=1,0,10240\r\n";
+    static const uint8_t kMaxH[5] PROGMEM = { 84u, 72u, 56u, 56u, 48u };
+    static const uint8_t kMinH[5] PROGMEM = { 84u, 56u, 44u, 40u, 40u };
     const char *cmds[5] = { c0, c1, c2, c3, c4 };
 
     for (uint8_t bm = 0u; bm < 2u; bm++) {
@@ -462,15 +528,19 @@ static uint8_t try_enter_at_coproc(uint8_t *boot_bm_out) {
             tx_pstr(cmds[ci]);
             tx_flush();
             if (wait_for_at_reply(320u) != 1u) continue;
-            if ((probe_ping() || probe_ping()) && probe_fb_config(VIEW_W, VIEW_H)) {
+            uint8_t mxh = pgm_read_byte(&kMaxH[ci]);
+            uint8_t mnh = pgm_read_byte(&kMinH[ci]);
+            if ((probe_ping() || probe_ping()) && probe_best_fb(mxh, mnh)) {
                 return 1u;
             }
-            /* Arena + 16 KB FB exceeded real ESP8266 heap: exit and try next smaller arena! */
+            /* Arena + FB + workspace exceeded real ESP8266 heap: exit and try next smaller tier! */
             tx_frame_hdr(COPROC_CMD_EXIT, COPROC_FLAG_NO_ACK, 0u);
             tx_flush();
             spin_wait(180u);
             g_coproc_info.fb_ready = 0u;
+            g_coproc_info.fb_h = 0u;
         }
+        break; /* AT already answered at this baud; no need to timeout on the other baud! */
     }
     return 0u;
 }
@@ -562,6 +632,8 @@ uint8_t coproc_link_init(void) {
     g_coproc_info.pa7_mux = 0;
     g_coproc_info.init_err = 0;
     g_coproc_info.fb_ready = 0;
+    g_coproc_info.fb_h = 0;
+    g_coproc_info.fb_row_start = VIEW_ROW_START;
     g_coproc_info.last_err_code = 0;
     g_coproc_info.has_portal_3d = 0;
     g_coproc_info.has_ccc_delta = 0;
@@ -574,8 +646,7 @@ uint8_t coproc_link_init(void) {
     pa7_release();
     pd3_release();
 
-    /* Pause video scanout AND disable ISR UART catcher during boot init so polling
-     * matches UNOS/Barbarian 1:1 with zero ISR byte stealing or timing skew! */
+    /* Pause video scanout briefly during PA7 pulse timing & baud switch, keeping ISR catcher off */
     uint8_t prev_vid = g_video_spi_enable;
     g_video_spi_enable = 0u;
     g_uart_isr_catch_en = 0u;
@@ -584,46 +655,62 @@ uint8_t coproc_link_init(void) {
     uint8_t boot_bm = 0u; /* 0=9600, 1=115200 */
     uint8_t ok = 0u;
 
-    /* Stage 1: Pure non-AT PA7 binary entry (100% identical to UNOS, incl. PD3 cold reset!) */
-    if (enter_pa7_and_ping(6u, 1u)) {
+    /* Stage 1: Pure non-AT PA7 binary entry (100% identical to UNOS, incl. video-on PD3 reset!) */
+    if (enter_pa7_and_ping(6u, 1u, prev_vid)) {
         ok = 1u;
         boot_bm = 0u;
         /* If PA7 online arena < 20 KiB (12 KiB on ESP8266, 16 KiB on CUEX), cleanly exit PA7
-         * and negotiate the largest AT+COPROC arena (28K->20K->16K->12K->10K) that ALSO fits
-         * the 192x84 framebuffer in real ESP8266 DRAM! If AT fails, re-enter pure PA7! */
+         * and co-negotiate the best AT+COPROC arena+FB height! Keep title screen visible during AT! */
         if (g_coproc_info.arena_cap < 20480UL) {
             exit_pa7_cleanly();
 
+            g_video_spi_enable = prev_vid;
             uint8_t at_bm = 0u;
             if (try_enter_at_coproc(&at_bm)) {
                 g_coproc_info.pa7_mux = 0u;
                 boot_bm = at_bm;
+                g_video_spi_enable = 0u;
             } else {
+                g_video_spi_enable = 0u;
                 /* Restore pure non-AT PA7 binary session immediately */
-                ok = enter_pa7_and_ping(4u, 1u);
-                if (ok) (void)probe_fb_config(VIEW_W, VIEW_H);
+                ok = enter_pa7_and_ping(4u, 1u, prev_vid);
+                if (ok) (void)probe_best_fb(56u, 40u);
                 boot_bm = 0u;
             }
         } else {
-            (void)probe_fb_config(VIEW_W, VIEW_H);
+            (void)probe_best_fb(84u, 40u);
         }
-    } else if (try_enter_at_coproc(&boot_bm)) {
-        /* Fallback for ESP-AT setups running at 115200 without PA7 wired */
-        g_coproc_info.pa7_mux = 0u;
-        ok = 1u;
+    } else {
+        g_video_spi_enable = prev_vid;
+        if (try_enter_at_coproc(&boot_bm)) {
+            /* Fallback for ESP-AT setups running at 115200 without PA7 wired */
+            g_coproc_info.pa7_mux = 0u;
+            ok = 1u;
+        }
+        g_video_spi_enable = 0u;
     }
 
     if (ok) {
-        if (!negotiate_coproc_baud(boot_bm, 4u)) {
+        /* Try 3.58M turbo only on high-RAM ESP32/emulators (>=24K arena); real ESP8266 caps cleanly
+         * at 1.79M/895K/447K without risking a 3.58M divider strand + 2.45 s cold reset! */
+        uint8_t max_bm = (g_coproc_info.arena_cap >= 24576UL) ? 4u : 3u;
+        if (!negotiate_coproc_baud(boot_bm, max_bm)) {
             /* If high-speed step-up stranded a real PCB TX divider, cold-reset directly
              * into UNOS-proven 447,443 bps (-0.11% err) pure PA7 binary mode! */
             pa7_release();
             pd3_low();
             spin_wait(400u);
             pd3_release();
-            spin_wait(32000u);
-            ok = enter_pa7_and_ping(4u, 0u);
-            if (ok) ok = negotiate_coproc_baud(0u, 1u);
+            g_video_spi_enable = prev_vid;
+            spin_wait(14000u);
+            g_video_spi_enable = 0u;
+            g_coproc_info.fb_ready = 0u;
+            g_coproc_info.fb_h = 0u;
+            ok = enter_pa7_and_ping(4u, 0u, prev_vid);
+            if (ok) {
+                (void)probe_best_fb(56u, 40u);
+                ok = negotiate_coproc_baud(0u, 1u);
+            }
         }
     }
 
@@ -662,9 +749,13 @@ uint8_t coproc_link_reset_and_fb(uint16_t w, uint16_t h, uint8_t clear_col) {
     tx_frame_hdr(COPROC_CMD_ARENA_RESET, 0u, 0u);
     if (!wait_ack_checked(140u)) return 0;
 
-    /* Avoid redundant free/malloc heap fragmentation on real ESP8266 if FB already configured! */
+    /* On high-RAM ESP32 (>=24K arena), re-run FB_CONFIG to clear fb_prev_rows for delta mode;
+     * on tight ESP8266 (<24K, non-delta), keep existing FB to avoid heap fragmentation! */
     if (!g_coproc_info.fb_ready) {
-        if (!probe_fb_config(w, h)) return 0;
+        (void)w; (void)h;
+        if (!probe_best_fb(84u, 40u)) return 0;
+    } else if (g_coproc_info.arena_cap >= 24576UL) {
+        if (!send_fb_config_once(VIEW_W, g_coproc_info.fb_h ? g_coproc_info.fb_h : VIEW_H)) return 0;
     }
     return 1;
 }
@@ -844,8 +935,15 @@ uint8_t coproc_link_stream_ccc_rows(uint32_t dst_fb_base, uint8_t dst_row0,
                 }
             }
         } else {
-            wait_blank_window(21u);
-            doom_audio_music_refill_raw();
+            /* Refill music BEFORE waiting for blanking window so 192 B CCC row + SPI write
+             * finishes cleanly inside VBLANK at 1.79M (26 ln), 895K (46 ln), or 447K (68 ln)! */
+            uint8_t min_lines = (g_coproc_info.baud_mode >= 3u) ? 26u
+                              : (g_coproc_info.baud_mode == 2u) ? 46u : 68u;
+            wait_blank_window(min_lines);
+            if (g_coproc_info.baud_mode >= 2u) {
+                doom_audio_music_refill_raw();
+                wait_blank_window(min_lines);
+            }
         }
 
         coproc_cmd_fb_read_lines_t req;
