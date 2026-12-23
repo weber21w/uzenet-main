@@ -8,7 +8,7 @@
 #endif
 
 #ifdef __AVR__
-#define UOS_WAIT_200NS() asm volatile("lpm\n\tlpm\n\t")
+#define UOS_WAIT_200NS() asm volatile("lpm\n\tlpm\n\t" ::: "r0")
 #else
 #define UOS_WAIT_200NS() do { } while(0)
 #endif
@@ -22,9 +22,8 @@ static uint16_t old_raw;
 static uint8_t startup_guard;
 static uint8_t system_armed;
 
-/* Read two ordinary SNES joypads with the same conservative first-word cadence
- * used by the hardware-tested UzeVBP reader. No mouse extension and no keyboard
- * transaction exists in this build. */
+/* Read two SNES controller ports with conservative ~7 us/bit cadence (matching
+ * UzeVBP / Lichess hardware-tested Hyperkin & Nintendo SNES mouse timing). */
 static void poll_joypads(void){
     uint8_t i;
     uint16_t p0=0,p1=0;
@@ -34,11 +33,12 @@ static void poll_joypads(void){
     if((JOYPAD_IN_PORT & _BV(JOYPAD_DATA2_PIN)) == 0) conn|=2u;
     joypadsConnectionStatus=conn;
 
+    JOYPAD_OUT_PORT |= _BV(JOYPAD_CLOCK_PIN);
     JOYPAD_OUT_PORT |= _BV(JOYPAD_LATCH_PIN);
-    for(i=0;i<8+1;i++) UOS_WAIT_200NS();
+    for(i=0;i<9u;i++) UOS_WAIT_200NS();
     JOYPAD_OUT_PORT &= (uint8_t)~_BV(JOYPAD_LATCH_PIN);
 
-    for(i=0;i<16;i++){
+    for(i=0;i<16u;i++){
         uint8_t j;
         p0 >>= 1;
         p1 >>= 1;
@@ -46,53 +46,52 @@ static void poll_joypads(void){
         if((JOYPAD_IN_PORT & _BV(JOYPAD_DATA1_PIN)) == 0) p0 |= 0x8000u;
         if((JOYPAD_IN_PORT & _BV(JOYPAD_DATA2_PIN)) == 0) p1 |= 0x8000u;
         JOYPAD_OUT_PORT |= _BV(JOYPAD_CLOCK_PIN);
-#if UOS_COPROC
-        for(j=0;j<10u;j++) UOS_WAIT_200NS();
-#else
-        for(j=0;j<33+1;j++) UOS_WAIT_200NS();
-#endif
+        for(j=0;j<20u;j++) UOS_WAIT_200NS();
     }
 
-    /* CUzeBox does not model the pre-LATCH idle data-line connection probe
-     * exactly like hardware. In this joypad-only build the completed 16-bit
-     * transaction is authoritative; an idle/disconnected port naturally
-     * produces zero without needing the probe as a gate. */
+    /* Completed 16-bit transaction is authoritative across hardware & CUzeBox. */
     raw_word[0]=p0;
     raw_word[1]=p1;
 }
 
 #if UOS_COPROC
-/* Read extra 16 bits (Y delta, X delta) when SNES Mouse signature is seen.
- * Signature: bits 15..12 == 0x8000 (bit 15=1, bits 14..12=0), bits 0..7 == 0. */
 static int8_t decode_mouse_axis(uint8_t raw_byte){
     int8_t mag=(int8_t)(raw_byte & 0x7Fu);
     return (raw_byte & 0x80u) ? (int8_t)(-mag) : mag;
 }
 
-static uint8_t snes_mouse_byte(uint8_t pin){
-    uint8_t i,v=0;
-    for(i=0;i<8u;i++){
-        uint8_t j;
-        v <<= 1;
-        JOYPAD_OUT_PORT &= (uint8_t)~_BV(JOYPAD_CLOCK_PIN);
-        if((JOYPAD_IN_PORT & pin) == 0) v |= 1u;
-        JOYPAD_OUT_PORT |= _BV(JOYPAD_CLOCK_PIN);
-        for(j=0;j<12u;j++) UOS_WAIT_200NS();
-    }
-    return v;
+/* Classify 16-bit low word:
+ *   0 = standard SNES joypad / empty / invalid (0xFFFF)
+ *   1 = SNES / Hyperkin Mouse or 0x8000 Super Mouse combined report
+ *       (bits 15..12 == 0x8000; L=0x0200, R=0x0100; optional pad bits in 0..7)
+ *   2 = SuperMouse32 0xC000 combined pad+mouse report
+ *       (bits 15..14 == 0xC000; L=0x1000, R=0x2000; full 12-bit pad in 0..11) */
+static uint8_t mouse_sig_kind(uint16_t w){
+    if(w == 0xFFFFu) return 0u;
+    if((w & 0xF000u) == 0x8000u) return 1u;
+    if((w & 0xC000u) == 0xC000u) return 2u;
+    return 0u;
 }
 
-static uint8_t poll_snes_mouse(uint8_t port,uint16_t w0,UosPointerInput *out){
-    uint8_t pin = (port==0u) ? _BV(JOYPAD_DATA1_PIN) : _BV(JOYPAD_DATA2_PIN);
-    if((w0 & 0xF0FEu) != 0x8000u) return 0;
-    uint8_t dy_raw = snes_mouse_byte(pin);
-    uint8_t dx_raw = snes_mouse_byte(pin);
-    out->dx=(int16_t)(out->dx + decode_mouse_axis(dx_raw));
-    out->dy=(int16_t)(out->dy + decode_mouse_axis(dy_raw));
-    if(w0 & BTN_MOUSE_LEFT)  out->buttons |= UOS_POINTER_PRIMARY;
-    if(w0 & BTN_MOUSE_RIGHT) out->buttons |= UOS_POINTER_SECONDARY;
-    out->source=2u; /* coprocessor pointer extension */
-    return 1;
+/* Clock the extra 16 motion bits (Y byte, X byte) simultaneously for both ports
+ * using Hyperkin-safe timing after a brief inter-word settle pause. */
+static void poll_snes_mouse_motion(uint8_t *dy0,uint8_t *dx0,uint8_t *dy1,uint8_t *dx1){
+    uint8_t i,j,b;
+    uint8_t v0[2]={0,0},v1[2]={0,0};
+    for(j=0;j<24u;j++) UOS_WAIT_200NS();
+    for(b=0;b<2u;b++){
+        for(i=0;i<8u;i++){
+            v0[b] <<= 1;
+            v1[b] <<= 1;
+            JOYPAD_OUT_PORT &= (uint8_t)~_BV(JOYPAD_CLOCK_PIN);
+            if((JOYPAD_IN_PORT & _BV(JOYPAD_DATA1_PIN)) == 0) v0[b] |= 1u;
+            if((JOYPAD_IN_PORT & _BV(JOYPAD_DATA2_PIN)) == 0) v1[b] |= 1u;
+            JOYPAD_OUT_PORT |= _BV(JOYPAD_CLOCK_PIN);
+            for(j=0;j<20u;j++) UOS_WAIT_200NS();
+        }
+    }
+    *dy0=v0[0]; *dx0=v0[1];
+    *dy1=v1[0]; *dx1=v1[1];
 }
 #endif
 
@@ -136,27 +135,57 @@ void UosInputPoll(UosPointerInput *out){
     memset(out,0,sizeof(*out));
     poll_joypads();
 
-    /* Port 1 is primary. Auto-detect SNES Mouse on Port 1 or Port 2 when
-     * UOS_COPROC is active, falling back seamlessly to SNES Joypad. */
+    /* Auto-detect SNES/Hyperkin Mouse or Super Mouse combined report on Port 1
+     * and/or Port 2 alongside SNES Joypad on either port (or same port). */
 #if UOS_COPROC
-    if(UosPs2Present()){
+    if(UosPs2Present() && !mouse_sig_kind(raw_word[1])){
         /* Port 2 is owned by the Uzebus PS/2 keyboard dongle; keep Port 1
-         * free for either SNES Mouse or SNES Joypad without P2 crosstalk. */
+         * free for Mouse / Super Mouse / Joypad without P2 crosstalk, while
+         * still allowing a Port 2 mouse if one is attached or injected. */
         raw_word[1]=0u;
     }
-    if(poll_snes_mouse(0u,raw_word[0],out) || poll_snes_mouse(1u,raw_word[1],out)){
-        pad = ((raw_word[0] & 0xF0FFu) == 0x8000u) ? raw_word[1] : raw_word[0];
-        if((pad & 0xF0FFu) != 0x8000u){
-            out->raw=pad;
-            if(pad) add_joypad(pad,out,1u);
+    {
+        uint8_t m0=mouse_sig_kind(raw_word[0]);
+        uint8_t m1=mouse_sig_kind(raw_word[1]);
+        uint8_t dy0=0,dx0=0,dy1=0,dx1=0;
+        if(m0 || m1){
+            poll_snes_mouse_motion(&dy0,&dx0,&dy1,&dx1);
         }
-    }else
-#endif
+        for(uint8_t p=0u;p<2u;p++){
+            uint8_t m=(p==0u)?m0:m1;
+            uint16_t w=raw_word[p];
+            if(m==1u){
+                out->dx=(int16_t)(out->dx + decode_mouse_axis(p==0u ? dx0 : dx1));
+                out->dy=(int16_t)(out->dy + decode_mouse_axis(p==0u ? dy0 : dy1));
+                if(w & BTN_MOUSE_LEFT)  out->buttons |= UOS_POINTER_PRIMARY;
+                if(w & BTN_MOUSE_RIGHT) out->buttons |= UOS_POINTER_SECONDARY;
+                out->source=2u;
+                pad |= (uint16_t)(w & 0x00FFu); /* Super Mouse combined pad bits */
+            }else if(m==2u){
+                out->dx=(int16_t)(out->dx + decode_mouse_axis(p==0u ? dx0 : dx1));
+                out->dy=(int16_t)(out->dy + decode_mouse_axis(p==0u ? dy0 : dy1));
+                if(w & 0x1000u) out->buttons |= UOS_POINTER_PRIMARY;
+                if(w & 0x2000u) out->buttons |= UOS_POINTER_SECONDARY;
+                out->source=2u;
+                pad |= (uint16_t)(w & 0x0FFFu); /* SuperMouse32 combined pad bits */
+            }else if(w != 0xFFFFu){
+                pad |= (uint16_t)(w & 0x0FFFu);
+            }
+        }
+        {
+            uint8_t prev_src=out->source;
+            out->raw=pad;
+            add_joypad(pad,out,1u);
+            if(prev_src==2u) out->source=2u;
+        }
+    }
+#else
     {
         pad=raw_word[0] ? raw_word[0] : raw_word[1];
         out->raw=pad;
         add_joypad(pad,out,1u);
     }
+#endif
 #if UOS_COPROC
     /* Poll Port 2 PS/2 keyboard AFTER any 32-bit SNES Mouse shift finishes,
      * since both share JOYPAD_LATCH_PIN and JOYPAD_CLOCK_PIN. Skip pulsing

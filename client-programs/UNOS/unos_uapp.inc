@@ -53,6 +53,7 @@ static char     uapp_in[22];
 static uint8_t  uapp_in_len = 0u;
 static uint16_t uapp_last_pc = 0u;
 static uint8_t  uapp_vm_st = 0u;
+static uint16_t uapp_vm_data_sz = 2048u;
 
 static void z80_push_line(const char *s) {
     log_push_line(Z80_SPI_ADDR, Z80_MAX_LINES, 7u, &uapp_line_cnt, &uapp_scroll, s);
@@ -79,11 +80,9 @@ static uint8_t upload_assets(void);
 
 static void uapp_reset_small_arena(void) __attribute__((noinline));
 static void uapp_reset_small_arena(void) {
-    if (coproc_arena_cap < 20000ul) {
-        (void)coproc_send_and_ack(COPROC_CMD_ARENA_RESET, NULL, 0u);
-        (void)upload_assets();
-        img_dirty = 1u;
-    }
+    (void)coproc_send_and_ack(COPROC_CMD_ARENA_RESET, NULL, 0u);
+    (void)upload_assets();
+    img_dirty = 1u;
 }
 
 static const uint8_t *z80_exec_io(uint16_t entry_pc, uint16_t out_off, uint8_t out_len,
@@ -123,8 +122,8 @@ static const uint8_t *uapp_vm_step_io(uint16_t fuel, uint16_t in_off, uint8_t in
     return ucp_avr_rx_payload(&ucp_rx) + sizeof(vr);
 }
 
-static void uapp_upload_spi_slot(uint8_t slot, uint8_t btype, uint16_t spi_src, uint16_t len, uint16_t alloc_len) __attribute__((noinline));
-static void uapp_upload_spi_slot(uint8_t slot, uint8_t btype, uint16_t spi_src, uint16_t len, uint16_t alloc_len) {
+static uint8_t uapp_upload_spi_slot(uint8_t slot, uint8_t btype, uint16_t spi_src, uint16_t len, uint16_t alloc_len) __attribute__((noinline));
+static uint8_t uapp_upload_spi_slot(uint8_t slot, uint8_t btype, uint16_t spi_src, uint16_t len, uint16_t alloc_len) {
     uint16_t lim = (btype == COPROC_BUF_VM_DATA) ? alloc_len : len;
     for (uint16_t off = 0u; off < lim; ) {
         uint16_t n = (lim - off > 48u) ? 48u : (uint16_t)(lim - off);
@@ -135,14 +134,24 @@ static void uapp_upload_spi_slot(uint8_t slot, uint8_t btype, uint16_t spi_src, 
             UosSpiRead(DOC_SPI_BANK, (uint16_t)(spi_src + off), tmp, cp);
             if (cp < n) memset(tmp + cp, 0, (size_t)(n - cp));
         }
-        (void)coproc_upload_slot_ram(slot, btype, off, tmp, n, alloc_len);
+        if (!coproc_upload_slot_ram(slot, btype, off, tmp, n, alloc_len)) {
+            if (ucp_last_rx_err == 4u) return 0u; /* COPROC_RSP_ERROR (OOM / bad len) */
+            uart_drain_quiet();
+            if (!coproc_upload_slot_ram(slot, btype, off, tmp, n, alloc_len)) return 0u;
+        }
         off = (uint16_t)(off + n);
     }
+    return 1u;
 }
 
 static const uint8_t *uapp_vm_read(uint16_t off, uint8_t n) __attribute__((noinline));
 static const uint8_t *uapp_vm_read(uint16_t off, uint8_t n) {
-    return uapp_vm_step_io(0u, 0u, 0u, off, n, 0u, NULL);
+    const uint8_t *p = uapp_vm_step_io(0u, 0u, 0u, off, n, 0u, NULL);
+    if (!p && ucp_last_rx_err != 4u) {
+        uart_drain_quiet();
+        p = uapp_vm_step_io(0u, 0u, 0u, off, n, 0u, NULL);
+    }
+    return p;
 }
 
 extern volatile uint8_t sync_phase;
@@ -159,18 +168,25 @@ static uint8_t uapp_step_vm_gui(int16_t wx, int16_t wy, uint8_t key, uint8_t pad
         key, pad,
         (uint8_t)((redraw_only == 1u ? 1u : 0u) | ((term80_active == 2u) ? 2u : 0u) |
                   (uapp_gui_mbtn ? 4u : 0u) | ((redraw_only == 2u) ? 8u : 0u)),
-        0u,
+        0x55u,
         uapp_gui_mx, uapp_gui_my, uapp_gui_mbtn, uos_audio_frame_counter
     };
     uapp_gui_mbtn = 0u;
     uint8_t rst = uapp_gui_reset; uapp_gui_reset = 0u;
     uint8_t flushed = 0u, no_in = 0u;
-    for (uint8_t iter = 0u; iter < 96u; iter++) {
+    for (uint16_t iter = 0u; iter < 240u; iter++) {
         uint8_t in_b = no_in ? 0u : ((iter == 0u && uapp_gui_kind == UAPP_KIND_VM_APP) ? 12u : 8u);
         no_in = 0u;
-        const uint8_t *out = uapp_vm_step_io(60000u, uapp_gui_in_off, in_b, uapp_gui_in_off, 8u, rst, inb);
-        if (!out) return 0u;
-        if (uapp_vm_st == COPROC_VM_STATUS_NO_FUEL) { rst = 0u; no_in = 1u; continue; }
+        const uint8_t *out = uapp_vm_step_io(8000u, uapp_gui_in_off, in_b, uapp_gui_in_off, 8u, rst, inb);
+        if (!out) {
+            if (ucp_last_rx_err == 4u) return 0u;
+            /* Reply missed VBlank (DOR0): read VM mailbox status without advancing PC */
+            out = uapp_vm_read(uapp_gui_in_off, 8u);
+            if (!out) return 0u;
+            if (out[7] == 0x55u) { rst = 0u; no_in = 1u; continue; }
+        } else if (uapp_vm_st == COPROC_VM_STATUS_NO_FUEL) {
+            rst = 0u; no_in = 1u; continue;
+        }
         uint8_t st = out[7];
         if (!(st & 0x80u)) {
             uapp_gui_want_tick = (uint8_t)((st & 0x02u) != 0u);
@@ -306,10 +322,10 @@ static uint8_t uapp_step_vm_gui(int16_t wx, int16_t wy, uint8_t key, uint8_t pad
                 uint8_t r = uapp_load_embedded(nm);
                 if (r >= 2u) { uapp_activate(r); return 1u; }
             }
-            if (up && res) (void)coproc_upload_slot_ram(SLOT_VM_DATA, COPROC_BUF_VM_DATA, (uint16_t)(uapp_gui_in_off + 16u), buf, res, 2048u);
+            if (up && res) (void)coproc_upload_slot_ram(SLOT_VM_DATA, COPROC_BUF_VM_DATA, (uint16_t)(uapp_gui_in_off + 16u), buf, res, uapp_vm_data_sz);
             inb[0] = (uint8_t)res; inb[1] = (uint8_t)(res >> 8);
             inb[2] = (uint8_t)aux; inb[3] = (uint8_t)(aux >> 8);
-            inb[4] = inb[5] = 0u; inb[6] = 3u; rst = 0u;
+            inb[4] = inb[5] = 0u; inb[6] = 3u; inb[7] = 0x55u; rst = 0u;
             if (!(st & 0x08u)) break;
             continue;
         }
@@ -336,7 +352,7 @@ static uint8_t uapp_step_vm_gui(int16_t wx, int16_t wy, uint8_t key, uint8_t pad
             term80_write_row(ctl[6], row, len);
         }
         if (!(st & 0x08u)) break;
-        inb[4] = 0u; inb[5] = 0u; inb[6] = 3u; rst = 0u;
+        inb[4] = 0u; inb[5] = 0u; inb[6] = 3u; inb[7] = 0x55u; rst = 0u;
     }
     if (term80_active == 2u) term80_service(flushed ? 23u : 6u);
     return 1u;
@@ -353,15 +369,22 @@ static uint8_t uapp_run_from_spi(uint16_t spi_addr, const char *name, int32_t *o
     uint16_t clen  = (uint16_t)hdr[8] | ((uint16_t)hdr[9] << 8);
     if (!clen || clen > 7680u) return 0u;
     uint8_t is_gui = (uint8_t)(kind == UAPP_KIND_VM_GUI || kind == UAPP_KIND_VM_TERM80 || kind == UAPP_KIND_VM_APP);
-    if (is_gui) uapp_reset_small_arena();
-    uapp_upload_spi_slot(SLOT_CPU_MEM, COPROC_BUF_CPU_MEM, (uint16_t)(spi_addr + 22u), clen, clen);
+    uapp_reset_small_arena();
+    if (!uapp_upload_spi_slot(SLOT_CPU_MEM, COPROC_BUF_CPU_MEM, (uint16_t)(spi_addr + 22u), clen, clen)) goto fail;
 
     if (is_gui || kind == UAPP_KIND_VM) {
         uint16_t dlen  = is_gui ? ((uint16_t)hdr[10] | ((uint16_t)hdr[11] << 8)) : 0u;
-        if (dlen > 1792u) return 0u;
-        uapp_upload_spi_slot(SLOT_VM_DATA, COPROC_BUF_VM_DATA, (uint16_t)(spi_addr + 22u + clen), dlen, 2048u);
-        coproc_cmd_vm_config_t vc = { SLOT_CPU_MEM, SLOT_VM_DATA, entry, is_gui ? 2048u : 240u, 0u };
-        if (!coproc_send_and_ack(COPROC_CMD_VM_CONFIG, &vc, sizeof(vc))) return 0u;
+        if (dlen > 1792u) goto fail;
+        uint16_t vmem = 2048u;
+        if (coproc_arena_cap < 14000ul) {
+            vmem = (uint16_t)((dlen + 511u) & ~255u);
+            if (vmem < 1024u) vmem = 1024u;
+            if (vmem > 2048u) vmem = 2048u;
+        }
+        uapp_vm_data_sz = vmem;
+        if (!uapp_upload_spi_slot(SLOT_VM_DATA, COPROC_BUF_VM_DATA, (uint16_t)(spi_addr + 22u + clen), dlen, vmem)) goto fail;
+        coproc_cmd_vm_config_t vc = { SLOT_CPU_MEM, SLOT_VM_DATA, entry, is_gui ? vmem : 240u, 0u };
+        if (!coproc_send_and_ack(COPROC_CMD_VM_CONFIG, &vc, sizeof(vc))) goto fail;
         if (is_gui) {
             uapp_gui_kind = kind;
             uapp_gui_in_off = (uint16_t)hdr[5] * 4u;
@@ -391,6 +414,10 @@ static uint8_t uapp_run_from_spi(uint16_t spi_addr, const char *name, int32_t *o
             return 1u;
         }
     }
+fail:
+    uapp_reset_small_arena();
+    uapp_init_z80_shell();
+    z80_push_line_P(ucp_last_rx_err == 4u ? PSTR("ERR: ESP Arena OOM") : PSTR("ERR: VM load fail"));
     return 0u;
 }
 
@@ -443,8 +470,19 @@ static uint8_t uapp_stage_open_sd(mb_sdc_t *sd, uint8_t max_sec, const char *nam
             DDRA |= _BV(PA4); PORTA |= _BV(PA4);
         }
     }
-    sd_end_io();
-    return ok ? uapp_run_from_spi(0x4000u, name, NULL) : 0u;
+    MBSD_Release();
+    spi_restore_fast();
+    uint8_t r = 0u;
+    if (ok) {
+        /* Upload .UAP to ESP8266 while video is still blanked: full 447 kbps (~0.25s, 0 DOR0)! */
+        uint8_t prev_rdy = uos_coproc_ready;
+        uos_coproc_ready = 0u;
+        r = uapp_run_from_spi(0x4000u, name, NULL);
+        uos_coproc_ready = prev_rdy;
+    }
+    while (sync_phase == 3u) {}
+    SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+    return r;
 }
 
 static uint8_t uapp_load_sd_file(uint32_t cluster, const char *name) {

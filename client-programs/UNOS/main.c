@@ -71,7 +71,7 @@ volatile uint8_t  uos_coproc_web_cnt;
 
 #define UCP_RX_CAP        512u
 #define UCP_TX_CAP         61u /* 3B 0xA6 short hdr + 61B = 64B: single un_worker budget=64 wake */
-#define UCP_CHUNK_ROWS      1u /* 1 RLE row <=83B fits in 128B ESP8266 UART0 TX FIFO & 1 VBlank @ 447k */
+#define UCP_CHUNK_ROWS      2u /* 2 RLE rows/chunk (auto-steps to 1 on retry) @ 447k */
 
 /* ESP8266 20 KiB Arena Slot Allocation (total 14,043 B <= 20,480 B!) */
 #define SLOT_FONT5X7        0u  /*   475 B */
@@ -95,6 +95,8 @@ static void coproc_tx_hdr(uint8_t op, uint8_t flags, uint16_t len) __attribute__
 static void coproc_tx_frame(uint8_t op, const void *payload, uint16_t len);
 static uint8_t coproc_send_and_ack(uint8_t op, const void *payload, uint16_t len) __attribute__((noinline));
 static uint8_t coproc_recv_reply(uint8_t expect_op, uint16_t max_k) __attribute__((noinline));
+static void uart_drain_quiet(void) __attribute__((noinline));
+static uint8_t ucp_last_rx_err = 0u; /* 1=timeout, 2=DOR0, 3=FE0, 4=RSP_ERROR */
 static uint8_t clk_min = 15u, clk_sec = 0u, clk_tick = 0u;
 
 static uint8_t coproc_upload_slot_ram(uint8_t slot, uint8_t btype, uint16_t off, const void *src, uint16_t n, uint16_t alloc_len) __attribute__((noinline));
@@ -217,7 +219,6 @@ static void uart_drain_quiet(void) {
         else quiet++;
     }
 }
-static uint8_t ucp_last_rx_err = 0u; /* 1=timeout, 2=DOR0, 3=FE0, 4=RSP_ERROR */
 static uint8_t fb_band_idx = 0u;
 /* Compact 0xA6 short / 0xA5 NO_CRC frame receiver (max_k x 256 poll iterations) */
 static uint8_t coproc_recv_reply(uint8_t expect_op, uint16_t max_k) {
@@ -936,8 +937,43 @@ static uint8_t uapp_gui_tick_ev = 0u;
 #define DRAG_MOVE   1u
 #define DRAG_RESIZE 2u
 #define DRAG_APP    3u
-static uint8_t drag_mode = DRAG_NONE;
-static int16_t drag_ox, drag_oy;
+static uint8_t  drag_mode = DRAG_NONE;
+static int16_t  drag_ox, drag_oy;
+static int16_t  drag_rx, drag_ry;
+static uint16_t drag_rw, drag_rh;
+static uint8_t  drag_outlined = 0u;
+
+static void xor_px(uint16_t x, uint16_t y) {
+    uint16_t a = (uint16_t)(y * UZEOS_FB_STRIDE + (x >> 2));
+    uint8_t b = 0u, m = (uint8_t)(3u << ((3u - (x & 3u)) * 2u));
+    UosSpiRead(UZEOS_FB_BANK, a, &b, 1u);
+    b ^= m;
+    UosSpiWrite(UZEOS_FB_BANK, a, &b, 1u);
+}
+
+static void xor_outline_rect(int16_t x, int16_t y, uint16_t w, uint16_t h) __attribute__((noinline));
+static void xor_outline_rect(int16_t x, int16_t y, uint16_t w, uint16_t h) {
+    if (w < 2u || h < 2u || x < 0 || y < 0) return;
+    uint16_t x0 = (uint16_t)x, y0 = (uint16_t)y;
+    uint16_t x1 = (uint16_t)(x0 + w - 1u), y1 = (uint16_t)(y0 + h - 1u);
+    if (x1 >= UZEOS_SCREEN_W) x1 = UZEOS_SCREEN_W - 1u;
+    if (y1 >= UZEOS_SCREEN_H) y1 = UZEOS_SCREEN_H - 1u;
+    UosCursorHide();
+    uint8_t b0 = (uint8_t)(x0 >> 2), b1 = (uint8_t)(x1 >> 2);
+    uint8_t bn = (uint8_t)(b1 - b0 + 1u);
+    uint16_t ys[2] = { y0, y1 };
+    for (uint8_t e = 0u; e < 2u; e++) {
+        uint16_t a = (uint16_t)(ys[e] * UZEOS_FB_STRIDE + b0);
+        UosSpiRead(UZEOS_FB_BANK, a, row_buf, bn);
+        for (uint8_t i = 0u; i < bn; i++) row_buf[i] ^= 0x3Cu;
+        UosSpiWrite(UZEOS_FB_BANK, a, row_buf, bn);
+    }
+    for (uint16_t yy = (uint16_t)(y0 + 1u); yy < y1; yy = (uint16_t)(yy + 2u)) {
+        xor_px(x0, yy);
+        xor_px(x1, yy);
+    }
+    UosCursorShow();
+}
 
 static uint16_t stream_y = 0, stream_y_end = 0;
 static uint8_t  stream_wait_frame = 0;
@@ -1097,6 +1133,7 @@ static void launch_unpk_app(PGM_P name_p) {
     strcpy_P(nm, name_p);
     uint8_t r = uapp_load_embedded(nm);
     if (r >= 2u) uapp_activate(r);
+    else open_or_focus_win(APP_UAPP);
 }
 
 static void cascade_windows(void);
@@ -1340,7 +1377,7 @@ static void launch_unpk_with_file(PGM_P app_p, const char *fname) {
     if (r >= 2u) {
         char fn[14]; memset(fn, 0, sizeof(fn)); strncpy(fn, fname, 12u);
         (void)coproc_upload_slot_ram(SLOT_VM_DATA, COPROC_BUF_VM_DATA,
-                                     (uint16_t)(uapp_gui_in_off + 16u), fn, 14u, 2048u);
+                                     (uint16_t)(uapp_gui_in_off + 16u), fn, 14u, uapp_vm_data_sz);
         uapp_activate(r);
     }
 }
@@ -1547,7 +1584,7 @@ static void cmd_do_view(const char *arg, uint8_t mode) {
     if (uapp_load_embedded("HEXVIEW") >= 2u) {
         char fn[14]; memset(fn, 0, sizeof(fn)); strncpy(fn, arg, 12u);
         (void)coproc_upload_slot_ram(SLOT_VM_DATA, COPROC_BUF_VM_DATA,
-                                     (uint16_t)(uapp_gui_in_off + 16u), fn, 14u, 2048u);
+                                     (uint16_t)(uapp_gui_in_off + 16u), fn, 14u, uapp_vm_data_sz);
         uapp_gui_mx = mode; uapp_gui_mbtn = 0u;
         (void)uapp_step_vm_gui(0, 0, 0, 0, 0u);
         uapp_mode = UAPP_MODE_Z80_SHELL;
@@ -1915,7 +1952,7 @@ static void draw_window(uint8_t id, uint8_t is_top) {
         if (rt) dw_text(5, 4, rt, 1);
         else dw_text_P(5, 4, pgm_nth(win_titles_pgm, id), 1);
 
-        cp_win_btns((int16_t)(x + (int16_t)ww - 31), (int16_t)(y + 3), 9, 10);
+        cp_win_btns((int16_t)(x + (int16_t)ww - 33), (int16_t)(y + 3), 9, 10);
         cp_bevel((int16_t)(x + 3), (int16_t)(y + 15), (uint16_t)(ww - 6), (uint16_t)(wh - 18), 1, 0);
     }
 
@@ -2213,7 +2250,7 @@ static void composite_dirty_on_coproc(void) {
             clk[i * 3u] = (char)('0' + d);
             clk[i * 3u + 1u] = (char)('0' + v);
         }
-        clk[2] = (clk_sec & 1u) ? ':' : ' ';
+        clk[2] = ':';
         clk[5] = 0;
         cp_bevel(244, (int16_t)(UZEOS_TASKBAR_Y + 2), 42, 12, 0, 0);
         cp_text(249, (int16_t)(UZEOS_TASKBAR_Y + 5), clk, 3);
@@ -2238,7 +2275,7 @@ static uint8_t stream_next_chunk(void) {
         return 0;
     }
     uint16_t rem = (uint16_t)(stream_y_end - stream_y);
-    uint16_t max_rows = UCP_CHUNK_ROWS;
+    uint16_t max_rows = stream_force_rle ? 1u : UCP_CHUNK_ROWS;
     uint16_t want = (rem > max_rows) ? max_rows : rem;
     coproc_cmd_fb_read_lines_t rl = {
         (uint16_t)(stream_y - fb_y_off), want,
@@ -2259,20 +2296,12 @@ static uint8_t stream_next_chunk(void) {
         got = coproc_recv_reply(COPROC_RSP_FB_LINES, 140u);
         if (!got) {
             stream_force_rle = 1u;
-            if (++stream_fails >= 3u) {
-                /* ESP8266 delayed > VBlank repeatedly: brief blanked RLE fetch guarantees completion */
-                rl.pack_mode = COPROC_FB_PACK_RLE;
-                SetRenderingParameters(FIRST_RENDER_LINE, 0);
-                while (sync_phase == 3u) {}
-                uos_spi_video_request = 0u; uos_spi_video_active = 0u;
-                uart_flush_rx();
-                coproc_tx_hdr(COPROC_CMD_FB_READ_LINES, COPROC_FLAG_NO_CRC, sizeof(rl));
-                uart_tx_buf(&rl, sizeof(rl));
-                got = coproc_recv_reply(COPROC_RSP_FB_LINES, 2400u);
-                SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+            if (++stream_fails >= 16u) {
+                /* Quiet-wire drain without blanking video so screen never vertically bounces */
+                uart_drain_quiet();
                 stream_fails = 0u;
             }
-            if (!got) return 0u; /* Retry exact same stream_y on next VBlank; keep cursor 60Hz! */
+            return 0u; /* Retry exact same stream_y on next early VBlank; keep cursor 60Hz! */
         }
     }
     stream_force_rle = 0u;
@@ -2507,9 +2536,29 @@ static void handle_pointer(const UosPointerInput *p) {
 
     /* Active Drag: Window Move, Resize, or Continuous Freehand Paint! */
     if (drag_mode != DRAG_NONE) {
-        if (!held_a) { drag_mode = DRAG_NONE; return; }
+        if (!held_a) {
+            uint8_t id = top_visible_win();
+            if (drag_outlined) {
+                xor_outline_rect(drag_rx, drag_ry, drag_rw, drag_rh);
+                drag_outlined = 0u;
+                if (id != 0xFFu && (drag_mode == DRAG_MOVE || drag_mode == DRAG_RESIZE)) {
+                    WmWindow *w = &wins[id];
+                    if (drag_rx != w->x || drag_ry != w->y || drag_rw != w->w || drag_rh != w->h) {
+                        mark_win_dirty(id);
+                        w->x = drag_rx; w->y = drag_ry; w->w = drag_rw; w->h = drag_rh;
+                        mark_win_dirty(id);
+                    }
+                }
+            }
+            drag_mode = DRAG_NONE;
+            return;
+        }
         uint8_t id = top_visible_win();
-        if (id == 0xFFu) { drag_mode = DRAG_NONE; return; }
+        if (id == 0xFFu) {
+            if (drag_outlined) { xor_outline_rect(drag_rx, drag_ry, drag_rw, drag_rh); drag_outlined = 0u; }
+            drag_mode = DRAG_NONE;
+            return;
+        }
         WmWindow *w = &wins[id];
         if (drag_mode == DRAG_APP && id == APP_UAPP && uapp_mode == UAPP_MODE_VM_GUI &&
             uapp_gui_kind == UAPP_KIND_VM_APP) {
@@ -2525,8 +2574,11 @@ static void handle_pointer(const UosPointerInput *p) {
             if (nx < 0) nx = 0; if (ny < 0) ny = 0;
             if (nx + (int16_t)w->w > UZEOS_SCREEN_W) nx = (int16_t)(UZEOS_SCREEN_W - (int16_t)w->w);
             if (ny + (int16_t)w->h > UZEOS_TASKBAR_Y) ny = (int16_t)(UZEOS_TASKBAR_Y - (int16_t)w->h);
-            if (nx != w->x || ny != w->y) {
-                mark_win_dirty(id); w->x = nx; w->y = ny; mark_win_dirty(id);
+            if (nx != drag_rx || ny != drag_ry) {
+                if (drag_outlined) xor_outline_rect(drag_rx, drag_ry, drag_rw, drag_rh);
+                drag_rx = nx; drag_ry = ny; drag_rw = w->w; drag_rh = w->h;
+                xor_outline_rect(drag_rx, drag_ry, drag_rw, drag_rh);
+                drag_outlined = 1u;
             }
         } else if (drag_mode == DRAG_RESIZE) {
             int16_t nw = (int16_t)(px - w->x + 3), nh = (int16_t)(py - w->y + 3);
@@ -2534,8 +2586,11 @@ static void handle_pointer(const UosPointerInput *p) {
             if (nh < (int16_t)w->min_h) nh = (int16_t)w->min_h;
             if (w->x + nw > UZEOS_SCREEN_W) nw = (int16_t)(UZEOS_SCREEN_W - w->x);
             if (w->y + nh > UZEOS_TASKBAR_Y) nh = (int16_t)(UZEOS_TASKBAR_Y - w->y);
-            if ((uint16_t)nw != w->w || (uint16_t)nh != w->h) {
-                mark_win_dirty(id); w->w = (uint16_t)nw; w->h = (uint16_t)nh; mark_win_dirty(id);
+            if ((uint16_t)nw != drag_rw || (uint16_t)nh != drag_rh) {
+                if (drag_outlined) xor_outline_rect(drag_rx, drag_ry, drag_rw, drag_rh);
+                drag_rx = w->x; drag_ry = w->y; drag_rw = (uint16_t)nw; drag_rh = (uint16_t)nh;
+                xor_outline_rect(drag_rx, drag_ry, drag_rw, drag_rh);
+                drag_outlined = 1u;
             }
         }
         return;
@@ -2669,20 +2724,23 @@ static void handle_pointer(const UosPointerInput *p) {
         uint8_t wh8 = (uint8_t)w->h;
 
         if (pressed_a && uy < 14u) {
-            if (px >= w->x + (int16_t)w->w - 11) {
+            if (px >= w->x + (int16_t)w->w - 13) {
                 mark_win_dirty(id); w->flags &= (uint8_t)~(WIN_OPEN | WIN_MIN | WIN_MAX); mark_dirty_taskbar();
-            } else if (px >= w->x + (int16_t)w->w - 21) {
+            } else if (px >= w->x + (int16_t)w->w - 23) {
                 toggle_max_win(id);
-            } else if (px >= w->x + (int16_t)w->w - 31) {
+            } else if (px >= w->x + (int16_t)w->w - 33) {
                 mark_win_dirty(id); w->flags |= WIN_MIN; mark_dirty_taskbar();
             } else if (!(w->flags & WIN_MAX)) {
                 drag_mode = DRAG_MOVE; drag_ox = (int16_t)(px - w->x); drag_oy = (int16_t)(py - w->y);
+                drag_rx = w->x; drag_ry = w->y; drag_rw = w->w; drag_rh = w->h; drag_outlined = 0u;
             }
             return;
         }
         if (pressed_a && !(w->flags & WIN_MAX) &&
             px >= w->x + (int16_t)w->w - 10 && uy >= (uint8_t)(wh8 - 10u)) {
-            drag_mode = DRAG_RESIZE; return;
+            drag_mode = DRAG_RESIZE;
+            drag_rx = w->x; drag_ry = w->y; drag_rw = w->w; drag_rh = w->h; drag_outlined = 0u;
+            return;
         }
 
         if (id == APP_FILES && pressed_a) {
@@ -2801,9 +2859,9 @@ static void handle_pointer(const UosPointerInput *p) {
                     if (fs_first_uze != 0xFFu) request_launch_uze(fs_first_uze);
                     else open_or_focus_win(APP_FILES);
                 } else if (i == 3u) {
-                    launch_sub_item(2u, 6u); /* Mines */
+                    launch_sub_item(2u, 7u); /* Mines */
                 } else {
-                    launch_sub_item(0u, (i == 4u) ? 3u : i); /* Files, Edit, Paint, Calc */
+                    launch_sub_item(0u, (i == 4u) ? 4u : i); /* Files, Edit, Paint, Calc */
                 }
                 return;
             }
@@ -3058,8 +3116,10 @@ int main(void) {
     if (pgm_read_byte(&unos_v2_rom_id[0]) == 0u) return 0;
     unos_boot_init();
 
+    uint8_t last_fc = uos_audio_frame_counter;
     for (;;) {
-        UosAudioWaitFrame();
+        if (uos_audio_frame_counter == last_fc) UosAudioWaitFrame();
+        last_fc = uos_audio_frame_counter;
         if (radio_mode && music_playing && sync_phase == 3u) {
             /* Prevent phase-slip limit cycle: always start APU_RENDER at fresh VBlank (sync_phase=0) */
             while (sync_phase == 3u) {}
@@ -3129,8 +3189,6 @@ int main(void) {
             if (++clk_sec >= 60u) {
                 clk_sec = 0;
                 if (++clk_min >= 60u) { clk_min = 0; if (++clk_hour >= 24u) clk_hour = 0; }
-            }
-            if (!radio_live || clk_sec == 0u) {
                 mark_dirty_rect(244, UZEOS_TASKBAR_Y, 44, UZEOS_TASKBAR_H);
             }
         }
@@ -3140,12 +3198,12 @@ int main(void) {
             mark_music_vu_dirty();
         }
 
-        if (has_dirty && !streaming && !stream_wait_frame && !uos_spi_video_request) {
+        if (!drag_outlined && has_dirty && !streaming && !stream_wait_frame && !uos_spi_video_request) {
             composite_dirty_on_coproc();
             streaming = 1;
         }
-        if (streaming) {
-            uint8_t max_burst = radio_live ? 2u : 4u;
+        if (streaming && !drag_outlined) {
+            uint8_t max_burst = radio_live ? 2u : 6u;
             for (uint8_t burst = 0; burst < max_burst && streaming && !uos_spi_video_request; burst++) {
                 if (radio_live) {
                     /* Run 2-row RLE chunk (~5.3 lines @ 894k) in Top Border >=241, or Bottom Border <=12 */
@@ -3155,7 +3213,7 @@ int main(void) {
                                (uos_spi_video_active || sync_phase != 3u || sync_pulse > 12u)) {}
                         if (uos_audio_frame_counter != cur_fc) break;
                     }
-                } else if (sync_phase == 3u && sync_pulse > 12u && (burst > 0u || sync_pulse < 250u)) {
+                } else if (burst > 0u && sync_phase == 3u && sync_pulse > 12u) {
                     break;
                 }
                 if (!stream_next_chunk()) break;
