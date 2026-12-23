@@ -57,7 +57,7 @@ typedef unsigned int uint32_t;
 #define APU_SRC_LFSR           3
 #define APU_GATE_ON            0x01
 #define APU_P_DUTY_SHAPE       1
-#define APU_P_LFSR_TAP_LO      4
+#define APU_P_LFSR_TAP_LO      7
 #define APU_P_LFSR_WIDTH       6
 
 /* IO_HOOK_VM mailbox op kinds */
@@ -416,7 +416,8 @@ static void advance_beam_cc(int delta_cc) {
 }
 
 static uint8_t strobe_pos(int is_player) {
-    int cc = tia_cc + 9;
+    /* 6502 beam tape now timestamps each write at its exact final cycle */
+    int cc = tia_cc;
     if (cc >= A2600_LINE_CC) cc -= A2600_LINE_CC;
     if (cc < A2600_HBLANK_CC) return is_player ? 3 : 2;
     int x = (cc - A2600_HBLANK_CC) + (is_player ? 5 : 4);
@@ -470,16 +471,16 @@ static void tia_sync_audio_ch(uint8_t ch) {
     } else if (c == 1) {
         want_src = APU_SRC_LFSR;
         lfsr_w = 4; lfsr_tap = 0x03;
-        pinc = (div <= 2u) ? 0xFFFFFFFFu : (0xFFC6B800u / (div >> 1));
+        pinc = (div <= 1u) ? 0xFFFFFFFFu : ((0xFFC6B800u / div) << 1);
     } else if (c == 8) {
         want_src = APU_SRC_LFSR;
         lfsr_w = 9; lfsr_tap = 0x11;
-        pinc = (div <= 2u) ? 0xFFFFFFFFu : (0xFFC6B800u / (div >> 1));
+        pinc = (div <= 1u) ? 0xFFFFFFFFu : ((0xFFC6B800u / div) << 1);
     } else if (c != 0 && c != 11) {
         want_src = APU_SRC_LFSR;
         lfsr_w = 5; lfsr_tap = 0x05;
         if (c == 15) div = div * 3u;
-        pinc = (div <= 2u) ? 0xFFFFFFFFu : (0xFFC6B800u / (div >> 1));
+        pinc = (div <= 1u) ? 0xFFFFFFFFu : ((0xFFC6B800u / div) << 1);
     }
 
     if (apu_src[ch] != want_src) {
@@ -593,8 +594,14 @@ static void apply_tia_write(uint8_t reg, uint8_t val) {
             case 0x0D: dedup_val[0x0D] = val; if (pf0 != val) { pf0 = val; pf_dirty = 1; } break;
             case 0x0E: dedup_val[0x0E] = val; if (pf1 != val) { pf1 = val; pf_dirty = 1; } break;
             case 0x0F: dedup_val[0x0F] = val; if (pf2 != val) { pf2 = val; pf_dirty = 1; } break;
-            case 0x10: pos_p0 = strobe_pos(1); cop4(RLC_SET_X, 1, pos_p0, 0); break;
-            case 0x11: pos_p1 = strobe_pos(1); cop4(RLC_SET_X, 2, pos_p1, 0); break;
+            case 0x10:
+                pos_p0 = strobe_pos(1); cop4(RLC_SET_X, 1, pos_p0, 0);
+                if (resmp0 & 2) { pos_m0 = (uint8_t)((pos_p0 + 4) % 160); cop4(RLC_SET_X, 3, pos_m0, 0); }
+                break;
+            case 0x11:
+                pos_p1 = strobe_pos(1); cop4(RLC_SET_X, 2, pos_p1, 0);
+                if (resmp1 & 2) { pos_m1 = (uint8_t)((pos_p1 + 4) % 160); cop4(RLC_SET_X, 4, pos_m1, 0); }
+                break;
             case 0x12: pos_m0 = strobe_pos(0); cop4(RLC_SET_X, 3, pos_m0, 0); break;
             case 0x13: pos_m1 = strobe_pos(0); cop4(RLC_SET_X, 4, pos_m1, 0); break;
             case 0x14: pos_bl = strobe_pos(0); cop4(RLC_SET_X, 5, pos_bl, 0); break;
@@ -679,8 +686,10 @@ static void apply_tia_write(uint8_t reg, uint8_t val) {
         case 0x2A: /* HMOVE */
             if (hmp0) { pos_p0 = apply_hm(pos_p0, hmp0); cop4(RLC_SET_X, 1, pos_p0, 0); }
             if (hmp1) { pos_p1 = apply_hm(pos_p1, hmp1); cop4(RLC_SET_X, 2, pos_p1, 0); }
-            if (hmm0) { pos_m0 = apply_hm(pos_m0, hmm0); cop4(RLC_SET_X, 3, pos_m0, 0); }
-            if (hmm1) { pos_m1 = apply_hm(pos_m1, hmm1); cop4(RLC_SET_X, 4, pos_m1, 0); }
+            if (resmp0 & 2) { pos_m0 = (uint8_t)((pos_p0 + 4) % 160); cop4(RLC_SET_X, 3, pos_m0, 0); }
+            else if (hmm0) { pos_m0 = apply_hm(pos_m0, hmm0); cop4(RLC_SET_X, 3, pos_m0, 0); }
+            if (resmp1 & 2) { pos_m1 = (uint8_t)((pos_p1 + 4) % 160); cop4(RLC_SET_X, 4, pos_m1, 0); }
+            else if (hmm1) { pos_m1 = apply_hm(pos_m1, hmm1); cop4(RLC_SET_X, 4, pos_m1, 0); }
             if (hmbl) { pos_bl = apply_hm(pos_bl, hmbl); cop4(RLC_SET_X, 5, pos_bl, 0); }
             break;
         case 0x2B:

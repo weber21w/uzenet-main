@@ -2505,7 +2505,7 @@ typedef struct coproc_cpu_ext_s {
     uint8_t             trap_reply_ready;
     uint16_t            trap_reply_addr;
     uint8_t             trap_reply_val;
-    uint8_t             trap_pad;
+    uint8_t             io_firq_level;     /* 6809 FIRQ level from IO_HOOK_VM ctl_flags bit4 */
     uint32_t            total_cycles;
     uint32_t            io_next_event;
     uint32_t            io_fast_fwd_until;

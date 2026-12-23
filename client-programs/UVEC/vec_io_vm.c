@@ -34,7 +34,7 @@ typedef int int32_t;
 #define APU_SRC_LFSR           3
 #define APU_GATE_ON            0x01
 #define APU_P_DUTY_SHAPE       1
-#define APU_P_LFSR_TAP_LO      4
+#define APU_P_LFSR_TAP_LO      7
 #define APU_P_LFSR_WIDTH       6
 
 /* IO_HOOK_VM mailbox op kinds */
@@ -121,6 +121,7 @@ int32_t  seg_vx;
 int32_t  seg_vy;
 int8_t   seg_z;
 uint8_t  seg_open;
+uint8_t  dot_drawn;
 uint32_t last_beam_cyc;
 uint32_t last_flush_cyc;
 uint8_t  frame_seq;
@@ -302,6 +303,7 @@ static void integrate_to(uint32_t now) {
     /* Check ZERO active-low on CA2 ((via_pcr & 0x0E) == 0x0C) */
     if ((via_pcr & 0x0Eu) == 0x0Cu) {
         close_open_seg();
+        dot_drawn = 0;
         beam_x = 0;
         beam_y = 0;
         last_beam_cyc = now;
@@ -325,6 +327,7 @@ static void integrate_to(uint32_t now) {
     }
 
     if (t_end > last_beam_cyc) {
+        dot_drawn = 0;
         int32_t dt = (int32_t)(t_end - last_beam_cyc);
         if (dt > 2048) dt = 2048;
         int32_t vx = (int32_t)(int8_t)via_ora - (int32_t)sh_off;
@@ -389,6 +392,21 @@ static void integrate_to(uint32_t now) {
         }
     } else {
         close_open_seg();
+        /* Stationary unblanked beam (RAMP off, e.g. Vectrex Dot_d / Dot_here) */
+        uint8_t beam_on = 0;
+        if ((via_acr & 0x1Cu) != 0u) {
+            if (sr_shift_val != 0u) beam_on = 1;
+        } else if ((via_pcr & 0xE0u) == 0xE0u) {
+            beam_on = 1;
+        }
+        if (sh_z > 0 && beam_on) {
+            if (!dot_drawn) {
+                emit_vec_seg(beam_x, beam_y, beam_x, beam_y, sh_z);
+                dot_drawn = 1;
+            }
+        } else {
+            dot_drawn = 0;
+        }
     }
 
     if (sr_active && now >= sr_start_cyc + 16u) {
@@ -651,7 +669,7 @@ static void vec_vm_init(void) {
     beam_x = 0; beam_y = 0;
     seg_x0 = 0; seg_y0 = 0; seg_vx = 0; seg_vy = 0; seg_z = 0; seg_open = 0;
     last_beam_cyc = 0; last_flush_cyc = 0;
-    vec_cnt = 0; frame_seq = 0; last_crt_cfg = 0xFF;
+    vec_cnt = 0; frame_seq = 0; last_crt_cfg = 0xFF; dot_drawn = 0;
     ifr_poll_cnt = 0; fast_fwd_tgt = 0;
     ay_reg_sel = 0;
 
@@ -754,7 +772,7 @@ void main(void) {
         } else if (op == KIND_TICK) {
             ifr_poll_cnt = 0;
             integrate_to(now);
-            if (host_io[6] || (now - last_flush_cyc) >= 28000u) {
+            if (host_io[6] || (now - last_flush_cyc) >= 45000u) {
                 host_io[6] = 0;
                 flush_vector_frame(now);
             }

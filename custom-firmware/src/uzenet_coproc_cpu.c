@@ -192,11 +192,16 @@ static uint16_t io_hook_run_vm16(coproc_cpu_ext_t *ext, uint32_t addr, uint16_t 
     }
     uint16_t steps = 0;
     uint8_t fault = 0;
-    uint8_t st = ext->vm_step_cb(ext->cb_ctx, &ext->io_vm, ext->io_fuel ? ext->io_fuel : 512u, &steps, &fault);
+    uint16_t slice_fuel = ext->io_fuel ? ext->io_fuel : 512u;
+    uint8_t st = ext->vm_step_cb(ext->cb_ctx, &ext->io_vm, slice_fuel, &steps, &fault);
+    for (uint8_t extra = 0; extra < 3u && st == COPROC_VM_STATUS_NO_FUEL; extra++) {
+        st = ext->vm_step_cb(ext->cb_ctx, &ext->io_vm, slice_fuel, &steps, &fault);
+    }
     if (st != COPROC_VM_STATUS_YIELDED) ext->io_vm_started = 0u;
     memcpy(&mb, data + ext->io_mbox_off, sizeof(mb));
     ext->io_irq_level = (mb.ctl_flags & 1u) ? 1u : 0u;
     if (mb.ctl_flags & 2u) ext->io_nmi_edge = 1u;
+    ext->io_firq_level = (mb.ctl_flags & 16u) ? 1u : 0u;
     ext->io_next_event = mb.next_event_cyc;
     if (mb.ctl_flags & 8u) {
         ext->io_fast_fwd_until = mb.next_event_cyc;
@@ -870,7 +875,7 @@ uint32_t coproc_6502_step(coproc_6502_t *c, coproc_cpu_bus_t *b, uint32_t budget
                 p65_push16(c, b, c->pc);
                 p65_push(c, b, (uint8_t)(c->p | P65_B | P65_U));
                 c->p |= P65_I;
-                if (b->mem_sz >= 0xFFFEu || (b->pager && b->pager->mode != COPROC_PAGER_OFF))
+                if (bus_has_vectors(b))
                     c->pc = mem_rd16(b, 0xFFFEu);
                 else c->halted = 1;
                 cyc = 7u; break;
@@ -917,12 +922,24 @@ uint32_t coproc_6502_step(coproc_6502_t *c, coproc_cpu_bus_t *b, uint32_t budget
             case 0xA6: c->x = mem_rd(b, p65_fetch(c, b)); p65_set_zn(c, c->x); cyc = 3u; break;
             case 0xB6: c->x = mem_rd(b, (uint8_t)(p65_fetch(c, b) + c->y)); p65_set_zn(c, c->x); cyc = 4u; break;
             case 0xAE: c->x = mem_rd(b, p65_fetch16(c, b)); p65_set_zn(c, c->x); cyc = 4u; break;
-            case 0xBE: c->x = mem_rd(b, (uint16_t)(p65_fetch16(c, b) + c->y)); p65_set_zn(c, c->x); cyc = 4u; break;
+            case 0xBE: {
+                uint16_t base = p65_fetch16(c, b);
+                uint16_t a = (uint16_t)(base + c->y);
+                c->x = mem_rd(b, a); p65_set_zn(c, c->x);
+                cyc = ((base & 0xFF00u) != (a & 0xFF00u)) ? 5u : 4u;
+                break;
+            }
             case 0xA0: c->y = p65_fetch(c, b); p65_set_zn(c, c->y); break;
             case 0xA4: c->y = mem_rd(b, p65_fetch(c, b)); p65_set_zn(c, c->y); cyc = 3u; break;
             case 0xB4: c->y = mem_rd(b, (uint8_t)(p65_fetch(c, b) + c->x)); p65_set_zn(c, c->y); cyc = 4u; break;
             case 0xAC: c->y = mem_rd(b, p65_fetch16(c, b)); p65_set_zn(c, c->y); cyc = 4u; break;
-            case 0xBC: c->y = mem_rd(b, (uint16_t)(p65_fetch16(c, b) + c->x)); p65_set_zn(c, c->y); cyc = 4u; break;
+            case 0xBC: {
+                uint16_t base = p65_fetch16(c, b);
+                uint16_t a = (uint16_t)(base + c->x);
+                c->y = mem_rd(b, a); p65_set_zn(c, c->y);
+                cyc = ((base & 0xFF00u) != (a & 0xFF00u)) ? 5u : 4u;
+                break;
+            }
             case 0x86: mem_wr(b, p65_fetch(c, b), c->x); cyc = 3u; break;
             case 0x96: mem_wr(b, (uint8_t)(p65_fetch(c, b) + c->y), c->x); cyc = 4u; break;
             case 0x8E: mem_wr(b, p65_fetch16(c, b), c->x); cyc = 4u; break;
@@ -976,15 +993,16 @@ uint32_t coproc_6502_step(coproc_6502_t *c, coproc_cpu_bus_t *b, uint32_t budget
                 break;
             }
             /* Common unofficial NMOS 6502/6507 opcodes used by Atari 2600 carts */
-            case 0x04: case 0x44: case 0x64: (void)p65_fetch(c, b); cyc = 3u; break; /* NOP zp */
+            case 0x04: case 0x44: case 0x64: (void)mem_rd(b, p65_fetch(c, b)); cyc = 3u; break; /* NOP zp */
             case 0x14: case 0x34: case 0x54: case 0x74: case 0xD4: case 0xF4:
-                (void)p65_fetch(c, b); cyc = 4u; break; /* NOP zp,X */
+                (void)mem_rd(b, (uint8_t)(p65_fetch(c, b) + c->x)); cyc = 4u; break; /* NOP zp,X */
             case 0x80: case 0x82: case 0x89: case 0xC2: case 0xE2:
                 (void)p65_fetch(c, b); cyc = 2u; break; /* NOP #imm */
-            case 0x0C: (void)p65_fetch16(c, b); cyc = 4u; break; /* NOP abs */
+            case 0x0C: (void)mem_rd(b, p65_fetch16(c, b)); cyc = 4u; break; /* NOP abs (triggers hotspots!) */
             case 0x1C: case 0x3C: case 0x5C: case 0x7C: case 0xDC: case 0xFC: {
                 uint16_t base = p65_fetch16(c, b);
                 uint16_t a = (uint16_t)(base + c->x);
+                (void)mem_rd(b, a);
                 cyc = ((base & 0xFF00u) != (a & 0xFF00u)) ? 5u : 4u;
                 break; /* NOP abs,X */
             }
@@ -1034,6 +1052,18 @@ finish_ins:
                 b->beam->eol_snapped = 0u;
             } else {
                 b->beam->beam_cyc += cyc;
+                if (b->beam->tape_count > tape_snap && b->beam->tape_ptr) {
+                    /* 6502 stores/RMWs commit on the final cycle of the instruction */
+                    uint16_t line = beam_cur_line(b->beam);
+                    uint16_t dot = beam_cur_dot(b->beam);
+                    uint16_t ld = (b->beam->cyc_per_line <= 128u)
+                                ? (uint16_t)((line << 7) | (dot & 0x7Fu))
+                                : (uint16_t)((line << 8) | (dot & 0xFFu));
+                    for (uint16_t ti = tape_snap; ti < b->beam->tape_count; ti++) {
+                        memcpy(b->beam->tape_ptr + (uint32_t)ti * sizeof(coproc_beam_event_t),
+                               &ld, sizeof(ld));
+                    }
+                }
             }
         }
         used += cyc;
@@ -1509,7 +1539,7 @@ uint32_t coproc_z80_step(coproc_z80_t *c, coproc_cpu_bus_t *b, uint32_t budget) 
         c->r = (uint8_t)((c->r & 0x80u) | ((c->r + 1u) & 0x7Fu));
         uint32_t cyc = 4u;
 
-        if (op == 0x76) { c->halted = 1; used += 4u; break; }
+        if (op == 0x76) { c->halted = 1; cyc = 4u; goto z80_done; }
         if (op >= 0x40 && op <= 0x7F) {
             uint8_t dst = (uint8_t)((op >> 3) & 7u), src = (uint8_t)(op & 7u);
             z80_wr_r(c, b, dst, z80_rd_r(c, b, src));
@@ -2468,13 +2498,13 @@ uint32_t coproc_cp1610_step(coproc_cp1610_t *c, coproc_cpu_bus_t *b, uint32_t bu
                     uint16_t w1 = cp16_rd16(b, c->r[7]++);
                     uint16_t w2 = cp16_rd16(b, c->r[7]++);
                     uint8_t bb = (uint8_t)((w1 >> 8) & 3u);
-                    uint8_t rr = (uint8_t)((w1 >> 6) & 3u);
-                    uint16_t target = (uint16_t)(((w1 & 0x003Fu) << 10) | (w2 & 0x03FFu));
+                    uint8_t ii = (uint8_t)(w1 & 3u);
+                    uint16_t target = (uint16_t)((((w1 >> 2) & 0x003Fu) << 10) | (w2 & 0x03FFu));
                     if (bb == 0u) c->r[4] = c->r[7];
                     else if (bb == 1u) c->r[5] = c->r[7];
                     else if (bb == 2u) c->r[6] = c->r[7];
-                    if (rr == 1u) c->ie = 1u;
-                    else if (rr == 2u) c->ie = 0u;
+                    if (ii == 1u) c->ie = 1u;
+                    else if (ii == 2u) c->ie = 0u;
                     c->r[7] = target;
                     cyc = 12u;
                     break;
@@ -3129,7 +3159,8 @@ uint32_t coproc_6809_step(coproc_6809_t *c, coproc_cpu_bus_t *b, uint32_t budget
             if (ext) ext->total_cycles += 19u;
             continue;
         }
-        if (c->firq_line) {
+        uint8_t firq_active = (c->firq_line || (ext && ext->io_firq_level)) ? 1u : 0u;
+        if (firq_active) {
             if (c->halted == 2u) c->halted = 0u;
             if (!(c->cc & M6809_CC_F)) {
                 m09_enter_int(c, b, 0xFFF6u, 1, (uint8_t)(M6809_CC_I | M6809_CC_F));

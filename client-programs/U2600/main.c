@@ -609,10 +609,10 @@ static uint8_t cp_reset_a2600_cpu(void) {
             bm.r.win_lo     = 0x1000u;
             bm.r.win_pages  = 1u;
             bm.r.bank_base  = 0u;
-            bm.r.cur_bank   = 0u;
             if (g_cart_kb == 8u)       { bm.r.wr_lo = 0x1FF8u; bm.r.wr_hi = 0x1FF9u; bm.r.bank_mask = 1u; }
             else if (g_cart_kb == 16u) { bm.r.wr_lo = 0x1FF6u; bm.r.wr_hi = 0x1FF9u; bm.r.bank_mask = 3u; }
             else                       { bm.r.wr_lo = 0x1FF4u; bm.r.wr_hi = 0x1FFBu; bm.r.bank_mask = 7u; }
+            bm.r.cur_bank   = bm.r.bank_mask; /* Stella starts F8/F6/F4 in the last bank */
             if (!cp_send_cmd(COPROC_CMD_CPU_BANK_MAP, &bm, sizeof(bm), COPROC_RSP_ACK)) return 0u;
         } else {
             if (!cp_send_cmd(COPROC_CMD_CPU_BANK_MAP, &bm.h, sizeof(bm.h), COPROC_RSP_ACK)) return 0u;
@@ -653,7 +653,7 @@ static uint8_t cp_reset_a2600_cpu(void) {
         bc.h.tape_lo         = 0x0000u;
         bc.h.tape_hi         = 0x003Fu;
         bc.h.barrier_lo      = 0x0000u;
-        bc.h.barrier_hi      = 0x0007u;
+        bc.h.barrier_hi      = 0x003Fu; /* Cover $00..$07 and $10/$20/$30 collision mirrors */
         bc.h.timer_count     = 1u;
         bc.t.flags           = COPROC_BTMR_FLAG_ENABLE | COPROC_BTMR_FLAG_RIOT_UNDER |
                                COPROC_BTMR_FLAG_CLR_ON_RD | COPROC_BTMR_FLAG_LOAD_RANGE;

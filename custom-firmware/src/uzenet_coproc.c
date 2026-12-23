@@ -211,6 +211,7 @@ static void ctx_mmio_fb_action(void *vctx, uint8_t cmd, uint8_t x, uint8_t y,
 typedef struct coproc_apu_state_s coproc_apu_state_t;
 static void coproc_apu_free(coproc_ctx_t *ctx);
 static void coproc_apu_invalidate_cache(coproc_ctx_t *ctx);
+static void coproc_apu_reset_enc(coproc_ctx_t *ctx);
 static uint8_t coproc_exec_apu_write(coproc_ctx_t *ctx, const uint8_t *p, uint16_t len);
 static void cmd_flash_slot(coproc_ctx_t *ctx, const coproc_hdr_t *hdr, const uint8_t *payload, coproc_send_fn_t send_fn);
 static void cmd_apu_config(coproc_ctx_t *ctx, const coproc_hdr_t *hdr, const uint8_t *p, coproc_send_fn_t fn);
@@ -5347,11 +5348,14 @@ btc_done:
                     ctx->cpu_ext->total_cycles = 0u;
                     ctx->cpu_ext->io_next_event = 0u;
                     ctx->cpu_ext->io_irq_level = 0u;
+                    ctx->cpu_ext->io_firq_level = 0u;
                     ctx->cpu_ext->io_nmi_edge = 0u;
                     ctx->cpu_ext->stop_reason = 0u;
                     ctx->cpu_ext->bp_skip_once = 0u;
                     ctx->cpu_ext->trap_reply_ready = 0u;
+                    ctx->cpu_ext->flash_cache_valid = 0u;
                 }
+                coproc_apu_reset_enc(ctx);
                 coproc_cpu_bus_t bus = {
                     mem, msz, &ctx->pager, &ctx->mmio, ctx->plat.flash_read_fn, u, NULL, ctx->cpu_ext
                 };
@@ -6047,6 +6051,7 @@ btc_done:
                 send_err_hdr(send_fn, u, hdr, COPROC_ERR_FLASH_RANGE, fw.byte_len); return;
             }
             coproc_apu_invalidate_cache(ctx);
+            if (ctx->cpu_ext) ctx->cpu_ext->flash_cache_valid = 0u;
             if (!(hdr->flags & COPROC_FLAG_NO_ACK)) send_fn(u, COPROC_RSP_ACK, seq, NULL, 0);
             break;
         }
@@ -6533,6 +6538,13 @@ static void coproc_apu_invalidate_cache(coproc_ctx_t *ctx) {
     if (ctx && ctx->apu && ctx->apu->vcache_base) {
         for (uint8_t k = 0; k < ctx->apu->num_voices; k++)
             ctx->apu->vcache_base[k] = 0xFFFFFFFFu;
+    }
+}
+
+static void coproc_apu_reset_enc(coproc_ctx_t *ctx) {
+    if (ctx && ctx->apu) {
+        ctx->apu->enc_state = 0u;
+        ctx->apu->enc_accum = 0x80u;
     }
 }
 
@@ -8426,6 +8438,8 @@ static void cmd_apu_config(coproc_ctx_t *ctx, const coproc_hdr_t *hdr,
         for (uint8_t i = 0; i < a->num_voices; i++) a->voices[i].mod_src2 = 0xFFu;
     }
     a->flags = c.flags;
+    a->enc_state = 0u;
+    a->enc_accum = 0x80u;
     a->out_fmt = (c.out_fmt <= COPROC_APU_OUT_MONO_ADPCM2_FAST16) ? c.out_fmt : COPROC_APU_OUT_MONO_U8;
     a->out_rate = c.out_rate ? c.out_rate : COPROC_APU_DEFAULT_RATE;
     uint32_t os = c.oversample ? c.oversample : 1u;

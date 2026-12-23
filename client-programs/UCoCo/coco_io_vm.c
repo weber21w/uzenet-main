@@ -541,7 +541,8 @@ static void coco_init(uint32_t cyc) {
 
 static uint32_t current_irq_flag(void) {
     uint32_t ctl = 0;
-    if ((pia0_crb & 0x81u) == 0x81u) ctl |= 1u; /* VSync IRQ */
+    if ((pia0_crb & 0x81u) == 0x81u) ctl |= 1u;  /* VSync IRQ */
+    if ((pia1_crb & 0x81u) == 0x81u) ctl |= 16u; /* PIA1 CB1 Cartridge FIRQ */
     return ctl;
 }
 
@@ -556,6 +557,9 @@ int main(void) {
 
     if (kind == KIND_TICK) {
         pia0_crb = (uint8_t)(pia0_crb | 0x80u); /* 60 Hz Field Sync flag */
+        if (host_io[13] & 0x08u) {
+            pia1_crb = (uint8_t)(pia1_crb | 0x80u); /* Cart Q-clock -> PIA1 CB1 FIRQ */
+        }
         poll_cnt = 0;
 
         /* Return DAC pin stream smoothly to 0 when quiet so no DC drift */

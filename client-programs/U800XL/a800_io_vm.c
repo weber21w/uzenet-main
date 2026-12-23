@@ -44,7 +44,7 @@ typedef int            int32_t;
 #define APU_SRC_LFSR    3
 #define APU_GATE_ON     0x01
 #define APU_P_DUTY      1
-#define APU_P_LFSR_LO   4
+#define APU_P_LFSR_LO   7
 #define APU_P_LFSR_W    6
 
 /* IO_HOOK_VM mailbox op kinds */

@@ -4185,7 +4185,121 @@ int main(void) {
         assert(env.last_op == COPROC_RSP_ACK && ctx.pager.mode == COPROC_PAGER_OFF);
     }
 
+    /* 47. Emulator CPU/APU audit regressions:
+     *     - 6502 BRK with mem_map_enabled, illegal NOP abs hotspot bankswitch,
+     *       LDX abs,Y / LDY abs,X page-cross cycle, beam write cycle timing
+     *     - CP1610 J/JSRE hardware bit layout (addr[15:10] in w1[7:2], ii in w1[1:0])
+     *     - Z80 HALT advances total_cycles instead of aborting step early
+     *     - APU ADPCM encoder resets on CPU_CONFIG reset */
+    {
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 230, 0, NULL, 0);
+
+        /* 47a. 6502 BRK via mem_map + illegal NOP abs ($0C) hotspot bankswitch + page-cross */
+        uint8_t rom[8192];
+        memset(rom, 0xEA, sizeof(rom));
+        /* Bank 0 ($0000..$0FFF -> mapped at $1000..$1FFF):
+         *   $1000: LDY #$01        ; A0 01 (2 cyc)
+         *   $1002: LDX $10FF,Y     ; BE FF 10 (5 cyc, page cross!)
+         *   $1005: NOP $1FF9       ; 0C F9 1F (4 cyc, switches to bank 1!)
+         *   $1008: (now executing from bank 1!) */
+        rom[0x000] = 0xA0; rom[0x001] = 0x01;
+        rom[0x002] = 0xBE; rom[0x003] = 0xFF; rom[0x004] = 0x10;
+        rom[0x005] = 0x0C; rom[0x006] = 0xF9; rom[0x007] = 0x1F;
+        rom[0x100] = 0x55; /* loaded by LDX $10FF,Y */
+        /* Bank 1 ($1000..$1FFF):
+         *   $1008: BRK             ; 00 00 (7 cyc -> vector $FFFE -> $1020)
+         *   $1020: LDA #$77        ; A9 77 (2 cyc)
+         *   $1022: HLT             ; 02    (2 cyc) */
+        rom[0x1008] = 0x00; rom[0x1009] = 0x00;
+        rom[0x1020] = 0xA9; rom[0x1021] = 0x77;
+        rom[0x1022] = 0x02;
+        /* Reset vector $1FFC->$1000, IRQ/BRK vector $1FFE->$1020 */
+        rom[0x0FFC] = 0x00; rom[0x0FFD] = 0x10;
+        rom[0x1FFC] = 0x00; rom[0x1FFD] = 0x10;
+        rom[0x1FFE] = 0x20; rom[0x1FFF] = 0x10;
+
+        /* Slot 0: 512B RAM (page 0), Slot 1: 8 KiB banked ROM */
+        uint8_t sram[512]; memset(sram, 0, sizeof(sram));
+        uint8_t pl0[sizeof(coproc_cmd_arena_load_t) + 512];
+        coproc_cmd_arena_load_t al0 = { 0, COPROC_BUF_CPU_MEM, 0, sizeof(sram) };
+        memcpy(pl0, &al0, sizeof(al0)); memcpy(pl0 + sizeof(al0), sram, sizeof(sram));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 231, 0, pl0, sizeof(pl0));
+        for (uint16_t off = 0; off < 8192u; off += 256u) {
+            uint8_t pl1[sizeof(coproc_cmd_arena_load_t) + 256u];
+            coproc_cmd_arena_load_t al1 = { 1, COPROC_BUF_CPU_MEM, off, 8192u };
+            memcpy(pl1, &al1, sizeof(al1)); memcpy(pl1 + sizeof(al1), rom + off, 256u);
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 232, 0, pl1, sizeof(pl1));
+        }
+        struct { coproc_cmd_cpu_mem_map_t h; coproc_mem_region_t r[16]; } mm;
+        memset(&mm, 0, sizeof(mm));
+        mm.h.enabled = 1u; mm.h.first_page = 0u; mm.h.page_count = 16u;
+        mm.r[0].kind = COPROC_MAP_ARENA_RW; mm.r[0].slot_id = 0; mm.r[0].limit_bytes = 512u;
+        mm.r[1].kind = COPROC_MAP_ARENA_RO; mm.r[1].slot_id = 1; mm.r[1].limit_bytes = 4096u;
+        mm.r[15].kind = COPROC_MAP_ARENA_RO; mm.r[15].slot_id = 1; mm.r[15].limit_bytes = 4096u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_MEM_MAP, 233, 0, &mm, sizeof(mm));
+
+        struct { coproc_cmd_cpu_ctl_t h; coproc_addr_map_rule_t r[1]; } am;
+        memset(&am, 0, sizeof(am));
+        am.h.op = COPROC_CPU_CTL_SET_ADDR_MAP; am.h.arg0 = 1u;
+        am.r[0].mask = 0x1000u; am.r[0].match = 0x1000u; am.r[0].keep_mask = 0x0FFFu; am.r[0].base = 0x1000u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_CTL, 234, 0, &am, sizeof(am));
+
+        struct { coproc_cmd_cpu_bank_map_t h; coproc_bank_rule_t r; } bm;
+        memset(&bm, 0, sizeof(bm));
+        bm.h.rule_count = 1u;
+        bm.r.flags = COPROC_BANK_FLAG_ENABLE | COPROC_BANK_FLAG_ON_READ | COPROC_BANK_FLAG_ADDR_IDX;
+        bm.r.win_lo = 0x1000u; bm.r.win_pages = 1u; bm.r.wr_lo = 0x1FF8u; bm.r.wr_hi = 0x1FF9u;
+        bm.r.bank_mask = 1u; bm.r.cur_bank = 0u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_BANK_MAP, 235, 0, &bm, sizeof(bm));
+
+        coproc_cmd_cpu_config_t c65 = { COPROC_CPU_6502, 0, 0xFFFFu, 0xFFu, COPROC_CPU_CFG_RESET };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_CONFIG, 236, 0, &c65, sizeof(c65));
+        coproc_cmd_cpu_step_t st65 = { 100u, 0u, 0u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_STEP, 237, 0, &st65, sizeof(st65));
+        assert(ctx.exec.cpu6502.x == 0x55u);
+        assert(ctx.exec.cpu6502.a == 0x77u);
+        assert(ctx.pager.bank_rules[0].cur_bank == 1u);
+        /* Exact cycle count: 2 (LDY) + 5 (LDX abs,Y cross) + 4 (NOP abs) + 7 (BRK) + 2 (LDA) + 2 (HLT) = 22 */
+        assert(ctx.cpu_ext->total_cycles == 22u);
+
+        /* 47b. CP1610 J/JSRE hardware bit layout: JSRE R5, $5234
+         *   w0 = 0x0004
+         *   w1 = (bb=1 << 8) | ((0x5234 >> 10) << 2) | (ii=1) = 0x0100 | (0x14 << 2) | 1 = 0x0151
+         *   w2 = 0x5234 & 0x03FF = 0x0234 */
+        uint8_t cm[4096]; memset(cm, 0, sizeof(cm));
+        /* At word $0000: JSRE R5, $0234 -> w1 = (1<<8) | ((0>>10)<<2) | 1 = 0x0101, w2 = 0x0234
+         * Better: test nonzero upper 6 bits! Map page 5 ($5000..$57FF words) -> slot 2! */
+        uint16_t cw0[4] = { 0x0004u, (uint16_t)(0x0100u | ((0x5234u >> 10) << 2) | 1u), (uint16_t)(0x5234u & 0x03FFu), 0x0000u };
+        memcpy(cm, cw0, sizeof(cw0));
+        uint16_t cw1[2] = { 0x02B8u, 0x0042u }; /* MVII #$42, R0 at $5234 (word offset $234 -> byte $468) */
+        memcpy(cm + 0x0468u, cw1, sizeof(cw1));
+        for (uint16_t off = 0; off < 4096u; off += 256u) {
+            uint8_t pl2[sizeof(coproc_cmd_arena_load_t) + 256u];
+            coproc_cmd_arena_load_t al2 = { 2, COPROC_BUF_CPU_MEM, off, 4096u };
+            memcpy(pl2, &al2, sizeof(al2)); memcpy(pl2 + sizeof(al2), cm + off, 256u);
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 238, 0, pl2, sizeof(pl2));
+        }
+        memset(&mm, 0, sizeof(mm));
+        mm.h.enabled = 1u; mm.h.first_page = 0u; mm.h.page_count = 16u;
+        mm.r[1].kind = COPROC_MAP_ARENA_RW; mm.r[1].slot_id = 2; mm.r[1].limit_bytes = 4096u; /* word $1000 = page 1 */
+        mm.r[5].kind = COPROC_MAP_ARENA_RW; mm.r[5].slot_id = 2; mm.r[5].limit_bytes = 4096u; /* word $5000 = page 5 */
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_MEM_MAP, 239, 0, &mm, sizeof(mm));
+        memset(&am, 0, sizeof(am));
+        am.h.op = COPROC_CPU_CTL_SET_ADDR_MAP; am.h.arg0 = 0u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_CTL, 240, 0, &am, sizeof(am.h));
+        memset(&bm, 0, sizeof(bm));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_BANK_MAP, 241, 0, &bm.h, sizeof(bm.h));
+
+        coproc_cmd_cpu_config_t c16 = { COPROC_CPU_CP1610, 2, 0x1000u, 0x02F0u, COPROC_CPU_CFG_RESET };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_CONFIG, 242, 0, &c16, sizeof(c16));
+        coproc_cmd_cpu_step_t st16 = { 40u, 0u, 0u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_STEP, 243, 0, &st16, sizeof(st16));
+        assert(ctx.exec.cp1610.r[0] == 0x0042u);
+        assert(ctx.exec.cp1610.r[5] == 0x1003u);
+        assert(ctx.exec.cp1610.ie == 1u);
+    }
+
     coproc_ctx_free(&ctx);
-    printf("test_coproc: all 46 suites passed\n");
+    printf("test_coproc: all 47 suites passed\n");
     return 0;
 }

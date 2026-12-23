@@ -231,11 +231,11 @@ class CP1610Asm:
     def MVI_AT(self, r_ptr, r_dst): self.w(0x0280 | ((r_ptr & 7) << 3) | (r_dst & 7))
     def ADD_AT(self, r_ptr, r_dst): self.w(0x02C0 | ((r_ptr & 7) << 3) | (r_dst & 7))
 
-    # Jump / Call (3-word J / JSR)
+    # Jump / Call (3-word J / JSR: w1 = bb[9:8] | addr_hi[7:2] | ii[1:0])
     def _jump(self, bb, rr, target):
         self.w(0x0004)
         idx = len(self.words)
-        self.w((bb << 8) | (rr << 6))
+        self.w((bb << 8) | (rr & 3))
         self.w(0)
         self.fixups.append(('jump', idx, target))
 
@@ -271,7 +271,7 @@ class CP1610Asm:
             if kind == 'word':
                 self.words[idx] = taddr & 0xFFFF
             elif kind == 'jump':
-                self.words[idx] = (self.words[idx] & 0x03C0) | ((taddr >> 10) & 0x003F)
+                self.words[idx] = (self.words[idx] & 0x0303) | (((taddr >> 10) & 0x003F) << 2)
                 self.words[idx + 1] = taddr & 0x03FF
             elif kind == 'br':
                 pc_after = self.org + idx + 2

@@ -38,7 +38,7 @@ typedef unsigned int uint32_t;
 #define APU_SRC_PULSE     1
 #define APU_SRC_LFSR      3
 #define APU_GATE_ON       0x01
-#define APU_P_LFSR_TAP_LO 4
+#define APU_P_LFSR_TAP_LO 7
 #define APU_P_LFSR_WIDTH  6
 
 /* IO_HOOK_VM mailbox kinds */
