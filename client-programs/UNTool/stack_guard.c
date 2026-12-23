@@ -138,6 +138,10 @@ void __attribute__((noinline)) StackGuardStart(void){
         r.kind=STACK_RECORD_OVERRUN;
         report(&r);
     }
+    /* Let controller ports settle across 2 frames so a SNES mouse on P1/P2 is
+     * detected and locked out before InputPadFrame() arms (b_state is 0). */
+    WaitVsync(2);
+    (void)InputHeld();
     VideoSyncSetPreCallback(check);
 }
 

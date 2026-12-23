@@ -6,11 +6,13 @@
 void InstallerRun(void);
 void InstallerUpdateAppRun(void);
 void InstallerStockRun(void);
+void InstallerValidateRun(void);
 int main(void){
     EspUartInit();EspHwInit();u8 action=EspToolResume();DiagInit(0);
     VideoSyncSetRendering(20,192);
     if(action==ESP_TOOL_INSTALL)InstallerRun();
     else if(action==ESP_TOOL_APP_UPDATE)InstallerUpdateAppRun();
     else if(action==ESP_TOOL_STOCK)InstallerStockRun();
+    else if(action==ESP_TOOL_VALIDATE)InstallerValidateRun();
     for(;;)EspToolLaunch(ESP_TOOL_RETURN);
 }

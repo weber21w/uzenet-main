@@ -189,9 +189,21 @@ lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_MUX' not i
 config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_MUX=y' if args.unmux else '# CONFIG_UN_MUX is not set')+'\n')
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_BOOT6_HOST' not in line]
 config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_BOOT6_HOST=y' if args.boot6 else '# CONFIG_UN_BOOT6_HOST is not set')+'\n')
+if args.coproc:
+    lines=[line for line in config.read_text().splitlines() if not any(
+        line.startswith(k) or line.startswith('# '+k) for k in (
+            'CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_', 'CONFIG_LOG_DEFAULT_LEVEL', 'CONFIG_LOG_COLORS'))]
+    config.write_text('\n'.join(lines)+(
+        '\nCONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_SILENT=y\n'
+        '# CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_ENABLE is not set\n'
+        '# CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_DISABLE is not set\n'
+        'CONFIG_LOG_DEFAULT_LEVEL_NONE=y\n'
+        '# CONFIG_LOG_DEFAULT_LEVEL_ERROR is not set\n'
+        'CONFIG_LOG_DEFAULT_LEVEL=0\n'
+        '# CONFIG_LOG_COLORS is not set\n'))
 if args.no_ipv6:
-    lines=[line for line in config.read_text().splitlines() if not (line.startswith('CONFIG_LWIP_IPV6') or line.startswith('# CONFIG_LWIP_IPV6'))]
-    config.write_text('\n'.join(lines)+'\n# CONFIG_LWIP_IPV6 is not set\n')
+    lines=[line for line in config.read_text().splitlines() if not (line.startswith('CONFIG_LWIP_IPV6') or line.startswith('# CONFIG_LWIP_IPV6') or line.startswith('CONFIG_ENABLE_MDNS') or line.startswith('# CONFIG_ENABLE_MDNS'))]
+    config.write_text('\n'.join(lines)+'\n# CONFIG_ENABLE_MDNS is not set\n# CONFIG_LWIP_IPV6 is not set\n')
 elif '# CONFIG_LWIP_IPV6 is not set' in config.read_text():
     lines=[line for line in config.read_text().splitlines() if not (line.startswith('CONFIG_LWIP_IPV6') or line.startswith('# CONFIG_LWIP_IPV6'))]
     config.write_text('\n'.join(lines)+'\nCONFIG_LWIP_IPV6=y\n')
@@ -270,13 +282,13 @@ env.update(IDF_PATH=str(tree/'esp-idf'),ESP_AT_PROJECT_PATH=str(tree),
     PYTHONPATH=str(args.python_deps.resolve())+os.pathsep+env.get('PYTHONPATH',''),
     PATH=str(args.compiler_bin)+os.pathsep+env['PATH'])
 subprocess.check_call([sys.executable,str(tree/'esp-idf/tools/check_python_dependencies.py')],env=env)
-# Relative assertion paths leave room for the full command set on 1 MiB modules.
+# Relative assertion paths keep firmware reproducible and save flash on 1/2 MiB.
 subprocess.check_call(['cmake','-S',str(tree),'-B',str(tree/'build'),'-G','Ninja',
     '-DCMAKE_MAKE_PROGRAM='+ninja,
     '-DPYTHON='+sys.executable,'-DIDF_TARGET=esp8266',
     '-DCMAKE_DISABLE_FIND_PACKAGE_Git=TRUE','-DGIT_FOUND=FALSE',
-    *(['-DCMAKE_'+lang+'_FLAGS=-mlongcalls -Wno-frame-address -fmacro-prefix-map='+str(tree)+'/='
-       for lang in ('C','CXX')] if args.single_slot_1m else [])],env=env,cwd=tree)
+    *['-DCMAKE_'+lang+'_FLAGS=-mlongcalls -Wno-frame-address -fmacro-prefix-map='+str(tree)+'/='
+      for lang in ('C','CXX')]],env=env,cwd=tree)
 # This SDK's external bootloader project does not inherit PYTHON or the Git
 # discovery options. Seed its cache through CMake, without editing SDK sources.
 subprocess.check_call(['cmake','-S',str(sdk/'components/bootloader/subproject'),

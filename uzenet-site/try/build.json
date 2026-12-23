@@ -162,11 +162,14 @@
     "source-coproc-20261222f.tar.gz": "dea462f19f164f557d677fc6342ac404c169e1f0dd617ae2ad0e7f9938d921ab",
     "cuzebox-coproc-20261222g.js": "5d5129197128448bf0bd3f3eaf459e428dd8139ba507869ff7b532fbff9faf8a",
     "cuzebox-coproc-20261222g.wasm": "cbdd2a162ad0c8f51b16a904abe9d16f52897b2af971f8bc7232a6c6074f1bb9",
-    "source-coproc-20261222g.tar.gz": "bdc07393488faa02e707209b9b048338bae8f0e35144689fad9be19ca6085e93"
+    "source-coproc-20261222g.tar.gz": "bdc07393488faa02e707209b9b048338bae8f0e35144689fad9be19ca6085e93",
+    "cuzebox-coproc-20261222h.js": "1933d45d9005eaf2784735c803233a60ef657f53f137a078bc2ee5d8075c4d33",
+    "cuzebox-coproc-20261222h.wasm": "6dddbbbf4aaa8a809aa332d67f60f3abe7eb0561ce976e548f7de3dc13afa464",
+    "source-coproc-20261222h.tar.gz": "4b58d2f875982c856fbf0b73d7baef451f751d9c9731bee4fafec19f1f28f87a"
   },
-  "active_browser": "cuzebox-coproc-20261222e.js",
+  "active_browser": "cuzebox-coproc-20261222h.js",
   "active_frontend": "uzenet-status-20261216.js",
-  "release": "coproc-20261222e",
+  "release": "coproc-20261222h",
   "base_build_provenance": {
     "base_source_sha256": "8f7dba48bfe6608620c04ae735d4bc84621498902286ac772572b4ff44d89dd7",
     "base_wasm_reproduced_exactly": true,
@@ -237,7 +240,7 @@
     "uzenet-audio47-20261207.js",
     "uzenet.js"
   ],
-  "source_archive": "source-coproc-20261222g.tar.gz",
+  "source_archive": "source-coproc-20261222h.tar.gz",
   "deployment": {
     "name": "boneshakers-rejoin-20261215",
     "created_utc": "2026-12-15T03:28:50.834855+00:00",

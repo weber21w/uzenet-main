@@ -62,6 +62,35 @@ int main(void){
      * start sampler ignores every entry pulse. */
     for(uint32_t low=150;low<=400;low+=5)assert(entry(200,low)==0);
     for(uint32_t low=20;low<=100;low+=5){assert(entry(200,low)==1);assert(pulse(200,low)==0);}
+    /* Third PA7 pulse band (500..900 ms): pure-binary no-TLS entry.
+     * Strictly disjoint from 20..100 ms (entry) and 150..400 ms (saved link). */
+    {
+        UnLinkPulse cp={0,0};
+        int hits=0;
+        for(uint32_t t=0;t<200;t+=5){hits+=uncp_sample(&cp,1,now);now+=5;}
+        for(uint32_t t=0;t<600;t+=5){hits+=uncp_sample(&cp,0,now);now+=5;}
+        for(uint32_t t=0;t<50;t+=5){hits+=uncp_sample(&cp,1,now);now+=5;}
+        assert(hits==1);
+        /* Boundary & disjointness checks */
+        for(uint32_t low=20;low<=950;low+=5){
+            UnLinkPulse p2={0,0};
+            int h=0;
+            for(uint32_t t=0;t<200;t+=5){h+=uncp_sample(&p2,1,now);now+=5;}
+            for(uint32_t t=0;t<low;t+=5){h+=uncp_sample(&p2,0,now);now+=5;}
+            for(uint32_t t=0;t<50;t+=5){h+=uncp_sample(&p2,1,now);now+=5;}
+            int want=(low>=500 && low<=900);
+            assert(h==want);
+            if(want){assert(entry(200,low)==0);assert(pulse(200,low)==0);}
+        }
+        /* Wrap-around mid-pulse */
+        now=0xfffffe00u;
+        UnLinkPulse p3={0,0};
+        int h3=0;
+        for(uint32_t t=0;t<200;t+=5){h3+=uncp_sample(&p3,1,now);now+=5;}
+        for(uint32_t t=0;t<600;t+=5){h3+=uncp_sample(&p3,0,now);now+=5;}
+        for(uint32_t t=0;t<50;t+=5){h3+=uncp_sample(&p3,1,now);now+=5;}
+        assert(h3==1);
+    }
     /* Boot: hold only an enabled link, and only with deferral on. */
     {
         uint8_t on[144]={1},off[144]={0};

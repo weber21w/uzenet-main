@@ -1,3 +1,6 @@
+#if defined(__XTENSA__) && !defined(__clang__)
+#pragma GCC optimize ("Os,no-inline-small-functions,no-inline-functions-called-once")
+#endif
 #include "uzenet_coproc.h"
 #include <stdlib.h>
 #include <string.h>
@@ -284,6 +287,7 @@ uint32_t coproc_ctx_capabilities(const coproc_ctx_t *ctx) {
 uint8_t coproc_ctx_ext_capabilities(const coproc_ctx_t *ctx) {
     uint8_t ext = COPROC_EXT_CAPS_CORE;
     if (ctx->plat.fw_info_fn) ext |= COPROC_EXT_CAP_FW_OTA;
+    if (ctx->plat.umx_io_fn)  ext |= COPROC_EXT_CAP_UMX_V2;
     return ext;
 }
 
@@ -691,6 +695,12 @@ static int rle_decode_packbits(const uint8_t *src, uint32_t src_len,
 }
 
 /* Standard LZ4 block decompression (returns output bytes, or -1 on error) */
+static int lz4_decompress_block(const uint8_t *src, uint32_t src_len,
+                                uint8_t *dst, uint32_t dst_cap);
+int coproc_lz4_decompress_block(const uint8_t *src, uint32_t src_len,
+                                uint8_t *dst, uint32_t dst_cap) {
+    return lz4_decompress_block(src, src_len, dst, dst_cap);
+}
 static int lz4_decompress_block(const uint8_t *src, uint32_t src_len,
                                 uint8_t *dst, uint32_t dst_cap) {
     uint32_t ip = 0, op = 0;
@@ -5138,16 +5148,22 @@ btc_done:
             if (dlen > COPROC_UMX_MAX_DATA) {
                 send_err_hdr(send_fn, u, hdr, COPROC_ERR_BAD_LENGTH, dlen); return;
             }
-            uint8_t *buf = ensure_scratch(ctx, (uint32_t)sizeof(coproc_rsp_umx_io_t) + COPROC_UMX_MAX_DATA);
+            uint16_t max_out = COPROC_UMX_MAX_DATA;
+            if (cmd.op == COPROC_UMX_OP_DRAIN) {
+                uint16_t req = cmd.arg0 ? (uint16_t)((uint16_t)cmd.arg0 * 16u) : 512u;
+                if (req > COPROC_UMX_DRAIN_MAX) req = COPROC_UMX_DRAIN_MAX;
+                max_out = req;
+            }
+            uint8_t *buf = ensure_scratch(ctx, (uint32_t)sizeof(coproc_rsp_umx_io_t) + max_out);
             if (!buf) {
                 send_err_hdr(send_fn, u, hdr, COPROC_ERR_ARENA_OOM, 0); return;
             }
             coproc_rsp_umx_io_t rsp; memset(&rsp, 0, sizeof(rsp));
             uint16_t out_len = 0;
             int rc = ctx->plat.umx_io_fn(u, &cmd, payload + sizeof(cmd), dlen,
-                                         &rsp, buf + sizeof(rsp), COPROC_UMX_MAX_DATA, &out_len);
+                                         &rsp, buf + sizeof(rsp), max_out, &out_len);
             if (rc != 0) rsp.status = 0xFFu;
-            if (out_len > COPROC_UMX_MAX_DATA) out_len = COPROC_UMX_MAX_DATA;
+            if (out_len > max_out) out_len = max_out;
             memcpy(buf, &rsp, sizeof(rsp));
             send_fn(u, COPROC_RSP_UMX_IO, seq, buf, (uint16_t)(sizeof(rsp) + out_len));
             break;

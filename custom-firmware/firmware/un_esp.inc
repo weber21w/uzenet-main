@@ -7,6 +7,7 @@
 #include "freertos/timers.h"
 #include "un_session.h"
 #include "un_rx_filter.h"
+#include "un_saved_link.h"
 #include "tcpip_adapter.h"
 #ifdef CONFIG_IDF_TARGET_ESP32C3
 #define UN_ENTRY_GPIO GPIO_NUM_9
@@ -21,6 +22,11 @@ static UnTrigger un_trigger;
 static TimerHandle_t un_gpio_timer;
 #define UN_PIN_RETRY_MS 1500u
 static volatile bool un_pin_requested;
+#ifdef CONFIG_UN_COPROC
+static UnLinkPulse un_coproc_pulse;
+static volatile bool un_pin_no_link;
+static bool un_session_no_link;
+#endif
 static uint32_t un_pin_requested_at;
 static uint8_t un_pin_retry_armed,un_pin_link_ready,un_enter_fail_mask;
 static SemaphoreHandle_t un_rx_lock,un_tx_lock,un_writer_lock;
@@ -615,8 +621,17 @@ static void un_gpio_sample(TimerHandle_t timer) {
      * continues even while the UART worker waits for a stock TX to drain. */
     if(un_ready && !un_session.active && un_trigger_sample(&un_trigger,gpio_get_level(UN_ENTRY_GPIO)!=0,
             (uint32_t)xTaskGetTickCount()*portTICK_PERIOD_MS)) {
+#ifdef CONFIG_UN_COPROC
+        un_pin_no_link=false;
+#endif
         un_pin_requested=true;xTaskNotifyGive(un_task_handle);
     }
+#ifdef CONFIG_UN_COPROC
+    if(un_ready && !un_session.active && uncp_sample(&un_coproc_pulse,gpio_get_level(UN_ENTRY_GPIO)!=0,
+            (uint32_t)xTaskGetTickCount()*portTICK_PERIOD_MS)) {
+        un_pin_no_link=true;un_pin_requested=true;xTaskNotifyGive(un_task_handle);
+    }
+#endif
 #ifdef CONFIG_UN_DEFERRED_LINK
     if(un_ready && !un_session.active)
         un_link_sample(gpio_get_level(UN_ENTRY_GPIO)!=0,(uint32_t)xTaskGetTickCount()*portTICK_PERIOD_MS);
@@ -661,6 +676,10 @@ static void un_exit_locked(void) {
     un_exiting=un_ack_low=false;un_tx_pos=un_tx_used=un_rx_pending_n=0;
     un_pin_requested=false;un_pin_retry_armed=un_pin_link_ready=un_enter_fail_mask=0u;
     un_pin_requested_at=0u;memset(&un_trigger,0,sizeof(un_trigger));
+#ifdef CONFIG_UN_COPROC
+    un_pin_no_link=false;un_session_no_link=false;
+    memset(&un_coproc_pulse,0,sizeof(un_coproc_pulse));
+#endif
 #ifdef CONFIG_UN_DEFERRED_LINK
     memset(&un_link_pulse,0,sizeof(un_link_pulse)); /* the session used the pin as flow control */
 #endif
@@ -672,6 +691,10 @@ static void un_service(void) {
             UN_RT_STAGE(UN_RT_WORKER,1);
             if(un_pin_requested){
 #ifdef CONFIG_UN_DEFERRED_LINK
+                /* 500..900 ms no-TLS coproc/UMX pulse skips starting the deferred TLS link. */
+#ifdef CONFIG_UN_COPROC
+                if(un_pin_no_link)un_pin_link_ready=1u;
+#endif
                 /* A held saved link starts before the session enters over it. */
                 if(!un_pin_link_ready && un_link_entry_ready())un_pin_link_ready=1u;
                 if(un_pin_link_ready){
@@ -679,6 +702,10 @@ static void un_service(void) {
                 {
 #endif
                     if(un_enter()){
+#ifdef CONFIG_UN_COPROC
+                        un_session_no_link=un_pin_no_link;
+                        un_pin_no_link=false;
+#endif
                         un_pin_requested=false;
                         un_pin_retry_armed=un_pin_link_ready=un_enter_fail_mask=0u;
                         un_pin_requested_at=0u;
@@ -688,6 +715,9 @@ static void un_service(void) {
                             un_pin_retry_armed=1u;un_pin_requested_at=retry_now;
                         }else if((uint32_t)(retry_now-un_pin_requested_at)>=UN_PIN_RETRY_MS){
                             un_diag_fault(0x06000300u|(uint32_t)un_enter_fail_mask);
+#ifdef CONFIG_UN_COPROC
+                            un_pin_no_link=false;
+#endif
                             un_pin_requested=false;
                             un_pin_retry_armed=un_pin_link_ready=un_enter_fail_mask=0u;
                             un_pin_requested_at=0u;

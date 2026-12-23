@@ -6,6 +6,7 @@
 #include "un_mux_core.h"
 #include "lwip/sockets.h"
 #include "lwip/inet.h"
+#include <errno.h>
 #include <fcntl.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -15,6 +16,17 @@ static umx_ctx_t         *umx_ctx;
 static int                umx_fd = -1;
 static struct sockaddr_in umx_peer;
 static uint16_t           umx_peer_port;
+static int                umx_last_tx_err;
+
+/* Optional lazy Stream-1 RX byte ring (opt-in via COPROC_UMX_OP_S1_CFG). */
+#define UN_MUX_S1_RING_CAP      8192u
+#define UN_MUX_S1_RING_FALLBACK 4096u
+static uint8_t  *umx_s1_ring;
+static uint16_t  umx_s1_cap;
+static uint16_t  umx_s1_head;
+static uint16_t  umx_s1_tail;
+static uint16_t  umx_s1_count;
+static uint8_t   umx_s1_flags;
 
 /* Lazy 4-slot event queue used only when standalone AT+COPROC fences AT writes. */
 #define UN_MUX_EVQ_CAP 4u
@@ -114,8 +126,43 @@ static uint32_t umx_now_ms(void) {
 static void umx_fw_send(void *user, const uint8_t *wire, uint16_t len) {
     (void)user;
     if (umx_fd < 0) return;
-    (void)sendto(umx_fd, wire, len, MSG_DONTWAIT,
-                 (struct sockaddr *)&umx_peer, sizeof(umx_peer));
+    int rc = sendto(umx_fd, wire, len, 0,
+                    (struct sockaddr *)&umx_peer, sizeof(umx_peer));
+    if (rc < 0) umx_last_tx_err = errno;
+}
+
+static void un_mux_s1_free(void) {
+    if (umx_s1_ring) { free(umx_s1_ring); umx_s1_ring = NULL; }
+    umx_s1_cap = umx_s1_head = umx_s1_tail = umx_s1_count = 0u;
+    umx_s1_flags = 0u;
+}
+
+static void un_mux_s1_push_raw(const uint8_t *data, uint16_t len) {
+    if (!umx_s1_ring || !data || len == 0u) return;
+    uint16_t space = (uint16_t)(umx_s1_cap - umx_s1_count);
+    if (len > space) len = space;
+    if (len == 0u) return;
+    uint16_t first = (uint16_t)(umx_s1_cap - umx_s1_head);
+    if (first > len) first = len;
+    memcpy(umx_s1_ring + umx_s1_head, data, first);
+    if (len > first) memcpy(umx_s1_ring, data + first, (uint16_t)(len - first));
+    umx_s1_head = (uint16_t)((uint32_t)(umx_s1_head + len) % umx_s1_cap);
+    umx_s1_count = (uint16_t)(umx_s1_count + len);
+}
+
+static void un_mux_s1_push(const uint8_t *data, uint16_t len) {
+#ifdef CONFIG_UN_COPROC
+    if ((umx_s1_flags & COPROC_UMX_S1_LZ4) && len >= 2u) {
+        uint16_t raw_len = (uint16_t)data[0] | ((uint16_t)data[1] << 8);
+        if (raw_len > 0u && raw_len <= 1024u && raw_len <= (uint16_t)(umx_s1_cap - umx_s1_count)) {
+            uint8_t tmp[1024];
+            int n = coproc_lz4_decompress_block(data + 2u, (uint32_t)(len - 2u), tmp, raw_len);
+            if (n > 0) un_mux_s1_push_raw(tmp, (uint16_t)n);
+        }
+        return;
+    }
+#endif
+    un_mux_s1_push_raw(data, len);
 }
 
 static void umx_fw_event(void *user, const umx_pkt_t *pkt) {
@@ -125,6 +172,13 @@ static void umx_fw_event(void *user, const umx_pkt_t *pkt) {
         pkt->type != UMX_OPEN_OK && pkt->type != UMX_CLOSE && pkt->type != UMX_RST)
         return;
     if (un_mux_coproc_fenced()) {
+#ifdef CONFIG_UN_COPROC
+        if (pkt->type == UMX_DATA && pkt->stream_id == 1u &&
+            (umx_s1_flags & COPROC_UMX_S1_RING) && umx_s1_ring) {
+            un_mux_s1_push(pkt->payload, pkt->payload_len);
+            return;
+        }
+#endif
         un_mux_evq_push(pkt);
         return;
     }
@@ -133,6 +187,7 @@ static void umx_fw_event(void *user, const umx_pkt_t *pkt) {
 
 static void un_mux_stop(void) {
     if (umx_fd >= 0) { close(umx_fd); umx_fd = -1; }
+    un_mux_s1_free();
     if (umx_evq) { free(umx_evq); umx_evq = NULL; }
     if (umx_ctx) {
         memset(umx_ctx->key, 0, sizeof(umx_ctx->key));
@@ -140,6 +195,7 @@ static void un_mux_stop(void) {
         umx_ctx = NULL;
     }
     umx_peer_port = 0;
+    umx_last_tx_err = 0;
 }
 
 static int un_mux_start_raw(uint32_t sid, const uint8_t key[32],
@@ -147,12 +203,24 @@ static int un_mux_start_raw(uint32_t sid, const uint8_t key[32],
     un_mux_stop();
     umx_ctx = (umx_ctx_t *)calloc(1, sizeof(*umx_ctx));
     if (!umx_ctx) return -1;
+    if (un_mux_coproc_fenced()) {
+        /* Pre-allocate evq up front so OOM fails OP_START loudly instead of silently dropping RX */
+        umx_evq = (un_mux_evq_t *)calloc(1, sizeof(*umx_evq));
+        if (!umx_evq) { un_mux_stop(); return -1; }
+    }
     umx_fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (umx_fd < 0) { un_mux_stop(); return -1; }
     int fl = fcntl(umx_fd, F_GETFL, 0);
     if (fl >= 0) (void)fcntl(umx_fd, F_SETFL, fl | O_NONBLOCK);
+    struct sockaddr_in local;
+    memset(&local, 0, sizeof(local));
+    local.sin_family = AF_INET;
+    local.sin_addr.s_addr = htonl(INADDR_ANY);
+    local.sin_port = 0;
+    (void)bind(umx_fd, (struct sockaddr *)&local, sizeof(local));
     umx_peer = *sa;
     umx_peer_port = port;
+    umx_last_tx_err = 0;
     umx_init(umx_ctx, sid, key, 0u, umx_fw_send, umx_fw_event, NULL);
     return umx_send_hello(umx_ctx, umx_now_ms());
 }
@@ -225,16 +293,59 @@ static int un_mux_bridge_io(const coproc_cmd_umx_io_t *cmd,
                 *out_len = n;
                 umx_evq->head = (uint8_t)((umx_evq->head + 1u) % UN_MUX_EVQ_CAP);
                 umx_evq->count--;
-                if (umx_evq->count == 0) { free(umx_evq); umx_evq = NULL; }
             }
             break;
+        case COPROC_UMX_OP_DRAIN: {
+            un_mux_tick();
+            uint16_t n = umx_s1_count;
+            if (n > out_cap) n = out_cap;
+            if (n > 0u && umx_s1_ring && out_data) {
+                uint16_t first = (uint16_t)(umx_s1_cap - umx_s1_tail);
+                if (first > n) first = n;
+                memcpy(out_data, umx_s1_ring + umx_s1_tail, first);
+                if (n > first) memcpy(out_data + first, umx_s1_ring, (uint16_t)(n - first));
+                umx_s1_tail = (uint16_t)((uint32_t)(umx_s1_tail + n) % umx_s1_cap);
+                umx_s1_count = (uint16_t)(umx_s1_count - n);
+                out->ev_type = UMX_DATA;
+                out->stream_id = cmd->stream_id;
+                *out_len = n;
+            }
+            out->connected = umx_ctx->connected ? 1u : 0u;
+            uint16_t rem_q = (uint16_t)(umx_s1_count >> 6);
+            if (umx_s1_count > 0u && rem_q == 0u) rem_q = 1u;
+            out->pending = rem_q > 255u ? 255u : (uint8_t)rem_q;
+            return 0;
+        }
+        case COPROC_UMX_OP_S1_CFG: {
+            uint8_t fl = cmd->arg0;
+            if (fl & COPROC_UMX_S1_RING) {
+                if (!umx_s1_ring) {
+                    uint16_t cap = UN_MUX_S1_RING_CAP;
+                    umx_s1_ring = (uint8_t *)malloc(cap);
+                    if (!umx_s1_ring) {
+                        cap = UN_MUX_S1_RING_FALLBACK;
+                        umx_s1_ring = (uint8_t *)malloc(cap);
+                    }
+                    if (!umx_s1_ring) return -1;
+                    umx_s1_cap = cap;
+                    umx_s1_head = umx_s1_tail = umx_s1_count = 0u;
+                }
+                umx_s1_flags = fl;
+                out->ext = (uint8_t)(umx_s1_cap >> 8);
+            } else {
+                un_mux_s1_free();
+            }
+            break;
+        }
         case COPROC_UMX_OP_OPEN:
             rc = umx_open_stream(umx_ctx, cmd->stream_id, cmd->arg0, data, data_len, now);
             break;
         case COPROC_UMX_OP_CLOSE:
+            if (cmd->stream_id == 1u) un_mux_s1_free();
             rc = umx_close_stream(umx_ctx, cmd->stream_id, now);
             break;
         case COPROC_UMX_OP_RESET:
+            if (cmd->stream_id == 1u) umx_s1_head = umx_s1_tail = umx_s1_count = 0u;
             rc = umx_reset_stream(umx_ctx, cmd->stream_id, cmd->arg0);
             break;
         case COPROC_UMX_OP_SEND:

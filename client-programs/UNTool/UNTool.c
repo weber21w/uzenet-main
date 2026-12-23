@@ -48,7 +48,7 @@
 #include <stdio.h>
 #include <string.h>
 
-static u8 menu_sel;
+static u8 menu_cat,cat_sel,menu_sel;
 /* Radio return record (RadioReturnReason): offered on the start screen;
  * radio_step opens the step the Radio found missing, on a fresh start only. */
 static u8 radio_return,radio_step;
@@ -102,12 +102,14 @@ static void progress_log(const char* msg,u16 cur,u16 total){
 	}
 }
 
+#if defined(ESP_ENROLL_STANDALONE) || defined(ESP_WIFI_STANDALONE)
 static void enrollment_status(PGM_P text){
     char message[40];
     UiCopy_P(message,sizeof(message),text);
     UiProgressUpdate(message);
     UiProgressStats(0,0);
 }
+#endif
 #ifdef ESP_ENROLL_STANDALONE
 static void crumb(u8 slot,u8 value){SpiRamWriteU8(1,PAIR_CRUMB_BASE+slot,value);}
 static void saved_link_status(PGM_P ignored){
@@ -120,126 +122,158 @@ static void pki_progress(const char* text,u16 current,u16 total){
 
 #endif
 
+#ifdef UNTOOL_NETWORK_OTA_TEST
+#define CAT_FW_COUNT 9
+#else
+#define CAT_FW_COUNT 8
+#endif
+#define CAT_CON_COUNT (6+UNTOOL_LAN_TERMINAL)
+#define CAT_COUNT 6
+static const u8 cat_bounds[CAT_COUNT] PROGMEM={
+    1,
+    1+6,
+    1+6+CAT_FW_COUNT,
+    1+6+CAT_FW_COUNT+5,
+    1+6+CAT_FW_COUNT+5+CAT_CON_COUNT,
+    TOOL_COUNT
+};
+static const char cat_labels[] PROGMEM=
+        "WiFi\0"
+        "Firmware\0"
+        "Account / SSL\0"
+        "Console / HW\0"
+        "Status / Diag\0";
+static const char cat_descriptions[] PROGMEM=
+        "Scan, SSID/pass, apply, ping.\0"
+        "Update, install, backup, BL.\0"
+        "Register, server, cert, repair.\0"
+        "UART, baud, boot, RAM, TV.\0"
+        "Summary, config, ROM, trace.\0";
 static const char menu_labels[] PROGMEM=
         "MAIN SCREEN\0"
-        "Account / register\0"
-        "Preferred server\0"
         "WiFi setup\0"
         "Edit SSID\0"
         "Edit password\0"
         "Edit/Clear BSSID\0"
-        "Probe AT Baud\0"
         "Apply settings\0"
-        "ROM Info\0"
-        "Validate firmware\0"
-        "Install Uzenet FW\0"
-        "Raw UART console\0"
-        "Boot Flash Mode\0"
-        "Boot Normal\0"
-        "Config Status\0"
-        "Use invite code\0"
         "Ping Target\0"
-        "Update " UNTOOL_TITLE "\0"
         "Update UzeNet FW\0"
+        "Install Uzenet FW\0"
+        "Validate firmware\0"
+        "Update " UNTOOL_TITLE "\0"
         "Upgrade Bootloader\0"
-        "Startup diagnostics\0"
-        "Request Remote Help\0"
-        "Repair saved SSL\0"
-        "Display calibration\0"
-        "Device summary\0"
-        "Test SPI RAM\0"
-        "Import SSL.CRT from SD\0"
         "Save ESP flash to SD\0"
         "Restore ESP flash/SD\0"
         "Restore Espressif FW\0"
-#if UNTOOL_LAN_TERMINAL
-        "LAN UART terminal\0"
-#endif
 #ifdef UNTOOL_NETWORK_OTA_TEST
         "Network ESP OTA test\0"
 #endif
-        ;
+        "Account / register\0"
+        "Use invite code\0"
+        "Preferred server\0"
+        "Repair saved SSL\0"
+        "Import SSL.CRT from SD\0"
+        "Raw UART console\0"
+        "Probe AT Baud\0"
+        "Boot Flash Mode\0"
+        "Boot Normal\0"
+        "Test SPI RAM\0"
+        "Display calibration\0"
+#if UNTOOL_LAN_TERMINAL
+        "LAN UART terminal\0"
+#endif
+        "Device summary\0"
+        "Config Status\0"
+        "ROM Info\0"
+        "Startup diagnostics\0"
+        "Request Remote Help\0";
 static const char menu_descriptions[] PROGMEM=
         "Firmware / saved SSL status.\0"
-        "Register; install cert.\0"
-        "Set server host.\0"
         "Scan / save WiFi.\0"
         "Edit WiFi name.\0"
         "Edit WiFi password.\0"
         "Set / clear access point.\0"
-        "Find AT baud rate.\0"
         "Apply WiFi/ESP edits.\0"
-        "Read chip / flash IDs.\0"
-        "Check bundled firmware.\0"
-        "Reflash; erases WiFi/certs.\0"
-        "Send AT / read UART.\0"
-        "Start ESP ROM loader.\0"
-        "Reboot saved setup.\0"
-        "Review pending settings.\0"
-        "Register by invitation.\0"
         "Ping (default 1.1.1.1).\0"
-        "Update tool on SD.\0"
         "Bundled FW; keeps WiFi/cert.\0"
+        "Reflash; erases WiFi/certs.\0"
+        "Check bundled firmware.\0"
+        "Update tool on SD.\0"
         "Open bundled BootJacker.\0"
-        "View trace / save SD report.\0"
-        "Share safe diagnostics live.\0"
-        "Keep cert; repair saved link.\0"
-        "Adjust and save TV inset.\0"
-        "Review safe startup snapshot.\0"
-        "Detect size; test saved samples.\0"
-        "Install device cert/key from SD.\0"
         "Backup; has WiFi/key.\0"
         "Write back ESPBKnnn.BIN.\0"
         "Stock AT 1.7.5; erases ESP.\0"
-#if UNTOOL_LAN_TERMINAL
-        "Browser through real UART.\0"
-#endif
 #ifdef UNTOOL_NETWORK_OTA_TEST
         "Same-image OTA over network.\0"
 #endif
-        ;
+        "Register; install cert.\0"
+        "Register by invitation.\0"
+        "Set server host.\0"
+        "Keep cert; repair saved link.\0"
+        "Install device cert/key from SD.\0"
+        "Send AT / read UART.\0"
+        "Find AT baud rate.\0"
+        "Start ESP ROM loader.\0"
+        "Reboot saved setup.\0"
+        "Detect size; test saved samples.\0"
+        "Adjust and save TV inset.\0"
+#if UNTOOL_LAN_TERMINAL
+        "Browser through real UART.\0"
+#endif
+        "Review safe startup snapshot.\0"
+        "Review pending settings.\0"
+        "Read chip / flash IDs.\0"
+        "View trace / save SD report.\0"
+        "Share safe diagnostics live.\0";
 
 #define MENU_FIRST_ROW 4
-#define MENU_ROWS 18
-static u8 menu_top(void){ return menu_sel>=MENU_ROWS?menu_sel-(MENU_ROWS-1):0; }
-/* One row, rewritten in place: never blanked, so moving does not flicker. */
-static void draw_menu_row(u8 item,u8 top){
-    u8 y=(u8)(MENU_FIRST_ROW+item-top);
-    UiClearRow(y);
-    UiPrint_P(UI_SELECTION_TEXT,y,FlashText(menu_labels,item,255));
-    if(item==menu_sel) UiPrint_P(34,y,FlashText(menu_descriptions,item,255));
-    UiSelection(y,item==menu_sel);
+static u8 menu_count(void){
+    if(!menu_cat) return CAT_COUNT;
+    return (u8)(pgm_read_byte(cat_bounds+menu_cat)-pgm_read_byte(cat_bounds+menu_cat-1));
 }
-/* All visible rows (scrolled or first draw), else only the two that changed. */
-static void __attribute__((noinline)) draw_menu_rows(u8 top,u8 all){
-    static u8 shown_top,shown_sel;
+/* One row, rewritten in place: never blanked, so moving does not flicker. */
+static void draw_menu_row(u8 idx,u8 sel){
+    u8 y=(u8)(MENU_FIRST_ROW+idx);
+    UiClearRow(y);
+    u8 top_cat=!menu_cat && idx;
+    PGM_P lbls=top_cat?cat_labels:menu_labels;
+    PGM_P dscs=top_cat?cat_descriptions:menu_descriptions;
+    u8 item=top_cat?(u8)(idx-1u):menu_cat?(u8)(pgm_read_byte(cat_bounds+menu_cat-1)+idx):0;
+    UiPrint_P(UI_SELECTION_TEXT,y,FlashText(lbls,item,255));
+    if(idx==sel) UiPrint_P(34,y,FlashText(dscs,item,255));
+    UiSelection(y,idx==sel);
+}
+/* All visible rows on first draw, else only the two that changed. */
+static void __attribute__((noinline)) draw_menu_rows(u8 all){
+    static u8 shown_sel;
     char b[16];
-    if(all || top!=shown_top){
-        for(u8 item=top;item<top+MENU_ROWS && item<TOOL_COUNT;item++) draw_menu_row(item,top);
+    u8 count=menu_count(),sel=menu_cat?menu_sel:cat_sel;
+    if(all){
+        for(u8 i=0;i<count;i++) draw_menu_row(i,sel);
     }else{
-        draw_menu_row(shown_sel,top);
-        draw_menu_row(menu_sel,top);
+        draw_menu_row(shown_sel,sel);
+        draw_menu_row(sel,sel);
     }
-    shown_top=top; shown_sel=menu_sel;
-    sprintf_P(b,PSTR("%2u of %u"),(unsigned)menu_sel+1u,(unsigned)TOOL_COUNT);
+    shown_sel=sel;
+    sprintf_P(b,PSTR("%2u of %u"),(unsigned)sel+1u,(unsigned)count);
     UiPrint((u8)(UI_TEXT_WIDTH-4-strlen(b)),23,b);
 }
 
 /* Keep menu/startup out of main to fit around Mode 80 aligned video tables. */
 static void __attribute__((noinline)) draw_main_menu(void){
 	char b[32];
-	u8 y=4;
 	UiClear();
     UI_PRINT(2,1,UNTOOL_TITLE);
     UI_PRINT(2,2,"======================================================================================");
     UI_PRINT(2,22,"======================================================================================");
-    UI_PRINT(2,3,"Tools");
-    UI_PRINT(2,23,"[Arrows] Move  (A)[1] Select  (B)[2] MAIN SCREEN");
+    if(menu_cat) UiPrint_P(2,3,FlashText(cat_labels,(u8)(menu_cat-1u),255));
+    else UI_PRINT(2,3,"Tools");
+    UI_PRINT(2,23,"[Arrows] Move  (A)[1] Select  (B)[2] ");
+    UiPrint_P(39,23,menu_cat?PSTR("Tools"):PSTR("MAIN SCREEN"));
     show_time();
 	sprintf_P(b,PSTR("Draft: %.20s"),g_cfg.ssid);
-	UiPrint(12,3,b);
-    (void)y;
-    draw_menu_rows(menu_top(),1);
+	UiPrint(20,3,b);
+    draw_menu_rows(1);
 }
 
 
@@ -353,31 +387,8 @@ static void do_apply(void){EspToolLaunch(ESP_TOOL_APPLY);}
 /* ROM Info runs in DIAG (ESP_TOOL_ROM_INFO) to keep this program in flash. */
 static void do_rom_info(void){EspToolLaunch(ESP_TOOL_ROM_INFO);}
 
-static void __attribute__((noinline)) loading_fast(void){ EmulatorHint(EMU_HINT_SPEED, 1); }
-static void __attribute__((noinline)) loading_normal(void){ EmulatorHint(EMU_HINT_SPEED, 0); }
-
-static void __attribute__((noinline)) do_validate_fw(void){
-	const EspFlashLayout* layout=EspGetLayout(g_cfg.flash_size);
-	EspFirmwareInfo info;
-	EspFwCheckResult fw;
-	char b[32];
-	char name[5];
-	UI_LOG_CLEAR("Validate firmware");
-	UiCopy_P(name,sizeof(name),EspLayoutName_P(layout->id));
-	sprintf_P(b,PSTR("Flash %s"),name);
-	UiLogAdd(b);
-	UiProgressBegin();
-	loading_fast();
-	fw=EspValidateFirmwareEx(&info,layout,progress_log);
-	loading_normal();
-	UiProgressEnd();
-	UiLogAdd_P(EspFwCheckText_P(fw));
-	if(fw==ESP_FW_OK){
-		sprintf_P(b,PSTR("ESP-AT %s"),info.version); UiLogAdd(b);
-		sprintf_P(b,PSTR("Image %lu bytes"),(unsigned long)info.image_size); UiLogAdd(b);
-	}
-	UiLogWait();
-}
+/* Validate firmware runs in INSTALL (ESP_TOOL_VALIDATE) to keep main in flash. */
+static void do_validate_fw(void){EspToolLaunch(ESP_TOOL_VALIDATE);}
 
 static u8 do_flash_only(void){EspToolLaunch(ESP_TOOL_INSTALL);return 0;}
 
@@ -1250,29 +1261,44 @@ int __attribute__((section(".text"))) main(void){
 		show_time();
 		u16 j=InputMenu();
 		if(j&(BTN_UP|BTN_DOWN)){
-			if((j&BTN_UP) && menu_sel) menu_sel--;
-			else if((j&BTN_DOWN) && menu_sel<TOOL_COUNT-1) menu_sel++;
-			draw_menu_rows(menu_top(),0);
+			u8* sel=menu_cat?&menu_sel:&cat_sel;
+			u8 max=menu_count()-1;
+			if((j&BTN_UP) && *sel) (*sel)--;
+			else if((j&BTN_DOWN) && *sel<max) (*sel)++;
+			draw_menu_rows(0);
 			while(InputHeld()&(BTN_UP|BTN_DOWN)) WaitVsync(1);
 		}
         if(j&BTN_B){
             while(InputPad()&BTN_B) WaitVsync(1);
-            setup_start();
+            if(menu_cat) menu_cat=0;
+            else setup_start();
             menu_dirty=1;
         }
 		if(j&BTN_A){
 			menu_dirty=1;
 			while(InputPad()&BTN_A) WaitVsync(1);
-            /* MAIN SCREEN is first; retain the existing action IDs. */
-            static const u8 actions[] PROGMEM={21,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,18,19,20,22,23,24,26,28,29,30,31,32,33,34,35
-#if UNTOOL_LAN_TERMINAL
-                ,27
-#endif
+            if(!menu_cat){
+                if(!cat_sel) setup_start();
+                else{ menu_cat=cat_sel; menu_sel=0; }
+                continue;
+            }
+            /* Grouped by category (cat_bounds[]); retain existing action IDs. */
+            static const u8 actions[] PROGMEM={
+                21,
+                2,3,4,5,7,19,
+                22,10,9,20,23,33,34,35,
 #ifdef UNTOOL_NETWORK_OTA_TEST
-                ,25
+                25,
 #endif
+                0,18,1,28,32,
+                11,6,12,13,31,29,
+#if UNTOOL_LAN_TERMINAL
+                27,
+#endif
+                30,14,8,24,26
             };
-            u8 action=pgm_read_byte(actions+menu_sel);
+            u8 item=(u8)(pgm_read_byte(cat_bounds+menu_cat-1)+menu_sel);
+            u8 action=pgm_read_byte(actions+item);
             /* These actions reset the module or transfer UART ownership. */
             if(action==6 || action==8 || action==20 || (action>=10 && action<=13)){
                 esp_time_enabled=0; esp_time_utc[0]=0;

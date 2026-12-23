@@ -16,31 +16,33 @@ static u32 spi_le32(u8 bank,u16 a){
 		((u32)SpiRamReadU8(bank,(u16)(a+2u))<<16)|((u32)SpiRamReadU8(bank,(u16)(a+3u))<<24);
 }
 static u16 pad4(u16 n){ return (u16)((n+3u)&~3u); }
-static u8 spi_match_P(u8 bank,u16 address,u16 available,PGM_P text){
-	u16 used=0; while(1){ u8 want=(u8)pgm_read_byte(text++); if(!want) return 1u; if(used++>=available || SpiRamReadU8(bank,address++)!=want) return 0u; }
+static u8 spi_match_P(u8 bank,u16 address,PGM_P text){
+	while(1){ u8 want=(u8)pgm_read_byte(text++); if(!want) return 1u; if(SpiRamReadU8(bank,address++)!=want) return 0u; }
 }
 
-static u8 validate_image(u8 bank,u16 address,u16 size,u8 kind,PGM_P pem){
-	if(size<PKI_HEADER+PKI_ITEM_HEADER+4u || (size&3u)) return 0u;
+static u8 validate_image(u8 bank,u16 address,u16 size,u8 kind){
+	if(size<PKI_HEADER+PKI_ITEM_HEADER+12u || (size&3u)) return 0u;
 	if(SpiRamReadU8(bank,address)!=0xF1u || SpiRamReadU8(bank,(u16)(address+1u))!=0xF1u) return 0u;
 	if(spi_le16(bank,(u16)(address+2u))!=1u || spi_le32(bank,(u16)(address+4u))!=(u32)(size-PKI_HEADER)) return 0u;
 	u16 item=(u16)(address+PKI_HEADER), payload=spi_le16(bank,(u16)(item+2u));
-	if(SpiRamReadU8(bank,item)!=kind || SpiRamReadU8(bank,(u16)(item+1u))!=0u || !payload) return 0u;
+	if(SpiRamReadU8(bank,item)!=kind || SpiRamReadU8(bank,(u16)(item+1u))!=0u || payload<12u) return 0u;
 	if((u32)PKI_HEADER+PKI_ITEM_HEADER+pad4(payload)!=size) return 0u;
-	if(!spi_match_P(bank,(u16)(item+PKI_ITEM_HEADER),payload,pem)) return 0u;
-	for(u16 p=payload;p<pad4(payload);p++) if(SpiRamReadU8(bank,(u16)(item+PKI_ITEM_HEADER+p))!=0xFFu) return 0u;
+	u16 p_addr=(u16)(item+PKI_ITEM_HEADER);
+	if(!spi_match_P(bank,p_addr,PSTR("-----BEGIN "))) return 0u;
+	u8 c=SpiRamReadU8(bank,(u16)(p_addr+11u));
+	if(kind==PKI_TYPE_CERT ? (c!='C') : (c!='E' && c!='R' && c!='P')) return 0u;
+	for(u16 p=payload;p<pad4(payload);p++) if(SpiRamReadU8(bank,(u16)(p_addr+p))!=0xFFu) return 0u;
 	return 1u;
 }
 
 UzenetCertResult __attribute__((noinline)) UzenetCertValidateSpi(u8 bank,u16 address,u16 size,UzenetCertImages* images){
 	if(size>UZENET_CERT_MAX_SIZE || size<BUNDLE_HEADER+24u) return UZCERT_BAD_SIZE;
-	if(SpiRamReadU8(bank,address)!='U' || SpiRamReadU8(bank,(u16)(address+1u))!='Z' ||
-	   SpiRamReadU8(bank,(u16)(address+2u))!='P' || SpiRamReadU8(bank,(u16)(address+3u))!='2') return UZCERT_BAD_FORMAT;
+	if(!spi_match_P(bank,address,PSTR("UZP2"))) return UZCERT_BAD_FORMAT;
 	u16 cert=spi_le16(bank,(u16)(address+4u)), key=spi_le16(bank,(u16)(address+6u));
 	if(!cert || !key || (u32)BUNDLE_HEADER+cert+key!=size) return UZCERT_BAD_FORMAT;
 	u16 cert_addr=(u16)(address+BUNDLE_HEADER), key_addr=(u16)(cert_addr+cert);
-	if(!validate_image(bank,cert_addr,cert,PKI_TYPE_CERT,PSTR("-----BEGIN CERTIFICATE-----"))) return UZCERT_BAD_FORMAT;
-	if(!validate_image(bank,key_addr,key,PKI_TYPE_KEY,PSTR("-----BEGIN RSA PRIVATE KEY-----"))) return UZCERT_BAD_FORMAT;
+	if(!validate_image(bank,cert_addr,cert,PKI_TYPE_CERT)) return UZCERT_BAD_FORMAT;
+	if(!validate_image(bank,key_addr,key,PKI_TYPE_KEY)) return UZCERT_BAD_FORMAT;
 	if(images){ images->cert_address=cert_addr; images->cert_size=cert; images->key_address=key_addr; images->key_size=key; }
 	return UZCERT_OK;
 }

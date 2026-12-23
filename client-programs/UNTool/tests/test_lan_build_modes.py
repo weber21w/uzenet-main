@@ -22,12 +22,12 @@ with tempfile.TemporaryDirectory() as folder:
    assert actions[labels.index('Update UzeNet FW')]==22
    assert ('LAN UART terminal' in labels)==bool(lan)
    assert (27 in actions)==bool(lan)
-   assert labels.index('Request Remote Help')==22 and actions[22]==26
+   assert labels.index('Request Remote Help')==len(labels)-1 and actions[-1]==26
    if lan:assert actions[labels.index('LAN UART terminal')]==27
-   if ota:assert actions[-1]==25 and labels[-1]=='Network ESP OTA test'
+   if ota:assert actions[labels.index('Network ESP OTA test')]==25
    assert ('case 27:' in output)==bool(lan)
-   count=re.search(r'for\(u8 item=top;item<top\+\d+ && item<([^;]+);',menu).group(1)
-   assert sum(map(int,re.findall(r'\d+',count)))==len(labels)
+   bounds=[int(eval(n.strip())) for n in re.search(r'cat_bounds\[\d+\]\s*=\s*\{([^}]+)\}',output,re.S).group(1).split(',') if n.strip()]
+   assert bounds[0]==1 and bounds[-1]==len(labels) and bounds==sorted(bounds)
  # Flag stamps must change only when configuration changes, without clean builds.
  stamp=work/'flags'
  def update(value):subprocess.run(['python3',str(ROOT/'tools/build_mode_stamp.py'),str(stamp),'',value],check=True)

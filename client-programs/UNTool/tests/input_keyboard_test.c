@@ -83,6 +83,11 @@ int main(void){
     pads[0]=0xffff; pads[1]=BTN_A; assert(InputPad()==BTN_A);
     pads[1]=0xffff; assert(InputPad()==0);
     pads[0]=BTN_X; pads[1]=0; assert(InputPad()==BTN_X);
+    /* A 1-frame BTN_B glitch must not latch; 2 consecutive frames latch. */
+    pads[0]=BTN_B; pads[1]=0; InputPadFrame(); pads[0]=0; InputPadFrame();
+    assert(InputPad()==0);
+    pads[0]=BTN_B; InputPadFrame(); InputPadFrame(); pads[0]=0; InputPadFrame();
+    assert(InputPad()==BTN_B); assert(InputPad()==0);
     pads[0]=pads[1]=0;
     pending[0]='1'; assert(InputMenu()==BTN_A); assert(InputMenu()==0);
     pending[1]='2'; assert(InputMenu()==BTN_B);
@@ -123,5 +128,12 @@ int main(void){
         for(u8 i=0;i<INPUT_TEXT_KEYBOARD_ROWS*INPUT_TEXT_KEYBOARD_COLS;i++) if(InputTextKeyAt(i,0)==ch || InputTextKeyAt(i,1)==ch) found=1;
         assert(found);
     }
+    /* SNES mouse signature (0x8000) on P2 permanently locks out P2 even if a
+     * later mis-clocked read drops bit 15 and reports phantom BTN_B (0x0001). */
+    pads[0]=0; pads[1]=0x8000; assert(InputHeld()==0);
+    pads[1]=BTN_B; InputPadFrame(); InputPadFrame();
+    assert(InputHeld()==0 && InputPad()==0);
+    pads[0]=BTN_A; assert(InputPad()==BTN_A);
+    pads[0]=pads[1]=0;
     puts("PASS: dual-port typing, modifiers, mixed joypad input, masking, long fields, limits, invitation entry and virtual key coverage");
 }

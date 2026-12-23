@@ -66,6 +66,7 @@ extern "C" {
 #define COPROC_EXT_CAP_CPU_MMU   (1u << 4) /* Sparse MMU / MEM_IO / CTL / HOOK  */
 #define COPROC_EXT_CAP_FW_OTA    (1u << 5) /* FW_INFO & dual-slot OTA commands  */
 #define COPROC_EXT_CAP_TMS9918   (1u << 6) /* Native TMS9918A VDP + PACKED_4BPP */
+#define COPROC_EXT_CAP_UMX_V2    (1u << 7) /* Stream-1 RX ring + OP_DRAIN/S1_CFG*/
 
 #define COPROC_EXT_CAPS_CORE ( \
     COPROC_EXT_CAP_PORTAL_3D | COPROC_EXT_CAP_APU | COPROC_EXT_CAP_CCC_DELTA | \
@@ -1863,8 +1864,14 @@ enum {
     COPROC_UMX_OP_RESET      = 3,
     COPROC_UMX_OP_SEND       = 4,
     COPROC_UMX_OP_START      = 5, /* payload: coproc_umx_start_t (42 B) */
-    COPROC_UMX_OP_STOP       = 6  /* close UDP socket & free umx_ctx */
+    COPROC_UMX_OP_STOP       = 6, /* close UDP socket & free umx_ctx */
+    COPROC_UMX_OP_DRAIN      = 7, /* drain Stream-1 RX ring (arg0 = max_bytes/16, 0=512) */
+    COPROC_UMX_OP_S1_CFG     = 8  /* configure Stream-1 RX ring (arg0 = COPROC_UMX_S1_*) */
 };
+
+#define COPROC_UMX_S1_RING       (1u << 0) /* Route Stream-1 DATA into dedicated RX byte ring */
+#define COPROC_UMX_S1_LZ4        (1u << 1) /* Decompress [u16_le raw_len][lz4_block] into ring */
+#define COPROC_UMX_DRAIN_MAX     768u      /* Max bytes per OP_DRAIN reply (fits 1 KiB arena) */
 
 typedef struct COPROC_PACKED {
     uint32_t session_id; /* UMX1 session_id, little-endian (e.g. 0x555A5442) */
@@ -2861,6 +2868,8 @@ void     coproc_ctx_free(coproc_ctx_t *ctx);
 void     coproc_ctx_reset_arena(coproc_ctx_t *ctx);
 uint32_t coproc_ctx_capabilities(const coproc_ctx_t *ctx);
 uint8_t  coproc_ctx_ext_capabilities(const coproc_ctx_t *ctx);
+int      coproc_lz4_decompress_block(const uint8_t *src, uint32_t src_len,
+                                     uint8_t *dst, uint32_t dst_cap);
 
 /* Command dispatch */
 void     coproc_handle_packet(coproc_ctx_t *ctx, const coproc_hdr_t *hdr,

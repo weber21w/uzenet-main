@@ -113,6 +113,21 @@ static int mock_umx_io(void *user, const coproc_cmd_umx_io_t *cmd,
         out->pending = 0u;
         out_data[0] = 'O'; out_data[1] = 0x00u; out_data[2] = 'K'; out_data[3] = '!';
         *out_len = 4u;
+    } else if (cmd->op == COPROC_UMX_OP_DRAIN) {
+        uint16_t want = cmd->arg0 ? (uint16_t)((uint16_t)cmd->arg0 * 16u) : 512u;
+        if (want > out_cap) want = out_cap;
+        for (uint16_t i = 0; i < want; i++) out_data[i] = (uint8_t)((i * 7u + 3u) & 0xFFu);
+        out->ev_type = 0x03u;
+        out->stream_id = cmd->stream_id;
+        out->ext = 0x55u;
+        out->pending = 4u;
+        *out_len = want;
+    } else if (cmd->op == COPROC_UMX_OP_S1_CFG) {
+        out->ev_type = 0u;
+        out->stream_id = cmd->stream_id;
+        out->ext = cmd->arg0;
+        out->pending = 0u;
+        *out_len = 0u;
     } else if (cmd->op == COPROC_UMX_OP_RESET) {
         return -1;
     }
@@ -1526,7 +1541,38 @@ int main(void) {
         assert(env.last_op == COPROC_RSP_UMX_IO);
         memcpy(&ur, env.last_data, sizeof(ur));
         assert(ur.status == 0u && mock_umx_last_op == COPROC_UMX_OP_STOP);
+
+        /* UMX v2: ext_caps bit, OP_S1_CFG, OP_DRAIN up to 768 B (clamped), and coproc_lz4_decompress_block */
+        assert((coproc_ctx_ext_capabilities(&ctx) & COPROC_EXT_CAP_UMX_V2) != 0u);
+        coproc_cmd_umx_io_t cfgcmd = { COPROC_UMX_OP_S1_CFG, 1u, COPROC_UMX_S1_RING | COPROC_UMX_S1_LZ4, 0u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_UMX_IO, 146, 0, &cfgcmd, sizeof(cfgcmd));
+        assert(env.last_op == COPROC_RSP_UMX_IO);
+        memcpy(&ur, env.last_data, sizeof(ur));
+        assert(ur.status == 0u && ur.ext == (COPROC_UMX_S1_RING | COPROC_UMX_S1_LZ4));
+
+        /* OP_DRAIN 576 B (arg0=36 -> 36*16 = 576 B) */
+        coproc_cmd_umx_io_t drcmd = { COPROC_UMX_OP_DRAIN, 1u, 36u, 0u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_UMX_IO, 147, 0, &drcmd, sizeof(drcmd));
+        assert(env.last_op == COPROC_RSP_UMX_IO);
+        assert(env.last_len == sizeof(ur) + 576u);
+        memcpy(&ur, env.last_data, sizeof(ur));
+        assert(ur.status == 0u && ur.pending == 4u && env.last_data[sizeof(ur) + 575u] == (uint8_t)((575u * 7u + 3u) & 0xFFu));
+
+        /* OP_DRAIN > 768 B clamped to COPROC_UMX_DRAIN_MAX (768 B) */
+        coproc_cmd_umx_io_t drbig = { COPROC_UMX_OP_DRAIN, 1u, 100u, 0u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_UMX_IO, 148, 0, &drbig, sizeof(drbig));
+        assert(env.last_op == COPROC_RSP_UMX_IO);
+        assert(env.last_len == sizeof(ur) + COPROC_UMX_DRAIN_MAX);
+
+        /* Exported LZ4 raw block decoder sanity check */
+        {
+            const uint8_t lz4_in[] = { 0x40u, 'U', 'M', 'X', '2' }; /* 4 literal bytes, no match */
+            uint8_t lz4_out[8] = { 0 };
+            int n = coproc_lz4_decompress_block(lz4_in, sizeof(lz4_in), lz4_out, sizeof(lz4_out));
+            assert(n == 4 && memcmp(lz4_out, "UMX2", 4) == 0);
+        }
         ctx.plat.umx_io_fn = NULL;
+        assert((coproc_ctx_ext_capabilities(&ctx) & COPROC_EXT_CAP_UMX_V2) == 0u);
     }
 
     /* 22. Generic APU / Synth Engine v1 (0x78..0x7D / 0xF0, VM SYS 0x03) */

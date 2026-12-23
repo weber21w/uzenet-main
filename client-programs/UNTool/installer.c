@@ -208,6 +208,28 @@ static u8 do_flash_only(void){
 
 void InstallerRun(void){if(do_flash_only())EspToolLaunch(ESP_TOOL_WIFI);}
 
+void __attribute__((noinline)) InstallerValidateRun(void){
+    const EspFlashLayout* layout=EspGetLayout(g_cfg.flash_size);
+    EspFirmwareInfo info;
+    EspFwCheckResult fw;
+    char b[32],name[5];
+    UI_LOG_CLEAR("Validate firmware");
+    UiCopy_P(name,sizeof(name),EspLayoutName_P(layout->id));
+    sprintf_P(b,PSTR("Flash %s"),name);
+    UiLogAdd(b);
+    UiProgressBegin();
+    loading_fast();
+    fw=EspValidateFirmwareEx(&info,layout,progress_log);
+    loading_normal();
+    UiProgressEnd();
+    UiLogAdd_P(EspFwCheckText_P(fw));
+    if(fw==ESP_FW_OK){
+        sprintf_P(b,PSTR("ESP-AT %s"),info.version); UiLogAdd(b);
+        sprintf_P(b,PSTR("Image %lu bytes"),(unsigned long)info.image_size); UiLogAdd(b);
+    }
+    UiLogWait();
+}
+
 static void __attribute__((noinline)) app_update_fail_report(u8 result){
     char line[36];
     UI_LOG_CLEAR("ESP application update");UiLogAdd_P(EspAppUpdateText(result));

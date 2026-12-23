@@ -99,19 +99,21 @@ static SslImportResult pem(Reader* r,UzenetCertImages* images){
     /* First '-' has already been consumed. Accept either cert/key order. */
     do{
         if(!match(r,PSTR("----BEGIN")))return SSL_IMPORT_FORMAT;
-        s16 c=next(r);u8 kind,pkcs8=0;
+        s16 c=next(r);u8 kind,key_fmt=0;
         if(c=='C'){
             kind=2;if(!match(r,PSTR("ERTIFICATE-----")))return SSL_IMPORT_FORMAT;
+        }else if(c=='E'){
+            kind=3;key_fmt=2;if(!match(r,PSTR("CPRIVATEKEY-----")))return SSL_IMPORT_FORMAT;
         }else if(c=='R'){
             kind=3;if(!match(r,PSTR("SAPRIVATEKEY-----")))return SSL_IMPORT_FORMAT;
         }else if(c=='P'){
-            kind=3;pkcs8=1;if(!match(r,PSTR("RIVATEKEY-----")))return SSL_IMPORT_FORMAT;
+            kind=3;key_fmt=1;if(!match(r,PSTR("RIVATEKEY-----")))return SSL_IMPORT_FORMAT;
         }else return SSL_IMPORT_FORMAT; /* Password-protected keys are unsupported. */
         u8 flag=kind==2?1:2;if(seen&flag)return SSL_IMPORT_FORMAT;seen|=flag;
         u16 start=used;if((u32)used+12>=UZENET_CERT_MAX_SIZE)return SSL_IMPORT_SIZE;
         used+=12;
-        PGM_P begin=kind==2?PSTR("-----BEGIN CERTIFICATE-----\n"):pkcs8?PSTR("-----BEGIN PRIVATE KEY-----\n"):PSTR("-----BEGIN RSA PRIVATE KEY-----\n");
-        PGM_P end=kind==2?PSTR("-----END CERTIFICATE-----\n"):pkcs8?PSTR("-----END PRIVATE KEY-----\n"):PSTR("-----END RSA PRIVATE KEY-----\n");
+        PGM_P begin=kind==2?PSTR("-----BEGIN CERTIFICATE-----\n"):key_fmt==2?PSTR("-----BEGIN EC PRIVATE KEY-----\n"):key_fmt==1?PSTR("-----BEGIN PRIVATE KEY-----\n"):PSTR("-----BEGIN RSA PRIVATE KEY-----\n");
+        PGM_P end=kind==2?PSTR("-----END CERTIFICATE-----\n"):key_fmt==2?PSTR("-----END EC PRIVATE KEY-----\n"):key_fmt==1?PSTR("-----END PRIVATE KEY-----\n"):PSTR("-----END RSA PRIVATE KEY-----\n");
         if(!write_text(&used,begin))return SSL_IMPORT_SIZE;
         Base64 b={0};u8 column=0;
         while((c=next(r))>=0&&c!='-'){
@@ -120,7 +122,7 @@ static SslImportResult pem(Reader* r,UzenetCertImages* images){
             if(++column==64){if(!write_byte(&used,'\n'))return SSL_IMPORT_SIZE;column=0;}
         }
         if(c!='-'||!b64_end(&b)||!b.der.first||b.der.count!=b.der.expected)return SSL_IMPORT_FORMAT;
-        if(!match(r,kind==2?PSTR("----ENDCERTIFICATE-----"):pkcs8?PSTR("----ENDPRIVATEKEY-----"):PSTR("----ENDRSAPRIVATEKEY-----")))return SSL_IMPORT_FORMAT;
+        if(!match(r,kind==2?PSTR("----ENDCERTIFICATE-----"):key_fmt==2?PSTR("----ENDECPRIVATEKEY-----"):key_fmt==1?PSTR("----ENDPRIVATEKEY-----"):PSTR("----ENDRSAPRIVATEKEY-----")))return SSL_IMPORT_FORMAT;
         if(column&&!write_byte(&used,'\n'))return SSL_IMPORT_SIZE;
         if(!write_text(&used,end))return SSL_IMPORT_SIZE;
         u16 size=used-start-12;

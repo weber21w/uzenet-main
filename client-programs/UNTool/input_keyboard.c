@@ -183,35 +183,35 @@ u8 InputKeyboardDecode(u8 port,u8 scan){
     return pgm_read_byte(&keymap[scan][shift]);
 }
 #ifdef __AVR__
+extern volatile unsigned int joypad1_status_lo,joypad2_status_lo;
 #define DELAY_1US() asm volatile("lpm\n\tlpm\n\tlpm\n\tlpm\n\tlpm\n\tlpm\n\tlpm\n\tlpm\n\tlpm\n\tlpm\n\t")
 static void poll(void){
     if(!enabled) return;
+    u8 km=(joypad1_status_lo==0xFFFFu?1u:0u)|(joypad2_status_lo==0xFFFFu?2u:0u);
     u8 data[2]={0,0};
-    u8 keyboard[2]={ReadJoypad(0)==0xFFFFu,ReadJoypad(1)==0xFFFFu};
-    /* Sample both data lines in ONE transaction: clock/latch are shared.
-     * Stock adapters do not implement DEVICE_ID; their idle-low signature
-     * distinguishes them from SNES pads and disconnected (pulled-up) ports.
-     * Run after the kernel controller read, outside active video rendering.
-     */
-    JOYPAD_OUT_PORT&=~_BV(JOYPAD_CLOCK_PIN);
-    JOYPAD_OUT_PORT|=_BV(JOYPAD_LATCH_PIN);
-    DELAY_1US();
-    JOYPAD_OUT_PORT&=~_BV(JOYPAD_LATCH_PIN);
-    JOYPAD_OUT_PORT|=_BV(JOYPAD_CLOCK_PIN);
-    DELAY_1US();
-    for(u8 i=0;i<8;i++){
-        /* SEND_END (01): receive one byte and end the transfer. */
-        if(i==7) JOYPAD_OUT_PORT|=_BV(JOYPAD_LATCH_PIN);
+    /* Never send Uzebus SEND_END (which pulses CLOCK while LATCH=1) when no
+     * PS/2 keyboard is attached: that disturbs/desynchronizes a SNES mouse. */
+    if(km){
         JOYPAD_OUT_PORT&=~_BV(JOYPAD_CLOCK_PIN);
-        asm volatile("lpm\n\t");
-        u8 pins=JOYPAD_IN_PORT;
-        data[0]=(data[0]<<1)|!!(pins&_BV(JOYPAD_DATA1_PIN));
-        data[1]=(data[1]<<1)|!!(pins&_BV(JOYPAD_DATA2_PIN));
+        JOYPAD_OUT_PORT|=_BV(JOYPAD_LATCH_PIN);
+        DELAY_1US();
+        JOYPAD_OUT_PORT&=~_BV(JOYPAD_LATCH_PIN);
         JOYPAD_OUT_PORT|=_BV(JOYPAD_CLOCK_PIN);
+        DELAY_1US();
+        for(u8 i=0;i<8;i++){
+            /* SEND_END (01): receive one byte and end the transfer. */
+            if(i==7) JOYPAD_OUT_PORT|=_BV(JOYPAD_LATCH_PIN);
+            JOYPAD_OUT_PORT&=~_BV(JOYPAD_CLOCK_PIN);
+            asm volatile("lpm\n\t");
+            u8 pins=JOYPAD_IN_PORT;
+            data[0]=(data[0]<<1)|!!(pins&_BV(JOYPAD_DATA1_PIN));
+            data[1]=(data[1]<<1)|!!(pins&_BV(JOYPAD_DATA2_PIN));
+            JOYPAD_OUT_PORT|=_BV(JOYPAD_CLOCK_PIN);
+        }
+        JOYPAD_OUT_PORT&=~_BV(JOYPAD_LATCH_PIN);
     }
-    JOYPAD_OUT_PORT&=~_BV(JOYPAD_LATCH_PIN);
     for(u8 p=0;p<2;p++){
-        if(keyboard[p]){
+        if(km&(u8)(1u<<p)){
             u8 key=InputKeyboardDecode(p,data[p]);
             if(key && !pending[p]) pending[p]=key;
         }else memset(&state[p],0,sizeof(state[p]));

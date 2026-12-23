@@ -7,14 +7,14 @@
 #include "untool_version.h"
 #include <stdio.h>
 static u16 alloc_tick,operations;
-static void clear_progress(u16 done,u16 total){
-    UiProgressUpdate("Clearing new capture allocation");UiProgressStats(done/2,total/2);
+static void AFTER_M80_TABLES clear_progress(u16 done,u16 total){
+    UiProgressUpdate("Clearing capture file");UiProgressStats(done/2,total/2);
 }
 void SerialDumpAllocProgress(void){
     operations++;
     u16 now=GetVsyncCounter();
     if((u16)(now-alloc_tick)>=15){
-        char line[48];snprintf_P(line,sizeof(line),PSTR("Preparing SD file %c  %u sectors checked"),"|/-\\"[(now/15)&3],operations);
+        char line[48];snprintf_P(line,sizeof(line),PSTR("Preparing SD %c %u sectors"),"|/-\\"[(now/15)&3],operations);
         UiProgressUpdate(line);alloc_tick=now;
     }
 }
@@ -38,7 +38,7 @@ void __attribute__((noinline)) SerialDumpToggleRun(void){
     UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Enable  (B)[2] Cancel");
     if(InputChooseAB()&BTN_B)return;
     if(RamDetectKiB()<128){UI_LOG_CLEAR("Need at least 128 KiB working SPI RAM");UiLogWait();return;}
-    UiProgressBegin();UiProgressUpdate("Creating serial capture file...");
+    UiProgressBegin();UiProgressUpdate("Creating capture file...");
     FATFS* fs=(FATFS*)UiProgressWorkspace();
     FIL file;FRESULT result=FR_INT_ERR;u16 number=0;alloc_tick=GetVsyncCounter();operations=0;
     if(!fs||sizeof(*fs)>1024)goto finish;

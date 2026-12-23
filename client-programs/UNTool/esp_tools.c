@@ -6,7 +6,7 @@
 #include "ui_log.h"
 #include "spiram.h"
 #include "stack_guard.h"
-#include "ui_log.h"
+#include "input_keyboard.h"
 #include "../UzenetRadio/uzenet_boot_handoff.h"
 #include <avr/io.h>
 #include <string.h>
@@ -38,10 +38,10 @@ static u8 resume_action(void){
     SpiRamReadInto(MARKER_BANK,MARKER_ADDR,h,sizeof(h));
     SpiRamWriteU8(MARKER_BANK,MARKER_ADDR,0); /* consume before any startup work */
     u8 a=h[5];
-    /* Bundled tools: the low single-purpose codes, then 128..144 in DIAG,
+    /* Bundled tools: the low single-purpose codes, then 128..145 in DIAG,
      * INSTALL, SDLOG and SSLIMP (LAN only when built in). */
     u8 known=a==ESP_TOOL_CONSOLE||a==ESP_TOOL_UPDATE||a==ESP_TOOL_RETURN||a==ESP_TOOL_ACCOUNT||a==ESP_TOOL_REGISTER||
-        a==ESP_TOOL_INVITE||(a>=ESP_TOOL_WIFI&&a<=ESP_TOOL_APPLY)||(a>=ESP_TOOL_DIAG&&a<=ESP_TOOL_STOCK&&(UNTOOL_LAN_TERMINAL||a!=ESP_TOOL_LAN));
+        a==ESP_TOOL_INVITE||(a>=ESP_TOOL_WIFI&&a<=ESP_TOOL_APPLY)||(a>=ESP_TOOL_DIAG&&a<=ESP_TOOL_VALIDATE&&(UNTOOL_LAN_TERMINAL||a!=ESP_TOOL_LAN));
     if(memcmp_P(h,PSTR("ESPT"),4) || (h[4]&15)!=2 || !known || (u8)(h[6]^h[7])!=255) return 0;
     SpiRamReadInto(MARKER_BANK,MARKER_ADDR+8,&g_cfg,sizeof(g_cfg));
     if(checksum(h[5])!=h[6]) return 0;
@@ -83,7 +83,7 @@ void __attribute__((noinline)) EspToolLaunch(u8 action){
         UiLogWait(); return;
     }
     UI_LOG_CLEAR("Loading tool...");
-    if(!EspSdBootAt((action==ESP_TOOL_RETURN||action==ESP_TOOL_HOME)?0:(action==ESP_TOOL_INSTALL||action==ESP_TOOL_APP_UPDATE||action==ESP_TOOL_STOCK)?ESP_INSTALL_OFFSET:action==ESP_TOOL_SSL_IMPORT?ESP_SSL_IMPORT_OFFSET:(action==ESP_TOOL_DUMP||action==ESP_TOOL_DIAG_EXPORT||action==ESP_TOOL_FLASH_SAVE||action==ESP_TOOL_FLASH_RESTORE)?ESP_DUMP_OFFSET:(action==ESP_TOOL_CONSOLE
+    if(!EspSdBootAt((action==ESP_TOOL_RETURN||action==ESP_TOOL_HOME)?0:(action==ESP_TOOL_INSTALL||action==ESP_TOOL_APP_UPDATE||action==ESP_TOOL_STOCK||action==ESP_TOOL_VALIDATE)?ESP_INSTALL_OFFSET:action==ESP_TOOL_SSL_IMPORT?ESP_SSL_IMPORT_OFFSET:(action==ESP_TOOL_DUMP||action==ESP_TOOL_DIAG_EXPORT||action==ESP_TOOL_FLASH_SAVE||action==ESP_TOOL_FLASH_RESTORE)?ESP_DUMP_OFFSET:(action==ESP_TOOL_CONSOLE
 #if UNTOOL_LAN_TERMINAL
         ||action==ESP_TOOL_LAN
 #endif

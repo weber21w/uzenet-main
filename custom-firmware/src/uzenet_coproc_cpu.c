@@ -1,3 +1,6 @@
+#if defined(__XTENSA__) && !defined(__clang__)
+#pragma GCC optimize ("Os,no-inline-small-functions,no-inline-functions-called-once")
+#endif
 #include "uzenet_coproc.h"
 #include <string.h>
 
