@@ -9,6 +9,7 @@ A Mattel Intellivision (1979) emulator running on the Uzebox (ATmega644 + 128 Ki
 - **Sound (AY-3-8914 PSG)**: 3 tone channels + 17-bit LFSR noise + 16-shape hardware envelope generator mapped to the Coprocessor APU and streamed at 15,734 Hz via `FAST16` 4-bit ADPCM into UNOS double-buffered HSync PCM audio.
 - **ROMs & Homebrew**:
   - Automatically loads `EXEC.BIN` and `GROM.BIN` from SD if present; falls back to built-in clean-room Mini-EXEC + 2 KiB GROM.
+  - Targets a compact 34 KiB arena with a 16 KiB zero-latency RAM cartridge slot (covering 4K-word & 8K-word classic Intellivision games), with automatic fallback to a 20 KiB arena + ESP8266 SPI Flash cartridge mapping (`COPROC_MAP_FLASH_RO`) for tight physical ESP8266 DRAM or >16 KiB cartridges.
   - Supports `.BIN` / `.INT` flat big-endian cartridges and `.ROM` Intellicart segmented cartridges via the built-in 16-color SD cartridge browser (`SELECT`).
   - Bundles **Astro Blaster** (`ASTROBL.BIN`), an original 100% CP1610 homebrew Intellivision arcade game.
 

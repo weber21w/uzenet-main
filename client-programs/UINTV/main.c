@@ -48,7 +48,9 @@ extern volatile uint8_t sync_pulse;
 #define SLOT_PAGE0     1u  /* 2,560 B: $0000-$035F RAM/STIC + VM data/stack */
 #define SLOT_GROM_GRAM 2u  /* 2,560 B: $3000-$37FF GROM (RO) + $3800-$39FF GRAM (RW) */
 #define SLOT_EXEC      3u  /* 8,192 B: $1000-$1FFF EXEC ROM */
-#define SLOT_CART      4u  /* 32,768 B: Cartridge ROM ($5000/$6000/$D000/$F000) */
+#define SLOT_CART      4u  /* 16,384 B: 4K/8K-word Cartridge RAM ($5000-$6FFF) */
+#define INTV_CART_RAM_BYTES   16384u
+#define INTV_CART_FLASH_BASE  0x00000ul
 
 /* Authentic Intellivision 16-color palette indices for HUD & SD browser */
 #define COL_BLACK      0u
@@ -85,6 +87,8 @@ static uint8_t      g_row_buf[COLECO_FB_STRIDE];
 static uint8_t      g_seq = 1u;
 static uint8_t      g_cp_ready = 0u;
 static uint8_t      g_apu_ready = 0u;
+static uint8_t      g_use_flash_cart = 0u;
+static uint8_t      g_cart_in_flash = 0u;
 static uint8_t      g_has_sd_exec = 0u;
 static uint8_t      g_has_sd_grom = 0u;
 static uint8_t      g_cart_loaded = 0u;
@@ -244,6 +248,26 @@ static uint8_t cp_arena_upload_chunk(uint8_t slot, uint8_t buf_type, uint16_t of
         cp_put(0, is_progmem ? pgm_read_byte(src + i) : src[i]);
     }
     if (no_ack) return 1u;
+    return cp_wait_rsp(COPROC_RSP_ACK, seq);
+}
+
+static uint8_t cp_flash_write_chunk(uint32_t flash_off, const uint8_t *src, uint16_t len) {
+    cp_wait_uart_safe(0u);
+    uint8_t seq = cp_next_seq();
+    uint16_t plen = (uint16_t)(sizeof(coproc_cmd_flash_write_t) + len);
+    coproc_cmd_flash_write_t cmd;
+    cmd.flash_offset = flash_off;
+    cmd.byte_len     = len;
+    cmd.reserved     = 0u;
+    uint8_t hdr[COPROC_HDR_SIZE] = {
+        COPROC_SYNC_MAGIC, COPROC_CMD_FLASH_WRITE, seq, COPROC_FLAG_NO_CRC,
+        (uint8_t)(plen & 0xFFu), (uint8_t)(plen >> 8)
+    };
+    while (UCSR0A & _BV(RXC0)) (void)UDR0;
+    for (uint8_t i = 0u; i < COPROC_HDR_SIZE; i++) cp_put(0, hdr[i]);
+    const uint8_t *cp = (const uint8_t *)&cmd;
+    for (uint8_t i = 0u; i < (uint8_t)sizeof(cmd); i++) cp_put(0, cp[i]);
+    for (uint16_t i = 0u; i < len; i++) cp_put(0, src[i]);
     return cp_wait_rsp(COPROC_RSP_ACK, seq);
 }
 
@@ -485,21 +509,21 @@ static uint8_t cp_configure_mem_map(uint8_t cart_pages_mask) {
     mm.r[3].limit_bytes = 2560u;
     mm.r[3].reserved    = 8u; /* low 2048 B ($3000-$37FF GROM) RO; $3800-$39FF GRAM RW */
 
-    if (cart_pages_mask & 1u) {
-        mm.r[5].kind = COPROC_MAP_ARENA_RO; mm.r[5].slot_id = SLOT_CART;
-        mm.r[5].slot_off = 0u; mm.r[5].limit_bytes = 8192u;
-    }
-    if (cart_pages_mask & 2u) {
-        mm.r[6].kind = COPROC_MAP_ARENA_RO; mm.r[6].slot_id = SLOT_CART;
-        mm.r[6].slot_off = 8192u; mm.r[6].limit_bytes = 8192u;
-    }
-    if (cart_pages_mask & 4u) {
-        mm.r[13].kind = COPROC_MAP_ARENA_RO; mm.r[13].slot_id = SLOT_CART;
-        mm.r[13].slot_off = 16384u; mm.r[13].limit_bytes = 8192u;
-    }
-    if (cart_pages_mask & 8u) {
-        mm.r[15].kind = COPROC_MAP_ARENA_RO; mm.r[15].slot_id = SLOT_CART;
-        mm.r[15].slot_off = 24576u; mm.r[15].limit_bytes = 8192u;
+    if (g_cart_in_flash) {
+        if (cart_pages_mask & 1u) { mm.r[5].kind  = COPROC_MAP_FLASH_RO; mm.r[5].slot_off  = 0u; }
+        if (cart_pages_mask & 2u) { mm.r[6].kind  = COPROC_MAP_FLASH_RO; mm.r[6].slot_off  = 2u; }
+        if (cart_pages_mask & 4u) { mm.r[13].kind = COPROC_MAP_FLASH_RO; mm.r[13].slot_off = 4u; }
+        if (cart_pages_mask & 8u) { mm.r[15].kind = COPROC_MAP_FLASH_RO; mm.r[15].slot_off = 6u; }
+    } else {
+        /* 16 KiB RAM cart slot maps up to two 4K-word pages ($5000/$6000) */
+        if (cart_pages_mask & 1u) {
+            mm.r[5].kind = COPROC_MAP_ARENA_RO; mm.r[5].slot_id = SLOT_CART;
+            mm.r[5].slot_off = 0u; mm.r[5].limit_bytes = 8192u;
+        }
+        if (cart_pages_mask & 2u) {
+            mm.r[6].kind = COPROC_MAP_ARENA_RO; mm.r[6].slot_id = SLOT_CART;
+            mm.r[6].slot_off = 8192u; mm.r[6].limit_bytes = 8192u;
+        }
     }
     return cp_send_cmd(COPROC_CMD_CPU_MEM_MAP, &mm, sizeof(mm), COPROC_RSP_ACK);
 }
@@ -611,10 +635,17 @@ static uint8_t intv_coproc_init(void) {
         }
     }
 
-    cp_puts_P(PSTR("AT+COPROC=1,0,65536\r\n"));
+    /* Target 34 KiB arena (16 KiB RAM cart = covers all classic 4K/8K-word games);
+     * fall back to 20 KiB arena + SPI-Flash cart on tight physical ESP8266 DRAM! */
+    g_use_flash_cart = 0u;
+    cp_puts_P(PSTR("AT+COPROC=1,0,34816\r\n"));
     if (!cp_wait_substr_P(PSTR("OK"), 500000ul)) {
-        cp_puts_P(PSTR("AT+COPROC=1,0,65536,1\r\n"));
-        if (!cp_wait_substr_P(PSTR("OK"), 500000ul)) { g_init_err = 1u; return 0u; }
+        g_use_flash_cart = 1u;
+        cp_puts_P(PSTR("AT+COPROC=1,0,20480\r\n"));
+        if (!cp_wait_substr_P(PSTR("OK"), 500000ul)) {
+            cp_puts_P(PSTR("AT+COPROC=1,0,20480,1\r\n"));
+            if (!cp_wait_substr_P(PSTR("OK"), 500000ul)) { g_init_err = 1u; return 0u; }
+        }
     }
 
     ucp_avr_rx_init(&g_rx, g_rx_buf, INTV_RX_CAP);
@@ -660,7 +691,11 @@ static uint8_t intv_coproc_init(void) {
     if (!cp_arena_alloc_fill(SLOT_PAGE0, COPROC_BUF_VM_DATA, INTV_IO_VM_DATA_BYTES, 0u)) { g_init_err = 7u; goto fail; }
     if (!cp_arena_alloc_fill(SLOT_GROM_GRAM, COPROC_BUF_CPU_MEM, 2560u, 0u)) { g_init_err = 8u; goto fail; }
     if (!cp_arena_alloc_fill(SLOT_EXEC, COPROC_BUF_CPU_MEM, 8192u, 0u)) { g_init_err = 9u; goto fail; }
-    if (!cp_arena_alloc_fill(SLOT_CART, COPROC_BUF_CPU_MEM, 32768u, 0xFFu)) { g_init_err = 10u; goto fail; }
+    if (!g_use_flash_cart) {
+        if (!cp_arena_alloc_fill(SLOT_CART, COPROC_BUF_CPU_MEM, INTV_CART_RAM_BYTES, 0xFFu)) {
+            g_init_err = 10u; goto fail;
+        }
+    }
 
     if (!load_sd_system_roms()) { g_init_err = 11u; goto fail; }
 
@@ -688,7 +723,14 @@ fail:
 
 /* =========================================================================
  * SD Cartridge Loader (.BIN / .INT flat BE words + .ROM Intellicart format)
+ * Uses 16 KiB RAM slot for <=16 KiB carts; SPI Flash for >16 KiB or low-DRAM ESP
  * ========================================================================= */
+static uint8_t cp_cart_write(uint8_t use_flash, uint16_t off, const uint8_t *buf, uint16_t len) {
+    if (use_flash) return cp_flash_write_chunk(INTV_CART_FLASH_BASE + off, buf, len);
+    return cp_arena_upload_chunk(SLOT_CART, COPROC_BUF_CPU_MEM, off, INTV_CART_RAM_BYTES,
+                                 buf, len, 0u, 0u);
+}
+
 static uint8_t load_cartridge_from_sd(const char *fname) {
     if (!g_sd_ok || !g_cp_ready) return 0u;
     SetRenderingParameters(FIRST_RENDER_LINE, 0u);
@@ -700,10 +742,23 @@ static uint8_t load_cartridge_from_sd(const char *fname) {
     UINT br = 0u;
     if (sd_read_safe(hdr, 4u, &br) != FR_OK || br < 4u) goto done;
 
-    if (!cp_arena_alloc_fill(SLOT_CART, COPROC_BUF_CPU_MEM, 32768u, 0xFFu)) goto done;
+    uint8_t is_rom = (hdr[0] == 0xA8u && (uint8_t)(hdr[1] ^ hdr[2]) == 0xFFu &&
+                      hdr[1] > 0u && hdr[1] <= 16u) ? 1u : 0u;
+    /* Use RAM for <=16 KiB .BIN/.INT when available; Flash for low-DRAM ESP or >16 KiB */
+    uint8_t use_flash = g_use_flash_cart;
+    if (!use_flash && !is_rom && g_fs.fsize > INTV_CART_RAM_BYTES) {
+        use_flash = 1u;
+    }
+    if (!use_flash && is_rom && g_fs.fsize > INTV_CART_RAM_BYTES + 256u) {
+        use_flash = 1u;
+    }
+
+    if (!use_flash) {
+        if (!cp_arena_alloc_fill(SLOT_CART, COPROC_BUF_CPU_MEM, INTV_CART_RAM_BYTES, 0xFFu)) goto done;
+    }
 
     uint8_t pages_mask = 0u;
-    if (hdr[0] == 0xA8u && (uint8_t)(hdr[1] ^ hdr[2]) == 0xFFu && hdr[1] > 0u && hdr[1] <= 16u) {
+    if (is_rom) {
         uint8_t nseg = hdr[1];
         uint8_t first_lo = hdr[3];
         for (uint8_t s = 0u; s < nseg; s++) {
@@ -730,12 +785,10 @@ static uint8_t load_cartridge_from_sd(const char *fname) {
                 uint16_t slot_base = 0xFFFFu;
                 if (pg == 5u)       { slot_base = 0u;     pages_mask |= 1u; }
                 else if (pg == 6u)  { slot_base = 8192u;  pages_mask |= 2u; }
-                else if (pg == 13u) { slot_base = 16384u; pages_mask |= 4u; }
-                else if (pg == 15u) { slot_base = 24576u; pages_mask |= 8u; }
+                else if (pg == 13u && use_flash) { slot_base = 16384u; pages_mask |= 4u; }
+                else if (pg == 15u && use_flash) { slot_base = 24576u; pages_mask |= 8u; }
                 if (slot_base != 0xFFFFu && (uint32_t)boff + br <= 8192ul) {
-                    if (!cp_arena_upload_chunk(SLOT_CART, COPROC_BUF_CPU_MEM,
-                                               (uint16_t)(slot_base + boff), 32768u,
-                                               buf, (uint16_t)br, 0u, 0u)) goto done;
+                    if (!cp_cart_write(use_flash, (uint16_t)(slot_base + boff), buf, (uint16_t)br)) goto done;
                 }
                 cur_w = (uint16_t)(cur_w + (br >> 1));
                 rem -= br;
@@ -747,13 +800,13 @@ static uint8_t load_cartridge_from_sd(const char *fname) {
         if (sd_lseek_safe(0u) != FR_OK) goto done;
         uint8_t buf[256];
         uint32_t total = 0ul;
-        while (total < 32768ul) {
+        uint32_t max_len = use_flash ? 32768ul : (uint32_t)INTV_CART_RAM_BYTES;
+        while (total < max_len) {
             if (sd_read_safe(buf, 256u, &br) != FR_OK || br == 0u) break;
             for (uint16_t i = 0u; i + 1u < br; i += 2u) {
                 uint8_t t = buf[i]; buf[i] = buf[i + 1u]; buf[i + 1u] = t;
             }
-            if (!cp_arena_upload_chunk(SLOT_CART, COPROC_BUF_CPU_MEM,
-                                       (uint16_t)total, 32768u, buf, (uint16_t)br, 0u, 0u)) goto done;
+            if (!cp_cart_write(use_flash, (uint16_t)total, buf, (uint16_t)br)) goto done;
             total += br;
         }
         if (total == 0ul) goto done;
@@ -763,6 +816,7 @@ static uint8_t load_cartridge_from_sd(const char *fname) {
         if (total > 24576ul) pages_mask |= 8u;
     }
 
+    g_cart_in_flash = use_flash;
     if (pages_mask && cp_reset_intv_cpu(pages_mask)) {
         strncpy(g_cart_name, fname, 12);
         g_cart_name[12] = '\0';
@@ -830,8 +884,9 @@ static void draw_sd_browser(void) {
 
     char info[27];
     memset(info, ' ', 26); info[26] = '\0';
-    memcpy_P(info + 0,  g_has_sd_exec ? PSTR("EXEC:SD   ") : PSTR("EXEC:CLEAN"), 10);
-    memcpy_P(info + 13, g_has_sd_grom ? PSTR("GROM:SD   ") : PSTR("GROM:CLEAN"), 10);
+    memcpy_P(info + 0,  g_has_sd_exec ? PSTR("EX:SD ") : PSTR("EX:CLN"), 6);
+    memcpy_P(info + 8,  g_has_sd_grom ? PSTR("GR:SD ") : PSTR("GR:CLN"), 6);
+    memcpy_P(info + 16, g_use_flash_cart ? PSTR("ROM:FLSH") : PSTR("ROM:16K "), 8);
     fb_draw_text_row(30u, 4u, info, COL_CYAN, COL_BLACK, 0u, 1u);
     fb_fill_rows(45u, 1u, COL_BLUE);
 
