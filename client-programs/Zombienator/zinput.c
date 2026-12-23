@@ -42,6 +42,9 @@ void ZInputUpdateMouse(uint16_t buttons, uint16_t axes)
 
 static uint16_t pad_buttons(uint16_t raw)
 {
+    /* An absent/floating controller port reads 0xffff; ignore it so menu
+     * navigation and START+SELECT cancel never fire spuriously. */
+    if (raw == 0xffffu) return 0;
     /* Mouse sensitivity occupies the pad's shoulder bits. Strip it before
      * merging; translate mouse clicks without changing the pad's mapping. */
     if (is_mouse(raw))

@@ -354,7 +354,7 @@ static uint8_t uapp_run_from_spi(uint16_t spi_addr, const char *name, int32_t *o
     if (!clen || clen > 7680u) return 0u;
     uint8_t is_gui = (uint8_t)(kind == UAPP_KIND_VM_GUI || kind == UAPP_KIND_VM_TERM80 || kind == UAPP_KIND_VM_APP);
     if (is_gui) uapp_reset_small_arena();
-    uapp_upload_spi_slot(SLOT_CPU_MEM, COPROC_BUF_CPU_MEM, (uint16_t)(spi_addr + 22u), clen, 7680u);
+    uapp_upload_spi_slot(SLOT_CPU_MEM, COPROC_BUF_CPU_MEM, (uint16_t)(spi_addr + 22u), clen, clen);
 
     if (is_gui || kind == UAPP_KIND_VM) {
         uint16_t dlen  = is_gui ? ((uint16_t)hdr[10] | ((uint16_t)hdr[11] << 8)) : 0u;
