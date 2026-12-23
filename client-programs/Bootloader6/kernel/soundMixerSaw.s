@@ -70,10 +70,26 @@ uart_rx_head:   .space 1
 update_sound:
 
 #ifdef THIN_CLIENT
-	; 15.7 kHz 8-bit unsigned PCM ring buffer (512 bytes @ audio_buf 0x0C00..0x0DFF).
+	; 15.734 kHz continuous 8-bit unsigned PCM ring buffer (512 B @ audio_buf 0x0C00..0x0DFF),
+	; active on ALL 262 scanlines including the 9 VSYNC lines (via bl6_audio_step).
 	; OCR0B = rd_pair (0..255), GPIOR0.4 = odd/even byte in pair, ui_ctrl[6] = atomic wr_pair.
 	; Also polls UART RX into 128-byte ring @ 0x0980..0x09FF (GPIOR1 = head) every scanline.
 	; Exact 134 cycles total (125 before sbi SYNC, +2 sbi, +3 GPIOR2 dec, +4 ret) on ALL paths!
+	rcall bl6_audio_step                ; 28 cy exact (OCR2A written at cy 24)
+	rcall bl6_rx_poll                   ; 26 cy exact (54)
+	ldi   ZL,      21                   ; 1 + 3 + 62 + 4 + 1 = 71 cy -> 125 cy EXACT!
+	rcall joypad_wait_loop
+	nop
+	sbi   _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN ; 2 cy (127)
+	in    ZL,      _SFR_IO_ADDR(GPIOR2) ; 1 cy (128)
+	dec   ZL                            ; 1 cy (129)
+	out   _SFR_IO_ADDR(GPIOR2), ZL      ; 1 cy (130)
+	ret                                 ; 4 cy (134)
+
+; Constant-cycle single PCM sample output to OCR2A (exact 28 cycles including rcall + ret).
+; Clobbers ONLY ZL, ZH, r0, r1 (leaves r1 == 0). Called on all 252 HSYNC + 10 VSYNC lines.
+.global bl6_audio_step
+bl6_audio_step:
 	in    ZL,      _SFR_IO_ADDR(OCR0B)  ; 1 cy (rd_pair)
 	lds   r0,      ui_ctrl + 6          ; 2 cy (atomic wr_pair)
 	cp    ZL,      r0                   ; 1 cy
@@ -102,21 +118,14 @@ audio_odd:                              ; 12 cy
 
 audio_out:                              ; 19 cy
 	sts   _SFR_MEM_ADDR(OCR2A), r0      ; 2 cy (21)
-	rcall bl6_rx_poll                   ; 26 cy exact (47)
-	ldi   ZL,      23                   ; 1 + 3 + 68 + 4 + 2 = 78 cy -> 125 cy EXACT!
-	rcall joypad_wait_loop
-	rjmp  .
-	sbi   _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN ; 2 cy (127)
-	in    ZL,      _SFR_IO_ADDR(GPIOR2) ; 1 cy (128)
-	dec   ZL                            ; 1 cy (129)
-	out   _SFR_IO_ADDR(GPIOR2), ZL      ; 1 cy (130)
-	ret                                 ; 4 cy (134)
+	ret                                 ; 4 cy (25 + 3 rcall = 28 cy exact!)
 
 audio_empty:                            ; 6 cy
 	ldi   ZH,      0x80                 ; 1 cy (DC mid-rail silence) (7)
 	mov   r0,      ZH                   ; 1 cy (8)
 	clr   r1                            ; 1 cy (9)
-	WAIT  ZL,      8                    ; 8 cy (17)
+	rcall joypad_wait_ret               ; 7 cy (16)
+	nop                                 ; 1 cy (17)
 	rjmp  audio_out                     ; 2 cy -> audio_out at 19!
 
 ; Constant-cycle UART RX poll into 128-byte ring @ 0x0980..0x09FF (GPIOR1 = head 0..127).

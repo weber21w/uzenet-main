@@ -117,7 +117,7 @@ enum {
 static const uint8_t k_wb_rom_id[20] PROGMEM __attribute__((used)) = {
     'U','Z','R','O','M','I','D','1',
     'U','Z','W','B','0','0','0','1',
-    0x03u, 0x00u, 0x00u, 0x00u
+    0x04u, 0x00u, 0x00u, 0x00u
 };
 
 static const uint8_t wb_font5x7[95][5] PROGMEM = {
@@ -134,6 +134,7 @@ static const char k_stamps[6][10] PROGMEM = {
  * ========================================================================= */
 static ucp_avr_rx_t g_rx;
 static uint8_t      g_rx_buf[WB_RX_CAP];
+static uint8_t      g_snap_buf[256];
 static uint8_t      g_row_buf[WB_FB_STRIDE];
 static uint8_t      g_seq = 1u;
 static uint8_t      g_cp_ready = 0u;
@@ -780,13 +781,13 @@ static void wb_stream_dirty_budget(void) {
         }
         if (found == 0xFFu) break;
 
-        g_dirty_strips[found >> 3] &= (uint8_t)~(1u << (found & 7u));
-        g_scan_strip = (uint8_t)(found + 1u);
-        if (g_scan_strip >= WB_NUM_STRIPS) g_scan_strip = 0u;
-
         uint16_t y0 = (uint16_t)found * 4u;
         coproc_cmd_fb_read_lines_t req = { y0, 4u, COPROC_FB_PACK_DIRTY_RLE, 0u };
         if (!cp_send_cmd(COPROC_CMD_FB_READ_LINES, &req, sizeof(req), COPROC_RSP_FB_LINES)) break;
+
+        g_dirty_strips[found >> 3] &= (uint8_t)~(1u << (found & 7u));
+        g_scan_strip = (uint8_t)(found + 1u);
+        if (g_scan_strip >= WB_NUM_STRIPS) g_scan_strip = 0u;
 
         const uint8_t *pl = ucp_avr_rx_payload(&g_rx);
         uint16_t plen = g_rx.hdr.length;
@@ -1058,7 +1059,13 @@ static void wb_draw_menu_modal(void) {
         spi_draw_char_disp((uint8_t)(mx + 96u), (uint8_t)(my + 16u), 'U', C_CYAN, C_NAVY, 1u);
         spi_draw_u8_2d((uint8_t)(mx + 102u), (uint8_t)(my + 16u), g_room_users, C_WHITE, C_NAVY);
     } else if (g_net_err_msg == 1u) {
-        spi_draw_str_P_disp((uint8_t)(mx + 6u), (uint8_t)(my + 16u), PSTR("CONNECT FAILED!"), C_RED, C_NAVY, 1u);
+        spi_draw_str_P_disp((uint8_t)(mx + 6u), (uint8_t)(my + 16u), PSTR("ERR: NO UDP/NET"), C_RED, C_NAVY, 1u);
+    } else if (g_net_err_msg == 2u) {
+        spi_draw_str_P_disp((uint8_t)(mx + 6u), (uint8_t)(my + 16u), PSTR("ERR: ROOM FULL!"), C_RED, C_NAVY, 1u);
+    } else if (g_net_err_msg == 3u) {
+        spi_draw_str_P_disp((uint8_t)(mx + 6u), (uint8_t)(my + 16u), PSTR("ERR: OPEN FAIL!"), C_RED, C_NAVY, 1u);
+    } else if (g_net_err_msg == 4u) {
+        spi_draw_str_P_disp((uint8_t)(mx + 6u), (uint8_t)(my + 16u), PSTR("ERR: JOIN FAIL!"), C_RED, C_NAVY, 1u);
     } else {
         spi_draw_str_P_disp((uint8_t)(mx + 6u), (uint8_t)(my + 16u), PSTR("STATUS: OFFLINE"), C_LGRAY, C_NAVY, 1u);
     }
@@ -1242,23 +1249,26 @@ static void wb_upsert_remote_cursor(uint16_t uid, uint8_t x, uint8_t y, uint8_t 
 
 static void wb_handle_snap_rows(const uint8_t *pl, uint16_t len) {
     if (len < 4u) return;
-    uint8_t start_row = pl[1];
-    uint8_t row_cnt = pl[2];
+    if (len > sizeof(g_snap_buf)) len = sizeof(g_snap_buf);
+    /* Copy out of g_rx_buf first so wb_push_row_to_coproc() ACK frames don't clobber pl! */
+    memcpy(g_snap_buf, pl, len);
+    uint8_t start_row = g_snap_buf[1];
+    uint8_t row_cnt = g_snap_buf[2];
     uint16_t pos = 4u;
     for (uint8_t r = 0u; r < row_cnt && (uint16_t)start_row + r < WB_CANVAS_H; r++) {
         uint8_t out_x = 0u;
         while (pos < len) {
-            uint8_t ctrl = pl[pos++];
+            uint8_t ctrl = g_snap_buf[pos++];
             if (ctrl == COPROC_RLE_EOL) break;
             if (ctrl & 0x80u) {
                 uint8_t run = (uint8_t)(ctrl & 0x7Fu);
                 if (pos >= len) break;
-                uint8_t v = pl[pos++];
+                uint8_t v = g_snap_buf[pos++];
                 while (run-- && out_x < WB_FB_STRIDE) g_row_buf[out_x++] = v;
             } else {
                 uint8_t lit = ctrl;
                 while (lit-- && pos < len) {
-                    uint8_t v = pl[pos++];
+                    uint8_t v = g_snap_buf[pos++];
                     if (out_x < WB_FB_STRIDE) g_row_buf[out_x++] = v;
                 }
             }
@@ -1326,9 +1336,11 @@ static void wb_on_draw_packet(const uint8_t *pl, uint16_t len) {
         uint8_t col = pl[4];
         uint8_t arg = pl[5];
         uint8_t x0 = pl[6], y0 = pl[7], x1 = pl[8], y1 = pl[9];
-        const uint8_t *txt = (len > 10u) ? (pl + 10u) : 0;
+        uint8_t tbuf[24];
         uint8_t tlen = (len > 10u) ? (uint8_t)(len - 10u) : 0u;
-        wb_exec_coproc_op(dop, col, arg, x0, y0, x1, y1, txt, tlen);
+        if (tlen > 24u) tlen = 24u;
+        if (tlen) memcpy(tbuf, pl + 10u, tlen);
+        wb_exec_coproc_op(dop, col, arg, x0, y0, x1, y1, tlen ? tbuf : 0, tlen);
     } else if (op == WB_S_CURSOR && len >= 8u) {
         uint16_t uid = (uint16_t)pl[1] | ((uint16_t)pl[2] << 8);
         wb_upsert_remote_cursor(uid, pl[3], pl[4], pl[5], pl[7]);
@@ -1367,7 +1379,7 @@ static void wb_on_voice_packet(const uint8_t *pl, uint16_t len) {
 
 static void wb_net_poll(void) {
     if (g_net_state != NET_ONLINE) return;
-    for (uint8_t i = 0u; i < 6u; i++) {
+    for (uint8_t i = 0u; i < 10u; i++) {
         if (!cp_uart_safe_now()) break;
         coproc_rsp_umx_io_t rsp;
         const uint8_t *d = 0;
@@ -1417,36 +1429,75 @@ static uint8_t wb_net_connect_and_join(uint8_t target_room) {
         g_net_err_msg = 1u; return 0u;
     }
 
-    /* Wait up to ~2.5s for UMX1 HELLO_OK */
+    /* Wait up to ~3.5s for UMX1 HELLO_OK (retries START once at ~1.7s if Wi-Fi DHCP just finished) */
     uint8_t conn = rsp.connected;
-    for (uint8_t f = 0u; f < 150u && !conn; f++) {
+    for (uint8_t f = 0u; f < 210u && !conn; f++) {
         UosAudioWaitFrame();
         UosAudioService();
-        if (wb_umx_poll(&rsp, 0, 0) && rsp.connected) conn = 1u;
+        if (f == 105u) {
+            (void)wb_umx_io(COPROC_UMX_OP_START, 0u, 0u, &st, sizeof(st), &rsp, 0, 0);
+            if (rsp.connected) { conn = 1u; break; }
+        }
+        while (wb_umx_poll(&rsp, 0, 0)) {
+            if (rsp.connected) conn = 1u;
+            if (!rsp.ev_type) break;
+        }
     }
     if (!conn) { g_net_err_msg = 1u; return 0u; }
 
-    /* Open Stream 1 (Whiteboard) & Stream 2 (Voice) */
+    /* Open Stream 1 (Whiteboard) and wait for UMX_OPEN_OK before sending data
+     * (paced so real ESP8266's 4-slot umx_evq never overflows). */
     (void)wb_umx_io(COPROC_UMX_OP_OPEN, WB_STREAM_DRAW, WB_UMX_SVC_WB, 0, 0u, &rsp, 0, 0);
+    uint8_t s1_open = 0u;
+    for (uint8_t f = 0u; f < 60u && !s1_open; f++) {
+        UosAudioWaitFrame();
+        UosAudioService();
+        const uint8_t *d = 0; uint16_t dl = 0u;
+        while (wb_umx_poll(&rsp, &d, &dl)) {
+            if (rsp.ev_type == 0x82u && rsp.stream_id == WB_STREAM_DRAW) s1_open = 1u;
+            if (!rsp.ev_type) break;
+        }
+    }
+    if (!s1_open) { g_net_err_msg = 3u; return 0u; }
+
+    /* Open Stream 2 (Voice) and drain its OPEN_OK */
     (void)wb_umx_io(COPROC_UMX_OP_OPEN, WB_STREAM_VOICE, WB_UMX_SVC_AUDIO, 0, 0u, &rsp, 0, 0);
     for (uint8_t f = 0u; f < 30u; f++) {
         UosAudioWaitFrame();
         UosAudioService();
         const uint8_t *d = 0; uint16_t dl = 0u;
-        if (wb_umx_poll(&rsp, &d, &dl) && rsp.ev_type == 0x82u && rsp.stream_id == WB_STREAM_DRAW) break;
+        uint8_t got2 = 0u;
+        while (wb_umx_poll(&rsp, &d, &dl)) {
+            if (rsp.ev_type == 0x82u && rsp.stream_id == WB_STREAM_VOICE) got2 = 1u;
+            if (!rsp.ev_type) break;
+        }
+        if (got2) break;
     }
 
-    /* Send HELLO + LIST_ROOMS + JOIN_ROOM */
+    /* Send HELLO and drain its reply before JOIN_ROOM */
     uint8_t hello[7] = { WB_C_HELLO, WB_PROTO_VER, 4u, 'U', 'Z', 'E', '1' };
     (void)wb_umx_send(WB_STREAM_DRAW, WB_UMX_FLAG_UNREL, hello, sizeof(hello));
-    uint8_t lreq = WB_C_LIST_ROOMS;
-    (void)wb_umx_send(WB_STREAM_DRAW, WB_UMX_FLAG_UNREL, &lreq, 1u);
+    for (uint8_t f = 0u; f < 10u; f++) {
+        UosAudioWaitFrame();
+        UosAudioService();
+        const uint8_t *d = 0; uint16_t dl = 0u;
+        while (wb_umx_poll(&rsp, &d, &dl) && rsp.ev_type) {
+            if (rsp.ev_type == 0x03u && dl > 0u && rsp.stream_id == WB_STREAM_DRAW) {
+                wb_on_draw_packet(d, dl);
+            }
+        }
+        if (g_my_uid != 0u) break;
+    }
+
     if (target_room > 0u) {
         uint8_t jreq[2] = { WB_C_JOIN_ROOM, target_room };
         (void)wb_umx_send(WB_STREAM_DRAW, WB_UMX_FLAG_UNREL, jreq, 2u);
+    } else {
+        uint8_t lreq = WB_C_LIST_ROOMS;
+        (void)wb_umx_send(WB_STREAM_DRAW, WB_UMX_FLAG_UNREL, &lreq, 1u);
     }
 
-    for (uint8_t f = 0u; f < 90u; f++) {
+    for (uint8_t f = 0u; f < 120u; f++) {
         UosAudioWaitFrame();
         UosAudioService();
         const uint8_t *d = 0; uint16_t dl = 0u;
@@ -1455,9 +1506,10 @@ static uint8_t wb_net_connect_and_join(uint8_t target_room) {
                 if (rsp.stream_id == WB_STREAM_DRAW) wb_on_draw_packet(d, dl);
             }
         }
+        if (target_room == 0u && g_my_uid != 0u) return 1u;
         if (g_net_state == NET_ONLINE && g_room_id != 0u) return 1u;
     }
-    g_net_err_msg = 1u;
+    g_net_err_msg = 4u;
     return 0u;
 }
 
@@ -1508,6 +1560,16 @@ static void wb_service_voice_tx(uint16_t pad) {
     }
     if (orig > WB_VOICE_FRAME_BYTES) (void)ubus_xfer_p2(UZEMIC_CMD_END);
     ubus_idle();
+
+    if (mflags & UZEMIC_FLAG_OVERFLOW) {
+        /* Ring buffer overflow dropped ADPCM bytes; reset encoder/FIFO to stay in sync */
+        ubus_start();
+        (void)ubus_xfer_p2(UZEMIC_CMD_CONFIG);
+        (void)ubus_xfer_p2((uint8_t)(UZEMIC_CFG_RATE_3933 | UZEMIC_CFG_RESET_BUF));
+        (void)ubus_xfer_p2(0u);
+        ubus_idle();
+        return;
+    }
 
     if (!want_tx || avail == 0u) return;
 
@@ -2020,12 +2082,25 @@ int main(void) {
         for (;;) { UosAudioWaitFrame(); UosAudioService(); }
     }
 
-    wb_probe_mic();
-
 #ifdef WB_AUTO_CONNECT_LOCAL
     g_use_local_srv = 1u;
-    (void)wb_net_connect_and_join(1u);
 #endif
+    /* Auto-connect to shared LOBBY on startup so painting syncs immediately
+     * across web emulator and hardware; falls back cleanly to SOLO if offline. */
+    spi_fill_rect_disp(18u, 88u, 124u, 20u, C_NAVY);
+    spi_draw_str_P_disp(24u, 94u, PSTR("JOINING LOBBY..."), C_CYAN, C_NAVY, 1u);
+    if (!wb_net_connect_and_join(1u)) {
+        spi_fill_rect_disp(18u, 88u, 124u, 20u, C_NAVY);
+        spi_draw_str_P_disp(24u, 94u, PSTR("OFFLINE SOLO MODE"), C_YELLOW, C_NAVY, 1u);
+        for (uint8_t f = 0u; f < 45u; f++) { UosAudioWaitFrame(); UosAudioService(); }
+        wb_restore_full_canvas_from_shadow();
+        wb_mark_all_dirty();
+    } else {
+        wb_draw_top_bar();
+        wb_draw_bottom_bar();
+    }
+
+    wb_probe_mic();
 #ifdef WB_AUTO_VOICE_OPEN
     g_voice_mode = VMODE_OPEN;
     g_ui_dirty = 1u;

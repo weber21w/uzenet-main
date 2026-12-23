@@ -16,6 +16,18 @@ log {
 		root * /var/www/letsencrypt
 		file_server
 	}
+	# Public anonymous RUCAT3 ROM updater over plain HTTP for ESP8266 Bootloader 6
+	# (avoids mbedTLS heap/handshake overhead; strips any auth headers upstream).
+	@updater_plain {
+		method GET HEAD
+		path /api/roms/updater/*
+	}
+	handle @updater_plain {
+		reverse_proxy 127.0.0.1:5000 {
+			header_up -Authorization
+			header_up -Cookie
+		}
+	}
 	handle {
 		redir https://uzenet.us{uri} permanent
 	}

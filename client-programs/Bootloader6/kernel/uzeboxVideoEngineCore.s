@@ -399,19 +399,27 @@ sync_vsync_next:
 	rcall joypad_delay              ; 775 cycles (1550 total)
 	WAIT_ZL 120                     ; 1670 + 5 push/ldi = 1675 -> exact 1820 cy from prev edge
 thin_vsync_halfline:
-	cbi   _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN
+	cbi   _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN ; T = 0 (done T = 2)
+	; Continuous 15.734 kHz audio through VSYNC: output 1 sample every 2 half-lines (1820 cy).
+	sbrs  r19,     0                ; even (18,16..2): 1 cy (T=3) | odd (17,15..1): 2 cy (T=4)
+	rjmp  1f                        ; even: 2 cy (T=5)
+	WAIT_ZL 27                      ; odd: 27 cy (T=31)
+	rjmp  2f                        ; odd: 2 cy (T=33)
+1:
+	rcall bl6_audio_step            ; even: 28 cy (T=33, OCR2A at exact T=29!)
+2:
 	mov   r18,     r19
 	subi  r18,     7
 	cpi   r18,     6
 	brlo  thin_vsync_broad
-	WAIT_ZL 62                      ; 68 cy LOW (cbi + 4 + 62)
+	WAIT_ZL 31                      ; 68 cy LOW exact (cbi + 31 audio + 4 + 31)
 	sbi   _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN
 	rcall joypad_delay              ; 775 cycles
 	rcall bl6_rx_poll               ; 26 cy exact (keep UART drained during VSYNC)
 	WAIT_ZL 34                      ; 842 cy HIGH -> 910 total
 	rjmp  thin_vsync_next
 thin_vsync_broad:
-	WAIT_ZL 767                     ; 774 cy LOW (cbi + 5 + 767)
+	WAIT_ZL 736                     ; 774 cy LOW exact (cbi + 31 audio + 5 + 736)
 	sbi   _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN
 	rcall bl6_rx_poll               ; 26 cy exact
 	WAIT_ZL 105                     ; 136 cy HIGH -> 910 total
@@ -420,7 +428,8 @@ thin_vsync_next:
 	brne  thin_vsync_halfline
 	nop
 	cbi   _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN
-	WAIT_ZL 134                     ; 136 cy normal HSYNC pulse
+	rcall bl6_audio_step            ; 28 cy exact (10th VSYNC audio sample -> 262/frame!)
+	WAIT_ZL 106                     ; 136 cy normal HSYNC pulse exact (28 + 106 + 2)
 	sbi   _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN
 	pop   r19
 	pop   r18
@@ -644,17 +653,19 @@ Thin_Progress_Bar:
 	push  r24
 	push  r25
 	WAIT_ZL 202
-	lds   r24,     pal_fg + 2       ; Active theme accent fill (fallback 0x38 green)
+	ldi   ZL,      lo8(pal_fg)
+	ldi   ZH,      hi8(pal_fg)
+	ldd   r24,     Z + 2            ; Active theme accent fill (fallback 0x38 green)
 	tst   r24
 	brne  1f
 	ldi   r24,     0x38
 1:
-	lds   r25,     pal_fg           ; Active theme track color (fallback 0xFF white)
+	ld    r25,     Z                ; Active theme track color (fallback 0xFF white)
 	tst   r25
 	brne  2f
 	ldi   r25,     0xFF
 2:
-	lds   r0,      ui_ctrl + 5      ; progress_px (0..255); ZL/ZH/r0/r1 already saved!
+	ldd   r0,      Z + 37           ; ui_ctrl + 5 = progress_px (0..255)
 	clr   ZH
 3:
 	mov   ZL,      r25              ; Theme track
@@ -851,15 +862,7 @@ joypad_bit:
 	ror r24
 	dec r18
 	brne joypad_bit
-	; If bit 15 is set and NOT 0xFFFF (P1 keyboard idle-low), shift 16-bit SNES mouse ext into r23:r22.
-	clr   r22
-	clr   r23
-	sbrs  r25,     7
-	ret
-	mov   r19,     r24
-	and   r19,     r25
-	cpi   r19,     0xFF
-	breq  joypad_ret
+	; Always clock 16-bit extended word into r23:r22 (mouse dy:dx; 0x0000 on joypad/unplugged).
 	ldi   r18,     16
 joypad32_bit:
 	rcall joypad_clk_bit            ; Carry = active-low data bit
@@ -867,7 +870,6 @@ joypad32_bit:
 	rol   r23
 	dec   r18
 	brne  joypad32_bit
-joypad_ret:
 	ret
 joypad_clk_bit:
 	cbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_CLOCK_PIN

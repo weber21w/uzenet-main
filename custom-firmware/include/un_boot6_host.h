@@ -56,8 +56,8 @@ extern "C" {
 #define BL6_CUR_H              10u
 #define BL6_CUR_HIDDEN         200u    /* Safe hidden Y (>= 192, never wraps into < 16) */
 #define BL6_ADDR_AUDIO_BUF     0x0C00u
-#define BL6_AUDIO_BUF_SIZE     512u    /* 256 pairs x 2 B = ~2 frames @ 15.18 kHz 8-bit PCM */
-#define BL6_AUDIO_SAMPLE_RATE  15180u  /* 253 HSYNC scanlines/frame x 60 Hz */
+#define BL6_AUDIO_BUF_SIZE     512u    /* 256 pairs x 2 B = ~1.95 frames @ 15.734 kHz 8-bit PCM */
+#define BL6_AUDIO_SAMPLE_RATE  15734u  /* All 262 NTSC scanlines/frame (including VSYNC) */
 #define BL6_RAM_WRITE_LO       0x0100u
 #define BL6_RAM_WRITE_HI       0x0E00u /* Exclusive upper bound (protects res_sd_sector @ 0x0E00) */
 
@@ -232,6 +232,13 @@ typedef enum {
 #define BL6_MAX_ONLINE         64u
 #endif
 #endif
+#ifndef BL6_MAX_LIVE
+#ifdef __XTENSA__
+#define BL6_MAX_LIVE           16u
+#else
+#define BL6_MAX_LIVE           32u
+#endif
+#endif
 #define BL6_LIST_VISIBLE_ROWS  15u
 #define BL6_MAX_FAVS           12u
 #define BL6_MAX_DIR_DEPTH      4u
@@ -241,6 +248,18 @@ typedef enum {
 #define BL6_RUCAT3_MAGIC       "RUCAT3\0\0"
 #define BL6_RUCAT3_HEADER_LEN  10u
 #define BL6_RUCAT3_RECORD_LEN  64u
+
+/* Live UzeNet players / active rooms feed (RULIV1 via HTTP "live.bin") */
+#define BL6_RULIV1_MAGIC       "RULIV1\0\0"
+#define BL6_RULIV1_HEADER_LEN  12u
+#define BL6_RULIV1_RECORD_LEN  28u
+
+enum {
+    BL6_LIVE_STATE_WEB   = 0u,
+    BL6_LIVE_STATE_WAIT  = 1u,
+    BL6_LIVE_STATE_PLAY  = 2u,
+    BL6_LIVE_STATE_RADIO = 3u
+};
 
 #define BL6_T5_CMD_CHECK       0x01u
 #define BL6_T5_CMD_CATALOG     0x02u
@@ -261,7 +280,8 @@ enum {
     BL6_VIEW_SD       = 0u,
     BL6_VIEW_ONLINE   = 1u,
     BL6_VIEW_SETTINGS = 2u,
-    BL6_VIEW_COLORS   = 3u
+    BL6_VIEW_COLORS   = 3u,
+    BL6_VIEW_LIVE     = 4u
 };
 
 enum {
@@ -367,6 +387,14 @@ typedef struct {
 } UnBoot6OnlineEntry;
 
 typedef struct {
+    char     name[16];     /* Display name + NUL */
+    char     rom_id[9];    /* 8-byte Room ROM ID + NUL (empty if web/idle) */
+    uint8_t  state;        /* BL6_LIVE_STATE_* */
+    uint8_t  players;      /* Active players in room/game */
+    uint8_t  slots;        /* Room slot capacity (0 if solo/web) */
+} UnBoot6LiveEntry;
+
+typedef struct {
     /* Transmit bytes to AVR UART */
     void (*tx)(void *ctx, const uint8_t *data, size_t len);
     /* Drain UART TX and switch baud rate */
@@ -415,6 +443,7 @@ typedef struct {
     int16_t      mouse_x;       /* 0..227 px (38*6) */
     int16_t      mouse_y;       /* 0..191 px (24*8) */
     uint8_t      mouse_active;
+    uint8_t      mouse_absent_ticks; /* Debounce frames without BL6_MOUSE_SIG_BIT */
     uint8_t      audio_rd_pair; /* Latest AVR OCR0B ring read cursor (0..255 pairs) */
     uint8_t      audio_wr_pair; /* Shadow of ui_ctrl[6] ring write cursor (0..255 pairs) */
     uint32_t     audio_phase;   /* 16.16 fixed-point synth phase */
@@ -492,7 +521,16 @@ typedef struct {
     uint8_t            online_scroll_top;
     uint8_t            online_source;     /* BL6_NET_SRC_* */
     uint8_t            online_synced;
-    uint8_t            view_mode;         /* BL6_VIEW_SD or BL6_VIEW_ONLINE */
+    uint8_t            view_mode;         /* BL6_VIEW_* */
+
+    /* Live UzeNet players & active rooms (RULIV1 via HTTP "live.bin") */
+    UnBoot6LiveEntry   live[BL6_MAX_LIVE];
+    uint16_t           live_total;
+    uint8_t            live_count;
+    uint8_t            live_sel_idx;
+    uint8_t            live_scroll_top;
+    uint8_t            live_synced;
+    uint16_t           live_refresh_ticks;
     uint8_t            auto_update;       /* 1 = auto-update outdated ROMs on launch */
     uint8_t            t5_catalog_active;
     uint8_t            t5_poll_ticks;
@@ -627,6 +665,12 @@ uint32_t un_boot6_crc32_update(uint32_t crc, const uint8_t *data, size_t len);
 
 /* Parse a RUCAT3 binary catalog buffer into h->online[]; returns parsed count or <0 on invalid header */
 int un_boot6_parse_rucat3(UnBoot6Host *h, const uint8_t *buf, size_t len);
+
+/* Parse a RULIV1 binary live-players payload into h->live[]; returns parsed count or <0 on invalid header */
+int un_boot6_parse_ruliv1(UnBoot6Host *h, const uint8_t *buf, size_t len);
+
+/* Sync live UzeNet players from HTTP "live.bin" (RULIV1) */
+bool un_boot6_sync_live(UnBoot6Host *h);
 
 /* Encode a 25-byte Room Tunnel 5 CMD_GET request (matching uzenet_roms_encode_get) */
 size_t un_boot6_t5_encode_get(uint8_t out[25], const char id[8], uint32_t build,

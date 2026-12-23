@@ -1,0 +1,40 @@
+ArduGolf Patch 29 (Build 2026122305) — Fix Double-Projected Shared Vertices Near Camera
+=======================================================================================
+
+Root Cause
+----------
+In coproc/ag_render3d.c (draw_course_and_ball), vertices NOT referenced by any
+near-plane-straddling face were pre-projected in place into 2D screen pixels
+(vdist = 0xFFFF), while vertices referenced by a near-plane-straddling face were
+kept in 3D camera space (vdist = 1).
+
+When an unclipped face F (all 3 vertices with z >= AG_ZNEAR) shared one vertex
+with a near-plane-straddling face (vdist == 1) and two other vertices that were
+already pre-projected in place (vdist == 0xFFFF), the dispatch condition:
+    if (v0.vdist == 0xFFFF && v1.vdist == 0xFFFF && v2.vdist == 0xFFFF)
+evaluated false and routed F into emit_clipped_tri(), which called project_cam()
+a SECOND time on the already-projected 2D pixel coordinates — pulling those
+vertices straight toward screen center (80, 44) and stretching wall polygons
+across the fairway whenever the camera rolled close to course walls.
+
+Fix
+---
+- Dispatch strictly on near-plane straddling (v0->z < AG_ZNEAR || v1->z < AG_ZNEAR
+  || v2->z < AG_ZNEAR), which guarantees all 3 vertices passed to emit_clipped_tri()
+  still hold raw 3D camera coordinates (vdist == 1).
+- For non-straddling faces, check each vertex's vdist == 0xFFFF independently so
+  already-projected vertices are used directly and raw 3D shared vertices are
+  projected exactly once.
+- Added an 8-unit margin to the frustum clipcode reject check to prevent any
+  borderline pixel clipping.
+
+Validation
+----------
+- Reproduced exact Hole 1 corner bank-shot rolling camera angle (PWR 110, ball
+  rolling right past the corner wall with heavy near-plane clipping): all 8
+  captured frames show crisp, geometrically exact walls and fairway polygons
+  with zero stretching or mis-projected vertices (err_count == 0).
+- Build: 57,736 B Flash (88.1%), 3,509 B SRAM (85.7%, 587 B remaining >= 512 B).
+- Single-file UZFILES1 UZE: 277,036 B, SHA-256:
+  9f13370b3bf4c5d9755f0c19029903fc46f38a9c3df474694ebddc522cb91dbe
+- Paired 2P UzeNet v4 (--course 1 --baud 9600 --cancel-check): PASS.

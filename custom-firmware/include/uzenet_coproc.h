@@ -841,9 +841,10 @@ enum {
     COPROC_FB_OP_STIC           = 0x1B, /* Native Intellivision AY-3-8900 STIC 16-color renderer */
     COPROC_FB_OP_RASTER_LAYERS  = 0x1C, /* Generic 1bpp scanline bit-layer compositor + overlap mask */
     COPROC_FB_OP_SPHERE_Z       = 0x1D, /* 3D lit/rolling/striped/specular sphere with contact shadow */
-    COPROC_FB_OP_UI_BOX         = 0x1E, /* Composite 3D beveled GUI panel/button/window box */
-    COPROC_FB_OP_STIPPLE_RECT   = 0x1F, /* 8x8 1bpp repeating stipple/dither pattern fill */
-    COPROC_FB_OP_TEXT_GRID      = 0x20  /* Arena-backed cols x rows text/attribute grid */
+    COPROC_FB_OP_LINE_BATCH     = 0x1E, /* Batched clipped vector line segments (optional max/add glow) */
+    COPROC_FB_OP_UI_BOX         = 0x1F, /* Composite 3D beveled GUI panel/button/window box */
+    COPROC_FB_OP_STIPPLE_RECT   = 0x20, /* 8x8 1bpp repeating stipple/dither pattern fill */
+    COPROC_FB_OP_TEXT_GRID      = 0x21  /* Arena-backed cols x rows text/attribute grid */
 };
 
 #define COPROC_UIBOX_SUNKEN   (1u << 0) /* Swap hi/lo bevel colors (sunken well) */
@@ -853,7 +854,7 @@ enum {
 #define COPROC_UIBOX_OUTLINE  (1u << 4) /* 1px outer frame in out_col around bevel */
 
 typedef struct COPROC_PACKED {
-    uint8_t  op;           /* COPROC_FB_OP_UI_BOX (0x1E); w==0||h==0 is a probe no-op */
+    uint8_t  op;           /* COPROC_FB_OP_UI_BOX (0x1F); w==0||h==0 is a probe no-op */
     uint8_t  flags;        /* COPROC_UIBOX_* */
     int16_t  x, y;
     uint16_t w, h;
@@ -867,7 +868,7 @@ typedef struct COPROC_PACKED {
 #define COPROC_STIPPLE_WORLD_ALIGN (1u << 1) /* Align 8x8 tile to FB (x&7, y&7) */
 
 typedef struct COPROC_PACKED {
-    uint8_t  op;           /* COPROC_FB_OP_STIPPLE_RECT (0x1F) */
+    uint8_t  op;           /* COPROC_FB_OP_STIPPLE_RECT (0x20) */
     uint8_t  flags;        /* COPROC_STIPPLE_* */
     int16_t  x, y;
     uint16_t w, h;
@@ -881,7 +882,7 @@ typedef struct COPROC_PACKED {
 #define COPROC_TGRID_ATTR     (1u << 2) /* 2 B/cell: [char, attr], attr=(bg<<4)|fg */
 
 typedef struct COPROC_PACKED {
-    uint8_t  op;           /* COPROC_FB_OP_TEXT_GRID (0x20) */
+    uint8_t  op;           /* COPROC_FB_OP_TEXT_GRID (0x21) */
     uint8_t  text_slot;    /* Arena slot containing text (or char+attr) grid */
     uint16_t text_off;     /* Byte offset inside text_slot */
     uint8_t  font_slot;    /* Arena slot containing 1bpp font glyphs */
@@ -1179,6 +1180,31 @@ typedef struct COPROC_PACKED {
     int8_t   lx, ly, lz;   /* Q0.7 (-127..127) light dir (0,0,0 => default (-38,-56,108)) */
     int8_t   sh_dx, sh_dy; /* Shadow offset px (0,0 => auto (+r/3,+r/2) when SHADOW) */
 } coproc_fb_op_sphere_z_t;
+
+#define COPROC_LB_FLAG_U8_COORDS  (1u << 0) /* 6-byte {u8 x0,y0,x1,y1,color,flags} vs 10-byte i16 */
+#define COPROC_LB_FLAG_MAX_BLEND  (1u << 1) /* dst = max(dst, color) for CRT phosphor intensity */
+#define COPROC_LB_FLAG_ADD_CLAMP  (1u << 2) /* dst = min(max_c, dst + color) for additive glow */
+
+typedef struct COPROC_PACKED {
+    uint8_t  op;           /* COPROC_FB_OP_LINE_BATCH (0x1E) */
+    uint8_t  slot_id;      /* Arena slot holding packed line records */
+    uint16_t byte_offset;  /* Byte offset into slot */
+    uint16_t count;        /* Number of line segments */
+    uint8_t  flags;        /* COPROC_LB_FLAG_* */
+    uint8_t  color_max;    /* Clamp max for ADD_CLAMP (0 => 15 in 4bpp, 255 in 8bpp) */
+} coproc_fb_op_line_batch_t;
+
+typedef struct COPROC_PACKED {
+    uint8_t x0, y0, x1, y1;
+    uint8_t color;
+    uint8_t flags;         /* bit0=skip, bit1=endpoint glow dot */
+} coproc_line_rec6_t;
+
+typedef struct COPROC_PACKED {
+    int16_t x0, y0, x1, y1;
+    uint8_t color;
+    uint8_t flags;         /* bit0=skip, bit1=endpoint glow dot */
+} coproc_line_rec10_t;
 
 typedef struct COPROC_PACKED {
     uint8_t  op;           /* COPROC_FB_OP_CLIP (w==0 or h==0 resets to full FB) */
@@ -1711,7 +1737,8 @@ enum {
     COPROC_CPU_6502   = 1,
     COPROC_CPU_Z80    = 2,
     COPROC_CPU_68000  = 3,
-    COPROC_CPU_CP1610 = 4  /* General Instrument CP1610 16-bit word-addressed core (Intellivision) */
+    COPROC_CPU_CP1610 = 4, /* General Instrument CP1610 16-bit word-addressed core (Intellivision) */
+    COPROC_CPU_6809   = 5  /* Motorola 6809 8/16-bit CPU core (Vectrex, CoCo, Dragon, arcade) */
 };
 
 enum {
@@ -2375,6 +2402,17 @@ typedef struct {
 } coproc_cp1610_t;
 
 typedef struct {
+    uint8_t  a, b, dp, cc; /* CC: E=80 F=40 H=20 I=10 N=08 Z=04 V=02 C=01 */
+    uint16_t x, y, u, s, pc;
+    uint8_t  irq_line;
+    uint8_t  firq_line;
+    uint8_t  nmi_pending;
+    uint8_t  nmi_armed;    /* Armed after first load/write to S */
+    uint8_t  halted;       /* 1=CWAI, 2=SYNC */
+    uint8_t  reserved;
+} coproc_6809_t;
+
+typedef struct {
     uint8_t   mode;         /* COPROC_PAGER_OFF / FLASH / HOST */
     uint8_t   num_frames;   /* 1..COPROC_MAX_PAGE_CACHE */
     uint16_t  page_count;   /* virtual page limit (0 => unwrapped within slot) */
@@ -2470,6 +2508,7 @@ typedef struct coproc_cpu_ext_s {
     uint8_t             trap_pad;
     uint32_t            total_cycles;
     uint32_t            io_next_event;
+    uint32_t            io_fast_fwd_until;
     coproc_vm_state_t   io_vm;
 
     uint8_t           (*vm_step_cb)(void *ctx, coproc_vm_state_t *vm, uint16_t fuel,
@@ -2497,7 +2536,8 @@ enum {
     COPROC_ENGINE_6502   = 3,
     COPROC_ENGINE_Z80    = 4,
     COPROC_ENGINE_68000  = 5,
-    COPROC_ENGINE_CP1610 = 6
+    COPROC_ENGINE_CP1610 = 6,
+    COPROC_ENGINE_6809   = 7
 };
 
 typedef struct {
@@ -2564,6 +2604,7 @@ typedef struct {
         coproc_z80_t        cpuz80;
         coproc_68k_t        cpu68k;
         coproc_cp1610_t     cp1610;
+        coproc_6809_t       cpu6809;
     } exec;
 
     /* Lazily allocated generic APU / synth bank (0 B when inactive) */
@@ -3215,6 +3256,9 @@ void     coproc_68k_reset(coproc_68k_t *c, coproc_cpu_bus_t *bus,
 uint32_t coproc_68k_step(coproc_68k_t *c, coproc_cpu_bus_t *bus, uint32_t budget);
 void     coproc_cp1610_reset(coproc_cp1610_t *c, uint16_t init_pc, uint16_t init_sp);
 uint32_t coproc_cp1610_step(coproc_cp1610_t *c, coproc_cpu_bus_t *bus, uint32_t budget);
+void     coproc_6809_reset(coproc_6809_t *c, coproc_cpu_bus_t *bus,
+                           uint16_t init_pc, uint16_t init_sp);
+uint32_t coproc_6809_step(coproc_6809_t *c, coproc_cpu_bus_t *bus, uint32_t budget);
 uint8_t  coproc_cpu_bus_read(coproc_cpu_bus_t *bus, uint32_t addr);
 void     coproc_cpu_bus_write(coproc_cpu_bus_t *bus, uint32_t addr, uint8_t val, int bypass_ro);
 uint8_t  coproc_cpu_io_vm_invoke(coproc_cpu_ext_t *ext, uint32_t addr, uint8_t val, uint32_t op);

@@ -80,7 +80,7 @@ static MusicVoice g_mus;
 void ag_audio_init(void) {
     for (uint16_t i = 0; i < AUDIO_RING_SIZE; i++) g_audio_ring[i] = 128u;
     g_audio_rpos = 0;
-    g_audio_wpos = 512u;
+    g_audio_wpos = 384u;
     for (uint8_t v = 0; v < SFX_VOICES; v++) {
         g_voices[v].rem_samples = 0u;
         g_voices[v].cur_s8 = 0;
@@ -300,11 +300,11 @@ void ag_audio_pump(void) {
     rp = g_audio_rpos;
 #endif
     uint16_t filled = (uint16_t)((g_audio_wpos - rp) & AUDIO_RING_MASK);
-    if (filled > 896u) {
+    if (filled > 480u) {
         g_audio_wpos = (uint16_t)((rp + 32u) & AUDIO_RING_MASK);
         filled = 32u;
     }
-    uint16_t target = 700u;
+    uint16_t target = 440u;
     uint8_t sfx_on = (g_voices[0].rem_samples | g_voices[1].rem_samples |
                       (uint8_t)g_voices[0].cur_s8 | (uint8_t)g_voices[1].cur_s8) ? 1u : 0u;
     uint8_t mus_on = ((g_master_enabled && g_mus.active && g_mus.enabled &&

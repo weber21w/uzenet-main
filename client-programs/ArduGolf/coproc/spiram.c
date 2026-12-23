@@ -59,9 +59,9 @@ void spiram_wait_main_safe(void) {
     for (;;) {
         uint16_t a, b;
         do { a = g_scanline; b = g_scanline; } while (a != b);
-        /* Safe blanking bands: top (10..57, before PREFETCH_LINE 61) or
-         * bottom VBlank (174..257). */
-        if ((a >= 10u && a <= 57u) || (a >= VBLANK_LINE && a <= 257u)) return;
+        /* Safe blanking bands: SPI RAM is ONLY touched by video ISR on lines
+         * 61..173, so 0..58 (incl. VSYNC) and 174..261 form one unbroken window! */
+        if (a <= 58u || a >= VBLANK_LINE) return;
     }
 }
 
