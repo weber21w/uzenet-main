@@ -72,7 +72,9 @@
     "coproc-ccc-delta-cap256-v1",
     "coproc-tms9918-4bpp-v1",
     "coproc-cpu-beam-mmu-v1",
-    "coproc-apu-lfo-adpcm2-v1"
+    "coproc-apu-lfo-adpcm2-v1",
+    "coproc-cp1610-cpu-v1",
+    "coproc-stic-ay38900-4bpp-v1"
   ],
   "bootloader_sha256": "224ab9dd6e53102175b26394b24defce25204ad966578f381538f5d685f5900d",
   "sha256": {
@@ -149,11 +151,14 @@
     "source-coproc-20261222c.tar.gz": "9f0196aebf1eadeb04e9b6586be84a0dca9b93d661981a5584c73ced0112d95f",
     "cuzebox-coproc-20261222d.js": "f0a567796342e97c8df118099de86c1970fd4b9d41607e36e3590f606dce8758",
     "cuzebox-coproc-20261222d.wasm": "85cf1a68f2ac08f8ac05b6f317c5206b8eca096999dfa1efb3c170c2993975dc",
-    "source-coproc-20261222d.tar.gz": "a280332ac09d2e647da4c3a8edd9b51de7b8748b821c6bb6a7056deb5500af4c"
+    "source-coproc-20261222d.tar.gz": "a280332ac09d2e647da4c3a8edd9b51de7b8748b821c6bb6a7056deb5500af4c",
+    "cuzebox-coproc-20261222e.js": "53021bcf4060f0a5eb201e511a47e4bc1b72aed9f6f9e3df4a5dd2b0b8375fe1",
+    "cuzebox-coproc-20261222e.wasm": "2531f565f9685c59fd01a513f1586f7f1868d2e399ce41dc9b097efa300bfc13",
+    "source-coproc-20261222e.tar.gz": "9dd94ab66d8eb44e73edb643f9887ed104c65fb1d7a9b0cf75d3bce46c77aef9"
   },
-  "active_browser": "cuzebox-coproc-20261222d.js",
+  "active_browser": "cuzebox-coproc-20261222e.js",
   "active_frontend": "uzenet-status-20261216.js",
-  "release": "coproc-20261222d",
+  "release": "coproc-20261222e",
   "base_build_provenance": {
     "base_source_sha256": "8f7dba48bfe6608620c04ae735d4bc84621498902286ac772572b4ff44d89dd7",
     "base_wasm_reproduced_exactly": true,
@@ -172,7 +177,7 @@
       "main.c"
     ]
   },
-  "base_release": "coproc-20261222c",
+  "base_release": "coproc-20261222d",
   "retained_base_source": "source-base-73f53ac632c30fc0.tar.gz",
   "retained_features": [
     "uzenet-uart-v4",
@@ -224,7 +229,7 @@
     "uzenet-audio47-20261207.js",
     "uzenet.js"
   ],
-  "source_archive": "source-coproc-20261222d.tar.gz",
+  "source_archive": "source-coproc-20261222e.tar.gz",
   "deployment": {
     "name": "boneshakers-rejoin-20261215",
     "created_utc": "2026-12-15T03:28:50.834855+00:00",
