@@ -75,10 +75,12 @@
       if (Module.installBundledFiles) Module.installBundledFiles(bytes, '/user/roms');
       Module.FS.writeFile(path, bytes);
       if (!Module.ccall('mainui_load_rom_file', 'number', ['string'], [path])) throw new Error('The emulator could not load this ROM.');
-      if ((game.room_rom_id === 'UNOS0002' || game.room_rom_id === 'UZTUBE01') && Module._web_uart_unmux) Module._web_uart_unmux(1);
+      if ((game.room_rom_id === 'UNOS0002' || game.room_rom_id === 'UZTUBE01' || game.room_rom_id === 'UZWB0001') && Module._web_uart_unmux) Module._web_uart_unmux(1);
       upload.value = '';
       progress.textContent = game.room_rom_id === 'UNOS0002'
         ? `Loaded ${game.title} — 288x216 Coprocessor desktop active. Use Arrows + S/A (or enable SNES Mouse in Input menu); Start → Music Player → Radio → Play for live audio.`
+        : game.room_rom_id === 'UZWB0001'
+        ? `Loaded ${game.title} — 16-color Coprocessor Whiteboard active. Arrows+S draw/click (or enable SNES Mouse); press Enter → S to join Lobby & Voice.`
         : game.room_rom_id === 'UZTUBE01' ? `Loaded ${game.title} — auto-connecting over UMX1. Press S (A) to play, W (X) for thumbnail, Q (Y) to search.` : game.room_rom_id === 'UZRADIO1'
         ? `Loaded ${game.title} — click Play as guest or Connect online.`
         : `Loaded ${game.title} — press Enter to start. Connect online for UzeNet matches.`;

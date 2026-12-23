@@ -112,6 +112,14 @@ enum {
 #define WB_MAX_REM_CUR  8u
 #define WB_MAX_ROOMS    6u
 
+/* Embedded 20-byte UzeNet ROM identity (UZROMID1 | room_rom_id[8] | build_le32)
+ * so both uzenet.us/try/ (/whiteboard/ws) and the official ROM catalog detect it. */
+static const uint8_t k_wb_rom_id[20] PROGMEM __attribute__((used)) = {
+    'U','Z','R','O','M','I','D','1',
+    'U','Z','W','B','0','0','0','1',
+    0x01u, 0x00u, 0x00u, 0x00u
+};
+
 static const uint8_t wb_font5x7[95][5] PROGMEM = {
 #include "font5x7.inc"
 };
