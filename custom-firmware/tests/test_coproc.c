@@ -3082,104 +3082,39 @@ int main(void) {
         assert(tall_below == 0);
     }
 
-    /* Suite 39: Native Atari 2600 (6507 + TIA + RIOT 6532 + F8/F6 + TIA Audio) */
+    /* Suite 39: Generic Bus Addr-Map + MemMap Bank-Switch + Beam VM-Flush/Swallow + RASTER_LAYERS */
     {
         dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 151, 0, NULL, 0);
         assert(env.last_op == COPROC_RSP_ACK);
 
-        /* Configure 160x192 packed 4bpp FB */
-        coproc_cmd_fb_config_t fcfg; memset(&fcfg, 0, sizeof(fcfg));
-        fcfg.width = 160; fcfg.height = 192; fcfg.out_fmt = COPROC_FMT_4BPP;
-        fcfg.flags = COPROC_FB_FLAG_PACKED_4BPP;
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 143, 0, &fcfg, sizeof(fcfg));
-        assert(env.last_op == COPROC_RSP_ACK);
-
-        /* Configure APU with pin ring enabled (TIA audio sink) */
-        coproc_cmd_apu_config_t acfg; memset(&acfg, 0, sizeof(acfg));
-        acfg.num_voices = 1;
-        acfg.out_fmt = COPROC_APU_OUT_MONO_U8;
-        acfg.out_rate = 15734;
-        acfg.master_vol = 255;
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_CONFIG, 144, 0, &acfg, sizeof(acfg));
-        assert(env.last_op == COPROC_RSP_ACK);
-        coproc_apu_op_pin_cfg_t pcfg; memset(&pcfg, 0, sizeof(pcfg));
-        pcfg.op = COPROC_APU_W_PIN_CFG;
-        pcfg.flags = COPROC_APU_PIN_ENABLE;
-        pcfg.vol = 255;
-        pcfg.cpu_hz = 1193182u;
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 145, 0, &pcfg, sizeof(pcfg));
-        assert(env.last_op == COPROC_RSP_ACK);
-
-        /* Build an 8 KiB F8 Atari 2600 test ROM:
-         * Bank 0 ($F000): switches to Bank 1 via LDA $1FF9 -> jumps to $F010 in Bank 1.
-         * Bank 1 ($F010):
-         *   - Tests RIOT RAM ($80 = $5A), RIOT TIM64T ($296 = #10)
-         *   - Tests SWCHA/INPT4 input read into $81/$82
-         *   - Sets TIA audio: AUDC0=4 (pure tone), AUDF0=10, AUDV0=12
-         *   - Positions P0 and P1 overlapping at X=3 (during HBlank RESP0/RESP1),
-         *     sets COLUBK=$80 (Dark Blue=10), COLUPF=$C8 (Bright Green=14),
-         *     COLUP0=$1E (Yellow=5), COLUP1=$44 (Red=7), PF0=$F0, GRP0=$FF, GRP1=$FF
-         *   - Draws 1 NTSC frame (3 VSYNC + 37 VBLANK + 192 visible + 30 overscan)
-         *   - Latches CXPPMM ($07) into RIOT RAM $83 and repeats! */
+        /* --- Part A & B: 6502 + ADDR_MAP (13-bit mirroring) + MEM_MAP + BANK_MAP
+         *     + BEAM (TAPE_SWALLOW + VM_FLUSH) + IO_HOOK_VM --- */
+        /* Slot 0: 8 KiB 2-bank ROM (ARENA_RO) */
         uint8_t rom8k[8192];
         memset(rom8k, 0xEA, sizeof(rom8k));
-        /* Bank 0 @ $F000 */
-        int pc = 0;
-        rom8k[pc++] = 0xAD; rom8k[pc++] = 0xF9; rom8k[pc++] = 0x1F; /* LDA $1FF9 (switch to bank 1) */
-        rom8k[pc++] = 0x4C; rom8k[pc++] = 0x10; rom8k[pc++] = 0xF0; /* JMP $F010 */
-        rom8k[0x0FFC] = 0x00; rom8k[0x0FFD] = 0xF0; /* Reset vector -> $F000 */
-
-        /* Bank 1 @ $1010 (offset 4096 + 0x10) */
-        int b1 = 4096 + 0x10;
-        uint8_t prog[] = {
-            0x78, 0xD8,                   /* SEI; CLD */
+        /* Bank 0 @ $1000 (mirrored from $F000): LDA $1FF9 (switch to bank 1), JMP $F010 */
+        rom8k[0x000] = 0xAD; rom8k[0x001] = 0xF9; rom8k[0x002] = 0x1F;
+        rom8k[0x003] = 0x4C; rom8k[0x004] = 0x10; rom8k[0x005] = 0xF0;
+        rom8k[0xFFC] = 0x00; rom8k[0xFFD] = 0xF0; /* Reset vector -> $F000 */
+        /* Bank 1 @ $1010:
+         *   LDX #$FF; TXS
+         *   LDA #$A5; PHA               -> pushes to $01FF, mirrored to $00FF!
+         *   LDA #$33; STA $000C         -> swallowed by TAPE_SWALLOW, must NOT overwrite page0[$0C]!
+         *   LDA $000C; STA $80          -> must read preserved $99 from page0[$0C]
+         *   STA $0002                   -> WSYNC snap to line 1
+         *   LDA $0000                   -> read-barrier! Triggers VM_FLUSH (op=4) which sets page0[0]=$C3!
+         *   STA $81                     -> store barrier-updated value $C3
+         *   JAM ($02) */
+        const uint8_t prog[] = {
             0xA2, 0xFF, 0x9A,             /* LDX #$FF; TXS */
-            0xA9, 0x5A, 0x85, 0x80,       /* LDA #$5A; STA $80 (RIOT RAM test) */
-            0xA9, 0x04, 0x85, 0x15,       /* LDA #4; STA AUDC0 */
-            0xA9, 0x0A, 0x85, 0x17,       /* LDA #10; STA AUDF0 */
-            0xA9, 0x0C, 0x85, 0x19,       /* LDA #12; STA AUDV0 */
-            /* Frame loop @ $F025 */
-            0xA9, 0x02, 0x85, 0x01,       /* LDA #2; STA VBLANK (on) */
-            0x85, 0x00,                   /* STA VSYNC (on) */
-            0x85, 0x02, 0x85, 0x02, 0x85, 0x02, /* 3x STA WSYNC */
-            0xA9, 0x00, 0x85, 0x00,       /* LDA #0; STA VSYNC (off) */
-            /* 37 VBLANK lines via RIOT TIM64T */
-            0xA9, 0x2B, 0x8D, 0x96, 0x02, /* LDA #43; STA TIM64T ($296) */
-            /* Read inputs into $81/$82 */
-            0xAD, 0x80, 0x02, 0x85, 0x81, /* LDA SWCHA; STA $81 */
-            0xA5, 0x0C, 0x85, 0x82,       /* LDA INPT4; STA $82 */
-            /* Position P0 & P1 during HBlank -> both at X=3 (overlap!) */
-            0x85, 0x02,                   /* STA WSYNC */
-            0x85, 0x10, 0x85, 0x11,       /* STA RESP0; STA RESP1 */
-            0x85, 0x2C,                   /* STA CXCLR */
-            /* Wait for RIOT timer (INTIM == 0) */
-            0xAD, 0x84, 0x02, 0xD0, 0xFB, /* WaitVB: LDA INTIM; BNE WaitVB */
-            0x85, 0x02,                   /* STA WSYNC */
-            /* Setup colors & graphics and turn off VBLANK */
-            0xA9, 0x80, 0x85, 0x09,       /* COLUBK = $80 (Dark Blue -> 10) */
-            0xA9, 0xC8, 0x85, 0x08,       /* COLUPF = $C8 (Bright Green -> 14) */
-            0xA9, 0x1E, 0x85, 0x06,       /* COLUP0 = $1E (Yellow -> 5) */
-            0xA9, 0x44, 0x85, 0x07,       /* COLUP1 = $44 (Red -> 7) */
-            0xA9, 0xF0, 0x85, 0x0D,       /* PF0 = $F0 (leftmost 16 px) */
-            0xA9, 0xFF, 0x85, 0x1B,       /* GRP0 = $FF */
-            0xA9, 0xFF, 0x85, 0x1C,       /* GRP1 = $FF */
-            0xA9, 0x00, 0x85, 0x01,       /* VBLANK = 0 (beam active) */
-            /* 192 visible lines */
-            0xA2, 0xC0,                   /* LDX #192 */
-            0x85, 0x02, 0xCA, 0xD0, 0xFB, /* VisLoop: STA WSYNC; DEX; BNE VisLoop */
-            /* Latch collision CXPPMM ($07) into $83 */
-            0xA5, 0x07, 0x85, 0x83,       /* LDA CXPPMM; STA $83 */
-            0xA9, 0x02, 0x85, 0x01,       /* VBLANK = 2 */
-            0xA2, 0x1E,                   /* LDX #30 overscan */
-            0x85, 0x02, 0xCA, 0xD0, 0xFB, /* OvLoop: STA WSYNC; DEX; BNE OvLoop */
-            0x4C, 0x25, 0xF0              /* JMP $F025 */
+            0xA9, 0xA5, 0x48,             /* LDA #$A5; PHA ($01FF -> $00FF) */
+            0xA9, 0x33, 0x85, 0x0C,       /* LDA #$33; STA $0C (swallowed into tape!) */
+            0xA5, 0x0C, 0x85, 0x80,       /* LDA $0C; STA $80 (reads untouched $99) */
+            0x85, 0x02,                   /* STA $02 (WSYNC) */
+            0xA5, 0x00, 0x85, 0x81,       /* LDA $00 (barrier -> VM_FLUSH sets $C3); STA $81 */
+            0x02                          /* HALT */
         };
-        memcpy(&rom8k[b1], prog, sizeof(prog));
-        /* Also mirror jump at Bank 1 $F000 just in case */
-        rom8k[4096 + 0x00] = 0x4C; rom8k[4096 + 0x01] = 0x10; rom8k[4096 + 0x02] = 0xF0;
-        rom8k[4096 + 0x0FFC] = 0x00; rom8k[4096 + 0x0FFD] = 0xF0;
-
-        /* Upload 8 KiB ROM into Arena Slot 0 in 256-byte chunks */
+        memcpy(&rom8k[4096 + 0x10], prog, sizeof(prog));
         for (uint16_t off = 0; off < 8192; off += 256) {
             uint8_t pkt[sizeof(coproc_cmd_arena_load_t) + 256];
             coproc_cmd_arena_load_t al = { 0, COPROC_BUF_CPU_MEM, off, 8192 };
@@ -3189,76 +3124,183 @@ int main(void) {
             assert(env.last_op == COPROC_RSP_ACK);
         }
 
-        /* Configure COPROC_CPU_A2600 (RAM slot 0, reset vector) */
-        coproc_cmd_cpu_config_t acpu = { COPROC_CPU_A2600, 0, 0xFFFFu, 0, COPROC_CPU_CFG_RESET };
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_CONFIG, 180, 0, &acpu, sizeof(acpu));
+        /* Slot 1 (1024 B): [0..255] = beam tape (4B hdr + 63 events),
+         *                  [256..1023] = page0 RAM ($0000..$02FF) + VM mbox @ 960 + stack @ 1020 */
+        uint8_t s1[1024];
+        memset(s1, 0, sizeof(s1));
+        s1[256 + 0x0C] = 0x99u; /* Pre-populated read-only register at $000C */
+        load_slot(&ctx, &env, 1, COPROC_BUF_RAW, s1, sizeof(s1));
+
+        /* Slot 2: Tiny handcrafted VM program for BEAM_FLUSH (op=4):
+         *   Writes 0xC3 to data[256 + 0] (page0[0]), increments data[256 + 0x82] (flush count),
+         *   and yields (COPROC_VM_SYS_YIELD) in a loop!
+         *   VM ISA: LDI16 r1, 256; LDI8 r2, 0xC3; ST8 [r1+0], r2;
+         *           LD8 r3, [r1+0x82]; ADD r3, 1 (via LDI8 r4,1; ADD r3,r3,r4); ST8 [r1+0x82], r3;
+         *           SYS YIELD; BR -back */
+        uint16_t vm_code[] = {
+            /* 0: */ (uint16_t)((COPROC_VM_OP_LDI16 << 12) | (1u << 8)), 256u,
+            /* 2: */ (uint16_t)((COPROC_VM_OP_LDI16 << 12) | (2u << 8)), 0x00C3u,
+            /* 4: */ (uint16_t)((COPROC_VM_OP_ST8   << 12) | (2u << 8) | (1u << 4) | 0u),
+            /* 5: */ (uint16_t)((COPROC_VM_OP_LDI16 << 12) | (5u << 8)), (uint16_t)(256u + 0x82u),
+            /* 7: */ (uint16_t)((COPROC_VM_OP_LD8   << 12) | (3u << 8) | (5u << 4) | 0u),
+            /* 8: */ (uint16_t)((COPROC_VM_OP_LDI8  << 12) | (4u << 8) | 1u),
+            /* 9: */ (uint16_t)((COPROC_VM_OP_ADD   << 12) | (3u << 8) | (3u << 4) | 4u),
+            /* 10:*/ (uint16_t)((COPROC_VM_OP_ST8   << 12) | (3u << 8) | (5u << 4) | 0u),
+            /* 11:*/ (uint16_t)((COPROC_VM_OP_SYS   << 12) | COPROC_VM_SYS_YIELD),
+            /* 12:*/ (uint16_t)((COPROC_VM_OP_BR    << 12) | (COPROC_VM_BR_ALWAYS << 8) | (uint8_t)(-13))
+        };
+        load_slot(&ctx, &env, 2, COPROC_BUF_VM_CODE, vm_code, (uint16_t)sizeof(vm_code));
+
+        /* Configure CPU_MEM_MAP: page 0 -> Slot 1 @ off 256 (768 B RW), page 1 -> Slot 0 @ off 0 (4096 B RO) */
+        struct { coproc_cmd_cpu_mem_map_t h; coproc_mem_region_t r[2]; } mmcfg;
+        memset(&mmcfg, 0, sizeof(mmcfg));
+        mmcfg.h.enabled = 1; mmcfg.h.first_page = 0; mmcfg.h.page_count = 2;
+        mmcfg.r[0].kind = COPROC_MAP_ARENA_RW; mmcfg.r[0].slot_id = 1; mmcfg.r[0].slot_off = 256; mmcfg.r[0].limit_bytes = 768;
+        mmcfg.r[1].kind = COPROC_MAP_ARENA_RO; mmcfg.r[1].slot_id = 0; mmcfg.r[1].slot_off = 0;   mmcfg.r[1].limit_bytes = 4096;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_MEM_MAP, 180, 0, &mmcfg, sizeof(mmcfg));
         assert(env.last_op == COPROC_RSP_ACK);
 
-        /* Set P0 Up + Fire via CPU_MMIO */
-        coproc_cmd_cpu_mmio_t mm = { 0, 0, 0x0011u, 0, 0, 1 };
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_MMIO, 181, 0, &mm, sizeof(mm));
+        /* Configure generic 13-bit address canonicalizer via COPROC_CPU_CTL_SET_ADDR_MAP */
+        struct { coproc_cmd_cpu_ctl_t h; coproc_addr_map_rule_t r[4]; } amap;
+        memset(&amap, 0, sizeof(amap));
+        amap.h.op = COPROC_CPU_CTL_SET_ADDR_MAP; amap.h.arg0 = 4;
+        amap.r[0] = (coproc_addr_map_rule_t){ 0x1080u, 0x0000u, 0x003Fu, 0x0000u }; /* $0000..$003F mirror */
+        amap.r[1] = (coproc_addr_map_rule_t){ 0x1280u, 0x0080u, 0x007Fu, 0x0080u }; /* $0080..$00FF RAM + stack mirror */
+        amap.r[2] = (coproc_addr_map_rule_t){ 0x1280u, 0x0280u, 0x001Fu, 0x0280u }; /* $0280..$029F I/O mirror */
+        amap.r[3] = (coproc_addr_map_rule_t){ 0x1000u, 0x1000u, 0x0FFFu, 0x1000u }; /* $1000..$1FFF ROM mirror */
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_CTL, 181, 0, &amap, sizeof(amap));
         assert(env.last_op == COPROC_RSP_ACK);
 
-        /* Step 2 full NTSC frames (2 * 19912 cycles) */
-        coproc_cmd_cpu_step_t ast = { 19912u, 0, 0 };
-        for (int fr = 0; fr < 2; fr++) {
-            dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_STEP, (uint8_t)(182 + fr), 0, &ast, sizeof(ast));
-            assert(env.last_op == COPROC_RSP_CPU_RESULT);
-            coproc_rsp_cpu_result_t ar; memcpy(&ar, env.last_data, sizeof(ar));
-            assert(ar.cpu_kind == COPROC_CPU_A2600 && ar.status == COPROC_CPU_STATUS_OK);
-        }
-
-        /* Verify dirty-row telemetry via CPU_MMIO clear_sfx=1 */
-        mm.clear_sfx = 1;
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_MMIO, 184, 0, &mm, sizeof(mm));
-        assert(env.last_op == COPROC_RSP_DATA_BLOB && env.last_len == 4u);
-        assert(env.last_data[2] > 100u); /* dirty row count > 100 visible lines */
-
-        /* Verify RIOT RAM ($80=$5A), SWCHA ($81 bit4=0 for Up), INPT4 ($82 bit7=0 for Fire),
-         * and hardware P0-P1 collision latch CXPPMM ($83 bit7=1)! */
-        assert(coproc_a2600_bus_rd(ctx.a2600, 0x0080u) == 0x5Au);
-        assert((coproc_a2600_bus_rd(ctx.a2600, 0x0081u) & 0x10u) == 0x00u);
-        assert((coproc_a2600_bus_rd(ctx.a2600, 0x0082u) & 0x80u) == 0x00u);
-        assert((coproc_a2600_bus_rd(ctx.a2600, 0x0083u) & 0x80u) == 0x80u);
-
-        /* Verify 4bpp FB pixels on mid-screen scanline y=96:
-         * x=0..2: PF0 (Bright Green = 14)
-         * x=3..10: P0 over P1/PF0 (Yellow = 5)
-         * x=40: BK (Dark Blue = 10) */
-        const uint8_t *row96 = ctx.fb_pixels + 96u * 80u;
-        assert((row96[0] >> 4) == 14u);  /* x=0: PF0 */
-        assert((row96[2] >> 4) == 5u);   /* x=4: P0 */
-        assert((row96[20] >> 4) == 10u); /* x=40: BK */
-
-        /* Verify TIA audio produced non-silent waveform via APU_RENDER */
-        coproc_cmd_apu_render_t arend = { 262u, COPROC_APU_OUT_MONO_U8, 0 };
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 185, 0, &arend, sizeof(arend));
-        assert(env.last_op == COPROC_RSP_APU_PCM);
-        uint8_t amin = 255, amax = 0;
-        for (uint16_t i = sizeof(coproc_rsp_apu_pcm_t); i < env.last_len; i++) {
-            if (env.last_data[i] < amin) amin = env.last_data[i];
-            if (env.last_data[i] > amax) amax = env.last_data[i];
-        }
-        assert((int)(amax - amin) > 40);
-
-        /* Also test SPI Flash-backed 16 KiB F6 cartridge mode (COPROC_CPU_CFG_FLASH) */
-        memset(env.flash, 0xEA, sizeof(env.flash));
-        /* Bank 0 @ $F000: LDA $1FF9 (select bank 3), JMP $F010 */
-        env.flash[0] = 0xAD; env.flash[1] = 0xF9; env.flash[2] = 0x1F;
-        env.flash[3] = 0x4C; env.flash[4] = 0x10; env.flash[5] = 0xF0;
-        env.flash[0x0FFC] = 0x00; env.flash[0x0FFD] = 0xF0;
-        /* Bank 3 @ 3*4096 + $10: LDA #$77; STA $80; JMP $F014 */
-        env.flash[3 * 4096 + 0x10] = 0xA9; env.flash[3 * 4096 + 0x11] = 0x77;
-        env.flash[3 * 4096 + 0x12] = 0x85; env.flash[3 * 4096 + 0x13] = 0x80;
-        env.flash[3 * 4096 + 0x14] = 0x4C; env.flash[3 * 4096 + 0x15] = 0x14; env.flash[3 * 4096 + 0x16] = 0xF0;
-        coproc_cmd_cpu_config_t fcpu = { COPROC_CPU_A2600, 0xFFu, 0xFFFFu, 16u,
-                                         COPROC_CPU_CFG_RESET | COPROC_CPU_CFG_FLASH };
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_CONFIG, 186, 0, &fcpu, sizeof(fcpu));
+        /* Configure CPU_BANK_MAP under CPU_MEM_MAP: hotspots $1FF8-$1FF9 select 4 KiB bank 0/1 at $1000 */
+        struct { coproc_cmd_cpu_bank_map_t h; coproc_bank_rule_t r; } bmap;
+        memset(&bmap, 0, sizeof(bmap));
+        bmap.h.rule_count = 1;
+        bmap.r.flags = COPROC_BANK_FLAG_ENABLE | COPROC_BANK_FLAG_ON_READ | COPROC_BANK_FLAG_ADDR_IDX;
+        bmap.r.wr_lo = 0x1FF8u; bmap.r.wr_hi = 0x1FF9u;
+        bmap.r.win_lo = 0x1000u; bmap.r.win_pages = 1;
+        bmap.r.bank_mask = 1; bmap.r.bank_base = 0; bmap.r.cur_bank = 0;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_BANK_MAP, 182, 0, &bmap, sizeof(bmap));
         assert(env.last_op == COPROC_RSP_ACK);
-        coproc_cmd_cpu_step_t fst = { 200u, 0, 0 };
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_STEP, 187, 0, &fst, sizeof(fst));
+
+        /* Configure IO_HOOK_VM (empty mem range 0xFFFF..0x0000; driven solely by BEAM VM_FLUSH!) */
+        coproc_cmd_cpu_io_hook_t ih; memset(&ih, 0, sizeof(ih));
+        ih.mode = COPROC_IO_HOOK_VM; ih.flags = COPROC_IO_HOOK_FLAG_VM_RESET;
+        ih.io_lo = 0xFFFFu; ih.io_hi = 0x0000u;
+        ih.code_slot = 2; ih.data_slot = 1; ih.entry_pc = 0; ih.stack_top = 1020; ih.mbox_off = 960; ih.fuel_limit = 256;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_IO_HOOK, 183, 0, &ih, sizeof(ih));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* Configure CPU_BEAM with TAPE_SWALLOW + VM_FLUSH */
+        coproc_cmd_cpu_beam_t bm; memset(&bm, 0, sizeof(bm));
+        bm.flags = COPROC_BEAM_FLAG_ENABLE | COPROC_BEAM_FLAG_HALT_EOL |
+                   COPROC_BEAM_FLAG_TAPE_ENABLE | COPROC_BEAM_FLAG_BARRIER_EN |
+                   COPROC_BEAM_FLAG_RESET_BEAM;
+        bm.ext_flags = COPROC_BEAM_EXT_TAPE_SWALLOW | COPROC_BEAM_EXT_VM_FLUSH;
+        bm.tape_slot = 1; bm.cyc_per_line = 76; bm.lines_per_frame = 262;
+        bm.halt_eol_addr = 0x0002; bm.tape_lo = 0x0000; bm.tape_hi = 0x003F;
+        bm.barrier_lo = 0x0000; bm.barrier_hi = 0x0007;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_BEAM, 184, 0, &bm, sizeof(bm));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* Configure generic 6502 (reset vector read through ADDR_MAP $FFFC -> $1FFC -> $F000!) */
+        coproc_cmd_cpu_config_t ccfg = { COPROC_CPU_6502, 0xFFu, 0xFFFFu, 0xFFu, COPROC_CPU_CFG_RESET };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_CONFIG, 185, 0, &ccfg, sizeof(ccfg));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* Single CPU_STEP: switches bank, tests stack mirror, swallows tape write, snaps WSYNC,
+         * auto-flushes VM on barrier read without returning, reads $C3, and halts! */
+        coproc_cmd_cpu_step_t cst = { 500u, 0, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_STEP, 186, 0, &cst, sizeof(cst));
         assert(env.last_op == COPROC_RSP_CPU_RESULT);
-        assert(coproc_a2600_bus_rd(ctx.a2600, 0x0080u) == 0x77u);
+        coproc_rsp_cpu_result_t cr; memcpy(&cr, env.last_data, sizeof(cr));
+        assert(cr.status == COPROC_CPU_STATUS_HALTED);
+        const uint8_t *p0 = ctx.arena + ctx.slots[1].offset + 256u;
+        assert(p0[0xFF] == 0xA5u); /* Stack $01FF mirrored to $00FF! */
+        assert(p0[0x0C] == 0x99u); /* TAPE_SWALLOW preserved $000C! */
+        assert(p0[0x80] == 0x99u); /* 6502 read preserved $000C! */
+        assert(p0[0x81] == 0xC3u); /* VM_FLUSH updated $0000 in-place before barrier read! */
+        assert(p0[0x82] >= 2u);    /* Flushed on barrier AND end-of-step! */
+
+        /* Also test FLASH_RO + BANK_MAP under CPU_MEM_MAP (16 KiB F6-style 4 banks) */
+        memset(env.flash, 0xEA, sizeof(env.flash));
+        env.flash[0] = 0xAD; env.flash[1] = 0xF9; env.flash[2] = 0x1F; /* LDA $1FF9 -> bank 3 */
+        env.flash[3] = 0x4C; env.flash[4] = 0x10; env.flash[5] = 0xF0;
+        env.flash[0xFFC] = 0x00; env.flash[0xFFD] = 0xF0;
+        env.flash[3 * 4096 + 0x10] = 0xA9; env.flash[3 * 4096 + 0x11] = 0x77;
+        env.flash[3 * 4096 + 0x12] = 0x85; env.flash[3 * 4096 + 0x13] = 0x85;
+        env.flash[3 * 4096 + 0x14] = 0x02; /* HALT */
+        mmcfg.r[1].kind = COPROC_MAP_FLASH_RO; mmcfg.r[1].slot_id = 0; mmcfg.r[1].slot_off = 0; mmcfg.r[1].limit_bytes = 4096;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_MEM_MAP, 187, 0, &mmcfg, sizeof(mmcfg));
+        bmap.r.wr_lo = 0x1FF6u; bmap.r.wr_hi = 0x1FF9u; bmap.r.bank_mask = 3; bmap.r.cur_bank = 0;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_BANK_MAP, 188, 0, &bmap, sizeof(bmap));
+        bm.flags = 0; /* disable beam */
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_BEAM, 189, 0, &bm, sizeof(bm));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_CONFIG, 190, 0, &ccfg, sizeof(ccfg));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_STEP, 191, 0, &cst, sizeof(cst));
+        memcpy(&cr, env.last_data, sizeof(cr));
+        assert(cr.status == COPROC_CPU_STATUS_HALTED && p0[0x85] == 0x77u);
+
+        /* --- Part C: COPROC_FB_OP_RASTER_LAYERS (4bpp priority, 40-bit strip, wrap, copies, overlap) --- */
+        coproc_cmd_fb_config_t fcfg; memset(&fcfg, 0, sizeof(fcfg));
+        fcfg.width = 160; fcfg.height = 192; fcfg.out_fmt = COPROC_FMT_4BPP;
+        fcfg.flags = COPROC_FB_FLAG_PACKED_4BPP;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 192, 0, &fcfg, sizeof(fcfg));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* Build 1 span on row y=50 with 3 layers:
+         *   Layer 0 (id=0, prio=1, col=14): 40-bit strip x=0, scale=4, LSB-first, bit 0..3 set (px 0..15)
+         *   Layer 1 (id=1, prio=4, col=5):  8-bit sprite x=4, scale=1, MSB-first, 2 copies stride 16, 0xFF (px 4..11 & 20..27)
+         *   Layer 2 (id=2, prio=2, col=7):  8-bit sprite x=158, scale=1, WRAP_X, 0xFF (px 158..159 & 0..5 -> overlaps L0 & L1!) */
+        uint8_t batch[128];
+        memset(batch, 0, sizeof(batch));
+        coproc_raster_span_hdr_t sh = { 50u, 0u, 160u, 10u, 3u, 0u, 0u };
+        coproc_raster_layer_t lays[3];
+        memset(lays, 0, sizeof(lays));
+        lays[0].color = 14; lays[0].prio_id = (1u << 4) | 0u; lays[0].x = 0; lays[0].bit_len = 40;
+        lays[0].scale_copies = 4u; lays[0].flags = COPROC_RL_LAYER_REFLECT | COPROC_RL_LAYER_COLLIDE;
+        lays[0].bits_lo = 0x0000000Fu;
+        lays[1].color = 5; lays[1].prio_id = (4u << 4) | 1u; lays[1].x = 4; lays[1].bit_len = 8;
+        lays[1].scale_copies = (1u << 4) | 1u; lays[1].copy_stride = 16;
+        lays[1].flags = COPROC_RL_LAYER_COLLIDE; lays[1].bits_lo = 0xFFu;
+        lays[2].color = 7; lays[2].prio_id = (2u << 4) | 2u; lays[2].x = 158; lays[2].bit_len = 8;
+        lays[2].scale_copies = 1u; lays[2].flags = COPROC_RL_LAYER_WRAP_X | COPROC_RL_LAYER_COLLIDE;
+        lays[2].bits_lo = 0xFFu;
+        memcpy(batch, &sh, sizeof(sh));
+        memcpy(batch + sizeof(sh), lays, sizeof(lays));
+        load_slot(&ctx, &env, 3, COPROC_BUF_RAW, batch, sizeof(batch));
+
+        coproc_fb_op_raster_layers_t rl; memset(&rl, 0, sizeof(rl));
+        rl.op = COPROC_FB_OP_RASTER_LAYERS;
+        rl.flags = COPROC_RL_OP_CLEAR_OVERLAP | COPROC_RL_OP_DIFF_DIRTY;
+        rl.batch_slot = 3; rl.overlap_slot = 3;
+        rl.batch_off = 0; rl.span_count = 1; rl.overlap_off = 100;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 193, 0, &rl, sizeof(rl));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* Verify pixels on y=50:
+         *   x=0: L2 (prio 2, col 7) beats L0 (prio 1, col 14) -> 7
+         *   x=4: L1 (prio 4, col 5) beats L2 & L0 -> 5
+         *   x=12: L0 (col 14) -> 14
+         *   x=20: L1 copy 2 (col 5) -> 5
+         *   x=40: BG (col 10) -> 10
+         *   x=158: L2 (col 7) -> 7 */
+        const uint8_t *r50 = ctx.fb_pixels + 50u * 80u;
+        assert((r50[0] >> 4) == 7u);
+        assert((r50[2] >> 4) == 5u);
+        assert((r50[6] >> 4) == 14u);
+        assert((r50[10] >> 4) == 5u);
+        assert((r50[20] >> 4) == 10u);
+        assert((r50[79] >> 4) == 7u);
+
+        /* Verify pairwise overlaps: (0,1)=bit0, (0,2)=bit1, (1,2)=bit5 -> 0x0023! */
+        uint16_t ov = 0;
+        memcpy(&ov, ctx.arena + ctx.slots[3].offset + 100u, 2u);
+        assert(ov == 0x0023u);
+        /* Verify DIFF_DIRTY marked row 50 dirty, then re-drawing identical row leaves it clean! */
+        assert((ctx.fb_dirty_rows[50u >> 3] & (1u << (50u & 7u))) != 0u);
+        memset(ctx.fb_dirty_rows, 0, sizeof(ctx.fb_dirty_rows));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 194, 0, &rl, sizeof(rl));
+        assert((ctx.fb_dirty_rows[50u >> 3] & (1u << (50u & 7u))) == 0u);
     }
 
     coproc_ctx_free(&ctx);

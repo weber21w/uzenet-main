@@ -2,12 +2,15 @@
  * U2600 — Atari 2600 VCS (1977) Emulator for Uzebox + UzeNet Coprocessor
  *
  * Architecture:
- *   - MOS 6507 @ 1.193 MHz + cycle-accurate TIA (228 color clocks/line,
- *     PF/P0/P1/M0/M1/BL, HMOVE, 15 collision latches, 2-ch polynomial audio)
- *     + RIOT 6532 (128 B RAM, SWCHA/SWCHB, cycle-accurate INTIM/TIMINT)
- *     + automatic 2K/4K/F8(8K)/F6(16K)/F4(32K) bankswitching running natively
- *     on ESP8266 / WASM coprocessor (COPROC_CPU_A2600, 19,912 cycles/frame)
- *   - Compact 18 KiB arena holds 2K/4K/8K/16K cartridges in RAM; 32K F4
+ *   - 100% generic coprocessor primitives (NO hardcoded 2600 code in firmware!):
+ *       * COPROC_CPU_6502 + COPROC_CPU_CTL_SET_ADDR_MAP (6507 13-bit mirroring)
+ *       * COPROC_CMD_CPU_MEM_MAP + COPROC_CMD_CPU_BANK_MAP (2K/4K/F8/F6/F4)
+ *       * COPROC_CMD_CPU_BEAM (76 cyc/line, WSYNC HALT_EOL, RIOT 6532 timer,
+ *         TAPE_SWALLOW, VM_FLUSH)
+ *       * Client-side vmcc VM (a2600_io_vm.c) driving generic GPU
+ *         COPROC_FB_OP_RASTER_LAYERS (1bpp scanline layers + 15-bit collisions)
+ *         and 2 generic APU voices (PULSE + LFSR) for TIA audio
+ *   - Compact 30 KiB arena holds 2K/4K/8K/16K cartridges in RAM; 32K F4
  *     cartridges (or tight ESP8266 DRAM) automatically use SPI Flash
  *   - Custom 160x208 16-color 4bpp SPI-RAM video mode (exact 1,820 clks/line,
  *     authentic 16-color Atari NTSC palette, 160x192 active display + 16-line HUD)
@@ -33,11 +36,14 @@
 #include "coproc/uzenet_coproc.h"
 #include "coproc/un_coproc_avr.h"
 #include "coproc/un_pa7.h"
+#include "a2600_io_vm_gen.h"
 
 extern volatile uint8_t sync_phase;
 extern volatile uint8_t sync_pulse;
 
 #define SLOT_CART            0u
+#define SLOT_PAGE0           1u
+#define SLOT_VM_CODE         2u
 #define A2600_CART_RAM_MAX   16384u
 #define A2600_CART_MAX       32768ul
 #define A2600_FLASH_BASE     0x00000ul
@@ -541,15 +547,135 @@ void UosCoprocAudioRender(volatile uint8_t *dst, uint16_t samples) {
 }
 
 /* =========================================================================
- * Atari 2600 Coprocessor Init & Cold Reset
+ * Generic Coprocessor Init & Atari 2600 Machine Wiring (6502 + BEAM + VM)
  * ========================================================================= */
 static uint8_t cp_reset_a2600_cpu(void) {
+    /* 1. Upload compiled a2600_io_vm.c bytecode into SLOT_VM_CODE */
+    for (uint16_t off = 0u; off < A2600_IO_VM_OUT_CODE_BYTES; off += 256u) {
+        uint16_t n = (A2600_IO_VM_OUT_CODE_BYTES - off > 256u)
+                   ? 256u : (uint16_t)(A2600_IO_VM_OUT_CODE_BYTES - off);
+        memcpy_P(g_io_buf, a2600_io_vm_code + off, n);
+        if (!cp_arena_upload_chunk(SLOT_VM_CODE, COPROC_BUF_VM_CODE, off,
+                                   A2600_IO_VM_OUT_CODE_BYTES, g_io_buf, n, 0u)) return 0u;
+    }
+
+    /* 2. Allocate & clear SLOT_PAGE0 (beam tape + page0 RAM/IO + VM data/stack)
+     *    and upload the 128-byte Atari NTSC -> 16-color LUT initializer */
+    memset(g_io_buf, 0, 256u);
+    if (!cp_arena_upload_chunk(SLOT_PAGE0, COPROC_BUF_RAW, 0u,
+                               A2600_IO_VM_OUT_DATA_BYTES, g_io_buf, 4u, 0u)) return 0u;
+    memcpy_P(g_io_buf, a2600_io_vm_ntsc_lut, 128u);
+    if (!cp_arena_upload_chunk(SLOT_PAGE0, COPROC_BUF_RAW, A2600_IO_VM_OUT_ntsc_lut,
+                               A2600_IO_VM_OUT_DATA_BYTES, g_io_buf, 128u, 0u)) return 0u;
+
+    /* 3. Configure CPU_MEM_MAP: page 0 -> page0 (768 B RW), page 1 -> cart ROM (RO) */
+    {
+        struct { coproc_cmd_cpu_mem_map_t h; coproc_mem_region_t r[2]; } mm;
+        memset(&mm, 0, sizeof(mm));
+        mm.h.enabled = 1u; mm.h.first_page = 0u; mm.h.page_count = 2u;
+        mm.r[0].kind        = COPROC_MAP_ARENA_RW;
+        mm.r[0].slot_id     = SLOT_PAGE0;
+        mm.r[0].slot_off    = A2600_IO_VM_OUT_page0;
+        mm.r[0].limit_bytes = 768u;
+        mm.r[1].kind        = g_cart_in_flash ? COPROC_MAP_FLASH_RO : COPROC_MAP_ARENA_RO;
+        mm.r[1].slot_id     = g_cart_in_flash ? 0u : SLOT_CART;
+        mm.r[1].slot_off    = g_cart_in_flash ? (uint16_t)(A2600_FLASH_BASE >> 12) : 0u;
+        mm.r[1].limit_bytes = (g_cart_kb == 2u) ? 2048u : 4096u;
+        if (!cp_send_cmd(COPROC_CMD_CPU_MEM_MAP, &mm, sizeof(mm), COPROC_RSP_ACK)) return 0u;
+    }
+
+    /* 4. Configure generic 6507 13-bit address canonicalizer (TIA/RIOT/Stack/ROM mirrors) */
+    {
+        struct { coproc_cmd_cpu_ctl_t h; coproc_addr_map_rule_t r[4]; } am;
+        memset(&am, 0, sizeof(am));
+        am.h.op   = COPROC_CPU_CTL_SET_ADDR_MAP;
+        am.h.arg0 = 4u;
+        am.r[0].mask = 0x1080u; am.r[0].match = 0x0000u; am.r[0].keep_mask = 0x003Fu; am.r[0].base = 0x0000u;
+        am.r[1].mask = 0x1280u; am.r[1].match = 0x0080u; am.r[1].keep_mask = 0x007Fu; am.r[1].base = 0x0080u;
+        am.r[2].mask = 0x1280u; am.r[2].match = 0x0280u; am.r[2].keep_mask = 0x001Fu; am.r[2].base = 0x0280u;
+        am.r[3].mask = 0x1000u; am.r[3].match = 0x1000u;
+        am.r[3].keep_mask = (g_cart_kb == 2u) ? 0x07FFu : 0x0FFFu;
+        am.r[3].base = 0x1000u;
+        if (!cp_send_cmd(COPROC_CMD_CPU_CTL, &am, sizeof(am), COPROC_RSP_ACK)) return 0u;
+    }
+
+    /* 5. Configure declarative hotspot bankswitching (F8 8K / F6 16K / F4 32K) */
+    {
+        struct { coproc_cmd_cpu_bank_map_t h; coproc_bank_rule_t r; } bm;
+        memset(&bm, 0, sizeof(bm));
+        if (g_cart_kb == 8u || g_cart_kb == 16u || g_cart_kb == 32u) {
+            bm.h.rule_count = 1u;
+            bm.r.flags      = COPROC_BANK_FLAG_ENABLE | COPROC_BANK_FLAG_ON_READ | COPROC_BANK_FLAG_ADDR_IDX;
+            bm.r.win_lo     = 0x1000u;
+            bm.r.win_pages  = 1u;
+            bm.r.bank_base  = 0u;
+            bm.r.cur_bank   = 0u;
+            if (g_cart_kb == 8u)       { bm.r.wr_lo = 0x1FF8u; bm.r.wr_hi = 0x1FF9u; bm.r.bank_mask = 1u; }
+            else if (g_cart_kb == 16u) { bm.r.wr_lo = 0x1FF6u; bm.r.wr_hi = 0x1FF9u; bm.r.bank_mask = 3u; }
+            else                       { bm.r.wr_lo = 0x1FF4u; bm.r.wr_hi = 0x1FFBu; bm.r.bank_mask = 7u; }
+            if (!cp_send_cmd(COPROC_CMD_CPU_BANK_MAP, &bm, sizeof(bm), COPROC_RSP_ACK)) return 0u;
+        } else {
+            if (!cp_send_cmd(COPROC_CMD_CPU_BANK_MAP, &bm.h, sizeof(bm.h), COPROC_RSP_ACK)) return 0u;
+        }
+    }
+
+    /* 6. Bind U2600 TIA + Audio VM (INIT runs immediately; driven by BEAM VM_FLUSH) */
+    {
+        coproc_cmd_cpu_io_hook_t ih;
+        memset(&ih, 0, sizeof(ih));
+        ih.mode       = COPROC_IO_HOOK_VM;
+        ih.flags      = COPROC_IO_HOOK_FLAG_VM_RESET | COPROC_IO_HOOK_FLAG_INIT_TICK;
+        ih.io_lo      = 0xFFFFu; /* No per-access MMIO traps; pure beam-tape flush! */
+        ih.io_hi      = 0x0000u;
+        ih.code_slot  = SLOT_VM_CODE;
+        ih.data_slot  = SLOT_PAGE0;
+        ih.entry_pc   = A2600_IO_VM_OUT_ENTRY_main;
+        ih.stack_top  = A2600_IO_VM_OUT_STACK_TOP;
+        ih.mbox_off   = A2600_IO_VM_OUT_mbox;
+        ih.fuel_limit = 65000u;
+        if (!cp_send_cmd(COPROC_CMD_CPU_IO_HOOK, &ih, sizeof(ih), COPROC_RSP_ACK)) return 0u;
+    }
+
+    /* 7. Configure generic CPU_BEAM: 76 cyc/line, WSYNC, TIA tape (swallowed), collision barrier,
+     *    auto VM_FLUSH, and lazy RIOT 6532 timer ($0284/$0285/$0294-$029F) */
+    {
+        struct { coproc_cmd_cpu_beam_t h; coproc_beam_timer_cfg_t t; } bc;
+        memset(&bc, 0, sizeof(bc));
+        bc.h.flags           = COPROC_BEAM_FLAG_ENABLE | COPROC_BEAM_FLAG_HALT_EOL |
+                               COPROC_BEAM_FLAG_TAPE_ENABLE | COPROC_BEAM_FLAG_BARRIER_EN |
+                               COPROC_BEAM_FLAG_RESET_BEAM;
+        bc.h.ext_flags       = COPROC_BEAM_EXT_TAPE_SWALLOW | COPROC_BEAM_EXT_VM_FLUSH;
+        bc.h.tape_slot       = SLOT_PAGE0;
+        bc.h.cyc_per_line    = 76u;
+        bc.h.lines_per_frame = 262u;
+        bc.h.halt_eol_addr   = 0x0002u;
+        bc.h.tape_lo         = 0x0000u;
+        bc.h.tape_hi         = 0x003Fu;
+        bc.h.barrier_lo      = 0x0000u;
+        bc.h.barrier_hi      = 0x0007u;
+        bc.h.timer_count     = 1u;
+        bc.t.flags           = COPROC_BTMR_FLAG_ENABLE | COPROC_BTMR_FLAG_RIOT_UNDER |
+                               COPROC_BTMR_FLAG_CLR_ON_RD | COPROC_BTMR_FLAG_LOAD_RANGE;
+        bc.t.stat_mask       = 0x80u;
+        bc.t.val_addr        = 0x0284u;
+        bc.t.stat_addr       = 0x0285u;
+        bc.t.ctrl_addr       = 0xFFFFu;
+        bc.t.load_lo         = 0x0294u;
+        bc.t.load_hi         = 0x029Fu;
+        bc.t.prescale_tab[0] = 1u;
+        bc.t.prescale_tab[1] = 8u;
+        bc.t.prescale_tab[2] = 64u;
+        bc.t.prescale_tab[3] = 1024u;
+        if (!cp_send_cmd(COPROC_CMD_CPU_BEAM, &bc, sizeof(bc), COPROC_RSP_ACK)) return 0u;
+    }
+
+    /* 8. Start generic MOS 6502 core (reads reset vector via ADDR_MAP $FFFC -> $1FFC!) */
     coproc_cmd_cpu_config_t cc;
-    cc.cpu_kind = COPROC_CPU_A2600;
-    cc.mem_slot = g_cart_in_flash ? 0xFFu : SLOT_CART;
-    cc.init_pc  = 0xFFFFu; /* Read 6507 reset vector at $FFFC/$FFFD */
-    cc.init_sp  = g_cart_in_flash ? (uint16_t)g_cart_kb : 0x00FFu;
-    cc.flags    = (uint16_t)(COPROC_CPU_CFG_RESET | (g_cart_in_flash ? COPROC_CPU_CFG_FLASH : 0u));
+    cc.cpu_kind = COPROC_CPU_6502;
+    cc.mem_slot = SLOT_PAGE0;
+    cc.init_pc  = 0xFFFFu;
+    cc.init_sp  = 0x00FFu;
+    cc.flags    = COPROC_CPU_CFG_RESET;
     if (!cp_send_cmd(COPROC_CMD_CPU_CONFIG, &cc, sizeof(cc), COPROC_RSP_ACK)) return 0u;
 
     /* Clear coprocessor FB to black so all newly drawn lines mark dirty */
@@ -584,14 +710,14 @@ static uint8_t a2600_coproc_init(void) {
         }
     }
 
-    /* Ultra-lean 18 KiB arena holds 2K/4K/8K/16K ROMs in RAM; 4 KiB fallback uses SPI Flash */
+    /* 30 KiB arena holds 16 KiB ROM + VM code + beam tape/page0; 14 KiB fallback uses SPI Flash */
     g_use_flash_cart = 0u;
-    cp_puts_P(PSTR("AT+COPROC=1,0,18432\r\n"));
+    cp_puts_P(PSTR("AT+COPROC=1,0,30720\r\n"));
     if (!cp_wait_substr_P(PSTR("OK"), 500000ul)) {
         g_use_flash_cart = 1u;
-        cp_puts_P(PSTR("AT+COPROC=1,0,4096\r\n"));
+        cp_puts_P(PSTR("AT+COPROC=1,0,14336\r\n"));
         if (!cp_wait_substr_P(PSTR("OK"), 500000ul)) {
-            cp_puts_P(PSTR("AT+COPROC=1,0,4096,1\r\n"));
+            cp_puts_P(PSTR("AT+COPROC=1,0,14336,1\r\n"));
             if (!cp_wait_substr_P(PSTR("OK"), 500000ul)) { g_init_err = 1u; return 0u; }
         }
     }
@@ -632,25 +758,17 @@ static uint8_t a2600_coproc_init(void) {
     fc.flags   = COPROC_FB_FLAG_PACKED_4BPP;
     if (!cp_send_cmd(COPROC_CMD_FB_CONFIG, &fc, sizeof(fc), COPROC_RSP_ACK)) { g_init_err = 5u; goto fail; }
 
-    /* Configure APU with pin ring enabled as native TIA 15,734 Hz audio sink */
+    /* Configure 2 generic APU voices (PULSE / LFSR) driven by U2600 TIA VM */
     coproc_cmd_apu_config_t ac;
     memset(&ac, 0, sizeof(ac));
-    ac.num_voices = 1u;
+    ac.num_voices = 2u;
     ac.out_fmt    = COPROC_APU_OUT_MONO_ADPCM4_FAST16;
     ac.master_vol = 235u;
     ac.out_rate   = 15734ul;
     ac.synth_rate = 15734ul;
     ac.tick_hz    = 60u;
     if (cp_send_cmd(COPROC_CMD_APU_CONFIG, &ac, sizeof(ac), COPROC_RSP_ACK)) {
-        coproc_apu_op_pin_cfg_t pcfg;
-        memset(&pcfg, 0, sizeof(pcfg));
-        pcfg.op     = COPROC_APU_W_PIN_CFG;
-        pcfg.flags  = COPROC_APU_PIN_ENABLE;
-        pcfg.vol    = 255u;
-        pcfg.cpu_hz = 1193182ul;
-        if (cp_send_cmd(COPROC_CMD_APU_WRITE, &pcfg, sizeof(pcfg), COPROC_RSP_ACK)) {
-            g_apu_ready = 1u;
-        }
+        g_apu_ready = 1u;
     }
 
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
@@ -1504,6 +1622,10 @@ static void run_sd_browser(void) {
             /* Clear coproc FB so next frame refreshes all strips */
             coproc_fb_op_clear_t cl = { COPROC_FB_OP_CLEAR, 0u };
             (void)cp_send_cmd(COPROC_CMD_FB_DRAW, &cl, sizeof(cl), COPROC_RSP_ACK);
+            uint8_t fd = 1u;
+            (void)cp_arena_upload_chunk(SLOT_PAGE0, COPROC_BUF_RAW,
+                                        (uint16_t)(A2600_IO_VM_OUT_host_io + 4u),
+                                        A2600_IO_VM_OUT_DATA_BYTES, &fd, 1u, 1u);
             memset(g_dirty_strips, 0xFF, sizeof(g_dirty_strips));
             g_prev_joy0 = ReadJoypad(0);
             return;
@@ -1512,22 +1634,29 @@ static void run_sd_browser(void) {
 }
 
 /* =========================================================================
- * SNES Pad -> Atari 2600 Joystick + Console Switches Encoding
+ * SNES Pad -> Atari 2600 RIOT SWCHA/SWCHB + TIA INPT4/INPT5 Encoding
  * ========================================================================= */
-static uint16_t encode_a2600_pad(uint16_t j, uint8_t is_p0) {
-    uint16_t out = 0u;
-    if (j & BTN_UP)             out |= 0x0001u;
-    if (j & BTN_DOWN)           out |= 0x0002u;
-    if (j & BTN_LEFT)           out |= 0x0004u;
-    if (j & BTN_RIGHT)          out |= 0x0008u;
-    if (j & (BTN_A | BTN_B))    out |= 0x0010u; /* Fire */
-    if (is_p0) {
-        if (j & BTN_START)      out |= 0x0100u; /* Console Game Reset */
-        if (j & BTN_Y)          out |= 0x0200u; /* Console Game Select */
-        if (g_bw_mode)          out |= 0x0400u; /* B&W Switch */
-        if (g_diff_a)           out |= 0x1800u; /* P0/P1 Difficulty A */
-    }
-    return out;
+static void encode_a2600_host_io(uint16_t j0, uint16_t j1, uint8_t out[4]) {
+    uint8_t swcha = 0xFFu;
+    if (j0 & BTN_UP)    swcha &= (uint8_t)~0x10u;
+    if (j0 & BTN_DOWN)  swcha &= (uint8_t)~0x20u;
+    if (j0 & BTN_LEFT)  swcha &= (uint8_t)~0x40u;
+    if (j0 & BTN_RIGHT) swcha &= (uint8_t)~0x80u;
+    if (j1 & BTN_UP)    swcha &= (uint8_t)~0x01u;
+    if (j1 & BTN_DOWN)  swcha &= (uint8_t)~0x02u;
+    if (j1 & BTN_LEFT)  swcha &= (uint8_t)~0x04u;
+    if (j1 & BTN_RIGHT) swcha &= (uint8_t)~0x08u;
+
+    uint8_t swchb = 0x0Bu; /* Color, Reset/Select released, Diff B */
+    if (j0 & BTN_START) swchb &= (uint8_t)~0x01u; /* Game Reset */
+    if (j0 & BTN_Y)     swchb &= (uint8_t)~0x02u; /* Game Select */
+    if (g_bw_mode)      swchb &= (uint8_t)~0x08u; /* B&W Switch */
+    if (g_diff_a)       swchb |= 0xC0u;           /* P0/P1 Difficulty A */
+
+    out[0] = swcha;
+    out[1] = swchb;
+    out[2] = (j0 & (BTN_A | BTN_B)) ? 0x00u : 0x80u; /* INPT4 */
+    out[3] = (j1 & (BTN_A | BTN_B)) ? 0x00u : 0x80u; /* INPT5 */
 }
 
 /* =========================================================================
@@ -1728,17 +1857,21 @@ int main(void) {
             j1 = g_net_p2_j;
         }
 
-        /* 1. Single round-trip: upload P1/P2 inputs + drain [dmin, dmax, dcnt, frame] */
-        coproc_cmd_cpu_mmio_t mm;
-        mm.enabled    = 0u;
-        mm.clear_sfx  = 1u;
-        mm.pad0       = encode_a2600_pad(j0, 1u);
-        mm.pad1       = encode_a2600_pad(j1, 0u);
-        mm.mmio_base  = 0ul;
-        mm.frame_tick = ++g_frame_tick;
-        if (cp_send_cmd(COPROC_CMD_CPU_MMIO, &mm, sizeof(mm), COPROC_RSP_DATA_BLOB) &&
-            g_rx.hdr.length >= 3u) {
-            const uint8_t *st = ucp_avr_rx_payload(&g_rx);
+        /* 1. Upload P1/P2 inputs to VM host_io (NO_ACK) + read [dmin, dmax, dcnt, frame] */
+        uint8_t hio[4];
+        encode_a2600_host_io(j0, j1, hio);
+        (void)cp_arena_upload_chunk(SLOT_PAGE0, COPROC_BUF_RAW, A2600_IO_VM_OUT_host_io,
+                                    A2600_IO_VM_OUT_DATA_BYTES, hio, 4u, 1u);
+        g_frame_tick++;
+        coproc_cmd_cpu_mem_io_t mio;
+        mio.op       = COPROC_MEM_OP_READ;
+        mio.flags    = 0u;
+        mio.addr     = 0x0288u;
+        mio.len      = 4u;
+        mio.reserved = 0u;
+        if (cp_send_cmd(COPROC_CMD_CPU_MEM_IO, &mio, sizeof(mio), COPROC_RSP_CPU_MEM) &&
+            g_rx.hdr.length >= sizeof(coproc_rsp_cpu_mem_t) + 3u) {
+            const uint8_t *st = ucp_avr_rx_payload(&g_rx) + sizeof(coproc_rsp_cpu_mem_t);
             uint8_t dmin = st[0], dmax = st[1], dcnt = st[2];
             if (dcnt > 0u) {
                 uint8_t s0 = (uint8_t)(dmin >> 2);
@@ -1751,7 +1884,7 @@ int main(void) {
         }
         a2600_pull_video_strips();
 
-        /* 2. Fire pipelined NO_ACK 6507+TIA+RIOT step (19,912 cycles = 1 NTSC frame) */
+        /* 2. Fire pipelined NO_ACK generic 6502+BEAM+VM step (19,912 cycles = 1 NTSC frame) */
         coproc_cmd_cpu_step_t cs;
         cs.cycle_budget = A2600_FRAME_CYC;
         cs.out_offset   = 0u;
