@@ -66,9 +66,13 @@ void coproc_link_fb_draw_begin(const uint8_t *ops, uint16_t ops_len);
 uint8_t coproc_link_fb_draw_wait(void);
 uint8_t coproc_link_fb_draw_sync(const uint8_t *ops, uint16_t ops_len);
 
-/* Stream one 4bpp field (even or odd lines, 80 B/line, 0 B fb_prev) via zero-drop buffered RAW.
+/* Stream full progressive 128x80 4bpp frame via zero-drop live overlapped UART->SPI (3.58M). */
+uint8_t coproc_link_stream_4bpp_progressive(uint32_t dst_fb_base, uint8_t dst_y0,
+                                            uint8_t line_count);
+
+/* Stream one 4bpp field (even or odd lines, 64 B/line, 0 B fb_prev) via zero-drop buffered RAW.
  * When dup_pair != 0 (fast motion/turning), writes each received line to both y and y+1 for
- * zero-combing 30-35+ FPS motion; when still, alternates even/odd for razor-sharp full 84p! */
+ * zero-combing 25+ FPS motion on real ESP8266; when still, alternates even/odd for full 80p! */
 uint8_t coproc_link_stream_4bpp_field(uint32_t dst_fb_base, uint8_t dst_y0,
                                       uint8_t line_count, uint8_t odd, uint8_t dup_pair);
 

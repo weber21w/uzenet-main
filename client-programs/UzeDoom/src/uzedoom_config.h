@@ -12,7 +12,7 @@
 #endif
 
 #ifndef UZEDOOM_BUILD_NUM
-#define UZEDOOM_BUILD_NUM 17UL
+#define UZEDOOM_BUILD_NUM 18UL
 #endif
 
 /* ==================== Standard Uzebox Pinout ==================== */
@@ -43,31 +43,31 @@
 #define UBRR_1790K      1   /* 1,789,773 baud (default coprocessor speed) */
 #define UBRR_3580K      0   /* 3,579,545 baud (turbo speed) */
 
-/* ==================== 160x116 16-Color Pixel-Exact 4bpp Layout ==================== */
-#define VIDEO_W         160u
-#define VIDEO_H         116u
-#define FB_STRIDE       80u     /* 160 px @ 4bpp = 80 bytes/scanline (hi=left, lo=right) */
-#define FRAME_BYTES     9280u   /* 116 * 80 B */
-#define ROW_BYTES       160u    /* Safe SPI RAM chunk unit (2 scanlines = 160 B) */
+/* ==================== 128x108 16-Color Pixel-Exact 4bpp Layout ==================== */
+#define VIDEO_W         128u
+#define VIDEO_H         108u
+#define FB_STRIDE       64u     /* 128 px @ 4bpp = 64 bytes/scanline (hi=left, lo=right) */
+#define FRAME_BYTES     6912u   /* 108 * 64 B */
+#define ROW_BYTES       128u    /* Safe SPI RAM chunk unit (2 scanlines = 128 B) */
 
-/* NTSC scanline window (116 active lines centered in 262-line NTSC frame ->
- * 84 bottom VBLANK lines [178..261] + 52 top blank lines [9..60] = 136 blank lines!) */
+/* NTSC scanline window (108 active lines centered in 262-line NTSC frame ->
+ * 88 bottom VBLANK lines [174..261] + 56 top blank lines [9..64] = 144 blank lines!) */
 #define NTSC_CYCLES_PER_LINE  1820u
-#define PREFETCH_LINE         61u
-#define ACTIVE_START_LINE     62u
-#define ACTIVE_END_LINE       178u   /* last active line is 177 */
-#define VBLANK_LINE           178u
+#define PREFETCH_LINE         65u
+#define ACTIVE_START_LINE     66u
+#define ACTIVE_END_LINE       174u   /* last active line is 173 */
+#define VBLANK_LINE           174u
 #define TOTAL_LINES           262u
 
 /* Screen band partitioning (in exact scanlines):
- *   y =   0..  7 ( 8 px): Crisp top status / FPS / toast bar (40 cols x 4x8 font)
- *   y =   8.. 91 (84 px): 160x84 16-color pixel-exact 3D viewport (6,720 B FB, 3,360 B/field!)
- *   y =  92..115 (24 px): Crisp pixel-exact Doom steel HUD + 16x20 Doomguy portrait */
-#define VIEW_W          160u
-#define VIEW_H          84u
+ *   y =   0..  7 ( 8 px): Crisp top status / FPS / toast bar (32 cols x 4x8 font)
+ *   y =   8.. 87 (80 px): 128x80 16-color pixel-exact 3D viewport (5,120 B FB, 2,560 B/field!)
+ *   y =  88..107 (20 px): Crisp pixel-exact Doom steel HUD + 16x16 Doomguy portrait */
+#define VIEW_W          128u
+#define VIEW_H          80u
 #define VIEW_Y_START    8u
-#define HUD_Y_START     92u
-#define HUD_H           24u
+#define HUD_Y_START     88u
+#define HUD_H           20u
 
 /* ==================== 128 KiB SPI RAM Double-Buffered 4bpp FB ==================== */
 #define SPIRAM_RAW_MASK 0x1FFFFUL

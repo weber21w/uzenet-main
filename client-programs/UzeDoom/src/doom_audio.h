@@ -33,6 +33,8 @@ extern uint8_t           g_audio_ring[AUDIO_RING_SIZE];
 extern volatile uint16_t g_audio_rpos;
 
 void doom_audio_init(void);
+/* Cache the 16-entry sfx.bin directory from SPI RAM into SRAM once at boot (0 SPI reads on trigger!). */
+void doom_audio_load_sfx_dir(void);
 void doom_audio_trigger(uint8_t sfx_id);
 /* Call once per VBLANK (or game loop iteration) to top up g_audio_ring (SRAM-only, safe anytime!) */
 void doom_audio_pump(void);

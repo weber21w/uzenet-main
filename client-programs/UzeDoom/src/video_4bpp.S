@@ -1,14 +1,14 @@
 /*
- * video_4bpp.S - Naked ASM TIMER1_COMPA_vect + Cycle-Exact 160x132 16-Color 4bpp
+ * video_4bpp.S - Naked ASM TIMER1_COMPA_vect + Cycle-Exact 128x108 16-Color 4bpp
  *                SPI-RAM Video Kernel for UzeDoom on ATmega644 @ 28.636363 MHz.
  *
- * Each scanline streams 80 packed 4bpp bytes directly from 23LC1024 SPI RAM:
+ * Each scanline streams 64 packed 4bpp bytes directly from 23LC1024 SPI RAM:
  *   - High nibble (bits 7..4) = left pixel  (looked up via YH = hi8(g_pal_hi))
  *   - Low  nibble (bits 3..0) = right pixel (looked up via ZH = hi8(g_pal_lo))
- *   - Exact 18 clocks/byte = 9.000 clocks/pixel -> 1,440 active clocks (160 px!)
- *   - Active scanlines: 62..177 (116 lines = 8 top bar + 84 3D + 24 steel HUD)
- *   - Prefetch line: 61 (opens SPI RAM sequential read cleanly before line 62)
- *   - Blanking windows: 52 top lines (9..60) + 84 bottom lines (178..261) = 136 lines!
+ *   - Exact 18 clocks/byte = 9.000 clocks/pixel -> 1,152 active clocks (128 px centered!)
+ *   - Active scanlines: 66..173 (108 lines = 8 top bar + 80 3D + 20 steel HUD)
+ *   - Prefetch line: 65 (opens SPI RAM sequential read cleanly before line 66)
+ *   - Blanking windows: 56 top lines (9..64) + 88 bottom lines (174..261) = 144 lines!
  *   - Zero jitter (exact TCNT1 lock), 15,734.26 Hz PWM audio, blank-line UART catcher.
  */
 #include <avr/io.h>
@@ -36,17 +36,17 @@ g_pal_lo:
 .extern g_uart_isr_qh
 .extern isr_blank_line_c
 
-/* Exact 0-cycle-jitter lock to TCNT1 == 284 (0x011C) -> exits at TCNT1 == 312 exact!
- * Centers the 160-px picture cleanly inside NTSC visible overscan with ~40 clks spare! */
+/* Exact 0-cycle-jitter lock to TCNT1 == 416 (0x01A0) -> exits at TCNT1 == 444 exact!
+ * Centers the 128-px (1,152-clock) picture cleanly with balanced black side bars! */
 .macro LOCK_TCNT1_260
 1:
     lds  r18, TCNT1L         ; (2)
     lds  r21, TCNT1H         ; (2)
-    cpi  r18, 0x1C           ; (1) lo8(284)
-    ldi  r19, 0x01           ; (1) hi8(284)
+    cpi  r18, 0xA0           ; (1) lo8(416)
+    ldi  r19, 0x01           ; (1) hi8(416)
     cpc  r21, r19            ; (1)
     brlo 1b                  ; (2 taken / 1 exit)
-    subi r18, 0x1C           ; (1) delta in 0..8
+    subi r18, 0xA0           ; (1) delta in 0..8
     cpi  r18, 10             ; (1)
     brlo 2f                  ; (2)
     ldi  r18, 9              ; (1)
@@ -192,16 +192,16 @@ TIMER1_COMPA_vect:
     rjmp .L_isr_exit
 
 .L_do_hsync:
-    /* Blank lines (<61 or >=178): catch 1 UART RX byte at HSYNC midpoint */
+    /* Blank lines (<65 or >=174): catch 1 UART RX byte at HSYNC midpoint */
     lds  r18, g_uart_isr_catch_en
     tst  r18
     breq .L_hsync_plain
     tst  r25
     brne .L_hsync_uart             ; line >= 256 -> blank
-    cpi  r24, 178
-    brsh .L_hsync_uart             ; line 178..255 -> bottom VBLANK
-    cpi  r24, 61
-    brlo .L_hsync_uart             ; line 9..60 -> top blanking
+    cpi  r24, 174
+    brsh .L_hsync_uart             ; line 174..255 -> bottom VBLANK
+    cpi  r24, 65
+    brlo .L_hsync_uart             ; line 9..64 -> top blanking
 
 .L_hsync_plain:
     ldi  r18, 33                   ; ~136 cycles low
@@ -238,15 +238,15 @@ TIMER1_COMPA_vect:
     sbi  _SFR_IO_ADDR(PORTB), 0
 
 .L_after_hsync:
-    /* 2. Active-line dispatch (lines 62..177 with g_video_spi_enable != 0) */
+    /* 2. Active-line dispatch (lines 66..173 with g_video_spi_enable != 0) */
     lds  r18, g_video_spi_enable
     tst  r18
     breq .L_blank_path
     tst  r25
     brne .L_blank_path
-    cpi  r24, 62                   ; ACTIVE_START_LINE
+    cpi  r24, 66                   ; ACTIVE_START_LINE
     brlo .L_blank_path
-    cpi  r24, 178                  ; ACTIVE_END_LINE
+    cpi  r24, 174                  ; ACTIVE_END_LINE
     brlo .L_active_path
 
 .L_blank_path:
@@ -321,26 +321,26 @@ TIMER1_COMPA_vect:
     rjmp .+0                       ; (2)
     nop                            ; (1) -> 7 clks + 10 clks inside macro = 17 clks exact!
 
-    /* Unrolled 80 bytes x 18 clocks = 1,440 clocks exact (160 pixels @ 9 clks/px) */
+    /* Unrolled 64 bytes x 18 clocks = 1,152 clocks exact (128 pixels @ 9 clks/px) */
     PIX4BPP_STREAM r25, r16        /* byte 0 */
-    .rept 38
+    .rept 30
     PIX4BPP_STREAM r16, r17
     PIX4BPP_STREAM r17, r16
     .endr
-    PIX4BPP_STREAM r16, r17        /* byte 77 (kicks byte 79) */
-    PIX4BPP_PENULT r17, r16        /* byte 78 (reads byte 79, NO byte 80 kick!) */
-    PIX4BPP_LAST   r16             /* byte 79 (pixels 158..159) + blank! */
+    PIX4BPP_STREAM r16, r17        /* byte 61 (kicks byte 63) */
+    PIX4BPP_PENULT r17, r16        /* byte 62 (reads byte 63, NO byte 64 kick!) */
+    PIX4BPP_LAST   r16             /* byte 63 (pixels 126..127) + blank! */
 
-    /* Close SPI RAM sequential read cleanly on last active line (177) */
+    /* Close SPI RAM sequential read cleanly on last active line (173) */
     lds  r24, g_scanline
-    cpi  r24, 177
+    cpi  r24, 173
     brne .L_no_spi_end
     sbi  _SFR_IO_ADDR(PORTA), 4    ; SPIRAM_CS high
     in   r18, _SFR_IO_ADDR(SPSR)
     in   r18, _SFR_IO_ADDR(SPDR)
 .L_no_spi_end:
     inc  r24
-    sts  g_scanline, r24           ; 63..178 (hi byte stays 0)
+    sts  g_scanline, r24           ; 67..174 (hi byte stays 0)
 
     pop  r29
     pop  r28

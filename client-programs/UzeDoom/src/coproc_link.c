@@ -185,17 +185,17 @@ static uint8_t wait_for_at_reply(uint16_t timeout_ms) {
 }
 
 /* Wait until we are inside a clean blanking window with enough scanlines left
- * so a reply finishes before VSYNC (line 0) or prefetch (line 61). */
+ * so a reply finishes before VSYNC (line 0) or prefetch (line 65). */
 static void wait_blank_window(uint8_t min_lines_needed) {
     if (!g_video_spi_enable) return;
-    uint16_t bot_max = (min_lines_needed < 80u) ? (uint16_t)(259u - min_lines_needed) : VBLANK_LINE;
-    uint16_t top_max = (min_lines_needed < 48u) ? (uint16_t)(58u - min_lines_needed) : 0u;
+    uint16_t bot_max = (min_lines_needed < 84u) ? (uint16_t)(259u - min_lines_needed) : VBLANK_LINE;
+    uint16_t top_max = (min_lines_needed < 52u) ? (uint16_t)(62u - min_lines_needed) : 0u;
     uint8_t pumped = 0u;
     for (;;) {
         uint16_t sl = read_scanline_atomic();
         if (sl >= VBLANK_LINE && sl <= bot_max) return;
         if (top_max >= 9u && sl >= 9u && sl <= top_max) return;
-        if (!pumped && sl >= ACTIVE_START_LINE && sl <= 162u) {
+        if (!pumped && sl >= ACTIVE_START_LINE && sl <= 160u) {
             doom_audio_pump();
             pumped = 1u;
         }
@@ -438,9 +438,9 @@ static uint8_t send_fb_config_once(uint16_t w, uint16_t h) {
  * NOTE: COPROC_CMD_FB_CONFIG allocates the new FB BEFORE freeing the old one, so we
  * release the temporary h_probe FB via a 2x2 stub before allocating final (w, h)! */
 static uint8_t probe_fb_config(uint16_t w, uint16_t h) {
-    /* On tight heaps (arena < 24 KiB), probe (h + 24) px (+1,920 B @ 4bpp) so PORTAL_RENDER's
+    /* On tight heaps (arena < 24 KiB), probe (h + 16) px (+1,024 B @ 128px 4bpp) so PORTAL_RENDER's
      * transient work_bytes + sprite clip arrays have guaranteed contiguous DRAM headroom! */
-    uint16_t h_probe = (g_coproc_info.arena_cap < 24576UL) ? (uint16_t)(h + 24u) : h;
+    uint16_t h_probe = (g_coproc_info.arena_cap < 24576UL) ? (uint16_t)(h + 16u) : h;
     if (!send_fb_config_once(w, h_probe)) return 0u;
 
     /* Trigger lazy 1,024 B tx_scratch + 160 B line_buf via a 0-line RAW read (10-byte reply!) */
@@ -483,7 +483,7 @@ static uint8_t probe_fb_config(uint16_t w, uint16_t h) {
 }
 
 static uint8_t probe_best_fb(uint8_t max_h, uint8_t min_h) {
-    static const uint8_t kHeights[4] PROGMEM = { 84u, 76u, 72u, 64u };
+    static const uint8_t kHeights[4] PROGMEM = { 80u, 72u, 64u, 60u };
     for (uint8_t i = 0u; i < 4u; i++) {
         uint8_t h = pgm_read_byte(&kHeights[i]);
         if (h > max_h) continue;
@@ -494,17 +494,17 @@ static uint8_t probe_best_fb(uint8_t max_h, uint8_t min_h) {
 }
 
 /* Standalone AT+COPROC arena+4bpp FB co-negotiation:
- *  - 28K + 84p: ESP32 / high-RAM (full 160x84 @ 3.58M, 40+ FPS, all 15 maps!)
- *  - 16K + 84p: Real ESP8266 sweet spot! (full 160x84 + full E1M1 incl. skybox @ 21 FPS!)
- *  - 14K / 12K / 10K + 84p..64p: tighter ESP8266 heap fallback! */
+ *  - 28K + 80p: ESP32 / high-RAM (full 128x80 progressive @ 3.58M, ~30 FPS, all 15 maps!)
+ *  - 16K + 80p: Real ESP8266 sweet spot! (full 128x80 + full E1M1 incl. skybox @ ~25 FPS!)
+ *  - 14K / 12K / 10K + 80p..64p: tighter ESP8266 heap fallback! */
 static uint8_t try_enter_at_coproc(uint8_t *boot_bm_out) {
     static const char c0[] PROGMEM = "AT+COPROC=1,0,28672\r\n";
     static const char c1[] PROGMEM = "AT+COPROC=1,0,16384\r\n";
     static const char c2[] PROGMEM = "AT+COPROC=1,0,14336\r\n";
     static const char c3[] PROGMEM = "AT+COPROC=1,0,12288\r\n";
     static const char c4[] PROGMEM = "AT+COPROC=1,0,10240\r\n";
-    static const uint8_t kMaxH[5] PROGMEM = { 84u, 84u, 84u, 84u, 84u };
-    static const uint8_t kMinH[5] PROGMEM = { 84u, 72u, 64u, 64u, 64u };
+    static const uint8_t kMaxH[5] PROGMEM = { 80u, 80u, 80u, 80u, 80u };
+    static const uint8_t kMinH[5] PROGMEM = { 80u, 72u, 64u, 64u, 64u };
     const char *cmds[5] = { c0, c1, c2, c3, c4 };
 
     for (uint8_t bm = 0u; bm < 2u; bm++) {
@@ -669,11 +669,11 @@ uint8_t coproc_link_init(void) {
                 g_video_spi_enable = 0u;
                 /* Restore pure non-AT PA7 binary session immediately */
                 ok = enter_pa7_and_ping(4u, 1u, prev_vid);
-                if (ok) (void)probe_best_fb(84u, 64u);
+                if (ok) (void)probe_best_fb(80u, 64u);
                 boot_bm = 0u;
             }
         } else {
-            (void)probe_best_fb(84u, 64u);
+            (void)probe_best_fb(80u, 64u);
         }
     } else {
         g_video_spi_enable = prev_vid;
@@ -703,7 +703,7 @@ uint8_t coproc_link_init(void) {
             g_coproc_info.fb_h = 0u;
             ok = enter_pa7_and_ping(4u, 0u, prev_vid);
             if (ok) {
-                (void)probe_best_fb(84u, 64u);
+                (void)probe_best_fb(80u, 64u);
                 ok = negotiate_coproc_baud(0u, 1u);
             }
         }
@@ -747,7 +747,7 @@ uint8_t coproc_link_reset_and_fb(uint16_t w, uint16_t h, uint8_t clear_col) {
     /* Keep already-allocated 4bpp FB resident (zero fb_prev, zero heap fragmentation!) */
     if (!g_coproc_info.fb_ready) {
         (void)w; (void)h;
-        if (!probe_best_fb(84u, 64u)) return 0;
+        if (!probe_best_fb(80u, 64u)) return 0;
     }
     return 1;
 }
@@ -891,8 +891,131 @@ uint8_t coproc_link_fb_draw_sync(const uint8_t *ops, uint16_t ops_len) {
     return coproc_link_fb_draw_wait();
 }
 
-/* Wait for a blanking window and pick the largest RAW line batch (1..7 lines <= 560 B)
- * whose UART RX + SPI RAM write finishes safely before VSYNC (line 0) or prefetch (line 61)! */
+/* Wait for a blanking window and pick the largest LIVE progressive burst (1..15 lines <= 960 B)
+ * whose overlapped UART->SPI transfer finishes safely before VSYNC (line 0) or prefetch (line 65)! */
+static uint8_t wait_pick_prog_batch(uint8_t rem_lines) {
+    uint8_t pumped = 0u;
+    uint8_t refilled = 0u;
+    for (;;) {
+        uint16_t sl = read_scanline_atomic();
+        if (!refilled && (sl >= VBLANK_LINE || (sl >= 9u && sl <= 48u))) {
+            doom_audio_music_refill_raw();
+            refilled = 1u;
+            sl = read_scanline_atomic();
+        }
+        uint8_t avail = 0u;
+        if (sl >= VBLANK_LINE && sl <= 258u) avail = (uint8_t)(258u - sl);
+        else if (sl >= 9u && sl <= 61u)      avail = (uint8_t)(61u - sl);
+
+        /* 3.58M live UART->SPI (0 extra SPI scanlines!): 64 B/line = 2.82 ln/line + ~3 ln ESP */
+        uint8_t batch = 0u;
+        if (avail >= 48u)      batch = 15u; /* 960 B = 42.4 ln + 3 ln = 45.4 ln */
+        else if (avail >= 36u) batch = 11u; /* 704 B = 31.1 ln + 3 ln = 34.1 ln */
+        else if (avail >= 24u) batch = 7u;  /* 448 B = 19.8 ln + 3 ln = 22.8 ln */
+        else if (avail >= 15u) batch = 4u;  /* 256 B = 11.3 ln + 3 ln = 14.3 ln */
+        else if (avail >= 7u)  batch = 1u;  /*  64 B =  2.8 ln + 3 ln =  5.8 ln */
+
+        if (batch > 0u) {
+            return (batch > rem_lines) ? rem_lines : batch;
+        }
+        if (!pumped && sl >= ACTIVE_START_LINE && sl <= 160u) {
+            doom_audio_pump();
+            pumped = 1u;
+        }
+    }
+}
+
+/* Stream full progressive 128x80 4bpp frame via ZERO-DROP live overlapped UART->SPI (3.58M).
+ * Opens ONE sequential SPI RAM write per <= 15-line (960 B) burst BEFORE sending the request,
+ * then streams UDR0 -> SPDR directly (~22 cyc/B << 80 cyc/B @ 3.58M, 0 extra SPI scanlines!). */
+uint8_t coproc_link_stream_4bpp_progressive(uint32_t dst_fb_base, uint8_t dst_y0,
+                                            uint8_t line_count) {
+    if (!g_coproc_info.ready) return 0u;
+    uint8_t done = 0u;
+
+    while (done < line_count) {
+        uint8_t batch = wait_pick_prog_batch((uint8_t)(line_count - done));
+
+        uint32_t dst_addr = dst_fb_base + ((uint32_t)(dst_y0 + done) << 6);
+        spiram_seq_write_begin(dst_addr);
+
+        coproc_cmd_fb_read_lines_t req;
+        req.start_line = (uint16_t)done;
+        req.line_count = batch;
+        req.pack_mode  = COPROC_FB_PACK_RAW;
+        req.reserved   = 0u; /* contiguous progressive lines (y_step = 1) */
+
+        tx_frame_hdr(COPROC_CMD_FB_READ_LINES, 0u, sizeof(req));
+        const uint8_t *rp = (const uint8_t *)&req;
+        for (uint8_t i = 0u; i < sizeof(req); i++) tx_u8(rp[i]);
+
+        uint8_t magic = 0u;
+        for (uint8_t sk = 0u; sk < 16u; sk++) {
+            if (!rx_u8_fast(&magic, 16000u)) { spiram_seq_end(); g_coproc_info.err_count++; return 0u; }
+            if (magic == COPROC_SYNC_MAGIC) break;
+        }
+        if (magic != COPROC_SYNC_MAGIC) { spiram_seq_end(); g_coproc_info.err_count++; return 0u; }
+
+        uint8_t op = 0u, seq = 0u, flags = 0u, lo = 0u, hi = 0u;
+        if (!rx_u8_fast(&op, 4000u) || !rx_u8_fast(&seq, 4000u) ||
+            !rx_u8_fast(&flags, 4000u) || !rx_u8_fast(&lo, 4000u) ||
+            !rx_u8_fast(&hi, 4000u)) {
+            spiram_seq_end();
+            g_coproc_info.err_count++;
+            return 0u;
+        }
+        uint16_t plen = (uint16_t)lo | ((uint16_t)hi << 8);
+        if (op != COPROC_RSP_FB_LINES || plen < sizeof(coproc_rsp_fb_lines_t)) {
+            spiram_seq_end();
+            uint8_t d = 0u;
+            while (plen--) (void)rx_u8_fast(&d, 2000u);
+            g_coproc_info.err_count++;
+            return 0u;
+        }
+        coproc_rsp_fb_lines_t rsp;
+        uint8_t *rsp_p = (uint8_t *)&rsp;
+        for (uint8_t i = 0u; i < sizeof(rsp); i++) {
+            if (!rx_u8_fast(&rsp_p[i], 4000u)) { spiram_seq_end(); g_coproc_info.err_count++; return 0u; }
+        }
+        uint16_t body_len = (uint16_t)(plen - sizeof(rsp));
+        uint8_t got = (uint8_t)rsp.line_count;
+        uint16_t want = (uint16_t)got << 6; /* got * 64 B */
+        if (got == 0u || want > body_len) {
+            spiram_seq_end();
+            uint8_t d = 0u;
+            while (body_len--) (void)rx_u8_fast(&d, 2000u);
+            g_coproc_info.err_count++;
+            return 0u;
+        }
+
+        /* Live overlapped UART -> SPI RAM burst (zero drop, zero extra SPI scanlines!) */
+        uint8_t d = 0u;
+        if (!rx_u8_fast(&d, 4000u)) { spiram_seq_end(); g_coproc_info.err_count++; return 0u; }
+        SPDR = d;
+        for (uint16_t i = 1u; i < want; i++) {
+            if (!rx_u8_fast(&d, 4000u)) {
+                while (!(SPSR & _BV(SPIF))) { }
+                spiram_seq_end();
+                g_coproc_info.err_count++;
+                return 0u;
+            }
+            while (!(SPSR & _BV(SPIF))) { }
+            SPDR = d;
+        }
+        while (!(SPSR & _BV(SPIF))) { }
+        spiram_seq_end();
+
+        uint16_t extra = (uint16_t)(body_len - want);
+        while (extra--) (void)rx_u8_fast(&d, 2000u);
+        if (!(flags & COPROC_FLAG_NO_CRC)) (void)rx_u8_fast(&d, 2000u);
+
+        done = (uint8_t)(done + got);
+    }
+    return 1u;
+}
+
+/* Wait for a blanking window and pick the largest RAW line batch (1..9 lines <= 576 B)
+ * whose UART RX + SPI RAM write finishes safely before VSYNC (line 0) or prefetch (line 65)! */
 static uint8_t wait_pick_raw_batch(uint8_t rem_lines, uint8_t dup_pair) {
     uint8_t bm = g_coproc_info.baud_mode;
     uint8_t spi_pad = dup_pair ? 6u : 0u; /* extra scanlines when writing y and y+1 */
@@ -900,51 +1023,52 @@ static uint8_t wait_pick_raw_batch(uint8_t rem_lines, uint8_t dup_pair) {
     uint8_t refilled = 0u;
     for (;;) {
         uint16_t sl = read_scanline_atomic();
-        if (!refilled && (sl >= VBLANK_LINE || (sl >= 9u && sl <= 44u))) {
+        if (!refilled && (sl >= VBLANK_LINE || (sl >= 9u && sl <= 48u))) {
             doom_audio_music_refill_raw();
             refilled = 1u;
             sl = read_scanline_atomic();
         }
         uint8_t avail = 0u;
         if (sl >= VBLANK_LINE && sl <= 258u) avail = (uint8_t)(258u - sl);
-        else if (sl >= 9u && sl <= 57u)      avail = (uint8_t)(57u - sl);
+        else if (sl >= 9u && sl <= 61u)      avail = (uint8_t)(61u - sl);
 
         uint8_t batch = 0u;
         if (bm >= 4u) {
-            /* 3.58M: 7 lines (560 B) = 25 ln UART + 5-10 ln SPI + 3 ln ESP = 33-38 ln */
-            if (avail >= (uint8_t)(34u + spi_pad))             batch = 7u;
-            else if (avail >= (uint8_t)(24u + spi_pad))        batch = 5u;
-            else if (avail >= (uint8_t)(16u + (spi_pad >> 1))) batch = 3u;
-            else if (avail >= 9u)                              batch = 1u;
+            /* 3.58M: 9 lines (576 B) = 26 ln UART + 6-12 ln SPI + 3 ln ESP = 35-41 ln */
+            if (avail >= (uint8_t)(36u + spi_pad))             batch = 9u;
+            else if (avail >= (uint8_t)(25u + spi_pad))        batch = 6u;
+            else if (avail >= (uint8_t)(14u + (spi_pad >> 1))) batch = 3u;
+            else if (avail >= 8u)                              batch = 1u;
         } else if (bm == 3u) {
-            /* 1.79M: 6 lines (480 B) = 43 ln UART + 4-8 ln SPI + 3 ln ESP = 50-54 ln */
-            if (avail >= (uint8_t)(51u + spi_pad))             batch = 6u;
-            else if (avail >= (uint8_t)(36u + spi_pad))        batch = 4u;
-            else if (avail >= (uint8_t)(21u + (spi_pad >> 1))) batch = 2u;
-            else if (avail >= 12u)                             batch = 1u;
+            /* 1.79M: 9 lines (576 B) = 51 ln UART + 6-12 ln SPI + 3 ln ESP = 60-66 ln */
+            if (avail >= (uint8_t)(60u + spi_pad))             batch = 9u;
+            else if (avail >= (uint8_t)(48u + spi_pad))        batch = 7u;
+            else if (avail >= (uint8_t)(35u + (spi_pad >> 1))) batch = 5u;
+            else if (avail >= (uint8_t)(22u + (spi_pad >> 1))) batch = 3u;
+            else if (avail >= 11u)                             batch = 1u;
         } else if (bm == 2u) {
-            /* 895K: 4 lines = 57 ln UART + 4 ln SPI */
-            if (avail >= (uint8_t)(64u + spi_pad))             batch = 4u;
-            else if (avail >= (uint8_t)(35u + (spi_pad >> 1))) batch = 2u;
-            else if (avail >= 20u)                             batch = 1u;
+            /* 895K: 5 lines (320 B) = 57 ln UART + 4 ln SPI */
+            if (avail >= (uint8_t)(65u + spi_pad))             batch = 5u;
+            else if (avail >= (uint8_t)(40u + (spi_pad >> 1))) batch = 3u;
+            else if (avail >= 18u)                             batch = 1u;
         } else {
-            /* 447K / boot: 2 lines = 57 ln UART + 2 ln SPI */
-            if (avail >= 64u)      batch = 2u;
-            else if (avail >= 35u) batch = 1u;
+            /* 447K / boot: 2 lines (128 B) = 46 ln UART + 2 ln SPI */
+            if (avail >= 52u)      batch = 2u;
+            else if (avail >= 28u) batch = 1u;
         }
         if (batch > 0u) {
             return (batch > rem_lines) ? rem_lines : batch;
         }
-        if (!pumped && sl >= ACTIVE_START_LINE && sl <= 162u) {
+        if (!pumped && sl >= ACTIVE_START_LINE && sl <= 160u) {
             doom_audio_pump();
             pumped = 1u;
         }
     }
 }
 
-/* Stream one 4bpp field (even or odd lines, 80 B/line, 0 B fb_prev) via zero-drop buffered RAW.
- * Receives up to 7 lines (560 B <= 592 B g_shared_scratch) in a tight zero-SPI RX loop so 3.58M
- * NEVER drops a byte, then bursts straight to SPI RAM inside the same blanking window! */
+/* Stream one 4bpp field (even or odd lines, 64 B/line, 0 B fb_prev) via zero-drop buffered RAW.
+ * Receives up to 9 lines (576 B <= 592 B g_shared_scratch) in a tight zero-SPI RX loop,
+ * then bursts straight to SPI RAM inside the same blanking window! */
 uint8_t coproc_link_stream_4bpp_field(uint32_t dst_fb_base, uint8_t dst_y0,
                                       uint8_t line_count, uint8_t odd, uint8_t dup_pair) {
     if (!g_coproc_info.ready) return 0u;
@@ -994,15 +1118,15 @@ uint8_t coproc_link_stream_4bpp_field(uint32_t dst_fb_base, uint8_t dst_y0,
         }
         uint16_t body_len = (uint16_t)(plen - sizeof(rsp));
         uint8_t got = (uint8_t)rsp.line_count;
-        uint16_t want = (uint16_t)got * FB_STRIDE;
-        if (got == 0u || want > 560u || want > body_len) {
+        uint16_t want = (uint16_t)got << 6;
+        if (got == 0u || want > 576u || want > body_len) {
             uint8_t d = 0u;
             while (body_len--) (void)rx_u8_fast(&d, 2000u);
             g_coproc_info.err_count++;
             return 0u;
         }
 
-        /* Tight zero-SPI UART RX into g_shared_scratch[0..want-1] (14 cyc/B << 80 cyc/B @ 3.58M!) */
+        /* Tight zero-SPI UART RX into g_shared_scratch[0..want-1] */
         for (uint16_t i = 0u; i < want; i++) {
             if (!rx_u8_fast(&g_shared_scratch[i], 4000u)) {
                 g_coproc_info.err_count++;
@@ -1019,13 +1143,13 @@ uint8_t coproc_link_stream_4bpp_field(uint32_t dst_fb_base, uint8_t dst_y0,
             (void)rx_u8_fast(&crc, 2000u);
         }
 
-        /* Burst received 4bpp lines to SPI RAM safely (only re-wait if approaching active video!) */
+        /* Burst received 4bpp lines to SPI RAM safely (only re-wait if approaching prefetch!) */
         const uint8_t *src = g_shared_scratch;
         for (uint8_t i = 0u; i < got; i++) {
             uint8_t y_rel = (uint8_t)(((done + i) << 1) + odd);
-            uint32_t addr = dst_fb_base + (uint32_t)(dst_y0 + y_rel) * FB_STRIDE;
+            uint32_t addr = dst_fb_base + ((uint32_t)(dst_y0 + y_rel) << 6);
             uint16_t sl = read_scanline_atomic();
-            if (sl >= 56u && sl < VBLANK_LINE) spiram_wait_main_safe();
+            if (sl >= 60u && sl < VBLANK_LINE) spiram_wait_main_safe();
             spiram_seq_write_begin(addr);
             for (uint8_t b = 0u; b < FB_STRIDE; b++) spiram_write_byte_fast(src[b]);
             if (dup_pair && (uint8_t)(y_rel + 1u) < line_count) {
@@ -1051,5 +1175,6 @@ void coproc_link_portal_render(const coproc_cmd_portal_render_t *c, const coproc
 void coproc_link_fb_draw_begin(const uint8_t *o, uint16_t l) { (void)o; (void)l; }
 uint8_t coproc_link_fb_draw_wait(void) { return 0; }
 uint8_t coproc_link_fb_draw_sync(const uint8_t *o, uint16_t l) { (void)o; (void)l; return 0; }
+uint8_t coproc_link_stream_4bpp_progressive(uint32_t d, uint8_t dy, uint8_t lc) { (void)d; (void)dy; (void)lc; return 0; }
 uint8_t coproc_link_stream_4bpp_field(uint32_t d, uint8_t dy, uint8_t lc, uint8_t o, uint8_t dp) { (void)d; (void)dy; (void)lc; (void)o; (void)dp; return 0; }
 #endif
