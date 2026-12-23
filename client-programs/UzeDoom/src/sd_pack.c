@@ -165,6 +165,10 @@ static uint8_t sd_hw_init(void) {
                 if (ocr[0] & 0x40u) g_sd.sdhc = 1u;
             }
             sd_cs_high(); spi_tx(0xFFu);
+            if (!g_sd.sdhc) {
+                (void)sd_send_cmd(16u, 512UL);
+                sd_cs_high(); spi_tx(0xFFu);
+            }
             return 1u;
         }
     } else {
@@ -522,13 +526,15 @@ uint8_t sd_pack_load_music(uint8_t track_idx, uint32_t *out_bytes, uint8_t *out_
     return 1u;
 }
 
-uint8_t sd_pack_upload_asset_to_coproc(uint8_t asset_id, uint8_t slot_id, uint8_t buf_type) {
+uint8_t sd_pack_upload_asset_to_coproc_capped(uint8_t asset_id, uint8_t slot_id,
+                                              uint8_t buf_type, uint16_t max_bytes) {
     if (!g_sd.ready || asset_id >= UZ_ASSET_COUNT) return 0u;
     UzAssetEntry ae;
     spiram_read_block(SPIRAM_ASSET_DIR_BASE + (uint32_t)asset_id * sizeof(UzAssetEntry),
                       (uint8_t *)&ae, sizeof(ae));
     uint32_t total = ae.size;
     if (total == 0UL || total > 32768UL) return 0u;
+    if (max_bytes > 0u && total > (uint32_t)max_bytes) total = (uint32_t)max_bytes;
     uint32_t fbase = g_sd.pack_base_ofs + ae.offset;
 
     /* Stream in 64 B chunks SD -> stack tmp -> UART -> ESP8266 arena (0 B Flash, 0 B SPI RAM!) */
@@ -551,6 +557,10 @@ uint8_t sd_pack_upload_asset_to_coproc(uint8_t asset_id, uint8_t slot_id, uint8_
     }
     spi_restore_spiram_mode();
     return 1u;
+}
+
+uint8_t sd_pack_upload_asset_to_coproc(uint8_t asset_id, uint8_t slot_id, uint8_t buf_type) {
+    return sd_pack_upload_asset_to_coproc_capped(asset_id, slot_id, buf_type, 0u);
 }
 
 #else

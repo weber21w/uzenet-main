@@ -341,10 +341,11 @@ void doom_hud_draw_title(uint8_t coproc_ok, uint8_t turbo, uint8_t has_portal,
     } else if (!has_portal) {
         draw_pstr_pair(5u, PSTR("ESP8266: UPDATE FIRMWARE (NO 3D)"), COL_ORANGE, COL_BLACK);
     } else {
-        const char *lbl = (turbo == 3u) ? PSTR("COPROC: 3.58M TURBO  ARENA:")
-                        : (turbo == 2u) ? PSTR("COPROC: 1.79M LINK   ARENA:")
-                        : (turbo == 1u) ? PSTR("COPROC: 895K LINK    ARENA:")
-                                        : PSTR("COPROC: BOOT BAUD    ARENA:");
+        const char *lbl = (turbo == 4u) ? PSTR("COPROC: 3.58M TURBO  ARENA:")
+                        : (turbo == 3u) ? PSTR("COPROC: 1.79M LINK   ARENA:")
+                        : (turbo == 2u) ? PSTR("COPROC: 895K LINK    ARENA:")
+                        : (turbo == 1u) ? PSTR("COPROC: 447K LINK    ARENA:")
+                                        : PSTR("COPROC: 9600 LINK    ARENA:");
         draw_pstr_pair(4u, lbl, COL_GREEN, COL_BLACK);
         draw_u16_pair(32u, (uint16_t)(arena_cap >> 10), 2u, COL_CYAN, COL_BLACK);
         draw_pstr_pair(35u, PSTR("KB"), COL_CYAN, COL_BLACK);
@@ -364,7 +365,7 @@ void doom_hud_draw_title(uint8_t coproc_ok, uint8_t turbo, uint8_t has_portal,
         if (map_title) draw_str_pair(18u, map_title, COL_WHITE, COL_DARK_STL);
         draw_pstr_pair(45u, PSTR(">"), COL_GOLD, COL_DARK_STL);
     } else {
-        draw_pstr_pair(6u, PSTR("SD CARD: INSERT UZEDOOM.DAT"), COL_ORANGE, COL_BLACK);
+        draw_pstr_pair(6u, PSTR("SD CARD: PUT UZEDOOM.UZE IN ROOT"), COL_ORANGE, COL_BLACK);
     }
     commit_row_both_fbs(14u, g_hud_row0);
     commit_row_both_fbs(15u, g_hud_row1);

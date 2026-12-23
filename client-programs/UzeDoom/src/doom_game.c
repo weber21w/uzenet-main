@@ -177,6 +177,9 @@ static uint8_t     g_render_mode = 0;  /* 0=TEX, 1=TEX+OUTLINE, 2=SOLID+OUTLINE 
 static uint8_t     g_uploaded_weapon = 0xFFu;
 static uint8_t     g_uploaded_wframe = 0xFFu;
 static uint8_t     g_weapon_single_frame = 0u;
+static uint8_t     g_has_sprite_tex = 1u;
+static uint8_t     g_has_flats_tex  = 1u;
+static uint8_t     g_has_sky_tex    = 1u;
 static uint8_t     g_top_dirty = 1;
 static uint8_t     g_bar_dirty = 1;
 static uint8_t     g_last_fps = 0;
@@ -1152,34 +1155,57 @@ uint8_t doom_game_upload_scene(void) {
     if (g_map.vert_count == 0u || g_map.sector_count == 0u) return 0u;
     if (!coproc_link_reset_and_fb(VIEW_W, VIEW_H, 0x00u)) return 0u;
 
-    if (!coproc_link_upload_spiram(UCP_SLOT_VERTS,   COPROC_BUF_PORTAL_SCENE,
-                                   SPIRAM_MAP_BASE + g_map.off_verts,
-                                   (uint16_t)(g_map.vert_count * sizeof(UzVert)))) return 0u;
-    if (!coproc_link_upload_spiram(UCP_SLOT_NODES,   COPROC_BUF_PORTAL_SCENE,
-                                   SPIRAM_MAP_BASE + g_map.off_nodes,
-                                   (uint16_t)(g_map.node_count * sizeof(UzNode9)))) return 0u;
-    if (!coproc_link_upload_spiram(UCP_SLOT_LEAVES,  COPROC_BUF_PORTAL_SCENE,
-                                   SPIRAM_MAP_BASE + g_map.off_leaf_ofs,
-                                   (uint16_t)((g_map.leaf_count + 1u) * 2u))) return 0u;
-    if (!coproc_link_upload_spiram(UCP_SLOT_SEGS,    COPROC_BUF_PORTAL_SCENE,
-                                   SPIRAM_MAP_BASE + g_map.off_segs,
-                                   (uint16_t)(g_map.seg_count * sizeof(UzSeg6)))) return 0u;
-    if (!coproc_link_upload_spiram(UCP_SLOT_SECTORS, COPROC_BUF_PORTAL_SCENE,
-                                   SPIRAM_MAP_BASE + g_map.off_sectors,
-                                   (uint16_t)((uint16_t)g_map.sector_count * sizeof(UzSec4)))) return 0u;
+    uint16_t sz_v  = (uint16_t)(g_map.vert_count * sizeof(UzVert));
+    uint16_t sz_n  = (uint16_t)(g_map.node_count * sizeof(UzNode9));
+    uint16_t sz_l  = (uint16_t)((g_map.leaf_count + 1u) * 2u);
+    uint16_t sz_sg = (uint16_t)(g_map.seg_count * sizeof(UzSeg6));
+    uint16_t sz_sc = (uint16_t)((uint16_t)g_map.sector_count * sizeof(UzSec4));
 
-    /* Stream all Freedoom textures/flats/sky/palette straight from SD -> ESP8266 (0 B Flash!) */
-    if (!sd_pack_upload_asset_to_coproc(UZ_ASSET_TEX,   UCP_SLOT_TEX,   COPROC_BUF_RAW)) return 0u;
-    if (!sd_pack_upload_asset_to_coproc(UZ_ASSET_FLATS, UCP_SLOT_FLATS, COPROC_BUF_RAW)) return 0u;
-    if (!sd_pack_upload_asset_to_coproc(UZ_ASSET_SKY,   UCP_SLOT_SKY,   COPROC_BUF_RAW)) return 0u;
-    if (!sd_pack_upload_asset_to_coproc(UZ_ASSET_PAL,   UCP_SLOT_PAL,   COPROC_BUF_RAW)) return 0u;
-    /* Adaptive weapon slot: 4-frame sheet (3,072 B) on >=20 KiB arenas; single active frame
-     * (768 B, saves 2,304 B -> E1M1 fits in 15.3 KiB <= 16 KiB!) on tight real ESP8266 arenas! */
-    g_weapon_single_frame = (g_coproc_info.arena_cap < 20480UL) ? 1u : 0u;
+    if (!coproc_link_upload_spiram(UCP_SLOT_VERTS,   COPROC_BUF_PORTAL_SCENE,
+                                   SPIRAM_MAP_BASE + g_map.off_verts,   sz_v))  return 0u;
+    if (!coproc_link_upload_spiram(UCP_SLOT_NODES,   COPROC_BUF_PORTAL_SCENE,
+                                   SPIRAM_MAP_BASE + g_map.off_nodes,   sz_n))  return 0u;
+    if (!coproc_link_upload_spiram(UCP_SLOT_LEAVES,  COPROC_BUF_PORTAL_SCENE,
+                                   SPIRAM_MAP_BASE + g_map.off_leaf_ofs, sz_l)) return 0u;
+    if (!coproc_link_upload_spiram(UCP_SLOT_SEGS,    COPROC_BUF_PORTAL_SCENE,
+                                   SPIRAM_MAP_BASE + g_map.off_segs,    sz_sg)) return 0u;
+    if (!coproc_link_upload_spiram(UCP_SLOT_SECTORS, COPROC_BUF_PORTAL_SCENE,
+                                   SPIRAM_MAP_BASE + g_map.off_sectors, sz_sc)) return 0u;
+
+    /* Arena-aware art streaming: full textures/flats/sky/4-frame weapon on >=20 KiB,
+     * graceful degradation (1-frame weapon, optional sky/flats/sprite-tex) down to 12 KiB! */
+    uint32_t used = (uint32_t)sz_v + sz_n + sz_l + sz_sg + sz_sc;
+    uint32_t cap  = g_coproc_info.arena_cap;
+    uint32_t rem  = (cap > used) ? (cap - used) : 0UL;
+
+    if (!sd_pack_upload_asset_to_coproc(UZ_ASSET_PAL, UCP_SLOT_PAL, COPROC_BUF_RAW)) return 0u;
+    rem = (rem > 128UL) ? (rem - 128UL) : 0UL;
+
+    /* Weapon Slot 9: 4-frame sheet (3,072 B) if plenty of room, else 1-frame animated (768 B) */
+    g_weapon_single_frame = (rem < (3072UL + 3968UL + 1536UL + 1024UL)) ? 1u : 0u;
+    uint16_t wbytes = g_weapon_single_frame ? UZ_WEAPON_FRAME_BYTES : UZ_WEAPON_SHEET_BYTES;
     if (!coproc_link_upload_weapon_spiram(UCP_SLOT_WEAPON,
                                           SPIRAM_WEAPONS_BASE + (uint32_t)3u * UZ_WEAPON_PACKED_BYTES,
-                                          uz_weapon_pal,
-                                          g_weapon_single_frame ? UZ_WEAPON_FRAME_BYTES : UZ_WEAPON_SHEET_BYTES)) return 0u;
+                                          uz_weapon_pal, wbytes)) return 0u;
+    rem = (rem > wbytes) ? (rem - wbytes) : 0UL;
+
+    /* Textures (Slot 5): full 3,968 B (walls + sprites) or wall-only 2,048 B on 12 KiB arena */
+    g_has_sprite_tex = (rem >= 3968UL) ? 1u : 0u;
+    uint16_t tcap = g_has_sprite_tex ? 0u : 2048u;
+    if (!sd_pack_upload_asset_to_coproc_capped(UZ_ASSET_TEX, UCP_SLOT_TEX, COPROC_BUF_RAW, tcap)) return 0u;
+    uint32_t tused = g_has_sprite_tex ? 3968UL : 2048UL;
+    rem = (rem > tused) ? (rem - tused) : 0UL;
+
+    /* Flats (Slot 6, 1,536 B) & Skybox (Slot 7, 1,024 B) when remaining arena allows */
+    g_has_flats_tex = 0u;
+    if (rem >= 1536UL && sd_pack_upload_asset_to_coproc(UZ_ASSET_FLATS, UCP_SLOT_FLATS, COPROC_BUF_RAW)) {
+        g_has_flats_tex = 1u;
+        rem -= 1536UL;
+    }
+    g_has_sky_tex = 0u;
+    if (rem >= 1024UL && sd_pack_upload_asset_to_coproc(UZ_ASSET_SKY, UCP_SLOT_SKY, COPROC_BUF_RAW)) {
+        g_has_sky_tex = 1u;
+    }
     g_uploaded_weapon = 3u;
     g_uploaded_wframe = 0u;
     return 1u;
@@ -1561,11 +1587,22 @@ void doom_game_render_kick(uint8_t fps_now) {
         }
     }
 
+    uint8_t spr_fl = g_has_sprite_tex ? (uint8_t)(COPROC_PSPR_TEXTURED | COPROC_PSPR_KEY_TRANS) : 0u;
+    for (uint8_t i = 0; i < n_spr; i++) {
+        if (!g_has_sprite_tex) {
+            sprs[i].flags = 0u;
+            sprs[i].material = RGB332(6, 2, 0);
+        } else {
+            sprs[i].flags = spr_fl;
+        }
+    }
+
     /* 2. Build COPROC_CMD_PORTAL_RENDER packet */
     coproc_cmd_portal_render_t cmd;
     cmd.out_mode    = (g_render_mode == 2u) ? COPROC_PORTAL_OUT_FB_SOLID : COPROC_PORTAL_OUT_FB_TEXTURED;
     cmd.flags       = COPROC_PORTAL_FMT_COMPACT | COPROC_PORTAL_FLAG_CLEAR_FB |
-                      COPROC_PORTAL_FLAG_NS_SHADE | COPROC_PORTAL_FLAG_TEX_FLATS |
+                      COPROC_PORTAL_FLAG_NS_SHADE |
+                      (g_has_flats_tex ? COPROC_PORTAL_FLAG_TEX_FLATS : 0u) |
                       ((g_render_mode != 0u) ? COPROC_PORTAL_FLAG_OUTLINE : 0u);
     cmd.vert_slot   = UCP_SLOT_VERTS;
     cmd.node_slot   = UCP_SLOT_NODES;
@@ -1574,8 +1611,8 @@ void doom_game_render_kick(uint8_t fps_now) {
     cmd.sector_slot = UCP_SLOT_SECTORS;
     cmd.aabb_slot   = 0xFFu;
     cmd.tex_slot    = UCP_SLOT_TEX;
-    cmd.flat_slot   = UCP_SLOT_FLATS;
-    cmd.sky_slot    = UCP_SLOT_SKY;
+    cmd.flat_slot   = g_has_flats_tex ? UCP_SLOT_FLATS : 0xFFu;
+    cmd.sky_slot    = g_has_sky_tex   ? UCP_SLOT_SKY   : 0xFFu;
     cmd.pal_slot    = UCP_SLOT_PAL;
     /* 16x16 4bpp, scale_2x=1 (32 half-Doom units = 64 classic Doom units per tile!) */
     cmd.tex_wh_fmt  = COPROC_PTEX_FMT(1u, 1u, 2u, 1u, 0u);

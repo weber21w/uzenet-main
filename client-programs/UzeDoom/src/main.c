@@ -186,29 +186,38 @@ static void hardware_init(void) {
 int main(void) {
     hardware_init();
 
-    /* Boot splash while probing ESP8266 coprocessor & SD card map pack */
-    doom_hud_draw_title(0u, 0u, 0u, 0u, 0u, 0u, 0, 0, "PROBING ESP8266 COPROC...");
-    uint8_t coproc_ok = coproc_link_init();
-
-    doom_hud_draw_title(coproc_ok, g_coproc_info.baud_mode,
-                        g_coproc_info.has_portal_3d, g_coproc_info.arena_cap,
-                        0u, 0u, 0, 0,
-                        (coproc_ok && g_coproc_info.has_portal_3d)
-                            ? "SCANNING SD UZEDOOM.DAT..."
-                            : "NEED COPROC PORTAL_3D FW");
-
-    uint8_t map_count = 0u;
-    if (coproc_ok && g_coproc_info.has_portal_3d) {
-        map_count = sd_pack_init();
+    /* 1. Mount SD card & embedded UZFILES1 pack inside UZEDOOM.UZE first */
+    doom_hud_draw_title(0u, 0u, 0u, 0u, 0u, 0u, 0, 0, "SCANNING SD UZEDOOM.UZE...");
+    uint8_t map_count = sd_pack_init();
+    UzPackEntry ent0;
+    const char *mcode = 0, *mtitle = 0;
+    if (map_count > 0u && sd_pack_get_entry(0u, &ent0)) {
+        mcode = ent0.code;
+        mtitle = ent0.title;
     }
 
+    /* 2. Probe ESP8266 coprocessor via pure non-AT PA7 binary protocol (matches UNOS) */
+    doom_hud_draw_title(0u, 0u, 0u, 0u, map_count, 0u, mcode, mtitle,
+                        "PROBING ESP8266 COPROC (PA7)...");
+    uint8_t coproc_ok = coproc_link_init();
+
     if (!coproc_ok || !g_coproc_info.has_portal_3d || map_count == 0u) {
+        char msg[26];
+        const char *pmsg = !coproc_ok
+                             ? ((g_coproc_info.init_err == 1u) ? PSTR("ERR 1: NO PA7 ACK")
+                              : (g_coproc_info.init_err == 2u) ? PSTR("ERR 2: NO 0xA5 PONG")
+                              : (g_coproc_info.init_err == 3u) ? PSTR("ERR 3: BAUD SWITCH")
+                                                               : PSTR("ESP8266 NOT FOUND!"))
+                         : !g_coproc_info.has_portal_3d ? PSTR("UPDATE COPROC FIRMWARE!")
+                         : PSTR("NO SD / UZEDOOM.UZE!");
+        for (uint8_t i = 0; i < 25u; i++) {
+            msg[i] = (char)pgm_read_byte(pmsg + i);
+            if (!msg[i]) break;
+        }
+        msg[25] = '\0';
         doom_hud_draw_title(coproc_ok, g_coproc_info.baud_mode,
                             g_coproc_info.has_portal_3d, g_coproc_info.arena_cap,
-                            0u, 0u, 0, 0,
-                            !coproc_ok ? "ESP8266 NOT FOUND!"
-                                       : !g_coproc_info.has_portal_3d ? "UPDATE COPROC FIRMWARE!"
-                                       : "NO SD / UZEDOOM.DAT FOUND!");
+                            map_count, 0u, mcode, mtitle, msg);
         for (;;) {
             wait_vblank();
             doom_audio_pump();

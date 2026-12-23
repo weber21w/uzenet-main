@@ -34,7 +34,10 @@ uint8_t sd_pack_music_count(void);
 uint8_t sd_pack_load_music(uint8_t track_idx, uint32_t *out_bytes, uint8_t *out_div);
 
 /* Stream an asset blob (UZ_ASSET_TEX/FLATS/SKY/PAL) directly from SD into an
- * ESP8266 coprocessor arena slot (zero Flash and zero SPI RAM used!). */
+ * ESP8266 coprocessor arena slot (zero Flash and zero SPI RAM used!).
+ * Pass max_bytes = 0 for the full asset, or a cap (e.g. 2048 B wall-only tex). */
+uint8_t sd_pack_upload_asset_to_coproc_capped(uint8_t asset_id, uint8_t slot_id,
+                                              uint8_t buf_type, uint16_t max_bytes);
 uint8_t sd_pack_upload_asset_to_coproc(uint8_t asset_id, uint8_t slot_id, uint8_t buf_type);
 
 #endif /* UZEDOOM_SD_PACK_H */
