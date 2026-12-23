@@ -1040,10 +1040,28 @@ typedef struct COPROC_PACKED {
 /* Generic 1bpp scanline bit-layer compositor with 15-bit pairwise overlap mask */
 #define COPROC_RL_OP_CLEAR_OVERLAP  (1u << 0) /* Zero uint16 overlap_mask before compositing */
 #define COPROC_RL_OP_DIFF_DIRTY     (1u << 1) /* Only mark fb_dirty_rows when pixels change */
+#define COPROC_RL_OP_COPPERLIST     (1u << 2) /* batch_slot holds stateful copperlist op stream; span_count=byte_len */
+#define COPROC_RL_OP_RESET_STATE    (1u << 3) /* Copperlist: reset persistent 6-layer state before executing */
 
 #define COPROC_RL_LAYER_REFLECT     (1u << 0) /* Bit 0 leftmost (LSB-first); else MSB-first */
 #define COPROC_RL_LAYER_WRAP_X      (1u << 1) /* Wrap X modulo fb_w */
 #define COPROC_RL_LAYER_COLLIDE     (1u << 2) /* Include in 15-bit pairwise overlap mask */
+
+/* Generic Copperlist Opcodes for COPROC_RL_OP_COPPERLIST (4 B each except BITS40 = 8 B) */
+enum {
+    COPROC_RLC_SET_BG       = 0x01, /* [op, bg_color, split_x, split_col_l0] (split_x=0 disables L0 right tint) */
+    COPROC_RLC_SET_LAYER    = 0x02, /* [op, id(0..5), color, prio_flags] (bits4..6=prio, bits0..2=RL_LAYER_*) */
+    COPROC_RLC_SET_GEOM     = 0x03, /* [op, id, x, bit_len] */
+    COPROC_RLC_SET_SCALE    = 0x04, /* [op, id, scale_copies, copy_stride] */
+    COPROC_RLC_SET_BITS8    = 0x05, /* [op, id, bits8, 0] (sets bits_lo=bits8, bits_hi=0) */
+    COPROC_RLC_SET_BITS40   = 0x06, /* [op, id, bits_hi, 0] + uint32_t bits_lo (8 B total) */
+    COPROC_RLC_SET_COLOR    = 0x07, /* [op, id, color, 0] */
+    COPROC_RLC_SET_X        = 0x08, /* [op, id, x, 0] */
+    COPROC_RLC_SET_PRIO     = 0x09, /* [op, id, prio(0..7), flags(RL_LAYER_*)] */
+    COPROC_RLC_DRAW_SPAN    = 0x0A, /* [op, y, x0, x1] (composites 1 scanline span [x0, x1) on row y) */
+    COPROC_RLC_DRAW_ROWS    = 0x0B, /* [op, y0, count, flags] (flags bit0=blank_black; draws full rows) */
+    COPROC_RLC_CLEAR_OV     = 0x0C  /* [op, 0, 0, 0] (zeros overlap accumulator mid-stream) */
+};
 
 typedef struct COPROC_PACKED {
     uint8_t  op;           /* COPROC_FB_OP_RASTER_LAYERS (0x1C) */
@@ -1769,6 +1787,8 @@ typedef struct COPROC_PACKED {
 
 #define COPROC_BEAM_EXT_TAPE_SWALLOW  (1u << 0) /* Swallow logged writes in [tape_lo, tape_hi] (preserve RAM) */
 #define COPROC_BEAM_EXT_VM_FLUSH      (1u << 1) /* Auto-invoke IO_HOOK_VM (op=4) on barrier/tape_full/end */
+#define COPROC_BEAM_EXT_TAPE_256      (1u << 2) /* Raise VM_FLUSH tape cap from 64 to 256 events (1024 B) */
+#define COPROC_BEAM_EXT_SKIP_HALT     (1u << 3) /* Do not log halt_eol_addr writes into beam tape */
 
 #define COPROC_BTMR_FLAG_ENABLE       (1u << 0)
 #define COPROC_BTMR_FLAG_16BIT        (1u << 1) /* val_addr=lo, val_addr+1=hi */
@@ -2419,6 +2439,9 @@ typedef struct {
 
     /* Lazily allocated CPU emulation-offload extensions (0 B when inactive) */
     coproc_cpu_ext_t          *cpu_ext;
+
+    /* Lazily allocated stateful raster-layer compositor scratch + copperlist state (0 B when inactive) */
+    struct coproc_rl_state_s  *rl;
 } coproc_ctx_t;
 
 /* =========================================================================

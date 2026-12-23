@@ -4,14 +4,17 @@
  * Uses ONLY generic coprocessor primitives:
  *   - COPROC_CPU_6502 + COPROC_CPU_CTL_SET_ADDR_MAP (6507 13-bit mirroring)
  *   - COPROC_CMD_CPU_MEM_MAP + COPROC_CMD_CPU_BANK_MAP (2K/4K/F8/F6/F4)
- *   - COPROC_CMD_CPU_BEAM (76 cyc/line, WSYNC HALT_EOL, RIOT timer, TAPE_SWALLOW, VM_FLUSH)
- *   - COPROC_FB_OP_RASTER_LAYERS (generic 1bpp scanline layer compositor + 15-bit overlap)
+ *   - COPROC_CMD_CPU_BEAM (76 cyc/line, WSYNC HALT_EOL, RIOT 6532 timer,
+ *     TAPE_SWALLOW, VM_FLUSH up to 256 events/flush)
+ *   - COPROC_FB_OP_RASTER_LAYERS | COPROC_RL_OP_COPPERLIST (generic stateful
+ *     4-byte delta copperlist + multi-row DRAW_ROWS + 15-bit pairwise collisions)
  *   - Generic APU (2 voices: PULSE + LFSR for TIA AUDC/AUDF/AUDV)
  *
  * Slot 1 layout (SLOT_PAGE0):
- *   offset    0..2047 : tape_buf[2048] (4B CPU_BEAM hdr + up to 511 events)
- *   offset 2048..2815 : page0[768]     (6502 $0000-$02FF: CX/INPT + RIOT RAM + SWCHA/B)
- *   remaining         : mbox, host_io, span_buf, TIA state, NTSC LUT, VM stack
+ *   offset    0..3    : CPU_BEAM 4B header (tape_count, cur_line)
+ *   offset    4..1027 : tape_buf[1024] (up to 256 x 4B events)
+ *   offset 1028..1795 : page0[768]     (6502 $0000-$02FF: CX/INPT + RIOT RAM + SWCHA/B)
+ *   remaining         : mbox, host_io, cop_buf, TIA state, NTSC LUT, VM stack
  */
 #include "vmcc.h"
 typedef unsigned char uint8_t;
@@ -21,13 +24,29 @@ typedef unsigned int uint32_t;
 
 #define SLOT_PAGE0             1
 
-/* Generic GPU opcode: COPROC_FB_OP_RASTER_LAYERS */
+/* Generic GPU opcode: COPROC_FB_OP_RASTER_LAYERS (Copperlist mode) */
 #define FB_OP_RASTER_LAYERS    0x1C
 #define RL_OP_CLEAR_OVERLAP    0x01
 #define RL_OP_DIFF_DIRTY       0x02
+#define RL_OP_COPPERLIST       0x04
+#define RL_OP_RESET_STATE      0x08
+
 #define RL_LAYER_REFLECT       0x01
 #define RL_LAYER_WRAP_X        0x02
 #define RL_LAYER_COLLIDE       0x04
+
+#define RLC_SET_BG             0x01
+#define RLC_SET_LAYER          0x02
+#define RLC_SET_GEOM           0x03
+#define RLC_SET_SCALE          0x04
+#define RLC_SET_BITS8          0x05
+#define RLC_SET_BITS40         0x06
+#define RLC_SET_COLOR          0x07
+#define RLC_SET_X              0x08
+#define RLC_SET_PRIO           0x09
+#define RLC_DRAW_SPAN          0x0A
+#define RLC_DRAW_ROWS          0x0B
+#define RLC_CLEAR_OV           0x0C
 
 /* Generic APU write opcodes */
 #define APU_W_TRIGGER          0x01
@@ -47,17 +66,16 @@ typedef unsigned int uint32_t;
 
 /* NTSC Atari 2600 timing */
 #define A2600_CYC_LINE         76u
-#define A2600_LINES            262u
 #define A2600_FRAME_CYC        19912u
 #define A2600_HBLANK_CC        68
 #define A2600_LINE_CC          228
 #define A2600_VSTART           40
 #define A2600_VIS_H            192
 
-/* MUST be first global at offset 4 of Slot 1 (CPU_BEAM tape_slot = 1, max 64 events = 256 B)! */
-uint8_t tape_buf[256];
+/* MUST be first global at offset 4 of Slot 1 (CPU_BEAM tape_slot = 1, max 256 events = 1024 B)! */
+uint8_t tape_buf[1024];
 
-/* MUST be second global at offset 2048 of Slot 1 (CPU_MEM_MAP page 0)! */
+/* MUST be second global (CPU_MEM_MAP page 0)! */
 uint8_t page0[768];
 
 /* 24-byte COPROC_IO_HOOK_VM mailbox */
@@ -77,19 +95,21 @@ io_mbox_t mbox;
  *   [4] force_dirty (bit0: force all rows dirty on next flush) */
 uint8_t host_io[8];
 
-/* Batched COPROC_FB_OP_RASTER_LAYERS span buffer (flushed when full or on flush) */
-uint8_t  span_buf[2048];
-uint16_t span_pos;
-uint16_t span_cnt;
+/* Compact stateful copperlist stream buffer */
+uint8_t  cop_buf[512];
+uint16_t cop_pos;
 uint16_t cx_overlap; /* 15-bit pairwise overlap accumulator written by RASTER_LAYERS */
 uint8_t  cmd_buf[24];
 
 /* TIA beam & register state */
+uint16_t dedup_val[64]; /* 0..255 = last value for O(1) NO-OP skip; 0xFFFF = never skip */
 uint32_t prev_beam_cyc;
+uint32_t prev_fcyc;
 int      tia_y;
 int      tia_cc;
 uint8_t  vsync_on;
 uint8_t  vblank;
+uint8_t  vdel_any;
 uint8_t  colubk;
 uint8_t  colupf;
 uint8_t  colup0;
@@ -98,9 +118,9 @@ uint8_t  ctrlpf;
 uint8_t  pf0;
 uint8_t  pf1;
 uint8_t  pf2;
-uint32_t pf_lo;
-uint8_t  pf_hi;
 uint8_t  pf_dirty;
+uint8_t  bg_dirty;
+uint8_t  prio_dirty;
 
 uint8_t  nusiz0;
 uint8_t  nusiz1;
@@ -113,6 +133,11 @@ uint8_t  grp0_new;
 uint8_t  grp0_old;
 uint8_t  grp1_new;
 uint8_t  grp1_old;
+uint8_t  last_g0;
+uint8_t  last_g1;
+uint8_t  last_m0;
+uint8_t  last_m1;
+uint8_t  last_bl;
 uint8_t  enam0;
 uint8_t  enam1;
 uint8_t  enabl_new;
@@ -149,6 +174,7 @@ uint8_t  frame_dmax;
 uint8_t  frame_dcnt;
 uint8_t  frame_seq;
 uint8_t  force_next_dirty;
+uint8_t  need_reset_state;
 
 /* 128-color Atari 2600 NTSC (hue 0..15 x lum 0..7) -> 16-color U2600 palette */
 uint8_t ntsc_lut[128] = {
@@ -174,11 +200,6 @@ static uint16_t rd16(const uint8_t *p) {
     return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
 }
 
-static void wr16(uint8_t *p, uint16_t v) {
-    p[0] = (uint8_t)(v & 0xFF);
-    p[1] = (uint8_t)((v >> 8) & 0xFF);
-}
-
 static void wr32(uint8_t *p, uint32_t v) {
     p[0] = (uint8_t)(v & 0xFF);
     p[1] = (uint8_t)((v >> 8) & 0xFF);
@@ -186,8 +207,36 @@ static void wr32(uint8_t *p, uint32_t v) {
     p[3] = (uint8_t)((v >> 24) & 0xFF);
 }
 
-static uint8_t map_col(uint8_t v) {
-    return ntsc_lut[(v >> 1) & 0x7F];
+static void flush_copper(void) {
+    if (cop_pos == 0 && !need_reset_state) return;
+    uint8_t fl = (uint8_t)(RL_OP_COPPERLIST | (force_next_dirty ? 0 : RL_OP_DIFF_DIRTY));
+    if (need_reset_state) {
+        fl |= (RL_OP_RESET_STATE | RL_OP_CLEAR_OVERLAP);
+        need_reset_state = 0;
+    }
+    cmd_buf[0] = FB_OP_RASTER_LAYERS;
+    cmd_buf[1] = fl;
+    cmd_buf[2] = SLOT_PAGE0;
+    cmd_buf[3] = SLOT_PAGE0;
+    uint16_t boff = (uint16_t)((uint32_t)&cop_buf[0]);
+    cmd_buf[4] = (uint8_t)(boff & 0xFF);
+    cmd_buf[5] = (uint8_t)(boff >> 8);
+    cmd_buf[6] = (uint8_t)(cop_pos & 0xFF);
+    cmd_buf[7] = (uint8_t)(cop_pos >> 8);
+    uint16_t ooff = (uint16_t)((uint32_t)&cx_overlap);
+    cmd_buf[8] = (uint8_t)(ooff & 0xFF);
+    cmd_buf[9] = (uint8_t)(ooff >> 8);
+    cmd_buf[10] = 0;
+    cmd_buf[11] = 0;
+    __fb_draw(cmd_buf, 12);
+    cop_pos = 0;
+}
+
+static void cop4(uint8_t op, uint8_t a1, uint8_t a2, uint8_t a3) {
+    if (cop_pos > 496) flush_copper();
+    uint8_t *p = &cop_buf[cop_pos];
+    p[0] = op; p[1] = a1; p[2] = a2; p[3] = a3;
+    cop_pos = (uint16_t)(cop_pos + 4);
 }
 
 static void sync_inputs_to_page0(void) {
@@ -205,201 +254,155 @@ static void sync_inputs_to_page0(void) {
 
 static void publish_collisions(void) {
     uint16_t o = cx_overlap;
-    /* Overlap channel IDs: 0=PF, 1=P0, 2=P1, 3=M0, 4=M1, 5=BL
-     * Pair bits: (0,1)=0 (0,2)=1 (0,3)=2 (0,4)=3 (0,5)=4
-     *            (1,2)=5 (1,3)=6 (1,4)=7 (1,5)=8
-     *            (2,3)=9 (2,4)=10 (2,5)=11
-     *            (3,4)=12 (3,5)=13 (4,5)=14 */
-    uint8_t c0 = (uint8_t)((((o >> 9) & 1) << 7)  | (((o >> 6) & 1) << 6));  /* CXM0P:  M0-P1, M0-P0 */
-    uint8_t c1 = (uint8_t)((((o >> 7) & 1) << 7)  | (((o >> 10) & 1) << 6)); /* CXM1P:  M1-P0, M1-P1 */
-    uint8_t c2 = (uint8_t)((((o >> 0) & 1) << 7)  | (((o >> 8) & 1) << 6));  /* CXP0FB: P0-PF, P0-BL */
-    uint8_t c3 = (uint8_t)((((o >> 1) & 1) << 7)  | (((o >> 11) & 1) << 6)); /* CXP1FB: P1-PF, P1-BL */
-    uint8_t c4 = (uint8_t)((((o >> 2) & 1) << 7)  | (((o >> 13) & 1) << 6)); /* CXM0FB: M0-PF, M0-BL */
-    uint8_t c5 = (uint8_t)((((o >> 3) & 1) << 7)  | (((o >> 14) & 1) << 6)); /* CXM1FB: M1-PF, M1-BL */
-    uint8_t c6 = (uint8_t)((((o >> 4) & 1) << 7));                           /* CXBLPF: BL-PF */
-    uint8_t c7 = (uint8_t)((((o >> 5) & 1) << 7)  | (((o >> 12) & 1) << 6)); /* CXPPMM: P0-P1, M0-M1 */
-    /* Mirror across $00..$07, $10..$17, $20..$27, $30..$37 */
-    uint8_t m;
-    for (m = 0; m < 64; m = (uint8_t)(m + 16)) {
-        page0[m + 0] = c0; page0[m + 1] = c1; page0[m + 2] = c2; page0[m + 3] = c3;
-        page0[m + 4] = c4; page0[m + 5] = c5; page0[m + 6] = c6; page0[m + 7] = c7;
-    }
+    uint8_t c0 = (uint8_t)((((o >> 9) & 1) << 7)  | (((o >> 6) & 1) << 6));
+    uint8_t c1 = (uint8_t)((((o >> 7) & 1) << 7)  | (((o >> 10) & 1) << 6));
+    uint8_t c2 = (uint8_t)((((o >> 0) & 1) << 7)  | (((o >> 8) & 1) << 6));
+    uint8_t c3 = (uint8_t)((((o >> 1) & 1) << 7)  | (((o >> 11) & 1) << 6));
+    uint8_t c4 = (uint8_t)((((o >> 2) & 1) << 7)  | (((o >> 13) & 1) << 6));
+    uint8_t c5 = (uint8_t)((((o >> 3) & 1) << 7)  | (((o >> 14) & 1) << 6));
+    uint8_t c6 = (uint8_t)((((o >> 4) & 1) << 7));
+    uint8_t c7 = (uint8_t)((((o >> 5) & 1) << 7)  | (((o >> 12) & 1) << 6));
+    page0[0] = c0; page0[1] = c1; page0[2] = c2; page0[3] = c3;
+    page0[4] = c4; page0[5] = c5; page0[6] = c6; page0[7] = c7;
+    page0[0x10] = c0; page0[0x11] = c1; page0[0x12] = c2; page0[0x13] = c3;
+    page0[0x14] = c4; page0[0x15] = c5; page0[0x16] = c6; page0[0x17] = c7;
+    page0[0x20] = c0; page0[0x21] = c1; page0[0x22] = c2; page0[0x23] = c3;
+    page0[0x24] = c4; page0[0x25] = c5; page0[0x26] = c6; page0[0x27] = c7;
+    page0[0x30] = c0; page0[0x31] = c1; page0[0x32] = c2; page0[0x33] = c3;
+    page0[0x34] = c4; page0[0x35] = c5; page0[0x36] = c6; page0[0x37] = c7;
 }
 
-static void flush_spans(void) {
-    if (span_cnt == 0) return;
-    cmd_buf[0] = FB_OP_RASTER_LAYERS;
-    cmd_buf[1] = force_next_dirty ? 0 : RL_OP_DIFF_DIRTY;
-    cmd_buf[2] = SLOT_PAGE0;
-    cmd_buf[3] = SLOT_PAGE0;
-    wr16(&cmd_buf[4], (uint16_t)((uint32_t)&span_buf[0]));
-    wr16(&cmd_buf[6], span_cnt);
-    wr16(&cmd_buf[8], (uint16_t)((uint32_t)&cx_overlap));
-    wr16(&cmd_buf[10], 0);
-    __fb_draw(cmd_buf, 12);
-    span_pos = 0;
-    span_cnt = 0;
-}
-
-static void rebuild_pf(void) {
-    /* Zero-loop 20-bit playfield build via rev4[] nibble-reverse LUT:
-     * Left 20 bits: PF0[4..7] -> 0..3, PF1[7..0] -> 4..11, PF2[0..7] -> 12..19 */
-    uint32_t p1r = (uint32_t)(((uint32_t)rev4[pf1 & 0x0F] << 4) | (uint32_t)rev4[(pf1 >> 4) & 0x0F]);
-    uint32_t half = (uint32_t)(pf0 >> 4) | (p1r << 4) | ((uint32_t)pf2 << 12);
-    uint32_t right;
-    if (ctrlpf & 1) {
-        /* Reflected right half: reverse all 20 bits via 5 nibble lookups */
-        right = (uint32_t)rev4[(half >> 16) & 0x0F]
-              | ((uint32_t)rev4[(half >> 12) & 0x0F] << 4)
-              | ((uint32_t)rev4[(half >> 8) & 0x0F] << 8)
-              | ((uint32_t)rev4[(half >> 4) & 0x0F] << 12)
-              | ((uint32_t)rev4[half & 0x0F] << 16);
-    } else {
-        right = half;
-    }
-    pf_lo = half | (right << 20);
-    pf_hi = (uint8_t)((right >> 12) & 0xFFu);
-    pf_dirty = 0;
-}
-
-static void emit_span_part(uint16_t fb_y, uint8_t x0, uint8_t x1, uint8_t pf_col_override) {
-    if (x0 >= x1 || fb_y >= A2600_VIS_H) return;
-    if (span_pos > 1920) flush_spans();
-
-    if ((uint8_t)fb_y < frame_dmin) frame_dmin = (uint8_t)fb_y;
-    if ((uint8_t)fb_y > frame_dmax) frame_dmax = (uint8_t)fb_y;
-    frame_dcnt = 1;
-
-    uint8_t *p = &span_buf[span_pos];
-    p[0] = (uint8_t)(fb_y & 0xFF);
-    p[1] = (uint8_t)(fb_y >> 8);
-    p[2] = x0;
-    p[3] = x1;
-    p[6] = 0;
-    p[7] = 0;
-
-    if (vblank & 2) {
-        p[4] = 0;
-        p[5] = 0;
-        span_pos = (uint16_t)(span_pos + 8);
-        span_cnt++;
-        return;
-    }
-
-    p[4] = colubk;
-    uint8_t *lp = p + 8;
-    uint8_t lc = 0;
-    uint8_t pf_hi_prio = (uint8_t)((ctrlpf & 4) != 0);
-
-    if (pf_dirty) rebuild_pf();
-    if (pf_lo != 0u || pf_hi != 0u) {
-        lp[0] = pf_col_override;
-        lp[1] = pf_hi_prio ? 0x50 : 0x10;
-        lp[2] = 0; lp[3] = 40; lp[4] = 4; lp[5] = 0;
-        lp[6] = RL_LAYER_REFLECT | RL_LAYER_COLLIDE;
-        lp[7] = pf_hi;
-        lp[8] = (uint8_t)(pf_lo & 0xFF);
-        lp[9] = (uint8_t)((pf_lo >> 8) & 0xFF);
-        lp[10] = (uint8_t)((pf_lo >> 16) & 0xFF);
-        lp[11] = (uint8_t)((pf_lo >> 24) & 0xFF);
-        lp += 12; lc++;
-    }
-
-    uint8_t g0 = (vdelp0 & 1) ? grp0_old : grp0_new;
-    if (g0) {
-        uint8_t m = (uint8_t)(nusiz0 & 7);
-        lp[0] = colup0;
-        lp[1] = pf_hi_prio ? 0x41 : 0x51;
-        lp[2] = pos_p0; lp[3] = 8;
-        lp[4] = (uint8_t)((ns_extra[m] << 4) | ns_scale[m]);
-        lp[5] = ns_stride[m];
-        lp[6] = (uint8_t)(RL_LAYER_WRAP_X | RL_LAYER_COLLIDE | ((refp0 & 8) ? RL_LAYER_REFLECT : 0));
-        lp[7] = 0; lp[8] = g0; lp[9] = 0; lp[10] = 0; lp[11] = 0;
-        lp += 12; lc++;
-    }
-
-    uint8_t g1 = (vdelp1 & 1) ? grp1_old : grp1_new;
-    if (g1) {
-        uint8_t m = (uint8_t)(nusiz1 & 7);
-        lp[0] = colup1;
-        lp[1] = pf_hi_prio ? 0x22 : 0x32;
-        lp[2] = pos_p1; lp[3] = 8;
-        lp[4] = (uint8_t)((ns_extra[m] << 4) | ns_scale[m]);
-        lp[5] = ns_stride[m];
-        lp[6] = (uint8_t)(RL_LAYER_WRAP_X | RL_LAYER_COLLIDE | ((refp1 & 8) ? RL_LAYER_REFLECT : 0));
-        lp[7] = 0; lp[8] = g1; lp[9] = 0; lp[10] = 0; lp[11] = 0;
-        lp += 12; lc++;
-    }
-
-    if ((enam0 & 2) && !(resmp0 & 2)) {
-        uint8_t m = (uint8_t)(nusiz0 & 7);
-        lp[0] = colup0;
-        lp[1] = pf_hi_prio ? 0x33 : 0x43;
-        lp[2] = pos_m0; lp[3] = 1;
-        lp[4] = (uint8_t)((ns_extra[m] << 4) | (1u << ((nusiz0 >> 4) & 3)));
-        lp[5] = ns_stride[m];
-        lp[6] = RL_LAYER_WRAP_X | RL_LAYER_COLLIDE;
-        lp[7] = 0; lp[8] = 1; lp[9] = 0; lp[10] = 0; lp[11] = 0;
-        lp += 12; lc++;
-    }
-
-    if ((enam1 & 2) && !(resmp1 & 2)) {
-        uint8_t m = (uint8_t)(nusiz1 & 7);
-        lp[0] = colup1;
-        lp[1] = pf_hi_prio ? 0x14 : 0x24;
-        lp[2] = pos_m1; lp[3] = 1;
-        lp[4] = (uint8_t)((ns_extra[m] << 4) | (1u << ((nusiz1 >> 4) & 3)));
-        lp[5] = ns_stride[m];
-        lp[6] = RL_LAYER_WRAP_X | RL_LAYER_COLLIDE;
-        lp[7] = 0; lp[8] = 1; lp[9] = 0; lp[10] = 0; lp[11] = 0;
-        lp += 12; lc++;
-    }
-
-    uint8_t eb = (vdelbl & 1) ? enabl_old : enabl_new;
-    if (eb) {
-        lp[0] = colupf;
-        lp[1] = pf_hi_prio ? 0x55 : 0x15;
-        lp[2] = pos_bl; lp[3] = 1;
-        lp[4] = (uint8_t)(1u << ((ctrlpf >> 4) & 3));
-        lp[5] = 0;
-        lp[6] = RL_LAYER_WRAP_X | RL_LAYER_COLLIDE;
-        lp[7] = 0; lp[8] = 1; lp[9] = 0; lp[10] = 0; lp[11] = 0;
-        lp += 12; lc++;
-    }
-
-    p[5] = lc;
-    span_pos = (uint16_t)(span_pos + 8 + (uint16_t)lc * 12u);
-    span_cnt++;
-}
-
-static void emit_span(uint16_t fb_y, uint8_t x0, uint8_t x1) {
-    if (pf_dirty) rebuild_pf();
-    if ((ctrlpf & 2) && !(ctrlpf & 4) && !(vblank & 2) && (pf_lo != 0u || pf_hi != 0u)) {
-        if (x0 < 80) {
-            uint8_t mid = (x1 < 80) ? x1 : 80;
-            emit_span_part(fb_y, x0, mid, colup0);
+static void sync_pending_copper(void) {
+    if (pf_dirty) {
+        uint32_t p1r = (uint32_t)(((uint32_t)rev4[pf1 & 0x0F] << 4) | (uint32_t)rev4[(pf1 >> 4) & 0x0F]);
+        uint32_t half = (uint32_t)(pf0 >> 4) | (p1r << 4) | ((uint32_t)pf2 << 12);
+        uint32_t right;
+        if (ctrlpf & 1) {
+            right = (uint32_t)rev4[(half >> 16) & 0x0F]
+                  | ((uint32_t)rev4[(half >> 12) & 0x0F] << 4)
+                  | ((uint32_t)rev4[(half >> 8) & 0x0F] << 8)
+                  | ((uint32_t)rev4[(half >> 4) & 0x0F] << 12)
+                  | ((uint32_t)rev4[half & 0x0F] << 16);
+        } else {
+            right = half;
         }
-        if (x1 > 80) {
-            uint8_t mid = (x0 > 80) ? x0 : 80;
-            emit_span_part(fb_y, mid, x1, colup1);
-        }
-    } else {
-        emit_span_part(fb_y, x0, x1, colupf);
+        uint32_t blo = half | (right << 20);
+        uint8_t bhi = (uint8_t)((right >> 12) & 0xFFu);
+        if (cop_pos > 492) flush_copper();
+        uint8_t *p = &cop_buf[cop_pos];
+        p[0] = RLC_SET_BITS40; p[1] = 0; p[2] = bhi; p[3] = 0;
+        p[4] = (uint8_t)(blo & 0xFF);
+        p[5] = (uint8_t)((blo >> 8) & 0xFF);
+        p[6] = (uint8_t)((blo >> 16) & 0xFF);
+        p[7] = (uint8_t)((blo >> 24) & 0xFF);
+        cop_pos = (uint16_t)(cop_pos + 8);
+        pf_dirty = 0;
+    }
+    if (bg_dirty) {
+        uint8_t score = (uint8_t)((ctrlpf & 2) && !(ctrlpf & 4));
+        cop4(RLC_SET_BG, colubk, score ? 80 : 0, colup1);
+        cop4(RLC_SET_COLOR, 0, score ? colup0 : colupf, 0);
+        bg_dirty = 0;
+    }
+    if (prio_dirty) {
+        uint8_t hi = (uint8_t)((ctrlpf & 4) != 0);
+        uint8_t f0 = (uint8_t)(RL_LAYER_WRAP_X | RL_LAYER_COLLIDE | ((refp0 & 8) ? RL_LAYER_REFLECT : 0));
+        uint8_t f1 = (uint8_t)(RL_LAYER_WRAP_X | RL_LAYER_COLLIDE | ((refp1 & 8) ? RL_LAYER_REFLECT : 0));
+        cop4(RLC_SET_PRIO, 0, hi ? 5 : 1, RL_LAYER_REFLECT | RL_LAYER_COLLIDE);
+        cop4(RLC_SET_PRIO, 1, hi ? 4 : 5, f0);
+        cop4(RLC_SET_PRIO, 2, hi ? 2 : 3, f1);
+        cop4(RLC_SET_PRIO, 3, hi ? 3 : 4, RL_LAYER_WRAP_X | RL_LAYER_COLLIDE);
+        cop4(RLC_SET_PRIO, 4, hi ? 1 : 2, RL_LAYER_WRAP_X | RL_LAYER_COLLIDE);
+        cop4(RLC_SET_PRIO, 5, hi ? 5 : 1, RL_LAYER_WRAP_X | RL_LAYER_COLLIDE);
+        prio_dirty = 0;
     }
 }
 
 static void advance_beam_cc(int delta_cc) {
     while (delta_cc > 0) {
+        /* Fast-skip VSYNC/VBLANK lines before visible window [40..231] */
+        if (tia_y < A2600_VSTART) {
+            int to_vis = (A2600_VSTART - tia_y) * A2600_LINE_CC - tia_cc;
+            if (delta_cc < to_vis) {
+                int tot = tia_cc + delta_cc;
+                tia_y += tot / A2600_LINE_CC;
+                tia_cc = tot % A2600_LINE_CC;
+                return;
+            }
+            delta_cc -= to_vis;
+            tia_y = A2600_VSTART;
+            tia_cc = 0;
+            if (delta_cc <= 0) return;
+        }
+        /* Fast-skip Overscan lines [232..261] */
+        if (tia_y >= A2600_VSTART + A2600_VIS_H) {
+            int to_wrap = (262 - tia_y) * A2600_LINE_CC - tia_cc;
+            if (delta_cc < to_wrap) {
+                int tot = tia_cc + delta_cc;
+                tia_y += tot / A2600_LINE_CC;
+                tia_cc = tot % A2600_LINE_CC;
+                return;
+            }
+            delta_cc -= to_wrap;
+            tia_y = 0;
+            tia_cc = 0;
+            continue;
+        }
+
+        /* Visible window: [40..231]. Check if we can emit >= 1 full rows via DRAW_ROWS! */
+        if (tia_cc <= A2600_HBLANK_CC && (tia_cc + delta_cc) >= A2600_LINE_CC) {
+            int tot = tia_cc + delta_cc;
+            int full;
+            if (tot < 456) {
+                full = 1;
+            } else if (tot < 684) {
+                full = 2;
+            } else {
+                full = tot / A2600_LINE_CC;
+            }
+            int max_vis = (A2600_VSTART + A2600_VIS_H) - tia_y;
+            if (full > max_vis) full = max_vis;
+            uint8_t fy0 = (uint8_t)(tia_y - A2600_VSTART);
+            uint8_t fy1 = (uint8_t)(fy0 + full - 1);
+            if (fy0 < frame_dmin) frame_dmin = fy0;
+            if (fy1 > frame_dmax) frame_dmax = fy1;
+            frame_dcnt = 1;
+            uint8_t blk = (uint8_t)((vblank & 2) != 0);
+            if (!blk && (pf_dirty | bg_dirty | prio_dirty)) sync_pending_copper();
+            if (cop_pos >= 4 && cop_buf[cop_pos - 4] == RLC_DRAW_ROWS &&
+                cop_buf[cop_pos - 1] == blk &&
+                (uint8_t)(cop_buf[cop_pos - 3] + cop_buf[cop_pos - 2]) == fy0 &&
+                (int)cop_buf[cop_pos - 2] + full <= 255) {
+                cop_buf[cop_pos - 2] = (uint8_t)(cop_buf[cop_pos - 2] + full);
+            } else {
+                cop4(RLC_DRAW_ROWS, fy0, (uint8_t)full, blk);
+            }
+            delta_cc -= (full * A2600_LINE_CC - tia_cc);
+            tia_y += full;
+            tia_cc = 0;
+            continue;
+        }
+
+        /* Partial scanline step */
         int rem = A2600_LINE_CC - tia_cc;
         int step = (delta_cc < rem) ? delta_cc : rem;
         int c0 = tia_cc;
         int c1 = tia_cc + step;
-        if (c1 > A2600_HBLANK_CC && tia_y >= A2600_VSTART && tia_y < A2600_VSTART + A2600_VIS_H) {
-            int vx0 = (c0 < A2600_HBLANK_CC) ? 0 : (c0 - A2600_HBLANK_CC);
-            int vx1 = c1 - A2600_HBLANK_CC;
+        if (c1 > A2600_HBLANK_CC) {
+            uint8_t vx0 = (uint8_t)((c0 < A2600_HBLANK_CC) ? 0 : (c0 - A2600_HBLANK_CC));
+            uint8_t vx1 = (uint8_t)(c1 - A2600_HBLANK_CC);
             if (vx1 > 160) vx1 = 160;
             if (vx0 < vx1) {
-                emit_span((uint16_t)(tia_y - A2600_VSTART), (uint8_t)vx0, (uint8_t)vx1);
+                uint8_t fy = (uint8_t)(tia_y - A2600_VSTART);
+                if (fy < frame_dmin) frame_dmin = fy;
+                if (fy > frame_dmax) frame_dmax = fy;
+                frame_dcnt = 1;
+                if (!(vblank & 2)) {
+                    if (pf_dirty | bg_dirty | prio_dirty) sync_pending_copper();
+                    cop4(RLC_DRAW_SPAN, fy, vx0, vx1);
+                } else if (vx0 == 0 && vx1 == 160) {
+                    cop4(RLC_DRAW_ROWS, fy, 1, 1);
+                }
             }
         }
         tia_cc = c1;
@@ -413,7 +416,6 @@ static void advance_beam_cc(int delta_cc) {
 }
 
 static uint8_t strobe_pos(int is_player) {
-    /* Beam event dot is instruction start; +9 cc = write cycle, +5/+4 cc = TIA strobe delay */
     int cc = tia_cc + 9;
     if (cc >= A2600_LINE_CC) cc -= A2600_LINE_CC;
     if (cc < A2600_HBLANK_CC) return is_player ? 3 : 2;
@@ -425,9 +427,18 @@ static uint8_t strobe_pos(int is_player) {
 static uint8_t apply_hm(uint8_t pos, uint8_t hm) {
     int d = (int)((int8_t)hm >> 4);
     int np = (int)pos - d;
-    while (np < 0) np += 160;
-    while (np >= 160) np -= 160;
+    if (np < 0) np += 160;
+    else if (np >= 160) np -= 160;
     return (uint8_t)np;
+}
+
+static void sync_g0_g1_bl(void) {
+    uint8_t g0 = (vdelp0 & 1) ? grp0_old : grp0_new;
+    if (g0 != last_g0) { last_g0 = g0; cop4(RLC_SET_BITS8, 1, g0, 0); }
+    uint8_t g1 = (vdelp1 & 1) ? grp1_old : grp1_new;
+    if (g1 != last_g1) { last_g1 = g1; cop4(RLC_SET_BITS8, 2, g1, 0); }
+    uint8_t bl = (vdelbl & 1) ? enabl_old : enabl_new;
+    if (bl != last_bl) { last_bl = bl; cop4(RLC_SET_BITS8, 5, bl, 0); }
 }
 
 static void tia_sync_audio_ch(uint8_t ch) {
@@ -501,62 +512,184 @@ static void tia_sync_audio_ch(uint8_t ch) {
 }
 
 static void apply_tia_write(uint8_t reg, uint8_t val) {
+    if (reg < 0x15) {
+        switch (reg) {
+            case 0x00: /* VSYNC */
+                if ((val & 2) && !vsync_on) { vsync_on = 1; tia_y = 0; }
+                else if (!(val & 2) && vsync_on) { vsync_on = 0; tia_y = 3; }
+                break;
+            case 0x01: vblank = val; dedup_val[0x01] = val; break;
+            case 0x04: /* NUSIZ0 */
+                dedup_val[0x04] = val;
+                if (nusiz0 != val) {
+                    nusiz0 = val;
+                    uint8_t m = (uint8_t)(val & 7);
+                    uint8_t mw = (uint8_t)(1u << ((val >> 4) & 3));
+                    cop4(RLC_SET_SCALE, 1, (uint8_t)((ns_extra[m] << 4) | ns_scale[m]), ns_stride[m]);
+                    cop4(RLC_SET_SCALE, 3, (uint8_t)((ns_extra[m] << 4) | mw), ns_stride[m]);
+                }
+                break;
+            case 0x05: /* NUSIZ1 */
+                dedup_val[0x05] = val;
+                if (nusiz1 != val) {
+                    nusiz1 = val;
+                    uint8_t m = (uint8_t)(val & 7);
+                    uint8_t mw = (uint8_t)(1u << ((val >> 4) & 3));
+                    cop4(RLC_SET_SCALE, 2, (uint8_t)((ns_extra[m] << 4) | ns_scale[m]), ns_stride[m]);
+                    cop4(RLC_SET_SCALE, 4, (uint8_t)((ns_extra[m] << 4) | mw), ns_stride[m]);
+                }
+                break;
+            case 0x06: {
+                dedup_val[0x06] = val;
+                uint8_t c = ntsc_lut[(val >> 1) & 0x7F];
+                if (colup0 != c) {
+                    colup0 = c;
+                    cop4(RLC_SET_COLOR, 1, c, 0);
+                    cop4(RLC_SET_COLOR, 3, c, 0);
+                    if (ctrlpf & 2) bg_dirty = 1;
+                }
+                break;
+            }
+            case 0x07: {
+                dedup_val[0x07] = val;
+                uint8_t c = ntsc_lut[(val >> 1) & 0x7F];
+                if (colup1 != c) {
+                    colup1 = c;
+                    cop4(RLC_SET_COLOR, 2, c, 0);
+                    cop4(RLC_SET_COLOR, 4, c, 0);
+                    if (ctrlpf & 2) bg_dirty = 1;
+                }
+                break;
+            }
+            case 0x08: {
+                dedup_val[0x08] = val;
+                uint8_t c = ntsc_lut[(val >> 1) & 0x7F];
+                if (colupf != c) {
+                    colupf = c;
+                    cop4(RLC_SET_COLOR, 5, c, 0);
+                    bg_dirty = 1;
+                }
+                break;
+            }
+            case 0x09: {
+                dedup_val[0x09] = val;
+                uint8_t c = ntsc_lut[(val >> 1) & 0x7F];
+                if (colubk != c) { colubk = c; bg_dirty = 1; }
+                break;
+            }
+            case 0x0A: /* CTRLPF */
+                dedup_val[0x0A] = val;
+                if (ctrlpf != val) {
+                    uint8_t diff = (uint8_t)(ctrlpf ^ val);
+                    ctrlpf = val;
+                    if (diff & 1) pf_dirty = 1;
+                    if (diff & 6) bg_dirty = 1;
+                    if (diff & 4) prio_dirty = 1;
+                    if (diff & 0x30) cop4(RLC_SET_SCALE, 5, (uint8_t)(1u << ((val >> 4) & 3)), 0);
+                }
+                break;
+            case 0x0B: dedup_val[0x0B] = val; if (refp0 != val) { refp0 = val; prio_dirty = 1; } break;
+            case 0x0C: dedup_val[0x0C] = val; if (refp1 != val) { refp1 = val; prio_dirty = 1; } break;
+            case 0x0D: dedup_val[0x0D] = val; if (pf0 != val) { pf0 = val; pf_dirty = 1; } break;
+            case 0x0E: dedup_val[0x0E] = val; if (pf1 != val) { pf1 = val; pf_dirty = 1; } break;
+            case 0x0F: dedup_val[0x0F] = val; if (pf2 != val) { pf2 = val; pf_dirty = 1; } break;
+            case 0x10: pos_p0 = strobe_pos(1); cop4(RLC_SET_X, 1, pos_p0, 0); break;
+            case 0x11: pos_p1 = strobe_pos(1); cop4(RLC_SET_X, 2, pos_p1, 0); break;
+            case 0x12: pos_m0 = strobe_pos(0); cop4(RLC_SET_X, 3, pos_m0, 0); break;
+            case 0x13: pos_m1 = strobe_pos(0); cop4(RLC_SET_X, 4, pos_m1, 0); break;
+            case 0x14: pos_bl = strobe_pos(0); cop4(RLC_SET_X, 5, pos_bl, 0); break;
+            default: break;
+        }
+        return;
+    }
     switch (reg) {
-        case 0x00: /* VSYNC */
-            if ((val & 2) && !vsync_on) { vsync_on = 1; tia_y = 0; }
-            else if (!(val & 2) && vsync_on) { vsync_on = 0; tia_y = 3; }
+        case 0x15: dedup_val[0x15] = val; if (audc[0] != val) { audc[0] = val; tia_sync_audio_ch(0); } break;
+        case 0x16: dedup_val[0x16] = val; if (audc[1] != val) { audc[1] = val; tia_sync_audio_ch(1); } break;
+        case 0x17: dedup_val[0x17] = val; if (audf[0] != val) { audf[0] = val; tia_sync_audio_ch(0); } break;
+        case 0x18: dedup_val[0x18] = val; if (audf[1] != val) { audf[1] = val; tia_sync_audio_ch(1); } break;
+        case 0x19: dedup_val[0x19] = val; if (audv[0] != val) { audv[0] = val; tia_sync_audio_ch(0); } break;
+        case 0x1A: dedup_val[0x1A] = val; if (audv[1] != val) { audv[1] = val; tia_sync_audio_ch(1); } break;
+        case 0x1B: /* GRP0 */
+            grp0_new = val;
+            grp1_old = grp1_new;
+            sync_g0_g1_bl();
             break;
-        case 0x01: vblank = val; break;
-        case 0x04: nusiz0 = val; break;
-        case 0x05: nusiz1 = val; break;
-        case 0x06: colup0 = map_col(val); break;
-        case 0x07: colup1 = map_col(val); break;
-        case 0x08: colupf = map_col(val); break;
-        case 0x09: colubk = map_col(val); break;
-        case 0x0A: ctrlpf = val; pf_dirty = 1; break;
-        case 0x0B: refp0 = val; break;
-        case 0x0C: refp1 = val; break;
-        case 0x0D: pf0 = val; pf_dirty = 1; break;
-        case 0x0E: pf1 = val; pf_dirty = 1; break;
-        case 0x0F: pf2 = val; pf_dirty = 1; break;
-        case 0x10: pos_p0 = strobe_pos(1); break;
-        case 0x11: pos_p1 = strobe_pos(1); break;
-        case 0x12: pos_m0 = strobe_pos(0); break;
-        case 0x13: pos_m1 = strobe_pos(0); break;
-        case 0x14: pos_bl = strobe_pos(0); break;
-        case 0x15: audc[0] = val; tia_sync_audio_ch(0); break;
-        case 0x16: audc[1] = val; tia_sync_audio_ch(1); break;
-        case 0x17: audf[0] = val; tia_sync_audio_ch(0); break;
-        case 0x18: audf[1] = val; tia_sync_audio_ch(1); break;
-        case 0x19: audv[0] = val; tia_sync_audio_ch(0); break;
-        case 0x1A: audv[1] = val; tia_sync_audio_ch(1); break;
-        case 0x1B: grp0_new = val; grp1_old = grp1_new; break;
-        case 0x1C: grp1_new = val; grp0_old = grp0_new; enabl_old = enabl_new; break;
-        case 0x1D: enam0 = val; break;
-        case 0x1E: enam1 = val; break;
-        case 0x1F: enabl_new = (uint8_t)((val >> 1) & 1); break;
-        case 0x20: hmp0 = val; break;
-        case 0x21: hmp1 = val; break;
-        case 0x22: hmm0 = val; break;
-        case 0x23: hmm1 = val; break;
-        case 0x24: hmbl = val; break;
-        case 0x25: vdelp0 = val; break;
-        case 0x26: vdelp1 = val; break;
-        case 0x27: vdelbl = val; break;
-        case 0x28: resmp0 = val; if (val & 2) pos_m0 = (uint8_t)((pos_p0 + 4) % 160); break;
-        case 0x29: resmp1 = val; if (val & 2) pos_m1 = (uint8_t)((pos_p1 + 4) % 160); break;
+        case 0x1C: /* GRP1 */
+            grp1_new = val;
+            grp0_old = grp0_new;
+            enabl_old = enabl_new;
+            sync_g0_g1_bl();
+            break;
+        case 0x1D: { /* ENAM0 */
+            enam0 = val;
+            dedup_val[0x1D] = val;
+            uint8_t on = (uint8_t)(((val & 2) && !(resmp0 & 2)) ? 1 : 0);
+            if (on != last_m0) { last_m0 = on; cop4(RLC_SET_BITS8, 3, on, 0); }
+            break;
+        }
+        case 0x1E: { /* ENAM1 */
+            enam1 = val;
+            dedup_val[0x1E] = val;
+            uint8_t on = (uint8_t)(((val & 2) && !(resmp1 & 2)) ? 1 : 0);
+            if (on != last_m1) { last_m1 = on; cop4(RLC_SET_BITS8, 4, on, 0); }
+            break;
+        }
+        case 0x1F: /* ENABL */
+            enabl_new = (uint8_t)((val >> 1) & 1);
+            if (!vdel_any) dedup_val[0x1F] = val;
+            sync_g0_g1_bl();
+            break;
+        case 0x20: hmp0 = val; dedup_val[0x20] = val; break;
+        case 0x21: hmp1 = val; dedup_val[0x21] = val; break;
+        case 0x22: hmm0 = val; dedup_val[0x22] = val; break;
+        case 0x23: hmm1 = val; dedup_val[0x23] = val; break;
+        case 0x24: hmbl = val; dedup_val[0x24] = val; break;
+        case 0x25:
+            vdelp0 = val; dedup_val[0x25] = val;
+            vdel_any = (uint8_t)((vdelp0 | vdelp1 | vdelbl) & 1);
+            if (vdel_any) { dedup_val[0x1B] = 0xFFFF; dedup_val[0x1C] = 0xFFFF; dedup_val[0x1F] = 0xFFFF; }
+            sync_g0_g1_bl();
+            break;
+        case 0x26:
+            vdelp1 = val; dedup_val[0x26] = val;
+            vdel_any = (uint8_t)((vdelp0 | vdelp1 | vdelbl) & 1);
+            if (vdel_any) { dedup_val[0x1B] = 0xFFFF; dedup_val[0x1C] = 0xFFFF; dedup_val[0x1F] = 0xFFFF; }
+            sync_g0_g1_bl();
+            break;
+        case 0x27:
+            vdelbl = val; dedup_val[0x27] = val;
+            vdel_any = (uint8_t)((vdelp0 | vdelp1 | vdelbl) & 1);
+            if (vdel_any) { dedup_val[0x1B] = 0xFFFF; dedup_val[0x1C] = 0xFFFF; dedup_val[0x1F] = 0xFFFF; }
+            sync_g0_g1_bl();
+            break;
+        case 0x28: { /* RESMP0 */
+            resmp0 = val;
+            if (val & 2) { pos_m0 = (uint8_t)((pos_p0 + 4) % 160); cop4(RLC_SET_X, 3, pos_m0, 0); }
+            uint8_t on = (uint8_t)(((enam0 & 2) && !(resmp0 & 2)) ? 1 : 0);
+            if (on != last_m0) { last_m0 = on; cop4(RLC_SET_BITS8, 3, on, 0); }
+            break;
+        }
+        case 0x29: { /* RESMP1 */
+            resmp1 = val;
+            if (val & 2) { pos_m1 = (uint8_t)((pos_p1 + 4) % 160); cop4(RLC_SET_X, 4, pos_m1, 0); }
+            uint8_t on = (uint8_t)(((enam1 & 2) && !(resmp1 & 2)) ? 1 : 0);
+            if (on != last_m1) { last_m1 = on; cop4(RLC_SET_BITS8, 4, on, 0); }
+            break;
+        }
         case 0x2A: /* HMOVE */
-            pos_p0 = apply_hm(pos_p0, hmp0);
-            pos_p1 = apply_hm(pos_p1, hmp1);
-            pos_m0 = apply_hm(pos_m0, hmm0);
-            pos_m1 = apply_hm(pos_m1, hmm1);
-            pos_bl = apply_hm(pos_bl, hmbl);
+            if (hmp0) { pos_p0 = apply_hm(pos_p0, hmp0); cop4(RLC_SET_X, 1, pos_p0, 0); }
+            if (hmp1) { pos_p1 = apply_hm(pos_p1, hmp1); cop4(RLC_SET_X, 2, pos_p1, 0); }
+            if (hmm0) { pos_m0 = apply_hm(pos_m0, hmm0); cop4(RLC_SET_X, 3, pos_m0, 0); }
+            if (hmm1) { pos_m1 = apply_hm(pos_m1, hmm1); cop4(RLC_SET_X, 4, pos_m1, 0); }
+            if (hmbl) { pos_bl = apply_hm(pos_bl, hmbl); cop4(RLC_SET_X, 5, pos_bl, 0); }
             break;
-        case 0x2B: hmp0 = 0; hmp1 = 0; hmm0 = 0; hmm1 = 0; hmbl = 0; break;
+        case 0x2B:
+            hmp0 = 0; hmp1 = 0; hmm0 = 0; hmm1 = 0; hmbl = 0;
+            dedup_val[0x20] = 0; dedup_val[0x21] = 0; dedup_val[0x22] = 0; dedup_val[0x23] = 0; dedup_val[0x24] = 0;
+            break;
         case 0x2C: /* CXCLR */
-            flush_spans();
+            cop4(RLC_CLEAR_OV, 0, 0, 0);
             cx_overlap = 0;
-            publish_collisions();
             break;
         default: break;
     }
@@ -565,7 +698,10 @@ static void apply_tia_write(uint8_t reg, uint8_t val) {
 static void a2600_vm_init(void) {
     int i;
     for (i = 0; i < 768; i++) page0[i] = 0;
-    /* Populate 4-bit reverse & NUSIZ LUTs once on cold init */
+    for (i = 0; i < 64; i++) dedup_val[i] = 0xFFFF;
+    dedup_val[0x01] = 2;
+    for (i = 0x04; i <= 0x0F; i++) dedup_val[i] = 0;
+    for (i = 0x15; i <= 0x27; i++) dedup_val[i] = 0;
     for (i = 0; i < 16; i++) {
         rev4[i] = (uint8_t)(((i & 1) << 3) | ((i & 2) << 1) | ((i & 4) >> 1) | ((i & 8) >> 3));
     }
@@ -577,24 +713,38 @@ static void a2600_vm_init(void) {
     ns_scale[5] = 2; ns_extra[5] = 0; ns_stride[5] = 0;
     ns_scale[6] = 1; ns_extra[6] = 2; ns_stride[6] = 32;
     ns_scale[7] = 4; ns_extra[7] = 0; ns_stride[7] = 0;
-    prev_beam_cyc = 0;
+
+    prev_beam_cyc = 0; prev_fcyc = 0;
     tia_y = 0; tia_cc = 0;
-    vsync_on = 0; vblank = 2;
+    vsync_on = 0; vblank = 2; vdel_any = 0;
     colubk = 0; colupf = 0; colup0 = 0; colup1 = 0;
     ctrlpf = 0; pf0 = 0; pf1 = 0; pf2 = 0;
-    pf_lo = 0; pf_hi = 0; pf_dirty = 0;
+    pf_dirty = 0; bg_dirty = 1; prio_dirty = 1;
     nusiz0 = 0; nusiz1 = 0; refp0 = 0; refp1 = 0;
     vdelp0 = 0; vdelp1 = 0; vdelbl = 0;
     grp0_new = 0; grp0_old = 0; grp1_new = 0; grp1_old = 0;
+    last_g0 = 0; last_g1 = 0; last_m0 = 0; last_m1 = 0; last_bl = 0;
     enam0 = 0; enam1 = 0; enabl_new = 0; enabl_old = 0;
     resmp0 = 0; resmp1 = 0;
     pos_p0 = 0; pos_p1 = 0; pos_m0 = 0; pos_m1 = 0; pos_bl = 0;
     hmp0 = 0; hmp1 = 0; hmm0 = 0; hmm1 = 0; hmbl = 0;
     audc[0] = 0; audc[1] = 0; audf[0] = 0; audf[1] = 0; audv[0] = 0; audv[1] = 0;
     apu_src[0] = 0; apu_src[1] = 0;
-    span_pos = 0; span_cnt = 0; cx_overlap = 0;
+    cop_pos = 0; cx_overlap = 0;
     frame_dmin = 192; frame_dmax = 0; frame_dcnt = 0; frame_seq = 0;
     force_next_dirty = 1;
+    need_reset_state = 1;
+
+    /* Emit static geometry of the 6 generic raster layers ONCE */
+    cop4(RLC_SET_GEOM,  0, 0, 40); cop4(RLC_SET_SCALE, 0, 4, 0);
+    cop4(RLC_SET_GEOM,  1, 0,  8); cop4(RLC_SET_SCALE, 1, 1, 0);
+    cop4(RLC_SET_GEOM,  2, 0,  8); cop4(RLC_SET_SCALE, 2, 1, 0);
+    cop4(RLC_SET_GEOM,  3, 0,  1); cop4(RLC_SET_SCALE, 3, 1, 0);
+    cop4(RLC_SET_GEOM,  4, 0,  1); cop4(RLC_SET_SCALE, 4, 1, 0);
+    cop4(RLC_SET_GEOM,  5, 0,  1); cop4(RLC_SET_SCALE, 5, 1, 0);
+    sync_pending_copper();
+    flush_copper();
+
     host_io[0] = 0xFF; host_io[1] = 0x0B; host_io[2] = 0x80; host_io[3] = 0x80; host_io[4] = 1;
     sync_inputs_to_page0();
     tia_sync_audio_ch(0);
@@ -604,43 +754,80 @@ static void a2600_vm_init(void) {
 
 static void handle_beam_flush(uint32_t end_cyc, uint32_t reason) {
     sync_inputs_to_page0();
-    /* vmcc places first global (tape_buf) at offset 4, right after CPU_BEAM's 4B header! */
     uint16_t cnt = rd16(tape_buf - 4);
-    if (cnt > 64) cnt = 64;
+    if (cnt > 256) cnt = 256;
 
-    uint32_t cur_fcyc = prev_beam_cyc % A2600_FRAME_CYC;
+    uint32_t cur_fcyc = prev_fcyc;
     uint32_t cur_cyc = prev_beam_cyc;
-    uint16_t i;
-    for (i = 0; i < cnt; i++) {
-        uint8_t *ep = &tape_buf[i * 4];
-        uint16_t ld = rd16(ep);
+    uint8_t *ep = tape_buf;
+    uint8_t *ep_end = tape_buf + (cnt << 2);
+    while (ep < ep_end) {
         uint8_t reg = ep[2];
         uint8_t val = ep[3];
-        uint32_t ev_line = (uint32_t)(ld >> 7);
-        uint32_t ev_dot  = (uint32_t)(ld & 0x7Fu);
-        uint32_t ev_fcyc = ev_line * A2600_CYC_LINE + ev_dot;
+        /* O(1) NO-OP filter across all non-strobe TIA registers BEFORE beam advance! */
+        if ((uint16_t)val == dedup_val[reg]) { ep += 4; continue; }
+
+        uint16_t ld = (uint16_t)((uint16_t)ep[0] | ((uint16_t)ep[1] << 8));
+        ep += 4;
+        uint32_t ev_fcyc = (uint32_t)(ld >> 7) * A2600_CYC_LINE + (uint32_t)(ld & 0x7Fu);
         int dcyc = (int)(ev_fcyc - cur_fcyc);
         if (dcyc < 0) dcyc += (int)A2600_FRAME_CYC;
         if (dcyc > 0) {
-            advance_beam_cc(dcyc * 3);
+            int dcc = dcyc + dcyc + dcyc;
             cur_cyc += (uint32_t)dcyc;
             cur_fcyc = ev_fcyc;
+            int ncc = tia_cc + dcc;
+            if (ncc <= A2600_HBLANK_CC) {
+                tia_cc = ncc;
+            } else {
+                advance_beam_cc(dcc);
+            }
         }
-        apply_tia_write(reg, val);
+        /* Dispatch non-noop register write */
+        if (reg >= 0x1B && reg <= 0x1E) {
+            if (reg == 0x1B) { /* GRP0 */
+                grp0_new = val;
+                grp1_old = grp1_new;
+                if (vdel_any) sync_g0_g1_bl();
+                else { dedup_val[0x1B] = val; if (val != last_g0) { last_g0 = val; cop4(RLC_SET_BITS8, 1, val, 0); } }
+            } else if (reg == 0x1C) { /* GRP1 */
+                grp1_new = val;
+                grp0_old = grp0_new;
+                enabl_old = enabl_new;
+                if (vdel_any) sync_g0_g1_bl();
+                else { dedup_val[0x1C] = val; if (val != last_g1) { last_g1 = val; cop4(RLC_SET_BITS8, 2, val, 0); } }
+            } else if (reg == 0x1D) { /* ENAM0 */
+                enam0 = val; dedup_val[0x1D] = val;
+                uint8_t on = (uint8_t)(((val & 2) && !(resmp0 & 2)) ? 1 : 0);
+                if (on != last_m0) { last_m0 = on; cop4(RLC_SET_BITS8, 3, on, 0); }
+            } else { /* 0x1E: ENAM1 */
+                enam1 = val; dedup_val[0x1E] = val;
+                uint8_t on = (uint8_t)(((val & 2) && !(resmp1 & 2)) ? 1 : 0);
+                if (on != last_m1) { last_m1 = on; cop4(RLC_SET_BITS8, 4, on, 0); }
+            }
+        } else if (reg >= 0x0D && reg <= 0x0F) {
+            dedup_val[reg] = val;
+            if (reg == 0x0D) { pf0 = val; pf_dirty = 1; }
+            else if (reg == 0x0E) { pf1 = val; pf_dirty = 1; }
+            else { pf2 = val; pf_dirty = 1; }
+        } else {
+            apply_tia_write(reg, val);
+        }
     }
 
     if (end_cyc > cur_cyc) {
         uint32_t rem = end_cyc - cur_cyc;
         if (rem > A2600_FRAME_CYC) rem = A2600_FRAME_CYC;
+        cur_fcyc += rem;
+        while (cur_fcyc >= A2600_FRAME_CYC) cur_fcyc -= A2600_FRAME_CYC;
         advance_beam_cc((int)(rem * 3u));
-        cur_cyc = end_cyc;
     }
     prev_beam_cyc = end_cyc;
-    flush_spans();
+    prev_fcyc = cur_fcyc;
+    flush_copper();
     if (reason != 1u) publish_collisions();
 
     if (reason == 2u) {
-        /* End-of-step: publish dirty row range telemetry to page0[0x288..0x28B] */
         frame_seq++;
         if (force_next_dirty) {
             page0[0x288] = 0;

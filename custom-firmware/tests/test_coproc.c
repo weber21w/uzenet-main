@@ -3301,6 +3301,56 @@ int main(void) {
         memset(ctx.fb_dirty_rows, 0, sizeof(ctx.fb_dirty_rows));
         dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 194, 0, &rl, sizeof(rl));
         assert((ctx.fb_dirty_rows[50u >> 3] & (1u << (50u & 7u))) == 0u);
+
+        /* --- Part D: COPROC_RL_OP_COPPERLIST (stateful delta stream + split-tint L0 + DRAW_ROWS) --- */
+        uint8_t cop[64];
+        uint16_t cp = 0;
+        /* SET_BG(bg=10, split_x=80, split_col_l0=7) */
+        cop[cp++] = COPROC_RLC_SET_BG; cop[cp++] = 10; cop[cp++] = 80; cop[cp++] = 7;
+        /* L0: 40-bit strip x=0, scale=4, col=5 (left) / 7 (right >=80), prio=1, REFLECT|COLLIDE */
+        cop[cp++] = COPROC_RLC_SET_LAYER; cop[cp++] = 0; cop[cp++] = 5; cop[cp++] = (1u << 4) | COPROC_RL_LAYER_REFLECT | COPROC_RL_LAYER_COLLIDE;
+        cop[cp++] = COPROC_RLC_SET_GEOM;  cop[cp++] = 0; cop[cp++] = 0; cop[cp++] = 40;
+        cop[cp++] = COPROC_RLC_SET_SCALE; cop[cp++] = 0; cop[cp++] = 4; cop[cp++] = 0;
+        /* bits_lo = 0x00100001 (bit 0 = px 0..3 left, bit 20 = px 80..83 right!) */
+        cop[cp++] = COPROC_RLC_SET_BITS40; cop[cp++] = 0; cop[cp++] = 0; cop[cp++] = 0;
+        uint32_t pf_bits = 0x00100001u;
+        memcpy(cop + cp, &pf_bits, 4u); cp += 4u;
+        /* L1: 8-bit sprite x=2, col=14, prio=5, COLLIDE, bits=0xFF (overlaps L0 at px 2..3!) */
+        cop[cp++] = COPROC_RLC_SET_LAYER; cop[cp++] = 1; cop[cp++] = 14; cop[cp++] = (5u << 4) | COPROC_RL_LAYER_COLLIDE;
+        cop[cp++] = COPROC_RLC_SET_GEOM;  cop[cp++] = 1; cop[cp++] = 2; cop[cp++] = 8;
+        cop[cp++] = COPROC_RLC_SET_SCALE; cop[cp++] = 1; cop[cp++] = 1; cop[cp++] = 0;
+        cop[cp++] = COPROC_RLC_SET_BITS8; cop[cp++] = 1; cop[cp++] = 0xFF; cop[cp++] = 0;
+        /* DRAW_ROWS(y0=60, count=4, flags=0) */
+        cop[cp++] = COPROC_RLC_DRAW_ROWS; cop[cp++] = 60; cop[cp++] = 4; cop[cp++] = 0;
+        /* CLEAR_OV then move L1 to x=40 (no overlap!) and DRAW_SPAN(y=64, 0..160) */
+        cop[cp++] = COPROC_RLC_CLEAR_OV; cop[cp++] = 0; cop[cp++] = 0; cop[cp++] = 0;
+        cop[cp++] = COPROC_RLC_SET_X; cop[cp++] = 1; cop[cp++] = 40; cop[cp++] = 0;
+        cop[cp++] = COPROC_RLC_DRAW_SPAN; cop[cp++] = 64; cop[cp++] = 0; cop[cp++] = 160;
+        load_slot(&ctx, &env, 3, COPROC_BUF_RAW, batch, sizeof(batch));
+        /* Upload copperlist at offset 0 of slot 3 */
+        {
+            uint8_t pkt[sizeof(coproc_cmd_arena_load_t) + 64];
+            coproc_cmd_arena_load_t al = { 3, COPROC_BUF_RAW, 0, sizeof(batch) };
+            memcpy(pkt, &al, sizeof(al));
+            memcpy(pkt + sizeof(al), cop, cp);
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 195, 0, pkt, (uint16_t)(sizeof(al) + cp));
+            assert(env.last_op == COPROC_RSP_ACK);
+        }
+        rl.flags = COPROC_RL_OP_COPPERLIST | COPROC_RL_OP_RESET_STATE | COPROC_RL_OP_CLEAR_OVERLAP | COPROC_RL_OP_DIFF_DIRTY;
+        rl.batch_off = 0; rl.span_count = cp; rl.overlap_off = 100;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 196, 0, &rl, sizeof(rl));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* Verify rows 60..63 got identical split-tint L0 (5 left, 7 right) + L1 (14 at x=2..9) */
+        const uint8_t *r63 = ctx.fb_pixels + 63u * 80u;
+        assert((r63[0] >> 4) == 5u);   /* x=0: L0 left color 5 */
+        assert((r63[1] >> 4) == 14u);  /* x=2: L1 prio 5 over L0 */
+        assert((r63[20] >> 4) == 10u); /* x=40: BG 10 */
+        assert((r63[40] >> 4) == 7u);  /* x=80: L0 right split_col_l0 = 7! */
+        /* Verify CLEAR_OV cleared (0,1) overlap before y=64 where L1 moved to x=40 (no overlap!) */
+        memcpy(&ov, ctx.arena + ctx.slots[3].offset + 100u, 2u);
+        assert(ov == 0u);
+        assert((ctx.fb_pixels[64u * 80u + 20u] >> 4) == 14u); /* y=64 x=40: moved L1! */
     }
 
     /* Suite 40: COPROC_FB_OP_SPHERE_Z (3D lit/rolling/striped/specular/shadowed spheres) */

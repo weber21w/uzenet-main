@@ -644,7 +644,8 @@ static uint8_t cp_reset_a2600_cpu(void) {
         bc.h.flags           = COPROC_BEAM_FLAG_ENABLE | COPROC_BEAM_FLAG_HALT_EOL |
                                COPROC_BEAM_FLAG_TAPE_ENABLE | COPROC_BEAM_FLAG_BARRIER_EN |
                                COPROC_BEAM_FLAG_RESET_BEAM;
-        bc.h.ext_flags       = COPROC_BEAM_EXT_TAPE_SWALLOW | COPROC_BEAM_EXT_VM_FLUSH;
+        bc.h.ext_flags       = COPROC_BEAM_EXT_TAPE_SWALLOW | COPROC_BEAM_EXT_VM_FLUSH |
+                               COPROC_BEAM_EXT_TAPE_256 | COPROC_BEAM_EXT_SKIP_HALT;
         bc.h.tape_slot       = SLOT_PAGE0;
         bc.h.cyc_per_line    = 76u;
         bc.h.lines_per_frame = 262u;
