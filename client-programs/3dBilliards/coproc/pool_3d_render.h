@@ -27,6 +27,9 @@ typedef struct {
     uint8_t  frame_tick;     /* animation counter for pulsing highlights */
 } Pool3dViewState;
 
+/* Set vertical band slice (y_off = 0, band_h = VIEW_H for single-band) */
+void pool_3d_set_band(int16_t y_off, uint8_t band_h);
+
 /* Render the live 3D pool table + 16 rolling spheres + cue stick to ESP FB */
 uint8_t pool_3d_render_table(const Ball *balls, uint8_t ball_count,
                              const Pool3dViewState *view);

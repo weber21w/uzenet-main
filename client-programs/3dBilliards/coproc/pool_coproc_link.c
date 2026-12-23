@@ -21,6 +21,7 @@
 
 extern volatile uint16_t g_scanline;
 extern volatile uint8_t  g_video_spi_enable;
+extern void pool_input_latch_vblank(void);
 
 /* UART RX catch ring shared with video_ccc.S (zero DOR0 drops @ 1.79-3.58 Mbaud) */
 volatile uint8_t g_uart_isr_catch_en = 0;
@@ -152,7 +153,7 @@ static inline uint8_t rx_u8_fast(uint8_t *out, uint16_t loops) {
 static uint8_t rx_u8_ms(uint8_t *out, uint16_t ms) {
     while (ms--) {
         (void)PINA; /* advance emulator PA7/UzeNet service clock (harmless 1-cyc read on HW) */
-        if (rx_u8_fast(out, 1800u)) return 1u;
+        if (rx_u8_fast(out, 3200u)) return 1u;
     }
     return 0u;
 }
@@ -169,6 +170,7 @@ static void wait_blank_window(uint8_t need_lines) {
         if (avail >= need_lines) return;
         if (!pumped && sl >= ACTIVE_START_LINE && sl <= 152u) {
             pool_ccc_audio_pump();
+            pool_input_latch_vblank();
             pumped = 1u;
         }
     }
@@ -183,8 +185,8 @@ static void tx_coproc_hdr(uint8_t opcode, uint8_t flags, uint16_t plen) {
     tx_u8((uint8_t)(plen >> 8));
 }
 
-/* Read one 0xA5 coproc frame, seamlessly routing any queued 0x7E UzeNet frames
- * into g_net_rx[] so ESP never blocks ucp_tx_q behind un_tx_used > 0. */
+/* Read one 0xA5 coproc frame, keeping PA7 LOW (READY) until the entire frame
+ * arrives so PA7 tx_batch flow control can flush compact replies from un_tx[]. */
 static uint8_t rx_coproc_frame(uint8_t *out_op, uint8_t *buf, uint16_t cap,
                                uint16_t *out_len, uint16_t timeout_ms) {
     uint8_t b = 0u;
@@ -206,23 +208,31 @@ static uint8_t rx_coproc_frame(uint8_t *out_op, uint8_t *buf, uint16_t cap,
         }
         if (b == COPROC_SYNC_MAGIC) break;
     }
-    if (g_coproc.pa7_mux) pa7_set_low(0u);
-    if (b != COPROC_SYNC_MAGIC) return 0u;
+    if (b != COPROC_SYNC_MAGIC) {
+        if (g_coproc.pa7_mux) pa7_set_low(0u);
+        return 0u;
+    }
 
     uint8_t op = 0u, seq = 0u, flags = 0u, lo = 0u, hi = 0u;
     if (!rx_u8_ms(&op, 30u) || !rx_u8_ms(&seq, 30u) ||
-        !rx_u8_ms(&flags, 30u) || !rx_u8_ms(&lo, 30u) || !rx_u8_ms(&hi, 30u))
+        !rx_u8_ms(&flags, 30u) || !rx_u8_ms(&lo, 30u) || !rx_u8_ms(&hi, 30u)) {
+        if (g_coproc.pa7_mux) pa7_set_low(0u);
         return 0u;
+    }
     uint16_t plen = (uint16_t)lo | ((uint16_t)hi << 8);
     for (uint16_t i = 0; i < plen; i++) {
         uint8_t d = 0u;
-        if (!rx_u8_ms(&d, 30u)) return 0u;
+        if (!rx_u8_ms(&d, 30u)) {
+            if (g_coproc.pa7_mux) pa7_set_low(0u);
+            return 0u;
+        }
         if (buf && i < cap) buf[i] = d;
     }
     if (!(flags & COPROC_FLAG_NO_CRC)) {
         uint8_t crc = 0u;
         (void)rx_u8_ms(&crc, 16u);
     }
+    if (g_coproc.pa7_mux) pa7_set_low(0u);
     if (out_op)  *out_op  = op;
     if (out_len) *out_len = plen;
     return 1u;
@@ -591,26 +601,16 @@ uint8_t pool_coproc_upload_font_pgm(const uint8_t *font_pgm, uint16_t bytes) {
 uint8_t pool_coproc_setup_scene(uint8_t clear_col) {
     if (!g_coproc.ready) return 0u;
     pa7_set_low(0u);
+    uint8_t prev_vid = g_video_spi_enable;
+    g_video_spi_enable = 0u;
+    pa7_delay_ms(4u);
+
     uint8_t op = 0u;
     uint16_t plen = 0u;
+    uint8_t ok = 0u;
 
-    wait_blank_window(12u);
     tx_coproc_hdr(COPROC_CMD_ARENA_RESET, 0u, 0u);
-    if (!rx_coproc_frame(&op, 0, 0, &plen, 100u) || op != COPROC_RSP_ACK) return 0u;
-
-    /* Configure 192x84 256-color RGB332 FB (16,128 B <= 16,384 B) */
-    coproc_cmd_fb_config_t cfg;
-    uint8_t *cp = (uint8_t *)&cfg;
-    for (uint8_t i = 0; i < sizeof(cfg); i++) cp[i] = 0u;
-    cfg.width       = VIEW_W;
-    cfg.height      = VIEW_H;
-    cfg.out_fmt     = COPROC_FMT_8BPP;
-    cfg.clear_color = clear_col;
-    cfg.flags       = 0u;
-    wait_blank_window(14u);
-    tx_coproc_hdr(COPROC_CMD_FB_CONFIG, 0u, sizeof(cfg));
-    for (uint8_t i = 0; i < sizeof(cfg); i++) tx_u8(cp[i]);
-    if (!rx_coproc_frame(&op, 0, 0, &plen, 100u) || op != COPROC_RSP_ACK) return 0u;
+    if (!rx_coproc_frame(&op, 0, 0, &plen, 200u) || op != COPROC_RSP_ACK) goto done;
 
     /* Smooth 16x16 Mahogany wood-grain texture -> UCP_SLOT_WOOD (256 B) */
     for (uint8_t y = 0; y < 16u; y++) {
@@ -621,7 +621,7 @@ uint8_t pool_coproc_setup_scene(uint8_t clear_col) {
             g_shared_scratch[(uint16_t)y * 16u + x] = RGB332(r, g, 0u);
         }
     }
-    if (!upload_ram_slot(UCP_SLOT_WOOD, COPROC_BUF_SPRITE_SHEET, g_shared_scratch, 256u)) return 0u;
+    if (!upload_ram_slot(UCP_SLOT_WOOD, COPROC_BUF_SPRITE_SHEET, g_shared_scratch, 256u)) goto done;
 
     /* Subtle 16x16 tournament emerald baize felt -> UCP_SLOT_FELT (256 B) */
     for (uint8_t y = 0; y < 16u; y++) {
@@ -630,12 +630,39 @@ uint8_t pool_coproc_setup_scene(uint8_t clear_col) {
             g_shared_scratch[(uint16_t)y * 16u + x] = v ? RGB332(0u, 5u, 0u) : RGB332(0u, 4u, 0u);
         }
     }
-    if (!upload_ram_slot(UCP_SLOT_FELT, COPROC_BUF_SPRITE_SHEET, g_shared_scratch, 256u)) return 0u;
+    if (!upload_ram_slot(UCP_SLOT_FELT, COPROC_BUF_SPRITE_SHEET, g_shared_scratch, 256u)) goto done;
 
-    /* Probe 1-row FB_READ_LINES right at boot to pre-allocate ESP tx_scratch and verify DRAM */
-    if (!pool_coproc_stream_ccc(SPIRAM_FB1_BASE, VIEW_ROW_START, 1u, 0u)) return 0u;
+    /* Auto-size 8bpp RGB332 FB to fit real ESP8266 DRAM alongside PA7 + WiFi/TLS:
+     *   84 px = 16,128 B (1 band, full speed when heap allows)
+     *   44 px =  8,448 B (2 seamless bands: rows 0..10 + 11..20, fits real ESP8266 PA7!)
+     *   28 px =  5,376 B (3 seamless bands: rows 0..6 + 7..13 + 14..20, tightest DRAM!)
+     * Probe 1-row FB_READ_LINES immediately after FB_CONFIG to pre-allocate tx_scratch! */
+    static const uint8_t kBandH[3] PROGMEM = { 84u, 44u, 28u };
+    g_coproc.fb_band_h = 0u;
+    for (uint8_t bi = 0u; bi < 3u; bi++) {
+        uint8_t bh = pgm_read_byte(&kBandH[bi]);
+        coproc_cmd_fb_config_t cfg;
+        uint8_t *cp = (uint8_t *)&cfg;
+        for (uint8_t i = 0; i < sizeof(cfg); i++) cp[i] = 0u;
+        cfg.width       = VIEW_W;
+        cfg.height      = bh;
+        cfg.out_fmt     = COPROC_FMT_8BPP;
+        cfg.clear_color = clear_col;
+        cfg.flags       = 0u;
+        tx_coproc_hdr(COPROC_CMD_FB_CONFIG, 0u, sizeof(cfg));
+        for (uint8_t i = 0; i < sizeof(cfg); i++) tx_u8(cp[i]);
+        if (rx_coproc_frame(&op, 0, 0, &plen, 200u) && op == COPROC_RSP_ACK) {
+            if (pool_coproc_stream_ccc(SPIRAM_FB1_BASE, VIEW_ROW_START, 1u, 0u)) {
+                g_coproc.fb_band_h = bh;
+                ok = 1u;
+                break;
+            }
+        }
+    }
 
-    return 1u;
+done:
+    g_video_spi_enable = prev_vid;
+    return ok;
 }
 
 uint8_t pool_coproc_fb_draw(const uint8_t *ops, uint16_t ops_len) {
@@ -707,13 +734,17 @@ uint8_t pool_coproc_stream_ccc(uint32_t dst_fb_base, uint8_t dst_row0,
             if (in_7e) { net_rx_push(magic); continue; }
             if (magic == COPROC_SYNC_MAGIC) break;
         }
-        if (g_coproc.pa7_mux) pa7_set_low(0u);
-        if (magic != COPROC_SYNC_MAGIC) { g_coproc.err_count++; return 0u; }
+        if (magic != COPROC_SYNC_MAGIC) {
+            if (g_coproc.pa7_mux) pa7_set_low(0u);
+            g_coproc.err_count++;
+            return 0u;
+        }
 
         uint8_t op = 0u, seq = 0u, flags = 0u, lo = 0u, hi = 0u;
         if (!rx_u8_ms(&op, 25u) || !rx_u8_ms(&seq, 25u) ||
             !rx_u8_ms(&flags, 25u) || !rx_u8_ms(&lo, 25u) ||
             !rx_u8_ms(&hi, 25u)) {
+            if (g_coproc.pa7_mux) pa7_set_low(0u);
             g_coproc.err_count++;
             return 0u;
         }
@@ -721,6 +752,7 @@ uint8_t pool_coproc_stream_ccc(uint32_t dst_fb_base, uint8_t dst_row0,
         if (op != COPROC_RSP_FB_LINES || plen < sizeof(coproc_rsp_fb_lines_t)) {
             uint8_t d = 0u;
             while (plen--) (void)rx_u8_ms(&d, 10u);
+            if (g_coproc.pa7_mux) pa7_set_low(0u);
             g_coproc.err_count++;
             return 0u;
         }
@@ -728,13 +760,18 @@ uint8_t pool_coproc_stream_ccc(uint32_t dst_fb_base, uint8_t dst_row0,
         coproc_rsp_fb_lines_t rsp;
         uint8_t *rsp_p = (uint8_t *)&rsp;
         for (uint8_t i = 0; i < sizeof(rsp); i++) {
-            if (!rx_u8_ms(&rsp_p[i], 25u)) { g_coproc.err_count++; return 0u; }
+            if (!rx_u8_ms(&rsp_p[i], 25u)) {
+                if (g_coproc.pa7_mux) pa7_set_low(0u);
+                g_coproc.err_count++;
+                return 0u;
+            }
         }
         uint16_t body_rem = (uint16_t)(plen - sizeof(rsp));
         uint8_t got_rows = (uint8_t)(rsp.line_count >> 2);
         if (got_rows == 0u) {
             uint8_t d = 0u;
             while (body_rem--) (void)rx_u8_ms(&d, 10u);
+            if (g_coproc.pa7_mux) pa7_set_low(0u);
             g_coproc.err_count++;
             return 0u;
         }
@@ -746,11 +783,16 @@ uint8_t pool_coproc_stream_ccc(uint32_t dst_fb_base, uint8_t dst_row0,
             if (rx_bytes > sizeof(g_ccc_row_tmp)) rx_bytes = sizeof(g_ccc_row_tmp);
             if (body_rem < rx_bytes) rx_bytes = body_rem;
             for (uint16_t i = 0; i < rx_bytes; i++) {
-                if (!rx_u8_ms(&g_ccc_row_tmp[i], 25u)) { g_coproc.err_count++; return 0u; }
+                if (!rx_u8_ms(&g_ccc_row_tmp[i], 25u)) {
+                    if (g_coproc.pa7_mux) pa7_set_low(0u);
+                    g_coproc.err_count++;
+                    return 0u;
+                }
             }
             body_rem = (uint16_t)(body_rem - rx_bytes);
             while (body_rem--) { uint8_t d = 0u; (void)rx_u8_ms(&d, 10u); }
             if (!(flags & COPROC_FLAG_NO_CRC)) { uint8_t c = 0u; (void)rx_u8_ms(&c, 10u); }
+            if (g_coproc.pa7_mux) pa7_set_low(0u);
             uint8_t nfull = (uint8_t)(rx_bytes / ROW_BYTES);
             for (uint8_t b = 0; b < nfull; b++) {
                 uint32_t row_addr = dst_fb_base + (uint32_t)(dst_row0 + r + b) * ROW_BYTES;
@@ -767,7 +809,11 @@ uint8_t pool_coproc_stream_ccc(uint32_t dst_fb_base, uint8_t dst_row0,
         uint8_t  sp_rows = 0u;
         for (uint8_t b = 0; b < got_rows && body_rem > 0u; b++) {
             uint8_t tag = 0u;
-            if (!rx_u8_ms(&tag, 25u)) { g_coproc.err_count++; return 0u; }
+            if (!rx_u8_ms(&tag, 25u)) {
+                if (g_coproc.pa7_mux) pa7_set_low(0u);
+                g_coproc.err_count++;
+                return 0u;
+            }
             body_rem--;
             uint8_t dst_by = (uint8_t)(dst_row0 + r + b);
             if (tag == 0x00u) {
@@ -779,6 +825,7 @@ uint8_t pool_coproc_stream_ccc(uint32_t dst_fb_base, uint8_t dst_row0,
                     g_ccc_row_tmp[sp_len++] = 0xFFu;
                     for (uint16_t i = 0; i < ROW_BYTES; i++) {
                         if (!rx_u8_ms(&g_ccc_row_tmp[sp_len++], 25u)) {
+                            if (g_coproc.pa7_mux) pa7_set_low(0u);
                             g_coproc.err_count++;
                             return 0u;
                         }
@@ -787,7 +834,11 @@ uint8_t pool_coproc_stream_ccc(uint32_t dst_fb_base, uint8_t dst_row0,
                 } else {
                     for (uint16_t i = 0; i < ROW_BYTES; i++) {
                         uint8_t d = 0u;
-                        if (!rx_u8_ms(&d, 25u)) { g_coproc.err_count++; return 0u; }
+                        if (!rx_u8_ms(&d, 25u)) {
+                            if (g_coproc.pa7_mux) pa7_set_low(0u);
+                            g_coproc.err_count++;
+                            return 0u;
+                        }
                     }
                 }
                 body_rem = (uint16_t)(body_rem - ROW_BYTES);
@@ -800,6 +851,7 @@ uint8_t pool_coproc_stream_ccc(uint32_t dst_fb_base, uint8_t dst_row0,
                     g_ccc_row_tmp[sp_len++] = tag;
                     for (uint16_t i = 0; i < need_b; i++) {
                         if (!rx_u8_ms(&g_ccc_row_tmp[sp_len++], 25u)) {
+                            if (g_coproc.pa7_mux) pa7_set_low(0u);
                             g_coproc.err_count++;
                             return 0u;
                         }
@@ -808,7 +860,11 @@ uint8_t pool_coproc_stream_ccc(uint32_t dst_fb_base, uint8_t dst_row0,
                 } else {
                     for (uint16_t i = 0; i < need_b; i++) {
                         uint8_t d = 0u;
-                        if (!rx_u8_ms(&d, 25u)) { g_coproc.err_count++; return 0u; }
+                        if (!rx_u8_ms(&d, 25u)) {
+                            if (g_coproc.pa7_mux) pa7_set_low(0u);
+                            g_coproc.err_count++;
+                            return 0u;
+                        }
                     }
                 }
                 body_rem = (uint16_t)(body_rem - need_b);
@@ -817,6 +873,7 @@ uint8_t pool_coproc_stream_ccc(uint32_t dst_fb_base, uint8_t dst_row0,
         }
         while (body_rem--) { uint8_t d = 0u; (void)rx_u8_ms(&d, 10u); }
         if (!(flags & COPROC_FLAG_NO_CRC)) { uint8_t c = 0u; (void)rx_u8_ms(&c, 10u); }
+        if (g_coproc.pa7_mux) pa7_set_low(0u);
 
         uint16_t pos = 0u;
         for (uint8_t sr = 0; sr < sp_rows && pos + 2u <= sp_len; sr++) {

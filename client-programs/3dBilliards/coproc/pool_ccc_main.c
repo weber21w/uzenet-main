@@ -40,7 +40,7 @@ typedef struct __attribute__((packed)) {
 static const UzenetRomIdentityMarker g_uzenet_rom_id PROGMEM __attribute__((used)) = {
     { 'U','Z','R','O','M','I','D','1' },
     { '3','D','B','I','L','L','R','D' },
-    7UL
+    9UL
 };
 
 /* ==================== Shared Globals with video_ccc.S ==================== */
@@ -233,6 +233,26 @@ typedef struct {
 static GameState gG;
 static PoolPadState gPad;
 static uint16_t gPrevP1 = 0u, gPrevP2 = 0u, gPrevNet[2] = { 0u, 0u };
+static uint16_t gLatchCurP1 = 0u, gLatchCurP2 = 0u;
+static uint16_t gLatchPrP1 = 0u, gLatchPrP2 = 0u, gLatchRelP1 = 0u;
+static uint8_t  gLatchKey = 0u;
+static uint16_t gLastVb = 0u;
+
+void pool_input_latch_vblank(void) {
+    PoolPadState tmp = gPad;
+    tmp.key_char = 0u;
+    pool_pad_poll(&tmp, gG.chat_open);
+    uint16_t c1 = (uint16_t)(tmp.p1_held | tmp.kbd_held);
+    uint16_t c2 = tmp.p2_held;
+    gLatchPrP1  |= (uint16_t)(c1 & (uint16_t)~gLatchCurP1);
+    gLatchPrP2  |= (uint16_t)(c2 & (uint16_t)~gLatchCurP2);
+    gLatchRelP1 |= (uint16_t)(gLatchCurP1 & (uint16_t)~c1);
+    gLatchCurP1  = c1;
+    gLatchCurP2  = c2;
+    gPad.kbd_held   = tmp.kbd_held;
+    gPad.kbd_probed = tmp.kbd_probed;
+    if (!gLatchKey && tmp.key_char) gLatchKey = tmp.key_char;
+}
 
 static void set_banner_P(const char *pmsg, uint8_t frames) {
     uint8_t i = 0u;
@@ -656,11 +676,6 @@ static void update_chat(uint16_t pressed, uint8_t key) {
             gChatTx[gG.chat_len] = 0;
         }
         refresh_chat_compose();
-    } else if (gG.chat_timer > 0u) {
-        if (--gG.chat_timer == 0u) {
-            gG.chat_bar[0] = 0;
-            gG.hud_dirty = 1u;
-        }
     }
 }
 
@@ -726,9 +741,16 @@ static void update_hud(void) {
     gG.hud_dirty = 0u;
 }
 
-static void present_3d_frame(void) {
-    uint32_t target_fb = gG.delta_ready ? SPIRAM_FB0_BASE : SPIRAM_FB1_BASE;
-    if (pool_coproc_stream_ccc(target_fb, VIEW_ROW_START, VIEW_ROW_COUNT, gG.delta_ready)) {
+static uint32_t begin_3d_target_fb(void) {
+    if (g_coproc.fb_band_h >= VIEW_H) {
+        return gG.delta_ready ? SPIRAM_FB0_BASE : SPIRAM_FB1_BASE;
+    }
+    return (g_fb_display_base == SPIRAM_FB0_BASE) ? SPIRAM_FB1_BASE : SPIRAM_FB0_BASE;
+}
+
+static void finish_3d_target_fb(uint32_t target_fb, uint8_t ok) {
+    if (!ok) return;
+    if (g_coproc.fb_band_h >= VIEW_H) {
         if (!gG.delta_ready) {
             /* First full frame landed on FB1 -> flip to FB1, mirror to FB0, enable delta! */
             g_fb_pending_base = SPIRAM_FB1_BASE;
@@ -738,7 +760,62 @@ static void present_3d_frame(void) {
             pool_ccc_hud_set_single_fb(1u);
             gG.delta_ready = 1u;
         }
+    } else {
+        /* Tear-free double-buffered flip for 2-band / 3-band ESP8266 DRAM mode */
+        g_fb_pending_base = target_fb;
     }
+}
+
+static void present_title_3d(void) {
+    uint8_t bh = g_coproc.fb_band_h ? g_coproc.fb_band_h : VIEW_H;
+    uint32_t fb = begin_3d_target_fb();
+    uint8_t ok = 1u;
+    for (uint8_t y0 = 0u; y0 < VIEW_H; y0 = (uint8_t)(y0 + bh)) {
+        uint8_t h = (y0 + bh > VIEW_H) ? (uint8_t)(VIEW_H - y0) : bh;
+        pool_3d_set_band(y0, h);
+        (void)pool_3d_render_title(gG.menu_sel, gG.tick, g_coproc.pa7_mux);
+        if (!pool_coproc_stream_ccc(fb, (uint8_t)(VIEW_ROW_START + (y0 >> 2)),
+                                    (uint8_t)(h >> 2), (bh >= VIEW_H) ? gG.delta_ready : 0u)) {
+            ok = 0u;
+            break;
+        }
+    }
+    finish_3d_target_fb(fb, ok);
+}
+
+static void present_modal_3d(const char *title, const char *l1,
+                             const char *l2, const char *l3, uint8_t accent) {
+    uint8_t bh = g_coproc.fb_band_h ? g_coproc.fb_band_h : VIEW_H;
+    uint32_t fb = begin_3d_target_fb();
+    uint8_t ok = 1u;
+    for (uint8_t y0 = 0u; y0 < VIEW_H; y0 = (uint8_t)(y0 + bh)) {
+        uint8_t h = (y0 + bh > VIEW_H) ? (uint8_t)(VIEW_H - y0) : bh;
+        pool_3d_set_band(y0, h);
+        (void)pool_3d_render_modal(title, l1, l2, l3, accent, gG.tick);
+        if (!pool_coproc_stream_ccc(fb, (uint8_t)(VIEW_ROW_START + (y0 >> 2)),
+                                    (uint8_t)(h >> 2), (bh >= VIEW_H) ? gG.delta_ready : 0u)) {
+            ok = 0u;
+            break;
+        }
+    }
+    finish_3d_target_fb(fb, ok);
+}
+
+static void present_table_3d(const Pool3dViewState *vs) {
+    uint8_t bh = g_coproc.fb_band_h ? g_coproc.fb_band_h : VIEW_H;
+    uint32_t fb = begin_3d_target_fb();
+    uint8_t ok = 1u;
+    for (uint8_t y0 = 0u; y0 < VIEW_H; y0 = (uint8_t)(y0 + bh)) {
+        uint8_t h = (y0 + bh > VIEW_H) ? (uint8_t)(VIEW_H - y0) : bh;
+        pool_3d_set_band(y0, h);
+        (void)pool_3d_render_table(gBalls, MAX_BALLS, vs);
+        if (!pool_coproc_stream_ccc(fb, (uint8_t)(VIEW_ROW_START + (y0 >> 2)),
+                                    (uint8_t)(h >> 2), (bh >= VIEW_H) ? gG.delta_ready : 0u)) {
+            ok = 0u;
+            break;
+        }
+    }
+    finish_3d_target_fb(fb, ok);
 }
 
 /* ==================== Start / Net Transitions ==================== */
@@ -818,11 +895,22 @@ int main(void) {
 
     gG.state = ST_TITLE;
     gG.hud_dirty = 1u;
+    gLastVb = g_vblank_counter;
 
     for (;;) {
+        uint16_t vb_now = g_vblank_counter;
+        uint16_t vb_diff = (uint16_t)(vb_now - gLastVb);
+        gLastVb = vb_now;
+        uint8_t dt_vb = (vb_diff == 0u) ? 1u : ((vb_diff > 60u) ? 60u : (uint8_t)vb_diff);
+
         gG.tick++;
         if (gG.banner_timer > 0u) {
-            if (--gG.banner_timer == 0u) gG.hud_dirty = 1u;
+            if (gG.banner_timer > dt_vb) gG.banner_timer = (uint8_t)(gG.banner_timer - dt_vb);
+            else { gG.banner_timer = 0u; gG.hud_dirty = 1u; }
+        }
+        if (gG.chat_timer > 0u) {
+            if (gG.chat_timer > dt_vb) gG.chat_timer = (uint8_t)(gG.chat_timer - dt_vb);
+            else { gG.chat_timer = 0u; if (!gG.chat_open) { gG.chat_bar[0] = 0; gG.hud_dirty = 1u; } }
         }
 
         /* 1. Pump active UzeNet 0x7E session inside dedicated VBlank PA7 window */
@@ -839,20 +927,27 @@ int main(void) {
             }
         }
 
-        /* 2. Poll SNES Joypads, Mouse & Uzebus PS/2 Keyboard */
+        /* 2. Poll SNES Joypads, Mouse & Uzebus PS/2 Keyboard (merging VBlank latches) */
         pool_pad_poll(&gPad, gG.chat_open);
         uint16_t cur_p1 = (uint16_t)(gPad.p1_held | gPad.kbd_held);
         uint16_t cur_p2 = gPad.p2_held;
-        uint16_t pr_p1  = (uint16_t)(cur_p1 & (uint16_t)~gPrevP1);
-        uint16_t pr_p2  = (uint16_t)(cur_p2 & (uint16_t)~gPrevP2);
-        uint16_t rel_p1 = (uint16_t)(gPrevP1 & (uint16_t)~cur_p1);
+        uint16_t pr_p1  = (uint16_t)((cur_p1 & (uint16_t)~gPrevP1) | gLatchPrP1);
+        uint16_t pr_p2  = (uint16_t)((cur_p2 & (uint16_t)~gPrevP2) | gLatchPrP2);
+        uint16_t rel_p1 = (uint16_t)((gPrevP1 & (uint16_t)~cur_p1) | gLatchRelP1);
+        if (!gPad.key_char && gLatchKey) gPad.key_char = gLatchKey;
+        gLatchPrP1 = gLatchPrP2 = gLatchRelP1 = 0u;
+        gLatchKey = 0u;
+        gLatchCurP1 = cur_p1;
+        gLatchCurP2 = cur_p2;
         gPrevP1 = cur_p1;
         gPrevP2 = cur_p2;
 
         /* Local 3D camera controls (always responsive, never affect lockstep!) */
         if (gG.state == ST_PLAY_AIM || gG.state == ST_PLAY_PLACE || gG.state == ST_PLAY_SIM) {
-            if (cur_p1 & BTN_SL) gG.cam_goal_yaw = (uint8_t)(gG.cam_goal_yaw - 3u);
-            if (cur_p1 & BTN_SR) gG.cam_goal_yaw = (uint8_t)(gG.cam_goal_yaw + 3u);
+            uint8_t orb_step = (g_coproc.fb_band_h < VIEW_H) ? 8u : 3u;
+            int8_t  cam_slew = (g_coproc.fb_band_h < VIEW_H) ? 10 : 4;
+            if (cur_p1 & BTN_SL) gG.cam_goal_yaw = (uint8_t)(gG.cam_goal_yaw - orb_step);
+            if (cur_p1 & BTN_SR) gG.cam_goal_yaw = (uint8_t)(gG.cam_goal_yaw + orb_step);
             if (pr_p1 & BTN_SELECT) {
                 gG.cam_mode = (uint8_t)((gG.cam_mode + 1u) % 3u);
                 pool_ccc_audio_play(CCC_SFX_UI_TICK, 100u);
@@ -860,8 +955,8 @@ int main(void) {
             }
             /* Smoothly interpolate cam_yaw toward cam_goal_yaw */
             int8_t diff = (int8_t)(gG.cam_goal_yaw - gG.cam_yaw);
-            if (diff > 4) gG.cam_yaw = (uint8_t)(gG.cam_yaw + 4u);
-            else if (diff < -4) gG.cam_yaw = (uint8_t)(gG.cam_yaw - 4u);
+            if (diff > cam_slew) gG.cam_yaw = (uint8_t)(gG.cam_yaw + (uint8_t)cam_slew);
+            else if (diff < -cam_slew) gG.cam_yaw = (uint8_t)(gG.cam_yaw - (uint8_t)cam_slew);
             else gG.cam_yaw = gG.cam_goal_yaw;
         }
 
@@ -885,8 +980,7 @@ int main(void) {
                 continue;
             }
             if (gG.hud_dirty) update_hud();
-            (void)pool_3d_render_title(gG.menu_sel, gG.tick, g_coproc.pa7_mux);
-            present_3d_frame();
+            present_title_3d();
             wait_vblank();
             continue;
         }
@@ -909,9 +1003,8 @@ int main(void) {
             char dots[5] = { '.', '.', '.', 0, 0 };
             dots[(gG.tick >> 4) & 3u] = 0;
             if (gG.hud_dirty) update_hud();
-            (void)pool_3d_render_modal("UZENET 3D MATCH", st_line, dots, "PRESS B TO CANCEL",
-                                       RGB332(2, 6, 3), gG.tick);
-            present_3d_frame();
+            present_modal_3d("UZENET 3D MATCH", st_line, dots, "PRESS B TO CANCEL",
+                             RGB332(2, 6, 3));
             wait_vblank();
             continue;
         }
@@ -922,7 +1015,7 @@ int main(void) {
             } else if (!(gG.vs_names_got & 2u)) {
                 if (PoolNet_Name(PoolNet_Now(), 1u, gG.p2_name)) gG.vs_names_got |= 2u;
             } else if (gG.vs_timer > 0u) {
-                gG.vs_timer--;
+                gG.vs_timer = (gG.vs_timer > dt_vb) ? (uint8_t)(gG.vs_timer - dt_vb) : 0u;
             } else if (PoolNet_Begin(PoolNet_Now())) {
                 setup_rack();
                 gPrevNet[0] = gPrevNet[1] = 0u;
@@ -938,10 +1031,9 @@ int main(void) {
             for (uint8_t i = 0u; n2[i] && i < 10u; i++) vs_line[p++] = n2[i];
             vs_line[p] = 0;
             if (gG.hud_dirty) update_hud();
-            (void)pool_3d_render_modal("MATCH FOUND!", vs_line,
-                                       gG.net_seat ? "YOU ARE PLAYER 2" : "YOU ARE PLAYER 1",
-                                       "GET READY TO BREAK!", RGB332(7, 6, 1), gG.tick);
-            present_3d_frame();
+            present_modal_3d("MATCH FOUND!", vs_line,
+                             gG.net_seat ? "YOU ARE PLAYER 2" : "YOU ARE PLAYER 1",
+                             "GET READY TO BREAK!", RGB332(7, 6, 1));
             wait_vblank();
             continue;
         }
@@ -955,9 +1047,8 @@ int main(void) {
             }
             const char *why = gG.net_status[0] ? gG.net_status : "CONNECTION LOST";
             if (gG.hud_dirty) update_hud();
-            (void)pool_3d_render_modal("DISCONNECTED", why, "", "Y: RETRY    B: TITLE",
-                                       RGB332(7, 2, 1), gG.tick);
-            present_3d_frame();
+            present_modal_3d("DISCONNECTED", why, "", "Y: RETRY    B: TITLE",
+                             RGB332(7, 2, 1));
             wait_vblank();
             continue;
         }
@@ -985,12 +1076,11 @@ int main(void) {
                 gG.hud_dirty = 1u;
             }
             if (gG.hud_dirty) update_hud();
-            (void)pool_3d_render_modal("PAUSED",
-                                       (gG.pause_sel == 0u) ? "> RESUME MATCH" : "  RESUME MATCH",
-                                       (gG.pause_sel == 1u) ? "> NEW RACK"     : "  NEW RACK",
-                                       (gG.pause_sel == 2u) ? "> EXIT TO TITLE": "  EXIT TO TITLE",
-                                       RGB332(7, 6, 1), gG.tick);
-            present_3d_frame();
+            present_modal_3d("PAUSED",
+                             (gG.pause_sel == 0u) ? "> RESUME MATCH" : "  RESUME MATCH",
+                             (gG.pause_sel == 1u) ? "> NEW RACK"     : "  NEW RACK",
+                             (gG.pause_sel == 2u) ? "> EXIT TO TITLE": "  EXIT TO TITLE",
+                             RGB332(7, 6, 1));
             wait_vblank();
             continue;
         }
@@ -1011,9 +1101,8 @@ int main(void) {
                 ? (gG.p1_name[0] ? gG.p1_name : "PLAYER 1")
                 : (gG.p2_name[0] ? gG.p2_name : (gG.mode == MODE_1P_CPU ? "CPU" : "PLAYER 2"));
             if (gG.hud_dirty) update_hud();
-            (void)pool_3d_render_modal("MATCH COMPLETE!", wname, "WINS THE RACK!",
-                                       "A: PLAY AGAIN   B: TITLE", RGB332(2, 7, 1), gG.tick);
-            present_3d_frame();
+            present_modal_3d("MATCH COMPLETE!", wname, "WINS THE RACK!",
+                             "A: PLAY AGAIN   B: TITLE", RGB332(2, 7, 1));
             wait_vblank();
             continue;
         }
@@ -1056,7 +1145,10 @@ int main(void) {
                     gG.state = ST_PLAY_AIM;
                 } else {
                     if (gG.ai_timer == 0u) plan_cpu_shot();
-                    gG.ai_timer++;
+                    {
+                        uint16_t nt = (uint16_t)gG.ai_timer + dt_vb;
+                        gG.ai_timer = (nt > 255u) ? 255u : (uint8_t)nt;
+                    }
                     int16_t da = (int16_t)gG.ai_target_deg - (int16_t)gG.aim_deg;
                     if (da > 180) da -= 360; else if (da < -180) da += 360;
                     if (da > 4) gG.aim_deg = (uint16_t)((gG.aim_deg + 4u) % 360u);
@@ -1110,7 +1202,7 @@ int main(void) {
                     if ((act_pr & BTN_DOWN)  && gG.spin_y > -3) { gG.spin_y--; gG.hud_dirty = 1u; }
                 } else if (gG.charging) {
                     /* Smooth power meter sweep while holding A; release A to shoot, B to cancel */
-                    int16_t np = (int16_t)gG.power + gG.power_dir * 3;
+                    int16_t np = (int16_t)gG.power + gG.power_dir * 5;
                     if (np >= 100) { np = 100; gG.power_dir = -1; }
                     if (np <= 12)  { np = 12;  gG.power_dir =  1; }
                     gG.power = (uint8_t)np;
@@ -1150,8 +1242,9 @@ int main(void) {
                 }
             }
         } else if (gG.state == ST_PLAY_SIM) {
-            /* Advance deterministic billiards physics (2 steps/render for crisp real-time feel) */
-            for (uint8_t s = 0u; s < 2u; s++) {
+            /* Advance deterministic billiards physics (2 steps/render in 1-band, 6 in 2-band) */
+            uint8_t sim_steps = (g_coproc.fb_band_h < VIEW_H) ? 6u : 2u;
+            for (uint8_t s = 0u; s < sim_steps; s++) {
                 Billiards_StepWithPockets(gBalls, MAX_BALLS, &gP, gPk, 6u);
                 gG.sim_frames++;
                 if (!any_ball_moving() || gG.sim_frames > 240u) {
@@ -1175,8 +1268,7 @@ int main(void) {
         vs.ball_in_hand = (gG.state == ST_PLAY_PLACE) ? 1u : 0u;
         vs.frame_tick   = gG.tick;
 
-        (void)pool_3d_render_table(gBalls, MAX_BALLS, &vs);
-        present_3d_frame();
+        present_table_3d(&vs);
         pool_ccc_audio_pump();
         wait_vblank();
     }

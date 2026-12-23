@@ -65,6 +65,13 @@ static const uint8_t kBallRgb332[16] PROGMEM = {
 #define OP_BUF_CAP 224u
 #define g_op_buf   g_shared_scratch
 static uint16_t g_op_len = 0u;
+static int16_t  g_band_y = 0;
+static uint8_t  g_band_h = VIEW_H;
+
+void pool_3d_set_band(int16_t y_off, uint8_t band_h) {
+    g_band_y = y_off;
+    g_band_h = band_h ? band_h : VIEW_H;
+}
 
 static void op_begin(void) { g_op_len = 0u; }
 
@@ -89,22 +96,31 @@ static void op_blend(uint8_t mode) {
 }
 
 static void op_grad(int16_t x, int16_t y, uint16_t w, uint16_t h, uint8_t c0, uint8_t c1, uint8_t flags) {
-    coproc_fb_op_grad_rect_t g = { COPROC_FB_OP_GRAD_RECT, flags, x, y, w, h, c0, c1 };
+    int16_t by = (int16_t)(y - g_band_y);
+    if (by >= (int16_t)g_band_h || by + (int16_t)h <= 0) return;
+    coproc_fb_op_grad_rect_t g = { COPROC_FB_OP_GRAD_RECT, flags, x, by, w, h, c0, c1 };
     op_emit(&g, sizeof(g));
 }
 
 static void op_rect(int16_t x, int16_t y, uint16_t w, uint16_t h, uint8_t col) {
-    coproc_fb_op_rect_t r = { COPROC_FB_OP_RECT, col, x, y, w, h };
+    int16_t by = (int16_t)(y - g_band_y);
+    if (by >= (int16_t)g_band_h || by + (int16_t)h <= 0) return;
+    coproc_fb_op_rect_t r = { COPROC_FB_OP_RECT, col, x, by, w, h };
     op_emit(&r, sizeof(r));
 }
 
 static void op_line(int16_t x0, int16_t y0, int16_t x1, int16_t y1, uint8_t col) {
-    coproc_fb_op_line_t l = { COPROC_FB_OP_LINE, col, x0, y0, x1, y1 };
+    int16_t by0 = (int16_t)(y0 - g_band_y), by1 = (int16_t)(y1 - g_band_y);
+    if ((by0 < 0 && by1 < 0) || (by0 >= (int16_t)g_band_h && by1 >= (int16_t)g_band_h)) return;
+    coproc_fb_op_line_t l = { COPROC_FB_OP_LINE, col, x0, by0, x1, by1 };
     op_emit(&l, sizeof(l));
 }
 
 static void op_tri(int16_t x0, int16_t y0, int16_t x1, int16_t y1, int16_t x2, int16_t y2, uint8_t col) {
-    coproc_fb_op_tri_t t = { COPROC_FB_OP_TRI_FLAT, col, x0, y0, x1, y1, x2, y2 };
+    int16_t by0 = (int16_t)(y0 - g_band_y), by1 = (int16_t)(y1 - g_band_y), by2 = (int16_t)(y2 - g_band_y);
+    if ((by0 < 0 && by1 < 0 && by2 < 0) ||
+        (by0 >= (int16_t)g_band_h && by1 >= (int16_t)g_band_h && by2 >= (int16_t)g_band_h)) return;
+    coproc_fb_op_tri_t t = { COPROC_FB_OP_TRI_FLAT, col, x0, by0, x1, by1, x2, by2 };
     op_emit(&t, sizeof(t));
 }
 
@@ -118,10 +134,13 @@ static void op_tri_tex(uint8_t slot,
                        int16_t x0, int16_t y0, uint8_t u0, uint8_t v0,
                        int16_t x1, int16_t y1, uint8_t u1, uint8_t v1,
                        int16_t x2, int16_t y2, uint8_t u2, uint8_t v2) {
+    int16_t by0 = (int16_t)(y0 - g_band_y), by1 = (int16_t)(y1 - g_band_y), by2 = (int16_t)(y2 - g_band_y);
+    if ((by0 < 0 && by1 < 0 && by2 < 0) ||
+        (by0 >= (int16_t)g_band_h && by1 >= (int16_t)g_band_h && by2 >= (int16_t)g_band_h)) return;
     coproc_fb_op_tri_tex_t t = {
         COPROC_FB_OP_TRI_TEX, slot, 0u, 16u, 16u, 16u, 0u, 0u,
         COPROC_TRITEX_FLAG_WRAP, 0u,
-        x0, y0, x1, y1, x2, y2, u0, v0, u1, v1, u2, v2
+        x0, by0, x1, by1, x2, by2, u0, v0, u1, v1, u2, v2
     };
     op_emit(&t, sizeof(t));
 }
@@ -136,11 +155,22 @@ static void op_quad_tex(uint8_t slot,
 }
 
 static void op_circle(int16_t cx, int16_t cy, uint8_t r, uint8_t col, uint8_t outline) {
-    coproc_fb_op_circle_t c = { COPROC_FB_OP_CIRCLE, col, outline, r, cx, cy };
+    int16_t by = (int16_t)(cy - g_band_y);
+    if (by - (int16_t)r >= (int16_t)g_band_h || by + (int16_t)r < 0) return;
+    coproc_fb_op_circle_t c = { COPROC_FB_OP_CIRCLE, col, outline, r, cx, by };
     op_emit(&c, sizeof(c));
 }
 
+static void op_sphere_emit(coproc_fb_op_sphere_z_t *sp) {
+    sp->cy = (int16_t)(sp->cy - g_band_y);
+    int16_t margin = (int16_t)sp->radius + 8;
+    if (sp->cy - margin >= (int16_t)g_band_h || sp->cy + margin < 0) return;
+    op_emit(sp, sizeof(*sp));
+}
+
 static void op_text_P(int16_t x, int16_t y, const char *ps, uint8_t fg) {
+    int16_t by = (int16_t)(y - g_band_y);
+    if (by >= (int16_t)g_band_h || by + 8 <= 0) return;
     uint8_t len = 0u;
     while (pgm_read_byte(ps + len) && len < 44u) len++;
     if (!len) return;
@@ -148,7 +178,7 @@ static void op_text_P(int16_t x, int16_t y, const char *ps, uint8_t fg) {
     if (g_op_len + tot > OP_BUF_CAP) (void)op_flush();
     coproc_fb_op_glyph_run_t gr = {
         COPROC_FB_OP_GLYPH_RUN, UCP_SLOT_FONT, fg, 0u,
-        4u, 8u, 4u, 32u, 8u, 0u, x, y, len
+        4u, 8u, 4u, 32u, 8u, 0u, x, by, len
     };
     op_emit(&gr, sizeof(gr));
     for (uint8_t i = 0; i < len; i++) {
@@ -160,6 +190,8 @@ static void op_text_P(int16_t x, int16_t y, const char *ps, uint8_t fg) {
 }
 
 static void op_text(int16_t x, int16_t y, const char *s, uint8_t fg) {
+    int16_t by = (int16_t)(y - g_band_y);
+    if (by >= (int16_t)g_band_h || by + 8 <= 0) return;
     uint8_t len = 0u;
     while (s[len] && len < 44u) len++;
     if (!len) return;
@@ -167,7 +199,7 @@ static void op_text(int16_t x, int16_t y, const char *s, uint8_t fg) {
     if (g_op_len + tot > OP_BUF_CAP) (void)op_flush();
     coproc_fb_op_glyph_run_t gr = {
         COPROC_FB_OP_GLYPH_RUN, UCP_SLOT_FONT, fg, 0u,
-        4u, 8u, 4u, 32u, 8u, 0u, x, y, len
+        4u, 8u, 4u, 32u, 8u, 0u, x, by, len
     };
     op_emit(&gr, sizeof(gr));
     for (uint8_t i = 0; i < len; i++) {
@@ -537,7 +569,7 @@ ray_done:;
         sp.lz         = 110;
         sp.sh_dx      = (int8_t)(2 + (jump_px >> 1));
         sp.sh_dy      = (int8_t)(2 + jump_px);
-        op_emit(&sp, sizeof(sp));
+        op_sphere_emit(&sp);
     }
 
     /* 11. 3D Tapered Cue Stick (behind cue ball along shot line) */
@@ -602,7 +634,7 @@ uint8_t pool_3d_render_title(uint8_t sel_idx, uint8_t tick, uint8_t net_ready) {
         COPROC_SPHERE_FLAG_DITHER | COPROC_SPHERE_FLAG_SHADOW,
         32, 46, 16, 0u, a8x, 18, a8z, -42, -58, 104, 5, 6
     };
-    op_emit(&sp8, sizeof(sp8));
+    op_sphere_emit(&sp8);
 
     /* Right hero: spinning striped 9-ball & red 3-ball */
     coproc_fb_op_sphere_z_t sp9 = {
@@ -611,14 +643,14 @@ uint8_t pool_3d_render_title(uint8_t sel_idx, uint8_t tick, uint8_t net_ready) {
         COPROC_SPHERE_FLAG_DITHER | COPROC_SPHERE_FLAG_SHADOW,
         162, 48, 13, 0u, sin256((uint8_t)(tick * 3u)), cos256((uint8_t)(tick * 3u)), 30, -42, -58, 104, 4, 5
     };
-    op_emit(&sp9, sizeof(sp9));
+    op_sphere_emit(&sp9);
     coproc_fb_op_sphere_z_t sp0 = {
         COPROC_FB_OP_SPHERE_Z, RGB332(7, 7, 3), RGB332(7, 0, 0),
         COPROC_SPHERE_FLAG_CUE_DOTS | COPROC_SPHERE_FLAG_SPECULAR |
         COPROC_SPHERE_FLAG_DITHER | COPROC_SPHERE_FLAG_SHADOW,
         156, 68, 8, 0u, cos256((uint8_t)(tick * 4u)), 40, sin256((uint8_t)(tick * 4u)), -42, -58, 104, 3, 4
     };
-    op_emit(&sp0, sizeof(sp0));
+    op_sphere_emit(&sp0);
 
     /* Center menu panel with translucent backdrop & brass frame */
     op_blend(COPROC_BLEND_ALPHA50);
@@ -666,7 +698,7 @@ uint8_t pool_3d_render_modal(const char *title, const char *line1,
         24, 42, 12, 0u, cos256((uint8_t)(spin_tick * 3u)), 24, sin256((uint8_t)(spin_tick * 3u)),
         -40, -56, 108, 4, 5
     };
-    op_emit(&sp, sizeof(sp));
+    op_sphere_emit(&sp);
 
     /* Centered card */
     op_blend(COPROC_BLEND_ALPHA50);
