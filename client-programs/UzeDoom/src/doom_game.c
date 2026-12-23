@@ -199,7 +199,7 @@ static uint8_t door_is_passable(uint8_t d) {
     return ((int16_t)(cz - fl) >= 6) ? 1u : 0u; /* >= 24 half-Doom = 48 Doom units clearance */
 }
 
-/* Distance squared from point (px,py) to segment (x0,y0)-(x1,y1) <= r^2 */
+/* Division-free distance^2 from point (px,py) to segment (x0,y0)-(x1,y1) < r^2 */
 static uint8_t point_hits_seg(int16_t px, int16_t py,
                               int16_t x0, int16_t y0, int16_t x1, int16_t y1,
                               int16_t r) {
@@ -216,19 +216,25 @@ static uint8_t point_hits_seg(int16_t px, int16_t py,
     int32_t wy = (int32_t)py - y0;
     int32_t len2 = vx * vx + vy * vy;
     int32_t c1 = wx * vx + wy * vy;
-    int32_t dx, dy;
+    int32_t r2 = (int32_t)r * r;
     if (c1 <= 0 || len2 == 0) {
-        dx = wx; dy = wy;
-    } else if (c1 >= len2) {
-        dx = (int32_t)px - x1;
-        dy = (int32_t)py - y1;
-    } else {
-        /* Closest point projection without float */
-        int32_t t_q8 = (c1 << 8) / len2;
-        dx = wx - ((vx * t_q8) >> 8);
-        dy = wy - ((vy * t_q8) >> 8);
+        return (wx * wx + wy * wy < r2) ? 1u : 0u;
     }
-    return (dx * dx + dy * dy < (int32_t)r * r) ? 1u : 0u;
+    if (c1 >= len2) {
+        int32_t dx = (int32_t)px - x1;
+        int32_t dy = (int32_t)py - y1;
+        return (dx * dx + dy * dy < r2) ? 1u : 0u;
+    }
+    /* Perpendicular distance^2 = (wx*vy - wy*vx)^2 / len2 < r^2  (zero division!) */
+    int32_t cross = wx * vy - wy * vx;
+    if (cross < 0) cross = -cross;
+    /* Downshift when large to avoid 32-bit overflow in cross*cross */
+    while (cross > 32767L || len2 > 65535L) {
+        cross >>= 1;
+        len2  >>= 2;
+        if (len2 == 0) return 1u;
+    }
+    return (cross * cross < r2 * len2) ? 1u : 0u;
 }
 
 static uint8_t can_stand_at(int16_t x, int16_t y, int16_t cur_z, int16_t r) {
@@ -238,15 +244,22 @@ static uint8_t can_stand_at(int16_t x, int16_t y, int16_t cur_z, int16_t r) {
     if (fz > cur_z + MAX_STEP_UP) return 0u;
     if (cz - fz < 22) return 0u;
 
+    int16_t xlo = (int16_t)(x - r);
+    int16_t xhi = (int16_t)(x + r);
+    int16_t ylo = (int16_t)(y - r);
+    int16_t yhi = (int16_t)(y + r);
+
     for (uint16_t i = 0; i < UZ_COL_EDGE_COUNT; i++) {
         uint8_t d = pgm_read_byte(&uz_col_edges[i].door);
         if (d != 0xFFu && door_is_passable(d)) continue;
         uint16_t v0 = pgm_read_word(&uz_col_edges[i].v0);
-        uint16_t v1 = pgm_read_word(&uz_col_edges[i].v1);
         int16_t x0 = (int16_t)pgm_read_word(&uz_verts[v0].x);
-        int16_t y0 = (int16_t)pgm_read_word(&uz_verts[v0].y);
+        uint16_t v1 = pgm_read_word(&uz_col_edges[i].v1);
         int16_t x1 = (int16_t)pgm_read_word(&uz_verts[v1].x);
+        if ((x0 < xlo && x1 < xlo) || (x0 > xhi && x1 > xhi)) continue;
+        int16_t y0 = (int16_t)pgm_read_word(&uz_verts[v0].y);
         int16_t y1 = (int16_t)pgm_read_word(&uz_verts[v1].y);
+        if ((y0 < ylo && y1 < ylo) || (y0 > yhi && y1 > yhi)) continue;
         if (point_hits_seg(x, y, x0, y0, x1, y1, r)) return 0u;
     }
     return 1u;
@@ -592,55 +605,69 @@ static void step_projectiles(uint8_t dt) {
 }
 
 static void step_bots(uint8_t dt) {
+    static uint8_t bot_rr = 0u;
+    static uint8_t bot_dt_acc[MAX_BOTS] = {0, 0, 0};
     int16_t px = (int16_t)(g_pl.x_q4 >> 4);
     int16_t py = (int16_t)(g_pl.y_q4 >> 4);
+
+    /* Update cheap timers for all bots every frame; round-robin heavy collision 1 bot/frame! */
     for (uint8_t i = 0; i < MAX_BOTS; i++) {
         BotState *b = &g_bots[i];
         if (b->hurt_t > dt) b->hurt_t -= dt; else b->hurt_t = 0u;
         if (b->fire_t > dt) b->fire_t -= dt; else b->fire_t = 0u;
-
         if (b->health == 0u) {
             if (b->respawn_t > dt) b->respawn_t -= dt;
             else spawn_bot(i);
+            bot_dt_acc[i] = 0u;
             continue;
         }
+        uint16_t acc = (uint16_t)bot_dt_acc[i] + dt;
+        bot_dt_acc[i] = (acc > 12u) ? 12u : (uint8_t)acc;
+    }
 
-        uint16_t d = dist_approx((int16_t)(px - b->x), (int16_t)(py - b->y));
-        if (b->ai_timer > dt) b->ai_timer -= dt;
-        else {
-            b->ai_timer = (uint8_t)(28u + (rng_next() & 31u));
-            b->ai_dir = (uint8_t)(rng_next() & 7u);
-            /* Shoot at player if within medium range */
-            if (d < 220u && d > 20u && g_pl.health > 0u) {
-                /* Compute rough yaw toward player */
-                int16_t dx = px - b->x;
-                int16_t dy = py - b->y;
-                uint16_t aim = 0u;
-                if (abs16(dx) >= abs16(dy)) {
-                    aim = (dx >= 0) ? 0u : 32768u;
-                    if (dy > (abs16(dx) >> 1)) aim += (dx >= 0) ? 8192u : (uint16_t)(-8192);
-                    else if (dy < -(abs16(dx) >> 1)) aim += (dx >= 0) ? (uint16_t)(-8192) : 8192u;
-                } else {
-                    aim = (dy >= 0) ? 16384u : 49152u;
-                    if (dx > (abs16(dy) >> 1)) aim += (dy >= 0) ? (uint16_t)(-8192) : 8192u;
-                    else if (dx < -(abs16(dy) >> 1)) aim += (dy >= 0) ? 8192u : (uint16_t)(-8192);
-                }
-                b->yaw = aim;
-                b->fire_t = 12u;
-                spawn_projectile(2u, (uint8_t)(i + 1u), b->x, b->y, (int16_t)(b->z + 14), aim);
+    uint8_t i = bot_rr;
+    bot_rr = (uint8_t)((bot_rr + 1u) % MAX_BOTS);
+    BotState *b = &g_bots[i];
+    if (b->health == 0u || bot_dt_acc[i] == 0u) return;
+
+    uint8_t bdt = bot_dt_acc[i];
+    bot_dt_acc[i] = 0u;
+
+    uint16_t d = dist_approx((int16_t)(px - b->x), (int16_t)(py - b->y));
+    if (b->ai_timer > bdt) b->ai_timer -= bdt;
+    else {
+        b->ai_timer = (uint8_t)(28u + (rng_next() & 31u));
+        b->ai_dir = (uint8_t)(rng_next() & 7u);
+        /* Shoot at player if within medium range */
+        if (d < 220u && d > 20u && g_pl.health > 0u) {
+            int16_t dx = px - b->x;
+            int16_t dy = py - b->y;
+            uint16_t aim = 0u;
+            if (abs16(dx) >= abs16(dy)) {
+                aim = (dx >= 0) ? 0u : 32768u;
+                if (dy > (abs16(dx) >> 1)) aim += (dx >= 0) ? 8192u : (uint16_t)(-8192);
+                else if (dy < -(abs16(dx) >> 1)) aim += (dx >= 0) ? (uint16_t)(-8192) : 8192u;
+            } else {
+                aim = (dy >= 0) ? 16384u : 49152u;
+                if (dx > (abs16(dy) >> 1)) aim += (dy >= 0) ? (uint16_t)(-8192) : 8192u;
+                else if (dx < -(abs16(dy) >> 1)) aim += (dy >= 0) ? 8192u : (uint16_t)(-8192);
             }
+            b->yaw = aim;
+            b->fire_t = 12u;
+            spawn_projectile(2u, (uint8_t)(i + 1u), b->x, b->y, (int16_t)(b->z + 14), aim);
         }
+    }
 
-        /* Gentle patrol / strafe movement */
-        uint16_t move_ang = (uint16_t)b->ai_dir << 13;
-        int32_t bx_q4 = (int32_t)b->x << 4;
-        int32_t by_q4 = (int32_t)b->y << 4;
-        int32_t mv_x = ((int32_t)cos_q8(move_ang) * (int32_t)dt) >> 4;
-        int32_t mv_y = ((int32_t)sin_q8(move_ang) * (int32_t)dt) >> 4;
-        move_with_slide(&bx_q4, &by_q4, b->z, mv_x, mv_y, 8);
-        b->x = (int16_t)(bx_q4 >> 4);
-        b->y = (int16_t)(by_q4 >> 4);
+    /* Single collision check per tick; if blocked, pick a new patrol direction immediately */
+    uint16_t move_ang = (uint16_t)b->ai_dir << 13;
+    int16_t nx = (int16_t)(b->x + (((int32_t)cos_q8(move_ang) * (int32_t)bdt) >> 8));
+    int16_t ny = (int16_t)(b->y + (((int32_t)sin_q8(move_ang) * (int32_t)bdt) >> 8));
+    if (can_stand_at(nx, ny, b->z, 8)) {
+        b->x = nx;
+        b->y = ny;
         b->z = sec_floor_world(point_in_sector(b->x, b->y));
+    } else {
+        b->ai_dir = (uint8_t)((b->ai_dir + 1u + (rng_next() & 3u)) & 7u);
     }
 }
 

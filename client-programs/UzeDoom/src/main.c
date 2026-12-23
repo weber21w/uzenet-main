@@ -39,12 +39,6 @@ static const UzenetRomIdentityMarker g_uzenet_rom_id PROGMEM __attribute__((used
     UZEDOOM_BUILD_NUM
 };
 
-#define NTSC_CYCLES_PER_LINE  1820u
-#define PREFETCH_ROW0_START   40u
-#define ACTIVE_START_LINE     46u
-#define VBLANK_LINE           192u
-#define TOTAL_LINES           262u
-
 /* Shared globals with video_ccc.S */
 volatile uint16_t g_scanline = 0;
 volatile uint8_t  g_video_spi_enable = 0;
@@ -146,7 +140,9 @@ static uint16_t read_vblank_counter(void) {
 }
 
 static void wait_vblank(void) {
-    while (!g_vblank_flag) { }
+    while (!g_vblank_flag) {
+        coproc_link_uart_pump();
+    }
     g_vblank_flag = 0u;
 }
 
@@ -252,21 +248,26 @@ int main(void) {
 
     if (g_coproc_info.has_ccc_delta) {
         /* Tight VBLANK-pipelined CCC delta loop (single FB0, zero stale blocks):
-         * ESP8266 renders frame N+1 in parallel during active NTSC scanlines 46..189
-         * while ATmega644 scans out frame N; at VBLANK line 192 ACK is already ready
-         * so CCC delta patches stream immediately from the start of bottom VBLANK! */
+         * ESP8266 renders frame N+1 in parallel during active NTSC scanlines 62..173
+         * while ATmega644 scans out frame N; at VBLANK line 174 ACK is already ready
+         * so CCC delta patches stream immediately across the 88-line bottom VBLANK! */
+        doom_hud_set_single_fb(1u);
         set_display_base_atomic(SPIRAM_FB0_BASE);
         snes_pad_poll(&g_pad);
         doom_game_render_kick(0u);
-        g_vblank_flag = 0u;
+        uint16_t stream_vb = read_vblank_counter();
 
         for (;;) {
-            /* 1. Wait for start of next bottom VBLANK (line 192) */
-            wait_vblank();
+            /* 1. Wait for a fresh VBLANK only if we are still in the same frame;
+             *    never discard a fresh VBLANK that just started! */
+            while (read_vblank_counter() == stream_vb) {
+                coproc_link_uart_pump();
+            }
+            stream_vb = read_vblank_counter();
             doom_audio_pump();
 
-            /* 2. Collect tiny 6-byte FB_DRAW ACK (already queued from active video!)
-             *    and immediately stream changed CCC blocks into FB0 inside blanking! */
+            /* 2. Collect tiny 6-byte FB_DRAW ACK and stream changed CCC blocks
+             *    straight into FB0 inside blanking (0xFF rows overlapped UART->SPI!). */
             if (coproc_link_fb_draw_wait()) {
                 if (coproc_link_stream_ccc_delta(SPIRAM_FB0_BASE, VIEW_ROW_START, 0u, VIEW_ROW_COUNT)) {
                     fps_frames++;
@@ -276,7 +277,7 @@ int main(void) {
             doom_audio_pump();
 
             /* 3. Advance gameplay with fresh input and IMMEDIATELY kick frame N+1
-             *    so ESP8266 renders in parallel across active NTSC lines 46..189! */
+             *    so ESP8266 renders in parallel across active NTSC lines 62..173! */
             uint16_t now_vb = read_vblank_counter();
             uint16_t delta_vb = (uint16_t)(now_vb - last_vb);
             if (delta_vb == 0u) delta_vb = 1u;
@@ -295,14 +296,12 @@ int main(void) {
 
             doom_game_render_kick(fps_display);
 
-            /* 4. Refresh HUD / top banner only when changed (runs while ESP renders!) */
+            /* 4. Refresh compact HUD / top banner only when changed (single FB0!) */
             if (doom_game_poll_hud(&g_hud, &td, &bd)) {
                 if (td) doom_hud_draw_top_bar(&g_hud);
                 if (bd) doom_hud_draw_status_bar(&g_hud);
             }
             doom_audio_pump();
-            /* Always synchronize next wait_vblank() to the upcoming bottom VBLANK (line 192) */
-            g_vblank_flag = 0u;
         }
     }
 

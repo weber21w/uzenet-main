@@ -353,16 +353,16 @@ TIMER1_COMPA_vect:
 
 .L_do_hsync:
     /* Standard HSYNC pulse (~4.75 us = 136 cycles) at IDENTICAL phase for lines 9..261! */
-    /* On blank lines (<40 or >=192) with g_uart_isr_catch_en, catch 1 UART RX byte at midpoint! */
+    /* On blank lines (<56 or >=174) with g_uart_isr_catch_en, catch 1 UART RX byte at midpoint! */
     lds  r18, g_uart_isr_catch_en
     tst  r18
     breq .L_hsync_plain
     tst  r25
     brne .L_hsync_uart             ; line >= 256 -> blank
-    cpi  r24, 192
-    brsh .L_hsync_uart             ; line 192..255 -> blank
-    cpi  r24, 40
-    brlo .L_hsync_uart             ; line 9..39 -> blank
+    cpi  r24, 174
+    brsh .L_hsync_uart             ; line 174..255 -> blank
+    cpi  r24, 56
+    brlo .L_hsync_uart             ; line 9..55 -> blank
 
 .L_hsync_plain:
     ldi  r18, 33                   ; 33*3 = 99 + ~37 overhead = ~136 cycles low!
@@ -385,7 +385,7 @@ TIMER1_COMPA_vect:
     mov  r21, r20
     inc  r21
     sts  g_uart_isr_qh, r21
-    andi r20, 7
+    andi r20, 15
     ldi  r30, lo8(g_uart_isr_q)
     ldi  r31, hi8(g_uart_isr_q)
     add  r30, r20
@@ -399,15 +399,15 @@ TIMER1_COMPA_vect:
     sbi  _SFR_IO_ADDR(PORTB), 0
 
 .L_after_hsync:
-    /* 2. Fast active-line dispatch (lines 46..189 with g_video_spi_enable != 0) */
+    /* 2. Fast active-line dispatch (lines 62..173 with g_video_spi_enable != 0) */
     lds  r18, g_video_spi_enable
     tst  r18
     breq .L_blank_path
     tst  r25
     brne .L_blank_path
-    cpi  r24, 46                   ; ACTIVE_START_LINE
+    cpi  r24, 62                   ; ACTIVE_START_LINE
     brlo .L_blank_path
-    cpi  r24, 190                  ; ACTIVE_END_LINE
+    cpi  r24, 174                  ; ACTIVE_END_LINE
     brlo .L_active_path
 .L_blank_path:
     call isr_blank_line_c
@@ -424,7 +424,7 @@ TIMER1_COMPA_vect:
     mov  r21, r20
     inc  r21
     sts  g_uart_isr_qh, r21
-    andi r20, 7
+    andi r20, 15
     ldi  r30, lo8(g_uart_isr_q)
     ldi  r31, hi8(g_uart_isr_q)
     add  r30, r20
@@ -466,8 +466,8 @@ TIMER1_COMPA_vect:
     push r28
     push r29
 
-    /* rel = line - 46; by = rel >> 2 (0..35); sub = rel & 3 (0..3) */
-    subi r24, 46
+    /* rel = line - 62; by = rel >> 2 (0..27); sub = rel & 3 (0..3) */
+    subi r24, 62
     mov  r25, r24
     lsr  r25
     lsr  r25                       ; r25 = by
@@ -493,7 +493,7 @@ TIMER1_COMPA_vect:
     add  r30, r18
     adc  r31, r1
 
-    cpi  r25, 35                   ; BLOCKS_Y - 1
+    cpi  r25, 27                   ; BLOCKS_Y - 1
     brlo .L_m0_spi_ok
     ldi  r28, lo8(g_spi_trash)
     ldi  r29, hi8(g_spi_trash)
@@ -509,9 +509,9 @@ TIMER1_COMPA_vect:
     jmp  .L_kern_192_odd
 
 .L_active_done:
-    /* Close SPI RAM sequential read cleanly on last active line (189) */
+    /* Close SPI RAM sequential read cleanly on last active line (173) */
     lds  r24, g_scanline
-    cpi  r24, 189
+    cpi  r24, 173
     brne .L_no_spi_end
     sbi  _SFR_IO_ADDR(PORTA), 4    ; SPIRAM_CS high
     in   r18, _SFR_IO_ADDR(SPSR)

@@ -12,7 +12,7 @@
 #endif
 
 #ifndef UZEDOOM_BUILD_NUM
-#define UZEDOOM_BUILD_NUM 1UL
+#define UZEDOOM_BUILD_NUM 2UL
 #endif
 
 /* ==================== Standard Uzebox Pinout ==================== */
@@ -43,24 +43,33 @@
 #define UBRR_1790K      1   /* 1,789,773 baud (default coprocessor speed) */
 #define UBRR_3580K      0   /* 3,579,545 baud (turbo speed) */
 
-/* ==================== 192x144 256-Color 4x4 CCC Layout ==================== */
+/* ==================== 192x112 256-Color 4x4 CCC Layout ==================== */
 #define VIDEO_W         192u
-#define VIDEO_H         144u
+#define VIDEO_H         112u
 #define BLOCKS_X        48u
-#define BLOCKS_Y        36u
+#define BLOCKS_Y        28u
 #define ROW_BYTES       192u    /* 96 B fg/bg + 48 B pat_hi + 48 B pat_lo */
-#define FRAME_BYTES     6912u   /* 36 * 192 B */
+#define FRAME_BYTES     5376u   /* 28 * 192 B */
+
+/* NTSC scanline window (112 active lines centered in 262-line NTSC frame ->
+ * 88 bottom VBLANK lines [174..261] + 47 top blank lines [9..55] = 135 blank lines!) */
+#define NTSC_CYCLES_PER_LINE  1820u
+#define PREFETCH_ROW0_START   56u
+#define ACTIVE_START_LINE     62u
+#define ACTIVE_END_LINE       174u   /* last active line is 173 */
+#define VBLANK_LINE           174u
+#define TOTAL_LINES           262u
 
 /* Screen band partitioning (in 4-pixel CCC block rows):
- *   Rows  0.. 2 (y =  0.. 11, 12 px): Top status / message banner
- *   Rows  3..23 (y = 12.. 95, 84 px): 192x84 256-color textured 3D viewport (16,128 px <= 16,384!)
- *   Rows 24..35 (y = 96..143, 48 px): Classic Doom steel HUD status bar */
+ *   Rows  0.. 1 (y =  0..  7,  8 px): Compact top status / FPS / toast bar
+ *   Rows  2..22 (y =  8.. 91, 84 px): 192x84 256-color textured 3D viewport (16,128 px <= 16,384!)
+ *   Rows 23..27 (y = 92..111, 20 px): Compact half-height Doom steel HUD */
 #define VIEW_W          192u
 #define VIEW_H          84u
-#define VIEW_ROW_START  3u
+#define VIEW_ROW_START  2u
 #define VIEW_ROW_COUNT  21u     /* 21 * 4 = 84 scanlines */
-#define HUD_ROW_START   24u
-#define HUD_ROW_COUNT   12u     /* 12 * 4 = 48 scanlines */
+#define HUD_ROW_START   23u
+#define HUD_ROW_COUNT   5u      /* 5 * 4 = 20 scanlines (compact half-height HUD) */
 
 /* ==================== 128 KiB SPI RAM Double-Buffered CCC FB ==================== */
 #define SPIRAM_RAW_MASK 0x1FFFFUL

@@ -13,9 +13,9 @@
 
 CoprocLinkInfo g_coproc_info;
 
-/* Shared with video_ccc.S blank-line UART RX catcher */
+/* Shared with video_ccc.S blank-line UART RX catcher (16-byte ring!) */
 volatile uint8_t g_uart_isr_catch_en = 0;
-volatile uint8_t g_uart_isr_q[8];
+volatile uint8_t g_uart_isr_q[16];
 volatile uint8_t g_uart_isr_qh = 0;
 volatile uint8_t g_uart_isr_qt = 0;
 
@@ -24,8 +24,20 @@ extern volatile uint16_t g_scanline;
 extern volatile uint8_t  g_video_spi_enable;
 
 static uint8_t g_seq = 1;
-static uint8_t g_ccc_row_tmp[3u * ROW_BYTES + 16u];
+static uint8_t g_ccc_row_tmp[3u * ROW_BYTES + 16u]; /* 592 B: fallback 3-row buf / deferred sparse patches */
 static uint8_t g_ccc_rmw[ROW_BYTES];
+
+void coproc_link_uart_pump(void) {
+    if (UCSR0A & (1 << RXC0)) {
+        uint8_t sreg = SREG;
+        cli();
+        while (UCSR0A & (1 << RXC0)) {
+            uint8_t b = UDR0;
+            g_uart_isr_q[g_uart_isr_qh++ & 15u] = b;
+        }
+        SREG = sreg;
+    }
+}
 
 static inline uint16_t read_scanline_atomic(void) {
     uint8_t sreg = SREG;
@@ -74,7 +86,7 @@ static uint8_t rx_u8_timeout(uint8_t *out, uint16_t timeout_ms) {
             if (g_uart_isr_qt != g_uart_isr_qh || (UCSR0A & (1 << RXC0))) {
                 cli();
                 if (g_uart_isr_qt != g_uart_isr_qh) {
-                    *out = g_uart_isr_q[g_uart_isr_qt++ & 7u];
+                    *out = g_uart_isr_q[g_uart_isr_qt++ & 15u];
                     sei();
                     return 1;
                 }
@@ -95,7 +107,7 @@ static uint8_t rx_u8_fast(uint8_t *out, uint16_t iters) {
         if (g_uart_isr_qt != g_uart_isr_qh || (UCSR0A & (1 << RXC0))) {
             cli();
             if (g_uart_isr_qt != g_uart_isr_qh) {
-                *out = g_uart_isr_q[g_uart_isr_qt++ & 7u];
+                *out = g_uart_isr_q[g_uart_isr_qt++ & 15u];
                 sei();
                 return 1;
             }
@@ -126,14 +138,14 @@ static uint8_t wait_for_ok(uint16_t timeout_ms) {
 }
 
 /* Wait until we are inside a clean blanking window with enough scanlines left
- * so a ~200B CCC row reply finishes before VSYNC (line 0) or active video (line 40). */
+ * so a CCC reply finishes before VSYNC (line 0) or prefetch (line 56). */
 static void wait_blank_window(uint8_t min_lines_needed) {
     if (!g_video_spi_enable) return;
-    uint16_t bot_max = (min_lines_needed < 66u) ? (uint16_t)(259u - min_lines_needed) : 192u;
-    uint16_t top_max = (min_lines_needed < 26u) ? (uint16_t)(36u - min_lines_needed) : 0u;
+    uint16_t bot_max = (min_lines_needed < 84u) ? (uint16_t)(259u - min_lines_needed) : VBLANK_LINE;
+    uint16_t top_max = (min_lines_needed < 43u) ? (uint16_t)(52u - min_lines_needed) : 0u;
     for (;;) {
         uint16_t sl = read_scanline_atomic();
-        if (sl >= 192u && sl <= bot_max) return;
+        if (sl >= VBLANK_LINE && sl <= bot_max) return;
         if (top_max >= 9u && sl >= 9u && sl <= top_max) return;
     }
 }
@@ -437,8 +449,8 @@ uint8_t coproc_link_stream_ccc_rows(uint32_t dst_fb_base, uint8_t dst_row0,
             for (;;) {
                 uint16_t sl = read_scanline_atomic();
                 uint8_t avail = 0u;
-                if (sl >= 192u && sl <= 258u) avail = (uint8_t)(258u - sl);
-                else if (sl >= 9u && sl <= 36u) avail = (uint8_t)(36u - sl);
+                if (sl >= VBLANK_LINE && sl <= 258u) avail = (uint8_t)(258u - sl);
+                else if (sl >= 9u && sl <= 52u) avail = (uint8_t)(52u - sl);
                 if (avail >= 31u && rem_rows >= 3u)      { batch = 3u; break; }
                 else if (avail >= 22u && rem_rows >= 2u) { batch = 2u; break; }
                 else if (avail >= 12u)                   { batch = 1u; break; }
@@ -526,16 +538,19 @@ uint8_t coproc_link_stream_ccc_delta(uint32_t dst_fb_base, uint8_t dst_row0,
         uint8_t rem_rows = (uint8_t)(row_count - r);
         uint8_t cap_flag = COPROC_FB_READ_CAP256(1u); /* 256 B max body */
         if (g_coproc_info.turbo_358) {
-            /* Request ALL remaining rows capped to 512 B (24 lines) or 256 B (13 lines):
-             * sparse/idle frames arrive in 1 single packet (<6 scanlines -> 60 FPS!),
-             * while worst-case full refreshes stay strictly inside blanking & 592 B SRAM! */
+            /* With 0xFF full rows streaming directly UART -> SPI RAM (100% overlapped!):
+             * - Bottom VBLANK (lines 174..258, 84 lines): 5 rows (CAP256(4), ~62 lines) + 1 row (~13 lines) = 6 rows
+             * - Top blanking  (lines   9.. 50, 41 lines): 2 rows (CAP256(2), ~26 lines) + 1 row (~13 lines) = 3 rows
+             * Leaves >= 6-line safety margin before PREFETCH_ROW0_START (line 56) -> zero SPI clash! */
             for (;;) {
                 uint16_t sl = read_scanline_atomic();
                 uint8_t avail = 0u;
-                if (sl >= 192u && sl <= 258u) avail = (uint8_t)(258u - sl);
-                else if (sl >= 9u && sl <= 37u) avail = (uint8_t)(37u - sl);
-                if (avail >= 25u)      { cap_flag = COPROC_FB_READ_CAP256(2u); break; }
-                else if (avail >= 13u) { cap_flag = COPROC_FB_READ_CAP256(1u); break; }
+                if (sl >= VBLANK_LINE && sl <= 258u) avail = (uint8_t)(258u - sl);
+                else if (sl >= 9u && sl <= 50u) avail = (uint8_t)(50u - sl);
+                if (avail >= 64u)      { cap_flag = COPROC_FB_READ_CAP256(4u); break; }
+                else if (avail >= 44u) { cap_flag = COPROC_FB_READ_CAP256(3u); break; }
+                else if (avail >= 28u) { cap_flag = COPROC_FB_READ_CAP256(2u); break; }
+                else if (avail >= 15u) { cap_flag = COPROC_FB_READ_CAP256(1u); break; }
             }
         } else {
             wait_blank_window(21u);
@@ -579,88 +594,125 @@ uint8_t coproc_link_stream_ccc_delta(uint32_t dst_fb_base, uint8_t dst_row0,
         for (uint8_t i = 0; i < sizeof(rsp); i++) {
             if (!rx_u8_fast(&rsp_p[i], 4000u)) { g_coproc_info.err_count++; return 0; }
         }
-        uint16_t body = (uint16_t)(plen - sizeof(rsp));
-        uint16_t rx_cap = (uint16_t)sizeof(g_ccc_row_tmp);
-        uint16_t rx_n = (body <= rx_cap) ? body : rx_cap;
-        for (uint16_t i = 0; i < rx_n; i++) {
-            if (!rx_u8_fast(&g_ccc_row_tmp[i], 4000u)) {
-                g_coproc_info.err_count++;
-                return 0;
-            }
-        }
-        for (uint16_t i = rx_n; i < body; i++) {
-            uint8_t d = 0;
-            (void)rx_u8_fast(&d, 2000u);
-        }
-        if (!(flags & COPROC_FLAG_NO_CRC)) {
-            uint8_t crc = 0;
-            (void)rx_u8_fast(&crc, 2000u);
-        }
-
+        uint16_t body_rem = (uint16_t)(plen - sizeof(rsp));
         uint8_t got_rows = (uint8_t)(rsp.line_count >> 2);
-        if (got_rows == 0u || body > rx_cap) {
+        if (got_rows == 0u) {
+            uint8_t d = 0;
+            while (body_rem--) (void)rx_u8_fast(&d, 2000u);
             g_coproc_info.err_count++;
             return 0;
         }
 
-        uint16_t pos = 0u;
-        for (uint8_t b = 0; b < got_rows && pos < body; b++) {
-            uint8_t tag = g_ccc_row_tmp[pos++];
-            uint32_t row_addr = dst_fb_base + (uint32_t)(dst_row0 + r + b) * ROW_BYTES;
+        /* Stream packet body live:
+         *  - tag 0x00: unchanged (0 UART bytes, 0 SPI writes)
+         *  - tag 0xFF: 192 B full row streamed LIVE UART -> SPI RAM (18 cyc SPI overlapped in 80 cyc/B UART!)
+         *  - tag 1..38: deferred into g_ccc_row_tmp[] and patched to SPI RAM once UART RX finishes! */
+        uint16_t sp_len = 0u;
+        uint8_t  sp_rows = 0u;
+        for (uint8_t b = 0; b < got_rows && body_rem > 0u; b++) {
+            uint8_t tag = 0u;
+            if (!rx_u8_fast(&tag, 4000u)) { g_coproc_info.err_count++; return 0; }
+            body_rem--;
+            uint8_t dst_by = (uint8_t)(dst_row0 + r + b);
             if (tag == 0x00u) {
-                /* Unchanged block row: 0 SPI RAM writes! */
                 ok_rows++;
             } else if (tag == 0xFFu) {
-                if (pos + ROW_BYTES <= body) {
-                    spiram_write_block(row_addr, &g_ccc_row_tmp[pos], ROW_BYTES);
-                    pos += ROW_BYTES;
-                    ok_rows++;
-                } else {
-                    break;
+                if (body_rem < ROW_BYTES) break;
+                uint32_t row_addr = dst_fb_base + (uint32_t)dst_by * ROW_BYTES;
+                spiram_seq_write_begin(row_addr);
+                uint8_t px = 0u;
+                if (!rx_u8_fast(&px, 4000u)) { spiram_seq_end(); g_coproc_info.err_count++; return 0; }
+                SPDR = px;
+                for (uint8_t i = 1u; i < ROW_BYTES; i++) {
+                    if (!rx_u8_fast(&px, 4000u)) {
+                        while (!(SPSR & (1 << SPIF))) { }
+                        spiram_seq_end();
+                        g_coproc_info.err_count++;
+                        return 0;
+                    }
+                    while (!(SPSR & (1 << SPIF))) { }
+                    SPDR = px;
                 }
+                while (!(SPSR & (1 << SPIF))) { }
+                spiram_seq_end();
+                body_rem -= ROW_BYTES;
+                ok_rows++;
             } else {
                 uint16_t need_b = (uint16_t)tag * 5u;
-                if (pos + need_b > body) break;
-                const uint8_t *blk = &g_ccc_row_tmp[pos];
-                if (tag <= 12u) {
-                    /* Sparse patch directly in SPI RAM (fast, no 192B readback) */
-                    spiram_wait_main_safe();
-                    for (uint8_t k = 0; k < tag; k++) {
-                        uint8_t bx = blk[0];
-                        if (bx < BLOCKS_X) {
-                            spiram_seq_write_begin(row_addr + (uint32_t)bx * 2u);
-                            spiram_write_byte_fast(blk[1]);
-                            spiram_write_byte_fast(blk[2]);
-                            spiram_seq_end();
-
-                            spiram_seq_write_begin(row_addr + 96u + bx);
-                            spiram_write_byte_fast(blk[3]);
-                            spiram_seq_end();
-
-                            spiram_seq_write_begin(row_addr + 144u + bx);
-                            spiram_write_byte_fast(blk[4]);
-                            spiram_seq_end();
+                if (need_b > body_rem) break;
+                if (sp_len + 2u + need_b <= sizeof(g_ccc_row_tmp)) {
+                    g_ccc_row_tmp[sp_len++] = dst_by;
+                    g_ccc_row_tmp[sp_len++] = tag;
+                    for (uint16_t i = 0; i < need_b; i++) {
+                        if (!rx_u8_fast(&g_ccc_row_tmp[sp_len++], 4000u)) {
+                            g_coproc_info.err_count++;
+                            return 0;
                         }
-                        blk += 5;
                     }
+                    sp_rows++;
                 } else {
-                    /* Dense patch: read-modify-write 192B row in SRAM + 1 burst write */
-                    spiram_read_block(row_addr, g_ccc_rmw, ROW_BYTES);
-                    for (uint8_t k = 0; k < tag; k++) {
-                        uint8_t bx = blk[0];
-                        if (bx < BLOCKS_X) {
-                            g_ccc_rmw[(uint8_t)(bx * 2u)]      = blk[1];
-                            g_ccc_rmw[(uint8_t)(bx * 2u + 1u)] = blk[2];
-                            g_ccc_rmw[(uint8_t)(96u + bx)]     = blk[3];
-                            g_ccc_rmw[(uint8_t)(144u + bx)]    = blk[4];
-                        }
-                        blk += 5;
+                    for (uint16_t i = 0; i < need_b; i++) {
+                        uint8_t d = 0u;
+                        if (!rx_u8_fast(&d, 4000u)) { g_coproc_info.err_count++; return 0; }
                     }
-                    spiram_write_block(row_addr, g_ccc_rmw, ROW_BYTES);
                 }
-                pos += need_b;
+                body_rem -= need_b;
                 ok_rows++;
             }
+        }
+        while (body_rem--) {
+            uint8_t d = 0u;
+            (void)rx_u8_fast(&d, 2000u);
+        }
+        if (!(flags & COPROC_FLAG_NO_CRC)) {
+            uint8_t crc = 0u;
+            (void)rx_u8_fast(&crc, 2000u);
+        }
+
+        /* Apply any deferred sparse block patches safely after UART RX burst ends */
+        uint16_t pos = 0u;
+        for (uint8_t sr = 0; sr < sp_rows && pos + 2u <= sp_len; sr++) {
+            uint8_t dst_by = g_ccc_row_tmp[pos++];
+            uint8_t tag    = g_ccc_row_tmp[pos++];
+            uint16_t need_b = (uint16_t)tag * 5u;
+            if (pos + need_b > sp_len) break;
+            const uint8_t *blk = &g_ccc_row_tmp[pos];
+            uint32_t row_addr = dst_fb_base + (uint32_t)dst_by * ROW_BYTES;
+            if (tag <= 12u) {
+                spiram_wait_main_safe();
+                for (uint8_t k = 0; k < tag; k++) {
+                    uint8_t bx = blk[0];
+                    if (bx < BLOCKS_X) {
+                        spiram_seq_write_begin(row_addr + (uint32_t)bx * 2u);
+                        spiram_write_byte_fast(blk[1]);
+                        spiram_write_byte_fast(blk[2]);
+                        spiram_seq_end();
+
+                        spiram_seq_write_begin(row_addr + 96u + bx);
+                        spiram_write_byte_fast(blk[3]);
+                        spiram_seq_end();
+
+                        spiram_seq_write_begin(row_addr + 144u + bx);
+                        spiram_write_byte_fast(blk[4]);
+                        spiram_seq_end();
+                    }
+                    blk += 5;
+                }
+            } else {
+                spiram_read_block(row_addr, g_ccc_rmw, ROW_BYTES);
+                for (uint8_t k = 0; k < tag; k++) {
+                    uint8_t bx = blk[0];
+                    if (bx < BLOCKS_X) {
+                        g_ccc_rmw[(uint8_t)(bx * 2u)]      = blk[1];
+                        g_ccc_rmw[(uint8_t)(bx * 2u + 1u)] = blk[2];
+                        g_ccc_rmw[(uint8_t)(96u + bx)]     = blk[3];
+                        g_ccc_rmw[(uint8_t)(144u + bx)]    = blk[4];
+                    }
+                    blk += 5;
+                }
+                spiram_write_block(row_addr, g_ccc_rmw, ROW_BYTES);
+            }
+            pos += need_b;
         }
         r += got_rows;
     }
@@ -668,6 +720,7 @@ uint8_t coproc_link_stream_ccc_delta(uint32_t dst_fb_base, uint8_t dst_row0,
 }
 #else
 uint8_t coproc_link_init(void) { return 0; }
+void coproc_link_uart_pump(void) { }
 uint8_t coproc_link_reset_and_fb(uint16_t w, uint16_t h, uint8_t clear_col) { (void)w; (void)h; (void)clear_col; return 0; }
 uint8_t coproc_link_upload_pgm(uint8_t s, uint8_t t, const void *p, uint16_t n) { (void)s; (void)t; (void)p; (void)n; return 0; }
 uint8_t coproc_link_patch_ram(uint8_t s, uint8_t t, uint16_t o, uint16_t tot, const void *p, uint16_t n) { (void)s; (void)t; (void)o; (void)tot; (void)p; (void)n; return 0; }

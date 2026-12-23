@@ -19,7 +19,7 @@ void spiram_wait_main_safe(void) {
         cli();
         uint16_t sl = g_scanline;
         SREG = sreg;
-        if (sl < 34u || sl >= 192u) return;
+        if (sl < 50u || sl >= VBLANK_LINE) return;
     }
 }
 

@@ -64,4 +64,7 @@ uint8_t coproc_link_stream_ccc_rows(uint32_t dst_fb_base, uint8_t dst_row0,
 uint8_t coproc_link_stream_ccc_delta(uint32_t dst_fb_base, uint8_t dst_row0,
                                      uint16_t src_y0, uint8_t row_count);
 
+/* Drain any pending UART0 RX byte into the 16-byte software ring (safe during VBLANK wait). */
+void coproc_link_uart_pump(void);
+
 #endif /* UZEDOOM_COPROC_LINK_H */

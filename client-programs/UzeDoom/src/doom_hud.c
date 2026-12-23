@@ -85,6 +85,11 @@ static const uint8_t FONT4X8[64][8] PROGMEM = {
 
 /* Staging pair of CCC block rows (384 B total = 1 full 8-px text row) */
 static uint8_t g_hud_rows[2][ROW_BYTES];
+static uint8_t g_hud_single_fb = 0u;
+
+void doom_hud_set_single_fb(uint8_t single) {
+    g_hud_single_fb = single ? 1u : 0u;
+}
 
 static void row_clear(uint8_t *row, uint8_t bg) {
     for (uint8_t bx = 0; bx < BLOCKS_X; bx++) {
@@ -106,7 +111,9 @@ static void row_set_block(uint8_t *row, uint8_t bx, uint8_t fg, uint8_t bg, uint
 static void commit_row_both_fbs(uint8_t by, const uint8_t *row) {
     uint32_t ofs = (uint32_t)by * ROW_BYTES;
     spiram_write_block(SPIRAM_FB0_BASE + ofs, row, ROW_BYTES);
-    spiram_write_block(SPIRAM_FB1_BASE + ofs, row, ROW_BYTES);
+    if (!g_hud_single_fb) {
+        spiram_write_block(SPIRAM_FB1_BASE + ofs, row, ROW_BYTES);
+    }
 }
 
 static void draw_char_pair(uint8_t bx, char ch, uint8_t fg, uint8_t bg) {
@@ -173,14 +180,7 @@ static void draw_u16_pair(uint8_t bx, uint16_t val, uint8_t width, uint8_t fg, u
 #define COL_HAIR      RGB332(3, 1, 0)
 
 void doom_hud_draw_top_bar(const DoomHudState *hud) {
-    /* Row 0: dark steel top bevel */
-    row_clear(g_hud_rows[0], COL_DARK_STL);
-    for (uint8_t bx = 0; bx < BLOCKS_X; bx++) {
-        row_set_block(g_hud_rows[0], bx, COL_HI_STL, COL_DARK_STL, 0xF0u, 0x00u);
-    }
-    commit_row_both_fbs(0u, g_hud_rows[0]);
-
-    /* Rows 1..2: E1M1 | TOAST MESSAGE | MODE | FPS */
+    /* Compact 2-row (8 px) top bar: E1M1 | TOAST / HANGAR | MODE | FPS */
     row_clear(g_hud_rows[0], COL_DARK_STL);
     row_clear(g_hud_rows[1], COL_DARK_STL);
     draw_pstr_pair(1u, PSTR("E1M1"), COL_GOLD, COL_DARK_STL);
@@ -195,142 +195,112 @@ void doom_hud_draw_top_bar(const DoomHudState *hud) {
     draw_pstr_pair(40u, PSTR("FPS"), COL_HI_STL, COL_DARK_STL);
     draw_u16_pair(44u, hud->fps, 2u, COL_GOLD, COL_DARK_STL);
 
-    commit_row_both_fbs(1u, g_hud_rows[0]);
-    commit_row_both_fbs(2u, g_hud_rows[1]);
+    commit_row_both_fbs(0u, g_hud_rows[0]);
+    commit_row_both_fbs(1u, g_hud_rows[1]);
 }
 
-/* Draw 16x20 (4x5 CCC blocks) Doomguy face portrait into rows 26..30 at columns 22..25 */
-static void draw_doomguy_face_slice(uint8_t slice, uint8_t face_state, uint8_t health) {
-    /* 4 blocks wide (bx = 22..25) */
+/* Draw compact 16x20 (4x5 CCC blocks) Doomguy face portrait across rows 23..27 at cols 22..25 */
+static void draw_doomguy_face_slice(uint8_t dst_idx, uint8_t slice, uint8_t face_state, uint8_t health) {
+    uint8_t *row = g_hud_rows[dst_idx];
     uint8_t skin = (health < 35u) ? RGB332(5, 3, 1) : COL_SKIN;
     uint8_t blood = (health < 45u) ? COL_RED : skin;
     uint8_t bg = COL_BLACK;
     switch (slice) {
         case 0: /* Hair top */
-            row_set_block(g_hud_rows[0], 22u, COL_HAIR, bg, 0x07u, 0xFFu);
-            row_set_block(g_hud_rows[0], 23u, COL_HAIR, bg, 0xFFu, 0xFFu);
-            row_set_block(g_hud_rows[0], 24u, COL_HAIR, bg, 0xFFu, 0xFFu);
-            row_set_block(g_hud_rows[0], 25u, COL_HAIR, bg, 0x0Eu, 0xFFu);
+            row_set_block(row, 22u, COL_HAIR, bg, 0x07u, 0xFFu);
+            row_set_block(row, 23u, COL_HAIR, bg, 0xFFu, 0xFFu);
+            row_set_block(row, 24u, COL_HAIR, bg, 0xFFu, 0xFFu);
+            row_set_block(row, 25u, COL_HAIR, bg, 0x0Eu, 0xFFu);
             break;
         case 1: /* Forehead & brows */
-            row_set_block(g_hud_rows[1], 22u, skin, COL_HAIR, 0x37u, 0x7Fu);
-            row_set_block(g_hud_rows[1], 23u, skin, blood,    0xFFu, 0xDFu);
-            row_set_block(g_hud_rows[1], 24u, skin, blood,    0xFFu, 0xFBu);
-            row_set_block(g_hud_rows[1], 25u, skin, COL_HAIR, 0xCEu, 0xFEu);
+            row_set_block(row, 22u, skin, COL_HAIR, 0x37u, 0x7Fu);
+            row_set_block(row, 23u, skin, blood,    0xFFu, 0xDFu);
+            row_set_block(row, 24u, skin, blood,    0xFFu, 0xFBu);
+            row_set_block(row, 25u, skin, COL_HAIR, 0xCEu, 0xFEu);
             break;
         case 2: { /* Eyes (animated left/right/center/hurt/dead) */
             uint8_t l_pat = (face_state == 1u) ? 0x62u : (face_state == 2u) ? 0x64u : 0x66u;
             uint8_t r_pat = (face_state == 1u) ? 0x62u : (face_state == 2u) ? 0x64u : 0x66u;
             uint8_t eye_c = (face_state == 5u) ? COL_RED : COL_BLACK;
             if (face_state == 4u) { l_pat = 0x0Fu; r_pat = 0x0Fu; eye_c = COL_RED; }
-            row_set_block(g_hud_rows[0], 22u, skin, bg, 0x77u, 0x77u);
-            row_set_block(g_hud_rows[0], 23u, eye_c, skin, 0xF0u, l_pat);
-            row_set_block(g_hud_rows[0], 24u, eye_c, skin, 0xF0u, r_pat);
-            row_set_block(g_hud_rows[0], 25u, skin, bg, 0xEEu, 0xEEu);
+            row_set_block(row, 22u, skin, bg, 0x77u, 0x77u);
+            row_set_block(row, 23u, eye_c, skin, 0xF0u, l_pat);
+            row_set_block(row, 24u, eye_c, skin, 0xF0u, r_pat);
+            row_set_block(row, 25u, skin, bg, 0xEEu, 0xEEu);
             break;
         }
         case 3: /* Nose & cheeks */
-            row_set_block(g_hud_rows[1], 22u, skin, bg, 0x77u, 0x33u);
-            row_set_block(g_hud_rows[1], 23u, skin, COL_HAIR, 0xFFu, 0xFEu);
-            row_set_block(g_hud_rows[1], 24u, skin, COL_HAIR, 0xFFu, 0x7Fu);
-            row_set_block(g_hud_rows[1], 25u, skin, bg, 0xEEu, 0xCCu);
+            row_set_block(row, 22u, skin, bg, 0x77u, 0x33u);
+            row_set_block(row, 23u, skin, COL_HAIR, 0xFFu, 0xFEu);
+            row_set_block(row, 24u, skin, COL_HAIR, 0xFFu, 0x7Fu);
+            row_set_block(row, 25u, skin, bg, 0xEEu, 0xCCu);
             break;
-        default: { /* Jaw & mouth (grin on pickup, shout on hurt) */
+        default: { /* Jaw & mouth */
             uint8_t m_col = (face_state == 3u) ? COL_WHITE : (face_state == 4u ? COL_RED : COL_HAIR);
             uint8_t m_pat = (face_state == 3u) ? 0xFFu : (face_state == 4u ? 0x77u : 0x0Fu);
-            row_set_block(g_hud_rows[0], 22u, skin, bg, 0x31u, 0x00u);
-            row_set_block(g_hud_rows[0], 23u, m_col, skin, m_pat, 0x00u);
-            row_set_block(g_hud_rows[0], 24u, m_col, skin, m_pat, 0x00u);
-            row_set_block(g_hud_rows[0], 25u, skin, bg, 0xC8u, 0x00u);
+            row_set_block(row, 22u, skin, bg, 0x31u, 0x00u);
+            row_set_block(row, 23u, m_col, skin, m_pat, 0x00u);
+            row_set_block(row, 24u, m_col, skin, m_pat, 0x00u);
+            row_set_block(row, 25u, skin, bg, 0xC8u, 0x00u);
             break;
         }
     }
 }
 
 void doom_hud_draw_status_bar(const DoomHudState *hud) {
-    /* Row 24: Bright metallic bevel separator */
+    /* Row 23 (4 px): Metallic top bevel + top of Doomguy hair */
     row_clear(g_hud_rows[0], COL_MID_STL);
     for (uint8_t bx = 0; bx < BLOCKS_X; bx++) {
-        row_set_block(g_hud_rows[0], bx, COL_HI_STL, COL_DARK_STL, 0xF0u, 0x0Fu);
+        row_set_block(g_hud_rows[0], bx, COL_HI_STL, COL_MID_STL, 0xF0u, 0x00u);
     }
-    commit_row_both_fbs(24u, g_hud_rows[0]);
+    draw_doomguy_face_slice(0u, 0u, hud->face_state, hud->health);
+    commit_row_both_fbs(23u, g_hud_rows[0]);
 
-    /* Row 25: Upper panel border */
-    row_clear(g_hud_rows[0], COL_MID_STL);
-    commit_row_both_fbs(25u, g_hud_rows[0]);
-
-    /* Rows 26..27: Big red/gold numeric readouts + top of Doomguy face */
+    /* Rows 24..25 (8 px): Big numeric readouts + ARMS 1..5 + Doomguy brows/eyes */
     row_clear(g_hud_rows[0], COL_MID_STL);
     row_clear(g_hud_rows[1], COL_MID_STL);
     draw_u16_pair(2u, hud->ammo, 3u, COL_RED, COL_MID_STL);
-    draw_u16_pair(9u, hud->health, 3u, (hud->health < 30u) ? COL_ORANGE : COL_RED, COL_MID_STL);
-    draw_char_pair(12u, '%', COL_RED, COL_MID_STL);
-    draw_pstr_pair(15u, PSTR("ARMS"), COL_HI_STL, COL_MID_STL);
-    draw_u16_pair(29u, hud->armor, 3u, COL_RED, COL_MID_STL);
-    draw_char_pair(32u, '%', COL_RED, COL_MID_STL);
-    draw_u16_pair(38u, hud->frags, 3u, COL_GOLD, COL_MID_STL);
-    draw_doomguy_face_slice(0u, hud->face_state, hud->health);
-    draw_doomguy_face_slice(1u, hud->face_state, hud->health);
-    commit_row_both_fbs(26u, g_hud_rows[0]);
-    commit_row_both_fbs(27u, g_hud_rows[1]);
-
-    /* Rows 28..29: Weapon numbers 1..5 + labels + mid Doomguy face */
-    row_clear(g_hud_rows[0], COL_MID_STL);
-    row_clear(g_hud_rows[1], COL_MID_STL);
-    draw_pstr_pair(2u, PSTR("AMMO"), COL_HI_STL, COL_MID_STL);
-    draw_pstr_pair(9u, PSTR("HLTH"), COL_HI_STL, COL_MID_STL);
+    draw_u16_pair(8u, hud->health, 3u, (hud->health < 30u) ? COL_ORANGE : COL_RED, COL_MID_STL);
+    draw_char_pair(11u, '%', COL_RED, COL_MID_STL);
     for (uint8_t w = 0; w < 5u; w++) {
         uint8_t owned = (hud->weapon_mask & (1u << w)) ? 1u : 0u;
         uint8_t col = (w == hud->weapon) ? COL_CYAN : (owned ? COL_GOLD : COL_DARK_STL);
         draw_char_pair((uint8_t)(15u + w), (char)('1' + w), col, COL_MID_STL);
     }
-    draw_pstr_pair(29u, PSTR("ARMR"), COL_HI_STL, COL_MID_STL);
-    draw_pstr_pair(38u, PSTR("FRGS"), COL_HI_STL, COL_MID_STL);
-    draw_doomguy_face_slice(2u, hud->face_state, hud->health);
-    draw_doomguy_face_slice(3u, hud->face_state, hud->health);
-    commit_row_both_fbs(28u, g_hud_rows[0]);
-    commit_row_both_fbs(29u, g_hud_rows[1]);
+    draw_u16_pair(29u, hud->armor, 3u, COL_RED, COL_MID_STL);
+    draw_char_pair(32u, '%', COL_RED, COL_MID_STL);
+    draw_u16_pair(38u, hud->frags, 3u, COL_GOLD, COL_MID_STL);
+    draw_doomguy_face_slice(0u, 1u, hud->face_state, hud->health);
+    draw_doomguy_face_slice(1u, 2u, hud->face_state, hud->health);
+    commit_row_both_fbs(24u, g_hud_rows[0]);
+    commit_row_both_fbs(25u, g_hud_rows[1]);
 
-    /* Row 30: Bottom of Doomguy face + active weapon name */
+    /* Rows 26..27 (8 px): Compact labels + active weapon name + Doomguy cheeks/jaw */
     row_clear(g_hud_rows[0], COL_MID_STL);
     row_clear(g_hud_rows[1], COL_MID_STL);
+    draw_pstr_pair(2u, PSTR("AMMO"), COL_HI_STL, COL_MID_STL);
+    draw_pstr_pair(8u, PSTR("HLTH"), COL_HI_STL, COL_MID_STL);
     static const char W0[] PROGMEM = "PISTOL";
     static const char W1[] PROGMEM = "SHOTGUN";
-    static const char W2[] PROGMEM = "CHAINGUN";
-    static const char W3[] PROGMEM = "ROCKET LNCH";
-    static const char W4[] PROGMEM = "PLASMA GUN";
+    static const char W2[] PROGMEM = "CHAINGN";
+    static const char W3[] PROGMEM = "ROCKET";
+    static const char W4[] PROGMEM = "PLASMA";
     const char *wname = (hud->weapon == 0u) ? W0 : (hud->weapon == 1u) ? W1
                       : (hud->weapon == 2u) ? W2 : (hud->weapon == 3u) ? W3 : W4;
-    draw_pstr_pair(2u, wname, COL_GOLD, COL_MID_STL);
-    draw_pstr_pair(29u, PSTR("ESP8266 3D"), COL_CYAN, COL_MID_STL);
-    draw_doomguy_face_slice(4u, hud->face_state, hud->health);
-    commit_row_both_fbs(30u, g_hud_rows[0]);
-    commit_row_both_fbs(31u, g_hud_rows[1]);
-
-    /* Row 32: Bevel divider */
-    row_clear(g_hud_rows[0], COL_DARK_STL);
-    for (uint8_t bx = 0; bx < BLOCKS_X; bx++) {
-        row_set_block(g_hud_rows[0], bx, COL_HI_STL, COL_DARK_STL, 0xF0u, 0x00u);
-    }
-    commit_row_both_fbs(32u, g_hud_rows[0]);
-
-    /* Rows 33..34: Controls legend */
-    row_clear(g_hud_rows[0], COL_DARK_STL);
-    row_clear(g_hud_rows[1], COL_DARK_STL);
-    draw_pstr_pair(1u, PSTR("B:FIRE A:USE L/R:STRF Y:WEAP SEL:MODE"), COL_HI_STL, COL_DARK_STL);
-    commit_row_both_fbs(33u, g_hud_rows[0]);
-    commit_row_both_fbs(34u, g_hud_rows[1]);
-
-    /* Row 35: Bottom dark border */
-    row_clear(g_hud_rows[0], COL_BLACK);
-    commit_row_both_fbs(35u, g_hud_rows[0]);
+    draw_pstr_pair(14u, wname, COL_GOLD, COL_MID_STL);
+    draw_pstr_pair(29u, PSTR("ARMR"), COL_HI_STL, COL_MID_STL);
+    draw_pstr_pair(38u, PSTR("FRGS"), COL_HI_STL, COL_MID_STL);
+    draw_doomguy_face_slice(0u, 3u, hud->face_state, hud->health);
+    draw_doomguy_face_slice(1u, 4u, hud->face_state, hud->health);
+    commit_row_both_fbs(26u, g_hud_rows[0]);
+    commit_row_both_fbs(27u, g_hud_rows[1]);
 }
 
 void doom_hud_draw_title(uint8_t coproc_ok, uint8_t turbo, uint8_t has_portal,
                          uint32_t arena_cap, const char *status_line) {
-    /* Clear full 36-row screen to deep crimson/black */
+    /* Clear full 28-row screen to deep crimson/black */
     for (uint8_t r = 0; r < BLOCKS_Y; r++) {
-        uint8_t bg = (r < 10u) ? COL_DK_RED : COL_BLACK;
+        uint8_t bg = (r < 8u) ? COL_DK_RED : COL_BLACK;
         row_clear(g_hud_rows[0], bg);
         commit_row_both_fbs(r, g_hud_rows[0]);
     }
@@ -339,14 +309,14 @@ void doom_hud_draw_title(uint8_t coproc_ok, uint8_t turbo, uint8_t has_portal,
     row_clear(g_hud_rows[0], COL_DK_RED);
     row_clear(g_hud_rows[1], COL_DK_RED);
     draw_pstr_pair(14u, PSTR("=== U Z E D O O M ==="), COL_GOLD, COL_DK_RED);
-    commit_row_both_fbs(3u, g_hud_rows[0]);
-    commit_row_both_fbs(4u, g_hud_rows[1]);
+    commit_row_both_fbs(2u, g_hud_rows[0]);
+    commit_row_both_fbs(3u, g_hud_rows[1]);
 
     row_clear(g_hud_rows[0], COL_DK_RED);
     row_clear(g_hud_rows[1], COL_DK_RED);
     draw_pstr_pair(8u, PSTR("256-COLOR COPROCESSOR PORTAL 3D"), COL_WHITE, COL_DK_RED);
-    commit_row_both_fbs(6u, g_hud_rows[0]);
-    commit_row_both_fbs(7u, g_hud_rows[1]);
+    commit_row_both_fbs(5u, g_hud_rows[0]);
+    commit_row_both_fbs(6u, g_hud_rows[1]);
 
     /* Coprocessor status */
     row_clear(g_hud_rows[0], COL_BLACK);
@@ -360,29 +330,29 @@ void doom_hud_draw_title(uint8_t coproc_ok, uint8_t turbo, uint8_t has_portal,
                                  : PSTR("COPROC: 1.79M LINK   PORTAL3D OK"),
                        COL_GREEN, COL_BLACK);
     }
-    commit_row_both_fbs(12u, g_hud_rows[0]);
-    commit_row_both_fbs(13u, g_hud_rows[1]);
+    commit_row_both_fbs(10u, g_hud_rows[0]);
+    commit_row_both_fbs(11u, g_hud_rows[1]);
 
     row_clear(g_hud_rows[0], COL_BLACK);
     row_clear(g_hud_rows[1], COL_BLACK);
     draw_pstr_pair(7u, PSTR("ARENA:"), COL_HI_STL, COL_BLACK);
     draw_u16_pair(14u, (uint16_t)(arena_cap >> 10), 2u, COL_CYAN, COL_BLACK);
     draw_pstr_pair(17u, PSTR("KB   MAP: E1M1 HANGAR"), COL_CYAN, COL_BLACK);
-    commit_row_both_fbs(15u, g_hud_rows[0]);
-    commit_row_both_fbs(16u, g_hud_rows[1]);
+    commit_row_both_fbs(13u, g_hud_rows[0]);
+    commit_row_both_fbs(14u, g_hud_rows[1]);
 
     /* Features */
     row_clear(g_hud_rows[0], COL_BLACK);
     row_clear(g_hud_rows[1], COL_BLACK);
     draw_pstr_pair(5u, PSTR("TEXTURED WALLS, FLATS & PHOBOS SKY"), COL_ORANGE, COL_BLACK);
-    commit_row_both_fbs(19u, g_hud_rows[0]);
-    commit_row_both_fbs(20u, g_hud_rows[1]);
+    commit_row_both_fbs(17u, g_hud_rows[0]);
+    commit_row_both_fbs(18u, g_hud_rows[1]);
 
     row_clear(g_hud_rows[0], COL_BLACK);
     row_clear(g_hud_rows[1], COL_BLACK);
     draw_pstr_pair(4u, PSTR("SNES PAD + SNES MOUSE + PS/2 WASD"), COL_HI_STL, COL_BLACK);
-    commit_row_both_fbs(22u, g_hud_rows[0]);
-    commit_row_both_fbs(23u, g_hud_rows[1]);
+    commit_row_both_fbs(20u, g_hud_rows[0]);
+    commit_row_both_fbs(21u, g_hud_rows[1]);
 
     /* Status / Prompt */
     row_clear(g_hud_rows[0], COL_BLACK);
@@ -392,6 +362,6 @@ void doom_hud_draw_title(uint8_t coproc_ok, uint8_t turbo, uint8_t has_portal,
     } else {
         draw_pstr_pair(9u, PSTR("PRESS START / A / ENTER"), COL_GOLD, COL_BLACK);
     }
-    commit_row_both_fbs(28u, g_hud_rows[0]);
-    commit_row_both_fbs(29u, g_hud_rows[1]);
+    commit_row_both_fbs(24u, g_hud_rows[0]);
+    commit_row_both_fbs(25u, g_hud_rows[1]);
 }

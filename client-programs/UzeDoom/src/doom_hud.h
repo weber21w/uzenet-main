@@ -25,10 +25,13 @@ typedef struct {
 void doom_hud_draw_title(uint8_t coproc_ok, uint8_t turbo, uint8_t has_portal,
                          uint32_t arena_cap, const char *status_line);
 
-/* Draw top status/toast bar (rows 0..2) into both SPI RAM buffers */
+/* Draw compact 2-row top status/toast bar (rows 0..1) */
 void doom_hud_draw_top_bar(const DoomHudState *hud);
 
-/* Draw classic Doom steel status bar (rows 24..35) into both SPI RAM buffers */
+/* Draw compact half-height Doom steel status bar (rows 23..27) */
 void doom_hud_draw_status_bar(const DoomHudState *hud);
+
+/* When set, HUD updates only write FB0 (single-buffer CCC delta mode) */
+void doom_hud_set_single_fb(uint8_t single);
 
 #endif /* UZEDOOM_HUD_H */
