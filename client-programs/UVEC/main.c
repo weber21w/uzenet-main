@@ -46,7 +46,7 @@ extern volatile uint8_t sync_pulse;
 #define SLOT_VM_DATA         1u
 #define SLOT_VM_CODE         2u
 #define SLOT_CART            3u
-#define UVEC_CART_RAM_MAX    12288u
+#define UVEC_CART_RAM_MAX    8192u
 #define UVEC_CART_MAX        32768ul
 #define UVEC_FLASH_BIOS_BASE 0x00000ul
 #define UVEC_FLASH_CART_BASE 0x02000ul
@@ -652,7 +652,19 @@ static uint8_t cp_reset_uvec_cpu(void) {
         if (!cp_send_cmd(COPROC_CMD_CPU_CTL, &am, sizeof(am), COPROC_RSP_ACK)) return 0u;
     }
 
-    /* 5. Bind generic IO_HOOK_VM trapping 6522 VIA ($D000-$D00F) */
+    /* 5. Reset generic Motorola 6809 core BEFORE IO_HOOK INIT_TICK
+     *    (CPU_CONFIG RESET clears io_next_event; use SLOT_VM_DATA which is always allocated!) */
+    {
+        coproc_cmd_cpu_config_t cc;
+        cc.cpu_kind = COPROC_CPU_6809;
+        cc.mem_slot = SLOT_VM_DATA;
+        cc.init_pc  = 0xFFFFu;
+        cc.init_sp  = 0xCBEAu;
+        cc.flags    = COPROC_CPU_CFG_RESET;
+        if (!cp_send_cmd(COPROC_CMD_CPU_CONFIG, &cc, sizeof(cc), COPROC_RSP_ACK)) return 0u;
+    }
+
+    /* 6. Bind generic IO_HOOK_VM trapping 6522 VIA ($D000-$D00F) AFTER CPU_CONFIG RESET */
     {
         coproc_cmd_cpu_io_hook_t ih;
         memset(&ih, 0, sizeof(ih));
@@ -668,15 +680,6 @@ static uint8_t cp_reset_uvec_cpu(void) {
         ih.fuel_limit = 20000u;
         if (!cp_send_cmd(COPROC_CMD_CPU_IO_HOOK, &ih, sizeof(ih), COPROC_RSP_ACK)) return 0u;
     }
-
-    /* 6. Reset generic Motorola 6809 core (reads big-endian reset vector $FFFE!) */
-    coproc_cmd_cpu_config_t cc;
-    cc.cpu_kind = COPROC_CPU_6809;
-    cc.mem_slot = SLOT_BIOS;
-    cc.init_pc  = 0xFFFFu;
-    cc.init_sp  = 0xCBEAu;
-    cc.flags    = COPROC_CPU_CFG_RESET;
-    if (!cp_send_cmd(COPROC_CMD_CPU_CONFIG, &cc, sizeof(cc), COPROC_RSP_ACK)) return 0u;
 
     /* Clear coprocessor FB */
     coproc_fb_op_clear_t cl = { COPROC_FB_OP_CLEAR, 0u };
@@ -909,12 +912,9 @@ static uint8_t sd_find_matching_rom(uint32_t want_size, uint32_t want_crc, char 
  * SD File Scanner & 16-Color Cartridge Browser
  * ========================================================================= */
 static uint8_t is_a2600_cart_name(const char *name) {
-    if (strcmp_P(name, PSTR("BIOS.BIN")) == 0 || strcmp_P(name, PSTR("EXEC.BIN")) == 0) return 0u;
     const char *dot = strrchr(name, '.');
     if (!dot) return 0u;
-    return (strcmp_P(dot, PSTR(".VEC")) == 0 ||
-            strcmp_P(dot, PSTR(".BIN")) == 0 ||
-            strcmp_P(dot, PSTR(".ROM")) == 0) ? 1u : 0u;
+    return (strcmp_P(dot, PSTR(".VEC")) == 0) ? 1u : 0u;
 }
 
 static void sd_scan_roms(void) {

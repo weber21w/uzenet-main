@@ -1138,12 +1138,9 @@ static uint8_t sd_find_matching_rom(uint32_t want_size, uint32_t want_crc, char 
  * SD File Scanner
  * ========================================================================= */
 static uint8_t is_coco_cart_name(const char *name) {
-    if (strcmp_P(name, PSTR("BASIC.ROM")) == 0 || strcmp_P(name, PSTR("EXTBAS.ROM")) == 0) return 0u;
     const char *dot = strrchr(name, '.');
     if (!dot) return 0u;
-    return (strcmp_P(dot, PSTR(".CCC")) == 0 ||
-            strcmp_P(dot, PSTR(".ROM")) == 0 ||
-            strcmp_P(dot, PSTR(".BIN")) == 0) ? 1u : 0u;
+    return (strcmp_P(dot, PSTR(".CCC")) == 0) ? 1u : 0u;
 }
 
 static void sd_scan_roms(void) {

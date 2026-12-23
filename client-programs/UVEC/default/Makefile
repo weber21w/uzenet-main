@@ -70,8 +70,10 @@ $(TARGET): $(OBJECTS)
 $(GAME).hex: $(TARGET)
 	$(OBJCOPY) -O ihex -R .eeprom $< $@
 
+PACKROM ?= ../../../../uzebox-master/bin/packrom
+
 $(GAME).UZE: $(GAME).hex
-	../../../../uzebox-master/bin/packrom $(GAME).hex $@ ../gameinfo.properties
+	$(PACKROM) $(GAME).hex $@ ../gameinfo.properties
 
 size: $(TARGET)
 	$(SIZE) -C --mcu=$(MCU) $(TARGET)
