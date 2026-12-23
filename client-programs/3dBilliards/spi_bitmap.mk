@@ -25,18 +25,18 @@ else
 OPTS += -DPOOL_NO_AUDIO=1 -DENABLE_MIXER=0 -DSOUND_MIXER=2 -DSOUND_CHANNEL_5_ENABLE=0
 endif
 CFLAGS = $(COMMON) -Wall -Wextra -Os -mcall-prologues -fno-inline-small-functions -fno-inline-functions-called-once -std=gnu99 -DF_CPU=28636360UL -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -gdwarf-2 $(OPTS) -I.. -I$(KERNEL_DIR) -Idep -MMD -MP -MF dep/$(@F).d
-LDFLAGS = $(COMMON) -flto -Wl,--relax,--gc-sections,-Map=$(GAME).map -T$(KERNEL_DIR)/uzebox_linkscript.x
-KERNEL_OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngineCore.o uzeboxVideoEngine.o spiram.o
+LDFLAGS = $(COMMON) -Os -mcall-prologues -fno-inline-small-functions -fno-inline-functions-called-once -flto -Wl,--relax,--gc-sections,-Map=$(GAME).map -T$(KERNEL_DIR)/uzebox_linkscript.x
+KERNEL_OBJECTS = uzeboxVideoEngineCore.o spiram.o uzeboxVideoEngine.o uzeboxSoundEngineCore.o uzeboxCore.o
 ifeq ($(AUDIO),1)
 KERNEL_OBJECTS += uzeboxSoundEngine.o
 endif
 GAME_OBJECTS = billiards_game.o uze_billiards.o pool_table.o pool_math_tables.o pool_ball_frames.o pool_ball_palette.o spi_bitmap_renderer.o mode13_ball_assets.o mode13_palette.o pool_audio.o pool_net.o pool_net_avr.o bitmap_blit.o fixed_mul.o
 ifeq ($(UZENET),1)
-GAME_OBJECTS += un_minimal.o un_wire.o
+GAME_OBJECTS += un_minimal_avr.o
 endif
 # Keep non-LTO wire helpers adjacent to the end of the LTO game section.
 # AVR binutils relaxation otherwise overflows a short call at this ROM size.
-OBJECTS = $(filter un_minimal.o un_wire.o,$(GAME_OBJECTS)) $(KERNEL_OBJECTS) $(filter-out un_minimal.o un_wire.o,$(GAME_OBJECTS))
+OBJECTS = $(filter un_minimal_avr.o,$(GAME_OBJECTS)) $(KERNEL_OBJECTS) $(filter-out un_minimal_avr.o,$(GAME_OBJECTS))
 CONFIG_TEXT = SPI_BITMAP|$(OPTS)|$(CFLAGS)
 CONFIG_ID := $(shell printf '%s' '$(CONFIG_TEXT)' | cksum | awk '{print $$1}')
 CONFIG_STAMP = dep/build-config-$(CONFIG_ID)
@@ -51,7 +51,7 @@ $(CONFIG_STAMP):
 	@rm -f dep/build-config-*
 	@touch $@
 $(OBJECTS): $(CONFIG_STAMP) ../bitmap_config.h
-PACKAGE_SOURCES = $(wildcard ../*.c ../*.h ../*.inc ../*.S ../network/vendor/*.[ch]) ../spi_bitmap.mk
+PACKAGE_SOURCES = $(wildcard ../*.c ../*.h ../*.inc ../*.S ../network/vendor/*.[chS]) ../spi_bitmap.mk
 
 dep/package.stamp: $(PACKAGE_SOURCES) ../tools/package_uze.py ../shared-core.json ../gameinfo.properties $(CONFIG_STAMP)
 	python3 ../tools/package_uze.py --generate dep --profile '$(OPTS)'
@@ -62,15 +62,13 @@ dep/pool_net_compat.h dep/gameinfo.properties dep/uze8ball-data.bin: dep/package
 billiards_game.o: ../flat3d_view.h ../spi_bitmap.mk
 billiards_game.o: CFLAGS += -include ../flat3d_view.h
 pool_net.o: ../spi_bitmap.mk dep/pool_net_compat.h
-$(filter-out un_minimal.o un_wire.o bitmap_blit.o fixed_mul.o,$(GAME_OBJECTS)): %.o: ../%.c
-	$(CC) $(CFLAGS) $(if $(filter spi_bitmap_renderer.o,$@),-O2,) -flto -ftoplevel-reorder -c $< -o $@
+$(filter-out un_minimal_avr.o bitmap_blit.o fixed_mul.o,$(GAME_OBJECTS)): %.o: ../%.c
+	$(CC) $(CFLAGS) -flto -ftoplevel-reorder -c $< -o $@
 bitmap_blit.o fixed_mul.o: %.o: ../%.S
 	$(CC) $(CFLAGS) -x assembler-with-cpp -c $< -o $@
-un_minimal.o un_wire.o: ../spi_bitmap.mk
-un_minimal.o un_wire.o: %.o: ../network/vendor/%.c
-	# Non-LTO transport helpers must not short-jump across the whole game to
-	# libgcc's shared epilogue; emit their ordinary local prologues/epilogues.
-	$(CC) $(CFLAGS) -mno-call-prologues -c $< -o $@
+un_minimal_avr.o: ../spi_bitmap.mk
+un_minimal_avr.o: %.o: ../network/vendor/%.S
+	$(CC) $(CFLAGS) -x assembler-with-cpp -c $< -o $@
 uzeboxVideoEngineCore.o uzeboxSoundEngineCore.o spiram.o: %.o: $(KERNEL_DIR)/%.s
 	$(CC) $(CFLAGS) -x assembler-with-cpp -c $< -o $@
 uzeboxCore.o uzeboxVideoEngine.o uzeboxSoundEngine.o: %.o: $(KERNEL_DIR)/%.c

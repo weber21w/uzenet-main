@@ -1,5 +1,6 @@
 #include <uzebox.h>
 #include <avr/pgmspace.h>
+#include <string.h>
 #include "billiards_config.h"
 #include "uze_billiards.h"
 #include "pool_table.h"
@@ -188,6 +189,10 @@ static u8 gNetAheadState;
 static u8 gNetStartLatch;
 static u16 gNetAheadPads[2];
 static u16 gNetPrevJoy[2];
+static u8 gNetChatSlot, gChatEdit, gChatLen, gChatShowTicks, gChatSender, gChatLastClk;
+static u8 gKbdState;
+static u16 gKbdJoy;
+#define KBD_F_PROBED 8u
 #endif
 #if POOL_DRAW_CUE_STICK
 static u8 gShotAnimFrame;
@@ -354,50 +359,32 @@ static void EnterShotSetup(void){
  * bottom-right, bottom-middle, bottom-left.  This feels more natural than
  * exposing the internal pocket-physics index order.
  */
+static const char* NthPstr(const char* list, u8 idx){
+	while(idx--){while(pgm_read_byte(list++));}
+	return list;
+}
+
+static const u8 kNextPocket[6] PROGMEM = {2, 5, 1, 4, 0, 3};
+static const u8 kPrevPocket[6] PROGMEM = {4, 2, 0, 5, 3, 1};
+static const char kPocketLabels[] PROGMEM =
+	"TOP LEFT\0TOP RIGHT\0TOP MID\0BOT MID\0BOT LEFT\0BOT RIGHT\0NONE";
+static const char kPocketCodes[] PROGMEM =
+	"TL\0TR\0TM\0BM\0BL\0BR\0NO";
+
 static u8 NextCalledPocket(u8 pocket){
-	switch(pocket){
-	case 0: return 2;
-	case 2: return 1;
-	case 1: return 5;
-	case 5: return 3;
-	case 3: return 4;
-	default: return 0;
-	}
+	return pocket<6 ? pgm_read_byte(&kNextPocket[pocket]) : 0;
 }
 
 static u8 PrevCalledPocket(u8 pocket){
-	switch(pocket){
-	case 0: return 4;
-	case 4: return 3;
-	case 3: return 5;
-	case 5: return 1;
-	case 1: return 2;
-	default: return 0;
-	}
+	return pocket<6 ? pgm_read_byte(&kPrevPocket[pocket]) : 0;
 }
 
 static const char* CalledPocketLabel(u8 pocket){
-	switch(pocket){
-	case 0: return PSTR("TOP LEFT");
-	case 1: return PSTR("TOP RIGHT");
-	case 2: return PSTR("TOP MID");
-	case 3: return PSTR("BOT MID");
-	case 4: return PSTR("BOT LEFT");
-	case 5: return PSTR("BOT RIGHT");
-	default: return PSTR("NONE");
-	}
+	return NthPstr(kPocketLabels, pocket<6 ? pocket : 6);
 }
 
 static const char* CalledPocketCode(u8 pocket){
-	switch(pocket){
-	case 0: return PSTR("TL");
-	case 1: return PSTR("TR");
-	case 2: return PSTR("TM");
-	case 3: return PSTR("BM");
-	case 4: return PSTR("BL");
-	case 5: return PSTR("BR");
-	default: return PSTR("NO");
-	}
+	return NthPstr(kPocketCodes, pocket<6 ? pocket : 6);
 }
 
 static u8 PocketedEightPocket(void){
@@ -1758,21 +1745,12 @@ static const char* GroupLabel(Group g){
 	return PSTR("OPEN");
 }
 
+static const char kFoulLabels[] PROGMEM =
+	"\0FOUL SCRATCH\0FOUL NO HIT\0FOUL WRONG FIRST\0FOUL NO RAIL\0ILLEGAL BREAK\0"
+	"8 BALL EARLY\0WRONG 8 POCKET\0FOUL SCOOP\0FOUL PUSH\0BALL OFF TABLE\08 BALL OFF TABLE";
+
 static const char* FoulLabel(FoulReason f){
-	switch(f){
-	case FOUL_SCRATCH: return PSTR("FOUL SCRATCH");
-	case FOUL_NO_HIT: return PSTR("FOUL NO HIT");
-	case FOUL_WRONG_FIRST: return PSTR("FOUL WRONG FIRST");
-	case FOUL_NO_RAIL: return PSTR("FOUL NO RAIL");
-	case FOUL_ILLEGAL_BREAK: return PSTR("ILLEGAL BREAK");
-	case FOUL_EIGHT_EARLY: return PSTR("8 BALL EARLY");
-	case FOUL_EIGHT_WRONG_POCKET: return PSTR("WRONG 8 POCKET");
-	case FOUL_SCOOP: return PSTR("FOUL SCOOP");
-	case FOUL_PUSH: return PSTR("FOUL PUSH");
-	case FOUL_OFF_TABLE: return PSTR("BALL OFF TABLE");
-	case FOUL_EIGHT_OFF_TABLE: return PSTR("8 BALL OFF TABLE");
-	default: return PSTR("");
-	}
+	return NthPstr(kFoulLabels, (u8)f<=FOUL_EIGHT_OFF_TABLE ? (u8)f : 0);
 }
 
 static void U8ToThreeDigits(u8 value, char out[4]){
@@ -1868,6 +1846,133 @@ static void DrawRenderStats(void){
 }
 #endif
 
+#if POOL_UZENET
+/* Compact Uzebus PS/2 Set-2 keyboard reader on Port 2 for online chat. */
+#define KBD_F_BREAK  1u
+#define KBD_F_EXT    2u
+#define KBD_F_X_HELD 4u
+
+/* Set-2 make scancodes 0x15..0x5A mapped to uppercase HUD-safe ASCII. */
+static const u8 kKbdSet2[0x5B - 0x15] PROGMEM = {
+	'Q','1', 0,  0,  0, 'Z','S','A','W','2', 0,  0, 'C','X','D','E', /* 15..24 */
+	'4','3', 0,  0, ' ','V','F','T','R','5', 0,  0, 'N','B','H','G', /* 25..34 */
+	'Y','6', 0,  0,  0, 'M','J','U','7','8', 0,  0, ' ','K','I','O', /* 35..44 */
+	'0','9', 0,  0, '.',' ','L',' ','P','-', 0,  0,  0,  0,  0,  0,  /* 45..54 */
+	 0,  0,  0,  0,  0, '\r'                                          /* 55..5A */
+};
+/* Non-chat keyboard controls: {scancode|(ext?0x80:0)} parallel to button mask. */
+static const u8 kKbdCtrlSc[10] PROGMEM = {0xF5,0xF2,0xEB,0xF4,0x12,0x59,0x14,0x11,0x0D,0x76};
+static const u16 kKbdCtrlBtn[10] PROGMEM = {
+	BTN_UP,BTN_DOWN,BTN_LEFT,BTN_RIGHT,BTN_Y,BTN_Y,BTN_A,BTN_B,BTN_SELECT,BTN_START
+};
+
+#if defined(__AVR__) && POOL_SPI_BITMAP
+static u8 PoolKbd_ReadByte(void){
+	u8 data=0, cmd=0x01; /* KB_SEND_END */
+	JOYPAD_OUT_PORT&=(u8)~_BV(JOYPAD_CLOCK_PIN);
+	JOYPAD_OUT_PORT|=_BV(JOYPAD_LATCH_PIN);
+	for(u8 d=0;d<5;d++) asm volatile("lpm\n\tlpm\n\t");
+	JOYPAD_OUT_PORT&=(u8)~_BV(JOYPAD_LATCH_PIN);
+	JOYPAD_OUT_PORT|=_BV(JOYPAD_CLOCK_PIN);
+	for(u8 d=0;d<5;d++) asm volatile("lpm\n\tlpm\n\t");
+	for(u8 i=0;i<8;i++){
+		data<<=1;
+		if(cmd&0x80) JOYPAD_OUT_PORT|=_BV(JOYPAD_LATCH_PIN);
+		else JOYPAD_OUT_PORT&=(u8)~_BV(JOYPAD_LATCH_PIN);
+		JOYPAD_OUT_PORT&=(u8)~_BV(JOYPAD_CLOCK_PIN);
+		cmd<<=1;
+		asm volatile("lpm\n\t");
+		if(JOYPAD_IN_PORT&_BV(JOYPAD_DATA2_PIN)) data|=1;
+		JOYPAD_OUT_PORT|=_BV(JOYPAD_CLOCK_PIN);
+	}
+	JOYPAD_OUT_PORT&=(u8)~_BV(JOYPAD_LATCH_PIN);
+	return data;
+}
+#elif defined(POOL_HOST_PREVIEW)
+extern u8 PoolKbd_HostRead(void) __attribute__((weak));
+static u8 PoolKbd_ReadByte(void){return PoolKbd_HostRead ? PoolKbd_HostRead() : 0;}
+#else
+static u8 PoolKbd_ReadByte(void){return 0;}
+#endif
+
+static void PoolChat_Reset(void){
+	gChatEdit=gChatLen=gChatShowTicks=gChatSender=gNetChatSlot=0;
+	gKbdState&=KBD_F_PROBED;gKbdJoy=0;gChatTx[0]=gChatRx[0]=0;
+}
+
+static void PoolChat_HandleKey(u8 sc, u8 ext, u8 up){
+	if(!gChatEdit){
+		u8 key=(u8)(sc|(ext?0x80:0));
+		for(u8 i=0;i<10;i++){
+			if(pgm_read_byte(&kKbdCtrlSc[i])==key){
+				u16 btn=pgm_read_word(&kKbdCtrlBtn[i]);
+				if(up)gKbdJoy&=(u16)~btn;else gKbdJoy|=btn;
+				return;
+			}
+		}
+		if(up)return;
+		if(sc==0x5A){
+			if(!PoolNet_ChatBusy()){gChatEdit=1;gChatLen=0;gChatTx[0]=0;gKbdJoy=0;}
+			return;
+		}
+	}else{
+		if(up)return;
+		if(sc==0x76){gChatEdit=gChatLen=0;return;}
+		if(sc==0x5A){
+			while(gChatLen && gChatTx[gChatLen-1]==' ')gChatLen--;
+			gChatTx[gChatLen]=0;
+			if(gChatLen && PoolNet_ChatSend(gChatLen)){
+				memcpy(gChatRx,gChatTx,gChatLen+1);
+				gChatSender=2;gChatShowTicks=90;PoolAudio_QueueMenu();
+			}
+			gChatEdit=gChatLen=0;return;
+		}
+		if(!ext && sc==0x66){
+			if(gChatLen)gChatTx[--gChatLen]=0;else gChatEdit=0;
+			return;
+		}
+	}
+	if(!ext && sc>=0x15 && sc<0x5A && gChatLen<POOL_CHAT_MAX){
+		u8 ch=pgm_read_byte(&kKbdSet2[sc-0x15]);
+		if(ch && ch!='\r' && (ch!=' ' || gChatLen)){
+			if(!gChatEdit){if(PoolNet_ChatBusy())return;gChatEdit=1;gChatLen=0;gKbdJoy=0;}
+			gChatTx[gChatLen++]=(char)ch;gChatTx[gChatLen]=0;
+		}
+	}
+}
+
+static void PoolChat_PollKeyboard(void){
+	u8 clk=Pool_VideoClock();
+	if((u8)(clk-gChatLastClk)>=4){gChatLastClk=clk;if(gChatShowTicks)gChatShowTicks--;}
+	u8 sender=0;
+	if(PoolNet_ChatTake(&sender)){gChatSender=sender;gChatShowTicks=150;PoolAudio_QueueMenu();}
+	gKbdState|=KBD_F_PROBED;
+	for(u8 n=0;n<4;n++){
+		u8 sc=PoolKbd_ReadByte();
+		if(!sc || sc==0xFF)break;
+		if(sc==0xE0){gKbdState|=KBD_F_EXT;continue;}
+		if(sc==0xF0){gKbdState|=KBD_F_BREAK;continue;}
+		u8 st=gKbdState;gKbdState&=(u8)~(KBD_F_EXT|KBD_F_BREAK);
+		PoolChat_HandleKey(sc,(st&KBD_F_EXT)!=0,(st&KBD_F_BREAK)!=0);
+	}
+}
+
+static void PoolChat_DrawBar(void){
+#if POOL_SPI_BITMAP
+	if(!gChatEdit && !gChatShowTicks)return;
+	for(u8 x=3;x<24;x++)vram[PoolVramIndex(x,16)]=POOL_TILE_BASE+POOL_TILE_HUD;
+	if(gChatEdit){
+		Pool_DrawHudText_P(0,16,PSTR("CHAT-"));
+		if(gChatLen)Pool_DrawHudText(5,16,gChatTx);
+		if((Pool_VideoClock()&16)==0)Pool_DrawHudText_P((u8)(5+gChatLen),16,PSTR("-"));
+	}else{
+		Pool_DrawHudText_P(0,16,gChatSender==2?PSTR("ME-"):(gChatSender?PSTR("P2-"):PSTR("P1-")));
+		Pool_DrawHudText(4,16,gChatRx);
+	}
+#endif
+}
+#endif
+
 #if POOL_SPI_BITMAP
 static u8 TitleMode(void){
 #if POOL_UZENET
@@ -1883,7 +1988,7 @@ static u8 TitleMode(void){
 }
 
 static void ClearMenuPanel(void){
- for(u8 y=5;y<15;y++)for(u8 x=1;x<23;x++)vram[PoolVramIndex(x,y)]=POOL_TILE_BASE+POOL_TILE_HUD;
+ for(u8 y=4;y<16;y++)for(u8 x=0;x<24;x++)vram[PoolVramIndex(x,y)]=POOL_TILE_BASE+POOL_TILE_HUD;
 }
 static void EnterInstructions(void){gState=GS_HELP;gPlaceX=gPlaceY=0;}
 static const char Instructions[] PROGMEM=
@@ -1902,6 +2007,14 @@ static void DrawInstructions(void){
  Pool_DrawHudText_P(0,16,PSTR("LR CLICK NEXT B BACK"));
  char page[2]={'1'+gPlaceX,0};Pool_DrawHudText(20,16,page);
 }
+
+#if POOL_UZENET
+static const char kNetMsgs[] PROGMEM =
+	"LINKING MODULE\0CONNECTING\0WAITING FOR OPPONENT\0"
+	"CHECKING STATUS\0LOADING PLAYERS\0NETWORK NOT READY\0"
+	"UART LINK ERROR\0NO MODULE REPLY\0TIMED OUT\0"
+	"CONNECTION FAILED";
+#endif
 
 static void DrawHudStatus(void){
 	if(gState==GS_MENU){
@@ -1935,26 +2048,48 @@ static void DrawHudStatus(void){
 
 #if POOL_UZENET
 	if(gState==GS_NET_WAIT){
-  Pool_DrawHudText_P(3,0,PSTR("UZENET 8 BALL"));
-  if(PoolNet_Phase()==PN_FAILED){
-   char code[4];U8ToThreeDigits(PoolNet_Error(),code);
-   Pool_DrawHudText_P(0,1,PSTR("CONNECTION FAILED"));Pool_DrawHudText(0,2,code);
-  }else if(gNetFrames<2)Pool_DrawHudText_P(0,1,PSTR("WAITING FOR PLAYER"));
-  else{
-   ClearMenuPanel();Pool_DrawHudText_P(6,2,PSTR("MATCH FOUND"));
+  u8 p=PoolNet_Phase();
+  char *st=(char*)gBall+42;
+  ClearMenuPanel();
+  Pool_DrawHudText_P(4,0,PSTR("UZENET 8 BALL"));
+  DrawRaceLabel(6,1);
+  if(p==PN_FAILED){
+   Pool_DrawHudText_P(4,5,PSTR("DISCONNECTED"));
+   if(st[0])Pool_DrawHudText(2,7,st);
+   else{
+    u8 err=PoolNet_Error();
+    u8 idx=err==3?5:(err==9?6:(err==10?7:(err==11?8:9)));
+    Pool_DrawHudText_P(2,7,NthPstr(kNetMsgs,idx));
+   }
+   Pool_DrawHudText_P(1,16,PSTR("Y RETRY    B TITLE"));
+  }else if(gNetFrames<2){
+   if(st[0])Pool_DrawHudText(2,6,st);
+   else{
+    u8 idx=(p<=PN_BAUD_WAIT)?0:(p==PN_START?1:(p==PN_MATCH?2:(p==PN_FAIL_STATUS?3:4)));
+    Pool_DrawHudText_P(1,6,NthPstr(kNetMsgs,idx));
+   }
+   u8 dots=(u8)((Pool_VideoClock()>>4)&3);
+   if(dots)Pool_DrawHudText_P(9,8,PSTR("...")+(3-dots));
+   Pool_DrawHudText_P(6,16,PSTR("B CANCEL"));
+  }else{
+   Pool_DrawHudText_P(5,2,PSTR("MATCH FOUND"));
    Pool_DrawHudText_P(2,5,PoolNet_Seat()==0?PSTR("P1 YOU"):PSTR("P1"));
-   if(*(char*)gBall)Pool_DrawHudText(2,7,(char*)gBall);
-   else Pool_DrawHudText_P(2,7,PSTR("PLAYER 1"));
-   Pool_DrawHudText_P(10,9,PSTR("VS"));
-   Pool_DrawHudText_P(2,11,PoolNet_Seat()==1?PSTR("P2 YOU"):PSTR("P2"));
-   if(*((char*)gBall+21))Pool_DrawHudText(2,13,(char*)gBall+21);
-   else Pool_DrawHudText_P(2,13,PSTR("PLAYER 2"));
+   if(*(char*)gBall)Pool_DrawHudText(2,6,(char*)gBall);
+   else Pool_DrawHudText_P(2,6,PSTR("PLAYER 1"));
+   Pool_DrawHudText_P(10,8,PSTR("VS"));
+   Pool_DrawHudText_P(2,10,PoolNet_Seat()==1?PSTR("P2 YOU"):PSTR("P2"));
+   if(*((char*)gBall+21))Pool_DrawHudText(2,11,(char*)gBall+21);
+   else Pool_DrawHudText_P(2,11,PSTR("PLAYER 2"));
+   Pool_DrawHudText_P(5,13,PSTR("STARTING..."));
+   Pool_DrawHudText_P(6,16,PSTR("B CANCEL"));
   }
   return;
  }
 #endif
 	if(gState==GS_PAUSED){
 		Pool_DrawHudText_P(6,0,PSTR("PAUSED"));
+		Pool_DrawHudText_P(3,1,PSTR("START RESUME"));
+		Pool_DrawHudText_P(3,2,PSTR("SELECT TITLE"));
 		return;
 	}
  if(gState==GS_PRACTICE_OPTIONS){
@@ -2404,6 +2539,7 @@ static void EnterTitleMenu(void){
 #endif
 #if POOL_UZENET
 	PoolNet_Close(PoolNet_Now());
+	PoolChat_Reset();
 	gNetPlaying=0;gNetFrames=0;
 #endif
 	RackStandard();
@@ -2614,6 +2750,10 @@ void GameInit(void){
 	Pool_DrawTable();
 	Pool_InputInit();
 	PoolNet_Init();
+#if POOL_UZENET
+	PoolNet_SetStatusBuf((char*)gBall+42);
+	PoolChat_Reset();
+#endif
 	EnterTitleMenu();
 }
 
@@ -2706,9 +2846,11 @@ void GameTick(void){
  single|=gVsCpu;
 #endif
 #if POOL_UZENET
- single|=gNetPlaying;
-#endif
+ /* Once Port 2 is probed for keyboard chat, never merge Port 2 into menus or online pads. */
+ u32 input=(gNetPlaying || ((gKbdState&KBD_F_PROBED) && single)) ? Pool_InputRead(0,0) : Pool_InputRead(single,gM.player);
+#else
  u32 input=Pool_InputRead(single,gM.player);
+#endif
  u16 j=input;
  PoolAudio_BeginFrame();
 #if POOL_UZENET
@@ -2724,7 +2866,12 @@ void GameTick(void){
 	if(gState==GS_NET_WAIT){
 		advance=0;
 		if(joy_press(j,BTN_B))EnterTitleMenu();
-		else if(PoolNet_Phase()==PN_OFF)PoolNet_Start(now,gRaceIndex);
+		else if(PoolNet_Phase()==PN_FAILED){
+			if(joy_press(j,BTN_Y) || joy_press(j,BTN_START)){
+				PoolAudio_QueueMenu();gNetFrames=0;
+				PoolNet_Start(now,gRaceIndex);
+			}
+		}else if(PoolNet_Phase()==PN_OFF)PoolNet_Start(now,gRaceIndex);
   /* Rack records are hidden scratch until both names are displayed. */
   else if(gNetFrames<2){
    if(PoolNet_Name(now,gNetFrames,(char*)gBall+gNetFrames*21)){
@@ -2733,10 +2880,22 @@ void GameTick(void){
   }else if((u16)(Pool_VideoClock()-gPhysicsFirstVideo)>=180 && PoolNet_Begin(now)){
    gNetPlaying=1;gNetFrames=gNetLastCheck=0;gNetRunLeft=0;gNetAheadState=0;gNetStartLatch=0;
    gNetStartHeld=1;gNetPrevJoy[0]=gNetPrevJoy[1]=0;
+   PoolChat_Reset();
    gResumeState=GS_AIM;gPlaceX=gPlaceY=0;StartNewMatch();
   }
 	}else if(gNetPlaying){
 		u32 pads[2];
+		PoolChat_PollKeyboard();
+		if(!gChatEdit){
+			input|=gKbdJoy;
+			j=(u16)input;
+		}
+		u8 x_down=(j&BTN_X)!=0;
+		if(x_down && !(gKbdState&KBD_F_X_HELD)){
+			if(gChatEdit){gChatEdit=gChatLen=0;}
+			else if(!PoolNet_ChatBusy()){gChatEdit=1;gChatLen=0;gChatTx[0]=0;gKbdJoy=0;}
+		}
+		if(x_down)gKbdState|=KBD_F_X_HELD;else gKbdState&=(u8)~KBD_F_X_HELD;
 		/* Starting matchmaking must not immediately place/shoot/pause when
 		 * a quick match is found while the menu confirmation is still held. */
 		if(gNetStartHeld){
@@ -2754,14 +2913,17 @@ void GameTick(void){
 		advance=0;
 		if((j&(BTN_B|BTN_SELECT))==(BTN_B|BTN_SELECT)){
 			EnterTitleMenu();
-		}else if(PoolNet_Phase()==PN_FAILED){
-			gNetPlaying=0;gState=GS_NET_WAIT;
+		}else if(PoolNet_Phase()==PN_FAILED || PoolNet_Phase()==PN_FAIL_STATUS){
+			PoolChat_Reset();
+			gNetPlaying=0;gNetFrames=0;gState=GS_NET_WAIT;
 		}else{
 			/* Request the NEXT confirmed block while the current block runs.
 			 * Never use its input before the current block is exhausted. */
 			if(gNetAheadState==3 && PoolNet_Phase()==PN_READY){
-				PoolNet_Input(now,requested,pads);
-				if(PoolNet_Phase()==PN_WAIT){gNetAheadState=1;gNetStartLatch&=1;Pool_InputConsume();}
+				if(!PoolNet_ChatPump(now)){
+					PoolNet_Input(now,requested,pads);
+					if(PoolNet_Phase()==PN_WAIT){gNetAheadState=1;gNetStartLatch&=1;Pool_InputConsume();}
+				}
 			}
 			if(gNetAheadState==1 && PoolNet_Phase()==PN_RUN &&
 			   PoolNet_Input(now,input,pads)){
@@ -2778,11 +2940,16 @@ void GameTick(void){
 					pads[0]=gNetAheadPads[0];pads[1]=gNetAheadPads[1];
 					gNetAheadState=0;granted=1;
 				}else if(!gNetAheadState){
-					u8 requesting=PoolNet_Phase()==PN_READY;
-					granted=PoolNet_Input(now,requested,pads);
-					if(requesting && PoolNet_Phase()==PN_WAIT){gNetStartLatch&=1;Pool_InputConsume();}
+					if(gNetChatSlot && PoolNet_Phase()==PN_READY && PoolNet_ChatPump(now)){
+						gNetChatSlot=0;
+					}else{
+						u8 requesting=PoolNet_Phase()==PN_READY;
+						granted=PoolNet_Input(now,requested,pads);
+						if(requesting && PoolNet_Phase()==PN_WAIT){gNetStartLatch&=1;Pool_InputConsume();}
+					}
 				}
 				if(granted){
+					gNetChatSlot=1;
 					gPrevJoy=gNetPrevJoy[gM.player];input=pads[gM.player];j=ApplyMouse(input);
 					gNetPrevJoy[0]=pads[0];gNetPrevJoy[1]=pads[1];
 					if(gState==GS_PHYSICS){
@@ -2794,8 +2961,8 @@ void GameTick(void){
 		}
 	}
 	/* Retain the complete last presentation, including cue and aim overlays,
-	 * while transport waits. Clearing/staging it again would make guides blink. */
-	if(gNetPlaying && !advance){PoolAudio_Flush();return;}
+	 * while transport waits. Still refresh the chat bar for instant typing. */
+	if(gNetPlaying && !advance){PoolChat_DrawBar();PoolAudio_Flush();return;}
 #endif
 	u8 shell_consumed=advance?HandleShellInput(j):1;
 	u8 static_rack;
@@ -2805,6 +2972,7 @@ void GameTick(void){
 #if POOL_UZENET
 	if(gNetPlaying){
 		Pool_DrawHudText_P(0,SCREEN_TILES_V-1,PoolNet_Seat()?PSTR("YOU P2"):PSTR("YOU P1"));
+		if(gState!=GS_AIM)Pool_DrawHudText_P(9,SCREEN_TILES_V-1,PSTR("ENTER CHAT"));
 	}
 #endif
 #if POOL_ROM_ONLY_BALL_RENDERER && POOL_SHOW_RENDER_STATS
@@ -3076,8 +3244,17 @@ void GameTick(void){
 
 	if(gState!=GS_AIM || shell_consumed)gAimRepeat=0;
 	static_rack=UseStaticRackVisual();
+#if POOL_UZENET
+	if(gState==GS_NET_WAIT){
+		for(u8 i=0;i<MAX_BALLS;i++)Pool_HideBall(i);
+	}else{
+		if(static_rack) Pool_DrawStaticRack();
+		RenderBalls(static_rack);
+	}
+#else
 	if(static_rack) Pool_DrawStaticRack();
 	RenderBalls(static_rack);
+#endif
 #if POOL_SPI_BITMAP
 	Pool_BitmapPhysicsBackground(gState==GS_PHYSICS
 #if defined(POOL_FLAT3D_DEMO)
@@ -3085,8 +3262,14 @@ void GameTick(void){
 #endif
  );
 #endif
+#if POOL_UZENET
+	if(gNetPlaying)PoolChat_DrawBar();
+#endif
 	Pool_RenderEnd();
 	Pool_RenderProcess();
+#if POOL_UZENET
+	if(gState==GS_NET_WAIT)PoolNet_Pump(PoolNet_Now());
+#endif
 	PoolAudio_Flush();
 #if POOL_UZENET
 	if(gState!=GS_PHYSICS){

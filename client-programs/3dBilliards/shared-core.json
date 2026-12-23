@@ -5,7 +5,7 @@
   "profile": "-DVIDEO_MODE=748 -DINTRO_LOGO=0 -DSCROLLING=0 -DVRAM_TILES_H=24 -DSCREEN_TILES_V=17 -DFRAME_LINES=136 -DFIRST_RENDER_LINE=60 -DCONTROLLERS_VSYNC_READ=0 -DSNES_MOUSE=0 -DPOOL_SPI_BITMAP=1 -DPOOL_UZENET=1 -DPOOL_CPU_PLAYER=0 -DPOOL_CPU_BANK_SHOTS=1 -DPOOL_CPU_COMBO_SHOTS=0 -DPOOL_COMPACT_MODE13=1 -DPOOL_ROM_ONLY_BALL_RENDERER=1 -DPOOL_USE_INTERNAL_STRIPE_ATLAS=0 -DPOOL_BALL_AZ_FRAMES=8 -DPOOL_BALL_TILT_FRAMES=4 -DPOOL_MODE13_NATIVE_PACKING=0 -DPOOL_TILE_BASE=128 -DPOOL_LOW_FLICKER_BALLS=1 -DPOOL_SMALL_BALL_ASSETS=1 -DPOOL_FAST_VISUALS=1 -DPOOL_DRAW_CUE_STICK=1 -DPHYSICS_MAX_SUBSTEPS=8 -DNO_EEPROM_FORMAT=1 -include ../bitmap_config.h -DUART=3 -DUART_RX_BUFFER_SIZE=64 -DUART_TX_BUFFER_SIZE=16 -DPOOL_NO_AUDIO=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DMIXER_WAVES=\\\"pool_waves.inc\\\" -DNO_PC_TREMOLO=1 -DNO_PC_SLIDE=1 -DNO_PC_LOOP=1 -DNO_CHAN_EXPRESSION=1",
   "sources": {
     "billiards_config.h": "f5fa50b7d846520d63c7633f62f138ecb36824d036da097e723c5e50335f075f",
-    "billiards_game.c": "1999d38a3d732f663a62437027e0116e444e2a31ec29541bdb96907ced4babcd",
+    "billiards_game.c": "0b6911ab21b8b3a8bb68faa953b9a5041a99d6e269f39e8c10050ddd3f633079",
     "bitmap_config.h": "8dd2ec792fe6063c1f98f9111c0e041a5b2d534998688008bddc50748210d90e",
     "cos360_q15.inc": "31187306c5936dae656aa7a9d7bd47a6420933cfc6b6b71f8d8130862971e27b",
     "cue_stick_tiles.inc": "9098afff64dd8050c2ef246d9218ed5120f2843ba483092feaf17a17a066cd08",
@@ -18,24 +18,24 @@
     "mode13_palette.h": "e3ca67e660adf84738ad31dc188ba7dbb68264e8eb91970fe7339875a2f6966e",
     "mode13_renderer.c": "ceb0fbbe597b5aefc5e38d64a593000fa835828ba646a8ea5957b7a1307b9169",
     "network/vendor/un_diagnostics.h": "60beb502ba12b2dbc5c628d91b1ebe6bfe3eccbd1f41ca8460986ee04b93c259",
-    "network/vendor/un_minimal.c": "61794f6d0ce9537b44e62c175a0688a151f346813a1d0a4a84bbba780f86eb5b",
-    "network/vendor/un_minimal.h": "cd17aeb8c9dd42a456531bac0850d4a672584f57ec14e5c59fd6cc11779f5a95",
-    "network/vendor/un_wire.c": "cac634149f5c21102245c8b79e0085ce4acca14e7591a99aff675092437f0201",
-    "network/vendor/un_wire.h": "ea4181d26a67804e3873e5890b95015528fc0c36b717db597d3b2a7efec0b6c8",
+    "network/vendor/un_minimal.c": "4eb5e7bdc6ffd5e43b3bd041f9975b8127186ea893bc716b8fcf615330f5c27d",
+    "network/vendor/un_minimal.h": "ea3b6b04e822861ce107e85dcd1a5a7d09fe25f78db10f5dfc1a48061c3a9002",
+    "network/vendor/un_wire.c": "f0d49c00e9167a00d17d3644b6505d5f0faaff23f9e1b724379446051ba47840",
+    "network/vendor/un_wire.h": "8d2f13ebe86b75c601e66936bf613e8f9939c3180036e84176888f3c141a4bea",
     "pool_audio.c": "ef3ed390f254f1f7f17819030a651566544b9ab4a0e7dd13d98ea993bdbaf472",
     "pool_audio.h": "6f94ef9c7cadc2881000b1a9321af2ad0ce4f089fb1b6b370f0bd05f27e0f575",
     "pool_ball_atlas.h": "b94f01733317349b094b40f07945bf53b50d2b66f9d393de71949e9d9c036c5f",
     "pool_ball_frames.c": "08225532d4c79cb8a89303278a90ce9e42c654befc292bea79c07adb44086d35",
     "pool_ball_frames.h": "ce39fea922298ca2c632cb71c5abf5bafba9f4c9953912c47785d4a5bbc15072",
-    "pool_ball_palette.c": "87f8e735e0d5ea4c2871aefda1b7d0d773b21ec94e04a181a3d1a1fd31c6b150",
+    "pool_ball_palette.c": "1456eba961eda7d8eac7f4b03062cd296da0f919f3bc6e2a3e8acff1f349c8b0",
     "pool_ball_palette.h": "1c1c7f12177d159d8beb88a536b2a3a6c23047ba811c10659709a4e3285773aa",
     "pool_clock.h": "46eace9063bd95d936feb588c9a607dd6f84d03a1446a3a18d9404235640d170",
     "pool_input.h": "3af01c83440c6ae0988558ff6f1584be04c0a7a4a5b2af26f83a73afd818a665",
     "pool_math_tables.c": "a0531675a0b7c62b621545d556e9e5bfbefd794d963943c644dd16acd83ff56e",
     "pool_math_tables.h": "8cd1b51be073cfc62a6b16ce58a9abca67650a5533c3e4b8dddcba7bfd1890d3",
-    "pool_net.c": "cefefa827f85d3fb8df8ebe078008ef7f42807bd0246bac3a9d9485fa47346ba",
-    "pool_net.h": "a4e488ea0aa5b9689f9af11b205a3b92b7af7452d8a17274b67e4ef16d59a5cc",
-    "pool_net_avr.c": "d04f00e3b87ba4fd98ef4815c7a97e7c05f10f22b84e6de1b6637eb07cce9b8b",
+    "pool_net.c": "70f06a136cfb02fce7810609588d2f823b272b5ecb436df1d4b168fbc5cfe321",
+    "pool_net.h": "403e00079e5bfb7a0b68504c34955209b3fcf76d0c28202613865198b46e738a",
+    "pool_net_avr.c": "d96f310f6203adc1764b5b72c591b7e6bf631045aee8ffd61593b18bc9a1fdea",
     "pool_render_hooks.h": "2eb9bbb875516261d20b0bd85b0852a2cb1d928a076d189bf4f33da02e474a86",
     "pool_table.c": "f74e5e192c04e3cd7511fee72bc387a33b8187f9c23697e62dfe6557e533f6ed",
     "pool_table.h": "bd187c0b32fbf5b21f56ea88945e7bebb5780516fec66fd18c9204ec089ed501",
@@ -76,6 +76,9 @@
     },
     "fixed_mul.S": {
       "scope": "Exact AVR signed-32 by unsigned-16 product with full 48-bit sign handling before Q16 truncation; verified against independent int64_t reference and the dynamic FX_MUL wrapper. Also includes exact signed16 Q13 products for orientation, checked against a full signed32 reference."
+    },
+    "uzenet_v4_and_chat": {
+      "scope": "Binary PA7 9600->149148 bps (with 115200 fallback), warm UM_CANCEL reuse, UM_STATUS_TEXT v2, PROGMEM switch tables, and OOB UM_CHAT_* keyboard chat; lockstep physics, input grant format, room UZE8BALL and compat 0x9f9e1acd preserved."
     }
   }
 }

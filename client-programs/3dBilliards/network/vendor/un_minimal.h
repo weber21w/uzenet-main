@@ -14,7 +14,21 @@ enum { UM_START=1,UM_POLL,UM_EXCHANGE,UM_CHAT_BEGIN,UM_CHAT_WRITE,
        UM_BARRIER,UM_END,UM_LOBBY,UM_SNAPSHOT,UM_JOIN,UM_SETTLE,
        UM_NAME_FORMAT,UM_NAME_MAP,UM_DISPLAY_NAME,UM_COMPACT_STATUS,
        UM_INPUT_SEND,UM_INPUT_READ,UM_LIVE,UM_LAST_FAILURE,UM_BURST,UM_BURST_ACK,
-       UM_SNAPSHOT_STREAM,UM_PERFORMANCE,UM_INPUT_STREAM,UM_CAPTURE_TIME, UM_SCORES };
+       UM_SNAPSHOT_STREAM,UM_PERFORMANCE,UM_INPUT_STREAM,UM_CAPTURE_TIME,UM_SCORES,
+       UM_STATUS_TEXT,UM_STATUS_ICON };
+enum { UM_ICON_NONE=0,UM_ICON_WAIT,UM_ICON_CONNECT,UM_ICON_ONLINE,
+       UM_ICON_SYNC,UM_ICON_LAG,UM_ICON_LEFT,UM_ICON_ERROR };
+enum { UM_ICON_1BPP=0,UM_ICON_2BPP=1,UM_ICON_4BPP=2 };
+#define UM_TXT_WAIT_MASK     0x03u
+#define UM_TXT_WAIT_PLAYER   0x00u
+#define UM_TXT_WAIT_OPPONENT 0x01u
+#define UM_TXT_WAIT_TEAMMATE 0x02u
+#define UM_TXT_SHOW_CODE     0x04u
+#define UM_TXT_PREFER_NAME   0x08u
+enum { UM_SEV_IDLE=0,UM_SEV_WAIT,UM_SEV_INFO,UM_SEV_RECOVERING,
+       UM_SEV_PEER_LEFT,UM_SEV_FATAL };
+enum { UM_ACT_NONE=0,UM_ACT_WAIT,UM_ACT_RETRY,UM_ACT_FIND_MATCH,
+       UM_ACT_OPEN_UNTOOL,UM_ACT_CHECK_ROM,UM_ACT_UPDATE_FW };
 enum { UM_BURST_REPLAY=1,UM_BURST_INPUT,UM_BURST_LIVE,UM_BURST_SNAPSHOT };
 #define UM_NAME_ASCII 0
 #define UM_NAME_UPPERCASE 1
@@ -75,6 +89,12 @@ uint8_t um_snapshot(UnMinimal *s,uint8_t *body,uint8_t n,uint16_t epoch);
 uint8_t um_datagram(UnMinimal *s,uint8_t *body,uint8_t n);
 uint8_t um_retry(UnMinimal *s);
 uint8_t um_cancel(UnMinimal *s,uint8_t body[2]);
+/* Switch in-session UART baud (0 restores entry baud). Borrow body[6] until
+ * reply (UN_SET_BAUD_REPLY, n==6, or UN_ERROR, n==3) AND TX complete. */
+uint8_t um_set_baud(UnMinimal *s,uint8_t body[6],uint32_t baud);
+/* Same as um_set_baud with optional PA7 TX burst cap (1..UN_ENCODED_MAX, 0=default).
+ * Borrow body[7] until reply AND TX complete. */
+uint8_t um_set_baud_cap(UnMinimal *s,uint8_t *body,uint32_t baud,uint8_t max_batch);
 /* Positive = validated response length; payload status is rx.data[2].
  * A new request is refused until an in-flight retry finishes encoding. */
 uint8_t um_byte(UnMinimal *s,uint8_t byte);

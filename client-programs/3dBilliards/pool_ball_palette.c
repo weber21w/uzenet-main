@@ -1,4 +1,16 @@
+#include <avr/pgmspace.h>
 #include "pool_ball_palette.h"
+
+static const u8 kBallBaseColors[8] PROGMEM = {
+	POOL_COL_BALL_BLACK,
+	POOL_COL_BALL_YELLOW,
+	POOL_COL_BALL_BLUE,
+	POOL_COL_BALL_RED,
+	POOL_COL_BALL_PURPLE,
+	POOL_COL_BALL_ORANGE,
+	POOL_COL_BALL_GREEN,
+	POOL_COL_BALL_DARK_RED
+};
 
 u8 Pool_BallBaseColor(u8 ball_number, BallKind kind){
 	if(kind==BALL_CUE) return POOL_COL_BALL_WHITE;
@@ -8,16 +20,7 @@ u8 Pool_BallBaseColor(u8 ball_number, BallKind kind){
 	 * 4/12 purple, 5/13 orange, 6/14 green, 7/15 maroon/red.
 	 * The default 16-color scaffold reuses red for maroon to preserve white.
 	 */
-	switch(ball_number % 8){
-	case 1: return POOL_COL_BALL_YELLOW;
-	case 2: return POOL_COL_BALL_BLUE;
-	case 3: return POOL_COL_BALL_RED;
-	case 4: return POOL_COL_BALL_PURPLE;
-	case 5: return POOL_COL_BALL_ORANGE;
-	case 6: return POOL_COL_BALL_GREEN;
-	case 7: return POOL_COL_BALL_DARK_RED;
-	default: return POOL_COL_BALL_BLACK;
-	}
+	return pgm_read_byte(&kBallBaseColors[ball_number & 7]);
 }
 
 u8 Pool_BallShadeColor(u8 ball_number, BallKind kind){

@@ -594,7 +594,6 @@ void ProcessMusic(void){
 	u8 c1,c2,trackVol;
 	s16 vol;
 	u16 uVol;
-	u8 channel;
 	Track* track;
 
 
@@ -633,7 +632,8 @@ void ProcessMusic(void){
 
 
 
-	//Process song MIDI notes
+	//Process song MIDI notes (unused in 3dBilliards: SFX patches only)
+#if 0
 	if(playSong){
 
 		#if MUSIC_ENGINE == MIDI
@@ -957,6 +957,7 @@ void ProcessMusic(void){
 		#endif
 
 	}//end if(playSong)
+#endif
 
 
 
