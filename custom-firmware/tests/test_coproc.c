@@ -3036,7 +3036,186 @@ int main(void) {
         assert(tall_below == 0);
     }
 
+    /* Suite 39: Native Atari 2600 (6507 + TIA + RIOT 6532 + F8/F6 + TIA Audio) */
+    {
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 151, 0, NULL, 0);
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* Configure 160x192 packed 4bpp FB */
+        coproc_cmd_fb_config_t fcfg; memset(&fcfg, 0, sizeof(fcfg));
+        fcfg.width = 160; fcfg.height = 192; fcfg.out_fmt = COPROC_FMT_4BPP;
+        fcfg.flags = COPROC_FB_FLAG_PACKED_4BPP;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 143, 0, &fcfg, sizeof(fcfg));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* Configure APU with pin ring enabled (TIA audio sink) */
+        coproc_cmd_apu_config_t acfg; memset(&acfg, 0, sizeof(acfg));
+        acfg.num_voices = 1;
+        acfg.out_fmt = COPROC_APU_OUT_MONO_U8;
+        acfg.out_rate = 15734;
+        acfg.master_vol = 255;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_CONFIG, 144, 0, &acfg, sizeof(acfg));
+        assert(env.last_op == COPROC_RSP_ACK);
+        coproc_apu_op_pin_cfg_t pcfg; memset(&pcfg, 0, sizeof(pcfg));
+        pcfg.op = COPROC_APU_W_PIN_CFG;
+        pcfg.flags = COPROC_APU_PIN_ENABLE;
+        pcfg.vol = 255;
+        pcfg.cpu_hz = 1193182u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 145, 0, &pcfg, sizeof(pcfg));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* Build an 8 KiB F8 Atari 2600 test ROM:
+         * Bank 0 ($F000): switches to Bank 1 via LDA $1FF9 -> jumps to $F010 in Bank 1.
+         * Bank 1 ($F010):
+         *   - Tests RIOT RAM ($80 = $5A), RIOT TIM64T ($296 = #10)
+         *   - Tests SWCHA/INPT4 input read into $81/$82
+         *   - Sets TIA audio: AUDC0=4 (pure tone), AUDF0=10, AUDV0=12
+         *   - Positions P0 and P1 overlapping at X=3 (during HBlank RESP0/RESP1),
+         *     sets COLUBK=$80 (Dark Blue=10), COLUPF=$C8 (Bright Green=14),
+         *     COLUP0=$1E (Yellow=5), COLUP1=$44 (Red=7), PF0=$F0, GRP0=$FF, GRP1=$FF
+         *   - Draws 1 NTSC frame (3 VSYNC + 37 VBLANK + 192 visible + 30 overscan)
+         *   - Latches CXPPMM ($07) into RIOT RAM $83 and repeats! */
+        uint8_t rom8k[8192];
+        memset(rom8k, 0xEA, sizeof(rom8k));
+        /* Bank 0 @ $F000 */
+        int pc = 0;
+        rom8k[pc++] = 0xAD; rom8k[pc++] = 0xF9; rom8k[pc++] = 0x1F; /* LDA $1FF9 (switch to bank 1) */
+        rom8k[pc++] = 0x4C; rom8k[pc++] = 0x10; rom8k[pc++] = 0xF0; /* JMP $F010 */
+        rom8k[0x0FFC] = 0x00; rom8k[0x0FFD] = 0xF0; /* Reset vector -> $F000 */
+
+        /* Bank 1 @ $1010 (offset 4096 + 0x10) */
+        int b1 = 4096 + 0x10;
+        uint8_t prog[] = {
+            0x78, 0xD8,                   /* SEI; CLD */
+            0xA2, 0xFF, 0x9A,             /* LDX #$FF; TXS */
+            0xA9, 0x5A, 0x85, 0x80,       /* LDA #$5A; STA $80 (RIOT RAM test) */
+            0xA9, 0x04, 0x85, 0x15,       /* LDA #4; STA AUDC0 */
+            0xA9, 0x0A, 0x85, 0x17,       /* LDA #10; STA AUDF0 */
+            0xA9, 0x0C, 0x85, 0x19,       /* LDA #12; STA AUDV0 */
+            /* Frame loop @ $F025 */
+            0xA9, 0x02, 0x85, 0x01,       /* LDA #2; STA VBLANK (on) */
+            0x85, 0x00,                   /* STA VSYNC (on) */
+            0x85, 0x02, 0x85, 0x02, 0x85, 0x02, /* 3x STA WSYNC */
+            0xA9, 0x00, 0x85, 0x00,       /* LDA #0; STA VSYNC (off) */
+            /* 37 VBLANK lines via RIOT TIM64T */
+            0xA9, 0x2B, 0x8D, 0x96, 0x02, /* LDA #43; STA TIM64T ($296) */
+            /* Read inputs into $81/$82 */
+            0xAD, 0x80, 0x02, 0x85, 0x81, /* LDA SWCHA; STA $81 */
+            0xA5, 0x0C, 0x85, 0x82,       /* LDA INPT4; STA $82 */
+            /* Position P0 & P1 during HBlank -> both at X=3 (overlap!) */
+            0x85, 0x02,                   /* STA WSYNC */
+            0x85, 0x10, 0x85, 0x11,       /* STA RESP0; STA RESP1 */
+            0x85, 0x2C,                   /* STA CXCLR */
+            /* Wait for RIOT timer (INTIM == 0) */
+            0xAD, 0x84, 0x02, 0xD0, 0xFB, /* WaitVB: LDA INTIM; BNE WaitVB */
+            0x85, 0x02,                   /* STA WSYNC */
+            /* Setup colors & graphics and turn off VBLANK */
+            0xA9, 0x80, 0x85, 0x09,       /* COLUBK = $80 (Dark Blue -> 10) */
+            0xA9, 0xC8, 0x85, 0x08,       /* COLUPF = $C8 (Bright Green -> 14) */
+            0xA9, 0x1E, 0x85, 0x06,       /* COLUP0 = $1E (Yellow -> 5) */
+            0xA9, 0x44, 0x85, 0x07,       /* COLUP1 = $44 (Red -> 7) */
+            0xA9, 0xF0, 0x85, 0x0D,       /* PF0 = $F0 (leftmost 16 px) */
+            0xA9, 0xFF, 0x85, 0x1B,       /* GRP0 = $FF */
+            0xA9, 0xFF, 0x85, 0x1C,       /* GRP1 = $FF */
+            0xA9, 0x00, 0x85, 0x01,       /* VBLANK = 0 (beam active) */
+            /* 192 visible lines */
+            0xA2, 0xC0,                   /* LDX #192 */
+            0x85, 0x02, 0xCA, 0xD0, 0xFB, /* VisLoop: STA WSYNC; DEX; BNE VisLoop */
+            /* Latch collision CXPPMM ($07) into $83 */
+            0xA5, 0x07, 0x85, 0x83,       /* LDA CXPPMM; STA $83 */
+            0xA9, 0x02, 0x85, 0x01,       /* VBLANK = 2 */
+            0xA2, 0x1E,                   /* LDX #30 overscan */
+            0x85, 0x02, 0xCA, 0xD0, 0xFB, /* OvLoop: STA WSYNC; DEX; BNE OvLoop */
+            0x4C, 0x25, 0xF0              /* JMP $F025 */
+        };
+        memcpy(&rom8k[b1], prog, sizeof(prog));
+        /* Also mirror jump at Bank 1 $F000 just in case */
+        rom8k[4096 + 0x00] = 0x4C; rom8k[4096 + 0x01] = 0x10; rom8k[4096 + 0x02] = 0xF0;
+        rom8k[4096 + 0x0FFC] = 0x00; rom8k[4096 + 0x0FFD] = 0xF0;
+
+        /* Upload 8 KiB ROM into Arena Slot 0 in 256-byte chunks */
+        for (uint16_t off = 0; off < 8192; off += 256) {
+            uint8_t pkt[sizeof(coproc_cmd_arena_load_t) + 256];
+            coproc_cmd_arena_load_t al = { 0, COPROC_BUF_CPU_MEM, off, 8192 };
+            memcpy(pkt, &al, sizeof(al));
+            memcpy(pkt + sizeof(al), rom8k + off, 256);
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, (uint8_t)(146 + (off >> 8)), 0, pkt, sizeof(pkt));
+            assert(env.last_op == COPROC_RSP_ACK);
+        }
+
+        /* Configure COPROC_CPU_A2600 (RAM slot 0, reset vector) */
+        coproc_cmd_cpu_config_t acpu = { COPROC_CPU_A2600, 0, 0xFFFFu, 0, COPROC_CPU_CFG_RESET };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_CONFIG, 180, 0, &acpu, sizeof(acpu));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* Set P0 Up + Fire via CPU_MMIO */
+        coproc_cmd_cpu_mmio_t mm = { 0, 0, 0x0011u, 0, 0, 1 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_MMIO, 181, 0, &mm, sizeof(mm));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* Step 2 full NTSC frames (2 * 19912 cycles) */
+        coproc_cmd_cpu_step_t ast = { 19912u, 0, 0 };
+        for (int fr = 0; fr < 2; fr++) {
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_STEP, (uint8_t)(182 + fr), 0, &ast, sizeof(ast));
+            assert(env.last_op == COPROC_RSP_CPU_RESULT);
+            coproc_rsp_cpu_result_t ar; memcpy(&ar, env.last_data, sizeof(ar));
+            assert(ar.cpu_kind == COPROC_CPU_A2600 && ar.status == COPROC_CPU_STATUS_OK);
+        }
+
+        /* Verify dirty-row telemetry via CPU_MMIO clear_sfx=1 */
+        mm.clear_sfx = 1;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_MMIO, 184, 0, &mm, sizeof(mm));
+        assert(env.last_op == COPROC_RSP_DATA_BLOB && env.last_len == 4u);
+        assert(env.last_data[2] > 100u); /* dirty row count > 100 visible lines */
+
+        /* Verify RIOT RAM ($80=$5A), SWCHA ($81 bit4=0 for Up), INPT4 ($82 bit7=0 for Fire),
+         * and hardware P0-P1 collision latch CXPPMM ($83 bit7=1)! */
+        assert(coproc_a2600_bus_rd(ctx.a2600, 0x0080u) == 0x5Au);
+        assert((coproc_a2600_bus_rd(ctx.a2600, 0x0081u) & 0x10u) == 0x00u);
+        assert((coproc_a2600_bus_rd(ctx.a2600, 0x0082u) & 0x80u) == 0x00u);
+        assert((coproc_a2600_bus_rd(ctx.a2600, 0x0083u) & 0x80u) == 0x80u);
+
+        /* Verify 4bpp FB pixels on mid-screen scanline y=96:
+         * x=0..2: PF0 (Bright Green = 14)
+         * x=3..10: P0 over P1/PF0 (Yellow = 5)
+         * x=40: BK (Dark Blue = 10) */
+        const uint8_t *row96 = ctx.fb_pixels + 96u * 80u;
+        assert((row96[0] >> 4) == 14u);  /* x=0: PF0 */
+        assert((row96[2] >> 4) == 5u);   /* x=4: P0 */
+        assert((row96[20] >> 4) == 10u); /* x=40: BK */
+
+        /* Verify TIA audio produced non-silent waveform via APU_RENDER */
+        coproc_cmd_apu_render_t arend = { 262u, COPROC_APU_OUT_MONO_U8, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 185, 0, &arend, sizeof(arend));
+        assert(env.last_op == COPROC_RSP_APU_PCM);
+        uint8_t amin = 255, amax = 0;
+        for (uint16_t i = sizeof(coproc_rsp_apu_pcm_t); i < env.last_len; i++) {
+            if (env.last_data[i] < amin) amin = env.last_data[i];
+            if (env.last_data[i] > amax) amax = env.last_data[i];
+        }
+        assert((int)(amax - amin) > 40);
+
+        /* Also test SPI Flash-backed 16 KiB F6 cartridge mode (COPROC_CPU_CFG_FLASH) */
+        memset(env.flash, 0xEA, sizeof(env.flash));
+        /* Bank 0 @ $F000: LDA $1FF9 (select bank 3), JMP $F010 */
+        env.flash[0] = 0xAD; env.flash[1] = 0xF9; env.flash[2] = 0x1F;
+        env.flash[3] = 0x4C; env.flash[4] = 0x10; env.flash[5] = 0xF0;
+        env.flash[0x0FFC] = 0x00; env.flash[0x0FFD] = 0xF0;
+        /* Bank 3 @ 3*4096 + $10: LDA #$77; STA $80; JMP $F014 */
+        env.flash[3 * 4096 + 0x10] = 0xA9; env.flash[3 * 4096 + 0x11] = 0x77;
+        env.flash[3 * 4096 + 0x12] = 0x85; env.flash[3 * 4096 + 0x13] = 0x80;
+        env.flash[3 * 4096 + 0x14] = 0x4C; env.flash[3 * 4096 + 0x15] = 0x14; env.flash[3 * 4096 + 0x16] = 0xF0;
+        coproc_cmd_cpu_config_t fcpu = { COPROC_CPU_A2600, 0xFFu, 0xFFFFu, 16u,
+                                         COPROC_CPU_CFG_RESET | COPROC_CPU_CFG_FLASH };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_CONFIG, 186, 0, &fcpu, sizeof(fcpu));
+        assert(env.last_op == COPROC_RSP_ACK);
+        coproc_cmd_cpu_step_t fst = { 200u, 0, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_STEP, 187, 0, &fst, sizeof(fst));
+        assert(env.last_op == COPROC_RSP_CPU_RESULT);
+        assert(coproc_a2600_bus_rd(ctx.a2600, 0x0080u) == 0x77u);
+    }
+
     coproc_ctx_free(&ctx);
-    printf("test_coproc: all 38 suites passed\n");
+    printf("test_coproc: all 39 suites passed\n");
     return 0;
 }
