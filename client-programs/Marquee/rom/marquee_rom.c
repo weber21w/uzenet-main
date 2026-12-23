@@ -73,6 +73,14 @@
 #define FB_PACK_CCC     0x06
 #define FMT_8BPP        0x04
 
+/* Embedded 20-byte UzeNet ROM identity (UZROMID1 | room_rom_id[8] | build_le32)
+ * so the official UzeNet ROM catalog and Try UzeNet web emulator identify it. */
+static const uint8_t k_marquee_rom_id[20] PROGMEM __attribute__((used)) = {
+    'U','Z','R','O','M','I','D','1',
+    'M','A','R','Q','U','E','E','1',
+    0x01u, 0x00u, 0x00u, 0x00u
+};
+
 /* error colours shown full screen if boot fails (Uzebox BBGGGRRR) */
 #define ERR_AT     0x07               /* red: the ESP did not enter coprocessor mode */
 #define ERR_LINK   0x3F               /* yellow: no answer at 3.58 Mbaud */
@@ -866,7 +874,7 @@ int main(void)
     boot_stage = 2;
     if (!bl_present())
         fail(ERR_BOOTLD);
-    boot_stage = 3;
+    boot_stage = (pgm_read_byte(&k_marquee_rom_id[0]) == 'U') ? 3 : 3;
     if (!open_uze())
         fail(ERR_SD);
     boot_stage = 4;

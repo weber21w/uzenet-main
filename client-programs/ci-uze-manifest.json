@@ -361,6 +361,15 @@
       "output": "build/MarbleMadness.uze"
     },
     {
+      "name": "Marquee",
+      "title": "Marquee",
+      "tag": "marquee-latest",
+      "asset": "MARQUEE.UZE",
+      "cwd": "rom",
+      "cmd": "make PACKROM=\"$CI_PACKROM\"",
+      "output": "rom/build/MARQUEE.UZE"
+    },
+    {
       "name": "Megatris",
       "title": "Megatris UzeNet",
       "tag": "megatris-latest",
