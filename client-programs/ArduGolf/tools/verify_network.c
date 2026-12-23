@@ -3,30 +3,182 @@
 #define AG_NET_HOST_TEST
 #include "../network/ArduGolfNet.c"
 #include "../data/ArduGolfMatch.h"
-uint8_t PORTA,DDRA,PINA,PORTD,DDRD,SREG,UCSR0A,UCSR0B,UCSR0C,UBRR0H,UBRR0L;
+uint8_t PORTA,DDRA,PINA,PORTD,DDRD,SREG,UCSR0A,UCSR0B,UCSR0C,UBRR0H,UBRR0L,UDR0;
 volatile uint8_t uart_rx_faults;
 static uint16_t clock_frame;
-uint16_t GetVsyncCounter(void){return clock_frame;}
-void WaitVsync(uint8_t n){clock_frame+=n;}
-int8_t UartSendChar(uint8_t b){(void)b;return 0;}
-int16_t UartReadChar(void){return -1;}
-uint8_t UartUnreadCount(void){return 0;}
-bool IsUartRxBufferEmpty(void){return true;}
-void InitUartRxBuffer(void){uart_rx_faults=0;}
-void InitUartTxBuffer(void){}
+static uint8_t rx_q[128], rx_h, rx_t, auto_cancel_reply;
+static void rx_reset(void){ rx_h=rx_t=0; }
+static void rx_push(uint8_t b){ rx_q[rx_h++ & 127u]=b; }
 static UnMinimal *wire_target;
 static uint8_t wire_result;
-void un_put(uint8_t b){ if(wire_target) { uint8_t n=um_byte(wire_target,b); if(n)wire_result=n; } }
+static uint8_t wire_to_rx;
+uint16_t GetVsyncCounter(void){return clock_frame;}
+void WaitVsync(uint8_t n){
+    clock_frame+=n;
+    if(auto_cancel_reply && net.serial.pending==2 && !net.serial.length){
+        auto_cancel_reply=0;
+        wire_to_rx=1;
+        uint8_t cancel_ok[1]={1};
+        un_send(UN_CANCEL_REPLY,cancel_ok,1);
+        wire_to_rx=0;
+    }
+}
+int8_t UartSendChar(uint8_t b){(void)b;return 0;}
+int16_t UartReadChar(void){
+    if(rx_h==rx_t) return -1;
+    return rx_q[rx_t++ & 127u];
+}
+uint8_t UartUnreadCount(void){return (uint8_t)(rx_h-rx_t);}
+bool IsUartRxBufferEmpty(void){return rx_h==rx_t;}
+void InitUartRxBuffer(void){uart_rx_faults=0;rx_reset();}
+void InitUartTxBuffer(void){}
+void un_put(uint8_t b){
+    if(wire_to_rx){ rx_push(b); return; }
+    if(wire_target) { uint8_t n=um_byte(wire_target,b); if(n)wire_result=n; }
+}
 static void response(uint8_t op,const uint8_t *p,uint8_t n){
     net.op=op;memcpy(net.serial.rx.data,p,n);accept(n);
 }
 static void playable(uint8_t seat){
-    ag_net_begin(0x12345678);net.serial.phase=UM_READY;net.phase=AG_NET_PLAY;net.seat=seat;
+    um_session_reusable=0; net_saved_ubrr=0;
+    ag_net_begin(0x12345678);
+    net.serial.phase=UM_READY; net.phase=AG_NET_PLAY; net.seat=seat;
+    net.ubrr=AG_UBRR_149148; net.flags=AG_F_BAUD_DONE|AG_F_UART_ON;
 }
 static void deliver(ag_match *from,ag_match *to,uint8_t kind,uint8_t seat){
     uint8_t p[AG_MATCH_SIZE];ag_match_message(from,p,kind,seat);assert(ag_match_accept(to,p,seat^1u));
 }
+static void test_v4_baud_status_and_reuse(void){
+    /* 1. Cold entry starts at 9600 bps with PD1 held idle-high and RX/TX off. */
+    um_session_reusable=0; net_saved_ubrr=0; rx_reset();
+    ag_net_begin(0xabcdef01);
+    assert(UBRR0H==1 && UBRR0L==116 && UCSR0B==0);
+    assert((PORTD&_BV(PD1)) && (DDRD&_BV(PD1)));
+    assert(ag_net_phase()==AG_NET_ENTER && !(net.flags&AG_F_BAUD_DONE));
+
+    /* 2. Once UM_READY, client requests UN_SET_BAUD(149148, max_batch=12). */
+    net.serial.phase=UM_READY;
+    ag_net_poll();
+    assert(net.sub==AG_SUB_BAUD_FAST && net.serial.pending==3);
+    assert(net.request[0]==UN_SET_BAUD && net.request[5]==12);
+    uint32_t req_baud=(uint32_t)net.request[1]|((uint32_t)net.request[2]<<8)|
+                      ((uint32_t)net.request[3]<<16)|((uint32_t)net.request[4]<<24);
+    assert(req_baud==149148UL);
+    /* Complete TX and receive UN_SET_BAUD_REPLY -> settle -> UBRR=23. */
+    um_poll(&net.serial,now(),64);
+    assert(!net.serial.length && net.serial.pending==3);
+    wire_to_rx=1;
+    uint8_t baud_ok[5]={(uint8_t)149148UL,(uint8_t)(149148UL>>8),(uint8_t)(149148UL>>16),0,12};
+    un_send(UN_SET_BAUD_REPLY,baud_ok,5);
+    wire_to_rx=0;
+    ag_net_poll();
+    assert(net.sub==AG_SUB_BAUD_SETTLE && net.ubrr==AG_UBRR_149148);
+    assert(uart_rx_pause_level==0 && !(DDRA&_BV(PA7)));
+    clock_frame+=2; ag_net_poll();
+    assert(net.sub==AG_SUB_NONE && (net.flags&AG_F_BAUD_DONE));
+    assert(UBRR0H==0 && UBRR0L==AG_UBRR_149148 && UCSR0B==(_BV(RXEN0)|_BV(TXEN0)));
+
+    /* 3. UM_START sent -> UE_NOT_READY (code 3) retries + UM_STATUS_TEXT v2. */
+    ag_net_poll();
+    assert(ag_net_phase()==AG_NET_MATCH && net.op==UM_START && net.serial.pending==1);
+    um_poll(&net.serial,now(),64);
+    uint8_t not_ready[4]={UM_REPLY,net.serial.tag,UM_ERROR,3};
+    net.serial.pending=0; response(UM_START,not_ready,4);
+    assert(ag_net_phase()==AG_NET_MATCH && net.sub==AG_SUB_START_RETRY);
+    assert(net.flags & AG_F_WANT_STATUS);
+    ag_net_poll();
+    assert(net.op==UM_STATUS_TEXT);
+    /* Verify UM_STATUS_TEXT v2 argument order: [cols, rows, flags, offset]. */
+    assert(net.request[3]==AG_STATUS_COLS && net.request[4]==AG_STATUS_ROWS);
+    assert(net.request[5]==(UM_TXT_WAIT_OPPONENT|UM_TXT_PREFER_NAME|UM_TXT_SHOW_CODE));
+    assert(net.request[6]==0);
+    /* Multi-chunk status response with lowercase -> uppercase normalization. */
+    const char *part1="Waiting for\n";
+    const char *part2="opponent";
+    uint8_t st1[7+12]={UM_REPLY,net.serial.tag,UM_OK,1,1,20,0};
+    memcpy(st1+7,part1,12);
+    net.serial.pending=net.serial.length=0;
+    response(UM_STATUS_TEXT,st1,sizeof st1);
+    assert(net.st_off==12 && (net.flags&AG_F_WANT_STATUS));
+    ag_net_poll();
+    assert(net.op==UM_STATUS_TEXT && net.request[6]==12);
+    uint8_t st2[7+8]={UM_REPLY,net.serial.tag,UM_OK,1,1,20,12};
+    memcpy(st2+7,part2,8);
+    net.serial.pending=net.serial.length=0;
+    response(UM_STATUS_TEXT,st2,sizeof st2);
+    assert(!(net.flags&AG_F_WANT_STATUS) && ag_net_status_text()!=0);
+    assert(strcmp(ag_net_status_text(),"WAITING FOR\nOPPONENT")==0);
+
+    /* 4. After 350ms backoff, UM_START is retried automatically. */
+    clock_frame+=25; ag_net_poll();
+    assert(net.sub==AG_SUB_NONE && net.op==UM_START);
+
+    /* 5. Warm session reuse via UM_CANCEL preserves negotiated UBRR=23. */
+    net.serial.pending=net.serial.length=0;
+    auto_cancel_reply=1;
+    ag_net_close();
+    assert(!auto_cancel_reply);
+    assert(ag_net_phase()==AG_NET_OFF && um_session_reusable==1 && net_saved_ubrr==AG_UBRR_149148);
+    ag_net_begin(0xabcdef01);
+    assert(UBRR0H==0 && UBRR0L==AG_UBRR_149148 && (net.flags&AG_F_BAUD_DONE));
+    assert(net.serial.phase==UM_READY);
+    ag_net_poll();
+    assert(ag_net_phase()==AG_NET_MATCH && net.op==UM_START);
+
+    /* 6. UN_SET_BAUD(149148, 12) UN_ERROR falls back to 5-byte 115200 bps. */
+    um_session_reusable=0; net_saved_ubrr=0; rx_reset();
+    ag_net_begin(0xabcdef01);
+    net.serial.phase=UM_READY;
+    ag_net_poll();
+    assert(net.sub==AG_SUB_BAUD_FAST);
+    um_poll(&net.serial,now(),64);
+    wire_to_rx=1;
+    uint8_t baud_err[2]={UN_SET_BAUD,1};
+    un_send(UN_ERROR,baud_err,2);
+    wire_to_rx=0;
+    ag_net_poll();
+    assert(net.sub==AG_SUB_BAUD_FALL && net.serial.pending==3);
+    uint32_t fb_baud=(uint32_t)net.request[1]|((uint32_t)net.request[2]<<8)|
+                     ((uint32_t)net.request[3]<<16)|((uint32_t)net.request[4]<<24);
+    assert(fb_baud==115200UL && net.serial.length==6);
+    um_poll(&net.serial,now(),64);
+    wire_to_rx=1;
+    uint8_t baud115[5]={(uint8_t)115200UL,(uint8_t)(115200UL>>8),(uint8_t)(115200UL>>16),0,12};
+    un_send(UN_SET_BAUD_REPLY,baud115,5);
+    wire_to_rx=0;
+    ag_net_poll();
+    assert(net.sub==AG_SUB_BAUD_SETTLE && net.ubrr==AG_UBRR_115200);
+    clock_frame+=2; ag_net_poll();
+    assert(UBRR0H==0 && UBRR0L==AG_UBRR_115200 && (net.flags&AG_F_BAUD_DONE));
+
+    /* 7. UN_SET_BAUD(149148) timeout (>=750ms) also falls back to 115200 bps. */
+    um_session_reusable=0; net_saved_ubrr=0; rx_reset();
+    ag_net_begin(0xabcdef01);
+    net.serial.phase=UM_READY;
+    ag_net_poll();
+    assert(net.sub==AG_SUB_BAUD_FAST);
+    um_poll(&net.serial,now(),64);
+    clock_frame+=46; ag_net_poll();
+    assert(net.sub==AG_SUB_BAUD_FALL);
+
+    /* 8. Gameplay UM_ERROR fetches UM_STATUS_TEXT ("PEER LEFT") before AG_NET_ERROR. */
+    playable(0);
+    uint8_t ended[4]={UM_REPLY,1,UM_ERROR,9};
+    response(UM_CHAT_STATUS,ended,4);
+    assert(net.sub==AG_SUB_FAIL_STATUS && ag_net_error()==9);
+    ag_net_poll();
+    assert(net.op==UM_STATUS_TEXT);
+    const char *left="PEER LEFT";
+    uint8_t st_left[7+9]={UM_REPLY,net.serial.tag,UM_OK,6,4,9,0};
+    memcpy(st_left+7,left,9);
+    net.serial.pending=net.serial.length=0;
+    response(UM_STATUS_TEXT,st_left,sizeof st_left);
+    assert(ag_net_phase()==AG_NET_ERROR && ag_net_error()==9);
+    assert(ag_net_status_text()!=0 && strcmp(ag_net_status_text(),"PEER LEFT")==0);
+    um_session_reusable=0; net_saved_ubrr=0; rx_reset();
+}
 int main(void){
+    test_v4_baud_status_and_reuse();
     uint8_t packet[17]={1,2,2,0,4};
     const uint8_t ok[]={UM_REPLY,1,UM_OK};
     for(uint8_t seat=0;seat<2;++seat){
@@ -101,6 +253,7 @@ int main(void){
             for(uint8_t i=0;i<2;++i)ag_match_next(&players[i]);
         }
     }
+    puts("PASS Uzenet v4: 9600->149148 baud, 115200 fallback, PD1 guard, UM_STATUS_TEXT v2, UE_NOT_READY retry, warm UM_CANCEL reuse");
     puts("PASS Uzenet transport: both seats, delivery ACK, chunk bounds, wrong tags, retry ownership, timeout and UART faults");
     puts("PASS alternating shots on 18/2/18 holes, canonical settlement, ACK turn handoff, rotated starters and result fences");
 }

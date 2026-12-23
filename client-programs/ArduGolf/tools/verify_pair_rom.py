@@ -16,10 +16,11 @@ p.add_argument('--course',type=int,choices=[0,1],default=1)
 p.add_argument('--cancel-check',action='store_true')
 p.add_argument('--guard-bytes',type=int,choices=[32,64],default=64)
 p.add_argument('--cadence-updates',type=int,choices=[0,128,256,512],default=0)
+p.add_argument('--baud',type=int,choices=[9600,115200],default=9600)
 a=p.parse_args();sys.path.insert(0,str(a.emulator_root/'tools'))
 from uzenet_local import LocalNetwork,port
 from cuzebox_api import CUzeBoxApi
-network=LocalNetwork(a.server_root,a.work);apis=[];trace=[];cadence=[]
+network=LocalNetwork(a.server_root,a.work,baud=a.baud);apis=[];trace=[];cadence=[]
 def cmd(i,text):
     r=apis[i].command(text);assert r.get('ok'),(i,text,r);return r
 def memory(i,addr,n):return cmd(i,f'READ_MEM SRAM {addr} {n}')['values']
@@ -111,7 +112,9 @@ try:
         online(0);button(0,1);wait(lambda:val(0,'state')==0,'cancel waiting')
     online(0);online(1);ready_pair()
     seats={read(i,'net',net_offset+2)[net_offset+1]:i for i in range(2)};assert len(seats)==2
-    print('PASS course selection, TLS matchmaking, assigned seats and explicit ready fence',seats,flush=True)
+    ubrrs=[read(i,'net',net_offset+10)[net_offset+9] for i in range(2)]
+    assert ubrrs==[23,23],('expected 149148 baud (UBRR=23)',ubrrs)
+    print('PASS course selection, TLS matchmaking, 149148 baud negotiation, assigned seats and explicit ready fence',seats,flush=True)
     # Spectator's controller cannot take a turn.
     spectator=seats[1];button(spectator,256);assert match(0,'turn',2)==[0,0]
     # A spectator can toggle their guide locally without changing turn state.
@@ -190,8 +193,11 @@ try:
     end=time.monotonic()+25
     while time.monotonic()<end and phase(1)!=4:time.sleep(.05)
     assert val(0,'state')==0 and phase(1)==4,'peer disconnect detection'
+    raw_status=bytes(read(1,'net',net_offset)[net_offset-34:net_offset]).split(b'\0',1)[0].decode('ascii','replace')
+    assert len(raw_status)>0,('expected UM_STATUS_TEXT on disconnect',raw_status)
+    print('PASS disconnect UM_STATUS_TEXT:',repr(raw_status),flush=True)
     button(1,1);assert val(1,'state')==0
-    result={'passed':True,'course_id':a.course,'holes':trace,'ordinary_shots':1,'short_putt_fixtures':True,'tls_identity_room_udp':True,'alternating_spectator':True,'cancel_rejoin':a.cancel_check,'disconnect':True,'stack_guard_bytes':a.guard_bytes,'aim_preview':True,'retained_shot_press':True,'physical_hardware_tested':False}
+    result={'passed':True,'course_id':a.course,'initial_baud':a.baud,'negotiated_ubrr':ubrrs,'disconnect_status_text':raw_status,'holes':trace,'ordinary_shots':1,'short_putt_fixtures':True,'tls_identity_room_udp':True,'alternating_spectator':True,'cancel_rejoin':a.cancel_check,'disconnect':True,'stack_guard_bytes':a.guard_bytes,'aim_preview':True,'retained_shot_press':True,'physical_hardware_tested':False}
     result['online_cadence']=cadence
     result['shooter_and_spectator_guide_toggle']=True
     result['precision_aim_sync_and_spectator_isolation']=True

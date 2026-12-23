@@ -4301,13 +4301,33 @@ static void state_fx_course(uint16_t btns, uint16_t pressed)
 }
 #endif
 
+static void draw_status_lines(u8 y, const char *s)
+{
+    for(u8 row = 0u; row < 2u && *s != '\0'; ++row, y = (u8)(y + 8u)) {
+        const char *p = s;
+        u16 width = 0u;
+        while(*p != '\0' && *p != '\n') {
+            width += (u16)(char_width(*p++) + 1u);
+        }
+        if(width > 0u) --width;
+        u8 x = width < FBW ? (u8)((FBW - width) >> 1) : 1u;
+        while(s < p) {
+            x = (u8)(x + draw_char(x, y, *s++) + 1u);
+            if(x >= FBW) break;
+        }
+        if(*s == '\n') ++s;
+    }
+}
+
 static void state_network(uint16_t pressed)
 {
     clear_buf();
     draw_text(30u,5u,PSTR("UZENET GOLF"));
     draw_text_nonprog(1u,16u,ag_course_name);
     if(ag_net_phase()!=AG_NET_PLAY) {
-        draw_text(12u,30u,PSTR("FINDING OPPONENT"));
+        const char *st = ag_net_status_text();
+        if(st && st[0]) draw_status_lines(28u, st);
+        else draw_text(12u,30u,PSTR("FINDING OPPONENT"));
     } else {
         draw_text(12u,28u,ag_net_seat() ? PSTR("YOU ARE PLAYER 2") : PSTR("YOU ARE PLAYER 1"));
         draw_text(12u,38u,ag_online.local_ready ? PSTR("WAITING FOR READY") : PSTR("A: READY TO PLAY"));
@@ -4382,8 +4402,20 @@ void game_loop(void)
         ag_online_tick();
         if(ag_net_phase()==AG_NET_ERROR && state!=ST_NET_RESULTS) {
             clear_buf();
-            draw_text(12u,20u,PSTR("CONNECTION ENDED"));
-            draw_text(12u,36u,PSTR("B: RETURN TO TITLE"));
+            const char *st = ag_net_status_text();
+            if(st && st[0]) {
+                draw_status_lines(16u, st);
+            } else {
+                draw_text(12u,16u,PSTR("CONNECTION ENDED"));
+                u8 err = ag_net_error();
+                if(err) {
+                    char num[4];
+                    utoa(err, num, 10);
+                    draw_text(44u,26u,PSTR("ERR"));
+                    draw_text_nonprog(64u,26u,num);
+                }
+            }
+            draw_text(12u,42u,PSTR("B: RETURN TO TITLE"));
             if(pressed & BTN_B) reset_to_title();
             return;
         }

@@ -1,0 +1,42 @@
+{
+  "version": "Patch 25",
+  "build": 2026122201,
+  "room_rom_id": "ARDUGLF1",
+  "rom": "build/ARDUGOLF.UZE",
+  "sha256": "b546bf5ed953e12cfd6a2b39aa4b7025b9c4f05b06c417192e49860e84aaf166",
+  "size_bytes": 82976,
+  "program_bytes": 49782,
+  "static_sram_bytes": 3567,
+  "remaining_sram_bytes": 529,
+  "required_stack_reserve_bytes": 512,
+  "required_spiram_banks": 2,
+  "single_padded_uze": true,
+  "uzromid1_verified": true,
+  "dependency_offset_bytes": 61952,
+  "payload_bytes": 21024,
+  "payload_sha256": "c2ecf00ee701f56c87688d4ce37dbcb50fa54eeb7919e986f9960e8429c3a3b5",
+  "validation": {
+    "build_and_host_sanitizers": "pass",
+    "uzenet_v4_host_suite": "pass",
+    "paired_serene_9600_to_149148": {
+      "passed": true,
+      "initial_baud": 9600,
+      "negotiated_ubrr": [23, 23],
+      "cancel_rejoin": true,
+      "disconnect_status_text": "MATCH ENDED\nE4 08",
+      "holes": 2,
+      "stack_guard_bytes": 64
+    },
+    "paired_serene_115200_to_149148": {
+      "passed": true,
+      "initial_baud": 115200,
+      "negotiated_ubrr": [23, 23],
+      "cancel_rejoin": true,
+      "disconnect_status_text": "MATCH ENDED\nE4 08",
+      "holes": 2,
+      "stack_guard_bytes": 64
+    },
+    "standalone_reproduction": "byte-for-byte identical",
+    "physical_hardware_tested": false
+  }
+}

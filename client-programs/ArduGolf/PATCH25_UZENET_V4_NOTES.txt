@@ -1,0 +1,32 @@
+Patch 25: Current Uzenet UART-v4 Networking Standards (build 2026122201)
+
+Summary of networking updates:
+1. Updated vendored Uzenet UART-v4 transport sources from uzenet-main
+   (un_minimal.c, un_minimal.h, un_wire.h, un_wire.c, un_cancel.h,
+   un_diagnostics.h, uzenet_rom_identity.h).
+2. Binary PA7 entry at 9600 bps (matching hardware ESP8266 UART_DEF=9600 and
+   web emulator auto-baud detection) with cold-boot UM_LOW_ACK retries and
+   115200 bps fallback for legacy emulator configs, without unconditional
+   blocking ESP resets on cold start.
+3. Live in-session baud negotiation via UN_SET_BAUD(149148, max_batch=12)
+   with automatic 5-byte 115200 bps fallback on UN_ERROR or timeout, 34 ms
+   flow-paused settle window, and dynamic mixer uart_rx_pause_level.
+4. PD1 (AVR TX) idle-high guard before disabling USART0 so the ESP never sees
+   a spurious low break during PA7 entry or baud transitions.
+5. Warm UM_CANCEL session reuse across matches preserving the negotiated
+   UART divider (UBRR=23 or UBRR=30).
+6. UE_NOT_READY (code 3) UM_START retry backoff for UzeNet-only / deferred
+   saved links.
+7. UM_STATUS_TEXT v2 multi-chunk status polling during connecting/matchmaking
+   and failure diagnosis (sharing the 34-byte tx/rx union at zero extra SRAM
+   cost), rendered on the lobby and disconnect screens with ERR <n> fallback.
+8. Embedded 20-byte UZROMID1 release identity marker ("ARDUGLF1", build
+   2026122201) and synced upstream #132 soundMixerInline.s fix.
+
+Memory & build verification:
+- Single padded ARDUGOLF.UZE: 82,976 bytes (49,782 program bytes)
+- Static SRAM: 3,567 bytes (529 bytes remaining; >=512 byte stack reserve)
+- Host ASan/UBSan suite + all verifiers passed
+- Paired two-AVR-ROM CUzeBoxEX (origin/main) tests passed at both
+  9600 -> 149148 bps and 115200 -> 149148 bps, including cancel/warm rejoin,
+  full 2-hole Serene match, and UM_STATUS_TEXT disconnect ("MATCH ENDED\nE4 08").

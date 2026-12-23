@@ -152,7 +152,7 @@ verify-renderer:
 	$(PYTHON) ../tools/verify_renderer.py
 
 verify-network: ../tools/verify_network.c ../network/ArduGolfNet.c ../data/ArduGolfMatch.h
-	$(HOSTCC) -std=gnu11 -Wall -Wextra -Werror -fsanitize=address,undefined -I../tools/host_include \
+	$(HOSTCC) -std=gnu11 -Wall -Wextra -Werror -Wno-stringop-overflow -fsanitize=address,undefined -I../tools/host_include \
 		../tools/verify_network.c ../network/un_minimal.c ../network/un_wire.c -o ../tools/verify_network.host
 	ASAN_OPTIONS=detect_leaks=0 ../tools/verify_network.host
 
@@ -160,14 +160,14 @@ $(GAME).o: ../ArduGolf.c ../ArduGolf.h ../data/ArduGolf.inc ../data/ArduGolfSoun
            ../data/ArduGolfSaveFormat.h ../data/ArduGolfResumeFormat.h ../data/ArduGolfControl.h ../data/ArduGolfPhysics.h ../data/ArduGolfTitleMenu.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c ../ArduGolf.c -o $@
 
-../network/compat.h: ../tools/build_compat.py ../ArduGolf.c ../ArduGolf.h $(COURSE_PACK) Makefile $(wildcard ../data/*.h ../data/*.inc ../data/*.S ../network/*.c ../network/un_*.h) ../network/ArduGolfNet.h ../tools/prepare_sd_base.py ../tools/prepare_video_mode23.py $(KERNEL_DIR)/spiram.s $(KERNEL_DIR)/sdBase.S $(KERNEL_DIR)/defines.h $(KERNEL_DIR)/uartFast.s $(KERNEL_DIR)/soundMixerInline.s $(KERNEL_DIR)/uzeboxCore.c $(KERNEL_DIR)/uzeboxVideoEngineCore.s $(KERNEL_DIR)/videoMode23/videoMode23.s
+../network/compat.h: ../tools/build_compat.py ../ArduGolf.c ../ArduGolf.h $(COURSE_PACK) Makefile $(wildcard ../data/*.h ../data/*.inc ../data/*.S ../network/*.c ../network/un_*.h ../network/uzenet_rom_identity.h) ../network/ArduGolfNet.h ../tools/prepare_sd_base.py ../tools/prepare_video_mode23.py $(KERNEL_DIR)/spiram.s $(KERNEL_DIR)/sdBase.S $(KERNEL_DIR)/defines.h $(KERNEL_DIR)/uartFast.s $(KERNEL_DIR)/soundMixerInline.s $(KERNEL_DIR)/uzeboxCore.c $(KERNEL_DIR)/uzeboxVideoEngineCore.s $(KERNEL_DIR)/videoMode23/videoMode23.s
 	$(PYTHON) ../tools/build_compat.py
 
-ArduGolfNet.o: ../network/ArduGolfNet.c ../network/ArduGolfNet.h
+ArduGolfNet.o: ../network/ArduGolfNet.c ../network/ArduGolfNet.h ../network/un_minimal.h ../network/un_wire.h ../network/un_cancel.h ../network/uzenet_rom_identity.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
-un_minimal.o: ../network/un_minimal.c
+un_minimal.o: ../network/un_minimal.c ../network/un_minimal.h ../network/un_wire.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
-un_wire.o: ../network/un_wire.c
+un_wire.o: ../network/un_wire.c ../network/un_wire.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 $(GAME).o: ../network/compat.h
 

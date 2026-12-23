@@ -1,7 +1,21 @@
-# ArduGolf for Uzebox — Mode 23 Patch 24
+# ArduGolf for Uzebox — Mode 23 Patch 25
 
 This build requires **128K SPI RAM** and an SD card. There is no 64K or
 internal-flash fallback.
+
+## Uzenet UART-v4 networking (Patch 25)
+
+Patch 25 brings ArduGolf up to current Uzenet UART-v4 networking standards
+(`ARDUGLF1`, build `2026122201`, embedded `UZROMID1` marker):
+- Binary PA7 entry at 9600 bps (with cold-boot retries and 115200 fallback)
+- Live `UN_SET_BAUD(149148, max_batch=12)` negotiation with automatic 5-byte
+  115200 bps fallback and dynamic mixer `uart_rx_pause_level`
+- `PD1` (AVR TX) idle-high guard before disabling USART0
+- Warm `UM_CANCEL` session reuse across matches
+- `UE_NOT_READY` (`code 3`) `UM_START` retry for UzeNet-only / deferred saved links
+- `UM_STATUS_TEXT` v2 live status and disconnect text (with `ERR <n>` fallback)
+
+See `PATCH25_UZENET_V4_NOTES.txt` and `VALIDATION_PATCH25.json` for details.
 
 The appended course pack is loaded into SPI RAM bank 0. Bank 1 holds a tightly
 packed cache of the selected hole, allowing each rendered frame to restore
