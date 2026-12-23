@@ -14,6 +14,7 @@ typedef struct {
     uint8_t  pa7_mux;     /* 1 if running inside PA7 0x7E/0xA5 muxed session */
     uint8_t  turbo_358;   /* 1 if 3.58 Mbaud standalone turbo active */
     uint8_t  delta_cap;   /* 1 if COPROC_EXT_CAP_CCC_DELTA supported */
+    uint8_t  init_err;    /* 0=OK, 1=PA7_FAIL, 2=PING_FAIL, 3=BAUD_FAIL, 4=FB_FAIL */
     uint16_t ubrr;        /* active UBRR0 value */
     uint16_t err_count;
 } PoolCoprocInfo;

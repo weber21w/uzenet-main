@@ -778,24 +778,38 @@ int main(void) {
     spiram_init();
     pool_ccc_audio_init();
 
-    /* Boot splash + link ESP8266 before enabling active scanout so PA7 pulse timing is exact */
+    /* Start NTSC video first so TV sync is active immediately with boot status */
     pool_ccc_hud_draw_boot_banner("3D BILLIARDS COPROC 256C", "LINKING ESP8266 COPROC...");
     g_fb_display_base = SPIRAM_FB0_BASE;
     g_fb_pending_base = SPIRAM_FB0_BASE;
-
-    /* Negotiate PA7 1.79 Mbaud mux (or standalone AT+COPROC 3.58/1.79 Mbaud) */
-    uint8_t ok = pool_coproc_init();
-    if (ok) {
-        (void)pool_coproc_setup_scene(RGB332(0, 0, 1));
-        pool_ccc_hud_upload_font();
-    }
-
     video_init();
     g_video_spi_enable = 1u;
     wait_vblank();
 
+    /* Negotiate PA7 895K mux (exact UzeDoom/UNOS open-drain handshake + cold reset) */
+    uint8_t ok = pool_coproc_init();
+    if (ok) {
+        if (!pool_coproc_setup_scene(RGB332(0, 0, 1))) {
+            g_coproc.init_err = 4u;
+            ok = 0u;
+        } else {
+            pool_ccc_hud_upload_font();
+        }
+    }
+
     if (!ok) {
-        pool_ccc_hud_draw_boot_banner("ESP8266 COPROC REQUIRED!", "FLASH UZENET COPROC FW");
+        static const char e0[] PROGMEM = "CHECK ESP8266 COPROC FW";
+        static const char e1[] PROGMEM = "ERR 1: PA7 LINK TIMEOUT";
+        static const char e2[] PROGMEM = "ERR 2: COPROC NO PING";
+        static const char e3[] PROGMEM = "ERR 3: BAUD 895K FAIL";
+        static const char e4[] PROGMEM = "ERR 4: FB/SCENE OOM";
+        const char *ep = e0;
+        if (g_coproc.init_err == 1u)      ep = e1;
+        else if (g_coproc.init_err == 2u) ep = e2;
+        else if (g_coproc.init_err == 3u) ep = e3;
+        else if (g_coproc.init_err == 4u) ep = e4;
+        set_banner_P(ep, 0u);
+        pool_ccc_hud_draw_boot_banner("ESP8266 COPROC ERROR!", gG.banner);
         for (;;) { wait_vblank(); }
     }
 
