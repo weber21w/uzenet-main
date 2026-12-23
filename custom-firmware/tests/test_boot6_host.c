@@ -1810,6 +1810,47 @@ static void test_live_players_tab_badges_and_join(void)
         assert(env.boot_app_called == 1u && env.released == 1u);
         free(env.sd_img);
     }
+
+    /* 4. Hot-plug & unplug SNES mouse detection (with 3-frame unplug debounce) */
+    {
+        SimEnv env;
+        memset(&env, 0, sizeof(env));
+        env.sd_img = build_fat16_image(&env.sd_sectors);
+
+        UnBoot6Io io;
+        memset(&io, 0, sizeof(io));
+        io.tx = sim_tx;
+        io.set_baud = sim_set_baud;
+        io.on_release = sim_on_release;
+        io.ctx = &env;
+        un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+
+        un_boot6_feed(&env.host, probe, sizeof(probe));
+        env.tx_len = 0;
+
+        /* Boot with joypad only -> mouse inactive & cursor hidden */
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        assert(env.host.mouse_active == 0u);
+        assert(env.host.ui_ctrl[BL6_CTRL_CUR_Y] == BL6_CUR_HIDDEN);
+
+        /* Hot-plug SNES mouse after boot -> immediately detected on next frame! */
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT, 0u);
+        assert(env.host.mouse_active == 1u);
+        assert(env.host.ui_ctrl[BL6_CTRL_CUR_Y] < 192u);
+        assert(env.host.vram[36] == BL6_GLYPH_CURSOR);
+
+        /* 2 frames without mouse sig (contact bounce) -> still active */
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        assert(env.host.mouse_active == 1u);
+
+        /* 3rd consecutive frame without mouse sig -> cleanly clears mouse_active & hides cursor! */
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        assert(env.host.mouse_active == 0u);
+        assert(env.host.ui_ctrl[BL6_CTRL_CUR_Y] == BL6_CUR_HIDDEN);
+        assert(env.host.vram[36] != BL6_GLYPH_CURSOR);
+        free(env.sd_img);
+    }
 }
 
 int main(void)

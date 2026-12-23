@@ -443,6 +443,7 @@ typedef struct {
     int16_t      mouse_x;       /* 0..227 px (38*6) */
     int16_t      mouse_y;       /* 0..191 px (24*8) */
     uint8_t      mouse_active;
+    uint8_t      mouse_absent_ticks; /* Debounce frames without BL6_MOUSE_SIG_BIT */
     uint8_t      audio_rd_pair; /* Latest AVR OCR0B ring read cursor (0..255 pairs) */
     uint8_t      audio_wr_pair; /* Shadow of ui_ctrl[6] ring write cursor (0..255 pairs) */
     uint32_t     audio_phase;   /* 16.16 fixed-point synth phase */

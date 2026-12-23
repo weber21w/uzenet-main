@@ -3355,9 +3355,10 @@ static void handle_ui_input(UnBoot6Host *h)
         h->sd_retry_ticks = 0u;
     }
 
-    /* Live players periodic auto-refresh (~10s while viewing [LIVE] tab) */
+    /* Live players periodic auto-refresh (~250ms until first sync, then ~10s while viewing [LIVE] tab) */
     if (h->view_mode == BL6_VIEW_LIVE && h->io.http_get_range && pressed == 0u && kb_btns == 0u) {
-        if (++h->live_refresh_ticks >= 600u) {
+        uint16_t interval = h->live_synced ? 600u : 15u;
+        if (++h->live_refresh_ticks >= interval) {
             h->live_refresh_ticks = 0u;
             if (sync_live_http(h, true)) {
                 dirty = true;
@@ -3397,6 +3398,7 @@ static void handle_ui_input(UnBoot6Host *h)
 
     /* SNES mouse handling when bit 15 is set */
     if (h->joy_cur & BL6_MOUSE_SIG_BIT) {
+        h->mouse_absent_ticks = 0u;
         if (!h->mouse_active) {
             h->mouse_active = 1u;
             h->cur_dirty = 1u;
@@ -3601,6 +3603,13 @@ static void handle_ui_input(UnBoot6Host *h)
         /* Allow simultaneous P2 keyboard navigation alongside P1 SNES mouse */
         pressed = kb_btns;
     } else {
+        if (h->mouse_active && ++h->mouse_absent_ticks >= 3u) {
+            h->mouse_active = 0u;
+            h->mouse_absent_ticks = 0u;
+            h->cur_dirty = 1u;
+            h->ctrl_dirty = 1u;
+            dirty = true;
+        }
         pressed |= kb_btns;
     }
 
