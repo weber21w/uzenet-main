@@ -1581,6 +1581,237 @@ static void test_eeprom_safe_delay_and_sd_crc_settings(void)
     free(img);
 }
 
+typedef struct {
+    NetMock *nm;
+    uint8_t  live_bin[BL6_RULIV1_HEADER_LEN + 4u * BL6_RULIV1_RECORD_LEN];
+    size_t   live_len;
+    uint32_t live_fetches;
+} LiveMock;
+
+static void live_sim_tx(void *ctx, const uint8_t *d, size_t n) { sim_tx(((LiveMock *)ctx)->nm->env, d, n); }
+static void live_sim_baud(void *ctx, uint32_t b) { sim_set_baud(((LiveMock *)ctx)->nm->env, b); }
+static void live_sim_rel(void *ctx, uint8_t r) { sim_on_release(((LiveMock *)ctx)->nm->env, r); }
+
+static int live_mock_http_get(void *ctx, const char *path, uint32_t offset,
+                              uint8_t *dst, size_t len, uint32_t *out_total)
+{
+    LiveMock *lm = (LiveMock *)ctx;
+    if (strcmp(path, "live.bin") == 0) {
+        if (offset == 0u) {
+            lm->live_fetches++;
+        }
+        if (out_total) {
+            *out_total = (uint32_t)lm->live_len;
+        }
+        if (offset >= lm->live_len) {
+            return 0;
+        }
+        size_t avail = lm->live_len - offset;
+        size_t take = avail < len ? avail : len;
+        memcpy(dst, lm->live_bin + offset, take);
+        return (int)take;
+    }
+    return mock_http_get(lm->nm, path, offset, dst, len, out_total);
+}
+
+static void build_ruliv1_sample(LiveMock *lm)
+{
+    /* 3 visible players online:
+     * 0: "ALICE"    playing NETGAME1 (online-only ROM) in WAIT 1/2
+     * 1: "BOB"      listening/playing RADIO001 (installed on SD) in PLAY 1/0
+     * 2: "DOOMBOTS" on web/idle (no rom_id) */
+    memset(lm->live_bin, 0, sizeof(lm->live_bin));
+    memcpy(lm->live_bin, BL6_RULIV1_MAGIC, 8u);
+    wr16(lm->live_bin + 8u, 3u);
+    lm->live_bin[10] = 3u;
+    lm->live_bin[11] = 0u;
+
+    uint8_t *r0 = lm->live_bin + BL6_RULIV1_HEADER_LEN;
+    memcpy(r0, "ALICE", 5u);
+    memcpy(r0 + 16u, "NETGAME1", 8u);
+    r0[24] = BL6_LIVE_STATE_WAIT;
+    r0[25] = 1u;
+    r0[26] = 2u;
+
+    uint8_t *r1 = r0 + BL6_RULIV1_RECORD_LEN;
+    memcpy(r1, "BOB", 3u);
+    memcpy(r1 + 16u, "UNRADIO1", 8u);
+    r1[24] = BL6_LIVE_STATE_RADIO;
+    r1[25] = 1u;
+    r1[26] = 0u;
+
+    uint8_t *r2 = r1 + BL6_RULIV1_RECORD_LEN;
+    memcpy(r2, "DOOMBOTS", 8u);
+    r2[24] = BL6_LIVE_STATE_WEB;
+    r2[25] = 0u;
+    r2[26] = 0u;
+
+    lm->live_len = BL6_RULIV1_HEADER_LEN + 3u * BL6_RULIV1_RECORD_LEN;
+}
+
+static void vram_row_text(const UnBoot6Host *h, uint8_t row, char out[BL6_COLS + 1u])
+{
+    for (uint8_t c = 0u; c < BL6_COLS; ++c) {
+        uint8_t g = h->vram[(size_t)row * BL6_COLS + c];
+        out[c] = (g < 95u) ? (char)(g + 32u) : ' ';
+    }
+    out[BL6_COLS] = '\0';
+}
+
+static void test_live_players_tab_badges_and_join(void)
+{
+    const uint8_t probe[4] = { BL6_PROBE_ESC, 'B', 'L', '6' };
+
+    /* 1. Direct parser validation (valid, bad magic, truncated buffer) */
+    {
+        UnBoot6Host h;
+        memset(&h, 0, sizeof(h));
+        LiveMock lm;
+        memset(&lm, 0, sizeof(lm));
+        build_ruliv1_sample(&lm);
+        assert(un_boot6_parse_ruliv1(&h, lm.live_bin, lm.live_len) == 3);
+        assert(h.live_total == 3u && h.live_count == 3u && h.live_synced == 1u);
+        assert(strcmp(h.live[0].name, "ALICE") == 0);
+        assert(strcmp(h.live[0].rom_id, "NETGAME1") == 0);
+        assert(h.live[0].state == BL6_LIVE_STATE_WAIT && h.live[0].players == 1u && h.live[0].slots == 2u);
+        assert(strcmp(h.live[2].name, "DOOMBOTS") == 0 && h.live[2].rom_id[0] == '\0');
+        /* Truncated to 1 record still parses cleanly */
+        assert(un_boot6_parse_ruliv1(&h, lm.live_bin, BL6_RULIV1_HEADER_LEN + BL6_RULIV1_RECORD_LEN) == 1);
+        /* Bad magic rejected */
+        lm.live_bin[0] = 'X';
+        assert(un_boot6_parse_ruliv1(&h, lm.live_bin, lm.live_len) < 0);
+    }
+
+    /* 2. Full UI flow: auto-sync live.bin on boot, [SD]/[NET]/[LIVE] tabs, VRAM badges, web-idle block, local SD join */
+    {
+        SimEnv env;
+        NetMock nm;
+        LiveMock lm;
+        memset(&env, 0, sizeof(env));
+        env.sd_img = build_fat16_image(&env.sd_sectors);
+        init_net_mock(&nm, &env);
+        memset(&lm, 0, sizeof(lm));
+        lm.nm = &nm;
+        build_ruliv1_sample(&lm);
+
+        UnBoot6Io io;
+        memset(&io, 0, sizeof(io));
+        io.tx = live_sim_tx;
+        io.set_baud = live_sim_baud;
+        io.on_release = live_sim_rel;
+        io.http_get_range = live_mock_http_get;
+        io.ctx = &lm;
+        un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+
+        un_boot6_feed(&env.host, probe, sizeof(probe));
+        env.tx_len = 0;
+
+        /* Boot scan auto-syncs both catalog.rum and live.bin */
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        assert(env.host.online_synced == 1u);
+        assert(env.host.live_synced == 1u);
+        assert(env.host.live_count == 3u && env.host.live_total == 3u);
+
+        /* Header bar has [SD], NET, LIVE, SET in 38 cols */
+        char row[BL6_COLS + 1u];
+        vram_row_text(&env.host, 0u, row);
+        assert(strstr(row, "UZENET BL6") != NULL);
+        assert(strstr(row, "[SD]") != NULL);
+        assert(strstr(row, "LIVE") != NULL);
+        assert(strstr(row, "SET") != NULL);
+
+        /* Tab cycling: SD + RIGHT -> NET; NET + RIGHT -> LIVE; LIVE + RIGHT -> SD; SD + LEFT -> LIVE */
+        sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_RIGHT, 0u);
+        assert(env.host.view_mode == BL6_VIEW_ONLINE);
+        /* Online details row 20 shows LIVE NOW: 1 PLAYER ONLINE for NETGAME1 */
+        vram_row_text(&env.host, 20u, row);
+        assert(strstr(row, "LIVE NOW: 1 PLAYER ONLINE") != NULL);
+
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_RIGHT, 0u);
+        assert(env.host.view_mode == BL6_VIEW_LIVE);
+
+        /* Check [LIVE] VRAM rendering: header, player row 0 (ALICE + Net Direct Game + 1/2), footer */
+        vram_row_text(&env.host, 0u, row);
+        assert(strstr(row, "[LIVE]") != NULL);
+        vram_row_text(&env.host, 2u, row);
+        assert(strstr(row, "ALICE") != NULL);
+        assert(strstr(row, "Net Direct Game") != NULL);
+        assert(strstr(row, "1/2") != NULL);
+        vram_row_text(&env.host, 23u, row);
+        assert(strstr(row, "ONLINE:3") != NULL);
+
+        /* Select row 2 (DOOMBOTS on web) -> press A -> refuses cleanly with status_msg */
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_DOWN, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_DOWN, 0u);
+        assert(env.host.live_sel_idx == 2u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_A, 0u);
+        assert(env.released == 0u);
+        assert(strstr(env.host.status_msg, "NOT IN A GAME") != NULL);
+
+        /* Press Y to refresh live.bin */
+        uint32_t prev_fetches = lm.live_fetches;
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_Y, 0u);
+        assert(lm.live_fetches == prev_fetches + 1u);
+
+        /* Select row 1 (BOB on RADIO001, already installed on SD) -> press A -> OP_BOOT_SD! */
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_UP, 0u);
+        assert(env.host.live_sel_idx == 1u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_A, 0u);
+        assert(env.released == 1u && env.release_reason == BL6_RELEASE_BOOT_SD);
+        assert(env.boot_sd_cluster == 3u);
+        free(env.sd_img);
+    }
+
+    /* 3. One-click join of an online-only game (ALICE on NETGAME1) -> direct OP_FLASH_PAGE + OP_BOOT_APP! */
+    {
+        SimEnv env;
+        NetMock nm;
+        LiveMock lm;
+        memset(&env, 0, sizeof(env));
+        env.sd_img = build_fat16_image(&env.sd_sectors);
+        init_net_mock(&nm, &env);
+        memset(&lm, 0, sizeof(lm));
+        lm.nm = &nm;
+        build_ruliv1_sample(&lm);
+
+        UnBoot6Io io;
+        memset(&io, 0, sizeof(io));
+        io.tx = live_sim_tx;
+        io.set_baud = live_sim_baud;
+        io.on_release = live_sim_rel;
+        io.http_get_range = live_mock_http_get;
+        io.ctx = &lm;
+        un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+
+        un_boot6_feed(&env.host, probe, sizeof(probe));
+        env.tx_len = 0;
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+
+        /* Mouse click on [LIVE] tab (col 22 -> x=132, y=4) */
+        env.host.mouse_x = 132;
+        env.host.mouse_y = 4;
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT | BL6_MOUSE_BTN_L, 0u);
+        assert(env.host.view_mode == BL6_VIEW_LIVE);
+        /* Release mouse, click selected row 0 (ALICE -> NETGAME1) -> streams ROM directly to flash & boots! */
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT, 0u);
+        env.host.mouse_x = 60;
+        env.host.mouse_y = 18; /* row 2 = list item 0 */
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT | BL6_MOUSE_BTN_L, 0u);
+        assert(env.host.net_dl_ok == 1u && env.host.net_dl_err == 0u);
+        assert(env.flash_calls == 6u);
+        assert(memcmp(env.flash, nm.rom_a + 512u, 1536u) == 0);
+        assert(env.boot_app_called == 1u && env.released == 1u);
+        free(env.sd_img);
+    }
+}
+
 int main(void)
 {
     test_crc16_and_rle();
@@ -1594,7 +1825,8 @@ int main(void)
     test_return_to_unos_hook();
     test_lan_dev_push_direct_and_sd();
     test_eeprom_safe_delay_and_sd_crc_settings();
-    printf("PASS: un_boot6_host (BL6 v6.0: BL5 parity, PS/2 keyboard, AT+UNRETURN, LAN Dev Push :6060, EEPROM 0x17 Safe Delay + SD CRC, CUEX/UZENET/Custom RGB themes, chiptune music, prefs v2; sizeof=%zu B)\n",
+    test_live_players_tab_badges_and_join();
+    printf("PASS: un_boot6_host (BL6 v6.0: LIVE players RULIV1 + one-click join, BL5 parity, PS/2 keyboard, AT+UNRETURN, LAN Dev Push :6060, EEPROM 0x17 Safe Delay + SD CRC, CUEX/UZENET/Custom RGB themes, chiptune music, prefs v2; sizeof=%zu B)\n",
            sizeof(UnBoot6Host));
     return 0;
 }

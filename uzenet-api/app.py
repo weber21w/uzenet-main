@@ -203,6 +203,49 @@ class UzeNetApplication:
         return [data]
 
     @staticmethod
+    def _binary_range_response(environ: dict, start_response, data: bytes):
+        size = len(data)
+        begin, end, status = 0, max(0, size - 1), "200 OK"
+        requested = environ.get("HTTP_RANGE", "")
+        if requested:
+            match = re.fullmatch(r"bytes=([0-9]{0,20})-([0-9]{0,20})", requested)
+            if not match or not any(match.groups()) or size == 0:
+                start_response(
+                    "416 Range Not Satisfiable",
+                    [("Content-Length", "0"), ("Content-Range", f"bytes */{size}"), ("Cache-Control", "no-store")],
+                )
+                return []
+            left, right = match.groups()
+            if left:
+                begin = int(left)
+                end = min(int(right), size - 1) if right else size - 1
+            else:
+                begin = max(0, size - int(right))
+                end = size - 1
+            if begin > end or begin >= size:
+                start_response(
+                    "416 Range Not Satisfiable",
+                    [("Content-Length", "0"), ("Content-Range", f"bytes */{size}"), ("Cache-Control", "no-store")],
+                )
+                return []
+            status = "206 Partial Content"
+        body = data[begin : end + 1] if size else b""
+        headers = [
+            ("Content-Type", "application/octet-stream"),
+            ("Content-Length", str(len(body))),
+            ("Accept-Ranges", "bytes"),
+            ("Cache-Control", "no-store"),
+            ("Pragma", "no-cache"),
+            ("X-Content-Type-Options", "nosniff"),
+        ]
+        if requested:
+            headers.append(("Content-Range", f"bytes {begin}-{end}/{size}"))
+        start_response(status, headers)
+        if environ.get("REQUEST_METHOD") == "HEAD":
+            return []
+        return [body]
+
+    @staticmethod
     def _runtime_status(path: Path, service: str) -> dict:
         result = {
             "available": False,
@@ -1127,6 +1170,12 @@ class UzeNetApplication:
             if path == "/api/presence" and method == "GET":
                 room = self._runtime_status(self.room_status_path, "room")
                 return self._json(start_response, 200, self.presence.public(room))
+
+            if path in ("/api/roms/updater/live.bin", "/api/presence.bin") and method in {"GET", "HEAD"}:
+                room = self._runtime_status(self.room_status_path, "room")
+                return self._binary_range_response(
+                    environ, start_response, self.presence.live_binary(room)
+                )
 
             if path == "/api/presence" and method == "POST":
                 session, _ = self._require_active_user(environ, csrf=True)

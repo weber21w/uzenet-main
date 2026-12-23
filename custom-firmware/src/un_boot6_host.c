@@ -954,15 +954,58 @@ static void ui_draw_box(UnBoot6Host *h, const char *title, uint8_t title_col, bo
     ui_put_glyph(h, bot_row, 35, BL6_GLYPH_BOX_BR);
 }
 
+static uint8_t find_online_by_rom_id(const UnBoot6Host *h, const char *rom_id)
+{
+    if (!h || !h->online || !rom_id || !rom_id[0]) {
+        return 0xFFu;
+    }
+    for (uint8_t i = 0u; i < h->online_count; ++i) {
+        if (h->online[i].id[0] && strcasecmp_ascii(h->online[i].id, rom_id) == 0) {
+            return i;
+        }
+    }
+    return 0xFFu;
+}
+
+static uint8_t live_players_for_rom_id(const UnBoot6Host *h, const char *rom_id)
+{
+    if (!h || !rom_id || !rom_id[0]) {
+        return 0u;
+    }
+    uint8_t n = 0u;
+    for (uint8_t i = 0u; i < h->live_count; ++i) {
+        if (h->live[i].rom_id[0] && strcasecmp_ascii(h->live[i].rom_id, rom_id) == 0) {
+            n++;
+        }
+    }
+    return n;
+}
+
+static const char *live_game_label(const UnBoot6Host *h, const UnBoot6LiveEntry *le)
+{
+    if (!le || !le->rom_id[0]) {
+        return "UzeNet Web";
+    }
+    uint8_t oi = find_online_by_rom_id(h, le->rom_id);
+    if (oi != 0xFFu) {
+        return h->online[oi].title[0] ? h->online[oi].title : h->online[oi].filename;
+    }
+    if (strcasecmp_ascii(le->rom_id, "UZRADIO1") == 0) {
+        return "UzeNet Radio";
+    }
+    return le->rom_id;
+}
+
 static void ui_render(UnBoot6Host *h)
 {
     memset(h->vram, 0, sizeof(h->vram));
 
-    /* Row 0: Header bar with clickable [SD] [NET] [SET] tabs (38 cols: 0..37) */
-    ui_puts(h, 0, 1, "UZENET BL6", 10);
-    ui_puts(h, 0, 13, (h->view_mode == BL6_VIEW_SD) ? "[SD]" : " SD ", 4);
-    ui_puts(h, 0, 18, (h->view_mode == BL6_VIEW_ONLINE) ? "[NET]" : " NET ", 5);
-    ui_puts(h, 0, 24,
+    /* Row 0: Header bar with clickable [SD] [NET] [LIVE] [SET] tabs (38 cols: 0..37) */
+    ui_puts(h, 0, 0, "UZENET BL6", 10);
+    ui_puts(h, 0, 11, (h->view_mode == BL6_VIEW_SD) ? "[SD]" : " SD ", 4);
+    ui_puts(h, 0, 15, (h->view_mode == BL6_VIEW_ONLINE) ? "[NET]" : " NET ", 5);
+    ui_puts(h, 0, 20, (h->view_mode == BL6_VIEW_LIVE) ? "[LIVE]" : " LIVE ", 6);
+    ui_puts(h, 0, 26,
             (h->view_mode == BL6_VIEW_SETTINGS || h->view_mode == BL6_VIEW_COLORS) ? "[SET]" : " SET ", 5);
     ui_put_glyph(h, 0, 32, h->sd_ok ? BL6_GLYPH_SD_ICON : (uint8_t)('-' - 32));
     if (h->wifi_bars > 0) {
@@ -1025,9 +1068,10 @@ static void ui_render(UnBoot6Host *h)
         /* Centered 34x14 bordered Settings window (rows 3..16, cols 2..35) */
         ui_draw_box(h, " SETTINGS ", 14u, true);
 
-        char info1[32];
-        snprintf(info1, sizeof(info1), "%s  SD:%u  NET:%u",
-                 BL6_VERSION_STR, (unsigned)h->rom_count, (unsigned)h->online_count);
+        char info1[38];
+        snprintf(info1, sizeof(info1), "%s SD:%u NET:%u ON:%u",
+                 BL6_VERSION_STR, (unsigned)h->rom_count, (unsigned)h->online_count,
+                 (unsigned)h->live_total);
         ui_puts(h, 4, 4, info1, 30);
 
         const char *labels[BL6_SETTINGS_COUNT] = {
@@ -1076,6 +1120,50 @@ static void ui_render(UnBoot6Host *h)
                      h->sd_theme_found ? "OK" : "NONE", (unsigned)h->fav_count);
         }
         ui_puts(h, 15, 4, info2, 30);
+    } else if (h->view_mode == BL6_VIEW_LIVE) {
+        /* Rows 2..16: Live UzeNet players & active rooms (RULIV1) */
+        if (h->live_count == 0u) {
+            const char *msg = h->live_synced ? "NO PLAYERS ONLINE (Y:REFRESH)"
+                                             : "PRESS Y TO CHECK UZENET LIVE";
+            ui_puts(h, 8, 4, msg, 32);
+        } else {
+            if (h->live_sel_idx >= h->live_count) {
+                h->live_sel_idx = (uint8_t)(h->live_count - 1u);
+            }
+            if (h->live_sel_idx < h->live_scroll_top) {
+                h->live_scroll_top = h->live_sel_idx;
+            } else if (h->live_sel_idx >= h->live_scroll_top + BL6_LIST_VISIBLE_ROWS) {
+                h->live_scroll_top = (uint8_t)(h->live_sel_idx - BL6_LIST_VISIBLE_ROWS + 1u);
+            }
+            for (uint8_t row = 0u; row < BL6_LIST_VISIBLE_ROWS; ++row) {
+                uint8_t idx = (uint8_t)(h->live_scroll_top + row);
+                if (idx >= h->live_count) {
+                    break;
+                }
+                uint8_t vrow = (uint8_t)(2u + row);
+                if (idx == h->live_sel_idx) {
+                    ui_put_glyph(h, vrow, 1, BL6_GLYPH_ARROW_R);
+                }
+                const UnBoot6LiveEntry *le = &h->live[idx];
+                ui_puts(h, vrow, 3, le->name, 12);
+                ui_puts(h, vrow, 16, live_game_label(h, le), 16);
+                char badge[8];
+                if (le->slots > 0u) {
+                    snprintf(badge, sizeof(badge), "%u/%u",
+                             (unsigned)(le->players > 9u ? 9u : le->players),
+                             (unsigned)(le->slots > 9u ? 9u : le->slots));
+                } else if (le->state == BL6_LIVE_STATE_WAIT) {
+                    strcpy(badge, "WAIT");
+                } else if (le->state == BL6_LIVE_STATE_RADIO) {
+                    strcpy(badge, "RAD");
+                } else if (le->state == BL6_LIVE_STATE_PLAY) {
+                    strcpy(badge, "PLAY");
+                } else {
+                    strcpy(badge, "WEB");
+                }
+                ui_puts(h, vrow, 33, badge, 4);
+            }
+        }
     } else if (h->view_mode == BL6_VIEW_ONLINE) {
         /* Rows 2..16: Online Catalog (RUCAT3 HTTP / Room Tunnel 5) */
         if (h->online_count == 0) {
@@ -1102,8 +1190,14 @@ static void ui_render(UnBoot6Host *h)
                 }
                 const UnBoot6OnlineEntry *oe = &h->online[idx];
                 ui_puts(h, vrow, 3, oe->title[0] ? oe->title : oe->filename, 25);
+                uint8_t lp = live_players_for_rom_id(h, oe->id);
+                char tagbuf[4];
                 const char *tag = (oe->local_idx == 0xFFu) ? "NEW"
                                   : (oe->update_avail ? "UPD" : "OK ");
+                if (lp > 0u && oe->local_idx != 0xFFu && !oe->update_avail) {
+                    snprintf(tagbuf, sizeof(tagbuf), "%uP", (unsigned)(lp > 99u ? 99u : lp));
+                    tag = tagbuf;
+                }
                 ui_puts(h, vrow, 29, tag, 3);
                 char sz[8];
                 unsigned kb = (unsigned)((oe->size + 1023u) / 1024u);
@@ -1150,6 +1244,13 @@ static void ui_render(UnBoot6Host *h)
                     ui_puts(h, vrow, 3, re->name, 26);
                     if (re->update_avail) {
                         ui_puts(h, vrow, 30, "UPD", 3);
+                    } else if (re->online_idx != 0xFFu && h->online && re->online_idx < h->online_count) {
+                        uint8_t lp = live_players_for_rom_id(h, h->online[re->online_idx].id);
+                        if (lp > 0u) {
+                            char ltag[4];
+                            snprintf(ltag, sizeof(ltag), "%uP", (unsigned)(lp > 99u ? 99u : lp));
+                            ui_puts(h, vrow, 30, ltag, 3);
+                        }
                     }
                     char sz[8];
                     unsigned kb = (unsigned)((re->prog_size + 1023u) / 1024u);
@@ -1172,6 +1273,41 @@ static void ui_render(UnBoot6Host *h)
     } else if (h->view_mode == BL6_VIEW_SETTINGS) {
         ui_puts(h, 18, 1, "UZENET BOOTLOADER 6 SETTINGS", 36);
         ui_puts(h, 19, 1, "THEMES, AUDIO, AUTO-BOOT & UPDATES", 36);
+    } else if (h->view_mode == BL6_VIEW_LIVE) {
+        if (h->live_count > 0u) {
+            const UnBoot6LiveEntry *le = &h->live[h->live_sel_idx];
+            ui_puts(h, 18, 1, le->name, 22);
+            char onl[16];
+            snprintf(onl, sizeof(onl), "ONLINE:%u", (unsigned)h->live_total);
+            ui_puts(h, 18, 25, onl, 12);
+            char meta[40];
+            const char *glabel = live_game_label(h, le);
+            if (le->slots > 0u) {
+                snprintf(meta, sizeof(meta), "%.22s  %s %u/%u",
+                         glabel, (le->state == BL6_LIVE_STATE_WAIT) ? "WAIT" : "PLAY",
+                         (unsigned)le->players, (unsigned)le->slots);
+            } else if (le->state == BL6_LIVE_STATE_RADIO) {
+                snprintf(meta, sizeof(meta), "%.24s  RADIO", glabel);
+            } else if (le->rom_id[0]) {
+                snprintf(meta, sizeof(meta), "%.24s  IN GAME", glabel);
+            } else {
+                snprintf(meta, sizeof(meta), "Browsing UzeNet Web / Idle");
+            }
+            ui_puts(h, 19, 1, meta, 36);
+            if (le->rom_id[0]) {
+                uint8_t oi = find_online_by_rom_id(h, le->rom_id);
+                const char *act = (oi != 0xFFu && h->online[oi].local_idx != 0xFFu)
+                                  ? "PRESS A TO LAUNCH LOCAL ROM & JOIN"
+                                  : (oi != 0xFFu ? "PRESS A TO STREAM ROM & JOIN GAME"
+                                                 : "PRESS A TO LAUNCH MATCHING SD ROM");
+                ui_puts(h, 20, 1, act, 36);
+            } else {
+                ui_puts(h, 20, 1, "PLAYER NOT IN A JOINABLE GAME", 36);
+            }
+        } else {
+            ui_puts(h, 18, 1, "UZENET LIVE PRESENCE", 36);
+            ui_puts(h, 19, 1, "SEE ONLINE PLAYERS & JOIN GAMES", 36);
+        }
     } else if (h->view_mode == BL6_VIEW_ONLINE && h->online_count > 0) {
         const UnBoot6OnlineEntry *oe = &h->online[h->online_sel_idx];
         ui_puts(h, 18, 1, oe->title[0] ? oe->title : oe->filename, 36);
@@ -1179,6 +1315,13 @@ static void ui_render(UnBoot6Host *h)
         snprintf(meta, sizeof(meta), "%-12s ID:%-8s B:%lu",
                  oe->filename, oe->id, (unsigned long)oe->build);
         ui_puts(h, 19, 1, meta, 36);
+        uint8_t lp = live_players_for_rom_id(h, oe->id);
+        if (lp > 0u) {
+            char lmsg[38];
+            snprintf(lmsg, sizeof(lmsg), "LIVE NOW: %u PLAYER%s ONLINE",
+                     (unsigned)lp, lp == 1u ? "" : "S");
+            ui_puts(h, 20, 1, lmsg, 36);
+        }
     } else if (h->view_mode == BL6_VIEW_SD && sd_visible_count(h) > 0u) {
         const UnBoot6RomEntry *e = &h->roms[h->sel_idx];
         if (e->is_dir) {
@@ -1195,6 +1338,14 @@ static void ui_render(UnBoot6Host *h)
                 ui_puts(h, 18, 33, yr, 4);
             }
             ui_puts(h, 19, text_col, e->author[0] ? e->author : "Uzebox ROM", max_w);
+            if (e->online_idx != 0xFFu && h->online && e->online_idx < h->online_count) {
+                uint8_t lp = live_players_for_rom_id(h, h->online[e->online_idx].id);
+                if (lp > 0u) {
+                    char ltag[8];
+                    snprintf(ltag, sizeof(ltag), "%uP", (unsigned)(lp > 99u ? 99u : lp));
+                    ui_puts(h, 19, 33, ltag, 4);
+                }
+            }
             if (h->sel_desc1[0]) {
                 ui_puts(h, 20, 1, h->sel_desc1, 36);
             }
@@ -1214,15 +1365,21 @@ static void ui_render(UnBoot6Host *h)
         ui_puts(h, 22, 1, "U/D:CHAN  L/R:ADJUST  B/A:BACK", 36);
     } else if (h->view_mode == BL6_VIEW_SETTINGS) {
         ui_puts(h, 22, 1, "U/D:ITEM  L/R/A:CHANGE  B/SEL:BACK", 36);
+    } else if (h->view_mode == BL6_VIEW_LIVE) {
+        ui_puts(h, 22, 1, "A:JOIN Y:REFRESH L/R:TAB SEL:SET", 36);
     } else if (h->view_mode == BL6_VIEW_ONLINE) {
-        ui_puts(h, 22, 1, "A:PLAY X:SAVE L/R:SD Y:SYNC SEL:SET", 36);
+        ui_puts(h, 22, 1, "A:PLAY X:SAVE L/R:TAB Y:SYNC SEL:SET", 36);
     } else {
-        ui_puts(h, 22, 1, "A:RUN X:FAV Y:FILT L/R:NET SEL:SET", 36);
+        ui_puts(h, 22, 1, "A:RUN X:FAV Y:FILT L/R:TAB SEL:SET", 36);
     }
 
     /* Row 23: Clean BL5-style version & index/total footer */
-    char info[40];
-    if (h->view_mode == BL6_VIEW_ONLINE) {
+    char info[48];
+    if (h->view_mode == BL6_VIEW_LIVE) {
+        unsigned cur = h->live_count ? (unsigned)(h->live_sel_idx + 1u) : 0u;
+        snprintf(info, sizeof(info), "%s  %u/%u  ONLINE:%u",
+                 BL6_VERSION_STR, cur, (unsigned)h->live_count, (unsigned)h->live_total);
+    } else if (h->view_mode == BL6_VIEW_ONLINE) {
         unsigned cur = h->online_count ? (unsigned)(h->online_sel_idx + 1u) : 0u;
         snprintf(info, sizeof(info), "%s  %u/%u  ONLINE",
                  BL6_VERSION_STR, cur, (unsigned)h->online_count);
@@ -1252,6 +1409,11 @@ static void ui_render(UnBoot6Host *h)
         h->ui_ctrl[BL6_CTRL_ICON_Y] = BL6_CUR_HIDDEN;
     } else if (h->view_mode == BL6_VIEW_SETTINGS) {
         h->ui_ctrl[BL6_CTRL_HL_LINE] = (uint8_t)((5u + h->settings_sel) * 8u);
+        h->ui_ctrl[BL6_CTRL_HL_COLOR] = hl_col;
+        h->ui_ctrl[BL6_CTRL_ICON_Y] = BL6_CUR_HIDDEN;
+    } else if (h->view_mode == BL6_VIEW_LIVE && h->live_count > 0u) {
+        uint8_t vis_row = (uint8_t)(h->live_sel_idx - h->live_scroll_top);
+        h->ui_ctrl[BL6_CTRL_HL_LINE] = (uint8_t)((2u + vis_row) * 8u);
         h->ui_ctrl[BL6_CTRL_HL_COLOR] = hl_col;
         h->ui_ctrl[BL6_CTRL_ICON_Y] = BL6_CUR_HIDDEN;
     } else if (h->view_mode == BL6_VIEW_ONLINE && h->online_count > 0) {
@@ -2184,6 +2346,102 @@ bool un_boot6_sync_online(UnBoot6Host *h)
     return sync_online_rucat3_http(h);
 }
 
+int un_boot6_parse_ruliv1(UnBoot6Host *h, const uint8_t *buf, size_t len)
+{
+    if (!h || !buf || len < BL6_RULIV1_HEADER_LEN ||
+        memcmp(buf, BL6_RULIV1_MAGIC, 8u) != 0) {
+        return -1;
+    }
+    uint16_t total = rd_le16(buf + 8u);
+    uint8_t cnt = buf[10];
+    size_t avail = (len - BL6_RULIV1_HEADER_LEN) / BL6_RULIV1_RECORD_LEN;
+    uint8_t lim = cnt;
+    if ((size_t)lim > avail) {
+        lim = (uint8_t)avail;
+    }
+    if (lim > BL6_MAX_LIVE) {
+        lim = (uint8_t)BL6_MAX_LIVE;
+    }
+    h->live_count = 0u;
+    for (uint8_t i = 0u; i < lim; ++i) {
+        const uint8_t *r = buf + BL6_RULIV1_HEADER_LEN + (size_t)i * BL6_RULIV1_RECORD_LEN;
+        UnBoot6LiveEntry *le = &h->live[h->live_count++];
+        memset(le, 0, sizeof(*le));
+        trim_copy(le->name, sizeof(le->name), r, 15u);
+        trim_copy(le->rom_id, sizeof(le->rom_id), r + 16u, 8u);
+        le->state = r[24];
+        le->players = r[25];
+        le->slots = r[26];
+    }
+    h->live_total = total;
+    h->live_synced = 1u;
+    h->live_refresh_ticks = 0u;
+    if (h->live_count == 0u || h->live_sel_idx >= h->live_count) {
+        h->live_sel_idx = 0u;
+        h->live_scroll_top = 0u;
+    }
+    return (int)h->live_count;
+}
+
+static bool sync_live_http(UnBoot6Host *h, bool quiet)
+{
+    if (!h || !h->io.http_get_range) {
+        return false;
+    }
+    uint8_t hdr[BL6_RULIV1_HEADER_LEN];
+    uint32_t total_bytes = 0u;
+    int got = h->io.http_get_range(h->io.ctx, "live.bin", 0u, hdr, sizeof(hdr), &total_bytes);
+    if (got != (int)sizeof(hdr) || memcmp(hdr, BL6_RULIV1_MAGIC, 8u) != 0) {
+        return false;
+    }
+    uint16_t live_total = rd_le16(hdr + 8u);
+    uint8_t cnt = hdr[10];
+    uint8_t lim = (cnt > BL6_MAX_LIVE) ? (uint8_t)BL6_MAX_LIVE : cnt;
+    uint8_t parsed = 0u;
+    while (parsed < lim) {
+        uint8_t batch = (uint8_t)(lim - parsed);
+        if (batch > 16u) {
+            batch = 16u; /* 16 x 28 B = 448 B fits in net_dl_buf[512] */
+        }
+        uint32_t off = BL6_RULIV1_HEADER_LEN + (uint32_t)parsed * BL6_RULIV1_RECORD_LEN;
+        size_t want = (size_t)batch * BL6_RULIV1_RECORD_LEN;
+        int n = h->io.http_get_range(h->io.ctx, "live.bin", off, h->sec_u.net_dl_buf, want, NULL);
+        if (n != (int)want) {
+            return false;
+        }
+        for (uint8_t i = 0u; i < batch; ++i) {
+            const uint8_t *r = h->sec_u.net_dl_buf + (size_t)i * BL6_RULIV1_RECORD_LEN;
+            UnBoot6LiveEntry *le = &h->live[parsed + i];
+            memset(le, 0, sizeof(*le));
+            trim_copy(le->name, sizeof(le->name), r, 15u);
+            trim_copy(le->rom_id, sizeof(le->rom_id), r + 16u, 8u);
+            le->state = r[24];
+            le->players = r[25];
+            le->slots = r[26];
+        }
+        parsed = (uint8_t)(parsed + batch);
+    }
+    h->live_total = live_total;
+    h->live_count = parsed;
+    h->live_synced = 1u;
+    h->live_refresh_ticks = 0u;
+    h->wifi_bars = 3u;
+    if (h->live_count == 0u || h->live_sel_idx >= h->live_count) {
+        h->live_sel_idx = 0u;
+        h->live_scroll_top = 0u;
+    }
+    if (!quiet) {
+        snprintf(h->status_msg, sizeof(h->status_msg), "LIVE: %u PLAYER%s ONLINE",
+                 (unsigned)h->live_total, h->live_total == 1u ? "" : "S");
+    }
+    return true;
+}
+
+bool un_boot6_sync_live(UnBoot6Host *h)
+{
+    return sync_live_http(h, false);
+}
+
 /* Fetch next 512-byte (or tail) block at h->net_dl_offset into h->sec_u.net_dl_buf.
  * Returns bytes fetched (>0), 0 on EOF, or <0 on network error. */
 static int net_dl_fetch_block(UnBoot6Host *h)
@@ -2829,6 +3087,7 @@ static bool activate_setting(UnBoot6Host *h, int dir)
     case 9u: /* Online Sync */
     default:
         (void)un_boot6_sync_online(h);
+        (void)sync_live_http(h, true);
         un_boot6_play_sfx(h, BL6_SFX_CONFIRM);
         return false;
     }
@@ -2939,6 +3198,24 @@ static void decode_ps2_keyboard(UnBoot6Host *h, uint8_t scan,
 
 static bool jump_list_to_char(UnBoot6Host *h, char ch)
 {
+    if (h->view_mode == BL6_VIEW_LIVE) {
+        if (h->live_count == 0u) {
+            return false;
+        }
+        for (uint8_t step = 1u; step <= h->live_count; ++step) {
+            uint8_t idx = (uint8_t)((h->live_sel_idx + step) % h->live_count);
+            const UnBoot6LiveEntry *le = &h->live[idx];
+            char first = le->name[0];
+            if (first >= 'a' && first <= 'z') first = (char)(first - 32);
+            if (first == ch) {
+                h->live_sel_idx = idx;
+                h->status_msg[0] = '\0';
+                un_boot6_play_sfx(h, BL6_SFX_MOVE);
+                return true;
+            }
+        }
+        return false;
+    }
     if (h->view_mode == BL6_VIEW_ONLINE) {
         if (h->online_count == 0u) {
             return false;
@@ -2978,6 +3255,59 @@ static bool jump_list_to_char(UnBoot6Host *h, char ch)
             }
         }
     }
+    return false;
+}
+
+/* One-click join from [LIVE] view: boot local ROM (auto-updating if enabled) or stream from online catalog. */
+static bool live_join_selected(UnBoot6Host *h)
+{
+    if (h->live_count == 0u || h->live_sel_idx >= h->live_count) {
+        return false;
+    }
+    const UnBoot6LiveEntry *le = &h->live[h->live_sel_idx];
+    if (!le->rom_id[0]) {
+        snprintf(h->status_msg, sizeof(h->status_msg), "PLAYER NOT IN A GAME");
+        return false;
+    }
+    uint8_t oi = find_online_by_rom_id(h, le->rom_id);
+    if (oi != 0xFFu) {
+        const UnBoot6OnlineEntry *oe = &h->online[oi];
+        if (oe->local_idx != 0xFFu && oe->local_idx < h->rom_count) {
+            const UnBoot6RomEntry *re = &h->roms[oe->local_idx];
+            if (h->auto_update && re->update_avail &&
+                un_boot6_start_online_download(h, oi, true, true)) {
+                render_flash_modal(h, " UPDATING ROM ", re->name,
+                                   "DOWNLOADING UPDATE TO SD", 0u, false,
+                                   BL6_VFLAG_BLANK_PROG);
+                h->fat_cur_lba = h->fat_lba;
+                send_sd_read(h, h->fat_cur_lba);
+                return true;
+            }
+            send_boot_sd(h, re->cluster);
+            return true;
+        }
+        if (un_boot6_start_online_download(h, oi, false, true)) {
+            render_flash_modal(h, " JOINING GAME ",
+                               oe->title[0] ? oe->title : oe->filename,
+                               "STREAMING TO AVR FLASH", 0u, false,
+                               BL6_VFLAG_BLANK_PROG);
+            net_flash_step_block(h);
+            return true;
+        }
+    }
+    /* Fallback: match SD 8.3 stem directly against Room ROM ID */
+    size_t rlen = strlen(le->rom_id);
+    for (uint8_t i = 0u; i < h->rom_count; ++i) {
+        const UnBoot6RomEntry *re = &h->roms[i];
+        if (re->is_dir) continue;
+        const char *dot = strchr(re->filename, '.');
+        size_t slen = dot ? (size_t)(dot - re->filename) : strlen(re->filename);
+        if (slen == rlen && strncmp(re->filename, le->rom_id, rlen) == 0) {
+            send_boot_sd(h, re->cluster);
+            return true;
+        }
+    }
+    snprintf(h->status_msg, sizeof(h->status_msg), "ROM %.8s NOT FOUND", le->rom_id);
     return false;
 }
 
@@ -3025,11 +3355,28 @@ static void handle_ui_input(UnBoot6Host *h)
         h->sd_retry_ticks = 0u;
     }
 
+    /* Live players periodic auto-refresh (~10s while viewing [LIVE] tab) */
+    if (h->view_mode == BL6_VIEW_LIVE && h->io.http_get_range && pressed == 0u && kb_btns == 0u) {
+        if (++h->live_refresh_ticks >= 600u) {
+            h->live_refresh_ticks = 0u;
+            if (sync_live_http(h, true)) {
+                dirty = true;
+            }
+        }
+    } else if (h->view_mode != BL6_VIEW_LIVE) {
+        h->live_refresh_ticks = 0u;
+    }
+
     /* Keyboard Home/End and A-Z/0-9 type-to-jump (works alongside mouse or joypad!) */
     if (kb_jump != 0 && jump_list_to_char(h, kb_jump)) {
         dirty = true;
     } else if (kb_home_end != 0) {
-        if (h->view_mode == BL6_VIEW_ONLINE && h->online_count > 0u) {
+        if (h->view_mode == BL6_VIEW_LIVE && h->live_count > 0u) {
+            h->live_sel_idx = (kb_home_end < 0) ? 0u : (uint8_t)(h->live_count - 1u);
+            h->status_msg[0] = '\0';
+            un_boot6_play_sfx(h, BL6_SFX_MOVE);
+            dirty = true;
+        } else if (h->view_mode == BL6_VIEW_ONLINE && h->online_count > 0u) {
             h->online_sel_idx = (kb_home_end < 0) ? 0u : (uint8_t)(h->online_count - 1u);
             h->status_msg[0] = '\0';
             un_boot6_play_sfx(h, BL6_SFX_MOVE);
@@ -3074,20 +3421,26 @@ static void handle_ui_input(UnBoot6Host *h)
             uint8_t row = (uint8_t)(h->mouse_y / 8);
             uint8_t col = (uint8_t)(h->mouse_x / 6);
             if (row == 0u) {
-                /* Click header bar tabs: [SD] (13..17), [NET] (18..23), [SET] (24..29) */
-                if (col >= 24u && col <= 29u) {
+                /* Click header bar tabs: [SD] (11..14), [NET] (15..19), [LIVE] (20..25), [SET] (26..30) */
+                if (col >= 26u && col <= 30u) {
                     if (h->view_mode == BL6_VIEW_SETTINGS || h->view_mode == BL6_VIEW_COLORS) {
                         close_settings(h);
                     } else {
                         open_settings(h);
                     }
-                } else if (col >= 18u && col <= 23u) {
+                } else if (col >= 20u && col <= 25u) {
+                    h->view_mode = BL6_VIEW_LIVE;
+                    if (!h->live_synced) {
+                        (void)un_boot6_sync_live(h);
+                    }
+                    un_boot6_play_sfx(h, BL6_SFX_MOVE);
+                } else if (col >= 15u && col <= 19u) {
                     h->view_mode = BL6_VIEW_ONLINE;
                     if (!h->online_synced && !h->t5_catalog_active) {
                         (void)un_boot6_sync_online(h);
                     }
                     un_boot6_play_sfx(h, BL6_SFX_MOVE);
-                } else if (col >= 13u && col <= 17u) {
+                } else if (col >= 11u && col <= 14u) {
                     h->view_mode = BL6_VIEW_SD;
                     un_boot6_play_sfx(h, BL6_SFX_MOVE);
                 } else {
@@ -3097,6 +3450,12 @@ static void handle_ui_input(UnBoot6Host *h)
                         h->view_mode = BL6_VIEW_ONLINE;
                         if (!h->online_synced && !h->t5_catalog_active) {
                             (void)un_boot6_sync_online(h);
+                        }
+                        un_boot6_play_sfx(h, BL6_SFX_MOVE);
+                    } else if (h->view_mode == BL6_VIEW_ONLINE) {
+                        h->view_mode = BL6_VIEW_LIVE;
+                        if (!h->live_synced) {
+                            (void)un_boot6_sync_live(h);
                         }
                         un_boot6_play_sfx(h, BL6_SFX_MOVE);
                     } else {
@@ -3124,7 +3483,22 @@ static void handle_ui_input(UnBoot6Host *h)
                     dirty = true;
                 }
             } else if (row >= 2u && row < 2u + BL6_LIST_VISIBLE_ROWS) {
-                if (h->view_mode == BL6_VIEW_ONLINE) {
+                if (h->view_mode == BL6_VIEW_LIVE) {
+                    uint8_t idx = (uint8_t)(h->live_scroll_top + (row - 2u));
+                    if (idx < h->live_count) {
+                        if (idx == h->live_sel_idx) {
+                            if (live_join_selected(h)) {
+                                return;
+                            }
+                            dirty = true;
+                        } else {
+                            h->live_sel_idx = idx;
+                            h->status_msg[0] = '\0';
+                            un_boot6_play_sfx(h, BL6_SFX_MOVE);
+                            dirty = true;
+                        }
+                    }
+                } else if (h->view_mode == BL6_VIEW_ONLINE) {
                     uint8_t idx = (uint8_t)(h->online_scroll_top + (row - 2u));
                     if (idx < h->online_count) {
                         if (idx == h->online_sel_idx) {
@@ -3175,6 +3549,12 @@ static void handle_ui_input(UnBoot6Host *h)
                 if (col >= 28u) {
                     open_settings(h);
                     dirty = true;
+                } else if (h->view_mode == BL6_VIEW_LIVE) {
+                    if (col >= 7u && col <= 17u) {
+                        (void)un_boot6_sync_live(h);
+                        un_boot6_play_sfx(h, BL6_SFX_CONFIRM);
+                        dirty = true;
+                    }
                 } else if (h->view_mode == BL6_VIEW_ONLINE && h->online_count > 0u) {
                     if (col >= 7u && col < 15u) {
                         if (un_boot6_start_online_download(h, h->online_sel_idx, true, false)) {
@@ -3282,21 +3662,56 @@ static void handle_ui_input(UnBoot6Host *h)
             dirty = true;
         }
     } else if (pressed != 0u) {
-        /* Standard SNES joypad / keyboard navigation in SD / ONLINE views */
+        /* Standard SNES joypad / keyboard navigation in SD / ONLINE / LIVE views */
         if (pressed & BL6_BTN_SELECT) {
             open_settings(h);
             dirty = true;
         } else if (pressed & (BL6_BTN_LEFT | BL6_BTN_RIGHT)) {
+            bool right = (pressed & BL6_BTN_RIGHT) != 0u;
             if (h->view_mode == BL6_VIEW_SD) {
-                h->view_mode = BL6_VIEW_ONLINE;
-                if (!h->online_synced && !h->t5_catalog_active) {
-                    (void)un_boot6_sync_online(h);
-                }
+                h->view_mode = right ? BL6_VIEW_ONLINE : BL6_VIEW_LIVE;
+            } else if (h->view_mode == BL6_VIEW_ONLINE) {
+                h->view_mode = right ? BL6_VIEW_LIVE : BL6_VIEW_SD;
             } else {
-                h->view_mode = BL6_VIEW_SD;
+                h->view_mode = right ? BL6_VIEW_SD : BL6_VIEW_ONLINE;
+            }
+            if (h->view_mode == BL6_VIEW_ONLINE && !h->online_synced && !h->t5_catalog_active) {
+                (void)un_boot6_sync_online(h);
+            } else if (h->view_mode == BL6_VIEW_LIVE && !h->live_synced) {
+                (void)un_boot6_sync_live(h);
             }
             un_boot6_play_sfx(h, BL6_SFX_MOVE);
             dirty = true;
+        } else if (h->view_mode == BL6_VIEW_LIVE) {
+            if ((pressed & BL6_BTN_DOWN) && h->live_count > 0u) {
+                h->live_sel_idx = (uint8_t)((h->live_sel_idx + 1u) % h->live_count);
+                h->status_msg[0] = '\0';
+                un_boot6_play_sfx(h, BL6_SFX_MOVE);
+                dirty = true;
+            }
+            if ((pressed & BL6_BTN_UP) && h->live_count > 0u) {
+                h->live_sel_idx = (h->live_sel_idx == 0u) ? (uint8_t)(h->live_count - 1u)
+                                                          : (uint8_t)(h->live_sel_idx - 1u);
+                h->status_msg[0] = '\0';
+                un_boot6_play_sfx(h, BL6_SFX_MOVE);
+                dirty = true;
+            }
+            if ((pressed & (BL6_BTN_START | BL6_BTN_A)) && h->live_count > 0u) {
+                if (live_join_selected(h)) {
+                    return;
+                }
+                dirty = true;
+            }
+            if (pressed & BL6_BTN_B) {
+                h->view_mode = BL6_VIEW_SD;
+                un_boot6_play_sfx(h, BL6_SFX_MOVE);
+                dirty = true;
+            }
+            if (pressed & BL6_BTN_Y) {
+                (void)un_boot6_sync_live(h);
+                un_boot6_play_sfx(h, BL6_SFX_CONFIRM);
+                dirty = true;
+            }
         } else if (h->view_mode == BL6_VIEW_ONLINE) {
             if ((pressed & BL6_BTN_DOWN) && h->online_count > 0) {
                 h->online_sel_idx = (uint8_t)((h->online_sel_idx + 1u) % h->online_count);
@@ -4109,6 +4524,9 @@ static bool on_reply_complete(UnBoot6Host *h)
             (void)un_boot6_sync_online(h);
         } else if (h->online_synced) {
             reconcile_online_catalog(h);
+        }
+        if (!h->live_synced && h->io.http_get_range) {
+            (void)sync_live_http(h, true);
         }
         if (!h->boot_sfx_played) {
             h->boot_sfx_played = 1u;
