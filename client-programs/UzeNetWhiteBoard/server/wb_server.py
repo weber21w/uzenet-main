@@ -589,6 +589,7 @@ class WhiteboardHub:
             return
         room.members.pop(client.uid, None)
         ucnt = min(255, len(room.members))
+        print(f"[WB] {client.label} (uid={client.uid}) left room #{rid} (users={ucnt})", flush=True)
         pkt = struct.pack("<BHB", WB_S_PEER_LEFT, client.uid, ucnt)
         for m in list(room.members.values()):
             try:
@@ -616,8 +617,8 @@ class WhiteboardHub:
                 for m in room.members.values():
                     if not m.pending_sync_rows:
                         continue
-                    # Send up to 2 packets per tick per client so UMX 4-slot FIFO stays smooth
-                    for _ in range(2):
+                    # Send 1 packet per tick per client (60 pkts/s) so real ESP8266's 4-slot UMX queue never overflows
+                    for _ in range(1):
                         if not m.pending_sync_rows:
                             break
                         start_row = m.pending_sync_rows[0]
@@ -748,6 +749,7 @@ class WhiteboardHub:
                 name10 = room.name10
                 ucnt = len(room.members)
             print(f"[WB] Room #{rid} '{name}' created by {client.label} (uid={client.uid})", flush=True)
+            print(f"[WB] {client.label} (uid={client.uid}) joined room #{rid} '{room.name}' (users={ucnt}, snap_rows={len(non_blank)})", flush=True)
             client.send_draw(struct.pack("<BBBHB", WB_S_ROOM_JOINED, 0, rid, client.uid, ucnt) + name10)
             return
 
@@ -780,6 +782,7 @@ class WhiteboardHub:
                 for m in room.members.values():
                     if m is not client:
                         notify.append((m, u_pkt))
+            print(f"[WB] {client.label} (uid={client.uid}) joined room #{rid} '{room.name}' (users={ucnt}, snap_rows={len(non_blank)})", flush=True)
             client.send_draw(struct.pack("<BBBHB", WB_S_ROOM_JOINED, 0, rid, client.uid, ucnt) + name10)
             for m, pkt in notify:
                 try:
@@ -1026,6 +1029,7 @@ class UmxUdpServer:
         if peer is None:
             peer = UdpPeer(addr, self.sid, self.key, self.sock, self.hub)
             self.peers[addr] = peer
+            print(f"[WB UDP] New peer {addr[0]}:{addr[1]} (uid={peer.client.uid})", flush=True)
         peer.client.last_seen = time.monotonic()
         if not (flags & UMX_FLAG_UNRELIABLE) and pkt_seq > peer.rx_contig:
             peer.rx_contig = pkt_seq
@@ -1193,6 +1197,7 @@ class UmxWsServer:
                 f"Sec-WebSocket-Accept: {accept}\r\n\r\n".encode("ascii")
             )
             conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            print(f"[WB WS] Client connected {addr[0]}:{addr[1]} (uid={client.uid})", flush=True)
 
             while not self.stop_ev.is_set():
                 rdy, _, _ = select.select([conn], [], [], 0.25)

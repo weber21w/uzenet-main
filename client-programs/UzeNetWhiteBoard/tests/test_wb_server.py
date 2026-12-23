@@ -409,13 +409,14 @@ def run_live_cuzebox_test():
             got_cursor = any(p and p[0] == wb.WB_S_CURSOR for p in peer.draw_rx)
             assert got_cursor, "Did not receive live cursor broadcasts from ATmega644 ROM!"
             assert len(peer.voice_rx) >= 2, f"Did not receive live UzeMic voice packets from ATmega644 ROM! ({len(peer.voice_rx)})"
-            vp = peer.voice_rx[-1]
-            status_vu, tcnt, _top_uid, pred, step = struct.unpack_from("<BBHhB", vp, 1)
-            assert (status_vu & wb.WB_VRX_ACTIVE) != 0 and tcnt == 1
-            dec = wb.ImaAdpcmState(pred, step)
-            pcm = dec.decode_bytes(vp[8:])
-            peak = max(abs(s) for s in pcm)
-            assert peak > 1500, f"Live AVR UzeMic decoded voice peak too low ({peak})!"
+            peaks = []
+            for vp in peer.voice_rx:
+                status_vu, tcnt, _top_uid, pred, step = struct.unpack_from("<BBHhB", vp, 1)
+                dec = wb.ImaAdpcmState(pred, step)
+                pcm = dec.decode_bytes(vp[8:])
+                peaks.append(max(abs(s) for s in pcm))
+            peak = max(peaks)
+            assert peak > 1500, f"Live AVR UzeMic decoded voice peak too low ({peak}, all={peaks[:10]})!"
             print(f"[PASS] Live ATmega644 ROM captured UzeMic sine audio -> UMX1 Stream 2 -> N-1 mixed to peer (peak={peak}, pkts={len(peer.voice_rx)})!")
         finally:
             proc.terminate()

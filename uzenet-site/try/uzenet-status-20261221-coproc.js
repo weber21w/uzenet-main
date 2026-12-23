@@ -323,8 +323,8 @@
     socket.send(new Uint8Array([3]));
   };
   async function connectOnline(asGuest = false, retry = false, keepRadioCpu = false) {
-    if (unmuxTube) {
-      if (unmuxSocket) closeUnmux('UzenetTube disconnected. Click Connect online to reconnect.');
+    if (unmuxTube || unmuxWb) {
+      if (unmuxSocket) closeUnmux(unmuxWb ? 'UzeNetWhiteBoard disconnected. Click Connect online to reconnect.' : 'UzenetTube disconnected. Click Connect online to reconnect.');
       else openUnmux();
       return;
     }
