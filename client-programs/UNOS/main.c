@@ -2279,7 +2279,7 @@ static uint8_t stream_next_chunk(void) {
     uint16_t want = (rem > max_rows) ? max_rows : rem;
     coproc_cmd_fb_read_lines_t rl = {
         (uint16_t)(stream_y - fb_y_off), want,
-        stream_force_rle ? COPROC_FB_PACK_RLE : COPROC_FB_PACK_DIRTY_RLE, 0u
+        (stream_force_rle || fb_band_h < UZEOS_SCREEN_H) ? COPROC_FB_PACK_RLE : COPROC_FB_PACK_DIRTY_RLE, 0u
     };
     uint8_t got = 0u;
     if (!uos_coproc_ready) {
@@ -2544,6 +2544,7 @@ static void handle_pointer(const UosPointerInput *p) {
                 if (id != 0xFFu && (drag_mode == DRAG_MOVE || drag_mode == DRAG_RESIZE)) {
                     WmWindow *w = &wins[id];
                     if (drag_rx != w->x || drag_ry != w->y || drag_rw != w->w || drag_rh != w->h) {
+                        streaming = 0u;
                         mark_win_dirty(id);
                         w->x = drag_rx; w->y = drag_ry; w->w = drag_rw; w->h = drag_rh;
                         mark_win_dirty(id);
