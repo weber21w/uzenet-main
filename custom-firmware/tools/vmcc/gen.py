@@ -549,7 +549,9 @@ class FuncGen:
             self.insi(I.SYS, 0, I.SYS_HALT)
             return None
         if n == '__fb_draw':
-            return self.fb_draw(e)
+            return self.fb_draw(e, I.SYS_FB_DRAW)
+        if n == '__apu_write':
+            return self.fb_draw(e, I.SYS_APU_WRITE)
         a = self.gen_operand(e.args[0])
         b, (a,) = self.hold([a], e.args[1], lambda: self.gen_operand(e.args[1]))
         d = a[0] if a[1] else (b[0] if b[1] else self.alloc(e.tok))
@@ -560,7 +562,7 @@ class FuncGen:
             self.free(b[0])
         return d
 
-    def fb_draw(self, e):
+    def fb_draw(self, e, sys_op=I.SYS_FB_DRAW):
         """SYS FB_DRAW takes r1 = data offset, r2 = length and returns r1.
         Same register discipline as a call: live temporaries go to the stack
         while r1/r2 are in use."""
@@ -576,7 +578,7 @@ class FuncGen:
             self.free(r)
         self.load(T_INT, 1, SP, 0)
         self.load(T_INT, 2, SP, 4)
-        self.insi(I.SYS, 0, I.SYS_FB_DRAW)
+        self.insi(I.SYS, 0, sys_op)
         self.used.update(live)
         res = self.alloc(e.tok)
         self.mov(res, 1)

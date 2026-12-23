@@ -185,6 +185,7 @@ INTRINSICS = {
     '__mulq': (T_INT, 2),
     '__divq': (T_INT, 2),
     '__fb_draw': (T_INT, 2),
+    '__apu_write': (T_INT, 2),
 }
 
 
@@ -1491,7 +1492,7 @@ class Parser:
             rty, n = INTRINSICS[fn.name]
             if len(args) != n:
                 raise CompileError('%s takes %d arguments' % (fn.name, n), tok)
-            if fn.name == '__fb_draw' and args and self.rval(args[0]).ty.kind == 'ptr':
+            if fn.name in ('__fb_draw', '__apu_write') and args and self.rval(args[0]).ty.kind == 'ptr':
                 args = [self.rval(args[0]), self.convert(args[1], T_INT, tok)]
             else:
                 args = [self.convert(a, T_INT, tok) for a in args]
