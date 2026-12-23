@@ -70,8 +70,8 @@ volatile uint8_t  uos_coproc_chat_cnt;
 volatile uint8_t  uos_coproc_web_cnt;
 
 #define UCP_RX_CAP        512u
-#define UCP_TX_CAP         58u /* 6B hdr + 58B = 64B: single un_worker budget=64 wake */
-#define UCP_CHUNK_ROWS      2u /* 2 RLE rows fits cleanly in one 2.86ms VBlank @ 447k */
+#define UCP_TX_CAP         61u /* 3B 0xA6 short hdr + 61B = 64B: single un_worker budget=64 wake */
+#define UCP_CHUNK_ROWS      2u /* 2 RLE rows fits cleanly in one VBlank @ 894k */
 
 /* ESP8266 20 KiB Arena Slot Allocation (total 14,043 B <= 20,480 B!) */
 #define SLOT_FONT5X7        0u  /*   475 B */
@@ -184,8 +184,13 @@ static void uart_tx_buf(const void *p, uint16_t n) {
     while (n--) uart_tx(*q++);
 }
 static void coproc_tx_hdr(uint8_t op, uint8_t flags, uint16_t len) {
-    uint8_t h[6] = { COPROC_SYNC_MAGIC, op, ++ucp_seq, flags, (uint8_t)len, (uint8_t)(len >> 8) };
-    uart_tx_buf(h, 6u);
+    if (len <= 255u && !(flags & COPROC_FLAG_NO_ACK)) {
+        uint8_t sh[3] = { COPROC_SYNC_SHORT, op, (uint8_t)len };
+        uart_tx_buf(sh, 3u);
+    } else {
+        uint8_t h[6] = { COPROC_SYNC_MAGIC, op, ++ucp_seq, flags, (uint8_t)len, (uint8_t)(len >> 8) };
+        uart_tx_buf(h, 6u);
+    }
 }
 static void uart_puts_P(PGM_P s) {
     for (;;) {
@@ -201,7 +206,7 @@ static void spin_wait(uint16_t units) {
 
 static void uart_flush_rx(void) __attribute__((noinline));
 static void uart_flush_rx(void) { while (UCSR0A & _BV(RXC0)) { volatile uint8_t d = UDR0; (void)d; } }
-/* Compact NO_CRC frame receiver (max_k x 256 poll iterations) */
+/* Compact 0xA6 short / 0xA5 NO_CRC frame receiver (max_k x 256 poll iterations) */
 static uint8_t coproc_recv_reply(uint8_t expect_op, uint16_t max_k) {
     uint16_t pos = 0u, need = COPROC_HDR_SIZE;
     while (max_k--) {
@@ -209,10 +214,18 @@ static uint8_t coproc_recv_reply(uint8_t expect_op, uint16_t max_k) {
         do {
             if (UCSR0A & _BV(RXC0)) {
                 uint8_t b = UDR0;
-                if (pos == 0u && b != COPROC_SYNC_MAGIC) continue;
+                if (pos == 0u && b != COPROC_SYNC_MAGIC && b != COPROC_SYNC_SHORT) continue;
                 if (pos < UCP_RX_CAP) rx_buf[pos] = b;
                 pos++;
-                if (pos == COPROC_HDR_SIZE) {
+                if (rx_buf[0] == COPROC_SYNC_SHORT && pos == COPROC_SHORT_HDR_SIZE) {
+                    ucp_rx.hdr.magic  = COPROC_SYNC_SHORT;
+                    ucp_rx.hdr.opcode = rx_buf[1];
+                    ucp_rx.hdr.seq    = 0u;
+                    ucp_rx.hdr.flags  = COPROC_FLAG_NO_CRC;
+                    ucp_rx.hdr.length = rx_buf[2];
+                    pos  = COPROC_HDR_SIZE;
+                    need = (uint16_t)(COPROC_HDR_SIZE + ucp_rx.hdr.length);
+                } else if (rx_buf[0] == COPROC_SYNC_MAGIC && pos == COPROC_HDR_SIZE) {
                     memcpy(&ucp_rx.hdr, rx_buf, COPROC_HDR_SIZE);
                     uint8_t ftr = (ucp_rx.hdr.flags & COPROC_FLAG_NO_CRC) ? 0u : 1u;
                     if (COPROC_HDR_SIZE + ucp_rx.hdr.length + ftr > UCP_RX_CAP) { pos = 0u; need = COPROC_HDR_SIZE; continue; }
@@ -634,6 +647,9 @@ static void draw_append(const void *data, uint16_t n) {
     draw_pos = (uint16_t)(draw_pos + n);
 }
 
+static uint8_t fb_band_h = UZEOS_SCREEN_H; /* 216 (15.5K), or 108/54/36 banded fallback for real ESP8266 DRAM */
+static int16_t fb_y_off = 0;
+
 static uint8_t cp_clip_intersect(int16_t x, int16_t y, uint16_t w, uint16_t h) __attribute__((noinline));
 static uint8_t cp_clip_intersect(int16_t x, int16_t y, uint16_t w, uint16_t h) {
     int16_t x0 = x > cur_dx0 ? x : cur_dx0;
@@ -644,14 +660,14 @@ static uint8_t cp_clip_intersect(int16_t x, int16_t y, uint16_t w, uint16_t h) {
     if (y1 > cur_dy1) y1 = cur_dy1;
     if (x0 >= x1 || y0 >= y1) return 0;
     coproc_fb_op_clip_t op = {
-        COPROC_FB_OP_CLIP, 0, x0, y0, (uint16_t)(x1 - x0), (uint16_t)(y1 - y0)
+        COPROC_FB_OP_CLIP, 0, x0, (int16_t)(y0 - fb_y_off), (uint16_t)(x1 - x0), (uint16_t)(y1 - y0)
     };
     draw_append(&op, sizeof(op));
     return 1;
 }
 static void cp_rect(int16_t x, int16_t y, uint16_t w, uint16_t h, uint8_t c) __attribute__((noinline));
 static void cp_rect(int16_t x, int16_t y, uint16_t w, uint16_t h, uint8_t c) {
-    coproc_fb_op_rect_t op = { COPROC_FB_OP_RECT, c, x, y, w, h };
+    coproc_fb_op_rect_t op = { COPROC_FB_OP_RECT, c, x, (int16_t)(y - fb_y_off), w, h };
     draw_append(&op, sizeof(op));
 }
 static void cp_wallpaper_tile(uint8_t wp_idx, int16_t x0, int16_t y0, int16_t x1, int16_t y1) __attribute__((noinline));
@@ -667,12 +683,13 @@ static void cp_wallpaper_tile(uint8_t wp_idx, int16_t x0, int16_t y0, int16_t x1
             144, 100, UZEOS_SCREEN_W, UZEOS_TASKBAR_Y, 0u, 768u, 915u, 0u, 0u
         };
         memcpy_P(&rz, &rz_img, sizeof(rz));
+        rz.dst_cy = (int16_t)(rz.dst_cy - fb_y_off);
     } else {
         int16_t ax0 = (int16_t)(x0 & ~7), ay0 = (int16_t)(y0 & ~7);
         uint16_t aw = (uint16_t)(((x1 + 7) & ~7) - ax0), ah = (uint16_t)(((y1 + 7) & ~7) - ay0);
         rz = (coproc_fb_op_rotozoom_t){
             COPROC_FB_OP_ROTOZOOM, SLOT_WALLPAPERS, (uint16_t)((uint16_t)wp_idx * 64u),
-            8u, 8u, 8u, (int16_t)(ax0 + (int16_t)(aw >> 1)), (int16_t)(ay0 + (int16_t)(ah >> 1)),
+            8u, 8u, 8u, (int16_t)(ax0 + (int16_t)(aw >> 1)), (int16_t)(ay0 + (int16_t)(ah >> 1) - fb_y_off),
             aw, ah, 0u, 256u, 256u, COPROC_ROTO_FLAG_WRAP, 0u
         };
     }
@@ -686,7 +703,7 @@ static void cp_text_ex(int16_t x, int16_t y, const void *s, uint8_t is_pgm, uint
     if (draw_pos + sizeof(coproc_fb_op_glyph_run_t) + len > UCP_TX_CAP) draw_flush();
     coproc_fb_op_glyph_run_t op = {
         COPROC_FB_OP_GLYPH_RUN, SLOT_FONT5X7, fg, 0, 5, 7, 6, 32, 5,
-        COPROC_GLYPH_FLAG_COLMAJ, x, y, len
+        COPROC_GLYPH_FLAG_COLMAJ, x, (int16_t)(y - fb_y_off), len
     };
     memcpy(tx_buf + draw_pos, &op, sizeof(op));
     draw_pos = (uint16_t)(draw_pos + sizeof(op));
@@ -700,7 +717,7 @@ static void cp_icon16(int16_t x, int16_t y, uint8_t icon_id, uint8_t fg) {
     if (draw_pos + sizeof(coproc_fb_op_glyph_run_t) + 1u > UCP_TX_CAP) draw_flush();
     coproc_fb_op_glyph_run_t op = {
         COPROC_FB_OP_GLYPH_RUN, SLOT_ICONS16, fg, 0, 16, 16, 16, 0, 32,
-        0, x, y, 1
+        0, x, (int16_t)(y - fb_y_off), 1
     };
     memcpy(tx_buf + draw_pos, &op, sizeof(op));
     draw_pos = (uint16_t)(draw_pos + sizeof(op));
@@ -1953,7 +1970,7 @@ static void draw_window(uint8_t id, uint8_t is_top) {
             uint8_t k = uapp_gui_key, p = uapp_gui_pad, tk = uapp_gui_tick_ev;
             uapp_gui_key = 0u; uapp_gui_pad = 0u; uapp_gui_tick_ev = 0u;
             uint8_t ro = tk ? 2u : (uint8_t)((k == 0u && p == 0u && uapp_gui_mbtn == 0u) ? 1u : 0u);
-            (void)uapp_step_vm_gui(x, y, k, p, ro);
+            (void)uapp_step_vm_gui(x, (int16_t)(y - fb_y_off), k, p, ro);
             return;
         }
         dw_btn_bar(18, 12, btns_uapp_pgm, 3u, 1u);
@@ -1979,9 +1996,19 @@ static void composite_dirty_on_coproc(void) {
     /* Flush any modified custom wallpaper into ESP Arena BEFORE compositing */
     if (cur_wallpaper == WP_CUSTOM_IMG) img_flush_to_esp();
 
-    cur_dx0 = dirty_x0; cur_dy0 = dirty_y0;
-    cur_dx1 = dirty_x1; cur_dy1 = dirty_y1;
-    has_dirty = 0;
+    fb_y_off = (fb_band_h < UZEOS_SCREEN_H) ? (int16_t)((dirty_y0 / fb_band_h) * fb_band_h) : 0;
+    cur_dx0 = (fb_band_h < UZEOS_SCREEN_H) ? 0 : dirty_x0;
+    cur_dy0 = dirty_y0;
+    cur_dx1 = (fb_band_h < UZEOS_SCREEN_H) ? UZEOS_SCREEN_W : dirty_x1;
+    cur_dy1 = dirty_y1;
+    int16_t band_end = (int16_t)(fb_y_off + fb_band_h);
+    if (cur_dy1 > band_end) {
+        cur_dy1 = band_end;
+        dirty_y0 = band_end;
+        has_dirty = 1;
+    } else {
+        has_dirty = 0;
+    }
 
     draw_begin();
 
@@ -2138,7 +2165,7 @@ static uint8_t stream_next_chunk(void) {
     uint16_t rem = (uint16_t)(stream_y_end - stream_y);
     uint16_t max_rows = UCP_CHUNK_ROWS;
     uint16_t want = (rem > max_rows) ? max_rows : rem;
-    coproc_cmd_fb_read_lines_t rl = { stream_y, want, COPROC_FB_PACK_DIRTY_RLE, 0 };
+    coproc_cmd_fb_read_lines_t rl = { (uint16_t)(stream_y - fb_y_off), want, COPROC_FB_PACK_DIRTY_RLE, 0 };
     coproc_tx_frame(COPROC_CMD_FB_READ_LINES, &rl, sizeof(rl));
     if (!coproc_recv_reply(COPROC_RSP_FB_LINES, 320u)) {
         uos_coproc_err = 5; streaming = 0; return 0;
@@ -2154,12 +2181,13 @@ static uint8_t stream_next_chunk(void) {
         uint8_t dmask = src[0];
         uint16_t pos = 1u;
         int16_t cy = UosCursorY();
-        uint8_t hit_cur = (uint8_t)(cy + 10 > (int16_t)rh.start_line &&
-                                    cy < (int16_t)(rh.start_line + lines));
+        uint16_t scr_y0 = (uint16_t)(rh.start_line + fb_y_off);
+        uint8_t hit_cur = (uint8_t)(cy + 10 > (int16_t)scr_y0 &&
+                                    cy < (int16_t)(scr_y0 + lines));
         if (hit_cur) UosCursorHide();
         for (uint8_t i = 0u; i < lines; i++) {
             if (!(dmask & (uint8_t)(1u << i))) continue;
-            uint16_t y = (uint16_t)(rh.start_line + i);
+            uint16_t y = (uint16_t)(scr_y0 + i);
             pos = (uint16_t)(pos + ucp_avr_decode_rle_line(
                 src + pos, (uint16_t)(slen - pos), row_buf, UZEOS_FB_STRIDE, 0u));
             if (y < UZEOS_SCREEN_H) {
@@ -2726,14 +2754,17 @@ static uint8_t pa7_enter_once(void) {
     uart_flush_rx();
     DDRA |= _BV(PA7); /* READY */
     uint8_t st = 0u;
-    for (uint16_t sp = 60000u; sp--; ) {
-        for (uint8_t j = 0; j < 20u; j++) {
-            if (UCSR0A & _BV(RXC0)) {
-                uint8_t b = UDR0;
-                if (b == 0x7Eu) { if (st == 4u) return 1u; st = 1u; }
-                else if (st == 1u && b == 0x80u) st = 2u;
-                else if (st == 2u && b == 'U')   st = 3u;
-                else if (st == 3u && b == 'N')   st = 4u;
+    /* Wait up to ~2.0 s for 0x7E-framed UN_ENTERED (matching un_minimal.c 2000 ms timeout) */
+    for (uint8_t outer = 0u; outer < 8u; outer++) {
+        for (uint16_t sp = 60000u; sp--; ) {
+            for (uint8_t j = 0; j < 20u; j++) {
+                if (UCSR0A & _BV(RXC0)) {
+                    uint8_t b = UDR0;
+                    if (b == 0x7Eu) { if (st == 4u) return 1u; st = 1u; }
+                    else if (st == 1u && b == 0x80u) st = 2u;
+                    else if (st == 2u && b == 'U')   st = 3u;
+                    else if (st == 3u && b == 'N')   st = 4u;
+                }
             }
         }
     }
@@ -2750,19 +2781,22 @@ static uint8_t init_coprocessor(void) {
     uart_set_9600();
 
     uint8_t pa7_ok = 0u;
-    for (uint8_t attempt = 0; attempt < 4u && !pa7_ok; attempt++) {
-        if (attempt == 2u) {
-            /* Recovery open-drain PD3 reset if ESP was stuck in a prior session */
+    for (uint8_t attempt = 0; attempt < 6u && !pa7_ok; attempt++) {
+        if (attempt == 2u || attempt == 4u) {
+            /* Recovery open-drain PD3 reset if ESP was stuck at 894k from a prior session */
             DDRD |= _BV(PD3);
             spin_wait(400u);
             DDRD &= (uint8_t)~_BV(PD3);
-            spin_wait(24000u);
+            spin_wait(32000u); /* ~2.45 s for ESP-AT + WiFi boot */
         }
         pa7_ok = pa7_enter_once();
     }
     if (!pa7_ok) { uos_coproc_err = 1; return 0; }
 
-    /* Step 1: Probe 0xA5 coprocessor mux at 9600 bps (zero AT commands!) */
+    /* Step 1: Clear any stale warm-reset ucp_ctx/fb_pixels, then probe 0xA5 mux @ 9600 bps */
+    coproc_tx_hdr(COPROC_CMD_EXIT, (uint8_t)(COPROC_FLAG_NO_CRC | COPROC_FLAG_NO_ACK), 0u);
+    spin_wait(120u);
+    uart_flush_rx();
     uint8_t pong_ok = 0u;
     for (uint8_t tries = 0; tries < 2u && !pong_ok; tries++) {
         coproc_tx_frame(COPROC_CMD_PING, NULL, 0u);
@@ -2791,13 +2825,21 @@ static uint8_t init_coprocessor(void) {
     }
     if (!upload_assets()) { uos_coproc_err = 4; return 0; }
 
-    coproc_cmd_fb_config_t fc = {
-        UZEOS_SCREEN_W, UZEOS_SCREEN_H, COPROC_FMT_2BPP, 3,
-        COPROC_FB_FLAG_PACKED_2BPP, 0, {0}, {0}, {0}
-    };
-    if (!coproc_send_and_ack(COPROC_CMD_FB_CONFIG, &fc, sizeof(fc))) {
-        uos_coproc_err = 6; return 0;
+    /* Try full 288x216 FB (15.5 KiB); on tight real ESP8266 DRAM automatically fall back
+     * to 2-band 288x108 (7.7 KiB), 4-band 288x54 (3.8 KiB), or 6-band 288x36 (2.5 KiB)! */
+    static const uint8_t try_h[4] PROGMEM = { 216u, 108u, 54u, 36u };
+    uint8_t fb_ok = 0u;
+    for (uint8_t hi = 0u; hi < 4u && !fb_ok; hi++) {
+        uint8_t bh = pgm_read_byte(&try_h[hi]);
+        coproc_cmd_fb_config_t fc = {
+            UZEOS_SCREEN_W, bh, COPROC_FMT_2BPP, 3,
+            COPROC_FB_FLAG_PACKED_2BPP, 0, {0}, {0}, {0}
+        };
+        if (coproc_send_and_ack(COPROC_CMD_FB_CONFIG, &fc, sizeof(fc))) {
+            fb_band_h = bh; fb_ok = 1u;
+        }
     }
+    if (!fb_ok) { uos_coproc_err = (ucp_rx.hdr.opcode == COPROC_RSP_ERROR) ? 7u : 6u; return 0; }
     /* Pure-binary PA7 UMX1 start (zero AT commands! Defaults to UNTool saved server) */
     (void)umx_connect_target(NULL);
     return 1;

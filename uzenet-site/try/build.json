@@ -75,7 +75,8 @@
     "coproc-apu-lfo-adpcm2-v1",
     "coproc-cp1610-cpu-v1",
     "coproc-stic-ay38900-4bpp-v1",
-    "coproc-portal-sprite-vclip-v1"
+    "coproc-portal-sprite-vclip-v1",
+    "a2600-tia-riot-native-v1"
   ],
   "bootloader_sha256": "224ab9dd6e53102175b26394b24defce25204ad966578f381538f5d685f5900d",
   "sha256": {
@@ -158,7 +159,10 @@
     "source-coproc-20261222e.tar.gz": "9dd94ab66d8eb44e73edb643f9887ed104c65fb1d7a9b0cf75d3bce46c77aef9",
     "cuzebox-coproc-20261222f.js": "2e16ec7977768fc739524df623adc20d81b2ec6258fb6dfeba52a70e07606130",
     "cuzebox-coproc-20261222f.wasm": "ad5a56a355ab7442d04ba4cc8206b8b89ac889cf60ea81a9f58ad7195290eeb6",
-    "source-coproc-20261222f.tar.gz": "dea462f19f164f557d677fc6342ac404c169e1f0dd617ae2ad0e7f9938d921ab"
+    "source-coproc-20261222f.tar.gz": "dea462f19f164f557d677fc6342ac404c169e1f0dd617ae2ad0e7f9938d921ab",
+    "cuzebox-coproc-20261222g.js": "5d5129197128448bf0bd3f3eaf459e428dd8139ba507869ff7b532fbff9faf8a",
+    "cuzebox-coproc-20261222g.wasm": "cbdd2a162ad0c8f51b16a904abe9d16f52897b2af971f8bc7232a6c6074f1bb9",
+    "source-coproc-20261222g.tar.gz": "bdc07393488faa02e707209b9b048338bae8f0e35144689fad9be19ca6085e93"
   },
   "active_browser": "cuzebox-coproc-20261222e.js",
   "active_frontend": "uzenet-status-20261216.js",
@@ -233,7 +237,7 @@
     "uzenet-audio47-20261207.js",
     "uzenet.js"
   ],
-  "source_archive": "source-coproc-20261222f.tar.gz",
+  "source_archive": "source-coproc-20261222g.tar.gz",
   "deployment": {
     "name": "boneshakers-rejoin-20261215",
     "created_utc": "2026-12-15T03:28:50.834855+00:00",

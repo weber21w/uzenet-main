@@ -27,8 +27,8 @@ static const uint8_t setup[25] PROGMEM={0,0,UM_START,
 /* Status text borrows unused bytes of world beyond setup[25] while connecting
  * or displaying the disconnect screen, costing zero static SRAM. */
 static char *status_buf(void){return (char *)&world+32u;}
-static uint16_t now(void){return GetVsyncCounter()*17u;}
-static void fail(uint8_t error){znet.error=error;znet.phase=ZN_FAILED;}
+static uint16_t __attribute__((noinline)) now(void){return GetVsyncCounter()*17u;}
+static void __attribute__((noinline)) fail(uint8_t error){znet.error=error;znet.phase=ZN_FAILED;}
 static void __attribute__((noinline)) znet_tx_idle(void){
     /* Hold PD1 (AVR TX) idle-high before disabling USART0 so the ESP never
      * sees a low break during PA7 entry or baud switch. */
@@ -37,8 +37,8 @@ static void __attribute__((noinline)) znet_tx_idle(void){
 static void __attribute__((noinline)) znet_uart_cfg(uint8_t ubrr,uint8_t enable_rxtx){
     znet_tx_idle();
     UCSR0A=_BV(U2X0);
-    if(!ubrr){UBRR0H=1;UBRR0L=116;}
-    else{UBRR0H=0;UBRR0L=ubrr;}
+    UBRR0H=(uint8_t)!ubrr;
+    UBRR0L=ubrr?ubrr:116u;
     UCSR0C=_BV(UCSZ01)|_BV(UCSZ00);
     un_uart.rx_head=un_uart.rx_tail=un_uart.tx_head=un_uart.tx_tail=0;
     if(enable_rxtx)UCSR0B=_BV(RXEN0)|_BV(TXEN0);
@@ -49,25 +49,27 @@ static void __attribute__((noinline)) znet_start_cold(void){
 }
 static void __attribute__((noinline)) znet_wait_return(void){
     Print(1,13,PSTR("START TO RETURN"));
-    while(ZMenuButtons()&(BTN_START|BTN_SELECT))WaitVsync(1);
-    while(!(ZMenuButtons()&(BTN_START|BTN_SELECT)))WaitVsync(1);
+    for(uint8_t w=0;w<2u;w++)
+        while((!!(ZMenuButtons()&(BTN_START|BTN_SELECT)))!=w)WaitVsync(1);
 }
-static void __attribute__((noinline)) znet_print_status(const char *s){
+static void __attribute__((noinline)) znet_print_status(void){
+    const char *s=status_buf();
     Fill(0,10,22,2,13);
     for(uint8_t y=10;y<12u && *s;y++){
-        uint8_t len=0;
-        while(s[len] && s[len]!='\n')len++;
+        const char *p=s;
+        while(*p && *p!='\n')p++;
+        uint8_t len=(uint8_t)(p-s);
         uint8_t x=len<22u?(uint8_t)((22u-len)>>1):0u;
-        for(uint8_t i=0;i<len && x<22u;i++,x++){
-            uint8_t c=(uint8_t)s[i];
+        while(s<p){
+            uint8_t c=(uint8_t)*s++;
             if(c>='a' && c<='z')c=(uint8_t)(c-32u);
-            if(c>=32u && c<=93u)PrintChar(x,y,c);
+            if(x<22u && c>=32u && c<=93u)PrintChar(x,y,c);
+            x++;
         }
-        s+=len;
         if(*s=='\n')s++;
     }
 }
-static uint8_t pump(void){
+static uint8_t __attribute__((noinline)) pump(void){
     if((ZMenuButtons()&(BTN_START|BTN_SELECT))==(BTN_START|BTN_SELECT)){fail(20);return 0;}
     if(un_uart.serial.phase==UM_FAULT){fail(21);return 0;}
     /* The renderer closes readiness before active video. Only foreground in
@@ -145,23 +147,28 @@ static uint8_t __attribute__((noinline)) znet_negotiate_baud(void){
             fail(n?24:22);return 0;
         }
     }
-    fail(24);return 0;
+    return 0;
 }
 static uint8_t __attribute__((noinline)) znet_fetch_status(void){
     if(znet_no_status || znet_need_baud || un_uart.serial.phase!=UM_READY)return 0;
     un_uart.serial.pending=0;un_uart.serial.length=0;
+    while(um_uart_read()){}
     char *buf=status_buf();
     uint8_t off=0;
-    for(uint8_t chunks=0;chunks<4u;chunks++){
+    for(uint8_t chunks=4u;chunks--;){
         uint8_t args[4]={ZNET_STATUS_COLS,ZNET_STATUS_ROWS,
-                         (uint8_t)(UM_TXT_WAIT_PLAYER|UM_TXT_PREFER_NAME),off};
+                         (uint8_t)(UM_TXT_WAIT_PLAYER|UM_TXT_PREFER_NAME|UM_TXT_SHOW_CODE),off};
         if(!um_uart_request(UM_STATUS_TEXT,args,4u))return 0;
-        uint8_t len=wait_reply(400u,2u);
+        uint8_t len=wait_reply(800u,2u);
         uint8_t *v=un_uart.serial.rx.data;
-        if(!len || !(v[2]&UM_OK) || len<7u || v[6]!=off){znet_no_status=1;return 0;}
-        uint8_t total=v[5]>ZNET_STATUS_MAX?ZNET_STATUS_MAX:v[5];
+        if(!len)return 0;
+        if(!(v[2]&UM_OK) || len<7u || v[6]!=off){znet_no_status=1;return 0;}
+        uint8_t total=v[5];
+        if(total>ZNET_STATUS_MAX)total=ZNET_STATUS_MAX;
         uint8_t chunk=(uint8_t)(len-7u);
-        for(uint8_t i=0;i<chunk && off<total;i++)buf[off++]=(char)v[7u+i];
+        if(chunk>(uint8_t)(total-off))chunk=(uint8_t)(total-off);
+        memcpy(buf+off,v+7u,chunk);
+        off=(uint8_t)(off+chunk);
         buf[off]=0;
         if(!chunk || off>=total){
             znet_has_status=(uint8_t)(buf[0]!=0);
@@ -170,10 +177,17 @@ static uint8_t __attribute__((noinline)) znet_fetch_status(void){
     }
     return 0;
 }
+static const char znet_err_tbl[] PROGMEM =
+    "\x14" "CANCELLED\0"
+    "\x15" "NO UZENET\0"
+    "\x16" "TIMED OUT\0"
+    "\x1E" "UPDATE FW\0"
+    "\x20" "DESYNC\0"
+    "\0";
 void ZNetworkBegin(void){
     uint8_t ubrr=um_session_reusable?znet_saved_ubrr:0u;
     memset(&znet,0,sizeof znet);znet.phase=ZN_ENTRY;
-    znet_has_status=0;znet_no_status=0;
+    znet_has_status=0;znet_no_status=0;znet_baud_fb=0;znet_need_baud=1;
     memset(&un_uart,0,sizeof un_uart);
     if(ubrr==ZNET_UBRR_149148 || ubrr==ZNET_UBRR_115200){
         znet_uart_cfg(ubrr,1u);
@@ -182,8 +196,6 @@ void ZNetworkBegin(void){
         um_reconnect(&un_uart.serial,now(),13,2);
     }else{
         um_session_reusable=0;
-        znet_baud_fb=0;
-        znet_need_baud=1;
         znet_start_cold();
     }
 }
@@ -191,16 +203,21 @@ void ZNetworkClose(void){
     if(!znet_need_baud && UM_CANCEL_UART(&un_uart)){
         znet_saved_ubrr=znet_baud_fb?ZNET_UBRR_115200:ZNET_UBRR_149148;
         znet_tx_idle();
-        z_online=z_replay=0;return;
+    }else{
+        znet_saved_ubrr=0;
+        znet_tx_idle();
+        um_abort(&un_uart.serial);
+        PORTD&=~_BV(PD3);DDRD|=_BV(PD3);WaitVsync(2);DDRD&=~_BV(PD3);
     }
-    znet_saved_ubrr=0;
-    znet_tx_idle();
-    um_abort(&un_uart.serial);
-    PORTD&=~_BV(PD3);DDRD|=_BV(PD3);WaitVsync(2);DDRD&=~_BV(PD3);
     z_online=z_replay=0;
 }
 /* Stable debugger boundary after each local simulation step. */
 __attribute__((noinline)) void ZNetworkStepDone(void){asm volatile("" ::: "memory");}
+static uint8_t __attribute__((noinline)) znet_bit(uint8_t i){
+    uint8_t b=1u;
+    while(i--)b=(uint8_t)(b<<1);
+    return b;
+}
 /* Independent owner records: no shared input timeline or fixed roster. */
 static __attribute__((noinline)) void stream(uint8_t start){
     if(!znet.reply){uint8_t n=um_uart_read();if(n)znet.reply=n;}
@@ -209,8 +226,8 @@ static __attribute__((noinline)) void stream(uint8_t start){
         uint8_t n=znet.reply,*v=un_uart.serial.rx.data;znet.reply=0;
         if(!znet.inflight||v[0]!=UM_REPLY){fail(24);return;}
         if(v[2]&UM_ERROR){fail(v[3]);return;}
-        if(v[9]>2||n!=(uint8_t)(10+6*v[9])||v[3]!=(1<<znet.seat)||!v[4]||v[4]>15||
-           !(v[4]&v[3])||v[5]>3||!(v[4]&(1<<v[5]))||v[6]>1){fail(24);return;}
+        if(v[9]>2||n!=(uint8_t)(10+6*v[9])||v[3]!=znet_bit(znet.seat)||!v[4]||v[4]>15||
+           !(v[4]&v[3])||v[5]>3||!(v[4]&znet_bit(v[5]))||v[6]>1){fail(24);return;}
         if(znet.writing&&(v[2]&UM_OK)){ZAuthoritySent();znet.sent++;}
         uint16_t epoch;memcpy(&epoch,v+7,2);ZAuthorityRoster(v[4],v[5],epoch);
         const uint8_t *record=v+10;
@@ -242,19 +259,18 @@ void ZNetworkGame(void){
     ZInputBegin(1);
     ZTextScreen();
     if(!z_storage_ready){
-        Print(1,10,PSTR("SPI RAM/SD REQUIRED"));
+        Print(1,10,PSTR("SPI RAM REQUIRED"));
         znet_wait_return();
         return;
     }
     Print(1,10,PSTR("CONNECTING"));
     ZNetworkBegin();znet.players=4;
-    uint8_t last_sphase=un_uart.serial.phase,retries=0;
+    uint8_t last_sphase=0,retries=0;
     while(znet.phase!=ZN_FAILED && un_uart.serial.phase!=UM_READY){
         if(!pump()){
             if(znet.error==21u && znet_need_baud && last_sphase==UM_LOW_ACK && retries<5u){
                 retries++;znet.phase=ZN_ENTRY;znet.error=0;
                 znet_start_cold();
-                last_sphase=un_uart.serial.phase;
                 continue;
             }
             break;
@@ -262,13 +278,12 @@ void ZNetworkGame(void){
         last_sphase=un_uart.serial.phase;
         (void)um_uart_read();
     }
-    if(znet.phase==ZN_FAILED)goto done;
-    if(znet_need_baud && !znet_negotiate_baud())goto done;
-    uint8_t info=request(UM_SERVICE_INFO,0,0);
-    if(!ok(info,8)||un_uart.serial.rx.data[3]<5){fail(30);goto done;}
+    if(znet.phase==ZN_FAILED || (znet_need_baud && !znet_negotiate_baud()))goto done;
+    uint8_t *v=un_uart.serial.rx.data;
+    if(!ok(request(UM_SERVICE_INFO,0,0),8)||v[3]<5){fail(30);goto done;}
     znet.phase=ZN_START;
     uint16_t starting=now();
-    uint8_t n;uint8_t *v=un_uart.serial.rx.data;
+    uint8_t n;
     for(;;){
         memcpy_P(&world,setup,sizeof setup);
         if(!um_request(&un_uart.serial,(uint8_t*)&world,21)){fail(23);goto done;}
@@ -280,7 +295,7 @@ void ZNetworkGame(void){
          * Other errors must remain visible instead of becoming format errors. */
         if(n!=4 || v[3]!=3){fail(n==4?v[3]:24);goto done;}
         if((uint16_t)(now()-starting)>=30000){fail(22);goto done;}
-        if(znet_fetch_status())znet_print_status(status_buf());
+        if(znet_fetch_status())znet_print_status();
         uint16_t retry_at=now();
         while((uint16_t)(now()-retry_at)<250){
             if(!pump())goto done;
@@ -288,7 +303,7 @@ void ZNetworkGame(void){
         }
     }
     if(!ok(n,10)||!v[3]||(v[3]&(v[3]-1))||!(v[4]&v[3])||v[4]>15||v[5]!=2){fail(24);goto done;}
-    znet.seat=0;while(!(v[3]&(1<<znet.seat)))znet.seat++;
+    znet.seat=0;for(uint8_t m=v[3];!(m&1u);m>>=1)znet.seat++;
     uint32_t seed;memcpy(&seed,v+6,4);
     z_online=1;ZBegin(2,seed^(0x9e3779b9UL*(znet.seat+1)));ZAuthorityBegin();
     znet.phase=ZN_BARRIER;znet.last_step=GetVsyncCounter();znet.last_send=znet.last_step-1;
@@ -306,7 +321,7 @@ void ZNetworkGame(void){
             if(znet.phase==ZN_PLAY){
                 ZOnlineStep(ZSampleInput(0,0));znet.frame++;ZNetworkStepDone();ZPresent();
             }else{
-                uint8_t count=0;for(uint8_t i=0;i<4;i++)if(znet.active&(1<<i))count++;
+                uint8_t count=0;for(uint8_t m=znet.active;m;m>>=1)count+=(uint8_t)(m&1u);
                 PrintByte(10,10,count,true);Print(12,10,PSTR("OF 4"));
                 uint16_t buttons=ZMenuButtons();if(!(buttons&BTN_START)&&released!=2)released=1;
                 if(released==1&&(buttons&BTN_START))released=2;
@@ -319,8 +334,16 @@ done:
     if(znet.error!=20u)(void)znet_fetch_status();
     ZNetworkClose();
     ZTextScreen();
-    if(znet_has_status)znet_print_status(status_buf());
-    else{Print(1,10,PSTR("CONNECTION ENDED"));PrintByte(18,11,znet.error,true);}
+    if(!znet_has_status){
+        const char *p=znet_err_tbl;
+        for(uint8_t code;(code=pgm_read_byte(p++))!=0u;){
+            char *dst=status_buf();
+            while((*dst++=(char)pgm_read_byte(p++))!=0){}
+            if(code==znet.error){znet_has_status=1;break;}
+        }
+    }
+    if(znet_has_status)znet_print_status();
+    else{Print(4,10,PSTR("ERROR"));PrintByte(13,10,znet.error,true);}
     znet_wait_return();
     znet.phase=ZN_OFF;
 }

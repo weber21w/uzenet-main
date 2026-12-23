@@ -416,7 +416,7 @@
     closeUnmux();
     unmuxTube = event?.detail?.roomRomId === 'UZTUBE01';
     unmuxUnos = event?.detail?.roomRomId === 'UNOS0002';
-    unmuxEmu = ['UINTV001','UCOLECO1','UATOM001','UPETEM01'].includes(event?.detail?.roomRomId);
+    unmuxEmu = ['UINTV001','UCOLECO1','UATOM001','UPETEM01','U2600001'].includes(event?.detail?.roomRomId);
     disconnect(unmuxEmu ? 'Loading Emulator (SD + Public ROMs + 2P Netplay)…' : unmuxUnos ? 'Loading UzenetOS v2 (ESP8266 Coprocessor)…' : unmuxTube ? 'Loading UzenetTube — auto-connecting over UMX1…' : 'ROM changed. Connect online or as a guest.');
     gauntlet = event?.detail?.roomRomId === 'GAUNTLET';
     stud = event?.detail?.roomRomId === 'FN5STUD1';
@@ -438,7 +438,7 @@
       const identity = new TextDecoder('latin1').decode(bytes);
       unmuxTube = identity.includes('UZROMID1UZTUBE01');
       unmuxUnos = identity.includes('UZROMID1UNOS0002');
-      unmuxEmu = ['UINTV001','UCOLECO1','UATOM001','UPETEM01'].some(id => identity.includes('UZROMID1'+id));
+      unmuxEmu = ['UINTV001','UCOLECO1','UATOM001','UPETEM01','U2600001'].some(id => identity.includes('UZROMID1'+id));
       if ((unmuxUnos || unmuxTube || unmuxEmu) && Module._web_uart_unmux) Module._web_uart_unmux(1);
       boneRejoin = identity.includes('UZROMID1BONESHK1');
       gauntlet = identity.includes('UZROMID1GAUNTLET') || identity.slice(14,46).split('\0')[0] === 'Gauntlet';
