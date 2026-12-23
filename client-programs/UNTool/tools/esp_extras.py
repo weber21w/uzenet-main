@@ -44,9 +44,11 @@ def app_bytes(image: bytes) -> int:
 
 
 def build_id(app: bytes) -> int:
-    """UN_BUILD_ID follows the runtime-trace constants "STK1", 0x800, pointer."""
-    marker = struct.pack('<II', 0x314b5453, 0x800)
-    hits = [i for i in range(len(app)) if app.startswith(marker, i)]
+    """UN_BUILD_ID follows the runtime-trace constants "STK1", stack_bytes (0x800/0xC00/0x1000), pointer."""
+    hits = []
+    for stack_bytes in (0x800, 0xc00, 0x1000):
+        marker = struct.pack('<II', 0x314b5453, stack_bytes)
+        hits.extend(i for i in range(len(app)) if app.startswith(marker, i))
     if len(hits) != 1:
         raise ValueError(f'expected one build ID marker, found {len(hits)}')
     value = struct.unpack_from('<I', app, hits[0] + 12)[0]

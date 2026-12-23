@@ -14,7 +14,7 @@
 #define UN_WORKER_STACK 4096
 #else
 #define UN_ENTRY_GPIO GPIO_NUM_0
-#define UN_WORKER_STACK 2048
+#define UN_WORKER_STACK 3072
 #endif
 
 static UnSession un_session;
@@ -556,6 +556,10 @@ static void un_uart_overflow(void) {
     xSemaphoreTake(un_rx_lock,portMAX_DELAY);
     xSemaphoreTake(un_tx_lock,portMAX_DELAY);
     un_diagnostics.overflow++;un_diag_fault(0x06000100);
+#ifdef CONFIG_UN_COPROC
+    if(un_session.active && un_session_no_link) {if(ucp_rx)coproc_rx_reset(ucp_rx);}
+    else
+#endif
     if(un_session.active) {un_session_rx_reset(&un_session);un_io_failed=true;}
 #ifdef CONFIG_UN_BOOT_STREAM
     if(un_boot_owned())un_boot_fail();
@@ -766,6 +770,9 @@ static void un_service(void) {
                  * never blocks network polling, nor permits a later response
                  * to overwrite/interleave with this one. One request at a time. */
                 if(!un_tx_used && now-un_last_rx>250) un_session_rx_reset(&un_session);
+#ifdef CONFIG_UN_COPROC
+                if(ucp_rx && ucp_rx->pos>0 && now-un_last_rx>60) coproc_rx_reset(ucp_rx);
+#endif
                 while(!un_ack_low && (!un_tx_used || un_full_duplex()) && !un_rx_pending_n && !un_exiting && !un_io_failed &&
                       budget-- && at_port_get_data_length()>0) {
                     if(at_port_read_data(&byte,1)!=1) break;

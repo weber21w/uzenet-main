@@ -19,6 +19,7 @@ static volatile bool ucp_active;   /* true only in standalone AT+COPROC mode */
 static coproc_ctx_t *ucp_ctx;
 static coproc_rx_t  *ucp_rx;
 static uint32_t      ucp_saved_baud;
+static uint32_t      ucp_last_rx_ms;
 static uint8_t       ucp_reply_flags;
 static int           ucp_pa7_prev = 1;
 static bool          ucp_pa7_driving_low;
@@ -262,9 +263,14 @@ static bool ucp_tick(void) {
     }
     uint8_t byte;
     unsigned budget = 256;
+    uint32_t now_ms = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+    if (ucp_rx->pos > 0 && (uint32_t)(now_ms - ucp_last_rx_ms) > 60u) {
+        coproc_rx_reset(ucp_rx);
+    }
     if (ucp_ctx && ucp_rx && ucp_ctx->pa7_mode != COPROC_PA7_FLOW) ucp_pa7_poll_locked();
     while (ucp_active && budget-- && at_port_get_data_length() > 0) {
         if (at_port_read_data(&byte, 1) != 1) break;
+        ucp_last_rx_ms = now_ms;
         if (coproc_rx_feed(ucp_rx, byte)) {
             ucp_reply_flags = ucp_rx->hdr.flags;
             coproc_handle_packet(ucp_ctx, &ucp_rx->hdr,
