@@ -20,8 +20,8 @@ typedef struct {
     uint8_t  pa7_mux;      /* 1=entered via pure non-AT PA7 binary 0x7E/0xA5 mux */
     uint8_t  init_err;     /* 0=OK, 1=PA7_FAIL, 2=PING_FAIL, 3=BAUD_FAIL */
     uint8_t  fb_ready;     /* 1=4bpp FB_CONFIG(VIEW_W,fb_h) + tx_scratch verified in ESP DRAM */
-    uint8_t  fb_h;         /* active 4bpp FB height in px (100/88/76/64) */
-    uint8_t  fb_y_start;   /* vertically centered scanline start inside VIEW_Y_START..107 */
+    uint8_t  fb_h;         /* active 4bpp FB height in px (84/76/72/64) */
+    uint8_t  fb_y_start;   /* vertically centered scanline start inside VIEW_Y_START..91 */
     uint8_t  last_err_code;/* last COPROC_RSP_ERROR code (0xFE=timeout) */
     uint8_t  has_portal_3d;
     uint32_t capabilities;
@@ -66,15 +66,11 @@ void coproc_link_fb_draw_begin(const uint8_t *ops, uint16_t ops_len);
 uint8_t coproc_link_fb_draw_wait(void);
 uint8_t coproc_link_fb_draw_sync(const uint8_t *ops, uint16_t ops_len);
 
-/* Stream `line_count` packed 4bpp scanlines (80 B/line) into double-buffered SPI RAM
- * using PackBits RLE (0 B fb_prev on ESP8266!) or RAW at 447K, strictly inside blanking! */
-uint8_t coproc_link_stream_4bpp_rle(uint32_t dst_fb_base, uint8_t dst_y0,
-                                    uint8_t line_count);
-
-/* Stream `line_count` packed 4bpp scanlines using COPROC_FB_PACK_DIRTY_XOR (high-RAM ESP32):
- * updates only changed scanlines in single-buffered FB0 strictly inside blanking! */
-uint8_t coproc_link_stream_4bpp_xor(uint32_t dst_fb_base, uint8_t dst_y0,
-                                    uint8_t line_count);
+/* Stream one 4bpp field (even or odd lines, 80 B/line, 0 B fb_prev) via zero-drop buffered RAW.
+ * When dup_pair != 0 (fast motion/turning), writes each received line to both y and y+1 for
+ * zero-combing 30-35+ FPS motion; when still, alternates even/odd for razor-sharp full 84p! */
+uint8_t coproc_link_stream_4bpp_field(uint32_t dst_fb_base, uint8_t dst_y0,
+                                      uint8_t line_count, uint8_t odd, uint8_t dup_pair);
 
 /* Drain any pending UART0 RX byte into the 16-byte software ring. */
 void coproc_link_uart_pump(void);

@@ -1028,6 +1028,9 @@ static void step_bots(uint8_t dt) {
         bot_dt_acc[i] = (acc > 12u) ? 12u : (uint8_t)acc;
     }
 
+    static uint8_t bot_skip = 0u;
+    if (++bot_skip & 1u) return; /* Throttle heavy bot SPI collision to every 2nd frame -> +FPS! */
+
     uint8_t i = bot_rr;
     bot_rr = (uint8_t)((bot_rr + 1u) % MAX_BOTS);
     BotState *b = &g_bots[i];
@@ -1643,7 +1646,7 @@ void doom_game_render_kick(uint8_t fps_now) {
     cmd.cam_z       = (int16_t)(g_pl.z + PLAYER_EYE_Z + bob_z);
     cmd.yaw         = g_pl.yaw;
     cmd.pitch_px    = g_pl.pitch_px;
-    cmd.focal       = (vh >= 88u) ? 92u : 80u; /* Crisp 82-deg FOV on 160x100 16-color! */
+    cmd.focal       = (vh >= 80u) ? 88u : 78u; /* Crisp 85-deg FOV on 160x84 16-color! */
     cmd.near_z      = 3u;
     cmd.vp_w        = VIEW_W;
     cmd.vp_h        = vh;

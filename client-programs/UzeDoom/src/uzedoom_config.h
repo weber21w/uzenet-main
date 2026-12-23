@@ -12,7 +12,7 @@
 #endif
 
 #ifndef UZEDOOM_BUILD_NUM
-#define UZEDOOM_BUILD_NUM 16UL
+#define UZEDOOM_BUILD_NUM 17UL
 #endif
 
 /* ==================== Standard Uzebox Pinout ==================== */
@@ -43,30 +43,30 @@
 #define UBRR_1790K      1   /* 1,789,773 baud (default coprocessor speed) */
 #define UBRR_3580K      0   /* 3,579,545 baud (turbo speed) */
 
-/* ==================== 160x132 16-Color Pixel-Exact 4bpp Layout ==================== */
+/* ==================== 160x116 16-Color Pixel-Exact 4bpp Layout ==================== */
 #define VIDEO_W         160u
-#define VIDEO_H         132u
+#define VIDEO_H         116u
 #define FB_STRIDE       80u     /* 160 px @ 4bpp = 80 bytes/scanline (hi=left, lo=right) */
-#define FRAME_BYTES     10560u  /* 132 * 80 B */
+#define FRAME_BYTES     9280u   /* 116 * 80 B */
 #define ROW_BYTES       160u    /* Safe SPI RAM chunk unit (2 scanlines = 160 B) */
 
-/* NTSC scanline window (132 active lines centered in 262-line NTSC frame ->
- * 76 bottom VBLANK lines [186..261] + 44 top blank lines [9..52] = 120 blank lines!) */
+/* NTSC scanline window (116 active lines centered in 262-line NTSC frame ->
+ * 84 bottom VBLANK lines [178..261] + 52 top blank lines [9..60] = 136 blank lines!) */
 #define NTSC_CYCLES_PER_LINE  1820u
-#define PREFETCH_LINE         53u
-#define ACTIVE_START_LINE     54u
-#define ACTIVE_END_LINE       186u   /* last active line is 185 */
-#define VBLANK_LINE           186u
+#define PREFETCH_LINE         61u
+#define ACTIVE_START_LINE     62u
+#define ACTIVE_END_LINE       178u   /* last active line is 177 */
+#define VBLANK_LINE           178u
 #define TOTAL_LINES           262u
 
 /* Screen band partitioning (in exact scanlines):
- *   y =   0..  7 (  8 px): Crisp top status / FPS / toast bar (40 cols x 4x8 font)
- *   y =   8..107 (100 px): 160x100 16-color pixel-exact 3D viewport (8,000 B in ESP DRAM!)
- *   y = 108..131 ( 24 px): Crisp pixel-exact Doom steel HUD + 20x22 Doomguy portrait */
+ *   y =   0..  7 ( 8 px): Crisp top status / FPS / toast bar (40 cols x 4x8 font)
+ *   y =   8.. 91 (84 px): 160x84 16-color pixel-exact 3D viewport (6,720 B FB, 3,360 B/field!)
+ *   y =  92..115 (24 px): Crisp pixel-exact Doom steel HUD + 16x20 Doomguy portrait */
 #define VIEW_W          160u
-#define VIEW_H          100u
+#define VIEW_H          84u
 #define VIEW_Y_START    8u
-#define HUD_Y_START     108u
+#define HUD_Y_START     92u
 #define HUD_H           24u
 
 /* ==================== 128 KiB SPI RAM Double-Buffered 4bpp FB ==================== */

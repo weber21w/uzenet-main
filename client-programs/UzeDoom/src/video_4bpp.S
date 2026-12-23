@@ -6,9 +6,9 @@
  *   - High nibble (bits 7..4) = left pixel  (looked up via YH = hi8(g_pal_hi))
  *   - Low  nibble (bits 3..0) = right pixel (looked up via ZH = hi8(g_pal_lo))
  *   - Exact 18 clocks/byte = 9.000 clocks/pixel -> 1,440 active clocks (160 px!)
- *   - Active scanlines: 54..185 (132 lines = 8 top bar + 100 3D + 24 steel HUD)
- *   - Prefetch line: 53 (opens SPI RAM sequential read cleanly before line 54)
- *   - Blanking windows: 44 top lines (9..52) + 76 bottom lines (186..261) = 120 lines!
+ *   - Active scanlines: 62..177 (116 lines = 8 top bar + 84 3D + 24 steel HUD)
+ *   - Prefetch line: 61 (opens SPI RAM sequential read cleanly before line 62)
+ *   - Blanking windows: 52 top lines (9..60) + 84 bottom lines (178..261) = 136 lines!
  *   - Zero jitter (exact TCNT1 lock), 15,734.26 Hz PWM audio, blank-line UART catcher.
  */
 #include <avr/io.h>
@@ -192,16 +192,16 @@ TIMER1_COMPA_vect:
     rjmp .L_isr_exit
 
 .L_do_hsync:
-    /* Blank lines (<53 or >=186): catch 1 UART RX byte at HSYNC midpoint */
+    /* Blank lines (<61 or >=178): catch 1 UART RX byte at HSYNC midpoint */
     lds  r18, g_uart_isr_catch_en
     tst  r18
     breq .L_hsync_plain
     tst  r25
     brne .L_hsync_uart             ; line >= 256 -> blank
-    cpi  r24, 186
-    brsh .L_hsync_uart             ; line 186..255 -> bottom VBLANK
-    cpi  r24, 53
-    brlo .L_hsync_uart             ; line 9..52 -> top blanking
+    cpi  r24, 178
+    brsh .L_hsync_uart             ; line 178..255 -> bottom VBLANK
+    cpi  r24, 61
+    brlo .L_hsync_uart             ; line 9..60 -> top blanking
 
 .L_hsync_plain:
     ldi  r18, 33                   ; ~136 cycles low
@@ -238,15 +238,15 @@ TIMER1_COMPA_vect:
     sbi  _SFR_IO_ADDR(PORTB), 0
 
 .L_after_hsync:
-    /* 2. Active-line dispatch (lines 54..185 with g_video_spi_enable != 0) */
+    /* 2. Active-line dispatch (lines 62..177 with g_video_spi_enable != 0) */
     lds  r18, g_video_spi_enable
     tst  r18
     breq .L_blank_path
     tst  r25
     brne .L_blank_path
-    cpi  r24, 54                   ; ACTIVE_START_LINE
+    cpi  r24, 62                   ; ACTIVE_START_LINE
     brlo .L_blank_path
-    cpi  r24, 186                  ; ACTIVE_END_LINE
+    cpi  r24, 178                  ; ACTIVE_END_LINE
     brlo .L_active_path
 
 .L_blank_path:
@@ -331,16 +331,16 @@ TIMER1_COMPA_vect:
     PIX4BPP_PENULT r17, r16        /* byte 78 (reads byte 79, NO byte 80 kick!) */
     PIX4BPP_LAST   r16             /* byte 79 (pixels 158..159) + blank! */
 
-    /* Close SPI RAM sequential read cleanly on last active line (185) */
+    /* Close SPI RAM sequential read cleanly on last active line (177) */
     lds  r24, g_scanline
-    cpi  r24, 185
+    cpi  r24, 177
     brne .L_no_spi_end
     sbi  _SFR_IO_ADDR(PORTA), 4    ; SPIRAM_CS high
     in   r18, _SFR_IO_ADDR(SPSR)
     in   r18, _SFR_IO_ADDR(SPDR)
 .L_no_spi_end:
     inc  r24
-    sts  g_scanline, r24           ; 55..186 (hi byte stays 0)
+    sts  g_scanline, r24           ; 63..178 (hi byte stays 0)
 
     pop  r29
     pop  r28

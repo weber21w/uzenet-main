@@ -19,12 +19,12 @@ void spiram_wait_main_safe(void) {
     for (;;) {
         uint16_t a, b;
         do { a = g_scanline; b = g_scanline; } while (a != b);
-        if (a < 49u || a >= VBLANK_LINE) {
+        if (a < 57u || a >= VBLANK_LINE) {
             /* Safe blanking window: top up SRAM music cache with >= 11 lines margin before prefetch */
-            if (a < 42u || a >= VBLANK_LINE) doom_audio_music_refill_raw();
+            if (a < 50u || a >= VBLANK_LINE) doom_audio_music_refill_raw();
             return;
         }
-        if (!pumped && a >= ACTIVE_START_LINE && a <= 168u) {
+        if (!pumped && a >= ACTIVE_START_LINE && a <= 162u) {
             doom_audio_pump();
             pumped = 1u;
         }
@@ -89,7 +89,7 @@ uint8_t spiram_xfer(uint8_t b) { (void)b; return 0; }
 
 void spiram_read_block(uint32_t addr, uint8_t *dst, uint16_t len) {
     while (len > 0u) {
-        uint16_t n = (len > ROW_BYTES) ? ROW_BYTES : len;
+        uint16_t n = (len > 320u) ? 320u : len;
         spiram_wait_main_safe();
         spiram_seq_read_begin(addr);
         for (uint16_t i = 0; i < n; i++) {
@@ -103,9 +103,9 @@ void spiram_read_block(uint32_t addr, uint8_t *dst, uint16_t len) {
 }
 
 void spiram_write_block(uint32_t addr, const uint8_t *src, uint16_t len) {
-    /* Chunk at <= 192 B per call so we never overrun a blanking window */
+    /* 320 B takes ~3.2 scanlines -> safe inside blanking with >= 4 lines margin before prefetch */
     while (len > 0u) {
-        uint16_t n = (len > ROW_BYTES) ? ROW_BYTES : len;
+        uint16_t n = (len > 320u) ? 320u : len;
         spiram_wait_main_safe();
         spiram_seq_write_begin(addr);
         for (uint16_t i = 0; i < n; i++) {

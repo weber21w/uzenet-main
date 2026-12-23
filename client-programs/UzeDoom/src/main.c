@@ -298,117 +298,72 @@ int main(void) {
 
         /* Switch to in-game 16-color Freedoom master palette & clear viewport band */
         doom_hud_set_palette(0u);
+        doom_hud_set_single_fb(1u);
+        set_display_base_atomic(SPIRAM_FB0_BASE);
         spiram_fill_4bpp_lines(SPIRAM_FB0_BASE, VIEW_Y_START, VIEW_H, 0u);
-        spiram_fill_4bpp_lines(SPIRAM_FB1_BASE, VIEW_Y_START, VIEW_H, 0u);
         uint8_t td = 1u, bd = 1u;
         if (doom_game_poll_hud(&g_hud, &td, &bd)) {
             doom_hud_draw_top_bar(&g_hud);
             doom_hud_draw_status_bar(&g_hud);
         }
 
-        uint8_t  back_idx    = 1u;
         uint16_t last_vb     = read_vblank_counter();
         uint16_t fps_vb0     = last_vb;
         uint8_t  fps_frames  = 0u;
         uint8_t  fps_display = 0u;
+        uint8_t  field_odd   = 0u;
 
         uint8_t view_h  = g_coproc_info.fb_h ? g_coproc_info.fb_h : VIEW_H;
         uint8_t view_y0 = g_coproc_info.fb_h ? g_coproc_info.fb_y_start : VIEW_Y_START;
 
-        /* High-RAM ESP32 (>=24 KiB arena): single-buffer FB0 + COPROC_FB_PACK_DIRTY_XOR!
-         * Real ESP8266 (<24 KiB arena): double-buffered FB0/FB1 + COPROC_FB_PACK_RLE (0 B fb_prev)! */
-        if (g_coproc_info.arena_cap >= 24576UL) {
-            doom_hud_set_single_fb(1u);
-            set_display_base_atomic(SPIRAM_FB0_BASE);
-            snes_pad_poll(&g_pad);
-            doom_game_render_kick(0u);
-            uint16_t stream_vb = read_vblank_counter();
-
-            for (;;) {
-                while (read_vblank_counter() == stream_vb) {
-                    coproc_link_uart_pump();
-                }
-                stream_vb = read_vblank_counter();
-
-                if (coproc_link_fb_draw_wait()) {
-                    if (coproc_link_stream_4bpp_xor(SPIRAM_FB0_BASE, view_y0, view_h)) {
-                        fps_frames++;
-                    }
-                }
-                doom_audio_pump();
-
-                uint16_t now_vb = read_vblank_counter();
-                uint16_t delta_vb = (uint16_t)(now_vb - last_vb);
-                if (delta_vb == 0u) delta_vb = 1u;
-                last_vb = now_vb;
-
-                snes_pad_poll(&g_pad);
-                if ((g_pad.pressed & BTN_START) || g_pad.key == KEY_ESC || g_pad.key == KEY_TAB) {
-                    break;
-                }
-
-                uint8_t dt = (delta_vb > 4u) ? 4u : (uint8_t)delta_vb;
-                doom_game_tick(&g_pad, dt);
-
-                if ((uint16_t)(now_vb - fps_vb0) >= 60u) {
-                    fps_display = fps_frames;
-                    fps_frames = 0u;
-                    fps_vb0 = now_vb;
-                }
-
-                doom_game_render_kick(fps_display);
-
-                if (doom_game_poll_hud(&g_hud, &td, &bd)) {
-                    if (td) doom_hud_draw_top_bar(&g_hud);
-                    if (bd) doom_hud_draw_status_bar(&g_hud);
-                }
-                doom_audio_music_refill();
-                doom_audio_pump();
-            }
-            continue;
-        }
+        /* Unified pipelined RAW-field loop for BOTH ESP8266 and ESP32:
+         *  - While turning/moving fast: line-doubles even field (y & y+1) -> ZERO combing!
+         *  - When still / slow aim: alternates even & odd fields -> razor-sharp full 160x84! */
+        snes_pad_poll(&g_pad);
+        doom_game_render_kick(0u);
+        uint8_t moving_now = 0u;
 
         for (;;) {
-            uint16_t now_vb = read_vblank_counter();
-            uint16_t delta_vb = (uint16_t)(now_vb - last_vb);
-            if (delta_vb == 0u) {
-                wait_vblank();
-                now_vb = read_vblank_counter();
-                delta_vb = (uint16_t)(now_vb - last_vb);
-            }
-            last_vb = now_vb;
-
-            snes_pad_poll(&g_pad);
-            doom_audio_music_refill();
-            doom_audio_pump();
-            if ((g_pad.pressed & BTN_START) || g_pad.key == KEY_ESC || g_pad.key == KEY_TAB) {
-                break;
-            }
-
-            uint8_t dt = (delta_vb > 4u) ? 4u : (uint8_t)delta_vb;
-            doom_game_tick(&g_pad, dt);
-
-            if (doom_game_render_frame(fps_display)) {
-                doom_audio_pump();
-                uint32_t back_base = back_idx ? SPIRAM_FB1_BASE : SPIRAM_FB0_BASE;
-                if (coproc_link_stream_4bpp_rle(back_base, view_y0, view_h)) {
-                    set_display_base_atomic(back_base);
-                    back_idx ^= 1u;
+            if (coproc_link_fb_draw_wait()) {
+                if (coproc_link_stream_4bpp_field(SPIRAM_FB0_BASE, view_y0, view_h,
+                                                  field_odd, moving_now)) {
+                    field_odd = moving_now ? 1u : (uint8_t)(field_odd ^ 1u);
                     fps_frames++;
                 }
             }
             doom_audio_pump();
 
-            if (doom_game_poll_hud(&g_hud, &td, &bd)) {
-                if (td) doom_hud_draw_top_bar(&g_hud);
-                if (bd) doom_hud_draw_status_bar(&g_hud);
+            uint16_t now_vb = read_vblank_counter();
+            uint16_t delta_vb = (uint16_t)(now_vb - last_vb);
+            if (delta_vb == 0u) delta_vb = 1u;
+            last_vb = now_vb;
+
+            snes_pad_poll(&g_pad);
+            if ((g_pad.pressed & BTN_START) || g_pad.key == KEY_ESC || g_pad.key == KEY_TAB) {
+                break;
             }
+            moving_now = ((g_pad.held & (BTN_LEFT | BTN_RIGHT | BTN_UP | BTN_DOWN | BTN_L | BTN_R)) ||
+                          g_pad.key == KEY_LEFT || g_pad.key == KEY_RIGHT ||
+                          g_pad.key == 'W' || g_pad.key == 'A' || g_pad.key == 'S' || g_pad.key == 'D' ||
+                          g_pad.mouse_dx != 0) ? 1u : 0u;
+
+            uint8_t dt = (delta_vb > 4u) ? 4u : (uint8_t)delta_vb;
+            doom_game_tick(&g_pad, dt);
 
             if ((uint16_t)(now_vb - fps_vb0) >= 60u) {
                 fps_display = fps_frames;
                 fps_frames = 0u;
                 fps_vb0 = now_vb;
             }
+
+            doom_game_render_kick(fps_display);
+
+            if (doom_game_poll_hud(&g_hud, &td, &bd)) {
+                if (td) doom_hud_draw_top_bar(&g_hud);
+                if (bd) doom_hud_draw_status_bar(&g_hud);
+            }
+            doom_audio_music_refill();
+            doom_audio_pump();
         }
     }
 }

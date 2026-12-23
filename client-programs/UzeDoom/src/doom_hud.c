@@ -373,28 +373,28 @@ void doom_hud_draw_title(uint8_t coproc_ok, uint8_t baud_mode, uint8_t has_porta
                          const char *status_line) {
     doom_hud_set_palette(3u); /* Deep crimson banner on slot 14 */
 
-    /* Clear screen: deep crimson header (y=0..35) + pure black body (y=36..131) */
-    spiram_fill_4bpp_lines(SPIRAM_FB0_BASE, 0u, 36u, C_BANNER);
-    spiram_fill_4bpp_lines(SPIRAM_FB0_BASE, 36u, (uint8_t)(VIDEO_H - 36u), C_BLACK);
+    /* Clear screen: deep crimson header (y=0..31) + pure black body (y=32..115) */
+    spiram_fill_4bpp_lines(SPIRAM_FB0_BASE, 0u, 32u, C_BANNER);
+    spiram_fill_4bpp_lines(SPIRAM_FB0_BASE, 32u, (uint8_t)(VIDEO_H - 32u), C_BLACK);
     if (!g_hud_single_fb) {
-        spiram_fill_4bpp_lines(SPIRAM_FB1_BASE, 0u, 36u, C_BANNER);
-        spiram_fill_4bpp_lines(SPIRAM_FB1_BASE, 36u, (uint8_t)(VIDEO_H - 36u), C_BLACK);
+        spiram_fill_4bpp_lines(SPIRAM_FB1_BASE, 0u, 32u, C_BANNER);
+        spiram_fill_4bpp_lines(SPIRAM_FB1_BASE, 32u, (uint8_t)(VIDEO_H - 32u), C_BLACK);
     }
 
-    /* Banner title (y = 8..15) */
+    /* Banner title (y = 6..13) */
     for (uint8_t half = 0u; half < 2u; half++) {
         strip_clear(4u, C_BANNER);
         strip_pstr_half(9u, PSTR("=== U Z E D O O M ==="), C_GOLD, C_BANNER, half);
-        strip_commit((uint8_t)(8u + half * 4u), 4u);
+        strip_commit((uint8_t)(6u + half * 4u), 4u);
     }
-    /* Subtitle (y = 20..27) */
+    /* Subtitle (y = 18..25) */
     for (uint8_t half = 0u; half < 2u; half++) {
         strip_clear(4u, C_BANNER);
         strip_pstr_half(4u, PSTR("16C PIXEL-EXACT COPROC PORTAL 3D"), C_WHITE, C_BANNER, half);
-        strip_commit((uint8_t)(20u + half * 4u), 4u);
+        strip_commit((uint8_t)(18u + half * 4u), 4u);
     }
 
-    /* Coprocessor status (y = 44..51) */
+    /* Coprocessor status (y = 40..47) */
     for (uint8_t half = 0u; half < 2u; half++) {
         strip_clear(4u, C_BLACK);
         if (!coproc_ok) {
@@ -411,14 +411,14 @@ void doom_hud_draw_title(uint8_t coproc_ok, uint8_t baud_mode, uint8_t has_porta
             strip_u16_half(23u, (uint16_t)(arena_cap >> 10), 2u, C_CYAN, C_BLACK, half);
             strip_pstr_half(25u, PSTR("K "), C_CYAN, C_BLACK, half);
             if (g_coproc_info.fb_h) {
-                strip_u16_half(27u, g_coproc_info.fb_h, 3u, C_GOLD, C_BLACK, half);
-                strip_pstr_half(30u, PSTR("P 16C"), C_GOLD, C_BLACK, half);
+                strip_u16_half(27u, g_coproc_info.fb_h, 2u, C_GOLD, C_BLACK, half);
+                strip_pstr_half(29u, PSTR("P 16C"), C_GOLD, C_BLACK, half);
             }
         }
-        strip_commit((uint8_t)(44u + half * 4u), 4u);
+        strip_commit((uint8_t)(40u + half * 4u), 4u);
     }
 
-    /* Interactive SD Map Selector bar (y = 64..71) */
+    /* Interactive SD Map Selector bar (y = 58..65) */
     uint8_t bar_bg = map_count ? C_DK_STL : C_BLACK;
     for (uint8_t half = 0u; half < 2u; half++) {
         strip_clear(4u, bar_bg);
@@ -433,17 +433,17 @@ void doom_hud_draw_title(uint8_t coproc_ok, uint8_t baud_mode, uint8_t has_porta
         } else {
             strip_pstr_half(4u, PSTR("SD CARD: PUT UZEDOOM.UZE IN ROOT"), C_ORANGE, C_BLACK, half);
         }
-        strip_commit((uint8_t)(64u + half * 4u), 4u);
+        strip_commit((uint8_t)(58u + half * 4u), 4u);
     }
 
-    /* Controls hint (y = 88..95) */
+    /* Controls hint (y = 78..85) */
     for (uint8_t half = 0u; half < 2u; half++) {
         strip_clear(4u, C_BLACK);
         strip_pstr_half(3u, PSTR("LEFT/RIGHT: MAP   START: PLAY/MENU"), C_HI_STL, C_BLACK, half);
-        strip_commit((uint8_t)(88u + half * 4u), 4u);
+        strip_commit((uint8_t)(78u + half * 4u), 4u);
     }
 
-    /* Status / Prompt (y = 112..119) */
+    /* Status / Prompt (y = 98..105) */
     for (uint8_t half = 0u; half < 2u; half++) {
         strip_clear(4u, C_BLACK);
         if (status_line && status_line[0]) {
@@ -451,6 +451,6 @@ void doom_hud_draw_title(uint8_t coproc_ok, uint8_t baud_mode, uint8_t has_porta
         } else {
             strip_pstr_half(8u, PSTR("PRESS START / A / ENTER"), C_GOLD, C_BLACK, half);
         }
-        strip_commit((uint8_t)(112u + half * 4u), 4u);
+        strip_commit((uint8_t)(98u + half * 4u), 4u);
     }
 }
