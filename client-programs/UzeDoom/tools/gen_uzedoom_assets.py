@@ -510,6 +510,66 @@ def gen_billboard_sprites() -> list[list[list[int]]]:
         "................",
     ]))
 
+    # 24: SPR_SPARK - Bright hitscan wall impact spark burst
+    sprites.append(parse_ascii_sprite([
+        "................",
+        ".......C........",
+        "..B....C....B...",
+        "...B...F...B....",
+        "....C.CFC.C.....",
+        ".....CFFFC......",
+        "....CFFFFFC.....",
+        ".CCFFFFFFFFFCC..",
+        "....CFFFFFC.....",
+        ".....CFFFC......",
+        "....C.CFC.C.....",
+        "...B...F...B....",
+        "..B....C....B...",
+        ".......C........",
+        "................",
+        "................",
+    ]))
+
+    # 25: SPR_PUFF - Classic Doom grey/white bullet impact smoke puff
+    sprites.append(parse_ascii_sprite([
+        "................",
+        "................",
+        "......232.......",
+        "....233F332.....",
+        "...23FFFFF32....",
+        "..23FFFFFFF32...",
+        "..33FF333FF33...",
+        "..23FFFFFFF32...",
+        "...233FFF332....",
+        "....2233322.....",
+        ".....22222......",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+    ]))
+
+    # 26: SPR_BLOOD - Crimson hitscan blood splatter on enemy hit
+    sprites.append(parse_ascii_sprite([
+        "................",
+        "................",
+        "......A.........",
+        "....AA.AA.......",
+        "...AAAAAAA..A...",
+        "..AAABAAAAA.....",
+        "..AAAAAAAAA.....",
+        "...AAAAAAA......",
+        "....AAAAA.A.....",
+        ".....AAA........",
+        "...A..A.........",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+    ]))
+
     return sprites
 
 
@@ -624,14 +684,19 @@ def gen_flats() -> list[list[list[int]]]:
                 g[y][x] = 5
     flats.append(g)
 
-    # 10: FLAT_RED_FLR - Dark crimson exit / accent floor
-    g = make_grid(16, 16, 10)
+    # 10: FLAT_WATER - Rippling blue Doom courtyard water (FWATER)
+    g = make_grid(16, 16, 8)
     for y in range(16):
         for x in range(16):
-            if x in (0, 8) or y in (0, 8):
-                g[y][x] = 1
-            elif (x + y) & 4:
-                g[y][x] = 5
+            v = math.sin(x * 0.78 + y * 0.35) + math.cos(y * 0.85 - x * 0.25)
+            if v > 1.25:
+                g[y][x] = 15  # bright white specular ripple glint
+            elif v > 0.35:
+                g[y][x] = 9   # bright cyan water crest
+            elif v < -0.95:
+                g[y][x] = 1   # deep water trough
+            else:
+                g[y][x] = 8   # rich cobalt water
     flats.append(g)
 
     # 11: FLAT_DARK_CL - Deep industrial ceiling
@@ -812,7 +877,7 @@ def main() -> None:
         "#include <avr/pgmspace.h>",
         "",
         f"#define UZ_PAL_BYTES     {len(pal_lut)}u",
-        f"#define UZ_TEX_BYTES     {len(tex_blob)}u   /* 16 walls + 8 billboard sprites, 16x16 4bpp */",
+        f"#define UZ_TEX_BYTES     {len(tex_blob)}u   /* 16 walls + 11 billboard sprites, 16x16 4bpp */",
         f"#define UZ_FLAT_BYTES    {len(flat_blob)}u   /* 12 floor/ceiling flats, 16x16 4bpp */",
         f"#define UZ_SKY_BYTES     {len(sky_blob)}u   /* 64x32 4bpp Phobos parallax skybox */",
         "#define UZ_WEAPON_COUNT  5u",
@@ -829,6 +894,9 @@ def main() -> None:
         "#define SPR_AMMO         21u",
         "#define SPR_WEAPON       22u",
         "#define SPR_PROJ         23u",
+        "#define SPR_SPARK        24u",
+        "#define SPR_PUFF         25u",
+        "#define SPR_BLOOD        26u",
         "",
         "static const uint8_t uz_pal_lut[UZ_PAL_BYTES] PROGMEM = {",
         fmt_c_bytes(pal_lut),

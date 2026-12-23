@@ -97,7 +97,7 @@ FLAT_CEIL_LIT = 6   # Bright fluorescent tech ceiling
 FLAT_DOOR_CL  = 7   # Dark ribbed door underside
 FLAT_LIFT_TOP = 8   # Hazard steel lift platform
 FLAT_STEP_TOP = 9   # Concrete stair tread
-FLAT_RED_FLR  = 10  # Dark red exit / accent floor
+FLAT_WATER    = 10  # Shimmering blue outdoor courtyard water
 FLAT_DARK_CL  = 11  # Deep shadow industrial ceiling
 
 
@@ -236,7 +236,12 @@ def convert_map(src_path: Path, out_path: Path) -> None:
         sy_avg = sum(sec_ys[sec_id]) / len(sec_ys[sec_id]) if sec_ys[sec_id] else 0
 
         if sec_is_sky[sec_id]:
-            f_mat = FLAT_BROWN_FL if fl_ps < 0 else FLAT_TILE_GRY
+            if fl_ps <= -10:
+                # Center courtyard lower sector is water!
+                f_mat = FLAT_WATER
+                sec_hurt[sec_id] = 0
+            else:
+                f_mat = FLAT_BROWN_FL if fl_ps < 0 else FLAT_TILE_GRY
             c_mat = FLAT_CEIL_TEC
             light4 = 15
             sflags = 0x01  # COPROC_PSEC_SKY_CEIL
@@ -417,20 +422,19 @@ def convert_map(src_path: Path, out_path: Path) -> None:
         v0, v1 = decode_trig_ref(ref)
         door_trigs.append((v0, v1, d_id))
 
-    # 7. Decode lifts & lift triggers
+    # 7. Decode lifts & lift triggers (preserve STAY_BOTTOM/FAST & USE/WALK flags!)
     lift_rows = parse_struct_list(extract_array_body(text, "doom_lifts"))
     lift_trig_rows = parse_struct_list(extract_array_body(text, "doom_lift_triggers"))
     lifts = []
     for l_idx, (top, bot, flags) in enumerate(lift_rows):
         l_secs = [s for s in range(n_sectors) if sec_lift[s] == l_idx + 1]
         l_sec = l_secs[0] if l_secs else 0xFF
-        lifts.append((top, bot, l_sec))
+        lifts.append((top, bot, l_sec, flags & 0xFF))
 
     lift_trigs = []
     for ref, flags in lift_trig_rows:
-        l_id = flags & 0x0F
         v0, v1 = decode_trig_ref(ref)
-        lift_trigs.append((v0, v1, l_id))
+        lift_trigs.append((v0, v1, flags & 0xFF))
 
     # 8. Decode pickups
     pickup_rows = parse_struct_list(extract_array_body(text, "doom_pickups"))
@@ -486,7 +490,7 @@ def convert_map(src_path: Path, out_path: Path) -> None:
     lines.append("typedef struct __attribute__((packed)) { uint16_t v0, v1; uint8_t door; } UzColEdge;")
     lines.append("typedef struct __attribute__((packed)) { int8_t floor_z, closed_z, opened_z; uint8_t sector; } UzDoorDef;")
     lines.append("typedef struct __attribute__((packed)) { uint16_t v0, v1; uint8_t id; } UzMoverTrig;")
-    lines.append("typedef struct __attribute__((packed)) { int8_t top_z, bot_z; uint8_t sector; } UzLiftDef;")
+    lines.append("typedef struct __attribute__((packed)) { int8_t top_z, bot_z; uint8_t sector, flags; } UzLiftDef;")
     lines.append("typedef struct __attribute__((packed)) { int16_t x, y; uint8_t kind, sector; } UzPickupDef;")
     lines.append("typedef struct __attribute__((packed)) { int16_t x, y; uint8_t angle8; } UzDmStart;")
     lines.append("")
@@ -515,7 +519,7 @@ def convert_map(src_path: Path, out_path: Path) -> None:
     emit_array("UzMoverTrig uz_door_trigs[UZ_DOOR_TRIG_COUNT]",
                [f"{{{v0}u,{v1}u,{i}u}}" for v0, v1, i in door_trigs], 5)
     emit_array("UzLiftDef uz_lifts[UZ_LIFT_COUNT]",
-               [f"{{{tp},{bt},{sc}u}}" for tp, bt, sc in lifts], 4)
+               [f"{{{tp},{bt},{sc}u,{fl}u}}" for tp, bt, sc, fl in lifts], 4)
     emit_array("UzMoverTrig uz_lift_trigs[UZ_LIFT_TRIG_COUNT]",
                [f"{{{v0}u,{v1}u,{i}u}}" for v0, v1, i in lift_trigs], 5)
     emit_array("UzPickupDef uz_pickups[UZ_PICKUP_COUNT]",

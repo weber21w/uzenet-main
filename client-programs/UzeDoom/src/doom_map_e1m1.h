@@ -30,7 +30,7 @@ typedef struct __attribute__((packed)) { int8_t floor_z, ceil_z; uint8_t fc_mat,
 typedef struct __attribute__((packed)) { uint16_t v0, v1; uint8_t door; } UzColEdge;
 typedef struct __attribute__((packed)) { int8_t floor_z, closed_z, opened_z; uint8_t sector; } UzDoorDef;
 typedef struct __attribute__((packed)) { uint16_t v0, v1; uint8_t id; } UzMoverTrig;
-typedef struct __attribute__((packed)) { int8_t top_z, bot_z; uint8_t sector; } UzLiftDef;
+typedef struct __attribute__((packed)) { int8_t top_z, bot_z; uint8_t sector, flags; } UzLiftDef;
 typedef struct __attribute__((packed)) { int16_t x, y; uint8_t kind, sector; } UzPickupDef;
 typedef struct __attribute__((packed)) { int16_t x, y; uint8_t angle8; } UzDmStart;
 
@@ -286,15 +286,15 @@ static const UzSeg6 uz_segs[UZ_SEG_COUNT] PROGMEM = {
     {10u,11u,5u,37u,255u,1u}, {11u,12u,5u,37u,255u,1u}, {23u,10u,133u,37u,32u,0u}, {12u,77u,5u,37u,255u,1u},
     {77u,20u,5u,37u,255u,1u}, {122u,110u,33u,39u,255u,14u}, {110u,109u,128u,39u,40u,2u}, {109u,110u,128u,40u,39u,0u},
     {111u,112u,128u,40u,41u,5u}, {112u,109u,0u,40u,255u,2u}, {110u,111u,0u,40u,255u,2u}, {112u,111u,128u,41u,40u,6u},
-    {114u,113u,128u,41u,38u,6u}, {111u,114u,0u,41u,255u,6u}, {113u,112u,0u,41u,255u,6u}, {121u,122u,144u,42u,43u,8u},
-    {122u,123u,144u,42u,43u,8u}, {123u,124u,144u,42u,43u,8u}, {124u,125u,144u,42u,43u,8u}, {125u,126u,144u,42u,43u,8u},
-    {126u,127u,144u,42u,43u,8u}, {127u,121u,144u,42u,43u,8u}, {126u,125u,144u,43u,42u,8u}, {125u,124u,144u,43u,42u,8u},
-    {123u,33u,161u,43u,45u,15u}, {33u,124u,68u,43u,255u,4u}, {121u,127u,144u,43u,42u,8u}, {32u,123u,196u,43u,45u,15u},
-    {34u,32u,0u,43u,255u,4u}, {127u,126u,144u,43u,42u,8u}, {125u,197u,177u,43u,50u,15u}, {197u,198u,144u,43u,61u,15u},
-    {198u,34u,144u,43u,60u,15u}, {123u,122u,144u,43u,42u,8u}, {124u,123u,144u,43u,42u,8u}, {141u,117u,0u,43u,255u,4u},
+    {114u,113u,128u,41u,38u,6u}, {111u,114u,0u,41u,255u,6u}, {113u,112u,0u,41u,255u,6u}, {121u,122u,144u,42u,43u,15u},
+    {122u,123u,144u,42u,43u,15u}, {123u,124u,144u,42u,43u,15u}, {124u,125u,144u,42u,43u,15u}, {125u,126u,144u,42u,43u,15u},
+    {126u,127u,144u,42u,43u,15u}, {127u,121u,144u,42u,43u,15u}, {126u,125u,144u,43u,42u,15u}, {125u,124u,144u,43u,42u,15u},
+    {123u,33u,161u,43u,45u,15u}, {33u,124u,68u,43u,255u,4u}, {121u,127u,144u,43u,42u,15u}, {32u,123u,196u,43u,45u,15u},
+    {34u,32u,0u,43u,255u,4u}, {127u,126u,144u,43u,42u,15u}, {125u,197u,177u,43u,50u,15u}, {197u,198u,144u,43u,61u,15u},
+    {198u,34u,144u,43u,60u,15u}, {123u,122u,144u,43u,42u,15u}, {124u,123u,144u,43u,42u,15u}, {141u,117u,0u,43u,255u,4u},
     {117u,125u,212u,43u,50u,15u}, {201u,202u,0u,43u,255u,4u}, {202u,141u,128u,43u,44u,15u}, {41u,201u,0u,43u,255u,4u},
     {30u,31u,128u,43u,46u,15u}, {124u,30u,33u,43u,255u,13u}, {31u,35u,0u,43u,255u,4u}, {35u,40u,0u,43u,255u,4u},
-    {40u,41u,0u,43u,255u,4u}, {122u,121u,144u,43u,42u,8u}, {140u,141u,0u,44u,255u,13u}, {202u,203u,0u,44u,255u,13u},
+    {40u,41u,0u,43u,255u,4u}, {122u,121u,144u,43u,42u,15u}, {140u,141u,0u,44u,255u,13u}, {202u,203u,0u,44u,255u,13u},
     {203u,140u,128u,44u,15u,8u}, {141u,202u,128u,44u,43u,15u}, {25u,26u,128u,45u,63u,2u}, {33u,32u,128u,45u,43u,15u},
     {26u,33u,0u,45u,255u,13u}, {32u,25u,0u,45u,255u,13u}, {27u,29u,128u,46u,63u,2u}, {31u,30u,128u,46u,43u,15u},
     {30u,27u,0u,46u,255u,13u}, {29u,31u,0u,46u,255u,13u}, {29u,30u,5u,32u,255u,14u}, {130u,29u,132u,32u,49u,2u},
@@ -380,7 +380,7 @@ static const UzSec4 uz_sectors[UZ_SECTOR_COUNT] PROGMEM = {
     {-8,7,32u,13u}, {-6,7,37u,12u}, {-4,7,37u,12u}, {-4,-4,116u,12u}, {16,26,184u,13u},
     {-4,7,32u,13u}, {-7,5,176u,11u}, {0,34,37u,12u}, {0,14,100u,14u}, {1,23,37u,12u},
     {2,23,33u,13u}, {4,23,33u,13u}, {5,13,185u,11u}, {0,11,100u,14u}, {0,22,176u,11u},
-    {0,13,32u,13u}, {0,0,116u,12u}, {-12,32,37u,31u}, {-8,29,37u,31u}, {0,20,176u,11u},
+    {0,13,32u,13u}, {0,0,116u,12u}, {-12,32,42u,31u}, {-8,29,37u,31u}, {0,20,176u,11u},
     {1,22,100u,14u}, {1,22,176u,11u}, {0,14,37u,12u}, {5,13,185u,11u}, {-1,11,100u,14u},
     {-8,4,37u,31u}, {-18,7,37u,12u}, {-16,7,37u,12u}, {-20,-4,100u,14u}, {-20,-1,176u,11u},
     {-20,-1,32u,13u}, {-18,2,37u,12u}, {-16,2,37u,12u}, {-13,2,37u,12u}, {-11,2,37u,12u},
@@ -394,7 +394,7 @@ static const UzSec4 uz_sectors[UZ_SECTOR_COUNT] PROGMEM = {
 static const uint8_t uz_sec_hurt[UZ_SECTOR_COUNT] PROGMEM = {
     0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 1u,
     0u, 1u, 0u, 0u, 0u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u,
-    0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 1u, 0u, 0u, 0u, 0u, 0u,
+    0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u,
     0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u,
     0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u,
     0u, 0u,
@@ -467,7 +467,7 @@ static const UzMoverTrig uz_door_trigs[UZ_DOOR_TRIG_COUNT] PROGMEM = {
 };
 
 static const UzLiftDef uz_lifts[UZ_LIFT_COUNT] PROGMEM = {
-    {14,-6,19u}, {16,-7,29u},
+    {14,-6,19u,3u}, {16,-7,29u,0u},
 };
 
 static const UzMoverTrig uz_lift_trigs[UZ_LIFT_TRIG_COUNT] PROGMEM = {

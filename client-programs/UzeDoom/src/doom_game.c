@@ -54,6 +54,7 @@ static uint16_t dist_approx(int16_t dx, int16_t dy) {
 /* ==================== Game State ==================== */
 #define MAX_BOTS       3u
 #define MAX_PROJS      6u
+#define MAX_PARTICLES  12u
 #define PLAYER_EYE_Z   21    /* half-Doom units (42 Doom units) */
 #define PLAYER_RADIUS  8     /* half-Doom units (16 Doom units) */
 #define MAX_STEP_UP    12    /* half-Doom units (24 Doom units) */
@@ -102,22 +103,31 @@ typedef struct {
 } ProjState;
 
 typedef struct {
+    uint8_t  ttl;          /* 0 = inactive */
+    uint8_t  kind;         /* 0=spark->puff, 1=smoke puff, 2=blood */
+    int16_t  x_q2, y_q2;   /* world half-Doom units in Q2 (±8191 world range!) */
+    int16_t  z_q2;
+    int8_t   vx_q2, vy_q2, vz_q2;
+} ParticleState;
+
+typedef struct {
     uint8_t  state;        /* 0=closed, 1=opening, 2=open_wait, 3=closing */
     int16_t  cur_z_q2;     /* current ceil_z in Q2 of int8 sector units */
     uint16_t wait_t;
 } DoorState;
 
 typedef struct {
-    uint8_t  state;        /* 0=top, 1=lowering, 2=bot_wait, 3=raising */
+    uint8_t  state;        /* 0=top, 1=lowering, 2=bot_wait, 3=raising, 4=stay_bottom */
     int16_t  cur_z_q2;     /* current floor_z in Q2 of int8 sector units */
     uint16_t wait_t;
 } LiftState;
 
-static PlayerState g_pl;
-static BotState    g_bots[MAX_BOTS];
-static ProjState   g_projs[MAX_PROJS];
-static DoorState   g_doors[UZ_DOOR_COUNT];
-static LiftState   g_lifts[UZ_LIFT_COUNT];
+static PlayerState   g_pl;
+static BotState      g_bots[MAX_BOTS];
+static ProjState     g_projs[MAX_PROJS];
+static ParticleState g_parts[MAX_PARTICLES];
+static DoorState     g_doors[UZ_DOOR_COUNT];
+static LiftState     g_lifts[UZ_LIFT_COUNT];
 static uint16_t    g_pickup_cd[UZ_PICKUP_COUNT];
 static int8_t      g_sec_floor[UZ_SECTOR_COUNT];
 static int8_t      g_sec_ceil[UZ_SECTOR_COUNT];
@@ -296,6 +306,53 @@ static void patch_coproc_sector(uint8_t sec) {
                           &s, sizeof(s));
 }
 
+static uint8_t segs_cross(int16_t ax, int16_t ay, int16_t bx, int16_t by,
+                          int16_t x0, int16_t y0, int16_t x1, int16_t y1) {
+    int16_t rx = (int16_t)(bx - ax);
+    int16_t ry = (int16_t)(by - ay);
+    int16_t sx = (int16_t)(x1 - x0);
+    int16_t sy = (int16_t)(y1 - y0);
+    int32_t den = (int32_t)rx * sy - (int32_t)ry * sx;
+    if (den == 0) return 0u;
+    int32_t num  = (int32_t)(x0 - ax) * sy - (int32_t)(y0 - ay) * sx;
+    int32_t unum = (int32_t)(x0 - ax) * ry - (int32_t)(y0 - ay) * rx;
+    if (den < 0) { den = -den; num = -num; unum = -unum; }
+    return (num >= 0 && num <= den && unum >= 0 && unum <= den) ? 1u : 0u;
+}
+
+static uint8_t activate_lifts_mask(uint8_t mask) {
+    uint8_t any = 0u;
+    for (uint8_t l = 0; l < UZ_LIFT_COUNT; l++) {
+        if ((mask & (1u << l)) && g_lifts[l].state == 0u) {
+            g_lifts[l].state = 1u;
+            any = 1u;
+        }
+    }
+    if (any) {
+        doom_audio_trigger(SFX_DOOR);
+        set_toast_P(PSTR("LIFT LOWERING!"));
+    }
+    return any;
+}
+
+static void check_walk_lifts(int16_t ax, int16_t ay, int16_t bx, int16_t by) {
+    for (uint8_t i = 0; i < UZ_LIFT_TRIG_COUNT; i++) {
+        uint8_t fl = pgm_read_byte(&uz_lift_trigs[i].id);
+        if (fl & 0x80u) continue; /* bit 7 = USE-only trigger */
+        uint8_t mask = (uint8_t)(fl & 0x7Fu);
+        uint16_t v0 = pgm_read_word(&uz_lift_trigs[i].v0);
+        uint16_t v1 = pgm_read_word(&uz_lift_trigs[i].v1);
+        int16_t x0 = (int16_t)pgm_read_word(&uz_verts[v0].x);
+        int16_t y0 = (int16_t)pgm_read_word(&uz_verts[v0].y);
+        int16_t x1 = (int16_t)pgm_read_word(&uz_verts[v1].x);
+        int16_t y1 = (int16_t)pgm_read_word(&uz_verts[v1].y);
+        if (segs_cross(ax, ay, bx, by, x0, y0, x1, y1) ||
+            point_hits_seg(bx, by, x0, y0, x1, y1, 14)) {
+            activate_lifts_mask(mask);
+        }
+    }
+}
+
 static void try_use_action(void) {
     int16_t px = (int16_t)(g_pl.x_q4 >> 4);
     int16_t py = (int16_t)(g_pl.y_q4 >> 4);
@@ -322,25 +379,18 @@ static void try_use_action(void) {
         }
     }
 
-    /* Check lift triggers */
+    /* Check lift triggers (both USE triggers and walk triggers if player presses USE) */
     for (uint8_t i = 0; i < UZ_LIFT_TRIG_COUNT; i++) {
         uint16_t v0 = pgm_read_word(&uz_lift_trigs[i].v0);
         uint16_t v1 = pgm_read_word(&uz_lift_trigs[i].v1);
-        uint8_t  mask = pgm_read_byte(&uz_lift_trigs[i].id);
+        uint8_t  mask = (uint8_t)(pgm_read_byte(&uz_lift_trigs[i].id) & 0x7Fu);
         int16_t x0 = (int16_t)pgm_read_word(&uz_verts[v0].x);
         int16_t y0 = (int16_t)pgm_read_word(&uz_verts[v0].y);
         int16_t x1 = (int16_t)pgm_read_word(&uz_verts[v1].x);
         int16_t y1 = (int16_t)pgm_read_word(&uz_verts[v1].y);
         if (point_hits_seg(px, py, x0, y0, x1, y1, 38) ||
             point_hits_seg(fx, fy, x0, y0, x1, y1, 28)) {
-            for (uint8_t l = 0; l < UZ_LIFT_COUNT; l++) {
-                if ((mask & (1u << l)) && g_lifts[l].state == 0u) {
-                    g_lifts[l].state = 1u;
-                    doom_audio_trigger(SFX_DOOR);
-                    set_toast_P(PSTR("LIFT LOWERING"));
-                    return;
-                }
-            }
+            if (activate_lifts_mask(mask)) return;
         }
     }
 }
@@ -379,27 +429,33 @@ static void step_movers(uint8_t dt) {
         }
     }
 
-    /* Lifts */
+    /* Lifts (honor bit 0 = STAY_BOTTOM one-shot, bit 1 = FAST lower speed!) */
     for (uint8_t l = 0; l < UZ_LIFT_COUNT; l++) {
         LiftState *ls = &g_lifts[l];
-        if (ls->state == 0u) continue;
+        if (ls->state == 0u || ls->state == 4u) continue;
         int16_t top_q2 = (int16_t)pgm_read_byte(&uz_lifts[l].top_z) * 4;
         int16_t bot_q2 = (int16_t)pgm_read_byte(&uz_lifts[l].bot_z) * 4;
-        uint8_t sec = pgm_read_byte(&uz_lifts[l].sector);
+        uint8_t sec    = pgm_read_byte(&uz_lifts[l].sector);
+        uint8_t lflags = pgm_read_byte(&uz_lifts[l].flags);
+        int16_t step_q2 = (lflags & 0x02u) ? (int16_t)(dt * 2) : (int16_t)dt;
         int8_t old_z = (int8_t)(ls->cur_z_q2 >> 2);
 
         if (ls->state == 1u) {
-            ls->cur_z_q2 -= (int16_t)dt;
+            ls->cur_z_q2 -= step_q2;
             if (ls->cur_z_q2 <= bot_q2) {
                 ls->cur_z_q2 = bot_q2;
-                ls->state = 2u;
-                ls->wait_t = 180u;
+                if (lflags & 0x01u) {
+                    ls->state = 4u; /* STAY_BOTTOM (e.g. E1M1 zig-zag stash ledge!) */
+                } else {
+                    ls->state = 2u;
+                    ls->wait_t = 180u;
+                }
             }
         } else if (ls->state == 2u) {
             if (ls->wait_t > dt) ls->wait_t -= dt;
             else ls->state = 3u;
         } else if (ls->state == 3u) {
-            ls->cur_z_q2 += (int16_t)dt;
+            ls->cur_z_q2 += step_q2;
             if (ls->cur_z_q2 >= top_q2) {
                 ls->cur_z_q2 = top_q2;
                 ls->state = 0u;
@@ -484,14 +540,125 @@ static void spawn_projectile(uint8_t kind, uint8_t owner,
     }
 }
 
-static void fire_hitscan(uint8_t dmg, uint8_t spread) {
+static void spawn_particle(int16_t x, int16_t y, int16_t z,
+                           int8_t vx_q2, int8_t vy_q2, int8_t vz_q2,
+                           uint8_t ttl, uint8_t kind) {
+    /* Pick first free slot, or overwrite the oldest (lowest TTL) particle */
+    uint8_t slot = 0u;
+    uint8_t min_ttl = 255u;
+    for (uint8_t i = 0; i < MAX_PARTICLES; i++) {
+        if (g_parts[i].ttl == 0u) { slot = i; break; }
+        if (g_parts[i].ttl < min_ttl) { min_ttl = g_parts[i].ttl; slot = i; }
+    }
+    ParticleState *pt = &g_parts[slot];
+    pt->x_q2  = (int16_t)(x * 4);
+    pt->y_q2  = (int16_t)(y * 4);
+    pt->z_q2  = (int16_t)(z * 4);
+    pt->vx_q2 = vx_q2;
+    pt->vy_q2 = vy_q2;
+    pt->vz_q2 = vz_q2;
+    pt->ttl   = ttl;
+    pt->kind  = kind;
+}
+
+static void spawn_wall_impact(int16_t hx, int16_t hy, int16_t hz, uint8_t count) {
+    /* Central rising Doom smoke puff */
+    spawn_particle(hx, hy, hz, 0, 0, 2, 16u, 1u);
+    /* Flying bright wall impact sparks with radial velocity + gravity */
+    for (uint8_t k = 0; k < count; k++) {
+        uint16_t r = rng_next();
+        int8_t vx = (int8_t)((int8_t)(r & 7u) - 3);
+        int8_t vy = (int8_t)((int8_t)((r >> 3) & 7u) - 3);
+        int8_t vz = (int8_t)(2 + ((r >> 6) & 3u));
+        uint8_t ttl = (uint8_t)(10u + ((r >> 9) & 7u));
+        spawn_particle(hx, hy, hz, vx, vy, vz, ttl, 0u);
+    }
+}
+
+static void spawn_blood_impact(int16_t bx, int16_t by, int16_t bz) {
+    for (uint8_t k = 0; k < 3u; k++) {
+        uint16_t r = rng_next();
+        int8_t vx = (int8_t)((int8_t)(r & 7u) - 3);
+        int8_t vy = (int8_t)((int8_t)((r >> 3) & 7u) - 3);
+        int8_t vz = (int8_t)(1 + ((r >> 6) & 3u));
+        spawn_particle(bx, by, bz, vx, vy, vz, (uint8_t)(12u + (k * 2u)), 2u);
+    }
+}
+
+static void step_particles(uint8_t dt) {
+    for (uint8_t i = 0; i < MAX_PARTICLES; i++) {
+        ParticleState *pt = &g_parts[i];
+        if (pt->ttl == 0u) continue;
+        if (pt->ttl <= dt) { pt->ttl = 0u; continue; }
+        pt->ttl -= dt;
+        pt->x_q2 += (int16_t)pt->vx_q2 * dt;
+        pt->y_q2 += (int16_t)pt->vy_q2 * dt;
+        pt->z_q2 += (int16_t)pt->vz_q2 * dt;
+        if (pt->kind != 1u) {
+            /* Gentle downward gravity on sparks & blood */
+            int16_t nvz = (int16_t)pt->vz_q2 - (int16_t)dt;
+            if (nvz < -8) nvz = -8;
+            pt->vz_q2 = (int8_t)nvz;
+        }
+    }
+}
+
+/* Exact 2D raycast against solid walls + closed doors; returns hit distance in half-Doom units */
+static uint16_t raycast_wall_hit(int16_t px, int16_t py, int16_t dx, int16_t dy,
+                                 uint16_t max_d, int16_t *out_x, int16_t *out_y) {
+    uint16_t best_d = max_d;
+    for (uint16_t i = 0; i < UZ_COL_EDGE_COUNT; i++) {
+        uint8_t d = pgm_read_byte(&uz_col_edges[i].door);
+        if (d != 0xFFu && door_is_passable(d)) continue;
+        uint16_t v0 = pgm_read_word(&uz_col_edges[i].v0);
+        uint16_t v1 = pgm_read_word(&uz_col_edges[i].v1);
+        int16_t x0 = (int16_t)pgm_read_word(&uz_verts[v0].x);
+        int16_t y0 = (int16_t)pgm_read_word(&uz_verts[v0].y);
+        int16_t x1 = (int16_t)pgm_read_word(&uz_verts[v1].x);
+        int16_t y1 = (int16_t)pgm_read_word(&uz_verts[v1].y);
+
+        int32_t sx = (int32_t)x1 - x0;
+        int32_t sy = (int32_t)y1 - y0;
+        int32_t den = (int32_t)dx * sy - (int32_t)dy * sx;
+        if (den == 0) continue;
+        int32_t rx = (int32_t)x0 - px;
+        int32_t ry = (int32_t)y0 - py;
+        int32_t t_num = rx * sy - ry * sx;
+        int32_t u_num = rx * dy - ry * dx;
+        if (den < 0) { den = -den; t_num = -t_num; u_num = -u_num; }
+        if (u_num < 0 || u_num > den || t_num <= 0) continue;
+
+        uint32_t t_w;
+        if (den >= 256L) {
+            t_w = (uint32_t)t_num / (uint32_t)(den >> 8);
+        } else if (t_num < 8000000L) {
+            t_w = ((uint32_t)t_num << 8) / (uint32_t)den;
+        } else {
+            t_w = ((uint32_t)t_num / (uint32_t)den) << 8;
+        }
+        if (t_w >= 4u && t_w < best_d) {
+            best_d = (uint16_t)t_w;
+        }
+    }
+    if (best_d < max_d) {
+        int32_t pull = (best_d > 6u) ? (int32_t)(best_d - 5u) : 1;
+        *out_x = (int16_t)(px + (((int32_t)dx * pull) >> 8));
+        *out_y = (int16_t)(py + (((int32_t)dy * pull) >> 8));
+    }
+    return best_d;
+}
+
+static void fire_hitscan_ray(uint16_t yaw, uint8_t dmg, uint8_t spread, uint8_t sparks) {
     int16_t px = (int16_t)(g_pl.x_q4 >> 4);
     int16_t py = (int16_t)(g_pl.y_q4 >> 4);
-    int16_t cy = cos_q8(g_pl.yaw);
-    int16_t sy = sin_q8(g_pl.yaw);
+    int16_t cy = cos_q8(yaw);
+    int16_t sy = sin_q8(yaw);
+
+    int16_t hx = px, hy = py;
+    uint16_t wall_d = raycast_wall_hit(px, py, cy, sy, 480u, &hx, &hy);
 
     int8_t best = -1;
-    uint16_t best_d = 420u;
+    uint16_t best_d = wall_d;
     for (uint8_t i = 0; i < MAX_BOTS; i++) {
         if (g_bots[i].health == 0u) continue;
         int16_t dx = g_bots[i].x - px;
@@ -507,6 +674,10 @@ static void fire_hitscan(uint8_t dmg, uint8_t spread) {
     }
     if (best >= 0) {
         damage_bot((uint8_t)best, dmg);
+        spawn_blood_impact(g_bots[best].x, g_bots[best].y, (int16_t)(g_bots[best].z + 14));
+    } else if (wall_d < 480u) {
+        int16_t hz = (int16_t)(g_pl.z + PLAYER_EYE_Z + ((int16_t)g_pl.pitch_px >> 1));
+        spawn_wall_impact(hx, hy, hz, sparks);
     }
 }
 
@@ -530,17 +701,19 @@ static void try_fire_weapon(void) {
         case 0u: /* Pistol */
             g_pl.fire_cd = 16u; g_pl.muzzle_t = 5u;
             doom_audio_trigger(SFX_PISTOL);
-            fire_hitscan(18u, 3u);
+            fire_hitscan_ray(g_pl.yaw, 18u, 3u, 3u);
             break;
-        case 1u: /* Shotgun */
+        case 1u: /* Shotgun: 3 spread hitscan rays with wall spark bursts! */
             g_pl.fire_cd = 32u; g_pl.muzzle_t = 7u;
             doom_audio_trigger(SFX_SHOTGUN);
-            fire_hitscan(55u, 9u);
+            fire_hitscan_ray((uint16_t)(g_pl.yaw - 420u), 18u, 6u, 2u);
+            fire_hitscan_ray(g_pl.yaw,                     22u, 6u, 2u);
+            fire_hitscan_ray((uint16_t)(g_pl.yaw + 420u), 18u, 6u, 2u);
             break;
         case 2u: /* Chaingun */
             g_pl.fire_cd = 7u; g_pl.muzzle_t = 4u;
             doom_audio_trigger(SFX_CHAINGUN);
-            fire_hitscan(16u, 5u);
+            fire_hitscan_ray((uint16_t)(g_pl.yaw + (int16_t)((rng_next() & 255u) - 128)), 16u, 4u, 2u);
             break;
         case 3u: /* Rocket Launcher */
             g_pl.fire_cd = 36u; g_pl.muzzle_t = 8u;
@@ -587,6 +760,8 @@ static void step_projectiles(uint8_t dt) {
         }
 
         if (hit) {
+            spawn_wall_impact((int16_t)(pr->x_q4 >> 4), (int16_t)(pr->y_q4 >> 4), pr->z,
+                              (pr->kind == 0u) ? 5u : 2u);
             if (pr->kind == 0u) {
                 doom_audio_trigger(SFX_EXPLODE);
                 for (uint8_t b = 0; b < MAX_BOTS; b++) {
@@ -796,6 +971,7 @@ void doom_game_init(void) {
     }
     for (uint8_t i = 0; i < UZ_PICKUP_COUNT; i++) g_pickup_cd[i] = 0u;
     for (uint8_t i = 0; i < MAX_PROJS; i++) g_projs[i].active = 0u;
+    for (uint8_t i = 0; i < MAX_PARTICLES; i++) g_parts[i].ttl = 0u;
 
     g_pl.x_q4        = (int32_t)UZ_SPAWN_X << 4;
     g_pl.y_q4        = (int32_t)UZ_SPAWN_Y * 16;
@@ -804,12 +980,12 @@ void doom_game_init(void) {
     g_pl.z           = sec_floor_world(point_in_sector(UZ_SPAWN_X, UZ_SPAWN_Y));
     g_pl.health      = 100u;
     g_pl.armor       = 50u;
-    g_pl.weapon      = 1u;          /* Start with iconic Shotgun + Pistol! */
-    g_pl.weapon_mask = 0x03u;       /* Pistol + Shotgun owned */
-    g_pl.ammo[0]     = 50u;
-    g_pl.ammo[1]     = 24u;
-    g_pl.ammo[2]     = 5u;
-    g_pl.ammo[3]     = 40u;
+    g_pl.weapon      = 1u;          /* Start holding Shotgun, all 5 weapons unlocked for testing! */
+    g_pl.weapon_mask = 0x1Fu;       /* All 5 weapons: Pistol, Shotgun, Chaingun, Rocket, Plasma */
+    g_pl.ammo[0]     = 100u;
+    g_pl.ammo[1]     = 40u;
+    g_pl.ammo[2]     = 20u;
+    g_pl.ammo[3]     = 80u;
     g_pl.fire_cd     = 0u;
     g_pl.muzzle_t    = 0u;
     g_pl.hurt_t      = 0u;
@@ -916,7 +1092,10 @@ void doom_game_tick(const SnesPadState *pad, uint8_t dt) {
     int32_t dy_q4 = (((int32_t)sy * fwd - (int32_t)cy * strf) * spd_q4) >> 8;
 
     if (fwd != 0 || strf != 0) {
+        int16_t old_px = (int16_t)(g_pl.x_q4 >> 4);
+        int16_t old_py = (int16_t)(g_pl.y_q4 >> 4);
         move_with_slide(&g_pl.x_q4, &g_pl.y_q4, g_pl.z, dx_q4, dy_q4, PLAYER_RADIUS);
+        check_walk_lifts(old_px, old_py, (int16_t)(g_pl.x_q4 >> 4), (int16_t)(g_pl.y_q4 >> 4));
         g_pl.bob_phase = (uint8_t)(g_pl.bob_phase + dt * 9u);
         if (g_pl.bob_amp < 16u) g_pl.bob_amp += 2u;
     } else if (g_pl.bob_amp > 0u) {
@@ -956,6 +1135,7 @@ void doom_game_tick(const SnesPadState *pad, uint8_t dt) {
     step_movers(dt);
     step_pickups(dt);
     step_projectiles(dt);
+    step_particles(dt);
     step_bots(dt);
 }
 
@@ -981,13 +1161,13 @@ void doom_game_render_kick(uint8_t fps_now) {
         }
     }
 
-    /* 1. Build trailing 3D depth-clipped billboard list (bots + projectiles + nearby pickups) */
-    coproc_portal_sprite_t sprs[20];
+    /* 1. Build trailing 3D depth-clipped billboard list (bots + projs + particles + nearby pickups) */
+    coproc_portal_sprite_t sprs[24];
     uint8_t n_spr = 0u;
     int16_t px = (int16_t)(g_pl.x_q4 >> 4);
     int16_t py = (int16_t)(g_pl.y_q4 >> 4);
 
-    for (uint8_t i = 0; i < MAX_BOTS && n_spr < 20u; i++) {
+    for (uint8_t i = 0; i < MAX_BOTS && n_spr < 24u; i++) {
         if (g_bots[i].health == 0u) continue;
         sprs[n_spr].x        = g_bots[i].x;
         sprs[n_spr].y        = g_bots[i].y;
@@ -1001,7 +1181,7 @@ void doom_game_render_kick(uint8_t fps_now) {
         n_spr++;
     }
 
-    for (uint8_t i = 0; i < MAX_PROJS && n_spr < 20u; i++) {
+    for (uint8_t i = 0; i < MAX_PROJS && n_spr < 24u; i++) {
         if (!g_projs[i].active) continue;
         sprs[n_spr].x        = (int16_t)(g_projs[i].x_q4 >> 4);
         sprs[n_spr].y        = (int16_t)(g_projs[i].y_q4 >> 4);
@@ -1014,7 +1194,22 @@ void doom_game_render_kick(uint8_t fps_now) {
         n_spr++;
     }
 
-    for (uint8_t i = 0; i < UZ_PICKUP_COUNT && n_spr < 20u; i++) {
+    for (uint8_t i = 0; i < MAX_PARTICLES && n_spr < 24u; i++) {
+        if (g_parts[i].ttl == 0u) continue;
+        uint8_t is_puff = (g_parts[i].kind == 1u || (g_parts[i].kind == 0u && g_parts[i].ttl <= 5u)) ? 1u : 0u;
+        uint8_t mat = (g_parts[i].kind == 2u) ? SPR_BLOOD : (is_puff ? SPR_PUFF : SPR_SPARK);
+        sprs[n_spr].x        = (int16_t)(g_parts[i].x_q2 >> 2);
+        sprs[n_spr].y        = (int16_t)(g_parts[i].y_q2 >> 2);
+        sprs[n_spr].z        = (int16_t)((g_parts[i].z_q2 >> 2) - 4);
+        sprs[n_spr].half_w   = is_puff ? 2u : 1u;
+        sprs[n_spr].height   = 2u;
+        sprs[n_spr].material = mat;
+        sprs[n_spr].flags    = COPROC_PSPR_TEXTURED | COPROC_PSPR_KEY_TRANS;
+        sprs[n_spr].tex_off  = 0u;
+        n_spr++;
+    }
+
+    for (uint8_t i = 0; i < UZ_PICKUP_COUNT && n_spr < 24u; i++) {
         if (g_pickup_cd[i] > 0u) continue;
         int16_t ix = (int16_t)pgm_read_word(&uz_pickups[i].x);
         int16_t iy = (int16_t)pgm_read_word(&uz_pickups[i].y);
