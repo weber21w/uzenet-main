@@ -124,6 +124,12 @@ def run_tests():
         (intv_dir / "EXEC.BIN").write_bytes(exec_rom)
         (intv_dir / "sys").mkdir()
         (intv_dir / "sys" / "GROM.BIN").write_bytes(grom_rom)
+        a2_dir = pathlib.Path(td) / "apple2"
+        a2_dir.mkdir()
+        a2_prog = bytes((i * 11 + 7) & 0xFF for i in range(1024))
+        a2_rom = bytes((i * 23 + 9) & 0xFF for i in range(12288))
+        (a2_dir / "A2BREAK.A2").write_bytes(a2_prog)
+        (a2_dir / "APPLE2.ROM").write_bytes(a2_rom)
 
         catalog = srv.PublicRomCatalog(pathlib.Path(td))
         hub = srv.EmuNetHub(catalog)
@@ -255,6 +261,19 @@ def run_tests():
 
             host.close()
             cli.close()
+
+            # 9. Apple II platform (.A2 public catalog + APPLE2.ROM system ROM)
+            a2c = WsClient("127.0.0.1", ws_port)
+            a2c.open_stream(0)
+            a2c.send_app(bytes([srv.C_HELLO, 6]) + b"apple2")
+            r = a2c.recv_app()
+            assert r[0] == srv.S_HELLO_OK and r[1] == 1 and r[2] == 0 and r[3] == 1
+            a2c.send_app(bytes([srv.C_GET_SYS_ROM, 10]) + b"APPLE2.ROM" + struct.pack("<IH", 0, srv.MAX_ROM_CHUNK))
+            sd = a2c.recv_app()
+            assert sd[0] == srv.S_SYS_ROM_DATA and sd[1] == 0
+            assert struct.unpack_from("<I", sd, 2)[0] == 12288
+            a2c.close()
+            print("PASS: Apple II platform catalog + APPLE2.ROM system ROM")
         finally:
             udp_srv.close()
             ws_srv.close()
