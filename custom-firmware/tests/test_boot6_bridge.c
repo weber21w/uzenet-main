@@ -8,6 +8,7 @@
  *      runs through un_service(), frees UnBoot6Host, and restores 9600 baud.
  */
 #define CONFIG_UN_BOOT6_HOST 1
+#define UN_NET_HOST_TEST 1
 #include <stdint.h>
 static int uart_set_baudrate(int port, uint32_t baud);
 #define main legacy_bridge_main

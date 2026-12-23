@@ -122,6 +122,7 @@ static uint8_t *bus_translate_ex(coproc_cpu_bus_t *bus, uint32_t addr, int is_wr
         return &bus->mem[idx];
     }
     if (pg->page_miss) return NULL;
+    if (pg->num_frames == 0u || (uint32_t)pg->num_frames * COPROC_PAGE_SIZE > bus->mem_sz) return NULL;
     uint16_t vpage = (uint16_t)(addr >> COPROC_PAGE_SHIFT);
     uint16_t off = (uint16_t)(addr & (COPROC_PAGE_SIZE - 1u));
     if (pg->bank_rule_count > 0u) {

@@ -10,6 +10,7 @@
 #define CONFIG_UN_ENABLE 1
 #define CONFIG_IDF_TARGET_ESP8266 1
 #define ESP_OK 0
+typedef int esp_err_t;
 #define GPIO_NUM_0 0
 #define GPIO_MODE_INPUT 1
 #define GPIO_MODE_OUTPUT_OD 2
@@ -26,11 +27,16 @@ static unsigned mock_fifo_count,mock_write_limit=128;
 static bool mock_shift_valid,mock_write_error,mock_old_tx_pending;
 static unsigned mock_drain_delay;
 static uint32_t mock_baud=115200;
-#ifdef CONFIG_UN_BOOT_STREAM
-static unsigned mock_baud_changes,mock_us_delays;
-static unsigned mock_at_write_limit=UINT32_MAX;
-static int uart_set_baudrate(int port,uint32_t baud){(void)port;mock_baud=baud;mock_baud_changes++;return ESP_OK;}
+#if defined(CONFIG_UN_BOOT_STREAM) || !defined(UN_NET_HOST_TEST)
+static unsigned mock_us_delays;
 static void ets_delay_us(unsigned us){mock_us_delays+=us;}
+#endif
+#ifndef CONFIG_UN_BOOT6_HOST
+static unsigned mock_baud_changes;
+static int uart_set_baudrate(int port,uint32_t baud){(void)port;mock_baud=baud;mock_baud_changes++;return ESP_OK;}
+#endif
+#ifdef CONFIG_UN_BOOT_STREAM
+static unsigned mock_at_write_limit=UINT32_MAX;
 #endif
 static unsigned mock_baud_reads;
 static bool mock_baud_error;
@@ -42,6 +48,7 @@ static void mock_clock_byte(void) {
     if(mock_fifo_count) {mock_shift_byte=mock_fifo[0];mock_shift_valid=true;memmove(mock_fifo,mock_fifo+1,--mock_fifo_count);}
 }
 static void mock_drain(void) {while(mock_fifo_count || mock_shift_valid)mock_clock_byte();}
+static esp_err_t uart_wait_tx_done(int port,uint32_t ticks){(void)port;(void)ticks;mock_drain();return ESP_OK;}
 static unsigned mock_uart_status(void) {return mock_fifo_count<<16;}
 #define UART_CONF1(port) ((port)+0x100)
 #define UART_RX_TOUT_EN UINT32_C(0x80000000)
@@ -116,6 +123,9 @@ static bool esp_at_custom_cmd_array_regist(esp_at_cmd_struct *commands,int count
     return true;
 }
 #include "stubs/diag_mock.h"
+static uint32_t mock_rx_filter_mask;
+bool un_rx_filter_set_mask(uint32_t mask){mock_rx_filter_mask=mask;return true;}
+uint32_t un_rx_filter_get_mask(void){return mock_rx_filter_mask;}
 #include "../firmware/un_esp.inc"
 static void drain_reply(void) {
     unsigned steps=0;

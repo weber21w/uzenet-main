@@ -196,6 +196,7 @@ void coproc_ctx_init(coproc_ctx_t *ctx, const coproc_platform_t *plat,
 }
 
 static void fb_put(coproc_ctx_t *ctx, int16_t x, int16_t y, uint8_t c);
+static void fb_clear_all(coproc_ctx_t *ctx, uint8_t color);
 static void fb_circle(coproc_ctx_t *ctx, int16_t cx, int16_t cy, uint8_t r, uint8_t c, uint8_t flags);
 
 static void ctx_mmio_fb_action(void *vctx, uint8_t cmd, uint8_t x, uint8_t y,
@@ -204,7 +205,7 @@ static void ctx_mmio_fb_action(void *vctx, uint8_t cmd, uint8_t x, uint8_t y,
     if (!ctx || !ctx->fb_pixels) return;
     if (cmd == 1u) fb_put(ctx, (int16_t)x, (int16_t)y, col);
     else if (cmd == 2u) fb_circle(ctx, (int16_t)x, (int16_t)y, rad, col, 0);
-    else if (cmd == 3u) memset(ctx->fb_pixels, col, (uint32_t)ctx->fb_w * ctx->fb_h);
+    else if (cmd == 3u) fb_clear_all(ctx, col);
 }
 
 typedef struct coproc_apu_state_s coproc_apu_state_t;
@@ -1967,7 +1968,9 @@ static void fb_sphere_z(coproc_ctx_t *ctx, const coproc_fb_op_sphere_z_t *sp) {
 static void fb_flood_fill(coproc_ctx_t *ctx, int16_t sx, int16_t sy,
                           uint8_t fill_c, uint8_t border_c, uint8_t mode) {
     if (!ctx->fb_pixels || sx < 0 || sy < 0 || (uint16_t)sx >= ctx->fb_w || (uint16_t)sy >= ctx->fb_h) return;
-    uint8_t target = ctx->fb_pixels[(uint32_t)sy * ctx->fb_w + (uint32_t)sx];
+    if (fb_is_2bpp(ctx)) { fill_c &= 3u; border_c &= 3u; }
+    else if (fb_is_4bpp(ctx)) { fill_c &= 0x0Fu; border_c &= 0x0Fu; }
+    uint8_t target = fb_get(ctx, sx, sy);
     if (mode == 0 && target == fill_c) return;
     if (mode == 1 && (target == border_c || target == fill_c)) return;
     /* Heap/platform stack instead of 512B on ESP8266 worker stack */
@@ -1978,29 +1981,28 @@ static void fb_flood_fill(coproc_ctx_t *ctx, int16_t sx, int16_t sy,
     while (sp > 0) {
         sp--;
         int16_t x = st[sp * 2], y = st[sp * 2 + 1];
-        uint8_t *row = &ctx->fb_pixels[(uint32_t)y * ctx->fb_w];
         int16_t lx = x, rx = x;
         while (lx > 0) {
-            uint8_t pv = row[lx - 1];
+            uint8_t pv = fb_get(ctx, (int16_t)(lx - 1), y);
             if ((mode == 0 && pv != target) || (mode == 1 && (pv == border_c || pv == fill_c))) break;
             lx--;
         }
         while ((uint16_t)(rx + 1) < ctx->fb_w) {
-            uint8_t pv = row[rx + 1];
+            uint8_t pv = fb_get(ctx, (int16_t)(rx + 1), y);
             if ((mode == 0 && pv != target) || (mode == 1 && (pv == border_c || pv == fill_c))) break;
             rx++;
         }
         int up_on = 0, dn_on = 0;
         for (int16_t i = lx; i <= rx; i++) {
-            row[i] = fill_c;
+            fb_put(ctx, i, y, fill_c);
             if (y > 0) {
-                uint8_t u = ctx->fb_pixels[(uint32_t)(y - 1) * ctx->fb_w + (uint32_t)i];
+                uint8_t u = fb_get(ctx, i, (int16_t)(y - 1));
                 int m = (mode == 0) ? (u == target) : (u != border_c && u != fill_c);
                 if (m && !up_on && sp < 128) { st[sp * 2] = i; st[sp * 2 + 1] = (int16_t)(y - 1); sp++; up_on = 1; }
                 else if (!m) up_on = 0;
             }
             if ((uint16_t)(y + 1) < ctx->fb_h) {
-                uint8_t d = ctx->fb_pixels[(uint32_t)(y + 1) * ctx->fb_w + (uint32_t)i];
+                uint8_t d = fb_get(ctx, i, (int16_t)(y + 1));
                 int m = (mode == 0) ? (d == target) : (d != border_c && d != fill_c);
                 if (m && !dn_on && sp < 128) { st[sp * 2] = i; st[sp * 2 + 1] = (int16_t)(y + 1); sp++; dn_on = 1; }
                 else if (!m) dn_on = 0;
@@ -2129,12 +2131,17 @@ static void fb_planar_tile_blit(coproc_ctx_t *ctx, const uint8_t *mem, uint16_t 
     uint8_t map_w_pow2 = (uint8_t)((map_w_px & (map_w_px - 1u)) == 0u);
     uint8_t map_h_pow2 = (uint8_t)((map_h_px & (map_h_px - 1u)) == 0u);
 
+    int packed = fb_is_2bpp(ctx) || fb_is_4bpp(ctx);
     for (uint16_t y = y0; y < y_end; y++) {
-        uint8_t *dst = ctx->fb_pixels + (uint32_t)y * ctx->fb_w;
+        uint8_t *dst = packed ? NULL : (ctx->fb_pixels + (uint32_t)y * ctx->fb_w);
         uint8_t bg_nz[32];
         memset(bg_nz, 0, sizeof(bg_nz));
         if (c->flags & COPROC_TILE_FLAG_CLEAR_FIRST) {
-            memset(dst + x0, c->bg_pal[0], (size_t)(x_end - x0));
+            if (packed) {
+                for (uint16_t cx = x0; cx < x_end; cx++) fb_put(ctx, (int16_t)cx, (int16_t)y, c->bg_pal[0]);
+            } else {
+                memset(dst + x0, c->bg_pal[0], (size_t)(x_end - x0));
+            }
         }
 
         uint32_t sy_raw = (uint32_t)y + c->scroll_y;
@@ -2156,18 +2163,21 @@ static void fb_planar_tile_blit(coproc_ctx_t *ctx, const uint8_t *mem, uint16_t 
             if (toff < 0 || (uint32_t)toff + row_bytes > msz) continue;
             uint8_t bit = (uint8_t)(7u - (sx & 7u));
             uint8_t cidx;
+            uint8_t out_col;
             if (c->fmt == COPROC_TILE_FMT_1BPP) {
                 cidx = (uint8_t)((mem[toff] >> bit) & 1u);
                 if (attr_off != 0xFFFFu && attr_row_off + tx < msz) {
                     uint8_t at = mem[attr_row_off + tx];
-                    dst[x] = cidx ? c->bg_pal[at & 0x0Fu] : c->bg_pal[(at >> 4) & 0x0Fu];
+                    out_col = cidx ? c->bg_pal[at & 0x0Fu] : c->bg_pal[(at >> 4) & 0x0Fu];
                 } else {
-                    dst[x] = c->bg_pal[cidx];
+                    out_col = c->bg_pal[cidx];
                 }
             } else {
                 cidx = planar_px(mem + toff, c->fmt, bit);
-                dst[x] = c->bg_pal[cidx];
+                out_col = c->bg_pal[cidx];
             }
+            if (packed) fb_put(ctx, (int16_t)x, (int16_t)y, out_col);
+            else dst[x] = out_col;
             if (cidx && x < 256u) bg_nz[x >> 3] |= (uint8_t)(1u << (x & 7u));
         }
 
@@ -2214,7 +2224,9 @@ static void fb_planar_tile_blit(coproc_ctx_t *ctx, const uint8_t *mem, uint16_t 
                 }
                 if (cidx == 0u) continue;
                 if (bg_pri && px < 256 && (bg_nz[px >> 3] & (uint8_t)(1u << (px & 7u)))) continue;
-                dst[px] = c->spr_pal[(cidx + pal_off) & 0x0Fu];
+                uint8_t scol = c->spr_pal[(cidx + pal_off) & 0x0Fu];
+                if (packed) fb_put(ctx, px, (int16_t)y, scol);
+                else dst[px] = scol;
             }
         }
     }
@@ -2236,18 +2248,25 @@ static void fb_blit_bitmap(coproc_ctx_t *ctx, const uint8_t *mem, uint16_t msz,
     uint8_t artifact = (c->flags & COPROC_BM_FLAG_ARTIFACT) != 0u;
     uint8_t pmask = (uint8_t)((1u << bpp) - 1u);
 
+    int packed = fb_is_2bpp(ctx) || fb_is_4bpp(ctx);
     if (c->layout == COPROC_BM_LAYOUT_BITPLANE) {
         uint16_t row_bytes = c->src_stride ? c->src_stride : (uint16_t)((c->width + 7u) / 8u);
         uint32_t plane_bytes = c->color_off ? (uint32_t)c->color_off : (uint32_t)row_bytes * c->height;
         for (uint16_t y = 0; y < c->height; y++) {
             int16_t py = (int16_t)(c->dst_y + (int16_t)y);
             if (py < 0 || (uint16_t)py >= ctx->fb_h) continue;
-            uint8_t *dst = ctx->fb_pixels + (uint32_t)py * ctx->fb_w;
+            uint8_t *dst = packed ? NULL : (ctx->fb_pixels + (uint32_t)py * ctx->fb_w);
             if (c->flags & COPROC_BM_FLAG_CLEAR_FIRST) {
                 int16_t cx0 = c->dst_x < 0 ? 0 : c->dst_x;
                 int16_t cx1 = (int16_t)(c->dst_x + (int16_t)c->width);
                 if (cx1 > (int16_t)ctx->fb_w) cx1 = (int16_t)ctx->fb_w;
-                if (cx1 > cx0) memset(dst + cx0, c->pal[0], (size_t)(cx1 - cx0));
+                if (cx1 > cx0) {
+                    if (packed) {
+                        for (int16_t cx = cx0; cx < cx1; cx++) fb_put(ctx, cx, py, c->pal[0]);
+                    } else {
+                        memset(dst + cx0, c->pal[0], (size_t)(cx1 - cx0));
+                    }
+                }
             }
             uint32_t y_off = (uint32_t)c->src_off + (uint32_t)y * row_bytes;
             for (uint16_t x = 0; x < c->width; x++) {
@@ -2260,7 +2279,9 @@ static void fb_blit_bitmap(coproc_ctx_t *ctx, const uint8_t *mem, uint16_t msz,
                     uint32_t addr = y_off + (uint32_t)p * plane_bytes + bi;
                     if (addr < msz && ((mem[addr] >> bit) & 1u)) v |= (uint8_t)(1u << p);
                 }
-                dst[px] = c->pal[v & 0x0Fu];
+                uint8_t out_col = c->pal[v & 0x0Fu];
+                if (packed) fb_put(ctx, px, py, out_col);
+                else dst[px] = out_col;
             }
         }
         return;
@@ -2269,12 +2290,18 @@ static void fb_blit_bitmap(coproc_ctx_t *ctx, const uint8_t *mem, uint16_t msz,
     for (uint16_t y = 0; y < c->height; y++) {
         int16_t py = (int16_t)(c->dst_y + (int16_t)y);
         if (py < 0 || (uint16_t)py >= ctx->fb_h) continue;
-        uint8_t *dst = ctx->fb_pixels + (uint32_t)py * ctx->fb_w;
+        uint8_t *dst = packed ? NULL : (ctx->fb_pixels + (uint32_t)py * ctx->fb_w);
         if (c->flags & COPROC_BM_FLAG_CLEAR_FIRST) {
             int16_t cx0 = c->dst_x < 0 ? 0 : c->dst_x;
             int16_t cx1 = (int16_t)(c->dst_x + (int16_t)c->width);
             if (cx1 > (int16_t)ctx->fb_w) cx1 = (int16_t)ctx->fb_w;
-            if (cx1 > cx0) memset(dst + cx0, c->pal[0], (size_t)(cx1 - cx0));
+            if (cx1 > cx0) {
+                if (packed) {
+                    for (int16_t cx = cx0; cx < cx1; cx++) fb_put(ctx, cx, py, c->pal[0]);
+                } else {
+                    memset(dst + cx0, c->pal[0], (size_t)(cx1 - cx0));
+                }
+            }
         }
 
         uint32_t row_off;
@@ -2318,43 +2345,48 @@ static void fb_blit_bitmap(coproc_ctx_t *ctx, const uint8_t *mem, uint16_t msz,
                 v = (uint8_t)((byte >> shift) & pmask);
             }
 
+            uint8_t out_col;
             if (artifact && px_per_byte == 7u) {
                 uint8_t pgroup = (byte & 0x80u) ? 4u : 0u;
                 uint8_t odd = (uint8_t)(x & 1u);
-                if (!v) dst[px] = c->pal[0];
-                else dst[px] = c->pal[pgroup + (odd ? 2u : 1u)];
+                out_col = !v ? c->pal[0] : c->pal[pgroup + (odd ? 2u : 1u)];
             } else if (has_attr && bpp == 1u) {
                 uint32_t aaddr = (uint32_t)c->attr_off + (uint32_t)(y >> 3) * cols_cells + (x >> 3);
-                if (aaddr >= msz) { dst[px] = c->pal[v]; continue; }
-                uint8_t at = mem[aaddr];
-                if (spec_attr) {
-                    uint8_t br = (at & 0x40u) ? 8u : 0u;
-                    uint8_t ci = v ? (uint8_t)((at & 7u) | br) : (uint8_t)(((at >> 3) & 7u) | br);
-                    dst[px] = c->pal[ci & 0x0Fu];
+                if (aaddr >= msz) {
+                    out_col = c->pal[v];
                 } else {
-                    dst[px] = v ? c->pal[at & 0x0Fu] : c->pal[(at >> 4) & 0x0Fu];
+                    uint8_t at = mem[aaddr];
+                    if (spec_attr) {
+                        uint8_t br = (at & 0x40u) ? 8u : 0u;
+                        uint8_t ci = v ? (uint8_t)((at & 7u) | br) : (uint8_t)(((at >> 3) & 7u) | br);
+                        out_col = c->pal[ci & 0x0Fu];
+                    } else {
+                        out_col = v ? c->pal[at & 0x0Fu] : c->pal[(at >> 4) & 0x0Fu];
+                    }
                 }
             } else if (bpp == 2u && (c->flags & COPROC_BM_FLAG_ATTR2)) {
                 if (v == 0u) {
-                    dst[px] = c->pal[0];
+                    out_col = c->pal[0];
                 } else {
                     uint32_t cell_idx = (uint32_t)(y >> 3) * auto_stride + bi;
                     if (v == 3u) {
                         uint32_t caddr = (uint32_t)c->color_off + cell_idx;
-                        dst[px] = (caddr < msz) ? c->pal[mem[caddr] & 0x0Fu] : c->pal[3];
+                        out_col = (caddr < msz) ? c->pal[mem[caddr] & 0x0Fu] : c->pal[3];
                     } else {
                         uint32_t aaddr = (uint32_t)c->attr_off + cell_idx;
                         if (aaddr < msz) {
                             uint8_t at = mem[aaddr];
-                            dst[px] = c->pal[(v == 1u) ? ((at >> 4) & 0x0Fu) : (at & 0x0Fu)];
+                            out_col = c->pal[(v == 1u) ? ((at >> 4) & 0x0Fu) : (at & 0x0Fu)];
                         } else {
-                            dst[px] = c->pal[v];
+                            out_col = c->pal[v];
                         }
                     }
                 }
             } else {
-                dst[px] = c->pal[v & 0x0Fu];
+                out_col = c->pal[v & 0x0Fu];
             }
+            if (packed) fb_put(ctx, px, py, out_col);
+            else dst[px] = out_col;
         }
     }
 }
@@ -2925,6 +2957,13 @@ static int32_t fb_read_rect_emit(coproc_ctx_t *ctx,
 
     if (out_emitted) *out_emitted = 0;
 
+    if (mode != COPROC_FB_PACK_RAW && mode != COPROC_FB_PACK_RLE &&
+        mode != COPROC_FB_PACK_XOR_RLE && mode != COPROC_FB_PACK_DIRTY_XOR &&
+        mode != COPROC_FB_PACK_DIRTY_RLE && mode != COPROC_FB_PACK_SPAN_RLE) {
+        send_err_hdr(send_fn, u, hdr, COPROC_ERR_UNSUPPORTED, mode);
+        return -1;
+    }
+
     if (x_byte >= st) {
         w_bytes = 0u;
     } else if (w_bytes == 0u || (uint32_t)x_byte + w_bytes > st) {
@@ -3186,7 +3225,7 @@ static int raster_clip_column(const coproc_ctx_t *ctx, uint8_t flags, int16_t x,
 }
 
 static inline void raster_put(coproc_ctx_t *ctx, int16_t x, int16_t y, uint8_t c) {
-    if (ctx->blend_mode == COPROC_BLEND_REPLACE && !fb_is_2bpp(ctx)) {
+    if (ctx->blend_mode == COPROC_BLEND_REPLACE && !fb_is_2bpp(ctx) && !fb_is_4bpp(ctx)) {
         ctx->fb_pixels[(uint32_t)y * ctx->fb_w + (uint32_t)x] = c;
         return;
     }
@@ -3428,7 +3467,7 @@ static void raster_layers_exec(coproc_ctx_t *ctx, const coproc_fb_op_raster_laye
         uint32_t off = rl->batch_off;
         uint32_t end = (uint32_t)rl->batch_off + rl->span_count;
         if (end > bsz) end = bsz;
-        uint16_t stride = fb_is_4bpp(ctx) ? ctx->fb_row_stride : ctx->fb_w;
+        uint16_t stride = (fb_is_2bpp(ctx) || fb_is_4bpp(ctx)) ? ctx->fb_row_stride : ctx->fb_w;
         while (off + 4u <= end) {
             uint8_t cop = batch[off];
             uint8_t a1  = batch[off + 1u];
@@ -5019,6 +5058,9 @@ void coproc_handle_packet(coproc_ctx_t *ctx, const coproc_hdr_t *hdr,
             }
 
             if (mode == COPROC_FB_PACK_BTC4) {
+                if (fb_is_2bpp(ctx) || fb_is_4bpp(ctx)) {
+                    send_err_hdr(send_fn, u, hdr, COPROC_ERR_UNSUPPORTED, mode); return;
+                }
                 uint16_t bw = (uint16_t)((ctx->fb_w + 3u) / 4u);
                 uint16_t bh = (uint16_t)((req.line_count + 3u) / 4u);
                 uint32_t nb = (uint32_t)bw * bh;
@@ -5057,7 +5099,8 @@ void coproc_handle_packet(coproc_ctx_t *ctx, const coproc_hdr_t *hdr,
                     if (lines_done > req.line_count) lines_done = req.line_count;
                 }
 btc_done:
-                if (delta && ctx->fb_prev && ctx->fb_prev_cap >= (uint32_t)ctx->fb_w * ctx->fb_h) {
+                if (delta && lines_done > 0u && req.start_line < ctx->fb_h &&
+                    ctx->fb_prev && ctx->fb_prev_cap >= (uint32_t)ctx->fb_w * ctx->fb_h) {
                     uint32_t copy_h = lines_done;
                     if (req.start_line + copy_h > ctx->fb_h) copy_h = ctx->fb_h - req.start_line;
                     memcpy(ctx->fb_prev + (uint32_t)req.start_line * ctx->fb_w,
@@ -5295,6 +5338,10 @@ btc_done:
             else { send_err_hdr(send_fn, u, hdr, COPROC_ERR_UNSUPPORTED, cfg.cpu_kind); return; }
             switch_engine(ctx, next_eng);
             ctx->cpu_mem_slot = cfg.mem_slot;
+            if (ctx->pager.mode != COPROC_PAGER_OFF &&
+                (!mem || (uint32_t)ctx->pager.num_frames * COPROC_PAGE_SIZE > msz)) {
+                coproc_pager_reset(&ctx->pager, COPROC_PAGER_OFF, 0, 0, 0, 0);
+            }
             if (cfg.flags & COPROC_CPU_CFG_RESET) {
                 if (ctx->cpu_ext) {
                     ctx->cpu_ext->total_cycles = 0u;

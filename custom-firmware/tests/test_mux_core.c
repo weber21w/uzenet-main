@@ -115,6 +115,58 @@ int main(void) {
     assert(umx_reset_stream(&srv, 2, UMX_ERR_TIMEOUT) == 0);
     assert(cli.streams[2].state == UMX_ST_CLOSED);
 
-    printf("test_mux_core: all 7 suites passed (sizeof(umx_ctx_t)=%zu B)\n", sizeof(umx_ctx_t));
+    /* 8. Gap preservation (later packet must NOT retire earlier dropped reliable packet)
+     *    + duplicate retransmit ACK recovery + max-retry slot release */
+    {
+        umx_ctx_t c2, s2;
+        endpoint_t ce2, se2;
+        memset(&ce2, 0, sizeof(ce2));
+        memset(&se2, 0, sizeof(se2));
+        ce2.peer = &s2;
+        se2.peer = &c2;
+        umx_init(&c2, 0x11223344u, key, 0, net_send, on_evt, &ce2);
+        umx_init(&s2, 0x11223344u, key, 1, net_send, on_evt, &se2);
+        assert(umx_send_hello(&c2, 100) == 0);
+        assert(umx_open_stream(&c2, 1, UMX_SVC_RPC, NULL, 0, 110) == 0);
+
+        /* Drop pkt P1, deliver pkt P2: P1 must stay queued until retransmitted! */
+        ce2.drop_next = 1;
+        assert(umx_send_data(&c2, 1, "P1", 2, UMX_FLAG_ACK_REQ, 200) == 0);
+        assert(umx_send_data(&c2, 1, "P2", 2, UMX_FLAG_ACK_REQ, 210) == 0);
+        assert(se2.rx_data_count == 1); /* only P2 arrived so far */
+        /* P1 must still be in c2.txq (not prematurely retired by P2's ACK) */
+        int still_queued = 0;
+        for (unsigned i = 0; i < UMX_TX_SLOTS; i++) if (c2.txq[i].in_use) still_queued++;
+        assert(still_queued >= 1);
+        assert(umx_tick(&c2, 450) >= 1); /* retransmits P1 -> arrives -> both retired */
+        assert(se2.rx_data_count == 2);
+
+        /* Drop ACK for P3: retransmit of P3 hits UMX_RX_DUP and triggers ACK recovery */
+        se2.drop_next = 1;
+        assert(umx_send_data(&c2, 1, "P3", 2, UMX_FLAG_ACK_REQ, 600) == 0);
+        assert(se2.rx_data_count == 3);
+        int q_before = 0;
+        for (unsigned i = 0; i < UMX_TX_SLOTS; i++) if (c2.txq[i].in_use) q_before++;
+        assert(q_before >= 1);
+        assert(umx_tick(&c2, 900) >= 1);
+        int q_after = 0;
+        for (unsigned i = 0; i < UMX_TX_SLOTS; i++) if (c2.txq[i].in_use) q_after++;
+        assert(q_after == 0);
+
+        /* Exhausting retries frees the slot instead of wedging umx_tick forever */
+        uint32_t t = 1000;
+        ce2.drop_next = 1;
+        assert(umx_send_data(&c2, 1, "DEAD", 4, UMX_FLAG_ACK_REQ, t) == 0);
+        int expired = 0;
+        for (unsigned r = 0; r <= UMX_MAX_RETRIES + 1u; r++) {
+            t += UMX_RETRY_MS + 10;
+            ce2.drop_next = 1;
+            if (umx_tick(&c2, t) < 0) { expired = 1; break; }
+        }
+        assert(expired == 1);
+        assert(umx_tick(&c2, t + UMX_RETRY_MS + 10) == 0); /* slot freed, not stuck */
+    }
+
+    printf("test_mux_core: all 8 suites passed (sizeof(umx_ctx_t)=%zu B)\n", sizeof(umx_ctx_t));
     return 0;
 }

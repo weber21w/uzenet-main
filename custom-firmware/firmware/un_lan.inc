@@ -147,6 +147,7 @@ static void ul_http(int fd,uint32_t peer){
   line=end+2;
  }
  if(!host_ok){ul_error(fd,403,"Numeric Host required");return;}
+ if(length>sizeof request-headers){ul_error(fd,431,"Request too large");return;}
  if(used>headers+length){ul_error(fd,400,"Extra request data");return;}
  while(used<headers+length){int n=recv(fd,request+used,headers+length-used,0);if(n<=0)return;used+=(unsigned)n;}
  if(!strcmp(method,"GET")&&!strcmp(path,"/")){

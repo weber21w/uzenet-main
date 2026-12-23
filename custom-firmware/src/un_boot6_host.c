@@ -328,10 +328,15 @@ static uint16_t send_mem_auto(UnBoot6Host *h, uint16_t addr, const uint8_t *data
     uint8_t *rle = h->sec_u.tx_scratch;
     size_t rle_cap = sizeof(h->sec_u.tx_scratch);
     if (data >= h->sec_u.tx_scratch && data < h->sec_u.tx_scratch + sizeof(h->sec_u.tx_scratch)) {
-        rle = h->sec_u.tx_scratch + 264u;
-        rle_cap = sizeof(h->sec_u.tx_scratch) - 264u;
+        size_t end_off = (size_t)(data - h->sec_u.tx_scratch) + (size_t)len;
+        if (end_off < sizeof(h->sec_u.tx_scratch)) {
+            rle = h->sec_u.tx_scratch + end_off;
+            rle_cap = sizeof(h->sec_u.tx_scratch) - end_off;
+        } else {
+            rle_cap = 0u;
+        }
     }
-    if (len <= 912u) {
+    if (len <= 912u && rle_cap > 0u) {
         size_t rlen = un_boot6_rle_encode(data, len, rle, rle_cap);
         if (rlen > 0u && rlen < (size_t)len) {
             uint8_t hdr[5];

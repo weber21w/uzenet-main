@@ -202,7 +202,10 @@ static void __attribute__((noinline)) un_link_go(void){
     if(!kick)kick=1;
     un_link_state=(at_get_transmission_mode()&2) &&
         xTimerChangePeriod(un_link_reconnect,kick,pdMS_TO_TICKS(100))==pdPASS?UNSL_STARTED:UNSL_FAILED;
-    if(un_link_state!=UNSL_STARTED)un_link_fast_backoff=0u;
+    if(un_link_state!=UNSL_STARTED){
+        un_link_fast_backoff=0u;
+        un_link_tls_active=0u;
+    }
 }
 /* Trigger an immediate reconnect check as soon as DHCP delivers an IP. */
 static void un_link_on_got_ip(void){
@@ -243,6 +246,10 @@ static bool un_link_entry_ready(void){
     return step==UNSL_ENTER;
 }
 static void un_link_service(void){
+    if(un_link_tls_active && un_link_state==UNSL_STARTED && !(at_get_transmission_mode()&2)){
+        un_link_tls_active=0u;
+        un_link_fast_backoff=0u;
+    }
     if(un_link_fast_backoff && un_transparent){
         un_link_fast_backoff=0u;
         (void)at_set_transmit_reconnect_interval(unsl_reconnect_100ms(&un_link_rec,0));
@@ -332,6 +339,7 @@ static uint8_t un_link_delete(uint8_t *name){
     if(!un_link_nvs_erase())return ESP_AT_RESULT_CODE_ERROR;
     memset(&un_link_rec,0,sizeof un_link_rec);
     un_link_saved=0u;
+    un_link_tls_active=0u;
 #ifdef CONFIG_IDF_TARGET_ESP8266
     un_tls_session_clear();
 #endif

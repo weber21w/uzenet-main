@@ -112,9 +112,10 @@ static inline bool un_uart_direct(void) {
 #endif
 static uint32_t un_saved_baud,un_pending_baud;
 static uint16_t un_saved_features;
-static uint8_t un_saved_features_valid,un_exit_mode,un_pending_batch;
+static uint8_t un_saved_features_valid,un_exit_mode,un_pending_batch,un_baud_changed;
 static esp_err_t un_uart_switch_baud(uint32_t target){
     uint32_t prev=0;
+    un_baud_changed=1u;
     (void)uart_get_baudrate(esp_at_uart_port,&prev);
     (void)uart_wait_tx_done(esp_at_uart_port,pdMS_TO_TICKS(20));
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
@@ -157,7 +158,11 @@ uint8_t un_session_link_ctrl(uint8_t action,uint8_t out[8]){
     out[0]=0u;out[1]=0u;
 #endif
     out[2]=(tcpip_adapter_get_ip_info(TCPIP_ADAPTER_IF_STA,&ip)==ESP_OK && ip.ip.addr!=0u)?1u:0u;
+#if defined(CONFIG_UN_RELAY) || defined(CONFIG_UN_RUNTIME_TRACE)
     out[3]=un_transparent?1u:0u;
+#else
+    out[3]=0u;
+#endif
     out[4]=(uint8_t)build;out[5]=(uint8_t)(build>>8);
     out[6]=(uint8_t)(build>>16);out[7]=(uint8_t)(build>>24);
     return 1;
@@ -603,7 +608,7 @@ static bool un_enter(void) {
         un_tx_used=un_tx_pos=un_rx_pending_n=0;un_io_failed=un_exiting=false;
         /* Sample once per entry, before ENTERED. No baud negotiation, extra
          * wakeups or calculation in the pump; stock AT owns baud changes. */
-        un_saved_baud=baud;un_pending_baud=0;un_pending_batch=0;un_exit_mode=0;
+        un_saved_baud=baud;un_pending_baud=0;un_pending_batch=0;un_exit_mode=0;un_baud_changed=0;
         un_saved_features=(uint16_t)un_rx_filter_get_mask();
         un_saved_features_valid=1u;
         un_session.tx_batch=UN_PA7_TX_BATCH_FOR_BAUD(baud);
@@ -656,7 +661,7 @@ static void un_exit_locked(void) {
 #endif
     un_pending_baud=0;un_pending_batch=0;
     if(!un_exit_mode){
-        if(un_saved_baud){
+        if(un_saved_baud && un_baud_changed){
             uint32_t cur=0;
             if(uart_get_baudrate(esp_at_uart_port,&cur)==ESP_OK && cur!=un_saved_baud){
                 (void)un_uart_switch_baud(un_saved_baud);
@@ -668,7 +673,7 @@ static void un_exit_locked(void) {
         if(un_link_state==UNSL_HELD && un_link_saved)un_link_requested=true;
 #endif
     }
-    un_saved_baud=0;un_saved_features_valid=0;un_exit_mode=0;
+    un_saved_baud=0;un_saved_features_valid=0;un_exit_mode=0;un_baud_changed=0;
     /* Caller holds RX and TX locks; custom EXIT ACK has left the FIFO.
      * EXIT explicitly commits the AVR to receiving the unpaced stock stream.
      * Existing writer calls remain blocked until this old output is drained. */
