@@ -10,7 +10,7 @@ SRC = Zombienator.c structures.c videoengine.c mechanics.c necromancy.c guns.c z
 KERNEL_C = uzeboxCore uzeboxSoundEngine uzeboxVideoEngine
 # Place ordinary code before the mixer's 256-byte-aligned waves, using padding
 # for code without changing raster instruction lengths or timing.
-OBJ = build/uzeboxVideoEngineCore.o $(SRC:%.c=build/%.o) build/uzeboxCore.o build/uzeboxSoundEngineCore.o build/uzeboxSoundEngine.o build/uzeboxVideoEngine.o build/spiram.o build/diskio.o build/un_minimal_avr.o build/un_uart_avr.o
+OBJ = build/uzeboxVideoEngineCore.o $(SRC:%.c=build/%.o) build/uzeboxCore.o build/uzeboxSoundEngineCore.o build/uzeboxSoundEngine.o build/uzeboxVideoEngine.o build/spiram.o build/un_minimal_avr.o build/un_uart_avr.o
 .PHONY: all test test-network emulator FORCE
 all: default/ZOMBNET.UZE
 build:
@@ -38,7 +38,7 @@ build/un_minimal_avr.o: $(FIRMWARE)/client/un_minimal_avr.S | build
 build/un_uart_avr.o: $(FIRMWARE)/client/un_uart_avr.c | build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 build/ZOMBNET.elf: $(OBJ)
-	$(CC) -mmcu=atmega644 -Wl,--gc-sections,--relax,-Map=build/ZOMBNET.map $(OBJ) -o $@
+	$(CC) -mmcu=atmega644 -Wl,--gc-sections,-Map=build/ZOMBNET.map $(OBJ) -o $@
 	avr-size -C --mcu=atmega644 $@
 	python3 tools/check_assets.py $@
 build/ZOMBNET.hex: build/ZOMBNET.elf

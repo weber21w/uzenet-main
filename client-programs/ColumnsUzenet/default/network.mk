@@ -38,7 +38,7 @@ net/un_minimal_avr.o: $(UZENET_FIRMWARE)/client/un_minimal_avr.S | net
 	python3 ../tools/net_compat.py
 net/columns_network.o: ../data/columns_net_compat.h
 $(GAME).elf: $(OBJ)
-	$(CC) -mmcu=$(MCU) -Wl,--gc-sections,--relax,-Map=$(GAME).map -T $(KERNEL_DIR)/uzebox_linkscript.x $^ -o $@
+	$(CC) -mmcu=$(MCU) -Wl,--gc-sections,-Map=$(GAME).map -T $(KERNEL_DIR)/uzebox_linkscript.x $^ -o $@
 $(GAME).hex: $(GAME).elf
 	avr-objcopy -O ihex -R .eeprom $< $@
 $(GAME).uze: $(GAME).hex ../gameinfo.properties ../data/columns_music.bin
