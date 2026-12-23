@@ -1284,12 +1284,446 @@ def build_astro_blaster():
 
 
 # =========================================================================
-# 6. Emit intv_assets.h and default/ASTROBL.BIN
+# 5b. Clean-Room 2-Player CP1610 Homebrew: "STAR DUEL 2P" (STARDUEL.BIN)
+#     P1 = Left Hand Controller ($01FF) bottom cyan fighter
+#     P2 = Right Hand Controller ($01FE) top red/orange fighter
+#     2 moving space shields, plasma bolts, AY-3-8914 SFX, first to 9 wins!
+# =========================================================================
+def build_star_duel():
+    a = CP1610Asm(org=0x5000)
+
+    # 16-bit System RAM ($0300-$031F)
+    S_STATE   = 0x0300   # 0=title, 1=play, 2=win
+    S_FRAME   = 0x0301
+    S_TICK    = 0x0302
+    S_LGRAM   = 0x0303
+    S_DIRTY   = 0x0304
+    S_P1X     = 0x0305
+    S_P2X     = 0x0306
+    S_B1X     = 0x0307
+    S_B1Y     = 0x0308
+    S_B2X     = 0x0309
+    S_B2Y     = 0x030A
+    S_SH1X    = 0x030B
+    S_SH2X    = 0x030C
+    S_S1      = 0x030D   # P1 score (0..9)
+    S_S2      = 0x030E   # P2 score (0..9)
+    S_INV1    = 0x030F
+    S_INV2    = 0x0310
+    S_CD1     = 0x0311
+    S_CD2     = 0x0312
+    S_SFX1    = 0x0313
+    S_SFX2    = 0x0314
+    S_SFXEXP  = 0x0315
+    S_WINNER  = 0x0316
+    S_COL0    = 0x0317   # P1 (MOB 0) collisions
+    S_COL1    = 0x0318   # P2 (MOB 1) collisions
+    S_COL2    = 0x0319   # B1 (MOB 2) collisions
+    S_COL3    = 0x031A   # B2 (MOB 3) collisions
+
+    # Standard Intellivision cartridge header ($5000..$500F)
+    a.w(0x0000)  # $5000: MOB picture table
+    a.w(0x0000)  # $5001: Process table
+    a.fixups.append(('word', len(a.words), 'sd_start')); a.w(0)   # $5002: Program start
+    a.w(0x0000)  # $5003: Background ptr
+    a.fixups.append(('word', len(a.words), 'sd_hdr_title')); a.w(0)  # $5004: Title string
+    a.w(0x0080)  # $5005: Flags (bit 7 = run directly)
+    a.w(0x0000); a.w(0x0000)
+    a.w(0x0000); a.w(0x0000); a.w(0x0000); a.w(0x0000)
+    a.label('sd_hdr_title')
+    a.w(2026 - 1900)
+    for ch in "STAR DUEL 2P":
+        a.w(ord(ch))
+    a.w(0x0000)
+
+    # Entry point
+    a.label('sd_start')
+    a.DIS()
+    a.MVII(0x02F1, 6)
+    a.CLRR(0)
+    for v in (S_STATE, S_FRAME, S_TICK, S_DIRTY, S_S1, S_S2, S_INV1, S_INV2,
+              S_CD1, S_CD2, S_SFX1, S_SFX2, S_SFXEXP, S_B1X, S_B2X, S_WINNER):
+        a.MVO(0, v)
+    a.MVII(1, 0); a.MVO(0, S_LGRAM)
+    a.MVII(80, 0); a.MVO(0, S_P1X); a.MVO(0, S_P2X)
+    a.MVII(48, 0); a.MVO(0, S_SH1X)
+    a.MVII(112, 0); a.MVO(0, S_SH2X)
+
+    # AY-3-8914 PSG init
+    a.MVII(0x18, 0); a.MVO(0, 0x01F8)
+    a.CLRR(0); a.MVO(0, 0x01FB); a.MVO(0, 0x01FC); a.MVO(0, 0x01FD)
+    a.MVII(0x10, 0); a.MVO(0, 0x01F9)
+
+    # STIC Color Stack: CS0=Black, CS1=Blue, Border=Dark Green(5)
+    a.MVI(0x0021, 0)
+    a.CLRR(0); a.MVO(0, 0x0028)
+    a.MVII(1, 0); a.MVO(0, 0x0029)
+    a.MVII(5, 0); a.MVO(0, 0x002C)
+
+    # Install VBlank ISR
+    a.MVII('sd_vblank', 0); a.MVO(0, 0x0100)
+    a.SWAP(0, 1); a.MVO(0, 0x0101)
+
+    a.JSR(5, 'sd_draw_title')
+    a.EIS()
+
+    # Main 60 Hz loop
+    a.label('sd_loop')
+    a.MVI(S_TICK, 0); a.TSTR(0); a.BEQ('sd_loop')
+    a.CLRR(0); a.MVO(0, S_TICK)
+
+    a.MVI(S_FRAME, 0); a.INCR(0); a.MVO(0, S_FRAME)
+    a.JSR(5, 'sd_audio')
+
+    a.MVI(S_STATE, 0)
+    a.TSTR(0); a.BEQ('sd_title_st')
+    a.CMPI(1, 0); a.BEQ('sd_play_st')
+    a.B('sd_win_st')
+
+    # Title state: either P1 ($01FF) or P2 ($01FE) action/button starts
+    a.label('sd_title_st')
+    a.MVI(S_FRAME, 0); a.CMPI(15, 0); a.BLT('sd_loop')
+    a.MVI(0x01FF, 0); a.COMR(0); a.ANDI(0xFF, 0); a.BNEQ('sd_begin')
+    a.MVI(0x01FE, 0); a.COMR(0); a.ANDI(0xFF, 0); a.BNEQ('sd_begin')
+    a.B('sd_loop')
+
+    a.label('sd_win_st')
+    a.MVI(S_INV1, 0); a.TSTR(0); a.BEQ('sd_win_wait')
+    a.DECR(0); a.MVO(0, S_INV1); a.B('sd_loop')
+    a.label('sd_win_wait')
+    a.MVI(0x01FF, 0); a.COMR(0); a.ANDI(0xFF, 0); a.BNEQ('sd_begin')
+    a.MVI(0x01FE, 0); a.COMR(0); a.ANDI(0xFF, 0); a.BNEQ('sd_begin')
+    a.B('sd_loop')
+
+    a.label('sd_begin')
+    a.JSR(5, 'sd_start_match')
+    a.B('sd_loop')
+
+    # ---- LIVE 2-PLAYER DUEL ----
+    a.label('sd_play_st')
+    # Move P1 ($01FF)
+    a.MVI(0x01FF, 0); a.COMR(0); a.ANDI(0xFF, 0); a.MOVR(0, 3)
+    a.MOVR(3, 0); a.ANDI(0x08, 0); a.BEQ('p1_r')
+    a.MVI(S_P1X, 0); a.SUBI(2, 0); a.CMPI(14, 0); a.BGE('p1_l_ok'); a.MVII(14, 0)
+    a.label('p1_l_ok'); a.MVO(0, S_P1X)
+    a.label('p1_r')
+    a.MOVR(3, 0); a.ANDI(0x02, 0); a.BEQ('p1_fire')
+    a.MVI(S_P1X, 0); a.ADDI(2, 0); a.CMPI(150, 0); a.BLE('p1_r_ok'); a.MVII(150, 0)
+    a.label('p1_r_ok'); a.MVO(0, S_P1X)
+    a.label('p1_fire')
+    a.MVI(S_CD1, 0); a.TSTR(0); a.BEQ('p1_f_ok')
+    a.DECR(0); a.MVO(0, S_CD1); a.B('p2_ctrl')
+    a.label('p1_f_ok')
+    a.MVI(S_B1X, 0); a.TSTR(0); a.BNEQ('p2_ctrl')
+    a.MOVR(3, 0); a.ANDI(0xE4, 0); a.BEQ('p2_ctrl')
+    a.MVI(S_P1X, 0); a.MVO(0, S_B1X)
+    a.MVII(78, 0); a.MVO(0, S_B1Y)
+    a.MVII(12, 0); a.MVO(0, S_CD1)
+    a.MVII(10, 0); a.MVO(0, S_SFX1)
+
+    # Move P2 ($01FE)
+    a.label('p2_ctrl')
+    a.MVI(0x01FE, 0); a.COMR(0); a.ANDI(0xFF, 0); a.MOVR(0, 3)
+    a.MOVR(3, 0); a.ANDI(0x08, 0); a.BEQ('p2_r')
+    a.MVI(S_P2X, 0); a.SUBI(2, 0); a.CMPI(14, 0); a.BGE('p2_l_ok'); a.MVII(14, 0)
+    a.label('p2_l_ok'); a.MVO(0, S_P2X)
+    a.label('p2_r')
+    a.MOVR(3, 0); a.ANDI(0x02, 0); a.BEQ('p2_fire')
+    a.MVI(S_P2X, 0); a.ADDI(2, 0); a.CMPI(150, 0); a.BLE('p2_r_ok'); a.MVII(150, 0)
+    a.label('p2_r_ok'); a.MVO(0, S_P2X)
+    a.label('p2_fire')
+    a.MVI(S_CD2, 0); a.TSTR(0); a.BEQ('p2_f_ok')
+    a.DECR(0); a.MVO(0, S_CD2); a.B('move_bolts')
+    a.label('p2_f_ok')
+    a.MVI(S_B2X, 0); a.TSTR(0); a.BNEQ('move_bolts')
+    a.MOVR(3, 0); a.ANDI(0xE1, 0); a.BEQ('move_bolts')  # Action or Down
+    a.MVI(S_P2X, 0); a.MVO(0, S_B2X)
+    a.MVII(28, 0); a.MVO(0, S_B2Y)
+    a.MVII(12, 0); a.MVO(0, S_CD2)
+    a.MVII(10, 0); a.MVO(0, S_SFX2)
+
+    # Move plasma bolts & center shields
+    a.label('move_bolts')
+    a.MVI(S_B1X, 0); a.TSTR(0); a.BEQ('move_b2')
+    a.MVI(S_B1Y, 0); a.SUBI(3, 0); a.CMPI(14, 0); a.BGE('b1_ok')
+    a.CLRR(0); a.MVO(0, S_B1X); a.B('move_b2')
+    a.label('b1_ok'); a.MVO(0, S_B1Y)
+
+    a.label('move_b2')
+    a.MVI(S_B2X, 0); a.TSTR(0); a.BEQ('move_sh')
+    a.MVI(S_B2Y, 0); a.ADDI(3, 0); a.CMPI(92, 0); a.BLE('b2_ok')
+    a.CLRR(0); a.MVO(0, S_B2X); a.B('move_sh')
+    a.label('b2_ok'); a.MVO(0, S_B2Y)
+
+    # Orbiting shields (MOB 4 moves right, MOB 5 moves left)
+    a.label('move_sh')
+    a.MVI(S_FRAME, 0); a.ANDI(1, 0); a.BNEQ('chk_hits')
+    a.MVI(S_SH1X, 0); a.INCR(0); a.CMPI(152, 0); a.BLE('sh1_ok'); a.MVII(12, 0)
+    a.label('sh1_ok'); a.MVO(0, S_SH1X)
+    a.MVI(S_SH2X, 0); a.DECR(0); a.CMPI(12, 0); a.BGE('sh2_ok'); a.MVII(152, 0)
+    a.label('sh2_ok'); a.MVO(0, S_SH2X)
+
+    # Check STIC hardware collisions
+    a.label('chk_hits')
+    # Bolts hitting shields (bits 4,5 = 0x30)
+    a.MVI(S_COL2, 0); a.CLRR(1); a.MVO(1, S_COL2)
+    a.ANDI(0x30, 0); a.BEQ('chk_b2_sh')
+    a.CLRR(0); a.MVO(0, S_B1X)
+    a.label('chk_b2_sh')
+    a.MVI(S_COL3, 0); a.CLRR(1); a.MVO(1, S_COL3)
+    a.ANDI(0x30, 0); a.BEQ('chk_p2_hit')
+    a.CLRR(0); a.MVO(0, S_B2X)
+
+    # P2 (MOB 1) hit by B1 (bit 2 = 0x04)
+    a.label('chk_p2_hit')
+    a.MVI(S_INV2, 0); a.TSTR(0); a.BEQ('p2_vuln')
+    a.DECR(0); a.MVO(0, S_INV2); a.CLRR(0); a.MVO(0, S_COL1); a.B('chk_p1_hit')
+    a.label('p2_vuln')
+    a.MVI(S_COL1, 0); a.CLRR(1); a.MVO(1, S_COL1)
+    a.ANDI(0x04, 0); a.BEQ('chk_p1_hit')
+    a.CLRR(0); a.MVO(0, S_B1X)
+    a.MVII(40, 0); a.MVO(0, S_INV2)
+    a.MVII(18, 0); a.MVO(0, S_SFXEXP)
+    a.MVI(S_S1, 0); a.INCR(0); a.MVO(0, S_S1)
+    a.MVII(1, 0); a.MVO(0, S_DIRTY)
+    a.MVI(S_S1, 0); a.CMPI(9, 0); a.BLT('chk_p1_hit')
+    a.MVII(1, 0); a.MVO(0, S_WINNER); a.B('sd_gameover')
+
+    # P1 (MOB 0) hit by B2 (bit 3 = 0x08)
+    a.label('chk_p1_hit')
+    a.MVI(S_INV1, 0); a.TSTR(0); a.BEQ('p1_vuln')
+    a.DECR(0); a.MVO(0, S_INV1); a.CLRR(0); a.MVO(0, S_COL0); a.B('sd_hud_chk')
+    a.label('p1_vuln')
+    a.MVI(S_COL0, 0); a.CLRR(1); a.MVO(1, S_COL0)
+    a.ANDI(0x08, 0); a.BEQ('sd_hud_chk')
+    a.CLRR(0); a.MVO(0, S_B2X)
+    a.MVII(40, 0); a.MVO(0, S_INV1)
+    a.MVII(18, 0); a.MVO(0, S_SFXEXP)
+    a.MVI(S_S2, 0); a.INCR(0); a.MVO(0, S_S2)
+    a.MVII(1, 0); a.MVO(0, S_DIRTY)
+    a.MVI(S_S2, 0); a.CMPI(9, 0); a.BLT('sd_hud_chk')
+    a.MVII(2, 0); a.MVO(0, S_WINNER); a.B('sd_gameover')
+
+    a.label('sd_hud_chk')
+    a.MVI(S_DIRTY, 0); a.TSTR(0); a.BEQ('sd_loop')
+    a.CLRR(0); a.MVO(0, S_DIRTY)
+    a.JSR(5, 'sd_draw_hud')
+    a.B('sd_loop')
+
+    a.label('sd_gameover')
+    a.MVII(2, 0); a.MVO(0, S_STATE)
+    a.MVII(45, 0); a.MVO(0, S_INV1)
+    a.JSR(5, 'sd_draw_win')
+    a.B('sd_loop')
+
+    # ---- VBlank ISR ----
+    a.label('sd_vblank')
+    a.PSHR(5)
+    a.CLRR(0); a.MVO(0, 0x0020)
+    a.MVI(0x0021, 0)
+
+    a.MVI(S_LGRAM, 0); a.TSTR(0); a.BEQ('sd_vb_mobs')
+    a.CLRR(0); a.MVO(0, S_LGRAM)
+    a.MVII('sd_gram', 4); a.MVII(0x3800, 5); a.MVII(32, 1)
+    a.label('sd_glp')
+    a.MVI_AT(4, 0); a.MVO_AT(0, 5); a.DECR(1); a.BNEQ('sd_glp')
+
+    a.label('sd_vb_mobs')
+    a.MVI(S_STATE, 0); a.CMPI(1, 0); a.BNEQ('sd_hide_all')
+    # Latch & clear STIC collision registers
+    a.MVI(0x0018, 0); a.MVO(0, S_COL0)
+    a.MVI(0x0019, 0); a.MVO(0, S_COL1)
+    a.MVI(0x001A, 0); a.MVO(0, S_COL2)
+    a.MVI(0x001B, 0); a.MVO(0, S_COL3)
+    a.CLRR(0)
+    for m in range(4):
+        a.MVO(0, 0x0018 + m)
+
+    # MOB 0: P1 Cyan Fighter (bottom)
+    a.MVI(S_INV1, 0); a.ANDI(4, 0); a.BNEQ('sd_m0_off')
+    a.MVI(S_P1X, 0); a.ADDI(0x0300, 0); a.MVO(0, 0x0000)
+    a.MVII(86, 0); a.MVO(0, 0x0008)
+    a.MVII(0x0800 | 0x1001, 0); a.MVO(0, 0x0010)  # GRAM 0, Cyan (color 9)
+    a.B('sd_m1')
+    a.label('sd_m0_off'); a.CLRR(0); a.MVO(0, 0x0000)
+
+    # MOB 1: P2 Red Fighter (top, flipped Y = 0x0800 in Y reg)
+    a.label('sd_m1')
+    a.MVI(S_INV2, 0); a.ANDI(4, 0); a.BNEQ('sd_m1_off')
+    a.MVI(S_P2X, 0); a.ADDI(0x0300, 0); a.MVO(0, 0x0001)
+    a.MVII(0x0800 | 20, 0); a.MVO(0, 0x0009)
+    a.MVII(0x0800 | 2, 0); a.MVO(0, 0x0011)  # GRAM 0, Red (color 2)
+    a.B('sd_m2')
+    a.label('sd_m1_off'); a.CLRR(0); a.MVO(0, 0x0001)
+
+    # MOB 2: P1 Bolt
+    a.label('sd_m2')
+    a.MVI(S_B1X, 0); a.TSTR(0); a.BEQ('sd_m2_off')
+    a.ADDI(0x0300, 0); a.MVO(0, 0x0002)
+    a.MVI(S_B1Y, 0); a.MVO(0, 0x000A)
+    a.MVII(0x0808 | 6, 0); a.MVO(0, 0x0012)  # GRAM 1, Yellow
+    a.B('sd_m3')
+    a.label('sd_m2_off'); a.CLRR(0); a.MVO(0, 0x0002)
+
+    # MOB 3: P2 Bolt
+    a.label('sd_m3')
+    a.MVI(S_B2X, 0); a.TSTR(0); a.BEQ('sd_m3_off')
+    a.ADDI(0x0300, 0); a.MVO(0, 0x0003)
+    a.MVI(S_B2Y, 0); a.MVO(0, 0x000B)
+    a.MVII(0x0808 | 0x1004, 0); a.MVO(0, 0x0013)  # GRAM 1, Pink
+    a.B('sd_m4')
+    a.label('sd_m3_off'); a.CLRR(0); a.MVO(0, 0x0003)
+
+    # MOB 4 & 5: Orbiting Shields
+    a.label('sd_m4')
+    a.MVI(S_SH1X, 0); a.ADDI(0x0300, 0); a.MVO(0, 0x0004)
+    a.MVII(48, 0); a.MVO(0, 0x000C)
+    a.MVII(0x0810 | 5, 0); a.MVO(0, 0x0014)  # GRAM 2, Green
+    a.MVI(S_SH2X, 0); a.ADDI(0x0300, 0); a.MVO(0, 0x0005)
+    a.MVII(58, 0); a.MVO(0, 0x000D)
+    a.MVII(0x0810 | 3, 0); a.MVO(0, 0x0015)  # GRAM 2, Tan
+    a.CLRR(0); a.MVO(0, 0x0006); a.MVO(0, 0x0007)
+    a.B('sd_vb_done')
+
+    a.label('sd_hide_all')
+    a.CLRR(0)
+    for m in range(8):
+        a.MVO(0, 0x0000 + m)
+
+    a.label('sd_vb_done')
+    a.MVII(1, 0); a.MVO(0, S_TICK)
+    a.PULR(7)
+
+    # ---- Helpers ----
+    a.label('sd_clear_bt')
+    a.MVII(0x0200, 4); a.MVII(240, 1); a.CLRR(0)
+    a.label('sd_clp'); a.MVO_AT(0, 4); a.DECR(1); a.BNEQ('sd_clp')
+    a.JR(5)
+
+    a.label('sd_print')
+    a.PSHR(5)
+    a.MOVR(3, 5)
+    a.label('sd_plp')
+    a.MVI_AT(4, 0); a.TSTR(0); a.BEQ('sd_pdone')
+    a.SUBI(32, 0); a.SLL(0, 2); a.SLL(0, 1); a.XORR(2, 0)
+    a.MVO_AT(0, 5); a.B('sd_plp')
+    a.label('sd_pdone'); a.PULR(7)
+
+    a.label('sd_draw_title')
+    a.PSHR(5)
+    a.JSR(5, 'sd_clear_bt')
+    a.MVII('sds_t1', 4); a.MVII(0x0200 + 2 * 20 + 4, 3); a.MVII(6, 2); a.JSR(5, 'sd_print')
+    a.MVII('sds_t2', 4); a.MVII(0x0200 + 4 * 20 + 2, 3); a.MVII(7, 2); a.JSR(5, 'sd_print')
+    a.MVII('sds_t3', 4); a.MVII(0x0200 + 6 * 20 + 3, 3); a.MVII(5, 2); a.JSR(5, 'sd_print')
+    a.MVII('sds_t4', 4); a.MVII(0x0200 + 8 * 20 + 1, 3); a.MVII(3, 2); a.JSR(5, 'sd_print')
+    a.PULR(7)
+
+    a.label('sd_start_match')
+    a.PSHR(5)
+    a.CLRR(0)
+    for v in (S_S1, S_S2, S_B1X, S_B2X, S_INV1, S_INV2, S_CD1, S_CD2, S_WINNER):
+        a.MVO(0, v)
+    a.MVII(80, 0); a.MVO(0, S_P1X); a.MVO(0, S_P2X)
+    a.MVII(48, 0); a.MVO(0, S_SH1X)
+    a.MVII(112, 0); a.MVO(0, S_SH2X)
+    a.JSR(5, 'sd_clear_bt')
+    # Draw subtle stars
+    a.MVII(((ord('.') - 32) << 3) | 7, 0)
+    for pos in (3 * 20 + 3, 5 * 20 + 16, 8 * 20 + 5, 10 * 20 + 14):
+        a.MVO(0, 0x0200 + pos)
+    a.JSR(5, 'sd_draw_hud')
+    a.MVII(1, 0); a.MVO(0, S_STATE)
+    a.PULR(7)
+
+    a.label('sd_draw_hud')
+    a.PSHR(5)
+    a.MVII('sds_p1', 4); a.MVII(0x0200 + 1, 3); a.MVII(7, 2); a.JSR(5, 'sd_print')
+    a.MVI(S_S1, 0); a.ADDI(16, 0); a.SLL(0, 2); a.SLL(0, 1); a.ADDI(6, 0)
+    a.MVO(0, 0x0200 + 4)
+    a.MVII('sds_p2', 4); a.MVII(0x0200 + 14, 3); a.MVII(2, 2); a.JSR(5, 'sd_print')
+    a.MVI(S_S2, 0); a.ADDI(16, 0); a.SLL(0, 2); a.SLL(0, 1); a.ADDI(6, 0)
+    a.MVO(0, 0x0200 + 17)
+    a.PULR(7)
+
+    a.label('sd_draw_win')
+    a.PSHR(5)
+    a.JSR(5, 'sd_clear_bt')
+    a.MVI(S_WINNER, 0); a.CMPI(1, 0); a.BNEQ('sd_w2')
+    a.MVII('sds_w1', 4); a.B('sd_wp')
+    a.label('sd_w2'); a.MVII('sds_w2', 4)
+    a.label('sd_wp')
+    a.MVII(0x0200 + 4 * 20 + 6, 3); a.MVII(6, 2); a.JSR(5, 'sd_print')
+    a.MVII('sds_t4', 4); a.MVII(0x0200 + 7 * 20 + 1, 3); a.MVII(7, 2); a.JSR(5, 'sd_print')
+    a.PULR(7)
+
+    # AY-3-8914 SFX
+    a.label('sd_audio')
+    # Ch A: P1 laser
+    a.MVI(S_SFX1, 0); a.TSTR(0); a.BEQ('sda_1off')
+    a.DECR(0); a.MVO(0, S_SFX1)
+    a.MOVR(0, 1); a.SLL(1, 2); a.SLL(1, 2); a.MVII(340, 0); a.SUBR(1, 0)
+    a.MVO(0, 0x01F0); a.SWAP(0, 1); a.ANDI(0x0F, 0); a.MVO(0, 0x01F4)
+    a.MVII(12, 0); a.MVO(0, 0x01FB); a.B('sda_2')
+    a.label('sda_1off'); a.CLRR(0); a.MVO(0, 0x01FB)
+
+    # Ch B: P2 laser
+    a.label('sda_2')
+    a.MVI(S_SFX2, 0); a.TSTR(0); a.BEQ('sda_2off')
+    a.DECR(0); a.MVO(0, S_SFX2)
+    a.MOVR(0, 1); a.SLL(1, 2); a.SLL(1, 2); a.ADDI(180, 1)
+    a.MVO(1, 0x01F1); a.SWAP(1, 1); a.ANDI(0x0F, 1); a.MVO(1, 0x01F5)
+    a.MVII(12, 0); a.MVO(0, 0x01FC); a.B('sda_exp')
+    a.label('sda_2off'); a.CLRR(0); a.MVO(0, 0x01FC)
+
+    # Ch C: Hit explosion
+    a.label('sda_exp')
+    a.MVI(S_SFXEXP, 0); a.TSTR(0); a.BEQ('sda_eoff')
+    a.DECR(0); a.MVO(0, S_SFXEXP)
+    a.MVII(15, 0); a.MVO(0, 0x01FD)
+    a.MVII(0x1C, 0); a.MVO(0, 0x01F8)
+    a.JR(5)
+    a.label('sda_eoff')
+    a.CLRR(0); a.MVO(0, 0x01FD)
+    a.MVII(0x3C, 0); a.MVO(0, 0x01F8)
+    a.JR(5)
+
+    # GRAM sprites (4 * 8 = 32 words)
+    a.label('sd_gram')
+    for sp in [
+        [0x18, 0x18, 0x3C, 0x7E, 0xDB, 0xFF, 0xE7, 0x81],  # 0: Fighter
+        [0x18, 0x3C, 0x3C, 0x18, 0x18, 0x18, 0x00, 0x00],  # 1: Plasma bolt
+        [0x3C, 0x7E, 0xFF, 0xFF, 0xFF, 0xFF, 0x7E, 0x3C],  # 2: Shield rock
+        [0x81, 0x42, 0x24, 0x99, 0x99, 0x24, 0x42, 0x81],  # 3: Burst
+    ]:
+        for b in sp:
+            a.w(b)
+
+    for lbl, txt in [
+        ('sds_t1', "STAR DUEL 2P"),
+        ('sds_t2', "P1 VS P2 NETPLAY"),
+        ('sds_t3', "FIRST TO 9 WINS"),
+        ('sds_t4', "PRESS FIRE TO PLAY"),
+        ('sds_p1', "P1 "),
+        ('sds_p2', "P2 "),
+        ('sds_w1', "P1 WINS!"),
+        ('sds_w2', "P2 WINS!"),
+    ]:
+        a.label(lbl)
+        for ch in txt:
+            a.w(ord(ch))
+        a.w(0)
+
+    return a.to_be_bytes()
+
+
+# =========================================================================
+# 6. Emit intv_assets.h, default/ASTROBL.BIN, and default/STARDUEL.BIN
 # =========================================================================
 def write_assets():
     grom = build_grom()
     exec_le = build_mini_exec()
     astro_be = build_astro_blaster()
+    duel_be = build_star_duel()
 
     out = [
         '/* Auto-generated by tools/gen_intv_assets.py — do not edit. */',
@@ -1313,8 +1747,10 @@ def write_assets():
 
     (ROOT / 'default').mkdir(exist_ok=True)
     (ROOT / 'default/ASTROBL.BIN').write_bytes(astro_be)
+    (ROOT / 'default/STARDUEL.BIN').write_bytes(duel_be)
     print(f'Generated intv_assets.h (GROM {len(grom)} B, Mini-EXEC {len(exec_le)} B)')
     print(f'Generated default/ASTROBL.BIN ({len(astro_be)} B, {len(astro_be)//2} CP1610 words)')
+    print(f'Generated default/STARDUEL.BIN ({len(duel_be)} B, {len(duel_be)//2} CP1610 words)')
 
 
 if __name__ == '__main__':

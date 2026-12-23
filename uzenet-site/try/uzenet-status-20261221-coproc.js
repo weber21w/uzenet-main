@@ -9,11 +9,11 @@
   try { savedRejoin = JSON.parse(sessionStorage.getItem('uzenet-boneshakers-rejoin') || 'null'); } catch (_) {}
   let radioRetryTimer = null, radioRetries = 0, lastGuest = false;
   let localFirmware = false;
-  let radio = false, stud = false, farkle = false, holdem = false, connectFour = false, reversi = false, fujinet = false, lichess = false, unmuxTube = false, unmuxUnos = false;
+  let radio = false, stud = false, farkle = false, holdem = false, connectFour = false, reversi = false, fujinet = false, lichess = false, unmuxTube = false, unmuxUnos = false, unmuxEmu = false;
   let unmuxSocket = null, unmuxTxQueue = [], unmuxRxQueue = [], unmuxDrainTimer = null;
   let unmuxWsInflight = 0, unmuxWsLastAsk = 0, unmuxTubeActive = false;
   function topUpTubeCredits(force) {
-    if (!unmuxTube || unmuxUnos || !unmuxTubeActive) return;
+    if (!unmuxTube || unmuxUnos || unmuxEmu || !unmuxTubeActive) return;
     if (!unmuxSocket || unmuxSocket.readyState !== 1) return;
     const now = performance.now();
     if (unmuxWsInflight > 0 && (now - unmuxWsLastAsk) > 1500) unmuxWsInflight = 0;
@@ -59,17 +59,21 @@
   }
   function openUnmux() {
     closeUnmux();
-    const endpoint = unmuxUnos ? '/unos-radio/ws' : '/tube/ws';
+    const endpoint = unmuxEmu ? '/emunet/ws' : unmuxUnos ? '/unos-radio/ws' : '/tube/ws';
     const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + endpoint);
     unmuxSocket = ws; ws.binaryType = 'arraybuffer';
-    status.textContent = unmuxUnos
+    status.textContent = unmuxEmu
+      ? 'UzeNet Emulator Hub: connecting (Public ROMs & 2P Netplay)…'
+      : unmuxUnos
       ? 'UzenetOS v2: connecting live UzeNet Radio over UMX1 WebSocket…'
       : 'UzenetTube: connecting over UMX1 WebSocket…';
     ws.onopen = () => {
       if (unmuxSocket !== ws) return;
       if (Module._web_umx_set_connected) Module._web_umx_set_connected(1);
       while (unmuxTxQueue.length) ws.send(unmuxTxQueue.shift());
-      status.textContent = unmuxUnos
+      status.textContent = unmuxEmu
+        ? 'UzeNet Emulator Hub connected (Public ROMs & 2P Netplay). Use L/R or Left/Right for SD / PUBLIC / NET2P tabs.'
+        : unmuxUnos
         ? 'UzenetOS v2 online (ESP8266 Coprocessor + live UzeNet Radio). Arrows+S/A move/click (or enable Mouse in Input menu); Start → Music Player → Radio → Play.'
         : 'UzenetTube online (UMX1). Press S (A) to play, W (X) for thumbnail, Q (Y) to search, Shift (L/R) to seek.';
     };
@@ -77,7 +81,7 @@
       if (unmuxSocket !== ws || typeof event.data === 'string') return;
       const bytes = new Uint8Array(event.data);
       if (bytes.length < 3) return;
-      if (unmuxTube && !unmuxUnos && bytes[0] === 1 && bytes[1] === 3) {
+      if (unmuxTube && !unmuxUnos && !unmuxEmu && bytes[0] === 1 && bytes[1] === 3) {
         if (unmuxWsInflight > 0) unmuxWsInflight--;
         unmuxWsLastAsk = performance.now();
       }
@@ -90,21 +94,24 @@
       if (unmuxSocket !== ws) return;
       unmuxSocket = null;
       if (Module._web_umx_set_connected) Module._web_umx_set_connected(0);
-      if (unmuxUnos) status.textContent = 'UzenetOS v2: desktop & 3-voice Synth active locally (Radio offline).';
+      if (unmuxEmu) status.textContent = 'UzeNet Emulator Hub offline (local SD play remains active).';
+      else if (unmuxUnos) status.textContent = 'UzenetOS v2: desktop & 3-voice Synth active locally (Radio offline).';
       else if (unmuxTube) status.textContent = 'UzenetTube disconnected. Click Connect online to reconnect.';
     };
     ws.onerror = () => {
-      if (unmuxSocket === ws) status.textContent = unmuxUnos
+      if (unmuxSocket === ws) status.textContent = unmuxEmu
+        ? 'UzeNet Emulator Hub unavailable (local SD play remains active).'
+        : unmuxUnos
         ? 'UzenetOS v2: Radio server unavailable (desktop & Synth remain active).'
         : 'UzenetTube connection error. Click Connect online to retry.';
     };
   }
-  Module.uzenetUnmuxOpen = () => { if (!unmuxUnos) unmuxTube = true; openUnmux(); };
-  Module.uzenetUnmuxClose = () => { closeUnmux(unmuxUnos ? 'UzenetOS v2 Radio closed.' : 'UzenetTube closed.'); };
+  Module.uzenetUnmuxOpen = line => { if (typeof line === 'string' && line.includes('55454d55')) { unmuxEmu = true; unmuxTube = false; } else if (!unmuxUnos && !unmuxEmu) unmuxTube = true; openUnmux(); };
+  Module.uzenetUnmuxClose = () => { closeUnmux(unmuxEmu ? 'UzeNet Emulator Hub closed.' : unmuxUnos ? 'UzenetOS v2 Radio closed.' : 'UzenetTube closed.'); };
   Module.uzenetUmxTx = bytes => {
-    if (!unmuxUnos) unmuxTube = true;
+    if (!unmuxUnos && !unmuxEmu) unmuxTube = true;
     if (!unmuxSocket) openUnmux();
-    if (unmuxTube && !unmuxUnos && bytes.length >= 4 && bytes[0] === 4 && bytes[1] === 0) {
+    if (unmuxTube && !unmuxUnos && !unmuxEmu && bytes.length >= 4 && bytes[0] === 4 && bytes[1] === 0) {
       if (bytes.length === 5 && bytes[3] === 0x20 && unmuxSocket && unmuxSocket.readyState === 1) {
         unmuxTubeActive = true;
         drainUnmuxRx();
@@ -409,7 +416,8 @@
     closeUnmux();
     unmuxTube = event?.detail?.roomRomId === 'UZTUBE01';
     unmuxUnos = event?.detail?.roomRomId === 'UNOS0002';
-    disconnect(unmuxUnos ? 'Loading UzenetOS v2 (ESP8266 Coprocessor)…' : unmuxTube ? 'Loading UzenetTube — auto-connecting over UMX1…' : 'ROM changed. Connect online or as a guest.');
+    unmuxEmu = ['UINTV001','UCOLECO1','UATOM001','UPETEM01'].includes(event?.detail?.roomRomId);
+    disconnect(unmuxEmu ? 'Loading Emulator (SD + Public ROMs + 2P Netplay)…' : unmuxUnos ? 'Loading UzenetOS v2 (ESP8266 Coprocessor)…' : unmuxTube ? 'Loading UzenetTube — auto-connecting over UMX1…' : 'ROM changed. Connect online or as a guest.');
     gauntlet = event?.detail?.roomRomId === 'GAUNTLET';
     stud = event?.detail?.roomRomId === 'FN5STUD1';
     fujinet = ['FUJITZEE','FNBATTLE','FNCHECK1','FNBACKGM','FNCHNCK1'].includes(event?.detail?.roomRomId);
@@ -422,7 +430,7 @@
   });
   document.getElementById('rom').addEventListener('change', async event => {
     boneRejoin = false;
-    closeUnmux(); unmuxTube = false; unmuxUnos = false;
+    closeUnmux(); unmuxTube = false; unmuxUnos = false; unmuxEmu = false;
     disconnect('ROM changed. Connect online or as a guest.'); gauntlet = false; radio = false; stud = false; farkle = false; holdem = false; connectFour = false; reversi = false; fujinet = false; lichess = false;
     const file = event.target.files[0];
     if(file){
@@ -430,7 +438,8 @@
       const identity = new TextDecoder('latin1').decode(bytes);
       unmuxTube = identity.includes('UZROMID1UZTUBE01');
       unmuxUnos = identity.includes('UZROMID1UNOS0002');
-      if ((unmuxUnos || unmuxTube) && Module._web_uart_unmux) Module._web_uart_unmux(1);
+      unmuxEmu = ['UINTV001','UCOLECO1','UATOM001','UPETEM01'].some(id => identity.includes('UZROMID1'+id));
+      if ((unmuxUnos || unmuxTube || unmuxEmu) && Module._web_uart_unmux) Module._web_uart_unmux(1);
       boneRejoin = identity.includes('UZROMID1BONESHK1');
       gauntlet = identity.includes('UZROMID1GAUNTLET') || identity.slice(14,46).split('\0')[0] === 'Gauntlet';
       stud = identity.includes('UZROMID1FN5STUD1');

@@ -10,11 +10,14 @@ A Mattel Intellivision (1979) emulator running on the Uzebox (ATmega644 + 128 Ki
 - **ROMs & Homebrew**:
   - Automatically loads `EXEC.BIN` and `GROM.BIN` from SD if present; falls back to built-in clean-room Mini-EXEC + 2 KiB GROM.
   - Targets a compact 34 KiB arena with a 16 KiB zero-latency RAM cartridge slot (covering 4K-word & 8K-word classic Intellivision games), with automatic fallback to a 20 KiB arena + ESP8266 SPI Flash cartridge mapping (`COPROC_MAP_FLASH_RO`) for tight physical ESP8266 DRAM or >16 KiB cartridges.
-  - Supports `.BIN` / `.INT` flat big-endian cartridges and `.ROM` Intellicart segmented cartridges via the built-in 16-color SD cartridge browser (`SELECT`).
-  - Bundles **Astro Blaster** (`ASTROBL.BIN`), an original 100% CP1610 homebrew Intellivision arcade game.
+  - Supports `.BIN` / `.INT` flat big-endian cartridges and `.ROM` Intellicart segmented cartridges via the built-in 3-tab browser (`SELECT`, switch tabs with `L`/`R` or `LEFT`/`RIGHT`):
+    - **`SD`**: Browse local SD cartridges (`A` = Play solo, `X` = Load & Host 2P room).
+    - **`PUBLIC`**: Browse and download public Intellivision homebrews directly from the UzeNet Emulator Hub (`uzenet-emunet`, platform `intv`) — auto-opens when no SD ROMs are found.
+    - **`NET2P`**: Join open 2-player rooms (`A` = Join, `X` = Host loaded ROM, `Y` = Refresh). If a joining Client lacks a CRC32-matching ROM locally, the Host automatically streams its loaded cartridge (from SPI RAM Bank 1) to the Client before starting 30 Hz pipelined 2-player lockstep (`P1` = `$01FF`, `P2` = `$01FE`).
+  - Bundles **Astro Blaster** (`ASTROBL.BIN`, 1P arcade shooter) and **Star Duel 2P** (`STARDUEL.BIN`, 2-player arena duel), both original 100% CP1610 homebrews.
 
 ## Controls
 - **D-Pad**: Intellivision 8-way Disc
 - **A / B / X**: Top / Lower-Left / Lower-Right Action Buttons
 - **Start / Y / L / R**: Keypad `ENTER` / `1` / `CLEAR` / `0`
-- **Select**: Open / close SD Cartridge Browser
+- **Select**: Open / close SD / Public / Netplay menu (leaves active 2P match)
