@@ -330,8 +330,8 @@ static uint8_t can_stand_at(int16_t x, int16_t y, int16_t cur_z, int16_t r) {
 
     /* Stream self-contained 9-byte collision edges in 32-edge (288 B) SPI RAM bursts */
     uint32_t base = SPIRAM_MAP_BASE + (uint32_t)g_map.off_col_edges;
-    for (uint16_t i = 0; i < g_map.col_edge_count; i += 32u) {
-        uint8_t cnt = (uint8_t)((g_map.col_edge_count - i > 32u) ? 32u : (g_map.col_edge_count - i));
+    for (uint16_t i = 0; i < g_map.col_edge_count; i += 64u) {
+        uint8_t cnt = (uint8_t)((g_map.col_edge_count - i > 64u) ? 64u : (g_map.col_edge_count - i));
         spiram_read_block(base + (uint32_t)i * sizeof(UzColEdge9),
                           g_shared_scratch, (uint16_t)cnt * sizeof(UzColEdge9));
         const UzColEdge9 *ce = (const UzColEdge9 *)g_shared_scratch;
@@ -734,8 +734,8 @@ static uint16_t raycast_wall_hit(int16_t px, int16_t py, int16_t dx, int16_t dy,
                                  uint16_t max_d, int16_t *out_x, int16_t *out_y) {
     uint16_t best_d = max_d;
     uint32_t base = SPIRAM_MAP_BASE + (uint32_t)g_map.off_col_edges;
-    for (uint16_t i = 0; i < g_map.col_edge_count; i += 32u) {
-        uint8_t cnt = (uint8_t)((g_map.col_edge_count - i > 32u) ? 32u : (g_map.col_edge_count - i));
+    for (uint16_t i = 0; i < g_map.col_edge_count; i += 64u) {
+        uint8_t cnt = (uint8_t)((g_map.col_edge_count - i > 64u) ? 64u : (g_map.col_edge_count - i));
         spiram_read_block(base + (uint32_t)i * sizeof(UzColEdge9),
                           g_shared_scratch, (uint16_t)cnt * sizeof(UzColEdge9));
         const UzColEdge9 *ce = (const UzColEdge9 *)g_shared_scratch;
@@ -773,14 +773,13 @@ static uint16_t raycast_wall_hit(int16_t px, int16_t py, int16_t dx, int16_t dy,
     return best_d;
 }
 
-static void fire_hitscan_ray(uint16_t yaw, uint8_t dmg, uint8_t spread, uint8_t sparks) {
+/* Fast pellet hit check against bots using a shared wall distance (avoids 3x-6x SPI raycasts!) */
+static void fire_hitscan_pellet(uint16_t yaw, uint8_t dmg, uint8_t spread,
+                                uint16_t wall_d, int16_t hx, int16_t hy, uint8_t sparks) {
     int16_t px = (int16_t)(g_pl.x_q4 >> 4);
     int16_t py = (int16_t)(g_pl.y_q4 >> 4);
     int16_t cy = cos_q8(yaw);
     int16_t sy = sin_q8(yaw);
-
-    int16_t hx = px, hy = py;
-    uint16_t wall_d = raycast_wall_hit(px, py, cy, sy, 480u, &hx, &hy);
 
     int8_t best = -1;
     uint16_t best_d = wall_d;
@@ -800,10 +799,21 @@ static void fire_hitscan_ray(uint16_t yaw, uint8_t dmg, uint8_t spread, uint8_t 
     if (best >= 0) {
         damage_bot((uint8_t)best, dmg, 0u);
         spawn_blood_impact(g_bots[best].x, g_bots[best].y, (int16_t)(g_bots[best].z + 14));
-    } else if (wall_d < 480u) {
+    } else if (sparks > 0u && wall_d < 480u) {
         int16_t hz = (int16_t)(g_pl.z + PLAYER_EYE_Z + ((int16_t)g_pl.pitch_px >> 1));
         spawn_wall_impact(hx, hy, hz, sparks);
     }
+}
+
+static void fire_hitscan_ray(uint16_t yaw, uint8_t dmg, uint8_t spread, uint8_t sparks) {
+    int16_t px = (int16_t)(g_pl.x_q4 >> 4);
+    int16_t py = (int16_t)(g_pl.y_q4 >> 4);
+    int16_t cy = cos_q8(yaw);
+    int16_t sy = sin_q8(yaw);
+
+    int16_t hx = px, hy = py;
+    uint16_t wall_d = raycast_wall_hit(px, py, cy, sy, 480u, &hx, &hy);
+    fire_hitscan_pellet(yaw, dmg, spread, wall_d, hx, hy, sparks);
 }
 
 static __attribute__((noinline)) void fire_railgun(void) {
@@ -914,22 +924,32 @@ static void try_fire_weapon(void) {
             doom_audio_trigger(SFX_PISTOL);
             fire_hitscan_ray(g_pl.yaw, 18u, 3u, 3u);
             break;
-        case 2u: /* Pump Shotgun: 3 spread hitscan rays + 4-stage pump anim */
+        case 2u: /* Pump Shotgun: 1 shared wall raycast + 3 spread pellets + 4-stage pump anim */
             g_pl.fire_cd = 32u; g_pl.muzzle_t = 7u;
             doom_audio_trigger(SFX_SHOTGUN);
-            fire_hitscan_ray((uint16_t)(g_pl.yaw - 420u), 18u, 6u, 2u);
-            fire_hitscan_ray(g_pl.yaw,                     22u, 6u, 2u);
-            fire_hitscan_ray((uint16_t)(g_pl.yaw + 420u), 18u, 6u, 2u);
+            {
+                int16_t px = (int16_t)(g_pl.x_q4 >> 4), py = (int16_t)(g_pl.y_q4 >> 4);
+                int16_t hx = px, hy = py;
+                uint16_t wd = raycast_wall_hit(px, py, cos_q8(g_pl.yaw), sin_q8(g_pl.yaw), 480u, &hx, &hy);
+                fire_hitscan_pellet((uint16_t)(g_pl.yaw - 420u), 18u, 6u, wd, hx, hy, 0u);
+                fire_hitscan_pellet(g_pl.yaw,                     22u, 6u, wd, hx, hy, 3u);
+                fire_hitscan_pellet((uint16_t)(g_pl.yaw + 420u), 18u, 6u, wd, hx, hy, 0u);
+            }
             break;
-        case 3u: /* Double-Barreled Super Shotgun: 6 wide devastating spread rays + break-action reload! */
+        case 3u: /* Double-Barreled Super Shotgun: 1 shared wall raycast + 6 wide spread pellets! */
             g_pl.fire_cd = 42u; g_pl.muzzle_t = 9u; g_pl.reload_sfx = 1u;
             doom_audio_trigger(SFX_SSG);
-            fire_hitscan_ray((uint16_t)(g_pl.yaw - 1050u), 19u, 8u, 1u);
-            fire_hitscan_ray((uint16_t)(g_pl.yaw - 620u),  21u, 8u, 2u);
-            fire_hitscan_ray((uint16_t)(g_pl.yaw - 200u),  24u, 8u, 2u);
-            fire_hitscan_ray((uint16_t)(g_pl.yaw + 200u),  24u, 8u, 2u);
-            fire_hitscan_ray((uint16_t)(g_pl.yaw + 620u),  21u, 8u, 2u);
-            fire_hitscan_ray((uint16_t)(g_pl.yaw + 1050u), 19u, 8u, 1u);
+            {
+                int16_t px = (int16_t)(g_pl.x_q4 >> 4), py = (int16_t)(g_pl.y_q4 >> 4);
+                int16_t hx = px, hy = py;
+                uint16_t wd = raycast_wall_hit(px, py, cos_q8(g_pl.yaw), sin_q8(g_pl.yaw), 480u, &hx, &hy);
+                fire_hitscan_pellet((uint16_t)(g_pl.yaw - 1050u), 19u, 8u, wd, hx, hy, 0u);
+                fire_hitscan_pellet((uint16_t)(g_pl.yaw - 620u),  21u, 8u, wd, hx, hy, 0u);
+                fire_hitscan_pellet((uint16_t)(g_pl.yaw - 200u),  24u, 8u, wd, hx, hy, 2u);
+                fire_hitscan_pellet((uint16_t)(g_pl.yaw + 200u),  24u, 8u, wd, hx, hy, 2u);
+                fire_hitscan_pellet((uint16_t)(g_pl.yaw + 620u),  21u, 8u, wd, hx, hy, 0u);
+                fire_hitscan_pellet((uint16_t)(g_pl.yaw + 1050u), 19u, 8u, wd, hx, hy, 0u);
+            }
             break;
         case 4u: /* Chaingun */
             g_pl.fire_cd = 7u; g_pl.muzzle_t = 4u;
@@ -1499,14 +1519,14 @@ void doom_game_render_kick(uint8_t fps_now) {
                     g_uploaded_weapon = g_pl.weapon;
                 }
             }
-        } else if (g_pl.weapon != g_uploaded_weapon || wframe != g_uploaded_wframe) {
+        } else if (g_pl.weapon != g_uploaded_weapon) {
+            /* Tight ESP8266 arena: upload idle frame once on weapon switch (ZERO mid-shot UART stalls!) */
             uint32_t faddr = SPIRAM_WEAPONS_BASE
-                           + (uint32_t)g_pl.weapon * UZ_WEAPON_PACKED_BYTES
-                           + (uint32_t)wframe * (UZ_WEAPON_FRAME_BYTES >> 1);
+                           + (uint32_t)g_pl.weapon * UZ_WEAPON_PACKED_BYTES;
             if (coproc_link_upload_weapon_spiram(UCP_SLOT_WEAPON, faddr,
                                                  uz_weapon_pal, UZ_WEAPON_FRAME_BYTES)) {
                 g_uploaded_weapon = g_pl.weapon;
-                g_uploaded_wframe = wframe;
+                g_uploaded_wframe = 0u;
             }
         }
     }
@@ -1646,7 +1666,7 @@ void doom_game_render_kick(uint8_t fps_now) {
     cmd.cam_z       = (int16_t)(g_pl.z + PLAYER_EYE_Z + bob_z);
     cmd.yaw         = g_pl.yaw;
     cmd.pitch_px    = g_pl.pitch_px;
-    cmd.focal       = (vh >= 80u) ? 88u : 78u; /* Crisp 85-deg FOV on 160x84 16-color! */
+    cmd.focal       = (vh >= 80u) ? 72u : 64u; /* Crisp 85-deg FOV on 128x80 16-color! */
     cmd.near_z      = 3u;
     cmd.vp_w        = VIEW_W;
     cmd.vp_h        = vh;
@@ -1666,8 +1686,10 @@ void doom_game_render_kick(uint8_t fps_now) {
     int16_t bob_x = (int16_t)((cos_q8((uint16_t)g_pl.bob_phase << 8) * (int16_t)g_pl.bob_amp) >> 10);
     int16_t bob_y = abs16((int16_t)((sin_q8((uint16_t)g_pl.bob_phase << 8) * (int16_t)g_pl.bob_amp) >> 11));
     int16_t kick  = (g_pl.muzzle_t > 0u) ? ((g_pl.weapon == 3u || g_pl.weapon == 7u) ? 4 : 2) : 0;
-    int16_t wx = (int16_t)((VIEW_W / 2) - (UZ_WEAPON_W / 2) + bob_x);
-    int16_t wtuck = (vh >= 84u) ? 0 : (vh >= 72u) ? 2 : 4;
+    int16_t slash_x = (g_weapon_single_frame && g_pl.weapon == 0u && g_pl.anim_t > 0u)
+                    ? ((g_pl.anim_t > 7u) ? -8 : 8) : 0;
+    int16_t wx = (int16_t)((VIEW_W / 2) - (UZ_WEAPON_W / 2) + bob_x + slash_x);
+    int16_t wtuck = (vh >= 80u) ? 2 : (vh >= 72u) ? 3 : 4;
     int16_t wy = (int16_t)(vh - UZ_WEAPON_H + wtuck + bob_y + kick);
 
     /* Muzzle flash burst behind weapon barrel (4bpp palette indices: 9=cyan, 12=gold, 15=white) */

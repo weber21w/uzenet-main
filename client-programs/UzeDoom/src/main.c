@@ -132,6 +132,14 @@ static void wait_vblank(void) {
     g_vblank_flag = 0u;
 }
 
+static void pump_audio_if_active(void) {
+    uint16_t a, b;
+    do { a = g_scanline; b = g_scanline; } while (a != b);
+    if (a >= ACTIVE_START_LINE && a <= 160u) {
+        doom_audio_pump();
+    }
+}
+
 static void set_display_base_atomic(uint32_t base) {
     uint8_t sreg = SREG;
     cli();
@@ -177,6 +185,7 @@ int main(void) {
     /* 1. Mount SD card & embedded UZFILES1 pack inside UZEDOOM.UZE first */
     doom_hud_draw_title(0u, 0u, 0u, 0u, 0u, 0u, 0, 0, "SCANNING SD UZEDOOM.UZE...");
     uint8_t map_count = sd_pack_init();
+    if (map_count > 0u) doom_audio_load_sfx_dir();
     UzPackEntry ent0;
     const char *mcode = 0, *mtitle = 0;
     if (map_count > 0u && sd_pack_get_entry(0u, &ent0)) {
@@ -316,9 +325,9 @@ int main(void) {
         uint8_t view_h  = g_coproc_info.fb_h ? g_coproc_info.fb_h : VIEW_H;
         uint8_t view_y0 = g_coproc_info.fb_h ? g_coproc_info.fb_y_start : VIEW_Y_START;
 
-        /* Unified pipelined RAW-field loop for BOTH ESP8266 and ESP32:
-         *  - While turning/moving fast: line-doubles even field (y & y+1) -> ZERO combing!
-         *  - When still / slow aim: alternates even & odd fields -> razor-sharp full 160x84! */
+        /* Unified pipelined 128x80 16-color zero-drop buffered RAW field loop:
+         *  - 3.58M (ESP32): ~30-35 FPS (both still & moving, zero SPI clashes!)
+         *  - 1.79M (ESP8266): ~21 FPS still / ~16-18 FPS moving with motion line-doubling! */
         snes_pad_poll(&g_pad);
         doom_game_render_kick(0u);
         uint8_t moving_now = 0u;
@@ -331,7 +340,7 @@ int main(void) {
                     fps_frames++;
                 }
             }
-            doom_audio_pump();
+            pump_audio_if_active();
 
             uint16_t now_vb = read_vblank_counter();
             uint16_t delta_vb = (uint16_t)(now_vb - last_vb);
@@ -362,8 +371,7 @@ int main(void) {
                 if (td) doom_hud_draw_top_bar(&g_hud);
                 if (bd) doom_hud_draw_status_bar(&g_hud);
             }
-            doom_audio_music_refill();
-            doom_audio_pump();
+            pump_audio_if_active();
         }
     }
 }

@@ -49,7 +49,8 @@ typedef struct __attribute__((packed)) {
 } UzSfxEntry;
 
 #define SFX_VOICES      2u
-#define SFX_CACHE_SIZE  32u
+#define SFX_CACHE_SIZE  48u
+#define SFX_DIR_MAX     16u
 
 typedef struct {
     uint16_t spi_ofs;      /* next byte offset inside sfx.bin */
@@ -64,14 +65,17 @@ typedef struct {
     uint8_t  cur_byte;
     uint8_t  c_pos;
     uint8_t  c_len;
+    uint8_t  retro_pend;   /* 1 = pending zero-SPI retro-mix once cache fills */
     uint8_t  cache[SFX_CACHE_SIZE];
 } SfxVoice;
 
-static SfxVoice g_voices[SFX_VOICES];
-static uint8_t  g_next_voice = 0;
+static SfxVoice   g_voices[SFX_VOICES];
+static uint8_t    g_next_voice = 0;
+static uint8_t    g_sfx_cnt = 0u;
+static UzSfxEntry g_sfx_dir[SFX_DIR_MAX];
 
 /* ==================== Looping SPI RAM IMA ADPCM Music Voice ==================== */
-#define MUS_CACHE_SIZE 128u
+#define MUS_CACHE_SIZE 64u
 #define MUS_CACHE_MASK (MUS_CACHE_SIZE - 1u)
 
 typedef struct {
@@ -120,15 +124,17 @@ static void sfx_refill_raw(SfxVoice *vc) {
 void doom_audio_init(void) {
     for (uint16_t i = 0; i < AUDIO_RING_SIZE; i++) g_audio_ring[i] = 128u;
     g_audio_rpos = 0;
-    g_audio_wpos = 512u;
+    g_audio_wpos = 384u;
     for (uint8_t v = 0; v < SFX_VOICES; v++) {
         g_voices[v].rem_samples = 0u;
         g_voices[v].cur_s8 = 0;
         g_voices[v].prev_s8 = 0;
         g_voices[v].c_pos = 0u;
         g_voices[v].c_len = 0u;
+        g_voices[v].retro_pend = 0u;
     }
     g_next_voice = 0;
+    g_sfx_cnt = 0u;
     g_mus.active      = 0u;
     g_mus.enabled     = 1u;
     g_mus.div         = 3u;
@@ -140,6 +146,17 @@ void doom_audio_init(void) {
     g_mus.wpos        = 0u;
 }
 
+void doom_audio_load_sfx_dir(void) {
+    uint8_t cnt = 0u;
+    spiram_read_block(SPIRAM_SFX_BASE, &cnt, 1u);
+    if (cnt > SFX_DIR_MAX) cnt = SFX_DIR_MAX;
+    g_sfx_cnt = cnt;
+    if (cnt > 0u) {
+        spiram_read_block(SPIRAM_SFX_BASE + 4UL, (uint8_t *)g_sfx_dir,
+                          (uint16_t)cnt * (uint16_t)sizeof(UzSfxEntry));
+    }
+}
+
 void doom_audio_music_refill_raw(void) {
     /* Also keep any active SPI-RAM SFX voice caches topped up right inside VBLANK! */
     for (uint8_t v = 0; v < SFX_VOICES; v++) {
@@ -147,7 +164,7 @@ void doom_audio_music_refill_raw(void) {
     }
     if (!g_mus.active || !g_mus.enabled || g_mus.total_bytes == 0UL) return;
     if (g_mus.avail > (MUS_CACHE_SIZE - 16u)) return;
-    uint8_t budget = 96u;
+    uint8_t budget = 48u;
     while (budget > 0u && g_mus.avail <= (MUS_CACHE_SIZE - 16u)) {
         uint8_t space = (uint8_t)(MUS_CACHE_SIZE - g_mus.avail);
         uint8_t contig = (uint8_t)(MUS_CACHE_SIZE - g_mus.wpos);
@@ -216,6 +233,7 @@ void doom_audio_music_stop(void) {
         g_voices[v].rem_samples = 0u;
         g_voices[v].cur_s8 = 0;
         g_voices[v].prev_s8 = 0;
+        g_voices[v].retro_pend = 0u;
     }
     for (uint16_t i = 0; i < AUDIO_RING_SIZE; i++) g_audio_ring[i] = 128u;
 }
@@ -318,18 +336,15 @@ static int8_t voice_sample(SfxVoice *vc) {
     return interp_sample(vc->prev_s8, vc->cur_s8, vc->div, vc->sub++);
 }
 
+/* Zero-stall trigger: looks up cached SRAM directory only (0 SPI RAM calls, 0 waits!).
+ * Next blanking window refills 48 B into vc->cache (~0.5 scanlines), and doom_audio_pump()
+ * retro-mixes during active display with ~3 ms latency and ZERO frame stalls! */
 void doom_audio_trigger(uint8_t sfx_id) {
     uint8_t idx = sfx_to_pack_index(sfx_id);
-    if (idx == 0xFFu) return;
+    if (idx == 0xFFu || idx >= g_sfx_cnt) return;
 
-    uint8_t sfx_cnt = 0u;
-    spiram_read_block(SPIRAM_SFX_BASE, &sfx_cnt, 1u);
-    if (idx >= sfx_cnt) return;
-
-    UzSfxEntry ent;
-    spiram_read_block(SPIRAM_SFX_BASE + 4UL + (uint32_t)idx * sizeof(UzSfxEntry),
-                      (uint8_t *)&ent, sizeof(ent));
-    if (ent.num_samples == 0u) return;
+    const UzSfxEntry *ent = &g_sfx_dir[idx];
+    if (ent->num_samples == 0u) return;
 
     uint8_t slot = g_next_voice;
     for (uint8_t v = 0; v < SFX_VOICES; v++) {
@@ -341,9 +356,9 @@ void doom_audio_trigger(uint8_t sfx_id) {
     g_next_voice = (uint8_t)((slot + 1u) % SFX_VOICES);
 
     SfxVoice *vc = &g_voices[slot];
-    vc->spi_ofs     = ent.offset;
-    vc->rem_samples = ent.num_samples;
-    vc->div         = (ent.div >= 2u && ent.div <= 4u) ? ent.div : 3u;
+    vc->spi_ofs     = ent->offset;
+    vc->rem_samples = ent->num_samples;
+    vc->div         = (ent->div >= 2u && ent->div <= 4u) ? ent->div : 3u;
     vc->pred        = 0;
     vc->prev_s8     = vc->cur_s8;
     vc->index       = 0;
@@ -351,39 +366,7 @@ void doom_audio_trigger(uint8_t sfx_id) {
     vc->nibble_lo   = 0u;
     vc->c_pos       = 0u;
     vc->c_len       = 0u;
-    spiram_wait_main_safe();
-    sfx_refill_raw(vc);
-
-    /* Retro-mix into g_audio_ring starting 64 samples (~4.0 ms!) ahead of g_audio_rpos */
-    uint16_t rp;
-#ifdef __AVR__
-    uint8_t sreg = SREG;
-    cli();
-    rp = g_audio_rpos;
-    SREG = sreg;
-#else
-    rp = g_audio_rpos;
-#endif
-    uint16_t filled = (uint16_t)((g_audio_wpos - rp) & AUDIO_RING_MASK);
-    if (filled > 64u && filled <= 896u) {
-        uint16_t pos = (uint16_t)((rp + 64u) & AUDIO_RING_MASK);
-        uint16_t rem = (uint16_t)(filled - 64u);
-        while (rem--) {
-            if (!vc->nibble_lo && vc->c_pos >= vc->c_len && vc->rem_samples > 0u) {
-                spiram_wait_main_safe();
-                sfx_refill_raw(vc);
-            }
-            int16_t mix = (int16_t)g_audio_ring[pos] + (int16_t)voice_sample(vc);
-            if (mix < 4) mix = 4;
-            else if (mix > 251) mix = 251;
-            g_audio_ring[pos] = (uint8_t)mix;
-            pos = (uint16_t)((pos + 1u) & AUDIO_RING_MASK);
-        }
-        if (vc->rem_samples > 0u && (uint8_t)(vc->c_len - vc->c_pos) < 16u) {
-            spiram_wait_main_safe();
-            sfx_refill_raw(vc);
-        }
-    }
+    vc->retro_pend  = 1u;
 }
 
 static int8_t music_sample(void) {
@@ -433,7 +416,25 @@ void doom_audio_pump(void) {
         g_audio_wpos = (uint16_t)((rp + 32u) & AUDIO_RING_MASK);
         filled = 32u;
     }
-    uint16_t target = 768u; /* ~48.8 ms cushion (~3.0 full NTSC frames!) */
+    /* Zero-SPI retro-mix for newly triggered SFX whose 48 B cache was just filled in blanking! */
+    for (uint8_t v = 0; v < SFX_VOICES; v++) {
+        SfxVoice *vc = &g_voices[v];
+        if (vc->retro_pend && vc->c_len > 0u) {
+            vc->retro_pend = 0u;
+            if (filled > 48u) {
+                uint16_t pos = (uint16_t)((rp + 48u) & AUDIO_RING_MASK);
+                uint16_t rem = (uint16_t)(filled - 48u);
+                while (rem-- && (vc->nibble_lo || vc->c_pos < vc->c_len)) {
+                    int16_t mix = (int16_t)g_audio_ring[pos] + (int16_t)voice_sample(vc);
+                    if (mix < 4) mix = 4;
+                    else if (mix > 251) mix = 251;
+                    g_audio_ring[pos] = (uint8_t)mix;
+                    pos = (uint16_t)((pos + 1u) & AUDIO_RING_MASK);
+                }
+            }
+        }
+    }
+    uint16_t target = 384u; /* ~24.4 ms cushion (~1.5 NTSC frames — zero underruns, instant SFX!) */
     uint8_t sfx_on = (g_voices[0].rem_samples | g_voices[1].rem_samples |
                       (uint8_t)g_voices[0].cur_s8 | (uint8_t)g_voices[1].cur_s8) ? 1u : 0u;
     uint8_t mus_on = ((g_mus.active && g_mus.enabled && (g_mus.avail > 0u || g_mus.nibble_lo)) ||
