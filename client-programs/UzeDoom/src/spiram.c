@@ -2,6 +2,7 @@
  * spiram.c - 23LC1024 128 KiB SPI RAM driver with scanline-safe guard.
  */
 #include "spiram.h"
+#include "doom_audio.h"
 
 #ifdef __AVR__
 #include <avr/io.h>
@@ -14,10 +15,15 @@ static inline void cs_high(void) { SPIRAM_CS_PORT |=  (1 << SPIRAM_CS_BIT); }
 
 void spiram_wait_main_safe(void) {
     if (!g_video_spi_enable) return;
+    uint8_t pumped = 0u;
     for (;;) {
         uint16_t a, b;
         do { a = g_scanline; b = g_scanline; } while (a != b);
         if (a < 50u || a >= VBLANK_LINE) return;
+        if (!pumped && a >= ACTIVE_START_LINE && a <= 152u) {
+            doom_audio_pump();
+            pumped = 1u;
+        }
     }
 }
 

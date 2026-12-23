@@ -4,8 +4,10 @@
  *               projectiles, walk-bob, muzzle/damage/pickup flashes) + ESP8266 Portal 3D!
  */
 #include "doom_game.h"
-#include "doom_map_e1m1.h"
+#include "doom_map_types.h"
 #include "doom_assets_data.h"
+#include "sd_pack.h"
+#include "spiram.h"
 #include "coproc_link.h"
 #include "doom_audio.h"
 
@@ -122,15 +124,51 @@ typedef struct {
     uint16_t wait_t;
 } LiftState;
 
+static UzMapHeader   g_map;
 static PlayerState   g_pl;
 static BotState      g_bots[MAX_BOTS];
 static ProjState     g_projs[MAX_PROJS];
 static ParticleState g_parts[MAX_PARTICLES];
-static DoorState     g_doors[UZ_DOOR_COUNT];
-static LiftState     g_lifts[UZ_LIFT_COUNT];
-static uint16_t    g_pickup_cd[UZ_PICKUP_COUNT];
-static int8_t      g_sec_floor[UZ_SECTOR_COUNT];
-static int8_t      g_sec_ceil[UZ_SECTOR_COUNT];
+static DoorState     g_doors[UZ_MAX_DOORS];
+static LiftState     g_lifts[UZ_MAX_LIFTS];
+static uint8_t       g_pickup_cd[UZ_MAX_PICKUPS]; /* in 8-tick units */
+
+typedef struct {
+    uint8_t sec;
+    int8_t  fl, cl;
+    uint8_t hurt;
+} SecCacheEntry;
+static SecCacheEntry g_sec_cache[4];
+static uint8_t       g_sec_cache_next = 0u;
+
+static void sec_cache_invalidate(void) {
+    for (uint8_t i = 0; i < 4u; i++) g_sec_cache[i].sec = 0xFFu;
+}
+
+static void map_read_sec(uint8_t sec, int8_t *out_fl, int8_t *out_cl, uint8_t *out_hurt) {
+    if (sec >= g_map.sector_count) sec = 0u;
+    for (uint8_t i = 0; i < 4u; i++) {
+        if (g_sec_cache[i].sec == sec) {
+            if (out_fl)   *out_fl   = g_sec_cache[i].fl;
+            if (out_cl)   *out_cl   = g_sec_cache[i].cl;
+            if (out_hurt) *out_hurt = g_sec_cache[i].hurt;
+            return;
+        }
+    }
+    UzSec4 s;
+    uint8_t h = 0u;
+    spiram_read_block(SPIRAM_MAP_BASE + (uint32_t)g_map.off_sectors + (uint32_t)sec * sizeof(UzSec4),
+                      (uint8_t *)&s, sizeof(s));
+    spiram_read_block(SPIRAM_MAP_BASE + (uint32_t)g_map.off_sec_hurt + sec, &h, 1u);
+    uint8_t slot = g_sec_cache_next++ & 3u;
+    g_sec_cache[slot].sec  = sec;
+    g_sec_cache[slot].fl   = s.floor_z;
+    g_sec_cache[slot].cl   = s.ceil_z;
+    g_sec_cache[slot].hurt = h;
+    if (out_fl)   *out_fl   = s.floor_z;
+    if (out_cl)   *out_cl   = s.ceil_z;
+    if (out_hurt) *out_hurt = h;
+}
 
 static uint8_t     g_render_mode = 0;  /* 0=TEX, 1=TEX+OUTLINE, 2=SOLID+OUTLINE */
 static uint8_t     g_uploaded_weapon = 0xFFu;
@@ -167,46 +205,44 @@ static uint8_t weapon_ammo_idx(uint8_t w) {
     return 0u;
 }
 
-/* ==================== BSP Sector Lookup & Collision ==================== */
+/* ==================== BSP Sector Lookup & Collision (SPI RAM Backed) ==================== */
 static uint8_t point_in_sector(int16_t x, int16_t y) {
-    uint16_t nid = UZ_BSP_ROOT;
+    uint16_t nid = g_map.bsp_root;
     for (uint8_t step = 0; step < 32u; step++) {
         if (nid & COPROC_PNODE9_LEAF) {
             uint16_t lidx = (uint16_t)(nid & 0x07FFu);
-            if (lidx >= UZ_LEAF_COUNT) return 0u;
-            return pgm_read_byte(&uz_leaf_sec[lidx]);
+            if (lidx >= g_map.leaf_count) return 0u;
+            uint8_t sec = 0u;
+            spiram_read_block(SPIRAM_MAP_BASE + (uint32_t)g_map.off_leaf_sec + lidx, &sec, 1u);
+            return sec;
         }
-        if (nid >= UZ_NODE_COUNT) return 0u;
-        int16_t nx = (int16_t)pgm_read_word(&uz_nodes[nid].x);
-        int16_t ny = (int16_t)pgm_read_word(&uz_nodes[nid].y);
-        int8_t  dx = (int8_t)pgm_read_byte(&uz_nodes[nid].dx);
-        int8_t  dy = (int8_t)pgm_read_byte(&uz_nodes[nid].dy);
-        uint8_t c0_lo = pgm_read_byte(&uz_nodes[nid].c0_lo);
-        uint8_t c1_lo = pgm_read_byte(&uz_nodes[nid].c1_lo);
-        uint8_t c_hi  = pgm_read_byte(&uz_nodes[nid].c_hi);
-        int32_t cross = (int32_t)dy * ((int32_t)x - nx) - (int32_t)dx * ((int32_t)y - ny);
+        if (nid >= g_map.node_count) return 0u;
+        UzNode9 nd;
+        spiram_read_block(SPIRAM_MAP_BASE + (uint32_t)g_map.off_nodes + (uint32_t)nid * sizeof(UzNode9),
+                          (uint8_t *)&nd, sizeof(nd));
+        int32_t cross = (int32_t)nd.dy * ((int32_t)x - nd.x) - (int32_t)nd.dx * ((int32_t)y - nd.y);
         if (cross > 0) {
-            nid = (uint16_t)(c0_lo | ((uint16_t)(c_hi & 0x0Fu) << 8));
+            nid = (uint16_t)(nd.c0_lo | ((uint16_t)(nd.c_hi & 0x0Fu) << 8));
         } else {
-            nid = (uint16_t)(c1_lo | ((uint16_t)(c_hi >> 4) << 8));
+            nid = (uint16_t)(nd.c1_lo | ((uint16_t)(nd.c_hi >> 4) << 8));
         }
     }
     return 0u;
 }
 
-static inline int16_t sec_floor_world(uint8_t sec) {
-    return (int16_t)((int16_t)g_sec_floor[sec] << UZ_Z_SHIFT);
-}
-
-static inline int16_t sec_ceil_world(uint8_t sec) {
-    return (int16_t)((int16_t)g_sec_ceil[sec] << UZ_Z_SHIFT);
+static int16_t sec_floor_world(uint8_t sec) {
+    int8_t fl = 0;
+    map_read_sec(sec, &fl, 0, 0);
+    return (int16_t)((int16_t)fl << g_map.z_shift);
 }
 
 static uint8_t door_is_passable(uint8_t d) {
-    if (d >= UZ_DOOR_COUNT) return 1u;
-    int8_t fl = (int8_t)pgm_read_byte(&uz_doors[d].floor_z);
+    if (d >= g_map.door_count) return 1u;
+    UzDoorDef dd;
+    spiram_read_block(SPIRAM_MAP_BASE + (uint32_t)g_map.off_doors + (uint32_t)d * sizeof(UzDoorDef),
+                      (uint8_t *)&dd, sizeof(dd));
     int8_t cz = (int8_t)(g_doors[d].cur_z_q2 >> 2);
-    return ((int16_t)(cz - fl) >= 6) ? 1u : 0u; /* >= 24 half-Doom = 48 Doom units clearance */
+    return ((int16_t)(cz - dd.floor_z) >= 6) ? 1u : 0u; /* >= 24 half-Doom = 48 Doom units clearance */
 }
 
 /* Division-free distance^2 from point (px,py) to segment (x0,y0)-(x1,y1) < r^2 */
@@ -249,8 +285,10 @@ static uint8_t point_hits_seg(int16_t px, int16_t py,
 
 static uint8_t can_stand_at(int16_t x, int16_t y, int16_t cur_z, int16_t r) {
     uint8_t sec = point_in_sector(x, y);
-    int16_t fz = sec_floor_world(sec);
-    int16_t cz = sec_ceil_world(sec);
+    int8_t fl = 0, cl = 0;
+    map_read_sec(sec, &fl, &cl, 0);
+    int16_t fz = (int16_t)((int16_t)fl << g_map.z_shift);
+    int16_t cz = (int16_t)((int16_t)cl << g_map.z_shift);
     if (fz > cur_z + MAX_STEP_UP) return 0u;
     if (cz - fz < 22) return 0u;
 
@@ -259,18 +297,19 @@ static uint8_t can_stand_at(int16_t x, int16_t y, int16_t cur_z, int16_t r) {
     int16_t ylo = (int16_t)(y - r);
     int16_t yhi = (int16_t)(y + r);
 
-    for (uint16_t i = 0; i < UZ_COL_EDGE_COUNT; i++) {
-        uint8_t d = pgm_read_byte(&uz_col_edges[i].door);
-        if (d != 0xFFu && door_is_passable(d)) continue;
-        uint16_t v0 = pgm_read_word(&uz_col_edges[i].v0);
-        int16_t x0 = (int16_t)pgm_read_word(&uz_verts[v0].x);
-        uint16_t v1 = pgm_read_word(&uz_col_edges[i].v1);
-        int16_t x1 = (int16_t)pgm_read_word(&uz_verts[v1].x);
-        if ((x0 < xlo && x1 < xlo) || (x0 > xhi && x1 > xhi)) continue;
-        int16_t y0 = (int16_t)pgm_read_word(&uz_verts[v0].y);
-        int16_t y1 = (int16_t)pgm_read_word(&uz_verts[v1].y);
-        if ((y0 < ylo && y1 < ylo) || (y0 > yhi && y1 > yhi)) continue;
-        if (point_hits_seg(x, y, x0, y0, x1, y1, r)) return 0u;
+    /* Stream self-contained 9-byte collision edges in 32-edge (288 B) SPI RAM bursts */
+    uint32_t base = SPIRAM_MAP_BASE + (uint32_t)g_map.off_col_edges;
+    for (uint16_t i = 0; i < g_map.col_edge_count; i += 32u) {
+        uint8_t cnt = (uint8_t)((g_map.col_edge_count - i > 32u) ? 32u : (g_map.col_edge_count - i));
+        spiram_read_block(base + (uint32_t)i * sizeof(UzColEdge9),
+                          g_shared_scratch, (uint16_t)cnt * sizeof(UzColEdge9));
+        const UzColEdge9 *ce = (const UzColEdge9 *)g_shared_scratch;
+        for (uint8_t k = 0; k < cnt; k++) {
+            if ((ce[k].x0 < xlo && ce[k].x1 < xlo) || (ce[k].x0 > xhi && ce[k].x1 > xhi)) continue;
+            if ((ce[k].y0 < ylo && ce[k].y1 < ylo) || (ce[k].y0 > yhi && ce[k].y1 > yhi)) continue;
+            if (ce[k].door != 0xFFu && door_is_passable(ce[k].door)) continue;
+            if (point_hits_seg(x, y, ce[k].x0, ce[k].y0, ce[k].x1, ce[k].y1, r)) return 0u;
+        }
     }
     return 1u;
 }
@@ -292,17 +331,19 @@ static void move_with_slide(int32_t *x_q4, int32_t *y_q4, int16_t z,
     }
 }
 
-/* ==================== Live Coprocessor Sector Patching ==================== */
-static void patch_coproc_sector(uint8_t sec) {
-    if (sec >= UZ_SECTOR_COUNT) return;
+/* ==================== Live Coprocessor + SPI RAM Sector Patching ==================== */
+static void patch_sector_z(uint8_t sec, uint8_t is_ceil, int8_t new_z) {
+    if (sec >= g_map.sector_count) return;
+    uint32_t addr = SPIRAM_MAP_BASE + (uint32_t)g_map.off_sectors + (uint32_t)sec * sizeof(UzSec4);
     UzSec4 s;
-    s.floor_z     = g_sec_floor[sec];
-    s.ceil_z      = g_sec_ceil[sec];
-    s.fc_mat      = pgm_read_byte(&uz_sectors[sec].fc_mat);
-    s.light_flags = pgm_read_byte(&uz_sectors[sec].light_flags);
+    spiram_read_block(addr, (uint8_t *)&s, sizeof(s));
+    if (is_ceil) s.ceil_z = new_z;
+    else         s.floor_z = new_z;
+    spiram_write_block(addr, (const uint8_t *)&s, sizeof(s));
+    sec_cache_invalidate();
     coproc_link_patch_ram(UCP_SLOT_SECTORS, COPROC_BUF_PORTAL_SCENE,
                           (uint16_t)sec * sizeof(UzSec4),
-                          UZ_SECTOR_COUNT * sizeof(UzSec4),
+                          (uint16_t)g_map.sector_count * sizeof(UzSec4),
                           &s, sizeof(s));
 }
 
@@ -322,7 +363,7 @@ static uint8_t segs_cross(int16_t ax, int16_t ay, int16_t bx, int16_t by,
 
 static uint8_t activate_lifts_mask(uint8_t mask) {
     uint8_t any = 0u;
-    for (uint8_t l = 0; l < UZ_LIFT_COUNT; l++) {
+    for (uint8_t l = 0; l < g_map.lift_count; l++) {
         if ((mask & (1u << l)) && g_lifts[l].state == 0u) {
             g_lifts[l].state = 1u;
             any = 1u;
@@ -336,19 +377,20 @@ static uint8_t activate_lifts_mask(uint8_t mask) {
 }
 
 static void check_walk_lifts(int16_t ax, int16_t ay, int16_t bx, int16_t by) {
-    for (uint8_t i = 0; i < UZ_LIFT_TRIG_COUNT; i++) {
-        uint8_t fl = pgm_read_byte(&uz_lift_trigs[i].id);
-        if (fl & 0x80u) continue; /* bit 7 = USE-only trigger */
-        uint8_t mask = (uint8_t)(fl & 0x7Fu);
-        uint16_t v0 = pgm_read_word(&uz_lift_trigs[i].v0);
-        uint16_t v1 = pgm_read_word(&uz_lift_trigs[i].v1);
-        int16_t x0 = (int16_t)pgm_read_word(&uz_verts[v0].x);
-        int16_t y0 = (int16_t)pgm_read_word(&uz_verts[v0].y);
-        int16_t x1 = (int16_t)pgm_read_word(&uz_verts[v1].x);
-        int16_t y1 = (int16_t)pgm_read_word(&uz_verts[v1].y);
-        if (segs_cross(ax, ay, bx, by, x0, y0, x1, y1) ||
-            point_hits_seg(bx, by, x0, y0, x1, y1, 14)) {
-            activate_lifts_mask(mask);
+    if (g_map.lift_trig_count == 0u) return;
+    uint32_t base = SPIRAM_MAP_BASE + (uint32_t)g_map.off_lift_trigs;
+    for (uint8_t i = 0; i < g_map.lift_trig_count; i += 32u) {
+        uint8_t rem = (uint8_t)(g_map.lift_trig_count - i);
+        uint8_t cnt = (rem > 32u) ? 32u : rem;
+        spiram_read_block(base + (uint32_t)i * sizeof(UzMoverTrig9),
+                          g_shared_scratch, (uint16_t)cnt * sizeof(UzMoverTrig9));
+        const UzMoverTrig9 *tr = (const UzMoverTrig9 *)g_shared_scratch;
+        for (uint8_t k = 0; k < cnt; k++) {
+            if (tr[k].id & 0x80u) continue; /* bit 7 = USE-only trigger */
+            if (segs_cross(ax, ay, bx, by, tr[k].x0, tr[k].y0, tr[k].x1, tr[k].y1) ||
+                point_hits_seg(bx, by, tr[k].x0, tr[k].y0, tr[k].x1, tr[k].y1, 14)) {
+                activate_lifts_mask((uint8_t)(tr[k].id & 0x7Fu));
+            }
         }
     }
 }
@@ -360,49 +402,54 @@ static void try_use_action(void) {
     int16_t fy = py + (sin_q8(g_pl.yaw) >> 3);
 
     /* Check door triggers */
-    for (uint8_t i = 0; i < UZ_DOOR_TRIG_COUNT; i++) {
-        uint16_t v0 = pgm_read_word(&uz_door_trigs[i].v0);
-        uint16_t v1 = pgm_read_word(&uz_door_trigs[i].v1);
-        uint8_t  id = pgm_read_byte(&uz_door_trigs[i].id);
-        int16_t x0 = (int16_t)pgm_read_word(&uz_verts[v0].x);
-        int16_t y0 = (int16_t)pgm_read_word(&uz_verts[v0].y);
-        int16_t x1 = (int16_t)pgm_read_word(&uz_verts[v1].x);
-        int16_t y1 = (int16_t)pgm_read_word(&uz_verts[v1].y);
-        if (point_hits_seg(px, py, x0, y0, x1, y1, 34) ||
-            point_hits_seg(fx, fy, x0, y0, x1, y1, 24)) {
-            if (id < UZ_DOOR_COUNT && g_doors[id].state != 1u) {
-                g_doors[id].state = 1u;
-                doom_audio_trigger(SFX_DOOR);
-                set_toast_P(PSTR("DOOR OPENING"));
-                return;
+    uint32_t dbase = SPIRAM_MAP_BASE + (uint32_t)g_map.off_door_trigs;
+    for (uint8_t i = 0; i < g_map.door_trig_count; i += 32u) {
+        uint8_t rem = (uint8_t)(g_map.door_trig_count - i);
+        uint8_t cnt = (rem > 32u) ? 32u : rem;
+        spiram_read_block(dbase + (uint32_t)i * sizeof(UzMoverTrig9),
+                          g_shared_scratch, (uint16_t)cnt * sizeof(UzMoverTrig9));
+        const UzMoverTrig9 *tr = (const UzMoverTrig9 *)g_shared_scratch;
+        for (uint8_t k = 0; k < cnt; k++) {
+            if (point_hits_seg(px, py, tr[k].x0, tr[k].y0, tr[k].x1, tr[k].y1, 34) ||
+                point_hits_seg(fx, fy, tr[k].x0, tr[k].y0, tr[k].x1, tr[k].y1, 24)) {
+                uint8_t id = tr[k].id;
+                if (id < g_map.door_count && g_doors[id].state != 1u) {
+                    g_doors[id].state = 1u;
+                    doom_audio_trigger(SFX_DOOR);
+                    set_toast_P(PSTR("DOOR OPENING"));
+                    return;
+                }
             }
         }
     }
 
     /* Check lift triggers (both USE triggers and walk triggers if player presses USE) */
-    for (uint8_t i = 0; i < UZ_LIFT_TRIG_COUNT; i++) {
-        uint16_t v0 = pgm_read_word(&uz_lift_trigs[i].v0);
-        uint16_t v1 = pgm_read_word(&uz_lift_trigs[i].v1);
-        uint8_t  mask = (uint8_t)(pgm_read_byte(&uz_lift_trigs[i].id) & 0x7Fu);
-        int16_t x0 = (int16_t)pgm_read_word(&uz_verts[v0].x);
-        int16_t y0 = (int16_t)pgm_read_word(&uz_verts[v0].y);
-        int16_t x1 = (int16_t)pgm_read_word(&uz_verts[v1].x);
-        int16_t y1 = (int16_t)pgm_read_word(&uz_verts[v1].y);
-        if (point_hits_seg(px, py, x0, y0, x1, y1, 38) ||
-            point_hits_seg(fx, fy, x0, y0, x1, y1, 28)) {
-            if (activate_lifts_mask(mask)) return;
+    uint32_t lbase = SPIRAM_MAP_BASE + (uint32_t)g_map.off_lift_trigs;
+    for (uint8_t i = 0; i < g_map.lift_trig_count; i += 32u) {
+        uint8_t rem = (uint8_t)(g_map.lift_trig_count - i);
+        uint8_t cnt = (rem > 32u) ? 32u : rem;
+        spiram_read_block(lbase + (uint32_t)i * sizeof(UzMoverTrig9),
+                          g_shared_scratch, (uint16_t)cnt * sizeof(UzMoverTrig9));
+        const UzMoverTrig9 *tr = (const UzMoverTrig9 *)g_shared_scratch;
+        for (uint8_t k = 0; k < cnt; k++) {
+            if (point_hits_seg(px, py, tr[k].x0, tr[k].y0, tr[k].x1, tr[k].y1, 38) ||
+                point_hits_seg(fx, fy, tr[k].x0, tr[k].y0, tr[k].x1, tr[k].y1, 28)) {
+                if (activate_lifts_mask((uint8_t)(tr[k].id & 0x7Fu))) return;
+            }
         }
     }
 }
 
 static void step_movers(uint8_t dt) {
     /* Doors */
-    for (uint8_t d = 0; d < UZ_DOOR_COUNT; d++) {
+    for (uint8_t d = 0; d < g_map.door_count; d++) {
         DoorState *ds = &g_doors[d];
         if (ds->state == 0u) continue;
-        int16_t closed_q2 = (int16_t)pgm_read_byte(&uz_doors[d].closed_z) * 4;
-        int16_t opened_q2 = (int16_t)pgm_read_byte(&uz_doors[d].opened_z) * 4;
-        uint8_t sec = pgm_read_byte(&uz_doors[d].sector);
+        UzDoorDef dd;
+        spiram_read_block(SPIRAM_MAP_BASE + (uint32_t)g_map.off_doors + (uint32_t)d * sizeof(UzDoorDef),
+                          (uint8_t *)&dd, sizeof(dd));
+        int16_t closed_q2 = (int16_t)dd.closed_z * 4;
+        int16_t opened_q2 = (int16_t)dd.opened_z * 4;
         int8_t old_z = (int8_t)(ds->cur_z_q2 >> 2);
 
         if (ds->state == 1u) {
@@ -423,28 +470,28 @@ static void step_movers(uint8_t dt) {
             }
         }
         int8_t new_z = (int8_t)(ds->cur_z_q2 >> 2);
-        if (new_z != old_z && sec < UZ_SECTOR_COUNT) {
-            g_sec_ceil[sec] = new_z;
-            patch_coproc_sector(sec);
+        if (new_z != old_z && dd.sector < g_map.sector_count) {
+            patch_sector_z(dd.sector, 1u, new_z);
         }
     }
 
     /* Lifts (honor bit 0 = STAY_BOTTOM one-shot, bit 1 = FAST lower speed!) */
-    for (uint8_t l = 0; l < UZ_LIFT_COUNT; l++) {
+    for (uint8_t l = 0; l < g_map.lift_count; l++) {
         LiftState *ls = &g_lifts[l];
         if (ls->state == 0u || ls->state == 4u) continue;
-        int16_t top_q2 = (int16_t)pgm_read_byte(&uz_lifts[l].top_z) * 4;
-        int16_t bot_q2 = (int16_t)pgm_read_byte(&uz_lifts[l].bot_z) * 4;
-        uint8_t sec    = pgm_read_byte(&uz_lifts[l].sector);
-        uint8_t lflags = pgm_read_byte(&uz_lifts[l].flags);
-        int16_t step_q2 = (lflags & 0x02u) ? (int16_t)(dt * 2) : (int16_t)dt;
+        UzLiftDef ld;
+        spiram_read_block(SPIRAM_MAP_BASE + (uint32_t)g_map.off_lifts + (uint32_t)l * sizeof(UzLiftDef),
+                          (uint8_t *)&ld, sizeof(ld));
+        int16_t top_q2 = (int16_t)ld.top_z * 4;
+        int16_t bot_q2 = (int16_t)ld.bot_z * 4;
+        int16_t step_q2 = (ld.flags & 0x02u) ? (int16_t)(dt * 2) : (int16_t)dt;
         int8_t old_z = (int8_t)(ls->cur_z_q2 >> 2);
 
         if (ls->state == 1u) {
             ls->cur_z_q2 -= step_q2;
             if (ls->cur_z_q2 <= bot_q2) {
                 ls->cur_z_q2 = bot_q2;
-                if (lflags & 0x01u) {
+                if (ld.flags & 0x01u) {
                     ls->state = 4u; /* STAY_BOTTOM (e.g. E1M1 zig-zag stash ledge!) */
                 } else {
                     ls->state = 2u;
@@ -462,21 +509,24 @@ static void step_movers(uint8_t dt) {
             }
         }
         int8_t new_z = (int8_t)(ls->cur_z_q2 >> 2);
-        if (new_z != old_z && sec < UZ_SECTOR_COUNT) {
-            g_sec_floor[sec] = new_z;
-            patch_coproc_sector(sec);
+        if (new_z != old_z && ld.sector < g_map.sector_count) {
+            patch_sector_z(ld.sector, 0u, new_z);
         }
     }
 }
 
 /* ==================== Combat, Weapons & Bots ==================== */
 static void spawn_bot(uint8_t idx) {
-    uint8_t sp = (uint8_t)((idx + 2u + (rng_next() & 3u)) % UZ_DM_START_COUNT);
-    if (sp == 1u) sp = 2u; /* keep spawn 1 clear for player */
+    uint8_t nsp = g_map.dm_start_count ? g_map.dm_start_count : 1u;
+    uint8_t sp = (uint8_t)((idx + 2u + (rng_next() & 3u)) % nsp);
+    if (nsp > 2u && sp == 1u) sp = 2u; /* keep spawn 1 clear for player */
+    UzDmStart dm;
+    spiram_read_block(SPIRAM_MAP_BASE + (uint32_t)g_map.off_dm_starts + (uint32_t)sp * sizeof(UzDmStart),
+                      (uint8_t *)&dm, sizeof(dm));
     BotState *b = &g_bots[idx];
-    b->x = (int16_t)pgm_read_word(&uz_dm_starts[sp].x);
-    b->y = (int16_t)pgm_read_word(&uz_dm_starts[sp].y);
-    b->yaw = (uint16_t)pgm_read_byte(&uz_dm_starts[sp].angle8) << 8;
+    b->x = dm.x;
+    b->y = dm.y;
+    b->yaw = (uint16_t)dm.angle8 << 8;
     b->z = sec_floor_world(point_in_sector(b->x, b->y));
     b->health = 100u;
     b->fire_t = 0;
@@ -652,37 +702,36 @@ static void step_particles(uint8_t dt) {
 static uint16_t raycast_wall_hit(int16_t px, int16_t py, int16_t dx, int16_t dy,
                                  uint16_t max_d, int16_t *out_x, int16_t *out_y) {
     uint16_t best_d = max_d;
-    for (uint16_t i = 0; i < UZ_COL_EDGE_COUNT; i++) {
-        uint8_t d = pgm_read_byte(&uz_col_edges[i].door);
-        if (d != 0xFFu && door_is_passable(d)) continue;
-        uint16_t v0 = pgm_read_word(&uz_col_edges[i].v0);
-        uint16_t v1 = pgm_read_word(&uz_col_edges[i].v1);
-        int16_t x0 = (int16_t)pgm_read_word(&uz_verts[v0].x);
-        int16_t y0 = (int16_t)pgm_read_word(&uz_verts[v0].y);
-        int16_t x1 = (int16_t)pgm_read_word(&uz_verts[v1].x);
-        int16_t y1 = (int16_t)pgm_read_word(&uz_verts[v1].y);
+    uint32_t base = SPIRAM_MAP_BASE + (uint32_t)g_map.off_col_edges;
+    for (uint16_t i = 0; i < g_map.col_edge_count; i += 32u) {
+        uint8_t cnt = (uint8_t)((g_map.col_edge_count - i > 32u) ? 32u : (g_map.col_edge_count - i));
+        spiram_read_block(base + (uint32_t)i * sizeof(UzColEdge9),
+                          g_shared_scratch, (uint16_t)cnt * sizeof(UzColEdge9));
+        const UzColEdge9 *ce = (const UzColEdge9 *)g_shared_scratch;
+        for (uint8_t k = 0; k < cnt; k++) {
+            if (ce[k].door != 0xFFu && door_is_passable(ce[k].door)) continue;
+            int32_t sx = (int32_t)ce[k].x1 - ce[k].x0;
+            int32_t sy = (int32_t)ce[k].y1 - ce[k].y0;
+            int32_t den = (int32_t)dx * sy - (int32_t)dy * sx;
+            if (den == 0) continue;
+            int32_t rx = (int32_t)ce[k].x0 - px;
+            int32_t ry = (int32_t)ce[k].y0 - py;
+            int32_t t_num = rx * sy - ry * sx;
+            int32_t u_num = rx * dy - ry * dx;
+            if (den < 0) { den = -den; t_num = -t_num; u_num = -u_num; }
+            if (u_num < 0 || u_num > den || t_num <= 0) continue;
 
-        int32_t sx = (int32_t)x1 - x0;
-        int32_t sy = (int32_t)y1 - y0;
-        int32_t den = (int32_t)dx * sy - (int32_t)dy * sx;
-        if (den == 0) continue;
-        int32_t rx = (int32_t)x0 - px;
-        int32_t ry = (int32_t)y0 - py;
-        int32_t t_num = rx * sy - ry * sx;
-        int32_t u_num = rx * dy - ry * dx;
-        if (den < 0) { den = -den; t_num = -t_num; u_num = -u_num; }
-        if (u_num < 0 || u_num > den || t_num <= 0) continue;
-
-        uint32_t t_w;
-        if (den >= 256L) {
-            t_w = (uint32_t)t_num / (uint32_t)(den >> 8);
-        } else if (t_num < 8000000L) {
-            t_w = ((uint32_t)t_num << 8) / (uint32_t)den;
-        } else {
-            t_w = ((uint32_t)t_num / (uint32_t)den) << 8;
-        }
-        if (t_w >= 4u && t_w < best_d) {
-            best_d = (uint16_t)t_w;
+            uint32_t t_w;
+            if (den >= 256L) {
+                t_w = (uint32_t)t_num / (uint32_t)(den >> 8);
+            } else if (t_num < 8000000L) {
+                t_w = ((uint32_t)t_num << 8) / (uint32_t)den;
+            } else {
+                t_w = ((uint32_t)t_num / (uint32_t)den) << 8;
+            }
+            if (t_w >= 4u && t_w < best_d) {
+                best_d = (uint16_t)t_w;
+            }
         }
     }
     if (best_d < max_d) {
@@ -943,137 +992,153 @@ static void step_bots(uint8_t dt) {
 }
 
 static void step_pickups(uint8_t dt) {
+    static uint8_t cd_acc = 0u;
+    cd_acc += dt;
+    uint8_t cd_dec = (uint8_t)(cd_acc >> 3);
+    cd_acc &= 7u;
+
     int16_t px = (int16_t)(g_pl.x_q4 >> 4);
     int16_t py = (int16_t)(g_pl.y_q4 >> 4);
-    for (uint8_t i = 0; i < UZ_PICKUP_COUNT; i++) {
-        if (g_pickup_cd[i] > 0u) {
-            g_pickup_cd[i] = (g_pickup_cd[i] > dt) ? (uint16_t)(g_pickup_cd[i] - dt) : 0u;
-            continue;
-        }
-        int16_t ix = (int16_t)pgm_read_word(&uz_pickups[i].x);
-        int16_t iy = (int16_t)pgm_read_word(&uz_pickups[i].y);
-        if (dist_approx((int16_t)(px - ix), (int16_t)(py - iy)) > 18u) continue;
+    uint32_t base = SPIRAM_MAP_BASE + (uint32_t)g_map.off_pickups;
+    for (uint8_t i = 0; i < g_map.pickup_count; i += 32u) {
+        uint8_t rem = (uint8_t)(g_map.pickup_count - i);
+        uint8_t cnt = (rem > 32u) ? 32u : rem;
+        spiram_read_block(base + (uint32_t)i * sizeof(UzPickupDef),
+                          g_shared_scratch, (uint16_t)cnt * sizeof(UzPickupDef));
+        const UzPickupDef *pk = (const UzPickupDef *)g_shared_scratch;
+        for (uint8_t k = 0; k < cnt; k++) {
+            uint8_t idx = (uint8_t)(i + k);
+            if (g_pickup_cd[idx] > 0u) {
+                g_pickup_cd[idx] = (g_pickup_cd[idx] > cd_dec) ? (uint8_t)(g_pickup_cd[idx] - cd_dec) : 0u;
+                continue;
+            }
+            if (dist_approx((int16_t)(px - pk[k].x), (int16_t)(py - pk[k].y)) > 18u) continue;
 
-        uint8_t kind = pgm_read_byte(&uz_pickups[i].kind);
-        uint8_t took = 0u;
-        switch (kind) {
-            case 0u: /* Shotgun / SSG */
-                g_pl.weapon_mask |= (1u << 1);
-                g_pl.weapon = 1u;
-                g_pl.ammo[1] = (uint16_t)(g_pl.ammo[1] + 12u);
-                set_toast_P(PSTR("GOT THE SHOTGUN!"));
-                took = 1u;
-                break;
-            case 1u: /* Rocket Launcher */
-                g_pl.weapon_mask |= (1u << 3);
-                g_pl.weapon = 3u;
-                g_pl.ammo[2] = (uint16_t)(g_pl.ammo[2] + 5u);
-                set_toast_P(PSTR("GOT ROCKET LAUNCHER!"));
-                took = 1u;
-                break;
-            case 2u: /* Plasma Rifle */
-                g_pl.weapon_mask |= (1u << 4);
-                g_pl.weapon = 4u;
-                g_pl.ammo[3] = (uint16_t)(g_pl.ammo[3] + 40u);
-                set_toast_P(PSTR("GOT PLASMA RIFLE!"));
-                took = 1u;
-                break;
-            case 3u: /* Chaingun */
-                g_pl.weapon_mask |= (1u << 2);
-                g_pl.weapon = 2u;
-                g_pl.ammo[0] = (uint16_t)(g_pl.ammo[0] + 30u);
-                set_toast_P(PSTR("GOT THE CHAINGUN!"));
-                took = 1u;
-                break;
-            case 4u: case 5u: /* Shells */
-                g_pl.ammo[1] = (uint16_t)(g_pl.ammo[1] + ((kind == 5u) ? 20u : 4u));
-                set_toast_P(PSTR("PICKED UP SHELLS"));
-                took = 1u;
-                break;
-            case 6u: case 7u: /* Rockets */
-                g_pl.ammo[2] = (uint16_t)(g_pl.ammo[2] + ((kind == 7u) ? 5u : 1u));
-                set_toast_P(PSTR("PICKED UP ROCKETS"));
-                took = 1u;
-                break;
-            case 8u: case 9u: /* Cells */
-                g_pl.ammo[3] = (uint16_t)(g_pl.ammo[3] + ((kind == 9u) ? 40u : 20u));
-                set_toast_P(PSTR("PICKED UP CELLS"));
-                took = 1u;
-                break;
-            case 10u: case 11u: /* Bullets */
-                g_pl.ammo[0] = (uint16_t)(g_pl.ammo[0] + ((kind == 11u) ? 50u : 10u));
-                set_toast_P(PSTR("PICKED UP BULLETS"));
-                took = 1u;
-                break;
-            case 12u: case 13u: /* Stimpack / Medkit */
-                if (g_pl.health < 100u) {
-                    uint16_t nh = g_pl.health + ((kind == 13u) ? 25u : 10u);
-                    g_pl.health = (nh > 100u) ? 100u : (uint8_t)nh;
-                    set_toast_P((kind == 13u) ? PSTR("PICKED UP MEDKIT") : PSTR("PICKED UP STIMPACK"));
-                    took = 1u;
-                }
-                break;
-            case 14u: case 15u: /* Green / Blue Armor */
-                if (g_pl.armor < 100u) {
-                    g_pl.armor = (kind == 15u) ? 200u : 100u;
-                    set_toast_P(PSTR("PICKED UP ARMOR!"));
-                    took = 1u;
-                }
-                break;
-            default:
-                break;
-        }
-        if (took) {
-            g_pickup_cd[i] = 900u;
-            g_pl.pickup_t = 12u;
-            g_bar_dirty = 1;
-            doom_audio_trigger(SFX_PICKUP);
+            uint8_t kind = pk[k].kind;
+            uint8_t took = 0u;
+            switch (kind) {
+                case 0u:
+                    g_pl.weapon_mask |= (1u << 1); g_pl.weapon = 1u;
+                    g_pl.ammo[1] = (uint16_t)(g_pl.ammo[1] + 12u);
+                    set_toast_P(PSTR("GOT THE SHOTGUN!")); took = 1u; break;
+                case 1u:
+                    g_pl.weapon_mask |= (1u << 3); g_pl.weapon = 3u;
+                    g_pl.ammo[2] = (uint16_t)(g_pl.ammo[2] + 5u);
+                    set_toast_P(PSTR("GOT ROCKET LAUNCHER!")); took = 1u; break;
+                case 2u:
+                    g_pl.weapon_mask |= (1u << 4); g_pl.weapon = 4u;
+                    g_pl.ammo[3] = (uint16_t)(g_pl.ammo[3] + 40u);
+                    set_toast_P(PSTR("GOT PLASMA RIFLE!")); took = 1u; break;
+                case 3u:
+                    g_pl.weapon_mask |= (1u << 2); g_pl.weapon = 2u;
+                    g_pl.ammo[0] = (uint16_t)(g_pl.ammo[0] + 30u);
+                    set_toast_P(PSTR("GOT THE CHAINGUN!")); took = 1u; break;
+                case 4u: case 5u:
+                    g_pl.ammo[1] = (uint16_t)(g_pl.ammo[1] + ((kind == 5u) ? 20u : 4u));
+                    set_toast_P(PSTR("PICKED UP SHELLS")); took = 1u; break;
+                case 6u: case 7u:
+                    g_pl.ammo[2] = (uint16_t)(g_pl.ammo[2] + ((kind == 7u) ? 5u : 1u));
+                    set_toast_P(PSTR("PICKED UP ROCKETS")); took = 1u; break;
+                case 8u: case 9u:
+                    g_pl.ammo[3] = (uint16_t)(g_pl.ammo[3] + ((kind == 9u) ? 40u : 20u));
+                    set_toast_P(PSTR("PICKED UP CELLS")); took = 1u; break;
+                case 10u: case 11u:
+                    g_pl.ammo[0] = (uint16_t)(g_pl.ammo[0] + ((kind == 11u) ? 50u : 10u));
+                    set_toast_P(PSTR("PICKED UP BULLETS")); took = 1u; break;
+                case 12u: case 13u:
+                    if (g_pl.health < 100u) {
+                        uint16_t nh = g_pl.health + ((kind == 13u) ? 25u : 10u);
+                        g_pl.health = (nh > 100u) ? 100u : (uint8_t)nh;
+                        set_toast_P((kind == 13u) ? PSTR("PICKED UP MEDKIT") : PSTR("PICKED UP STIMPACK"));
+                        took = 1u;
+                    }
+                    break;
+                case 14u: case 15u:
+                    if (g_pl.armor < 100u) {
+                        g_pl.armor = (kind == 15u) ? 200u : 100u;
+                        set_toast_P(PSTR("PICKED UP ARMOR!")); took = 1u;
+                    }
+                    break;
+                default: break;
+            }
+            if (took) {
+                g_pickup_cd[idx] = 112u; /* ~15s respawn */
+                g_pl.pickup_t = 12u;
+                g_bar_dirty = 1;
+                doom_audio_trigger(SFX_PICKUP);
+            }
         }
     }
 }
 
 /* ==================== Public Lifecycle ==================== */
 uint8_t doom_game_upload_scene(void) {
-    if (!coproc_link_reset_and_fb(VIEW_W, VIEW_H, 0x00u)) return 0;
+    if (g_map.vert_count == 0u || g_map.sector_count == 0u) return 0u;
+    if (!coproc_link_reset_and_fb(VIEW_W, VIEW_H, 0x00u)) return 0u;
 
-    if (!coproc_link_upload_pgm(UCP_SLOT_VERTS,   COPROC_BUF_PORTAL_SCENE, uz_verts,      sizeof(uz_verts))) return 0;
-    if (!coproc_link_upload_pgm(UCP_SLOT_NODES,   COPROC_BUF_PORTAL_SCENE, uz_nodes,      sizeof(uz_nodes))) return 0;
-    if (!coproc_link_upload_pgm(UCP_SLOT_LEAVES,  COPROC_BUF_PORTAL_SCENE, uz_leaf_ofs,   sizeof(uz_leaf_ofs))) return 0;
-    if (!coproc_link_upload_pgm(UCP_SLOT_SEGS,    COPROC_BUF_PORTAL_SCENE, uz_segs,       sizeof(uz_segs))) return 0;
-    if (!coproc_link_upload_pgm(UCP_SLOT_SECTORS, COPROC_BUF_PORTAL_SCENE, uz_sectors,    sizeof(uz_sectors))) return 0;
-    if (!coproc_link_upload_pgm(UCP_SLOT_TEX,     COPROC_BUF_RAW,          uz_tex_atlas,  sizeof(uz_tex_atlas))) return 0;
-    if (!coproc_link_upload_pgm(UCP_SLOT_FLATS,   COPROC_BUF_RAW,          uz_flat_atlas, sizeof(uz_flat_atlas))) return 0;
-    if (!coproc_link_upload_pgm(UCP_SLOT_SKY,     COPROC_BUF_RAW,          uz_sky_phobos, sizeof(uz_sky_phobos))) return 0;
-    if (!coproc_link_upload_pgm(UCP_SLOT_PAL,     COPROC_BUF_RAW,          uz_pal_lut,    sizeof(uz_pal_lut))) return 0;
-    if (!coproc_link_upload_weapon_4bpp(UCP_SLOT_WEAPON, uz_weapons[1], uz_weapon_pal, UZ_WEAPON_BYTES)) return 0;
+    if (!coproc_link_upload_spiram(UCP_SLOT_VERTS,   COPROC_BUF_PORTAL_SCENE,
+                                   SPIRAM_MAP_BASE + g_map.off_verts,
+                                   (uint16_t)(g_map.vert_count * sizeof(UzVert)))) return 0u;
+    if (!coproc_link_upload_spiram(UCP_SLOT_NODES,   COPROC_BUF_PORTAL_SCENE,
+                                   SPIRAM_MAP_BASE + g_map.off_nodes,
+                                   (uint16_t)(g_map.node_count * sizeof(UzNode9)))) return 0u;
+    if (!coproc_link_upload_spiram(UCP_SLOT_LEAVES,  COPROC_BUF_PORTAL_SCENE,
+                                   SPIRAM_MAP_BASE + g_map.off_leaf_ofs,
+                                   (uint16_t)((g_map.leaf_count + 1u) * 2u))) return 0u;
+    if (!coproc_link_upload_spiram(UCP_SLOT_SEGS,    COPROC_BUF_PORTAL_SCENE,
+                                   SPIRAM_MAP_BASE + g_map.off_segs,
+                                   (uint16_t)(g_map.seg_count * sizeof(UzSeg6)))) return 0u;
+    if (!coproc_link_upload_spiram(UCP_SLOT_SECTORS, COPROC_BUF_PORTAL_SCENE,
+                                   SPIRAM_MAP_BASE + g_map.off_sectors,
+                                   (uint16_t)((uint16_t)g_map.sector_count * sizeof(UzSec4)))) return 0u;
+
+    if (!coproc_link_upload_pgm(UCP_SLOT_TEX,     COPROC_BUF_RAW, uz_tex_atlas,  sizeof(uz_tex_atlas))) return 0u;
+    if (!coproc_link_upload_pgm(UCP_SLOT_FLATS,   COPROC_BUF_RAW, uz_flat_atlas, sizeof(uz_flat_atlas))) return 0u;
+    if (!coproc_link_upload_pgm(UCP_SLOT_SKY,     COPROC_BUF_RAW, uz_sky_phobos, sizeof(uz_sky_phobos))) return 0u;
+    if (!coproc_link_upload_pgm(UCP_SLOT_PAL,     COPROC_BUF_RAW, uz_pal_lut,    sizeof(uz_pal_lut))) return 0u;
+    if (!coproc_link_upload_weapon_4bpp(UCP_SLOT_WEAPON, uz_weapons[1], uz_weapon_pal, UZ_WEAPON_BYTES)) return 0u;
     g_uploaded_weapon = 1u;
-    return 1;
+    return 1u;
+}
+
+uint8_t doom_game_load_map(uint8_t map_idx) {
+    if (!sd_pack_load_map(map_idx, &g_map)) return 0u;
+    if (g_map.door_count > UZ_MAX_DOORS) g_map.door_count = UZ_MAX_DOORS;
+    if (g_map.lift_count > UZ_MAX_LIFTS) g_map.lift_count = UZ_MAX_LIFTS;
+    if (g_map.pickup_count > UZ_MAX_PICKUPS) g_map.pickup_count = UZ_MAX_PICKUPS;
+    sec_cache_invalidate();
+    if (!doom_game_upload_scene()) return 0u;
+    doom_game_init();
+    return 1u;
 }
 
 void doom_game_init(void) {
-    for (uint8_t s = 0; s < UZ_SECTOR_COUNT; s++) {
-        g_sec_floor[s] = (int8_t)pgm_read_byte(&uz_sectors[s].floor_z);
-        g_sec_ceil[s]  = (int8_t)pgm_read_byte(&uz_sectors[s].ceil_z);
-    }
-    for (uint8_t d = 0; d < UZ_DOOR_COUNT; d++) {
+    sec_cache_invalidate();
+    for (uint8_t d = 0; d < g_map.door_count; d++) {
+        UzDoorDef dd;
+        spiram_read_block(SPIRAM_MAP_BASE + (uint32_t)g_map.off_doors + (uint32_t)d * sizeof(UzDoorDef),
+                          (uint8_t *)&dd, sizeof(dd));
         g_doors[d].state = 0u;
-        g_doors[d].cur_z_q2 = (int16_t)pgm_read_byte(&uz_doors[d].closed_z) * 4;
+        g_doors[d].cur_z_q2 = (int16_t)dd.closed_z * 4;
         g_doors[d].wait_t = 0u;
     }
-    for (uint8_t l = 0; l < UZ_LIFT_COUNT; l++) {
+    for (uint8_t l = 0; l < g_map.lift_count; l++) {
+        UzLiftDef ld;
+        spiram_read_block(SPIRAM_MAP_BASE + (uint32_t)g_map.off_lifts + (uint32_t)l * sizeof(UzLiftDef),
+                          (uint8_t *)&ld, sizeof(ld));
         g_lifts[l].state = 0u;
-        g_lifts[l].cur_z_q2 = (int16_t)pgm_read_byte(&uz_lifts[l].top_z) * 4;
+        g_lifts[l].cur_z_q2 = (int16_t)ld.top_z * 4;
         g_lifts[l].wait_t = 0u;
     }
-    for (uint8_t i = 0; i < UZ_PICKUP_COUNT; i++) g_pickup_cd[i] = 0u;
+    for (uint8_t i = 0; i < UZ_MAX_PICKUPS; i++) g_pickup_cd[i] = 0u;
     for (uint8_t i = 0; i < MAX_PROJS; i++) g_projs[i].active = 0u;
     for (uint8_t i = 0; i < MAX_PARTICLES; i++) g_parts[i].ttl = 0u;
 
-    g_pl.x_q4        = (int32_t)UZ_SPAWN_X << 4;
-    g_pl.y_q4        = (int32_t)UZ_SPAWN_Y * 16;
-    g_pl.yaw         = UZ_SPAWN_YAW;
+    g_pl.x_q4        = (int32_t)g_map.spawn_x << 4;
+    g_pl.y_q4        = (int32_t)g_map.spawn_y * 16;
+    g_pl.yaw         = g_map.spawn_yaw;
     g_pl.pitch_px    = 0;
-    g_pl.z           = sec_floor_world(point_in_sector(UZ_SPAWN_X, UZ_SPAWN_Y));
+    g_pl.z           = sec_floor_world(point_in_sector(g_map.spawn_x, g_map.spawn_y));
     g_pl.health      = 100u;
     g_pl.armor       = 50u;
     g_pl.weapon      = 1u;          /* Start holding Shotgun, all 6 weapons unlocked for testing! */
@@ -1093,7 +1158,8 @@ void doom_game_init(void) {
     g_pl.respawn_t   = 0u;
 
     for (uint8_t i = 0; i < MAX_BOTS; i++) spawn_bot(i);
-    set_toast_P(PSTR("E1M1 HANGAR - FIGHT!"));
+    g_toast[0] = '\0';
+    g_toast_t = 0u;
     g_top_dirty = 1u;
     g_bar_dirty = 1u;
 }
@@ -1126,10 +1192,10 @@ void doom_game_tick(const SnesPadState *pad, uint8_t dt) {
     if (g_pl.health == 0u) {
         if (g_pl.respawn_t > dt) g_pl.respawn_t -= dt;
         else {
-            g_pl.x_q4 = (int32_t)UZ_SPAWN_X << 4;
-            g_pl.y_q4 = (int32_t)UZ_SPAWN_Y * 16;
-            g_pl.yaw  = UZ_SPAWN_YAW;
-            g_pl.z    = sec_floor_world(point_in_sector(UZ_SPAWN_X, UZ_SPAWN_Y));
+            g_pl.x_q4 = (int32_t)g_map.spawn_x << 4;
+            g_pl.y_q4 = (int32_t)g_map.spawn_y * 16;
+            g_pl.yaw  = g_map.spawn_yaw;
+            g_pl.z    = sec_floor_world(point_in_sector(g_map.spawn_x, g_map.spawn_y));
             g_pl.health = 100u;
             g_pl.armor  = 50u;
             g_bar_dirty = 1u;
@@ -1200,7 +1266,9 @@ void doom_game_tick(const SnesPadState *pad, uint8_t dt) {
 
     /* Smooth floor Z tracking + nukage damage */
     uint8_t sec = point_in_sector((int16_t)(g_pl.x_q4 >> 4), (int16_t)(g_pl.y_q4 >> 4));
-    int16_t target_z = sec_floor_world(sec);
+    int8_t fl = 0; uint8_t hurt_f = 0u;
+    map_read_sec(sec, &fl, 0, &hurt_f);
+    int16_t target_z = (int16_t)((int16_t)fl << g_map.z_shift);
     if (g_pl.z < target_z) {
         g_pl.z += (int16_t)(dt * 3);
         if (g_pl.z > target_z) g_pl.z = target_z;
@@ -1208,7 +1276,7 @@ void doom_game_tick(const SnesPadState *pad, uint8_t dt) {
         g_pl.z -= (int16_t)(dt * 4);
         if (g_pl.z < target_z) g_pl.z = target_z;
     }
-    if (pgm_read_byte(&uz_sec_hurt[sec])) {
+    if (hurt_f) {
         g_pl.hurt_floor_t += dt;
         if (g_pl.hurt_floor_t >= 45u) {
             g_pl.hurt_floor_t = 0u;
@@ -1329,22 +1397,28 @@ void doom_game_render_kick(uint8_t fps_now) {
         n_spr++;
     }
 
-    for (uint8_t i = 0; i < UZ_PICKUP_COUNT && n_spr < 24u; i++) {
-        if (g_pickup_cd[i] > 0u) continue;
-        int16_t ix = (int16_t)pgm_read_word(&uz_pickups[i].x);
-        int16_t iy = (int16_t)pgm_read_word(&uz_pickups[i].y);
-        if (dist_approx((int16_t)(ix - px), (int16_t)(iy - py)) > 260u) continue;
-        uint8_t sec  = pgm_read_byte(&uz_pickups[i].sector);
-        uint8_t kind = pgm_read_byte(&uz_pickups[i].kind);
-        u.sprs[n_spr].x        = ix;
-        u.sprs[n_spr].y        = iy;
-        u.sprs[n_spr].z        = sec_floor_world(sec);
-        u.sprs[n_spr].half_w   = 2u;
-        u.sprs[n_spr].height   = 3u;
-        u.sprs[n_spr].material = pickup_sprite_id(kind);
-        u.sprs[n_spr].flags    = COPROC_PSPR_TEXTURED | COPROC_PSPR_KEY_TRANS;
-        u.sprs[n_spr].tex_off  = 0u;
-        n_spr++;
+    {
+        uint32_t pbase = SPIRAM_MAP_BASE + (uint32_t)g_map.off_pickups;
+        for (uint8_t i = 0; i < g_map.pickup_count && n_spr < 24u; i += 32u) {
+            uint8_t rem = (uint8_t)(g_map.pickup_count - i);
+        uint8_t cnt = (rem > 32u) ? 32u : rem;
+            spiram_read_block(pbase + (uint32_t)i * sizeof(UzPickupDef),
+                              g_shared_scratch, (uint16_t)cnt * sizeof(UzPickupDef));
+            const UzPickupDef *pk = (const UzPickupDef *)g_shared_scratch;
+            for (uint8_t k = 0; k < cnt && n_spr < 24u; k++) {
+                if (g_pickup_cd[i + k] > 0u) continue;
+                if (dist_approx((int16_t)(pk[k].x - px), (int16_t)(pk[k].y - py)) > 260u) continue;
+                u.sprs[n_spr].x        = pk[k].x;
+                u.sprs[n_spr].y        = pk[k].y;
+                u.sprs[n_spr].z        = sec_floor_world(pk[k].sector);
+                u.sprs[n_spr].half_w   = 2u;
+                u.sprs[n_spr].height   = 3u;
+                u.sprs[n_spr].material = pickup_sprite_id(pk[k].kind);
+                u.sprs[n_spr].flags    = COPROC_PSPR_TEXTURED | COPROC_PSPR_KEY_TRANS;
+                u.sprs[n_spr].tex_off  = 0u;
+                n_spr++;
+            }
+        }
     }
 
     /* 2. Build COPROC_CMD_PORTAL_RENDER packet */
@@ -1368,8 +1442,8 @@ void doom_game_render_kick(uint8_t fps_now) {
     cmd.flat_wh_fmt = COPROC_PTEX_FMT(1u, 1u, 2u, 1u, 0u);
     /* 64x32 4bpp cylindrical Phobos skybox, tile_2x=1 */
     cmd.sky_wh_fmt  = COPROC_PTEX_FMT(2u, 1u, 2u, 1u, 0u);
-    cmd.z_shift     = UZ_Z_SHIFT;
-    cmd.root_node   = UZ_BSP_ROOT;
+    cmd.z_shift     = g_map.z_shift;
+    cmd.root_node   = g_map.bsp_root;
 
     int8_t bob_z = (int8_t)((sin_q8((uint16_t)g_pl.bob_phase << 8) * (int16_t)g_pl.bob_amp) >> 11);
     cmd.cam_x       = px;
@@ -1512,6 +1586,8 @@ uint8_t doom_game_poll_hud(DoomHudState *out, uint8_t *out_top_dirty, uint8_t *o
     out->fps         = g_last_fps;
     out->render_mode = g_render_mode;
     out->face_state  = face;
-    for (uint8_t i = 0; i < sizeof(out->toast); i++) out->toast[i] = g_toast[i];
+    for (uint8_t i = 0; i < sizeof(out->map_code); i++)  out->map_code[i]  = g_map.code[i];
+    for (uint8_t i = 0; i < sizeof(out->map_title); i++) out->map_title[i] = g_map.title[i];
+    for (uint8_t i = 0; i < sizeof(out->toast); i++)     out->toast[i]     = g_toast[i];
     return 1u;
 }

@@ -18,12 +18,16 @@ typedef struct {
     uint8_t  fps;
     uint8_t  render_mode;  /* 0=TEX, 1=TEX+OUT, 2=SOLID */
     uint8_t  face_state;   /* 0=center, 1=left, 2=right, 3=grin, 4=hurt, 5=dead */
+    char     map_code[8];
+    char     map_title[16];
     char     toast[24];
 } DoomHudState;
 
-/* Draw boot/title screen into both SPI RAM buffers */
+/* Draw boot/title + interactive SD map selector screen into both SPI RAM buffers */
 void doom_hud_draw_title(uint8_t coproc_ok, uint8_t turbo, uint8_t has_portal,
-                         uint32_t arena_cap, const char *status_line);
+                         uint32_t arena_cap, uint8_t map_count, uint8_t sel_idx,
+                         const char *map_code, const char *map_title,
+                         const char *status_line);
 
 /* Draw compact 2-row top status/toast bar (rows 0..1) */
 void doom_hud_draw_top_bar(const DoomHudState *hud);

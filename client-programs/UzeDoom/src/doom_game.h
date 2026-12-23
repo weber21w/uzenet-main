@@ -8,7 +8,10 @@
 #include "snes_pad.h"
 #include "doom_hud.h"
 
-/* Upload E1M1 scene + 256-color textures, flats, Phobos skybox, light LUT & weapon to ESP8266. */
+/* Load map `map_idx` from SD (UZEDOOM.DAT) into SPI RAM, upload to ESP8266, and init match. */
+uint8_t doom_game_load_map(uint8_t map_idx);
+
+/* Upload active SPI RAM map + 256-color Freedoom assets to ESP8266. */
 uint8_t doom_game_upload_scene(void);
 
 /* Reset player, bots, doors, lifts, pickups, and weapons for a new match. */

@@ -36,6 +36,10 @@ uint8_t coproc_link_reset_and_fb(uint16_t w, uint16_t h, uint8_t clear_col);
 uint8_t coproc_link_upload_pgm(uint8_t slot_id, uint8_t buf_type,
                                const void *pgm_src, uint16_t total_bytes);
 
+/* Upload a SPI RAM buffer (e.g., SD-loaded map geometry) into an arena slot in safe chunks. */
+uint8_t coproc_link_upload_spiram(uint8_t slot_id, uint8_t buf_type,
+                                  uint32_t spiram_addr, uint16_t total_bytes);
+
 /* Expand a 4bpp nibble-packed PROGMEM weapon sprite into 8bpp RGB332 on the fly. */
 uint8_t coproc_link_upload_weapon_4bpp(uint8_t slot_id, const uint8_t *pgm_4bpp,
                                        const uint8_t *pgm_pal16, uint16_t out_bytes);

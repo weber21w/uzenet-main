@@ -25,7 +25,8 @@ extern volatile uint16_t g_scanline;
 extern volatile uint8_t  g_video_spi_enable;
 
 static uint8_t g_seq = 1;
-static uint8_t g_ccc_row_tmp[3u * ROW_BYTES + 16u]; /* 592 B: fallback 3-row buf / deferred sparse patches */
+uint8_t g_shared_scratch[3u * ROW_BYTES + 16u]; /* 592 B: shared CCC/HUD/SD/map staging! */
+#define g_ccc_row_tmp g_shared_scratch
 static uint8_t g_ccc_rmw[ROW_BYTES];
 
 void coproc_link_uart_pump(void) {
@@ -399,6 +400,44 @@ uint8_t coproc_link_upload_weapon_4bpp(uint8_t slot_id, const uint8_t *pgm_4bpp,
     return upload_slot_pgm(slot_id, COPROC_BUF_SPRITE_SHEET, pgm_4bpp, pgm_pal16, out_bytes);
 }
 
+uint8_t coproc_link_upload_spiram(uint8_t slot_id, uint8_t buf_type,
+                                  uint32_t spiram_addr, uint16_t total_bytes) {
+    if (!g_coproc_info.ready) return 0;
+    uint16_t off = 0;
+    while (off < total_bytes) {
+        uint16_t chunk = total_bytes - off;
+        if (chunk > 256u) chunk = 256u;
+
+        spiram_read_block(spiram_addr + off, g_shared_scratch, chunk);
+
+        coproc_cmd_arena_load_t hdr;
+        hdr.slot_id = slot_id;
+        hdr.buf_type = buf_type;
+        hdr.byte_offset = off;
+        hdr.total_bytes = total_bytes;
+
+        uint8_t is_last = (off + chunk >= total_bytes) ? 1u : 0u;
+        uint8_t fl = is_last ? 0u : COPROC_FLAG_NO_ACK;
+        if (is_last) wait_blank_window(12u);
+
+        tx_frame_hdr(COPROC_CMD_ARENA_LOAD, fl, (uint16_t)(sizeof(hdr) + chunk));
+        const uint8_t *hp = (const uint8_t *)&hdr;
+        for (uint8_t i = 0; i < sizeof(hdr); i++) tx_u8(hp[i]);
+        for (uint16_t i = 0; i < chunk; i++) tx_u8(g_shared_scratch[i]);
+
+        if (is_last) {
+            uint8_t op = 0;
+            uint16_t plen = 0;
+            if (!rx_frame(&op, 0, 0, &plen, 120u) || op != COPROC_RSP_ACK) {
+                g_coproc_info.err_count++;
+                return 0;
+            }
+        }
+        off += chunk;
+    }
+    return 1;
+}
+
 uint8_t coproc_link_patch_ram(uint8_t slot_id, uint8_t buf_type,
                               uint16_t byte_offset, uint16_t total_bytes,
                               const void *ram_src, uint16_t patch_len) {
@@ -754,10 +793,12 @@ uint8_t coproc_link_stream_ccc_delta(uint32_t dst_fb_base, uint8_t dst_row0,
     return (ok_rows == row_count) ? 1u : 0u;
 }
 #else
+uint8_t g_shared_scratch[592];
 uint8_t coproc_link_init(void) { return 0; }
 void coproc_link_uart_pump(void) { }
 uint8_t coproc_link_reset_and_fb(uint16_t w, uint16_t h, uint8_t clear_col) { (void)w; (void)h; (void)clear_col; return 0; }
 uint8_t coproc_link_upload_pgm(uint8_t s, uint8_t t, const void *p, uint16_t n) { (void)s; (void)t; (void)p; (void)n; return 0; }
+uint8_t coproc_link_upload_spiram(uint8_t s, uint8_t t, uint32_t a, uint16_t n) { (void)s; (void)t; (void)a; (void)n; return 0; }
 uint8_t coproc_link_upload_weapon_4bpp(uint8_t s, const uint8_t *p, const uint8_t *pal, uint16_t n) { (void)s; (void)p; (void)pal; (void)n; return 0; }
 uint8_t coproc_link_patch_ram(uint8_t s, uint8_t t, uint16_t o, uint16_t tot, const void *p, uint16_t n) { (void)s; (void)t; (void)o; (void)tot; (void)p; (void)n; return 0; }
 void coproc_link_portal_render(const coproc_cmd_portal_render_t *c, const coproc_portal_sprite_t *sp, uint8_t sc) { (void)c; (void)sp; (void)sc; }

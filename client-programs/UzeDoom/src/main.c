@@ -20,6 +20,7 @@
 #include <avr/pgmspace.h>
 #include "uzedoom_config.h"
 #include "spiram.h"
+#include "sd_pack.h"
 #include "snes_pad.h"
 #include "coproc_link.h"
 #include "doom_audio.h"
@@ -185,167 +186,206 @@ static void hardware_init(void) {
 int main(void) {
     hardware_init();
 
-    /* Boot splash while probing ESP8266 coprocessor */
-    doom_hud_draw_title(0u, 0u, 0u, 0u, "PROBING ESP8266 COPROC...");
+    /* Boot splash while probing ESP8266 coprocessor & SD card map pack */
+    doom_hud_draw_title(0u, 0u, 0u, 0u, 0u, 0u, 0, 0, "PROBING ESP8266 COPROC...");
     uint8_t coproc_ok = coproc_link_init();
 
     doom_hud_draw_title(coproc_ok, g_coproc_info.turbo_358,
                         g_coproc_info.has_portal_3d, g_coproc_info.arena_cap,
+                        0u, 0u, 0, 0,
                         (coproc_ok && g_coproc_info.has_portal_3d)
-                            ? "UPLOADING E1M1 256C ASSETS..."
+                            ? "SCANNING SD UZEDOOM.DAT..."
                             : "NEED COPROC PORTAL_3D FW");
 
-    /* Upload E1M1 scene + 256-color textures/flats/skybox/weapons to ESP8266 arena */
-    uint8_t scene_ok = 0u;
+    uint8_t map_count = 0u;
     if (coproc_ok && g_coproc_info.has_portal_3d) {
-        scene_ok = doom_game_upload_scene();
+        map_count = sd_pack_init();
     }
 
-    if (!scene_ok) {
+    if (!coproc_ok || !g_coproc_info.has_portal_3d || map_count == 0u) {
         doom_hud_draw_title(coproc_ok, g_coproc_info.turbo_358,
                             g_coproc_info.has_portal_3d, g_coproc_info.arena_cap,
-                            coproc_ok ? "ARENA UPLOAD FAILED!" : "ESP8266 NOT FOUND!");
+                            0u, 0u, 0, 0,
+                            !coproc_ok ? "ESP8266 NOT FOUND!"
+                                       : !g_coproc_info.has_portal_3d ? "UPDATE COPROC FIRMWARE!"
+                                       : "NO SD / UZEDOOM.DAT FOUND!");
         for (;;) {
             wait_vblank();
             doom_audio_pump();
         }
     }
 
-    /* Brief title screen: press START / A / B / ENTER, or auto-launch after ~1.5s if idle */
-    doom_hud_draw_title(coproc_ok, g_coproc_info.turbo_358,
-                        g_coproc_info.has_portal_3d, g_coproc_info.arena_cap,
-                        "READY! PRESS START / ENTER");
-    snes_pad_poll(&g_pad);
-    g_pad.pressed = 0u;
-    for (uint8_t wait_f = 0u; wait_f < 90u; wait_f++) {
-        wait_vblank();
-        doom_audio_pump();
-        snes_pad_poll(&g_pad);
-        if ((g_pad.pressed & (BTN_START | BTN_A | BTN_B)) ||
-            g_pad.key == KEY_ENTER || g_pad.key == ' ' ||
-            (g_pad.mouse_btn_pressed & MOUSE_BTN_LEFT)) {
-            break;
-        }
-    }
+    uint8_t sel_map = 0u;
+    UzPackEntry ent;
 
-    /* Enter E1M1 Hangar! Clear viewport band on both buffers before drawing HUD */
-    spiram_fill_ccc_color(SPIRAM_FB0_BASE, VIEW_ROW_START, VIEW_ROW_COUNT, 0x00u);
-    spiram_fill_ccc_color(SPIRAM_FB1_BASE, VIEW_ROW_START, VIEW_ROW_COUNT, 0x00u);
-    doom_game_init();
-    uint8_t td = 1u, bd = 1u;
-    if (doom_game_poll_hud(&g_hud, &td, &bd)) {
-        doom_hud_draw_top_bar(&g_hud);
-        doom_hud_draw_status_bar(&g_hud);
-    }
-
-    uint8_t  back_idx    = 1u;
-    uint16_t last_vb     = read_vblank_counter();
-    uint16_t fps_vb0     = last_vb;
-    uint8_t  fps_frames  = 0u;
-    uint8_t  fps_display = 0u;
-
-    if (g_coproc_info.has_ccc_delta) {
-        /* Tight VBLANK-pipelined CCC delta loop (single FB0, zero stale blocks):
-         * ESP8266 renders frame N+1 in parallel during active NTSC scanlines 62..173
-         * while ATmega644 scans out frame N; at VBLANK line 174 ACK is already ready
-         * so CCC delta patches stream immediately across the 88-line bottom VBLANK! */
-        doom_hud_set_single_fb(1u);
+    for (;;) {
+        /* ==================== Title & Interactive SD Map Selector ==================== */
+        doom_hud_set_single_fb(0u);
         set_display_base_atomic(SPIRAM_FB0_BASE);
-        snes_pad_poll(&g_pad);
-        doom_game_render_kick(0u);
-        uint16_t stream_vb = read_vblank_counter();
+        sd_pack_get_entry(sel_map, &ent);
+        doom_hud_draw_title(coproc_ok, g_coproc_info.turbo_358,
+                            g_coproc_info.has_portal_3d, g_coproc_info.arena_cap,
+                            map_count, sel_map, ent.code, ent.title,
+                            "PRESS START / A / ENTER TO PLAY");
+
+        /* Debounce any held buttons before listening for map picker input */
+        for (uint8_t d = 0; d < 10u; d++) {
+            wait_vblank();
+            doom_audio_pump();
+            snes_pad_poll(&g_pad);
+        }
 
         for (;;) {
-            /* 1. Wait for a fresh VBLANK only if we are still in the same frame;
-             *    never discard a fresh VBLANK that just started! */
-            while (read_vblank_counter() == stream_vb) {
-                coproc_link_uart_pump();
-            }
-            stream_vb = read_vblank_counter();
+            wait_vblank();
             doom_audio_pump();
+            snes_pad_poll(&g_pad);
+            uint16_t p = g_pad.pressed;
+            uint8_t  k = g_pad.key;
+            uint8_t changed = 0u;
 
-            /* 2. Collect tiny 6-byte FB_DRAW ACK and stream changed CCC blocks
-             *    straight into FB0 inside blanking (0xFF rows overlapped UART->SPI!). */
-            if (coproc_link_fb_draw_wait()) {
-                if (coproc_link_stream_ccc_delta(SPIRAM_FB0_BASE, VIEW_ROW_START, 0u, VIEW_ROW_COUNT)) {
-                    fps_frames++;
+            if ((p & (BTN_RIGHT | BTN_DOWN)) || k == KEY_RIGHT || k == KEY_DOWN || k == 'D') {
+                sel_map = (uint8_t)((sel_map + 1u) % map_count);
+                changed = 1u;
+            } else if ((p & (BTN_LEFT | BTN_UP)) || k == KEY_LEFT || k == KEY_UP || k == 'A') {
+                sel_map = (sel_map == 0u) ? (uint8_t)(map_count - 1u) : (uint8_t)(sel_map - 1u);
+                changed = 1u;
+            }
+            if (changed) {
+                doom_audio_trigger(SFX_PICKUP);
+                sd_pack_get_entry(sel_map, &ent);
+                doom_hud_draw_title(coproc_ok, g_coproc_info.turbo_358,
+                                    g_coproc_info.has_portal_3d, g_coproc_info.arena_cap,
+                                    map_count, sel_map, ent.code, ent.title,
+                                    "PRESS START / A / ENTER TO PLAY");
+            }
+            if ((p & (BTN_START | BTN_A | BTN_B)) ||
+                k == KEY_ENTER || k == ' ' ||
+                (g_pad.mouse_btn_pressed & MOUSE_BTN_LEFT)) {
+                break;
+            }
+        }
+
+        /* Load selected map from SD -> SPI RAM -> ESP8266 Coprocessor Arena */
+        doom_hud_draw_title(coproc_ok, g_coproc_info.turbo_358,
+                            g_coproc_info.has_portal_3d, g_coproc_info.arena_cap,
+                            map_count, sel_map, ent.code, ent.title,
+                            "LOADING MAP FROM SD CARD...");
+        if (!doom_game_load_map(sel_map)) {
+            doom_hud_draw_title(coproc_ok, g_coproc_info.turbo_358,
+                                g_coproc_info.has_portal_3d, g_coproc_info.arena_cap,
+                                map_count, sel_map, ent.code, ent.title,
+                                "MAP LOAD FAILED (ARENA SIZE?)");
+            for (uint8_t w = 0; w < 90u; w++) { wait_vblank(); doom_audio_pump(); }
+            continue;
+        }
+
+        /* Clear viewport band on both buffers before drawing compact HUD */
+        spiram_fill_ccc_color(SPIRAM_FB0_BASE, VIEW_ROW_START, VIEW_ROW_COUNT, 0x00u);
+        spiram_fill_ccc_color(SPIRAM_FB1_BASE, VIEW_ROW_START, VIEW_ROW_COUNT, 0x00u);
+        uint8_t td = 1u, bd = 1u;
+        if (doom_game_poll_hud(&g_hud, &td, &bd)) {
+            doom_hud_draw_top_bar(&g_hud);
+            doom_hud_draw_status_bar(&g_hud);
+        }
+
+        uint8_t  back_idx    = 1u;
+        uint16_t last_vb     = read_vblank_counter();
+        uint16_t fps_vb0     = last_vb;
+        uint8_t  fps_frames  = 0u;
+        uint8_t  fps_display = 0u;
+
+        if (g_coproc_info.has_ccc_delta) {
+            doom_hud_set_single_fb(1u);
+            set_display_base_atomic(SPIRAM_FB0_BASE);
+            snes_pad_poll(&g_pad);
+            doom_game_render_kick(0u);
+            uint16_t stream_vb = read_vblank_counter();
+
+            for (;;) {
+                while (read_vblank_counter() == stream_vb) {
+                    coproc_link_uart_pump();
                 }
+                stream_vb = read_vblank_counter();
+                doom_audio_pump();
+
+                if (coproc_link_fb_draw_wait()) {
+                    if (coproc_link_stream_ccc_delta(SPIRAM_FB0_BASE, VIEW_ROW_START, 0u, VIEW_ROW_COUNT)) {
+                        fps_frames++;
+                    }
+                }
+                doom_audio_pump();
+
+                uint16_t now_vb = read_vblank_counter();
+                uint16_t delta_vb = (uint16_t)(now_vb - last_vb);
+                if (delta_vb == 0u) delta_vb = 1u;
+                last_vb = now_vb;
+
+                snes_pad_poll(&g_pad);
+                /* Press START / ESC / TAB in-game to return to SD Map Selector! */
+                if ((g_pad.pressed & BTN_START) || g_pad.key == KEY_ESC || g_pad.key == KEY_TAB) {
+                    break;
+                }
+
+                uint8_t dt = (delta_vb > 4u) ? 4u : (uint8_t)delta_vb;
+                doom_game_tick(&g_pad, dt);
+
+                if ((uint16_t)(now_vb - fps_vb0) >= 60u) {
+                    fps_display = fps_frames;
+                    fps_frames = 0u;
+                    fps_vb0 = now_vb;
+                }
+
+                doom_game_render_kick(fps_display);
+
+                if (doom_game_poll_hud(&g_hud, &td, &bd)) {
+                    if (td) doom_hud_draw_top_bar(&g_hud);
+                    if (bd) doom_hud_draw_status_bar(&g_hud);
+                }
+                doom_audio_pump();
             }
+            continue;
+        }
 
-            doom_audio_pump();
-
-            /* 3. Advance gameplay with fresh input and IMMEDIATELY kick frame N+1
-             *    so ESP8266 renders in parallel across active NTSC lines 62..173! */
+        for (;;) {
             uint16_t now_vb = read_vblank_counter();
             uint16_t delta_vb = (uint16_t)(now_vb - last_vb);
-            if (delta_vb == 0u) delta_vb = 1u;
+            if (delta_vb == 0u) {
+                wait_vblank();
+                now_vb = read_vblank_counter();
+                delta_vb = (uint16_t)(now_vb - last_vb);
+            }
             last_vb = now_vb;
 
             snes_pad_poll(&g_pad);
+            doom_audio_pump();
+            if ((g_pad.pressed & BTN_START) || g_pad.key == KEY_ESC || g_pad.key == KEY_TAB) {
+                break;
+            }
+
             uint8_t dt = (delta_vb > 4u) ? 4u : (uint8_t)delta_vb;
             doom_game_tick(&g_pad, dt);
 
-            /* Update live FPS once per ~1 second (60 VBLANKs) before kicking render */
+            if (doom_game_render_frame(fps_display)) {
+                doom_audio_pump();
+                uint32_t back_base = back_idx ? SPIRAM_FB1_BASE : SPIRAM_FB0_BASE;
+                if (coproc_link_stream_ccc_rows(back_base, VIEW_ROW_START, 0u, VIEW_ROW_COUNT)) {
+                    set_display_base_atomic(back_base);
+                    back_idx ^= 1u;
+                    fps_frames++;
+                }
+            }
+            doom_audio_pump();
+
+            if (doom_game_poll_hud(&g_hud, &td, &bd)) {
+                if (td) doom_hud_draw_top_bar(&g_hud);
+                if (bd) doom_hud_draw_status_bar(&g_hud);
+            }
+
             if ((uint16_t)(now_vb - fps_vb0) >= 60u) {
                 fps_display = fps_frames;
                 fps_frames = 0u;
                 fps_vb0 = now_vb;
             }
-
-            doom_game_render_kick(fps_display);
-
-            /* 4. Refresh compact HUD / top banner only when changed (single FB0!) */
-            if (doom_game_poll_hud(&g_hud, &td, &bd)) {
-                if (td) doom_hud_draw_top_bar(&g_hud);
-                if (bd) doom_hud_draw_status_bar(&g_hud);
-            }
-            doom_audio_pump();
-        }
-    }
-
-    for (;;) {
-        uint16_t now_vb = read_vblank_counter();
-        uint16_t delta_vb = (uint16_t)(now_vb - last_vb);
-        if (delta_vb == 0u) {
-            wait_vblank();
-            now_vb = read_vblank_counter();
-            delta_vb = (uint16_t)(now_vb - last_vb);
-        }
-        last_vb = now_vb;
-
-        snes_pad_poll(&g_pad);
-        doom_audio_pump();
-
-        uint8_t dt = (delta_vb > 4u) ? 4u : (uint8_t)delta_vb;
-        doom_game_tick(&g_pad, dt);
-
-        /* 1. Ask ESP8266 to render full 192x84 256-color 3D frame + weapon + crosshair + tint */
-        if (doom_game_render_frame(fps_display)) {
-            doom_audio_pump();
-
-            /* 2. Stream 21 CCC block rows (4,032 B) directly into SPI RAM back buffer */
-            uint32_t back_base = back_idx ? SPIRAM_FB1_BASE : SPIRAM_FB0_BASE;
-            if (coproc_link_stream_ccc_rows(back_base, VIEW_ROW_START, 0u, VIEW_ROW_COUNT)) {
-                /* 3. Atomic tear-free page flip on next VSYNC! */
-                set_display_base_atomic(back_base);
-                back_idx ^= 1u;
-                fps_frames++;
-            }
-        }
-
-        doom_audio_pump();
-
-        /* 4. Refresh HUD / top banner only when health, ammo, weapon, face, toast, or FPS changes */
-        if (doom_game_poll_hud(&g_hud, &td, &bd)) {
-            if (td) doom_hud_draw_top_bar(&g_hud);
-            if (bd) doom_hud_draw_status_bar(&g_hud);
-        }
-
-        /* 5. Update live FPS once per ~1 second (60 VBLANKs) */
-        if ((uint16_t)(now_vb - fps_vb0) >= 60u) {
-            fps_display = fps_frames;
-            fps_frames = 0u;
-            fps_vb0 = now_vb;
         }
     }
 }

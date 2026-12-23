@@ -5,6 +5,7 @@
  * Draws into a single 192-byte CCC block row in SRAM and writes to both FB0 & FB1.
  */
 #include "doom_hud.h"
+#include "doom_map_types.h"
 #include "spiram.h"
 
 #ifdef __AVR__
@@ -83,8 +84,9 @@ static const uint8_t FONT4X8[64][8] PROGMEM = {
     {0x00,0x00,0x00,0x00,0x00,0x00,0xF0,0x00}, /* '_' */
 };
 
-/* Staging pair of CCC block rows (384 B total = 1 full 8-px text row) */
-static uint8_t g_hud_rows[2][ROW_BYTES];
+/* Reuse g_shared_scratch (592 B) for 2 CCC block rows (384 B) -> saves 384 B SRAM! */
+#define g_hud_row0 (&g_shared_scratch[0])
+#define g_hud_row1 (&g_shared_scratch[ROW_BYTES])
 static uint8_t g_hud_single_fb = 0u;
 
 void doom_hud_set_single_fb(uint8_t single) {
@@ -129,8 +131,8 @@ static void draw_char_pair(uint8_t bx, char ch, uint8_t fg, uint8_t bg) {
     uint8_t r5 = pgm_read_byte(&FONT4X8[idx][5]);
     uint8_t r6 = pgm_read_byte(&FONT4X8[idx][6]);
     uint8_t r7 = pgm_read_byte(&FONT4X8[idx][7]);
-    row_set_block(g_hud_rows[0], bx, fg, bg, (uint8_t)(r0 | (r1 >> 4)), (uint8_t)(r2 | (r3 >> 4)));
-    row_set_block(g_hud_rows[1], bx, fg, bg, (uint8_t)(r4 | (r5 >> 4)), (uint8_t)(r6 | (r7 >> 4)));
+    row_set_block(g_hud_row0, bx, fg, bg, (uint8_t)(r0 | (r1 >> 4)), (uint8_t)(r2 | (r3 >> 4)));
+    row_set_block(g_hud_row1, bx, fg, bg, (uint8_t)(r4 | (r5 >> 4)), (uint8_t)(r6 | (r7 >> 4)));
 }
 
 static void draw_str_pair(uint8_t bx, const char *s, uint8_t fg, uint8_t bg) {
@@ -180,14 +182,16 @@ static void draw_u16_pair(uint8_t bx, uint16_t val, uint8_t width, uint8_t fg, u
 #define COL_HAIR      RGB332(3, 1, 0)
 
 void doom_hud_draw_top_bar(const DoomHudState *hud) {
-    /* Compact 2-row (8 px) top bar: E1M1 | TOAST / HANGAR | MODE | FPS */
-    row_clear(g_hud_rows[0], COL_DARK_STL);
-    row_clear(g_hud_rows[1], COL_DARK_STL);
-    draw_pstr_pair(1u, PSTR("E1M1"), COL_GOLD, COL_DARK_STL);
+    /* Compact 2-row (8 px) top bar: MAP_CODE | TOAST / TITLE | MODE | FPS */
+    row_clear(g_hud_row0, COL_DARK_STL);
+    row_clear(g_hud_row1, COL_DARK_STL);
+    draw_str_pair(1u, hud->map_code[0] ? hud->map_code : "DOOM", COL_GOLD, COL_DARK_STL);
     if (hud->toast[0]) {
         draw_str_pair(7u, hud->toast, COL_WHITE, COL_DARK_STL);
+    } else if (hud->map_title[0]) {
+        draw_str_pair(7u, hud->map_title, COL_CYAN, COL_DARK_STL);
     } else {
-        draw_pstr_pair(7u, PSTR("HANGAR - COPROC 256C"), COL_CYAN, COL_DARK_STL);
+        draw_pstr_pair(7u, PSTR("UZEDOOM COPROC 256C"), COL_CYAN, COL_DARK_STL);
     }
     const char *mstr = (hud->render_mode == 0u) ? PSTR("TEX")
                      : (hud->render_mode == 1u) ? PSTR("CEL") : PSTR("SLD");
@@ -195,13 +199,13 @@ void doom_hud_draw_top_bar(const DoomHudState *hud) {
     draw_pstr_pair(40u, PSTR("FPS"), COL_HI_STL, COL_DARK_STL);
     draw_u16_pair(44u, hud->fps, 2u, COL_GOLD, COL_DARK_STL);
 
-    commit_row_both_fbs(0u, g_hud_rows[0]);
-    commit_row_both_fbs(1u, g_hud_rows[1]);
+    commit_row_both_fbs(0u, g_hud_row0);
+    commit_row_both_fbs(1u, g_hud_row1);
 }
 
 /* Draw compact 16x20 (4x5 CCC blocks) Doomguy face portrait across rows 23..27 at cols 22..25 */
 static void draw_doomguy_face_slice(uint8_t dst_idx, uint8_t slice, uint8_t face_state, uint8_t health) {
-    uint8_t *row = g_hud_rows[dst_idx];
+    uint8_t *row = dst_idx ? g_hud_row1 : g_hud_row0;
     uint8_t skin = (health < 35u) ? RGB332(5, 3, 1) : COL_SKIN;
     uint8_t blood = (health < 45u) ? COL_RED : skin;
     uint8_t bg = COL_BLACK;
@@ -249,16 +253,16 @@ static void draw_doomguy_face_slice(uint8_t dst_idx, uint8_t slice, uint8_t face
 
 void doom_hud_draw_status_bar(const DoomHudState *hud) {
     /* Row 23 (4 px): Metallic top bevel + top of Doomguy hair */
-    row_clear(g_hud_rows[0], COL_MID_STL);
+    row_clear(g_hud_row0, COL_MID_STL);
     for (uint8_t bx = 0; bx < BLOCKS_X; bx++) {
-        row_set_block(g_hud_rows[0], bx, COL_HI_STL, COL_MID_STL, 0xF0u, 0x00u);
+        row_set_block(g_hud_row0, bx, COL_HI_STL, COL_MID_STL, 0xF0u, 0x00u);
     }
     draw_doomguy_face_slice(0u, 0u, hud->face_state, hud->health);
-    commit_row_both_fbs(23u, g_hud_rows[0]);
+    commit_row_both_fbs(23u, g_hud_row0);
 
     /* Rows 24..25 (8 px): Big numeric readouts + ARMS 1..6 + Doomguy brows/eyes */
-    row_clear(g_hud_rows[0], COL_MID_STL);
-    row_clear(g_hud_rows[1], COL_MID_STL);
+    row_clear(g_hud_row0, COL_MID_STL);
+    row_clear(g_hud_row1, COL_MID_STL);
     draw_u16_pair(2u, hud->ammo, 3u, COL_RED, COL_MID_STL);
     draw_u16_pair(8u, hud->health, 3u, (hud->health < 30u) ? COL_ORANGE : COL_RED, COL_MID_STL);
     draw_char_pair(11u, '%', COL_RED, COL_MID_STL);
@@ -272,12 +276,12 @@ void doom_hud_draw_status_bar(const DoomHudState *hud) {
     draw_u16_pair(38u, hud->frags, 3u, COL_GOLD, COL_MID_STL);
     draw_doomguy_face_slice(0u, 1u, hud->face_state, hud->health);
     draw_doomguy_face_slice(1u, 2u, hud->face_state, hud->health);
-    commit_row_both_fbs(24u, g_hud_rows[0]);
-    commit_row_both_fbs(25u, g_hud_rows[1]);
+    commit_row_both_fbs(24u, g_hud_row0);
+    commit_row_both_fbs(25u, g_hud_row1);
 
     /* Rows 26..27 (8 px): Compact labels + active weapon name + Doomguy cheeks/jaw */
-    row_clear(g_hud_rows[0], COL_MID_STL);
-    row_clear(g_hud_rows[1], COL_MID_STL);
+    row_clear(g_hud_row0, COL_MID_STL);
+    row_clear(g_hud_row1, COL_MID_STL);
     draw_pstr_pair(2u, PSTR("AMMO"), COL_HI_STL, COL_MID_STL);
     draw_pstr_pair(8u, PSTR("HLTH"), COL_HI_STL, COL_MID_STL);
     static const char W0[] PROGMEM = "PISTOL";
@@ -294,76 +298,83 @@ void doom_hud_draw_status_bar(const DoomHudState *hud) {
     draw_pstr_pair(38u, PSTR("FRGS"), COL_HI_STL, COL_MID_STL);
     draw_doomguy_face_slice(0u, 3u, hud->face_state, hud->health);
     draw_doomguy_face_slice(1u, 4u, hud->face_state, hud->health);
-    commit_row_both_fbs(26u, g_hud_rows[0]);
-    commit_row_both_fbs(27u, g_hud_rows[1]);
+    commit_row_both_fbs(26u, g_hud_row0);
+    commit_row_both_fbs(27u, g_hud_row1);
 }
 
 void doom_hud_draw_title(uint8_t coproc_ok, uint8_t turbo, uint8_t has_portal,
-                         uint32_t arena_cap, const char *status_line) {
+                         uint32_t arena_cap, uint8_t map_count, uint8_t sel_idx,
+                         const char *map_code, const char *map_title,
+                         const char *status_line) {
     /* Clear full 28-row screen to deep crimson/black */
     for (uint8_t r = 0; r < BLOCKS_Y; r++) {
         uint8_t bg = (r < 8u) ? COL_DK_RED : COL_BLACK;
-        row_clear(g_hud_rows[0], bg);
-        commit_row_both_fbs(r, g_hud_rows[0]);
+        row_clear(g_hud_row0, bg);
+        commit_row_both_fbs(r, g_hud_row0);
     }
 
     /* Bold title banner */
-    row_clear(g_hud_rows[0], COL_DK_RED);
-    row_clear(g_hud_rows[1], COL_DK_RED);
+    row_clear(g_hud_row0, COL_DK_RED);
+    row_clear(g_hud_row1, COL_DK_RED);
     draw_pstr_pair(14u, PSTR("=== U Z E D O O M ==="), COL_GOLD, COL_DK_RED);
-    commit_row_both_fbs(2u, g_hud_rows[0]);
-    commit_row_both_fbs(3u, g_hud_rows[1]);
+    commit_row_both_fbs(2u, g_hud_row0);
+    commit_row_both_fbs(3u, g_hud_row1);
 
-    row_clear(g_hud_rows[0], COL_DK_RED);
-    row_clear(g_hud_rows[1], COL_DK_RED);
-    draw_pstr_pair(8u, PSTR("256-COLOR COPROCESSOR PORTAL 3D"), COL_WHITE, COL_DK_RED);
-    commit_row_both_fbs(5u, g_hud_rows[0]);
-    commit_row_both_fbs(6u, g_hud_rows[1]);
+    row_clear(g_hud_row0, COL_DK_RED);
+    row_clear(g_hud_row1, COL_DK_RED);
+    draw_pstr_pair(7u, PSTR("256C FREEDOOM COPROC PORTAL 3D"), COL_WHITE, COL_DK_RED);
+    commit_row_both_fbs(5u, g_hud_row0);
+    commit_row_both_fbs(6u, g_hud_row1);
 
-    /* Coprocessor status */
-    row_clear(g_hud_rows[0], COL_BLACK);
-    row_clear(g_hud_rows[1], COL_BLACK);
+    /* Coprocessor & SD status */
+    row_clear(g_hud_row0, COL_BLACK);
+    row_clear(g_hud_row1, COL_BLACK);
     if (!coproc_ok) {
         draw_pstr_pair(6u, PSTR("ESP8266 COPROC: NOT DETECTED!"), COL_RED, COL_BLACK);
     } else if (!has_portal) {
         draw_pstr_pair(5u, PSTR("ESP8266: UPDATE FIRMWARE (NO 3D)"), COL_ORANGE, COL_BLACK);
     } else {
-        draw_pstr_pair(5u, turbo ? PSTR("COPROC: 3.58M TURBO  PORTAL3D OK")
-                                 : PSTR("COPROC: 1.79M LINK   PORTAL3D OK"),
+        draw_pstr_pair(4u, turbo ? PSTR("COPROC: 3.58M TURBO  ARENA:")
+                                 : PSTR("COPROC: 1.79M LINK   ARENA:"),
                        COL_GREEN, COL_BLACK);
+        draw_u16_pair(32u, (uint16_t)(arena_cap >> 10), 2u, COL_CYAN, COL_BLACK);
+        draw_pstr_pair(35u, PSTR("KB"), COL_CYAN, COL_BLACK);
     }
-    commit_row_both_fbs(10u, g_hud_rows[0]);
-    commit_row_both_fbs(11u, g_hud_rows[1]);
+    commit_row_both_fbs(10u, g_hud_row0);
+    commit_row_both_fbs(11u, g_hud_row1);
 
-    row_clear(g_hud_rows[0], COL_BLACK);
-    row_clear(g_hud_rows[1], COL_BLACK);
-    draw_pstr_pair(7u, PSTR("ARENA:"), COL_HI_STL, COL_BLACK);
-    draw_u16_pair(14u, (uint16_t)(arena_cap >> 10), 2u, COL_CYAN, COL_BLACK);
-    draw_pstr_pair(17u, PSTR("KB   MAP: E1M1 HANGAR"), COL_CYAN, COL_BLACK);
-    commit_row_both_fbs(13u, g_hud_rows[0]);
-    commit_row_both_fbs(14u, g_hud_rows[1]);
+    /* Interactive SD Map Selector bar */
+    row_clear(g_hud_row0, map_count ? COL_DARK_STL : COL_BLACK);
+    row_clear(g_hud_row1, map_count ? COL_DARK_STL : COL_BLACK);
+    if (map_count > 0u) {
+        draw_pstr_pair(2u, PSTR("<"), COL_GOLD, COL_DARK_STL);
+        draw_u16_pair(4u, (uint16_t)(sel_idx + 1u), 2u, COL_CYAN, COL_DARK_STL);
+        draw_char_pair(6u, '/', COL_HI_STL, COL_DARK_STL);
+        draw_u16_pair(7u, map_count, 2u, COL_HI_STL, COL_DARK_STL);
+        if (map_code)  draw_str_pair(11u, map_code,  COL_GOLD,  COL_DARK_STL);
+        if (map_title) draw_str_pair(18u, map_title, COL_WHITE, COL_DARK_STL);
+        draw_pstr_pair(45u, PSTR(">"), COL_GOLD, COL_DARK_STL);
+    } else {
+        draw_pstr_pair(6u, PSTR("SD CARD: INSERT UZEDOOM.DAT"), COL_ORANGE, COL_BLACK);
+    }
+    commit_row_both_fbs(14u, g_hud_row0);
+    commit_row_both_fbs(15u, g_hud_row1);
 
-    /* Features */
-    row_clear(g_hud_rows[0], COL_BLACK);
-    row_clear(g_hud_rows[1], COL_BLACK);
-    draw_pstr_pair(5u, PSTR("TEXTURED WALLS, FLATS & PHOBOS SKY"), COL_ORANGE, COL_BLACK);
-    commit_row_both_fbs(17u, g_hud_rows[0]);
-    commit_row_both_fbs(18u, g_hud_rows[1]);
-
-    row_clear(g_hud_rows[0], COL_BLACK);
-    row_clear(g_hud_rows[1], COL_BLACK);
-    draw_pstr_pair(4u, PSTR("SNES PAD + SNES MOUSE + PS/2 WASD"), COL_HI_STL, COL_BLACK);
-    commit_row_both_fbs(20u, g_hud_rows[0]);
-    commit_row_both_fbs(21u, g_hud_rows[1]);
+    /* Controls hint */
+    row_clear(g_hud_row0, COL_BLACK);
+    row_clear(g_hud_row1, COL_BLACK);
+    draw_pstr_pair(4u, PSTR("LEFT/RIGHT: MAP   START: PLAY/MENU"), COL_HI_STL, COL_BLACK);
+    commit_row_both_fbs(19u, g_hud_row0);
+    commit_row_both_fbs(20u, g_hud_row1);
 
     /* Status / Prompt */
-    row_clear(g_hud_rows[0], COL_BLACK);
-    row_clear(g_hud_rows[1], COL_BLACK);
+    row_clear(g_hud_row0, COL_BLACK);
+    row_clear(g_hud_row1, COL_BLACK);
     if (status_line && status_line[0]) {
-        draw_str_pair(8u, status_line, COL_GOLD, COL_BLACK);
+        draw_str_pair(6u, status_line, COL_GOLD, COL_BLACK);
     } else {
         draw_pstr_pair(9u, PSTR("PRESS START / A / ENTER"), COL_GOLD, COL_BLACK);
     }
-    commit_row_both_fbs(24u, g_hud_rows[0]);
-    commit_row_both_fbs(25u, g_hud_rows[1]);
+    commit_row_both_fbs(24u, g_hud_row0);
+    commit_row_both_fbs(25u, g_hud_row1);
 }

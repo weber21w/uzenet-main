@@ -4,14 +4,14 @@ CC      = avr-gcc
 OBJCOPY = avr-objcopy
 SIZE    = avr-size
 
-UZEDOOM_BUILD_NUM ?= 6
+UZEDOOM_BUILD_NUM ?= 7
 
 CFLAGS  = -mmcu=$(MCU) -DF_CPU=$(F_CPU) -DUZEDOOM_BUILD_NUM=$(UZEDOOM_BUILD_NUM)UL \
           -Os -mcall-prologues -Wall -Wextra -std=c99 -ffunction-sections -fdata-sections $(EXTRA_CFLAGS)
 ASFLAGS = -mmcu=$(MCU) -DF_CPU=$(F_CPU) -x assembler-with-cpp
 LDFLAGS = -mmcu=$(MCU) -Wl,--gc-sections
 
-SRCS_C  = src/main.c src/spiram.c src/snes_pad.c src/coproc_link.c \
+SRCS_C  = src/main.c src/spiram.c src/sd_pack.c src/snes_pad.c src/coproc_link.c \
           src/doom_audio.c src/doom_hud.c src/doom_game.c
 SRCS_S  = src/video_ccc.S
 OBJS    = $(SRCS_C:.c=.o) $(SRCS_S:.S=.o)
@@ -30,10 +30,14 @@ $(TARGET).elf: $(OBJS)
 $(TARGET).hex: $(TARGET).elf
 	$(OBJCOPY) -O ihex -R .eeprom $< $@
 
-$(TARGET).uze: $(TARGET).elf
+$(TARGET).uze: $(TARGET).elf UZEDOOM.DAT
 	$(OBJCOPY) -O binary -R .eeprom $< $(TARGET).bin
-	python3 -c 'import struct,zlib; d=open("$(TARGET).bin","rb").read(); h=bytearray(512); h[:6]=b"UZEBOX"; h[6]=1; struct.pack_into("<I",h,8,len(d)); struct.pack_into("<H",h,12,2026); h[14:21]=b"UzeDoom"; h[46:53]=b"UzeDoom"; struct.pack_into("<I",h,334,zlib.crc32(d)); h[0x152]=0x33; h[0x193]=0x30; h[0x199]=2; open("$(TARGET).uze","wb").write(h+d)'
+	python3 -c 'import struct,zlib; d=open("$(TARGET).bin","rb").read(); assert len(d)<=61440, f"ROM {len(d)} > 61440!"; h=bytearray(512); h[:6]=b"UZEBOX"; h[6]=1; struct.pack_into("<I",h,8,len(d)); struct.pack_into("<H",h,12,2026); h[14:21]=b"UzeDoom"; h[46:53]=b"UzeDoom"; struct.pack_into("<I",h,334,zlib.crc32(d)); h[0x152]=0x33; h[0x193]=0x30; h[0x199]=2; open("$(TARGET).uze","wb").write(h+d)'
+	python3 tools/gen_uzedoom_pack.py --maps-dir ../DoomNew/maps --out-dat UZEDOOM.DAT --bundle-uze $(TARGET).uze
 	rm -f $(TARGET).bin
+
+UZEDOOM.DAT: tools/gen_uzedoom_pack.py
+	python3 tools/gen_uzedoom_pack.py --maps-dir ../DoomNew/maps --out-dat UZEDOOM.DAT
 
 src/%.o: src/%.c
 	$(CC) $(CFLAGS) -c $< -o $@
