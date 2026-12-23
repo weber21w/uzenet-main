@@ -527,6 +527,9 @@ uint8_t coproc_link_stream_ccc_rows(uint32_t dst_fb_base, uint8_t dst_row0,
         } else {
             wait_blank_window(21u);
         }
+        /* Refill SRAM music cache right inside VBLANK (< 0.7 scanlines) so multi-frame
+         * streaming during motion NEVER starves music! */
+        doom_audio_music_refill_raw();
 
         coproc_cmd_fb_read_lines_t req;
         req.start_line = (uint16_t)(src_y0 + (uint16_t)r * 4u);
@@ -630,6 +633,9 @@ uint8_t coproc_link_stream_ccc_delta(uint32_t dst_fb_base, uint8_t dst_row0,
             wait_blank_window(21u);
             cap_flag = COPROC_FB_READ_CAP256(1u);
         }
+        /* Top up SRAM music cache right inside this safe VBLANK window (< 0.7 scanlines!)
+         * so full-screen motion spanning 2-3 frames NEVER starves music! */
+        doom_audio_music_refill_raw();
 
         coproc_cmd_fb_read_lines_t req;
         req.start_line = (uint16_t)(src_y0 + (uint16_t)r * 4u);

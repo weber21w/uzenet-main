@@ -41,5 +41,7 @@ uint8_t doom_audio_music_toggle(void);
 uint8_t doom_audio_music_enabled(void);
 /* Call from main loop (outside video SPI scanout / delta streaming) to refill SRAM cache from SPI RAM. */
 void    doom_audio_music_refill(void);
+/* Raw refill assuming caller is ALREADY inside a safe VBLANK SPI RAM window (no wait!). */
+void    doom_audio_music_refill_raw(void);
 
 #endif /* UZEDOOM_AUDIO_H */

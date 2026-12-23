@@ -107,25 +107,40 @@ void doom_audio_init(void) {
     g_mus.wpos        = 0u;
 }
 
-void doom_audio_music_refill(void) {
+void doom_audio_music_refill_raw(void) {
     if (!g_mus.active || !g_mus.enabled || g_mus.total_bytes == 0UL) return;
-    /* Top up SRAM cache in <= 64-byte SPI RAM bursts so we always hold ~2 frames */
-    while (g_mus.avail <= (MUS_CACHE_SIZE - 32u)) {
+    if (g_mus.avail > (MUS_CACHE_SIZE - 16u)) return;
+    uint8_t budget = 96u;
+    /* Direct SPI RAM read (caller MUST already be inside a safe VBLANK window!).
+     * Reads up to 64 B total across circular/track wrap (< 0.7 scanlines). */
+    while (budget > 0u && g_mus.avail <= (MUS_CACHE_SIZE - 16u)) {
         uint8_t space = (uint8_t)(MUS_CACHE_SIZE - g_mus.avail);
         uint8_t contig = (uint8_t)(MUS_CACHE_SIZE - g_mus.wpos);
         uint8_t want = (space < contig) ? space : contig;
-        if (want > 64u) want = 64u;
+        if (want > budget) want = budget;
         uint32_t rem_spi = g_mus.total_bytes - g_mus.spi_pos;
         if (rem_spi == 0UL) {
             g_mus.spi_pos = 0UL;
             rem_spi = g_mus.total_bytes;
         }
         if ((uint32_t)want > rem_spi) want = (uint8_t)rem_spi;
-        spiram_read_block(SPIRAM_MUSIC_BASE + g_mus.spi_pos, &g_mus.cache[g_mus.wpos], want);
+        spiram_seq_read_begin(SPIRAM_MUSIC_BASE + g_mus.spi_pos);
+        uint8_t *dst = &g_mus.cache[g_mus.wpos];
+        for (uint8_t i = 0; i < want; i++) dst[i] = spiram_read_byte_fast();
+        spiram_seq_end();
         g_mus.spi_pos += want;
         if (g_mus.spi_pos >= g_mus.total_bytes) g_mus.spi_pos = 0UL;
         g_mus.wpos = (uint8_t)((g_mus.wpos + want) & MUS_CACHE_MASK);
         g_mus.avail = (uint8_t)(g_mus.avail + want);
+        budget = (uint8_t)(budget - want);
+    }
+}
+
+void doom_audio_music_refill(void) {
+    if (!g_mus.active || !g_mus.enabled || g_mus.total_bytes == 0UL) return;
+    while (g_mus.avail <= (MUS_CACHE_SIZE - 32u)) {
+        spiram_wait_main_safe();
+        doom_audio_music_refill_raw();
     }
 }
 
@@ -337,7 +352,7 @@ void doom_audio_pump(void) {
         g_audio_wpos = (uint16_t)((rp + 32u) & AUDIO_RING_MASK);
         filled = 32u;
     }
-    uint16_t target = 700u; /* ~44.5 ms cushion (2.67 NTSC frames) */
+    uint16_t target = 768u; /* ~48.8 ms cushion (~3.0 full NTSC frames!) */
     uint8_t sfx_on = (g_voices[0].rem_samples | g_voices[1].rem_samples |
                       (uint8_t)g_voices[0].cur_s8 | (uint8_t)g_voices[1].cur_s8) ? 1u : 0u;
     uint8_t mus_on = ((g_mus.active && g_mus.enabled && (g_mus.avail > 0u || g_mus.nibble_lo)) ||

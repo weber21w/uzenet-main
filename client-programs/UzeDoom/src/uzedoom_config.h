@@ -12,7 +12,7 @@
 #endif
 
 #ifndef UZEDOOM_BUILD_NUM
-#define UZEDOOM_BUILD_NUM 8UL
+#define UZEDOOM_BUILD_NUM 9UL
 #endif
 
 /* ==================== Standard Uzebox Pinout ==================== */
