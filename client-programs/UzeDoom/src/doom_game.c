@@ -175,6 +175,8 @@ static void map_read_sec(uint8_t sec, int8_t *out_fl, int8_t *out_cl, uint8_t *o
 
 static uint8_t     g_render_mode = 0;  /* 0=TEX, 1=TEX+OUTLINE, 2=SOLID+OUTLINE */
 static uint8_t     g_uploaded_weapon = 0xFFu;
+static uint8_t     g_uploaded_wframe = 0xFFu;
+static uint8_t     g_weapon_single_frame = 0u;
 static uint8_t     g_top_dirty = 1;
 static uint8_t     g_bar_dirty = 1;
 static uint8_t     g_last_fps = 0;
@@ -1171,11 +1173,15 @@ uint8_t doom_game_upload_scene(void) {
     if (!sd_pack_upload_asset_to_coproc(UZ_ASSET_FLATS, UCP_SLOT_FLATS, COPROC_BUF_RAW)) return 0u;
     if (!sd_pack_upload_asset_to_coproc(UZ_ASSET_SKY,   UCP_SLOT_SKY,   COPROC_BUF_RAW)) return 0u;
     if (!sd_pack_upload_asset_to_coproc(UZ_ASSET_PAL,   UCP_SLOT_PAL,   COPROC_BUF_RAW)) return 0u;
-    /* Upload 4-frame Super Shotgun (weapon 3) sheet from SPI RAM -> ESP8266 Slot 9 */
+    /* Adaptive weapon slot: 4-frame sheet (3,072 B) on >=20 KiB arenas; single active frame
+     * (768 B, saves 2,304 B -> E1M1 fits in 15.3 KiB <= 16 KiB!) on tight real ESP8266 arenas! */
+    g_weapon_single_frame = (g_coproc_info.arena_cap < 20480UL) ? 1u : 0u;
     if (!coproc_link_upload_weapon_spiram(UCP_SLOT_WEAPON,
                                           SPIRAM_WEAPONS_BASE + (uint32_t)3u * UZ_WEAPON_PACKED_BYTES,
-                                          uz_weapon_pal, UZ_WEAPON_SHEET_BYTES)) return 0u;
+                                          uz_weapon_pal,
+                                          g_weapon_single_frame ? UZ_WEAPON_FRAME_BYTES : UZ_WEAPON_SHEET_BYTES)) return 0u;
     g_uploaded_weapon = 3u;
+    g_uploaded_wframe = 0u;
     return 1u;
 }
 
@@ -1423,12 +1429,42 @@ void doom_game_render_kick(uint8_t fps_now) {
         g_top_dirty = 1u;
     }
 
-    /* Swap 4-frame weapon sheet into ESP8266 Slot 9 from SPI RAM (zero SD I/O, zero blink!) */
-    if (g_pl.weapon != g_uploaded_weapon && g_pl.weapon < UZ_WEAPON_COUNT) {
-        if (coproc_link_upload_weapon_spiram(UCP_SLOT_WEAPON,
-                                             SPIRAM_WEAPONS_BASE + (uint32_t)g_pl.weapon * UZ_WEAPON_PACKED_BYTES,
-                                             uz_weapon_pal, UZ_WEAPON_SHEET_BYTES)) {
-            g_uploaded_weapon = g_pl.weapon;
+    /* Compute active weapon animation frame (0..3) up front so single-frame mode can upload it */
+    uint8_t wframe = 0u;
+    if (g_pl.anim_t > 0u && g_pl.anim_max > 0u) {
+        uint8_t el = (uint8_t)(g_pl.anim_max - g_pl.anim_t);
+        if (g_pl.weapon == 4u) { /* Chaingun: alternating spinning barrel frames! */
+            wframe = (g_pl.muzzle_t > 0u) ? (uint8_t)(1u + ((g_tick_cnt >> 2) & 1u)) : 3u;
+        } else if (g_pl.weapon == 0u) { /* Knife: quick windup -> dramatic slash arc -> follow-through */
+            wframe = (el < 3u) ? 1u : (el < 10u) ? 2u : 3u;
+        } else if (g_pl.weapon == 3u) { /* Super Shotgun: blast -> break-open -> shell load -> snap */
+            wframe = (el < 8u) ? 1u : (el < 22u) ? 2u : (el < 36u) ? 3u : 0u;
+        } else {
+            uint8_t q1 = (uint8_t)(g_pl.anim_max >> 2);
+            uint8_t q2 = (uint8_t)(g_pl.anim_max >> 1) + (uint8_t)(q1 >> 1);
+            wframe = (el <= q1) ? 1u : (el <= q2) ? 2u : 3u;
+        }
+    }
+
+    /* Swap weapon sheet into ESP8266 Slot 9 from SPI RAM (4-frame on >=20K arena, 1-frame on 16K!) */
+    if (g_pl.weapon < UZ_WEAPON_COUNT) {
+        if (!g_weapon_single_frame) {
+            if (g_pl.weapon != g_uploaded_weapon) {
+                if (coproc_link_upload_weapon_spiram(UCP_SLOT_WEAPON,
+                                                     SPIRAM_WEAPONS_BASE + (uint32_t)g_pl.weapon * UZ_WEAPON_PACKED_BYTES,
+                                                     uz_weapon_pal, UZ_WEAPON_SHEET_BYTES)) {
+                    g_uploaded_weapon = g_pl.weapon;
+                }
+            }
+        } else if (g_pl.weapon != g_uploaded_weapon || wframe != g_uploaded_wframe) {
+            uint32_t faddr = SPIRAM_WEAPONS_BASE
+                           + (uint32_t)g_pl.weapon * UZ_WEAPON_PACKED_BYTES
+                           + (uint32_t)wframe * (UZ_WEAPON_FRAME_BYTES >> 1);
+            if (coproc_link_upload_weapon_spiram(UCP_SLOT_WEAPON, faddr,
+                                                 uz_weapon_pal, UZ_WEAPON_FRAME_BYTES)) {
+                g_uploaded_weapon = g_pl.weapon;
+                g_uploaded_wframe = wframe;
+            }
         }
     }
 
@@ -1571,23 +1607,6 @@ void doom_game_render_kick(uint8_t fps_now) {
     uint8_t *ops = g_shared_scratch;
     uint16_t pos = 0u;
 
-    /* Compute active weapon animation frame (0..3) from 4-frame sprite sheet in Slot 9! */
-    uint8_t wframe = 0u;
-    if (g_pl.anim_t > 0u && g_pl.anim_max > 0u) {
-        uint8_t el = (uint8_t)(g_pl.anim_max - g_pl.anim_t);
-        if (g_pl.weapon == 4u) { /* Chaingun: alternating spinning barrel frames! */
-            wframe = (g_pl.muzzle_t > 0u) ? (uint8_t)(1u + ((g_tick_cnt >> 2) & 1u)) : 3u;
-        } else if (g_pl.weapon == 0u) { /* Knife: quick windup -> dramatic slash arc -> follow-through */
-            wframe = (el < 3u) ? 1u : (el < 10u) ? 2u : 3u;
-        } else if (g_pl.weapon == 3u) { /* Super Shotgun: blast -> break-open -> shell load -> snap */
-            wframe = (el < 8u) ? 1u : (el < 22u) ? 2u : (el < 36u) ? 3u : 0u;
-        } else {
-            uint8_t q1 = (uint8_t)(g_pl.anim_max >> 2);
-            uint8_t q2 = (uint8_t)(g_pl.anim_max >> 1) + (uint8_t)(q1 >> 1);
-            wframe = (el <= q1) ? 1u : (el <= q2) ? 2u : 3u;
-        }
-    }
-
     /* Weapon walk-bob & recoil kick */
     int16_t bob_x = (int16_t)((cos_q8((uint16_t)g_pl.bob_phase << 8) * (int16_t)g_pl.bob_amp) >> 10);
     int16_t bob_y = abs16((int16_t)((sin_q8((uint16_t)g_pl.bob_phase << 8) * (int16_t)g_pl.bob_amp) >> 11));
@@ -1623,7 +1642,7 @@ void doom_game_render_kick(uint8_t fps_now) {
         sp.dst_y        = wy;
         sp.src_w        = UZ_WEAPON_W;
         sp.src_h        = UZ_WEAPON_H;
-        sp.src_offset   = (uint16_t)wframe * UZ_WEAPON_FRAME_BYTES;
+        sp.src_offset   = g_weapon_single_frame ? 0u : ((uint16_t)wframe * UZ_WEAPON_FRAME_BYTES);
         sp.sheet_stride = UZ_WEAPON_W;
         pos = append_op(ops, pos, &sp, sizeof(sp));
     }

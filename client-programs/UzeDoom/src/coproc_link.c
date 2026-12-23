@@ -4,6 +4,7 @@
 #include "coproc_link.h"
 #include "spiram.h"
 #include "doom_audio.h"
+#include "../../../custom-firmware/include/un_wire.h"
 
 #ifdef __AVR__
 #include <avr/io.h>
@@ -51,13 +52,47 @@ static inline uint16_t read_scanline_atomic(void) {
     return a;
 }
 
-static void uart_init_ubrr(uint16_t ubrr) {
-    UCSR0B = 0;
-    UCSR0A = (1 << U2X0);
+static uint8_t g_uart_u2x = 1u;
+
+/* Open-drain ONLY on PA7 (GPIO0) & PD3 (ESP RST): never drive 5V high into 3.3V ESP8266! */
+static inline void pa7_release(void) {
+    DDRA  &= (uint8_t)~_BV(PA7);
+    PORTA &= (uint8_t)~_BV(PA7);
+}
+static inline void pa7_low(void) {
+    PORTA &= (uint8_t)~_BV(PA7);
+    DDRA  |= _BV(PA7);
+}
+static inline void pd3_release(void) {
+    DDRD  &= (uint8_t)~_BV(PD3);
+    PORTD &= (uint8_t)~_BV(PD3);
+}
+static inline void pd3_low(void) {
+    PORTD &= (uint8_t)~_BV(PD3);
+    DDRD  |= _BV(PD3);
+}
+
+static void uart_init_mode(uint8_t u2x, uint16_t ubrr) {
+    g_uart_u2x = u2x ? 1u : 0u;
+    PORTD |= _BV(PD1);
+    DDRD  |= _BV(PD1);
+    UCSR0B = 0u;
+    UCSR0A = u2x ? _BV(U2X0) : 0u;
     UBRR0H = (uint8_t)(ubrr >> 8);
     UBRR0L = (uint8_t)(ubrr & 0xFFu);
-    UCSR0C = (1 << UCSZ01) | (1 << UCSZ00);
-    UCSR0B = (1 << RXEN0) | (1 << TXEN0);
+    UCSR0C = _BV(UCSZ01) | _BV(UCSZ00);
+    UCSR0B = _BV(RXEN0) | _BV(TXEN0);
+}
+
+static void uart_init_9600(void)   { uart_init_mode(0u, 185u); } /* 9,622 bps (+0.23%) */
+static void uart_init_115200(void) { uart_init_mode(1u, 30u);  } /* 115,469 bps (+0.23%) */
+static void uart_init_895k(void)   { uart_init_mode(0u, 1u);   } /* 894,886 bps (~0% ESP err) */
+static void uart_init_1790k(void)  { uart_init_mode(1u, 1u);   } /* 1,789,772 bps (-0.67%) */
+static void uart_init_3580k(void)  { uart_init_mode(1u, 0u);   } /* 3,579,545 bps (+1.59%) */
+
+static void uart_init_boot_bm(uint8_t bm) {
+    if (bm == 0u) uart_init_9600();
+    else          uart_init_115200();
 }
 
 static void uart_rx_flush(void) {
@@ -73,7 +108,13 @@ static void uart_rx_flush(void) {
 
 static inline void tx_u8(uint8_t b) {
     while (!(UCSR0A & (1 << UDRE0))) { }
+    UCSR0A = (g_uart_u2x ? _BV(U2X0) : 0u) | _BV(TXC0);
     UDR0 = b;
+}
+
+static inline void tx_flush(void) {
+    while (!(UCSR0A & (1 << UDRE0))) { }
+    while (!(UCSR0A & (1 << TXC0))) { }
 }
 
 static void tx_pstr(const char *ps) {
@@ -123,19 +164,25 @@ static uint8_t rx_u8_fast(uint8_t *out, uint16_t iters) {
     return 0;
 }
 
-static uint8_t wait_for_ok(uint16_t timeout_ms) {
-    uint8_t prev = 0, cur = 0;
+/* Returns 1 on "OK", 2 on "ERROR", 0 on timeout. */
+static uint8_t wait_for_at_reply(uint16_t timeout_ms) {
+    uint8_t prev = 0, cur = 0, er = 0;
     while (timeout_ms--) {
         uint16_t inner = 3200u;
         while (inner--) {
-            if (UCSR0A & (1 << RXC0)) {
-                cur = UDR0;
-                if (prev == 'O' && cur == 'K') return 1;
+            if (rx_u8_try(&cur)) {
+                if (prev == 'O' && cur == 'K') return 1u;
+                if (cur == 'E') er = 1u;
+                else if (er == 1u && cur == 'R') er = 2u;
+                else if (er == 2u && cur == 'R') er = 3u;
+                else if (er == 3u && cur == 'O') er = 4u;
+                else if (er == 4u && cur == 'R') return 2u;
+                else er = 0u;
                 prev = cur;
             }
         }
     }
-    return 0;
+    return 0u;
 }
 
 /* Wait until we are inside a clean blanking window with enough scanlines left
@@ -237,27 +284,268 @@ static void send_set_baud(uint32_t baud) {
     sb.baud = baud;
     sb.flags = 0;
     sb.reserved[0] = sb.reserved[1] = sb.reserved[2] = 0;
-    tx_frame_hdr(COPROC_CMD_SET_BAUD, 0u, sizeof(sb));
+    tx_frame_hdr(COPROC_CMD_SET_BAUD, COPROC_FLAG_NO_ACK, sizeof(sb));
     const uint8_t *p = (const uint8_t *)&sb;
     for (uint8_t i = 0; i < sizeof(sb); i++) tx_u8(p[i]);
-    uint8_t op = 0;
-    uint16_t plen = 0;
-    (void)rx_frame(&op, 0, 0, &plen, 25u);
-    _delay_ms(4);
+    tx_flush();
+    _delay_ms(12);
 }
 
-#define UBRR_9600 372u /* 9,597 baud @ U2X0=1 (-0.03% err) */
+static void pa7_delay_ms(uint16_t ms) {
+    while (ms--) {
+        _delay_ms(1);
+        (void)PINA; /* let emulator sample PA7 cleanly */
+    }
+}
 
-static uint8_t try_enter_coproc_at(uint16_t ubrr, uint16_t wait_ms) {
-    uart_init_ubrr(ubrr);
+static void send_7e_escaped(uint8_t c) {
+    if (c == UN_DELIM || c == UN_ESCAPE) {
+        tx_u8(UN_ESCAPE);
+        tx_u8((uint8_t)(c ^ 0x20u));
+    } else {
+        tx_u8(c);
+    }
+}
+
+static uint8_t local_crc8(uint8_t crc, uint8_t byte) {
+    crc ^= byte;
+    for (uint8_t i = 0u; i < 8u; i++) {
+        crc = (uint8_t)((crc << 1) ^ ((crc & 0x80u) ? 7u : 0u));
+    }
+    return crc;
+}
+
+static void send_7e_frame(const uint8_t *body, uint8_t len) {
+    uint8_t crc = 0u;
+    tx_u8(UN_DELIM);
+    for (uint8_t i = 0u; i < len; i++) {
+        send_7e_escaped(body[i]);
+        crc = local_crc8(crc, body[i]);
+    }
+    send_7e_escaped(crc);
+    tx_u8(UN_DELIM);
+    tx_flush();
+}
+
+static uint8_t recv_7e_reply(uint8_t *out, uint8_t cap, uint16_t timeout_ms) {
+    pa7_low();
+    uint8_t started = 0u, esc = 0u, n = 0u, b = 0u;
+    while (timeout_ms > 0u) {
+        if (!rx_u8_timeout(&b, 1u)) { timeout_ms--; continue; }
+        if (b == UN_DELIM) {
+            if (started && n >= 2u) { pa7_release(); return n; }
+            started = 1u; esc = 0u; n = 0u;
+            continue;
+        }
+        if (!started) continue;
+        if (esc) { b ^= 0x20u; esc = 0u; }
+        else if (b == UN_ESCAPE) { esc = 1u; continue; }
+        if (n < cap) out[n++] = b;
+    }
+    pa7_release();
+    return 0u;
+}
+
+/* Pure non-AT PA7 binary entry (0x7E UN_ENTERED -> UN_CAPS -> UN_SET_BAUD -> 0xA5 mux).
+ * Returns 1 if PA7 + 0xA5 coproc ping succeeded (leaves g_coproc_info populated). */
+static uint8_t try_enter_pa7_binary(uint8_t boot_bm, uint8_t require_large_arena) {
+    uart_init_boot_bm(boot_bm);
     uart_rx_flush();
-    tx_pstr(PSTR("\r\nAT+COPROC=1,0\r\n"));
-    return wait_for_ok(wait_ms);
+    pa7_release();
+
+    /* Require PA7 high & UART quiet before entry pulse */
+    uint8_t hi = 0u, quiet = 0u;
+    for (uint16_t ms = 0u; ms < 220u && (hi < 105u || quiet < 20u); ms++) {
+        uint8_t b = 0u, got = 0u;
+        while (rx_u8_try(&b)) got = 1u;
+        quiet = got ? 0u : (uint8_t)(quiet + 1u);
+        hi = (PINA & _BV(PA7)) ? (uint8_t)(hi + 1u) : 0u;
+        pa7_delay_ms(1u);
+    }
+    if (hi < 100u) return 0u;
+
+    /* 45 ms open-drain PA7 pulse (within 20..90 ms spec) */
+    pa7_low();
+    pa7_delay_ms(45u);
+    pa7_release();
+
+    /* Observe ESP8266 ACK pulse: PA7 pulled low then released high */
+    uint8_t saw_low = 0u, saw_high = 0u;
+    for (uint16_t ms = 0u; ms < 180u; ms++) {
+        pa7_delay_ms(1u);
+        uint8_t cur = (PINA & _BV(PA7)) ? 1u : 0u;
+        if (!cur) saw_low = 1u;
+        else if (saw_low && ms >= 18u) { saw_high = 1u; break; }
+    }
+    if (!saw_low || !saw_high) return 0u;
+
+    pa7_delay_ms(6u);
+    uart_rx_flush();
+
+    /* Consume UN_ENTERED (0x80) banner */
+    uint8_t rep[24];
+    (void)recv_7e_reply(rep, sizeof(rep), 120u);
+
+    /* Probe binary UN_CAPS -> 0x81 */
+    uint8_t caps_req[1] = { UN_CAPS };
+    uint8_t got_caps = 0u;
+    for (uint8_t t = 0u; t < 2u && !got_caps; t++) {
+        send_7e_frame(caps_req, 1u);
+        for (uint8_t rtry = 0u; rtry < 3u; rtry++) {
+            uint8_t rn = recv_7e_reply(rep, sizeof(rep), 120u);
+            if (rn == 0u) break;
+            if (rn >= 2u && rep[0] == (uint8_t)(UN_CAPS | 0x80u)) { got_caps = 1u; break; }
+        }
+        if (!got_caps) pa7_delay_ms(12u);
+    }
+    if (!got_caps) return 0u;
+
+    /* Upgrade binary UART speed via UN_SET_BAUD: 1.79M -> 895K -> 115200 */
+    static const uint32_t kBauds[3] PROGMEM = { 1789772UL, 894886UL, 115200UL };
+    uint8_t bmode = 0u;
+    for (uint8_t i = 0u; i < 3u; i++) {
+        uint32_t baud = pgm_read_dword(&kBauds[i]);
+        uint8_t breq[5];
+        breq[0] = UN_SET_BAUD;
+        breq[1] = (uint8_t)(baud & 0xFFu);
+        breq[2] = (uint8_t)((baud >> 8) & 0xFFu);
+        breq[3] = (uint8_t)((baud >> 16) & 0xFFu);
+        breq[4] = (uint8_t)((baud >> 24) & 0xFFu);
+        send_7e_frame(breq, 5u);
+        uint8_t switched = 0u;
+        for (uint8_t rtry = 0u; rtry < 3u; rtry++) {
+            uint8_t rn = recv_7e_reply(rep, sizeof(rep), 140u);
+            if (rn == 0u) break;
+            if (rn >= 6u && rep[0] == UN_SET_BAUD_REPLY) {
+                pa7_delay_ms(34u);
+                if (i == 0u) { uart_init_1790k(); bmode = 2u; }
+                else if (i == 1u) { uart_init_895k(); bmode = 1u; }
+                else { uart_init_115200(); bmode = 0u; }
+                uart_rx_flush();
+                pa7_delay_ms(6u);
+                switched = 1u;
+                break;
+            }
+            if (rn >= 2u && rep[0] == UN_ERROR) break;
+        }
+        if (switched) break;
+    }
+
+    /* Keep PA7 released HIGH (pauses 0x7E) and test inline 0xA5 coproc mux */
+    pa7_release();
+    if (probe_ping()) {
+        if (!require_large_arena || g_coproc_info.arena_cap >= 20480UL) {
+            g_coproc_info.pa7_mux   = 1u;
+            g_coproc_info.baud_mode = bmode;
+            g_coproc_info.turbo_358 = 0u;
+            g_coproc_info.ready     = 1u;
+            return 1u;
+        }
+        /* Online PA7 arena is too small for large maps (e.g. 12 KiB on ESP8266):
+         * cleanly exit coproc & PA7 session so AT+COPROC can allocate 20-28 KiB! */
+        tx_frame_hdr(COPROC_CMD_EXIT, COPROC_FLAG_NO_ACK, 0u);
+        tx_flush();
+        pa7_delay_ms(10u);
+    }
+    {
+        uint8_t ex[1] = { UN_EXIT };
+        send_7e_frame(ex, 1u);
+        (void)recv_7e_reply(rep, sizeof(rep), 80u);
+        pa7_delay_ms(16u);
+    }
+    return 0u;
+}
+
+/* Standalone AT+COPROC entry at 9600 (Uzebox default) then 115200 (ESP-AT default).
+ * Negotiates largest available arena: 28 KiB -> 20 KiB -> 16 KiB -> firmware default. */
+static uint8_t try_enter_at_coproc(uint8_t *boot_bm_out) {
+    static const char c0[] PROGMEM = "AT+COPROC=1,0,28672\r\n";
+    static const char c1[] PROGMEM = "AT+COPROC=1,0,20480\r\n";
+    static const char c2[] PROGMEM = "AT+COPROC=1,0,16384\r\n";
+    static const char c3[] PROGMEM = "AT+COPROC=1,0\r\n";
+    const char *cmds[4] = { c0, c1, c2, c3 };
+
+    for (uint8_t bm = 0u; bm < 2u; bm++) {
+        uart_init_boot_bm(bm);
+        uart_rx_flush();
+        tx_pstr(PSTR("\r\nAT\r\n"));
+        tx_flush();
+        if (wait_for_at_reply(160u) != 1u) {
+            uart_rx_flush();
+            tx_pstr(PSTR("AT\r\n"));
+            tx_flush();
+            if (wait_for_at_reply(160u) != 1u) continue;
+        }
+        *boot_bm_out = bm;
+        for (uint8_t ci = 0u; ci < 4u; ci++) {
+            uart_rx_flush();
+            tx_pstr(cmds[ci]);
+            tx_flush();
+            if (wait_for_at_reply(260u) == 1u) return 1u;
+        }
+    }
+    return 0u;
+}
+
+static uint8_t negotiate_coproc_baud(uint8_t boot_bm) {
+    uart_rx_flush();
+    /* Verify binary PING at boot baud first */
+    if (!probe_ping() && !probe_ping()) return 0u;
+
+    /* 1. Try 3.58 Mbaud turbo */
+    send_set_baud(3579545UL);
+    uart_init_3580k();
+    uart_rx_flush();
+    if (probe_ping() && probe_ping()) {
+        g_coproc_info.baud_mode = 3u;
+        g_coproc_info.turbo_358 = 1u;
+        g_coproc_info.ready     = 1u;
+        return 1u;
+    }
+
+    /* 2. Fallback to 1.79 Mbaud */
+    uart_init_boot_bm(boot_bm);
+    _delay_ms(4);
+    send_set_baud(1789772UL);
+    uart_init_1790k();
+    uart_rx_flush();
+    if (probe_ping()) {
+        g_coproc_info.baud_mode = 2u;
+        g_coproc_info.turbo_358 = 0u;
+        g_coproc_info.ready     = 1u;
+        return 1u;
+    }
+
+    /* 3. Hardware-safe fallback: 894,886 bps (~0% ESP8266 clock error!) */
+    uart_init_boot_bm(boot_bm);
+    _delay_ms(4);
+    send_set_baud(894886UL);
+    uart_init_895k();
+    uart_rx_flush();
+    if (probe_ping()) {
+        g_coproc_info.baud_mode = 1u;
+        g_coproc_info.turbo_358 = 0u;
+        g_coproc_info.ready     = 1u;
+        return 1u;
+    }
+
+    /* 4. Final fallback: boot baud */
+    uart_init_boot_bm(boot_bm);
+    uart_rx_flush();
+    if (probe_ping()) {
+        g_coproc_info.baud_mode = 0u;
+        g_coproc_info.turbo_358 = 0u;
+        g_coproc_info.ready     = 1u;
+        return 1u;
+    }
+    return 0u;
 }
 
 uint8_t coproc_link_init(void) {
     g_coproc_info.ready = 0;
     g_coproc_info.turbo_358 = 0;
+    g_coproc_info.baud_mode = 0;
+    g_coproc_info.pa7_mux = 0;
     g_coproc_info.has_portal_3d = 0;
     g_coproc_info.has_ccc_delta = 0;
     g_coproc_info.capabilities = 0;
@@ -265,56 +553,69 @@ uint8_t coproc_link_init(void) {
     g_coproc_info.max_fb_pixels = 0;
     g_coproc_info.err_count = 0;
 
-    /* Release ESP8266 reset (PD3 high) */
-    DDRD  |= (1 << PD3);
-    PORTD |= (1 << PD3);
+    /* Open-drain ONLY on PA7 (GPIO0) & PD3 (ESP RST); never drive 5V high! */
+    pa7_release();
+    pd3_release();
 
-    g_uart_isr_catch_en = 0;
-    uart_init_ubrr(UBRR_115200);
-    uart_rx_flush();
-    _delay_ms(40);
+    /* Pause active video scanout during UART probe so active scanlines cannot
+     * overrun 115200 RX or stretch the 45 ms PA7 pulse; NTSC sync stays active! */
+    uint8_t prev_vid = g_video_spi_enable;
+    g_video_spi_enable = 0u;
+    g_uart_isr_catch_en = 1u;
+    _delay_ms(20);
 
-    /* Auto-detect ESP8266 AT baud: 115200 first, then Uzebox factory 9600! */
-    uint16_t boot_ubrr = UBRR_115200;
-    if (!try_enter_coproc_at(UBRR_115200, 120u)) {
-        boot_ubrr = UBRR_9600;
-        if (!try_enter_coproc_at(UBRR_9600, 200u)) {
-            boot_ubrr = UBRR_115200;
-            if (!try_enter_coproc_at(UBRR_115200, 180u)) return 0;
+    uint8_t boot_bm = 0u;
+    uint8_t ok = 0u;
+
+    /* Stage 1: Warm probe — already in binary coproc mode? */
+    for (uint8_t m = 0u; m < 3u && !ok; m++) {
+        if (m == 0u) uart_init_3580k();
+        else if (m == 1u) uart_init_1790k();
+        else uart_init_895k();
+        if (probe_ping()) {
+            g_coproc_info.baud_mode = (uint8_t)(3u - m);
+            g_coproc_info.turbo_358 = (m == 0u) ? 1u : 0u;
+            g_coproc_info.ready     = 1u;
+            ok = 1u;
         }
     }
 
-    uart_rx_flush();
-    g_uart_isr_catch_en = 1;
-
-    /* 1. Try 3.58 Mbaud turbo first */
-    send_set_baud(3579545UL);
-    uart_init_ubrr(UBRR_3580K);
-    if (probe_ping() && probe_ping()) {
-        g_coproc_info.turbo_358 = 1;
-        g_coproc_info.ready = 1;
-        return 1;
+    /* Stage 2: Warm standalone AT+COPROC (9600 -> 115200, 28K -> 20K -> 16K arena) */
+    if (!ok && try_enter_at_coproc(&boot_bm)) {
+        ok = negotiate_coproc_baud(boot_bm);
     }
 
-    /* 2. Auto-fallback to rock-solid 1.79 Mbaud */
-    send_set_baud(1789772UL);
-    uart_init_ubrr(boot_ubrr);
-    send_set_baud(1789772UL);
-    uart_init_ubrr(UBRR_1790K);
-    if (probe_ping()) {
-        g_coproc_info.turbo_358 = 0;
-        g_coproc_info.ready = 1;
-        return 1;
+    /* Stage 3: Warm pure non-AT PA7 binary entry (9600 -> 115200) */
+    if (!ok) {
+        if (try_enter_pa7_binary(0u, 1u) || try_enter_pa7_binary(1u, 1u)) {
+            ok = 1u;
+        } else if (try_enter_at_coproc(&boot_bm)) {
+            /* PA7 UN_EXIT cleanly returned ESP to idle AT mode; retry AT+COPROC! */
+            ok = negotiate_coproc_baud(boot_bm);
+        }
     }
 
-    /* 3. Final fallback: boot baud */
-    uart_init_ubrr(boot_ubrr);
-    if (probe_ping()) {
-        g_coproc_info.turbo_358 = 0;
-        g_coproc_info.ready = 1;
-        return 1;
+    /* Stage 4: Cold open-drain PD3 hardware reset + 2.45 s ESP8266 boot settle */
+    if (!ok) {
+        g_video_spi_enable = prev_vid; /* keep title visible during 2.45 s boot */
+        pa7_release();                 /* MUST be high so ESP boots normal flash! */
+        pd3_low();
+        _delay_ms(65);
+        pd3_release();
+        for (uint16_t w = 0u; w < 245u; w++) _delay_ms(10);
+
+        g_video_spi_enable = 0u;
+        if (try_enter_at_coproc(&boot_bm)) {
+            ok = negotiate_coproc_baud(boot_bm);
+        }
+        /* Final pure non-AT PA7 fallback (accept any arena >= 12 KiB) */
+        if (!ok && (try_enter_pa7_binary(0u, 0u) || try_enter_pa7_binary(1u, 0u))) {
+            ok = 1u;
+        }
     }
-    return 0;
+
+    g_video_spi_enable = prev_vid;
+    return ok;
 }
 
 uint8_t coproc_link_reset_and_fb(uint16_t w, uint16_t h, uint8_t clear_col) {
@@ -655,7 +956,8 @@ uint8_t coproc_link_stream_ccc_delta(uint32_t dst_fb_base, uint8_t dst_row0,
                 }
             }
         } else {
-            wait_blank_window(21u);
+            /* Safe blanking margin for 1.79M (30 lines) and 895K (54 lines -> bottom VBLANK) */
+            wait_blank_window((g_coproc_info.baud_mode >= 2u) ? 30u : 54u);
             doom_audio_music_refill_raw();
             cap_flag = COPROC_FB_READ_CAP256(1u);
         }

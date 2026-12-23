@@ -190,7 +190,7 @@ int main(void) {
     doom_hud_draw_title(0u, 0u, 0u, 0u, 0u, 0u, 0, 0, "PROBING ESP8266 COPROC...");
     uint8_t coproc_ok = coproc_link_init();
 
-    doom_hud_draw_title(coproc_ok, g_coproc_info.turbo_358,
+    doom_hud_draw_title(coproc_ok, g_coproc_info.baud_mode,
                         g_coproc_info.has_portal_3d, g_coproc_info.arena_cap,
                         0u, 0u, 0, 0,
                         (coproc_ok && g_coproc_info.has_portal_3d)
@@ -203,7 +203,7 @@ int main(void) {
     }
 
     if (!coproc_ok || !g_coproc_info.has_portal_3d || map_count == 0u) {
-        doom_hud_draw_title(coproc_ok, g_coproc_info.turbo_358,
+        doom_hud_draw_title(coproc_ok, g_coproc_info.baud_mode,
                             g_coproc_info.has_portal_3d, g_coproc_info.arena_cap,
                             0u, 0u, 0, 0,
                             !coproc_ok ? "ESP8266 NOT FOUND!"
@@ -224,7 +224,7 @@ int main(void) {
         doom_hud_set_single_fb(0u);
         set_display_base_atomic(SPIRAM_FB0_BASE);
         sd_pack_get_entry(sel_map, &ent);
-        doom_hud_draw_title(coproc_ok, g_coproc_info.turbo_358,
+        doom_hud_draw_title(coproc_ok, g_coproc_info.baud_mode,
                             g_coproc_info.has_portal_3d, g_coproc_info.arena_cap,
                             map_count, sel_map, ent.code, ent.title,
                             "PRESS START / A / ENTER TO PLAY");
@@ -266,7 +266,7 @@ int main(void) {
             if (changed) {
                 doom_audio_trigger(SFX_PICKUP);
                 sd_pack_get_entry(sel_map, &ent);
-                doom_hud_draw_title(coproc_ok, g_coproc_info.turbo_358,
+                doom_hud_draw_title(coproc_ok, g_coproc_info.baud_mode,
                                     g_coproc_info.has_portal_3d, g_coproc_info.arena_cap,
                                     map_count, sel_map, ent.code, ent.title,
                                     "PRESS START / A / ENTER TO PLAY");
@@ -279,12 +279,12 @@ int main(void) {
         }
 
         /* Load selected map from SD -> SPI RAM -> ESP8266 Coprocessor Arena */
-        doom_hud_draw_title(coproc_ok, g_coproc_info.turbo_358,
+        doom_hud_draw_title(coproc_ok, g_coproc_info.baud_mode,
                             g_coproc_info.has_portal_3d, g_coproc_info.arena_cap,
                             map_count, sel_map, ent.code, ent.title,
                             "LOADING MAP FROM SD CARD...");
         if (!doom_game_load_map(sel_map)) {
-            doom_hud_draw_title(coproc_ok, g_coproc_info.turbo_358,
+            doom_hud_draw_title(coproc_ok, g_coproc_info.baud_mode,
                                 g_coproc_info.has_portal_3d, g_coproc_info.arena_cap,
                                 map_count, sel_map, ent.code, ent.title,
                                 "MAP LOAD FAILED (ARENA SIZE?)");

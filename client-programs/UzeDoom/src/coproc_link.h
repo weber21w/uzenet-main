@@ -16,6 +16,8 @@
 typedef struct {
     uint8_t  ready;
     uint8_t  turbo_358;
+    uint8_t  baud_mode;    /* 0=BOOT, 1=895K, 2=1.79M, 3=3.58M */
+    uint8_t  pa7_mux;      /* 1=entered via non-AT PA7 binary 0x7E/0xA5 mux */
     uint8_t  has_portal_3d;
     uint8_t  has_ccc_delta;
     uint32_t capabilities;

@@ -341,9 +341,11 @@ void doom_hud_draw_title(uint8_t coproc_ok, uint8_t turbo, uint8_t has_portal,
     } else if (!has_portal) {
         draw_pstr_pair(5u, PSTR("ESP8266: UPDATE FIRMWARE (NO 3D)"), COL_ORANGE, COL_BLACK);
     } else {
-        draw_pstr_pair(4u, turbo ? PSTR("COPROC: 3.58M TURBO  ARENA:")
-                                 : PSTR("COPROC: 1.79M LINK   ARENA:"),
-                       COL_GREEN, COL_BLACK);
+        const char *lbl = (turbo == 3u) ? PSTR("COPROC: 3.58M TURBO  ARENA:")
+                        : (turbo == 2u) ? PSTR("COPROC: 1.79M LINK   ARENA:")
+                        : (turbo == 1u) ? PSTR("COPROC: 895K LINK    ARENA:")
+                                        : PSTR("COPROC: BOOT BAUD    ARENA:");
+        draw_pstr_pair(4u, lbl, COL_GREEN, COL_BLACK);
         draw_u16_pair(32u, (uint16_t)(arena_cap >> 10), 2u, COL_CYAN, COL_BLACK);
         draw_pstr_pair(35u, PSTR("KB"), COL_CYAN, COL_BLACK);
     }
