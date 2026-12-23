@@ -71,7 +71,7 @@ volatile uint8_t  uos_coproc_web_cnt;
 
 #define UCP_RX_CAP        512u
 #define UCP_TX_CAP         61u /* 3B 0xA6 short hdr + 61B = 64B: single un_worker budget=64 wake */
-#define UCP_CHUNK_ROWS      2u /* 2 RLE rows fits cleanly in one VBlank @ 894k */
+#define UCP_CHUNK_ROWS      1u /* 1 RLE row <=83B fits in 128B ESP8266 UART0 TX FIFO & 1 VBlank @ 447k */
 
 /* ESP8266 20 KiB Arena Slot Allocation (total 14,043 B <= 20,480 B!) */
 #define SLOT_FONT5X7        0u  /*   475 B */
@@ -103,6 +103,8 @@ static uint8_t ci_cmp_P(const char *s, PGM_P p, uint8_t pfx) __attribute__((noin
 #define ci_eq_P(s, p)  ci_cmp_P((s), (p), 0u)
 #define ci_pfx_P(s, p) ci_cmp_P((s), (p), 1u)
 static uint8_t ci_eq_ram(const char *a, const char *b) __attribute__((noinline));
+static uint8_t umx_started = 0u;
+static uint8_t umx_connect_target(const char *arg) __attribute__((noinline));
 
 #include "unos_storage.inc"
 #include "coproc_apps.inc"
@@ -174,7 +176,7 @@ static void uart_set_baud(uint8_t u2x, uint16_t ubrr) {
     UCSR0B = _BV(RXEN0) | _BV(TXEN0);
 }
 static void uart_set_9600(void)   { uart_set_baud(_BV(U2X0), 372u); }
-static void uart_set_fast(void)   { uart_set_baud(0u, 1u); } /* 894,886 bps: 320 cyc/B (ESP +0.45%), 14-line 15.7kHz! */
+static void uart_set_fast(void)   { uart_set_baud(0u, 3u); } /* 447,443 bps: 640 cyc/B (ESP -0.11%), 2x FIFO margin! */
 static void uart_tx(uint8_t b) {
     while (!(UCSR0A & _BV(UDRE0))) {}
     UDR0 = b;
@@ -206,16 +208,32 @@ static void spin_wait(uint16_t units) {
 
 static void uart_flush_rx(void) __attribute__((noinline));
 static void uart_flush_rx(void) { while (UCSR0A & _BV(RXC0)) { volatile uint8_t d = UDR0; (void)d; } }
+static void uart_drain_quiet(void) __attribute__((noinline));
+static void uart_drain_quiet(void) {
+    /* Wait until ESP8266 finishes any in-flight burst (~2.5 ms quiet) before retrying */
+    uint16_t quiet = 0u;
+    while (quiet < 12000u) {
+        if (UCSR0A & _BV(RXC0)) { volatile uint8_t d = UDR0; (void)d; quiet = 0u; }
+        else quiet++;
+    }
+}
+static uint8_t ucp_last_rx_err = 0u; /* 1=timeout, 2=DOR0, 3=FE0, 4=RSP_ERROR */
+static uint8_t fb_band_idx = 0u;
 /* Compact 0xA6 short / 0xA5 NO_CRC frame receiver (max_k x 256 poll iterations) */
 static uint8_t coproc_recv_reply(uint8_t expect_op, uint16_t max_k) {
     uint16_t pos = 0u, need = COPROC_HDR_SIZE;
+    ucp_last_rx_err = 1u;
     while (max_k--) {
         uint8_t j = 0u;
         do {
             uint8_t st = UCSR0A;
             if (st & _BV(RXC0)) {
                 uint8_t b = UDR0;
-                if (st & (_BV(DOR0) | _BV(FE0))) return 0u;
+                if (st & (_BV(DOR0) | _BV(FE0))) {
+                    ucp_last_rx_err = (st & _BV(DOR0)) ? 2u : 3u;
+                    if (!uos_coproc_ready) uart_drain_quiet();
+                    return 0u;
+                }
                 if (pos == 0u && b != COPROC_SYNC_MAGIC && b != COPROC_SYNC_SHORT) continue;
                 if (pos < UCP_RX_CAP) rx_buf[pos] = b;
                 pos++;
@@ -235,8 +253,8 @@ static uint8_t coproc_recv_reply(uint8_t expect_op, uint16_t max_k) {
                 }
                 if (pos >= need) {
                     ucp_rx.buf = rx_buf;
-                    if (ucp_rx.hdr.opcode == expect_op) return 1u;
-                    if (ucp_rx.hdr.opcode == COPROC_RSP_ERROR) return 0u;
+                    if (ucp_rx.hdr.opcode == expect_op) { ucp_last_rx_err = 0u; return 1u; }
+                    if (ucp_rx.hdr.opcode == COPROC_RSP_ERROR) { ucp_last_rx_err = 4u; return 0u; }
                     /* Discard stale/out-of-band reply and keep waiting for expect_op */
                     pos = 0u; need = COPROC_HDR_SIZE;
                 }
@@ -256,9 +274,9 @@ static void coproc_tx_frame(uint8_t op, const void *payload, uint16_t len) {
                 if (!uos_audio_bank_ready && (!radio_mode || sync_phase != 3u)) {
                     UosAudioService();
                 }
-                /* At 894,886 bps (320 cyc/B), keep >=20 scanlines before active video (line 229):
-                 * sync_phase != 3 (25..34 lines) | bottom border <= 12 (35..46 lines) | top >= 250 (21..24 lines) */
-                if (sync_phase != 3u || sync_pulse <= 12u || sync_pulse >= 250u) {
+                /* At 447,443 bps (640 cyc/B), start only in early VBlank (25..46 scanlines = 1.6..2.9ms):
+                 * sync_phase != 3 (25..34 lines) | bottom border <= 12 (35..46 lines) */
+                if (sync_phase != 3u || sync_pulse <= 12u) {
                     break;
                 }
             } else if (!radio_mode) {
@@ -298,8 +316,6 @@ static uint8_t coproc_umx_io(uint8_t op, uint8_t sid, uint8_t arg0,
                              const void *data, uint16_t len,
                              coproc_rsp_umx_io_t *rsp_out,
                              const uint8_t **rx_data, uint16_t *rx_len) __attribute__((noinline));
-static uint8_t umx_started = 0u;
-
 static uint8_t coproc_umx_io(uint8_t op, uint8_t sid, uint8_t arg0,
                              const void *data, uint16_t len,
                              coproc_rsp_umx_io_t *rsp_out,
@@ -518,6 +534,7 @@ static void radio_open_stream(void) {
     strcpy_P(radio_label, PSTR("Connecting UMX1..."));
     radio_label_dirty = 1u;
     coproc_apu_radio_sync(1u, 1u);
+    if (!umx_started) (void)umx_connect_target(NULL);
     coproc_rsp_umx_io_t rsp;
     if (coproc_umx_io(COPROC_UMX_OP_POLL, 0u, 0u, NULL, 0u, &rsp, NULL, NULL)) {
         radio_connected = rsp.connected;
@@ -1420,7 +1437,6 @@ static uint8_t ci_cmp_P(const char *s, PGM_P p, uint8_t pfx) {
         if (a == 0) return 1u;
     }
 }
-static uint8_t ci_eq_ram(const char *a, const char *b) __attribute__((noinline));
 static uint8_t ci_eq_ram(const char *a, const char *b) {
     for (;;) {
         char ca = *a++, cb = *b++;
@@ -2901,8 +2917,8 @@ static uint8_t init_coprocessor(void) {
     }
     if (!pong_ok) { uos_coproc_err = 2; return 0; }
 
-    /* Step 2: Binary baud switch to 894,886 bps (320 cyc/B, ESP +0.45%) */
-    coproc_cmd_set_baud_t sb = { 894886ul, 0u, {0, 0, 0} };
+    /* Step 2: Binary baud switch to 447,443 bps (640 cyc/B, ESP -0.11%, 2x FIFO margin) */
+    coproc_cmd_set_baud_t sb = { 447443ul, 0u, {0, 0, 0} };
     coproc_tx_frame(COPROC_CMD_SET_BAUD, &sb, sizeof(sb));
     spin_wait(560u); /* ~50 ms: 14B TX @ 9600 (~15 ms) + ESP 2 ms shift drain */
 
@@ -2922,11 +2938,9 @@ static uint8_t init_coprocessor(void) {
     }
     if (!upload_assets()) { uos_coproc_err = 4; return 0; }
 
-    /* Start UMX1 BEFORE sizing FB band so its heap (~3.5 KiB) is accounted for first */
-    (void)umx_connect_target(NULL);
-
-    /* Try full 288x216 FB (15.5 KiB); on tight real ESP8266 DRAM step down through
-     * 108/54/36/18/12-line bands and probe FB_READ_LINES to pre-allocate tx_scratch! */
+    /* Defer UMX1 start until a network app/radio opens so boot keeps max ESP8266 heap
+     * and avoids un_worker stack pressure on older ESP8266 firmware.
+     * Try full 288x216 FB; on tight ESP8266 DRAM step down and probe FB_READ_LINES! */
     static const uint8_t try_h[6] PROGMEM = { 216u, 108u, 54u, 36u, 18u, 12u };
     uint8_t fb_ok = 0u;
     for (uint8_t hi = 0u; hi < 6u && !fb_ok; hi++) {
@@ -2936,10 +2950,10 @@ static uint8_t init_coprocessor(void) {
             COPROC_FB_FLAG_PACKED_2BPP, 0, {0}, {0}, {0}
         };
         if (coproc_send_and_ack(COPROC_CMD_FB_CONFIG, &fc, sizeof(fc))) {
-            coproc_cmd_fb_read_lines_t rtest = { 0u, 2u, COPROC_FB_PACK_DIRTY_RLE, 0u };
+            coproc_cmd_fb_read_lines_t rtest = { 0u, 1u, COPROC_FB_PACK_DIRTY_RLE, 0u };
             coproc_tx_frame(COPROC_CMD_FB_READ_LINES, &rtest, sizeof(rtest));
             if (coproc_recv_reply(COPROC_RSP_FB_LINES, 2400u)) {
-                fb_band_h = bh; fb_ok = 1u;
+                fb_band_h = bh; fb_band_idx = (uint8_t)(hi + 1u); fb_ok = 1u;
             }
         }
     }
@@ -2949,15 +2963,23 @@ static uint8_t init_coprocessor(void) {
 
 static void show_coproc_err_halt(void) __attribute__((noreturn, noinline));
 static void show_coproc_err_halt(void) {
-    /* Solid blue banner with N white error blocks (N = uos_coproc_err:
-     * 1=PA7, 2=PONG@9600, 3=PONG@894k, 4=assets, 5=FB_READ, 6=FB_CFG, 7=FB_OOM) */
-    memset(row_buf, 0xFF, sizeof(row_buf));
-    uint8_t *ep = row_buf + 4u;
-    for (uint8_t b = 0; b < uos_coproc_err; b++, ep += 6u) {
-        ep[0] = 0x55u; ep[1] = 0x55u; ep[2] = 0x55u;
-    }
-    for (uint16_t a = 16u * UZEOS_FB_STRIDE; a < 32u * UZEOS_FB_STRIDE; a += UZEOS_FB_STRIDE) {
-        UosSpiWrite(UZEOS_FB_BANK, a, row_buf, UZEOS_FB_STRIDE);
+    /* Row 1 (y=16..27): uos_coproc_err white blocks (1=PA7..5=FB_READ,6=FB_CFG,7=OOM)
+     * Row 2 (y=32..39): ucp_last_rx_err gray blocks (1=TMO, 2=DOR0, 3=FE0, 4=RSP_ERR)
+     * Row 3 (y=42..49): fb_band_idx white blocks (1=216,2=108,3=54,4=36,5=18,6=12) */
+    uint8_t counts[3] = { uos_coproc_err, ucp_last_rx_err, fb_band_idx };
+    uint8_t ys[3]     = { 16u, 32u, 42u };
+    uint8_t hs[3]     = { 12u,  8u,  8u };
+    uint8_t cols[3]   = { 0x55u, 0xAAu, 0x55u };
+    for (uint8_t r = 0u; r < 3u; r++) {
+        memset(row_buf, 0xFF, sizeof(row_buf));
+        uint8_t *ep = row_buf + 4u;
+        for (uint8_t b = 0u; b < counts[r] && b < 10u; b++, ep += 6u) {
+            ep[0] = cols[r]; ep[1] = cols[r]; ep[2] = cols[r];
+        }
+        for (uint16_t a = (uint16_t)ys[r] * UZEOS_FB_STRIDE;
+             a < (uint16_t)(ys[r] + hs[r]) * UZEOS_FB_STRIDE; a += UZEOS_FB_STRIDE) {
+            UosSpiWrite(UZEOS_FB_BANK, a, row_buf, UZEOS_FB_STRIDE);
+        }
     }
     spi_restore_fast();
     UosAudioInit();

@@ -76,6 +76,7 @@ static uint8_t coproc_umx_io(uint8_t op, uint8_t sid, uint8_t arg0,
 static void net_open_stream(uint8_t *ok, uint8_t sid, uint8_t svc, PGM_P tgt_p, uint8_t len) __attribute__((noinline));
 static void net_open_stream(uint8_t *ok, uint8_t sid, uint8_t svc, PGM_P tgt_p, uint8_t len) {
     if (*ok) return;
+    if (!umx_started) (void)umx_connect_target(NULL);
     coproc_rsp_umx_io_t rsp;
     char tgt[6];
     strcpy_P(tgt, tgt_p);
