@@ -67,7 +67,9 @@ static uint32_t coproc_arena_used = 0ul;
 static uint8_t custom_ws[4] = { 0x00, 0xFF, 0xAD, 0xD1 };
 static uint8_t custom_tb[4] = { 0x00, 0xFF, 0x40, 0x2F };
 static uint8_t cur_wallpaper = 0u; /* 0=Solid (default off), 1..4=Tiled, 5=Custom Image */
-static uint8_t uze_return_en = 1u; /* Bootloader 6 AT+UNRETURN="UNOS.UZE" */
+static uint8_t uze_return_en = 1u; /* 0=OFF, 1=1x RAM-only, 2=SHELL sticky (AT+UNRETURN) */
+static uint8_t uze_hide_pres = 0u; /* 0=SHOW (default ON), 1=HIDE (AT+UNPRESENCE) */
+static uint8_t uze_bl6_sync  = 0u; /* bit0=sync theme, bit1=sync presence on BL6 exit */
 static uint8_t ctrl_pal_sel = 0u;  /* 0..3 = WS[0..3], 4..7 = TB[0..3] */
 
 /* Clipboard state (text lives in SPI RAM Bank 1 at CLIP_SPI_ADDR) */

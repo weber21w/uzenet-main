@@ -213,6 +213,11 @@ typedef enum {
     BL6_PHASE_NET_SD_WRITE_FAT,
     BL6_PHASE_NET_SD_DIR_READ,
     BL6_PHASE_NET_SD_DIR_WRITE,
+    BL6_PHASE_UNFS_SEEK_FAT,
+    BL6_PHASE_UNFS_UNPK,
+    BL6_PHASE_UNFS_SUPER,
+    BL6_PHASE_UNFS_HDR,
+    BL6_PHASE_UNFS_FLASH,
     BL6_PHASE_BOOTING
 } UnBoot6Phase;
 
@@ -312,12 +317,13 @@ enum {
     BL6_THEME_COUNT      = 11u
 };
 
-#define BL6_SETTINGS_COUNT     10u
+#define BL6_SETTINGS_COUNT     12u
+#define BL6_SETTINGS_VISIBLE   10u
 #define BL6_LAN_PUSH_PORT      6060u
 
 /* Persistent user preferences (stored in ESP8266 NVS or CUzeBox-EX prefs file) */
 #define BL6_PREFS_MAGIC        0x364C4255u /* "UBL6" */
-#define BL6_PREFS_VERSION      2u
+#define BL6_PREFS_VERSION      3u
 
 typedef struct {
     uint32_t magic;
@@ -335,6 +341,8 @@ typedef struct {
     uint8_t  lan_push;          /* 0 = OFF (default), 1 = listen on LAN TCP :6060 */
     uint8_t  return_sticky;     /* 0 = one-shot return_rom, 1 = sticky shell return */
     char     return_rom[13];    /* Optional 8.3 SD ROM to auto-boot on next reset (e.g. "UNOS.UZE") */
+    /* v3 additions (backward-compatible with v1/v2 blobs) */
+    uint8_t  hide_presence;     /* 0 = SHOW (default ON), 1 = HIDE online presence */
 } UnBoot6Prefs;
 
 typedef struct {
@@ -622,16 +630,31 @@ typedef struct {
     uint8_t      fav_count;
     char         favs[BL6_MAX_FAVS][13];
     uint8_t      settings_sel;
+    uint8_t      settings_scroll;
     uint8_t      prev_view_mode;
     uint8_t      kb_scan;
     uint8_t      kb_up;
     uint8_t      kb_ext;
     uint8_t      kb_pause;
-    /* Return-to-ROM (AT+UNRETURN) & LAN Dev Push (:6060) state */
+    /* Return-to-ROM (AT+UNRETURN), Presence Privacy, AT+UNBOOT & U:/ UNOSFS state */
     uint8_t      lan_push;
+    uint8_t      hide_presence;      /* 0 = SHOW (default), 1 = HIDE */
     uint8_t      return_sticky;
+    uint8_t      return_ram_only;    /* 1 = transient RAM-only return (0 NVS flash writes) */
     char         return_rom[13];
     uint32_t     return_boot_cluster;
+    char         pending_boot_target[24]; /* RAM-only AT+UNBOOT target (ROM, ID, or "@U:/NAME.UZE") */
+    uint32_t     unfs_img_cluster;   /* Optional SD:/UNOSFS.IMG root cluster */
+    uint32_t     unfs_cont_clus;     /* Active container first cluster (UNOSFS.IMG or UNOS.UZE) */
+    uint32_t     unfs_cur_clus;      /* Current FAT cluster while seeking/streaming UNOSFS */
+    uint16_t     unfs_sec_in_clus;   /* Sector offset within unfs_cur_clus */
+    uint16_t     unfs_skip_secs;     /* Remaining sectors to skip during FAT seek */
+    uint16_t     unfs_base_sec;      /* Sector offset of UNOSFS Block 0 inside container */
+    uint8_t      unfs_super_sec;     /* 0..3 sector index inside Block 0 scan */
+    uint8_t      unfs_next_phase;    /* Phase to enter when FAT seek completes */
+    uint8_t      unfs_page_half;     /* 0 or 1 within 512 B sector for OP_FLASH_PAGE */
+    uint32_t     unfs_file_size;     /* Matched .UZE size in bytes inside U:/ */
+    char         unfs_target[13];    /* Target 8.3 filename inside U:/ */
     char         lan_ip[16];
     uint8_t      lan_dl_active;
     char         lan_filename[13];
@@ -701,6 +724,12 @@ void un_boot6_play_sfx(UnBoot6Host *h, uint8_t sfx);
 
 /* Set the station IPv4 string shown in Settings for LAN Dev Push (:6060) */
 void un_boot6_set_lan_ip(UnBoot6Host *h, const char *ip);
+
+/* Arm a transient RAM-only one-shot return-to-ROM (0 NVS flash writes) */
+void un_boot6_set_ram_return(UnBoot6Host *h, const char *rom);
+
+/* Arm a transient RAM-only one-shot launch handoff (SD ROM, Online ID, or "@U:/NAME.UZE") */
+void un_boot6_set_pending_boot(UnBoot6Host *h, const char *target);
 
 #ifdef __cplusplus
 }

@@ -1008,6 +1008,9 @@ static esp_at_cmd_struct un_identity_command[]={
 #endif
 #if defined(CONFIG_UN_BOOT6_HOST) && !defined(UN_NET_HOST_TEST)
     ,{"+UNRETURN",NULL,un_return_query,un_return_setup,NULL}
+    ,{"+UNBOOT",NULL,un_boot_query,un_boot_setup,NULL}
+    ,{"+UNPRESENCE",NULL,un_presence_query,un_presence_setup,NULL}
+    ,{"+UNTHEME",NULL,un_theme_query,un_theme_setup,NULL}
 #endif
 };
 static void un_start(void) {

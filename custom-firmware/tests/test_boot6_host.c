@@ -1853,6 +1853,210 @@ static void test_live_players_tab_badges_and_join(void)
     }
 }
 
+typedef struct {
+    SimEnv       *env;
+    UnBoot6Prefs  prefs;
+    uint8_t       has_prefs;
+    uint32_t      save_calls;
+} UnosPrefsCtx;
+
+static void up_tx(void *c, const uint8_t *d, size_t n) { sim_tx(((UnosPrefsCtx *)c)->env, d, n); }
+static void up_baud(void *c, uint32_t b) { sim_set_baud(((UnosPrefsCtx *)c)->env, b); }
+static void up_rel(void *c, uint8_t r) { sim_on_release(((UnosPrefsCtx *)c)->env, r); }
+static bool up_load(void *c, UnBoot6Prefs *out)
+{
+    UnosPrefsCtx *u = (UnosPrefsCtx *)c;
+    if (!u->has_prefs) return false;
+    *out = u->prefs;
+    return true;
+}
+static bool up_save(void *c, const UnBoot6Prefs *in)
+{
+    UnosPrefsCtx *u = (UnosPrefsCtx *)c;
+    u->prefs = *in;
+    u->has_prefs = 1u;
+    u->save_calls++;
+    return true;
+}
+
+static void test_unos_integration(void)
+{
+    const uint8_t probe[4] = { BL6_PROBE_ESC, 'B', 'L', '6' };
+
+    /* 1. Scrollable Settings items 10 (Boot Shell: UNOS.UZE) & 11 (Presence: SHOW->HIDE, default SHOW) */
+    {
+        SimEnv env;
+        UnosPrefsCtx up;
+        memset(&env, 0, sizeof(env));
+        memset(&up, 0, sizeof(up));
+        up.env = &env;
+        env.sd_img = build_fat16_image(&env.sd_sectors);
+
+        UnBoot6Io io;
+        memset(&io, 0, sizeof(io));
+        io.tx = up_tx;
+        io.set_baud = up_baud;
+        io.on_release = up_rel;
+        io.load_prefs = up_load;
+        io.save_prefs = up_save;
+        io.ctx = &up;
+        un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+        assert(env.host.hide_presence == 0u); /* Default ON (visible) */
+
+        un_boot6_feed(&env.host, probe, sizeof(probe));
+        env.tx_len = 0;
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+
+        /* Open Settings, scroll down to item 10 (Boot Shell) and activate -> sticky UNOS.UZE */
+        sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_SELECT, 0u);
+        assert(env.host.view_mode == BL6_VIEW_SETTINGS);
+        for (int k = 0; k < 10; ++k) {
+            sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+            sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_DOWN, 0u);
+        }
+        assert(env.host.settings_sel == 10u);
+        assert(env.host.settings_scroll == 1u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_A, 0u);
+        assert(env.host.return_sticky == 1u);
+        assert(strcmp(env.host.return_rom, "UNOS.UZE") == 0);
+        assert(up.prefs.return_sticky == 1u && strcmp(up.prefs.return_rom, "UNOS.UZE") == 0);
+
+        /* Step down to item 11 (Presence) -> toggle SHOW -> HIDE and verify prefs v3 */
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_DOWN, 0u);
+        assert(env.host.settings_sel == 11u && env.host.settings_scroll == 2u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_A, 0u);
+        assert(env.host.hide_presence == 1u);
+        assert(up.prefs.version == BL6_PREFS_VERSION && up.prefs.hide_presence == 1u);
+        free(env.sd_img);
+    }
+
+    /* 2. RAM-only one-shot AT+UNRETURN: auto-boots RADIO.UZE with ZERO NVS flash writes! */
+    {
+        SimEnv env;
+        UnosPrefsCtx up;
+        memset(&env, 0, sizeof(env));
+        memset(&up, 0, sizeof(up));
+        up.env = &env;
+        env.sd_img = build_fat16_image(&env.sd_sectors);
+        env.eeprom[BL6_EEPROM_BOOT_ADDR] = 2u;
+
+        UnBoot6Io io;
+        memset(&io, 0, sizeof(io));
+        io.tx = up_tx;
+        io.set_baud = up_baud;
+        io.on_release = up_rel;
+        io.load_prefs = up_load;
+        io.save_prefs = up_save;
+        io.ctx = &up;
+        un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+        un_boot6_set_ram_return(&env.host, "RADIO.UZE");
+
+        un_boot6_feed(&env.host, probe, sizeof(probe));
+        env.tx_len = 0;
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+
+        assert(env.released == 1u && env.release_reason == BL6_RELEASE_BOOT_SD);
+        assert(env.boot_sd_cluster == 3u);
+        assert(env.eeprom[BL6_EEPROM_BOOT_ADDR] == 1u);
+        assert(up.save_calls == 0u); /* GUARANTEED 0 NVS flash writes! */
+        free(env.sd_img);
+    }
+
+    /* 3. RAM-only AT+UNBOOT online ROM ID ("NETGAME1") -> streams directly to AVR flash & boots! */
+    {
+        SimEnv env;
+        NetMock nm;
+        LiveMock lm;
+        memset(&env, 0, sizeof(env));
+        env.sd_img = build_fat16_image(&env.sd_sectors);
+        init_net_mock(&nm, &env);
+        memset(&lm, 0, sizeof(lm));
+        lm.nm = &nm;
+
+        UnBoot6Io io;
+        memset(&io, 0, sizeof(io));
+        io.tx = live_sim_tx;
+        io.set_baud = live_sim_baud;
+        io.on_release = live_sim_rel;
+        io.http_get_range = live_mock_http_get;
+        io.ctx = &lm;
+        un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+        un_boot6_set_pending_boot(&env.host, "NETGAME1");
+
+        un_boot6_feed(&env.host, probe, sizeof(probe));
+        env.tx_len = 0;
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+
+        assert(env.host.net_dl_ok == 1u && env.host.net_dl_err == 0u);
+        assert(env.flash_calls == 6u);
+        assert(memcmp(env.flash, nm.rom_a + 512u, 1536u) == 0);
+        assert(env.boot_app_called == 1u && env.released == 1u);
+        free(env.sd_img);
+    }
+
+    /* 4. RAM-only AT+UNBOOT "@U:/MINI.UZE" inside SD:/UNOSFS.IMG (multi-cluster FAT chain!) */
+    {
+        SimEnv env;
+        memset(&env, 0, sizeof(env));
+        env.sd_img = build_fat16_image(&env.sd_sectors);
+
+        /* Add UNOSFS.IMG at root entry 3, starting at cluster 8 (chain 8..15 = 8 KiB = 2 UNFS blocks) */
+        uint8_t *root = env.sd_img + 3 * 512;
+        memcpy(root + 96, "UNOSFS  IMG", 11);
+        root[96 + 11] = 0x20;
+        wr16(root + 96 + 26, 8u);
+        wr32(root + 96 + 28, 8192u);
+        /* Build FAT16 chain (LBA 2): 8->9->10->11->12->13->14->15->0xFFFF (spc=2 -> 16 sectors) */
+        uint8_t *fat = env.sd_img + 2 * 512;
+        for (uint16_t c = 8u; c < 15u; ++c) {
+            wr16(fat + c * 2u, (uint16_t)(c + 1u));
+        }
+        wr16(fat + 15u * 2u, 0xFFFFu);
+
+        /* Cluster 8 = LBA 4 + (8-2)*2 = 16 -> UNOSFS Block 0 (LBAs 16..23) */
+        uint8_t *blk0 = env.sd_img + 16 * 512;
+        wr32(blk0 + 0, 0x53464E55u); /* "UNFS" */
+        wr16(blk0 + 4, 1u);
+        wr16(blk0 + 6, 2u);
+        blk0[8] = 1u;
+        /* Put UnfsEntry #9 (in sector 1 of Block 0, offset 512 + 32) to verify multi-sector dir scan */
+        uint8_t *ue = blk0 + 512 + 32;
+        strcpy((char *)ue, "MINI.UZE");
+        ue[13] = 3u;           /* FS_TYPE_UZE */
+        wr16(ue + 14, 1u);     /* start_blk = 1 (LBAs 24..31) */
+        wr16(ue + 16, 1u);     /* blk_cnt = 1 */
+        wr32(ue + 18, 1536u);  /* 512 B header + 1024 B (4 flash pages) */
+
+        /* Block 1 = LBA 24: .UZE header + 1024 B deterministic program bytes */
+        uint8_t *rom = env.sd_img + 24 * 512;
+        make_uze_header(rom, "Mini UNFS Game", "UNOS", 2026, 1024u, false);
+        for (size_t i = 0; i < 1024u; ++i) {
+            rom[512u + i] = (uint8_t)((i * 7u) ^ 0x5Au);
+        }
+
+        UnBoot6Io io;
+        memset(&io, 0, sizeof(io));
+        io.tx = sim_tx;
+        io.set_baud = sim_set_baud;
+        io.on_release = sim_on_release;
+        io.ctx = &env;
+        un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+        un_boot6_set_pending_boot(&env.host, "@U:/MINI.UZE");
+
+        un_boot6_feed(&env.host, probe, sizeof(probe));
+        env.tx_len = 0;
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+
+        assert(env.flash_calls == 4u);
+        assert(memcmp(env.flash, rom + 512u, 1024u) == 0);
+        assert(env.boot_app_called == 1u && env.released == 1u);
+        free(env.sd_img);
+    }
+}
+
 int main(void)
 {
     test_crc16_and_rle();
@@ -1867,7 +2071,8 @@ int main(void)
     test_lan_dev_push_direct_and_sd();
     test_eeprom_safe_delay_and_sd_crc_settings();
     test_live_players_tab_badges_and_join();
-    printf("PASS: un_boot6_host (BL6 v6.0: LIVE players RULIV1 + one-click join, BL5 parity, PS/2 keyboard, AT+UNRETURN, LAN Dev Push :6060, EEPROM 0x17 Safe Delay + SD CRC, CUEX/UZENET/Custom RGB themes, chiptune music, prefs v2; sizeof=%zu B)\n",
+    test_unos_integration();
+    printf("PASS: un_boot6_host (BL6 v6.0: UNOS integration [Boot Shell, Presence privacy, RAM-only AT+UNRETURN/AT+UNBOOT, U:/ UNOSFS launch], LIVE players RULIV1, BL5 parity, PS/2 keyboard, LAN Dev Push :6060, prefs v3; sizeof=%zu B)\n",
            sizeof(UnBoot6Host));
     return 0;
 }
