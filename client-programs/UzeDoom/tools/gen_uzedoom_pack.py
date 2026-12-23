@@ -286,7 +286,19 @@ def convert_to_blob(src_path: Path, code: str, title: str) -> tuple[bytes, dict]
         orig_seg = ep & 0x7FF
         dc = ep >> 11
         door = (dc - 1) if dc else 0xFF
-        v0, v1, _, _, _, _ = raw_seg_info[orig_seg]
+        v0, v1, fsec, pi_back, flags4, _ = raw_seg_info[orig_seg]
+        # Tag 2-sided portal edges touching a lift sector with (0x80 | lift_idx) so
+        # lowering walls/lifts (e.g. E1M8 start, E1M1 zigzag, MAP07) become walkable & shootable!
+        if door == 0xFF and (flags4 & 0x08):
+            bsec = edge_front_sec.get((v1, v0), prof_to_sec.get(pi_back, 0xFF))
+            if bsec == fsec and (v1, v0) not in edge_front_sec:
+                for cand in range(n_sectors):
+                    if cand != fsec and sec_prof_id[cand] == pi_back:
+                        bsec = cand
+                        break
+            lid = sec_lift[fsec] if sec_lift[fsec] else (sec_lift[bsec] if bsec != 0xFF else 0)
+            if 1 <= lid <= MAX_LIFTS:
+                door = 0x80 | (lid - 1)
         x0, y0 = verts[v0]
         x1, y1 = verts[v1]
         col_edges.append((x0, y0, x1, y1, door))

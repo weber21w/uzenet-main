@@ -57,9 +57,9 @@ static uint16_t dist_approx(int16_t dx, int16_t dy) {
 #define MAX_BOTS       3u
 #define MAX_PROJS      6u
 #define MAX_PARTICLES  18u
-#define PLAYER_EYE_Z   21    /* half-Doom units (42 Doom units) */
+#define PLAYER_EYE_Z   20    /* half-Doom units (40 Doom units) */
 #define PLAYER_RADIUS  8     /* half-Doom units (16 Doom units) */
-#define MAX_STEP_UP    12    /* half-Doom units (24 Doom units) */
+#define MAX_STEP_UP    16    /* half-Doom units (32 Doom units; absorbs 8-unit map quantization e.g. E1M1 water!) */
 
 typedef struct {
     int32_t  x_q4, y_q4;   /* world half-Doom units in Q4 */
@@ -245,6 +245,25 @@ static uint8_t door_is_passable(uint8_t d) {
     return ((int16_t)(cz - dd.floor_z) >= 6) ? 1u : 0u; /* >= 24 half-Doom = 48 Doom units clearance */
 }
 
+static uint8_t edge_is_passable(uint8_t tag, int16_t cur_z, uint8_t is_ray) {
+    if (tag == 0xFFu) return 0u;
+    if (tag & 0x80u) {
+        uint8_t l = (uint8_t)(tag & 0x7Fu);
+        if (l >= g_map.lift_count) return 1u;
+        UzLiftDef ld;
+        spiram_read_block(SPIRAM_MAP_BASE + (uint32_t)g_map.off_lifts + (uint32_t)l * sizeof(UzLiftDef),
+                          (uint8_t *)&ld, sizeof(ld));
+        int8_t fl = (int8_t)(g_lifts[l].cur_z_q2 >> 2);
+        int8_t cl = 0;
+        map_read_sec(ld.sector, 0, &cl, 0);
+        int16_t fz = (int16_t)((int16_t)fl << g_map.z_shift);
+        int16_t cz = (int16_t)((int16_t)cl << g_map.z_shift);
+        if (cz - fz < (is_ray ? 14 : 22)) return 0u;
+        return (is_ray || fz <= cur_z + MAX_STEP_UP) ? 1u : 0u;
+    }
+    return door_is_passable(tag);
+}
+
 /* Division-free distance^2 from point (px,py) to segment (x0,y0)-(x1,y1) < r^2 */
 static uint8_t point_hits_seg(int16_t px, int16_t py,
                               int16_t x0, int16_t y0, int16_t x1, int16_t y1,
@@ -307,7 +326,7 @@ static uint8_t can_stand_at(int16_t x, int16_t y, int16_t cur_z, int16_t r) {
         for (uint8_t k = 0; k < cnt; k++) {
             if ((ce[k].x0 < xlo && ce[k].x1 < xlo) || (ce[k].x0 > xhi && ce[k].x1 > xhi)) continue;
             if ((ce[k].y0 < ylo && ce[k].y1 < ylo) || (ce[k].y0 > yhi && ce[k].y1 > yhi)) continue;
-            if (ce[k].door != 0xFFu && door_is_passable(ce[k].door)) continue;
+            if (edge_is_passable(ce[k].door, cur_z, 0u)) continue;
             if (point_hits_seg(x, y, ce[k].x0, ce[k].y0, ce[k].x1, ce[k].y1, r)) return 0u;
         }
     }
@@ -709,7 +728,7 @@ static uint16_t raycast_wall_hit(int16_t px, int16_t py, int16_t dx, int16_t dy,
                           g_shared_scratch, (uint16_t)cnt * sizeof(UzColEdge9));
         const UzColEdge9 *ce = (const UzColEdge9 *)g_shared_scratch;
         for (uint8_t k = 0; k < cnt; k++) {
-            if (ce[k].door != 0xFFu && door_is_passable(ce[k].door)) continue;
+            if (edge_is_passable(ce[k].door, 0, 1u)) continue;
             int32_t sx = (int32_t)ce[k].x1 - ce[k].x0;
             int32_t sy = (int32_t)ce[k].y1 - ce[k].y0;
             int32_t den = (int32_t)dx * sy - (int32_t)dy * sx;

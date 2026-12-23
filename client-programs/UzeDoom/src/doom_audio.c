@@ -206,6 +206,8 @@ static uint8_t sfx_to_pack_index(uint8_t sfx_id) {
     }
 }
 
+static int8_t voice_sample(SfxVoice *vc);
+
 void doom_audio_trigger(uint8_t sfx_id) {
     uint8_t idx = sfx_to_pack_index(sfx_id);
     if (idx >= UZ_SFX_PACK_COUNT) return;
@@ -230,6 +232,31 @@ void doom_audio_trigger(uint8_t sfx_id) {
     vc->index       = 0;
     vc->sub         = vc->div; /* decode first sample immediately */
     vc->nibble_lo   = 0u;
+
+    /* Retro-mix the new SFX directly into g_audio_ring starting just 64 samples (~4.0 ms!)
+     * ahead of g_audio_rpos up to g_audio_wpos -> instant SFX response with zero pause,
+     * while preserving the full 768-sample (48.8 ms) music cushion! */
+    uint16_t rp;
+#ifdef __AVR__
+    uint8_t sreg = SREG;
+    cli();
+    rp = g_audio_rpos;
+    SREG = sreg;
+#else
+    rp = g_audio_rpos;
+#endif
+    uint16_t filled = (uint16_t)((g_audio_wpos - rp) & AUDIO_RING_MASK);
+    if (filled > 64u && filled <= 896u) {
+        uint16_t pos = (uint16_t)((rp + 64u) & AUDIO_RING_MASK);
+        uint16_t rem = (uint16_t)(filled - 64u);
+        while (rem--) {
+            int16_t mix = (int16_t)g_audio_ring[pos] + (int16_t)voice_sample(vc);
+            if (mix < 4) mix = 4;
+            else if (mix > 251) mix = 251;
+            g_audio_ring[pos] = (uint8_t)mix;
+            pos = (uint16_t)((pos + 1u) & AUDIO_RING_MASK);
+        }
+    }
 }
 
 static int8_t ima_decode_nibble(uint8_t code, int16_t *pred_io, int8_t *idx_io) {

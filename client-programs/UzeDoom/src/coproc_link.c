@@ -511,11 +511,17 @@ uint8_t coproc_link_stream_ccc_rows(uint32_t dst_fb_base, uint8_t dst_row0,
         if (g_coproc_info.turbo_358) {
             /* Dynamically fit the largest 1..3 row burst into the remaining blanking window! */
             uint8_t pumped = 0u;
+            uint8_t refilled = 0u;
             for (;;) {
                 uint16_t sl = read_scanline_atomic();
+                if (!refilled && (sl >= VBLANK_LINE || (sl >= 9u && sl <= 42u))) {
+                    doom_audio_music_refill_raw();
+                    refilled = 1u;
+                    sl = read_scanline_atomic();
+                }
                 uint8_t avail = 0u;
                 if (sl >= VBLANK_LINE && sl <= 258u) avail = (uint8_t)(258u - sl);
-                else if (sl >= 9u && sl <= 52u) avail = (uint8_t)(52u - sl);
+                else if (sl >= 9u && sl <= 46u) avail = (uint8_t)(46u - sl);
                 if (avail >= 31u && rem_rows >= 3u)      { batch = 3u; break; }
                 else if (avail >= 22u && rem_rows >= 2u) { batch = 2u; break; }
                 else if (avail >= 12u)                   { batch = 1u; break; }
@@ -526,10 +532,8 @@ uint8_t coproc_link_stream_ccc_rows(uint32_t dst_fb_base, uint8_t dst_row0,
             }
         } else {
             wait_blank_window(21u);
+            doom_audio_music_refill_raw();
         }
-        /* Refill SRAM music cache right inside VBLANK (< 0.7 scanlines) so multi-frame
-         * streaming during motion NEVER starves music! */
-        doom_audio_music_refill_raw();
 
         coproc_cmd_fb_read_lines_t req;
         req.start_line = (uint16_t)(src_y0 + (uint16_t)r * 4u);
@@ -615,11 +619,18 @@ uint8_t coproc_link_stream_ccc_delta(uint32_t dst_fb_base, uint8_t dst_row0,
              * - Top blanking  (lines   9.. 50, 41 lines): 2 rows (CAP256(2), ~26 lines) + 1 row (~13 lines) = 3 rows
              * Leaves >= 6-line safety margin before PREFETCH_ROW0_START (line 56) -> zero SPI clash! */
             uint8_t pumped = 0u;
+            uint8_t refilled = 0u;
             for (;;) {
                 uint16_t sl = read_scanline_atomic();
+                /* Refill BEFORE measuring avail so top-blanking never creeps into PREFETCH_ROW0 (line 56)! */
+                if (!refilled && (sl >= VBLANK_LINE || (sl >= 9u && sl <= 40u))) {
+                    doom_audio_music_refill_raw();
+                    refilled = 1u;
+                    sl = read_scanline_atomic();
+                }
                 uint8_t avail = 0u;
                 if (sl >= VBLANK_LINE && sl <= 258u) avail = (uint8_t)(258u - sl);
-                else if (sl >= 9u && sl <= 50u) avail = (uint8_t)(50u - sl);
+                else if (sl >= 9u && sl <= 46u) avail = (uint8_t)(46u - sl);
                 if (avail >= 68u)      { cap_flag = COPROC_FB_READ_CAP256(4u); break; }
                 else if (avail >= 48u) { cap_flag = COPROC_FB_READ_CAP256(3u); break; }
                 else if (avail >= 32u) { cap_flag = COPROC_FB_READ_CAP256(2u); break; }
@@ -631,11 +642,9 @@ uint8_t coproc_link_stream_ccc_delta(uint32_t dst_fb_base, uint8_t dst_row0,
             }
         } else {
             wait_blank_window(21u);
+            doom_audio_music_refill_raw();
             cap_flag = COPROC_FB_READ_CAP256(1u);
         }
-        /* Top up SRAM music cache right inside this safe VBLANK window (< 0.7 scanlines!)
-         * so full-screen motion spanning 2-3 frames NEVER starves music! */
-        doom_audio_music_refill_raw();
 
         coproc_cmd_fb_read_lines_t req;
         req.start_line = (uint16_t)(src_y0 + (uint16_t)r * 4u);

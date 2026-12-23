@@ -20,8 +20,8 @@ void spiram_wait_main_safe(void) {
         uint16_t a, b;
         do { a = g_scanline; b = g_scanline; } while (a != b);
         if (a < 50u || a >= VBLANK_LINE) {
-            /* Safe blanking window: top up SRAM music cache (< 1 scanline; 4 cyc no-op if full!) */
-            doom_audio_music_refill_raw();
+            /* Safe blanking window: top up SRAM music cache with >= 14 lines margin before prefetch */
+            if (a < 42u || a >= VBLANK_LINE) doom_audio_music_refill_raw();
             return;
         }
         if (!pumped && a >= ACTIVE_START_LINE && a <= 152u) {
