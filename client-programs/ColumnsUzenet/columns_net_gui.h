@@ -1,22 +1,63 @@
 /* This ROM trades the CPU player for networking, like AmoeNet. */
-static const int8_t network_font[] PROGMEM="ABCDEFGHIJKLMNOPQRSTUVWXYZ>!";
-static void NetworkScreen(const char *message) {
-    FillVram(RAM_TILES_COUNT);
+static const int8_t network_font[] PROGMEM="ABCDEFGHIJKLMNOPQRSTUVWXYZ>:?!";
+static void NetworkLoadFont(void) {
     rtl_RamifyFontEx(0,network_font,charlist,compfont,0,0x37,false);
+    /* Paint crisp '.' (tile 30) and '-' (tile 31) in spare RAM tiles. */
+    memset(ram_tiles+30u*64u,0,128u);
+    ram_tiles[30u*64u+5u*8u+3u]=0x37;ram_tiles[30u*64u+5u*8u+4u]=0x37;
+    ram_tiles[30u*64u+6u*8u+3u]=0x37;ram_tiles[30u*64u+6u*8u+4u]=0x37;
+    for(u8 i=2u;i<6u;i++) ram_tiles[31u*64u+3u*8u+i]=0x37;
+}
+static void NetworkPrintRam(u8 y,const char *s) {
+    for(u8 row=0u;row<2u && *s;row++) {
+        u8 len=0u;
+        while(s[len] && s[len]!='\n') len++;
+        u8 x=len<VRAM_TILES_H?(u8)((VRAM_TILES_H-len)>>1):0u;
+        for(u8 i=0u;i<len;i++) {
+            u8 c=(u8)s[i];
+            if(c>='a' && c<='z') c=(u8)(c-('a'-'A'));
+            if(x<VRAM_TILES_H) {
+                if(c>='0' && c<='9') rtl_SetVram(x,y,(u8)(RAM_TILES_COUNT+41u+(c-'0')));
+                else if(c=='.') rtl_SetVram(x,y,30u);
+                else if(c=='-') rtl_SetVram(x,y,31u);
+                else if(c!=' ') {
+                    u8 t=rtl_FindChar((int8_t)c,network_font);
+                    if(t<RAM_TILES_COUNT) rtl_SetVram(x,y,t);
+                }
+            }
+            x++;
+        }
+        s+=len;
+        if(*s=='\n') s++;
+        y=(u8)(y+2u);
+    }
+}
+static void NetworkScreenBase(const char *footer) {
+    FillVram(RAM_TILES_COUNT);
+    NetworkLoadFont();
     rtl_Print(8,6,PSTR("COLUMNS UZENET"));
+    rtl_Print(4,22,footer);
+}
+static void NetworkScreen(const char *message) {
+    NetworkScreenBase(PSTR("SELECT TO CANCEL"));
     rtl_Print(4,12,message);
-    rtl_Print(4,22,PSTR("SELECT TO CANCEL"));
+}
+static void NetworkScreenStatus(const char *ram_msg,const char *fallback_p,const char *footer) {
+    NetworkScreenBase(footer);
+    if(ram_msg && ram_msg[0]) NetworkPrintRam(12,ram_msg);
+    else rtl_Print(4,12,fallback_p);
 }
 static void ColumnsNetworkErrorScreen(void) {
-    NetworkScreen(PSTR("CONNECTION LOST"));
+    NetworkScreenStatus(ColumnsNetworkStatusText(),PSTR("CONNECTION LOST"),PSTR("PRESS START OR SELECT"));
     ColumnsNetworkClose();
+    while(ReadJoypad(0)&(BTN_SELECT|BTN_START)) WaitVsync(1);
     while(!(ReadJoypad(0)&(BTN_SELECT|BTN_START))) WaitVsync(1);
     game_state=GS_TITLE;
 }
 static void DoUzenetMenu(void) {
     NetworkScreen(PSTR("CONNECTING"));
     ColumnsNetworkBegin();
-    u8 shown=255;
+    u8 shown=255,shown_rev=255;
     while(ColumnsNetworkPhase()!=CN_PLAY) {
         ColumnsNetworkPoll();
         if(ReadJoypad(0)&BTN_SELECT) { ColumnsNetworkClose(); return; }
@@ -38,9 +79,14 @@ static void DoUzenetMenu(void) {
             network_lost=network_done=0;
             state[0]=state[1]=0; /* Shared load barrier starts both wells. */
             ColumnsNetworkLoaded();
-        } else if(shown!=phase) {
-            NetworkScreen(phase==CN_MATCH?PSTR("WAITING FOR PLAYER"):PSTR("CONNECTING"));
-            shown=phase;
+        } else if(phase!=CN_FAIL_STATUS) {
+            u8 rev=ColumnsNetworkStatusRev();
+            if(shown!=phase || shown_rev!=rev) {
+                NetworkScreenStatus(ColumnsNetworkStatusText(),
+                    phase==CN_MATCH?PSTR("WAITING FOR PLAYER"):PSTR("CONNECTING"),
+                    PSTR("SELECT TO CANCEL"));
+                shown=phase;shown_rev=rev;
+            }
         }
         WaitVsync(1);
     }

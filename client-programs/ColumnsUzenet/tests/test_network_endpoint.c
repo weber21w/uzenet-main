@@ -15,9 +15,14 @@ static u8 clock_crossed;
 static unsigned millis,rx_head,rx_tail,tx_head,tx_tail,requests,dropped,exchange,max_burst;
 static u8 rx_wire[64],tx_wire[8],discard,drop_done;
 static unsigned baud;
-static u8 entered_sent, mute_entry;
+static u8 uart_enabled, entered_sent, mute_entry, reject_fast_baud, baud_replies, status_replies;
 u16 GetVsyncCounter(void) { return (u16)(millis/17u); }
-void ColumnsUartSet115200(void) { baud=115200; }
+void ColumnsUartConfigure(u8 ubrr, u8 enable_rxtx) {
+    baud = ubrr == COLUMNS_UART_UBRR_149148 ? 149148u
+         : ubrr == COLUMNS_UART_UBRR_115200 ? 115200u : 9600u;
+    uart_enabled = enable_rxtx;
+}
+void ColumnsUartSet115200(void) { ColumnsUartConfigure(COLUMNS_UART_UBRR_115200, 1u); }
 void um_drive(u8 low) { (void)low; }
 u8 um_pin(void) { return net.serial.phase!=UM_LOW_ACK; }
 u8 UartUnreadCount(void) { return (u8)((rx_head-rx_tail)&63u); }
@@ -50,13 +55,34 @@ u8 ue_start(const u8 config[19],u32 time) {
     u32 seed=0x12345678UL;memcpy(client.seed,&seed,4);return 0;
 }
 static void uart_tick(void) {
-    /* Six UART bytes/ms at 57,600; seven-byte AVR TX ring is real. */
     for(unsigned i=0;i<11u && tx_head!=tx_tail;i++) {
         u8 byte=tx_wire[tx_tail];tx_tail=(tx_tail+1u)&7u;
         unsigned n=un_receive(&command,byte);
         if(n) {
+            if(command.data[0]==UN_SET_BAUD) {
+                assert(baud==9600u);
+                assert(n==5u || n==6u);
+                if(n==6u && reject_fast_baud) {
+                    u8 err[2]={UN_SET_BAUD,4u};
+                    un_send(UN_ERROR,err,2u);
+                } else {
+                    u8 rep[5]={command.data[1],command.data[2],command.data[3],command.data[4],n==6u?command.data[5]:6u};
+                    un_send(UN_SET_BAUD_REPLY,rep,5u);
+                    baud_replies++;
+                }
+                continue;
+            }
             assert(command.data[0]==UM_REQUEST);requests++;
             if(command.data[2]==UM_EXCHANGE) ++exchange;
+            if(command.data[2]==UM_STATUS_TEXT) {
+                const char *msg="Peer disconnected";
+                u8 rep[32];u8 len=(u8)strlen(msg);
+                rep[0]=command.data[1];rep[1]=UM_OK;rep[2]=1u;rep[3]=0u;rep[4]=len;rep[5]=0u;
+                memcpy(rep+6,msg,len);
+                un_send(UM_REPLY,rep,(u8)(6u+len));
+                status_replies++;
+                continue;
+            }
             discard=(u8)(!drop_done && command.data[2]==UM_BURST && command.data[3]==UM_BURST_INPUT && n>6);
             if(discard) { drop_done=1;dropped++; }
             ue_command(&endpoint,&game,&client,command.data+1,(u8)(n-1u),millis);
@@ -67,7 +93,7 @@ static void uart_tick(void) {
     }
     if(net.serial.phase==UM_ENTRY && !entered_sent && !mute_entry) {
         const u8 entered[10]={'U','N',4,2,0xe5,1,0,7,6,40};
-        assert(baud==115200);un_send(0x80,entered,10);entered_sent=1;
+        assert(baud==9600u);un_send(0x80,entered,10);entered_sent=1;
     }
     /* Model the other ESP reaching the same load barrier. */
     if(client.services.barrier_wait) {
@@ -85,10 +111,11 @@ static void radio_tick(void) {
 }
 int main(void) {
     unsigned frames=0;u8 started=0;
-    ColumnsNetworkBegin();assert(baud==115200);
+    ColumnsNetworkBegin();assert(baud==9600u && !uart_enabled);
     for(millis=0;millis<20000;millis++) {
         ColumnsNetworkPoll();uart_tick();ColumnsNetworkPoll();
         if(ColumnsNetworkPhase()==CN_ROOM && !started) {
+            assert(baud==149148u && baud_replies==1u);
             assert(ColumnsNetworkSeed()==0x12345678UL);
             CN_Init(&peer,1);ColumnsNetworkLoaded();started=1;
         }
@@ -105,20 +132,33 @@ int main(void) {
     assert(dropped==1 && !exchange && !net.play.failed && !peer.failed);
     assert(max_burst>1 && max_burst<=8);
     assert(clock_crossed);
-    printf("Actual v4 endpoint: %u requests; lost UART reply recovered; %u/%u ticks; largest burst %u\n",requests,net.play.tick,peer.tick,max_burst);
-    /* A dead peer fails closed instead of continuing with invented inputs. */
-    unsigned deadline=millis+6000;
+    printf("Actual v4 endpoint: %u requests; baud 149148; lost UART reply recovered; %u/%u ticks; largest burst %u\n",requests,net.play.tick,peer.tick,max_burst);
+    /* A dead peer fails closed and fetches UM_STATUS_TEXT v2 before CN_ERROR. */
+    unsigned deadline=millis+7000;
     for(;millis<deadline && ColumnsNetworkPhase()!=CN_ERROR;millis++) {
         ColumnsNetworkPoll();uart_tick();
     }
     assert(ColumnsNetworkPhase()==CN_ERROR);
+    assert(status_replies>=1u && ColumnsNetworkStatusText() && !strcmp(ColumnsNetworkStatusText(),"PEER DISCONNECTED"));
     ColumnsNetworkClose();assert(ColumnsNetworkPhase()==CN_OFF);
-    rx_head=rx_tail=tx_head=tx_tail=0;mute_entry=1;ColumnsNetworkBegin();
-    deadline=millis+3000;
+    /* Fallback to 5-byte 115200 bps when UN_SET_BAUD(149148, 12) returns UN_ERROR. */
+    memset(&endpoint,0,sizeof(endpoint));
+    rx_head=rx_tail=tx_head=tx_tail=0;entered_sent=0;reject_fast_baud=1;
+    ColumnsNetworkBegin();assert(baud==9600u);
+    deadline=millis+4000;
+    for(;millis<deadline && ColumnsNetworkPhase()!=CN_ROOM;millis++) {
+        ColumnsNetworkPoll();uart_tick();
+    }
+    assert(ColumnsNetworkPhase()==CN_ROOM && baud==115200u);
+    ColumnsNetworkClose();assert(ColumnsNetworkPhase()==CN_OFF);
+    /* Missing PA7 entry fails cleanly after cold-boot retries. */
+    rx_head=rx_tail=tx_head=tx_tail=0;entered_sent=0;reject_fast_baud=0;mute_entry=1;
+    ColumnsNetworkBegin();
+    deadline=millis+4000;
     for(;millis<deadline && ColumnsNetworkPhase()!=CN_ERROR;millis++) {
         ColumnsNetworkPoll();uart_tick();
     }
     assert(ColumnsNetworkPhase()==CN_ERROR);
-    puts("Direct PA7 entry at 115200, missing-entry and disconnected-peer timeouts: OK");
+    puts("Cold-boot 9600->149148 + 115200 fallback, UM_STATUS_TEXT v2, missing-entry and dead-peer: OK");
     return 0;
 }

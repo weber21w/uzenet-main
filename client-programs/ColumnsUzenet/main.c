@@ -535,6 +535,7 @@ MAINTOP:
        (ReadJoypad(0)&(BTN_START|BTN_SELECT))==(BTN_START|BTN_SELECT)) {
         ColumnsNetworkClose();game_state=GS_TITLE;
     }
+    while(ColumnsNetworkPhase()==CN_FAIL_STATUS) { ColumnsNetworkPoll(); WaitVsync(1); }
     if(ColumnsNetworkPhase()==CN_ERROR) ColumnsNetworkErrorScreen();
     if(ColumnsNetworkPhase()!=CN_OFF && game_state==GS_TITLE) ColumnsNetworkClose();
 #endif

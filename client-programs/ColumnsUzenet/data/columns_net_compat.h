@@ -1,1 +1,1 @@
-#define COLUMNS_NET_COMPAT 0x9caee386UL
+#define COLUMNS_NET_COMPAT 0xe5ded1e8UL
