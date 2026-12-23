@@ -110,8 +110,8 @@ S_STEP_INPUTS = 0xB0
 
 MAX_ROM_CHUNK = 192
 MAX_ROM_BYTES = 65536
-VALID_PLATFORMS = {"intv", "coleco", "atom", "pet", "a2600", "vectrex", "coco", "a800"}
-VALID_EXTS = {".bin", ".int", ".rom", ".atm", ".prg", ".d64", ".a26", ".vec", ".ccc", ".a8", ".car", ".xex"}
+VALID_PLATFORMS = {"intv", "coleco", "atom", "pet", "a2600", "vectrex", "coco", "a800", "spec"}
+VALID_EXTS = {".bin", ".int", ".rom", ".atm", ".prg", ".d64", ".a26", ".vec", ".ccc", ".a8", ".car", ".xex", ".spx", ".sna", ".tap"}
 
 
 def ur_mac(key: bytes, domain: int, body: bytes) -> bytes:
