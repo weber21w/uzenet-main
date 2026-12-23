@@ -3303,7 +3303,255 @@ int main(void) {
         assert((ctx.fb_dirty_rows[50u >> 3] & (1u << (50u & 7u))) == 0u);
     }
 
+    /* 40. GUI acceleration ops (UI_BOX, STIPPLE_RECT, TEXT_GRID, XOR 2/4/8bpp,
+     *     SPAN_RLE, FB_READ_RECT, and FB_READ_STREAM). */
+    {
+        /* Reset arena from prior suite so slots 0 & 1 are clean */
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 189, 0, NULL, 0);
+        assert(env.last_op == COPROC_RSP_ACK);
+        /* Helper macro to read a 2bpp pixel from packed ctx.fb_pixels */
+        #define FB2_PX(x, y) ((uint8_t)((ctx.fb_pixels[(uint32_t)(y) * ctx.fb_row_stride + ((x) >> 2)] >> (6u - (((x) & 3u) << 1))) & 3u))
+
+        /* 40a. Configure 128x32 packed 2bpp FB (32 bytes/row) */
+        coproc_cmd_fb_config_t fbc;
+        memset(&fbc, 0, sizeof(fbc));
+        fbc.width = 128; fbc.height = 32;
+        fbc.out_fmt = COPROC_FMT_2BPP;
+        fbc.clear_color = 1;
+        fbc.flags = COPROC_FB_FLAG_PACKED_2BPP;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 190, 0, &fbc, sizeof(fbc));
+        assert(env.last_op == COPROC_RSP_ACK);
+        coproc_fb_op_clear_t clr1 = { COPROC_FB_OP_CLEAR, 1 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 190, 0, &clr1, sizeof(clr1));
+        assert(env.last_op == COPROC_RSP_ACK);
+        assert(FB2_PX(0, 0) == 1 && FB2_PX(127, 31) == 1);
+
+        /* 40b. UI_BOX 0x0 probe ACK + raised/sunken/double/outline/shadow/no-fill */
+        coproc_fb_op_ui_box_t probe = { COPROC_FB_OP_UI_BOX, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 191, 0, &probe, sizeof(probe));
+        assert(env.last_op == COPROC_RSP_ACK);
+        assert(FB2_PX(0, 0) == 1);
+
+        coproc_fb_op_ui_box_t ub1 = { COPROC_FB_OP_UI_BOX, 0, 4, 4, 16, 10, 2, 3, 0, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 192, 0, &ub1, sizeof(ub1));
+        assert(env.last_op == COPROC_RSP_ACK);
+        assert(FB2_PX(4, 4) == 3);   /* top-left hi */
+        assert(FB2_PX(18, 4) == 3);  /* top hi */
+        assert(FB2_PX(4, 12) == 3);  /* left hi */
+        assert(FB2_PX(19, 13) == 0); /* bottom-right lo */
+        assert(FB2_PX(19, 5) == 0);  /* right lo */
+        assert(FB2_PX(5, 13) == 0);  /* bottom lo */
+        assert(FB2_PX(10, 8) == 2);  /* interior fill */
+
+        coproc_fb_op_ui_box_t ub2 = {
+            COPROC_FB_OP_UI_BOX,
+            COPROC_UIBOX_SUNKEN | COPROC_UIBOX_DOUBLE | COPROC_UIBOX_OUTLINE | COPROC_UIBOX_SHADOW,
+            30, 4, 20, 12, 1, 3, 0, 2
+        };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 193, 0, &ub2, sizeof(ub2));
+        assert(env.last_op == COPROC_RSP_ACK);
+        assert(FB2_PX(30, 4) == 2);  /* outer outline */
+        assert(FB2_PX(31, 5) == 0);  /* sunken top-left = lo_col */
+        assert(FB2_PX(32, 6) == 0);  /* 2px double bevel */
+        assert(FB2_PX(48, 14) == 3); /* sunken bottom-right = hi_col */
+        assert(FB2_PX(47, 13) == 3); /* 2px double bevel */
+        assert(FB2_PX(40, 10) == 1); /* interior */
+        assert(FB2_PX(50, 8) == 2);  /* 1px right shadow */
+        assert(FB2_PX(40, 16) == 2); /* 1px bottom shadow */
+
+        coproc_fb_op_ui_box_t ub3 = {
+            COPROC_FB_OP_UI_BOX, COPROC_UIBOX_NO_FILL, 4, 4, 16, 10, 0, 1, 1, 0
+        };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 194, 0, &ub3, sizeof(ub3));
+        assert(env.last_op == COPROC_RSP_ACK);
+        assert(FB2_PX(10, 8) == 2);  /* interior preserved! */
+        assert(FB2_PX(4, 4) == 1);   /* border updated */
+
+        /* 40c. STIPPLE_RECT (opaque checkerboard + transparent world-aligned) */
+        coproc_fb_op_stipple_rect_t st1 = {
+            COPROC_FB_OP_STIPPLE_RECT, 0, 60, 4, 16, 8, 3, 0,
+            { 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55 }
+        };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 195, 0, &st1, sizeof(st1));
+        assert(env.last_op == COPROC_RSP_ACK);
+        assert(FB2_PX(60, 4) == 3 && FB2_PX(61, 4) == 0);
+        assert(FB2_PX(60, 5) == 0 && FB2_PX(61, 5) == 3);
+
+        /* Transparent + world-aligned over color 1 */
+        coproc_fb_op_stipple_rect_t st2 = {
+            COPROC_FB_OP_STIPPLE_RECT,
+            COPROC_STIPPLE_TRANSPARENT | COPROC_STIPPLE_WORLD_ALIGN,
+            81, 5, 8, 4, 2, 0,
+            { 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55 }
+        };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 196, 0, &st2, sizeof(st2));
+        assert(env.last_op == COPROC_RSP_ACK);
+        /* (81&7)=1, (5&7)=5 -> pat[5]=0x55, bit(7-1)=bit6=1 -> painted 2;
+         * (82&7)=2, (5&7)=5 -> pat[5]=0x55, bit(7-2)=bit5=0 -> preserved 1 */
+        assert(FB2_PX(81, 5) == 2 && FB2_PX(82, 5) == 1);
+
+        /* 40d. TEXT_GRID (column-major 5x7 font + 2B char/attr mode) */
+        const uint8_t font5x7[10] = {
+            /* char 0 ('A'-like): col0=0x7F, col1=0x09, col2=0x09, col3=0x09, col4=0x7F */
+            0x7F, 0x09, 0x09, 0x09, 0x7F,
+            /* char 1 ('B'-like): solid block */
+            0x7F, 0x7F, 0x7F, 0x7F, 0x7F
+        };
+        load_slot(&ctx, &env, 0, COPROC_BUF_SPRITE_SHEET, font5x7, sizeof(font5x7));
+        const uint8_t grid_cells[4] = {
+            'A', (uint8_t)((0u << 4) | 3u), /* cell (0,0): 'A', bg=0, fg=3 */
+            'B', (uint8_t)((1u << 4) | 2u)  /* cell (1,0): 'B', bg=1, fg=2 */
+        };
+        load_slot(&ctx, &env, 1, COPROC_BUF_TILEMAP, grid_cells, sizeof(grid_cells));
+        coproc_fb_op_text_grid_t tg = {
+            COPROC_FB_OP_TEXT_GRID, 1, 0, 0, 2, 1, 6, 8, 5, 7, 'A', 5, 3, 0,
+            COPROC_TGRID_OPAQUE | COPROC_TGRID_COLMAJ | COPROC_TGRID_ATTR,
+            4, 20
+        };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 197, 0, &tg, sizeof(tg));
+        assert(env.last_op == COPROC_RSP_ACK);
+        assert(FB2_PX(4, 20) == 3);  /* 'A' col0 row0 = fg 3 */
+        assert(FB2_PX(5, 21) == 0);  /* 'A' col1 row1 = bit1 of 0x09 = 0 -> bg 0 */
+        assert(FB2_PX(9, 20) == 0);  /* cell0 right padding col5 = bg 0 */
+        assert(FB2_PX(10, 20) == 2); /* 'B' col0 row0 = fg 2 */
+        assert(FB2_PX(15, 20) == 1); /* cell1 right padding col5 = bg 1 */
+
+        /* 40e. COPROC_BLEND_XOR in 2bpp (fast byte-wise path + odd edges) */
+        uint8_t snap2[32 * 32];
+        memcpy(snap2, ctx.fb_pixels, sizeof(snap2));
+        uint8_t xor_draw[sizeof(coproc_fb_op_blend_state_t) + sizeof(coproc_fb_op_rect_t) +
+                         sizeof(coproc_fb_op_blend_state_t)];
+        coproc_fb_op_blend_state_t bs_xor = { COPROC_FB_OP_BLEND_STATE, COPROC_BLEND_XOR, 0, 0 };
+        coproc_fb_op_rect_t xrect = { COPROC_FB_OP_RECT, 3, 5, 6, 22, 8 };
+        coproc_fb_op_blend_state_t bs_rep = { COPROC_FB_OP_BLEND_STATE, COPROC_BLEND_REPLACE, 0, 0 };
+        memcpy(xor_draw, &bs_xor, sizeof(bs_xor));
+        memcpy(xor_draw + sizeof(bs_xor), &xrect, sizeof(xrect));
+        memcpy(xor_draw + sizeof(bs_xor) + sizeof(xrect), &bs_rep, sizeof(bs_rep));
+        uint8_t before_px = FB2_PX(10, 8);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 198, 0, xor_draw, sizeof(xor_draw));
+        assert(env.last_op == COPROC_RSP_ACK);
+        assert(FB2_PX(10, 8) == (before_px ^ 3u));
+        assert(memcmp(snap2, ctx.fb_pixels, sizeof(snap2)) != 0);
+        /* Draw identical XOR rect a second time -> exact pixel restoration! */
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 199, 0, xor_draw, sizeof(xor_draw));
+        assert(env.last_op == COPROC_RSP_ACK);
+        assert(memcmp(snap2, ctx.fb_pixels, sizeof(snap2)) == 0);
+
+        /* 40f. SPAN_RLE + FB_READ_RECT + FB_READ_STREAM */
+        coproc_cmd_fb_read_lines_t rspan = { 0, 32, COPROC_FB_PACK_SPAN_RLE, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_LINES, 200, 0, &rspan, sizeof(rspan));
+        assert(env.last_op == COPROC_RSP_FB_LINES);
+        /* Second call with no changes -> all-zero 4-byte dirty mask only! */
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_LINES, 201, 0, &rspan, sizeof(rspan));
+        assert(env.last_op == COPROC_RSP_FB_LINES);
+        assert(env.last_len == sizeof(coproc_rsp_fb_lines_t) + 4u);
+        assert(env.last_data[sizeof(coproc_rsp_fb_lines_t) + 0] == 0u);
+        assert(env.last_data[sizeof(coproc_rsp_fb_lines_t) + 1] == 0u);
+        assert(env.last_data[sizeof(coproc_rsp_fb_lines_t) + 2] == 0u);
+        assert(env.last_data[sizeof(coproc_rsp_fb_lines_t) + 3] == 0u);
+
+        /* Paint a 16x4 solid color-3 box at x=80..95 (bytes 20..23), y=20..23 (clean bg=1) */
+        coproc_fb_op_rect_t dirty_box = { COPROC_FB_OP_RECT, 3, 80, 20, 16, 4 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 202, 0, &dirty_box, sizeof(dirty_box));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* First test FB_READ_RECT with KEEP_DIRTY=1 so dirty rows remain marked */
+        coproc_cmd_fb_read_rect_t rrect = {
+            20, 20, 4, 4, COPROC_FB_PACK_DIRTY_RLE, COPROC_FB_RRECT_KEEP_DIRTY
+        };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_RECT, 203, 0, &rrect, sizeof(rrect));
+        assert(env.last_op == COPROC_RSP_FB_LINES);
+        coproc_rsp_fb_lines_t rr_hdr; memcpy(&rr_hdr, env.last_data, sizeof(rr_hdr));
+        assert(rr_hdr.start_line == 20 && rr_hdr.line_count == 4 && rr_hdr.raw_stride == 4);
+        assert(env.last_data[sizeof(rr_hdr)] == 0x0Fu); /* all 4 rows dirty */
+        /* Verify row 20 is still marked dirty in fb_dirty_rows due to KEEP_DIRTY */
+        assert((ctx.fb_dirty_rows[20 >> 3] & (1u << (20 & 7))) != 0u);
+
+        /* Now verify RAW sub-rect read matches exact 4x4 bytes of 0xFF */
+        rrect.pack_mode = COPROC_FB_PACK_RAW;
+        rrect.flags = 0;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_RECT, 204, 0, &rrect, sizeof(rrect));
+        assert(env.last_op == COPROC_RSP_FB_LINES);
+        assert(env.last_len == sizeof(coproc_rsp_fb_lines_t) + 16u);
+        for (uint16_t bi = 0; bi < 16u; bi++)
+            assert(env.last_data[sizeof(coproc_rsp_fb_lines_t) + bi] == 0xFFu);
+
+        /* Verify SPAN_RLE reports ONLY rows 20..23 with exact span [x0=20, len=4] */
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_LINES, 205, 0, &rspan, sizeof(rspan));
+        assert(env.last_op == COPROC_RSP_FB_LINES);
+        const uint8_t *sp = env.last_data + sizeof(coproc_rsp_fb_lines_t);
+        uint32_t sp_mask = (uint32_t)sp[0] | ((uint32_t)sp[1] << 8) |
+                           ((uint32_t)sp[2] << 16) | ((uint32_t)sp[3] << 24);
+        assert(sp_mask == 0x00F00000u); /* bits 20,21,22,23 ONLY */
+        const uint8_t *p = sp + 4u;
+        for (int row_i = 0; row_i < 4; row_i++) {
+            assert(p[0] == 20u && p[1] == 4u); /* x0_byte=20, span_len=4 */
+            /* 4 bytes of 0xFF -> RLE run (0x84, 0xFF, 0x80) */
+            assert(p[2] == 0x84u && p[3] == 0xFFu && p[4] == COPROC_RLE_EOL);
+            p += 5u;
+        }
+
+        /* 40g. FB_READ_STREAM: verify multi-packet emission & SKIP_CLEAN sentinel */
+        uint32_t prev_cnt = env.count;
+        coproc_cmd_fb_read_stream_t rstr = { 0, 32, 4, COPROC_FB_PACK_RAW, 0, 32, 0, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_STREAM, 206, 0, &rstr, sizeof(rstr));
+        assert(env.count - prev_cnt == 8u); /* 32 / 4 = 8 consecutive packets */
+        coproc_rsp_fb_lines_t last_sh; memcpy(&last_sh, env.last_data, sizeof(last_sh));
+        assert(last_sh.start_line == 28 && last_sh.line_count == 4);
+
+        /* Mark only rows 4..7 dirty and stream with SKIP_CLEAN -> 1 data pkt + 1 sentinel */
+        coproc_fb_op_rect_t r47 = { COPROC_FB_OP_RECT, 2, 0, 4, 8, 4 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 207, 0, &r47, sizeof(r47));
+        prev_cnt = env.count;
+        coproc_cmd_fb_read_stream_t rstr_sc = {
+            0, 32, 4, COPROC_FB_PACK_DIRTY_RLE, 0, 32, COPROC_FB_RSTREAM_SKIP_CLEAN, 0
+        };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_STREAM, 208, 0, &rstr_sc, sizeof(rstr_sc));
+        assert(env.count - prev_cnt == 2u); /* rows 4..7 chunk + end sentinel */
+        memcpy(&last_sh, env.last_data, sizeof(last_sh));
+        assert(last_sh.start_line == 32 && last_sh.line_count == 0);
+
+        /* Stream again when all clean -> exactly 1 sentinel packet */
+        prev_cnt = env.count;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_STREAM, 209, 0, &rstr_sc, sizeof(rstr_sc));
+        assert(env.count - prev_cnt == 1u);
+        memcpy(&last_sh, env.last_data, sizeof(last_sh));
+        assert(last_sh.start_line == 32 && last_sh.line_count == 0);
+
+        /* 40h. COPROC_BLEND_XOR in 4bpp & 8bpp */
+        memset(&fbc, 0, sizeof(fbc));
+        fbc.width = 32; fbc.height = 16;
+        fbc.out_fmt = COPROC_FMT_8BPP;
+        fbc.clear_color = 5;
+        fbc.flags = COPROC_FB_FLAG_PACKED_4BPP;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 210, 0, &fbc, sizeof(fbc));
+        assert(env.last_op == COPROC_RSP_ACK);
+        coproc_fb_op_clear_t clr4 = { COPROC_FB_OP_CLEAR, 5 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 210, 0, &clr4, sizeof(clr4));
+        coproc_fb_op_rect_t x4 = { COPROC_FB_OP_RECT, 3, 2, 2, 8, 4 };
+        memcpy(xor_draw + sizeof(bs_xor), &x4, sizeof(x4));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 211, 0, xor_draw, sizeof(xor_draw));
+        assert((ctx.fb_pixels[2u * ctx.fb_row_stride + 1u] >> 4) == (5u ^ 3u));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 212, 0, xor_draw, sizeof(xor_draw));
+        assert((ctx.fb_pixels[2u * ctx.fb_row_stride + 1u] >> 4) == 5u);
+
+        fbc.flags = 0; /* 8bpp */
+        fbc.clear_color = 0xA5u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 213, 0, &fbc, sizeof(fbc));
+        assert(env.last_op == COPROC_RSP_ACK);
+        coproc_fb_op_clear_t clr8 = { COPROC_FB_OP_CLEAR, 0xA5u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 213, 0, &clr8, sizeof(clr8));
+        x4.color = 0x3Cu;
+        memcpy(xor_draw + sizeof(bs_xor), &x4, sizeof(x4));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 214, 0, xor_draw, sizeof(xor_draw));
+        assert(ctx.fb_pixels[2u * 32u + 2u] == (0xA5u ^ 0x3Cu));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 215, 0, xor_draw, sizeof(xor_draw));
+        assert(ctx.fb_pixels[2u * 32u + 2u] == 0xA5u);
+
+        #undef FB2_PX
+    }
+
     coproc_ctx_free(&ctx);
-    printf("test_coproc: all 39 suites passed\n");
+    printf("test_coproc: all 40 suites passed\n");
     return 0;
 }

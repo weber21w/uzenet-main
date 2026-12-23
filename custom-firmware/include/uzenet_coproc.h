@@ -150,6 +150,8 @@ enum {
     COPROC_CMD_FB_SAMPLE     = 0x23,
     COPROC_CMD_FB_TILE_BLIT  = 0x24,
     COPROC_CMD_FB_BLIT_BITMAP = 0x25,
+    COPROC_CMD_FB_READ_RECT  = 0x26,
+    COPROC_CMD_FB_READ_STREAM = 0x27,
     COPROC_CMD_VM_CONFIG     = 0x30,
     COPROC_CMD_VM_STEP       = 0x31,
     COPROC_CMD_VM_FIBER_CTL  = 0x32,
@@ -285,7 +287,8 @@ enum {
     COPROC_FB_PACK_DIRTY_XOR = 0x03, /* row-dirty bitmask + XOR_RLE changed rows */
     COPROC_FB_PACK_BTC4      = 0x04, /* 4x4 2-color block (4 B/block, optional delta) */
     COPROC_FB_PACK_DIRTY_RLE = 0x05, /* row-dirty bitmask + RLE (0 B shadow FB) */
-    COPROC_FB_PACK_CCC       = 0x06  /* 4x4 2-color, UzenetTube CCC row layout */
+    COPROC_FB_PACK_CCC       = 0x06, /* 4x4 2-color, UzenetTube CCC row layout */
+    COPROC_FB_PACK_SPAN_RLE  = 0x07  /* row-dirty bitmask + per-row [x0_byte, len, RLE] */
 };
 
 #define COPROC_FB_READ_EVEN      (1u << 0) /* interlace: even rows only */
@@ -834,8 +837,64 @@ enum {
     COPROC_FB_OP_LIGHT_TABLE    = 0x19, /* Select 256B light remap table bank */
     COPROC_FB_OP_POLY_FLAT      = 0x1A,
     COPROC_FB_OP_STIC           = 0x1B, /* Native Intellivision AY-3-8900 STIC 16-color renderer */
-    COPROC_FB_OP_RASTER_LAYERS  = 0x1C  /* Generic 1bpp scanline bit-layer compositor + overlap mask */
+    COPROC_FB_OP_RASTER_LAYERS  = 0x1C, /* Generic 1bpp scanline bit-layer compositor + overlap mask */
+    COPROC_FB_OP_UI_BOX         = 0x1D, /* Composite 3D beveled GUI panel/button/window box */
+    COPROC_FB_OP_STIPPLE_RECT   = 0x1E, /* 8x8 1bpp repeating stipple/dither pattern fill */
+    COPROC_FB_OP_TEXT_GRID      = 0x1F  /* Arena-backed cols x rows text/attribute grid */
 };
+
+#define COPROC_UIBOX_SUNKEN   (1u << 0) /* Swap hi/lo bevel colors (sunken well) */
+#define COPROC_UIBOX_DOUBLE   (1u << 1) /* 2px bevel border (default 1px) */
+#define COPROC_UIBOX_SHADOW   (1u << 2) /* 1px drop shadow on right & bottom in out_col */
+#define COPROC_UIBOX_NO_FILL  (1u << 3) /* Draw border only, preserve interior */
+#define COPROC_UIBOX_OUTLINE  (1u << 4) /* 1px outer frame in out_col around bevel */
+
+typedef struct COPROC_PACKED {
+    uint8_t  op;           /* COPROC_FB_OP_UI_BOX (0x1D); w==0||h==0 is a probe no-op */
+    uint8_t  flags;        /* COPROC_UIBOX_* */
+    int16_t  x, y;
+    uint16_t w, h;
+    uint8_t  fill_col;
+    uint8_t  hi_col;
+    uint8_t  lo_col;
+    uint8_t  out_col;      /* Used by COPROC_UIBOX_OUTLINE and COPROC_UIBOX_SHADOW */
+} coproc_fb_op_ui_box_t;
+
+#define COPROC_STIPPLE_TRANSPARENT (1u << 0) /* Only paint 1-bits (leave 0-bits untouched) */
+#define COPROC_STIPPLE_WORLD_ALIGN (1u << 1) /* Align 8x8 tile to FB (x&7, y&7) */
+
+typedef struct COPROC_PACKED {
+    uint8_t  op;           /* COPROC_FB_OP_STIPPLE_RECT (0x1E) */
+    uint8_t  flags;        /* COPROC_STIPPLE_* */
+    int16_t  x, y;
+    uint16_t w, h;
+    uint8_t  fg_col;
+    uint8_t  bg_col;
+    uint8_t  pat[8];       /* 8x8 1bpp row-major MSB-first pattern mask */
+} coproc_fb_op_stipple_rect_t;
+
+#define COPROC_TGRID_OPAQUE   (1u << 0) /* Fill each cell_w x cell_h background */
+#define COPROC_TGRID_COLMAJ   (1u << 1) /* Column-major 1bpp font (e.g. UNOS 5x7) */
+#define COPROC_TGRID_ATTR     (1u << 2) /* 2 B/cell: [char, attr], attr=(bg<<4)|fg */
+
+typedef struct COPROC_PACKED {
+    uint8_t  op;           /* COPROC_FB_OP_TEXT_GRID (0x1F) */
+    uint8_t  text_slot;    /* Arena slot containing text (or char+attr) grid */
+    uint16_t text_off;     /* Byte offset inside text_slot */
+    uint8_t  font_slot;    /* Arena slot containing 1bpp font glyphs */
+    uint8_t  cols;         /* Grid width in characters (1..128) */
+    uint8_t  rows;         /* Grid height in characters (1..64) */
+    uint8_t  cell_w;       /* Horizontal advance per column (px) */
+    uint8_t  cell_h;       /* Vertical advance per row (px) */
+    uint8_t  glyph_w;      /* Glyph bitmap width (px) */
+    uint8_t  glyph_h;      /* Glyph bitmap height (px) */
+    uint8_t  first_char;   /* First ASCII code at font offset 0 (e.g. 32) */
+    uint8_t  glyph_bytes;  /* Bytes per glyph in font_slot (e.g. 5 or 8) */
+    uint8_t  fg_col;       /* Default FG color (used when !COPROC_TGRID_ATTR) */
+    uint8_t  bg_col;       /* Default BG color (used when OPAQUE && !ATTR) */
+    uint8_t  flags;        /* COPROC_TGRID_* */
+    int16_t  x, y;         /* Screen origin */
+} coproc_fb_op_text_grid_t;
 
 typedef struct COPROC_PACKED {
     uint8_t  op;           /* COPROC_FB_OP_TMS9918 */
@@ -1264,6 +1323,30 @@ typedef struct COPROC_PACKED {
     uint8_t  out_fmt;
     uint8_t  pack_mode;
 } coproc_rsp_fb_lines_t;
+
+#define COPROC_FB_RRECT_KEEP_DIRTY (1u << 0) /* Do not clear fb_dirty_rows bit on partial read */
+
+typedef struct COPROC_PACKED {
+    uint16_t x_byte;       /* Starting packed byte offset within each scanline */
+    uint16_t start_line;   /* First Y scanline */
+    uint16_t w_bytes;      /* Packed bytes per row to read (0 => remainder of row) */
+    uint16_t line_count;   /* Number of scanlines */
+    uint8_t  pack_mode;    /* COPROC_FB_PACK_RAW / RLE / DIRTY_RLE / SPAN_RLE / DIRTY_XOR */
+    uint8_t  flags;        /* COPROC_FB_RRECT_* | COPROC_FB_READ_CAP256(n) */
+} coproc_cmd_fb_read_rect_t;
+
+#define COPROC_FB_RSTREAM_SKIP_CLEAN (1u << 0) /* Omit chunks with 0 dirty rows (always emit final sentinel if all clean) */
+
+typedef struct COPROC_PACKED {
+    uint16_t start_line;   /* First Y scanline */
+    uint16_t line_count;   /* Total scanlines to stream */
+    uint8_t  chunk_rows;   /* Lines per emitted COPROC_RSP_FB_LINES packet (1..16, 0=>2) */
+    uint8_t  pack_mode;    /* COPROC_FB_PACK_RAW / RLE / DIRTY_RLE / SPAN_RLE / DIRTY_XOR */
+    uint16_t x_byte;       /* Optional sub-rect starting packed byte offset (0 => full row) */
+    uint16_t w_bytes;      /* Optional sub-rect packed byte width (0 => full row) */
+    uint8_t  flags;        /* COPROC_FB_RSTREAM_* | COPROC_FB_READ_CAP256(n) */
+    uint8_t  reserved;
+} coproc_cmd_fb_read_stream_t;
 
 /* =========================================================================
  * 6. 16-Bit Register Fixed-Point Bytecode VM & Fibers

@@ -1434,6 +1434,15 @@ static void fb_put(coproc_ctx_t *ctx, int16_t x, int16_t y, uint8_t c) {
     if (fb_is_4bpp(ctx)) {
         uint32_t bi = (uint32_t)y * ctx->fb_row_stride + ((uint32_t)x >> 1);
         uint8_t v = (uint8_t)(c & 0x0Fu);
+        if (ctx->blend_mode == COPROC_BLEND_BAYER50) {
+            if (((x ^ y) & 1) != 0) return;
+        } else if (ctx->blend_mode == COPROC_BLEND_XOR) {
+            if (x & 1) ctx->fb_pixels[bi] ^= v;
+            else       ctx->fb_pixels[bi] ^= (uint8_t)(v << 4);
+            return;
+        } else if (ctx->blend_mode == COPROC_BLEND_SILHOUETTE) {
+            v = (uint8_t)(ctx->blend_tint & 0x0Fu);
+        }
         if (x & 1) ctx->fb_pixels[bi] = (uint8_t)((ctx->fb_pixels[bi] & 0xF0u) | v);
         else       ctx->fb_pixels[bi] = (uint8_t)((ctx->fb_pixels[bi] & 0x0Fu) | (uint8_t)(v << 4));
         return;
@@ -1482,26 +1491,33 @@ static void fb_rect(coproc_ctx_t *ctx, int16_t x, int16_t y, uint16_t w, uint16_
     if (x1 > ctx->clip_x1) x1 = ctx->clip_x1;
     if (y1 > ctx->clip_y1) y1 = ctx->clip_y1;
     if (x0 >= x1 || y0 >= y1) return;
-    if (ctx->blend_mode == COPROC_BLEND_REPLACE && fb_is_2bpp(ctx)) {
+    if ((ctx->blend_mode == COPROC_BLEND_REPLACE || ctx->blend_mode == COPROC_BLEND_XOR) && fb_is_2bpp(ctx)) {
         uint8_t fill = (uint8_t)((c & 3u) * 0x55u);
+        int is_xor = (ctx->blend_mode == COPROC_BLEND_XOR);
         for (int16_t py = (int16_t)y0; py < (int16_t)y1; py++) {
             fb_mark_dirty(ctx, py);
             int16_t px = (int16_t)x0;
             uint8_t *row = ctx->fb_pixels + (uint32_t)py * ctx->fb_row_stride;
             while (px < (int16_t)x1 && (px & 3)) {
                 uint8_t sh = (uint8_t)(6u - ((uint8_t)px & 3u) * 2u);
-                row[px >> 2] = (uint8_t)((row[px >> 2] & ~(3u << sh)) | ((c & 3u) << sh));
+                if (is_xor) row[px >> 2] ^= (uint8_t)((c & 3u) << sh);
+                else row[px >> 2] = (uint8_t)((row[px >> 2] & ~(3u << sh)) | ((c & 3u) << sh));
                 px++;
             }
             int16_t b0 = (int16_t)(px >> 2);
             int16_t b1 = (int16_t)((int16_t)x1 >> 2);
             if (b1 > b0) {
-                memset(row + b0, fill, (size_t)(b1 - b0));
+                if (is_xor) {
+                    for (int16_t bi = b0; bi < b1; bi++) row[bi] ^= fill;
+                } else {
+                    memset(row + b0, fill, (size_t)(b1 - b0));
+                }
                 px = (int16_t)(b1 << 2);
             }
             while (px < (int16_t)x1) {
                 uint8_t sh = (uint8_t)(6u - ((uint8_t)px & 3u) * 2u);
-                row[px >> 2] = (uint8_t)((row[px >> 2] & ~(3u << sh)) | ((c & 3u) << sh));
+                if (is_xor) row[px >> 2] ^= (uint8_t)((c & 3u) << sh);
+                else row[px >> 2] = (uint8_t)((row[px >> 2] & ~(3u << sh)) | ((c & 3u) << sh));
                 px++;
             }
         }
@@ -1586,6 +1602,120 @@ static void fb_glyph_run(coproc_ctx_t *ctx, const uint8_t *font, uint16_t fsz,
                 }
                 if (on) fb_put(ctx, (int16_t)(cx + gx), py, g->fg_color);
                 else if (opaque) fb_put(ctx, (int16_t)(cx + gx), py, g->bg_color);
+            }
+        }
+    }
+}
+
+static void fb_ui_box(coproc_ctx_t *ctx, const coproc_fb_op_ui_box_t *ub) {
+    if (!ctx->fb_pixels || ub->w == 0u || ub->h == 0u) return;
+    int16_t x = ub->x, y = ub->y;
+    uint16_t w = ub->w, h = ub->h;
+    if (ub->flags & COPROC_UIBOX_SHADOW) {
+        fb_rect(ctx, (int16_t)(x + (int16_t)w), (int16_t)(y + 1), 1u, h, ub->out_col);
+        fb_rect(ctx, (int16_t)(x + 1), (int16_t)(y + (int16_t)h), w, 1u, ub->out_col);
+    }
+    if (ub->flags & COPROC_UIBOX_OUTLINE) {
+        fb_rect(ctx, x, y, w, 1u, ub->out_col);
+        fb_rect(ctx, x, (int16_t)(y + (int16_t)h - 1), w, 1u, ub->out_col);
+        if (h > 2u) {
+            fb_rect(ctx, x, (int16_t)(y + 1), 1u, (uint16_t)(h - 2u), ub->out_col);
+            fb_rect(ctx, (int16_t)(x + (int16_t)w - 1), (int16_t)(y + 1), 1u, (uint16_t)(h - 2u), ub->out_col);
+        }
+        if (w <= 2u || h <= 2u) return;
+        x = (int16_t)(x + 1); y = (int16_t)(y + 1);
+        w = (uint16_t)(w - 2u); h = (uint16_t)(h - 2u);
+    }
+    uint8_t sunken = (ub->flags & COPROC_UIBOX_SUNKEN) != 0u;
+    uint8_t tl = sunken ? ub->lo_col : ub->hi_col;
+    uint8_t br = sunken ? ub->hi_col : ub->lo_col;
+    uint16_t thick = (ub->flags & COPROC_UIBOX_DOUBLE) ? 2u : 1u;
+    if (thick * 2u > w) thick = (uint16_t)(w >> 1);
+    if (thick * 2u > h) thick = (uint16_t)(h >> 1);
+    if (!(ub->flags & COPROC_UIBOX_NO_FILL)) {
+        if (w > thick * 2u && h > thick * 2u) {
+            fb_rect(ctx, (int16_t)(x + (int16_t)thick), (int16_t)(y + (int16_t)thick),
+                    (uint16_t)(w - thick * 2u), (uint16_t)(h - thick * 2u), ub->fill_col);
+        } else {
+            fb_rect(ctx, x, y, w, h, ub->fill_col);
+            return;
+        }
+    }
+    for (uint16_t t = 0; t < thick; t++) {
+        int16_t bx = (int16_t)(x + (int16_t)t), by = (int16_t)(y + (int16_t)t);
+        uint16_t bw = (uint16_t)(w - t * 2u), bh = (uint16_t)(h - t * 2u);
+        fb_rect(ctx, bx, by, bw, 1u, tl);
+        fb_rect(ctx, bx, by, 1u, bh, tl);
+        fb_rect(ctx, bx, (int16_t)(by + (int16_t)bh - 1), bw, 1u, br);
+        fb_rect(ctx, (int16_t)(bx + (int16_t)bw - 1), by, 1u, bh, br);
+    }
+}
+
+static void fb_stipple_rect(coproc_ctx_t *ctx, const coproc_fb_op_stipple_rect_t *sr) {
+    if (!ctx->fb_pixels || sr->w == 0u || sr->h == 0u) return;
+    int32_t x0 = sr->x < ctx->clip_x0 ? ctx->clip_x0 : sr->x;
+    int32_t y0 = sr->y < ctx->clip_y0 ? ctx->clip_y0 : sr->y;
+    int32_t x1 = (int32_t)sr->x + (int32_t)sr->w;
+    int32_t y1 = (int32_t)sr->y + (int32_t)sr->h;
+    if (x1 > ctx->clip_x1) x1 = ctx->clip_x1;
+    if (y1 > ctx->clip_y1) y1 = ctx->clip_y1;
+    if (x0 >= x1 || y0 >= y1) return;
+    int trans = (sr->flags & COPROC_STIPPLE_TRANSPARENT) != 0u;
+    int world = (sr->flags & COPROC_STIPPLE_WORLD_ALIGN) != 0u;
+    for (int16_t py = (int16_t)y0; py < (int16_t)y1; py++) {
+        uint8_t row_bits = sr->pat[(uint8_t)(world ? (py & 7) : ((py - sr->y) & 7))];
+        for (int16_t px = (int16_t)x0; px < (int16_t)x1; px++) {
+            uint8_t tx = (uint8_t)(world ? (px & 7) : ((px - sr->x) & 7));
+            if ((row_bits >> (7u - tx)) & 1u) fb_put(ctx, px, py, sr->fg_col);
+            else if (!trans) fb_put(ctx, px, py, sr->bg_col);
+        }
+    }
+}
+
+static void fb_text_grid(coproc_ctx_t *ctx, const uint8_t *tmem, uint16_t tsz,
+                         const uint8_t *font, uint16_t fsz,
+                         const coproc_fb_op_text_grid_t *tg) {
+    if (!ctx->fb_pixels || !tmem || !font || !tg->cols || !tg->rows ||
+        !tg->cell_w || !tg->cell_h || !tg->glyph_w || !tg->glyph_h || !tg->glyph_bytes) return;
+    uint8_t opaque = (tg->flags & COPROC_TGRID_OPAQUE) != 0u;
+    uint8_t colmaj = (tg->flags & COPROC_TGRID_COLMAJ) != 0u;
+    uint8_t has_attr = (tg->flags & COPROC_TGRID_ATTR) != 0u;
+    uint8_t step = has_attr ? 2u : 1u;
+    uint8_t row_bytes = (uint8_t)((tg->glyph_w + 7u) >> 3);
+    for (uint8_t r = 0; r < tg->rows; r++) {
+        int16_t cy = (int16_t)(tg->y + (int16_t)r * (int16_t)tg->cell_h);
+        if (cy + (int16_t)tg->cell_h <= ctx->clip_y0 || cy >= ctx->clip_y1) continue;
+        uint32_t row_off = (uint32_t)tg->text_off + (uint32_t)r * tg->cols * step;
+        for (uint8_t c = 0; c < tg->cols; c++) {
+            int16_t cx = (int16_t)(tg->x + (int16_t)c * (int16_t)tg->cell_w);
+            if (cx + (int16_t)tg->cell_w <= ctx->clip_x0 || cx >= ctx->clip_x1) continue;
+            uint32_t co = row_off + (uint32_t)c * step;
+            if (co + step > tsz) return;
+            uint8_t ch = tmem[co];
+            uint8_t fg = tg->fg_col, bg = tg->bg_col;
+            if (has_attr) {
+                uint8_t at = tmem[co + 1u];
+                fg = (uint8_t)(at & 0x0Fu);
+                bg = (uint8_t)(at >> 4);
+            }
+            if (opaque) fb_rect(ctx, cx, cy, tg->cell_w, tg->cell_h, bg);
+            if (ch < tg->first_char || ch == ' ') continue;
+            uint32_t goff = (uint32_t)(ch - tg->first_char) * tg->glyph_bytes;
+            if (goff + tg->glyph_bytes > fsz) continue;
+            const uint8_t *gp = font + goff;
+            for (uint8_t gy = 0; gy < tg->glyph_h; gy++) {
+                int16_t py = (int16_t)(cy + gy);
+                if (py < ctx->clip_y0 || py >= ctx->clip_y1) continue;
+                for (uint8_t gx = 0; gx < tg->glyph_w; gx++) {
+                    uint8_t on;
+                    if (colmaj) {
+                        on = (gx < tg->glyph_bytes) ? (uint8_t)((gp[gx] >> gy) & 1u) : 0u;
+                    } else {
+                        uint32_t ro = (uint32_t)gy * row_bytes + (gx >> 3);
+                        on = (ro < tg->glyph_bytes) ? (uint8_t)((gp[ro] >> (7u - (gx & 7u))) & 1u) : 0u;
+                    }
+                    if (on) fb_put(ctx, (int16_t)(cx + gx), py, fg);
+                }
             }
         }
     }
@@ -2614,6 +2744,193 @@ static uint16_t rle_encode_line(const uint8_t *src, uint16_t len, uint8_t *dst, 
     return op;
 }
 
+/* Shared scanline/sub-rect/span readback helper used by FB_READ_LINES,
+ * FB_READ_RECT, and FB_READ_STREAM. Returns lines_done (>= 0) or -1 on error. */
+static int32_t fb_read_rect_emit(coproc_ctx_t *ctx,
+                                 uint16_t start_line, uint16_t line_count,
+                                 uint16_t x_byte, uint16_t w_bytes,
+                                 uint8_t mode, uint16_t y_base, uint16_t y_step,
+                                 int half_x, uint16_t cap_avail,
+                                 int keep_dirty, int skip_clean,
+                                 uint8_t seq, const coproc_hdr_t *hdr,
+                                 coproc_send_fn_t send_fn, void *u,
+                                 int *out_emitted) {
+    uint16_t saved_w = ctx->fb_w;
+    uint16_t out_w = half_x ? (uint16_t)((saved_w + 1u) / 2u) : saved_w;
+    uint16_t st = fb_stride(out_w, ctx->fb_fmt);
+    uint16_t avail = cap_avail;
+
+    if (out_emitted) *out_emitted = 0;
+
+    if (x_byte >= st) {
+        w_bytes = 0u;
+    } else if (w_bytes == 0u || (uint32_t)x_byte + w_bytes > st) {
+        w_bytes = (uint16_t)(st - x_byte);
+    }
+    if (mode == COPROC_FB_PACK_SPAN_RLE && w_bytes > 255u) {
+        mode = COPROC_FB_PACK_DIRTY_RLE;
+    }
+
+    uint8_t *out = ensure_scratch(ctx, COPROC_MAX_PAYLOAD);
+    if (!out) { send_err_hdr(send_fn, u, hdr, COPROC_ERR_ARENA_OOM, st); return -1; }
+    uint8_t *dst = out + sizeof(coproc_rsp_fb_lines_t);
+
+    if (w_bytes == 0u || line_count == 0u || y_base >= ctx->fb_h) {
+        if (!skip_clean) {
+            coproc_rsp_fb_lines_t rsp = { start_line, 0u, w_bytes, ctx->fb_fmt, mode };
+            memcpy(out, &rsp, sizeof(rsp));
+            send_fn(u, COPROC_RSP_FB_LINES, seq, out, (uint16_t)sizeof(rsp));
+            if (out_emitted) *out_emitted = 1;
+        }
+        return 0;
+    }
+
+    uint8_t *line_buf = (uint8_t *)cp_alloc(ctx, st ? (size_t)st * 2u + (half_x ? out_w : 0u) : 2u);
+    if (!line_buf) { send_err_hdr(send_fn, u, hdr, COPROC_ERR_ARENA_OOM, st); return -1; }
+    uint8_t *half_src = line_buf + (size_t)st * 2u;
+
+    if (mode == COPROC_FB_PACK_XOR_RLE || mode == COPROC_FB_PACK_DIRTY_XOR ||
+        mode == COPROC_FB_PACK_SPAN_RLE) {
+        uint32_t need = (uint32_t)st * ctx->fb_h;
+        if (!ctx->fb_prev || ctx->fb_prev_cap < need) {
+            cp_free(ctx, ctx->fb_prev);
+            ctx->fb_prev = (uint8_t *)cp_alloc(ctx, need);
+            if (ctx->fb_prev) {
+                memset(ctx->fb_prev, 0, need);
+                ctx->fb_prev_cap = need;
+            } else {
+                ctx->fb_prev_cap = 0;
+                if (mode != COPROC_FB_PACK_SPAN_RLE) mode = COPROC_FB_PACK_RLE;
+            }
+        }
+    }
+
+    uint16_t mask_bytes = (mode == COPROC_FB_PACK_DIRTY_XOR ||
+                           mode == COPROC_FB_PACK_DIRTY_RLE ||
+                           mode == COPROC_FB_PACK_SPAN_RLE)
+                        ? (uint16_t)((line_count + 7u) / 8u) : 0u;
+    if (mask_bytes > avail) {
+        cp_free(ctx, line_buf);
+        send_err_hdr(send_fn, u, hdr, COPROC_ERR_ARENA_OOM, mask_bytes);
+        return -1;
+    }
+
+    uint8_t *dmask = dst;
+    uint16_t written = 0u, lines_done = 0u, dirty_cnt = 0u;
+    if (mask_bytes) { memset(dmask, 0, mask_bytes); written = mask_bytes; }
+    uint8_t *xor_buf = line_buf + st;
+
+    for (uint16_t i = 0; i < line_count; i++) {
+        uint16_t y = (uint16_t)(y_base + i * y_step);
+        if (y >= ctx->fb_h) break;
+        if (mode == COPROC_FB_PACK_DIRTY_RLE ||
+            (mode == COPROC_FB_PACK_SPAN_RLE && !ctx->fb_prev)) {
+            if (y < 256u && !(ctx->fb_dirty_rows[y >> 3] & (uint8_t)(1u << (y & 7u)))) {
+                lines_done++;
+                continue;
+            }
+        }
+
+        const uint8_t *row;
+        if (fb_is_2bpp(ctx) || fb_is_4bpp(ctx)) {
+            memcpy(line_buf, ctx->fb_pixels + (uint32_t)y * ctx->fb_row_stride + x_byte, w_bytes);
+            row = line_buf;
+        } else if (half_x) {
+            const uint8_t *srow = &ctx->fb_pixels[(uint32_t)y * saved_w];
+            for (uint16_t hx = 0; hx < out_w; hx++) half_src[hx] = srow[hx * 2u];
+            ctx->fb_w = out_w;
+            (void)pack_scanline(ctx, half_src, line_buf);
+            ctx->fb_w = saved_w;
+            row = line_buf + x_byte;
+        } else {
+            (void)pack_scanline(ctx, &ctx->fb_pixels[(uint32_t)y * ctx->fb_w], line_buf);
+            row = line_buf + x_byte;
+        }
+
+        if (mode == COPROC_FB_PACK_RAW) {
+            if (written + w_bytes > avail) break;
+            memcpy(dst + written, row, w_bytes);
+            written = (uint16_t)(written + w_bytes);
+            dirty_cnt++;
+        } else if (mode == COPROC_FB_PACK_RLE) {
+            uint16_t enc = rle_encode_line(row, w_bytes, dst + written, (uint16_t)(avail - written));
+            if (enc == 0xFFFFu) break;
+            written = (uint16_t)(written + enc);
+            dirty_cnt++;
+        } else if (mode == COPROC_FB_PACK_DIRTY_RLE) {
+            uint16_t enc = rle_encode_line(row, w_bytes, dst + written, (uint16_t)(avail - written));
+            if (enc == 0xFFFFu) break;
+            dmask[i >> 3] |= (uint8_t)(1u << (i & 7u));
+            if (!keep_dirty && y < 256u) ctx->fb_dirty_rows[y >> 3] &= (uint8_t)~(1u << (y & 7u));
+            written = (uint16_t)(written + enc);
+            dirty_cnt++;
+        } else if (mode == COPROC_FB_PACK_SPAN_RLE) {
+            uint16_t first_k = 0u, last_k = (uint16_t)(w_bytes - 1u);
+            if (ctx->fb_prev) {
+                uint32_t prev_off = (uint32_t)y * st + x_byte;
+                uint16_t k = 0u;
+                while (k < w_bytes && row[k] == ctx->fb_prev[prev_off + k]) k++;
+                if (k == w_bytes) {
+                    if (!keep_dirty && y < 256u) ctx->fb_dirty_rows[y >> 3] &= (uint8_t)~(1u << (y & 7u));
+                    lines_done++;
+                    continue;
+                }
+                first_k = k;
+                last_k = (uint16_t)(w_bytes - 1u);
+                while (last_k > first_k && row[last_k] == ctx->fb_prev[prev_off + last_k]) last_k--;
+            }
+            uint16_t slen = (uint16_t)(last_k - first_k + 1u);
+            if (written + 2u > avail) break;
+            uint16_t enc = rle_encode_line(row + first_k, slen, dst + written + 2u,
+                                           (uint16_t)(avail - written - 2u));
+            if (enc == 0xFFFFu) break;
+            dst[written]      = (uint8_t)first_k;
+            dst[written + 1u] = (uint8_t)slen;
+            written = (uint16_t)(written + 2u + enc);
+            dmask[i >> 3] |= (uint8_t)(1u << (i & 7u));
+            if (ctx->fb_prev) {
+                memcpy(ctx->fb_prev + (uint32_t)y * st + x_byte + first_k, row + first_k, slen);
+            }
+            if (!keep_dirty && y < 256u) ctx->fb_dirty_rows[y >> 3] &= (uint8_t)~(1u << (y & 7u));
+            dirty_cnt++;
+        } else if (mode == COPROC_FB_PACK_DIRTY_XOR) {
+            uint32_t prev_off = (uint32_t)y * st + x_byte;
+            uint8_t diff = 0;
+            for (uint16_t k = 0; k < w_bytes; k++) {
+                xor_buf[k] = (uint8_t)(row[k] ^ ctx->fb_prev[prev_off + k]);
+                diff |= xor_buf[k];
+            }
+            if (!diff) { lines_done++; continue; }
+            uint16_t enc = rle_encode_line(xor_buf, w_bytes, dst + written, (uint16_t)(avail - written));
+            if (enc == 0xFFFFu) break;
+            dmask[i >> 3] |= (uint8_t)(1u << (i & 7u));
+            memcpy(ctx->fb_prev + prev_off, row, w_bytes);
+            written = (uint16_t)(written + enc);
+            dirty_cnt++;
+        } else {
+            uint32_t prev_off = (uint32_t)y * st + x_byte;
+            for (uint16_t k = 0; k < w_bytes; k++)
+                xor_buf[k] = (uint8_t)(row[k] ^ ctx->fb_prev[prev_off + k]);
+            uint16_t enc = rle_encode_line(xor_buf, w_bytes, dst + written, (uint16_t)(avail - written));
+            if (enc == 0xFFFFu) break;
+            memcpy(ctx->fb_prev + prev_off, row, w_bytes);
+            written = (uint16_t)(written + enc);
+            dirty_cnt++;
+        }
+        lines_done++;
+    }
+
+    cp_free(ctx, line_buf);
+    if (skip_clean && dirty_cnt == 0u) {
+        return (int32_t)lines_done;
+    }
+    coproc_rsp_fb_lines_t rsp = { start_line, lines_done, w_bytes, ctx->fb_fmt, mode };
+    memcpy(out, &rsp, sizeof(rsp));
+    send_fn(u, COPROC_RSP_FB_LINES, seq, out, (uint16_t)(sizeof(rsp) + written));
+    if (out_emitted) *out_emitted = 1;
+    return (int32_t)lines_done;
+}
+
 /* =========================================================================
  * 16-Bit Register Q16.16 Bytecode VM & Multi-Fiber Scheduler
  * ========================================================================= */
@@ -3100,6 +3417,21 @@ static uint8_t coproc_exec_fb_draw(coproc_ctx_t *ctx, const uint8_t *payload,
             coproc_fb_op_stic_t stc; memcpy(&stc, payload + pos, sizeof(stc));
             fb_stic_render(ctx, &stc);
             pos = (uint16_t)(pos + sizeof(stc));
+        } else if (op == COPROC_FB_OP_UI_BOX && pos + sizeof(coproc_fb_op_ui_box_t) <= length) {
+            coproc_fb_op_ui_box_t ub; memcpy(&ub, payload + pos, sizeof(ub));
+            fb_ui_box(ctx, &ub);
+            pos = (uint16_t)(pos + sizeof(ub));
+        } else if (op == COPROC_FB_OP_STIPPLE_RECT && pos + sizeof(coproc_fb_op_stipple_rect_t) <= length) {
+            coproc_fb_op_stipple_rect_t sr; memcpy(&sr, payload + pos, sizeof(sr));
+            fb_stipple_rect(ctx, &sr);
+            pos = (uint16_t)(pos + sizeof(sr));
+        } else if (op == COPROC_FB_OP_TEXT_GRID && pos + sizeof(coproc_fb_op_text_grid_t) <= length) {
+            coproc_fb_op_text_grid_t tg; memcpy(&tg, payload + pos, sizeof(tg));
+            uint16_t tsz = 0, fsz = 0;
+            const uint8_t *tmem = slot_ptr(ctx, tg.text_slot, &tsz);
+            const uint8_t *fmem = slot_ptr(ctx, tg.font_slot, &fsz);
+            if (tmem && fmem) fb_text_grid(ctx, tmem, tsz, fmem, fsz, &tg);
+            pos = (uint16_t)(pos + sizeof(tg));
         } else if (op == COPROC_FB_OP_POLY_FLAT && pos + sizeof(coproc_fb_op_poly_flat_t) <= length) {
             coproc_fb_op_poly_flat_t pf; memcpy(&pf, payload + pos, sizeof(pf));
             uint32_t vbytes = (uint32_t)pf.vcount * 4u;
@@ -4313,88 +4645,81 @@ btc_done:
                 break;
             }
 
-            uint8_t *line_buf = (uint8_t *)cp_alloc(ctx, st ? (size_t)st * 2u + (half_x ? out_w : 0u) : 2u);
-            if (!line_buf) { send_err_hdr(send_fn, u, hdr, COPROC_ERR_ARENA_OOM, st); return; }
-            uint8_t *half_src = line_buf + (size_t)st * 2u;
-            if ((mode == COPROC_FB_PACK_XOR_RLE || mode == COPROC_FB_PACK_DIRTY_XOR) && !ctx->fb_prev) {
-                uint32_t need = (uint32_t)st * ctx->fb_h;
-                ctx->fb_prev = (uint8_t *)cp_alloc(ctx, need);
-                if (ctx->fb_prev) { memset(ctx->fb_prev, 0, need); ctx->fb_prev_cap = need; }
-                else mode = COPROC_FB_PACK_RLE;
+            (void)fb_read_rect_emit(ctx, req.start_line, req.line_count,
+                                    0u, st, mode, y_base, y_step, half_x, avail,
+                                    0, 0, seq, hdr, send_fn, u, NULL);
+            break;
+        }
+
+        case COPROC_CMD_FB_READ_RECT: {
+            if (hdr->length < sizeof(coproc_cmd_fb_read_rect_t)) {
+                send_err_len(send_fn, u, hdr); return;
             }
-            uint16_t mask_bytes = (mode == COPROC_FB_PACK_DIRTY_XOR || mode == COPROC_FB_PACK_DIRTY_RLE)
-                                ? (uint16_t)((req.line_count + 7u) / 8u) : 0u;
-            if (mask_bytes > avail) {
-                cp_free(ctx, line_buf);
-                send_err_hdr(send_fn, u, hdr, COPROC_ERR_ARENA_OOM, mask_bytes); return;
+            if (!ctx->fb_pixels) {
+                send_err_hdr(send_fn, u, hdr, COPROC_ERR_ARENA_OOM, 0); return;
             }
-            uint8_t *dmask = dst;
-            if (mask_bytes) { memset(dmask, 0, mask_bytes); written = mask_bytes; }
-            uint8_t *xor_buf = line_buf + st;
-            for (uint16_t i = 0; i < req.line_count; i++) {
-                uint16_t y = (uint16_t)(y_base + i * y_step);
-                if (y >= ctx->fb_h) break;
-                if (mode == COPROC_FB_PACK_DIRTY_RLE) {
-                    if (y < 256u && !(ctx->fb_dirty_rows[y >> 3] & (uint8_t)(1u << (y & 7u)))) {
-                        lines_done++;
-                        continue;
-                    }
-                }
-                uint16_t n;
-                if (fb_is_2bpp(ctx) || fb_is_4bpp(ctx)) {
-                    memcpy(line_buf, ctx->fb_pixels + (uint32_t)y * ctx->fb_row_stride, st);
-                    n = st;
-                } else if (half_x) {
-                    const uint8_t *srow = &ctx->fb_pixels[(uint32_t)y * saved_w];
-                    for (uint16_t hx = 0; hx < out_w; hx++) half_src[hx] = srow[hx * 2u];
-                    ctx->fb_w = out_w;
-                    n = pack_scanline(ctx, half_src, line_buf);
-                    ctx->fb_w = saved_w;
-                } else {
-                    n = pack_scanline(ctx, &ctx->fb_pixels[(uint32_t)y * ctx->fb_w], line_buf);
-                }
-                if (mode == COPROC_FB_PACK_RAW) {
-                    if (written + n > avail) break;
-                    memcpy(dst + written, line_buf, n);
-                    written = (uint16_t)(written + n);
-                } else if (mode == COPROC_FB_PACK_RLE) {
-                    uint16_t enc = rle_encode_line(line_buf, n, dst + written, (uint16_t)(avail - written));
-                    if (enc == 0xFFFFu) break;
-                    written = (uint16_t)(written + enc);
-                } else if (mode == COPROC_FB_PACK_DIRTY_RLE) {
-                    uint16_t enc = rle_encode_line(line_buf, n, dst + written, (uint16_t)(avail - written));
-                    if (enc == 0xFFFFu) break;
-                    dmask[i >> 3] |= (uint8_t)(1u << (i & 7u));
-                    if (y < 256u) ctx->fb_dirty_rows[y >> 3] &= (uint8_t)~(1u << (y & 7u));
-                    written = (uint16_t)(written + enc);
-                } else if (mode == COPROC_FB_PACK_DIRTY_XOR) {
-                    uint32_t prev_off = (uint32_t)y * st;
-                    uint8_t diff = 0;
-                    for (uint16_t k = 0; k < n; k++) {
-                        xor_buf[k] = (uint8_t)(line_buf[k] ^ ctx->fb_prev[prev_off + k]);
-                        diff |= xor_buf[k];
-                    }
-                    if (!diff) { lines_done++; continue; }
-                    uint16_t enc = rle_encode_line(xor_buf, n, dst + written, (uint16_t)(avail - written));
-                    if (enc == 0xFFFFu) break;
-                    dmask[i >> 3] |= (uint8_t)(1u << (i & 7u));
-                    memcpy(ctx->fb_prev + prev_off, line_buf, n);
-                    written = (uint16_t)(written + enc);
-                } else {
-                    uint32_t prev_off = (uint32_t)y * st;
-                    for (uint16_t k = 0; k < n; k++)
-                        xor_buf[k] = (uint8_t)(line_buf[k] ^ ctx->fb_prev[prev_off + k]);
-                    uint16_t enc = rle_encode_line(xor_buf, n, dst + written, (uint16_t)(avail - written));
-                    if (enc == 0xFFFFu) break;
-                    memcpy(ctx->fb_prev + prev_off, line_buf, n);
-                    written = (uint16_t)(written + enc);
-                }
-                lines_done++;
+            coproc_cmd_fb_read_rect_t req; memcpy(&req, payload, sizeof(req));
+            uint16_t avail = (uint16_t)(COPROC_MAX_PAYLOAD - sizeof(coproc_rsp_fb_lines_t));
+            uint8_t cap_blocks = (uint8_t)(req.flags >> 4);
+            if (cap_blocks != 0u) {
+                uint16_t user_cap = (uint16_t)((uint16_t)cap_blocks * 256u);
+                if (user_cap < avail) avail = user_cap;
             }
-            cp_free(ctx, line_buf);
-            coproc_rsp_fb_lines_t rsp = { req.start_line, lines_done, st, ctx->fb_fmt, mode };
-            memcpy(out, &rsp, sizeof(rsp));
-            send_fn(u, COPROC_RSP_FB_LINES, seq, out, (uint16_t)(sizeof(rsp) + written));
+            int keep_dirty = (req.flags & COPROC_FB_RRECT_KEEP_DIRTY) != 0;
+            (void)fb_read_rect_emit(ctx, req.start_line, req.line_count,
+                                    req.x_byte, req.w_bytes, req.pack_mode,
+                                    req.start_line, 1u, 0, avail,
+                                    keep_dirty, 0, seq, hdr, send_fn, u, NULL);
+            break;
+        }
+
+        case COPROC_CMD_FB_READ_STREAM: {
+            if (hdr->length < sizeof(coproc_cmd_fb_read_stream_t)) {
+                send_err_len(send_fn, u, hdr); return;
+            }
+            if (!ctx->fb_pixels) {
+                send_err_hdr(send_fn, u, hdr, COPROC_ERR_ARENA_OOM, 0); return;
+            }
+            coproc_cmd_fb_read_stream_t req; memcpy(&req, payload, sizeof(req));
+            uint16_t avail = (uint16_t)(COPROC_MAX_PAYLOAD - sizeof(coproc_rsp_fb_lines_t));
+            uint8_t cap_blocks = (uint8_t)(req.flags >> 4);
+            if (cap_blocks != 0u) {
+                uint16_t user_cap = (uint16_t)((uint16_t)cap_blocks * 256u);
+                if (user_cap < avail) avail = user_cap;
+            }
+            uint8_t chunk_rows = req.chunk_rows ? req.chunk_rows : 2u;
+            if (chunk_rows > 16u) chunk_rows = 16u;
+            int skip_clean = (req.flags & COPROC_FB_RSTREAM_SKIP_CLEAN) != 0;
+
+            uint16_t y_cur = req.start_line;
+            uint16_t rem = req.line_count;
+            uint16_t emitted_pkts = 0u;
+            uint16_t last_emitted_end = req.start_line;
+
+            while (rem > 0u && y_cur < ctx->fb_h) {
+                uint16_t want = rem < chunk_rows ? rem : chunk_rows;
+                int emitted = 0;
+                int32_t done = fb_read_rect_emit(ctx, y_cur, want,
+                                                 req.x_byte, req.w_bytes, req.pack_mode,
+                                                 y_cur, 1u, 0, avail,
+                                                 0, skip_clean, seq, hdr, send_fn, u, &emitted);
+                if (done < 0) return;
+                if (emitted) {
+                    emitted_pkts++;
+                    last_emitted_end = (uint16_t)(y_cur + (uint16_t)done);
+                }
+                if (done == 0) break;
+                y_cur = (uint16_t)(y_cur + (uint16_t)done);
+                rem = (uint16_t)(rem - (uint16_t)done);
+            }
+            if (emitted_pkts == 0u || (skip_clean && last_emitted_end < y_cur)) {
+                uint16_t st_full = fb_stride(ctx->fb_w, ctx->fb_fmt);
+                uint16_t rw = (req.x_byte >= st_full) ? 0u :
+                              ((req.w_bytes == 0u || (uint32_t)req.x_byte + req.w_bytes > st_full)
+                               ? (uint16_t)(st_full - req.x_byte) : req.w_bytes);
+                coproc_rsp_fb_lines_t rsp = { y_cur, 0u, rw, ctx->fb_fmt, req.pack_mode };
+                send_fn(u, COPROC_RSP_FB_LINES, seq, &rsp, (uint16_t)sizeof(rsp));
+            }
             break;
         }
 
