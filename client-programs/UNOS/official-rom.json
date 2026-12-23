@@ -1,7 +1,7 @@
 {
   "room_rom_id": "UNOS0002",
-  "build": 1,
+  "build": 4,
   "title": "UzenetOS (UNOS)",
   "file_name": "UNOS.UZE",
-  "description": "SymbOS-class 288x216 4+4 desktop OS for Uzebox accelerated by the UzeNet ESP8266 Coprocessor (1.79 Mbps). Includes 8 overlapping apps, Bootloader 5 .UZE launcher, 8 themes, SNES Mouse + PS/2 Keyboard + Joypad input, 3-voice chiptune synth, and live UzeNet Radio streaming over UMX1 ADPCM."
+  "description": "SymbOS-class 288x216 4+4 split-palette workstation OS for Uzebox accelerated by the UzeNet ESP8266 Coprocessor. Packs 25 embedded UNPK VM apps (FujiNet Lobby, Battleship, Fujitzee, 5 Card Stud, Fujirkle, FujiBarrage, Text Edit, Paint, Mines, Calc, Snake, Sokoban, Img View, Sys Mon, Chat, Retro Web, Telnet, Remote Linux Shell, X/Y/ZModem, UzeSpy 80-col TUI, HexView), 24 themes + custom 4+4 editor, APU-offloaded radio/synth, Windows 95 cascading Start Menu, SD/UNOSFS U:/ + Server NetFS S:/ H:/, and Bootloader 5/6 .UZE launcher."
 }

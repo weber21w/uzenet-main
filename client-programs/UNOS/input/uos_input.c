@@ -69,26 +69,24 @@ static int8_t decode_mouse_axis(uint8_t raw_byte){
     return (raw_byte & 0x80u) ? (int8_t)(-mag) : mag;
 }
 
+static uint8_t snes_mouse_byte(uint8_t pin){
+    uint8_t i,v=0;
+    for(i=0;i<8u;i++){
+        uint8_t j;
+        v <<= 1;
+        JOYPAD_OUT_PORT &= (uint8_t)~_BV(JOYPAD_CLOCK_PIN);
+        if((JOYPAD_IN_PORT & pin) == 0) v |= 1u;
+        JOYPAD_OUT_PORT |= _BV(JOYPAD_CLOCK_PIN);
+        for(j=0;j<12u;j++) UOS_WAIT_200NS();
+    }
+    return v;
+}
+
 static uint8_t poll_snes_mouse(uint8_t port,uint16_t w0,UosPointerInput *out){
-    uint8_t i,dy_raw=0,dx_raw=0;
     uint8_t pin = (port==0u) ? _BV(JOYPAD_DATA1_PIN) : _BV(JOYPAD_DATA2_PIN);
     if((w0 & 0xF0FEu) != 0x8000u) return 0;
-    for(i=0;i<8u;i++){
-        uint8_t j;
-        dy_raw <<= 1;
-        JOYPAD_OUT_PORT &= (uint8_t)~_BV(JOYPAD_CLOCK_PIN);
-        if((JOYPAD_IN_PORT & pin) == 0) dy_raw |= 1u;
-        JOYPAD_OUT_PORT |= _BV(JOYPAD_CLOCK_PIN);
-        for(j=0;j<12u;j++) UOS_WAIT_200NS();
-    }
-    for(i=0;i<8u;i++){
-        uint8_t j;
-        dx_raw <<= 1;
-        JOYPAD_OUT_PORT &= (uint8_t)~_BV(JOYPAD_CLOCK_PIN);
-        if((JOYPAD_IN_PORT & pin) == 0) dx_raw |= 1u;
-        JOYPAD_OUT_PORT |= _BV(JOYPAD_CLOCK_PIN);
-        for(j=0;j<12u;j++) UOS_WAIT_200NS();
-    }
+    uint8_t dy_raw = snes_mouse_byte(pin);
+    uint8_t dx_raw = snes_mouse_byte(pin);
     out->dx=(int16_t)(out->dx + decode_mouse_axis(dx_raw));
     out->dy=(int16_t)(out->dy + decode_mouse_axis(dy_raw));
     if(w0 & BTN_MOUSE_LEFT)  out->buttons |= UOS_POINTER_PRIMARY;

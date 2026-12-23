@@ -9,11 +9,11 @@ extern void ProcessFading(void);
 #if UZEOS_BPP == 2
 #include "uos_spi.h"
 #if UZEOS_COLOR5
-/* Enterprise 128 SymbOS-inspired 4+4 palette (BBGGGRRR):
- * Bank 0 (workspace): 0=black, 1=white, 2=silver-gray, 3=classic teal
- * Bank 1 (taskbar):   0=black, 1=white, 2=royal navy,  3=bright gold */
-uint8_t uzos_palette[4]={0x00,0xff,0xb6,0x98};
-uint8_t uzos_palette_tb[4]={0x00,0xff,0xc8,0x3f};
+/* Amiga Workbench 2 default 4+4 split-palette (BBGGGRRR):
+ * Bank 0 (workspace): 0=black, 1=white, 2=cool gray, 3=Workbench slate-blue
+ * Bank 1 (taskbar):   0=black, 1=white, 2=deep navy, 3=Workbench orange */
+uint8_t uzos_palette[4]={0x00,0xff,0xad,0xd1};
+uint8_t uzos_palette_tb[4]={0x00,0xff,0x40,0x2f};
 
 static void fill_dual_lut(uint8_t *lut_hi,uint8_t *lut_lo,const uint8_t pal[4]){
     uint16_t i;

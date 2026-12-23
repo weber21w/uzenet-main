@@ -15,54 +15,65 @@
 #define CLIP_MAX_LEN      255u
 #define FS_SPI_ADDR    0x0700u    /* 0x0700..0x0AFF: 32 x 24 B directory cache */
 #define FS_MAX_FILES       32u
-#define MINE_SPI_ADDR  0x0B00u    /* 0x0B00..0x0B3F: 48 B Minesweeper grid */
-#define PAINT_SPI_ADDR 0x1000u    /* 0x1000..0x153F: 96x56 2bpp active canvas (1344 B) */
-#define PAINT_UNDO_ADR 0x1600u    /* 0x1600..0x1B3F: 96x56 2bpp undo canvas (1344 B) */
 #define CMD_SPI_ADDR   0x1C00u    /* 0x1C00..0x1FFF: 32 x 32 B Cmd scrollback (1024 B) */
 #define CMD_MAX_LINES      32u
 #define CMD_LINE_STRIDE    32u
-#define CHAT_SPI_ADDR  0x2000u    /* 0x2000..0x27FF: 64 x 32 B Chat scrollback */
-#define CHAT_MAX_LINES     64u
-#define CHAT_LINE_STRIDE   32u
-#define WEB_SPI_ADDR   0x2800u    /* 0x2800..0x37FF: 128 x 32 B Web/Gopher page */
-#define WEB_MAX_LINES     128u
-#define WEB_LINE_STRIDE    32u
+#define CHAT_RX_SPI    0x2000u    /* 0x2000..0x20FF: 256 B Chat UMX1 packet FIFO */
+#define WEB_RX_SPI     0x2400u    /* 0x2400..0x24FF: 256 B Web UMX1 packet FIFO */
 #define Z80_SPI_ADDR   0x3800u    /* 0x3800..0x3BFF: 32 x 32 B Z80/UAPP terminal */
 #define Z80_MAX_LINES      32u
 #define Z80_LINE_STRIDE    32u
-#define RADIO_SPI_ADDR 0x4000u    /* 0x4000..0x7FFF: 16 KiB Radio PCM ring */
-#define RADIO_RING_SZ   16384u
-#define RADIO_RING_MSK  (RADIO_RING_SZ - 1u)
-#define IMG_SPI_ADDR   0x8000u    /* 0x8000..0x853F: 96x56 2bpp Image Viewer (1344 B) */
+#define IMG_SPI_ADDR   0x8000u    /* 0x8000..0x853F: 96x56 2bpp Custom Wallpaper (1344 B) */
+#define IMG_W              96u
+#define IMG_H              56u
+#define IMG_STRIDE         24u
+#define IMG_BYTES        1344u
+#define ASSET_SPI_ADDR  0xB800u   /* Bank 1: 1,322 B UNAS pack (font+icons+24 themes+songs) */
+#define ASSET_OFF_FONT      16u   /* 475 B: 95 x 5-byte 5x7 glyphs */
+#define ASSET_OFF_ICONS    491u   /* 192 B: 6 x 32-byte 16x16 desktop icons */
+#define ASSET_OFF_THEMES   683u   /* 408 B: 24 x 17 B UnosTheme */
+#define ASSET_OFF_NOTES   1091u   /*  36 B: 18 x uint16_t note_inc */
+#define ASSET_OFF_LEAD    1127u   /*  48 B: 3 x 16 B lead notes */
+#define ASSET_OFF_ARP     1175u   /*  48 B: 3 x 16 B arp notes */
+#define ASSET_OFF_BASS    1223u   /*  48 B: 3 x 16 B bass notes */
+#define ASSET_OFF_TNAMES  1271u   /*  51 B: 3 x 17 B track names */
+#define ASSET_TOTAL_BYTES 1322u
+
+static uint8_t  assets_loaded = 0u;
 
 /* =========================================================================
- * ESP8266 4 MiB Flash Persistence Sectors (via COPROC_CMD_FLASH_*)
+ * Fixed-Size Concatenated SD Save Region inside UNOS.UZE (Sectors 192..735)
+ * Zero ESP8266 Flash writes! State (16 KiB) + U:/ UNOSFS (256 KiB) live in UNOS.UZE.
  * ========================================================================= */
-#define FLASH_OFF_PREFS   0x000000ul /* Sector 0: Theme, Custom 4+4, Wallpaper, Window pos */
-#define FLASH_OFF_DOCS    0x001000ul /* Sector 1: 3 x 512 B Text Editor docs */
-#define FLASH_OFF_PAINT   0x002000ul /* Sector 2: 96x56 2bpp Paint canvas */
-#define FLASH_OFF_UAPP0   0x004000ul /* Sector 4: User-saved .UAPP slot */
-#define FLASH_MAGIC_PREFS 0x554E5032ul /* "UNP2" */
+#define FLASH_OFF_PREFS   0x000000ul /* +0K..4K:  Theme, Custom 4+4, Wallpaper, Window pos */
+#define FLASH_OFF_DOCS    0x001000ul /* +4K..8K:  3 x 512 B Text Editor docs */
+#define FLASH_OFF_PAINT   0x002000ul /* +8K..12K: 96x56 2bpp Paint canvas */
+#define FLASH_OFF_WALL    0x003000ul /* +12K..16K: 96x56 2bpp Custom Wallpaper */
+#define FLASH_MAGIC_PREFS 0x554E5033ul /* "UNP3" (5-win microkernel) */
 #define FLASH_MAGIC_DOCS  0x554E4432ul /* "UND2" */
 #define FLASH_MAGIC_PAINT 0x554E4332ul /* "UNC2" */
 
-static uint8_t  coproc_flash_ok = 0u;
-static uint32_t coproc_flash_bytes = 0ul;
+static uint8_t  coproc_flash_ok = 0u; /* 1 when UNOS.UZE concatenated SD save region is valid */
+static uint16_t unos_save_sec   = 0u; /* Starting 512B sector inside UNOS.UZE (192) */
+static uint16_t unos_save_secs  = 0u; /* Total 512B sectors in concatenated save region (544) */
+static uint32_t unfs_sd_clus    = 0ul;
+static uint16_t unfs_sd_max_blks = 0u;
 static uint32_t coproc_arena_cap = 20480ul;
 static uint32_t coproc_arena_used = 0ul;
-static uint8_t  uart_at_is_9600 = 0u;
 
 /* Persistent custom 4+4 RGB332 palette & wallpaper */
-#define NUM_WALLPAPERS 5u
-static uint8_t custom_ws[4] = { 0x00, 0xFF, 0xAD, 0x49 };
-static uint8_t custom_tb[4] = { 0x00, 0xFF, 0x90, 0x37 };
-static uint8_t cur_wallpaper = 1u; /* 0=Solid, 1=Checker, 2=Dots, 3=Grid, 4=Diag */
+#define NUM_WALLPAPERS 6u
+#define WP_CUSTOM_IMG  5u
+static uint8_t custom_ws[4] = { 0x00, 0xFF, 0xAD, 0xD1 };
+static uint8_t custom_tb[4] = { 0x00, 0xFF, 0x40, 0x2F };
+static uint8_t cur_wallpaper = 0u; /* 0=Solid (default off), 1..4=Tiled, 5=Custom Image */
 static uint8_t uze_return_en = 1u; /* Bootloader 6 AT+UNRETURN="UNOS.UZE" */
 static uint8_t ctrl_pal_sel = 0u;  /* 0..3 = WS[0..3], 4..7 = TB[0..3] */
 
 /* Clipboard state (text lives in SPI RAM Bank 1 at CLIP_SPI_ADDR) */
 static uint8_t clip_len = 0u;
 
+static void clip_set_buf(const char *src, uint8_t len) __attribute__((noinline));
 static void clip_set_buf(const char *src, uint8_t len) {
     char z = 0;
     if (len) UosSpiWrite(DOC_SPI_BANK, CLIP_SPI_ADDR, src, len);
@@ -70,6 +81,7 @@ static void clip_set_buf(const char *src, uint8_t len) {
     clip_len = len;
 }
 
+static uint8_t clip_get_buf(char *dst, uint8_t cap) __attribute__((noinline));
 static uint8_t clip_get_buf(char *dst, uint8_t cap) {
     if (!cap) return 0u;
     uint8_t n = clip_len;
@@ -106,14 +118,17 @@ static uint8_t  files_scroll = 0u;
 static uint32_t fs_cur_dir_clus = 0ul; /* 0 = root */
 static char     fs_cur_path[18] = "SD:/";
 
+static void fs_read_entry(uint8_t idx, FsEntry *out) __attribute__((noinline));
 static void fs_read_entry(uint8_t idx, FsEntry *out) {
     UosSpiRead(DOC_SPI_BANK, (uint16_t)(FS_SPI_ADDR + (uint16_t)idx * sizeof(FsEntry)),
                out, sizeof(FsEntry));
 }
+static void fs_write_entry(uint8_t idx, const FsEntry *in) __attribute__((noinline));
 static void fs_write_entry(uint8_t idx, const FsEntry *in) {
     UosSpiWrite(DOC_SPI_BANK, (uint16_t)(FS_SPI_ADDR + (uint16_t)idx * sizeof(FsEntry)),
                 in, sizeof(FsEntry));
 }
+static void fs_add_P(PGM_P name_p, uint16_t size, uint8_t type, uint8_t target, uint32_t cluster) __attribute__((noinline));
 static void fs_add_P(PGM_P name_p, uint16_t size, uint8_t type, uint8_t target, uint32_t cluster) {
     if (fs_count >= FS_MAX_FILES) return;
     FsEntry e;
@@ -129,60 +144,60 @@ static void fs_add_P(PGM_P name_p, uint16_t size, uint8_t type, uint8_t target, 
 }
 
 /* =========================================================================
- * ESP8266 Flash Read / Write Helpers (Chunked <= 224 B over 1.79M UART)
+ * Concatenated SD Save Region Read / Write Helpers (Inside UNOS.UZE on SD)
+ * Implemented in unos_fs.inc using FAT-chain sector seek + CMD24 writes.
  * ========================================================================= */
 static uint8_t coproc_send_and_ack(uint8_t op, const void *payload, uint16_t len);
-static uint8_t coproc_recv_reply(uint8_t expect_op, uint32_t max_spins);
+static uint8_t coproc_recv_reply(uint8_t expect_op, uint16_t max_k);
 
-static void coproc_flash_probe(void) {
-    coproc_flash_ok = 0u;
-    coproc_flash_bytes = 0ul;
-    coproc_tx_frame(COPROC_CMD_FLASH_INFO, NULL, 0u);
-    if (coproc_recv_reply(COPROC_RSP_FLASH_INFO, 300000ul) &&
-        ucp_rx.hdr.length >= sizeof(coproc_rsp_flash_info_t)) {
-        coproc_rsp_flash_info_t info;
-        memcpy(&info, ucp_avr_rx_payload(&ucp_rx), sizeof(info));
-        coproc_flash_bytes = info.total_bytes;
-        if (info.writable && info.total_bytes >= 32768ul) coproc_flash_ok = 1u;
-    }
+static void sd_save_probe(void) __attribute__((noinline));
+static uint8_t coproc_flash_io(uint8_t is_wr, uint32_t off, void *ram_buf, uint16_t spi_addr, uint16_t len) __attribute__((noinline));
+
+#define coproc_flash_write_ram(off, src, len) coproc_flash_io(1u, (off), (void *)(src), 0u, (len))
+#define coproc_flash_read_ram(off, dst, len)  coproc_flash_io(0u, (off), (dst), 0u, (len))
+#define coproc_flash_write_spi(off, adr, len) coproc_flash_io(1u, (off), NULL, (adr), (len))
+#define coproc_flash_read_spi(off, adr, len)  coproc_flash_io(0u, (off), NULL, (adr), (len))
+
+extern uint8_t __bss_end;
+static uint16_t avr_free_ram(void) {
+    uint8_t sp_local;
+    uint16_t sp = (uint16_t)&sp_local, he = (uint16_t)&__bss_end;
+    return (sp > he) ? (uint16_t)(sp - he) : 0u;
 }
 
-static uint8_t coproc_flash_write(uint32_t off, const void *ram_src, uint16_t spi_addr, uint16_t len) __attribute__((noinline));
-static uint8_t coproc_flash_write(uint32_t off, const void *ram_src, uint16_t spi_addr, uint16_t len) {
-    if (!coproc_flash_ok) return 0u;
-    uint16_t pos = 0u;
-    while (pos < len) {
-        uint16_t n = (len - pos > 224u) ? 224u : (uint16_t)(len - pos);
-        coproc_cmd_flash_write_t fw = { off + pos, n, 0u };
-        memcpy(tx_buf, &fw, sizeof(fw));
-        if (ram_src) memcpy(tx_buf + sizeof(fw), (const uint8_t *)ram_src + pos, n);
-        else UosSpiRead(DOC_SPI_BANK, (uint16_t)(spi_addr + pos), tx_buf + sizeof(fw), n);
-        if (!coproc_send_and_ack(COPROC_CMD_FLASH_WRITE, tx_buf, (uint16_t)(sizeof(fw) + n))) return 0u;
-        pos = (uint16_t)(pos + n);
+static uint8_t img_dirty = 0u;
+
+static void img_flush_to_esp(void) __attribute__((noinline));
+static void img_flush_to_esp(void) {
+    if (!img_dirty) return;
+    uint8_t packed[12], buf[48];
+    for (uint8_t y = 0u; y < IMG_H; y++) {
+        for (uint8_t h = 0u; h < 2u; h++) {
+            UosSpiRead(DOC_SPI_BANK, (uint16_t)(IMG_SPI_ADDR + (uint16_t)y * IMG_STRIDE + (uint16_t)h * 12u), packed, 12u);
+            uint8_t *out = buf;
+            for (uint8_t bx = 0u; bx < 12u; bx++) {
+                uint8_t b = packed[bx];
+                *out++ = (uint8_t)((b >> 6) & 3u);
+                *out++ = (uint8_t)((b >> 4) & 3u);
+                *out++ = (uint8_t)((b >> 2) & 3u);
+                *out++ = (uint8_t)(b & 3u);
+            }
+            (void)coproc_upload_slot_ram(SLOT_IMAGE, COPROC_BUF_SPRITE_SHEET,
+                    (uint16_t)((uint16_t)y * IMG_W + (uint16_t)h * 48u), buf, 48u, (uint16_t)(IMG_W * IMG_H));
+        }
     }
-    return 1u;
+    img_dirty = 0u;
 }
 
-static uint8_t coproc_flash_read(uint32_t off, void *ram_dst, uint16_t spi_addr, uint16_t len) __attribute__((noinline));
-static uint8_t coproc_flash_read(uint32_t off, void *ram_dst, uint16_t spi_addr, uint16_t len) {
-    if (!coproc_flash_ok) return 0u;
-    uint16_t pos = 0u;
-    while (pos < len) {
-        uint16_t n = (len - pos > 128u) ? 128u : (uint16_t)(len - pos);
-        coproc_cmd_flash_load_t fl = { off + pos, n, 0xFFu, 0u };
-        coproc_tx_frame(COPROC_CMD_FLASH_LOAD, &fl, sizeof(fl));
-        if (!coproc_recv_reply(COPROC_RSP_DATA_BLOB, 300000ul) || ucp_rx.hdr.length < n) return 0u;
-        if (ram_dst) memcpy((uint8_t *)ram_dst + pos, ucp_avr_rx_payload(&ucp_rx), n);
-        else UosSpiWrite(DOC_SPI_BANK, (uint16_t)(spi_addr + pos), ucp_avr_rx_payload(&ucp_rx), n);
-        pos = (uint16_t)(pos + n);
-    }
-    return 1u;
+static uint8_t spi_store_io(uint8_t is_wr, uint8_t slot_kb, uint16_t spi_addr, uint16_t len) __attribute__((noinline));
+static uint8_t spi_store_io(uint8_t is_wr, uint8_t slot_kb, uint16_t spi_addr, uint16_t len) {
+    uint32_t foff = (uint32_t)slot_kb << 12;
+    uint32_t want = (slot_kb == 1u) ? FLASH_MAGIC_DOCS : FLASH_MAGIC_PAINT;
+    uint32_t m = is_wr ? want : 0ul;
+    if (!coproc_flash_io(is_wr, foff, &m, 0u, 4u) || (!is_wr && m != want)) return 0u;
+    return coproc_flash_io(is_wr, foff + 4ul, NULL, spi_addr, len);
 }
-
-#define coproc_flash_write_ram(off, src, len) coproc_flash_write((off), (src), 0u, (len))
-#define coproc_flash_read_ram(off, dst, len)  coproc_flash_read((off), (dst), 0u, (len))
-#define coproc_flash_write_spi(off, adr, len) coproc_flash_write((off), NULL, (adr), (len))
-#define coproc_flash_read_spi(off, adr, len)  coproc_flash_read((off), NULL, (adr), (len))
+#define canvas_flash_io(is_wr, foff, spi) spi_store_io((is_wr), (uint8_t)((foff) >> 12), (spi), IMG_BYTES)
 
 /* Shared SPI RAM 32-byte-line scrolling log pusher (used by Cmd, Chat, Z80) */
 static void log_push_line(uint16_t spi_base, uint8_t max_lines, uint8_t vis_lines,
@@ -211,7 +226,7 @@ static void log_push_line_P(uint16_t spi_base, uint8_t max_lines, uint8_t vis_li
 static void log_push_line_P(uint16_t spi_base, uint8_t max_lines, uint8_t vis_lines,
                             uint8_t *cnt, uint8_t *scroll, PGM_P s) {
     char tmp[32];
-    memset(tmp, 0, sizeof(tmp));
     strncpy_P(tmp, s, 31u);
+    tmp[31] = 0;
     log_push_line(spi_base, max_lines, vis_lines, cnt, scroll, tmp);
 }

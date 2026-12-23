@@ -24,7 +24,7 @@
 #define UNFS_BLK_SZ       4096u
 #define UNFS_MAX_FILES      48u
 #define UNFS_MAX_BLOCKS    960u        /* 3,840 KiB max */
-#define UNFS_FLASH_BASE   0x010000ul   /* Starts at 64 KiB in ESP 4 MiB Flash */
+#define UNFS_FLASH_BASE   0x004000ul   /* +16 KiB inside UNOS.UZE fixed SD save region */
 #define UNFS_SUPER_SPI    0x8800u      /* 2 KiB cached superblock + dir in SPI RAM Bank 1 */
 #define UNFS_DATA_SPI     0x9000u      /* 4 KiB staging buffer in SPI RAM Bank 1 */
 
@@ -52,72 +52,115 @@ static uint16_t unfs_total_blks = 64u; /* Default 256 KiB */
 static uint16_t unfs_used_blks = 1u;
 static uint8_t  unfs_file_cnt = 0u;
 static uint8_t  fs_drive_unfs = 0u;    /* 0=SD:/, 1=U:/ (UNOSFS) */
-static uint32_t unfs_sd_start_lba = 0ul;
-static uint32_t unfs_sd_max_blks = 0ul;
-static uint32_t unfs_sd_dir_lba = 0ul;
-static uint16_t unfs_sd_dir_off = 0u;
 
-/* Low-level SD single-sector write (CMD24) for SD:/UNOSFS.IMG persistence */
+/* Low-level SD single-sector write (CMD24) with N_WR spacer + BootLib CRC16 at 3.58 MHz */
 static uint8_t sd_write_sector(const mb_sdc_t *sd, uint32_t lba, const uint8_t *buf) __attribute__((noinline));
 static uint8_t sd_write_sector(const mb_sdc_t *sd, uint32_t lba, const uint8_t *buf) {
     uint8_t sreg = SREG;
     cli();
+    SPCR = _BV(MSTR) | _BV(SPE) | _BV(SPR0);
+    SPSR = _BV(SPI2X);
     uint32_t arg = (sd->flags & 0x02u) ? lba : (lba << 9);
     uint8_t r = MBSD_Command(24u, arg);
-    if (r != 0x00u) { MBSD_Release(); SREG = sreg; return 1u; }
-    SPDR = 0xFEu; while (!(SPSR & _BV(SPIF))) {}
+    if (r != 0x00u) { MBSD_Release(); spi_restore_fast(); SREG = sreg; return 1u; }
+    (void)spi_xfer(0xFFu); /* Mandatory N_WR >= 1 byte between R1 and data token */
+    (void)spi_xfer(0xFEu); /* CMD24 start block token */
+    uint16_t crc = 0u;
     for (uint16_t i = 0; i < 512u; i++) {
-        SPDR = buf[i]; while (!(SPSR & _BV(SPIF))) {}
+        uint8_t b = buf[i];
+        (void)spi_xfer(b);
+        crc = MBSD_CRC16_Byte(crc, b);
     }
-    SPDR = 0xFFu; while (!(SPSR & _BV(SPIF))) {}
-    SPDR = 0xFFu; while (!(SPSR & _BV(SPIF))) {}
-    SPDR = 0xFFu; while (!(SPSR & _BV(SPIF))) {}
-    uint8_t resp = (uint8_t)(SPDR & 0x1Fu);
-    uint16_t wait = 60000u;
-    while (wait--) {
-        SPDR = 0xFFu; while (!(SPSR & _BV(SPIF))) {}
-        if (SPDR != 0x00u) break;
+    (void)spi_xfer((uint8_t)(crc >> 8));
+    (void)spi_xfer((uint8_t)(crc & 0xFFu));
+    uint8_t resp = (uint8_t)(spi_xfer(0xFFu) & 0x1Fu);
+    if (resp == 0x05u) {
+        uint16_t wait = 65000u;
+        while (wait-- && spi_xfer(0xFFu) != 0xFFu) {}
     }
     MBSD_Release();
+    spi_restore_fast();
     SREG = sreg;
     return (uint8_t)(resp != 0x05u);
 }
 
-/* Read or write byte slice within UNOSFS container (SD UNOSFS.IMG or ESP Flash) */
-static uint8_t unfs_raw_io(uint8_t is_wr, uint32_t off, uint16_t spi_adr, uint16_t len) __attribute__((noinline));
-static uint8_t unfs_raw_io(uint8_t is_wr, uint32_t off, uint16_t spi_adr, uint16_t len) {
-    if (unfs_mounted == 2u) {
-        DDRA |= _BV(PA4); PORTA |= _BV(PA4);
-        mb_sdc_t sd;
-        if (sd_mount_bl5(&sd) != 0u) { MBSD_Release(); return 0u; }
-        uint16_t pos = 0u;
-        while (pos < len) {
-            uint32_t lba = unfs_sd_start_lba + ((off + pos) >> 9);
-            uint16_t so = (uint16_t)((off + pos) & 511u);
-            uint16_t n = (uint16_t)(512u - so);
-            if (n > (uint16_t)(len - pos)) n = (uint16_t)(len - pos);
-            if (!is_wr || so != 0u || n < 512u) {
-                if (MBSD_ReadSector(&sd, lba) != 0u) { MBSD_Release(); return 0u; }
-            }
-            MBSD_Release();
-            if (is_wr) UosSpiRead(DOC_SPI_BANK, (uint16_t)(spi_adr + pos), rx_buf + so, n);
-            else       UosSpiWrite(DOC_SPI_BANK, (uint16_t)(spi_adr + pos), rx_buf + so, n);
-            DDRA |= _BV(PA4); PORTA |= _BV(PA4);
-            if (is_wr && sd_write_sector(&sd, lba, rx_buf) != 0u) { MBSD_Release(); return 0u; }
-            pos = (uint16_t)(pos + n);
+/* Unified VBLANK-safe FAT-file byte-slice R/W (handles UNOS.UZE save region & UNOSFS.IMG!) */
+static uint8_t sd_file_io(uint32_t clus, uint16_t base_sec, uint8_t is_wr, uint32_t off,
+                          void *ram_buf, uint16_t spi_addr, uint16_t len) __attribute__((noinline));
+static uint8_t sd_file_io(uint32_t clus, uint16_t base_sec, uint8_t is_wr, uint32_t off,
+                          void *ram_buf, uint16_t spi_addr, uint16_t len) {
+    if (!clus || !MBFS_HasLoader()) return 0u;
+    extern volatile uint8_t sync_phase;
+    if (uos_coproc_ready) { SetRenderingParameters(FIRST_RENDER_LINE, 0); while (sync_phase == 3u) {} }
+    DDRA |= _BV(PA4); PORTA |= _BV(PA4);
+    mb_sdc_t sd;
+    uint8_t ok = 0u;
+    if (sd_mount_bl5(&sd) != 0u) goto done;
+    MBFS_Select_Cluster(&sd, clus);
+    uint16_t skip = (uint16_t)(base_sec + (uint16_t)(off >> 9));
+    while (skip--) { if (MBFS_Next_Sector(&sd) != 0u) goto done; }
+    uint16_t pos = 0u;
+    while (pos < len) {
+        uint16_t so = (uint16_t)((off + pos) & 511u);
+        uint16_t n = (uint16_t)(512u - so);
+        if (n > (uint16_t)(len - pos)) n = (uint16_t)(len - pos);
+        uint32_t lba = MBFS_Get_Sector(&sd);
+        if (!is_wr || so != 0u || n < 512u) {
+            if (MBFS_Read_Sector(&sd) != 0u) goto done;
         }
         MBSD_Release();
-        return 1u;
+        if (is_wr) {
+            if (ram_buf) memcpy(rx_buf + so, (const uint8_t *)ram_buf + pos, n);
+            else         UosSpiRead(DOC_SPI_BANK, (uint16_t)(spi_addr + pos), rx_buf + so, n);
+            DDRA |= _BV(PA4); PORTA |= _BV(PA4);
+            if (sd_write_sector(&sd, lba, rx_buf) != 0u) goto done;
+        } else {
+            if (ram_buf) memcpy((uint8_t *)ram_buf + pos, rx_buf + so, n);
+            else         UosSpiWrite(DOC_SPI_BANK, (uint16_t)(spi_addr + pos), rx_buf + so, n);
+            DDRA |= _BV(PA4); PORTA |= _BV(PA4);
+        }
+        pos = (uint16_t)(pos + n);
+        if (pos < len && MBFS_Next_Sector(&sd) != 0u) goto done;
     }
-    if (unfs_mounted == 1u) {
-        return is_wr ? coproc_flash_write_spi(UNFS_FLASH_BASE + off, spi_adr, len)
-                     : coproc_flash_read_spi(UNFS_FLASH_BASE + off, spi_adr, len);
+    ok = 1u;
+done:
+    if (!ok) unos_sd.csize = 0u;
+    if (uos_coproc_ready) sd_end_io(); else MBSD_Release();
+    return ok;
+}
+
+/* Probe UNOS.UZE UNPK sector 121 for concatenated SD save region + UNAS asset pack */
+static void sd_save_probe(void) {
+    coproc_flash_ok = 0u; unos_save_sec = 0u; unos_save_secs = 0u; assets_loaded = 0u;
+    uint8_t hdr[14];
+    if (sd_file_io(unos_rom_clus, 121u, 0u, 0ul, hdr, 0u, 14u) && memcmp_P(hdr, PSTR("UNPK"), 4u) == 0) {
+        uint16_t ss = rd_u16_le(hdr + 6u), sc = rd_u16_le(hdr + 8u);
+        uint16_t asec = rd_u16_le(hdr + 10u), alen = rd_u16_le(hdr + 12u);
+        if (ss >= 122u && sc >= 32u) { unos_save_sec = ss; unos_save_secs = sc; coproc_flash_ok = 1u; }
+        if (asec >= 122u && alen >= ASSET_TOTAL_BYTES &&
+            sd_file_io(unos_rom_clus, asec, 0u, 0ul, NULL, ASSET_SPI_ADDR, ASSET_TOTAL_BYTES)) {
+            uint8_t tag[4];
+            UosSpiRead(DOC_SPI_BANK, ASSET_SPI_ADDR, tag, 4u);
+            if (memcmp_P(tag, PSTR("UNAS"), 4u) == 0) assets_loaded = 1u;
+        }
     }
+}
+
+static uint8_t coproc_flash_io(uint8_t is_wr, uint32_t off, void *ram_buf, uint16_t spi_addr, uint16_t len) {
+    if (!coproc_flash_ok || (uint16_t)((off + len + 511ul) >> 9) > unos_save_secs) return 0u;
+    return sd_file_io(unos_rom_clus, unos_save_sec, is_wr, off, ram_buf, spi_addr, len);
+}
+
+static uint8_t unfs_raw_io(uint8_t is_wr, uint32_t off, uint16_t spi_adr, uint16_t len) __attribute__((noinline));
+static uint8_t unfs_raw_io(uint8_t is_wr, uint32_t off, uint16_t spi_adr, uint16_t len) {
+    if (unfs_mounted == 2u) return sd_file_io(unfs_sd_clus, 0u, is_wr, off, NULL, spi_adr, len);
+    if (unfs_mounted == 1u) return coproc_flash_io(is_wr, UNFS_FLASH_BASE + off, NULL, spi_adr, len);
     return 0u;
 }
 #define unfs_raw_read(off, dst, len)  unfs_raw_io(0u, (off), (dst), (len))
 #define unfs_raw_write(off, src, len) unfs_raw_io(1u, (off), (src), (len))
 
+static void unfs_recount_used(void) __attribute__((noinline));
 static void unfs_recount_used(void) {
     UnfsSuper *sb = (UnfsSuper *)tx_buf;
     UosSpiRead(DOC_SPI_BANK, UNFS_SUPER_SPI, sb, sizeof(*sb));
@@ -138,7 +181,7 @@ static void unfs_format(uint16_t total_blks) __attribute__((noinline));
 static void unfs_format(uint16_t total_blks) {
     if (total_blks < 8u) total_blks = 8u;
     if (total_blks > UNFS_MAX_BLOCKS) total_blks = UNFS_MAX_BLOCKS;
-    if (unfs_mounted == 2u && total_blks > (uint16_t)unfs_sd_max_blks) total_blks = (uint16_t)unfs_sd_max_blks;
+    if (total_blks > (uint16_t)unfs_sd_max_blks) total_blks = (uint16_t)unfs_sd_max_blks;
     /* Zero 2 KiB superblock + dir table in SPI RAM Bank 1 */
     memset(tx_buf, 0, 64u);
     for (uint16_t o = 0; o < 2048u; o += 64u) {
@@ -160,41 +203,13 @@ static void unfs_seed_default_files(void);
 static void unfs_mount(void) __attribute__((noinline));
 static void unfs_mount(void) {
     unfs_mounted = 0u;
-    /* 1. Check SD root for UNOSFS.IMG container file (UzeSID style!) */
-    if (fs_sd_mounted && MBFS_HasLoader()) {
-        DDRA |= _BV(PA4); PORTA |= _BV(PA4);
-        mb_sdc_t sd;
-        if (sd_mount_bl5(&sd) == 0u) {
-            MBFS_Select_Root(&sd);
-            for (uint8_t sec = 0; sec < 16u; sec++) {
-                if (sec > 0u && MBFS_Next_Sector(&sd) != 0u) break;
-                if (MBFS_Read_Sector(&sd) != 0u) break;
-                for (uint16_t off = 0; off < 512u; off += 32u) {
-                    if (rx_buf[off] == 0u) { sec = 16u; break; }
-                    if (memcmp_P(&rx_buf[off], PSTR("UNOSFS  IMG"), 11u) == 0) {
-                        uint32_t clus = MBFS_Get_File_Cluster(&sd, &rx_buf[off]);
-                        uint32_t sz = rd_u32_le(&rx_buf[off + 28u]);
-                        if (clus >= 2ul && sz >= 32768ul) {
-                            unfs_sd_start_lba = sd.datap + (clus - 2ul) * (uint32_t)sd.csize;
-                            unfs_sd_max_blks = sz / UNFS_BLK_SZ;
-                            if (unfs_sd_max_blks > UNFS_MAX_BLOCKS) unfs_sd_max_blks = UNFS_MAX_BLOCKS;
-                            unfs_sd_dir_lba = (sd.flags & 0x04u)
-                                ? (sd.datap + (sd.cclus - 2ul) * (uint32_t)sd.csize + sd.csec)
-                                : (sd.rootp + sd.csec);
-                            unfs_sd_dir_off = off;
-                            unfs_mounted = 2u;
-                            sec = 16u;
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-        MBSD_Release();
-    }
-    /* 2. Fallback to ESP8266 4 MiB Flash container (always available on ESP & Web Emu!) */
-    if (!unfs_mounted && coproc_flash_ok) {
-        unfs_mounted = 1u;
+    /* 1. Optional standalone SD:/UNOSFS.IMG detected during sd_load_dir() */
+    if (unfs_sd_clus >= 2ul && unfs_sd_max_blks >= 8u) {
+        unfs_mounted = 2u;
+    } else if (coproc_flash_ok && unos_save_secs > 32u) {
+        /* 2. Default: embedded 256 KiB U:/ container concatenated inside UNOS.UZE on SD! */
+        unfs_sd_max_blks = (uint16_t)((unos_save_secs - 32u) >> 3);
+        if (unfs_sd_max_blks >= 8u) unfs_mounted = 1u;
     }
     if (!unfs_mounted) return;
 
@@ -203,14 +218,13 @@ static void unfs_mount(void) {
         UnfsSuper *sb = (UnfsSuper *)tx_buf;
         UosSpiRead(DOC_SPI_BANK, UNFS_SUPER_SPI, sb, sizeof(*sb));
         if (sb->magic == UNFS_MAGIC && sb->version == 1u &&
-            sb->total_blocks >= 8u && sb->total_blocks <= UNFS_MAX_BLOCKS) {
+            sb->total_blocks >= 8u && sb->total_blocks <= (uint16_t)unfs_sd_max_blks) {
             unfs_recount_used();
             return;
         }
     }
-    /* First boot: format default 256 KiB container & seed starter DEMO.ASM + HELLO.C */
-    uint16_t init_blks = (unfs_mounted == 2u) ? (uint16_t)unfs_sd_max_blks : 64u;
-    unfs_format(init_blks);
+    /* First boot: format container & seed starter HELLO.C */
+    unfs_format((uint16_t)unfs_sd_max_blks);
     unfs_seed_default_files();
 }
 
@@ -317,7 +331,7 @@ static uint8_t unfs_resize_kb(uint16_t kb) {
     uint16_t new_blks = (uint16_t)((kb + 3u) >> 2);
     if (new_blks < 8u) new_blks = 8u;
     if (new_blks > UNFS_MAX_BLOCKS) new_blks = UNFS_MAX_BLOCKS;
-    if (unfs_mounted == 2u && new_blks > (uint16_t)unfs_sd_max_blks) return 0u;
+    if (new_blks > (uint16_t)unfs_sd_max_blks) return 0u;
 
     UnfsSuper *sb = (UnfsSuper *)tx_buf;
     UosSpiRead(DOC_SPI_BANK, UNFS_SUPER_SPI, sb, sizeof(*sb));
@@ -337,7 +351,7 @@ static void unfs_list_to_files(void) {
     fs_count = 0u;
     files_sel = 0u;
     files_scroll = 0u;
-    strcpy_P(fs_cur_path, unfs_mounted == 2u ? PSTR("U:/ (UNOSFS.IMG)") : PSTR("U:/ (ESP Flash)"));
+    strcpy_P(fs_cur_path, unfs_mounted == 2u ? PSTR("U:/ (UNOSFS.IMG)") : PSTR("U:/ (UNOS.UZE)"));
     if (!unfs_mounted) return;
     UnfsEntry ue;
     for (uint8_t i = 0; i < UNFS_MAX_FILES && fs_count < FS_MAX_FILES; i++) {
@@ -354,161 +368,15 @@ static void unfs_list_to_files(void) {
     }
 }
 
-/* Seed starter DEMO.ASM and HELLO.C inside fresh UNOSFS container */
-static const char demo_asm_pgm[] PROGMEM =
-    "; Coprocessor VM ASM\n"
-    "LDI r1, 6\n"
-    "LDI r2, 7\n"
-    "LDI r3, 0\n"
-    "loop:\n"
-    "ADD r3, r3, r1\n"
-    "LDI r4, 1\n"
-    "SUB r2, r2, r4\n"
-    "BNE loop\n"
-    "ST32 r3, r0, 0\n"
-    "HALT\n";
-
+/* Seed starter HELLO.C inside fresh UNOSFS container */
 static const char hello_c_pgm[] PROGMEM =
-    "// Tiny-C for UNOS VM\n"
-    "int main() {\n"
-    "  int s = 0;\n"
-    "  int i = 1;\n"
-    "  while (i <= 10) {\n"
-    "    s = s + i;\n"
-    "    i = i + 1;\n"
-    "  }\n"
-    "  return s;\n"
-    "}\n";
+    "int main(){int s=0;int i=1;while(i<=10){s=s+i;i=i+1;}return s;}\n";
 
-static void unfs_seed_one_P(PGM_P name_p, PGM_P body_p) {
-    char nm[13]; strcpy_P(nm, name_p);
-    uint16_t n = (uint16_t)strlen_P(body_p);
-    memcpy_P(rx_buf, body_p, n + 1u);
+static void unfs_seed_default_files(void) __attribute__((noinline));
+static void unfs_seed_default_files(void) {
+    char nm[10]; strcpy_P(nm, PSTR("HELLO.C"));
+    uint16_t n = (uint16_t)strlen_P(hello_c_pgm);
+    memcpy_P(rx_buf, hello_c_pgm, n + 1u);
     UosSpiWrite(DOC_SPI_BANK, UNFS_DATA_SPI, rx_buf, n + 1u);
     (void)unfs_write_file_spi(nm, FS_TYPE_TXT, UNFS_DATA_SPI, n);
-}
-
-static void unfs_seed_default_files(void) {
-    unfs_seed_one_P(PSTR("DEMO.ASM"), demo_asm_pgm);
-    unfs_seed_one_P(PSTR("HELLO.C"),  hello_c_pgm);
-}
-
-/* =========================================================================
- * 100% On-Device Offline Coprocessor 16-bit VM Assembler (`vmasm src out`)
- * Assembles real COPROC_VM_OP_* mnemonics & labels straight into a .UAP file!
- * ========================================================================= */
-static uint8_t parse_vm_reg(const char **pp) {
-    const char *p = *pp;
-    while (*p == ' ' || *p == ',') p++;
-    if (*p == 'r' || *p == 'R') p++;
-    uint8_t r = 0u;
-    while (*p >= '0' && *p <= '9') { r = (uint8_t)(r * 10u + (uint8_t)(*p - '0')); p++; }
-    *pp = p;
-    return (uint8_t)(r & 0x0Fu);
-}
-
-static int16_t parse_vm_imm(const char **pp) {
-    const char *p = *pp;
-    while (*p == ' ' || *p == ',') p++;
-    int8_t neg = 0;
-    if (*p == '-') { neg = 1; p++; }
-    int16_t v = 0;
-    while (*p >= '0' && *p <= '9') { v = (int16_t)(v * 10 + (*p - '0')); p++; }
-    *pp = p;
-    return neg ? (int16_t)(-v) : v;
-}
-
-/* Compact Table-Driven 2-Pass Coprocessor 16-bit VM Assembler */
-typedef struct {
-    char    mnem[5];
-    uint8_t fmt;  /* 0=SYS, 1=LDI, 2=RRR, 3=BIT, 4=MEM, 5=BR */
-    uint8_t op;
-} VmOpDef;
-
-static const VmOpDef vm_ops_pgm[] PROGMEM = {
-    { "HALT", 0, COPROC_VM_SYS_HALT }, { "YLD",  0, COPROC_VM_SYS_YIELD },
-    { "LDI",  1, COPROC_VM_OP_LDI8  },
-    { "ADD",  2, COPROC_VM_OP_ADD   }, { "SUB",  2, COPROC_VM_OP_SUB },
-    { "MULQ", 2, COPROC_VM_OP_MULQ16}, { "DIVQ", 2, COPROC_VM_OP_DIVQ16 },
-    { "AND",  3, COPROC_VM_BIT_AND  }, { "OR",   3, COPROC_VM_BIT_OR },
-    { "XOR",  3, COPROC_VM_BIT_XOR  }, { "SHL",  3, COPROC_VM_BIT_SHL },
-    { "SHR",  3, COPROC_VM_BIT_SHR  }, { "MOV",  3, COPROC_VM_BIT_MOV },
-    { "CMP",  3, COPROC_VM_BIT_CMP  },
-    { "LD8",  4, COPROC_VM_OP_LD8   }, { "LD16", 4, COPROC_VM_OP_LD16 },
-    { "LD32", 4, COPROC_VM_OP_LD32  }, { "ST8",  4, COPROC_VM_OP_ST8 },
-    { "ST16", 4, COPROC_VM_OP_ST16  }, { "ST32", 4, COPROC_VM_OP_ST32 },
-    { "BEQ",  5, COPROC_VM_BR_EQ    }, { "BNE",  5, COPROC_VM_BR_NE },
-    { "BLT",  5, COPROC_VM_BR_LT    }, { "BGE",  5, COPROC_VM_BR_GE },
-    { "BGT",  5, COPROC_VM_BR_GT    }, { "BLE",  5, COPROC_VM_BR_LE },
-    { "JMP",  5, COPROC_VM_BR_ALWAYS}
-};
-
-static uint16_t vmasm_assemble_unfs(const char *src_name, const char *out_name) __attribute__((noinline));
-static uint16_t vmasm_assemble_unfs(const char *src_name, const char *out_name) {
-    uint16_t slen = unfs_read_file_spi(src_name, UNFS_DATA_SPI, 255u);
-    if (!slen) return 0u;
-    UosSpiRead(DOC_SPI_BANK, UNFS_DATA_SPI, rx_buf, slen);
-    rx_buf[slen] = 0;
-
-    /* rx_buf[0..255]=source, [256..383]=code[64], [384..447]=lbl_name, [448..455]=lbl_pc, [456..477]=hdr */
-    uint16_t *code = (uint16_t *)(rx_buf + 256u);
-    char (*lbl_name)[8] = (char (*)[8])(rx_buf + 384u);
-    uint8_t *lbl_pc = rx_buf + 448u;
-    uint8_t lbl_cnt = 0u, pc = 0u;
-
-    for (uint8_t pass = 0u; pass < 2u; pass++) {
-        pc = 0u;
-        const char *p = (const char *)rx_buf;
-        while (*p && pc < 64u) {
-            while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
-            if (!*p) break;
-            if (*p == ';' || (*p == '/' && p[1] == '/')) { while (*p && *p != '\n') p++; continue; }
-            char tok[10]; uint8_t tl = 0u;
-            while (*p && *p > ' ' && *p != ':' && tl < 9u) tok[tl++] = *p++;
-            tok[tl] = 0;
-            if (*p == ':') {
-                p++;
-                if (pass == 0u && lbl_cnt < 8u) { strncpy(lbl_name[lbl_cnt], tok, 7u); lbl_name[lbl_cnt][7] = 0; lbl_pc[lbl_cnt++] = pc; }
-                continue;
-            }
-            for (uint8_t oi = 0u; oi < (uint8_t)(sizeof(vm_ops_pgm) / sizeof(vm_ops_pgm[0])); oi++) {
-                if (!ci_eq_P(tok, vm_ops_pgm[oi].mnem)) continue;
-                uint8_t fmt = pgm_read_byte(&vm_ops_pgm[oi].fmt);
-                uint8_t op  = pgm_read_byte(&vm_ops_pgm[oi].op);
-                uint16_t ins = 0u;
-                if (fmt == 0u) ins = VM_IMM(COPROC_VM_OP_SYS, 0, op);
-                else if (fmt == 1u) { uint8_t rd = parse_vm_reg(&p); ins = VM_IMM(op, rd, (uint8_t)(int8_t)parse_vm_imm(&p)); }
-                else if (fmt == 2u) { uint8_t rd = parse_vm_reg(&p), ra = parse_vm_reg(&p), rb = parse_vm_reg(&p); ins = VM_INS(op, rd, ra, rb); }
-                else if (fmt == 3u) { uint8_t rd = parse_vm_reg(&p), ra = parse_vm_reg(&p); ins = VM_INS(COPROC_VM_OP_BIT, rd, ra, op); }
-                else if (fmt == 4u) { uint8_t rd = parse_vm_reg(&p), ra = parse_vm_reg(&p); ins = VM_INS(op, rd, ra, (uint8_t)(parse_vm_imm(&p) & 0x0Fu)); }
-                else {
-                    while (*p == ' ' || *p == ',') p++;
-                    char tgt[8]; uint8_t k = 0u;
-                    while (*p > ' ' && k < 7u) tgt[k++] = *p++;
-                    tgt[k] = 0;
-                    int8_t rel = 0;
-                    if (pass == 1u) {
-                        for (uint8_t i = 0; i < lbl_cnt; i++) {
-                            if (ci_eq_ram(lbl_name[i], tgt)) { rel = (int8_t)((int16_t)lbl_pc[i] - (int16_t)(pc + 1u)); break; }
-                        }
-                    }
-                    ins = VM_IMM(COPROC_VM_OP_BR, op, (uint8_t)rel);
-                }
-                if (pass == 1u) code[pc] = ins;
-                pc++;
-                break;
-            }
-            while (*p && *p != '\n') p++;
-        }
-    }
-    if (!pc) return 0u;
-    uint16_t clen = (uint16_t)(pc * 2u);
-    uint8_t *hdr = rx_buf + 456u; memset(hdr, 0, 22u);
-    hdr[0] = 'U'; hdr[1] = 'A'; hdr[2] = 'P'; hdr[3] = 'P';
-    hdr[4] = UAPP_KIND_VM;
-    hdr[8] = (uint8_t)(clen & 0xFFu); hdr[9] = (uint8_t)(clen >> 8);
-    strncpy((char *)(hdr + 10), out_name, 11u);
-    UosSpiWrite(DOC_SPI_BANK, UNFS_DATA_SPI, hdr, 22u);
-    UosSpiWrite(DOC_SPI_BANK, (uint16_t)(UNFS_DATA_SPI + 22u), code, clen);
-    return unfs_write_file_spi(out_name, FS_TYPE_UAPP, UNFS_DATA_SPI, (uint16_t)(22u + clen)) ? (uint16_t)(22u + clen) : 0u;
 }

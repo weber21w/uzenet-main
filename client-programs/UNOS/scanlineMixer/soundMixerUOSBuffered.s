@@ -233,13 +233,13 @@ update_sound_buffer_2:
     cbi  SPIRAM_CS_IO,SPIRAM_CS_BIT         /* 2 */
     ldi  r16,0x03                           /* 1 */
     out  SPDR_IO,r16                        /* 1: READ */
-    UOS_PAD 16
+    UOS_PAD 17                              /* 18 clocks out->out (real ATmega644 WCOL safe) */
     out  SPDR_IO,r24                        /* A23:A16 */
-    UOS_PAD 16
+    UOS_PAD 17                              /* 18 clocks out->out */
     out  SPDR_IO,r23                        /* A15:A8 */
-    UOS_PAD 16
+    UOS_PAD 17                              /* 18 clocks out->out */
     out  SPDR_IO,r22                        /* A7:A0 */
-    UOS_PAD 14
+    UOS_PAD 11                              /* +2 rjmp +2 sbi +2 sbrs = 18 clocks to dummy */
     rjmp 91f                                /* active total = 75 */
 90:
     UOS_PAD 70                              /* blank total = 75 */

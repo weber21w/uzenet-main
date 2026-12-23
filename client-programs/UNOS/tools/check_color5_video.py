@@ -56,8 +56,8 @@ void UosSpiSeqWriterEnd(UosSpiSeqWriter*w){(void)w;}
     tb_hi = (C.c_uint8 * 256).in_dll(dll, 'uzos_palette_tb_lut')
     tb_lo = (C.c_uint8 * 256).in_dll(dll, 'uzos_palette_tb_lut_lo')
 
-    ws_pal = [0x00, 0xFF, 0xB6, 0x98]
-    tb_pal = [0x00, 0xFF, 0xC8, 0x3F]
+    ws_pal = [0x00, 0xFF, 0xAD, 0xD1]
+    tb_pal = [0x00, 0xFF, 0x40, 0x2F]
     for b in range(256):
         assert lut_hi[b] == ws_pal[(b >> 6) & 3]
         assert lut_lo[b] == ws_pal[(b >> 4) & 3]

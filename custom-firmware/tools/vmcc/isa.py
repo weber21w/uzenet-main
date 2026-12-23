@@ -17,7 +17,7 @@ EQ, NE, LT, GE, GT, LE, ALWAYS, LO, HS, HI, LS, MI, PL, VS, VC = range(15)
 INV = {EQ: NE, NE: EQ, LT: GE, GE: LT, GT: LE, LE: GT, LO: HS, HS: LO, HI: LS, LS: HI,
        MI: PL, PL: MI, VS: VC, VC: VS}
 
-SYS_HALT, SYS_YIELD, SYS_FB_DRAW = 0, 1, 2
+SYS_HALT, SYS_YIELD, SYS_FB_DRAW, SYS_APU_WRITE = 0, 1, 2, 3
 
 # CALL/EXT sub-ops (the rd field of op 0xF)
 CALL_REL, CALL_RET, CALL_REG = 0, 1, 2

@@ -15,30 +15,44 @@
  *   Offset 22..:  raw VM bytecode or Z80 binary
  */
 
-#define UAPP_KIND_NONE  0u
-#define UAPP_KIND_VM    1u
-#define UAPP_KIND_Z80   2u
+#define UAPP_KIND_NONE      0u
+#define UAPP_KIND_VM        1u
+#define UAPP_KIND_Z80       2u
+#define UAPP_KIND_VM_GUI    3u
+#define UAPP_KIND_VM_TERM80 4u
+#define UAPP_KIND_VM_APP    5u
+
+static void term80_enter_app(uint8_t y0, uint8_t y1, uint8_t bg, uint8_t fg, uint8_t do_clear);
+static void term80_exit(void);
+static void term80_write_row(uint8_t trow, const char *s, uint8_t len);
+static void term80_mark_row(uint8_t r);
+static void term80_service(uint8_t max_rows);
+static void request_launch_uze(uint8_t idx);
+static void edit_save_active(void);
+static void mark_dirty_all(void);
+static uint8_t term80_cur_row, term80_cur_col;
 
 #define UAPP_MODE_Z80_SHELL 0u
-#define UAPP_MODE_VM_BOUNCE 1u
-#define UAPP_MODE_VM_MANDEL 2u
+#define UAPP_MODE_VM_GUI    3u
 
 static uint8_t  uapp_mode = UAPP_MODE_Z80_SHELL;
 static uint8_t  uapp_loaded = 0u;
+static uint8_t  uapp_gui_kind = 0u;
+static uint16_t uapp_gui_in_off = 4u;
+static uint8_t  uapp_gui_reset = 1u;
+static uint8_t  uapp_gui_key = 0u;
+static uint8_t  uapp_gui_pad = 0u;
+static uint8_t  uapp_gui_mx = 0u;
+static uint8_t  uapp_gui_my = 0u;
+static uint8_t  uapp_gui_mbtn = 0u;
+static uint8_t  uapp_gui_want_tick = 0u;
+static char     uapp_gui_title[12] = "VM App";
 static uint8_t  uapp_line_cnt = 0u;
 static uint8_t  uapp_scroll = 0u;
 static char     uapp_in[22];
 static uint8_t  uapp_in_len = 0u;
 static uint16_t uapp_last_pc = 0u;
-static uint16_t uapp_last_sp = 0u;
-static uint8_t  uapp_last_a  = 0u;
-static uint8_t  uapp_last_f  = 0u;
-static uint32_t uapp_last_cyc = 0ul;
-static uint16_t uapp_vm_tick = 0u;
-/* Live VM Bounce 4 balls (x, y, vx, vy in Q8.8 or int16 returned from ESP VM) */
-static int16_t  uapp_balls[16]; /* 4 balls x {x, y, vx, vy} */
-static uint8_t  uapp_mandel_row = 0u;
-static uint8_t  uapp_mandel_done = 0u;
+static uint8_t  uapp_vm_st = 0u;
 
 static void z80_push_line(const char *s) {
     log_push_line(Z80_SPI_ADDR, Z80_MAX_LINES, 7u, &uapp_line_cnt, &uapp_scroll, s);
@@ -47,136 +61,11 @@ static void z80_push_line_P(PGM_P s) {
     log_push_line_P(Z80_SPI_ADDR, Z80_MAX_LINES, 7u, &uapp_line_cnt, &uapp_scroll, s);
 }
 
-/* =========================================================================
- * Built-in Genuine Z80 Machine Code Programs (executed on ESP8266 Z80 Core!)
- *   0x0000: Fibonacci(N): N at 0x0100 -> 16-bit Fib(N) at 0x0102, then HALT
- *   0x0020: 16-bit Multiply: (0102h) * (0104h) -> (0106h), then HALT
- * ========================================================================= */
-static const uint8_t z80_builtin_pgm[56] PROGMEM = {
-    0x3A, 0x00, 0x01, 0x47, 0x21, 0x00, 0x00, 0x11,
-    0x01, 0x00, 0xB7, 0x28, 0x04, 0x19, 0xEB, 0x10,
-    0xFC, 0x22, 0x02, 0x01, 0x76, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x2A, 0x02, 0x01, 0xEB, 0x2A, 0x04, 0x01, 0x44,
-    0x4D, 0x21, 0x00, 0x00, 0x78, 0xB1, 0x28, 0x04,
-    0x19, 0x0B, 0x18, 0xF8, 0x22, 0x06, 0x01, 0x76
-};
-
-/* =========================================================================
- * Built-in Genuine Coprocessor 16-bit VM Bytecode (.UAPP)
- *
- * VM Program: Bouncing 4-Ball Physics Stepper (executed on ESP8266 VM!)
- *   Data slot layout (64 bytes):
- *     0..31:  4 balls x { int16 x, int16 y, int16 vx, int16 vy } (8 B each)
- *     32:     int16 max_x (132)
- *     34:     int16 max_y (66)
- *   For each ball i=0..3:
- *     x += vx; if (x < 4 || x > max_x) vx = -vx;
- *     y += vy; if (y < 4 || y > max_y) vy = -vy;
- *   SYS_YIELD!
- * ========================================================================= */
-#define VM_INS(op, rd, ra, rb) \
-    (uint16_t)((((uint16_t)(op)&0xFu)<<12)|(((uint16_t)(rd)&0xFu)<<8)|(((uint16_t)(ra)&0xFu)<<4)|((uint16_t)(rb)&0xFu))
-#define VM_IMM(op, rd, imm8) \
-    (uint16_t)((((uint16_t)(op)&0xFu)<<12)|(((uint16_t)(rd)&0xFu)<<8)|((uint16_t)(imm8)&0xFFu))
-
-/* VM Bounce Physics: r1=ptr(0), r2=end(32), r3=8, r4=4, r5=max_x, r6=max_y */
-static const uint16_t vm_bounce_code_pgm[] PROGMEM = {
-    /* 00 */ VM_IMM(COPROC_VM_OP_LDI8, 1, 0),           /* r1 = 0 (ball ptr) */
-    /* 01 */ VM_IMM(COPROC_VM_OP_LDI8, 2, 32),          /* r2 = 32 (4*8) */
-    /* 02 */ VM_IMM(COPROC_VM_OP_LDI8, 3, 8),           /* r3 = 8 */
-    /* 03 */ VM_IMM(COPROC_VM_OP_LDI8, 4, 5),           /* r4 = 5 (min margin) */
-    /* 04 */ VM_INS(COPROC_VM_OP_LD16, 5, 2, 0),        /* r5 = mem16[32] (max_x) */
-    /* 05 */ VM_INS(COPROC_VM_OP_LD16, 6, 2, 1),        /* r6 = mem16[34] (max_y) */
-    /* 06: loop */
-    /* 06 */ VM_INS(COPROC_VM_OP_LD16, 7, 1, 0),        /* r7 = x */
-    /* 07 */ VM_INS(COPROC_VM_OP_LD16, 8, 1, 1),        /* r8 = y */
-    /* 08 */ VM_INS(COPROC_VM_OP_LD16, 9, 1, 2),        /* r9 = vx */
-    /* 09 */ VM_INS(COPROC_VM_OP_LD16, 10, 1, 3),       /* r10 = vy */
-    /* 10 */ VM_INS(COPROC_VM_OP_ADD, 7, 7, 9),         /* x += vx */
-    /* 11 */ VM_INS(COPROC_VM_OP_BIT, 7, 4, COPROC_VM_BIT_CMP), /* cmp x, 5 */
-    /* 12 */ VM_IMM(COPROC_VM_OP_BR, COPROC_VM_BR_LT, 2),       /* if x < 5 -> flip_x (15) */
-    /* 13 */ VM_INS(COPROC_VM_OP_BIT, 7, 5, COPROC_VM_BIT_CMP), /* cmp x, max_x */
-    /* 14 */ VM_IMM(COPROC_VM_OP_BR, COPROC_VM_BR_LE, 2),       /* if x <= max_x -> ok_x (17) */
-    /* 15: flip_x */
-    /* 15 */ VM_INS(COPROC_VM_OP_SUB, 9, 0, 9),         /* vx = -vx */
-    /* 16 */ VM_INS(COPROC_VM_OP_ADD, 7, 7, 9),         /* x += vx */
-    /* 17: ok_x */
-    /* 17 */ VM_INS(COPROC_VM_OP_ADD, 8, 8, 10),        /* y += vy */
-    /* 18 */ VM_INS(COPROC_VM_OP_BIT, 8, 4, COPROC_VM_BIT_CMP), /* cmp y, 5 */
-    /* 19 */ VM_IMM(COPROC_VM_OP_BR, COPROC_VM_BR_LT, 2),       /* if y < 5 -> flip_y (22) */
-    /* 20 */ VM_INS(COPROC_VM_OP_BIT, 8, 6, COPROC_VM_BIT_CMP), /* cmp y, max_y */
-    /* 21 */ VM_IMM(COPROC_VM_OP_BR, COPROC_VM_BR_LE, 2),       /* if y <= max_y -> ok_y (24) */
-    /* 22: flip_y */
-    /* 22 */ VM_INS(COPROC_VM_OP_SUB, 10, 0, 10),       /* vy = -vy */
-    /* 23 */ VM_INS(COPROC_VM_OP_ADD, 8, 8, 10),        /* y += vy */
-    /* 24: ok_y */
-    /* 24 */ VM_INS(COPROC_VM_OP_ST16, 7, 1, 0),        /* store x */
-    /* 25 */ VM_INS(COPROC_VM_OP_ST16, 8, 1, 1),        /* store y */
-    /* 26 */ VM_INS(COPROC_VM_OP_ST16, 9, 1, 2),        /* store vx */
-    /* 27 */ VM_INS(COPROC_VM_OP_ST16, 10, 1, 3),       /* store vy */
-    /* 28 */ VM_INS(COPROC_VM_OP_ADD, 1, 1, 3),         /* ptr += 8 */
-    /* 29 */ VM_INS(COPROC_VM_OP_BIT, 1, 2, COPROC_VM_BIT_CMP), /* cmp ptr, 32 */
-    /* 30 */ VM_IMM(COPROC_VM_OP_BR, COPROC_VM_BR_LT, (uint8_t)(int8_t)-25), /* loop -> 06 (31-25=6) */
-    /* 31 */ VM_IMM(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_YIELD)
-};
-
-/* VM Mandelbrot Row Kernel (Q16.16 fixed-point MULQ16 on ESP8266!):
- *   Data slot layout:
- *     0:  int32 cr0 (Q16.16 start real, e.g. -2.25 << 16)
- *     4:  int32 ci  (Q16.16 row imag)
- *     8:  int32 dcr (Q16.16 step per pixel)
- *    16..111: uint8 out_row[96] (0..3 color per pixel!) */
-static const uint16_t vm_mandel_code_pgm[] PROGMEM = {
-    /* 00 */ VM_INS(COPROC_VM_OP_LD32, 1, 0, 0),        /* r1 = cr (start cr0) */
-    /* 01 */ VM_INS(COPROC_VM_OP_LD32, 2, 0, 1),        /* r2 = ci */
-    /* 02 */ VM_INS(COPROC_VM_OP_LD32, 3, 0, 2),        /* r3 = dcr */
-    /* 03 */ VM_IMM(COPROC_VM_OP_LDI8, 4, 16),          /* r4 = out_ptr (16) */
-    /* 04 */ VM_IMM(COPROC_VM_OP_LDI8, 5, 112),         /* r5 = out_end (16+96) */
-    /* 05 */ VM_IMM(COPROC_VM_OP_LDI8, 11, 1),          /* r11 = 1 */
-    /* 06 */ VM_IMM(COPROC_VM_OP_LDI8, 12, 16),         /* r12 = 16 (shift / max_iter) */
-    /* 07 */ VM_IMM(COPROC_VM_OP_LDI8, 14, 4),          /* r14 = 4 */
-    /* 08 */ VM_INS(COPROC_VM_OP_BIT, 14, 12, COPROC_VM_BIT_SHL), /* r14 = 4 << 16 (escape 4.0) */
-    /* 09: px_loop */
-    /* 09 */ VM_IMM(COPROC_VM_OP_LDI8, 6, 0),           /* r6 = zr = 0 */
-    /* 10 */ VM_IMM(COPROC_VM_OP_LDI8, 7, 0),           /* r7 = zi = 0 */
-    /* 11 */ VM_IMM(COPROC_VM_OP_LDI8, 8, 0),           /* r8 = iter = 0 */
-    /* 12: iter_loop */
-    /* 12 */ VM_INS(COPROC_VM_OP_MULQ16, 9, 6, 6),      /* r9 = zr*zr */
-    /* 13 */ VM_INS(COPROC_VM_OP_MULQ16, 10, 7, 7),     /* r10 = zi*zi */
-    /* 14 */ VM_INS(COPROC_VM_OP_ADD, 13, 9, 10),       /* r13 = zr^2 + zi^2 */
-    /* 15 */ VM_INS(COPROC_VM_OP_BIT, 13, 14, COPROC_VM_BIT_CMP), /* cmp mag2, 4.0 */
-    /* 16 */ VM_IMM(COPROC_VM_OP_BR, COPROC_VM_BR_GT, 9), /* if > 4.0 -> escaped (26) */
-    /* 17 */ VM_INS(COPROC_VM_OP_MULQ16, 7, 6, 7),      /* zi = zr*zi */
-    /* 18 */ VM_INS(COPROC_VM_OP_ADD, 7, 7, 7),         /* zi = 2*zr*zi */
-    /* 19 */ VM_INS(COPROC_VM_OP_ADD, 7, 7, 2),         /* zi += ci */
-    /* 20 */ VM_INS(COPROC_VM_OP_SUB, 6, 9, 10),        /* zr = zr^2 - zi^2 */
-    /* 21 */ VM_INS(COPROC_VM_OP_ADD, 6, 6, 1),         /* zr += cr */
-    /* 22 */ VM_INS(COPROC_VM_OP_ADD, 8, 8, 11),        /* iter++ */
-    /* 23 */ VM_INS(COPROC_VM_OP_BIT, 8, 12, COPROC_VM_BIT_CMP), /* cmp iter, 16 */
-    /* 24 */ VM_IMM(COPROC_VM_OP_BR, COPROC_VM_BR_LT, (uint8_t)(int8_t)-13), /* loop -> 12 (25-13=12) */
-    /* 25 */ VM_IMM(COPROC_VM_OP_LDI8, 8, 0),           /* inside set => color 0 */
-    /* 26: escaped */
-    /* 26 */ VM_INS(COPROC_VM_OP_ST8, 8, 4, 0),         /* mem[out_ptr] = iter */
-    /* 27 */ VM_INS(COPROC_VM_OP_ADD, 4, 4, 11),        /* out_ptr++ */
-    /* 28 */ VM_INS(COPROC_VM_OP_ADD, 1, 1, 3),         /* cr += dcr */
-    /* 29 */ VM_INS(COPROC_VM_OP_BIT, 4, 5, COPROC_VM_BIT_CMP), /* cmp out_ptr, 112 */
-    /* 30 */ VM_IMM(COPROC_VM_OP_BR, COPROC_VM_BR_LT, (uint8_t)(int8_t)-22), /* px_loop -> 09 (31-22=9) */
-    /* 31 */ VM_IMM(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_HALT)
-};
-
-static uint8_t coproc_upload_slot_P(uint8_t slot, uint8_t btype, const void *pgm_src, uint16_t total_len, uint16_t alloc_len) {
-    if (alloc_len < total_len) alloc_len = total_len;
-    /* Upload actual data */
-    for (uint16_t off = 0; off < total_len; ) {
-        uint16_t n = (total_len - off > 224u) ? 224u : (uint16_t)(total_len - off);
-        coproc_cmd_arena_load_t ah = { slot, btype, off, alloc_len };
-        memcpy(tx_buf, &ah, sizeof(ah));
-        memcpy_P(tx_buf + sizeof(ah), (const uint8_t *)pgm_src + off, n);
-        if (!coproc_send_and_ack(COPROC_CMD_ARENA_LOAD, tx_buf, (uint16_t)(sizeof(ah) + n))) return 0u;
-        off = (uint16_t)(off + n);
-    }
-    return 1u;
+static void uapp_init_z80_shell(void) {
+    uapp_mode = UAPP_MODE_Z80_SHELL;
+    uapp_line_cnt = 0u; uapp_scroll = 0u; uapp_in_len = 0u; uapp_in[0] = 0;
+    uapp_loaded = 1u;
+    z80_push_line_P(PSTR("telnet|xmodem|ymodem"));
 }
 
 static uint8_t coproc_upload_slot_ram(uint8_t slot, uint8_t btype, uint16_t off, const void *src, uint16_t n, uint16_t alloc_len) {
@@ -186,133 +75,274 @@ static uint8_t coproc_upload_slot_ram(uint8_t slot, uint8_t btype, uint16_t off,
     return coproc_send_and_ack(COPROC_CMD_ARENA_LOAD, tx_buf, (uint16_t)(sizeof(ah) + n));
 }
 
-static void uapp_init_z80_shell(void) {
-    uapp_mode = UAPP_MODE_Z80_SHELL;
-    uapp_line_cnt = 0u;
-    uapp_scroll = 0u;
-    uapp_in_len = 0u;
-    uapp_in[0] = 0;
-    /* Allocate 1024 B Z80 RAM in SLOT_CPU_MEM and load built-in Z80 ROM */
-    if (coproc_upload_slot_P(SLOT_CPU_MEM, COPROC_BUF_CPU_MEM, z80_builtin_pgm, sizeof(z80_builtin_pgm), 1024u)) {
-        uapp_loaded = 1u;
+static uint8_t upload_assets(void);
+
+static void uapp_reset_small_arena(void) __attribute__((noinline));
+static void uapp_reset_small_arena(void) {
+    if (coproc_arena_cap < 20000ul) {
+        (void)coproc_send_and_ack(COPROC_CMD_ARENA_RESET, NULL, 0u);
+        (void)upload_assets();
+        img_dirty = 1u;
     }
-    z80_push_line_P(PSTR("ESP8266 Z80 + .UAPP"));
-    z80_push_line_P(PSTR("Try: fib 20 | mul 17 23"));
-    z80_push_line_P(PSTR("Or click Bounce/Mandel!"));
 }
 
-static uint16_t z80_run_routine(uint16_t entry_pc, const uint8_t *args, uint8_t args_len,
-                                uint16_t out_off, uint8_t *out_buf, uint8_t out_len) {
-    /* Ensure Z80 ROM is loaded in SLOT_CPU_MEM */
-    (void)coproc_upload_slot_P(SLOT_CPU_MEM, COPROC_BUF_CPU_MEM, z80_builtin_pgm, sizeof(z80_builtin_pgm), 1024u);
-    if (args_len) {
-        (void)coproc_upload_slot_ram(SLOT_CPU_MEM, COPROC_BUF_CPU_MEM, 0x0100u, args, args_len, 1024u);
-    }
+static const uint8_t *z80_exec_io(uint16_t entry_pc, uint16_t out_off, uint8_t out_len,
+                                  uint8_t *out_a, uint8_t *out_bytes) __attribute__((noinline));
+static const uint8_t *z80_exec_io(uint16_t entry_pc, uint16_t out_off, uint8_t out_len,
+                                  uint8_t *out_a, uint8_t *out_bytes) {
     coproc_cmd_cpu_config_t cfg = { COPROC_CPU_Z80, SLOT_CPU_MEM, entry_pc, 0x03F0u, COPROC_CPU_CFG_RESET };
-    if (!coproc_send_and_ack(COPROC_CMD_CPU_CONFIG, &cfg, sizeof(cfg))) return 0u;
-
+    if (!coproc_send_and_ack(COPROC_CMD_CPU_CONFIG, &cfg, sizeof(cfg))) return NULL;
     coproc_cmd_cpu_step_t st = { 50000ul, out_off, out_len };
     coproc_tx_frame(COPROC_CMD_CPU_STEP, &st, sizeof(st));
-    if (!coproc_recv_reply(COPROC_RSP_CPU_RESULT, 300000ul)) return 0u;
-    if (ucp_rx.hdr.length < sizeof(coproc_rsp_cpu_result_t)) return 0u;
+    if (!coproc_recv_reply(COPROC_RSP_CPU_RESULT, 1200u) || ucp_rx.hdr.length < sizeof(coproc_rsp_cpu_result_t)) return NULL;
     coproc_rsp_cpu_result_t res;
     memcpy(&res, ucp_avr_rx_payload(&ucp_rx), sizeof(res));
-    uapp_last_pc  = res.pc;
-    uapp_last_sp  = res.sp;
-    uapp_last_a   = res.a;
-    uapp_last_f   = res.flags;
-    uapp_last_cyc = res.cycles_run;
-    if (out_buf && res.out_bytes >= out_len) {
-        memcpy(out_buf, ucp_avr_rx_payload(&ucp_rx) + sizeof(res), out_len);
-    }
-    return 1u;
+    uapp_last_pc = res.pc;
+    if (out_a) *out_a = res.a;
+    if (out_bytes) *out_bytes = res.out_bytes;
+    return ucp_avr_rx_payload(&ucp_rx) + sizeof(res);
 }
 
-static void uapp_start_vm_bounce(void) {
-    uapp_mode = UAPP_MODE_VM_BOUNCE;
-    uapp_vm_tick = 0u;
-    static const int16_t init_state[18] PROGMEM = {
-        20, 14,  2,  1,
-        64, 30, -2,  2,
-       100, 18,  3, -1,
-        42, 46, -1, -2,
-       134, 62  /* max_x, max_y */
-    };
-    uint8_t dinit[36];
-    memcpy_P(dinit, init_state, sizeof(dinit));
-    memcpy(uapp_balls, dinit, 32u);
-    (void)coproc_upload_slot_P(SLOT_CPU_MEM, COPROC_BUF_CPU_MEM, vm_bounce_code_pgm, sizeof(vm_bounce_code_pgm), 1024u);
-    (void)coproc_upload_slot_ram(SLOT_VM_DATA, COPROC_BUF_VM_DATA, 0u, dinit, sizeof(dinit), 256u);
-    coproc_cmd_vm_config_t vc = { SLOT_CPU_MEM, SLOT_VM_DATA, 0u, 240u, 0u };
-    (void)coproc_send_and_ack(COPROC_CMD_VM_CONFIG, &vc, sizeof(vc));
-}
-
-static uint8_t uapp_step_vm_bounce(void) {
-    coproc_cmd_vm_step_t vs = { 200u, 0u, 0u, 0u, 32u, 1u, 0u };
-    coproc_tx_frame(COPROC_CMD_VM_STEP, &vs, sizeof(vs));
-    if (!coproc_recv_reply(COPROC_RSP_VM_RESULT, 200000ul)) return 0u;
-    if (ucp_rx.hdr.length < sizeof(coproc_rsp_vm_result_t) + 32u) return 0u;
+/* Shared COPROC_CMD_VM_STEP helper (returns pointer to output bytes in ucp_rx, or NULL) */
+static const uint8_t *uapp_vm_step_io(uint16_t fuel, uint16_t in_off, uint8_t in_b,
+                                      uint16_t out_off, uint8_t out_b, uint8_t reset,
+                                      const void *in_ptr) __attribute__((noinline));
+static const uint8_t *uapp_vm_step_io(uint16_t fuel, uint16_t in_off, uint8_t in_b,
+                                      uint16_t out_off, uint8_t out_b, uint8_t reset,
+                                      const void *in_ptr) {
+    coproc_cmd_vm_step_t vs = { fuel, in_off, in_b, out_off, out_b, reset, 0u };
+    memcpy(tx_buf, &vs, sizeof(vs));
+    if (in_b && in_ptr) memcpy(tx_buf + sizeof(vs), in_ptr, in_b);
+    coproc_tx_frame(COPROC_CMD_VM_STEP, tx_buf, (uint16_t)(sizeof(vs) + in_b));
+    if (!coproc_recv_reply(COPROC_RSP_VM_RESULT, 1400u)) return NULL;
+    if (ucp_rx.hdr.length < (uint16_t)(sizeof(coproc_rsp_vm_result_t) + out_b)) return NULL;
     coproc_rsp_vm_result_t vr;
     memcpy(&vr, ucp_avr_rx_payload(&ucp_rx), sizeof(vr));
     uapp_last_pc  = vr.pc;
-    uapp_last_cyc = vr.steps_run;
-    memcpy(uapp_balls, ucp_avr_rx_payload(&ucp_rx) + sizeof(vr), 32u);
-    uapp_vm_tick++;
-    return 1u;
+    uapp_vm_st    = vr.status;
+    return ucp_avr_rx_payload(&ucp_rx) + sizeof(vr);
 }
 
-static void uapp_start_vm_mandel(void) {
-    uapp_mode = UAPP_MODE_VM_MANDEL;
-    uapp_mandel_row = 0u;
-    uapp_mandel_done = 0u;
-    (void)coproc_upload_slot_P(SLOT_CPU_MEM, COPROC_BUF_CPU_MEM, vm_mandel_code_pgm, sizeof(vm_mandel_code_pgm), 1024u);
-    uint8_t z[128];
-    memset(z, 0, sizeof(z));
-    (void)coproc_upload_slot_ram(SLOT_VM_DATA, COPROC_BUF_VM_DATA, 0u, z, sizeof(z), 256u);
-    coproc_cmd_vm_config_t vc = { SLOT_CPU_MEM, SLOT_VM_DATA, 0u, 240u, 0u };
-    (void)coproc_send_and_ack(COPROC_CMD_VM_CONFIG, &vc, sizeof(vc));
-}
-
-/* Computes 4 rows of 96x56 Mandelbrot per step on ESP8266 VM into IMG_SPI_ADDR/SLOT_IMAGE */
-static uint8_t uapp_step_vm_mandel(void) {
-    if (uapp_mandel_done) return 0u;
-    uint8_t y0 = uapp_mandel_row;
-    for (uint8_t k = 0u; k < 4u && uapp_mandel_row < IMG_H; k++, uapp_mandel_row++) {
-        int32_t params[3];
-        params[0] = -147456L; /* -2.25 in Q16.16 */
-        params[1] = -81920L + (int32_t)uapp_mandel_row * 2926L; /* -1.25 .. +1.25 */
-        params[2] = 2184L;    /* 3.2 / 96 in Q16.16 */
-        coproc_cmd_vm_step_t vs = { 24000u, 0u, 12u, 16u, 96u, 1u, 0u };
-        memcpy(tx_buf, &vs, sizeof(vs));
-        memcpy(tx_buf + sizeof(vs), params, 12u);
-        coproc_tx_frame(COPROC_CMD_VM_STEP, tx_buf, (uint16_t)(sizeof(vs) + 12u));
-        if (!coproc_recv_reply(COPROC_RSP_VM_RESULT, 300000ul)) return 0u;
-        if (ucp_rx.hdr.length < sizeof(coproc_rsp_vm_result_t) + 96u) return 0u;
-        coproc_rsp_vm_result_t vr;
-        memcpy(&vr, ucp_avr_rx_payload(&ucp_rx), sizeof(vr));
-        uapp_last_cyc = vr.steps_run;
-        const uint8_t *it = ucp_avr_rx_payload(&ucp_rx) + sizeof(vr);
-        uint8_t packed[IMG_STRIDE];
-        memset(packed, 0, sizeof(packed));
-        for (uint8_t x = 0u; x < IMG_W; x++) {
-            uint8_t v = it[x];
-            uint8_t c = (v == 0u) ? 0u : ((v < 4u) ? 3u : ((v < 9u) ? 2u : 1u));
-            uint8_t sh = (uint8_t)(6u - ((x & 3u) << 1));
-            packed[x >> 2] |= (uint8_t)(c << sh);
+static void uapp_upload_spi_slot(uint8_t slot, uint8_t btype, uint16_t spi_src, uint16_t len, uint16_t alloc_len) __attribute__((noinline));
+static void uapp_upload_spi_slot(uint8_t slot, uint8_t btype, uint16_t spi_src, uint16_t len, uint16_t alloc_len) {
+    uint16_t lim = (btype == COPROC_BUF_VM_DATA) ? alloc_len : len;
+    for (uint16_t off = 0u; off < lim; ) {
+        uint16_t n = (lim - off > 48u) ? 48u : (uint16_t)(lim - off);
+        uint8_t tmp[48];
+        if (off >= len) memset(tmp, 0, n);
+        else {
+            uint16_t cp = (len - off < n) ? (uint16_t)(len - off) : n;
+            UosSpiRead(DOC_SPI_BANK, (uint16_t)(spi_src + off), tmp, cp);
+            if (cp < n) memset(tmp + cp, 0, (size_t)(n - cp));
         }
-        UosSpiWrite(DOC_SPI_BANK, (uint16_t)(IMG_SPI_ADDR + (uint16_t)uapp_mandel_row * IMG_STRIDE),
-                    packed, IMG_STRIDE);
+        (void)coproc_upload_slot_ram(slot, btype, off, tmp, n, alloc_len);
+        off = (uint16_t)(off + n);
     }
-    paint_sync_to_coproc(SLOT_IMAGE, IMG_SPI_ADDR, y0, uapp_mandel_row);
-    if (uapp_mandel_row >= IMG_H) {
-        uapp_mandel_done = 1u;
-        strcpy_P(img_caption, PSTR("VM Mandelbrot (ESP)"));
-        img_dirty = 0u;
+}
+
+static const uint8_t *uapp_vm_read(uint16_t off, uint8_t n) __attribute__((noinline));
+static const uint8_t *uapp_vm_read(uint16_t off, uint8_t n) {
+    return uapp_vm_step_io(0u, 0u, 0u, off, n, 0u, NULL);
+}
+
+extern volatile uint8_t sync_phase;
+static uint8_t uapp_load_embedded(const char *name);
+static void uapp_activate(uint8_t r);
+
+/* Step an interactive VM app (kind=3 GUI, kind=4 80-col, or kind=5 Desktop App).
+ * Any kind=3/4/5 app can dynamically open/update/close 80-col bands or invoke the
+ * unified UNOS host mailbox (status bit7 0x80 | op=3)! */
+static uint8_t uapp_step_vm_gui(int16_t wx, int16_t wy, uint8_t key, uint8_t pad, uint8_t redraw_only) __attribute__((noinline));
+static uint8_t uapp_step_vm_gui(int16_t wx, int16_t wy, uint8_t key, uint8_t pad, uint8_t redraw_only) {
+    uint8_t inb[12] = {
+        (uint8_t)wx, (uint8_t)(wx >> 8), (uint8_t)wy, (uint8_t)(wy >> 8),
+        key, pad,
+        (uint8_t)((redraw_only == 1u ? 1u : 0u) | ((term80_active == 2u) ? 2u : 0u) |
+                  (uapp_gui_mbtn ? 4u : 0u) | ((redraw_only == 2u) ? 8u : 0u)),
+        0u,
+        uapp_gui_mx, uapp_gui_my, uapp_gui_mbtn, uos_audio_frame_counter
+    };
+    uapp_gui_mbtn = 0u;
+    uint8_t rst = uapp_gui_reset; uapp_gui_reset = 0u;
+    uint8_t flushed = 0u, no_in = 0u;
+    for (uint8_t iter = 0u; iter < 96u; iter++) {
+        uint8_t in_b = no_in ? 0u : ((iter == 0u && uapp_gui_kind == UAPP_KIND_VM_APP) ? 12u : 8u);
+        no_in = 0u;
+        const uint8_t *out = uapp_vm_step_io(60000u, uapp_gui_in_off, in_b, uapp_gui_in_off, 8u, rst, inb);
+        if (!out) return 0u;
+        if (uapp_vm_st == COPROC_VM_STATUS_NO_FUEL) { rst = 0u; no_in = 1u; continue; }
+        uint8_t st = out[7];
+        if (!(st & 0x80u)) {
+            uapp_gui_want_tick = (uint8_t)((st & 0x02u) != 0u);
+            break;
+        }
+        const uint8_t *cp = uapp_vm_read((uint16_t)(uapp_gui_in_off + 8u), 8u);
+        if (!cp) break;
+        uint8_t ctl[8]; memcpy(ctl, cp, 8u);
+        uint8_t op = st & 0x03u;
+        if (op == 2u) { term80_exit(); break; }
+        if (op == 3u) {
+            /* Unified Host Mailbox (cmds 1..14) */
+            uint8_t cmd = ctl[0], arg1 = ctl[1], n = (arg1 > 48u) ? 48u : arg1, up = 0u;
+            uint8_t *buf = rx_buf + 128u;
+            uint16_t res = 0u, aux = tnet_conn, foff = (uint16_t)ctl[2] | ((uint16_t)ctl[3] << 8);
+            uint8_t rl = (cmd == 6u && n) ? n : ((ctl[7] > 48u) ? 48u : ctl[7]);
+            if (cmd == 1u || cmd == 2u || (cmd == 5u && !n) || cmd == 6u || cmd == 7u ||
+                (cmd == 8u && arg1 == 1u) || cmd == 10u || (cmd == 12u && arg1 == 1u) ||
+                cmd == 13u || (cmd == 14u && arg1 == 2u) || cmd == 15u) {
+                const uint8_t *tp = rl ? uapp_vm_read((uint16_t)(uapp_gui_in_off + 16u), rl) : NULL;
+                if (tp) memcpy(buf, tp, rl);
+                buf[rl] = 0;
+            }
+            if (cmd == 1u || cmd == 4u) {
+                tnet_rx_rd = tnet_rx_wr = tnet_conn = 0u;
+                tnet_send_pkt((cmd == 1u) ? 'O' : 'C', buf, (cmd == 1u) ? rl : 0u);
+            } else if (cmd == 2u) { tnet_send_pkt('D', buf, rl); }
+            else if (cmd == 3u) { res = tnet_pop_rx(buf, n ? n : 48u); up = 1u; }
+            else if (cmd == 5u && !n) {
+                res = unfs_read_file_spi((const char *)buf, UNFS_DATA_SPI, UNFS_BLK_SZ);
+                if (!res) {
+                    for (uint8_t i = 0u; i < fs_count; i++) {
+                        FsEntry e; fs_read_entry(i, &e);
+                        if (e.type == FS_TYPE_TXT && ci_eq_ram((const char *)buf, e.name)) {
+                            uint16_t da = doc_slot_addr(e.target);
+                            for (uint16_t o = 0u; o < 256u; o += 32u) {
+                                uint8_t t[32]; UosSpiRead(DOC_SPI_BANK, (uint16_t)(da + o), t, 32u);
+                                UosSpiWrite(DOC_SPI_BANK, (uint16_t)(UNFS_DATA_SPI + o), t, 32u);
+                            }
+                            res = 256u; break;
+                        }
+                    }
+                }
+            }
+            else if (cmd == 5u && foff + n <= UNFS_BLK_SZ) { UosSpiRead(DOC_SPI_BANK, (uint16_t)(UNFS_DATA_SPI + foff), buf, n); res = n; up = 1u; }
+            else if (cmd == 6u && n && foff + rl <= UNFS_BLK_SZ) { UosSpiWrite(DOC_SPI_BANK, (uint16_t)(UNFS_DATA_SPI + foff), buf, rl); res = rl; }
+            else if (cmd == 6u && !n) { res = unfs_write_file_spi((const char *)buf, FS_TYPE_TXT, UNFS_DATA_SPI, foff); }
+            else if (cmd == 7u) {
+                if (fs_drive_unfs == 1u) { fs_drive_unfs = 0u; sd_load_dir(0ul, "SD:/"); }
+                for (uint8_t i = 0u; i < fs_count; i++) {
+                    FsEntry e; fs_read_entry(i, &e);
+                    if (e.type == FS_TYPE_UZE && ci_eq_ram((const char *)buf, e.name)) {
+                        term80_exit(); uapp_mode = UAPP_MODE_Z80_SHELL;
+                        uapp_reset_small_arena();
+                        request_launch_uze(i); return 1u;
+                    }
+                }
+            } else if (cmd == 8u) {
+                if (arg1 == 0u) { res = clip_get_buf((char *)buf, rl ? rl : 48u); up = 1u; }
+                else { clip_set_buf((const char *)buf, rl); res = rl; }
+            } else if (cmd == 9u) {
+                coproc_tx_frame(COPROC_CMD_PING, NULL, 0u);
+                if (coproc_recv_reply(COPROC_RSP_PONG, 800u) && ucp_rx.hdr.length >= sizeof(coproc_rsp_pong_t)) {
+                    coproc_rsp_pong_t pg; memcpy(&pg, ucp_avr_rx_payload(&ucp_rx), sizeof(pg));
+                    coproc_arena_used = pg.arena_used;
+                }
+                uint16_t fr = avr_free_ram(), uk = (uint16_t)(unfs_total_blks * 4u), ar = (uint16_t)coproc_arena_used;
+                buf[0] = (uint8_t)fr; buf[1] = (uint8_t)(fr >> 8);
+                buf[2] = (uint8_t)uk; buf[3] = (uint8_t)(uk >> 8);
+                buf[4] = (uint8_t)uos_coproc_frames; buf[5] = (uint8_t)(uos_coproc_frames >> 8);
+                buf[6] = (uint8_t)radio_pkts; buf[7] = (uint8_t)(radio_pkts >> 8);
+                buf[8] = radio_connected; buf[9] = (uint8_t)radio_underruns;
+                buf[10] = (uint8_t)ar; buf[11] = (uint8_t)(ar >> 8);
+                res = 12u; up = 1u;
+            } else if (cmd == 10u) {
+                if (arg1 == 2u) {
+                    net_open_chat_stream();
+                    if (ctl[2] == 'M') {
+                        net_send_op_pkt(CHAT_STREAM_ID, 'C', buf, rl);
+                        if (!radio_connected) {
+                            uint8_t loc[36]; loc[0] = 'M'; memcpy_P(loc + 1u, PSTR("<you> "), 6u);
+                            uint8_t cp2 = (rl > 28u) ? 28u : rl;
+                            memcpy(loc + 7u, buf, cp2);
+                            net_pkt_push(0u, loc, (uint8_t)(7u + cp2));
+                        }
+                    }
+                } else if (arg1 == 3u) {
+                    net_ensure_web_stream();
+                    net_send_op_pkt(WEB_STREAM_ID, ctl[2], buf, rl);
+                    web_loading = 1u;
+                }
+                res = 1u;
+            } else if (cmd == 11u) {
+                res = net_pkt_pop(arg1 ? 1u : 0u, buf, rl ? rl : 48u); up = 1u;
+            } else if (cmd == 12u) {
+                if (arg1 == 0u && foff + rl <= IMG_BYTES) {
+                    UosSpiRead(DOC_SPI_BANK, (uint16_t)(IMG_SPI_ADDR + foff), buf, rl); res = rl; up = 1u;
+                } else if (arg1 == 1u && foff + rl <= IMG_BYTES) {
+                    UosSpiWrite(DOC_SPI_BANK, (uint16_t)(IMG_SPI_ADDR + foff), buf, rl); img_dirty = 1u; res = rl;
+                } else if (arg1 == 2u) {
+                    cur_wallpaper = foff ? WP_CUSTOM_IMG : 0u;
+                    if (foff) img_flush_to_esp();
+                    mark_dirty_all(); res = 1u;
+                } else if (arg1 == 3u) {
+                    res = canvas_flash_io(1u, FLASH_OFF_WALL, IMG_SPI_ADDR);
+                } else if (arg1 == 4u) {
+                    net_img_fetch("uzenet"); res = 1u;
+                } else if (arg1 == 5u) {
+                    img_dirty = 1u; img_flush_to_esp(); res = 1u;
+                }
+            } else if (cmd == 13u) {
+                cmd_push_line((const char *)buf); res = 1u;
+            } else if (cmd == 14u) {
+                if (arg1 == 0u) {
+                    res = (uint16_t)strlen(edit_title); if (res > 14u) res = 14u;
+                    memcpy(buf, edit_title, res); buf[res] = 0; aux = edit_len; up = 1u;
+                } else if (arg1 == 1u && foff + rl <= DOC_SLOT_SIZE) {
+                    UosSpiRead(DOC_SPI_BANK, (uint16_t)(doc_slot_addr(edit_doc_slot) + foff), buf, rl); res = rl; up = 1u;
+                } else if (arg1 == 2u && foff + rl <= EDIT_BUF_MAX) {
+                    UosSpiWrite(DOC_SPI_BANK, (uint16_t)(doc_slot_addr(edit_doc_slot) + foff), buf, rl); res = rl;
+                } else if (arg1 == 3u) {
+                    edit_len = (foff > EDIT_BUF_MAX) ? EDIT_BUF_MAX : foff;
+                    uint8_t z = 0u; UosSpiWrite(DOC_SPI_BANK, (uint16_t)(doc_slot_addr(edit_doc_slot) + edit_len), &z, 1u);
+                    edit_save_active(); res = 1u;
+                }
+            } else if (cmd == 15u) {
+                char nm[12];
+                uint8_t k = 0u;
+                while (k < 11u && buf[k]) { nm[k] = (char)buf[k]; k++; }
+                nm[k] = 0;
+                tnet_send_pkt('C', NULL, 0u);
+                tnet_rx_rd = tnet_rx_wr = tnet_conn = 0u;
+                uint8_t r = uapp_load_embedded(nm);
+                if (r >= 2u) { uapp_activate(r); return 1u; }
+            }
+            if (up && res) (void)coproc_upload_slot_ram(SLOT_VM_DATA, COPROC_BUF_VM_DATA, (uint16_t)(uapp_gui_in_off + 16u), buf, res, 2048u);
+            inb[0] = (uint8_t)res; inb[1] = (uint8_t)(res >> 8);
+            inb[2] = (uint8_t)aux; inb[3] = (uint8_t)(aux >> 8);
+            inb[4] = inb[5] = 0u; inb[6] = 3u; rst = 0u;
+            if (!(st & 0x08u)) break;
+            continue;
+        }
+        if (op == 1u) {
+            term80_enter_app(ctl[0] ? ctl[0] : 16u, ctl[1] ? ctl[1] : 200u, ctl[2], ctl[3], (uint8_t)(st & 0x04u));
+            flushed = 1u;
+        } else if (st & 0x04u) {
+            term80_clear(); flushed = 1u;
+        }
+        if (term80_cur_row != ctl[4] || term80_cur_col != ctl[5]) {
+            if (term80_cur_row < 23u) term80_mark_row(term80_cur_row);
+            term80_cur_row = ctl[4]; term80_cur_col = ctl[5];
+            if (term80_cur_row < 23u) term80_mark_row(term80_cur_row);
+        }
+        if ((st & 0x10u) && ctl[6] < 23u) {
+            uint8_t len = (ctl[7] > 80u) ? 80u : ctl[7];
+            char *row = (char *)(rx_buf + 128u);
+            for (uint8_t off = 0u; off < len; off = (uint8_t)(off + 40u)) {
+                uint8_t ch = ((uint8_t)(len - off) > 40u) ? 40u : (uint8_t)(len - off);
+                const uint8_t *tp = uapp_vm_read((uint16_t)(uapp_gui_in_off + 16u + off), ch);
+                if (!tp) { len = off; break; }
+                memcpy(row + off, tp, ch);
+            }
+            term80_write_row(ctl[6], row, len);
+        }
+        if (!(st & 0x08u)) break;
+        inb[4] = 0u; inb[5] = 0u; inb[6] = 3u; rst = 0u;
     }
+    if (term80_active == 2u) term80_service(flushed ? 23u : 6u);
     return 1u;
 }
 
-/* Execute a .UAP binary already staged in SPI RAM Bank 1 at `spi_addr` (header + code) */
+/* Execute a .UAP binary already staged in SPI RAM Bank 1 at `spi_addr` (header + code [+ data]) */
 static uint8_t uapp_run_from_spi(uint16_t spi_addr, const char *name, int32_t *out_res) __attribute__((noinline));
 static uint8_t uapp_run_from_spi(uint16_t spi_addr, const char *name, int32_t *out_res) {
     uint8_t hdr[22];
@@ -321,52 +351,41 @@ static uint8_t uapp_run_from_spi(uint16_t spi_addr, const char *name, int32_t *o
     uint8_t kind = hdr[4];
     uint16_t entry = (uint16_t)hdr[6] | ((uint16_t)hdr[7] << 8);
     uint16_t clen  = (uint16_t)hdr[8] | ((uint16_t)hdr[9] << 8);
-    if (!clen || clen > 1024u) return 0u;
+    if (!clen || clen > 7680u) return 0u;
+    uint8_t is_gui = (uint8_t)(kind == UAPP_KIND_VM_GUI || kind == UAPP_KIND_VM_TERM80 || kind == UAPP_KIND_VM_APP);
+    if (is_gui) uapp_reset_small_arena();
+    uapp_upload_spi_slot(SLOT_CPU_MEM, COPROC_BUF_CPU_MEM, (uint16_t)(spi_addr + 22u), clen, 7680u);
 
-    for (uint16_t off = 0u; off < clen; ) {
-        uint16_t n = (clen - off > 64u) ? 64u : (uint16_t)(clen - off);
-        uint8_t tmp[64];
-        UosSpiRead(DOC_SPI_BANK, (uint16_t)(spi_addr + 22u + off), tmp, n);
-        (void)coproc_upload_slot_ram(SLOT_CPU_MEM, COPROC_BUF_CPU_MEM, off, tmp, n, 1024u);
-        off = (uint16_t)(off + n);
-    }
-    uapp_mode = UAPP_MODE_Z80_SHELL;
-    char msg[30];
-    strcpy_P(msg, PSTR("Run ")); strncat(msg, name, 12);
-    z80_push_line(msg);
-
-    if (kind == UAPP_KIND_VM) {
-        uint8_t z[64]; memset(z, 0, sizeof(z));
-        (void)coproc_upload_slot_ram(SLOT_VM_DATA, COPROC_BUF_VM_DATA, 0u, z, sizeof(z), 256u);
-        coproc_cmd_vm_config_t vc = { SLOT_CPU_MEM, SLOT_VM_DATA, entry, 240u, 0u };
-        (void)coproc_send_and_ack(COPROC_CMD_VM_CONFIG, &vc, sizeof(vc));
-        coproc_cmd_vm_step_t vs = { 8000u, 0u, 0u, 0u, 48u, 1u, 0u };
-        coproc_tx_frame(COPROC_CMD_VM_STEP, &vs, sizeof(vs));
-        if (coproc_recv_reply(COPROC_RSP_VM_RESULT, 300000ul) && ucp_rx.hdr.length >= sizeof(coproc_rsp_vm_result_t) + 4u) {
-            coproc_rsp_vm_result_t vr;
-            memcpy(&vr, ucp_avr_rx_payload(&ucp_rx), sizeof(vr));
-            const uint8_t *dp = ucp_avr_rx_payload(&ucp_rx) + sizeof(vr);
+    if (is_gui || kind == UAPP_KIND_VM) {
+        uint16_t dlen  = is_gui ? ((uint16_t)hdr[10] | ((uint16_t)hdr[11] << 8)) : 0u;
+        if (dlen > 1792u) return 0u;
+        uapp_upload_spi_slot(SLOT_VM_DATA, COPROC_BUF_VM_DATA, (uint16_t)(spi_addr + 22u + clen), dlen, 2048u);
+        coproc_cmd_vm_config_t vc = { SLOT_CPU_MEM, SLOT_VM_DATA, entry, is_gui ? 2048u : 240u, 0u };
+        if (!coproc_send_and_ack(COPROC_CMD_VM_CONFIG, &vc, sizeof(vc))) return 0u;
+        if (is_gui) {
+            uapp_gui_kind = kind;
+            uapp_gui_in_off = (uint16_t)hdr[5] * 4u;
+            uapp_gui_reset = 1u; uapp_gui_key = 0u; uapp_gui_pad = 0u;
+            uapp_gui_mx = 0u; uapp_gui_my = 0u; uapp_gui_mbtn = 0u; uapp_gui_want_tick = 0u;
+            memcpy(uapp_gui_title, hdr + 12, 10u); uapp_gui_title[10] = 0;
+            if (!uapp_gui_title[0]) strncpy(uapp_gui_title, name, 10u);
+            uapp_mode = UAPP_MODE_VM_GUI; uapp_loaded = 1u;
+            return (kind == UAPP_KIND_VM_TERM80) ? 3u : 2u;
+        }
+        uapp_mode = UAPP_MODE_Z80_SHELL;
+        const uint8_t *dp = uapp_vm_step_io(8000u, 0u, 0u, 0u, 48u, 1u, NULL);
+        if (dp) {
             int32_t val = (int32_t)rd_u32_le(dp);
-            uapp_last_pc = vr.pc; uapp_last_cyc = vr.steps_run;
             uos_coproc_z80_res = (uint16_t)val;
             if (out_res) *out_res = val;
-            if (dp[16] >= 32u && dp[16] <= 126u) {
-                char s[28]; memcpy(s, dp + 16, 27u); s[27] = 0;
-                z80_push_line(s);
-            }
             return 1u;
         }
     } else if (kind == UAPP_KIND_Z80) {
-        coproc_cmd_cpu_config_t cfg = { COPROC_CPU_Z80, SLOT_CPU_MEM, entry, 0x03F0u, COPROC_CPU_CFG_RESET };
-        (void)coproc_send_and_ack(COPROC_CMD_CPU_CONFIG, &cfg, sizeof(cfg));
-        coproc_cmd_cpu_step_t st = { 50000ul, 0x0100u, 32u };
-        coproc_tx_frame(COPROC_CMD_CPU_STEP, &st, sizeof(st));
-        if (coproc_recv_reply(COPROC_RSP_CPU_RESULT, 300000ul) && ucp_rx.hdr.length >= sizeof(coproc_rsp_cpu_result_t)) {
-            coproc_rsp_cpu_result_t res;
-            memcpy(&res, ucp_avr_rx_payload(&ucp_rx), sizeof(res));
-            uapp_last_pc = res.pc; uapp_last_a = res.a; uapp_last_cyc = res.cycles_run;
-            const uint8_t *dp = ucp_avr_rx_payload(&ucp_rx) + sizeof(res);
-            int32_t val = (res.out_bytes >= 2u) ? (int32_t)((uint16_t)dp[0] | ((uint16_t)dp[1] << 8)) : (int32_t)res.a;
+        uapp_mode = UAPP_MODE_Z80_SHELL;
+        uint8_t ra = 0u, ob = 0u;
+        const uint8_t *dp = z80_exec_io(entry, 0x0100u, 4u, &ra, &ob);
+        if (dp) {
+            int32_t val = (ob >= 2u) ? (int32_t)((uint16_t)dp[0] | ((uint16_t)dp[1] << 8)) : (int32_t)ra;
             uos_coproc_z80_res = (uint16_t)val;
             if (out_res) *out_res = val;
             return 1u;
@@ -375,22 +394,96 @@ static uint8_t uapp_run_from_spi(uint16_t spi_addr, const char *name, int32_t *o
     return 0u;
 }
 
-/* Load a real .UAPP binary file from SD card and execute it on ESP8266 Z80/VM */
-static uint8_t uapp_load_sd_file(uint32_t cluster, const char *name) __attribute__((noinline));
-static uint8_t uapp_load_sd_file(uint32_t cluster, const char *name) {
+/* Shared SD cluster seek+read helper (reused by standalone SD .UAP & UNPK embedded pack).
+ * Blanks active scanout while holding SD CS so Timer1 video ISR never collides on SPI. */
+#define UNPK_START_SEC 121u /* Exact 512B sector after 512B .UZE hdr + 61,440B 60K ROM */
+
+static void sd_end_io(void) __attribute__((noinline));
+static void sd_end_io(void) {
+    MBSD_Release();
+    spi_restore_fast();
+    while (sync_phase == 3u) {}
+    SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+}
+
+static uint8_t sd_open_at(mb_sdc_t *sd, uint32_t cluster, uint16_t skip_sec) __attribute__((noinline));
+static uint8_t sd_open_at(mb_sdc_t *sd, uint32_t cluster, uint16_t skip_sec) {
     if (cluster == 0ul || !MBFS_HasLoader()) return 0u;
+    SetRenderingParameters(FIRST_RENDER_LINE, 0);
+    while (sync_phase == 3u) {}
     DDRA |= _BV(PA4); PORTA |= _BV(PA4);
-    mb_sdc_t sd;
+    if (sd_mount_bl5(sd) != 0u) goto fail;
+    MBFS_Select_Cluster(sd, cluster);
+    while (skip_sec--) { if (MBFS_Next_Sector(sd) != 0u) goto fail; }
+    if (MBFS_Read_Sector(sd) == 0u) return 1u;
+fail:
+    unos_sd.csize = 0u;
+    sd_end_io();
+    return 0u;
+}
+
+static void sd_load_txt_file(uint32_t cluster, const char *name) {
+    uint8_t z = 0u;
+    if (sd_file_io(cluster, 0u, 0u, 0ul, NULL, doc_slot_addr(2u), EDIT_BUF_MAX))
+        UosSpiWrite(DOC_SPI_BANK, (uint16_t)(doc_slot_addr(2u) + EDIT_BUF_MAX), &z, 1u);
+    doc_load_slot(2u, name);
+}
+
+static uint8_t uapp_stage_open_sd(mb_sdc_t *sd, uint8_t max_sec, const char *name) __attribute__((noinline));
+static uint8_t uapp_stage_open_sd(mb_sdc_t *sd, uint8_t max_sec, const char *name) {
     uint8_t ok = 0u;
-    if (sd_mount_bl5(&sd) == 0u) {
-        MBFS_Select_Cluster(&sd, cluster);
-        if (MBFS_Read_Sector(&sd) == 0u &&
-            rx_buf[0] == 'U' && rx_buf[1] == 'A' && rx_buf[2] == 'P' && rx_buf[3] == 'P') {
-            ok = 1u;
+    if (memcmp_P(rx_buf, PSTR("UAPP"), 4u) == 0) {
+        ok = 1u;
+        for (uint8_t sec = 0u; sec < max_sec; sec++) {
+            if (sec > 0u && (MBFS_Next_Sector(sd) != 0u || MBFS_Read_Sector(sd) != 0u)) break;
+            MBSD_Release();
+            UosSpiWrite(DOC_SPI_BANK, (uint16_t)(0x4000u + (uint16_t)sec * 512u), rx_buf, 512u);
+            DDRA |= _BV(PA4); PORTA |= _BV(PA4);
         }
     }
-    MBSD_Release();
-    if (!ok) return 0u;
-    UosSpiWrite(DOC_SPI_BANK, 0x9000u, rx_buf, 512u);
-    return uapp_run_from_spi(0x9000u, name, NULL);
+    sd_end_io();
+    return ok ? uapp_run_from_spi(0x4000u, name, NULL) : 0u;
+}
+
+static uint8_t uapp_load_sd_file(uint32_t cluster, const char *name) {
+    mb_sdc_t sd;
+    return sd_open_at(&sd, cluster, 0u) ? uapp_stage_open_sd(&sd, 20u, name) : 0u;
+}
+
+/* List (name == NULL) or load & run an embedded UNPK .UAP appended after 60K inside UNOS.UZE */
+static uint8_t uapp_load_embedded(const char *name) __attribute__((noinline));
+static uint8_t uapp_load_embedded(const char *name) {
+    mb_sdc_t sd;
+    uint16_t start_sec = 0u;
+    uint8_t nsec = 0u, found = 0u;
+    char ename[11]; ename[0] = 0;
+    if (!sd_open_at(&sd, unos_rom_clus, UNPK_START_SEC)) return 0u;
+    if (memcmp_P(rx_buf, PSTR("UNPK"), 4u) == 0) {
+        uint8_t cnt = (rx_buf[4] > 31u) ? 31u : rx_buf[4];
+        char want[11]; uint8_t k = 0u;
+        if (name) { while (name[k] && name[k] != '.' && name[k] != ' ' && k < 10u) { want[k] = name[k]; k++; } }
+        want[k] = 0;
+        for (uint8_t i = 0u; i < cnt; i++) {
+            uint8_t *ent = rx_buf + 16u + (uint16_t)i * 16u;
+            memcpy(ename, ent, 10u); ename[10] = 0;
+            if (!name) {
+                MBSD_Release(); cmd_push_line(ename);
+                DDRA |= _BV(PA4); PORTA |= _BV(PA4);
+                found++;
+            } else if (ci_eq_ram(ename, want)) {
+                start_sec = rd_u16_le(ent + 10u);
+                nsec = (uint8_t)((rd_u16_le(ent + 12u) + 511u) >> 9);
+                if (nsec > 20u) nsec = 20u;
+                found = 1u; break;
+            }
+        }
+    }
+    if (name && found && nsec) {
+        while (start_sec--) { if (MBFS_Next_Sector(&sd) != 0u) { found = 0u; goto done; } }
+        if (MBFS_Read_Sector(&sd) == 0u) return uapp_stage_open_sd(&sd, nsec, ename);
+        found = 0u;
+    }
+done:
+    sd_end_io();
+    return found;
 }

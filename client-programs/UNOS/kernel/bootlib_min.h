@@ -21,11 +21,13 @@ typedef char mb_sdc_size_must_be_23[(sizeof(mb_sdc_t)==23)?1:-1];
 #endif
 
 #if MAP == 0
+uint16_t MBSD_CRC16_Byte(uint16_t crc,uint8_t byte);
 uint8_t MBSD_Command(uint8_t cmd,uint32_t arg);
 void MBSD_Release(void);
 uint8_t MBSD_ReadSector(mb_sdc_t *sds,uint32_t sector);
 uint8_t MBFS_HasLoader(void);
 uint8_t MBFS_Init(mb_sdc_t *sds);
+uint32_t MBFS_Get_Sector(mb_sdc_t *sds);
 #endif
 uint8_t MBFS_Read_Sector(mb_sdc_t *sds);
 uint8_t MBFS_Next_Sector(mb_sdc_t *sds);

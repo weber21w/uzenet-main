@@ -16,7 +16,7 @@
 #define PS2_CMD_SEND_KEY   0x00u
 #define PS2_CMD_SEND_END   0x01u
 #define PS2_CMD_DEVICE_ID  0x02u
-#define PS2_MAX_SCANCODE   0x83u
+#define PS2_MAX_SCANCODE   0x7Du
 
 #ifdef __AVR__
 #define PS2_WAIT_200NS() asm volatile("lpm\n\tlpm\n\t")
@@ -32,37 +32,27 @@ static uint8_t ps2_is_up;
 static uint8_t ps2_is_ext;
 static uint8_t ps2_pause;
 
-/* Compact PROGMEM PS/2 Set-2 scancode -> { unshifted, shifted } table (0 B SRAM) */
-static const uint8_t ps2_keymap[PS2_MAX_SCANCODE + 1u][2] PROGMEM = {
-    {0,0}, {0,0}, {0,0}, {UOS_KEY_F5,UOS_KEY_F5}, {UOS_KEY_F3,UOS_KEY_F3},
-    {UOS_KEY_F1,UOS_KEY_F1}, {UOS_KEY_F2,UOS_KEY_F2}, {0,0},
-    {0,0}, {0,0}, {0,0}, {UOS_KEY_F6,UOS_KEY_F6}, {UOS_KEY_F4,UOS_KEY_F4},
-    {UOS_KEY_TAB,UOS_KEY_TAB}, {'`','~'}, {0,0},
+/* Compact PROGMEM PS/2 Set-2 unshifted scancode table (0 B SRAM) */
+static const uint8_t ps2_keymap[PS2_MAX_SCANCODE + 1u] PROGMEM = {
+    0, 0, 0, UOS_KEY_F5, UOS_KEY_F3, UOS_KEY_F1, UOS_KEY_F2, 0,
+    0, 0, 0, UOS_KEY_F6, UOS_KEY_F4, UOS_KEY_TAB, '`', 0,
     /* 0x10..0x1F */
-    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {'q','Q'}, {'1','!'}, {0,0},
-    {0,0}, {0,0}, {'z','Z'}, {'s','S'}, {'a','A'}, {'w','W'}, {'2','@'}, {0,0},
+    0, 0, 0, 0, 0, 'q', '1', 0,  0, 0, 'z', 's', 'a', 'w', '2', 0,
     /* 0x20..0x2F */
-    {0,0}, {'c','C'}, {'x','X'}, {'d','D'}, {'e','E'}, {'4','$'}, {'3','#'}, {0,0},
-    {0,0}, {' ',' '}, {'v','V'}, {'f','F'}, {'t','T'}, {'r','R'}, {'5','%'}, {0,0},
+    0, 'c', 'x', 'd', 'e', '4', '3', 0,  0, ' ', 'v', 'f', 't', 'r', '5', 0,
     /* 0x30..0x3F */
-    {0,0}, {'n','N'}, {'b','B'}, {'h','H'}, {'g','G'}, {'y','Y'}, {'6','^'}, {0,0},
-    {0,0}, {0,0}, {'m','M'}, {'j','J'}, {'u','U'}, {'7','&'}, {'8','*'}, {0,0},
+    0, 'n', 'b', 'h', 'g', 'y', '6', 0,  0, 0, 'm', 'j', 'u', '7', '8', 0,
     /* 0x40..0x4F */
-    {0,0}, {',','<'}, {'k','K'}, {'i','I'}, {'o','O'}, {'0',')'}, {'9','('}, {0,0},
-    {0,0}, {'.','>'}, {'/','?'}, {'l','L'}, {';',':'}, {'p','P'}, {'-','_'}, {0,0},
+    0, ',', 'k', 'i', 'o', '0', '9', 0,  0, '.', '/', 'l', ';', 'p', '-', 0,
     /* 0x50..0x5F */
-    {0,0}, {0,0}, {'\'','\"'}, {0,0}, {'[','{'}, {'=','+'}, {0,0}, {0,0},
-    {0,0}, {0,0}, {UOS_KEY_ENTER,UOS_KEY_ENTER}, {']','}'}, {0,0}, {'\\','|'}, {0,0}, {0,0},
+    0, 0, '\'', 0, '[', '=', 0, 0,  0, 0, UOS_KEY_ENTER, ']', 0, '\\', 0, 0,
     /* 0x60..0x6F */
-    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {UOS_KEY_BKSP,UOS_KEY_BKSP}, {0,0},
-    {0,0}, {'1','1'}, {0,0}, {'4','4'}, {'7','7'}, {0,0}, {0,0}, {0,0},
-    /* 0x70..0x7F */
-    {'0','0'}, {'.','.'}, {'2','2'}, {'5','5'}, {'6','6'}, {'8','8'},
-    {UOS_KEY_ESC,UOS_KEY_ESC}, {0,0}, {0,0}, {'+','+'}, {'3','3'}, {'-','-'},
-    {'*','*'}, {'9','9'}, {0,0}, {0,0},
-    /* 0x80..0x83 */
-    {0,0}, {0,0}, {0,0}, {0,0}
+    0, 0, 0, 0, 0, 0, UOS_KEY_BKSP, 0,  0, '1', 0, '4', '7', 0, 0, 0,
+    /* 0x70..0x7D */
+    '0', '.', '2', '5', '6', '8', UOS_KEY_ESC, 0,  0, '+', '3', '-', '*', '9'
 };
+static const char ps2_shift_pairs[] PROGMEM =
+    "1!2@3#4$5%6^7&8*9(0)-_=+[{]}\\|;:'\",<.>/?`~";
 
 static void ps2_start_cond(void) {
     /* Uzebus start condition: CLOCK=0, LATCH=1 -> LATCH=0, CLOCK=1 */
@@ -180,8 +170,13 @@ uint8_t UosPs2DecodeByte(uint8_t sc) {
     }
 
     if (sc <= PS2_MAX_SCANCODE) {
-        uint8_t col = (ps2_mods & UOS_MOD_SHIFT) ? 1u : 0u;
-        return pgm_read_byte(&ps2_keymap[sc][col]);
+        uint8_t k = pgm_read_byte(&ps2_keymap[sc]);
+        if (k && (ps2_mods & UOS_MOD_SHIFT) && sc < 0x60u) {
+            if (k >= 'a' && k <= 'z') return (uint8_t)(k - 32u);
+            for (uint8_t i = 0u; i < 42u; i += 2u)
+                if (pgm_read_byte(&ps2_shift_pairs[i]) == k) return pgm_read_byte(&ps2_shift_pairs[i + 1u]);
+        }
+        return k;
     }
     return 0u;
 }

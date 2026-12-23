@@ -36,7 +36,7 @@ HEX_FLASH_FLAGS = -R .eeprom
 
 OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxVideoEngine.o \
 	bootlib_min.o spiram.o soundMixerUOSBuffered.o audio_buffered.o \
-	uos_spi.o uos_gfx.o uos_input.o uos_ps2.o cursor.o main.o
+	uos_spi.o uos_input.o uos_ps2.o cursor.o main.o
 
 all: $(TARGET) $(PROJECT).hex $(PROJECT).UZE size
 
@@ -82,7 +82,7 @@ radio_adpcm.o: ../audio/radio_adpcm.c ../audio/radio_adpcm.h
 cursor.o: ../cursor.c ../cursor.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
-main.o: ../main.c ../coproc_apps.inc ../unos_storage.inc ../unos_paint.inc ../unos_extras.inc ../unos_uapp.inc ../unos_fs.inc ../unos_net.inc ../uos_spi.h ../uos_audio.h ../gfx/uos_gfx.h ../input/uos_input.h ../input/uos_ps2.h ../cursor.h
+main.o: ../main.c ../coproc_apps.inc ../unos_storage.inc ../unos_uapp.inc ../unos_fs.inc ../unos_net.inc ../unos_term80.inc ../uos_spi.h ../uos_audio.h ../gfx/uos_gfx.h ../input/uos_input.h ../input/uos_ps2.h ../cursor.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
 $(TARGET): $(OBJECTS)
@@ -91,8 +91,11 @@ $(TARGET): $(OBJECTS)
 %.hex: $(TARGET)
 	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
 
-$(PROJECT).UZE: $(PROJECT).hex ../gameinfo.properties
+EMBED_APPS = SOKOBAN=../apps/SOKOBAN.UAP DEMO80=../apps/TERM80.UAP TELNET=../apps/TELNET.UAP SHELL=../apps/TELNET.UAP XMODEM=../apps/XMODEM.UAP YMODEM=../apps/YMODEM.UAP ZMODEM=../apps/YMODEM.UAP UZESPY=../apps/TUI80.UAP TUI80=../apps/TUI80.UAP EDIT=../apps/EDIT.UAP PAINT=../apps/PAINT.UAP MINES=../apps/MINES.UAP CALC=../apps/CALC.UAP SNAKE=../apps/SNAKE.UAP IMG=../apps/IMG.UAP MON=../apps/MON.UAP CHAT=../apps/CHAT.UAP WEB=../apps/WEB.UAP HEXVIEW=../apps/HEXVIEW.UAP BSHIP=../apps/BSHIP.UAP FNLOBBY=../apps/FNLOBBY.UAP FUJITZEE=../apps/FUJITZEE.UAP 5CARD=../apps/5CARD.UAP FUJIRKLE=../apps/FUJIRKLE.UAP BARRAGE=../apps/BARRAGE.UAP
+
+$(PROJECT).UZE: $(PROJECT).hex ../gameinfo.properties ../tools/pack_unos_pak.py ../apps/SOKOBAN.UAP ../apps/TERM80.UAP ../apps/TELNET.UAP ../apps/XMODEM.UAP ../apps/YMODEM.UAP ../apps/TUI80.UAP ../apps/EDIT.UAP ../apps/PAINT.UAP ../apps/MINES.UAP ../apps/CALC.UAP ../apps/SNAKE.UAP ../apps/IMG.UAP ../apps/MON.UAP ../apps/CHAT.UAP ../apps/WEB.UAP ../apps/HEXVIEW.UAP ../apps/BSHIP.UAP ../apps/FNLOBBY.UAP ../apps/FUJITZEE.UAP ../apps/5CARD.UAP ../apps/FUJIRKLE.UAP ../apps/BARRAGE.UAP
 	$(PACKROM) $(PROJECT).hex $@ ../gameinfo.properties
+	python3 ../tools/pack_unos_pak.py $@ $(EMBED_APPS)
 
 size: $(TARGET)
 	avr-size -C --mcu=$(MCU) $(TARGET)
