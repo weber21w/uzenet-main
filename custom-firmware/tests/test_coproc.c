@@ -2950,7 +2950,93 @@ int main(void) {
         assert((c1 & 0x0101u) == 0x0101u);
     }
 
+    /* Suite 38: Portal 3D vertical sprite occlusion behind a higher-sector floor edge */
+    {
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 142, 0, NULL, 0);
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        coproc_cmd_fb_config_t fcfg; memset(&fcfg, 0, sizeof(fcfg));
+        fcfg.width = 64; fcfg.height = 48; fcfg.out_fmt = COPROC_FMT_8BPP; fcfg.clear_color = 0x00u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 143, 0, &fcfg, sizeof(fcfg));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* Sector 0 (high floor z=20, x=0..40) -> portal at x=40 -> Sector 1 (low floor z=0, x=40..120) */
+        coproc_portal_vert_t verts[4] = {
+            { 40,  40 }, { 40, -40 }, /* 0..1: portal wall x=40 facing -X */
+            { 120, 40 }, { 120, -40 } /* 2..3: far back solid wall x=120 facing -X */
+        };
+        coproc_portal_sec8_t secs[2] = {
+            { 20, 80, 0x10u, 0x20u, 255u, 0u }, /* sec 0: high floor (0x10) */
+            {  0, 80, 0x11u, 0x20u, 255u, 0u }  /* sec 1: low floor (0x11) */
+        };
+        coproc_portal_seg8_t segs[2] = {
+            { 0, 1, 0, 1, 0x30u, 0u },    /* seg 0: portal from sec 0 -> sec 1 at x=40 */
+            { 2, 3, 1, 0xFFu, 0x40u, 0u } /* seg 1: solid back wall at x=120 */
+        };
+        coproc_portal_leaf4_t leaves[2] = {
+            { 0, 1, 0 }, /* leaf 0: portal at x=40 */
+            { 1, 1, 0 }  /* leaf 1: back wall at x=120 */
+        };
+        /* Node 0 splits at x=40: front (x < 40) = ~0 (leaf 0), back (x >= 40) = ~1 (leaf 1) */
+        coproc_plane_node_t nodes[1] = {
+            { -1, 0, -40, (int16_t)~0, (int16_t)~1 }
+        };
+
+        /* Upload slots 0..4 */
+        struct { uint8_t slot; const void *ptr; uint16_t sz; } uploads[5] = {
+            { 0, verts, sizeof(verts) },
+            { 1, nodes, sizeof(nodes) },
+            { 2, leaves, sizeof(leaves) },
+            { 3, segs, sizeof(segs) },
+            { 4, secs, sizeof(secs) },
+        };
+        for (int u = 0; u < 5; u++) {
+            uint8_t buf[sizeof(coproc_cmd_arena_load_t) + 64];
+            coproc_cmd_arena_load_t al = { uploads[u].slot, COPROC_BUF_PORTAL_SCENE, 0, uploads[u].sz };
+            memcpy(buf, &al, sizeof(al));
+            memcpy(buf + sizeof(al), uploads[u].ptr, uploads[u].sz);
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, (uint8_t)(144 + u), 0, buf, (uint16_t)(sizeof(al) + uploads[u].sz));
+            assert(env.last_op == COPROC_RSP_ACK);
+        }
+
+        /* Render with 2 solid-color sprites behind the x=40 high-floor ledge:
+         * - Sprite 0 (color 0xE3): at x=70, z=0..6 -> completely below high-floor sightline (y >= floor_beg=34) -> 0 px!
+         * - Sprite 1 (color 0x1C): at x=70, z=0..40 -> visible above y=34, 0 px below y=34! */
+        uint8_t pbuf[sizeof(coproc_cmd_portal_render_t) + 2 * sizeof(coproc_portal_sprite_t)];
+        coproc_cmd_portal_render_t pr; memset(&pr, 0, sizeof(pr));
+        pr.out_mode = COPROC_PORTAL_OUT_FB_SOLID;
+        pr.flags = COPROC_PORTAL_FLAG_CLEAR_FB;
+        pr.vert_slot = 0; pr.node_slot = 1; pr.leaf_slot = 2; pr.seg_slot = 3; pr.sector_slot = 4;
+        pr.aabb_slot = 0xFF; pr.tex_slot = 0xFF; pr.flat_slot = 0xFF; pr.sky_slot = 0xFF; pr.pal_slot = 0xFF;
+        pr.cam_x = 10; pr.cam_y = 0; pr.cam_z = 30; pr.yaw = 0; pr.focal = 32; pr.near_z = 4;
+        pr.vp_w = 64; pr.vp_h = 48; pr.sprite_count = 2; pr.light_bands = 1;
+        coproc_portal_sprite_t sprs[2] = {
+            { 70, 0, 0, 8,  6, 0xE3u, 0u, 0u }, /* hidden completely under high floor */
+            { 70, 0, 0, 8, 40, 0x1Cu, 0u, 0u }  /* upper torso visible, legs clipped by high floor */
+        };
+        memcpy(pbuf, &pr, sizeof(pr));
+        memcpy(pbuf + sizeof(pr), sprs, sizeof(sprs));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_PORTAL_RENDER, 150, 0, pbuf, sizeof(pbuf));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* High-floor edge at x=40 (vz=30): ff = 24 - (20-30)*32/30 = 24 + 10 = 34 */
+        int hidden_px = 0, tall_above = 0, tall_below = 0;
+        for (int y = 0; y < 48; y++) {
+            for (int x = 0; x < 64; x++) {
+                uint8_t px = ctx.fb_pixels[y * 64 + x];
+                if (px == 0xE3u) hidden_px++;
+                if (px == 0x1Cu) {
+                    if (y < 34) tall_above++;
+                    else tall_below++;
+                }
+            }
+        }
+        assert(hidden_px == 0);
+        assert(tall_above > 20);
+        assert(tall_below == 0);
+    }
+
     coproc_ctx_free(&ctx);
-    printf("test_coproc: all 37 suites passed\n");
+    printf("test_coproc: all 38 suites passed\n");
     return 0;
 }

@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
 """Generate UzeDoom's 256-color RGB332 palette LUT, 16x16 4bpp wall textures (16),
-16x16 4bpp 3D billboard sprites (8), 16x16 4bpp floor/ceiling flats (12),
-64x32 4bpp cylindrical Phobos parallax skybox, and 32x24 8bpp first-person weapons (5).
+16x16 4bpp 3D billboard sprites (13), 16x16 4bpp floor/ceiling flats (12),
+64x32 4bpp cylindrical Freedoom skybox, and 32x24 4bpp first-person weapons (6).
+
+Supports converting BSD-licensed Freedoom art PNGs (https://freedoom.github.io/)
+into crisp, high-contrast 4bpp retro assets tailored for UzeDoom's 4x4 CCC display.
 
 All packing matches custom-firmware/src/uzenet_coproc.c COPROC_CMD_PORTAL_RENDER:
   - Wall textures & billboard sprites (tex_slot): column-major (u * H + v), 4bpp MSB-first
   - Floor/ceiling flats (flat_slot): row-major (v * W + u), 4bpp MSB-first
   - Skybox (sky_slot): column-major (u * H + v), 4bpp MSB-first
   - Light LUT (pal_slot): 8 bands x 16 bytes (band 0 = brightest, band 7 = darkest)
-  - Weapons (weapon_slot): row-major 32x24 8bpp RGB332 (0x00 = transparent)
+  - Weapons (weapon_slot): row-major 32x24 4bpp packed (expanded to 8bpp RGB332 on upload)
 """
 
+import argparse
 import math
 from pathlib import Path
+from PIL import Image, ImageEnhance, ImageFilter
 
 
 def rgb_to_rgb332(r: int, g: int, b: int) -> int:
@@ -22,25 +27,73 @@ def rgb_to_rgb332(r: int, g: int, b: int) -> int:
     return r3 | (g3 << 3) | (b2 << 6)
 
 
-# Base 16-color Doom palette (R, G, B, emissive_floor)
+def rgb332_to_rgb(c: int) -> tuple[int, int, int]:
+    r = ((c & 7) * 255) // 7
+    g = (((c >> 3) & 7) * 255) // 7
+    b = (((c >> 6) & 3) * 255) // 3
+    return (r, g, b)
+
+
+# Freedoom-tuned 16-color master palette (R, G, B, emissive_floor)
+# Carefully aligned to Uzebox RGB332 (3R, 3G, 2B) so greys stay crisp & neutral!
 BASE_PAL = [
-    (  0,   0,   0, 0.00),  # 0: transparent / void black
-    ( 44,  48,  52, 0.15),  # 1: dark charcoal steel
-    (104, 112, 120, 0.18),  # 2: industrial slate grey
-    (184, 192, 200, 0.20),  # 3: bright concrete / steel highlight
-    (188, 156, 112, 0.18),  # 4: STARTAN warm tan
-    (132,  72,  40, 0.18),  # 5: rust / brown brick
-    ( 44, 124,  40, 0.20),  # 6: Doom marine olive green
-    ( 52, 232,  44, 0.65),  # 7: glowing toxic nukage emerald (emissive!)
-    ( 36,  76, 188, 0.25),  # 8: E1M1 UAC carpet / tech blue
-    ( 48, 220, 248, 0.70),  # 9: glowing plasma / CRT cyan (emissive!)
-    (212,  32,  32, 0.35),  # 10: Doom crimson red
-    (244, 120,  24, 0.65),  # 11: fireball / Phobos orange (emissive!)
-    (252, 224,  48, 0.70),  # 12: gold / lamp / muzzle yellow (emissive!)
-    (220, 156, 116, 0.22),  # 13: skin / peach
-    ( 88,  56, 116, 0.45),  # 14: Phobos twilight purple
-    (248, 248, 248, 0.55),  # 15: bright white highlight
+    (  0,   0,   0, 0.00),  #  0: transparent / void black
+    ( 36,  36,   0, 0.14),  #  1: deep charcoal shadow (true dark grey, no blue cast!)
+    (109, 109,  85, 0.18),  #  2: neutral industrial slate steel (r=3,g=3,b=1)
+    (182, 182, 170, 0.24),  #  3: bright brushed steel / concrete (r=5,g=5,b=2)
+    (182, 146,  85, 0.20),  #  4: Freedoom warm STARTAN tan/ochre
+    (109,  73,   0, 0.18),  #  5: rust / brown industrial plate
+    ( 73, 146,  85, 0.22),  #  6: Freedoom AGM marine olive green
+    ( 36, 255,   0, 0.65),  #  7: glowing toxic nukage emerald (emissive!)
+    ( 36,  73, 170, 0.30),  #  8: E1M1 cobalt blue carpet / water / CRT
+    ( 36, 219, 255, 0.72),  #  9: electric cyan railgun / CRT / water glint (emissive!)
+    (219,  36,   0, 0.38),  # 10: Freedoom crimson gore / warning red
+    (255, 146,   0, 0.65),  # 11: Freedoom amber / fireball / sunset (emissive!)
+    (255, 219,  85, 0.72),  # 12: gold / lamp / hazard yellow (emissive!)
+    (219, 182,  85, 0.24),  # 13: skin / bone / warm sand
+    ( 36,  36, 170, 0.26),  # 14: deep royal blue (carpet shadow / deep water — far from neutral grey!)
+    (255, 255, 255, 0.60),  # 15: bright specular white (emissive!)
 ]
+
+# Dedicated 16-color Freedoom first-person weapon palette (0 = transparent, RGB332-aligned)
+WEAPON_PAL_RGB = [
+    (  0,   0,   0),  #  0: transparent
+    ( 36,  36,   0),  #  1: deep gunmetal shadow / outline
+    ( 73,  73,  85),  #  2: dark neutral steel
+    (146, 146, 170),  #  3: mid brushed steel
+    (219, 219, 170),  #  4: bright steel highlight
+    (255, 255, 255),  #  5: specular white
+    ( 73, 146,   0),  #  6: Freedoom shotgun / AGM olive
+    (182, 109,   0),  #  7: warm copper / bronze coil
+    (109,  73,   0),  #  8: dark bronze / grip brown
+    (219, 146,  85),  #  9: hand skin highlight
+    (146, 109,  85),  # 10: hand skin shadow
+    (255, 219,   0),  # 11: brass / gold accent
+    (219,  36,   0),  # 12: crimson LED / gauge
+    (255, 146,   0),  # 13: amber coil glow
+    ( 36, 219, 255),  # 14: electric cyan railgun/plasma core
+    ( 36,  73, 255),  # 15: cobalt blue coil / shroud glow
+]
+
+
+def color_dist2(c1: tuple[int, int, int], c2: tuple[int, int, int]) -> float:
+    """Perceptual redmean squared color distance."""
+    rmean = 0.5 * (c1[0] + c2[0])
+    dr = c1[0] - c2[0]
+    dg = c1[1] - c2[1]
+    db = c1[2] - c2[2]
+    return (2.0 + rmean / 256.0) * dr * dr + 4.0 * dg * dg + (2.0 + (255.0 - rmean) / 256.0) * db * db
+
+
+def nearest_idx(rgb: tuple[int, int, int], pal_rgb: list[tuple[int, int, int]], start: int = 1) -> int:
+    best_i = start
+    best_d = 1e18
+    for i in range(start, len(pal_rgb)):
+        d = color_dist2(rgb, pal_rgb[i])
+        if d < best_d:
+            best_d = d
+            best_i = i
+    return best_i
 
 
 def build_pal_lut() -> list[int]:
@@ -54,284 +107,27 @@ def build_pal_lut() -> list[int]:
             s = max(t, em)
             col = rgb_to_rgb332(int(r * s), int(g * s), int(b * s))
             if col == 0:
-                col = 1  # never accidentally turn non-black into 0
+                col = 1
             lut.append(col)
     return lut
 
 
 def pack_4bpp_col_major(grid: list[list[int]]) -> list[int]:
-    """grid[y][x], returns column-major MSB-first 4bpp packed bytes."""
-    h = len(grid)
-    w = len(grid[0])
+    h, w = len(grid), len(grid[0])
     nibbles = []
     for u in range(w):
         for v in range(h):
             nibbles.append(grid[v][u] & 0x0F)
-    out = []
-    for i in range(0, len(nibbles), 2):
-        out.append(((nibbles[i] & 0x0F) << 4) | (nibbles[i + 1] & 0x0F))
-    return out
+    return [((nibbles[i] & 0x0F) << 4) | (nibbles[i + 1] & 0x0F) for i in range(0, len(nibbles), 2)]
 
 
 def pack_4bpp_row_major(grid: list[list[int]]) -> list[int]:
-    """grid[y][x], returns row-major MSB-first 4bpp packed bytes."""
-    h = len(grid)
-    w = len(grid[0])
+    h, w = len(grid), len(grid[0])
     nibbles = []
     for v in range(h):
         for u in range(w):
             nibbles.append(grid[v][u] & 0x0F)
-    out = []
-    for i in range(0, len(nibbles), 2):
-        out.append(((nibbles[i] & 0x0F) << 4) | (nibbles[i + 1] & 0x0F))
-    return out
-
-
-def make_grid(w: int, h: int, fill: int = 0) -> list[list[int]]:
-    return [[fill for _ in range(w)] for _ in range(h)]
-
-
-def hsh(x: int, y: int, seed: int) -> int:
-    v = (x * 73856093) ^ (y * 19349663) ^ (seed * 83492791)
-    return (v ^ (v >> 13)) & 0xFF
-
-
-def gen_wall_textures() -> list[list[list[int]]]:
-    texs = []
-
-    # 0: TEX_STARTAN - Classic E1M1 tan paneled techbase wall
-    g = make_grid(16, 16, 4)
-    for y in range(16):
-        for x in range(16):
-            if y in (0, 15) or x in (0, 15):
-                g[y][x] = 5
-            elif y in (1, 8):
-                g[y][x] = 3 if y == 1 else 1
-            elif x == 8 and y > 1 and y < 15:
-                g[y][x] = 5
-            elif (x in (2, 13) and y in (3, 6, 10, 13)):
-                g[y][x] = 1
-            elif hsh(x, y, 1) < 36:
-                g[y][x] = 5
-            elif hsh(x, y, 2) < 28:
-                g[y][x] = 3
-    texs.append(g)
-
-    # 1: TEX_STONE - Grey concrete stone blocks with mortar
-    g = make_grid(16, 16, 2)
-    for y in range(16):
-        row = y // 4
-        off = (row & 1) * 4
-        for x in range(16):
-            if (y % 4) == 0 or ((x + off) % 8) == 0:
-                g[y][x] = 1
-            elif (y % 4) == 1:
-                g[y][x] = 3 if (hsh(x, y, 3) & 3) else 2
-            elif hsh(x, y, 4) < 40:
-                g[y][x] = 1
-    texs.append(g)
-
-    # 2: TEX_METAL - Dark ribbed industrial steel
-    g = make_grid(16, 16, 1)
-    for y in range(16):
-        for x in range(16):
-            if y in (0, 7, 8, 15) or x in (0, 15):
-                g[y][x] = 2
-            elif (x % 4) == 1 and 2 <= y <= 13:
-                g[y][x] = 2
-            elif (x % 4) == 2 and y in (3, 12):
-                g[y][x] = 3
-            elif x == y or x == (15 - y):
-                if 2 <= y <= 5 or 10 <= y <= 13:
-                    g[y][x] = 2
-    texs.append(g)
-
-    # 3: TEX_COMP - Glowing cyan/blue UAC computer terminal wall
-    g = make_grid(16, 16, 1)
-    for y in range(16):
-        for x in range(16):
-            if x in (0, 15) or y in (0, 15):
-                g[y][x] = 2
-            elif 2 <= x <= 13 and 2 <= y <= 8:
-                g[y][x] = 8
-                if y in (3, 5, 7) and (x % 3 != 0):
-                    g[y][x] = 9
-                if y == 4 and x in (4, 5, 9, 10, 11):
-                    g[y][x] = 7
-            elif y in (10, 11) and x in (3, 4):
-                g[y][x] = 10
-            elif y in (10, 11) and x in (6, 7):
-                g[y][x] = 12
-            elif y in (10, 11) and x in (9, 10, 11, 12):
-                g[y][x] = 9 if (x & 1) else 2
-            elif y == 13 and 2 <= x <= 13:
-                g[y][x] = 2
-    texs.append(g)
-
-    # 4: TEX_BROWN - Rugged brown canyon brick
-    g = make_grid(16, 16, 5)
-    for y in range(16):
-        off = ((y // 4) & 1) * 4
-        for x in range(16):
-            if (y % 4) == 0 or ((x + off) % 8) == 0:
-                g[y][x] = 1
-            elif (y % 4) == 1:
-                g[y][x] = 4 if hsh(x, y, 5) < 150 else 5
-            elif hsh(x, y, 6) < 42:
-                g[y][x] = 1
-    texs.append(g)
-
-    # 5: TEX_DOOR - Iconic ribbed metallic Doom security door
-    g = make_grid(16, 16, 2)
-    for y in range(16):
-        for x in range(16):
-            if x in (0, 15):
-                g[y][x] = 1
-            elif x in (1, 14):
-                g[y][x] = 3
-            elif y in (0, 1, 14, 15):
-                g[y][x] = 1
-            elif y in (2, 13):
-                g[y][x] = 12 if ((x >> 1) & 1) else 1
-            elif x in (7, 8):
-                g[y][x] = 1
-            elif y in (6, 9) and 3 <= x <= 12:
-                g[y][x] = 3
-            elif y in (7, 8) and 4 <= x <= 11:
-                g[y][x] = 10 if x in (5, 10) else 1
-    texs.append(g)
-
-    # 6: TEX_DOORTRAK - Vertical ribbed door jamb track
-    g = make_grid(16, 16, 1)
-    for y in range(16):
-        for x in range(16):
-            if (y & 1) == 0:
-                g[y][x] = 2 if (x & 3) != 0 else 1
-            elif (x % 4) == 2:
-                g[y][x] = 3
-    texs.append(g)
-
-    # 7: TEX_STEP - Bronze/steel stair riser trim
-    g = make_grid(16, 16, 5)
-    for y in range(16):
-        for x in range(16):
-            if y in (0, 1, 8, 9):
-                g[y][x] = 4
-            elif y in (2, 10):
-                g[y][x] = 3
-            elif y in (7, 15):
-                g[y][x] = 1
-            elif (x % 4) == 0:
-                g[y][x] = 1
-    texs.append(g)
-
-    # 8: TEX_NUKAGE_W - Slime-stained stone wall
-    g = make_grid(16, 16, 2)
-    for y in range(16):
-        for x in range(16):
-            if (y % 4) == 0:
-                g[y][x] = 1
-            drip = 9 + (hsh(x, 0, 11) % 6)
-            if y >= drip:
-                g[y][x] = 7 if ((x + y) & 1) else 6
-            elif y >= drip - 2:
-                g[y][x] = 6
-    texs.append(g)
-
-    # 9: TEX_PIPE - Industrial conduit pipes on grey plate
-    g = make_grid(16, 16, 1)
-    for y in range(16):
-        for x in range(16):
-            if y in (3, 11):
-                g[y][x] = 3
-            elif y in (4, 12):
-                g[y][x] = 2
-            elif y in (5, 13):
-                g[y][x] = 5
-            elif x in (3, 12):
-                g[y][x] = 2
-            elif hsh(x, y, 9) < 30:
-                g[y][x] = 2
-    texs.append(g)
-
-    # 10: TEX_LIFT - Yellow & black industrial hazard stripes
-    g = make_grid(16, 16, 1)
-    for y in range(16):
-        for x in range(16):
-            if y in (0, 1, 14, 15):
-                g[y][x] = 2
-            elif ((x + y) & 4) != 0:
-                g[y][x] = 12 if (y > 3 and y < 12) else 11
-            else:
-                g[y][x] = 1
-    texs.append(g)
-
-    # 11: TEX_RED_TECH - Crimson warning trim / exit room
-    g = make_grid(16, 16, 1)
-    for y in range(16):
-        for x in range(16):
-            if y in (0, 15) or x in (0, 15):
-                g[y][x] = 2
-            elif y in (4, 5, 10, 11) and 2 <= x <= 13:
-                g[y][x] = 10
-            elif y in (6, 9) and 3 <= x <= 12:
-                g[y][x] = 11
-            elif y in (7, 8) and (x & 2):
-                g[y][x] = 12
-    texs.append(g)
-
-    # 12: TEX_CRATE - Cargo crate
-    g = make_grid(16, 16, 4)
-    for y in range(16):
-        for x in range(16):
-            if x in (0, 1, 14, 15) or y in (0, 1, 14, 15):
-                g[y][x] = 5
-            elif x == y or x == (15 - y):
-                g[y][x] = 5
-            elif x in (2, 13) or y in (2, 13):
-                g[y][x] = 1
-    texs.append(g)
-
-    # 13: TEX_SUPPORT - Dark vertical structural support girder
-    g = make_grid(16, 16, 1)
-    for y in range(16):
-        for x in range(16):
-            if x in (1, 14):
-                g[y][x] = 3
-            elif x in (2, 6, 9, 13):
-                g[y][x] = 2
-            elif (y % 4) == 0 and 3 <= x <= 12:
-                g[y][x] = 2
-    texs.append(g)
-
-    # 14: TEX_BRICK_GRY - Weathered dark grey bricks
-    g = make_grid(16, 16, 2)
-    for y in range(16):
-        off = ((y // 4) & 1) * 3
-        for x in range(16):
-            if (y % 4) == 0 or ((x + off) % 6) == 0:
-                g[y][x] = 1
-            elif hsh(x, y, 14) < 55:
-                g[y][x] = 1
-            elif hsh(x, y, 15) < 35:
-                g[y][x] = 3
-    texs.append(g)
-
-    # 15: TEX_WINDOW - Upper sky-frame metal lintel
-    g = make_grid(16, 16, 2)
-    for y in range(16):
-        for x in range(16):
-            if y in (0, 14, 15):
-                g[y][x] = 1
-            elif y in (1, 13):
-                g[y][x] = 3
-            elif y in (7, 8):
-                g[y][x] = 5
-            elif (x % 4) == 0:
-                g[y][x] = 1
-    texs.append(g)
-
-    return texs
+    return [((nibbles[i] & 0x0F) << 4) | (nibbles[i + 1] & 0x0F) for i in range(0, len(nibbles), 2)]
 
 
 def parse_ascii_sprite(rows: list[str]) -> list[list[int]]:
@@ -339,178 +135,222 @@ def parse_ascii_sprite(rows: list[str]) -> list[list[int]]:
         '.': 0, '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7,
         '8': 8, '9': 9, 'A': 10, 'B': 11, 'C': 12, 'D': 13, 'E': 14, 'F': 15,
     }
-    assert len(rows) == 16
-    g = []
-    for r in rows:
-        assert len(r) == 16
-        g.append([ch_map[c] for c in r])
+    return [[ch_map[c] for c in r] for r in rows]
+
+
+def quantize_tile(path: Path, w: int, h: int, pal_rgb: list[tuple[int, int, int]],
+                  crop_mode: str = "center", contrast: float = 1.28, color: float = 1.28,
+                  bright: float = 1.08) -> list[list[int]]:
+    im = Image.open(path).convert("RGB")
+    iw, ih = im.size
+    if crop_mode == "square":
+        s = min(iw, ih)
+        x0 = (iw - s) // 2
+        y0 = (ih - s) // 2
+        im = im.crop((x0, y0, x0 + s, y0 + s))
+    elif crop_mode == "top_square":
+        s = min(iw, ih)
+        x0 = (iw - s) // 2
+        im = im.crop((x0, 0, x0 + s, s))
+    # Enhance contrast & vibrancy before downsampling so 16x16 stays punchy
+    im = ImageEnhance.Brightness(im).enhance(bright)
+    im = ImageEnhance.Contrast(im).enhance(contrast)
+    im = ImageEnhance.Color(im).enhance(color)
+    im = im.filter(ImageFilter.UnsharpMask(radius=1.0, percent=90, threshold=2))
+    im = im.resize((w, h), Image.Resampling.LANCZOS)
+    px = im.load()
+    grid = []
+    for y in range(h):
+        row = []
+        for x in range(w):
+            row.append(nearest_idx(px[x, y], pal_rgb, start=1))
+        grid.append(row)
+    return grid
+
+
+def quantize_sprite(path: Path, w: int, h: int, pal_rgb: list[tuple[int, int, int]],
+                    anchor: str = "bottom", contrast: float = 1.20, color: float = 1.25,
+                    bright: float = 1.12, fill_ratio: float = 0.96,
+                    tint_rgb: tuple[int, int, int] | None = None,
+                    tint_alpha: float = 0.0) -> list[list[int]]:
+    im = Image.open(path).convert("RGBA")
+    bbox = im.getbbox()
+    if bbox:
+        im = im.crop(bbox)
+    cw, ch = im.size
+    scale = min((w * fill_ratio) / max(1, cw), (h * fill_ratio) / max(1, ch))
+    nw = max(1, min(w, int(round(cw * scale))))
+    nh = max(1, min(h, int(round(ch * scale))))
+    # Enhance RGB channels while preserving alpha
+    r, g, b, a = im.split()
+    rgb = Image.merge("RGB", (r, g, b))
+    rgb = ImageEnhance.Brightness(rgb).enhance(bright)
+    rgb = ImageEnhance.Contrast(rgb).enhance(contrast)
+    rgb = ImageEnhance.Color(rgb).enhance(color)
+    im = Image.merge("RGBA", (*rgb.split(), a))
+    im = im.resize((nw, nh), Image.Resampling.LANCZOS)
+
+    canvas = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ox = (w - nw) // 2
+    oy = (h - nh) if anchor == "bottom" else (h - nh) // 2
+    canvas.paste(im, (ox, oy), im)
+    px = canvas.load()
+    grid = []
+    for y in range(h):
+        row = []
+        for x in range(w):
+            rr, gg, bb, aa = px[x, y]
+            if aa < 96:
+                row.append(0)
+            else:
+                if tint_rgb and tint_alpha > 0.0:
+                    rr = int(rr * (1.0 - tint_alpha) + tint_rgb[0] * tint_alpha)
+                    gg = int(gg * (1.0 - tint_alpha) + tint_rgb[1] * tint_alpha)
+                    bb = int(bb * (1.0 - tint_alpha) + tint_rgb[2] * tint_alpha)
+                row.append(nearest_idx((rr, gg, bb), pal_rgb, start=1))
+        grid.append(row)
+    return grid
+
+
+def gen_freedoom_walls(art_dir: Path, pal_rgb: list[tuple[int, int, int]]) -> list[list[list[int]]]:
+    specs = [
+        ("w_startan.png",   "stretch", 1.25, 1.35, 1.08),  # 0: TEX_STARTAN (STARTAN3)
+        ("w_stone.png",     "stretch", 1.35, 1.15, 1.15),  # 1: TEX_STONE   (STONE2)
+        ("w_metal.png",     "stretch", 1.30, 1.10, 1.05),  # 2: TEX_METAL   (SHAWN2)
+        ("w_red_tech.png",  "stretch", 1.30, 1.45, 1.12),  # 3: TEX_COMP    (COMPSTA1 glowing AGM monitors!)
+        ("w_brown.png",     "stretch", 1.65, 1.35, 1.15),  # 4: TEX_BROWN   (BROWN1)
+        ("w_door.png",      "stretch", 1.35, 1.25, 1.12),  # 5: TEX_DOOR    (BIGDOOR2)
+        ("w_doortrak.png",  "stretch", 1.40, 1.10, 1.20),  # 6: TEX_DOORTRAK
+        ("w_step.png",      "stretch", 1.35, 1.15, 1.15),  # 7: TEX_STEP    (STEP4)
+        ("w_nukage_w.png",  "stretch", 1.35, 1.40, 1.15),  # 8: TEX_NUKAGE_W(SLADWALL)
+        ("w_pipe.png",      "top_square", 1.35, 1.25, 1.15),  # 9: TEX_PIPE (PIPE2)
+        ("w_lift.png",      "stretch", 1.35, 1.40, 1.12),  # 10: TEX_LIFT   (PLAT1)
+        ("w_red_tech.png",  "top_square", 1.35, 1.45, 1.12),  # 11: TEX_RED_TECH
+        ("w_crate.png",     "top_square", 1.30, 1.30, 1.15),  # 12: TEX_CRATE (CRATE1)
+        ("w_support.png",   "stretch", 1.35, 1.10, 1.12),  # 13: TEX_SUPPORT(SUPPORT2)
+        ("w_brick_gry.png", "stretch", 1.35, 1.35, 1.15),  # 14: TEX_BRICK_GRY (STONE3 mossy bricks)
+        ("w_window.png",    "stretch", 1.30, 1.35, 1.10),  # 15: TEX_WINDOW (STARG3)
+    ]
+    walls = []
+    for fname, mode, ct, co, br in specs:
+        g = quantize_tile(art_dir / fname, 16, 16, pal_rgb, crop_mode=mode, contrast=ct, color=co, bright=br)
+        walls.append(g)
+    # Give TEX_RED_TECH (11) a bold crimson warning trim across top/bottom for exit/warning rooms
+    for x in range(16):
+        walls[11][0][x] = 10
+        walls[11][1][x] = 11 if (x & 2) else 10
+        walls[11][14][x] = 10
+        walls[11][15][x] = 1
+    return walls
+
+
+def gen_freedoom_flats(art_dir: Path, pal_rgb: list[tuple[int, int, int]]) -> list[list[list[int]]]:
+    specs = [
+        ("fl_tile_gry.png", 1.35, 1.10, 1.15),  # 0: FLAT_TILE_GRY (FLOOR4_8 hex tiles)
+        ("fl_carpet_b.png", 1.45, 1.30, 1.55),  # 1: FLAT_CARPET_B (FLAT14 rich cobalt carpet!)
+        ("fl_ceil_tec.png", 1.40, 1.10, 1.18),  # 2: FLAT_CEIL_TEC (CEIL3_5)
+        ("fl_nukage.png",   1.45, 1.60, 1.45),  # 3: FLAT_NUKAGE   (NUKAGE1 glowing acid!)
+        ("fl_hex_mtl.png",  1.35, 1.10, 1.12),  # 4: FLAT_HEX_MTL  (FLOOR0_3)
+        ("fl_brown.png",    1.35, 1.30, 1.25),  # 5: FLAT_BROWN_FL (FLOOR7_1)
+        ("fl_ceil_lit.png", 1.35, 1.35, 1.15),  # 6: FLAT_CEIL_LIT (TLITE6_4 glowing diamond!)
+        ("fl_door_cl.png",  1.35, 1.10, 1.10),  # 7: FLAT_DOOR_CL  (FLAT20)
+        ("fl_lift_top.png", 1.40, 1.15, 1.18),  # 8: FLAT_LIFT_TOP (STEP2)
+        ("fl_step_top.png", 1.40, 1.15, 1.18),  # 9: FLAT_STEP_TOP (STEP1)
+        ("fl_water.png",    1.45, 1.45, 1.45),  # 10: FLAT_WATER   (FWATER1 rippling water!)
+        ("fl_dark_cl.png",  1.45, 1.10, 1.25),  # 11: FLAT_DARK_CL (CEIL5_1)
+    ]
+    flats = []
+    for idx, (fname, ct, co, br) in enumerate(specs):
+        if idx == 3:  # NUKAGE1: quantize strictly to swirling toxic emerald/olive/gold palette
+            im = Image.open(art_dir / fname).convert("RGB")
+            im = ImageEnhance.Contrast(ImageEnhance.Brightness(im).enhance(1.35)).enhance(1.55)
+            im = im.resize((16, 16), Image.Resampling.LANCZOS)
+            px = im.load()
+            g = []
+            for y in range(16):
+                row = []
+                for x in range(16):
+                    r, gr, b = px[x, y]
+                    row.append(12 if gr > 165 else (7 if gr > 92 else (6 if gr > 48 else 1)))
+                g.append(row)
+            flats.append(g)
+        elif idx == 1:  # FLAT14 blue carpet: crisp woven cobalt & deep navy depth texture
+            im = Image.open(art_dir / fname).convert("RGB")
+            im = ImageEnhance.Contrast(im).enhance(2.2).resize((16, 16), Image.Resampling.LANCZOS)
+            px = im.load()
+            vals = [px[x, y][2] for y in range(16) for x in range(16)]
+            mid = sorted(vals)[len(vals) // 2]
+            g = [[(8 if px[x, y][2] >= mid else 14) for x in range(16)] for y in range(16)]
+            for i in range(16):
+                g[0][i] = 14
+                g[i][0] = 14
+            flats.append(g)
+        elif idx == 5:  # FLOOR7_1 brown dirt/rock: crisp rugged contrast
+            flats.append(quantize_tile(art_dir / fname, 16, 16, pal_rgb, crop_mode="stretch", contrast=1.85, color=1.25, bright=1.25))
+        else:
+            flats.append(quantize_tile(art_dir / fname, 16, 16, pal_rgb, crop_mode="stretch", contrast=ct, color=co, bright=br))
+    # Ensure FLAT_WATER (10) has crisp cyan/white wave highlights for instant readability
+    for y in range(16):
+        for x in range(16):
+            if flats[10][y][x] == 14 and ((x + y) & 3) == 0:
+                flats[10][y][x] = 8
+            elif flats[10][y][x] == 8 and ((x * 3 + y * 5) % 13 == 0):
+                flats[10][y][x] = 9
+    return flats
+
+
+def gen_freedoom_skybox(art_dir: Path, pal_rgb: list[tuple[int, int, int]]) -> list[list[int]]:
+    """Convert Freedoom RSKY1 (256x128) to 64x32 4bpp cylindrical parallax skybox + silhouette ridge."""
+    g = quantize_tile(art_dir / "sky1.png", 64, 32, pal_rgb, crop_mode="stretch",
+                      contrast=1.35, color=1.45, bright=1.22)
+    # Add iconic Freedoom craggy horizon mountain silhouettes along bottom ~9 rows
+    for u in range(64):
+        ang = (u / 64.0) * 2.0 * math.pi
+        ridge = int(24.0 - 3.2 * math.sin(ang * 2.0 + 0.4) - 2.0 * math.cos(ang * 5.0) - 1.2 * math.sin(ang * 9.0))
+        for v in range(max(18, ridge), 32):
+            g[v][u] = 1 if (v > ridge + 1 or ((u + v) & 1)) else 5
     return g
 
 
-def gen_billboard_sprites() -> list[list[list[int]]]:
+def gen_freedoom_sprites(art_dir: Path, pal_rgb: list[tuple[int, int, int]]) -> list[list[list[int]]]:
     sprites = []
 
-    # 16: SPR_MARINE_IDLE - Classic green Doom Marine
-    sprites.append(parse_ascii_sprite([
-        ".....666666.....",
-        "....66666666....",
-        "....61999916....",
-        "....619FF916....",
-        ".....666666.....",
-        "...6663663666...",
-        "..666666666666..",
-        "..66D666666D66..",
-        "..66D622226D66..",
-        "...6161111616...",
-        "....66666666....",
-        "....666..666....",
-        "....666..666....",
-        "....555..555....",
-        "...5555..5555...",
-        "...1111..1111...",
-    ]))
+    # 16: SPR_MARINE_IDLE - Authentic Freedoom AGM marine!
+    m_idle = quantize_sprite(art_dir / "sp_marine_idle.png", 16, 16, pal_rgb, anchor="bottom", contrast=1.25, color=1.35, bright=1.18)
+    sprites.append(m_idle)
 
-    # 17: SPR_MARINE_FIRE - Doom Marine firing with bright muzzle flash
-    sprites.append(parse_ascii_sprite([
-        ".....666666.....",
-        "....66666666....",
-        "....61999916....",
-        "....619FF916....",
-        ".....666666.....",
-        "...6663663666...",
-        "..666666CBB666..",
-        "..66D66CFFCB66..",
-        "..66D622CBB266..",
-        "...6161111616...",
-        "....66666666....",
-        "....666..666....",
-        "....666..666....",
-        "....555..555....",
-        "...5555..5555...",
-        "...1111..1111...",
-    ]))
+    # 17: SPR_MARINE_FIRE - Freedoom AGM marine firing + blazing muzzle flash!
+    m_fire = quantize_sprite(art_dir / "sp_marine_fire.png", 16, 16, pal_rgb, anchor="bottom", contrast=1.25, color=1.35, bright=1.18)
+    for (fy, fx, col) in [(6, 7, 12), (6, 8, 15), (6, 9, 12), (7, 6, 11), (7, 7, 15), (7, 8, 15), (7, 9, 11), (8, 7, 12), (8, 8, 12)]:
+        m_fire[fy][fx] = col
+    sprites.append(m_fire)
 
-    # 18: SPR_MARINE_HURT - Hit flash / bloodied marine
-    sprites.append(parse_ascii_sprite([
-        ".....AAAAAA.....",
-        "....AA6666AA....",
-        "....A1FFFF1A....",
-        "....A1A99A1A....",
-        ".....AAAAAA.....",
-        "...AAAFFFFAAA...",
-        "..AA66AAAA66AA..",
-        "..AAFA6AA6AFAA..",
-        "..AA6A2AA2A6AA..",
-        "...A1A1111A1A...",
-        "....AA6AA6AA....",
-        "....A6A..A6A....",
-        "....666..666....",
-        "....555..555....",
-        "...5555..5555...",
-        "...1111..1111...",
-    ]))
+    # 18: SPR_MARINE_HURT - Freedoom AGM marine with dramatic crimson hit flash!
+    m_hurt = quantize_sprite(art_dir / "sp_marine_hurt.png", 16, 16, pal_rgb, anchor="bottom",
+                             contrast=1.25, color=1.40, bright=1.25, tint_rgb=(255, 20, 20), tint_alpha=0.64)
+    sprites.append(m_hurt)
 
-    # 19: SPR_MEDKIT - White UAC Medkit with red cross
-    sprites.append(parse_ascii_sprite([
-        "................",
-        "................",
-        ".....222222.....",
-        "....21....12....",
-        "..333333333333..",
-        ".3FFFFFFFFFFFF3.",
-        ".3FFFFFAAFFFFF3.",
-        ".3FFFFFAAFFFFF3.",
-        ".3FFFAAAAAAFFF3.",
-        ".3FFFAAAAAAFFF3.",
-        ".3FFFFFAAFFFFF3.",
-        ".3FFFFFAAFFFFF3.",
-        ".3FFFFFFFFFFFF3.",
-        "..222222222222..",
-        "..111111111111..",
-        "................",
-    ]))
+    # 19: SPR_MEDKIT - Freedoom white & green cross medkit
+    sprites.append(quantize_sprite(art_dir / "sp_medkit.png", 16, 16, pal_rgb, anchor="bottom",
+                                   contrast=1.25, color=1.35, bright=1.15, fill_ratio=0.88))
 
-    # 20: SPR_ARMOR - Green Security Armor vest
-    sprites.append(parse_ascii_sprite([
-        "................",
-        "...666....666...",
-        "..67766..66776..",
-        "..676666666676..",
-        "..666777777666..",
-        "..667666666766..",
-        "...6766FF6676...",
-        "...6766666676...",
-        "...6667777666...",
-        "...6666666666...",
-        "...6166666616...",
-        "....66666666....",
-        "....16666661....",
-        ".....111111.....",
-        "................",
-        "................",
-    ]))
+    # 20: SPR_ARMOR - Freedoom green AGM armor with silver pauldrons
+    sprites.append(quantize_sprite(art_dir / "sp_armor.png", 16, 16, pal_rgb, anchor="bottom",
+                                   contrast=1.25, color=1.35, bright=1.18, fill_ratio=0.92))
 
-    # 21: SPR_AMMO - Golden shells / bullet box
-    sprites.append(parse_ascii_sprite([
-        "................",
-        "................",
-        "................",
-        "................",
-        "..555555555555..",
-        ".54444444444445.",
-        ".54CC1CC1CC1C45.",
-        ".54BB1BB1BB1B45.",
-        ".54444444444445.",
-        ".55555555555555.",
-        ".544CCCCCCCC445.",
-        ".544BBBBBBBB445.",
-        ".55555555555555.",
-        "..111111111111..",
-        "................",
-        "................",
-    ]))
+    # 21: SPR_AMMO - Freedoom olive AMMO crate
+    sprites.append(quantize_sprite(art_dir / "sp_ammo.png", 16, 16, pal_rgb, anchor="bottom",
+                                   contrast=1.25, color=1.30, bright=1.18, fill_ratio=0.82))
 
-    # 22: SPR_WEAPON - Weapon pickup
-    sprites.append(parse_ascii_sprite([
-        "................",
-        "................",
-        "................",
-        "................",
-        "................",
-        "......33333333..",
-        "..5555222222222.",
-        ".54445233332222.",
-        ".5445112222111..",
-        ".5551..111......",
-        "..11............",
-        "................",
-        "................",
-        "................",
-        "................",
-        "................",
-    ]))
+    # 22: SPR_WEAPON - Freedoom shotgun pickup
+    sprites.append(quantize_sprite(art_dir / "sp_weapon.png", 16, 16, pal_rgb, anchor="bottom",
+                                   contrast=1.30, color=1.20, bright=1.25, fill_ratio=0.95))
 
-    # 23: SPR_PROJ - Glowing plasma/rocket fireball
-    sprites.append(parse_ascii_sprite([
-        "................",
-        "................",
-        "......AAAA......",
-        "....AABBBBAA....",
-        "...ABBBCCBBBA...",
-        "..ABBCCFFCCBBA..",
-        "..ABCFFFFFFCBA..",
-        "..ABCFFFFFFCBA..",
-        "..ABBCCFFCCBBA..",
-        "...ABBBCCBBBA...",
-        "....AABBBBAA....",
-        "......AAAA......",
-        "................",
-        "................",
-        "................",
-        "................",
-    ]))
+    # 23: SPR_PROJ - Freedoom glowing fireball/energy orb
+    sprites.append(quantize_sprite(art_dir / "sp_proj.png", 16, 16, pal_rgb, anchor="center",
+                                   contrast=1.30, color=1.40, bright=1.20, fill_ratio=0.84))
 
-    # 24: SPR_SPARK - Bright hitscan wall impact spark burst
+    # 24: SPR_SPARK - Crisp hitscan wall impact spark burst
     sprites.append(parse_ascii_sprite([
         "................",
         ".......C........",
@@ -530,7 +370,7 @@ def gen_billboard_sprites() -> list[list[list[int]]]:
         "................",
     ]))
 
-    # 25: SPR_PUFF - Classic Doom grey/white bullet impact smoke puff
+    # 25: SPR_PUFF - Classic Doom/Freedoom bullet impact smoke puff
     sprites.append(parse_ascii_sprite([
         "................",
         "................",
@@ -550,7 +390,7 @@ def gen_billboard_sprites() -> list[list[list[int]]]:
         "................",
     ]))
 
-    # 26: SPR_BLOOD - Crimson hitscan blood splatter on enemy hit
+    # 26: SPR_BLOOD - Crimson hitscan blood splatter
     sprites.append(parse_ascii_sprite([
         "................",
         "................",
@@ -613,315 +453,67 @@ def gen_billboard_sprites() -> list[list[list[int]]]:
     return sprites
 
 
-def gen_flats() -> list[list[list[int]]]:
-    flats = []
+def gen_freedoom_weapons_4bpp(art_dir: Path) -> tuple[list[int], list[list[int]], list[list[list[int]]]]:
+    """Convert Freedoom's 6 first-person weapons to 32x24 4bpp packed sprites."""
+    w_pal_rgb332 = [0x00] + [rgb_to_rgb332(r, g, b) for (r, g, b) in WEAPON_PAL_RGB[1:]]
+    w_pal_quant = [(0, 0, 0)] + [rgb332_to_rgb(c) for c in w_pal_rgb332[1:]]
 
-    # 0: FLAT_TILE_GRY - Grey concrete floor tiles
-    g = make_grid(16, 16, 2)
-    for y in range(16):
-        for x in range(16):
-            if x in (0, 8) or y in (0, 8):
-                g[y][x] = 1
-            elif x in (1, 9) or y in (1, 9):
-                g[y][x] = 3
-            elif hsh(x, y, 20) < 32:
-                g[y][x] = 1
-    flats.append(g)
-
-    # 1: FLAT_CARPET_B - Iconic E1M1 blue floor carpet!
-    g = make_grid(16, 16, 8)
-    for y in range(16):
-        for x in range(16):
-            if ((x ^ y) & 1) == 0 and hsh(x, y, 21) < 90:
-                g[y][x] = 14
-            elif x in (0, 15) or y in (0, 15):
-                g[y][x] = 1
-            elif hsh(x, y, 22) < 28:
-                g[y][x] = 9
-    flats.append(g)
-
-    # 2: FLAT_CEIL_TEC - Grey paneled tech ceiling
-    g = make_grid(16, 16, 1)
-    for y in range(16):
-        for x in range(16):
-            if x in (0, 15) or y in (0, 15):
-                g[y][x] = 2
-            elif 3 <= x <= 12 and 3 <= y <= 12:
-                g[y][x] = 2 if ((x + y) & 3) else 1
-    flats.append(g)
-
-    # 3: FLAT_NUKAGE - Glowing swirling emerald green acid!
-    g = make_grid(16, 16, 6)
-    for y in range(16):
-        for x in range(16):
-            v = math.sin(x * 0.7) + math.cos(y * 0.7) + math.sin((x + y) * 0.4)
-            if v > 0.75:
-                g[y][x] = 12
-            elif v > -0.2:
-                g[y][x] = 7
-            else:
-                g[y][x] = 6
-    flats.append(g)
-
-    # 4: FLAT_HEX_MTL - Dark steel grate floor
-    g = make_grid(16, 16, 1)
-    for y in range(16):
-        for x in range(16):
-            if ((x + y) & 3) == 0 or ((x - y) & 3) == 0:
-                g[y][x] = 2
-            elif (x & 3) == 2 and (y & 3) == 2:
-                g[y][x] = 3
-    flats.append(g)
-
-    # 5: FLAT_BROWN_FL - Outdoor brown dirt / rock
-    g = make_grid(16, 16, 5)
-    for y in range(16):
-        for x in range(16):
-            r = hsh(x, y, 25)
-            if r < 60:
-                g[y][x] = 1
-            elif r > 185:
-                g[y][x] = 4
-    flats.append(g)
-
-    # 6: FLAT_CEIL_LIT - Bright fluorescent ceiling light panel
-    g = make_grid(16, 16, 2)
-    for y in range(16):
-        for x in range(16):
-            if x in (0, 15) or y in (0, 15):
-                g[y][x] = 1
-            elif 4 <= x <= 11 and 4 <= y <= 11:
-                g[y][x] = 15 if (5 <= x <= 10 and 5 <= y <= 10) else 12
-    flats.append(g)
-
-    # 7: FLAT_DOOR_CL - Dark ribbed door underside
-    g = make_grid(16, 16, 1)
-    for y in range(16):
-        for x in range(16):
-            if (x & 2):
-                g[y][x] = 2
-    flats.append(g)
-
-    # 8: FLAT_LIFT_TOP - Hazard steel lift platform
-    g = make_grid(16, 16, 2)
-    for y in range(16):
-        for x in range(16):
-            if x in (0, 1, 14, 15) or y in (0, 1, 14, 15):
-                g[y][x] = 12 if ((x + y) & 2) else 1
-            elif (x & 3) == 0 or (y & 3) == 0:
-                g[y][x] = 1
-    flats.append(g)
-
-    # 9: FLAT_STEP_TOP - Concrete stair tread
-    g = make_grid(16, 16, 4)
-    for y in range(16):
-        for x in range(16):
-            if y in (0, 8):
-                g[y][x] = 3
-            elif y in (7, 15):
-                g[y][x] = 5
-            elif hsh(x, y, 29) < 40:
-                g[y][x] = 5
-    flats.append(g)
-
-    # 10: FLAT_WATER - Rippling blue Doom courtyard water (FWATER)
-    g = make_grid(16, 16, 8)
-    for y in range(16):
-        for x in range(16):
-            v = math.sin(x * 0.78 + y * 0.35) + math.cos(y * 0.85 - x * 0.25)
-            if v > 1.25:
-                g[y][x] = 15  # bright white specular ripple glint
-            elif v > 0.35:
-                g[y][x] = 9   # bright cyan water crest
-            elif v < -0.95:
-                g[y][x] = 1   # deep water trough
-            else:
-                g[y][x] = 8   # rich cobalt water
-    flats.append(g)
-
-    # 11: FLAT_DARK_CL - Deep industrial ceiling
-    g = make_grid(16, 16, 1)
-    for y in range(16):
-        for x in range(16):
-            if x == 0 or y == 0:
-                g[y][x] = 2
-            elif hsh(x, y, 31) < 25:
-                g[y][x] = 2
-    flats.append(g)
-
-    return flats
-
-
-def gen_skybox_64x32() -> list[list[int]]:
-    """Classic Phobos mountain range under crimson-indigo hazy sky + stars."""
-    w, h = 64, 32
-    g = make_grid(w, h, 14)
-    for u in range(w):
-        ang = (u / w) * 2.0 * math.pi
-        # Layered jagged Phobos ridges
-        far_ridge = int(17.0 - 4.5 * math.sin(ang * 2.0 + 0.3) - 2.5 * math.sin(ang * 5.0) - 1.5 * math.cos(ang * 9.0))
-        near_ridge = int(22.0 - 3.5 * math.cos(ang * 3.0 - 0.5) - 2.0 * math.sin(ang * 7.0 + 1.1))
-        for v in range(h):
-            if v >= near_ridge:
-                # Foreground dark craggy peaks
-                g[v][u] = 1 if (v > near_ridge + 2 or ((u + v) & 1)) else 5
-            elif v >= far_ridge:
-                # Midground dusty brown-purple ridges
-                g[v][u] = 5 if (v > far_ridge + 1) else 4
-            else:
-                # Atmospheric Martian sky gradient: zenith indigo -> crimson -> orange horizon
-                if v < 5:
-                    g[v][u] = 15 if hsh(u, v, 99) < 14 else (1 if v < 2 else 14)
-                elif v < 10:
-                    g[v][u] = 14 if ((u + v) & 1 or v < 8) else 10
-                elif v < 14:
-                    g[v][u] = 10 if (v < 12 or ((u + v) & 1)) else 11
-                else:
-                    g[v][u] = 11 if (v < 16 or (u & 1)) else 12
-    return g
-
-
-def gen_weapons_32x24_4bpp() -> tuple[list[int], list[list[int]]]:
-    """6 classic first-person weapons (32x24, 4bpp indexed into 16-color weapon palette)."""
-    # Exact 16-color weapon palette (0 = transparent)
-    w_pal = [
-        0x00,                       #  0: C_TR
-        rgb_to_rgb332( 28,  28,  32),  #  1: C_BLK
-        rgb_to_rgb332( 72,  76,  84),  #  2: C_DGRY
-        rgb_to_rgb332(132, 140, 148),  #  3: C_MGRY
-        rgb_to_rgb332(208, 216, 224),  #  4: C_LGRY
-        rgb_to_rgb332(248, 248, 248),  #  5: C_WHT
-        rgb_to_rgb332(148,  84,  40),  #  6: C_WOOD
-        rgb_to_rgb332( 92,  48,  20),  #  7: C_DWD
-        rgb_to_rgb332(224, 160, 120),  #  8: C_SKIN
-        rgb_to_rgb332(168, 108,  76),  #  9: C_DSKN
-        rgb_to_rgb332(116,  88,  60),  # 10: C_GLV
-        rgb_to_rgb332(216, 176,  56),  # 11: C_BRS
-        rgb_to_rgb332( 56, 112,  48),  # 12: C_OLV
-        rgb_to_rgb332(212,  36,  32),  # 13: C_RED
-        rgb_to_rgb332( 48, 228, 252),  # 14: C_CYN
-        rgb_to_rgb332( 36,  92, 208),  # 15: C_BLU
+    specs = [
+        ("wp_pistol.png",   1.22, 1.25, 1.15, 0.98),  # 0: Freedoom Pistol
+        ("wp_shotgun.png",  1.25, 1.30, 1.18, 0.98),  # 1: Freedoom Shotgun
+        ("wp_chaingun.png", 1.28, 1.20, 1.20, 0.98),  # 2: Freedoom Minigun
+        ("wp_rocket.png",   1.28, 1.20, 1.18, 0.98),  # 3: Freedoom Missile Launcher
+        ("wp_plasma.png",   1.25, 1.35, 1.18, 0.98),  # 4: Freedoom Polaric Plasma Rifle
+        ("wp_bfg.png",      1.30, 1.40, 1.20, 1.00),  # 5: Freedoom SKAG Railgun / Particle Cannon
     ]
-    C_TR, C_BLK, C_DGRY, C_MGRY, C_LGRY, C_WHT, C_WOOD, C_DWD = range(8)
-    C_SKIN, C_DSKN, C_GLV, C_BRS, C_OLV, C_RED, C_CYN, C_BLU = range(8, 16)
+    grids = []
+    packed_list = []
+    for idx, (fname, ct, co, br, fr) in enumerate(specs):
+        g = quantize_sprite(art_dir / fname, 32, 24, w_pal_quant, anchor="bottom",
+                            contrast=ct, color=co, bright=br, fill_ratio=fr)
+        # Enhance Weapon 5 (Freedoom SKAG Particle Cannon / Railgun):
+        # make its central cobalt/blue plasma core glow blazing electric cyan-white!
+        if idx == 5:
+            for y in range(24):
+                for x in range(32):
+                    if g[y][x] == 15:  # cobalt blue core -> bright cyan
+                        g[y][x] = 14 if (12 <= x <= 19 and y <= 14) else 15
+            # Add bright white-cyan accelerator emitter tip at top center
+            for y in range(2, 7):
+                for x in range(14, 18):
+                    if g[y][x] != 0:
+                        g[y][x] = 5 if (15 <= x <= 16 and 3 <= y <= 5) else 14
+        grids.append(g)
+        packed_list.append(pack_4bpp_row_major(g))
+    return w_pal_rgb332, packed_list, grids
 
-    def rect(buf, x0, y0, w, h, c):
-        for y in range(max(0, y0), min(24, y0 + h)):
-            for x in range(max(0, x0), min(32, x0 + w)):
-                buf[y * 32 + x] = c
 
-    def pack_4bpp(buf):
-        out = []
-        for i in range(0, len(buf), 2):
-            out.append(((buf[i] & 0x0F) << 4) | (buf[i + 1] & 0x0F))
-        return out
+def save_preview(out_path: Path, pal_lut: list[int], w_pal: list[int],
+                 walls, sprites, flats, sky, weapon_grids) -> None:
+    """Save a crisp 3x-zoomed visual preview of the quantized UzeDoom assets."""
+    p_rgb = [(0, 0, 0)] + [rgb332_to_rgb(pal_lut[i]) for i in range(1, 16)]
+    wp_rgb = [(0, 0, 0)] + [rgb332_to_rgb(w_pal[i]) for i in range(1, 16)]
 
-    weapons = []
+    def draw_grid(dst: Image.Image, g, pal, ox: int, oy: int, scale: int = 3):
+        px = dst.load()
+        for y, row in enumerate(g):
+            for x, idx in enumerate(row):
+                col = pal[idx] if idx != 0 else (20, 20, 28)
+                for dy in range(scale):
+                    for dx in range(scale):
+                        px[ox + x * scale + dx, oy + y * scale + dy] = col
 
-    # 0: PISTOL
-    b = [C_TR] * (32 * 24)
-    rect(b, 13, 2, 6, 12, C_DGRY)
-    rect(b, 14, 2, 4, 11, C_MGRY)
-    rect(b, 15, 2, 2, 10, C_LGRY)
-    rect(b, 15, 1, 2, 2, C_BLK)   # iron sight
-    rect(b, 12, 10, 8, 5, C_BLK)  # slide rear
-    rect(b, 13, 11, 6, 3, C_DGRY)
-    rect(b, 10, 14, 12, 10, C_GLV)  # gloved hands
-    rect(b, 11, 15, 10, 8, C_SKIN)
-    rect(b, 12, 17, 8, 6, C_DSKN)
-    rect(b, 14, 15, 4, 5, C_BLK)  # grip
-    weapons.append(pack_4bpp(b))
-
-    # 1: SHOTGUN
-    b = [C_TR] * (32 * 24)
-    rect(b, 13, 0, 6, 13, C_BLK)
-    rect(b, 14, 0, 4, 12, C_DGRY)
-    rect(b, 15, 0, 2, 11, C_LGRY)
-    rect(b, 15, 0, 2, 1, C_WHT)    # bead sight
-    rect(b, 11, 10, 10, 6, C_DWD)  # wooden pump forend
-    rect(b, 12, 11, 8, 4, C_WOOD)
-    rect(b, 12, 13, 8, 1, C_DWD)
-    rect(b, 10, 16, 12, 8, C_BLK)  # receiver
-    rect(b, 11, 17, 10, 6, C_DGRY)
-    rect(b, 8, 18, 5, 6, C_SKIN)   # left support hand
-    rect(b, 19, 18, 5, 6, C_GLV)   # right grip hand
-    weapons.append(pack_4bpp(b))
-
-    # 2: CHAINGUN
-    b = [C_TR] * (32 * 24)
-    # 4 rotary barrels + brass clamp bands
-    for bx in (9, 13, 17, 21):
-        rect(b, bx, 2, 3, 13, C_BLK)
-        rect(b, bx + 1, 2, 1, 12, C_LGRY)
-    rect(b, 8, 4, 16, 2, C_BRS)
-    rect(b, 8, 10, 16, 2, C_BRS)
-    rect(b, 7, 14, 18, 10, C_BLK)
-    rect(b, 8, 15, 16, 8, C_DGRY)
-    rect(b, 10, 16, 12, 5, C_MGRY)
-    rect(b, 12, 17, 8, 3, C_BRS)   # ammo belt feed
-    weapons.append(pack_4bpp(b))
-
-    # 3: ROCKET LAUNCHER
-    b = [C_TR] * (32 * 24)
-    rect(b, 9, 1, 14, 16, C_BLK)
-    rect(b, 10, 2, 12, 14, C_OLV)
-    rect(b, 12, 2, 8, 13, C_DGRY)
-    rect(b, 14, 3, 4, 10, C_MGRY)
-    rect(b, 10, 5, 12, 2, C_RED)   # red warning stripe
-    rect(b, 10, 11, 12, 2, C_RED)
-    rect(b, 13, 1, 6, 3, C_BLK)    # warhead muzzle bore
-    rect(b, 7, 16, 18, 8, C_DGRY)
-    rect(b, 9, 17, 14, 7, C_BLK)
-    rect(b, 12, 18, 8, 6, C_OLV)
-    weapons.append(pack_4bpp(b))
-
-    # 4: PLASMA RIFLE
-    b = [C_TR] * (32 * 24)
-    rect(b, 10, 2, 12, 14, C_BLK)
-    rect(b, 11, 3, 10, 12, C_DGRY)
-    # Glowing cyan plasma cooling coils!
-    for cy in (4, 7, 10):
-        rect(b, 12, cy, 8, 2, C_BLU)
-        rect(b, 13, cy, 6, 1, C_CYN)
-    rect(b, 14, 1, 4, 3, C_CYN)
-    rect(b, 15, 1, 2, 2, C_WHT)
-    rect(b, 8, 15, 16, 9, C_BLK)
-    rect(b, 9, 16, 14, 8, C_DGRY)
-    rect(b, 11, 17, 10, 5, C_MGRY)
-    rect(b, 13, 18, 6, 3, C_CYN)
-    weapons.append(pack_4bpp(b))
-
-    # 5: RAILGUN / PARTICLE CANNON (twin parallel EM rails + glowing cyan-white core!)
-    b = [C_TR] * (32 * 24)
-    # Twin long heavy gunmetal electromagnetic rails
-    rect(b, 8, 0, 5, 16, C_BLK)
-    rect(b, 9, 0, 3, 15, C_DGRY)
-    rect(b, 10, 0, 1, 14, C_LGRY)
-    rect(b, 19, 0, 5, 16, C_BLK)
-    rect(b, 20, 0, 3, 15, C_DGRY)
-    rect(b, 21, 0, 1, 14, C_LGRY)
-    # Central glowing particle beam accelerator channel
-    rect(b, 13, 1, 6, 14, C_BLU)
-    rect(b, 14, 1, 4, 14, C_CYN)
-    rect(b, 15, 0, 2, 14, C_WHT)
-    # Cross-mounted EM induction coil rings
-    for cy in (3, 7, 11):
-        rect(b, 8, cy, 16, 2, C_DGRY)
-        rect(b, 9, cy, 14, 1, C_BRS)
-        rect(b, 14, cy, 4, 2, C_CYN)
-        rect(b, 15, cy, 2, 1, C_WHT)
-    # Heavy accelerator breech + capacitor core
-    rect(b, 6, 15, 20, 9, C_BLK)
-    rect(b, 7, 16, 18, 8, C_DGRY)
-    rect(b, 9, 17, 14, 6, C_MGRY)
-    rect(b, 12, 17, 8, 5, C_BLU)
-    rect(b, 13, 18, 6, 3, C_CYN)
-    rect(b, 15, 19, 2, 1, C_WHT)
-    rect(b, 8, 18, 2, 2, C_RED)   # warning charge LEDs
-    rect(b, 22, 18, 2, 2, C_RED)
-    weapons.append(pack_4bpp(b))
-
-    return w_pal, weapons
+    im = Image.new("RGB", (16 * 52 + 8, 420), (16, 16, 24))
+    for i, g in enumerate(walls):
+        draw_grid(im, g, p_rgb, 6 + i * 52, 6, 3)
+    for i, g in enumerate(flats):
+        draw_grid(im, g, p_rgb, 6 + i * 52, 60, 3)
+    for i, g in enumerate(sprites):
+        draw_grid(im, g, p_rgb, 6 + i * 52, 114, 3)
+    draw_grid(im, sky, p_rgb, 6, 174, 3)
+    for i, g in enumerate(weapon_grids):
+        draw_grid(im, g, wp_rgb, 6 + i * 104, 284, 3)
+    im.save(out_path)
 
 
 def fmt_c_bytes(data: list[int], per_line: int = 16) -> str:
@@ -932,12 +524,24 @@ def fmt_c_bytes(data: list[int], per_line: int = 16) -> str:
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--freedoom-dir", type=Path, required=True, help="Directory with Freedoom PNG assets")
+    ap.add_argument("--preview", type=Path, default=None, help="Optional preview PNG output path")
+    args = ap.parse_args()
+
     pal_lut = build_pal_lut()
-    walls = gen_wall_textures()
-    sprites = gen_billboard_sprites()
-    flats = gen_flats()
-    sky = gen_skybox_64x32()
-    w_pal, weapons = gen_weapons_32x24_4bpp()
+    # Quantize against actual Band-0 RGB332 values so colors match Uzebox display identically!
+    pal_rgb = [(0, 0, 0)] + [rgb332_to_rgb(pal_lut[i]) for i in range(1, 16)]
+
+    walls = gen_freedoom_walls(args.freedoom_dir, pal_rgb)
+    sprites = gen_freedoom_sprites(args.freedoom_dir, pal_rgb)
+    flats = gen_freedoom_flats(args.freedoom_dir, pal_rgb)
+    sky = gen_freedoom_skybox(args.freedoom_dir, pal_rgb)
+    w_pal, weapons, weapon_grids = gen_freedoom_weapons_4bpp(args.freedoom_dir)
+
+    if args.preview:
+        save_preview(args.preview, pal_lut, w_pal, walls, sprites, flats, sky, weapon_grids)
+        print(f"Saved preview to {args.preview}")
 
     tex_blob = []
     for g in walls + sprites:
@@ -951,7 +555,9 @@ def main() -> None:
 
     out_path = Path(__file__).resolve().parents[1] / "src/doom_assets_data.h"
     lines = [
-        "/* AUTO-GENERATED by tools/gen_uzedoom_assets.py */",
+        "/* AUTO-GENERATED by tools/gen_uzedoom_assets.py",
+        " * Source art styling: Freedoom (https://freedoom.github.io/), BSD 3-Clause License.",
+        " */",
         "#ifndef UZEDOOM_ASSETS_DATA_H",
         "#define UZEDOOM_ASSETS_DATA_H",
         "#include <stdint.h>",
@@ -960,7 +566,7 @@ def main() -> None:
         f"#define UZ_PAL_BYTES           {len(pal_lut)}u",
         f"#define UZ_TEX_BYTES           {len(tex_blob)}u   /* 16 walls + 13 billboard sprites, 16x16 4bpp */",
         f"#define UZ_FLAT_BYTES          {len(flat_blob)}u   /* 12 floor/ceiling flats, 16x16 4bpp */",
-        f"#define UZ_SKY_BYTES           {len(sky_blob)}u   /* 64x32 4bpp Phobos parallax skybox */",
+        f"#define UZ_SKY_BYTES           {len(sky_blob)}u   /* 64x32 4bpp Freedoom parallax skybox */",
         f"#define UZ_WEAPON_COUNT        {len(weapons)}u",
         "#define UZ_WEAPON_W            32u",
         "#define UZ_WEAPON_H            24u",
@@ -1005,7 +611,7 @@ def main() -> None:
         "static const uint8_t uz_weapons[UZ_WEAPON_COUNT][UZ_WEAPON_PACKED_BYTES] PROGMEM = {",
     ]
     for w_idx, wb in enumerate(weapons):
-        lines.append(f"  {{ /* Weapon {w_idx} (4bpp packed) */")
+        lines.append(f"  {{ /* Weapon {w_idx} (Freedoom 4bpp packed) */")
         lines.append(fmt_c_bytes(wb))
         lines.append("  },")
     lines.append("};")
