@@ -132,11 +132,9 @@ void isr_blank_line_c(void) {
 }
 
 static uint16_t read_vblank_counter(void) {
-    uint8_t sreg = SREG;
-    cli();
-    uint16_t v = g_vblank_counter;
-    SREG = sreg;
-    return v;
+    uint16_t a, b;
+    do { a = g_vblank_counter; b = g_vblank_counter; } while (a != b);
+    return a;
 }
 
 static void wait_vblank(void) {

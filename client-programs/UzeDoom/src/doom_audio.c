@@ -61,6 +61,8 @@ void doom_audio_init(void) {
     g_audio_wpos = 512u;
     for (uint8_t v = 0; v < SFX_VOICES; v++) {
         g_voices[v].rem_samples = 0u;
+        g_voices[v].cur_s8 = 0;
+        g_voices[v].prev_s8 = 0;
     }
     g_next_voice = 0;
 }
@@ -78,6 +80,8 @@ static uint8_t sfx_to_pack_index(uint8_t sfx_id) {
         case SFX_LIFT:     return 7u;
         case SFX_HURT:     return 8u;
         case SFX_KILL:     return 9u;
+        case SFX_RAIL:     return 10u;
+        case SFX_GIB:      return 11u;
         default:           return 0xFFu;
     }
 }
@@ -101,8 +105,8 @@ void doom_audio_trigger(uint8_t sfx_id) {
     vc->rem_samples = pgm_read_word(&uz_sfx_table[idx].num_samples);
     vc->div         = pgm_read_byte(&uz_sfx_table[idx].div);
     vc->pred        = 0;
-    vc->prev_s8     = 0;
-    vc->cur_s8      = 0;
+    /* Keep cur_s8 so first decode smoothly interpolates from previous value (no steal pop) */
+    vc->prev_s8     = vc->cur_s8;
     vc->index       = 0;
     vc->sub         = vc->div; /* decode first sample immediately */
     vc->nibble_lo   = 0u;
@@ -143,7 +147,13 @@ static int8_t voice_decode_next(SfxVoice *vc) {
 }
 
 static int8_t voice_sample(SfxVoice *vc) {
-    if (vc->rem_samples == 0u) return 0;
+    if (vc->rem_samples == 0u) {
+        /* Smoothly ramp tail to 0 so voice finish never pops */
+        if (vc->cur_s8 > 2)       { vc->cur_s8 = (int8_t)(vc->cur_s8 - 2); return vc->cur_s8; }
+        else if (vc->cur_s8 < -2) { vc->cur_s8 = (int8_t)(vc->cur_s8 + 2); return vc->cur_s8; }
+        vc->cur_s8 = 0;
+        return 0;
+    }
     if (vc->sub >= vc->div) {
         vc->sub = 0u;
         vc->prev_s8 = vc->cur_s8;
@@ -151,12 +161,13 @@ static int8_t voice_sample(SfxVoice *vc) {
     }
     uint8_t s = vc->sub++;
     if (s == 0u || vc->div <= 1u) return vc->prev_s8;
-    /* Fast integer linear interpolation between prev_s8 and cur_s8 */
+    /* Overflow-safe integer linear interpolation between prev_s8 and cur_s8 */
     int16_t diff = (int16_t)vc->cur_s8 - (int16_t)vc->prev_s8;
     if (vc->div == 2u) return (int8_t)(vc->prev_s8 + (diff >> 1));
     if (vc->div == 4u) return (int8_t)(vc->prev_s8 + ((diff * (int16_t)s) >> 2));
-    /* div == 3: exact division-free *85>>8 (85/256 ≈ 1/3) */
-    return (int8_t)(vc->prev_s8 + (((diff * (int16_t)s) * 85) >> 8));
+    /* div == 3: |diff| <= 255 -> |diff * 85| <= 21675 (never overflows int16_t!) */
+    int16_t step1 = (diff * 85) >> 8;
+    return (int8_t)(vc->prev_s8 + ((s == 1u) ? step1 : (step1 << 1)));
 }
 
 void doom_audio_pump(void) {
@@ -170,8 +181,14 @@ void doom_audio_pump(void) {
     rp = g_audio_rpos;
 #endif
     uint16_t filled = (uint16_t)((g_audio_wpos - rp) & AUDIO_RING_MASK);
-    uint16_t target = 640u;
-    uint8_t any_active = (g_voices[0].rem_samples | g_voices[1].rem_samples) ? 1u : 0u;
+    /* Underrun guard: if reader ever overtook writer (filled wrapped > 896), resync immediately */
+    if (filled > 896u) {
+        g_audio_wpos = (uint16_t)((rp + 32u) & AUDIO_RING_MASK);
+        filled = 32u;
+    }
+    uint16_t target = 700u; /* ~44.5 ms cushion (2.67 NTSC frames) */
+    uint8_t any_active = (g_voices[0].rem_samples | g_voices[1].rem_samples |
+                          (uint8_t)g_voices[0].cur_s8 | (uint8_t)g_voices[1].cur_s8) ? 1u : 0u;
     if (!any_active) {
         while (filled < target) {
             g_audio_ring[g_audio_wpos] = 128u;

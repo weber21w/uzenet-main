@@ -3,6 +3,7 @@
  */
 #include "coproc_link.h"
 #include "spiram.h"
+#include "doom_audio.h"
 
 #ifdef __AVR__
 #include <avr/io.h>
@@ -28,23 +29,25 @@ static uint8_t g_ccc_row_tmp[3u * ROW_BYTES + 16u]; /* 592 B: fallback 3-row buf
 static uint8_t g_ccc_rmw[ROW_BYTES];
 
 void coproc_link_uart_pump(void) {
-    if (UCSR0A & (1 << RXC0)) {
-        uint8_t sreg = SREG;
+    while (UCSR0A & (1 << RXC0)) {
         cli();
-        while (UCSR0A & (1 << RXC0)) {
+        if (UCSR0A & (1 << RXC0)) {
             uint8_t b = UDR0;
-            g_uart_isr_q[g_uart_isr_qh++ & 15u] = b;
+            uint8_t h = g_uart_isr_qh;
+            g_uart_isr_qh = (uint8_t)(h + 1u);
+            sei();
+            g_uart_isr_q[h & 15u] = b;
+        } else {
+            sei();
+            break;
         }
-        SREG = sreg;
     }
 }
 
 static inline uint16_t read_scanline_atomic(void) {
-    uint8_t sreg = SREG;
-    cli();
-    uint16_t sl = g_scanline;
-    SREG = sreg;
-    return sl;
+    uint16_t a, b;
+    do { a = g_scanline; b = g_scanline; } while (a != b);
+    return a;
 }
 
 static void uart_init_ubrr(uint16_t ubrr) {
@@ -79,24 +82,34 @@ static void tx_pstr(const char *ps) {
     }
 }
 
+static inline uint8_t rx_u8_try(uint8_t *out) {
+    uint8_t qt = g_uart_isr_qt;
+    if (qt != g_uart_isr_qh) {
+        *out = g_uart_isr_q[qt & 15u];
+        g_uart_isr_qt = (uint8_t)(qt + 1u);
+        return 1;
+    }
+    if (UCSR0A & (1 << RXC0)) {
+        cli();
+        uint8_t qh = g_uart_isr_qh;
+        uint8_t b = (qt == qh) ? UDR0 : 0u;
+        sei();
+        if (qt != qh) {
+            *out = g_uart_isr_q[qt & 15u];
+            g_uart_isr_qt = (uint8_t)(qt + 1u);
+            return 1;
+        }
+        *out = b;
+        return 1;
+    }
+    return 0;
+}
+
 static uint8_t rx_u8_timeout(uint8_t *out, uint16_t timeout_ms) {
     while (timeout_ms--) {
         uint16_t inner = 3200u;
         while (inner--) {
-            if (g_uart_isr_qt != g_uart_isr_qh || (UCSR0A & (1 << RXC0))) {
-                cli();
-                if (g_uart_isr_qt != g_uart_isr_qh) {
-                    *out = g_uart_isr_q[g_uart_isr_qt++ & 15u];
-                    sei();
-                    return 1;
-                }
-                if (UCSR0A & (1 << RXC0)) {
-                    *out = UDR0;
-                    sei();
-                    return 1;
-                }
-                sei();
-            }
+            if (rx_u8_try(out)) return 1;
         }
     }
     return 0;
@@ -104,20 +117,7 @@ static uint8_t rx_u8_timeout(uint8_t *out, uint16_t timeout_ms) {
 
 static uint8_t rx_u8_fast(uint8_t *out, uint16_t iters) {
     while (iters--) {
-        if (g_uart_isr_qt != g_uart_isr_qh || (UCSR0A & (1 << RXC0))) {
-            cli();
-            if (g_uart_isr_qt != g_uart_isr_qh) {
-                *out = g_uart_isr_q[g_uart_isr_qt++ & 15u];
-                sei();
-                return 1;
-            }
-            if (UCSR0A & (1 << RXC0)) {
-                *out = UDR0;
-                sei();
-                return 1;
-            }
-            sei();
-        }
+        if (rx_u8_try(out)) return 1;
     }
     return 0;
 }
@@ -143,10 +143,15 @@ static void wait_blank_window(uint8_t min_lines_needed) {
     if (!g_video_spi_enable) return;
     uint16_t bot_max = (min_lines_needed < 84u) ? (uint16_t)(259u - min_lines_needed) : VBLANK_LINE;
     uint16_t top_max = (min_lines_needed < 43u) ? (uint16_t)(52u - min_lines_needed) : 0u;
+    uint8_t pumped = 0u;
     for (;;) {
         uint16_t sl = read_scanline_atomic();
         if (sl >= VBLANK_LINE && sl <= bot_max) return;
         if (top_max >= 9u && sl >= 9u && sl <= top_max) return;
+        if (!pumped && sl >= ACTIVE_START_LINE && sl <= 152u) {
+            doom_audio_pump();
+            pumped = 1u;
+        }
     }
 }
 
@@ -336,10 +341,10 @@ uint8_t coproc_link_reset_and_fb(uint16_t w, uint16_t h, uint8_t clear_col) {
     return 1;
 }
 
-uint8_t coproc_link_upload_pgm(uint8_t slot_id, uint8_t buf_type,
-                               const void *pgm_src, uint16_t total_bytes) {
+static uint8_t upload_slot_pgm(uint8_t slot_id, uint8_t buf_type,
+                               const uint8_t *src, const uint8_t *pal16,
+                               uint16_t total_bytes) {
     if (!g_coproc_info.ready) return 0;
-    const uint8_t *src = (const uint8_t *)pgm_src;
     uint16_t off = 0;
     while (off < total_bytes) {
         uint16_t chunk = total_bytes - off;
@@ -359,7 +364,17 @@ uint8_t coproc_link_upload_pgm(uint8_t slot_id, uint8_t buf_type,
         tx_frame_hdr(COPROC_CMD_ARENA_LOAD, fl, (uint16_t)(sizeof(hdr) + chunk));
         const uint8_t *hp = (const uint8_t *)&hdr;
         for (uint8_t i = 0; i < sizeof(hdr); i++) tx_u8(hp[i]);
-        for (uint16_t i = 0; i < chunk; i++) tx_u8(pgm_read_byte(src + off + i));
+        if (pal16) {
+            uint16_t in_off = (uint16_t)(off >> 1);
+            uint16_t pairs  = (uint16_t)(chunk >> 1);
+            for (uint16_t i = 0; i < pairs; i++) {
+                uint8_t b = pgm_read_byte(src + in_off + i);
+                tx_u8(pgm_read_byte(pal16 + (b >> 4)));
+                tx_u8(pgm_read_byte(pal16 + (b & 0x0Fu)));
+            }
+        } else {
+            for (uint16_t i = 0; i < chunk; i++) tx_u8(pgm_read_byte(src + off + i));
+        }
 
         if (is_last) {
             uint8_t op = 0;
@@ -372,6 +387,16 @@ uint8_t coproc_link_upload_pgm(uint8_t slot_id, uint8_t buf_type,
         off += chunk;
     }
     return 1;
+}
+
+uint8_t coproc_link_upload_pgm(uint8_t slot_id, uint8_t buf_type,
+                               const void *pgm_src, uint16_t total_bytes) {
+    return upload_slot_pgm(slot_id, buf_type, (const uint8_t *)pgm_src, 0, total_bytes);
+}
+
+uint8_t coproc_link_upload_weapon_4bpp(uint8_t slot_id, const uint8_t *pgm_4bpp,
+                                       const uint8_t *pgm_pal16, uint16_t out_bytes) {
+    return upload_slot_pgm(slot_id, COPROC_BUF_SPRITE_SHEET, pgm_4bpp, pgm_pal16, out_bytes);
 }
 
 uint8_t coproc_link_patch_ram(uint8_t slot_id, uint8_t buf_type,
@@ -446,6 +471,7 @@ uint8_t coproc_link_stream_ccc_rows(uint32_t dst_fb_base, uint8_t dst_row0,
         uint8_t batch = 1u;
         if (g_coproc_info.turbo_358) {
             /* Dynamically fit the largest 1..3 row burst into the remaining blanking window! */
+            uint8_t pumped = 0u;
             for (;;) {
                 uint16_t sl = read_scanline_atomic();
                 uint8_t avail = 0u;
@@ -454,6 +480,10 @@ uint8_t coproc_link_stream_ccc_rows(uint32_t dst_fb_base, uint8_t dst_row0,
                 if (avail >= 31u && rem_rows >= 3u)      { batch = 3u; break; }
                 else if (avail >= 22u && rem_rows >= 2u) { batch = 2u; break; }
                 else if (avail >= 12u)                   { batch = 1u; break; }
+                if (!pumped && sl >= ACTIVE_START_LINE && sl <= 152u) {
+                    doom_audio_pump();
+                    pumped = 1u;
+                }
             }
         } else {
             wait_blank_window(21u);
@@ -542,15 +572,20 @@ uint8_t coproc_link_stream_ccc_delta(uint32_t dst_fb_base, uint8_t dst_row0,
              * - Bottom VBLANK (lines 174..258, 84 lines): 5 rows (CAP256(4), ~62 lines) + 1 row (~13 lines) = 6 rows
              * - Top blanking  (lines   9.. 50, 41 lines): 2 rows (CAP256(2), ~26 lines) + 1 row (~13 lines) = 3 rows
              * Leaves >= 6-line safety margin before PREFETCH_ROW0_START (line 56) -> zero SPI clash! */
+            uint8_t pumped = 0u;
             for (;;) {
                 uint16_t sl = read_scanline_atomic();
                 uint8_t avail = 0u;
                 if (sl >= VBLANK_LINE && sl <= 258u) avail = (uint8_t)(258u - sl);
                 else if (sl >= 9u && sl <= 50u) avail = (uint8_t)(50u - sl);
-                if (avail >= 64u)      { cap_flag = COPROC_FB_READ_CAP256(4u); break; }
-                else if (avail >= 44u) { cap_flag = COPROC_FB_READ_CAP256(3u); break; }
-                else if (avail >= 28u) { cap_flag = COPROC_FB_READ_CAP256(2u); break; }
-                else if (avail >= 15u) { cap_flag = COPROC_FB_READ_CAP256(1u); break; }
+                if (avail >= 68u)      { cap_flag = COPROC_FB_READ_CAP256(4u); break; }
+                else if (avail >= 48u) { cap_flag = COPROC_FB_READ_CAP256(3u); break; }
+                else if (avail >= 32u) { cap_flag = COPROC_FB_READ_CAP256(2u); break; }
+                else if (avail >= 18u) { cap_flag = COPROC_FB_READ_CAP256(1u); break; }
+                if (!pumped && sl >= ACTIVE_START_LINE && sl <= 152u) {
+                    doom_audio_pump();
+                    pumped = 1u;
+                }
             }
         } else {
             wait_blank_window(21u);
@@ -723,6 +758,7 @@ uint8_t coproc_link_init(void) { return 0; }
 void coproc_link_uart_pump(void) { }
 uint8_t coproc_link_reset_and_fb(uint16_t w, uint16_t h, uint8_t clear_col) { (void)w; (void)h; (void)clear_col; return 0; }
 uint8_t coproc_link_upload_pgm(uint8_t s, uint8_t t, const void *p, uint16_t n) { (void)s; (void)t; (void)p; (void)n; return 0; }
+uint8_t coproc_link_upload_weapon_4bpp(uint8_t s, const uint8_t *p, const uint8_t *pal, uint16_t n) { (void)s; (void)p; (void)pal; (void)n; return 0; }
 uint8_t coproc_link_patch_ram(uint8_t s, uint8_t t, uint16_t o, uint16_t tot, const void *p, uint16_t n) { (void)s; (void)t; (void)o; (void)tot; (void)p; (void)n; return 0; }
 void coproc_link_portal_render(const coproc_cmd_portal_render_t *c, const coproc_portal_sprite_t *sp, uint8_t sc) { (void)c; (void)sp; (void)sc; }
 void coproc_link_fb_draw_begin(const uint8_t *o, uint16_t l) { (void)o; (void)l; }

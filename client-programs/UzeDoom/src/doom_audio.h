@@ -20,7 +20,9 @@ enum {
     SFX_DOOR     = 8,
     SFX_LIFT     = 9,
     SFX_HURT     = 10,
-    SFX_KILL     = 11
+    SFX_KILL     = 11,
+    SFX_RAIL     = 12,
+    SFX_GIB      = 13
 };
 
 /* Shared with video_ccc.S */

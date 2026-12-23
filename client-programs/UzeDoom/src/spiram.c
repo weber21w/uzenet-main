@@ -15,11 +15,9 @@ static inline void cs_high(void) { SPIRAM_CS_PORT |=  (1 << SPIRAM_CS_BIT); }
 void spiram_wait_main_safe(void) {
     if (!g_video_spi_enable) return;
     for (;;) {
-        uint8_t sreg = SREG;
-        cli();
-        uint16_t sl = g_scanline;
-        SREG = sreg;
-        if (sl < 50u || sl >= VBLANK_LINE) return;
+        uint16_t a, b;
+        do { a = g_scanline; b = g_scanline; } while (a != b);
+        if (a < 50u || a >= VBLANK_LINE) return;
     }
 }
 

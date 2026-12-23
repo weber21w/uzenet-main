@@ -34,16 +34,18 @@ IMA_STEP_TABLE = [
 # (enum_name, wav_filename, rate_div, max_sec)
 # div=2 -> 7867 Hz, div=3 -> 5245 Hz, div=4 -> 3934 Hz
 SFX_SPECS = [
-    ("SFX_PISTOL",  "dspistol.wav", 3, 0.23),  # also used by Chaingun (authentic Doom)
-    ("SFX_SHOTGUN", "dsshotgn.wav", 3, 0.52),  # full blast + pump cock
-    ("SFX_ROCKET",  "dsrlaunc.wav", 3, 0.31),
-    ("SFX_PLASMA",  "dsplasma.wav", 3, 0.24),
-    ("SFX_EXPLODE", "dsbarexp.wav", 4, 0.44),
-    ("SFX_PICKUP",  "dsitemup.wav", 2, 0.19),  # crisp chime
-    ("SFX_DOOR",    "dsdoropn.wav", 4, 0.36),
-    ("SFX_LIFT",    "dspstart.wav", 4, 0.30),
-    ("SFX_HURT",    "dsplpain.wav", 3, 0.27),
-    ("SFX_KILL",    "dspldeth.wav", 4, 0.40),
+    ("SFX_PISTOL",  "dspistol.wav", 3, 0.21),  # also used by Chaingun (authentic Doom)
+    ("SFX_SHOTGUN", "dsshotgn.wav", 3, 0.46),  # full blast + pump cock
+    ("SFX_ROCKET",  "dsrlaunc.wav", 3, 0.28),
+    ("SFX_PLASMA",  "dsplasma.wav", 3, 0.22),
+    ("SFX_EXPLODE", "dsbarexp.wav", 4, 0.38),
+    ("SFX_PICKUP",  "dsitemup.wav", 2, 0.17),  # crisp chime
+    ("SFX_DOOR",    "dsdoropn.wav", 4, 0.32),
+    ("SFX_LIFT",    "dspstart.wav", 4, 0.26),
+    ("SFX_HURT",    "dsplpain.wav", 3, 0.24),
+    ("SFX_KILL",    "dspldeth.wav", 4, 0.35),
+    ("SFX_RAIL",    "dsbfg.wav",    3, 0.26),  # railgun / particle cannon blast
+    ("SFX_GIB",     "dsslop.wav",   4, 0.32),  # chunky Doom gib splat
 ]
 
 
@@ -107,10 +109,15 @@ def prepare_pcm16(path: Path, div: int, max_sec: float) -> list[int]:
     max_n = int(round(max_sec * sr))
     if len(samps) > max_n:
         samps = samps[:max_n]
-        fade_n = min(len(samps) // 5, int(round(0.035 * sr)))
-        for k in range(fade_n):
-            g = 0.5 * (1.0 + math.cos(math.pi * (k + 1) / fade_n))
-            samps[len(samps) - fade_n + k] *= g
+
+    # Always apply a tiny click-free ramp-in (2 ms) and smooth cosine fade-out (14 ms)
+    fade_in = min(len(samps) // 16, max(4, int(round(0.002 * sr))))
+    for k in range(fade_in):
+        samps[k] *= (k + 1) / float(fade_in)
+    fade_out = min(len(samps) // 4, max(8, int(round(0.014 * sr))))
+    for k in range(fade_out):
+        g = 0.5 * (1.0 + math.cos(math.pi * (k + 1) / fade_out))
+        samps[len(samps) - fade_out + k] *= g
 
     # Resample to OUT_RATE / div
     dst_sr = OUT_RATE / div
@@ -119,9 +126,9 @@ def prepare_pcm16(path: Path, div: int, max_sec: float) -> list[int]:
     if len(rs) & 1:
         rs.append(0.0)
 
-    # Normalize to 90% full scale (leaves clean headroom for ADPCM overshoot)
+    # Normalize to 78% full scale (zero railing on 1 voice, clean headroom for 2-voice mixing)
     p2 = max((abs(x) for x in rs), default=1.0) or 1.0
-    scale = (0.90 * 32767.0) / p2
+    scale = (0.78 * 32767.0) / p2
     pcm = [max(-32768, min(32767, int(round(x * scale)))) for x in rs]
     return pcm
 

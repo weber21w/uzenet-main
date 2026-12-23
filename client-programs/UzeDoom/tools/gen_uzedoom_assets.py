@@ -570,6 +570,46 @@ def gen_billboard_sprites() -> list[list[list[int]]]:
         "................",
     ]))
 
+    # 27: SPR_RAIL - Electric cyan/white railgun particle beam orb
+    sprites.append(parse_ascii_sprite([
+        "................",
+        ".......9........",
+        ".....89998......",
+        "....899F998.....",
+        "...89FFFFF98....",
+        "..89FFFFFFF98...",
+        "..99FFFFFFF99...",
+        ".99FFFFFFFFF99..",
+        "..99FFFFFFF99...",
+        "..89FFFFFFF98...",
+        "...89FFFFF98....",
+        "....899F998.....",
+        ".....89998......",
+        ".......9........",
+        "................",
+        "................",
+    ]))
+
+    # 28: SPR_GIB - Chunky flying crimson/bone Doom gib chunk
+    sprites.append(parse_ascii_sprite([
+        "................",
+        "................",
+        "................",
+        ".....15551......",
+        "....15AAA51.....",
+        "...15AAFFA51....",
+        "...5AAADAA51....",
+        "..15AAAAA5A51...",
+        "..15A5AAA5AA1...",
+        "...155AAAA51....",
+        "....155AA51.....",
+        ".....11551..A...",
+        "....A..11.......",
+        "................",
+        "................",
+        "................",
+    ]))
+
     return sprites
 
 
@@ -741,29 +781,40 @@ def gen_skybox_64x32() -> list[list[int]]:
     return g
 
 
-def gen_weapons_32x24() -> list[list[int]]:
-    """5 classic 256-color RGB332 first-person weapons (32x24, 0x00=transparent)."""
-    C_TR   = 0x00
-    C_BLK  = rgb_to_rgb332(28, 28, 32)
-    C_DGRY = rgb_to_rgb332(72, 76, 84)
-    C_MGRY = rgb_to_rgb332(132, 140, 148)
-    C_LGRY = rgb_to_rgb332(208, 216, 224)
-    C_WHT  = rgb_to_rgb332(248, 248, 248)
-    C_WOOD = rgb_to_rgb332(148, 84, 40)
-    C_DWD  = rgb_to_rgb332(92, 48, 20)
-    C_SKIN = rgb_to_rgb332(224, 160, 120)
-    C_DSKN = rgb_to_rgb332(168, 108, 76)
-    C_GLV  = rgb_to_rgb332(116, 88, 60)
-    C_BRS  = rgb_to_rgb332(216, 176, 56)
-    C_OLV  = rgb_to_rgb332(56, 112, 48)
-    C_RED  = rgb_to_rgb332(212, 36, 32)
-    C_CYN  = rgb_to_rgb332(48, 228, 252)
-    C_BLU  = rgb_to_rgb332(36, 92, 208)
+def gen_weapons_32x24_4bpp() -> tuple[list[int], list[list[int]]]:
+    """6 classic first-person weapons (32x24, 4bpp indexed into 16-color weapon palette)."""
+    # Exact 16-color weapon palette (0 = transparent)
+    w_pal = [
+        0x00,                       #  0: C_TR
+        rgb_to_rgb332( 28,  28,  32),  #  1: C_BLK
+        rgb_to_rgb332( 72,  76,  84),  #  2: C_DGRY
+        rgb_to_rgb332(132, 140, 148),  #  3: C_MGRY
+        rgb_to_rgb332(208, 216, 224),  #  4: C_LGRY
+        rgb_to_rgb332(248, 248, 248),  #  5: C_WHT
+        rgb_to_rgb332(148,  84,  40),  #  6: C_WOOD
+        rgb_to_rgb332( 92,  48,  20),  #  7: C_DWD
+        rgb_to_rgb332(224, 160, 120),  #  8: C_SKIN
+        rgb_to_rgb332(168, 108,  76),  #  9: C_DSKN
+        rgb_to_rgb332(116,  88,  60),  # 10: C_GLV
+        rgb_to_rgb332(216, 176,  56),  # 11: C_BRS
+        rgb_to_rgb332( 56, 112,  48),  # 12: C_OLV
+        rgb_to_rgb332(212,  36,  32),  # 13: C_RED
+        rgb_to_rgb332( 48, 228, 252),  # 14: C_CYN
+        rgb_to_rgb332( 36,  92, 208),  # 15: C_BLU
+    ]
+    C_TR, C_BLK, C_DGRY, C_MGRY, C_LGRY, C_WHT, C_WOOD, C_DWD = range(8)
+    C_SKIN, C_DSKN, C_GLV, C_BRS, C_OLV, C_RED, C_CYN, C_BLU = range(8, 16)
 
     def rect(buf, x0, y0, w, h, c):
         for y in range(max(0, y0), min(24, y0 + h)):
             for x in range(max(0, x0), min(32, x0 + w)):
                 buf[y * 32 + x] = c
+
+    def pack_4bpp(buf):
+        out = []
+        for i in range(0, len(buf), 2):
+            out.append(((buf[i] & 0x0F) << 4) | (buf[i + 1] & 0x0F))
+        return out
 
     weapons = []
 
@@ -779,7 +830,7 @@ def gen_weapons_32x24() -> list[list[int]]:
     rect(b, 11, 15, 10, 8, C_SKIN)
     rect(b, 12, 17, 8, 6, C_DSKN)
     rect(b, 14, 15, 4, 5, C_BLK)  # grip
-    weapons.append(b)
+    weapons.append(pack_4bpp(b))
 
     # 1: SHOTGUN
     b = [C_TR] * (32 * 24)
@@ -794,7 +845,7 @@ def gen_weapons_32x24() -> list[list[int]]:
     rect(b, 11, 17, 10, 6, C_DGRY)
     rect(b, 8, 18, 5, 6, C_SKIN)   # left support hand
     rect(b, 19, 18, 5, 6, C_GLV)   # right grip hand
-    weapons.append(b)
+    weapons.append(pack_4bpp(b))
 
     # 2: CHAINGUN
     b = [C_TR] * (32 * 24)
@@ -808,7 +859,7 @@ def gen_weapons_32x24() -> list[list[int]]:
     rect(b, 8, 15, 16, 8, C_DGRY)
     rect(b, 10, 16, 12, 5, C_MGRY)
     rect(b, 12, 17, 8, 3, C_BRS)   # ammo belt feed
-    weapons.append(b)
+    weapons.append(pack_4bpp(b))
 
     # 3: ROCKET LAUNCHER
     b = [C_TR] * (32 * 24)
@@ -822,7 +873,7 @@ def gen_weapons_32x24() -> list[list[int]]:
     rect(b, 7, 16, 18, 8, C_DGRY)
     rect(b, 9, 17, 14, 7, C_BLK)
     rect(b, 12, 18, 8, 6, C_OLV)
-    weapons.append(b)
+    weapons.append(pack_4bpp(b))
 
     # 4: PLASMA RIFLE
     b = [C_TR] * (32 * 24)
@@ -838,9 +889,39 @@ def gen_weapons_32x24() -> list[list[int]]:
     rect(b, 9, 16, 14, 8, C_DGRY)
     rect(b, 11, 17, 10, 5, C_MGRY)
     rect(b, 13, 18, 6, 3, C_CYN)
-    weapons.append(b)
+    weapons.append(pack_4bpp(b))
 
-    return weapons
+    # 5: RAILGUN / PARTICLE CANNON (twin parallel EM rails + glowing cyan-white core!)
+    b = [C_TR] * (32 * 24)
+    # Twin long heavy gunmetal electromagnetic rails
+    rect(b, 8, 0, 5, 16, C_BLK)
+    rect(b, 9, 0, 3, 15, C_DGRY)
+    rect(b, 10, 0, 1, 14, C_LGRY)
+    rect(b, 19, 0, 5, 16, C_BLK)
+    rect(b, 20, 0, 3, 15, C_DGRY)
+    rect(b, 21, 0, 1, 14, C_LGRY)
+    # Central glowing particle beam accelerator channel
+    rect(b, 13, 1, 6, 14, C_BLU)
+    rect(b, 14, 1, 4, 14, C_CYN)
+    rect(b, 15, 0, 2, 14, C_WHT)
+    # Cross-mounted EM induction coil rings
+    for cy in (3, 7, 11):
+        rect(b, 8, cy, 16, 2, C_DGRY)
+        rect(b, 9, cy, 14, 1, C_BRS)
+        rect(b, 14, cy, 4, 2, C_CYN)
+        rect(b, 15, cy, 2, 1, C_WHT)
+    # Heavy accelerator breech + capacitor core
+    rect(b, 6, 15, 20, 9, C_BLK)
+    rect(b, 7, 16, 18, 8, C_DGRY)
+    rect(b, 9, 17, 14, 6, C_MGRY)
+    rect(b, 12, 17, 8, 5, C_BLU)
+    rect(b, 13, 18, 6, 3, C_CYN)
+    rect(b, 15, 19, 2, 1, C_WHT)
+    rect(b, 8, 18, 2, 2, C_RED)   # warning charge LEDs
+    rect(b, 22, 18, 2, 2, C_RED)
+    weapons.append(pack_4bpp(b))
+
+    return w_pal, weapons
 
 
 def fmt_c_bytes(data: list[int], per_line: int = 16) -> str:
@@ -856,7 +937,7 @@ def main() -> None:
     sprites = gen_billboard_sprites()
     flats = gen_flats()
     sky = gen_skybox_64x32()
-    weapons = gen_weapons_32x24()
+    w_pal, weapons = gen_weapons_32x24_4bpp()
 
     tex_blob = []
     for g in walls + sprites:
@@ -876,14 +957,15 @@ def main() -> None:
         "#include <stdint.h>",
         "#include <avr/pgmspace.h>",
         "",
-        f"#define UZ_PAL_BYTES     {len(pal_lut)}u",
-        f"#define UZ_TEX_BYTES     {len(tex_blob)}u   /* 16 walls + 11 billboard sprites, 16x16 4bpp */",
-        f"#define UZ_FLAT_BYTES    {len(flat_blob)}u   /* 12 floor/ceiling flats, 16x16 4bpp */",
-        f"#define UZ_SKY_BYTES     {len(sky_blob)}u   /* 64x32 4bpp Phobos parallax skybox */",
-        "#define UZ_WEAPON_COUNT  5u",
-        "#define UZ_WEAPON_W      32u",
-        "#define UZ_WEAPON_H      24u",
-        "#define UZ_WEAPON_BYTES  768u",
+        f"#define UZ_PAL_BYTES           {len(pal_lut)}u",
+        f"#define UZ_TEX_BYTES           {len(tex_blob)}u   /* 16 walls + 13 billboard sprites, 16x16 4bpp */",
+        f"#define UZ_FLAT_BYTES          {len(flat_blob)}u   /* 12 floor/ceiling flats, 16x16 4bpp */",
+        f"#define UZ_SKY_BYTES           {len(sky_blob)}u   /* 64x32 4bpp Phobos parallax skybox */",
+        f"#define UZ_WEAPON_COUNT        {len(weapons)}u",
+        "#define UZ_WEAPON_W            32u",
+        "#define UZ_WEAPON_H            24u",
+        "#define UZ_WEAPON_BYTES        768u",
+        "#define UZ_WEAPON_PACKED_BYTES 384u  /* 4bpp nibble-packed, expanded on upload */",
         "",
         "/* Billboard sprite material IDs in UCP_SLOT_TEX */",
         "#define SPR_MARINE_IDLE  16u",
@@ -897,6 +979,8 @@ def main() -> None:
         "#define SPR_SPARK        24u",
         "#define SPR_PUFF         25u",
         "#define SPR_BLOOD        26u",
+        "#define SPR_RAIL         27u",
+        "#define SPR_GIB          28u",
         "",
         "static const uint8_t uz_pal_lut[UZ_PAL_BYTES] PROGMEM = {",
         fmt_c_bytes(pal_lut),
@@ -914,10 +998,14 @@ def main() -> None:
         fmt_c_bytes(sky_blob),
         "};",
         "",
-        "static const uint8_t uz_weapons[UZ_WEAPON_COUNT][UZ_WEAPON_BYTES] PROGMEM = {",
+        "static const uint8_t uz_weapon_pal[16] PROGMEM = {",
+        fmt_c_bytes(w_pal),
+        "};",
+        "",
+        "static const uint8_t uz_weapons[UZ_WEAPON_COUNT][UZ_WEAPON_PACKED_BYTES] PROGMEM = {",
     ]
     for w_idx, wb in enumerate(weapons):
-        lines.append(f"  {{ /* Weapon {w_idx} */")
+        lines.append(f"  {{ /* Weapon {w_idx} (4bpp packed) */")
         lines.append(fmt_c_bytes(wb))
         lines.append("  },")
     lines.append("};")
@@ -927,7 +1015,7 @@ def main() -> None:
     out_path.write_text("\n".join(lines) + "\n")
     total_arena = len(pal_lut) + len(tex_blob) + len(flat_blob) + len(sky_blob) + 768
     print(f"Generated {out_path}: pal={len(pal_lut)}B, tex={len(tex_blob)}B, "
-          f"flat={len(flat_blob)}B, sky={len(sky_blob)}B, weapons=5x768B | "
+          f"flat={len(flat_blob)}B, sky={len(sky_blob)}B, weapons={len(weapons)}x384B (4bpp) | "
           f"active arena assets = {total_arena} B")
 
 

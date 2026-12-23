@@ -4,10 +4,10 @@ CC      = avr-gcc
 OBJCOPY = avr-objcopy
 SIZE    = avr-size
 
-UZEDOOM_BUILD_NUM ?= 4
+UZEDOOM_BUILD_NUM ?= 5
 
 CFLAGS  = -mmcu=$(MCU) -DF_CPU=$(F_CPU) -DUZEDOOM_BUILD_NUM=$(UZEDOOM_BUILD_NUM)UL \
-          -Os -Wall -Wextra -std=c99 -ffunction-sections -fdata-sections $(EXTRA_CFLAGS)
+          -Os -mcall-prologues -Wall -Wextra -std=c99 -ffunction-sections -fdata-sections $(EXTRA_CFLAGS)
 ASFLAGS = -mmcu=$(MCU) -DF_CPU=$(F_CPU) -x assembler-with-cpp
 LDFLAGS = -mmcu=$(MCU) -Wl,--gc-sections
 
