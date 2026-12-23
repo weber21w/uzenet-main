@@ -32,6 +32,8 @@ typedef struct {
     u8 phase, op, error, ready, turn;
     u8 last_sphase, retries, baud_fb;
     u8 no_status, want_status, st_off;
+    char *name_dst;
+    u8 name_max, name_seat, name_done;
 } ColumnsNetworkState;
 static ColumnsNetworkState net;
 static u8 net_saved_ubrr;
@@ -161,6 +163,32 @@ u32 ColumnsNetworkSeed(void) { return net.seed; }
 void ColumnsNetworkLoaded(void) {
     if (net.phase == CN_ROOM) { net.phase = CN_FENCE; net.last_peer = now(); }
 }
+u8 ColumnsNetworkFetchName(u8 seat, char *out, u8 max_len) {
+    out[0] = 0;
+    if (net.phase != CN_ROOM || net.serial.phase != UM_READY || !max_len) return 0u;
+    if (max_len > 20u) max_len = 20u;
+    net.name_dst = out;
+    net.name_max = max_len;
+    net.name_seat = seat;
+    net.name_done = 0u;
+    u16 start = now(), last = (u16)(start - 4u);
+    while (!net.name_done && (u16)(now() - start) < 60u) {
+        ColumnsNetworkPoll();
+        if (net.phase != CN_ROOM || net.serial.phase != UM_READY) break;
+        u16 t = now();
+        if (!net.serial.pending && !net.serial.length && !net.op && (u16)(t - last) >= 4u) {
+            u8 args[2] = {seat, max_len};
+            if (request(UM_DISPLAY_NAME, args, 2u)) last = t;
+        }
+    }
+    net.name_dst = (char *)0;
+    /* Wait briefly for any in-flight UM_DISPLAY_NAME reply/TX to finish before returning. */
+    u16 drain = now();
+    while ((net.serial.pending || net.serial.length) && (u16)(now() - drain) < 12u)
+        ColumnsNetworkPoll();
+    if (net.serial.pending) { net.serial.pending = 0u; net.serial.length = 0u; net.op = 0u; }
+    return (u8)(net.name_done == 1u && out[0] != 0);
+}
 
 static void handle_status_text(u8 status, u8 length, const u8 *v) {
     char *buf = status_buf();
@@ -216,10 +244,24 @@ static void accept(u8 length) {
         handle_status_text(status, length, v);
         return;
     }
+    if (net.op == UM_DISPLAY_NAME) {
+        if ((status & UM_OK) && length >= 5u && v[3] == net.name_seat && net.name_dst) {
+            u8 cnt = v[4];
+            if (cnt > net.name_max) cnt = net.name_max;
+            if ((u8)(5u + cnt) > length) cnt = (u8)(length - 5u);
+            memcpy(net.name_dst, v + 5, cnt);
+            net.name_dst[cnt] = 0;
+            net.name_done = 1u;
+        } else if (status & (UM_ERROR | UM_REPAIR)) {
+            net.name_done = 2u;
+        }
+        net.op = 0u;
+        return;
+    }
     if (status & (UM_ERROR | UM_REPAIR)) {
         u8 err = (length >= 4u && (status & UM_ERROR) && v[3]) ? v[3] : 4u;
-        /* Retry transient UE_NOT_READY (2) while ESP finishes Wi-Fi/TLS boot. */
-        if (net.op == UM_START && err == 2u && net.retries < 64u) {
+        /* Retry transient UE_NOT_READY (3) while ESP finishes Wi-Fi/TLS boot. */
+        if (net.op == UM_START && err == 3u && net.retries < 64u) {
             net.retries++;
             net.ready = 0xFFu;
             net.last_peer = now();

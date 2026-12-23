@@ -274,22 +274,25 @@ ch4_end:
 	lds   r17,     tr5_loop_end_hi
 	cp    ZL,      r16
 	cpc   ZH,      r17
-	brcc  ch5_reset        ; Gone past end of sample
-	lpm   r16,     Z
+	brcc  ch5_reset        ; Gone past end of sample (15 cy both paths)
+	sts   tr5_pos_lo, ZL
+	sts   tr5_pos_hi, ZH
+	lpm   r16,     Z       ; Load sample
+	lpm   r17,     Z       ; Cycle balance
 	rjmp  .
 	rjmp  ch5_nores
 
 ch5_reset:
-	lds   r16,     tr5_loop_len_lo
-	lds   r17,     tr5_loop_len_hi
-	sub   ZL,      r16
-	sbc   ZH,      r17     ; Reset to beginning
+	; One-shot PCM end: lock pos at loop_end, stop step, output exact silence.
+	sts   tr5_pos_lo, r16
+	sts   tr5_pos_hi, r17
+	ldi   r16,     0
+	sts   tr5_step_lo, r16
+	sts   tr5_step_hi, r16
+	sts   tr5_vol, r16
+	rjmp  .
 
 ch5_nores:
-	sts   tr5_pos_lo, ZL
-	sts   tr5_pos_hi, ZH
-
-	lpm   r16,     Z       ; Load sample
 	movw  ZL,      r0
 	lds   r17,     tr5_vol
 	mulsu r16,     r17     ; (sample * mixing_vol)

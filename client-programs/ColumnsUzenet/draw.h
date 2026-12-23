@@ -252,6 +252,14 @@ inline void StateDraw(uint8_t p){
 						rtl_Print(ox+1,10,PSTR("TRY AGAIN!"));
 				}
 			}
+#if COLUMNS_NET
+			if((network_over&1u) && p==((network_over>>1)&1u) && (state[p]&GAMEOVER)){
+				rtl_Print(ox+3,16,PSTR("START:"));
+				rtl_Print(ox+1,17,PSTR("PLAY AGAIN"));
+				rtl_Print(ox+2,20,PSTR("SELECT:"));
+				rtl_Print(ox+3,21,PSTR("TITLE"));
+			}
+#endif
 			if(p == winner && !game_mode){
 				if(!p){//only draw this for human player, or never in 2 player
 					if(cpuskill < 10){

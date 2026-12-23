@@ -6,7 +6,7 @@ const int8_t titlecharmap[] PROGMEM = "{}[],.^v>PRESTALCOUMNIGVZ";
 const int8_t readycharmap[] PROGMEM = "READY!";
 const int8_t pausecharmap[] PROGMEM = "PAUSERMQIT>";//SAVE 12 SPOTS FOR MAGIC JEWELS
 //WINNER! TRY AGAIN! LOSER! CPU IS NOW LEVEL-!! BACK TO LEVEL- INCREDIBLE! - CPU FAIL!!
-const int8_t gameovercharmap[] PROGMEM = "WINER!TYAGSOLVBKDC";
+const int8_t gameovercharmap[] PROGMEM = "WINER!TYAGSOLVBKDCP:";
 
 //#define DEBUG 1
 extern uint8_t ram_tiles[];

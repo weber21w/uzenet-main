@@ -1,5 +1,5 @@
 #include "columns_netplay.h"
-static u8 network_lost, network_done;
+static u8 network_lost, network_done, network_over;
 static u16 NetworkPack(u16 joy) {
     return ((joy&BTN_LEFT)?1u:0u)|((joy&BTN_RIGHT)?2u:0u)|
            ((joy&BTN_DOWN)?4u:0u)|((joy&BTN_Y)?8u:0u)|

@@ -207,7 +207,8 @@ inline void DoPlay(){
 /////////////////////////////////////////////////////////////////////////////////////
 #if COLUMNS_NET
         u8 network_active=ColumnsNetworkPhase()==CN_PLAY;
-        if(!network_active)
+        if(network_over&1u) { padstate[0]=padstate[1]=oldpadstate[0]=oldpadstate[1]=0; }
+        else if(!network_active)
 #endif
         UpdatePads();
         for(uint8_t iteration=0;iteration<
@@ -469,6 +470,9 @@ PROCESSINPUT:
         if(network_active && network_done==3u && state[0]!=GAMEOVER) {
             winner=network_lost==3u?255u:(network_lost==1u?1u:0u);
             state[0]=state[1]=GAMEOVER;
+            crashheight[0]=crashheight[1]=0;
+            clear_well(0);clear_well(1);
+            network_over=(u8)(1u|(ColumnsNetworkSeat()?2u:0u));
             rtl_RamifyFontEx(0,gameovercharmap,charlist,compfont,0,0x37,true);
         }
 #endif
@@ -531,12 +535,32 @@ MAINTOP:
 	vsyncs = 0;
 	
 #if COLUMNS_NET
+    if(network_over&1u) {
+        u8 np=ColumnsNetworkPhase();
+        if(np==CN_FAIL_STATUS || np==CN_ERROR) ColumnsNetworkClose();
+        u16 joy=ReadJoypad(0);
+        if(!(network_over&4u)) {
+            if(!(joy&(BTN_START|BTN_SELECT))) network_over|=4u;
+        } else if(joy&BTN_START) {
+            network_over=0;
+            ColumnsNetworkClose();
+            DoUzenetMenu();
+            if(ColumnsNetworkPhase()!=CN_PLAY) game_state=GS_TITLE;
+            goto MAINTOP;
+        } else if(joy&BTN_SELECT) {
+            network_over=0;
+            ColumnsNetworkClose();
+            game_state=GS_TITLE;
+        }
+    }
     if(ColumnsNetworkPhase()!=CN_OFF &&
        (ReadJoypad(0)&(BTN_START|BTN_SELECT))==(BTN_START|BTN_SELECT)) {
-        ColumnsNetworkClose();game_state=GS_TITLE;
+        network_over=0;ColumnsNetworkClose();game_state=GS_TITLE;
     }
-    while(ColumnsNetworkPhase()==CN_FAIL_STATUS) { ColumnsNetworkPoll(); WaitVsync(1); }
-    if(ColumnsNetworkPhase()==CN_ERROR) ColumnsNetworkErrorScreen();
+    if(!(network_over&1u)) {
+        while(ColumnsNetworkPhase()==CN_FAIL_STATUS) { ColumnsNetworkPoll(); WaitVsync(1); }
+        if(ColumnsNetworkPhase()==CN_ERROR) ColumnsNetworkErrorScreen();
+    }
     if(ColumnsNetworkPhase()!=CN_OFF && game_state==GS_TITLE) ColumnsNetworkClose();
 #endif
     if(game_state == GS_TITLE)
