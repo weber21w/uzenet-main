@@ -57,7 +57,22 @@
     "authenticated-pre-entry-link-ping-v1",
     "unmux-coproc-umx-io-v1",
     "unos-v2-coproc-fb-v1",
-    "tube-wan-pipelining-v1"
+    "tube-wan-pipelining-v1",
+    "un-set-baud-max-batch-cap-v1",
+    "ue-status-text-icon-v2",
+    "coproc-umx-start-stop-v1",
+    "coproc-vm-v1-isa",
+    "coproc-vm-sys-fb-draw",
+    "coproc-emu-offload-v1",
+    "coproc-apu-pin-stream-v1",
+    "rom-reset-keyboard-cleanup-v1",
+    "web-sd-file-upload-v1",
+    "coproc-unified-all-features-v1",
+    "coproc-portal-3d-v1",
+    "coproc-ccc-delta-cap256-v1",
+    "coproc-tms9918-4bpp-v1",
+    "coproc-cpu-beam-mmu-v1",
+    "coproc-apu-lfo-adpcm2-v1"
   ],
   "bootloader_sha256": "224ab9dd6e53102175b26394b24defce25204ad966578f381538f5d685f5900d",
   "sha256": {
@@ -85,7 +100,7 @@
     "cuzebox-nativebots.wasm": "61267291ab9fbdc78c171e520c82a286b9d68798fde400bc6cbb6ad85d84ea61",
     "cuzebox-jnb10.js": "c2365869da5a945a772a9a54e2d1bda7b022adef810a43d04392290f119c58de",
     "cuzebox-jnb10.wasm": "be9cc4e0a978b45f71b7dcf86249d06129948590e638656c6a7e908a3fa2210b",
-    "index.html": "cddba8f25266ee9771a410bbd3f5a0b8e55e8c9e13492e65cc2f14c9af157d57",
+    "index.html": "0d5af90bc5957bf18d05a665fa4cea8809a2156684a03446f6bb2142baa780b2",
     "uzenet-audio47-20261207.js": "ce41fc8943f858fd3c1c1526119b0a7f78b8a8f7eae9f137a5057ecf0860c7bf",
     "cuzebox-audio47-20261207.js": "ff6b83bde059a4fff075c7c5007cf5a309a3a0289780784b408ba7c97089eec3",
     "cuzebox-audio47-20261207.wasm": "df3b721b4e29c25b6d062d161a0a4a559956f6b2e35eb0572ca0110192ec080e",
@@ -119,11 +134,26 @@
     "cuzebox-coproc-20261221.js": "14d80559241b9e134b3c1e5ba64ef834e2ba3e20573d3d35d22862d493b43a53",
     "cuzebox-coproc-20261221.wasm": "cc5c0f3efc72e227f92ab95fbec5d9311eafead95f46fc90c3e0608a371cee2d",
     "source-coproc-20261221.tar.gz": "24737f08a78dbe725f9da6a884854fe66b3d08869b30ba868259c23ed09150c0",
-    "uzenet-status-20261221-coproc.js": "3aebc1c711e44f311cea265e1cea72ea1695115c05244cc95adc4ef882531d86"
+    "uzenet-status-20261221-coproc.js": "3aebc1c711e44f311cea265e1cea72ea1695115c05244cc95adc4ef882531d86",
+    "cuzebox-coproc-20261221d.js": "7a934864ebefa156473273fe3af8317efe3a7c7560285dc71b77f15722a2a00e",
+    "cuzebox-coproc-20261221d.wasm": "3cd52a3e29830f885d5c44a71d6451d9a1e30a0806194743c30fe3acd585d841",
+    "source-coproc-20261221d.tar.gz": "43e64053220419384c0dc0ab6905881f70050073c4a21ba64cd4aa2371da87f4",
+    "cuzebox-coproc-20261222.js": "0cb1d5d9b0fb00270c6e293745c51f060b5326e8cf7d162f38c9656f8830024b",
+    "cuzebox-coproc-20261222.wasm": "e00ecaba36a8bb999c61a42f45127203307b4750b10e4616b4eebc80c00fa353",
+    "source-coproc-20261222.tar.gz": "db6042dff9082ab3bb2edfa81edbfcd8bd6f1ffa5215cf039c25d1ca3823824b",
+    "cuzebox-coproc-20261222b.js": "15598d74a3c419522be2eba7b1f1df342c1eb9244a7727dea9086bddb890c1b0",
+    "cuzebox-coproc-20261222b.wasm": "11b42a9dd4579542dc8eb79fa0258995db1c9a37269f2b209c35339364edeb57",
+    "source-coproc-20261222b.tar.gz": "57a3793af0cd2290dba9beafb68b9cc2fab658f2f8259fe6ca620ee482d1c8f0",
+    "cuzebox-coproc-20261222c.js": "b157cb8685e8988476da340248711365efd5063c822d1fddb1fa657107e457f9",
+    "cuzebox-coproc-20261222c.wasm": "78b551f91e7eab57f8f98373cfdaa1556d3fca73887873bdad4c20f9951ac1b8",
+    "source-coproc-20261222c.tar.gz": "9f0196aebf1eadeb04e9b6586be84a0dca9b93d661981a5584c73ced0112d95f",
+    "cuzebox-coproc-20261222d.js": "f0a567796342e97c8df118099de86c1970fd4b9d41607e36e3590f606dce8758",
+    "cuzebox-coproc-20261222d.wasm": "85cf1a68f2ac08f8ac05b6f317c5206b8eca096999dfa1efb3c170c2993975dc",
+    "source-coproc-20261222d.tar.gz": "a280332ac09d2e647da4c3a8edd9b51de7b8748b821c6bb6a7056deb5500af4c"
   },
-  "active_browser": "cuzebox-bootstrap-20261220.js",
+  "active_browser": "cuzebox-coproc-20261222d.js",
   "active_frontend": "uzenet-status-20261216.js",
-  "release": "bootstrap-link-ping-20261220",
+  "release": "coproc-20261222d",
   "base_build_provenance": {
     "base_source_sha256": "8f7dba48bfe6608620c04ae735d4bc84621498902286ac772572b4ff44d89dd7",
     "base_wasm_reproduced_exactly": true,
@@ -142,7 +172,7 @@
       "main.c"
     ]
   },
-  "base_release": "uforace-admission-2026121602",
+  "base_release": "coproc-20261222c",
   "retained_base_source": "source-base-73f53ac632c30fc0.tar.gz",
   "retained_features": [
     "uzenet-uart-v4",
@@ -180,7 +210,8 @@
     "snapshot-uart-output-serialization-v1",
     "audio-cadence-hints-1-2-3-v1",
     "radio49-at-bootstrap-v1",
-    "radio-esp-reset-preserves-cpu-v1"
+    "radio-esp-reset-preserves-cpu-v1",
+    "binary-pa7-session-commands-v1"
   ],
   "retained_runtime_files": [
     "audio.js",
@@ -193,7 +224,7 @@
     "uzenet-audio47-20261207.js",
     "uzenet.js"
   ],
-  "source_archive": "source-coproc-20261221.tar.gz",
+  "source_archive": "source-coproc-20261222d.tar.gz",
   "deployment": {
     "name": "boneshakers-rejoin-20261215",
     "created_utc": "2026-12-15T03:28:50.834855+00:00",

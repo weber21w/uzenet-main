@@ -1,0 +1,34 @@
+/*
+ * doom_audio.h - Lightweight 15,734 Hz 8-bit PWM procedural Doom SFX engine
+ *                fed straight into video_ccc.S's built-in g_audio_ring[1024].
+ */
+#ifndef UZEDOOM_AUDIO_H
+#define UZEDOOM_AUDIO_H
+
+#include <stdint.h>
+#include "uzedoom_config.h"
+
+enum {
+    SFX_NONE     = 0,
+    SFX_PISTOL   = 1,
+    SFX_SHOTGUN  = 2,
+    SFX_CHAINGUN = 3,
+    SFX_ROCKET   = 4,
+    SFX_PLASMA   = 5,
+    SFX_EXPLODE  = 6,
+    SFX_PICKUP   = 7,
+    SFX_DOOR     = 8,
+    SFX_HURT     = 9,
+    SFX_KILL     = 10
+};
+
+/* Shared with video_ccc.S */
+extern uint8_t           g_audio_ring[AUDIO_RING_SIZE];
+extern volatile uint16_t g_audio_rpos;
+
+void doom_audio_init(void);
+void doom_audio_trigger(uint8_t sfx_id);
+/* Call once per VBLANK (or game loop iteration) to top up g_audio_ring */
+void doom_audio_pump(void);
+
+#endif /* UZEDOOM_AUDIO_H */

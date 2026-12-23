@@ -1,0 +1,90 @@
+/*
+ * uzedoom_config.h - ATmega644 hardware pinout, 192x144 4x4 CCC geometry,
+ *                    SPI RAM double-buffer layout, and ESP8266 coprocessor slots.
+ */
+#ifndef UZEDOOM_CONFIG_H
+#define UZEDOOM_CONFIG_H
+
+#include <stdint.h>
+
+#ifndef F_CPU
+#define F_CPU 28636363UL
+#endif
+
+#ifndef UZEDOOM_BUILD_NUM
+#define UZEDOOM_BUILD_NUM 1UL
+#endif
+
+/* ==================== Standard Uzebox Pinout ==================== */
+#define VIDEO_PORT      PORTC
+#define VIDEO_DDR       DDRC
+
+#define SYNC_PORT       PORTB
+#define SYNC_DDR        DDRB
+#define SYNC_PIN_BIT    0
+
+#define AUDIO_PWM_REG   OCR2A
+#define AUDIO_DDR       DDRD
+#define AUDIO_PIN_BIT   7
+
+/* 23LC1024 128 KiB SPI RAM Chip Select: PA4 (active low) */
+#define SPIRAM_CS_PORT  PORTA
+#define SPIRAM_CS_DDR   DDRA
+#define SPIRAM_CS_BIT   4
+
+/* SD Card Chip Select: PD6 (kept HIGH / deselected) */
+#define SD_CS_PORT      PORTD
+#define SD_CS_DDR       DDRD
+#define SD_CS_BIT       6
+
+/* ==================== Clock-Matched UART0 Presets (U2X0 = 1) ==================== */
+#define UBRR_115200     30  /* 115,469 baud - AT boot */
+#define UBRR_895K       3   /* 894,886 baud */
+#define UBRR_1790K      1   /* 1,789,773 baud (default coprocessor speed) */
+#define UBRR_3580K      0   /* 3,579,545 baud (turbo speed) */
+
+/* ==================== 192x144 256-Color 4x4 CCC Layout ==================== */
+#define VIDEO_W         192u
+#define VIDEO_H         144u
+#define BLOCKS_X        48u
+#define BLOCKS_Y        36u
+#define ROW_BYTES       192u    /* 96 B fg/bg + 48 B pat_hi + 48 B pat_lo */
+#define FRAME_BYTES     6912u   /* 36 * 192 B */
+
+/* Screen band partitioning (in 4-pixel CCC block rows):
+ *   Rows  0.. 2 (y =  0.. 11, 12 px): Top status / message banner
+ *   Rows  3..23 (y = 12.. 95, 84 px): 192x84 256-color textured 3D viewport (16,128 px <= 16,384!)
+ *   Rows 24..35 (y = 96..143, 48 px): Classic Doom steel HUD status bar */
+#define VIEW_W          192u
+#define VIEW_H          84u
+#define VIEW_ROW_START  3u
+#define VIEW_ROW_COUNT  21u     /* 21 * 4 = 84 scanlines */
+#define HUD_ROW_START   24u
+#define HUD_ROW_COUNT   12u     /* 12 * 4 = 48 scanlines */
+
+/* ==================== 128 KiB SPI RAM Double-Buffered CCC FB ==================== */
+#define SPIRAM_RAW_MASK 0x1FFFFUL
+#define SPIRAM_FB0_BASE 0x00000UL  /* Front/back buffer A: 0x00000..0x01AFF (6,912 B) */
+#define SPIRAM_FB1_BASE 0x02000UL  /* Front/back buffer B: 0x02000..0x03AFF (6,912 B) */
+
+/* ==================== Audio PCM Ring Buffer (15,734 Hz) ==================== */
+#define AUDIO_RING_SIZE 1024u
+#define AUDIO_RING_MASK (AUDIO_RING_SIZE - 1u)
+
+/* ==================== ESP8266 Coprocessor Arena Slot Map (<= 16 KiB!) ==================== */
+#define UCP_SLOT_VERTS   0u   /* E1M1: 1,596 B */
+#define UCP_SLOT_NODES   1u   /* E1M1: 1,827 B */
+#define UCP_SLOT_LEAVES  2u   /* E1M1:   410 B */
+#define UCP_SLOT_SEGS    3u   /* E1M1: 3,726 B */
+#define UCP_SLOT_SECTORS 4u   /* E1M1:   328 B (patched live for doors/lifts!) */
+#define UCP_SLOT_TEX     5u   /* 24 x 16x16 4bpp wall + billboard textures: 3,072 B */
+#define UCP_SLOT_FLATS   6u   /* 12 x 16x16 4bpp floor/ceiling flats: 1,536 B */
+#define UCP_SLOT_SKY     7u   /* 64x32 4bpp cylindrical Phobos skybox: 1,024 B */
+#define UCP_SLOT_PAL     8u   /* 8 x 16B distance-shaded RGB332 LUT: 128 B */
+#define UCP_SLOT_WEAPON  9u   /* Active 8bpp RGB332 weapon sprite: <= 1,120 B */
+/* Total: ~14,767 B <= 16,384 B ESP8266 default arena! */
+
+/* Uzebox RGB332 helper: BBGGGRRR */
+#define RGB332(r3, g3, b2) ((uint8_t)(((r3) & 7u) | (((g3) & 7u) << 3) | (((b2) & 3u) << 6)))
+
+#endif /* UZEDOOM_CONFIG_H */

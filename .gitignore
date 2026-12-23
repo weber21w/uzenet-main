@@ -104,7 +104,10 @@ uzenet-*/tests/test_*
 # Active /try/ web emulator WASM, GPL source archive, and UzenetTube ROM
 !uzenet-site/try/cuzebox-unmux-20261221.wasm
 !uzenet-site/try/source-unmux-20261221.tar.gz
+!uzenet-site/try/cuzebox-coproc-20261222d.wasm
+!uzenet-site/try/source-coproc-20261222d.tar.gz
 !client-programs/UzenetTube/UZETUBE.UZE
+!client-programs/UzeDoom/UZEDOOM.uze
 
 # Keep runtime exclusions after test-source exceptions.
 *.log

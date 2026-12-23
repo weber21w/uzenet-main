@@ -28,6 +28,7 @@ for folder in ('src','include'):
 for extra in ('include/uzenet_coproc.h','src/uzenet_coproc.c','src/uzenet_coproc_cpu.c',
               'include/un_room_core.h','src/un_room_core.c',
               'include/un_mux_core.h','src/un_mux_core.c',
+              'include/un_voice_core.h','src/un_voice_core.c',
               'include/un_boot6_host.h','src/un_boot6_host.c'):
     snapshot['files'].setdefault(extra,'')
 for name in snapshot['files']:

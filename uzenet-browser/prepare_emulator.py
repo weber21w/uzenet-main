@@ -38,10 +38,14 @@ if 'browser_endpoint.o' not in make:
     marker='DEPS     = $(wildcard'
     at=make.index(marker)
     make=make[:at]+'''ifeq ($(TSYS),emscripten)
-CFLAGS += -Ibrowser_firmware/include
-BROWSER_FIRMWARE = wire endpoint services game client direct relay pace oob
-OBJECTS += $(OBD)/browser_endpoint.o $(addprefix $(OBD)/browser_un_,$(addsuffix .o,$(BROWSER_FIRMWARE)))
+CFLAGS += -I. -Ibrowser_firmware/include
+BROWSER_FIRMWARE = wire endpoint services game client direct relay pace oob boot6_host
+OBJECTS += $(OBD)/browser_endpoint.o $(addprefix $(OBD)/browser_un_,$(addsuffix .o,$(BROWSER_FIRMWARE))) $(OBD)/browser_uzenet_coproc.o $(OBD)/browser_uzenet_coproc_cpu.o
 $(OBD)/browser_un_%.o: browser_firmware/src/un_%.c $(wildcard browser_firmware/include/*.h)
+\t$(CC) -c -o $@ $< $(CFSPD)
+$(OBD)/browser_uzenet_coproc.o: browser_firmware/src/uzenet_coproc.c $(wildcard browser_firmware/include/*.h)
+\t$(CC) -c -o $@ $< $(CFSPD)
+$(OBD)/browser_uzenet_coproc_cpu.o: browser_firmware/src/uzenet_coproc_cpu.c $(wildcard browser_firmware/include/*.h)
 \t$(CC) -c -o $@ $< $(CFSPD)
 $(OBD)/browser_endpoint.o: browser_endpoint.c $(wildcard browser_firmware/include/*.h)
 \t$(CC) -c -o $@ $< $(CFSPD)

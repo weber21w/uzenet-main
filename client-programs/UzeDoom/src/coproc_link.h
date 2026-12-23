@@ -1,0 +1,67 @@
+/*
+ * coproc_link.h - ATmega644 <-> ESP8266 UzeNet Coprocessor link for UzeDoom.
+ *
+ * Uses AT+COPROC=1 with auto-negotiated 3.58 Mbaud turbo / 1.79 Mbaud fallback,
+ * NO_CRC binary framing, PROGMEM chunked arena uploads, COPROC_CMD_PORTAL_RENDER,
+ * COPROC_CMD_FB_DRAW overlays, and scanline-safe COPROC_FB_PACK_CCC streaming
+ * directly into double-buffered 128 KiB SPI RAM.
+ */
+#ifndef UZEDOOM_COPROC_LINK_H
+#define UZEDOOM_COPROC_LINK_H
+
+#include <stdint.h>
+#include "../../../custom-firmware/include/uzenet_coproc.h"
+#include "uzedoom_config.h"
+
+typedef struct {
+    uint8_t  ready;
+    uint8_t  turbo_358;
+    uint8_t  has_portal_3d;
+    uint8_t  has_ccc_delta;
+    uint32_t capabilities;
+    uint32_t arena_cap;
+    uint16_t max_fb_pixels;
+    uint16_t err_count;
+} CoprocLinkInfo;
+
+extern CoprocLinkInfo g_coproc_info;
+
+/* Boot AT+COPROC=1, negotiate 3.58M/1.79M baud, verify PING & CAP_PORTAL_3D. */
+uint8_t coproc_link_init(void);
+
+/* Reset arena & configure internal 8bpp RGB332 framebuffer (192x84). */
+uint8_t coproc_link_reset_and_fb(uint16_t w, uint16_t h, uint8_t clear_col);
+
+/* Upload a PROGMEM buffer into an arena slot in safe chunks. */
+uint8_t coproc_link_upload_pgm(uint8_t slot_id, uint8_t buf_type,
+                               const void *pgm_src, uint16_t total_bytes);
+
+/* Patch a small SRAM slice inside an existing arena slot (e.g., moving door/lift sector). */
+uint8_t coproc_link_patch_ram(uint8_t slot_id, uint8_t buf_type,
+                              uint16_t byte_offset, uint16_t total_bytes,
+                              const void *ram_src, uint16_t patch_len);
+
+/* Fire COPROC_CMD_PORTAL_RENDER + trailing billboards (NO_ACK so FB_DRAW follows immediately). */
+void coproc_link_portal_render(const coproc_cmd_portal_render_t *cmd,
+                               const coproc_portal_sprite_t *sprites,
+                               uint8_t sprite_count);
+
+/* Pipelined FB_DRAW: send ops immediately (ESP renders in parallel during active video),
+ * then call coproc_link_fb_draw_wait() at start of VBLANK to collect the 6-byte ACK. */
+void coproc_link_fb_draw_begin(const uint8_t *ops, uint16_t ops_len);
+uint8_t coproc_link_fb_draw_wait(void);
+
+/* Send batched COPROC_CMD_FB_DRAW ops and wait for the 6-byte ACK (ESP finished rendering!). */
+uint8_t coproc_link_fb_draw_sync(const uint8_t *ops, uint16_t ops_len);
+
+/* Stream `row_count` 4-line CCC block rows (from `src_y0` in ESP FB) directly into
+ * SPI RAM framebuffer `dst_fb_base` starting at block row `dst_row0`. */
+uint8_t coproc_link_stream_ccc_rows(uint32_t dst_fb_base, uint8_t dst_row0,
+                                    uint16_t src_y0, uint8_t row_count);
+
+/* Delta-compressed CCC stream (COPROC_FB_PACK_CCC | COPROC_FB_READ_DELTA):
+ * updates only changed 4x4 CCC blocks in `dst_fb_base` strictly inside blanking! */
+uint8_t coproc_link_stream_ccc_delta(uint32_t dst_fb_base, uint8_t dst_row0,
+                                     uint16_t src_y0, uint8_t row_count);
+
+#endif /* UZEDOOM_COPROC_LINK_H */
