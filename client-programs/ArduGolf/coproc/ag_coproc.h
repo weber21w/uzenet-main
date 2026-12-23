@@ -12,7 +12,7 @@
 typedef struct {
     uint8_t  ready;
     uint8_t  online_mux;
-    uint8_t  fast_baud;     /* 0=9600/boot, 1=894.9k, 2=1.79M */
+    uint8_t  fast_baud;     /* 0=9600/boot, 1=894.9k, 2=1.79M, 3=3.58M */
     uint16_t err_count;
     uint32_t capabilities;
     uint32_t arena_cap;

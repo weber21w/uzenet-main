@@ -29,38 +29,115 @@ typedef struct {
 
 static CamVert CAM_VERTS[92];
 
+static inline uint16_t abs_s16(int16_t v) {
+    return (v < 0) ? (uint16_t)(-(int32_t)v) : (uint16_t)v;
+}
+
 static void xform_pt(const int16_t m[9], int16_t cx, int16_t cy, int16_t cz,
-                     int16_t wx, int16_t wy, int16_t wz, CamVert *out) {
+                     int16_t wx, int16_t wy, int16_t wz, CamVert *out, uint16_t *out_vy2) {
     int16_t dx = (int16_t)(wx - cx);
     int16_t dy = (int16_t)(wy - cy);
     int16_t dz = (int16_t)(wz - cz);
-    out->x = (int16_t)(mul_f15_s16(dx, m[0]) + mul_f15_s16(dy, m[1]) + mul_f15_s16(dz, m[2]));
+    /* rotation16() always sets m[1] == 0, saving 1 mul_f15_s16 per vertex! */
+    out->x = (int16_t)(mul_f15_s16(dx, m[0]) + mul_f15_s16(dz, m[2]));
     out->y = (int16_t)(mul_f15_s16(dx, m[3]) + mul_f15_s16(dy, m[4]) + mul_f15_s16(dz, m[5]));
     out->z = (int16_t)(-(mul_f15_s16(dx, m[6]) + mul_f15_s16(dy, m[7]) + mul_f15_s16(dz, m[8])));
-    int32_t ddx = dx, ddy = dy, ddz = dz;
-    uint32_t q = (uint32_t)(ddx * ddx + ddy * ddy + ddz * ddz) >> 17;
+    uint16_t ax = abs_s16(dx);
+    uint16_t ay = abs_s16(dy);
+    uint16_t az = abs_s16(dz);
+    uint32_t ay2 = (uint32_t)ay * ay;
+    uint32_t q = ((uint32_t)ax * ax + ay2 + (uint32_t)az * az) >> 17;
     out->vdist = (q > 12000UL) ? 12000u : (uint16_t)q;
+    if (out_vy2) {
+        uint32_t qy = ay2 >> 17;
+        *out_vy2 = (qy > 1800UL) ? 1800u : (uint16_t)qy;
+    }
 }
 
-static uint16_t calc_ady_sq_q17(int16_t cy, int16_t wy) {
-    int32_t dy = (int32_t)wy - cy;
-    uint32_t ady = (uint32_t)(dy < 0 ? -dy : dy);
-    if (ady > 32767UL) ady = 32767UL;
-    uint32_t q = (ady * ady) >> 17;
-    return (q > 1800UL) ? 1800u : (uint16_t)q;
+static uint8_t pat_for_face_tbl(const uint8_t pat_faces[5], uint8_t fi) {
+    uint8_t acc = 0u;
+    for (uint8_t p = 0u; p < 5u; p++) {
+        acc = (uint8_t)(acc + pat_faces[p]);
+        if (fi < acc) return p;
+    }
+    return 4u;
+}
+
+static uint8_t compute_face_col(uint8_t pat, const int8_t *vy, const int8_t *vxz,
+                                uint8_t i0, uint8_t i1, uint8_t i2) {
+    if (pat == 0u) return (uint8_t)(0x80u | COL_BLACK);
+    int8_t x0 = vxz[(uint8_t)(i0 * 2u + 0u)], z0 = vxz[(uint8_t)(i0 * 2u + 1u)], y0 = vy[i0];
+    int8_t x1 = vxz[(uint8_t)(i1 * 2u + 0u)], z1 = vxz[(uint8_t)(i1 * 2u + 1u)], y1 = vy[i1];
+    int8_t x2 = vxz[(uint8_t)(i2 * 2u + 0u)], z2 = vxz[(uint8_t)(i2 * 2u + 1u)], y2 = vy[i2];
+
+    int16_t e1x = (int16_t)((int16_t)x1 - x0) >> 1;
+    int16_t e1y = (int16_t)((int16_t)y1 - y0);
+    int16_t e1z = (int16_t)((int16_t)z1 - z0) >> 1;
+    int16_t e2x = (int16_t)((int16_t)x2 - x0) >> 1;
+    int16_t e2y = (int16_t)((int16_t)y2 - y0);
+    int16_t e2z = (int16_t)((int16_t)z2 - z0) >> 1;
+    int16_t nx = (int16_t)(e1y * e2z - e1z * e2y);
+    int16_t ny = (int16_t)(e1z * e2x - e1x * e2z);
+    int16_t nz = (int16_t)(e1x * e2y - e1y * e2x);
+    if (ny < 0) { nx = (int16_t)-nx; ny = (int16_t)-ny; nz = (int16_t)-nz; }
+    int16_t anx = nx < 0 ? (int16_t)-nx : nx;
+    int16_t any = ny;
+    int16_t anz = nz < 0 ? (int16_t)-nz : nz;
+
+    uint8_t is_floor = (any >= anx && any >= anz && any > 0) ? 1u : 0u;
+    uint8_t is_slope = (!is_floor && any > 0 && (any * 3 >= anx && any * 3 >= anz)) ? 1u : 0u;
+
+    if (is_floor) {
+        if (pat >= 4u)      return ((((int16_t)z0 + z1 + z2) / 18) & 1) ? COL_GRASS_LIT : COL_GRASS_MID;
+        else if (pat == 3u) return COL_GRASS_LIT;
+        else if (pat == 2u) return COL_GRASS_DARK;
+        else                return COL_WALL_LIT;
+    } else if (is_slope && pat >= 2u) {
+        int16_t sun = (int16_t)(nx + ny + (nz >> 1));
+        return (sun > 0) ? COL_GRASS_LIT : COL_GRASS_DARK;
+    } else {
+        int16_t sun = (int16_t)(nx + (ny >> 1) + (nz >> 1));
+        if (anx >= anz) {
+            if (pat >= 3u)      return (sun >= 0) ? COL_WALL_LIT : COL_WALL_MID;
+            else if (pat == 2u) return (sun >= 0) ? COL_WALL_MID : COL_WALL_DARK;
+            else                return COL_WALL_MID;
+        } else {
+            if (pat >= 3u)      return COL_WALL_MID;
+            else                return COL_WALL_DARK;
+        }
+    }
+}
+
+void ag_render3d_precompute_colors(uint8_t num_verts, uint8_t num_faces,
+                                   const uint8_t pat_faces[5],
+                                   const int8_t *vy, const int8_t *vxz,
+                                   const uint8_t *faces, uint8_t *out_cols) {
+    if (num_faces > 96u) num_faces = 96u;
+    for (uint8_t fi = 0u; fi < num_faces; fi++) {
+        uint8_t i0 = faces[(uint16_t)fi * 3u + 0u];
+        uint8_t i1 = faces[(uint16_t)fi * 3u + 1u];
+        uint8_t i2 = faces[(uint16_t)fi * 3u + 2u];
+        if (i0 >= num_verts || i1 >= num_verts || i2 >= num_verts) {
+            out_cols[fi] = COL_GRASS_MID;
+            continue;
+        }
+        out_cols[fi] = compute_face_col(pat_for_face_tbl(pat_faces, fi), vy, vxz, i0, i1, i2);
+    }
 }
 
 static void project_cam(const CamVert *v, int16_t *sx, int16_t *sy) {
     uint16_t z = (v->z < AG_ZNEAR) ? (uint16_t)AG_ZNEAR : (uint16_t)v->z;
     uint16_t iz = inv16(z);
-    /* Original ArduGolf 128x64: px = (iz * v.x) >> 18.
-     * Scale by 1.25x (px + px/4) for crisp 160x88 framing without extra 32b mul! */
-    int32_t px = ((int32_t)iz * (int32_t)v->x) >> 18;
-    int32_t py = ((int32_t)iz * (int32_t)v->y) >> 18;
-    int32_t nx = px + (px >> 2);
-    int32_t ny = py + (py >> 2);
-    if (nx < -320L) nx = -320L; else if (nx > 320L) nx = 320L;
-    if (ny < -240L) ny = -240L; else if (ny > 240L) ny = 240L;
+    /* Exact 1.25x scale from ArduGolf 128x64 -> 160x88 with 2 extra sub-pixel
+     * bits before rounding, and NO +-320/240 per-axis clamp (which bent near
+     * polygon edges across the screen!). +-8192 is never hit and keeps
+     * coprocessor int32 edge math well below overflow. */
+    int32_t px = ((int32_t)iz * (int32_t)v->x) >> 16;
+    int32_t py = ((int32_t)iz * (int32_t)v->y) >> 16;
+    int32_t nx = (px + (px >> 2)) >> 2;
+    int32_t ny = (py + (py >> 2)) >> 2;
+    if (nx < -8192L) nx = -8192L; else if (nx > 8192L) nx = 8192L;
+    if (ny < -8192L) ny = -8192L; else if (ny > 8192L) ny = 8192L;
     *sx = (int16_t)((int16_t)(VIEW_W / 2) + (int16_t)nx);
     *sy = (int16_t)((int16_t)(VIEW_H / 2) - (int16_t)ny);
 }
@@ -194,9 +271,9 @@ static void draw_backdrop(const AgRenderScene *sc) {
 static void interp_cam_near(const CamVert *a, const CamVert *b, CamVert *out) {
     int32_t dz = (int32_t)b->z - (int32_t)a->z;
     if (dz == 0) { *out = *a; return; }
-    int32_t t = (((int32_t)AG_ZNEAR - (int32_t)a->z) << 8) / dz;
-    out->x = (int16_t)(a->x + (((int32_t)(b->x - a->x) * t) >> 8));
-    out->y = (int16_t)(a->y + (((int32_t)(b->y - a->y) * t) >> 8));
+    int32_t t = (((int32_t)AG_ZNEAR - (int32_t)a->z) << 12) / dz;
+    out->x = (int16_t)((int32_t)a->x + ((((int32_t)b->x - (int32_t)a->x) * t) >> 12));
+    out->y = (int16_t)((int32_t)a->y + ((((int32_t)b->y - (int32_t)a->y) * t) >> 12));
     out->z = AG_ZNEAR;
     out->vdist = 0u;
 }
@@ -250,43 +327,66 @@ static void emit_clipped_tri(const CamVert *c0, const CamVert *c1, const CamVert
 static void draw_ball_only(const AgRenderScene *sc, const int16_t m[9]) {
     if (sc->ball_in_hole) return;
     CamVert bc, bs;
-    xform_pt(m, sc->cam_x, sc->cam_y, sc->cam_z, sc->ball_x, sc->ball_y, sc->ball_z, &bc);
+    xform_pt(m, sc->cam_x, sc->cam_y, sc->cam_z, sc->ball_x, sc->ball_y, sc->ball_z, &bc, 0);
     if (bc.z < AG_ZNEAR) return;
-    int16_t bx, by, brx, bry;
+    int16_t bx, by;
     project_cam(&bc, &bx, &by);
-    CamVert be = bc;
-    be.x = (int16_t)(be.x + 128);
-    project_cam(&be, &brx, &bry);
-    int16_t r = (int16_t)(brx - bx);
-    if (r < 2) r = 2;
-    if (r > 14) r = 14;
+
+    /* Rotation-invariant quarter-pixel radius directly from depth bc.z (zero
+     * size wobble while orbiting!) with 4-stage soft-rim anti-aliasing so the
+     * ball grows/shrinks smoothly instead of jumping whole pixels. */
+    uint16_t iz = inv16((uint16_t)bc.z);
+    uint16_t r_q = (uint16_t)(((uint32_t)iz * 160UL) >> 16);
+    if (r_q < 6u)  r_q = 6u;   /* min 1.50 px */
+    if (r_q > 44u) r_q = 44u;  /* max 11.00 px */
+    uint8_t r_int  = (uint8_t)(r_q >> 2);
+    uint8_t r_frac = (uint8_t)(r_q & 3u);
+    uint8_t r_shad = (r_frac >= 2u) ? (uint8_t)(r_int + 1u) : r_int;
 
     /* Crisp dark ground contact shadow */
-    xform_pt(m, sc->cam_x, sc->cam_y, sc->cam_z, sc->ball_x, (int16_t)(sc->ball_y - 110), sc->ball_z, &bs);
+    xform_pt(m, sc->cam_x, sc->cam_y, sc->cam_z, sc->ball_x, (int16_t)(sc->ball_y - 110), sc->ball_z, &bs, 0);
     if (bs.z >= AG_ZNEAR) {
         int16_t sx, sy;
         project_cam(&bs, &sx, &sy);
-        emit_circle((int16_t)(sx + 1), (int16_t)(sy + 1), (uint8_t)r, COL_BLACK, 1u);
+        emit_circle((int16_t)(sx + 1), (int16_t)(sy + 1), r_shad, COL_BLACK, 1u);
     }
 
-    /* 3D shaded golf ball: dark rim -> cool tint -> pure white lit core */
-    emit_circle(bx, by, (uint8_t)(r + 1), COL_BLACK, 1u);
-    emit_circle(bx, by, (uint8_t)r, COL_SKY_HORIZ, 1u);
-    if (r >= 3) {
-        emit_circle((int16_t)(bx - 1), (int16_t)(by - 1), (uint8_t)(r - 1), COL_WHITE, 1u);
+    /* 4-stage sub-pixel anti-aliased 3D golf ball:
+     *   frac 0: tight rim r_int
+     *   frac 1: +4 soft cardinal AA pixels at r_int+1 (COL_GRASS_DARK)
+     *   frac 2: +full soft outer AA ring at r_int+1 (COL_GRASS_DARK)
+     *   frac 3: crisp outer rim r_int+1 + expanded cool body r_int */
+    if (r_frac == 1u) {
+        int16_t d = (int16_t)(r_int + 1u);
+        emit_line((int16_t)(bx - d), by, (int16_t)(bx - d), by, COL_GRASS_DARK);
+        emit_line((int16_t)(bx + d), by, (int16_t)(bx + d), by, COL_GRASS_DARK);
+        emit_line(bx, (int16_t)(by - d), bx, (int16_t)(by - d), COL_GRASS_DARK);
+        emit_line(bx, (int16_t)(by + d), bx, (int16_t)(by + d), COL_GRASS_DARK);
+    } else if (r_frac == 2u) {
+        emit_circle(bx, by, (uint8_t)(r_int + 1u), COL_GRASS_DARK, 0u);
+    }
+
+    uint8_t r_rim  = (r_frac == 3u) ? (uint8_t)(r_int + 1u) : r_int;
+    uint8_t r_body = (r_frac == 3u) ? r_int : (r_int > 1u ? (uint8_t)(r_int - 1u) : 1u);
+    emit_circle(bx, by, r_rim, COL_BLACK, 1u);
+    emit_circle(bx, by, r_body, COL_SKY_HORIZ, 1u);
+    if (r_body >= 2u) {
+        uint8_t r_lit = (r_frac >= 2u) ? (uint8_t)(r_body - 1u)
+                                       : (r_body >= 3u ? (uint8_t)(r_body - 1u) : (uint8_t)(r_body - 1u));
+        emit_circle((int16_t)(bx - 1), (int16_t)(by - 1), r_lit, COL_WHITE, 1u);
     } else {
-        emit_circle(bx, by, (uint8_t)(r - 1), COL_WHITE, 1u);
+        emit_circle(bx, by, r_body, COL_WHITE, 1u);
     }
 }
 
 static void draw_flag_guide_confetti(const AgRenderScene *sc, const int16_t m[9]) {
     /* 1. Crisp Flagpole + Animated Waving Crimson Pennant */
     CamVert fb, ft, fp;
-    xform_pt(m, sc->cam_x, sc->cam_y, sc->cam_z, sc->flag_x, (int16_t)(sc->flag_y + 64), sc->flag_z, &fb);
-    xform_pt(m, sc->cam_x, sc->cam_y, sc->cam_z, sc->flag_x, (int16_t)(sc->flag_y + 256 * 5), sc->flag_z, &ft);
+    xform_pt(m, sc->cam_x, sc->cam_y, sc->cam_z, sc->flag_x, (int16_t)(sc->flag_y + 64), sc->flag_z, &fb, 0);
+    xform_pt(m, sc->cam_x, sc->cam_y, sc->cam_z, sc->flag_x, (int16_t)(sc->flag_y + 256 * 5), sc->flag_z, &ft, 0);
     int16_t wave = (int16_t)fsin((uint8_t)(sc->frame_num << 3)) * 2;
     xform_pt(m, sc->cam_x, sc->cam_y, sc->cam_z,
-             (int16_t)(sc->flag_x + wave), (int16_t)(sc->flag_y + 256 * 4), (int16_t)(sc->flag_z - 256 * 2), &fp);
+             (int16_t)(sc->flag_x + wave), (int16_t)(sc->flag_y + 256 * 4), (int16_t)(sc->flag_z - 256 * 2), &fp, 0);
 
     if (fb.z >= AG_ZNEAR && ft.z >= AG_ZNEAR) {
         int16_t x0, y0, x1, y1;
@@ -296,7 +396,7 @@ static void draw_flag_guide_confetti(const AgRenderScene *sc, const int16_t m[9]
         emit_circle(x1, y1, 1u, COL_GOLD, 1u);
         if (fp.z >= AG_ZNEAR) {
             CamVert fm;
-            xform_pt(m, sc->cam_x, sc->cam_y, sc->cam_z, sc->flag_x, (int16_t)(sc->flag_y + 256 * 3), sc->flag_z, &fm);
+            xform_pt(m, sc->cam_x, sc->cam_y, sc->cam_z, sc->flag_x, (int16_t)(sc->flag_y + 256 * 3), sc->flag_z, &fm, 0);
             if (fm.z >= AG_ZNEAR) {
                 int16_t xm, ym, xp, yp;
                 project_cam(&fm, &xm, &ym);
@@ -312,7 +412,7 @@ static void draw_flag_guide_confetti(const AgRenderScene *sc, const int16_t m[9]
         for (uint8_t i = 0u; i < sc->guide_count; i++) {
             CamVert gp;
             xform_pt(m, sc->cam_x, sc->cam_y, sc->cam_z,
-                     sc->guide_pts[i].x, (int16_t)(sc->guide_pts[i].y + 40), sc->guide_pts[i].z, &gp);
+                     sc->guide_pts[i].x, (int16_t)(sc->guide_pts[i].y + 40), sc->guide_pts[i].z, &gp, 0);
             if (gp.z < AG_ZNEAR) continue;
             int16_t gx, gy;
             project_cam(&gp, &gx, &gy);
@@ -359,30 +459,24 @@ static void draw_course_and_ball(const AgRenderScene *sc, const int16_t m[9]) {
     uint8_t nf = sc->num_faces;
     if (nf > 96u) nf = 96u;
 
+    uint8_t  *faces_buf = &g_shared_scratch[0];             /* 288 B: [0..287], preloaded in ag_render3d_frame */
+    uint8_t  *vis_idx   = &g_shared_scratch[288];           /*  96 B: [288..383] */
+    uint16_t *vis_key   = (uint16_t *)&g_shared_scratch[384]; /* 192 B: [384..575] */
+    uint16_t *vert_vy2  = (uint16_t *)&g_shared_scratch[576]; /* 184 B: [576..759] */
+
     for (uint8_t i = 0u; i < nv; i++) {
         int16_t wx = (int16_t)sc->vxz[(uint8_t)(i * 2u + 0u)] * 64;
         int16_t wy = (int16_t)sc->vy[i] * 64;
         int16_t wz = (int16_t)sc->vxz[(uint8_t)(i * 2u + 1u)] * 64;
-        xform_pt(m, sc->cam_x, sc->cam_y, sc->cam_z, wx, wy, wz, &CAM_VERTS[i]);
+        xform_pt(m, sc->cam_x, sc->cam_y, sc->cam_z, wx, wy, wz, &CAM_VERTS[i], &vert_vy2[i]);
     }
 
     /* Ball depth metric using exact ArduGolf FDIST_CAMY_MOD (*16) vertical weight */
     CamVert btmp;
-    xform_pt(m, sc->cam_x, sc->cam_y, sc->cam_z, sc->ball_x, sc->ball_y, sc->ball_z, &btmp);
-    uint16_t b_vy2 = calc_ady_sq_q17(sc->cam_y, sc->ball_y);
+    uint16_t b_vy2 = 0u;
+    xform_pt(m, sc->cam_x, sc->cam_y, sc->cam_z, sc->ball_x, sc->ball_y, sc->ball_z, &btmp, &b_vy2);
     uint16_t ball_fdist = (uint16_t)(btmp.vdist * 3u + b_vy2 * 16u);
     if (ball_fdist > 48u) ball_fdist = (uint16_t)(ball_fdist - 48u);
-
-    uint8_t  *faces_buf = &g_shared_scratch[0];
-    uint8_t  *vis_idx   = &g_shared_scratch[288];
-    uint16_t *vis_key   = (uint16_t *)&g_shared_scratch[384];
-
-    if (sc->faces) {
-        for (uint16_t b = 0u; b < (uint16_t)nf * 3u; b++) faces_buf[b] = sc->faces[b];
-    } else if (nf > 0u) {
-        spiram_read_block(SPIRAM_HOLE_BASE + (uint32_t)sc->faces_spi_off,
-                          faces_buf, (uint16_t)nf * 3u);
-    }
 
     uint8_t nvis = 0u;
     for (uint8_t fi = 0u; fi < nf; fi++) {
@@ -390,17 +484,22 @@ static void draw_course_and_ball(const AgRenderScene *sc, const int16_t m[9]) {
         uint8_t i1 = faces_buf[(uint16_t)fi * 3u + 1u];
         uint8_t i2 = faces_buf[(uint16_t)fi * 3u + 2u];
         if (i0 >= nv || i1 >= nv || i2 >= nv) continue;
-        if (CAM_VERTS[i0].z < AG_ZNEAR && CAM_VERTS[i1].z < AG_ZNEAR && CAM_VERTS[i2].z < AG_ZNEAR)
-            continue;
+        int16_t z0 = CAM_VERTS[i0].z, z1 = CAM_VERTS[i1].z, z2 = CAM_VERTS[i2].z;
+        if (z0 < AG_ZNEAR && z1 < AG_ZNEAR && z2 < AG_ZNEAR) continue;
+        /* Frustum reject fully-in-front faces strictly outside left/right/top/bottom */
+        if (z0 >= AG_ZNEAR && z1 >= AG_ZNEAR && z2 >= AG_ZNEAR) {
+            if (CAM_VERTS[i0].x < -z0 && CAM_VERTS[i1].x < -z1 && CAM_VERTS[i2].x < -z2) continue;
+            if (CAM_VERTS[i0].x >  z0 && CAM_VERTS[i1].x >  z1 && CAM_VERTS[i2].x >  z2) continue;
+            if (CAM_VERTS[i0].y >  z0 && CAM_VERTS[i1].y >  z1 && CAM_VERTS[i2].y >  z2) continue;
+            if (CAM_VERTS[i0].y < -z0 && CAM_VERTS[i1].y < -z1 && CAM_VERTS[i2].y < -z2) continue;
+        }
 
-        uint16_t a0 = calc_ady_sq_q17(sc->cam_y, (int16_t)sc->vy[i0] * 64);
-        uint16_t a1 = calc_ady_sq_q17(sc->cam_y, (int16_t)sc->vy[i1] * 64);
-        uint16_t a2 = calc_ady_sq_q17(sc->cam_y, (int16_t)sc->vy[i2] * 64);
-        uint16_t amin = a0;
-        if (a1 < amin) amin = a1;
-        if (a2 < amin) amin = a2;
-        uint16_t key = (uint16_t)(CAM_VERTS[i0].vdist + CAM_VERTS[i1].vdist + CAM_VERTS[i2].vdist + amin * 16u);
-        if (pat_for_face(sc, fi) == 0u && key > 24u) key = (uint16_t)(key - 24u);
+        uint16_t amin = vert_vy2[i0];
+        if (vert_vy2[i1] < amin) amin = vert_vy2[i1];
+        if (vert_vy2[i2] < amin) amin = vert_vy2[i2];
+        uint16_t key = (uint16_t)(CAM_VERTS[i0].vdist + CAM_VERTS[i1].vdist + CAM_VERTS[i2].vdist + (amin << 4));
+        uint8_t is_cup = sc->face_cols ? (sc->face_cols[fi] & 0x80u) : (pat_for_face(sc, fi) == 0u);
+        if (is_cup && key > 24u) key = (uint16_t)(key - 24u);
 
         uint8_t pos = nvis++;
         while (pos > 0u && vis_key[pos - 1u] < key) {
@@ -443,54 +542,12 @@ static void draw_course_and_ball(const AgRenderScene *sc, const int16_t m[9]) {
             ball_drawn = 1u;
         }
         uint8_t fi  = vis_idx[k];
-        uint8_t pat = pat_for_face(sc, fi);
         uint8_t i0  = faces_buf[(uint16_t)fi * 3u + 0u];
         uint8_t i1  = faces_buf[(uint16_t)fi * 3u + 1u];
         uint8_t i2  = faces_buf[(uint16_t)fi * 3u + 2u];
-
-        int8_t x0 = sc->vxz[(uint8_t)(i0 * 2u + 0u)], z0 = sc->vxz[(uint8_t)(i0 * 2u + 1u)], y0 = sc->vy[i0];
-        int8_t x1 = sc->vxz[(uint8_t)(i1 * 2u + 0u)], z1 = sc->vxz[(uint8_t)(i1 * 2u + 1u)], y1 = sc->vy[i1];
-        int8_t x2 = sc->vxz[(uint8_t)(i2 * 2u + 0u)], z2 = sc->vxz[(uint8_t)(i2 * 2u + 1u)], y2 = sc->vy[i2];
-
-        int16_t e1x = (int16_t)((int16_t)x1 - x0) >> 1;
-        int16_t e1y = (int16_t)((int16_t)y1 - y0);
-        int16_t e1z = (int16_t)((int16_t)z1 - z0) >> 1;
-        int16_t e2x = (int16_t)((int16_t)x2 - x0) >> 1;
-        int16_t e2y = (int16_t)((int16_t)y2 - y0);
-        int16_t e2z = (int16_t)((int16_t)z2 - z0) >> 1;
-        int16_t nx = (int16_t)(e1y * e2z - e1z * e2y);
-        int16_t ny = (int16_t)(e1z * e2x - e1x * e2z);
-        int16_t nz = (int16_t)(e1x * e2y - e1y * e2x);
-        if (ny < 0) { nx = (int16_t)-nx; ny = (int16_t)-ny; nz = (int16_t)-nz; }
-        int16_t anx = nx < 0 ? (int16_t)-nx : nx;
-        int16_t any = ny;
-        int16_t anz = nz < 0 ? (int16_t)-nz : nz;
-
-        uint8_t is_floor = (any >= anx && any >= anz && any > 0) ? 1u : 0u;
-        uint8_t is_slope = (!is_floor && any > 0 && (any * 3 >= anx && any * 3 >= anz)) ? 1u : 0u;
-
-        uint8_t col;
-        if (pat == 0u) {
-            col = COL_BLACK;
-        } else if (is_floor) {
-            if (pat >= 4u)      col = ((((int16_t)z0 + z1 + z2) / 18) & 1) ? COL_GRASS_LIT : COL_GRASS_MID;
-            else if (pat == 3u) col = COL_GRASS_LIT;
-            else if (pat == 2u) col = COL_GRASS_DARK;
-            else                col = COL_WALL_LIT;
-        } else if (is_slope && pat >= 2u) {
-            int16_t sun = (int16_t)(nx + ny + (nz >> 1));
-            col = (sun > 0) ? COL_GRASS_LIT : COL_GRASS_DARK;
-        } else {
-            int16_t sun = (int16_t)(nx + (ny >> 1) + (nz >> 1));
-            if (anx >= anz) {
-                if (pat >= 3u)      col = (sun >= 0) ? COL_WALL_LIT : COL_WALL_MID;
-                else if (pat == 2u) col = (sun >= 0) ? COL_WALL_MID : COL_WALL_DARK;
-                else                col = COL_WALL_MID;
-            } else {
-                if (pat >= 3u)      col = COL_WALL_MID;
-                else                col = COL_WALL_DARK;
-            }
-        }
+        uint8_t col = sc->face_cols
+            ? (uint8_t)(sc->face_cols[fi] & 0x0Fu)
+            : (uint8_t)(compute_face_col(pat_for_face(sc, fi), sc->vy, sc->vxz, i0, i1, i2) & 0x0Fu);
 
         if (CAM_VERTS[i0].vdist == 0xFFFFu && CAM_VERTS[i1].vdist == 0xFFFFu && CAM_VERTS[i2].vdist == 0xFFFFu) {
             emit_tri(CAM_VERTS[i0].x, CAM_VERTS[i0].y,
@@ -506,6 +563,18 @@ static void draw_course_and_ball(const AgRenderScene *sc, const int16_t m[9]) {
 
 uint8_t ag_render3d_frame(const AgRenderScene *sc, uint32_t dst_fb_base) {
     if (!g_coproc_info.ready) return 0u;
+
+    /* Pre-fetch faces from SPI RAM immediately while still in blanking so the
+     * entire 3D transform + sort + NO_ACK FB_DRAW stream runs uninterrupted
+     * across active video (lines 62..173)! */
+    uint8_t nf = sc->num_faces;
+    if (nf > 96u) nf = 96u;
+    if (sc->faces) {
+        for (uint16_t b = 0u; b < (uint16_t)nf * 3u; b++) g_shared_scratch[b] = sc->faces[b];
+    } else if (nf > 0u) {
+        spiram_read_block(SPIRAM_HOLE_BASE + (uint32_t)sc->faces_spi_off,
+                          g_shared_scratch, (uint16_t)nf * 3u);
+    }
 
     int16_t m[9];
     rotation16(m, sc->yaw, sc->pitch);

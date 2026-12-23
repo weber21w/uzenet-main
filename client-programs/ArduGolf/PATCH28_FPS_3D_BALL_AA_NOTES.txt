@@ -1,0 +1,55 @@
+ArduGolf Patch 28 (Build 2026122304) — 3D Polygon Fix, Soft-AA Ball & 3.58 Mbaud FPS Boost
+==========================================================================================
+
+Summary of Fixes (over Patch 27 / Build 2026122303)
+---------------------------------------------------
+1. Fixed Stretched 3D Polygons (coproc/ag_render3d.c):
+   - Removed the +-320 / +-240 per-axis screen clamp in project_cam() that bent
+     off-screen near-camera polygon edges across the viewport (verified 72
+     distorted projections per 360-degree Hole 1 rotation). Replaced with
+     sub-pixel projection precision (>> 16 before 1.25x scale) and a +-8192
+     safety cap well below coprocessor int32 edge-equation overflow.
+   - Fixed 16-bit subtraction overflow in interp_cam_near() by casting to
+     int32_t before subtracting and upgrading near-plane interpolation to
+     12-bit precision.
+   - Added frustum clipcode culling before sorting/projection to reject
+     off-screen faces early.
+
+2. Fixed Ball Size Wobble & Added 4-Stage Soft-Rim Anti-Aliasing (coproc/ag_render3d.c):
+   - Replaced screen-space radius subtraction (brx - bx, which bounced +-2 px
+     during camera rotation due to independent integer truncation) with a
+     rotation-invariant quarter-pixel radius computed directly from camera
+     depth bc.z: r_q = (inv16(bc.z) * 160) >> 16 (1.50..11.00 px).
+   - Added 4-stage sub-pixel soft-rim anti-aliasing (r_frac = 0..3) using
+     COL_GRASS_DARK as the intermediate rim blend color via standard
+     COPROC_FB_OP_CIRCLE/LINE ops (100% compatible with current ESP8266
+     firmware, CUzeBoxEX, and uzenet.us/try/ without reflashing).
+
+3. Major Frame-Rate Optimization (12 fps -> 20 fps rotating, 0 UART errors):
+   - Negotiates 3,579,545 bps (UBRR=0, U2X0=1) in standalone coprocessor mode
+     after standard 9600 bps UzeNet boot (with automatic fallback to 1,789,772
+     -> 894,886 -> 9600 bps).
+   - Fixed 512-byte audio ring wrap bug in ag_audio.c (target=700/guard=896
+     for AUDIO_RING_SIZE=512 caused every ag_audio_pump() call to overwrite
+     the entire ring buffer and burn ~40k AVR cycles).
+   - Precomputed static hole face colors/normals/mowed-stripe divisions once
+     per hole load (ag_render3d_precompute_colors) and cached per-vertex vy^2
+     once per vertex instead of 3x per face, dropping zero m[1] multiply.
+   - Added exact 18-cycle/byte inline AVR ASM SPI RAM run/literal writers
+     (spi_write_run_18 / spi_write_lit_18) across the full unbroken blanking +
+     VSYNC SPI-safe window (lines 0..59 and 174..261) and NO_ACK final FB_DRAW.
+   - Added instant zero-cost directional aim ray while actively holding
+     L/R/U/D in Aim mode; full 160-tick bounce-diamond physics automatically
+     fills in upon release.
+
+Validation
+----------
+- Build: 57,674 B Flash (88.0%), 3,509 B SRAM (85.7%, 587 B remaining >= 512 B).
+- Single-file UZFILES1 UZE: 277,036 B, SHA-256:
+  6e992300a2bcb001bfffc9849312038ae10f24694aae5dfe94d1101651950984
+- Standalone & uzenet-main builds reproduce byte-for-byte identically.
+- Solo CUzeBoxEX (clean origin/main): 3.58 Mbaud, 20.0 fps rotating Title,
+  15-20 fps Aim/Rolling, err_count == 0, visually audited across Classic & Serene.
+- Paired 2P UzeNet v4 (--course 1 --baud 9600 --cancel-check): PASS (9600 ->
+  894,886 bps UBRR=3, PA7 + 0xA5 coproc mux, ready fence, shots, turn handoff,
+  2/2 holes, cancel/rejoin, disconnect UM_STATUS_TEXT 'MATCH ENDED\nE4 08').

@@ -13,7 +13,7 @@
 #endif
 
 #ifndef AG_ROM_BUILD
-#define AG_ROM_BUILD 2026122303UL
+#define AG_ROM_BUILD 2026122304UL
 #endif
 
 /* ==================== Standard Uzebox Pinout ==================== */
@@ -43,7 +43,8 @@
 #define UBRR_115200     30u  /* 115,469 baud   - legacy AT / fallback */
 #define UBRR_149148     23u  /* 149,148 baud   - standard UzeNet v4 */
 #define UBRR_895K       3u   /* 894,886 baud   - high-speed online coproc */
-#define UBRR_1790K      1u   /* 1,789,773 baud - default standalone coproc */
+#define UBRR_1790K      1u   /* 1,789,773 baud - fallback standalone coproc */
+#define UBRR_3580K      0u   /* 3,579,545 baud - max U2X0 standalone coproc */
 
 /* ==================== 160x112 Pixel-Exact 16-Color 4bpp Layout ==================== */
 #define VIDEO_W         160u

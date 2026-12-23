@@ -28,10 +28,17 @@ typedef struct {
     const int8_t  *vy;      /* num_verts */
     const int8_t  *vxz;     /* num_verts * 2 */
     const uint8_t *faces;   /* optional SRAM faces; if NULL, reads from SPIRAM_HOLE_BASE + faces_spi_off */
+    const uint8_t *face_cols; /* optional precomputed face colors (bit 7 = cup/pat 0); NULL computes per-frame */
     uint16_t faces_spi_off;
     const AgGuidePoint *guide_pts;
     uint8_t guide_count;
 } AgRenderScene;
+
+/* Precompute static directional-lit face colors once per hole load (bit 7 = pat 0 cup). */
+void ag_render3d_precompute_colors(uint8_t num_verts, uint8_t num_faces,
+                                   const uint8_t pat_faces[5],
+                                   const int8_t *vy, const int8_t *vxz,
+                                   const uint8_t *faces, uint8_t *out_cols);
 
 /* Render the complete 160x88 16-color 4bpp 3D scene on the ESP8266 coprocessor
  * and stream stateless RLE scanlines into dst_fb_base. Returns 1 on success. */

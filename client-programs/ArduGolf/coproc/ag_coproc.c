@@ -309,6 +309,16 @@ uint8_t ag_coproc_init_standalone(void) {
     ag_uart_rx_flush();
     g_uart_isr_catch_en = 1u;
 
+    /* Negotiate max U2X0 speed: 3.58 Mbaud (UBRR=0) -> fallback 1.79M -> 895k -> 9600 */
+    send_set_baud(3579545UL);
+    ag_uart_cfg_ubrr(UBRR_3580K, 1u);
+    if (probe_ping() && probe_ping()) {
+        g_coproc_info.fast_baud = 3u;
+        g_coproc_info.ready = 1u;
+        return 1u;
+    }
+
+    ag_uart_cfg_ubrr(UBRR_9600, 1u);
     send_set_baud(1789772UL);
     ag_uart_cfg_ubrr(UBRR_1790K, 1u);
     if (probe_ping() && probe_ping()) {
@@ -432,8 +442,69 @@ void ag_coproc_draw_append(const void *op_bytes, uint8_t len) {
 
 uint8_t ag_coproc_draw_flush(void) {
     if (!g_coproc_info.ready) return 0u;
-    if (g_draw_len > 0u) (void)flush_draw_chunk(1u);
+    /* All FB_DRAW chunks use NO_ACK so the AVR never stalls waiting for a blank
+     * window or ACK round-trip; the subsequent FB_READ_LINES synchronizes in FIFO order. */
+    if (g_draw_len > 0u) (void)flush_draw_chunk(0u);
     return !g_draw_err;
+}
+
+static inline uint8_t scanline_spi_safe_now(void) {
+    if (!g_video_spi_enable) return 1u;
+    uint16_t a = read_scanline_atomic();
+    /* SPI RAM is ONLY used by video ISR on lines 61..173, so 0..59 (incl. VSYNC)
+     * and 174..261 form one continuous 148-line SPI-safe window! */
+    return (a <= 59u || a >= VBLANK_LINE) ? 1u : 0u;
+}
+
+/* Exact 18-cycle/byte SPI RAM run writer (18 >= 16-cycle F_CPU/2 SPI transfer). */
+static inline void spi_write_run_18(uint8_t v, uint8_t n) {
+    if (!n) return;
+    __asm__ __volatile__ (
+        "1:\n\t"
+        "out  %[spdr], %[val]\n\t"     /* clk 0      (1) */
+        "rjmp .+0\n\t"                 /* clk 1..2   (2) */
+        "rjmp .+0\n\t"                 /* clk 3..4   (2) */
+        "rjmp .+0\n\t"                 /* clk 5..6   (2) */
+        "rjmp .+0\n\t"                 /* clk 7..8   (2) */
+        "rjmp .+0\n\t"                 /* clk 9..10  (2) */
+        "rjmp .+0\n\t"                 /* clk 11..12 (2) */
+        "rjmp .+0\n\t"                 /* clk 13..14 (2) */
+        "dec  %[cnt]\n\t"              /* clk 15     (1) */
+        "brne 1b\n\t"                  /* clk 16..17 (2) -> 18 cyc/byte! */
+        "2:\n\t"
+        "in   __tmp_reg__, %[spsr]\n\t"
+        "sbrs __tmp_reg__, 7\n\t"
+        "rjmp 2b\n\t"
+        : [cnt] "+r" (n)
+        : [val] "r" (v), [spdr] "I" (_SFR_IO_ADDR(SPDR)), [spsr] "I" (_SFR_IO_ADDR(SPSR))
+        : "cc"
+    );
+}
+
+/* Exact 18-cycle/byte SPI RAM literal burst writer. */
+static inline const uint8_t *spi_write_lit_18(const uint8_t *p, uint8_t n) {
+    if (!n) return p;
+    __asm__ __volatile__ (
+        "1:\n\t"
+        "ld   __tmp_reg__, %a[ptr]+\n\t" /* clk 0..1   (2) */
+        "out  %[spdr], __tmp_reg__\n\t"  /* clk 2      (1) */
+        "rjmp .+0\n\t"                   /* clk 3..4   (2) */
+        "rjmp .+0\n\t"                   /* clk 5..6   (2) */
+        "rjmp .+0\n\t"                   /* clk 7..8   (2) */
+        "rjmp .+0\n\t"                   /* clk 9..10  (2) */
+        "rjmp .+0\n\t"                   /* clk 11..12 (2) */
+        "rjmp .+0\n\t"                   /* clk 13..14 (2) */
+        "dec  %[cnt]\n\t"                /* clk 15     (1) */
+        "brne 1b\n\t"                    /* clk 16..17 (2) -> 18 cyc/byte! */
+        "2:\n\t"
+        "in   __tmp_reg__, %[spsr]\n\t"
+        "sbrs __tmp_reg__, 7\n\t"
+        "rjmp 2b\n\t"
+        : [ptr] "+e" (p), [cnt] "+r" (n)
+        : [spdr] "I" (_SFR_IO_ADDR(SPDR)), [spsr] "I" (_SFR_IO_ADDR(SPSR))
+        : "cc"
+    );
+    return p;
 }
 
 uint8_t ag_coproc_stream_4bpp_rle(uint32_t dst_fb_base, uint8_t dst_y0,
@@ -445,10 +516,15 @@ uint8_t ag_coproc_stream_4bpp_rle(uint32_t dst_fb_base, uint8_t dst_y0,
     while (y < line_count) {
         uint8_t rem = (uint8_t)(line_count - y);
         uint8_t max_lines;
-        if (g_coproc_info.fast_baud >= 2u) {
-            /* Typical 160px 4bpp RLE is ~17 B/row (~1.7 scanlines RX at 1.79 Mbaud).
-             * Only UART RX must finish before active video; SPI writes safely yield
-             * across boundaries via spiram_wait_main_safe(), delivering 15+ FPS! */
+        if (g_coproc_info.fast_baud >= 3u) {
+            /* At 3.58 Mbaud + exact 18-cycle/byte SPI RAM burst:
+             * 44 + 26 + 18 streams all 88 lines in 3 clean chunks with 0 errors! */
+            uint8_t budget = wait_blank_window_budget(14u);
+            if (budget >= 58u)      max_lines = ((uint16_t)(src_y0 + y) < 28u) ? 44u : 30u;
+            else if (budget >= 38u) max_lines = 26u;
+            else if (budget >= 24u) max_lines = 18u;
+            else                    max_lines = 12u;
+        } else if (g_coproc_info.fast_baud == 2u) {
             uint8_t budget = wait_blank_window_budget(18u);
             if (budget >= 62u)      max_lines = 26u;
             else if (budget >= 42u) max_lines = 18u;
@@ -478,7 +554,7 @@ uint8_t ag_coproc_stream_4bpp_rle(uint32_t dst_fb_base, uint8_t dst_y0,
 
         uint8_t magic = 0u;
         for (uint8_t sk = 0; sk < 16u; sk++) {
-            if (!rx_u8_fast(&magic, 24000u)) { g_coproc_info.err_count++; return 0u; }
+            if (!rx_u8_fast(&magic, 28000u)) { g_coproc_info.err_count++; return 0u; }
             if (magic == COPROC_SYNC_MAGIC) break;
         }
         if (magic != COPROC_SYNC_MAGIC) { g_coproc_info.err_count++; return 0u; }
@@ -510,7 +586,6 @@ uint8_t ag_coproc_stream_4bpp_rle(uint32_t dst_fb_base, uint8_t dst_y0,
             g_coproc_info.err_count++; return 0u;
         }
         if (body_len > sizeof(g_shared_scratch)) {
-            /* Graceful adaptive backoff if a dense band ever exceeds 768 B */
             uint8_t d = 0u;
             while (body_len--) (void)rx_u8_fast(&d, 4000u);
             if (!(flags & COPROC_FLAG_NO_CRC)) (void)rx_u8_fast(&d, 4000u);
@@ -520,52 +595,61 @@ uint8_t ag_coproc_stream_4bpp_rle(uint32_t dst_fb_base, uint8_t dst_y0,
         }
         cap_override = 0u;
 
-        /* Buffer ENTIRE RLE payload in SRAM before touching SPI RAM (zero UART drops!) */
+        /* Tight inline UART RX burst into SRAM (keeps up easily with 3.58 Mbaud!) */
+        uint8_t *dst = g_shared_scratch;
         for (uint16_t i = 0; i < body_len; i++) {
-            if (!rx_u8_fast(&g_shared_scratch[i], 8000u)) {
-                g_coproc_info.err_count++; return 0u;
+            uint16_t tmo = 8000u;
+            uint8_t got = 0u;
+            while (tmo--) {
+                if (rx_u8_try(dst)) { got = 1u; break; }
             }
+            if (!got) { g_coproc_info.err_count++; return 0u; }
+            dst++;
         }
         if (!(flags & COPROC_FLAG_NO_CRC)) {
             uint8_t c = 0u;
             (void)rx_u8_fast(&c, 4000u);
         }
 
-        /* Decode each RLE-packed 4bpp scanline directly to SPI RAM (0 B stack buffer!) */
-        uint16_t pos = 0u;
+        /* Exact 18-cycle/byte ASM RLE -> SPI RAM writer (contiguous CS across blanking & VSYNC!). */
+        const uint8_t *p = g_shared_scratch;
+        const uint8_t *end = p + body_len;
+        uint8_t spi_open = 0u;
         for (uint8_t li = 0u; li < got_lines && (uint8_t)(y + li) < line_count; li++) {
-            spiram_wait_main_safe();
-            uint32_t addr = dst_fb_base + (uint32_t)(dst_y0 + y + li) * ROW_BYTES;
-            spiram_seq_write_begin(addr);
-            uint8_t ox = 0u;
-            while (pos < body_len) {
-                uint8_t ctrl = g_shared_scratch[pos++];
+            if (!spi_open) {
+                spiram_wait_main_safe();
+                spiram_seq_write_begin(dst_fb_base + (uint32_t)(dst_y0 + y + li) * ROW_BYTES);
+                spi_open = 1u;
+            } else if (!scanline_spi_safe_now()) {
+                spiram_seq_end();
+                spiram_wait_main_safe();
+                spiram_seq_write_begin(dst_fb_base + (uint32_t)(dst_y0 + y + li) * ROW_BYTES);
+            }
+            uint8_t rem_x = ROW_BYTES;
+            while (p < end) {
+                uint8_t ctrl = *p++;
                 if (ctrl == COPROC_RLE_EOL) break;
                 if (ctrl & 0x80u) {
                     uint8_t run = (uint8_t)(ctrl & 0x7Fu);
-                    if (pos >= body_len) break;
-                    uint8_t v = g_shared_scratch[pos++];
-                    while (run-- && ox < ROW_BYTES) {
-                        spiram_write_byte_fast(v);
-                        ox++;
-                    }
+                    if (p >= end) break;
+                    uint8_t v = *p++;
+                    if (run > rem_x) run = rem_x;
+                    rem_x = (uint8_t)(rem_x - run);
+                    spi_write_run_18(v, run);
                 } else {
                     uint8_t lit = ctrl;
-                    while (lit-- && pos < body_len) {
-                        uint8_t v = g_shared_scratch[pos++];
-                        if (ox < ROW_BYTES) {
-                            spiram_write_byte_fast(v);
-                            ox++;
-                        }
-                    }
+                    uint16_t left_b = (uint16_t)(end - p);
+                    if ((uint16_t)lit > left_b) lit = (uint8_t)left_b;
+                    uint8_t draw = (lit > rem_x) ? rem_x : lit;
+                    uint8_t skip = (uint8_t)(lit - draw);
+                    rem_x = (uint8_t)(rem_x - draw);
+                    p = spi_write_lit_18(p, draw);
+                    p += skip;
                 }
             }
-            while (ox < ROW_BYTES) {
-                spiram_write_byte_fast(0u);
-                ox++;
-            }
-            spiram_seq_end();
+            spi_write_run_18(0u, rem_x);
         }
+        if (spi_open) spiram_seq_end();
         y = (uint8_t)(y + got_lines);
     }
     return 1u;

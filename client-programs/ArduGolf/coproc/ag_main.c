@@ -494,9 +494,10 @@ static uint8_t        leveli = 0u;
 static uint8_t        shots[18];
 static level_info_ext levelext;
 
-/* Compact active hole vertices in SRAM (276 B); faces & boxes live in SPIRAM_HOLE_BASE! */
+/* Compact active hole vertices + precomputed face colors in SRAM; faces & boxes live in SPIRAM_HOLE_BASE! */
 static int8_t         g_hole_vy[LEVEL_MAX_VERTS];
 static int8_t         g_hole_vxz[LEVEL_MAX_VERTS * 2u];
+static uint8_t        g_hole_face_col[LEVEL_MAX_FACES];
 static uint16_t       g_hole_faces_spi_off = 0u;
 static uint16_t       g_hole_boxes_spi_off = 0u;
 static uint8_t        g_cached_level = 0xFFu;
@@ -534,7 +535,7 @@ static bool           ag_preview_bounce = false;
 typedef struct __attribute__((packed)) {
     dvec3 origin;
     uint16_t angle;
-    uint8_t power, course, hole;
+    uint8_t power, course, hole, fast;
 } ag_preview_key;
 static ag_preview_key ag_preview_key_saved;
 
@@ -858,12 +859,15 @@ static void ag_load_active_hole(void) {
     spiram_read_block(hole_base + HOLE_OFS_VY,  (uint8_t *)g_hole_vy,  levelext.num_verts);
     spiram_read_block(hole_base + HOLE_OFS_VXZ, (uint8_t *)g_hole_vxz, (uint16_t)levelext.num_verts * 2u);
 
-    /* Copy faces + boxes tightly into SPIRAM_HOLE_BASE for fast streaming & physics */
+    /* Copy faces + boxes tightly into SPIRAM_HOLE_BASE and precompute static face colors once! */
     g_hole_faces_spi_off = 0u;
     uint16_t face_bytes = (uint16_t)levelext.num_faces * 3u;
     if (face_bytes > 0u) {
         spiram_read_block(hole_base + HOLE_OFS_FACES, g_shared_scratch, face_bytes);
         spiram_write_block(SPIRAM_HOLE_BASE + g_hole_faces_spi_off, g_shared_scratch, face_bytes);
+        ag_render3d_precompute_colors(levelext.num_verts, levelext.num_faces,
+                                      levelext.pat_faces, g_hole_vy, g_hole_vxz,
+                                      g_shared_scratch, g_hole_face_col);
     }
     g_hole_boxes_spi_off = face_bytes;
     uint16_t box_bytes = (uint16_t)levelext.num_boxes * sizeof(phys_box);
@@ -1019,13 +1023,29 @@ static bool physics_step(void) {
 }
 
 /* ==================== Shot Guide Predictor (Glowing Dots + Bounce Diamonds) ==================== */
-static void ag_compute_shot_guide(void) {
+static void ag_compute_shot_guide(uint8_t fast_mode) {
     if (state != ST_AIM || !ag_preview_enabled) { g_guide_count = 0u; return; }
-    ag_preview_key key = { ball, yaw_aim, power_aim, ag_course_id, leveli };
+    ag_preview_key key = { ball, yaw_aim, power_aim, ag_course_id, leveli, fast_mode };
     if (ag_preview_valid && memcmp(&key, &ag_preview_key_saved, sizeof(key)) == 0) return;
 
     ag_preview_key_saved = key;
     ag_preview_valid = true;
+
+    /* While actively rotating/adjusting aim, render a zero-cost instant straight
+     * trajectory ray so aiming stays locked at full 30 fps; full 160-tick bounce
+     * physics automatically fills in the instant the player releases L/R/U/D! */
+    if (fast_mode) {
+        int16_t vx = mul_f8_s16_u8(fsin16(yaw_aim), power_aim);
+        int16_t vz = mul_f8_s16_u8((int16_t)(-fcos16(yaw_aim)), power_aim);
+        g_guide_pts[0] = (AgGuidePoint){ ball.x, ball.y, ball.z, 0u };
+        g_guide_count = 1u;
+        for (uint8_t s = 1u; s <= 7u; s++) {
+            int16_t px = (int16_t)(ball.x + (int16_t)(((int32_t)vx * (int32_t)s) >> 4));
+            int16_t pz = (int16_t)(ball.z + (int16_t)(((int32_t)vz * (int32_t)s) >> 4));
+            g_guide_pts[g_guide_count++] = (AgGuidePoint){ px, ball.y, pz, 0u };
+        }
+        return;
+    }
 
     phys_box *boxes = (phys_box *)g_shared_scratch;
     if (levelext.num_boxes > 0u) {
@@ -1044,7 +1064,8 @@ static void ag_compute_shot_guide(void) {
     g_guide_count = 1u;
     ag_predicting = true;
 
-    for (uint16_t tick = 1u; tick <= 160u && g_guide_count < AG_GUIDE_MAX; tick++) {
+    uint16_t max_ticks = fast_mode ? 56u : 160u;
+    for (uint16_t tick = 1u; tick <= max_ticks && g_guide_count < AG_GUIDE_MAX; tick++) {
         ag_preview_bounce = false;
         physics_micro_step(boxes);
         bool done = false;
@@ -1134,6 +1155,7 @@ static void render_3d_viewport(uint32_t fb_base, uint8_t show_guide) {
     sc.vy = g_hole_vy;
     sc.vxz = g_hole_vxz;
     sc.faces = 0;
+    sc.face_cols = g_hole_face_col;
     sc.faces_spi_off = g_hole_faces_spi_off;
     sc.guide_pts = (show_guide && ag_preview_enabled) ? g_guide_pts : 0;
     sc.guide_count = (show_guide && ag_preview_enabled) ? g_guide_count : 0u;
@@ -1790,7 +1812,8 @@ static void game_tick_and_render(void) {
             if (btns & BTN_UP)    power_aim = (uint8_t)tmin((uint16_t)power_aim + pstep, MAX_POWER);
             if (btns & BTN_DOWN)  power_aim = (power_aim > (uint8_t)(MIN_POWER + pstep)) ? (uint8_t)(power_aim - pstep) : MIN_POWER;
 
-            ag_compute_shot_guide();
+            uint8_t aiming_now = ((btns & (BTN_LEFT | BTN_RIGHT | BTN_UP | BTN_DOWN)) != 0u) ? 1u : 0u;
+            ag_compute_shot_guide(aiming_now);
 
             if (ab_btn_wait < 6u && !ag_online_active) ab_btn_wait++;
             else if ((pressed & BTN_A) || (ag_online_active && ag_online.shot_done)) {
@@ -2133,7 +2156,7 @@ int main(void) {
     ag_select_course(0u);
     reset_to_title();
 
-    /* Pace deterministic ArduGolf gameplay at ~30 Hz (every 2 VBLANKs) while
+    /* Pace deterministic ArduGolf gameplay at up to 30 Hz (every 2 VBLANKs) while
      * pumping audio & UzeNet v4 PA7 continuously during idle VBLANKs! */
     uint16_t last_frame_vb = ag_vblank_counter();
     for (;;) {

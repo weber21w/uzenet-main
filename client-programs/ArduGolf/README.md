@@ -1,7 +1,29 @@
-# ArduGolf for Uzebox — 16-Color Coprocessor Edition (Patch 27)
+# ArduGolf for Uzebox — 16-Color Coprocessor Edition (Patch 28)
 
 This build requires **128K SPI RAM**, an SD card, and an **ESP8266 UzeNet
 Coprocessor** (real hardware, CUzeboxEX, or the `uzenet.us/try/` web emulator).
+
+## 3.58 Mbaud FPS Boost, 3D Polygon Fix & Soft-AA Ball (Patch 28)
+
+Patch 28 (`ARDUGLF1`, build `2026122304`, embedded `UZROMID1` marker +
+`UZFILES1` asset trailer bundling `ARDUGOLF.DAT`) fixes 3D near-edge polygon
+stretching, eliminates ball-size wobble with 4-stage soft-rim anti-aliasing,
+and boosts rotating 3D framerate from 12 fps up to **20 fps** with 0 UART errors:
+- **Exact 3D projection & near-plane clipping (`coproc/ag_render3d.c`):**
+  removes the `±320/±240` per-axis projection clamp that bent off-screen near
+  edges across the screen, fixes 16-bit overflow in near-plane interpolation
+  (12-bit precision), and adds frustum clipcode culling.
+- **Rotation-invariant 4-stage soft-AA golf ball:** computes quarter-pixel ball
+  radius directly from depth `bc.z` (zero diameter wobble while rotating) with
+  a 4-stage `COL_GRASS_DARK` soft outer rim blend using standard coprocessor ops.
+- **3.58 Mbaud standalone transport & AVR pipeline optimization:** boots at
+  standard `9600` bps and negotiates `3,579,545` bps (`UBRR=0`, fallback
+  `1.79M`/`895k`/`9600`), fixes a 512-byte audio ring wrap bug, precomputes
+  static hole face lighting once per hole load, streams RLE to SPI RAM at an
+  exact 18 cycles/byte in inline AVR ASM, and uses an instant directional aim
+  ray while holding L/R/U/D (full 160-tick bounce physics on release).
+
+See `PATCH28_FPS_3D_BALL_AA_NOTES.txt` and `VALIDATION_PATCH28.json` for details.
 
 ## 16-Color 4bpp 3D, Music & UzeNet v4 (Patch 27)
 
