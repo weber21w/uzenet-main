@@ -168,11 +168,94 @@ Idle:
 	.section	.text.Fail,"ax",@progbits
 	.type	Fail, @function
 Fail:
-    /* Online selection never silently degrades into offline play. Record
-     * the reason before aborting UART, then retain a visible failure state. */
+    /* Online selection never silently degrades into offline play. Query the
+     * coprocessor UM_STATUS_TEXT helper while UM_READY is still live, then
+     * abort UART and show either the diagnostic text or ERR LINK fallback. */
     sts link_error,r24
-    ldi r24,lo8(serial)
-    ldi r25,hi8(serial)
+    sts s240_enabled,r1
+    clr r26
+    clr r27
+    ldi r30,lo8(gs(1f))
+    ldi r31,hi8(gs(1f))
+    jmp __prologue_saves__+24
+1:  ldi r28,lo8(serial)
+    ldi r29,hi8(serial)
+    clr r16
+    ldd r24,Y+34
+    cpi r24,6
+    brne .Lfail_stop_near
+    ldd r24,Y+39
+    ldd r25,Y+40
+    or r24,r25
+    brne .Lfail_stop_near
+    call Now
+    movw r14,r24
+.Lfail_req:
+    ldi r24,43
+    std Y+2,r24
+    ldi r24,28
+    std Y+3,r24
+    ldi r24,2
+    std Y+4,r24
+    std Y+5,r1
+    std Y+6,r16
+    movw r24,r28
+    movw r22,r28
+    ldi r20,4
+    call um_request
+    tst r24
+    brne .Lfail_wait
+.Lfail_stop_near:
+    rjmp .Lfail_stop
+.Lfail_wait:
+    call Now
+    movw r22,r24
+    sub r24,r14
+    sbc r25,r15
+    cpi r25,2
+    brsh .Lfail_stop
+    rcall LinkPollByte
+    ldd r25,Y+34
+    cpi r25,7
+    breq .Lfail_stop
+    tst r24
+    breq .Lfail_wait
+    mov r17,r24
+    cpi r17,8
+    brlo .Lfail_stop
+    ld r24,Y
+    cpi r24,0xb1
+    brne .Lfail_stop
+    ldd r24,Y+2
+    sbrs r24,7
+    rjmp .Lfail_stop
+    ldd r24,Y+6
+    cp r24,r16
+    brne .Lfail_stop
+    ldd r25,Y+5
+    cpi r25,28
+    brlo 1f
+    ldi r25,28
+1:  subi r17,7
+    ldi r26,lo8(s240_hud_map+1)
+    ldi r27,hi8(s240_hud_map+1)
+    add r26,r16
+    adc r27,r1
+    movw r30,r28
+    adiw r30,7
+2:  cp r16,r25
+    brsh .Lfail_stop
+    ld r24,Z+
+    st X+,r24
+    inc r16
+    dec r17
+    brne 2b
+    cp r16,r25
+    brsh .Lfail_stop
+    rjmp .Lfail_req
+.Lfail_stop:
+    sts s240_hud_map,r16
+    movw r24,r28
     call um_abort
     call GnUartStop
     ldi r24,14
@@ -180,8 +263,40 @@ Fail:
     ldi r24,4
     sts link_state,r24
     ldi r24,10
-    jmp GameError
+    tst r16
+    breq 3f
+    ldi r24,255
+3:  call GameError
+    in r28,__SP_L__
+    in r29,__SP_H__
+    ldi r30,6
+    jmp __epilogue_restores__+24
 	.size	Fail, .-Fail
+.global	LinkPollByte
+	.type	LinkPollByte, @function
+/* Shared UART service step: Y=&serial, r22:r23=now. Returns um_byte() length. */
+LinkPollByte:
+    push r22
+    push r23
+    movw r24,r28
+    call GnUartFlow
+    pop r23
+    pop r22
+    movw r24,r28
+    ldi r20,8
+    call um_poll
+    ldd r24,Y+40
+    tst r24
+    brne 1f
+    call GnUartRead
+    sbrc r25,7
+    rjmp 1f
+    mov r22,r24
+    movw r24,r28
+    jmp um_byte
+1:  clr r24
+    ret
+	.size	LinkPollByte, .-LinkPollByte
 	.section	.text.Baud,"ax",@progbits
 	.type	Baud, @function
 Baud:
@@ -218,30 +333,19 @@ Pump:
     ldi r25,hi8(300)
     movw r14,r24
 .Lpump_loop:
-    movw r24,r28
     lds r18,s240_workspace+1118
     tst r18
     breq 3f
+    movw r24,r28
     clr r22
     call um_flow
-    rjmp 4f
-3:  call GnUartFlow
-4:  movw r24,r28
+    movw r24,r28
     movw r22,r16
     ldi r20,8
     call um_poll
-    lds r24,s240_workspace+1118
-    tst r24
-    brne .Lpump_complete
-    ldd r24,Y+40
-    tst r24
-    brne .Lpump_next
-    call GnUartRead
-    sbrc r25,7
-    rjmp .Lpump_next
-    mov r22,r24
-    movw r24,r28
-    call um_byte
+    rjmp .Lpump_complete
+3:  movw r22,r16
+    call LinkPollByte
     tst r24
     breq .Lpump_next
     sts s240_workspace+1118,r24
@@ -620,10 +724,16 @@ LinkInit:
 /* frame size = 0 */
 /* stack size = 0 */
 .L__stack_usage = 0
-	cbi 0xb,3	 ; ,
-	sbi 0xa,3	 ; ,
 	call GnUartStop	 ; 
-	ldi r24,lo8(53)	 ;  tmp51,
+	lds r24,s240_workspace+1117
+	tst r24
+	breq 1f
+	cbi 0xb,3	 ;  pulse PD3 low only when tearing down an online session
+	sbi 0xa,3	 ; 
+	call WaitFrame
+	call WaitFrame
+	cbi 0xa,3	 ;  release PD3 so ESP8266 reconnects in background
+1:	ldi r24,lo8(53)	 ;  tmp51,
 	ldi r26,lo8(serial)
 	ldi r27,hi8(serial)
 	0:

@@ -253,7 +253,7 @@ HudUpdate:
     cp r22,r18
     cpc r23,r19
     brne .Lhud_redraw
-    lds r30,s240_hud_map+4
+    lds r30,s240_hud_map+6
     lsr r30
     lsr r30
     ldi r31,0

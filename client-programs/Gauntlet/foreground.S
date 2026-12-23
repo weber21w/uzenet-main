@@ -3545,12 +3545,13 @@ HudDraw:
     mov r16,r24
 .Lhud_column:
     ldi r24,12
-    cp r15,r16
+    mov r30,r15
+    subi r30,2
+    cp r30,r16
     brsh .Lhud_find
-    ldi r30,lo8(s240_pair_lut)
-    ldi r31,hi8(s240_pair_lut)
-    add r30,r15
-    adc r31,r1
+    clr r31
+    subi r30,lo8(-(s240_pair_lut))
+    sbci r31,hi8(-(s240_pair_lut))
     ld r24,Z
 .Lhud_find:
 #if GAUNTLET_TAS_COMPAT

@@ -1731,11 +1731,8 @@ BumpMonster:
 .L20:
 	lds r24,player_upgrades	 ;  D.4554, player_upgrades
 	andi r24,lo8(16)	 ;  D.4554,
-	ldi r25,0	 ;  D.4556
-	asr r25	 ;  D.4556
-	ror r24	 ;  D.4556
-	asr r25	 ;  D.4556
-	ror r24	 ;  D.4556
+	lsr r24
+	lsr r24
 	lds r15,player_class	 ;  player_class, player_class
 	or r15,r24	 ;  melee_class, D.4556
 	mov r18,r15	 ;  D.4557, melee_class
@@ -1769,17 +1766,10 @@ BumpMonster:
 	
  ;  0 "" 2
 /* #NOAPP */
-	ldi r19,0	 ;  D.4559
 	lds r24,game_frame	 ;  game_frame, game_frame
-	lds r25,game_frame+1	 ;  game_frame, game_frame
 	and r18,r24	 ;  D.4559, game_frame
-	and r19,r25	 ;  D.4559, game_frame
-	ldi r30,lo8(1)	 ;  D.4560,
-	or r18,r19	 ;  D.4559
-	breq .L22	 ; ,
-	ldi r30,0	 ;  D.4560
-.L22:
-	add r16,r30	 ;  amount, D.4560
+	brne .L21	 ; ,
+	inc r16	 ;  amount
 .L21:
 	ldi r24,lo8(27)	 ; ,
 	call GameSound	 ; 
@@ -1856,18 +1846,7 @@ Teleporter:
 	mov r13,r18	 ;  direction, D.4572
 	mov r14,__zero_reg__	 ;  i
 .L40:
-	mov r22,r16	 ; , y
-	mov r24,r15	 ; , x
-	call ProjectileTerrain	 ; 
-	cpse r24,__zero_reg__	 ; ,
-	rjmp .L48	 ; 
-	mov r22,r16	 ; , y
-	mov r24,r15	 ; , x
-	call TeleporterProbe.part.0	 ; 
-	rjmp .L38	 ; 
-.L48:
-	ldi r24,lo8(2)	 ;  D.4581,
-.L38:
+	rcall .Ltp_probe
 	call ShotFlags	 ; 
 	sbrc r24,0	 ; ,
 	rjmp .L39	 ; 
@@ -1904,14 +1883,7 @@ Teleporter:
 	cpse r14,r18	 ;  i,
 	rjmp .L40	 ; 
 .L39:
-	mov r22,r16	 ; , y
-	mov r24,r15	 ; , x
-	call ProjectileTerrain	 ; 
-	cpse r24,__zero_reg__	 ; ,
-	rjmp .L41	 ; 
-	mov r22,r16	 ; , y
-	mov r24,r15	 ; , x
-	call TeleporterProbe.part.0	 ; 
+	rcall .Ltp_probe
 	tst r24	 ; 
 	breq .L42	 ; ,
 .L41:
@@ -1921,10 +1893,20 @@ Teleporter:
 	ori r24,lo8(-128)	 ;  D.4579,
 	std Y+4,r24	 ;  m_9(D)->hp, D.4579
 	ldi r24,lo8(2)	 ;  tmp133,
-	ldi r25,0	 ; 
-	std Y+7,r25	 ;  m_9(D)->due, tmp133
+	std Y+7,__zero_reg__	 ;  m_9(D)->due,
 	std Y+6,r24	 ;  m_9(D)->due, tmp133
 	rjmp .L43	 ; 
+.Ltp_probe:
+	mov r22,r16
+	mov r24,r15
+	call ProjectileTerrain
+	tst r24
+	brne 1f
+	mov r22,r16
+	mov r24,r15
+	jmp TeleporterProbe.part.0
+1:	ldi r24,lo8(2)
+	ret
 .L42:
 	ld r22,Y	 ; , m_9(D)->x
 	mov r24,r17	 ; , slot
@@ -1950,8 +1932,7 @@ Teleporter:
 	rjmp .L47	 ; 
 .L37:
 	ldi r24,lo8(10)	 ;  tmp139,
-	ldi r25,0	 ; 
-	std Y+7,r25	 ;  m_9(D)->due, tmp139
+	std Y+7,__zero_reg__	 ;  m_9(D)->due,
 	std Y+6,r24	 ;  m_9(D)->due, tmp139
 	ldi r24,lo8(96)	 ; ,
 	cpse r15,r24	 ;  phase,
@@ -2360,15 +2341,11 @@ PortalExits:
 	cpse r24,__zero_reg__	 ; ,
 	rjmp .L74	 ; 
 	mov r24,r28	 ;  D.4607, xx
-	ldi r25,0	 ;  D.4607
-	adiw r24,4	 ;  D.4607,
-	ldi r18,3	 ; ,
-	1:
-	lsr r25	 ;  D.4607
-	ror r24	 ;  D.4607
-	dec r18	 ; 
-	brne 1b
-	inc r25	 ; 
+	lsr r24
+	lsr r24
+	inc r24
+	lsr r24
+	ldi r25,1
 .L94:
 	call NesReadSlow	 ; 
 	sbrc r24,7	 ;  o,
@@ -2379,11 +2356,7 @@ PortalExits:
 	subi r25,-5	 ; ,
 	call NesReadSlow	 ; 
 	andi r24,lo8(-4)	 ;  D.4605,
-	ldi r25,0	 ;  D.4604
-	mov r18,r13	 ;  D.4604, yy
-	ldi r19,0	 ;  D.4604
-	cp r24,r18	 ;  D.4604, D.4604
-	cpc r25,r19	 ;  D.4604, D.4604
+	cp r24,r13	 ;  D.4604, D.4604
 	breq .L76	 ; ,
 	movw r24,r28	 ; , D.4604
 	subi r24,-128	 ; ,
@@ -2411,11 +2384,9 @@ PortalExits:
 	brsh .L81	 ; ,
 	lds r18,player_keys	 ;  player_keys, player_keys
 	lds r24,player_bombs	 ;  player_bombs, player_bombs
-	ldi r25,0	 ;  D.4604
 	add r24,r18	 ;  D.4604, player_keys
-	adc r25,__zero_reg__	 ;  D.4604
-	sbiw r24,16	 ;  D.4604,
-	brge .L74	 ; ,
+	cpi r24,16	 ;  D.4604,
+	brsh .L74	 ; ,
 	rjmp .L85	 ; 
 .L81:
 	cpi r24,lo8(2)	 ;  kind,
@@ -2510,22 +2481,15 @@ PortalTarget:
 	breq .L98	 ; ,
 	mov r24,r12	 ;  ax, sx
 	sub r24,r13	 ;  ax, x
-	cp r12,r13	 ;  sx, x
-	brlo .L99	 ; ,
-	mov r13,r24	 ;  ax, ax
-	rjmp .L100	 ; 
-.L99:
-	sub r13,r12	 ;  ax, sx
+	mov r13,r24
+	brcc .L100
+	neg r13
 .L100:
 	mov r25,r11	 ;  D.4616, sy
 	sub r25,r15	 ;  D.4616, y
-	cp r11,r15	 ;  sy, y
-	brlo .L101	 ; ,
-	mov r18,r25	 ;  ay, D.4616
-	rjmp .L102	 ; 
-.L101:
-	mov r18,r15	 ;  ay, y
-	sub r18,r11	 ;  ay, sy
+	mov r18,r25
+	brcc .L102
+	neg r18
 .L102:
 	add r18,r13	 ;  last, ax
 	andi r24,lo8(-128)	 ;  nx,
@@ -2564,12 +2528,9 @@ PortalTarget:
 	rjmp .L113	 ; 
 	rjmp .L98	 ; 
 .L111:
-	mov r9,r25	 ;  last, last
 	mov r10,r18	 ;  last, last
-	rjmp .L117	 ; 
 .L113:
 	mov r9,r25	 ;  last, last
-.L117:
 	mov r14,r28	 ;  source, source
 .L98:
 	movw r24,r16	 ; , D.4617
@@ -2671,21 +2632,19 @@ TeleportTick:
 	mov r24,r17	 ; , slot
 	call PortalExits	 ; 
 	mov r14,r24	 ;  mask,
-	bst r29,7	 ;  buttons,
-	clr r24	 ;  D.4626
-	bld r24,0	 ;  D.4626
-	bst r29,6	 ;  buttons,
-	clr r25	 ;  D.4626
-	bld r25,0	 ;  D.4626
-	sub r24,r25	 ;  x, D.4626
-	bst r29,5	 ;  buttons,
-	clr r22	 ;  D.4626
-	bld r22,0	 ;  D.4626
-	swap r29	 ;  D.4626
-	andi r29,1	 ;  D.4626
-	sub r22,r29	 ;  y, D.4626
+	clr r24
+	sbrc r29,7
+	inc r24
+	sbrc r29,6
+	dec r24
+	clr r22
+	sbrc r29,5
+	inc r22
+	sbrc r29,4
+	dec r22
 	cpse r24,__zero_reg__	 ;  x,
 	rjmp .L126	 ; 
+	tst r22
 	breq .L127	 ; ,
 .L126:
 	call Facing	 ; 
@@ -2932,27 +2891,17 @@ Reveal:
 .L143:
 	mov r12,__zero_reg__	 ;  c
 .L144:
-	mov r14,r11	 ;  D.4637, r
-	mov r15,__zero_reg__	 ;  D.4637
-	add r14,r6	 ;  D.4637, D.4635
-	adc r15,__zero_reg__	 ;  D.4637
-	movw r18,r14	 ;  D.4634, D.4637
-	ldi r24,6	 ; ,
-	1:
-	lsl r18	 ;  D.4634
-	rol r19	 ;  D.4634
-	dec r24	 ; 
-	brne 1b
-	mov r14,r12	 ;  D.4637, c
-	mov r15,__zero_reg__	 ;  D.4637
-	add r14,r5	 ;  D.4637, D.4635
-	adc r15,__zero_reg__	 ;  D.4637
-	movw r24,r14	 ;  D.4634, D.4637
-	andi r24,63	 ;  D.4634,
-	clr r25	 ;  D.4634
-	movw r14,r18	 ;  cell, D.4634
-	add r14,r24	 ;  cell, D.4634
-	adc r15,r25	 ;  cell, D.4634
+	mov r14,r11	 ;  r + r6
+	add r14,r6
+	ldi r24,64
+	mul r14,r24
+	movw r14,r0
+	clr __zero_reg__
+	mov r24,r12	 ;  (c + r5) & 63
+	add r24,r5
+	andi r24,63
+	add r14,r24
+	adc r15,__zero_reg__
 	ldi r22,lo8(1)	 ; ,
 	movw r24,r14	 ; , cell
 	subi r24,-64	 ; ,
@@ -3054,31 +3003,22 @@ Ricochet:
 	lsr r25	 ;  D.4655
 	ror r24	 ;  D.4655
 	sub r24,r10	 ;  ry, y
-	cpi r18,lo8(3)	 ;  rx,
-	brlo .L173	 ; ,
-	cpi r18,lo8(6)	 ;  rx,
-	brlo .L174	 ; ,
-	ldi r25,lo8(6)	 ;  D.4651,
-	rjmp .L160	 ; 
-.L173:
-	ldi r25,0	 ;  D.4651
-	rjmp .L160	 ; 
-.L174:
-	ldi r25,lo8(3)	 ;  D.4651,
-.L160:
-	cpi r24,lo8(3)	 ;  ry,
-	brlo .L175	 ; ,
-	cpi r24,lo8(6)	 ;  ry,
-	brlo .L176	 ; ,
-	ldi r24,lo8(2)	 ;  D.4651,
-	rjmp .L161	 ; 
-.L175:
-	ldi r24,0	 ;  D.4651
-	rjmp .L161	 ; 
-.L176:
-	ldi r24,lo8(1)	 ;  D.4651,
-.L161:
-	add r24,r25	 ;  sector, D.4651
+	ldi r25,0
+	cpi r18,lo8(3)
+	brlo 1f
+	ldi r25,lo8(3)
+	cpi r18,lo8(6)
+	brlo 1f
+	ldi r25,lo8(6)
+1:	mov r18,r24
+	ldi r24,0
+	cpi r18,lo8(3)
+	brlo 2f
+	inc r24
+	cpi r18,lo8(6)
+	brlo 2f
+	inc r24
+2:	add r24,r25	 ;  sector, D.4651
 	ldi r25,0	 ;  D.4655
 	subi r24,-50	 ; ,
 	sbci r25,46	 ; ,
@@ -3092,17 +3032,14 @@ Ricochet:
 	ldi r16,0	 ;  n
 	mov r13,__zero_reg__	 ;  mask
 .L170:
-	mov r14,r16	 ;  n, n
-	mov r15,__zero_reg__	 ;  n
-	lsl r14	 ;  D.4656
-	rol r15	 ;  D.4656
-	mov r24,r17	 ;  D.4654, side
-	lsr r24	 ;  D.4654
-	ldi r18,lo8(8)	 ; ,
-	mul r24,r18	 ;  D.4654,
-	add r14,r0	 ;  D.4655
-	adc r15,r1	 ;  D.4655
-	clr __zero_reg__
+	mov r24,r17
+	andi r24,lo8(6)
+	lsl r24
+	lsl r24
+	add r24,r16
+	add r24,r16
+	mov r14,r24
+	clr r15
 	movw r24,r14	 ; , D.4655
 	subi r24,-59	 ; ,
 	sbci r25,46	 ; ,
@@ -3112,11 +3049,8 @@ Ricochet:
 	subi r24,-60	 ; ,
 	sbci r25,46	 ; ,
 	call SpiReadByte1	 ; 
-	mov r18,r13	 ;  D.4656, mask
-	ldi r19,0	 ;  D.4656
-	movw r14,r18	 ;  D.4656, D.4656
-	lsl r14	 ;  D.4656
-	rol r15	 ;  D.4656
+	mov r14,r13
+	lsl r14
 	ldi r25,lo8(-1)	 ; ,
 	cp r11,r25	 ;  D.4654,
 	breq .L177	 ; ,

@@ -2566,7 +2566,6 @@ StreamAsset:
 	cpc r15,__zero_reg__	 ;  remaining
 	breq .L23	 ; ,
 	movw r4,r12	 ;  D.4486, remaining
-	movw r6,r14	 ;  D.4486, remaining
 	ldi r24,1	 ; ,
 	cp r12,r24	 ;  remaining,
 	ldi r24,2	 ; ,
@@ -2577,10 +2576,7 @@ StreamAsset:
 	mov r4,__zero_reg__	 ;  D.4486
 	ldi r24,lo8(2)	 ; ,
 	mov r5,r24	 ;  D.4486,
-	mov r6,__zero_reg__	 ;  D.4486
-	mov r7,__zero_reg__	 ;  D.4486
 .L8:
-	movw r16,r4	 ;  n, D.4486
 	movw r22,r4	 ; , D.4486
 	ldi r24,lo8(s240_workspace+41)	 ; ,
 	ldi r25,hi8(s240_workspace+41)	 ; ,
@@ -2604,7 +2600,7 @@ StreamAsset:
 	cpc r10,r24	 ;  address,
 	cpc r11,r24	 ;  address,
 	breq .L11	 ; ,
-	movw r18,r16	 ; , n
+	movw r18,r4	 ; , n
 	ldi r20,lo8(s240_workspace+41)	 ; ,
 	ldi r21,hi8(s240_workspace+41)	 ; ,
 	movw r22,r8	 ; , address
@@ -2612,13 +2608,13 @@ StreamAsset:
 	call SpiRamWriteFrom	 ; 
 	add r8,r4	 ;  address, D.4486
 	adc r9,r5	 ;  address, D.4486
-	adc r10,r6	 ;  address, D.4486
-	adc r11,r7	 ;  address, D.4486
+	adc r10,__zero_reg__	 ;  address
+	adc r11,__zero_reg__	 ;  address
 .L11:
 	sub r12,r4	 ;  remaining, D.4486
 	sbc r13,r5	 ;  remaining, D.4486
-	sbc r14,r6	 ;  remaining, D.4486
-	sbc r15,r7	 ;  remaining, D.4486
+	sbc r14,__zero_reg__	 ;  remaining
+	sbc r15,__zero_reg__	 ;  remaining
 	rjmp .L7	 ; 
 .L23:
 	ldi r24,0	 ;  D.4485
@@ -2719,8 +2715,7 @@ LevelRestore:
 /* stack size = 0 */
 .L__stack_usage = 0
 	ldi r20,lo8(15)	 ; ,
-	call LevelRestorePart	 ; 
-	ret
+	jmp LevelRestorePart	 ;
 	.size	LevelRestore, .-LevelRestore
 /* #APP */
 	.global wall_dx, wall_dy, wall_shape, wall_shape_rows, Stamp, bg_encode
@@ -2744,8 +2739,7 @@ HudByte:
 	movw r24,r18	 ;  D.4499,
 	subi r24,126	 ; ,
 	sbci r25,1	 ; ,
-	call SpiReadByte1	 ; 
-	ret
+	jmp SpiReadByte1	 ;
 	.size	HudByte, .-HudByte
 	.section	.progmem.data.bg_encode
 	.type	hud_pair, @object
@@ -2785,8 +2779,7 @@ FireballArt:
 	ldi r23,hi8(s240_pair_lut)	 ; ,
 	ldi r24,lo8(s240_pair_lut+128)	 ; ,
 	ldi r25,hi8(s240_pair_lut+128)	 ; ,
-	call FireballPixels	 ; 
-	ret
+	jmp FireballPixels	 ;
 	.size	FireballArt, .-FireballArt
 	.section	.text.RestorePairLut,"ax",@progbits
 	.type	RestorePairLut, @function
@@ -2799,8 +2792,7 @@ RestorePairLut:
 	ldi r23,hi8(hero_colors)	 ; ,
 	ldi r24,lo8(s240_pair_lut)	 ; ,
 	ldi r25,hi8(s240_pair_lut)	 ; ,
-	call PairLut	 ; 
-	ret
+	jmp PairLut	 ;
 	.size	RestorePairLut, .-RestorePairLut
 	.section	.text.RenderCheckpoint,"ax",@progbits
 	.type	RenderCheckpoint, @function
@@ -2984,35 +2976,16 @@ LinkJoined:
 .global	LevelMarker
 	.type	LevelMarker, @function
 LevelMarker:
-	push r2	 ; 
-	push r3	 ; 
-	push r5	 ; 
-	push r6	 ; 
-	push r7	 ; 
-	push r8	 ; 
-	push r9	 ; 
-	push r10	 ; 
-	push r11	 ; 
-	push r12	 ; 
-	push r13	 ; 
-	push r14	 ; 
-	push r15	 ; 
-	push r16	 ; 
-	push r17	 ; 
-	push r28	 ; 
-	push r29	 ; 
-	in r28,__SP_L__	 ; 
-	in r29,__SP_H__	 ; 
-	sbiw r28,21	 ; ,
-	in __tmp_reg__,__SREG__
-	cli
-	out __SP_H__,r29	 ; ,
-	out __SREG__,__tmp_reg__
-	out __SP_L__,r28	 ; ,
+	ldi r26,lo8(21)	 ; 
+	ldi r27,0	 ; 
+	ldi r30,lo8(gs(1f))
+	ldi r31,hi8(gs(1f))
+	jmp __prologue_saves__	 ; 
+1:
 /* prologue: function */
 /* frame size = 21 */
-/* stack size = 38 */
-.L__stack_usage = 38
+/* stack size = 39 */
+.L__stack_usage = 39
 	mov r5,r24	 ;  x, x
 	mov r13,r22	 ;  y, y
 	mov r9,r20	 ;  show, show
@@ -3076,36 +3049,18 @@ LevelMarker:
 	add r24,r18	 ;  D.4550, D.4550
 	cpi r24,lo8(3)	 ;  D.4550,
 	brsh .L52	 ; ,
+	ldi r20,lo8(40)
+	mul r24,r20
+	mov r24,r0
 	ldd r30,Y+4	 ;  D.4550, m.direction
-	ldi r19,0	 ;  D.4551
-	subi r18,18	 ;  D.4551,
-	sbc r19,__zero_reg__	 ;  D.4551
-	ldi r20,lo8(40)	 ;  tmp165,
-	mul r20,r18	 ;  tmp165, D.4551
-	movw r24,r0	 ;  D.4551
-	mul r20,r19	 ;  tmp165, D.4551
-	add r25,r0	 ;  D.4551
+	ldi r18,lo8(5)
+	mul r30,r18
+	add r24,r0
+	mov r25,r1
 	clr __zero_reg__
-	movw r20,r24	 ;  D.4552, D.4551
-	lsl r25	 ; 
-	sbc r22,r22	 ; 
-	sbc r23,r23	 ; 
-	ldi r18,lo8(5)	 ; ,
-	mul r30,r18	 ;  D.4550,
-	movw r24,r0	 ;  D.4551
-	clr __zero_reg__
-	mov __tmp_reg__,r25	 ; 
-	lsl r0	 ; 
-	sbc r26,r26	 ; 
-	sbc r27,r27	 ; 
-	add r24,r20	 ;  D.4552, D.4552
-	adc r25,r21	 ;  D.4552, D.4552
-	adc r26,r22	 ;  D.4552, D.4552
-	adc r27,r23	 ;  D.4552, D.4552
-	subi r24,-64	 ;  D.4552,
-	sbci r25,-64	 ;  D.4552,
-	sbci r26,-1	 ;  D.4552,
-	sbci r27,-1	 ;  D.4552,
+	adc r25,__zero_reg__
+	subi r24,-64
+	sbci r25,-64
 	ldi r20,lo8(5)	 ; ,
 	movw r22,r28	 ; ,
 	subi r22,-17	 ; ,
@@ -3186,91 +3141,60 @@ LevelMarker:
 	call Descriptor	 ; 
 	ldi r24,lo8(8)	 ; ,
 	mul r13,r24	 ;  y,
-	movw r2,r0	 ;  D.4549
+	movw r18,r0	 ;  y*8
 	clr __zero_reg__
-	mov r8,r5	 ;  x, x
-	mov r9,__zero_reg__	 ;  x
-	lsl r8	 ;  D.4549
-	rol r9	 ;  D.4549
-	mov r10,__zero_reg__	 ;  D.4552
-	mov r11,__zero_reg__	 ;  D.4552
-	movw r24,r28	 ; ,
-	adiw r24,1	 ; ,
-	movw r6,r24	 ;  ivtmp.169,
-	ldi r16,0	 ;  ivtmp.162
-	ldi r17,0	 ;  ivtmp.162
-.L65:
-	movw r18,r2	 ;  D.4549, D.4549
-	add r18,r16	 ;  D.4549, ivtmp.162
-	adc r19,r17	 ;  D.4549, ivtmp.162
-	ldi r26,lo8(-122)	 ; ,
-	ldi r27,0	 ; 
+	ldi r26,lo8(-122)	 ;  134
+	ldi r27,0
 	call __umulhisi3
-	movw r12,r22	 ;  D.4552, D.4552
-	movw r14,r24	 ;  D.4552, D.4552
-	add r12,r8	 ;  D.4552, D.4552
-	adc r13,r9	 ;  D.4552, D.4552
-	adc r14,r10	 ;  D.4552, D.4552
-	adc r15,r11	 ;  D.4552, D.4552
-	movw r26,r14	 ;  D.4552, D.4552
-	movw r24,r12	 ;  D.4552, D.4552
-	subi r25,-64	 ;  D.4552,
-	sbci r26,-1	 ;  D.4552,
-	sbci r27,-1	 ;  D.4552,
+	mov r20,r5
+	clr r21
+	lsl r20
+	rol r21
+	add r22,r20
+	adc r23,r21
+	adc r24,__zero_reg__
+	subi r23,-64	 ;  +LEVEL_PANORAMA (0x4000)
+	sbci r24,-1
+	movw r12,r22
+	mov r14,r24
+	movw r6,r28
+	adiw r28,0	 ; 
+	ldi r18,1
+	add r6,r18
+	adc r7,__zero_reg__
+	ldi r16,8
+.L65:
 	ldi r18,lo8(2)	 ; ,
 	movw r20,r6	 ; , ivtmp.169
-	movw r22,r24	 ; , D.4552
-	mov r24,r26	 ; , D.4552
+	movw r22,r12	 ; , D.4552
+	mov r24,r14	 ; , D.4552
 	call SpiWriteSmall	 ; 
 	ldi r25,lo8(2)	 ; ,
 	cp r25,r5	 ; , x
 	brlo .L62	 ; ,
-	movw r26,r14	 ;  D.4552, D.4552
-	movw r24,r12	 ;  D.4552, D.4552
-	subi r24,-128	 ;  D.4552,
-	sbci r25,-65	 ;  D.4552,
-	sbci r26,-1	 ;  D.4552,
-	sbci r27,-1	 ;  D.4552,
+	movw r22,r12
+	mov r24,r14
+	subi r22,-128
+	sbci r23,-1
+	sbci r24,-1
 	ldi r18,lo8(2)	 ; ,
 	movw r20,r6	 ; , ivtmp.169
-	movw r22,r24	 ; , D.4552
-	mov r24,r26	 ; , D.4552
 	call SpiWriteSmall	 ; 
 .L62:
-	subi r16,-1	 ;  ivtmp.162,
-	sbci r17,-1	 ;  ivtmp.162,
+	ldi r18,lo8(-122)
+	add r12,r18
+	adc r13,__zero_reg__
+	adc r14,__zero_reg__
 	ldi r18,2	 ; ,
 	add r6,r18	 ;  ivtmp.169,
 	adc r7,__zero_reg__	 ;  ivtmp.169
-	cpi r16,8	 ;  ivtmp.162,
-	cpc r17,__zero_reg__	 ;  ivtmp.162
+	dec r16
 	brne .L65	 ; ,
 .L51:
 /* epilogue start */
 	adiw r28,21	 ; ,
-	in __tmp_reg__,__SREG__
-	cli
-	out __SP_H__,r29	 ; ,
-	out __SREG__,__tmp_reg__
-	out __SP_L__,r28	 ; ,
-	pop r29	 ; 
-	pop r28	 ; 
-	pop r17	 ; 
-	pop r16	 ; 
-	pop r15	 ; 
-	pop r14	 ; 
-	pop r13	 ; 
-	pop r12	 ; 
-	pop r11	 ; 
-	pop r10	 ; 
-	pop r9	 ; 
-	pop r8	 ; 
-	pop r7	 ; 
-	pop r6	 ; 
-	pop r5	 ; 
-	pop r3	 ; 
-	pop r2	 ; 
-	ret
+	ldi r30,lo8(18)	 ; 
+	jmp __epilogue_restores__	 ; 
 	.size	LevelMarker, .-LevelMarker
 /* #APP */
 	.global StreamAsset
@@ -3295,8 +3219,7 @@ WorldPalette:
 	ldi r23,lo8(-95)	 ; ,
 	ldi r24,lo8(1)	 ; ,
 	ldi r25,0	 ; 
-	call PaletteSpi	 ; 
-	ret
+	jmp PaletteSpi	 ;
 	.size	WorldPalette, .-WorldPalette
 .global	join_baseline
 	.section	.bss.join_baseline,"aw",@nobits
@@ -3340,9 +3263,7 @@ PackedLoad:
 .L70:
 	ldi r22,0	 ; 
 	ldi r23,lo8(2)	 ; ,
-	ldi r24,lo8(s240_workspace+41)	 ; ,
-	ldi r25,hi8(s240_workspace+41)	 ; ,
-	call ReadExact	 ; 
+	rcall .Lpk_read41
 	tst r24	 ; 
 	breq .L72	 ; ,
 	lds r30,gauntlet_level	 ;  D.4569, gauntlet_level
@@ -3363,9 +3284,7 @@ PackedLoad:
 	rjmp .L72	 ; 
 	ldi r22,lo8(4)	 ; ,
 	ldi r23,0	 ; 
-	ldi r24,lo8(s240_workspace+41)	 ; ,
-	ldi r25,hi8(s240_workspace+41)	 ; ,
-	call ReadExact	 ; 
+	rcall .Lpk_read41
 	tst r24	 ; 
 	breq .L72	 ; ,
 	ldi r30,lo8(s240_workspace)	 ;  tmp119,
@@ -3382,9 +3301,7 @@ PackedLoad:
 	lsl r22	 ;  D.4569
 	lsl r22	 ;  D.4569
 	ldi r23,0	 ;  D.4573
-	ldi r24,lo8(s240_workspace+41)	 ; ,
-	ldi r25,hi8(s240_workspace+41)	 ; ,
-	call ReadExact	 ; 
+	rcall .Lpk_read41
 	tst r24	 ; 
 	breq .L72	 ; ,
 	mov r24,r13	 ;  D.4572, D.4569
@@ -3480,6 +3397,10 @@ PackedLoad:
 	in r29,__SP_H__	 ; 
 	ldi r30, lo8(7)	 ; 
 	jmp __epilogue_restores__ + ((18 - 7) * 2)	 ; 
+.Lpk_read41:
+	ldi r24,lo8(s240_workspace+41)
+	ldi r25,hi8(s240_workspace+41)
+	jmp ReadExact
 	.size	PackedLoad, .-PackedLoad
 /* #APP */
 	.global PackedLoad,StreamAsset,level_marker_tile
@@ -3622,7 +3543,6 @@ LinkLoadLevel:
 	movw r24,r22	 ; , crc
 	call LoadLevel	 ; 
 	sts s240_error,r24	 ;  s240_error, D.4591
-	lds r24,s240_error	 ;  D.4591, s240_error
 	cpse r24,__zero_reg__	 ;  D.4591,
 	rjmp .L101	 ; 
 	ldi r24,lo8(1)	 ;  D.4594,
@@ -3660,42 +3580,28 @@ LinkRebuildWorld:
 	mov r15,__zero_reg__	 ;  ivtmp.215
 	mov r13,__zero_reg__	 ;  y
 .L103:
-	movw r10,r14	 ;  D.4618, ivtmp.215
-	ldi r24,64	 ; ,
-	add r10,r24	 ;  D.4618,
-	adc r11,__zero_reg__	 ;  D.4618
 	movw r28,r14	 ;  ivtmp.201, ivtmp.215
 	subi r28,-32	 ;  ivtmp.201,
 	sbci r29,-17	 ;  ivtmp.201,
 	mov r12,__zero_reg__	 ;  x
 .L104:
-	ldi r20,lo8(2)	 ; ,
-	ldi r22,lo8(s240_pair_lut+64)	 ; ,
-	ldi r23,hi8(s240_pair_lut+64)	 ; ,
-	movw r24,r28	 ; , ivtmp.201
-	call SpiReadSmall0	 ; 
-	ldi r20,lo8(2)	 ; ,
-	ldi r22,lo8(s240_pair_lut+68)	 ; ,
-	ldi r23,hi8(s240_pair_lut+68)	 ; ,
-	movw r24,r28	 ; , ivtmp.201
-	subi r25,-15	 ; ,
-	call SpiReadSmall0	 ; 
-	movw r16,r10	 ;  D.4618, D.4618
-	sub r16,r14	 ;  D.4618, ivtmp.215
-	sbc r17,r15	 ;  D.4618, ivtmp.215
-	add r16,r28	 ;  D.4618, ivtmp.201
-	adc r17,r29	 ;  D.4618, ivtmp.201
-	ldi r20,lo8(2)	 ; ,
-	ldi r22,lo8(s240_pair_lut+66)	 ; ,
-	ldi r23,hi8(s240_pair_lut+66)	 ; ,
-	movw r24,r16	 ; , D.4618
-	call SpiReadSmall0	 ; 
-	ldi r20,lo8(2)	 ; ,
-	ldi r22,lo8(s240_pair_lut+70)	 ; ,
-	ldi r23,hi8(s240_pair_lut+70)	 ; ,
-	movw r24,r16	 ; , D.4618
-	subi r25,-15	 ; ,
-	call SpiReadSmall0	 ; 
+	ldi r22,lo8(s240_pair_lut+64)
+	movw r24,r28
+	rcall .Lrw_read2
+	ldi r22,lo8(s240_pair_lut+68)
+	movw r24,r28
+	subi r25,-15
+	rcall .Lrw_read2
+	movw r16,r28
+	subi r16,-64
+	sbci r17,-1
+	ldi r22,lo8(s240_pair_lut+66)
+	movw r24,r16
+	rcall .Lrw_read2
+	ldi r22,lo8(s240_pair_lut+70)
+	movw r24,r16
+	subi r25,-15
+	rcall .Lrw_read2
 	ldi r16,lo8(15)	 ; ,
 	ldi r18,lo8(s240_pair_lut+68)	 ; ,
 	ldi r19,hi8(s240_pair_lut+68)	 ; ,
@@ -3730,6 +3636,10 @@ LinkRebuildWorld:
 	in r29,__SP_H__	 ; 
 	ldi r30, lo8(10)	 ; 
 	jmp __epilogue_restores__ + ((18 - 10) * 2)	 ; 
+.Lrw_read2:
+	ldi r20,lo8(2)
+	ldi r23,hi8(s240_pair_lut+64)
+	jmp SpiReadSmall0
 	.size	LinkRebuildWorld, .-LinkRebuildWorld
 	.section	.text.LinkVideoRestore,"ax",@progbits
 .global	LinkVideoRestore
@@ -3743,10 +3653,8 @@ LinkVideoRestore:
 	ldi r24,0	 ; 
 	call HeroesLoad	 ; 
 	sts s240_error,r24	 ;  s240_error, D.4623
-	lds r24,s240_error	 ;  D.4623, s240_error
 	tst r24	 ;  D.4623
 	breq .L107	 ; ,
-	lds r24,s240_error	 ;  D.4623, s240_error
 	call GameError	 ; 
 	ldi r24,0	 ;  D.4622
 	rjmp .L108	 ; 
@@ -3882,7 +3790,6 @@ FrontPreload:
 	rjmp .L125	 ; 
 	call SpiRamInitGetSize	 ; 
 	sts gauntlet_spi_banks,r24	 ;  gauntlet_spi_banks, D.4633
-	lds r24,gauntlet_spi_banks	 ;  D.4633, gauntlet_spi_banks
 	cpi r24,lo8(2)	 ;  D.4633,
 	brsh .+2	 ; 
 	rjmp .L126	 ; 
@@ -4024,16 +3931,14 @@ FrontWipeRow:
 	ldi r20,lo8(6)	 ; ,
 	movw r22,r18	 ; , row
 	subi r25,-112	 ; ,
-	call SpiReadSmall0	 ; 
-	ret
+	jmp SpiReadSmall0	 ;
 .L130:
 	ldi r20,lo8(6)	 ; ,
 	ldi r21,0	 ; 
 	ldi r22,lo8(-36)	 ; ,
 	ldi r23,0	 ; 
 	movw r24,r18	 ; , row
-	call memset	 ; 
-	ret
+	jmp memset	 ;
 	.size	FrontWipeRow, .-FrontWipeRow
 /* #APP */
 	.global FrontPalette,FrontWipeRow
@@ -4041,21 +3946,16 @@ FrontWipeRow:
 	.section	.text.FrontLevel,"ax",@progbits
 	.type	FrontLevel, @function
 FrontLevel:
-	push r8	 ; 
-	push r9	 ; 
-	push r11	 ; 
-	push r12	 ; 
-	push r13	 ; 
-	push r14	 ; 
-	push r15	 ; 
-	push r16	 ; 
-	push r17	 ; 
-	push r28	 ; 
-	push r29	 ; 
+	clr r26
+	clr r27
+	ldi r30,lo8(gs(1f))
+	ldi r31,hi8(gs(1f))
+	jmp __prologue_saves__+((18 - 12) * 2)	 ; 
+1:
 /* prologue: function */
 /* frame size = 0 */
-/* stack size = 11 */
-.L__stack_usage = 11
+/* stack size = 12 */
+.L__stack_usage = 12
 	call ApuSilence	 ; 
 	ldi r22,lo8(8)	 ; ,
 	ldi r24,lo8(100)	 ; ,
@@ -4063,16 +3963,13 @@ FrontLevel:
 	mov r14,__zero_reg__	 ;  previous
 	mov r15,__zero_reg__	 ;  previous
 .L147:
-	ldi r24,0	 ;  tmp130
-	ldi r25,lo8(1)	 ; ,
 	ldi r30,lo8(s240_pair_lut)	 ;  tmp129,
 	ldi r31,hi8(s240_pair_lut)	 ; ,
 	movw r26,r30	 ; , tmp129
-	movw r18,r24	 ; , tmp130
+	clr r18
 	0:
 	st X+,__zero_reg__	 ; 
-	subi r18,1	 ; 
-	sbci r19,0	 ; 
+	dec r18	 ; 
 	brne 0b
 	movw r28,r30	 ;  ivtmp.253,
 	mov r11,__zero_reg__	 ;  y
@@ -4195,18 +4092,10 @@ gauntlet_level_select_ready:
 	ldi r24,0	 ; 
 	call FadeOut	 ; 
 /* epilogue start */
-	pop r29	 ; 
-	pop r28	 ; 
-	pop r17	 ; 
-	pop r16	 ; 
-	pop r15	 ; 
-	pop r14	 ; 
-	pop r13	 ; 
-	pop r12	 ; 
-	pop r11	 ; 
-	pop r9	 ; 
-	pop r8	 ; 
-	ret
+	in r28,__SP_L__
+	in r29,__SP_H__
+	ldi r30,lo8(12)
+	jmp __epilogue_restores__+((18 - 12) * 2)	 ; 
 	.size	FrontLevel, .-FrontLevel
 /* #APP */
 	.global FrontPreload,ScreenFade,FrontLevel
@@ -4261,10 +4150,8 @@ PauseScreen:
 	rjmp .L151	 ; 
 	call PauseLoad	 ; 
 	sts s240_error,r24	 ;  s240_error, D.4705
-	lds r24,s240_error	 ;  D.4705, s240_error
 	tst r24	 ;  D.4705
 	breq .L152	 ; ,
-	lds r24,s240_error	 ;  D.4705, s240_error
 	call GameError	 ; 
 	ldi r24,lo8(-128)	 ;  tmp88,
 	sts hud_valid,r24	 ;  hud_valid, tmp88
@@ -4337,30 +4224,25 @@ PauseScreen:
 	lds r20,player_treasure	 ;  player_treasure, player_treasure
 	lds r21,player_treasure+1	 ;  player_treasure, player_treasure
 	ldi r22,lo8(10)	 ; ,
-	mov r24,r28	 ; , x
-	call PauseNumber	 ; 
+	rcall .Lpause_num
 	lds r20,player_health	 ;  player_health, player_health
 	lds r21,player_health+1	 ;  player_health, player_health
 	ldi r22,lo8(11)	 ; ,
-	mov r24,r28	 ; , x
-	call PauseNumber	 ; 
+	rcall .Lpause_num
 	lds r22,player_rank	 ; , player_rank
 	lds r24,player_class	 ; , player_class
 	call HeroHealth	 ; 
 	movw r20,r24	 ; , D.4707
 	ldi r22,lo8(12)	 ; ,
-	mov r24,r28	 ; , x
-	call PauseNumber	 ; 
+	rcall .Lpause_num
 	lds r20,player_keys	 ;  player_keys, player_keys
 	ldi r21,0	 ;  D.4707
 	ldi r22,lo8(13)	 ; ,
-	mov r24,r28	 ; , x
-	call PauseNumber	 ; 
+	rcall .Lpause_num
 	lds r20,player_bombs	 ;  player_bombs, player_bombs
 	ldi r21,0	 ;  D.4707
 	ldi r22,lo8(14)	 ; ,
-	mov r24,r28	 ; , x
-	call PauseNumber	 ; 
+	rcall .Lpause_num
 	cpse r29,__zero_reg__	 ;  who
 	call PlayerSwap	 ; 
 .L157:
@@ -4421,6 +4303,9 @@ PauseScreen:
 	pop r28	 ; 
 	pop r17	 ; 
 	ret
+.Lpause_num:
+	mov r24,r28
+	jmp PauseNumber
 	.size	PauseScreen, .-PauseScreen
 	.section	.text.RankScreen,"ax",@progbits
 .global	RankScreen
@@ -4631,7 +4516,6 @@ gauntlet_hint_ready:
 	sts s240_error,r24	 ;  s240_error, D.4736
 	tst r24	 ;  D.4736
 	breq .L216	 ; ,
-	lds r24,s240_error	 ;  D.4736, s240_error
 	call GameError	 ; 
 .L190:
 	ldi r24,0	 ; 
@@ -4644,11 +4528,7 @@ gauntlet_hint_ready:
 	sts s240_enabled,__zero_reg__	 ;  s240_enabled,
 	rjmp .L214	 ; 
 .L216:
-	ldi r22,lo8(-32)	 ; ,
-	ldi r24,lo8(20)	 ; ,
-	call PresentScreen	 ; 
-	ldi r24,lo8(1)	 ; ,
-	call ScreenFade	 ; 
+	call SceneShow	 ; 
 	call LinkResume	 ; 
 /* #APP */
  ;  160 "../routes.inc" 1
@@ -4695,8 +4575,7 @@ SceneBegin:
 	ldi r22,lo8(1)	 ; ,
 	ldi r24,lo8(36)	 ; ,
 	call SetRenderingParameters	 ; 
-	call WaitFrame	 ; 
-	ret
+	jmp WaitFrame	 ; 
 	.size	SceneBegin, .-SceneBegin
 	.section	.text.SceneShow,"ax",@progbits
 	.type	SceneShow, @function
@@ -4709,8 +4588,7 @@ SceneShow:
 	ldi r24,lo8(20)	 ; ,
 	call PresentScreen	 ; 
 	ldi r24,lo8(1)	 ; ,
-	call ScreenFade	 ; 
-	ret
+	jmp ScreenFade	 ; 
 	.size	SceneShow, .-SceneShow
 /* #APP */
 	.global SceneBegin,SceneShow
@@ -4780,10 +4658,8 @@ gauntlet_boot_ready:
 	ldi r25,0	 ; 
 	call LoadLevel	 ; 
 	sts s240_error,r24	 ;  s240_error, D.4748
-	lds r24,s240_error	 ;  D.4748, s240_error
 	tst r24	 ;  D.4748
 	breq .L224	 ; ,
-	lds r24,s240_error	 ;  D.4748, s240_error
 	call GameError	 ; 
 .L225:
 	ldi r24,0	 ; 
@@ -4850,9 +4726,8 @@ gauntlet_checkpoint_waiting:
 	ldd r18,Y+3	 ;  buttons, buttons
 	ldd r19,Y+4	 ;  buttons, buttons
 	or r18,r19	 ;  buttons
-	breq .+2	 ; 
-	rjmp .L234	 ; 
-	or r24,r25	 ;  D.4749
+	or r18,r24	 ;  D.4749
+	or r18,r25
 	breq .+2	 ; 
 	rjmp .L234	 ; 
 	lds r24,demo_wait	 ;  demo_wait, demo_wait
@@ -4884,66 +4759,20 @@ gauntlet_checkpoint_waiting:
 	subi r24,lo8(-(-1))	 ;  D.4748,
 	sts demo_wait,r24	 ;  demo_wait, D.4748
 	lds r22,demo_input	 ;  D.4748, demo_input
-	mov r24,r22	 ;  D.4747, D.4748
-	sbrc r22,0	 ;  D.4747,
-	rjmp .L266	 ; 
-	ldi r20,0	 ;  D.4747
-	ldi r21,0	 ;  D.4747
-	rjmp .L235	 ; 
-.L266:
-	ldi r20,lo8(-128)	 ;  D.4747,
-	ldi r21,0	 ;  D.4747
-.L235:
-	sbrc r24,1	 ;  D.4747,
-	rjmp .L267	 ; 
-	ldi r18,0	 ;  D.4747
-	ldi r19,0	 ;  D.4747
-	rjmp .L236	 ; 
-.L267:
-	ldi r18,lo8(64)	 ;  D.4747,
-	ldi r19,0	 ;  D.4747
-.L236:
-	or r20,r18	 ;  D.4747, D.4747
-	or r21,r19	 ;  D.4747, D.4747
-	sbrc r24,2	 ;  D.4747,
-	rjmp .L268	 ; 
-	ldi r18,0	 ;  D.4747
-	ldi r19,0	 ;  D.4747
-	rjmp .L237	 ; 
-.L268:
-	ldi r18,lo8(32)	 ;  D.4747,
-	ldi r19,0	 ;  D.4747
-.L237:
-	or r18,r20	 ;  D.4747, D.4747
-	or r19,r21	 ;  D.4747, D.4747
-	sbrc r24,3	 ;  D.4747,
-	rjmp .L269	 ; 
-	ldi r20,0	 ;  D.4747
-	ldi r21,0	 ;  D.4747
-	rjmp .L238	 ; 
-.L269:
-	ldi r20,lo8(16)	 ;  D.4747,
-	ldi r21,0	 ;  D.4747
-.L238:
-	or r20,r18	 ;  D.4747, D.4747
-	or r21,r19	 ;  D.4747, D.4747
-	sbrs r22,7	 ;  D.4748,
-	rjmp .L270	 ; 
-	ldi r18,0	 ;  D.4747
-	ldi r19,lo8(1)	 ;  D.4747,
-	rjmp .L239	 ; 
-.L270:
-	ldi r18,0	 ;  D.4747
-	ldi r19,0	 ;  D.4747
-.L239:
-	bst r24,6	 ;  D.4747,
-	clr r12	 ;  D.4750
-	bld r12,0	 ;  D.4750
-	mov r13,__zero_reg__	 ;  D.4750
-	or r18,r20	 ;  D.4747, D.4747
-	or r19,r21	 ;  D.4747, D.4747
-	or r18,r12	 ;  D.4747, D.4750
-	or r19,r13	 ;  D.4747, D.4750
+	clr r18
+	clr r19
+	sbrc r22,0
+	ori r18,0x80
+	sbrc r22,1
+	ori r18,0x40
+	sbrc r22,2
+	ori r18,0x20
+	sbrc r22,3
+	ori r18,0x10
+	sbrc r22,6
+	ori r18,0x01
+	sbrc r22,7
+	ori r19,0x01
 	std Y+4,r19	 ;  buttons, D.4747
 	std Y+3,r18	 ;  buttons, D.4747
 	rjmp .L240	 ; 
@@ -5017,10 +4846,8 @@ gauntlet_update_begin:
 	ldi r24,lo8(-1)	 ; ,
 	call SceneLoad	 ; 
 	sts s240_error,r24	 ;  s240_error, D.4748
-	lds r24,s240_error	 ;  D.4748, s240_error
 	tst r24	 ;  D.4748
 	breq .L248	 ; ,
-	lds r24,s240_error	 ;  D.4748, s240_error
 	call GameError	 ; 
 .L234:
 	ldi r24,0	 ; 
@@ -5102,11 +4929,9 @@ gauntlet_ending_ready:
 	lds r24,hud_valid	 ;  hud_valid, hud_valid
 	sbrs r24,7	 ;  hud_valid,
 	rjmp .L256	 ; 
-	movw r24,r16	 ;  D.4749, previous
+	mov r24,r16	 ;  D.4749, previous
 	com r24	 ;  D.4749
-	com r25	 ;  D.4749
 	and r24,r14	 ;  D.4749, D.4749
-	and r25,r15	 ;  D.4749, D.4749
 	sbrs r24,2	 ;  D.4749,
 	rjmp .L257	 ; 
 	lds r24,view_player
@@ -5139,11 +4964,8 @@ gauntlet_ending_ready:
 	sbrs r24,7	 ;  hud_valid,
 	rjmp .L259	 ; 
 	com r16	 ;  D.4749
-	com r17	 ;  D.4749
 	ldd r24,Y+3	 ;  buttons, buttons
-	ldd r25,Y+4	 ;  buttons, buttons
 	and r16,r24	 ;  D.4749, buttons
-	and r17,r25	 ;  D.4749, buttons
 	sbrs r16,3	 ;  D.4749,
 	rjmp .L259	 ; 
 	ldi r24,0	 ; 
@@ -5181,7 +5003,6 @@ gauntlet_monsters_begin:
 	rjmp .L261	 ; 
 .L272:
 	ldi r24,lo8(1)	 ;  D.4747,
-	ldi r25,0	 ;  D.4747
 .L261:
 	call GameAudioTick	 ; 
 /* #APP */
@@ -5190,21 +5011,17 @@ gauntlet_monsters_begin:
 gauntlet_monsters_end:
  ;  0 "" 2
 /* #NOAPP */
-	ldi r24,lo8(1)	 ;  D.4750,
 	lds r25,monster_paused	 ;  monster_paused, monster_paused
+	ldi r24,0
 	cpi r25,lo8(1)	 ;  monster_paused,
-	breq .L262	 ; ,
-	ldi r24,0	 ;  D.4750
+	brne .L262	 ; ,
+	inc r24
 .L262:
-	mov r20,r24	 ;  D.4747, D.4750
-	ldi r21,0	 ;  D.4747
 	lds r18,hud_valid	 ;  hud_valid, hud_valid
 	rol r18	 ;  D.4748
 	clr r18	 ;  D.4748
 	rol r18	 ;  D.4748
-	ldi r19,0	 ;  D.4747
-	cp r20,r18	 ;  D.4747, D.4747
-	cpc r21,r19	 ;  D.4747, D.4747
+	cp r24,r18	 ;  D.4747, D.4747
 	breq .L245	 ; ,
 	call PauseScreen	 ; 
 	call LinkResume	 ; 

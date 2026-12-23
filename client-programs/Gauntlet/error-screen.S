@@ -29,6 +29,8 @@ GameError:
     brne .Lerror_code
     ldi r16,25
 .Lerror_code:
+    cpi r16,255
+    breq .Lerror_ram
 #if GAUNTLET_COLOR_WORDS
     cpi r16,27
 #else
@@ -70,13 +72,7 @@ GameError:
     ldi r16,28
     sub r16,r24
     lsr r16
-    ldi r30,lo8(s240_pair_lut)
-    ldi r31,hi8(s240_pair_lut)
-    clr r18
-.Lerror_clear:
-    st Z+,r1
-    inc r18
-    brne .Lerror_clear
+    rcall .Lerror_clear_lut
     ldi r28,lo8(.Lerror_prefix)
     ldi r29,hi8(.Lerror_prefix)
     rcall .Lerror_word
@@ -84,6 +80,7 @@ GameError:
     rcall .Lerror_word
     movw r28,r10
     rcall .Lerror_word
+.Lerror_show:
     ldi r24,100
     ldi r22,8
     call SetRenderingParameters
@@ -99,12 +96,37 @@ gauntlet_error_ready:
 #else
     jmp __epilogue_restores__+12
 #endif
+.Lerror_ram:
+    rcall .Lerror_clear_lut
+    ldi r28,lo8(s240_hud_map)
+    ldi r29,hi8(s240_hud_map)
+    ld r17,Y+
+    ldi r16,32
+    sub r16,r17
+    lsr r16
+1:  ld r24,Y+
+    rcall .Lerror_draw_char
+    dec r17
+    brne 1b
+    rjmp .Lerror_show
+.Lerror_clear_lut:
+    ldi r30,lo8(s240_pair_lut)
+    ldi r31,hi8(s240_pair_lut)
+    clr r18
+.Lerror_clear:
+    st Z+,r1
+    inc r18
+    brne .Lerror_clear
+    ret
 .Lerror_word:
     movw r30,r28
     lpm r24,Z+
     movw r28,r30
     tst r24
     breq .Lerror_word_end
+    rcall .Lerror_draw_char
+    rjmp .Lerror_word
+.Lerror_draw_char:
     subi r24,65
     cpi r24,26
     brsh .Lerror_next
@@ -122,7 +144,6 @@ gauntlet_error_ready:
     call FontRows
 .Lerror_next:
     inc r16
-    rjmp .Lerror_word
 .Lerror_word_end:
     ret
 .global FontRows

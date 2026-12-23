@@ -38,9 +38,9 @@ Bootstrap:
     ldd r18,Y+38                /* net_boot = serial.tag */
     tst r18
     brne .Lboot_nonzero
-    /* Stage 0: wait ~1024 ms after reset release, then start PA7 entry at 9600. */
+    /* Stage 0: wait ~256 ms before PA7 entry at 9600 (ESP stays warm on boot). */
     rcall .Lboot_elapsed
-    cpi r25,4
+    cpi r25,1
     brlo .Lboot_done
     ldi r17,1
 .Lboot_start_pa7:
@@ -84,21 +84,11 @@ Bootstrap:
 .Lboot_pump:
     ldi r16,32
 .Lboot_loop:
-    movw r24,r28
-    call GnUartFlow
-    movw r24,r28
     movw r22,r14
-    ldi r20,8
-    call um_poll
-    ldd r24,Y+34                /* serial.phase */
-    cpi r24,7                   /* UM_FAULT */
+    call LinkPollByte
+    ldd r18,Y+34                /* serial.phase */
+    cpi r18,7                   /* UM_FAULT */
     breq .Lboot_fault
-    call GnUartRead
-    sbrc r25,7
-    rjmp .Lboot_next
-    mov r22,r24
-    movw r24,r28
-    call um_byte
     tst r24
     breq .Lboot_next
     ldd r18,Y+38
@@ -142,7 +132,7 @@ Bootstrap:
     andi r19,7
     cpi r19,1                   /* only retry cold-boot PA7 entry */
     brne .Lboot_fail
-    cpi r17,0x50                /* up to 5 retries */
+    cpi r17,0x30                /* up to 3 retries (~8 s cold boot) */
     brsh .Lboot_fail
     subi r17,lo8(-16)
     ldi r24,lo8(372)

@@ -7,6 +7,7 @@
 #define CONTROL s240_workspace+1374
 #define OPERATION s240_workspace+1535
 #define OFFSET s240_workspace+1629
+#define RETRIES s240_workspace+1791
 #define LAST_REPLY s240_workspace+1885
 .section .text.LinkTick,"ax",@progbits
 .global LinkTick
@@ -55,6 +56,7 @@ LinkTick:
     rjmp .Lnet_grant
 1:  lds r24,player_class
     sts HERO,r24
+    sts RETRIES,r1
     std Y+38,r1
     std Y+41,r1
     std Y+26,r1
@@ -145,8 +147,32 @@ LinkTick:
     rjmp .Lnet_barrier_phase
 1:  cpi r20,128
     breq .Lnet_dispatch
+    /* Retry UE_NOT_READY (2) during N_MATCH (Wi-Fi/TLS boot) and N_INPUT (UDP rebind). */
+    cpi r20,16
+    brne .Lnet_bad_status
+    cpi r18,4
+    brne .Lnet_bad_status
+    ldd r24,Y+3
+    cpi r24,2
+    brne .Lnet_bad_status
+    cpi r19,6
+    breq 2f
+    cpi r19,8
+    brne .Lnet_bad_status
+2:  lds r24,RETRIES
+    cpi r24,68
+    brsh .Lnet_bad_status
+    inc r24
+    sts RETRIES,r24
+    cpi r19,6
+    brne 3f
+    ldi r24,5
+    sts PHASE,r24
+3:  rjmp .Lnet_state_grant
+.Lnet_bad_status:
     rjmp .Lnet_bad
 .Lnet_dispatch:
+    sts RETRIES,r1
     /* Compact local jump table stays in text, preserving flash table pages. */
     mov r24,r19
     subi r24,3
@@ -325,14 +351,16 @@ LinkTick:
     ldd r24,Y+39
     ldd r25,Y+40
     or r24,r25
-    brne .Lnet_state_grant
-    lds r24,PHASE
+    breq 1f
+    rjmp .Lnet_state_grant
+1:  lds r24,PHASE
     cpi r24,7
     brne .Lnet_operation
     lds r24,input_latched
     cpi r24,3
-    brsh .Lnet_bad
-    ldi r30,lo8(local_input)
+    brlo 2f
+    rjmp .Lnet_bad
+2:  ldi r30,lo8(local_input)
     ldi r31,hi8(local_input)
     lsl r24
     add r30,r24
@@ -364,6 +392,13 @@ LinkTick:
 .Lnet_operation:
     cpi r24,14
     brsh .Lnet_state_grant
+    lds r25,RETRIES
+    tst r25
+    breq .Lnet_do_op
+    lds r25,vsync_counter
+    andi r25,15
+    brne .Lnet_state_grant
+.Lnet_do_op:
     ldi r30,lo8(.Lnet_ops)
     ldi r31,hi8(.Lnet_ops)
     add r30,r24

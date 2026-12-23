@@ -551,7 +551,7 @@ s240_end:
 .global s240_blank
 s240_blank:
     WAIT r16,800
-    WAIT r16,553
+    WAIT r16,534
     lds r16,render_lines_count
     mov r8,r16
     clr r1
@@ -574,7 +574,7 @@ s240_blank_end:
 s240_error_render:
     WAIT r16,800
 #if !GAUNTLET_TAS_COMPAT
-    WAIT r16,550
+    WAIT r16,530
 #else
     WAIT r16,743
 #endif
