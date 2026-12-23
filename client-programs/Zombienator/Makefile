@@ -5,12 +5,12 @@ FIRMWARE ?= $(abspath ../../custom-firmware)
 CC = avr-gcc
 CPPFLAGS = -I. -I$(KERNEL_DIR) -I$(FIRMWARE)/client -I$(FIRMWARE)/include
 OPTIONS = -DF_CPU=28636360UL -DVIDEO_MODE=2 -DINTRO_LOGO=0 -DMIXER_CHAN4_TYPE=0 -DSCREEN_SECTIONS_COUNT=2 -DINCLUDE_DEFAULT_WAVES=1 -DVRAM_TILES_V=34 -DFRAME_LINES=200 -DCONTROLLERS_VSYNC_READ=0
-CFLAGS = -mmcu=atmega644 -Os -g -std=gnu99 -Wall -Wextra -Wno-unused-parameter -Wno-pointer-sign -fsigned-char -ffunction-sections -fdata-sections -fno-common -fno-toplevel-reorder -MMD -MP $(OPTIONS)
+CFLAGS = -mmcu=atmega644 -Os -mcall-prologues -g -std=gnu99 -Wall -Wextra -Wno-unused-parameter -Wno-pointer-sign -fsigned-char -ffunction-sections -fdata-sections -fno-common -fno-toplevel-reorder -MMD -MP $(OPTIONS)
 SRC = Zombienator.c structures.c videoengine.c mechanics.c necromancy.c guns.c zgame.c zinput.c zstate.c zrender.c znetwork.c zsnapshot.c zauthority.c
 KERNEL_C = uzeboxCore uzeboxSoundEngine uzeboxVideoEngine
 # Place ordinary code before the mixer's 256-byte-aligned waves, using padding
 # for code without changing raster instruction lengths or timing.
-OBJ = build/uzeboxVideoEngineCore.o $(SRC:%.c=build/%.o) $(KERNEL_C:%=build/%.o) build/spiram.o build/diskio.o build/un_minimal_avr.o build/un_uart_avr.o build/uzeboxSoundEngineCore.o
+OBJ = build/uzeboxVideoEngineCore.o $(SRC:%.c=build/%.o) build/uzeboxCore.o build/uzeboxSoundEngineCore.o build/uzeboxSoundEngine.o build/uzeboxVideoEngine.o build/spiram.o build/diskio.o build/un_minimal_avr.o build/un_uart_avr.o
 .PHONY: all test test-network emulator FORCE
 all: default/ZOMBNET.UZE
 build:
@@ -38,7 +38,7 @@ build/un_minimal_avr.o: $(FIRMWARE)/client/un_minimal_avr.S | build
 build/un_uart_avr.o: $(FIRMWARE)/client/un_uart_avr.c | build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 build/ZOMBNET.elf: $(OBJ)
-	$(CC) -mmcu=atmega644 -Wl,--gc-sections,-Map=build/ZOMBNET.map $(OBJ) -o $@
+	$(CC) -mmcu=atmega644 -Wl,--gc-sections,--relax,-Map=build/ZOMBNET.map $(OBJ) -o $@
 	avr-size -C --mcu=atmega644 $@
 	python3 tools/check_assets.py $@
 build/ZOMBNET.hex: build/ZOMBNET.elf

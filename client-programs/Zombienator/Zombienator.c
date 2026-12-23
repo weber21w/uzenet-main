@@ -60,6 +60,8 @@ int main(void)
 {
     DDRA &= ~_BV(PA7);
     PORTA &= ~_BV(PA7);
+    PORTD |= _BV(PD1);
+    DDRD |= _BV(PD1);
     SetUserPostVsyncCallback(InputDeviceHandler);
     SetSpritesTileTable(graveyard_sprites);
     ZTextScreen();

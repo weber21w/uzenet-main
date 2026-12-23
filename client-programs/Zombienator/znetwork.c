@@ -7,14 +7,66 @@
 #include <avr/interrupt.h>
 ZNetwork znet;
 volatile uint8_t znet_window;
+static uint8_t znet_saved_ubrr;
+static uint8_t znet_baud_fb;
+static uint8_t znet_need_baud;
+static uint8_t znet_has_status;
+static uint8_t znet_no_status;
 typedef char uart_layout[(offsetof(UnUart,rx_head)==42&&offsetof(UnUart,rx)==46&&offsetof(UnUart,tx)==78)?1:-1];
 /* Generated build fingerprint prevents mismatched rules and assets matching. */
 #include "data/network_compat.h"
+#define ZNET_UBRR_9600   0u
+#define ZNET_UBRR_149148 23u
+#define ZNET_UBRR_115200 30u
+#define ZNET_STATUS_COLS 20u
+#define ZNET_STATUS_ROWS 2u
+#define ZNET_STATUS_MAX  41u
 static const uint8_t setup[25] PROGMEM={0,0,UM_START,
     'Z','O','M','B','N','E','T','1',Z_COMPAT_BYTES,
     0,0,0,0,1,4,0x62,0,0,0};
+/* Status text borrows unused bytes of world beyond setup[25] while connecting
+ * or displaying the disconnect screen, costing zero static SRAM. */
+static char *status_buf(void){return (char *)&world+32u;}
 static uint16_t now(void){return GetVsyncCounter()*17u;}
 static void fail(uint8_t error){znet.error=error;znet.phase=ZN_FAILED;}
+static void __attribute__((noinline)) znet_tx_idle(void){
+    /* Hold PD1 (AVR TX) idle-high before disabling USART0 so the ESP never
+     * sees a low break during PA7 entry or baud switch. */
+    PORTD|=_BV(PD1);DDRD|=_BV(PD1);UCSR0B=0;
+}
+static void __attribute__((noinline)) znet_uart_cfg(uint8_t ubrr,uint8_t enable_rxtx){
+    znet_tx_idle();
+    UCSR0A=_BV(U2X0);
+    if(!ubrr){UBRR0H=1;UBRR0L=116;}
+    else{UBRR0H=0;UBRR0L=ubrr;}
+    UCSR0C=_BV(UCSZ01)|_BV(UCSZ00);
+    un_uart.rx_head=un_uart.rx_tail=un_uart.tx_head=un_uart.tx_tail=0;
+    if(enable_rxtx)UCSR0B=_BV(RXEN0)|_BV(TXEN0);
+}
+static void __attribute__((noinline)) znet_start_cold(void){
+    znet_uart_cfg(ZNET_UBRR_9600,0u);
+    um_start(&un_uart.serial,now(),13,2);
+}
+static void __attribute__((noinline)) znet_wait_return(void){
+    Print(1,13,PSTR("START TO RETURN"));
+    while(ZMenuButtons()&(BTN_START|BTN_SELECT))WaitVsync(1);
+    while(!(ZMenuButtons()&(BTN_START|BTN_SELECT)))WaitVsync(1);
+}
+static void __attribute__((noinline)) znet_print_status(const char *s){
+    Fill(0,10,22,2,13);
+    for(uint8_t y=10;y<12u && *s;y++){
+        uint8_t len=0;
+        while(s[len] && s[len]!='\n')len++;
+        uint8_t x=len<22u?(uint8_t)((22u-len)>>1):0u;
+        for(uint8_t i=0;i<len && x<22u;i++,x++){
+            uint8_t c=(uint8_t)s[i];
+            if(c>='a' && c<='z')c=(uint8_t)(c-32u);
+            if(c>=32u && c<=93u)PrintChar(x,y,c);
+        }
+        s+=len;
+        if(*s=='\n')s++;
+    }
+}
 static uint8_t pump(void){
     if((ZMenuButtons()&(BTN_START|BTN_SELECT))==(BTN_START|BTN_SELECT)){fail(20);return 0;}
     if(un_uart.serial.phase==UM_FAULT){fail(21);return 0;}
@@ -35,23 +87,31 @@ static uint8_t pump(void){
     if(un_uart.serial.phase==UM_FAULT){fail(21);return 0;}
     return 1;
 }
-/* Returns a validated reply without letting another record overwrite it.
- * Wait for a retry's encoder too before callers reuse request/START storage. */
-static uint8_t response(uint16_t limit){
+/* Shared bounded reply waiter: mode 0 = UM_REPLY + fail on timeout,
+ * mode 1 = any reply (UN_SET_BAUD), mode 2 = quiet UM_REPLY (UM_STATUS_TEXT). */
+static uint8_t __attribute__((noinline)) wait_reply(uint16_t limit,uint8_t mode){
     uint16_t since=now(),retry=since;uint8_t length=0;
-    while(znet.phase!=ZN_FAILED){
-        if(!pump())break;
+    while(mode==2u || znet.phase!=ZN_FAILED){
+        if(mode==2u){
+            if(un_uart.serial.phase!=UM_READY)break;
+            if(znet_window)um_poll(&un_uart.serial,now(),7);
+        }else if(!pump())break;
         if(!length){
             uint8_t n=um_uart_read();
-            if(n && un_uart.serial.rx.data[0]==UM_REPLY)length=n;
+            if(n && (mode==1u || un_uart.serial.rx.data[0]==UM_REPLY))length=n;
         }
-        if(length&&!un_uart.serial.length)return length;
+        if(length && (mode==1u || !un_uart.serial.length))return length;
         uint16_t t=now();
-        if((uint16_t)(t-since)>=limit){fail(22);break;}
-        if(!length&&un_uart.serial.pending&&(uint16_t)(t-retry)>=250){um_retry(&un_uart.serial);retry=t;}
+        if((uint16_t)(t-since)>=limit){
+            if(!mode)fail(22);
+            else{un_uart.serial.pending=0;un_uart.serial.length=0;}
+            break;
+        }
+        if(!length&&un_uart.serial.pending&&(uint16_t)(t-retry)>=250u){um_retry(&un_uart.serial);retry=t;}
     }
     return 0;
 }
+static uint8_t response(uint16_t limit){return wait_reply(limit,0u);}
 static uint8_t request(uint8_t op,const uint8_t *args,uint8_t n){
     znet.op=op;
     if(!um_uart_request(op,args,n)){fail(23);return 0;}
@@ -63,15 +123,79 @@ static uint8_t ok(uint8_t n,uint8_t expected){
     if(n!=expected || (un_uart.serial.rx.data[2]&(UM_OK|UM_ERROR|UM_REPAIR))!=UM_OK){fail(24);return 0;}
     return 1;
 }
+static uint8_t __attribute__((noinline)) znet_negotiate_baud(void){
+    for(uint8_t attempt=0;attempt<2u;attempt++){
+        znet_baud_fb=attempt;
+        if(!um_set_baud_cap(&un_uart.serial,un_uart.request,
+                            attempt?115200UL:149148UL,attempt?0u:12u)){fail(23);return 0;}
+        uint8_t n=wait_reply(attempt?2000u:750u,1u);
+        uint8_t *v=un_uart.serial.rx.data;
+        if(n==6u && v[0]==UN_SET_BAUD_REPLY){
+            /* Disable RXEN0 before releasing PA7 so ZNetworkUartBlank cannot
+             * reopen PA7 or read framing errors during the baud switch. */
+            znet_tx_idle();
+            um_flow(&un_uart.serial,0);
+            WaitVsync(2);
+            znet_uart_cfg(attempt?ZNET_UBRR_115200:ZNET_UBRR_149148,1u);
+            znet_need_baud=0;
+            return 1;
+        }
+        if(znet.phase==ZN_FAILED)return 0;
+        if(attempt || (n && (v[0]!=UN_ERROR || v[1]!=UN_SET_BAUD))){
+            fail(n?24:22);return 0;
+        }
+    }
+    fail(24);return 0;
+}
+static uint8_t __attribute__((noinline)) znet_fetch_status(void){
+    if(znet_no_status || znet_need_baud || un_uart.serial.phase!=UM_READY)return 0;
+    un_uart.serial.pending=0;un_uart.serial.length=0;
+    char *buf=status_buf();
+    uint8_t off=0;
+    for(uint8_t chunks=0;chunks<4u;chunks++){
+        uint8_t args[4]={ZNET_STATUS_COLS,ZNET_STATUS_ROWS,
+                         (uint8_t)(UM_TXT_WAIT_PLAYER|UM_TXT_PREFER_NAME),off};
+        if(!um_uart_request(UM_STATUS_TEXT,args,4u))return 0;
+        uint8_t len=wait_reply(400u,2u);
+        uint8_t *v=un_uart.serial.rx.data;
+        if(!len || !(v[2]&UM_OK) || len<7u || v[6]!=off){znet_no_status=1;return 0;}
+        uint8_t total=v[5]>ZNET_STATUS_MAX?ZNET_STATUS_MAX:v[5];
+        uint8_t chunk=(uint8_t)(len-7u);
+        for(uint8_t i=0;i<chunk && off<total;i++)buf[off++]=(char)v[7u+i];
+        buf[off]=0;
+        if(!chunk || off>=total){
+            znet_has_status=(uint8_t)(buf[0]!=0);
+            return znet_has_status;
+        }
+    }
+    return 0;
+}
 void ZNetworkBegin(void){
+    uint8_t ubrr=um_session_reusable?znet_saved_ubrr:0u;
     memset(&znet,0,sizeof znet);znet.phase=ZN_ENTRY;
-    UCSR0B=0;memset(&un_uart,0,sizeof un_uart);
-    UCSR0A=_BV(U2X0);UBRR0H=0;UBRR0L=30;UCSR0C=_BV(UCSZ01)|_BV(UCSZ00);
-    um_reconnect(&un_uart.serial,now(),13,2);
+    znet_has_status=0;znet_no_status=0;
+    memset(&un_uart,0,sizeof un_uart);
+    if(ubrr==ZNET_UBRR_149148 || ubrr==ZNET_UBRR_115200){
+        znet_uart_cfg(ubrr,1u);
+        znet_baud_fb=(uint8_t)(ubrr==ZNET_UBRR_115200);
+        znet_need_baud=0;
+        um_reconnect(&un_uart.serial,now(),13,2);
+    }else{
+        um_session_reusable=0;
+        znet_baud_fb=0;
+        znet_need_baud=1;
+        znet_start_cold();
+    }
 }
 void ZNetworkClose(void){
-    if(UM_CANCEL_UART(&un_uart)){UCSR0B=0;z_online=z_replay=0;return;}
-    UCSR0B=0;um_abort(&un_uart.serial);
+    if(!znet_need_baud && UM_CANCEL_UART(&un_uart)){
+        znet_saved_ubrr=znet_baud_fb?ZNET_UBRR_115200:ZNET_UBRR_149148;
+        znet_tx_idle();
+        z_online=z_replay=0;return;
+    }
+    znet_saved_ubrr=0;
+    znet_tx_idle();
+    um_abort(&un_uart.serial);
     PORTD&=~_BV(PD3);DDRD|=_BV(PD3);WaitVsync(2);DDRD&=~_BV(PD3);
     z_online=z_replay=0;
 }
@@ -119,17 +243,27 @@ void ZNetworkGame(void){
     ZTextScreen();
     if(!z_storage_ready){
         Print(1,10,PSTR("SPI RAM/SD REQUIRED"));
-        Print(1,12,PSTR("START TO RETURN"));
-        while(ZMenuButtons()&(BTN_START|BTN_SELECT))WaitVsync(1);
-        while(!(ZMenuButtons()&(BTN_START|BTN_SELECT)))WaitVsync(1);
+        znet_wait_return();
         return;
     }
     Print(1,10,PSTR("CONNECTING"));
     ZNetworkBegin();znet.players=4;
+    uint8_t last_sphase=un_uart.serial.phase,retries=0;
     while(znet.phase!=ZN_FAILED && un_uart.serial.phase!=UM_READY){
-        pump();uint8_t n=um_uart_read();(void)n;
+        if(!pump()){
+            if(znet.error==21u && znet_need_baud && last_sphase==UM_LOW_ACK && retries<5u){
+                retries++;znet.phase=ZN_ENTRY;znet.error=0;
+                znet_start_cold();
+                last_sphase=un_uart.serial.phase;
+                continue;
+            }
+            break;
+        }
+        last_sphase=un_uart.serial.phase;
+        (void)um_uart_read();
     }
     if(znet.phase==ZN_FAILED)goto done;
+    if(znet_need_baud && !znet_negotiate_baud())goto done;
     uint8_t info=request(UM_SERVICE_INFO,0,0);
     if(!ok(info,8)||un_uart.serial.rx.data[3]<5){fail(30);goto done;}
     znet.phase=ZN_START;
@@ -146,6 +280,7 @@ void ZNetworkGame(void){
          * Other errors must remain visible instead of becoming format errors. */
         if(n!=4 || v[3]!=3){fail(n==4?v[3]:24);goto done;}
         if((uint16_t)(now()-starting)>=30000){fail(22);goto done;}
+        if(znet_fetch_status())znet_print_status(status_buf());
         uint16_t retry_at=now();
         while((uint16_t)(now()-retry_at)<250){
             if(!pump())goto done;
@@ -180,11 +315,12 @@ void ZNetworkGame(void){
     }
 
 done:
+    znet_has_status=0;
+    if(znet.error!=20u)(void)znet_fetch_status();
     ZNetworkClose();
     ZTextScreen();
-    Print(1,10,PSTR("CONNECTION ENDED"));PrintByte(18,11,znet.error,true);
-    Print(1,12,PSTR("START TO RETURN"));
-    while(ZMenuButtons()&(BTN_START|BTN_SELECT))WaitVsync(1);
-    while(!(ZMenuButtons()&(BTN_START|BTN_SELECT)))WaitVsync(1);
+    if(znet_has_status)znet_print_status(status_buf());
+    else{Print(1,10,PSTR("CONNECTION ENDED"));PrintByte(18,11,znet.error,true);}
+    znet_wait_return();
     znet.phase=ZN_OFF;
 }
