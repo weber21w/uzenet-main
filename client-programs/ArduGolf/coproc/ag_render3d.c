@@ -488,10 +488,11 @@ static void draw_course_and_ball(const AgRenderScene *sc, const int16_t m[9]) {
         if (z0 < AG_ZNEAR && z1 < AG_ZNEAR && z2 < AG_ZNEAR) continue;
         /* Frustum reject fully-in-front faces strictly outside left/right/top/bottom */
         if (z0 >= AG_ZNEAR && z1 >= AG_ZNEAR && z2 >= AG_ZNEAR) {
-            if (CAM_VERTS[i0].x < -z0 && CAM_VERTS[i1].x < -z1 && CAM_VERTS[i2].x < -z2) continue;
-            if (CAM_VERTS[i0].x >  z0 && CAM_VERTS[i1].x >  z1 && CAM_VERTS[i2].x >  z2) continue;
-            if (CAM_VERTS[i0].y >  z0 && CAM_VERTS[i1].y >  z1 && CAM_VERTS[i2].y >  z2) continue;
-            if (CAM_VERTS[i0].y < -z0 && CAM_VERTS[i1].y < -z1 && CAM_VERTS[i2].y < -z2) continue;
+            int16_t m0 = (int16_t)(z0 + 8), m1 = (int16_t)(z1 + 8), m2 = (int16_t)(z2 + 8);
+            if (CAM_VERTS[i0].x < -m0 && CAM_VERTS[i1].x < -m1 && CAM_VERTS[i2].x < -m2) continue;
+            if (CAM_VERTS[i0].x >  m0 && CAM_VERTS[i1].x >  m1 && CAM_VERTS[i2].x >  m2) continue;
+            if (CAM_VERTS[i0].y >  m0 && CAM_VERTS[i1].y >  m1 && CAM_VERTS[i2].y >  m2) continue;
+            if (CAM_VERTS[i0].y < -m0 && CAM_VERTS[i1].y < -m1 && CAM_VERTS[i2].y < -m2) continue;
         }
 
         uint16_t amin = vert_vy2[i0];
@@ -549,12 +550,23 @@ static void draw_course_and_ball(const AgRenderScene *sc, const int16_t m[9]) {
             ? (uint8_t)(sc->face_cols[fi] & 0x0Fu)
             : (uint8_t)(compute_face_col(pat_for_face(sc, fi), sc->vy, sc->vxz, i0, i1, i2) & 0x0Fu);
 
-        if (CAM_VERTS[i0].vdist == 0xFFFFu && CAM_VERTS[i1].vdist == 0xFFFFu && CAM_VERTS[i2].vdist == 0xFFFFu) {
-            emit_tri(CAM_VERTS[i0].x, CAM_VERTS[i0].y,
-                     CAM_VERTS[i1].x, CAM_VERTS[i1].y,
-                     CAM_VERTS[i2].x, CAM_VERTS[i2].y, col);
+        const CamVert *v0 = &CAM_VERTS[i0];
+        const CamVert *v1 = &CAM_VERTS[i1];
+        const CamVert *v2 = &CAM_VERTS[i2];
+        if (v0->z < AG_ZNEAR || v1->z < AG_ZNEAR || v2->z < AG_ZNEAR) {
+            /* All 3 vertices of any near-plane-straddling face were kept in raw
+             * 3D camera space (vdist == 1), never overwritten with 2D pixels. */
+            emit_clipped_tri(v0, v1, v2, col);
         } else {
-            emit_clipped_tri(&CAM_VERTS[i0], &CAM_VERTS[i1], &CAM_VERTS[i2], col);
+            /* Face is fully in front of AG_ZNEAR, but individual vertices may
+             * still be in 3D camera space (if shared with a near-clipped face)
+             * or already pre-projected in place (vdist == 0xFFFFu). Never
+             * double-project an already-projected vertex! */
+            int16_t sx0, sy0, sx1, sy1, sx2, sy2;
+            if (v0->vdist == 0xFFFFu) { sx0 = v0->x; sy0 = v0->y; } else project_cam(v0, &sx0, &sy0);
+            if (v1->vdist == 0xFFFFu) { sx1 = v1->x; sy1 = v1->y; } else project_cam(v1, &sx1, &sy1);
+            if (v2->vdist == 0xFFFFu) { sx2 = v2->x; sy2 = v2->y; } else project_cam(v2, &sx2, &sy2);
+            emit_tri(sx0, sy0, sx1, sy1, sx2, sy2, col);
         }
     }
 

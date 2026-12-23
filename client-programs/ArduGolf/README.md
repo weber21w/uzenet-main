@@ -1,7 +1,19 @@
-# ArduGolf for Uzebox — 16-Color Coprocessor Edition (Patch 28)
+# ArduGolf for Uzebox — 16-Color Coprocessor Edition (Patch 29)
 
 This build requires **128K SPI RAM**, an SD card, and an **ESP8266 UzeNet
 Coprocessor** (real hardware, CUzeboxEX, or the `uzenet.us/try/` web emulator).
+
+## Near-Wall 3D Double-Projection Fix (Patch 29)
+
+Patch 29 (`ARDUGLF1`, build `2026122305`) fixes a subtle shared-vertex
+double-projection bug in `coproc/ag_render3d.c` where an unclipped polygon
+sharing a vertex with a near-plane-clipped polygon had its already-projected 2D
+vertices passed back through `project_cam()`, stretching wall triangles toward
+the center of the screen whenever the camera rolled close to a wall. Each
+vertex is now guaranteed to be projected at most once, and frustum culling
+includes an 8-unit edge margin.
+
+See `PATCH29_DOUBLE_PROJECT_FIX_NOTES.txt` and `VALIDATION_PATCH29.json`.
 
 ## 3.58 Mbaud FPS Boost, 3D Polygon Fix & Soft-AA Ball (Patch 28)
 

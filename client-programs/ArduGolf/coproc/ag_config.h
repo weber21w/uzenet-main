@@ -13,7 +13,7 @@
 #endif
 
 #ifndef AG_ROM_BUILD
-#define AG_ROM_BUILD 2026122304UL
+#define AG_ROM_BUILD 2026122305UL
 #endif
 
 /* ==================== Standard Uzebox Pinout ==================== */
