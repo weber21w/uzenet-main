@@ -126,13 +126,13 @@ void Initialize(void){
 	 * a Bootloader5 cross-ROM handoff. */
 	DDRC=0;
 	DDRB=0xff; //h-sync for ad725
-	DDRD=(1<<PD7)+(1<<PD4)+(1<<PD3); //audio-out, midi-in +led + switch
+	DDRD=(1<<PD7)+(1<<PD4); //audio-out + led (leave PD3 ESP_RST open-drain)
 	PORTD|=(1<<PD4); //turn on led
 
 
-	//setup port A for joypads
+	//setup port A for joypads (leave PA7 ESP_GPIO0 open-drain, no 5V pullup)
 	DDRA =0b00001100; //set only control lines as outputs
-	PORTA=0b11111011; //activate pullups on the data lines
+	PORTA=0b01111011; //activate pullups on joypad data lines, not PA7
 	
 	//PORTD=0;
 	

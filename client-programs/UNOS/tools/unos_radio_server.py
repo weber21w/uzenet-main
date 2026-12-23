@@ -21,15 +21,30 @@ import datetime
 import hashlib
 import hmac
 import html
+import json
 import math
+import os
+import pathlib
 import re
 import select
+import shlex
+import shutil
 import socket
+import sqlite3
 import struct
 import subprocess
+import sys
+import tempfile
 import threading
 import time
 import urllib.request
+try:
+    import fcntl
+    import pty
+    import resource
+    import termios
+except ImportError:
+    fcntl = pty = resource = termios = None
 
 HDR_FMT = "<4sIIIBBBBH"
 HDR_SIZE = 22
@@ -54,11 +69,17 @@ UMX_FLAG_ACK_REQ = 1 << 1
 UMX_SVC_AUDIO = 0x05
 UMX_SVC_CHAT = 0x06
 UMX_SVC_WEB = 0x07
+UMX_SVC_TELNET = 0x08
 
 FS_TYPE_TXT = 2
 FS_TYPE_UAPP = 4
 UAPP_KIND_VM = 1
 UAPP_KIND_Z80 = 2
+UAPP_KIND_VM_GUI = 3
+
+SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
+APPS_DIR = SCRIPT_DIR.parent / "apps"
+PACK_UAPP_PY = SCRIPT_DIR / "pack_uapp.py"
 
 DEFAULT_SID = 0x00000001
 DEFAULT_KEY = bytes(range(32))
@@ -379,10 +400,54 @@ class TinyCCompiler:
             raise ValueError(f"Unexpected token '{t}'")
 
 
+def compile_vmcc_to_uapp(src: str, out_name: str) -> bytes:
+    """Compile full C source via vmcc + pack_uapp.py into a UNOS .UAP binary."""
+    if not PACK_UAPP_PY.is_file():
+        raise RuntimeError("pack_uapp.py not found")
+    title = pathlib.Path(out_name).stem.upper()[:10]
+    with tempfile.TemporaryDirectory(prefix="unos-vcc-") as td:
+        src_p = pathlib.Path(td) / "prog.c"
+        out_p = pathlib.Path(td) / "prog.uap"
+        src_p.write_text(src, encoding="utf-8")
+        res = subprocess.run(
+            [sys.executable, str(PACK_UAPP_PY), str(src_p), "-o", str(out_p), "--title", title],
+            capture_output=True, text=True, timeout=15,
+        )
+        if res.returncode != 0:
+            err = (res.stderr or res.stdout or "vmcc failed").strip().splitlines()[-1]
+            raise ValueError(err[:48])
+        return out_p.read_bytes()
+
+
 def compile_tiny_c_to_uapp(src: str, out_name: str) -> bytes:
-    cc = TinyCCompiler(src)
-    bytecode = cc.compile_program()
-    return make_uapp(UAPP_KIND_VM, out_name, bytecode, entry_pc=0)
+    """Compile C source to UNOS .UAP: uses full vmcc when C features/headers are used,
+    falling back to TinyCCompiler for compact return-value scripts."""
+    needs_vmcc = any(tok in src for tok in (
+        "#include", "__fb_draw", "__yield", "struct ", "char ", "short ", "unsigned ", "void ", "[", "*"
+    ))
+    if needs_vmcc and PACK_UAPP_PY.is_file():
+        return compile_vmcc_to_uapp(src, out_name)
+    try:
+        cc = TinyCCompiler(src)
+        bytecode = cc.compile_program()
+        return make_uapp(UAPP_KIND_VM, out_name, bytecode, entry_pc=0)
+    except Exception:
+        if PACK_UAPP_PY.is_file():
+            return compile_vmcc_to_uapp(src, out_name)
+        raise
+
+
+def _load_sokoban_assets() -> tuple[bytes, bytes]:
+    c_path = APPS_DIR / "sokoban.c"
+    uap_path = APPS_DIR / "SOKOBAN.UAP"
+    src_bytes = c_path.read_bytes() if c_path.is_file() else b"// sokoban.c missing\n"
+    if uap_path.is_file():
+        uap_bytes = uap_path.read_bytes()
+    elif c_path.is_file() and PACK_UAPP_PY.is_file():
+        uap_bytes = compile_vmcc_to_uapp(src_bytes.decode("utf-8", "ignore"), "SOKOBAN.UAP")
+    else:
+        uap_bytes = b""
+    return src_bytes, uap_bytes
 
 
 # =========================================================================
@@ -448,18 +513,35 @@ def build_package_repo() -> dict[str, tuple[str, list[tuple[str, int, bytes]]]]:
         "UNOS Coprocessor VM & Z80\n"
         "=========================\n"
         "CLI Tools:\n"
+        "  sokoban | run S:/SOKOBAN.UAP\n"
+        "  s: / h: (Shared / User FS)\n"
+        "  login <user> <pass>\n"
+        "  put <file> | get <file>\n"
         "  vmasm DEMO.ASM DEMO.UAP\n"
         "  vcc HELLO.C HELLO.UAP\n"
-        "  run HELLO.UAP\n"
         "  fs resize 512\n"
         "VM Ops: LDI ADD SUB MULQ\n"
         "  DIVQ AND OR XOR SHL SHR\n"
         "  CMP LD8/16/32 ST8/16/32\n"
         "  BEQ BNE BLT BGE JMP HALT\n"
+        "  SYS 0x02 (__fb_draw GUI!)\n"
     )
-    return {
+    sok_c, sok_uap = _load_sokoban_assets()
+    t80_c = (APPS_DIR / "term80_demo.c").read_bytes() if (APPS_DIR / "term80_demo.c").is_file() else b""
+    t80_uap = (APPS_DIR / "TERM80.UAP").read_bytes() if (APPS_DIR / "TERM80.UAP").is_file() else b""
+    repo = {
+        "sokoban": (
+            "C Sokoban VM GUI (vmcc)",
+            ([("SOKOBAN.UAP", FS_TYPE_UAPP, sok_uap)] if sok_uap else [])
+            + [("SOKOBAN.C", FS_TYPE_TXT, sok_c)],
+        ),
+        "term80": (
+            "C 80-Col Split-Screen App",
+            ([("TERM80.UAP", FS_TYPE_UAPP, t80_uap)] if t80_uap else [])
+            + ([("TERM80.C", FS_TYPE_TXT, t80_c)] if t80_c else []),
+        ),
         "vcc": (
-            "Tiny-C VM compiler + FIB.C",
+            "C->VM compiler + FIB.C",
             [
                 ("FIB.C", FS_TYPE_TXT, fib_c.encode("ascii")),
                 ("PRIME.C", FS_TYPE_TXT, prime_c.encode("ascii")),
@@ -491,9 +573,261 @@ def build_package_repo() -> dict[str, tuple[str, list[tuple[str, int, bytes]]]]:
             ],
         ),
     }
+    return repo
 
 
 PKG_REPO = build_package_repo()
+
+
+# =========================================================================
+# Registered-User Auth + Per-User Server FS (H:/) & Guest Shared Drive (S:/)
+# =========================================================================
+def _verify_scrypt_password(password: str, stored: str) -> bool:
+    """Compatible with uzenet-api/account_store.py verify_password()."""
+    if len(password) > 128:
+        return False
+    try:
+        alg, n_s, r_s, p_s, salt_b64, exp_b64 = stored.split("$", 5)
+        if alg != "scrypt":
+            return False
+        def _unb64(t: str) -> bytes:
+            return base64.urlsafe_b64decode(t + "=" * (-len(t) % 4))
+        expected = _unb64(exp_b64)
+        actual = hashlib.scrypt(
+            password.encode("utf-8"),
+            salt=_unb64(salt_b64),
+            n=int(n_s), r=int(r_s), p=int(p_s),
+            maxmem=256 * 1024 * 1024,
+            dklen=len(expected),
+        )
+        return hmac.compare_digest(actual, expected)
+    except Exception:
+        return False
+
+
+class AuthBackend:
+    """Authenticates registered UzeNet users against uzenet-api accounts.db
+    and/or optional JSON / CLI dev user tables."""
+
+    USER_RE = re.compile(r"^[A-Za-z0-9_-]{3,16}$")
+
+    def __init__(self, accounts_db: str | None = None, users_json: str | None = None,
+                 dev_users: list[str] | None = None):
+        env_db = os.environ.get("UZENET_ACCOUNTS_DB")
+        default_db = "/var/lib/uzenet/accounts.db"
+        self.accounts_db = accounts_db or env_db or (default_db if os.path.isfile(default_db) else None)
+        self.local_users: dict[str, str] = {}
+        if users_json and os.path.isfile(users_json):
+            try:
+                data = json.loads(pathlib.Path(users_json).read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    for k, v in data.items():
+                        self.local_users[k.strip().lower()] = str(v)
+            except Exception:
+                pass
+        for item in (dev_users or []):
+            if ":" in item:
+                u, p = item.split(":", 1)
+                self.local_users[u.strip().lower()] = p
+
+    def authenticate(self, username: str, password: str) -> str | None:
+        uname = username.strip()
+        if not self.USER_RE.match(uname) or not password:
+            return None
+        # 1. Check uzenet-api SQLite accounts DB (real registered UzeNet accounts)
+        if self.accounts_db and os.path.isfile(self.accounts_db):
+            try:
+                con = sqlite3.connect(self.accounts_db, timeout=2.0)
+                try:
+                    row = con.execute(
+                        "SELECT display_name, password_hash FROM users "
+                        "WHERE lower(display_name)=lower(?) AND status='active'",
+                        (uname,),
+                    ).fetchone()
+                    if row and _verify_scrypt_password(password, row[1]):
+                        return str(row[0])
+                finally:
+                    con.close()
+            except Exception:
+                pass
+        # 2. Check optional JSON / dev users
+        stored = self.local_users.get(uname.lower())
+        if stored is not None:
+            if stored.startswith("scrypt$"):
+                if _verify_scrypt_password(password, stored):
+                    return uname.lower()
+            elif hmac.compare_digest(stored, password):
+                return uname.lower()
+        return None
+
+
+class NetFsManager:
+    """Manages persistent Server-Side Filesystems:
+      - S:/  Shared Drive (read-only for Guests & Registered Users)
+      - H:/  Per-User Home Drive (read/write for Registered Users only, 512 KiB quota)
+    """
+
+    USER_QUOTA_BYTES = 512 * 1024
+    MAX_FILE_BYTES = 4096
+
+    def __init__(self, root_dir: pathlib.Path, auth: AuthBackend):
+        self.root = root_dir.resolve()
+        self.shared_dir = self.root / "shared"
+        self.users_dir = self.root / "users"
+        self.auth = auth
+        self.lock = threading.RLock()
+        self.shared_dir.mkdir(parents=True, exist_ok=True)
+        self.users_dir.mkdir(parents=True, exist_ok=True)
+        self._seed_shared()
+
+    def _seed_shared(self):
+        readme = (
+            "== UzeNet Shared Drive (S:/) ==\n"
+            "Read-only for Guests & Users.\n"
+            "\n"
+            "Try:\n"
+            "  sokoban        Play C Sokoban\n"
+            "  s: / ls        Browse S:/\n"
+            "  cat README.TXT View docs\n"
+            "  get SOKOBAN.UAP Copy to U:/\n"
+            "\n"
+            "Registered UzeNet Users:\n"
+            "  login <user> <pass>\n"
+            "  h:             Personal R/W\n"
+            "  write NOTE.TXT Hello!\n"
+            "  put FILE.C     Upload U->H\n"
+        ).encode("ascii")
+        (self.shared_dir / "README.TXT").write_bytes(readme)
+        for _pkg, (_desc, files) in PKG_REPO.items():
+            for fname, _ftype, data in files:
+                if data:
+                    (self.shared_dir / fname).write_bytes(data)
+
+    def user_root(self, username: str) -> pathlib.Path:
+        safe = re.sub(r"[^A-Za-z0-9_-]", "_", username.lower())
+        p = (self.users_dir / safe).resolve()
+        if self.users_dir.resolve() not in p.parents:
+            raise ValueError("Invalid user dir")
+        if not p.exists():
+            p.mkdir(parents=True, exist_ok=True)
+            welcome = (
+                f"Welcome {username}!\n"
+                "This is your personal H:/ drive.\n"
+                "512 KB persistent server storage.\n"
+                "Commands: ls cat write append\n"
+                "mkdir rm cp mv put get quota\n"
+            ).encode("ascii")
+            (p / "WELCOME.TXT").write_bytes(welcome)
+        return p
+
+    def dir_usage(self, root: pathlib.Path) -> tuple[int, int]:
+        total = 0
+        count = 0
+        for p in root.rglob("*"):
+            if p.is_file():
+                count += 1
+                try:
+                    total += p.stat().st_size
+                except OSError:
+                    pass
+        return total, count
+
+    def resolve_path(self, user: str | None, cur_drive: str, cur_subdir: str,
+                     raw_path: str | None) -> tuple[str, pathlib.Path, pathlib.Path, str]:
+        """Returns (drive 'S'|'H', drive_root, resolved_path, display_rel)."""
+        p = (raw_path or "").strip().replace("\\", "/")
+        drive = cur_drive
+        sub = cur_subdir
+        if len(p) >= 2 and p[1] == ":" and p[0].upper() in ("S", "H"):
+            drive = p[0].upper()
+            p = p[2:]
+            sub = ""
+        if p.startswith("/"):
+            sub = ""
+            p = p.lstrip("/")
+
+        if drive == "H":
+            if not user:
+                raise PermissionError("403 Guest: S:/ RO (login user pass)")
+            base = self.user_root(user)
+        else:
+            drive = "S"
+            base = self.shared_dir
+
+        # Normalize relative segments safely inside base
+        parts: list[str] = [x for x in sub.split("/") if x and x != "."]
+        for seg in p.split("/"):
+            if not seg or seg == ".":
+                continue
+            if seg == "..":
+                if parts:
+                    parts.pop()
+                continue
+            if not re.match(r"^[A-Za-z0-9_.\-]{1,32}$", seg):
+                raise ValueError(f"Bad name: {seg[:14]}")
+            parts.append(seg)
+
+        target = (base.joinpath(*parts)).resolve()
+        if target != base and base not in target.parents:
+            raise PermissionError("Path escape denied")
+        # Case-insensitive lookup fallback if exact file doesn't exist
+        if not target.exists() and parts:
+            cur = base
+            matched = []
+            for seg in parts:
+                cand = cur / seg
+                if cand.exists():
+                    cur = cand
+                    matched.append(seg)
+                elif cur.is_dir():
+                    hits = [c for c in cur.iterdir() if c.name.lower() == seg.lower()]
+                    if hits:
+                        cur = hits[0]
+                        matched.append(cur.name)
+                    else:
+                        cur = cand
+                        matched.append(seg)
+                else:
+                    cur = cand
+                    matched.append(seg)
+            target = cur.resolve()
+            if target != base and base not in target.parents:
+                raise PermissionError("Path escape denied")
+            parts = matched
+
+        rel = "/".join(parts)
+        return drive, base, target, rel
+
+    def check_write_allowed(self, user: str | None, drive: str):
+        if not user:
+            raise PermissionError("403 Guest: read-only S:/")
+        if drive != "H":
+            raise PermissionError("403 S:/ Shared Drive is RO")
+
+    def write_bytes(self, user: str | None, drive: str, target: pathlib.Path,
+                    data: bytes, append: bool = False):
+        with self.lock:
+            self.check_write_allowed(user, drive)
+            base = self.user_root(user)
+            if target != base and base not in target.parents:
+                raise PermissionError("Path escape denied")
+            if target.is_dir():
+                raise ValueError("Target is a directory")
+            existing = target.read_bytes() if (append and target.is_file()) else b""
+            new_data = existing + data
+            if len(new_data) > self.MAX_FILE_BYTES:
+                raise ValueError(f"File > {self.MAX_FILE_BYTES}B limit")
+            used, _ = self.dir_usage(base)
+            old_sz = target.stat().st_size if target.is_file() else 0
+            if (used - old_sz + len(new_data)) > self.USER_QUOTA_BYTES:
+                raise ValueError("Quota exceeded (512KB)")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            tmp = target.with_suffix(target.suffix + ".tmp")
+            tmp.write_bytes(new_data)
+            tmp.replace(target)
+
+
+NETFS: NetFsManager | None = None
 
 
 # =========================================================================
@@ -612,10 +946,145 @@ def fetch_retro_page(url_in: str, online_users: int) -> tuple[str, list[str]]:
     return title, lines
 
 
-def generate_dithered_net_image() -> list[bytes]:
-    """Generate a crisp 96x56 Floyd-Steinberg 2bpp UzeNet globe artwork (56 x 24B rows)."""
+_BAYER4 = (
+    (0, 8, 2, 10),
+    (12, 4, 14, 6),
+    (3, 11, 1, 9),
+    (15, 7, 13, 5),
+)
+
+
+_PAL_LUMA = (0, 3, 2, 1)  # UNOS 4-color workspace luminance order: 0=Black < 3=Blue < 2=Tan < 1=White
+
+
+def _pack_bayer_2bpp(grid: list[list[float]]) -> list[bytes]:
+    """Pack a 96x56 [0.0..3.0] luminance grid into 56 x 24B 2bpp rows using 4x4 Bayer dithering."""
+    H = len(grid)
+    W = len(grid[0]) if H else 0
+    rows = []
+    for y in range(H):
+        packed = bytearray(24)
+        brow = _BAYER4[y & 3]
+        for x in range(W):
+            v = max(0.0, min(3.0, grid[y][x]))
+            base = int(v)
+            frac = v - base
+            q = (base + 1) if (base < 3 and frac > (brow[x & 3] + 0.5) / 16.0) else base
+            q = _PAL_LUMA[0 if q < 0 else (3 if q > 3 else q)]
+            packed[x >> 2] |= (q << (6 - ((x & 3) << 1)))
+        rows.append(bytes(packed))
+    return rows
+
+
+def generate_dithered_net_image(spec: str = "", user: str | None = None) -> list[bytes]:
+    """Generate a crisp 96x56 2bpp wallpaper or image (56 x 24B rows).
+    Supports presets: sunset, retro, city, space, uzenet (default),
+    plus optional local H:/ / S:/ or http(s):// image files when Pillow is available."""
     W, H = 96, 56
+    key = (spec or "").strip().lower()
+
+    if key.startswith(("http://", "https://", "h:/", "s:/")):
+        try:
+            from PIL import Image  # type: ignore
+            import io
+            raw = None
+            if key.startswith(("http://", "https://")):
+                req = urllib.request.Request(spec.strip(), headers={"User-Agent": "UNOS-Workstation/2.1"})
+                with urllib.request.urlopen(req, timeout=4.0) as r:
+                    raw = r.read(262144)
+            elif NETFS is not None:
+                _d, _b, tgt, _r = NETFS.resolve_path(user, key[0].upper(), "", spec.strip()[2:])
+                if tgt.is_file():
+                    raw = tgt.read_bytes()
+            if raw:
+                im = Image.open(io.BytesIO(raw)).convert("L").resize((W, H))
+                px = im.load()
+                grid = [[(px[x, y] / 255.0) * 3.0 for x in range(W)] for y in range(H)]
+                return _pack_bayer_2bpp(grid)
+        except Exception:
+            key = "sunset"
+
     buf = [[0.0] * W for _ in range(H)]
+    if key in ("sunset", "vapor", "synth"):
+        hy = 33
+        for y in range(H):
+            for x in range(W):
+                if y < hy:
+                    dx = (x - 48.0) / 17.0
+                    dy = (y - 25.0) / 17.0
+                    if dx * dx + dy * dy <= 1.0:
+                        stripe = (y > 19) and ((y % 4) == 0)
+                        buf[y][x] = 0.25 if stripe else (2.95 - (y - 8) * 0.04)
+                    else:
+                        star = (y < 18) and (((x * 37 + y * 73) & 63) == 7)
+                        buf[y][x] = 2.9 if star else (0.15 + (y / float(hy)) * 1.45)
+                else:
+                    z = (y - hy + 2.0) / 24.0
+                    gx = abs(((x - 48.0) / (z * 14.0 + 0.35)) % 1.0)
+                    gy = abs((1.0 / (z + 0.12)) % 1.0)
+                    on_grid = (gx < 0.12 or gx > 0.88) or (gy < 0.14)
+                    buf[y][x] = 2.75 if on_grid else (0.25 + 0.35 * z)
+        return _pack_bayer_2bpp(buf)
+
+    if key in ("city", "cyber", "night"):
+        heights = [18, 28, 22, 36, 30, 16, 40, 26, 34, 20, 32, 24]
+        for y in range(H):
+            for x in range(W):
+                col = min(len(heights) - 1, x // 8)
+                top = H - heights[col]
+                if y >= top:
+                    bx, by = x % 8, y - top
+                    lit = (bx in (2, 5)) and (by >= 3) and ((by % 4) == 1) and (((col * 17 + by * 13 + bx) & 3) != 0)
+                    buf[y][x] = 2.9 if lit else (0.25 if (col & 1) else 0.55)
+                else:
+                    mx, my = (x - 74.0) / 7.0, (y - 12.0) / 7.0
+                    if mx * mx + my * my <= 1.0:
+                        buf[y][x] = 2.95
+                    else:
+                        star = (((x * 59 + y * 97) & 63) == 9)
+                        buf[y][x] = 2.8 if star else (0.15 + (y / float(H)) * 1.1)
+        return _pack_bayer_2bpp(buf)
+
+    if key in ("space", "saturn", "cosmos"):
+        for y in range(H):
+            for x in range(W):
+                dx = (x - 48.0) / 14.0
+                dy = (y - 28.0) / 14.0
+                rx = (x - 48.0) * 0.88 + (y - 28.0) * 0.45
+                ry = -(x - 48.0) * 0.45 + (y - 28.0) * 0.88
+                ring = (1.15 <= math.hypot(rx / 26.0, ry / 6.5) <= 1.65)
+                r2 = dx * dx + dy * dy
+                if ring and ry > 0:
+                    buf[y][x] = 2.7
+                elif r2 <= 1.0:
+                    nz = math.sqrt(max(0.0, 1.0 - r2))
+                    lit = max(0.0, -0.4 * dx - 0.5 * dy + 0.75 * nz)
+                    band = 0.2 * math.sin(dy * 9.0)
+                    buf[y][x] = max(0.2, min(3.0, (0.35 + 0.65 * lit + band) * 2.8))
+                elif ring:
+                    buf[y][x] = 2.1
+                else:
+                    star = (((x * 43 + y * 89) & 63) == 5)
+                    buf[y][x] = 2.95 if star else 0.12
+        return _pack_bayer_2bpp(buf)
+
+    if key in ("retro", "mountain", "peaks"):
+        hy = 34
+        for y in range(H):
+            for x in range(W):
+                m1 = hy - int(18.0 * max(0.0, 1.0 - abs(x - 28.0) / 24.0))
+                m2 = hy - int(23.0 * max(0.0, 1.0 - abs(x - 62.0) / 28.0))
+                ridge = min(m1, m2)
+                if y < ridge:
+                    buf[y][x] = 0.4 + (y / float(hy)) * 2.1
+                elif y < hy:
+                    snow = (y - ridge) < 5
+                    buf[y][x] = 2.85 if snow else (1.55 if x < 62 else 0.75)
+                else:
+                    rip = 0.35 * math.sin((y - hy) * 1.4 + x * 0.25)
+                    buf[y][x] = max(0.15, min(2.8, 1.15 + rip - (y - hy) * 0.03))
+        return _pack_bayer_2bpp(buf)
+
     for y in range(H):
         for x in range(W):
             dx = (x - 48.0) / 22.0
@@ -623,7 +1092,6 @@ def generate_dithered_net_image() -> list[bytes]:
             r2 = dx * dx + dy * dy
             if r2 <= 1.0:
                 nz = math.sqrt(max(0.0, 1.0 - r2))
-                # Lit globe + lat/lon wireframe + continents
                 lit = max(0.0, -0.45 * dx - 0.50 * dy + 0.75 * nz)
                 lon = math.atan2(dx, nz)
                 lat = math.asin(max(-1.0, min(1.0, dy)))
@@ -634,28 +1102,9 @@ def generate_dithered_net_image() -> list[bytes]:
                     v = 0.95
                 buf[y][x] = max(0.0, min(3.0, v * 3.0))
             else:
-                # Subtle radial halo + stars
                 star = ((x * 53 + y * 97) & 63) == 11
                 buf[y][x] = 2.8 if star else max(0.0, 0.55 - 0.25 * r2)
-    rows = []
-    for y in range(H):
-        packed = bytearray(24)
-        for x in range(W):
-            old = buf[y][x]
-            q = max(0, min(3, int(round(old))))
-            err = old - q
-            if x + 1 < W:
-                buf[y][x + 1] += err * 7.0 / 16.0
-            if y + 1 < H:
-                if x > 0:
-                    buf[y + 1][x - 1] += err * 3.0 / 16.0
-                buf[y + 1][x] += err * 5.0 / 16.0
-                if x + 1 < W:
-                    buf[y + 1][x + 1] += err * 1.0 / 16.0
-            sh = 6 - ((x & 3) << 1)
-            packed[x >> 2] |= (q & 3) << sh
-        rows.append(bytes(packed))
-    return rows
+    return _pack_bayer_2bpp(buf)
 
 
 # =========================================================================
@@ -903,25 +1352,294 @@ class RadioProgramSource:
 
 
 # =========================================================================
-# Stream 3 Handler (Web/Gopher + Image + pkg Repo + Tiny-C `vcc` Compiler)
+# Stream 3 Handler (Web/Gopher + Image + pkg Repo + VCC + NetFS Shell)
 # =========================================================================
 class Stream3Session:
     def __init__(self, emit_fn):
         self.emit = emit_fn  # emit_fn(payload: bytes) queues onto Stream 3
         self.vcc_out_name = "OUT.UAP"
         self.vcc_buf = bytearray()
+        self.upload_name: str | None = None
+        self.upload_buf = bytearray()
         self.file_ack_ev = threading.Event()
+        self.user: str | None = None   # None = Guest (read-only S:/ only)
+        self.drive: str = "S"          # "S" (Shared RO) or "H" (User RW)
+        self.subdir: str = ""
 
     def on_ack(self):
         self.file_ack_ev.set()
 
-    def _send_file(self, fname: str, ftype: int, data: bytes):
+    def _emit_line(self, s: str):
+        raw = s[:78].encode("ascii", "replace")
+        if not raw:
+            self.emit(b"X ")
+            return
+        for off in range(0, len(raw), 30):
+            chunk = raw[off:off + 30]
+            tag = b"X" if (off + 30 >= len(raw)) else b"x"
+            self.emit(tag + chunk)
+
+    def _send_file(self, fname: str, ftype: int, data: bytes, autorun: bool = False):
         self.file_ack_ev.clear()
-        self.emit(bytes([ord("F"), ftype]) + fname.encode("ascii", "ignore")[:12])
+        ft_byte = (ftype & 0x7F) | (0x80 if autorun else 0x00)
+        self.emit(bytes([ord("F"), ft_byte]) + fname.encode("ascii", "ignore")[:12])
         for off in range(0, len(data), 28):
             chunk = data[off:off + 28]
             self.emit(b"B" + struct.pack("<H", off) + chunk)
         self.emit(b"Z" + struct.pack("<H", len(data)))
+
+    def _handle_shell_cmd(self, cmdline: str):
+        global NETFS
+        if NETFS is None:
+            self._emit_line("NetFS disabled on server")
+            self.emit(b"E")
+            return
+        line = cmdline.strip()
+        if not line:
+            self.emit(b"E")
+            return
+        try:
+            parts = shlex.split(line)
+        except ValueError:
+            parts = line.split()
+        if not parts:
+            self.emit(b"E")
+            return
+        op = parts[0].lower()
+        args = parts[1:]
+
+        try:
+            if op == "login":
+                if len(args) < 2:
+                    self._emit_line("Use: login <user> <pass>")
+                else:
+                    authed = NETFS.auth.authenticate(args[0], args[1])
+                    if authed:
+                        self.user = authed
+                        self.drive = "H"
+                        self.subdir = ""
+                        NETFS.user_root(authed)
+                        self._emit_line(f"OK {authed}: H:/ RW ready")
+                    else:
+                        self._emit_line("401 Invalid user/password")
+            elif op == "logout":
+                self.user = None
+                self.drive = "S"
+                self.subdir = ""
+                self._emit_line("Logged out (Guest S:/ RO)")
+            elif op == "whoami":
+                if self.user:
+                    self._emit_line(f"User: {self.user} (H:/ RW, S:/ RO)")
+                else:
+                    self._emit_line("Guest (S:/ RO only; login)")
+            elif op == "s:":
+                self.drive = "S"
+                self.subdir = ""
+                self._emit_line("Drive S:/ (Shared Read-Only)")
+            elif op == "h:":
+                if not self.user:
+                    self._emit_line("403 Guest: login <user> <pass>")
+                else:
+                    self.drive = "H"
+                    self.subdir = ""
+                    self._emit_line(f"Drive H:/ ({self.user} R/W)")
+            elif op == "pwd":
+                pfx = f"{self.drive}:/{self.subdir}"
+                mode = "RW" if (self.drive == "H" and self.user) else "RO"
+                self._emit_line(f"{pfx} [{mode}]")
+            elif op == "quota":
+                if not self.user:
+                    self._emit_line("Guest: 0B (S:/ Shared RO)")
+                else:
+                    used, cnt = NETFS.dir_usage(NETFS.user_root(self.user))
+                    self._emit_line(f"H:/ {used // 1024}K/{NETFS.USER_QUOTA_BYTES // 1024}K ({cnt} files)")
+            elif op == "cd":
+                tgt_arg = args[0] if args else "/"
+                drv, _base, tgt, rel = NETFS.resolve_path(self.user, self.drive, self.subdir, tgt_arg)
+                if not tgt.is_dir():
+                    self._emit_line("Not a directory")
+                else:
+                    self.drive = drv
+                    self.subdir = rel
+                    self._emit_line(f"CWD {self.drive}:/{self.subdir}")
+            elif op in ("ls", "dir"):
+                tgt_arg = args[0] if args else ""
+                drv, _base, tgt, rel = NETFS.resolve_path(self.user, self.drive, self.subdir, tgt_arg)
+                if tgt.is_file():
+                    self._emit_line(f"{tgt.name[:16]:16s} {tgt.stat().st_size}B")
+                elif tgt.is_dir():
+                    mode = "RW" if drv == "H" else "RO"
+                    self._emit_line(f"== {drv}:/{rel} [{mode}] ==")
+                    entries = sorted(tgt.iterdir(), key=lambda p: (not p.is_dir(), p.name.upper()))
+                    if not entries:
+                        self._emit_line("(empty)")
+                    for ent in entries[:20]:
+                        if ent.is_dir():
+                            self._emit_line(f" {ent.name[:15]:15s} <DIR>")
+                        else:
+                            self._emit_line(f" {ent.name[:15]:15s} {ent.stat().st_size:5d}B")
+                else:
+                    self._emit_line("Not found")
+            elif op in ("cat", "type", "head"):
+                if not args:
+                    self._emit_line(f"Use: {op} <file>")
+                else:
+                    _drv, _base, tgt, _rel = NETFS.resolve_path(self.user, self.drive, self.subdir, args[0])
+                    if not tgt.is_file():
+                        self._emit_line("File not found")
+                    else:
+                        max_ln = int(args[1]) if (op == "head" and len(args) > 1 and args[1].isdigit()) else (8 if op == "head" else 18)
+                        raw = tgt.read_bytes()[:2048].decode("ascii", "replace")
+                        for ln in raw.splitlines()[:max_ln]:
+                            self._emit_line(ln[:78])
+            elif op == "hex":
+                if not args:
+                    self._emit_line("Use: hex <file>")
+                else:
+                    _drv, _base, tgt, _rel = NETFS.resolve_path(self.user, self.drive, self.subdir, args[0])
+                    if not tgt.is_file():
+                        self._emit_line("File not found")
+                    else:
+                        raw = tgt.read_bytes()[:64]
+                        for off in range(0, len(raw), 8):
+                            chunk = raw[off:off + 8]
+                            hx = " ".join(f"{b:02X}" for b in chunk)
+                            self._emit_line(f"{off:02X}: {hx}")
+            elif op == "stat":
+                if not args:
+                    self._emit_line("Use: stat <path>")
+                else:
+                    drv, _base, tgt, rel = NETFS.resolve_path(self.user, self.drive, self.subdir, args[0])
+                    if not tgt.exists():
+                        self._emit_line("Not found")
+                    else:
+                        st = tgt.stat()
+                        kind = "DIR" if tgt.is_dir() else "FILE"
+                        self._emit_line(f"{drv}:/{rel} {kind} {st.st_size}B")
+            elif op == "wc":
+                if not args:
+                    self._emit_line("Use: wc <file>")
+                else:
+                    _drv, _base, tgt, _rel = NETFS.resolve_path(self.user, self.drive, self.subdir, args[0])
+                    if not tgt.is_file():
+                        self._emit_line("File not found")
+                    else:
+                        raw = tgt.read_bytes()
+                        txt = raw.decode("ascii", "replace")
+                        self._emit_line(f"{len(txt.splitlines())}L {len(txt.split())}W {len(raw)}B")
+            elif op == "grep":
+                if len(args) < 2:
+                    self._emit_line("Use: grep <pat> <file>")
+                else:
+                    pat = args[0].lower()
+                    _drv, _base, tgt, _rel = NETFS.resolve_path(self.user, self.drive, self.subdir, args[1])
+                    if not tgt.is_file():
+                        self._emit_line("File not found")
+                    else:
+                        hits = 0
+                        for idx, ln in enumerate(tgt.read_bytes().decode("ascii", "replace").splitlines(), 1):
+                            if pat in ln.lower():
+                                self._emit_line(f"{idx}:{ln[:72]}")
+                                hits += 1
+                                if hits >= 12:
+                                    break
+                        if hits == 0:
+                            self._emit_line("(no matches)")
+            elif op in ("write", "append", "touch"):
+                if not args:
+                    self._emit_line(f"Use: {op} <file> [text]")
+                else:
+                    drv, _base, tgt, rel = NETFS.resolve_path(self.user, self.drive, self.subdir, args[0])
+                    text = "" if op == "touch" else (" ".join(args[1:]) + "\n")
+                    NETFS.write_bytes(self.user, drv, tgt, text.encode("ascii", "replace"), append=(op == "append"))
+                    self._emit_line(f"Wrote {drv}:/{rel} ({tgt.stat().st_size}B)")
+            elif op == "mkdir":
+                if not args:
+                    self._emit_line("Use: mkdir <dir>")
+                else:
+                    drv, _base, tgt, rel = NETFS.resolve_path(self.user, self.drive, self.subdir, args[0])
+                    NETFS.check_write_allowed(self.user, drv)
+                    tgt.mkdir(parents=True, exist_ok=True)
+                    self._emit_line(f"Created {drv}:/{rel}/")
+            elif op in ("rm", "del"):
+                if not args:
+                    self._emit_line("Use: rm <path>")
+                else:
+                    drv, base, tgt, rel = NETFS.resolve_path(self.user, self.drive, self.subdir, args[0])
+                    NETFS.check_write_allowed(self.user, drv)
+                    if tgt == base or not tgt.exists():
+                        self._emit_line("Cannot remove")
+                    elif tgt.is_dir():
+                        shutil.rmtree(tgt)
+                        self._emit_line(f"Removed dir {rel}")
+                    else:
+                        tgt.unlink()
+                        self._emit_line(f"Deleted {drv}:/{rel}")
+            elif op in ("cp", "mv"):
+                if len(args) < 2:
+                    self._emit_line(f"Use: {op} <src> <dst>")
+                else:
+                    sdrv, sbase, stgt, _srel = NETFS.resolve_path(self.user, self.drive, self.subdir, args[0])
+                    ddrv, _dbase, dtgt, drel = NETFS.resolve_path(self.user, self.drive, self.subdir, args[1])
+                    if not stgt.is_file():
+                        self._emit_line("Source not found")
+                    else:
+                        if op == "mv":
+                            NETFS.check_write_allowed(self.user, sdrv)
+                        NETFS.write_bytes(self.user, ddrv, dtgt, stgt.read_bytes(), append=False)
+                        if op == "mv" and stgt != sbase and stgt != dtgt:
+                            stgt.unlink()
+                        self._emit_line(f"{op.upper()} -> {ddrv}:/{drel}")
+            elif op in ("get", "run", "sokoban"):
+                target_arg = "S:/SOKOBAN.UAP" if op == "sokoban" else (args[0] if args else "")
+                if not target_arg:
+                    self._emit_line(f"Use: {op} <file>")
+                else:
+                    _drv, _base, tgt, _rel = NETFS.resolve_path(self.user, self.drive, self.subdir, target_arg)
+                    if not tgt.is_file():
+                        self._emit_line("File not found")
+                    else:
+                        raw = tgt.read_bytes()
+                        if len(raw) > NETFS.MAX_FILE_BYTES:
+                            self._emit_line(f"Too big ({len(raw)}B > 4096B)")
+                        else:
+                            fname = tgt.name.upper()[:12]
+                            ftype = FS_TYPE_UAPP if fname.endswith(".UAP") else FS_TYPE_TXT
+                            autorun = (op in ("run", "sokoban")) and ftype == FS_TYPE_UAPP
+                            self._send_file(fname, ftype, raw, autorun=autorun)
+                            self.file_ack_ev.wait(timeout=3.0)
+                            if not autorun:
+                                self._emit_line(f"Got {fname} ({len(raw)}B)")
+            elif op == "vcc":
+                if not args:
+                    self._emit_line("Use: vcc <src.c> [out.uap]")
+                else:
+                    _drv, _base, stgt, _srel = NETFS.resolve_path(self.user, self.drive, self.subdir, args[0])
+                    if not stgt.is_file():
+                        self._emit_line("Source not found")
+                    else:
+                        out_nm = (args[1] if len(args) > 1 else (stgt.stem + ".UAP")).upper()[:12]
+                        uapp = compile_tiny_c_to_uapp(stgt.read_text(encoding="utf-8", errors="ignore"), out_nm)
+                        if self.user and self.drive == "H":
+                            ddrv, _dbase, dtgt, _drel = NETFS.resolve_path(self.user, "H", self.subdir, out_nm)
+                            NETFS.write_bytes(self.user, ddrv, dtgt, uapp, append=False)
+                        self._send_file(out_nm, FS_TYPE_UAPP, uapp, autorun=False)
+                        self.file_ack_ev.wait(timeout=3.0)
+                        self._emit_line(f"VMCC OK {out_nm} ({len(uapp)}B)")
+            elif op in ("help", "rhelp"):
+                self._emit_line("== Server NetFS (S:/ H:/) ==")
+                self._emit_line("s: h: login <u> <p> logout")
+                self._emit_line("whoami quota pwd cd ls cat")
+                self._emit_line("head hex stat wc grep")
+                self._emit_line("write append mkdir rm cp mv")
+                self._emit_line("get <f> put <f> sokoban")
+            else:
+                self._emit_line(f"Unknown net cmd: {op[:12]}")
+        except PermissionError as exc:
+            self._emit_line(str(exc)[:30])
+        except Exception as exc:
+            self._emit_line(f"Err: {exc}"[:30])
+        self.emit(b"E")
 
     def handle(self, pl: bytes):
         if not pl:
@@ -940,9 +1658,12 @@ class Stream3Session:
                 self.emit(b"E")
             threading.Thread(target=_do_web, daemon=True).start()
         elif cmd == ord("I"):
+            spec = pl[1:].decode("ascii", "ignore").strip()
+            user = self.user
             def _do_img():
-                for row_i, row_bytes in enumerate(generate_dithered_net_image()):
+                for row_i, row_bytes in enumerate(generate_dithered_net_image(spec, user)):
                     self.emit(bytes([ord("P"), row_i]) + row_bytes)
+                self.emit(b"E")
             threading.Thread(target=_do_img, daemon=True).start()
         elif cmd == ord("K"):
             self.emit(b"X== UzeNet Pkg Repo ==")
@@ -964,15 +1685,48 @@ class Stream3Session:
                 self.emit(b"X" + f"Installed pkg '{pkg}'!"[:30].encode("ascii"))
                 self.emit(b"E")
             threading.Thread(target=_do_pkg, daemon=True).start()
+        elif cmd == ord("Q"):
+            cmdline = pl[1:].decode("ascii", "ignore").strip()
+            threading.Thread(target=self._handle_shell_cmd, args=(cmdline,), daemon=True).start()
+        elif cmd == ord("U"):
+            # Begin upload from UNOS U:/ -> user's personal H:/
+            rname = pl[1:].decode("ascii", "ignore").strip()
+            self.upload_buf.clear()
+            if not self.user or NETFS is None:
+                self.upload_name = None
+                self._emit_line("403 Login required for H:/")
+                self.emit(b"E")
+            else:
+                self.upload_name = rname or "UPLOAD.DAT"
         elif cmd == ord("V"):
+            self.upload_name = None
             self.vcc_out_name = (pl[1:].decode("ascii", "ignore").strip() or "OUT.UAP")[:12].upper()
             self.vcc_buf.clear()
         elif cmd == ord("W") and len(pl) >= 3:
             off = pl[1] | (pl[2] << 8)
             chunk = pl[3:]
-            if off + len(chunk) > len(self.vcc_buf):
-                self.vcc_buf.extend(b"\x00" * (off + len(chunk) - len(self.vcc_buf)))
-            self.vcc_buf[off:off + len(chunk)] = chunk
+            dst = self.upload_buf if self.upload_name is not None else self.vcc_buf
+            if off + len(chunk) <= 4096:
+                if off + len(chunk) > len(dst):
+                    dst.extend(b"\x00" * (off + len(chunk) - len(dst)))
+                dst[off:off + len(chunk)] = chunk
+        elif cmd == ord("T"):
+            # Commit upload to personal H:/
+            rname = self.upload_name
+            data = bytes(self.upload_buf)
+            self.upload_name = None
+            self.upload_buf.clear()
+            def _do_put():
+                try:
+                    if not rname or not self.user or NETFS is None:
+                        raise PermissionError("403 Login required for H:/")
+                    drv, _base, tgt, rel = NETFS.resolve_path(self.user, "H", self.subdir, rname)
+                    NETFS.write_bytes(self.user, drv, tgt, data, append=False)
+                    self._emit_line(f"Put H:/{rel} ({len(data)}B)")
+                except Exception as exc:
+                    self._emit_line(str(exc)[:30])
+                self.emit(b"E")
+            threading.Thread(target=_do_put, daemon=True).start()
         elif cmd == ord("R"):
             src = self.vcc_buf.decode("ascii", "ignore")
             out_nm = self.vcc_out_name
@@ -986,6 +1740,1327 @@ class Stream3Session:
                     self.emit(b"X" + f"VCC err: {exc}"[:30].encode("ascii"))
                 self.emit(b"E")
             threading.Thread(target=_do_vcc, daemon=True).start()
+
+
+# =========================================================================
+# Stream 4 Handler (Raw TCP Telnet + Built-in UzeNet BBS + XMODEM / YMODEM)
+# =========================================================================
+def _crc16_ccitt(data: bytes) -> int:
+    crc = 0
+    for b in data:
+        crc ^= b << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021) & 0xFFFF if (crc & 0x8000) else (crc << 1) & 0xFFFF
+    return crc
+
+
+ZDLE = 0x18
+_ZDLE_ESC = frozenset((0x10, 0x11, 0x13, 0x18, 0x90, 0x91, 0x93))
+
+
+def _zmodem_hex_hdr(ftype: int, pos: int = 0, p3: int = 0) -> bytes:
+    h = bytes([ftype & 0xFF, pos & 0xFF, (pos >> 8) & 0xFF, (pos >> 16) & 0xFF, p3 & 0xFF])
+    crc = _crc16_ccitt(h)
+    raw = h + struct.pack(">H", crc)
+    return b"**\x18B" + raw.hex().encode("ascii") + b"\r\n"
+
+
+def _zmodem_esc(buf: bytes) -> bytes:
+    out = bytearray()
+    for b in buf:
+        if b in _ZDLE_ESC:
+            out.append(ZDLE)
+            out.append(b ^ 0x40)
+        else:
+            out.append(b)
+    return bytes(out)
+
+
+def _zmodem_subpkt(data: bytes, end_ch: int) -> bytes:
+    crc = _crc16_ccitt(data + bytes([end_ch]))
+    return _zmodem_esc(data) + bytes([ZDLE, end_ch]) + _zmodem_esc(struct.pack(">H", crc))
+
+
+def _build_bwrap_cmd(user: str, user_home: pathlib.Path, shared_dir: pathlib.Path) -> list[str] | None:
+    bwrap = shutil.which("bwrap")
+    if not bwrap or pty is None:
+        return None
+    cmd = [
+        bwrap,
+        "--unshare-all",
+        "--die-with-parent",
+        "--ro-bind", "/usr", "/usr",
+    ]
+    for p in ("/bin", "/sbin", "/lib", "/lib64"):
+        if os.path.islink(p):
+            cmd += ["--symlink", os.readlink(p), p]
+        elif os.path.isdir(p):
+            cmd += ["--ro-bind", p, p]
+    for etc_f in ("/etc/ld.so.cache", "/etc/terminfo"):
+        if os.path.exists(etc_f):
+            cmd += ["--ro-bind", etc_f, etc_f]
+    home_in = f"/home/{user}"
+    cmd += [
+        "--ro-bind", str(shared_dir), "/shared",
+        "--bind", str(user_home), home_in,
+        "--chdir", home_in,
+        "--tmpfs", "/tmp",
+        "--proc", "/proc",
+        "--dev", "/dev",
+        "--hostname", "uzenet",
+        "--clearenv",
+        "--setenv", "PATH", "/usr/bin:/bin",
+        "--setenv", "HOME", home_in,
+        "--setenv", "USER", user,
+        "--setenv", "TERM", "dumb",
+        "--setenv", "PS1", f"{user}@uzenet:$ ",
+        "--", "/bin/sh", "-i",
+    ]
+    return cmd
+
+
+def _shell_preexec():
+    if resource is None:
+        return
+    for lim, vals in (
+        (resource.RLIMIT_CPU, (60, 60)),
+        (resource.RLIMIT_FSIZE, (512 * 1024, 512 * 1024)),
+    ):
+        try:
+            resource.setrlimit(lim, vals)
+        except Exception:
+            pass
+
+
+# =========================================================================
+# Server-Side UzeSpy Matchmaking Hub (Drives Dumb 80x23 TUI80.UAP Client)
+# =========================================================================
+UZESPY_GAMES = [
+    ("MEGATRIS.UZE", "Megatris",    "4P Puzzle Battle", 4),
+    ("BARBARIA.UZE", "Barbarian",   "2P Sword Duel",    2),
+    ("CHESS4UZ.UZE", "Chess4Uze",   "2P Blitz Chess",   2),
+    ("SPY_VS_S.UZE", "Spy vs Spy",  "2P Split-Screen",  2),
+    ("BOMBER.UZE",   "UzeBomber",   "4P Arena",         4),
+    ("TANKS.UZE",    "UzeTanks",    "4P Tank Battle",   4),
+]
+
+UZESPY_THEMES = [
+    ("Blue",   0x40, 0xFF),
+    ("Green",  0x00, 0x38),
+    ("Amber",  0x00, 0x7F),
+    ("Indigo", 0x80, 0xFE),
+]
+
+
+class UzeSpyHub:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.next_id = 5
+        self.rooms: list[dict] = [
+            {"id": 1, "rom": "MEGATRIS.UZE", "title": "Friday Night Stack", "host": "D3thAdd3r", "players": 2, "max": 4, "status": "OPEN"},
+            {"id": 2, "rom": "BARBARIA.UZE", "title": "Arena Duel 1v1",     "host": "UzeKnight", "players": 1, "max": 2, "status": "OPEN"},
+            {"id": 3, "rom": "CHESS4UZ.UZE", "title": "Blitz 5+0 Lobby",    "host": "RookBot",   "players": 1, "max": 2, "status": "OPEN"},
+            {"id": 4, "rom": "SPY_VS_S.UZE", "title": "Embassy Heist",      "host": "BlackSpy",  "players": 1, "max": 2, "status": "OPEN"},
+        ]
+        self.chat: collections.deque[str] = collections.deque(maxlen=13)
+        self.chat.append("[SysOp] Welcome to UzeSpy Matchmaking! (Server 80-Col Dumb TUI)")
+        self.chat.append("[D3thAdd3r] Anyone up for Megatris? Room #1 is open!")
+        self.chat.append("[UzeKnight] Hosting Barbarian duel in Room #2.")
+        self.players: dict[int, str] = {}
+        self.next_pid = 1
+
+    def register(self, name: str) -> int:
+        with self.lock:
+            pid = self.next_pid
+            self.next_pid += 1
+            self.players[pid] = name
+            return pid
+
+    def unregister(self, pid: int | None):
+        if pid is None:
+            return
+        with self.lock:
+            self.players.pop(pid, None)
+
+    def create_room(self, rom: str, title: str, host: str, max_p: int) -> dict:
+        with self.lock:
+            r = {"id": self.next_id, "rom": rom, "title": title[:22], "host": host[:11], "players": 1, "max": max_p, "status": "OPEN"}
+            self.next_id += 1
+            self.rooms.append(r)
+            if len(self.rooms) > 10:
+                self.rooms.pop(0)
+            self.chat.append(f"[Room #{r['id']}] {host} opened {rom} ({title[:18]})")
+            return r
+
+    def join_room(self, idx: int, user: str) -> dict | None:
+        with self.lock:
+            if 0 <= idx < len(self.rooms):
+                r = self.rooms[idx]
+                if r["players"] < r["max"]:
+                    r["players"] += 1
+                    r["status"] = "FULL" if r["players"] >= r["max"] else "OPEN"
+                self.chat.append(f"[Room #{r['id']}] {user} joined {r['rom']}")
+                return dict(r)
+            return None
+
+    def post_chat(self, user: str, text: str):
+        msg = text.strip()[:62]
+        if not msg:
+            return
+        with self.lock:
+            self.chat.append(f"[{user}] {msg}")
+
+
+UZESPY_HUB = UzeSpyHub()
+
+
+class Stream4TelnetSession:
+    def __init__(self, emit_fn, s3_ref=None):
+        self.emit = emit_fn
+        self.s3_ref = s3_ref
+        self.mode = None
+        self.sock: socket.socket | None = None
+        self.sh_proc: subprocess.Popen | None = None
+        self.sh_fd: int | None = None
+        self.sh_user: str | None = None
+        self.login_stage = 0
+        self.login_user = ""
+        self.stop_ev = threading.Event()
+        self.tx_data = b""
+        self.tx_fname = "README.TXT"
+        self.tx_blk = 1
+        self.xm_phase = 0
+        self.zm_rx = bytearray()
+        self.rx_buf = bytearray()
+        self.rx_pkt = bytearray()
+        self.bbs_line = bytearray()
+        # Server-driven 80x23 TUI (UzeSpy) state
+        self.tui_pid: int | None = None
+        self.tui_tab = 0        # 0=Rooms, 1=Chat, 2=Players/Games
+        self.tui_sel = 0
+        self.tui_theme = 0
+        self.tui_status = "Select a room & press [L/Enter] or Click to launch .UZE!"
+        self.tui_last_rom = ""
+        self.tui_chat_in = ""
+        self.tui_prev: list[str] = [""] * 23
+        self.tui_in_buf = bytearray()
+        # FujiNet Barrage persistent TCP state
+        self.fn_barrage_sock: socket.socket | None = None
+        self.fn_barrage_state = bytearray(378)
+        self.fn_barrage_terr = bytearray([54] * 80)
+        self.fn_barrage_exp = [0, 0, 0]
+        self.fn_barrage_seq = 1
+        self.fn_barrage_taken = 0
+
+    def _get_user(self) -> str | None:
+        if self.s3_ref is not None and getattr(self.s3_ref, "user", None):
+            return self.s3_ref.user
+        return self.sh_user
+
+    def _set_user(self, user: str):
+        self.sh_user = user
+        if self.s3_ref is not None:
+            self.s3_ref.user = user
+
+    def close(self):
+        self.stop_ev.set()
+        if self.sock is not None:
+            try:
+                self.sock.close()
+            except OSError:
+                pass
+            self.sock = None
+        if self.sh_fd is not None:
+            try:
+                os.close(self.sh_fd)
+            except OSError:
+                pass
+            self.sh_fd = None
+        if self.sh_proc is not None:
+            try:
+                self.sh_proc.terminate()
+                self.sh_proc.wait(timeout=1.0)
+            except Exception:
+                try:
+                    self.sh_proc.kill()
+                except Exception:
+                    pass
+            self.sh_proc = None
+        if self.tui_pid is not None:
+            UZESPY_HUB.unregister(self.tui_pid)
+            self.tui_pid = None
+        if getattr(self, "fn_barrage_sock", None) is not None:
+            try:
+                self.fn_barrage_sock.close()
+            except OSError:
+                pass
+            self.fn_barrage_sock = None
+        self.mode = None
+
+    def _tui_user(self) -> str:
+        return (self._get_user() or "Guest")[:11]
+
+    def _tui_render(self, full: bool = False):
+        user = self._tui_user()
+        t_name, bg, fg = UZESPY_THEMES[self.tui_theme % len(UZESPY_THEMES)]
+        rows = [""] * 23
+        rows[0] = "=" * 80
+        hdr = f"  UZESPY MATCHMAKING HUB (Server 80-Col TUI)   User: {user:<11s}  [ONLINE]"
+        rows[1] = hdr[:80]
+        t0 = ">[1] ROOMS<" if self.tui_tab == 0 else " [1] ROOMS "
+        t1 = ">[2] CHAT<"  if self.tui_tab == 1 else " [2] CHAT "
+        t2 = ">[3] GAMES<" if self.tui_tab == 2 else " [3] GAMES "
+        rows[2] = f"  {t0}  {t1}  {t2}          Theme: {t_name:<6s}   [Q]uit"[:80]
+        rows[3] = "-" * 80
+
+        cur_r, cur_c = 255, 0
+        if self.tui_tab == 0:
+            rows[4] = "  #   ROM FILE       ROOM NAME               HOST         PLR  STATUS"
+            rows[5] = "  " + "-" * 76
+            with UZESPY_HUB.lock:
+                rms = list(UZESPY_HUB.rooms)
+            if rms:
+                self.tui_sel = max(0, min(self.tui_sel, len(rms) - 1))
+            for idx, r in enumerate(rms[:10]):
+                mk = ">>" if idx == self.tui_sel else "  "
+                rows[6 + idx] = (
+                    f"{mk}#{r['id']:<2d} {r['rom']:<14s} {r['title']:<23s} {r['host']:<12s} "
+                    f"{r['players']}/{r['max']}  {r['status']}"
+                )[:80]
+            rows[16] = "  " + "-" * 76
+            if rms:
+                sr = rms[self.tui_sel]
+                rows[17] = f"  Selected: #{sr['id']} {sr['rom']} - '{sr['title']}' (BL6 resets back to UNOS)"[:80]
+            rows[18] = f"  Status: {self.tui_status}"[:80]
+        elif self.tui_tab == 1:
+            rows[4] = "  UZESPY LOBBY CHAT (Type message + Enter to send; Tab 1/3 to browse)"
+            rows[5] = "  " + "-" * 76
+            with UZESPY_HUB.lock:
+                lines = list(UZESPY_HUB.chat)
+            for idx, ln in enumerate(lines[-10:]):
+                rows[6 + idx] = f"  {ln}"[:80]
+            rows[16] = "  " + "-" * 76
+            prompt = f"  Chat> {self.tui_chat_in}"[:79]
+            rows[17] = prompt
+            cur_r, cur_c = 17, min(79, len(prompt))
+            rows[18] = f"  Status: {self.tui_status}"[:80]
+        else:
+            rows[4] = "  UZEBOX MULTIPLAYER CATALOG (Select & press [L/Enter] to Launch .UZE)"
+            rows[5] = "  " + "-" * 76
+            self.tui_sel = max(0, min(self.tui_sel, len(UZESPY_GAMES) - 1))
+            for idx, (rom, gname, genre, mp) in enumerate(UZESPY_GAMES):
+                mk = ">>" if idx == self.tui_sel else "  "
+                rows[6 + idx] = f"{mk}{rom:<15s} {gname:<14s} {genre:<20s} Max {mp}P"[:80]
+            with UZESPY_HUB.lock:
+                pl = list(UZESPY_HUB.players.values())
+            rows[13] = "  " + "-" * 76
+            rows[14] = f"  Online Players ({len(pl) + 3}): D3thAdd3r, UzeKnight, RookBot" + (", " + ", ".join(pl) if pl else "")
+            rows[14] = rows[14][:80]
+            rows[17] = f"  Catalog ROM: {UZESPY_GAMES[self.tui_sel][0]}  ([C] Create Room | [L] Launch)"[:80]
+            rows[18] = f"  Status: {self.tui_status}"[:80]
+
+        rows[19] = "-" * 80
+        rows[20] = "  [C] Create Room   [J] Join Room   [L/Enter] Launch .UZE   [T] Theme   [Q] Quit"
+        rows[21] = "  Nav: Up/Down/Click Row | Left/Right or 1-3 Tabs | Click Bar | ESC=Exit"
+        rows[22] = "=" * 80
+
+        out = bytearray()
+        if full:
+            out.append(0x01)
+            out.extend(bytes([0x02, bg, fg]))
+            self.tui_prev = [""] * 23
+        for i, txt in enumerate(rows):
+            if full and not txt:
+                continue
+            if txt != self.tui_prev[i]:
+                b = txt.encode("ascii", "replace")[:80]
+                out.extend(bytes([0x03, i, len(b)]))
+                out.extend(b)
+                self.tui_prev[i] = txt
+        out.extend(bytes([0x04, cur_r, cur_c]))
+        if out:
+            self._send_raw(bytes(out))
+
+    def _tui_launch_selected(self):
+        rom = ""
+        if self.tui_tab == 0:
+            with UZESPY_HUB.lock:
+                if UZESPY_HUB.rooms:
+                    rom = UZESPY_HUB.rooms[min(self.tui_sel, len(UZESPY_HUB.rooms) - 1)]["rom"]
+        elif self.tui_tab == 2:
+            rom = UZESPY_GAMES[min(self.tui_sel, len(UZESPY_GAMES) - 1)][0]
+        if not rom:
+            return
+        self.tui_last_rom = rom
+        self.tui_status = f"Launching {rom} via UNOS BootLib..."
+        self._tui_render(full=False)
+        rb = rom.encode("ascii", "ignore")[:28]
+        self._send_raw(bytes([0x05, len(rb)]) + rb)
+
+    def _tui_action(self, act: str):
+        user = self._tui_user()
+        if act == "create":
+            g = UZESPY_GAMES[self.tui_sel % len(UZESPY_GAMES)]
+            r = UZESPY_HUB.create_room(g[0], f"{user}'s {g[1]}", user, g[3])
+            self.tui_tab = 0
+            with UZESPY_HUB.lock:
+                self.tui_sel = max(0, len(UZESPY_HUB.rooms) - 1)
+            self.tui_status = f"Created Room #{r['id']} ({r['rom']})!"
+            self._tui_render(full=False)
+        elif act == "join":
+            r = UZESPY_HUB.join_room(self.tui_sel, user)
+            self.tui_status = f"Joined Room #{r['id']} ({r['rom']}) - press [L] to Launch!" if r else "No room to join."
+            self._tui_render(full=False)
+        elif act == "launch":
+            self._tui_launch_selected()
+        elif act == "theme":
+            self.tui_theme = (self.tui_theme + 1) % len(UZESPY_THEMES)
+            t_name, bg, fg = UZESPY_THEMES[self.tui_theme]
+            self.tui_status = f"Theme changed to {t_name}."
+            self._send_raw(bytes([0x02, bg, fg]))
+            self._tui_render(full=False)
+        elif act == "quit":
+            self._send_raw(b"\x06")
+            self.emit(b"X")
+            self.close()
+
+    def _tui_handle_input(self, data: bytes):
+        self.tui_in_buf.extend(data)
+        while self.tui_in_buf:
+            tag = self.tui_in_buf[0]
+            if tag == ord("E"):
+                del self.tui_in_buf[:1]
+                self.tui_status = f"{self.tui_last_rom or 'ROM'} not on SD:/ (copy .UZE to SD root)"
+                self._tui_render(full=False)
+            elif tag == ord("K"):
+                if len(self.tui_in_buf) < 2:
+                    break
+                k = self.tui_in_buf[1]
+                del self.tui_in_buf[:2]
+                if self.tui_tab == 1:
+                    if k in (13, 10):
+                        if self.tui_chat_in.strip():
+                            UZESPY_HUB.post_chat(self._tui_user(), self.tui_chat_in)
+                            self.tui_chat_in = ""
+                            self.tui_status = "Message sent to UzeSpy lobby!"
+                            self._tui_render(full=False)
+                        continue
+                    elif k in (8, 127):
+                        if self.tui_chat_in:
+                            self.tui_chat_in = self.tui_chat_in[:-1]
+                            self._tui_render(full=False)
+                        continue
+                    elif 32 <= k <= 126:
+                        if not self.tui_chat_in and chr(k) in ("1", "2", "3"):
+                            self.tui_tab = int(chr(k)) - 1
+                            self._tui_render(full=False)
+                            continue
+                        if len(self.tui_chat_in) < 60:
+                            self.tui_chat_in += chr(k)
+                            self._tui_render(full=False)
+                        continue
+                ch = chr(k).lower() if 32 <= k <= 126 else ""
+                if ch in ("1", "2", "3"):
+                    self.tui_tab = int(ch) - 1
+                    self._tui_render(full=False)
+                elif ch == "c":
+                    self._tui_action("create")
+                elif ch == "j":
+                    self._tui_action("join")
+                elif ch == "l" or k in (13, 10):
+                    self._tui_action("launch")
+                elif ch == "t":
+                    self._tui_action("theme")
+                elif ch == "q":
+                    self._tui_action("quit")
+                    return
+                elif ch == "w" or k == 0x81:
+                    self.tui_sel = max(0, self.tui_sel - 1)
+                    self._tui_render(full=False)
+                elif ch == "s" or k == 0x82:
+                    self.tui_sel += 1
+                    self._tui_render(full=False)
+            elif tag == ord("P"):
+                if len(self.tui_in_buf) < 2:
+                    break
+                pad = self.tui_in_buf[1]
+                del self.tui_in_buf[:2]
+                if pad & 1:
+                    self.tui_sel = max(0, self.tui_sel - 1)
+                    self._tui_render(full=False)
+                elif pad & 2:
+                    self.tui_sel += 1
+                    self._tui_render(full=False)
+                elif pad & 4:
+                    self.tui_tab = (self.tui_tab + 2) % 3
+                    self._tui_render(full=False)
+                elif pad & 8:
+                    self.tui_tab = (self.tui_tab + 1) % 3
+                    self._tui_render(full=False)
+                elif pad & 32:
+                    self._tui_action("launch")
+            elif tag == ord("M"):
+                if len(self.tui_in_buf) < 3:
+                    break
+                row, col = self.tui_in_buf[1], self.tui_in_buf[2]
+                del self.tui_in_buf[:3]
+                if row == 2:
+                    if col < 15:
+                        self.tui_tab = 0
+                    elif col < 29:
+                        self.tui_tab = 1
+                    elif col < 44:
+                        self.tui_tab = 2
+                    elif col >= 68:
+                        self._tui_action("quit")
+                        return
+                    self._tui_render(full=False)
+                elif row == 20:
+                    if col < 19:
+                        self._tui_action("create")
+                    elif col < 35:
+                        self._tui_action("join")
+                    elif col < 58:
+                        self._tui_action("launch")
+                    elif col < 70:
+                        self._tui_action("theme")
+                    else:
+                        self._tui_action("quit")
+                        return
+                elif 6 <= row <= 15 and self.tui_tab in (0, 2):
+                    idx = row - 6
+                    if idx == self.tui_sel:
+                        self._tui_action("launch")
+                    else:
+                        self.tui_sel = idx
+                        self._tui_render(full=False)
+                else:
+                    self._tui_action("launch")
+            else:
+                del self.tui_in_buf[:1]
+
+    def _send_raw(self, data: bytes):
+        for off in range(0, len(data), 28):
+            self.emit(b"D" + data[off:off + 28])
+
+    def _make_xblk(self, blk: int, chunk: bytes, pad: int = 0x1A) -> bytes:
+        body = chunk[:128].ljust(128, bytes([pad]))
+        crc = _crc16_ccitt(body)
+        return bytes([0x01, blk & 0xFF, (255 - (blk & 0xFF)) & 0xFF]) + body + struct.pack(">H", crc)
+
+    def _load_shared_bytes(self, fname: str, prefer_latest_home: bool = False) -> tuple[str, bytes]:
+        user = self._get_user()
+        if NETFS is not None:
+            if user:
+                uroot = NETFS.user_root(user)
+                if fname:
+                    _d, _b, tgt, _r = NETFS.resolve_path(user, "H", "", fname)
+                    if tgt.is_file():
+                        return tgt.name.upper()[:12], tgt.read_bytes()[:3840]
+                elif prefer_latest_home:
+                    cands = [p for p in uroot.iterdir() if p.is_file() and not p.name.startswith(".")]
+                    if cands:
+                        newest = max(cands, key=lambda p: p.stat().st_mtime)
+                        return newest.name.upper()[:12], newest.read_bytes()[:3840]
+            _d, _b, tgt, _r = NETFS.resolve_path(None, "S", "", fname or "README.TXT")
+            if tgt.is_file():
+                return tgt.name.upper()[:12], tgt.read_bytes()[:3840]
+        return "README.TXT", b"Welcome to UzeNet XMODEM/YMODEM/ZMODEM!\r\nSent via Stream 4 CRC-16.\r\n"
+
+    def _start_linux_shell(self, user: str):
+        if NETFS is None:
+            self._send_raw(b"\r\nNetFS disabled on this server.\r\n")
+            self.emit(b"X")
+            return
+        uhome = NETFS.user_root(user).resolve()
+        sdir = NETFS.shared_dir.resolve()
+        cmd = _build_bwrap_cmd(user, uhome, sdir)
+        if cmd is None:
+            self._send_raw(b"\r\nLinux sandbox (bwrap) unavailable on host.\r\n")
+            self.emit(b"X")
+            return
+        try:
+            master_fd, slave_fd = pty.openpty()
+            if fcntl is not None and termios is not None:
+                fcntl.ioctl(slave_fd, termios.TIOCSWINSZ, struct.pack("HHHH", 18, 80, 0, 0))
+            def _preexec():
+                try:
+                    os.setsid()
+                    if fcntl is not None and termios is not None:
+                        fcntl.ioctl(slave_fd, termios.TIOCSCTTY, 0)
+                except Exception:
+                    pass
+                _shell_preexec()
+
+            proc = subprocess.Popen(
+                cmd,
+                stdin=slave_fd,
+                stdout=slave_fd,
+                stderr=slave_fd,
+                close_fds=True,
+                preexec_fn=_preexec,
+            )
+            os.close(slave_fd)
+        except Exception as exc:
+            self._send_raw(f"\r\nShell launch error: {exc}\r\n".encode("ascii", "replace"))
+            self.emit(b"X")
+            return
+        self.sh_fd = master_fd
+        self.sh_proc = proc
+        self.mode = "shell"
+        self._send_raw(
+            f"\r\nUzeNet Isolated Linux Shell ({user}) | H:/=/home/{user} (RW), S:/=/shared (RO)\r\n"
+            f"Sandbox: bwrap --unshare-all (no host net/fs). Type 'exit' to quit.\r\n".encode("ascii", "replace")
+        )
+
+        def _pump_pty():
+            try:
+                while not self.stop_ev.is_set() and self.sh_fd is not None:
+                    rdy, _, _ = select.select([master_fd], [], [], 0.2)
+                    if not rdy:
+                        if proc.poll() is not None:
+                            break
+                        continue
+                    try:
+                        chunk = os.read(master_fd, 256)
+                    except OSError:
+                        break
+                    if not chunk:
+                        break
+                    self._send_raw(chunk)
+            finally:
+                self.emit(b"X")
+                self.close()
+
+        threading.Thread(target=_pump_pty, daemon=True).start()
+
+    def _parse_zhex_headers(self) -> list[tuple[int, int]]:
+        out = []
+        while True:
+            idx = self.zm_rx.find(b"\x18B")
+            if idx < 0:
+                if len(self.zm_rx) > 32:
+                    del self.zm_rx[:-4]
+                break
+            if len(self.zm_rx) < idx + 16:
+                if idx > 0:
+                    del self.zm_rx[:idx]
+                break
+            hex_b = bytes(self.zm_rx[idx + 2:idx + 16])
+            del self.zm_rx[:idx + 16]
+            try:
+                raw = bytes.fromhex(hex_b.decode("ascii"))
+            except ValueError:
+                continue
+            if len(raw) == 7 and _crc16_ccitt(raw[:5]) == struct.unpack(">H", raw[5:7])[0]:
+                pos = raw[1] | (raw[2] << 8) | (raw[3] << 16)
+                out.append((raw[0], pos))
+        return out
+
+    @staticmethod
+    def _fn_pad(s: str, n: int) -> bytes:
+        b = (s or "").encode("ascii", "ignore")[: max(0, n - 1)]
+        return b + b"\x00" * (n - len(b))
+
+    @staticmethod
+    def _fn_cobs_enc(src: bytes) -> bytes:
+        out = bytearray([0]); ci = 0; code = 1
+        for b in src:
+            if b == 0:
+                out[ci] = code; ci = len(out); out.append(0); code = 1
+            else:
+                out.append(b); code += 1
+                if code == 255:
+                    out[ci] = code; ci = len(out); out.append(0); code = 1
+        out[ci] = code; out.append(0)
+        return bytes(out)
+
+    @staticmethod
+    def _fn_cobs_dec(src: bytes) -> bytes:
+        out = bytearray(); i = 0; n = len(src)
+        while i < n:
+            code = src[i]; i += 1
+            if code == 0:
+                break
+            for _ in range(code - 1):
+                if i >= n:
+                    break
+                out.append(src[i]); i += 1
+            if code < 255 and i < n:
+                out.append(0)
+        return bytes(out)
+
+    @staticmethod
+    def _fn_f16(data: bytes) -> bytes:
+        s1 = s2 = 0
+        for b in data:
+            s1 = (s1 + b) % 255
+            s2 = (s2 + s1) % 255
+        return bytes([s1, s2])
+
+    def _fn_emit_pkt(self, payload: bytes):
+        pkt = bytes([0xFE, 0xCA, len(payload) & 0xFF, (len(payload) >> 8) & 0xFF]) + payload
+        self._send_raw(pkt)
+
+    def _fn_barrage_send(self, sk, body: bytes):
+        sk.sendall(self._fn_cobs_enc(body + self._fn_f16(body)))
+
+    def _fn_barrage_drain(self, sk, wait_s: float = 1.2):
+        sk.settimeout(0.12)
+        end = time.monotonic() + wait_s
+        buf = bytearray()
+        rooms = []
+        last_credit = self.fn_barrage_taken
+        got_commit = False
+        while time.monotonic() < end:
+            try:
+                chunk = sk.recv(512)
+                if not chunk:
+                    break
+                buf.extend(chunk)
+                self.fn_barrage_taken = (self.fn_barrage_taken + len(chunk)) & 0xFF
+                if ((self.fn_barrage_taken - last_credit) & 0xFF) >= 32:
+                    last_credit = self.fn_barrage_taken
+                    try:
+                        self._fn_barrage_send(sk, bytes([67, self.fn_barrage_taken]))
+                    except OSError:
+                        break
+            except socket.timeout:
+                if self.fn_barrage_taken != last_credit:
+                    last_credit = self.fn_barrage_taken
+                    try:
+                        self._fn_barrage_send(sk, bytes([67, self.fn_barrage_taken]))
+                    except OSError:
+                        break
+                    continue
+                if buf and buf[-1] == 0 and (got_commit or rooms):
+                    break
+                continue
+            except OSError:
+                break
+            while b"\x00" in buf:
+                pos = buf.index(0)
+                raw = bytes(buf[:pos])
+                del buf[:pos + 1]
+                if not raw:
+                    continue
+                dec = self._fn_cobs_dec(raw)
+                if len(dec) < 3:
+                    continue
+                typ = dec[0]
+                pl = dec[1:-2]
+                if typ == 84 and len(pl) >= 26:  # CS_ROOM
+                    rec = pl[2:26]
+                    rooms.append((
+                        rec[0:8].split(b"\x00", 1)[0].decode("ascii", "ignore"),
+                        rec[8:20].split(b"\x00", 1)[0].decode("ascii", "ignore"),
+                        rec[20], rec[21], rec[22], rec[23],
+                    ))
+                elif typ == 81:  # CS_PATCH
+                    p = 0
+                    while p + 3 <= len(pl):
+                        off = pl[p] | (pl[p + 1] << 8)
+                        ln = pl[p + 2]
+                        p += 3
+                        if p + ln <= len(pl) and off + ln <= len(self.fn_barrage_state):
+                            self.fn_barrage_state[off:off + ln] = pl[p:p + ln]
+                        p += ln
+                elif typ == 67:  # CS_COMMIT
+                    got_commit = True
+                elif typ == 71 and len(pl) >= 5:  # CS_TERRAIN
+                    x0 = pl[3] | (pl[4] << 8)
+                    p = 5
+                    x = x0
+                    while p < len(pl) and x < 160:
+                        v = pl[p]; p += 1
+                        if v == 240:  # T_EMPTY
+                            if x // 2 < 80:
+                                self.fn_barrage_terr[x // 2] = 72
+                        elif v > 240:
+                            spans = v - 240
+                            top = 72
+                            for _ in range(spans):
+                                if p + 1 < len(pl):
+                                    top = min(top, pl[p])
+                                p += 2
+                            if x // 2 < 80:
+                                self.fn_barrage_terr[x // 2] = min(72, top)
+                        else:
+                            if x // 2 < 80:
+                                self.fn_barrage_terr[x // 2] = min(72, v)
+                        x += 1
+                elif typ == 83 and len(pl) >= 5:  # CS_SCRIPT
+                    sid, seg, sflg = pl[0], pl[1], pl[2]
+                    for idx in range(5, len(pl) - 3):
+                        if pl[idx] == 32:
+                            self.fn_barrage_exp = [min(159, pl[idx + 1]), min(71, pl[idx + 2]), min(24, pl[idx + 3] or 8)]
+                            break
+                    if sflg & 1:
+                        try:
+                            self._fn_barrage_send(sk, bytes([68, sid, seg, self.fn_barrage_taken]))  # SC_DONE
+                        except OSError:
+                            pass
+        if self.fn_barrage_taken != last_credit:
+            try:
+                self._fn_barrage_send(sk, bytes([67, self.fn_barrage_taken]))
+            except OSError:
+                pass
+        return rooms
+
+    def _fn_barrage_pack_state(self) -> bytes:
+        st = self.fn_barrage_state
+        out = bytearray()
+        phase = st[0]; rnd = st[1]; turn = st[4]; my_seat = st[18]
+        wind = struct.unpack_from("<h", st, 8)[0]
+        wind8 = max(-127, min(127, wind // 2)) & 0xFF
+        tanks = []
+        for s in range(10):
+            base = 72 + s * 25
+            kind = st[base + 9]
+            if kind == 0:
+                continue
+            nm = st[base:base + 8].split(b"\x00", 1)[0].decode("ascii", "ignore")
+            hp = st[base + 11]
+            ang = st[base + 14]
+            pwr = struct.unpack_from("<H", st, base + 15)[0]
+            tx = struct.unpack_from("<H", st, base + 17)[0]
+            ty = st[base + 19]
+            flg = st[base + 21]
+            tanks.append((nm, min(159, tx), min(71, ty), hp, ang, min(255, pwr // 4), flg))
+            if len(tanks) >= 6:
+                break
+        out.extend(bytes([0x02, phase, rnd, turn, my_seat, wind8, len(tanks),
+                          self.fn_barrage_exp[0], self.fn_barrage_exp[1], self.fn_barrage_exp[2]]))
+        out.extend(self.fn_barrage_terr[:80])
+        for nm, tx, ty, hp, ang, pwr, flg in tanks:
+            out.extend(self._fn_pad(nm, 8))
+            out.extend(bytes([tx, ty, hp, ang, pwr, flg]))
+        return bytes(out)
+
+    def _fn_handle_gen(self, svc: str, req_path: str):
+        try:
+            if svc == "lobby":
+                req = urllib.request.Request("https://lobby.fujinet.online/view?platform=atari",
+                                             headers={"User-Agent": "UNOS-FujiNet/2"})
+                with urllib.request.urlopen(req, timeout=6.0) as resp:
+                    items = json.loads(resp.read().decode("utf-8", "ignore"))
+                app_map = {"battleship": 1, "fujitzee": 2, "5 card stud": 3, "fujirkle": 4, "fujibarrage": 5}
+                # Pick 1 live room per supported UNOS FujiNet game first, plus 1 extra server (<=6 total = 217B < 256B RX ring!)
+                items.sort(key=lambda x: (0 if (x.get("g", "").lower() in app_map) else 1, -(x.get("p", 0))))
+                picked, seen_g = [], set()
+                for x in items:
+                    gl = x.get("g", "").lower()
+                    if gl in seen_g:
+                        continue
+                    seen_g.add(gl)
+                    picked.append(x)
+                    if len(picked) >= 6:
+                        break
+                out = bytearray([len(picked)])
+                for x in picked:
+                    g = x.get("g", "")
+                    out.extend(self._fn_pad(g, 14))
+                    out.extend(self._fn_pad(x.get("s", ""), 14))
+                    out.extend(self._fn_pad(f"{x.get('p', 0)}/{x.get('m', 0)}", 6))
+                    out.append(app_map.get(g.lower(), 0))
+                    out.append(1 if x.get("o", 1) else 0)
+                self._fn_emit_pkt(bytes(out))
+                return
+
+            if svc == "barrage":
+                if req_path == "rooms":
+                    sk = socket.create_connection(("fujinet.online", 9913), timeout=5.0)
+                    try:
+                        self._fn_barrage_send(sk, b"T\x00")
+                        rooms = self._fn_barrage_drain(sk, 1.2)
+                    finally:
+                        sk.close()
+                    out = bytearray([0x01, min(6, len(rooms))])
+                    for rid, rnm, seated, max_s, ph, rnd in rooms[:6]:
+                        out.extend(self._fn_pad(rid, 8))
+                        out.extend(self._fn_pad(rnm, 14))
+                        out.extend(bytes([seated, max_s, ph, rnd]))
+                    self._fn_emit_pkt(bytes(out))
+                    return
+                if req_path.startswith("join/"):
+                    rid = req_path[5:].strip()[:8]
+                    if self.fn_barrage_sock:
+                        try:
+                            self.fn_barrage_sock.close()
+                        except OSError:
+                            pass
+                    sk = socket.create_connection(("fujinet.online", 9913), timeout=5.0)
+                    self.fn_barrage_sock = sk
+                    self.fn_barrage_state = bytearray(378)
+                    self.fn_barrage_terr = bytearray([54] * 80)
+                    self.fn_barrage_exp = [0, 0, 0]
+                    self.fn_barrage_seq = 1
+                    self.fn_barrage_taken = 0
+                    hello = bytearray(31)
+                    hello[0] = 72  # SC_HELLO
+                    hello[1] = 1   # PROTO_VERSION
+                    hello[2] = 0   # flags
+                    hello[3:11] = self._fn_pad(rid, 8)
+                    hello[11:19] = self._fn_pad("uzeos", 8)
+                    struct.pack_into("<HBBBBBHB", hello, 19, 160, 72, 64, 60, 7, 5, 1024, 4)
+                    hello[29] = 0  # caps
+                    hello[30] = 1  # PLAT_ATARI
+                    self._fn_barrage_send(sk, bytes(hello))
+                    self._fn_barrage_drain(sk, 2.0)
+                    self._fn_emit_pkt(self._fn_barrage_pack_state())
+                    return
+                sk = self.fn_barrage_sock
+                if not sk:
+                    self._fn_emit_pkt(b"")
+                    return
+                if req_path == "leave":
+                    try:
+                        self._fn_barrage_send(sk, bytes([66]))
+                        sk.close()
+                    except OSError:
+                        pass
+                    self.fn_barrage_sock = None
+                    self._fn_emit_pkt(bytes([0x01, 0]))
+                    return
+                if req_path == "start":
+                    seq = self.fn_barrage_seq; self.fn_barrage_seq = (seq % 250) + 1
+                    self._fn_barrage_send(sk, bytes([65, seq, 10]))  # ACT_START
+                elif req_path == "done":
+                    seq = self.fn_barrage_seq; self.fn_barrage_seq = (seq % 250) + 1
+                    self._fn_barrage_send(sk, bytes([65, seq, 8]))   # ACT_DONE
+                elif req_path.startswith("fire/"):
+                    parts = req_path[5:].split(",")
+                    ang = int(parts[0]) & 0xFF
+                    pwr = int(parts[1]) * 4
+                    seq = self.fn_barrage_seq; self.fn_barrage_seq = (seq % 250) + 1
+                    self._fn_barrage_send(sk, struct.pack("<BBBBHBBB", 65, seq, 3, ang, pwr, 0, 255, 255))
+                else:
+                    self._fn_barrage_send(sk, bytes([80]))  # SC_PING
+                self._fn_barrage_drain(sk, 0.7)
+                self._fn_emit_pkt(self._fn_barrage_pack_state())
+                return
+
+            # HTTPS JSON FujiNet Game System services: fujitzee, 5card, fujirkle
+            bases = {
+                "fujitzee": "https://fujitzee.carr-designs.com/",
+                "5card":    "https://5card.carr-designs.com/",
+                "fujirkle": "https://fujirkle.carr-designs.com/",
+            }
+            url = bases[svc] + req_path.lstrip("/")
+            req = urllib.request.Request(url, headers={"User-Agent": "UNOS-FujiNet/2"})
+            with urllib.request.urlopen(req, timeout=6.0) as resp:
+                obj = json.loads(resp.read().decode("utf-8", "ignore"))
+
+            if isinstance(obj, list):  # /tables
+                out = bytearray([0x01, min(6, len(obj))])
+                for t in obj[:6]:
+                    out.extend(self._fn_pad(str(t.get("t", "")), 8))
+                    out.extend(self._fn_pad(str(t.get("n", "")), 18))
+                    out.extend(self._fn_pad(f"{t.get('p', 0)}/{t.get('m', 0)}", 6))
+                self._fn_emit_pkt(bytes(out))
+                return
+
+            if svc == "fujitzee":
+                pls = obj.get("pl") or []
+                my_i = 0
+                for idx, pl in enumerate(pls):
+                    if (pl.get("n") or "").lower() == "uzeos":
+                        my_i = idx; break
+                dice = (obj.get("d") or "00000").ljust(5, "0")[:5]
+                keep = (obj.get("k") or "00000").ljust(5, "0")[:5]
+                out = bytearray([
+                    0x02,
+                    int(obj.get("r", 0)) & 0xFF,
+                    int(obj.get("l", 0)) & 0xFF,
+                    int(obj.get("a", -1)) & 0xFF,
+                    my_i & 0xFF,
+                    min(4, len(pls)),
+                ])
+                out.extend(bytes([ord(c) - 48 if "0" <= c <= "6" else 0 for c in dice]))
+                out.extend(bytes([1 if c == "1" else 0 for c in keep]))
+                out.extend(self._fn_pad(str(obj.get("p", "")), 26))
+                ms = (pls[my_i].get("s") or []) if pls else []
+                cs = obj.get("c") or []
+                for idx in range(16):
+                    v = int(ms[idx]) if idx < len(ms) else -1
+                    out.append(max(-1, min(120, v)) & 0xFF)
+                for idx in range(16):
+                    v = int(cs[idx]) if idx < len(cs) else -1
+                    out.append(max(-1, min(120, v)) & 0xFF)
+                for pl in pls[:4]:
+                    out.extend(self._fn_pad(str(pl.get("n", "")), 10))
+                    sc = pl.get("s") or []
+                    tot = sum(x for x in sc if isinstance(x, int) and x > 0)
+                    out.extend(struct.pack("<HB", tot & 0xFFFF, 1 if (len(sc) == 1 and sc[0] == 1) else 0))
+                self._fn_emit_pkt(bytes(out))
+                return
+
+            if svc == "5card":
+                pls = obj.get("pl") or []
+                vms = obj.get("vm") or []
+                out = bytearray([0x02, int(obj.get("r", 0)) & 0xFF])
+                out.extend(struct.pack("<H", int(obj.get("p", 0)) & 0xFFFF))
+                out.extend(bytes([int(obj.get("a", -1)) & 0xFF, min(4, len(pls)), min(4, len(vms))]))
+                out.extend(self._fn_pad(str(obj.get("l", "")), 26))
+                for i in range(4):
+                    m = vms[i] if i < len(vms) else {}
+                    out.extend(self._fn_pad(str(m.get("m", "")), 4))
+                    out.extend(self._fn_pad(str(m.get("n", "")), 10))
+                for pl in pls[:4]:
+                    out.extend(self._fn_pad(str(pl.get("n", "")), 10))
+                    out.extend(struct.pack("<HBB", int(pl.get("p", 0)) & 0xFFFF, int(pl.get("b", 0)) & 0xFF, int(pl.get("s", 0)) & 0xFF))
+                    out.extend(self._fn_pad(str(pl.get("h", "")), 11))
+                    out.extend(self._fn_pad(str(pl.get("m", "")), 8))
+                self._fn_emit_pkt(bytes(out))
+                return
+
+            if svc == "fujirkle":
+                pls = obj.get("pl") or []
+                my_i = 0
+                for idx, pl in enumerate(pls):
+                    if (pl.get("n") or "").lower() == "uzeos":
+                        my_i = idx; break
+                dice = (obj.get("d") or "000000").ljust(6, "0")[:6]
+                keep = (obj.get("k") or "000000").ljust(6, "0")[:6]
+                out = bytearray([
+                    0x02,
+                    int(obj.get("r", 0)) & 0xFF,
+                    int(obj.get("a", -1)) & 0xFF,
+                    my_i & 0xFF,
+                    min(4, len(pls)),
+                    1 if obj.get("c", 0) else 0,
+                    1 if obj.get("s", 0) else 0,
+                ])
+                out.extend(struct.pack("<H", int(obj.get("t", 0)) & 0xFFFF))
+                out.extend(bytes([ord(c) - 48 if "0" <= c <= "6" else 0 for c in dice]))
+                out.extend(bytes([1 if c == "1" else 0 for c in keep]))
+                out.extend(self._fn_pad(str(obj.get("p", "")), 26))
+                for pl in pls[:4]:
+                    out.extend(self._fn_pad(str(pl.get("n", "")), 10))
+                    out.extend(struct.pack("<HB", int(pl.get("s", 0)) & 0xFFFF, 1 if pl.get("y", 0) else 0))
+                self._fn_emit_pkt(bytes(out))
+                return
+        except Exception:
+            self._fn_emit_pkt(b"")
+
+    def handle(self, pl: bytes):
+        if not pl:
+            return
+        op = pl[0]
+        if op == ord("C"):
+            self.close()
+            self.emit(b"X")
+            return
+        if op == ord("O"):
+            self.close()
+            self.stop_ev.clear()
+            target = pl[1:].decode("ascii", "ignore").strip() or "bbs"
+            low = target.lower()
+            if low.startswith("tui:"):
+                self.mode = "tui_uzespy"
+                self.tui_tab = 0
+                self.tui_sel = 0
+                self.tui_theme = 0
+                self.tui_chat_in = ""
+                self.tui_in_buf.clear()
+                self.tui_status = "Select a room & press [L/Enter] or Click to launch .UZE!"
+                self.tui_pid = UZESPY_HUB.register(self._tui_user())
+                self.emit(b"O")
+                self._tui_render(full=True)
+            elif low == "bbs":
+                self.mode = "bbs"
+                self.bbs_line.clear()
+                self.emit(b"O")
+                self._send_raw(
+                    b"\r\n================================================================================\r\n"
+                    b"  WELCOME TO UZENET RETRO BBS (80-Column Telnet via Embedded TELNET.UAP!)\r\n"
+                    b"================================================================================\r\n"
+                    b"  Connected to UzeNet Hub Stream 4 (ATmega644 + ESP8266 Coprocessor VM)\r\n"
+                    b"  Commands: [1] System News  [2] Who's Online  [3] Quote  [Q] Disconnect\r\n"
+                    b"BBS> "
+                )
+            elif low in ("shell", "linux", "sh") or low.startswith("shell:"):
+                self.emit(b"O")
+                parts = target.split(":")
+                if len(parts) >= 3 and NETFS is not None:
+                    authed = NETFS.auth.authenticate(parts[1], parts[2])
+                    if authed:
+                        self._set_user(authed)
+                        self._start_linux_shell(authed)
+                        return
+                    self._send_raw(b"\r\nLogin incorrect (registered UzeNet users only).\r\n")
+                    self.emit(b"X")
+                    return
+                cur_u = self._get_user()
+                if cur_u:
+                    self._start_linux_shell(cur_u)
+                else:
+                    self.mode = "shell_login"
+                    self.login_stage = 0
+                    self.login_user = ""
+                    self.bbs_line.clear()
+                    self._send_raw(b"\r\nUzeNet Isolated Linux Shell (Registered Users Only)\r\nuzenet login: ")
+            elif low == "fujinet:battleship" or low.startswith("fujinet:battleship:"):
+                base = target[19:].strip() if len(target) > 19 else ""
+                if not base:
+                    base = "https://battleship.carr-designs.com/"
+                if not base.endswith("/"):
+                    base += "/"
+                self.fn_base = base
+                self.bbs_line.clear()
+                self.mode = "fujinet_bs"
+                self.emit(b"O")
+            elif low in ("fujinet:lobby", "fujinet:fujitzee", "fujinet:5card", "fujinet:fujirkle", "fujinet:barrage"):
+                self.fn_svc = low.split(":", 1)[1]
+                self.bbs_line.clear()
+                self.mode = "fujinet_gen"
+                self.fn_barrage_sock = None
+                self.fn_barrage_state = bytearray(378)
+                self.fn_barrage_terr = bytearray([54] * 80)
+                self.fn_barrage_exp = [0, 0, 0]
+                self.fn_barrage_seq = 1
+                self.fn_barrage_taken = 0
+                self.emit(b"O")
+            elif low.startswith("xmodem:rx:"):
+                req_f = target[10:].strip() or "README.TXT"
+                self.tx_fname, self.tx_data = self._load_shared_bytes(req_f)
+                self.tx_blk = 1
+                self.mode = "xm_rx"
+                self.emit(b"O")
+            elif low.startswith("xmodem:tx:"):
+                self.tx_fname = target[10:].strip() or "UPLOAD.TXT"
+                self.rx_buf.clear()
+                self.rx_pkt.clear()
+                self.tx_blk = 1
+                self.mode = "xm_tx"
+                self.emit(b"O")
+                self._send_raw(b"C")
+            elif low.startswith("ymodem:rx"):
+                req_f = target[10:].strip() if len(target) > 10 else ""
+                self.tx_fname, self.tx_data = self._load_shared_bytes(req_f, prefer_latest_home=(not req_f))
+                self.tx_blk = 1
+                self.xm_phase = 0
+                self.mode = "ym_rx"
+                self.emit(b"O")
+            elif low.startswith("zmodem:rx"):
+                req_f = target[10:].strip() if len(target) > 10 else ""
+                self.tx_fname, self.tx_data = self._load_shared_bytes(req_f, prefer_latest_home=(not req_f))
+                self.xm_phase = 0
+                self.zm_rx.clear()
+                self.mode = "zm_rx"
+                self.emit(b"O")
+                self._send_raw(_zmodem_hex_hdr(0, 0))  # ZRQINIT
+            else:
+                host, port = (target.rsplit(":", 1)[0], int(target.rsplit(":", 1)[1])) if ":" in target and target.rsplit(":", 1)[1].isdigit() else (target, 23)
+                def _dial():
+                    try:
+                        sk = socket.create_connection((host, port), timeout=5.0)
+                        sk.settimeout(0.25)
+                        self.sock = sk
+                        self.mode = "tcp"
+                        self.emit(b"O")
+                        while not self.stop_ev.is_set():
+                            try:
+                                chunk = sk.recv(256)
+                                if not chunk:
+                                    break
+                                self._send_raw(chunk)
+                            except socket.timeout:
+                                continue
+                            except OSError:
+                                break
+                    except Exception as exc:
+                        self._send_raw(f"\r\nConnect failed: {exc}\r\n".encode("ascii", "replace"))
+                    finally:
+                        self.emit(b"X")
+                threading.Thread(target=_dial, daemon=True).start()
+        elif op == ord("D") and len(pl) > 1:
+            data = pl[1:]
+            if self.mode == "tui_uzespy":
+                self._tui_handle_input(data)
+            elif self.mode == "shell" and self.sh_fd is not None:
+                try:
+                    os.write(self.sh_fd, data)
+                except OSError:
+                    self.emit(b"X")
+                    self.close()
+            elif self.mode == "shell_login":
+                for b in data:
+                    if b in (13, 10):
+                        val = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if self.login_stage == 0:
+                            self.login_user = val
+                            self.login_stage = 1
+                            self._send_raw(b"\r\nPassword: ")
+                        else:
+                            authed = NETFS.auth.authenticate(self.login_user, val) if NETFS is not None else None
+                            if authed:
+                                self._set_user(authed)
+                                self._start_linux_shell(authed)
+                                return
+                            self._send_raw(b"\r\nLogin incorrect (registered UzeNet users only).\r\n")
+                            self.emit(b"X")
+                            self.mode = None
+                            return
+                    elif b in (8, 127):
+                        if self.bbs_line:
+                            self.bbs_line.pop()
+                            self._send_raw(b"\x08 \x08")
+                    elif 32 <= b <= 126:
+                        self.bbs_line.append(b)
+                        self._send_raw(b"*" if self.login_stage == 1 else bytes([b]))
+            elif self.mode == "tcp" and self.sock is not None:
+                try:
+                    self.sock.sendall(data)
+                except OSError:
+                    self.emit(b"X")
+            elif self.mode == "fujinet_bs":
+                for b in data:
+                    if b in (10, 13):
+                        req_path = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if not req_path:
+                            continue
+                        def _fn_fetch(path_str: str, base_url: str):
+                            sep = "&" if "?" in path_str else "?"
+                            url = f"{base_url}{path_str.lstrip('/')}{sep}bin=1&v=2"
+                            payload = b""
+                            try:
+                                req = urllib.request.Request(url, headers={"User-Agent": "UNOS-FujiNet-Battleship/2"})
+                                with urllib.request.urlopen(req, timeout=6.0) as resp:
+                                    payload = resp.read()[:520]
+                            except Exception:
+                                payload = b""
+                            pkt = bytes([0xFE, 0xCA, len(payload) & 0xFF, (len(payload) >> 8) & 0xFF]) + payload
+                            self._send_raw(pkt)
+                        threading.Thread(target=_fn_fetch, args=(req_path, self.fn_base), daemon=True).start()
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 96:
+                        self.bbs_line.append(b)
+            elif self.mode == "fujinet_gen":
+                for b in data:
+                    if b in (10, 13):
+                        req_path = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if req_path:
+                            threading.Thread(target=self._fn_handle_gen, args=(self.fn_svc, req_path), daemon=True).start()
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 96:
+                        self.bbs_line.append(b)
+            elif self.mode == "bbs":
+                for b in data:
+                    if b in (13, 10):
+                        cmd = self.bbs_line.decode("ascii", "ignore").strip().lower()
+                        self.bbs_line.clear()
+                        if cmd == "1":
+                            self._send_raw(b"\r\n[NEWS] UNOS now embeds VM apps in UNOS.UZE via UNPK!\r\nBBS> ")
+                        elif cmd == "2":
+                            self._send_raw(b"\r\n[WHO] Node 1: You (80-Col Telnet VM) | Node 2: SysOp\r\nBBS> ")
+                        elif cmd == "3":
+                            self._send_raw(b"\r\n[QUOTE] 80 columns on an ATmega644 at 18 clocks/col!\r\nBBS> ")
+                        elif cmd == "q":
+                            self._send_raw(b"\r\nNO CARRIER\r\n")
+                            self.emit(b"X")
+                            self.mode = None
+                            return
+                        elif cmd:
+                            self._send_raw(f"\r\nEcho: {cmd}\r\nBBS> ".encode("ascii", "replace"))
+                    elif b in (8, 127):
+                        if self.bbs_line:
+                            self.bbs_line.pop()
+                            self._send_raw(b"\x08 \x08")
+                    elif 32 <= b <= 126:
+                        self.bbs_line.append(b)
+                        self._send_raw(bytes([b]))
+            elif self.mode == "xm_rx":
+                for b in data:
+                    if b in (ord("C"), 0x15) and self.tx_blk == 1:
+                        self._send_raw(self._make_xblk(1, self.tx_data[0:128]))
+                    elif b == 0x06:
+                        off = self.tx_blk * 128
+                        if off >= len(self.tx_data):
+                            self._send_raw(b"\x04")
+                            self.mode = None
+                            return
+                        self.tx_blk += 1
+                        self._send_raw(self._make_xblk(self.tx_blk, self.tx_data[off:off + 128]))
+                    elif b == 0x15:
+                        off = (self.tx_blk - 1) * 128
+                        self._send_raw(self._make_xblk(self.tx_blk, self.tx_data[off:off + 128]))
+            elif self.mode == "xm_tx":
+                for b in data:
+                    if not self.rx_pkt and b == 0x04:
+                        self._send_raw(b"\x06")
+                        user = self._get_user()
+                        if user and NETFS is not None and self.rx_buf:
+                            try:
+                                drv, _b, tgt, _r = NETFS.resolve_path(user, "H", "", self.tx_fname)
+                                NETFS.write_bytes(user, drv, tgt, bytes(self.rx_buf).rstrip(b"\x1a"))
+                            except Exception:
+                                pass
+                        self.mode = None
+                        return
+                    if not self.rx_pkt and b != 0x01:
+                        continue
+                    self.rx_pkt.append(b)
+                    if len(self.rx_pkt) >= 133:
+                        body = bytes(self.rx_pkt[3:131])
+                        want = struct.unpack(">H", self.rx_pkt[131:133])[0]
+                        self.rx_pkt.clear()
+                        if _crc16_ccitt(body) == want:
+                            self.rx_buf.extend(body)
+                            self._send_raw(b"\x06")
+                        else:
+                            self._send_raw(b"\x15")
+            elif self.mode == "ym_rx":
+                for b in data:
+                    if self.xm_phase == 0 and b == ord("C"):
+                        hdr0 = self.tx_fname.encode("ascii", "ignore") + b"\x00" + str(len(self.tx_data)).encode("ascii") + b"\x00"
+                        self._send_raw(self._make_xblk(0, hdr0, pad=0x00))
+                        self.xm_phase = 1
+                    elif self.xm_phase == 1 and b == 0x06:
+                        self.xm_phase = 2
+                    elif self.xm_phase == 2 and b == ord("C"):
+                        self.tx_blk = 1
+                        self._send_raw(self._make_xblk(1, self.tx_data[0:128]))
+                        self.xm_phase = 3
+                    elif self.xm_phase == 3 and b == 0x06:
+                        off = self.tx_blk * 128
+                        if off >= len(self.tx_data):
+                            self._send_raw(b"\x04")
+                            self.xm_phase = 4
+                        else:
+                            self.tx_blk += 1
+                            self._send_raw(self._make_xblk(self.tx_blk, self.tx_data[off:off + 128]))
+                    elif self.xm_phase == 4 and b == 0x06:
+                        self.xm_phase = 5
+                    elif self.xm_phase == 5 and b == ord("C"):
+                        self._send_raw(self._make_xblk(0, b"", pad=0x00))
+                        self.mode = None
+                        return
+            elif self.mode == "zm_rx":
+                self.zm_rx.extend(data)
+                for ftype, pos in self._parse_zhex_headers():
+                    if self.xm_phase == 0 and ftype == 1:  # ZRINIT -> ZFILE + meta subpkt
+                        meta = self.tx_fname.encode("ascii", "ignore") + b"\x00" + str(len(self.tx_data)).encode("ascii") + b"\x00"
+                        self._send_raw(_zmodem_hex_hdr(4, 0) + _zmodem_subpkt(meta, ord("k")))
+                        self.xm_phase = 1
+                    elif self.xm_phase == 1 and ftype == 9:  # ZRPOS -> ZDATA + subpkts + ZEOF
+                        out = bytearray(_zmodem_hex_hdr(10, pos))
+                        off = pos
+                        while off < len(self.tx_data):
+                            nxt = min(off + 120, len(self.tx_data))
+                            end_ch = ord("h") if nxt >= len(self.tx_data) else ord("i")  # ZCRCE / ZCRCG
+                            out.extend(_zmodem_subpkt(self.tx_data[off:nxt], end_ch))
+                            off = nxt
+                        out.extend(_zmodem_hex_hdr(11, len(self.tx_data)))  # ZEOF
+                        self._send_raw(bytes(out))
+                        self.xm_phase = 2
+                    elif self.xm_phase == 2 and ftype == 1:  # ZRINIT -> ZFIN
+                        self._send_raw(_zmodem_hex_hdr(8, 0))
+                        self.xm_phase = 3
+                    elif self.xm_phase == 3 and ftype == 8:  # ZFIN ack
+                        self.mode = None
+                        return
 
 
 # =========================================================================
@@ -1006,13 +3081,17 @@ class UmxRadioServer:
         self.audio_stream = None
         self.chat_stream = None
         self.web_stream = None
+        self.tnet_stream = None
         self.stop_ev = threading.Event()
         self.out_q = collections.deque()
         self.out_lock = threading.Lock()
         self.chat_cid = None
         self.s3_inflight = 0
         self.s3_last_tx = 0.0
+        self.s4_inflight = 0
+        self.s4_last_tx = 0.0
         self.s3 = Stream3Session(lambda pl: self._enqueue(self.web_stream or 3, pl))
+        self.s4 = Stream4TelnetSession(lambda pl: self._enqueue(self.tnet_stream or 4, pl), s3_ref=self.s3)
 
     @property
     def pkts_sent(self):
@@ -1069,7 +3148,8 @@ class UmxRadioServer:
         if ptype == UMX_HELLO:
             self.tx_seq = 0
             self.rx_contig = pkt_seq
-            self.audio_stream = self.chat_stream = self.web_stream = None
+            self.audio_stream = self.chat_stream = self.web_stream = self.tnet_stream = None
+            self.s4.close()
             with self.out_lock:
                 self.out_q.clear()
             self.src.rate_adj = 0.96
@@ -1096,6 +3176,8 @@ class UmxRadioServer:
                     self._enqueue(stream_id, b"M" + h.encode("ascii", "ignore")[:30])
             elif svc == UMX_SVC_WEB:
                 self.web_stream = stream_id
+            elif svc == UMX_SVC_TELNET:
+                self.tnet_stream = stream_id
         elif ptype == UMX_DATA:
             if flags & UMX_FLAG_ACK_REQ:
                 self.send(UMX_ACK, stream_id, UMX_FLAG_UNRELIABLE, 1)
@@ -1116,9 +3198,17 @@ class UmxRadioServer:
                     CHAT_HUB.post(self.chat_cid, payload[1:].decode("ascii", "ignore"))
             elif stream_id == self.web_stream or stream_id == 3:
                 self.web_stream = stream_id
-                if plen >= 1 and payload[0] in (ord("A"), ord("G"), ord("I"), ord("K"), ord("D"), ord("R")):
+                if plen >= 1 and payload[0] in (ord("A"), ord("G"), ord("I"), ord("K"), ord("D"), ord("R"), ord("Q"), ord("U"), ord("T")):
                     self.s3_inflight = 0
                 self.s3.handle(payload)
+            elif stream_id == self.tnet_stream or stream_id == 4:
+                self.tnet_stream = stream_id
+                if plen >= 1 and payload[0] == ord("A"):
+                    self.s4_inflight = max(0, self.s4_inflight - 1)
+                    return
+                if plen >= 1 and payload[0] in (ord("O"), ord("C")):
+                    self.s4_inflight = 0
+                self.s4.handle(payload)
         elif ptype in (UMX_CLOSE, UMX_RST):
             if self.audio_stream == stream_id:
                 self.audio_stream = None
@@ -1129,6 +3219,9 @@ class UmxRadioServer:
                     self.chat_cid = None
             elif self.web_stream == stream_id:
                 self.web_stream = None
+            elif self.tnet_stream == stream_id:
+                self.tnet_stream = None
+                self.s4.close()
             if ptype == UMX_CLOSE:
                 self.send(UMX_ACK, stream_id, UMX_FLAG_UNRELIABLE, 0)
 
@@ -1158,15 +3251,17 @@ class UmxRadioServer:
                     next_emit = now + interval
             elif self.audio_stream is None:
                 next_emit = now
-            # Sliding-window flow control on Stream 3 (max 3 in-flight < EVQ_CAP=4)
+            # Sliding-window flow control on Stream 3 (max 3) & Stream 4 (strict 1-in-flight < EVQ_CAP=4)
             if now >= next_q:
                 if self.s3_inflight >= 3 and (now - self.s3_last_tx) > 1.5:
                     self.s3_inflight = 0
+                if self.s4_inflight >= 1 and (now - self.s4_last_tx) > 4.0:
+                    self.s4_inflight = 0
                 item = None
                 with self.out_lock:
                     if self.out_q:
                         cand = self.out_q[0]
-                        if cand[0] != 3 or self.s3_inflight < 3:
+                        if (cand[0] != 3 or self.s3_inflight < 3) and (cand[0] != 4 or self.s4_inflight < 1):
                             item = self.out_q.popleft()
                 if item:
                     sid, pl = item[0], item[1]
@@ -1176,7 +3271,10 @@ class UmxRadioServer:
                         self.s3_last_tx = now
                         if pl and pl[0] == ord("Z"):
                             self.s3_inflight = 3  # Wait for post-flash 'A' ACK
-                    next_q = now + (0.015 if sid == 3 else 0.025)
+                    elif sid == 4 and pl and pl[0] == ord("D"):
+                        self.s4_inflight += 1
+                        self.s4_last_tx = now
+                    next_q = now + (0.025 if (sid == 4 and pl and pl[0] == ord("O")) else (0.004 if sid == 4 else (0.015 if sid == 3 else 0.025)))
 
     def close(self):
         self.stop_ev.set()
@@ -1370,7 +3468,7 @@ class WsRadioServer:
                                     CHAT_HUB.post(chat_cid, pl[1:].decode("ascii", "ignore"))
                             elif sid == web_sid or sid == 3:
                                 web_sid = sid
-                                if len(pl) >= 1 and pl[0] in (ord("A"), ord("G"), ord("I"), ord("K"), ord("D"), ord("R")):
+                                if len(pl) >= 1 and pl[0] in (ord("A"), ord("G"), ord("I"), ord("K"), ord("D"), ord("R"), ord("Q"), ord("U"), ord("T")):
                                     ws_s3_inflight = 0
                                 s3.handle(pl)
                 now = time.monotonic()
@@ -1439,19 +3537,29 @@ class WsRadioServer:
 
 
 def main():
-    ap = argparse.ArgumentParser(description="UNOS Multi-Stream UMX1 Hub (Radio, Chat, NTP, Web, Pkg, Tiny-C VCC)")
+    global NETFS
+    ap = argparse.ArgumentParser(description="UNOS Multi-Stream UMX1 Hub (Radio, Chat, NTP, Web, Pkg, VMCC, NetFS)")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=19991, help="UMX1 UDP port (0 to disable)")
     ap.add_argument("--ws-host", default="127.0.0.1")
     ap.add_argument("--ws-port", type=int, default=0, help="WebSocket bridge port (0 to disable)")
     ap.add_argument("--input", default=None, help="Optional override audio file/URL (via ffmpeg)")
     ap.add_argument("--bits", type=int, default=2, choices=[1, 2, 3, 4], help="ADPCM bits/sample (default 2)")
+    ap.add_argument("--fs-root", default=str(SCRIPT_DIR / "unos_fs_data"),
+                    help="Persistent server NetFS root (shared/ for S:/, users/<u/> for H:/)")
+    ap.add_argument("--accounts-db", default=None, help="Path to uzenet-api accounts.db (SQLite)")
+    ap.add_argument("--users-json", default=None, help="Optional JSON file mapping username->password/scrypt")
+    ap.add_argument("--dev-user", action="append", default=[], help="Optional dev account user:pass (repeatable)")
     args = ap.parse_args()
+
+    auth = AuthBackend(accounts_db=args.accounts_db, users_json=args.users_json, dev_users=args.dev_user)
+    NETFS = NetFsManager(pathlib.Path(args.fs_root), auth)
+    print(f"UNOS NetFS mounted: S:/={NETFS.shared_dir} (RO), H:/={NETFS.users_dir}/<user> (RW)", flush=True)
 
     udp_srv = UmxRadioServer(host=args.host, port=args.port, input_src=args.input, bits=args.bits) if args.port > 0 else None
     ws_srv = WsRadioServer(host=args.ws_host, port=args.ws_port, input_src=args.input, bits=args.bits) if args.ws_port > 0 else None
     if udp_srv:
-        print(f"UNOS UMX1 Hub UDP listening on {args.host}:{args.port} (Radio+Chat+NTP+Web+Pkg+VCC)", flush=True)
+        print(f"UNOS UMX1 Hub UDP listening on {args.host}:{args.port} (Radio+Chat+NTP+Web+Pkg+VMCC+NetFS)", flush=True)
     if ws_srv:
         print(f"UNOS UMX1 Hub WebSocket listening on {args.ws_host}:{args.ws_port}", flush=True)
 

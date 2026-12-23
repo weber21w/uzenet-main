@@ -9,11 +9,13 @@
 #include <avr/io.h>
 
 .equ BL_Signature,            0xF002
+.equ BL_SD_CRC16_Byte,        0xF00A
 .equ BL_SD_Command,           0xF00E
 .equ BL_SD_Release,           0xF010
 .equ BL_SD_Read_Sector,       0xF014
 .equ BL_SD_Read_Sector_Rt,    0xF016
 .equ BL_FAT_Init,             0xF01C
+.equ BL_FAT_Get_Sector,       0xF01E
 .equ BL_FAT_Read_Sector,      0xF020
 .equ BL_FAT_Next_Sector,      0xF024
 .equ BL_FAT_Select_Root,      0xF028
@@ -41,6 +43,11 @@ MB_SPI_Set_Max:
 /* Low-level resident SD wrappers used only by the ACMD41-timeout recovery.
  * Their C ABI matches Bootloader5: command in r24, 32-bit argument in r20:r23;
  * SD structure in r24:r25 and absolute sector in r20:r23. */
+.global MBSD_CRC16_Byte
+.section .text.MBSD_CRC16_Byte,"ax",@progbits
+MBSD_CRC16_Byte:
+    jmp BL_SD_CRC16_Byte
+
 .global MBSD_Command
 .section .text.MBSD_Command,"ax",@progbits
 MBSD_Command:
@@ -97,6 +104,11 @@ MBFS_HasLoader:
 MBFS_Init:
     call BL_FAT_Init
     jmp MB_SPI_Set_Max
+
+.global MBFS_Get_Sector
+.section .text.MBFS_Get_Sector,"ax",@progbits
+MBFS_Get_Sector:
+    jmp BL_FAT_Get_Sector
 
 #endif
 
