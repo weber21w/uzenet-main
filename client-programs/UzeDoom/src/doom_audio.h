@@ -18,8 +18,9 @@ enum {
     SFX_EXPLODE  = 6,
     SFX_PICKUP   = 7,
     SFX_DOOR     = 8,
-    SFX_HURT     = 9,
-    SFX_KILL     = 10
+    SFX_LIFT     = 9,
+    SFX_HURT     = 10,
+    SFX_KILL     = 11
 };
 
 /* Shared with video_ccc.S */

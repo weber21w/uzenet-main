@@ -329,7 +329,7 @@ static uint8_t activate_lifts_mask(uint8_t mask) {
         }
     }
     if (any) {
-        doom_audio_trigger(SFX_DOOR);
+        doom_audio_trigger(SFX_LIFT);
         set_toast_P(PSTR("LIFT LOWERING!"));
     }
     return any;
