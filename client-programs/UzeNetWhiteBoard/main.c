@@ -117,7 +117,7 @@ enum {
 static const uint8_t k_wb_rom_id[20] PROGMEM __attribute__((used)) = {
     'U','Z','R','O','M','I','D','1',
     'U','Z','W','B','0','0','0','1',
-    0x01u, 0x00u, 0x00u, 0x00u
+    0x02u, 0x00u, 0x00u, 0x00u
 };
 
 static const uint8_t wb_font5x7[95][5] PROGMEM = {
@@ -1871,9 +1871,24 @@ static uint8_t wb_coproc_init(void) {
  * Main Entry Point
  * ========================================================================= */
 int main(void) {
+    /* Configure Uzebox RGB332 video DAC & 23LC1024 SPI-RAM sequential mode */
+    DDRC = 0xFFu;
+    PORTC = 0x00u;
+
+    SetRenderingParameters(FIRST_RENDER_LINE, 0u);
+    PORTD |= _BV(PD6); /* SD CS high */
+    PORTA |= _BV(PA4); /* SPI RAM CS high */
+    SPCR = _BV(MSTR) | _BV(SPE);
+    SPSR = _BV(SPI2X);
+    SpiRamInit();
+    PORTA &= (uint8_t)~_BV(PA4);
+    SPDR = 0x01u; while (!(SPSR & _BV(SPIF))) {}
+    SPDR = 0x40u; while (!(SPSR & _BV(SPIF))) {}
+    PORTA |= _BV(PA4);
+
     UosSpiInit();
+    InitializeVideoMode();
     UosAudioInit();
-    wb_video_init_palette();
 
     /* Clear SPI RAM Bank 0 (display) & Bank 1 (shadow + undo) to White (0x00) */
     memset(g_row_buf, 0x00u, WB_FB_STRIDE);
