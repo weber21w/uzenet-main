@@ -67,6 +67,42 @@ static inline uint32_t bus_canon_addr(const coproc_cpu_bus_t *b, uint32_t addr) 
     return addr;
 }
 
+static uint8_t *flash_cache_fetch(coproc_cpu_bus_t *bus, coproc_cpu_ext_t *ext, uint32_t foff) {
+    uint32_t blk = foff >> COPROC_FCACHE_LINE_SHIFT;
+    uint16_t boff = (uint16_t)(foff & (COPROC_FCACHE_LINE_SIZE - 1u));
+    uint8_t last = ext->flash_cache_last_slot & (COPROC_FCACHE_LINES - 1u);
+    if ((ext->flash_cache_valid_mask & (uint16_t)(1u << last)) &&
+        ext->flash_cache_tag[last] == blk) {
+        return &ext->flash_cache[((uint32_t)last << COPROC_FCACHE_LINE_SHIFT) + boff];
+    }
+    uint8_t set = (uint8_t)(blk & (COPROC_FCACHE_SETS - 1u));
+    uint8_t base = (uint8_t)(set * COPROC_FCACHE_WAYS);
+    uint8_t invalid_slot = 0xFFu;
+    for (uint8_t w = 0u; w < COPROC_FCACHE_WAYS; w++) {
+        uint8_t s = (uint8_t)(base + w);
+        if (ext->flash_cache_valid_mask & (uint16_t)(1u << s)) {
+            if (ext->flash_cache_tag[s] == blk) {
+                ext->flash_cache_last_slot = s;
+                return &ext->flash_cache[((uint32_t)s << COPROC_FCACHE_LINE_SHIFT) + boff];
+            }
+        } else if (invalid_slot == 0xFFu) {
+            invalid_slot = s;
+        }
+    }
+    uint8_t victim = (invalid_slot != 0xFFu)
+                   ? invalid_slot
+                   : (uint8_t)(base + (ext->flash_cache_rr[set]++ & (COPROC_FCACHE_WAYS - 1u)));
+    uint8_t *line = &ext->flash_cache[(uint32_t)victim << COPROC_FCACHE_LINE_SHIFT];
+    if (bus->flash_read_fn(bus->plat_user, blk << COPROC_FCACHE_LINE_SHIFT,
+                           line, COPROC_FCACHE_LINE_SIZE) != 0) {
+        return NULL;
+    }
+    ext->flash_cache_tag[victim] = blk;
+    ext->flash_cache_valid_mask |= (uint16_t)(1u << victim);
+    ext->flash_cache_last_slot = victim;
+    return &line[boff];
+}
+
 static uint8_t *bus_translate_ex(coproc_cpu_bus_t *bus, uint32_t addr, int is_write,
                                  int bypass_ro, uint8_t *out_fill) {
     if (out_fill) *out_fill = 0u;
@@ -103,14 +139,8 @@ static uint8_t *bus_translate_ex(coproc_cpu_bus_t *bus, uint32_t addr, int is_wr
             if (is_write) return NULL;
             if (!ext->flash_cache || !bus->flash_read_fn) return NULL;
             uint16_t fpage = (uint16_t)(r->slot_off + bank_page_off);
-            if (!ext->flash_cache_valid || ext->flash_cache_page != fpage) {
-                uint32_t foff = (uint32_t)fpage << COPROC_PAGE_SHIFT;
-                if (bus->flash_read_fn(bus->plat_user, foff, ext->flash_cache, COPROC_PAGE_SIZE) != 0)
-                    return NULL;
-                ext->flash_cache_page = fpage;
-                ext->flash_cache_valid = 1u;
-            }
-            return &ext->flash_cache[off];
+            uint32_t foff = ((uint32_t)fpage << COPROC_PAGE_SHIFT) + off;
+            return flash_cache_fetch(bus, ext, foff);
         }
         return NULL;
     }
@@ -2333,18 +2363,9 @@ static uint16_t cp16_rd16(coproc_cpu_bus_t *b, uint16_t waddr) {
         if (r->kind == COPROC_MAP_FLASH_RO) {
             if (b->flash_read_fn && ext->flash_cache) {
                 uint32_t byte_off = ((uint32_t)r->slot_off << 12) + (uint32_t)woff * 2u;
-                uint16_t fpage = (uint16_t)(byte_off >> 12);
-                uint16_t foff  = (uint16_t)(byte_off & 0x0FFFu);
-                if (!ext->flash_cache_valid || ext->flash_cache_page != fpage) {
-                    if (b->flash_read_fn(b->plat_user, (uint32_t)fpage << 12,
-                                         ext->flash_cache, COPROC_PAGE_SIZE) != 0) {
-                        return 0xFFFFu;
-                    }
-                    ext->flash_cache_page = fpage;
-                    ext->flash_cache_valid = 1u;
-                }
-                return (uint16_t)((uint16_t)ext->flash_cache[foff] |
-                                  ((uint16_t)ext->flash_cache[foff + 1u] << 8));
+                uint8_t *p = flash_cache_fetch(b, ext, byte_off);
+                if (!p) return 0xFFFFu;
+                return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
             }
             return 0xFFFFu;
         }

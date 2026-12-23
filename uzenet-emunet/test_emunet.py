@@ -119,6 +119,11 @@ def run_tests():
         rom2 = bytes((i * 91 + 7) & 0xFF for i in range(16384))
         (intv_dir / "ASTROBL.BIN").write_bytes(rom1)
         (intv_dir / "STARDUEL.BIN").write_bytes(rom2)
+        exec_rom = bytes((i * 17 + 3) & 0xFF for i in range(8192))
+        grom_rom = bytes((i * 29 + 5) & 0xFF for i in range(2048))
+        (intv_dir / "EXEC.BIN").write_bytes(exec_rom)
+        (intv_dir / "sys").mkdir()
+        (intv_dir / "sys" / "GROM.BIN").write_bytes(grom_rom)
 
         catalog = srv.PublicRomCatalog(pathlib.Path(td))
         hub = srv.EmuNetHub(catalog)
@@ -137,9 +142,9 @@ def run_tests():
             host.open_stream(0)
             host.send_app(bytes([srv.C_HELLO, 4]) + b"intv")
             r = host.recv_app()
-            assert r[0] == srv.S_HELLO_OK and r[1] == 2 and r[2] == 0
+            assert r[0] == srv.S_HELLO_OK and r[1] == 2 and r[2] == 0 and r[3] == 2
 
-            # 2. Public ROM listing & full download over WS
+            # 2. Public ROM listing (excludes EXEC.BIN/GROM.BIN!) & full download over WS
             host.send_app(bytes([srv.C_LIST_ROMS, 0]))
             rl = host.recv_app()
             assert rl[0] == srv.S_ROM_LIST and rl[1] == 2 and rl[3] == 2
@@ -151,6 +156,25 @@ def run_tests():
                 got.extend(rd[6:])
             assert bytes(got) == rom1
             print("PASS: Public ROM catalog list & download (WS)")
+
+            # 2b. System ROM fetch from <platform>/ and <platform>/sys/ + NOT_FOUND check
+            for sname, expected in (("EXEC.BIN", exec_rom), ("GROM.BIN", grom_rom)):
+                sb = sname.encode("ascii")
+                got_sys = bytearray()
+                tot = None
+                while tot is None or len(got_sys) < tot:
+                    host.send_app(bytes([srv.C_GET_SYS_ROM, len(sb)]) + sb + struct.pack("<IH", len(got_sys), srv.MAX_ROM_CHUNK))
+                    sd = host.recv_app()
+                    assert sd[0] == srv.S_SYS_ROM_DATA and sd[1] == 0
+                    tot, off = struct.unpack_from("<II", sd, 2)
+                    assert off == len(got_sys)
+                    got_sys.extend(sd[10:])
+                assert bytes(got_sys) == expected
+            # Missing system ROM returns status=1 cleanly
+            host.send_app(bytes([srv.C_GET_SYS_ROM, 8]) + b"NONE.ROM" + struct.pack("<IH", 0, srv.MAX_ROM_CHUNK))
+            sd_miss = host.recv_app()
+            assert sd_miss[0] == srv.S_SYS_ROM_DATA and sd_miss[1] == 1
+            print("PASS: System ROM fetch (<platform>/ and <platform>/sys/) + NOT_FOUND")
 
             # 3. Host creates room with a custom 12 KiB ROM not on Client's SD
             custom_rom = bytes((i * 53 + 19) & 0xFF for i in range(12288))

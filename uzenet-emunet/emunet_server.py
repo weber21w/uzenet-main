@@ -12,6 +12,7 @@ Protocol on UMX Stream 0 (svc = 0x09, every payload <= 220 B):
     0x01 HELLO        [0x01][plat_len:u8][platform_ascii...]  (e.g. "intv")
     0x10 LIST_ROMS    [0x10][start_idx:u8]
     0x11 GET_ROM      [0x11][rom_idx:u8][offset:u32le][req_len:u16le]
+    0x12 GET_SYS_ROM  [0x12][name_len:u8][name_ascii...][offset:u32le][req_len:u16le]
     0x20 LIST_ROOMS   [0x20]
     0x21 CREATE_ROOM  [0x21][rom_size:u32le][rom_crc32:u32le][rom_name:12B]
     0x22 JOIN_ROOM    [0x22][room_id:u8]
@@ -22,10 +23,11 @@ Protocol on UMX Stream 0 (svc = 0x09, every payload <= 220 B):
     0x30 INPUT        [0x30][step:u16le][ctrl:u16le] (Lockstep 2P input)
 
   Server -> Client:
-    0x81 HELLO_OK     [0x81][rom_count:u8][room_count:u8]
+    0x81 HELLO_OK     [0x81][rom_count:u8][room_count:u8][sys_count:u8]
     0x90 ROM_LIST     [0x90][total:u8][start_idx:u8][count:u8]
                       + count * ([rom_idx:u8][size:u32le][crc32:u32le][name:12B]) (21 B each, <=6/pkt)
     0x91 ROM_DATA     [0x91][rom_idx:u8][offset:u32le][bytes...] (<=192 B)
+    0x92 SYS_ROM_DATA [0x92][status:u8][total_size:u32le][offset:u32le][bytes...] (status: 0=OK, 1=NOT_FOUND)
     0xA0 ROOM_LIST    [0xA0][count:u8]
                       + count * ([room_id:u8][players:u8][size:u32le][crc32:u32le][name:12B]) (22 B each, <=8/pkt)
     0xA1 ROOM_JOINED  [0xA1][status:u8][room_id:u8][seat:u8][size:u32le][crc32:u32le][name:12B]
@@ -87,6 +89,7 @@ WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 C_HELLO = 0x01
 C_LIST_ROMS = 0x10
 C_GET_ROM = 0x11
+C_GET_SYS_ROM = 0x12
 C_LIST_ROOMS = 0x20
 C_CREATE_ROOM = 0x21
 C_JOIN_ROOM = 0x22
@@ -99,6 +102,7 @@ C_INPUT = 0x30
 S_HELLO_OK = 0x81
 S_ROM_LIST = 0x90
 S_ROM_DATA = 0x91
+S_SYS_ROM_DATA = 0x92
 S_ROOM_LIST = 0xA0
 S_ROOM_JOINED = 0xA1
 S_PEER_JOINED = 0xA2
@@ -112,6 +116,14 @@ MAX_ROM_CHUNK = 192
 MAX_ROM_BYTES = 65536
 VALID_PLATFORMS = {"intv", "coleco", "atom", "pet", "a2600", "prion", "vectrex", "coco", "a800"}
 VALID_EXTS = {".bin", ".int", ".rom", ".atm", ".prg", ".d64", ".a26", ".vec", ".ccc", ".a8", ".car", ".xex"}
+SYSTEM_ROMS: dict[str, set[str]] = {
+    "intv": {"EXEC.BIN", "GROM.BIN"},
+    "coleco": {"COLECO.ROM"},
+    "atom": {"ABASIC.ROM", "AKERNEL.ROM", "AFLOAT.ROM", "ATOM.ROM"},
+    "vectrex": {"BIOS.BIN", "EXEC.BIN"},
+    "coco": {"BASIC.ROM", "EXTBAS.ROM"},
+    "a800": {"ATARIXL.ROM"},
+}
 
 
 def ur_mac(key: bytes, domain: int, body: bytes) -> bytes:
@@ -128,17 +140,19 @@ def unpack_name12(raw: bytes) -> str:
 
 
 class PublicRomCatalog:
-    """Loads public homebrew ROMs per emulator platform from <root>/<platform>/."""
+    """Loads public ROMs (<root>/<platform>/) and optional system/BIOS ROMs (<root>/<platform>/ or /sys/)."""
 
     def __init__(self, root_dir: pathlib.Path):
         self.root_dir = root_dir
         self._lock = threading.Lock()
         self._cache: dict[str, tuple[float, list[dict]]] = {}
+        self._sys_cache: dict[str, tuple[float, dict[str, bytes]]] = {}
 
     def list_platform(self, platform: str) -> list[dict]:
         if platform not in VALID_PLATFORMS:
             return []
         pdir = self.root_dir / platform
+        sys_names = SYSTEM_ROMS.get(platform, set())
         now = time.monotonic()
         with self._lock:
             cached = self._cache.get(platform)
@@ -148,6 +162,8 @@ class PublicRomCatalog:
             if pdir.is_dir():
                 for fp in sorted(pdir.iterdir(), key=lambda p: p.name.upper()):
                     if not fp.is_file() or fp.suffix.lower() not in VALID_EXTS:
+                        continue
+                    if fp.name.upper() in sys_names:
                         continue
                     try:
                         data = fp.read_bytes()
@@ -166,6 +182,48 @@ class PublicRomCatalog:
                         break
             self._cache[platform] = (now, entries)
             return entries
+
+    def list_sys_roms(self, platform: str) -> dict[str, bytes]:
+        if platform not in VALID_PLATFORMS:
+            return {}
+        pdir = self.root_dir / platform
+        sdir = pdir / "sys"
+        sys_names = SYSTEM_ROMS.get(platform, set())
+        now = time.monotonic()
+        with self._lock:
+            cached = self._sys_cache.get(platform)
+            if cached and (now - cached[0]) < 5.0:
+                return cached[1]
+            out: dict[str, bytes] = {}
+            if pdir.is_dir():
+                for fp in sorted(pdir.iterdir(), key=lambda p: p.name.upper()):
+                    up = fp.name.upper()
+                    if not fp.is_file() or up not in sys_names:
+                        continue
+                    try:
+                        data = fp.read_bytes()
+                    except OSError:
+                        continue
+                    if data and len(data) <= MAX_ROM_BYTES:
+                        out[up] = data
+            if sdir.is_dir():
+                for fp in sorted(sdir.iterdir(), key=lambda p: p.name.upper()):
+                    if not fp.is_file() or fp.suffix.lower() not in VALID_EXTS:
+                        continue
+                    try:
+                        data = fp.read_bytes()
+                    except OSError:
+                        continue
+                    if data and len(data) <= MAX_ROM_BYTES:
+                        out[fp.name.upper()] = data
+            self._sys_cache[platform] = (now, out)
+            return out
+
+    def get_sys_rom(self, platform: str, name: str) -> bytes | None:
+        clean = name.strip().upper()
+        if not clean or "/" in clean or "\\" in clean or ".." in clean:
+            return None
+        return self.list_sys_roms(platform).get(clean)
 
 
 class ClientSession:
@@ -257,12 +315,13 @@ class EmuNetHub:
                 if plat in VALID_PLATFORMS:
                     client.platform = plat
             roms = self.catalog.list_platform(client.platform)
+            sys_roms = self.catalog.list_sys_roms(client.platform)
             with self.lock:
                 open_rooms = sum(
                     1 for r in self.rooms.values()
                     if r.platform == client.platform and not r.started
                 )
-            client.send(bytes([S_HELLO_OK, len(roms), min(open_rooms, 255)]))
+            client.send(bytes([S_HELLO_OK, len(roms), min(open_rooms, 255), min(len(sys_roms), 255)]))
             return
 
         if op == C_LIST_ROMS:
@@ -289,6 +348,22 @@ class EmuNetHub:
             n = min(req_len, MAX_ROM_CHUNK)
             slice_bytes = data[offset:offset + n] if offset < len(data) else b""
             client.send(struct.pack("<BBI", S_ROM_DATA, rom_idx, offset) + slice_bytes)
+            return
+
+        if op == C_GET_SYS_ROM and len(pl) >= 2:
+            nlen = pl[1]
+            if len(pl) < 2 + nlen + 6 or nlen == 0 or nlen > 32:
+                client.send(struct.pack("<BBII", S_SYS_ROM_DATA, 1, 0, 0))
+                return
+            rname = pl[2:2 + nlen].decode("ascii", "ignore")
+            offset, req_len = struct.unpack_from("<IH", pl, 2 + nlen)
+            data = self.catalog.get_sys_rom(client.platform, rname)
+            if data is None:
+                client.send(struct.pack("<BBII", S_SYS_ROM_DATA, 1, 0, offset))
+                return
+            n = min(req_len, MAX_ROM_CHUNK)
+            slice_bytes = data[offset:offset + n] if offset < len(data) else b""
+            client.send(struct.pack("<BBII", S_SYS_ROM_DATA, 0, len(data), offset) + slice_bytes)
             return
 
         if op == C_LIST_ROOMS:

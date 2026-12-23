@@ -99,6 +99,7 @@ extern volatile uint8_t sync_pulse;
 #define EN_C_HELLO        0x01u
 #define EN_C_LIST_ROMS    0x10u
 #define EN_C_GET_ROM      0x11u
+#define EN_C_GET_SYS_ROM  0x12u
 #define EN_C_LIST_ROOMS   0x20u
 #define EN_C_CREATE_ROOM  0x21u
 #define EN_C_JOIN_ROOM    0x22u
@@ -111,6 +112,7 @@ extern volatile uint8_t sync_pulse;
 #define EN_S_HELLO_OK     0x81u
 #define EN_S_ROM_LIST     0x90u
 #define EN_S_ROM_DATA     0x91u
+#define EN_S_SYS_ROM_DATA 0x92u
 #define EN_S_ROOM_LIST    0xA0u
 #define EN_S_ROOM_JOINED  0xA1u
 #define EN_S_PEER_JOINED  0xA2u
@@ -154,8 +156,7 @@ static uint8_t      g_has_sd_extbas = 0u;
 static uint8_t      g_has_cart = 0u;
 static uint8_t      g_emu_running = 0u;
 static uint8_t      g_init_err = 0u;
-static uint8_t      g_dirty_strips[6];
-static uint8_t      g_scan_strip = 0u;
+static uint8_t      g_scan_y = 0u;
 static char         g_cart_name[13];
 static uint32_t     g_cart_size = 0ul;
 static uint32_t     g_cart_crc32 = 0ul;
@@ -766,10 +767,12 @@ static uint8_t cp_upload_bios_and_luts(void) {
     for (uint16_t i = 0u; i < 256u; i++) g_io_buf[i] = (uint8_t)i;
     if (!cp_arena_upload_chunk(SLOT_LUT_1B, COPROC_BUF_RAW, 0u, 256u, g_io_buf, 256u, 0u)) return 0u;
 
-    /* 5. Load real BASIC.ROM (8K) + optional EXTBAS.ROM (8K) from SD if present, else Clean-Room 4K BIOS */
-    g_has_sd_basic = 0u;
-    g_has_sd_extbas = 0u;
-    if (g_sd_ok && sd_open_safe("BASIC.ROM") == FR_OK && g_fs.fsize == 8192ul) {
+    /* 5. Load real BASIC.ROM (8K) + optional EXTBAS.ROM (8K) from SD (or keep NET-synced flash ROMs), else Clean-Room 4K BIOS */
+    if (g_has_sd_basic == 2u) {
+        /* Already synced from uzenet-emunet into UCOCO_FLASH_BASIC / UCOCO_FLASH_EXTBAS */
+    } else if (g_sd_ok && sd_open_safe("BASIC.ROM") == FR_OK && g_fs.fsize == 8192ul) {
+        g_has_sd_basic = 0u;
+        g_has_sd_extbas = 0u;
         for (uint16_t off = 0u; off < 8192u; off += 256u) {
             UINT br = 0u;
             if (sd_read_safe(g_io_buf, 256u, &br) != FR_OK || br != 256u) return 0u;
@@ -786,6 +789,8 @@ static uint8_t cp_upload_bios_and_luts(void) {
             }
         }
     } else {
+        g_has_sd_basic = 0u;
+        g_has_sd_extbas = 0u;
         for (uint16_t off = 0u; off < 4096u; off += 256u) {
             memcpy_P(g_io_buf, coco_bios_rom + off, 256u);
             if (g_use_flash_bios) {
@@ -896,8 +901,7 @@ static uint8_t cp_reset_ucoco_cpu(void) {
     coproc_fb_op_clear_t cl = { COPROC_FB_OP_CLEAR, 0u };
     (void)cp_send_cmd(COPROC_CMD_FB_DRAW, &cl, sizeof(cl), COPROC_RSP_ACK);
 
-    memset(g_dirty_strips, 0xFF, sizeof(g_dirty_strips));
-    g_scan_strip = 0u;
+    g_scan_y = 0u;
     g_adpcm_state = 0u;
     g_adpcm_accum = 0x80u;
     return 1u;
@@ -1228,6 +1232,79 @@ static void emunet_leave_room(void) {
     g_net_seat  = 0u;
 }
 
+static uint8_t emunet_fetch_sys_to_spiram(const char *rname, uint32_t expect_sz) {
+    uint8_t nlen = (uint8_t)strlen(rname);
+    if (nlen == 0u || nlen > 16u) return 0u;
+    uint32_t off = 0ul;
+    uint32_t total = expect_sz;
+    uint8_t retries = 0u;
+    while (off < total) {
+        uint8_t req[24];
+        req[0] = EN_C_GET_SYS_ROM;
+        req[1] = nlen;
+        memcpy(req + 2u, rname, nlen);
+        wr_le32(req + 2u + nlen, off);
+        uint16_t want = (total - off > UCOCO_NET_CHUNK) ? UCOCO_NET_CHUNK : (uint16_t)(total - off);
+        wr_le16(req + 6u + nlen, want);
+        (void)emunet_send(req, (uint16_t)(8u + nlen));
+        uint8_t got = 0u;
+        for (uint8_t f = 0u; f < 45u && !got; f++) {
+            WaitVsync(1u); UosAudioService();
+            coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
+            while (emunet_poll(&rsp, &d, &dl) && rsp.ev_type) {
+                if (rsp.ev_type == 0x03u && dl >= 10u && d[0] == EN_S_SYS_ROM_DATA) {
+                    if (d[1] != 0u) return 0u;
+                    uint32_t srv_sz = rd_le32(d + 2u);
+                    uint32_t roff   = rd_le32(d + 6u);
+                    if (expect_sz && srv_sz != expect_sz) return 0u;
+                    total = srv_sz;
+                    if (roff == off) {
+                        uint16_t n = (uint16_t)(dl - 10u);
+                        if (n == 0u) return 0u;
+                        if (off + n > total) n = (uint16_t)(total - off);
+                        UosSpiWrite(1u, (uint16_t)off, d + 10u, n);
+                        off += n;
+                        got = 1u;
+                        retries = 0u;
+                        break;
+                    }
+                }
+            }
+        }
+        if (!got && ++retries >= 5u) return 0u;
+    }
+    return (total > 0ul && off == total) ? 1u : 0u;
+}
+
+static void emunet_sync_sys_roms(uint8_t sys_cnt) {
+    if (g_has_sd_basic != 0u || sys_cnt == 0u) return;
+    if (!emunet_fetch_sys_to_spiram("BASIC.ROM", 8192ul)) return;
+    WaitVsync(1u);
+    SetRenderingParameters(FIRST_RENDER_LINE, 0u);
+    uos_spi_video_request = 0u; uos_spi_video_active = 0u;
+    uint8_t ok = 1u;
+    for (uint16_t off = 0u; off < 8192u && ok; off += 256u) {
+        UosSpiRead(1u, off, g_io_buf, 256u);
+        if (!cp_flash_write_chunk(UCOCO_FLASH_BASIC + off, g_io_buf, 256u)) ok = 0u;
+        if (ok && off == 8192u - 256u) memcpy(g_vec_table, g_io_buf + 240u, 16u);
+    }
+    SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+    if (!ok) return;
+    g_has_sd_basic = 2u;
+    if (emunet_fetch_sys_to_spiram("EXTBAS.ROM", 8192ul)) {
+        WaitVsync(1u);
+        SetRenderingParameters(FIRST_RENDER_LINE, 0u);
+        uos_spi_video_request = 0u; uos_spi_video_active = 0u;
+        uint8_t eok = 1u;
+        for (uint16_t off = 0u; off < 8192u && eok; off += 256u) {
+            UosSpiRead(1u, off, g_io_buf, 256u);
+            if (!cp_flash_write_chunk(UCOCO_FLASH_EXTBAS + off, g_io_buf, 256u)) eok = 0u;
+        }
+        SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+        if (eok) g_has_sd_extbas = 2u;
+    }
+}
+
 static uint8_t emunet_connect(void) {
     if (g_net_conn) return 1u;
     coproc_umx_start_t st;
@@ -1264,6 +1341,7 @@ static uint8_t emunet_connect(void) {
         const uint8_t *d = 0; uint16_t dl = 0u;
         if (emunet_poll(&rsp, &d, &dl) && rsp.ev_type == 0x03u && dl >= 3u && d[0] == EN_S_HELLO_OK) {
             g_net_conn = 1u;
+            if (dl >= 4u && d[3] > 0u) emunet_sync_sys_roms(d[3]);
             return 1u;
         }
     }
@@ -1717,7 +1795,8 @@ static void draw_browser_ui(void) {
     char info[27];
     memset(info, ' ', 26); info[26] = '\0';
     memcpy_P(info + 0,  PSTR("6809E 16K "), 10);
-    memcpy_P(info + 10, g_has_sd_basic ? PSTR("ROM:SD ") : PSTR("OPEN   "), 7);
+    memcpy_P(info + 10, (g_has_sd_basic == 1u) ? PSTR("ROM:SD ") :
+                        (g_has_sd_basic == 2u) ? PSTR("ROM:NET") : PSTR("OPEN   "), 7);
     memcpy_P(info + 17, g_net_conn ? PSTR("NET:OK") : PSTR("L/R:TB"), 6);
     fb_draw_text_row(173u, 4u, info, COL_LGRAY, COL_BLACK, 0u, 1u);
     fb_draw_hud_bar();
@@ -1873,11 +1952,12 @@ static void run_sd_browser(void) {
             fb_fill_rows(0u, 192u, 0u);
             fb_draw_hud_bar();
             /* Force full VDG repaint on resume */
-            uint8_t cfg = (uint8_t)(1u | (g_rg6_mode == 1u ? 2u : (g_rg6_mode == 2u ? 4u : 0u)));
+            uint8_t cfg = (uint8_t)(1u | (g_rg6_mode == 1u ? 2u : (g_rg6_mode == 2u ? 4u : 0u)) |
+                                    (g_has_cart ? 8u : 0u));
             (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW,
                                         (uint16_t)(COCO_IO_VM_host_io + 13u),
                                         COCO_IO_VM_DATA_BYTES, &cfg, 1u, 1u);
-            memset(g_dirty_strips, 0xFF, sizeof(g_dirty_strips));
+            g_scan_y = 0u;
             g_prev_joy0 = ReadJoypad(0);
             return;
         }
@@ -1914,45 +1994,38 @@ static void encode_ucoco_host_io(uint16_t j0, uint16_t j1, uint8_t out[16], uint
 }
 
 /* =========================================================================
- * GPU DIRTY_RLE Strip Blitter (48 strips of 4 rows = 192 lines, round-robin)
+ * GPU DIRTY_RLE Band Blitter (64-line capped reads -> 3 pkts on clean, 60 FPS!)
  * ========================================================================= */
 static void coco_pull_video_strips(void) {
-    for (uint8_t sent = 0u; sent < 24u; sent++) {
+    uint16_t scanned = 0u;
+    uint16_t y = g_scan_y;
+    for (uint8_t sent = 0u; sent < 24u && scanned < 192u; sent++) {
         if (!cp_uart_safe_now(0u)) break;
+        if (y >= 192u) y = 0u;
+        uint16_t want = (uint16_t)(192u - y);
+        if (want > 64u) want = 64u;
+        if (want > (uint16_t)(192u - scanned)) want = (uint16_t)(192u - scanned);
 
-        uint8_t found = 0xFFu;
-        for (uint8_t k = 0u; k < 48u; k++) {
-            uint8_t s = (uint8_t)(g_scan_strip + k);
-            if (s >= 48u) s = (uint8_t)(s - 48u);
-            if (g_dirty_strips[s >> 3] & (uint8_t)(1u << (s & 7u))) {
-                found = s;
-                break;
-            }
-        }
-        if (found == 0xFFu) break;
-
-        g_dirty_strips[found >> 3] &= (uint8_t)~(1u << (found & 7u));
-        g_scan_strip = (uint8_t)(found + 1u);
-        if (g_scan_strip >= 48u) g_scan_strip = 0u;
-
-        uint16_t y0 = (uint16_t)found * 4u;
         coproc_cmd_fb_read_lines_t req;
-        req.start_line = y0;
-        req.line_count = 4u;
+        req.start_line = y;
+        req.line_count = want;
         req.pack_mode  = COPROC_FB_PACK_DIRTY_RLE;
-        req.reserved   = 0u;
+        req.reserved   = COPROC_FB_READ_CAP256(1u); /* <=264 B reply, never overflows 512 B RX */
         if (!cp_send_cmd(COPROC_CMD_FB_READ_LINES, &req, sizeof(req), COPROC_RSP_FB_LINES)) break;
 
         const uint8_t *pl = ucp_avr_rx_payload(&g_rx);
         uint16_t plen = g_rx.hdr.length;
-        if (plen < sizeof(coproc_rsp_fb_lines_t) + 1u) continue;
+        uint16_t mbytes = (uint16_t)((want + 7u) >> 3);
+        uint16_t pos = (uint16_t)(sizeof(coproc_rsp_fb_lines_t) + mbytes);
+        if (plen < pos) {
+            y = (uint16_t)(y + want);
+            scanned = (uint16_t)(scanned + want);
+            continue;
+        }
         coproc_rsp_fb_lines_t rsp;
         memcpy(&rsp, pl, sizeof(rsp));
         uint16_t lc = rsp.line_count;
-        if (lc > 4u) lc = 4u;
-        uint16_t mbytes = (uint16_t)((lc + 7u) >> 3);
-        uint16_t pos = (uint16_t)(sizeof(coproc_rsp_fb_lines_t) + mbytes);
-        if (pos > plen) continue;
+        if (lc > want) lc = want;
         const uint8_t *dmask = pl + sizeof(coproc_rsp_fb_lines_t);
 
         for (uint16_t i = 0u; i < lc; i++) {
@@ -1975,9 +2048,14 @@ static void coco_pull_video_strips(void) {
                 }
             }
             while (out_x < COLECO_FB_STRIDE) g_row_buf[out_x++] = 0u;
-            fb_write_row((uint16_t)(y0 + i), g_row_buf);
+            fb_write_row((uint16_t)(y + i), g_row_buf);
         }
+        if (lc == 0u) lc = 1u;
+        y = (uint16_t)(y + lc);
+        if (y >= 192u) y = 0u;
+        scanned = (uint16_t)(scanned + lc);
     }
+    g_scan_y = (uint8_t)y;
 }
 
 /* =========================================================================
@@ -2047,7 +2125,7 @@ int main(void) {
         if (pressed0 & (BTN_SL | BTN_SR)) {
             g_rg6_mode = (uint8_t)((g_rg6_mode + 1u) % 3u);
             force_redraw = 1u;
-            memset(g_dirty_strips, 0xFF, sizeof(g_dirty_strips));
+            g_scan_y = 0u;
         }
 
         if (g_net_state == NET_PLAYING) {
@@ -2123,7 +2201,6 @@ int main(void) {
         (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW, COCO_IO_VM_host_io,
                                     COCO_IO_VM_DATA_BYTES, hio, 16u, 1u);
 
-        memset(g_dirty_strips, 0xFF, sizeof(g_dirty_strips));
         coco_pull_video_strips();
 
         /* 2. Fire pipelined NO_ACK generic 6809E + PIA/SAM/VDG VM step (14,917 cyc = 0.895 MHz!) */

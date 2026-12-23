@@ -98,6 +98,7 @@ extern volatile uint8_t sync_pulse;
 #define EN_C_HELLO        0x01u
 #define EN_C_LIST_ROMS    0x10u
 #define EN_C_GET_ROM      0x11u
+#define EN_C_GET_SYS_ROM  0x12u
 #define EN_C_LIST_ROOMS   0x20u
 #define EN_C_CREATE_ROOM  0x21u
 #define EN_C_JOIN_ROOM    0x22u
@@ -110,6 +111,7 @@ extern volatile uint8_t sync_pulse;
 #define EN_S_HELLO_OK     0x81u
 #define EN_S_ROM_LIST     0x90u
 #define EN_S_ROM_DATA     0x91u
+#define EN_S_SYS_ROM_DATA 0x92u
 #define EN_S_ROOM_LIST    0xA0u
 #define EN_S_ROOM_JOINED  0xA1u
 #define EN_S_PEER_JOINED  0xA2u
@@ -729,9 +731,11 @@ static uint8_t cp_upload_os_and_luts(void) {
                                    COPROC_BUF_RAW, 0u, 256u, g_io_buf, 256u, 0u)) return 0u;
     }
 
-    /* 5. Load real 16 KiB ATARIXL.ROM from SD if present, else Clean-Room 4 KiB Atari OS */
-    g_has_sd_os = 0u;
-    if (g_sd_ok && sd_open_safe("ATARIXL.ROM") == FR_OK && g_fs.fsize == 16384ul) {
+    /* 5. Load real 16 KiB ATARIXL.ROM from SD (or keep NET-synced OS), else Clean-Room 4 KiB Atari OS */
+    if (g_has_sd_os == 2u) {
+        /* Already synced from uzenet-emunet into U800_FLASH_OS */
+    } else if (g_sd_ok && sd_open_safe("ATARIXL.ROM") == FR_OK && g_fs.fsize == 16384ul) {
+        g_has_sd_os = 0u;
         for (uint16_t off = 0u; off < 16384u; off += 256u) {
             UINT br = 0u;
             if (sd_read_safe(g_io_buf, 256u, &br) != FR_OK || br != 256u) return 0u;
@@ -739,6 +743,7 @@ static uint8_t cp_upload_os_and_luts(void) {
         }
         g_has_sd_os = 1u;
     } else {
+        g_has_sd_os = 0u;
         for (uint16_t off = 0u; off < 4096u; off += 256u) {
             memcpy_P(g_io_buf, a800_os_rom + off, 256u);
             if (!cp_flash_write_chunk(U800_FLASH_OS_4K + off, g_io_buf, 256u)) return 0u;
@@ -1222,6 +1227,65 @@ static void emunet_leave_room(void) {
     g_net_seat  = 0u;
 }
 
+static uint8_t emunet_fetch_sys_to_spiram(const char *rname, uint32_t expect_sz) {
+    uint8_t nlen = (uint8_t)strlen(rname);
+    if (nlen == 0u || nlen > 16u) return 0u;
+    uint32_t off = 0ul;
+    uint32_t total = expect_sz;
+    uint8_t retries = 0u;
+    while (off < total) {
+        uint8_t req[24];
+        req[0] = EN_C_GET_SYS_ROM;
+        req[1] = nlen;
+        memcpy(req + 2u, rname, nlen);
+        wr_le32(req + 2u + nlen, off);
+        uint16_t want = (total - off > U800_NET_CHUNK) ? U800_NET_CHUNK : (uint16_t)(total - off);
+        wr_le16(req + 6u + nlen, want);
+        (void)emunet_send(req, (uint16_t)(8u + nlen));
+        uint8_t got = 0u;
+        for (uint8_t f = 0u; f < 45u && !got; f++) {
+            WaitVsync(1u); UosAudioService();
+            coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
+            while (emunet_poll(&rsp, &d, &dl) && rsp.ev_type) {
+                if (rsp.ev_type == 0x03u && dl >= 10u && d[0] == EN_S_SYS_ROM_DATA) {
+                    if (d[1] != 0u) return 0u;
+                    uint32_t srv_sz = rd_le32(d + 2u);
+                    uint32_t roff   = rd_le32(d + 6u);
+                    if (expect_sz && srv_sz != expect_sz) return 0u;
+                    total = srv_sz;
+                    if (roff == off) {
+                        uint16_t n = (uint16_t)(dl - 10u);
+                        if (n == 0u) return 0u;
+                        if (off + n > total) n = (uint16_t)(total - off);
+                        UosSpiWrite(1u, (uint16_t)off, d + 10u, n);
+                        off += n;
+                        got = 1u;
+                        retries = 0u;
+                        break;
+                    }
+                }
+            }
+        }
+        if (!got && ++retries >= 5u) return 0u;
+    }
+    return (total > 0ul && off == total) ? 1u : 0u;
+}
+
+static void emunet_sync_sys_os(uint8_t sys_cnt) {
+    if (g_has_sd_os != 0u || sys_cnt == 0u) return;
+    if (!emunet_fetch_sys_to_spiram("ATARIXL.ROM", 16384ul)) return;
+    WaitVsync(1u);
+    SetRenderingParameters(FIRST_RENDER_LINE, 0u);
+    uos_spi_video_request = 0u; uos_spi_video_active = 0u;
+    uint8_t ok = 1u;
+    for (uint16_t off = 0u; off < 16384u && ok; off += 256u) {
+        UosSpiRead(1u, off, g_io_buf, 256u);
+        if (!cp_flash_write_chunk(U800_FLASH_OS + off, g_io_buf, 256u)) ok = 0u;
+    }
+    SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+    if (ok) g_has_sd_os = 2u;
+}
+
 static uint8_t emunet_connect(void) {
     if (g_net_conn) return 1u;
     coproc_umx_start_t st;
@@ -1258,6 +1322,7 @@ static uint8_t emunet_connect(void) {
         const uint8_t *d = 0; uint16_t dl = 0u;
         if (emunet_poll(&rsp, &d, &dl) && rsp.ev_type == 0x03u && dl >= 3u && d[0] == EN_S_HELLO_OK) {
             g_net_conn = 1u;
+            if (dl >= 4u && d[3] > 0u) emunet_sync_sys_os(d[3]);
             return 1u;
         }
     }
@@ -1709,7 +1774,8 @@ static void draw_browser_ui(void) {
     char info[27];
     memset(info, ' ', 26); info[26] = '\0';
     memcpy_P(info + 0,  PSTR("6502C POKEY "), 12);
-    memcpy_P(info + 12, g_has_sd_os ? PSTR("OS:SD ") : PSTR("OPEN  "), 6);
+    memcpy_P(info + 12, (g_has_sd_os == 1u) ? PSTR("OS:SD ") :
+                        (g_has_sd_os == 2u) ? PSTR("OS:NET") : PSTR("OPEN  "), 6);
     memcpy_P(info + 18, g_net_conn ? PSTR("NET:OK") : PSTR("L/R:TB"), 6);
     fb_draw_text_row(173u, 4u, info, COL_LGRAY, COL_BLACK, 0u, 1u);
     fb_draw_hud_bar();

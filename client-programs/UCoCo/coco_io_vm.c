@@ -102,8 +102,8 @@ uint8_t vec_table[16];
 /* Per-row 16-bit hash for dirty-only MC6847 VDG GPU rendering */
 uint16_t row_hash[192];
 
-/* Scratch command buffer for __fb_draw() and __apu_write() */
-uint8_t cmd_buf[64];
+/* Scratch command buffer for __fb_draw() and __apu_write() (+1 offset aligns payload[15] to 4B!) */
+uint8_t cmd_buf[68];
 
 /* PIA0 ($FF00-$FF03) & PIA1 ($FF20-$FF23) registers */
 uint8_t pia0_ora, pia0_ddra, pia0_cra;
@@ -174,11 +174,20 @@ static void draw_blit_row(int sy, int dy) {
 static uint16_t hash_row(int off, int n) {
     uint32_t h = 0x5A3C91E7u;
     uint32_t *wp = (uint32_t *)&coco_ram[off & 0x3FFCu];
-    int nw = n >> 2;
-    int i;
-    for (i = 0; i < nw; i++) {
-        uint32_t w = wp[i];
-        h = (h * 33u) ^ w ^ (uint32_t)i;
+    if (n == 32) {
+        h = (h * 33u) ^ wp[0];
+        h = (h * 33u) ^ wp[1];
+        h = (h * 33u) ^ wp[2];
+        h = (h * 33u) ^ wp[3];
+        h = (h * 33u) ^ wp[4];
+        h = (h * 33u) ^ wp[5];
+        h = (h * 33u) ^ wp[6];
+        h = (h * 33u) ^ wp[7];
+    } else {
+        h = (h * 33u) ^ wp[0];
+        h = (h * 33u) ^ wp[1];
+        h = (h * 33u) ^ wp[2];
+        h = (h * 33u) ^ wp[3];
     }
     h ^= (h >> 16);
     return (uint16_t)(h & 0xFFFFu);
@@ -186,57 +195,56 @@ static uint16_t hash_row(int off, int n) {
 
 /* 4-color 2bpp row (32 bytes = 128 px centered at x=16) via 3 GPU GLYPH_RUN passes */
 static void draw_c4_row(int y, int ram_off, int c0, int c1, int c2, int c3) {
-    int i;
-    int base = ram_off & 0x3FFCu;
-    uint8_t *src = &coco_ram[base];
-    uint8_t *dst = &cmd_buf[15];
-    cmd_buf[0] = FB_OP_GLYPH_RUN;
-    cmd_buf[1] = SLOT_LUT_C1;
-    cmd_buf[2] = (uint8_t)c1;
-    cmd_buf[3] = (uint8_t)c0;
-    cmd_buf[4] = 4;  /* glyph_w = 4 px */
-    cmd_buf[5] = 1;  /* glyph_h = 1 px */
-    cmd_buf[6] = 4;  /* stride_x = 4 px */
-    cmd_buf[7] = 0;  /* first_char = 0 */
-    cmd_buf[8] = 1;  /* glyph_bytes = 1 */
-    cmd_buf[9] = GLYPH_OPAQUE;
-    wr16(&cmd_buf[10], 16);
-    wr16(&cmd_buf[12], (uint16_t)y);
-    cmd_buf[14] = 32;
-    for (i = 0; i < 32; i++) dst[i] = src[i];
-    __fb_draw(cmd_buf, 47);
+    uint8_t *cb = &cmd_buf[1];
+    uint32_t *src = (uint32_t *)&coco_ram[ram_off & 0x3FFCu];
+    uint32_t *dst = (uint32_t *)&cmd_buf[16];
+    cb[0] = FB_OP_GLYPH_RUN;
+    cb[1] = SLOT_LUT_C1;
+    cb[2] = (uint8_t)c1;
+    cb[3] = (uint8_t)c0;
+    cb[4] = 4;  /* glyph_w = 4 px */
+    cb[5] = 1;  /* glyph_h = 1 px */
+    cb[6] = 4;  /* stride_x = 4 px */
+    cb[7] = 0;  /* first_char = 0 */
+    cb[8] = 1;  /* glyph_bytes = 1 */
+    cb[9] = GLYPH_OPAQUE;
+    wr16(&cb[10], 16);
+    wr16(&cb[12], (uint16_t)y);
+    cb[14] = 32;
+    dst[0] = src[0]; dst[1] = src[1]; dst[2] = src[2]; dst[3] = src[3];
+    dst[4] = src[4]; dst[5] = src[5]; dst[6] = src[6]; dst[7] = src[7];
+    __fb_draw(cb, 47);
 
-    cmd_buf[1] = SLOT_LUT_C2;
-    cmd_buf[2] = (uint8_t)c2;
-    cmd_buf[9] = 0;
-    __fb_draw(cmd_buf, 47);
+    cb[1] = SLOT_LUT_C2;
+    cb[2] = (uint8_t)c2;
+    cb[9] = 0;
+    __fb_draw(cb, 47);
 
-    cmd_buf[1] = SLOT_LUT_C3;
-    cmd_buf[2] = (uint8_t)c3;
-    __fb_draw(cmd_buf, 47);
+    cb[1] = SLOT_LUT_C3;
+    cb[2] = (uint8_t)c3;
+    __fb_draw(cb, 47);
 }
 
 /* 2-color 1bpp row (16 bytes = 128 px centered at x=16) via 1 GPU GLYPH_RUN pass */
 static void draw_m1_row(int y, int ram_off, int fg, int bg) {
-    int i;
-    int base = ram_off & 0x3FFF;
-    cmd_buf[0] = FB_OP_GLYPH_RUN;
-    cmd_buf[1] = SLOT_LUT_1B;
-    cmd_buf[2] = (uint8_t)fg;
-    cmd_buf[3] = (uint8_t)bg;
-    cmd_buf[4] = 8;
-    cmd_buf[5] = 1;
-    cmd_buf[6] = 8;
-    cmd_buf[7] = 0;
-    cmd_buf[8] = 1;
-    cmd_buf[9] = GLYPH_OPAQUE;
-    wr16(&cmd_buf[10], 16);
-    wr16(&cmd_buf[12], (uint16_t)y);
-    cmd_buf[14] = 16;
-    for (i = 0; i < 16; i++) {
-        cmd_buf[15 + i] = coco_ram[(base + i) & 0x3FFF];
-    }
-    __fb_draw(cmd_buf, 31);
+    uint8_t *cb = &cmd_buf[1];
+    uint32_t *src = (uint32_t *)&coco_ram[ram_off & 0x3FFCu];
+    uint32_t *dst = (uint32_t *)&cmd_buf[16];
+    cb[0] = FB_OP_GLYPH_RUN;
+    cb[1] = SLOT_LUT_1B;
+    cb[2] = (uint8_t)fg;
+    cb[3] = (uint8_t)bg;
+    cb[4] = 8;
+    cb[5] = 1;
+    cb[6] = 8;
+    cb[7] = 0;
+    cb[8] = 1;
+    cb[9] = GLYPH_OPAQUE;
+    wr16(&cb[10], 16);
+    wr16(&cb[12], (uint16_t)y);
+    cb[14] = 16;
+    dst[0] = src[0]; dst[1] = src[1]; dst[2] = src[2]; dst[3] = src[3];
+    __fb_draw(cb, 31);
 }
 
 /* Render one row of MC6847 Alphanumeric + Semigraphics 4 (32 cells, 5x12 px = 160x192 exact!) */
@@ -382,7 +390,7 @@ static void render_vdg_frame(void) {
             int ac2 = (cfg & 2u) ? C_ARTBLUE : C_ORANGE;
             int ac3 = css ? C_BUFF : C_GREEN;
             if (cfg & 4u) { ac1 = ac3; ac2 = ac3; } /* mono mode */
-            for (i = 0; i < 192 && dirty < 64; i++) {
+            for (i = 0; i < 192; i++) {
                 uint16_t h = hash_row(fb_base + i * 32, 32);
                 if (h != row_hash[i]) {
                     draw_c4_row(i, fb_base + i * 32, C_BLACK, ac1, ac2, ac3);
@@ -395,7 +403,7 @@ static void render_vdg_frame(void) {
             }
         } else if (gm == 6) {
             /* CG6 (PMODE 3): 128x192 4-color (32 B/row) */
-            for (i = 0; i < 192 && dirty < 64; i++) {
+            for (i = 0; i < 192; i++) {
                 uint16_t h = hash_row(fb_base + i * 32, 32);
                 if (h != row_hash[i]) {
                     draw_c4_row(i, fb_base + i * 32, c0, c1, c2, c3);
@@ -409,7 +417,7 @@ static void render_vdg_frame(void) {
         } else if (gm == 5) {
             /* RG3 (PMODE 2): 128x192 2-color (16 B/row) */
             int fg = css ? C_BUFF : C_GREEN;
-            for (i = 0; i < 192 && dirty < 64; i++) {
+            for (i = 0; i < 192; i++) {
                 uint16_t h = hash_row(fb_base + i * 16, 16);
                 if (h != row_hash[i]) {
                     draw_m1_row(i, fb_base + i * 16, fg, C_BLACK);
@@ -422,7 +430,7 @@ static void render_vdg_frame(void) {
             }
         } else if (gm == 4 || gm == 2) {
             /* CG3 / CG2 (PMODE 1): 128x96 4-color (32 B/row, 2x vertical) */
-            for (i = 0; i < 96 && dirty < 36; i++) {
+            for (i = 0; i < 96; i++) {
                 uint16_t h = hash_row(fb_base + i * 32, 32);
                 if (h != row_hash[i]) {
                     int y = i * 2;
@@ -439,7 +447,7 @@ static void render_vdg_frame(void) {
         } else if (gm == 3 || gm == 1) {
             /* RG2 / RG1 (PMODE 0): 128x96 2-color (16 B/row, 2x vertical) */
             int fg = css ? C_BUFF : C_GREEN;
-            for (i = 0; i < 96 && dirty < 48; i++) {
+            for (i = 0; i < 96; i++) {
                 uint16_t h = hash_row(fb_base + i * 16, 16);
                 if (h != row_hash[i]) {
                     int y = i * 2;
@@ -455,7 +463,7 @@ static void render_vdg_frame(void) {
             }
         } else {
             /* CG1: 64x64 4-color (16 B/row, 2x3 px) */
-            for (i = 0; i < 64 && dirty < 32; i++) {
+            for (i = 0; i < 64; i++) {
                 uint16_t h = hash_row(fb_base + i * 16, 16);
                 if (h != row_hash[i]) {
                     int y0 = i * 3;
@@ -688,6 +696,7 @@ int main(void) {
                 } else if (r == 2u) {
                     if (pia1_crb & 0x04u) {
                         pia1_crb &= 0x7Fu;
+                        ctl = current_irq_flag();
                         mbox.val = pia1_orb;
                     } else {
                         mbox.val = pia1_ddrb;
@@ -727,6 +736,7 @@ int main(void) {
                     }
                 } else {
                     pia1_crb = (uint8_t)((pia1_crb & 0xC0u) | (v & 0x3Fu));
+                    ctl = current_irq_flag();
                 }
             }
             mbox.next_event_cyc = next_tick_cyc;

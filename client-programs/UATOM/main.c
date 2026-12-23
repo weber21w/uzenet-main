@@ -57,6 +57,37 @@ extern volatile uint8_t sync_pulse;
 #define ATOM_FB_Y_OFF   4u    /* 4px top border inside 200px workspace */
 #define ATOM_STRIDE_B   64u   /* 256px @ 2bpp = 64 bytes/row */
 #define ATOM_RX_CAP     512u  /* 4-line GPU RLE strip worst-case <= 404 B; APU 262 B PCM <= 274 B */
+#define ATOM_MAX_PUB    10u
+#define ATOM_NET_CHUNK  192u
+
+/* UzeNet Emulator Hub (uzenet-emunet) UMX1 server defaults */
+#ifndef EMUNET_IP_0
+#define EMUNET_IP_0     54u
+#define EMUNET_IP_1     91u
+#define EMUNET_IP_2     103u
+#define EMUNET_IP_3     195u
+#endif
+#ifndef EMUNET_PORT
+#define EMUNET_PORT     8448u
+#endif
+#define EMUNET_SID        0x55454D55ul /* "UEMU" */
+#define UMX_SVC_EMUNET    0x09u
+#define UMX_FLAG_UNREL    0x01u
+
+#define EN_C_HELLO        0x01u
+#define EN_C_LIST_ROMS    0x10u
+#define EN_C_GET_ROM      0x11u
+#define EN_C_GET_SYS_ROM  0x12u
+#define EN_S_HELLO_OK     0x81u
+#define EN_S_ROM_LIST     0x90u
+#define EN_S_ROM_DATA     0x91u
+#define EN_S_SYS_ROM_DATA 0x92u
+
+#define TAB_SD            0u
+#define TAB_PUBLIC        1u
+
+/* Embedded UzeNet ROM identity so web emulator auto-routes /emunet/ws */
+static const char k_uzenet_rom_id[] PROGMEM __attribute__((used)) = "UZROMID1UATOM001";
 
 /* Column-major 5x7 HUD/menu font (ASCII 32..126) */
 static const uint8_t hud_font5x7[95][5] PROGMEM = {
@@ -73,10 +104,23 @@ static uint8_t      g_seq = 1u;
 static uint8_t      g_cp_ready = 0u;
 static uint8_t      g_apu_ready = 0u;
 static uint8_t      g_ram_pages = 4u;    /* 4 = 16 KiB ($0000-$3FFF), 3 = 12 KiB */
-static uint8_t      g_has_ext_rom = 0u;  /* 1 if real ABASIC/AKERNEL loaded from SD */
+static uint8_t      g_has_ext_rom = 0u;  /* 0=built-in, 1=SD, 2=NET */
 static uint8_t      g_init_err = 0u;
 static uint8_t      g_last_vdg_mode = 0xFFu;
 static uint8_t      g_last_vdg_css  = 0xFFu;
+
+typedef struct {
+    uint8_t  idx;
+    uint32_t size;
+    char     name[13];
+} pub_rom_t;
+
+static uint8_t      g_menu_tab = TAB_SD;
+static uint8_t      g_net_conn = 0u;
+static uint8_t      g_net_sys_cnt = 0u;
+static pub_rom_t    g_pub_roms[ATOM_MAX_PUB];
+static uint8_t      g_pub_count = 0u;
+static uint8_t      g_pub_sel = 0u;
 
 /* Atom 10x6 keyboard matrix + modifiers (active low: 1 = released, 0 = pressed) */
 static uint8_t g_kb_host[12];
@@ -578,12 +622,14 @@ static void kb_poll_ps2(void) {
             if (down) g_kb_f12_pressed = 1u;
             continue;
         }
-        /* Track navigation keys for SD browser overlay */
+        /* Track navigation keys for SD/PUBLIC browser overlay */
         if (down) {
             if (ext && sc == 0x75u)  g_kb_nav_press |= 0x01u; /* Up */
             if (ext && sc == 0x72u)  g_kb_nav_press |= 0x02u; /* Down */
             if (!ext && sc == 0x5Au) g_kb_nav_press |= 0x04u; /* Enter */
             if (!ext && sc == 0x76u) g_kb_nav_press |= 0x08u; /* Esc */
+            if (ext && sc == 0x6Bu)  g_kb_nav_press |= 0x10u; /* Left */
+            if (ext && sc == 0x74u)  g_kb_nav_press |= 0x20u; /* Right */
         }
         /* Shift (0x12 / 0x59) & Ctrl (0x14) */
         if (!ext && (sc == 0x12u || sc == 0x59u)) {
@@ -1091,6 +1137,327 @@ static uint8_t sd_load_and_run_atm(const char *fname) {
     return 1u;
 }
 
+/* =========================================================================
+ * UzeNet Emulator Hub (uzenet-emunet, platform = "atom")
+ * ========================================================================= */
+static uint16_t rd_le16(const uint8_t *p) {
+    return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
+}
+
+static uint32_t rd_le32(const uint8_t *p) {
+    return (uint32_t)rd_le16(p) | ((uint32_t)rd_le16(p + 2) << 16);
+}
+
+static void wr_le16(uint8_t *p, uint16_t v) {
+    p[0] = (uint8_t)(v & 0xFFu);
+    p[1] = (uint8_t)(v >> 8);
+}
+
+static void wr_le32(uint8_t *p, uint32_t v) {
+    wr_le16(p, (uint16_t)(v & 0xFFFFu));
+    wr_le16(p + 2, (uint16_t)(v >> 16));
+}
+
+static uint8_t emunet_umx_io(uint8_t op, uint8_t stream_id, uint8_t arg0,
+                             const void *tx_data, uint16_t tx_len,
+                             coproc_rsp_umx_io_t *rsp_out,
+                             const uint8_t **rx_data, uint16_t *rx_len) {
+    cp_wait_uart_safe(0u);
+    uint8_t seq = cp_next_seq();
+    uint16_t plen = (uint16_t)(sizeof(coproc_cmd_umx_io_t) + tx_len);
+    coproc_cmd_umx_io_t cmd;
+    cmd.op        = op;
+    cmd.stream_id = stream_id;
+    cmd.arg0      = arg0;
+    cmd.reserved  = 0u;
+    uint8_t hdr[COPROC_HDR_SIZE] = {
+        COPROC_SYNC_MAGIC, COPROC_CMD_UMX_IO, seq, COPROC_FLAG_NO_CRC,
+        (uint8_t)(plen & 0xFFu), (uint8_t)(plen >> 8)
+    };
+    while (UCSR0A & _BV(RXC0)) (void)UDR0;
+    for (uint8_t i = 0u; i < COPROC_HDR_SIZE; i++) cp_put(0, hdr[i]);
+    const uint8_t *cp = (const uint8_t *)&cmd;
+    for (uint8_t i = 0u; i < (uint8_t)sizeof(cmd); i++) cp_put(0, cp[i]);
+    const uint8_t *dp = (const uint8_t *)tx_data;
+    for (uint16_t i = 0u; i < tx_len; i++) cp_put(0, dp[i]);
+    if (!cp_wait_rsp(COPROC_RSP_UMX_IO, seq)) return 0u;
+    if (g_rx.hdr.length < sizeof(coproc_rsp_umx_io_t)) return 0u;
+    const uint8_t *pl = ucp_avr_rx_payload(&g_rx);
+    if (rsp_out) memcpy(rsp_out, pl, sizeof(coproc_rsp_umx_io_t));
+    if (rx_data) *rx_data = pl + sizeof(coproc_rsp_umx_io_t);
+    if (rx_len)  *rx_len  = (uint16_t)(g_rx.hdr.length - sizeof(coproc_rsp_umx_io_t));
+    return 1u;
+}
+
+static uint8_t emunet_send(const void *data, uint16_t len) {
+    coproc_rsp_umx_io_t rsp;
+    return emunet_umx_io(COPROC_UMX_OP_SEND, 0u, UMX_FLAG_UNREL, data, len, &rsp, 0, 0);
+}
+
+static uint8_t emunet_poll(coproc_rsp_umx_io_t *rsp, const uint8_t **data, uint16_t *len) {
+    if (!emunet_umx_io(COPROC_UMX_OP_POLL, 0u, 0u, 0, 0u, rsp, data, len)) return 0u;
+    return (uint8_t)(rsp->status == 0u);
+}
+
+static uint8_t emunet_fetch_sys_to_spiram(const char *rname, uint16_t spi_off, uint32_t expect_sz) {
+    uint8_t nlen = (uint8_t)strlen(rname);
+    if (nlen == 0u || nlen > 16u) return 0u;
+    uint32_t off = 0ul;
+    uint32_t total = expect_sz;
+    uint8_t retries = 0u;
+    while (off < total) {
+        uint8_t req[24];
+        req[0] = EN_C_GET_SYS_ROM;
+        req[1] = nlen;
+        memcpy(req + 2u, rname, nlen);
+        wr_le32(req + 2u + nlen, off);
+        uint16_t want = (total - off > ATOM_NET_CHUNK) ? ATOM_NET_CHUNK : (uint16_t)(total - off);
+        wr_le16(req + 6u + nlen, want);
+        (void)emunet_send(req, (uint16_t)(8u + nlen));
+        uint8_t got = 0u;
+        for (uint8_t f = 0u; f < 45u && !got; f++) {
+            UosAudioWaitFrame(); UosAudioService();
+            coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
+            while (emunet_poll(&rsp, &d, &dl) && rsp.ev_type) {
+                if (rsp.ev_type == 0x03u && dl >= 10u && d[0] == EN_S_SYS_ROM_DATA) {
+                    if (d[1] != 0u) return 0u;
+                    uint32_t srv_sz = rd_le32(d + 2u);
+                    uint32_t roff   = rd_le32(d + 6u);
+                    if (expect_sz && srv_sz != expect_sz) return 0u;
+                    total = srv_sz;
+                    if (roff == off) {
+                        uint16_t n = (uint16_t)(dl - 10u);
+                        if (n == 0u) return 0u;
+                        if (off + n > total) n = (uint16_t)(total - off);
+                        UosSpiWrite(1u, (uint16_t)(spi_off + off), d + 10u, n);
+                        off += n;
+                        got = 1u;
+                        retries = 0u;
+                        break;
+                    }
+                }
+            }
+        }
+        if (!got && ++retries >= 5u) return 0u;
+    }
+    return (total > 0ul && off == total) ? 1u : 0u;
+}
+
+static void emunet_sync_sys_roms(void) {
+    if (g_has_ext_rom != 0u || g_net_sys_cnt == 0u) return;
+    /* Try AKERNEL.ROM + ABASIC.ROM (+ optional AFLOAT.ROM), else combined 12K ATOM.ROM */
+    uint8_t got_ok = 0u;
+    uint8_t got_flt = 0u;
+    if (emunet_fetch_sys_to_spiram("AKERNEL.ROM", 0x2000u, 4096ul) &&
+        emunet_fetch_sys_to_spiram("ABASIC.ROM",  0x0000u, 4096ul)) {
+        got_flt = emunet_fetch_sys_to_spiram("AFLOAT.ROM", 0x1000u, 4096ul);
+        got_ok = 1u;
+    } else if (emunet_fetch_sys_to_spiram("ATOM.ROM", 0x0000u, 12288ul)) {
+        got_flt = 1u;
+        got_ok = 1u;
+    }
+    if (!got_ok) return;
+
+    uint8_t prev_ready = g_cp_ready;
+    g_cp_ready = 0u;
+    SetRenderingParameters(FIRST_RENDER_LINE, 0u);
+    uint8_t ok = 1u;
+    for (uint16_t off = 0u; off < 12288u && ok; off += 256u) {
+        if (!got_flt && off >= 0x1000u && off < 0x2000u) {
+            memset(g_rx_buf, 0xFFu, 256u);
+        } else {
+            UosSpiRead(1u, off, g_rx_buf, 256u);
+        }
+        if (!cp_arena_load_ram(SLOT_ROM, COPROC_BUF_RAW, 12288u, off, g_rx_buf, 256u, 0u)) ok = 0u;
+    }
+    if (ok) {
+        uint16_t ram_bytes = (uint16_t)g_ram_pages * 4096u;
+        for (uint16_t off = 0u; off < ram_bytes && ok; off += 1024u) {
+            if (!cp_arena_load_stream(SLOT_RAM, COPROC_BUF_RAW, ram_bytes, off, 1024u, 0, 0x00u, 0u)) ok = 0u;
+        }
+        coproc_cmd_cpu_config_t cc = { COPROC_CPU_6502, SLOT_RAM, 0xFFFFu, 0xFDu, COPROC_CPU_CFG_RESET };
+        if (ok) ok = cp_send_cmd(COPROC_CMD_CPU_CONFIG, &cc, sizeof(cc), COPROC_RSP_ACK);
+        coproc_cmd_cpu_io_hook_t ih;
+        ih.mode = COPROC_IO_HOOK_VM;
+        ih.flags = COPROC_IO_HOOK_FLAG_VM_RESET | COPROC_IO_HOOK_FLAG_INIT_TICK;
+        ih.io_lo = 0xB000u; ih.io_hi = 0xBFFFu;
+        ih.code_slot = SLOT_VM_CODE; ih.data_slot = SLOT_VM_DATA;
+        ih.entry_pc = ATOM_IO_VM_ENTRY_main; ih.stack_top = ATOM_IO_VM_STACK_TOP;
+        ih.mbox_off = ATOM_IO_VM_io_mbox; ih.fuel_limit = 65535u;
+        if (ok) ok = cp_send_cmd(COPROC_CMD_CPU_IO_HOOK, &ih, sizeof(ih), COPROC_RSP_ACK);
+    }
+    g_cp_ready = prev_ready;
+    SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+    if (ok) {
+        g_has_ext_rom = 2u;
+        g_adpcm_state = 0u;
+        g_adpcm_accum = 0x80u;
+    }
+}
+
+static uint8_t emunet_connect(void) {
+    if (g_net_conn) return 1u;
+    coproc_umx_start_t st;
+    st.session_id = EMUNET_SID;
+    st.port       = EMUNET_PORT;
+    st.ip[0] = EMUNET_IP_0; st.ip[1] = EMUNET_IP_1;
+    st.ip[2] = EMUNET_IP_2; st.ip[3] = EMUNET_IP_3;
+    for (uint8_t i = 0u; i < 32u; i++) st.key[i] = (uint8_t)((0x45u + (uint16_t)i * 7u) & 0xFFu);
+
+    coproc_rsp_umx_io_t rsp;
+    if (!emunet_umx_io(COPROC_UMX_OP_START, 0u, 0u, &st, sizeof(st), &rsp, 0, 0)) return 0u;
+
+    uint8_t connected = rsp.connected;
+    for (uint8_t f = 0u; f < 180u && !connected; f++) {
+        UosAudioWaitFrame(); UosAudioService();
+        if (emunet_poll(&rsp, 0, 0) && rsp.connected) connected = 1u;
+    }
+    if (!connected) return 0u;
+
+    if (!emunet_umx_io(COPROC_UMX_OP_OPEN, 0u, UMX_SVC_EMUNET, 0, 0u, &rsp, 0, 0)) return 0u;
+    uint8_t opened = 0u;
+    for (uint8_t f = 0u; f < 120u && !opened; f++) {
+        UosAudioWaitFrame(); UosAudioService();
+        const uint8_t *d = 0; uint16_t dl = 0u;
+        if (emunet_poll(&rsp, &d, &dl) && rsp.ev_type == 0x82u) opened = 1u;
+    }
+    if (!opened) return 0u;
+
+    uint8_t hello[6] = { EN_C_HELLO, 4u, 'a', 't', 'o', 'm' };
+    (void)emunet_send(hello, sizeof(hello));
+    for (uint8_t f = 0u; f < 90u; f++) {
+        UosAudioWaitFrame(); UosAudioService();
+        const uint8_t *d = 0; uint16_t dl = 0u;
+        if (emunet_poll(&rsp, &d, &dl) && rsp.ev_type == 0x03u && dl >= 3u && d[0] == EN_S_HELLO_OK) {
+            g_net_conn = 1u;
+            g_net_sys_cnt = (dl >= 4u) ? d[3] : 0u;
+            emunet_sync_sys_roms();
+            return 1u;
+        }
+    }
+    return 0u;
+}
+
+static uint8_t emunet_fetch_roms(void) {
+    if (!emunet_connect()) return 0u;
+    g_pub_count = 0u;
+    uint8_t start = 0u;
+    while (g_pub_count < ATOM_MAX_PUB) {
+        uint8_t req[2] = { EN_C_LIST_ROMS, start };
+        (void)emunet_send(req, 2u);
+        uint8_t got = 0u;
+        uint8_t total = 0u;
+        for (uint8_t f = 0u; f < 90u && !got; f++) {
+            UosAudioWaitFrame(); UosAudioService();
+            coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
+            while (emunet_poll(&rsp, &d, &dl) && rsp.ev_type) {
+                if (rsp.ev_type == 0x03u && dl >= 4u && d[0] == EN_S_ROM_LIST) {
+                    total = d[1];
+                    uint8_t cnt = d[3];
+                    uint16_t pos = 4u;
+                    for (uint8_t i = 0u; i < cnt && g_pub_count < ATOM_MAX_PUB && pos + 21u <= dl; i++) {
+                        pub_rom_t *e = &g_pub_roms[g_pub_count++];
+                        e->idx  = d[pos];
+                        e->size = rd_le32(d + pos + 1u);
+                        memcpy(e->name, d + pos + 9u, 12u);
+                        e->name[12] = '\0';
+                        pos = (uint16_t)(pos + 21u);
+                    }
+                    start = (uint8_t)(start + cnt);
+                    got = 1u;
+                    break;
+                }
+            }
+        }
+        if (!got || start >= total || start == 0u) break;
+    }
+    if (g_pub_sel >= g_pub_count) g_pub_sel = 0u;
+    return 1u;
+}
+
+static uint8_t spiram_load_and_run_atm(uint32_t fsize) {
+    if (fsize < 23ul || fsize > 32768ul) return 0u;
+    uint8_t hdr[22];
+    UosSpiRead(1u, 0u, hdr, 22u);
+    uint16_t load_addr = (uint16_t)hdr[16] | ((uint16_t)hdr[17] << 8);
+    uint16_t exec_addr = (uint16_t)hdr[18] | ((uint16_t)hdr[19] << 8);
+    uint16_t data_len  = (uint16_t)hdr[20] | ((uint16_t)hdr[21] << 8);
+    if ((uint32_t)data_len + 22ul > fsize) data_len = (uint16_t)(fsize - 22ul);
+
+    uint16_t done = 0u;
+    while (done < data_len) {
+        uint16_t want = (uint16_t)(data_len - done);
+        if (want > 200u) want = 200u;
+        UosSpiRead(1u, (uint16_t)(22u + done), g_rx_buf + sizeof(coproc_cmd_cpu_mem_io_t), want);
+        coproc_cmd_cpu_mem_io_t mio;
+        mio.op = COPROC_MEM_OP_WRITE;
+        mio.flags = 0u;
+        mio.addr = (uint16_t)(load_addr + done);
+        mio.len = want;
+        mio.reserved = 0u;
+        memcpy(g_rx_buf, &mio, sizeof(mio));
+        if (!cp_send_cmd(COPROC_CMD_CPU_MEM_IO, g_rx_buf,
+                         (uint16_t)(sizeof(mio) + want), COPROC_RSP_ACK)) return 0u;
+        done = (uint16_t)(done + want);
+    }
+
+    if (exec_addr != 0u && exec_addr != 0xC2B2u) {
+        coproc_cmd_cpu_ctl_t ctl = { COPROC_CPU_CTL_GET_REGS, 0u, 0u };
+        if (cp_send_cmd(COPROC_CMD_CPU_CTL, &ctl, sizeof(ctl), COPROC_RSP_CPU_REGS) &&
+            g_rx.hdr.length >= sizeof(coproc_cpu_regs_6502_t)) {
+            struct {
+                coproc_cmd_cpu_ctl_t    h;
+                coproc_cpu_regs_6502_t  r;
+            } pkt;
+            pkt.h.op = COPROC_CPU_CTL_SET_REGS;
+            pkt.h.arg0 = 0u; pkt.h.arg1 = 0u;
+            memcpy(&pkt.r, ucp_avr_rx_payload(&g_rx), sizeof(pkt.r));
+            pkt.r.pc = exec_addr;
+            pkt.r.sp = 0xFDu;
+            (void)cp_send_cmd(COPROC_CMD_CPU_CTL, &pkt, sizeof(pkt), COPROC_RSP_ACK);
+        }
+    }
+    return 1u;
+}
+
+static uint8_t emunet_download_and_run_atm(uint8_t sel) {
+    if (sel >= g_pub_count) return 0u;
+    const pub_rom_t *e = &g_pub_roms[sel];
+    if (e->size < 23ul || e->size > 32768ul) return 0u;
+    uint32_t off = 0ul;
+    uint8_t retries = 0u;
+    while (off < e->size) {
+        uint8_t req[8];
+        req[0] = EN_C_GET_ROM;
+        req[1] = e->idx;
+        wr_le32(req + 2u, off);
+        uint16_t want = (e->size - off > ATOM_NET_CHUNK) ? ATOM_NET_CHUNK : (uint16_t)(e->size - off);
+        wr_le16(req + 6u, want);
+        (void)emunet_send(req, sizeof(req));
+        uint8_t got = 0u;
+        for (uint8_t f = 0u; f < 45u && !got; f++) {
+            UosAudioWaitFrame(); UosAudioService();
+            coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
+            while (emunet_poll(&rsp, &d, &dl) && rsp.ev_type) {
+                if (rsp.ev_type == 0x03u && dl > 6u && d[0] == EN_S_ROM_DATA && d[1] == e->idx) {
+                    uint32_t roff = rd_le32(d + 2u);
+                    if (roff == off) {
+                        uint16_t n = (uint16_t)(dl - 6u);
+                        if (off + n > e->size) n = (uint16_t)(e->size - off);
+                        UosSpiWrite(1u, (uint16_t)off, d + 6u, n);
+                        off += n;
+                        got = 1u;
+                        retries = 0u;
+                        break;
+                    }
+                }
+            }
+        }
+        if (!got && ++retries >= 5u) return 0u;
+    }
+    return spiram_load_and_run_atm(e->size);
+}
+
 static void run_sd_browser_overlay(void) {
     uint8_t sel = 0u;
     uint8_t redraw = 1u;
@@ -1106,22 +1473,52 @@ static void run_sd_browser_overlay(void) {
     for (;;) {
         if (redraw) {
             fb_clear_region(0u, 200u, 0u);
-            fb_draw_str_P(16u, 10u, PSTR("UATOM SD BROWSER (.ATM LOADER)"), 3u, 0u);
-            fb_draw_str_P(16u, 22u, PSTR("UP/DN:SELECT  A/ENT:RUN  B/ESC:EXIT"), 1u, 0u);
-            if (!g_sd_ok) {
-                fb_draw_str_P(16u, 44u, PSTR("NO SD CARD DETECTED."), 3u, 0u);
-            } else if (g_sd_count == 0u) {
-                fb_draw_str_P(16u, 44u, PSTR("NO .ATM FILES IN SD ROOT."), 3u, 0u);
-                fb_draw_str_P(16u, 58u, PSTR("USE 'ADD SD FILE' TO UPLOAD .ATM/.ROM"), 1u, 0u);
+            fb_draw_str_P(12u, 8u, PSTR("UATOM"), 3u, 0u);
+            fb_draw_str_P(56u, 8u, PSTR("[SD]"), (g_menu_tab == TAB_SD) ? 3u : 1u, (g_menu_tab == TAB_SD) ? 2u : 0u);
+            fb_draw_str_P(92u, 8u, PSTR("[PUBLIC]"), (g_menu_tab == TAB_PUBLIC) ? 3u : 1u, (g_menu_tab == TAB_PUBLIC) ? 2u : 0u);
+            fb_draw_str_P(156u, 8u,
+                          (g_has_ext_rom == 1u) ? PSTR("ROM:SD") :
+                          (g_has_ext_rom == 2u) ? PSTR("ROM:NET") : PSTR("ROM:OPEN"),
+                          3u, 0u);
+            fb_draw_str_P(12u, 20u,
+                          (g_menu_tab == TAB_PUBLIC) ? PSTR("L/R:TAB  A:GET  Y:SYNC  B:EXIT") :
+                                                       PSTR("L/R:TAB  A:RUN  B/ESC:EXIT"),
+                          1u, 0u);
+            if (g_menu_tab == TAB_SD) {
+                if (!g_sd_ok) {
+                    fb_draw_str_P(16u, 44u, PSTR("NO SD CARD DETECTED."), 3u, 0u);
+                    fb_draw_str_P(16u, 58u, PSTR("SWITCH TO [PUBLIC] FOR NET ROMS."), 1u, 0u);
+                } else if (g_sd_count == 0u) {
+                    fb_draw_str_P(16u, 44u, PSTR("NO .ATM FILES IN SD ROOT."), 3u, 0u);
+                    fb_draw_str_P(16u, 58u, PSTR("USE [PUBLIC] OR ADD SD FILE."), 1u, 0u);
+                } else {
+                    for (uint8_t i = 0u; i < g_sd_count && i < 14u; i++) {
+                        char row[24];
+                        row[0] = (i == sel) ? '>' : ' ';
+                        row[1] = ' ';
+                        strncpy(row + 2, g_sd_names[i], 13u);
+                        row[15] = 0;
+                        fb_draw_str(20u, (uint16_t)(42u + i * 10u), row,
+                                    (i == sel) ? 3u : 1u, (i == sel) ? 2u : 0u);
+                    }
+                }
             } else {
-                for (uint8_t i = 0u; i < g_sd_count && i < 14u; i++) {
-                    char row[24];
-                    row[0] = (i == sel) ? '>' : ' ';
-                    row[1] = ' ';
-                    strncpy(row + 2, g_sd_names[i], 13u);
-                    row[15] = 0;
-                    fb_draw_str(20u, (uint16_t)(42u + i * 10u), row,
-                                (i == sel) ? 3u : 1u, (i == sel) ? 2u : 0u);
+                if (!g_net_conn) {
+                    fb_draw_str_P(16u, 44u, PSTR("EMUNET OFFLINE."), 3u, 0u);
+                    fb_draw_str_P(16u, 58u, PSTR("PRESS Y TO RECONNECT."), 1u, 0u);
+                } else if (g_pub_count == 0u) {
+                    fb_draw_str_P(16u, 44u, PSTR("NO PUBLIC .ATM FILES YET."), 3u, 0u);
+                    fb_draw_str_P(16u, 58u, PSTR("PRESS Y TO REFRESH / SYNC ROMS."), 1u, 0u);
+                } else {
+                    for (uint8_t i = 0u; i < g_pub_count && i < 14u; i++) {
+                        char row[24];
+                        row[0] = (i == g_pub_sel) ? '>' : ' ';
+                        row[1] = ' ';
+                        strncpy(row + 2, g_pub_roms[i].name, 13u);
+                        row[15] = 0;
+                        fb_draw_str(20u, (uint16_t)(42u + i * 10u), row,
+                                    (i == g_pub_sel) ? 3u : 1u, (i == g_pub_sel) ? 2u : 0u);
+                    }
                 }
             }
             redraw = 0u;
@@ -1135,13 +1532,38 @@ static void run_sd_browser_overlay(void) {
         uint16_t j = ReadJoypad(0);
         uint16_t p = (uint16_t)(j & (uint16_t)~last_j);
         last_j = j;
-        if (((p & BTN_UP) || (g_kb_nav_press & 0x01u)) && sel > 0u) { sel--; redraw = 1u; }
-        if (((p & BTN_DOWN) || (g_kb_nav_press & 0x02u)) && sel + 1u < g_sd_count) { sel++; redraw = 1u; }
+        if ((p & (BTN_LEFT | BTN_RIGHT | BTN_SL | BTN_SR)) || (g_kb_nav_press & 0x30u)) {
+            g_menu_tab = (g_menu_tab == TAB_SD) ? TAB_PUBLIC : TAB_SD;
+            if (g_menu_tab == TAB_PUBLIC) {
+                fb_draw_str_P(16u, 184u, PSTR("CONNECTING EMUNET...          "), 3u, 0u);
+                (void)emunet_fetch_roms();
+            }
+            redraw = 1u;
+            continue;
+        }
         if ((p & (BTN_B | BTN_SELECT)) || (g_kb_nav_press & 0x08u) || g_kb_f12_pressed) break;
-        if (((p & (BTN_A | BTN_START)) || (g_kb_nav_press & 0x04u)) && g_sd_count > 0u) {
-            fb_draw_str_P(16u, 184u, PSTR("LOADING .ATM INTO 6502 RAM..."), 3u, 0u);
-            (void)sd_load_and_run_atm(g_sd_names[sel]);
-            break;
+        if (g_menu_tab == TAB_SD) {
+            if (((p & BTN_UP) || (g_kb_nav_press & 0x01u)) && sel > 0u) { sel--; redraw = 1u; }
+            if (((p & BTN_DOWN) || (g_kb_nav_press & 0x02u)) && sel + 1u < g_sd_count) { sel++; redraw = 1u; }
+            if (((p & (BTN_A | BTN_START)) || (g_kb_nav_press & 0x04u)) && g_sd_count > 0u) {
+                fb_draw_str_P(16u, 184u, PSTR("LOADING .ATM INTO 6502 RAM..."), 3u, 0u);
+                (void)sd_load_and_run_atm(g_sd_names[sel]);
+                break;
+            }
+        } else {
+            if (((p & BTN_UP) || (g_kb_nav_press & 0x01u)) && g_pub_sel > 0u) { g_pub_sel--; redraw = 1u; }
+            if (((p & BTN_DOWN) || (g_kb_nav_press & 0x02u)) && g_pub_sel + 1u < g_pub_count) { g_pub_sel++; redraw = 1u; }
+            if (p & BTN_Y) {
+                g_net_conn = 0u;
+                fb_draw_str_P(16u, 184u, PSTR("SYNCING EMUNET...             "), 3u, 0u);
+                (void)emunet_fetch_roms();
+                redraw = 1u;
+            }
+            if (((p & (BTN_A | BTN_START)) || (g_kb_nav_press & 0x04u)) && g_pub_count > 0u) {
+                fb_draw_str_P(16u, 184u, PSTR("DOWNLOADING .ATM...           "), 3u, 0u);
+                if (emunet_download_and_run_atm(g_pub_sel)) break;
+                fb_draw_str_P(16u, 184u, PSTR("DOWNLOAD FAILED!              "), 3u, 0u);
+            }
         }
     }
     g_kb_nav_press = 0u;

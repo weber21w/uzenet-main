@@ -171,7 +171,7 @@ void coproc_ctx_reset_arena(coproc_ctx_t *ctx) {
     if (ctx->rl) memset(ctx->rl, 0, sizeof(coproc_raster_layer_t) * 6u + 4u);
     if (ctx->cpu_ext) {
         ctx->cpu_ext->mem_map_enabled = 0u;
-        ctx->cpu_ext->flash_cache_valid = 0u;
+        ctx->cpu_ext->flash_cache_valid_mask = 0u;
         ctx->cpu_ext->io_vm_started = 0u;
         ctx->cpu_ext->watch_dirty_mask = 0u;
         ctx->cpu_ext->addr_map_count = 0u;
@@ -5353,7 +5353,7 @@ btc_done:
                     ctx->cpu_ext->stop_reason = 0u;
                     ctx->cpu_ext->bp_skip_once = 0u;
                     ctx->cpu_ext->trap_reply_ready = 0u;
-                    ctx->cpu_ext->flash_cache_valid = 0u;
+                    ctx->cpu_ext->flash_cache_valid_mask = 0u;
                 }
                 coproc_apu_reset_enc(ctx);
                 coproc_cpu_bus_t bus = {
@@ -5751,7 +5751,7 @@ btc_done:
                 if (!ext->flash_cache) {
                     send_err_hdr(send_fn, u, hdr, COPROC_ERR_ARENA_OOM, COPROC_PAGE_SIZE); return;
                 }
-                ext->flash_cache_valid = 0u;
+                ext->flash_cache_valid_mask = 0u;
             }
             if (!(hdr->flags & COPROC_FLAG_NO_ACK)) send_fn(u, COPROC_RSP_ACK, seq, NULL, 0);
             break;
@@ -6051,7 +6051,7 @@ btc_done:
                 send_err_hdr(send_fn, u, hdr, COPROC_ERR_FLASH_RANGE, fw.byte_len); return;
             }
             coproc_apu_invalidate_cache(ctx);
-            if (ctx->cpu_ext) ctx->cpu_ext->flash_cache_valid = 0u;
+            if (ctx->cpu_ext) ctx->cpu_ext->flash_cache_valid_mask = 0u;
             if (!(hdr->flags & COPROC_FLAG_NO_ACK)) send_fn(u, COPROC_RSP_ACK, seq, NULL, 0);
             break;
         }

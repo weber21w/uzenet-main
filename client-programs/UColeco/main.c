@@ -66,7 +66,38 @@ extern volatile uint8_t sync_pulse;
 #define COLECO_RX_CAP     512u  /* 4-line 80B/row RLE strip <= 344B; APU ADPCM <= 140B */
 #define COLECO_FRAME_CYC  59659ul
 #define COLECO_MAX_ROMS   20u
+#define COLECO_MAX_PUB    10u
+#define COLECO_NET_CHUNK  192u
 #define COLECO_CART_FLASH_OFF 0x00000ul
+
+/* UzeNet Emulator Hub (uzenet-emunet) UMX1 server defaults */
+#ifndef EMUNET_IP_0
+#define EMUNET_IP_0     54u
+#define EMUNET_IP_1     91u
+#define EMUNET_IP_2     103u
+#define EMUNET_IP_3     195u
+#endif
+#ifndef EMUNET_PORT
+#define EMUNET_PORT     8448u
+#endif
+#define EMUNET_SID        0x55454D55ul /* "UEMU" */
+#define UMX_SVC_EMUNET    0x09u
+#define UMX_FLAG_UNREL    0x01u
+
+#define EN_C_HELLO        0x01u
+#define EN_C_LIST_ROMS    0x10u
+#define EN_C_GET_ROM      0x11u
+#define EN_C_GET_SYS_ROM  0x12u
+#define EN_S_HELLO_OK     0x81u
+#define EN_S_ROM_LIST     0x90u
+#define EN_S_ROM_DATA     0x91u
+#define EN_S_SYS_ROM_DATA 0x92u
+
+#define TAB_SD            0u
+#define TAB_PUBLIC        1u
+
+/* Embedded UzeNet ROM identity so web emulator auto-routes /emunet/ws */
+static const char k_uzenet_rom_id[] PROGMEM __attribute__((used)) = "UZROMID1UCOLECO1";
 
 static const uint8_t hud_font5x7[95][5] PROGMEM = {
 #include "font5x7.inc"
@@ -82,12 +113,25 @@ static uint8_t      g_seq = 1u;
 static uint8_t      g_cp_ready = 0u;
 static uint8_t      g_apu_ready = 0u;
 static uint8_t      g_use_flash_cart = 0u;
-static uint8_t      g_has_sd_bios = 0u;
+static uint8_t      g_has_sd_bios = 0u; /* 0=clean-room, 1=SD, 2=NET */
 static uint8_t      g_cart_loaded = 0u;
 static uint8_t      g_init_err = 0u;
 static uint8_t      g_dirty_strips[6];
 static uint8_t      g_scan_strip = 0u;
 static char         g_cart_name[13];
+
+typedef struct {
+    uint8_t  idx;
+    uint32_t size;
+    char     name[13];
+} pub_rom_t;
+
+static uint8_t      g_menu_tab = TAB_SD;
+static uint8_t      g_net_conn = 0u;
+static uint8_t      g_net_sys_cnt = 0u;
+static pub_rom_t    g_pub_roms[COLECO_MAX_PUB];
+static uint8_t      g_pub_count = 0u;
+static uint8_t      g_pub_sel = 0u;
 
 /* Host -> VM 8-byte controller/flags block */
 static uint8_t      g_host_in[8];
@@ -500,6 +544,8 @@ static void kb_poll_ps2(void) {
             if (ext && sc == 0x72u)  g_kb_nav_press |= 0x02u; /* Down */
             if (!ext && sc == 0x5Au) g_kb_nav_press |= 0x04u; /* Enter */
             if (!ext && sc == 0x76u) g_kb_nav_press |= 0x08u; /* Esc */
+            if (ext && sc == 0x6Bu)  g_kb_nav_press |= 0x10u; /* Left */
+            if (ext && sc == 0x74u)  g_kb_nav_press |= 0x20u; /* Right */
         }
         uint8_t bit = 0u;
         if ((ext && sc == 0x75u) || (!ext && sc == 0x1Du)) bit = 0x01u; /* Up / W */
@@ -1057,7 +1103,287 @@ static void coleco_stream_gpu_budget(void) {
 }
 
 /* =========================================================================
- * 16-Color ColecoVision SD Cartridge Browser Overlay
+ * UzeNet Emulator Hub (uzenet-emunet, platform = "coleco")
+ * ========================================================================= */
+static uint16_t rd_le16(const uint8_t *p) {
+    return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
+}
+
+static uint32_t rd_le32(const uint8_t *p) {
+    return (uint32_t)rd_le16(p) | ((uint32_t)rd_le16(p + 2) << 16);
+}
+
+static void wr_le16(uint8_t *p, uint16_t v) {
+    p[0] = (uint8_t)(v & 0xFFu);
+    p[1] = (uint8_t)(v >> 8);
+}
+
+static void wr_le32(uint8_t *p, uint32_t v) {
+    wr_le16(p, (uint16_t)(v & 0xFFFFu));
+    wr_le16(p + 2, (uint16_t)(v >> 16));
+}
+
+static uint8_t emunet_umx_io(uint8_t op, uint8_t stream_id, uint8_t arg0,
+                             const void *tx_data, uint16_t tx_len,
+                             coproc_rsp_umx_io_t *rsp_out,
+                             const uint8_t **rx_data, uint16_t *rx_len) {
+    cp_wait_uart_safe(0u);
+    uint8_t seq = cp_next_seq();
+    uint16_t plen = (uint16_t)(sizeof(coproc_cmd_umx_io_t) + tx_len);
+    coproc_cmd_umx_io_t cmd;
+    cmd.op        = op;
+    cmd.stream_id = stream_id;
+    cmd.arg0      = arg0;
+    cmd.reserved  = 0u;
+    uint8_t hdr[COPROC_HDR_SIZE] = {
+        COPROC_SYNC_MAGIC, COPROC_CMD_UMX_IO, seq, COPROC_FLAG_NO_CRC,
+        (uint8_t)(plen & 0xFFu), (uint8_t)(plen >> 8)
+    };
+    while (UCSR0A & _BV(RXC0)) (void)UDR0;
+    for (uint8_t i = 0u; i < COPROC_HDR_SIZE; i++) cp_put(0, hdr[i]);
+    const uint8_t *cp = (const uint8_t *)&cmd;
+    for (uint8_t i = 0u; i < (uint8_t)sizeof(cmd); i++) cp_put(0, cp[i]);
+    const uint8_t *dp = (const uint8_t *)tx_data;
+    for (uint16_t i = 0u; i < tx_len; i++) cp_put(0, dp[i]);
+    if (!cp_wait_rsp(COPROC_RSP_UMX_IO, seq)) return 0u;
+    if (g_rx.hdr.length < sizeof(coproc_rsp_umx_io_t)) return 0u;
+    const uint8_t *pl = ucp_avr_rx_payload(&g_rx);
+    if (rsp_out) memcpy(rsp_out, pl, sizeof(coproc_rsp_umx_io_t));
+    if (rx_data) *rx_data = pl + sizeof(coproc_rsp_umx_io_t);
+    if (rx_len)  *rx_len  = (uint16_t)(g_rx.hdr.length - sizeof(coproc_rsp_umx_io_t));
+    return 1u;
+}
+
+static uint8_t emunet_send(const void *data, uint16_t len) {
+    coproc_rsp_umx_io_t rsp;
+    return emunet_umx_io(COPROC_UMX_OP_SEND, 0u, UMX_FLAG_UNREL, data, len, &rsp, 0, 0);
+}
+
+static uint8_t emunet_poll(coproc_rsp_umx_io_t *rsp, const uint8_t **data, uint16_t *len) {
+    if (!emunet_umx_io(COPROC_UMX_OP_POLL, 0u, 0u, 0, 0u, rsp, data, len)) return 0u;
+    return (uint8_t)(rsp->status == 0u);
+}
+
+static uint8_t emunet_fetch_sys_rom_to_spiram(const char *rname, uint32_t expect_sz) {
+    uint8_t nlen = (uint8_t)strlen(rname);
+    if (nlen == 0u || nlen > 16u) return 0u;
+    uint32_t off = 0ul;
+    uint32_t total = expect_sz;
+    uint8_t retries = 0u;
+    while (off < total) {
+        uint8_t req[24];
+        req[0] = EN_C_GET_SYS_ROM;
+        req[1] = nlen;
+        memcpy(req + 2u, rname, nlen);
+        wr_le32(req + 2u + nlen, off);
+        uint16_t want = (total - off > COLECO_NET_CHUNK) ? COLECO_NET_CHUNK : (uint16_t)(total - off);
+        wr_le16(req + 6u + nlen, want);
+        (void)emunet_send(req, (uint16_t)(8u + nlen));
+        uint8_t got = 0u;
+        for (uint8_t f = 0u; f < 45u && !got; f++) {
+            WaitVsync(1u); UosAudioService();
+            coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
+            while (emunet_poll(&rsp, &d, &dl) && rsp.ev_type) {
+                if (rsp.ev_type == 0x03u && dl >= 10u && d[0] == EN_S_SYS_ROM_DATA) {
+                    if (d[1] != 0u) return 0u; /* NOT_FOUND */
+                    uint32_t srv_sz = rd_le32(d + 2u);
+                    uint32_t roff   = rd_le32(d + 6u);
+                    if (expect_sz && srv_sz != expect_sz) return 0u;
+                    total = srv_sz;
+                    if (roff == off) {
+                        uint16_t n = (uint16_t)(dl - 10u);
+                        if (n == 0u) return 0u;
+                        if (off + n > total) n = (uint16_t)(total - off);
+                        UosSpiWrite(1u, (uint16_t)off, d + 10u, n);
+                        off += n;
+                        got = 1u;
+                        retries = 0u;
+                        break;
+                    }
+                }
+            }
+        }
+        if (!got && ++retries >= 5u) return 0u;
+    }
+    return (total > 0ul && off == total) ? 1u : 0u;
+}
+
+static void emunet_sync_sys_bios(void) {
+    if (g_has_sd_bios != 0u || g_net_sys_cnt == 0u) return;
+    if (!emunet_fetch_sys_rom_to_spiram("COLECO.ROM", 8192ul)) return;
+    uint8_t prev_ready = g_cp_ready;
+    g_cp_ready = 0u;
+    SetRenderingParameters(FIRST_RENDER_LINE, 0u);
+    uint8_t ok = 1u;
+    for (uint16_t off = 0u; off < 8192u; off += 256u) {
+        UosSpiRead(1u, off, g_rx_buf, 256u);
+        if (!cp_arena_load_ram(SLOT_BIOS, COPROC_BUF_RAW, 8192u, off, g_rx_buf, 256u, 0u)) {
+            ok = 0u; break;
+        }
+    }
+    g_cp_ready = prev_ready;
+    SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+    if (ok) g_has_sd_bios = 2u;
+}
+
+static uint8_t emunet_connect(void) {
+    if (g_net_conn) return 1u;
+    coproc_umx_start_t st;
+    st.session_id = EMUNET_SID;
+    st.port       = EMUNET_PORT;
+    st.ip[0] = EMUNET_IP_0; st.ip[1] = EMUNET_IP_1;
+    st.ip[2] = EMUNET_IP_2; st.ip[3] = EMUNET_IP_3;
+    for (uint8_t i = 0u; i < 32u; i++) st.key[i] = (uint8_t)((0x45u + (uint16_t)i * 7u) & 0xFFu);
+
+    coproc_rsp_umx_io_t rsp;
+    if (!emunet_umx_io(COPROC_UMX_OP_START, 0u, 0u, &st, sizeof(st), &rsp, 0, 0)) return 0u;
+
+    uint8_t connected = rsp.connected;
+    for (uint8_t f = 0u; f < 180u && !connected; f++) {
+        WaitVsync(1u); UosAudioService();
+        if (emunet_poll(&rsp, 0, 0) && rsp.connected) connected = 1u;
+    }
+    if (!connected) return 0u;
+
+    if (!emunet_umx_io(COPROC_UMX_OP_OPEN, 0u, UMX_SVC_EMUNET, 0, 0u, &rsp, 0, 0)) return 0u;
+    uint8_t opened = 0u;
+    for (uint8_t f = 0u; f < 120u && !opened; f++) {
+        WaitVsync(1u); UosAudioService();
+        const uint8_t *d = 0; uint16_t dl = 0u;
+        if (emunet_poll(&rsp, &d, &dl) && rsp.ev_type == 0x82u) opened = 1u;
+    }
+    if (!opened) return 0u;
+
+    uint8_t hello[8] = { EN_C_HELLO, 6u, 'c', 'o', 'l', 'e', 'c', 'o' };
+    (void)emunet_send(hello, sizeof(hello));
+    for (uint8_t f = 0u; f < 90u; f++) {
+        WaitVsync(1u); UosAudioService();
+        const uint8_t *d = 0; uint16_t dl = 0u;
+        if (emunet_poll(&rsp, &d, &dl) && rsp.ev_type == 0x03u && dl >= 3u && d[0] == EN_S_HELLO_OK) {
+            g_net_conn = 1u;
+            g_net_sys_cnt = (dl >= 4u) ? d[3] : 0u;
+            emunet_sync_sys_bios();
+            return 1u;
+        }
+    }
+    return 0u;
+}
+
+static uint8_t emunet_fetch_roms(void) {
+    if (!emunet_connect()) return 0u;
+    g_pub_count = 0u;
+    uint8_t start = 0u;
+    while (g_pub_count < COLECO_MAX_PUB) {
+        uint8_t req[2] = { EN_C_LIST_ROMS, start };
+        (void)emunet_send(req, 2u);
+        uint8_t got = 0u;
+        uint8_t total = 0u;
+        for (uint8_t f = 0u; f < 90u && !got; f++) {
+            WaitVsync(1u); UosAudioService();
+            coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
+            while (emunet_poll(&rsp, &d, &dl) && rsp.ev_type) {
+                if (rsp.ev_type == 0x03u && dl >= 4u && d[0] == EN_S_ROM_LIST) {
+                    total = d[1];
+                    uint8_t cnt = d[3];
+                    uint16_t pos = 4u;
+                    for (uint8_t i = 0u; i < cnt && g_pub_count < COLECO_MAX_PUB && pos + 21u <= dl; i++) {
+                        pub_rom_t *e = &g_pub_roms[g_pub_count++];
+                        e->idx  = d[pos];
+                        e->size = rd_le32(d + pos + 1u);
+                        memcpy(e->name, d + pos + 9u, 12u);
+                        e->name[12] = '\0';
+                        pos = (uint16_t)(pos + 21u);
+                    }
+                    start = (uint8_t)(start + cnt);
+                    got = 1u;
+                    break;
+                }
+            }
+        }
+        if (!got || start >= total || start == 0u) break;
+    }
+    if (g_pub_sel >= g_pub_count) g_pub_sel = 0u;
+    return 1u;
+}
+
+static uint8_t coleco_load_cart_from_spiram(uint32_t fsize, const char *filename) {
+    if (!g_cp_ready || fsize < 512ul || fsize > 32768ul) return 0u;
+    uint8_t prev_ready = g_cp_ready;
+    g_cp_ready = 0u;
+    SetRenderingParameters(FIRST_RENDER_LINE, 0u);
+
+    uint8_t ok = 1u;
+    for (uint32_t off = 0ul; off < 32768ul; off += 256ul) {
+        if (off < fsize) {
+            uint16_t avail = (fsize - off > 256ul) ? 256u : (uint16_t)(fsize - off);
+            UosSpiRead(1u, (uint16_t)off, g_rx_buf, avail);
+            if (avail < 256u) memset(g_rx_buf + avail, 0xFFu, (size_t)(256u - avail));
+        } else {
+            memset(g_rx_buf, 0xFFu, 256u);
+        }
+        if (g_use_flash_cart) {
+            if (!cp_flash_write_ram(COLECO_CART_FLASH_OFF + off, g_rx_buf, 256u)) { ok = 0u; break; }
+        } else {
+            if (!cp_arena_load_ram(SLOT_CART, COPROC_BUF_RAW, 32768u, (uint16_t)off, g_rx_buf, 256u, 0u)) {
+                ok = 0u; break;
+            }
+        }
+    }
+    if (ok) ok = coleco_reset_machine();
+
+    g_cp_ready = prev_ready;
+    SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+
+    if (ok) {
+        g_cart_loaded = 1u;
+        strncpy(g_cart_name, filename, 12u);
+        g_cart_name[12] = 0;
+        fb_clear_region(0u, COLECO_GAME_H, COL_BLACK);
+        draw_hud_bar();
+    }
+    return ok;
+}
+
+static uint8_t emunet_download_pub_rom(uint8_t sel) {
+    if (sel >= g_pub_count) return 0u;
+    const pub_rom_t *e = &g_pub_roms[sel];
+    if (e->size < 512ul || e->size > 32768ul) return 0u;
+    uint32_t off = 0ul;
+    uint8_t retries = 0u;
+    while (off < e->size) {
+        uint8_t req[8];
+        req[0] = EN_C_GET_ROM;
+        req[1] = e->idx;
+        wr_le32(req + 2u, off);
+        uint16_t want = (e->size - off > COLECO_NET_CHUNK) ? COLECO_NET_CHUNK : (uint16_t)(e->size - off);
+        wr_le16(req + 6u, want);
+        (void)emunet_send(req, sizeof(req));
+        uint8_t got = 0u;
+        for (uint8_t f = 0u; f < 45u && !got; f++) {
+            WaitVsync(1u); UosAudioService();
+            coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
+            while (emunet_poll(&rsp, &d, &dl) && rsp.ev_type) {
+                if (rsp.ev_type == 0x03u && dl > 6u && d[0] == EN_S_ROM_DATA && d[1] == e->idx) {
+                    uint32_t roff = rd_le32(d + 2u);
+                    if (roff == off) {
+                        uint16_t n = (uint16_t)(dl - 6u);
+                        if (off + n > e->size) n = (uint16_t)(e->size - off);
+                        UosSpiWrite(1u, (uint16_t)off, d + 6u, n);
+                        off += n;
+                        got = 1u;
+                        retries = 0u;
+                        break;
+                    }
+                }
+            }
+        }
+        if (!got && ++retries >= 5u) return 0u;
+    }
+    return coleco_load_cart_from_spiram(e->size, e->name);
+}
+
+/* =========================================================================
+ * 16-Color ColecoVision Cartridge Browser Overlay ([SD] / [PUBLIC])
  * ========================================================================= */
 static void draw_sd_browser(const char *msg) {
     fb_clear_region(0u, COLECO_GAME_H, COL_BLACK);
@@ -1073,44 +1399,85 @@ static void draw_sd_browser(const char *msg) {
     fb_hline(7u, COL_CYAN);
 
     fb_clear_region(8u, 22u, COL_DBLUE);
-    fb_draw_str_P(4u, 11u, PSTR("UCOLECO SD CARTRIDGES"), COL_WHITE, COL_DBLUE);
+    fb_draw_str_P(4u, 11u, PSTR("UCOLECO"), COL_WHITE, COL_DBLUE);
+    fb_draw_str_P(54u, 11u, PSTR("[SD]"),
+                  (g_menu_tab == TAB_SD) ? COL_LYELLOW : COL_GRAY, COL_DBLUE);
+    fb_draw_str_P(88u, 11u, PSTR("[PUBLIC]"),
+                  (g_menu_tab == TAB_PUBLIC) ? COL_LYELLOW : COL_GRAY, COL_DBLUE);
     fb_hline(22u, COL_LBLUE);
 
     /* System info bar */
-    fb_draw_str_P(4u, 26u, g_has_sd_bios ? PSTR("BIOS:COLECO.ROM") : PSTR("BIOS:OS7 CLEAN"),
+    fb_draw_str_P(4u, 26u,
+                  (g_has_sd_bios == 1u) ? PSTR("BIOS:SD ROM   ") :
+                  (g_has_sd_bios == 2u) ? PSTR("BIOS:NET ROM  ") :
+                                          PSTR("BIOS:OS7 CLEAN"),
                   COL_CYAN, COL_BLACK);
     fb_draw_str_P(104u, 26u, g_use_flash_cart ? PSTR("CART:FLSH") : PSTR("CART:RAM "),
                   COL_GRAY, COL_BLACK);
     fb_hline(35u, COL_DBLUE);
 
-    if (!g_sd_ok) {
-        fb_draw_str_P(12u, 64u, PSTR("NO SD CARD DETECTED"), COL_MRED, COL_BLACK);
-        fb_draw_str_P(12u, 78u, PSTR("INSERT SD WITH .ROM"), COL_GRAY, COL_BLACK);
-    } else if (g_sd_count == 0u) {
-        fb_draw_str_P(12u, 64u, PSTR("NO .ROM/.COL ON SD"), COL_LYELLOW, COL_BLACK);
+    if (g_menu_tab == TAB_SD) {
+        if (!g_sd_ok) {
+            fb_draw_str_P(12u, 64u, PSTR("NO SD CARD DETECTED"), COL_MRED, COL_BLACK);
+            fb_draw_str_P(12u, 78u, PSTR("TRY [PUBLIC] TAB!"), COL_LGREEN, COL_BLACK);
+        } else if (g_sd_count == 0u) {
+            fb_draw_str_P(12u, 64u, PSTR("NO .ROM/.COL ON SD"), COL_LYELLOW, COL_BLACK);
+            fb_draw_str_P(12u, 78u, PSTR("TRY [PUBLIC] TAB!"), COL_LGREEN, COL_BLACK);
+        } else {
+            uint8_t top = (g_sd_sel >= 11u) ? (uint8_t)(g_sd_sel - 10u) : 0u;
+            for (uint8_t row = 0u; row < 11u && (uint8_t)(top + row) < g_sd_count; row++) {
+                uint8_t idx = (uint8_t)(top + row);
+                uint16_t y = (uint16_t)(40u + (uint16_t)row * 10u);
+                uint8_t sel = (idx == g_sd_sel) ? 1u : 0u;
+                uint8_t bg = sel ? COL_DBLUE : COL_BLACK;
+                uint8_t fg = sel ? COL_LYELLOW : COL_WHITE;
+                if (sel) fb_clear_region(y, (uint16_t)(y + 9u), COL_DBLUE);
+                fb_draw_str_P(4u, (uint16_t)(y + 1u), sel ? PSTR(">") : PSTR(" "), fg, bg);
+                fb_draw_str(12u, (uint16_t)(y + 1u), g_sd_names[idx], fg, bg);
+            }
+        }
     } else {
-        uint8_t top = (g_sd_sel >= 11u) ? (uint8_t)(g_sd_sel - 10u) : 0u;
-        for (uint8_t row = 0u; row < 11u && (uint8_t)(top + row) < g_sd_count; row++) {
-            uint8_t idx = (uint8_t)(top + row);
-            uint16_t y = (uint16_t)(40u + (uint16_t)row * 10u);
-            uint8_t sel = (idx == g_sd_sel) ? 1u : 0u;
-            uint8_t bg = sel ? COL_DBLUE : COL_BLACK;
-            uint8_t fg = sel ? COL_LYELLOW : COL_WHITE;
-            if (sel) fb_clear_region(y, (uint16_t)(y + 9u), COL_DBLUE);
-            fb_draw_str_P(4u, (uint16_t)(y + 1u), sel ? PSTR(">") : PSTR(" "), fg, bg);
-            fb_draw_str(12u, (uint16_t)(y + 1u), g_sd_names[idx], fg, bg);
+        if (!g_net_conn) {
+            fb_draw_str_P(12u, 64u, PSTR("EMUNET OFFLINE"), COL_MRED, COL_BLACK);
+            fb_draw_str_P(12u, 78u, PSTR("PRESS Y TO RETRY"), COL_GRAY, COL_BLACK);
+        } else if (g_pub_count == 0u) {
+            fb_draw_str_P(12u, 64u, PSTR("NO PUBLIC ROMS YET"), COL_LYELLOW, COL_BLACK);
+            fb_draw_str_P(12u, 78u, PSTR("PRESS Y TO REFRESH"), COL_GRAY, COL_BLACK);
+        } else {
+            uint8_t top = (g_pub_sel >= 11u) ? (uint8_t)(g_pub_sel - 10u) : 0u;
+            for (uint8_t row = 0u; row < 11u && (uint8_t)(top + row) < g_pub_count; row++) {
+                uint8_t idx = (uint8_t)(top + row);
+                uint16_t y = (uint16_t)(40u + (uint16_t)row * 10u);
+                uint8_t sel = (idx == g_pub_sel) ? 1u : 0u;
+                uint8_t bg = sel ? COL_DBLUE : COL_BLACK;
+                uint8_t fg = sel ? COL_LYELLOW : COL_WHITE;
+                if (sel) fb_clear_region(y, (uint16_t)(y + 9u), COL_DBLUE);
+                fb_draw_str_P(4u, (uint16_t)(y + 1u), sel ? PSTR(">") : PSTR(" "), fg, bg);
+                fb_draw_str(12u, (uint16_t)(y + 1u), g_pub_roms[idx].name, fg, bg);
+            }
         }
     }
 
     fb_hline(154u, COL_DBLUE);
     if (msg && msg[0]) {
         fb_draw_str(4u, 158u, msg, COL_LGREEN, COL_BLACK);
+    } else if (g_menu_tab == TAB_PUBLIC) {
+        fb_draw_str_P(4u, 158u, PSTR("A:GET Y:SYNC L/R:TAB"), COL_LGREEN, COL_BLACK);
     } else {
-        fb_draw_str_P(4u, 158u, PSTR("A/ST:LOAD  B:RESUME"), COL_LGREEN, COL_BLACK);
+        fb_draw_str_P(4u, 158u, PSTR("A:LOAD B:PLAY L/R:TAB"), COL_LGREEN, COL_BLACK);
     }
     fb_draw_str_P(4u, 169u, PSTR("PLAY: A/B=FIRE ST=1"), COL_GRAY, COL_BLACK);
     fb_draw_str_P(4u, 179u, PSTR("      X=2 Y=3 L=* R=#"), COL_GRAY, COL_BLACK);
     draw_hud_bar();
+}
+
+static void browser_enter_tab(uint8_t tab) {
+    g_menu_tab = tab;
+    if (tab == TAB_PUBLIC) {
+        draw_sd_browser("CONNECTING EMUNET...");
+        (void)emunet_fetch_roms();
+    }
+    draw_sd_browser(0);
 }
 
 static void run_sd_browser(void) {
@@ -1133,25 +1500,61 @@ static void run_sd_browser(void) {
         g_kb_nav_press = 0u;
         g_kb_menu_req = 0u;
 
-        if ((edge & BTN_UP) || (nav & 0x01u)) {
-            if (g_sd_count > 0u) {
-                g_sd_sel = (g_sd_sel == 0u) ? (uint8_t)(g_sd_count - 1u) : (uint8_t)(g_sd_sel - 1u);
-                draw_sd_browser(0);
-            }
-        } else if ((edge & BTN_DOWN) || (nav & 0x02u)) {
-            if (g_sd_count > 0u) {
-                g_sd_sel = (uint8_t)((g_sd_sel + 1u) % g_sd_count);
-                draw_sd_browser(0);
-            }
-        } else if ((edge & (BTN_A | BTN_START)) || (nav & 0x04u)) {
-            if (g_sd_count > 0u) {
-                draw_sd_browser("LOADING CARTRIDGE...");
-                if (coleco_load_cart_from_sd(g_sd_names[g_sd_sel])) {
-                    return;
+        if ((edge & (BTN_LEFT | BTN_SL)) || (nav & 0x10u)) {
+            browser_enter_tab(g_menu_tab == TAB_SD ? TAB_PUBLIC : TAB_SD);
+            continue;
+        }
+        if ((edge & (BTN_RIGHT | BTN_SR)) || (nav & 0x20u)) {
+            browser_enter_tab(g_menu_tab == TAB_SD ? TAB_PUBLIC : TAB_SD);
+            continue;
+        }
+
+        if (g_menu_tab == TAB_SD) {
+            if ((edge & BTN_UP) || (nav & 0x01u)) {
+                if (g_sd_count > 0u) {
+                    g_sd_sel = (g_sd_sel == 0u) ? (uint8_t)(g_sd_count - 1u) : (uint8_t)(g_sd_sel - 1u);
+                    draw_sd_browser(0);
                 }
-                draw_sd_browser("LOAD FAILED!");
+            } else if ((edge & BTN_DOWN) || (nav & 0x02u)) {
+                if (g_sd_count > 0u) {
+                    g_sd_sel = (uint8_t)((g_sd_sel + 1u) % g_sd_count);
+                    draw_sd_browser(0);
+                }
+            } else if ((edge & (BTN_A | BTN_START)) || (nav & 0x04u)) {
+                if (g_sd_count > 0u) {
+                    draw_sd_browser("LOADING CARTRIDGE...");
+                    if (coleco_load_cart_from_sd(g_sd_names[g_sd_sel])) {
+                        return;
+                    }
+                    draw_sd_browser("LOAD FAILED!");
+                }
             }
-        } else if ((edge & (BTN_B | BTN_SELECT)) || (nav & 0x08u)) {
+        } else {
+            if ((edge & BTN_UP) || (nav & 0x01u)) {
+                if (g_pub_count > 0u) {
+                    g_pub_sel = (g_pub_sel == 0u) ? (uint8_t)(g_pub_count - 1u) : (uint8_t)(g_pub_sel - 1u);
+                    draw_sd_browser(0);
+                }
+            } else if ((edge & BTN_DOWN) || (nav & 0x02u)) {
+                if (g_pub_count > 0u) {
+                    g_pub_sel = (uint8_t)((g_pub_sel + 1u) % g_pub_count);
+                    draw_sd_browser(0);
+                }
+            } else if (edge & BTN_Y) {
+                g_net_conn = 0u;
+                browser_enter_tab(TAB_PUBLIC);
+            } else if ((edge & (BTN_A | BTN_START)) || (nav & 0x04u)) {
+                if (g_pub_count > 0u) {
+                    draw_sd_browser("DOWNLOADING ROM...");
+                    if (emunet_download_pub_rom(g_pub_sel)) {
+                        return;
+                    }
+                    draw_sd_browser("DOWNLOAD FAILED!");
+                }
+            }
+        }
+
+        if ((edge & (BTN_B | BTN_SELECT)) || (nav & 0x08u)) {
             if (saved_loaded) {
                 g_cart_loaded = 1u;
                 g_host_in[4] |= 1u; /* force full TMS9918A redraw on resume */

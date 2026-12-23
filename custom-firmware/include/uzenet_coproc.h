@@ -2467,12 +2467,21 @@ typedef struct {
     void                    *apu_ctx;
 } coproc_mmio_t;
 
+/* 16-line x 256 B (4-way set-associative) CPU FLASH_RO cache in the same 4 KiB buffer */
+#define COPROC_FCACHE_LINE_SHIFT 8u
+#define COPROC_FCACHE_LINE_SIZE  (1u << COPROC_FCACHE_LINE_SHIFT)
+#define COPROC_FCACHE_LINES      16u
+#define COPROC_FCACHE_SETS       4u
+#define COPROC_FCACHE_WAYS       4u
+
 /* Lazily allocated CPU emulation-offload extensions (0 B when unused) */
 typedef struct coproc_cpu_ext_s {
     uint8_t             mem_map_enabled;
-    uint8_t             flash_cache_valid;
-    uint16_t            flash_cache_page;
-    uint8_t            *flash_cache;       /* lazily allocated 4 KiB only for FLASH_RO */
+    uint8_t             flash_cache_last_slot;
+    uint16_t            flash_cache_valid_mask;
+    uint8_t             flash_cache_rr[COPROC_FCACHE_SETS];
+    uint32_t            flash_cache_tag[COPROC_FCACHE_LINES];
+    uint8_t            *flash_cache;       /* lazily allocated 4 KiB (16x256B) for FLASH_RO */
     coproc_mem_region_t mem_map[COPROC_MEM_MAP_PAGES];
 
     uint8_t             watch_enabled;

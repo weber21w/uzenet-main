@@ -96,6 +96,7 @@ extern volatile uint8_t sync_pulse;
 #define EN_C_HELLO        0x01u
 #define EN_C_LIST_ROMS    0x10u
 #define EN_C_GET_ROM      0x11u
+#define EN_C_GET_SYS_ROM  0x12u
 #define EN_C_LIST_ROOMS   0x20u
 #define EN_C_CREATE_ROOM  0x21u
 #define EN_C_JOIN_ROOM    0x22u
@@ -108,6 +109,7 @@ extern volatile uint8_t sync_pulse;
 #define EN_S_HELLO_OK     0x81u
 #define EN_S_ROM_LIST     0x90u
 #define EN_S_ROM_DATA     0x91u
+#define EN_S_SYS_ROM_DATA 0x92u
 #define EN_S_ROOM_LIST    0xA0u
 #define EN_S_ROOM_JOINED  0xA1u
 #define EN_S_PEER_JOINED  0xA2u
@@ -1086,6 +1088,83 @@ static void emunet_leave_room(void) {
     g_net_seat  = 0u;
 }
 
+static uint8_t emunet_fetch_sys_to_spiram(const char *rname, uint32_t expect_sz) {
+    uint8_t nlen = (uint8_t)strlen(rname);
+    if (nlen == 0u || nlen > 16u) return 0u;
+    uint32_t off = 0ul;
+    uint32_t total = expect_sz;
+    uint8_t retries = 0u;
+    while (off < total) {
+        uint8_t req[24];
+        req[0] = EN_C_GET_SYS_ROM;
+        req[1] = nlen;
+        memcpy(req + 2u, rname, nlen);
+        wr_le32(req + 2u + nlen, off);
+        uint16_t want = (total - off > INTV_NET_CHUNK) ? INTV_NET_CHUNK : (uint16_t)(total - off);
+        wr_le16(req + 6u + nlen, want);
+        (void)emunet_send(req, (uint16_t)(8u + nlen));
+        uint8_t got = 0u;
+        for (uint8_t f = 0u; f < 45u && !got; f++) {
+            WaitVsync(1u); UosAudioService();
+            coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
+            while (emunet_poll(&rsp, &d, &dl) && rsp.ev_type) {
+                if (rsp.ev_type == 0x03u && dl >= 10u && d[0] == EN_S_SYS_ROM_DATA) {
+                    if (d[1] != 0u) return 0u;
+                    uint32_t srv_sz = rd_le32(d + 2u);
+                    uint32_t roff   = rd_le32(d + 6u);
+                    if (expect_sz && srv_sz != expect_sz) return 0u;
+                    total = srv_sz;
+                    if (roff == off) {
+                        uint16_t n = (uint16_t)(dl - 10u);
+                        if (n == 0u) return 0u;
+                        if (off + n > total) n = (uint16_t)(total - off);
+                        UosSpiWrite(1u, (uint16_t)off, d + 10u, n);
+                        off += n;
+                        got = 1u;
+                        retries = 0u;
+                        break;
+                    }
+                }
+            }
+        }
+        if (!got && ++retries >= 5u) return 0u;
+    }
+    return (total > 0ul && off == total) ? 1u : 0u;
+}
+
+static void emunet_sync_sys_roms(uint8_t sys_cnt) {
+    if (sys_cnt == 0u) return;
+    if (g_has_sd_exec == 0u && emunet_fetch_sys_to_spiram("EXEC.BIN", 8192ul)) {
+        WaitVsync(1u);
+        SetRenderingParameters(FIRST_RENDER_LINE, 0u);
+        uos_spi_video_request = 0u; uos_spi_video_active = 0u;
+        uint8_t ok = 1u;
+        for (uint16_t off = 0u; off < 8192u && ok; off += 256u) {
+            UosSpiRead(1u, off, g_io_buf, 256u);
+            for (uint16_t i = 0u; i + 1u < 256u; i += 2u) {
+                uint8_t t = g_io_buf[i]; g_io_buf[i] = g_io_buf[i + 1u]; g_io_buf[i + 1u] = t;
+            }
+            if (!cp_arena_upload_chunk(SLOT_EXEC, COPROC_BUF_CPU_MEM, off, 8192u,
+                                       g_io_buf, 256u, 0u, 0u)) ok = 0u;
+        }
+        SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+        if (ok) g_has_sd_exec = 2u;
+    }
+    if (g_has_sd_grom == 0u && emunet_fetch_sys_to_spiram("GROM.BIN", 2048ul)) {
+        WaitVsync(1u);
+        SetRenderingParameters(FIRST_RENDER_LINE, 0u);
+        uos_spi_video_request = 0u; uos_spi_video_active = 0u;
+        uint8_t ok = 1u;
+        for (uint16_t off = 0u; off < 2048u && ok; off += 256u) {
+            UosSpiRead(1u, off, g_io_buf, 256u);
+            if (!cp_arena_upload_chunk(SLOT_GROM_GRAM, COPROC_BUF_CPU_MEM, off, 2560u,
+                                       g_io_buf, 256u, 0u, 0u)) ok = 0u;
+        }
+        SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+        if (ok) g_has_sd_grom = 2u;
+    }
+}
+
 static uint8_t emunet_connect(void) {
     if (g_net_conn) return 1u;
     coproc_umx_start_t st;
@@ -1127,6 +1206,7 @@ static uint8_t emunet_connect(void) {
         const uint8_t *d = 0; uint16_t dl = 0u;
         if (emunet_poll(&rsp, &d, &dl) && rsp.ev_type == 0x03u && dl >= 3u && d[0] == EN_S_HELLO_OK) {
             g_net_conn = 1u;
+            if (dl >= 4u && d[3] > 0u) emunet_sync_sys_roms(d[3]);
             return 1u;
         }
     }
@@ -1582,8 +1662,10 @@ static void draw_browser_ui(void) {
     }
     char info[27];
     memset(info, ' ', 26); info[26] = '\0';
-    memcpy_P(info + 0,  g_has_sd_exec ? PSTR("EX:SD ") : PSTR("EX:CLN"), 6);
-    memcpy_P(info + 7,  g_has_sd_grom ? PSTR("GR:SD ") : PSTR("GR:CLN"), 6);
+    memcpy_P(info + 0,  (g_has_sd_exec == 1u) ? PSTR("EX:SD ") :
+                        (g_has_sd_exec == 2u) ? PSTR("EX:NET") : PSTR("EX:CLN"), 6);
+    memcpy_P(info + 7,  (g_has_sd_grom == 1u) ? PSTR("GR:SD ") :
+                        (g_has_sd_grom == 2u) ? PSTR("GR:NET") : PSTR("GR:CLN"), 6);
     memcpy_P(info + 14, g_use_flash_cart ? PSTR("FLSH") : PSTR("16K "), 4);
     memcpy_P(info + 19, g_net_conn ? PSTR("NET:OK") : PSTR("L/R:NT"), 6);
     fb_draw_text_row(173u, 4u, info, COL_GRAY, COL_BLACK, 0u, 1u);
