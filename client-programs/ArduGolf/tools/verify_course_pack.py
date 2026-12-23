@@ -83,8 +83,6 @@ def verify_uze(path: pathlib.Path, pack: bytes) -> None:
         raise ValueError("bad UZE header")
     dependency_len = struct.unpack_from("<I", data, 0x195)[0]
     spi_banks = data[0x199]
-    if dependency_len != len(pack):
-        raise ValueError(f"UZE dependency length {dependency_len} != pack size {len(pack)}")
     if spi_banks < 2:
         raise ValueError("UZE does not declare the required 128K SPI RAM")
     program_size = struct.unpack_from("<I", data, 8)[0]
@@ -94,9 +92,24 @@ def verify_uze(path: pathlib.Path, pack: bytes) -> None:
     if data[512+program_size:UZE_DEPENDENCY_OFFSET] != b"\xff" * (61440-program_size):
         raise ValueError("UZE program area is not padded to 60 KiB")
     end = UZE_DEPENDENCY_OFFSET + dependency_len
-    if len(data) != end or data[UZE_DEPENDENCY_OFFSET:end] != pack:
-        raise ValueError("UZE appended dependency does not match course pack")
-    print(f"PASS UZE dependency: {dependency_len} bytes at offset {UZE_DEPENDENCY_OFFSET}, SPI RAM banks={spi_banks}")
+    if len(data) != end:
+        raise ValueError(f"UZE size {len(data)} != expected {end}")
+    dep = data[UZE_DEPENDENCY_OFFSET:end]
+    if dep[:8] == b"UZFILES1":
+        count, _flags, fname, dat_len = struct.unpack_from("<HH12sI", dep, 8)
+        if count != 1 or fname != b"ARDUGOLF.DAT" or 28 + dat_len != len(dep):
+            raise ValueError("bad UZFILES1 trailer for ARDUGOLF.DAT")
+        dat = dep[28:]
+        if dat[:8] != b"AGCPPAK1":
+            raise ValueError("bad AGCPPAK1 magic inside ARDUGOLF.DAT")
+        _ver, mcnt, cofs, csz = struct.unpack_from("<HHII", dat, 8)
+        if csz != len(pack) or dat[cofs:cofs+csz] != pack:
+            raise ValueError("embedded AGPK course pack inside ARDUGOLF.DAT does not match")
+        print(f"PASS UZE UZFILES1 bundle: ARDUGOLF.DAT ({dat_len} B, {mcnt} music tracks, courses={csz} B), SPI RAM banks={spi_banks}")
+    else:
+        if dependency_len != len(pack) or dep != pack:
+            raise ValueError("UZE appended dependency does not match course pack")
+        print(f"PASS UZE dependency: {dependency_len} bytes at offset {UZE_DEPENDENCY_OFFSET}, SPI RAM banks={spi_banks}")
 
 
 def main() -> int:

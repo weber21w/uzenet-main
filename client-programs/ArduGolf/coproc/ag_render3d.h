@@ -1,0 +1,38 @@
+#ifndef AG_RENDER3D_H
+#define AG_RENDER3D_H
+
+#include <stdint.h>
+#include "ag_config.h"
+
+typedef struct {
+    int16_t x, y, z;
+    uint8_t flags; /* bit 0 = wall bounce diamond */
+} AgGuidePoint;
+
+typedef struct {
+    int16_t cam_x, cam_y, cam_z;
+    uint16_t yaw;
+    int16_t pitch;
+    int16_t ball_x, ball_y, ball_z;
+    int16_t flag_x, flag_y, flag_z;
+    uint8_t ball_in_hole;
+    uint8_t course_id;      /* 0 = Classic Sunny, 1+ = Serene Golden Twilight */
+    uint8_t frame_num;
+    uint8_t hole_celebrate; /* >0 frames since ball sank for confetti burst */
+    uint8_t num_verts;
+    uint8_t num_faces;
+    uint8_t pat_faces[5];
+    const int8_t  *vy;      /* num_verts */
+    const int8_t  *vxz;     /* num_verts * 2 */
+    const uint8_t *faces;   /* optional SRAM faces; if NULL, streams from SPIRAM_HOLE_BASE + faces_spi_off */
+    uint16_t faces_spi_off;
+    const AgGuidePoint *guide_pts;
+    uint8_t guide_count;
+} AgRenderScene;
+
+/* Render the complete 192x84 256-color Z-buffered 3D scene on the ESP8266
+ * coprocessor and stream the resulting CCC blocks into dst_fb_base.
+ * Returns 1 on success, 0 on transport error. */
+uint8_t ag_render3d_frame(const AgRenderScene *sc, uint32_t dst_fb_base, uint8_t force_full);
+
+#endif

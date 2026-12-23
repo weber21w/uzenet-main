@@ -1,19 +1,20 @@
-############################
-# ArduGolf Uzebox / Mode 23
-############################
+############################################################
+# ArduGolf Coprocessor Edition (256-Color 3D + Music + UzeNet v4)
+############################################################
 
 PROJECT = ArduGolf
 GAME = ArduGolf
 MCU = atmega644
 TARGET = $(GAME).elf
 CC = avr-gcc
+OBJCOPY = avr-objcopy
+OBJDUMP = avr-objdump
 INFO = ../gameinfo.properties
 
-KERNEL_DIR = ../../../kernel
-UZEBIN_DIR ?= ../../../bin/
 PYTHON ?= python3
 HOSTCC ?= cc
 COURSE_PACK = ../data/ArduGolfCourses.dat
+COPROC_PACK = ../data/ARDUGOLF.DAT
 COURSE_SOURCE = ../tools/ArduGolf_course_source.inc
 COURSE_BUILDER = ../tools/build_course_pack.host
 SFX_VERIFIER = ../tools/verify_sfx.host
@@ -24,91 +25,48 @@ PHYSICS_VERIFIER = ../tools/verify_physics_watchdog.host
 TITLE_VERIFIER = ../tools/verify_title_menu.host
 SRAM_BYTES ?= 4096
 STACK_RESERVE ?= 512
-
-# Mode 23 supplies a 128x64 1bpp Arduboy-compatible draw buffer.
-# ARDUINO removes desktop-only helpers; the AVR math fast paths are enabled.
-KERNEL_OPTIONS = -DVIDEO_MODE=23 -DINTRO_LOGO=0 -DARDUINO=1 -DUSE_AVR_INLINE_ASM=1
-# ArduGolf uses SFX only and its patches require commands 0..8. Remove unused
-# expression, tremolo, slide and loop state from every sound-engine track.
-KERNEL_OPTIONS += -DNO_CHAN_EXPRESSION=1 -DNO_PC_TREMOLO=1
-KERNEL_OPTIONS += -DNO_PC_SLIDE=1 -DNO_PC_LOOP=1
-KERNEL_OPTIONS += -DSOUND_MIXER=MIXER_TYPE_INLINE -DSOUND_CHANNEL_5_ENABLE=0
-KERNEL_OPTIONS += -DUART=3 -DUART_RX_BUFFER_SIZE=64 -DUART_TX_BUFFER_SIZE=32
-KERNEL_OPTIONS += -DUART3_PA7_FLOW=1 -DAUDIO_OUT_HSYNC_CYCLES=226 -DAUDIO_OUT_VSYNC_CYCLES=226
+AG_ROM_BUILD ?= 2026122301
 
 COMMON = -mmcu=$(MCU)
 
 CFLAGS = $(COMMON)
 CFLAGS += -Wall -Wextra -Wno-unused-parameter -gdwarf-2 -std=gnu11
-CFLAGS += -DF_CPU=28636360UL -Os -fsigned-char
-CFLAGS += -ffunction-sections -fdata-sections -fno-toplevel-reorder
-CFLAGS += -ffreestanding -fomit-frame-pointer -mcall-prologues
-# ArduGolf deliberately overlays typed structures on the framebuffer and
-# scratch arrays. Prevent strict-aliasing optimizations from breaking them.
-CFLAGS += -fno-strict-aliasing
+CFLAGS += -DF_CPU=28636360UL -DAG_COPROC_BUILD=1 -DAG_ROM_BUILD=$(AG_ROM_BUILD)UL
+CFLAGS += -Os -fsigned-char -ffunction-sections -fdata-sections
+CFLAGS += -fomit-frame-pointer -mcall-prologues -fno-strict-aliasing
 CFLAGS += -MD -MP -MT $(*F).o -MF dep/$(@F).d
-CFLAGS += $(KERNEL_OPTIONS)
 
 ASMFLAGS = $(COMMON)
-ASMFLAGS += $(CFLAGS)
-ASMFLAGS += -x assembler-with-cpp -Wa,-gdwarf2
+ASMFLAGS += -DF_CPU=28636360UL -x assembler-with-cpp -Wa,-gdwarf2
 
 LDFLAGS = $(COMMON)
 LDFLAGS += -Wl,-Map=$(GAME).map
-LDFLAGS += -Wl,-gc-sections
-LDFLAGS += -T $(KERNEL_DIR)/uzebox_linkscript.x
+LDFLAGS += -Wl,--gc-sections
 
 HEX_FLASH_FLAGS = -R .eeprom
 HEX_EEPROM_FLAGS = -j .eeprom
 HEX_EEPROM_FLAGS += --set-section-flags=.eeprom="alloc,load"
 HEX_EEPROM_FLAGS += --change-section-lma .eeprom=0 --no-change-warnings
 
-OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngine.o \
-          uzeboxSoundEngineCore.o uzeboxVideoEngine.o spiram.o sdBase.o ArduGolfRaster.o ArduGolfNet.o un_minimal.o un_wire.o $(GAME).o
+OBJECTS = ag_main.o video_ccc.o ag_spiram.o snes_pad.o ag_audio.o \
+          ag_sd_pack.o ag_coproc.o ag_hud.o ag_render3d.o \
+          ArduGolfNet.o un_minimal.o un_wire.o
 
-LINKONLYOBJECTS =
-INCLUDES = -I../network -I"$(KERNEL_DIR)" -I"../data" -I".."
+INCLUDES = -I../coproc -I../network -I../data -I..
 
-all: verify-renderer verify-multicourse verify-network $(COURSE_PACK) verify-course-pack verify-sfx verify-save verify-resume verify-controls verify-physics verify-title $(TARGET) verify-sram $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze size
-
-videoMode23.local.s: $(KERNEL_DIR)/videoMode23/videoMode23.s $(KERNEL_DIR)/uzeboxVideoEngineCore.s ../tools/prepare_video_mode23.py
-	$(PYTHON) ../tools/prepare_video_mode23.py $(KERNEL_DIR) .
-
-uzeboxVideoEngineCore.local.S: videoMode23.local.s
-	@test -f $@ || $(PYTHON) ../tools/prepare_video_mode23.py $(KERNEL_DIR) .
-
-uzeboxVideoEngineCore.o: videoMode23.local.s uzeboxVideoEngineCore.local.S
-	$(CC) $(INCLUDES) $(ASMFLAGS) -c uzeboxVideoEngineCore.local.S -o $@
-
-uzeboxSoundEngineCore.o: $(KERNEL_DIR)/uzeboxSoundEngineCore.s
-	$(CC) $(INCLUDES) $(ASMFLAGS) -c $<
-
-uzeboxCore.o: $(KERNEL_DIR)/uzeboxCore.c
-	$(CC) $(INCLUDES) $(CFLAGS) -c $<
-
-uzeboxSoundEngine.o: $(KERNEL_DIR)/uzeboxSoundEngine.c
-	$(CC) $(INCLUDES) $(CFLAGS) -c $<
-
-uzeboxVideoEngine.o: $(KERNEL_DIR)/uzeboxVideoEngine.c
-	$(CC) $(INCLUDES) $(CFLAGS) -c $<
-
-spiram.o: $(KERNEL_DIR)/spiram.s
-	$(CC) $(INCLUDES) $(ASMFLAGS) -c $<
-
-ArduGolfRaster.o: ../data/ArduGolfRaster.S ../data/ArduGolfRaster.h
-	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
-
-sdBase.local.S: $(KERNEL_DIR)/sdBase.S ../tools/prepare_sd_base.py
-	$(PYTHON) ../tools/prepare_sd_base.py $< $@
-
-sdBase.o: sdBase.local.S
-	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+all: verify-renderer verify-multicourse verify-network $(COURSE_PACK) $(COPROC_PACK) verify-course-pack verify-sfx verify-save verify-resume verify-controls verify-physics verify-title $(TARGET) verify-sram $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze size
 
 $(COURSE_PACK): ../tools/build_course_pack.c $(COURSE_SOURCE) ../tools/build_catalog.py ../tools/verify_course_pack.py ../tools/courses.json $(wildcard ../tools/upstream/*.bin)
 	$(HOSTCC) -std=gnu11 -Wall -Wextra -Werror -Os -I../tools \
 		../tools/build_course_pack.c -o $(COURSE_BUILDER)
 	$(COURSE_BUILDER) ArduGolfClassic.dat
 	$(PYTHON) ../tools/build_catalog.py --classic ArduGolfClassic.dat --output $(COURSE_PACK)
+
+$(COPROC_PACK): $(COURSE_PACK) ../tools/gen_ardugolf_assets.py
+	$(PYTHON) ../tools/gen_ardugolf_assets.py --root ..
+
+../coproc/ag_textures.h ../coproc/ag_sfx_data.h: $(COPROC_PACK)
+	@test -f $@ || $(PYTHON) ../tools/gen_ardugolf_assets.py --root ..
 
 verify-course-pack: $(COURSE_PACK)
 	$(PYTHON) ../tools/verify_course_pack.py --pack $(COURSE_PACK)
@@ -156,44 +114,67 @@ verify-network: ../tools/verify_network.c ../network/ArduGolfNet.c ../data/ArduG
 		../tools/verify_network.c ../network/un_minimal.c ../network/un_wire.c -o ../tools/verify_network.host
 	ASAN_OPTIONS=detect_leaks=0 ../tools/verify_network.host
 
-$(GAME).o: ../ArduGolf.c ../ArduGolf.h ../data/ArduGolf.inc ../data/ArduGolfSounds.inc \
-           ../data/ArduGolfSaveFormat.h ../data/ArduGolfResumeFormat.h ../data/ArduGolfControl.h ../data/ArduGolfPhysics.h ../data/ArduGolfTitleMenu.h
-	$(CC) $(INCLUDES) $(CFLAGS) -c ../ArduGolf.c -o $@
-
-../network/compat.h: ../tools/build_compat.py ../ArduGolf.c ../ArduGolf.h $(COURSE_PACK) Makefile $(wildcard ../data/*.h ../data/*.inc ../data/*.S ../network/*.c ../network/un_*.h ../network/uzenet_rom_identity.h) ../network/ArduGolfNet.h ../tools/prepare_sd_base.py ../tools/prepare_video_mode23.py $(KERNEL_DIR)/spiram.s $(KERNEL_DIR)/sdBase.S $(KERNEL_DIR)/defines.h $(KERNEL_DIR)/uartFast.s $(KERNEL_DIR)/soundMixerInline.s $(KERNEL_DIR)/uzeboxCore.c $(KERNEL_DIR)/uzeboxVideoEngineCore.s $(KERNEL_DIR)/videoMode23/videoMode23.s
+../network/compat.h: ../tools/build_compat.py $(COURSE_PACK) $(COPROC_PACK) Makefile \
+                     $(wildcard ../coproc/*.c ../coproc/*.h ../coproc/*.S ../data/*.h ../data/*.inc ../network/*.c ../network/un_*.h) \
+                     ../network/ArduGolfNet.h ../network/uzenet_rom_identity.h
 	$(PYTHON) ../tools/build_compat.py
+
+ag_main.o: ../coproc/ag_main.c ../network/compat.h ../coproc/ag_config.h ../coproc/ag_audio.h ../coproc/ag_coproc.h ../coproc/ag_hud.h ../coproc/ag_render3d.h ../coproc/ag_sd_pack.h ../coproc/snes_pad.h ../coproc/spiram.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+video_ccc.o: ../coproc/video_ccc.S
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+
+ag_spiram.o: ../coproc/spiram.c ../coproc/spiram.h ../coproc/ag_config.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+snes_pad.o: ../coproc/snes_pad.c ../coproc/snes_pad.h ../coproc/ag_config.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+ag_audio.o: ../coproc/ag_audio.c ../coproc/ag_audio.h ../coproc/ag_sfx_data.h ../coproc/ag_config.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+ag_sd_pack.o: ../coproc/ag_sd_pack.c ../coproc/ag_sd_pack.h ../coproc/ag_config.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+ag_coproc.o: ../coproc/ag_coproc.c ../coproc/ag_coproc.h ../coproc/ag_textures.h ../coproc/uzenet_coproc.h ../coproc/ag_config.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+ag_hud.o: ../coproc/ag_hud.c ../coproc/ag_hud.h ../coproc/ag_config.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+ag_render3d.o: ../coproc/ag_render3d.c ../coproc/ag_render3d.h ../coproc/ag_coproc.h ../coproc/ag_config.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
 ArduGolfNet.o: ../network/ArduGolfNet.c ../network/ArduGolfNet.h ../network/un_minimal.h ../network/un_wire.h ../network/un_cancel.h ../network/uzenet_rom_identity.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
 un_minimal.o: ../network/un_minimal.c ../network/un_minimal.h ../network/un_wire.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
 un_wire.o: ../network/un_wire.c ../network/un_wire.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
-$(GAME).o: ../network/compat.h
 
 $(OBJECTS): Makefile
 
 $(TARGET): $(OBJECTS)
-	$(CC) $(LDFLAGS) $(OBJECTS) $(LINKONLYOBJECTS) -o $(TARGET)
+	$(CC) $(LDFLAGS) $(OBJECTS) -o $(TARGET)
 
 %.hex: $(TARGET)
-	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
+	$(OBJCOPY) -O ihex $(HEX_FLASH_FLAGS) $< $@
 
 %.eep: $(TARGET)
-	-avr-objcopy $(HEX_EEPROM_FLAGS) -O ihex $< $@ || exit 0
+	-$(OBJCOPY) $(HEX_EEPROM_FLAGS) -O ihex $< $@ || exit 0
 
 %.lss: $(TARGET)
-	avr-objdump -h -S $< > $@
+	$(OBJDUMP) -h -S $< > $@
 
-%.uze: %.hex $(INFO) verify-sram verify-course-pack
-	$(UZEBIN_DIR)packrom $(GAME).hex $@ $(INFO)
+%.uze: $(TARGET) $(COPROC_PACK) $(INFO) verify-sram verify-course-pack
+	$(OBJCOPY) -O binary $(HEX_FLASH_FLAGS) $(TARGET) $(GAME).bin
+	$(PYTHON) -c 'import struct,zlib,pathlib; d=pathlib.Path("$(GAME).bin").read_bytes(); assert 0<len(d)<=61440, f"ROM {len(d)} > 61440"; h=bytearray(512); h[:6]=b"UZEBOX"; h[6]=1; h[7]=0; struct.pack_into("<I",h,8,len(d)); struct.pack_into("<H",h,12,2026); h[14:22]=b"ArduGolf"; h[46:70]=b"tiberiusbrown/Lee Weber\0"; struct.pack_into("<I",h,334,zlib.crc32(d)); h[0x152]=0x33; h[0x193]=0x30; h[0x199]=2; pathlib.Path("$@").write_bytes(bytes(h)+d)'
+	$(PYTHON) ../tools/gen_ardugolf_assets.py --root .. --bundle-uze $@
+	rm -f $(GAME).bin
 	$(PYTHON) ../tools/verify_course_pack.py --pack $(COURSE_PACK) --uze $@
-
-UNAME := $(shell sh -c 'uname -s 2>/dev/null || echo not')
-AVRSIZEFLAGS := -A $(TARGET)
-ifneq (,$(findstring MINGW,$(UNAME)))
-AVRSIZEFLAGS := -C --mcu=$(MCU) $(TARGET)
-endif
 
 verify-sram: $(TARGET)
 	$(PYTHON) ../tools/check_sram.py --elf $(TARGET) --avr-size avr-size \
@@ -201,12 +182,12 @@ verify-sram: $(TARGET)
 
 size: $(TARGET)
 	@echo
-	@avr-size $(AVRSIZEFLAGS)
+	@avr-size -C --mcu=$(MCU) $(TARGET)
 
 .PHONY: all clean verify-renderer verify-multicourse verify-network verify-sram verify-course-pack verify-sfx verify-save verify-resume verify-controls verify-physics verify-title size
 clean:
-	-rm -rf $(OBJECTS) $(GAME).elf $(GAME).hex $(GAME).eep \
-		$(GAME).lss $(GAME).map $(GAME).uze ArduGolfClassic.dat sdBase.local.S videoMode23.local.s uzeboxVideoEngineCore.local.S dep $(COURSE_BUILDER) $(SFX_VERIFIER) \
+	-rm -rf $(OBJECTS) $(GAME).elf $(GAME).hex $(GAME).bin $(GAME).eep \
+		$(GAME).lss $(GAME).map $(GAME).uze ArduGolfClassic.dat dep $(COURSE_BUILDER) $(SFX_VERIFIER) \
 		$(SAVE_VERIFIER) $(RESUME_VERIFIER) $(CONTROL_VERIFIER) $(PHYSICS_VERIFIER) $(TITLE_VERIFIER) ../tools/verify_network.host
 
 -include $(shell mkdir -p dep 2>/dev/null) $(wildcard dep/*)

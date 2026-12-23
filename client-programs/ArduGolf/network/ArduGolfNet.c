@@ -11,6 +11,17 @@
 #include "un_minimal.h"
 #ifdef AG_NET_HOST_TEST
 #include "host_platform.h"
+#elif defined(AG_COPROC_BUILD)
+#include <avr/io.h>
+#include <avr/interrupt.h>
+#include <avr/pgmspace.h>
+#include "../coproc/ag_config.h"
+#include "../coproc/ag_coproc.h"
+#include "uzenet_rom_identity.h"
+UZENET_ROM_IDENTITY_DEFINE(ag_rom_identity, "ARDUGLF1", AG_ROM_BUILD);
+extern volatile uint16_t g_scanline;
+extern uint16_t ag_vblank_counter(void);
+extern void ag_wait_vblank(void);
 #else
 #include <uzebox.h>
 #include <avr/io.h>
@@ -22,6 +33,7 @@ UZENET_ROM_IDENTITY_DEFINE(ag_rom_identity, "ARDUGLF1", AG_ROM_BUILD);
 #include <string.h>
 
 #define AG_UBRR_9600   0u   /* UBRR0H=1, UBRR0L=116 (372 => 9600 bps) */
+#define AG_UBRR_895K   3u   /* 28636360 / (8 * 4)  = 894886.3 bps (coproc online) */
 #define AG_UBRR_149148 23u  /* 28636360 / (8 * 24) = 149147.7 bps */
 #define AG_UBRR_115200 30u  /* 28636360 / (8 * 31) = 115469.2 bps */
 #define AG_STATUS_COLS 20u
@@ -30,6 +42,7 @@ UZENET_ROM_IDENTITY_DEFINE(ag_rom_identity, "ARDUGLF1", AG_ROM_BUILD);
 
 enum {
     AG_SUB_NONE = 0,
+    AG_SUB_BAUD_TURBO,
     AG_SUB_BAUD_FAST,
     AG_SUB_BAUD_FALL,
     AG_SUB_BAUD_SETTLE,
@@ -63,6 +76,85 @@ static struct {
 } net;
 static uint8_t net_saved_ubrr;
 
+#ifdef AG_COPROC_BUILD
+static volatile uint8_t uart_rx_faults;
+static uint16_t now(void) { return (uint16_t)(ag_vblank_counter()*17u); }
+static uint8_t ag_net_vblank_safe(void) {
+    uint16_t a, b;
+    do { a = g_scanline; b = g_scanline; } while (a != b);
+    return (a >= VBLANK_LINE || (a >= 9u && a <= 36u)) ? 1u : 0u;
+}
+uint8_t um_write(uint8_t b) { ag_uart_tx_u8(b); return 1u; }
+void um_drive(uint8_t low) {
+    PORTA &= (uint8_t)~_BV(PA7);
+    if(low) DDRA |= _BV(PA7); else DDRA &= (uint8_t)~_BV(PA7);
+}
+uint8_t um_pin(void) { return (PINA & _BV(PA7)) != 0; }
+static uint16_t ubrr_u16(uint8_t ubrr) { return ubrr ? (uint16_t)ubrr : UBRR_9600; }
+static void uart_cfg(uint8_t ubrr, uint8_t enable_rxtx) {
+    uart_rx_pause_level=0;
+    uart_rx_faults=0;
+    ag_uart_cfg_ubrr(ubrr_u16(ubrr), enable_rxtx);
+    g_uart_isr_catch_en = enable_rxtx ? 1u : 0u;
+    if(enable_rxtx) net.flags |= AG_F_UART_ON;
+    else net.flags &= (uint8_t)~AG_F_UART_ON;
+}
+static void esp_reset(void) {
+    um_drive(0); uart_rx_pause_level=0;
+    g_uart_isr_catch_en = 0u;
+    PORTD |= _BV(PD1); DDRD |= _BV(PD1);
+    UCSR0B=0; net.flags &= (uint8_t)~AG_F_UART_ON;
+    PORTD &= (uint8_t)~_BV(PD3); DDRD |= _BV(PD3);
+    ag_wait_vblank(); ag_wait_vblank();
+    DDRD &= (uint8_t)~_BV(PD3);
+}
+static uint8_t ag_rx_empty(void) { return ag_uart_rx_count() == 0u; }
+static int16_t ag_rx_read(void) {
+    if(net.serial.phase == UM_READY && (UCSR0A & _BV(DOR0))) uart_rx_faults = 1u;
+    return ag_uart_rx_pop();
+}
+static void flow(void) {
+    uint8_t saved=SREG; cli();
+    if(net.sub==AG_SUB_BAUD_SETTLE || !ag_net_vblank_safe()) {
+        uart_rx_pause_level=0;
+        um_flow(&net.serial,0);
+    } else {
+        uint8_t cnt = ag_uart_rx_count();
+        uint8_t free_b = (cnt < 63u) ? (uint8_t)(63u - cnt) : 0u;
+        um_flow(&net.serial, free_b);
+    }
+    SREG=saved;
+}
+void ag_net_isr_pause_if_active(void) {
+    if(net.phase && net.serial.phase >= UM_ENTRY && net.serial.phase <= UM_READY) {
+        um_drive(0);
+        net.serial.ready = 0;
+    }
+}
+uint8_t ag_net_coproc_idle(void) {
+    return (net.phase >= AG_NET_MATCH && net.phase <= AG_NET_PLAY &&
+            (net.flags & AG_F_BAUD_DONE) && net.sub == AG_SUB_NONE &&
+            net.serial.phase == UM_READY && !net.serial.pending &&
+            !net.serial.length && !uart_rx_faults) ? 1u : 0u;
+}
+uint16_t ag_net_active_ubrr(void) { return ubrr_u16(net.ubrr); }
+uint8_t  ag_net_reusable(void)    { return um_session_reusable; }
+static void accept(uint8_t n);
+void ag_net_pause_for_coproc(void) {
+    if(!net.phase) return;
+    while(net.serial.length) um_poll(&net.serial, now(), 32u);
+    um_flow(&net.serial, 0u);
+    /* Drain any last in-flight PA7 batch byte before issuing 0xA5 coproc traffic. */
+    for(uint16_t spin = 0; spin < 600u; spin++) {
+        int16_t b = ag_rx_read();
+        if(b >= 0) {
+            uint8_t n = um_byte(&net.serial, (uint8_t)b);
+            if(n) accept(n);
+            spin = 0u;
+        }
+    }
+}
+#else
 static uint16_t now(void) { return (uint16_t)(GetVsyncCounter()*17u); }
 uint8_t um_write(uint8_t b) { return UartSendChar(b)==0; }
 void um_drive(uint8_t low) {
@@ -98,6 +190,8 @@ static void esp_reset(void) {
     PORTD &= (uint8_t)~_BV(PD3); DDRD |= _BV(PD3);
     WaitVsync(2); DDRD &= (uint8_t)~_BV(PD3);
 }
+static uint8_t ag_rx_empty(void) { return IsUartRxBufferEmpty(); }
+static int16_t ag_rx_read(void)  { return UartReadChar(); }
 static void flow(void) {
     uint8_t saved=SREG; cli();
     if(net.sub==AG_SUB_BAUD_SETTLE) {
@@ -113,6 +207,7 @@ static void flow(void) {
     }
     SREG=saved;
 }
+#endif
 static void fail_final(uint8_t code) {
     net.error=code; net.sub=AG_SUB_NONE;
     um_abort(&net.serial); uart_rx_pause_level=0;
@@ -156,11 +251,18 @@ static uint8_t send_status_text(void) {
         net.st_off};
     return request(UM_STATUS_TEXT,p,4);
 }
-static uint8_t start_baud(uint8_t fallback) {
-    if(!um_set_baud_cap(&net.serial,net.request,
-                        fallback ? 115200UL : 149148UL,
-                        fallback ? 0u : 12u)) return 0;
-    net.sub=fallback ? AG_SUB_BAUD_FALL : AG_SUB_BAUD_FAST;
+static uint8_t start_baud(uint8_t tier) {
+#ifdef AG_COPROC_BUILD
+    uint32_t baud = (tier == 0u) ? 894886UL : (tier == 1u ? 149148UL : 115200UL);
+    uint8_t cap   = (tier <= 1u) ? 12u : 0u;
+    uint8_t sub   = (tier == 0u) ? AG_SUB_BAUD_TURBO : (tier == 1u ? AG_SUB_BAUD_FAST : AG_SUB_BAUD_FALL);
+#else
+    uint32_t baud = (tier == 0u) ? 149148UL : 115200UL;
+    uint8_t cap   = (tier == 0u) ? 12u : 0u;
+    uint8_t sub   = (tier == 0u) ? AG_SUB_BAUD_FAST : AG_SUB_BAUD_FALL;
+#endif
+    if(!um_set_baud_cap(&net.serial,net.request,baud,cap)) return 0;
+    net.sub=sub;
     net.sent_at=net.serial.since=now();
     return 1;
 }
@@ -172,7 +274,7 @@ void ag_net_begin(uint32_t compatibility) {
     memset(&net,0,sizeof(net));
     net.compatibility=compatibility; net.phase=AG_NET_ENTER;
     net.started=net.last_read=now();
-    if(reuse_ubrr==AG_UBRR_149148 || reuse_ubrr==AG_UBRR_115200) {
+    if(reuse_ubrr==AG_UBRR_895K || reuse_ubrr==AG_UBRR_149148 || reuse_ubrr==AG_UBRR_115200) {
         net.ubrr=reuse_ubrr; net.flags=AG_F_BAUD_DONE;
         uart_cfg(reuse_ubrr,1u);
         um_reconnect(&net.serial,net.started,13u,3u);
@@ -225,16 +327,21 @@ static void handle_status_text(uint8_t status, uint8_t n, const uint8_t *v) {
 }
 static void accept(uint8_t n) {
     uint8_t *v=net.serial.rx.data;
-    if(net.sub==AG_SUB_BAUD_FAST || net.sub==AG_SUB_BAUD_FALL) {
+    if(net.sub==AG_SUB_BAUD_TURBO || net.sub==AG_SUB_BAUD_FAST || net.sub==AG_SUB_BAUD_FALL) {
         if(n==6u && v[0]==UN_SET_BAUD_REPLY) {
-            net.ubrr=(net.sub==AG_SUB_BAUD_FAST) ? AG_UBRR_149148 : AG_UBRR_115200;
+            net.ubrr=(net.sub==AG_SUB_BAUD_TURBO) ? AG_UBRR_895K :
+                     (net.sub==AG_SUB_BAUD_FAST ? AG_UBRR_149148 : AG_UBRR_115200);
             net.sub=AG_SUB_BAUD_SETTLE; net.sent_at=now();
             flow();
             return;
         }
         if(n==3u && v[0]==UN_ERROR && v[1]==UN_SET_BAUD) {
-            if(net.sub==AG_SUB_BAUD_FAST) {
+            if(net.sub==AG_SUB_BAUD_TURBO) {
                 if(!start_baud(1u)) fail_final(23u);
+                return;
+            }
+            if(net.sub==AG_SUB_BAUD_FAST) {
+                if(!start_baud(2u)) fail_final(23u);
                 return;
             }
             if(net.ubrr==AG_UBRR_115200) {
@@ -336,12 +443,61 @@ void ag_net_poll(void) {
        net.serial.phase>=UM_LOW_ACK && net.serial.phase<=UM_READY) {
         uart_cfg((net.flags & AG_F_ENTRY_115200) ? AG_UBRR_115200 : AG_UBRR_9600,1u);
     }
-    for(uint8_t budget=64; budget && !IsUartRxBufferEmpty(); --budget) {
-        int16_t b=UartReadChar(); if(b<0) break;
+#ifdef AG_COPROC_BUILD
+    /* At 894,886 bps (11.2 us/byte), poll UCSR0A directly while PA7 is LOW
+     * inside the safe VBLANK window, then release PA7 HIGH before returning so
+     * no PA7 bytes can ever arrive while active scanout or audio runs! */
+    if(net.ubrr == AG_UBRR_895K && net.serial.phase == UM_READY && ag_net_vblank_safe()) {
+        while(net.serial.length) um_poll(&net.serial, time, 32u);
+        um_flow(&net.serial, 63u);
+        uint16_t idle_spins = 0u;
+        while(ag_net_vblank_safe() && idle_spins < 900u) {
+            int16_t b = ag_rx_read();
+            if(b >= 0) {
+                idle_spins = 0u;
+                uint8_t n = um_byte(&net.serial, (uint8_t)b);
+                if(n) {
+                    accept(n);
+                    if(net.phase==AG_NET_ERROR || net.sub==AG_SUB_BAUD_SETTLE) {
+                        um_flow(&net.serial, 0u);
+                        return;
+                    }
+                    if(!net.serial.pending && net.serial.rx.count == 0u) break;
+                }
+            } else {
+                idle_spins++;
+            }
+        }
+        um_flow(&net.serial, 0u);
+        /* Drain any final byte in flight after raising PA7 HIGH (~200 us = 18 B @ 895k) */
+        for(uint16_t s = 0u; s < 600u; s++) {
+            int16_t b = ag_rx_read();
+            if(b >= 0) {
+                s = 0u;
+                uint8_t n = um_byte(&net.serial, (uint8_t)b);
+                if(n) {
+                    accept(n);
+                    if(net.phase==AG_NET_ERROR || net.sub==AG_SUB_BAUD_SETTLE) return;
+                }
+            }
+        }
+    } else {
+        for(uint8_t budget=64; budget && !ag_rx_empty(); --budget) {
+            int16_t b=ag_rx_read(); if(b<0) break;
+            uint8_t n=um_byte(&net.serial,(uint8_t)b); if(n) accept(n);
+            if(net.phase==AG_NET_ERROR || net.sub==AG_SUB_BAUD_SETTLE) return;
+        }
+        flow();
+    }
+    time=now();
+#else
+    for(uint8_t budget=64; budget && !ag_rx_empty(); --budget) {
+        int16_t b=ag_rx_read(); if(b<0) break;
         uint8_t n=um_byte(&net.serial,(uint8_t)b); if(n) accept(n);
         if(net.phase==AG_NET_ERROR || net.sub==AG_SUB_BAUD_SETTLE) return;
     }
     flow(); time=now();
+#endif
     if(uart_rx_faults || net.serial.phase==UM_FAULT) {
         if(net.phase==AG_NET_ENTER && !(net.flags & AG_F_BAUD_DONE) &&
            net.sub==AG_SUB_NONE && net.entry_tries<5u) {
@@ -361,9 +517,14 @@ void ag_net_poll(void) {
         fail_final(22u); return;
     }
     if(net.serial.pending) {
-        if(net.sub==AG_SUB_BAUD_FAST && (uint16_t)(time-net.sent_at)>=750u) {
+        if(net.sub==AG_SUB_BAUD_TURBO && (uint16_t)(time-net.sent_at)>=750u) {
             net.serial.pending=net.serial.length=0;
             if(!start_baud(1u)) fail_final(23u);
+            return;
+        }
+        if(net.sub==AG_SUB_BAUD_FAST && (uint16_t)(time-net.sent_at)>=750u) {
+            net.serial.pending=net.serial.length=0;
+            if(!start_baud(2u)) fail_final(23u);
             return;
         }
         if(net.sub==AG_SUB_BAUD_FALL && (uint16_t)(time-net.sent_at)>=2000u) {
@@ -422,10 +583,23 @@ void ag_net_close(void) {
     if(net.phase && net.phase!=AG_NET_ERROR &&
        (net.flags & AG_F_BAUD_DONE) && net.sub==AG_SUB_NONE &&
        net.serial.phase==UM_READY &&
-       (net.ubrr==AG_UBRR_149148 || net.ubrr==AG_UBRR_115200) &&
-       UM_CANCEL_KERNEL(&net.serial,63u)) {
+       (net.ubrr==AG_UBRR_895K || net.ubrr==AG_UBRR_149148 || net.ubrr==AG_UBRR_115200) &&
+#ifdef AG_COPROC_BUILD
+       UM_CANCEL_WAIT(&net.serial,
+           ag_net_vblank_safe() ? (uint8_t)(63u - ag_uart_rx_count()) : 0u,
+           ag_rx_read(), now(), ag_wait_vblank())
+#else
+       UM_CANCEL_KERNEL(&net.serial,63u)
+#endif
+    ) {
         net_saved_ubrr=net.ubrr;
+#ifdef AG_COPROC_BUILD
+        /* Keep UART RX/TX alive for idle-boundary 0xA5 coproc rendering while
+         * PA7 stays parked in warm reusable mode! */
+        uart_cfg(net.ubrr,1u);
+#else
         uart_cfg(net.ubrr,0u);
+#endif
         net.phase=AG_NET_OFF;
         return;
     }

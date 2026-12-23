@@ -1,7 +1,30 @@
-# ArduGolf for Uzebox — Mode 23 Patch 25
+# ArduGolf for Uzebox — Coprocessor Edition (Patch 26)
 
-This build requires **128K SPI RAM** and an SD card. There is no 64K or
-internal-flash fallback.
+This build requires **128K SPI RAM**, an SD card, and an **ESP8266 UzeNet
+Coprocessor** (real hardware, CUzeboxEX, or the `uzenet.us/try/` web emulator).
+
+## Coprocessor 256-Color 3D, Music & UzeNet v4 (Patch 26)
+
+Patch 26 upgrades ArduGolf to a 256-color RGB332 ESP8266 Coprocessor edition
+(`ARDUGLF1`, build `2026122301`, embedded `UZROMID1` marker + `UZFILES1` asset
+trailer bundling `ARDUGOLF.DAT`):
+- **192×112 RGB332 4×4 CCC display** (`coproc/video_ccc.S`) with a **192×84
+  Z-buffered textured & directional-lit 3D viewport** (`TRI_TEX`, `TRI_Z`,
+  `GRAD_RECT`, `ALPHA50` shadows, `COPROC_FB_READ_DELTA`): 5 custom 32×32
+  textures, azure Classic daylight & twilight Serene sunset skies with water
+  shimmer, rolling hills, animated crimson flag, 3D shaded golf ball, glowing
+  cyan shot guide + bounce diamonds, and sunk-putt confetti.
+- **3 original seamless-looping IMA ADPCM golf soundtracks** (Title Clubhouse
+  Bossa Lounge, Classic Sunny Fairway, Serene Twilight) streaming from 128 KiB
+  SPI RAM + **6 IMA ADPCM golf & UI SFX** mixed at 15,734 Hz PWM (`X` toggles
+  music, `B` on Title toggles master audio).
+- **UzeNet v4 2P online multiplayer** over PA7 binary framing (`9600`/`115200`
+  entry, live `UN_SET_BAUD(894886, max_batch=12)` with `149148`/`115200`
+  fallback, Hayes `+++` escape for saved translink hardware, warm `UM_CANCEL`
+  reuse, `UM_STATUS_TEXT` v2, and idle-boundary `0x7E`/`0xA5` 3D coprocessor
+  multiplexing).
+
+See `PATCH26_COPROC_NOTES.txt` and `VALIDATION_PATCH26.json` for details.
 
 ## Uzenet UART-v4 networking (Patch 25)
 

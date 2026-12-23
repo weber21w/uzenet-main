@@ -10,6 +10,10 @@
 /default/ArduGolfClassic.dat
 /default/sdBase.local.S
 /data/ArduGolfCourses.dat
+/data/ARDUGOLF.DAT
+/music/
+/coproc/ag_textures.h
+/coproc/ag_sfx_data.h
 /tools/*.host
 /tools/packrom
 /network/compat.h

@@ -5,7 +5,7 @@ An ordinary controller shot tests animation and handoff. Short-putt fixtures
 then exercise each real hole's physics, settlement, ACK, scorecard and final
 results. This is not a full course played without fixtures or a hardware test.
 """
-import argparse,json,os,re,struct,subprocess,sys,time
+import argparse,json,os,re,shutil,struct,subprocess,sys,time
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 p=argparse.ArgumentParser(description=__doc__)
@@ -32,7 +32,7 @@ def match(i,field,n=1):return memory(i,symbols['ag_online']+offsets[field],n)
 def mval(i,field):return match(i,field)[0]
 def phase(i):return read(i,'net',net_offset+1)[net_offset]
 def button(i,mask):
-    cmd(i,f'SET_INPUT 0 {mask} 12');time.sleep(.25);cmd(i,'CLEAR_INPUT 0');time.sleep(.18)
+    cmd(i,f'SET_INPUT 0 {mask} 16');time.sleep(.32);cmd(i,'CLEAR_INPUT 0');time.sleep(.26)
 def wait(predicate,desc,seconds=35):
     end=time.monotonic()+seconds
     while time.monotonic()<end:
@@ -93,11 +93,12 @@ try:
     apiports=[]
     for i,record in enumerate(network.identities):
         cfg=record['config'];cfg.write_text(cfg.read_text().replace('ResidentBootloader=1','ResidentBootloader=0').replace('SpiRamPagesMode=8','SpiRamPagesMode=0'))
+        rom_copy=cfg.parent/'ARDUGOLF.UZE';shutil.copy2(ROOT/'default/ArduGolf.uze',rom_copy)
         apiport=port();apiports.append(apiport)
-        network.launch([a.emulator_root/'cuzebox','--headless','--config',cfg,'--api-port',apiport,ROOT/'default/ArduGolf.uze'],cwd=cfg.parent,env={**os.environ,'SDL_AUDIODRIVER':'dummy','SDL_VIDEODRIVER':'dummy'},name=f'emulator-{i}')
+        network.launch([a.emulator_root/'cuzebox','--headless','--config',cfg,'--api-port',apiport,rom_copy],cwd=cfg.parent,env={**os.environ,'SDL_AUDIODRIVER':'dummy','SDL_VIDEODRIVER':'dummy'},name=f'emulator-{i}')
         api=CUzeBoxApi(port=apiport);apis.append(api);api.wait_ready(20);cmd(i,'LOAD_SYMBOLS '+str(ROOT/'default/ArduGolf.elf'))
     (a.work/'api-ports.json').write_text(json.dumps(apiports))
-    wait(lambda:all(val(i,'ag_course_count')==2 and val(i,'ag_num_levels')==18 for i in range(2)),'course pack boot',30)
+    wait(lambda:all(val(i,'ag_course_count')==2 and val(i,'ag_num_levels')==18 and val(i,'g_coproc_info')==1 and val(i,'nframe')>=2 for i in range(2)),'course pack boot',30)
     print('PASS both AVR clients booted the single-UZE Classic/Serene pack',flush=True)
     for i in range(2):
         observed=[]
@@ -113,8 +114,10 @@ try:
     online(0);online(1);ready_pair()
     seats={read(i,'net',net_offset+2)[net_offset+1]:i for i in range(2)};assert len(seats)==2
     ubrrs=[read(i,'net',net_offset+10)[net_offset+9] for i in range(2)]
-    assert ubrrs==[23,23],('expected 149148 baud (UBRR=23)',ubrrs)
-    print('PASS course selection, TLS matchmaking, 149148 baud negotiation, assigned seats and explicit ready fence',seats,flush=True)
+    assert ubrrs in ([3,3],[23,23]),('expected 894886 (UBRR=3) or 149148 (UBRR=23)',ubrrs)
+    wait(lambda:all(val(i,'ag_online_coproc_up')==1 and val(i,'nframe')>=2 for i in range(2)),'online coproc mux init',15)
+    for i in range(2): cmd(i,'SCREENSHOT '+str(a.work.resolve()/f'online-{i}.png'))
+    print('PASS course selection, TLS matchmaking, high-speed baud negotiation, PA7+0xA5 3D coproc mux, assigned seats and explicit ready fence',seats,ubrrs,flush=True)
     # Spectator's controller cannot take a turn.
     spectator=seats[1];button(spectator,256);assert match(0,'turn',2)==[0,0]
     # A spectator can toggle their guide locally without changing turn state.
@@ -175,12 +178,8 @@ try:
     time.sleep(.5)
     for i in range(2):
         cmd(i,'PAUSE')
-        # Read the complete work/front buffers while paused; sparse text may be
-        # outside the first page, so check all pages.
-        totals={}
-        for name in ['sBuffer','front_buffer']:
-            totals[name]=sum(sum(memory(i,symbols[name]+offset,128)) for offset in range(0,1024,128))
-        assert totals['front_buffer']>0,('blank results framebuffer',totals)
+        fb_sum=sum(sum(cmd(i,f'READ_MEM SPIRAM {offset} 192')['values']) for offset in range(0,5376,192))
+        assert fb_sum>0,('blank results SPIRAM framebuffer',fb_sum)
         cmd(i,'SCREENSHOT '+str(a.work.resolve()/f'results-{i}.png'))
         cmd(i,'RESUME')
         assert memory(i,symbols['__bss_end'],a.guard_bytes)==[165]*a.guard_bytes,'stack guard'
@@ -196,7 +195,7 @@ try:
     raw_status=bytes(read(1,'net',net_offset)[net_offset-34:net_offset]).split(b'\0',1)[0].decode('ascii','replace')
     assert len(raw_status)>0,('expected UM_STATUS_TEXT on disconnect',raw_status)
     print('PASS disconnect UM_STATUS_TEXT:',repr(raw_status),flush=True)
-    button(1,1);assert val(1,'state')==0
+    button(1,1);wait(lambda:val(1,'state')==0,'error exit')
     result={'passed':True,'course_id':a.course,'initial_baud':a.baud,'negotiated_ubrr':ubrrs,'disconnect_status_text':raw_status,'holes':trace,'ordinary_shots':1,'short_putt_fixtures':True,'tls_identity_room_udp':True,'alternating_spectator':True,'cancel_rejoin':a.cancel_check,'disconnect':True,'stack_guard_bytes':a.guard_bytes,'aim_preview':True,'retained_shot_press':True,'physical_hardware_tested':False}
     result['online_cadence']=cadence
     result['shooter_and_spectator_guide_toggle']=True

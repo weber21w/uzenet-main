@@ -1,0 +1,48 @@
+ArduGolf Patch 26 - ESP8266 Coprocessor Edition (256-Color 3D, Music & UzeNet v4)
+=================================================================================
+
+Summary
+-------
+Patch 26 upgrades ArduGolf to a full ESP8266/WASM Coprocessor-powered 256-color
+3D edition while preserving all 18-hole Classic + 2-hole Serene courses, exact
+deterministic integer physics, L/R precision aiming, per-course EEPROM score and
+round-resume journals, and full UzeNet v4 2P online multiplayer (ARDUGLF1).
+
+Graphics & Coprocessor Rendering
+--------------------------------
+- Custom 192x112 RGB332 4x4 CCC display driver (coproc/video_ccc.S) streaming
+  from 128 KiB SPI RAM with zero HSYNC jitter.
+- 192x84 Z-buffered 3D viewport rendered on the ESP8266/WASM coprocessor via
+  COPROC_FB_OP_TRI_TEX, TRI_Z, GRAD_RECT, ALPHA50, and COPROC_FB_READ_DELTA:
+  - 5 custom 32x32 RGB332 textures (fairway stripes, putting green, terracotta
+    brick walls, cedar rails, ocean water) streamed from ARDUGOLF.DAT.
+  - Directional sun/sky lighting per triangle face, sunlit azure Classic theme
+    and golden twilight sunset Serene theme with animated shimmering water
+    reflection, parallax hills, waving crimson flag, 3D shaded golf ball,
+    glowing cyan dotted shot guide with bounce diamonds, and sunk-putt confetti.
+- Crisp 4x8 256-color Clubhouse HUD, full scorecards, high scores, help, and
+  UzeNet match lobby/results screens.
+
+Audio & Music
+-------------
+- 3 original seamless-looping IMA ADPCM golf soundtracks streamed from 128 KiB
+  SPI RAM (Title Clubhouse Bossa Lounge, Classic Sunny Fairway, Serene Twilight)
+  plus 6 IMA ADPCM golf/UI SFX clips mixed at 15,734 Hz PWM (X toggles music,
+  B on title toggles master audio).
+
+UzeNet v4 Networking (ARDUGLF1, build 2026122301)
+-------------------------------------------------
+- Standalone mode runs at 1,789,772 bps (with Hayes +++ escape for ESP modules
+  configured with saved translink).
+- Entering UzeNet resets cleanly into PA7 binary framing (9600/115200 bps),
+  negotiates 894,886 bps (max_batch=12) with 149,148/115,200 bps fallback, and
+  multiplexes 0xA5/0xA6 3D coprocessor frames at idle boundaries alongside live
+  0x7E UzeNet v4 match packets.
+- Warm UM_CANCEL_WAIT reuse keeps PA7 + 894,886 bps + uploaded 3D textures warm
+  between matches; UM_STATUS_TEXT v2 displays server disconnect/match notices.
+
+Packaging
+---------
+- Single-file ARDUGOLF.UZE (277,036 B) bundles ARDUGOLF.DAT (215,056 B: courses,
+  5 textures, and 3 ADPCM music tracks) inside a UZFILES1 trailer alongside the
+  UZROMID1 marker (ARDUGLF1, build 2026122301).
