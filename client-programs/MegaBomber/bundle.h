@@ -72,8 +72,11 @@
 #error MIDI sprite cache overlaps resume mailbox
 #endif
 
-/* Two release editions remain: MIDI/128K and 4-bit ADPCM/4 MiB. */
-#ifdef MEGABOMBER_ADPCM
+/* Release editions: MIDI/128K, 4-bit ADPCM/4 MiB, and Coprocessor/128K. */
+#ifdef MEGABOMBER_COPROC
+#define MB_BUNDLE_FILE_8_3 "MGABMBCPUZE"
+#define MB_BUNDLE_COPROC_SECTOR (MB_BUNDLE_ASSET_SECTOR+MB_BUNDLE_ASSET_SECTORS)
+#elif defined(MEGABOMBER_ADPCM)
 #define MB_BUNDLE_FILE_8_3 "MGABMB4XUZE"
 #else
 #define MB_BUNDLE_FILE_8_3 "MGABMBERUZE"

@@ -26,7 +26,7 @@ uint8_t um_cancel(UnMinimal *s,uint8_t body[2]){
 uint8_t um_set_baud(UnMinimal *s,uint8_t body[6],uint32_t baud){
     return um_set_baud_cap(s,body,baud,0);
 }
-uint8_t um_set_baud_cap(UnMinimal *s,uint8_t body[7],uint32_t baud,uint8_t max_batch){
+uint8_t um_set_baud_cap(UnMinimal *s,uint8_t *body,uint32_t baud,uint8_t max_batch){
     if(s->phase!=UM_READY || s->pending || s->length || max_batch>UN_ENCODED_MAX)return 0;
     body[0]=UN_SET_BAUD;body[1]=baud;body[2]=baud>>8;body[3]=baud>>16;body[4]=baud>>24;
     uint8_t n=5;

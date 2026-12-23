@@ -22,6 +22,7 @@
 #define RB_PA7_ACK_TIMEOUT   120u /* up to 2 s (allows deferred link start) */
 #define RB_CMD_TIMEOUT       120u
 #define RB_BAUD_SETTLE       3u   /* 50 ms for ESP TX drain + UART switch */
+#define RB_LINK_PING_FRAMES  12u  /* ~200 ms raw LINK_PING retry cadence */
 
 enum {
     DONE, TX, LINK, IDENTITY,
@@ -86,7 +87,7 @@ static void start_link(radio_boot_task_t *t, uint16_t now, uint16_t limit)
 {
     UzenetPlatformLinkPin(0u);
     wait_state(t, LINK, now, limit);
-    t->ping = (uint16_t)(now - 60u);
+    t->ping = (uint16_t)(now - RB_LINK_PING_FRAMES);
 }
 
 static void record_rx(radio_boot_task_t *t, uint8_t b)
@@ -190,7 +191,7 @@ void RadioBootBegin(radio_boot_task_t *t, uint8_t operation, uint16_t now,
         wait_state(t, TX, now, frames);
         return;
     }
-    /* Both RADIO_BOOT_RESUME and RADIO_BOOT_BAUD use a binary PA7 session. */
+    /* RADIO_BOOT_START, RADIO_BOOT_RESUME, and RADIO_BOOT_BAUD use a binary PA7 session. */
     UzenetPlatformLinkPin(0u);
     UzenetPlatformUartFlushRx();
     wait_state(t, PA7_ARM, now, RB_PA7_ACK_TIMEOUT);
@@ -254,7 +255,8 @@ uint8_t RadioBootPoll(radio_boot_task_t *t, uint16_t now)
             if (t->exit_result != UZENET_BOOT_OK) {
                 finish(t, t->exit_result);
             } else {
-                start_link(t, now, t->operation == RADIO_BOOT_BAUD ? 300u : 1800u);
+                start_link(t, now, t->operation == RADIO_BOOT_BAUD ? 300u :
+                                   t->operation == RADIO_BOOT_START ? 900u : 1800u);
             }
         }
         return t->state == DONE;
@@ -270,7 +272,7 @@ uint8_t RadioBootPoll(radio_boot_task_t *t, uint16_t now)
 
     if (t->state == LINK) {
         link_pulse(t, now);
-        if ((uint16_t)(now - t->ping) >= 60u) {
+        if ((uint16_t)(now - t->ping) >= RB_LINK_PING_FRAMES) {
             if (UzenetPlatformUartTryPut(UZENET_CMD_LINK_PING)) t->ping = now;
         }
     }
@@ -297,8 +299,8 @@ uint8_t RadioBootPoll(radio_boot_task_t *t, uint16_t now)
         if (t->state == PA7_ENTRY) {
             if (type == RB_RSP_ENTERED && n == 11u &&
                 t->rx_buf[1] == 'U' && t->rx_buf[2] == 'N' && t->rx_buf[3] == RB_PROTO_VER) {
-                if (t->operation == RADIO_BOOT_RESUME) {
-                    uint8_t action = 0u;
+                if (t->operation == RADIO_BOOT_START || t->operation == RADIO_BOOT_RESUME) {
+                    uint8_t action = 1u;
                     send_un(t, RB_CMD_LINK_CTRL, &action, 1u, LINK_CHECK, now, RB_CMD_TIMEOUT);
                 } else {
                     send_features(t, now);
@@ -311,8 +313,11 @@ uint8_t RadioBootPoll(radio_boot_task_t *t, uint16_t now)
                 uint8_t wifi = t->rx_buf[3];
                 t->link_status = wifi ? '2' : '5';
                 t->link_mode = saved ? '1' : '0';
-                if (!wifi) { send_exit(t, 0u, UZENET_BOOT_NO_WIFI, now); return 0u; }
                 if (!saved) { send_exit(t, 0u, UZENET_BOOT_NOT_SET_UP, now); return 0u; }
+                if (!wifi && t->operation == RADIO_BOOT_RESUME) {
+                    send_exit(t, 0u, UZENET_BOOT_NO_WIFI, now);
+                    return 0u;
+                }
                 send_features(t, now);
                 return 0u;
             }

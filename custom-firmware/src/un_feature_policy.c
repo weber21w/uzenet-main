@@ -96,6 +96,16 @@ static bool volatile_mode(wifi_mode_t mode)
     esp_err_t restore=__real_esp_wifi_set_storage(storage);
     return e==ESP_OK && restore==ESP_OK;
 }
+#ifndef UN_FEATURE_POLICY_HOST_TEST
+bool un_wifi_set_sta_config_ram(wifi_config_t *cfg)
+{
+    /* Apply volatile fast-connect hints in RAM without altering flash NVS. */
+    if(__real_esp_wifi_set_storage(WIFI_STORAGE_RAM)!=ESP_OK)return false;
+    esp_err_t e=esp_wifi_set_config(WIFI_IF_STA,cfg);
+    esp_err_t restore=__real_esp_wifi_set_storage(storage);
+    return e==ESP_OK && restore==ESP_OK;
+}
+#endif
 struct change { uint32_t old,next; SemaphoreHandle_t done; int result; };
 static void tcpip_change(void *arg)
 {

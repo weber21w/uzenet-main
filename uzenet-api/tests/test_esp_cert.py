@@ -28,10 +28,14 @@ def main() -> None:
     entries = parse_esp_certificate(first)
     assert [name for name, _ in entries] == ["certificate", "private_key"]
     assert b"-----BEGIN CERTIFICATE-----" in entries[0][1]
-    assert b"-----BEGIN RSA PRIVATE KEY-----" in entries[1][1]
+    assert b"-----BEGIN EC PRIVATE KEY-----" in entries[1][1]
     cert_bin, key_bin = esp_certificate_partition_images(first)
     assert cert_bin[:2] == b"\xf1\xf1" and len(cert_bin) % 4 == 0
     assert key_bin[:2] == b"\xf1\xf1" and len(key_bin) % 4 == 0
+
+    rsa_bundle = generate_esp_certificate(key_type="rsa-2048")
+    rsa_entries = parse_esp_certificate(rsa_bundle)
+    assert b"-----BEGIN RSA PRIVATE KEY-----" in rsa_entries[1][1]
 
     with tempfile.TemporaryDirectory(prefix="uzenet-cert-test-") as temp:
         first_path = Path(temp) / "first.bin"
@@ -47,7 +51,7 @@ def main() -> None:
         assert first_info["certificate_serial"] and all(ch in "0123456789ABCDEF" for ch in first_info["certificate_serial"])
         assert first_info["certificate_serial"] != second_info["certificate_serial"]
 
-    print("PASS: unique RSA-2048 ESP-AT v2.3 UZP2 client_cert/client_key generation and validation")
+    print("PASS: unique ECDSA P-256 and RSA-2048 ESP-AT v2.3 UZP2 client_cert/client_key generation and validation")
 
 
 if __name__ == "__main__":

@@ -9,32 +9,38 @@
     ldi r23,5
 1:  dec r23
     brne 1b
-    nop
+    rjmp .
 .endm
 .section .text.jnb_text_row,"ax",@progbits
 .global jnb_text_row
+.global jnb_text_row_n
 .type jnb_text_row,@function
+.type jnb_text_row_n,@function
 jnb_text_row:
- .irp r,r14,r15,r16,r28,r29
+    ldi r20,30
+jnb_text_row_n:
+ .irp r,r14,r15,r16,r17,r28,r29
     push \r
  .endr
     movw r14,r24
     movw r28,r22
+    mov r17,r20
     ldi r16,8
 1:  movw r24,r14
     movw r22,r28
-    ldi r20,30
+    mov r20,r17
     rcall JnbTextLine
     ldi r18,1
     add r14,r18
     adc r15,r1
     dec r16
     brne 1b
- .irp r,r29,r28,r16,r15,r14
+ .irp r,r29,r28,r17,r16,r15,r14
     pop \r
  .endr
     ret
 .size jnb_text_row,.-jnb_text_row
+.size jnb_text_row_n,.-jnb_text_row_n
 
 .section .text.JnbTextLine,"ax",@progbits
 .global JnbTextLine

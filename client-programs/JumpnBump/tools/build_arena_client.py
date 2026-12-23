@@ -21,6 +21,8 @@ for line in source.splitlines():
     elif re.match(r'\s*\.(text|data|bss)\b',line):debug=False
     if debug or re.match(r'\s*\.(file|loc|cfi_\w+|ident)\b',line):continue
     rows.append(line)
+local_funcs={m.group(1) for line in rows if (m:=re.match(r'^\s*\.type\s+([A-Za-z0-9_.]+),\s*@function\b',line))}
+rows=[re.sub(r'^(\s*)(call|jmp)(\s+)([A-Za-z0-9_.]+)\s*$',lambda m: f'{m.group(1)}r{m.group(2)}{m.group(3)}{m.group(4)}' if m.group(4) in local_funcs else m.group(0),line) for line in rows]
 args.output.write_text('/* Native arena transport, compiled from JnbUzeNet.c with AVR GCC 7.3.0.\n * Maintained production assembly; no LTO or runtime C frontend. */\n'+'\n'.join(rows)+'\n')
 record={'compiler':subprocess.check_output([flags[0],'--version'],text=True).splitlines()[0],
         'reference_sha256':hashlib.sha256((root/'JnbUzeNet.c').read_bytes()).hexdigest(),

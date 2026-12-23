@@ -6,3 +6,4 @@ static TimerHandle_t xTimerCreate(const char *name,unsigned period,int reload,
 }
 static int mock_timer_start_result=pdPASS;
 static int xTimerStart(TimerHandle_t timer,unsigned wait) {(void)timer;(void)wait;return mock_timer_start_result;}
+static inline int xTimerChangePeriod(TimerHandle_t timer,unsigned period,unsigned wait) {(void)timer;(void)period;(void)wait;return mock_timer_start_result;}

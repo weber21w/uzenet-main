@@ -102,6 +102,62 @@ static void un_diag_fault(uint32_t code){
 void un_diag_rx_fault(uint8_t reason){
     if(reason==UN_RX_CRC)un_diagnostics.crc++;else un_diagnostics.malformed++;
 }
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST)
+#include "un_wifi_fast.h"
+#include "nvs.h"
+extern bool un_wifi_set_sta_config_ram(wifi_config_t *cfg);
+static UnWifiFastState un_wifi_fast;
+static uint8_t un_wifi_fast_nvs_tried;
+static void un_wifi_fast_load(void){
+    if(un_wifi_fast_nvs_tried)return;
+    un_wifi_fast_nvs_tried=1u;
+    nvs_handle handle;size_t sz=sizeof(un_wifi_fast.hint);
+    if(nvs_open("uzenet",NVS_READONLY,&handle)!=ESP_OK)return;
+    esp_err_t r=nvs_get_blob(handle,"wfast",&un_wifi_fast.hint,&sz);
+    nvs_close(handle);
+    if(r==ESP_OK && sz==sizeof(un_wifi_fast.hint) && unwf_valid(&un_wifi_fast.hint))
+        un_wifi_fast.loaded=1u;
+    else memset(&un_wifi_fast.hint,0,sizeof(un_wifi_fast.hint));
+}
+static void un_wifi_fast_apply(void){
+    wifi_config_t cfg;
+    un_wifi_fast_load();
+    if(!un_wifi_fast.loaded || un_wifi_fast.applied || un_wifi_fast.connected)return;
+    if(esp_wifi_get_config(WIFI_IF_STA,&cfg)!=ESP_OK)return;
+    if(!unwf_should_apply(&un_wifi_fast,cfg.sta.ssid,sizeof(cfg.sta.ssid),
+                          cfg.sta.bssid_set,cfg.sta.channel))return;
+    cfg.sta.scan_method=WIFI_FAST_SCAN;
+    cfg.sta.bssid_set=true;
+    memcpy(cfg.sta.bssid,un_wifi_fast.hint.bssid,6u);
+    cfg.sta.channel=un_wifi_fast.hint.channel;
+    if(un_wifi_set_sta_config_ram(&cfg))un_wifi_fast.applied=1u;
+}
+static void un_wifi_fast_clear_ram(void){
+    wifi_config_t cfg;
+    if(esp_wifi_get_config(WIFI_IF_STA,&cfg)!=ESP_OK)return;
+    cfg.sta.scan_method=WIFI_ALL_CHANNEL_SCAN;
+    cfg.sta.bssid_set=false;
+    memset(cfg.sta.bssid,0,6u);
+    cfg.sta.channel=0u;
+    (void)un_wifi_set_sta_config_ram(&cfg);
+}
+static void un_wifi_fast_service(void){
+    UnWifiFastHint copy;
+    bool pending=false;
+    taskENTER_CRITICAL();
+    if(un_wifi_fast.save_pending){
+        copy=un_wifi_fast.pending;
+        un_wifi_fast.save_pending=0u;
+        pending=true;
+    }
+    taskEXIT_CRITICAL();
+    if(!pending || !unwf_valid(&copy))return;
+    nvs_handle handle;
+    if(nvs_open("uzenet",NVS_READWRITE,&handle)!=ESP_OK)return;
+    if(nvs_set_blob(handle,"wfast",&copy,sizeof(copy))==ESP_OK)(void)nvs_commit(handle);
+    nvs_close(handle);
+}
+#endif
 static void un_diag_wifi(void *arg,esp_event_base_t base,int32_t event,void *data){
     (void)arg;(void)base;
 #ifdef CONFIG_UN_NETWORK_BENCH
@@ -126,9 +182,25 @@ static void un_diag_wifi(void *arg,esp_event_base_t base,int32_t event,void *dat
         un_wifi_diag.disconnects++;
         if(data)un_wifi_diag.reason=((wifi_event_sta_disconnected_t*)data)->reason;
         un_failure_wifi(false,data?((wifi_event_sta_disconnected_t*)data)->reason:0);
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST)
+        if(unwf_on_disconnected(&un_wifi_fast))un_wifi_fast_clear_ram();
+#endif
     }else if(event==WIFI_EVENT_STA_CONNECTED){
         UN_RT_WIFI(true);un_wifi_diag.connections++;un_failure_wifi(true,0);
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST)
+        if(data){
+            const wifi_event_sta_connected_t *c=(const wifi_event_sta_connected_t *)data;
+            taskENTER_CRITICAL();
+            (void)unwf_on_connected(&un_wifi_fast,c->ssid,c->ssid_len,c->bssid,c->channel);
+            taskEXIT_CRITICAL();
+        }
+#endif
     }
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST)
+    else if(event==WIFI_EVENT_STA_START){
+        un_wifi_fast_apply();
+    }
+#endif
 }
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST)
 #include "tcpip_adapter.h"
@@ -186,6 +258,9 @@ static void un_diag_ip(void *arg,esp_event_base_t base,int32_t event,void *data)
     un_startup_wifi(&un_startup_trace,ms,4,0);
 #endif
     taskEXIT_CRITICAL();
+#ifdef CONFIG_UN_DEFERRED_LINK
+    un_link_on_got_ip();
+#endif
 }
 void un_ssl_timing_mark(const void *owner,unsigned stage,int result){
 #ifdef CONFIG_UN_LOW_LATENCY
@@ -298,6 +373,7 @@ void un_wifi_init_complete(void){
 #ifdef CONFIG_UN_STARTUP_TRACE
     un_startup_wifi_mark(6,0);
 #endif
+    un_wifi_fast_apply();
     un_diag_wifi_register();un_diag_ip_register();
 }
 #endif

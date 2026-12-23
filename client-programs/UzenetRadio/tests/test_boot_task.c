@@ -11,7 +11,7 @@ static uint32_t baud, esp_baud;
 static uint16_t esp_features;
 static uint16_t frame_now, run_start, link_delay;
 static unsigned link_ctrl_calls, features_calls, set_baud_calls, exit_calls;
-static uint8_t last_exit_mode;
+static uint8_t last_exit_mode, last_link_ctrl_action;
 
 /* PA7 binary session simulator */
 static uint8_t pin_low, esp_ack_frames, session_active, entered_sent, exit_armed;
@@ -65,7 +65,7 @@ static void reset(void)
     baud = 9600u; esp_baud = 9600u; esp_features = 0u;
     frame_now = run_start = link_delay = 0u;
     link_ctrl_calls = features_calls = set_baud_calls = exit_calls = 0u;
-    last_exit_mode = 0xffu;
+    last_exit_mode = 0xffu; last_link_ctrl_action = 0xffu;
     pin_low = esp_ack_frames = session_active = entered_sent = exit_armed = 0u;
     high_frames = low_frames = 0u;
     pin_pulses = pin_first_low = pin_last_length = pin_low_at = 0u;
@@ -114,6 +114,7 @@ static void handle_un(const uint8_t *f, uint8_t n)
     uint8_t type = f[0];
     if (type == 0x0bu && n == 2u) {
         ++link_ctrl_calls;
+        last_link_ctrl_action = f[1];
         if (silent_check) return;
         uint8_t rep[8] = { sim_saved, sim_state, sim_wifi, sim_tls, 0x01, 0x02, 0x03, 0x04 };
         send_un(0x8bu, rep, 8u);
@@ -217,9 +218,25 @@ int main(void)
     reset(); RadioBootBegin(&t, RADIO_BOOT_IDENTIFY, 0u, 300u, 0u, rom); run(&t, 0u, 301u);
     assert(t.result == UZENET_BOOT_OK && t.received == 10u && t.bytes[0] == 0x36u && t.bytes[9] == 9u);
 
-    /* 3. Binary PA7 RESUME: happy path (UN_LINK_CTRL -> UN_SET_FEATURES -> UN_EXIT(1) -> LINK_PING) */
+    /* 3. Binary PA7 START: starts held link with action=1 even while Wi-Fi is still joining */
+    reset(); sim_wifi = 0u; sim_saved = 1u; link_delay = 25u;
+    RadioBootBegin(&t, RADIO_BOOT_START, 65500u, 0u, 0u, 0); run(&t, 65500u, 300u);
+    assert(t.result == UZENET_BOOT_OK && link_ctrl_calls == 1u && last_link_ctrl_action == 1u);
+    assert(features_calls == 1u && esp_features == 0x3ffeu && exit_calls == 1u && last_exit_mode == 1u);
+
+    /* START still fails fast when no UzeNet link is configured */
+    reset(); sim_wifi = 0u; sim_saved = 0u;
+    RadioBootBegin(&t, RADIO_BOOT_START, 0u, 0u, 0u, 0); run(&t, 0u, 300u);
+    assert(t.result == UZENET_BOOT_NOT_SET_UP && link_ctrl_calls == 1u && !features_calls && last_exit_mode == 0u);
+
+    /* START reports RADIO_BOOT_STAGE_ESCAPE when ESP does not answer PA7 (triggers reset fallback) */
+    reset(); silent_entry = 1u;
+    RadioBootBegin(&t, RADIO_BOOT_START, 0u, 0u, 0u, 0); run(&t, 0u, 300u);
+    assert(t.result == UZENET_BOOT_BAUD_FAILED && RadioBootFailureStage(&t) == RADIO_BOOT_STAGE_ESCAPE && !pin_low);
+
+    /* 4. Binary PA7 RESUME: happy path (UN_LINK_CTRL -> UN_SET_FEATURES -> UN_EXIT(1) -> LINK_PING) */
     reset(); RadioBootBegin(&t, RADIO_BOOT_RESUME, 65500u, 0u, 0u, 0); run(&t, 65500u, 300u);
-    assert(t.result == UZENET_BOOT_OK && link_ctrl_calls == 1u && features_calls == 1u && exit_calls == 1u);
+    assert(t.result == UZENET_BOOT_OK && link_ctrl_calls == 1u && last_link_ctrl_action == 1u && features_calls == 1u && exit_calls == 1u);
     assert(esp_features == 0x3ffeu && last_exit_mode == 1u && !session_active && !pin_low && !reopens);
 
     /* 4. Binary PA7 RESUME diagnosis: no Wi-Fi and not set up */

@@ -1,6 +1,7 @@
 /* Browser relay adapter for the shared custom-firmware UART v4 endpoint.
  * Calls are serialized by the bridge event loop; each socket owns its context. */
 #include "un_endpoint.h"
+#include "un_flow.h"
 #include <openssl/hmac.h>
 #include <openssl/rand.h>
 #include <stdlib.h>
@@ -44,6 +45,25 @@ void browser_feed(Browser *b,const uint8_t *p,unsigned n,uint32_t now){
         unsigned got=un_receive(&b->rx,p[i]);
         if(got==1 && b->rx.data[0]==UN_CANCEL)
             ue_cancel_control(&b->endpoint,&b->game,&b->client,now);
+        else if(got && b->rx.data[0]==UN_SET_BAUD){
+            if(got==5 || (got==6 && b->rx.data[5]>=1u && b->rx.data[5]<=UN_ENCODED_MAX)){
+                uint32_t baud=(uint32_t)b->rx.data[1]|((uint32_t)b->rx.data[2]<<8)|
+                              ((uint32_t)b->rx.data[3]<<16)|((uint32_t)b->rx.data[4]<<24);
+                uint8_t cap=(got==6)?b->rx.data[5]:0u;
+                if(baud>=9600u && baud<=2000000u){
+                    uint8_t batch=(uint8_t)UN_PA7_TX_BATCH_FOR_BAUD(baud);
+                    if(cap && cap<batch)batch=cap;
+                    uint8_t reply[5]={(uint8_t)baud,(uint8_t)(baud>>8),(uint8_t)(baud>>16),(uint8_t)(baud>>24),batch};
+                    un_send(UN_SET_BAUD_REPLY,reply,5);
+                }else{
+                    uint8_t err[2]={UN_SET_BAUD,1};
+                    un_send(UN_ERROR,err,2);
+                }
+            }else{
+                uint8_t err[2]={UN_SET_BAUD,1};
+                un_send(UN_ERROR,err,2);
+            }
+        }
         else if(got && b->rx.data[0]==UE_REQUEST)
             ue_command(&b->endpoint,&b->game,&b->client,b->rx.data+1,got-1,now);
         else if(got && b->rx.data[0]==UN_SNAPSHOT_WRITE)

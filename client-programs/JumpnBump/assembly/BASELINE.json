@@ -35,7 +35,7 @@
     "videoModeRcProAm/videoMode.h": "55be1ad4c2d7ae977a0c4ba334844d38b975a7d0a34dd39b2f08bfc5e181ac02",
     "rcproam_spivram_mode.h": "f16a5e69575059ced6000389ae0fda80b006bd20c6cfe9ed6a7796864cef1469",
     "audio/m18_bootfs.h": "ee48c2559ac956afca230aabb4e02b24ad2bd2d7688fcda3f484e38e4d39cb05",
-    "audio/JnbAudio.h": "9a97b43f362af67e0909eab95a27028ca21c9d34e5ef1a9936777f7caa766b64",
+    "audio/JnbAudio.h": "b08bca458788fb067a072810bd7cf95767fd2253eef261284fe254b91dda668f",
     "audio/jnb_edge_cache.h": "22ab05438e5db48305b61e37dfc7eb01a19ee6d225a9ff4de4637400d40d0118",
     "network/jnb_net_memory.h": "cd2fb23b715415e0f9bceabec4c94b49c898111f269a888ff494707c362854e8",
     "data/mode18_foreground_presence.inc": "355accdc019e4f0f4bf177cdaae15b3c54e87e554b4c021bc24aeaafc2b41ed1",
@@ -75,7 +75,7 @@
     "kernel/uzeboxCore.c": "5befb2102aa53206000ea79f586522c412994a0b2599612f00ac59b84201547e",
     "audio/jnb_bootfs.c": "52f2e3a762639ea447b511882f8be22b1c1ed4ad286e279ea7e3e5aa9eaad4dd",
     "JnbUzeNet.c": "39a4b69aa11659c3aaa7e41841e039179ae03dc50e624c94fabe18b6f07e18bf",
-    "audio/JnbAudio.c": "9d645f61a2253cc7563da231f284faf45cbd1affce5f0e052e4b6b4de3d6445c",
+    "audio/JnbAudio.c": "a4080abc471ff54791359494affca122868973ae12950180028e0fe65cad26fe",
     "rcproam_spivram_mode.c": "1eac09ceafb289c748734ff80d191868ecbd977f2fdbf9e5ecfdf22d36b7ab99",
     "audio/jnb_diskio.c": "9ed1d64c76bf2e2829877bcd5dd46e5b8a2b1706389292de2456c3569998b6c6"
   }

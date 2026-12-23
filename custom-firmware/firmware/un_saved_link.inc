@@ -45,7 +45,11 @@ TimerHandle_t __real_xTimerCreate(const char *const name,const TickType_t period
 static volatile uint8_t un_link_state=UNSL_NONE;
 static uint8_t un_link_saved;
 static uint8_t un_link_tls_active;
+static volatile uint8_t un_link_fast_backoff;
 static TimerHandle_t un_link_reconnect;
+#ifdef CONFIG_IDF_TARGET_ESP8266
+static void un_tls_session_clear(void);
+#endif
 static UnLinkPulse un_link_pulse;
 static volatile bool un_link_requested;
 static UnLinkRecord un_link_rec;
@@ -181,17 +185,32 @@ static void __attribute__((noinline)) un_link_go(void){
     if(at_get_transmission_mode()&2)esp_at_transmit_terminal();
     (void)xTimerStop(un_link_reconnect,pdMS_TO_TICKS(100));
     at_socket_client_cleanup_all_task();
-    /* 2. Apply UzeNet link settings in RAM only. */
+    /* 2. Apply UzeNet link settings in RAM only. Use a short reconnect interval
+     *    while waiting for initial Wi-Fi/IP so startup does not stall 1 s per
+     *    poll, and restore the saved backoff once passthrough comes up. */
     g_at_ipmux=0;
     (void)at_ssl_client_config_set(0,un_link_rec.auth,un_link_rec.pki,(int8_t)un_link_rec.ca);
-    (void)at_set_transmit_reconnect_interval(un_link_rec.reconnect?un_link_rec.reconnect:10u);
+    (void)at_set_transmit_reconnect_interval(unsl_reconnect_100ms(&un_link_rec,1));
     if(un_link_rec.kind==UN_LINK_KIND_SSLV6)at_ipv6_set(1);
     un_link_tls_active=1u;
-    /* 3. Build stock-format 144-byte record in RAM and start reconnect timer. */
+    un_link_fast_backoff=1u;
+    /* 3. Build stock-format 144-byte record in RAM and fire reconnect timer
+     *    promptly (10 ms instead of waiting a full 1000 ms period). */
     unsl_to_stock(&un_link_rec,un_link_record);
     __real_at_trans_client_init(un_link_record);
+    TickType_t kick=pdMS_TO_TICKS(UN_LINK_FAST_KICK_MS);
+    if(!kick)kick=1;
     un_link_state=(at_get_transmission_mode()&2) &&
-        xTimerStart(un_link_reconnect,pdMS_TO_TICKS(100))==pdPASS?UNSL_STARTED:UNSL_FAILED;
+        xTimerChangePeriod(un_link_reconnect,kick,pdMS_TO_TICKS(100))==pdPASS?UNSL_STARTED:UNSL_FAILED;
+    if(un_link_state!=UNSL_STARTED)un_link_fast_backoff=0u;
+}
+/* Trigger an immediate reconnect check as soon as DHCP delivers an IP. */
+static void un_link_on_got_ip(void){
+    if(un_link_state==UNSL_STARTED && un_link_reconnect && !un_transparent){
+        TickType_t kick=pdMS_TO_TICKS(UN_LINK_FAST_KICK_MS);
+        if(!kick)kick=1;
+        (void)xTimerChangePeriod(un_link_reconnect,kick,0);
+    }
 }
 #ifdef CONFIG_IDF_TARGET_ESP32C3
 #define UN_LINK_START_STACK 4096
@@ -224,6 +243,10 @@ static bool un_link_entry_ready(void){
     return step==UNSL_ENTER;
 }
 static void un_link_service(void){
+    if(un_link_fast_backoff && un_transparent){
+        un_link_fast_backoff=0u;
+        (void)at_set_transmit_reconnect_interval(unsl_reconnect_100ms(&un_link_rec,0));
+    }
     if(!un_link_requested)return;
     un_link_requested=false;
     if(!un_session.active && un_link_claim())(void)un_link_spawn();
@@ -298,6 +321,9 @@ static uint8_t un_link_save_setup(uint8_t count){
     if(!un_link_nvs_store(&rec))return ESP_AT_RESULT_CODE_ERROR;
     memcpy(&un_link_rec,&rec,sizeof rec);
     un_link_saved=1u;
+#ifdef CONFIG_IDF_TARGET_ESP8266
+    un_tls_session_clear();
+#endif
     if(un_link_state==UNSL_NONE || un_link_state==UNSL_FAILED)un_link_state=UNSL_HELD;
     return ESP_AT_RESULT_CODE_OK;
 }
@@ -306,6 +332,9 @@ static uint8_t un_link_delete(uint8_t *name){
     if(!un_link_nvs_erase())return ESP_AT_RESULT_CODE_ERROR;
     memset(&un_link_rec,0,sizeof un_link_rec);
     un_link_saved=0u;
+#ifdef CONFIG_IDF_TARGET_ESP8266
+    un_tls_session_clear();
+#endif
     if(un_link_state==UNSL_HELD || un_link_state==UNSL_FAILED)un_link_state=UNSL_NONE;
     return ESP_AT_RESULT_CODE_OK;
 }

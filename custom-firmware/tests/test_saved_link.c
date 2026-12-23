@@ -2,6 +2,8 @@
 #include <assert.h>
 #include <stdio.h>
 #include "un_saved_link.h"
+#include "un_tls_session.h"
+#include "un_wifi_fast.h"
 #include "un_session.h"
 
 /* The entry sampler links with the session codec; nothing is sent here. */
@@ -138,9 +140,63 @@ int main(void){
         stock[72]=34567u&0xffu;stock[73]=34567u>>8;stock[2]=0;assert(!unsl_from_stock(stock,&loaded));
         stock[2]=2;stock[0]=0;assert(!unsl_from_stock(stock,&loaded));
         rec.auth=4;assert(!unsl_valid(&rec));
+        /* Fast initial reconnect interval vs steady saved reconnect backoff. */
+        rec.auth=3;rec.reconnect=15u;
+        assert(unsl_reconnect_100ms(&rec,1)==UN_LINK_FAST_RETRY_100MS);
+        assert(unsl_reconnect_100ms(&rec,0)==15u);
+        rec.reconnect=0u;
+        assert(unsl_reconnect_100ms(&rec,0)==10u);
+    }
+    /* Fast Wi-Fi reconnect hint (BSSID + channel) validation & fallback. */
+    {
+        UnWifiFastState wf={0};
+        const uint8_t ssid[]="HomeNet";
+        const uint8_t other[]="OtherNet";
+        const uint8_t bssid[6]={0xaa,0xbb,0xcc,0xdd,0xee,0x01};
+        const uint8_t bssid2[6]={0xaa,0xbb,0xcc,0xdd,0xee,0x02};
+        assert(!unwf_should_apply(&wf,ssid,7,0,0));
+        assert(unwf_on_connected(&wf,ssid,7,bssid,6)==1);
+        assert(wf.loaded && wf.save_pending && unwf_valid(&wf.hint));
+        /* Identical reconnect does not rewrite NVS. */
+        wf.save_pending=0;
+        assert(unwf_on_connected(&wf,ssid,7,bssid,6)==0 && !wf.save_pending);
+        /* Next boot: hint applies for matching SSID when user did not pin. */
+        wf.connected=0;wf.applied=0;
+        assert(unwf_should_apply(&wf,ssid,7,0,0)==1);
+        assert(unwf_should_apply(&wf,other,8,0,0)==0);
+        assert(unwf_should_apply(&wf,ssid,7,1,0)==0);
+        assert(unwf_should_apply(&wf,ssid,7,0,11)==0);
+        /* Disconnect before connecting clears RAM hint for full-scan fallback. */
+        wf.applied=1;
+        assert(unwf_on_disconnected(&wf)==1 && !wf.applied);
+        assert(unwf_on_disconnected(&wf)==0);
+        /* Channel/BSSID change updates hint and queues one NVS save. */
+        assert(unwf_on_connected(&wf,ssid,7,bssid2,11)==1 && wf.save_pending && wf.hint.channel==11);
+        /* Corrupt checksum is rejected. */
+        wf.connected=0;wf.hint.check^=1u;
+        assert(!unwf_valid(&wf.hint) && !unwf_should_apply(&wf,ssid,7,0,0));
+    }
+    /* TLS 1.2 persisted session ticket framing, host-binding, and corruption checks. */
+    {
+        uint8_t packed[128], body[24];
+        for(unsigned i=0;i<sizeof(body);++i)body[i]=(uint8_t)(0x41u+i);
+        uint32_t h1=unts_endpoint_hash("uzenet.us",34567u,3u,0u,1u);
+        uint32_t h2=unts_endpoint_hash("other.us",34567u,3u,0u,1u);
+        uint32_t h3=unts_endpoint_hash("uzenet.us",34568u,3u,0u,1u);
+        assert(h1!=h2 && h1!=h3);
+        size_t n=unts_pack(packed,sizeof(packed),h1,body,sizeof(body));
+        assert(n==sizeof(UnTlsTicketHeader)+sizeof(body));
+        const uint8_t *out=NULL;size_t out_len=0;
+        assert(unts_unpack(packed,n,h1,&out,&out_len)==1);
+        assert(out_len==sizeof(body) && memcmp(out,body,sizeof(body))==0);
+        assert(unts_unpack(packed,n,h2,&out,&out_len)==0);
+        assert(unts_unpack(packed,n-1u,h1,&out,&out_len)==0);
+        packed[sizeof(UnTlsTicketHeader)+3]^=0x80u;
+        assert(unts_unpack(packed,n,h1,&out,&out_len)==0);
+        assert(unts_pack(packed,sizeof(UnTlsTicketHeader)+4u,h1,body,sizeof(body))==0);
     }
     puts("PASS: a UN session entry starts a held link once and enters on passthrough, a failed start or after 50 ms");
     puts("PASS: saved-link start pulse 150..400 ms after 100 ms high, one per pulse, wrap-safe, disjoint from the 20..100 ms entry pulse; boot holds only an enabled link with deferral on");
-    puts("PASS: separate uzenet/link record validation, stock conversion, SSL/SSLv6 migration filter");
+    puts("PASS: separate uzenet/link record validation, stock conversion, SSL/SSLv6 migration filter, fast reconnect interval, and Wi-Fi BSSID/channel fast-connect fallback");
     return 0;
 }

@@ -10,6 +10,41 @@ def replace(label,expected,replacement):
     assert code(source[start:end])==code(expected),'Shared '+label+' changed; review overlay'
     if replacement is not None:source=source[:start]+replacement+'\n\n\n'+source[end:]
 
+replace('SpiRamReadU8','''SpiRamReadU8:
+ cbi SR_PORT,SR_PIN
+ ldi r25,0x03
+ out SR_DR,r25
+ call spiram_address
+ ldi r25,4
+ dec r25
+ brne .-4
+ ldi r25,0xFF
+ out SR_DR,r25
+ ldi r25,5
+ dec r25
+ brne .-4
+ ldi r25,0
+ in r24,SR_DR
+ sbi SR_PORT,SR_PIN
+ ret
+''','''SpiRamReadU8:
+ cbi SR_PORT,SR_PIN
+ ldi r25,0x03
+ out SR_DR,r25
+ call spiram_address
+ ldi r25,4
+ dec r25
+ brne .-4
+ ldi r25,0xFF
+ out SR_DR,r25
+ ldi r25,5
+ dec r25
+ brne .-4
+ rjmp .
+ in r24,SR_DR
+ sbi SR_PORT,SR_PIN
+ ret
+''')
 replace('SpiRamReadInto','''SpiRamReadInto:
  cbi SR_PORT,SR_PIN
  ldi r25,0x03
@@ -42,7 +77,41 @@ spiramri_endl:
  st X+,r24
  sbi SR_PORT,SR_PIN
  ret
-''',None)
+''','''SpiRamReadInto:
+ cbi SR_PORT,SR_PIN
+ ldi r25,0x03
+ out SR_DR,r25
+ call spiram_address
+ ldi r25,4
+ dec r25
+ brne .-4
+ ldi r25,0xFF
+ out SR_DR,r25
+ movw XL,r20
+ rjmp .
+ rjmp .
+spiramri_loop:
+ subi r18,1
+ sbci r19,0
+ breq spiramri_endl
+ ldi r24,3
+ dec r24
+ brne .-4
+ nop
+ in r24,SR_DR
+ out SR_DR,r25
+ st X+,r24
+ rjmp spiramri_loop
+spiramri_endl:
+ lpm r24,Z
+ lpm r24,Z
+ rjmp .
+ nop
+ in r24,SR_DR
+ st X+,r24
+ sbi SR_PORT,SR_PIN
+ ret
+''')
 replace('SpiRamWriteFrom','''SpiRamWriteFrom:
  cbi SR_PORT,SR_PIN
  ldi r25,0x02
@@ -75,14 +144,44 @@ spiramwf_loop:
  ldi r25,3
  dec r25
  brne .-4
- /* Retain the project's 17-clock hardware minimum between writes. */
+ /* Hardware-safe 18-clock OUT->OUT cadence (17 cycles between writes). */
+ nop
  ld r25,X+
  out SR_DR,r25
  subi r18,1
  sbci r19,0
  nop
  brne spiramwf_loop
- /* Keep the full 17-clock final transfer hold before CS rises. */
+ /* Full >=18-clock final transfer hold before CS rises. */
+ ldi r25,5
+ dec r25
+ brne .-4
+ sbi SR_PORT,SR_PIN
+ ret
+''')
+replace('SpiRamSeqReadU8','''SpiRamSeqReadU8:
+ ldi r25,2
+ dec r25
+ brne .-4
+ rjmp .
+ in r24,SR_DR
+ out SR_DR,r25
+ ret
+''','''SpiRamSeqReadU8:
+ ldi r25,3
+ dec r25
+ brne .-4
+ in r24,SR_DR
+ out SR_DR,r25
+ ret
+''')
+replace('SpiRamSeqReadEnd','''SpiRamSeqReadEnd:
+ ldi r25,3
+ dec r25
+ brne .-4
+ sbi SR_PORT,SR_PIN
+ ret
+''','''SpiRamSeqReadEnd:
  ldi r25,4
  dec r25
  brne .-4

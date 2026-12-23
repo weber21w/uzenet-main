@@ -21,6 +21,7 @@ static unsigned web_radio=1, web_phase, web_low;
 static auint web_rx_at,web_tx_at;
 static unsigned char web_rx[4096];
 static unsigned web_connected,web_at_size,web_at_overflow,web_passthrough,web_pluses;
+static unsigned web_unmux_mode,web_coproc,web_ucp_state,web_umx_qh,web_umx_qt;
 static auint web_last_raw,web_service_cycle;
 static struct {auint cycle;} avr;
 
@@ -106,14 +107,17 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run([str(path/'entry')],check=True)
 print('PASS: real ENTERED packet advertises baud-dependent tails from 9600 through 921600 baud')
 
-at_source=source[source.index('static void web_at_reply('):source.index('void cu_esp_uzebox_write(')]
+at_source=source[source.index('static void web_at_reply('):source.index('static void web_ucp_reply_short(')] + source[source.index('static void web_at_byte('):source.index('void cu_esp_uzebox_write(')]
 at_harness=r'''
 #include <stdint.h>
 #include <string.h>
 #include <assert.h>
 typedef uint8_t uint8;
-static char web_at_line[64], reply[128];
+static char web_at_line[160], reply[128];
 static unsigned web_at_size,web_at_overflow,web_passthrough,used;
+static unsigned web_connected=1,web_radio,web_unmux_mode,web_coproc,web_ucp_state,web_umx_qh,web_umx_qt;
+static void web_unmux_open_js(const char *s){(void)s;}
+static void web_unmux_close_js(void){}
 static void web_uart_push(uint8_t b){assert(used<sizeof(reply)-1);reply[used++]=(char)b;reply[used]=0;}
 ''' + at_source + r'''
 static void check(const char *command,const char *expected){

@@ -1,5 +1,5 @@
 {
   "compiler": "avr-gcc (GCC) 7.3.0",
-  "reference_sha256": "786362b61161d4f3ead7d0901f98d969a4d4e0cac801f6b0c1532e06b7684d0d",
-  "native_sha256": "4a58e6c44ac090246a1c54c39a57b5536ea9b17358d129bac7a8f57523683085"
+  "reference_sha256": "dae4f44978ad0fb4ddfde0071fc69e9ea7c6b37954621427dcfc138f3c5a3397",
+  "native_sha256": "4b5e900b19f8e1d59652fc60708ccefaaa310d3bc3a15808ff384fae6f29fc50"
 }

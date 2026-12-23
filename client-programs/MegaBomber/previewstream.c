@@ -16,7 +16,6 @@ void MbAdpcmResumeAfterSpi(void);
 void MbAdpcmWaitVsync(int count);
 #endif
 
-static u32 preview_ready_mask;
 static u8 trophy_ready;
 
 #ifdef MEGABOMBER_ADPCM
@@ -109,7 +108,6 @@ static void MakeGlyph(u8 dst,char c){
 }
 
 u8 PreviewStreamInit(void){
-    preview_ready_mask=0;
     trophy_ready=0;
 
 #if MAP == 0 && !defined(MEGABOMBER_BASE_PARENT) && !defined(MEGABOMBER_ADPCM)
@@ -122,7 +120,6 @@ u8 PreviewStreamInit(void){
         return 0;
 #endif
 
-    preview_ready_mask=((1UL<<PREVIEW_COUNT)-1UL);
     trophy_ready=1;
     return 1;
 }
@@ -208,7 +205,7 @@ void ResultPrepareMatchCelebration(void){
    borrow for preview metadata.  Keep the 16-byte stage name in a tiny fixed
    scratch buffer instead.  Removing the old extra VRAM row saves 30 bytes,
    so this still reduces SRAM by 14 bytes overall. */
-#if defined(MB_RESIDENT_MIDI) && !defined(MB_DISABLE_AI)
+#if !defined(MB_DISABLE_AI)
 extern u8 *MbPhaseScratch(void);
 char *PreviewStageName(void){ return (char *)MbPhaseScratch(); }
 #else
@@ -228,7 +225,7 @@ u8 PreviewLoad(u8 index,u8 x,u8 y){
     u32 base;
     char *name;
 
-    if(index>=PREVIEW_COUNT || !(preview_ready_mask & (1UL<<index)))
+    if(index>=PREVIEW_COUNT || !trophy_ready)
         return 0;
 
 #ifdef MEGABOMBER_ADPCM

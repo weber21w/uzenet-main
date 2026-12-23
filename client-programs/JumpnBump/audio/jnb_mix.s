@@ -17,7 +17,7 @@ JnbMixSfxSamples:
     ldi r23,5
 1:  dec r23
     brne 1b
-    nop
+    rjmp .
 .Lmix_next:
     in r18,_SFR_IO_ADDR(SPDR)
     out _SFR_IO_ADDR(SPDR),r1

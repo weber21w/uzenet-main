@@ -110,7 +110,7 @@ S_STEP_INPUTS = 0xB0
 
 MAX_ROM_CHUNK = 192
 MAX_ROM_BYTES = 65536
-VALID_PLATFORMS = {"intv", "coleco", "atom", "pet", "a2600"}
+VALID_PLATFORMS = {"intv", "coleco", "atom", "pet", "a2600", "prion"}
 VALID_EXTS = {".bin", ".int", ".rom", ".atm", ".prg", ".d64", ".a26"}
 
 

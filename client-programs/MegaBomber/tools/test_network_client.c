@@ -16,18 +16,24 @@
 #define UART_TX_BUFFER_SIZE 8
 #define _BV(n) (1u<<(n))
 #define TXC0 6
+#define U2X0 1
 #define RXEN0 4
 #define TXEN0 3
+#define UCSZ01 2
+#define UCSZ00 1
+#define PD1 1
 #define PD3 3
 #define BTN_START 8
 #define STARTMATCH 16
 typedef uint8_t u8;
 typedef uint16_t u16;
 typedef uint32_t u32;
-static u8 UCSR0A=64,UCSR0B,PORTD,DDRD;
+static u8 UCSR0A=64,UCSR0B,UCSR0C,PORTD,DDRD;
 static u8 UBRR0H,UBRR0L;
-static unsigned esp_divisor=372,at_stage;
-static bool at_mode,baud_pending,fail_baud;
+static unsigned esp_divisor=372,at_stage,baud_requests,status_queries,low_ack_drops;
+static bool at_mode,baud_pending,fail_baud,fallback_err,fallback_timeout,no_status,warm_reuse_test;
+static unsigned pending_divisor;
+static char last_status[64];
 static unsigned bad_room;
 static unsigned name_queries;
 static bool names_missing,hash_mismatch;
@@ -41,15 +47,12 @@ static u8 guistate __attribute__((unused)),gamestate __attribute__((unused))=2,m
 static void (*tick_callback)(void);
 static void SetUserPreVsyncCallback(void (*cb)(void)){ tick_callback=cb; }
 static void board_step(void);
-static void UartInit(void){
-   uart_rx_head=uart_rx_tail=uart_tx_head=uart_tx_tail=0;
-   UBRR0H=1; UBRR0L=116;
-}
 static u8 UartUnreadCount(void){board_step();return (u8)(uart_rx_head-uart_rx_tail);}
 static u8 UartReadChar(void){return uart_rx_buf[uart_rx_tail++&63];}
 static u8 UartWriteChar(u8 b){
    board_step();
    if((u8)(uart_tx_head-uart_tx_tail)==8)return 0;
+   UCSR0A&=(u8)~_BV(TXC0);
    uart_tx_buf[uart_tx_head++&7]=b;return 1;
 }
 static void WaitVsync(u8 n){while(n--)for(unsigned i=0;i<17;i++)board_step();}
@@ -79,6 +82,7 @@ static void MbNetPlanBots(void){
 static u32 MbNetStateHash(void){return state_hash;}
 static void MbNetFaultScreen(void){assert(fail_baud || bad_room);longjmp(fault,1);}
 static void MbNetConnectScreen(void){}
+static void MbNetStatusScreen(char *status){strncpy(last_status,status,sizeof last_status-1);last_status[sizeof last_status-1]=0;}
 static void MbNetLobbyScreen(u8 ready){assert((ready&~humans)==0);}
 static void MbNetRosterScreen(void){}
 
@@ -92,6 +96,8 @@ void un_put(u8 b){assert(out_head-out_tail<sizeof output);output[out_head++%size
 void um_drive(u8 drive){
    if(low && !drive && !entered && mb_net.phase==UM_LOW_ACK){
       assert(esp_divisor==372);
+      assert((PORTD&_BV(PD1)) && (DDRD&_BV(PD1)));
+      if(low_ack_drops){ --low_ack_drops; low=drive; return; }
       ack=1;ack_until=steps+40;
    }
    low=drive;
@@ -104,15 +110,37 @@ static void respond(void){
    assert(out_head-begin<=2*(unsigned)(cache_n+2)+2);
 }
 static void command(u8 *p,u8 n){
+   if(p[0]==UN_CANCEL){
+      assert(n==1);
+      u8 rep[1]={1};
+      assert(un_send(UN_CANCEL_REPLY,rep,1));
+      last_n=0;last_tag=0;lobby_polls=0;ready_votes=0;
+      return;
+   }
    if(p[0]==UN_SET_BAUD){
-      assert(n==5 && esp_divisor==372);
-      assert(p[1]==0x00 && p[2]==0xc2 && p[3]==0x01 && p[4]==0x00);
+      assert(esp_divisor==372);
+      ++baud_requests;
+      u32 want=(u32)p[1]|((u32)p[2]<<8)|((u32)p[3]<<16)|((u32)p[4]<<24);
+      if(want==149148UL){
+         assert(n==6 && p[5]==12u);
+         if(fallback_timeout) return; /* simulate older emulator ignoring 6-byte UN_SET_BAUD */
+         if(fail_baud || fallback_err){
+            u8 err[2]={UN_SET_BAUD,1};
+            assert(un_send(UN_ERROR,err,2));
+            return;
+         }
+         at_stage=4;baud_pending=true;pending_divisor=23;
+         u8 rep[5]={p[1],p[2],p[3],p[4],12};
+         assert(un_send(UN_SET_BAUD_REPLY,rep,5));
+         return;
+      }
+      assert(want==115200UL && n==5);
       if(fail_baud){
          u8 err[2]={UN_SET_BAUD,1};
          assert(un_send(UN_ERROR,err,2));
          return;
       }
-      at_stage=4;baud_pending=true;
+      at_stage=4;baud_pending=true;pending_divisor=30;
       u8 rep[5]={0x00,0xc2,0x01,0x00,12};
       assert(un_send(UN_SET_BAUD_REPLY,rep,5));
       return;
@@ -126,6 +154,20 @@ static void command(u8 *p,u8 n){
    last_n=n;last_tag=p[1];memcpy(last_body,p,n);
    cache[0]=p[1];cache[1]=UM_OK;cache_n=2;
    switch(p[2]){
+   case UM_STATUS_TEXT:{
+      static const char msg[]="WAITING FOR\nPLAYERS IN ROOM";
+      assert(n==7 && p[3]==MB_NET_STATUS_COLS && p[4]==MB_NET_STATUS_ROWS);
+      ++status_queries;
+      if(no_status){ cache[1]=UM_ERROR; cache[2]=1; cache_n=3; break; }
+      u8 total=(u8)strlen(msg),off=p[6];
+      assert(off<=total);
+      u8 chunk=(u8)(total-off); if(chunk>18u) chunk=18u;
+      cache[2]=UM_ICON_WAIT; cache[3]=UM_SEV_WAIT|(UM_ACT_WAIT<<4);
+      cache[4]=total; cache[5]=off;
+      memcpy(cache+6,msg+off,chunk);
+      cache_n=(u8)(6u+chunk);
+      break;
+   }
    case UM_START:
       assert(n==24);
 #ifdef MEGABOMBER_ADPCM
@@ -223,6 +265,7 @@ static void board_step(void){
    if(out_head==out_tail && uart_tx_head!=uart_tx_tail){
       assert((((unsigned)UBRR0H<<8)|UBRR0L)==esp_divisor);
       u8 b=uart_tx_buf[uart_tx_tail++&7];
+      if(uart_tx_head==uart_tx_tail) UCSR0A|=_BV(TXC0);
       assert(entered);
       {u8 n=un_receive(&esp_rx,b);if(n)command(esp_rx.data,n);}
    }
@@ -231,12 +274,17 @@ static void board_step(void){
       assert((u8)(uart_rx_head-uart_rx_tail)<64);
       uart_rx_buf[uart_rx_head++&63]=output[out_tail++%sizeof output];
       unsigned used=(u8)(uart_rx_head-uart_rx_tail);if(used>peak)peak=used;
-      if(out_head==out_tail && baud_pending){esp_divisor=30;baud_pending=false;}
+      if(out_head==out_tail && baud_pending){esp_divisor=pending_divisor;baud_pending=false;}
    }
 }
 int main(int argc,char **argv){
    seat=argc>1?(unsigned)(argv[1][0]-'0'):0;assert(seat<4);
    fail_baud=argc>2 && !strcmp(argv[2],"fail");
+   fallback_err=argc>2 && !strcmp(argv[2],"fallback-err");
+   fallback_timeout=argc>2 && !strcmp(argv[2],"fallback-timeout");
+   no_status=argc>2 && !strcmp(argv[2],"no-status");
+   warm_reuse_test=argc>2 && !strcmp(argv[2],"warm-reuse");
+   if(argc>2 && !strcmp(argv[2],"low-ack-retry")) low_ack_drops=2;
    at_mode=argc>2 && !strcmp(argv[2],"command");
    hash_mismatch=argc>2 && !strcmp(argv[2],"hash-mismatch");
    names_missing=argc>2 && !strcmp(argv[2],"missing-name");
@@ -250,13 +298,43 @@ int main(int argc,char **argv){
       puts("PASS: rejected UN_SET_BAUD stops startup cleanly at 9600");return 0;
    }
    assert(UzeNetConnect(1));
+   if(warm_reuse_test){
+      assert(esp_divisor==23 && !UBRR0H && UBRR0L==23 && baud_requests==1);
+      assert(!strcmp(last_status,"WAITING FOR\nPLAYERS IN ROOM"));
+      UzeNetLeave();
+      assert(um_session_reusable && !UBRR0H && UBRR0L==23 && (PORTD&_BV(PD1)) && (DDRD&_BV(PD1)));
+      last_status[0]=0;
+      assert(UzeNetConnect(1));
+      assert(esp_divisor==23 && !UBRR0H && UBRR0L==23 && baud_requests==1);
+      assert(!strcmp(last_status,"WAITING FOR\nPLAYERS IN ROOM"));
+      puts("PASS: warm cancel + reconnect reuses 149148 session without renegotiation");
+      return 0;
+   }
+   if(fallback_err || fallback_timeout){
+      assert(esp_divisor==30 && !UBRR0H && UBRR0L==30 && baud_requests>=2);
+      assert(!strcmp(last_status,"WAITING FOR\nPLAYERS IN ROOM"));
+      printf("PASS: %s fell back cleanly to 115200 bps\n",argv[2]);
+      return 0;
+   }
+   if(no_status){
+      assert(esp_divisor==23 && status_queries==1 && mb_net_no_status==1 && !last_status[0]);
+      puts("PASS: unsupported UM_STATUS_TEXT gracefully falls back after 1 probe");
+      return 0;
+   }
+   if(argc>2 && !strcmp(argv[2],"low-ack-retry")){
+      assert(low_ack_drops==0 && esp_divisor==23 && !UBRR0H && UBRR0L==23);
+      puts("PASS: cold-boot UM_LOW_ACK retries recover cleanly to 149148 bps");
+      return 0;
+   }
 #if MB_NET_PIPELINE
+   {u8 zero[4]={0,0,0,0}; assert(!memcmp(mb_net.rx.data+22,zero,4));}
    {u8 sentinel[4]={18,52,86,120},bad[25];memset(bad,0x55,sizeof bad);memcpy(mb_net.rx.data+22,sentinel,4);
     un_send(UM_REPLY,bad,sizeof bad);
     while(out_head!=out_tail || uart_rx_head!=uart_rx_tail) (void)MbNetPump();
     assert(!memcmp(mb_net.rx.data+22,sentinel,4));}
 #endif
-   assert(!fail_baud && !bad_room && at_stage==4 && esp_divisor==30);
+   assert(!fail_baud && !bad_room && at_stage==4 && esp_divisor==23 && !UBRR0H && UBRR0L==23);
+   assert(!strcmp(last_status,"WAITING FOR\nPLAYERS IN ROOM"));
    gameoptions=0xdb; playerteams=0x0c; cpu_difficulty=3;
    u8 map=28;assert(UzeNetReady(28,&map) && !map && playerslots==UzeNetSlotsFromMask(humans));
    assert(gameoptions==0xdb && playerteams==0x0c && cpu_difficulty==3);

@@ -50,7 +50,7 @@ def sanitize_save_name(name: str) -> str:
 def fetch_status(host: str, port: int, timeout: float):
     conn = http.client.HTTPConnection(host, port, timeout=timeout)
     try:
-        conn.request("GET", "/status")
+        conn.request("GET", "/s")
         resp = conn.getresponse()
         body = resp.read().decode("utf-8", errors="replace")
         if resp.status != 200:
@@ -66,7 +66,7 @@ def wait_for_ready(host: str, port: int, timeout: float):
     while True:
         try:
             st = fetch_status(host, port, timeout=min(1.5, max(0.3, deadline - time.monotonic())))
-            if st and st.get("ready"):
+            if st and st.get("ok"):
                 return st
         except (OSError, http.client.HTTPException, ValueError):
             pass
@@ -80,17 +80,16 @@ def wait_for_ready(host: str, port: int, timeout: float):
 
 def push_rom(host: str, port: int, data: bytes, title: str, save_name: str, timeout: float):
     crc = zlib.crc32(data) & 0xFFFFFFFF
-    path = "/run"
+    path = "/p"
     if save_name:
-        path = "/run?save=" + urllib.parse.quote(save_name, safe="._-")
+        path = "/p?f=" + urllib.parse.quote(save_name, safe="._-")
     headers = {
-        "Content-Type": "application/octet-stream",
         "Content-Length": str(len(data)),
-        "X-Uze-CRC32": f"{crc:08X}",
+        "C": f"{crc:08X}",
         "Connection": "close",
     }
     if title:
-        headers["X-Uze-Title"] = title
+        headers["T"] = title
 
     t0 = time.monotonic()
     conn = http.client.HTTPConnection(host, port, timeout=timeout)
@@ -105,7 +104,7 @@ def push_rom(host: str, port: int, data: bytes, title: str, save_name: str, time
     try:
         payload = json.loads(raw) if raw else {}
     except ValueError:
-        payload = {"ok": False, "error": raw or f"HTTP {resp.status}"}
+        payload = {"ok": 0, "e": raw or f"HTTP {resp.status}"}
     return resp.status, payload, dt
 
 
@@ -117,7 +116,7 @@ def main(argv=None) -> int:
     ap.add_argument("--save", metavar="NAME.UZE", default="",
                     help="Save to SD root as 8.3 filename and boot from SD (required for >60K / .DEP ROMs)")
     ap.add_argument("--wait", action="store_true",
-                    help="Poll GET /status until Bootloader 6 is open and ready")
+                    help="Poll GET /s until Bootloader 6 is open and ready")
     ap.add_argument("--timeout", type=float, default=30.0,
                     help="Timeout in seconds for --wait and upload (default: 30)")
     ap.add_argument("--status", action="store_true",
@@ -131,7 +130,7 @@ def main(argv=None) -> int:
             print(f"error: {exc}", file=sys.stderr)
             return 1
         print(json.dumps(st))
-        return 0 if (st and st.get("ready")) else 1
+        return 0 if (st and st.get("ok")) else 1
 
     try:
         with open(args.rom, "rb") as f:
@@ -164,7 +163,7 @@ def main(argv=None) -> int:
     if args.wait:
         try:
             st = wait_for_ready(args.host, args.port, args.timeout)
-            if save_name and not st.get("sd_ok"):
+            if save_name and not st.get("sd"):
                 print("error: Uzebox reports no SD card inserted (--save requires SD)", file=sys.stderr)
                 return 1
         except Exception as exc:
@@ -180,15 +179,15 @@ def main(argv=None) -> int:
         return 1
 
     if status == 200 and payload.get("ok"):
-        written = payload.get("written", 0)
-        unchanged = payload.get("unchanged", 0)
+        written = payload.get("w", 0)
+        unchanged = payload.get("u", 0)
         if save_name:
             print(f"OK in {dt:.2f}s (saved {save_name} to SD and booting)")
         else:
             print(f"OK in {dt:.2f}s ({written} pages flashed, {unchanged} unchanged; booting)")
         return 0
 
-    err = payload.get("error") or f"HTTP {status}"
+    err = payload.get("e") or f"HTTP {status}"
     print(f"error: Uzebox rejected push: {err}", file=sys.stderr)
     return 1
 

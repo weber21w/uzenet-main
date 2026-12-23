@@ -52,7 +52,11 @@ void MbReadControllers(void){
       MB_WAIT_200NS();
 
       if(++chainBits==10){
+#ifdef MEGABOMBER_COPROC
+         mb_hwpad[chainPlayer++]=MbCoprocMicPresent()?0u:MbPackSnes(chain);
+#else
          mb_hwpad[chainPlayer++]=MbPackSnes(chain);
+#endif
          chain=0;
          chainBits=0;
       }
@@ -63,6 +67,10 @@ void MbReadControllers(void){
    if((p1&(BTN_B|BTN_Y|BTN_SELECT|BTN_START))==(BTN_B|BTN_Y|BTN_SELECT|BTN_START))
       MbSoftResetToBase();
 
+#ifdef MEGABOMBER_COPROC
+   mb_p1_extra=(u8)(((p1&(BTN_SL|BTN_SR))?MB_P1_EXTRA_PTT:0u)|
+                    ((p1&BTN_SELECT)?MB_P1_EXTRA_SELECT:0u));
+#endif
    mb_hwpad[0]=MbPackSnes(p1);
 }
 

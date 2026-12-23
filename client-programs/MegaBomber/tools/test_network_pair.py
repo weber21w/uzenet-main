@@ -15,17 +15,18 @@ def cert(work,name):
  c,k=work/(name+'.crt'),work/(name+'.key')
  run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-keyout',k,'-out',c,'-days','1','-subj','/CN='+name]);return c,k
 def main():
- p=argparse.ArgumentParser();p.add_argument('--midi',action='store_true');p.add_argument('--profile',action='store_true',help='enable host instruction profiling for diagnosis');p.add_argument('--warmup',type=float,default=0);p.add_argument('--bootloader',type=Path,default=R/'default/Bootloader.hex');p.add_argument('--stack-guard',action='store_true');p.add_argument('--pipeline',action='store_true');p.add_argument('--results',action='store_true');p.add_argument('--sweep',action='store_true');p.add_argument('--duration',type=float,default=10);p.add_argument('--first-map',type=int,default=0);p.add_argument('--no-bots',action='store_true');p.add_argument('--realtime',action='store_true');p.add_argument('--emulator',type=Path,default=R/'build/network-emulator/cuzebox');p.add_argument('--rom',type=Path,default=R/'build/network-flow-candidate/MGABMB4X.UZE');p.add_argument('--elf',type=Path,default=R/'.network-flow-ex/MegaBomber.elf');a=p.parse_args()
- slot=0x1400 if a.midi else 0x2000
+ p=argparse.ArgumentParser();p.add_argument('--midi',action='store_true');p.add_argument('--coproc',action='store_true');p.add_argument('--profile',action='store_true',help='enable host instruction profiling for diagnosis');p.add_argument('--warmup',type=float,default=0);p.add_argument('--bootloader',type=Path,default=R/'default/Bootloader.hex');p.add_argument('--stack-guard',action='store_true');p.add_argument('--pipeline',action='store_true');p.add_argument('--results',action='store_true');p.add_argument('--sweep',action='store_true');p.add_argument('--duration',type=float,default=10);p.add_argument('--first-map',type=int,default=0);p.add_argument('--no-bots',action='store_true');p.add_argument('--realtime',action='store_true');p.add_argument('--emulator',type=Path,default=R/'build/network-emulator/cuzebox');p.add_argument('--rom',type=Path,default=R/'build/network-flow-candidate/MGABMB4X.UZE');p.add_argument('--elf',type=Path,default=R/'.network-flow-ex/MegaBomber.elf');a=p.parse_args()
+ slot=0x1500 if a.coproc else (0x1400 if a.midi else 0x2000)
  paced=os.environ.get('MB_TEST_PACED')=='1'
  image_root=Path(os.environ.get('MB_TEST_IMAGE_ROOT',str(R)))
  music_theme=os.environ.get('MB_TEST_MUSIC_THEME')
  assert music_theme in(None,'standard','alternate')
  assert music_theme is None or a.midi
- rom_name='MGABMBER.UZE' if a.midi else 'MGABMB4X.UZE'
+ rom_name='MGABMBCP.UZE' if a.coproc else ('MGABMBER.UZE' if a.midi else 'MGABMB4X.UZE')
  rom_sha256=hashlib.sha256(a.rom.read_bytes()).hexdigest()
  workprefix='.resident-network-pipeline-map' if a.pipeline else '.resident-network-map'
  if a.midi:workprefix='.resident-midi-network-pipeline-map'
+ if a.coproc:workprefix='.resident-coproc-network-pipeline-map'
  out=R/f'build/network-pair-{time.time_ns()}';out.mkdir()
  import re
  nm=subprocess.check_output(['/home/datastream/toolchains/avr-gcc-7.3/bin/avr-nm','-n',str(a.elf)],text=True)
@@ -99,7 +100,7 @@ def main():
    cfgpath=w/'guest.cfg';cfgpath.write_text(''.join((f'{n}={v}\n' if n in ('ResidentBootloader','ResidentBootloaderFile','FastFlash','FrameRateLimiter') else f'{n}="{v}"\n')for n,v in cfg.items()))
    import shutil
    shutil.copy2(a.rom,w/rom_name);ap=port()
-   spawn([a.emulator,'--headless',*([] if a.realtime else ['--unthrottled']),'--api-port',ap,'--config',cfgpath,w/rom_name],w,w/'emulator.log',dict(os.environ,MB_TEST_NET_TRACE='1',**({'MB_TEST_TRACE_SRAM':str(sy['mb_net_stage'])} if 'mb_net_stage' in sy else {})))
+   spawn([a.emulator,'--headless',*([] if a.realtime else ['--unthrottled']),*(['--mic-p2','--mic-source','sine'] if a.coproc else []),'--api-port',ap,'--config',cfgpath,w/rom_name],w,w/'emulator.log',dict(os.environ,MB_TEST_NET_TRACE='1',**({'MB_TEST_TRACE_SRAM':str(sy['mb_net_stage'])} if 'mb_net_stage' in sy else {})))
    (w/'api-port.txt').write_text(str(ap))
    api=CUzeBoxApi(port=ap);apis.append(api);api.wait_ready(20)
    contract=bytes(int(v,16)for v in re.findall(r'0x([0-9a-f]+)',(R/'resident/boot_contract.inc').read_text()))
@@ -110,7 +111,6 @@ def main():
   for i in range(2):
    print('Boot',i,apis[i].command('READ_REGS')['pc'],apis[i].command('ESP_STATUS'),flush=True)
    key(i,32);key(i,8)
-   if "mb_resident_target" in sy:key(i,8) # resident title asks for local count
   wait(lambda:all(read(i,'uzenet_network_mask')[0]==3 for i in range(2)))
   print('LOBBY',[state(i)for i in range(2)],flush=True)
   key(0,8);key(1,8)
@@ -201,7 +201,7 @@ def main():
   if a.profile:
    for i,api in enumerate(apis):(out/f'profile-{i}.json').write_text(json.dumps(api.command('PROFILE_TOP 1000 CYCLES'),indent=2))
   assert all(after[i]['video_frames']>before[i]['video_frames']for i in range(2)),('emulator stopped', [api.command('WATCH HIT')for api in apis])
-  result={'passed':True,'rom_sha256':rom_sha256,'edition':'midi' if a.midi else 'ex','map':a.first_map,'full_map_flash_verified':bool(a.first_map),'realtime':a.realtime,'warmup_seconds':a.warmup,'gameplay_hz':[60*(before[i]['round_ticks']-after[i]['round_ticks'])/(after[i]['video_frames']-before[i]['video_frames'])for i in range(2)],'before':before,'after':after,'states':[state(i)for i in range(2)]}
+  result={'passed':True,'rom_sha256':rom_sha256,'edition':'coproc' if a.coproc else ('midi' if a.midi else 'ex'),'map':a.first_map,'full_map_flash_verified':bool(a.first_map),'realtime':a.realtime,'warmup_seconds':a.warmup,'gameplay_hz':[60*(before[i]['round_ticks']-after[i]['round_ticks'])/(after[i]['video_frames']-before[i]['video_frames'])for i in range(2)],'before':before,'after':after,'states':[state(i)for i in range(2)]}
   result['startup_settling']=startup_settling
   result['instruction_profiling']=a.profile
   result['host_paced_fields']=paced

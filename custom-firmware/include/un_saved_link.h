@@ -154,6 +154,12 @@ static inline int unsl_hold(int defer,const uint8_t *record){
  * Returns UNSL_ENTER (enter now), UNSL_WAIT, or UNSL_REQUEST (ask for the
  * start, then wait). Asks once per entry. Wrap-safe millisecond clock. */
 #define UN_LINK_ENTRY_WAIT_MS 50u
+#define UN_LINK_FAST_KICK_MS 10u
+#define UN_LINK_FAST_RETRY_100MS 1u
+static inline uint16_t unsl_reconnect_100ms(const UnLinkRecord *r,int fast_initial){
+    if(fast_initial)return UN_LINK_FAST_RETRY_100MS;
+    return (r && r->reconnect)?r->reconnect:10u;
+}
 enum{UNSL_WAIT=0,UNSL_ENTER=1,UNSL_REQUEST=2};
 typedef struct{uint32_t at;uint8_t asked;} UnLinkEntry;
 static inline int unsl_entry(UnLinkEntry *e,int state,int transparent,uint32_t now){

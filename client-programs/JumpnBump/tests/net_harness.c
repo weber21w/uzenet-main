@@ -53,7 +53,7 @@ void un_put(u8 v){(void)v;}
 void game_begin(void){
     memset(&transmitted_rx,0,sizeof transmitted_rx);written_count=written_read=0;
     JnbInitGame();JnbUzeNet_Init();net.serial.phase=UM_READY;
-    net.configured=1; /* TLS harness has already delivered START's config. */
+    net.tx=4;net.configured=1; /* TLS harness has already delivered START's config. */
 }
 void game_service(unsigned now,unsigned pad){
     clock_ms=now;joypads[0]=pad;
@@ -114,11 +114,89 @@ int main(void){
     net.serial.rx.data[3]=254;net.serial.rx.data[4]=3;
     memcpy(net.serial.rx.data+5,"025 KPH00180",12);stream_frame(17);
     assert(!memcmp(stats_text+36,"025 KPH00180",12));
+    /* Cold boot sends UN_SET_BAUD(149148, cap=12) before UM_START, and paces UM_POLL. */
+    um_session_reusable=0;memset(&transmitted_rx,0,sizeof transmitted_rx);written_count=written_read=0;
+    clock_ms=100;JnbInitGame();JnbUzeNet_Init();
+    net.serial.phase=UM_READY;
+    game_service(100,0);
+    {
+        u8 q[26];unsigned n=game_request(q);
+        assert(n==6 && q[0]==UN_SET_BAUD && q[5]==12);
+        u32 baud=(u32)q[1]|((u32)q[2]<<8)|((u32)q[3]<<16)|((u32)q[4]<<24);
+        assert(baud==149148UL);
+        u8 rep[6]={UN_SET_BAUD_REPLY,q[1],q[2],q[3],q[4],12};
+        assert(net.serial.pending==3);
+        net.serial.pending=net.serial.length=0;
+        memcpy(net.serial.rx.data,rep,6);accept(6);
+        assert(net.tx==4 && fast_ubrr==JNB_NET_FAST_UBRR);
+        game_service(117,0);
+        n=game_request(q);
+        assert(n==24 && q[0]==UM_REQUEST && q[2]==UM_START && !memcmp(q+3,"JNBBOT01",8));
+        /* WAIT reply -> UM_POLL is throttled to 100 ms. */
+        u8 wait_rep[3]={UM_REPLY,q[1],0};game_reply(wait_rep,3);
+        game_service(150,0);assert(!game_request(q));
+        game_service(220,0);n=game_request(q);assert(n==3 && q[2]==UM_POLL);
+        /* Room error triggers UM_STATUS_TEXT v2 (2-chunk, \n -> space, uppercase). */
+        status_text[0]=0;
+        u8 err_rep[4]={UM_REPLY,q[1],UM_ERROR,10};game_reply(err_rep,4);
+        game_service(237,0);n=game_request(q);
+        assert(n==7 && q[2]==UM_STATUS_TEXT && q[3]==28 && q[4]==2 && q[5]==UM_TXT_WAIT_PLAYER && q[6]==0);
+        u8 st0[25]={UM_REPLY,q[1],UM_OK,7,0x25,20,0};
+        memcpy(st0+7,"No reply\nfrom serv",18);
+        game_reply(st0,25);
+        assert(jnb_un_stage!=JNB_NET_ERROR);
+        game_service(254,0);n=game_request(q);
+        assert(n==7 && q[2]==UM_STATUS_TEXT && q[6]==18);
+        u8 st1[9]={UM_REPLY,q[1],UM_OK,7,0x25,20,18,'e','r'};
+        game_reply(st1,9);
+        assert(jnb_un_stage==JNB_NET_ERROR && !strcmp((char *)status_text,"NO REPLY FROM SERVER"));
+    }
+    /* UN_ERROR on 6-byte UN_SET_BAUD(149148,12) falls back to 5-byte 115200 bps. */
+    um_session_reusable=0;memset(&transmitted_rx,0,sizeof transmitted_rx);written_count=written_read=0;
+    clock_ms=300;JnbInitGame();JnbUzeNet_Init();net.serial.phase=UM_READY;
+    game_service(300,0);
+    {
+        u8 q[26];unsigned n=game_request(q);assert(n==6 && q[0]==UN_SET_BAUD && q[5]==12);
+        u8 err[3]={UN_ERROR,UN_SET_BAUD,1};
+        net.serial.pending=net.serial.length=0;memcpy(net.serial.rx.data,err,3);accept(3);
+        assert(net.tx==2);
+        game_service(317,0);n=game_request(q);
+        u32 baud=(u32)q[1]|((u32)q[2]<<8)|((u32)q[3]<<16)|((u32)q[4]<<24);
+        assert(n==5 && q[0]==UN_SET_BAUD && baud==115200UL && net.tx==3);
+        u8 rep[6]={UN_SET_BAUD_REPLY,q[1],q[2],q[3],q[4],12};
+        net.serial.pending=net.serial.length=0;memcpy(net.serial.rx.data,rep,6);accept(6);
+        assert(net.tx==4 && fast_ubrr==JNB_NET_FALLBACK_UBRR);
+    }
+    /* Session reuse skips UN_SET_BAUD and immediately sends UM_START. */
+    um_session_reusable=1;memset(&transmitted_rx,0,sizeof transmitted_rx);written_count=written_read=0;
+    clock_ms=500;JnbInitGame();JnbUzeNet_Init();
+    assert(net.serial.phase==UM_READY && net.tx==4 && !um_session_reusable);
+    game_service(500,0);
+    {
+        u8 q[26];unsigned n=game_request(q);
+        assert(n==24 && q[0]==UM_REQUEST && q[2]==UM_START);
+        /* Older firmware returning UM_ERROR to UM_STATUS_TEXT falls back cleanly. */
+        u8 err_rep[4]={UM_REPLY,q[1],UM_ERROR,4};game_reply(err_rep,4);
+        status_text[0]=0;
+        game_service(517,0);n=game_request(q);assert(n==7 && q[2]==UM_STATUS_TEXT);
+        u8 bad_st[4]={UM_REPLY,q[1],UM_ERROR,1};game_reply(bad_st,4);
+        assert(jnb_un_stage==JNB_NET_ERROR && status_text[0]==0);
+    }
+    /* Cold-boot UM_LOW_ACK retries 5 times before faulting on the 6th. */
+    um_session_reusable=0;clock_ms=1000;JnbInitGame();JnbUzeNet_Init();
+    for(u8 tries=0;tries<5;tries++){
+        net.slot=UM_LOW_ACK;net.serial.phase=UM_FAULT;
+        game_service((u16)(1000+tries*2000),0);
+        assert(jnb_un_stage==JNB_NET_CONNECT && net.serial.phase==UM_HIGH);
+    }
+    net.slot=UM_LOW_ACK;net.serial.phase=UM_FAULT;
+    game_service(11000,0);
+    assert(jnb_un_stage==JNB_NET_ERROR && !jnb_un_active);
     /* Local play keeps bot physics; title selection never starts UART. */
     JnbUzeNet_Title();JnbUzeNet_Service(BTN_START);
     assert(!jnb_un_active && jnb_un_stage==JNB_NET_PLAY && JnbStepGame());
     assert(bot_enabled==14);
-    puts("PASS equal authority for four online seats, immediate snapshots, stale epochs, local bot fallback");
+    puts("PASS equal authority, UN_SET_BAUD(149148,12), UM_LOW_ACK retry, UM_STATUS_TEXT v2, reuse, local fallback");
     return 0;
 }
 #endif

@@ -13,6 +13,7 @@ import tempfile
 
 from esp_at_pki import PkiError, TYPE_CERT, TYPE_KEY, pack_cert_image, pack_key_image, require_image
 
+DEFAULT_KEY_TYPE = "ec-p256"
 DEFAULT_RSA_BITS = 2048
 DEFAULT_VALID_DAYS = 7305
 BUNDLE_MAGIC = b"UZP2"
@@ -136,12 +137,17 @@ def esp_certificate_metadata(blob: bytes) -> dict:
 
 
 def generate_esp_certificate(
-    *, rsa_bits: int = DEFAULT_RSA_BITS,
+    *, key_type: str = DEFAULT_KEY_TYPE,
+    rsa_bits: int | None = None,
     valid_days: int = DEFAULT_VALID_DAYS,
     common_name: str = "UzeNet Device",
 ) -> bytes:
-    if rsa_bits != 2048:
-        raise CertificateError("UzeNet ESP certificates currently require RSA-2048.")
+    if rsa_bits is not None:
+        key_type = "rsa-2048"
+        if rsa_bits != 2048:
+            raise CertificateError("UzeNet RSA ESP certificates require RSA-2048.")
+    if key_type not in ("ec-p256", "rsa-2048"):
+        raise CertificateError(f"Unsupported UzeNet ESP key type: {key_type}")
     if not (1 <= valid_days <= 36525):
         raise CertificateError("Certificate validity must be between 1 and 36525 days.")
     if not common_name or len(common_name) > 64 or any(ord(ch) < 32 for ch in common_name):
@@ -154,22 +160,33 @@ def generate_esp_certificate(
         key = root / "key.pem"
         traditional_key = root / "private_key.pem"
         cert = root / "client.pem"
-        _run([
-            "openssl", "genpkey", "-algorithm", "RSA",
-            "-pkeyopt", f"rsa_keygen_bits:{rsa_bits}", "-out", str(key),
-        ])
-        _run(["openssl", "rsa", "-in", str(key), "-traditional", "-out", str(traditional_key)])
+        if key_type == "ec-p256":
+            _run([
+                "openssl", "ecparam", "-name", "prime256v1",
+                "-genkey", "-noout", "-out", str(traditional_key),
+            ])
+            key_usage = "keyUsage=critical,digitalSignature"
+            expected_key_header = b"BEGIN EC PRIVATE KEY"
+        else:
+            bits = DEFAULT_RSA_BITS if rsa_bits is None else rsa_bits
+            _run([
+                "openssl", "genpkey", "-algorithm", "RSA",
+                "-pkeyopt", f"rsa_keygen_bits:{bits}", "-out", str(key),
+            ])
+            _run(["openssl", "rsa", "-in", str(key), "-traditional", "-out", str(traditional_key)])
+            key_usage = "keyUsage=critical,digitalSignature,keyEncipherment"
+            expected_key_header = b"BEGIN RSA PRIVATE KEY"
         _run([
             "openssl", "req", "-new", "-x509", "-key", str(traditional_key),
             "-out", str(cert), "-sha256", "-days", str(valid_days),
             "-subj", f"/O=UzeNet/OU=Uzebox/CN={common_name}",
             "-addext", "basicConstraints=critical,CA:FALSE",
-            "-addext", "keyUsage=critical,digitalSignature,keyEncipherment",
+            "-addext", key_usage,
             "-addext", "extendedKeyUsage=clientAuth",
         ])
         cert_pem = cert.read_bytes()
         key_pem = traditional_key.read_bytes()
-        if b"BEGIN CERTIFICATE" not in cert_pem or b"BEGIN RSA PRIVATE KEY" not in key_pem:
+        if b"BEGIN CERTIFICATE" not in cert_pem or expected_key_header not in key_pem:
             raise CertificateError("OpenSSL did not produce the expected PEM credential.")
         return pack_esp_certificate(cert_pem, key_pem)
 
@@ -219,13 +236,16 @@ def main() -> int:
     generate.add_argument("-o", "--output", default="UZCERT.BIN")
     generate.add_argument("--days", type=int, default=DEFAULT_VALID_DAYS)
     generate.add_argument("--common-name", default="UzeNet Device")
+    generate.add_argument("--key-type", choices=("ec-p256", "rsa-2048"), default=DEFAULT_KEY_TYPE)
     inspect = subparsers.add_parser("inspect", help="validate an existing credential bundle")
     inspect.add_argument("path")
     args = parser.parse_args()
     try:
         if args.command == "generate":
             output = Path(args.output)
-            blob = generate_esp_certificate(valid_days=args.days, common_name=args.common_name)
+            blob = generate_esp_certificate(
+                key_type=args.key_type, valid_days=args.days, common_name=args.common_name
+            )
             _write_private_file(output, blob)
             info = inspect_esp_certificate(output)
             print(f"wrote {output} ({info['size']} bytes)")

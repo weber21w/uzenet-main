@@ -4326,6 +4326,16 @@ int main(void){
 	 * callback accepts self-signed/untrusted chains; UzeNet authorization is the
 	 * pinned public-key hash checked by Identity after the handshake. */
 	SSL_CTX_set_verify(tls_ctx, SSL_VERIFY_PEER, allow_untrusted_client_certificate);
+	{
+		/* Enable TLS 1.2 session resumption / RFC 5077 session tickets with
+		 * client certificates so reconnecting ESP8266 clients skip the ~2.4 s
+		 * software signing step, and prefer fast X25519 / P-256 curves. */
+		static const unsigned char sid_ctx[] = "uzenet-room-v1";
+		SSL_CTX_set_session_id_context(tls_ctx, sid_ctx,
+					       (unsigned int)(sizeof(sid_ctx) - 1));
+		SSL_CTX_set_timeout(tls_ctx, 86400);
+		(void)SSL_CTX_set1_groups_list(tls_ctx, "X25519:P-256:P-384");
+	}
 	SSL_CTX_set_info_callback(tls_ctx,room_tls_alert);
 
 	/* sidecar socket */

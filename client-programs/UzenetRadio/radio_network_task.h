@@ -47,7 +47,7 @@ static void network_baud_detail(char *dst,const char *speed_P)
 
 static void network_start_reset(void)
 {
-    network_progress_P(PSTR("RESETTING ESP FOR 500 MS"));
+    network_progress_P(PSTR("RESETTING ESP FOR 100 MS"));
     network_reset_esp();
     network_since=client_frame_clock;network_state=NET_RESET;
 }
@@ -81,9 +81,9 @@ static void network_begin(uint8_t reconnecting)
     if(!radio_boot_attempted){
         radio_boot_attempted=1u;
         if(!network_quick){
-            /* A Radio started from UN_TOOL may inherit a proven link. Two
-             * pings keep it instead of rejoining Wi-Fi and redoing TLS. */
-            network_quick=1u;network_link(120u);return;
+            /* Fast 333 ms probe catches an already-open tunnel (e.g. from BL6
+             * or UN_TOOL) without pulsing PA7 or resetting Wi-Fi. */
+            network_quick=1u;network_link(20u);return;
         }
         network_quick=2u; /* a retry during the quick check ends it */
         network_start_reset();
@@ -184,7 +184,7 @@ static void network_poll(void)
         return;
     }
     if(network_state==NET_RESET){
-        if((uint16_t)(now-network_since)>=30u){
+        if((uint16_t)(now-network_since)>=6u){
             DDRD&=(uint8_t)~_BV(PD3);RadioUartReset();network_link(1500u);
         }
         return;
@@ -240,8 +240,12 @@ static void network_poll(void)
         if(network_quick==1u){
             network_quick=2u;
             if(result!=UZENET_BOOT_OK){
-                /* No inherited link: the normal reset path follows. */
-                network_start_reset();break;
+                /* Start the held UzeNet link via PA7 UN_LINK_CTRL(1) without
+                 * hard-resetting the ESP and losing Wi-Fi/DHCP state. Fall
+                 * back to a reset only if the ESP does not answer PA7. */
+                network_progress_P(PSTR("STARTING SAVED SSL LINK"));
+                RadioBootBegin(&network_boot,RADIO_BOOT_START,now,0u,0u,NULL);
+                network_state=NET_RESUME;break;
             }
         }
         if(result!=UZENET_BOOT_OK){
@@ -252,6 +256,19 @@ static void network_poll(void)
         /* fall through */
     case NET_RESUME:
         if(result!=UZENET_BOOT_OK){
+            if(network_boot.operation==RADIO_BOOT_START){
+                if(result==UZENET_BOOT_NOT_SET_UP){
+                    network_failed(RADIO_NET_SETUP);break;
+                }
+                if(RadioBootFailureStage(&network_boot)==RADIO_BOOT_STAGE_ESCAPE){
+                    /* ESP unresponsive or left at a non-9600 baud: reset it. */
+                    network_start_reset();break;
+                }
+                /* Link timed out after starting: diagnose Wi-Fi vs Room. */
+                network_progress_P(PSTR("CHECKING ESP LINK STATUS"));
+                RadioBootBegin(&network_boot,RADIO_BOOT_RESUME,now,0u,0u,NULL);
+                network_state=NET_RESUME;break;
+            }
             network_failed(result==UZENET_BOOT_NO_WIFI?RADIO_NET_WIFI:
                            result==UZENET_BOOT_NOT_SET_UP?RADIO_NET_SETUP:RADIO_NET_ROOM);
             break;

@@ -7,7 +7,12 @@
 #include "bundle.h"
 #include "kernel/bootlib_min.h"
 #include "kernel/spiram.h"
-#ifdef MEGABOMBER_ADPCM
+#ifdef MEGABOMBER_COPROC
+#include "data/coproc_audio.inc"
+#include "coproc/coproc_link.h"
+#include "adpcm_cache_ids.h"
+extern u8 MbCoprocFlashAudioValid(void);
+#elif defined(MEGABOMBER_ADPCM)
 #include "data/adpcm4_music.inc"
 #define MB_AUDIO_COMMON_BYTES MB_ADPCM4_COMMON_BYTES
 #define MB_AUDIO_MENU_BYTES MB_ADPCM4_MENU_BYTES
@@ -227,7 +232,7 @@ static u8 BootFsAssetCachePresent(void){
            BootFsPreviewMagicOk(last);
 }
 
-#ifdef MEGABOMBER_ADPCM
+#if defined(MEGABOMBER_ADPCM) && !defined(MEGABOMBER_COPROC)
 static u8 BootFsAudioCachePresent(u32 base,u32 bytes,u8 first0,u8 first1,const char *tailP){
     u32 cap=((u32)spi_banks)<<16;
     if(!spi_banks || bytes<8UL || base+bytes>cap) return 0;
@@ -487,7 +492,7 @@ u8 BootFsAdoptResumeCache(u8 cache_flags){
        cache.  Child ROMs trust it; a warm title return also restores only the
        minimum capacity value that this edition previously proved. */
 #if MB_BOOTFS_COLD_OWNER
-#ifdef MEGABOMBER_ADPCM
+#if defined(MEGABOMBER_ADPCM) && !defined(MEGABOMBER_COPROC)
     spi_banks=MB_ADPCM4_SPI_REQUIRED_BANKS;
 #else
     spi_banks=2U;
@@ -558,7 +563,7 @@ done:
 
 #endif
 
-#ifdef MEGABOMBER_ADPCM
+#if defined(MEGABOMBER_ADPCM) && !defined(MEGABOMBER_COPROC)
 #if MB_BOOTFS_COLD_OWNER
 u8 BootFsVerifyAdpcmSet(u32 source_offset,u32 bytes,u32 spi_base){
     if(source_offset==MB_AUDIO_COMMON_SOURCE)
@@ -667,7 +672,16 @@ static u8 BootFsIntroLoadFail(u8 diag){
 }
 
 static u8 BootFsIntroLoadRestart(void){
-#ifdef MEGABOMBER_ADPCM
+#ifdef MEGABOMBER_COPROC
+    intro_load_audio_left=0U;
+    if(!MbCoprocReady()) (void)MbCoprocColdInit();
+    if(MbCoprocReady() && MbCoprocFlashReady()){
+        u8 slot_st=MbCoprocFlashSlotOpen(MB_COPROC_AUDIO_FILE_BYTES,MB_COPROC_AUDIO_FILE_CRC32);
+        if(slot_st==1U && !MbCoprocFlashAudioValid())
+            intro_load_audio_left=(u16)MB_COPROC_AUDIO_SECTORS;
+    }
+    intro_load_total=(u16)(MB_BUNDLE_ASSET_SECTORS+intro_load_audio_left);
+#elif defined(MEGABOMBER_ADPCM)
     const u32 audio_bytes=(u32)MB_AUDIO_COMMON_BYTES+(u32)MB_AUDIO_MENU_BYTES+(u32)MB_AUDIO_GAME_BYTES;
     intro_load_audio_left=(u16)((audio_bytes+511UL)>>9);
 #endif
@@ -677,7 +691,7 @@ static u8 BootFsIntroLoadRestart(void){
     intro_load_phase=MB_INTRO_PHASE_IDLE;
 
     if(!BootFsGetState(&intro_load_fs)) return 0;
-#ifdef MEGABOMBER_ADPCM
+#if defined(MEGABOMBER_ADPCM) && !defined(MEGABOMBER_COPROC)
     if(!BootFsAdpcmCapacityReady()) return 0;
 #else
     if(spi_banks<2U){ MB_DIAG_SET(MB_BOOTFS_DIAG_SPIRAM); return 0; }
@@ -705,7 +719,9 @@ static u8 BootFsIntroLoadProblem(u8 diag){
 }
 
 u8 BootFsIntroLoadBegin(void){
-#ifdef MEGABOMBER_ADPCM
+#ifdef MEGABOMBER_COPROC
+    intro_load_total=(u16)MB_BUNDLE_ASSET_SECTORS;
+#elif defined(MEGABOMBER_ADPCM)
     const u32 audio_bytes=(u32)MB_AUDIO_COMMON_BYTES+(u32)MB_AUDIO_MENU_BYTES+(u32)MB_AUDIO_GAME_BYTES;
     const u16 audio_sectors=(u16)((audio_bytes+511UL)>>9);
     intro_load_total=(u16)(MB_BUNDLE_ASSET_SECTORS+1U+audio_sectors);
@@ -745,7 +761,18 @@ u8 BootFsIntroLoadStep(void){
             }else{
                 if(!BootFsAssetCachePresent())
                     return BootFsIntroLoadProblem(MB_BOOTFS_DIAG_ASSET_VERIFY);
-#ifdef MEGABOMBER_ADPCM
+#ifdef MEGABOMBER_COPROC
+                if(intro_load_audio_left){
+                    intro_load_dst=0UL;
+                    intro_load_phase=MB_INTRO_PHASE_AUDIO;
+                }else{
+                    bundle_assets_ready=1;
+                    MB_DIAG_SET(MB_BOOTFS_DIAG_OK);
+                    intro_load_phase=MB_INTRO_PHASE_DONE;
+                    MbIntroLoadProgress(intro_load_total,intro_load_total);
+                    return MB_INTRO_LOAD_DONE;
+                }
+#elif defined(MEGABOMBER_ADPCM)
                 intro_load_phase=MB_INTRO_PHASE_HEADER;
 #else
                 bundle_assets_ready=1;
@@ -758,7 +785,29 @@ u8 BootFsIntroLoadStep(void){
             continue;
         }
 
-#ifdef MEGABOMBER_ADPCM
+#ifdef MEGABOMBER_COPROC
+        if(intro_load_phase==MB_INTRO_PHASE_AUDIO){
+            if(BootFsIntroNextSector(&intro_load_fs) || BootFsIntroReadSector(&intro_load_fs))
+                return BootFsIntroLoadProblem(MB_BOOTFS_DIAG_ADPCM_LOAD);
+            if(!MbCoprocFlashWrite(intro_load_dst,ram_tiles,MB_BUNDLE_SECTOR_BYTES))
+                return BootFsIntroLoadProblem(MB_BOOTFS_DIAG_ADPCM_LOAD);
+            intro_load_dst+=(u32)MB_BUNDLE_SECTOR_BYTES;
+            intro_load_done++;
+            if(!--intro_load_audio_left)
+                intro_load_phase=MB_INTRO_PHASE_VERIFY;
+            continue;
+        }
+
+        if(intro_load_phase==MB_INTRO_PHASE_VERIFY){
+            if(!MbCoprocFlashSlotCommit(MB_COPROC_AUDIO_FILE_CRC32) || !MbCoprocFlashAudioValid())
+                return BootFsIntroLoadProblem(MB_BOOTFS_DIAG_ADPCM_VERIFY);
+            bundle_assets_ready=1;
+            MB_DIAG_SET(MB_BOOTFS_DIAG_OK);
+            intro_load_phase=MB_INTRO_PHASE_DONE;
+            MbIntroLoadProgress(intro_load_total,intro_load_total);
+            return MB_INTRO_LOAD_DONE;
+        }
+#elif defined(MEGABOMBER_ADPCM)
         if(intro_load_phase==MB_INTRO_PHASE_HEADER){
             /* The next sector is the MB4ADPCM.DAT format header. Validate it,
                but do not copy it to SPI RAM. */

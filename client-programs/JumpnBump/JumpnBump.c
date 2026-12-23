@@ -1057,9 +1057,7 @@ static __attribute__((noinline)) u8 jnb_network_hud(void){
     hud_net_cache=key;
     const char *text=PSTR(" CONNECTING B MENU");
     if(title)text=PSTR("");
-    if(jnb_un_stage==JNB_NET_WAIT)text=jnb_un_local_mask==1?
-        PSTR(" STARTING #H @B"):PSTR(" JOINING #H @B");
-    if(jnb_un_stage==JNB_NET_SYNC)text=PSTR(" JOINING");
+    if(jnb_un_stage==JNB_NET_WAIT || jnb_un_stage==JNB_NET_SYNC)text=PSTR(" JOINING");
     if(jnb_un_stage==JNB_NET_ERROR)text=PSTR(" LINK ERROR START RETRY B MENU");
 #if JNB_AUDIO
     if(jnb_un_stage==JNB_NET_PLAY)JnbAudioMusic(1);
@@ -1633,16 +1631,6 @@ int main(void)
 #endif
 #if JNB_UZENET
                 JnbUzeNet_Service(ReadJoypad(0));
-                /* UART entry ACK pulses are shorter than a heavy sprite
-                 * rebuild. Poll connection setup independently of rendering;
-                 * physics is already paused until the lobby is ready. */
-                while(jnb_un_stage==JNB_NET_CONNECT){
-                    ReadControllers();
-                    JnbUzeNet_Service(ReadJoypad(0));
-#if JNB_AUDIO
-                    JnbAudioFill();
-#endif
-                }
                 jnb_prepare_render_state_m18();
 #endif
                 jnb_commit_render_state_m18();

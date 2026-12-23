@@ -11,7 +11,7 @@
     ldi r23,5
 1:  dec r23
     brne 1b
-    nop
+    rjmp .
 .endm
 .macro SPI_SEND reg
     out _SFR_IO_ADDR(SPDR),\reg
@@ -112,7 +112,7 @@ JnbFetchBackgroundSpan:
     ldi r31,5
 1:  dec r31
     brne 1b
-    nop
+    rjmp .
 .endm
 .Lbackground_span_row:
     ldi r30,3
@@ -136,7 +136,7 @@ JnbFetchBackgroundSpan:
     ldi r31,3
 1:  dec r31
     brne 1b
-    nop
+    rjmp .
     SPAN_SEND r1
     in r30,_SFR_IO_ADDR(SPDR)
     SPAN_SEND r1

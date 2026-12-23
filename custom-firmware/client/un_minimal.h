@@ -94,7 +94,7 @@ uint8_t um_cancel(UnMinimal *s,uint8_t body[2]);
 uint8_t um_set_baud(UnMinimal *s,uint8_t body[6],uint32_t baud);
 /* Same as um_set_baud with optional PA7 TX burst cap (1..UN_ENCODED_MAX, 0=default).
  * Borrow body[7] until reply AND TX complete. */
-uint8_t um_set_baud_cap(UnMinimal *s,uint8_t body[7],uint32_t baud,uint8_t max_batch);
+uint8_t um_set_baud_cap(UnMinimal *s,uint8_t *body,uint32_t baud,uint8_t max_batch);
 /* Positive = validated response length; payload status is rx.data[2].
  * A new request is refused until an in-flight retry finishes encoding. */
 uint8_t um_byte(UnMinimal *s,uint8_t byte);

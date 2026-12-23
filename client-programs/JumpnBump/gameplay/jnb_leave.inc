@@ -81,11 +81,13 @@ JnbUzeNet_Leave:
     call um_cancel
 .Lleave_wait:
     ldi r24,1
+    clr r25
     call WaitVsync
     dec r16
     breq .Lleave_done
     rjmp .Lleave_loop
 .Lleave_done:
+    sts _SFR_MEM_ADDR(UCSR0B),r1
     clr r22
     ldi r24,lo8(RX)
     ldi r25,hi8(RX)
@@ -99,6 +101,7 @@ JnbUzeNet_Leave:
     cbi _SFR_IO_ADDR(PORTD),3
     sbi _SFR_IO_ADDR(DDRD),3
     ldi r24,2
+    clr r25
     call WaitVsync
     cbi _SFR_IO_ADDR(DDRD),3
 .Lleave_return:

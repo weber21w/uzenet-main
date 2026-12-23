@@ -53241,6 +53241,7 @@ net_font:
  .byte 234,91,174,107,35,57,110,107,167,121,167,73,99,59,237,91,151,116,73,42,173,91,36,121,253,91,253,95,106,43,174,73,106,63,174,91,163,98,151,36,109,123,109,43,237,95,173,90,173,36,143,120,178,116,142,120,142,98,237,19,167,99,163,43,143,36,170,42,234,98,111,123,142,32,0,32,0,68,192,1,17,21,84,68
 .size net_font,.-net_font
 	.section	.data.hud_net_cache,"aw",@progbits
+.global	hud_net_cache
 	.type	hud_net_cache, @object
 	.size	hud_net_cache, 1
 hud_net_cache:
@@ -53258,11 +53259,10 @@ jnb_network_hud:
 /* stack size = 2 */
 .L__stack_usage = 2
 	lds r28,jnb_un_stage
-	ldi r18,lo8(16)
-	mul r28,r18
-	movw r24,r0
-	clr __zero_reg__
-	lds r29,jnb_un_network_mask
+	mov r29,r28
+	swap r29
+	andi r29,0xf0
+	lds r24,jnb_un_network_mask
 	or r29,r24
 .LVL73:
 	lds r24,hud_net_cache
@@ -53278,13 +53278,8 @@ jnb_network_hud:
 	rjmp .L37
 .LVL75:
 .L38:
-	lds r24,rcproam_vm
-	lds r25,rcproam_vm+1
-	lds r26,rcproam_vm+2
-	lds r27,rcproam_vm+3
-	sbiw r24,0
-	sbci r26,1
-	cpc r27,__zero_reg__
+	lds r24,rcproam_vm+2
+	cpi r24,1
 	brne .L41
 	ldi r22,lo8(__c.2291)
 	ldi r23,hi8(__c.2291)
@@ -53297,8 +53292,8 @@ jnb_network_hud:
 	ldi r25,0
 	call jnb_text_row
 .LVL76:
-	ldi r22,lo8(__c.2295)
-	ldi r23,hi8(__c.2295)
+	ldi r22,lo8(__c.2291)
+	ldi r23,hi8(__c.2291)
 	cpi r28,lo8(5)
 	brlo .L43
 	ldi r22,lo8(__c.2293)
@@ -53312,31 +53307,13 @@ jnb_network_hud:
 	sts hud_net_cache,r29
 	cpi r28,lo8(5)
 	brlo .L54
-	ldi r28,lo8(__c.2300)
-	ldi r29,hi8(__c.2300)
+	ldi r28,lo8(__c.2291)
+	ldi r29,hi8(__c.2291)
 .LVL78:
 .L44:
 	lds r24,jnb_un_stage
 	cpi r24,lo8(1)
-	brne .L45
-	lds r24,jnb_un_local_mask
-	ldi r28,lo8(__c.2304)
-	ldi r29,hi8(__c.2304)
-.LVL79:
-	cpi r24,lo8(1)
-	brne .L49
-	ldi r28,lo8(__c.2302)
-	ldi r29,hi8(__c.2302)
-.LVL80:
-	rjmp .L49
-.LVL81:
-.L54:
-	ldi r28,lo8(__c.2298)
-	ldi r29,hi8(__c.2298)
-.LVL82:
-	rjmp .L44
-.LVL83:
-.L45:
+	breq .L56
 	cpi r24,lo8(2)
 	breq .L56
 	cpi r24,lo8(4)
@@ -53347,6 +53324,13 @@ jnb_network_hud:
 	call JnbAudioMusic
 .LVL84:
 	rjmp .L49
+.LVL81:
+.L54:
+	ldi r28,lo8(__c.2298)
+	ldi r29,hi8(__c.2298)
+.LVL82:
+	rjmp .L44
+.LVL83:
 .L56:
 	ldi r28,lo8(__c.2306)
 	ldi r29,hi8(__c.2306)
@@ -54439,10 +54423,6 @@ main:
 .LVL222:
 	call JnbUzeNet_Service
 .LVL223:
-.L143:
-	lds r24,jnb_un_stage
-	tst r24
-	breq .L144
 	call jnb_prepare_render_state_m18
 .LVL224:
 	call jnb_commit_render_state_m18
@@ -54466,18 +54446,6 @@ main:
 	cpi r24,lo8(90)
 	brlo .L142
 	rjmp .L141
-.LVL231:
-.L144:
-	call ReadControllers
-.LVL232:
-	ldi r24,0
-	call ReadJoypad
-.LVL233:
-	call JnbUzeNet_Service
-.LVL234:
-	call JnbAudioFill
-.LVL235:
-	rjmp .L143
 .LBE115:
 .LFE37:
 	.size	main, .-main
@@ -54496,31 +54464,11 @@ __c.2291:
 	.size	__c.2293, 17
 __c.2293:
 	.string	"          UZENET"
-	.section	.progmem.data.__c.2295,"a",@progbits
-	.type	__c.2295, @object
-	.size	__c.2295, 1
-__c.2295:
-	.zero	1
 	.section	.progmem.data.__c.2298,"a",@progbits
 	.type	__c.2298, @object
 	.size	__c.2298, 19
 __c.2298:
 	.string	" CONNECTING B MENU"
-	.section	.progmem.data.__c.2300,"a",@progbits
-	.type	__c.2300, @object
-	.size	__c.2300, 1
-__c.2300:
-	.zero	1
-	.section	.progmem.data.__c.2302,"a",@progbits
-	.type	__c.2302, @object
-	.size	__c.2302, 23
-__c.2302:
-	.string	" STARTING #H @B"
-	.section	.progmem.data.__c.2304,"a",@progbits
-	.type	__c.2304, @object
-	.size	__c.2304, 17
-__c.2304:
-	.string	" JOINING #H @B"
 	.section	.progmem.data.__c.2306,"a",@progbits
 	.type	__c.2306, @object
 	.size	__c.2306, 9

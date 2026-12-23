@@ -154,6 +154,7 @@ def test_online_thin_client(cuzebox: pathlib.Path, hex_path: pathlib.Path):
         cfg = tdir / 'test.cfg'
         write_cfg(cfg, esp_enabled=True)
         port = free_port()
+        env = dict(os.environ, CUZEBOX_BL6_BAUD_CFG='0')
 
         proc = subprocess.Popen(
             [
@@ -165,6 +166,7 @@ def test_online_thin_client(cuzebox: pathlib.Path, hex_path: pathlib.Path):
                 str(local_hex),
             ],
             cwd=str(tdir),
+            env=env,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
         )
@@ -308,6 +310,7 @@ def test_offline_fallback(cuzebox: pathlib.Path, hex_path: pathlib.Path, include
         cfg = tdir / 'test.cfg'
         write_cfg(cfg, esp_enabled=False)
         port = free_port()
+        env = dict(os.environ, CUZEBOX_BL6_BAUD_CFG='0')
 
         proc = subprocess.Popen(
             [
@@ -319,6 +322,7 @@ def test_offline_fallback(cuzebox: pathlib.Path, hex_path: pathlib.Path, include
                 str(local_hex),
             ],
             cwd=str(tdir),
+            env=env,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
         )
@@ -397,6 +401,7 @@ def test_online_http_rucat3_direct_flash(cuzebox: pathlib.Path, hex_path: pathli
         port = free_port()
         env = dict(os.environ)
         env['CUZEBOX_BL6_UPDATER_URL'] = f'http://127.0.0.1:{http_port}/'
+        env['CUZEBOX_BL6_BAUD_CFG'] = '0'
 
         proc = subprocess.Popen(
             [
@@ -473,6 +478,7 @@ def test_online_uzenet_theme(cuzebox: pathlib.Path, hex_path: pathlib.Path):
         cfg = tdir / 'test.cfg'
         write_cfg(cfg, esp_enabled=True)
         port = free_port()
+        env = dict(os.environ, CUZEBOX_BL6_BAUD_CFG='0')
 
         proc = subprocess.Popen(
             [
@@ -484,6 +490,7 @@ def test_online_uzenet_theme(cuzebox: pathlib.Path, hex_path: pathlib.Path):
                 str(local_hex),
             ],
             cwd=str(tdir),
+            env=env,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
         )
@@ -662,6 +669,7 @@ int main(void) {
         cfg = tdir / 'test.cfg'
         write_cfg(cfg, esp_enabled=True, spiram_128k=True)
         port = free_port()
+        env = dict(os.environ, CUZEBOX_BL6_BAUD_CFG='0')
         proc = subprocess.Popen(
             [
                 str(cuzebox), '--headless', '--paused', '--unthrottled',
@@ -672,6 +680,7 @@ int main(void) {
                 str(local_hex),
             ],
             cwd=str(tdir),
+            env=env,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
         )
@@ -737,12 +746,169 @@ int main(void) {
             proc.wait(timeout=5)
 
 
+def test_esp8266_99k_hw_timing(cuzebox: pathlib.Path, hex_path: pathlib.Path):
+    """Verify realistic ESP8266 99,432 baud + turnaround timing (default EspEmulationModel=1)."""
+    clean_env = {k: v for k, v in os.environ.items() if k != 'CUZEBOX_BL6_BAUD_CFG'}
+
+    # Part A: Full UI + rapid DOWN + icon dwell + Settings/theme + OP_BOOT_SD with 0 UART errors
+    with tempfile.TemporaryDirectory() as tmp:
+        tdir = pathlib.Path(tmp)
+        local_hex = tdir / 'thin-fit.hex'
+        shutil.copy(hex_path, local_hex)
+        (tdir / 'RADIO.UZE').write_bytes(make_uze('UzeNet Radio', 'Lee Weber', 2026, 0x5A, with_icon=True))
+        (tdir / 'DEMO.UZE').write_bytes(make_uze('Demo Game', 'Uzebox', 2026, 0xA5, with_icon=False))
+        cfg = tdir / 'test.cfg'
+        write_cfg(cfg, esp_enabled=True)
+        port = free_port()
+        proc = subprocess.Popen(
+            [
+                str(cuzebox), '--headless', '--paused', '--unthrottled',
+                '--no-update-check', '--spm-boot-only',
+                '--fuse', 'high=0xD2',
+                '--config', str(cfg),
+                '--api-port', str(port),
+                str(local_hex),
+            ],
+            cwd=str(tdir),
+            env=clean_env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+        )
+        cli = None
+        try:
+            cli = CuzeboxClient(port)
+            cli.run_frames(180)
+            esp = cli.cmd('ESP_STATUS')
+            assert esp['baud_rate'] == 99432, f'expected default ESP8266 99432 baud, got {esp}'
+            assert esp['uart_overrun'] == 0 and esp['uart_rx_error_flags'] == 0, f'UART errors: {esp}'
+            vram = cli.read_sram(0x0500, 38 * 24)
+            assert 'UZENET BL6' in vram_row_text(vram, 0), f'bad row0 at 99.4k: {vram_row_text(vram, 0)!r}'
+            rows_text = [vram_row_text(vram, r) for r in range(2, 8)]
+            demo_row = next((r for r, txt in enumerate(rows_text, 2) if 'Demo Game' in txt), None)
+            radio_row = next((r for r, txt in enumerate(rows_text, 2) if 'UzeNet Radio' in txt), None)
+            assert demo_row is not None and radio_row == demo_row + 1, f'unexpected rows: {rows_text!r}'
+
+            for _ in range(radio_row - 2):
+                cli.cmd('SET_INPUT 0 32 2')
+                cli.run_frames(4)
+                cli.cmd('SET_INPUT 0 0 2')
+                cli.run_frames(3)
+            assert cli.read_sram(0x0970, 16)[2] == radio_row * 8, 'rapid DOWN missed at 99.4k'
+            cli.run_frames(40)
+            ui2 = cli.read_sram(0x0970, 16)
+            icon2 = cli.read_sram(0x0A00, 256)
+            assert ui2[0] == 144 and icon2[:16] == bytes(range(1, 17)), f'icon dwell failed: ui={list(ui2[:8])}'
+
+            cli.cmd('SET_INPUT 0 16 2'); cli.run_frames(4); cli.cmd('SET_INPUT 0 0 2'); cli.run_frames(4)
+            cli.cmd('SET_INPUT 0 8 2'); cli.run_frames(2); cli.cmd('SET_INPUT 0 0 2'); cli.run_frames(80)
+            regs = cli.cmd('READ_REGS')
+            marker = cli.read_sram(0x0200, 1)[0]
+            esp_after = cli.cmd('ESP_STATUS')
+            assert marker == 0xA5 and (regs['pc'] & 0xFFFF) < 16, f'99.4k BOOT_SD failed: 0x{marker:02X}'
+            assert esp_after['baud_rate'] == 9600 and esp_after['uart_overrun'] == 0 and esp_after['uart_rx_error_flags'] == 0, esp_after
+        finally:
+            if cli:
+                cli.close()
+            proc.terminate()
+            proc.wait(timeout=5)
+
+    # Part B: Deferred HTTP RUCAT3 -> 2-frame BLANK_PROG -> 4KB OP_FLASH_PAGE (16 pages) at 99.4k
+    net_rom = bytearray(make_uze('Cloud Game', 'UzeNet', 2026, 0xC3, with_icon=False))
+    prog = bytearray(net_rom[512:])
+    prog.extend(bytes([(i * 29 + 7) & 0xFF for i in range(4096 - len(prog))]))
+    net_rom[8:12] = struct.pack('<I', len(prog))
+    net_rom = bytes(net_rom[:512]) + bytes(prog)
+    crc = zlib.crc32(net_rom) & 0xFFFFFFFF
+    rec = bytearray(64)
+    rec[0:8] = b'CLOUD001'
+    struct.pack_into('<III', rec, 8, 12, crc, len(net_rom))
+    rec[20] = 5
+    rec[22:22 + 9] = b'CLOUD.UZE'
+    rec[35:35 + 10] = b'Cloud Game'
+    catalog = b'RUCAT3\x00\x00' + struct.pack('<H', 1) + bytes(rec)
+    files = {'/catalog.rum': catalog, '/CLOUD.UZE': net_rom}
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, fmt, *args):
+            pass
+
+        def do_GET(self):
+            data = files.get(self.path)
+            if data is None:
+                self.send_response(404)
+                self.end_headers()
+                return
+            rng = self.headers.get('Range', '')
+            if rng.startswith('bytes='):
+                a_s, b_s = rng[6:].split('-', 1)
+                a = int(a_s) if a_s else 0
+                b = min(int(b_s), len(data) - 1) if b_s else len(data) - 1
+                chunk = data[a:b + 1]
+                self.send_response(206)
+                self.send_header('Content-Length', str(len(chunk)))
+                self.end_headers()
+                self.wfile.write(chunk)
+            else:
+                self.send_response(200)
+                self.send_header('Content-Length', str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+    http_port = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    with tempfile.TemporaryDirectory() as tmp:
+        tdir = pathlib.Path(tmp)
+        local_hex = tdir / 'thin-fit.hex'
+        shutil.copy(hex_path, local_hex)
+        cfg = tdir / 'test.cfg'
+        write_cfg(cfg, esp_enabled=True)
+        port = free_port()
+        env = dict(clean_env, CUZEBOX_BL6_UPDATER_URL=f'http://127.0.0.1:{http_port}/')
+        proc = subprocess.Popen(
+            [
+                str(cuzebox), '--headless', '--paused', '--unthrottled',
+                '--no-update-check', '--spm-boot-only',
+                '--fuse', 'high=0xD2',
+                '--config', str(cfg),
+                '--api-port', str(port),
+                str(local_hex),
+            ],
+            cwd=str(tdir),
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+        )
+        cli = None
+        try:
+            cli = CuzeboxClient(port)
+            cli.run_frames(180)
+            cli.cmd('SET_INPUT 0 128 2'); cli.run_frames(4); cli.cmd('SET_INPUT 0 0 2'); cli.run_frames(25)
+            vram = cli.read_sram(0x0500, 38 * 24)
+            assert '[NET]' in vram_row_text(vram, 0) and 'Cloud Game' in vram_row_text(vram, 2)
+            cli.cmd('SET_INPUT 0 8 2'); cli.run_frames(4); cli.cmd('SET_INPUT 0 0 2'); cli.run_frames(100)
+            regs = cli.cmd('READ_REGS')
+            marker = cli.read_sram(0x0200, 1)[0]
+            esp_after = cli.cmd('ESP_STATUS')
+            assert marker == 0xC3 and (regs['pc'] & 0xFFFF) < 16, f'99.4k HTTP flash failed: 0x{marker:02X}'
+            assert esp_after['baud_rate'] == 9600 and esp_after['uart_overrun'] == 0 and esp_after['uart_rx_error_flags'] == 0, esp_after
+            print('PASS [CUzeBox-EX ESP8266 99.4k HW timing]: UI + rapid DOWN + icon dwell + BOOT_SD + 4KB HTTP OP_FLASH_PAGE (0 UART errors, 9600 restored)')
+        finally:
+            if cli:
+                cli.close()
+            proc.terminate()
+            proc.wait(timeout=5)
+            srv.shutdown()
+            srv.server_close()
+
+
 def main():
     root = pathlib.Path(__file__).resolve().parent.parent
     cuzebox = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path('/home/datastream/dev/cuzebox-ex/cuzebox')
     hex_path = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else root / 'default' / 'thin-fit.hex'
     assert cuzebox.is_file(), f'cuzebox binary not found: {cuzebox}'
     assert hex_path.is_file(), f'thin-fit.hex not found: {hex_path}'
+    test_esp8266_99k_hw_timing(cuzebox, hex_path)
     test_online_thin_client(cuzebox, hex_path)
     test_online_uzenet_theme(cuzebox, hex_path)
     test_online_http_rucat3_direct_flash(cuzebox, hex_path)

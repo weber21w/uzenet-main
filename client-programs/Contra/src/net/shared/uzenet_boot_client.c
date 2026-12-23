@@ -71,9 +71,9 @@ UzenetBootResult UzenetBootWaitForLink(uint16_t timeout_frames)
     uint8_t windows=0u;
     while(timeout_frames){
         if(UzenetPlatformCancelled())return UZENET_BOOT_CANCELLED;
-        uint16_t window=windows?60u:20u;
+        uint16_t window=windows?15u:12u;
         if(window>timeout_frames)window=timeout_frames;
-        if(windows%3u==1u)link_start_pulse();
+        if(windows==1u || (windows>1u && ((windows-1u)%6u)==0u))link_start_pulse();
         if(windows<255u)++windows;
         UzenetPlatformUartPut(UZENET_CMD_LINK_PING);
         if(wait_raw_byte(UZENET_EVT_LINK_PONG,window)) return UZENET_BOOT_OK;

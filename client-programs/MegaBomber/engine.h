@@ -18,7 +18,7 @@ static inline bool Map12UnderIgloo(u8 x,u8 y);
 static inline bool Map27UnderIgloo(u8 x,u8 y);
 #endif
 
-#if defined(MB_RESIDENT_MIDI) && !defined(MB_DISABLE_AI)
+#if !defined(MB_DISABLE_AI)
 /* AI danger, sprite source bytes and menu names have disjoint lifetimes.
  * BotFrameTick rebuilds danger before using it and blocks automatic sprite
  * composition while it owns the scratch. BotResetAll clears it on round start. */

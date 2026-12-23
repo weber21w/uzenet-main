@@ -18,7 +18,9 @@
  * staging area while it alternates the shared SPI bus between SD and SRAM. */
 u8 ram_tiles[512];
 
-#ifdef MEGABOMBER_ADPCM
+#ifdef MEGABOMBER_COPROC
+const char mb_intro_signature[] PROGMEM="MBCPINT";
+#elif defined(MEGABOMBER_ADPCM)
 const char mb_intro_signature[] PROGMEM="MB4INTRO";
 #else
 const char mb_intro_signature[] PROGMEM="MBINTRO";
@@ -39,7 +41,10 @@ const char mb_intro_signature[] PROGMEM="MBINTRO";
 #define FRONTEND_PHASE_IDLE 0U
 #define FRONTEND_PHASE_INTRO 1U
 #define FRONTEND_PHASE_LOADING 2U
-#ifdef MEGABOMBER_ADPCM
+#ifdef MEGABOMBER_COPROC
+#define INTRO_CACHE_ALL (MB_RESUME_CACHE_ASSETS|MB_ADPCM_CACHE_MENU|MB_ADPCM_CACHE_GAME)
+#define INTRO_SPI_REQUIRED 2U
+#elif defined(MEGABOMBER_ADPCM)
 #define INTRO_CACHE_ALL (MB_RESUME_CACHE_ASSETS|MB_ADPCM_CACHE_MENU|MB_ADPCM_CACHE_GAME)
 #define INTRO_SPI_REQUIRED MB_ADPCM4_SPI_REQUIRED_BANKS
 #else
@@ -292,6 +297,11 @@ static void TitleRun(void){
 #endif
             /* A warm title return deferred SD re-init until the player commits.
                BootFsBootBundle() restores/rebuilds the FAT geometry as needed. */
+#ifdef MEGABOMBER_COPROC
+            MbAdpcmSuspendForSpi();
+            MbCoprocSaveState();
+            MbAdpcmResumeAfterSpi();
+#endif
             BootFsResumeWrite((u8)(MB_RESUME_TARGET_FRONTEND|MB_RESUME_TARGET_SETUP|intro_source_map),
                               intro_options,intro_slots,intro_teams,intro_difficulty,
                               INTRO_CACHE_ALL,net_request,0U,1U);

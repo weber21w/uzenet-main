@@ -7,6 +7,10 @@
 #ifdef CONFIG_UN_COPROC
 #include "uzenet_coproc.h"
 #include <stdlib.h>
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(CONFIG_ESPTOOLPY_FLASHSIZE_1MB)
+#include "esp_spi_flash.h"
+#define UN_COPROC_FLASH_CACHE_ESP8266 1
+#endif
 
 #ifndef UN_COPROC_ARENA_BYTES
 #define UN_COPROC_ARENA_BYTES 16384u
@@ -35,6 +39,11 @@ static uint32_t ucp_trng(void *user) {
 }
 
 static void ucp_send_raw(const uint8_t *bytes, uint16_t len) {
+    if (un_session.active && !ucp_active && len <= (uint16_t)(sizeof(un_tx) - un_tx_used)) {
+        memcpy(un_tx + un_tx_used, bytes, len);
+        un_tx_used = (uint8_t)(un_tx_used + len);
+        return;
+    }
     while (len) {
         int32_t n = at_port_write_data((uint8_t *)bytes, len);
         if (n <= 0) break;
@@ -95,6 +104,104 @@ static int ucp_set_baud(void *user, uint32_t baud) {
     return un_uart_switch_baud(baud) == ESP_OK ? 0 : -1;
 }
 
+#ifdef UN_COPROC_FLASH_CACHE_ESP8266
+/* Reusable upper-flash asset cache on 4 MiB+ ESP8266 modules.
+ * Strictly isolated to [0x200000, eff_chip_size - 0x10000):
+ *  - Below 0x200000: bootloader, partition table, NVS, ota_0, ota_1, at_customize.
+ *  - Top 64 KiB:     SDK RF-cal / phy_init / sys_param safety margin.
+ *  - 4 MiB chip =>   1,984 KiB (496 x 4 KiB sectors; top 2 hold ping-pong UZFC dir). */
+#define UCP_FLASH_BASE_ADDR   0x200000u
+#define UCP_FLASH_TOP_MARGIN  0x10000u
+#define UCP_FLASH_SECTOR_SZ   4096u
+
+static uint32_t ucp_flash_region_bytes(void) {
+    size_t cfg_sz = spi_flash_get_chip_size();
+    uint32_t id = spi_flash_get_id();
+    uint8_t cap = (uint8_t)((id >> 16) & 0xFFu);
+    uint32_t phys_sz = (cap >= 0x14u && cap <= 0x18u) ? (1u << cap) : (uint32_t)cfg_sz;
+    uint32_t eff_sz = ((uint32_t)cfg_sz < phys_sz) ? (uint32_t)cfg_sz : phys_sz;
+    if (eff_sz < UCP_FLASH_BASE_ADDR + UCP_FLASH_TOP_MARGIN + UCP_FLASH_SECTOR_SZ * 3u)
+        return 0u;
+    return (eff_sz - UCP_FLASH_BASE_ADDR - UCP_FLASH_TOP_MARGIN) & ~(UCP_FLASH_SECTOR_SZ - 1u);
+}
+
+static int ucp_flash_info(void *user, coproc_rsp_flash_info_t *out) {
+    (void)user;
+    uint32_t sz = ucp_flash_region_bytes();
+    out->total_bytes = sz;
+    out->page_size = UCP_FLASH_SECTOR_SZ;
+    out->writable = (sz >= UCP_FLASH_SECTOR_SZ * 3u) ? 1u : 0u;
+    out->reserved[0] = out->reserved[1] = out->reserved[2] = 0u;
+    return 0;
+}
+
+static int ucp_flash_read(void *user, uint32_t off, uint8_t *dst, uint16_t len) {
+    (void)user;
+    uint32_t sz = ucp_flash_region_bytes();
+    if (sz == 0u || off > sz || len > sz - off) return -1;
+    uint32_t abs_off = UCP_FLASH_BASE_ADDR + off;
+    uint32_t buf[16]; /* 64 B, 4-byte aligned for ESP8266 spi_flash_read */
+    uint8_t *b8 = (uint8_t *)buf;
+    while (len > 0u) {
+        uint32_t aoff = abs_off & ~3u;
+        uint32_t lead = abs_off & 3u;
+        uint32_t take = 64u - lead;
+        if (take > len) take = len;
+        uint32_t rlen = (lead + take + 3u) & ~3u;
+        if (spi_flash_read(aoff, buf, rlen) != ESP_OK) return -1;
+        memcpy(dst, b8 + lead, take);
+        dst += take;
+        abs_off += take;
+        len = (uint16_t)(len - take);
+    }
+    return 0;
+}
+
+static int ucp_flash_sector_is_erased(uint32_t sec_addr) {
+    uint32_t buf[16];
+    for (uint32_t off = 0; off < UCP_FLASH_SECTOR_SZ; off += sizeof(buf)) {
+        if (spi_flash_read(sec_addr + off, buf, sizeof(buf)) != ESP_OK) return 0;
+        for (uint8_t i = 0; i < 16u; i++) {
+            if (buf[i] != 0xFFFFFFFFu) return 0;
+        }
+    }
+    return 1;
+}
+
+static int ucp_flash_write(void *user, uint32_t off, const uint8_t *src, uint16_t len) {
+    (void)user;
+    uint32_t sz = ucp_flash_region_bytes();
+    if (sz == 0u || off > sz || len > sz - off) return -1;
+    if (len == 0u) return 0;
+    uint32_t abs_off = UCP_FLASH_BASE_ADDR + off;
+    uint32_t abs_end = abs_off + len;
+    /* Erase any 4 KiB sector whose boundary starts inside [abs_off, abs_end) */
+    uint32_t first_sec = (abs_off + UCP_FLASH_SECTOR_SZ - 1u) & ~(UCP_FLASH_SECTOR_SZ - 1u);
+    for (uint32_t sa = first_sec; sa < abs_end; sa += UCP_FLASH_SECTOR_SZ) {
+        if (!ucp_flash_sector_is_erased(sa)) {
+            if (spi_flash_erase_sector(sa / UCP_FLASH_SECTOR_SZ) != ESP_OK) return -1;
+        }
+    }
+    /* Program in 4-byte aligned 64 B chunks (pad unaligned lead/tail with 0xFF) */
+    uint32_t buf[16];
+    uint8_t *b8 = (uint8_t *)buf;
+    while (len > 0u) {
+        uint32_t aoff = abs_off & ~3u;
+        uint32_t lead = abs_off & 3u;
+        uint32_t take = 64u - lead;
+        if (take > len) take = len;
+        uint32_t wlen = (lead + take + 3u) & ~3u;
+        memset(b8, 0xFF, wlen);
+        memcpy(b8 + lead, src, take);
+        if (spi_flash_write(aoff, buf, wlen) != ESP_OK) return -1;
+        src += take;
+        abs_off += take;
+        len = (uint16_t)(len - take);
+    }
+    return 0;
+}
+#endif /* UN_COPROC_FLASH_CACHE_ESP8266 */
+
 #ifdef CONFIG_UN_MUX
 static int un_mux_bridge_io(const coproc_cmd_umx_io_t *cmd,
                             const uint8_t *data, uint16_t data_len,
@@ -148,6 +255,13 @@ static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, bool borrow_net) 
     memset(&plat, 0, sizeof(plat));
     plat.trng_fn = ucp_trng;
     plat.set_baud_fn = ucp_set_baud;
+#ifdef UN_COPROC_FLASH_CACHE_ESP8266
+    if (ucp_flash_region_bytes() >= UCP_FLASH_SECTOR_SZ * 3u) {
+        plat.flash_info_fn = ucp_flash_info;
+        plat.flash_read_fn = ucp_flash_read;
+        plat.flash_write_fn = ucp_flash_write;
+    }
+#endif
 #ifdef CONFIG_UN_MUX
     plat.umx_io_fn = ucp_umx_io;
 #endif

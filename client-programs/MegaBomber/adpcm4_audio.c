@@ -50,16 +50,16 @@ static const SegmentDef seg_bomb_critical[] PROGMEM=MB_ADPCM4_BOMB_CRITICAL_SEGM
 static const SegmentDef seg_extreme[] PROGMEM=MB_ADPCM4_EXTREME_SEGMENT_INIT;
 static const SegmentDef seg_extreme_critical[] PROGMEM=MB_ADPCM4_EXTREME_CRITICAL_SEGMENT_INIT;
 #define TRACKDEF(name,prefix) {seg_##name,MB_ADPCM4_##prefix##_SEG_COUNT,MB_ADPCM4_##prefix##_LOOP_FROM}
-static const TrackDef track_title=TRACKDEF(title,TITLE);
-static const TrackDef track_setup=TRACKDEF(setup,SETUP);
-static const TrackDef track_pregame=TRACKDEF(pregame,PREGAME);
-static const TrackDef track_trophy=TRACKDEF(trophy,TROPHY);
-static const TrackDef track_draw=TRACKDEF(draw,DRAW);
-static const TrackDef track_winner=TRACKDEF(winner,WINNER);
-static const TrackDef track_bomb=TRACKDEF(bomb,BOMB);
-static const TrackDef track_bomb_critical=TRACKDEF(bomb_critical,BOMB_CRITICAL);
-static const TrackDef track_extreme=TRACKDEF(extreme,EXTREME);
-static const TrackDef track_extreme_critical=TRACKDEF(extreme_critical,EXTREME_CRITICAL);
+static const TrackDef track_title PROGMEM=TRACKDEF(title,TITLE);
+static const TrackDef track_setup PROGMEM=TRACKDEF(setup,SETUP);
+static const TrackDef track_pregame PROGMEM=TRACKDEF(pregame,PREGAME);
+static const TrackDef track_trophy PROGMEM=TRACKDEF(trophy,TROPHY);
+static const TrackDef track_draw PROGMEM=TRACKDEF(draw,DRAW);
+static const TrackDef track_winner PROGMEM=TRACKDEF(winner,WINNER);
+static const TrackDef track_bomb PROGMEM=TRACKDEF(bomb,BOMB);
+static const TrackDef track_bomb_critical PROGMEM=TRACKDEF(bomb_critical,BOMB_CRITICAL);
+static const TrackDef track_extreme PROGMEM=TRACKDEF(extreme,EXTREME);
+static const TrackDef track_extreme_critical PROGMEM=TRACKDEF(extreme_critical,EXTREME_CRITICAL);
 
 /* Hybrid scanline state. Music FIFO is one 8-sample 4-bit quad; SFX FIFO is
  * one 8-sample 2-bit pair. The current packed bytes live in GPIOR0/GPIOR1.
@@ -233,16 +233,18 @@ static void finish_mixer_update(MixerGuard g,u8 epoch,u8 enable){spiram_adpcm_sp
 #endif
  GPIOR2=(u8)(epoch&SPIRAM_ADPCM_EPOCH_MASK);spiram_adpcm_spi_enabled=enable;SREG=g.sreg;}
 
+#define MB_ADPCM_SNAP_SPI_BANK 1U
+#define MB_ADPCM_SNAP_SPI_ADDR 0xD060U
 typedef struct{u8 mix[MBMIX_SNAPSHOT_BYTES];u8 pm,ps,epoch;} AudioSnapshot;
-static AudioSnapshot snap;
-static void snapshot_state(void){
+typedef char MbAdpcmSnapMustFit[((MB_ADPCM_SNAP_SPI_ADDR+sizeof(AudioSnapshot))<=MB_MIDI_SPRITE_BASE)?1:-1];
+static void snapshot_state(AudioSnapshot *snap){
  /* Both streams + spi_enabled, then the packed bytes / epoch held in GPIORs. */
- memcpy(snap.mix,(const void*)&mb_mix,MBMIX_SNAPSHOT_BYTES);
- snap.pm=GPIOR0;snap.ps=GPIOR1;snap.epoch=(u8)(GPIOR2&SPIRAM_ADPCM_EPOCH_MASK);
+ memcpy(snap->mix,(const void*)&mb_mix,MBMIX_SNAPSHOT_BYTES);
+ snap->pm=GPIOR0;snap->ps=GPIOR1;snap->epoch=(u8)(GPIOR2&SPIRAM_ADPCM_EPOCH_MASK);
 }
-static void restore_state(void){
- memcpy((void*)&mb_mix,snap.mix,MBMIX_SNAPSHOT_BYTES);
- GPIOR0=snap.pm;GPIOR1=snap.ps;GPIOR2=snap.epoch;spiram_adpcm_spi_transaction_open=0;spiram_adpcm_spi_fetch_valid=0;
+static void restore_state(const AudioSnapshot *snap){
+ memcpy((void*)&mb_mix,snap->mix,MBMIX_SNAPSHOT_BYTES);
+ GPIOR0=snap->pm;GPIOR1=snap->ps;GPIOR2=snap->epoch;spiram_adpcm_spi_transaction_open=0;spiram_adpcm_spi_fetch_valid=0;
 }
 static void prepare_foreground_spiram(void){
 #ifdef __AVR__
@@ -250,14 +252,14 @@ static void prepare_foreground_spiram(void){
 #endif
 }
 static void restore_spiram_bus(void){SpiRamSeqReadStart((u8)(adpcm_spi_base>>16),(u16)adpcm_spi_base);(void)SpiRamSeqReadU8();SpiRamSeqReadEnd();}
-void MbAdpcmSuspendForSpi(void){MixerGuard g;if(!gAudioReady){++gSuspendDepth;return;}if(gSuspendDepth++)return;g=lock_mixer_quiescent();snapshot_state();spiram_adpcm_spi_enabled=0;clear_mixer_state();prepare_foreground_spiram();SREG=g.sreg;}
+void MbAdpcmSuspendForSpi(void){AudioSnapshot snap;MixerGuard g;if(!gAudioReady){++gSuspendDepth;return;}if(gSuspendDepth++)return;g=lock_mixer_quiescent();snapshot_state(&snap);spiram_adpcm_spi_enabled=0;clear_mixer_state();prepare_foreground_spiram();SREG=g.sreg;SpiRamWriteFrom(MB_ADPCM_SNAP_SPI_BANK,MB_ADPCM_SNAP_SPI_ADDR,&snap,sizeof(snap));}
 /* Keep gSuspendDepth non-zero until the snapshot is back in place.  The
    VSync service treats depth 0 as "mixer state is live"; previously depth hit
    0 before restore_spiram_bus()/restore_state(), so a VSync landing in that
    window saw the cleared state (music_active==0), dropped playSong and left
    the rest of a one-shot cue (e.g. TROPHY, while the WINNER glyphs load)
    permanently muted. */
-void MbAdpcmResumeAfterSpi(void){u8 s;if(!gSuspendDepth)return;if(gSuspendDepth>1u){--gSuspendDepth;return;}if(!gAudioReady){gSuspendDepth=0;return;}restore_spiram_bus();s=SREG;cli();restore_state();
+void MbAdpcmResumeAfterSpi(void){AudioSnapshot snap;u8 s;if(!gSuspendDepth)return;if(gSuspendDepth>1u){--gSuspendDepth;return;}if(!gAudioReady){gSuspendDepth=0;return;}prepare_foreground_spiram();SpiRamReadInto(MB_ADPCM_SNAP_SPI_BANK,MB_ADPCM_SNAP_SPI_ADDR,&snap,sizeof(snap));restore_spiram_bus();s=SREG;cli();restore_state(&snap);
 #ifdef __AVR__
  PORTA|=_BV(PA4);
 #endif
@@ -266,7 +268,7 @@ void MbAdpcmResumeAfterSpi(void){u8 s;if(!gSuspendDepth)return;if(gSuspendDepth>
 static u8 next_segment_index(u8 cur){if(cur+1u<gMusicTrack.count)return (u8)(cur+1u);return gMusicTrack.loop_from;}
 static void arm_following_segment_locked(u8 cur){SegmentDef n;u8 ni=next_segment_index(cur);gMusicNextSeg=ni;if(ni==NO_SEGMENT){spiram_adpcm_music_loop=0;put24(spiram_adpcm_music_stream_start,0);spiram_adpcm_music_total_pairs=0;return;}get_segment(&gMusicTrack,ni,&n);spiram_adpcm_music_loop=1;put24(spiram_adpcm_music_stream_start,adpcm_spi_base+n.offset);spiram_adpcm_music_total_pairs=n.quads;}
 static void prearm_single_quad_loop(void){if(spiram_adpcm_music_current_end&&spiram_adpcm_music_loop){copy24(spiram_adpcm_music_refill_pos,spiram_adpcm_music_stream_start);spiram_adpcm_music_refill_pairs=spiram_adpcm_music_total_pairs;}}
-static u8 start_track(const TrackDef *t){SegmentDef s;MixerGuard g;if(!gAudioReady||!t||!t->count)return 0;get_segment(t,0,&s);if(!s.quads)return 0;g=lock_mixer_quiescent();spiram_adpcm_spi_enabled=0;clear_mixer_state();gMusicTrack=*t;
+static u8 start_track(const TrackDef *t){TrackDef td;SegmentDef s;MixerGuard g;if(!gAudioReady||!t)return 0;memcpy_P(&td,t,sizeof(td));if(!td.count)return 0;get_segment(&td,0,&s);if(!s.quads)return 0;g=lock_mixer_quiescent();spiram_adpcm_spi_enabled=0;clear_mixer_state();gMusicTrack=td;
  spiram_adpcm_music_fifo[0]=s.first0;spiram_adpcm_music_fifo[1]=s.first1;spiram_adpcm_music_fifo[2]=s.first2;spiram_adpcm_music_fifo[3]=s.first3;spiram_adpcm_music_fifo_valid=0;spiram_adpcm_music_pair_terminal=0;spiram_adpcm_music_current_end=(s.quads==1u);spiram_adpcm_music_accumulator=AUDIO_CENTER;spiram_adpcm_music_adpcm_state=0;put24(spiram_adpcm_music_refill_pos,adpcm_spi_base+s.offset+4u);spiram_adpcm_music_refill_pairs=(u16)(s.quads-1u);spiram_adpcm_music_active=1;spiram_adpcm_music_volume=music_gain(masterVolume);spiram_adpcm_music_boundary_pending=0;arm_following_segment_locked(0);prearm_single_quad_loop();clear_aux_arb();GPIOR0=s.first0;finish_mixer_update(g,0u,1u);return 1;}
 
 static u8 requested_theme_from_cache(void){return (cached_sets&MB_ADPCM_CACHE_THEME_EXTREME)?ADPCM_THEME_EXTREME:ADPCM_THEME_BOMB;}

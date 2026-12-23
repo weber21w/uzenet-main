@@ -105,9 +105,27 @@ static void MbNetScreen(void){
    HideSprites(0,MAX_SPRITES);
    SetTileTable(GuiTiles); FillScreen(BLANKT); RamifyFont(0,RAM_TILES_COUNT);
 }
+#if MB_NET_HAS_STATUS_UI
+static void __attribute__((noinline)) MbNetPrintStatus(u8 row,char *s){
+   for(u8 r=0;r<MB_NET_STATUS_ROWS;r++){
+      CompPrint(2,row+r,PSTR("                          "));
+      if(!*s) continue;
+      u8 len=0;
+      while(s[len] && s[len]!='\n') len++;
+      char end=s[len];
+      s[len]=0;
+      CompPrintRam(len<30u?(u8)((30u-len)>>1):0u,row+r,s);
+      s+=len+(end=='\n');
+   }
+}
+static void MbNetStatusScreen(char *status){
+   MbNetPrintStatus(15,status);
+}
+#endif
 static void MbNetConnectScreen(void){
    MbNetScreen();
    CompPrint(9,3,PSTR("UZENET LOBBY"));
+   CompPrint(10,15,PSTR("CONNECTING"));
    CompPrint(5,18,PSTR("START TO READY"));
    CompPrint(5,20,PSTR("EMPTY SLOTS USE CPU"));
    FadeIn(1,false);
@@ -147,12 +165,21 @@ static void MbNetRosterScreen(void){
    SetTileSet();
 }
 static void MbNetFaultScreen(void){
+#if MB_NET_HAS_STATUS_UI
+   char status[MB_NET_STATUS_MAX+1];
+   bool has_status=MbNetFetchStatus(status,MB_NET_STATUS_MAX,
+      (u8)(UM_TXT_WAIT_PLAYER|UM_TXT_PREFER_NAME|UM_TXT_SHOW_CODE));
+#endif
    MbNetScreen();
+#if MB_NET_HAS_STATUS_UI
+   if(has_status) MbNetPrintStatus(8,status);
+   else
+#endif
    CompPrint(7,8,PSTR("NETWORK STOPPED"));
-   CompPrint(5,10,PSTR("RESET ALL CONSOLES"));
-   vram[16+12*30]=mb_net_error/100;
-   vram[17+12*30]=(mb_net_error/10)%10;
-   vram[18+12*30]=mb_net_error%10;
+   CompPrint(5,11,PSTR("RESET ALL CONSOLES"));
+   vram[16+13*30]=mb_net_error/100;
+   vram[17+13*30]=(mb_net_error/10)%10;
+   vram[18+13*30]=mb_net_error%10;
    FadeIn(1,false);
    for(;;){ MbReadControllers(); WaitVsync(1); }
 }
@@ -190,6 +217,9 @@ static void WaitFreshVsync(void){
    ClearVsyncFlag();
    while(!GetVsyncFlag()){}
    ClearVsyncFlag();
+#ifdef MEGABOMBER_COPROC
+   MbAdpcmService();
+#endif
 }
 
 int main(){

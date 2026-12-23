@@ -438,7 +438,7 @@ $(TARGET): $(OBJECTS)
 	-avr-objcopy $(HEX_EEPROM_FLAGS) -O ihex $< $@ || exit 0
 %.lss: $(TARGET)
 	avr-objdump -h -S $< > $@
-AUDIO_BUNDLE = $(if $(filter 1,$(JNB_AUDIO)),../data/audio/sfx.bin ../data/audio/music.bin ../data/mode18_row_vram.bin ../data/mode18_menu_vram.bin ../data/mode18_foreground.bin)
+AUDIO_BUNDLE = $(if $(filter 1,$(JNB_AUDIO)),../data/audio/sfx_pcm.bin ../data/audio/uzmod.bin ../data/mode18_row_vram.bin ../data/mode18_menu_vram.bin ../data/mode18_foreground.bin)
 ifeq ($(JNB_AUDIO),1)
 # Intermediate concatenated assets; deployment requires only JUMPNBMP.UZE.
 $(GAME)-data.bin: ../tools/pack_audio_rom.py $(INFO) $(AUDIO_BUNDLE)

@@ -47,6 +47,7 @@ MAX_SPRITES_COUNT ?= 31
 RAM_TILES_COUNT ?= 36
 STACK_DIAG ?= 0
 ADPCM ?= 0
+COPROC ?= 0
 ADPCM4 := $(ADPCM)
 # Release builds consume the 29 per-map UZEs as temporary inputs, then remove
 # them after the self-contained composite has been verified.  Set
@@ -69,7 +70,15 @@ override UART_RX_BUFFER_SIZE = 64
 endif
 
 KERNEL_OPTIONS  = -DVIDEO_MODE=3 -DINTRO_LOGO=0 -DCENTER_ADJUSTMENT=0 -DMEGABOMBER_BASE_PARENT=1
-ifeq ($(ADPCM),1)
+ifeq ($(COPROC),1)
+RAM_TILES_COUNT := 36
+KERNEL_OPTIONS += -DSOUND_MIXER=MIXER_TYPE_CUSTOM -DCUSTOM_SOUND_MIXER=1 -DNO_CHANNELS=1 -DENABLE_MIXER=0 -DMEGABOMBER_ADPCM=1 -DMEGABOMBER_ADPCM4=1 -DMEGABOMBER_COPROC=1
+KERNEL_OPTIONS += -DINCLUDE_DEFAULT_WAVES=0
+KERNEL_OPTIONS += -DAUDIO_OUT_HSYNC_CYCLES=176 -DAUDIO_OUT_VSYNC_CYCLES=62 -DUART=$(UART)
+ifeq ($(UART),1)
+KERNEL_OPTIONS += -DUART_RX_BUFFER_SIZE=$(UART_RX_BUFFER_SIZE) -DUART_TX_BUFFER_SIZE=$(UART_TX_BUFFER_SIZE) -DUART_BAUD_RATE=$(UART_BAUD_RATE)
+endif
+else ifeq ($(ADPCM),1)
 RAM_TILES_COUNT := 36
 KERNEL_OPTIONS += -DSOUND_MIXER=MIXER_TYPE_CUSTOM -DCUSTOM_SOUND_MIXER=1 -DNO_CHANNELS=1 -DENABLE_MIXER=0 -DMEGABOMBER_ADPCM=1 -DMEGABOMBER_ADPCM4=1
 # EX owns the complete audio path.  Keep the stock wavetable disabled even if
@@ -387,8 +396,20 @@ un_minimal_avr.o: ../network/v4/un_minimal_avr.S
 # assembly entry points and cycle-specific SPI-RAM assembly routines; keeping
 # the ordinary AVR ABI here also makes cold-load behavior match the last known
 # good asset loader.
-bootfs.o: ../bootfs.c ../bootfs.h ../bundle.h $(KERNEL_DIR)/bootlib_min.h $(if $(filter 1,$(ADPCM)),../data/adpcm4_music.inc,)
+bootfs.o: ../bootfs.c ../bootfs.h ../bundle.h $(KERNEL_DIR)/bootlib_min.h $(if $(filter 1,$(COPROC)),../data/coproc_audio.inc,$(if $(filter 1,$(ADPCM)),../data/adpcm4_music.inc,))
 	$(CC) $(INCLUDES) $(filter-out -flto,$(CFLAGS)) -c  $<
+
+soundMixerCoproc.o: ../scanlineMixer/soundMixerCoproc.s ../scanlineMixer/generated/spiram_adpcm4_music_lut.inc
+	$(CC) $(INCLUDES) -I".." -I"../scanlineMixer" $(ASMFLAGS) -c $< -o $@
+
+coproc_link.o: ../coproc/coproc_link.c ../coproc/coproc_link.h ../coproc/uzenet_coproc.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+coproc_voice.o: ../coproc/coproc_voice.c ../coproc/coproc_voice.h ../coproc/coproc_link.h ../coproc/un_voice_core.h ../coproc/uzemic_protocol.h ../scanlineMixer/coprocMixer.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+coproc_audio.o: ../coproc/coproc_audio.c ../coproc/coproc_link.h ../coproc/coproc_voice.h ../data/coproc_audio.inc ../scanlineMixer/coprocMixer.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
 musicstream.o: ../musicstream.c ../musicstream.h ../data/music_stream.inc
 	$(CC) $(INCLUDES) $(CFLAGS) -c  $<
@@ -631,7 +652,7 @@ $(GRAPHICS_STAMP): ../tools/rebuild_graphics.py ../tools/rebuild_extra_maps.py .
 	touch $@
 
 ## Compile game sources
-main.o: ../main.c $(GRAPHICS_STAMP) $(if $(filter 1,$(ADPCM)),../data/adpcm4_music.inc ../adpcm_song_ids.h ../adpcm_cache_ids.h ../adpcm_sfx_ids.h ../adpcm_voice_ids.h,../data/music_stream.inc)
+main.o: ../main.c $(GRAPHICS_STAMP) $(if $(filter 1,$(COPROC)),../data/coproc_audio.inc ../adpcm_song_ids.h ../adpcm_cache_ids.h ../adpcm_sfx_ids.h ../adpcm_voice_ids.h,$(if $(filter 1,$(ADPCM)),../data/adpcm4_music.inc ../adpcm_song_ids.h ../adpcm_cache_ids.h ../adpcm_sfx_ids.h ../adpcm_voice_ids.h,../data/music_stream.inc))
 	$(CC) $(INCLUDES) $(CFLAGS) -c  $<
 
 ##Link

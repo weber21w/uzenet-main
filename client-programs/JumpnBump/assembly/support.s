@@ -106,25 +106,25 @@ send_cmd:
 	ldi r21,0
 	movw r22,r20
 	ldi r24,lo8(119)
-	call send_cmd
+	rcall send_cmd
 	cpi r24,lo8(2)
 	brsh .L14
 	andi r28,lo8(127)
 .L15:
 	sbi 0xb,6
-	call rcv_spi
+	rcall rcv_spi
 	cbi 0xb,6
-	call rcv_spi
+	rcall rcv_spi
 	mov r24,r28
-	call xmit_spi
+	rcall xmit_spi
 	mov r24,r15
-	call xmit_spi
+	rcall xmit_spi
 	mov r24,r16
-	call xmit_spi
+	rcall xmit_spi
 	mov r24,r17
-	call xmit_spi
+	rcall xmit_spi
 	mov r24,r29
-	call xmit_spi
+	rcall xmit_spi
 	ldi r24,lo8(-107)
 	cpi r28,lo8(64)
 	breq .L17
@@ -136,10 +136,10 @@ send_cmd:
 	breq .L17
 	ldi r24,lo8(1)
 .L17:
-	call xmit_spi
+	rcall xmit_spi
 	ldi r28,lo8(10)
 .L18:
-	call rcv_spi
+	rcall rcv_spi
 	sbrs r24,7
 	rjmp .L14
 	subi r28,lo8(-(-1))
@@ -333,7 +333,7 @@ M18BootFsSpiRamEarlySetup:
 /* frame size = 0 */
 /* stack size = 0 */
 .L__stack_usage = 0
-	call M18BootFsSharedSpiIdle
+	rcall M18BootFsSharedSpiIdle
 	in r24,0x4
 	ori r24,lo8(-96)
 	out 0x4,r24
@@ -374,7 +374,7 @@ read_lba:
 	ldi r16,lo8(rcproam_vm_ram_tiles)
 	ldi r17,hi8(rcproam_vm_ram_tiles)
 .L248:
-	call M18BootFsSharedSpiIdle
+	rcall M18BootFsSharedSpiIdle
 	lds r24,CardType
 	movw r20,r8
 	movw r22,r10
@@ -384,7 +384,7 @@ read_lba:
 	movw r22,r14
 .L238:
 	ldi r24,lo8(81)
-	call send_cmd
+	rcall send_cmd
 	ldi r28,lo8(64)
 	ldi r29,lo8(-100)
 	tst r24
@@ -394,11 +394,11 @@ read_lba:
 	ldi r29,0
 .L240:
 	sbi 0xb,6
-	call rcv_spi
+	rcall rcv_spi
 	or r28,r29
 	brne .L246
-	call M18BootFsSharedSpiIdle
-	call M18BootFsSpiRamEarlySetup
+	rcall M18BootFsSharedSpiIdle
+	rcall M18BootFsSpiRamEarlySetup
 	ldi r24,0
 .L237:
 /* epilogue start */
@@ -407,7 +407,7 @@ read_lba:
 	ldi r30, lo8(13)
 	jmp __epilogue_restores__ + ((18 - 13) * 2)
 .L239:
-	call rcv_spi
+	rcall rcv_spi
 	cpi r24,lo8(-1)
 	brne .L241
 	sbiw r28,1
@@ -422,15 +422,15 @@ read_lba:
 	ldi r28,lo8(rcproam_vm_ram_tiles)
 	ldi r29,hi8(rcproam_vm_ram_tiles)
 .L244:
-	call rcv_spi
+	rcall rcv_spi
 	st Y+,r24
 	ldi r24,hi8(rcproam_vm_ram_tiles+512)
 	cpi r28,lo8(rcproam_vm_ram_tiles+512)
 	cpc r29,r24
 	brne .L244
 .L245:
-	call rcv_spi
-	call rcv_spi
+	rcall rcv_spi
+	rcall rcv_spi
 	ldi r29,0
 	ldi r28,0
 	rjmp .L240
@@ -438,8 +438,8 @@ read_lba:
 	ldi r28,0
 	ldi r29,lo8(2)
 .L243:
-	call rcv_spi
-	call xmit_spi
+	rcall rcv_spi
+	rcall xmit_spi
 	sbiw r28,1
 	brne .L243
 	rjmp .L245
@@ -447,8 +447,8 @@ read_lba:
 	dec r7
 	cpse r7,__zero_reg__
 	rjmp .L248
-	call M18BootFsSharedSpiIdle
-	call M18BootFsSpiRamEarlySetup
+	rcall M18BootFsSharedSpiIdle
+	rcall M18BootFsSpiRamEarlySetup
 	ldi r24,lo8(1)
 	rjmp .L237
 	.size	read_lba, .-read_lba
@@ -469,7 +469,7 @@ M18FSReadSector:
 	cpc r24,__zero_reg__
 	cpc r25,__zero_reg__
 	breq .L259
-	call read_lba
+	rcall read_lba
 	ldi r25,lo8(1)
 	cpse r24,__zero_reg__
 	rjmp .L258
@@ -496,7 +496,7 @@ M18BootFsMount:
 /* stack size = 29 */
 .L__stack_usage = 29
 	movw r16,r24
-	call M18BootFsSharedSpiIdle
+	rcall M18BootFsSharedSpiIdle
 	sbi 0x5,5
 	in r24,0x4
 	ori r24,lo8(-96)
@@ -510,7 +510,7 @@ M18BootFsMount:
 	ldi r21,lo8(100)
 	mov r15,r21
 .L261:
-	call rcv_spi
+	rcall rcv_spi
 	dec r15
 	cpse r15,__zero_reg__
 	rjmp .L261
@@ -518,7 +518,7 @@ M18BootFsMount:
 	ldi r21,0
 	movw r22,r20
 	ldi r24,lo8(64)
-	call send_cmd
+	rcall send_cmd
 	mov r15,r24
 	ldi r18,lo8(1)
 	cpse r24,r18
@@ -527,13 +527,13 @@ M18BootFsMount:
 	ldi r21,0
 	movw r22,r20
 	ldi r24,lo8(123)
-	call send_cmd
+	rcall send_cmd
 	ldi r20,lo8(-86)
 	ldi r21,lo8(1)
 	ldi r22,0
 	ldi r23,0
 	ldi r24,lo8(72)
-	call send_cmd
+	rcall send_cmd
 	cpi r24,lo8(1)
 	breq .+2
 	rjmp .L263
@@ -547,7 +547,7 @@ M18BootFsMount:
 	adc r11,__zero_reg__
 	movw r14,r12
 .L264:
-	call rcv_spi
+	rcall rcv_spi
 	movw r26,r14
 	st X+,r24
 	movw r14,r26
@@ -570,18 +570,18 @@ M18BootFsMount:
 	ldi r22,0
 	ldi r23,lo8(64)
 	ldi r24,lo8(-23)
-	call send_cmd
+	rcall send_cmd
 	cpse r24,__zero_reg__
 	rjmp .L266
 	ldi r20,0
 	ldi r21,0
 	movw r22,r20
 	ldi r24,lo8(122)
-	call send_cmd
+	rcall send_cmd
 	cpse r24,__zero_reg__
 	rjmp .L262
 .L268:
-	call rcv_spi
+	rcall rcv_spi
 	movw r30,r12
 	st Z+,r24
 	movw r12,r30
@@ -609,7 +609,7 @@ M18BootFsMount:
 .L269:
 	sts CardType,r15
 	sbi 0xb,6
-	call rcv_spi
+	rcall rcv_spi
 	ldi r24,lo8(80)
 	out 0x2c,r24
 	ldi r24,lo8(1)
@@ -624,7 +624,7 @@ M18BootFsMount:
 	ldi r21,0
 	movw r22,r20
 	ldi r24,lo8(-23)
-	call send_cmd
+	rcall send_cmd
 	cpi r24,lo8(2)
 	brsh .L294
 	ldi r25,lo8(2)
@@ -641,7 +641,7 @@ M18BootFsMount:
 	ldi r21,0
 	movw r22,r20
 	mov r24,r14
-	call send_cmd
+	rcall send_cmd
 	cpse r24,__zero_reg__
 	rjmp .L272
 	ldi r20,0
@@ -649,7 +649,7 @@ M18BootFsMount:
 	ldi r22,0
 	ldi r23,0
 	ldi r24,lo8(80)
-	call send_cmd
+	rcall send_cmd
 	cpse r24,__zero_reg__
 	rjmp .L262
 	rjmp .L269
@@ -670,10 +670,10 @@ M18BootFsMount:
 	ldi r22,0
 	ldi r23,0
 	movw r24,r22
-	call read_lba
+	rcall read_lba
 	cpse r24,__zero_reg__
 	rjmp .L330
-	call valid_bpb.constprop.1
+	rcall valid_bpb.constprop.1
 	cpse r24,__zero_reg__
 	rjmp .L295
 	ldi r31,lo8(rcproam_vm_ram_tiles+454)
@@ -682,7 +682,7 @@ M18BootFsMount:
 	mov r11,r31
 .L280:
 	movw r24,r10
-	call rd32
+	rcall rd32
 	movw r12,r22
 	movw r14,r24
 	movw r30,r10
@@ -720,10 +720,10 @@ M18BootFsMount:
 .L279:
 	movw r24,r14
 	movw r22,r12
-	call read_lba
+	rcall read_lba
 	cpse r24,__zero_reg__
 	rjmp .L330
-	call valid_bpb.constprop.1
+	rcall valid_bpb.constprop.1
 	tst r24
 	brne .+2
 	rjmp .L330
@@ -737,7 +737,7 @@ M18BootFsMount:
 	brne .L282
 	ldi r24,lo8(rcproam_vm_ram_tiles+36)
 	ldi r25,hi8(rcproam_vm_ram_tiles+36)
-	call rd32
+	rcall rd32
 	movw r8,r22
 	movw r10,r24
 .L282:
@@ -749,7 +749,7 @@ M18BootFsMount:
 	rjmp .L283
 	ldi r24,lo8(rcproam_vm_ram_tiles+32)
 	ldi r25,hi8(rcproam_vm_ram_tiles+32)
-	call rd32
+	rcall rd32
 	movw r4,r22
 	movw r6,r24
 	cp r8,__zero_reg__
@@ -901,7 +901,7 @@ M18BootFsMount:
 	rjmp .L287
 	ldi r24,lo8(rcproam_vm_ram_tiles+44)
 	ldi r25,hi8(rcproam_vm_ram_tiles+44)
-	call rd32
+	rcall rd32
 	movw r20,r22
 	movw r22,r24
 	andi r23,15
@@ -993,7 +993,7 @@ fat_next:
 	adc r23,r17
 	adc r24,r18
 	adc r25,r19
-	call read_lba
+	rcall read_lba
 	cpse r24,__zero_reg__
 	rjmp .L336
 	movw r24,r12
@@ -1038,7 +1038,7 @@ fat_next:
 	brne 1b
 	rjmp .L333
 .L335:
-	call rd32
+	rcall rd32
 	andi r25,15
 	movw r12,r22
 	movw r14,r24
@@ -1106,7 +1106,7 @@ M18FSNextSector:
 	ldd r22,Y+18
 	ldd r23,Y+19
 	movw r24,r28
-	call fat_next
+	rcall fat_next
 	cpi r22,2
 	cpc r23,__zero_reg__
 	cpc r24,__zero_reg__
@@ -1169,7 +1169,7 @@ M18BootFsSkipSectors:
 	ret
 .L345:
 	movw r24,r16
-	call M18FSNextSector
+	rcall M18FSNextSector
 	sbiw r28,1
 	tst r24
 	breq .L343
@@ -1203,7 +1203,7 @@ M18BootFsOpenSelf:
 	rjmp .L348
 .L350:
 	movw r24,r28
-	call scan_dir_sector
+	rcall scan_dir_sector
 	tst r24
 	breq .L352
 .L371:
@@ -1243,7 +1243,7 @@ M18BootFsOpenSelf:
 	adc r23,r15
 	adc r24,__zero_reg__
 	adc r25,__zero_reg__
-	call read_lba
+	rcall read_lba
 	tst r24
 	breq .L350
 .L370:
@@ -1286,7 +1286,7 @@ M18BootFsOpenSelf:
 	movw r22,r14
 	movw r20,r12
 	movw r24,r28
-	call fat_next
+	rcall fat_next
 	movw r12,r22
 	movw r14,r24
 	rjmp .L356
@@ -1297,11 +1297,11 @@ M18BootFsOpenSelf:
 	adc r23,__zero_reg__
 	adc r24,__zero_reg__
 	adc r25,__zero_reg__
-	call read_lba
+	rcall read_lba
 	cpse r24,__zero_reg__
 	rjmp .L370
 	movw r24,r28
-	call scan_dir_sector
+	rcall scan_dir_sector
 	cpse r24,__zero_reg__
 	rjmp .L371
 	subi r17,lo8(-(1))

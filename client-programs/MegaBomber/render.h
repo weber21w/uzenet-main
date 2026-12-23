@@ -70,8 +70,9 @@ static inline void Map4DrawPortalOverlay(u8 x,u8 y){
 }
 
 static bool Map4PortalRenderPlayer(u8 p,bool blip){
-   static const u8 stand_base[4]={WALK_UP_STARTFRAME,WALK_DOWN_STARTFRAME,WALK_LEFT_STARTFRAME,WALK_RIGHT_STARTFRAME};
-   u8 phase=sand_portal_phase[p];
+   static const u8 stand_base[4] PROGMEM={WALK_UP_STARTFRAME,WALK_DOWN_STARTFRAME,WALK_LEFT_STARTFRAME,WALK_RIGHT_STARTFRAME};
+   u8 st=sand_portal_state[p];
+   u8 phase=(u8)(st&3);
    if(!phase)
       return false;
    if(phase==MAP4_PORTAL_PHASE_HIDDEN)
@@ -79,15 +80,18 @@ static bool Map4PortalRenderPlayer(u8 p,bool blip){
 
    u8 remain=sand_portal_timer_p[p];
    u8 prog=(phase==MAP4_PORTAL_PHASE_SINK)?(u8)(MAP4_PORTAL_SINK_FRAMES-remain):(u8)remain;
-   u8 spin=(u8)((sand_portal_dir0[p]+(prog>>1))&3);
+   u8 idx=(u8)((st>>2)&3);
+   u8 px=(u8)(Map4PortalCoordX(idx)<<3);
+   u8 py=(u8)(Map4PortalCoordY(idx)<<3);
+   u8 spin=(u8)(((st>>4)+(prog>>1))&3);
    u8 poff=p*BOMBER_PALLET_ENTRIES;
    /* Portal anchors are safely inside the screen, so this range is 32..148
       and does not need signed 16-bit clamp arithmetic. */
-   u8 draw_y=(u8)((sand_portal_draw_y[p]<<3)-8+prog);
+   u8 draw_y=(u8)(py-8+prog);
 
    if(!(blip && (mb_pl[p].attrb2&INVULN_MASK))){
       u8 before=spritecount;
-      DrawSpriteTile((sand_portal_draw_x[p]<<3),(u8)draw_y,stand_base[spin],poff,0,0);
+      DrawSpriteTile(px,draw_y,pgm_read_byte(&stand_base[spin]),poff,0,0);
 
       /* Standing frames are three rows of two 8x8 sprites. Clip by complete
          rows against the portal's 16-pixel bottom edge.  At prog 1 the bottom
@@ -104,7 +108,7 @@ static bool Map4PortalRenderPlayer(u8 p,bool blip){
             spritecount=(u8)(before+4);
       }
    }
-   Map4DrawPortalOverlay(sand_portal_draw_x[p]<<3,sand_portal_draw_y[p]<<3);
+   Map4DrawPortalOverlay(px,py);
    return true;
 }
 #endif
@@ -313,7 +317,7 @@ void Render(){
    u8 t=0;
    u8 state;
    
-   static u8 yorder[4]; u8 Y[4];
+   u8 yorder[4]; u8 Y[4];
 
    for(u8 i=0;i<numplayers;i++)
       yorder[i] = i;
@@ -327,7 +331,7 @@ void Render(){
        yorder[i] = i;
 #if MAP == 5
        if(Map4PortalPlayerActive(i))
-          Y[i] = (sand_portal_draw_y[i]<<3);
+          Y[i] = (u8)(Map4PortalCoordY((sand_portal_state[i]>>2)&3)<<3);
        else
 #endif
        Y[i] = (mb_pl[i].y<<3);

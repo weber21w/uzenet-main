@@ -81,6 +81,7 @@ copies={
  'firmware/un_beacon_trace.inc':'main/interface/uart/un_beacon_trace.inc',
  'firmware/un_link_liveness.inc':'main/interface/uart/un_link_liveness.inc',
  'firmware/un_saved_link.inc':'main/interface/uart/un_saved_link.inc',
+ 'firmware/un_tls_session.inc':'main/interface/uart/un_tls_session.inc',
  'firmware/un_crash.inc':'main/interface/uart/un_crash.inc',
  'firmware/un_rx_filter.inc':'main/interface/uart/un_rx_filter.inc',
  'include/un_radio_pace.h':'main/un/un_radio_pace.h',
@@ -117,6 +118,8 @@ copies={
  'include/un_beacon_trace.h':'main/un/un_beacon_trace.h',
  'include/un_link_liveness.h':'main/un/un_link_liveness.h',
  'include/un_saved_link.h':'main/un/un_saved_link.h',
+ 'include/un_tls_session.h':'main/un/un_tls_session.h',
+ 'include/un_wifi_fast.h':'main/un/un_wifi_fast.h',
  'include/un_startup_trace.h':'main/un/un_startup_trace.h',
  'firmware/Kconfig':'main/un/Kconfig',
  'include/un_wire.h':'main/un/un_wire.h',
@@ -506,7 +509,16 @@ int mbedtls_ssl_handshake_step(mbedtls_ssl_context *ssl)
     extern void un_ssl_phase_owner(const void *, const void *) __attribute__((weak));
     if (un_ssl_phase_owner) un_ssl_phase_owner(tls, &tls->ssl);
 #endif
-'''+anchor,1)))
+    extern void un_tls_session_restore(const void *, void *) __attribute__((weak));
+    extern void un_tls_session_save(const void *, void *) __attribute__((weak));
+    extern void un_tls_session_fail(const void *) __attribute__((weak));
+    if (un_tls_session_restore) un_tls_session_restore(tls, &tls->ssl);
+'''+anchor+'''
+    if (ret == 0) {
+        if (un_tls_session_save) un_tls_session_save(tls, &tls->ssl);
+    } else if (ret != ESP_TLS_ERR_SSL_WANT_READ && ret != ESP_TLS_ERR_SSL_WANT_WRITE) {
+        if (un_tls_session_fail) un_tls_session_fail(tls);
+    }''',1)))
     startup_patch(sdk,'components/esp-tls/esp_tls_mbedtls.c','esp-idf/components/esp-tls/esp_tls_mbedtls.c',patch_sdk_mbedtls)
     from tls_buffer_overlay import patch_dynamic_tx,retain_application_tx
     startup_patch(sdk,'components/mbedtls/mbedtls_v3/port/dynamic/esp_mbedtls_dynamic_impl.c',

@@ -62,6 +62,9 @@ static uint32_t un_rx_timeout_swap(uint32_t value) {
 #ifdef CONFIG_UN_RADIO_PACING
 static void un_radio_pace_connection_reset(void);
 #endif
+#ifdef CONFIG_UN_DEFERRED_LINK
+static void un_link_on_got_ip(void);
+#endif
 #ifdef CONFIG_UN_RX_PATH_TRACE
 #include "un_rx_path.inc"
 #endif
@@ -80,6 +83,7 @@ static void un_boot6_service(void);
 #ifdef CONFIG_UN_DEFERRED_LINK
 #include "un_saved_link.inc"
 #ifdef CONFIG_IDF_TARGET_ESP8266
+#include "un_tls_session.inc"
 #include "un_crash.inc"
 #endif
 #endif
@@ -732,6 +736,9 @@ static void un_service(void) {
 #ifdef CONFIG_UN_DEFERRED_LINK
             un_link_service();
 #endif
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST)
+            un_wifi_fast_service();
+#endif
             uint32_t profile_at=un_profile_start();
             xSemaphoreTake(un_rx_lock,portMAX_DELAY);
             UN_RT_STAGE(UN_RT_WORKER,2);
@@ -1008,6 +1015,7 @@ static esp_at_cmd_struct un_identity_command[]={
 #endif
 #if defined(CONFIG_UN_BOOT6_HOST) && !defined(UN_NET_HOST_TEST)
     ,{"+UNRETURN",NULL,un_return_query,un_return_setup,NULL}
+    ,{"+UNPUSH",NULL,un_push_query,un_push_setup,NULL}
 #endif
 };
 static void un_start(void) {

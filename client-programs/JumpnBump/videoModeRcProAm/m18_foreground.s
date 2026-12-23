@@ -9,7 +9,7 @@
     ldi r23,5
 1:  dec r23
     brne 1b
-    nop
+    rjmp .
 .endm
 .section .text.JnbForegroundVisible,"ax",@progbits
 #ifdef JNB_FOREGROUND_BENCHMARK

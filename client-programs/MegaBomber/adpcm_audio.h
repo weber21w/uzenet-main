@@ -1,7 +1,14 @@
 #ifndef MEGABOMBER_ADPCM_AUDIO_H
 #define MEGABOMBER_ADPCM_AUDIO_H
 #include <uzebox.h>
+#ifdef MEGABOMBER_COPROC
+#include "data/coproc_audio.inc"
+#include "coproc/coproc_link.h"
+#include "coproc/coproc_voice.h"
+u8 MbCoprocFlashAudioValid(void);
+#else
 #include "data/adpcm4_music.inc"
+#endif
 
 #include "adpcm_sfx_ids.h"
 #include "adpcm_voice_ids.h"

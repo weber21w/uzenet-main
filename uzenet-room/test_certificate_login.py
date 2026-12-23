@@ -361,6 +361,34 @@ def main() -> None:
             # sends its normal certificate-only Room probe on the same socket.
             assert ping_then_login(port, client_cert, client_key) == (bytes((0x38,)), bytes((0x36, 0, 0xFF)))
 
+            # TLS 1.2 session resumption with client certificate must reuse the
+            # session (skipping RSA/ECDSA client signing) and still authenticate
+            # the pinned client public key.
+            rctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            rctx.minimum_version = ssl.TLSVersion.TLSv1_2
+            rctx.maximum_version = ssl.TLSVersion.TLSv1_2
+            rctx.check_hostname = False
+            rctx.verify_mode = ssl.CERT_NONE
+            rctx.load_cert_chain(certfile=str(client_cert), keyfile=str(client_key))
+            with socket.create_connection(("127.0.0.1", port), timeout=5.0) as raw1:
+                with rctx.wrap_socket(raw1) as s1:
+                    s1.settimeout(5.0)
+                    s1.sendall(bytes((0x37,)))
+                    assert s1.recv(1) == bytes((0x38,))
+                    saved_session = s1.session
+                    assert saved_session is not None
+            with socket.create_connection(("127.0.0.1", port), timeout=5.0) as raw2:
+                with rctx.wrap_socket(raw2, session=saved_session) as s2:
+                    s2.settimeout(5.0)
+                    assert s2.session_reused, "expected TLS 1.2 session resumption on Room server"
+                    s2.sendall(bytes((0x37,)) + probe())
+                    reply = bytearray()
+                    while len(reply) < 4:
+                        chunk = s2.recv(4 - len(reply))
+                        assert chunk
+                        reply.extend(chunk)
+                    assert bytes(reply) == bytes((0x38, 0x36, 0, 0xFF))
+
             # Direct certificate-only probing remains valid on an already-open link.
             assert login(port, probe(), client_cert, client_key) == bytes((0x36, 0, 0xFF))
             with sqlite3.connect(db_path) as db:

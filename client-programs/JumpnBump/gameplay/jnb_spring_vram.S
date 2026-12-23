@@ -3,11 +3,8 @@
 #include <avr/io.h>
 #include "jnb_spring_vram.h"
 .macro SPRING_BYTE reg
-    out _SFR_IO_ADDR(SPDR),\reg
-    /* 1+5+4*2+1 = 15 cycles; successive OUTs are exactly 16 apart. */
-    ldi r25,5
-1:  dec r25
-    brne 1b
+    mov r25,\reg
+    rcall .Lspring_byte
 .endm
 .section .text.JnbWriteSpringRows,"ax",@progbits
 .global JnbWriteSpringRows
@@ -69,5 +66,11 @@ JnbWriteSpringRows:        /* flash rows=24, pixel base=22 */
  .irp reg,r28,r17,r16,r15,r14,r13,r12
     pop \reg
  .endr
+    ret
+.Lspring_byte:
+    out _SFR_IO_ADDR(SPDR),r25
+    ldi r25,5
+1:  dec r25
+    brne 1b
     ret
 .size JnbWriteSpringRows,.-JnbWriteSpringRows

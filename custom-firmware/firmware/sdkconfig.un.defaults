@@ -11,3 +11,13 @@ CONFIG_UN_BOOT_STREAM=y
 CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN=2048
 # Size-optimized production code; retain assertions and every AT family.
 CONFIG_COMPILER_OPTIMIZATION_LEVEL_RELEASE=y
+# Fast startup: skip post-DHCPACK ARP probe stall (~0.5-1.0 s), request last IP
+# immediately, enable fast bootloader with error-only boot logs, and accelerate
+# P-256 ECDHE/ECDSA base-point multiplication.
+# CONFIG_LWIP_DHCP_DOES_ARP_CHECK is not set
+CONFIG_LWIP_DHCP_RESTORE_LAST_IP=y
+CONFIG_BOOTLOADER_FAST_BOOT=y
+# CONFIG_LOG_BOOTLOADER_LEVEL_INFO is not set
+CONFIG_LOG_BOOTLOADER_LEVEL_ERROR=y
+CONFIG_LOG_BOOTLOADER_LEVEL=1
+CONFIG_MBEDTLS_ECP_FIXED_POINT_OPTIM=y

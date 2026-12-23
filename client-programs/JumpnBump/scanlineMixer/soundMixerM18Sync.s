@@ -94,12 +94,12 @@ update_sound:
 	st    Z,     r16				;18
 	sts   uart_rx_head, r18			;20
     /* Stop the sender inside HSync, before foreground can run again. Leave
-     * nine free slots for the negotiated seven-byte PA7 tail + hardware.
+     * fifteen free slots for the 12-byte PA7 batch cap (tail 13) + hardware 2.
      * Both branches take ten cycles; foreground um_flow resumes reception. */
     lds r16,uart_rx_tail
     sub r16,r18
     andi r16,(UART_RX_BUFFER_SIZE-1)
-    cpi r16,11
+    cpi r16,17
     brsh .Ljnb_uart_rx_room
     cbi _SFR_IO_ADDR(DDRA),7
     rjmp .Ljnb_uart_end

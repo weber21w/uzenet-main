@@ -20,3 +20,12 @@ void JnbAudioFill(void);
 void JnbAudioFillBorrow(void *workspace);
 void JnbAudioSfx(uint8_t id);
 void JnbAudioMusic(uint8_t song);
+enum {
+    JNB_AUD_CP_ONLINE_TX  = 0,
+    JNB_AUD_CP_ONLINE_RX  = 1,
+    JNB_AUD_CP_ENTER_COLD = 2,
+    JNB_AUD_CP_ONLINE_RDY = 3,
+    JNB_AUD_CP_LEAVE_WARM = 4,
+    JNB_AUD_CP_LEAVE_COLD = 5
+};
+void JnbAudioCoproc(uint8_t ev,uint8_t arg);

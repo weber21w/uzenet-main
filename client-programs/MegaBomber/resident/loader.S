@@ -339,6 +339,7 @@ MbResidentReadImage:
  /* Keep the checked slot header independently of subsequent SD reads. */
  ldi r26,lo8(DATA+8)
  ldi r27,hi8(DATA+8)
+ add r27,r15
  ldi r30,lo8(HEADER)
  ldi r31,hi8(HEADER)
  ldi r20,16
@@ -672,11 +673,15 @@ MbResidentError:
  sts free_tile_index,r1
 #ifdef MB_RESIDENT_MIDI
 #define mb_mix mixer
+#elif defined(MB_RESIDENT_COPROC)
+#define mb_mix cp_mix_rd
 #endif
  ldi r26,lo8(mb_mix)
  ldi r27,hi8(mb_mix)
 #ifdef MB_RESIDENT_MIDI
  ldi r18,30
+#elif defined(MB_RESIDENT_COPROC)
+ ldi r18,13
 #else
  ldi r18,44
 #endif

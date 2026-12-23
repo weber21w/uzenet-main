@@ -48,6 +48,13 @@ MB_UART_SERVICE void UartInit(void){
 }
 
 MB_UART_SERVICE uint8_t UartUnreadCount(void){
+#ifdef MEGABOMBER_COPROC
+    while(UCSR0A & _BV(RXC0)){
+        uint8_t h=uart_rx_head;
+        uart_rx_buf[h&(UART_RX_BUFFER_SIZE-1U)]=UDR0;
+        uart_rx_head=(uint8_t)(h+1U);
+    }
+#endif
     uint8_t head=uart_rx_head;
     uint8_t tail=uart_rx_tail;
     uint8_t count=(uint8_t)(head-tail);
@@ -79,10 +86,16 @@ uint8_t UartTxFree(void){
 }
 
 MB_UART_SERVICE uint8_t UartWriteChar(uint8_t value){
+#ifdef MEGABOMBER_COPROC
+    if(!(UCSR0A & _BV(UDRE0))) return 0;
+    UDR0=value;
+    return 1;
+#else
     uint8_t head=uart_tx_head;
     if((uint8_t)(head-uart_tx_tail)>=UART_TX_BUFFER_SIZE) return 0;
-    uart_tx_buf[head&(UART_TX_BUFFER_SIZE-1U)]=value;
+    uart_tx_buf[head&(UART_RX_BUFFER_SIZE?UART_TX_BUFFER_SIZE-1U:0)]=value;
     uart_tx_head=(uint8_t)(head+1U);
     return 1;
+#endif
 }
 #endif

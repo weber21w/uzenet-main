@@ -29,5 +29,5 @@ assert "r==RADIO_NET_SETUP?UZ_BOOT_REASON_NO_LINK:UZ_BOOT_REASON_MANUAL" in task
 assert re.search(r"retry=\(.*\)\s*&&\s*\n\s*result!=RADIO_NET_SETUP;", task)
 # The first link check pings before any reset, once per start.
 begin = task[task.index("static void network_begin("):task.index("static void network_failed(")]
-assert begin.index("network_link(120u)") < begin.index("network_start_reset()")
+assert begin.index("network_link(20u)") < begin.index("network_start_reset()")
 print("PASS: Radio return record names RETURN_UZE, maps setup reasons, and the first link check pings before resetting")

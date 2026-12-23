@@ -38,15 +38,16 @@ static uint32_t crc32(const uint8_t *p,uint32_t n){
 }
 int main(int argc,char **argv){
     assert(argc==2);FILE *f=fopen(argv[1],"rb");assert(f);file_len=fread(file,1,sizeof file,f);fclose(f);
-    assert(file_len>121*512+512+46*512+JNB_SFX_BYTES);
+    assert(file_len>121*512+512+46*512+JNB_SFX_PCM_SECTORS*512u);
     for(unsigned size=0;size<8;size++){
         static const uint8_t sizes[]={0,1,2,4,8,16,32,64};banks=sizes[size];jnb_audio_loaded=0;
         assert(JnbLoadAssets(0x1000,32768)==(banks>=2));
         if(banks<2)continue;
-        assert(jnb_music_available==(banks>=JNB_MUSIC_BANKS));
+        /* Host test has no ESP8266 UART coprocessor, so music falls back cleanly to SFX-only. */
+        assert(jnb_music_available==0);
         for(unsigned x=0;x<240;x++)assert(jnb_audio_ring[x]==0x07);
         assert(max_write<((uint32_t)banks<<16));
-        assert(file_reads==1+114+(JNB_SFX_BYTES>>9)+(jnb_music_available?(JNB_MUSIC_BYTES>>9):0));
+        assert(file_reads==1+114+JNB_SFX_PCM_SECTORS);
         unsigned expected=16*256+file[(122*512)] + ((unsigned)file[122*512+1]<<8);
         assert(ram[0]+((unsigned)ram[1]<<8)==expected);
         expected=0x1000+file[168*512]+((unsigned)file[168*512+1]<<8);
@@ -67,25 +68,21 @@ int main(int argc,char **argv){
             unsigned present=pgm_read_byte(jnb_foreground_presence+(y>>3)*11u+(x>>5));
             assert(spi_reads-reads_before==(present?2u:0u));
         }
-        for(unsigned c=0;c<(jnb_music_available?8u:5u);c++){
+        for(unsigned c=0;c<5u;c++){
             assert(crc32(ram+jnb_clip_offsets[c],jnb_clip_bytes[c])==jnb_clip_crc32[c]);
         }
         JnbAudioInit();assert(jnb_audio_loaded && jnb_audio_write==255);
-        uint32_t music_cursor=((AudioState *)(void *)(ram+JNB_AUDIO_STATE))->music.cursor;
         for(unsigned i=0;i<120;i++){consume(64);JnbAudioService();}
-        if(!jnb_music_available)assert(((AudioState *)(void *)(ram+JNB_AUDIO_STATE))->music.cursor==music_cursor);
         JnbAudioSfx(2);unsigned varying=0,last=GPIOR1;
         for(unsigned i=0;i<20;i++){JnbAudioService();uint8_t v=consume(64);varying+=v!=last;last=v;}
         assert(varying>2);
-        if(!jnb_music_available){
-            for(unsigned n=0;n<400;n++){consume(64);JnbAudioService();}
-            assert(GPIOR1>=127 && GPIOR1<=129);
-        }
+        for(unsigned n=0;n<400;n++){consume(64);JnbAudioService();}
+        assert(GPIOR1>=127 && GPIOR1<=129);
         /* SPI/net/compositor ownership gate leaves decoder state untouched. */
         AudioState before;memcpy(&before,ram+JNB_AUDIO_STATE,sizeof before);
         m18_loading_raster=1;JnbAudioService();m18_loading_raster=0;
         assert(!memcmp(&before,ram+JNB_AUDIO_STATE,sizeof before));
-        printf("PASS %u KiB: %s, bounded cache, decoded SFX and ownership gate\n",banks*64,jnb_music_available?"music+SFX":"SFX only");
+        printf("PASS %u KiB: bounded cache, bit-exact SFX and ownership gate\n",banks*64);
     }
     banks=2;uint8_t old=file[122*512],old_hi=file[122*512+1];file[122*512]=255;file[122*512+1]=255;
     assert(!JnbLoadAssets(0x1000,32768));file[122*512]=old;file[122*512+1]=old_hi;

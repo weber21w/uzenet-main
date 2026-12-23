@@ -21,7 +21,7 @@ __vectors:
 .global free_tile_index,mb_mix,uart_rx_buf,uart_rx_head,uart_rx_tail
 .global uart_tx_buf,uart_tx_head,uart_tx_tail
 free_tile_index: .skip 1
-#ifndef MB_RESIDENT_MIDI
+#if !defined(MB_RESIDENT_MIDI) && !defined(MB_RESIDENT_COPROC)
 mb_mix: .skip 44
 #endif
 uart_rx_buf:
@@ -75,6 +75,9 @@ MbResidentTrap:
 #ifdef MB_RESIDENT_MIDI
 #define __wrap_MbAdpcmVsyncService __wrap_ProcessMusic
 #define __real_MbAdpcmVsyncService __real_ProcessMusic
+#elif defined(MB_RESIDENT_COPROC)
+#define __wrap_MbAdpcmVsyncService __wrap_MbCoprocVsyncService
+#define __real_MbAdpcmVsyncService __real_MbCoprocVsyncService
 #endif
 .global __wrap_VideoModeVsync,__wrap_MbAdpcmVsyncService
 __wrap_VideoModeVsync:
@@ -100,6 +103,14 @@ MbResidentInitializeArea:
  sts tr4_barrel_lo,r18
  sts tr4_barrel_hi,r18
  sts tr4_params,r18
+#elif defined(MB_RESIDENT_COPROC)
+ /* Keep HSync SPI/voice audio muted until the incoming overlay attaches. */
+ sts cp_mix_spi_enabled,r1
+ sts cp_mix_tx_open,r1
+ sts cp_mix_active,r1
+ sts uvc_duck,r1
+ ldi r18,0x80
+ sts cp_mix_accum,r18
 #endif
  ldi r30,lo8(SLOT+8)
  ldi r31,hi8(SLOT+8)

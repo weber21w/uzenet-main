@@ -28,7 +28,7 @@ uint8_t um_write(uint8_t b){
 void SpiRamReadInto(uint8_t bank,uint16_t addr,void *p,uint16_t n){if(bank || addr!=0xd000 || n!=135)fail(14);memcpy(p,seed,135);}
 uint8_t JnbNetFree(void){return 63;}
 uint16_t JnbNetTime(void){return fields*17;}
-void WaitVsync(uint8_t n){fields+=n;if(fields>212)fail(15);}
+void WaitVsync(int n){if(n<=0 || n>2)fail(15);fields+=(uint16_t)n;if(fields>212)fail(15);}
 int main(void){
     for(mode=0;mode<3;mode++)for(uint8_t busy=0;busy<2;busy++){
         memset(seed,0,135);uart_rx_head=uart_rx_tail=0;tx_count=tx_escape=cancels=requests=0;fields=0;

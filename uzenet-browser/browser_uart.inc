@@ -1,6 +1,8 @@
 /* Browser UART adapter: native builds and all other peripherals stay unchanged. */
 #include <emscripten.h>
 #include "cu_avr.h"
+#include "uzenet_coproc.h"
+#include <stdlib.h>
 #include <string.h>
 static unsigned web_phase,web_low,web_reset_low;
 static auint web_edge;
@@ -30,9 +32,14 @@ typedef struct {
 static web_umx_ev_t web_umx_evq[WEB_UMX_EVQ_CAP];
 static unsigned web_umx_qh,web_umx_qt;
 static uint8_t web_umx_rx_staging[256];
-static unsigned web_ucp_state,web_ucp_long,web_ucp_op,web_ucp_len,web_ucp_pos;
-static uint8_t web_ucp_hdr[6];
-static uint8_t web_ucp_buf[260];
+static unsigned web_ucp_state;
+#define WEB_COPROC_ARENA_BYTES 65536u
+#define WEB_COPROC_FLASH_BYTES (1984u * 1024u)
+static coproc_ctx_t *web_ucp_ctx;
+static coproc_rx_t  *web_ucp_rx;
+static uint8_t      *web_ucp_flash;
+static uint32_t      web_ucp_rng = 0x9E3779B9u;
+extern void un_put(uint8_t value);
 
 EM_JS(void, web_unmux_open_js, (const char *line), {
     if(Module.uzenetUnmuxOpen) Module.uzenetUnmuxOpen(UTF8ToString(line));
@@ -110,90 +117,185 @@ static void web_ucp_reply_short(uint8_t op, const uint8_t *pl, uint8_t len){
     web_uart_push(len);
     for(unsigned i=0;i<len;i++) web_uart_push(pl[i]);
 }
-static void web_ucp_dispatch(uint8_t op, const uint8_t *pl, unsigned len){
-    if(op == 0x14){ /* UCP_CMD_SET_BAUD */
-        uint8_t ok = 0;
-        web_ucp_reply_short(0x82, &ok, 1);
-    }else if(op == 0xFF){ /* UCP_CMD_EXIT */
-        uint8_t ok = 0;
-        web_coproc = 0; web_ucp_state = 0;
-        web_ucp_reply_short(0x82, &ok, 1);
-    }else if(op == 0x60 && len >= 1){ /* UCP_CMD_UMX_IO */
-        uint8_t sub = pl[0];
-        if(sub == 0){ /* OP_POLL */
-            if(web_umx_qh != web_umx_qt){
-                web_umx_ev_t *ev = &web_umx_evq[web_umx_qt];
-                web_umx_qt = (web_umx_qt + 1U) & (WEB_UMX_EVQ_CAP - 1U);
-                unsigned rem = web_umx_evq_count();
-                unsigned dlen = ev->len;
-                if(dlen > 248U) dlen = 248U;
-                web_uart_push(0xA6);
-                web_uart_push(0xE0);
-                web_uart_push((uint8_t)(6U + dlen));
-                web_uart_push(0); /* status OK */
-                web_uart_push(ev->ev_type);
-                web_uart_push(ev->stream_id);
-                web_uart_push(ev->flags);
-                web_uart_push(0); /* ext */
-                web_uart_push((uint8_t)(rem > 255U ? 255U : rem));
-                for(unsigned i=0;i<dlen;i++) web_uart_push(ev->data[i]);
-            }else{
-                uint8_t empty[6] = {0,0,0,0,0,0};
-                web_ucp_reply_short(0xE0, empty, 6);
-            }
-        }else if(sub == 4 && len >= 4){ /* OP_SEND: [4, stream, flags, reserved, data...] */
-            uint8_t msg[260];
-            unsigned dlen = len - 4U;
-            if(dlen > 256U) dlen = 256U;
-            msg[0] = 4; msg[1] = pl[1]; msg[2] = pl[2];
-            if(dlen) memcpy(&msg[3], &pl[4], dlen);
-            web_umx_tx_js(msg, 3U + dlen);
-            uint8_t rsp[6] = {0,0,pl[1],0,0,(uint8_t)web_umx_evq_count()};
-            web_ucp_reply_short(0xE0, rsp, 6);
-        }else{ /* OP_OPEN=1, OP_CLOSE=2, OP_RESET=3 */
-            uint8_t msg[2] = {sub, len >= 2 ? pl[1] : 0};
-            web_umx_tx_js(msg, 2);
-            if(sub == 3) web_umx_qh = web_umx_qt = 0;
-            uint8_t rsp[6] = {0,0,msg[1],0,0,(uint8_t)web_umx_evq_count()};
-            web_ucp_reply_short(0xE0, rsp, 6);
+static uint32_t web_ucp_trng(void *user){
+    (void)user;
+    uint32_t x = web_ucp_rng;
+    x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+    web_ucp_rng = x ? x : 0x9E3779B9u;
+    return web_ucp_rng;
+}
+static int web_ucp_set_baud(void *user, uint32_t baud){
+    (void)user; (void)baud;
+    return 0;
+}
+static int web_ucp_flash_info(void *user, coproc_rsp_flash_info_t *out){
+    (void)user;
+    out->total_bytes = WEB_COPROC_FLASH_BYTES;
+    out->page_size = 4096u;
+    out->writable = 1u;
+    out->reserved[0] = out->reserved[1] = out->reserved[2] = 0u;
+    return 0;
+}
+static int web_ucp_flash_write(void *user, uint32_t off, const uint8_t *d, uint16_t n){
+    (void)user;
+    if(off > WEB_COPROC_FLASH_BYTES || n > WEB_COPROC_FLASH_BYTES - off) return -1;
+    if(!web_ucp_flash){
+        web_ucp_flash = (uint8_t *)malloc(WEB_COPROC_FLASH_BYTES);
+        if(!web_ucp_flash) return -1;
+        memset(web_ucp_flash, 0xFF, WEB_COPROC_FLASH_BYTES);
+    }
+    uint32_t first_sec = (off + 4095u) & ~4095u;
+    for(uint32_t sa = first_sec; sa < off + n; sa += 4096u){
+        memset(web_ucp_flash + sa, 0xFF, 4096u);
+    }
+    memcpy(web_ucp_flash + off, d, n);
+    return 0;
+}
+static int web_ucp_flash_read(void *user, uint32_t off, uint8_t *d, uint16_t n){
+    (void)user;
+    if(off > WEB_COPROC_FLASH_BYTES || n > WEB_COPROC_FLASH_BYTES - off) return -1;
+    if(!web_ucp_flash){
+        memset(d, 0xFF, n);
+        return 0;
+    }
+    memcpy(d, web_ucp_flash + off, n);
+    return 0;
+}
+static int web_ucp_umx_io(void *user, const coproc_cmd_umx_io_t *cmd,
+                          const uint8_t *data, uint16_t data_len,
+                          coproc_rsp_umx_io_t *out, uint8_t *out_data,
+                          uint16_t out_cap, uint16_t *out_len){
+    (void)user;
+    memset(out, 0, sizeof(*out));
+    *out_len = 0u;
+    if(cmd->op == COPROC_UMX_OP_POLL){
+        if(web_umx_qh != web_umx_qt){
+            web_umx_ev_t *ev = &web_umx_evq[web_umx_qt];
+            web_umx_qt = (web_umx_qt + 1U) & (WEB_UMX_EVQ_CAP - 1U);
+            unsigned rem = web_umx_evq_count();
+            unsigned dlen = ev->len;
+            if(dlen > out_cap) dlen = out_cap;
+            out->status = 0u;
+            out->ev_type = ev->ev_type;
+            out->stream_id = ev->stream_id;
+            out->ext = ev->flags;
+            out->connected = 0u;
+            out->pending = (uint8_t)(rem > 255U ? 255U : rem);
+            if(dlen) memcpy(out_data, ev->data, dlen);
+            *out_len = (uint16_t)dlen;
         }
+        return 0;
+    }
+    if(cmd->op == COPROC_UMX_OP_SEND){
+        uint8_t msg[260];
+        unsigned dlen = data_len;
+        if(dlen > 256U) dlen = 256U;
+        msg[0] = 4u; msg[1] = cmd->stream_id; msg[2] = cmd->arg0;
+        if(dlen) memcpy(&msg[3], data, dlen);
+        web_umx_tx_js(msg, 3U + dlen);
+        out->stream_id = cmd->stream_id;
+        out->pending = (uint8_t)web_umx_evq_count();
+        return 0;
+    }
+    {
+        uint8_t msg[2] = {cmd->op, cmd->stream_id};
+        web_umx_tx_js(msg, 2u);
+        if(cmd->op == COPROC_UMX_OP_RESET) web_umx_qh = web_umx_qt = 0u;
+        out->stream_id = cmd->stream_id;
+        out->pending = (uint8_t)web_umx_evq_count();
+        return 0;
+    }
+}
+static int web_ucp_ensure(void){
+    if(web_ucp_ctx && web_ucp_rx) return 1;
+    coproc_ctx_t *ctx = (coproc_ctx_t *)calloc(1, sizeof(*ctx));
+    coproc_rx_t  *rx  = (coproc_rx_t *)calloc(1, sizeof(*rx));
+    uint8_t *arena = (uint8_t *)malloc(WEB_COPROC_ARENA_BYTES);
+    if(!ctx || !rx || !arena){
+        free(ctx); free(rx); free(arena);
+        return 0;
+    }
+    coproc_platform_t plat;
+    memset(&plat, 0, sizeof(plat));
+    plat.trng_fn = web_ucp_trng;
+    plat.flash_info_fn = web_ucp_flash_info;
+    plat.flash_write_fn = web_ucp_flash_write;
+    plat.flash_read_fn = web_ucp_flash_read;
+    plat.set_baud_fn = web_ucp_set_baud;
+    plat.umx_io_fn = web_ucp_umx_io;
+    plat.cpu_mhz = 160u;
+    coproc_ctx_init(ctx, &plat, arena, WEB_COPROC_ARENA_BYTES);
+    ctx->owns_arena = 1u;
+    ctx->xport_mode = COPROC_XPORT_UART;
+    coproc_rx_reset(rx);
+    web_ucp_ctx = ctx;
+    web_ucp_rx = rx;
+    return 1;
+}
+static void web_ucp_teardown(void){
+    if(web_ucp_ctx){
+        coproc_ctx_free(web_ucp_ctx);
+        free(web_ucp_ctx);
+        web_ucp_ctx = NULL;
+    }
+    if(web_ucp_rx){
+        free(web_ucp_rx);
+        web_ucp_rx = NULL;
+    }
+    web_ucp_state = 0u;
+}
+static void web_ucp_send(void *user, uint8_t opcode, uint8_t seq, const void *payload, uint16_t len){
+    (void)user;
+    uint8_t frame[COPROC_MAX_FRAME_BYTES];
+    uint16_t n;
+    if(web_ucp_rx && web_ucp_rx->hdr.magic == COPROC_SYNC_SHORT && len <= 255u){
+        n = coproc_encode_short(opcode, payload, (uint8_t)len, frame, (uint16_t)sizeof(frame));
     }else{
-        uint8_t err = 1;
-        web_ucp_reply_short(0x82, &err, 1);
+        uint8_t flags = web_ucp_rx ? (uint8_t)(web_ucp_rx->hdr.flags & COPROC_FLAG_NO_CRC) : 0u;
+        n = coproc_encode_frame(opcode, seq, flags, payload, len, frame, (uint16_t)sizeof(frame));
+    }
+    for(uint16_t i = 0u; i < n; i++){
+        if(web_phase == 3u) un_put(frame[i]);
+        else web_uart_push(frame[i]);
     }
 }
 static void web_ucp_byte(uint8_t v){
-    if(web_ucp_state == 0){
-        if(v == 0xA6){ web_ucp_long = 0; web_ucp_state = 1; web_ucp_pos = 0; }
-        else if(v == 0xA5){ web_ucp_long = 1; web_ucp_state = 1; web_ucp_pos = 0; }
-    }else if(web_ucp_state == 1){
-        web_ucp_hdr[web_ucp_pos++] = v;
-        if(!web_ucp_long && web_ucp_pos == 2){
-            web_ucp_op = web_ucp_hdr[0];
-            web_ucp_len = web_ucp_hdr[1];
-            web_ucp_pos = 0;
-            if(web_ucp_len == 0){ web_ucp_state = 0; web_ucp_dispatch((uint8_t)web_ucp_op, web_ucp_buf, 0); }
-            else web_ucp_state = 2;
-        }else if(web_ucp_long && web_ucp_pos == 5){
-            web_ucp_op = web_ucp_hdr[0];
-            web_ucp_len = (unsigned)web_ucp_hdr[3] | ((unsigned)web_ucp_hdr[4] << 8);
-            web_ucp_pos = 0;
-            web_ucp_state = (web_ucp_len == 0) ? 3 : 2;
+    (void)web_ucp_reply_short;
+    if(!web_ucp_state){
+        web_ucp_teardown();
+        if(!web_ucp_ensure()){ web_coproc = 0u; return; }
+        web_ucp_state = 1u;
+    }
+    if(coproc_rx_feed(web_ucp_rx, v)){
+        coproc_handle_packet(web_ucp_ctx, &web_ucp_rx->hdr,
+                             web_ucp_rx->buf + COPROC_HDR_SIZE, web_ucp_send);
+        if(web_ucp_ctx && web_ucp_ctx->exit_requested){
+            web_coproc = 0u;
+            web_ucp_teardown();
         }
-    }else if(web_ucp_state == 2){
-        if(web_ucp_pos < sizeof(web_ucp_buf)) web_ucp_buf[web_ucp_pos] = v;
-        web_ucp_pos++;
-        if(web_ucp_pos >= web_ucp_len){
-            if(web_ucp_long) web_ucp_state = 3;
-            else{
-                web_ucp_state = 0;
-                web_ucp_dispatch((uint8_t)web_ucp_op, web_ucp_buf, web_ucp_len > sizeof(web_ucp_buf) ? sizeof(web_ucp_buf) : web_ucp_len);
+    }
+}
+int web_coproc_mux_byte(uint8_t v, unsigned idle_boundary){
+    if(web_ucp_state && web_ucp_rx && web_ucp_rx->pos > 0u){
+        if(coproc_rx_feed(web_ucp_rx, v)){
+            coproc_handle_packet(web_ucp_ctx, &web_ucp_rx->hdr,
+                                 web_ucp_rx->buf + COPROC_HDR_SIZE, web_ucp_send);
+            if(web_ucp_ctx && web_ucp_ctx->exit_requested){
+                web_ucp_teardown();
             }
         }
-    }else if(web_ucp_state == 3){ /* consume CRC byte on 0xA5 long frame */
-        web_ucp_state = 0;
-        web_ucp_dispatch((uint8_t)web_ucp_op, web_ucp_buf, web_ucp_len > sizeof(web_ucp_buf) ? sizeof(web_ucp_buf) : web_ucp_len);
+        return 1;
     }
+    if(idle_boundary && (v == COPROC_SYNC_MAGIC || v == COPROC_SYNC_SHORT)){
+        if(!web_ucp_state){
+            web_ucp_teardown();
+            if(!web_ucp_ensure()) return 0;
+            web_ucp_state = 1u;
+        }
+        (void)coproc_rx_feed(web_ucp_rx, v);
+        return 1;
+    }
+    return 0;
 }
 /* Provisioned browser connections expose only the UART bootstrap commands.
  * Wi-Fi configuration and flashing remain native-emulator features. */
@@ -204,19 +306,20 @@ static void web_at_byte(uint8 value){
             web_unmux_mode=1;web_coproc=0;web_ucp_state=0;web_umx_qh=web_umx_qt=0;
             web_unmux_open_js(web_at_line);
             web_at_reply("\r\nOK\r\n");
+        }else if(!web_at_overflow && (!strcmp(web_at_line,"AT+COPROC=1") || !strncmp(web_at_line,"AT+COPROC=1,",12))){
+            web_coproc=1;web_ucp_state=0;
+            web_at_reply("\r\nOK\r\n");
         }else if(!web_connected && !web_unmux_mode){
-            /* Stay completely silent for offline non-UNMUX cartridges. */
+            /* Stay completely silent for offline non-UNMUX/non-COPROC cartridges. */
         }else if(!web_at_overflow && !strncmp(web_at_line,"AT+UNMUX=2,",11)){
             web_at_reply("\r\nOK\r\n");
         }else if(!web_at_overflow && !strcmp(web_at_line,"AT+UNMUX=0")){
             web_unmux_close_js();
             web_at_reply("\r\nOK\r\n");
-        }else if(!web_at_overflow && !strcmp(web_at_line,"AT+COPROC=1")){
-            web_unmux_mode=1;web_coproc=1;web_ucp_state=0;
-            web_at_reply("\r\nOK\r\n");
         }else if(!web_at_overflow && (!strcmp(web_at_line,"AT") || !strcmp(web_at_line,"ATE0") ||
            !strcmp(web_at_line,"AT+UART_CUR=57600,8,1,0,0") ||
            !strcmp(web_at_line,"AT+UART_CUR=115200,8,1,0,0") ||
+           !strcmp(web_at_line,"AT+UART_CUR=149148,8,1,0,0") ||
            !strcmp(web_at_line,"AT+UART_CUR=223460,8,1,0,0") ||
            !strcmp(web_at_line,"AT+UART_CUR=223722,8,1,0,0") ||
            !strcmp(web_at_line,"AT+UART_CUR=298295,8,1,0,0") ||
@@ -265,14 +368,14 @@ void cu_esp_uzebox_write(uint8 val,auint cycle){
         if(web_phase==3)web_endpoint_byte(val);else web_at_byte(val);
     }else if(!web_radio){
         /* Allow AT+UNMUX / AT+COPROC cartridges to bootstrap directly on boot. */
-        if(val=='\n' || val=='\r' || (val>=0x20 && val<=0x7E)) web_at_byte(val);
+        if((web_at_size || val=='A') && (val=='\n' || val=='\r' || (val>=0x20 && val<=0x7E))) web_at_byte(val);
     }
 }
 auint cu_esp_uzebox_status(auint cycle){
     web_gpio_tick(cycle);
     auint flags=0;
     if((sint32)(cycle-web_tx_at)>=0)flags=(1u<<UDRE0)|(1u<<TXC0);
-    if(web_rx_head!=web_rx_tail && (web_radio || web_unmux_mode || web_phase<2 || (web_phase==3 && web_low))){
+    if(web_rx_head!=web_rx_tail && (web_radio || web_unmux_mode || web_coproc || web_phase<2 || (web_phase==3 && web_low))){
         if(!web_rx_wait){web_rx_at=WRAP32(cycle+web_uart_byte_cycles());web_rx_wait=1;}
         if((sint32)(cycle-web_rx_at)>=0)flags|=(1u<<RXC0);
     }

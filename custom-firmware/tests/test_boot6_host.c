@@ -26,6 +26,8 @@ typedef struct {
     uint16_t flash_calls;
     uint16_t sd_write_calls;
     uint8_t  sd_write_fail_once;
+    uint8_t  flash_fail_count;
+    size_t   max_burst_bytes;
 
     /* Simulated AVR RX parser state */
     uint8_t  tx_q[65536];
@@ -103,6 +105,9 @@ static void sim_run_avr_burst(SimEnv *e)
         assert(++guard < 20000);
         uint8_t buf[65536];
         size_t len = e->tx_len;
+        if (len > e->max_burst_bytes) {
+            e->max_burst_bytes = len;
+        }
         memcpy(buf, e->tx_q, len);
         e->tx_len = 0;
 
@@ -193,7 +198,10 @@ static void sim_run_avr_burst(SimEnv *e)
                 uint16_t rx_crc = rd16(buf + pos); pos += 2u;
                 uint16_t calc = un_boot6_crc16(0u, pdata, 256u);
                 uint8_t rc = 0u;
-                if (page < BL6_MAX_FLASH_PAGES && rx_crc == calc) {
+                if (e->flash_fail_count > 0u) {
+                    e->flash_fail_count--;
+                    rc = 0u;
+                } else if (page < BL6_MAX_FLASH_PAGES && rx_crc == calc) {
                     e->flash_calls++;
                     if (memcmp(e->flash + (size_t)page * 256u, pdata, 256u) == 0) {
                         rc = 3u;
@@ -759,12 +767,17 @@ static void test_online_rucat3_and_tunnel5(void)
         nm.corrupt_byte = 1u;
         sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
         sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_START, 0u);
+        /* Tick 1 enters BL6_VFLAG_BLANK_PROG cleanly; Tick 2 streams */
+        assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_VIDEO_FLAGS] == BL6_VFLAG_BLANK_PROG);
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
         assert(env.host.net_dl_err == 1u && env.released == 0u && env.boot_app_called == 0u);
         nm.corrupt_byte = 0u;
 
         /* Press X in ONLINE view -> downloads & installs brand-new NETGAME.UZE onto FAT16 SD! */
         sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
         sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_X, 0u);
+        assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_VIDEO_FLAGS] == BL6_VFLAG_BLANK_PROG);
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
         assert(env.host.net_dl_ok == 1u && env.host.net_dl_err == 0u);
         /* Rescan must now see 3 ROMs on SD including "Net Direct Game"! */
         assert(env.host.rom_count == 3u);
@@ -782,6 +795,8 @@ static void test_online_rucat3_and_tunnel5(void)
         assert(strcmp(env.host.roms[env.host.sel_idx].name, "UzeNet Radio") == 0);
         sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
         sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_START, 0u);
+        assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_VIDEO_FLAGS] == BL6_VFLAG_BLANK_PROG);
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
         assert(env.host.net_dl_ok == 1u);
         assert(env.released == 1u && env.release_reason == BL6_RELEASE_BOOT_SD);
         assert(env.boot_sd_cluster == 3u);
@@ -818,10 +833,12 @@ static void test_online_rucat3_and_tunnel5(void)
         assert(env.host.online_count == 1u);
         assert(strcmp(env.host.online[0].title, "Tunnel5 Game") == 0);
 
-        /* Switch to ONLINE view & press START -> streams via Tunnel 5 CMD_GET -> OP_FLASH_PAGE -> OP_BOOT_APP! */
+        /* Switch to ONLINE view & press START -> Tick 1 enters blank-prog, Tick 2 streams! */
         sim_send_tick(&env, 0u, BL6_BTN_RIGHT, 0u);
         sim_send_tick(&env, 0u, 0u, 0u);
         sim_send_tick(&env, 0u, BL6_BTN_START, 0u);
+        assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_VIDEO_FLAGS] == BL6_VFLAG_BLANK_PROG);
+        sim_send_tick(&env, 0u, 0u, 0u);
         assert(env.host.net_dl_ok == 1u && env.host.net_dl_err == 0u);
         assert(env.flash_calls == 6u); /* 1536 / 256 = 6 flash pages */
         assert(memcmp(env.flash, nm.rom_a + 512u, 1536u) == 0);
@@ -1456,8 +1473,12 @@ static void test_lan_dev_push_direct_and_sd(void)
         assert(env.host.settings_sel == 6u);
         sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
         sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_A, 0u);
-        /* Toggling ON immediately polls on the same tick and flashes + boots! */
+        /* Toggling ON accepts LAN request and enters blank-prog cleanly on tick 1, then flashes on tick 2! */
         assert(rle.prefs.lan_push == 1u);
+        assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_VIDEO_FLAGS] == BL6_VFLAG_BLANK_PROG);
+        assert(env.flash_calls == 0u);
+        env.flash_fail_count = 2u; /* Verify automatic per-page retry (2 transient fails -> still succeeds!) */
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
         assert(rle.lan_finished == 1u && rle.lan_ok == 1u);
         assert(rle.lan_written == 8u && rle.lan_unchanged == 0u);
         assert(env.released == 1u && env.release_reason == BL6_RELEASE_BOOT_APP);
@@ -1465,7 +1486,7 @@ static void test_lan_dev_push_direct_and_sd(void)
         free(img);
     }
 
-    /* 2. Save+Run LAN push (?save=DEVTEST.UZE) saves to SD FAT16 root and boots via OP_BOOT_SD */
+    /* 2. Save+Run LAN push (?f=DEVTEST.UZE) saves to SD FAT16 root and boots via OP_BOOT_SD */
     {
         size_t nsec = 0;
         uint8_t *img = build_fat16_image(&nsec);
@@ -1507,7 +1528,9 @@ static void test_lan_dev_push_direct_and_sd(void)
         sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
         assert(env.host.phase == BL6_PHASE_UI && env.host.lan_push == 1u);
 
-        /* Next UI tick polls LAN push, writes DEVTEST.UZE to SD, and boots it! */
+        /* Next UI tick enters blank-prog; following tick writes DEVTEST.UZE to SD and boots it! */
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_VIDEO_FLAGS] == BL6_VFLAG_BLANK_PROG);
         sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
         assert(rle.lan_finished == 1u && rle.lan_ok == 1u);
         assert(env.released == 1u && env.release_reason == BL6_RELEASE_BOOT_SD);
@@ -1581,6 +1604,209 @@ static void test_eeprom_safe_delay_and_sd_crc_settings(void)
     free(img);
 }
 
+static void test_hw_99k_pacing_and_multifat32_sd_writer(void)
+{
+    const uint8_t probe[4] = { BL6_PROBE_ESC, 'B', 'L', '6' };
+
+    /* 1. 99.4k baud strict per-frame budget (<= 96 B/TICK) + audio gate + deferred HTTP sync */
+    {
+        size_t nsec = 0;
+        uint8_t *img = build_fat16_image(&nsec);
+        SimEnv env;
+        NetMock nm;
+        memset(&env, 0, sizeof(env));
+        env.sd_img = img;
+        env.sd_sectors = nsec;
+        init_net_mock(&nm, &env);
+
+        UnBoot6Io io;
+        memset(&io, 0, sizeof(io));
+        io.tx = net_sim_tx;
+        io.set_baud = net_sim_baud;
+        io.on_release = net_sim_rel;
+        io.http_get_range = mock_http_get;
+        io.ctx = &nm;
+
+        un_boot6_init(&env.host, &io, BL6_BAUD_CFG_99K);
+        un_boot6_feed(&env.host, probe, sizeof(probe));
+        assert(env.baud == BL6_BAUD_99K);
+        env.tx_len = 0;
+        env.max_burst_bytes = 0;
+
+        /* Cold boot must defer blocking HTTP sync on 99.4k ESP8266 link */
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        assert(env.host.phase == BL6_PHASE_UI);
+        assert(env.host.online_synced == 0u);
+
+        /* Drain all UI slices over 40 ticks: EVERY full-video frame must stay <= 96 B! */
+        for (int f = 0; f < 40; ++f) {
+            sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        }
+        assert(env.max_burst_bytes <= 96u);
+        assert(env.host.theme_sent == 1u && env.host.font_dirty == 0u &&
+               env.host.vram_dirty == 0u && env.host.ctrl_dirty == 0u);
+        /* Audio must be gated off at 99.4k baud */
+        assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_AUDIO_WR_PAIR] == 0u);
+        free(img);
+    }
+
+    /* 2. Multi-sector FAT32 SD writer:
+     *    - 2 FAT copies (FAT1 @ LBA 2..5, FAT2 @ LBA 6..9), 4 sectors/FAT = 512 clusters
+     *    - Root dir @ cluster 2 (spc=2 -> 2 sectors, LBA 10..11), sector 0 (16 slots) 100% FULL!
+     *    - FAT sector 0 (clusters 2..127) 100% FULL!
+     *    - Existing file OLDHIGH.UZE starts at cluster 135 (FAT sector 1!) with 1 cluster (1 KiB).
+     *    Tests BOTH new file allocation in FAT sector 1+ (dir slot in root sector 1)
+     *    AND overwriting+extending OLDHIGH.UZE above cluster 127 without OOB corruption! */
+    {
+        const size_t nsec = 600;
+        uint8_t *img = (uint8_t *)calloc(nsec, 512u);
+        assert(img != NULL);
+        /* FAT32 VBR at LBA 0: rsvd=2, nfats=2, fatsz=4, spc=2, root_clus=2 -> data_lba=10 */
+        wr16(img + 11, 512u);
+        img[13] = 2u;
+        wr16(img + 14, 2u);
+        img[16] = 2u;
+        wr32(img + 36, 4u);
+        wr32(img + 44, 2u);
+        wr16(img + 510, 0xAA55u);
+
+        uint8_t *fat1 = img + 2u * 512u;
+        uint8_t *fat2 = img + 6u * 512u;
+        wr32(fat1 + 0u, 0x0FFFFFF8u);
+        wr32(fat1 + 4u, 0x0FFFFFFFu);
+        /* Mark ALL clusters 2..127 (entire FAT sector 0!) as allocated */
+        for (uint32_t c = 2u; c < 128u; ++c) {
+            wr32(fat1 + c * 4u, 0x0FFFFFFFu);
+        }
+        /* Mark clusters 128..135 occupied; 135 is OLDHIGH.UZE (1 cluster); leave 136..255 mostly occupied
+         * except 255 and 256..260 so allocation ALSO crosses the FAT sector 1 -> sector 2 boundary! */
+        for (uint32_t c = 128u; c <= 254u; ++c) {
+            wr32(fat1 + c * 4u, 0x0FFFFFFFu);
+        }
+        memcpy(fat2, fat1, 4u * 512u);
+
+        /* Fill ALL 16 slots of root dir sector 0 (LBA 10); slot 15 = OLDHIGH.UZE @ cluster 135 */
+        uint8_t *rsec0 = img + 10u * 512u;
+        for (uint8_t i = 0u; i < 15u; ++i) {
+            memcpy(rsec0 + i * 32u, "DUMMY   TXT", 11u);
+            rsec0[i * 32u + 5] = (uint8_t)('A' + i);
+            rsec0[i * 32u + 11] = 0x20u;
+            wr16(rsec0 + i * 32u + 26u, (uint16_t)(3u + i));
+            wr32(rsec0 + i * 32u + 28u, 512u);
+        }
+        memcpy(rsec0 + 15u * 32u, "OLDHIGH UZE", 11u);
+        rsec0[15u * 32u + 11] = 0x20u;
+        wr16(rsec0 + 15u * 32u + 26u, 135u);
+        wr32(rsec0 + 15u * 32u + 28u, 1024u);
+        /* Put valid .UZE header at cluster 135 (LBA 10 + (135-2)*2 = 276) */
+        make_uze_header(img + 276u * 512u, "OldHigh", "Dev", 2026, 512u, false);
+
+        /* 3072-byte ROM = 3 clusters (crosses cluster 255 -> 256 across FAT sectors 1 & 2!) */
+        uint8_t rom[3072];
+        for (size_t i = 0; i < sizeof(rom); ++i) rom[i] = (uint8_t)((i * 37u + 9u) & 0xFFu);
+        make_uze_header(rom, "CrossFat32", "Dev", 2026, 2560u, false);
+        uint32_t rom_crc = un_boot6_crc32_update(0xFFFFFFFFu, rom, sizeof(rom)) ^ 0xFFFFFFFFu;
+
+        /* 2a. Push brand-new NEWBIG.UZE -> must allocate clusters 255, 256, 257 & write root sector 1! */
+        {
+            SimEnv env;
+            ReturnLanEnv rle;
+            memset(&env, 0, sizeof(env));
+            memset(&rle, 0, sizeof(rle));
+            env.sd_img = img;
+            env.sd_sectors = nsec;
+            rle.env = &env;
+            rle.has_prefs = 1u;
+            rle.prefs.magic = BL6_PREFS_MAGIC;
+            rle.prefs.version = BL6_PREFS_VERSION;
+            rle.prefs.lan_push = 1u;
+            rle.lan_data = rom;
+            rle.lan_size = sizeof(rom);
+            rle.lan_pending = 1u;
+            rle.lan_req.size = sizeof(rom);
+            rle.lan_req.crc32 = rom_crc;
+            strcpy(rle.lan_req.save_name, "NEWBIG.UZE");
+
+            UnBoot6Io io;
+            memset(&io, 0, sizeof(io));
+            io.tx = rlsim_tx; io.set_baud = rlsim_baud; io.on_release = rlsim_rel;
+            io.load_prefs = rlsim_load; io.save_prefs = rlsim_save;
+            io.lan_poll = rlsim_lan_poll; io.lan_read = rlsim_lan_read; io.lan_finish = rlsim_lan_finish;
+            io.ctx = &rle;
+
+            un_boot6_init(&env.host, &io, BL6_BAUD_CFG_99K);
+            un_boot6_feed(&env.host, probe, sizeof(probe));
+            env.tx_len = 0;
+            sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+            assert(env.host.phase == BL6_PHASE_UI);
+            sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u); /* Accepts LAN push -> blank-prog */
+            sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u); /* Streams across FAT sec 1->2 + root sec 1 */
+            assert(rle.lan_finished == 1u && rle.lan_ok == 1u);
+            assert(env.released == 1u && env.release_reason == BL6_RELEASE_BOOT_SD);
+            assert(env.boot_sd_cluster == 255u);
+            /* FAT1 and FAT2 must be identical, and chain 255 -> 256 -> 257 -> EOF */
+            assert(memcmp(fat1, fat2, 4u * 512u) == 0);
+            assert((rd32(fat1 + 255u * 4u) & 0x0FFFFFFFu) == 256u);
+            assert((rd32(fat1 + 256u * 4u) & 0x0FFFFFFFu) == 257u);
+            assert((rd32(fat1 + 257u * 4u) & 0x0FFFFFFFu) >= 0x0FFFFFF8u);
+            /* Root dir entry must be in root sector 1 (LBA 11, slot 0) */
+            const uint8_t *rsec1 = img + 11u * 512u;
+            assert(memcmp(rsec1, "NEWBIG  UZE", 11u) == 0);
+            assert(rd32(rsec1 + 28u) == sizeof(rom));
+            /* Verify file payload across all 3 clusters */
+            assert(memcmp(img + (10u + (255u - 2u) * 2u) * 512u, rom, 1024u) == 0);
+            assert(memcmp(img + (10u + (256u - 2u) * 2u) * 512u, rom + 1024u, 1024u) == 0);
+            assert(memcmp(img + (10u + (257u - 2u) * 2u) * 512u, rom + 2048u, 1024u) == 0);
+        }
+
+        /* 2b. Overwrite & extend OLDHIGH.UZE (cluster 135 in FAT sector 1 -> extends to 258, 259 in FAT sec 2!) */
+        {
+            SimEnv env;
+            ReturnLanEnv rle;
+            memset(&env, 0, sizeof(env));
+            memset(&rle, 0, sizeof(rle));
+            env.sd_img = img;
+            env.sd_sectors = nsec;
+            rle.env = &env;
+            rle.has_prefs = 1u;
+            rle.prefs.magic = BL6_PREFS_MAGIC;
+            rle.prefs.version = BL6_PREFS_VERSION;
+            rle.prefs.lan_push = 1u;
+            rle.lan_data = rom;
+            rle.lan_size = sizeof(rom);
+            rle.lan_pending = 1u;
+            rle.lan_req.size = sizeof(rom);
+            rle.lan_req.crc32 = rom_crc;
+            strcpy(rle.lan_req.save_name, "OLDHIGH.UZE");
+
+            UnBoot6Io io;
+            memset(&io, 0, sizeof(io));
+            io.tx = rlsim_tx; io.set_baud = rlsim_baud; io.on_release = rlsim_rel;
+            io.load_prefs = rlsim_load; io.save_prefs = rlsim_save;
+            io.lan_poll = rlsim_lan_poll; io.lan_read = rlsim_lan_read; io.lan_finish = rlsim_lan_finish;
+            io.ctx = &rle;
+
+            un_boot6_init(&env.host, &io, BL6_BAUD_CFG_99K);
+            un_boot6_feed(&env.host, probe, sizeof(probe));
+            env.tx_len = 0;
+            sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+            sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+            sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+            assert(rle.lan_finished == 1u && rle.lan_ok == 1u);
+            assert(env.released == 1u && env.boot_sd_cluster == 135u);
+            assert(memcmp(fat1, fat2, 4u * 512u) == 0);
+            assert((rd32(fat1 + 135u * 4u) & 0x0FFFFFFFu) == 258u);
+            assert((rd32(fat1 + 258u * 4u) & 0x0FFFFFFFu) == 259u);
+            assert((rd32(fat1 + 259u * 4u) & 0x0FFFFFFFu) >= 0x0FFFFFF8u);
+            assert(rd32(rsec0 + 15u * 32u + 28u) == sizeof(rom));
+            assert(memcmp(img + (10u + (135u - 2u) * 2u) * 512u, rom, 1024u) == 0);
+            assert(memcmp(img + (10u + (258u - 2u) * 2u) * 512u, rom + 1024u, 1024u) == 0);
+            assert(memcmp(img + (10u + (259u - 2u) * 2u) * 512u, rom + 2048u, 1024u) == 0);
+        }
+        free(img);
+    }
+}
+
 int main(void)
 {
     test_crc16_and_rle();
@@ -1594,7 +1820,8 @@ int main(void)
     test_return_to_unos_hook();
     test_lan_dev_push_direct_and_sd();
     test_eeprom_safe_delay_and_sd_crc_settings();
-    printf("PASS: un_boot6_host (BL6 v6.0: BL5 parity, PS/2 keyboard, AT+UNRETURN, LAN Dev Push :6060, EEPROM 0x17 Safe Delay + SD CRC, CUEX/UZENET/Custom RGB themes, chiptune music, prefs v2; sizeof=%zu B)\n",
+    test_hw_99k_pacing_and_multifat32_sd_writer();
+    printf("PASS: un_boot6_host (BL6 v6.0: BL5 parity, PS/2 keyboard, AT+UNRETURN, LAN Dev Push :6060, 99.4k HW pacing, multi-FAT32 SD writer, per-page retry, EEPROM 0x17 Safe Delay + SD CRC; sizeof=%zu B)\n",
            sizeof(UnBoot6Host));
     return 0;
 }

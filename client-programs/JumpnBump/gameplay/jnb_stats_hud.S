@@ -7,7 +7,7 @@
     ldi r23,5
 1:  dec r23
     brne 1b
-    nop
+    rjmp .
 .endm
 .section .text.JnbStatsHud,"ax",@progbits
 .global JnbStatsHud

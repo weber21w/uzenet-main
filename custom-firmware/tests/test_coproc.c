@@ -11,7 +11,7 @@ typedef struct {
     uint16_t last_len;
     uint32_t count;
     uint8_t  last_data[COPROC_MAX_PAYLOAD];
-    uint8_t  flash[16384];
+    uint8_t  flash[32768];
     uint32_t last_baud;
     uint16_t raw_len;
     uint8_t  raw_buf[COPROC_PA7_STAGE_MAX];
@@ -28,7 +28,7 @@ static void mock_send(void *u, uint8_t op, uint8_t seq, const void *d, uint16_t 
 }
 static uint32_t mock_trng(void *u) { (void)u; return 0xDEADBEEFu; }
 static int mock_flash_info(void *u, coproc_rsp_flash_info_t *out) {
-    (void)u; out->total_bytes = 16384; out->page_size = 256; out->writable = 1; return 0;
+    (void)u; out->total_bytes = sizeof(((mock_env_t *)0)->flash); out->page_size = 4096u; out->writable = 1; return 0;
 }
 static int mock_flash_write(void *u, uint32_t off, const uint8_t *d, uint16_t n) {
     mock_env_t *e = (mock_env_t *)u;
@@ -654,18 +654,44 @@ int main(void) {
         assert(cr.status == COPROC_CPU_STATUS_HALTED && cr.a == 42 && env.last_data[sizeof(cr)] == 42);
     }
 
-    /* 10. Flash + EXIT */
+    /* 10. Managed Flash Slot + Guarded Write + EXIT */
     {
+        /* Unguarded raw write without OPEN must be rejected */
         uint8_t fw[sizeof(coproc_cmd_flash_write_t) + 4];
-        coproc_cmd_flash_write_t fwh = { 128, 4, 0 };
+        coproc_cmd_flash_write_t fwh = { 0, 4, 0 };
         memcpy(fw, &fwh, sizeof(fwh)); memcpy(fw + sizeof(fwh), "TEST", 4);
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_WRITE, 30, 0, fw, sizeof(fw));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_WRITE, 29, 0, fw, sizeof(fw));
+        assert(env.last_op == COPROC_RSP_ERROR && env.last_data[0] == COPROC_ERR_FLASH_RANGE);
+
+        /* CRC32("TEST") = 0xEEEA93B8 */
+        uint32_t test_crc = 0xEEEA93B8u;
+        coproc_cmd_flash_slot_t fs;
+        memset(&fs, 0, sizeof(fs));
+        fs.op = COPROC_FSLOT_OP_OPEN;
+        memcpy(fs.tag, "TESTSLOT", 8);
+        fs.byte_len = 4u;
+        fs.crc32 = test_crc;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_SLOT, 30, 0, &fs, sizeof(fs));
+        assert(env.last_op == COPROC_RSP_FLASH_SLOT);
+        coproc_rsp_flash_slot_t fsr; memcpy(&fsr, env.last_data, sizeof(fsr));
+        assert(fsr.status == COPROC_FSLOT_ST_MISS && fsr.flash_offset == 0u && fsr.alloc_bytes == 4096u);
+
+        fwh.flash_offset = fsr.flash_offset;
+        memcpy(fw, &fwh, sizeof(fwh));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_WRITE, 31, 0, fw, sizeof(fw));
         assert(env.last_op == COPROC_RSP_ACK);
-        coproc_cmd_flash_load_t fl = { 128, 4, 0xFF, COPROC_BUF_RAW };
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_LOAD, 31, 0, &fl, sizeof(fl));
+
+        fs.op = COPROC_FSLOT_OP_COMMIT;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_SLOT, 32, 0, &fs, sizeof(fs));
+        assert(env.last_op == COPROC_RSP_FLASH_SLOT);
+        memcpy(&fsr, env.last_data, sizeof(fsr));
+        assert(fsr.status == COPROC_FSLOT_ST_COMMITTED && fsr.entry_count == 1u);
+
+        coproc_cmd_flash_load_t fl = { fsr.flash_offset, 4, 0xFF, COPROC_BUF_RAW };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_LOAD, 33, 0, &fl, sizeof(fl));
         assert(env.last_op == COPROC_RSP_DATA_BLOB && memcmp(env.last_data, "TEST", 4) == 0);
 
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_EXIT, 32, 0, NULL, 0);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_EXIT, 34, 0, NULL, 0);
         assert(env.last_op == COPROC_RSP_ACK && ctx.exit_requested == 1);
     }
 
@@ -3415,7 +3441,241 @@ int main(void) {
         assert(bright_spec > 0);
     }
 
+    /* 41. Managed Flash Cache (COPROC_CMD_FLASH_SLOT): HIT/MISS, CRC check, ring wrap, ping-pong recovery, WIPE */
+    {
+        /* Helper local IEEE CRC32 */
+        uint8_t payload_a[512], payload_b[512];
+        for (int i = 0; i < 512; i++) { payload_a[i] = (uint8_t)(i * 3 + 17); payload_b[i] = (uint8_t)(255 - i); }
+        uint32_t crc_a = 0xFFFFFFFFu, crc_b = 0xFFFFFFFFu;
+        for (int i = 0; i < 512; i++) {
+            crc_a ^= payload_a[i]; for (int b = 0; b < 8; b++) crc_a = (crc_a & 1u) ? ((crc_a >> 1) ^ 0xEDB88320u) : (crc_a >> 1);
+            crc_b ^= payload_b[i]; for (int b = 0; b < 8; b++) crc_b = (crc_b & 1u) ? ((crc_b >> 1) ^ 0xEDB88320u) : (crc_b >> 1);
+        }
+        crc_a = ~crc_a; crc_b = ~crc_b;
+
+        coproc_cmd_flash_slot_t fs;
+        coproc_rsp_flash_slot_t fsr;
+
+        /* WIPE fresh */
+        memset(&fs, 0, sizeof(fs)); fs.op = COPROC_FSLOT_OP_WIPE;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_SLOT, 200, 0, &fs, sizeof(fs));
+        assert(env.last_op == COPROC_RSP_FLASH_SLOT);
+        memcpy(&fsr, env.last_data, sizeof(fsr));
+        assert(fsr.status == COPROC_FSLOT_ST_OK && fsr.byte_len == 6u * 4096u);
+
+        /* OPEN GAME_A -> MISS at offset 0 */
+        memset(&fs, 0, sizeof(fs));
+        fs.op = COPROC_FSLOT_OP_OPEN; memcpy(fs.tag, "GAME_A01", 8);
+        fs.byte_len = sizeof(payload_a); fs.crc32 = crc_a;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_SLOT, 201, 0, &fs, sizeof(fs));
+        memcpy(&fsr, env.last_data, sizeof(fsr));
+        assert(fsr.status == COPROC_FSLOT_ST_MISS && fsr.flash_offset == 0u);
+
+        /* Out-of-span write rejected */
+        uint8_t fw[sizeof(coproc_cmd_flash_write_t) + 512];
+        coproc_cmd_flash_write_t fwh = { 4096u, 16u, 0u };
+        memcpy(fw, &fwh, sizeof(fwh));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_WRITE, 202, 0, fw, (uint16_t)(sizeof(fwh) + 16u));
+        assert(env.last_op == COPROC_RSP_ERROR && env.last_data[0] == COPROC_ERR_FLASH_RANGE);
+
+        /* Write wrong bytes -> COMMIT must fail BAD_CRC without adding entry */
+        fwh.flash_offset = 0u; fwh.byte_len = 512u;
+        memcpy(fw, &fwh, sizeof(fwh)); memcpy(fw + sizeof(fwh), payload_b, 512u);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_WRITE, 203, 0, fw, sizeof(fw));
+        assert(env.last_op == COPROC_RSP_ACK);
+        fs.op = COPROC_FSLOT_OP_COMMIT;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_SLOT, 204, 0, &fs, sizeof(fs));
+        memcpy(&fsr, env.last_data, sizeof(fsr));
+        assert(fsr.status == COPROC_FSLOT_ST_BAD_CRC);
+
+        /* Re-OPEN, write valid payload_a, COMMIT -> COMMITTED */
+        fs.op = COPROC_FSLOT_OP_OPEN;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_SLOT, 205, 0, &fs, sizeof(fs));
+        memcpy(&fsr, env.last_data, sizeof(fsr));
+        assert(fsr.status == COPROC_FSLOT_ST_MISS);
+        memcpy(fw + sizeof(fwh), payload_a, 512u);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_WRITE, 206, 0, fw, sizeof(fw));
+        assert(env.last_op == COPROC_RSP_ACK);
+        fs.op = COPROC_FSLOT_OP_COMMIT;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_SLOT, 207, 0, &fs, sizeof(fs));
+        memcpy(&fsr, env.last_data, sizeof(fsr));
+        assert(fsr.status == COPROC_FSLOT_ST_COMMITTED && fsr.entry_count == 1u);
+
+        /* Re-OPEN same tag+crc -> HIT with 0 writes */
+        fs.op = COPROC_FSLOT_OP_OPEN;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_SLOT, 208, 0, &fs, sizeof(fs));
+        memcpy(&fsr, env.last_data, sizeof(fsr));
+        assert(fsr.status == COPROC_FSLOT_ST_HIT && fsr.flash_offset == 0u);
+
+        /* Add GAME_B01 -> allocates sector 1 (offset 4096) & flips ping-pong dir sector */
+        memcpy(fs.tag, "GAME_B01", 8); fs.byte_len = 512u; fs.crc32 = crc_b;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_SLOT, 209, 0, &fs, sizeof(fs));
+        memcpy(&fsr, env.last_data, sizeof(fsr));
+        assert(fsr.status == COPROC_FSLOT_ST_MISS && fsr.flash_offset == 4096u);
+        fwh.flash_offset = 4096u;
+        memcpy(fw, &fwh, sizeof(fwh)); memcpy(fw + sizeof(fwh), payload_b, 512u);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_WRITE, 210, 0, fw, sizeof(fw));
+        fs.op = COPROC_FSLOT_OP_COMMIT;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_SLOT, 211, 0, &fs, sizeof(fs));
+        memcpy(&fsr, env.last_data, sizeof(fsr));
+        assert(fsr.status == COPROC_FSLOT_ST_COMMITTED && fsr.entry_count == 2u);
+
+        /* LIST returns both entries */
+        memset(&fs, 0, sizeof(fs)); fs.op = COPROC_FSLOT_OP_LIST;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_SLOT, 212, 0, &fs, sizeof(fs));
+        memcpy(&fsr, env.last_data, sizeof(fsr));
+        assert(fsr.status == COPROC_FSLOT_ST_OK && fsr.entry_count == 2u);
+        assert(env.last_len == sizeof(fsr) + 2u * sizeof(coproc_flash_slot_entry_t));
+
+        /* Power-loss simulation: corrupt sector 6 & 7 individually and verify ping-pong recovery!
+         * Sector 6 (offset 24576) and Sector 7 (offset 28672) hold the 2 ping-pong dirs.
+         * Corrupting the newer one falls back cleanly to the older valid dir (still has GAME_A01!). */
+        uint32_t gen6 = 0, gen7 = 0;
+        memcpy(&gen6, env.flash + 6u * 4096u + 8u, 4u);
+        memcpy(&gen7, env.flash + 7u * 4096u + 8u, 4u);
+        uint32_t newer_off = (gen7 > gen6) ? (7u * 4096u) : (6u * 4096u);
+        env.flash[newer_off + 20u] ^= 0xFFu; /* simulate torn write on latest dir */
+        memset(&fs, 0, sizeof(fs));
+        fs.op = COPROC_FSLOT_OP_OPEN; memcpy(fs.tag, "GAME_A01", 8);
+        fs.byte_len = 512u; fs.crc32 = crc_a;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_SLOT, 213, 0, &fs, sizeof(fs));
+        memcpy(&fsr, env.last_data, sizeof(fsr));
+        assert(fsr.status == COPROC_FSLOT_ST_HIT && fsr.flash_offset == 0u);
+    }
+
+    /* 42. Native UZMOD ("UZM1") ProTracker Sequencer in APU (PCM8 & BRR4 from managed flash cache) */
+    {
+        /* Build a minimal valid 2-song UZM1 pack (PCM8) with 1 looped sine sample + 2 patterns */
+        uint8_t pack[4096];
+        memset(pack, 0, sizeof(pack));
+        coproc_uzmod_hdr_t uh;
+        memset(&uh, 0, sizeof(uh));
+        memcpy(uh.magic, "UZM1", 4);
+        uh.num_songs = 2u;
+        uh.num_blobs = 1u;
+        uh.codec = COPROC_APU_SRC_PCM8;
+        uh.num_patterns = 2u;
+
+        uint32_t songs_off = sizeof(uh);
+        uint32_t blobs_off = songs_off + 2u * sizeof(coproc_uzmod_song_t);
+        uint32_t insts_off = blobs_off + 1u * sizeof(coproc_uzmod_blob_t);
+        uint32_t pats_off  = insts_off + 2u * sizeof(coproc_uzmod_inst_t);
+        uint32_t samp_off  = pats_off + 2u * 1024u;
+        uint32_t samp_len  = 512u;
+        uint32_t pack_len  = samp_off + samp_len;
+        assert(pack_len <= sizeof(pack));
+        uh.pat_data_off = pats_off;
+        memcpy(pack, &uh, sizeof(uh));
+
+        for (int si = 0; si < 2; si++) {
+            coproc_uzmod_song_t sg; memset(&sg, 0, sizeof(sg));
+            sg.song_len = 1u; sg.pat_base = (uint8_t)si; sg.num_pats = 1u; sg.num_insts = 1u;
+            sg.orders[0] = 0u;
+            sg.inst_table_off = insts_off + (uint32_t)si * sizeof(coproc_uzmod_inst_t);
+            memcpy(pack + songs_off + (size_t)si * sizeof(sg), &sg, sizeof(sg));
+
+            coproc_uzmod_inst_t ins; memset(&ins, 0, sizeof(ins));
+            ins.blob_id = 0u; ins.vol = 64u; ins.finetune = (uint8_t)si;
+            ins.flags = COPROC_UZMOD_INST_LOOP;
+            ins.loop_start = 0u; ins.loop_end = samp_len;
+            memcpy(pack + sg.inst_table_off, &ins, sizeof(ins));
+        }
+        coproc_uzmod_blob_t bl = { samp_off, samp_len };
+        memcpy(pack + blobs_off, &bl, sizeof(bl));
+
+        /* Row 0 ch 0: note period 428 (C-2), sample 1, effect 0x901 (sample offset 256) */
+        uint8_t *p0 = pack + pats_off;
+        p0[0] = 0x01u; p0[1] = 0xACu; p0[2] = 0x19u; p0[3] = 0x01u; /* sample 1, period 0x1AC=428, 901 */
+        /* Song 1 pattern: period 214 (C-3), sample 1, vibrato 0x444 */
+        uint8_t *p1 = pack + pats_off + 1024u;
+        p1[0] = 0x00u; p1[1] = 0xD6u; p1[2] = 0x14u; p1[3] = 0x44u;
+
+        /* Triangle/saw waveform in sample blob */
+        for (uint32_t i = 0; i < samp_len; i++) {
+            int8_t v = (int8_t)(((int)(i & 31u) - 16) * 7);
+            pack[samp_off + i] = (uint8_t)v;
+        }
+
+        /* Upload pack via COPROC_CMD_FLASH_SLOT */
+        uint32_t pcrc = 0xFFFFFFFFu;
+        for (uint32_t i = 0; i < pack_len; i++) {
+            pcrc ^= pack[i];
+            for (int b = 0; b < 8; b++) pcrc = (pcrc & 1u) ? ((pcrc >> 1) ^ 0xEDB88320u) : (pcrc >> 1);
+        }
+        pcrc = ~pcrc;
+
+        coproc_cmd_flash_slot_t fs; memset(&fs, 0, sizeof(fs));
+        fs.op = COPROC_FSLOT_OP_OPEN; memcpy(fs.tag, "UZMODTST", 8);
+        fs.byte_len = pack_len; fs.crc32 = pcrc;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_SLOT, 220, 0, &fs, sizeof(fs));
+        coproc_rsp_flash_slot_t fsr; memcpy(&fsr, env.last_data, sizeof(fsr));
+        assert(fsr.status == COPROC_FSLOT_ST_MISS);
+
+        for (uint32_t pos = 0; pos < pack_len; pos += 512u) {
+            uint16_t n = (pack_len - pos > 512u) ? 512u : (uint16_t)(pack_len - pos);
+            uint8_t fw[sizeof(coproc_cmd_flash_write_t) + 512u];
+            coproc_cmd_flash_write_t fwh = { fsr.flash_offset + pos, n, 0u };
+            memcpy(fw, &fwh, sizeof(fwh)); memcpy(fw + sizeof(fwh), pack + pos, n);
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_WRITE, 221, 0, fw, (uint16_t)(sizeof(fwh) + n));
+            assert(env.last_op == COPROC_RSP_ACK);
+        }
+        fs.op = COPROC_FSLOT_OP_COMMIT;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_SLOT, 222, 0, &fs, sizeof(fs));
+        memcpy(&fsr, env.last_data, sizeof(fsr));
+        assert(fsr.status == COPROC_FSLOT_ST_COMMITTED);
+        uint32_t mod_off = fsr.flash_offset;
+
+        /* Configure 4-voice APU and load UZMOD from flash */
+        coproc_cmd_apu_config_t ac; memset(&ac, 0, sizeof(ac));
+        ac.num_voices = 4u; ac.flags = COPROC_APU_FLAG_SOFT_CLIP;
+        ac.out_fmt = COPROC_APU_OUT_MONO_U8; ac.out_rate = 15734u; ac.master_vol = 230u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_CONFIG, 223, 0, &ac, sizeof(ac));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        coproc_apu_op_mod_load_t ml; memset(&ml, 0, sizeof(ml));
+        ml.op = COPROC_APU_W_MOD_LOAD;
+        ml.flags = COPROC_APU_MOD_FLAG_FLASH | COPROC_APU_MOD_FLAG_AUTOPLAY | COPROC_APU_MOD_FLAG_LOOP_SONG;
+        ml.base_voice = 0u; ml.offset = mod_off; ml.song_idx = 0u;
+        ml.interp = COPROC_APU_INTERP_LINEAR; ml.music_vol = 255u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 224, 0, &ml, sizeof(ml));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* Render 262 samples in MONO_U8 -> verify non-silent waveform */
+        coproc_cmd_apu_render_t rc = { 262u, COPROC_APU_OUT_MONO_U8, 0u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 225, 0, &rc, sizeof(rc));
+        assert(env.last_op == COPROC_RSP_APU_PCM);
+        coproc_rsp_apu_pcm_t pr; memcpy(&pr, env.last_data, sizeof(pr));
+        assert(pr.sample_count == 262u && (pr.active_mask & 1u) != 0u);
+        int nz_u8 = 0;
+        for (int i = 0; i < 262; i++) if (env.last_data[sizeof(pr) + i] != 128u) nz_u8++;
+        assert(nz_u8 > 100);
+
+        /* Switch to song 1 and render ADPCM4_FAST16 (131 bytes) */
+        coproc_apu_op_mod_ctl_t mc = { COPROC_APU_W_MOD_CTL, COPROC_APU_MOD_CTL_SET_SONG, 1u, 0u, 0u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 226, 0, &mc, sizeof(mc));
+        assert(env.last_op == COPROC_RSP_ACK);
+        coproc_cmd_apu_render_t rc2 = { 262u, COPROC_APU_OUT_MONO_ADPCM4_FAST16, 0u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 227, 0, &rc2, sizeof(rc2));
+        assert(env.last_op == COPROC_RSP_APU_PCM && env.last_len == sizeof(pr) + 131u);
+
+        /* STOP silences voices, FREE releases MOD state */
+        mc.cmd = COPROC_APU_MOD_CTL_STOP;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 228, 0, &mc, sizeof(mc));
+        assert(env.last_op == COPROC_RSP_ACK);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 229, 0, &rc, sizeof(rc));
+        memcpy(&pr, env.last_data, sizeof(pr));
+        assert(pr.active_mask == 0u);
+        mc.cmd = COPROC_APU_MOD_CTL_FREE;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 230, 0, &mc, sizeof(mc));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* Clean up APU */
+        memset(&ac, 0, sizeof(ac)); ac.flags = COPROC_APU_FLAG_FREE;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_CONFIG, 231, 0, &ac, sizeof(ac));
+        assert(env.last_op == COPROC_RSP_ACK && ctx.apu == NULL);
+    }
+
     coproc_ctx_free(&ctx);
-    printf("test_coproc: all 40 suites passed\n");
+    printf("test_coproc: all 42 suites passed\n");
     return 0;
 }

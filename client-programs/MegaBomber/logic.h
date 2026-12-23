@@ -763,11 +763,9 @@ static bool sandman_overlay_active;
    lefts are (4,5), (20,5), (4,17), (20,17). */
 #define MAP4_PORTAL_X0 (ARENA_START_X+4)
 #define MAP4_PORTAL_Y0 (ARENA_START_Y+4)
-static u8 sand_portal_phase[MAX_PLAYERS];
 static u8 sand_portal_timer_p[MAX_PLAYERS];
-static u8 sand_portal_draw_x[MAX_PLAYERS];
-static u8 sand_portal_draw_y[MAX_PLAYERS];
-static u8 sand_portal_dir0[MAX_PLAYERS];
+/* bits 0..1 = phase (0..3), bits 2..3 = portal index (0..3), bits 4..5 = dir0 (0..3) */
+static u8 sand_portal_state[MAX_PLAYERS];
 static u8 sand_portal_lock;
 static u8 sand_portal_frame;
 static u8 sand_portal_anim_timer;
@@ -886,7 +884,7 @@ static inline void Map4RestoreSubTile(u8 x,u8 y){
 }
 
 static inline bool Map4PortalPlayerActive(u8 p){
-   return sand_portal_phase[p]!=MAP4_PORTAL_PHASE_NONE;
+   return (sand_portal_state[p]&3)!=MAP4_PORTAL_PHASE_NONE;
 }
 
 static u8 Map4PortalPickDest(u8 src,u8 p){
@@ -918,11 +916,8 @@ static void Map4PortalStart(u8 p){
    s8 here=Map4PortalIndexAt(mb_pl[p].x,mb_pl[p].y);
    if(here<0)
       return;
-   sand_portal_phase[p]=MAP4_PORTAL_PHASE_SINK;
    sand_portal_timer_p[p]=MAP4_PORTAL_SINK_FRAMES;
-   sand_portal_draw_x[p]=mb_pl[p].x;
-   sand_portal_draw_y[p]=mb_pl[p].y;
-   sand_portal_dir0[p]=DIR_FRAME_INDEX(mb_pl[p].state&(UP|DOWN|LEFT|RIGHT));
+   sand_portal_state[p]=(u8)(MAP4_PORTAL_PHASE_SINK|(((u8)here&3)<<2)|(DIR_FRAME_INDEX(mb_pl[p].state&(UP|DOWN|LEFT|RIGHT))<<4));
    mb_pl[p].offset=0;
    mb_pl[p].frame=0;
    mb_pl[p].ftime=0;
@@ -933,7 +928,8 @@ static void Map4PortalStart(u8 p){
 }
 
 static bool Map4PortalTickPlayer(u8 p){
-   u8 phase=sand_portal_phase[p];
+   u8 st=sand_portal_state[p];
+   u8 phase=(u8)(st&3);
    if(!phase)
       return false;
 
@@ -942,7 +938,7 @@ static bool Map4PortalTickPlayer(u8 p){
 
    if(phase==MAP4_PORTAL_PHASE_SINK){
       if(!sand_portal_timer_p[p]){
-         sand_portal_phase[p]=MAP4_PORTAL_PHASE_HIDDEN;
+         sand_portal_state[p]=(u8)((st&~3U)|MAP4_PORTAL_PHASE_HIDDEN);
          sand_portal_timer_p[p]=MAP4_PORTAL_HIDDEN_FRAMES;
       }
       return true;
@@ -950,20 +946,18 @@ static bool Map4PortalTickPlayer(u8 p){
 
    if(phase==MAP4_PORTAL_PHASE_HIDDEN){
       if(!sand_portal_timer_p[p]){
-         u8 src=(u8)Map4PortalIndexAt(sand_portal_draw_x[p],sand_portal_draw_y[p]);
-         u8 dst=Map4PortalPickDest(src,p);
-         sand_portal_draw_x[p]=Map4PortalCoordX(dst);
-         sand_portal_draw_y[p]=Map4PortalCoordY(dst);
-         sand_portal_phase[p]=MAP4_PORTAL_PHASE_RISE;
+         u8 dst=Map4PortalPickDest((u8)((st>>2)&3),p);
+         sand_portal_state[p]=(u8)((st&0x30U)|(dst<<2)|MAP4_PORTAL_PHASE_RISE);
          sand_portal_timer_p[p]=MAP4_PORTAL_RISE_FRAMES;
       }
       return true;
    }
 
    if(!sand_portal_timer_p[p]){
-      sand_portal_phase[p]=MAP4_PORTAL_PHASE_NONE;
-      mb_pl[p].x=sand_portal_draw_x[p];
-      mb_pl[p].y=sand_portal_draw_y[p];
+      u8 idx=(u8)((st>>2)&3);
+      sand_portal_state[p]=MAP4_PORTAL_PHASE_NONE;
+      mb_pl[p].x=Map4PortalCoordX(idx);
+      mb_pl[p].y=Map4PortalCoordY(idx);
       mb_pl[p].offset=0;
       mb_pl[p].state=(u8)((mb_pl[p].state&~(UP|DOWN|LEFT|RIGHT|MOVE))|DOWN);
       mb_pl[p].frame=0;
@@ -2932,11 +2926,8 @@ void ZeroState(){
    ram_tiles_reserved=0;
    ram_tiles_limit=RAM_TILES_COUNT;
    for(u8 i=0;i<MAX_PLAYERS;i++){
-      sand_portal_phase[i]=MAP4_PORTAL_PHASE_NONE;
+      sand_portal_state[i]=MAP4_PORTAL_PHASE_NONE;
       sand_portal_timer_p[i]=0;
-      sand_portal_draw_x[i]=0;
-      sand_portal_draw_y[i]=0;
-      sand_portal_dir0[i]=0;
    }
 #elif MAP == 7 || MAP == 3
 #if MAP == 3

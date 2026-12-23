@@ -26,6 +26,8 @@ for edition in ('midi','ex','distributed','pipeline','pipeline-midi'):
     for seat in (2,3):run(exe,str(seat),'menu-host2')
     if edition in ('pipeline','pipeline-midi'):run(exe,'0','hash-mismatch')
     run(exe,'0','command');run(exe,'0','fail')
+    run(exe,'0','fallback-err');run(exe,'0','fallback-timeout')
+    run(exe,'0','low-ack-retry');run(exe,'0','no-status');run(exe,'0','warm-reuse')
     run(exe,'0','missing-name')
     for bad in range(1,6):run(exe,'0','bad'+str(bad))
 if a.firmware:

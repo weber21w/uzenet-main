@@ -491,7 +491,7 @@ def main() -> None:
         entries = parse_esp_certificate(cert_blob)
         assert [name for name, _ in entries] == ["certificate", "private_key"]
         assert b"BEGIN CERTIFICATE" in entries[0][1]
-        assert b"BEGIN RSA PRIVATE KEY" in entries[1][1]
+        assert b"BEGIN EC PRIVATE KEY" in entries[1][1] or b"BEGIN RSA PRIVATE KEY" in entries[1][1]
         assert len(cert_blob) <= 4096
         assert not list((root / "cert-downloads").iterdir())
 

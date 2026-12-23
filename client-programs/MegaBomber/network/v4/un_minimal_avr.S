@@ -273,9 +273,16 @@ um_cancel:
 
 .section .text.um_set_baud,"ax",@progbits
 .global um_set_baud
+.global um_set_baud_cap
 .type um_set_baud,@function
-/* s=r24:r25, body=r22:r23, baud=r18:r19:r20:r21. */
+.type um_set_baud_cap,@function
+/* s=r24:r25, body=r22:r23, baud=r18:r19:r20:r21, max_batch=r16 (cap only). */
 um_set_baud:
+    clr r0
+    rjmp .Lset_baud_common
+um_set_baud_cap:
+    mov r0,r16
+.Lset_baud_common:
     movw r30,r24
     ldd r24,Z+PHASE
     cpi r24,6
@@ -284,6 +291,9 @@ um_set_baud:
     ldd r25,Z+LENGTH
     or r24,r25
     brne .Lset_baud_zero
+    mov r24,r0
+    cpi r24,55
+    brsh .Lset_baud_zero
     std Z+TX,r22
     std Z+TX+1,r23
     movw r26,r22
@@ -292,12 +302,21 @@ um_set_baud:
     st X+,r18
     st X+,r19
     st X+,r20
-    st X,r21
-    movw r26,r22
+    st X+,r21
     ldi r19,5
+    tst r0
+    breq .Lset_baud_crc
+    st X,r0
+    ldi r19,6
+.Lset_baud_crc:
+    movw r26,r22
     call .Lcrc_span
     st X,r24
     ldi r24,6
+    tst r0
+    breq .Lset_baud_len
+    inc r24
+.Lset_baud_len:
     std Z+LENGTH,r24
     ldi r24,3
     std Z+PENDING,r24
@@ -308,6 +327,7 @@ um_set_baud:
     clr r24
     ret
 .size um_set_baud,.-um_set_baud
+.size um_set_baud_cap,.-um_set_baud_cap
 
 .section .text.um_retry,"ax",@progbits
 .global um_retry

@@ -431,9 +431,9 @@ rcproam_vm_aligned_ram_target:
 .Lx_a_ram_to_rom_p6:
     out  PIXOUT,r16
     ld   r16,X+
-    in   r11,SPD_IO
     movw r12,r0
-    movw ZL,r10
+    mov  ZL,r10
+    in   ZH,SPD_IO
 .Lx_a_ram_to_rom_p7:
     out  PIXOUT,r16
     lpm  r16,Z+
@@ -477,8 +477,8 @@ rcproam_vm_aligned_ram_target:
 .Lx_a_rom_to_rom_p6:
     out  PIXOUT,r16
     lpm  r16,Z+
-    in   r11,SPD_IO
-    movw ZL,r10
+    mov  ZL,r10
+    in   ZH,SPD_IO
 .Lx_a_rom_to_rom_p7:
     out  PIXOUT,r16
     lpm  r16,Z+
@@ -494,8 +494,8 @@ rcproam_vm_aligned_ram_target:
 .Lx_a_rom_to_ram_p6:
     out  PIXOUT,r16
     lpm  r16,Z+
-    in   r11,SPD_IO
     adc  XH,r13
+    in   r11,SPD_IO
 .Lx_a_rom_to_ram_p7:
     out  PIXOUT,r16
     ld   r16,X+
@@ -544,9 +544,9 @@ rcproam_vm_aligned_ram_target:
 .Lx_a_ram_to_ram_p6:
     out  PIXOUT,r16
     ld   r16,X+                  /* pixel 7 still from the current tile */
-    in   r11,SPD_IO
     dec  r23
     nop
+    in   r11,SPD_IO
 .Lx_a_ram_to_ram_p7:
     out  PIXOUT,r16
     movw XL,ZL
@@ -991,9 +991,9 @@ RAM_PREFIX_LAST_TO_RAM qq
 .Lf_ram_to_rom_p6:
     out  PIXOUT,r16
     ld   r16,X+
-    in   r11,SPD_IO
     movw r12,r0
-    movw ZL,r10
+    mov  ZL,r10
+    in   ZH,SPD_IO
 .Lf_ram_to_rom_p7:
     out  PIXOUT,r16
     lpm  r16,Z+
@@ -1037,8 +1037,8 @@ RAM_PREFIX_LAST_TO_RAM qq
 .Lf_rom_to_rom_p6:
     out  PIXOUT,r16
     lpm  r16,Z+
-    in   r11,SPD_IO
-    movw ZL,r10
+    mov  ZL,r10
+    in   ZH,SPD_IO
 .Lf_rom_to_rom_p7:
     out  PIXOUT,r16
     lpm  r16,Z+
@@ -1054,8 +1054,8 @@ RAM_PREFIX_LAST_TO_RAM qq
 .Lf_rom_to_ram_p6:
     out  PIXOUT,r16
     lpm  r16,Z+
-    in   r11,SPD_IO
     adc  XH,r13
+    in   r11,SPD_IO
 .Lf_rom_to_ram_p7:
     out  PIXOUT,r16
     ld   r16,X+
@@ -1104,9 +1104,9 @@ RAM_PREFIX_LAST_TO_RAM qq
 .Lf_ram_to_ram_p6:
     out  PIXOUT,r16
     ld   r16,X+                  /* pixel 7 still from the current tile */
-    in   r11,SPD_IO
     dec  r23
     nop
+    in   r11,SPD_IO
 .Lf_ram_to_ram_p7:
     out  PIXOUT,r16
     movw XL,ZL

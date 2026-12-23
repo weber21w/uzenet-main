@@ -20,6 +20,15 @@ static uint8_t un_boot6_probe_match;
 static uint8_t un_boot6_pass[4];
 static uint8_t un_boot6_pass_len, un_boot6_pass_pos;
 static bool un_boot6_released;
+#define UN_BOOT6_IDLE_TIMEOUT_MS 15000u
+static uint32_t un_boot6_last_rx_ms;
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+static uint32_t un_boot6_rx_tout_saved;
+static bool un_boot6_rx_tout_active;
+#ifdef CONFIG_UN_RELAY
+static bool un_boot6_ps_active;
+#endif
+#endif
 
 /* Optional external/SDK network transports (RUCAT3 HTTPS + Room Tunnel 5). */
 static int (*un_boot6_http_hook)(void *ctx, const char *path, uint32_t offset,
@@ -70,7 +79,7 @@ static bool un_boot6_esp_http_open_at(const char *path, uint32_t offset, uint32_
     if (!un_boot6_http_cl && esp_get_free_heap_size() < 6144u) {
         return false;
     }
-    char url[192];
+    char url[112];
     const char *base = CONFIG_UN_BOOT6_UPDATER_URL;
     size_t blen = strlen(base);
     int ulen = snprintf(url, sizeof(url), "%s%s%s",
@@ -311,7 +320,49 @@ static uint8_t un_return_setup(uint8_t para_num)
     return un_boot6_nvs_save_prefs(NULL, &p) ? ESP_AT_RESULT_CODE_OK : ESP_AT_RESULT_CODE_ERROR;
 }
 
-/* Opt-in LAN Dev Push TCP/HTTP listener on port 6060 (active only while BL6 open + lan_push=1) */
+/* AT+UNPUSH? -> +UNPUSH:<0|1> */
+static uint8_t un_push_query(uint8_t *cmd_name)
+{
+    (void)cmd_name;
+    UnBoot6Prefs p;
+    if (!un_boot6_nvs_load_prefs(NULL, &p) || p.magic != BL6_PREFS_MAGIC || p.version < 2u) {
+        un_boot6_default_prefs(&p);
+    }
+    char reply[20];
+    int n = snprintf(reply, sizeof(reply), "+UNPUSH:%u\r\n", (unsigned)(p.lan_push ? 1u : 0u));
+    if (n > 0) {
+        esp_at_port_write_data((uint8_t *)reply, n);
+    }
+    return ESP_AT_RESULT_CODE_OK;
+}
+
+/* AT+UNPUSH=<0|1> (persistently enable/disable LAN Dev Push :6060 in NVS) */
+static uint8_t un_push_setup(uint8_t para_num)
+{
+    if (para_num != 1u) {
+        return ESP_AT_RESULT_CODE_ERROR;
+    }
+    int32_t en = 0;
+    if (esp_at_get_para_as_digit(0, &en) != ESP_AT_PARA_PARSE_RESULT_OK || (en != 0 && en != 1)) {
+        return ESP_AT_RESULT_CODE_ERROR;
+    }
+    UnBoot6Prefs p;
+    if (!un_boot6_nvs_load_prefs(NULL, &p) || p.magic != BL6_PREFS_MAGIC ||
+        (p.version != 1u && p.version != BL6_PREFS_VERSION)) {
+        un_boot6_default_prefs(&p);
+    }
+    p.magic = BL6_PREFS_MAGIC;
+    p.version = BL6_PREFS_VERSION;
+    p.lan_push = en ? 1u : 0u;
+    return un_boot6_nvs_save_prefs(NULL, &p) ? ESP_AT_RESULT_CODE_OK : ESP_AT_RESULT_CODE_ERROR;
+}
+
+/* Opt-in LAN Dev Push TCP/HTTP listener on port 6060 (active only while BL6 open + lan_push=1).
+ * Terse build-script endpoints:
+ *   GET  /s                 -> 200 {"ok":1,"sd":<0|1>,"ip":"<ip>"}
+ *   POST /p[?f=NAME.UZE]    -> Content-Length required, optional C:<crc32hex>, T:<title>
+ *                              200 {"ok":1,"w":<written>,"u":<unchanged>}
+ *                              400 {"ok":0,"e":"<err>"} */
 static int un_boot6_lan_srv = -1;
 static int un_boot6_lan_cli = -1;
 static uint8_t *un_boot6_lan_pre;
@@ -471,19 +522,22 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
     }
 
     char *hdr = (char *)un_boot6_lan_pre;
-    if (strncmp(hdr, "GET /status", 11u) == 0 && (hdr[11] == ' ' || hdr[11] == '?')) {
-        char resp[256];
-        snprintf(resp, sizeof(resp),
-                 "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n"
-                 "{\"ready\":true,\"version\":\"%s\",\"sd_ok\":%s,\"max_direct\":61952,\"ip\":\"%s\"}\n",
-                 BL6_VERSION_STR, un_boot6_ctx->sd_ok ? "true" : "false", un_boot6_ctx->lan_ip);
-        un_boot6_lan_send_str(cli, resp);
+    /* Terse status endpoint: GET /s */
+    if (hdr[0] == 'G' && hdr[1] == 'E' && hdr[2] == 'T' && hdr[3] == ' ' &&
+        hdr[4] == '/' && hdr[5] == 's' && (hdr[6] == ' ' || hdr[6] == '?')) {
+        /* Reuse heap-allocated un_boot6_lan_pre[512] to avoid stack bloat in un_worker */
+        snprintf(hdr, 512u,
+                 "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n"
+                 "{\"ok\":1,\"sd\":%u,\"ip\":\"%s\"}\n",
+                 un_boot6_ctx->sd_ok ? 1u : 0u, un_boot6_ctx->lan_ip);
+        un_boot6_lan_send_str(cli, hdr);
         close(cli);
         un_boot6_lan_close_client();
         return false;
     }
 
-    if (strncmp(hdr, "POST /run", 9u) != 0 || (hdr[9] != ' ' && hdr[9] != '?')) {
+    /* Terse push endpoint: POST /p or POST /p?f=NAME.UZE */
+    if (strncmp(hdr, "POST /p", 7u) != 0 || (hdr[7] != ' ' && hdr[7] != '?')) {
         un_boot6_lan_send_str(cli, "HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
         close(cli);
         un_boot6_lan_close_client();
@@ -491,12 +545,12 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
     }
 
     memset(out_req, 0, sizeof(*out_req));
-    /* Optional ?save=NAME.UZE query param */
-    if (hdr[9] == '?') {
-        char *sp = strchr(hdr + 10, ' ');
-        char *q = hdr + 10;
-        if (sp && strncmp(q, "save=", 5u) == 0) {
-            q += 5u;
+    /* Optional ?f=NAME.UZE query param */
+    if (hdr[7] == '?') {
+        char *sp = strchr(hdr + 8, ' ');
+        char *q = hdr + 8;
+        if (sp && q[0] == 'f' && q[1] == '=') {
+            q += 2u;
             char raw[16];
             size_t rn = 0u;
             while (q < sp && *q != '&' && rn + 1u < sizeof(raw)) {
@@ -505,8 +559,8 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
             raw[rn] = '\0';
             if (rn == 0u || !un_boot6_sanitize_83(raw, out_req->save_name)) {
                 un_boot6_lan_send_str(cli,
-                    "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n"
-                    "{\"ok\":false,\"error\":\"invalid save filename\"}\n");
+                    "HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n"
+                    "{\"ok\":0,\"e\":\"bad name\"}\n");
                 close(cli);
                 un_boot6_lan_close_client();
                 return false;
@@ -514,7 +568,7 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
         }
     }
 
-    /* Parse Content-Length, optional X-Uze-CRC32, optional X-Uze-Title */
+    /* Parse Content-Length, optional C:<hex_crc32>, optional T:<title> */
     uint32_t clen = 0u;
     char *line = strstr(hdr, "\r\n");
     while (line && (size_t)(line - hdr) + 2u < hdr_end) {
@@ -528,25 +582,27 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
             const char *v = line + 15u;
             while (v < eol && *v == ' ') v++;
             clen = (uint32_t)strtoul(v, NULL, 10);
-        } else if (llen > 12u && un_boot6_strncaseeq(line, "X-Uze-CRC32:", 12u)) {
-            const char *v = line + 12u;
+        } else if (llen > 2u && (line[0] == 'C' || line[0] == 'c') && line[1] == ':') {
+            const char *v = line + 2u;
             while (v < eol && *v == ' ') v++;
             out_req->crc32 = (uint32_t)strtoul(v, NULL, 16);
-        } else if (llen > 12u && un_boot6_strncaseeq(line, "X-Uze-Title:", 12u)) {
-            const char *v = line + 12u;
+        } else if (llen > 2u && (line[0] == 'T' || line[0] == 't') && line[1] == ':') {
+            const char *v = line + 2u;
             while (v < eol && *v == ' ') v++;
             size_t tn = (size_t)(eol - v);
             if (tn > 28u) tn = 28u;
             memcpy(out_req->title, v, tn);
             out_req->title[tn] = '\0';
+        } else if (llen >= 7u && un_boot6_strncaseeq(line, "Expect:", 7u)) {
+            un_boot6_lan_send_str(cli, "HTTP/1.1 100 Continue\r\n\r\n");
         }
         line = eol;
     }
 
     if (clen == 0u) {
         un_boot6_lan_send_str(cli,
-            "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n"
-            "{\"ok\":false,\"error\":\"missing Content-Length\"}\n");
+            "HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n"
+            "{\"ok\":0,\"e\":\"no len\"}\n");
         close(cli);
         un_boot6_lan_close_client();
         return false;
@@ -589,17 +645,19 @@ static void un_boot6_lan_finish(void *ctx, bool ok, uint16_t pages_written,
 {
     (void)ctx;
     if (un_boot6_lan_cli >= 0) {
-        char resp[192];
+        char fallback[112];
+        char *resp = un_boot6_lan_pre ? (char *)un_boot6_lan_pre : fallback;
+        size_t rcap = un_boot6_lan_pre ? 512u : sizeof(fallback);
         if (ok) {
-            snprintf(resp, sizeof(resp),
-                     "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n"
-                     "{\"ok\":true,\"written\":%u,\"unchanged\":%u}\n",
+            snprintf(resp, rcap,
+                     "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n"
+                     "{\"ok\":1,\"w\":%u,\"u\":%u}\n",
                      (unsigned)pages_written, (unsigned)pages_unchanged);
         } else {
-            snprintf(resp, sizeof(resp),
-                     "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n"
-                     "{\"ok\":false,\"error\":\"%s\"}\n",
-                     (err_msg && err_msg[0]) ? err_msg : "push failed");
+            snprintf(resp, rcap,
+                     "HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n"
+                     "{\"ok\":0,\"e\":\"%.40s\"}\n",
+                     (err_msg && err_msg[0]) ? err_msg : "fail");
         }
         un_boot6_lan_send_str(un_boot6_lan_cli, resp);
     }
@@ -656,6 +714,18 @@ static void un_boot6_io_set_baud(void *ctx, uint32_t baud)
 
 static void un_boot6_release_locked(void)
 {
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+    if (un_boot6_rx_tout_active) {
+        (void)un_rx_timeout_swap(un_boot6_rx_tout_saved);
+        un_boot6_rx_tout_active = false;
+    }
+#ifdef CONFIG_UN_RELAY
+    if (un_boot6_ps_active) {
+        (void)un_power_end();
+        un_boot6_ps_active = false;
+    }
+#endif
+#endif
 #if defined(CONFIG_UN_BOOT6_HTTP) && !defined(UN_NET_HOST_TEST)
     un_boot6_esp_http_close(true);
 #endif
@@ -755,6 +825,21 @@ static void un_boot6_probe_byte(uint8_t b)
 #if !defined(UN_NET_HOST_TEST)
             un_boot6_lan_refresh_ip(un_boot6_ctx);
 #endif
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+            /* Cut ESP8266 UART RX FIFO coalescing from 10 char times (~1.0 ms @ 99.4k) to 1 (~0.1 ms)
+             * and hold WIFI_PS_NONE so LAN Push / HTTP streams never stall on DTIM modem sleep. */
+            if (!un_boot6_rx_tout_active) {
+                un_boot6_rx_tout_saved = un_rx_timeout_swap(
+                    UART_RX_TOUT_EN | (1UL << UART_RX_TOUT_THRHD_S));
+                un_boot6_rx_tout_active = true;
+            }
+#ifdef CONFIG_UN_RELAY
+            if (!un_boot6_ps_active && un_power_begin()) {
+                un_boot6_ps_active = true;
+            }
+#endif
+#endif
+            un_boot6_last_rx_ms = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
             un_boot6_feed(un_boot6_ctx, k_probe, sizeof(k_probe));
         }
         return;
@@ -821,6 +906,8 @@ static void un_boot6_service(void)
 {
     uint8_t buf[64];
     if (un_boot6_owned()) {
+        uint32_t now_ms = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+        bool got_any = false;
         for (unsigned iter = 0; iter < 16u && un_boot6_owned(); ++iter) {
             int32_t avail = at_port_get_data_length();
             if (avail <= 0) {
@@ -831,7 +918,16 @@ static void un_boot6_service(void)
             if (got <= 0) {
                 break;
             }
+            got_any = true;
+            un_boot6_last_rx_ms = now_ms;
             un_boot6_feed(un_boot6_ctx, buf, (size_t)got);
+        }
+        if (!got_any && un_boot6_owned() && !un_boot6_ctx->lan_dl_active &&
+            (uint32_t)(now_ms - un_boot6_last_rx_ms) >= UN_BOOT6_IDLE_TIMEOUT_MS) {
+            /* AVR stopped ticking (reset/desync): release cleanly and restore 9600 baud */
+            un_boot6_io_set_baud(NULL, BL6_BAUD_PROBE);
+            un_boot6_release_locked();
+            return;
         }
 #if !defined(UN_NET_HOST_TEST)
         if (un_boot6_ctx && !un_boot6_ctx->lan_push && un_boot6_lan_srv >= 0) {

@@ -13,7 +13,7 @@ parser.add_argument('--source', type=Path, default=Path(__file__).with_name('bro
 parser.add_argument('--report', type=Path, default=R/'build/browser-bootstrap-checks.json')
 args = parser.parse_args()
 source = args.source.read_text()
-functions = source[source.index('static void web_at_reply('):source.index('auint cu_esp_uzebox_status(')]
+functions = source[source.index('static void web_at_reply('):source.index('static void web_ucp_reply_short(')] + source[source.index('static void web_at_byte('):source.index('auint cu_esp_uzebox_status(')]
 harness = r'''
 #include <stdint.h>
 #include <string.h>
@@ -24,14 +24,18 @@ typedef uint32_t uint32;
 #define WRAP32(x) ((uint32_t)(x))
 static unsigned web_phase, web_radio, web_connected;
 static unsigned web_at_size, web_at_overflow, web_passthrough, web_pluses;
+static unsigned web_unmux_mode, web_coproc, web_ucp_state, web_umx_qh, web_umx_qt;
 static auint web_last_raw, web_tx_at;
-static char web_at_line[64];
+static char web_at_line[160];
 static uint8_t rx[512], tx[512], endpoint[512];
 static unsigned nr, nt, ne;
 static unsigned web_uart_byte_cycles(void){return 2480;}
 static void web_uart_push(unsigned b){assert(nr<sizeof(rx));rx[nr++]=b;}
 static void web_send_byte(unsigned b){assert(nt<sizeof(tx));tx[nt++]=b;}
 static void web_endpoint_byte(unsigned b){assert(ne<sizeof(endpoint));endpoint[ne++]=b;}
+static void web_unmux_open_js(const char *s){(void)s;}
+static void web_unmux_close_js(void){}
+static void web_ucp_byte(uint8_t v){(void)v;}
 ''' + functions + r'''
 static auint cycle;
 static void send(unsigned b){cycle+=30000;cu_esp_uzebox_write(b,cycle);}

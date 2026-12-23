@@ -128,9 +128,23 @@ config.write_text('\n'.join(lines)+'\n'+('# CONFIG_MBEDTLS_SSL_KEEP_PEER_CERTIFI
 lines=[line for line in config.read_text().splitlines() if not any(
     name in line for name in ('CONFIG_COMPILER_OPTIMIZATION_LEVEL_DEBUG',
     'CONFIG_COMPILER_OPTIMIZATION_LEVEL_RELEASE','CONFIG_OPTIMIZATION_LEVEL_DEBUG',
-    'CONFIG_OPTIMIZATION_LEVEL_RELEASE','CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN'))]
+    'CONFIG_OPTIMIZATION_LEVEL_RELEASE','CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN',
+    'CONFIG_LWIP_DHCP_DOES_ARP_CHECK','CONFIG_LWIP_DHCP_RESTORE_LAST_IP',
+    'CONFIG_BOOTLOADER_FAST_BOOT','CONFIG_LOG_BOOTLOADER_LEVEL',
+    'CONFIG_MBEDTLS_ECP_FIXED_POINT_OPTIM'))]
 config.write_text('\n'.join(lines)+'\nCONFIG_COMPILER_OPTIMIZATION_LEVEL_RELEASE=y\n'
-                  'CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN=2048\n')
+                  'CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN=2048\n'
+                  '# CONFIG_LWIP_DHCP_DOES_ARP_CHECK is not set\n'
+                  'CONFIG_LWIP_DHCP_RESTORE_LAST_IP=y\n'
+                  'CONFIG_BOOTLOADER_FAST_BOOT=y\n'
+                  '# CONFIG_LOG_BOOTLOADER_LEVEL_NONE is not set\n'
+                  'CONFIG_LOG_BOOTLOADER_LEVEL_ERROR=y\n'
+                  '# CONFIG_LOG_BOOTLOADER_LEVEL_WARN is not set\n'
+                  '# CONFIG_LOG_BOOTLOADER_LEVEL_INFO is not set\n'
+                  '# CONFIG_LOG_BOOTLOADER_LEVEL_DEBUG is not set\n'
+                  '# CONFIG_LOG_BOOTLOADER_LEVEL_VERBOSE is not set\n'
+                  'CONFIG_LOG_BOOTLOADER_LEVEL=1\n'
+                  'CONFIG_MBEDTLS_ECP_FIXED_POINT_OPTIM=y\n')
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_LOW_LATENCY' not in line and 'CONFIG_UN_TLS_HANDSHAKE_NODELAY' not in line]
 config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_LOW_LATENCY=y' if args.network_policy=='awake' else '# CONFIG_UN_LOW_LATENCY is not set')+'\n')
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_STARTUP_TRACE' not in line]
