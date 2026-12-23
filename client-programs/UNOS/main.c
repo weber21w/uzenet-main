@@ -212,8 +212,10 @@ static uint8_t coproc_recv_reply(uint8_t expect_op, uint16_t max_k) {
     while (max_k--) {
         uint8_t j = 0u;
         do {
-            if (UCSR0A & _BV(RXC0)) {
+            uint8_t st = UCSR0A;
+            if (st & _BV(RXC0)) {
                 uint8_t b = UDR0;
+                if (st & (_BV(DOR0) | _BV(FE0))) return 0u;
                 if (pos == 0u && b != COPROC_SYNC_MAGIC && b != COPROC_SYNC_SHORT) continue;
                 if (pos < UCP_RX_CAP) rx_buf[pos] = b;
                 pos++;
@@ -254,10 +256,9 @@ static void coproc_tx_frame(uint8_t op, const void *payload, uint16_t len) {
                 if (!uos_audio_bank_ready && (!radio_mode || sync_phase != 3u)) {
                     UosAudioService();
                 }
-                /* At 894,886 bps (320 cyc/B), 64B takes 11.2 scanlines:
-                 * safe whenever >=15 scanlines remain before active video (line 229):
-                 * sync_phase != 3 (25..34 lines) | bottom border <= 12 (35..46 lines) | top >= 244 (15..24 lines) */
-                if (sync_phase != 3u || sync_pulse <= 12u || sync_pulse >= 244u) {
+                /* At 894,886 bps (320 cyc/B), keep >=20 scanlines before active video (line 229):
+                 * sync_phase != 3 (25..34 lines) | bottom border <= 12 (35..46 lines) | top >= 250 (21..24 lines) */
+                if (sync_phase != 3u || sync_pulse <= 12u || sync_pulse >= 250u) {
                     break;
                 }
             } else if (!radio_mode) {
@@ -645,7 +646,9 @@ static void draw_begin(void) { draw_pos = 0; }
 static void draw_flush(void) __attribute__((noinline));
 static void draw_flush(void) {
     if (draw_pos == 0) return;
-    (void)coproc_send_and_ack(COPROC_CMD_FB_DRAW, tx_buf, draw_pos);
+    for (uint8_t tr = 0u; tr < 2u; tr++) {
+        if (coproc_send_and_ack(COPROC_CMD_FB_DRAW, tx_buf, draw_pos)) break;
+    }
     draw_pos = 0;
 }
 static void draw_append(const void *data, uint16_t n) __attribute__((noinline));
@@ -2209,21 +2212,55 @@ static void composite_dirty_on_coproc(void) {
     stream_y_end = (uint16_t)cur_dy1;
 }
 
+static uint8_t stream_force_rle = 0u;
+static uint8_t stream_fails = 0u;
+
 static uint8_t stream_next_chunk(void) {
-    if (stream_y >= stream_y_end) { streaming = 0; uos_coproc_frames++; return 0; }
+    if (stream_y >= stream_y_end) {
+        streaming = 0; stream_force_rle = 0u; stream_fails = 0u;
+        uos_coproc_frames++;
+        return 0;
+    }
     uint16_t rem = (uint16_t)(stream_y_end - stream_y);
     uint16_t max_rows = UCP_CHUNK_ROWS;
     uint16_t want = (rem > max_rows) ? max_rows : rem;
-    coproc_cmd_fb_read_lines_t rl = { (uint16_t)(stream_y - fb_y_off), want, COPROC_FB_PACK_DIRTY_RLE, 0 };
-    uint16_t tmo = uos_coproc_ready ? 900u : 2400u;
+    coproc_cmd_fb_read_lines_t rl = {
+        (uint16_t)(stream_y - fb_y_off), want,
+        stream_force_rle ? COPROC_FB_PACK_RLE : COPROC_FB_PACK_DIRTY_RLE, 0u
+    };
     uint8_t got = 0u;
-    for (uint8_t tr = 0u; tr < 2u && !got; tr++) {
+    if (!uos_coproc_ready) {
+        /* Boot path (video OFF, zero DOR0): retry with RLE if a Wi-Fi tick ever timed out */
+        for (uint8_t tr = 0u; tr < 3u && !got; tr++) {
+            if (tr > 0u) rl.pack_mode = COPROC_FB_PACK_RLE;
+            coproc_tx_frame(COPROC_CMD_FB_READ_LINES, &rl, sizeof(rl));
+            got = coproc_recv_reply(COPROC_RSP_FB_LINES, 2400u);
+        }
+        if (!got) { uos_coproc_err = 5; streaming = 0; return 0; }
+    } else {
+        /* Live desktop path: fast VBlank attempt so DOR0 never freezes cursor or abandons rows */
         coproc_tx_frame(COPROC_CMD_FB_READ_LINES, &rl, sizeof(rl));
-        got = coproc_recv_reply(COPROC_RSP_FB_LINES, tmo);
+        got = coproc_recv_reply(COPROC_RSP_FB_LINES, 140u);
+        if (!got) {
+            stream_force_rle = 1u;
+            if (++stream_fails >= 3u) {
+                /* ESP8266 delayed > VBlank repeatedly: brief blanked RLE fetch guarantees completion */
+                rl.pack_mode = COPROC_FB_PACK_RLE;
+                SetRenderingParameters(FIRST_RENDER_LINE, 0);
+                while (sync_phase == 3u) {}
+                uos_spi_video_request = 0u; uos_spi_video_active = 0u;
+                uart_flush_rx();
+                coproc_tx_hdr(COPROC_CMD_FB_READ_LINES, COPROC_FLAG_NO_CRC, sizeof(rl));
+                uart_tx_buf(&rl, sizeof(rl));
+                got = coproc_recv_reply(COPROC_RSP_FB_LINES, 2400u);
+                SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+                stream_fails = 0u;
+            }
+            if (!got) return 0u; /* Retry exact same stream_y on next VBlank; keep cursor 60Hz! */
+        }
     }
-    if (!got) {
-        uos_coproc_err = 5; streaming = 0; return 0;
-    }
+    stream_force_rle = 0u;
+    stream_fails = 0u;
     const uint8_t *pl = ucp_avr_rx_payload(&ucp_rx);
     uint16_t plen = ucp_rx.hdr.length;
     if (plen < sizeof(coproc_rsp_fb_lines_t)) { streaming = 0; return 0; }
@@ -2231,9 +2268,10 @@ static uint8_t stream_next_chunk(void) {
     uint8_t lines = (uint8_t)rh.line_count;
     const uint8_t *src = pl + sizeof(rh);
     uint16_t slen = (uint16_t)(plen - sizeof(rh));
-    if (slen >= 1u && lines <= 8u && src[0]) {
-        uint8_t dmask = src[0];
-        uint16_t pos = 1u;
+    uint8_t has_mask = (uint8_t)(rh.pack_mode == COPROC_FB_PACK_DIRTY_RLE);
+    if (lines <= 8u && (!has_mask ? (slen >= 1u) : (slen >= 1u && src[0]))) {
+        uint8_t dmask = has_mask ? src[0] : 0xFFu;
+        uint16_t pos = has_mask ? 1u : 0u;
         int16_t cy = UosCursorY();
         uint16_t scr_y0 = (uint16_t)(rh.start_line + fb_y_off);
         uint8_t hit_cur = (uint8_t)(cy + 10 > (int16_t)scr_y0 &&
@@ -3095,10 +3133,10 @@ int main(void) {
                                (uos_spi_video_active || sync_phase != 3u || sync_pulse > 12u)) {}
                         if (uos_audio_frame_counter != cur_fc) break;
                     }
-                } else if (sync_phase == 3u && sync_pulse > 12u && sync_pulse < 244u) {
+                } else if (sync_phase == 3u && sync_pulse > 12u && (burst > 0u || sync_pulse < 250u)) {
                     break;
                 }
-                (void)stream_next_chunk();
+                if (!stream_next_chunk()) break;
                 if (!radio_live) UosAudioService();
             }
         } else if (radio_live && radio_stream_ok == 2u && !has_dirty && !streaming &&
