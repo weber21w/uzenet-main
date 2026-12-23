@@ -80,7 +80,10 @@
     "coproc-generic-addr-beam-raster-v1",
     "coproc-sphere-z-v1",
     "coproc-raster-copperlist-v1",
-    "coproc-beam-tape256-skiphalt-v1"
+    "coproc-beam-tape256-skiphalt-v1",
+    "coproc-6809-cpu-v1",
+    "coproc-line-batch-4bpp-remap-v1",
+    "coproc-io-fast-fwd-v1"
   ],
   "bootloader_sha256": "224ab9dd6e53102175b26394b24defce25204ad966578f381538f5d685f5900d",
   "sha256": {
@@ -175,7 +178,10 @@
     "source-coproc-20261222i.tar.gz": "79c7aaf2683afe100c76b333cb300c1f243e205d4e1779226a0f97309e0cd01c",
     "cuzebox-coproc-20261223a.js": "8a172c02d4992b90c395eee873e32e433fc1eba5c2a7259f6334ce75c7f92059",
     "cuzebox-coproc-20261223a.wasm": "c27d933a86b45be75b81eba20e2f548d0fefaee142f9b7bfbedf2bbf14ad58d7",
-    "source-coproc-20261223a.tar.gz": "7bb6dea4aefda93534529d4f4a6dba5f9cd8a7b0cb215313bcc84c23e850f05d"
+    "source-coproc-20261223a.tar.gz": "7bb6dea4aefda93534529d4f4a6dba5f9cd8a7b0cb215313bcc84c23e850f05d",
+    "cuzebox-coproc-20261223b.js": "2f567559134bf04a6c1cba8f18d832ebf567b9cb69c4eb8eeafe8fec591ee30b",
+    "cuzebox-coproc-20261223b.wasm": "1eb210fed4a8d9266eb2c98002571fa07e713c462ed35a6ee6fb21ade070ced9",
+    "source-coproc-20261223b.tar.gz": "05e7a36738319858672b60275807febe846cdd1fe03e917f069792006acbc434"
   },
   "active_browser": "cuzebox-coproc-20261222i.js",
   "active_frontend": "uzenet-status-20261216.js",

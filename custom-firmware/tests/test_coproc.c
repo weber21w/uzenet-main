@@ -3415,7 +3415,167 @@ int main(void) {
         assert(bright_spec > 0);
     }
 
+    /* 41. Generic Motorola 6809 CPU core (ALU, MUL, DAA, ABX, TFR/EXG, indexed/indirect,
+     *     PSHS/PULS, 0x10/0x11 prefix ops, SWI/RTI, IRQ/FIRQ/NMI) */
+    {
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 193, 0, NULL, 0);
+        uint8_t mem[4096];
+        memset(mem, 0, sizeof(mem));
+        /* Program at $0100:
+         *   LDS #$0300          ; 10 CE 03 00  (also arms NMI)
+         *   LDU #$0280          ; CE 02 80
+         *   LDA #$02            ; 86 02
+         *   TFR A,DP            ; 1F 8B        (DP = $02)
+         *   LDA #$07            ; 86 07
+         *   LDB #$06            ; C6 06
+         *   MUL                 ; 3D           (D = 42 = $002A)
+         *   STD $00             ; DD 00        ($0200 = $00, $0201 = $2A)
+         *   LDX #$0200          ; 8E 02 00
+         *   LDB #$01            ; C6 01
+         *   ABX                 ; 3A           (X = $0201)
+         *   LDA ,X+             ; A6 80        (A = $2A, X = $0202)
+         *   ADDA #$19           ; 8B 19        (A = $43 -> $2A+$19=$43, wait test DAA: $29+$15=$3E->DAA=$44)
+         *   LDA #$29            ; 86 29
+         *   ADDA #$15           ; 8B 15        (A = $3E, H=0)
+         *   DAA                 ; 19           (A = $44)
+         *   STA ,X              ; A7 84        ($0202 = $44)
+         *   LDY #$1234          ; 10 8E 12 34
+         *   EXG X,Y             ; 1E 12        (X = $1234, Y = $0202)
+         *   PSHS X,A            ; 34 12        (push X then A)
+         *   PULS B,X            ; 35 14        (B = $44, X = $1234)
+         *   STB $03             ; D7 03        ($0203 = $44)
+         *   CMPD #$4444         ; 10 83 44 44  (D = $4444 -> Z=1)
+         *   LBNE fail           ; 10 26 00 04
+         *   LDA #$AA            ; 86 AA
+         *   STA $04             ; 97 04        ($0204 = $AA)
+         *   SWI                 ; 3F           -> $0180
+         *   BRA done            ; 20 FE        (loop)
+         * fail:
+         *   LDA #$EE            ; 86 EE
+         *   STA $04             ; 97 04
+         *   BRA fail            ; 20 FE
+         * SWI handler at $0180:
+         *   INC $0205           ; 7C 02 05
+         *   RTI                 ; 3B
+         */
+        const uint8_t prog[] = {
+            0x10, 0xCE, 0x03, 0x00,
+            0xCE, 0x02, 0x80,
+            0x86, 0x02,
+            0x1F, 0x8B,
+            0x86, 0x07,
+            0xC6, 0x06,
+            0x3D,
+            0xDD, 0x00,
+            0x8E, 0x02, 0x00,
+            0xC6, 0x01,
+            0x3A,
+            0xA6, 0x80,
+            0x86, 0x29,
+            0x8B, 0x15,
+            0x19,
+            0xA7, 0x84,
+            0x10, 0x8E, 0x12, 0x34,
+            0x1E, 0x12,
+            0x34, 0x12,
+            0x35, 0x14,
+            0xD7, 0x03,
+            0x10, 0x83, 0x44, 0x44,
+            0x10, 0x26, 0x00, 0x07,
+            0x86, 0xAA,
+            0x97, 0x04,
+            0x3F,
+            0x20, 0xFE,
+            /* fail: */
+            0x86, 0xEE,
+            0x97, 0x04,
+            0x20, 0xFE
+        };
+        memcpy(mem + 0x0100, prog, sizeof(prog));
+        /* SWI handler at $0180 */
+        const uint8_t swi_isr[] = { 0x7C, 0x02, 0x05, 0x3B };
+        memcpy(mem + 0x0180, swi_isr, sizeof(swi_isr));
+        /* Vectors at $0FFA..$0FFF (mapped via CPU_MEM_MAP page 15 -> slot 0!) */
+        mem[0x0FFA] = 0x01; mem[0x0FFB] = 0x80; /* SWI -> $0180 */
+        mem[0x0FFE] = 0x01; mem[0x0FFF] = 0x00; /* RESET -> $0100 */
+
+        for (uint16_t off = 0; off < 4096u; off += 256u) {
+            uint8_t pl[sizeof(coproc_cmd_arena_load_t) + 256u];
+            coproc_cmd_arena_load_t al = { 0, COPROC_BUF_CPU_MEM, off, 4096u };
+            memcpy(pl, &al, sizeof(al));
+            memcpy(pl + sizeof(al), mem + off, 256u);
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 194, 0, pl, sizeof(pl));
+        }
+        struct { coproc_cmd_cpu_mem_map_t h; coproc_mem_region_t r[16]; } mm;
+        memset(&mm, 0, sizeof(mm));
+        mm.h.enabled = 1u; mm.h.first_page = 0u; mm.h.page_count = 16u;
+        mm.r[0].kind = COPROC_MAP_ARENA_RW; mm.r[0].slot_id = 0; mm.r[0].limit_bytes = 4096u;
+        mm.r[15].kind = COPROC_MAP_ARENA_RO; mm.r[15].slot_id = 0; mm.r[15].limit_bytes = 4096u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_MEM_MAP, 195, 0, &mm, sizeof(mm));
+
+        coproc_cmd_cpu_config_t cc = { COPROC_CPU_6809, 0, 0xFFFFu, 0x0300u, COPROC_CPU_CFG_RESET };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_CONFIG, 196, 0, &cc, sizeof(cc));
+        assert(env.last_op == COPROC_RSP_ACK);
+        assert(ctx.exec.cpu6809.pc == 0x0100u);
+
+        coproc_cmd_cpu_step_t st = { 400u, 0u, 0u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_STEP, 197, 0, &st, sizeof(st));
+        assert(env.last_op == COPROC_RSP_CPU_RESULT);
+        uint8_t *s0 = ctx.arena + ctx.slots[0].offset;
+        assert(s0[0x0200] == 0x00u && s0[0x0201] == 0x2Au); /* MUL 7*6=42 */
+        assert(s0[0x0202] == 0x44u);                       /* DAA $29+$15=$44 */
+        assert(s0[0x0203] == 0x44u);                       /* PSHS/PULS */
+        assert(s0[0x0204] == 0xAAu);                       /* CMPD + LBNE passed */
+        assert(s0[0x0205] == 0x01u);                       /* SWI + RTI ran once */
+    }
+
+    /* 42. Generic COPROC_FB_OP_LINE_BATCH (U8 + MAX_BLEND + ADD_CLAMP) & 4bpp PAL_REMAP decay */
+    {
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 198, 0, NULL, 0);
+        coproc_cmd_fb_config_t fc; memset(&fc, 0, sizeof(fc));
+        fc.width = 64u; fc.height = 64u; fc.out_fmt = COPROC_FMT_4BPP;
+        fc.flags = COPROC_FB_FLAG_PACKED_4BPP;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 199, 0, &fc, sizeof(fc));
+
+        /* Upload 2 crossing U8 vector lines + 16-byte decay LUT into slot 0 */
+        uint8_t sbuf[64];
+        memset(sbuf, 0, sizeof(sbuf));
+        coproc_line_rec6_t recs[2] = {
+            { 10, 20, 30, 20, 6, 0 }, /* horizontal line y=20, color=6 */
+            { 20, 10, 20, 30, 5, 2 }  /* vertical line x=20, color=5, bright endpoint dot */
+        };
+        memcpy(sbuf, recs, sizeof(recs));
+        uint8_t decay[16] = { 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 };
+        memcpy(sbuf + 32, decay, 16);
+        uint8_t pl[sizeof(coproc_cmd_arena_load_t) + sizeof(sbuf)];
+        coproc_cmd_arena_load_t al = { 0, COPROC_BUF_RAW, 0, sizeof(sbuf) };
+        memcpy(pl, &al, sizeof(al)); memcpy(pl + sizeof(al), sbuf, sizeof(sbuf));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 200, 0, pl, sizeof(pl));
+
+        coproc_fb_op_line_batch_t lb = {
+            COPROC_FB_OP_LINE_BATCH, 0, 0, 2,
+            COPROC_LB_FLAG_U8_COORDS | COPROC_LB_FLAG_ADD_CLAMP, 15
+        };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 201, 0, &lb, sizeof(lb));
+        assert(env.last_op == COPROC_RSP_ACK);
+        /* At crossing (20,20): additive 6+5 = 11! At (12,20): 6; at (20,12): 5; endpoint (20,30): 6 */
+        uint8_t p_cross = (ctx.fb_pixels[20u * 32u + 10u] >> 4);
+        uint8_t p_h     = (ctx.fb_pixels[20u * 32u + 6u] >> 4);
+        uint8_t p_v     = (ctx.fb_pixels[12u * 32u + 10u] >> 4);
+        uint8_t p_end   = (ctx.fb_pixels[30u * 32u + 10u] >> 4);
+        assert(p_cross == 11u && p_h == 6u && p_v == 5u && p_end == 6u);
+
+        /* Clear dirty bits, run 4bpp PAL_REMAP decay: crossing drops 11->10, black row 0 stays clean! */
+        memset(ctx.fb_dirty_rows, 0, sizeof(ctx.fb_dirty_rows));
+        coproc_fb_op_pal_remap_t pr = { COPROC_FB_OP_PAL_REMAP, 0, 32, 16, 0, 0, 64, 64 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 202, 0, &pr, sizeof(pr));
+        assert(env.last_op == COPROC_RSP_ACK);
+        assert((ctx.fb_pixels[20u * 32u + 10u] >> 4) == 10u);
+        assert((ctx.fb_dirty_rows[0] & 1u) == 0u);          /* row 0 stayed clean */
+        assert((ctx.fb_dirty_rows[20u >> 3] & (1u << (20u & 7u))) != 0u); /* row 20 marked dirty */
+    }
+
     coproc_ctx_free(&ctx);
-    printf("test_coproc: all 40 suites passed\n");
+    printf("test_coproc: all 42 suites passed\n");
     return 0;
 }
