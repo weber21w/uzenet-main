@@ -233,7 +233,10 @@ static uint8_t coproc_recv_reply(uint8_t expect_op, uint16_t max_k) {
                 }
                 if (pos >= need) {
                     ucp_rx.buf = rx_buf;
-                    return (uint8_t)(ucp_rx.hdr.opcode == expect_op);
+                    if (ucp_rx.hdr.opcode == expect_op) return 1u;
+                    if (ucp_rx.hdr.opcode == COPROC_RSP_ERROR) return 0u;
+                    /* Discard stale/out-of-band reply and keep waiting for expect_op */
+                    pos = 0u; need = COPROC_HDR_SIZE;
                 }
             }
         } while (++j);
@@ -262,6 +265,7 @@ static void coproc_tx_frame(uint8_t op, const void *payload, uint16_t len) {
             }
         }
     }
+    uart_flush_rx();
     coproc_tx_hdr(op, (op == COPROC_CMD_SET_BAUD)
                       ? (uint8_t)(COPROC_FLAG_NO_CRC | COPROC_FLAG_NO_ACK)
                       : COPROC_FLAG_NO_CRC, len);
@@ -293,16 +297,20 @@ static uint8_t coproc_umx_io(uint8_t op, uint8_t sid, uint8_t arg0,
                              const void *data, uint16_t len,
                              coproc_rsp_umx_io_t *rsp_out,
                              const uint8_t **rx_data, uint16_t *rx_len) __attribute__((noinline));
+static uint8_t umx_started = 0u;
+
 static uint8_t coproc_umx_io(uint8_t op, uint8_t sid, uint8_t arg0,
                              const void *data, uint16_t len,
                              coproc_rsp_umx_io_t *rsp_out,
                              const uint8_t **rx_data, uint16_t *rx_len) {
     if (len > 250u) len = 250u;
     uint8_t h[4] = { op, sid, arg0, 0u };
+    uart_flush_rx();
     coproc_tx_hdr(COPROC_CMD_UMX_IO, COPROC_FLAG_NO_CRC, (uint16_t)(sizeof(h) + len));
     uart_tx_buf(h, sizeof(h));
     uart_tx_buf(data, len);
-    if (!coproc_recv_reply(COPROC_RSP_UMX_IO, 320u) ||
+    uint16_t tmo = (op == COPROC_UMX_OP_START) ? 2400u : 800u;
+    if (!coproc_recv_reply(COPROC_RSP_UMX_IO, tmo) ||
         ucp_rx.hdr.length < sizeof(coproc_rsp_umx_io_t)) return 0u;
     const uint8_t *pl = ucp_avr_rx_payload(&ucp_rx);
     coproc_rsp_umx_io_t rsp;
@@ -1607,7 +1615,8 @@ static uint8_t umx_connect_target(const char *arg) {
     }
     radio_connected = radio_stream_ok = chat_stream_ok = web_stream_ok = tnet_stream_ok = web_loading = 0u;
     coproc_rsp_umx_io_t ursp;
-    return coproc_umx_io(COPROC_UMX_OP_START, 0u, 0u, &st, sizeof(st), &ursp, NULL, NULL);
+    umx_started = coproc_umx_io(COPROC_UMX_OP_START, 0u, 0u, &st, sizeof(st), &ursp, NULL, NULL);
+    return umx_started;
 }
 
 static void cp_win_btns(int16_t x0, int16_t y0, uint8_t s, uint8_t step) __attribute__((noinline));
@@ -2206,8 +2215,13 @@ static uint8_t stream_next_chunk(void) {
     uint16_t max_rows = UCP_CHUNK_ROWS;
     uint16_t want = (rem > max_rows) ? max_rows : rem;
     coproc_cmd_fb_read_lines_t rl = { (uint16_t)(stream_y - fb_y_off), want, COPROC_FB_PACK_DIRTY_RLE, 0 };
-    coproc_tx_frame(COPROC_CMD_FB_READ_LINES, &rl, sizeof(rl));
-    if (!coproc_recv_reply(COPROC_RSP_FB_LINES, 320u)) {
+    uint16_t tmo = uos_coproc_ready ? 900u : 2400u;
+    uint8_t got = 0u;
+    for (uint8_t tr = 0u; tr < 2u && !got; tr++) {
+        coproc_tx_frame(COPROC_CMD_FB_READ_LINES, &rl, sizeof(rl));
+        got = coproc_recv_reply(COPROC_RSP_FB_LINES, tmo);
+    }
+    if (!got) {
         uos_coproc_err = 5; streaming = 0; return 0;
     }
     const uint8_t *pl = ucp_avr_rx_payload(&ucp_rx);
@@ -2870,24 +2884,47 @@ static uint8_t init_coprocessor(void) {
     }
     if (!upload_assets()) { uos_coproc_err = 4; return 0; }
 
-    /* Try full 288x216 FB (15.5 KiB); on tight real ESP8266 DRAM automatically fall back
-     * to 2-band 288x108 (7.7 KiB), 4-band 288x54 (3.8 KiB), or 6-band 288x36 (2.5 KiB)! */
-    static const uint8_t try_h[4] PROGMEM = { 216u, 108u, 54u, 36u };
+    /* Start UMX1 BEFORE sizing FB band so its heap (~3.5 KiB) is accounted for first */
+    (void)umx_connect_target(NULL);
+
+    /* Try full 288x216 FB (15.5 KiB); on tight real ESP8266 DRAM step down through
+     * 108/54/36/18/12-line bands and probe FB_READ_LINES to pre-allocate tx_scratch! */
+    static const uint8_t try_h[6] PROGMEM = { 216u, 108u, 54u, 36u, 18u, 12u };
     uint8_t fb_ok = 0u;
-    for (uint8_t hi = 0u; hi < 4u && !fb_ok; hi++) {
+    for (uint8_t hi = 0u; hi < 6u && !fb_ok; hi++) {
         uint8_t bh = pgm_read_byte(&try_h[hi]);
         coproc_cmd_fb_config_t fc = {
             UZEOS_SCREEN_W, bh, COPROC_FMT_2BPP, 3,
             COPROC_FB_FLAG_PACKED_2BPP, 0, {0}, {0}, {0}
         };
         if (coproc_send_and_ack(COPROC_CMD_FB_CONFIG, &fc, sizeof(fc))) {
-            fb_band_h = bh; fb_ok = 1u;
+            coproc_cmd_fb_read_lines_t rtest = { 0u, 2u, COPROC_FB_PACK_DIRTY_RLE, 0u };
+            coproc_tx_frame(COPROC_CMD_FB_READ_LINES, &rtest, sizeof(rtest));
+            if (coproc_recv_reply(COPROC_RSP_FB_LINES, 2400u)) {
+                fb_band_h = bh; fb_ok = 1u;
+            }
         }
     }
     if (!fb_ok) { uos_coproc_err = (ucp_rx.hdr.opcode == COPROC_RSP_ERROR) ? 7u : 6u; return 0; }
-    /* Pure-binary PA7 UMX1 start (zero AT commands! Defaults to UNTool saved server) */
-    (void)umx_connect_target(NULL);
     return 1;
+}
+
+static void show_coproc_err_halt(void) __attribute__((noreturn, noinline));
+static void show_coproc_err_halt(void) {
+    /* Solid blue banner with N white error blocks (N = uos_coproc_err:
+     * 1=PA7, 2=PONG@9600, 3=PONG@894k, 4=assets, 5=FB_READ, 6=FB_CFG, 7=FB_OOM) */
+    memset(row_buf, 0xFF, sizeof(row_buf));
+    uint8_t *ep = row_buf + 4u;
+    for (uint8_t b = 0; b < uos_coproc_err; b++, ep += 6u) {
+        ep[0] = 0x55u; ep[1] = 0x55u; ep[2] = 0x55u;
+    }
+    for (uint16_t a = 16u * UZEOS_FB_STRIDE; a < 32u * UZEOS_FB_STRIDE; a += UZEOS_FB_STRIDE) {
+        UosSpiWrite(UZEOS_FB_BANK, a, row_buf, UZEOS_FB_STRIDE);
+    }
+    spi_restore_fast();
+    UosAudioInit();
+    SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+    for (;;) { UosAudioWaitFrame(); UosAudioService(); }
 }
 
 static void unos_boot_init(void) __attribute__((noinline));
@@ -2924,22 +2961,7 @@ static void unos_boot_init(void) {
     apps_init_spiram();
     cmd_clear_log();
 
-    if (!init_coprocessor()) {
-        /* Solid teal banner with N white error blocks (N = uos_coproc_err:
-         * 1=no AT, 2=no AT+COPROC, 3=no PONG@1.79M, 4=assets, 6=fb_config) */
-        memset(row_buf, 0xFF, sizeof(row_buf));
-        uint8_t *ep = row_buf + 4u;
-        for (uint8_t b = 0; b < uos_coproc_err; b++, ep += 6u) {
-            ep[0] = 0x55u; ep[1] = 0x55u; ep[2] = 0x55u;
-        }
-        for (uint16_t a = 16u * UZEOS_FB_STRIDE; a < 32u * UZEOS_FB_STRIDE; a += UZEOS_FB_STRIDE) {
-            UosSpiWrite(UZEOS_FB_BANK, a, row_buf, UZEOS_FB_STRIDE);
-        }
-        spi_restore_fast();
-        UosAudioInit();
-        SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
-        for (;;) { UosAudioWaitFrame(); UosAudioService(); }
-    }
+    if (!init_coprocessor()) show_coproc_err_halt();
 
     /* Restore persisted Theme, Wallpaper, Window Positions, Docs & mount UNOSFS */
     if (coproc_flash_ok) {
@@ -2955,10 +2977,14 @@ static void unos_boot_init(void) {
     uos_coproc_uze_skip = uze_skip_warn;
     UosCursorInit(150, 52);
 
+    uos_coproc_err = 0u;
     mark_dirty_all();
-    composite_dirty_on_coproc();
-    streaming = 1;
-    while (streaming) (void)stream_next_chunk();
+    while (has_dirty && !uos_coproc_err) {
+        composite_dirty_on_coproc();
+        streaming = 1;
+        while (streaming) (void)stream_next_chunk();
+    }
+    if (uos_coproc_err) show_coproc_err_halt();
 
     UosCursorShow();
     spi_restore_fast();
@@ -2990,9 +3016,9 @@ int main(void) {
             coproc_apu_synth_step();
             if (term80_active == 2u) {
                 if (!has_dirty && !streaming && tnet_rx_avail() < 160u) coproc_umx_pump(2u, 0u);
-            } else if (web_loading || (radio_live && radio_stream_ok < 2u) ||
+            } else if (umx_started && (web_loading || (radio_live && radio_stream_ok < 2u) ||
                        (tnet_conn && !has_dirty && !streaming && tnet_rx_avail() < 160u) ||
-                       (!radio_live && (clk_tick & 7u) == 0u)) {
+                       (!radio_live && (clk_tick & 7u) == 0u))) {
                 coproc_umx_pump((web_loading || tnet_conn) ? 4u : 2u, radio_live);
             }
             if (radio_label_dirty) {
