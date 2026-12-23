@@ -1,4 +1,4 @@
-ArduGolf Patch 27 — 16-Color 4bpp Coprocessor Edition (Build 2026122302)
+ArduGolf Patch 27 — 16-Color 4bpp Coprocessor Edition (Build 2026122303)
 ========================================================================
 
 Overview
@@ -33,13 +33,14 @@ Key Changes
 3. Music, SFX & UzeNet v4 2P Online Multiplayer Preserved
    - All 3 seamless-looping IMA ADPCM golf soundtracks and 6 SFX clips remain
      bundled inside the single UZFILES1 ARDUGOLF.UZE image (277,036 B).
-   - Full UzeNet v4 PA7 networking (9600/115200 -> 894,886 bps, warm UM_CANCEL
+   - Full UzeNet v4 PA7 networking (9600 bps boot -> 894,886 bps, warm UM_CANCEL
      reuse, UM_STATUS_TEXT v2, 64 B UART ISR catch ring, and idle-boundary
-     0x7E/0xA5 3D coprocessor mux) verified end-to-end across both seats.
+     0x7E/0xA5 3D coprocessor mux) + direct 9600 bps standalone coproc boot
+     (AT+COPROC=1,0 / Hayes +++ escape) verified end-to-end across both seats.
 
 Build & Verification
 --------------------
-- Flash: 56,824 B (86.7% Full), Static SRAM: 3,412 B (684 B free stack)
-- Single-UZE bundle: 277,036 B (SHA-256: ecc3f122a352e65f77d1a9470c9cbb5ee42cb580b10782638836f85a39174212)
-- Solo verification: 12 fps rotating 3D, coproc err_count=0, 3 music tracks
-- Paired 2P verification: 9600 & 115200 -> 894,886 bps (UBRR=[3,3]) PASS
+- Flash: 56,740 B (86.6% Full), Static SRAM: 3,412 B (684 B free stack)
+- Single-UZE bundle: 277,036 B (SHA-256: 23baf01a54ca45bc633da2d1f79a0fd072260ecd039484ca99b260bed0985822)
+- Solo verification: 9600 -> 1,789,772 bps, 12 fps rotating 3D, err_count=0, 3 music tracks
+- Paired 2P verification: 9600 -> 894,886 bps (UBRR=[3,3], cancel/rejoin) PASS

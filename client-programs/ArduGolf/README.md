@@ -6,7 +6,7 @@ Coprocessor** (real hardware, CUzeboxEX, or the `uzenet.us/try/` web emulator).
 ## 16-Color 4bpp 3D, Music & UzeNet v4 (Patch 27)
 
 Patch 27 upgrades ArduGolf to a pixel-exact **160×112 16-color 4bpp** ESP8266
-Coprocessor edition (`ARDUGLF1`, build `2026122302`, embedded `UZROMID1` marker
+Coprocessor edition (`ARDUGLF1`, build `2026122303`, embedded `UZROMID1` marker
 + `UZFILES1` asset trailer bundling `ARDUGOLF.DAT`), eliminating Patch 26's
 4×4 CCC color-clash artifacts and stale delta tiles while doubling rotating 3D
 framerate:
@@ -22,11 +22,11 @@ framerate:
   Bossa Lounge, Classic Sunny Fairway, Serene Twilight) streaming from 128 KiB
   SPI RAM + **6 IMA ADPCM golf & UI SFX** mixed at 15,734 Hz PWM (`X` toggles
   music, `B` on Title toggles master audio).
-- **UzeNet v4 2P online multiplayer** over PA7 binary framing (`9600`/`115200`
-  entry, live `UN_SET_BAUD(894886, max_batch=12)` with `149148`/`115200`
-  fallback, Hayes `+++` escape for saved translink hardware, warm `UM_CANCEL`
-  reuse, `UM_STATUS_TEXT` v2, and idle-boundary `0x7E`/`0xA5` 3D coprocessor
-  multiplexing).
+- **UzeNet v4 2P online multiplayer** over PA7 binary framing (`9600` bps
+  standard UzeNet entry, live `UN_SET_BAUD(894886, max_batch=12)` with
+  `149148`/`115200` fallback, Hayes `+++` escape for saved translink hardware,
+  warm `UM_CANCEL` reuse, `UM_STATUS_TEXT` v2, and idle-boundary `0x7E`/`0xA5`
+  3D coprocessor multiplexing).
 
 See `PATCH27_16COLOR_NOTES.txt` and `VALIDATION_PATCH27.json` for details.
 
@@ -45,11 +45,11 @@ trailer bundling `ARDUGOLF.DAT`):
   Bossa Lounge, Classic Sunny Fairway, Serene Twilight) streaming from 128 KiB
   SPI RAM + **6 IMA ADPCM golf & UI SFX** mixed at 15,734 Hz PWM (`X` toggles
   music, `B` on Title toggles master audio).
-- **UzeNet v4 2P online multiplayer** over PA7 binary framing (`9600`/`115200`
-  entry, live `UN_SET_BAUD(894886, max_batch=12)` with `149148`/`115200`
-  fallback, Hayes `+++` escape for saved translink hardware, warm `UM_CANCEL`
-  reuse, `UM_STATUS_TEXT` v2, and idle-boundary `0x7E`/`0xA5` 3D coprocessor
-  multiplexing).
+- **UzeNet v4 2P online multiplayer** over PA7 binary framing (`9600` bps
+  standard UzeNet entry, live `UN_SET_BAUD(894886, max_batch=12)` with
+  `149148`/`115200` fallback, Hayes `+++` escape for saved translink hardware,
+  warm `UM_CANCEL` reuse, `UM_STATUS_TEXT` v2, and idle-boundary `0x7E`/`0xA5`
+  3D coprocessor multiplexing).
 
 See `PATCH26_COPROC_NOTES.txt` and `VALIDATION_PATCH26.json` for details.
 

@@ -296,22 +296,13 @@ uint8_t ag_coproc_init_standalone(void) {
     PORTD |= (1 << PD3);
 
     g_uart_isr_catch_en = 0u;
-    ag_uart_cfg_ubrr(UBRR_115200, 1u);
+    ag_uart_cfg_ubrr(UBRR_9600, 1u);
     _delay_ms(30);
 
-    uint16_t boot_ubrr = UBRR_115200;
-    uint8_t entered = try_enter_coproc_at(UBRR_115200, 120u);
+    /* Standard UzeNet firmware always boots at 9600 bps (AT or saved translink). */
+    uint8_t entered = try_enter_coproc_at(UBRR_9600, 220u);
     if (!entered) {
-        boot_ubrr = UBRR_9600;
-        entered = try_enter_coproc_at(UBRR_9600, 220u);
-    }
-    if (!entered) {
-        boot_ubrr = UBRR_9600;
         entered = try_escape_and_enter_at(UBRR_9600, 260u);
-    }
-    if (!entered) {
-        boot_ubrr = UBRR_115200;
-        entered = try_escape_and_enter_at(UBRR_115200, 200u);
     }
     if (!entered) return 0u;
 
@@ -326,7 +317,7 @@ uint8_t ag_coproc_init_standalone(void) {
         return 1u;
     }
 
-    ag_uart_cfg_ubrr(boot_ubrr, 1u);
+    ag_uart_cfg_ubrr(UBRR_9600, 1u);
     send_set_baud(894886UL);
     ag_uart_cfg_ubrr(UBRR_895K, 1u);
     if (probe_ping()) {
@@ -335,7 +326,7 @@ uint8_t ag_coproc_init_standalone(void) {
         return 1u;
     }
 
-    ag_uart_cfg_ubrr(boot_ubrr, 1u);
+    ag_uart_cfg_ubrr(UBRR_9600, 1u);
     if (probe_ping()) {
         g_coproc_info.fast_baud = 0u;
         g_coproc_info.ready = 1u;
