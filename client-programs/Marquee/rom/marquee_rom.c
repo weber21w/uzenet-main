@@ -78,7 +78,7 @@
 static const uint8_t k_marquee_rom_id[20] PROGMEM __attribute__((used)) = {
     'U','Z','R','O','M','I','D','1',
     'M','A','R','Q','U','E','E','1',
-    0x01u, 0x00u, 0x00u, 0x00u
+    0x02u, 0x00u, 0x00u, 0x00u
 };
 
 /* error colours shown full screen if boot fails (Uzebox BBGGGRRR) */
@@ -414,12 +414,19 @@ static uint8_t coproc_enter(void)
             (void)UDR0;
         _delay_ms(1);
     }
-    tx_pstr(PSTR("AT+COPROC=1,0,65536\r\n"));
-    if (!wait_ok(800)) {
-        uart_init(UBRR_9600);                    /* the firmware's power-on rate */
-        tx_pstr(PSTR("\r\nAT+COPROC=1,0,65536\r\n"));
-        if (!wait_ok(800))
-            return ERR_AT;
+    {
+        static const uint8_t p64[15] PROGMEM = {
+            0xA5u, 0x01u, 0x00u, 0x00u, 0x08u, 0x00u,
+            0, 0, 0, 0, 0xFFu, 0xFFu, 0, 0, 0x06u
+        };
+        uint8_t r[24], ok = 0;
+        for (uint8_t bm = 0; bm < 2 && !ok; bm++) {
+            if (bm == 1) uart_init(UBRR_9600);
+            uart_flush();
+            for (c = 0; c < 15; c++) tx(pgm_read_byte(p64 + c));
+            if (cp_recv(r, sizeof(r), SPINS_PER_MS * 800) && rsp_op == RSP_PONG) ok = 1;
+        }
+        if (!ok) return ERR_AT;
     }
     tx(CP_SHORT);
     tx(CMD_SET_BAUD);

@@ -249,6 +249,7 @@ static int32_t un_at_read(uint8_t *buf,int32_t n) {
 #endif
 #ifdef CONFIG_UN_COPROC
     if(ucp_active)return 0;
+    if(ucp_at_available()>0)return ucp_at_read(buf,n);
 #endif
 #ifdef CONFIG_UN_BOOT6_HOST
     if(un_boot6_owned())return 0;
@@ -277,6 +278,20 @@ static int32_t un_at_read(uint8_t *buf,int32_t n) {
         xSemaphoreGive(un_tx_lock);
     }
     if(un_boot6_owned()){xSemaphoreGive(un_rx_lock);UN_RT_STAGE(UN_RT_READ,0);return 0;}
+#endif
+#ifdef CONFIG_UN_COPROC
+    if(ucp_probe_eligible() && (ucp_probe_pos>0u || at_port_get_data_length()>0) && un_tx_lock){
+        xSemaphoreTake(un_tx_lock,portMAX_DELAY);
+        ucp_probe_service();
+        xSemaphoreGive(un_tx_lock);
+    }
+    if(ucp_active){xSemaphoreGive(un_rx_lock);UN_RT_STAGE(UN_RT_READ,0);return 0;}
+    if(ucp_at_available()>0){
+        result=ucp_at_read(buf,n);
+        xSemaphoreGive(un_rx_lock);UN_RT_BYTES(UN_RT_READ,result);UN_RT_STAGE(UN_RT_READ,0);return result;
+    }
+#endif
+#ifdef CONFIG_UN_BOOT6_HOST
     if(un_boot6_at_available()>0){
         result=un_boot6_at_read(buf,n);
         xSemaphoreGive(un_rx_lock);UN_RT_BYTES(UN_RT_READ,result);UN_RT_STAGE(UN_RT_READ,0);return result;
@@ -302,6 +317,7 @@ static int32_t un_at_available(void) {
 #endif
 #ifdef CONFIG_UN_COPROC
     if(ucp_active)return 0;
+    if(ucp_at_available()>0)return ucp_at_available();
 #endif
 #ifdef CONFIG_UN_BOOT6_HOST
     if(un_boot6_owned())return 0;
@@ -328,6 +344,20 @@ static int32_t un_at_available(void) {
         xSemaphoreGive(un_tx_lock);
     }
     if(un_boot6_owned()){xSemaphoreGive(un_rx_lock);UN_RT_STAGE(UN_RT_AVAILABLE,0);return 0;}
+#endif
+#ifdef CONFIG_UN_COPROC
+    if(ucp_probe_eligible() && (ucp_probe_pos>0u || at_port_get_data_length()>0) && un_tx_lock){
+        xSemaphoreTake(un_tx_lock,portMAX_DELAY);
+        ucp_probe_service();
+        xSemaphoreGive(un_tx_lock);
+    }
+    if(ucp_active){xSemaphoreGive(un_rx_lock);UN_RT_STAGE(UN_RT_AVAILABLE,0);return 0;}
+    if(ucp_at_available()>0){
+        result=ucp_at_available();
+        xSemaphoreGive(un_rx_lock);UN_RT_STAGE(UN_RT_AVAILABLE,0);return result;
+    }
+#endif
+#ifdef CONFIG_UN_BOOT6_HOST
     if(un_boot6_at_available()>0){
         result=un_boot6_at_available();
         xSemaphoreGive(un_rx_lock);UN_RT_STAGE(UN_RT_AVAILABLE,0);return result;
@@ -817,6 +847,9 @@ static void un_service(void) {
             un_boot6_service();
             if(un_boot6_released){un_boot6_released=false;exit=true;}
 #endif
+#ifdef CONFIG_UN_COPROC
+            ucp_probe_service();
+#endif
 #ifdef CONFIG_UN_BOOT_STREAM
             if(
 #ifdef CONFIG_UN_BOOT6_HOST
@@ -983,26 +1016,22 @@ static uint8_t un_setup_faults(int32_t count){
 #include "un_rx_filter.inc"
 #endif
 static esp_at_cmd_struct un_identity_command[]={
-    {"+UZFW",NULL,un_query_firmware,NULL,NULL},
+    {"+UZFW",NULL,un_query_firmware,NULL,NULL}
 #ifdef CONFIG_UN_UART_PATH_TRACE
-    {"+UNPKT",NULL,NULL,un_setup_packets,NULL},
+    ,{"+UNPKT",NULL,NULL,un_setup_packets,NULL}
 #ifdef CONFIG_UN_RADIO_GENERATOR
-    {"+UNGEN",NULL,NULL,un_setup_generator,NULL},
+    ,{"+UNGEN",NULL,NULL,un_setup_generator,NULL}
 #endif
 #endif
 #ifdef CONFIG_UN_LAN_TERMINAL
-    {"+UNLAN",NULL,NULL,un_setup_lan,NULL},
-#endif
-#ifdef CONFIG_UN_COPROC
-    {"+COPROC",NULL,un_query_coproc,un_setup_coproc,NULL},
+    ,{"+UNLAN",NULL,NULL,un_setup_lan,NULL}
 #endif
 #ifdef CONFIG_UN_LAN_ROOM
-    {"+UNROOM",NULL,un_query_unroom,un_setup_unroom,NULL},
+    ,{"+UNROOM",NULL,un_query_unroom,un_setup_unroom,NULL}
 #endif
 #ifdef CONFIG_UN_MUX
-    {"+UNMUX",NULL,un_query_unmux,un_setup_unmux,NULL},
+    ,{"+UNMUX",NULL,un_query_unmux,un_setup_unmux,NULL}
 #endif
-    {"+UNDIAG",NULL,un_query_diagnostics,NULL,NULL}
 #ifdef CONFIG_UN_DEFERRED_LINK
     ,{"+UNLINK",NULL,un_link_query,NULL,un_link_execute}
     ,{"+UNLINKSAVE",NULL,un_link_save_query,un_link_save_setup,NULL}

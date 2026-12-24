@@ -1091,6 +1091,9 @@ static void un_boot6_probe_byte(uint8_t b)
         un_boot6_probe_match = 1u;
     } else {
         un_boot6_probe_match = 0u;
+#ifdef CONFIG_UN_COPROC
+        if (!ucp_probe_byte(b))
+#endif
         un_boot_browser_byte(b);
     }
 #else
@@ -1103,6 +1106,9 @@ static void un_boot6_probe_byte(uint8_t b)
         un_boot6_probe_match = 1u;
     } else {
         un_boot6_probe_match = 0u;
+#ifdef CONFIG_UN_COPROC
+        if (!ucp_probe_byte(b))
+#endif
         if (un_boot6_pass_len < sizeof(un_boot6_pass)) {
             un_boot6_pass[un_boot6_pass_len++] = b;
         }
@@ -1181,6 +1187,9 @@ static void un_boot6_service(void)
 #endif
     while (at_port_get_data_length() > 0 && un_boot6_pass_len == un_boot6_pass_pos &&
            !un_boot6_owned() && un_boot6_eligible()
+#ifdef CONFIG_UN_COPROC
+           && !ucp_active && ucp_at_available() == 0
+#endif
 #ifdef CONFIG_UN_BOOT_STREAM
            && un_boot_up_count < sizeof(un_boot_up) - 16u
 #endif

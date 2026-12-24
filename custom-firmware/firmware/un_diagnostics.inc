@@ -521,22 +521,6 @@ static uint8_t un_diag_control(uint8_t type,const uint8_t *p,uint8_t n){
     if(type==UN_ECHO){un_send(UN_ECHO_REPLY,p,n);return 1;}
     return 0;
 }
-static uint8_t un_query_diagnostics(uint8_t *name){
-    (void)name;uint8_t p[24];char line[64];static const char hex[]="0123456789abcdef";
-    if(!un_ready || un_session.active)return ESP_AT_RESULT_CODE_ERROR;
-    for(unsigned page=0;page<UN_DIAG_TOTAL_PAGES;page++){
-        xSemaphoreTake(un_rx_lock,portMAX_DELAY);xSemaphoreTake(un_tx_lock,portMAX_DELAY);
-        uint8_t present=un_diag_page(page,p);
-        xSemaphoreGive(un_tx_lock);xSemaphoreGive(un_rx_lock);
-        if(!present)continue;
-        int prefix=snprintf(line,sizeof(line),"+UNDIAG:%u,",page);
-        if(prefix<0 || (unsigned)prefix+50u>sizeof(line))return ESP_AT_RESULT_CODE_ERROR;
-        for(unsigned i=0;i<24;i++){line[prefix+2*i]=hex[p[i]>>4];line[prefix+2*i+1]=hex[p[i]&15];}
-        line[prefix+48]='\r';line[prefix+49]='\n';
-        esp_at_port_write_data((uint8_t*)line,prefix+50);
-    }
-    return ESP_AT_RESULT_CODE_OK;
-}
 
 #ifdef CONFIG_UN_UART_PATH_TRACE
 /* Idle query only. Fixed-size metadata, no arbitrary flash or payload access. */

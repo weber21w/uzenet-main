@@ -26,20 +26,29 @@ The **UzeNet Coprocessor (`CONFIG_UN_COPROC`)** turns the UzeNet ESP8266 (or ESP
 
 ---
 
-## 1. Entry, Exit & UART Baud Rates
+## 1. Binary Entry, Exit & UART Baud Rates
 
-### AT Command Entry
-From standard `9600` baud AT mode:
+### Zero-AT Binary Probe Entry (No `AT+COPROC`)
+No ASCII AT command is required to enter Coprocessor mode. From any idle UART baud (e.g. `9600` or `115200`), or inside an active PA7 UzeNet session, the client ROM simply sends a **CRC-8-verified `COPROC_CMD_PING (0x01)`** frame (`0xA5 0x01 ...`):
 
-```text
-AT+COPROC?                                           -> +COPROC:1,1 / OK
-AT+COPROC=1[,<baud>[,<arena_bytes>[,<borrow_net>]]]  -> OK (then enters binary mode)
-AT+COPROC=0                                          -> exits coprocessor mode
-```
+- **Default Open (`7 B`, `len = 0`)**: `0xA5, 0x01, seq, 0x00, 0x00, 0x00, crc8` (e.g. `{ 0xA5, 0x01, 0x00, 0x00, 0x00, 0x00, 0x7A }` for `seq = 0`) — opens with default arena and current baud.
+- **Configured Open (`15 B`, `len = 8`)**: `coproc_cmd_ping_open_t`:
+  ```c
+  #define COPROC_OPEN_FLAG_BORROW_NET (1u << 0)
 
-- **`baud`**: Switches ESP8266 UART right after transmitting `"\r\nOK\r\n"`. `COPROC_CMD_EXIT (0xFF)` restores the saved baud rate.
-- **`arena_bytes`**: Requested working arena size (e.g., `20480` for standalone offline apps; online PA7 muxing uses a graceful `12 KiB → 8 KiB → 1 KiB` fallback ladder on ESP8266 or `16 KiB` in CUzeBoxEX).
-- **`borrow_net=1`**: Borrows the idle static `un_client` buffer (`7,360 B`) directly as the arena with **zero heap allocation** (`uc_reset(&un_client)` runs on exit).
+  typedef struct {
+      uint32_t baud;         /* 0 = keep current baud; else switch AFTER PONG TX drains */
+      uint16_t arena_bytes;  /* 0 = default; 0xFFFF = 65536 (clamped/OOM > 32 KiB on ESP8266) */
+      uint8_t  flags;        /* Bit 0: BORROW_NET (zero-heap borrow of idle 7,360 B un_client) */
+      uint8_t  reserved;     /* 0 */
+  } coproc_cmd_ping_open_t;
+  ```
+- **Response**:
+  - If Coprocessor firmware is present and the arena fits: enters standalone mode, replies **`COPROC_RSP_PONG (0x81)`** at the current baud, drains TX, and switches to `baud` if non-zero.
+  - If the requested `arena_bytes` exceeds available RAM: stays inactive and replies `COPROC_RSP_ERROR (COPROC_ERR_ARENA_OOM)` at the current baud so multi-tier callers can immediately retry a smaller size.
+  - If no Coprocessor is present (or stock AT firmware): no `PONG` reply arrives.
+- **Exit**: Send **`COPROC_CMD_EXIT (0xFF)`** to free all arena/FB/engine DRAM and restore the saved UART baud rate.
+- **AVR helper**: `ucp_avr_tx_open(seq, baud, arena_bytes, open_flags, put_fn, user)` in `un_coproc_avr.h`.
 
 ### ATmega644 Baud Dividers (`28.636360 MHz`)
 

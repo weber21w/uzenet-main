@@ -1040,11 +1040,25 @@ jnb_apu_start:
 	.byte	7
 	.byte	0
 	.byte	0
-	.section	.progmem.data.jnb_at_coproc,"a",@progbits
-	.type	jnb_at_coproc, @object
-	.size	jnb_at_coproc, 20
-jnb_at_coproc:
-	.ascii	"AT+COPROC=1,149148\r\n"
+	.section	.progmem.data.jnb_cp_open,"a",@progbits
+	.type	jnb_cp_open, @object
+	.size	jnb_cp_open, 15
+jnb_cp_open:
+	.byte	-91
+	.byte	1
+	.byte	0
+	.byte	0
+	.byte	8
+	.byte	0
+	.byte	-100
+	.byte	70
+	.byte	2
+	.byte	0
+	.byte	0
+	.byte	0
+	.byte	0
+	.byte	0
+	.byte	-31
 	.section	.progmem.data.jnb_fslot_hdr,"a",@progbits
 	.type	jnb_fslot_hdr, @object
 	.size	jnb_fslot_hdr, 6
@@ -1295,9 +1309,9 @@ cp_enter_at:
 	call JnbNetSetBaud
 	ldi r24,lo8(24)
 	sts 193,r24
-	ldi r22,lo8(20)
-	ldi r24,lo8(jnb_at_coproc)
-	ldi r25,hi8(jnb_at_coproc)
+	ldi r22,lo8(15)
+	ldi r24,lo8(jnb_cp_open)
+	ldi r25,hi8(jnb_cp_open)
 	rcall cp_put_P
 .L39:
 	ldi r28,0
@@ -1305,11 +1319,11 @@ cp_enter_at:
 	rcall cp_getc
 	sbrc r25,7
 	rjmp .L19
-	cpi r24,lo8(75)
+	cpi r24,lo8(129)
 	breq .L20
 .L24:
 	ldi r28,lo8(1)
-	cpi r24,lo8(79)
+	cpi r24,lo8(165)
 	brne .L39
 	rjmp .L22
 .L20:
@@ -1327,9 +1341,9 @@ cp_enter_at:
 	pop r28
 	ret
 .L19:
-	ldi r22,lo8(20)
-	ldi r24,lo8(jnb_at_coproc)
-	ldi r25,hi8(jnb_at_coproc)
+	ldi r22,lo8(15)
+	ldi r24,lo8(jnb_cp_open)
+	ldi r25,hi8(jnb_cp_open)
 	rcall cp_put_P
 .L40:
 	ldi r28,0
@@ -1337,13 +1351,13 @@ cp_enter_at:
 	rcall cp_getc
 	sbrc r25,7
 	rjmp .L25
-	cpi r24,lo8(75)
+	cpi r24,lo8(129)
 	brne .L26
 	cpse r28,__zero_reg__
 	rjmp .L23
 .L26:
 	ldi r28,lo8(1)
-	cpi r24,lo8(79)
+	cpi r24,lo8(165)
 	brne .L40
 	rjmp .L29
 .L25:

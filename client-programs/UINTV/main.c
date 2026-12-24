@@ -710,6 +710,26 @@ static uint8_t load_sd_system_roms(void) {
     return 1u;
 }
 
+static uint8_t cp_try_open(uint16_t arena_bytes, uint8_t open_flags) {
+    uint8_t op[8] = {
+        0u, 0u, 0u, 0u,
+        (uint8_t)(arena_bytes & 0xFFu), (uint8_t)(arena_bytes >> 8),
+        open_flags, 0u
+    };
+    /* Pause video scanline IRQs during the ~24 ms 9600-baud PONG RX so the
+     * 2-byte ATmega644 hardware UART FIFO cannot overrun during active video. */
+    SetRenderingParameters(FIRST_RENDER_LINE, 0u);
+    uint8_t sreg = SREG;
+    cli();
+    while (UCSR0A & _BV(RXC0)) (void)UDR0;
+    ucp_avr_rx_reset(&g_rx);
+    uint8_t seq = cp_next_seq();
+    ucp_avr_tx_frame(COPROC_CMD_PING, seq, 0u, op, 8u, cp_put, 0);
+    uint8_t ok = cp_wait_rsp(COPROC_RSP_PONG, seq);
+    SREG = sreg;
+    return ok;
+}
+
 static uint8_t intv_coproc_init(void) {
     UnPa7Release();
     DDRD |= _BV(PD3);
@@ -718,6 +738,7 @@ static uint8_t intv_coproc_init(void) {
     PORTD |= _BV(PD3);
     WaitVsync(25u);
 
+    ucp_avr_rx_init(&g_rx, g_rx_buf, INTV_RX_CAP);
     cp_uart_9600();
     while (UCSR0A & _BV(RXC0)) (void)UDR0;
     cp_puts_P(PSTR("AT\r\n"));
@@ -734,13 +755,10 @@ static uint8_t intv_coproc_init(void) {
     /* Target 34 KiB arena (16 KiB RAM cart = covers all classic 4K/8K-word games);
      * fall back to 20 KiB arena + SPI-Flash cart on tight physical ESP8266 DRAM! */
     g_use_flash_cart = 0u;
-    cp_puts_P(PSTR("AT+COPROC=1,0,34816\r\n"));
-    if (!cp_wait_substr_P(PSTR("OK"), 500000ul)) {
+    if (!cp_try_open(34816u, 0u)) {
         g_use_flash_cart = 1u;
-        cp_puts_P(PSTR("AT+COPROC=1,0,20480\r\n"));
-        if (!cp_wait_substr_P(PSTR("OK"), 500000ul)) {
-            cp_puts_P(PSTR("AT+COPROC=1,0,20480,1\r\n"));
-            if (!cp_wait_substr_P(PSTR("OK"), 500000ul)) { g_init_err = 1u; return 0u; }
+        if (!cp_try_open(20480u, 0u)) {
+            if (!cp_try_open(20480u, 1u)) { g_init_err = 1u; return 0u; }
         }
     }
 

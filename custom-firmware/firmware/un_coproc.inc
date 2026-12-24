@@ -137,6 +137,26 @@ static int ucp_clock_io(void *user, const coproc_cmd_clock_t *cmd, coproc_rsp_cl
     return 0;
 }
 
+static int ucp_fw_info(void *user, coproc_rsp_fw_info_t *out) {
+    (void)user;
+    memset(out, 0, sizeof(*out));
+    out->build_id = UN_BUILD_ID;
+#ifdef CONFIG_IDF_TARGET_ESP8266
+    out->flash_bytes = (uint32_t)spi_flash_get_chip_size();
+    out->ota_capable = (out->flash_bytes >= 2u * 1024u * 1024u) ? 1u : 0u;
+#else
+    out->flash_bytes = 4u * 1024u * 1024u;
+    out->ota_capable = 1u;
+#endif
+    return 0;
+}
+
+static int ucp_diag_page(void *user, uint8_t page, uint8_t out[24], uint8_t *total_pages) {
+    (void)user;
+    if (total_pages) *total_pages = UN_DIAG_TOTAL_PAGES;
+    return un_diag_page(page, out) ? 0 : -1;
+}
+
 static uint32_t ucp_trng(void *user) {
     (void)user;
 #ifdef CONFIG_IDF_TARGET_ESP8266
@@ -376,6 +396,8 @@ static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, bool borrow_net) 
     plat.umx_io_fn = ucp_umx_io;
 #endif
     plat.clock_io_fn = ucp_clock_io;
+    plat.fw_info_fn = ucp_fw_info;
+    plat.diag_page_fn = ucp_diag_page;
 #ifdef CONFIG_ESP8266_DEFAULT_CPU_FREQ_MHZ
     plat.cpu_mhz = (uint16_t)CONFIG_ESP8266_DEFAULT_CPU_FREQ_MHZ;
 #elif defined(CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ)
@@ -515,53 +537,155 @@ static bool ucp_tick(void) {
     return still_active;
 }
 
-static uint8_t un_query_coproc(uint8_t *cmd_name) {
-    (void)cmd_name;
-    static const uint8_t reply[] = "+COPROC:1,1\r\n";
-    if (!un_ready) return ESP_AT_RESULT_CODE_ERROR;
-    esp_at_port_write_data((uint8_t *)reply, sizeof(reply) - 1);
-    return ESP_AT_RESULT_CODE_OK;
+/* Binary Coprocessor entry sniffer (replaces legacy AT+COPROC).
+ * Detects a CRC-8-verified COPROC_CMD_PING (0xA5 0x01) frame (len 0 or 8) in
+ * idle UART mode, allocates the arena, replies COPROC_RSP_PONG at the current
+ * baud, and then switches baud if requested. Non-matching bytes pass cleanly to AT. */
+static uint8_t  ucp_probe_buf[16];
+static uint8_t  ucp_probe_pos;
+static uint32_t ucp_probe_last_ms;
+static uint8_t  ucp_pass_buf[20];
+static uint8_t  ucp_pass_pos;
+static uint8_t  ucp_pass_len;
+
+static bool ucp_probe_eligible(void) {
+    return un_ready && !un_session.active && !ucp_active
+#ifdef CONFIG_UN_RELAY
+           && !un_capture
+#endif
+#ifdef CONFIG_UN_BOOT_STREAM
+           && !un_boot_owned()
+#endif
+#ifdef CONFIG_UN_BOOT6_HOST
+           && !un_boot6_owned()
+#endif
+           ;
 }
 
-static uint8_t un_setup_coproc(uint8_t para_num) {
-    int32_t mode = 0, param = 0, arena_req = UN_COPROC_ARENA_BYTES, borrow_net = 0;
-    if (!un_ready || para_num < 1 || para_num > 4) return ESP_AT_RESULT_CODE_ERROR;
-    if (esp_at_get_para_as_digit(0, &mode) != ESP_AT_PARA_PARSE_RESULT_OK)
-        return ESP_AT_RESULT_CODE_ERROR;
-    if (para_num >= 2 && esp_at_get_para_as_digit(1, &param) != ESP_AT_PARA_PARSE_RESULT_OK)
-        return ESP_AT_RESULT_CODE_ERROR;
-    if (para_num >= 3 && esp_at_get_para_as_digit(2, &arena_req) != ESP_AT_PARA_PARSE_RESULT_OK)
-        return ESP_AT_RESULT_CODE_ERROR;
-    if (para_num >= 4 && esp_at_get_para_as_digit(3, &borrow_net) != ESP_AT_PARA_PARSE_RESULT_OK)
-        return ESP_AT_RESULT_CODE_ERROR;
-    if (mode == 0) {
-        xSemaphoreTake(un_rx_lock, portMAX_DELAY);
-        xSemaphoreTake(un_tx_lock, portMAX_DELAY);
-        ucp_exit_locked();
-        xSemaphoreGive(un_tx_lock);
-        xSemaphoreGive(un_rx_lock);
-        return ESP_AT_RESULT_CODE_OK;
+static void ucp_pass_push(uint8_t b) {
+    if (ucp_pass_pos >= ucp_pass_len) ucp_pass_pos = ucp_pass_len = 0u;
+    if (ucp_pass_len < sizeof(ucp_pass_buf)) ucp_pass_buf[ucp_pass_len++] = b;
+}
+
+static void ucp_probe_flush_pass(void) {
+    for (uint8_t i = 0u; i < ucp_probe_pos; ++i) ucp_pass_push(ucp_probe_buf[i]);
+    ucp_probe_pos = 0u;
+}
+
+static int32_t ucp_at_available(void) {
+    if (ucp_active) return 0;
+    return (int32_t)(ucp_pass_len - ucp_pass_pos);
+}
+
+static int32_t ucp_at_read(uint8_t *buf, int32_t n) {
+    if (ucp_active || n <= 0) return 0;
+    int32_t avail = (int32_t)(ucp_pass_len - ucp_pass_pos);
+    if (avail <= 0) return 0;
+    int32_t take = n < avail ? n : avail;
+    if (buf) memcpy(buf, ucp_pass_buf + ucp_pass_pos, (size_t)take);
+    ucp_pass_pos = (uint8_t)(ucp_pass_pos + (uint8_t)take);
+    if (ucp_pass_pos >= ucp_pass_len) ucp_pass_pos = ucp_pass_len = 0u;
+    return take;
+}
+
+static void ucp_send_open_oom(uint8_t seq) {
+    coproc_rsp_error_t err = { COPROC_ERR_ARENA_OOM, COPROC_CMD_PING, 0u };
+    ucp_reply_flags = 0u;
+    ucp_send_frame(NULL, COPROC_RSP_ERROR, seq, &err, (uint16_t)sizeof(err));
+}
+
+static void ucp_try_binary_open_locked(const uint8_t *frame) {
+    coproc_hdr_t hdr;
+    memcpy(&hdr, frame, COPROC_HDR_SIZE);
+    uint32_t baud = 0u;
+    uint32_t arena_req = UN_COPROC_ARENA_BYTES;
+    bool borrow_net = false;
+    if (hdr.length == sizeof(coproc_cmd_ping_open_t)) {
+        coproc_cmd_ping_open_t op;
+        memcpy(&op, frame + COPROC_HDR_SIZE, sizeof(op));
+        baud = op.baud;
+        if (op.arena_bytes == 0xFFFFu) arena_req = 65536u;
+        else if (op.arena_bytes > 0u) arena_req = op.arena_bytes;
+        borrow_net = (op.flags & COPROC_OPEN_FLAG_BORROW_NET) != 0u;
     }
-    if (mode != COPROC_XPORT_UART) return ESP_AT_RESULT_CODE_ERROR;
-    if (un_session.active || ucp_active) return ESP_AT_RESULT_CODE_ERROR;
-    if (arena_req < 1024) arena_req = 1024;
-    if (arena_req > 32768) arena_req = 32768;
-    xSemaphoreTake(un_rx_lock, portMAX_DELAY);
-    xSemaphoreTake(un_tx_lock, portMAX_DELAY);
-    bool ok = ucp_ensure_ctx((uint32_t)arena_req, (uint8_t)mode, borrow_net != 0);
-    if (ok) {
-        ucp_send_raw((const uint8_t *)"\r\nOK\r\n", 6u);
-        ucp_active = true;
+    if (arena_req < 1024u) arena_req = 1024u;
+    if (arena_req > 32768u || !ucp_ensure_ctx(arena_req, COPROC_XPORT_UART, borrow_net)) {
+        ucp_send_open_oom(hdr.seq);
+        return;
     }
-    xSemaphoreGive(un_tx_lock);
-    xSemaphoreGive(un_rx_lock);
-    if (!ok) return ESP_AT_RESULT_CODE_ERROR;
-    if (param > 0) {
-        uint32_t cur = 0;
+    ucp_active = true;
+    ucp_reply_flags = hdr.flags;
+    ucp_last_rx_ms = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+    coproc_handle_packet(ucp_ctx, &hdr, frame + COPROC_HDR_SIZE, ucp_send_frame);
+    if (baud > 0u) {
+        uint32_t cur = 0u;
         if (uart_get_baudrate(esp_at_uart_port, &cur) == ESP_OK) ucp_saved_baud = cur;
-        (void)un_uart_switch_baud((uint32_t)param);
+        (void)un_uart_switch_baud(baud);
     }
     if (un_task_handle) xTaskNotifyGive(un_task_handle);
-    return ESP_AT_RESULT_CODE_PROCESS_DONE;
+}
+
+/* Feed one idle UART byte into the binary PING open sniffer (under rx+tx locks).
+ * Returns true if the byte was consumed by the sniffer (or opened coprocessor mode). */
+static bool ucp_probe_byte(uint8_t b) {
+    if (!ucp_probe_eligible()) {
+        if (ucp_probe_pos) ucp_probe_flush_pass();
+        return false;
+    }
+    uint32_t now_ms = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+    if (ucp_probe_pos == 0u) {
+        if (b != COPROC_SYNC_MAGIC) return false;
+        ucp_probe_buf[0] = b;
+        ucp_probe_pos = 1u;
+        ucp_probe_last_ms = now_ms;
+        return true;
+    }
+    ucp_probe_last_ms = now_ms;
+    bool ok = true;
+    if (ucp_probe_pos == 1u && b != COPROC_CMD_PING) ok = false;
+    else if (ucp_probe_pos == 3u && (b & COPROC_FLAG_NO_CRC) != 0u) ok = false;
+    else if (ucp_probe_pos == 4u && b != 0u && b != sizeof(coproc_cmd_ping_open_t)) ok = false;
+    else if (ucp_probe_pos == 5u && b != 0u) ok = false;
+
+    if (!ok) {
+        ucp_probe_flush_pass();
+        if (b == COPROC_SYNC_MAGIC) {
+            ucp_probe_buf[0] = b;
+            ucp_probe_pos = 1u;
+            return true;
+        }
+        ucp_pass_push(b);
+        return true;
+    }
+
+    ucp_probe_buf[ucp_probe_pos++] = b;
+    if (ucp_probe_pos >= 6u) {
+        uint8_t need = (uint8_t)(7u + ucp_probe_buf[4]); /* 7 or 15 */
+        if (ucp_probe_pos == need) {
+            uint8_t want_crc = coproc_crc8(ucp_probe_buf, (size_t)(need - 1u));
+            if (b == want_crc) {
+                ucp_probe_pos = 0u;
+                ucp_try_binary_open_locked(ucp_probe_buf);
+            } else {
+                ucp_probe_flush_pass();
+            }
+        }
+    }
+    return true;
+}
+
+static void ucp_probe_service(void) {
+    if (ucp_probe_pos > 0u) {
+        uint32_t now_ms = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+        if (!ucp_probe_eligible() || (uint32_t)(now_ms - ucp_probe_last_ms) > 40u) {
+            ucp_probe_flush_pass();
+        }
+    }
+    if (!ucp_probe_eligible() || ucp_pass_len > ucp_pass_pos) return;
+    while (at_port_get_data_length() > 0 && ucp_pass_len == ucp_pass_pos && ucp_probe_eligible()) {
+        uint8_t b = 0u;
+        if (at_port_read_data(&b, 1) != 1) break;
+        if (!ucp_probe_byte(b)) ucp_pass_push(b);
+    }
 }
 #endif

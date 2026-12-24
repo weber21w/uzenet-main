@@ -140,20 +140,21 @@ int main(void) {
     }
     mlo |= (1u << 0); MAILBOX[4] = mlo;
 
-    /* Stage 1: AT+COPROC? */
-    uart_puts("AT+COPROC?\r\n");
-    if (!wait_substr("+COPROC:", 800000ul) || !wait_substr("OK", 400000ul)) fail(2);
+    /* Stage 1+2: Binary Coprocessor Open via CRC-8 COPROC_CMD_PING (no AT+COPROC!) */
+    ucp_avr_rx_init(&g_rx, g_rx_buf, RX_BUF_CAP);
+    ucp_avr_tx_open(1, 0ul, 16384u, 0u, uart_put, 0);
+    if (!wait_coproc_rsp(COPROC_RSP_PONG, 1)) fail(2);
     mlo |= (1u << 1); MAILBOX[4] = mlo;
 
-    /* Stage 2: AT+COPROC=1 */
-    uart_puts("AT+COPROC=1\r\n");
-    if (!wait_substr("OK", 800000ul)) fail(3);
+    /* Stage 2: Binary Diagnostics query COPROC_CMD_DIAG (replaces AT+UNDIAG?) */
+    {
+        uint8_t p0 = 0u;
+        ucp_avr_tx_frame(COPROC_CMD_DIAG, 19, 0u, &p0, 1u, uart_put, 0);
+        if (!wait_coproc_rsp(COPROC_RSP_DIAG, 19)) fail(3);
+    }
     mlo |= (1u << 2); MAILBOX[4] = mlo;
 
-    /* Stage 3: PING (CRC + NO_CRC) */
-    ucp_avr_rx_init(&g_rx, g_rx_buf, RX_BUF_CAP);
-    ucp_avr_ping(1, 0, uart_put, 0);
-    if (!wait_coproc_rsp(COPROC_RSP_PONG, 1)) fail(4);
+    /* Stage 3: Follow-up PING (CRC + NO_CRC) */
     ucp_avr_ping(2, COPROC_FLAG_NO_CRC, uart_put, 0);
     if (!wait_coproc_rsp(COPROC_RSP_PONG, 2)) fail(5);
     mlo |= (1u << 3); MAILBOX[4] = mlo;

@@ -25,12 +25,13 @@ Instead of games clobbering each other's hardcoded flash offsets, **`FLASH_SLOT`
 
 ---
 
-## 2. Firmware Info & Dual-Slot OTA (`0x56..0x57`)
+## 2. Firmware Info, Binary Diagnostics & Dual-Slot OTA (`0x56..0x59`)
 
 | Opcode | Command | Reply | Description |
 |---:|---|---|---|
-| `0x56` | `FW_INFO` | `FW_INFO (0xD6)` | Returns running ESP firmware build ID, flash size, and OTA capability flags |
+| `0x56` | `FW_INFO` | `FW_INFO (0xD6)` | Returns running ESP firmware `build_id`, `flash_bytes`, and OTA capability flags |
 | `0x57` | `FW_OTA` | `FW_OTA (0xD7)` | Stream a verified 2/4 MiB inactive-slot ESP8266 firmware update (`BEGIN`, `WRITE`, `FINISH`, `ABORT`) directly from AVR/SD with offset, magic, and CRC validation |
+| `0x59` | `DIAG` | `DIAG (0xD9)` | Read 24-byte binary diagnostics page `0..10` (`page 0` opens with little-endian `build_id`; replaces legacy `AT+UNDIAG?`) |
 
 ---
 

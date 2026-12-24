@@ -25,7 +25,7 @@ PHYSICS_VERIFIER = ../tools/verify_physics_watchdog.host
 TITLE_VERIFIER = ../tools/verify_title_menu.host
 SRAM_BYTES ?= 4096
 STACK_RESERVE ?= 512
-AG_ROM_BUILD ?= 2026122305
+AG_ROM_BUILD ?= 2026122401
 
 COMMON = -mmcu=$(MCU)
 

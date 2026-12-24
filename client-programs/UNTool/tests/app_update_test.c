@@ -14,6 +14,7 @@ static unsigned begins,packets;
 static u8 read_fail,begin_fail,data_fail;
 static const char* uart_reply;static unsigned uart_pos,uart_size,uart_limit,uart_budget;
 void EspUartFlushRx(void){uart_pos=0;uart_budget=uart_limit;}
+void EspUartPut(u8 c){(void)c;}
 void EspUartWrite_P(PGM_P text){assert(!strcmp(text,"AT+UNDIAG?\r\n"));}
 s16 EspUartGet(void){
     if(!uart_reply || (uart_size?uart_pos>=uart_size:!uart_reply[uart_pos]))return -1;

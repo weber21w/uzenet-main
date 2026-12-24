@@ -117,7 +117,7 @@ enum {
 static const uint8_t k_wb_rom_id[20] PROGMEM __attribute__((used)) = {
     'U','Z','R','O','M','I','D','1',
     'U','Z','W','B','0','0','0','1',
-    0x04u, 0x00u, 0x00u, 0x00u
+    0x05u, 0x00u, 0x00u, 0x00u
 };
 
 static const uint8_t wb_font5x7[95][5] PROGMEM = {
@@ -1898,29 +1898,30 @@ static uint8_t wb_pa7_enter_once(void) {
 }
 
 static uint8_t wb_try_at_enter(uint8_t *baud_mode_out) {
-    /* Try 9600 (Uzebox default) then 115200 (ESP-AT factory default) */
+    /* Request minimal 2 KiB arena with borrow_net=1 (0 B heap) via binary PING open */
+    static const uint16_t kArenas[4] PROGMEM = { 2048u, 2048u, 4096u, 0u };
+    static const uint8_t  kFlags[4]  PROGMEM = { 1u,    0u,    0u,    0u };
+    ucp_avr_rx_init(&g_rx, g_rx_buf, WB_RX_CAP);
     for (uint8_t bm = 0u; bm < 2u; bm++) {
         if (bm == 0u) cp_uart_9600();
         else          cp_uart_115200();
-        while (UCSR0A & _BV(RXC0)) (void)UDR0;
-        cp_puts_P(PSTR("\r\nAT\r\n"));
-        if (!cp_wait_substr_P(PSTR("OK"), 220000ul)) {
-            while (UCSR0A & _BV(RXC0)) (void)UDR0;
-            cp_puts_P(PSTR("AT\r\n"));
-            if (!cp_wait_substr_P(PSTR("OK"), 180000ul)) continue;
-        }
         *baud_mode_out = bm;
-        /* Request minimal 2 KiB arena with borrow_net=1 (0 B heap) so full
-         * 14,080 B 4bpp FB + UMX1 fit comfortably in real ESP8266 DRAM! */
-        static const char c0[] PROGMEM = "AT+COPROC=1,0,2048,1\r\n";
-        static const char c1[] PROGMEM = "AT+COPROC=1,0,2048\r\n";
-        static const char c2[] PROGMEM = "AT+COPROC=1,0,4096\r\n";
-        static const char c3[] PROGMEM = "AT+COPROC=1,0\r\n";
-        const char *cmds[4] = { c0, c1, c2, c3 };
         for (uint8_t ci = 0u; ci < 4u; ci++) {
+            uint16_t ar = pgm_read_word(&kArenas[ci]);
+            uint8_t fl = pgm_read_byte(&kFlags[ci]);
+            uint8_t op[8] = { 0,0,0,0, (uint8_t)(ar & 0xFFu), (uint8_t)(ar >> 8), fl, 0 };
+            /* Pause video scanline IRQs during the ~24 ms 9600-baud PONG RX so
+             * the 2-byte ATmega644 hardware UART FIFO cannot overrun. */
+            SetRenderingParameters(FIRST_RENDER_LINE, 0u);
+            uint8_t sreg = SREG;
+            cli();
             while (UCSR0A & _BV(RXC0)) (void)UDR0;
-            cp_puts_P(cmds[ci]);
-            if (cp_wait_substr_P(PSTR("OK"), 450000ul)) return 1u;
+            ucp_avr_rx_reset(&g_rx);
+            uint8_t seq = cp_next_seq();
+            ucp_avr_tx_frame(COPROC_CMD_PING, seq, 0u, op, 8u, cp_put, 0);
+            uint8_t ok = cp_wait_rsp(COPROC_RSP_PONG, seq);
+            SREG = sreg;
+            if (ok) return 1u;
         }
     }
     return 0u;

@@ -36,7 +36,7 @@ extern volatile uint8_t m18_loading_raster;
  * Keep ad_acc/ad_state/ad_prev first for compact zero-offset AVR loads. */
 typedef struct {
     uint8_t  ad_acc,ad_state,ad_prev;
-    uint8_t  song,cp_mode; /* cp_mode: 0=off, 1=offline AT+COPROC, 2=online PA7 mux */
+    uint8_t  song,cp_mode; /* cp_mode: 0=off, 1=offline binary PING, 2=online PA7 mux */
     uint8_t  inflight,cp_age,rx_rem,rx_pcm_rem,online_init;
     uint16_t sfx_cur,sfx_end;
     uint16_t mod_page;    /* flash offset >> 8 (4 KiB aligned, < 2 MiB) */
@@ -86,7 +86,11 @@ static const uint8_t jnb_apu_start[34] PROGMEM={
     0u,0u,
     0xA6u,0x79u,12u,0x11u,7u,0u,0u
 };
-static const uint8_t jnb_at_coproc[20] PROGMEM="AT+COPROC=1,149148\r\n";
+/* CRC-8 binary COPROC_CMD_PING open frame: baud=149148, arena=default, flags=0 */
+static const uint8_t jnb_cp_open[15] PROGMEM={
+    0xA5u,0x01u,0x00u,0x00u,0x08u,0x00u,
+    0x9Cu,0x46u,0x02u,0x00u,0x00u,0x00u,0x00u,0x00u,0xE1u
+};
 static const uint8_t jnb_fslot_hdr[6] PROGMEM={0xA5u,0x53u,0u,4u,20u,0u};
 /* First 3 zero bytes also serve as 3-byte zero padding for MOD_CTL song switch. */
 static const uint8_t jnb_fslot_tail[19] PROGMEM={
@@ -138,17 +142,17 @@ static __attribute__((noinline)) uint8_t cp_enter_at(void){
     WaitVsync(2);
     JnbNetSetBaud(0u);UCSR0B=_BV(RXEN0)|_BV(TXEN0);
     for(uint8_t attempt=0;attempt<2u;attempt++){
-        cp_put_P(jnb_at_coproc,sizeof jnb_at_coproc);
+        cp_put_P(jnb_cp_open,sizeof jnb_cp_open);
         uint8_t seen=0;
         for(;;){
             int16_t c=cp_getc();
             if(c<0)break;
-            if((uint8_t)c=='K' && seen){
-                WaitVsync(2);
+            if((uint8_t)c==0x81u && seen){
+                WaitVsync(3);
                 JnbNetSetBaud(JNB_CP_UBRR_149K);
                 return 1;
             }
-            seen=((uint8_t)c=='O');
+            seen=((uint8_t)c==0xA5u);
         }
     }
     UCSR0B=0;

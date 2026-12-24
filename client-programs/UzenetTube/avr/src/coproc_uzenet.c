@@ -360,8 +360,20 @@ void coproc_init(void) {
     tx_pstr(PSTR("AT+UNMUX=2,1,5,\"av\"\r\n"));
     (void)wait_for_ok(500);
 
-    tx_pstr(PSTR("AT+COPROC=1\r\n"));
-    if (!wait_for_ok(500)) return;
+    /* Binary CRC-8 COPROC_CMD_PING open probe (replaces AT+COPROC=1) */
+    {
+        static const uint8_t p_open[7] PROGMEM = { 0xA5u, 0x01u, 0x00u, 0x00u, 0x00u, 0x00u, 0x7Au };
+        uart_rx_flush_all();
+        for (uint8_t k = 0; k < 7; k++) tx_u8(pgm_read_byte(p_open + k));
+        uint8_t seen = 0, ok = 0, b = 0;
+        for (uint8_t k = 0; k < 48; k++) {
+            if (!rx_u8_timeout(&b, 12)) break;
+            if (b == 0x81u && seen) { ok = 1; break; }
+            seen = (b == 0xA5u);
+        }
+        if (!ok) return;
+        _delay_ms(30);
+    }
 
     /* Enable blank-line HSYNC UART RX catch before switching to high baud */
     uart_rx_flush_all();

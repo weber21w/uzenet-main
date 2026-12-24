@@ -2,7 +2,7 @@
  * ag_coproc.c - High-speed ATmega644 <-> ESP8266 Coprocessor transport +
  *               160x88 16-color 4bpp stateless RLE streamer for ArduGolf.
  *
- * Supports BOTH standalone AT+COPROC=1,0 (1.79 Mbaud) and online idle-boundary
+ * Supports BOTH standalone binary PING open (1.79 Mbaud) and online idle-boundary
  * 0x7E/0xA5 muxing inside an active PA7 UzeNet v4 session (894.9 kbaud).
  */
 #include "ag_coproc.h"
@@ -112,10 +112,11 @@ static inline uint8_t rx_u8_try(uint8_t *out) {
         return 1u;
     }
     if (UCSR0A & (1 << RXC0)) {
+        uint8_t sreg = SREG;
         cli();
         uint8_t qh = g_uart_isr_qh;
         uint8_t b = (qt == qh) ? UDR0 : 0u;
-        sei();
+        SREG = sreg;
         if (qt != qh) {
             *out = g_uart_isr_q[qt & 63u];
             g_uart_isr_qt = (uint8_t)(qt + 1u);
@@ -267,10 +268,19 @@ static void send_set_baud(uint32_t baud) {
 }
 
 static uint8_t try_enter_coproc_at(uint16_t ubrr, uint16_t wait_ms) {
+    static const uint8_t p_open[7] PROGMEM = { 0xA5u, 0x01u, 0x00u, 0x00u, 0x00u, 0x00u, 0x7Au };
     ag_uart_cfg_ubrr(ubrr, 1u);
     ag_uart_rx_flush();
-    tx_pstr(PSTR("\r\nAT+COPROC=1,0\r\n"));
-    return wait_for_ok(wait_ms);
+    /* Pause video scanline IRQs AFTER cfg/flush (which call sei()) during the
+     * ~24 ms 9600-baud PONG RX so the 2-byte ATmega644 UART FIFO cannot overrun. */
+    uint8_t sreg = SREG;
+    cli();
+    for (uint8_t k = 0u; k < 7u; k++) ag_uart_tx_u8(pgm_read_byte(p_open + k));
+    uint8_t op = 0u;
+    uint16_t plen = 0u;
+    uint8_t ok = (rx_frame(&op, 0, 0, &plen, wait_ms) && op == COPROC_RSP_PONG) ? 1u : 0u;
+    SREG = sreg;
+    return ok;
 }
 
 static uint8_t try_escape_and_enter_at(uint16_t ubrr, uint16_t wait_ms) {
@@ -279,9 +289,7 @@ static uint8_t try_escape_and_enter_at(uint16_t ubrr, uint16_t wait_ms) {
     _delay_ms(120);
     tx_pstr(PSTR("+++"));
     _delay_ms(1100);
-    ag_uart_rx_flush();
-    tx_pstr(PSTR("\r\nAT+COPROC=1,0\r\n"));
-    return wait_for_ok(wait_ms);
+    return try_enter_coproc_at(ubrr, wait_ms);
 }
 
 uint8_t ag_coproc_init_standalone(void) {

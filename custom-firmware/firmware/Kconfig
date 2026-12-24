@@ -241,7 +241,7 @@ config UN_LAN_TERMINAL
         Small HTTP terminal, enabled explicitly by UNTool; local approval required.
 
 config UN_COPROC
-    bool "Opt-in Uzenet coprocessor mode (AT+COPROC)"
+    bool "Opt-in Uzenet coprocessor mode (binary PING open)"
     default n
     depends on UN_ENABLE && (IDF_TARGET_ESP8266 || IDF_TARGET_ESP32C3)
     help

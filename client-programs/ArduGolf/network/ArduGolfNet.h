@@ -3,7 +3,7 @@
 #include <stdint.h>
 #ifndef AG_ROM_BUILD
 #ifndef AG_ROM_BUILD
-#define AG_ROM_BUILD 2026122305UL
+#define AG_ROM_BUILD 2026122401UL
 #endif
 #endif
 enum { AG_NET_OFF, AG_NET_ENTER, AG_NET_MATCH, AG_NET_PLAY, AG_NET_ERROR };

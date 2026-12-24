@@ -458,30 +458,29 @@ static uint8_t wait_at_ok(uint16_t timeout_ms) {
     return 0u;
 }
 
-/* Fallback standalone AT+COPROC (borrow_net=1 minimal arena, 895K hardware-safe baud) */
+/* Fallback standalone binary PING open (borrow_net=1 minimal arena, 895K hardware-safe baud) */
 static uint8_t try_enter_at_coproc(void) {
-    static const char c0[] PROGMEM = "AT+COPROC=1,0,4096,1\r\n";
-    static const char c1[] PROGMEM = "AT+COPROC=1,0,4096\r\n";
-    static const char c2[] PROGMEM = "AT+COPROC=1,0\r\n";
-    const char *cmds[3] = { c0, c1, c2 };
+    static const uint8_t p0[15] PROGMEM = { 0xA5u,0x01u,0x00u,0x00u,0x08u,0x00u, 0,0,0,0, 0x00u,0x10u,0x01u,0x00u, 0xB1u };
+    static const uint8_t p1[15] PROGMEM = { 0xA5u,0x01u,0x00u,0x00u,0x08u,0x00u, 0,0,0,0, 0x00u,0x10u,0x00u,0x00u, 0x75u };
+    static const uint8_t p2[15] PROGMEM = { 0xA5u,0x01u,0x00u,0x00u,0x08u,0x00u, 0,0,0,0, 0x00u,0x00u,0x00u,0x00u, 0x3Fu };
+    const uint8_t *probes[3] = { p0, p1, p2 };
 
     pa7_set_low(0u);
     for (uint8_t bm = 0u; bm < 2u; bm++) {
         if (bm == 0u) uart_init_9600();
         else          uart_init_115200();
-        tx_pstr(PSTR("\r\nAT\r\n"));
-        tx_flush();
-        if (!wait_at_ok(200u)) {
-            tx_pstr(PSTR("AT\r\n"));
-            tx_flush();
-            if (!wait_at_ok(200u)) continue;
-        }
         uint8_t entered = 0u;
         for (uint8_t ci = 0u; ci < 3u && !entered; ci++) {
             while (UCSR0A & _BV(RXC0)) (void)UDR0;
-            tx_pstr(cmds[ci]);
+            for (uint8_t k = 0u; k < 15u; k++) tx_u8(pgm_read_byte(probes[ci] + k));
             tx_flush();
-            if (wait_at_ok(350u)) entered = 1u;
+            coproc_rsp_pong_t pong;
+            uint8_t op = 0u; uint16_t plen = 0u;
+            if (rx_coproc_frame(&op, (uint8_t *)&pong, sizeof(pong), &plen, 300u) &&
+                op == COPROC_RSP_PONG && plen >= sizeof(pong)) {
+                g_coproc.delta_cap = (pong.reserved & COPROC_EXT_CAP_CCC_DELTA) ? 1u : 0u;
+                entered = 1u;
+            }
         }
         if (!entered) continue;
         while (UCSR0A & _BV(RXC0)) (void)UDR0;

@@ -907,6 +907,26 @@ static uint8_t cp_reset_ucoco_cpu(void) {
     return 1u;
 }
 
+static uint8_t cp_try_open(uint16_t arena_bytes, uint8_t open_flags) {
+    uint8_t op[8] = {
+        0u, 0u, 0u, 0u,
+        (uint8_t)(arena_bytes & 0xFFu), (uint8_t)(arena_bytes >> 8),
+        open_flags, 0u
+    };
+    /* Pause video scanline IRQs during the ~24 ms 9600-baud PONG RX so the
+     * 2-byte ATmega644 hardware UART FIFO cannot overrun during active video. */
+    SetRenderingParameters(FIRST_RENDER_LINE, 0u);
+    uint8_t sreg = SREG;
+    cli();
+    while (UCSR0A & _BV(RXC0)) (void)UDR0;
+    ucp_avr_rx_reset(&g_rx);
+    uint8_t seq = cp_next_seq();
+    ucp_avr_tx_frame(COPROC_CMD_PING, seq, 0u, op, 8u, cp_put, 0);
+    uint8_t ok = cp_wait_rsp(COPROC_RSP_PONG, seq);
+    SREG = sreg;
+    return ok;
+}
+
 static uint8_t ucoco_coproc_init(void) {
     UnPa7Release();
     DDRD |= _BV(PD3);
@@ -915,6 +935,7 @@ static uint8_t ucoco_coproc_init(void) {
     PORTD |= _BV(PD3);
     WaitVsync(25u);
 
+    ucp_avr_rx_init(&g_rx, g_rx_buf, UCOCO_RX_CAP);
     cp_uart_9600();
     while (UCSR0A & _BV(RXC0)) (void)UDR0;
     cp_puts_P(PSTR("AT\r\n"));
@@ -930,13 +951,10 @@ static uint8_t ucoco_coproc_init(void) {
 
     /* Request 30 KiB arena (16 KiB CoCo RAM + VM + LUTs + optional 4K BIOS) */
     g_use_flash_bios = 0u;
-    cp_puts_P(PSTR("AT+COPROC=1,0,30720\r\n"));
-    if (!cp_wait_substr_P(PSTR("OK"), 500000ul)) {
+    if (!cp_try_open(30720u, 0u)) {
         g_use_flash_bios = 1u;
-        cp_puts_P(PSTR("AT+COPROC=1,0,26624\r\n"));
-        if (!cp_wait_substr_P(PSTR("OK"), 500000ul)) {
-            cp_puts_P(PSTR("AT+COPROC=1,0,26624,1\r\n"));
-            if (!cp_wait_substr_P(PSTR("OK"), 500000ul)) { g_init_err = 1u; return 0u; }
+        if (!cp_try_open(26624u, 0u)) {
+            if (!cp_try_open(26624u, 1u)) { g_init_err = 1u; return 0u; }
         }
     }
 

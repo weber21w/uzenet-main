@@ -24,11 +24,10 @@ Measured on real linked ESP8266 `--nano --coproc --lan-room --unmux` builds (IPv
 - See [OS_RUNTIME.md](OS_RUNTIME.md) for the minimal ATmega644 OS runtime contract (`borrow_net`, `AT+UNMUX`, and `COPROC_CMD_UMX_IO`).
 
 ## Entry, Exit & UART Muxing
-- Query: `AT+COPROC?` → `+COPROC:1,1` / `OK`
-- Standalone enter: `AT+COPROC=<mode>[,<baud>[,<arena_bytes>[,<borrow_net>]]]` (`mode=1` UART; `mode=0` exits)
-  - `borrow_net=1` borrows idle static `un_client` (`7,360 B`) directly as the arena with zero heap allocation (`uc_reset(&un_client)` on exit; falls back to heap under `CONFIG_UN_LAZY_CLIENT`).
-  - `"\r\nOK\r\n"` is emitted raw **before** activating the TX fence (`ucp_active = true`).
-  - `baud` switches UART after `uart_wait_tx_done()`; `COPROC_CMD_EXIT` restores saved baud.
+- **Zero-AT Binary Probe Entry** (replaces legacy `AT+COPROC`): send a CRC-8-verified `COPROC_CMD_PING` (`0xA5 0x01`) frame (`len=0` for defaults, or `len=8` `coproc_cmd_ping_open_t` `{ baud, arena_bytes, flags, 0 }` with `COPROC_OPEN_FLAG_BORROW_NET` bit 0).
+  - `COPROC_OPEN_FLAG_BORROW_NET` borrows idle static `un_client` (`7,360 B`) directly as the arena with zero heap allocation (`uc_reset(&un_client)` on exit; falls back to heap under `CONFIG_UN_LAZY_CLIENT`).
+  - `COPROC_RSP_PONG` is emitted at the current baud before switching UART to `baud` (if non-zero); `COPROC_CMD_EXIT` restores saved baud.
+  - Binary diagnostics (`COPROC_CMD_DIAG = 0x59`) and `COPROC_CMD_FW_INFO = 0x56` replace legacy `AT+UNDIAG?`.
 - Online muxing (inside an active PA7 UzeNet session): a `0xA5` or `0xA6` byte when `un_session.rx.count == 0 && !(un_session.rx.flags & 2)` routes that frame to the coprocessor (`12 KiB → 8 KiB → 1 KiB` graceful ESP8266 fallback ladder / `16 KiB` CUEX online arena).
 
 ### ATmega644 Baud Dividers (`28,636,360 Hz`)

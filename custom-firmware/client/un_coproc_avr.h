@@ -109,6 +109,19 @@ static inline void ucp_avr_tx_frame(uint8_t opcode, uint8_t seq, uint8_t flags,
     if (!(flags & COPROC_FLAG_NO_CRC)) put_fn(user, crc);
 }
 
+/* Binary Coprocessor entry probe (replaces AT+COPROC): sends a CRC-8-verified
+ * COPROC_CMD_PING frame with optional baud/arena/borrow_net parameters.
+ * Expect COPROC_RSP_PONG (0x81) at the current baud before switching UART baud. */
+static inline void ucp_avr_tx_open(uint8_t seq, uint32_t baud, uint16_t arena_bytes,
+                                   uint8_t open_flags, ucp_avr_put_fn_t put_fn, void *user) {
+    coproc_cmd_ping_open_t op;
+    op.baud = baud;
+    op.arena_bytes = arena_bytes;
+    op.flags = open_flags;
+    op.reserved = 0u;
+    ucp_avr_tx_frame(COPROC_CMD_PING, seq, 0u, &op, (uint16_t)sizeof(op), put_fn, user);
+}
+
 /* Caller-buffered streaming RX parser (fits whatever SRAM budget the game has). */
 typedef struct {
     uint8_t     *buf;

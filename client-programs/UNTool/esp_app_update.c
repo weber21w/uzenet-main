@@ -104,9 +104,57 @@ u8 EspAppUpdateFromBundle(EspProgressFn progress,u8* block){
     return 0;
 #endif
 }
+static u8 cp_wait_frame(u8 want_op, u8 *pay, u8 cap, u16 max_frames){
+    u8 hdr[6], hp=0, plen=0, got=0;
+    for(u16 f=0;f<max_frames;f++){
+        s16 c;
+        while((c=EspUartGet())>=0){
+            u8 b=(u8)c;
+            if(hp==0){if(b==0xA5u)hdr[hp++]=b;continue;}
+            if(hp<6){
+                hdr[hp++]=b;
+                if(hp==6){
+                    if(hdr[5]!=0 || hdr[4]>48){hp=0;continue;}
+                    plen=(u8)(hdr[4]+((hdr[3]&4u)?0u:1u));
+                    got=0;
+                    if(plen==0)return hdr[1]==want_op;
+                }
+                continue;
+            }
+            if(got<hdr[4] && got<cap && pay)pay[got]=b;
+            if(++got>=plen){
+                if(hdr[1]==want_op)return 1;
+                hp=0;
+            }
+        }
+        WaitVsync(1);
+    }
+    return 0;
+}
+static u32 esp_fw_build_binary(void){
+    static const u8 p_open[7] PROGMEM={0xA5u,0x01u,0x00u,0x00u,0x00u,0x00u,0x7Au};
+    static const u8 p_fw[6]   PROGMEM={0xA5u,0x56u,0x01u,0x04u,0x00u,0x00u};
+    static const u8 p_ex[6]   PROGMEM={0xA5u,0xFFu,0x02u,0x05u,0x00u,0x00u};
+    u8 rsp[16];
+    EspUartFlushRx();
+    for(u8 i=0;i<7;i++)EspUartPut(pgm_read_byte(p_open+i));
+    if(!cp_wait_frame(0x81u,0,0,28))return 0;
+    for(u8 i=0;i<6;i++)EspUartPut(pgm_read_byte(p_fw+i));
+    u8 ok=cp_wait_frame(0xD6u,rsp,sizeof(rsp),28);
+    for(u8 i=0;i<6;i++)EspUartPut(pgm_read_byte(p_ex+i));
+    WaitVsync(2);
+    EspUartFlushRx();
+    if(!ok)return 0;
+    ESP_MODE(ESP_MODE_AT);
+    return (u32)rsp[0]|((u32)rsp[1]<<8)|((u32)rsp[2]<<16)|((u32)rsp[3]<<24);
+}
 u32 __attribute__((noinline)) EspFirmwareBuild(void){
     char line[64];u8 used=0,beacon=0;u32 build=0;
     ESP_MODE(ESP_MODE_UNKNOWN);
+    /* Try binary Coprocessor FW_INFO first (current firmware without AT+UNDIAG?). */
+    build=esp_fw_build_binary();
+    if(build)return build;
+    /* Legacy fallback for upgrading pre-binary UzeNet firmware still exposing AT+UNDIAG?. */
     EspUartFlushRx();EspUartWrite_P(PSTR("AT+UNDIAG?\r\n"));
     for(u16 frame=0;frame<300;frame++){
         s16 c;
