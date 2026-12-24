@@ -108,7 +108,16 @@ def verify_uzenet_session_info(cookie_header: str) -> dict | None:
                         is_admin = True
                 except sqlite3.OperationalError:
                     pass
-            return {"uid": uid, "user": str(row[0]), "is_admin": is_admin}
+            can_files = is_admin
+            if not can_files:
+                try:
+                    if con.execute(
+                        "SELECT 1 FROM user_permissions WHERE user_id=? AND permission='unos.files'", (uid,)
+                    ).fetchone():
+                        can_files = True
+                except sqlite3.OperationalError:
+                    pass
+            return {"uid": uid, "user": str(row[0]), "is_admin": is_admin, "can_files": can_files}
         finally:
             con.close()
     except Exception:
@@ -1776,8 +1785,9 @@ _UNOS_FILES_HTML = """<!DOCTYPE html>
       </div>
     </div>
     <div id="guestBox" class="hidden" style="margin-top:14px;padding:14px;border-radius:8px;background:#1e293b;">
-      <strong>Registered UzeNet accounts only.</strong> Guests have read-only <code>S:/</code> access in UNOS and cannot upload server files.
-      <div style="margin-top:10px;"><a class="uf-btn" style="background:#2563eb;border-color:#3b82f6;color:#fff;" href="/">Sign in to UzeNet</a></div>
+      <strong id="blockTitle">Registered UzeNet accounts only.</strong>
+      <span id="blockDesc">Guests have read-only <code>S:/</code> access in UNOS and cannot upload server files.</span>
+      <div id="signInRow" style="margin-top:10px;"><a class="uf-btn" style="background:#2563eb;border-color:#3b82f6;color:#fff;" href="/">Sign in to UzeNet</a></div>
     </div>
   </div>
 
@@ -1823,11 +1833,23 @@ _UNOS_FILES_HTML = """<!DOCTYPE html>
       const r = await fetch("/unos-files/api/list?scope=" + encodeURIComponent(scope), { credentials: "same-origin" });
       if (r.status === 401) {
         $("userLine").textContent = "Not signed in (or signed in as ephemeral guest)";
+        $("blockTitle").textContent = "Registered UzeNet accounts only. ";
+        $("blockDesc").innerHTML = "Guests have read-only <code>S:/</code> access in UNOS and cannot upload server files.";
+        $("signInRow").classList.remove("hidden");
         $("guestBox").classList.remove("hidden");
         $("mainBox").classList.add("hidden");
         return;
       }
       const d = await r.json();
+      if (r.status === 403 && scope !== "mac") {
+        $("userLine").textContent = "Signed in, but UNOS H:/ Drive privilege is not enabled";
+        $("blockTitle").textContent = "Permission required (unos.files). ";
+        $("blockDesc").textContent = d.error || "An administrator must enable the UNOS H:/ Drive checkbox for your account in the Admin panel.";
+        $("signInRow").classList.add("hidden");
+        $("guestBox").classList.remove("hidden");
+        $("mainBox").classList.add("hidden");
+        return;
+      }
       if (!r.ok) { setMsg(d.error || "Error loading files", true); return; }
       $("guestBox").classList.add("hidden");
       $("mainBox").classList.remove("hidden");
@@ -1942,10 +1964,13 @@ def handle_files_http(conn, req_bytes: bytes, netfs_ref, script_dir: pathlib.Pat
             _http_send(conn, "404 Not Found", "text/plain", b"Not Found")
             return
 
-        # Strict registered non-guest session check!
+        # Strict registered non-guest session + per-user unos.files permission check!
         sess = verify_uzenet_session_info(hdrs.get("cookie", ""))
         if not sess:
             _http_json(conn, "401 Unauthorized", {"error": "Registered UzeNet account required (guests cannot access H:/)"})
+            return
+        if not sess.get("can_files"):
+            _http_json(conn, "403 Forbidden", {"error": "UNOS H:/ Drive permission (unos.files) is not enabled for your account. Ask an admin to grant it in the Admin panel."})
             return
 
         scope = (qs.get("scope", ["home"])[0] or "home").lower()

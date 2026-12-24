@@ -25,6 +25,7 @@ const permissionLabels = {
 	"external.proxy":"External proxy",
 	"ssh.use":"SSH",
 	"browser.use":"Web browser",
+	"unos.files":"UNOS H:/ Drive",
 	"developer.upload":"Developer upload",
 	"admin.access":"Administration"
 };

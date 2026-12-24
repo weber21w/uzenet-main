@@ -26,6 +26,7 @@ KNOWN_PERMISSIONS = (
     "external.proxy",
     "ssh.use",
     "browser.use",
+    "unos.files",
     "developer.upload",
     "admin.access",
 )
