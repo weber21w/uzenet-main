@@ -233,7 +233,7 @@ def main():
                 raise SystemExit('BL6 boot transport missing: '+symbol)
     # Round admission is a host-tested prototype; the browser bridge header
     # is server-only. Neither belongs to the ESP firmware overlay.
-    prototypes = {'un_round.h', 'un_round.c', 'un_browser.h'}
+    prototypes = {'un_round.h', 'un_round.c', 'un_browser.h', 'un_voice_core.h', 'un_voice_core.c'}
     installed = {p: tree/'main/un'/p.name for folder in ('include','src')
                  for p in (ROOT/folder).glob('*') if p.is_file() and p.name not in prototypes}
     installed.update({ROOT/'firmware'/name: tree/'main/interface/uart'/name for name in ('un_esp.inc','un_coproc.inc','un_lan_room.inc','un_lan.inc','un_lan_page.h','un_net.inc','un_boot.inc','un_boot_browser.inc','un_boot6.inc','un_rx_filter.inc','un_network_bench.inc','un_beacon_trace.inc','un_link_liveness.inc','un_saved_link.inc','un_tls_session.inc','un_crash.inc')})

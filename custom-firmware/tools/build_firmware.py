@@ -371,7 +371,9 @@ if args.coproc:
         '#undef MBEDTLS_CIPHER_MODE_CFB\n'
         '#undef MBEDTLS_CIPHER_MODE_OFB\n'
         '#undef MBEDTLS_CIPHER_MODE_XTS\n'
-        '#undef MBEDTLS_SSL_CBC_RECORD_SPLITTING\n')
+        '#undef MBEDTLS_SSL_CBC_RECORD_SPLITTING\n'
+        '#undef MBEDTLS_PKCS12_C\n'
+        '#undef MBEDTLS_PKCS5_C\n')
     extra_flags=' -I'+str(tree/'build')+' -DMBEDTLS_USER_CONFIG_FILE=\\"un_mbedtls_trim.h\\"'
 # Relative assertion paths keep firmware reproducible and save flash on 1/2 MiB.
 subprocess.check_call(['cmake','-S',str(tree),'-B',str(tree/'build'),'-G','Ninja',
