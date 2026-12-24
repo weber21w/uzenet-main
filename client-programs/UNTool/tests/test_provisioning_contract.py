@@ -33,7 +33,7 @@ assert f'AT+CIPRECONNINTV={c["reconnect_interval_100ms"]}' in assoc
 assert c['sntp_enabled'] is True and c['sntp_timezone']==0
 assert f'AT+CIPSNTPCFG=1,{c["sntp_timezone"]}' in assoc
 assert f'AT+UART_DEF={c["persistent_uart_baud"]},8,1,0,0' in assoc
-assert f'AT+UNLINKSAVE=\\"%s\\",%u,\\"{c["saved_link_type"]}\\",0' in assoc
+assert 'EspCoprocLinkSave(' in assoc and 'AT+UN' not in assoc
 assert '0x37u' in assoc and '0x38u' in assoc
 for part,src in ((c['client_ca_partition'],ca),(c['client_cert_partition'],cert),(c['client_key_partition'],cert)):
     assert f'"{part}"' in src

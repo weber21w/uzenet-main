@@ -249,40 +249,5 @@ static void un_lan_room_tick(void) {
     ur_core_tick(ulr_room, &pl);
 }
 
-static uint8_t un_query_unroom(uint8_t *cmd_name) {
-    (void)cmd_name;
-    char buf[48];
-    unsigned seats = 0;
-    if (ulr_room && ulr_room->used) {
-        uint8_t c = ulr_room->claimed;
-        seats = (unsigned)((c & 1u) + ((c >> 1) & 1u) + ((c >> 2) & 1u) + ((c >> 3) & 1u));
-    }
-    int n = snprintf(buf, sizeof(buf), "+UNROOM:%u,%u,%u,%u\r\n",
-                     (unsigned)ulr_mode, (unsigned)ulr_slot, seats,
-                     (unsigned)UNROOM_DEFAULT_PORT);
-    if (n > 0) esp_at_port_write_data((uint8_t *)buf, (size_t)n);
-    return ESP_AT_RESULT_CODE_OK;
-}
-
-static uint8_t un_setup_unroom(uint8_t para_num) {
-    int32_t mode = 0, slot = 0;
-    if (!un_ready || para_num < 1 || para_num > 2) return ESP_AT_RESULT_CODE_ERROR;
-    if (esp_at_get_para_as_digit(0, &mode) != ESP_AT_PARA_PARSE_RESULT_OK)
-        return ESP_AT_RESULT_CODE_ERROR;
-    if (para_num >= 2 && esp_at_get_para_as_digit(1, &slot) != ESP_AT_PARA_PARSE_RESULT_OK)
-        return ESP_AT_RESULT_CODE_ERROR;
-    if (mode < UNROOM_MODE_OFF || mode > UNROOM_MODE_AUTO ||
-        slot < 0 || slot > (int32_t)UNROOM_MAX_SLOT)
-        return ESP_AT_RESULT_CODE_ERROR;
-    if (mode == UNROOM_MODE_OFF) {
-        ulr_stop();
-        return ESP_AT_RESULT_CODE_OK;
-    }
-    ulr_stop();
-    ulr_mode = (uint8_t)mode;
-    ulr_slot = (uint8_t)slot;
-    /* Actual SoftAP bring-up / scan is deferred until UE_START supplies config[19]
-     * so the 644 sends zero game-ID strings, SSIDs, or passwords. */
-    return ESP_AT_RESULT_CODE_OK;
-}
+/* SoftAP LAN room query/setup is served via binary COPROC_CMD_SYS_CTL (un_sys_ctl.inc). */
 #endif

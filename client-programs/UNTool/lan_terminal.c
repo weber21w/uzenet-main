@@ -6,6 +6,7 @@
 #include "../../uzenet-common/lan_terminal.h"
 #include "platform_uart.h"
 #include "esp_at_cmd.h"
+#include "esp_coproc_ctl.h"
 #include "esp_hw.h"
 #include "esp_cfg.h"
 #include "ui_log.h"
@@ -36,7 +37,7 @@ static void __attribute__((noinline)) lan_session(void){
  /* Runtime socket only. Saved SSL autoconnect and certificate stay untouched. */
  (void)EspAtRun_P(PSTR("AT+CIPCLOSE"),120,&result);
  if(!EspAtRun_P(PSTR("AT+CIPMODE=0"),120,&result))goto failed;
- if(!EspAtRun_P(PSTR("AT+UNLAN=8077"),120,&result)){
+ if(!EspCoprocLanStart(8077u)){
   UI_LOG_ADD("LAN terminal firmware is not available");
   UI_LOG_ADD("Requires the LAN-terminal ESP candidate build");goto failed;
  }

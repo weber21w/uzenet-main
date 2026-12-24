@@ -89,7 +89,7 @@ class ConsoleDevices:
             self.store.rename_device(uid, device_id, field(parts[4], 40), ip)
             return text_response(["Device renamed."])
         if action == "REPAIR" and len(parts) == 4:
-            invite, _ = self.store.create_replacement_invite(uid, device_id, expires_seconds=600,
+            invite, _ = self.store.create_replacement_invite(uid, device_id, expires_seconds=3600,
                 created_by=uid, note="UNTool repair / renew", remote_ip=ip)
             return session_response(PairingStore(self.store).resume_invite(uid, invite["id"], ip))
         if action == "FINGERPRINT" and len(parts) == 4:

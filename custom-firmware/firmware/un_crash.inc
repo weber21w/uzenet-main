@@ -46,18 +46,4 @@ void __wrap_esp_restart(void){
     __real_esp_restart();
 }
 
-static uint8_t un_crash_query(uint8_t *name){
-    char reply[64];(void)name;
-    bool saved=un_crash_valid();
-    int n=snprintf(reply,sizeof reply,"+UNCRASH:%u,%u,%u,0x%08x,0x%08x\r\n",
-        (unsigned)esp_reset_reason(),saved?(unsigned)(un_crash[0]>>16&15u):0u,
-        saved?(unsigned)(un_crash[0]>>8&255u):0u,saved?(unsigned)un_crash[1]:0u,
-        saved?(unsigned)un_crash[2]:0u);
-    esp_at_port_write_data((uint8_t *)reply,n);
-    return ESP_AT_RESULT_CODE_OK;
-}
-static uint8_t un_crash_clear(uint8_t *name){
-    (void)name;
-    un_crash[0]=0;
-    return ESP_AT_RESULT_CODE_OK;
-}
+/* Crash record queries/clears are served via binary COPROC_CMD_SYS_CTL (un_sys_ctl.inc). */

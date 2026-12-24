@@ -1,4 +1,5 @@
 #include "esp_app_update.h"
+#include "esp_coproc_ctl.h"
 #include "esp_rom.h"
 #include "platform_sd.h"
 #include "flash_text.h"
@@ -104,97 +105,10 @@ u8 EspAppUpdateFromBundle(EspProgressFn progress,u8* block){
     return 0;
 #endif
 }
-static u8 cp_wait_frame(u8 want_op, u8 *pay, u8 cap, u16 max_frames){
-    u8 hdr[6], hp=0, plen=0, got=0;
-    for(u16 f=0;f<max_frames;f++){
-        s16 c;
-        while((c=EspUartGet())>=0){
-            u8 b=(u8)c;
-            if(hp==0){if(b==0xA5u)hdr[hp++]=b;continue;}
-            if(hp<6){
-                hdr[hp++]=b;
-                if(hp==6){
-                    if(hdr[5]!=0 || hdr[4]>48){hp=0;continue;}
-                    plen=(u8)(hdr[4]+((hdr[3]&4u)?0u:1u));
-                    got=0;
-                    if(plen==0)return hdr[1]==want_op;
-                }
-                continue;
-            }
-            if(got<hdr[4] && got<cap && pay)pay[got]=b;
-            if(++got>=plen){
-                if(hdr[1]==want_op)return 1;
-                hp=0;
-            }
-        }
-        WaitVsync(1);
-    }
-    return 0;
-}
-static u32 esp_fw_build_binary(void){
-    static const u8 p_open[7] PROGMEM={0xA5u,0x01u,0x00u,0x00u,0x00u,0x00u,0x7Au};
-    static const u8 p_fw[6]   PROGMEM={0xA5u,0x56u,0x01u,0x04u,0x00u,0x00u};
-    static const u8 p_ex[6]   PROGMEM={0xA5u,0xFFu,0x02u,0x05u,0x00u,0x00u};
-    u8 rsp[16];
-    EspUartFlushRx();
-    for(u8 i=0;i<7;i++)EspUartPut(pgm_read_byte(p_open+i));
-    if(!cp_wait_frame(0x81u,0,0,28))return 0;
-    for(u8 i=0;i<6;i++)EspUartPut(pgm_read_byte(p_fw+i));
-    u8 ok=cp_wait_frame(0xD6u,rsp,sizeof(rsp),28);
-    for(u8 i=0;i<6;i++)EspUartPut(pgm_read_byte(p_ex+i));
-    WaitVsync(2);
-    EspUartFlushRx();
-    if(!ok)return 0;
-    ESP_MODE(ESP_MODE_AT);
-    return (u32)rsp[0]|((u32)rsp[1]<<8)|((u32)rsp[2]<<16)|((u32)rsp[3]<<24);
-}
 u32 __attribute__((noinline)) EspFirmwareBuild(void){
-    char line[64];u8 used=0,beacon=0;u32 build=0;
     ESP_MODE(ESP_MODE_UNKNOWN);
-    /* Try binary Coprocessor FW_INFO first (current firmware without AT+UNDIAG?). */
-    build=esp_fw_build_binary();
-    if(build)return build;
-    /* Legacy fallback for upgrading pre-binary UzeNet firmware still exposing AT+UNDIAG?. */
-    EspUartFlushRx();EspUartWrite_P(PSTR("AT+UNDIAG?\r\n"));
-    for(u16 frame=0;frame<300;frame++){
-        s16 c;
-        while((c=EspUartGet())>=0){
-            /* Room's two payload bytes are binary, including CR/LF/NUL.
-             * Consume a complete beacon before applying text framing. */
-            if(beacon>=2){if(--beacon==1)beacon=0;continue;}
-            if(beacon==1){
-                beacon=0;
-                if(c=='M'){beacon=3;continue;}
-                if(used==sizeof(line)-1){memmove(line,line+1,sizeof(line)-2);used--;}
-                line[used++]='!';
-            }
-            if(c=='!'){beacon=1;continue;}
-            if(c=='\r')continue;
-            if(c=='\n'){
-                line[used]=0;
-                /* Match the exact suffix after unsolicited startup bytes. */
-                /* Late replies to a preceding command do not terminate this
-                 * query before its identity record has actually arrived. */
-                if(used==2 && !memcmp_P(line,PSTR("OK"),2)){ESP_MODE(ESP_MODE_AT);if(build)return build;}
-                if(used==5 && !memcmp_P(line,PSTR("ERROR"),5)){ESP_MODE(ESP_MODE_AT);if(build)return 0;}
-                if(used>=58 && !memcmp_P(line+used-58,PSTR("+UNDIAG:0,"),10)){
-                    u32 id=0;u8 valid=1;
-                    for(u8 i=0;i<48;i++){
-                        char h=line[used-48+i];u8 digit=h>='0'&&h<='9'?h-'0':h>='a'&&h<='f'?h-'a'+10:255;
-                        if(digit>15){valid=0;break;}
-                        if(i<8){u8* bytes=(u8*)&id;bytes[i/2]=(bytes[i/2]<<4)|digit;}
-                    }
-                    build=valid?id:0;
-                }
-                used=0;
-            }else{
-                if(used==sizeof(line)-1){memmove(line,line+1,sizeof(line)-2);used--;}
-                line[used++]=(char)c;
-            }
-        }
-        WaitVsync(1);
-    }
-    return 0;
+    /* Query binary Coprocessor FW_INFO (0xA5 0x56). */
+    return EspCoprocFwBuild();
 }
 u8 EspAppUpdateVerifyBuild(void){
     return expected_build && EspFirmwareBuild()==expected_build;

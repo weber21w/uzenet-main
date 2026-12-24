@@ -157,6 +157,13 @@ static int ucp_diag_page(void *user, uint8_t page, uint8_t out[24], uint8_t *tot
     return un_diag_page(page, out) ? 0 : -1;
 }
 
+/* Defined in un_sys_ctl.inc after all subsystem .inc files are included. */
+static int ucp_sys_ctl(void *user, const coproc_cmd_sys_ctl_t *cmd,
+                       const uint8_t *data, uint16_t data_len,
+                       uint8_t *out_status, uint8_t *out_buf,
+                       uint16_t out_cap, uint16_t *out_len);
+static void ucp_run_post_exit_action(void);
+
 static uint32_t ucp_trng(void *user) {
     (void)user;
 #ifdef CONFIG_IDF_TARGET_ESP8266
@@ -398,6 +405,7 @@ static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, bool borrow_net) 
     plat.clock_io_fn = ucp_clock_io;
     plat.fw_info_fn = ucp_fw_info;
     plat.diag_page_fn = ucp_diag_page;
+    plat.sys_ctl_fn = ucp_sys_ctl;
 #ifdef CONFIG_ESP8266_DEFAULT_CPU_FREQ_MHZ
     plat.cpu_mhz = (uint16_t)CONFIG_ESP8266_DEFAULT_CPU_FREQ_MHZ;
 #elif defined(CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ)
@@ -531,6 +539,7 @@ static bool ucp_tick(void) {
     xSemaphoreGive(un_tx_lock);
     xSemaphoreGive(un_rx_lock);
     if (!still_active) {
+        ucp_run_post_exit_action();
         int32_t pending = at_port_get_data_length();
         if (pending > 0) esp_at_port_recv_data_notify(pending, portMAX_DELAY);
     }

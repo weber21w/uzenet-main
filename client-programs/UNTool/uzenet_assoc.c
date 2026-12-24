@@ -1,6 +1,8 @@
+#include "flash_text.h"
 #include "uzenet_assoc.h"
 #include "platform_uart.h"
 #include "esp_at_cmd.h"
+#include "esp_coproc_ctl.h"
 #include "esp_mode.h"
 #include <stdio.h>
 #include <string.h>
@@ -8,6 +10,19 @@
 
 u8 uzenet_ssl_failure;
 void (*uzenet_ssl_progress)(u8 stage,u8 attempt);
+static u8 assoc_diag_code;
+PGM_P UzenetAssocDiagText_P(void){
+	if(!assoc_diag_code) return 0;
+	static const char texts[] PROGMEM=
+		"ESP unresponsive after reboot\0"
+		"ESP crash/WDT during TLS (power?)\0"
+		"TLS cert/key handshake rejected\0"
+		"DNS failed for UzeNet server\0"
+		"TCP :34567 blocked or timed out\0"
+		"No Wi-Fi IP after ESP reboot\0"
+		"NTP clock unsynced (UDP 123?)";
+	return FlashText(texts,(unsigned int)(assoc_diag_code-1u),6);
+}
 static void ssl_stage(u8 stage,u8 attempt){if(uzenet_ssl_progress)uzenet_ssl_progress(stage,attempt);}
 
 #define UZENET_PORT 34567u
@@ -31,8 +46,8 @@ static void __attribute__((noinline)) detect_tls_family(void){
     else if(EspAtWifiConnected())esp_tls_family=(esp_wifi_families&1)?1:2;
 }
 /* The caller has just ensured AT command mode and detected the TLS family.
- * Save UzeNet's link privately via AT+UNLINKSAVE without modifying stock
- * AT+SAVETRANSLINK or persisting CIPMODE=1 / CIPSSLCCONF. */
+ * Save UzeNet's link privately via binary COPROC_SYS_LINK_SAVE without
+ * modifying stock AT+SAVETRANSLINK or persisting CIPMODE=1 / CIPSSLCCONF. */
 static u8 __attribute__((noinline)) config_saved_link(const char* host){
 	EspAtResult r; char cmd[72];
 	(void)EspAtRun_P(PSTR("AT+CIPCLOSE"),90,&r);
@@ -48,8 +63,7 @@ static u8 __attribute__((noinline)) config_saved_link(const char* host){
 	if(!EspAtRun(cmd,120,&r)) return 0u;
 	if(!EspAtRun_P(PSTR("AT+UART_DEF=9600,8,1,0,0"),180,&r)) return 0u;
 	if(esp_tls_family==2&&!EspAtRun_P(PSTR("AT+CIPV6=1"),90,&r))return 0;
-	sprintf_P(cmd,esp_tls_family==2?PSTR("AT+UNLINKSAVE=\"%s\",%u,\"SSLv6\",0"):PSTR("AT+UNLINKSAVE=\"%s\",%u,\"SSL\",0"),host,UZENET_PORT);
-	return EspAtRun(cmd,180,&r);
+	return EspCoprocLinkSave(host,UZENET_PORT,esp_tls_family==2?1u:0u);
 }
 
 static void link_wait(u16 frames){
@@ -122,8 +136,10 @@ u8 UzenetCheckSavedLink(void){
 }
 
 static u8 verify_raw_link(u8 boot_wait){
-    /* A ping proves passthrough without choosing a ROM on the Room socket. */
-    for(u8 attempt=0;attempt<(boot_wait?8u:12u);attempt++){
+    /* A ping proves passthrough without choosing a ROM on the Room socket.
+     * Allow up to ~38s after boot so slow mesh Wi-Fi, DHCP, SNTP, and
+     * 80 MHz ESP8266 mbedTLS handshakes can finish cleanly. */
+    for(u8 attempt=0;attempt<(boot_wait?15u:12u);attempt++){
         ssl_stage(UZSSL_WAIT,attempt+1);
         if(attempt)link_wait(60);
         else if(boot_wait)link_wait(120);
@@ -157,16 +173,14 @@ static u8 __attribute__((noinline)) resume_ssl(void){
     return 0;
 }
 /* Deferred-link firmware boots holding the saved link, in AT mode.
- * AT+UNLINK starts it: OK, then "\r\n>" and passthrough. With nothing
- * held, or on older firmware, the reply is ERROR. */
+ * Binary COPROC_SYS_LINK_START starts it and emits "\r\n>" for passthrough. */
 static u8 __attribute__((noinline)) start_held_link(void){
-    EspAtResult r;
-    return EspAtRunRaw("AT+UNLINK",120,&r) && wait_raw_byte('>',120);
+    return EspCoprocLinkStart() && wait_raw_byte('>',180);
 }
 /* After a reset: a saved link that starts at boot prints "\r\n>". If
- * none comes, the firmware may be holding it: start it. */
+ * none comes, the firmware is holding it: start it via binary SYS_CTL. */
 static u8 boot_link(void){
-    return wait_raw_byte('>',240) || start_held_link();
+    return wait_raw_byte('>',300) || start_held_link();
 }
 /* Start a held link and prove it with a ping. 1 on success. */
 static u8 __attribute__((noinline)) resume_held_link(void){
@@ -253,19 +267,38 @@ static u8 __attribute__((noinline)) reboot_esp(void){
 	EspAtResult r;
 	return EspAtRun_P(PSTR("AT+RST"),180,&r);
 }
+/* Collect actionable diagnosis on Step 5/5 failure using stock AT +
+ * binary SYS_CTL (crash record + SSL timing/error details). */
+static void __attribute__((noinline)) diagnose_saved_link_failure(void){
+	assoc_diag_code=0;
+	if(!EspAtEnsureCommandMode()){ assoc_diag_code=1; return; }
+	EspCoprocCrash cr;
+	if(EspCoprocSysCtl(ESP_COPROC_SYS_CRASH_GET,0,0,0,&cr,sizeof(cr),0) &&
+	   cr.valid && (cr.kind==1u || cr.kind==2u)){ assoc_diag_code=2; return; }
+	EspCoprocSslInfo si;
+	if(EspCoprocSysCtl(ESP_COPROC_SYS_SSL_INFO,0,0,0,&si,sizeof(si),0)){
+		if(si.err_count && (si.last_tls_err || si.last_cert_flags)){ assoc_diag_code=3; return; }
+		if(si.attempts && !si.dns_ms){ assoc_diag_code=4; return; }
+		if(si.dns_ms && !si.tcp_ms){ assoc_diag_code=5; return; }
+	}
+	EspAtResult r;
+	if(EspAtRun_P(PSTR("AT+CIPSTATUS"),90,&r) && !r.wifi_has_ip && !r.ssl_link){ assoc_diag_code=6; return; }
+	if(EspAtRun_P(PSTR("AT+CIPSNTPTIME?"),90,&r) && !r.ntp_time[0]){ assoc_diag_code=7; return; }
+}
+
 UzenetAssocResult __attribute__((noinline)) UzenetConfigureAndVerifySavedLink(const char* host){
+	assoc_diag_code=0;
 	if(!host || !host[0]) return UZASSOC_SSL_CONFIG_FAIL;
 	if(!EspAtEnsureCommandMode()) return UZASSOC_AT_FAIL;
 	if(!esp_tls_family)detect_tls_family();
 	if(!config_saved_link(host)) return UZASSOC_SAVE_LINK_FAIL;
-	/* SAVETRANSLINK takes effect after reboot. AT+RST normally returns OK before
-	 * reset; after reset the persisted UART default is 9600 and the saved SSL
-	 * connection enters passthrough without further AVR AT setup. */
+	/* Saved UzeNet link takes effect after reboot. AT+RST normally returns OK
+	 * before reset; after reset the persisted UART default is 9600. */
 	if(!reboot_esp()) return UZASSOC_REBOOT_FAIL;
 	EspUartReopen(9600UL);
-    if(!boot_link()) return UZASSOC_LINK_PING_FAIL;
+    if(!boot_link()){ diagnose_saved_link_failure(); return UZASSOC_LINK_PING_FAIL; }
     UzenetAssocResult result=verify_raw_saved_link();
-    if(result!=UZASSOC_OK) return result;
+    if(result!=UZASSOC_OK){ diagnose_saved_link_failure(); return result; }
     /* The certificate proof selected UNTOOL00 on this Room socket. A title
      * needs a fresh login, not another ROM_IDENTIFY on that selected session.
      * Reboot from the saved settings, then prove only the raw link so the
@@ -273,7 +306,8 @@ UzenetAssocResult __attribute__((noinline)) UzenetConfigureAndVerifySavedLink(co
     if(!EspAtExitPassthrough()) return UZASSOC_AT_FAIL;
     if(!reboot_esp()) return UZASSOC_REBOOT_FAIL;
     EspUartReopen(9600UL);
-    return boot_link() && verify_raw_link(1)?UZASSOC_OK:UZASSOC_LINK_PING_FAIL;
+    if(!boot_link() || !verify_raw_link(1)){ diagnose_saved_link_failure(); return UZASSOC_LINK_PING_FAIL; }
+    return UZASSOC_OK;
 }
 
 PGM_P UzenetAssocResultText_P(UzenetAssocResult result){

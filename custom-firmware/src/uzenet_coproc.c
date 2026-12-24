@@ -6190,6 +6190,36 @@ btc_done:
             break;
         }
 
+        case COPROC_CMD_SYS_CTL: {
+            if (hdr->length < sizeof(coproc_cmd_sys_ctl_t)) {
+                send_err_len(send_fn, u, hdr); return;
+            }
+            coproc_cmd_sys_ctl_t cmd; memcpy(&cmd, payload, sizeof(cmd));
+            uint8_t out_frame[sizeof(coproc_rsp_sys_ctl_t) + 96u];
+            coproc_rsp_sys_ctl_t rsp;
+            rsp.op = cmd.op;
+            rsp.status = COPROC_SYS_ST_UNSUPPORTED;
+            uint16_t out_len = 0u;
+            if (ctx->plat.sys_ctl_fn) {
+                (void)ctx->plat.sys_ctl_fn(
+                    u, &cmd,
+                    payload + sizeof(cmd), (uint16_t)(hdr->length - sizeof(cmd)),
+                    &rsp.status,
+                    out_frame + sizeof(rsp),
+                    (uint16_t)(sizeof(out_frame) - sizeof(rsp)),
+                    &out_len);
+                if (out_len > sizeof(out_frame) - sizeof(rsp))
+                    out_len = (uint16_t)(sizeof(out_frame) - sizeof(rsp));
+            }
+            memcpy(out_frame, &rsp, sizeof(rsp));
+            send_fn(u, COPROC_RSP_SYS_CTL, seq, out_frame, (uint16_t)(sizeof(rsp) + out_len));
+            if (rsp.status == COPROC_SYS_ST_OK &&
+                (cmd.op == COPROC_SYS_LINK_START || cmd.op == COPROC_SYS_LAN_START)) {
+                ctx->exit_requested = 1u;
+            }
+            break;
+        }
+
         case COPROC_CMD_FLASH_WRITE: {
             if (hdr->length < sizeof(coproc_cmd_flash_write_t)) {
                 send_err_len(send_fn, u, hdr); return;

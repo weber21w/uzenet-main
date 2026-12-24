@@ -103,6 +103,7 @@ copies={
  'src/un_boot_pace.c':'main/un/un_boot_pace.c',
  'firmware/un_esp.inc':'main/interface/uart/un_esp.inc',
  'firmware/un_coproc.inc':'main/interface/uart/un_coproc.inc',
+ 'firmware/un_sys_ctl.inc':'main/interface/uart/un_sys_ctl.inc',
  'firmware/un_lan_room.inc':'main/interface/uart/un_lan_room.inc',
  'firmware/un_mux.inc':'main/interface/uart/un_mux.inc',
  'firmware/un_boot6.inc':'main/interface/uart/un_boot6.inc',

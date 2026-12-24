@@ -81,9 +81,12 @@
 				<h2>Enrolled devices</h2>
                 <p class="hint">Device status refreshes automatically every 10 seconds while this page is open.</p>
 				<p class="small">
-                    Add a Uzebox to your account with a one-use code. In UNTool (Uzenet Tool),
+                    Add a Uzebox to your account with a one-use code (valid 60 minutes). In UNTool (Uzenet Tool),
                     choose “Enroll with invite code” and enter it. No administrator is needed.
                     Revoke lost or replaced devices below.
+                </p>
+                <p class="hint">
+                    No SPI RAM or having trouble with port 34568? You can also copy a certificate bundle as <code>SSL.CRT</code> onto your SD card and choose <strong>[5] Import SSL.CRT from SD</strong> in UNTool.
                 </p>
                 <button class="btn primary" id="addUzeboxButton" type="button">Add Uzebox</button>
                 <div class="notice" id="enrollmentMsg" role="status"></div>

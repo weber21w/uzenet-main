@@ -217,9 +217,16 @@ def main():
         assert 'un_client' not in names and {'un_client_heap','un_client_failure'}<=names,'Lazy client allocation or retained failure is missing'
     if args.radio_baseline:
         assert not {'un_client','un_boot_up','un_boot_mode'} & names, 'Unused service state is still linked'
-    for symbol in ('un_execute', 'un_query', 'un_commands'):
+    for symbol in ('un_execute', 'un_query', 'un_commands',
+                   'un_link_query', 'un_link_execute', 'un_link_save_query', 'un_link_save_setup', 'un_link_delete',
+                   'un_crash_query', 'un_crash_clear', 'un_query_ssl_timing',
+                   'un_return_query', 'un_return_setup', 'un_boot6_cmd_boot_query', 'un_boot6_cmd_boot_setup',
+                   'un_boot6_cmd_presence_query', 'un_boot6_cmd_presence_setup',
+                   'un_boot6_cmd_theme_query', 'un_boot6_cmd_theme_setup',
+                   'un_push_query', 'un_push_setup',
+                   'un_setup_lan', 'un_query_unroom', 'un_setup_unroom', 'un_query_unmux', 'un_setup_unmux'):
         if symbol in names:
-            raise SystemExit('Removed AT+UN entry still linked: ' + symbol)
+            raise SystemExit('Removed AT+UN* entry still linked: ' + symbol)
     if ('un_mac_switches' in names) != bench:
         raise SystemExit('MAC benchmark scheduler hook does not match configuration')
     deferred=config.get('CONFIG_UN_DEFERRED_LINK')=='y'
@@ -236,7 +243,7 @@ def main():
     prototypes = {'un_round.h', 'un_round.c', 'un_browser.h', 'un_voice_core.h', 'un_voice_core.c'}
     installed = {p: tree/'main/un'/p.name for folder in ('include','src')
                  for p in (ROOT/folder).glob('*') if p.is_file() and p.name not in prototypes}
-    installed.update({ROOT/'firmware'/name: tree/'main/interface/uart'/name for name in ('un_esp.inc','un_coproc.inc','un_lan_room.inc','un_lan.inc','un_lan_page.h','un_net.inc','un_boot.inc','un_boot_browser.inc','un_boot6.inc','un_rx_filter.inc','un_network_bench.inc','un_beacon_trace.inc','un_link_liveness.inc','un_saved_link.inc','un_tls_session.inc','un_crash.inc')})
+    installed.update({ROOT/'firmware'/name: tree/'main/interface/uart'/name for name in ('un_esp.inc','un_coproc.inc','un_sys_ctl.inc','un_lan_room.inc','un_lan.inc','un_lan_page.h','un_net.inc','un_boot.inc','un_boot_browser.inc','un_boot6.inc','un_rx_filter.inc','un_network_bench.inc','un_beacon_trace.inc','un_link_liveness.inc','un_saved_link.inc','un_tls_session.inc','un_crash.inc')})
     installed[ROOT/'firmware/un_uart_handoff.c']=tree/'main/un/un_uart_handoff.c'
     installed[ROOT/'firmware/un_uart_path_trace.c']=tree/'main/un/un_uart_path_trace.c'
     installed[ROOT/'firmware/un_radio_generator.c']=tree/'main/un/un_radio_generator.c'

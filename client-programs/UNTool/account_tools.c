@@ -4,6 +4,9 @@
 #include "ui_log.h"
 #include "uzenet_assoc.h"
 #include "esp_device.h"
+#ifdef __AVR__
+#include "esp_tools.h"
+#endif
 #include "spiram.h"
 #include <string.h>
 
@@ -59,7 +62,13 @@ u8 __attribute__((noinline)) AccountToolsMenu(const char* host){
         u16 j=choice();
         if(j&BTN_A) return 1;
         if(j&BTN_Y) return 0;
-        if(j&BTN_X) EspDeviceDiagnostics(host);
+        if(j&BTN_X){
+#ifdef __AVR__
+            EspToolLaunch(ESP_TOOL_DIAG);
+#else
+            EspDeviceDiagnostics(host);
+#endif
+        }
     }
 }
 
@@ -83,7 +92,12 @@ u8 __attribute__((noinline)) AccountTools(const char* host,UzenetEnrollInfo* inf
         u16 j=choice();
         if(j&BTN_Y) goto done;
         if(j&BTN_X){
-            EspDeviceDiagnostics(host); continue;
+#ifdef __AVR__
+            EspToolLaunch(ESP_TOOL_DIAG);
+#else
+            EspDeviceDiagnostics(host);
+#endif
+            continue;
         }
         if(!input(entry.id,sizeof(entry.id),(j&BTN_B)?PSTR("Pending INVITE ID to resume"):PSTR("DEVICE ID to inspect"))) continue;
         if(j&BTN_B){

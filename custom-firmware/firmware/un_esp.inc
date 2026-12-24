@@ -87,6 +87,7 @@ static void un_boot6_service(void);
 #include "un_crash.inc"
 #endif
 #endif
+#include "un_sys_ctl.inc"
 /* Keep the idle worker/backend linked for a useful callback comparison.
  * Volatile prevents the compiler from pruning their state after seeing the
  * diagnostic entry fence. The package records the extra byte separately. */
@@ -1048,61 +1049,16 @@ static uint8_t un_query_firmware(uint8_t *cmd_name) {
     esp_at_port_write_data((uint8_t *)reply,sizeof(reply)-1);
     return ESP_AT_RESULT_CODE_OK;
 }
-#if defined(CONFIG_UN_RELAY) && defined(CONFIG_UN_FAULT_INJECTION)
-static uint8_t un_setup_faults(int32_t count){
-    int32_t v[4];uint8_t p[9];
-    if(count!=4 || !un_ready || un_session.active)return ESP_AT_RESULT_CODE_ERROR;
-    for(unsigned i=0;i<4;i++)if(esp_at_get_para_as_digit(i,v+i)!=ESP_AT_PARA_PARSE_RESULT_OK || v[i]<0)return ESP_AT_RESULT_CODE_ERROR;
-    if(v[1]>65535 || v[2]>15 || v[3]>2000)return ESP_AT_RESULT_CODE_ERROR;
-    un_diag_put32(p,(uint32_t)v[0]);p[4]=v[1];p[5]=v[1]>>8;p[6]=v[2];p[7]=v[3];p[8]=v[3]>>8;
-    xSemaphoreTake(un_rx_lock,portMAX_DELAY);xSemaphoreTake(un_tx_lock,portMAX_DELAY);
-    uint8_t ok=un_fault_config(p,sizeof p);
-    xSemaphoreGive(un_tx_lock);xSemaphoreGive(un_rx_lock);
-    return ok?ESP_AT_RESULT_CODE_OK:ESP_AT_RESULT_CODE_ERROR;
-}
-#endif
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST)
 #include "un_rx_filter.inc"
 #endif
+/* Only non-AT+UN* commands remain registered (stock AT is untouched; all UzeNet
+ * admin/link/diag/BL6/LAN/room controls live under binary COPROC_CMD_SYS_CTL). */
 static esp_at_cmd_struct un_identity_command[]={
     {"+UZFW",NULL,un_query_firmware,NULL,NULL}
-#ifdef CONFIG_UN_UART_PATH_TRACE
-    ,{"+UNPKT",NULL,NULL,un_setup_packets,NULL}
-#ifdef CONFIG_UN_RADIO_GENERATOR
-    ,{"+UNGEN",NULL,NULL,un_setup_generator,NULL}
-#endif
-#endif
-#ifdef CONFIG_UN_LAN_TERMINAL
-    ,{"+UNLAN",NULL,NULL,un_setup_lan,NULL}
-#endif
-#ifdef CONFIG_UN_LAN_ROOM
-    ,{"+UNROOM",NULL,un_query_unroom,un_setup_unroom,NULL}
-#endif
-#ifdef CONFIG_UN_MUX
-    ,{"+UNMUX",NULL,un_query_unmux,un_setup_unmux,NULL}
-#endif
-#ifdef CONFIG_UN_DEFERRED_LINK
-    ,{"+UNLINK",NULL,un_link_query,NULL,un_link_execute}
-    ,{"+UNLINKSAVE",NULL,un_link_save_query,un_link_save_setup,NULL}
-    ,{"+UNLINKDEL",NULL,NULL,NULL,un_link_delete}
-#ifdef CONFIG_IDF_TARGET_ESP8266
-    ,{"+UNCRASH",NULL,un_crash_query,NULL,un_crash_clear}
-#endif
-#endif
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST)
-    ,{"+UNSSL",NULL,un_query_ssl_timing,NULL,NULL}
     ,{"+F",un_test_rx_filter,un_query_rx_filter,un_setup_rx_filter,NULL}
     ,{"+FD",NULL,un_query_rx_filter_stats,NULL,NULL}
-#endif
-#if defined(CONFIG_UN_RELAY) && defined(CONFIG_UN_FAULT_INJECTION)
-    ,{"+UNFAULT",NULL,NULL,un_setup_faults,NULL}
-#endif
-#if defined(CONFIG_UN_BOOT6_HOST) && !defined(UN_NET_HOST_TEST)
-    ,{"+UNRETURN",NULL,un_return_query,un_return_setup,NULL}
-    ,{"+UNBOOT",NULL,un_boot6_cmd_boot_query,un_boot6_cmd_boot_setup,NULL}
-    ,{"+UNPRESENCE",NULL,un_boot6_cmd_presence_query,un_boot6_cmd_presence_setup,NULL}
-    ,{"+UNTHEME",NULL,un_boot6_cmd_theme_query,un_boot6_cmd_theme_setup,NULL}
-    ,{"+UNPUSH",NULL,un_push_query,un_push_setup,NULL}
 #endif
 };
 static void un_start(void) {

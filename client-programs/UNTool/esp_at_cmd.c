@@ -2,6 +2,7 @@
 #include "ip_address.h"
 #include "input_keyboard.h"
 #include "esp_at_cmd.h"
+#include "esp_coproc_ctl.h"
 #include "platform_uart.h"
 #include "esp_cfg.h"
 #include "esp_at_escape.h"
@@ -58,6 +59,7 @@ static void parse_ping(const char* line,EspAtResult* r){
 }
 #endif
 
+#ifndef ESP_AT_ENROLL
 static void parse_mac(const char* line){
     if(!capture_wifi||strncmp_P(line,PSTR("+CIFSR:STAMAC,\""),15)||strlen(line)!=33||line[32]!='"')return;
     const char* p=line+15;u8 nonzero=0;
@@ -88,6 +90,7 @@ static void parse_ssid(const char* line){
     if(*p++!='"' || (state!=255?*p!=0:*p!=','))return;
     capture_ssid[n]=0;ssid_state=state;ssid_valid=1;
 }
+#endif
 
 /* Address text is wanted by EspAtWifiConnected alone. Keeping it out of
  * EspAtResult saves 56 bytes in every frame that holds an AT result. */
@@ -128,27 +131,22 @@ static u8 run_raw(const char* cmd,u8 cmd_in_flash,u16 frames,EspAtResult* r){
 					return 0;
 				}
 				if(!strcmp_P(line,PSTR(ESP_FW_IDENTITY))) r->firmware_current=1;
+                if(!strncmp_P(line,PSTR("+CIPDOMAIN:\""),12)&&EspIp4(line+12))r->dns_valid=1;
+                if(!strcmp_P(line,PSTR("CONNECT")))r->tcp_connected|=1;
+                if(!strncmp_P(line,PSTR("+CIPSTATUS:0,\"TCP\","),19))r->tcp_connected|=2;
+                parse_time(line,r->ntp_time);
+#ifndef ESP_AT_ENROLL
                 if(capture_version && !strncmp_P(line,PSTR("AT version:"),11)){
                     strncpy(esp_at_version,line+11,sizeof(esp_at_version)-1);
                     esp_at_version[sizeof(esp_at_version)-1]=0;
                 }
                 if(!strncmp_P(line,PSTR("+CWMODE_DEF:"),12)&&line[12]>='1'&&line[12]<='3'&&!line[13])r->legacy_wifi=1;
-                if(!strncmp_P(line,PSTR("+CIPDOMAIN:\""),12)&&EspIp4(line+12))r->dns_valid=1;
-                if(!strcmp_P(line,PSTR("CONNECT")))r->tcp_connected|=1;
-                if(!strncmp_P(line,PSTR("+CIPSTATUS:0,\"TCP\","),19))r->tcp_connected|=2;
                 parse_mac(line);
                 parse_ssid(line);
-                parse_time(line,r->ntp_time);
-#ifndef ESP_AT_ENROLL
                 parse_ping(line,r);
-                /* +UNLINK:<deferral>,<state> from deferred-link firmware. */
-                if(!strncmp_P(line,PSTR("+UNLINK:"),8)){esp_unlink[0]=line[8];esp_unlink[1]=line[10];}
-                if(!strncmp_P(line,PSTR("+UNPRESENCE:"),12)&&(line[12]=='0'||line[12]=='1'))
-                    esp_bl6_presence=(u8)(line[12]-'0');
-                if(!strncmp_P(line,PSTR("+UNRETURN:\""),11))
-                    esp_bl6_shell=(!strncmp_P(line+11,PSTR("UNOS.UZE\",1"),11))?1:0;
-#endif
                 if(!strncmp_P(line,PSTR("+CWJAP:"),7) && line[7]>='1' && line[7]<='9' && !line[8]) r->join_error=line[7]-'0';
+                if(!strncmp_P(line,PSTR("+CIPMODE:"),9))r->trans_mode=line[9];
+#endif
                 const char* ip=0;u8 family=0;
                 if(!strncmp_P(line,PSTR("+CIFSR:STAIP,\""),14)&&EspIp4(line+14)){ip=line+14;family=1;}
                 if(!strncmp_P(line,PSTR("+CIFSR:STAIP6GL,\""),17)&&EspIp6(line+17)){ip=line+17;family=2;}
@@ -162,7 +160,6 @@ static u8 run_raw(const char* cmd,u8 cmd_in_flash,u16 frames,EspAtResult* r){
                 }
                 if(!strncmp_P(line,PSTR("+CIPSTATUS:0,\"SSL\","),19))r->ssl_link=1;
                 if(!strncmp_P(line,PSTR("+CIPSTATUS:0,\"SSLv6\","),21))r->ssl_link=2;
-                if(!strncmp_P(line,PSTR("+CIPMODE:"),9))r->trans_mode=line[9];
 				len=0;
 				continue;
 			}
@@ -564,22 +561,20 @@ u8 EspApplyDefaults(void){
 
 #ifndef ESP_AT_ENROLL
 u8 __attribute__((noinline)) EspAtReadBl6Prefs(void){
-    EspAtResult r;
+    u8 pres=2,shell=2;
     esp_bl6_presence=2; esp_bl6_shell=2;
-    u8 ok=EspAtRun_P(PSTR("AT+UNPRESENCE?"),90,&r);
-    if(ok && esp_bl6_presence>1) ok=0;
-    (void)EspAtRun_P(PSTR("AT+UNRETURN?"),90,&r);
-    return ok;
+    if(!EspCoprocBl6Get(&pres,&shell)) return 0;
+    esp_bl6_presence=pres;
+    esp_bl6_shell=shell;
+    return 1;
 }
 u8 __attribute__((noinline)) EspAtSetPresence(u8 show){
-    EspAtResult r;
-    if(!EspAtRun_P(show?PSTR("AT+UNPRESENCE=1"):PSTR("AT+UNPRESENCE=0"),120,&r)) return 0;
+    if(!EspCoprocBl6SetPresence(show)) return 0;
     esp_bl6_presence=show?1:0;
     return 1;
 }
 u8 __attribute__((noinline)) EspAtSetBootShell(u8 unos){
-    EspAtResult r;
-    if(!EspAtRun_P(unos?PSTR("AT+UNRETURN=\"UNOS.UZE\",1"):PSTR("AT+UNRETURN=\"\""),120,&r)) return 0;
+    if(!EspCoprocBl6SetBootShell(unos)) return 0;
     esp_bl6_shell=unos?1:0;
     return 1;
 }

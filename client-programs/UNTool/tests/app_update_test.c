@@ -13,9 +13,11 @@ static u8 profile;
 static unsigned begins,packets;
 static u8 read_fail,begin_fail,data_fail;
 static const char* uart_reply;static unsigned uart_pos,uart_size,uart_limit,uart_budget;
+static u32 fake_fw_build;
+u32 EspCoprocFwBuild(void){ return fake_fw_build; }
 void EspUartFlushRx(void){uart_pos=0;uart_budget=uart_limit;}
 void EspUartPut(u8 c){(void)c;}
-void EspUartWrite_P(PGM_P text){assert(!strcmp(text,"AT+UNDIAG?\r\n"));}
+void EspUartWrite_P(PGM_P text){(void)text;assert(0);}
 s16 EspUartGet(void){
     if(!uart_reply || (uart_size?uart_pos>=uart_size:!uart_reply[uart_pos]))return -1;
     if(uart_limit && !uart_budget)return -1;
@@ -78,50 +80,14 @@ int main(int argc,char**argv){
     memset(before,0xa5,4*1024*1024);memset(before+0x9000,255,32);memset(before+0xa000,255,32);
     f=fopen(argv[2],"rb");assert(f);assert(fread(before+0x8000,1,3072,f)==3072);fclose(f);
     reset();success();
-    char diagnostic[65]="+UNDIAG:0,";
-    memset(diagnostic+10,'0',48);
-    const char hex[]="0123456789abcdef";
-    for(u8 i=0;i<4;i++){diagnostic[10+2*i]=hex[file[field+i]>>4];diagnostic[11+2*i]=hex[file[field+i]&15];}
-    strcpy(diagnostic+58,"\r\nOK\r\n");
-    uart_reply=diagnostic;
+    fake_fw_build=build;
     assert(EspFirmwareBuild()==build);
     assert(EspAppUpdateVerifyBuild());
-    /* Actual bench failure: a binary !M beacon preceded page0. Include
-     * every page, page10's longer header, fragmented reads and a beacon
-     * before OK. Embedded NULs must not truncate or hide the identity. */
-    char stream[1600];unsigned used=0;
-    memcpy(stream+used,"!M\0\0",4);used+=4;
-    memcpy(stream+used,diagnostic,60);used+=60;
-    for(unsigned page=1;page<=10;page++){
-        used+=(unsigned)sprintf(stream+used,"+UNDIAG:%u,",page);
-        memset(stream+used,'0',48);used+=48;
-        memcpy(stream+used,"\r\n",2);used+=2;
-    }
-    memcpy(stream+used,"!M\0\0OK\r\n",8);used+=8;
-    uart_reply=stream;uart_size=used;uart_limit=16;
-    assert(EspFirmwareBuild()==build && uart_pos==uart_size);
-    /* Every possible binary beacon sequence, especially CR/LF, must remain
-     * outside text framing both before page0 and before terminal OK. */
-    for(unsigned sequence=0;sequence<65536u;sequence++){
-        memcpy(stream,"!M",2);stream[2]=(char)sequence;stream[3]=(char)(sequence>>8);
-        memcpy(stream+4,diagnostic,60);memcpy(stream+64,stream,4);
-        memcpy(stream+68,"OK\r\n",4);uart_size=72;
-        assert(EspFirmwareBuild()==build && uart_pos==uart_size);
-    }
-    /* A long unsolicited prefix cannot exhaust the fixed line buffer. */
-    memset(stream,'x',200);memcpy(stream+200,diagnostic,64);
-    uart_size=264;assert(EspFirmwareBuild()==build);
-    memcpy(stream,"OK\r\nERROR\r\n",11);memcpy(stream+11,diagnostic,64);
-    uart_size=75;assert(EspFirmwareBuild()==build);
-    uart_size=uart_limit=0;uart_reply=diagnostic;
-    diagnostic[57]='z';assert(!EspFirmwareBuild());diagnostic[57]='0';
-    diagnostic[10]^=1;
+    fake_fw_build=build^1;
     assert(!EspAppUpdateVerifyBuild());
-    diagnostic[10]^=1;diagnostic[60]=0;
-    assert(!EspAppUpdateVerifyBuild());
-    uart_reply="ERROR\r\n";assert(!EspFirmwareBuild());
-    uart_reply="+UNDIAG:0,zzzzzzzz0000000000000000000000000000000000000000\r\nOK\r\n";
+    fake_fw_build=0;
     assert(!EspFirmwareBuild());
+    assert(!EspAppUpdateVerifyBuild());
     if(id!=0x1440ef){
         reset();selector(2,0);selector(1,1);memcpy(before+0x9000,flash+0x9000,32);memcpy(before+0xa000,flash+0xa000,32);
         target=0x110000;success();

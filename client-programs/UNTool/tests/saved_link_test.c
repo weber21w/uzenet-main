@@ -3,12 +3,19 @@
 #include <string.h>
 #include "esp_at_cmd.h"
 #include "uzenet_assoc.h"
+#include "esp_coproc_ctl.h"
 #include "platform_uart.h"
 static char rx[256],command[64];static unsigned rpos,rlen,used,pluses,pings,commands,escapes,enters;
 static int saved_auto=1,ssl_connection=1,reboots,held,unlinks;
 static unsigned frames,first_ping_frame,connect_at;
 static int transparent,echo_pong=1,send_reject,missing_prompt,send_timeout,escape_fail,drain_fail;
 static void feed(const char* s){unsigned n=strlen(s);assert(rlen+n<sizeof(rx));memcpy(rx+rlen,s,n);rlen+=n;}
+u8 EspCoprocLinkStart(void){ unlinks++; if(!held) return 0; held=0; feed(">"); transparent=1; return 1; }
+u8 EspCoprocLinkSave(const char *host,u16 port,u8 is_v6){(void)host;(void)port;(void)is_v6;return 1;}
+u8 EspCoprocSysCtl(u8 op,u8 flags,const void *req,u8 req_len,void *rsp,u8 rsp_cap,u8 *rsp_len){(void)op;(void)flags;(void)req;(void)req_len;(void)rsp;(void)rsp_cap;if(rsp_len)*rsp_len=0;return 0;}
+u8 EspCoprocBl6Get(u8 *p,u8 *s){(void)p;(void)s;return 0;}
+u8 EspCoprocBl6SetPresence(u8 show){(void)show;return 0;}
+u8 EspCoprocBl6SetBootShell(u8 unos){(void)unos;return 0;}
 void EspUartReopen(u32 baud){assert(baud==9600UL);}
 void EspUartFlushRx(void){rpos=rlen=0;}
 s16 EspUartGet(void){return rpos<rlen?(u8)rx[rpos++]:-1;}

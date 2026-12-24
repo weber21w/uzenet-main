@@ -107,6 +107,14 @@ def read_line(sock: socket.socket) -> str:
 # A pending pairing poll waits this long for approval before replying PENDING.
 PAIR_HOLD_SECONDS = float(os.environ.get("UZENET_PAIR_HOLD_SECONDS", "20"))
 
+def _safe_sendall(sock: socket.socket, payload: bytes) -> bool:
+    try:
+        sock.sendall(payload)
+        return True
+    except (OSError, ssl.SSLError):
+        return False
+
+
 class Handler(socketserver.BaseRequestHandler):
     def handle(self) -> None:
         token=audit.CONTEXT.set(dict(component="enroll",connection_id=audit.new_id(),ip=self.client_address[0]))
@@ -123,8 +131,11 @@ class Handler(socketserver.BaseRequestHandler):
         self.request.settimeout(12.0)
         try:
             line = read_line(self.request)
+            if not line:
+                audit.emit("enroll.outcome", status="eof")
+                return
             if line == HEALTH_REQUEST:
-                self.request.sendall(HEALTH_REPLY)
+                _safe_sendall(self.request, HEALTH_REPLY)
                 audit.emit("enroll.health_checked", status="ok")
                 return
             if line.startswith(public_tool_update.VERSION_PREFIX):
@@ -137,39 +148,42 @@ class Handler(socketserver.BaseRequestHandler):
                 return
             line, agreement_version = signup_terms.console_request(line)
             if not STORE.check_rate("enroll-ip", remote_ip, 900, 3600):
-                self.request.sendall(pack_error(STATUS_UNAVAILABLE, "TOO MANY ATTEMPTS"))
+                audit.emit("enroll.outcome", status="rate_limited")
+                _safe_sendall(self.request, pack_error(STATUS_UNAVAILABLE, "TOO MANY ATTEMPTS"))
                 return
             if line.startswith("UZACCOUNT2 "):
                 try:
                     response = ConsoleAccounts(STORE, os.environ.get).handle(line, remote_ip, terms_version=agreement_version)
                 except (AuthenticationError, ValidationError, ConflictError) as exc:
                     response = pack_error(9, str(exc))
-                self.request.sendall(response)
+                _safe_sendall(self.request, response)
                 return
             if line == "UZPAIR2 GUEST":
                 if not GUEST_REGISTRATION:
-                    self.request.sendall(pack_error(STATUS_UNAVAILABLE,"GUEST REGISTRATION DISABLED")); return
+                    _safe_sendall(self.request, pack_error(STATUS_UNAVAILABLE,"GUEST REGISTRATION DISABLED")); return
                 token = PairingStore(STORE).start_guest(remote_ip)
                 response = bytearray(pack_success("GUEST___", "", token.encode("ascii")))
                 response[5] = 6  # Same private polling token as browser pairing; no QR.
-                self.request.sendall(response); return
+                _safe_sendall(self.request, bytes(response)); return
             if line == "UZPAIR2 START":
                 if not PAIR_URL:
-                    self.request.sendall(pack_error(STATUS_UNAVAILABLE,"PAIRING NOT CONFIGURED")); return
+                    _safe_sendall(self.request, pack_error(STATUS_UNAVAILABLE,"PAIRING NOT CONFIGURED")); return
                 token, code = PairingStore(STORE).start(remote_ip)
-                self.request.sendall(start_payload(token,code,PAIR_URL)); return
+                _safe_sendall(self.request, start_payload(token,code,PAIR_URL)); return
             if line.startswith("UZPAIR2 "):
                 # Held open until approval (or PAIR_HOLD_SECONDS): UN_TOOL
                 # waits 30 s for a reply, so it learns of approval at once.
                 code = PairingStore(STORE).poll(line[8:].strip(), PAIR_HOLD_SECONDS)
                 if code is None:
-                    self.request.sendall(pack_error(STATUS_PAIR_PENDING,"PENDING")); return
+                    _safe_sendall(self.request, pack_error(STATUS_PAIR_PENDING,"PENDING")); return
             elif not line.startswith(REQUEST_PREFIX):
-                self.request.sendall(pack_error(STATUS_INVALID, "INVALID INVITE"))
+                audit.emit("enroll.outcome", status="invalid_prefix")
+                _safe_sendall(self.request, pack_error(STATUS_INVALID, "INVALID INVITE"))
                 return
             else:
                 if not STORE.check_rate("invite-ip", remote_ip, 24, 3600):
-                    self.request.sendall(pack_error(STATUS_UNAVAILABLE,"TOO MANY ATTEMPTS")); return
+                    audit.emit("enroll.outcome", status="invite_rate_limited")
+                    _safe_sendall(self.request, pack_error(STATUS_UNAVAILABLE,"TOO MANY ATTEMPTS")); return
                 code = line[len(REQUEST_PREFIX):].strip()
             if agreement_version is not None:
                 signup_terms.accept_enrollment(STORE, code, remote_ip, agreement_version)
@@ -177,21 +191,29 @@ class Handler(socketserver.BaseRequestHandler):
                       if line.startswith("UZPAIR2 ") else STORE.redeem_invite(code, FACTORY, remote_ip))
             name = invite.get("bundle_file_name")
             if not name:
-                self.request.sendall(pack_error(STATUS_SERVER, "ENROLLMENT UNAVAILABLE"))
+                audit.emit("enroll.outcome", status="no_bundle")
+                _safe_sendall(self.request, pack_error(STATUS_SERVER, "ENROLLMENT UNAVAILABLE"))
                 return
             data = FACTORY._path(str(name)).read_bytes()
             if len(data) > 4600:
                 raise OSError("invalid staged enrollment bundle")
-            self.request.sendall(data)
+            sent = _safe_sendall(self.request, data)
+            audit.emit("enroll.outcome", status="sent" if sent else "send_eof", bytes=len(data))
         except AuthenticationError:
-            self.request.sendall(pack_error(STATUS_INVALID, "INVALID INVITE"))
+            audit.emit("enroll.outcome", status="auth_error")
+            _safe_sendall(self.request, pack_error(STATUS_INVALID, "INVALID INVITE"))
         except ValidationError as exc:
             status = STATUS_EXPIRED if "expired" in str(exc).lower() else STATUS_INVALID
-            self.request.sendall(pack_error(status, str(exc).upper()))
+            audit.emit("enroll.outcome", status="validation_error", detail=str(exc)[:80])
+            _safe_sendall(self.request, pack_error(status, str(exc).upper()))
         except ConflictError as exc:
-            self.request.sendall(pack_error(STATUS_CONFLICT, str(exc).upper()))
-        except (AccountError, OSError, ValueError):
-            self.request.sendall(pack_error(STATUS_SERVER, "ENROLLMENT UNAVAILABLE"))
+            audit.emit("enroll.outcome", status="conflict", detail=str(exc)[:80])
+            _safe_sendall(self.request, pack_error(STATUS_CONFLICT, str(exc).upper()))
+        except (ssl.SSLError, TimeoutError, BrokenPipeError, ConnectionResetError):
+            audit.emit("enroll.outcome", status="client_disconnect")
+        except (AccountError, OSError, ValueError) as exc:
+            audit.emit("enroll.outcome", status="server_error", detail=type(exc).__name__)
+            _safe_sendall(self.request, pack_error(STATUS_SERVER, "ENROLLMENT UNAVAILABLE"))
 
 
 class TLSServer(socketserver.ThreadingTCPServer):

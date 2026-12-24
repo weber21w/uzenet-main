@@ -29,7 +29,8 @@ void UiLogAdd_P(PGM_P text){(void)text;}
 void UiLogWait(void){}
 u8 EspAtEnsureCommandMode(void){return 1;}
 u8 EspAtWifiConnected(void){return 1;}
-u8 EspAtRun_P(PGM_P text,u16 frames,EspAtResult *r){(void)frames;memset(r,0,sizeof *r);if(!strcmp(text,"AT+UNLAN=8077"))return supported;return 1;}
+u8 EspCoprocLanStart(u16 port){assert(port==8077);return supported;}
+u8 EspAtRun_P(PGM_P text,u16 frames,EspAtResult *r){(void)frames;memset(r,0,sizeof *r);assert(!strstr(text,"AT+UN"));return 1;}
 void EspHwResetNormal(void){reset_count++;}
 void EspUartReopen(u32 baud){assert(baud==9600);}
 void EspUartFlushRx(void){}

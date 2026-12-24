@@ -15,9 +15,10 @@ u8 UzenetConfigLoadHost(char host[UZENET_HOST_BYTES]){strcpy(host,"uzenet.us");r
 u8 EspAtEnsureCommandMode(void){return 1;}u8 EspAtFirmwareCurrent(void){return 1;}u8 EspAtWifiConnected(void){return 1;}
 u8 EspAtRunRaw(const char* cmd,u16 frames,EspAtResult* r){(void)frames;calls++;memset(r,0,sizeof(*r));if(strstr(cmd,"CIPDOMAIN")){r->dns_valid=mode!=1;return r->dns_valid;}assert(strstr(cmd,"CIPSTART=\"TCP\""));r->tcp_connected=mode!=2;return r->tcp_connected;}
 char esp_unlink[2];static char defer;static unsigned homes;
+u8 EspCoprocLinkStatus(u8 *saved,u8 *state){if(!defer)return 0;if(saved)*saved=(defer=='1');if(state)*state=0;return 1;}
+PGM_P UzenetAssocDiagText_P(void){return 0;}
 u8 EspAtRun_P(PGM_P cmd,u16 frames,EspAtResult* r){(void)frames;if(strstr(cmd,"CIPSTATUS"))r->tcp_connected=2;calls++;
-if(strstr(cmd,"AT+UNLINK?")){esp_unlink[0]=defer;return defer!=0;}
-assert(!strstr(cmd,"AT+UNLINK="));assert(!strstr(cmd,"SYSFLASH")&&!strstr(cmd,"CWJAP"));return 1;}
+assert(!strstr(cmd,"AT+UN"));assert(!strstr(cmd,"SYSFLASH")&&!strstr(cmd,"CWJAP"));return 1;}
 UzenetAssocResult UzenetConfigureAndVerifySavedLink(const char* host){assert(!strcmp(host,"uzenet.us"));repairs++;return mode==3?UZASSOC_LINK_PING_FAIL:UZASSOC_OK;}
 void DiagRecord(u8 k,u8 id,u8 result,u16 v){(void)k;(void)id;(void)result;(void)v;}
 void UiClear(void){memset(screen,0,sizeof(screen));}void UiPrint(u8 x,u8 y,const char*s){assert(y<24&&x+strlen(s)<87);strcpy(screen[y]+x,s);}void UiPrint_P(u8 x,u8 y,PGM_P s){UiPrint(x,y,s);}

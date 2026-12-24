@@ -19,6 +19,9 @@ typedef enum{
 typedef void (*UzenetCaProgressFn)(const char* msg,u16 cur,u16 total);
 
 UzenetCaResult UzenetCaValidate(const char* path,u32* size_out);
+/* Prefer bundled UZCAEMB1 for default uzenet.us so a stale /UZCA.BIN on SD
+ * cannot silently break TLS; custom servers still prefer /UZCA.BIN first. */
+UzenetCaResult UzenetCaValidateForHost(const char* host,const char* path,u32* size_out);
 UzenetCaResult UzenetCaInstall(const char* path,u16 size,UzenetCaProgressFn progress);
 PGM_P UzenetCaResultText_P(UzenetCaResult result);
 

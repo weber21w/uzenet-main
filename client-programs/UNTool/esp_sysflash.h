@@ -11,7 +11,8 @@ typedef enum{
 	ESP_SYSFLASH_AT_FAIL,
 	ESP_SYSFLASH_SOURCE_FAIL,
 	ESP_SYSFLASH_PROMPT_FAIL,
-	ESP_SYSFLASH_WRITE_FAIL
+	ESP_SYSFLASH_WRITE_FAIL,
+	ESP_SYSFLASH_VERIFY_FAIL
 } EspSysFlashResult;
 
 EspSysFlashResult EspSysFlashWriteSd(const char* partition,const char* path,u16 size,

@@ -211,21 +211,20 @@ static void ul_server(void *unused){
  xSemaphoreTake(ul_lock,portMAX_DELAY);int listener=ul_listener;ul_listener=-1;close(listener);xSemaphoreGive(ul_lock);
  ul_ending=true;ul_task=NULL;vTaskDelete(NULL);
 }
-static uint8_t un_setup_lan(uint8_t count){
- int32_t port;
- if(count!=1||esp_at_get_para_as_digit(0,&port)!=ESP_AT_PARA_PARSE_RESULT_OK||port!=LT_PORT||!un_ready||ul_fenced||ul_enabled||ul_task||un_session.active||un_boot_owned())return ESP_AT_RESULT_CODE_ERROR;
+static bool un_lan_start_port(uint16_t port){
+ if(port!=LT_PORT||!un_ready||ul_fenced||ul_enabled||ul_task||un_session.active||un_boot_owned())return false;
  if(!ul_lock)ul_lock=xSemaphoreCreateMutex();
  if(!ul_wire_lock)ul_wire_lock=xSemaphoreCreateMutex();
- if(!ul_lock||!ul_wire_lock)return ESP_AT_RESULT_CODE_ERROR;
- int fd=socket(AF_INET,SOCK_STREAM,0);if(fd<0)return ESP_AT_RESULT_CODE_ERROR;
+ if(!ul_lock||!ul_wire_lock)return false;
+ int fd=socket(AF_INET,SOCK_STREAM,0);if(fd<0)return false;
  struct sockaddr_in address={0};address.sin_family=AF_INET;address.sin_port=htons(LT_PORT);address.sin_addr.s_addr=htonl(INADDR_ANY);
  int yes=1;setsockopt(fd,SOL_SOCKET,SO_REUSEADDR,&yes,sizeof yes);
- if(bind(fd,(struct sockaddr *)&address,sizeof address)||listen(fd,2)){close(fd);return ESP_AT_RESULT_CODE_ERROR;}
+ if(bind(fd,(struct sockaddr *)&address,sizeof address)||listen(fd,2)){close(fd);return false;}
  if(!ul_buffers)ul_buffers=calloc(1,sizeof(*ul_buffers));
- if(!ul_buffers){close(fd);return ESP_AT_RESULT_CODE_ERROR;}
+ if(!ul_buffers){close(fd);return false;}
  ul_listener=fd;ul_peer=ul_head=ul_tail=0;ul_approved=false;ul_in_head=ul_in_count=ul_last_n=0;ul_in_seq=ul_out_seq=ul_echo_out=0;ul_in_wait=ul_out_wait=ul_raw_wait=false;ul_raw_count=0;memset(&ul_decoder,0,sizeof ul_decoder);
  ul_start=ul_now();ul_ending=false;ul_active=false;ul_enabled=true;
- if(xTaskCreate(ul_server,"lan-term",4096,NULL,3,(TaskHandle_t *)&ul_task)!=pdPASS){close(fd);ul_listener=-1;ul_enabled=false;ul_task=NULL;return ESP_AT_RESULT_CODE_ERROR;}
- return ESP_AT_RESULT_CODE_OK;
+ if(xTaskCreate(ul_server,"lan-term",4096,NULL,3,(TaskHandle_t *)&ul_task)!=pdPASS){close(fd);ul_listener=-1;ul_enabled=false;ul_task=NULL;return false;}
+ return true;
 }
 #endif

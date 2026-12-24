@@ -8,6 +8,9 @@
 #include <stdio.h>
 #include <string.h>
 
+#define SYSFLASH_VERIFY_CHUNK 64u
+#define SYSFLASH_MAX_ATTEMPTS 3u
+
 static u8 wait_prompt(void){
 	PGM_P err=PSTR("ERROR"); PGM_P fail=PSTR("FAIL"); u8 em=0,fm=0;
 	for(u16 frame=0;frame<240u;frame++){
@@ -42,64 +45,116 @@ static u8 wait_ok(void){
 	return 0u;
 }
 
-/* Erase and write-start each build their own command, so the AT result and
- * a command buffer are never both on the stack beneath the AT runner. */
 static u8 __attribute__((noinline)) erase_partition(const char* partition){
-	char cmd[48]; EspAtResult r;
+	char cmd[44]; EspAtResult r;
 	sprintf_P(cmd,PSTR("AT+SYSFLASH=0,\"%s\""),partition);
 	return EspAtRun(cmd,180,&r);
 }
-static u8 __attribute__((noinline)) start_write(const char* partition,u16 size){
-	char cmd[48];
-	sprintf_P(cmd,PSTR("AT+SYSFLASH=1,\"%s\",0,%u"),partition,(unsigned)size);
-    ESP_MODE(ESP_MODE_UNKNOWN);
+
+static void send_sysflash_rw(u8 op,const char* partition,u16 off,u16 len){
+	char cmd[52];
+	sprintf_P(cmd,PSTR("AT+SYSFLASH=%u,\"%s\",%u,%u"),(unsigned)op,partition,(unsigned)off,(unsigned)len);
 	EspUartFlushRx(); EspUartWrite(cmd); EspUartWrite_P(PSTR("\r\n"));
-	return wait_prompt();
-}
-static u8 begin_write(const char* partition,u16 size){
-	if(!partition || !partition[0] || !size || (size&3u) || strlen(partition)>20u) return 0u;
-	return erase_partition(partition) && start_write(partition,size);
 }
 
-static void progress(EspSysFlashProgressFn fn,const char* msg,u16 cur,u16 total){ if(fn) fn(msg,cur,total); }
-
-EspSysFlashResult EspSysFlashWriteSd(const char* partition,const char* path,u16 size,
-	EspSysFlashProgressFn fn){
-	return EspSysFlashWriteSdAt(partition,path,0,size,fn);
-}
-
-/* The copy buffer has its own frame so it is not on the stack while
- * begin_write runs its AT commands. */
-static u8 __attribute__((noinline)) copy_sd(u16 size,EspSysFlashProgressFn fn){
-	u8 buf[64]; u16 left=size,done=0;
-	while(left){
-		u16 n=left>sizeof(buf)?sizeof(buf):left;
-		if(EspSdRead(buf,n)!=n) return 0;
-		for(u16 i=0;i<n;i++) EspUartPut(buf[i]);
-		done=(u16)(done+n); left=(u16)(left-n); progress(fn,"Write ESP PKI",done,size);
+/* Stock ESP-AT readback: AT+SYSFLASH=2,"<part>",<off>,<n>.
+ * Returns 1=matched, 0=mismatch/timeout, 2=unsupported (ERROR). */
+static u8 __attribute__((noinline)) read_chunk_compare(const char* partition,u16 off,u8 n,const u8* expect){
+	static const char hdr[] PROGMEM="+SYSFLASH:";
+	static const char err[] PROGMEM="ERROR";
+	u8 hm=0, em=0, st=0, got=0, ok=1u;
+	send_sysflash_rw(2u,partition,off,n);
+	for(u16 frame=0;frame<180u;frame++){
+		while(1){
+			s16 rr=EspUartGet(); if(rr<0) break; u8 c=(u8)rr;
+			if(st==0){
+				em=(c==(u8)pgm_read_byte(err+em))?(u8)(em+1u):(c==(u8)pgm_read_byte(err)?1u:0u);
+				if(em==5u) return 2u;
+				hm=(c==(u8)pgm_read_byte(hdr+hm))?(u8)(hm+1u):(c==(u8)pgm_read_byte(hdr)?1u:0u);
+				if(hm==10u) st=1u;
+			}else if(st==1u){
+				if(c==','){ st=2u; got=0; }
+				else if(c<'0' || c>'9'){ st=0; hm=0; }
+			}else{
+				if(c!=expect[got]) ok=0u;
+				if(++got>=n) return wait_ok()?ok:0u;
+			}
+		}
+		WaitVsync(1);
 	}
-	return 1;
-}
-EspSysFlashResult EspSysFlashWriteSdAt(const char* partition,const char* path,u32 offset,u16 size,
-	EspSysFlashProgressFn fn){
-	if(!EspSdOpen(path) || !EspSdSeek(offset)) return ESP_SYSFLASH_SOURCE_FAIL;
-	if(!begin_write(partition,size)) return ESP_SYSFLASH_PROMPT_FAIL;
-	if(!copy_sd(size,fn)) return ESP_SYSFLASH_SOURCE_FAIL;
-	if(!EspUartDrain(300) || !wait_ok()) return ESP_SYSFLASH_WRITE_FAIL;
-	return ESP_SYSFLASH_OK;
+	return 0u;
 }
 
-EspSysFlashResult EspSysFlashWriteSpi(const char* partition,u8 bank,u16 address,u16 size,
-	EspSysFlashProgressFn fn){
-	u16 left=size,done=0;
-	if(!begin_write(partition,size)) return ESP_SYSFLASH_PROMPT_FAIL;
-	while(left){
-		u16 n=left>64u?64u:left;
-		for(u16 i=0;i<n;i++) EspUartPut(SpiRamReadU8(bank,(u16)(address+done+i)));
-		done=(u16)(done+n); left=(u16)(left-n); progress(fn,"Write ESP PKI",done,size);
+static u8 __attribute__((noinline)) load_chunk(u8 is_spi,u8 bank,u16 addr,u8* buf,u8 n){
+	if(is_spi){
+		for(u8 i=0;i<n;i++) buf[i]=SpiRamReadU8(bank,(u16)(addr+i));
+		return 1u;
 	}
-	if(!EspUartDrain(300) || !wait_ok()) return ESP_SYSFLASH_WRITE_FAIL;
-	return ESP_SYSFLASH_OK;
+	return EspSdRead(buf,n)==n;
+}
+
+/* Keep the 64-byte chunk buffer in its own frame so it is never on the stack
+ * beneath erase_partition() / EspAtRun() (checked by verify_stack.py). */
+static u8 __attribute__((noinline)) stream_write_pass(
+	u8 is_spi,u8 bank,u16 spi_addr,u16 size,EspSysFlashProgressFn fn){
+	u8 buf[SYSFLASH_VERIFY_CHUNK];
+	u16 done=0;
+	while(done<size){
+		u8 n=(u16)(size-done)>(u16)sizeof(buf)?(u8)sizeof(buf):(u8)(size-done);
+		if(!load_chunk(is_spi,bank,(u16)(spi_addr+done),buf,n)) return 0u;
+		for(u8 i=0;i<n;i++) EspUartPut(buf[i]);
+		done=(u16)(done+n);
+		if(fn) fn("Write ESP PKI",done,size);
+	}
+	return 1u;
+}
+
+static u8 __attribute__((noinline)) stream_verify_pass(
+	const char* partition,u8 is_spi,u8 bank,u16 spi_addr,u16 size,EspSysFlashProgressFn fn){
+	u8 buf[SYSFLASH_VERIFY_CHUNK];
+	u16 done=0;
+	while(done<size){
+		u8 n=(u16)(size-done)>(u16)sizeof(buf)?(u8)sizeof(buf):(u8)(size-done);
+		if(!load_chunk(is_spi,bank,(u16)(spi_addr+done),buf,n)) return 0u;
+		u8 rc=read_chunk_compare(partition,done,n,buf);
+		if(rc==2u) return 1u;
+		if(rc!=1u) return 0u;
+		done=(u16)(done+n);
+		if(fn) fn("Verify ESP PKI",done,size);
+	}
+	return 1u;
+}
+
+static EspSysFlashResult __attribute__((noinline)) write_and_verify(
+	const char* partition,u8 is_spi,u8 bank,u16 spi_addr,const char* path,u32 sd_off,
+	u16 size,EspSysFlashProgressFn fn){
+	if(!partition || !partition[0] || !size || (size&3u) || strlen(partition)>20u) return ESP_SYSFLASH_PROMPT_FAIL;
+	for(u8 attempt=0;attempt<SYSFLASH_MAX_ATTEMPTS;attempt++){
+		if(!is_spi && (!EspSdOpen(path) || !EspSdSeek(sd_off))) return ESP_SYSFLASH_SOURCE_FAIL;
+		if(!erase_partition(partition)) return ESP_SYSFLASH_PROMPT_FAIL;
+		ESP_MODE(ESP_MODE_UNKNOWN);
+		send_sysflash_rw(1u,partition,0u,size);
+		if(!wait_prompt()) return ESP_SYSFLASH_PROMPT_FAIL;
+		if(!stream_write_pass(is_spi,bank,spi_addr,size,fn)) return ESP_SYSFLASH_SOURCE_FAIL;
+		if(!EspUartDrain(300) || !wait_ok()){
+			if(attempt+1u<SYSFLASH_MAX_ATTEMPTS){ WaitVsync(15); continue; }
+			return ESP_SYSFLASH_WRITE_FAIL;
+		}
+		if((is_spi || (EspSdOpen(path) && EspSdSeek(sd_off))) &&
+		   stream_verify_pass(partition,is_spi,bank,spi_addr,size,fn)) return ESP_SYSFLASH_OK;
+		WaitVsync(15);
+	}
+	return ESP_SYSFLASH_VERIFY_FAIL;
+}
+
+EspSysFlashResult EspSysFlashWriteSd(const char* partition,const char* path,u16 size,EspSysFlashProgressFn fn){
+	return write_and_verify(partition,0u,0u,0u,path,0UL,size,fn);
+}
+EspSysFlashResult EspSysFlashWriteSdAt(const char* partition,const char* path,u32 offset,u16 size,EspSysFlashProgressFn fn){
+	return write_and_verify(partition,0u,0u,0u,path,offset,size,fn);
+}
+EspSysFlashResult EspSysFlashWriteSpi(const char* partition,u8 bank,u16 address,u16 size,EspSysFlashProgressFn fn){
+	return write_and_verify(partition,1u,bank,address,0,0UL,size,fn);
 }
 
 PGM_P EspSysFlashResultText_P(EspSysFlashResult result){
@@ -109,6 +164,7 @@ PGM_P EspSysFlashResultText_P(EspSysFlashResult result){
 		case ESP_SYSFLASH_SOURCE_FAIL:return PSTR("PKI source read failed");
 		case ESP_SYSFLASH_PROMPT_FAIL:return PSTR("SYSFLASH partition/write failed");
 		case ESP_SYSFLASH_WRITE_FAIL:return PSTR("SYSFLASH data write failed");
+		case ESP_SYSFLASH_VERIFY_FAIL:return PSTR("SYSFLASH readback mismatch");
 		default:return PSTR("SYSFLASH failed");
 	}
 }

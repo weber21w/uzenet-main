@@ -59,7 +59,7 @@ class PairingStore:
             cur = db.execute(
                 "INSERT INTO account_invites(token_hash,display_name,purpose,state,note,created_at,expires_at) "
                 "VALUES(?,?,'account','new','Guest device registration',?,?)",
-                (self.store.invite_digest(self._invite(digest)), display, now, now+600))
+                (self.store.invite_digest(self._invite(digest)), display, now, now+3600))
             db.execute("UPDATE device_pairing SET state='approved',invite_id=? WHERE token_hash=?",
                        (cur.lastrowid, digest))
             self.store._audit(db,"device.guest_requested",None,remote_ip,"Guest enrollment started")
@@ -88,7 +88,7 @@ class PairingStore:
             if active + pending >= 10 or pending:
                 raise ConflictError("Account has too many devices or a pending device invitation.")
             invite = self._invite(row["token_hash"])
-            cur = db.execute("INSERT INTO account_invites(token_hash,display_name,purpose,state,user_id,created_by,note,created_at,expires_at) VALUES(?,?,'device','new',?,?,'Browser pairing',?,?)", (self.store.invite_digest(invite),user["display_name"],user_id,user_id,now,row["expires_at"]))
+            cur = db.execute("INSERT INTO account_invites(token_hash,display_name,purpose,state,user_id,created_by,note,created_at,expires_at) VALUES(?,?,'device','new',?,?,'Browser pairing',?,?)", (self.store.invite_digest(invite),user["display_name"],user_id,user_id,now,now+3600))
             db.execute("UPDATE device_pairing SET state='approved',user_id=?,invite_id=? WHERE token_hash=?", (user_id,cur.lastrowid,row["token_hash"]))
             self.store._audit(db,"device.pair_approved",user_id,remote_ip,"Browser pairing approved")
 

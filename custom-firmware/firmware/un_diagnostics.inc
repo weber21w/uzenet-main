@@ -293,65 +293,8 @@ void un_ssl_timing_mark(const void *owner,unsigned stage,int result){
     }
     taskEXIT_CRITICAL();
 }
-static uint8_t un_query_ssl_timing(uint8_t *name){
-    (void)name;
-    if(!un_ready || un_session.active)return ESP_AT_RESULT_CODE_ERROR;
-    taskENTER_CRITICAL();
-    __typeof__(un_ssl_timing) t=un_ssl_timing;
-    taskEXIT_CRITICAL();
-    char line[192];
-    int n=snprintf(line,sizeof(line),"+UNSSL:%lu,%lu,%lu,%lu,%lu,%lu,%lu,%u,%d\r\n",
-        (unsigned long)t.ip,(unsigned long)t.start,(unsigned long)t.dns,
-        (unsigned long)t.tcp,(unsigned long)t.done,(unsigned long)t.attempts,
-        (unsigned long)t.failures,t.stage,t.result);
-    if(n<=0 || (unsigned)n>=sizeof(line))return ESP_AT_RESULT_CODE_ERROR;
-    esp_at_port_write_data((uint8_t *)line,n);
-    taskENTER_CRITICAL();
-    uint8_t count=un_ssl_failure_count,next=un_ssl_failure_next;
-    struct un_ssl_failure entries[UN_SSL_FAILURE_SLOTS];
-    memcpy(entries,un_ssl_failures,sizeof(entries));
-    taskEXIT_CRITICAL();
-    for(uint8_t i=0;i<count;++i){
-        const struct un_ssl_failure *f=&entries[(next+UN_SSL_FAILURE_SLOTS-count+i)%UN_SSL_FAILURE_SLOTS];
-        n=snprintf(line,sizeof(line),"+UNSSLERR:%lu,%lu,%d,%d,%d,%d,%d,%d,%d,%lu,%lu\r\n",
-            (unsigned long)f->attempt,(unsigned long)f->elapsed,f->result,
-            f->esp_error,f->tls_error,f->cert_flags,f->connection_state,
-            f->handshake_state,f->system_error,(unsigned long)f->heap8,(unsigned long)f->min_heap8);
-        if(n<=0 || (unsigned)n>=sizeof(line))return ESP_AT_RESULT_CODE_ERROR;
-        esp_at_port_write_data((uint8_t *)line,n);
-    }
-#ifdef CONFIG_UN_LOW_LATENCY
-    taskENTER_CRITICAL();
-    uint32_t applications=un_network_applications,failures=un_network_failures;
-    taskEXIT_CRITICAL();
-    wifi_ps_type_t ps=WIFI_PS_NONE;
-    int ps_result=esp_wifi_get_ps(&ps);
-    n=snprintf(line,sizeof(line),"+UNNET:1,%u,%lu,%lu,%d,%d\r\n",un_network_awake,
-        (unsigned long)applications,(unsigned long)failures,ps_result,(int)ps);
-    if(n<=0 || (unsigned)n>=sizeof(line))return ESP_AT_RESULT_CODE_ERROR;
-    esp_at_port_write_data((uint8_t *)line,n);
-#endif
-#ifdef CONFIG_UN_STARTUP_TRACE
-    UnStartupTrace trace;
-    taskENTER_CRITICAL();trace=un_startup_trace;taskEXIT_CRITICAL();
-    n=snprintf(line,sizeof(line),"+UNTRACE:%lu,%u\r\n",(unsigned long)trace.wifi_total,trace.wifi_count);
-    if(n<=0 || (unsigned)n>=sizeof(line))return ESP_AT_RESULT_CODE_ERROR;
-    esp_at_port_write_data((uint8_t*)line,n);
-    for(unsigned i=0;i<trace.wifi_count;++i){
-        UnStartupWifi *w=&trace.wifi[(trace.wifi_next+UN_STARTUP_WIFI_SLOTS-trace.wifi_count+i)%UN_STARTUP_WIFI_SLOTS];
-        n=snprintf(line,sizeof(line),"+UNWIFI:%lu,%u,%u\r\n",(unsigned long)w->ms,w->event,w->detail);
-        if(n<=0 || (unsigned)n>=sizeof(line))return ESP_AT_RESULT_CODE_ERROR;
-        esp_at_port_write_data((uint8_t*)line,n);
-    }
-    for(unsigned i=0;i<UN_STARTUP_TLS_STATES;++i){
-        UnStartupTlsStep *p=&trace.steps[i];if(!p->calls)continue;
-        n=snprintf(line,sizeof(line),"+UNSSLSTEP:%u,%lu,%lu,%lu\r\n",i,(unsigned long)p->calls,(unsigned long)p->total_us,(unsigned long)p->max_us);
-        if(n<=0 || (unsigned)n>=sizeof(line))return ESP_AT_RESULT_CODE_ERROR;
-        esp_at_port_write_data((uint8_t*)line,n);
-    }
-#endif
-    return ESP_AT_RESULT_CODE_OK;
-}
+/* SSL startup timing & error diagnostics are served via binary COPROC_CMD_SYS_CTL
+ * (COPROC_SYS_SSL_INFO in un_sys_ctl.inc). */
 #endif
 static void un_diag_wifi_register(void){
     if(!un_wifi_diag.registered && esp_event_handler_register(WIFI_EVENT,ESP_EVENT_ANY_ID,un_diag_wifi,NULL)==ESP_OK)
@@ -529,34 +472,4 @@ static uint8_t un_diag_control(uint8_t type,const uint8_t *p,uint8_t n){
     return 0;
 }
 
-#ifdef CONFIG_UN_UART_PATH_TRACE
-/* Idle query only. Fixed-size metadata, no arbitrary flash or payload access. */
-static uint8_t un_setup_packets(uint8_t argc){
- extern unsigned un_uart_packet_record(unsigned,unsigned,uint8_t *);int32_t stage,offset;
- if(!un_ready||un_session.active||argc!=2||esp_at_get_para_as_digit(0,&stage)!=ESP_AT_PARA_PARSE_RESULT_OK||esp_at_get_para_as_digit(1,&offset)!=ESP_AT_PARA_PARSE_RESULT_OK||stage<1||stage>5||offset<0||offset>24||offset%8)return ESP_AT_RESULT_CODE_ERROR;
- const char hex[]="0123456789abcdef";char line[80];uint8_t p[24];
- for(unsigned n=0;n<=8;n++){
-  unsigned index=n?(unsigned)offset+n-1:255;if(!un_uart_packet_record(stage,index,p))continue;
-  int prefix=snprintf(line,sizeof line,"+UNPKT:%u,%u,",(unsigned)stage,index);
-  for(unsigned i=0;i<24;i++){line[prefix+2*i]=hex[p[i]>>4];line[prefix+2*i+1]=hex[p[i]&15];}
-  line[prefix+48]='\r';line[prefix+49]='\n';esp_at_port_write_data((uint8_t *)line,prefix+50);
- }
- return ESP_AT_RESULT_CODE_OK;
-}
-#endif
-
-#ifdef CONFIG_UN_RADIO_GENERATOR
-static uint8_t un_setup_generator(uint8_t argc){
- int32_t rate,frames;uint32_t result[3]={0};extern int un_radio_generate(unsigned,unsigned,uint32_t *);
- if(!un_ready||un_session.active||argc!=2||esp_at_get_para_as_digit(0,&rate)!=ESP_AT_PARA_PARSE_RESULT_OK||esp_at_get_para_as_digit(1,&frames)!=ESP_AT_PARA_PARSE_RESULT_OK||rate<1000||rate>44744||frames<1||frames>500||(uint32_t)frames*528u>(uint32_t)rate*60u)return ESP_AT_RESULT_CODE_ERROR;
- int code=un_radio_generate(rate,frames,result);char line[34]="+UNGEN:";static const char hex[]="0123456789abcdef";
-#ifdef CONFIG_UN_RADIO_GENERATOR_MATRIX
- uint32_t options[2];extern void un_radio_generator_options(uint32_t *);un_radio_generator_options(options);
- char option_line[40];int option_length=snprintf(option_line,sizeof option_line,"+UNGCFG:%u,%u\r\n",(unsigned)options[0],(unsigned)options[1]);
- esp_at_port_write_data((uint8_t *)option_line,option_length);
-#endif
- for(unsigned i=0;i<12;i++){uint8_t b=(uint8_t)(result[i/4]>>(8u*(i%4)));line[7+2*i]=hex[b>>4];line[8+2*i]=hex[b&15];}
- line[31]='\r';line[32]='\n';esp_at_port_write_data((uint8_t *)line,33);
- return code?ESP_AT_RESULT_CODE_ERROR:ESP_AT_RESULT_CODE_OK;
-}
-#endif
+/* Legacy AT+UNPKT / AT+UNGEN text commands removed; diagnostics use binary COPROC_CMD_DIAG. */

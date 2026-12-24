@@ -1545,51 +1545,50 @@ static void spi_rb(uint16_t addr, uint8_t n) {
     UosSpiWrite(1u, addr, row_buf, n);
 }
 
-static uint8_t at_un_P(PGM_P cmd, const char *mid, PGM_P sfx) __attribute__((noinline));
-static uint8_t at_un_P(PGM_P cmd, const char *mid, PGM_P sfx) {
-    uart_puts_P(PSTR("AT+UN"));
-    uart_puts_P(cmd);
-    if (mid) while (*mid) uart_tx((uint8_t)*mid++);
-    if (sfx) uart_puts_P(sfx);
-    uart_puts_P(PSTR("\r\n"));
-    uint8_t prev = 0u;
-    for (uint16_t sp = 60000u; sp--; ) {
-        uint8_t b;
-        if (uart_rx_try(&b, NULL)) {
-            if (prev == 'O' && b == 'K') return 1u;
-            prev = b;
-        }
-    }
-    return 0u;
+static uint8_t unos_sys_ctl(uint8_t op, uint8_t flags, const void *data, uint8_t len) __attribute__((noinline));
+static uint8_t unos_sys_ctl(uint8_t op, uint8_t flags, const void *data, uint8_t len) {
+    uint8_t pkt[28];
+    pkt[0] = op;
+    pkt[1] = flags;
+    if (len > 26u) len = 26u;
+    if (len && data) memcpy(pkt + 2, data, len);
+    coproc_tx_frame(COPROC_CMD_SYS_CTL, pkt, (uint16_t)(2u + len));
+    if (!coproc_recv_reply(COPROC_RSP_SYS_CTL, 400u)) return 0u;
+    const uint8_t *rp = ucp_avr_rx_payload(&ucp_rx);
+    return (uint8_t)(ucp_rx.hdr.length >= 2u && rp[0] == op && rp[1] == COPROC_SYS_ST_OK);
 }
 
-/* Exit COPROC, sync any changed BL6 prefs/boot/return over 9600-baud AT.
+/* Sync changed BL6 prefs/boot/return over binary COPROC_CMD_SYS_CTL, then exit
+ * COPROC back to 9600 baud before resetting into Bootloader 6.
  * ret_mode: 0=clear, 1=1x RAM-only (0 flash writes), 2=sticky shell. */
 static uint8_t unos_bl6_at_handoff(uint8_t ret_mode, const char *boot_target) __attribute__((noinline));
 static uint8_t unos_bl6_at_handoff(uint8_t ret_mode, const char *boot_target) {
+    if (uze_bl6_sync & 1u) {
+        uint8_t rgb[3];
+        rgb[0] = custom_ws[1]; rgb[1] = custom_ws[0]; rgb[2] = custom_ws[3];
+        (void)unos_sys_ctl(COPROC_SYS_BL6_SET_THEME, 0u, rgb, 3u);
+    }
+    if (uze_bl6_sync & 2u) {
+        (void)unos_sys_ctl(COPROC_SYS_BL6_SET_PRESENCE, (uint8_t)(1u - uze_hide_pres), NULL, 0u);
+    }
+    uze_bl6_sync = 0u;
+    if (boot_target) {
+        (void)unos_sys_ctl(COPROC_SYS_BL6_SET_BOOT, 0u, boot_target, (uint8_t)strlen(boot_target));
+    }
+    uint8_t ok;
+    if (ret_mode) {
+        static const char k_unos_uze[] PROGMEM = "UNOS.UZE";
+        char nm[8];
+        memcpy_P(nm, k_unos_uze, 8u);
+        ok = unos_sys_ctl(COPROC_SYS_BL6_SET_RETURN, (uint8_t)(ret_mode == 2u ? 1u : 0u), nm, 8u);
+    } else {
+        ok = unos_sys_ctl(COPROC_SYS_BL6_SET_RETURN, 0u, NULL, 0u);
+    }
     (void)coproc_send_and_ack(COPROC_CMD_EXIT, NULL, 0);
     uart_set_9600();
     spin_wait(200u);
     uart_flush_rx();
-    if (uze_bl6_sync & 1u) {
-        char *q = (char *)row_buf;
-        static const uint8_t idx[3] PROGMEM = { 1u, 0u, 3u };
-        for (uint8_t i = 0; i < 3u; i++) {
-            if (i) *q++ = ',';
-            fmt_i32(q, custom_ws[pgm_read_byte(&idx[i])]);
-            while (*q) q++;
-        }
-        (void)at_un_P(PSTR("THEME="), (const char *)row_buf, NULL);
-    }
-    if (uze_bl6_sync & 2u) {
-        row_buf[0] = (uint8_t)('1' - uze_hide_pres); row_buf[1] = 0u;
-        (void)at_un_P(PSTR("PRESENCE="), (const char *)row_buf, NULL);
-    }
-    uze_bl6_sync = 0u;
-    if (boot_target) (void)at_un_P(PSTR("BOOT=\""), boot_target, PSTR("\""));
-    return at_un_P(PSTR("RETURN=\""), NULL,
-                   ret_mode == 2u ? PSTR("UNOS.UZE\",1")
-                                  : (ret_mode ? PSTR("UNOS.UZE\"") : PSTR("\"")));
+    return ok;
 }
 
 static void spi_fill1(uint16_t addr, uint8_t v, uint8_t n) __attribute__((noinline));

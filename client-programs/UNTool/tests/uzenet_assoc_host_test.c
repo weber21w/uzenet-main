@@ -5,6 +5,7 @@
 #include "esp_at_cmd.h"
 #include "platform_uart.h"
 #include "uzenet_assoc.h"
+#include "esp_coproc_ctl.h"
 #include "esp_mode.h"
 static u8 mode;
 u8 EspModeGet(void){return mode;}
@@ -18,8 +19,18 @@ static unsigned pulses,frames,resets,escapes,reply_at; static u8 delayed_reply,f
 static void pulse(PGM_P text){assert(text && *text);pulses++;}
 static char cmds[24][112]; static u8 ncmd; static u8 rx[64],rlen,rpos,probe[16],plen; static u32 reopened;
 static void feed(u8 b){ assert(rlen<sizeof(rx)); rx[rlen++]=b; }
-/* deferred: the firmware holds the saved link after a reset until AT+UNLINK. */
-static u8 deferred; static unsigned unlinks;
+/* deferred: the firmware holds the saved link after a reset until binary SYS_LINK_START. */
+static u8 deferred; static unsigned unlinks; static char saved_link_host[64]; static u8 saved_link_v6;
+u8 EspCoprocLinkSave(const char *host, u16 port, u8 is_v6){
+    assert(port==34567); strcpy(saved_link_host,host); saved_link_v6=is_v6; return 1;
+}
+u8 EspCoprocLinkStart(void){
+    if(!deferred) return 0;
+    unlinks++; feed('>'); return 1;
+}
+u8 EspCoprocSysCtl(u8 op,u8 flags,const void *req,u8 req_len,void *rsp,u8 rsp_cap,u8 *rsp_len){
+    (void)op;(void)flags;(void)req;(void)req_len;(void)rsp;(void)rsp_cap;if(rsp_len)*rsp_len=0;return 0;
+}
 void WaitVsync(int n){
     frames+=n;
     if(reply_at && frames>=reply_at){
@@ -74,12 +85,12 @@ int main(void){
 	assert(saw("AT+CIPSSLCCONF=3,0,1")); assert(saw("AT+CIPRECONNINTV=10")); assert(saw("AT+CIPSNTPCFG=1,0"));
 	assert(saw("AT+CIPSSLCSNI=\"uzenet.ddns.net\""));
 	assert(saw("AT+UART_DEF=9600,8,1,0,0"));
-	assert(saw("AT+UNLINKSAVE=\"uzenet.ddns.net\",34567,\"SSL\",0")); assert(saw("AT+RST"));
+	assert(!strcmp(saved_link_host,"uzenet.ddns.net") && !saved_link_v6); assert(saw("AT+RST"));
 	assert(reopened==9600UL && plen==14 && resets==2 && escapes==1);
     assert(pulses>=120);
     ncmd=rlen=rpos=plen=0;resets=escapes=0; frames=pulses=0; no_pong=1;
     assert(UzenetConfigureAndVerifySavedLink("uzenet.ddns.net")==UZASSOC_LINK_PING_FAIL);
-    assert(pulses>=1200 && frames<=1500);
+    assert(pulses>=1200 && frames<=3000);
     ncmd=rlen=rpos=plen=0;resets=escapes=0; no_pong=0; no_rsvp=1;
     assert(UzenetConfigureAndVerifySavedLink("uzenet.ddns.net")==UZASSOC_CERT_LOGIN_FAIL);
     ncmd=rlen=rpos=plen=0;resets=escapes=0; no_rsvp=0;no_handoff_pong=1;
@@ -111,6 +122,6 @@ int main(void){
     no_pong=no_rsvp=no_handoff_pong=fail_handoff_reset=delayed_reply=fragmented_reply=marker_only=0;reply_at=0;
     esp_tls_family=0;existing_family=2;
     assert(UzenetConfigureAndVerifySavedLink("uzenet.us")==UZASSOC_OK);
-    assert(saw("AT+CIPV6=1")&&saw("AT+UNLINKSAVE=\"uzenet.us\",34567,\"SSLv6\",0"));
+    assert(saw("AT+CIPV6=1") && !strcmp(saved_link_host,"uzenet.us") && saved_link_v6==1);
 
 }

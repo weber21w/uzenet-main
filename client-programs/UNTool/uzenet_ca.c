@@ -28,19 +28,22 @@ static u8 pem_at(u32 offset,u16 payload){
 	return 1u;
 }
 
-UzenetCaResult __attribute__((noinline)) UzenetCaValidate(const char* path,u32* size_out){
-	u8 h[PKI_HEADER],item[PKI_ITEM_HEADER]; u32 size=EspSdFileSizeByRead(path),off=PKI_HEADER;
+static UzenetCaResult __attribute__((noinline)) validate_ca_impl(const char* path,u8 prefer_embedded,u32* size_out){
+	u8 h[PKI_HEADER],item[PKI_ITEM_HEADER]; u32 size=0,off=PKI_HEADER;
 	ca_base=0; ca_embedded=0;
-    if(!size){
-        if(EspSdOpen(path)) return UZCA_BAD_SIZE;
-        u8 meta[16];
-        path=ESP_FW_UZE_PATH;
-        if(!EspSdOpen(path) || !EspSdHasExactSize(ESP_FW_TOTAL_UZE_BYTES) ||
-           !EspSdSeek(ESP_FW_UZE_BASE+144UL) || EspSdRead(meta,16)!=16) return UZCA_FILE_NOT_FOUND;
-        if(memcmp(meta,"UZCAEMB1",8)) return UZCA_FILE_NOT_FOUND;
-        if(le32(meta+8)!=ESP_FW_DEPENDENCY_BYTES-8192UL) return UZCA_BAD_FORMAT;
-        size=le32(meta+12); ca_base=ESP_FW_UZE_BASE+le32(meta+8); ca_embedded=1;
-    }
+	if(!prefer_embedded) size=EspSdFileSizeByRead(path);
+	if(!size){
+		if(!prefer_embedded && EspSdOpen(path)) return UZCA_BAD_SIZE;
+		u8 meta[16];
+		if(EspSdOpen(ESP_FW_UZE_PATH) && EspSdHasExactSize(ESP_FW_TOTAL_UZE_BYTES) &&
+		   EspSdSeek(ESP_FW_UZE_BASE+144UL) && EspSdRead(meta,16)==16 && !memcmp(meta,"UZCAEMB1",8)){
+			if(le32(meta+8)!=ESP_FW_DEPENDENCY_BYTES-8192UL) return UZCA_BAD_FORMAT;
+			size=le32(meta+12); ca_base=ESP_FW_UZE_BASE+le32(meta+8); ca_embedded=1; path=ESP_FW_UZE_PATH;
+		}else if(prefer_embedded){
+			size=EspSdFileSizeByRead(path);
+			if(!size) return EspSdOpen(path)?UZCA_BAD_SIZE:UZCA_FILE_NOT_FOUND;
+		}else return UZCA_FILE_NOT_FOUND;
+	}
 	if(size>UZENET_CA_MAX_SIZE || size<PKI_HEADER+2u*PKI_ITEM_HEADER || (size&3u)) return UZCA_BAD_SIZE;
 	if(!EspSdOpen(path) || !EspSdSeek(ca_base) || EspSdRead(h,sizeof(h))!=sizeof(h)) return UZCA_FILE_NOT_FOUND;
 	if(h[0]!=PKI_MAGIC_LO || h[1]!=PKI_MAGIC_HI || le16(h+2)!=2u || le32(h+4)!=size-PKI_HEADER) return UZCA_BAD_FORMAT;
@@ -59,6 +62,15 @@ UzenetCaResult __attribute__((noinline)) UzenetCaValidate(const char* path,u32* 
 	if(off!=size) return UZCA_BAD_FORMAT;
 	if(size_out) *size_out=size;
 	return UZCA_OK;
+}
+
+UzenetCaResult __attribute__((noinline)) UzenetCaValidate(const char* path,u32* size_out){
+	return validate_ca_impl(path,0u,size_out);
+}
+
+UzenetCaResult __attribute__((noinline)) UzenetCaValidateForHost(const char* host,const char* path,u32* size_out){
+	u8 def=(u8)(!host || !host[0] || !strcmp_P(host,PSTR("uzenet.us")));
+	return validate_ca_impl(path,def,size_out);
 }
 
 UzenetCaResult __attribute__((noinline)) UzenetCaInstall(const char* path,u16 size,UzenetCaProgressFn progress){

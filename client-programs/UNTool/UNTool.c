@@ -15,6 +15,8 @@
 #include "esp_recovery.h"
 #include "esp_rom.h"
 #include "esp_at_cmd.h"
+#include "esp_coproc_ctl.h"
+#include "esp_sysflash.h"
 #include "esp_wifi_scan.h"
 #include "ui_log.h"
 #include "input_text.h"
@@ -556,19 +558,25 @@ static u8 __attribute__((noinline)) enroll_prepare(u8 pairing,char invite[25]){
 	if(!pairing && !InputInviteCode(invite)) return 0;
     if(!enrollment_agreement()) return 0;
 	UI_LOG_CLEAR("Enroll / Repair");
+	if(!SerialDumpRamInit()){
+		UI_LOG_ADD("No SPI RAM: use [5] SSL.CRT"); UiLogWait(); return 0;
+	}
     UI_LOG_ADD("Checking trust roots");
-	ca=UzenetCaValidate(UZENET_CA_PATH,&ca_size);
+	ca=UzenetCaValidateForHost(uzenet_host,UZENET_CA_PATH,&ca_size);
 	if(ca!=UZCA_OK){
 		UiLogAdd_P(UzenetCaResultText_P(ca));
 		UI_LOG_ADD("Need UZCA.BIN on SD"); UiLogWait(); return 0;
 	}
 	sprintf_P(b,PSTR("Roots: %lu bytes"),(unsigned long)ca_size); UiLogAdd(b);
 
-	/* A repair may start while SAVETRANSLINK is already in raw passthrough.
-	 * Escape it, close the old Room socket, then install both V2 trust roots by
-	 * ESP-AT partition name. No ESP ROM-mode reboot is needed for PKI updates. */
 	if(!EspAtEnsureCommandMode()){
 		UI_LOG_ADD("AT mode failed"); UiLogWait(); return 0;
+	}
+	if(!EspAtWifiConnected()){
+		UI_LOG_ADD("No Wi-Fi IP: run WiFi setup"); UiLogWait(); return 0;
+	}
+	if(!EspCoprocLinkStatus(0,0)){
+		UI_LOG_ADD("Need UzeNet FW: Install FW"); UiLogWait(); return 0;
 	}
 	(void)EspAtRun_P(PSTR("AT+CIPCLOSE"),90,&at);
 	UiProgressBegin();
@@ -700,6 +708,7 @@ static void __attribute__((noinline)) enroll_install(u8 pairing,UzenetEnrollInfo
     UiProgressEnd();
 	if(verify!=UZASSOC_OK){
 		UiLogAdd_P(UzenetAssocResultText_P(verify));
+		if(UzenetAssocDiagText_P()) UiLogAdd_P(UzenetAssocDiagText_P());
         UI_LOG_ADD("Credentials remain installed");
         UI_LOG_ADD("Reset " ESP_TARGET_NAME "; check MAIN SCREEN"); UiLogWait(); return;
 	}

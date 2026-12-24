@@ -5,6 +5,7 @@
 #include "input_keyboard.h"
 #include "esp_cfg.h"
 #include "esp_at_cmd.h"
+#include "esp_coproc_ctl.h"
 #include "platform_uart.h"
 #include "uzenet_config.h"
 #include "uzenet_assoc.h"
@@ -63,8 +64,10 @@ static u8 __attribute__((noinline)) repair_network(const char* host){
 /* Separate UzeNet saved link status: '1' = saved (waits for UzeNet trigger),
  * '0' = none saved; 0 = older/no reply. */
 static char __attribute__((noinline)) link_saved_state(void){
- EspAtResult r;esp_unlink[0]=0;
- (void)EspAtRun_P(PSTR("AT+UNLINK?"),60,&r);
+ u8 saved=0,state=0;
+ if(!EspCoprocLinkStatus(&saved,&state)) return 0;
+ esp_unlink[0]=saved?'1':'0';
+ esp_unlink[1]=(char)('0'+(state<10u?state:9u));
  return esp_unlink[0];
 }
 static void __attribute__((noinline)) repair_inner(void){
@@ -95,6 +98,7 @@ static void __attribute__((noinline)) repair_inner(void){
  esp_apply_progress=0;UiProgressEnd();
  DiagRecord(DIAG_START,12,result,0);
  UI_LOG_CLEAR("Saved SSL repair result");UiLogAdd_P(UzenetAssocResultText_P(result));
+ if(result!=UZASSOC_OK && UzenetAssocDiagText_P()) UiLogAdd_P(UzenetAssocDiagText_P());
  if(result==UZASSOC_OK){g_cfg.at_baud=9600UL;UI_LOG_ADD("Existing certificate worked; no guest created");}
  else{
   UI_LOG_ADD("DNS/TCP passed; SSL configuration/proof failed");

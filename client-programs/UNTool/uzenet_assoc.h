@@ -39,5 +39,8 @@ u32 UzenetCheckToolBuild(void);
 PGM_P UzenetSslFailureText(void);
 PGM_P UzenetSslFailureTextFor(u8 failure);
 PGM_P UzenetAssocResultText_P(UzenetAssocResult result);
+/* Crisp 1-line diagnosis populated when UzenetConfigureAndVerifySavedLink fails
+ * (crash/TLS error/Wi-Fi IP/SNTP time), or NULL if none. */
+PGM_P UzenetAssocDiagText_P(void);
 
 #endif

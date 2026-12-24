@@ -177,6 +177,7 @@ enum {
     COPROC_CMD_FW_OTA        = 0x57, /* Stream 2/4 MiB inactive-slot OTA (BEGIN/WRITE/FINISH/ABORT) */
     COPROC_CMD_CLOCK         = 0x58, /* Firmware NTP/RTC UTC clock + local timezone offset */
     COPROC_CMD_DIAG          = 0x59, /* Binary diagnostics page query (replaces AT+UNDIAG?) */
+    COPROC_CMD_SYS_CTL       = 0x5A, /* Binary system/admin control (replaces all AT+UN*) */
     COPROC_CMD_UMX_IO        = 0x60,
     COPROC_CMD_VOICE_OPEN    = 0x70,
     COPROC_CMD_VOICE_CLOSE   = 0x71,
@@ -229,6 +230,7 @@ enum {
     COPROC_RSP_FW_OTA        = 0xD7,
     COPROC_RSP_CLOCK         = 0xD8,
     COPROC_RSP_DIAG          = 0xD9,
+    COPROC_RSP_SYS_CTL       = 0xDA,
     COPROC_RSP_UMX_IO        = 0xE0,
     COPROC_RSP_VOICE_STATUS  = 0xE1,
     COPROC_RSP_VOICE_TICK    = 0xE2,
@@ -2281,6 +2283,126 @@ typedef struct COPROC_PACKED {
     uint8_t  data[24];
 } coproc_rsp_diag_t;      /* 28 B */
 
+/* Binary System / Admin Control (0x5A -> 0xDA): replaces all AT+UN* commands */
+enum {
+    COPROC_SYS_LINK_STATUS      = 0,  /* Query saved UzeNet link state & host/port/kind/keepalive */
+    COPROC_SYS_LINK_START       = 1,  /* Exit coproc & start held UzeNet link (-> "\r\n>" passthrough) */
+    COPROC_SYS_LINK_SAVE        = 2,  /* Save UzeNet link to NVS */
+    COPROC_SYS_LINK_DEL         = 3,  /* Delete saved UzeNet link from NVS */
+    COPROC_SYS_CRASH_GET        = 4,  /* Read RTC crash record */
+    COPROC_SYS_CRASH_CLEAR      = 5,  /* Clear RTC crash record */
+    COPROC_SYS_SSL_INFO         = 6,  /* Read SSL startup timings + latest TLS failure detail */
+    COPROC_SYS_BL6_GET          = 7,  /* Read BL6 prefs (presence, lan_push, theme, return, boot) */
+    COPROC_SYS_BL6_SET_RETURN   = 8,  /* Set return_rom (flags=sticky 0|1, trailing ASCII name) */
+    COPROC_SYS_BL6_SET_BOOT     = 9,  /* Set RAM-only one-shot boot_target (trailing ASCII) */
+    COPROC_SYS_BL6_SET_PRESENCE = 10, /* Set presence visibility (flags=0 hide, 1 show) */
+    COPROC_SYS_BL6_SET_THEME    = 11, /* Set custom BL6 theme (3 bytes: fg, bg, accent RGB332) */
+    COPROC_SYS_BL6_SET_PUSH     = 12, /* Set LAN Dev Push :6060 enable (flags=0|1) */
+    COPROC_SYS_LAN_START        = 13, /* Exit coproc & start LAN UART terminal (uint16 port) */
+    COPROC_SYS_ROOM_CTL         = 14, /* Query (flags=0xFF) or set SoftAP LAN room (flags=mode, data[0]=slot) */
+    COPROC_SYS_FAULT_SET        = 15  /* Configure UDP fault injection when compiled in */
+};
+
+enum {
+    COPROC_SYS_ST_OK          = 0,
+    COPROC_SYS_ST_UNSUPPORTED = 1,
+    COPROC_SYS_ST_BAD_ARG     = 2,
+    COPROC_SYS_ST_BUSY        = 3,
+    COPROC_SYS_ST_FAILED      = 4
+};
+
+typedef struct COPROC_PACKED {
+    uint8_t  op;          /* COPROC_SYS_* */
+    uint8_t  flags;       /* Op-specific flag / mode byte */
+    /* Followed by op-specific payload */
+} coproc_cmd_sys_ctl_t;   /* 2 B header */
+
+typedef struct COPROC_PACKED {
+    uint8_t  op;          /* Echoes request op */
+    uint8_t  status;      /* COPROC_SYS_ST_* */
+    /* Followed by op-specific response when status == COPROC_SYS_ST_OK */
+} coproc_rsp_sys_ctl_t;   /* 2 B header */
+
+typedef struct COPROC_PACKED {
+    uint8_t  saved;       /* 1 if saved UzeNet link exists */
+    uint8_t  state;       /* un_saved_link.h state (0..5) */
+    uint8_t  kind;        /* 0=none, 1=SSL, 2=SSLv6 */
+    uint8_t  reserved;
+    uint16_t port;
+    uint16_t keepalive;
+    char     host[64];
+} coproc_sys_link_status_t; /* 72 B */
+
+typedef struct COPROC_PACKED {
+    uint8_t  kind;        /* 1=SSL, 2=SSLv6 */
+    uint8_t  auth;        /* 0..3 (default 3) */
+    uint8_t  pki;         /* 0..15 (default 0) */
+    uint8_t  ca;          /* 0..15 (default 1) */
+    uint16_t port;        /* 1..65535 */
+    uint16_t keepalive;   /* 0..7200 */
+    uint16_t reconnect;   /* 1..6000 (0 -> default 10) */
+    /* Followed by ASCII host (1..63 bytes, optional NUL) */
+} coproc_sys_link_save_t; /* 10 B + host */
+
+typedef struct COPROC_PACKED {
+    uint8_t  reset_reason;
+    uint8_t  kind;        /* 0=none, 1=exception, 2=wdt, 3=esp_restart */
+    uint8_t  exccause;
+    uint8_t  valid;
+    uint32_t pc;
+    uint32_t excvaddr;
+} coproc_sys_crash_t;     /* 12 B */
+
+typedef struct COPROC_PACKED {
+    uint32_t ip_ms;
+    uint32_t start_ms;
+    uint32_t dns_ms;
+    uint32_t tcp_ms;
+    uint32_t done_ms;
+    uint16_t attempts;
+    uint16_t failures;
+    uint8_t  stage;
+    int8_t   result;
+    uint8_t  err_count;
+    uint8_t  last_conn_state;
+    uint8_t  last_hs_state;
+    uint8_t  reserved;
+    int16_t  last_esp_err;
+    int16_t  last_tls_err;
+    int16_t  last_cert_flags;
+    int16_t  last_sys_err;
+    uint32_t last_min_heap8;
+} coproc_sys_ssl_info_t;  /* 42 B */
+
+typedef struct COPROC_PACKED {
+    uint8_t  presence;      /* 1=show, 0=hide */
+    uint8_t  lan_push;      /* 1=enabled, 0=disabled */
+    uint8_t  return_sticky; /* 1=sticky NVS, 0=1x/none */
+    uint8_t  theme_preset;
+    uint8_t  custom_fg;
+    uint8_t  custom_bg;
+    uint8_t  custom_accent;
+    uint8_t  reserved;
+    char     return_rom[24];
+    char     boot_target[24];
+} coproc_sys_bl6_info_t;  /* 56 B */
+
+typedef struct COPROC_PACKED {
+    uint8_t  mode;
+    uint8_t  slot;
+    uint8_t  seats;
+    uint8_t  reserved;
+    uint16_t port;
+} coproc_sys_room_info_t; /* 6 B */
+
+typedef struct COPROC_PACKED {
+    uint32_t seed;
+    uint16_t every;
+    uint8_t  mask;
+    uint8_t  reserved;
+    uint16_t delay_ms;
+} coproc_sys_fault_t;     /* 10 B */
+
 /* =========================================================================
  * 9. Voice Chat / UzeNetPhone Coprocessor Service (COPROC_CMD_VOICE_*)
  * ========================================================================= */
@@ -2420,6 +2542,11 @@ typedef struct {
     /* Optional binary diagnostics page reader (replaces AT+UNDIAG?). */
     int      (*diag_page_fn)(void *user, uint8_t page, uint8_t out[24],
                              uint8_t *total_pages);
+    /* Optional binary system/admin control backend (replaces all AT+UN*). */
+    int      (*sys_ctl_fn)(void *user, const coproc_cmd_sys_ctl_t *cmd,
+                           const uint8_t *data, uint16_t data_len,
+                           uint8_t *out_status, uint8_t *out_buf,
+                           uint16_t out_cap, uint16_t *out_len);
 } coproc_platform_t;
 
 typedef struct {

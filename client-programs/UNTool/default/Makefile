@@ -118,6 +118,7 @@ OBJECTS = \
 	esp_hw.o \
 	esp_flash_layout.o \
 	esp_at_cmd.o \
+	esp_coproc_ctl.o \
 	ip_address.o \
 	esp_tls_connect.o \
 	tool_update_check.o \
@@ -248,6 +249,9 @@ esp_at_cmd.o: ../esp_at_cmd.c ../esp_at_cmd.h
 # ENROLL's copy: no ping or saved-link-mode parsing.
 esp_at_cmd_enroll.o: ../esp_at_cmd.c ../esp_at_cmd.h
 	$(CC) $(INCLUDES) $(CFLAGS) -DESP_AT_ENROLL=1 -c $< -o $@
+
+esp_coproc_ctl.o: ../esp_coproc_ctl.c ../esp_coproc_ctl.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
 tool_update_check.o: ../tool_update_check.c ../tool_update_check.h ../untool_version.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
