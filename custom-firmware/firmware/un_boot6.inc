@@ -976,6 +976,14 @@ static void un_boot6_release_locked(void)
         free(un_boot6_ctx);
         un_boot6_ctx = NULL;
     }
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+    {
+        uint32_t cur_baud = 0u;
+        if (uart_get_baudrate(esp_at_uart_port, &cur_baud) == ESP_OK && cur_baud != BL6_BAUD_PROBE) {
+            un_boot6_io_set_baud(NULL, BL6_BAUD_PROBE);
+        }
+    }
+#endif
     un_boot6_probe_match = 0u;
     un_boot6_released = true;
 }

@@ -910,9 +910,58 @@ static void un_service(void) {
             UN_RT_STAGE(UN_RT_WORKER,0);
         }
 }
+static void un_check_uart_break(void) {
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST) && !defined(UN_NET_HOST_TEST)
+    if (!un_ready || !un_rx_lock || !un_tx_lock) return;
+    if (!(READ_PERI_REG(UART_INT_RAW(esp_at_uart_port)) & UART_BRK_DET_INT_RAW)) return;
+    /* Wait for AVR to release TXD (PD1 HIGH), bounded to 25 ms so a grounded wire cannot hang us. */
+    for (unsigned i = 0; i < 250u; ++i) {
+        if (READ_PERI_REG(UART_STATUS(esp_at_uart_port)) & UART_RXD) break;
+        ets_delay_us(100);
+    }
+    if (!(READ_PERI_REG(UART_STATUS(esp_at_uart_port)) & UART_RXD)) {
+        WRITE_PERI_REG(UART_INT_CLR(esp_at_uart_port), UART_BRK_DET_INT_CLR);
+        return;
+    }
+    WRITE_PERI_REG(UART_INT_CLR(esp_at_uart_port), UART_BRK_DET_INT_CLR);
+    xSemaphoreTake(un_rx_lock, portMAX_DELAY);
+    xSemaphoreTake(un_tx_lock, portMAX_DELAY);
+    if (un_session.active) un_exit_locked();
+#ifdef CONFIG_UN_COPROC
+    if (ucp_active) ucp_exit_locked();
+    ucp_probe_pos = 0u;
+    ucp_pass_pos = ucp_pass_len = 0u;
+#endif
+#ifdef CONFIG_UN_BOOT6_HOST
+    if (un_boot6_owned()) un_boot6_release_locked();
+    un_boot6_probe_match = 0u;
+    un_boot6_pass_pos = un_boot6_pass_len = 0u;
+#endif
+#ifdef CONFIG_UN_BOOT_STREAM
+    if (un_boot_owned()) un_boot_release();
+#endif
+    {
+        uint32_t cur = 0u;
+        if (uart_get_baudrate(esp_at_uart_port, &cur) != ESP_OK || cur != 9600u) {
+            (void)uart_set_baudrate(esp_at_uart_port, 9600u);
+        }
+    }
+    (void)uart_flush_input(esp_at_uart_port);
+    {
+        uint8_t trash[32];
+        for (unsigned k = 0; k < 16u && at_port_get_data_length() > 0; ++k) {
+            if (at_port_read_data(trash, sizeof(trash)) <= 0) break;
+        }
+    }
+    WRITE_PERI_REG(UART_INT_CLR(esp_at_uart_port), UART_BRK_DET_INT_CLR | UART_FRM_ERR_INT_CLR);
+    xSemaphoreGive(un_tx_lock);
+    xSemaphoreGive(un_rx_lock);
+#endif
+}
 static void un_worker(void *unused) {
     (void)unused;
     for(;;) {
+        un_check_uart_break();
 #ifdef CONFIG_UN_RX_PATH_TRACE
         un_rx_path_tick();
 #endif
@@ -931,7 +980,7 @@ static void un_worker(void *unused) {
 #ifdef CONFIG_UN_MUX
             un_mux_tick();
 #endif
-            vTaskDelay(1);continue;
+            ulTaskNotifyTake(pdTRUE,1);continue;
         }
 #ifdef CONFIG_UN_LAN_ROOM
         un_lan_room_tick();
@@ -1069,5 +1118,8 @@ static void un_start(void) {
     if(un_ready && !un_uart_direct_comparison) un_session.capabilities|=UN_CAP_GPIO_ENTRY|UN_CAP_PA7_FLOW;
     else
         un_session.capabilities&=(uint8_t)~(UN_CAP_GPIO_ENTRY|UN_CAP_PA7_FLOW);
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST) && !defined(UN_NET_HOST_TEST)
+    WRITE_PERI_REG(UART_INT_CLR(esp_at_uart_port), UART_BRK_DET_INT_CLR);
+#endif
 }
 #endif

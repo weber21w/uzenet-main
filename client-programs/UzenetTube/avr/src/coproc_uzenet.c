@@ -17,6 +17,7 @@
 #include <avr/interrupt.h>
 #include <avr/pgmspace.h>
 #include <util/delay.h>
+#include "un_coproc_boot.h"
 extern volatile uint16_t g_scanline;
 extern volatile uint8_t  g_video_spi_enable;
 
@@ -329,12 +330,59 @@ static uint8_t ucp_probe_link(void) {
     return 1;
 }
 
-void coproc_init(void) {
-    DDRD  |= (1 << PD3);
-    PORTD |= (1 << PD3);
-    g_uart_isr_catch_en = 0;
-    uart_burst_init(UBRR_115200);
+static uint8_t ucp_umx_start_and_open(uint32_t sid, uint16_t port, const uint8_t key_pgm[32]) {
+    uint8_t pl[46];
+    pl[0] = 5u; pl[1] = 0u; pl[2] = 0u; pl[3] = 0u;
+    pl[4] = (uint8_t)(sid & 0xFFu);
+    pl[5] = (uint8_t)((sid >> 8) & 0xFFu);
+    pl[6] = (uint8_t)((sid >> 16) & 0xFFu);
+    pl[7] = (uint8_t)(sid >> 24);
+    pl[8] = (uint8_t)(port & 0xFFu);
+    pl[9] = (uint8_t)(port >> 8);
+    pl[10] = 54u; pl[11] = 91u; pl[12] = 103u; pl[13] = 195u; /* uzenet.us */
+    for (uint8_t i = 0; i < 32u; i++) pl[14u + i] = pgm_read_byte(key_pgm + i);
+
     uart_rx_flush_all();
+    tx_u8(UCP_SYNC_SHORT);
+    tx_u8(UCP_CMD_UMX_IO);
+    tx_u8(46u);
+    for (uint8_t i = 0; i < 46u; i++) tx_u8(pl[i]);
+    {
+        uint8_t m = 0, op = 0, rlen = 0, d = 0;
+        if (!rx_u8_timeout(&m, 120) || m != UCP_SYNC_SHORT) return 0;
+        if (!rx_u8_timeout(&op, 40) || op != UCP_RSP_UMX_IO) return 0;
+        if (!rx_u8_timeout(&rlen, 40) || rlen < 6) return 0;
+        while (rlen--) { if (!rx_u8_timeout(&d, 40)) return 0; }
+    }
+    _delay_ms(50);
+
+    static const uint8_t open_s0[11] PROGMEM = {
+        UCP_SYNC_SHORT, UCP_CMD_UMX_IO, 8u, 1u, 0u, 4u, 0u, 'c', 't', 'r', 'l'
+    };
+    static const uint8_t open_s1[9] PROGMEM = {
+        UCP_SYNC_SHORT, UCP_CMD_UMX_IO, 6u, 1u, 1u, 5u, 0u, 'a', 'v'
+    };
+    for (uint8_t pass = 0; pass < 2u; pass++) {
+        const uint8_t *cmd = pass ? open_s1 : open_s0;
+        uint8_t n = pass ? 9u : 11u;
+        uart_rx_flush_all();
+        for (uint8_t i = 0; i < n; i++) tx_u8(pgm_read_byte(cmd + i));
+        uint8_t m = 0, op = 0, rlen = 0, d = 0;
+        if (rx_u8_timeout(&m, 80) && m == UCP_SYNC_SHORT &&
+            rx_u8_timeout(&op, 40) && op == UCP_RSP_UMX_IO &&
+            rx_u8_timeout(&rlen, 40)) {
+            while (rlen--) (void)rx_u8_timeout(&d, 40);
+        }
+    }
+    return 1;
+}
+
+void coproc_init(void) {
+    static const uint8_t k_tube_key[32] PROGMEM = {
+        0x00,0x11,0x22,0x33,0x44,0x55,0x66,0x77,0x88,0x99,0xaa,0xbb,0xcc,0xdd,0xee,0xff,
+        0x00,0x11,0x22,0x33,0x44,0x55,0x66,0x77,0x88,0x99,0xaa,0xbb,0xcc,0xdd,0xee,0xff
+    };
+    g_uart_isr_catch_en = 0;
     g_ucp_ready = 0;
     g_turbo_358 = 0;
     g_umx_inflight = 0;
@@ -342,59 +390,21 @@ void coproc_init(void) {
     g_s0_pos = g_s0_len = 0;
     g_s0_got_chunk = 0;
 
-    for (uint16_t ms = 0; ms < 350; ms++) {
-        while (UCSR0A & (1 << RXC0)) {
-            uint8_t dummy = UDR0;
-            (void)dummy;
-        }
-        _delay_ms(1);
-    }
-
-    tx_pstr(PSTR("AT+UNMUX=1,\"" UZENETTUBE_UMX_SID "\",\"" UZENETTUBE_UMX_KEY "\",\""
-                 UZENETTUBE_UMX_HOST "\"," UZENETTUBE_UMX_PORT "\r\n"));
-    if (!wait_for_ok(1000)) return;
-    _delay_ms(50);
-
-    tx_pstr(PSTR("AT+UNMUX=2,0,4,\"ctrl\"\r\n"));
-    (void)wait_for_ok(500);
-    tx_pstr(PSTR("AT+UNMUX=2,1,5,\"av\"\r\n"));
-    (void)wait_for_ok(500);
-
-    /* Binary CRC-8 COPROC_CMD_PING open probe (replaces AT+COPROC=1) */
-    {
-        static const uint8_t p_open[7] PROGMEM = { 0xA5u, 0x01u, 0x00u, 0x00u, 0x00u, 0x00u, 0x7Au };
-        uart_rx_flush_all();
-        for (uint8_t k = 0; k < 7; k++) tx_u8(pgm_read_byte(p_open + k));
-        uint8_t seen = 0, ok = 0, b = 0;
-        for (uint8_t k = 0; k < 48; k++) {
-            if (!rx_u8_timeout(&b, 12)) break;
-            if (b == 0x81u && seen) { ok = 1; break; }
-            seen = (b == 0xA5u);
-        }
-        if (!ok) return;
-        _delay_ms(30);
-    }
-
-    /* Enable blank-line HSYNC UART RX catch before switching to high baud */
-    uart_rx_flush_all();
-    g_uart_isr_catch_en = 1;
-
-    /* 1. Try 3.58 Mbaud turbo (UBRR0=0, U2X0=1 = 3,579,545 baud) and verify clean UCP round-trip */
-    ucp_send_set_baud(UZENETTUBE_TURBO_BAUD);
-    uart_burst_init(UZENETTUBE_TURBO_UBRR);
-    if (ucp_probe_link()) {
+    uint8_t br = ucp_boot_open_exact(UCP_BAUD_3580K, 2048u, 0u, NULL);
+    if (br == UCP_BOOT_OK) {
         g_turbo_358 = 1;
-        g_ucp_ready = 1;
+    } else if (br == UCP_BOOT_BAUD_FAIL) {
+        if (ucp_boot_open_exact(UCP_BAUD_1790K, 2048u, 0u, NULL) != UCP_BOOT_OK) return;
+        g_turbo_358 = 0;
+    } else {
         return;
     }
 
-    /* 2. Auto-fallback to proven 1.79 Mbaud (UBRR0=1, U2X0=1 = 1,789,773 baud, -0.67% err) */
-    ucp_send_set_baud(UZENETTUBE_DEFAULT_BAUD);
-    uart_burst_init(UBRR_115200);
-    ucp_send_set_baud(UZENETTUBE_DEFAULT_BAUD);
-    uart_burst_init(UZENETTUBE_DEFAULT_UBRR);
+    uart_burst_init(g_turbo_358 ? UZENETTUBE_TURBO_UBRR : UZENETTUBE_DEFAULT_UBRR);
     uart_rx_flush_all();
-    g_turbo_358 = 0;
+    g_uart_isr_catch_en = 1;
+
+    if (!ucp_umx_start_and_open(0x555A5442UL, 8444u, k_tube_key)) return;
     g_ucp_ready = 1;
 }
 

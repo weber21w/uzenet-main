@@ -28,6 +28,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "uzenettube_config.h"
+#include "un_coproc_boot.h"
 #include "snes_pad.h"
 
 /* ---- display geometry (must match video_ccc.S) ------------------------- */
@@ -403,43 +404,12 @@ static uint8_t cp_cmd(uint8_t op, const void *a, uint16_t na, const void *b, uin
 
 static uint8_t coproc_enter(void)
 {
-    uint16_t ms;
-    uint8_t baud[8] = { 0x99, 0x9E, 0x36, 0x00, 0, 0, 0, 0 };   /* 3,579,545 */
-    uint8_t c;
-    DDRD |= (1 << PD3);
-    PORTD |= (1 << PD3);
-    uart_init(UBRR_115200);
-    for (ms = 0; ms < 350; ms++) {            /* let the ESP finish booting */
-        while (UCSR0A & (1 << RXC0))
-            (void)UDR0;
-        _delay_ms(1);
+    uint8_t br = ucp_boot_open(UCP_BAUD_3580K, 16u, 64u, COPROC_OPEN_FLAG_AUTO_BORROW, NULL);
+    if (br != UCP_BOOT_OK) {
+        return (br == UCP_BOOT_BAUD_FAIL) ? ERR_LINK : ERR_AT;
     }
-    {
-        static const uint8_t p64[15] PROGMEM = {
-            0xA5u, 0x01u, 0x00u, 0x00u, 0x08u, 0x00u,
-            0, 0, 0, 0, 0xFFu, 0xFFu, 0, 0, 0x06u
-        };
-        uint8_t r[24], ok = 0;
-        for (uint8_t bm = 0; bm < 2 && !ok; bm++) {
-            if (bm == 1) uart_init(UBRR_9600);
-            uart_flush();
-            for (c = 0; c < 15; c++) tx(pgm_read_byte(p64 + c));
-            if (cp_recv(r, sizeof(r), SPINS_PER_MS * 800) && rsp_op == RSP_PONG) ok = 1;
-        }
-        if (!ok) return ERR_AT;
-    }
-    tx(CP_SHORT);
-    tx(CMD_SET_BAUD);
-    tx(8);
-    for (c = 0; c < 8; c++)
-        tx(baud[c]);
-    for (c = 0; c < 4; c++)
-        (void)rx(&baud[0], SPINS_PER_MS * 15);
-    _delay_ms(5);
     uart_init(UZENETTUBE_TURBO_UBRR);
     uart_flush();
-    if (!cp_cmd(CMD_PING, 0, 0, 0, 0) && !cp_cmd(CMD_PING, 0, 0, 0, 0))
-        return ERR_LINK;
     return 0;
 }
 

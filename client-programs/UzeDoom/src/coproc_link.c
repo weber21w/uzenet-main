@@ -2,6 +2,7 @@
  * coproc_link.c - High-speed ATmega644 <-> ESP8266 Coprocessor transport.
  */
 #include "coproc_link.h"
+#include "un_coproc_boot.h"
 #include "spiram.h"
 #include "doom_audio.h"
 #include "../../../custom-firmware/include/un_wire.h"
@@ -498,44 +499,25 @@ static uint8_t probe_best_fb(uint8_t max_h, uint8_t min_h) {
  *  - 16K + 80p: Real ESP8266 sweet spot! (full 128x80 + full E1M1 incl. skybox @ ~25 FPS!)
  *  - 14K / 12K / 10K + 80p..64p: tighter ESP8266 heap fallback! */
 static uint8_t try_enter_at_coproc(uint8_t *boot_bm_out) {
-    static const uint8_t p0[15] PROGMEM = { 0xA5u,0x01u,0x00u,0x00u,0x08u,0x00u, 0,0,0,0, 0x00u,0x70u,0x00u,0x00u, 0xD0u };
-    static const uint8_t p1[15] PROGMEM = { 0xA5u,0x01u,0x00u,0x00u,0x08u,0x00u, 0,0,0,0, 0x00u,0x40u,0x00u,0x00u, 0x0Eu };
-    static const uint8_t p2[15] PROGMEM = { 0xA5u,0x01u,0x00u,0x00u,0x08u,0x00u, 0,0,0,0, 0x00u,0x38u,0x00u,0x00u, 0xC4u };
-    static const uint8_t p3[15] PROGMEM = { 0xA5u,0x01u,0x00u,0x00u,0x08u,0x00u, 0,0,0,0, 0x00u,0x30u,0x00u,0x00u, 0xE1u };
-    static const uint8_t p4[15] PROGMEM = { 0xA5u,0x01u,0x00u,0x00u,0x08u,0x00u, 0,0,0,0, 0x00u,0x28u,0x00u,0x00u, 0x8Eu };
-    static const uint8_t kMaxH[5] PROGMEM = { 80u, 80u, 80u, 80u, 80u };
-    static const uint8_t kMinH[5] PROGMEM = { 80u, 72u, 64u, 64u, 64u };
-    const uint8_t *probes[5] = { p0, p1, p2, p3, p4 };
-
-    for (uint8_t bm = 0u; bm < 2u; bm++) {
-        uart_init_boot_bm(bm);
-        *boot_bm_out = bm;
-        uint8_t any_rsp = 0u;
-        for (uint8_t ci = 0u; ci < 5u; ci++) {
-            uart_rx_flush();
-            for (uint8_t k = 0u; k < 15u; k++) tx_u8(pgm_read_byte(probes[ci] + k));
-            tx_flush();
-            uint8_t op = 0u; uint16_t plen = 0u;
-            coproc_rsp_pong_t pong;
-            if (!rx_frame(&op, (uint8_t *)&pong, sizeof(pong), &plen, 260u)) {
-                if (!any_rsp) break; /* No coprocessor at this baud; try other baud */
-                continue;
-            }
-            any_rsp = 1u;
-            if (op != COPROC_RSP_PONG) continue;
-            uint8_t mxh = pgm_read_byte(&kMaxH[ci]);
-            uint8_t mnh = pgm_read_byte(&kMinH[ci]);
-            if (probe_best_fb(mxh, mnh)) {
-                return 1u;
-            }
-            /* Arena + FB + workspace exceeded real ESP8266 heap: exit and try next smaller tier! */
-            tx_frame_hdr(COPROC_CMD_EXIT, COPROC_FLAG_NO_ACK, 0u);
-            tx_flush();
-            spin_wait(180u);
-            g_coproc_info.fb_ready = 0u;
-            g_coproc_info.fb_h = 0u;
+    /* One-shot binary open with 3 ms UART BREAK + SHORT_ACK + arena+FB co-negotiation */
+    static const uint8_t kMinKb[5] PROGMEM = { 28u, 16u, 14u, 12u, 10u };
+    static const uint8_t kMaxH[5]  PROGMEM = { 80u, 80u, 80u, 80u, 80u };
+    static const uint8_t kMinH[5]  PROGMEM = { 80u, 72u, 64u, 64u, 64u };
+    *boot_bm_out = 0u;
+    for (uint8_t ci = 0u; ci < 5u; ci++) {
+        uint8_t kb = pgm_read_byte(&kMinKb[ci]);
+        ucp_boot_pong_t pong;
+        uint8_t br = ucp_boot_open_exact(0UL, 185u, 0u, (uint16_t)kb * 1024u, 0u, &pong);
+        if (br == UCP_BOOT_NO_COPROC) return 0u;
+        if (br != UCP_BOOT_OK) continue;
+        g_coproc_info.arena_cap = pong.arena_cap;
+        uint8_t mxh = pgm_read_byte(&kMaxH[ci]);
+        uint8_t mnh = pgm_read_byte(&kMinH[ci]);
+        if (probe_best_fb(mxh, mnh)) {
+            return 1u;
         }
-        if (any_rsp) break;
+        g_coproc_info.fb_ready = 0u;
+        g_coproc_info.fb_h = 0u;
     }
     return 0u;
 }

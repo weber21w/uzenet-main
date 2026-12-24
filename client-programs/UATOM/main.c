@@ -31,6 +31,7 @@
 
 #include "coproc/uzenet_coproc.h"
 #include "coproc/un_coproc_avr.h"
+#include "coproc/un_coproc_boot.h"
 #include "coproc/un_pa7.h"
 
 #include "atom_io_vm_gen.h"
@@ -148,7 +149,7 @@ static uint8_t g_sd_ok = 0u;
 /* =========================================================================
  * Low-level UART @ 9600 / 115200 / 1,789,772 bps
  * ========================================================================= */
-static void cp_uart_9600(void) {
+static __attribute__((unused)) void cp_uart_9600(void) {
     UCSR0A = 0u;
     UBRR0H = 0u;
     UBRR0L = 185u;
@@ -156,7 +157,7 @@ static void cp_uart_9600(void) {
     UCSR0C = _BV(UCSZ01) | _BV(UCSZ00);
 }
 
-static void cp_uart_115200(void) {
+static __attribute__((unused)) void cp_uart_115200(void) {
     UCSR0A = _BV(U2X0);
     UBRR0H = 0u;
     UBRR0L = 30u;
@@ -164,7 +165,7 @@ static void cp_uart_115200(void) {
     UCSR0C = _BV(UCSZ01) | _BV(UCSZ00);
 }
 
-static void cp_uart_1789k(void) {
+static __attribute__((unused)) void cp_uart_1789k(void) {
     UCSR0A = _BV(U2X0);
     UBRR0H = 0u;
     UBRR0L = 1u;
@@ -179,11 +180,11 @@ static void cp_put(void *u, uint8_t b) {
     UDR0 = b;
 }
 
-static void cp_tx_drain(void) {
+static __attribute__((unused)) void cp_tx_drain(void) {
     while (!(UCSR0A & _BV(TXC0))) {}
 }
 
-static void cp_puts_P(const char *s) {
+static __attribute__((unused)) void cp_puts_P(const char *s) {
     uint8_t c;
     while ((c = pgm_read_byte(s++)) != 0u) cp_put(0, c);
 }
@@ -198,7 +199,7 @@ static uint8_t cp_getc_timeout(uint8_t *out, uint32_t spins) {
     return 0u;
 }
 
-static uint8_t cp_wait_substr_P(const char *needle, uint32_t max_spins) {
+static __attribute__((unused)) uint8_t cp_wait_substr_P(const char *needle, uint32_t max_spins) {
     uint8_t nlen = (uint8_t)strlen_P(needle);
     uint8_t match = 0u, b;
     while (max_spins) {
@@ -708,81 +709,19 @@ static uint8_t sd_load_file_to_slot(const char *path, uint8_t slot_id, uint16_t 
 /* =========================================================================
  * Coprocessor Session + Atom Machine Setup
  * ========================================================================= */
-static uint8_t cp_try_open(uint16_t arena_bytes, uint8_t open_flags) {
-    uint8_t op[8] = {
-        0u, 0u, 0u, 0u,
-        (uint8_t)(arena_bytes & 0xFFu), (uint8_t)(arena_bytes >> 8),
-        open_flags, 0u
-    };
-    /* Pause video scanline IRQs during the ~24 ms 9600-baud PONG RX so the
-     * 2-byte ATmega644 hardware UART FIFO cannot overrun during active video. */
-    SetRenderingParameters(FIRST_RENDER_LINE, 0u);
-    uint8_t sreg = SREG;
-    cli();
-    while (UCSR0A & _BV(RXC0)) (void)UDR0;
-    ucp_avr_rx_reset(&g_rx);
-    uint8_t seq = cp_next_seq();
-    ucp_avr_tx_frame(COPROC_CMD_PING, seq, 0u, op, 8u, cp_put, 0);
-    uint8_t ok = cp_wait_rsp(COPROC_RSP_PONG, seq);
-    SREG = sreg;
-    return ok;
-}
 
 static uint8_t atom_coproc_init(void) {
-    UnPa7Release();
-    DDRD |= _BV(PD3);
-    PORTD &= (uint8_t)~_BV(PD3);
-    WaitVsync(3u);
-    PORTD |= _BV(PD3);
-    WaitVsync(25u);
-
-    /* Probe AT at 9600, fallback to 115200, or direct binary PING open */
     ucp_avr_rx_init(&g_rx, g_rx_buf, ATOM_RX_CAP);
-    cp_uart_9600();
-    while (UCSR0A & _BV(RXC0)) (void)UDR0;
-    cp_puts_P(PSTR("AT\r\n"));
-    if (!cp_wait_substr_P(PSTR("OK"), 250000ul)) {
-        cp_uart_115200();
-        while (UCSR0A & _BV(RXC0)) (void)UDR0;
-        cp_puts_P(PSTR("AT\r\n"));
-        if (!cp_wait_substr_P(PSTR("OK"), 80000ul)) {
-            cp_uart_9600();
-            while (UCSR0A & _BV(RXC0)) (void)UDR0;
-        }
+    SetRenderingParameters(FIRST_RENDER_LINE, 0u);
+    ucp_boot_pong_t pong;
+    uint8_t br = ucp_boot_open(UCP_BAUD_1790K, 24u, 60u, COPROC_OPEN_FLAG_AUTO_BORROW, &pong);
+    if (br != UCP_BOOT_OK) {
+        g_init_err = br;
+        SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+        return 0u;
     }
+    g_ram_pages = (pong.arena_cap >= 61440ul) ? 4u : 3u;
 
-    /* Request 60 KiB arena (16 KiB Atom RAM); fall back to 56 KiB (12 KiB RAM) */
-    g_ram_pages = 4u;
-    if (!cp_try_open(61440u, 0u)) {
-        g_ram_pages = 3u;
-        if (!cp_try_open(57344u, 0u)) {
-            if (!cp_try_open(57344u, 1u)) { g_init_err = 1u; return 0u; }
-        }
-    }
-
-    ucp_avr_rx_init(&g_rx, g_rx_buf, ATOM_RX_CAP);
-    {
-        uint8_t seq = cp_next_seq();
-        ucp_avr_ping(seq, COPROC_FLAG_NO_CRC, cp_put, 0);
-        if (!cp_wait_rsp(COPROC_RSP_PONG, seq)) { g_init_err = 2u; return 0u; }
-    }
-
-    /* Switch to exact 1,789,772 bps (U2X0=1, UBRR0=1) */
-    {
-        uint8_t seq = cp_next_seq();
-        ucp_avr_set_baud(seq, 1789772ul, COPROC_FLAG_NO_ACK | COPROC_FLAG_NO_CRC, cp_put, 0);
-        cp_tx_drain();
-        WaitVsync(1u);
-        cp_uart_1789k();
-        while (UCSR0A & _BV(RXC0)) (void)UDR0;
-        uint8_t pong_ok = 0u;
-        for (uint8_t tries = 0u; tries < 4u && !pong_ok; tries++) {
-            seq = cp_next_seq();
-            ucp_avr_ping(seq, COPROC_FLAG_NO_CRC, cp_put, 0);
-            if (cp_wait_rsp(COPROC_RSP_PONG, seq)) pong_ok = 1u;
-        }
-        if (!pong_ok) { g_init_err = 3u; return 0u; }
-    }
 
     /* Pause active scanout briefly during 1.79 Mbps bulk slot upload (~0.25s)
      * so boot finishes in <1.5s with zero UART/VBlank stalls. */

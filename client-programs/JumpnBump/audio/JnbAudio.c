@@ -86,10 +86,10 @@ static const uint8_t jnb_apu_start[34] PROGMEM={
     0u,0u,
     0xA6u,0x79u,12u,0x11u,7u,0u,0u
 };
-/* CRC-8 binary COPROC_CMD_PING open frame: baud=149148, arena=default, flags=0 */
+/* CRC-8 binary COPROC_CMD_PING open frame: baud=149148, arena=default, flags=SHORT_ACK (0x08) */
 static const uint8_t jnb_cp_open[15] PROGMEM={
     0xA5u,0x01u,0x00u,0x00u,0x08u,0x00u,
-    0x9Cu,0x46u,0x02u,0x00u,0x00u,0x00u,0x00u,0x00u,0xE1u
+    0x9Cu,0x46u,0x02u,0x00u,0x00u,0x00u,0x08u,0x00u,0x97u
 };
 static const uint8_t jnb_fslot_hdr[6] PROGMEM={0xA5u,0x53u,0u,4u,20u,0u};
 /* First 3 zero bytes also serve as 3-byte zero padding for MOD_CTL song switch. */
@@ -152,7 +152,7 @@ static __attribute__((noinline)) uint8_t cp_enter_at(void){
                 JnbNetSetBaud(JNB_CP_UBRR_149K);
                 return 1;
             }
-            seen=((uint8_t)c==0xA5u);
+            seen=((uint8_t)c==0xA6u);
         }
     }
     UCSR0B=0;

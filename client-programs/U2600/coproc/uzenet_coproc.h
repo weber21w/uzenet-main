@@ -150,6 +150,8 @@ enum {
     COPROC_CMD_FB_SAMPLE     = 0x23,
     COPROC_CMD_FB_TILE_BLIT  = 0x24,
     COPROC_CMD_FB_BLIT_BITMAP = 0x25,
+    COPROC_CMD_FB_READ_RECT  = 0x26,
+    COPROC_CMD_FB_READ_STREAM = 0x27,
     COPROC_CMD_VM_CONFIG     = 0x30,
     COPROC_CMD_VM_STEP       = 0x31,
     COPROC_CMD_VM_FIBER_CTL  = 0x32,
@@ -170,8 +172,11 @@ enum {
     COPROC_CMD_FLASH_INFO    = 0x50,
     COPROC_CMD_FLASH_WRITE   = 0x51,
     COPROC_CMD_FLASH_LOAD    = 0x52,
+    COPROC_CMD_FLASH_SLOT    = 0x53, /* Firmware-managed flash cache (OPEN/COMMIT/ABORT/LIST/WIPE) */
     COPROC_CMD_FW_INFO       = 0x56, /* Query running ESP firmware build ID & OTA capability */
     COPROC_CMD_FW_OTA        = 0x57, /* Stream 2/4 MiB inactive-slot OTA (BEGIN/WRITE/FINISH/ABORT) */
+    COPROC_CMD_CLOCK         = 0x58, /* Firmware NTP/RTC UTC clock + local timezone offset */
+    COPROC_CMD_DIAG          = 0x59, /* Binary diagnostics page query (replaces AT+UNDIAG?) */
     COPROC_CMD_UMX_IO        = 0x60,
     COPROC_CMD_VOICE_OPEN    = 0x70,
     COPROC_CMD_VOICE_CLOSE   = 0x71,
@@ -219,8 +224,11 @@ enum {
     COPROC_RSP_CPU_REGS      = 0xC3,
     COPROC_RSP_CPU_MEM       = 0xC4,
     COPROC_RSP_FLASH_INFO    = 0xD0,
+    COPROC_RSP_FLASH_SLOT    = 0xD1,
     COPROC_RSP_FW_INFO       = 0xD6,
     COPROC_RSP_FW_OTA        = 0xD7,
+    COPROC_RSP_CLOCK         = 0xD8,
+    COPROC_RSP_DIAG          = 0xD9,
     COPROC_RSP_UMX_IO        = 0xE0,
     COPROC_RSP_VOICE_STATUS  = 0xE1,
     COPROC_RSP_VOICE_TICK    = 0xE2,
@@ -247,6 +255,24 @@ typedef struct COPROC_PACKED {
     uint8_t  bad_opcode;
     uint16_t detail;
 } coproc_rsp_error_t;
+
+/* Optional 8-byte payload for COPROC_CMD_PING (0x01) binary open probe.
+ * Send as a CRC-8-verified 0xA5 0x01 frame (or len=0 for defaults).
+ * Firmware replies COPROC_RSP_PONG (or 3B short ACK when SHORT_ACK is set)
+ * at current baud, then switches to baud if >0. */
+#define COPROC_OPEN_FLAG_BORROW_NET  (1u << 0) /* Always borrow static net client DRAM */
+#define COPROC_OPEN_FLAG_ARENA_RANGE (1u << 1) /* arena_bytes = (min_kb) | (max_kb<<8) */
+#define COPROC_OPEN_FLAG_AUTO_BORROW (1u << 2) /* Fall back to borrow_net if heap fails */
+#define COPROC_OPEN_FLAG_SHORT_ACK   (1u << 3) /* Reply 3B [0xA6,0x81,0x00] / 4B [0xA6,0xFE,0x01,err] */
+#define COPROC_OPEN_ARENA_RANGE(min_kb, max_kb) \
+    ((uint16_t)(((uint16_t)(min_kb) & 0xFFu) | (((uint16_t)(max_kb) & 0xFFu) << 8)))
+
+typedef struct COPROC_PACKED {
+    uint32_t baud;         /* 0 = keep current baud; else switch after reply TX drains */
+    uint16_t arena_bytes;  /* 0=default, 0xFFFF=64KiB, exact bytes, or ARENA_RANGE(min,max) */
+    uint8_t  flags;        /* COPROC_OPEN_FLAG_* */
+    uint8_t  reserved;     /* 0 */
+} coproc_cmd_ping_open_t;  /* 8 B */
 
 typedef struct COPROC_PACKED {
     uint8_t  proto_version;
@@ -285,7 +311,8 @@ enum {
     COPROC_FB_PACK_DIRTY_XOR = 0x03, /* row-dirty bitmask + XOR_RLE changed rows */
     COPROC_FB_PACK_BTC4      = 0x04, /* 4x4 2-color block (4 B/block, optional delta) */
     COPROC_FB_PACK_DIRTY_RLE = 0x05, /* row-dirty bitmask + RLE (0 B shadow FB) */
-    COPROC_FB_PACK_CCC       = 0x06  /* 4x4 2-color, UzenetTube CCC row layout */
+    COPROC_FB_PACK_CCC       = 0x06, /* 4x4 2-color, UzenetTube CCC row layout */
+    COPROC_FB_PACK_SPAN_RLE  = 0x07  /* row-dirty bitmask + per-row [x0_byte, len, RLE] */
 };
 
 #define COPROC_FB_READ_EVEN      (1u << 0) /* interlace: even rows only */
@@ -835,8 +862,66 @@ enum {
     COPROC_FB_OP_POLY_FLAT      = 0x1A,
     COPROC_FB_OP_STIC           = 0x1B, /* Native Intellivision AY-3-8900 STIC 16-color renderer */
     COPROC_FB_OP_RASTER_LAYERS  = 0x1C, /* Generic 1bpp scanline bit-layer compositor + overlap mask */
-    COPROC_FB_OP_SPHERE_Z       = 0x1D  /* 3D lit/rolling/striped/specular sphere with contact shadow */
+    COPROC_FB_OP_SPHERE_Z       = 0x1D, /* 3D lit/rolling/striped/specular sphere with contact shadow */
+    COPROC_FB_OP_LINE_BATCH     = 0x1E, /* Batched clipped vector line segments (optional max/add glow) */
+    COPROC_FB_OP_STIPPLE_RECT   = 0x1F, /* 8x8 1bpp repeating stipple/dither pattern fill */
+    COPROC_FB_OP_TEXT_GRID      = 0x20, /* Arena-backed cols x rows text/attribute grid */
+    COPROC_FB_OP_TILEMAP_4BPP   = 0x21, /* Packed 4bpp multi-layer parallax 8x8 tilemap */
+    COPROC_FB_OP_UI_BOX         = 0x22  /* Composite 3D beveled GUI panel/button/window box */
 };
+
+#define COPROC_UIBOX_SUNKEN   (1u << 0) /* Swap hi/lo bevel colors (sunken well) */
+#define COPROC_UIBOX_DOUBLE   (1u << 1) /* 2px bevel border (default 1px) */
+#define COPROC_UIBOX_SHADOW   (1u << 2) /* 1px drop shadow on right & bottom in out_col */
+#define COPROC_UIBOX_NO_FILL  (1u << 3) /* Draw border only, preserve interior */
+#define COPROC_UIBOX_OUTLINE  (1u << 4) /* 1px outer frame in out_col around bevel */
+
+typedef struct COPROC_PACKED {
+    uint8_t  op;           /* COPROC_FB_OP_UI_BOX (0x22); w==0||h==0 is a probe no-op */
+    uint8_t  flags;        /* COPROC_UIBOX_* */
+    int16_t  x, y;
+    uint16_t w, h;
+    uint8_t  fill_col;
+    uint8_t  hi_col;
+    uint8_t  lo_col;
+    uint8_t  out_col;      /* Used by COPROC_UIBOX_OUTLINE and COPROC_UIBOX_SHADOW */
+} coproc_fb_op_ui_box_t;
+
+#define COPROC_STIPPLE_TRANSPARENT (1u << 0) /* Only paint 1-bits (leave 0-bits untouched) */
+#define COPROC_STIPPLE_WORLD_ALIGN (1u << 1) /* Align 8x8 tile to FB (x&7, y&7) */
+
+typedef struct COPROC_PACKED {
+    uint8_t  op;           /* COPROC_FB_OP_STIPPLE_RECT (0x1F) */
+    uint8_t  flags;        /* COPROC_STIPPLE_* */
+    int16_t  x, y;
+    uint16_t w, h;
+    uint8_t  fg_col;
+    uint8_t  bg_col;
+    uint8_t  pat[8];       /* 8x8 1bpp row-major MSB-first pattern mask */
+} coproc_fb_op_stipple_rect_t;
+
+#define COPROC_TGRID_OPAQUE   (1u << 0) /* Fill each cell_w x cell_h background */
+#define COPROC_TGRID_COLMAJ   (1u << 1) /* Column-major 1bpp font (e.g. UNOS 5x7) */
+#define COPROC_TGRID_ATTR     (1u << 2) /* 2 B/cell: [char, attr], attr=(bg<<4)|fg */
+
+typedef struct COPROC_PACKED {
+    uint8_t  op;           /* COPROC_FB_OP_TEXT_GRID (0x20) */
+    uint8_t  text_slot;    /* Arena slot containing text (or char+attr) grid */
+    uint16_t text_off;     /* Byte offset inside text_slot */
+    uint8_t  font_slot;    /* Arena slot containing 1bpp font glyphs */
+    uint8_t  cols;         /* Grid width in characters (1..128) */
+    uint8_t  rows;         /* Grid height in characters (1..64) */
+    uint8_t  cell_w;       /* Horizontal advance per column (px) */
+    uint8_t  cell_h;       /* Vertical advance per row (px) */
+    uint8_t  glyph_w;      /* Glyph bitmap width (px) */
+    uint8_t  glyph_h;      /* Glyph bitmap height (px) */
+    uint8_t  first_char;   /* First ASCII code at font offset 0 (e.g. 32) */
+    uint8_t  glyph_bytes;  /* Bytes per glyph in font_slot (e.g. 5 or 8) */
+    uint8_t  fg_col;       /* Default FG color (used when !COPROC_TGRID_ATTR) */
+    uint8_t  bg_col;       /* Default BG color (used when OPAQUE && !ATTR) */
+    uint8_t  flags;        /* COPROC_TGRID_* */
+    int16_t  x, y;         /* Screen origin */
+} coproc_fb_op_text_grid_t;
 
 typedef struct COPROC_PACKED {
     uint8_t  op;           /* COPROC_FB_OP_TMS9918 */
@@ -1119,6 +1204,31 @@ typedef struct COPROC_PACKED {
     int8_t   sh_dx, sh_dy; /* Shadow offset px (0,0 => auto (+r/3,+r/2) when SHADOW) */
 } coproc_fb_op_sphere_z_t;
 
+#define COPROC_LB_FLAG_U8_COORDS  (1u << 0) /* 6-byte {u8 x0,y0,x1,y1,color,flags} vs 10-byte i16 */
+#define COPROC_LB_FLAG_MAX_BLEND  (1u << 1) /* dst = max(dst, color) for CRT phosphor intensity */
+#define COPROC_LB_FLAG_ADD_CLAMP  (1u << 2) /* dst = min(max_c, dst + color) for additive glow */
+
+typedef struct COPROC_PACKED {
+    uint8_t  op;           /* COPROC_FB_OP_LINE_BATCH (0x1E) */
+    uint8_t  slot_id;      /* Arena slot holding packed line records */
+    uint16_t byte_offset;  /* Byte offset into slot */
+    uint16_t count;        /* Number of line segments */
+    uint8_t  flags;        /* COPROC_LB_FLAG_* */
+    uint8_t  color_max;    /* Clamp max for ADD_CLAMP (0 => 15 in 4bpp, 255 in 8bpp) */
+} coproc_fb_op_line_batch_t;
+
+typedef struct COPROC_PACKED {
+    uint8_t x0, y0, x1, y1;
+    uint8_t color;
+    uint8_t flags;         /* bit0=skip, bit1=endpoint glow dot */
+} coproc_line_rec6_t;
+
+typedef struct COPROC_PACKED {
+    int16_t x0, y0, x1, y1;
+    uint8_t color;
+    uint8_t flags;         /* bit0=skip, bit1=endpoint glow dot */
+} coproc_line_rec10_t;
+
 typedef struct COPROC_PACKED {
     uint8_t  op;           /* COPROC_FB_OP_CLIP (w==0 or h==0 resets to full FB) */
     uint8_t  reserved;
@@ -1250,16 +1360,41 @@ typedef struct COPROC_PACKED {
     int16_t  x0, y0, x1, y1, x2, y2;
 } coproc_fb_op_tri_t;
 
+#define COPROC_SPR_FLAG_TRANSPARENT (1u << 0) /* color-0 transparent */
+#define COPROC_SPR_FLAG_FLIP_X      (1u << 1) /* mirror horizontally */
+#define COPROC_SPR_FLAG_PACKED_4BPP (1u << 2) /* 4bpp packed sheet (2 px/B MSB-first; stride/offset in bytes) */
+#define COPROC_SPR_FLAG_FLIP_Y      (1u << 3) /* mirror vertically */
+
 typedef struct COPROC_PACKED {
     uint8_t  op;
     uint8_t  sheet_slot;
-    uint8_t  flags;      /* bit 0: color-0 transparent, bit 1: flip X */
+    uint8_t  flags;      /* COPROC_SPR_FLAG_* */
     uint8_t  reserved;
     int16_t  dst_x, dst_y;
     uint16_t src_w, src_h;
     uint16_t src_offset;
     uint16_t sheet_stride;
 } coproc_fb_op_sprite_t;
+
+#define COPROC_TM4_TRANSPARENT (1u << 0) /* Skip color index 0 (for multi-layer parallax) */
+#define COPROC_TM4_WRAP_X      (1u << 1) /* Seamless horizontal wrap across map_w */
+#define COPROC_TM4_WRAP_Y      (1u << 2) /* Seamless vertical wrap across map_h */
+#define COPROC_TM4_TILE0_SKIP  (1u << 3) /* Skip tile ID 0 immediately (fast empty cells) */
+
+typedef struct COPROC_PACKED {
+    uint8_t  op;           /* COPROC_FB_OP_TILEMAP_4BPP (0x21) */
+    uint8_t  map_slot;     /* Arena slot holding uint8_t tilemap [map_h][map_w] */
+    uint8_t  sheet_slot;   /* Arena slot holding linear packed-4bpp 8x8 tiles (32 B/tile) */
+    uint8_t  flags;        /* COPROC_TM4_* */
+    uint16_t map_off;      /* Byte offset of tilemap inside map_slot */
+    uint16_t sheet_off;    /* Byte offset of tile 0 inside sheet_slot */
+    uint16_t map_w;        /* Tilemap width in 8x8 tiles */
+    uint16_t map_h;        /* Tilemap height in 8x8 tiles */
+    int16_t  scroll_x;     /* World pixel X at screen x=0 */
+    int16_t  scroll_y;     /* World pixel Y at screen y=dst_y */
+    uint8_t  dst_y;        /* First FB scanline to render */
+    uint8_t  view_h;       /* Scanlines to render (0 => fb_h - dst_y) */
+} coproc_fb_op_tilemap_4bpp_t;
 
 typedef struct COPROC_PACKED {
     uint8_t  op;
@@ -1306,6 +1441,30 @@ typedef struct COPROC_PACKED {
     uint8_t  out_fmt;
     uint8_t  pack_mode;
 } coproc_rsp_fb_lines_t;
+
+#define COPROC_FB_RRECT_KEEP_DIRTY (1u << 0) /* Do not clear fb_dirty_rows bit on partial read */
+
+typedef struct COPROC_PACKED {
+    uint16_t x_byte;       /* Starting packed byte offset within each scanline */
+    uint16_t start_line;   /* First Y scanline */
+    uint16_t w_bytes;      /* Packed bytes per row to read (0 => remainder of row) */
+    uint16_t line_count;   /* Number of scanlines */
+    uint8_t  pack_mode;    /* COPROC_FB_PACK_RAW / RLE / DIRTY_RLE / SPAN_RLE / DIRTY_XOR */
+    uint8_t  flags;        /* COPROC_FB_RRECT_* | COPROC_FB_READ_CAP256(n) */
+} coproc_cmd_fb_read_rect_t;
+
+#define COPROC_FB_RSTREAM_SKIP_CLEAN (1u << 0) /* Omit chunks with 0 dirty rows (always emit final sentinel if all clean) */
+
+typedef struct COPROC_PACKED {
+    uint16_t start_line;   /* First Y scanline */
+    uint16_t line_count;   /* Total scanlines to stream */
+    uint8_t  chunk_rows;   /* Lines per emitted COPROC_RSP_FB_LINES packet (1..16, 0=>2) */
+    uint8_t  pack_mode;    /* COPROC_FB_PACK_RAW / RLE / DIRTY_RLE / SPAN_RLE / DIRTY_XOR */
+    uint16_t x_byte;       /* Optional sub-rect starting packed byte offset (0 => full row) */
+    uint16_t w_bytes;      /* Optional sub-rect packed byte width (0 => full row) */
+    uint8_t  flags;        /* COPROC_FB_RSTREAM_* | COPROC_FB_READ_CAP256(n) */
+    uint8_t  reserved;
+} coproc_cmd_fb_read_stream_t;
 
 /* =========================================================================
  * 6. 16-Bit Register Fixed-Point Bytecode VM & Fibers
@@ -1626,7 +1785,8 @@ enum {
     COPROC_CPU_6502   = 1,
     COPROC_CPU_Z80    = 2,
     COPROC_CPU_68000  = 3,
-    COPROC_CPU_CP1610 = 4  /* General Instrument CP1610 16-bit word-addressed core (Intellivision) */
+    COPROC_CPU_CP1610 = 4, /* General Instrument CP1610 16-bit word-addressed core (Intellivision) */
+    COPROC_CPU_6809   = 5  /* Motorola 6809 8/16-bit CPU core (Vectrex, CoCo, Dragon, arcade) */
 };
 
 enum {
@@ -1951,6 +2111,56 @@ typedef struct COPROC_PACKED {
     uint8_t  buf_type;
 } coproc_cmd_flash_load_t;
 
+/* Firmware-managed multi-game flash cache (COPROC_CMD_FLASH_SLOT = 0x53).
+ * Top 2 sectors hold an alternating ping-pong directory ("UZFC" + gen + CRC32).
+ * Data sectors below form a contiguous wear-leveled circular ring.
+ * COPROC_CMD_FLASH_WRITE is guarded to the active OPEN allocation span. */
+#define COPROC_FSLOT_MAX_ENTRIES 31u
+
+enum {
+    COPROC_FSLOT_OP_OPEN   = 0, /* tag[8], byte_len, crc32 -> HIT or MISS (+pending span) */
+    COPROC_FSLOT_OP_COMMIT = 1, /* tag[8], crc32 -> verifies flash CRC32 & commits dir */
+    COPROC_FSLOT_OP_ABORT  = 2, /* cancel pending OPEN reservation */
+    COPROC_FSLOT_OP_LIST   = 3, /* return directory entries */
+    COPROC_FSLOT_OP_WIPE   = 4  /* clear directory (writes empty ping-pong sector) */
+};
+
+enum {
+    COPROC_FSLOT_ST_UNSUPPORTED = 0,
+    COPROC_FSLOT_ST_HIT         = 1, /* exact tag+len+crc match; 0 flash writes */
+    COPROC_FSLOT_ST_MISS        = 2, /* span reserved in RAM; stream via FLASH_WRITE */
+    COPROC_FSLOT_ST_TOO_BIG     = 3, /* requested byte_len exceeds cache capacity or == 0 */
+    COPROC_FSLOT_ST_BAD_CRC     = 4, /* COMMIT flash CRC32 mismatch; directory untouched */
+    COPROC_FSLOT_ST_COMMITTED   = 5, /* CRC verified and directory atomically updated */
+    COPROC_FSLOT_ST_OK          = 6, /* ABORT / LIST / WIPE succeeded */
+    COPROC_FSLOT_ST_ERR         = 7  /* invalid op / no pending OPEN / I/O error */
+};
+
+typedef struct COPROC_PACKED {
+    uint8_t  op;           /* COPROC_FSLOT_OP_* */
+    uint8_t  flags;        /* reserved */
+    uint16_t reserved;
+    uint8_t  tag[8];       /* 8-byte game/asset ID (e.g. "JNBMOD01") */
+    uint32_t byte_len;     /* OPEN: exact asset payload length in bytes */
+    uint32_t crc32;        /* OPEN/COMMIT: expected IEEE CRC32 of payload */
+} coproc_cmd_flash_slot_t; /* 20 B */
+
+typedef struct COPROC_PACKED {
+    uint8_t  status;       /* COPROC_FSLOT_ST_* */
+    uint8_t  entry_count;  /* LIST: entries trailing; OPEN/COMMIT: total entries */
+    uint16_t reserved;
+    uint32_t flash_offset; /* HIT/MISS/COMMIT: byte offset in flash cache */
+    uint32_t byte_len;     /* HIT/MISS/COMMIT: payload bytes; LIST: total data bytes */
+    uint32_t alloc_bytes;  /* HIT/MISS/COMMIT: sector-rounded span; LIST: free/ring bytes */
+} coproc_rsp_flash_slot_t; /* 16 B */
+
+typedef struct COPROC_PACKED {
+    uint8_t  tag[8];
+    uint32_t flash_offset;
+    uint32_t byte_len;
+    uint32_t crc32;
+} coproc_flash_slot_entry_t; /* 20 B */
+
 /* =========================================================================
  * Portable Coprocessor Context, Framing & Platform Callbacks
  * ========================================================================= */
@@ -2037,6 +2247,39 @@ typedef struct COPROC_PACKED {
     uint32_t written;     /* Cumulative bytes written in active OTA session */
     uint32_t crc32;       /* Running IEEE CRC32 (finalized: ~state) */
 } coproc_rsp_fw_ota_t;
+
+/* Firmware NTP/RTC wall-clock + timezone offset (0x58 -> 0xD8) */
+#define COPROC_CLK_FLAG_SYNCED  (1u << 0) /* Response: NTP/RTC has valid UTC time */
+#define COPROC_CLK_FLAG_SET_TZ  (1u << 1) /* Request: persist/apply tz_min (-720..+840) */
+#define COPROC_CLK_FLAG_RESYNC  (1u << 2) /* Request: trigger non-blocking UDP NTP poll */
+
+typedef struct COPROC_PACKED {
+    uint8_t  flags;       /* COPROC_CLK_FLAG_SET_TZ / RESYNC (0 = pure query) */
+    uint8_t  reserved;
+    int16_t  tz_min;      /* Signed UTC offset in minutes when SET_TZ is set */
+} coproc_cmd_clock_t;     /* 4 B (0-byte payload also valid as pure query) */
+
+typedef struct COPROC_PACKED {
+    uint32_t unix_utc;    /* Seconds since 1970-01-01 UTC (0 if unsynced) */
+    int16_t  tz_min;      /* Active timezone offset in minutes (e.g. -360 = CST) */
+    uint8_t  hour;        /* Local hour 0..23 (pre-computed on ESP/host) */
+    uint8_t  minute;      /* Local minute 0..59 */
+    uint8_t  second;      /* Local second 0..59 */
+    uint8_t  flags;       /* COPROC_CLK_FLAG_SYNCED */
+    uint16_t uptime_min;  /* ESP uptime in minutes */
+} coproc_rsp_clock_t;     /* 12 B */
+
+typedef struct COPROC_PACKED {
+    uint8_t  page;        /* 0..10 (0-byte payload also valid -> page 0) */
+} coproc_cmd_diag_t;
+
+typedef struct COPROC_PACKED {
+    uint8_t  page;
+    uint8_t  total_pages;
+    uint8_t  valid;       /* 1 if page was populated, 0 if unavailable */
+    uint8_t  reserved;
+    uint8_t  data[24];
+} coproc_rsp_diag_t;      /* 28 B */
 
 /* =========================================================================
  * 9. Voice Chat / UzeNetPhone Coprocessor Service (COPROC_CMD_VOICE_*)
@@ -2171,6 +2414,12 @@ typedef struct {
                           coproc_rsp_fw_ota_t *out);
     uint16_t cpu_mhz;      /* >=160 advertises COPROC_CAP_CPU_160MHZ */
     uint16_t plat_reserved;
+    /* Optional firmware NTP/RTC wall-clock & timezone service. */
+    int      (*clock_io_fn)(void *user, const coproc_cmd_clock_t *cmd,
+                            coproc_rsp_clock_t *out);
+    /* Optional binary diagnostics page reader (replaces AT+UNDIAG?). */
+    int      (*diag_page_fn)(void *user, uint8_t page, uint8_t out[24],
+                             uint8_t *total_pages);
 } coproc_platform_t;
 
 typedef struct {
@@ -2240,6 +2489,17 @@ typedef struct {
 } coproc_cp1610_t;
 
 typedef struct {
+    uint8_t  a, b, dp, cc; /* CC: E=80 F=40 H=20 I=10 N=08 Z=04 V=02 C=01 */
+    uint16_t x, y, u, s, pc;
+    uint8_t  irq_line;
+    uint8_t  firq_line;
+    uint8_t  nmi_pending;
+    uint8_t  nmi_armed;    /* Armed after first load/write to S */
+    uint8_t  halted;       /* 1=CWAI, 2=SYNC */
+    uint8_t  reserved;
+} coproc_6809_t;
+
+typedef struct {
     uint8_t   mode;         /* COPROC_PAGER_OFF / FLASH / HOST */
     uint8_t   num_frames;   /* 1..COPROC_MAX_PAGE_CACHE */
     uint16_t  page_count;   /* virtual page limit (0 => unwrapped within slot) */
@@ -2294,12 +2554,21 @@ typedef struct {
     void                    *apu_ctx;
 } coproc_mmio_t;
 
+/* 16-line x 256 B (4-way set-associative) CPU FLASH_RO cache in the same 4 KiB buffer */
+#define COPROC_FCACHE_LINE_SHIFT 8u
+#define COPROC_FCACHE_LINE_SIZE  (1u << COPROC_FCACHE_LINE_SHIFT)
+#define COPROC_FCACHE_LINES      16u
+#define COPROC_FCACHE_SETS       4u
+#define COPROC_FCACHE_WAYS       4u
+
 /* Lazily allocated CPU emulation-offload extensions (0 B when unused) */
 typedef struct coproc_cpu_ext_s {
     uint8_t             mem_map_enabled;
-    uint8_t             flash_cache_valid;
-    uint16_t            flash_cache_page;
-    uint8_t            *flash_cache;       /* lazily allocated 4 KiB only for FLASH_RO */
+    uint8_t             flash_cache_last_slot;
+    uint16_t            flash_cache_valid_mask;
+    uint8_t             flash_cache_rr[COPROC_FCACHE_SETS];
+    uint32_t            flash_cache_tag[COPROC_FCACHE_LINES];
+    uint8_t            *flash_cache;       /* lazily allocated 4 KiB (16x256B) for FLASH_RO */
     coproc_mem_region_t mem_map[COPROC_MEM_MAP_PAGES];
 
     uint8_t             watch_enabled;
@@ -2332,9 +2601,10 @@ typedef struct coproc_cpu_ext_s {
     uint8_t             trap_reply_ready;
     uint16_t            trap_reply_addr;
     uint8_t             trap_reply_val;
-    uint8_t             trap_pad;
+    uint8_t             io_firq_level;     /* 6809 FIRQ level from IO_HOOK_VM ctl_flags bit4 */
     uint32_t            total_cycles;
     uint32_t            io_next_event;
+    uint32_t            io_fast_fwd_until;
     coproc_vm_state_t   io_vm;
 
     uint8_t           (*vm_step_cb)(void *ctx, coproc_vm_state_t *vm, uint16_t fuel,
@@ -2362,7 +2632,8 @@ enum {
     COPROC_ENGINE_6502   = 3,
     COPROC_ENGINE_Z80    = 4,
     COPROC_ENGINE_68000  = 5,
-    COPROC_ENGINE_CP1610 = 6
+    COPROC_ENGINE_CP1610 = 6,
+    COPROC_ENGINE_6809   = 7
 };
 
 typedef struct {
@@ -2429,6 +2700,7 @@ typedef struct {
         coproc_z80_t        cpuz80;
         coproc_68k_t        cpu68k;
         coproc_cp1610_t     cp1610;
+        coproc_6809_t       cpu6809;
     } exec;
 
     /* Lazily allocated generic APU / synth bank (0 B when inactive) */
@@ -2442,6 +2714,16 @@ typedef struct {
 
     /* Lazily allocated stateful raster-layer compositor scratch + copperlist state (0 B when inactive) */
     struct coproc_rl_state_s  *rl;
+
+    /* Pending managed flash-cache write reservation (0 B heap) */
+    uint8_t             fslot_pending;
+    uint8_t             fslot_pad[3];
+    uint8_t             fslot_tag[8];
+    uint16_t            fslot_start_sec;
+    uint16_t            fslot_sec_cnt;
+    uint32_t            fslot_byte_len;
+    uint32_t            fslot_crc32;
+    uint32_t            fslot_page_sz;
 } coproc_ctx_t;
 
 /* =========================================================================
@@ -2555,7 +2837,9 @@ enum {
     COPROC_APU_W_PIN_EDGE    = 0x0D, /* cycle-stamped pin/DAC level edge or flush */
     COPROC_APU_W_PIN_PATTERN = 0x0E, /* cycle-stamped rotating/1-shot bit pattern (VIA SR, PIT) */
     COPROC_APU_W_STREAM_CFG  = 0x0F, /* bind UMX1 audio stream -> ESP jitter ring + ADPCM decode */
-    COPROC_APU_W_LFO         = 0x10
+    COPROC_APU_W_LFO         = 0x10,
+    COPROC_APU_W_MOD_LOAD    = 0x11, /* load UZMOD ("UZM1") ProTracker pack from flash or arena */
+    COPROC_APU_W_MOD_CTL     = 0x12  /* play/stop/pause/resume/switch song/set vol/free UZMOD */
 };
 
 /* Parameter IDs for COPROC_APU_W_PARAM */
@@ -2814,6 +3098,79 @@ typedef struct COPROC_PACKED {
     uint16_t reserved;
 } coproc_apu_op_stream_cfg_t;
 
+/* UZMOD ("UZM1") compact multi-song ProTracker .mod pack & APU sequencer */
+#define COPROC_UZMOD_FLAG_BRR_HALF_SCALE (1u << 0) /* BRR4 encoded at +/-16384 => 2x voice gain */
+#define COPROC_UZMOD_INST_LOOP           (1u << 0)
+
+#define COPROC_APU_MOD_FLAG_FLASH        (1u << 0) /* read pack from COPROC_CAP_FLASH_CACHE */
+#define COPROC_APU_MOD_FLAG_AUTOPLAY     (1u << 1) /* start playing immediately */
+#define COPROC_APU_MOD_FLAG_LOOP_SONG    (1u << 2) /* loop at song end / backward B-jump */
+#define COPROC_APU_MOD_FLAG_FREE         (1u << 3) /* stop and free MOD sequencer DRAM */
+
+enum {
+    COPROC_APU_MOD_CTL_STOP     = 0,
+    COPROC_APU_MOD_CTL_PLAY     = 1, /* param0=song_idx, param1=flags (LOOP_SONG) */
+    COPROC_APU_MOD_CTL_PAUSE    = 2,
+    COPROC_APU_MOD_CTL_RESUME   = 3,
+    COPROC_APU_MOD_CTL_SET_SONG = 4, /* param0=song_idx, resets row/order & plays */
+    COPROC_APU_MOD_CTL_SET_VOL  = 5, /* param0=music_vol (0..255) */
+    COPROC_APU_MOD_CTL_FREE     = 6  /* stop & free MOD sequencer DRAM */
+};
+
+typedef struct COPROC_PACKED {
+    uint8_t  magic[4];     /* "UZM1" */
+    uint8_t  num_songs;    /* 1..32 */
+    uint8_t  num_blobs;    /* 1..64 */
+    uint8_t  codec;        /* COPROC_APU_SRC_PCM8 (5) or COPROC_APU_SRC_BRR4 (10) */
+    uint8_t  flags;        /* COPROC_UZMOD_FLAG_* */
+    uint16_t num_patterns; /* total 1024-byte ProTracker patterns */
+    uint16_t reserved;
+    uint32_t pat_data_off; /* byte offset from UZM1 start to patterns */
+} coproc_uzmod_hdr_t; /* 16 B */
+
+typedef struct COPROC_PACKED {
+    uint8_t  song_len;       /* 1..128 order entries */
+    uint8_t  pat_base;       /* starting pattern index in pat_data */
+    uint8_t  num_pats;       /* number of patterns owned by this song */
+    uint8_t  num_insts;      /* 1..31 instruments */
+    uint8_t  orders[128];    /* pattern order table */
+    uint32_t inst_table_off; /* byte offset from UZM1 start to num_insts * coproc_uzmod_inst_t */
+} coproc_uzmod_song_t; /* 136 B */
+
+typedef struct COPROC_PACKED {
+    uint8_t  blob_id;      /* 0..num_blobs-1, or 0xFF = unused */
+    uint8_t  vol;          /* default ProTracker volume 0..64 */
+    uint8_t  finetune;     /* ProTracker finetune 0..15 (signed 4-bit -8..+7) */
+    uint8_t  flags;        /* COPROC_UZMOD_INST_* */
+    uint32_t loop_start;   /* PCM8: sample offset; BRR4: 9-byte-aligned byte offset */
+    uint32_t loop_end;     /* PCM8: loop end sample (0 => full len); BRR4: 0 (end-flag) */
+} coproc_uzmod_inst_t; /* 12 B */
+
+typedef struct COPROC_PACKED {
+    uint32_t data_off;     /* byte offset from UZM1 start to sample data */
+    uint32_t byte_len;     /* byte length of sample data */
+} coproc_uzmod_blob_t; /* 8 B */
+
+typedef struct COPROC_PACKED {
+    uint8_t  op;           /* COPROC_APU_W_MOD_LOAD (0x11) */
+    uint8_t  flags;        /* COPROC_APU_MOD_FLAG_* */
+    uint8_t  slot;         /* arena slot when !FLASH */
+    uint8_t  base_voice;   /* uses base_voice..base_voice+3 (must be <= num_voices-4) */
+    uint32_t offset;       /* byte offset in flash or arena slot */
+    uint8_t  song_idx;     /* initial song index (0..num_songs-1) */
+    uint8_t  interp;       /* COPROC_APU_INTERP_* */
+    uint8_t  music_vol;    /* 0 => 255 default */
+    uint8_t  reserved;
+} coproc_apu_op_mod_load_t; /* 12 B */
+
+typedef struct COPROC_PACKED {
+    uint8_t  op;           /* COPROC_APU_W_MOD_CTL (0x12) */
+    uint8_t  cmd;          /* COPROC_APU_MOD_CTL_* */
+    uint8_t  param0;       /* song_idx or music_vol */
+    uint8_t  param1;       /* flags (e.g. COPROC_APU_MOD_FLAG_LOOP_SONG) */
+    uint16_t reserved;
+} coproc_apu_op_mod_ctl_t; /* 6 B */
+
 typedef struct COPROC_PACKED {
     uint8_t  voice;
     uint8_t  flags;       /* reserved */
@@ -2977,6 +3334,8 @@ uint16_t coproc_pa7_edge(coproc_ctx_t *ctx, int rising,
 /* Direct UMX1 audio packet ingest into active APU stream sink (returns 1 if consumed). */
 int      coproc_apu_umx_ingest(coproc_ctx_t *ctx, uint8_t stream_id,
                                const uint8_t *payload, uint16_t len);
+int      coproc_lz4_decompress_block(const uint8_t *src, uint32_t src_len,
+                                     uint8_t *dst, uint32_t dst_cap);
 
 /* CPU backend helpers (uzenet_coproc_cpu.c) */
 void     coproc_pager_reset(coproc_pager_t *pg, uint8_t mode, uint8_t num_frames,
@@ -2993,6 +3352,9 @@ void     coproc_68k_reset(coproc_68k_t *c, coproc_cpu_bus_t *bus,
 uint32_t coproc_68k_step(coproc_68k_t *c, coproc_cpu_bus_t *bus, uint32_t budget);
 void     coproc_cp1610_reset(coproc_cp1610_t *c, uint16_t init_pc, uint16_t init_sp);
 uint32_t coproc_cp1610_step(coproc_cp1610_t *c, coproc_cpu_bus_t *bus, uint32_t budget);
+void     coproc_6809_reset(coproc_6809_t *c, coproc_cpu_bus_t *bus,
+                           uint16_t init_pc, uint16_t init_sp);
+uint32_t coproc_6809_step(coproc_6809_t *c, coproc_cpu_bus_t *bus, uint32_t budget);
 uint8_t  coproc_cpu_bus_read(coproc_cpu_bus_t *bus, uint32_t addr);
 void     coproc_cpu_bus_write(coproc_cpu_bus_t *bus, uint32_t addr, uint8_t val, int bypass_ro);
 uint8_t  coproc_cpu_io_vm_invoke(coproc_cpu_ext_t *ext, uint32_t addr, uint8_t val, uint32_t op);

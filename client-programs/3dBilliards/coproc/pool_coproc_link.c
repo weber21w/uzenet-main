@@ -9,6 +9,7 @@
  *     straight into g_net_rx[] for PoolNet_Pump() (matchmaking, shots, chat).
  */
 #include "pool_coproc_link.h"
+#include "un_coproc_boot.h"
 #include "pool_spiram.h"
 #include "pool_ccc_audio.h"
 #include "../network/vendor/un_wire.h"
@@ -458,59 +459,20 @@ static uint8_t wait_at_ok(uint16_t timeout_ms) {
     return 0u;
 }
 
-/* Fallback standalone binary PING open (borrow_net=1 minimal arena, 895K hardware-safe baud) */
+/* Fallback standalone binary PING open via un_coproc_boot.h (3ms UART BREAK + SHORT_ACK) */
 static uint8_t try_enter_at_coproc(void) {
-    static const uint8_t p0[15] PROGMEM = { 0xA5u,0x01u,0x00u,0x00u,0x08u,0x00u, 0,0,0,0, 0x00u,0x10u,0x01u,0x00u, 0xB1u };
-    static const uint8_t p1[15] PROGMEM = { 0xA5u,0x01u,0x00u,0x00u,0x08u,0x00u, 0,0,0,0, 0x00u,0x10u,0x00u,0x00u, 0x75u };
-    static const uint8_t p2[15] PROGMEM = { 0xA5u,0x01u,0x00u,0x00u,0x08u,0x00u, 0,0,0,0, 0x00u,0x00u,0x00u,0x00u, 0x3Fu };
-    const uint8_t *probes[3] = { p0, p1, p2 };
-
-    pa7_set_low(0u);
-    for (uint8_t bm = 0u; bm < 2u; bm++) {
-        if (bm == 0u) uart_init_9600();
-        else          uart_init_115200();
-        uint8_t entered = 0u;
-        for (uint8_t ci = 0u; ci < 3u && !entered; ci++) {
-            while (UCSR0A & _BV(RXC0)) (void)UDR0;
-            for (uint8_t k = 0u; k < 15u; k++) tx_u8(pgm_read_byte(probes[ci] + k));
-            tx_flush();
-            coproc_rsp_pong_t pong;
-            uint8_t op = 0u; uint16_t plen = 0u;
-            if (rx_coproc_frame(&op, (uint8_t *)&pong, sizeof(pong), &plen, 300u) &&
-                op == COPROC_RSP_PONG && plen >= sizeof(pong)) {
-                g_coproc.delta_cap = (pong.reserved & COPROC_EXT_CAP_CCC_DELTA) ? 1u : 0u;
-                entered = 1u;
-            }
-        }
-        if (!entered) continue;
-        while (UCSR0A & _BV(RXC0)) (void)UDR0;
-        if (!coproc_ping(300u) && !coproc_ping(300u)) continue;
-
-        /* Upgrade to rock-solid 894,886 bps (16x oversampling) */
-        coproc_cmd_set_baud_t sb = { 894886UL, 0u, { 0u, 0u, 0u } };
-        tx_coproc_hdr(COPROC_CMD_SET_BAUD, COPROC_FLAG_NO_ACK, sizeof(sb));
-        const uint8_t *sp = (const uint8_t *)&sb;
-        for (uint8_t i = 0u; i < sizeof(sb); i++) tx_u8(sp[i]);
-        tx_flush();
-        pa7_delay_ms(45u);
-        uart_init_895k();
-        if (coproc_ping(250u) || coproc_ping(250u)) {
-            g_coproc.ready = 1u;
-            g_coproc.pa7_mux = 0u;
-            g_coproc.turbo_358 = 0u;
-            g_coproc.init_err = 0u;
-            return 1u;
-        }
-        if (bm == 0u) uart_init_9600(); else uart_init_115200();
-        if (coproc_ping(250u)) {
-            g_coproc.ready = 1u;
-            g_coproc.pa7_mux = 0u;
-            g_coproc.turbo_358 = 0u;
-            g_coproc.init_err = 0u;
-            return 1u;
-        }
+    ucp_boot_pong_t pong;
+    uint8_t br = ucp_boot_open_exact(UCP_BAUD_895K, 4096u, COPROC_OPEN_FLAG_AUTO_BORROW, &pong);
+    if (br == UCP_BOOT_BAUD_FAIL) {
+        br = ucp_boot_open_exact(0UL, 185u, 0u, 4096u, COPROC_OPEN_FLAG_AUTO_BORROW, &pong);
     }
-    return 0u;
+    if (br != UCP_BOOT_OK) return 0u;
+    g_coproc.delta_cap = (pong.ext_caps & COPROC_EXT_CAP_CCC_DELTA) ? 1u : 0u;
+    g_coproc.ready = 1u;
+    g_coproc.pa7_mux = 0u;
+    g_coproc.turbo_358 = 0u;
+    g_coproc.init_err = 0u;
+    return 1u;
 }
 
 uint8_t pool_coproc_init(void) {

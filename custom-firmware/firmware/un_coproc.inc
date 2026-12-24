@@ -588,7 +588,12 @@ static int32_t ucp_at_read(uint8_t *buf, int32_t n) {
     return take;
 }
 
-static void ucp_send_open_oom(uint8_t seq) {
+static void ucp_send_open_oom(uint8_t seq, bool short_ack) {
+    if (short_ack) {
+        uint8_t sh[4] = { COPROC_SYNC_SHORT, COPROC_RSP_ERROR, 1u, COPROC_ERR_ARENA_OOM };
+        ucp_send_raw(sh, sizeof(sh));
+        return;
+    }
     coproc_rsp_error_t err = { COPROC_ERR_ARENA_OOM, COPROC_CMD_PING, 0u };
     ucp_reply_flags = 0u;
     ucp_send_frame(NULL, COPROC_RSP_ERROR, seq, &err, (uint16_t)sizeof(err));
@@ -598,25 +603,66 @@ static void ucp_try_binary_open_locked(const uint8_t *frame) {
     coproc_hdr_t hdr;
     memcpy(&hdr, frame, COPROC_HDR_SIZE);
     uint32_t baud = 0u;
-    uint32_t arena_req = UN_COPROC_ARENA_BYTES;
-    bool borrow_net = false;
+    uint8_t  oflags = 0u;
+    uint16_t raw_arena = 0u;
     if (hdr.length == sizeof(coproc_cmd_ping_open_t)) {
         coproc_cmd_ping_open_t op;
         memcpy(&op, frame + COPROC_HDR_SIZE, sizeof(op));
         baud = op.baud;
-        if (op.arena_bytes == 0xFFFFu) arena_req = 65536u;
-        else if (op.arena_bytes > 0u) arena_req = op.arena_bytes;
-        borrow_net = (op.flags & COPROC_OPEN_FLAG_BORROW_NET) != 0u;
+        raw_arena = op.arena_bytes;
+        oflags = op.flags;
     }
-    if (arena_req < 1024u) arena_req = 1024u;
-    if (arena_req > 32768u || !ucp_ensure_ctx(arena_req, COPROC_XPORT_UART, borrow_net)) {
-        ucp_send_open_oom(hdr.seq);
+    bool borrow_net  = (oflags & COPROC_OPEN_FLAG_BORROW_NET) != 0u;
+    bool auto_borrow = (oflags & COPROC_OPEN_FLAG_AUTO_BORROW) != 0u;
+    bool short_ack   = (oflags & COPROC_OPEN_FLAG_SHORT_ACK) != 0u;
+    bool ok = false;
+
+    if (oflags & COPROC_OPEN_FLAG_ARENA_RANGE) {
+        uint32_t min_b = (uint32_t)(raw_arena & 0xFFu) * 1024u;
+        uint32_t max_b = (uint32_t)((raw_arena >> 8) & 0xFFu) * 1024u;
+        if (min_b < 1024u) min_b = 1024u;
+        if (max_b < min_b) max_b = min_b;
+        if (borrow_net) {
+            ok = ucp_ensure_ctx(min_b, COPROC_XPORT_UART, true);
+        } else {
+            uint32_t try_b = max_b > 30720u ? 30720u : max_b;
+            for (;;) {
+                if (ucp_ensure_ctx(try_b, COPROC_XPORT_UART, false)) { ok = true; break; }
+                if (try_b <= min_b) break;
+                try_b = (try_b > min_b + 2048u) ? (try_b - 2048u) : min_b;
+            }
+            if (!ok && auto_borrow) {
+                ok = ucp_ensure_ctx(min_b, COPROC_XPORT_UART, true);
+            }
+        }
+    } else {
+        uint32_t arena_req = UN_COPROC_ARENA_BYTES;
+        if (raw_arena == 0xFFFFu) arena_req = 65536u;
+        else if (raw_arena > 0u) arena_req = raw_arena;
+        if (arena_req < 1024u) arena_req = 1024u;
+        if (borrow_net) {
+            ok = ucp_ensure_ctx(arena_req, COPROC_XPORT_UART, true);
+        } else if (arena_req <= 32768u) {
+            ok = ucp_ensure_ctx(arena_req, COPROC_XPORT_UART, false);
+            if (!ok && auto_borrow) ok = ucp_ensure_ctx(arena_req, COPROC_XPORT_UART, true);
+        } else if (auto_borrow) {
+            ok = ucp_ensure_ctx(arena_req, COPROC_XPORT_UART, true);
+        }
+    }
+
+    if (!ok) {
+        ucp_send_open_oom(hdr.seq, short_ack);
         return;
     }
     ucp_active = true;
     ucp_reply_flags = hdr.flags;
     ucp_last_rx_ms = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
-    coproc_handle_packet(ucp_ctx, &hdr, frame + COPROC_HDR_SIZE, ucp_send_frame);
+    if (short_ack) {
+        uint8_t sh[3] = { COPROC_SYNC_SHORT, COPROC_RSP_PONG, 0u };
+        ucp_send_raw(sh, sizeof(sh));
+    } else {
+        coproc_handle_packet(ucp_ctx, &hdr, frame + COPROC_HDR_SIZE, ucp_send_frame);
+    }
     if (baud > 0u) {
         uint32_t cur = 0u;
         if (uart_get_baudrate(esp_at_uart_port, &cur) == ESP_OK) ucp_saved_baud = cur;

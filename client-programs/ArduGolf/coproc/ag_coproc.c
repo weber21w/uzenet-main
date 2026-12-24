@@ -6,6 +6,7 @@
  * 0x7E/0xA5 muxing inside an active PA7 UzeNet v4 session (894.9 kbaud).
  */
 #include "ag_coproc.h"
+#include "un_coproc_boot.h"
 #include "spiram.h"
 #include "ag_audio.h"
 
@@ -267,88 +268,35 @@ static void send_set_baud(uint32_t baud) {
     _delay_ms(12);
 }
 
-static uint8_t try_enter_coproc_at(uint16_t ubrr, uint16_t wait_ms) {
-    static const uint8_t p_open[7] PROGMEM = { 0xA5u, 0x01u, 0x00u, 0x00u, 0x00u, 0x00u, 0x7Au };
-    ag_uart_cfg_ubrr(ubrr, 1u);
-    ag_uart_rx_flush();
-    /* Pause video scanline IRQs AFTER cfg/flush (which call sei()) during the
-     * ~24 ms 9600-baud PONG RX so the 2-byte ATmega644 UART FIFO cannot overrun. */
-    uint8_t sreg = SREG;
-    cli();
-    for (uint8_t k = 0u; k < 7u; k++) ag_uart_tx_u8(pgm_read_byte(p_open + k));
-    uint8_t op = 0u;
-    uint16_t plen = 0u;
-    uint8_t ok = (rx_frame(&op, 0, 0, &plen, wait_ms) && op == COPROC_RSP_PONG) ? 1u : 0u;
-    SREG = sreg;
-    return ok;
-}
-
-static uint8_t try_escape_and_enter_at(uint16_t ubrr, uint16_t wait_ms) {
-    ag_uart_cfg_ubrr(ubrr, 1u);
-    ag_uart_rx_flush();
-    _delay_ms(120);
-    tx_pstr(PSTR("+++"));
-    _delay_ms(1100);
-    return try_enter_coproc_at(ubrr, wait_ms);
-}
-
 uint8_t ag_coproc_init_standalone(void) {
     g_coproc_info.ready = 0u;
     g_coproc_info.online_mux = 0u;
     g_coproc_info.fast_baud = 0u;
     g_coproc_info.err_count = 0u;
-
-    PORTA &= (uint8_t)~(1 << PA7);
-    DDRA  &= (uint8_t)~(1 << PA7);
-    DDRD  |= (1 << PD3);
-    PORTD |= (1 << PD3);
-
     g_uart_isr_catch_en = 0u;
-    ag_uart_cfg_ubrr(UBRR_9600, 1u);
-    _delay_ms(30);
 
-    /* Standard UzeNet firmware always boots at 9600 bps (AT or saved translink). */
-    uint8_t entered = try_enter_coproc_at(UBRR_9600, 220u);
-    if (!entered) {
-        entered = try_escape_and_enter_at(UBRR_9600, 260u);
-    }
-    if (!entered) return 0u;
-
-    ag_uart_rx_flush();
-    g_uart_isr_catch_en = 1u;
-
-    /* Negotiate max U2X0 speed: 3.58 Mbaud (UBRR=0) -> fallback 1.79M -> 895k -> 9600 */
-    send_set_baud(3579545UL);
-    ag_uart_cfg_ubrr(UBRR_3580K, 1u);
-    if (probe_ping() && probe_ping()) {
-        g_coproc_info.fast_baud = 3u;
-        g_coproc_info.ready = 1u;
-        return 1u;
-    }
-
-    ag_uart_cfg_ubrr(UBRR_9600, 1u);
-    send_set_baud(1789772UL);
-    ag_uart_cfg_ubrr(UBRR_1790K, 1u);
-    if (probe_ping() && probe_ping()) {
-        g_coproc_info.fast_baud = 2u;
-        g_coproc_info.ready = 1u;
-        return 1u;
-    }
-
-    ag_uart_cfg_ubrr(UBRR_9600, 1u);
-    send_set_baud(894886UL);
-    ag_uart_cfg_ubrr(UBRR_895K, 1u);
-    if (probe_ping()) {
-        g_coproc_info.fast_baud = 1u;
-        g_coproc_info.ready = 1u;
-        return 1u;
-    }
-
-    ag_uart_cfg_ubrr(UBRR_9600, 1u);
-    if (probe_ping()) {
-        g_coproc_info.fast_baud = 0u;
-        g_coproc_info.ready = 1u;
-        return 1u;
+    /* One-shot binary open with 3 ms UART BREAK + SHORT_ACK:
+     * negotiate 3.58M -> 1.79M -> 895K -> 9600 cleanly without PD3 reboot or +++! */
+    static const struct { uint32_t baud; uint16_t ubrr; uint8_t u2x; uint8_t tier; } kTiers[4] = {
+        { UCP_BAUD_3580K, 3u },
+        { UCP_BAUD_1790K, 2u },
+        { UCP_BAUD_895K,  1u },
+        { 0UL, 185u, 0u,  0u }
+    };
+    ucp_boot_pong_t pong;
+    for (uint8_t i = 0u; i < 4u; i++) {
+        uint8_t br = ucp_boot_open_exact(kTiers[i].baud, kTiers[i].ubrr, kTiers[i].u2x, 0u, 0u, &pong);
+        if (br == UCP_BOOT_OK) {
+            ag_uart_cfg_ubrr(kTiers[i].tier == 3u ? UBRR_3580K :
+                             kTiers[i].tier == 2u ? UBRR_1790K :
+                             kTiers[i].tier == 1u ? UBRR_895K : UBRR_9600, 1u);
+            ag_uart_rx_flush();
+            g_uart_isr_catch_en = 1u;
+            g_coproc_info.fast_baud = kTiers[i].tier;
+            g_coproc_info.ready = 1u;
+            return 1u;
+        }
+        if (br != UCP_BOOT_BAUD_FAIL) break;
     }
     return 0u;
 }
@@ -368,17 +316,9 @@ void ag_coproc_exit_standalone(void) {
     g_coproc_info.online_mux = 0u;
     g_uart_isr_catch_en = 0u;
 
-    /* Reset ESP cleanly via PD3 so saved translink reconnects cleanly before PA7. */
-    PORTD |= (1 << PD1);
-    DDRD  |= (1 << PD1);
-    PORTA &= (uint8_t)~(1 << PA7);
-    DDRA  &= (uint8_t)~(1 << PA7);
-    UCSR0B = 0u;
-    DDRD  |= (1 << PD3);
-    PORTD &= (uint8_t)~(1 << PD3);
-    _delay_ms(20);
-    PORTD |= (1 << PD3);
-    _delay_ms(60);
+    /* Soft-reset ESP UART via 3 ms BREAK back to 9600 idle (keeps Wi-Fi connected!) */
+    ucp_boot_release_pins();
+    ucp_boot_uart_break();
     ag_uart_cfg_ubrr(UBRR_9600, 1u);
 }
 

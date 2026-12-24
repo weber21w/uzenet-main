@@ -501,6 +501,13 @@ static inline void un_uart_error(unsigned type){
 #ifdef CONFIG_UN_UART_PATH_TRACE
     un_uart_trace_event(type);
 #endif
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST) && !defined(UN_NET_HOST_TEST)
+    if (type == UART_FRAME_ERR &&
+        (READ_PERI_REG(UART_INT_RAW(esp_at_uart_port)) & UART_BRK_DET_INT_RAW)) {
+        if (un_task_handle) xTaskNotifyGive(un_task_handle);
+        return;
+    }
+#endif
     if(type==UART_BUFFER_FULL)un_stream_fault(1);
     else if(type==UART_FRAME_ERR)un_stream_fault(2);
     else if(type==UART_PARITY_ERR)un_stream_fault(3);

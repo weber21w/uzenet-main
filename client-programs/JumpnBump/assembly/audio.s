@@ -1056,9 +1056,9 @@ jnb_cp_open:
 	.byte	0
 	.byte	0
 	.byte	0
+	.byte	8
 	.byte	0
-	.byte	0
-	.byte	-31
+	.byte	-105
 	.section	.progmem.data.jnb_fslot_hdr,"a",@progbits
 	.type	jnb_fslot_hdr, @object
 	.size	jnb_fslot_hdr, 6
@@ -1323,7 +1323,7 @@ cp_enter_at:
 	breq .L20
 .L24:
 	ldi r28,lo8(1)
-	cpi r24,lo8(165)
+	cpi r24,lo8(166)
 	brne .L39
 	rjmp .L22
 .L20:
@@ -1357,7 +1357,7 @@ cp_enter_at:
 	rjmp .L23
 .L26:
 	ldi r28,lo8(1)
-	cpi r24,lo8(165)
+	cpi r24,lo8(166)
 	brne .L40
 	rjmp .L29
 .L25:

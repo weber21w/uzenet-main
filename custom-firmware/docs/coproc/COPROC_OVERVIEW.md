@@ -28,27 +28,36 @@ The **UzeNet Coprocessor (`CONFIG_UN_COPROC`)** turns the UzeNet ESP8266 (or ESP
 
 ## 1. Binary Entry, Exit & UART Baud Rates
 
-### Zero-AT Binary Probe Entry (No `AT+COPROC`)
-No ASCII AT command is required to enter Coprocessor mode. From any idle UART baud (e.g. `9600` or `115200`), or inside an active PA7 UzeNet session, the client ROM simply sends a **CRC-8-verified `COPROC_CMD_PING (0x01)`** frame (`0xA5 0x01 ...`):
+### Universal 3 ms UART BREAK Soft-Reset & Zero-AT Binary Open (v2)
+No ASCII AT command, `+++` escape, or `PD3` hardware reboot is required to enter Coprocessor mode.
 
-- **Default Open (`7 B`, `len = 0`)**: `0xA5, 0x01, seq, 0x00, 0x00, 0x00, crc8` (e.g. `{ 0xA5, 0x01, 0x00, 0x00, 0x00, 0x00, 0x7A }` for `seq = 0`) — opens with default arena and current baud.
-- **Configured Open (`15 B`, `len = 8`)**: `coproc_cmd_ping_open_t`:
-  ```c
-  #define COPROC_OPEN_FLAG_BORROW_NET (1u << 0)
+1. **Universal 3 ms UART BREAK (`PD1` TXD0 Low)**:
+   - Before probing, the AVR releases `PA7`/`PD3` open-drain (Hi-Z input — never drive 5 V push-pull into 3.3 V ESP pins!), disconnects `TXEN0`, holds `PD1` LOW for `3 ms`, returns `PD1` HIGH, and waits `~6 ms`.
+   - ESP8266 hardware (`UART_BRK_DET_INT_RAW`) and CUzeBoxEX cleanly exit any prior Coprocessor, Bootloader 6, PA7, or AT passthrough session and snap UART0 back to **9600 baud idle** — **without dropping Wi-Fi or rebooting the module**.
+2. **One-Shot Binary `COPROC_CMD_PING (0x01)` Open v2 (`15 B`, `len = 8`)**:
+   Send a CRC-8-verified `0xA5 0x01` frame carrying `coproc_cmd_ping_open_t`:
+   ```c
+   #define COPROC_OPEN_FLAG_BORROW_NET  (1u << 0) /* Always borrow idle static net DRAM */
+   #define COPROC_OPEN_FLAG_ARENA_RANGE (1u << 1) /* arena_bytes = min_kb | (max_kb << 8) */
+   #define COPROC_OPEN_FLAG_AUTO_BORROW (1u << 2) /* Try heap first; fall back to borrow_net */
+   #define COPROC_OPEN_FLAG_SHORT_ACK   (1u << 3) /* Reply 3B [0xA6,0x81,0x00] at 9600 before baud switch */
+   #define COPROC_OPEN_ARENA_RANGE(min_kb, max_kb) \
+       ((uint16_t)(((uint16_t)(min_kb) & 0xFFu) | (((uint16_t)(max_kb) & 0xFFu) << 8)))
 
-  typedef struct {
-      uint32_t baud;         /* 0 = keep current baud; else switch AFTER PONG TX drains */
-      uint16_t arena_bytes;  /* 0 = default; 0xFFFF = 65536 (clamped/OOM > 32 KiB on ESP8266) */
-      uint8_t  flags;        /* Bit 0: BORROW_NET (zero-heap borrow of idle 7,360 B un_client) */
-      uint8_t  reserved;     /* 0 */
-  } coproc_cmd_ping_open_t;
-  ```
-- **Response**:
-  - If Coprocessor firmware is present and the arena fits: enters standalone mode, replies **`COPROC_RSP_PONG (0x81)`** at the current baud, drains TX, and switches to `baud` if non-zero.
-  - If the requested `arena_bytes` exceeds available RAM: stays inactive and replies `COPROC_RSP_ERROR (COPROC_ERR_ARENA_OOM)` at the current baud so multi-tier callers can immediately retry a smaller size.
-  - If no Coprocessor is present (or stock AT firmware): no `PONG` reply arrives.
-- **Exit**: Send **`COPROC_CMD_EXIT (0xFF)`** to free all arena/FB/engine DRAM and restore the saved UART baud rate.
-- **AVR helper**: `ucp_avr_tx_open(seq, baud, arena_bytes, open_flags, put_fn, user)` in `un_coproc_avr.h`.
+   typedef struct {
+       uint32_t baud;         /* 0 = keep current baud; else switch AFTER reply TX drains */
+       uint16_t arena_bytes;  /* 0=default, 0xFFFF=64KiB, exact bytes, or ARENA_RANGE(min,max) */
+       uint8_t  flags;        /* COPROC_OPEN_FLAG_* */
+       uint8_t  reserved;     /* 0 */
+   } coproc_cmd_ping_open_t;
+   ```
+   - **Default Open (`7 B`, `len = 0`)** (`{ 0xA5, 0x01, 0x00, 0x00, 0x00, 0x00, 0x7A }`) remains supported for defaults.
+   - **Best-Fit Arena (`ARENA_RANGE` + `AUTO_BORROW`)**: Firmware steps down from `min(max_kb, 30 KiB)` to `min_kb` on ESP8266 (or grants full `max_kb` up to `64 KiB` in CUzeBoxEX/ESP32), automatically falling back to borrowing idle static net DRAM if heap is fragmented.
+   - **Overrun-Proof `SHORT_ACK`**: Replies with just **3 bytes** `[0xA6, 0x81, 0x00]` (or 4 bytes `[0xA6, 0xFE, 0x01, COPROC_ERR_ARENA_OOM]` on OOM) at `9600` baud — preventing 2-byte ATmega644 UART RX FIFO overruns — then switches directly to `baud`. The AVR immediately switches `UBRR0` and sends a 3-byte short `PING` (`0xA6 0x01 0x00`) at high speed to read the full 20-byte `coproc_rsp_pong_t` (`arena_cap`, `capabilities`, `ext_caps`) in `~0.13 ms`.
+   - **Pipelined Init**: Send `ARENA_RESET`, `FB_CONFIG`, `APU_CONFIG`, etc. with `COPROC_FLAG_NO_ACK | COPROC_FLAG_NO_CRC` followed by one `PING` barrier to cut startup round-trips and flash size.
+3. **Shared AVR Bootstrap Header (`custom-firmware/client/un_coproc_boot.h`)**:
+   Drop-in ~100-line header implementing open-drain pin release, 3 ms `PD1` BREAK, `SREG`/`cli()`-safe `ucp_boot_open()` / `ucp_boot_open_exact()`, standard 1-byte error codes (`UCP_BOOT_OK=0..4`), and `ucp_boot_send_noack()` / `ucp_boot_barrier()`.
+4. **Exit**: Send **`COPROC_CMD_EXIT (0xFF)`** to free all arena/FB/engine DRAM and restore the saved UART baud rate.
 
 ### ATmega644 Baud Dividers (`28.636360 MHz`)
 

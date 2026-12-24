@@ -39,6 +39,7 @@
 
 #include "coproc/uzenet_coproc.h"
 #include "coproc/un_coproc_avr.h"
+#include "coproc/un_coproc_boot.h"
 #include "coproc/un_pa7.h"
 #include "coproc/uzemic_protocol.h"
 #include "wb_protocol.h"
@@ -1897,115 +1898,21 @@ static uint8_t wb_pa7_enter_once(void) {
     return 0u;
 }
 
-static uint8_t wb_try_at_enter(uint8_t *baud_mode_out) {
-    /* Request minimal 2 KiB arena with borrow_net=1 (0 B heap) via binary PING open */
-    static const uint16_t kArenas[4] PROGMEM = { 2048u, 2048u, 4096u, 0u };
-    static const uint8_t  kFlags[4]  PROGMEM = { 1u,    0u,    0u,    0u };
-    ucp_avr_rx_init(&g_rx, g_rx_buf, WB_RX_CAP);
-    for (uint8_t bm = 0u; bm < 2u; bm++) {
-        if (bm == 0u) cp_uart_9600();
-        else          cp_uart_115200();
-        *baud_mode_out = bm;
-        for (uint8_t ci = 0u; ci < 4u; ci++) {
-            uint16_t ar = pgm_read_word(&kArenas[ci]);
-            uint8_t fl = pgm_read_byte(&kFlags[ci]);
-            uint8_t op[8] = { 0,0,0,0, (uint8_t)(ar & 0xFFu), (uint8_t)(ar >> 8), fl, 0 };
-            /* Pause video scanline IRQs during the ~24 ms 9600-baud PONG RX so
-             * the 2-byte ATmega644 hardware UART FIFO cannot overrun. */
-            SetRenderingParameters(FIRST_RENDER_LINE, 0u);
-            uint8_t sreg = SREG;
-            cli();
-            while (UCSR0A & _BV(RXC0)) (void)UDR0;
-            ucp_avr_rx_reset(&g_rx);
-            uint8_t seq = cp_next_seq();
-            ucp_avr_tx_frame(COPROC_CMD_PING, seq, 0u, op, 8u, cp_put, 0);
-            uint8_t ok = cp_wait_rsp(COPROC_RSP_PONG, seq);
-            SREG = sreg;
-            if (ok) return 1u;
-        }
-    }
-    return 0u;
-}
-
 static uint8_t wb_coproc_init(void) {
-    /* Open-drain ONLY on PA7 (GPIO0) & PD3 (ESP RST); never drive 5V high! */
-    DDRA &= (uint8_t)~_BV(PA7); PORTA &= (uint8_t)~_BV(PA7);
-    DDRD &= (uint8_t)~_BV(PD3); PORTD &= (uint8_t)~_BV(PD3);
-
-    uint8_t boot_bm = 0u; /* 0=9600, 1=115200 */
-    uint8_t entered = wb_try_at_enter(&boot_bm);
-
-    if (!entered) {
-        /* Cold open-drain PD3 reset + 2.4s settle for real ESP8266 boot */
-        spi_fill_rect_disp(20u, 88u, 120u, 20u, C_NAVY);
-        spi_draw_str_P_disp(26u, 94u, PSTR("BOOTING ESP8266..."), C_YELLOW, C_NAVY, 1u);
-        DDRD |= _BV(PD3);
-        WaitVsync(4u);
-        DDRD &= (uint8_t)~_BV(PD3);
-        WaitVsync(145u); /* ~2.42 s for ESP8266 ROM + ESP-AT + WiFi settle */
-        entered = wb_try_at_enter(&boot_bm);
-    }
-
-    if (!entered) {
-        /* Fallback: pure-binary PA7 UzeNet entry (0xA5 mux @ 9600, like UNOS) */
-        cp_uart_9600();
-        boot_bm = 0u;
-        if (wb_pa7_enter_once()) {
-            uint8_t seq = cp_next_seq();
-            ucp_avr_tx_frame(COPROC_CMD_EXIT, seq, (uint8_t)(COPROC_FLAG_NO_CRC | COPROC_FLAG_NO_ACK), 0, 0u, cp_put, 0);
-            WaitVsync(4u);
-            while (UCSR0A & _BV(RXC0)) (void)UDR0;
-            entered = 1u;
-        }
-    }
-
-    if (!entered) { g_init_err = 1u; return 0u; }
-
     ucp_avr_rx_init(&g_rx, g_rx_buf, WB_RX_CAP);
-    {
-        uint8_t pong_ok = 0u;
-        for (uint8_t tries = 0u; tries < 3u && !pong_ok; tries++) {
-            uint8_t seq = cp_next_seq();
-            ucp_avr_ping(seq, COPROC_FLAG_NO_CRC, cp_put, 0);
-            if (cp_wait_rsp(COPROC_RSP_PONG, seq)) pong_ok = 1u;
-        }
-        if (!pong_ok) { g_init_err = 2u; return 0u; }
-    }
-
-    /* Try 1,789,772 bps first; fall back cleanly to 894,886 bps (0% ESP8266 err) */
-    {
-        uint8_t pong_ok = 0u;
-        uint8_t seq = cp_next_seq();
-        ucp_avr_set_baud(seq, 1789772ul, COPROC_FLAG_NO_ACK | COPROC_FLAG_NO_CRC, cp_put, 0);
-        cp_tx_drain();
-        WaitVsync(2u);
-        cp_uart_1789k();
-        while (UCSR0A & _BV(RXC0)) (void)UDR0;
-        for (uint8_t tries = 0u; tries < 3u && !pong_ok; tries++) {
-            seq = cp_next_seq();
-            ucp_avr_ping(seq, COPROC_FLAG_NO_CRC, cp_put, 0);
-            if (cp_wait_rsp(COPROC_RSP_PONG, seq)) pong_ok = 1u;
-        }
-        if (!pong_ok) {
-            /* Restore boot baud and negotiate rock-solid 894,886 bps */
-            if (boot_bm == 0u) cp_uart_9600(); else cp_uart_115200();
-            WaitVsync(1u);
-            seq = cp_next_seq();
-            ucp_avr_set_baud(seq, 894886ul, COPROC_FLAG_NO_ACK | COPROC_FLAG_NO_CRC, cp_put, 0);
-            cp_tx_drain();
-            WaitVsync(2u);
-            cp_uart_895k();
-            while (UCSR0A & _BV(RXC0)) (void)UDR0;
-            for (uint8_t tries = 0u; tries < 3u && !pong_ok; tries++) {
-                seq = cp_next_seq();
-                ucp_avr_ping(seq, COPROC_FLAG_NO_CRC, cp_put, 0);
-                if (cp_wait_rsp(COPROC_RSP_PONG, seq)) pong_ok = 1u;
-            }
-        }
-        if (!pong_ok) { g_init_err = 3u; return 0u; }
-    }
-
     SetRenderingParameters(FIRST_RENDER_LINE, 0u);
+
+    /* One-shot binary open with 3ms UART BREAK + SHORT_ACK + minimal 2 KiB borrowed arena
+     * (leaves full ESP8266 heap for 14,080 B 4bpp FB + UMX1). Try 1.79M -> 895K! */
+    uint8_t br = ucp_boot_open_exact(UCP_BAUD_1790K, 2048u, COPROC_OPEN_FLAG_BORROW_NET, NULL);
+    if (br == UCP_BOOT_BAUD_FAIL) {
+        br = ucp_boot_open_exact(UCP_BAUD_895K, 2048u, COPROC_OPEN_FLAG_BORROW_NET, NULL);
+    }
+    if (br != UCP_BOOT_OK) {
+        g_init_err = br;
+        SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+        return 0u;
+    }
 
     /* Upload 5x7 font into SLOT_FONT (475 B) and pre-alloc SLOT_ROW (160 B) */
     if (!cp_arena_load_bytes(SLOT_FONT, COPROC_BUF_RAW, 475u, 0u, 475u,
