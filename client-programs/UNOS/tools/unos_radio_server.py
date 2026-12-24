@@ -4971,7 +4971,7 @@ class WsRadioServer:
                 elif low_l.startswith("cookie:"):
                     cookie_hdr = line.split(":", 1)[1].strip()
             if not key:
-                conn.sendall(b"HTTP/1.1 400 Bad Request\r\n\r\n")
+                _usvc.handle_files_http(conn, req, NETFS, SCRIPT_DIR)
                 return
             auto_user = _usvc.verify_uzenet_session_cookie(cookie_hdr)
             if auto_user:

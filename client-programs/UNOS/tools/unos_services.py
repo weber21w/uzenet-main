@@ -50,8 +50,8 @@ def _unb64(text: str) -> bytes:
     return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
 
 
-def verify_uzenet_session_cookie(cookie_header: str) -> str | None:
-    """Verify uzenet_session HMAC cookie from browser WS upgrade and return display_name."""
+def verify_uzenet_session_info(cookie_header: str) -> dict | None:
+    """Verify uzenet_session HMAC cookie; returns {uid, user, is_admin} for active non-guest accounts only."""
     if not cookie_header:
         return None
     secret = _read_session_secret()
@@ -86,11 +86,39 @@ def verify_uzenet_session_cookie(cookie_header: str) -> str | None:
             row = con.execute(
                 "SELECT display_name FROM users WHERE id=? AND status='active'", (uid,)
             ).fetchone()
-            return str(row[0]) if row else None
+            if not row:
+                return None
+            # Reject ephemeral browser guests from personal H:/ cloud storage!
+            try:
+                if con.execute("SELECT 1 FROM browser_guests WHERE user_id=?", (uid,)).fetchone():
+                    return None
+            except sqlite3.OperationalError:
+                pass
+            is_admin = False
+            try:
+                if con.execute("SELECT 1 FROM account_founders WHERE user_id=?", (uid,)).fetchone():
+                    is_admin = True
+            except sqlite3.OperationalError:
+                pass
+            if not is_admin:
+                try:
+                    if con.execute(
+                        "SELECT 1 FROM user_permissions WHERE user_id=? AND permission='admin.access'", (uid,)
+                    ).fetchone():
+                        is_admin = True
+                except sqlite3.OperationalError:
+                    pass
+            return {"uid": uid, "user": str(row[0]), "is_admin": is_admin}
         finally:
             con.close()
     except Exception:
         return None
+
+
+def verify_uzenet_session_cookie(cookie_header: str) -> str | None:
+    """Verify uzenet_session HMAC cookie and return display_name (registered non-guest accounts only)."""
+    info = verify_uzenet_session_info(cookie_header)
+    return info["user"] if info else None
 
 
 def read_live_room_summary() -> dict:
@@ -1372,9 +1400,12 @@ class Mac128Session:
         dirs: list[pathlib.Path] = []
         user = self._get_user()
         if user and self.netfs is not None:
-            ud = self.netfs.users_dir / user
-            if ud.is_dir():
-                dirs.append(ud)
+            try:
+                ud = self.netfs.user_root(user)
+                if ud.is_dir():
+                    dirs.append(ud)
+            except Exception:
+                pass
         if self.netfs is not None and self.netfs.shared_dir.is_dir():
             dirs.append(self.netfs.shared_dir)
         for cand in (self.script_dir / "mac", pathlib.Path("/opt/uzenet/unos-radio/mac")):
@@ -1470,7 +1501,7 @@ class Mac128Session:
             user = self._get_user()
             if user and self.netfs is not None:
                 try:
-                    dp.resolve().relative_to((self.netfs.users_dir / user).resolve())
+                    dp.resolve().relative_to(self.netfs.user_root(user).resolve())
                     cmd.append("-w")
                 except Exception:
                     pass
@@ -1625,4 +1656,420 @@ class Mac128Session:
             elif op == "RESET":
                 self._discover_and_boot()
             return self._next_packet()
+
+
+# =========================================================================
+# Authenticated Browser H:/ File Manager (/unos-files + /unos-files/api/*)
+# Registered UzeNet accounts ONLY (guests rejected with 401!)
+# =========================================================================
+_SAFE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+_USER_QUOTA_BYTES = 32 * 1024 * 1024      # 32 MiB per registered user
+_ADMIN_MAC_QUOTA_BYTES = 128 * 1024 * 1024  # 128 MiB shared Mac library
+_MAX_UPLOAD_BYTES = 16 * 1024 * 1024      # 16 MiB max single file
+
+
+def _dir_size_bytes(root: pathlib.Path) -> int:
+    total = 0
+    if not root.is_dir():
+        return 0
+    for p in root.rglob("*"):
+        try:
+            if p.is_file() and not p.is_symlink():
+                total += p.stat().st_size
+        except OSError:
+            pass
+    return total
+
+
+def _file_tag(fp: pathlib.Path, sz: int) -> str:
+    low = fp.name.lower()
+    if low.endswith(".rom") or low == "rom.bin":
+        try:
+            hdr = fp.read_bytes()[:4]
+            if sz >= 131072 and hdr == b"\x4d\x1f\x81\x72":
+                return "Mac+ v3 ROM (OK)"
+            return f"ROM ({hdr.hex()}, {sz // 1024}K)"
+        except OSError:
+            return "ROM"
+    if low.endswith((".dsk", ".img", ".hfv", ".hdv", ".hda")):
+        return "Mac Disk"
+    if low.endswith(".uap"):
+        return "UNOS App"
+    if low.endswith(".uze"):
+        return "Uzebox ROM"
+    if low.endswith((".sav", ".eep", ".bin")):
+        return "Save"
+    if low.endswith((".c", ".h", ".txt", ".md")):
+        return "Text/Code"
+    return "File"
+
+
+def _http_send(conn, status: str, ctype: str, body: bytes, extra_hdrs: list[str] | None = None):
+    hdrs = [
+        f"HTTP/1.1 {status}",
+        f"Content-Type: {ctype}",
+        f"Content-Length: {len(body)}",
+        "Cache-Control: no-store",
+        "X-Content-Type-Options: nosniff",
+        "Connection: close",
+    ]
+    if extra_hdrs:
+        hdrs.extend(extra_hdrs)
+    conn.sendall(("\r\n".join(hdrs) + "\r\n\r\n").encode("ascii") + body)
+
+
+def _http_json(conn, status: str, obj: dict):
+    _http_send(conn, status, "application/json; charset=utf-8", json.dumps(obj).encode("utf-8"))
+
+
+_UNOS_FILES_HTML = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>UNOS H:/ Cloud Drive — UzeNet</title>
+<link rel="stylesheet" href="/app.css" />
+<style>
+  .uf-wrap{max-width:900px;margin:24px auto;padding:0 16px;}
+  .uf-card{background:var(--panel,#141a26);border:1px solid var(--border,#263248);border-radius:12px;padding:18px 20px;margin-bottom:16px;}
+  .uf-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;}
+  .uf-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;}
+  .uf-tab{padding:7px 14px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#cbd5e1;cursor:pointer;font-weight:600;}
+  .uf-tab.active{background:#2563eb;border-color:#3b82f6;color:#fff;}
+  .uf-drop{border:2px dashed #3b82f6;border-radius:10px;padding:24px;text-align:center;background:rgba(37,99,235,0.08);cursor:pointer;transition:background .15s;}
+  .uf-drop.over{background:rgba(37,99,235,0.22);}
+  .uf-bar{height:8px;border-radius:6px;background:#1e293b;overflow:hidden;margin-top:6px;}
+  .uf-bar>div{height:100%;background:linear-gradient(90deg,#2563eb,#38bdf8);width:0%;}
+  .uf-tbl{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px;}
+  .uf-tbl th,.uf-tbl td{text-align:left;padding:9px 8px;border-bottom:1px solid #1e293b;}
+  .uf-tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;background:#1e293b;color:#93c5fd;}
+  .uf-tag.ok{background:#064e3b;color:#6ee7b7;}
+  .uf-tag.warn{background:#78350f;color:#fde68a;}
+  .uf-msg{margin-top:10px;font-size:14px;min-height:20px;color:#93c5fd;}
+  .uf-msg.err{color:#fca5a5;}
+  .uf-btn{padding:5px 10px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;cursor:pointer;text-decoration:none;font-size:13px;}
+  .uf-btn:hover{background:#334155;}
+  .uf-btn.del{border-color:#7f1d1d;color:#fecaca;}
+  .uf-btn.del:hover{background:#7f1d1d;}
+  .hidden{display:none!important;}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="wordmark" href="/">Uze<span>Net</span></a>
+  <nav class="nav">
+    <a href="/">Home</a>
+    <a href="/try/">Web Emulator</a>
+    <a href="/account.html">Account</a>
+  </nav>
+</header>
+<main class="uf-wrap">
+  <div class="uf-card">
+    <div class="uf-row">
+      <div>
+        <h1 style="margin:0 0 4px 0;font-size:22px;">UNOS H:/ Cloud Drive</h1>
+        <div id="userLine" style="color:#94a3b8;font-size:14px;">Checking UzeNet session...</div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <a class="uf-btn" href="/try/">Launch UNOS</a>
+        <a class="uf-btn" href="/account.html">Account</a>
+      </div>
+    </div>
+    <div id="guestBox" class="hidden" style="margin-top:14px;padding:14px;border-radius:8px;background:#1e293b;">
+      <strong>Registered UzeNet accounts only.</strong> Guests have read-only <code>S:/</code> access in UNOS and cannot upload server files.
+      <div style="margin-top:10px;"><a class="uf-btn" style="background:#2563eb;border-color:#3b82f6;color:#fff;" href="/">Sign in to UzeNet</a></div>
+    </div>
+  </div>
+
+  <div id="mainBox" class="hidden">
+    <div class="uf-card">
+      <div class="uf-row">
+        <div class="uf-tabs">
+          <button class="uf-tab active" data-scope="home">H:/ Home</button>
+          <button class="uf-tab" data-scope="saves">H:/SAVES (EEPROM)</button>
+          <button class="uf-tab hidden" id="tabMac" data-scope="mac">Admin: Shared Mac</button>
+        </div>
+        <div style="min-width:190px;">
+          <div id="quotaTxt" style="font-size:12px;color:#94a3b8;text-align:right;">0 / 32 MB</div>
+          <div class="uf-bar"><div id="quotaFill"></div></div>
+        </div>
+      </div>
+
+      <div id="dropZone" class="uf-drop">
+        <strong>Drop files here or click to upload</strong>
+        <div style="font-size:13px;color:#94a3b8;margin-top:4px;">
+          Mac Plus <code>vMac.ROM</code> (128 KB, header <code>4d1f8172</code>) + <code>.dsk</code>/<code>.img</code>, UNOS <code>.UAP</code> apps, <code>.TXT</code>, <code>.C</code>, or EEPROM saves (max 16 MB/file)
+        </div>
+        <input id="fileIn" type="file" multiple class="hidden" />
+      </div>
+      <div id="statusMsg" class="uf-msg"></div>
+
+      <table class="uf-tbl">
+        <thead><tr><th>Filename</th><th>Type</th><th>Size</th><th style="text-align:right;">Actions</th></tr></thead>
+        <tbody id="fileRows"><tr><td colspan="4" style="color:#94a3b8;">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+<script>
+(() => {
+  let scope = "home";
+  const $ = id => document.getElementById(id);
+  const fmtBytes = b => b < 1024 ? b + " B" : (b < 1048576 ? (b/1024).toFixed(1) + " KB" : (b/1048576).toFixed(2) + " MB");
+  const setMsg = (t, err) => { const el = $("statusMsg"); el.textContent = t; el.className = "uf-msg" + (err ? " err" : ""); };
+
+  async function refresh() {
+    try {
+      const r = await fetch("/unos-files/api/list?scope=" + encodeURIComponent(scope), { credentials: "same-origin" });
+      if (r.status === 401) {
+        $("userLine").textContent = "Not signed in (or signed in as ephemeral guest)";
+        $("guestBox").classList.remove("hidden");
+        $("mainBox").classList.add("hidden");
+        return;
+      }
+      const d = await r.json();
+      if (!r.ok) { setMsg(d.error || "Error loading files", true); return; }
+      $("guestBox").classList.add("hidden");
+      $("mainBox").classList.remove("hidden");
+      $("userLine").textContent = "Signed in as " + d.user + (d.is_admin ? " (Admin)" : "") + " — synced live with UNOS H:/";
+      if (d.is_admin) $("tabMac").classList.remove("hidden");
+      $("quotaTxt").textContent = fmtBytes(d.used_bytes) + " / " + fmtBytes(d.quota_bytes);
+      $("quotaFill").style.width = Math.min(100, (d.used_bytes / Math.max(1, d.quota_bytes)) * 100).toFixed(1) + "%";
+      const tb = $("fileRows");
+      if (!d.files.length) {
+        tb.innerHTML = '<tr><td colspan="4" style="color:#94a3b8;">Folder is empty — drop files above to upload.</td></tr>';
+        return;
+      }
+      tb.innerHTML = "";
+      for (const f of d.files) {
+        const tr = document.createElement("tr");
+        const tc = f.tag.includes("(OK)") ? "uf-tag ok" : (f.tag.startsWith("ROM (") ? "uf-tag warn" : "uf-tag");
+        const q = "scope=" + encodeURIComponent(scope) + "&name=" + encodeURIComponent(f.name);
+        tr.innerHTML =
+          "<td><code>" + f.name.replace(/[<>&]/g,"") + "</code></td>" +
+          "<td><span class='" + tc + "'>" + f.tag.replace(/[<>&]/g,"") + "</span></td>" +
+          "<td>" + fmtBytes(f.size) + "</td>" +
+          "<td style='text-align:right;white-space:nowrap;'>" +
+            "<a class='uf-btn' href='/unos-files/api/download?" + q + "'>Download</a> " +
+            "<button class='uf-btn del' data-del='" + f.name.replace(/"/g,"") + "'>Delete</button>" +
+          "</td>";
+        tb.appendChild(tr);
+      }
+      tb.querySelectorAll("[data-del]").forEach(btn => {
+        btn.onclick = async () => {
+          const nm = btn.getAttribute("data-del");
+          if (!confirm("Delete " + nm + "?")) return;
+          setMsg("Deleting " + nm + "...");
+          const dr = await fetch("/unos-files/api/delete?scope=" + encodeURIComponent(scope) + "&name=" + encodeURIComponent(nm), {
+            method: "DELETE", credentials: "same-origin", headers: { "X-Requested-With": "UNOS-Files" }
+          });
+          const dj = await dr.json();
+          if (!dr.ok) setMsg(dj.error || "Delete failed", true);
+          else { setMsg("Deleted " + nm); refresh(); }
+        };
+      });
+    } catch (e) { setMsg("Network error: " + e, true); }
+  }
+
+  async function uploadFiles(files) {
+    for (const file of files) {
+      const clean = file.name.replace(/[^A-Za-z0-9._-]/g, "_").replace(/^[._-]+/, "");
+      if (!clean) { setMsg("Invalid filename: " + file.name, true); continue; }
+      setMsg("Uploading " + clean + " (" + fmtBytes(file.size) + ")...");
+      const r = await fetch("/unos-files/api/upload?scope=" + encodeURIComponent(scope) + "&name=" + encodeURIComponent(clean), {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/octet-stream", "X-Requested-With": "UNOS-Files" },
+        body: file,
+      });
+      const j = await r.json();
+      if (!r.ok) { setMsg(j.error || "Upload failed", true); return; }
+      setMsg("Uploaded " + clean + " (" + j.tag + ") — ready in UNOS!");
+    }
+    refresh();
+  }
+
+  document.querySelectorAll(".uf-tab").forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll(".uf-tab").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      scope = btn.getAttribute("data-scope");
+      setMsg("");
+      refresh();
+    };
+  });
+  const dz = $("dropZone"), fi = $("fileIn");
+  dz.onclick = () => fi.click();
+  fi.onchange = () => { if (fi.files.length) uploadFiles(fi.files); fi.value = ""; };
+  dz.ondragover = e => { e.preventDefault(); dz.classList.add("over"); };
+  dz.ondragleave = () => dz.classList.remove("over");
+  dz.ondrop = e => { e.preventDefault(); dz.classList.remove("over"); if (e.dataTransfer.files.length) uploadFiles(e.dataTransfer.files); };
+  refresh();
+})();
+</script>
+</body>
+</html>
+"""
+
+
+def handle_files_http(conn, req_bytes: bytes, netfs_ref, script_dir: pathlib.Path):
+    """Handle authenticated HTTP requests for /unos-files and /unos-files/api/* (no guests!)."""
+    try:
+        hdr_raw, body_rem = req_bytes.split(b"\r\n\r\n", 1)
+        lines = hdr_raw.decode("latin1", "ignore").split("\r\n")
+        if not lines:
+            _http_send(conn, "400 Bad Request", "text/plain", b"Bad Request")
+            return
+        parts = lines[0].split()
+        if len(parts) < 2:
+            _http_send(conn, "400 Bad Request", "text/plain", b"Bad Request")
+            return
+        method, raw_target = parts[0].upper(), parts[1]
+        parsed = urllib.parse.urlsplit(raw_target)
+        path = parsed.path
+        qs = urllib.parse.parse_qs(parsed.query)
+        hdrs: dict[str, str] = {}
+        for ln in lines[1:]:
+            if ":" in ln:
+                k, v = ln.split(":", 1)
+                hdrs[k.strip().lower()] = v.strip()
+
+        if path in ("/unos-files", "/unos-files/") and method == "GET":
+            _http_send(conn, "200 OK", "text/html; charset=utf-8", _UNOS_FILES_HTML.encode("utf-8"))
+            return
+
+        if not path.startswith("/unos-files/api/"):
+            _http_send(conn, "404 Not Found", "text/plain", b"Not Found")
+            return
+
+        # Strict registered non-guest session check!
+        sess = verify_uzenet_session_info(hdrs.get("cookie", ""))
+        if not sess:
+            _http_json(conn, "401 Unauthorized", {"error": "Registered UzeNet account required (guests cannot access H:/)"})
+            return
+
+        scope = (qs.get("scope", ["home"])[0] or "home").lower()
+        if scope == "mac":
+            if not sess["is_admin"]:
+                _http_json(conn, "403 Forbidden", {"error": "Admin permission required for shared Mac folder"})
+                return
+            base_dir = script_dir / "mac"
+            quota_root = base_dir
+            quota = _ADMIN_MAC_QUOTA_BYTES
+        elif scope in ("home", "saves"):
+            if netfs_ref is None:
+                _http_json(conn, "500 Internal Server Error", {"error": "NetFS unavailable"})
+                return
+            user_root = netfs_ref.user_root(sess["user"])
+            base_dir = (user_root / "SAVES") if scope == "saves" else user_root
+            quota_root = user_root
+            quota = _USER_QUOTA_BYTES
+        else:
+            _http_json(conn, "400 Bad Request", {"error": "Invalid scope"})
+            return
+        base_dir.mkdir(parents=True, exist_ok=True)
+
+        if path == "/unos-files/api/list" and method == "GET":
+            files = []
+            for fp in sorted(base_dir.iterdir(), key=lambda p: p.name.lower()):
+                if fp.is_file() and not fp.is_symlink() and not fp.name.startswith("."):
+                    st = fp.stat()
+                    files.append({
+                        "name": fp.name,
+                        "size": st.st_size,
+                        "mtime": int(st.st_mtime),
+                        "tag": _file_tag(fp, st.st_size),
+                    })
+            _http_json(conn, "200 OK", {
+                "user": sess["user"],
+                "is_admin": sess["is_admin"],
+                "scope": scope,
+                "used_bytes": _dir_size_bytes(quota_root),
+                "quota_bytes": quota,
+                "max_file_bytes": _MAX_UPLOAD_BYTES,
+                "files": files,
+            })
+            return
+
+        name = (qs.get("name", [""])[0] or "").strip()
+        if not _SAFE_NAME_RE.match(name):
+            _http_json(conn, "400 Bad Request", {"error": "Invalid filename (use letters, digits, . _ -)"})
+            return
+        target = (base_dir / name).resolve()
+        try:
+            target.relative_to(base_dir.resolve())
+        except ValueError:
+            _http_json(conn, "400 Bad Request", {"error": "Invalid path"})
+            return
+
+        if path == "/unos-files/api/download" and method == "GET":
+            if not target.is_file() or target.is_symlink():
+                _http_json(conn, "404 Not Found", {"error": "File not found"})
+                return
+            data = target.read_bytes()
+            _http_send(
+                conn, "200 OK", "application/octet-stream", data,
+                [f'Content-Disposition: attachment; filename="{name}"'],
+            )
+            return
+
+        # State-changing operations require CSRF header!
+        if hdrs.get("x-requested-with") != "UNOS-Files":
+            _http_json(conn, "403 Forbidden", {"error": "Missing CSRF header"})
+            return
+
+        if path == "/unos-files/api/delete" and method == "DELETE":
+            if not target.is_file() or target.is_symlink():
+                _http_json(conn, "404 Not Found", {"error": "File not found"})
+                return
+            target.unlink()
+            _http_json(conn, "200 OK", {"ok": True, "deleted": name})
+            return
+
+        if path == "/unos-files/api/upload" and method == "POST":
+            try:
+                clen = int(hdrs.get("content-length", "0"))
+            except ValueError:
+                _http_json(conn, "400 Bad Request", {"error": "Invalid Content-Length"})
+                return
+            if clen <= 0 or clen > _MAX_UPLOAD_BYTES:
+                _http_json(conn, "413 Payload Too Large", {"error": f"File must be 1 B .. {_MAX_UPLOAD_BYTES // (1024*1024)} MB"})
+                return
+            existing_sz = target.stat().st_size if (target.is_file() and not target.is_symlink()) else 0
+            used_now = _dir_size_bytes(quota_root) - existing_sz
+            if used_now + clen > quota:
+                _http_json(conn, "413 Payload Too Large", {"error": "Storage quota exceeded"})
+                return
+            buf = bytearray(body_rem[:clen])
+            conn.settimeout(20.0)
+            while len(buf) < clen:
+                chunk = conn.recv(min(65536, clen - len(buf)))
+                if not chunk:
+                    _http_json(conn, "400 Bad Request", {"error": "Incomplete upload"})
+                    return
+                buf.extend(chunk)
+            tmp_p = base_dir / f".upload-{os.getpid()}-{int(time.time()*1000)}.tmp"
+            try:
+                tmp_p.write_bytes(bytes(buf))
+                os.chmod(tmp_p, 0o644)
+                os.replace(tmp_p, target)
+            finally:
+                if tmp_p.exists():
+                    try: tmp_p.unlink()
+                    except OSError: pass
+            _http_json(conn, "200 OK", {
+                "ok": True,
+                "name": name,
+                "size": len(buf),
+                "tag": _file_tag(target, len(buf)),
+            })
+            return
+
+        _http_json(conn, "405 Method Not Allowed", {"error": "Method not allowed"})
+    except Exception as exc:
+        try:
+            _http_json(conn, "500 Internal Server Error", {"error": str(exc)[:120]})
+        except Exception:
+            pass
+
 
