@@ -1,6 +1,9 @@
 # UzeNet Coprocessor — 2D/3D Graphics, Tilemaps & 2.5D Portal Renderer
 
-The Coprocessor includes a lazy-allocated internal framebuffer, a rich 34-opcode 2D/3D display-list rasterizer (`COPROC_CMD_FB_DRAW`), a hardware-accelerated **2.5D Doom/BSP portal engine** (`COPROC_CMD_PORTAL_RENDER`), retro VDP renderers (TMS9918A, Intellivision STIC, 4bpp parallax tilemaps), and bandwidth-saving delta/RLE/BTC4 scanline streaming back to the ATmega644.
+The Coprocessor includes a lazy-allocated internal framebuffer, a rich 34-opcode 2D/3D display-list rasterizer (`COPROC_CMD_FB_DRAW`), a hardware-accelerated **2.5D Doom/BSP portal engine** (`COPROC_CMD_PORTAL_RENDER`), planar tile/scanline compositors, and bandwidth-saving delta/RLE/BTC4 scanline streaming back to the ATmega644.
+
+> [!NOTE]
+> **Convergent, Reusable Primitives**: Every graphics opcode was chosen by comparing the shared drawing needs of 2D/3D Uzebox games, desktop GUIs (like UNOS), and retro video chips to distill a single flexible core. For example, `FB_TILE_BLIT` covers planar 2bpp/4bpp tile+OAM architectures generically, `RASTER_LAYERS` covers scanline bit-layer machines + hardware collision masks without hardcoding a specific console, and `PORTAL_RENDER` serves wireframe, solid, textured, and AVR span-based 2.5D engines through one unified scene format.
 
 ---
 

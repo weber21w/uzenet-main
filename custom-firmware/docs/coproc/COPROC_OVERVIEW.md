@@ -4,7 +4,8 @@ The **UzeNet Coprocessor (`CONFIG_UN_COPROC`)** turns the UzeNet ESP8266 (or ESP
 
 ## Design Principles
 
-- **Single Official Firmware**: No per-game Xtensa binary uploads — every game targets one standardized command set (`custom-firmware/include/uzenet_coproc.h`) with 1:1 parity in CUzeBoxEX.
+- **Convergent, Flexible Primitives — Only Hardcode the Universal Core**: Every command family in the Coprocessor was arrived at by comparing the real requirements of many different games, desktop OS workloads, and retro hardware architectures to find a **central set of composable building blocks** that covers all of them cleanly. Firmware only hardcodes what those workloads *universally* have in common (e.g., standard CPU ISAs, declarative bank-switch rules, 4 KiB paging, generic waveform/ADPCM/BRR4 voices, planar tile/sprite compositing, BSP/portal math, and sandboxed VM bytecode) — **never a full hardcoded emulator or single-game engine**. Anything machine-specific or game-specific (custom mappers, control schemes, gameplay rules, UI layout) stays completely flexible inside each Uzebox `.UZE` ROM or its Coprocessor VM script.
+- **Single Official Firmware**: No per-game Xtensa binary uploads — every game targets one standardized command set (`custom-firmware/include/uzenet_coproc.h`) with 1:1 parity in CUzeBoxEX, and new games or systems can be built without waiting for firmware changes.
 - **Zero Static DRAM While Idle**: All arenas, framebuffers, APU voice banks, and guest CPU structures are lazily allocated on entry and freed on `COPROC_CMD_EXIT`.
 - **Standard UzeNet PCB Compatible**: Uses standard `PD0`/`PD1` UART and `PA7`/`GPIO0` — no mandatory HSPI wiring.
 - **Seamless Online Muxing**: Inside an active PA7 UzeNet session, idle `0xA5`/`0xA6` boundaries automatically route frames to the coprocessor without tearing down networking.

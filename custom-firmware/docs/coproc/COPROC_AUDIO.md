@@ -2,6 +2,9 @@
 
 The Coprocessor provides three audio engines: a programmable **32-voice synthesizer & sampler APU** (supporting retro PSGs, FM, SID, ADPCM, SNES BRR4, ProTracker `.MOD`, cycle-stamped pin/DAC audio, and UMX1 live radio streaming), a **spatial SFX attenuation calculator**, and a **full-duplex UzeNet Voice Chat / Phone Gateway service**.
 
+> [!NOTE]
+> **One Unified Synth Instead of Hardcoded Sound Chips**: Rather than baking separate NES, Game Boy, C64 SID, YM2149, OPL2, and SNES SPC700 emulators into firmware, the 32-voice APU distills the universal building blocks they all share (variable pulse, tri/saw, configurable LFSR noise, wavetable, PCM/ADPCM/BRR4, ADSR, state-variable filter, echo, and cycle-stamped pin integration) and pairs them with declarative `APU_MMIO_BIND` routing. Both original Uzebox games and guest-CPU targets drive the exact same flexible engine.
+
 ---
 
 ## 1. 32-Voice Programmable APU (`0x78..0x7D`)
