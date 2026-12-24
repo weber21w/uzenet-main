@@ -33,7 +33,7 @@
 const uint8_t unos_v2_rom_id[20] PROGMEM __attribute__((used)) = {
     'U','Z','R','O','M','I','D','1',
     'U','N','O','S','0','0','0','2',
-    4u, 0u, 0u, 0u
+    6u, 0u, 0u, 0u
 };
 
 /* Telemetry symbols for live automated verification in cuzebox-ex */
