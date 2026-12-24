@@ -114,8 +114,8 @@ S_STEP_INPUTS = 0xB0
 
 MAX_ROM_CHUNK = 192
 MAX_ROM_BYTES = 65536
-VALID_PLATFORMS = {"intv", "coleco", "atom", "pet", "a2600", "prion", "vectrex", "coco", "a800", "spec", "apple2", "cpc", "msx", "gb", "bbc", "zx81", "c16", "sg1000", "supervision", "pv1000"}
-VALID_EXTS = {".bin", ".int", ".rom", ".atm", ".prg", ".d64", ".a26", ".vec", ".ccc", ".a8", ".car", ".xex", ".spx", ".sna", ".tap", ".a2", ".cpx", ".cpr", ".mx1", ".gb", ".gbc", ".ssd", ".bbc", ".p", ".p81", ".81", ".c16", ".p00", ".sg", ".sc", ".sf7", ".sv", ".pv1"}
+VALID_PLATFORMS = {"intv", "coleco", "atom", "pet", "a2600", "prion", "vectrex", "coco", "a800", "spec", "apple2", "cpc", "msx", "gb", "bbc", "zx81", "c16", "sg1000", "supervision", "pv1000", "channelf"}
+VALID_EXTS = {".bin", ".int", ".rom", ".atm", ".prg", ".d64", ".a26", ".vec", ".ccc", ".a8", ".car", ".xex", ".spx", ".sna", ".tap", ".a2", ".cpx", ".cpr", ".mx1", ".gb", ".gbc", ".ssd", ".bbc", ".p", ".p81", ".81", ".c16", ".p00", ".sg", ".sc", ".sf7", ".sv", ".pv1", ".chf"}
 SYSTEM_ROMS: dict[str, set[str]] = {
     "intv": {"EXEC.BIN", "GROM.BIN"},
     "coleco": {"COLECO.ROM"},
