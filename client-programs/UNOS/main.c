@@ -132,7 +132,6 @@ typedef struct {
 } UnosTheme;
 
 static uint8_t cur_theme = 0u;
-static uint8_t ctrl_theme_page = 0u; /* 0 = themes 0..11, 1 = themes 12..23 */
 
 void UosGfxGlyph(char c, uint8_t out[5]) {
     if (c < 32 || c > 126 || !assets_loaded) { memset(out, 0, 5u); return; }
@@ -899,12 +898,6 @@ static const UiBtn btns_uapp_pgm[3] PROGMEM = {
 static const UiBtn btns_files_pgm[3] PROGMEM = {
     { 6, 34, "Open" }, { 42, 26, "SD:" }, { 70, 22, "U:" }
 };
-static const UiBtn btns_rgb_pgm[4] PROGMEM = {
-    { 62, 22, "R+" }, { 86, 22, "G+" }, { 110, 22, "B+" }, { 134, 42, "Apply" }
-};
-static const UiBtn btns_wall_pgm[6] PROGMEM = {
-    { 36, 22, "Sol" }, { 59, 22, "Chk" }, { 82, 22, "Dot" }, { 105, 22, "Grd" }, { 128, 22, "Dia" }, { 151, 22, "Img" }
-};
 static const UiBtn btns_mus1_pgm[5] PROGMEM = {
     { 7, 22, "|<" }, { 31, 46, "Play" }, { 79, 22, ">|" }, { 105, 20, "-" }, { 127, 20, "+" }
 };
@@ -1001,7 +994,7 @@ static PGM_P pgm_nth(PGM_P p, uint8_t idx) {
 
 static WmWindow wins[NUM_WINS] = {
     {  42,   6, 154, 122,  42,   6, 154, 122, 140,  96, WIN_OPEN }, /* Files */
-    {  54,  10, 184, 162,  54,  10, 184, 162, 180, 158, 0        }, /* Ctrl */
+    {  54,  10, 184, 134,  54,  10, 184, 134, 180, 130, 0        }, /* Ctrl */
     {  88,  58, 190, 128,  88,  58, 190, 128, 178, 118, WIN_OPEN }, /* Cmd */
     { 114,  38, 156, 110, 114,  38, 156, 110, 152, 108, 0        }, /* Music */
     {  62,  24, 186, 128,  62,  24, 186, 128, 176, 120, 0        }  /* Apps/VM */
@@ -1015,6 +1008,13 @@ static int8_t  start_sub = -1;
 static int8_t  start_hover = -1;
 static int8_t  sub_hover = -1;
 static uint8_t uapp_gui_tick_ev = 0u;
+static uint8_t osk_open = 0u;
+static uint8_t osk_shift = 0u;
+
+#define OSK_X 20
+#define OSK_Y 148
+#define OSK_W 248
+#define OSK_H 52
 
 /* Right-click context menu (0=closed, 1=Desktop, 2=Files), Auto-Saver & Firmware RTC/TZ */
 #define CTX_W      68
@@ -1121,8 +1121,34 @@ typedef struct {
     int16_t  wy[NUM_WINS];
     uint8_t  wflags[NUM_WINS];
     int8_t   tz_hr;
+    char     pins[60];
 } UnosPrefs;
 
+static void desk_pin_get(uint8_t idx, char out[10]) __attribute__((noinline));
+static void desk_pin_get(uint8_t idx, char out[10]) {
+    UosSpiRead(DOC_SPI_BANK, (uint16_t)(DESK_PIN_SPI + (uint16_t)idx * 10u), out, 10u);
+    out[9] = 0;
+}
+
+static void desk_pin_set(uint8_t idx, const char *nm) __attribute__((noinline));
+static void desk_pin_set(uint8_t idx, const char *nm) {
+    if (idx >= NUM_ICONS16) return;
+    char b[10]; memset(b, 0, sizeof(b));
+    strncpy(b, nm, 9u);
+    UosSpiWrite(DOC_SPI_BANK, (uint16_t)(DESK_PIN_SPI + (uint16_t)idx * 10u), b, 10u);
+}
+
+static void desk_pin_reset(void) __attribute__((noinline));
+static void desk_pin_reset(void) {
+    static const char def_pins[6][6] PROGMEM = { "Files", "Edit", "Paint", "Store", "Live", "Games" };
+    for (uint8_t i = 0u; i < NUM_ICONS16; i++) {
+        char b[10]; memset(b, 0, sizeof(b));
+        strcpy_P(b, def_pins[i]);
+        UosSpiWrite(DOC_SPI_BANK, (uint16_t)(DESK_PIN_SPI + (uint16_t)i * 10u), b, 10u);
+    }
+}
+
+static uint8_t prefs_save_flash(void) __attribute__((noinline));
 static uint8_t prefs_save_flash(void) {
     UnosPrefs p;
     p.magic = FLASH_MAGIC_PREFS;
@@ -1130,7 +1156,7 @@ static uint8_t prefs_save_flash(void) {
     p.wallpaper = cur_wallpaper;
     p.uze_skip = uze_skip_warn;
     p.uze_ret = (uint8_t)((uze_return_en & 3u) | (uze_hide_pres ? 4u : 0u) |
-                          (sfx_en ? 0u : 8u) | ((saver_opt & 3u) << 4) | 0x40u);
+                          (sfx_en ? 0u : 8u) | ((saver_opt & 3u) << 4) | 0xC0u);
     memcpy(p.c_ws, custom_ws, 4u);
     memcpy(p.c_tb, custom_tb, 4u);
     for (uint8_t i = 0; i < NUM_WINS; i++) {
@@ -1139,9 +1165,11 @@ static uint8_t prefs_save_flash(void) {
         p.wflags[i] = wins[i].flags;
     }
     p.tz_hr = clk_tz_hr;
+    UosSpiRead(DOC_SPI_BANK, DESK_PIN_SPI, p.pins, 60u);
     return coproc_flash_write_ram(FLASH_OFF_PREFS, (const uint8_t *)&p, sizeof(p));
 }
 
+static uint8_t prefs_load_flash(void) __attribute__((noinline));
 static uint8_t prefs_load_flash(void) {
     UnosPrefs p;
     if (!coproc_flash_read_ram(FLASH_OFF_PREFS, (uint8_t *)&p, sizeof(p))) return 0u;
@@ -1157,6 +1185,8 @@ static uint8_t prefs_load_flash(void) {
         saver_opt = (uint8_t)((p.uze_ret >> 4) & 3u);
         if (p.tz_hr == 127 || (p.tz_hr >= -12 && p.tz_hr <= 14)) clk_tz_hr = p.tz_hr;
     }
+    if ((p.uze_ret & 0x80u) && p.pins[0] >= 0x20 && p.pins[0] <= 0x7E)
+        UosSpiWrite(DOC_SPI_BANK, DESK_PIN_SPI, p.pins, 60u);
     apply_theme(p.theme < NUM_THEMES ? p.theme : 0u);
     for (uint8_t i = 0; i < NUM_WINS; i++) {
         if (p.wx[i] >= 0 && p.wx[i] + (int16_t)wins[i].w <= UZEOS_SCREEN_W) wins[i].x = p.wx[i];
@@ -1222,7 +1252,7 @@ static void mark_win_sub(uint8_t id, uint8_t dx, uint8_t dy, uint8_t dw, uint8_t
 static void mark_start_menu_dirty(void) __attribute__((noinline));
 static void mark_start_menu_dirty(void) {
     if (start_sub >= 0 || start_sub_shown) {
-        mark_dirty_rect(START_X, 76u, (uint16_t)(START_W + SUB_W + 4), (uint8_t)(UZEOS_SCREEN_H - 76u));
+        mark_dirty_rect(START_X, 16u, (uint16_t)(START_W + SUB_W + 4), (uint8_t)(UZEOS_SCREEN_H - 16u));
         start_sub_shown = (uint8_t)(start_sub >= 0);
     } else {
         mark_dirty_rect(START_X, START_Y, (uint16_t)(START_W + 2), (uint8_t)(UZEOS_SCREEN_H - START_Y));
@@ -1285,8 +1315,10 @@ static void raise_window(uint8_t id) {
     mark_dirty_taskbar();
 }
 
+static void launch_unpk_app(PGM_P name_p) __attribute__((noinline));
 static void open_or_focus_win(uint8_t id) __attribute__((noinline));
 static void open_or_focus_win(uint8_t id) {
+    if (id == APP_CTRL) { launch_unpk_app(PSTR("SETTINGS")); return; }
     if (id >= NUM_WINS) return;
     uint8_t was_vis = (uint8_t)((wins[id].flags & (WIN_OPEN | WIN_MIN)) == WIN_OPEN);
     wins[id].flags |= WIN_OPEN;
@@ -1297,6 +1329,17 @@ static void open_or_focus_win(uint8_t id) {
 }
 
 #include "unos_term80.inc"
+
+static void osk_toggle(void) __attribute__((noinline));
+static void osk_toggle(void) {
+    osk_open ^= 1u;
+    if (term80_active) {
+        term80_y1 = osk_open ? 144u : TERM80_Y1;
+        term80_mark_all();
+    }
+    mark_dirty_rect(OSK_X, OSK_Y, OSK_W, OSK_H);
+    mark_dirty_taskbar();
+}
 
 static void uapp_activate(uint8_t r) __attribute__((noinline));
 static void uapp_activate(uint8_t r) {
@@ -1324,48 +1367,61 @@ static void cascade_windows(void);
 static void cmd_do_fw(uint8_t do_flash);
 static void cmd_do_view(const char *arg, uint8_t mode);
 
-/* Windows 95-style cascading Start Menu (4 submenus + Cascade/Save All) */
-static const uint8_t sub_cnt_pgm[4] PROGMEM = { 8u, 9u, 12u, 7u };
+/* Windows 95-style cascading Start Menu (submenu tables live in UNAS SPI RAM = 0 B AVR flash!) */
 static const char sub_titles_pgm[] PROGMEM =
     "Programs\0Internet\0Games\0System\0Cascade\0Save All\0";
-static const char sub_items_pgm[] PROGMEM =
-    /* 0: Programs (8) */
-    "Files\0Text Edit\0UNOS Paint\0UzeCalc\0Calculator\0Img View\0Cmd Shell\080-Col\0"
-    /* 1: Internet (9) */
-    "Radio/Mus\0Uze Live\0Uze Chat\0IRC Chat\0Retro Web\0UzeSpy\0Lichess\0Telnet\0YModem\0"
-    /* 2: Games (12) */
-    "Game Lib\0ROM Store\0Fuji Lobby\0Battleship\0Fujitzee\0" "5 Card Stud\0Fujirkle\0FujiBarrage\0Solitaire\0Mines\0Snake\0Sokoban\0"
-    /* 3: System (7) */
-    "Control\0Settings\0Saves\0Screen Svr\0Sys Mon\0Apps / VM\0FW Check\0";
 
+static uint8_t sub_cnt_at(uint8_t cat) __attribute__((noinline));
+static uint8_t sub_cnt_at(uint8_t cat) {
+    uint8_t c = 0u;
+    if (cat < 4u && assets_loaded)
+        UosSpiRead(DOC_SPI_BANK, (uint16_t)(ASSET_SPI_ADDR + ASSET_OFF_MCNT + cat), &c, 1u);
+    return (c > 16u) ? 16u : c;
+}
+
+static uint8_t sub_base_idx(uint8_t cat) __attribute__((noinline));
 static uint8_t sub_base_idx(uint8_t cat) {
     uint8_t b = 0u;
-    for (uint8_t i = 0u; i < cat && i < 4u; i++) b = (uint8_t)(b + pgm_read_byte(&sub_cnt_pgm[i]));
+    for (uint8_t i = 0u; i < cat && i < 4u; i++) b = (uint8_t)(b + sub_cnt_at(i));
     return b;
 }
 
 static uint8_t sub_menu_y(uint8_t cat) __attribute__((noinline));
 static uint8_t sub_menu_y(uint8_t cat) {
-    uint8_t h = (uint8_t)(pgm_read_byte(&sub_cnt_pgm[cat]) * SUB_ITEM_H + 6u);
+    uint8_t h = (uint8_t)(sub_cnt_at(cat) * SUB_ITEM_H + 6u);
     uint8_t y = (uint8_t)(START_Y + 4u + cat * 13u);
     if ((uint16_t)y + h > UZEOS_TASKBAR_Y) y = (uint8_t)(UZEOS_TASKBAR_Y - h);
-    return (y < 76u) ? 76u : y;
+    return (y < 16u) ? 16u : y;
+}
+
+static void launch_app_by_name(const char *nm) __attribute__((noinline));
+static void launch_app_by_name(const char *nm) {
+    if (ci_eq_P(nm, PSTR("files"))) { open_or_focus_win(APP_FILES); return; }
+    uint8_t r = uapp_load_embedded(nm);
+    if (r >= 2u) { uapp_activate(r); return; }
+    /* Also allow launching user-installed .UAP apps directly from U:/ UNOSFS */
+    char fn[13]; strncpy(fn, nm, 8u); fn[8] = 0; strcat_P(fn, PSTR(".UAP"));
+    if (unfs_read_file_spi(fn, UNFS_DATA_SPI, UNFS_BLK_SZ)) {
+        r = uapp_run_from_spi(UNFS_DATA_SPI, fn, NULL);
+        if (r >= 2u) { uapp_activate(r); return; }
+    }
+    open_or_focus_win(APP_UAPP);
 }
 
 static void launch_sub_item(uint8_t cat, uint8_t idx) __attribute__((noinline));
 static void launch_sub_item(uint8_t cat, uint8_t idx) {
-    /* 1..5=native window (APP_*+1), 6=80-col, 7=fw check, else UNPK embedded app name */
-    static const char sub_acts_pgm[] PROGMEM =
-        "\x01\0EDIT\0PAINT\0SHEET\0CALC\0IMG\0\x03\0\x06\0"
-        "\x04\0LIVE\0CHAT\0IRC\0WEB\0UZESPY\0LICHESS\0TELNET\0YMODEM\0"
-        "GAMES\0STORE\0FNLOBBY\0BSHIP\0FUJITZEE\0" "5CARD\0FUJIRKLE\0BARRAGE\0SOLITAIR\0MINES\0SNAKE\0SOKOBAN\0"
-        "\x02\0SETTINGS\0SAVES\0SAVER\0MON\0\x05\0\x07\0";
-    PGM_P p = pgm_nth(sub_acts_pgm, (uint8_t)(sub_base_idx(cat) + idx));
-    uint8_t c = pgm_read_byte(p);
+    /* 1..5=native window (APP_*+1), 6=80-col, 7=fw check, else UNPK/U:/ app name */
+    char act[10]; act[0] = 0;
+    uint8_t fi = (uint8_t)(sub_base_idx(cat) + idx);
+    if (assets_loaded && fi < 48u)
+        UosSpiRead(DOC_SPI_BANK, (uint16_t)(ASSET_SPI_ADDR + ASSET_OFF_MACTS + (uint16_t)fi * 10u), act, 10u);
+    act[9] = 0;
+    uint8_t c = (uint8_t)act[0];
+    if (!c) return;
     if (c <= 5u) open_or_focus_win((uint8_t)(c - 1u));
     else if (c == 6u) { open_or_focus_win(APP_CMD); term80_enter(); }
     else if (c == 7u) { open_or_focus_win(APP_CMD); cmd_do_fw(0u); mark_cmd_body_dirty(); }
-    else launch_unpk_app(p);
+    else launch_app_by_name(act);
 }
 
 static uint16_t uapp_hub_mbox(uint8_t cmd, uint8_t arg1, uint16_t foff, uint8_t *buf, uint16_t *aux, uint8_t *up) __attribute__((noinline));
@@ -2079,16 +2135,17 @@ out:
     cmd_push_line_P(msg);
 }
 
+static const char cmds_pgm[] PROGMEM =
+    "login\0logout\0whoami\0quota\0get\0rhelp\0cd\0"
+    "s:\0h:\0sd:\0u:\0put\0sokoban\0help\0?\0cls\0"
+    "fs\0df\0sysinfo\0ps\0pkg\0mem\0save\0clip\0wall\0"
+    "radio\0play\0rate\0stop\0theme\0connect\0term80\0exit\0mode\0"
+    "pwd\0rm\0write\0cp\0mv\0stat\0hex\0head\0vcc\0dir\0ls\0cat\0run\0apps\0"
+    "fw\0fwupdate\0bl6\0boot\0presence\0pin\0";
+
 static void cmd_execute(const char *line) __attribute__((noinline));
 static void cmd_execute(const char *line) {
-    /* 0..6: always-remote NetFS; 7..33,48..49: global commands; 34..47: local FS commands */
-    static const char cmds_pgm[] PROGMEM =
-        "login\0logout\0whoami\0quota\0get\0rhelp\0cd\0"
-        "s:\0h:\0sd:\0u:\0put\0sokoban\0help\0?\0cls\0"
-        "fs\0df\0sysinfo\0ps\0pkg\0mem\0save\0clip\0wall\0"
-        "radio\0play\0rate\0stop\0theme\0connect\0term80\0exit\0mode\0"
-        "pwd\0rm\0write\0cp\0mv\0stat\0hex\0head\0vcc\0dir\0ls\0cat\0run\0apps\0"
-        "fw\0fwupdate\0bl6\0boot\0presence\0";
+    /* 0..6: always-remote NetFS; 7..33,48..53: global commands; 34..47: local FS commands */
     cmd_echo_line(line);
 
     while (*line == ' ') line++;
@@ -2207,7 +2264,7 @@ static void cmd_execute(const char *line) {
         if (radio_mode && radio_stream_ok == 2u) radio_send_preset();
         msg = radio_half_rate ? PSTR("7.8kHz") : PSTR("15.7kHz");
         break;
-    case 29: { const char *p = arg; uint16_t ti = parse_u16(&p); if (ti < NUM_THEMES) { apply_theme((uint8_t)ti); mark_win_dirty(APP_CTRL); } break; }
+    case 29: { const char *p = arg; uint16_t ti = parse_u16(&p); if (ti < NUM_THEMES) apply_theme((uint8_t)ti); break; }
     case 30: msg = umx_connect_target(arg) ? s_ok_P : s_err_P; break;
     case 31: term80_enter(); break;
     case 32: term80_exit(); break;
@@ -2243,7 +2300,18 @@ static void cmd_execute(const char *line) {
             uze_bl6_sync |= 2u;
         }
         msg = uze_hide_pres ? PSTR("Pres:OFF") : PSTR("Pres:ON");
-        mark_win_dirty(APP_CTRL);
+        break;
+    case 53:
+        if (ci_eq_P(arg, PSTR("reset"))) {
+            desk_pin_reset(); mark_dirty_rect(0, 0, 40, UZEOS_TASKBAR_Y); msg = s_ok_P;
+        } else {
+            char s1[13], s2[13]; parse_two_args(arg, s1, s2, NULL);
+            if (s1[0] >= '1' && s1[0] <= '6' && s2[0]) {
+                desk_pin_set((uint8_t)(s1[0] - '1'), s2);
+                mark_dirty_rect(0, 0, 40, UZEOS_TASKBAR_Y);
+                msg = s_ok_P;
+            } else msg = PSTR("pin 1-6 app|reset");
+        }
         break;
     }
 end_cmd:
@@ -2320,49 +2388,6 @@ static void draw_window(uint8_t id, uint8_t is_top) {
         dw_btn_bar(fy, 13, btns_files_pgm, 3u, fs_drive_unfs == 1u ? 4u : 2u);
         fmt_i32(dbuf, (int32_t)unfs_total_blks * 4L); strcat_P(dbuf, PSTR("K"));
         dw_text(96, (uint8_t)(fy + 3u), dbuf, 0);
-    } else if (id == APP_CTRL) {
-        uint8_t base = (uint8_t)(ctrl_theme_page * 12u), col = 0u, row = 0u;
-        for (uint8_t i = 0; i < 12u; i++) {
-            UnosTheme th; theme_load((uint8_t)(base + i), &th);
-            uint8_t bx = (uint8_t)(6u + col * 58u), by = (uint8_t)(18u + row * 13u);
-            uint8_t act = (uint8_t)(base + i == cur_theme);
-            dw_bevel(bx, by, 56, 12, act ? 3u : 2u, (uint8_t)!act);
-            dw_text((uint8_t)(bx + 3u), (uint8_t)(by + 3u), th.name, act ? 1u : 0u);
-            if (++col == 3u) { col = 0u; row++; }
-        }
-        dw_text_P(6, 72, PSTR("C4:"), 0);
-        dw_btn_P(26, 70, 44, 11, ctrl_theme_page ? PSTR("Pg 2/2") : PSTR("Pg 1/2"), ctrl_theme_page);
-        dbuf[1] = 0;
-        for (uint8_t i = 0; i < 8u; i++) {
-            uint8_t sx = (uint8_t)(74u + i * 13u);
-            dw_bevel(sx, 71, 12, 10, (ctrl_pal_sel == i) ? 3u : 2u, (uint8_t)(ctrl_pal_sel != i));
-            dbuf[0] = (i < 4u) ? (char)('0' + i) : (char)('A' + i - 4u);
-            dw_text((uint8_t)(sx + 3u), 73, dbuf, (ctrl_pal_sel == i) ? 1u : 0u);
-        }
-        uint8_t pv = (ctrl_pal_sel < 4u) ? custom_ws[ctrl_pal_sel] : custom_tb[ctrl_pal_sel - 4u];
-        strcpy_P(dbuf, PSTR("R0 G0 B0"));
-        dbuf[1] = (char)('0' + (pv & 7u)); dbuf[4] = (char)('0' + ((pv >> 3) & 7u)); dbuf[7] = (char)('0' + ((pv >> 6) & 3u));
-        dw_text(6, 87, dbuf, 0);
-        dw_btn_bar(85, 12, btns_rgb_pgm, 4u, (cur_theme == THEME_CUSTOM) ? 8u : 0u);
-        dw_text_P(6, 103, PSTR("Wall:"), 0);
-        dw_btn_bar(100, 12, btns_wall_pgm, NUM_WALLPAPERS, (uint8_t)(1u << cur_wallpaper));
-        dw_btn_P(6,  115, 84, 12,
-                 uze_return_en == 2u ? PSTR("Ret:SHELL") : (uze_return_en ? PSTR("Ret:1x") : PSTR("Ret:OFF")), 0);
-        dw_btn_P(93, 115, 83, 12, uze_skip_warn ? PSTR("Warn:OFF") : PSTR("Warn:ON"), 0);
-        dw_btn_P(6,  130, 55, 12, coproc_flash_ok ? PSTR("Save SD") : PSTR("No Save"), 1);
-        dw_btn_P(64, 130, 58, 12, uze_hide_pres ? PSTR("Pres:OFF") : PSTR("Pres:ON"), 0);
-        dw_btn_P(125, 130, 51, 12, PSTR("BL6Menu"), 0);
-        dw_btn_P(6,  145, 55, 12, sfx_en ? PSTR("SFX:ON") : PSTR("SFX:OFF"), sfx_en);
-        static const char svr_lbls[] PROGMEM = "Svr:OFF\0Svr:1m\0Svr:3m\0Svr:5m\0";
-        dw_btn_P(64, 145, 58, 12, pgm_nth(svr_lbls, saver_opt), saver_opt ? 1u : 0u);
-        strcpy_P(dbuf, PSTR("TZ:"));
-        if (clk_tz_hr == 127) strcat_P(dbuf, PSTR("Auto"));
-        else {
-            if (clk_tz_hr >= 0) { dbuf[3] = '+'; fmt_i32(dbuf + 4, clk_tz_hr); }
-            else fmt_i32(dbuf + 3, clk_tz_hr);
-        }
-        dw_bevel(125, 145, 51, 12, 2, 1);
-        dw_text(129, 148, dbuf, 0);
     } else if (id == APP_CMD) {
         if (cur_dy0 < (uint8_t)(y + 106u)) {
             uint8_t f0 = (cur_dy0 > (uint8_t)(y + 16u)) ? cur_dy0 : (uint8_t)(y + 16u);
@@ -2441,7 +2466,50 @@ static void draw_menu_list(int16_t x, uint8_t y, uint8_t w, uint8_t cnt, uint8_t
         uint8_t iy = (uint8_t)(y + 3u + j * SUB_ITEM_H);
         uint8_t hi = (uint8_t)((int8_t)j == hov);
         if (hi) cp_rect((int16_t)(x + 3), iy, (uint16_t)(w - 6u), SUB_ITEM_H, 3);
-        cp_text_P((int16_t)(x + 6), (uint8_t)(iy + 2u), pgm_nth(lbls, (uint8_t)(base + j)), hi ? 1u : 0u);
+        if (lbls) {
+            cp_text_P((int16_t)(x + 6), (uint8_t)(iy + 2u), pgm_nth(lbls, (uint8_t)(base + j)), hi ? 1u : 0u);
+        } else {
+            char b[12]; b[0] = 0;
+            uint8_t fi = (uint8_t)(base + j);
+            if (assets_loaded && fi < 48u)
+                UosSpiRead(DOC_SPI_BANK, (uint16_t)(ASSET_SPI_ADDR + ASSET_OFF_MITEMS + (uint16_t)fi * 12u), b, 12u);
+            b[11] = 0;
+            cp_text((int16_t)(x + 6), (uint8_t)(iy + 2u), b, hi ? 1u : 0u);
+        }
+    }
+}
+
+static uint8_t osk_key_at(uint8_t idx) __attribute__((noinline));
+static uint8_t osk_key_at(uint8_t idx) {
+    static const char osk_lo[48] PROGMEM =
+        "1234567890-\x08" "qwertyuiop/:" "asdfghjkl.?\x0D" "\x01zxcvbnm   \x1B";
+    static const char osk_hi[11] PROGMEM = "!@#$%^&*()_";
+    uint8_t ch = pgm_read_byte(&osk_lo[idx]);
+    if (osk_shift) {
+        if (idx < 11u) ch = pgm_read_byte(&osk_hi[idx]);
+        else if (ch >= 'a' && ch <= 'z') ch = (uint8_t)(ch - 32u);
+    }
+    return ch;
+}
+
+static void draw_osk_panel(void) __attribute__((noinline));
+static void draw_osk_panel(void) {
+    cp_panel(OSK_X, OSK_Y, OSK_W, OSK_H, 2, 1);
+    for (uint8_t r = 0u; r < 4u; r++) {
+        for (uint8_t c = 0u; c < 12u; c++) {
+            uint8_t ch = osk_key_at((uint8_t)(r * 12u + c));
+            int16_t kx = (int16_t)(OSK_X + 4 + (int16_t)c * 20);
+            uint8_t ky = (uint8_t)(OSK_Y + 3u + r * 12u);
+            uint8_t act = (uint8_t)(ch == 0x01u && osk_shift);
+            cp_bevel(kx, ky, 19, 11, act ? 3u : 2u, (uint8_t)!act);
+            char s[3] = { (char)ch, 0, 0 };
+            if (ch == 0x08u) { s[0] = '<'; s[1] = '-'; }
+            else if (ch == 0x0Du) { s[0] = 'E'; s[1] = 'N'; }
+            else if (ch == 0x01u) { s[0] = 'S'; s[1] = 'H'; }
+            else if (ch == 0x1Bu) { s[0] = 'X'; }
+            else if (ch == ' ') { s[0] = '_'; }
+            cp_text((int16_t)(kx + 4), (uint8_t)(ky + 2u), s, act ? 1u : 0u);
+        }
     }
 }
 
@@ -2449,7 +2517,7 @@ static uint8_t taskbar_tab_w(void) __attribute__((noinline));
 static uint8_t taskbar_tab_w(void) {
     uint8_t c = 0u;
     for (uint8_t i = 0u; i < NUM_WINS; i++) if (wins[i].flags & WIN_OPEN) c++;
-    return (c <= 4u) ? 44u : 35u;
+    return (c <= 4u) ? 39u : 31u;
 }
 
 static void composite_dirty_on_coproc(void) {
@@ -2502,15 +2570,16 @@ static void composite_dirty_on_coproc(void) {
                 }
                 cp_win_btns(250, 3, 10, 12);
             }
-            if (cur_dy1 <= UZEOS_TASKBAR_Y) cur_dy1 = TERM80_Y0;
+            if (cur_dy1 <= UZEOS_TASKBAR_Y && !osk_open) cur_dy1 = TERM80_Y0;
+            if (osk_open && cur_dy1 > OSK_Y && cp_clip_intersect(OSK_X, OSK_Y, OSK_W, OSK_H)) draw_osk_panel();
         } else {
         uint8_t top_id = top_visible_win();
         uint8_t dlg_occludes = (uint8_t)(
-            dlg_open && cur_dy1 <= UZEOS_TASKBAR_Y &&
+            dlg_open && !osk_open && cur_dy1 <= UZEOS_TASKBAR_Y &&
             cur_dx0 >= DLG_X && cur_dy0 >= DLG_Y &&
             cur_dx1 <= DLG_X + DLG_W && cur_dy1 <= DLG_Y + DLG_H);
         uint8_t top_occludes = 0;
-        if (!dlg_open && !start_open && !ctx_open && top_id != 0xFFu && cur_dy1 <= UZEOS_TASKBAR_Y) {
+        if (!dlg_open && !start_open && !ctx_open && !osk_open && top_id != 0xFFu && cur_dy1 <= UZEOS_TASKBAR_Y) {
             const WmWindow *tw = &wins[top_id];
             if (cur_dx0 >= tw->x && cur_dy0 >= tw->y &&
                 cur_dx1 <= tw->x + (int16_t)tw->w && cur_dy1 <= (uint8_t)(tw->y + tw->h)) {
@@ -2528,15 +2597,13 @@ static void composite_dirty_on_coproc(void) {
                 cp_wallpaper_tile(cur_wallpaper, cur_dx0, cur_dy0, cur_dx1, wy1);
 
                 if (cur_dx0 < 40) {
-                    static const char ilbl[NUM_ICONS16][6] PROGMEM = {
-                        "Files", "Edit", "Paint", "Store", "Live", "Games"
-                    };
                     for (uint8_t i = 0; i < NUM_ICONS16; i++) {
                         uint8_t iy = (uint8_t)(6u + i * 32u);
                         if ((uint8_t)(iy + 30u) <= cur_dy0 || iy >= cur_dy1) continue;
+                        char plbl[10]; desk_pin_get(i, plbl); plbl[5] = 0;
                         cp_bevel(9, iy, 20, 20, 2, 1);
                         cp_icon16(11, (uint8_t)(iy + 2u), i, 0);
-                        cp_text_P(5, (uint8_t)(iy + 21u), ilbl[i], 1);
+                        cp_text(5, (uint8_t)(iy + 21u), plbl, 1);
                     }
                 }
             }
@@ -2548,7 +2615,7 @@ static void composite_dirty_on_coproc(void) {
         }
 
         /* Windows 95-Style Cascading Start Menu + Active Submenu Flyout */
-        if (start_open && cp_clip_intersect(START_X, 76u, (uint16_t)(START_W + SUB_W + 2), (uint8_t)(UZEOS_TASKBAR_Y - 76u))) {
+        if (start_open && cp_clip_intersect(START_X, 16u, (uint16_t)(START_W + SUB_W + 2), (uint8_t)(UZEOS_TASKBAR_Y - 16u))) {
             /* Main Start Menu frame + shadow */
             cp_panel(START_X, START_Y, START_W, START_H, 2, 1);
             /* Classic vertical left accent strip ("UNOS") */
@@ -2569,18 +2636,20 @@ static void composite_dirty_on_coproc(void) {
             /* Cascading Submenu Flyout */
             if (start_sub >= 0 && start_sub < 4) {
                 uint8_t cat = (uint8_t)start_sub;
-                draw_menu_list(SUB_X, sub_menu_y(cat), SUB_W, pgm_read_byte(&sub_cnt_pgm[cat]),
-                               sub_base_idx(cat), sub_items_pgm, sub_hover);
+                draw_menu_list(SUB_X, sub_menu_y(cat), SUB_W, sub_cnt_at(cat),
+                               sub_base_idx(cat), NULL, sub_hover);
             }
         }
         /* Right-Click Context Menu (Desktop or Files) */
         if (ctx_open && cp_clip_intersect(ctx_x, ctx_y, (uint16_t)(CTX_W + 2), (uint8_t)(CTX_H + 2))) {
             static const char ctx_lbls[] PROGMEM =
                 "Refresh\0New File\0Cascade\0Scr Svr\0Control\0"
-                "Open\0Edit\0Hex View\0Delete\0New File\0";
+                "Open\0Edit\0Hex View\0Delete\0Pin Desk\0";
             draw_menu_list(ctx_x, ctx_y, CTX_W, CTX_ITEMS,
                            (ctx_open == 2u) ? CTX_ITEMS : 0u, ctx_lbls, ctx_hover);
         }
+        /* On-Screen Virtual Keyboard Overlay */
+        if (osk_open && cp_clip_intersect(OSK_X, OSK_Y, OSK_W, OSK_H)) draw_osk_panel();
         }
     }
 
@@ -2596,7 +2665,7 @@ static void composite_dirty_on_coproc(void) {
         cp_text_P(6, (int16_t)(UZEOS_TASKBAR_Y + 5), PSTR("UNOS"), 0);
 
         int16_t bx = 43;
-        for (uint8_t i = 0; i < NUM_WINS && bx + (int16_t)tab_w <= 220; i++) {
+        for (uint8_t i = 0; i < NUM_WINS && bx + (int16_t)tab_w <= 200; i++) {
             if (!(wins[i].flags & WIN_OPEN)) continue;
             uint8_t is_active = (uint8_t)(i == top_id);
             cp_bevel(bx, (int16_t)(UZEOS_TASKBAR_Y + 2), (uint16_t)(tab_w - 2u), 12,
@@ -2605,6 +2674,10 @@ static void composite_dirty_on_coproc(void) {
                       win_tabs_pgm[i], is_active ? 0u : 1u);
             bx = (int16_t)(bx + (int16_t)tab_w);
         }
+
+        /* On-Screen Keyboard toggle pill [KB] */
+        cp_bevel(201, (int16_t)(UZEOS_TASKBAR_Y + 2), 19, 12, osk_open ? 3u : 2u, (uint8_t)!osk_open);
+        cp_text_P(204, (int16_t)(UZEOS_TASKBAR_Y + 5), PSTR("KB"), osk_open ? 0u : 1u);
 
         /* Live online / unread badge pill (click -> LIVE.UAP) */
         char lv[4];
@@ -2803,6 +2876,48 @@ refresh:
     if (term80_active) term80_format_prompt(); else mark_cmd_prompt_dirty();
 }
 
+static uint8_t ci_pfx_ram(const char *cand, const char *pfx, uint8_t n) __attribute__((noinline));
+static uint8_t ci_pfx_ram(const char *cand, const char *pfx, uint8_t n) {
+    while (n--) {
+        uint8_t a = (uint8_t)*cand++, b = (uint8_t)*pfx++;
+        if (a >= 'A' && a <= 'Z') a = (uint8_t)(a + 32u);
+        if (b >= 'A' && b <= 'Z') b = (uint8_t)(b + 32u);
+        if (a != b) return 0u;
+    }
+    return 1u;
+}
+
+static void cmd_tab_complete(void) __attribute__((noinline));
+static void cmd_tab_complete(void) {
+    uint8_t ts = cmd_in_len;
+    while (ts > 0u && cmd_in[ts - 1u] != ' ') ts--;
+    uint8_t plen = (uint8_t)(cmd_in_len - ts);
+    if (!plen) return;
+    char hit[15]; hit[0] = 0;
+    if (ts == 0u) {
+        PGM_P p = cmds_pgm;
+        while (pgm_read_byte(p)) {
+            strncpy_P(hit, p, 14u); hit[14] = 0;
+            if (ci_pfx_ram(hit, cmd_in, plen)) break;
+            hit[0] = 0;
+            while (pgm_read_byte(p++)) {}
+        }
+    }
+    if (!hit[0]) {
+        for (uint8_t j = 0u; j < fs_count; j++) {
+            FsEntry e; fs_read_entry(j, &e);
+            if (ci_pfx_ram(e.name, cmd_in + ts, plen)) { strncpy(hit, e.name, 14u); hit[14] = 0; break; }
+        }
+    }
+    if (!hit[0]) return;
+    uint8_t hl = (uint8_t)strlen(hit);
+    if ((uint8_t)(ts + hl) >= CMD_IN_MAX) hl = (uint8_t)(CMD_IN_MAX - 1u - ts);
+    memcpy(cmd_in + ts, hit, hl);
+    cmd_in_len = (uint8_t)(ts + hl);
+    cmd_in[cmd_in_len] = 0;
+    if (term80_active) term80_format_prompt(); else mark_cmd_prompt_dirty();
+}
+
 static void handle_key(uint8_t key, uint8_t mods) __attribute__((noinline));
 static void cmd_submit_input(void) __attribute__((noinline));
 static void cmd_submit_input(void) {
@@ -2843,6 +2958,8 @@ static void handle_key(uint8_t key, uint8_t mods) {
 
     if (term80_active == 2u) {
         if (key == UOS_KEY_ESC) { term80_exit(); uapp_mode = UAPP_MODE_Z80_SHELL; mark_win_dirty(APP_UAPP); return; }
+        uint8_t lk2 = (key >= 'A' && key <= 'Z') ? (uint8_t)(key + 32u) : key;
+        if ((mods & UOS_MOD_CTRL) && lk2 >= 'a' && lk2 <= 'z') key = (uint8_t)(lk2 - 'a' + 1u);
         (void)uapp_step_vm_gui(UosCursorX(), UosCursorY(), key, 0u, 0u);
         return;
     }
@@ -2858,7 +2975,7 @@ static void handle_key(uint8_t key, uint8_t mods) {
         if (key == UOS_KEY_UP || key == UOS_KEY_DOWN) {
             uint8_t dn = (uint8_t)(key == UOS_KEY_DOWN);
             if (start_sub >= 0 && sub_hover >= 0) {
-                int8_t cnt = (int8_t)pgm_read_byte(&sub_cnt_pgm[(uint8_t)start_sub]);
+                int8_t cnt = (int8_t)sub_cnt_at((uint8_t)start_sub);
                 sub_hover = dn ? ((sub_hover + 1 >= cnt) ? 0 : (int8_t)(sub_hover + 1))
                                : ((sub_hover <= 0) ? (int8_t)(cnt - 1) : (int8_t)(sub_hover - 1));
             } else {
@@ -2909,13 +3026,13 @@ static void handle_key(uint8_t key, uint8_t mods) {
         } else if (key == UOS_KEY_ENTER) {
             open_fs_entry(files_sel);
         }
-    } else if (top == APP_CTRL) {
-        if (key >= '1' && key <= '9') { apply_theme((uint8_t)(key - '1')); mark_win_dirty(APP_CTRL); }
     } else if (top == APP_CMD || term80_active == 1u) {
         if ((mods & UOS_MOD_CTRL) && lk == 'c') {
             clip_set_buf(cmd_in, cmd_in_len);
         } else if ((mods & UOS_MOD_CTRL) && lk == 'v') {
             cmd_paste_clip();
+        } else if (key == UOS_KEY_TAB) {
+            cmd_tab_complete();
         } else if (key == UOS_KEY_UP || key == UOS_KEY_DOWN) {
             uint8_t dn = (uint8_t)(key == UOS_KEY_DOWN);
             if (!term80_active && (mods & UOS_MOD_SHIFT)) {
@@ -2959,13 +3076,13 @@ static uint8_t hit_scrollbar(int16_t px, int16_t wx1, uint8_t uy, uint8_t y0, ui
 static void ctx_exec_item(uint8_t kind, uint8_t idx) __attribute__((noinline));
 static void ctx_exec_item(uint8_t kind, uint8_t idx) {
     sfx_play(SFX_CLICK);
-    if ((kind == 1u && idx == 1u) || (kind == 2u && idx == 4u)) { edit_open_entry(NULL); return; }
+    if (kind == 1u && idx == 1u) { edit_open_entry(NULL); return; }
     if (kind == 1u) { /* Desktop: Refresh, New File, Cascade, Scr Svr, Control */
         if (idx == 0u) mark_dirty_all();
         else if (idx == 2u) cascade_windows();
         else if (idx == 3u) launch_unpk_app(PSTR("SAVER"));
         else if (idx == 4u) open_or_focus_win(APP_CTRL);
-    } else if (kind == 2u) { /* Files: Open, Edit, Hex View, Delete, New File */
+    } else if (kind == 2u) { /* Files: Open, Edit, Hex View, Delete, Pin Desk */
         if (idx == 0u) open_fs_entry(files_sel);
         else if (files_sel < fs_count) {
             FsEntry e; fs_read_entry(files_sel, &e);
@@ -2974,6 +3091,11 @@ static void ctx_exec_item(uint8_t kind, uint8_t idx) {
             else if (idx == 3u) {
                 if ((e.target & 0x80u) && unfs_delete(e.name)) unfs_refresh_if_open();
                 else sfx_play(SFX_ERR);
+            } else if (idx == 4u) {
+                char nm[10]; uint8_t k = 0u;
+                while (e.name[k] && e.name[k] != '.' && k < 9u) { nm[k] = e.name[k]; k++; }
+                nm[k] = 0;
+                if (nm[0]) { desk_pin_set(5u, nm); mark_dirty_rect(0, 0, 40, UZEOS_TASKBAR_Y); }
             }
         }
     }
@@ -2988,7 +3110,7 @@ static int8_t ctx_hit_item(int16_t px, uint8_t py) {
 static int8_t sub_hit_item(int16_t px, uint8_t py) __attribute__((noinline));
 static int8_t sub_hit_item(int16_t px, uint8_t py) {
     if (start_sub < 0 || start_sub >= 4) return -1;
-    uint8_t cat = (uint8_t)start_sub, cnt = pgm_read_byte(&sub_cnt_pgm[cat]);
+    uint8_t cat = (uint8_t)start_sub, cnt = sub_cnt_at(cat);
     uint8_t sy = (uint8_t)(sub_menu_y(cat) + 3u);
     return in_box(px, py, SUB_X, sy, SUB_W, (uint8_t)(cnt * SUB_ITEM_H))
          ? (int8_t)div_u8((uint8_t)(py - sy), SUB_ITEM_H) : -1;
@@ -3135,6 +3257,20 @@ static void handle_pointer(const UosPointerInput *p) {
         return;
     }
 
+    /* 0a2. On-Screen Virtual Keyboard click intercept (works in ALL apps & term80!) */
+    if (osk_open && pressed_a && in_box(px, py, OSK_X, OSK_Y, OSK_W, OSK_H)) {
+        uint8_t col = (px >= OSK_X + 4) ? div_u8((uint8_t)(px - (OSK_X + 4)), 20u) : 0u;
+        uint8_t row = (py >= OSK_Y + 3u) ? div_u8((uint8_t)(py - (OSK_Y + 3u)), 12u) : 0u;
+        if (col < 12u && row < 4u) {
+            uint8_t ch = osk_key_at((uint8_t)(row * 12u + col));
+            sfx_play(SFX_CLICK);
+            if (ch == 0x01u) { osk_shift ^= 1u; mark_dirty_rect(OSK_X, OSK_Y, OSK_W, OSK_H); }
+            else if (ch == 0x1Bu) { osk_toggle(); }
+            else { handle_key(ch, osk_shift ? UOS_MOD_SHIFT : 0u); }
+        }
+        return;
+    }
+
     /* 0b. Split-Screen 80-Column Titlebar & Body Clicks (CMD or UAPP) */
     if (term80_active && (pressed_a || pressed_b)) {
         uint8_t is_app = (uint8_t)(term80_active == 2u);
@@ -3164,6 +3300,11 @@ static void handle_pointer(const UosPointerInput *p) {
             else open_start_menu(-1);
             return;
         }
+        if (px >= 201 && px < 221) {
+            if (start_open) close_start_menu();
+            osk_toggle();
+            return;
+        }
         if (px >= 222 && px < 243) {
             if (start_open) close_start_menu();
             net_unread = 0u; mark_dirty_taskbar();
@@ -3172,7 +3313,7 @@ static void handle_pointer(const UosPointerInput *p) {
         }
         uint8_t tab_w = taskbar_tab_w();
         int16_t bx = 43;
-        for (uint8_t i = 0; i < NUM_WINS && bx + (int16_t)tab_w <= 220; i++) {
+        for (uint8_t i = 0; i < NUM_WINS && bx + (int16_t)tab_w <= 200; i++) {
             if (!(wins[i].flags & WIN_OPEN)) continue;
             if (px >= bx && px < bx + (int16_t)tab_w) {
                 if (start_open) close_start_menu();
@@ -3262,48 +3403,6 @@ static void handle_pointer(const UosPointerInput *p) {
                     }
                 }
             }
-        } else if (id == APP_CTRL && pressed_a) {
-            if (uy >= 18u && uy < 70u && ux >= 6u && ux < 178u) {
-                uint8_t col = div_u8((uint8_t)(ux - 6u), 58u);
-                if (col < 3u) {
-                    uint8_t ti = (uint8_t)(ctrl_theme_page * 12u + div_u8((uint8_t)(uy - 18u), 13u) * 3u + col);
-                    if (ti < NUM_PRESET_THEMES) apply_theme(ti);
-                }
-            } else if (uy >= 70u && uy < 83u && ux >= 26u && ux < 72u) {
-                ctrl_theme_page ^= 1u;
-            } else if (uy >= 70u && uy < 83u && ux >= 74u) {
-                uint8_t s = div_u8((uint8_t)(ux - 74u), 13u);
-                if (s < 8u) ctrl_pal_sel = s;
-            } else if (uy >= 84u && uy < 98u) {
-                int8_t b = hit_btn_bar(ux, btns_rgb_pgm, 4u);
-                if (b >= 0) {
-                    if (b < 3) {
-                        uint8_t *slot = (ctrl_pal_sel < 4u) ? &custom_ws[ctrl_pal_sel] : &custom_tb[ctrl_pal_sel - 4u];
-                        uint8_t sh = (uint8_t)((uint8_t)b * 3u), m = (b == 2) ? 3u : 7u;
-                        *slot = (uint8_t)((*slot & (uint8_t)~(m << sh)) | ((((*slot >> sh) + 1u) & m) << sh));
-                    }
-                    apply_theme(THEME_CUSTOM);
-                }
-            } else if (uy >= 100u && uy < 113u) {
-                int8_t wp = hit_btn_bar(ux, btns_wall_pgm, NUM_WALLPAPERS);
-                if (wp >= 0) { cur_wallpaper = (uint8_t)wp; mark_dirty_all(); return; }
-            } else if (uy >= 115u && uy < 128u) {
-                if (ux < 92u) { if (++uze_return_en >= 3u) uze_return_en = 0u; }
-                else { uze_prefs_save((uint8_t)!uze_skip_warn); uos_coproc_uze_skip = uze_skip_warn; }
-            } else if (uy >= 130u && uy < 144u) {
-                if (ux < 63u) { uze_bl6_sync |= 3u; save_all_to_flash(); sfx_play(SFX_CLICK); }
-                else if (ux < 124u) { uze_hide_pres ^= 1u; uze_bl6_sync |= 2u; }
-                else { unos_reboot_to_bl6(0u, NULL, 0u); return; }
-            } else if (uy >= 145u && uy < 159u) {
-                if (ux < 63u) { sfx_en ^= 1u; if (sfx_en) sfx_play(SFX_CLICK); }
-                else if (ux < 124u) { saver_opt = (uint8_t)((saver_opt + 1u) & 3u); idle_sec = 0u; }
-                else {
-                    if (clk_tz_hr == 127) clk_tz_hr = -12;
-                    else if (++clk_tz_hr > 14) clk_tz_hr = 127;
-                    if (fw_clock_sync(clk_tz_hr == 127 ? 0u : COPROC_CLK_FLAG_SET_TZ)) mark_clock_dirty();
-                }
-            } else return;
-            mark_win_dirty(APP_CTRL);
         } else if (id == APP_CMD && pressed_a) {
             if (hit_scrollbar(px, wx1, uy, 17u, 105u, 8u, cmd_line_cnt, &cmd_scroll)) {
                 mark_cmd_body_dirty();
@@ -3367,11 +3466,10 @@ static void handle_pointer(const UosPointerInput *p) {
         open_ctx_menu(1u, px, py);
     } else if (pressed_a && px >= 4 && px < 38 && py >= 6u && py < 198u) {
         uint8_t dy = (uint8_t)(py - 6u), i = (uint8_t)(dy >> 5);
-        if ((dy & 31u) < 30u) {
-            if (i == ICON_UZE) launch_unpk_app(PSTR("GAMES"));
-            else if (i == 3u) launch_unpk_app(PSTR("STORE"));
-            else if (i == 4u) { net_unread = 0u; mark_dirty_taskbar(); launch_unpk_app(PSTR("LIVE")); }
-            else launch_sub_item(0u, i); /* Files, Edit, Paint */
+        if ((dy & 31u) < 30u && i < NUM_ICONS16) {
+            char pnm[10]; desk_pin_get(i, pnm);
+            if (ci_eq_P(pnm, PSTR("live"))) { net_unread = 0u; mark_dirty_taskbar(); }
+            launch_app_by_name(pnm);
         }
     }
 }
@@ -3548,6 +3646,7 @@ static void unos_boot_init(void) {
     sd_save_probe();
     uos_coproc_flash_ok = coproc_flash_ok;
     apps_init_spiram();
+    desk_pin_reset();
     cmd_clear_log();
 
     if (!init_coprocessor()) show_coproc_err_halt();

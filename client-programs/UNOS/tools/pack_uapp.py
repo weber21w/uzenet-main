@@ -19,8 +19,11 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = pathlib.Path(__file__).resolve().parents[3]
-VMCC = ROOT / "custom-firmware" / "tools" / "vmcc" / "vmcc.py"
+SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
+ROOT = SCRIPT_DIR.parents[2] if len(SCRIPT_DIR.parents) >= 3 else SCRIPT_DIR
+VMCC = SCRIPT_DIR / "vmcc" / "vmcc.py"
+if not VMCC.exists():
+    VMCC = ROOT / "custom-firmware" / "tools" / "vmcc" / "vmcc.py"
 if not VMCC.exists():
     VMCC = ROOT.parent / "uzenet-main-vmcc" / "custom-firmware" / "tools" / "vmcc" / "vmcc.py"
 if not VMCC.exists():

@@ -12,7 +12,7 @@ static char s_tit[PG_MAX][15];
 static int s_cnt, s_sel, s_page, s_pages, s_total;
 static char s_filt[12];
 static int s_flen;
-static int s_info_mode;
+static int s_info_mode, s_apps_mode;
 static char info_hdr[22];
 static char info_ln[7][29];
 static int info_cnt;
@@ -84,7 +84,7 @@ static void req_page(int pg) {
     int p = 0, i;
     s_info_mode = 0;
     s_cnt = 0; s_sel = 0;
-    q[p++] = 'P';
+    q[p++] = s_apps_mode ? 'A' : 'P';
     fmt_int(q + p, pg);
     while (q[p]) p++;
     if (s_flen > 0) {
@@ -165,6 +165,12 @@ static void launch_or_get(int idx) {
     int st, i;
     const char *tgt;
     if (idx < 0 || idx >= s_cnt) return;
+    if (s_apps_mode) {
+        input.buf[0] = 'G';
+        for (i = 0; s_fn[idx][i] && i < 12; i++) input.buf[1 + i] = (unsigned char)s_fn[idx][i];
+        host_io(MBOX_UMX_SEND, 3, 'M', 1 + i);
+        return;
+    }
     st = local_state(idx);
     if (st == 1) {
         for (i = 0; s_fn[idx][i] && i < 12; i++) input.buf[i] = (unsigned char)s_fn[idx][i];
@@ -200,11 +206,12 @@ static void render(void) {
         dl_flush();
         return;
     }
-    dw_btn(6,   18, 16, 12, "<", 0);
-    dw_btn(24,  18, 16, 12, ">", 0);
-    dw_btn(42,  18, 34, 12, "Info", 0);
-    dw_btn(78,  18, 56, 12, "Get/Play", 1);
-    dw_btn(136, 18, 44, 12, "MyLib", 0);
+    dw_btn(6,   18, 14, 12, "<", 0);
+    dw_btn(22,  18, 14, 12, ">", 0);
+    dw_btn(38,  18, 34, 12, s_apps_mode ? "ROMs" : "Apps", s_apps_mode);
+    dw_btn(74,  18, 30, 12, "Info", 0);
+    dw_btn(106, 18, 42, 12, s_apps_mode ? "Run" : "Play", 1);
+    dw_btn(150, 18, 30, 12, "Lib", 0);
 
     /* Filter + page counter */
     dw_bevel(6, 32, 108, 11, 1, 0);
@@ -228,10 +235,14 @@ static void render(void) {
             if (row == s_sel) dw_rect(8, ry, 170, 10, 3);
             st = local_state(row);
             dw_text(10, ry + 1, s_tit[row][0] ? s_tit[row] : s_fn[row], fg);
-            dw_text(136, ry + 1, st == 2 ? "UPD!" : (st == 1 ? "INST" : "NEW"), row == s_sel ? 1 : (st == 2 ? 3 : 0));
+            if (s_apps_mode) {
+                dw_text(136, ry + 1, "OTA!", row == s_sel ? 1 : 3);
+            } else {
+                dw_text(136, ry + 1, st == 2 ? "UPD!" : (st == 1 ? "INST" : "NEW"), row == s_sel ? 1 : (st == 2 ? 3 : 0));
+            }
         }
     }
-    dw_text(8, 113, "BL6 downloads & boots ROM!", 0);
+    dw_text(8, 113, s_apps_mode ? "OTA installs & runs .UAP!" : "BL6 downloads & boots ROM!", 0);
     dl_flush();
 }
 
@@ -249,11 +260,12 @@ int main(void) {
                     else if (mx < 120) launch_or_get(s_sel);
                 }
             } else if (my >= 18 && my < 30) {
-                if (mx < 23 && s_page > 0) req_page(s_page - 1);
-                else if (mx >= 24 && mx < 41 && s_page + 1 < s_pages) req_page(s_page + 1);
-                else if (mx >= 42 && mx < 77) req_info(s_sel);
-                else if (mx >= 78 && mx < 135) launch_or_get(s_sel);
-                else if (mx >= 136) chain_app("GAMES");
+                if (mx < 21 && s_page > 0) req_page(s_page - 1);
+                else if (mx >= 22 && mx < 37 && s_page + 1 < s_pages) req_page(s_page + 1);
+                else if (mx >= 38 && mx < 73) { s_apps_mode ^= 1; req_page(0); }
+                else if (mx >= 74 && mx < 105 && !s_apps_mode) req_info(s_sel);
+                else if (mx >= 106 && mx < 149) launch_or_get(s_sel);
+                else if (mx >= 150) chain_app("GAMES");
             } else if (my >= 47 && my < 107) {
                 int r = (my - 47) / 10;
                 if (r >= 0 && r < s_cnt) {

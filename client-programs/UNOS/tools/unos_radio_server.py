@@ -40,6 +40,8 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import unos_services as _usvc
 try:
     import fcntl
     import pty
@@ -80,7 +82,7 @@ UAPP_KIND_Z80 = 2
 UAPP_KIND_VM_GUI = 3
 
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
-APPS_DIR = SCRIPT_DIR.parent / "apps"
+APPS_DIR = (SCRIPT_DIR / "apps") if (SCRIPT_DIR / "apps").is_dir() else (SCRIPT_DIR.parent / "apps")
 PACK_UAPP_PY = SCRIPT_DIR / "pack_uapp.py"
 
 DEFAULT_SID = 0x00000001
@@ -1743,6 +1745,11 @@ class Stream3Session:
             self._emit_line(f"Err: {exc}"[:30])
         self.emit(b"E")
 
+    def _quit_tui(self):
+        self._send_raw(b"\x06")
+        self.emit(b"X")
+        self.close()
+
     def handle(self, pl: bytes):
         if not pl:
             return
@@ -1768,23 +1775,36 @@ class Stream3Session:
                 self.emit(b"E")
             threading.Thread(target=_do_img, daemon=True).start()
         elif cmd == ord("K"):
-            self.emit(b"X== UzeNet Pkg Repo ==")
+            self.emit(b"X== UzeNet Pkg & UAP Repo ==")
             for name, (desc, _) in PKG_REPO.items():
                 self.emit(b"X" + f"{name:7s} {desc}"[:30].encode("ascii"))
+            if APPS_DIR.is_dir():
+                uaps = sorted(p.stem.lower() for p in APPS_DIR.glob("*.UAP") if p.stat().st_size <= 4096)
+                if uaps:
+                    self.emit(b"XApps: " + " ".join(uaps[:6])[:23].encode("ascii"))
             self.emit(b"XUse: pkg install <name>")
             self.emit(b"E")
         elif cmd == ord("D"):
             pkg = pl[1:].decode("ascii", "ignore").strip().lower()
             entry = PKG_REPO.get(pkg)
-            if not entry:
+            uap_path = None
+            if not entry and APPS_DIR.is_dir():
+                cand = APPS_DIR / f"{pkg.upper()}.UAP"
+                if cand.is_file() and cand.stat().st_size <= 4096:
+                    uap_path = cand
+            if not entry and uap_path is None:
                 self.emit(b"XUnknown pkg (try pkg list)")
                 self.emit(b"E")
                 return
             def _do_pkg():
-                for fname, ftype, data in entry[1]:
-                    self._send_file(fname, ftype, data)
+                if entry:
+                    for fname, ftype, data in entry[1]:
+                        self._send_file(fname, ftype, data)
+                        self.file_ack_ev.wait(timeout=2.5)
+                elif uap_path is not None:
+                    self._send_file(uap_path.name.upper(), FS_TYPE_UAPP, uap_path.read_bytes())
                     self.file_ack_ev.wait(timeout=2.5)
-                self.emit(b"X" + f"Installed pkg '{pkg}'!"[:30].encode("ascii"))
+                self.emit(b"X" + f"Installed '{pkg}' to U:/!"[:30].encode("ascii"))
                 self.emit(b"E")
             threading.Thread(target=_do_pkg, daemon=True).start()
         elif cmd == ord("Q"):
@@ -1846,6 +1866,42 @@ class Stream3Session:
             # ROM Store Catalog (STORE.UAP): P<page>[:<filter>] or I<rom_id>
             arg = pl[1:].decode("ascii", "ignore").strip()
             def _do_store():
+                if arg.startswith("A") or arg.startswith("G"):
+                    # Over-the-Air UNOS .UAP App Store (STORE.UAP [Apps] tab)
+                    uap_list = []
+                    if APPS_DIR.is_dir():
+                        for fp in sorted(APPS_DIR.glob("*.UAP")):
+                            sz = fp.stat().st_size
+                            if sz <= 4096:
+                                uap_list.append((fp.name.upper(), fp.stem.upper(), sz, fp))
+                    if arg.startswith("G"):
+                        want = arg[1:].strip().upper()
+                        hit = next((u for u in uap_list if u[0] == want or u[1] == want), None)
+                        if hit:
+                            self._send_file(hit[0], FS_TYPE_UAPP, hit[3].read_bytes(), autorun=True)
+                        self.emit(b"E")
+                        return
+                    body = arg[1:]
+                    filt = ""
+                    if ":" in body:
+                        ps, filt = body.split(":", 1)
+                        filt = filt.strip().lower()
+                    else:
+                        ps = body
+                    page = int(ps) if ps.isdigit() else 0
+                    if filt:
+                        uap_list = [u for u in uap_list if filt in u[0].lower()]
+                    per_pg = 6
+                    total = len(uap_list)
+                    pages = max(1, (total + per_pg - 1) // per_pg)
+                    if page >= pages:
+                        page = pages - 1
+                    self.emit(b"S" + f"{total} {page} {pages}".encode("ascii"))
+                    for fn, stem, sz, _fp in uap_list[page * per_pg:(page + 1) * per_pg]:
+                        ln = f"{fn}|UAP|{sz}B|0|{stem} ({sz}B)"[:46]
+                        self.emit(b"L" + ln.encode("ascii", "ignore"))
+                    self.emit(b"E")
+                    return
                 roms = _uzenet_api_roms()
                 if arg.startswith("I"):
                     want = arg[1:].strip().upper()
@@ -3326,6 +3382,11 @@ class Stream4TelnetSession:
         self.fn_barrage_seq = 1
         self.fn_barrage_taken = 0
         self.lichess: _LichessSession | None = None
+        self.portal: _usvc.Portal80Session | None = None
+        self.ide80: _usvc.Ide80Session | None = None
+        self.bgammon: _usvc.BackgammonSession | None = None
+        self.ccheck: _usvc.ChineseCheckersSession | None = None
+        self.wb_joined = False
 
     def _get_user(self) -> str | None:
         if self.s3_ref is not None and getattr(self.s3_ref, "user", None):
@@ -3373,6 +3434,14 @@ class Stream4TelnetSession:
         if getattr(self, "lichess", None) is not None:
             self.lichess.close()
             self.lichess = None
+        if getattr(self, "wb_joined", False):
+            with _usvc.WB_HUB.lock:
+                _usvc.WB_HUB.users = max(0, _usvc.WB_HUB.users - 1)
+            self.wb_joined = False
+        self.portal = None
+        self.ide80 = None
+        self.bgammon = None
+        self.ccheck = None
         self.mode = None
 
     def _tui_user(self) -> str:
@@ -3383,7 +3452,9 @@ class Stream4TelnetSession:
         t_name, bg, fg = UZESPY_THEMES[self.tui_theme % len(UZESPY_THEMES)]
         rows = [""] * 23
         rows[0] = "=" * 80
-        hdr = f"  UZESPY MATCHMAKING HUB (Server 80-Col TUI)   User: {user:<11s}  [ONLINE]"
+        rm_live = _usvc.read_live_room_summary()
+        rm_tag = f"Room:{rm_live['clients']}on/{rm_live['running_matches']}g" if rm_live["ok"] else "ONLINE"
+        hdr = f"  UZESPY HUB (80-Col TUI)  User:{user:<11s}  [{rm_tag}]  [P]ortal"
         rows[1] = hdr[:80]
         t0 = ">[1] ROOMS<" if self.tui_tab == 0 else " [1] ROOMS "
         t1 = ">[2] CHAT<"  if self.tui_tab == 1 else " [2] CHAT "
@@ -3549,6 +3620,11 @@ class Stream4TelnetSession:
                     self._tui_action("launch")
                 elif ch == "t":
                     self._tui_action("theme")
+                elif ch == "p":
+                    self.mode = "tui_portal"
+                    self.portal = _usvc.Portal80Session(self._send_raw, self._get_user, self._quit_tui)
+                    self.portal.start()
+                    return
                 elif ch == "q":
                     self._tui_action("quit")
                     return
@@ -4023,6 +4099,7 @@ class Stream4TelnetSession:
                 "fujitzee": "https://fujitzee.carr-designs.com/",
                 "5card":    "https://5card.carr-designs.com/",
                 "fujirkle": "https://fujirkle.carr-designs.com/",
+                "holdem":   "http://127.0.0.1:8092/",
             }
             url = bases[svc] + req_path.lstrip("/")
             req = urllib.request.Request(url, headers={"User-Agent": "UNOS-FujiNet/2"})
@@ -4070,6 +4147,27 @@ class Stream4TelnetSession:
                     sc = pl.get("s") or []
                     tot = sum(x for x in sc if isinstance(x, int) and x > 0)
                     out.extend(struct.pack("<HB", tot & 0xFFFF, 1 if (len(sc) == 1 and sc[0] == 1) else 0))
+                self._fn_emit_pkt(bytes(out))
+                return
+
+            if svc == "holdem":
+                pls = obj.get("pl") or []
+                vms = obj.get("vm") or []
+                comm = str(obj.get("c") or "")[:10]
+                out = bytearray([0x02, int(obj.get("r", 0)) & 0xFF])
+                out.extend(struct.pack("<H", int(obj.get("p", 0)) & 0xFFFF))
+                out.extend(bytes([int(obj.get("a", -1)) & 0xFF, min(4, len(pls)), min(4, len(vms))]))
+                out.extend(self._fn_pad(comm, 11))
+                out.extend(self._fn_pad(str(obj.get("l", "")), 20))
+                for i in range(4):
+                    m = vms[i] if i < len(vms) else {}
+                    out.extend(self._fn_pad(str(m.get("m", "")), 4))
+                    out.extend(self._fn_pad(str(m.get("n", "")), 10))
+                for pl in pls[:4]:
+                    out.extend(self._fn_pad(str(pl.get("n", "")), 10))
+                    out.extend(struct.pack("<HBB", int(pl.get("p", 0)) & 0xFFFF, int(pl.get("b", 0)) & 0xFF, int(pl.get("s", 0)) & 0xFF))
+                    out.extend(self._fn_pad(str(pl.get("h", "")), 6))
+                    out.extend(self._fn_pad(str(pl.get("m", "")), 8))
                 self._fn_emit_pkt(bytes(out))
                 return
 
@@ -4121,6 +4219,11 @@ class Stream4TelnetSession:
         except Exception:
             self._fn_emit_pkt(b"")
 
+    def _quit_tui(self):
+        self._send_raw(b"\x06")
+        self.emit(b"X")
+        self.close()
+
     def handle(self, pl: bytes):
         if not pl:
             return
@@ -4134,7 +4237,17 @@ class Stream4TelnetSession:
             self.stop_ev.clear()
             target = pl[1:].decode("ascii", "ignore").strip() or "bbs"
             low = target.lower()
-            if low.startswith("tui:"):
+            if low == "tui:portal":
+                self.mode = "tui_portal"
+                self.portal = _usvc.Portal80Session(self._send_raw, self._get_user, self._quit_tui)
+                self.emit(b"O")
+                self.portal.start()
+            elif low == "tui:ide80":
+                self.mode = "tui_ide80"
+                self.ide80 = _usvc.Ide80Session(self._send_raw, self._get_user, self.s3_ref, PACK_UAPP_PY, APPS_DIR, self._quit_tui)
+                self.emit(b"O")
+                self.ide80.start()
+            elif low.startswith("tui:"):
                 self.mode = "tui_uzespy"
                 self.tui_tab = 0
                 self.tui_sel = 0
@@ -4193,7 +4306,24 @@ class Stream4TelnetSession:
                 self.bbs_line.clear()
                 self.mode = "lichess"
                 self.emit(b"O")
-            elif low in ("fujinet:lobby", "fujinet:fujitzee", "fujinet:5card", "fujinet:fujirkle", "fujinet:barrage"):
+            elif low == "wboard":
+                with _usvc.WB_HUB.lock:
+                    _usvc.WB_HUB.users += 1
+                self.wb_joined = True
+                self.bbs_line.clear()
+                self.mode = "wboard"
+                self.emit(b"O")
+            elif low == "bgammon":
+                self.bgammon = _usvc.BackgammonSession(self._get_user)
+                self.bbs_line.clear()
+                self.mode = "bgammon"
+                self.emit(b"O")
+            elif low == "ccheck":
+                self.ccheck = _usvc.ChineseCheckersSession(self._get_user)
+                self.bbs_line.clear()
+                self.mode = "ccheck"
+                self.emit(b"O")
+            elif low in ("fujinet:lobby", "fujinet:fujitzee", "fujinet:5card", "fujinet:holdem", "fujinet:fujirkle", "fujinet:barrage"):
                 self.fn_svc = low.split(":", 1)[1]
                 self.bbs_line.clear()
                 self.mode = "fujinet_gen"
@@ -4261,6 +4391,37 @@ class Stream4TelnetSession:
             data = pl[1:]
             if self.mode == "tui_uzespy":
                 self._tui_handle_input(data)
+            elif self.mode == "tui_portal" and self.portal is not None:
+                self.portal.handle_input(data)
+            elif self.mode == "tui_ide80" and self.ide80 is not None:
+                self.ide80.handle_input(data)
+            elif self.mode == "wboard":
+                for b in data:
+                    if b in (10, 13):
+                        ln = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if ln:
+                            self._fn_emit_pkt(_usvc.WB_HUB.handle_cmd(self._tui_user(), ln))
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 96:
+                        self.bbs_line.append(b)
+            elif self.mode == "bgammon" and self.bgammon is not None:
+                for b in data:
+                    if b in (10, 13):
+                        ln = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if ln:
+                            self._fn_emit_pkt(self.bgammon.handle_cmd(ln))
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 96:
+                        self.bbs_line.append(b)
+            elif self.mode == "ccheck" and self.ccheck is not None:
+                for b in data:
+                    if b in (10, 13):
+                        ln = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if ln:
+                            self._fn_emit_pkt(self.ccheck.handle_cmd(ln))
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 96:
+                        self.bbs_line.append(b)
             elif self.mode == "shell" and self.sh_fd is not None:
                 try:
                     os.write(self.sh_fd, data)
@@ -4784,19 +4945,26 @@ class WsRadioServer:
                     return
                 req += chunk
             key = None
+            cookie_hdr = ""
             for line in req.decode("latin1", "ignore").split("\r\n"):
-                if line.lower().startswith("sec-websocket-key:"):
+                low_l = line.lower()
+                if low_l.startswith("sec-websocket-key:"):
                     key = line.split(":", 1)[1].strip()
-                    break
+                elif low_l.startswith("cookie:"):
+                    cookie_hdr = line.split(":", 1)[1].strip()
             if not key:
                 conn.sendall(b"HTTP/1.1 400 Bad Request\r\n\r\n")
                 return
+            auto_user = _usvc.verify_uzenet_session_cookie(cookie_hdr)
+            if auto_user:
+                s3.user = auto_user
+                s4.sh_user = auto_user
             accept = base64.b64encode(hashlib.sha1((key + WS_GUID).encode("ascii")).digest()).decode("ascii")
             conn.sendall(
                 f"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                 f"Sec-WebSocket-Accept: {accept}\r\n\r\n".encode("ascii")
             )
-            print(f"[WS] UNOS Hub client connected {addr}", flush=True)
+            print(f"[WS] UNOS Hub client connected {addr}" + (f" user={auto_user}" if auto_user else ""), flush=True)
             next_emit = next_q = time.monotonic()
 
             def send_ev(sid: int, ev_type: int, flags: int, payload: bytes = b""):

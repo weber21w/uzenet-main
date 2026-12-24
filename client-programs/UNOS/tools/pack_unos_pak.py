@@ -30,10 +30,11 @@ import re
 import struct
 
 UNPK_START_SEC = 121
+UNPK_DIR_SECS = 2                   # Sectors 121..122: header + up to 63 embedded apps
 UNPK_OFFSET = UNPK_START_SEC * 512  # 61,952 bytes
-ASSET_START_SEC = 122
-ASSET_SECS = 3                      # 1,536 B
-SAVE_START_SEC = 480                # 245,760 bytes (leaves 355 sectors = 177.5 KiB for UNPK apps)
+ASSET_START_SEC = 123               # Sectors 123..127: 2,560 B UNAS (font+icons+themes+songs+Start menu)
+ASSET_SECS = 5                      # 2,560 B
+SAVE_START_SEC = 640                # 327,680 bytes (leaves 512 sectors = 256 KiB for UNPK apps)
 SAVE_STATE_SECS = 32                # 16 KiB: Prefs (4K), Docs (4K), Paint (4K), Wallpaper (4K)
 SAVE_UNFS_SECS = 512                # 256 KiB: U:/ UNOSFS container (64 x 4 KiB blocks)
 SAVE_TOTAL_SECS = SAVE_STATE_SECS + SAVE_UNFS_SECS  # 544 sectors = 272 KiB
@@ -104,6 +105,39 @@ MUSIC_BASS = [
 ]
 MUSIC_NAMES = ["1: SymbOS Breeze", "2: UzeNet Groove", "3: Cyber Pulse"]
 
+# Start Menu Submenus stored in UNAS SPI RAM (0 bytes ATmega644 PROGMEM!)
+# Action codes: \x01..\x05 = native windows (APP_*+1), \x06 = 80-col, \x07 = FW check, else UNPK name
+START_SUBMENUS = [
+    # 0: Programs (9)
+    [
+        ("Files", "\x01"), ("Text Edit", "EDIT"), ("UNOS Paint", "PAINT"),
+        ("UzeCalc", "SHEET"), ("Calculator", "CALC"), ("Img View", "IMG"),
+        ("Cmd Shell", "\x03"), ("80-Col", "\x06"), ("C IDE 80", "IDE80"),
+    ],
+    # 1: Internet (11)
+    [
+        ("Radio/Mus", "\x04"), ("Uze Live", "LIVE"), ("Uze Chat", "CHAT"),
+        ("IRC Chat", "IRC"), ("Retro Web", "WEB"), ("UzeSpy", "UZESPY"),
+        ("TUI Portal", "PORTAL"), ("Whiteboard", "WBOARD"), ("Lichess", "LICHESS"),
+        ("Telnet", "TELNET"), ("YModem", "YMODEM"),
+    ],
+    # 2: Games (15)
+    [
+        ("Game Lib", "GAMES"), ("ROM Store", "STORE"), ("Fuji Lobby", "FNLOBBY"),
+        ("Battleship", "BSHIP"), ("Fujitzee", "FUJITZEE"), ("5 Card Stud", "5CARD"),
+        ("Hold'em", "HOLDEM"), ("Fujirkle", "FUJIRKLE"), ("FujiBarrage", "BARRAGE"),
+        ("Backgammon", "BGAMMON"), ("C. Checkers", "CCHECK"), ("Solitaire", "SOLITAIR"),
+        ("Mines", "MINES"), ("Snake", "SNAKE"), ("Sokoban", "SOKOBAN"),
+    ],
+    # 3: System (7)
+    [
+        ("Control", "\x02"), ("Settings", "SETTINGS"), ("Saves", "SAVES"),
+        ("Screen Svr", "SAVER"), ("Sys Mon", "MON"), ("Apps / VM", "\x05"),
+        ("FW Check", "\x07"),
+    ],
+]
+MENU_MAX_ITEMS = 48  # 48 x 12 B labels (576 B) + 48 x 10 B acts (480 B) + 4 B counts = 1060 B
+
 
 def build_asset_pack(unos_root: pathlib.Path) -> bytes:
     font_text = (unos_root / "gfx" / "font5x7.inc").read_text()
@@ -130,7 +164,20 @@ def build_asset_pack(unos_root: pathlib.Path) -> bytes:
         out += bytes(trk)                   # +1223..1270 (48 B)
     for nm in MUSIC_NAMES:
         out += nm[:16].encode("ascii").ljust(17, b"\x00")  # +1271..1321 (51 B)
-    assert len(out) == 1322, f"Unexpected UNAS len: {len(out)}"
+    assert len(out) == 1322, f"Unexpected UNAS pre-menu len: {len(out)}"
+    # +1322..1325: sub_cnt[4]
+    out += bytes([len(cat) for cat in START_SUBMENUS])
+    flat = [it for cat in START_SUBMENUS for it in cat]
+    assert len(flat) <= MENU_MAX_ITEMS, f"Too many Start menu items ({len(flat)} > {MENU_MAX_ITEMS})"
+    # +1326..1901: 48 x 12 B labels (NUL-terminated)
+    for i in range(MENU_MAX_ITEMS):
+        lbl = flat[i][0][:11].encode("ascii", "ignore") if i < len(flat) else b""
+        out += lbl.ljust(12, b"\x00")
+    # +1902..2381: 48 x 10 B action codes/names (NUL-terminated)
+    for i in range(MENU_MAX_ITEMS):
+        act = flat[i][1][:9].encode("latin1") if i < len(flat) else b""
+        out += act.ljust(10, b"\x00")
+    assert len(out) == 2382, f"Unexpected UNAS len: {len(out)}"
     return bytes(out)
 
 
@@ -147,19 +194,20 @@ def pack_unos_uze(uze_path: pathlib.Path, apps: list[tuple[str, pathlib.Path]]) 
         raise RuntimeError(f"Base ROM exceeds UNPK offset ({len(base)} > {UNPK_OFFSET})")
     base += b"\x00" * (UNPK_OFFSET - len(base))
 
-    if len(apps) > 31:
-        raise RuntimeError("UNPK supports at most 31 embedded apps")
+    if len(apps) > 63:
+        raise RuntimeError("UNPK supports at most 63 embedded apps")
 
     assets_raw = build_asset_pack(unos_root)
     assets_padded = assets_raw + b"\x00" * (ASSET_SECS * 512 - len(assets_raw))
 
-    dir_sec = bytearray(512)
-    dir_sec[0:4] = b"UNPK"
-    dir_sec[4] = len(apps)
-    struct.pack_into("<HHHH", dir_sec, 6, SAVE_START_SEC, SAVE_TOTAL_SECS, ASSET_START_SEC, len(assets_raw))
+    dir_secs = bytearray(UNPK_DIR_SECS * 512)
+    dir_secs[0:4] = b"UNPK"
+    dir_secs[4] = len(apps)
+    dir_secs[5] = UNPK_DIR_SECS
+    struct.pack_into("<HHHH", dir_secs, 6, SAVE_START_SEC, SAVE_TOTAL_SECS, ASSET_START_SEC, len(assets_raw))
 
     payload = bytearray(assets_padded)
-    cur_sec = 1 + ASSET_SECS  # relative to sector 121 (apps start at sector 125)
+    cur_sec = UNPK_DIR_SECS + ASSET_SECS  # relative to sector 121 (apps start at sector 128)
     seen_paths: dict[pathlib.Path, tuple[int, int, int, int]] = {}
     manifest = []
     for i, (name, path) in enumerate(apps):
@@ -180,7 +228,7 @@ def pack_unos_uze(uze_path: pathlib.Path, apps: list[tuple[str, pathlib.Path]]) 
             cur_sec += nsec
             seen_paths[rpath] = (sec0, blen, kind, nsec)
         nm = name.upper()[:10].encode("ascii", "ignore").ljust(10, b"\x00")
-        struct.pack_into("<10sHHBB", dir_sec, 16 + i * 16, nm, sec0, blen, kind, 0)
+        struct.pack_into("<10sHHBB", dir_secs, 16 + i * 16, nm, sec0, blen, kind, 0)
         manifest.append((name.upper()[:10], kind, blen, sec0, nsec))
 
     apps_end_sec = UNPK_START_SEC + cur_sec
@@ -190,7 +238,7 @@ def pack_unos_uze(uze_path: pathlib.Path, apps: list[tuple[str, pathlib.Path]]) 
     pad_to_save = b"\x00" * ((SAVE_START_SEC - apps_end_sec) * 512)
     save_region = b"\x00" * (SAVE_TOTAL_SECS * 512)
 
-    final = base + bytes(dir_sec) + bytes(payload) + pad_to_save + save_region
+    final = base + bytes(dir_secs) + bytes(payload) + pad_to_save + save_region
     uze_path.write_bytes(final)
     return {
         "prog_size": prog_size,

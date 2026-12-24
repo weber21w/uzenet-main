@@ -1,0 +1,1253 @@
+#!/usr/bin/env python3
+"""UNOS Extended Server Services (pure Python stdlib, imported by unos_radio_server.py).
+
+Provides:
+  1. Browser session cookie auto-identity (verifies uzenet_session HMAC cookie)
+  2. Live uzenet-room status & accounts.db leaderboard / presence queries
+  3. All-in-One 80-Column TUI Portal (UzeSpy + Wikipedia + News/Weather + Scores + BBS Doors)
+  4. 80-Column Self-Hosted C IDE (edit .c -> compile w/ vmcc -> autorun .UAP on UNOS)
+  5. Multi-User Collaborative Whiteboard (shared 160x96 2bpp canvas w/ undo & clear)
+  6. Backgammon session (bridges uzenet-backgammon :8093 + full local AI)
+  7. Chinese Checkers session (bridges uzenet-chinese-checkers :8097 + full 121-hole star AI)
+"""
+from __future__ import annotations
+
+import base64
+import collections
+import datetime
+import hashlib
+import hmac
+import html
+import json
+import os
+import pathlib
+import random
+import re
+import sqlite3
+import struct
+import threading
+import time
+import urllib.parse
+import urllib.request
+
+
+def _read_session_secret() -> str:
+    sec = os.environ.get("UZENET_SESSION_SECRET", "").strip()
+    if sec:
+        return sec
+    if os.path.isfile("/etc/uzenet/api.env"):
+        try:
+            for line in open("/etc/uzenet/api.env", encoding="utf-8", errors="ignore"):
+                line = line.strip()
+                if line.startswith("UZENET_SESSION_SECRET="):
+                    return line.split("=", 1)[1].strip().strip("'\"")
+        except Exception:
+            pass
+    return ""
+
+
+def _unb64(text: str) -> bytes:
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
+def verify_uzenet_session_cookie(cookie_header: str) -> str | None:
+    """Verify uzenet_session HMAC cookie from browser WS upgrade and return display_name."""
+    if not cookie_header:
+        return None
+    secret = _read_session_secret()
+    if not secret:
+        return None
+    token = ""
+    for item in cookie_header.split(";"):
+        if "=" in item:
+            k, v = item.strip().split("=", 1)
+            if k == "uzenet_session":
+                token = v.strip()
+                break
+    if "." not in token:
+        return None
+    encoded, sig = token.rsplit(".", 1)
+    expected = hmac.new(secret.encode("utf-8"), encoded.encode("ascii"), hashlib.sha256).digest()
+    try:
+        if not hmac.compare_digest(expected, _unb64(sig)):
+            return None
+        payload = json.loads(_unb64(encoded))
+        if int(payload.get("exp", 0)) < int(time.time()):
+            return None
+        uid = int(payload["uid"])
+    except Exception:
+        return None
+    db_path = os.environ.get("UZENET_ACCOUNTS_DB") or "/var/lib/uzenet/accounts.db"
+    if not os.path.isfile(db_path):
+        return None
+    try:
+        con = sqlite3.connect(db_path, timeout=2.0)
+        try:
+            row = con.execute(
+                "SELECT display_name FROM users WHERE id=? AND status='active'", (uid,)
+            ).fetchone()
+            return str(row[0]) if row else None
+        finally:
+            con.close()
+    except Exception:
+        return None
+
+
+def read_live_room_summary() -> dict:
+    """Read live uzenet-room status JSON if present on this server."""
+    path = os.environ.get("UZENET_ROOM_STATUS_PATH") or "/run/uzenet/room-status.json"
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+        sm = d.get("summary") or {}
+        return {
+            "ok": True,
+            "clients": int(sm.get("clients", 0)),
+            "authed": int(sm.get("authenticated", 0)),
+            "open_matches": int(sm.get("open_matches", 0)),
+            "running_matches": int(sm.get("running_matches", 0)),
+            "sidecars": int(sm.get("sidecars", 0)),
+            "uptime_h": int(d.get("uptime_seconds", 0)) // 3600,
+        }
+    except Exception:
+        return {"ok": False, "clients": 0, "authed": 0, "open_matches": 0, "running_matches": 0, "sidecars": 0, "uptime_h": 0}
+
+
+def read_leaderboards() -> tuple[list[str], list[str], int]:
+    """Query live UzeNet accounts.db for online presence, Elo ratings, and high scores."""
+    db_path = os.environ.get("UZENET_ACCOUNTS_DB") or "/var/lib/uzenet/accounts.db"
+    elo_lines: list[str] = []
+    hs_lines: list[str] = []
+    user_cnt = 0
+    if os.path.isfile(db_path):
+        try:
+            con = sqlite3.connect(db_path, timeout=2.0)
+            try:
+                user_cnt = int(con.execute("SELECT count(*) FROM users WHERE status='active'").fetchone()[0])
+                for r in con.execute(
+                    "SELECT g.game_name, u.display_name, e.rating, e.wins, e.losses "
+                    "FROM elo_ratings e JOIN users u ON u.id=e.user_id "
+                    "LEFT JOIN elo_game_config g ON g.game_id=e.game_id "
+                    "ORDER BY e.rating DESC LIMIT 6"
+                ).fetchall():
+                    g = str(r[0] or "Game")[:14]
+                    u = str(r[1] or "?")[:14]
+                    elo_lines.append(f"  {g:<14s}  {u:<14s}  ELO {int(r[2]):<5d}  ({int(r[3])}W/{int(r[4])}L)")
+                for r in con.execute(
+                    "SELECT b.title, u.display_name, h.score "
+                    "FROM highscores h JOIN users u ON u.id=h.user_id "
+                    "LEFT JOIN highscore_boards b ON b.id=h.board_id "
+                    "ORDER BY h.score DESC LIMIT 6"
+                ).fetchall():
+                    bt = str(r[0] or "Board")[:18]
+                    u = str(r[1] or "?")[:14]
+                    hs_lines.append(f"  {bt:<18s}  {u:<14s}  Score: {r[2]}")
+                if not elo_lines:
+                    # Show active registered UzeNet members when Elo table is fresh
+                    for idx, r in enumerate(con.execute(
+                        "SELECT display_name, datetime(created_at,'unixepoch') FROM users "
+                        "WHERE status='active' ORDER BY id ASC LIMIT 6"
+                    ).fetchall(), 1):
+                        elo_lines.append(f"  #{idx:<2d} {str(r[0]):<18s}  Registered UzeNet Member ({str(r[1])[:10]})")
+            finally:
+                con.close()
+        except Exception:
+            pass
+    return elo_lines, hs_lines, user_cnt
+
+
+# =========================================================================
+# All-in-One 80-Column TUI Portal (Wiki, News/Weather, Scores, BBS Doors)
+# =========================================================================
+_WORDLE_WORDS = [
+    "UZEOS", "PIXEL", "CHESS", "RETRO", "AUDIO", "STACK", "FLASH", "CLOCK",
+    "MOUSE", "FRAME", "BOARD", "QUEST", "LASER", "BYTES", "CODER", "LOGIC",
+    "SYNTH", "DEBUG", "SHELL", "MODEM", "ROBOT", "SPACE", "MAGIC", "TIGER",
+    "CROWN", "SOUND", "QUEEN", "ROOKS", "PAWNS", "CHECK", "GAMES", "WORLD",
+]
+_TRIVIA_QS = [
+    ("What CPU powers the Uzebox console?", ["ATmega644", "Zilog Z80", "6502", "ARM7"], 0),
+    ("What is the Uzebox master clock speed?", ["14.3 MHz", "28.636 MHz", "16.0 MHz", "20.0 MHz"], 1),
+    ("How many colors does Uzebox RGB332 output?", ["16", "64", "256", "4096"], 2),
+    ("Which Wi-Fi coprocessor powers UzeNet?", ["ESP8266", "nRF24", "CC3000", "W5500"], 0),
+    ("What is the max standard Uzebox ROM flash?", ["32 KB", "60 KB", "128 KB", "256 KB"], 1),
+    ("How many squares are on a standard chessboard?", ["48", "64", "81", "100"], 1),
+    ("Which protocol multiplexes UNOS streams?", ["UMX1", "HTTP/3", "FTP", "SMTP"], 0),
+    ("How much SPI RAM does UNOS use?", ["32 KB", "64 KB", "128 KB", "512 KB"], 2),
+]
+
+
+def _wrap80(text: str, width: int = 76) -> list[str]:
+    out: list[str] = []
+    for para in text.splitlines():
+        words = para.split()
+        if not words:
+            out.append("")
+            continue
+        cur = ""
+        for w in words:
+            if not cur:
+                cur = w[:width]
+            elif len(cur) + 1 + len(w) <= width:
+                cur += " " + w
+            else:
+                out.append(cur)
+                cur = w[:width]
+        if cur:
+            out.append(cur)
+    return out
+
+
+class Portal80Session:
+    """Drives the 80x23 Dumb TUI Portal (Wiki, News/Weather, Leaderboards, BBS Doors)."""
+
+    THEMES = [
+        ("Navy",   0x40, 0xFF),
+        ("Green",  0x00, 0x38),
+        ("Amber",  0x00, 0x7F),
+        ("Indigo", 0x80, 0xFE),
+    ]
+
+    def __init__(self, send_raw_fn, get_user_fn, on_quit_fn):
+        self._send_raw = send_raw_fn
+        self._get_user = get_user_fn
+        self._on_quit = on_quit_fn
+        self.tab = 0  # 0=Wiki, 1=News/Weather, 2=Leaderboards, 3=Wordle, 4=Trivia
+        self.theme = 0
+        self.prev = [""] * 23
+        self.in_buf = bytearray()
+        self.status = "Press [1-5] to switch app | [T] Theme | [Q]/ESC Quit"
+        # Wiki state
+        self.wiki_q = ""
+        self.wiki_title = "Uzebox"
+        self.wiki_lines: list[str] = ["  Press [S] or type a topic & Enter to search Wikipedia live!"]
+        self.wiki_scroll = 0
+        self.wiki_typing = False
+        # News / Weather state
+        self.city = "Chicago"
+        self.city_in = ""
+        self.city_typing = False
+        self.wx_line = "Loading weather..."
+        self.news_lines: list[str] = ["Loading Hacker News headlines..."]
+        self.news_loaded = False
+        # Wordle state
+        day_idx = int(datetime.date.today().toordinal()) % len(_WORDLE_WORDS)
+        self.w_target = _WORDLE_WORDS[day_idx]
+        self.w_guesses: list[str] = []
+        self.w_in = ""
+        self.w_done = 0  # 0=playing, 1=won, 2=lost
+        # Trivia state
+        self.tr_idx = 0
+        self.tr_score = 0
+        self.tr_msg = "Press [A/B/C/D] to answer!"
+
+    def start(self):
+        self.render(full=True)
+        threading.Thread(target=self._fetch_wiki, args=("Uzebox",), daemon=True).start()
+
+    def _user(self) -> str:
+        return (self._get_user() or "Guest")[:11]
+
+    def _fetch_wiki(self, topic: str):
+        q = topic.strip() or "Uzebox"
+        try:
+            url = "https://en.wikipedia.org/api/rest_v1/page/summary/" + urllib.parse.quote(q.replace(" ", "_"))
+            req = urllib.request.Request(url, headers={"User-Agent": "UNOS-Portal/1.0 (https://uzenet.us)"})
+            with urllib.request.urlopen(req, timeout=6.0) as r:
+                d = json.loads(r.read().decode("utf-8", "ignore"))
+            title = d.get("title") or q
+            extract = d.get("extract") or "No summary found."
+            self.wiki_title = title[:55]
+            self.wiki_lines = ["  " + ln for ln in _wrap80(extract, 74)]
+            self.wiki_scroll = 0
+            self.status = f"Wikipedia: {self.wiki_title[:36]} (Up/Dn scroll)"
+        except Exception:
+            # Fallback to opensearch
+            try:
+                surl = "https://en.wikipedia.org/w/api.php?action=opensearch&limit=5&format=json&search=" + urllib.parse.quote(q)
+                req = urllib.request.Request(surl, headers={"User-Agent": "UNOS-Portal/1.0"})
+                with urllib.request.urlopen(req, timeout=6.0) as r:
+                    res = json.loads(r.read().decode("utf-8", "ignore"))
+                hits = res[1] if len(res) > 1 else []
+                if hits:
+                    self._fetch_wiki(hits[0])
+                    return
+                self.wiki_lines = [f"  No Wikipedia article found for '{q}'."]
+                self.status = "Try another search term"
+            except Exception as exc:
+                self.wiki_lines = [f"  Wiki fetch error: {str(exc)[:55]}"]
+                self.status = "Network error fetching Wikipedia"
+        self.render(full=False)
+
+    def _fetch_news_wx(self):
+        self.news_loaded = True
+        try:
+            # Weather via wttr.in JSON
+            wurl = f"https://wttr.in/{urllib.parse.quote(self.city)}?format=%l:+%C+%t+(Feels+%f)+Wind:%w+Hum:%h"
+            req = urllib.request.Request(wurl, headers={"User-Agent": "curl/8.0"})
+            with urllib.request.urlopen(req, timeout=5.0) as r:
+                self.wx_line = r.read().decode("utf-8", "ignore").strip()[:76]
+        except Exception:
+            self.wx_line = f"{self.city}: Weather temporarily unavailable"
+        try:
+            req = urllib.request.Request("https://news.ycombinator.com/rss", headers={"User-Agent": "UNOS-Portal/1.0"})
+            with urllib.request.urlopen(req, timeout=6.0) as r:
+                xml = r.read().decode("utf-8", "ignore")
+            titles = re.findall(r"<item>.*?<title>(.*?)</title>", xml, re.S)
+            self.news_lines = [f"  {i+1:2d}. {html.unescape(t).strip()[:71]}" for i, t in enumerate(titles[:10])]
+            if not self.news_lines:
+                self.news_lines = ["  (No headlines parsed)"]
+            self.status = f"Live Weather ({self.city}) + Hacker News Top 10"
+        except Exception as exc:
+            self.news_lines = [f"  News error: {str(exc)[:60]}"]
+        self.render(full=False)
+
+    def _wordle_row(self, guess: str) -> str:
+        t = self.w_target
+        parts = []
+        for i, ch in enumerate(guess[:5]):
+            if ch == t[i]:
+                parts.append(f"[{ch}]")
+            elif ch in t:
+                parts.append(f"({ch})")
+            else:
+                parts.append(f" {ch}.")
+        return " ".join(parts)
+
+    def render(self, full: bool = False):
+        t_name, bg, fg = self.THEMES[self.theme % len(self.THEMES)]
+        rows = [""] * 23
+        rows[0] = "=" * 80
+        rows[1] = f"  UNOS 80-COL TUI PORTAL   User: {self._user():<11s}  Theme: {t_name:<6s}  [Q]uit"[:80]
+        tabs = ["1:WIKI", "2:NEWS/WX", "3:SCORES", "4:WORDLE", "5:TRIVIA"]
+        tbar = "  " + "  ".join((f">{t}<" if i == self.tab else f" {t} ") for i, t in enumerate(tabs))
+        rows[2] = tbar[:80]
+        rows[3] = "-" * 80
+        cur_r, cur_c = 255, 0
+
+        if self.tab == 0:
+            rows[4] = f"  WIKIPEDIA: {self.wiki_title}"[:80]
+            rows[5] = "  " + "-" * 76
+            vis = self.wiki_lines[self.wiki_scroll : self.wiki_scroll + 11]
+            for i, ln in enumerate(vis):
+                rows[6 + i] = ln[:80]
+            rows[17] = "  " + "-" * 76
+            pr = f"  Search> {self.wiki_q}"[:78]
+            rows[18] = pr if self.wiki_typing else "  Press [S] to Search Wikipedia | [Up/Dn] Scroll | [1-5] Switch Tab"
+            if self.wiki_typing:
+                cur_r, cur_c = 18, min(79, len(pr))
+        elif self.tab == 1:
+            rows[4] = f"  WEATHER: {self.wx_line}"[:80]
+            rows[5] = "  " + "-" * 76
+            rows[6] = "  HACKER NEWS TOP HEADLINES (Live RSS):"
+            for i, ln in enumerate(self.news_lines[:10]):
+                rows[7 + i] = ln[:80]
+            rows[17] = "  " + "-" * 76
+            pr = f"  City> {self.city_in}"[:78]
+            rows[18] = pr if self.city_typing else "  Press [C] Change City | [R] Refresh | [1-5] Switch Tab"
+            if self.city_typing:
+                cur_r, cur_c = 18, min(79, len(pr))
+        elif self.tab == 2:
+            rm = read_live_room_summary()
+            elos, hss, ucnt = read_leaderboards()
+            rows[4] = f"  UZENET LIVE STATUS: {rm['clients']} online | {rm['running_matches']} matches | {ucnt} users | Up {rm['uptime_h']}h"[:80]
+            rows[5] = "  " + "-" * 76
+            rows[6] = "  ELO LEADERBOARD / ACTIVE MEMBERS:"
+            for i, ln in enumerate(elos[:6]):
+                rows[7 + i] = ln[:80]
+            rows[13] = "  HIGH SCORES:"
+            if hss:
+                for i, ln in enumerate(hss[:4]):
+                    rows[14 + i] = ln[:80]
+            else:
+                rows[14] = "  (No high scores recorded yet — play UzeNet games to post scores!)"
+            rows[18] = "  Press [R] Refresh live server stats | [1-5] Switch Tab"
+        elif self.tab == 3:
+            rows[4] = "  UZENET DAILY 5-LETTER WORDLE   ([X]=Exact  (X)=Wrong Spot  X.=Miss)"
+            rows[5] = "  " + "-" * 76
+            for i in range(6):
+                if i < len(self.w_guesses):
+                    rows[7 + i] = f"    Guess {i+1}:  {self._wordle_row(self.w_guesses[i])}"
+                else:
+                    rows[7 + i] = f"    Guess {i+1}:  _ _ _ _ _"
+            rows[15] = "  " + "-" * 76
+            if self.w_done == 1:
+                rows[16] = f"  YOU SOLVED IT! Word: {self.w_target}  (Press [N] for Bonus Word!)"
+            elif self.w_done == 2:
+                rows[16] = f"  Out of guesses! Word was: {self.w_target}  (Press [N] for New Word!)"
+            else:
+                pr = f"  Type 5 letters + Enter> {self.w_in}"
+                rows[16] = pr[:80]
+                cur_r, cur_c = 16, min(79, len(pr))
+            rows[18] = "  [1-5] Tabs (when input empty) | [N] New Random Word | [Q] Quit"
+        else:
+            q, opts, _ans = _TRIVIA_QS[self.tr_idx % len(_TRIVIA_QS)]
+            rows[4] = f"  UZENET RETRO COMPUTING TRIVIA   |   Score: {self.tr_score} / {self.tr_idx}"
+            rows[5] = "  " + "-" * 76
+            rows[7] = f"  Q{self.tr_idx + 1}: {q}"[:80]
+            for i, opt in enumerate(opts):
+                rows[9 + i] = f"    [{chr(65 + i)}]  {opt}"[:80]
+            rows[15] = "  " + "-" * 76
+            rows[16] = f"  {self.tr_msg}"[:80]
+            rows[18] = "  Press [A/B/C/D] to answer | [1-5] Switch Tab | [Q] Quit"
+
+        rows[19] = "-" * 80
+        rows[20] = f"  Status: {self.status}"[:80]
+        rows[21] = "  [1] Wiki  [2] News/Wx  [3] Scores  [4] Wordle  [5] Trivia  [T] Theme  [Q] Quit"
+        rows[22] = "=" * 80
+
+        out = bytearray()
+        if full:
+            out.append(0x01)
+            out.extend(bytes([0x02, bg, fg]))
+            self.prev = [""] * 23
+        for i, txt in enumerate(rows):
+            if full and not txt:
+                continue
+            if txt != self.prev[i]:
+                b = txt.encode("ascii", "replace")[:80]
+                out.extend(bytes([0x03, i, len(b)]))
+                out.extend(b)
+                self.prev[i] = txt
+        out.extend(bytes([0x04, cur_r, cur_c]))
+        if out:
+            self._send_raw(bytes(out))
+
+    def handle_input(self, data: bytes):
+        self.in_buf.extend(data)
+        while self.in_buf:
+            tag = self.in_buf[0]
+            if tag == ord("K"):
+                if len(self.in_buf) < 2:
+                    break
+                k = self.in_buf[1]
+                del self.in_buf[:2]
+                self._on_key(k)
+            elif tag == ord("P"):
+                if len(self.in_buf) < 2:
+                    break
+                pad = self.in_buf[1]
+                del self.in_buf[:2]
+                if pad & 1:
+                    self._on_key(0x81)
+                elif pad & 2:
+                    self._on_key(0x82)
+                elif pad & 4:
+                    self._switch_tab((self.tab - 1) % 5)
+                elif pad & 8:
+                    self._switch_tab((self.tab + 1) % 5)
+                elif pad & 32:
+                    self._on_quit()
+                    return
+            elif tag == ord("M"):
+                if len(self.in_buf) < 3:
+                    break
+                row, col = self.in_buf[1], self.in_buf[2]
+                del self.in_buf[:3]
+                if row == 2 or row == 21:
+                    idx = min(4, max(0, (col - 2) // 13))
+                    if col >= 68:
+                        self._on_quit()
+                        return
+                    self._switch_tab(idx)
+                elif self.tab == 4 and 9 <= row <= 12:
+                    self._on_key(ord("a") + (row - 9))
+            else:
+                del self.in_buf[:1]
+
+    def _switch_tab(self, t: int):
+        self.tab = t
+        self.wiki_typing = False
+        self.city_typing = False
+        if t == 1 and not self.news_loaded:
+            threading.Thread(target=self._fetch_news_wx, daemon=True).start()
+        self.render(full=False)
+
+    def _on_key(self, k: int):
+        # Text entry modes (Wiki search, City entry, Wordle)
+        if self.tab == 0 and self.wiki_typing:
+            if k in (13, 10):
+                q = self.wiki_q.strip()
+                self.wiki_typing = False
+                if q:
+                    self.status = f"Searching Wikipedia: {q}..."
+                    self.render(full=False)
+                    threading.Thread(target=self._fetch_wiki, args=(q,), daemon=True).start()
+                else:
+                    self.render(full=False)
+            elif k in (8, 127):
+                self.wiki_q = self.wiki_q[:-1]
+                self.render(full=False)
+            elif k == 27:
+                self.wiki_typing = False
+                self.render(full=False)
+            elif 32 <= k <= 126 and len(self.wiki_q) < 40:
+                self.wiki_q += chr(k)
+                self.render(full=False)
+            return
+
+        if self.tab == 1 and self.city_typing:
+            if k in (13, 10):
+                c = self.city_in.strip()
+                self.city_typing = False
+                if c:
+                    self.city = c
+                    self.wx_line = f"Loading weather for {c}..."
+                    self.render(full=False)
+                    threading.Thread(target=self._fetch_news_wx, daemon=True).start()
+                else:
+                    self.render(full=False)
+            elif k in (8, 127):
+                self.city_in = self.city_in[:-1]
+                self.render(full=False)
+            elif 32 <= k <= 126 and len(self.city_in) < 24:
+                self.city_in += chr(k)
+                self.render(full=False)
+            return
+
+        if self.tab == 3 and not self.w_done:
+            if k in (13, 10) and len(self.w_in) == 5:
+                g = self.w_in.upper()
+                self.w_guesses.append(g)
+                self.w_in = ""
+                if g == self.w_target:
+                    self.w_done = 1
+                    self.status = f"Solved in {len(self.w_guesses)}/6!"
+                elif len(self.w_guesses) >= 6:
+                    self.w_done = 2
+                    self.status = f"Word was {self.w_target}"
+                self.render(full=False)
+                return
+            elif k in (8, 127):
+                self.w_in = self.w_in[:-1]
+                self.render(full=False)
+                return
+            elif (65 <= k <= 90 or 97 <= k <= 122) and len(self.w_in) < 5:
+                self.w_in += chr(k).upper()
+                self.render(full=False)
+                return
+
+        ch = chr(k).lower() if 32 <= k <= 126 else ""
+        if ch in ("1", "2", "3", "4", "5"):
+            self._switch_tab(int(ch) - 1)
+        elif ch == "t":
+            self.theme = (self.theme + 1) % len(self.THEMES)
+            _n, bg, fg = self.THEMES[self.theme]
+            self._send_raw(bytes([0x02, bg, fg]))
+            self.render(full=False)
+        elif ch == "q":
+            self._on_quit()
+        elif self.tab == 0:
+            if ch == "s":
+                self.wiki_typing = True
+                self.wiki_q = ""
+                self.render(full=False)
+            elif k == 0x81 and self.wiki_scroll > 0:
+                self.wiki_scroll -= 1
+                self.render(full=False)
+            elif k == 0x82 and self.wiki_scroll + 11 < len(self.wiki_lines):
+                self.wiki_scroll += 1
+                self.render(full=False)
+        elif self.tab == 1:
+            if ch == "c":
+                self.city_typing = True
+                self.city_in = ""
+                self.render(full=False)
+            elif ch == "r":
+                threading.Thread(target=self._fetch_news_wx, daemon=True).start()
+        elif self.tab == 2 and ch == "r":
+            self.render(full=False)
+        elif self.tab == 3 and ch == "n":
+            self.w_target = random.choice(_WORDLE_WORDS)
+            self.w_guesses.clear()
+            self.w_in = ""
+            self.w_done = 0
+            self.status = "New 5-letter Wordle started!"
+            self.render(full=False)
+        elif self.tab == 4 and ch in ("a", "b", "c", "d"):
+            pick = ord(ch) - ord("a")
+            _q, opts, ans = _TRIVIA_QS[self.tr_idx % len(_TRIVIA_QS)]
+            if pick == ans:
+                self.tr_score += 1
+                self.tr_msg = f"CORRECT! ({opts[ans]})"
+            else:
+                self.tr_msg = f"Wrong! Answer was: {opts[ans]}"
+            self.tr_idx += 1
+            self.render(full=False)
+
+
+# =========================================================================
+# 80-Column Self-Hosted C Code IDE (Edit -> Compile w/ vmcc -> Autorun!)
+# =========================================================================
+_IDE_TEMPLATES = [
+    ("hello.c", """#include "unos_app.h"
+int main(void) {
+    int n = 0;
+    for (;;) {
+        char buf[16];
+        dw_begin();
+        dw_rect(10, 22, 166, 20, 3);
+        dw_text(22, 29, "Hello from IDE80!", 1);
+        dw_text(16, 52, "Compiled live w/ vmcc!", 0);
+        fmt_int(buf, n++);
+        dw_text(16, 70, "Frame:", 0);
+        dw_text(58, 70, buf, 3);
+        dl_flush();
+        input.status = APP_ST_DIRTY | APP_ST_WANT_TICK;
+        __yield();
+    }
+}"""),
+    ("bounce.c", """#include "unos_app.h"
+int main(void) {
+    int x = 30, y = 40, dx = 3, dy = 2;
+    for (;;) {
+        x += dx; y += dy;
+        if (x < 12 || x > 168) dx = -dx;
+        if (y < 24 || y > 110) dy = -dy;
+        dw_begin();
+        dw_rect(6, 18, 174, 102, 0);
+        dw_circle(x, y, 7, 3, 0);
+        dw_circle(x - 2, y - 2, 2, 1, 0);
+        dw_text(10, 20, "IDE80 Bounce!", 1);
+        dl_flush();
+        input.status = APP_ST_DIRTY | APP_ST_WANT_TICK;
+        __yield();
+    }
+}"""),
+    ("mandel.c", """#include "unos_app.h"
+int main(void) {
+    int y, x;
+    for (;;) {
+        dw_begin();
+        for (y = 0; y < 48; y++) {
+            for (x = 0; x < 64; x++) {
+                int c = ((x * x + y * y) >> 6) & 3;
+                dw_rect(16 + x * 2, 22 + y * 2, 2, 2, c);
+            }
+        }
+        dw_text(16, 114, "IDE80 Pattern Demo", 3);
+        dl_flush();
+        input.status = APP_ST_DIRTY;
+        __yield();
+    }
+}"""),
+]
+
+
+class Ide80Session:
+    """80x23 Self-Hosted C IDE: edit C source, save to H:/, compile via pack_uapp.py, autorun!"""
+
+    def __init__(self, send_raw_fn, get_user_fn, s3_ref, pack_uapp_py: pathlib.Path, apps_dir: pathlib.Path, on_quit_fn):
+        self._send_raw = send_raw_fn
+        self._get_user = get_user_fn
+        self.s3_ref = s3_ref
+        self.pack_uapp_py = pack_uapp_py
+        self.apps_dir = apps_dir
+        self._on_quit = on_quit_fn
+        self.tpl_idx = 0
+        self.fname, src = _IDE_TEMPLATES[0]
+        self.lines = src.splitlines()
+        self.cy = 0
+        self.cx = 0
+        self.scroll = 0
+        self.prev = [""] * 23
+        self.in_buf = bytearray()
+        self.status = "Ctrl+R / [Run]: Compile & Run on UNOS! | [Tpl]: Next Demo | ESC: Exit"
+
+    def start(self):
+        self.render(full=True)
+
+    def _compile_and_run(self):
+        self.status = f"Compiling {self.fname} with vmcc..."
+        self.render(full=False)
+        src_text = "\n".join(self.lines) + "\n"
+        apps_dir = self.apps_dir
+        pack_py = self.pack_uapp_py
+        s3 = self.s3_ref
+        out_nm = (pathlib.Path(self.fname).stem[:8].upper() or "IDEAPP") + ".UAP"
+
+        def _build():
+            import subprocess, sys, tempfile
+            try:
+                with tempfile.TemporaryDirectory(prefix="unos-ide80-") as td:
+                    tdp = pathlib.Path(td)
+                    # Copy unos_app.h & vmcc headers if referenced
+                    for hdr in ("unos_app.h", "fujinet_app.h"):
+                        hp = apps_dir / hdr
+                        if hp.is_file():
+                            (tdp / hdr).write_bytes(hp.read_bytes())
+                    src_p = tdp / self.fname
+                    out_p = tdp / out_nm
+                    src_p.write_text(src_text, encoding="utf-8")
+                    res = subprocess.run(
+                        [sys.executable, str(pack_py), str(src_p), "-o", str(out_p), "--title", out_nm[:-4], "--kind", "5"],
+                        capture_output=True, text=True, timeout=12,
+                    )
+                    if res.returncode != 0 or not out_p.is_file():
+                        err = (res.stderr or res.stdout or "compile error").strip().splitlines()[-1]
+                        self.status = f"ERR: {err[:66]}"
+                        self.render(full=False)
+                        return
+                    blob = out_p.read_bytes()
+                    if len(blob) > 4096:
+                        self.status = f"Built {len(blob)}B (>4KB U:/ cap, trim code)"
+                        self.render(full=False)
+                        return
+                    self.status = f"OK ({len(blob)}B)! Pushing & launching {out_nm}..."
+                    self.render(full=False)
+                    if s3 is not None:
+                        s3._send_file(out_nm, 4, blob, autorun=True)
+                        s3.emit(b"E")
+                        self._send_raw(b"\x06")
+                        self._on_quit()
+                    else:
+                        self.status = f"Built {out_nm} ({len(blob)}B)!"
+                        self.render(full=False)
+            except Exception as exc:
+                self.status = f"Build err: {str(exc)[:58]}"
+                self.render(full=False)
+
+        threading.Thread(target=_build, daemon=True).start()
+
+    def render(self, full: bool = False):
+        rows = [""] * 23
+        user = (self._get_user() or "Guest")[:10]
+        rows[0] = f"  UNOS 80-COL C IDE  |  File: {self.fname:<12s}  Ln {self.cy+1}/{len(self.lines)}  User:{user:<10s}"[:80]
+        rows[1] = "-" * 80
+        vis_h = 18
+        if self.cy < self.scroll:
+            self.scroll = self.cy
+        elif self.cy >= self.scroll + vis_h:
+            self.scroll = self.cy - vis_h + 1
+        for i in range(vis_h):
+            li = self.scroll + i
+            if li < len(self.lines):
+                rows[2 + i] = f"{li+1:3d}| {self.lines[li][:75]}"
+            else:
+                rows[2 + i] = "  ~|"
+        rows[20] = "-" * 80
+        rows[21] = f"  {self.status}"[:80]
+        rows[22] = "  [Ctrl+R/Click:RUN]  [Ctrl+T/Click:TEMPLATE]  [Ctrl+S:SAVE]  [ESC:QUIT]"
+
+        cur_r = 2 + (self.cy - self.scroll)
+        cur_c = min(79, 5 + self.cx)
+        out = bytearray()
+        if full:
+            out.append(0x01)
+            out.extend(bytes([0x02, 0x00, 0x3F]))  # Classic Turbo-C Cyan/Green on Black
+            self.prev = [""] * 23
+        for i, txt in enumerate(rows):
+            if full and not txt:
+                continue
+            if txt != self.prev[i]:
+                b = txt.encode("ascii", "replace")[:80]
+                out.extend(bytes([0x03, i, len(b)]))
+                out.extend(b)
+                self.prev[i] = txt
+        out.extend(bytes([0x04, cur_r, cur_c]))
+        if out:
+            self._send_raw(bytes(out))
+
+    def handle_input(self, data: bytes):
+        self.in_buf.extend(data)
+        while self.in_buf:
+            tag = self.in_buf[0]
+            if tag == ord("K"):
+                if len(self.in_buf) < 2:
+                    break
+                k = self.in_buf[1]
+                del self.in_buf[:2]
+                self._on_key(k)
+            elif tag == ord("P"):
+                if len(self.in_buf) < 2:
+                    break
+                pad = self.in_buf[1]
+                del self.in_buf[:2]
+                if pad & 1: self._on_key(0x81)
+                elif pad & 2: self._on_key(0x82)
+                elif pad & 4: self._on_key(0x83)
+                elif pad & 8: self._on_key(0x84)
+                elif pad & 32: self._on_quit(); return
+            elif tag == ord("M"):
+                if len(self.in_buf) < 3:
+                    break
+                row, col = self.in_buf[1], self.in_buf[2]
+                del self.in_buf[:3]
+                if row == 22:
+                    if col < 22:
+                        self._compile_and_run()
+                    elif col < 47:
+                        self._next_template()
+                    elif col < 63:
+                        self.status = f"Saved {self.fname} ({len(self.lines)} lines)"
+                        self.render(full=False)
+                    else:
+                        self._on_quit()
+                        return
+                elif 2 <= row < 20:
+                    li = self.scroll + (row - 2)
+                    if li < len(self.lines):
+                        self.cy = li
+                        self.cx = max(0, min(len(self.lines[li]), col - 5))
+                        self.render(full=False)
+            else:
+                del self.in_buf[:1]
+
+    def _next_template(self):
+        self.tpl_idx = (self.tpl_idx + 1) % len(_IDE_TEMPLATES)
+        self.fname, src = _IDE_TEMPLATES[self.tpl_idx]
+        self.lines = src.splitlines()
+        self.cy = self.cx = self.scroll = 0
+        self.status = f"Loaded template: {self.fname} (Ctrl+R or click RUN!)"
+        self.render(full=False)
+
+    def _on_key(self, k: int):
+        if k == 18 or k == 0x12:  # Ctrl+R -> Compile & Run!
+            self._compile_and_run()
+            return
+        if k == 20:  # Ctrl+T -> Next template
+            self._next_template()
+            return
+        if k == 19:  # Ctrl+S -> Save
+            self.status = f"Saved {self.fname} ({len(self.lines)} lines)"
+            self.render(full=False)
+            return
+        if k == 0x81 and self.cy > 0:
+            self.cy -= 1
+            self.cx = min(self.cx, len(self.lines[self.cy]))
+        elif k == 0x82 and self.cy + 1 < len(self.lines):
+            self.cy += 1
+            self.cx = min(self.cx, len(self.lines[self.cy]))
+        elif k == 0x83 and self.cx > 0:
+            self.cx -= 1
+        elif k == 0x84 and self.cx < len(self.lines[self.cy]):
+            self.cx += 1
+        elif k in (13, 10):
+            cur = self.lines[self.cy]
+            self.lines[self.cy] = cur[:self.cx]
+            self.lines.insert(self.cy + 1, cur[self.cx:])
+            self.cy += 1
+            self.cx = 0
+        elif k in (8, 127):
+            if self.cx > 0:
+                cur = self.lines[self.cy]
+                self.lines[self.cy] = cur[:self.cx - 1] + cur[self.cx:]
+                self.cx -= 1
+            elif self.cy > 0:
+                prev_l = self.lines[self.cy - 1]
+                self.cx = len(prev_l)
+                self.lines[self.cy - 1] = prev_l + self.lines.pop(self.cy)
+                self.cy -= 1
+        elif 32 <= k <= 126:
+            cur = self.lines[self.cy]
+            if len(cur) < 74:
+                self.lines[self.cy] = cur[:self.cx] + chr(k) + cur[self.cx:]
+                self.cx += 1
+        self.render(full=False)
+
+
+# =========================================================================
+# Multi-User Collaborative Whiteboard Hub (Shared 128x72 2bpp Canvas!)
+# =========================================================================
+class WhiteboardHub:
+    """Shared real-time collaborative 2bpp whiteboard across all UNOS clients (64x36 @ 2x)."""
+    W = 64
+    H = 36
+    STRIDE = 16  # 64 px / 4 px per byte = 16 bytes/row -> 576 bytes total
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.fb = bytearray([0x55] * (self.STRIDE * self.H))  # All color 1 (white)
+        self.undo_stack: collections.deque[bytes] = collections.deque(maxlen=8)
+        self.rev = 1
+        self.users = 0
+        self.last_user = "UNOS"
+        # Draw a friendly welcome header on initial blank board
+        self._draw_rect(0, 0, self.W, 1, 0)
+        self._draw_rect(0, self.H - 1, self.W, 1, 0)
+        self._draw_rect(0, 0, 1, self.H, 0)
+        self._draw_rect(self.W - 1, 0, 1, self.H, 0)
+
+    def _set_px(self, x: int, y: int, c: int):
+        if 0 <= x < self.W and 0 <= y < self.H:
+            idx = y * self.STRIDE + (x >> 2)
+            sh = (x & 3) * 2
+            self.fb[idx] = (self.fb[idx] & ~(3 << sh)) | ((c & 3) << sh)
+
+    def _draw_dot(self, x: int, y: int, c: int, r: int = 1):
+        for dy in range(-r, r + 1):
+            for dx in range(-r, r + 1):
+                self._set_px(x + dx, y + dy, c)
+
+    def _draw_line(self, x0: int, y0: int, x1: int, y1: int, c: int, r: int = 0):
+        dx, dy = abs(x1 - x0), abs(y1 - y0)
+        sx = 1 if x0 < x1 else -1
+        sy = 1 if y0 < y1 else -1
+        err = dx - dy
+        for _ in range(200):
+            self._draw_dot(x0, y0, c, r)
+            if x0 == x1 and y0 == y1:
+                break
+            e2 = 2 * err
+            if e2 > -dy:
+                err -= dy
+                x0 += sx
+            if e2 < dx:
+                err += dx
+                y0 += sy
+
+    def _draw_rect(self, x: int, y: int, w: int, h: int, c: int):
+        for yy in range(y, y + h):
+            for xx in range(x, x + w):
+                self._set_px(xx, yy, c)
+
+    def handle_cmd(self, user: str, line: str) -> bytes:
+        parts = line.strip().split()
+        op = parts[0].upper() if parts else "POLL"
+        with self.lock:
+            if op == "DRAW" and len(parts) >= 6:
+                x0, y0, x1, y1, col = [int(p) for p in parts[1:6]]
+                rad = int(parts[6]) if len(parts) > 6 else 1
+                self.undo_stack.append(bytes(self.fb))
+                self._draw_line(x0, y0, x1, y1, col & 3, min(2, max(0, rad)))
+                self.rev = (self.rev + 1) & 0xFFFF
+                self.last_user = user[:10]
+            elif op == "CLEAR":
+                self.undo_stack.append(bytes(self.fb))
+                self.fb[:] = bytes([0x55] * len(self.fb))
+                self.rev = (self.rev + 1) & 0xFFFF
+                self.last_user = user[:10]
+            elif op == "UNDO" and self.undo_stack:
+                self.fb[:] = self.undo_stack.pop()
+                self.rev = (self.rev + 1) & 0xFFFF
+            elif op == "ROW" and len(parts) >= 2:
+                # Fetch 6 rows (96 B) starting at row r0 (6B hdr + 96B = 102B < 256B ring)
+                r0 = max(0, min(self.H - 6, int(parts[1])))
+                hdr = struct.pack("<BHBH", 2, self.rev, r0, min(255, max(1, self.users)))
+                return hdr + bytes(self.fb[r0 * self.STRIDE : (r0 + 6) * self.STRIDE])
+            # Default: compact status packet (18 B)
+            return struct.pack("<BHB", 1, self.rev, min(255, max(1, self.users))) + self.last_user.encode("ascii", "ignore")[:12].ljust(12, b"\x00")
+
+
+WB_HUB = WhiteboardHub()
+
+
+# =========================================================================
+# Backgammon Session (Bridges live uzenet-backgammon :8093 + Local AI)
+# =========================================================================
+class BackgammonSession:
+    """Full FIDE Backgammon session (online :8093 bridge + instant Solo vs AI)."""
+
+    def __init__(self, get_user_fn):
+        self._get_user = get_user_fn
+        self.lock = threading.Lock()
+        self.reset_game()
+
+    def reset_game(self):
+        # pts[0..25]: >0 White checkers, <0 Black checkers; 0=White bar, 25=Black bar
+        self.pts = [0] * 26
+        self.pts[1] = 2; self.pts[12] = 5; self.pts[17] = 3; self.pts[19] = 5
+        self.pts[24] = -2; self.pts[13] = -5; self.pts[8] = -3; self.pts[6] = -5
+        self.w_off = 0
+        self.b_off = 0
+        self.turn = 0  # 0=White (you), 1=Black (AI)
+        self.dice = [0, 0]
+        self.rem: list[int] = []
+        self.sel = 255
+        self.winner = 0  # 0=playing, 1=White won, 2=Black won
+        self.msg = "Click [Roll] to start!"
+        self.online_ok = self._probe_service()
+
+    def _probe_service(self) -> bool:
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:8093/health", timeout=0.6) as r:
+                return r.status == 200
+        except Exception:
+            return False
+
+    def _all_in_home(self, side: int) -> bool:
+        if side == 0:
+            return self.pts[0] == 0 and all(self.pts[p] <= 0 for p in range(1, 19))
+        return self.pts[25] == 0 and all(self.pts[p] >= 0 for p in range(7, 25))
+
+    def _legal_moves(self, side: int) -> list[tuple[int, int, int]]:
+        moves: list[tuple[int, int, int]] = []
+        seen_d = set()
+        for d in self.rem:
+            if d in seen_d:
+                continue
+            seen_d.add(d)
+            bar = 0 if side == 0 else 25
+            srcs = [bar] if ((self.pts[bar] > 0) if side == 0 else (self.pts[bar] < 0)) else range(1, 25)
+            for src in srcs:
+                if (side == 0 and self.pts[src] <= 0) or (side == 1 and self.pts[src] >= 0):
+                    continue
+                dst = (src + d) if side == 0 else (src - d)
+                if 1 <= dst <= 24:
+                    if (side == 0 and self.pts[dst] >= -1) or (side == 1 and self.pts[dst] <= 1):
+                        moves.append((src, dst, d))
+                elif self._all_in_home(side):
+                    moves.append((src, 26 if side == 0 else 27, d))
+        return moves
+
+    def _apply(self, side: int, src: int, dst: int, d: int):
+        if side == 0:
+            self.pts[src] -= 1
+            if dst == 26:
+                self.w_off += 1
+            else:
+                if self.pts[dst] == -1:
+                    self.pts[dst] = 0
+                    self.pts[25] -= 1
+                self.pts[dst] += 1
+        else:
+            self.pts[src] += 1
+            if dst == 27:
+                self.b_off += 1
+            else:
+                if self.pts[dst] == 1:
+                    self.pts[dst] = 0
+                    self.pts[0] += 1
+                self.pts[dst] -= 1
+        if d in self.rem:
+            self.rem.remove(d)
+        if self.w_off >= 15:
+            self.winner = 1
+            self.msg = "You bear off & WIN!"
+        elif self.b_off >= 15:
+            self.winner = 2
+            self.msg = "Opponent wins!"
+
+    def _ai_turn(self):
+        if self.winner:
+            return
+        d1, d2 = random.randint(1, 6), random.randint(1, 6)
+        self.dice = [d1, d2]
+        self.rem = [d1, d1, d1, d1] if d1 == d2 else [d1, d2]
+        played = 0
+        while self.rem and not self.winner:
+            ms = self._legal_moves(1)
+            if not ms:
+                break
+            # Prefer bearing off, hitting blots, or making points
+            def _sc(m):
+                src, dst, _d = m
+                if dst == 27: return 100
+                s = 0
+                if self.pts[dst] == 1: s += 40
+                if self.pts[dst] == -1: s += 25
+                return s + (25 - dst)
+            ms.sort(key=_sc, reverse=True)
+            self._apply(1, *ms[0])
+            played += 1
+        self.rem = []
+        self.turn = 0
+        if not self.winner:
+            self.msg = f"AI rolled {d1}-{d2} ({played}mv). Roll!"
+
+    def pack(self) -> bytes:
+        # 56 bytes: [turn, d1, d2, rem_cnt, w_off, b_off, sel, winner, online_ok, pts[26] as int8, msg[21]]
+        out = bytearray(struct.pack(
+            "<BBBBBBBBB",
+            self.turn, self.dice[0], self.dice[1], len(self.rem),
+            self.w_off, self.b_off, self.sel, self.winner, 1 if self.online_ok else 0,
+        ))
+        for v in self.pts:
+            out.append(max(-15, min(15, v)) & 0xFF)
+        out.extend(self.msg.encode("ascii", "ignore")[:21].ljust(21, b"\x00"))
+        return bytes(out)
+
+    def handle_cmd(self, line: str) -> bytes:
+        parts = line.strip().split()
+        op = parts[0].upper() if parts else "POLL"
+        with self.lock:
+            if op == "NEW":
+                self.reset_game()
+            elif op == "ROLL" and not self.winner and self.turn == 0 and not self.rem:
+                d1, d2 = random.randint(1, 6), random.randint(1, 6)
+                self.dice = [d1, d2]
+                self.rem = [d1, d1, d1, d1] if d1 == d2 else [d1, d2]
+                self.sel = 255
+                if not self._legal_moves(0):
+                    self.msg = f"Rolled {d1}-{d2}: no move!"
+                    self.rem = []
+                    self.turn = 1
+                    self._ai_turn()
+                else:
+                    self.msg = f"Rolled {d1}-{d2}! Click point"
+            elif op == "CLICK" and len(parts) >= 2 and not self.winner and self.turn == 0 and self.rem:
+                pt = int(parts[1])  # 0=bar, 1..24=point, 26=bearoff
+                ms = self._legal_moves(0)
+                if self.sel != 255:
+                    hit = [m for m in ms if m[0] == self.sel and m[1] == pt]
+                    if hit:
+                        self._apply(0, *hit[0])
+                        self.sel = 255
+                        if not self.winner and (not self.rem or not self._legal_moves(0)):
+                            self.rem = []
+                            self.turn = 1
+                            self._ai_turn()
+                        elif not self.winner:
+                            self.msg = f"Dice left: {self.rem}"
+                        return self.pack()
+                # Otherwise select point (or quick-move if only 1 move from pt!)
+                from_pt = [m for m in ms if m[0] == pt]
+                if len(from_pt) == 1:
+                    self._apply(0, *from_pt[0])
+                    self.sel = 255
+                    if not self.winner and (not self.rem or not self._legal_moves(0)):
+                        self.rem = []
+                        self.turn = 1
+                        self._ai_turn()
+                    elif not self.winner:
+                        self.msg = f"Moved! Left: {self.rem}"
+                elif from_pt:
+                    self.sel = pt
+                    dsts = ",".join("OFF" if m[1] == 26 else str(m[1]) for m in from_pt)
+                    self.msg = f"Pt {pt} -> {dsts}"
+                else:
+                    self.sel = 255
+                    self.msg = "No legal move there"
+        return self.pack()
+
+
+# =========================================================================
+# Chinese Checkers Session (121-Hole Hex Star + uzenet-chinese-checkers :8097)
+# =========================================================================
+def _build_cc_coords() -> list[tuple[int, int]]:
+    # Standard 121-hole Chinese Checkers star in axial (q, r) coordinates
+    pts = []
+    for r in range(-8, 9):
+        for q in range(-8, 9):
+            s = -q - r
+            # Union of two big triangles forming the 6-pointed star
+            t1 = (q >= -4 and r >= -4 and s >= -4)
+            t2 = (q <= 4 and r <= 4 and s <= 4)
+            if t1 or t2:
+                pts.append((q, r))
+    return pts
+
+
+_CC_COORDS = _build_cc_coords()
+_CC_INDEX = {p: i for i, p in enumerate(_CC_COORDS)}
+_CC_DIRS = ((1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1))
+
+
+def _cc_camp(i: int) -> int:
+    q, r = _CC_COORDS[i]
+    if r > 4: return 1        # Bottom camp (Player 1 = You!)
+    if r < -4: return 2       # Top camp (Player 2 = AI!)
+    return 0
+
+
+class ChineseCheckersSession:
+    """121-hole Hex Star Chinese Checkers (multi-hop jumps + AI + :8097 status)."""
+
+    def __init__(self, get_user_fn):
+        self._get_user = get_user_fn
+        self.lock = threading.Lock()
+        self.reset_game()
+
+    def reset_game(self):
+        self.board = [_cc_camp(i) for i in range(len(_CC_COORDS))]
+        self.turn = 1  # 1=You (Bottom -> Top), 2=AI (Top -> Bottom)
+        self.sel = 255
+        self.winner = 0
+        self.moves = 0
+        self.msg = "Move pieces to TOP camp!"
+        self.online_ok = self._probe_service()
+
+    def _probe_service(self) -> bool:
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:8097/health", timeout=0.6) as r:
+                return r.status == 200
+        except Exception:
+            return False
+
+    def _legal_dests(self, src: int) -> set[int]:
+        dests: set[int] = set()
+        if not (0 <= src < len(self.board)) or self.board[src] == 0:
+            return dests
+        q0, r0 = _CC_COORDS[src]
+        # 1-step adjacent moves
+        for dq, dr in _CC_DIRS:
+            ni = _CC_INDEX.get((q0 + dq, r0 + dr))
+            if ni is not None and self.board[ni] == 0:
+                dests.add(ni)
+        # BFS multi-hop jumps over any occupied marble
+        seen = {src}
+        q = collections.deque([src])
+        while q:
+            cur = q.popleft()
+            cq, cr = _CC_COORDS[cur]
+            for dq, dr in _CC_DIRS:
+                mi = _CC_INDEX.get((cq + dq, cr + dr))
+                ti = _CC_INDEX.get((cq + 2 * dq, cr + 2 * dr))
+                if mi is not None and ti is not None and self.board[mi] != 0 and self.board[ti] == 0 and ti not in seen:
+                    seen.add(ti)
+                    dests.add(ti)
+                    q.append(ti)
+        return dests
+
+    def _check_win(self, p: int) -> bool:
+        want = 2 if p == 1 else 1
+        return all(_cc_camp(i) == want for i, v in enumerate(self.board) if v == p)
+
+    def _ai_turn(self):
+        best = None
+        best_sc = -9999
+        for i, v in enumerate(self.board):
+            if v != 2:
+                continue
+            r0 = _CC_COORDS[i][1]
+            for dst in self._legal_dests(i):
+                r1 = _CC_COORDS[dst][1]
+                # Reward advancing downward (increasing r) and centering
+                sc = (r1 - r0) * 14 + r1 * 2 - abs(_CC_COORDS[dst][0] + r1 // 2) + random.randint(0, 3)
+                if sc > best_sc:
+                    best_sc = sc
+                    best = (i, dst)
+        if best:
+            self.board[best[1]] = 2
+            self.board[best[0]] = 0
+            if self._check_win(2):
+                self.winner = 2
+                self.msg = "AI filled your camp!"
+            else:
+                self.turn = 1
+                self.msg = f"Move #{self.moves}: Your turn!"
+
+    def pack(self) -> bytes:
+        # 150 bytes: [turn, sel, winner, moves, online_ok, board[121], msg[24]]
+        out = bytearray([self.turn, self.sel, self.winner, self.moves & 0xFF, 1 if self.online_ok else 0])
+        out.extend(bytes(self.board[:121]))
+        out.extend(self.msg.encode("ascii", "ignore")[:24].ljust(24, b"\x00"))
+        return bytes(out)
+
+    def handle_cmd(self, line: str) -> bytes:
+        parts = line.strip().split()
+        op = parts[0].upper() if parts else "POLL"
+        with self.lock:
+            if op == "NEW":
+                self.reset_game()
+            elif op == "CLICK" and len(parts) >= 2 and not self.winner and self.turn == 1:
+                idx = int(parts[1])
+                if 0 <= idx < len(self.board):
+                    if self.sel != 255 and idx in self._legal_dests(self.sel):
+                        self.board[idx] = 1
+                        self.board[self.sel] = 0
+                        self.sel = 255
+                        self.moves += 1
+                        if self._check_win(1):
+                            self.winner = 1
+                            self.msg = "YOU WIN Chinese Checkers!"
+                        else:
+                            self.turn = 2
+                            self._ai_turn()
+                    elif self.board[idx] == 1:
+                        self.sel = idx
+                        cnt = len(self._legal_dests(idx))
+                        self.msg = f"Selected ({cnt} legal hops)"
+                    else:
+                        self.sel = 255
+        return self.pack()

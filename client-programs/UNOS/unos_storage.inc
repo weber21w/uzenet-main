@@ -15,6 +15,7 @@
 #define CLIP_MAX_LEN      255u
 #define FS_SPI_ADDR    0x0700u    /* 0x0700..0x0AFF: 32 x 24 B directory cache */
 #define FS_MAX_FILES       32u
+#define DESK_PIN_SPI   0x1780u    /* 0x1780..0x17BF: 6 x 10 B customizable desktop pins */
 #define CMD_HIST_SPI   0x1800u    /* 0x1800..0x1BFF: 16 x 64 B Cmd input history */
 #define CMD_HIST_MAX       16u
 #define CMD_SPI_ADDR   0x1C00u    /* 0x1C00..0x1FFF: 32 x 32 B Cmd scrollback (1024 B) */
@@ -39,7 +40,10 @@
 #define ASSET_OFF_ARP     1175u   /*  48 B: 3 x 16 B arp notes */
 #define ASSET_OFF_BASS    1223u   /*  48 B: 3 x 16 B bass notes */
 #define ASSET_OFF_TNAMES  1271u   /*  51 B: 3 x 17 B track names */
-#define ASSET_TOTAL_BYTES 1322u
+#define ASSET_OFF_MCNT    1322u   /*   4 B: Start submenu counts[4] */
+#define ASSET_OFF_MITEMS  1326u   /* 576 B: 48 x 12 B Start submenu labels */
+#define ASSET_OFF_MACTS   1902u   /* 480 B: 48 x 10 B Start submenu actions */
+#define ASSET_TOTAL_BYTES 2382u
 
 static uint8_t  assets_loaded = 0u;
 
@@ -72,7 +76,6 @@ static uint8_t cur_wallpaper = 0u; /* 0=Solid (default off), 1..4=Tiled, 5=Custo
 static uint8_t uze_return_en = 1u; /* 0=OFF, 1=1x RAM-only, 2=SHELL sticky (AT+UNRETURN) */
 static uint8_t uze_hide_pres = 0u; /* 0=SHOW (default ON), 1=HIDE (AT+UNPRESENCE) */
 static uint8_t uze_bl6_sync  = 0u; /* bit0=sync theme, bit1=sync presence on BL6 exit */
-static uint8_t ctrl_pal_sel = 0u;  /* 0..3 = WS[0..3], 4..7 = TB[0..3] */
 
 /* Clipboard state (text lives in SPI RAM Bank 1 at CLIP_SPI_ADDR) */
 static uint8_t clip_len = 0u;
