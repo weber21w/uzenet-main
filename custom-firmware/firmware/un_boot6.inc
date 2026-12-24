@@ -229,6 +229,10 @@ static bool un_boot6_nvs_load_prefs(void *ctx, UnBoot6Prefs *out)
     return (err == ESP_OK && sz >= offsetof(UnBoot6Prefs, lan_push));
 }
 
+/* RAM-only one-shot handoff buffers (survive AVR reboot/reset with 0 flash writes!) */
+static char un_boot6_ram_return[13];
+static char un_boot6_ram_boot[24];
+
 static bool un_boot6_nvs_save_prefs(void *ctx, const UnBoot6Prefs *in)
 {
     (void)ctx;
@@ -238,6 +242,14 @@ static bool un_boot6_nvs_save_prefs(void *ctx, const UnBoot6Prefs *in)
     nvs_handle_t nh = 0;
     if (nvs_open("un_boot6", NVS_READWRITE, &nh) != ESP_OK) {
         return false;
+    }
+    /* Skip NVS flash write completely when prefs blob is unchanged! */
+    UnBoot6Prefs cur;
+    size_t sz = sizeof(cur);
+    if (nvs_get_blob(nh, "prefs", &cur, &sz) == ESP_OK &&
+        sz == sizeof(*in) && memcmp(&cur, in, sizeof(*in)) == 0) {
+        nvs_close(nh);
+        return true;
     }
     esp_err_t err = nvs_set_blob(nh, "prefs", in, sizeof(*in));
     if (err == ESP_OK) {
@@ -269,25 +281,61 @@ static bool un_boot6_sanitize_83(const char *src, char dst[13])
     return true;
 }
 
+static bool un_boot6_sanitize_target(const char *src, char dst[24])
+{
+    size_t n = 0u;
+    while (src[n] != '\0') {
+        unsigned char c = (unsigned char)src[n];
+        if (n >= 23u) {
+            return false;
+        }
+        if (c >= 'a' && c <= 'z') {
+            c = (unsigned char)(c - 32u);
+        }
+        bool ok = (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+                  c == '.' || c == '_' || c == '-' || c == '@' || c == ':' || c == '/';
+        if (!ok) {
+            return false;
+        }
+        dst[n++] = (char)c;
+    }
+    dst[n] = '\0';
+    return true;
+}
+
+static void un_boot6_load_or_default(UnBoot6Prefs *p)
+{
+    if (!un_boot6_nvs_load_prefs(NULL, p) || p->magic != BL6_PREFS_MAGIC ||
+        p->version < 1u || p->version > BL6_PREFS_VERSION) {
+        un_boot6_default_prefs(p);
+    }
+    p->magic = BL6_PREFS_MAGIC;
+    p->version = BL6_PREFS_VERSION;
+    p->return_rom[12] = '\0';
+}
+
 /* AT+UNRETURN? -> +UNRETURN:"<rom>",<sticky> */
 static uint8_t un_return_query(uint8_t *cmd_name)
 {
     (void)cmd_name;
-    UnBoot6Prefs p;
-    if (!un_boot6_nvs_load_prefs(NULL, &p) || p.magic != BL6_PREFS_MAGIC || p.version < 2u) {
-        un_boot6_default_prefs(&p);
-    }
-    p.return_rom[12] = '\0';
     char reply[48];
-    int n = snprintf(reply, sizeof(reply), "+UNRETURN:\"%s\",%u\r\n",
+    int n;
+    if (un_boot6_ram_return[0] != '\0') {
+        n = snprintf(reply, sizeof(reply), "+UNRETURN:\"%s\",0\r\n", un_boot6_ram_return);
+    } else {
+        UnBoot6Prefs p;
+        un_boot6_load_or_default(&p);
+        n = snprintf(reply, sizeof(reply), "+UNRETURN:\"%s\",%u\r\n",
                      p.return_rom, (unsigned)(p.return_sticky ? 1u : 0u));
+    }
     if (n > 0) {
         esp_at_port_write_data((uint8_t *)reply, n);
     }
     return ESP_AT_RESULT_CODE_OK;
 }
 
-/* AT+UNRETURN="UNOS.UZE"[,<0|1>]  or  AT+UNRETURN="" to clear */
+/* AT+UNRETURN="UNOS.UZE"[,<0|1>]  or  AT+UNRETURN="" to clear
+ * sticky=0 (default one-shot) is RAM-only (0 ESP8266 flash writes!). */
 static uint8_t un_return_setup(uint8_t para_num)
 {
     if (para_num < 1u || para_num > 2u) {
@@ -308,15 +356,115 @@ static uint8_t un_return_setup(uint8_t para_num)
     if (!un_boot6_sanitize_83((const char *)rom_str, clean)) {
         return ESP_AT_RESULT_CODE_ERROR;
     }
-    UnBoot6Prefs p;
-    if (!un_boot6_nvs_load_prefs(NULL, &p) || p.magic != BL6_PREFS_MAGIC ||
-        (p.version != 1u && p.version != BL6_PREFS_VERSION)) {
-        un_boot6_default_prefs(&p);
+    if (clean[0] != '\0' && sticky == 0) {
+        /* Transient one-shot return: store purely in ESP8266 DRAM (0 flash writes!) */
+        memcpy(un_boot6_ram_return, clean, sizeof(un_boot6_ram_return));
+        return ESP_AT_RESULT_CODE_OK;
     }
-    p.magic = BL6_PREFS_MAGIC;
-    p.version = BL6_PREFS_VERSION;
+    un_boot6_ram_return[0] = '\0';
+    UnBoot6Prefs p;
+    un_boot6_load_or_default(&p);
+    if (clean[0] == '\0' && p.return_rom[0] == '\0' && p.return_sticky == 0u) {
+        return ESP_AT_RESULT_CODE_OK;
+    }
     memcpy(p.return_rom, clean, sizeof(p.return_rom));
     p.return_sticky = (clean[0] != '\0' && sticky != 0) ? 1u : 0u;
+    return un_boot6_nvs_save_prefs(NULL, &p) ? ESP_AT_RESULT_CODE_OK : ESP_AT_RESULT_CODE_ERROR;
+}
+
+/* AT+UNBOOT? / AT+UNBOOT="<target>" (RAM-only one-shot launch handoff, 0 flash writes) */
+static uint8_t un_boot_query(uint8_t *cmd_name)
+{
+    (void)cmd_name;
+    char reply[48];
+    int n = snprintf(reply, sizeof(reply), "+UNBOOT:\"%s\"\r\n", un_boot6_ram_boot);
+    if (n > 0) {
+        esp_at_port_write_data((uint8_t *)reply, n);
+    }
+    return ESP_AT_RESULT_CODE_OK;
+}
+
+static uint8_t un_boot_setup(uint8_t para_num)
+{
+    if (para_num != 1u) {
+        return ESP_AT_RESULT_CODE_ERROR;
+    }
+    uint8_t *tgt = NULL;
+    if (esp_at_get_para_as_str(0, &tgt) != ESP_AT_PARA_PARSE_RESULT_OK || !tgt) {
+        return ESP_AT_RESULT_CODE_ERROR;
+    }
+    char clean[24];
+    if (!un_boot6_sanitize_target((const char *)tgt, clean)) {
+        return ESP_AT_RESULT_CODE_ERROR;
+    }
+    memcpy(un_boot6_ram_boot, clean, sizeof(un_boot6_ram_boot));
+    return ESP_AT_RESULT_CODE_OK;
+}
+
+/* AT+UNPRESENCE? / AT+UNPRESENCE=<0|1> (1=SHOW default ON, 0=HIDE) */
+static uint8_t un_presence_query(uint8_t *cmd_name)
+{
+    (void)cmd_name;
+    UnBoot6Prefs p;
+    un_boot6_load_or_default(&p);
+    char reply[32];
+    int n = snprintf(reply, sizeof(reply), "+UNPRESENCE:%u\r\n",
+                     (unsigned)(p.hide_presence ? 0u : 1u));
+    if (n > 0) {
+        esp_at_port_write_data((uint8_t *)reply, n);
+    }
+    return ESP_AT_RESULT_CODE_OK;
+}
+
+static uint8_t un_presence_setup(uint8_t para_num)
+{
+    if (para_num != 1u) {
+        return ESP_AT_RESULT_CODE_ERROR;
+    }
+    int32_t vis = 1;
+    if (esp_at_get_para_as_digit(0, &vis) != ESP_AT_PARA_PARSE_RESULT_OK ||
+        (vis != 0 && vis != 1)) {
+        return ESP_AT_RESULT_CODE_ERROR;
+    }
+    UnBoot6Prefs p;
+    un_boot6_load_or_default(&p);
+    p.hide_presence = (vis == 0) ? 1u : 0u;
+    return un_boot6_nvs_save_prefs(NULL, &p) ? ESP_AT_RESULT_CODE_OK : ESP_AT_RESULT_CODE_ERROR;
+}
+
+/* AT+UNTHEME? / AT+UNTHEME=<fg>,<bg>,<accent> (RGB332 custom theme sync, change-checked) */
+static uint8_t un_theme_query(uint8_t *cmd_name)
+{
+    (void)cmd_name;
+    UnBoot6Prefs p;
+    un_boot6_load_or_default(&p);
+    char reply[40];
+    int n = snprintf(reply, sizeof(reply), "+UNTHEME:%u,%u,%u\r\n",
+                     (unsigned)p.custom_fg, (unsigned)p.custom_bg, (unsigned)p.custom_accent);
+    if (n > 0) {
+        esp_at_port_write_data((uint8_t *)reply, n);
+    }
+    return ESP_AT_RESULT_CODE_OK;
+}
+
+static uint8_t un_theme_setup(uint8_t para_num)
+{
+    if (para_num != 3u) {
+        return ESP_AT_RESULT_CODE_ERROR;
+    }
+    int32_t fg = 0, bg = 0, acc = 0;
+    if (esp_at_get_para_as_digit(0, &fg) != ESP_AT_PARA_PARSE_RESULT_OK ||
+        esp_at_get_para_as_digit(1, &bg) != ESP_AT_PARA_PARSE_RESULT_OK ||
+        esp_at_get_para_as_digit(2, &acc) != ESP_AT_PARA_PARSE_RESULT_OK ||
+        fg < 0 || fg > 255 || bg < 0 || bg > 255 || acc < 0 || acc > 255) {
+        return ESP_AT_RESULT_CODE_ERROR;
+    }
+    UnBoot6Prefs p;
+    un_boot6_load_or_default(&p);
+    p.theme_preset = BL6_THEME_CUSTOM;
+    p.custom_fg = (uint8_t)fg;
+    p.custom_bg = (uint8_t)bg;
+    p.custom_accent = (uint8_t)acc;
     return un_boot6_nvs_save_prefs(NULL, &p) ? ESP_AT_RESULT_CODE_OK : ESP_AT_RESULT_CODE_ERROR;
 }
 
@@ -325,9 +473,7 @@ static uint8_t un_push_query(uint8_t *cmd_name)
 {
     (void)cmd_name;
     UnBoot6Prefs p;
-    if (!un_boot6_nvs_load_prefs(NULL, &p) || p.magic != BL6_PREFS_MAGIC || p.version < 2u) {
-        un_boot6_default_prefs(&p);
-    }
+    un_boot6_load_or_default(&p);
     char reply[20];
     int n = snprintf(reply, sizeof(reply), "+UNPUSH:%u\r\n", (unsigned)(p.lan_push ? 1u : 0u));
     if (n > 0) {
@@ -347,12 +493,7 @@ static uint8_t un_push_setup(uint8_t para_num)
         return ESP_AT_RESULT_CODE_ERROR;
     }
     UnBoot6Prefs p;
-    if (!un_boot6_nvs_load_prefs(NULL, &p) || p.magic != BL6_PREFS_MAGIC ||
-        (p.version != 1u && p.version != BL6_PREFS_VERSION)) {
-        un_boot6_default_prefs(&p);
-    }
-    p.magic = BL6_PREFS_MAGIC;
-    p.version = BL6_PREFS_VERSION;
+    un_boot6_load_or_default(&p);
     p.lan_push = en ? 1u : 0u;
     return un_boot6_nvs_save_prefs(NULL, &p) ? ESP_AT_RESULT_CODE_OK : ESP_AT_RESULT_CODE_ERROR;
 }
@@ -823,6 +964,13 @@ static void un_boot6_probe_byte(uint8_t b)
             un_boot6_set_storage(un_boot6_ctx, un_boot6_roms, rom_cap, un_boot6_online, online_cap);
 #endif
 #if !defined(UN_NET_HOST_TEST)
+            if (un_boot6_ram_boot[0] != '\0') {
+                un_boot6_set_pending_boot(un_boot6_ctx, un_boot6_ram_boot);
+                un_boot6_ram_boot[0] = '\0';
+            } else if (un_boot6_ram_return[0] != '\0') {
+                un_boot6_set_ram_return(un_boot6_ctx, un_boot6_ram_return);
+                un_boot6_ram_return[0] = '\0';
+            }
             un_boot6_lan_refresh_ip(un_boot6_ctx);
 #endif
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)

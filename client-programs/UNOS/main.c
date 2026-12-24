@@ -1172,7 +1172,7 @@ static uint8_t prefs_save_flash(void) {
     p.theme = cur_theme;
     p.wallpaper = cur_wallpaper;
     p.uze_skip = uze_skip_warn;
-    p.uze_ret = uze_return_en;
+    p.uze_ret = (uint8_t)((uze_return_en & 3u) | (uze_hide_pres ? 4u : 0u));
     memcpy(p.c_ws, custom_ws, 4u);
     memcpy(p.c_tb, custom_tb, 4u);
     for (uint8_t i = 0; i < NUM_WINS; i++) {
@@ -1191,7 +1191,8 @@ static uint8_t prefs_load_flash(void) {
     memcpy(custom_tb, p.c_tb, 4u);
     cur_wallpaper = (p.wallpaper < NUM_WALLPAPERS) ? p.wallpaper : 0u;
     uze_skip_warn = p.uze_skip ? 1u : 0u;
-    uze_return_en = p.uze_ret ? 1u : 0u;
+    uze_return_en = ((p.uze_ret & 3u) <= 2u) ? (uint8_t)(p.uze_ret & 3u) : 1u;
+    uze_hide_pres = (p.uze_ret & 4u) ? 1u : 0u;
     apply_theme(p.theme < NUM_THEMES ? p.theme : 0u);
     for (uint8_t i = 0; i < NUM_WINS; i++) {
         if (p.wx[i] >= 0 && p.wx[i] + (int16_t)wins[i].w <= UZEOS_SCREEN_W) wins[i].x = p.wx[i];
@@ -1436,35 +1437,155 @@ static uint8_t dlg_err = 0u;
 
 static void mark_dlg_dirty(void) { mark_dirty_rect(DLG_X, DLG_Y, DLG_W + 2, DLG_H + 2); }
 
+static uint8_t has_ext_P(const char *name, PGM_P ext_p) __attribute__((noinline));
+
+static uint8_t is_uze_ent(const FsEntry *e) __attribute__((noinline));
+static uint8_t is_uze_ent(const FsEntry *e) {
+    return (uint8_t)(e->type == FS_TYPE_UZE || has_ext_P(e->name, PSTR(".UZE")));
+}
+
+static void spi_rb(uint16_t addr, uint8_t n) __attribute__((noinline));
+static void spi_rb(uint16_t addr, uint8_t n) {
+    UosSpiWrite(1u, addr, row_buf, n);
+}
+
+static uint8_t at_un_P(PGM_P cmd, const char *mid, PGM_P sfx) __attribute__((noinline));
+static uint8_t at_un_P(PGM_P cmd, const char *mid, PGM_P sfx) {
+    uart_puts_P(PSTR("AT+UN"));
+    uart_puts_P(cmd);
+    if (mid) while (*mid) uart_tx((uint8_t)*mid++);
+    if (sfx) uart_puts_P(sfx);
+    uart_puts_P(PSTR("\r\n"));
+    uint8_t prev = 0u;
+    for (uint16_t sp = 60000u; sp--; ) {
+        uint8_t b;
+        if (uart_rx_try(&b, NULL)) {
+            if (prev == 'O' && b == 'K') return 1u;
+            prev = b;
+        }
+    }
+    return 0u;
+}
+
+/* Exit COPROC, sync any changed BL6 prefs/boot/return over 9600-baud AT.
+ * ret_mode: 0=clear, 1=1x RAM-only (0 flash writes), 2=sticky shell. */
+static uint8_t unos_bl6_at_handoff(uint8_t ret_mode, const char *boot_target) __attribute__((noinline));
+static uint8_t unos_bl6_at_handoff(uint8_t ret_mode, const char *boot_target) {
+    (void)coproc_send_and_ack(COPROC_CMD_EXIT, NULL, 0);
+    uart_set_9600();
+    spin_wait(200u);
+    uart_flush_rx();
+    if (uze_bl6_sync & 1u) {
+        char *q = (char *)row_buf;
+        static const uint8_t idx[3] PROGMEM = { 1u, 0u, 3u };
+        for (uint8_t i = 0; i < 3u; i++) {
+            if (i) *q++ = ',';
+            fmt_i32(q, custom_ws[pgm_read_byte(&idx[i])]);
+            while (*q) q++;
+        }
+        (void)at_un_P(PSTR("THEME="), (const char *)row_buf, NULL);
+    }
+    if (uze_bl6_sync & 2u) {
+        row_buf[0] = (uint8_t)('1' - uze_hide_pres); row_buf[1] = 0u;
+        (void)at_un_P(PSTR("PRESENCE="), (const char *)row_buf, NULL);
+    }
+    uze_bl6_sync = 0u;
+    if (boot_target) (void)at_un_P(PSTR("BOOT=\""), boot_target, PSTR("\""));
+    return at_un_P(PSTR("RETURN=\""), NULL,
+                   ret_mode == 2u ? PSTR("UNOS.UZE\",1")
+                                  : (ret_mode ? PSTR("UNOS.UZE\"") : PSTR("\"")));
+}
+
+static void spi_fill1(uint16_t addr, uint8_t v, uint8_t n) __attribute__((noinline));
+static void spi_fill1(uint16_t addr, uint8_t v, uint8_t n) {
+    memset(row_buf, v, n);
+    spi_rb(addr, n);
+}
+
+static void bl6_bar_str(uint8_t row, const char *s, uint8_t is_pgm) __attribute__((noinline));
+static void bl6_bar_str(uint8_t row, const char *s, uint8_t is_pgm) {
+    uint8_t len = 0u;
+    while (len < 38u) {
+        uint8_t c = is_pgm ? pgm_read_byte(s + len) : (uint8_t)s[len];
+        if (!c) break;
+        row_buf[len++] = (uint8_t)(c - 32u);
+    }
+    spi_rb((uint16_t)(0xF800u + (uint16_t)row * 38u + ((38u - len) >> 1)), len);
+}
+
+/* Publish UNOS-themed Bootloader 6 loading bar into SPI RAM Bank 1 ('B','S' @ 0x1F400..0x1FF04).
+ * Reuses UNOS's UNAS 5x7 font in SPI RAM (0 extra PROGMEM font bytes!). */
+static void unos_publish_bl6_bar(const char *target) __attribute__((noinline));
+static void unos_publish_bl6_bar(const char *target) {
+    memset(row_buf, 0, 64u);
+    for (uint16_t a = 0xF400u; a < 0xFE00u; a += 64u) spi_rb(a, 64u);
+    if (assets_loaded) {
+        uint16_t sa = (uint16_t)(ASSET_SPI_ADDR + ASSET_OFF_FONT);
+        for (uint8_t g = 0u; g < 95u; g++, sa += 5u) {
+            UosSpiRead(1u, sa, row_buf + 1, 5u);
+            uint16_t da = (uint16_t)(0xF400u + g);
+            for (uint8_t r = 1u; r < 128u; r <<= 1, da += 128u) {
+                uint8_t b = 0u, *p = row_buf + 1;
+                for (uint8_t m = 0x80u; m != 0x04u; m >>= 1) if (*p++ & r) b |= m;
+                row_buf[0] = b;
+                spi_rb(da, 1u);
+            }
+        }
+    }
+    static const uint8_t bar_gl[8] PROGMEM = { 0xFCu, 0xFCu, 0xFCu, 0xFCu, 0xA8u, 0xFCu, 0x00u, 0xE0u };
+    for (uint8_t r = 1u; r <= 6u; r++) {
+        memcpy_P(row_buf, bar_gl + ((r == 1u || r == 6u) ? 0u : 4u), 4u);
+        spi_rb((uint16_t)(0xF400u + (uint16_t)r * 128u + 111u), 4u);
+    }
+    memset(row_buf, 0, 40u);
+    row_buf[0] = custom_ws[1]; row_buf[1] = custom_tb[1]; row_buf[2] = custom_ws[3];
+    row_buf[16] = custom_ws[0]; row_buf[17] = custom_tb[2]; row_buf[18] = custom_ws[0];
+    row_buf[32] = 200u; row_buf[33] = 1u; row_buf[34] = 200u; row_buf[39] = 200u;
+    spi_rb(0xFC50u, 40u);
+    spi_fill1((uint16_t)(0xFB90u + 16u), 0x11u, 8u);
+    spi_fill1((uint16_t)(0xFB90u + 104u), 0x20u, 8u);
+    bl6_bar_str(2u, PSTR("UNOS -> BL6"), 1u);
+    bl6_bar_str(10u, target, 0u);
+    bl6_bar_str(16u, uze_return_en ? PSTR("RESET -> UNOS") : PSTR("BL6"), 1u);
+    static const uint8_t hdr5[5] PROGMEM = { 'B', 'S', 13u, 3u, 32u };
+    memcpy_P(row_buf, hdr5, 5u);
+    spi_rb(0xFF00u, 5u);
+}
+
+static void unos_reboot_to_bl6(uint8_t ret_mode, const char *boot_target, uint8_t ee16_val) __attribute__((noinline));
+static void unos_reboot_to_bl6(uint8_t ret_mode, const char *boot_target, uint8_t ee16_val) {
+    (void)unos_bl6_at_handoff(ret_mode, boot_target);
+    eeprom_update_byte((uint8_t *)0x16u, ee16_val);
+    SetRenderingParameters(FIRST_RENDER_LINE, 0);
+    cli();
+    TIMSK0 = 0u; TIMSK1 = 0u; TIMSK2 = 0u;
+    UCSR0B = 0u;
+    SPCR = 0u;
+    __asm__ volatile("jmp 0xF000");
+    for (;;) {}
+}
+
 static void launch_uze_entry(uint8_t idx) {
     if (idx >= fs_count) return;
     FsEntry ent;
     fs_read_entry(idx, &ent);
-    if (ent.type != FS_TYPE_UZE) return;
+    if (ent.target & 0x80u) {
+        /* .UZE stored inside U:/ (UNOSFS container): hand off via RAM-only AT+UNBOOT */
+        char *tgt = (char *)row_buf;
+        strcpy_P(tgt, PSTR("@U:/"));
+        strncat(tgt, ent.name, 12u);
+        uos_coproc_uze_status = 1u;
+        unos_reboot_to_bl6(uze_return_en, tgt, uze_return_en ? 2u : 0u);
+        return;
+    }
     uint32_t clus = ent.cluster;
     if (clus != 0ul && MBFS_HasLoader()) {
         uos_coproc_uze_status = 1u;
-        (void)coproc_send_and_ack(COPROC_CMD_EXIT, NULL, 0);
-        if (uze_return_en) {
-            /* Restore 9600 baud and arm Bootloader 6 AT+UNRETURN="UNOS.UZE" + EEPROM[0x16]=2 */
-            uart_set_9600();
-            spin_wait(200u);
-            uart_flush_rx();
-            uart_puts_P(PSTR("AT+UNRETURN=\"UNOS.UZE\"\r\n"));
-            uint8_t ok = 0u, prev = 0u;
-            for (uint16_t sp = 20000u; sp-- && !ok; ) {
-                for (uint8_t j = 0; j < 10u; j++) {
-                    uint8_t b;
-                    if (uart_rx_try(&b, NULL)) {
-                        if (prev == 'O' && b == 'K') { ok = 1u; break; }
-                        prev = b;
-                    }
-                }
-            }
-            if (ok) eeprom_update_byte((uint8_t *)0x16u, 2u);
-        }
+        uint8_t ok = unos_bl6_at_handoff(uze_return_en, NULL);
+        if (uze_return_en && ok) eeprom_update_byte((uint8_t *)0x16u, 2u);
         SetRenderingParameters(FIRST_RENDER_LINE, 0);
         cli();
+        unos_publish_bl6_bar(ent.name);
         UCSR0B = 0;
         DDRA |= _BV(PA4); PORTA |= _BV(PA4);
         mb_sdc_t sd;
@@ -1487,7 +1608,7 @@ static void request_launch_uze(uint8_t idx) {
     if (idx >= fs_count) return;
     FsEntry ent;
     fs_read_entry(idx, &ent);
-    if (ent.type != FS_TYPE_UZE) return;
+    if (!is_uze_ent(&ent)) return;
     uos_coproc_uze_status = 0u;
     dlg_err = 0u;
     if (uze_skip_warn) { launch_uze_entry(idx); return; }
@@ -1579,6 +1700,8 @@ static void open_fs_entry(uint8_t idx) {
                 }
             }
             uapp_activate(r);
+        } else if (is_uze_ent(&e)) {
+            request_launch_uze(idx);
         } else if (has_ext_P(e.name, PSTR(".CSV")) || has_ext_P(e.name, PSTR(".SHT"))) {
             launch_unpk_with_file(PSTR("SHEET"), e.name);
         } else if (has_ext_P(e.name, PSTR(".IMG"))) {
@@ -1946,7 +2069,7 @@ static void cmd_execute(const char *line) {
         "fs\0df\0sysinfo\0ps\0pkg\0mem\0save\0clip\0wall\0"
         "radio\0play\0rate\0stop\0theme\0connect\0term80\0exit\0mode\0"
         "pwd\0rm\0write\0cp\0mv\0stat\0hex\0head\0vcc\0dir\0ls\0cat\0run\0apps\0"
-        "fw\0fwupdate\0";
+        "fw\0fwupdate\0bl6\0boot\0presence\0";
     cmd_echo_line(line);
 
     while (*line == ' ') line++;
@@ -1995,7 +2118,8 @@ static void cmd_execute(const char *line) {
             "sd: u: s: h: ls cat head hex\0"
             "write cp mv rm stat df ps\0"
             "login get put wall uzespy\0"
-            "vcc pkg term80 apps rhelp\0";
+            "vcc pkg term80 apps rhelp\0"
+            "bl6 boot presence\0";
         for (PGM_P p = h_pgm; pgm_read_byte(p); p += strlen_P(p) + 1u) cmd_push_line_P(p);
         break;
     }
@@ -2090,6 +2214,20 @@ static void cmd_execute(const char *line) {
     case 46: if (!cmd_do_run(arg)) cmd_push_line_P(s_nf_P); break;
     case 47: if (!uapp_load_embedded(NULL)) cmd_push_line_P(s_nf_P); break;
     case 48: case 49: cmd_do_fw((uint8_t)(cid == 49 || *arg == 'u' || *arg == 'U')); break;
+    case 50: case 51:
+        if (cid == 51 && !*arg) cmd_push_line_P(s_err_P);
+        else unos_reboot_to_bl6(cid == 50 ? 0u : uze_return_en,
+                                cid == 50 ? NULL : arg,
+                                (cid == 51 && uze_return_en) ? 2u : 0u);
+        break;
+    case 52:
+        if (*arg) {
+            uze_hide_pres = (uint8_t)(*arg == '0' || arg[1] == 'f' || arg[1] == 'F');
+            uze_bl6_sync |= 2u;
+        }
+        cmd_push_line_P(uze_hide_pres ? PSTR("Pres:OFF") : PSTR("Pres:ON"));
+        mark_win_dirty(APP_CTRL);
+        break;
     }
 end_cmd:
     uos_coproc_cmd_lines = cmd_line_cnt;
@@ -2193,9 +2331,12 @@ static void draw_window(uint8_t id, uint8_t is_top) {
         dw_btn_bar(85, 12, btns_rgb_pgm, 4u, (cur_theme == THEME_CUSTOM) ? 8u : 0u);
         dw_text_P(6, 103, PSTR("Wall:"), 0);
         dw_btn_bar(100, 12, btns_wall_pgm, NUM_WALLPAPERS, (uint8_t)(1u << cur_wallpaper));
-        dw_btn_P(6,  115, 84, 12, uze_return_en ? PSTR("BL6 Ret:ON") : PSTR("BL6 Ret:OFF"), 0);
+        dw_btn_P(6,  115, 84, 12,
+                 uze_return_en == 2u ? PSTR("Ret:SHELL") : (uze_return_en ? PSTR("Ret:1x") : PSTR("Ret:OFF")), 0);
         dw_btn_P(93, 115, 83, 12, uze_skip_warn ? PSTR("Warn:OFF") : PSTR("Warn:ON"), 0);
-        dw_btn_P(6,  130, 170, 12, coproc_flash_ok ? PSTR("Save to SD") : PSTR("No SD Save"), 1);
+        dw_btn_P(6,  130, 55, 12, coproc_flash_ok ? PSTR("Save SD") : PSTR("No Save"), 1);
+        dw_btn_P(64, 130, 58, 12, uze_hide_pres ? PSTR("Pres:OFF") : PSTR("Pres:ON"), 0);
+        dw_btn_P(125, 130, 51, 12, PSTR("BL6Menu"), 0);
     } else if (id == APP_CMD) {
         if (cur_dy0 < y + 106) {
             int16_t f0 = (cur_dy0 > y + 16) ? cur_dy0 : (int16_t)(y + 16);
@@ -3044,10 +3185,12 @@ static void handle_pointer(const UosPointerInput *p) {
                 int8_t wp = hit_btn_bar(ux, btns_wall_pgm, NUM_WALLPAPERS);
                 if (wp >= 0) { cur_wallpaper = (uint8_t)wp; mark_dirty_all(); return; }
             } else if (uy >= 115u && uy < 128u) {
-                if (ux < 92u) uze_return_en ^= 1u;
+                if (ux < 92u) uze_return_en = (uint8_t)((uze_return_en + 1u) % 3u);
                 else { uze_prefs_save((uint8_t)!uze_skip_warn); uos_coproc_uze_skip = uze_skip_warn; }
             } else if (uy >= 130u && uy < 144u) {
-                save_all_to_flash();
+                if (ux < 63u) { uze_bl6_sync |= 3u; save_all_to_flash(); }
+                else if (ux < 124u) { uze_hide_pres ^= 1u; uze_bl6_sync |= 2u; }
+                else { unos_reboot_to_bl6(0u, NULL, 0u); return; }
             } else return;
             mark_win_dirty(APP_CTRL);
         } else if (id == APP_CMD && pressed_a) {
