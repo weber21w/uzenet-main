@@ -555,7 +555,7 @@ once per second: `[epoch_le16, 255, active, pending, phase, ready, zeros[6]]`.
 The sentinel is outside the rabbit index range. Streaming remains enabled
 through admission phases to deliver roster events; gameplay records wait
 until phase 2. Reliable lobby/admission messages still transfer initial state.
-The cartridge codec and its validation commands are documented in
+The client ROM codec and its validation commands are documented in
 `client-programs/JumpnBump/network/STREAM.md`.
 
 ### Settle predicted simulation (opcode 27)
@@ -743,7 +743,7 @@ The local parser is parked with um_abort before the stack buffer expires.
 Use um_reconnect on the next join; it initializes the parser in already-entered
 mode after successful cancellation and uses the original PA7 entry otherwise.
 Keep the original game-baud setting on this warm path; cold starts still negotiate
-from the module's saved boot configuration. The flag is local to one cartridge
+from the module's saved boot configuration. The flag is local to one client ROM
 lifetime, and is not a cross-ROM or AVR-reset handoff mechanism. Failed cancellation
 retains each game's existing hardware-reset recovery path. No snapshots, input
 records or chat are sent after cancellation starts.

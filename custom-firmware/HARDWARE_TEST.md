@@ -260,7 +260,7 @@ Pre-game Wi-Fi disconnects remain an outstanding issue.
 
 The emulator's 32 portable files now match this firmware in the isolated
 `/home/datastream/dev/cuzebox-ex-uzenet-84ab482e` checkout. Native TLS build,
-adapter tests, actual AVR entry/EXIT, two-cartridge Room and upstream pacing
+adapter tests, actual AVR entry/EXIT, two-ROM Room and upstream pacing
 regressions passed. Other emulator checkouts remain unchanged. This aligns the
 portable implementation; RTOS/Wi-Fi timing and CUEX timer-flag behavior still
 need verification. The sync tool now writes and hashes LF-normalized sources
@@ -914,7 +914,7 @@ The configured-tick lookahead and 40-ms retry rule therefore remain effective.
 CANCEL drains the complete Room CLOSE fence before reporting success. The
 host's TCP callback is serviced during that wait, as the independent AT task
 does on hardware. Snapshot/timed-upload dispatch follows the same receive
-path, but this round's new cartridge integration exercises input streaming.
+path, but this round's new client ROM integration exercises input streaming.
 
 Three independent regressions fail against the old host adapter with the
 updated core and pass against the new adapter: held-UART escaped input,
@@ -929,15 +929,15 @@ negative controls against the final fixture still fails at the intended
 behavioral assertions. No validation threshold was weakened.
 
 A fresh full emulator build passes. The existing AVR PA7/UART/EXIT/stock-AT
-probe and two-cartridge 32-exchange Room test still pass. New --stream mode
-in tools/test_uzenet_room.py runs two actual AVR cartridges through the real
+probe and two-ROM 32-exchange Room test still pass. New --stream mode
+in tools/test_uzenet_room.py runs two actual AVR client ROMs through the real
 local mutual-TLS Room/UDP server. Both consume all 600 expected one-byte input
 values, acknowledge the final 600 cursor, wait for each other's completion,
 cancel through the actual server CLOSE fence and return via EXIT. This
 checks frame-counter wrap beyond the 64-slot history and UART escaping.
 The Room fixture uses its test identity hook and temporary certificates;
 production provisioning is not part of this test. No runtime SD assets are
-required by the synthetic cartridge. Temporary build files are not deployed.
+required by the synthetic client ROM. Temporary build files are not deployed.
 
 Limits: the synthetic AVR test has no video or HSYNC UART scheduler. It is
 not a timing benchmark, packet-loss sweep, multi-physical-console test or

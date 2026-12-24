@@ -77,7 +77,7 @@ Only an authorized browser recovery match receives a private, random 128-bit
 resume capability over its existing WebSocket. The native frontend retains its
 authorization connection, Room lease, gateway keys and UDP socket for at most
 17 seconds after an abrupt transport loss. A same-origin socket can reattach
-and fence a half-open old socket without resetting the module, cartridge or
+and fence a half-open old socket without resetting the module, client ROM or
 UART. The capability stays in the page closure: it is not logged, persisted or
 put in a URL. Intentional leave, cancellation, authorization failure and expiry
 invalidate it. Existing CANCEL/CLOSE fencing still handles in-flight tickets.

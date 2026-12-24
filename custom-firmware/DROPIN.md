@@ -11,7 +11,7 @@ with optional UART `UE_DEFER` (`0x40`). Room issues profile 9 tickets. Tickets
 describe the capacity mask 3; authenticated rosters describe active/pending
 membership. The first seat starts with active mask 1. A newcomer stays pending
 until the host reaches its next EXCHANGE boundary. Solo RUN replies include a
-a zero-filled second seat of the selected width, so cartridge input decoding
+a zero-filled second seat of the selected width, so game ROM input decoding
 keeps a fixed `2 * width` byte format. Width-1 clients keep the same wire
 format and behavior. Wider two-seat clients require the updated Room and ESP
 endpoint; ordinary width-1..4 input support in other profiles is unchanged.
@@ -32,7 +32,7 @@ retain the active, pending, phase, ready, epoch layout of profile 8.
 
 Both ESPs reset pacing and session checks at the boundary. An EXCHANGE now
 returns status `UE_JOINING` (`0x08`) and one role byte (1 upload, 2 download).
-The cartridge freezes its simulation and sends `UE_JOIN` (26) transactions:
+The game ROM freezes its simulation and sends `UE_JOIN` (26) transactions:
 
 | Role | Request arguments | Successful reply arguments |
 | --- | --- | --- |
@@ -69,7 +69,7 @@ newcomer copies state directly into its existing gameplay RAM while frozen.
 `tools/check_minimal.py` includes the drop-in endpoint suite with ASan/UBSan:
 full image, dropped data/ACKs, bounded reads, joint commit, delay priming and
 admission-control retry priority. Joust's `tools/check_joust_room.py` exercises
-two actual cartridges against private Identity/Room services. Hardware timing
+two actual Uzebox ROMs against private Identity/Room services. Hardware timing
 and electrical behavior still require physical testing.
 
 ## Four-seat drop-in
@@ -117,7 +117,7 @@ to an already published browser emulator.
 
 ## Native bot replacement
 
-The optional `uzenet-doom-bots` service compiles the cartridge's gameplay as
+The optional `uzenet-doom-bots` service compiles the game ROM's gameplay as
 native C and sends normal player inputs. Room permits targeted, join-only bot
 leases only for certificate public-key pins listed in `UZENET_DOOM_BOT_PINS`.
 Without that configuration the extension is disabled. Bot discovery and

@@ -281,7 +281,7 @@ on failure perform the existing hardware reset with GPIO0 released. Replace the
 next um_start call with um_reconnect, preserving the negotiated game baud and
 skipping the cold AT/bootstrap only after successful cancellation. The one-byte
 reuse flag is outside resettable game session storage and is consumed by rejoin.
-It does not survive a cartridge/AVR restart. A transport already in UM_FAULT uses
+It does not survive an AVR/ROM restart. A transport already in UM_FAULT uses
 hardware recovery; a game-level failure should pause flow while retaining a
 healthy UM_READY transport so shutdown can attempt cancellation.
 
