@@ -1325,14 +1325,14 @@ static void cmd_do_fw(uint8_t do_flash);
 static void cmd_do_view(const char *arg, uint8_t mode);
 
 /* Windows 95-style cascading Start Menu (4 submenus + Cascade/Save All) */
-static const uint8_t sub_cnt_pgm[4] PROGMEM = { 8u, 8u, 12u, 7u };
+static const uint8_t sub_cnt_pgm[4] PROGMEM = { 8u, 9u, 12u, 7u };
 static const char sub_titles_pgm[] PROGMEM =
     "Programs\0Internet\0Games\0System\0Cascade\0Save All\0";
 static const char sub_items_pgm[] PROGMEM =
     /* 0: Programs (8) */
     "Files\0Text Edit\0UNOS Paint\0UzeCalc\0Calculator\0Img View\0Cmd Shell\080-Col\0"
-    /* 1: Internet (8) */
-    "Radio/Mus\0Uze Live\0Uze Chat\0IRC Chat\0Retro Web\0UzeSpy\0Telnet\0YModem\0"
+    /* 1: Internet (9) */
+    "Radio/Mus\0Uze Live\0Uze Chat\0IRC Chat\0Retro Web\0UzeSpy\0Lichess\0Telnet\0YModem\0"
     /* 2: Games (12) */
     "Game Lib\0ROM Store\0Fuji Lobby\0Battleship\0Fujitzee\0" "5 Card Stud\0Fujirkle\0FujiBarrage\0Solitaire\0Mines\0Snake\0Sokoban\0"
     /* 3: System (7) */
@@ -1357,7 +1357,7 @@ static void launch_sub_item(uint8_t cat, uint8_t idx) {
     /* 1..5=native window (APP_*+1), 6=80-col, 7=fw check, else UNPK embedded app name */
     static const char sub_acts_pgm[] PROGMEM =
         "\x01\0EDIT\0PAINT\0SHEET\0CALC\0IMG\0\x03\0\x06\0"
-        "\x04\0LIVE\0CHAT\0IRC\0WEB\0UZESPY\0TELNET\0YMODEM\0"
+        "\x04\0LIVE\0CHAT\0IRC\0WEB\0UZESPY\0LICHESS\0TELNET\0YMODEM\0"
         "GAMES\0STORE\0FNLOBBY\0BSHIP\0FUJITZEE\0" "5CARD\0FUJIRKLE\0BARRAGE\0SOLITAIR\0MINES\0SNAKE\0SOKOBAN\0"
         "\x02\0SETTINGS\0SAVES\0SAVER\0MON\0\x05\0\x07\0";
     PGM_P p = pgm_nth(sub_acts_pgm, (uint8_t)(sub_base_idx(cat) + idx));

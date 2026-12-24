@@ -25,6 +25,7 @@ import json
 import math
 import os
 import pathlib
+import random
 import re
 import select
 import shlex
@@ -37,6 +38,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.parse
 import urllib.request
 try:
     import fcntl
@@ -2149,6 +2151,1143 @@ class UzeSpyHub:
 UZESPY_HUB = UzeSpyHub()
 
 
+# =========================================================================
+# Lichess.org Board API + Live TV + Daily Puzzle + Local Chess Engine
+# (Drives UNOS Embedded LICHESS.UAP over Stream 4 target "lichess")
+# =========================================================================
+_CHESS_START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+_CHESS_CHAR_TO_PC = {
+    "P": 1, "N": 2, "B": 3, "R": 4, "Q": 5, "K": 6,
+    "p": 9, "n": 10, "b": 11, "r": 12, "q": 13, "k": 14,
+}
+_CHESS_PC_VAL = {0: 0, 1: 100, 2: 320, 3: 330, 4: 500, 5: 900, 6: 20000}
+_CHESS_KNIGHT_D = ((-2, -1), (-2, 1), (-1, -2), (-1, 2), (1, -2), (1, 2), (2, -1), (2, 1))
+_CHESS_KING_D = ((-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1))
+_CHESS_ROOK_D = ((-1, 0), (1, 0), (0, -1), (0, 1))
+_CHESS_BISH_D = ((-1, -1), (-1, 1), (1, -1), (1, 1))
+_CHESS_PST_CENTER = (
+    0, 0, 0, 0, 0, 0, 0, 0,
+    0, 5, 8, 10, 10, 8, 5, 0,
+    0, 8, 16, 20, 20, 16, 8, 0,
+    0, 10, 20, 28, 28, 20, 10, 0,
+    0, 10, 20, 28, 28, 20, 10, 0,
+    0, 8, 16, 20, 20, 16, 8, 0,
+    0, 5, 8, 10, 10, 8, 5, 0,
+    0, 0, 0, 0, 0, 0, 0, 0,
+)
+
+
+def _sq_to_uci(sq: int) -> str:
+    return chr(ord("a") + (sq & 7)) + str(8 - (sq >> 3))
+
+
+def _uci_to_sq(s: str) -> int:
+    if len(s) < 2:
+        return -1
+    f = ord(s[0].lower()) - ord("a")
+    r = 8 - (ord(s[1]) - ord("0"))
+    if 0 <= f < 8 and 0 <= r < 8:
+        return r * 8 + f
+    return -1
+
+
+class _ChessBoard:
+    """Compact FIDE-accurate chess state & legal move generator (0=a8..63=h1)."""
+
+    def __init__(self, fen: str = _CHESS_START_FEN):
+        self.b = [0] * 64
+        self.turn = 0       # 0=White, 1=Black
+        self.castle = 0x0F  # 1=K, 2=Q, 4=k, 8=q
+        self.ep = -1
+        self.move_num = 1
+        self.last_from = 255
+        self.last_to = 255
+        self.last_uci = ""
+        self.parse_fen(fen)
+
+    def copy(self) -> "_ChessBoard":
+        c = _ChessBoard.__new__(_ChessBoard)
+        c.b = list(self.b)
+        c.turn = self.turn
+        c.castle = self.castle
+        c.ep = self.ep
+        c.move_num = self.move_num
+        c.last_from = self.last_from
+        c.last_to = self.last_to
+        c.last_uci = self.last_uci
+        return c
+
+    def parse_fen(self, fen: str):
+        parts = fen.strip().split()
+        if not parts:
+            parts = _CHESS_START_FEN.split()
+        self.b = [0] * 64
+        sq = 0
+        for ch in parts[0]:
+            if ch == "/":
+                continue
+            if "1" <= ch <= "8":
+                sq += ord(ch) - ord("0")
+            elif ch in _CHESS_CHAR_TO_PC and sq < 64:
+                self.b[sq] = _CHESS_CHAR_TO_PC[ch]
+                sq += 1
+        self.turn = 1 if (len(parts) > 1 and parts[1] == "b") else 0
+        cstr = parts[2] if len(parts) > 2 else "-"
+        self.castle = (
+            (1 if "K" in cstr else 0) | (2 if "Q" in cstr else 0) |
+            (4 if "k" in cstr else 0) | (8 if "q" in cstr else 0)
+        )
+        ep_s = parts[3] if len(parts) > 3 else "-"
+        self.ep = _uci_to_sq(ep_s) if ep_s != "-" else -1
+        try:
+            self.move_num = int(parts[5]) if len(parts) > 5 else 1
+        except ValueError:
+            self.move_num = 1
+
+    def is_attacked(self, sq: int, by_side: int) -> bool:
+        r, c = sq >> 3, sq & 7
+        base = 8 if by_side else 0
+        # Pawns
+        pr = r + (1 if by_side == 0 else -1)
+        if 0 <= pr < 8:
+            for dc in (-1, 1):
+                pc = c + dc
+                if 0 <= pc < 8 and self.b[pr * 8 + pc] == (base | 1):
+                    return True
+        # Knights
+        kn = base | 2
+        for dr, dc in _CHESS_KNIGHT_D:
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < 8 and 0 <= nc < 8 and self.b[nr * 8 + nc] == kn:
+                return True
+        # King
+        kg = base | 6
+        for dr, dc in _CHESS_KING_D:
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < 8 and 0 <= nc < 8 and self.b[nr * 8 + nc] == kg:
+                return True
+        # Rooks / Queens
+        rk, qn = base | 4, base | 5
+        for dr, dc in _CHESS_ROOK_D:
+            nr, nc = r + dr, c + dc
+            while 0 <= nr < 8 and 0 <= nc < 8:
+                p = self.b[nr * 8 + nc]
+                if p:
+                    if p == rk or p == qn:
+                        return True
+                    break
+                nr += dr
+                nc += dc
+        # Bishops / Queens
+        bs = base | 3
+        for dr, dc in _CHESS_BISH_D:
+            nr, nc = r + dr, c + dc
+            while 0 <= nr < 8 and 0 <= nc < 8:
+                p = self.b[nr * 8 + nc]
+                if p:
+                    if p == bs or p == qn:
+                        return True
+                    break
+                nr += dr
+                nc += dc
+        return False
+
+    def in_check(self, side: int) -> bool:
+        kg = (8 if side else 0) | 6
+        try:
+            ksq = self.b.index(kg)
+        except ValueError:
+            return False
+        return self.is_attacked(ksq, side ^ 1)
+
+    def _apply_raw(self, fr: int, to: int, promo: int = 0):
+        p = self.b[fr]
+        pt = p & 7
+        side = 1 if (p & 8) else 0
+        self.b[fr] = 0
+        # En passant capture
+        if pt == 1 and to == self.ep:
+            cap_sq = to + (8 if side == 0 else -8)
+            if 0 <= cap_sq < 64:
+                self.b[cap_sq] = 0
+        # Castling rook move
+        if pt == 6 and abs((to & 7) - (fr & 7)) == 2:
+            if to == 62:
+                self.b[63], self.b[61] = 0, 4
+            elif to == 58:
+                self.b[56], self.b[59] = 0, 4
+            elif to == 6:
+                self.b[7], self.b[5] = 0, 12
+            elif to == 2:
+                self.b[0], self.b[3] = 0, 12
+        # Promotion
+        if pt == 1 and ((side == 0 and (to >> 3) == 0) or (side == 1 and (to >> 3) == 7)):
+            pr = promo if 2 <= promo <= 5 else 5
+            self.b[to] = (8 if side else 0) | pr
+        else:
+            self.b[to] = p
+        # Update en passant square
+        if pt == 1 and abs((to >> 3) - (fr >> 3)) == 2:
+            self.ep = (fr + to) >> 1
+        else:
+            self.ep = -1
+        # Update castling rights
+        if fr == 60 or to == 60:
+            self.castle &= ~3
+        if fr == 63 or to == 63:
+            self.castle &= ~1
+        if fr == 56 or to == 56:
+            self.castle &= ~2
+        if fr == 4 or to == 4:
+            self.castle &= ~12
+        if fr == 7 or to == 7:
+            self.castle &= ~4
+        if fr == 0 or to == 0:
+            self.castle &= ~8
+        self.last_from = fr
+        self.last_to = to
+        pr_ch = {2: "n", 3: "b", 4: "r", 5: "q"}.get(promo, "") if (pt == 1 and ((to >> 3) in (0, 7))) else ""
+        self.last_uci = _sq_to_uci(fr) + _sq_to_uci(to) + pr_ch
+        if self.turn == 1:
+            self.move_num = min(255, self.move_num + 1)
+        self.turn ^= 1
+
+    def legal_moves(self, only_from: int | None = None) -> list[tuple[int, int, int]]:
+        side = self.turn
+        moves: list[tuple[int, int, int]] = []
+        sq_iter = [only_from] if only_from is not None else range(64)
+        for sq in sq_iter:
+            if sq < 0 or sq >= 64:
+                continue
+            p = self.b[sq]
+            if not p or ((1 if (p & 8) else 0) != side):
+                continue
+            pt = p & 7
+            r, c = sq >> 3, sq & 7
+            cand: list[tuple[int, int]] = []
+            if pt == 1:
+                dr = -1 if side == 0 else 1
+                nr = r + dr
+                if 0 <= nr < 8:
+                    fwd = nr * 8 + c
+                    if self.b[fwd] == 0:
+                        if nr in (0, 7):
+                            for pr in (5, 4, 3, 2):
+                                cand.append((fwd, pr))
+                        else:
+                            cand.append((fwd, 0))
+                            start_r = 6 if side == 0 else 1
+                            if r == start_r:
+                                fwd2 = (r + 2 * dr) * 8 + c
+                                if self.b[fwd2] == 0:
+                                    cand.append((fwd2, 0))
+                    for dc in (-1, 1):
+                        nc = c + dc
+                        if 0 <= nc < 8:
+                            tsq = nr * 8 + nc
+                            tp = self.b[tsq]
+                            if (tp and ((1 if (tp & 8) else 0) != side)) or tsq == self.ep:
+                                if nr in (0, 7):
+                                    for pr in (5, 4, 3, 2):
+                                        cand.append((tsq, pr))
+                                else:
+                                    cand.append((tsq, 0))
+            elif pt == 2:
+                for dr, dc in _CHESS_KNIGHT_D:
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < 8 and 0 <= nc < 8:
+                        tsq = nr * 8 + nc
+                        tp = self.b[tsq]
+                        if not tp or ((1 if (tp & 8) else 0) != side):
+                            cand.append((tsq, 0))
+            elif pt in (3, 4, 5):
+                dirs = _CHESS_BISH_D if pt == 3 else (_CHESS_ROOK_D if pt == 4 else _CHESS_BISH_D + _CHESS_ROOK_D)
+                for dr, dc in dirs:
+                    nr, nc = r + dr, c + dc
+                    while 0 <= nr < 8 and 0 <= nc < 8:
+                        tsq = nr * 8 + nc
+                        tp = self.b[tsq]
+                        if not tp:
+                            cand.append((tsq, 0))
+                        else:
+                            if (1 if (tp & 8) else 0) != side:
+                                cand.append((tsq, 0))
+                            break
+                        nr += dr
+                        nc += dc
+            elif pt == 6:
+                for dr, dc in _CHESS_KING_D:
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < 8 and 0 <= nc < 8:
+                        tsq = nr * 8 + nc
+                        tp = self.b[tsq]
+                        if not tp or ((1 if (tp & 8) else 0) != side):
+                            cand.append((tsq, 0))
+                # Castling
+                if not self.is_attacked(sq, side ^ 1):
+                    if side == 0 and sq == 60:
+                        if (self.castle & 1) and self.b[61] == 0 and self.b[62] == 0 and self.b[63] == 4:
+                            if not self.is_attacked(61, 1) and not self.is_attacked(62, 1):
+                                cand.append((62, 0))
+                        if (self.castle & 2) and self.b[59] == 0 and self.b[58] == 0 and self.b[57] == 0 and self.b[56] == 4:
+                            if not self.is_attacked(59, 1) and not self.is_attacked(58, 1):
+                                cand.append((58, 0))
+                    elif side == 1 and sq == 4:
+                        if (self.castle & 4) and self.b[5] == 0 and self.b[6] == 0 and self.b[7] == 12:
+                            if not self.is_attacked(5, 0) and not self.is_attacked(6, 0):
+                                cand.append((6, 0))
+                        if (self.castle & 8) and self.b[3] == 0 and self.b[2] == 0 and self.b[1] == 0 and self.b[0] == 12:
+                            if not self.is_attacked(3, 0) and not self.is_attacked(2, 0):
+                                cand.append((2, 0))
+            for tsq, pr in cand:
+                nb = self.copy()
+                nb._apply_raw(sq, tsq, pr)
+                if not nb.in_check(side):
+                    moves.append((sq, tsq, pr))
+        return moves
+
+    def apply_uci(self, uci: str) -> bool:
+        u = uci.strip().lower()
+        if len(u) < 4:
+            return False
+        fr, to = _uci_to_sq(u[0:2]), _uci_to_sq(u[2:4])
+        if fr < 0 or to < 0:
+            return False
+        pr = {"n": 2, "b": 3, "r": 4, "q": 5}.get(u[4], 0) if len(u) >= 5 else 0
+        self._apply_raw(fr, to, pr)
+        return True
+
+    def apply_san(self, san: str) -> bool:
+        s = san.strip().rstrip("+#!?")
+        if not s:
+            return False
+        if s in ("O-O", "0-0"):
+            return self.apply_uci("e1g1" if self.turn == 0 else "e8g8")
+        if s in ("O-O-O", "0-0-0"):
+            return self.apply_uci("e1c1" if self.turn == 0 else "e8c8")
+        promo = 0
+        if "=" in s:
+            s, ps = s.split("=", 1)
+            promo = {"N": 2, "B": 3, "R": 4, "Q": 5}.get(ps[:1].upper(), 5)
+        pt = 1
+        if s and s[0] in "NBRQK":
+            pt = {"N": 2, "B": 3, "R": 4, "Q": 5, "K": 6}[s[0]]
+            s = s[1:]
+        s = s.replace("x", "")
+        if len(s) < 2:
+            return False
+        to_sq = _uci_to_sq(s[-2:])
+        if to_sq < 0:
+            return False
+        dis = s[:-2]
+        for fr, to, pr in self.legal_moves():
+            if to != to_sq or (self.b[fr] & 7) != pt:
+                continue
+            if promo and pr != promo:
+                continue
+            if dis:
+                u_fr = _sq_to_uci(fr)
+                if not all(ch in u_fr for ch in dis.lower()):
+                    continue
+            self._apply_raw(fr, to, pr)
+            return True
+        return False
+
+    def evaluate(self) -> int:
+        score = 0
+        for sq, p in enumerate(self.b):
+            if not p:
+                continue
+            pt = p & 7
+            v = _CHESS_PC_VAL[pt]
+            if pt in (1, 2, 3):
+                v += _CHESS_PST_CENTER[sq]
+                if pt == 1:
+                    adv = (6 - (sq >> 3)) if not (p & 8) else ((sq >> 3) - 1)
+                    v += adv * 8
+            if p & 8:
+                score -= v
+            else:
+                score += v
+        return score if self.turn == 0 else -score
+
+    def ai_best_move(self, level: int = 2) -> tuple[int, int, int] | None:
+        moves = self.legal_moves()
+        if not moves:
+            return None
+        if level <= 1 and len(moves) > 1:
+            random.shuffle(moves)
+        depth = 2 if level <= 4 else 2
+
+        def negamax(board: "_ChessBoard", d: int, alpha: int, beta: int) -> int:
+            ms = board.legal_moves()
+            if not ms:
+                return (-15000 - d) if board.in_check(board.turn) else 0
+            if d == 0:
+                return board.evaluate()
+            # Order captures first
+            ms.sort(key=lambda m: 1 if board.b[m[1]] else 0, reverse=True)
+            best = -30000
+            for fr, to, pr in ms:
+                nb = board.copy()
+                nb._apply_raw(fr, to, pr)
+                val = -negamax(nb, d - 1, -beta, -alpha)
+                if val > best:
+                    best = val
+                if val > alpha:
+                    alpha = val
+                if alpha >= beta:
+                    break
+            return best
+
+        scored: list[tuple[int, tuple[int, int, int]]] = []
+        alpha, beta = -30000, 30000
+        moves.sort(key=lambda m: 1 if self.b[m[1]] else 0, reverse=True)
+        for m in moves:
+            nb = self.copy()
+            nb._apply_raw(m[0], m[1], m[2])
+            val = -negamax(nb, depth - 1, -beta, -alpha)
+            if level <= 2:
+                val += random.randint(-40, 40)
+            scored.append((val, m))
+            if val > alpha:
+                alpha = val
+        scored.sort(key=lambda x: x[0], reverse=True)
+        return scored[0][1]
+
+
+def _decrypt_lichess_token(value: str, secret: str) -> str | None:
+    try:
+        ver, nh, ch, th = value.split(":", 3)
+        if ver != "v1":
+            return None
+        nonce, ct, tag = bytes.fromhex(nh), bytes.fromhex(ch), bytes.fromhex(th)
+        if len(nonce) != 16:
+            return None
+        root = secret.encode("utf-8")
+        ek = hmac.new(root, b"uzenet-lichess-enc-v1", hashlib.sha256).digest()
+        mk = hmac.new(root, b"uzenet-lichess-mac-v1", hashlib.sha256).digest()
+        exp = hmac.new(mk, b"tag" + nonce + ct, hashlib.sha256).digest()
+        if not hmac.compare_digest(tag, exp):
+            return None
+        st = bytearray()
+        c = 0
+        while len(st) < len(ct):
+            st.extend(hmac.new(ek, nonce + c.to_bytes(4, "big"), hashlib.sha256).digest())
+            c += 1
+        return bytes(a ^ b for a, b in zip(ct, st)).decode("utf-8")
+    except Exception:
+        return None
+
+
+def _resolve_lichess_token(unos_user: str | None) -> tuple[str | None, str]:
+    """Return (bearer_token, lichess_username) for logged-in user or guest account."""
+    secret = os.environ.get("UZENET_SESSION_SECRET", "").strip()
+    if not secret and os.path.isfile("/etc/uzenet/api.env"):
+        try:
+            for line in open("/etc/uzenet/api.env", encoding="utf-8", errors="ignore"):
+                line = line.strip()
+                if line.startswith("UZENET_SESSION_SECRET="):
+                    secret = line.split("=", 1)[1].strip().strip("'\"")
+                    break
+        except Exception:
+            pass
+    db_path = os.environ.get("UZENET_ACCOUNTS_DB") or "/var/lib/uzenet/accounts.db"
+    if not secret or not os.path.isfile(db_path):
+        return None, (unos_user or "Guest")[:11]
+    try:
+        con = sqlite3.connect(db_path, timeout=2.0)
+        try:
+            row = None
+            if unos_user:
+                row = con.execute(
+                    "SELECT l.lichess_username, l.token_ciphertext "
+                    "FROM lichess_accounts l JOIN users u ON u.id = l.user_id "
+                    "WHERE lower(u.display_name)=lower(?) AND u.status='active'",
+                    (unos_user,),
+                ).fetchone()
+            if not row:
+                row = con.execute(
+                    "SELECT lichess_username, token_ciphertext FROM lichess_default_account WHERE id=1"
+                ).fetchone()
+            if not row:
+                gid = int(os.environ.get("LICHESS_GUEST_AI_USER_ID", "3"))
+                row = con.execute(
+                    "SELECT lichess_username, token_ciphertext FROM lichess_accounts WHERE user_id=?",
+                    (gid,),
+                ).fetchone()
+            if row:
+                tok = _decrypt_lichess_token(row[1], secret)
+                if tok:
+                    return tok, str(row[0] or "uzenet")[:11]
+        finally:
+            con.close()
+    except Exception:
+        pass
+    return None, (unos_user or "Guest")[:11]
+
+
+class _LichessSession:
+    """Manages one UNOS client's Lichess.org Board API, TV, Daily Puzzle, or Local AI session."""
+
+    def __init__(self, get_user_fn):
+        self._get_user = get_user_fn
+        self.lock = threading.Lock()
+        self.stop_ev = threading.Event()
+        self.http_conns: list = []
+        self.board = _ChessBoard()
+        self.mode = 0        # 0=Menu, 1=Lichess AI, 2=Lichess Human, 3=TV, 4=Puzzle, 5=Local AI
+        self.status = 0      # 0=Idle, 1=Seeking/Conn, 2=Play, 3=Check, 4=Win, 5=Loss, 6=Draw, 7=Abort, 8=Solved
+        self.my_side = 0     # 0=White, 1=Black
+        self.flipped = 0
+        self.ai_level = 1
+        self.sel_sq = 255
+        self.legal_mask = bytearray(8)
+        self.wtime = 600
+        self.btime = 600
+        self.clock_ref = time.monotonic()
+        self.game_id = ""
+        self.top_name = "Stockfish"
+        self.bot_name = "Guest"
+        self.msg = "Pick mode on right ->"
+        self.puz_sol: list[str] = []
+        self.puz_idx = 0
+        self.token, self.li_user = _resolve_lichess_token(self._get_user())
+        self.bot_name = self.li_user
+        self.msg = f"Lichess @{self.li_user}" if self.token else "Offline/TV/Puzzle"
+
+    def _cancel_streams(self):
+        self.stop_ev.set()
+        for c in list(self.http_conns):
+            try:
+                c.close()
+            except Exception:
+                pass
+        self.http_conns.clear()
+
+    def close(self):
+        self._cancel_streams()
+
+    def _set_sel(self, sq: int):
+        self.sel_sq = sq
+        self.legal_mask = bytearray(8)
+        if 0 <= sq < 64:
+            for _fr, to, _pr in self.board.legal_moves(only_from=sq):
+                self.legal_mask[to >> 3] |= (1 << (to & 7))
+
+    def _clear_sel(self):
+        self.sel_sq = 255
+        self.legal_mask = bytearray(8)
+
+    def _live_clocks(self) -> tuple[int, int]:
+        wt, bt = self.wtime, self.btime
+        if self.status in (2, 3) and self.mode in (1, 2, 3):
+            dt = max(0, int(time.monotonic() - self.clock_ref))
+            if self.board.turn == 0:
+                wt = max(0, wt - dt)
+            else:
+                bt = max(0, bt - dt)
+        return min(65535, max(0, wt)), min(65535, max(0, bt))
+
+    def pack_state(self) -> bytes:
+        with self.lock:
+            wt, bt = self._live_clocks()
+            in_chk = 1 if self.board.in_check(self.board.turn) else 0
+            waiting = 1 if (self.status in (2, 3) and self.mode in (1, 2, 5) and self.board.turn != self.my_side) else 0
+            flags = (
+                (self.my_side & 1) |
+                ((self.board.turn & 1) << 1) |
+                ((self.flipped & 1) << 2) |
+                ((1 if self.token else 0) << 3) |
+                (in_chk << 4) |
+                (waiting << 5)
+            )
+            out = bytearray()
+            out.extend(struct.pack(
+                "<BBBBBBHHBB",
+                self.mode & 0xFF,
+                self.status & 0xFF,
+                flags & 0xFF,
+                self.board.last_from & 0xFF,
+                self.board.last_to & 0xFF,
+                self.sel_sq & 0xFF,
+                wt,
+                bt,
+                self.board.move_num & 0xFF,
+                self.ai_level & 0xFF,
+            ))
+            out.extend(self.legal_mask)
+            out.extend(bytes(self.board.b))
+            out.extend(self.top_name.encode("ascii", "ignore")[:12].ljust(12, b"\x00"))
+            out.extend(self.bot_name.encode("ascii", "ignore")[:12].ljust(12, b"\x00"))
+            out.extend(self.msg.encode("ascii", "ignore")[:24].ljust(24, b"\x00"))
+            return bytes(out)  # Exact 132 bytes
+
+    def _li_req(self, path: str, method: str = "GET", form: dict | None = None,
+                auth: bool = True, timeout: float = 12.0):
+        url = f"https://lichess.org{path}"
+        hdrs = {"User-Agent": "UNOS-Lichess/1.0"}
+        data = None
+        if auth and self.token:
+            hdrs["Authorization"] = f"Bearer {self.token}"
+        if form is not None:
+            data = urllib.parse.urlencode(form).encode("ascii")
+            hdrs["Content-Type"] = "application/x-www-form-urlencoded"
+        return urllib.request.Request(url, data=data, headers=hdrs, method=method)
+
+    def _apply_game_state(self, initial_fen: str, moves_str: str, wtime_ms: int, btime_ms: int, st: str, winner: str = ""):
+        nb = _ChessBoard(_CHESS_START_FEN if (not initial_fen or initial_fen == "startpos") else initial_fen)
+        for mv in moves_str.split():
+            if mv:
+                nb.apply_uci(mv)
+        self.board = nb
+        self.wtime = max(0, int(wtime_ms) // 1000)
+        self.btime = max(0, int(btime_ms) // 1000)
+        self.clock_ref = time.monotonic()
+        self._clear_sel()
+        if st in ("started", "created"):
+            chk = nb.in_check(nb.turn)
+            self.status = 3 if chk else 2
+            last = (nb.last_uci + " ") if nb.last_uci else ""
+            if nb.turn == self.my_side:
+                self.msg = f"{last}CHECK! Move" if chk else f"{last}Your turn"
+            else:
+                self.msg = f"{last}Opp thinking.."
+        elif st in ("mate", "resign", "outoftime"):
+            my_col = "white" if self.my_side == 0 else "black"
+            won = (winner == my_col) if winner else (nb.turn != self.my_side)
+            self.status = 4 if won else 5
+            lbl = "Checkmate!" if st == "mate" else ("Timeout!" if st == "outoftime" else "Resigned!")
+            self.msg = f"{lbl} {'You win' if won else 'You lose'}"
+        elif st in ("draw", "stalemate"):
+            self.status = 6
+            self.msg = "Draw / Stalemate"
+        elif st == "aborted":
+            self.status = 7
+            self.msg = "Game aborted"
+
+    def _stream_game_loop(self, gid: str, stop_ev: threading.Event):
+        init_fen = "startpos"
+        try:
+            req = self._li_req(f"/api/board/game/stream/{gid}", timeout=90.0)
+            resp = urllib.request.urlopen(req, timeout=90.0)
+            self.http_conns.append(resp)
+            try:
+                for raw in resp:
+                    if stop_ev.is_set():
+                        break
+                    line = raw.decode("utf-8", "ignore").strip()
+                    if not line:
+                        continue
+                    try:
+                        obj = json.loads(line)
+                    except Exception:
+                        continue
+                    t = obj.get("type", "")
+                    with self.lock:
+                        if stop_ev.is_set():
+                            break
+                        if t == "gameFull":
+                            init_fen = obj.get("initialFen") or "startpos"
+                            w_info = obj.get("white") or {}
+                            b_info = obj.get("black") or {}
+                            w_nm = w_info.get("name") or (f"Stockfish {w_info.get('aiLevel','')}" if w_info.get("aiLevel") else "White")
+                            b_nm = b_info.get("name") or (f"Stockfish {b_info.get('aiLevel','')}" if b_info.get("aiLevel") else "Black")
+                            if w_info.get("id", "").lower() == self.li_user.lower() and not b_info.get("id", "").lower() == self.li_user.lower():
+                                self.my_side = 0
+                            elif b_info.get("id", "").lower() == self.li_user.lower():
+                                self.my_side = 1
+                            self.flipped = self.my_side
+                            self.top_name = (b_nm if self.flipped == 0 else w_nm)[:12]
+                            self.bot_name = (w_nm if self.flipped == 0 else b_nm)[:12]
+                            st = obj.get("state") or {}
+                            self._apply_game_state(
+                                init_fen,
+                                st.get("moves", ""),
+                                st.get("wtime", 600000),
+                                st.get("btime", 600000),
+                                st.get("status", "started"),
+                                st.get("winner", ""),
+                            )
+                        elif t == "gameState":
+                            self._apply_game_state(
+                                init_fen,
+                                obj.get("moves", ""),
+                                obj.get("wtime", self.wtime * 1000),
+                                obj.get("btime", self.btime * 1000),
+                                obj.get("status", "started"),
+                                obj.get("winner", ""),
+                            )
+                        if self.status in (4, 5, 6, 7):
+                            break
+            finally:
+                try:
+                    resp.close()
+                except Exception:
+                    pass
+        except Exception as exc:
+            with self.lock:
+                if not stop_ev.is_set() and self.status in (1, 2, 3):
+                    self.msg = f"Stream err: {str(exc)[:11]}"
+
+    def _start_lichess_ai(self, level: int, col_ch: str):
+        self._cancel_streams()
+        stop_ev = threading.Event()
+        self.stop_ev = stop_ev
+        self.token, self.li_user = _resolve_lichess_token(self._get_user())
+        with self.lock:
+            self.ai_level = max(1, min(8, level))
+            self.mode = 1
+            self.status = 1
+            self.game_id = ""
+            self.board = _ChessBoard()
+            self._clear_sel()
+            self.top_name = f"Stockfish {self.ai_level}"
+            self.bot_name = self.li_user
+            self.msg = "Starting Lichess AI.."
+        if not self.token:
+            self._start_local_ai(level, col_ch)
+            return
+
+        def _worker():
+            col_map = {"W": "white", "B": "black", "R": "random"}
+            col = col_map.get(col_ch.upper(), "random")
+            try:
+                req = self._li_req(
+                    "/api/challenge/ai",
+                    method="POST",
+                    form={"level": str(self.ai_level), "clock.limit": "600", "clock.increment": "5", "color": col},
+                    timeout=12.0,
+                )
+                with urllib.request.urlopen(req, timeout=12.0) as resp:
+                    d = json.loads(resp.read().decode("utf-8", "ignore"))
+                gid = d.get("id") or ""
+                if not gid:
+                    raise RuntimeError("No game id")
+                with self.lock:
+                    if stop_ev.is_set():
+                        return
+                    self.game_id = gid
+                    self.my_side = 1 if d.get("player") == "black" else 0
+                    self.flipped = self.my_side
+                self._stream_game_loop(gid, stop_ev)
+            except Exception as exc:
+                with self.lock:
+                    if not stop_ev.is_set():
+                        self.status = 0
+                        self.mode = 0
+                        self.msg = f"AI err: {str(exc)[:15]}"
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _start_lichess_human(self, col_ch: str):
+        self._cancel_streams()
+        stop_ev = threading.Event()
+        self.stop_ev = stop_ev
+        self.token, self.li_user = _resolve_lichess_token(self._get_user())
+        with self.lock:
+            self.mode = 2
+            self.status = 1
+            self.game_id = ""
+            self.board = _ChessBoard()
+            self._clear_sel()
+            self.top_name = "Seeking..."
+            self.bot_name = self.li_user
+            self.msg = "Seeking 10+5 Rapid..."
+        if not self.token:
+            with self.lock:
+                self.mode = 0
+                self.status = 0
+                self.msg = "No Lichess token"
+            return
+
+        def _worker():
+            found_gid = [""]
+            existing_ids: set[str] = set()
+            ev_ready = threading.Event()
+
+            def _ev_loop():
+                try:
+                    req = self._li_req("/api/stream/event", timeout=120.0)
+                    resp = urllib.request.urlopen(req, timeout=120.0)
+                    self.http_conns.append(resp)
+                    ev_ready.set()
+                    t0 = time.monotonic()
+                    try:
+                        for raw in resp:
+                            if stop_ev.is_set():
+                                break
+                            line = raw.decode("utf-8", "ignore").strip()
+                            if not line:
+                                continue
+                            obj = json.loads(line)
+                            if obj.get("type") == "gameStart":
+                                g = obj.get("game") or {}
+                                gid = g.get("gameId") or g.get("id") or ""
+                                if (time.monotonic() - t0) < 0.8 and not g.get("isMyTurn", False) and gid in existing_ids:
+                                    continue
+                                if gid:
+                                    found_gid[0] = gid
+                                    break
+                    finally:
+                        resp.close()
+                except Exception:
+                    ev_ready.set()
+
+            t_ev = threading.Thread(target=_ev_loop, daemon=True)
+            t_ev.start()
+            ev_ready.wait(timeout=3.0)
+            if stop_ev.is_set():
+                return
+            col_map = {"W": "white", "B": "black", "R": "random"}
+            form = {"rated": "false", "time": "10", "increment": "5", "variant": "standard", "color": col_map.get(col_ch.upper(), "random")}
+            try:
+                req = self._li_req("/api/board/seek", method="POST", form=form, timeout=90.0)
+                resp = urllib.request.urlopen(req, timeout=90.0)
+                self.http_conns.append(resp)
+                try:
+                    while not stop_ev.is_set() and not found_gid[0]:
+                        chunk = resp.read(64)
+                        if not chunk:
+                            break
+                finally:
+                    resp.close()
+            except Exception as exc:
+                if not found_gid[0] and not stop_ev.is_set():
+                    with self.lock:
+                        self.mode = 0
+                        self.status = 0
+                        self.msg = f"Seek err: {str(exc)[:13]}"
+                    return
+            t_ev.join(timeout=2.0)
+            if found_gid[0] and not stop_ev.is_set():
+                with self.lock:
+                    self.game_id = found_gid[0]
+                    self.msg = "Matched! Loading..."
+                self._stream_game_loop(found_gid[0], stop_ev)
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _start_tv(self):
+        self._cancel_streams()
+        stop_ev = threading.Event()
+        self.stop_ev = stop_ev
+        with self.lock:
+            self.mode = 3
+            self.status = 1
+            self.game_id = ""
+            self.board = _ChessBoard()
+            self._clear_sel()
+            self.top_name = "Lichess TV"
+            self.bot_name = "Connecting.."
+            self.msg = "Tuning Lichess TV..."
+
+        def _worker():
+            try:
+                req = self._li_req("/api/tv/feed", auth=False, timeout=90.0)
+                resp = urllib.request.urlopen(req, timeout=90.0)
+                self.http_conns.append(resp)
+                try:
+                    for raw in resp:
+                        if stop_ev.is_set():
+                            break
+                        line = raw.decode("utf-8", "ignore").strip()
+                        if not line:
+                            continue
+                        try:
+                            obj = json.loads(line)
+                        except Exception:
+                            continue
+                        t = obj.get("t", "")
+                        d = obj.get("d") or {}
+                        with self.lock:
+                            if stop_ev.is_set():
+                                break
+                            if t == "featured":
+                                pls = d.get("players") or []
+                                w_nm, b_nm = "White", "Black"
+                                for pl in pls:
+                                    u = pl.get("user") or {}
+                                    nm = u.get("name") or "?"
+                                    rt = pl.get("rating")
+                                    lbl = f"{nm[:8]}" + (f" {rt}" if rt and len(nm) <= 7 else "")
+                                    if pl.get("color") == "white":
+                                        w_nm = lbl[:12]
+                                    else:
+                                        b_nm = lbl[:12]
+                                self.flipped = 1 if d.get("orientation") == "black" else 0
+                                self.top_name = (b_nm if self.flipped == 0 else w_nm)[:12]
+                                self.bot_name = (w_nm if self.flipped == 0 else b_nm)[:12]
+                                if d.get("fen"):
+                                    self.board.parse_fen(d["fen"])
+                                    self.board.last_from = 255
+                                    self.board.last_to = 255
+                                self.status = 2
+                                self.clock_ref = time.monotonic()
+                                self.msg = "Lichess TV Live!"
+                            elif t == "fen":
+                                if d.get("fen"):
+                                    self.board.parse_fen(d["fen"])
+                                lm = d.get("lm") or ""
+                                if len(lm) >= 4:
+                                    self.board.last_from = _uci_to_sq(lm[0:2])
+                                    self.board.last_to = _uci_to_sq(lm[2:4])
+                                    self.board.last_uci = lm[:5]
+                                if "wc" in d:
+                                    self.wtime = int(d["wc"])
+                                if "bc" in d:
+                                    self.btime = int(d["bc"])
+                                self.clock_ref = time.monotonic()
+                                self.status = 3 if self.board.in_check(self.board.turn) else 2
+                                self.msg = f"TV: {lm} Live" if lm else "Lichess TV Live!"
+                finally:
+                    resp.close()
+            except Exception as exc:
+                with self.lock:
+                    if not stop_ev.is_set():
+                        self.msg = f"TV err: {str(exc)[:15]}"
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _start_puzzle(self):
+        self._cancel_streams()
+        stop_ev = threading.Event()
+        self.stop_ev = stop_ev
+        with self.lock:
+            self.mode = 4
+            self.status = 1
+            self.puz_sol = []
+            self.puz_idx = 0
+            self._clear_sel()
+            self.top_name = "Daily Puzzle"
+            self.bot_name = self.li_user
+            self.msg = "Loading puzzle..."
+
+        def _worker():
+            try:
+                req = self._li_req("/api/puzzle/daily", auth=False, timeout=10.0)
+                with urllib.request.urlopen(req, timeout=10.0) as resp:
+                    d = json.loads(resp.read().decode("utf-8", "ignore"))
+                puz = d.get("puzzle") or {}
+                game = d.get("game") or {}
+                pgn = (game.get("pgn") or "").split()
+                init_ply = int(puz.get("initialPly", len(pgn) - 1))
+                sol = list(puz.get("solution") or [])
+                rating = puz.get("rating", 1500)
+                nb = _ChessBoard()
+                for tok in pgn[:init_ply + 1]:
+                    nb.apply_san(tok)
+                with self.lock:
+                    if stop_ev.is_set():
+                        return
+                    self.board = nb
+                    self.my_side = nb.turn
+                    self.flipped = self.my_side
+                    self.puz_sol = sol
+                    self.puz_idx = 0
+                    self.wtime = 0
+                    self.btime = 0
+                    self.status = 3 if nb.in_check(nb.turn) else 2
+                    self.top_name = f"Puz ELO {rating}"
+                    self.bot_name = "White" if self.my_side == 0 else "Black"
+                    self.msg = f"{'White' if self.my_side == 0 else 'Black'} to win!"
+            except Exception as exc:
+                with self.lock:
+                    if not stop_ev.is_set():
+                        self.mode = 0
+                        self.status = 0
+                        self.msg = f"Puz err: {str(exc)[:14]}"
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _start_local_ai(self, level: int, col_ch: str):
+        self._cancel_streams()
+        stop_ev = threading.Event()
+        self.stop_ev = stop_ev
+        side = 0 if col_ch.upper() == "W" else (1 if col_ch.upper() == "B" else random.randint(0, 1))
+        with self.lock:
+            self.ai_level = max(1, min(8, level))
+            self.mode = 5
+            self.status = 2
+            self.my_side = side
+            self.flipped = side
+            self.board = _ChessBoard()
+            self._clear_sel()
+            self.wtime = 600
+            self.btime = 600
+            self.clock_ref = time.monotonic()
+            self.top_name = f"Local AI {self.ai_level}"
+            self.bot_name = self.li_user
+            self.msg = "Your turn" if side == 0 else "AI thinking..."
+        if side == 1:
+            self._local_ai_reply(stop_ev)
+
+    def _local_ai_reply(self, stop_ev: threading.Event):
+        def _think():
+            with self.lock:
+                if stop_ev.is_set() or self.mode != 5 or self.status not in (2, 3):
+                    return
+                bcopy = self.board.copy()
+                lv = self.ai_level
+            mv = bcopy.ai_best_move(lv)
+            with self.lock:
+                if stop_ev.is_set() or self.mode != 5:
+                    return
+                if mv is None:
+                    self.status = 4 if self.board.in_check(self.board.turn) else 6
+                    self.msg = "Checkmate! You win!" if self.status == 4 else "Stalemate!"
+                    return
+                self.board._apply_raw(mv[0], mv[1], mv[2])
+                self._clear_sel()
+                ms = self.board.legal_moves()
+                chk = self.board.in_check(self.board.turn)
+                if not ms:
+                    self.status = 5 if chk else 6
+                    self.msg = "Checkmate! AI wins" if chk else "Stalemate!"
+                else:
+                    self.status = 3 if chk else 2
+                    self.msg = f"{self.board.last_uci} {'CHECK!' if chk else 'Your turn'}"
+
+        threading.Thread(target=_think, daemon=True).start()
+
+    def _do_move(self, fr: int, to: int):
+        with self.lock:
+            if self.status not in (2, 3) or self.mode not in (1, 2, 4, 5):
+                return
+            if self.board.turn != self.my_side:
+                return
+            leg = [m for m in self.board.legal_moves(only_from=fr) if m[1] == to]
+            if not leg:
+                self._clear_sel()
+                self.msg = "Illegal move"
+                return
+            # Auto-queen promotion when pawn reaches last rank
+            chosen = next((m for m in leg if m[2] == 5), leg[0])
+            uci = _sq_to_uci(chosen[0]) + _sq_to_uci(chosen[1]) + ({2: "n", 3: "b", 4: "r", 5: "q"}.get(chosen[2], ""))
+            if self.mode == 4:
+                # Daily Puzzle check
+                want = self.puz_sol[self.puz_idx] if self.puz_idx < len(self.puz_sol) else ""
+                nb = self.board.copy()
+                nb._apply_raw(chosen[0], chosen[1], chosen[2])
+                is_mate = (not nb.legal_moves()) and nb.in_check(nb.turn)
+                if uci == want or is_mate:
+                    self.board = nb
+                    self._clear_sel()
+                    self.puz_idx += 1
+                    if self.puz_idx >= len(self.puz_sol) or is_mate:
+                        self.status = 8
+                        self.msg = "Puzzle Solved! Nice!"
+                    else:
+                        opp = self.puz_sol[self.puz_idx]
+                        self.board.apply_uci(opp)
+                        self.puz_idx += 1
+                        self.status = 3 if self.board.in_check(self.board.turn) else 2
+                        self.msg = f"Good! Opp: {opp}"
+                else:
+                    self._clear_sel()
+                    self.msg = f"Not {uci}! Try again"
+                return
+            if self.mode == 5:
+                self.board._apply_raw(chosen[0], chosen[1], chosen[2])
+                self._clear_sel()
+                ms = self.board.legal_moves()
+                chk = self.board.in_check(self.board.turn)
+                if not ms:
+                    self.status = 4 if chk else 6
+                    self.msg = "Checkmate! You win!" if chk else "Stalemate!"
+                else:
+                    self.status = 3 if chk else 2
+                    self.msg = f"{uci} AI thinking.."
+                    self._local_ai_reply(self.stop_ev)
+                return
+            # Online Lichess game (AI or Human): apply optimistically & POST to Lichess
+            gid = self.game_id
+            self.board._apply_raw(chosen[0], chosen[1], chosen[2])
+            self._clear_sel()
+            self.msg = f"Sent {uci}..."
+
+        def _post():
+            try:
+                req = self._li_req(f"/api/board/game/{gid}/move/{uci}", method="POST", form={}, timeout=8.0)
+                with urllib.request.urlopen(req, timeout=8.0) as r:
+                    r.read()
+            except Exception as exc:
+                with self.lock:
+                    self.msg = f"Move err: {str(exc)[:12]}"
+
+        threading.Thread(target=_post, daemon=True).start()
+
+    def _do_resign(self):
+        with self.lock:
+            m, gid = self.mode, self.game_id
+            if m in (1, 2) and gid and self.status in (2, 3):
+                act = "abort" if self.board.move_num <= 1 else "resign"
+                self.msg = f"Sending {act}..."
+                def _post():
+                    try:
+                        req = self._li_req(f"/api/board/game/{gid}/{act}", method="POST", form={}, timeout=6.0)
+                        with urllib.request.urlopen(req, timeout=6.0) as r:
+                            r.read()
+                    except Exception:
+                        pass
+                threading.Thread(target=_post, daemon=True).start()
+            elif m == 5 and self.status in (2, 3):
+                self.status = 5
+                self.msg = "Resigned"
+
+    def handle_cmd(self, line: str) -> bytes:
+        parts = line.strip().split()
+        if not parts:
+            return self.pack_state()
+        op = parts[0].upper()
+        if op == "POLL":
+            return self.pack_state()
+        elif op == "AI":
+            lv = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 1
+            col = parts[2] if len(parts) > 2 else "W"
+            self._start_lichess_ai(lv, col)
+        elif op == "HUMAN":
+            col = parts[1] if len(parts) > 1 else "R"
+            self._start_lichess_human(col)
+        elif op == "TV":
+            self._start_tv()
+        elif op == "PUZZLE":
+            self._start_puzzle()
+        elif op == "LOCAL":
+            lv = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 2
+            col = parts[2] if len(parts) > 2 else "W"
+            self._start_local_ai(lv, col)
+        elif op == "SEL" and len(parts) > 1 and parts[1].isdigit():
+            sq = int(parts[1])
+            with self.lock:
+                if self.status in (2, 3) and self.mode in (1, 2, 4, 5) and self.board.turn == self.my_side:
+                    p = self.board.b[sq] if 0 <= sq < 64 else 0
+                    if p and ((1 if (p & 8) else 0) == self.my_side):
+                        self._set_sel(sq)
+                    else:
+                        self._clear_sel()
+        elif op == "MOVE" and len(parts) > 2 and parts[1].isdigit() and parts[2].isdigit():
+            self._do_move(int(parts[1]), int(parts[2]))
+        elif op == "FLIP":
+            with self.lock:
+                self.flipped ^= 1
+                self.top_name, self.bot_name = self.bot_name, self.top_name
+        elif op == "RESIGN":
+            self._do_resign()
+        elif op == "MENU":
+            self._cancel_streams()
+            with self.lock:
+                self.mode = 0
+                self.status = 0
+                self._clear_sel()
+                self.board = _ChessBoard()
+                self.flipped = 0
+                self.top_name = "Stockfish"
+                self.bot_name = self.li_user
+                self.msg = f"Lichess @{self.li_user}" if self.token else "Offline/TV/Puzzle"
+        return self.pack_state()
+
+
 class Stream4TelnetSession:
     def __init__(self, emit_fn, s3_ref=None):
         self.emit = emit_fn
@@ -2186,6 +3325,7 @@ class Stream4TelnetSession:
         self.fn_barrage_exp = [0, 0, 0]
         self.fn_barrage_seq = 1
         self.fn_barrage_taken = 0
+        self.lichess: _LichessSession | None = None
 
     def _get_user(self) -> str | None:
         if self.s3_ref is not None and getattr(self.s3_ref, "user", None):
@@ -2230,6 +3370,9 @@ class Stream4TelnetSession:
             except OSError:
                 pass
             self.fn_barrage_sock = None
+        if getattr(self, "lichess", None) is not None:
+            self.lichess.close()
+            self.lichess = None
         self.mode = None
 
     def _tui_user(self) -> str:
@@ -3045,6 +4188,11 @@ class Stream4TelnetSession:
                 self.bbs_line.clear()
                 self.mode = "fujinet_bs"
                 self.emit(b"O")
+            elif low == "lichess":
+                self.lichess = _LichessSession(self._get_user)
+                self.bbs_line.clear()
+                self.mode = "lichess"
+                self.emit(b"O")
             elif low in ("fujinet:lobby", "fujinet:fujitzee", "fujinet:5card", "fujinet:fujirkle", "fujinet:barrage"):
                 self.fn_svc = low.split(":", 1)[1]
                 self.bbs_line.clear()
@@ -3170,6 +4318,21 @@ class Stream4TelnetSession:
                             pkt = bytes([0xFE, 0xCA, len(payload) & 0xFF, (len(payload) >> 8) & 0xFF]) + payload
                             self._send_raw(pkt)
                         threading.Thread(target=_fn_fetch, args=(req_path, self.fn_base), daemon=True).start()
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 96:
+                        self.bbs_line.append(b)
+            elif self.mode == "lichess" and self.lichess is not None:
+                for b in data:
+                    if b in (10, 13):
+                        cmd_line = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if cmd_line:
+                            sess = self.lichess
+                            def _run_li(s: _LichessSession, ln: str):
+                                try:
+                                    self._fn_emit_pkt(s.handle_cmd(ln))
+                                except Exception:
+                                    self._fn_emit_pkt(b"")
+                            threading.Thread(target=_run_li, args=(sess, cmd_line), daemon=True).start()
                     elif 32 <= b <= 126 and len(self.bbs_line) < 96:
                         self.bbs_line.append(b)
             elif self.mode == "fujinet_gen":
