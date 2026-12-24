@@ -2,7 +2,7 @@
 
 # Uzenet custom mode design
 
-## Implemented milestone (2026-10-19)
+## Implemented architecture
 
 PA7 has an open-drain entry ACK and AVR-owned readiness phase. A complete ACK-low/high observation precedes AVR READY-low. All custom replies are gated, including ENTERED, with baud-dependent batches and at most batch + 1 encoded bytes after PAUSE-high. See PROTOCOL.md for the formula, admission proof, reserve requirements, EXIT boundary and reset recovery. Host tests cover a physical-FIFO/shifter model, pause races, partial writes and ACK failures; hardware timing is not measured yet.
 
@@ -30,7 +30,7 @@ On exit, the bridge queues the binary reply, drains deferred stock output, and r
 
 ## PROGRAM pin entry
 
-The user confirmed on 2026-10-18 that this Uzebox connects AVR PA7 directly to ESP8266 PROGRAM/GPIO0. GPIO0 low during reset selects the ROM serial bootloader; pulling it low after normal boot does not itself enter that bootloader. A custom application can monitor it as an input. The UNTool implementation's manual GPIO0 prompts are a software limitation, not evidence that this board lacks AVR control. Other boards still require their own pin mapping.
+The Uzebox connects AVR PA7 directly to ESP8266 PROGRAM/GPIO0. GPIO0 low during reset selects the ROM serial bootloader; pulling it low after normal boot does not itself enter that bootloader. A custom application can monitor it as an input. The UNTool implementation's manual GPIO0 prompts are a software limitation, not evidence that this board lacks AVR control. Other boards still require their own pin mapping.
 
 Enabling the Uzenet extension reserves GPIO0 for pin entry. Leave the entire extension disabled on boards where GPIO0 has another purpose. There is no UART-only entry alternative in this build.
 

@@ -646,8 +646,7 @@ A separate Radio-only server deployment corrected the native47 quality reserve
 calculation to use the client's reported encoded capacity. Room was unchanged.
 Capture445 then measured431 seconds with zero underruns, drops, UART faults,
 FINs or RSTs, and a6.86-second median reserve. Bit depth remained adaptive and
-was mostlyone bit; stablefour-bit delivery is not established. The user confirmed
-the hotspot was beside the board and powered. RF signal reporting remains an
+was mostlyone bit; stablefour-bit delivery is not established. The hotspot was beside the board and powered. RF signal reporting remains an
 open question. The deployment's deliberate own-console reset is excluded.
 
 The client PONG budget was also found to expire before captured TCP backoff
