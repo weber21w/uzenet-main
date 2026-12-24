@@ -48,6 +48,15 @@ Standard 6-byte little-endian header + payload (`0..2048 B`) + optional 1-byte C
 Short 3-byte header (`0xA6`, implicitly `NO_CRC`, `seq=0`, replies mirror `0xA6` when `len <= 255`):
 - Header: `magic=0xA6`, `opcode`, `length (u8, 0..255)` (saves 4 B/frame vs CRC-enabled `0xA5`, accepted at idle `0x7E` mux boundaries).
 
+## Detailed Subsystem Guides
+- [Overview, Transport, PA7 Mux & Arena](docs/coproc/COPROC_OVERVIEW.md)
+- [2D/3D Graphics, Tilemaps & 2.5D Portal Renderer](docs/coproc/COPROC_GRAPHICS.md)
+- [3D Math, Physics, AI & Compression](docs/coproc/COPROC_COMPUTE.md)
+- [32-Voice APU, Spatial SFX & Voice Chat](docs/coproc/COPROC_AUDIO.md)
+- [16-Bit VM, Fibers & `vmcc` C Compiler](docs/coproc/COPROC_VM.md)
+- [Guest CPU Emulation Offload](docs/coproc/COPROC_CPUS.md)
+- [Flash Cache, OTA, Clock & UMX1 Tunnel](docs/coproc/COPROC_SYSTEM.md)
+
 ## Command Families (`include/uzenet_coproc.h`)
 - **System / Arena / Link**: `PING` (`0x01`), `ARENA_RESET` (`0x02`), `ARENA_LOAD` (`0x03`), `EXEC_CHAIN` (`0x04`), `SET_BAUD` (`0x14`), `PA7_MODE` (`0x15`: `FLOW`/`TX_ARM`/`STEP_TICK`/`IRQ_OUT`), `PA7_STAGE` (`0x16`, up to `128 B`), `EXIT` (`0xFF`).
 - **3D / 2D / AI / Crypto / Compression**: `WALK_TREE` (`0x05`), `XFORM_PROJECT` (`0x06`, near-plane clip), `SORT_INDEX` (`0x07`), `RAY_BATCH` (`0x08`), `COLLIDE_BATCH` (`0x09`), `MATH_BATCH` (`0x0A`), `SPATIAL_SFX` (`0x0B`), `PATHFIND` (`0x0C`), `STATE_HASH` (`0x0D`, FNV-1a + TRNG), `DECOMPRESS` (`0x0E`, LZ4), `SPAN_WALLS` (`0x0F`), `PORTAL_RENDER` (`0x10`, `COPROC_CAP_PORTAL_3D`: generic 2.5D BSP + frustum/AABB + projection + portal-aperture HLR supporting Compact 9B/2B/6B/4B and Standard 12B/4B/8B/8B scenes, `OUT_WIRE_LINES` → `COPROC_RSP_LINE_LIST` `0x90`, `OUT_FB_WIRE`/`SOLID`/`TEXTURED` with optional solid `OUTLINE`, `DITHER`, `WRITE_Z`, column-major 1/2/4/8bpp low-res wall textures, perspective-correct `TEX_FLATS` floors/ceilings, cylindrical parallax `sky_slot` skybox, `OUT_WALL_SPANS`, and depth-clipped billboards), `FLOW_FIELD` (`0x12`), `GRID_FOV` (`0x13`), `INFLATE` (`0x17`, RFC 1951 raw Deflate).

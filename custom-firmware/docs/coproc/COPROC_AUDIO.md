@@ -1,0 +1,64 @@
+# UzeNet Coprocessor — 32-Voice APU, Spatial SFX & Voice Chat
+
+The Coprocessor provides three audio engines: a programmable **32-voice synthesizer & sampler APU** (supporting retro PSGs, FM, SID, ADPCM, SNES BRR4, ProTracker `.MOD`, cycle-stamped pin/DAC audio, and UMX1 live radio streaming), a **spatial SFX attenuation calculator**, and a **full-duplex UzeNet Voice Chat / Phone Gateway service**.
+
+---
+
+## 1. 32-Voice Programmable APU (`0x78..0x7D`)
+
+All APU DRAM is dynamically allocated on `COPROC_CMD_APU_CONFIG` (`1..32` voices, default rate `15,734 Hz` matching Uzebox NTSC HSYNC) and completely freed when `COPROC_APU_FLAG_FREE` (`bit 3`) or `COPROC_CMD_EXIT` is sent.
+
+### APU Opcodes
+| Opcode | Command | Description |
+|---:|---|---|
+| `0x78` | `APU_CONFIG` | Allocate `1..32` voices, set sample rate (`15734` default), stereo/soft-clip/LUT curve flags, or free APU DRAM |
+| `0x79` | `APU_WRITE` | Execute a packed batch of `COPROC_APU_W_*` register/control writes |
+| `0x7A` | `APU_RENDER` | Mix `N` samples → replies `COPROC_RSP_APU_PCM (0xF0)` (8-bit PCM or ADPCM stream ready for AVR Timer2/PWM ring) |
+| `0x7B` | `APU_SAMPLE_MAP` | Register up to `64` samples (`sample_id 0..63`) residing in an arena slot **or directly in 4 MiB ESP Flash** (`COPROC_APU_SAMP_FLASH`) with loop & unsigned/4-bit flags |
+| `0x7C` | `APU_SPATIAL` | Update 2D/3D listener/emitter positions to drive automatic APU voice volume & stereo pan |
+| `0x7D` | `APU_MMIO_BIND` | Bind guest CPU memory/Z80-I/O writes (up to `16` rules) directly to APU voice parameters for zero-AVR-overhead arcade/console sound chips |
+
+### Supported Voice Sound Sources (`COPROC_APU_SRC_*`)
+
+| ID | Source | Description |
+|---:|---|---|
+| `1` | `PULSE` | Variable duty cycle (`0..255`: 12.5%, 25%, 50%, 75% + PWM) |
+| `2` | `TRI_SAW` | Morphable triangle-to-sawtooth (`0x80` = triangle, `0xFF` = saw) |
+| `3` | `LFSR` | Configurable-width (`7/9/15/17/23`-bit) & custom tap-mask retro noise |
+| `4` | `WAVE` | 4-bit or 8-bit wavetable from `sample_id` (Game Boy / PC Engine / SCC) |
+| `5` | `PCM8` | Signed or unsigned 8-bit PCM (RAM or 4 MiB ESP Flash) |
+| `6..8` | `ADPCM1/2/4_PREC` | `dconvert` precision 1-bit / 2-bit / 4-bit ADPCM |
+| `9` | `ADPCM4_FAST16` | Fast 16-state 4-bit LUT ADPCM |
+| `10` | `BRR4` | **SNES SPC700** 9-byte 16-sample BRR4 blocks (with Gaussian interpolation + ADSR + Echo — used by MegaBomber!) |
+| `11` | `SINE` | **OPL2 / FM** waveforms `0..3` + phase modulation (`W_MOD`) |
+| `12` | `SID_COMBO` | **C64 SID** combined waveforms + pulse width |
+
+### Effects, Envelopes & Streaming (`COPROC_APU_W_*` Batch Sub-Commands)
+- **Voice Control**: `W_TRIGGER (0x01)`, `W_GATE (0x02)`, `W_PITCH (0x03)`, `W_VOL_PAN (0x04)`, `W_PARAM (0x05)`, `W_ENV (0x06)` (ADSR/gain), `W_SWEEP (0x07)`, `W_LFO (0x10)`, `W_MOD (0x0A)` (FM/ring mod).
+- **Master Bus, Filter & Echo**: `W_FILTER (0x08)` (LP/BP/HP state-variable filter with per-voice wet mask), `W_MASTER (0x09)`, `W_ECHO (0x0B)` (up to `8 KiB` SNES-style feedback echo delay, optional half-rate mode for 2× longer warm echo).
+- **Cycle-Stamped Pin / DAC Integrator (`W_PIN_CFG 0x0C`, `W_PIN_EDGE 0x0D`, `W_PIN_PATTERN 0x0E`)**: Integrates 1-bit speakers, 6522 VIA shift registers, and PIT timers synchronized directly to guest CPU cycle counts (`AUTO_CPU_CYC`).
+- **Live UMX1 Radio Stream (`W_STREAM_CFG 0x0F`)**: Binds a UMX1 audio stream directly into a `4 KiB` ESP jitter ring with automatic ADPCM decode, optional 2× linear interpolation (`7.8 kHz → 15.7 kHz`), echo/filter routing, and automatic `'B'` buffer-fill feedback (used by UNOS Music/Radio).
+- **UZMOD ProTracker Engine (`W_MOD_LOAD 0x11`, `W_MOD_CTL 0x12`)**: Plays multi-song `"UZM1"` ProTracker packs directly from ESP Flash or arena RAM with play/stop/pause/resume/song-switch/volume controls.
+
+---
+
+## 2. Standalone Spatial SFX (`COPROC_CMD_SPATIAL_SFX = 0x0B`)
+
+For games using the native AVR Uzebox sound mixer rather than the Coprocessor APU: send listener coordinates + an array of `coproc_sfx_emitter_t` world positions and receive distance-attenuated, culled `coproc_sfx_trigger_t[]` (`COPROC_RSP_SFX_TRIGGERS = 0x88`) ready to trigger on AVR channels.
+
+---
+
+## 3. Full-Duplex UzeNet Voice Chat & Phone Gateway (`0x70..0x77`)
+
+Powers real-time voice chat (e.g., MegaBomber Voice Chat with Port 2 UzeMic) and UzeNetPhone PSTN calling:
+
+| Opcode | Command | Reply | Description |
+|---:|---|---|---|
+| `0x70` | `VOICE_OPEN` | `ACK` | Open voice channel/room with codec & sample-rate config |
+| `0x71` | `VOICE_CLOSE` | `ACK` | Tear down voice session and free voice buffers |
+| `0x72` | `VOICE_CTRL` | `ACK` | Mute, push-to-talk, gain, squelch, and mixer controls |
+| `0x73` | `VOICE_DTMF` | `ACK` | Generate in-band DTMF tone |
+| `0x74` | `VOICE_TICK` | `VOICE_TICK (0xE2)` | Exchange up to `144 B` (`COPROC_VOICE_MAX_DATA`) of microphone uplink + mixed speaker downlink PCM/ADPCM per tick |
+| `0x75` | `VOICE_STATUS` | `VOICE_STATUS (0xE1)` | Query active speakers, link quality, jitter buffer fill |
+| `0x76` | `VOICE_CLIP` | `ACK` | Play short voice clip / chime |
+| `0x77` | `VOICE_DIAL` | `VOICE_DIAL (0xE3)` | PSTN Phone Gateway (`INFO`, `CALL`, `HANGUP`, `DTMF`, `POLL` daily quota) |

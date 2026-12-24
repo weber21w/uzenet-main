@@ -1,0 +1,63 @@
+# UzeNet Coprocessor — Guest CPU Emulation Offload
+
+The Coprocessor embeds **five cycle-budgeted classic CPU cores** plus a generic **4 KiB LRU pager**, **declarative bank mapper**, **MMIO trap/log/VM-hook bus**, and a **virtual beam clock + stamped event tape** (`custom-firmware/src/uzenet_coproc_cpu.c`). Instead of hardcoding console emulators in ESP firmware, Uzebox games compose these generic primitives to run real classic arcade, home-computer, and handheld machine code at full speed on the 80 MHz ESP8266.
+
+---
+
+## 1. Supported Guest CPU Cores (`COPROC_CMD_CPU_CONFIG = 0x40`)
+
+| Core Constant | ID | Architecture | Notes / Example Targets |
+|---|---:|---|---|
+| `COPROC_CPU_6502` | `1` | MOS 6502 (8-bit) | Atari 2600, NES, C64, Apple II, Vectrex/arcade |
+| `COPROC_CPU_Z80` | `2` | Zilog Z80 (8-bit) | Game Boy (`COPROC_CPU_CFG_SM83` flag), SMS, ColecoVision, MSX, UNOS Z80 shell |
+| `COPROC_CPU_68000` | `3` | Motorola 68000 (16/32-bit) | Classic arcade / 16-bit compute offload |
+| `COPROC_CPU_CP1610` | `4` | GI CP1610 (16-bit word-addressed) | Intellivision (pairs with `COPROC_FB_OP_STIC`) |
+| `COPROC_CPU_6809` | `5` | Motorola 6809 (8/16-bit) | Vectrex, CoCo, Dragon, classic Williams/Konami arcade |
+
+Flags in `CPU_CONFIG`: `COPROC_CPU_CFG_RESET` (bit `0`, reset registers/PC/SP), `COPROC_CPU_CFG_SM83` (bit `1`, enables Game Boy SM83 opcodes & flags on the Z80 core).
+
+---
+
+## 2. Command Reference (`0x40..0x4C`)
+
+| Opcode | Command | Reply | Description |
+|---:|---|---|---|
+| `0x40` | `CPU_CONFIG` | `ACK` | Select `cpu_kind`, bind main `mem_slot`, initial `entry_pc`, `sp`, and `flags` |
+| `0x41` | `CPU_STEP` | `CPU_RESULT (0xC0)` | Execute up to `cycle_budget` guest cycles; returns `status`, `pc`, `a`, cycles run, and `out_bytes` snapshot |
+| `0x42` | `CPU_IRQ` | `ACK` | Assert/deassert `PULSE`, `NMI`, `LEVEL_ON`, or `LEVEL_OFF` interrupt |
+| `0x43` | `CPU_PAGER` | `ACK` | Configure 4 KiB LRU demand pager backed by ESP Flash or Host (`STATUS_PAGE_MISS`) |
+| `0x44` | `CPU_PAGE_LOAD` | `ACK` | Populate a requested 4 KiB guest page after `PAGE_MISS` |
+| `0x45` | `CPU_MMIO` | `ACK` | Configure a fast 32-byte shared MMIO mailbox region (zero traps on reads/writes) |
+| `0x46` | `CPU_BANK_MAP` | `ACK` | Install up to `4` declarative ROM/RAM bank-switch rules (`ZERO_IS_1`, `SWALLOW_WR`) — runs natively on ESP with zero AVR round-trips |
+| `0x47` | `CPU_MMIO_LOG` | `MMIO_LOG (0xC1)` / `COMPACT (0xC2)` | Lazy 64-entry MMIO write/read trap ring (`PASS_THROUGH`/`DRAIN`/`TRAP_READS`/`Z80_IO`); auto-uses 2-byte `{off, val}` compact format when range `<= 255 B` |
+| `0x48` | `CPU_MEM_MAP` | `ACK` | Map multiple guest address regions (ROM, RAM, mirror, flash-backed) |
+| `0x49` | `CPU_MEM_IO` | `CPU_MEM (0xC4)` | Read or write arbitrary guest bus memory directly from AVR |
+| `0x4A` | `CPU_CTL` | `CPU_REGS (0xC3)` / `ACK` | `GET_REGS`, `SET_REGS`, `SET_BREAKPOINTS`, `IO_REPLY`, or `SET_ADDR_MAP` (up to 8 remapping rules) |
+| `0x4B` | `CPU_IO_HOOK` | `ACK` | Route guest I/O or MMIO reads/writes directly into a **Coprocessor VM** handler (`coproc_io_vm_mbox_t`) on ESP — emulates custom mappers/timers at zero UART cost! |
+| `0x4C` | `CPU_BEAM` | `ACK` / `MMIO_LOG` | Virtual CRT beam clock, cycle-stamped register event tape, lazy timers, and scanline read-barrier (`STATUS_SYNC_VIDEO` / `STATUS_TAPE_FULL`) for raster-exact systems like Atari 2600 TIA/RIOT |
+
+---
+
+## 3. `CPU_STEP` Stop Reasons (`COPROC_CPU_STATUS_*`)
+
+| Code | Status | Meaning |
+|---:|---|---|
+| `0x00` | `OK` | Completed requested cycle budget cleanly |
+| `0x01` | `HALTED` | Guest CPU executed halt / sleep |
+| `0x02` | `PAGE_MISS` | Pager missed on a 4 KiB page — fulfill via `CPU_PAGE_LOAD` and resume |
+| `0x03` | `BREAKPOINT` | Hit a PC breakpoint set via `CPU_CTL` |
+| `0x04..0x06` | `IO_READ` / `IO_WRITE` / `IO_TRAP` | Guest hit a trapped MMIO/port address — reply via `CPU_CTL_IO_REPLY` |
+| `0x07` | `SYNC_VIDEO` | Virtual beam reached `stop_at_line` or a read-barrier register |
+| `0x08` | `TAPE_FULL` | Virtual beam event tape filled — flush & resume |
+| `0xFF` | `FAULT` | Invalid opcode or bus fault |
+
+---
+
+## 4. Putting the Primitives Together (Zero-Hardcoding Pattern)
+
+1. **Load Guest ROM**: Cache large ROMs once in ESP Flash via `COPROC_CMD_FLASH_SLOT` (zero flash wear across boots) and back the 4 KiB LRU `CPU_PAGER` directly from flash.
+2. **Automate Banking & Audio**: Install `CPU_BANK_MAP` rules for mappers (e.g., MBC1/3/5, UNROM, Sega Mapper) and `APU_MMIO_BIND` rules so guest sound-register writes drive the 32-voice Coprocessor APU directly on the ESP8266.
+3. **Frame Loop on AVR**:
+   - Write controller state into the 32 B `CPU_MMIO` mailbox.
+   - Issue `CPU_STEP` for one frame's cycles (e.g., `~59,736` cycles for 6502 NTSC, `~70,224` for Game Boy SM83), optionally pulsing VBlank `CPU_IRQ`.
+   - Render video via `FB_TILE_BLIT` / `FB_OP_TMS9918` / `FB_OP_STIC` / `FB_OP_RASTER_LAYERS`, read back delta lines via `FB_READ_LINES` (`DIRTY_RLE` or `BTC4`), and fetch frame audio via `APU_RENDER`.
