@@ -197,9 +197,16 @@ static int process_rx(int n) {
     return 0;
 }
 
-int main(void) {
+static void send_open(void) {
     const char *tgt = "tui:uzespy";
     int i = 0;
+    while (tgt[i]) { input.text[i] = tgt[i]; i = i + 1; }
+    net_io(IO_NET_OPEN, i, 0);
+}
+
+int main(void) {
+    int connected = 0;
+    int retry_cnt = 0;
     p_state = 0;
 
     input.y0 = 16; input.y1 = 200;
@@ -208,8 +215,7 @@ int main(void) {
     emit_cstr(0, "  UzeSpy 80-Column Dumb TUI Terminal  |  Connecting to UzeNet...", T80_OPEN | T80_CLEAR | T80_MORE);
     emit_cstr(2, "  Server drives display & matchmaking; UNOS handles local input & .UZE launch.", T80_MORE);
 
-    while (tgt[i]) { input.text[i] = tgt[i]; i = i + 1; }
-    net_io(IO_NET_OPEN, i, 0);
+    send_open();
 
     for (;;) {
         unsigned char k = input.key;
@@ -237,8 +243,16 @@ int main(void) {
         }
 
         net_io(IO_NET_RECV, 48, T80_MORE);
+        if ((input.win_y & 1) || input.win_x > 0) connected = 1;
         if (input.win_x > 0) {
             if (process_rx((int)input.win_x)) return 0;
+        } else if (!connected) {
+            retry_cnt = retry_cnt + 1;
+            if (retry_cnt >= 16) {
+                retry_cnt = 0;
+                send_open();
+                continue;
+            }
         }
         input.status = 0;
         __yield();

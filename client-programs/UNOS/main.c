@@ -2759,11 +2759,57 @@ static void cmd_paste_clip(void) {
     if (term80_active == 1u) term80_format_prompt(); else mark_cmd_prompt_dirty();
 }
 
+static void cmd_hist_push(const char *s) __attribute__((noinline));
+static void cmd_hist_push(const char *s) {
+    cmd_hist_pos = 0xFFu;
+    const char *p = s;
+    while (*p == ' ') p++;
+    if (!*p) return;
+    if (cmd_hist_cnt) {
+        char *prev = (char *)(rx_buf + 128u);
+        uint8_t last = (uint8_t)((cmd_hist_head - 1u) & (CMD_HIST_MAX - 1u));
+        UosSpiRead(DOC_SPI_BANK, (uint16_t)(CMD_HIST_SPI + ((uint16_t)last << 6)), prev, CMD_IN_MAX);
+        prev[CMD_IN_MAX - 1u] = 0;
+        if (strcmp(prev, s) == 0) return;
+    }
+    UosSpiWrite(DOC_SPI_BANK, (uint16_t)(CMD_HIST_SPI + ((uint16_t)cmd_hist_head << 6)), s, CMD_IN_MAX);
+    cmd_hist_head = (uint8_t)((cmd_hist_head + 1u) & (CMD_HIST_MAX - 1u));
+    if (cmd_hist_cnt < CMD_HIST_MAX) cmd_hist_cnt++;
+}
+
+static void cmd_hist_step(uint8_t down) __attribute__((noinline));
+static void cmd_hist_step(uint8_t down) {
+    if (!cmd_hist_cnt) return;
+    if (!down) {
+        if (cmd_hist_pos == 0xFFu) cmd_hist_pos = 0u;
+        else if ((uint8_t)(cmd_hist_pos + 1u) < cmd_hist_cnt) cmd_hist_pos++;
+        else return;
+    } else {
+        if (cmd_hist_pos == 0xFFu) return;
+        if (cmd_hist_pos == 0u) {
+            cmd_hist_pos = 0xFFu;
+            cmd_in_len = 0u; cmd_in[0] = 0;
+            goto refresh;
+        }
+        cmd_hist_pos--;
+    }
+    {
+        uint8_t slot = (uint8_t)((cmd_hist_head - 1u - cmd_hist_pos) & (CMD_HIST_MAX - 1u));
+        UosSpiRead(DOC_SPI_BANK, (uint16_t)(CMD_HIST_SPI + ((uint16_t)slot << 6)), cmd_in, CMD_IN_MAX);
+        cmd_in[CMD_IN_MAX - 1u] = 0;
+        cmd_in_len = (uint8_t)strlen(cmd_in);
+    }
+refresh:
+    if (term80_active) term80_format_prompt(); else mark_cmd_prompt_dirty();
+}
+
 static void handle_key(uint8_t key, uint8_t mods) __attribute__((noinline));
 static void cmd_submit_input(void) __attribute__((noinline));
 static void cmd_submit_input(void) {
     char rb[CMD_IN_MAX]; memcpy(rb, cmd_in, CMD_IN_MAX);
-    cmd_in_len = 0; cmd_in[0] = 0; cmd_execute(rb);
+    cmd_in_len = 0; cmd_in[0] = 0;
+    cmd_hist_push(rb);
+    cmd_execute(rb);
 }
 
 static void music_toggle_play(void) __attribute__((noinline));
@@ -2870,9 +2916,15 @@ static void handle_key(uint8_t key, uint8_t mods) {
             clip_set_buf(cmd_in, cmd_in_len);
         } else if ((mods & UOS_MOD_CTRL) && lk == 'v') {
             cmd_paste_clip();
-        } else if (!term80_active && key == UOS_KEY_UP && cmd_scroll > 0u) { cmd_scroll--; mark_cmd_body_dirty(); }
-        else if (!term80_active && key == UOS_KEY_DOWN && cmd_scroll + 8u < cmd_line_cnt) { cmd_scroll++; mark_cmd_body_dirty(); }
-        else {
+        } else if (key == UOS_KEY_UP || key == UOS_KEY_DOWN) {
+            uint8_t dn = (uint8_t)(key == UOS_KEY_DOWN);
+            if (!term80_active && (mods & UOS_MOD_SHIFT)) {
+                if (!dn && cmd_scroll > 0u) { cmd_scroll--; mark_cmd_body_dirty(); }
+                else if (dn && (uint8_t)(cmd_scroll + 8u) < cmd_line_cnt) { cmd_scroll++; mark_cmd_body_dirty(); }
+            } else {
+                cmd_hist_step(dn);
+            }
+        } else {
             uint8_t r = key_edit_line(key, cmd_in, &cmd_in_len, CMD_IN_MAX);
             if (r == 2u) cmd_submit_input();
             else if (r == 1u) { if (term80_active) term80_format_prompt(); else mark_cmd_prompt_dirty(); }
@@ -3584,7 +3636,7 @@ int main(void) {
                 else if (!term80_active && (wins[APP_CMD].flags & WIN_OPEN) && !(wins[APP_CMD].flags & WIN_MIN)) mark_cmd_body_dirty();
                 if (fs_drive_unfs == 1u && (wins[APP_FILES].flags & WIN_OPEN)) { unfs_list_to_files(); mark_win_dirty(APP_FILES); }
             }
-            if (term80_active == 2u && (tnet_rx_avail() || (tnet_conn && (cur_fc & 7u) == 0u)) && !has_dirty && !streaming) {
+            if (term80_active == 2u && (tnet_rx_avail() || (cur_fc & 7u) == 0u) && !has_dirty && !streaming) {
                 (void)uapp_step_vm_gui(0, 0, 0, 0, 0u);
             }
             if (term80_active && !uos_spi_video_request) {

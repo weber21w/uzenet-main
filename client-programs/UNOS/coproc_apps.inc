@@ -43,12 +43,15 @@ static uint16_t doc_slot_addr(uint8_t slot) {
     return (uint16_t)((uint16_t)slot * DOC_SLOT_SIZE);
 }
 
-/* Command Prompt state (32-line scrollable history in SPI RAM Bank 1) */
+/* Command Prompt state (32-line scrollback + 16-entry history in SPI RAM Bank 1) */
 #define CMD_IN_MAX 36u
 static char    cmd_in[CMD_IN_MAX];
 static uint8_t cmd_in_len = 0u;
 static uint8_t cmd_line_cnt = 0u;
 static uint8_t cmd_scroll = 0u;
+static uint8_t cmd_hist_cnt = 0u;
+static uint8_t cmd_hist_head = 0u;
+static uint8_t cmd_hist_pos = 0xFFu;
 
 /* =========================================================================
  * 3-Voice 15.734 kHz Background Chiptune Synthesizer + UzeNet Radio ADPCM

@@ -15,6 +15,8 @@
 #define CLIP_MAX_LEN      255u
 #define FS_SPI_ADDR    0x0700u    /* 0x0700..0x0AFF: 32 x 24 B directory cache */
 #define FS_MAX_FILES       32u
+#define CMD_HIST_SPI   0x1800u    /* 0x1800..0x1BFF: 16 x 64 B Cmd input history */
+#define CMD_HIST_MAX       16u
 #define CMD_SPI_ADDR   0x1C00u    /* 0x1C00..0x1FFF: 32 x 32 B Cmd scrollback (1024 B) */
 #define CMD_MAX_LINES      32u
 #define CMD_LINE_STRIDE    32u

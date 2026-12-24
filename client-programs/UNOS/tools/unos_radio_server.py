@@ -3597,18 +3597,21 @@ class WsRadioServer:
 
     def _handle_client(self, conn: socket.socket, addr):
         src = RadioProgramSource(input_src=self.input_src, bits=self.bits, pkt_samples=self.pkt_samples)
-        audio_sid = chat_sid = web_sid = None
+        audio_sid = chat_sid = web_sid = tnet_sid = None
         chat_cid = None
         out_q = collections.deque()
         out_lock = threading.Lock()
         ws_s3_inflight = 0
         ws_s3_last_tx = 0.0
+        ws_s4_inflight = 0
+        ws_s4_last_tx = 0.0
 
         def enqueue(sid: int, payload: bytes):
             with out_lock:
                 out_q.append((sid, payload))
 
         s3 = Stream3Session(lambda pl: enqueue(web_sid or 3, pl))
+        s4 = Stream4TelnetSession(lambda pl: enqueue(tnet_sid or 4, pl), s3_ref=s3)
         try:
             conn.settimeout(5.0)
             req = b""
@@ -3680,6 +3683,8 @@ class WsRadioServer:
                                 enqueue(sid, bytes([ord("N"), min(255, cnt_on), 0]))
                             elif svc == UMX_SVC_WEB or sid == 3:
                                 web_sid = sid
+                            elif svc == UMX_SVC_TELNET or sid == 4:
+                                tnet_sid = sid
                         elif sub in (2, 3):  # CLOSE / RESET
                             if sid == audio_sid:
                                 audio_sid = None
@@ -3687,6 +3692,9 @@ class WsRadioServer:
                                 chat_sid = None
                             elif sid == web_sid:
                                 web_sid = None
+                            elif sid == tnet_sid:
+                                tnet_sid = None
+                                s4.close()
                         elif sub == 4 and len(msg) >= 3:  # SEND
                             pl = msg[3:]
                             if sid == audio_sid or sid == 1:
@@ -3710,6 +3718,14 @@ class WsRadioServer:
                                 if len(pl) >= 1 and pl[0] in (ord("A"), ord("G"), ord("I"), ord("K"), ord("D"), ord("R"), ord("Q"), ord("U"), ord("T"), ord("M"), ord("O"), ord("S")):
                                     ws_s3_inflight = 0
                                 s3.handle(pl)
+                            elif sid == tnet_sid or sid == 4:
+                                tnet_sid = sid
+                                if len(pl) >= 1 and pl[0] == ord("A"):
+                                    ws_s4_inflight = max(0, ws_s4_inflight - 1)
+                                else:
+                                    if len(pl) >= 1 and pl[0] in (ord("O"), ord("C")):
+                                        ws_s4_inflight = 0
+                                    s4.handle(pl)
                 now = time.monotonic()
                 if audio_sid is not None and now >= next_emit:
                     send_ev(audio_sid, UMX_DATA, 0, src.next_audio_packet())
@@ -3723,12 +3739,16 @@ class WsRadioServer:
                 if now >= next_q:
                     if ws_s3_inflight >= 3 and (now - ws_s3_last_tx) > 1.5:
                         ws_s3_inflight = 0
+                    if ws_s4_inflight >= 1 and (now - ws_s4_last_tx) > 4.0:
+                        ws_s4_inflight = 0
                     item = None
                     with out_lock:
-                        if out_q:
-                            cand = out_q[0]
-                            if cand[0] != 3 or ws_s3_inflight < 3:
-                                item = out_q.popleft()
+                        for idx in range(len(out_q)):
+                            cand = out_q[idx]
+                            if (cand[0] != 3 or ws_s3_inflight < 3) and (cand[0] != 4 or ws_s4_inflight < 1):
+                                item = cand
+                                del out_q[idx]
+                                break
                     if item:
                         sid, pl = item[0], item[1]
                         send_ev(sid, UMX_DATA, 0, pl)
@@ -3737,10 +3757,14 @@ class WsRadioServer:
                             ws_s3_last_tx = now
                             if pl and pl[0] == ord("Z"):
                                 ws_s3_inflight = 3
-                        next_q = now + 0.010
+                        elif sid == 4 and pl and pl[0] == ord("D"):
+                            ws_s4_inflight += 1
+                            ws_s4_last_tx = now
+                        next_q = now + (0.025 if (sid == 4 and pl and pl[0] == ord("O")) else (0.004 if sid == 4 else 0.010))
         except Exception:
             pass
         finally:
+            s4.close()
             if chat_cid is not None:
                 CHAT_HUB.unregister(chat_cid)
             src.close()
