@@ -1,9 +1,8 @@
 /*
  * UNOS Real Macintosh Plus Client (MAC128.UAP, kind=5, compiled w/ vmcc)
  * Streams live 68000 Mac Plus video from server umac-headless ("mac128") via
- * 160x76 1bpp delta strips (Fit 512x342 + pixel-perfect 1:1 Zoom/Pan),
- * with absolute mouse click/drag, right-click double-click, disk switcher,
- * and full Mac keyboard forwarding!
+ * 128x64 1bpp delta strips (Fit 512x342 + pixel-perfect 1:1 Zoom/Pan).
+ * Clicking [+] Maximize expands the Mac viewport to 2x full-width (256x128)!
  */
 #include "unos_app.h"
 
@@ -11,8 +10,6 @@
 #define MH 64
 #define MSTRIDE 16
 #define MBYTES (MSTRIDE * MH) /* 1,024 B */
-#define VX0 29
-#define VY0 35
 
 static unsigned char fb[MBYTES];
 static unsigned char rx[80];
@@ -21,6 +18,10 @@ static unsigned char rx_st, rx_lo, inflight;
 static unsigned char opened, pdiv, more_dirty, vmode, dbl_arm, drag_on;
 static unsigned char vx4, vy4, mac_run;
 static char status_txt[21];
+
+static int is_max(void) {
+    return (input.win_x == 0 && input.win_y == 0);
+}
 
 static void scpy(char *d, const char *s, int cap) {
     int i = 0;
@@ -107,9 +108,12 @@ static void handle_pkt(void) {
     }
 }
 
-static void send_xy(const char *op, int mx, int my, int extra) {
+static void send_xy(const char *op, int mx, int my, int extra, int full) {
     char cmd[36], nb[8];
-    int rx0 = mx - VX0, ry0 = my - VY0;
+    int vx0 = full ? 4 : 29;
+    int vy0 = full ? 35 : 35;
+    int rx0 = full ? ((mx - vx0) >> 1) : (mx - vx0);
+    int ry0 = full ? ((my - vy0) >> 1) : (my - vy0);
     int macx, macy;
     if (rx0 < 0) rx0 = 0; if (rx0 >= MW) rx0 = MW - 1;
     if (ry0 < 0) ry0 = 0; if (ry0 >= MH) ry0 = MH - 1;
@@ -138,26 +142,49 @@ static void send_pan(int dx, int dy) {
 
 static void render(void) {
     int y, bx;
-    dw_begin();
-    /* Top toolbar */
-    dw_rect(6, 17, 174, 13, 3);
-    dw_text(8, 20, "Mac+", 1);
-    dw_btn(38,  17, 30, 12, vmode ? "1:1" : "Fit", vmode);
-    dw_btn(70,  17, 32, 12, "Dbl", dbl_arm);
-    dw_btn(104, 17, 36, 12, "Disk", 0);
-    dw_btn(142, 17, 36, 12, "Rst", 0);
+    int full = is_max();
+    int vx0 = full ? 4 : 29;
+    int vy0 = 35;
+    int sc = full ? 2 : 1;
+    int vw = full ? 256 : MW;
+    int vh = full ? 128 : MH;
 
-    /* Classic Mac bezel around 128x64 viewport */
-    dw_bevel(VX0 - 4, VY0 - 4, MW + 8, MH + 8, 2, 1);
-    dw_bevel(VX0 - 1, VY0 - 1, MW + 2, MH + 2, 1, 0);
+    g_wx = input.win_x;
+    g_wy = input.win_y;
+    dl_pos = 0;
+    if (full) {
+        fb_clip(4, 16, 280, 180);
+        dw_rect(4, 16, 280, 180, 1);
+        dw_rect(6, 17, 276, 13, 3);
+        dw_text(10, 20, "Macintosh Plus 2MB", 1);
+        dw_btn(126, 17, 30, 12, vmode ? "1:1" : "Fit", vmode);
+        dw_btn(158, 17, 30, 12, "Dbl", dbl_arm);
+        dw_btn(190, 17, 34, 12, "Disk", 0);
+        dw_btn(226, 17, 28, 12, "Rst", 0);
+        dw_bevel(vx0 - 1, vy0 - 1, vw + 2, vh + 2, 1, 0);
+    } else {
+        fb_clip(g_wx + 4, g_wy + 16, 178, 108);
+        dw_rect(4, 16, 178, 108, 1);
+        dw_rect(6, 17, 174, 13, 3);
+        dw_text(8, 20, "Mac+", 1);
+        dw_btn(38,  17, 30, 12, vmode ? "1:1" : "Fit", vmode);
+        dw_btn(70,  17, 32, 12, "Dbl", dbl_arm);
+        dw_btn(104, 17, 36, 12, "Disk", 0);
+        dw_btn(142, 17, 36, 12, "Rst", 0);
+        dw_bevel(vx0 - 4, vy0 - 4, vw + 8, vh + 8, 2, 1);
+        dw_bevel(vx0 - 1, vy0 - 1, vw + 2, vh + 2, 1, 0);
+    }
+
     for (y = 0; y < MH; y++) {
         int roff = y * MSTRIDE;
+        int dy = vy0 + (full ? (y << 1) : y);
         int run_s = -1;
         for (bx = 0; bx < MSTRIDE; bx++) {
             unsigned char b = fb[roff + bx];
             if (b == 0) {
                 if (run_s >= 0) {
-                    dw_rect(VX0 + run_s, VY0 + y, (bx << 3) - run_s, 1, 0);
+                    int w = (bx << 3) - run_s;
+                    dw_rect(vx0 + (full ? (run_s << 1) : run_s), dy, full ? (w << 1) : w, sc, 0);
                     run_s = -1;
                 }
             } else if (b == 0xFF) {
@@ -168,17 +195,31 @@ static void render(void) {
                     if (b & (0x80 >> bit)) {
                         if (run_s < 0) run_s = x0 + bit;
                     } else if (run_s >= 0) {
-                        dw_rect(VX0 + run_s, VY0 + y, (x0 + bit) - run_s, 1, 0);
+                        int w = (x0 + bit) - run_s;
+                        dw_rect(vx0 + (full ? (run_s << 1) : run_s), dy, full ? (w << 1) : w, sc, 0);
                         run_s = -1;
                     }
                 }
             }
         }
-        if (run_s >= 0) dw_rect(VX0 + run_s, VY0 + y, MW - run_s, 1, 0);
+        if (run_s >= 0) {
+            int w = MW - run_s;
+            dw_rect(vx0 + (full ? (run_s << 1) : run_s), dy, full ? (w << 1) : w, sc, 0);
+        }
     }
 
     /* Bottom status & 1:1 pan controls */
-    if (vmode) {
+    if (full) {
+        dw_text(8, 172, status_txt, 0);
+        if (vmode) {
+            dw_btn(164, 169, 20, 13, "<", 0);
+            dw_btn(186, 169, 20, 13, "^", 0);
+            dw_btn(208, 169, 20, 13, "v", 0);
+            dw_btn(230, 169, 20, 13, ">", 0);
+        } else {
+            dw_text(184, 172, mac_run ? "68000 LIVE" : "SETUP MODE", mac_run ? 3 : 0);
+        }
+    } else if (vmode) {
         dw_text(8, 111, status_txt, 0);
         dw_btn(116, 108, 14, 12, "<", 0);
         dw_btn(132, 108, 14, 12, "^", 0);
@@ -202,7 +243,13 @@ void main(void) {
     for (;;) {
         unsigned char k = input.key;
         int fl = (int)input.flags;
+        int full = is_max();
         int mx = (int)input.ctl[0], my = (int)input.ctl[1], mb = (int)input.ctl[2];
+        int vx0 = full ? 4 : 29;
+        int vw = full ? 256 : MW;
+        int vh = full ? 128 : MH;
+
+        if (full && mx < 4 && my >= 35 && my < 163) mx += 256;
 
         if (mac_poll()) handle_pkt();
 
@@ -227,38 +274,50 @@ void main(void) {
 
         if (fl & 4) {
             if (mb & 1) {
-                if (hit(mx, my, 38, 17, 30, 11)) {
+                int bx_fit = full ? 126 : 38;
+                int bx_dbl = full ? 158 : 70;
+                int bx_dsk = full ? 190 : 104;
+                int bx_rst = full ? 226 : 142;
+                if (hit(mx, my, bx_fit, 17, 30, 12)) {
                     vmode ^= 1;
                     mac_send(vmode ? "MODE 1\n" : "MODE 0\n");
-                } else if (hit(mx, my, 70, 17, 32, 11)) {
+                } else if (hit(mx, my, bx_dbl, 17, 32, 12)) {
                     dbl_arm ^= 1;
-                } else if (hit(mx, my, 104, 17, 36, 11)) {
+                } else if (hit(mx, my, bx_dsk, 17, 36, 12)) {
                     scpy(status_txt, "Switching disk...", 20);
                     mac_send("DISK\n");
-                } else if (hit(mx, my, 142, 17, 36, 11)) {
+                } else if (hit(mx, my, bx_rst, 17, 36, 12)) {
                     scpy(status_txt, "Rebooting Mac+...", 20);
                     mac_send("RESET\n");
-                } else if (vmode && hit(mx, my, 116, 108, 14, 12)) {
+                } else if (vmode && !full && hit(mx, my, 116, 108, 14, 12)) {
                     send_pan(-64, 0);
-                } else if (vmode && hit(mx, my, 132, 108, 14, 12)) {
+                } else if (vmode && !full && hit(mx, my, 132, 108, 14, 12)) {
                     send_pan(0, -40);
-                } else if (vmode && hit(mx, my, 148, 108, 14, 12)) {
+                } else if (vmode && !full && hit(mx, my, 148, 108, 14, 12)) {
                     send_pan(0, 40);
-                } else if (vmode && hit(mx, my, 164, 108, 14, 12)) {
+                } else if (vmode && !full && hit(mx, my, 164, 108, 14, 12)) {
                     send_pan(64, 0);
-                } else if (hit(mx, my, VX0, VY0, MW, MH)) {
-                    if (dbl_arm) { dbl_arm = 0; send_xy("DBL", mx, my, -1); }
-                    else { send_xy("CLICK", mx, my, -1); }
+                } else if (vmode && full && hit(mx, my, 164, 169, 20, 13)) {
+                    send_pan(-64, 0);
+                } else if (vmode && full && hit(mx, my, 186, 169, 20, 13)) {
+                    send_pan(0, -40);
+                } else if (vmode && full && hit(mx, my, 208, 169, 20, 13)) {
+                    send_pan(0, 40);
+                } else if (vmode && full && hit(mx, my, 230, 169, 20, 13)) {
+                    send_pan(64, 0);
+                } else if (hit(mx, my, vx0, 35, vw, vh)) {
+                    if (dbl_arm) { dbl_arm = 0; send_xy("DBL", mx, my, -1, full); }
+                    else { send_xy("CLICK", mx, my, -1, full); }
                     drag_on = 1;
                 }
-            } else if ((mb & 2) && hit(mx, my, VX0, VY0, MW, MH)) {
-                send_xy("DBL", mx, my, -1);
-            } else if ((mb & 4) && hit(mx, my, VX0, VY0, MW, MH)) {
-                if (!inflight) send_xy("DRAG", mx, my, 1);
+            } else if ((mb & 2) && hit(mx, my, vx0, 35, vw, vh)) {
+                send_xy("DBL", mx, my, -1, full);
+            } else if ((mb & 4) && hit(mx, my, vx0, 35, vw, vh)) {
+                if (!inflight) send_xy("DRAG", mx, my, 1, full);
                 drag_on = 1;
             } else if (drag_on && !(mb & 5)) {
                 drag_on = 0;
-                if (!inflight && hit(mx, my, VX0, VY0, MW, MH)) send_xy("DRAG", mx, my, 0);
+                if (!inflight && hit(mx, my, vx0, 35, vw, vh)) send_xy("DRAG", mx, my, 0, full);
             }
         }
 
