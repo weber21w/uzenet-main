@@ -27,11 +27,11 @@ KERNEL_OPTIONS += -DCONTROLLERS_VSYNC_READ=0 -DUZEOS_SPI_ARBITER=1
 INCLUDES = -I"$(KERNEL_DIR)" -I".." -I"../scanlineMixer" -I"../input"
 
 CFLAGS = $(COMMON) -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL
-CFLAGS += -Os -fsigned-char -ffunction-sections -fdata-sections -flto -MD -MP
+CFLAGS += -Os -fsigned-char -ffunction-sections -fdata-sections -flto -fno-inline-small-functions -fmerge-all-constants -MD -MP
 CFLAGS += $(KERNEL_OPTIONS) -mcall-prologues
 
 ASMFLAGS = $(CFLAGS) -x assembler-with-cpp -Wa,-gdwarf2
-LDFLAGS = $(COMMON) -Os -flto -mcall-prologues -Wl,-Map=$(PROJECT).map -Wl,-gc-sections
+LDFLAGS = $(COMMON) -Os -flto -fno-inline-small-functions -mcall-prologues -Wl,-Map=$(PROJECT).map -Wl,-gc-sections
 HEX_FLASH_FLAGS = -R .eeprom
 
 OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxVideoEngine.o \
@@ -91,9 +91,9 @@ $(TARGET): $(OBJECTS)
 %.hex: $(TARGET)
 	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
 
-EMBED_APPS = SOKOBAN=../apps/SOKOBAN.UAP DEMO80=../apps/TERM80.UAP TELNET=../apps/TELNET.UAP SHELL=../apps/TELNET.UAP XMODEM=../apps/XMODEM.UAP YMODEM=../apps/YMODEM.UAP ZMODEM=../apps/YMODEM.UAP UZESPY=../apps/TUI80.UAP TUI80=../apps/TUI80.UAP EDIT=../apps/EDIT.UAP PAINT=../apps/PAINT.UAP SHEET=../apps/SHEET.UAP MINES=../apps/MINES.UAP CALC=../apps/CALC.UAP SNAKE=../apps/SNAKE.UAP SOLITAIR=../apps/SOLITAIR.UAP SAVER=../apps/SAVER.UAP IMG=../apps/IMG.UAP MON=../apps/MON.UAP CHAT=../apps/CHAT.UAP IRC=../apps/IRC.UAP WEB=../apps/WEB.UAP HEXVIEW=../apps/HEXVIEW.UAP BSHIP=../apps/BSHIP.UAP FNLOBBY=../apps/FNLOBBY.UAP FUJITZEE=../apps/FUJITZEE.UAP 5CARD=../apps/5CARD.UAP FUJIRKLE=../apps/FUJIRKLE.UAP BARRAGE=../apps/BARRAGE.UAP
+EMBED_APPS = GAMES=../apps/GAMES.UAP STORE=../apps/STORE.UAP LIVE=../apps/LIVE.UAP SAVES=../apps/SAVES.UAP SETTINGS=../apps/SETTINGS.UAP SOKOBAN=../apps/SOKOBAN.UAP TELNET=../apps/TELNET.UAP XMODEM=../apps/XMODEM.UAP YMODEM=../apps/YMODEM.UAP UZESPY=../apps/TUI80.UAP EDIT=../apps/EDIT.UAP PAINT=../apps/PAINT.UAP SHEET=../apps/SHEET.UAP MINES=../apps/MINES.UAP CALC=../apps/CALC.UAP SNAKE=../apps/SNAKE.UAP SOLITAIR=../apps/SOLITAIR.UAP SAVER=../apps/SAVER.UAP IMG=../apps/IMG.UAP MON=../apps/MON.UAP CHAT=../apps/CHAT.UAP IRC=../apps/IRC.UAP WEB=../apps/WEB.UAP HEXVIEW=../apps/HEXVIEW.UAP BSHIP=../apps/BSHIP.UAP FNLOBBY=../apps/FNLOBBY.UAP FUJITZEE=../apps/FUJITZEE.UAP 5CARD=../apps/5CARD.UAP FUJIRKLE=../apps/FUJIRKLE.UAP BARRAGE=../apps/BARRAGE.UAP
 
-$(PROJECT).UZE: $(PROJECT).hex ../gameinfo.properties ../tools/pack_unos_pak.py ../apps/SOKOBAN.UAP ../apps/TERM80.UAP ../apps/TELNET.UAP ../apps/XMODEM.UAP ../apps/YMODEM.UAP ../apps/TUI80.UAP ../apps/EDIT.UAP ../apps/PAINT.UAP ../apps/SHEET.UAP ../apps/MINES.UAP ../apps/CALC.UAP ../apps/SNAKE.UAP ../apps/SOLITAIR.UAP ../apps/SAVER.UAP ../apps/IMG.UAP ../apps/MON.UAP ../apps/CHAT.UAP ../apps/IRC.UAP ../apps/WEB.UAP ../apps/HEXVIEW.UAP ../apps/BSHIP.UAP ../apps/FNLOBBY.UAP ../apps/FUJITZEE.UAP ../apps/5CARD.UAP ../apps/FUJIRKLE.UAP ../apps/BARRAGE.UAP
+$(PROJECT).UZE: $(PROJECT).hex ../gameinfo.properties ../tools/pack_unos_pak.py ../apps/GAMES.UAP ../apps/STORE.UAP ../apps/LIVE.UAP ../apps/SAVES.UAP ../apps/SETTINGS.UAP ../apps/SOKOBAN.UAP ../apps/TELNET.UAP ../apps/XMODEM.UAP ../apps/YMODEM.UAP ../apps/TUI80.UAP ../apps/EDIT.UAP ../apps/PAINT.UAP ../apps/SHEET.UAP ../apps/MINES.UAP ../apps/CALC.UAP ../apps/SNAKE.UAP ../apps/SOLITAIR.UAP ../apps/SAVER.UAP ../apps/IMG.UAP ../apps/MON.UAP ../apps/CHAT.UAP ../apps/IRC.UAP ../apps/WEB.UAP ../apps/HEXVIEW.UAP ../apps/BSHIP.UAP ../apps/FNLOBBY.UAP ../apps/FUJITZEE.UAP ../apps/5CARD.UAP ../apps/FUJIRKLE.UAP ../apps/BARRAGE.UAP
 	$(PACKROM) $(PROJECT).hex $@ ../gameinfo.properties
 	python3 ../tools/pack_unos_pak.py $@ $(EMBED_APPS)
 

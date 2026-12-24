@@ -23,6 +23,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[3]
 VMCC = ROOT / "custom-firmware" / "tools" / "vmcc" / "vmcc.py"
 if not VMCC.exists():
     VMCC = ROOT.parent / "uzenet-main-vmcc" / "custom-firmware" / "tools" / "vmcc" / "vmcc.py"
+if not VMCC.exists():
+    VMCC = pathlib.Path.home() / "dev" / "uzenet-main-vmcc" / "custom-firmware" / "tools" / "vmcc" / "vmcc.py"
 
 
 def build_uapp(src_path: pathlib.Path, out_path: pathlib.Path, title: str | None = None,

@@ -32,6 +32,9 @@ static uint8_t web_stream_ok  = 0u;
 static uint8_t web_line_cnt   = 0u;
 static uint8_t web_loading    = 0u;
 static uint8_t web_img_dirty  = 0u;
+static uint8_t net_online_cnt = 0u;
+static uint8_t net_unread     = 0u;
+static uint8_t net_tb_dirty   = 0u;
 static uint8_t net_pkt_rd[2];
 static uint8_t net_pkt_wr[2];
 
@@ -148,8 +151,15 @@ static void net_on_chat_packet(const uint8_t *p, uint16_t n) {
             clk_hour = p[1]; clk_min = p[2]; clk_sec = p[3]; clk_synced = 1u;
         }
         net_pkt_push(0u, p, (uint8_t)n);
+    } else if (p[0] == 'N' && n >= 2u) {
+        if (net_online_cnt != p[1] || (n >= 3u && p[2])) {
+            net_online_cnt = p[1];
+            if (n >= 3u && p[2]) { net_unread = 1u; sfx_play(SFX_PING); }
+            net_tb_dirty = 1u;
+        }
     } else if (p[0] == 'M' && n > 1u) {
         chat_line_cnt++;
+        net_unread = 1u; net_tb_dirty = 1u;
         sfx_play(SFX_PING);
         net_pkt_push(0u, p, (uint8_t)n);
     }

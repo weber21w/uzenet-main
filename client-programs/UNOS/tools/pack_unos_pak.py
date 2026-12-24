@@ -33,7 +33,7 @@ UNPK_START_SEC = 121
 UNPK_OFFSET = UNPK_START_SEC * 512  # 61,952 bytes
 ASSET_START_SEC = 122
 ASSET_SECS = 3                      # 1,536 B
-SAVE_START_SEC = 416                # 212,992 bytes (leaves 291 sectors = 145.5 KiB for UNPK apps)
+SAVE_START_SEC = 480                # 245,760 bytes (leaves 355 sectors = 177.5 KiB for UNPK apps)
 SAVE_STATE_SECS = 32                # 16 KiB: Prefs (4K), Docs (4K), Paint (4K), Wallpaper (4K)
 SAVE_UNFS_SECS = 512                # 256 KiB: U:/ UNOSFS container (64 x 4 KiB blocks)
 SAVE_TOTAL_SECS = SAVE_STATE_SECS + SAVE_UNFS_SECS  # 544 sectors = 272 KiB

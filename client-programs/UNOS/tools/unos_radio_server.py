@@ -1352,6 +1352,105 @@ class RadioProgramSource:
 
 
 # =========================================================================
+# Cached UzeNet Live API Bridge (ROM Store, Presence/Rooms, High Scores)
+# =========================================================================
+_UN_API_BASE = os.environ.get("UZENET_API_BASE", "https://uzenet.us")
+_UN_CACHE_LOCK = threading.Lock()
+_UN_CACHE: dict[str, tuple[float, object]] = {}
+
+
+def _un_fetch_bytes(path: str, timeout: float = 3.0) -> bytes:
+    req = urllib.request.Request(
+        f"{_UN_API_BASE}{path}",
+        headers={"User-Agent": "UNOS-Hub/2.1"},
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read(524288)
+
+
+def _un_cached(key: str, ttl: float, loader):
+    now = time.monotonic()
+    with _UN_CACHE_LOCK:
+        hit = _UN_CACHE.get(key)
+        if hit and (now - hit[0]) < ttl:
+            return hit[1]
+    try:
+        val = loader()
+        with _UN_CACHE_LOCK:
+            _UN_CACHE[key] = (now, val)
+        return val
+    except Exception:
+        with _UN_CACHE_LOCK:
+            hit = _UN_CACHE.get(key)
+            if hit:
+                return hit[1]
+        return None
+
+
+def _uzenet_api_roms() -> list[dict]:
+    def _load():
+        raw = json.loads(_un_fetch_bytes("/api/roms", timeout=4.0).decode("utf-8", "replace"))
+        roms = [r for r in raw.get("roms", []) if r.get("published", True)]
+        roms.sort(key=lambda r: (str(r.get("title") or r.get("file_name") or "").lower()))
+        return roms
+    return _un_cached("roms", 45.0, _load) or []
+
+
+def _uzenet_api_live() -> tuple[int, list[tuple[str, str, str]]]:
+    """Return (total_online, [(user, rom_id, badge), ...]) from RULIV1 / /api/presence."""
+    state_names = ("WEB", "RAD", "PLY", "OPN")
+
+    def _load():
+        try:
+            blob = _un_fetch_bytes("/api/roms/updater/live.bin", timeout=2.5)
+            if len(blob) >= 12 and blob[:6] == b"RULIV1":
+                total, count = struct.unpack_from("<HH", blob, 8)
+                rows = []
+                for i in range(count):
+                    off = 12 + i * 28
+                    if off + 28 > len(blob):
+                        break
+                    uname = blob[off:off + 16].split(b"\x00", 1)[0].decode("ascii", "ignore")
+                    rid = blob[off + 16:off + 24].split(b"\x00", 1)[0].decode("ascii", "ignore")
+                    st = blob[off + 24]
+                    badge = state_names[st] if st < len(state_names) else "WEB"
+                    rows.append((uname or "Player", rid, badge))
+                return int(total), rows
+        except Exception:
+            pass
+        raw = json.loads(_un_fetch_bytes("/api/presence", timeout=2.5).decode("utf-8", "replace"))
+        users = raw.get("users") or []
+        return int(raw.get("count", len(users))), [(str(u)[:15], "", "WEB") for u in users[:16]]
+
+    res = _un_cached("live", 15.0, _load)
+    if not res:
+        return CHAT_HUB.online_count(), []
+    return res
+
+
+def _uzenet_api_scores() -> list[str]:
+    def _load():
+        raw = json.loads(_un_fetch_bytes("/api/scores", timeout=3.0).decode("utf-8", "replace"))
+        out: list[str] = []
+        for g in (raw.get("elo_games") or [])[:6]:
+            rid = str(g.get("room_rom_id") or g.get("title") or "")[:8]
+            top = (g.get("leaders") or g.get("top") or [])
+            if top:
+                u = str(top[0].get("username") or top[0].get("user") or "?")[:10]
+                rt = top[0].get("rating") or top[0].get("elo") or 0
+                out.append(f"{rid}|{u}|ELO {rt}")
+        for b in (raw.get("highscore_boards") or [])[:8]:
+            rid = str(b.get("room_rom_id") or b.get("title") or "")[:8]
+            top = (b.get("entries") or b.get("top") or [])
+            if top:
+                u = str(top[0].get("username") or top[0].get("user") or "?")[:10]
+                sc = top[0].get("score") or 0
+                out.append(f"{rid}|{u}|{sc}")
+        return out
+    return _un_cached("scores", 30.0, _load) or []
+
+
+# =========================================================================
 # Stream 3 Handler (Web/Gopher + Image + pkg Repo + VCC + NetFS Shell)
 # =========================================================================
 class Stream3Session:
@@ -1361,6 +1460,7 @@ class Stream3Session:
         self.vcc_buf = bytearray()
         self.upload_name: str | None = None
         self.upload_buf = bytearray()
+        self.save_stage: dict[str, bytearray] = {}
         self.file_ack_ev = threading.Event()
         self.user: str | None = None   # None = Guest (read-only S:/ only)
         self.drive: str = "S"          # "S" (Shared RO) or "H" (User RW)
@@ -1740,6 +1840,141 @@ class Stream3Session:
                     self.emit(b"X" + f"VCC err: {exc}"[:30].encode("ascii"))
                 self.emit(b"E")
             threading.Thread(target=_do_vcc, daemon=True).start()
+        elif cmd == ord("M"):
+            # ROM Store Catalog (STORE.UAP): P<page>[:<filter>] or I<rom_id>
+            arg = pl[1:].decode("ascii", "ignore").strip()
+            def _do_store():
+                roms = _uzenet_api_roms()
+                if arg.startswith("I"):
+                    want = arg[1:].strip().upper()
+                    hit = next((r for r in roms if str(r.get("room_rom_id", "")).upper() == want
+                                or str(r.get("file_name", "")).upper() == want), None)
+                    if not hit:
+                        self.emit(b"SNot found")
+                        self.emit(b"LNo ROM info available")
+                        self.emit(b"E")
+                        return
+                    title = str(hit.get("title") or hit.get("file_name") or "")[:22]
+                    self.emit(b"S" + title.encode("ascii", "ignore"))
+                    fn = str(hit.get("file_name") or "")
+                    kb = max(1, int(hit.get("file_size") or 0) // 1024)
+                    bld = int(hit.get("build") or 0)
+                    crc = str(hit.get("rom_crc") or "")[:8]
+                    self.emit(b"L" + f"{fn} B{bld} {kb}KB {crc}"[:44].encode("ascii", "ignore"))
+                    desc = str(hit.get("description") or "").replace("\n", " ").strip()
+                    for off in range(0, min(len(desc), 168), 28):
+                        self.emit(b"L" + desc[off:off + 28].encode("ascii", "ignore"))
+                    self.emit(b"E")
+                    return
+                page = 0
+                filt = ""
+                if arg.startswith("P"):
+                    body = arg[1:]
+                    if ":" in body:
+                        ps, filt = body.split(":", 1)
+                        filt = filt.strip().lower()
+                    else:
+                        ps = body
+                    page = int(ps) if ps.isdigit() else 0
+                if filt:
+                    roms = [r for r in roms if filt in str(r.get("title", "")).lower()
+                            or filt in str(r.get("file_name", "")).lower()
+                            or filt in str(r.get("room_rom_id", "")).lower()]
+                per_pg = 6
+                total = len(roms)
+                pages = max(1, (total + per_pg - 1) // per_pg)
+                if page >= pages:
+                    page = pages - 1
+                self.emit(b"S" + f"{total} {page} {pages}".encode("ascii"))
+                for r in roms[page * per_pg:(page + 1) * per_pg]:
+                    fn = str(r.get("file_name") or "")[:12].upper()
+                    rid = str(r.get("room_rom_id") or "")[:8].upper()
+                    crc = str(r.get("rom_crc") or "")[:8].upper()
+                    bld = int(r.get("build") or 0)
+                    tit = str(r.get("title") or fn)[:14]
+                    ln = f"{fn}|{rid}|{crc}|{bld}|{tit}"[:46]
+                    self.emit(b"L" + ln.encode("ascii", "ignore"))
+                self.emit(b"E")
+            threading.Thread(target=_do_store, daemon=True).start()
+        elif cmd == ord("O"):
+            # UzeNet Live Players/Rooms & High Scores (LIVE.UAP)
+            sub = pl[1:2].decode("ascii", "ignore").upper() if len(pl) > 1 else "L"
+            def _do_live():
+                if sub == "H":
+                    rows = _uzenet_api_scores()
+                    self.emit(b"SScores")
+                    if not rows:
+                        self.emit(b"LNo scores yet!|Play online|")
+                    else:
+                        for ln in rows[:8]:
+                            self.emit(b"L" + ln[:46].encode("ascii", "ignore"))
+                    self.emit(b"E")
+                    return
+                total, rows = _uzenet_api_live()
+                self.emit(b"S" + f"{total} online".encode("ascii"))
+                if not rows:
+                    self.emit(b"LNo players online||WEB")
+                else:
+                    for u, rid, badge in rows[:8]:
+                        ln = f"{u[:12]}|{rid[:8]}|{badge}"[:46]
+                        self.emit(b"L" + ln.encode("ascii", "ignore"))
+                self.emit(b"E")
+            threading.Thread(target=_do_live, daemon=True).start()
+        elif cmd == ord("S"):
+            # Cloud EEPROM Save Backup/Restore in H:/SAVES/ (SAVES.UAP)
+            def _do_save():
+                try:
+                    if not self.user or NETFS is None:
+                        self.emit(b"SLogin req")
+                        self.emit(b"LLogin in Cmd: login u p")
+                        self.emit(b"E")
+                        return
+                    sub = pl[1:2]
+                    if sub == b"L":
+                        self.emit(b"SCloud Saves")
+                        drv, _b, tgt, _r = NETFS.resolve_path(self.user, "H", "", "SAVES")
+                        if tgt.is_dir():
+                            cnt = 0
+                            for f in sorted(tgt.iterdir()):
+                                if f.is_file() and f.name.upper().endswith(".SAV"):
+                                    self.emit(b"L" + f.name.upper()[:16].encode("ascii", "ignore"))
+                                    cnt += 1
+                                    if cnt >= 8:
+                                        break
+                            if not cnt:
+                                self.emit(b"L(No cloud saves)")
+                        else:
+                            self.emit(b"L(No cloud saves)")
+                    elif sub in (b"0", b"1") and len(pl) >= 22:
+                        gid = pl[2:6].decode("ascii", "ignore").upper()
+                        chunk = pl[6:22]
+                        buf = self.save_stage.setdefault(gid, bytearray(32))
+                        if sub == b"0":
+                            buf[0:16] = chunk
+                        else:
+                            buf[16:32] = chunk
+                            drv, _b, ddir, _r = NETFS.resolve_path(self.user, "H", "", "SAVES")
+                            ddir.mkdir(parents=True, exist_ok=True)
+                            drv, _b, tgt, _r = NETFS.resolve_path(self.user, "H", "SAVES", f"S{gid}.SAV")
+                            NETFS.write_bytes(self.user, drv, tgt, bytes(buf), append=False)
+                            self.emit(b"SCloud OK")
+                            self.emit(b"L" + f"Saved H:/SAVES/S{gid}.SAV"[:44].encode("ascii"))
+                    elif sub == b"G" and len(pl) >= 6:
+                        gid = pl[2:6].decode("ascii", "ignore").upper()
+                        drv, _b, tgt, _r = NETFS.resolve_path(self.user, "H", "SAVES", f"S{gid}.SAV")
+                        if tgt.is_file():
+                            raw = tgt.read_bytes()[:32].ljust(32, b"\x00")
+                            self.emit(b"S" + gid.encode("ascii"))
+                            self.emit(b"L0" + raw[0:16])
+                            self.emit(b"L1" + raw[16:32])
+                        else:
+                            self.emit(b"SNot found")
+                            self.emit(b"LNo cloud backup for " + gid.encode("ascii"))
+                except Exception as exc:
+                    self.emit(b"SErr")
+                    self.emit(b"L" + str(exc)[:30].encode("ascii", "ignore"))
+                self.emit(b"E")
+            threading.Thread(target=_do_save, daemon=True).start()
 
 
 # =========================================================================
@@ -3174,6 +3409,8 @@ class UmxRadioServer:
                 self._enqueue(stream_id, CHAT_HUB.time_packet())
                 for h in list(CHAT_HUB.history)[-4:]:
                     self._enqueue(stream_id, b"M" + h.encode("ascii", "ignore")[:30])
+                cnt_on, _ = _uzenet_api_live()
+                self._enqueue(stream_id, bytes([ord("N"), min(255, cnt_on), 0]))
             elif svc == UMX_SVC_WEB:
                 self.web_stream = stream_id
             elif svc == UMX_SVC_TELNET:
@@ -3198,7 +3435,7 @@ class UmxRadioServer:
                     CHAT_HUB.post(self.chat_cid, payload[1:].decode("ascii", "ignore"))
             elif stream_id == self.web_stream or stream_id == 3:
                 self.web_stream = stream_id
-                if plen >= 1 and payload[0] in (ord("A"), ord("G"), ord("I"), ord("K"), ord("D"), ord("R"), ord("Q"), ord("U"), ord("T")):
+                if plen >= 1 and payload[0] in (ord("A"), ord("G"), ord("I"), ord("K"), ord("D"), ord("R"), ord("Q"), ord("U"), ord("T"), ord("M"), ord("O"), ord("S")):
                     self.s3_inflight = 0
                 self.s3.handle(payload)
             elif stream_id == self.tnet_stream or stream_id == 4:
@@ -3439,6 +3676,8 @@ class WsRadioServer:
                                 enqueue(sid, CHAT_HUB.time_packet())
                                 for h in list(CHAT_HUB.history)[-4:]:
                                     enqueue(sid, b"M" + h.encode("ascii", "ignore")[:30])
+                                cnt_on, _ = _uzenet_api_live()
+                                enqueue(sid, bytes([ord("N"), min(255, cnt_on), 0]))
                             elif svc == UMX_SVC_WEB or sid == 3:
                                 web_sid = sid
                         elif sub in (2, 3):  # CLOSE / RESET
@@ -3468,7 +3707,7 @@ class WsRadioServer:
                                     CHAT_HUB.post(chat_cid, pl[1:].decode("ascii", "ignore"))
                             elif sid == web_sid or sid == 3:
                                 web_sid = sid
-                                if len(pl) >= 1 and pl[0] in (ord("A"), ord("G"), ord("I"), ord("K"), ord("D"), ord("R"), ord("Q"), ord("U"), ord("T")):
+                                if len(pl) >= 1 and pl[0] in (ord("A"), ord("G"), ord("I"), ord("K"), ord("D"), ord("R"), ord("Q"), ord("U"), ord("T"), ord("M"), ord("O"), ord("S")):
                                     ws_s3_inflight = 0
                                 s3.handle(pl)
                 now = time.monotonic()

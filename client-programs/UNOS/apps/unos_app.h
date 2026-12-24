@@ -40,6 +40,9 @@
 #define MBOX_CLI_PUSH   13  /* push NUL-terminated line in buf to Cmd scrollback */
 #define MBOX_DOC        14  /* ctl[1]: 0=info(name),1=rd(foff,n),2=wr(foff,rl),3=save */
 #define MBOX_LAUNCH_UAP 15  /* buf[0..len-1]: embedded UNPK app name to chain-launch */
+#define MBOX_SD_LIST    16  /* ctl[1]=0: foff=idx -> 18B FsEntry (aux=cnt); ctl[1]=1: 48B .UZE hdr */
+#define MBOX_EEPROM     17  /* ctl[1]=0: rd blk foff(32B); 1: wr blk foff(2..63); 2: scan 24 IDs */
+#define MBOX_BL6_PREF   18  /* ctl[1]=0: rd 10B prefs; ctl[1]=1: set key=foff val=buf[0] */
 
 /* Must be FIRST global in every kind=5 app (VM_DATA offset 4)! */
 struct UnosAppInput {

@@ -28,6 +28,9 @@ static void term80_write_row(uint8_t trow, const char *s, uint8_t len);
 static void term80_mark_row(uint8_t r);
 static void term80_service(uint8_t max_rows);
 static void request_launch_uze(uint8_t idx);
+static void unos_publish_bl6_bar(const char *target);
+static void unos_reboot_to_bl6(uint8_t ret_mode, const char *boot_target, uint8_t ee16_val);
+static uint16_t uapp_hub_mbox(uint8_t cmd, uint8_t arg1, uint16_t foff, uint8_t *buf, uint16_t *aux, uint8_t *up);
 static void edit_save_active(void);
 static void mark_dirty_all(void);
 static uint8_t term80_cur_row, term80_cur_col;
@@ -218,8 +221,9 @@ static uint8_t uapp_step_vm_gui(int16_t wx, int16_t wy, uint8_t key, uint8_t pad
             uint16_t res = 0u, aux = tnet_conn, foff = (uint16_t)ctl[2] | ((uint16_t)ctl[3] << 8);
             uint8_t rl = (cmd == 6u && n) ? n : ((ctl[7] > 48u) ? 48u : ctl[7]);
             uint16_t rd_mask = (uint16_t)((1u << 1) | (1u << 2) | (1u << 6) | (1u << 7) | (1u << 10) | (1u << 13) | (1u << 15));
-            if (cmd < 16u && (((rd_mask >> cmd) & 1u) || (cmd == 5u && !n) ||
-                ((cmd == 8u || cmd == 12u) && arg1 == 1u) || (cmd == 14u && arg1 == 2u))) {
+            if ((cmd < 16u && (((rd_mask >> cmd) & 1u) || (cmd == 5u && !n) ||
+                ((cmd == 8u || cmd == 12u) && arg1 == 1u) || (cmd == 14u && arg1 == 2u))) ||
+                ((cmd == 17u || cmd == 18u) && arg1 == 1u)) {
                 const uint8_t *tp = rl ? uapp_vm_read((uint16_t)(uapp_gui_in_off + 16u), rl) : NULL;
                 if (tp) memcpy(buf, tp, rl);
                 buf[rl] = 0;
@@ -256,6 +260,12 @@ static uint8_t uapp_step_vm_gui(int16_t wx, int16_t wy, uint8_t key, uint8_t pad
                 else if (!n) res = unfs_write_file_spi((const char *)buf, FS_TYPE_TXT, UNFS_DATA_SPI, foff);
                 break;
             case 7u:
+                if (arg1 == 1u) {
+                    term80_exit();
+                    unos_publish_bl6_bar((const char *)buf);
+                    unos_reboot_to_bl6(uze_return_en, (const char *)buf, uze_return_en ? 2u : 0u);
+                    return 1u;
+                }
                 if (fs_drive_unfs == 1u) sd_load_root();
                 for (uint8_t i = 0u; i < fs_count; i++) {
                     FsEntry e; fs_read_entry(i, &e);
@@ -336,6 +346,9 @@ static uint8_t uapp_step_vm_gui(int16_t wx, int16_t wy, uint8_t key, uint8_t pad
                 if (r >= 2u) { uapp_activate(r); return 1u; }
                 break;
             }
+            default:
+                if (cmd >= 16u && cmd <= 18u) res = uapp_hub_mbox(cmd, arg1, foff, buf, &aux, &up);
+                break;
             }
             if (up && res) uapp_vm_write_in16(buf, res);
             inb[0] = (uint8_t)res; inb[1] = (uint8_t)(res >> 8);
