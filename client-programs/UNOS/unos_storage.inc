@@ -113,6 +113,7 @@ typedef struct {
 } FsEntry; /* 22 bytes */
 
 static uint8_t  fs_count = 0u;
+static uint8_t  fs_drive_unfs = 0u; /* 0=SD:/, 1=U:/ (UNOSFS) */
 static uint8_t  fs_sd_mounted = 0u;
 static uint8_t  fs_first_uze = 0xFFu;
 static uint8_t  files_sel = 0u;
@@ -207,19 +208,17 @@ static void log_push_line(uint16_t spi_base, uint8_t max_lines, uint8_t vis_line
 static void log_push_line(uint16_t spi_base, uint8_t max_lines, uint8_t vis_lines,
                           uint8_t *cnt, uint8_t *scroll, const char *s) {
     char tmp[32];
+    if (*cnt >= max_lines) {
+        for (uint8_t i = 1u; i < max_lines; i++) {
+            UosSpiRead(DOC_SPI_BANK, (uint16_t)(spi_base + (uint16_t)i * 32u), tmp, 32u);
+            UosSpiWrite(DOC_SPI_BANK, (uint16_t)(spi_base + (uint16_t)(i - 1u) * 32u), tmp, 32u);
+        }
+        *cnt = (uint8_t)(max_lines - 1u);
+    }
     memset(tmp, 0, sizeof(tmp));
     strncpy(tmp, s, 31u);
-    if (*cnt < max_lines) {
-        UosSpiWrite(DOC_SPI_BANK, (uint16_t)(spi_base + (uint16_t)(*cnt) * 32u), tmp, 32u);
-        (*cnt)++;
-    } else {
-        char sh[32];
-        for (uint8_t i = 1u; i < max_lines; i++) {
-            UosSpiRead(DOC_SPI_BANK, (uint16_t)(spi_base + (uint16_t)i * 32u), sh, 32u);
-            UosSpiWrite(DOC_SPI_BANK, (uint16_t)(spi_base + (uint16_t)(i - 1u) * 32u), sh, 32u);
-        }
-        UosSpiWrite(DOC_SPI_BANK, (uint16_t)(spi_base + (uint16_t)(max_lines - 1u) * 32u), tmp, 32u);
-    }
+    UosSpiWrite(DOC_SPI_BANK, (uint16_t)(spi_base + (uint16_t)(*cnt) * 32u), tmp, 32u);
+    (*cnt)++;
     *scroll = (*cnt > vis_lines) ? (uint8_t)(*cnt - vis_lines) : 0u;
 }
 

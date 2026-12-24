@@ -893,6 +893,7 @@ static void un_worker(void *unused) {
         if(ul_tick()){vTaskDelay(1);continue;}
 #endif
 #ifdef CONFIG_UN_COPROC
+        ucp_ntp_tick();
         if(ucp_tick()){
 #ifdef CONFIG_UN_MUX
             un_mux_tick();

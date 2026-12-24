@@ -134,13 +134,33 @@ static int mock_umx_io(void *user, const coproc_cmd_umx_io_t *cmd,
     return 0;
 }
 
+static int16_t mock_tz_min = -360; /* UTC-6 */
+static int mock_clock_io(void *u, const coproc_cmd_clock_t *cmd, coproc_rsp_clock_t *out) {
+    (void)u;
+    if (cmd && (cmd->flags & COPROC_CLK_FLAG_SET_TZ)) {
+        if (cmd->tz_min >= -720 && cmd->tz_min <= 840) mock_tz_min = cmd->tz_min;
+    }
+    uint32_t utc = 1700008135u; /* 2023-11-15 00:28:55 UTC (tests midnight wrap!) */
+    int64_t loc = (int64_t)utc + (int64_t)mock_tz_min * 60;
+    int64_t sod = loc % 86400;
+    if (sod < 0) sod += 86400;
+    out->unix_utc   = utc;
+    out->tz_min     = mock_tz_min;
+    out->hour       = (uint8_t)(sod / 3600);
+    out->minute     = (uint8_t)((sod % 3600) / 60);
+    out->second     = (uint8_t)(sod % 60);
+    out->flags      = COPROC_CLK_FLAG_SYNCED;
+    out->uptime_min = 42u;
+    return 0;
+}
+
 int main(void) {
     mock_env_t env;
     memset(&env, 0, sizeof(env));
     coproc_platform_t plat = {
         &env, NULL, NULL, mock_trng,
         mock_flash_info, mock_flash_write, mock_flash_read,
-        mock_set_baud, NULL, NULL, NULL, NULL, 160u, 0u
+        mock_set_baud, NULL, NULL, NULL, NULL, 160u, 0u, mock_clock_io
     };
     static uint8_t arena[32768];
     coproc_ctx_t ctx;
@@ -4299,7 +4319,30 @@ int main(void) {
         assert(ctx.exec.cp1610.ie == 1u);
     }
 
+    /* Suite 48: COPROC_CMD_CLOCK (RTC/NTP query, SET_TZ & midnight wrap) */
+    {
+        coproc_cmd_clock_t cc = { 0u, 0u, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CLOCK, 244, 0, &cc, sizeof(cc));
+        assert(env.last_op == COPROC_RSP_CLOCK && env.last_len == sizeof(coproc_rsp_clock_t));
+        coproc_rsp_clock_t cr; memcpy(&cr, env.last_data, sizeof(cr));
+        assert((cr.flags & COPROC_CLK_FLAG_SYNCED) != 0);
+        assert(cr.tz_min == -360 && cr.hour == 18u && cr.minute == 28u && cr.second == 55u && cr.uptime_min == 42u);
+
+        /* Switch to UTC+2 (+120 min) -> 02:28:55 */
+        cc.flags = COPROC_CLK_FLAG_SET_TZ; cc.tz_min = 120;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CLOCK, 245, 0, &cc, sizeof(cc));
+        assert(env.last_op == COPROC_RSP_CLOCK);
+        memcpy(&cr, env.last_data, sizeof(cr));
+        assert(cr.tz_min == 120 && cr.hour == 2u && cr.minute == 28u && cr.second == 55u);
+
+        /* Empty 0-byte query still works */
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CLOCK, 246, 0, NULL, 0);
+        assert(env.last_op == COPROC_RSP_CLOCK);
+        memcpy(&cr, env.last_data, sizeof(cr));
+        assert(cr.tz_min == 120 && cr.hour == 2u);
+    }
+
     coproc_ctx_free(&ctx);
-    printf("test_coproc: all 47 suites passed\n");
+    printf("test_coproc: all 48 suites passed\n");
     return 0;
 }

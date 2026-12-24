@@ -150,6 +150,7 @@ static void net_on_chat_packet(const uint8_t *p, uint16_t n) {
         net_pkt_push(0u, p, (uint8_t)n);
     } else if (p[0] == 'M' && n > 1u) {
         chat_line_cnt++;
+        sfx_play(SFX_PING);
         net_pkt_push(0u, p, (uint8_t)n);
     }
 }
@@ -202,63 +203,70 @@ static void net_stream_spi_upload(uint8_t start_op, const char *name, uint16_t s
 static void net_on_web_packet(const uint8_t *p, uint16_t n) __attribute__((noinline));
 static void net_on_web_packet(const uint8_t *p, uint16_t n) {
     if (!n) return;
-    if (p[0] == 'S') {
+    uint8_t op = p[0];
+    switch (op) {
+    case 'S':
         web_line_cnt = 0u; web_loading = 1u;
         net_pkt_push(1u, p, (uint8_t)n);
-    } else if (p[0] == 'L' && n > 1u) {
-        web_line_cnt++;
-        net_pkt_push(1u, p, (uint8_t)n);
-    } else if (p[0] == 'E') {
+        break;
+    case 'L':
+        if (n > 1u) { web_line_cnt++; net_pkt_push(1u, p, (uint8_t)n); }
+        break;
+    case 'E':
         web_loading = 0u; net_rx_ack_cnt = 0u; net_x_len = 0u;
-    } else if ((p[0] == 'x' || p[0] == 'X') && n > 1u) {
-        uint8_t l = (uint8_t)(n - 1u);
-        if (net_x_len + l >= 79u) l = (uint8_t)(79u - net_x_len);
-        if (l) { memcpy(net_x_buf + net_x_len, p + 1, l); net_x_len = (uint8_t)(net_x_len + l); }
-        if (p[0] == 'X') {
-            net_x_buf[net_x_len] = 0;
-            cmd_push_line(net_x_buf);
-            net_x_len = 0u;
-            net_cmd_dirty = 1u;
-        }
-    } else if (p[0] == 'F' && n > 2u) {
-        net_rx_autorun = (uint8_t)(p[1] & 0x80u);
-        net_rx_ftype = (uint8_t)(p[1] & 0x7Fu);
-        uint8_t l = (uint8_t)(n - 2u);
-        if (l > 12u) l = 12u;
-        memcpy(net_rx_fname, p + 2, l);
-        net_rx_fname[l] = 0;
-        net_rx_active = 1u;
-    } else if (p[0] == 'B' && n > 3u && net_rx_active) {
-        uint16_t off = (uint16_t)p[1] | ((uint16_t)p[2] << 8);
-        uint16_t dlen = (uint16_t)(n - 3u);
-        if (off + dlen <= UNFS_BLK_SZ) {
-            UosSpiWrite(DOC_SPI_BANK, (uint16_t)(UNFS_DATA_SPI + off), p + 3, dlen);
-        }
-    } else if (p[0] == 'Z' && n >= 3u && net_rx_active) {
-        uint16_t flen = (uint16_t)p[1] | ((uint16_t)p[2] << 8);
-        net_rx_active = 0u;
-        if (flen > UNFS_BLK_SZ) flen = UNFS_BLK_SZ;
-        char msg[32];
-        strcpy_P(msg, unfs_write_file_spi(net_rx_fname, net_rx_ftype, UNFS_DATA_SPI, flen) ? PSTR("Saved U:/") : PSTR("Staged "));
-        strncat(msg, net_rx_fname, 12);
-        cmd_push_line(msg);
-        if (net_rx_autorun) {
-            net_rx_autorun = 0u;
-            net_autorun_pending = 1u;
-        }
-        net_cmd_dirty = 1u;
-        net_rx_ack_cnt = 3u; /* Force immediate window ACK after flash/SD write */
-    } else if (p[0] == 'P' && n >= 2u + IMG_STRIDE) {
-        uint8_t row = p[1];
-        if (row < IMG_H) {
-            UosSpiWrite(DOC_SPI_BANK, (uint16_t)(IMG_SPI_ADDR + (uint16_t)row * IMG_STRIDE),
-                        p + 2, IMG_STRIDE);
-            if (row == IMG_H - 1u) {
-                img_dirty = 1u; web_img_dirty = 1u;
+        return;
+    case 'x': case 'X':
+        if (n > 1u) {
+            uint8_t l = (uint8_t)(n - 1u);
+            if (net_x_len + l >= 79u) l = (uint8_t)(79u - net_x_len);
+            if (l) { memcpy(net_x_buf + net_x_len, p + 1, l); net_x_len = (uint8_t)(net_x_len + l); }
+            if (op == 'X') {
+                net_x_buf[net_x_len] = 0;
+                cmd_push_line(net_x_buf);
+                net_x_len = 0u;
+                net_cmd_dirty = 1u;
             }
         }
+        break;
+    case 'F':
+        if (n > 2u) {
+            net_rx_autorun = (uint8_t)(p[1] & 0x80u);
+            net_rx_ftype = (uint8_t)(p[1] & 0x7Fu);
+            uint8_t l = (uint8_t)(n - 2u);
+            if (l > 12u) l = 12u;
+            memcpy(net_rx_fname, p + 2, l);
+            net_rx_fname[l] = 0;
+            net_rx_active = 1u;
+        }
+        break;
+    case 'B':
+        if (n > 3u && net_rx_active) {
+            uint16_t off = rd_u16_le(p + 1), dlen = (uint16_t)(n - 3u);
+            if (off + dlen <= UNFS_BLK_SZ) UosSpiWrite(DOC_SPI_BANK, (uint16_t)(UNFS_DATA_SPI + off), p + 3, dlen);
+        }
+        break;
+    case 'Z':
+        if (n >= 3u && net_rx_active) {
+            uint16_t flen = rd_u16_le(p + 1);
+            net_rx_active = 0u;
+            if (flen > UNFS_BLK_SZ) flen = UNFS_BLK_SZ;
+            char msg[32];
+            strcpy_P(msg, unfs_write_file_spi(net_rx_fname, net_rx_ftype, UNFS_DATA_SPI, flen) ? PSTR("Saved U:/") : PSTR("Staged "));
+            strncat(msg, net_rx_fname, 12);
+            cmd_push_line(msg);
+            if (net_rx_autorun) { net_rx_autorun = 0u; net_autorun_pending = 1u; }
+            net_cmd_dirty = 1u;
+            net_rx_ack_cnt = 3u;
+        }
+        break;
+    case 'P':
+        if (n >= 2u + IMG_STRIDE && p[1] < IMG_H) {
+            UosSpiWrite(DOC_SPI_BANK, (uint16_t)(IMG_SPI_ADDR + (uint16_t)p[1] * IMG_STRIDE), p + 2, IMG_STRIDE);
+            if (p[1] == IMG_H - 1u) { img_dirty = 1u; web_img_dirty = 1u; }
+        }
+        break;
     }
-    if (p[0] != 'E' && ++net_rx_ack_cnt >= 3u) {
+    if (++net_rx_ack_cnt >= 3u) {
         net_rx_ack_cnt = 0u;
         net_send_op_pkt(WEB_STREAM_ID, 'A', NULL, 0u);
     }

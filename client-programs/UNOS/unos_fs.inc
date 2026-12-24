@@ -51,7 +51,6 @@ static uint8_t  unfs_mounted = 0u;     /* 0=no, 1=ESP Flash, 2=SD UNOSFS.IMG */
 static uint16_t unfs_total_blks = 64u; /* Default 256 KiB */
 static uint16_t unfs_used_blks = 1u;
 static uint8_t  unfs_file_cnt = 0u;
-static uint8_t  fs_drive_unfs = 0u;    /* 0=SD:/, 1=U:/ (UNOSFS) */
 
 /* Low-level SD single-sector write (CMD24) with N_WR spacer + BootLib CRC16 at 3.58 MHz */
 static uint8_t sd_write_sector(const mb_sdc_t *sd, uint32_t lba, const uint8_t *buf) __attribute__((noinline));
@@ -90,9 +89,7 @@ static uint8_t sd_file_io(uint32_t clus, uint16_t base_sec, uint8_t is_wr, uint3
 static uint8_t sd_file_io(uint32_t clus, uint16_t base_sec, uint8_t is_wr, uint32_t off,
                           void *ram_buf, uint16_t spi_addr, uint16_t len) {
     if (!clus || !MBFS_HasLoader()) return 0u;
-    extern volatile uint8_t sync_phase;
-    if (uos_coproc_ready) { SetRenderingParameters(FIRST_RENDER_LINE, 0); while (sync_phase == 3u) {} uos_spi_video_request = 0u; uos_spi_video_active = 0u; }
-    DDRA |= _BV(PA4); PORTA |= _BV(PA4);
+    sd_vblank_pause(0u);
     mb_sdc_t sd;
     uint8_t ok = 0u;
     if (sd_mount_bl5(&sd) != 0u) goto done;
@@ -160,10 +157,23 @@ static uint8_t unfs_raw_io(uint8_t is_wr, uint32_t off, uint16_t spi_adr, uint16
 #define unfs_raw_read(off, dst, len)  unfs_raw_io(0u, (off), (dst), (len))
 #define unfs_raw_write(off, src, len) unfs_raw_io(1u, (off), (src), (len))
 
+static UnfsSuper *unfs_sb_io(uint8_t wr) __attribute__((noinline));
+static UnfsSuper *unfs_sb_io(uint8_t wr) {
+    UnfsSuper *sb = (UnfsSuper *)tx_buf;
+    if (wr) UosSpiWrite(DOC_SPI_BANK, UNFS_SUPER_SPI, sb, sizeof(*sb));
+    else    UosSpiRead(DOC_SPI_BANK, UNFS_SUPER_SPI, sb, sizeof(*sb));
+    return sb;
+}
+static void unfs_ent_io(uint8_t wr, uint8_t i, UnfsEntry *e) __attribute__((noinline));
+static void unfs_ent_io(uint8_t wr, uint8_t i, UnfsEntry *e) {
+    uint16_t a = (uint16_t)(UNFS_SUPER_SPI + 256u + (uint16_t)i * sizeof(*e));
+    if (wr) UosSpiWrite(DOC_SPI_BANK, a, e, sizeof(*e));
+    else    UosSpiRead(DOC_SPI_BANK, a, e, sizeof(*e));
+}
+
 static void unfs_recount_used(void) __attribute__((noinline));
 static void unfs_recount_used(void) {
-    UnfsSuper *sb = (UnfsSuper *)tx_buf;
-    UosSpiRead(DOC_SPI_BANK, UNFS_SUPER_SPI, sb, sizeof(*sb));
+    UnfsSuper *sb = unfs_sb_io(0u);
     unfs_total_blks = sb->total_blocks;
     unfs_file_cnt = sb->file_count;
     uint16_t u = 0u;
@@ -173,7 +183,9 @@ static void unfs_recount_used(void) {
     unfs_used_blks = u;
 }
 
+static uint8_t unfs_flush_meta(void) __attribute__((noinline));
 static uint8_t unfs_flush_meta(void) {
+    unfs_recount_used();
     return unfs_raw_write(0ul, UNFS_SUPER_SPI, 2048u);
 }
 
@@ -193,8 +205,7 @@ static void unfs_format(uint16_t total_blks) {
     sb->version = 1u;
     sb->total_blocks = total_blks;
     sb->bitmap[0] = 0x01u; /* Block 0 reserved for metadata */
-    UosSpiWrite(DOC_SPI_BANK, UNFS_SUPER_SPI, sb, sizeof(*sb));
-    unfs_recount_used();
+    (void)unfs_sb_io(1u);
     (void)unfs_flush_meta();
 }
 
@@ -215,8 +226,7 @@ static void unfs_mount(void) {
 
     /* Load superblock + 48-entry table (2 KiB) into SPI RAM Bank 1 */
     if (unfs_raw_read(0ul, UNFS_SUPER_SPI, 2048u)) {
-        UnfsSuper *sb = (UnfsSuper *)tx_buf;
-        UosSpiRead(DOC_SPI_BANK, UNFS_SUPER_SPI, sb, sizeof(*sb));
+        UnfsSuper *sb = unfs_sb_io(0u);
         if (sb->magic == UNFS_MAGIC && sb->version == 1u &&
             sb->total_blocks >= 8u && sb->total_blocks <= (uint16_t)unfs_sd_max_blks) {
             unfs_recount_used();
@@ -232,7 +242,7 @@ static int8_t unfs_find(const char *name, UnfsEntry *out) __attribute__((noinlin
 static int8_t unfs_find(const char *name, UnfsEntry *out) {
     UnfsEntry e;
     for (uint8_t i = 0; i < UNFS_MAX_FILES; i++) {
-        UosSpiRead(DOC_SPI_BANK, (uint16_t)(UNFS_SUPER_SPI + 256u + (uint16_t)i * sizeof(e)), &e, sizeof(e));
+        unfs_ent_io(0u, i, &e);
         if (e.name[0] && ci_eq_ram(e.name, name)) {
             if (out) *out = e;
             return (int8_t)i;
@@ -247,16 +257,14 @@ static uint8_t unfs_delete(const char *name) {
     UnfsEntry e;
     int8_t idx = unfs_find(name, &e);
     if (idx < 0) return 0u;
-    UnfsSuper *sb = (UnfsSuper *)tx_buf;
-    UosSpiRead(DOC_SPI_BANK, UNFS_SUPER_SPI, sb, sizeof(*sb));
+    UnfsSuper *sb = unfs_sb_io(0u);
     for (uint16_t b = e.start_blk; b < (uint16_t)(e.start_blk + e.blk_cnt) && b < UNFS_MAX_BLOCKS; b++) {
         sb->bitmap[b >> 3] &= (uint8_t)~(1u << (b & 7u));
     }
     if (sb->file_count) sb->file_count--;
     memset(&e, 0, sizeof(e));
-    UosSpiWrite(DOC_SPI_BANK, UNFS_SUPER_SPI, sb, sizeof(*sb));
-    UosSpiWrite(DOC_SPI_BANK, (uint16_t)(UNFS_SUPER_SPI + 256u + (uint16_t)idx * sizeof(e)), &e, sizeof(e));
-    unfs_recount_used();
+    (void)unfs_sb_io(1u);
+    unfs_ent_io(1u, (uint8_t)idx, &e);
     return unfs_flush_meta();
 }
 
@@ -265,9 +273,8 @@ static uint8_t unfs_write_file_spi(const char *name, uint8_t type, uint16_t spi_
 static uint8_t unfs_write_file_spi(const char *name, uint8_t type, uint16_t spi_src, uint16_t len) {
     if (!unfs_mounted || !name[0]) return 0u;
     (void)unfs_delete(name);
-    UnfsSuper *sb = (UnfsSuper *)tx_buf;
-    UosSpiRead(DOC_SPI_BANK, UNFS_SUPER_SPI, sb, sizeof(*sb));
-    uint16_t need = (uint16_t)((len + UNFS_BLK_SZ - 1u) / UNFS_BLK_SZ);
+    UnfsSuper *sb = unfs_sb_io(0u);
+    uint16_t need = (uint16_t)((len + UNFS_BLK_SZ - 1u) >> 12);
     if (!need) need = 1u;
 
     /* Find free contiguous run of `need` blocks */
@@ -284,7 +291,7 @@ static uint8_t unfs_write_file_spi(const char *name, uint8_t type, uint16_t spi_
     int8_t slot = -1;
     UnfsEntry e;
     for (uint8_t i = 0; i < UNFS_MAX_FILES; i++) {
-        UosSpiRead(DOC_SPI_BANK, (uint16_t)(UNFS_SUPER_SPI + 256u + (uint16_t)i * sizeof(e)), &e, sizeof(e));
+        unfs_ent_io(0u, i, &e);
         if (!e.name[0]) { slot = (int8_t)i; break; }
     }
     if (slot < 0) return 0u;
@@ -293,7 +300,7 @@ static uint8_t unfs_write_file_spi(const char *name, uint8_t type, uint16_t spi_
     if (!unfs_raw_write((uint32_t)start * UNFS_BLK_SZ, spi_src, len)) return 0u;
 
     /* Commit allocation bitmap + directory entry */
-    UosSpiRead(DOC_SPI_BANK, UNFS_SUPER_SPI, sb, sizeof(*sb));
+    sb = unfs_sb_io(0u);
     for (uint16_t b = start; b < (uint16_t)(start + need); b++) {
         sb->bitmap[b >> 3] |= (uint8_t)(1u << (b & 7u));
     }
@@ -308,9 +315,8 @@ static uint8_t unfs_write_file_spi(const char *name, uint8_t type, uint16_t spi_
     e.start_blk = start;
     e.blk_cnt = need;
     e.size = len;
-    UosSpiWrite(DOC_SPI_BANK, UNFS_SUPER_SPI, sb, sizeof(*sb));
-    UosSpiWrite(DOC_SPI_BANK, (uint16_t)(UNFS_SUPER_SPI + 256u + (uint16_t)slot * sizeof(e)), &e, sizeof(e));
-    unfs_recount_used();
+    (void)unfs_sb_io(1u);
+    unfs_ent_io(1u, (uint8_t)slot, &e);
     return unfs_flush_meta();
 }
 
@@ -333,15 +339,13 @@ static uint8_t unfs_resize_kb(uint16_t kb) {
     if (new_blks > UNFS_MAX_BLOCKS) new_blks = UNFS_MAX_BLOCKS;
     if (new_blks > (uint16_t)unfs_sd_max_blks) return 0u;
 
-    UnfsSuper *sb = (UnfsSuper *)tx_buf;
-    UosSpiRead(DOC_SPI_BANK, UNFS_SUPER_SPI, sb, sizeof(*sb));
+    UnfsSuper *sb = unfs_sb_io(0u);
     /* Refuse to shrink below highest allocated block */
     for (uint16_t b = new_blks; b < sb->total_blocks; b++) {
         if (sb->bitmap[b >> 3] & (uint8_t)(1u << (b & 7u))) return 0u;
     }
     sb->total_blocks = new_blks;
-    UosSpiWrite(DOC_SPI_BANK, UNFS_SUPER_SPI, sb, sizeof(*sb));
-    unfs_recount_used();
+    (void)unfs_sb_io(1u);
     return unfs_flush_meta();
 }
 
@@ -355,7 +359,7 @@ static void unfs_list_to_files(void) {
     if (!unfs_mounted) return;
     UnfsEntry ue;
     for (uint8_t i = 0; i < UNFS_MAX_FILES && fs_count < FS_MAX_FILES; i++) {
-        UosSpiRead(DOC_SPI_BANK, (uint16_t)(UNFS_SUPER_SPI + 256u + (uint16_t)i * sizeof(ue)), &ue, sizeof(ue));
+        unfs_ent_io(0u, i, &ue);
         if (!ue.name[0]) continue;
         FsEntry fe;
         memset(&fe, 0, sizeof(fe));

@@ -158,6 +158,20 @@ extern volatile uint8_t sync_phase;
 static uint8_t uapp_load_embedded(const char *name);
 static void uapp_activate(uint8_t r);
 
+static void uapp_vm_write_in16(const void *src, uint16_t n) __attribute__((noinline));
+static void uapp_vm_write_in16(const void *src, uint16_t n) {
+    (void)coproc_upload_slot_ram(SLOT_VM_DATA, COPROC_BUF_VM_DATA,
+                                 (uint16_t)(uapp_gui_in_off + 16u), src, n, uapp_vm_data_sz);
+}
+static void uapp_tnet_reset(void) __attribute__((noinline));
+static void uapp_tnet_reset(void) { tnet_rx_rd = tnet_rx_wr = tnet_conn = 0u; }
+
+static void doc_spi_io(uint8_t wr, uint16_t addr, void *buf, uint16_t n) __attribute__((noinline));
+static void doc_spi_io(uint8_t wr, uint16_t addr, void *buf, uint16_t n) {
+    if (wr) UosSpiWrite(DOC_SPI_BANK, addr, buf, n);
+    else    UosSpiRead(DOC_SPI_BANK, addr, buf, n);
+}
+
 /* Step an interactive VM app (kind=3 GUI, kind=4 80-col, or kind=5 Desktop App).
  * Any kind=3/4/5 app can dynamically open/update/close 80-col bands or invoke the
  * unified UNOS host mailbox (status bit7 0x80 | op=3)! */
@@ -203,39 +217,46 @@ static uint8_t uapp_step_vm_gui(int16_t wx, int16_t wy, uint8_t key, uint8_t pad
             uint8_t *buf = rx_buf + 128u;
             uint16_t res = 0u, aux = tnet_conn, foff = (uint16_t)ctl[2] | ((uint16_t)ctl[3] << 8);
             uint8_t rl = (cmd == 6u && n) ? n : ((ctl[7] > 48u) ? 48u : ctl[7]);
-            if (cmd == 1u || cmd == 2u || (cmd == 5u && !n) || cmd == 6u || cmd == 7u ||
-                (cmd == 8u && arg1 == 1u) || cmd == 10u || (cmd == 12u && arg1 == 1u) ||
-                cmd == 13u || (cmd == 14u && arg1 == 2u) || cmd == 15u) {
+            uint16_t rd_mask = (uint16_t)((1u << 1) | (1u << 2) | (1u << 6) | (1u << 7) | (1u << 10) | (1u << 13) | (1u << 15));
+            if (cmd < 16u && (((rd_mask >> cmd) & 1u) || (cmd == 5u && !n) ||
+                ((cmd == 8u || cmd == 12u) && arg1 == 1u) || (cmd == 14u && arg1 == 2u))) {
                 const uint8_t *tp = rl ? uapp_vm_read((uint16_t)(uapp_gui_in_off + 16u), rl) : NULL;
                 if (tp) memcpy(buf, tp, rl);
                 buf[rl] = 0;
             }
-            if (cmd == 1u || cmd == 4u) {
-                tnet_rx_rd = tnet_rx_wr = tnet_conn = 0u;
+            switch (cmd) {
+            case 1u: case 4u:
+                uapp_tnet_reset();
                 tnet_send_pkt((cmd == 1u) ? 'O' : 'C', buf, (cmd == 1u) ? rl : 0u);
-            } else if (cmd == 2u) { tnet_send_pkt('D', buf, rl); }
-            else if (cmd == 3u) { res = tnet_pop_rx(buf, n ? n : 48u); up = 1u; }
-            else if (cmd == 5u && !n) {
-                res = unfs_read_file_spi((const char *)buf, UNFS_DATA_SPI, UNFS_BLK_SZ);
-                if (!res) {
-                    for (uint8_t i = 0u; i < fs_count; i++) {
-                        FsEntry e; fs_read_entry(i, &e);
-                        if (e.type == FS_TYPE_TXT && ci_eq_ram((const char *)buf, e.name)) {
-                            uint16_t da = doc_slot_addr(e.target);
-                            for (uint16_t o = 0u; o < 256u; o += 32u) {
-                                uint8_t t[32]; UosSpiRead(DOC_SPI_BANK, (uint16_t)(da + o), t, 32u);
-                                UosSpiWrite(DOC_SPI_BANK, (uint16_t)(UNFS_DATA_SPI + o), t, 32u);
+                break;
+            case 2u: tnet_send_pkt('D', buf, rl); break;
+            case 3u: res = tnet_pop_rx(buf, n ? n : 48u); up = 1u; break;
+            case 5u:
+                if (!n) {
+                    res = unfs_read_file_spi((const char *)buf, UNFS_DATA_SPI, UNFS_BLK_SZ);
+                    if (!res) {
+                        for (uint8_t i = 0u; i < fs_count; i++) {
+                            FsEntry e; fs_read_entry(i, &e);
+                            if (e.type == FS_TYPE_TXT && ci_eq_ram((const char *)buf, e.name)) {
+                                uint16_t da = doc_slot_addr(e.target);
+                                for (uint16_t o = 0u; o < 256u; o += 32u) {
+                                    uint8_t t[32]; doc_spi_io(0u, (uint16_t)(da + o), t, 32u);
+                                    doc_spi_io(1u, (uint16_t)(UNFS_DATA_SPI + o), t, 32u);
+                                }
+                                res = 256u; break;
                             }
-                            res = 256u; break;
                         }
                     }
+                } else if (foff + n <= UNFS_BLK_SZ) {
+                    doc_spi_io(0u, (uint16_t)(UNFS_DATA_SPI + foff), buf, n); res = n; up = 1u;
                 }
-            }
-            else if (cmd == 5u && foff + n <= UNFS_BLK_SZ) { UosSpiRead(DOC_SPI_BANK, (uint16_t)(UNFS_DATA_SPI + foff), buf, n); res = n; up = 1u; }
-            else if (cmd == 6u && n && foff + rl <= UNFS_BLK_SZ) { UosSpiWrite(DOC_SPI_BANK, (uint16_t)(UNFS_DATA_SPI + foff), buf, rl); res = rl; }
-            else if (cmd == 6u && !n) { res = unfs_write_file_spi((const char *)buf, FS_TYPE_TXT, UNFS_DATA_SPI, foff); }
-            else if (cmd == 7u) {
-                if (fs_drive_unfs == 1u) { fs_drive_unfs = 0u; sd_load_dir(0ul, "SD:/"); }
+                break;
+            case 6u:
+                if (n && foff + rl <= UNFS_BLK_SZ) { doc_spi_io(1u, (uint16_t)(UNFS_DATA_SPI + foff), buf, rl); res = rl; }
+                else if (!n) res = unfs_write_file_spi((const char *)buf, FS_TYPE_TXT, UNFS_DATA_SPI, foff);
+                break;
+            case 7u:
+                if (fs_drive_unfs == 1u) sd_load_root();
                 for (uint8_t i = 0u; i < fs_count; i++) {
                     FsEntry e; fs_read_entry(i, &e);
                     if (e.type == FS_TYPE_UZE && ci_eq_ram((const char *)buf, e.name)) {
@@ -244,24 +265,21 @@ static uint8_t uapp_step_vm_gui(int16_t wx, int16_t wy, uint8_t key, uint8_t pad
                         request_launch_uze(i); return 1u;
                     }
                 }
-            } else if (cmd == 8u) {
+                break;
+            case 8u:
                 if (arg1 == 0u) { res = clip_get_buf((char *)buf, rl ? rl : 48u); up = 1u; }
                 else { clip_set_buf((const char *)buf, rl); res = rl; }
-            } else if (cmd == 9u) {
-                coproc_tx_frame(COPROC_CMD_PING, NULL, 0u);
-                if (coproc_recv_reply(COPROC_RSP_PONG, 800u) && ucp_rx.hdr.length >= sizeof(coproc_rsp_pong_t)) {
-                    coproc_rsp_pong_t pg; memcpy(&pg, ucp_avr_rx_payload(&ucp_rx), sizeof(pg));
-                    coproc_arena_used = pg.arena_used;
-                }
-                uint16_t fr = avr_free_ram(), uk = (uint16_t)(unfs_total_blks * 4u), ar = (uint16_t)coproc_arena_used;
-                buf[0] = (uint8_t)fr; buf[1] = (uint8_t)(fr >> 8);
-                buf[2] = (uint8_t)uk; buf[3] = (uint8_t)(uk >> 8);
-                buf[4] = (uint8_t)uos_coproc_frames; buf[5] = (uint8_t)(uos_coproc_frames >> 8);
-                buf[6] = (uint8_t)radio_pkts; buf[7] = (uint8_t)(radio_pkts >> 8);
-                buf[8] = radio_connected; buf[9] = (uint8_t)radio_underruns;
-                buf[10] = (uint8_t)ar; buf[11] = (uint8_t)(ar >> 8);
+                break;
+            case 9u: {
+                (void)coproc_ping_try(1u, 800u);
+                uint16_t st6[6] = { avr_free_ram(), (uint16_t)(unfs_total_blks * 4u), uos_coproc_frames,
+                                    radio_pkts, (uint16_t)(radio_connected | ((uint16_t)radio_underruns << 8)),
+                                    (uint16_t)coproc_arena_used };
+                memcpy(buf, st6, 12u);
                 res = 12u; up = 1u;
-            } else if (cmd == 10u) {
+                break;
+            }
+            case 10u:
                 if (arg1 == 2u) {
                     net_open_chat_stream();
                     if (ctl[2] == 'M') {
@@ -279,50 +297,47 @@ static uint8_t uapp_step_vm_gui(int16_t wx, int16_t wy, uint8_t key, uint8_t pad
                     web_loading = 1u;
                 }
                 res = 1u;
-            } else if (cmd == 11u) {
-                res = net_pkt_pop(arg1 ? 1u : 0u, buf, rl ? rl : 48u); up = 1u;
-            } else if (cmd == 12u) {
-                if (arg1 == 0u && foff + rl <= IMG_BYTES) {
-                    UosSpiRead(DOC_SPI_BANK, (uint16_t)(IMG_SPI_ADDR + foff), buf, rl); res = rl; up = 1u;
-                } else if (arg1 == 1u && foff + rl <= IMG_BYTES) {
-                    UosSpiWrite(DOC_SPI_BANK, (uint16_t)(IMG_SPI_ADDR + foff), buf, rl); img_dirty = 1u; res = rl;
+                break;
+            case 11u: res = net_pkt_pop(arg1 ? 1u : 0u, buf, rl ? rl : 48u); up = 1u; break;
+            case 12u:
+                if (arg1 <= 1u && foff + rl <= IMG_BYTES) {
+                    doc_spi_io(arg1, (uint16_t)(IMG_SPI_ADDR + foff), buf, rl);
+                    if (arg1) img_dirty = 1u; else up = 1u;
+                    res = rl;
                 } else if (arg1 == 2u) {
                     cur_wallpaper = foff ? WP_CUSTOM_IMG : 0u;
                     if (foff) img_flush_to_esp();
                     mark_dirty_all(); res = 1u;
-                } else if (arg1 == 3u) {
-                    res = canvas_flash_io(1u, FLASH_OFF_WALL, IMG_SPI_ADDR);
-                } else if (arg1 == 4u) {
-                    net_img_fetch("uzenet"); res = 1u;
-                } else if (arg1 == 5u) {
-                    img_dirty = 1u; img_flush_to_esp(); res = 1u;
-                }
-            } else if (cmd == 13u) {
-                cmd_push_line((const char *)buf); res = 1u;
-            } else if (cmd == 14u) {
+                } else if (arg1 == 3u) { res = canvas_flash_io(1u, FLASH_OFF_WALL, IMG_SPI_ADDR); }
+                else if (arg1 == 4u)   { net_img_fetch("uzenet"); res = 1u; }
+                else if (arg1 == 5u)   { img_dirty = 1u; img_flush_to_esp(); res = 1u; }
+                break;
+            case 13u: cmd_push_line((const char *)buf); res = 1u; break;
+            case 14u: {
+                uint16_t dbase = doc_slot_addr(edit_doc_slot);
                 if (arg1 == 0u) {
                     res = (uint16_t)strlen(edit_title); if (res > 14u) res = 14u;
                     memcpy(buf, edit_title, res); buf[res] = 0; aux = edit_len; up = 1u;
-                } else if (arg1 == 1u && foff + rl <= DOC_SLOT_SIZE) {
-                    UosSpiRead(DOC_SPI_BANK, (uint16_t)(doc_slot_addr(edit_doc_slot) + foff), buf, rl); res = rl; up = 1u;
-                } else if (arg1 == 2u && foff + rl <= EDIT_BUF_MAX) {
-                    UosSpiWrite(DOC_SPI_BANK, (uint16_t)(doc_slot_addr(edit_doc_slot) + foff), buf, rl); res = rl;
+                } else if ((arg1 == 1u && foff + rl <= DOC_SLOT_SIZE) || (arg1 == 2u && foff + rl <= EDIT_BUF_MAX)) {
+                    doc_spi_io((uint8_t)(arg1 == 2u), (uint16_t)(dbase + foff), buf, rl);
+                    res = rl; up = (uint8_t)(arg1 == 1u);
                 } else if (arg1 == 3u) {
                     edit_len = (foff > EDIT_BUF_MAX) ? EDIT_BUF_MAX : foff;
-                    uint8_t z = 0u; UosSpiWrite(DOC_SPI_BANK, (uint16_t)(doc_slot_addr(edit_doc_slot) + edit_len), &z, 1u);
+                    uint8_t z = 0u; doc_spi_io(1u, (uint16_t)(dbase + edit_len), &z, 1u);
                     edit_save_active(); res = 1u;
                 }
-            } else if (cmd == 15u) {
-                char nm[12];
-                uint8_t k = 0u;
-                while (k < 11u && buf[k]) { nm[k] = (char)buf[k]; k++; }
-                nm[k] = 0;
+                break;
+            }
+            case 15u: {
+                char nm[12]; strncpy(nm, (const char *)buf, 11u); nm[11] = 0;
                 tnet_send_pkt('C', NULL, 0u);
-                tnet_rx_rd = tnet_rx_wr = tnet_conn = 0u;
+                uapp_tnet_reset();
                 uint8_t r = uapp_load_embedded(nm);
                 if (r >= 2u) { uapp_activate(r); return 1u; }
+                break;
             }
-            if (up && res) (void)coproc_upload_slot_ram(SLOT_VM_DATA, COPROC_BUF_VM_DATA, (uint16_t)(uapp_gui_in_off + 16u), buf, res, uapp_vm_data_sz);
+            }
+            if (up && res) uapp_vm_write_in16(buf, res);
             inb[0] = (uint8_t)res; inb[1] = (uint8_t)(res >> 8);
             inb[2] = (uint8_t)aux; inb[3] = (uint8_t)(aux >> 8);
             inb[4] = inb[5] = 0u; inb[6] = 3u; inb[7] = 0x55u; rst = 0u;
@@ -440,11 +455,7 @@ static void sd_end_io(void) {
 static uint8_t sd_open_at(mb_sdc_t *sd, uint32_t cluster, uint16_t skip_sec) __attribute__((noinline));
 static uint8_t sd_open_at(mb_sdc_t *sd, uint32_t cluster, uint16_t skip_sec) {
     if (cluster == 0ul || !MBFS_HasLoader()) return 0u;
-    SetRenderingParameters(FIRST_RENDER_LINE, 0);
-    while (sync_phase == 3u) {}
-    uos_spi_video_request = 0u;
-    uos_spi_video_active = 0u;
-    DDRA |= _BV(PA4); PORTA |= _BV(PA4);
+    sd_vblank_pause(1u);
     if (sd_mount_bl5(sd) != 0u) goto fail;
     MBFS_Select_Cluster(sd, cluster);
     while (skip_sec--) { if (MBFS_Next_Sector(sd) != 0u) goto fail; }

@@ -119,12 +119,52 @@ static const uint8_t apu_f2_delta_pgm[32] PROGMEM = {
     13, 38, 18, 53, 25, 74, 34,102,
     44,127, 53,127, 60,127, 64,127
 };
+/* Compact 1-voice UI SFX synthesizer (mixed directly into 262-sample audio bank, 0 UART!) */
+enum { SFX_CLICK = 1u, SFX_OPEN = 2u, SFX_CLOSE = 3u, SFX_ERR = 4u, SFX_PING = 5u };
+static uint8_t  sfx_en = 1u;
+static uint8_t  sfx_frames = 0u, sfx_vol = 0u;
+static uint16_t sfx_phase = 0u, sfx_step = 0u;
+static int16_t  sfx_slide = 0;
+
+static void sfx_play(uint8_t id) __attribute__((noinline));
+static void sfx_play(uint8_t id) {
+    if (!sfx_en || !id || id > 5u) return;
+    /* { frames, step_div16, slide_div4, vol } @ 15,734 Hz */
+    static const int8_t tbl[5][4] PROGMEM = {
+        { 2,  25,  14, 18 }, /* CLICK: crisp high pop */
+        { 4,  14,  18, 20 }, /* OPEN:  rising chime */
+        { 4,  20, -16, 18 }, /* CLOSE: falling chime */
+        { 6,   7,  -4, 24 }, /* ERR:   low alert tone */
+        { 5,  30,  20, 20 }  /* PING:  bright notify */
+    };
+    const int8_t *r = tbl[id - 1u];
+    sfx_frames = (uint8_t)pgm_read_byte(r + 0);
+    sfx_step   = (uint16_t)((uint8_t)pgm_read_byte(r + 1)) << 4;
+    sfx_slide  = (int16_t)((int8_t)pgm_read_byte(r + 2)) * 4;
+    sfx_vol    = (uint8_t)pgm_read_byte(r + 3);
+    sfx_phase  = 0u;
+}
+
 static uint8_t coproc_apu_fetch_radio(volatile uint8_t *dst, uint16_t samples);
 
 void UosCoprocAudioRender(volatile uint8_t *dst, uint16_t samples) {
     if (!music_playing || !coproc_apu_fetch_radio(dst, samples)) {
         for (uint16_t i = 0; i < samples; i++) dst[i] = 128u;
         music_vu[0] = music_vu[1] = music_vu[2] = 0;
+    }
+    if (sfx_frames) {
+        uint16_t ph = sfx_phase, st = sfx_step;
+        uint8_t v = sfx_vol, hi = (uint8_t)(255u - v);
+        for (uint16_t i = 0; i < samples; i++) {
+            uint8_t s = dst[i];
+            if (ph & 0x8000u) dst[i] = (s > hi) ? 255u : (uint8_t)(s + v);
+            else              dst[i] = (s > v)  ? (uint8_t)(s - v) : 0u;
+            ph = (uint16_t)(ph + st);
+        }
+        sfx_phase = ph;
+        sfx_step = (uint16_t)(st + (uint16_t)sfx_slide);
+        sfx_vol = (uint8_t)(v - (v >> 2));
+        sfx_frames--;
     }
 }
 
@@ -272,7 +312,7 @@ static uint8_t sd_mount_bl5(mb_sdc_t *sd) {
     sd->fatp  = (uint16_t)(part_lba + rsvd);
     if (fat16 != 0u) {
         sd->rootp = part_lba + rsvd + (uint32_t)nfats * fat16;
-        sd->datap = sd->rootp + ((uint32_t)root_ents * 32ul + 511ul) / 512ul;
+        sd->datap = sd->rootp + (uint16_t)((root_ents + 15u) >> 4);
     } else {
         uint32_t fat32 = rd_u32_le(&rx_buf[36]);
         sd->flags |= 0x04u;
@@ -289,6 +329,18 @@ done:
 static uint32_t unos_rom_clus = 0ul;
 static uint32_t untool_rom_clus = 0ul;
 
+static void sd_vblank_pause(uint8_t force) __attribute__((noinline));
+static void sd_vblank_pause(uint8_t force) {
+    extern volatile uint8_t sync_phase;
+    if (force || uos_coproc_ready) {
+        SetRenderingParameters(FIRST_RENDER_LINE, 0);
+        while (sync_phase == 3u) {}
+        uos_spi_video_request = 0u;
+        uos_spi_video_active = 0u;
+    }
+    DDRA |= _BV(PA4); PORTA |= _BV(PA4);
+}
+
 static void sd_load_dir(uint32_t dir_clus, const char *path_label) {
     fs_count = 0u;
     files_sel = 0u;
@@ -302,11 +354,9 @@ static void sd_load_dir(uint32_t dir_clus, const char *path_label) {
         fs_add_P(PSTR(".."), 0u, FS_TYPE_DIR, 0u, 0ul);
     }
 
-    extern volatile uint8_t sync_phase;
     spi_restore_fast();
     if (MBFS_HasLoader()) {
-        if (uos_coproc_ready) { SetRenderingParameters(FIRST_RENDER_LINE, 0); while (sync_phase == 3u) {} uos_spi_video_request = 0u; uos_spi_video_active = 0u; }
-        DDRA |= _BV(PA4); PORTA |= _BV(PA4);
+        sd_vblank_pause(0u);
         mb_sdc_t sd;
         if (sd_mount_bl5(&sd) == 0u) {
             fs_sd_mounted = 1u;
@@ -382,32 +432,29 @@ static void sd_load_dir(uint32_t dir_clus, const char *path_label) {
     spi_restore_fast();
 
     if (dir_clus == 0ul) {
-        typedef struct { char name[12]; uint8_t type, target; } BuiltinFs;
-        static const BuiltinFs bfs[] PROGMEM = {
-            { "WELCOME.TXT", FS_TYPE_TXT,  0u },
-            { "NOTES.TXT",   FS_TYPE_TXT,  1u },
-            { "BSHIP.UAP",   FS_TYPE_UAPP, 0u },
-            { "SOKOBAN.UAP", FS_TYPE_UAPP, 0u },
-            { "SNAKE.UAP",   FS_TYPE_UAPP, 0u },
-            { "MINES.UAP",   FS_TYPE_UAPP, 0u },
-            { "CALC.UAP",    FS_TYPE_UAPP, 0u },
-            { "PAINT.UAP",   FS_TYPE_UAPP, 0u },
-            { "IMG.UAP",     FS_TYPE_UAPP, 0u },
-            { "CHAT.UAP",    FS_TYPE_UAPP, 0u },
-            { "WEB.UAP",     FS_TYPE_UAPP, 0u }
-        };
+        static const char bfs_pgm[] PROGMEM =
+            "WELCOME.TXT\0NOTES.TXT\0"
+            "BSHIP.UAP\0SOKOBAN.UAP\0SNAKE.UAP\0MINES.UAP\0"
+            "CALC.UAP\0PAINT.UAP\0IMG.UAP\0CHAT.UAP\0WEB.UAP\0";
         if (fs_first_uze == 0xFFu) fs_add_P(PSTR("GAME.UZE"), 32768u, FS_TYPE_UZE, 0u, 0ul);
-        for (uint8_t i = 0; i < (uint8_t)(sizeof(bfs) / sizeof(bfs[0])); i++) {
-            uint8_t ty = pgm_read_byte(&bfs[i].type);
-            fs_add_P(bfs[i].name, ty == FS_TYPE_TXT ? 80u : 2048u, ty, pgm_read_byte(&bfs[i].target), 0ul);
+        uint8_t idx = 0u;
+        for (PGM_P p = bfs_pgm; pgm_read_byte(p); p += strlen_P(p) + 1u, idx++) {
+            uint8_t is_txt = (uint8_t)(idx < 2u);
+            fs_add_P(p, is_txt ? 80u : 2048u, is_txt ? FS_TYPE_TXT : FS_TYPE_UAPP, is_txt ? idx : 0u, 0ul);
         }
     }
+}
+
+static void sd_load_root(void) __attribute__((noinline));
+static void sd_load_root(void) {
+    fs_drive_unfs = 0u;
+    sd_load_dir(0ul, "SD:/");
 }
 
 static void sd_probe_and_release(void) {
     fs_sd_mounted = 0u;
     uze_prefs_load();
-    sd_load_dir(0ul, "SD:/");
+    sd_load_root();
 }
 
 static void apps_init_spiram(void) {

@@ -29,6 +29,114 @@ static int           ucp_pa7_prev = 1;
 static bool          ucp_pa7_driving_low;
 static bool          ucp_borrowed_client;
 
+/* Tiny zero-heap non-blocking 48-byte UDP SNTP clock + NVS timezone offset.
+ * Polls Cloudflare/Google anycast NTP as soon as Wi-Fi gets an IP (before SSL). */
+static int           ucp_ntp_fd = -1;
+static uint32_t      ucp_ntp_utc;
+static uint32_t      ucp_ntp_mono_s;
+static uint32_t      ucp_ntp_last_try_ms;
+static int16_t       ucp_ntp_tz_min;
+static uint8_t       ucp_ntp_tz_loaded;
+static uint8_t       ucp_ntp_alt;
+
+static void ucp_ntp_load_tz(void) {
+    if (ucp_ntp_tz_loaded) return;
+    ucp_ntp_tz_loaded = 1u;
+#ifdef CONFIG_UN_RELAY
+    UnNvsHandle h;
+    if (nvs_open("uzenet", NVS_READONLY, &h) == ESP_OK) {
+        int16_t v = 0;
+        if (nvs_get_i16(h, "tz_min", &v) == ESP_OK && v >= -720 && v <= 840) ucp_ntp_tz_min = v;
+        nvs_close(h);
+    }
+#endif
+}
+
+static void ucp_ntp_tick(void) {
+#ifdef CONFIG_UN_RELAY
+    uint32_t now_ms = (uint32_t)(esp_timer_get_time() / 1000LL);
+    uint32_t now_s  = now_ms / 1000u;
+    if (ucp_ntp_fd >= 0) {
+        uint8_t pkt[48];
+        int n = recv(ucp_ntp_fd, pkt, sizeof(pkt), 0);
+        if (n >= 48) {
+            uint32_t sec = ((uint32_t)pkt[40] << 24) | ((uint32_t)pkt[41] << 16) |
+                           ((uint32_t)pkt[42] << 8)  |  (uint32_t)pkt[43];
+            if (sec > 2208988800u) {
+                ucp_ntp_utc = sec - 2208988800u;
+                ucp_ntp_mono_s = now_s;
+            }
+            close(ucp_ntp_fd); ucp_ntp_fd = -1;
+            return;
+        }
+        if ((uint32_t)(now_ms - ucp_ntp_last_try_ms) >= 2500u) {
+            close(ucp_ntp_fd); ucp_ntp_fd = -1;
+        }
+        return;
+    }
+    uint32_t interval_ms = ucp_ntp_utc ? 21600000u : 15000u; /* 6h once synced, 15s until synced */
+    if (ucp_ntp_last_try_ms && (uint32_t)(now_ms - ucp_ntp_last_try_ms) < interval_ms) return;
+    tcpip_adapter_ip_info_t ip;
+    if (tcpip_adapter_get_ip_info(TCPIP_ADAPTER_IF_STA, &ip) != ESP_OK || ip.ip.addr == 0u) return;
+    ucp_ntp_last_try_ms = now_ms ? now_ms : 1u;
+    int fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (fd < 0) return;
+    int fl = fcntl(fd, F_GETFL, 0);
+    if (fl >= 0) (void)fcntl(fd, F_SETFL, fl | O_NONBLOCK);
+    struct sockaddr_in dst;
+    memset(&dst, 0, sizeof(dst));
+    dst.sin_family = AF_INET;
+    dst.sin_port = htons(123);
+    /* Cloudflare anycast NTP (162.159.200.1) / Google NTP (216.239.35.0): zero DNS delay */
+    dst.sin_addr.s_addr = htonl((ucp_ntp_alt++ & 1u) ? 0xD8EF2300u : 0xA29FC801u);
+    uint8_t req[48];
+    memset(req, 0, sizeof(req));
+    req[0] = 0x1Bu; /* LI=0, VN=3, Mode=3 (client) */
+    if (sendto(fd, req, sizeof(req), 0, (struct sockaddr *)&dst, sizeof(dst)) == (int)sizeof(req)) {
+        ucp_ntp_fd = fd;
+    } else {
+        close(fd);
+    }
+#endif
+}
+
+static int ucp_clock_io(void *user, const coproc_cmd_clock_t *cmd, coproc_rsp_clock_t *out) {
+    (void)user;
+    ucp_ntp_load_tz();
+    if (cmd && (cmd->flags & COPROC_CLK_FLAG_SET_TZ)) {
+        int16_t tz = cmd->tz_min;
+        if (tz < -720) tz = -720;
+        if (tz > 840)  tz = 840;
+        ucp_ntp_tz_min = tz;
+#ifdef CONFIG_UN_RELAY
+        UnNvsHandle h;
+        if (nvs_open("uzenet", NVS_READWRITE, &h) == ESP_OK) {
+            (void)nvs_set_i16(h, "tz_min", tz);
+            (void)nvs_commit(h);
+            nvs_close(h);
+        }
+#endif
+    }
+    if (cmd && (cmd->flags & COPROC_CLK_FLAG_RESYNC)) ucp_ntp_last_try_ms = 0u;
+    ucp_ntp_tick();
+    uint32_t mono_s = (uint32_t)(esp_timer_get_time() / 1000000LL);
+    memset(out, 0, sizeof(*out));
+    out->tz_min = ucp_ntp_tz_min;
+    out->uptime_min = (uint16_t)(mono_s / 60u);
+    if (ucp_ntp_utc) {
+        uint32_t utc = ucp_ntp_utc + (uint32_t)(mono_s - ucp_ntp_mono_s);
+        int32_t loc = (int32_t)(utc % 86400u) + (int32_t)ucp_ntp_tz_min * 60;
+        while (loc < 0) loc += 86400;
+        loc %= 86400;
+        out->unix_utc = utc;
+        out->hour   = (uint8_t)(loc / 3600);
+        out->minute = (uint8_t)((loc % 3600) / 60);
+        out->second = (uint8_t)(loc % 60);
+        out->flags  = COPROC_CLK_FLAG_SYNCED;
+    }
+    return 0;
+}
+
 static uint32_t ucp_trng(void *user) {
     (void)user;
 #ifdef CONFIG_IDF_TARGET_ESP8266
@@ -267,6 +375,7 @@ static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, bool borrow_net) 
 #ifdef CONFIG_UN_MUX
     plat.umx_io_fn = ucp_umx_io;
 #endif
+    plat.clock_io_fn = ucp_clock_io;
 #ifdef CONFIG_ESP8266_DEFAULT_CPU_FREQ_MHZ
     plat.cpu_mhz = (uint16_t)CONFIG_ESP8266_DEFAULT_CPU_FREQ_MHZ;
 #elif defined(CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ)
