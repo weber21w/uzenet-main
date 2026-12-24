@@ -114,8 +114,8 @@ S_STEP_INPUTS = 0xB0
 
 MAX_ROM_CHUNK = 192
 MAX_ROM_BYTES = 65536
-VALID_PLATFORMS = {"intv", "coleco", "atom", "pet", "a2600", "prion", "vectrex", "coco", "a800", "spec", "apple2", "cpc"}
-VALID_EXTS = {".bin", ".int", ".rom", ".atm", ".prg", ".d64", ".a26", ".vec", ".ccc", ".a8", ".car", ".xex", ".spx", ".sna", ".tap", ".a2", ".cpx", ".cpr"}
+VALID_PLATFORMS = {"intv", "coleco", "atom", "pet", "a2600", "prion", "vectrex", "coco", "a800", "spec", "apple2", "cpc", "msx"}
+VALID_EXTS = {".bin", ".int", ".rom", ".atm", ".prg", ".d64", ".a26", ".vec", ".ccc", ".a8", ".car", ".xex", ".spx", ".sna", ".tap", ".a2", ".cpx", ".cpr", ".mx1"}
 SYSTEM_ROMS: dict[str, set[str]] = {
     "intv": {"EXEC.BIN", "GROM.BIN"},
     "coleco": {"COLECO.ROM"},
@@ -124,6 +124,7 @@ SYSTEM_ROMS: dict[str, set[str]] = {
     "coco": {"BASIC.ROM", "EXTBAS.ROM"},
     "a800": {"ATARIXL.ROM"},
     "apple2": {"APPLE2.ROM"},
+    "msx": {"MSX.ROM", "MSX1.ROM"},
 }
 
 
