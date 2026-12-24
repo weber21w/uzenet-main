@@ -15,11 +15,12 @@ with tempfile.TemporaryDirectory() as folder:
     return ''.join(ast.literal_eval(s) for s in re.findall(r'"(?:\\.|[^"\\])*"',block)).rstrip('\0').split('\0')
    labels=strings('menu_labels');descriptions=strings('menu_descriptions')
    actions=[int(n) for n in re.search(r'actions\[\]\s*=\s*\{([^}]+)\}',output,re.S).group(1).split(',') if n.strip()]
-   assert len(labels)==len(descriptions)==len(actions)==31+lan+ota
+   assert len(labels)==len(descriptions)==len(actions)==32+lan+ota
    assert actions[labels.index('Test SPI RAM')]==31
    assert actions[labels.index('Import SSL.CRT from SD')]==32
    assert [actions[labels.index(n)] for n in ('Save ESP flash to SD','Restore ESP flash/SD','Restore Espressif FW')]==[33,34,35]
    assert actions[labels.index('Update UzeNet FW')]==22
+   assert actions[labels.index('BL6 privacy / shell')]==36
    assert ('LAN UART terminal' in labels)==bool(lan)
    assert (27 in actions)==bool(lan)
    assert labels.index('Request Remote Help')==len(labels)-1 and actions[-1]==26

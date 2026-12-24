@@ -34,9 +34,9 @@
 #ifdef UNTOOL_NETWORK_OTA_TEST
 #include "network_ota.h"
 #include "network_ota_test_config.h"
-#define TOOL_COUNT (32+UNTOOL_LAN_TERMINAL)
+#define TOOL_COUNT (33+UNTOOL_LAN_TERMINAL)
 #else
-#define TOOL_COUNT (31+UNTOOL_LAN_TERMINAL)
+#define TOOL_COUNT (32+UNTOOL_LAN_TERMINAL)
 #endif
 #include "tool_update_check.h"
 #include "bootloader.h"
@@ -123,9 +123,9 @@ static void pki_progress(const char* text,u16 current,u16 total){
 #endif
 
 #ifdef UNTOOL_NETWORK_OTA_TEST
-#define CAT_FW_COUNT 9
+#define CAT_FW_COUNT 10
 #else
-#define CAT_FW_COUNT 8
+#define CAT_FW_COUNT 9
 #endif
 #define CAT_CON_COUNT (6+UNTOOL_LAN_TERMINAL)
 #define CAT_COUNT 6
@@ -162,6 +162,7 @@ static const char menu_labels[] PROGMEM=
         "Validate firmware\0"
         "Update " UNTOOL_TITLE "\0"
         "Upgrade Bootloader\0"
+        "BL6 privacy / shell\0"
         "Save ESP flash to SD\0"
         "Restore ESP flash/SD\0"
         "Restore Espressif FW\0"
@@ -200,6 +201,7 @@ static const char menu_descriptions[] PROGMEM=
         "Check bundled firmware.\0"
         "Update tool on SD.\0"
         "Open bundled BootJacker.\0"
+        "Presence SHOW/HIDE & Boot Shell.\0"
         "Backup; has WiFi/key.\0"
         "Write back ESPBKnnn.BIN.\0"
         "Stock AT 1.7.5; erases ESP.\0"
@@ -882,16 +884,76 @@ select_network:
         UI_PRINT(4,8,"Install UzeNet firmware before Radio / registration");
         UiLogWait();goto choose_network;
     }
-    UI_PRINT(4,8,"Next 4/5: Certificate setup (or check existing saved SSL link)");
-    UI_PRINT(4,9,"UzeNet server: ");UiPrint(19,9,uzenet_host);
-    UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Check saved SSL  (Y)[4] Certificate setup  (B)[2] Tools");
-    while(InputPad()&actions)WaitVsync(1);
-    do{WaitVsync(1);choice=InputMenu();}while(!(choice&(BTN_A|BTN_B|BTN_Y)));
-    while(InputPad()&actions)WaitVsync(1);
-    if(choice&BTN_A)EspToolLaunch(ESP_TOOL_HOME);
-    else if(choice&BTN_Y)do_enroll_uzenet(1);
+    u8 bl6_ok=EspAtReadBl6Prefs();
+    u8 bl6_msg=0;
+    for(;;){
+        UiClearRow(11);UiClearRow(12);UiClearRow(13);
+        UI_PRINT(4,8,"Next 4/5: Certificate setup (or check existing saved SSL link)");
+        UI_PRINT(4,9,"UzeNet server: ");UiPrint(19,9,uzenet_host);
+        UI_PRINT(4,11,"Bootloader presence: ");
+        UiPrint_P(25,11,!bl6_ok?PSTR("SHOW (update FW to change)")
+                  :(esp_bl6_presence?PSTR("SHOW (default)")
+                                    :PSTR("HIDE (private)")));
+        UI_PRINT(4,12,"(X)[3] Toggle Bootloader presence (SHOW/HIDE)");
+        if(bl6_msg)UiPrint_P(4,13,bl6_msg==1?PSTR("Saved."):PSTR("Update UzeNet FW for BL6 privacy"));
+        UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Check saved SSL  (Y)[4] Cert setup  (X)[3] Privacy  (B)[2] Tools");
+        while(InputPad()&actions)WaitVsync(1);
+        do{WaitVsync(1);choice=InputMenu();}while(!(choice&actions));
+        while(InputPad()&actions)WaitVsync(1);
+        if(choice&BTN_X){
+            u8 next=esp_bl6_presence==0?1:0;
+            if(EspAtSetPresence(next)){bl6_ok=1;bl6_msg=1;}
+            else bl6_msg=2;
+            continue;
+        }
+        if(choice&BTN_A)EspToolLaunch(ESP_TOOL_HOME);
+        else if(choice&BTN_Y)do_enroll_uzenet(1);
+        break;
+    }
 }
 
+#endif
+
+#if !defined(ESP_ENROLL_STANDALONE) && !defined(ESP_CONSOLE_STANDALONE) && !defined(ESP_WIFI_STANDALONE)
+static void __attribute__((noinline)) do_bl6_privacy(void){
+    esp_time_enabled=0; esp_time_utc[0]=0;
+    UiClear(); UI_PRINT(2,1,UNTOOL_TITLE);
+    UI_PRINT(2,2,"Bootloader 6 Privacy & Shell");
+    if(!EspAtEnsureCommandMode()){
+        UI_PRINT(2,5,"E11 No AT mode");
+        UiLogWait(); return;
+    }
+    u8 bl6_ok=EspAtReadBl6Prefs();
+    u8 status=0;
+    const u16 actions=BTN_A|BTN_B|BTN_X;
+    for(;;){
+        UiClearRow(5);UiClearRow(7);UiClearRow(15);
+        UI_PRINT(2,5,"Online presence: ");
+        UiPrint_P(19,5,!bl6_ok?PSTR("SHOW (update UzeNet FW)")
+                  :(esp_bl6_presence?PSTR("SHOW (default ON)")
+                                    :PSTR("HIDE (private)")));
+        UI_PRINT(2,7,"Boot shell:      ");
+        UiPrint_P(19,7,esp_bl6_shell==1?PSTR("UNOS.UZE (sticky)")
+                  :PSTR("BL6 Menu (default)"));
+        UI_PRINT(2,10,"(A)[1] Toggle presence (SHOW / HIDE)");
+        UI_PRINT(2,12,"(X)[3] Toggle Boot Shell (BL6 / UNOS.UZE)");
+        if(status)UiPrint_P(2,15,status==1?PSTR("Saved to ESP8266 NVS.")
+                            :PSTR("AT error - update UzeNet FW first."));
+        UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Presence  (X)[3] Boot Shell  (B)[2] Back");
+        while(InputPad()&actions)WaitVsync(1);
+        u16 c;
+        do{WaitVsync(1);c=InputMenu();}while(!(c&actions));
+        while(InputPad()&actions)WaitVsync(1);
+        if(c&BTN_B)return;
+        if(c&BTN_A){
+            u8 next=esp_bl6_presence==0?1:0;
+            if(EspAtSetPresence(next)){bl6_ok=1;status=1;}else status=2;
+        }else if(c&BTN_X){
+            u8 next=esp_bl6_shell==1?0:1;
+            if(EspAtSetBootShell(next))status=1;else status=2;
+        }
+    }
+}
 #endif
 
 static u16 startup_tick,stage_tick,last_tick;
@@ -1286,7 +1348,7 @@ int __attribute__((section(".text"))) main(void){
             static const u8 actions[] PROGMEM={
                 21,
                 2,3,4,5,7,19,
-                22,10,9,20,23,33,34,35,
+                22,10,9,20,23,36,33,34,35,
 #ifdef UNTOOL_NETWORK_OTA_TEST
                 25,
 #endif
@@ -1328,6 +1390,7 @@ int __attribute__((section(".text"))) main(void){
                 case 21: setup_start(); break;
                 case 22: do_update_app(); break;
                 case 23: EspBootloaderUpgrade(); break;
+                case 36: do_bl6_privacy(); break;
                 case 24: EspToolLaunch(ESP_TOOL_DIAG); break;
                 case 26: EspToolLaunch(ESP_TOOL_HELP); break;
                 case 28: EspToolLaunch(ESP_TOOL_REPAIR); break;

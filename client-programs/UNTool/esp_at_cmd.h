@@ -26,6 +26,11 @@ typedef u8 (*EspProbeStatusFn)(u32 baud,u8 attempt,u8 attempts,
 
 /* Last +UNLINK: reply (deferral digit, state digit); not in ENROLL. */
 extern char esp_unlink[2];
+/* Bootloader 6 privacy/shell state (0=HIDE/BL6, 1=SHOW/UNOS, 2=unknown); not in ENROLL. */
+extern u8 esp_bl6_presence,esp_bl6_shell;
+u8 EspAtReadBl6Prefs(void);
+u8 EspAtSetPresence(u8 show);
+u8 EspAtSetBootShell(u8 unos);
 u8 EspAtRun(const char* cmd,u16 frames,EspAtResult* r);
 u8 EspAtRunRaw(const char* cmd,u16 frames,EspAtResult* r);
 u8 EspAtRun_P(PGM_P cmd,u16 frames,EspAtResult* r);

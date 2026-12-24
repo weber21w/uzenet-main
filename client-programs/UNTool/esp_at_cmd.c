@@ -43,6 +43,7 @@ static void parse_time(const char* line,char* time){
  * never pings or reads the saved-link mode, and its flash is full. */
 #ifndef ESP_AT_ENROLL
 char esp_unlink[2];
+u8 esp_bl6_presence=2,esp_bl6_shell=2;
 static void parse_ping(const char* line,EspAtResult* r){
     if(strlen(line)>11 || strncmp_P(line,PSTR("+PING:"),6)) return;
     line+=6;
@@ -142,6 +143,10 @@ static u8 run_raw(const char* cmd,u8 cmd_in_flash,u16 frames,EspAtResult* r){
                 parse_ping(line,r);
                 /* +UNLINK:<deferral>,<state> from deferred-link firmware. */
                 if(!strncmp_P(line,PSTR("+UNLINK:"),8)){esp_unlink[0]=line[8];esp_unlink[1]=line[10];}
+                if(!strncmp_P(line,PSTR("+UNPRESENCE:"),12)&&(line[12]=='0'||line[12]=='1'))
+                    esp_bl6_presence=(u8)(line[12]-'0');
+                if(!strncmp_P(line,PSTR("+UNRETURN:\""),11))
+                    esp_bl6_shell=(!strncmp_P(line+11,PSTR("UNOS.UZE\",1"),11))?1:0;
 #endif
                 if(!strncmp_P(line,PSTR("+CWJAP:"),7) && line[7]>='1' && line[7]<='9' && !line[8]) r->join_error=line[7]-'0';
                 const char* ip=0;u8 family=0;
@@ -556,3 +561,26 @@ u8 EspApplyDefaults(void){
     g_cfg_dirty&=~2;
     return 1;
 }
+
+#ifndef ESP_AT_ENROLL
+u8 __attribute__((noinline)) EspAtReadBl6Prefs(void){
+    EspAtResult r;
+    esp_bl6_presence=2; esp_bl6_shell=2;
+    u8 ok=EspAtRun_P(PSTR("AT+UNPRESENCE?"),90,&r);
+    if(ok && esp_bl6_presence>1) ok=0;
+    (void)EspAtRun_P(PSTR("AT+UNRETURN?"),90,&r);
+    return ok;
+}
+u8 __attribute__((noinline)) EspAtSetPresence(u8 show){
+    EspAtResult r;
+    if(!EspAtRun_P(show?PSTR("AT+UNPRESENCE=1"):PSTR("AT+UNPRESENCE=0"),120,&r)) return 0;
+    esp_bl6_presence=show?1:0;
+    return 1;
+}
+u8 __attribute__((noinline)) EspAtSetBootShell(u8 unos){
+    EspAtResult r;
+    if(!EspAtRun_P(unos?PSTR("AT+UNRETURN=\"UNOS.UZE\",1"):PSTR("AT+UNRETURN=\"\""),120,&r)) return 0;
+    esp_bl6_shell=unos?1:0;
+    return 1;
+}
+#endif

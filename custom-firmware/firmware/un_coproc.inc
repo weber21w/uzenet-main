@@ -114,6 +114,8 @@ static int ucp_set_baud(void *user, uint32_t baud) {
 #define UCP_FLASH_TOP_MARGIN  0x10000u
 #define UCP_FLASH_SECTOR_SZ   4096u
 
+extern uint32_t spi_flash_get_id(void);
+
 static uint32_t ucp_flash_region_bytes(void) {
     size_t cfg_sz = spi_flash_get_chip_size();
     uint32_t id = spi_flash_get_id();

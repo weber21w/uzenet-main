@@ -204,9 +204,32 @@ config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_MUX=y' if args.unmux else '#
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_BOOT6_HOST' not in line]
 config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_BOOT6_HOST=y' if args.boot6 else '# CONFIG_UN_BOOT6_HOST is not set')+'\n')
 if args.coproc:
+    coproc_trim = (
+        'CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_', 'CONFIG_LOG_DEFAULT_LEVEL', 'CONFIG_LOG_COLORS',
+        'CONFIG_LWIP_ESP_LWIP_ASSERT', 'CONFIG_LWIP_DNS_SUPPORT_MDNS_QUERIES',
+        'CONFIG_LWIP_IP6_FRAG', 'CONFIG_LWIP_SO_LINGER',
+        'CONFIG_ESP_TLS_PSK_VERIFICATION',
+        'CONFIG_MBEDTLS_ERROR_STRINGS', 'CONFIG_MBEDTLS_PEM_WRITE_C',
+        'CONFIG_MBEDTLS_X509_CRL_PARSE_C', 'CONFIG_MBEDTLS_X509_CSR_PARSE_C',
+        'CONFIG_MBEDTLS_PKCS7_C', 'CONFIG_MBEDTLS_CCM_C', 'CONFIG_MBEDTLS_DHM_C',
+        'CONFIG_MBEDTLS_PSK_MODES', 'CONFIG_MBEDTLS_KEY_EXCHANGE_PSK',
+        'CONFIG_MBEDTLS_KEY_EXCHANGE_DHE_PSK', 'CONFIG_MBEDTLS_KEY_EXCHANGE_ECDHE_PSK',
+        'CONFIG_MBEDTLS_KEY_EXCHANGE_RSA_PSK', 'CONFIG_MBEDTLS_KEY_EXCHANGE_DHE_RSA',
+        'CONFIG_MBEDTLS_KEY_EXCHANGE_ECDH_RSA', 'CONFIG_MBEDTLS_KEY_EXCHANGE_ECDH_ECDSA',
+        'CONFIG_MBEDTLS_ECP_NIST_OPTIM', 'CONFIG_MBEDTLS_ECP_FIXED_POINT_OPTIM',
+        'CONFIG_MBEDTLS_ECDSA_DETERMINISTIC',
+        'CONFIG_MBEDTLS_SSL_RENEGOTIATION', 'CONFIG_MBEDTLS_SSL_ALPN',
+        'CONFIG_MBEDTLS_CLIENT_SSL_SESSION_TICKETS',
+        'CONFIG_MBEDTLS_TLS_SERVER_AND_CLIENT', 'CONFIG_MBEDTLS_TLS_SERVER',
+        'CONFIG_MBEDTLS_TLS_CLIENT_ONLY', 'CONFIG_MBEDTLS_SERVER_SSL_SESSION_TICKETS',
+        'CONFIG_MBEDTLS_ECP_DP_BP256R1_ENABLED', 'CONFIG_MBEDTLS_ECP_DP_BP384R1_ENABLED',
+        'CONFIG_MBEDTLS_ECP_DP_BP512R1_ENABLED', 'CONFIG_MBEDTLS_ECP_DP_SECP192K1_ENABLED',
+        'CONFIG_MBEDTLS_ECP_DP_SECP192R1_ENABLED', 'CONFIG_MBEDTLS_ECP_DP_SECP224K1_ENABLED',
+        'CONFIG_MBEDTLS_ECP_DP_SECP224R1_ENABLED', 'CONFIG_MBEDTLS_ECP_DP_SECP256K1_ENABLED',
+        'CONFIG_MBEDTLS_ECP_DP_SECP521R1_ENABLED',
+    )
     lines=[line for line in config.read_text().splitlines() if not any(
-        line.startswith(k) or line.startswith('# '+k) for k in (
-            'CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_', 'CONFIG_LOG_DEFAULT_LEVEL', 'CONFIG_LOG_COLORS'))]
+        line.startswith(k) or line.startswith('# '+k) for k in coproc_trim)]
     config.write_text('\n'.join(lines)+(
         '\nCONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_SILENT=y\n'
         '# CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_ENABLE is not set\n'
@@ -214,7 +237,46 @@ if args.coproc:
         'CONFIG_LOG_DEFAULT_LEVEL_NONE=y\n'
         '# CONFIG_LOG_DEFAULT_LEVEL_ERROR is not set\n'
         'CONFIG_LOG_DEFAULT_LEVEL=0\n'
-        '# CONFIG_LOG_COLORS is not set\n'))
+        '# CONFIG_LOG_COLORS is not set\n'
+        '# CONFIG_LWIP_ESP_LWIP_ASSERT is not set\n'
+        '# CONFIG_LWIP_DNS_SUPPORT_MDNS_QUERIES is not set\n'
+        '# CONFIG_LWIP_IP6_FRAG is not set\n'
+        '# CONFIG_LWIP_SO_LINGER is not set\n'
+        '# CONFIG_ESP_TLS_PSK_VERIFICATION is not set\n'
+        '# CONFIG_MBEDTLS_ERROR_STRINGS is not set\n'
+        '# CONFIG_MBEDTLS_PEM_WRITE_C is not set\n'
+        '# CONFIG_MBEDTLS_X509_CRL_PARSE_C is not set\n'
+        '# CONFIG_MBEDTLS_X509_CSR_PARSE_C is not set\n'
+        '# CONFIG_MBEDTLS_PKCS7_C is not set\n'
+        '# CONFIG_MBEDTLS_CCM_C is not set\n'
+        '# CONFIG_MBEDTLS_DHM_C is not set\n'
+        '# CONFIG_MBEDTLS_PSK_MODES is not set\n'
+        '# CONFIG_MBEDTLS_KEY_EXCHANGE_PSK is not set\n'
+        '# CONFIG_MBEDTLS_KEY_EXCHANGE_DHE_PSK is not set\n'
+        '# CONFIG_MBEDTLS_KEY_EXCHANGE_ECDHE_PSK is not set\n'
+        '# CONFIG_MBEDTLS_KEY_EXCHANGE_RSA_PSK is not set\n'
+        '# CONFIG_MBEDTLS_KEY_EXCHANGE_DHE_RSA is not set\n'
+        '# CONFIG_MBEDTLS_KEY_EXCHANGE_ECDH_RSA is not set\n'
+        '# CONFIG_MBEDTLS_KEY_EXCHANGE_ECDH_ECDSA is not set\n'
+        '# CONFIG_MBEDTLS_ECP_NIST_OPTIM is not set\n'
+        '# CONFIG_MBEDTLS_ECP_FIXED_POINT_OPTIM is not set\n'
+        '# CONFIG_MBEDTLS_ECDSA_DETERMINISTIC is not set\n'
+        '# CONFIG_MBEDTLS_SSL_RENEGOTIATION is not set\n'
+        '# CONFIG_MBEDTLS_SSL_ALPN is not set\n'
+        'CONFIG_MBEDTLS_CLIENT_SSL_SESSION_TICKETS=y\n'
+        '# CONFIG_MBEDTLS_TLS_SERVER_AND_CLIENT is not set\n'
+        '# CONFIG_MBEDTLS_TLS_SERVER is not set\n'
+        'CONFIG_MBEDTLS_TLS_CLIENT_ONLY=y\n'
+        '# CONFIG_MBEDTLS_SERVER_SSL_SESSION_TICKETS is not set\n'
+        '# CONFIG_MBEDTLS_ECP_DP_BP256R1_ENABLED is not set\n'
+        '# CONFIG_MBEDTLS_ECP_DP_BP384R1_ENABLED is not set\n'
+        '# CONFIG_MBEDTLS_ECP_DP_BP512R1_ENABLED is not set\n'
+        '# CONFIG_MBEDTLS_ECP_DP_SECP192K1_ENABLED is not set\n'
+        '# CONFIG_MBEDTLS_ECP_DP_SECP192R1_ENABLED is not set\n'
+        '# CONFIG_MBEDTLS_ECP_DP_SECP224K1_ENABLED is not set\n'
+        '# CONFIG_MBEDTLS_ECP_DP_SECP224R1_ENABLED is not set\n'
+        '# CONFIG_MBEDTLS_ECP_DP_SECP256K1_ENABLED is not set\n'
+        '# CONFIG_MBEDTLS_ECP_DP_SECP521R1_ENABLED is not set\n'))
 if args.no_ipv6:
     lines=[line for line in config.read_text().splitlines() if not (line.startswith('CONFIG_LWIP_IPV6') or line.startswith('# CONFIG_LWIP_IPV6') or line.startswith('CONFIG_ENABLE_MDNS') or line.startswith('# CONFIG_ENABLE_MDNS'))]
     config.write_text('\n'.join(lines)+'\n# CONFIG_ENABLE_MDNS is not set\n# CONFIG_LWIP_IPV6 is not set\n')
@@ -296,12 +358,27 @@ env.update(IDF_PATH=str(tree/'esp-idf'),ESP_AT_PROJECT_PATH=str(tree),
     PYTHONPATH=str(args.python_deps.resolve())+os.pathsep+env.get('PYTHONPATH',''),
     PATH=str(args.compiler_bin)+os.pathsep+env['PATH'])
 subprocess.check_call([sys.executable,str(tree/'esp-idf/tools/check_python_dependencies.py')],env=env)
+extra_flags=''
+if args.coproc:
+    trim_hdr=tree/'build/un_mbedtls_trim.h'
+    trim_hdr.parent.mkdir(exist_ok=True)
+    trim_hdr.write_text(
+        '#define MBEDTLS_AES_FEWER_TABLES\n'
+        '#define MBEDTLS_SHA256_SMALLER\n'
+        '#define MBEDTLS_SHA512_SMALLER\n'
+        '#undef MBEDTLS_ARIA_C\n'
+        '#undef MBEDTLS_SELF_TEST\n'
+        '#undef MBEDTLS_CIPHER_MODE_CFB\n'
+        '#undef MBEDTLS_CIPHER_MODE_OFB\n'
+        '#undef MBEDTLS_CIPHER_MODE_XTS\n'
+        '#undef MBEDTLS_SSL_CBC_RECORD_SPLITTING\n')
+    extra_flags=' -I'+str(tree/'build')+' -DMBEDTLS_USER_CONFIG_FILE=\\"un_mbedtls_trim.h\\"'
 # Relative assertion paths keep firmware reproducible and save flash on 1/2 MiB.
 subprocess.check_call(['cmake','-S',str(tree),'-B',str(tree/'build'),'-G','Ninja',
     '-DCMAKE_MAKE_PROGRAM='+ninja,
     '-DPYTHON='+sys.executable,'-DIDF_TARGET=esp8266',
     '-DCMAKE_DISABLE_FIND_PACKAGE_Git=TRUE','-DGIT_FOUND=FALSE',
-    *['-DCMAKE_'+lang+'_FLAGS=-mlongcalls -Wno-frame-address -fmacro-prefix-map='+str(tree)+'/='
+    *['-DCMAKE_'+lang+'_FLAGS=-mlongcalls -Wno-frame-address -fmacro-prefix-map='+str(tree)+'/='+extra_flags
       for lang in ('C','CXX')]],env=env,cwd=tree)
 # This SDK's external bootloader project does not inherit PYTHON or the Git
 # discovery options. Seed its cache through CMake, without editing SDK sources.

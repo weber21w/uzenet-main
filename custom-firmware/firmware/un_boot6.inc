@@ -38,15 +38,17 @@ static int (*un_boot6_t5_recv_hook)(void *ctx, uint8_t *dst, size_t cap);
 static void *un_boot6_net_ctx;
 
 #if defined(CONFIG_UN_BOOT6_HTTP) && !defined(UN_NET_HOST_TEST)
-#include "esp_http_client.h"
+#include "tcpip_adapter.h"
+#include "lwip/sockets.h"
+#include "lwip/netdb.h"
 #ifndef CONFIG_UN_BOOT6_UPDATER_URL
 #define CONFIG_UN_BOOT6_UPDATER_URL "http://uzenet.us/api/roms/updater/"
 #endif
 
-/* Persistent sequential HTTP/1.1 stream state for public RUCAT3 ROM downloads.
- * Plain HTTP avoids ~20-32 KiB mbedTLS heap + TLS handshake latency on ESP8266,
- * and reusing one open stream per file avoids per-512B TCP connect/TIME_WAIT churn. */
-static esp_http_client_handle_t un_boot6_http_cl;
+/* Minimal sequential lwIP HTTP/1.1 Range stream for public RUCAT3 downloads.
+ * Avoids linking esp_http_client / http_parser (~22 KiB flash on 1 MiB) and
+ * uses zero heap buffers while keeping one open TCP stream per file. */
+static int un_boot6_http_fd = -1;
 static char un_boot6_http_path[24];
 static uint32_t un_boot6_http_pos;
 static uint32_t un_boot6_http_end;
@@ -54,19 +56,51 @@ static bool un_boot6_http_open;
 
 static void un_boot6_esp_http_close(bool free_handle)
 {
-    if (un_boot6_http_cl) {
-        if (un_boot6_http_open) {
-            esp_http_client_close(un_boot6_http_cl);
-        }
-        if (free_handle) {
-            esp_http_client_cleanup(un_boot6_http_cl);
-            un_boot6_http_cl = NULL;
-        }
+    (void)free_handle;
+    if (un_boot6_http_fd >= 0) {
+        lwip_close(un_boot6_http_fd);
+        un_boot6_http_fd = -1;
     }
     un_boot6_http_open = false;
     un_boot6_http_path[0] = '\0';
     un_boot6_http_pos = 0u;
     un_boot6_http_end = 0u;
+}
+
+static bool un_boot6_http_read_line(int fd, char *buf, size_t cap)
+{
+    size_t n = 0u;
+    while (1) {
+        char c = 0;
+        int r = lwip_recv(fd, &c, 1, 0);
+        if (r <= 0) {
+            return false;
+        }
+        if (c == '\n') {
+            if (n > 0u && buf[n - 1u] == '\r') {
+                --n;
+            }
+            buf[n] = '\0';
+            return true;
+        }
+        if (n + 1u < cap) {
+            buf[n++] = c;
+        }
+    }
+}
+
+static bool un_boot6_hdr_ci_prefix(const char *s, const char *p)
+{
+    while (*p) {
+        char a = *s++;
+        if (a >= 'A' && a <= 'Z') {
+            a = (char)(a + 32);
+        }
+        if (a != *p++) {
+            return false;
+        }
+    }
+    return true;
 }
 
 static bool un_boot6_esp_http_open_at(const char *path, uint32_t offset, uint32_t *out_total)
@@ -76,65 +110,123 @@ static bool un_boot6_esp_http_open_at(const char *path, uint32_t offset, uint32_
     if (tcpip_adapter_get_ip_info(TCPIP_ADAPTER_IF_STA, &ip) != ESP_OK || ip.ip.addr == 0u) {
         return false;
     }
-    if (!un_boot6_http_cl && esp_get_free_heap_size() < 6144u) {
-        return false;
-    }
-    char url[112];
+    un_boot6_esp_http_close(true);
+
     const char *base = CONFIG_UN_BOOT6_UPDATER_URL;
-    size_t blen = strlen(base);
-    int ulen = snprintf(url, sizeof(url), "%s%s%s",
-                        base, (blen > 0u && base[blen - 1u] == '/') ? "" : "/", path);
-    if (ulen <= 0 || (size_t)ulen >= sizeof(url)) {
-        return false;
+    if (strncmp(base, "http://", 7u) == 0) {
+        base += 7u;
     }
-
-    if (un_boot6_http_open) {
-        esp_http_client_close(un_boot6_http_cl);
-        un_boot6_http_open = false;
-    }
-
-    if (!un_boot6_http_cl) {
-        esp_http_client_config_t cfg;
-        memset(&cfg, 0, sizeof(cfg));
-        cfg.url = url;
-        cfg.timeout_ms = 5000;
-        cfg.buffer_size = 1024;
-        cfg.buffer_size_tx = 512;
-        un_boot6_http_cl = esp_http_client_init(&cfg);
-        if (!un_boot6_http_cl) {
+    char host[64];
+    char port[8] = "80";
+    const char *slash = strchr(base, '/');
+    const char *host_end = slash ? slash : (base + strlen(base));
+    const char *colon = strchr(base, ':');
+    if (colon && colon < host_end) {
+        size_t hlen = (size_t)(colon - base);
+        size_t plen = (size_t)(host_end - (colon + 1));
+        if (hlen == 0u || hlen >= sizeof(host) || plen == 0u || plen >= sizeof(port)) {
             return false;
         }
-    } else if (esp_http_client_set_url(un_boot6_http_cl, url) != ESP_OK) {
-        un_boot6_esp_http_close(true);
-        return false;
-    }
-
-    if (offset > 0u) {
-        char rng[32];
-        snprintf(rng, sizeof(rng), "bytes=%lu-", (unsigned long)offset);
-        esp_http_client_set_header(un_boot6_http_cl, "Range", rng);
+        memcpy(host, base, hlen);
+        host[hlen] = '\0';
+        memcpy(port, colon + 1, plen);
+        port[plen] = '\0';
     } else {
-        esp_http_client_delete_header(un_boot6_http_cl, "Range");
+        size_t hlen = (size_t)(host_end - base);
+        if (hlen == 0u || hlen >= sizeof(host)) {
+            return false;
+        }
+        memcpy(host, base, hlen);
+        host[hlen] = '\0';
     }
+    const char *prefix = slash ? slash : "/";
+    size_t pre_len = strlen(prefix);
+    const char *sep = (pre_len > 0u && prefix[pre_len - 1u] == '/') ? "" : "/";
 
-    if (esp_http_client_open(un_boot6_http_cl, 0) != ESP_OK) {
-        un_boot6_esp_http_close(true);
+    struct addrinfo hints, *res = NULL;
+    memset(&hints, 0, sizeof(hints));
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_STREAM;
+    if (lwip_getaddrinfo(host, port, &hints, &res) != 0 || !res) {
         return false;
     }
-    int clen = esp_http_client_fetch_headers(un_boot6_http_cl);
-    int st = esp_http_client_get_status_code(un_boot6_http_cl);
+    int fd = lwip_socket(res->ai_family, res->ai_socktype, res->ai_protocol);
+    if (fd < 0) {
+        lwip_freeaddrinfo(res);
+        return false;
+    }
+    struct timeval tv;
+    tv.tv_sec = 5;
+    tv.tv_usec = 0;
+    (void)lwip_setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    (void)lwip_setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+    int cr = lwip_connect(fd, res->ai_addr, res->ai_addrlen);
+    lwip_freeaddrinfo(res);
+    if (cr != 0) {
+        lwip_close(fd);
+        return false;
+    }
+
+    char req[256];
+    int rlen;
+    if (offset > 0u) {
+        rlen = snprintf(req, sizeof(req),
+                        "GET %s%s%s HTTP/1.1\r\nHost: %s\r\nRange: bytes=%lu-\r\nConnection: close\r\n\r\n",
+                        prefix, sep, path, host, (unsigned long)offset);
+    } else {
+        rlen = snprintf(req, sizeof(req),
+                        "GET %s%s%s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n",
+                        prefix, sep, path, host);
+    }
+    if (rlen <= 0 || (size_t)rlen >= sizeof(req)) {
+        lwip_close(fd);
+        return false;
+    }
+    int sent = 0;
+    while (sent < rlen) {
+        int w = lwip_send(fd, req + sent, (size_t)(rlen - sent), 0);
+        if (w <= 0) {
+            lwip_close(fd);
+            return false;
+        }
+        sent += w;
+    }
+
+    char line[160];
+    if (!un_boot6_http_read_line(fd, line, sizeof(line))) {
+        lwip_close(fd);
+        return false;
+    }
+    const char *sp = strchr(line, ' ');
+    int st = sp ? atoi(sp + 1) : 0;
+    uint32_t clen = 0u;
+    bool have_clen = false;
+    while (un_boot6_http_read_line(fd, line, sizeof(line))) {
+        if (line[0] == '\0') {
+            break;
+        }
+        if (un_boot6_hdr_ci_prefix(line, "content-length:")) {
+            const char *v = line + 15;
+            while (*v == ' ' || *v == '\t') {
+                ++v;
+            }
+            clen = (uint32_t)strtoul(v, NULL, 10);
+            have_clen = true;
+        }
+    }
     if ((offset == 0u && st != 200 && st != 206) || (offset > 0u && st != 206)) {
-        esp_http_client_close(un_boot6_http_cl);
+        lwip_close(fd);
         return false;
     }
-    if (out_total && clen > 0) {
-        *out_total = offset + (uint32_t)clen;
+    if (out_total && have_clen && clen > 0u) {
+        *out_total = offset + clen;
     }
 
+    un_boot6_http_fd = fd;
     strncpy(un_boot6_http_path, path, sizeof(un_boot6_http_path) - 1u);
     un_boot6_http_path[sizeof(un_boot6_http_path) - 1u] = '\0';
     un_boot6_http_pos = offset;
-    un_boot6_http_end = (clen > 0) ? (offset + (uint32_t)clen) : 0xFFFFFFFFu;
+    un_boot6_http_end = (have_clen && clen > 0u) ? (offset + clen) : 0xFFFFFFFFu;
     un_boot6_http_open = true;
     return true;
 }
@@ -148,7 +240,7 @@ static int un_boot6_esp_http_range(void *ctx, const char *path, uint32_t offset,
     }
 
     for (uint8_t attempt = 0u; attempt < 2u; ++attempt) {
-        bool stream_match = un_boot6_http_open &&
+        bool stream_match = un_boot6_http_open && un_boot6_http_fd >= 0 &&
                             strcmp(un_boot6_http_path, path) == 0 &&
                             un_boot6_http_pos == offset;
         if (!stream_match) {
@@ -168,7 +260,7 @@ static int un_boot6_esp_http_range(void *ctx, const char *path, uint32_t offset,
                     want = (size_t)rem;
                 }
             }
-            int r = esp_http_client_read(un_boot6_http_cl, (char *)(dst + have), (int)want);
+            int r = lwip_recv(un_boot6_http_fd, dst + have, want, 0);
             if (r <= 0) {
                 break;
             }
@@ -178,14 +270,11 @@ static int un_boot6_esp_http_range(void *ctx, const char *path, uint32_t offset,
 
         if (have > 0u) {
             if (un_boot6_http_end != 0xFFFFFFFFu && un_boot6_http_pos >= un_boot6_http_end) {
-                /* Body fully drained: mark closed while keeping TCP Keep-Alive handle reusable. */
-                un_boot6_http_open = false;
-                un_boot6_http_path[0] = '\0';
+                un_boot6_esp_http_close(true);
             }
             return (int)have;
         }
 
-        /* Stale keep-alive or mid-stream drop: tear down and retry once with Range resume. */
         un_boot6_esp_http_close(true);
     }
     return -1;
@@ -373,7 +462,7 @@ static uint8_t un_return_setup(uint8_t para_num)
 }
 
 /* AT+UNBOOT? / AT+UNBOOT="<target>" (RAM-only one-shot launch handoff, 0 flash writes) */
-static uint8_t un_boot_query(uint8_t *cmd_name)
+static uint8_t un_boot6_cmd_boot_query(uint8_t *cmd_name)
 {
     (void)cmd_name;
     char reply[48];
@@ -384,7 +473,7 @@ static uint8_t un_boot_query(uint8_t *cmd_name)
     return ESP_AT_RESULT_CODE_OK;
 }
 
-static uint8_t un_boot_setup(uint8_t para_num)
+static uint8_t un_boot6_cmd_boot_setup(uint8_t para_num)
 {
     if (para_num != 1u) {
         return ESP_AT_RESULT_CODE_ERROR;
@@ -402,7 +491,7 @@ static uint8_t un_boot_setup(uint8_t para_num)
 }
 
 /* AT+UNPRESENCE? / AT+UNPRESENCE=<0|1> (1=SHOW default ON, 0=HIDE) */
-static uint8_t un_presence_query(uint8_t *cmd_name)
+static uint8_t un_boot6_cmd_presence_query(uint8_t *cmd_name)
 {
     (void)cmd_name;
     UnBoot6Prefs p;
@@ -416,7 +505,7 @@ static uint8_t un_presence_query(uint8_t *cmd_name)
     return ESP_AT_RESULT_CODE_OK;
 }
 
-static uint8_t un_presence_setup(uint8_t para_num)
+static uint8_t un_boot6_cmd_presence_setup(uint8_t para_num)
 {
     if (para_num != 1u) {
         return ESP_AT_RESULT_CODE_ERROR;
@@ -433,7 +522,7 @@ static uint8_t un_presence_setup(uint8_t para_num)
 }
 
 /* AT+UNTHEME? / AT+UNTHEME=<fg>,<bg>,<accent> (RGB332 custom theme sync, change-checked) */
-static uint8_t un_theme_query(uint8_t *cmd_name)
+static uint8_t un_boot6_cmd_theme_query(uint8_t *cmd_name)
 {
     (void)cmd_name;
     UnBoot6Prefs p;
@@ -447,7 +536,7 @@ static uint8_t un_theme_query(uint8_t *cmd_name)
     return ESP_AT_RESULT_CODE_OK;
 }
 
-static uint8_t un_theme_setup(uint8_t para_num)
+static uint8_t un_boot6_cmd_theme_setup(uint8_t para_num)
 {
     if (para_num != 3u) {
         return ESP_AT_RESULT_CODE_ERROR;
