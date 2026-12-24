@@ -842,9 +842,10 @@ enum {
     COPROC_FB_OP_RASTER_LAYERS  = 0x1C, /* Generic 1bpp scanline bit-layer compositor + overlap mask */
     COPROC_FB_OP_SPHERE_Z       = 0x1D, /* 3D lit/rolling/striped/specular sphere with contact shadow */
     COPROC_FB_OP_LINE_BATCH     = 0x1E, /* Batched clipped vector line segments (optional max/add glow) */
-    COPROC_FB_OP_UI_BOX         = 0x1F, /* Composite 3D beveled GUI panel/button/window box */
-    COPROC_FB_OP_STIPPLE_RECT   = 0x20, /* 8x8 1bpp repeating stipple/dither pattern fill */
-    COPROC_FB_OP_TEXT_GRID      = 0x21  /* Arena-backed cols x rows text/attribute grid */
+    COPROC_FB_OP_STIPPLE_RECT   = 0x1F, /* 8x8 1bpp repeating stipple/dither pattern fill */
+    COPROC_FB_OP_TEXT_GRID      = 0x20, /* Arena-backed cols x rows text/attribute grid */
+    COPROC_FB_OP_TILEMAP_4BPP   = 0x21, /* Packed 4bpp multi-layer parallax 8x8 tilemap */
+    COPROC_FB_OP_UI_BOX         = 0x22  /* Composite 3D beveled GUI panel/button/window box */
 };
 
 #define COPROC_UIBOX_SUNKEN   (1u << 0) /* Swap hi/lo bevel colors (sunken well) */
@@ -854,7 +855,7 @@ enum {
 #define COPROC_UIBOX_OUTLINE  (1u << 4) /* 1px outer frame in out_col around bevel */
 
 typedef struct COPROC_PACKED {
-    uint8_t  op;           /* COPROC_FB_OP_UI_BOX (0x1F); w==0||h==0 is a probe no-op */
+    uint8_t  op;           /* COPROC_FB_OP_UI_BOX (0x22); w==0||h==0 is a probe no-op */
     uint8_t  flags;        /* COPROC_UIBOX_* */
     int16_t  x, y;
     uint16_t w, h;
@@ -868,7 +869,7 @@ typedef struct COPROC_PACKED {
 #define COPROC_STIPPLE_WORLD_ALIGN (1u << 1) /* Align 8x8 tile to FB (x&7, y&7) */
 
 typedef struct COPROC_PACKED {
-    uint8_t  op;           /* COPROC_FB_OP_STIPPLE_RECT (0x20) */
+    uint8_t  op;           /* COPROC_FB_OP_STIPPLE_RECT (0x1F) */
     uint8_t  flags;        /* COPROC_STIPPLE_* */
     int16_t  x, y;
     uint16_t w, h;
@@ -882,7 +883,7 @@ typedef struct COPROC_PACKED {
 #define COPROC_TGRID_ATTR     (1u << 2) /* 2 B/cell: [char, attr], attr=(bg<<4)|fg */
 
 typedef struct COPROC_PACKED {
-    uint8_t  op;           /* COPROC_FB_OP_TEXT_GRID (0x21) */
+    uint8_t  op;           /* COPROC_FB_OP_TEXT_GRID (0x20) */
     uint8_t  text_slot;    /* Arena slot containing text (or char+attr) grid */
     uint16_t text_off;     /* Byte offset inside text_slot */
     uint8_t  font_slot;    /* Arena slot containing 1bpp font glyphs */
@@ -1337,16 +1338,41 @@ typedef struct COPROC_PACKED {
     int16_t  x0, y0, x1, y1, x2, y2;
 } coproc_fb_op_tri_t;
 
+#define COPROC_SPR_FLAG_TRANSPARENT (1u << 0) /* color-0 transparent */
+#define COPROC_SPR_FLAG_FLIP_X      (1u << 1) /* mirror horizontally */
+#define COPROC_SPR_FLAG_PACKED_4BPP (1u << 2) /* 4bpp packed sheet (2 px/B MSB-first; stride/offset in bytes) */
+#define COPROC_SPR_FLAG_FLIP_Y      (1u << 3) /* mirror vertically */
+
 typedef struct COPROC_PACKED {
     uint8_t  op;
     uint8_t  sheet_slot;
-    uint8_t  flags;      /* bit 0: color-0 transparent, bit 1: flip X */
+    uint8_t  flags;      /* COPROC_SPR_FLAG_* */
     uint8_t  reserved;
     int16_t  dst_x, dst_y;
     uint16_t src_w, src_h;
     uint16_t src_offset;
     uint16_t sheet_stride;
 } coproc_fb_op_sprite_t;
+
+#define COPROC_TM4_TRANSPARENT (1u << 0) /* Skip color index 0 (for multi-layer parallax) */
+#define COPROC_TM4_WRAP_X      (1u << 1) /* Seamless horizontal wrap across map_w */
+#define COPROC_TM4_WRAP_Y      (1u << 2) /* Seamless vertical wrap across map_h */
+#define COPROC_TM4_TILE0_SKIP  (1u << 3) /* Skip tile ID 0 immediately (fast empty cells) */
+
+typedef struct COPROC_PACKED {
+    uint8_t  op;           /* COPROC_FB_OP_TILEMAP_4BPP (0x21) */
+    uint8_t  map_slot;     /* Arena slot holding uint8_t tilemap [map_h][map_w] */
+    uint8_t  sheet_slot;   /* Arena slot holding linear packed-4bpp 8x8 tiles (32 B/tile) */
+    uint8_t  flags;        /* COPROC_TM4_* */
+    uint16_t map_off;      /* Byte offset of tilemap inside map_slot */
+    uint16_t sheet_off;    /* Byte offset of tile 0 inside sheet_slot */
+    uint16_t map_w;        /* Tilemap width in 8x8 tiles */
+    uint16_t map_h;        /* Tilemap height in 8x8 tiles */
+    int16_t  scroll_x;     /* World pixel X at screen x=0 */
+    int16_t  scroll_y;     /* World pixel Y at screen y=dst_y */
+    uint8_t  dst_y;        /* First FB scanline to render */
+    uint8_t  view_h;       /* Scanlines to render (0 => fb_h - dst_y) */
+} coproc_fb_op_tilemap_4bpp_t;
 
 typedef struct COPROC_PACKED {
     uint8_t  op;

@@ -3061,9 +3061,21 @@ static int32_t fb_read_rect_emit(coproc_ctx_t *ctx,
             written = (uint16_t)(written + enc);
             dirty_cnt++;
         } else if (mode == COPROC_FB_PACK_DIRTY_RLE) {
+            uint32_t prev_off = (uint32_t)y * st + x_byte;
+            int has_prev = (ctx->fb_prev && prev_off + w_bytes <= ctx->fb_prev_cap);
+            if (has_prev) {
+                if (memcmp(row, ctx->fb_prev + prev_off, w_bytes) == 0) {
+                    if (!keep_dirty && y < 256u) ctx->fb_dirty_rows[y >> 3] &= (uint8_t)~(1u << (y & 7u));
+                    lines_done++;
+                    continue;
+                }
+            }
             uint16_t enc = rle_encode_line(row, w_bytes, dst + written, (uint16_t)(avail - written));
             if (enc == 0xFFFFu) break;
             dmask[i >> 3] |= (uint8_t)(1u << (i & 7u));
+            if (has_prev && !keep_dirty) {
+                memcpy(ctx->fb_prev + prev_off, row, w_bytes);
+            }
             if (!keep_dirty && y < 256u) ctx->fb_dirty_rows[y >> 3] &= (uint8_t)~(1u << (y & 7u));
             written = (uint16_t)(written + enc);
             dirty_cnt++;
@@ -3614,6 +3626,107 @@ static void raster_layers_exec(coproc_ctx_t *ctx, const coproc_fb_op_raster_laye
     if (ov_ptr) memcpy(ov_ptr, &overlap, 2u);
 }
 
+static void fb_tilemap_4bpp(coproc_ctx_t *ctx, const uint8_t *mp, uint16_t msz,
+                            const uint8_t *sh, uint16_t ssz,
+                            const coproc_fb_op_tilemap_4bpp_t *tm) {
+    if (!ctx->fb_pixels || !tm->map_w || !tm->map_h) return;
+    if (tm->map_off >= msz || tm->sheet_off >= ssz) return;
+    const uint8_t *map_base = mp + tm->map_off;
+    uint16_t map_avail = (uint16_t)(msz - tm->map_off);
+    const uint8_t *sh_base = sh + tm->sheet_off;
+    uint16_t sh_avail = (uint16_t)(ssz - tm->sheet_off);
+
+    uint16_t y0 = tm->dst_y;
+    if (y0 >= ctx->fb_h) return;
+    uint16_t y1 = tm->view_h ? (uint16_t)(y0 + tm->view_h) : ctx->fb_h;
+    if (y1 > ctx->fb_h) y1 = ctx->fb_h;
+    if (y0 < (uint16_t)ctx->clip_y0) y0 = (uint16_t)ctx->clip_y0;
+    if (y1 > (uint16_t)ctx->clip_y1) y1 = (uint16_t)ctx->clip_y1;
+    if (y0 >= y1) return;
+
+    int16_t x0 = ctx->clip_x0 < 0 ? 0 : ctx->clip_x0;
+    int16_t x1 = ctx->clip_x1 > (int16_t)ctx->fb_w ? (int16_t)ctx->fb_w : ctx->clip_x1;
+    if (x0 >= x1) return;
+
+    int32_t mw_px = (int32_t)tm->map_w * 8;
+    int32_t mh_px = (int32_t)tm->map_h * 8;
+    uint8_t transp = (tm->flags & COPROC_TM4_TRANSPARENT) != 0u;
+    uint8_t wrap_x = (tm->flags & COPROC_TM4_WRAP_X) != 0u;
+    uint8_t wrap_y = (tm->flags & COPROC_TM4_WRAP_Y) != 0u;
+    uint8_t skip0  = (tm->flags & COPROC_TM4_TILE0_SKIP) != 0u;
+    int fast4 = fb_is_4bpp(ctx) && ctx->blend_mode == COPROC_BLEND_REPLACE;
+
+    for (uint16_t py = y0; py < y1; py++) {
+        int32_t wy = (int32_t)(py - tm->dst_y) + (int32_t)tm->scroll_y;
+        if (wrap_y) {
+            wy %= mh_px;
+            if (wy < 0) wy += mh_px;
+        } else if (wy < 0 || wy >= mh_px) {
+            continue;
+        }
+        uint16_t ty = (uint16_t)(wy >> 3);
+        uint8_t  iy = (uint8_t)(wy & 7);
+        uint32_t row_mi = (uint32_t)ty * tm->map_w;
+        if (row_mi >= map_avail) continue;
+
+        uint8_t *dst_row = fast4 ? (ctx->fb_pixels + (uint32_t)py * ctx->fb_row_stride) : NULL;
+        uint8_t row_touched = 0u;
+
+        int16_t px = x0;
+        while (px < x1) {
+            int32_t wx = (int32_t)px + (int32_t)tm->scroll_x;
+            if (wrap_x) {
+                wx %= mw_px;
+                if (wx < 0) wx += mw_px;
+            } else if (wx < 0) {
+                int16_t adv = (int16_t)(-wx);
+                if (px + adv > x1) break;
+                px = (int16_t)(px + adv);
+                continue;
+            } else if (wx >= mw_px) {
+                break;
+            }
+
+            uint16_t tx = (uint16_t)(wx >> 3);
+            uint8_t  ix = (uint8_t)(wx & 7);
+            uint8_t  run = (uint8_t)(8u - ix);
+            if (px + (int16_t)run > x1) run = (uint8_t)(x1 - px);
+
+            if (row_mi + tx >= map_avail) { px = (int16_t)(px + run); continue; }
+            uint8_t tid = map_base[row_mi + tx];
+            if (skip0 && tid == 0u) { px = (int16_t)(px + run); continue; }
+
+            uint32_t toff = (uint32_t)tid * 32u + (uint32_t)iy * 4u;
+            if (toff + 4u > sh_avail) { px = (int16_t)(px + run); continue; }
+            const uint8_t *trow = sh_base + toff;
+
+            if (fast4) {
+                for (uint8_t k = 0; k < run; k++) {
+                    uint8_t sx = (uint8_t)(ix + k);
+                    uint8_t tb = trow[sx >> 1];
+                    uint8_t c  = (sx & 1u) ? (uint8_t)(tb & 0x0Fu) : (uint8_t)(tb >> 4);
+                    if (transp && c == 0u) continue;
+                    int16_t dx = (int16_t)(px + k);
+                    uint16_t bi = (uint16_t)((uint16_t)dx >> 1);
+                    if (dx & 1) dst_row[bi] = (uint8_t)((dst_row[bi] & 0xF0u) | c);
+                    else        dst_row[bi] = (uint8_t)((dst_row[bi] & 0x0Fu) | (uint8_t)(c << 4));
+                    row_touched = 1u;
+                }
+            } else {
+                for (uint8_t k = 0; k < run; k++) {
+                    uint8_t sx = (uint8_t)(ix + k);
+                    uint8_t tb = trow[sx >> 1];
+                    uint8_t c  = (sx & 1u) ? (uint8_t)(tb & 0x0Fu) : (uint8_t)(tb >> 4);
+                    if (transp && c == 0u) continue;
+                    fb_put(ctx, (int16_t)(px + k), (int16_t)py, c);
+                }
+            }
+            px = (int16_t)(px + run);
+        }
+        if (row_touched) fb_mark_dirty(ctx, (int16_t)py);
+    }
+}
+
 /* Non-recursive display-list executor shared by COPROC_CMD_FB_DRAW and
  * COPROC_VM_SYS_FB_DRAW. Returns 0 on success or COPROC_ERR_*. */
 static uint8_t coproc_exec_fb_draw(coproc_ctx_t *ctx, const uint8_t *payload,
@@ -3648,14 +3761,28 @@ static uint8_t coproc_exec_fb_draw(coproc_ctx_t *ctx, const uint8_t *payload,
             uint16_t ssz = 0;
             const uint8_t *sh = slot_ptr(ctx, sp.sheet_slot, &ssz);
             if (sh) {
+                uint8_t is_4bpp = (sp.flags & COPROC_SPR_FLAG_PACKED_4BPP) != 0u;
+                uint8_t flip_x  = (sp.flags & COPROC_SPR_FLAG_FLIP_X) != 0u;
+                uint8_t flip_y  = (sp.flags & COPROC_SPR_FLAG_FLIP_Y) != 0u;
+                uint8_t transp  = (sp.flags & COPROC_SPR_FLAG_TRANSPARENT) != 0u;
                 for (uint16_t sy = 0; sy < sp.src_h; sy++) {
+                    uint16_t src_y = flip_y ? (uint16_t)(sp.src_h - 1u - sy) : sy;
+                    uint32_t row_off = (uint32_t)sp.src_offset + (uint32_t)src_y * sp.sheet_stride;
                     for (uint16_t sx = 0; sx < sp.src_w; sx++) {
-                        uint32_t off = (uint32_t)sp.src_offset + (uint32_t)sy * sp.sheet_stride + sx;
-                        if (off >= ssz) continue;
-                        uint8_t px = sh[off];
-                        if ((sp.flags & 1u) && px == 0) continue;
-                        int16_t dx = (sp.flags & 2u) ? (int16_t)(sp.dst_x + (sp.src_w - 1u - sx))
-                                                     : (int16_t)(sp.dst_x + sx);
+                        uint8_t px;
+                        if (is_4bpp) {
+                            uint32_t off = row_off + (sx >> 1);
+                            if (off >= ssz) continue;
+                            uint8_t b = sh[off];
+                            px = (sx & 1u) ? (uint8_t)(b & 0x0Fu) : (uint8_t)(b >> 4);
+                        } else {
+                            uint32_t off = row_off + sx;
+                            if (off >= ssz) continue;
+                            px = sh[off];
+                        }
+                        if (transp && px == 0u) continue;
+                        int16_t dx = flip_x ? (int16_t)(sp.dst_x + (sp.src_w - 1u - sx))
+                                            : (int16_t)(sp.dst_x + sx);
                         fb_put(ctx, dx, (int16_t)(sp.dst_y + sy), px);
                     }
                 }
@@ -3798,6 +3925,13 @@ static uint8_t coproc_exec_fb_draw(coproc_ctx_t *ctx, const uint8_t *payload,
             const uint8_t *fmem = slot_ptr(ctx, tg.font_slot, &fsz);
             if (tmem && fmem) fb_text_grid(ctx, tmem, tsz, fmem, fsz, &tg);
             pos = (uint16_t)(pos + sizeof(tg));
+        } else if (op == COPROC_FB_OP_TILEMAP_4BPP && pos + sizeof(coproc_fb_op_tilemap_4bpp_t) <= length) {
+            coproc_fb_op_tilemap_4bpp_t tm; memcpy(&tm, payload + pos, sizeof(tm));
+            uint16_t msz = 0, ssz = 0;
+            const uint8_t *mp = slot_ptr(ctx, tm.map_slot, &msz);
+            const uint8_t *sh = slot_ptr(ctx, tm.sheet_slot, &ssz);
+            if (mp && sh) fb_tilemap_4bpp(ctx, mp, msz, sh, ssz, &tm);
+            pos = (uint16_t)(pos + sizeof(tm));
         } else if (op == COPROC_FB_OP_LINE_BATCH && pos + sizeof(coproc_fb_op_line_batch_t) <= length) {
             coproc_fb_op_line_batch_t lb; memcpy(&lb, payload + pos, sizeof(lb));
             uint16_t ssz = 0u;
