@@ -1251,3 +1251,378 @@ class ChineseCheckersSession:
                     else:
                         self.sel = 255
         return self.pack()
+
+
+# =========================================================================
+# Real Server-Hosted Macintosh Plus (umac-headless 68000 -> Delta 1bpp!)
+# =========================================================================
+# Tiny 3x5 bitmap font for the built-in "Insert vMac.ROM" Mac splash screen
+_MAC_FONT3X5 = {
+    "A": (2, 5, 7, 5, 5), "B": (6, 5, 6, 5, 6), "C": (3, 4, 4, 4, 3), "D": (6, 5, 5, 5, 6),
+    "E": (7, 4, 6, 4, 7), "F": (7, 4, 6, 4, 4), "G": (3, 4, 5, 5, 3), "H": (5, 5, 7, 5, 5),
+    "I": (7, 2, 2, 2, 7), "J": (1, 1, 1, 5, 2), "K": (5, 5, 6, 5, 5), "L": (4, 4, 4, 4, 7),
+    "M": (5, 7, 7, 5, 5), "N": (6, 5, 5, 5, 5), "O": (2, 5, 5, 5, 2), "P": (6, 5, 6, 4, 4),
+    "Q": (2, 5, 5, 6, 3), "R": (6, 5, 6, 5, 5), "S": (3, 4, 2, 1, 6), "T": (7, 2, 2, 2, 2),
+    "U": (5, 5, 5, 5, 7), "V": (5, 5, 5, 5, 2), "W": (5, 5, 7, 7, 5), "X": (5, 5, 2, 5, 5),
+    "Y": (5, 5, 2, 2, 2), "Z": (7, 1, 2, 4, 7), "0": (7, 5, 5, 5, 7), "1": (2, 6, 2, 2, 7),
+    "2": (7, 1, 7, 4, 7), "3": (7, 1, 7, 1, 7), "4": (5, 5, 7, 1, 1), "5": (7, 4, 7, 1, 7),
+    "6": (7, 4, 7, 5, 7), "7": (7, 1, 2, 2, 2), "8": (7, 5, 7, 5, 7), "9": (7, 5, 7, 1, 7),
+    ".": (0, 0, 0, 0, 2), "/": (1, 1, 2, 4, 4), ":": (0, 2, 0, 2, 0), "-": (0, 0, 7, 0, 0),
+    "+": (0, 2, 7, 2, 0), "?": (6, 1, 2, 0, 2), "!": (2, 2, 2, 0, 2), " ": (0, 0, 0, 0, 0),
+    "(": (2, 4, 4, 4, 2), ")": (2, 1, 1, 1, 2), "_": (0, 0, 0, 0, 7),
+}
+
+
+def _mac_build_splash(msg1: str, msg2: str, blink: bool) -> bytes:
+    """Render an authentic 128x64 1bpp Mac 1984 'Insert ROM/Disk' screen (MSB-first, 1=black)."""
+    W, H, ST = 128, 64, 16
+    fb = bytearray(ST * H)
+
+    def px(x: int, y: int, v: int = 1):
+        if 0 <= x < W and 0 <= y < H:
+            i = y * ST + (x >> 3)
+            m = 0x80 >> (x & 7)
+            if v: fb[i] |= m
+            else: fb[i] &= ~m
+
+    def rect(x: int, y: int, w: int, h: int, v: int = 1):
+        for yy in range(y, y + h):
+            for xx in range(x, x + w):
+                px(xx, yy, v)
+
+    def text(x: int, y: int, s: str, v: int = 1):
+        cx = x
+        for ch in s.upper():
+            g = _MAC_FONT3X5.get(ch, _MAC_FONT3X5[" "])
+            for ry in range(5):
+                bits = g[ry]
+                for rx in range(3):
+                    if bits & (4 >> rx):
+                        px(cx + rx, y + ry, v)
+            cx += 4
+
+    # Classic 50% Mac desktop dither background
+    for y in range(9, H):
+        pat = 0xAA if (y & 1) else 0x55
+        for bx in range(ST):
+            fb[y * ST + bx] = pat
+
+    # Classic white top menu bar with black bottom rule
+    rect(0, 0, W, 8, 0)
+    rect(0, 8, W, 1, 1)
+    text(3, 2, "MACINTOSH PLUS 2MB", 1)
+    text(104, 2, "68000", 1)
+
+    # Centered classic Mac dialog box
+    rect(8, 12, 112, 48, 1)
+    rect(9, 13, 110, 46, 0)
+    rect(11, 15, 106, 42, 1)
+    rect(12, 16, 104, 40, 0)
+
+    # Classic 3.5" Floppy Disk Icon (16x18) centered at x=56, y=18
+    rect(56, 18, 16, 18, 1)
+    rect(57, 19, 14, 16, 0)
+    rect(60, 19, 8, 5, 1)
+    rect(62, 20, 2, 3, 0)
+    rect(60, 27, 8, 7, 1)
+    rect(61, 28, 6, 5, 0)
+    if blink:
+        text(63, 28, "?", 1)
+
+    text(16, 40, msg1[:24], 1)
+    text(16, 48, msg2[:24], 1)
+    return bytes(fb)
+
+
+class Mac128Session:
+    """Real Server-Hosted 68000 Macintosh Plus (umac-headless) streamed via 128x64 1bpp delta strips."""
+
+    OUT_W = 128
+    OUT_H = 64
+    OUT_STRIDE = 16
+    STRIP_ROWS = 4
+    NUM_STRIPS = 16  # 16 * 4 = 64 rows
+
+    def __init__(self, get_user_fn, script_dir: pathlib.Path, netfs_ref=None):
+        import mmap, subprocess
+        self._mmap_mod = mmap
+        self._subp_mod = subprocess
+        self._get_user = get_user_fn
+        self.script_dir = script_dir
+        self.netfs = netfs_ref
+        self.lock = threading.Lock()
+        self.proc = None
+        self.fb_file = None
+        self.fb_mm = None
+        self.fb_path = None
+        self.mode = 0       # 0=Fit (512x342->160x76), 1=1:1 Zoom (160x76 crop)
+        self.vx = 0         # 1:1 viewport X (0..352)
+        self.vy = 0         # 1:1 viewport Y (0..266)
+        self.disks: list[pathlib.Path] = []
+        self.disk_idx = 0
+        self.rom_path: pathlib.Path | None = None
+        self.prev_strips: list[bytes | None] = [None] * self.NUM_STRIPS
+        self.rr_idx = 0
+        self.status = "Init Mac Plus..."
+        self.running = False
+        self.splash_tick = 0
+        self._discover_and_boot()
+
+    def _search_dirs(self) -> list[pathlib.Path]:
+        dirs: list[pathlib.Path] = []
+        user = self._get_user()
+        if user and self.netfs is not None:
+            ud = self.netfs.users_dir / user
+            if ud.is_dir():
+                dirs.append(ud)
+        if self.netfs is not None and self.netfs.shared_dir.is_dir():
+            dirs.append(self.netfs.shared_dir)
+        for cand in (self.script_dir / "mac", pathlib.Path("/opt/uzenet/unos-radio/mac")):
+            if cand.is_dir() and cand not in dirs:
+                dirs.append(cand)
+        return dirs
+
+    def _find_binary(self) -> pathlib.Path | None:
+        for cand in (self.script_dir / "umac-headless", pathlib.Path("/opt/uzenet/unos-radio/umac-headless")):
+            if cand.is_file() and os.access(cand, os.X_OK):
+                return cand
+        return None
+
+    def _discover_media(self):
+        self.rom_path = None
+        self.disks = []
+        seen_d = set()
+        for d in self._search_dirs():
+            try:
+                for fp in sorted(d.iterdir()):
+                    if not fp.is_file():
+                        continue
+                    low = fp.name.lower()
+                    if self.rom_path is None and (low in ("vmac.rom", "macplus.rom", "rom.bin", "mac.rom") or low.endswith(".rom")):
+                        if fp.stat().st_size >= 131072:
+                            self.rom_path = fp
+                    elif low.endswith((".dsk", ".img", ".hfv", ".hdv", ".hda")):
+                        if fp.name not in seen_d:
+                            seen_d.add(fp.name)
+                            self.disks.append(fp)
+            except OSError:
+                pass
+        if self.disk_idx >= len(self.disks):
+            self.disk_idx = 0
+
+    def _stop_proc(self):
+        self.running = False
+        if self.proc is not None:
+            try:
+                if self.proc.stdin:
+                    self.proc.stdin.write(b"Q\n")
+                    self.proc.stdin.flush()
+            except Exception:
+                pass
+            try:
+                self.proc.terminate()
+                self.proc.wait(timeout=1.0)
+            except Exception:
+                try:
+                    self.proc.kill()
+                except Exception:
+                    pass
+            self.proc = None
+        if self.fb_mm is not None:
+            try:
+                self.fb_mm.close()
+            except Exception:
+                pass
+            self.fb_mm = None
+        if self.fb_file is not None:
+            try:
+                self.fb_file.close()
+            except Exception:
+                pass
+            self.fb_file = None
+        if self.fb_path is not None:
+            try:
+                os.unlink(self.fb_path)
+            except OSError:
+                pass
+            self.fb_path = None
+
+    def _discover_and_boot(self):
+        self._stop_proc()
+        self.prev_strips = [None] * self.NUM_STRIPS
+        self._discover_media()
+        bin_p = self._find_binary()
+        if bin_p is None:
+            self.status = "umac-headless missing"
+            return
+        if self.rom_path is None:
+            self.status = "Need vMac.ROM (128K)"
+            return
+        fb_dir = "/dev/shm" if os.path.isdir("/dev/shm") else "/tmp"
+        self.fb_path = os.path.join(fb_dir, f"unos-mac-{os.getpid()}-{id(self)}.fb")
+        cmd = [str(bin_p), "-r", str(self.rom_path), "-f", self.fb_path]
+        disk_nm = "No Disk"
+        if self.disks:
+            dp = self.disks[self.disk_idx]
+            cmd.extend(["-d", str(dp)])
+            disk_nm = dp.stem[:14]
+            # Enable writable disk only if inside user's private H:/ directory
+            user = self._get_user()
+            if user and self.netfs is not None:
+                try:
+                    dp.resolve().relative_to((self.netfs.users_dir / user).resolve())
+                    cmd.append("-w")
+                except Exception:
+                    pass
+        try:
+            self.proc = self._subp_mod.Popen(
+                cmd,
+                stdin=self._subp_mod.PIPE,
+                stdout=self._subp_mod.PIPE,
+                stderr=self._subp_mod.PIPE,
+            )
+            line = self.proc.stdout.readline().decode("ascii", "ignore").strip()
+            if not line.startswith("READY"):
+                err = self.proc.stderr.read(120).decode("ascii", "ignore").strip()
+                self.status = (err or "Bad Mac Plus ROM")[:20]
+                self._stop_proc()
+                return
+            self.fb_file = open(self.fb_path, "rb")
+            self.fb_mm = self._mmap_mod.mmap(self.fb_file.fileno(), 512 * 342 // 8, access=self._mmap_mod.ACCESS_READ)
+            self.running = True
+            self.status = f"Mac+ {disk_nm}"[:20]
+        except Exception as exc:
+            self.status = f"Err:{str(exc)[:16]}"
+            self._stop_proc()
+
+    def close(self):
+        with self.lock:
+            self._stop_proc()
+
+    def _send_umac(self, cmd: str):
+        if self.running and self.proc is not None and self.proc.stdin is not None:
+            try:
+                self.proc.stdin.write((cmd + "\n").encode("ascii"))
+                self.proc.stdin.flush()
+            except Exception:
+                self.running = False
+
+    def _render_128x64(self) -> bytes:
+        if not self.running or self.fb_mm is None:
+            self.splash_tick += 1
+            if self.rom_path is None:
+                m1 = "PUT VMAC.ROM (MAC+ 128K)"
+                m2 = "IN H:/ OR SERVER MAC DIR"
+            else:
+                m1 = self.status.upper()[:24]
+                m2 = "CLICK [RST] TO RETRY"
+            return _mac_build_splash(m1, m2, (self.splash_tick & 2) == 0)
+
+        src = self.fb_mm[:21888]
+        out = bytearray(self.OUT_STRIDE * self.OUT_H)
+        if self.mode == 1:
+            # Pixel-perfect 1:1 crop of 128x64 starting at (vx, vy)
+            vx = max(0, min(512 - self.OUT_W, self.vx))
+            vy = max(0, min(342 - self.OUT_H, self.vy))
+            bx0 = vx >> 3
+            sh = vx & 7
+            if sh == 0:
+                for y in range(self.OUT_H):
+                    so = (vy + y) * 64 + bx0
+                    do = y * 16
+                    out[do : do + 16] = src[so : so + 16]
+            else:
+                rsh = 8 - sh
+                for y in range(self.OUT_H):
+                    so = (vy + y) * 64 + bx0
+                    do = y * 16
+                    for bx in range(16):
+                        b0 = src[so + bx]
+                        b1 = src[so + bx + 1] if (bx0 + bx + 1) < 64 else 0
+                        out[do + bx] = ((b0 << sh) & 0xFF) | (b1 >> rsh)
+            return bytes(out)
+
+        # Fit mode: exact 4:1 horizontal (512->128) & 5.34:1 vertical (342->64)
+        for y in range(self.OUT_H):
+            sy0 = (y * 342) // self.OUT_H
+            sy1 = min(341, sy0 + 2)
+            r0 = sy0 * 64
+            r1 = sy1 * 64
+            do = y * 16
+            for bx in range(16):
+                acc = 0
+                base_x = bx << 3
+                for bit in range(8):
+                    sx = (base_x + bit) << 2  # Exact 4x scale!
+                    sb = sx >> 3
+                    sm = 0x80 >> (sx & 7)
+                    sm2 = 0x80 >> ((sx + 2) & 7)
+                    cnt = (
+                        (1 if (src[r0 + sb] & sm) else 0)
+                        + (1 if (src[r0 + sb] & sm2) else 0)
+                        + (1 if (src[r1 + sb] & sm) else 0)
+                        + (1 if (src[r1 + sb] & sm2) else 0)
+                    )
+                    if cnt >= 2:
+                        acc |= (0x80 >> bit)
+                out[do + bx] = acc
+        return bytes(out)
+
+    def _next_packet(self) -> bytes:
+        fb = self._render_128x64()
+        dirty: list[int] = []
+        for s in range(self.NUM_STRIPS):
+            idx = (self.rr_idx + s) % self.NUM_STRIPS
+            off = idx * self.STRIP_ROWS * self.OUT_STRIDE
+            chunk = fb[off : off + 64]
+            if self.prev_strips[idx] != chunk:
+                dirty.append(idx)
+        if dirty:
+            pick = dirty[0]
+            off = pick * self.STRIP_ROWS * self.OUT_STRIDE
+            chunk = fb[off : off + 64]
+            self.prev_strips[pick] = chunk
+            self.rr_idx = (pick + 1) % self.NUM_STRIPS
+            flags = (1 if len(dirty) > 1 else 0) | (2 if self.running else 0)
+            hdr = struct.pack("<BBBBBB", 2, pick, self.mode, (self.vx >> 2) & 0xFF, (self.vy >> 2) & 0xFF, flags)
+            return hdr + chunk
+        # Heartbeat + status (27 B)
+        return (
+            struct.pack(
+                "<BBBBBBB",
+                1, 1 if self.running else 0, self.mode,
+                self.disk_idx & 0xFF, len(self.disks) & 0xFF,
+                (self.vx >> 2) & 0xFF, (self.vy >> 2) & 0xFF,
+            )
+            + self.status.encode("ascii", "ignore")[:20].ljust(20, b"\x00")
+        )
+
+    def handle_cmd(self, line: str) -> bytes:
+        parts = line.strip().split()
+        op = parts[0].upper() if parts else "POLL"
+        with self.lock:
+            if op == "SYNC":
+                self.prev_strips = [None] * self.NUM_STRIPS
+            elif op == "MODE" and len(parts) >= 2:
+                self.mode = 1 if int(parts[1]) else 0
+                self.prev_strips = [None] * self.NUM_STRIPS
+            elif op == "PAN" and len(parts) >= 3:
+                self.vx = max(0, min(512 - self.OUT_W, self.vx + int(parts[1])))
+                self.vy = max(0, min(342 - self.OUT_H, self.vy + int(parts[2])))
+                self.prev_strips = [None] * self.NUM_STRIPS
+            elif op == "CLICK" and len(parts) >= 3:
+                self._send_umac(f"C {int(parts[1])} {int(parts[2])}")
+            elif op == "DBL" and len(parts) >= 3:
+                self._send_umac(f"D {int(parts[1])} {int(parts[2])}")
+            elif op == "DRAG" and len(parts) >= 4:
+                self._send_umac(f"A {int(parts[1])} {int(parts[2])} {int(parts[3])}")
+            elif op == "KEY" and len(parts) >= 2:
+                self._send_umac(f"T {int(parts[1])}")
+            elif op == "DISK":
+                if self.disks:
+                    self.disk_idx = (self.disk_idx + 1) % len(self.disks)
+                self._discover_and_boot()
+            elif op == "RESET":
+                self._discover_and_boot()
+            return self._next_packet()
+

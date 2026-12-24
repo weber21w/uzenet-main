@@ -108,11 +108,12 @@ MUSIC_NAMES = ["1: SymbOS Breeze", "2: UzeNet Groove", "3: Cyber Pulse"]
 # Start Menu Submenus stored in UNAS SPI RAM (0 bytes ATmega644 PROGMEM!)
 # Action codes: \x01..\x05 = native windows (APP_*+1), \x06 = 80-col, \x07 = FW check, else UNPK name
 START_SUBMENUS = [
-    # 0: Programs (9)
+    # 0: Programs (10)
     [
         ("Files", "\x01"), ("Text Edit", "EDIT"), ("UNOS Paint", "PAINT"),
         ("UzeCalc", "SHEET"), ("Calculator", "CALC"), ("Img View", "IMG"),
         ("Cmd Shell", "\x03"), ("80-Col", "\x06"), ("C IDE 80", "IDE80"),
+        ("Mac Plus", "MAC128"),
     ],
     # 1: Internet (11)
     [

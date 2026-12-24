@@ -3386,6 +3386,7 @@ class Stream4TelnetSession:
         self.ide80: _usvc.Ide80Session | None = None
         self.bgammon: _usvc.BackgammonSession | None = None
         self.ccheck: _usvc.ChineseCheckersSession | None = None
+        self.mac128: _usvc.Mac128Session | None = None
         self.wb_joined = False
 
     def _get_user(self) -> str | None:
@@ -3438,6 +3439,9 @@ class Stream4TelnetSession:
             with _usvc.WB_HUB.lock:
                 _usvc.WB_HUB.users = max(0, _usvc.WB_HUB.users - 1)
             self.wb_joined = False
+        if getattr(self, "mac128", None) is not None:
+            self.mac128.close()
+            self.mac128 = None
         self.portal = None
         self.ide80 = None
         self.bgammon = None
@@ -4323,6 +4327,11 @@ class Stream4TelnetSession:
                 self.bbs_line.clear()
                 self.mode = "ccheck"
                 self.emit(b"O")
+            elif low == "mac128":
+                self.mac128 = _usvc.Mac128Session(self._get_user, SCRIPT_DIR, NETFS)
+                self.bbs_line.clear()
+                self.mode = "mac128"
+                self.emit(b"O")
             elif low in ("fujinet:lobby", "fujinet:fujitzee", "fujinet:5card", "fujinet:holdem", "fujinet:fujirkle", "fujinet:barrage"):
                 self.fn_svc = low.split(":", 1)[1]
                 self.bbs_line.clear()
@@ -4420,6 +4429,15 @@ class Stream4TelnetSession:
                         self.bbs_line.clear()
                         if ln:
                             self._fn_emit_pkt(self.ccheck.handle_cmd(ln))
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 96:
+                        self.bbs_line.append(b)
+            elif self.mode == "mac128" and self.mac128 is not None:
+                for b in data:
+                    if b in (10, 13):
+                        ln = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if ln:
+                            self._fn_emit_pkt(self.mac128.handle_cmd(ln))
                     elif 32 <= b <= 126 and len(self.bbs_line) < 96:
                         self.bbs_line.append(b)
             elif self.mode == "shell" and self.sh_fd is not None:
