@@ -20,7 +20,8 @@ Protocol on UMX Stream 0 (svc = 0x09, every payload <= 220 B):
     0x24 ROM_STATUS   [0x24][status:u8]   (0=NEED_ROM, 1=ROM_READY)
     0x25 ROM_CHUNK    [0x25][offset:u32le][bytes...] (Host -> Client, <=192 B)
     0x26 ROM_ACK      [0x26][next_offset:u32le]      (Client -> Host flow ctrl)
-    0x27 SPECTATE     [0x27][room_id:u8]             (Join active/waiting room as read-only spectator)
+    0x27..0x2B        (Reserved for Party Lobby: PEER_ROMS, PROPOSE, VOTE, CHAT, BACK_TO_LOBBY)
+    0x2C SPECTATE     [0x2C][room_id:u8]             (Join active/waiting room as read-only spectator)
     0x30 INPUT        [0x30][step:u16le][ctrl:u16le] (Lockstep 2P input)
 
   Server -> Client:
@@ -39,7 +40,8 @@ Protocol on UMX Stream 0 (svc = 0x09, every payload <= 220 B):
     0xA4 ROM_REQ      [0xA4][offset:u32le] (to Host: send next chunk at offset)
     0xA5 ROM_CHUNK    [0xA5][offset:u32le][bytes...] (to Client / Spectator)
     0xA6 MATCH_START  [0xA6][seat:u8][seed:u32le]    (seat=0xFF for spectators)
-    0xA7 SPECTATE_OK  [0xA7][status:u8][room_id:u8][spec_count:u8][size:u32le][crc32:u32le][name:12B]
+    0xA7..0xAC        (Reserved for Party Lobby responses)
+    0xAD SPECTATE_OK  [0xAD][status:u8][room_id:u8][spec_count:u8][size:u32le][crc32:u32le][name:12B]
     0xB0 STEP_INPUTS  [0xB0][step:u16le][p1_ctrl:u16le][p2_ctrl:u16le]
 """
 import argparse
@@ -100,7 +102,7 @@ C_LEAVE_ROOM = 0x23
 C_ROM_STATUS = 0x24
 C_ROM_CHUNK = 0x25
 C_ROM_ACK = 0x26
-C_SPECTATE_ROOM = 0x27
+C_SPECTATE_ROOM = 0x2C
 C_INPUT = 0x30
 
 S_HELLO_OK = 0x81
@@ -114,7 +116,7 @@ S_PEER_LEFT = 0xA3
 S_ROM_REQ = 0xA4
 S_ROM_CHUNK = 0xA5
 S_MATCH_START = 0xA6
-S_SPECTATE_JOINED = 0xA7
+S_SPECTATE_JOINED = 0xAD
 S_STEP_INPUTS = 0xB0
 
 SEAT_SPECTATOR = 0xFF
