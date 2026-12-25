@@ -77,7 +77,7 @@ python3 tools/lab_probe.py reset
 ## 3. Five High-Value Bench Experiments for UzeNet
 
 ### Experiment A — Measure `uart_div_modify` FIFO Reset Window (`UN_SET_BAUD`)
-- **Hypothesis**: Disassembly of `src/libcore/uart.S` shows `uart_div_modify()` pulses `UART_CONF0[18:17]` (`TXFIFO_RST | RXFIFO_RST`) immediately after changing `UART_CLKDIV`.
+- **Hypothesis**: Disassembly of [`libcore/uart.S`](../src/libcore/uart.S) shows `uart_div_modify()` pulses `UART_CONF0[18:17]` (`TXFIFO_RST | RXFIFO_RST`) immediately after changing `UART_CLKDIV`.
 - **Probe**: `init libcore/uart.S` → insert `LAB_GPIO_HIGH_SAFE GPIO2_BIT` at `uart_div_modify:` entry and `LAB_GPIO_LOW_SAFE GPIO2_BIT` right before `ret.n`.
 - **ATmega644 test**: Send baud-change command, capture CH0 (ESP TX0), CH1 (ESP RX0), CH2 (GPIO2). Verify whether the last ACK byte finishes shifting out of TX0 *before* GPIO2 rises, and how much guard delay the 644 needs before transmitting at 1.79 / 3.58 Mbaud.
 
@@ -87,16 +87,16 @@ python3 tools/lab_probe.py reset
 - **ATmega644 test**: Stream continuous incrementing-counter frames (`0x00..0xFF` + CRC8) at 1.79 Mbaud and 3.58 Mbaud while Wi-Fi is active vs after `esp_wifi_stop()`. Set scope pulse-width trigger on CH2 > 100 µs (or trigger on a Uzebox-detected dropped byte on CH3) to catch the exact offending blob lockout!
 
 ### Experiment C — Measure `ets_timer` Guard-Band Stretch (`+256–269 µs`)
-- **Hypothesis**: Disassembly of `src/libcore/ets_timer.S` shows `ets_timer_intr_set` adds `0x500`–`0x540` FRC2 ticks (+256 to +268.8 µs) whenever the deadline is within 256 µs of `FRC2_COUNT`, and IRQ 10 defers execution through `ppTask` (event 16).
+- **Hypothesis**: Disassembly of [`libcore/ets_timer.S`](../src/libcore/ets_timer.S) shows `ets_timer_intr_set` adds `0x500`–`0x540` FRC2 ticks (+256 to +268.8 µs) whenever the deadline is within 256 µs of `FRC2_COUNT`, and IRQ 10 defers execution through `ppTask` (event 16).
 - **Probe**: Pulse GPIO2 inside `ets_timer_handler_dsr` (`.L_s20_4`, IRQ 10 entry) and at `ets_timer_proc:` (`ppTask` entry).
 - **Measurement**: Δt between first pulse and second pulse = exact `ppTask` scheduling jitter under Wi-Fi load!
 
 ### Experiment D — Verify `esp_set_cpu_freq` (80 ↔ 160 MHz) Zero-Glitch on UART0
-- **Hypothesis**: Disassembly of `src/libcore/user_interface.S` confirms `esp_set_cpu_freq` only flips `DPORT_CTL_REG` bit 0 under `rsil 3` without touching APB/UART0 clocks.
+- **Hypothesis**: Disassembly of [`libcore/user_interface.S`](../src/libcore/user_interface.S) confirms `esp_set_cpu_freq` only flips `DPORT_CTL_REG` bit 0 under `rsil 3` without touching APB/UART0 clocks.
 - **Probe**: Bracket `esp_set_cpu_freq` with GPIO2 HIGH/LOW while the ATmega644 blasts 3.58 Mbaud data and checks for framing/parity errors (`UART_FRM_ERR_INT_ENA_M`, already hooked in `apply_overlay.py`). Confirm lockout duration (< 2 µs) and zero bit-time distortion on CH0/CH1.
 
 ### Experiment E — Validate `ets_delay_us` 16-Bit Wrap & Scaling Behavior
-- **Hypothesis**: `src/libcore/misc.S` masks `us` with `extui a12, a2, 0, 16` (`uint16_t`).
+- **Hypothesis**: [`libcore/misc.S`](../src/libcore/misc.S) masks `us` with `extui a12, a2, 0, 16` (`uint16_t`).
 - **Probe**: Bracket a test call or toggle GPIO0/GPIO2 around `os_delay_us` at both 80 MHz and 160 MHz to measure actual per-µs accuracy and loop overhead (~0.2–0.4 µs).
 
 ---
@@ -125,3 +125,16 @@ When modifying disassembled `.S` files in `lab/<archive>/<stem>.S` (rather than 
    2. `libpp/lmac.S` (`lmac_check_ac`), `libpp/pp.S` (`ppTask`), `libpp/esf_buf.S`, `libpp/wdev.S`
    3. `libphy/phy_chip_v5_ana_romfunc.S` (`rom_i2c_writeReg`/`readReg`), `libphy/phy_chip_v6*.S`, `libphy/phy_sleep.S`
    4. `libnet80211/*` and `libesp8266_at_core/*` (`at_port.S`, `at_ipCmd.S`) as needed for UzeNet framing/throughput tuning.
+
+---
+
+## 5. Automated UART0 + LAN HTTP `AT+USEROTA` Profiling Bench
+
+When a 3.3 V USB-serial adapter (e.g. CP2102 on `/dev/ttyUSB0`, `GND`/`TX`/`RX` only — leave `VCC` disconnected) is attached alongside `ESP_PROBE.uze` (`UART: OFF` tri-states ATmega644 `PD1` so there is zero bus contention on `ESP RX`):
+
+- **Hands-free ~23 s OTA iteration (zero SD swaps):** With `CONFIG_OTA_ALLOW_HTTP=y` and dual `917,504 B` OTA slots (`ota_0` @ `0x010000`, `ota_1` @ `0x110000`) plus `AT+SYSROLLBACK`, serving `esp-at-lab.bin` from a temporary local LAN HTTP server and sending `AT+USEROTA=<url_len>` over UART0 flashes and reboots new assembly builds automatically.
+- **Live `6.25 ns` / `1 µs` register & DRAM readback (`AT+SYSREG=0,<addr>`):**
+  - Use Xtensa `CCOUNT` (`6.25 ns`/tick @ 160 MHz) inside masked contexts (`wDev_ProcessFiq` NMI and `vPortETSIntrLock`→`Unlock`, which cannot be preempted by FreeRTOS's 1 kHz `CCOUNT`-zeroing tick ISR).
+  - Use monotonic hardware **`WDEV_NOW` (`0x3ff20c00`, `1.00 µs`/tick)** across unmasked task functions and inter-ISR gaps so FreeRTOS's `1 ms` `CCOUNT` reset never causes wrap artifacts.
+- **Important ISP note on 14.3 MHz SPI RAM Uzebox boards:** Unplug the 6-pin AVRISP mkII cable from the Uzebox ISP header (`PB5/PB6/PB7`) when running `UNTool` sub-tools (`INSTALL`, `DIAG`, etc.) — `UNTool` hands off actions via 14.3 MHz SPI RAM (`bank 1, 0xC000`), which can be corrupted by ISP ribbon loading even while 3.58 MHz SD card reads still work.
+- See Section 5 of [`HIGH_BAUD_AUDIT.md`](HIGH_BAUD_AUDIT.md) for the complete Iteration 1 real-silicon benchmark results collected over this bench.

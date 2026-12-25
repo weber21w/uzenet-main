@@ -119,10 +119,16 @@ void pa7_record_pulse(pa7_stats_t *st, uint16_t ticks) {
 static void uart0_configure(baud_mode_t mode) {
     if (mode == BAUD_OFF) {
         UCSR0B = 0;
+        /* Tri-state PD1 (TXD0 -> ESP RX) and disable PD0 pull-up so an
+         * attached USB-serial adapter (CP2102/FTDI) has zero bus contention. */
+        DDRD  &= (uint8_t)~_BV(PD1);
+        PORTD &= (uint8_t)~(_BV(PD1) | _BV(PD0));
         return;
     }
     uint16_t ubrr = k_ubrr[mode];
     UCSR0B = 0;
+    DDRD  |= (uint8_t)_BV(PD1);
+    PORTD &= (uint8_t)~_BV(PD0);
     UCSR0A = _BV(U2X0);
     UBRR0H = (uint8_t)(ubrr >> 8);
     UBRR0L = (uint8_t)(ubrr & 0xFFu);
@@ -192,21 +198,51 @@ static uint8_t uart0_query_ascii(baud_mode_t probe_baud, PGM_P cmd_pgm) {
     return total_rx;
 }
 
+static void uart0_send_escape(baud_mode_t probe_baud) {
+    /* Standard ESP-AT transparent-mode escape: >1s quiet, "+++", >1s quiet. */
+    uart0_configure(probe_baud);
+    WaitVsync(65);
+    for (uint8_t i = 0u; i < 3u; i++) {
+        while (!(UCSR0A & _BV(UDRE0))) {}
+        UDR0 = '+';
+    }
+    WaitVsync(65);
+    uart0_flush_rx();
+}
+
+static bool gmr_looks_like_at_reply(void) {
+    for (uint8_t i = 0u; i + 1u < g_gmr_len; i++) {
+        if ((g_gmr_buf[i] == 'O' && g_gmr_buf[i + 1u] == 'K') ||
+            (g_gmr_buf[i] == 'A' && g_gmr_buf[i + 1u] == 'T') ||
+            (g_gmr_buf[i] == 'S' && g_gmr_buf[i + 1u] == 'D')) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static void run_at_query(baud_mode_t cur_baud, bool full_gmr) {
     static const char k_cmd_gmr[] PROGMEM = "AT+GMR\r\n";
     static const char k_cmd_at[]  PROGMEM = "AT\r\n";
     PGM_P cmd = full_gmr ? k_cmd_gmr : k_cmd_at;
 
     if (cur_baud != BAUD_OFF) {
-        (void)uart0_query_ascii(cur_baud, cmd);
+        if (uart0_query_ascii(cur_baud, cmd) == 0u || !gmr_looks_like_at_reply()) {
+            uart0_send_escape(cur_baud);
+            (void)uart0_query_ascii(cur_baud, cmd);
+        }
         return;
     }
 
-    /* Auto-probe: try 115200 first (ESP-AT default), then 9600 (classic UzeNet) */
-    if (uart0_query_ascii(BAUD_115K, cmd) == 0u) {
-        (void)uart0_query_ascii(BAUD_9600, cmd);
+    /* Auto-probe: try 115200 first (ESP-AT default), then 9600 (classic UzeNet).
+     * If 9600 sees Room "!M.." beacons or no AT reply, send "+++" escape and retry. */
+    if (uart0_query_ascii(BAUD_115K, cmd) == 0u || !gmr_looks_like_at_reply()) {
+        if (uart0_query_ascii(BAUD_9600, cmd) == 0u || !gmr_looks_like_at_reply()) {
+            uart0_send_escape(BAUD_9600);
+            (void)uart0_query_ascii(BAUD_9600, cmd);
+        }
     }
-    /* Restore UART OFF if user had stress mode OFF */
+    /* Restore UART OFF (PD1 tri-stated) if user had stress mode OFF */
     uart0_configure(BAUD_OFF);
 }
 

@@ -41,7 +41,7 @@ Verified directly against the linked `esp-at.elf` and `esp-idf/components/esp826
 ## 2. All Six Blob Stalls That Can Break High-Baud UART0 (Instruction-Verified)
 
 ### Stall #1 — `wDev_ProcessFiq` (4.5 KiB IRAM NMI Handler)
-- **Location**: `src/libpp/wdev.S` (`L1372–3151`, `0x40103718` IRAM, `4,495 B`).
+- **Location**: [`src/libpp/wdev.S`](../src/libpp/wdev.S) (`L1372–3151`, `0x40103718` IRAM, `4,495 B`).
 - **Why it hits UART0**: Runs at **NMI priority** (`NMIIrqIsOn++`). UART0 IRQ 5 is completely blocked until `wDev_ProcessFiq` returns!
 - **What happens inside NMI**:
   - Multi-packet hardware RX loops (`L1873..2290`, `L2302..3083`, `L1959..3142`) drain queued RX descriptors in a single NMI entry.
@@ -50,9 +50,9 @@ Verified directly against the linked `esp-at.elf` and `esp-idf/components/esp826
 
 ### Stall #2 — Silent Temperature-Triggered Periodic Calibration Even in `WIFI_PS_NONE`!
 - **Call chain**:
-  1. `src/libpp/pp.S` (`ppTask` Event 4 TX-done, `L2378–2395`): Every N TX frames (counter `.L_s115_0`), calls **`tx_pwctrl_background(rate, 0)`**.
-  2. `src/libphy/phy_chip_v6_cal.S` (`tx_pwctrl_background`, `L2128–2198`): Runs `get_phy_target_power()`, `tx_pwctrl_cal()` (`844 B`), `tx_pwctrl_bg_init()`, then calls `g_phyFuns[0]` = `rom_abs_temp(chip6_sleep_params[94])`. **When temperature drift `>= 8`**, calls **`periodic_cal_top(0)`**!
-  3. `src/libphy/phy_chip_v6.S` (`periodic_cal_top`, `L4036–4076`): Alternates on `periodic_cal_flag` (runs every 2nd trigger), then calls:
+  1. [`src/libpp/pp.S`](../src/libpp/pp.S) (`ppTask` Event 4 TX-done, `L2378–2395`): Every N TX frames (counter `.L_s115_0`), calls **`tx_pwctrl_background(rate, 0)`**.
+  2. [`src/libphy/phy_chip_v6_cal.S`](../src/libphy/phy_chip_v6_cal.S) (`tx_pwctrl_background`, `L2128–2198`): Runs `get_phy_target_power()`, `tx_pwctrl_cal()` (`844 B`), `tx_pwctrl_bg_init()`, then calls `g_phyFuns[0]` = `rom_abs_temp(chip6_sleep_params[94])`. **When temperature drift `>= 8`**, calls **`periodic_cal_top(0)`**!
+  3. [`src/libphy/phy_chip_v6.S`](../src/libphy/phy_chip_v6.S) (`periodic_cal_top`, `L4036–4076`): Alternates on `periodic_cal_flag` (runs every 2nd trigger), then calls:
      - `pm_set_sleep_mode(4)`
      - **`bbpll_cal(1)`** → calls **`ets_delay_us(1000)`** (`1 ms`!) + `ets_update_cpu_frequency(80)`
      - **`periodic_cal(0)`** → `init_cal_dcoffset()` + `rtc_mem_backup()`
@@ -64,7 +64,7 @@ Verified directly against the linked `esp-at.elf` and `esp-idf/components/esp826
   - Global bytes `phy_set_most_tpw_disbg` (`L2140`) and `tout_dis_txpwr_track` (`L2143`): either non-zero bypasses `tx_pwctrl_background`.
 
 ### Stall #3 — `pp_noise_test` 100 ms Periodic Timer Freezes the FreeRTOS Scheduler!
-- **Location**: `src/libpp/pp.S` (`.L_s52_60`, `L491–587`; `NoiseTimerInterval = 100` ms at `L3211`).
+- **Location**: [`src/libpp/pp.S`](../src/libpp/pp.S) (`.L_s52_60`, `L491–587`; `NoiseTimerInterval = 100` ms at `L3211`).
 - **Behavior**: Fires every **100 ms** via `ets_timer` → `ppTask` event `16`:
   1. Calls **`__wifi_task_suspend_all()`** (`vTaskSuspendAll()`) — **freezes `at_uart_task` and all other FreeRTOS tasks**!
   2. Runs `noise_check_loop(1, 1)` (calls `ram_start_noisefloor` / `ram_get_noisefloor` / `ram_set_noise_floor`), `RxNodeNum()` (takes `vPortETSIntrLock`), `TxNodeNum()`, `read_hw_noisefloor()`.
@@ -72,17 +72,17 @@ Verified directly against the linked `esp-at.elf` and `esp-idf/components/esp826
   4. Re-arms `os_timer_arm(..., 100 ms)` (`rsil 3`) and calls `__wifi_task_resume_all()`.
 
 ### Stall #4 — `lmac_check_ac` TX Stall Recovery (Nested Lockout + RF Wakeup + 34 µs Delay)
-- **Location**: `src/libpp/lmac.S` (`L1979–2135`).
+- **Location**: [`src/libpp/lmac.S`](../src/libpp/lmac.S) (`L1979–2135`).
 - On RX hang (`"E:RX %x\n"`): calls `wdev_hw_mac_reset()` inside `vPortETSIntrLock()` (`L2005–2020`).
 - On TX AC hang (`"E:AC %d, %d, %d\n"`): enters **`vPortETSIntrLock()`** (`L2065`) and—while UART0 IRQ 5 is masked—calls `phy_open_rf()` → `pm_wakeup_init(8, 0)` → `phy_wakeup_rf()`, a **second** `pm_wakeup_init(8, 0)`, AND **`ets_delay_us(34)`** (`L2103`) before unlocking at `L2135`!
 
 ### Stall #5 — `wDev_recycle_hw_rx_buf` & `wdev_hw_mac_reset`
-- **Location**: `src/libpp/wdev.S`:
+- **Location**: [`src/libpp/wdev.S`](../src/libpp/wdev.S):
   - `wDev_recycle_hw_rx_buf` (`L937–1020`): holds `vPortETSIntrLock()` across `_heap_caps_free()`, `wDev_Set_hwrxdescbit()`, and `wDev_Check_And_Move_hwbuf()`.
   - `wdev_hw_mac_reset` (`L4704–4830`): holds `vPortETSIntrLock()` across 126 lines (5× `wdev_reg_store`, hardware reset, 5× `wdev_reg_restore`).
 
 ### Stall #6 — `rom_i2c_readReg` / `rom_i2c_writeReg` (IRAM ROM Overrides)
-- **Location**: `src/libphy/phy_chip_v5_ana_romfunc.S` (`L1609–1633`, `L1720–1746`; IRAM `0x40105278` / `0x4010534c`).
+- **Location**: [`src/libphy/phy_chip_v5_ana_romfunc.S`](../src/libphy/phy_chip_v5_ana_romfunc.S) (`L1609–1633`, `L1720–1746`; IRAM `0x40105278` / `0x4010534c`).
 - Whenever `wakeup_rf_flag == 0`, every internal analog I2C register access (`0x60000D00 + host_id*4`) executes `vPortETSIntrLock()`, spins `while (*reg & 0x02000000)`, then calls `vPortETSIntrUnlock()`.
 
 ---
@@ -151,3 +151,45 @@ make lab                                 # -> build/lab/esp-at-lab.bin
 # Compare on bench vs 1:1 baseline: build/relink/esp-at-relink.bin
 python3 tools/lab_probe.py reset         # clean slate for next experiment
 ```
+
+---
+
+## 5. Iteration 1 Real-Silicon Measurements (160 MHz `6.25 ns` `CCOUNT` + `1 µs` `WDEV_NOW`)
+
+Measured directly on a hardware Uzebox ESP-12F (BergMicro 4 MiB flash `0x1640E0`, `160 MHz` CPU, `WIFI_PS_NONE`, `AT+RFPOWER=78`, connected to Wi-Fi ch 1 `-54 dBm` + live UzeNet Room TLS tunnel) using a pure-assembly IRAM profiler (`lab/extra/lab_ccount_profiler.S` + `lab/libpp/wdev.S`) read back over UART0 via `AT+SYSREG=0,<addr>` and flashed over LAN HTTP `AT+USEROTA`:
+
+### Live Register Verification (`AT+SYSREG=0`)
+- `DPORT_CTL` (`0x3ff00014`) = `0x1` (**160 MHz CPU**, `6.25 ns`/`CCOUNT` tick; note FreeRTOS 1 kHz tick resets `CCOUNT` every `1 ms`, so unmasked task timings use monotonic `1 µs` `WDEV_NOW` @ `0x3ff20c00`).
+- `UART0_CONF1` (`0x60000024`) = `0x8a000a64` (**confirms live `rxfifo_full_thresh = 0x64 = 100`**, `rx_tout_thrhd = 10`, `txfifo_empty_thrhd = 10`).
+- `UART0_INT_ENA` (`0x6000000c`) = `0x11d` (`RXFIFO_FULL | PARITY_ERR | FRM_ERR | RXFIFO_OVF | RXFIFO_TOUT`).
+- `NoiseTimerInterval` (`0x3ffe865c`) = `0x0064` (`100 ms`); `chip6_phy_init_ctrl[67]` (`0x3ffed529`) = `0x00` (background TX power control / periodic calibration active even in `WIFI_PS_NONE`).
+
+### Measured Latency & Lockout Table Across Workloads
+
+| Metric / Function | Boot + Assoc + Room TLS (Cumul.) | Idle Wi-Fi + Room Beacons (5 s) | `AT+CWLAP` Active Scan (14 APs) | Passive LAN TCP Flood (`49 KB`) + Pings (3 s) | High-Baud Verdict (`78 µs` @ 3.58M / `156 µs` @ 1.79M) |
+|---|---|---|---|---|---|
+| **`UART0` ISR (`uart_intr_service` + `uart_rx_intr_handler_default`, SPI Flash)** | `avg 123.19 µs`, **`max 178.38 µs`** (`601` ISRs) | `avg 127.87 µs`, **`max 180.37 µs`** | `avg 125.29 µs`, **`max 249.41 µs`** | `avg 125.23 µs`, **`max 151.34 µs`** | **#1 KILLER — exceeds BOTH 78 µs & 156 µs cliffs on routine ISRs!** |
+| **`vPortETSIntrLock` (outermost IRQ+NMI mask)** | `54,873` calls, `avg 1.71 µs`, **`max 233.89 µs`** (`2` spikes: `231.91` & `233.89 µs` @ **`phy_wakeup_rf+0x2a`**) | `3,286` calls, `avg 2.96 µs`, `max 14.18 µs` (`ppTxPkt+0x1b1`) | `2,772` calls, `avg 2.58 µs`, `max 14.68 µs` (`ppTxPkt+0x1b1`) | `1,320` calls, `avg 1.90 µs`, `max 14.10 µs` (`ppTxPkt+0x1b1`) | **#2 KILLER — `phy_wakeup_rf+0x2a` (`234 µs`) blows past BOTH cliffs; all other 54,871 calls `< 25 µs`!** |
+| **`wDev_ProcessFiq` (Wi-Fi NMI Level 3, IRAM)** | `1,552` NMIs, `avg 8.64 µs`, **`max 13.00 µs`** (`WDEV_INT=0x80000`) | `386` NMIs, `avg 8.50 µs`, **`max 12.78 µs`** | `275` NMIs, `avg 8.20 µs`, **`max 10.90 µs`** | `199` NMIs, `avg 8.82 µs`, **`max 16.60 µs`** (`WDEV_INT=0x100`) | **SAFE (< 17 µs!)** — ~5× below `3.58M` cliff; NOT the primary overrun source! |
+| `phy_wakeup_rf` (total, `WDEV_NOW`) | `2` calls, `avg 241.5 µs`, **`max 243 µs`** | `0` calls | `0` calls | `0` calls | Fires on boot & temp-drift `periodic_cal_top` |
+| `tx_pwctrl_background` (total task time) | `48` calls, `avg 141.9 µs`, `max 264 µs` | `10` calls, `avg 139 µs`, `max 144 µs` | `3` calls, `avg 138.7 µs`, `max 140 µs` | `1` call, `143 µs` | Non-blocking unless temp drift triggers `periodic_cal_top` → `phy_wakeup_rf` |
+| `lmac_check_ac` | `32` calls, `avg 18.6 µs`, `max 24 µs` | `6` calls, `max 19 µs` | `6` calls, `max 19 µs` | `6` calls, `max 19 µs` | Clean unless TX AC hangs |
+| `rom_i2c_readReg` / `writeReg` | `858` R / `963` W, `avg 4.7/4.5 µs`, `max 11 µs` | `0` / `0` | `295` R / `480` W, `avg 4.8 µs`, `max 15/14 µs` | `0` / `0` | Small per-call (`<= 15 µs`), high count during channel hops |
+| `wDev_recycle_hw_rx_buf` | `345` calls, `avg 4.4 µs`, `max 11 µs` | `112` calls, `max 6 µs` | `43` calls, `max 11 µs` | `47` calls, `max 8 µs` | Safe (`<= 11 µs`) |
+| `__wifi_task_suspend_all` | `1,017` calls, `avg 4.1 µs`, `max 9 µs` | `185` calls, `max 9 µs` | `121` calls, `max 9 µs` | `130` calls, `max 9 µs` | Fast entry call (`vTaskSuspendAll`); watch total suspend-to-resume span |
+
+### Two Additional Live High-Baud Firmware Bugs Caught on Hardware
+1. **Permanent UART0 RX Deadlock at `921,600` Baud Full-Duplex (`UART_BUFFER_FULL`):**
+   - Under `921,600`-baud `un_uart_direct()` transparent TCP streaming (`208,896 B` UART TX into ESP @ `69.6 KB/s` + `82,600 B` concurrent TCP downlink → `42,086 B` UART RX), `rx_ring_buf` saturated and `uart_rx_intr_handler_default` (`uart.c:657`) disabled `UART_RXFIFO_TOUT_INT_ENA | UART_RXFIFO_FULL_INT_ENA` (`rx_buffer_full_flg = true`).
+   - UART0 became permanently silent at all bauds (ignoring `+++` and `AT`), while the ESP8266 Wi-Fi/LwIP stack remained 100% alive (`ping` = `7.88 ms`, `0%` loss). Also note `uart_flush_input()` (`uart.c:915–934`) clears `rx_buffer_full_flg` without calling `uart_enable_rx_intr()`.
+2. **AT-Mode 1-Byte-Per-Event Stall Outside `9200..10000` Baud (`un_coproc.inc:814`):**
+   - Outside `9200..10000` baud, `un_boot6_eligible()` (`un_boot6.inc:734`) becomes `false`, so `un_uart_notify()` bypasses `un_boot6_service()` and wakes `esp-at` directly.
+   - `ucp_probe_service()` (`un_coproc.inc:814`) loops `while (... && ucp_pass_len == ucp_pass_pos)` — stopping immediately after pushing **1 byte**, stranding remaining bytes in the UART ring buffer until the next UART RX event (only bypassed in transparent mode where `un_uart_direct()` is true).
+
+### Priority-Reordered Optimization Roadmap (Driven by Real-Silicon Data)
+1. **Priority #1 — IRAM RX-First `UART0` ISR Fast-Path + Lower `rxfifo_full_thresh` (`100` → `32`):**
+   - Move RX FIFO draining into IRAM (cutting ISR latency from **`125–249 µs` → `< 10 µs`**), service `RXFIFO_FULL/TOUT` *before* `TXFIFO_EMPTY`, lower `rxfifo_full_thresh` from `100` to `32` (expanding margin from **28 B → 96 B** = `536 µs` @ 1.79M / `268 µs` @ 3.58M), and prevent `UART_BUFFER_FULL` from permanently killing RX IRQs.
+2. **Priority #2 — Eliminate the `234 µs` `phy_wakeup_rf+0x2a` `vPortETSIntrLock()` Cliff:**
+   - Gate `periodic_cal_top` via `chip6_phy_init_ctrl[67]` bit 1 (and/or narrow `phy_wakeup_rf`'s lock in assembly so it masks only Wi-Fi MAC/NMI instead of Level-1 UART0 IRQ 5).
+3. **Priority #3 — Fix `ucp_probe_service()` High-Baud AT Drain:**
+   - Change `ucp_pass_len == ucp_pass_pos` to `ucp_pass_len < sizeof(ucp_pass_buf)` so non-9600 AT commands drain normally.
