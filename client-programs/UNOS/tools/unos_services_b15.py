@@ -1825,15 +1825,21 @@ class NetMenuSession:
     def _status_pkt(self) -> bytes:
         u = self._get_user()
         logged = 1 if (u and isinstance(u, str)) else 0
-        uname = u if logged else "Guest"
+        try:
+            import unos_services as _usvc_n
+            uname = _usvc_n.display_user_label(u)
+            storage_u = _usvc_n.resolve_unos_storage_user(u)
+        except Exception:
+            uname = u if logged else "Guest"
+            storage_u = u if logged else None
         try:
             online = int(self._online_count())
         except Exception:
             online = 1
         used_kb, q_kb = 0, 0
-        if logged and self.netfs is not None:
+        if storage_u and self.netfs is not None:
             try:
-                base = self.netfs.user_root(u)
+                base = self.netfs.user_root(storage_u)
                 used_b, _fcnt = self.netfs.dir_usage(base)
                 used_kb = (used_b + 1023) // 1024
                 q_kb = max(1, int(getattr(self.netfs, "USER_QUOTA_BYTES", 512 * 1024)) // 1024)
@@ -1868,7 +1874,8 @@ class NetMenuSession:
                 user, pw = creds.split("|", 1)
                 user = user.strip()
                 pw = pw.strip()
-                if not user or not pw:
+                is_gp = user.upper().startswith("GP-") or (len(user) >= 8 and user.upper().startswith("GP") and not pw)
+                if not user or (not pw and not is_gp):
                     return self._msg_pkt(False, "Enter user & pass")
                 try:
                     auth = getattr(self.netfs, "auth", None) if self.netfs else None

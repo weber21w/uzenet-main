@@ -181,9 +181,16 @@ class Bridge:
                 await ws.close(1013, "Server full"); return
             self.pending += 1; reserved = True
             guest = data.get("guest") is True
-            if guest and protocol=="unos-v1":
+            cookie_hdr = ws.request_headers.get("Cookie", "")
+            guest_pass = self.app._guest_pass_from_cookie({"HTTP_COOKIE": cookie_hdr}) if hasattr(self.app, "_guest_pass_from_cookie") else None
+            if not guest and guest_pass and "uzenet_session=" not in cookie_hdr:
+                guest = True
+            guest_eff_perms = set(self.app.store.browser_guest_settings().get("guest_permissions") or [])
+            if guest_pass:
+                guest_eff_perms.update(guest_pass.get("permissions") or [])
+            if guest and protocol=="unos-v1" and "ssh.use" not in guest_eff_perms:
                 await ws.close(1008,"UNOS requires a signed-in account with SSH permission");return
-            if guest and lobby:
+            if guest and lobby and "chat.use" not in guest_eff_perms:
                 await ws.close(1008,"Sign in to use the UzeSpy lobby");return
             audit.bind(guest=guest)
             # Only explicit packet clients retain credentials across a close.
@@ -193,7 +200,7 @@ class Bridge:
                 prior = self.rejoins.lookup(data.get('resume_token', ''), True)
                 if prior:
                     current = self.app.store.browser_guest_settings()
-                    if not current['browser_guests'] or current != prior['session']['guest_settings']:
+                    if (not guest_pass and not current['browser_guests']) or current != prior['session']['guest_settings']:
                         raise GuestError('Guest settings changed; reconnect as a new guest')
             if prior:
                 session = prior['session'];user = self.app.store.get_user(prior['uid'])
@@ -203,10 +210,10 @@ class Bridge:
                     raise GuestError('Gameplay permission required')
             elif guest:
                 # Caddy appends the real peer to X-Forwarded-For. Only loopback can reach this service.
-                session, user = self.guests.create(peer, lichess=protocol == "lichess-v1", web=protocol == "uzeweb-v1")
+                session, user = self.guests.create(peer, lichess=protocol == "lichess-v1", web=protocol == "uzeweb-v1", guest_pass=guest_pass)
                 uid = int(session["uid"])
             else:
-                session, user = self.authenticate(ws.request_headers.get("Cookie", ""), str(data.get("csrf", "")), protocol == "radio-v1", protocol == "unos-v1", lobby, lichess=protocol == "lichess-v1", uzeweb=protocol == "uzeweb-v1")
+                session, user = self.authenticate(cookie_hdr, str(data.get("csrf", "")), protocol == "radio-v1", protocol == "unos-v1", lobby, lichess=protocol == "lichess-v1", uzeweb=protocol == "uzeweb-v1")
             if rejoin_opt and not guest:
                 prior = self.rejoins.lookup(data.get('resume_token', ''), False, int(session['uid']))
             candidate = int(session["uid"])

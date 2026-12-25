@@ -209,7 +209,30 @@ class PhoneSession:
                 shared = con.execute("SELECT * FROM phone_shared_trunk WHERE id=1").fetchone()
                 shared_d = dict(shared) if shared else None
                 if not user:
-                    return None, shared_d, "Guest: Login for PSTN"
+                    try:
+                        import unos_services as _usvc_p
+                        g_ok = _usvc_p.user_has_unos_perm(None, "phone.use")
+                    except Exception:
+                        g_ok = False
+                    if not g_ok:
+                        return None, shared_d, "Guest: Login for PSTN"
+                    uinfo = {"uid": 0, "name": "Guest", "allowed": True, "used_sec": 0, "logs": [], "personal": None}
+                    trunk = dict(shared_d) if (shared_d and int(shared_d.get("enabled", 0)) == 1) else None
+                    if trunk:
+                        trunk["kind"] = "shared"
+                    return uinfo, trunk, ""
+                try:
+                    import unos_services as _usvc_p
+                    gp_info = _usvc_p.parse_guest_pass_user(user)
+                except Exception:
+                    gp_info = None
+                if gp_info:
+                    g_ok = _usvc_p.user_has_unos_perm(user, "phone.use")
+                    uinfo = {"uid": -gp_info[0], "name": gp_info[1], "allowed": g_ok, "used_sec": 0, "logs": [], "personal": None}
+                    trunk = dict(shared_d) if (g_ok and shared_d and int(shared_d.get("enabled", 0)) == 1) else None
+                    if trunk:
+                        trunk["kind"] = "shared"
+                    return uinfo, trunk, ("" if g_ok else "Pass lacks phone.use")
                 urow = con.execute("SELECT id, display_name FROM users WHERE lower(display_name)=lower(?) AND status='active'", (user,)).fetchone()
                 if not urow:
                     return None, shared_d, "Account not found"
@@ -228,7 +251,7 @@ class PhoneSession:
                 uinfo = {
                     "uid": uid,
                     "name": str(urow["display_name"]),
-                    "allowed": (not is_guest) and has_perm,
+                    "allowed": has_perm if not is_guest else (has_perm or ("phone.use" in _usvc_p.get_global_guest_permissions())),
                     "used_sec": used_sec,
                     "logs": [f"{r['dialed_masked']} {r['status'][:7]} {r['duration_sec']}s" for r in logs],
                     "personal": dict(pers) if pers else None,

@@ -184,11 +184,67 @@
                 <label>New guest connections per IP per hour <input type="number" id="browserGuestHourlyLimit" min="1" max="1000" step="1" value="30" required /></label>
                 <p>Shared by everyone behind the same router. Resets on the hour; closing a tab does not refund a connection.</p>
                 <p>Both guest options default off. Without mixed play, guests match only other guests. Guest matches are unrated. Changes disconnect existing guest sessions.</p>
+                <fieldset style="margin:12px 0;padding:12px 14px;border:1px solid var(--border,#263248);border-radius:10px;">
+                    <legend style="padding:0 6px;font-weight:600;">Selective guest access to restricted features (all default OFF)</legend>
+                    <p class="hint" style="margin-top:0;">Leave unchecked to keep public guests locked out of restricted services. Any box checked here applies globally to all guests (for private per-person access without registration, create a Guest Pass below instead).</p>
+                    <div style="display:flex;gap:8px;margin-bottom:8px;">
+                        <button class="btn" type="button" id="guestPermsAll">Select all</button>
+                        <button class="btn" type="button" id="guestPermsNone">Clear all</button>
+                    </div>
+                    <div id="guestPermChecks" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:6px 14px;"></div>
+                </fieldset>
                 <label><input type="checkbox" id="publicRomDownloads" /> Allow published ROM downloads without signing in</label>
                 <p class="hint">Applies to the browser game library, public ROM catalog, individual downloads and latest-ROM ZIP. Unpublished releases remain private. Published .uze and .hex files up to 64 MiB appear in the browser library.</p>
-                <button class="btn" type="submit">Save access settings</button>
+                <button class="btn primary" type="submit">Save access settings</button>
                 <div class="notice" id="downloadPolicyMsg" role="status"></div>
             </form>
+
+            <div class="divider adminSectionDivider"></div>
+            <div class="eyebrow">Private zero-registration access</div>
+            <h2>Guest Passes (VIP Guest Access)</h2>
+            <p class="small">
+                Create a revocable pass for a friend who does not want to register online. No email, signup, or password is required — send them the link to activate in any browser (works across Web Emulator, UNOS <code>H:/</code> Drive, Print Bridge, etc.) or have them type <code>login PASS-CODE</code> inside UNOS on real hardware. Each pass gets its own isolated <code>H:/</code> folder when UNOS H:/ Drive is checked, even while public guests stay locked down.
+            </p>
+            <form id="guestPassCreateForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;align-items:end;margin:12px 0;">
+                <div>
+                    <label class="lbl" for="gpLabel">Friend label (2-13 chars)</label>
+                    <input class="in" id="gpLabel" minlength="2" maxlength="13" placeholder="Mike" required />
+                </div>
+                <div>
+                    <label class="lbl" for="gpExpires">Expires</label>
+                    <select class="in" id="gpExpires">
+                        <option value="0" selected>Never</option>
+                        <option value="1">1 day</option>
+                        <option value="7">7 days</option>
+                        <option value="30">30 days</option>
+                        <option value="365">1 year</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="lbl" for="gpNote">Admin note (optional)</label>
+                    <input class="in" id="gpNote" maxlength="160" placeholder="Friend from work" />
+                </div>
+                <div style="grid-column:1 / -1;">
+                    <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
+                        <span class="lbl" style="margin:0;">Restricted features granted to this pass (default OFF):</span>
+                        <button class="btn" type="button" id="gpPermsAll">Select all</button>
+                        <button class="btn" type="button" id="gpPermsNone">Clear all</button>
+                    </div>
+                    <div id="gpPermChecks" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:6px 14px;padding:10px 12px;border:1px solid var(--border,#263248);border-radius:8px;"></div>
+                </div>
+                <div>
+                    <button class="btn primary" type="submit">Create Guest Pass</button>
+                </div>
+            </form>
+            <div class="notice" id="gpMsg" role="status"></div>
+            <div id="gpCreatedBox" class="hidden" style="margin:10px 0;padding:12px 14px;border:1px solid #3b82f6;border-radius:10px;background:rgba(37,99,235,0.12);">
+                <div><strong>New Guest Pass created (shown once):</strong></div>
+                <div style="margin:6px 0;">Code: <code id="gpCreatedCode" style="font-size:15px;"></code> <button class="btn" type="button" id="gpCopyCode">Copy Code</button></div>
+                <div style="margin:6px 0;">Browser Link: <code id="gpCreatedLink" style="word-break:break-all;"></code> <button class="btn primary" type="button" id="gpCopyLink">Copy Link</button></div>
+                <p class="hint" style="margin:4px 0 0 0;">Send the link to open in any browser (zero signup), or type <code>login &lt;CODE&gt;</code> in UNOS on hardware.</p>
+            </div>
+            <div id="gpList" style="display:flex;flex-direction:column;gap:10px;margin-top:12px;"></div>
+            <div class="divider adminSectionDivider"></div>
 			<form id="romCreateForm" class="adminRomForm">
 				<div>
 					<label class="lbl" for="romId">Room ROM ID</label>
@@ -205,6 +261,14 @@
 				<div>
 					<label class="lbl" for="romVersion">Version</label>
 					<input class="in" id="romVersion" maxlength="32" placeholder="v5" />
+				</div>
+				<div>
+					<label class="lbl" for="romChannel">Release tier</label>
+					<select class="in" id="romChannel"><option value="experimental" selected>WIP / Experimental</option><option value="official">Official</option></select>
+				</div>
+				<div>
+					<label class="lbl" for="romCategory">Category</label>
+					<select class="in" id="romCategory"><option value="games" selected>Games</option><option value="apps">Apps &amp; Tools</option><option value="emulators">Emulators</option></select>
 				</div>
 				<div class="adminRomFileField">
 					<label class="lbl" for="romFile">ROM file</label>
@@ -226,7 +290,7 @@
 			<div class="adminRomList" id="romList"></div>
 		</section>
 	</main>
-	<script src="/admin/admin.js?v=20261221-phone"></script>
+	<script src="/admin/admin.js?v=20261225-guestpass"></script>
 <script src="/admin/inbox-badge.js"></script>	<script src="/presence.js?v=20261025-1"></script>
 </body>
 </html>

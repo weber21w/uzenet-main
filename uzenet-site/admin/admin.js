@@ -27,6 +27,7 @@ const permissionLabels = {
 	"browser.use":"Web browser",
 	"unos.files":"UNOS H:/ Drive",
 	"unos.agent":"UNOS AI Agent",
+	"unos.vnc":"UNOS VNC Client",
 	"developer.upload":"Developer upload",
 	"admin.access":"Administration"
 };
@@ -507,15 +508,190 @@ function renderHighscoreBoards(){
 	}
 }
 
+let guestGrantablePerms = [];
+let guestPasses = [];
+
+function renderPermCheckboxGrid(container, permList, selectedSet){
+	container.innerHTML = "";
+	for(const perm of permList){
+		const label = document.createElement("label");
+		label.style.display = "flex";
+		label.style.alignItems = "center";
+		label.style.gap = "6px";
+		label.style.fontSize = "13px";
+		const cb = document.createElement("input");
+		cb.type = "checkbox";
+		cb.value = perm;
+		cb.checked = selectedSet.has(perm);
+		const txt = document.createElement("span");
+		txt.textContent = PERMISSION_LABELS[perm] || perm;
+		label.append(cb, txt);
+		container.appendChild(label);
+	}
+}
+
+function checkedPermsIn(container){
+	return Array.from(container.querySelectorAll("input[type=checkbox]:checked")).map(el => el.value);
+}
+
+function renderGuestPasses(){
+	const box = byId("gpList");
+	if(!box) return;
+	box.innerHTML = "";
+	if(!guestPasses.length){
+		const p = document.createElement("p");
+		p.className = "hint";
+		p.textContent = "No guest passes created yet.";
+		box.appendChild(p);
+		return;
+	}
+	for(const gp of guestPasses){
+		const card = document.createElement("div");
+		card.className = "adminRomCard";
+		card.style.padding = "12px 14px";
+		const hdr = document.createElement("div");
+		hdr.style.display = "flex";
+		hdr.style.justifyContent = "space-between";
+		hdr.style.alignItems = "center";
+		hdr.style.flexWrap = "wrap";
+		hdr.style.gap = "8px";
+		const title = document.createElement("div");
+		const stTxt = gp.revoked_at ? "REVOKED" : (gp.active ? "ACTIVE" : "EXPIRED");
+		const expTxt = gp.expires_at ? ("Expires " + formatTime(gp.expires_at)) : "No expiry";
+		const usedTxt = gp.last_used_at ? ("Last used " + formatTime(gp.last_used_at)) : "Never used";
+		title.innerHTML = `<strong>${gp.label}</strong> <code style="margin-left:6px;">…${gp.code_hint}</code> <span class="hint" style="margin-left:8px;">[${stTxt}] · ${expTxt} · ${usedTxt}${gp.note ? " · " + gp.note.replace(/[<>&]/g,"") : ""}</span>`;
+		const acts = document.createElement("div");
+		acts.style.display = "flex";
+		acts.style.gap = "6px";
+		if(!gp.revoked_at){
+			const rev = document.createElement("button");
+			rev.type = "button"; rev.className = "btn"; rev.textContent = "Revoke";
+			rev.addEventListener("click", async () => {
+				if(!confirm(`Revoke guest pass for ${gp.label}?`)) return;
+				rev.disabled = true;
+				try{
+					const res = await api(`/api/admin/guest-passes/${gp.id}/revoke`, {method:"POST", headers:{"X-CSRF-Token":csrfToken}});
+					const idx = guestPasses.findIndex(x => x.id === gp.id);
+					if(idx >= 0) guestPasses[idx] = res.pass;
+					renderGuestPasses();
+					byId("gpMsg").textContent = `Revoked guest pass for ${gp.label}.`;
+				}catch(e){ byId("gpMsg").textContent = e.message; rev.disabled = false; }
+			});
+			acts.appendChild(rev);
+		}
+		const del = document.createElement("button");
+		del.type = "button"; del.className = "btn"; del.textContent = "Delete";
+		del.addEventListener("click", async () => {
+			if(!confirm(`Delete guest pass for ${gp.label}?`)) return;
+			del.disabled = true;
+			try{
+				await api(`/api/admin/guest-passes/${gp.id}`, {method:"DELETE", headers:{"X-CSRF-Token":csrfToken}});
+				guestPasses = guestPasses.filter(x => x.id !== gp.id);
+				renderGuestPasses();
+				byId("gpMsg").textContent = `Deleted guest pass for ${gp.label}.`;
+			}catch(e){ byId("gpMsg").textContent = e.message; del.disabled = false; }
+		});
+		acts.appendChild(del);
+		hdr.append(title, acts);
+		card.appendChild(hdr);
+
+		const grid = document.createElement("div");
+		grid.style.display = "grid";
+		grid.style.gridTemplateColumns = "repeat(auto-fill,minmax(165px,1fr))";
+		grid.style.gap = "4px 12px";
+		grid.style.marginTop = "8px";
+		const pset = new Set(gp.permissions || []);
+		for(const perm of guestGrantablePerms){
+			const lb = document.createElement("label");
+			lb.style.display = "flex"; lb.style.alignItems = "center"; lb.style.gap = "6px"; lb.style.fontSize = "12px";
+			const cb = document.createElement("input");
+			cb.type = "checkbox"; cb.value = perm; cb.checked = pset.has(perm);
+			cb.disabled = Boolean(gp.revoked_at);
+			cb.addEventListener("change", async () => {
+				const next = Array.from(grid.querySelectorAll("input[type=checkbox]:checked")).map(x => x.value);
+				cb.disabled = true;
+				try{
+					const res = await api(`/api/admin/guest-passes/${gp.id}`, {
+						method:"PUT",
+						headers:{"content-type":"application/json", "X-CSRF-Token":csrfToken},
+						body:JSON.stringify({permissions: next})
+					});
+					const idx = guestPasses.findIndex(x => x.id === gp.id);
+					if(idx >= 0) guestPasses[idx] = res.pass;
+					byId("gpMsg").textContent = `Updated permissions for ${gp.label}.`;
+				}catch(e){
+					cb.checked = !cb.checked;
+					byId("gpMsg").textContent = e.message;
+				}finally{ cb.disabled = false; }
+			});
+			const sp = document.createElement("span"); sp.textContent = PERMISSION_LABELS[perm] || perm;
+			lb.append(cb, sp);
+			grid.appendChild(lb);
+		}
+		card.appendChild(grid);
+		box.appendChild(card);
+	}
+}
+
+if(byId("guestPermsAll")) byId("guestPermsAll").addEventListener("click", () => {
+	byId("guestPermChecks").querySelectorAll("input[type=checkbox]").forEach(c => c.checked = true);
+});
+if(byId("guestPermsNone")) byId("guestPermsNone").addEventListener("click", () => {
+	byId("guestPermChecks").querySelectorAll("input[type=checkbox]").forEach(c => c.checked = false);
+});
+if(byId("gpPermsAll")) byId("gpPermsAll").addEventListener("click", () => {
+	byId("gpPermChecks").querySelectorAll("input[type=checkbox]").forEach(c => c.checked = true);
+});
+if(byId("gpPermsNone")) byId("gpPermsNone").addEventListener("click", () => {
+	byId("gpPermChecks").querySelectorAll("input[type=checkbox]").forEach(c => c.checked = false);
+});
+if(byId("gpCopyCode")) byId("gpCopyCode").addEventListener("click", () => {
+	navigator.clipboard?.writeText(byId("gpCreatedCode").textContent || "");
+	byId("gpMsg").textContent = "Pass code copied to clipboard.";
+});
+if(byId("gpCopyLink")) byId("gpCopyLink").addEventListener("click", () => {
+	navigator.clipboard?.writeText(byId("gpCreatedLink").textContent || "");
+	byId("gpMsg").textContent = "Browser activation link copied to clipboard.";
+});
+if(byId("guestPassCreateForm")) byId("guestPassCreateForm").addEventListener("submit", async event => {
+	event.preventDefault();
+	const btn = event.currentTarget.querySelector("button[type=submit]");
+	btn.disabled = true; byId("gpMsg").textContent = "";
+	try{
+		const res = await api("/api/admin/guest-passes", {
+			method:"POST",
+			headers:{"content-type":"application/json", "X-CSRF-Token":csrfToken},
+			body:JSON.stringify({
+				label: byId("gpLabel").value.trim(),
+				expires_days: Number(byId("gpExpires").value),
+				note: byId("gpNote").value.trim(),
+				permissions: checkedPermsIn(byId("gpPermChecks")),
+			}),
+		});
+		guestPasses.unshift(res.pass);
+		renderGuestPasses();
+		const fullLink = location.origin + (res.activate_path || res.activate_api_path);
+		byId("gpCreatedCode").textContent = res.code;
+		byId("gpCreatedLink").textContent = fullLink;
+		byId("gpCreatedBox").classList.remove("hidden");
+		byId("gpLabel").value = "";
+		byId("gpNote").value = "";
+		byId("gpMsg").textContent = `Created Guest Pass for ${res.pass.label}.`;
+	}catch(error){ byId("gpMsg").textContent = error.message; }
+	finally{ btn.disabled = false; }
+});
+
 byId("downloadPolicyForm").addEventListener("submit", async event => {
     event.preventDefault();
-    const button = event.currentTarget.querySelector("button"); button.disabled = true;
+    const button = event.currentTarget.querySelector("button[type=submit]"); button.disabled = true;
     try{
-        const settings = await api("/api/admin/settings", {method:"PUT", headers:{"content-type":"application/json", "X-CSRF-Token":csrfToken}, body:JSON.stringify({public_rom_downloads:byId("publicRomDownloads").checked, browser_guests:byId("browserGuests").checked, browser_guests_registered:byId("browserGuestsRegistered").checked, browser_guest_hourly_limit:Number(byId("browserGuestHourlyLimit").value)})});
+        const guestPerms = byId("guestPermChecks") ? checkedPermsIn(byId("guestPermChecks")) : [];
+        const settings = await api("/api/admin/settings", {method:"PUT", headers:{"content-type":"application/json", "X-CSRF-Token":csrfToken}, body:JSON.stringify({public_rom_downloads:byId("publicRomDownloads").checked, browser_guests:byId("browserGuests").checked, browser_guests_registered:byId("browserGuestsRegistered").checked, browser_guest_hourly_limit:Number(byId("browserGuestHourlyLimit").value), guest_permissions:guestPerms})});
         byId("publicRomDownloads").checked = settings.public_rom_downloads;
         byId("browserGuests").checked = settings.browser_guests;
         byId("browserGuestsRegistered").checked = settings.browser_guests_registered;
         byId("browserGuestHourlyLimit").value = settings.browser_guest_hourly_limit;
+        if(byId("guestPermChecks")) renderPermCheckboxGrid(byId("guestPermChecks"), settings.guest_grantable_permissions || guestGrantablePerms, new Set(settings.guest_permissions || []));
         byId("downloadPolicyMsg").textContent = "Download and guest-play settings saved.";
     }catch(error){ byId("downloadPolicyMsg").textContent = error.message; }
     finally{ button.disabled = false; }
@@ -529,10 +705,16 @@ async function initialize(){
 		const [data, romData, opsData, inviteData, lifecycleData, eloData, highscoreData, phoneData] = await Promise.all([api("/api/admin/users"), api("/api/admin/roms"), api("/api/admin/operations"), api("/api/admin/invites"), api("/api/admin/lifecycle"), api("/api/admin/elo"), api("/api/admin/highscores"), api("/api/admin/phone").catch(() => null)]);
 		if(phoneData) renderAdminPhone(phoneData);
 		const settings = await api("/api/admin/settings");
+		const gpData = await api("/api/admin/guest-passes").catch(() => ({passes:[], grantable_permissions:[]}));
 		byId("publicRomDownloads").checked = settings.public_rom_downloads;
         byId("browserGuests").checked = settings.browser_guests;
         byId("browserGuestsRegistered").checked = settings.browser_guests_registered;
         byId("browserGuestHourlyLimit").value = settings.browser_guest_hourly_limit;
+		guestGrantablePerms = settings.guest_grantable_permissions || gpData.grantable_permissions || [];
+		guestPasses = gpData.passes || [];
+		if(byId("guestPermChecks")) renderPermCheckboxGrid(byId("guestPermChecks"), guestGrantablePerms, new Set(settings.guest_permissions || []));
+		if(byId("gpPermChecks")) renderPermCheckboxGrid(byId("gpPermChecks"), guestGrantablePerms, new Set());
+		renderGuestPasses();
 		permissionNames = data.permissions;
 		users = data.users;
 		officialRoms = romData.roms || [];
@@ -704,11 +886,23 @@ function renderRoms(){
 				if(marker){ roomId.value=marker.room_rom_id; build.value=String(marker.build); byId("romMsg").textContent=`Detected ${marker.room_rom_id} build ${marker.build} from replacement UZE.`; }
 			}catch(error){ byId("romMsg").textContent=error.message; replacement.value=""; }
 		});
-		fields.append(idWrap, titleWrap, buildWrap, versionWrap, fileNameWrap, descWrap, notesWrap, replacementWrap);
+		const channelWrap = document.createElement("label"); channelWrap.className = "romField"; channelWrap.textContent = "Release tier";
+		const channelSel = document.createElement("select"); channelSel.className = "in";
+		for(const [val, lbl] of [["official", "Official"], ["experimental", "WIP / Experimental"]]){
+			const o = document.createElement("option"); o.value = val; o.textContent = lbl; channelSel.appendChild(o);
+		}
+		channelSel.value = rom.channel || "official"; channelWrap.appendChild(channelSel);
+		const categoryWrap = document.createElement("label"); categoryWrap.className = "romField"; categoryWrap.textContent = "Category";
+		const categorySel = document.createElement("select"); categorySel.className = "in";
+		for(const [val, lbl] of [["games", "Games"], ["apps", "Apps & Tools"], ["emulators", "Emulators"]]){
+			const o = document.createElement("option"); o.value = val; o.textContent = lbl; categorySel.appendChild(o);
+		}
+		categorySel.value = rom.category || "games"; categoryWrap.appendChild(categorySel);
+		fields.append(idWrap, titleWrap, buildWrap, versionWrap, channelWrap, categoryWrap, fileNameWrap, descWrap, notesWrap, replacementWrap);
 
 		const meta = document.createElement("div"); meta.className = "hint romMeta";
 		meta.classList.add(rom.published ? "romPublished" : "romUnpublished");
-		meta.textContent = `${rom.published ? "PUBLISHED" : "UNPUBLISHED"} · Build ${rom.build} · ${rom.updater_compatible ? "Updater ready" : "Web only"} · ${formatBytes(rom.file_size)} · SHA-256 ${rom.sha256.slice(0,16)}… · Updated ${formatTime(rom.updated_at)} · Room hex ${rom.room_rom_id_hex}`;
+		meta.textContent = `${rom.published ? "PUBLISHED" : "UNPUBLISHED"} · ${(rom.channel || "official").toUpperCase()} · ${rom.category || "games"} · Build ${rom.build} · ${rom.updater_compatible ? "Updater ready" : "Web only"} · ${formatBytes(rom.file_size)} · SHA-256 ${rom.sha256.slice(0,16)}… · Updated ${formatTime(rom.updated_at)} · Room hex ${rom.room_rom_id_hex}`;
 
 		const actions = document.createElement("div"); actions.className = "romActions";
 		const save = document.createElement("button"); save.className = "btn primary"; save.type = "button"; save.textContent = "Update";
@@ -720,7 +914,7 @@ function renderRoms(){
 		save.addEventListener("click", async () => {
 			save.disabled = true; byId("romMsg").textContent = "";
 			try{
-				const body = {room_rom_id:roomId.value, build:Number(build.value), title:title.value, version:version.value, description:description.value, release_notes:releaseNotes.value, file_name:fileName.value};
+				const body = {room_rom_id:roomId.value, build:Number(build.value), title:title.value, version:version.value, channel:channelSel.value, category:categorySel.value, description:description.value, release_notes:releaseNotes.value, file_name:fileName.value};
 				if(replacement.files[0]) body.file_base64 = await fileToBase64(replacement.files[0]);
 				const result = await api(`/api/admin/roms/${rom.id}`, {method:"PUT", headers:{"content-type":"application/json", "X-CSRF-Token":csrfToken}, body:JSON.stringify(body)});
 				const index = officialRoms.findIndex(item => item.id === rom.id); if(index >= 0) officialRoms[index] = result.rom;
@@ -806,6 +1000,7 @@ byId("romCreateForm").addEventListener("submit", async event => {
 		const file = byId("romFile").files[0]; if(!file) throw new Error("Choose a ROM file.");
 		const result = await api("/api/admin/roms", {method:"POST", headers:{"content-type":"application/json", "X-CSRF-Token":csrfToken}, body:JSON.stringify({
 			room_rom_id:byId("romId").value, build:Number(byId("romBuild").value), title:byId("romTitle").value, version:byId("romVersion").value,
+			channel:byId("romChannel") ? byId("romChannel").value : "experimental", category:byId("romCategory") ? byId("romCategory").value : "games",
 			description:byId("romDescription").value, release_notes:byId("romReleaseNotes").value, file_name:file.name, file_base64:await fileToBase64(file)
 		})});
 		result.rom.releases = result.rom.releases || []; officialRoms.push(result.rom); officialRoms.sort((a,b)=>a.title.localeCompare(b.title));

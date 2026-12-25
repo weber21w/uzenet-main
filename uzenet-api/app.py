@@ -4,6 +4,7 @@ import base64
 import binascii
 import hashlib
 import hmac
+import html
 import io
 import json
 import os
@@ -589,6 +590,24 @@ class UzeNetApplication:
         return result
 
     @staticmethod
+    def _validate_rom_channel(value: object, default: str = "official") -> str:
+        if value in (None, ""):
+            return default
+        text = str(value).strip().lower()
+        if text not in ("official", "experimental"):
+            raise ValidationError("Channel must be official or experimental.")
+        return text
+
+    @staticmethod
+    def _validate_rom_category(value: object, default: str = "games") -> str:
+        if value in (None, ""):
+            return default
+        text = str(value).strip().lower()
+        if text not in ("games", "apps", "emulators"):
+            raise ValidationError("Category must be games, apps, or emulators.")
+        return text
+
+    @staticmethod
     def _public_rom_release(release: dict) -> dict:
         result = {key: value for key, value in release.items() if key != "stored_name"}
         result["download_url"] = (
@@ -678,6 +697,112 @@ class UzeNetApplication:
         if self.cookie_secure:
             attributes.append("Secure")
         return "Set-Cookie", "; ".join(attributes)
+
+    def _guest_pass_cookie(self, gp: dict) -> tuple[str, str]:
+        now = int(time.time())
+        max_age = 30 * 86400
+        if gp.get("expires_at"):
+            max_age = max(60, min(365 * 86400, int(gp["expires_at"]) - now))
+        payload = {"gpid": int(gp["id"]), "exp": now + max_age}
+        encoded = _b64(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
+        signature = hmac.new(
+            self.session_secret.encode("utf-8"),
+            b"gp:" + encoded.encode("ascii"),
+            hashlib.sha256,
+        ).digest()
+        value = f"{encoded}.{_b64(signature)}"
+        attributes = [
+            f"uzenet_guest_pass={value}",
+            "Path=/",
+            "HttpOnly",
+            "SameSite=Lax",
+            f"Max-Age={max_age}",
+        ]
+        if self.cookie_secure:
+            attributes.append("Secure")
+        return "Set-Cookie", "; ".join(attributes)
+
+    def _clear_guest_pass_cookie(self) -> tuple[str, str]:
+        attributes = [
+            "uzenet_guest_pass=",
+            "Path=/",
+            "HttpOnly",
+            "SameSite=Lax",
+            "Max-Age=0",
+        ]
+        if self.cookie_secure:
+            attributes.append("Secure")
+        return "Set-Cookie", "; ".join(attributes)
+
+    def _guest_pass_from_cookie(self, environ: dict) -> dict | None:
+        cookies = {}
+        for item in environ.get("HTTP_COOKIE", "").split(";"):
+            if "=" in item:
+                key, value = item.strip().split("=", 1)
+                cookies[key] = value
+        token = cookies.get("uzenet_guest_pass", "")
+        if "." not in token:
+            return None
+        encoded, signature = token.rsplit(".", 1)
+        expected = hmac.new(
+            self.session_secret.encode("utf-8"),
+            b"gp:" + encoded.encode("ascii"),
+            hashlib.sha256,
+        ).digest()
+        try:
+            if not hmac.compare_digest(expected, _unb64(signature)):
+                return None
+            payload = json.loads(_unb64(encoded))
+            if int(payload.get("exp", 0)) < int(time.time()):
+                return None
+            gpid = int(payload["gpid"])
+        except Exception:
+            return None
+        return self.store.get_active_guest_pass(gpid)
+
+    @staticmethod
+    def _guest_pass_html(gp: dict | None) -> bytes:
+        if not gp:
+            body = (
+                "<h1>Guest Pass Invalid or Expired</h1>"
+                "<p>This zero-registration guest pass link is invalid, expired, or has been revoked by the administrator.</p>"
+                "<p><a class='btn' href='/'>Return to UzeNet</a></p>"
+            )
+            title = "Guest Pass Invalid — UzeNet"
+        else:
+            lbl = html.escape(str(gp["label"]))
+            perms = gp.get("permissions") or []
+            pills = "".join(f"<span class='pill'>{html.escape(p)}</span>" for p in perms) or "<span class='pill'>Basic guest play</span>"
+            exp_txt = "No expiration" if not gp.get("expires_at") else time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(int(gp["expires_at"])))
+            has_files = "unos.files" in perms
+            files_btn = "<a class='btn' href='/unos-files'>Open H:/ Cloud Drive</a>" if has_files else ""
+            body = (
+                f"<h1>Welcome, {lbl}!</h1>"
+                "<p>Your <strong>zero-registration UzeNet Guest Pass</strong> is now active in this browser — no account, email, or password required.</p>"
+                f"<div class='pills'>{pills}</div>"
+                f"<p class='hint'>Status: Active · Expires: {html.escape(exp_txt)}</p>"
+                "<div class='acts'>"
+                "<a class='btn pri' href='/try/?rom=60'>Launch UNOS (Web Emulator)</a>"
+                f"{files_btn}"
+                "<a class='btn' href='/print/'>Web Print Bridge</a>"
+                "<button class='btn del' id='clearBtn' type='button'>Deactivate Pass</button>"
+                "</div>"
+                "<p class='hint' style='margin-top:14px;'>Using real Uzebox hardware? Type <code>login YOUR-PASS-CODE</code> in UNOS Cmd Shell or enter it in UNOS Network Menu.</p>"
+                "<script>document.getElementById('clearBtn').onclick=async()=>{"
+                "await fetch('/api/guest-pass/clear',{method:'POST',credentials:'same-origin'});"
+                "location.href='/';};</script>"
+            )
+            title = f"Guest Pass Active ({lbl}) — UzeNet"
+        return (
+            "<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'/>"
+            "<meta name='viewport' content='width=device-width,initial-scale=1'/>"
+            f"<title>{title}</title><link rel='stylesheet' href='/app.css'/>"
+            "<style>.gp-card{max-width:660px;margin:48px auto;padding:24px;background:#141a26;border:1px solid #263248;border-radius:14px;color:#e2e8f0;}"
+            ".pills{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0;}.pill{padding:4px 10px;border-radius:999px;background:#1e3a8a;color:#bfdbfe;font-size:13px;}"
+            ".acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;}.btn{padding:9px 14px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;text-decoration:none;cursor:pointer;font-weight:600;}"
+            ".btn.pri{background:#2563eb;border-color:#3b82f6;color:#fff;}.btn.del{border-color:#7f1d1d;color:#fecaca;}</style>"
+            "</head><body><div class='gp-card'>" + body + "</div></body></html>"
+        ).encode("utf-8")
 
     def _session(self, environ: dict) -> dict | None:
         cookies = {}
@@ -1422,6 +1547,97 @@ class UzeNetApplication:
                 )
                 return self._json(start_response, 200, {"user": updated})
 
+            if path == "/api/guest-pass/status" and method == "GET":
+                gp = self._guest_pass_from_cookie(environ)
+                if not gp:
+                    return self._json(start_response, 200, {"active": False})
+                return self._json(start_response, 200, {
+                    "active": True,
+                    "id": gp["id"],
+                    "label": gp["label"],
+                    "permissions": gp["permissions"],
+                    "expires_at": gp["expires_at"],
+                })
+
+            if path == "/api/guest-pass/clear" and method == "POST":
+                return self._json(start_response, 200, {"ok": True}, headers=[self._clear_guest_pass_cookie()])
+
+            if path.startswith("/api/guest-pass/activate/") and method == "GET":
+                raw_code = parse.unquote(path[len("/api/guest-pass/activate/"):]).strip().strip("/")
+                gp = self.store.verify_guest_pass_code(raw_code)
+                if not gp:
+                    body = self._guest_pass_html(None)
+                    start_response("404 Not Found", [("Content-Type", "text/html; charset=utf-8"), ("Content-Length", str(len(body))), ("Cache-Control", "no-store")])
+                    return [body]
+                body = self._guest_pass_html(gp)
+                start_response(
+                    "200 OK",
+                    [
+                        ("Content-Type", "text/html; charset=utf-8"),
+                        ("Content-Length", str(len(body))),
+                        ("Cache-Control", "no-store"),
+                        self._guest_pass_cookie(gp),
+                    ],
+                )
+                return [body]
+
+            if path == "/api/admin/guest-passes" and method == "GET":
+                self._require_admin(environ)
+                return self._json(start_response, 200, {
+                    "passes": self.store.list_guest_passes(),
+                    "grantable_permissions": self.store.browser_guest_settings()["guest_grantable_permissions"],
+                })
+
+            if path == "/api/admin/guest-passes" and method == "POST":
+                session, _ = self._require_admin(environ, csrf=True)
+                data = self._read_json(environ)
+                exp_days = data.get("expires_days", 0)
+                if exp_days in ("", None):
+                    exp_days = 0
+                elif isinstance(exp_days, str) and exp_days.isdigit():
+                    exp_days = int(exp_days)
+                created = self.store.create_guest_pass(
+                    int(session["uid"]),
+                    str(data.get("label", "")),
+                    data.get("permissions", []),
+                    exp_days,
+                    str(data.get("note", "")),
+                    self._remote_ip(environ),
+                )
+                return self._json(start_response, 201, {
+                    **created,
+                    "activate_path": "/guest/" + created["code"],
+                    "activate_api_path": "/api/guest-pass/activate/" + created["code"],
+                })
+
+            if path.startswith("/api/admin/guest-passes/"):
+                parts = path.strip("/").split("/")
+                if len(parts) == 5 and parts[4] == "revoke" and method == "POST":
+                    session, _ = self._require_admin(environ, csrf=True)
+                    try:
+                        pid = int(parts[3])
+                    except ValueError as exc:
+                        raise ValidationError("Invalid guest pass ID.") from exc
+                    updated = self.store.revoke_guest_pass(int(session["uid"]), pid, self._remote_ip(environ))
+                    return self._json(start_response, 200, {"pass": updated})
+                if len(parts) == 4 and method == "PUT":
+                    session, _ = self._require_admin(environ, csrf=True)
+                    try:
+                        pid = int(parts[3])
+                    except ValueError as exc:
+                        raise ValidationError("Invalid guest pass ID.") from exc
+                    data = self._read_json(environ)
+                    updated = self.store.update_guest_pass(int(session["uid"]), pid, data.get("permissions", []), self._remote_ip(environ))
+                    return self._json(start_response, 200, {"pass": updated})
+                if len(parts) == 4 and method == "DELETE":
+                    session, _ = self._require_admin(environ, csrf=True)
+                    try:
+                        pid = int(parts[3])
+                    except ValueError as exc:
+                        raise ValidationError("Invalid guest pass ID.") from exc
+                    self.store.delete_guest_pass(int(session["uid"]), pid, self._remote_ip(environ))
+                    return self._json(start_response, 200, {"ok": True})
+
             if path == "/api/admin/settings" and method in ("GET", "PUT"):
                 session, _ = self._require_admin(environ, csrf=method == "PUT")
                 if method == "PUT":
@@ -1459,6 +1675,8 @@ class UzeNetApplication:
                 version = self._validate_rom_text(data.get("version"), "Version", 32)
                 description = self._validate_rom_text(data.get("description"), "Description", 240)
                 release_notes = self._validate_rom_text(data.get("release_notes"), "Release notes", 1000)
+                channel = self._validate_rom_channel(data.get("channel"), "experimental")
+                category = self._validate_rom_category(data.get("category"), "games")
                 file_name = self._validate_rom_file_name(data.get("file_name"))
                 blob = self._decode_rom_upload(data.get("file_base64"))
                 if self.store.get_official_rom_by_room_id(room_rom_id, include_unpublished=True):
@@ -1477,6 +1695,7 @@ class UzeNetApplication:
                     rom = self.store.create_official_rom(
                         int(session["uid"]), room_rom_id, build, title, version, description, release_notes,
                         file_name, stored_name, len(blob), sha256, remote_ip,
+                        channel=channel, category=category,
                     )
                 except Exception:
                     self._remove_rom_file(stored_name)
@@ -1504,6 +1723,8 @@ class UzeNetApplication:
                 version = self._validate_rom_text(data.get("version", existing["version"]), "Version", 32)
                 description = self._validate_rom_text(data.get("description", existing["description"]), "Description", 240)
                 release_notes = self._validate_rom_text(data.get("release_notes", existing.get("release_notes", "")), "Release notes", 1000)
+                channel = self._validate_rom_channel(data.get("channel"), str(existing.get("channel") or "official"))
+                category = self._validate_rom_category(data.get("category"), str(existing.get("category") or "games"))
                 file_name = self._validate_rom_file_name(data.get("file_name", existing["file_name"]))
                 replacement = None
                 stored_name = None
@@ -1534,6 +1755,7 @@ class UzeNetApplication:
                     rom = self.store.update_official_rom(
                         int(session["uid"]), rom_id, room_rom_id, build, title, version,
                         description, release_notes, file_name, stored_name, file_size, sha256, remote_ip,
+                        channel=channel, category=category,
                     )
                 except Exception:
                     if stored_name:
@@ -1646,13 +1868,21 @@ class UzeNetApplication:
 
             if path == "/api/roms" and method == "GET":
                 self._require_rom_access(environ)
+                query = parse.parse_qs(environ.get("QUERY_STRING", ""), keep_blank_values=False)
+                q_channel = (query.get("channel") or [""])[0].strip().lower()
+                q_category = (query.get("category") or [""])[0].strip().lower()
+                items = self.store.list_official_roms()
+                if q_channel in ("official", "experimental"):
+                    items = [item for item in items if item.get("channel", "official") == q_channel]
+                if q_category in ("games", "apps", "emulators"):
+                    items = [item for item in items if item.get("category", "games") == q_category]
                 return self._json(
                     start_response,
                     200,
                     {
                         "format": "UZENET-OFFICIAL-ROM-SET",
                         "format_version": 3,
-                        "roms": [self._public_rom(item) for item in self.store.list_official_roms()],
+                        "roms": [self._public_rom(item) for item in items],
                     },
                 )
 

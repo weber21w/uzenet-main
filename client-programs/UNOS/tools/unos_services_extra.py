@@ -1212,7 +1212,12 @@ class UzeMail80Session(Tui80Base):
                 self.view = 0
                 self.render(full=False)
             elif k in (ord("r"), ord("R")):
-                if not self._user():
+                try:
+                    import unos_services as _usvc_m
+                    can_mail = bool(self._user()) or _usvc_m.user_has_unos_perm(None, "chat.use")
+                except Exception:
+                    can_mail = bool(self._user())
+                if not can_mail:
                     self.status = "Guests cannot send mail — log in first!"
                     self.view = 0
                 elif self.cur_msg:
@@ -1257,7 +1262,12 @@ class UzeMail80Session(Tui80Base):
             self._reload()
             self.render(full=False)
         elif k in (ord("c"), ord("C")):
-            if not self._user():
+            try:
+                import unos_services as _usvc_m
+                can_mail = bool(self._user()) or _usvc_m.user_has_unos_perm(None, "chat.use")
+            except Exception:
+                can_mail = bool(self._user())
+            if not can_mail:
                 self.status = "Guest mode is read-only. Log in via Cmd Shell to send mail!"
             else:
                 self.comp_to = ""

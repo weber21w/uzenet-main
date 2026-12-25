@@ -32,27 +32,149 @@ import urllib.parse
 import urllib.request
 
 
-def _read_session_secret() -> str:
-    sec = os.environ.get("UZENET_SESSION_SECRET", "").strip()
-    if sec:
-        return sec
+def _read_env_key(env_name: str) -> str:
+    val = os.environ.get(env_name, "").strip()
+    if val:
+        return val
     if os.path.isfile("/etc/uzenet/api.env"):
         try:
             for line in open("/etc/uzenet/api.env", encoding="utf-8", errors="ignore"):
                 line = line.strip()
-                if line.startswith("UZENET_SESSION_SECRET="):
+                if line.startswith(env_name + "="):
                     return line.split("=", 1)[1].strip().strip("'\"")
         except Exception:
             pass
     return ""
 
 
-def _unb64(text: str) -> bytes:
-    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+def _read_session_secret() -> str:
+    return _read_env_key("UZENET_SESSION_SECRET")
 
 
-def verify_uzenet_session_info(cookie_header: str) -> dict | None:
-    """Verify uzenet_session HMAC cookie; returns {uid, user, is_admin} for active non-guest accounts only."""
+def _read_device_pepper() -> str:
+    return _read_env_key("UZENET_DEVICE_PEPPER")
+
+
+def _accounts_db_path() -> str:
+    return os.environ.get("UZENET_ACCOUNTS_DB") or "/var/lib/uzenet/accounts.db"
+
+
+def get_global_guest_permissions() -> set[str]:
+    """Read admin-configured global guest restricted permissions (all default OFF!)."""
+    db_path = _accounts_db_path()
+    if not os.path.isfile(db_path):
+        return set()
+    try:
+        con = sqlite3.connect(db_path, timeout=2.0)
+        try:
+            row = con.execute("SELECT value FROM site_settings WHERE key='guest_permissions'").fetchone()
+            if not row or not row[0]:
+                return set()
+            parsed = json.loads(row[0])
+            if isinstance(parsed, list):
+                return {str(p) for p in parsed if isinstance(p, str) and p not in ("admin.access", "developer.upload")}
+        finally:
+            con.close()
+    except Exception:
+        pass
+    return set()
+
+
+def parse_guest_pass_user(user: str | None) -> tuple[int, str] | None:
+    """Parse synthetic UNOS Guest Pass identity 'gp:<id>:<label>'."""
+    if not user or not isinstance(user, str) or not user.startswith("gp:"):
+        return None
+    parts = user.split(":", 2)
+    if len(parts) != 3 or not parts[1].isdigit():
+        return None
+    return int(parts[1]), parts[2]
+
+
+def display_user_label(user: str | None) -> str:
+    gp = parse_guest_pass_user(user)
+    if gp:
+        return gp[1]
+    return user if user else "Guest"
+
+
+def _load_active_guest_pass_by_id(pass_id: int) -> dict | None:
+    db_path = _accounts_db_path()
+    if not os.path.isfile(db_path):
+        return None
+    now = int(time.time())
+    try:
+        con = sqlite3.connect(db_path, timeout=2.0)
+        try:
+            row = con.execute(
+                "SELECT id, label, permissions, expires_at, revoked_at FROM guest_passes WHERE id=?",
+                (int(pass_id),),
+            ).fetchone()
+            if not row:
+                return None
+            pid, lbl, raw_p, exp, rev = row
+            if rev is not None:
+                return None
+            if exp is not None and int(exp) <= now:
+                return None
+            try:
+                perms = {str(p) for p in json.loads(raw_p or "[]") if isinstance(p, str) and p not in ("admin.access", "developer.upload")}
+            except Exception:
+                perms = set()
+            return {"id": int(pid), "label": str(lbl), "permissions": perms, "expires_at": int(exp) if exp is not None else None}
+        finally:
+            con.close()
+    except Exception:
+        return None
+
+
+def verify_guest_pass_code(code: str) -> dict | None:
+    """Verify a cleartext Guest Pass code (e.g. GP-XXXX-XXXX) against accounts.db."""
+    norm = re.sub(r"[^A-Za-z0-9]", "", (code or "")).upper()
+    if len(norm) < 8 or len(norm) > 24:
+        return None
+    pepper = _read_device_pepper()
+    db_path = _accounts_db_path()
+    if not pepper or not os.path.isfile(db_path):
+        return None
+    digest = hmac.new(pepper.encode("utf-8"), b"guest-pass:" + norm.encode("ascii"), hashlib.sha256).hexdigest()
+    now = int(time.time())
+    try:
+        con = sqlite3.connect(db_path, timeout=2.0)
+        try:
+            row = con.execute(
+                "SELECT id, label, permissions, expires_at, revoked_at FROM guest_passes WHERE code_hash=?",
+                (digest,),
+            ).fetchone()
+            if not row:
+                return None
+            pid, lbl, raw_p, exp, rev = row
+            if rev is not None or (exp is not None and int(exp) <= now):
+                return None
+            try:
+                perms = {str(p) for p in json.loads(raw_p or "[]") if isinstance(p, str) and p not in ("admin.access", "developer.upload")}
+            except Exception:
+                perms = set()
+            try:
+                con.execute("UPDATE guest_passes SET last_used_at=? WHERE id=?", (now, int(pid)))
+                con.commit()
+            except Exception:
+                pass
+            return {
+                "id": int(pid),
+                "label": str(lbl),
+                "user": f"gp:{int(pid)}:{lbl}",
+                "storage_user": f"_gp_{int(pid)}",
+                "permissions": perms,
+                "expires_at": int(exp) if exp is not None else None,
+            }
+        finally:
+            con.close()
+    except Exception:
+        return None
+
+
+def verify_guest_pass_cookie(cookie_header: str) -> dict | None:
+    """Verify uzenet_guest_pass HMAC cookie and confirm pass is still active in accounts.db."""
     if not cookie_header:
         return None
     secret = _read_session_secret()
@@ -62,73 +184,217 @@ def verify_uzenet_session_info(cookie_header: str) -> dict | None:
     for item in cookie_header.split(";"):
         if "=" in item:
             k, v = item.strip().split("=", 1)
-            if k == "uzenet_session":
+            if k == "uzenet_guest_pass":
                 token = v.strip()
                 break
     if "." not in token:
         return None
     encoded, sig = token.rsplit(".", 1)
-    expected = hmac.new(secret.encode("utf-8"), encoded.encode("ascii"), hashlib.sha256).digest()
+    expected = hmac.new(secret.encode("utf-8"), b"gp:" + encoded.encode("ascii"), hashlib.sha256).digest()
     try:
         if not hmac.compare_digest(expected, _unb64(sig)):
             return None
         payload = json.loads(_unb64(encoded))
         if int(payload.get("exp", 0)) < int(time.time()):
             return None
-        uid = int(payload["uid"])
+        gpid = int(payload["gpid"])
     except Exception:
         return None
-    db_path = os.environ.get("UZENET_ACCOUNTS_DB") or "/var/lib/uzenet/accounts.db"
-    if not os.path.isfile(db_path):
+    gp = _load_active_guest_pass_by_id(gpid)
+    if not gp:
         return None
+    return {
+        "id": gp["id"],
+        "label": gp["label"],
+        "user": f"gp:{gp['id']}:{gp['label']}",
+        "storage_user": f"_gp_{gp['id']}",
+        "permissions": gp["permissions"],
+        "expires_at": gp["expires_at"],
+    }
+
+
+def user_has_unos_perm(user: str | None, perm: str) -> bool:
+    """Unified permission check across registered users, Guest Passes, and global guest toggles."""
+    if perm in ("admin.access", "developer.upload"):
+        return False
+    gp = parse_guest_pass_user(user)
+    if gp:
+        info = _load_active_guest_pass_by_id(gp[0])
+        if not info:
+            return False
+        return (perm in info["permissions"]) or (perm in get_global_guest_permissions())
+    if not user:
+        return perm in get_global_guest_permissions()
+    db_path = _accounts_db_path()
+    if not os.path.isfile(db_path):
+        return False
     try:
         con = sqlite3.connect(db_path, timeout=2.0)
         try:
             row = con.execute(
-                "SELECT display_name FROM users WHERE id=? AND status='active'", (uid,)
+                "SELECT id FROM users WHERE lower(display_name)=lower(?) AND status='active'",
+                (user,),
             ).fetchone()
             if not row:
-                return None
-            # Reject ephemeral browser guests from personal H:/ cloud storage!
-            try:
-                if con.execute("SELECT 1 FROM browser_guests WHERE user_id=?", (uid,)).fetchone():
-                    return None
-            except sqlite3.OperationalError:
-                pass
-            is_admin = False
-            try:
-                if con.execute("SELECT 1 FROM account_founders WHERE user_id=?", (uid,)).fetchone():
-                    is_admin = True
-            except sqlite3.OperationalError:
-                pass
-            if not is_admin:
-                try:
-                    if con.execute(
-                        "SELECT 1 FROM user_permissions WHERE user_id=? AND permission='admin.access'", (uid,)
-                    ).fetchone():
-                        is_admin = True
-                except sqlite3.OperationalError:
-                    pass
-            can_files = is_admin
-            if not can_files:
-                try:
-                    if con.execute(
-                        "SELECT 1 FROM user_permissions WHERE user_id=? AND permission='unos.files'", (uid,)
-                    ).fetchone():
-                        can_files = True
-                except sqlite3.OperationalError:
-                    pass
-            return {"uid": uid, "user": str(row[0]), "is_admin": is_admin, "can_files": can_files}
+                return False
+            uid = int(row[0])
+            is_bg = bool(con.execute("SELECT 1 FROM browser_guests WHERE user_id=?", (uid,)).fetchone())
+            if not is_bg and con.execute("SELECT 1 FROM account_founders WHERE user_id=?", (uid,)).fetchone():
+                return True
+            if not is_bg and con.execute(
+                "SELECT 1 FROM user_permissions WHERE user_id=? AND permission='admin.access'", (uid,)
+            ).fetchone():
+                return True
+            if con.execute(
+                "SELECT 1 FROM user_permissions WHERE user_id=? AND permission=?", (uid, perm)
+            ).fetchone():
+                return True
+            if is_bg and perm in get_global_guest_permissions():
+                return True
+            return False
         finally:
             con.close()
     except Exception:
-        return None
+        return False
+
+
+def resolve_unos_storage_user(user: str | None) -> str | None:
+    """Map UNOS identity to its H:/ storage directory key (or None if read-only guest)."""
+    gp = parse_guest_pass_user(user)
+    if gp:
+        return f"_gp_{gp[0]}" if user_has_unos_perm(user, "unos.files") else None
+    if not user:
+        return "_guest_shared" if ("unos.files" in get_global_guest_permissions()) else None
+    return user
+
+
+def _unb64(text: str) -> bytes:
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
+def verify_uzenet_session_info(cookie_header: str) -> dict | None:
+    """Verify uzenet_session cookie, uzenet_guest_pass cookie, or global guest unos.files toggle."""
+    secret = _read_session_secret()
+    token = ""
+    if cookie_header and secret:
+        for item in cookie_header.split(";"):
+            if "=" in item:
+                k, v = item.strip().split("=", 1)
+                if k == "uzenet_session":
+                    token = v.strip()
+                    break
+    if "." in token and secret:
+        encoded, sig = token.rsplit(".", 1)
+        expected = hmac.new(secret.encode("utf-8"), encoded.encode("ascii"), hashlib.sha256).digest()
+        try:
+            if hmac.compare_digest(expected, _unb64(sig)):
+                payload = json.loads(_unb64(encoded))
+                if int(payload.get("exp", 0)) >= int(time.time()):
+                    uid = int(payload["uid"])
+                    db_path = _accounts_db_path()
+                    if os.path.isfile(db_path):
+                        con = sqlite3.connect(db_path, timeout=2.0)
+                        try:
+                            row = con.execute(
+                                "SELECT display_name FROM users WHERE id=? AND status='active'", (uid,)
+                            ).fetchone()
+                            if row:
+                                is_bg = False
+                                try:
+                                    is_bg = bool(con.execute("SELECT 1 FROM browser_guests WHERE user_id=?", (uid,)).fetchone())
+                                except sqlite3.OperationalError:
+                                    pass
+                                if not is_bg:
+                                    is_admin = False
+                                    try:
+                                        if con.execute("SELECT 1 FROM account_founders WHERE user_id=?", (uid,)).fetchone():
+                                            is_admin = True
+                                    except sqlite3.OperationalError:
+                                        pass
+                                    if not is_admin:
+                                        try:
+                                            if con.execute(
+                                                "SELECT 1 FROM user_permissions WHERE user_id=? AND permission='admin.access'", (uid,)
+                                            ).fetchone():
+                                                is_admin = True
+                                        except sqlite3.OperationalError:
+                                            pass
+                                    can_files = is_admin
+                                    if not can_files:
+                                        try:
+                                            if con.execute(
+                                                "SELECT 1 FROM user_permissions WHERE user_id=? AND permission='unos.files'", (uid,)
+                                            ).fetchone():
+                                                can_files = True
+                                        except sqlite3.OperationalError:
+                                            pass
+                                    uname = str(row[0])
+                                    return {"uid": uid, "user": uname, "storage_user": uname, "is_admin": is_admin, "can_files": can_files}
+                        finally:
+                            con.close()
+        except Exception:
+            pass
+
+    # Fallback 1: Active zero-registration Guest Pass cookie
+    gp = verify_guest_pass_cookie(cookie_header)
+    if gp:
+        can_files = ("unos.files" in gp["permissions"]) or ("unos.files" in get_global_guest_permissions())
+        return {
+            "uid": 0,
+            "user": f"{gp['label']} (Guest Pass)",
+            "storage_user": gp["storage_user"],
+            "is_admin": False,
+            "is_guest_pass": True,
+            "can_files": can_files,
+        }
+
+    # Fallback 2: Global default-OFF guest unos.files toggle (shared sandbox)
+    if "unos.files" in get_global_guest_permissions():
+        return {
+            "uid": 0,
+            "user": "Guest (Shared H:/)",
+            "storage_user": "_guest_shared",
+            "is_admin": False,
+            "is_guest_shared": True,
+            "can_files": True,
+        }
+    return None
 
 
 def verify_uzenet_session_cookie(cookie_header: str) -> str | None:
-    """Verify uzenet_session HMAC cookie and return display_name (registered non-guest accounts only)."""
-    info = verify_uzenet_session_info(cookie_header)
-    return info["user"] if info else None
+    """Verify uzenet_session or uzenet_guest_pass cookie and return UNOS user identity."""
+    secret = _read_session_secret()
+    if cookie_header and secret:
+        token = ""
+        for item in cookie_header.split(";"):
+            if "=" in item:
+                k, v = item.strip().split("=", 1)
+                if k == "uzenet_session":
+                    token = v.strip()
+                    break
+        if "." in token:
+            encoded, sig = token.rsplit(".", 1)
+            expected = hmac.new(secret.encode("utf-8"), encoded.encode("ascii"), hashlib.sha256).digest()
+            try:
+                if hmac.compare_digest(expected, _unb64(sig)):
+                    payload = json.loads(_unb64(encoded))
+                    if int(payload.get("exp", 0)) >= int(time.time()):
+                        uid = int(payload["uid"])
+                        db_path = _accounts_db_path()
+                        if os.path.isfile(db_path):
+                            con = sqlite3.connect(db_path, timeout=2.0)
+                            try:
+                                row = con.execute("SELECT display_name FROM users WHERE id=? AND status='active'", (uid,)).fetchone()
+                                if row and not con.execute("SELECT 1 FROM browser_guests WHERE user_id=?", (uid,)).fetchone():
+                                    return str(row[0])
+                            finally:
+                                con.close()
+            except Exception:
+                pass
+    gp = verify_guest_pass_cookie(cookie_header)
+    if gp:
+        return gp["user"]
+    return None
 
 
 def read_live_room_summary() -> dict:
@@ -2349,9 +2615,10 @@ def handle_files_http(conn, req_bytes: bytes, netfs_ref, script_dir: pathlib.Pat
             if netfs_ref is None:
                 _http_json(conn, "500 Internal Server Error", {"error": "NetFS unavailable"})
                 return
-            scope_root = netfs_ref.user_root(sess["user"])
+            storage_u = sess.get("storage_user") or sess["user"]
+            scope_root = netfs_ref.user_root(storage_u)
             quota_root = scope_root
-            quota = _USER_QUOTA_BYTES
+            quota = (16 * 1024 * 1024) if sess.get("is_guest_shared") else _USER_QUOTA_BYTES
             if scope == "saves":
                 scope = "home"
                 rel_dir = ("SAVES/" + rel_dir.strip("/")).strip("/") if rel_dir else "SAVES"

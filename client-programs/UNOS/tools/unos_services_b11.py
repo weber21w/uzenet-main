@@ -140,25 +140,9 @@ def _dec_key_secret(value: str, secret: str) -> str:
 
 
 def _user_has_hosted_agent_perm(user: str | None) -> bool:
-    if not user:
-        return False
-    dbp = os.environ.get("UZENET_ACCOUNTS_DB") or "/var/lib/uzenet/accounts.db"
-    if not os.path.isfile(dbp):
-        return False
     try:
-        con = sqlite3.connect(dbp, timeout=2.0)
-        try:
-            row = con.execute("SELECT id FROM users WHERE lower(display_name)=lower(?) AND status='active'", (user,)).fetchone()
-            if not row:
-                return False
-            uid = int(row[0])
-            if con.execute("SELECT 1 FROM browser_guests WHERE user_id=?", (uid,)).fetchone():
-                return False
-            if con.execute("SELECT 1 FROM account_founders WHERE user_id=?", (uid,)).fetchone():
-                return True
-            return bool(con.execute("SELECT 1 FROM user_permissions WHERE user_id=? AND permission='unos.agent'", (uid,)).fetchone())
-        finally:
-            con.close()
+        import unos_services as _usvc_a
+        return _usvc_a.user_has_unos_perm(user, "unos.agent")
     except Exception:
         return False
 

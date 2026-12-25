@@ -645,6 +645,14 @@ class AuthBackend:
 
     def authenticate(self, username: str, password: str) -> str | None:
         uname = username.strip()
+        # 0. Zero-registration Guest Pass code (e.g. login GP-XXXX-XXXX)
+        if uname.upper().startswith("GP-") or (len(uname) >= 8 and uname.upper().startswith("GP") and not password):
+            try:
+                gp = _usvc.verify_guest_pass_code(uname)
+                if gp:
+                    return str(gp["user"])
+            except Exception:
+                pass
         if not self.USER_RE.match(uname) or not password:
             return None
         # 1. Check uzenet-api SQLite accounts DB (real registered UzeNet accounts)
@@ -717,7 +725,9 @@ class NetFsManager:
                     (self.shared_dir / fname).write_bytes(data)
 
     def user_root(self, username: str) -> pathlib.Path:
-        safe = re.sub(r"[^A-Za-z0-9_-]", "_", username.lower())
+        resolved = _usvc.resolve_unos_storage_user(username)
+        eff = resolved or username
+        safe = re.sub(r"[^A-Za-z0-9_-]", "_", str(eff).lower())
         p = (self.users_dir / safe).resolve()
         if self.users_dir.resolve() not in p.parents:
             raise ValueError("Invalid user dir")
@@ -760,9 +770,10 @@ class NetFsManager:
             p = p.lstrip("/")
 
         if drive == "H":
-            if not user:
+            storage_u = _usvc.resolve_unos_storage_user(user)
+            if not storage_u:
                 raise PermissionError("403 Guest: S:/ RO (login user pass)")
-            base = self.user_root(user)
+            base = self.user_root(storage_u)
         else:
             drive = "S"
             base = self.shared_dir
@@ -812,7 +823,7 @@ class NetFsManager:
         return drive, base, target, rel
 
     def check_write_allowed(self, user: str | None, drive: str):
-        if not user:
+        if not _usvc.resolve_unos_storage_user(user):
             raise PermissionError("403 Guest: read-only S:/")
         if drive != "H":
             raise PermissionError("403 S:/ Shared Drive is RO")
@@ -1623,8 +1634,22 @@ class Stream3Session:
 
         try:
             if op == "login":
-                if len(args) < 2:
-                    self._emit_line("Use: login <user> <pass>")
+                if len(args) == 1 and args[0].upper().startswith("GP"):
+                    authed = NETFS.auth.authenticate(args[0], "")
+                    if authed:
+                        self.user = authed
+                        lbl = _usvc.display_user_label(authed)
+                        if _usvc.resolve_unos_storage_user(authed):
+                            self.drive = "H"
+                            self.subdir = ""
+                            NETFS.user_root(authed)
+                            self._emit_line(f"OK Pass {lbl}: H:/ RW ready")
+                        else:
+                            self._emit_line(f"OK Pass {lbl}: active")
+                    else:
+                        self._emit_line("401 Invalid/expired Guest Pass")
+                elif len(args) < 2:
+                    self._emit_line("Use: login <user> <pass> or login GP-XXXX-XXXX")
                 else:
                     authed = NETFS.auth.authenticate(args[0], args[1])
                     if authed:
@@ -1632,7 +1657,7 @@ class Stream3Session:
                         self.drive = "H"
                         self.subdir = ""
                         NETFS.user_root(authed)
-                        self._emit_line(f"OK {authed}: H:/ RW ready")
+                        self._emit_line(f"OK {_usvc.display_user_label(authed)}: H:/ RW ready")
                     else:
                         self._emit_line("401 Invalid user/password")
             elif op == "logout":

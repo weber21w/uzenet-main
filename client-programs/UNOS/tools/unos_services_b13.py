@@ -151,31 +151,10 @@ def vnc_des_response(password: str, challenge16: bytes) -> bytes:
 # Permission & Strict SSRF Validation
 # =========================================================================
 def user_has_vnc_perm(user: str | None, netfs=None) -> bool:
-    """Check whether signed-in user has 'unos.vnc' permission in accounts.db."""
-    if not user:
-        return False
-    db_path = None
-    if netfs is not None and getattr(netfs, "auth", None) is not None:
-        db_path = getattr(netfs.auth, "accounts_db", None)
-    if not db_path:
-        db_path = os.environ.get("UZENET_ACCOUNTS_DB", "/var/lib/uzenet/accounts.db")
-    p = pathlib.Path(db_path)
-    if not p.is_file():
-        return False
+    """Check whether signed-in user, Guest Pass, or global guest toggle grants 'unos.vnc'."""
     try:
-        con = sqlite3.connect(str(p), timeout=2.0)
-        try:
-            row = con.execute("SELECT id FROM users WHERE LOWER(username)=LOWER(?)", (user,)).fetchone()
-            if not row:
-                return False
-            uid = row[0]
-            r2 = con.execute(
-                "SELECT 1 FROM user_permissions WHERE user_id=? AND permission IN ('unos.vnc', 'admin.access')",
-                (uid,),
-            ).fetchone()
-            return bool(r2)
-        finally:
-            con.close()
+        import unos_services as _usvc_v
+        return _usvc_v.user_has_unos_perm(user, "unos.vnc")
     except Exception:
         return False
 

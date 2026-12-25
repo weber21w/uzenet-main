@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import json
 import re
 import secrets
 import sqlite3
@@ -28,10 +29,27 @@ KNOWN_PERMISSIONS = (
     "browser.use",
     "unos.files",
     "unos.agent",
+    "unos.vnc",
     "developer.upload",
     "admin.access",
 )
 DEFAULT_PERMISSIONS = KNOWN_PERMISSIONS[:11] + ("browser.use",)
+GUEST_GRANTABLE_PERMISSIONS = (
+    "unos.files",
+    "unos.agent",
+    "unos.vnc",
+    "phone.use",
+    "browser.use",
+    "chat.use",
+    "lichess.use",
+    "ssh.use",
+    "sideload.use",
+    "updater.use",
+    "scores.submit",
+    "external.proxy",
+)
+GUEST_PASS_LABEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _-]{1,12}$")
+GUEST_PASS_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 NAME_RE = re.compile(r"^[A-Za-z0-9_-]{3,13}$")
 NAME_ALIAS_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 SIP_HOST_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,126}[A-Za-z0-9])?$")
@@ -216,9 +234,19 @@ class AccountStore:
     def browser_guest_settings(self):
         with self.connect() as db:
             values = dict(db.execute("SELECT key,value FROM site_settings"))
+        raw_perms = values.get("guest_permissions", "[]")
+        try:
+            parsed = json.loads(raw_perms) if raw_perms else []
+        except Exception:
+            parsed = []
+        if not isinstance(parsed, list):
+            parsed = []
+        guest_perms = [p for p in GUEST_GRANTABLE_PERMISSIONS if p in parsed]
         return {**{key: values.get(key) == "1" for key in
                 ("browser_guests", "browser_guests_registered")},
-                "browser_guest_hourly_limit": int(values.get("browser_guest_hourly_limit", "30"))}
+                "browser_guest_hourly_limit": int(values.get("browser_guest_hourly_limit", "30")),
+                "guest_permissions": guest_perms,
+                "guest_grantable_permissions": list(GUEST_GRANTABLE_PERMISSIONS)}
 
     def set_browser_guest_settings(self, data, user_id, remote_ip):
         keys = ("browser_guests", "browser_guests_registered")
@@ -228,6 +256,15 @@ class AccountStore:
         for key in keys:
             if key in data and type(data[key]) is not bool:
                 raise ValidationError(key + " must be a boolean.")
+        clean_perms = None
+        if "guest_permissions" in data:
+            raw_p = data["guest_permissions"]
+            if not isinstance(raw_p, list) or not all(isinstance(p, str) for p in raw_p):
+                raise ValidationError("guest_permissions must be a list of permission names.")
+            invalid = [p for p in raw_p if p not in GUEST_GRANTABLE_PERMISSIONS]
+            if invalid:
+                raise ValidationError("Permission not grantable to guests: " + ", ".join(invalid))
+            clean_perms = [p for p in GUEST_GRANTABLE_PERMISSIONS if p in raw_p]
         with self.connect() as db:
             for key in (*keys, limit_key):
                 if key not in data: continue
@@ -235,6 +272,173 @@ class AccountStore:
                            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                            (key, str(data[key]) if key == limit_key else ("1" if data[key] else "0")))
                 self._audit(db, "admin." + key, user_id, remote_ip, str(data[key]))
+            if clean_perms is not None:
+                enc = json.dumps(clean_perms, separators=(",", ":"))
+                db.execute("INSERT INTO site_settings(key,value) VALUES('guest_permissions',?) "
+                           "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (enc,))
+                self._audit(db, "admin.guest_permissions", user_id, remote_ip, ",".join(clean_perms) or "none")
+
+    @staticmethod
+    def _normalize_guest_pass_code(code: str) -> str:
+        return re.sub(r"[^A-Za-z0-9]", "", (code or "")).upper()
+
+    def _hash_guest_pass(self, code: str) -> str:
+        norm = self._normalize_guest_pass_code(code)
+        return hmac.new(self.device_pepper, b"guest-pass:" + norm.encode("ascii"), hashlib.sha256).hexdigest()
+
+    @staticmethod
+    def _validate_guest_perms(raw_perms) -> list[str]:
+        if not isinstance(raw_perms, list) or not all(isinstance(p, str) for p in raw_perms):
+            raise ValidationError("permissions must be a list of permission names.")
+        invalid = [p for p in raw_perms if p not in GUEST_GRANTABLE_PERMISSIONS]
+        if invalid:
+            raise ValidationError("Permission not grantable to guests: " + ", ".join(invalid))
+        return [p for p in GUEST_GRANTABLE_PERMISSIONS if p in raw_perms]
+
+    @staticmethod
+    def _guest_pass_view(row: sqlite3.Row) -> dict:
+        now = int(time.time())
+        try:
+            perms = json.loads(row["permissions"] or "[]")
+        except Exception:
+            perms = []
+        perms = [p for p in GUEST_GRANTABLE_PERMISSIONS if p in perms]
+        exp = int(row["expires_at"]) if row["expires_at"] is not None else None
+        rev = int(row["revoked_at"]) if row["revoked_at"] is not None else None
+        active = (rev is None) and (exp is None or exp > now)
+        return {
+            "id": int(row["id"]),
+            "label": str(row["label"]),
+            "code_hint": str(row["code_hint"] or ""),
+            "permissions": perms,
+            "note": str(row["note"] or ""),
+            "created_at": int(row["created_at"]),
+            "expires_at": exp,
+            "revoked_at": rev,
+            "last_used_at": int(row["last_used_at"]) if row["last_used_at"] is not None else None,
+            "active": active,
+        }
+
+    def list_guest_passes(self) -> list[dict]:
+        with self.connect() as db:
+            rows = db.execute(
+                "SELECT id,label,code_hint,permissions,note,created_at,expires_at,revoked_at,last_used_at "
+                "FROM guest_passes ORDER BY id DESC"
+            ).fetchall()
+        return [self._guest_pass_view(r) for r in rows]
+
+    def create_guest_pass(
+        self,
+        admin_uid: int,
+        label: str,
+        permissions: list[str],
+        expires_days: int | None,
+        note: str,
+        remote_ip: str,
+    ) -> dict:
+        clean_label = (label or "").strip()
+        if not GUEST_PASS_LABEL_RE.match(clean_label):
+            raise ValidationError("Guest label must be 2 to 13 characters (letters, digits, spaces, _ or -).")
+        clean_perms = self._validate_guest_perms(permissions)
+        clean_note = (note or "").strip()[:160]
+        now = int(time.time())
+        exp = None
+        if expires_days is not None and expires_days != 0:
+            if type(expires_days) is not int or not (1 <= expires_days <= 3650):
+                raise ValidationError("expires_days must be 0 (never) or 1..3650.")
+            exp = now + expires_days * 86400
+        part1 = "".join(secrets.choice(GUEST_PASS_ALPHABET) for _ in range(4))
+        part2 = "".join(secrets.choice(GUEST_PASS_ALPHABET) for _ in range(4))
+        code = f"GP-{part1}-{part2}"
+        code_hash = self._hash_guest_pass(code)
+        with self.connect() as db:
+            cur = db.execute(
+                "INSERT INTO guest_passes(label,code_hash,code_hint,permissions,note,created_by,created_at,expires_at) "
+                "VALUES(?,?,?,?,?,?,?,?)",
+                (clean_label, code_hash, part2, json.dumps(clean_perms, separators=(",", ":")), clean_note, admin_uid, now, exp),
+            )
+            pid = int(cur.lastrowid)
+            self._audit(db, "admin.guest_pass.create", admin_uid, remote_ip, f"id={pid} label={clean_label} perms={','.join(clean_perms) or 'none'}")
+            row = db.execute(
+                "SELECT id,label,code_hint,permissions,note,created_at,expires_at,revoked_at,last_used_at "
+                "FROM guest_passes WHERE id=?",
+                (pid,),
+            ).fetchone()
+        return {"pass": self._guest_pass_view(row), "code": code}
+
+    def update_guest_pass(self, admin_uid: int, pass_id: int, permissions: list[str], remote_ip: str) -> dict:
+        clean_perms = self._validate_guest_perms(permissions)
+        with self.connect() as db:
+            row = db.execute("SELECT id FROM guest_passes WHERE id=?", (pass_id,)).fetchone()
+            if not row:
+                raise NotFoundError("Guest pass not found.")
+            db.execute(
+                "UPDATE guest_passes SET permissions=? WHERE id=?",
+                (json.dumps(clean_perms, separators=(",", ":")), pass_id),
+            )
+            self._audit(db, "admin.guest_pass.update", admin_uid, remote_ip, f"id={pass_id} perms={','.join(clean_perms) or 'none'}")
+            updated = db.execute(
+                "SELECT id,label,code_hint,permissions,note,created_at,expires_at,revoked_at,last_used_at "
+                "FROM guest_passes WHERE id=?",
+                (pass_id,),
+            ).fetchone()
+        return self._guest_pass_view(updated)
+
+    def revoke_guest_pass(self, admin_uid: int, pass_id: int, remote_ip: str) -> dict:
+        now = int(time.time())
+        with self.connect() as db:
+            row = db.execute("SELECT id FROM guest_passes WHERE id=?", (pass_id,)).fetchone()
+            if not row:
+                raise NotFoundError("Guest pass not found.")
+            db.execute("UPDATE guest_passes SET revoked_at=? WHERE id=? AND revoked_at IS NULL", (now, pass_id))
+            self._audit(db, "admin.guest_pass.revoke", admin_uid, remote_ip, f"id={pass_id}")
+            updated = db.execute(
+                "SELECT id,label,code_hint,permissions,note,created_at,expires_at,revoked_at,last_used_at "
+                "FROM guest_passes WHERE id=?",
+                (pass_id,),
+            ).fetchone()
+        return self._guest_pass_view(updated)
+
+    def delete_guest_pass(self, admin_uid: int, pass_id: int, remote_ip: str) -> None:
+        with self.connect() as db:
+            row = db.execute("SELECT id,label FROM guest_passes WHERE id=?", (pass_id,)).fetchone()
+            if not row:
+                raise NotFoundError("Guest pass not found.")
+            db.execute("DELETE FROM guest_passes WHERE id=?", (pass_id,))
+            self._audit(db, "admin.guest_pass.delete", admin_uid, remote_ip, f"id={pass_id} label={row['label']}")
+
+    def verify_guest_pass_code(self, code: str) -> dict | None:
+        norm = self._normalize_guest_pass_code(code)
+        if len(norm) < 8 or len(norm) > 24:
+            return None
+        digest = self._hash_guest_pass(norm)
+        now = int(time.time())
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT id,label,code_hint,permissions,note,created_at,expires_at,revoked_at,last_used_at "
+                "FROM guest_passes WHERE code_hash=?",
+                (digest,),
+            ).fetchone()
+            if not row:
+                return None
+            view = self._guest_pass_view(row)
+            if not view["active"]:
+                return None
+            db.execute("UPDATE guest_passes SET last_used_at=? WHERE id=?", (now, view["id"]))
+            view["last_used_at"] = now
+            return view
+
+    def get_active_guest_pass(self, pass_id: int) -> dict | None:
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT id,label,code_hint,permissions,note,created_at,expires_at,revoked_at,last_used_at "
+                "FROM guest_passes WHERE id=?",
+                (int(pass_id),),
+            ).fetchone()
+            if not row:
+                return None
+            view = self._guest_pass_view(row)
+            return view if view["active"] else None
 
     def public_rom_downloads(self) -> bool:
         with self.connect() as db:
@@ -344,6 +548,24 @@ class AccountStore:
                 db.execute("ALTER TABLE official_roms ADD COLUMN published INTEGER NOT NULL DEFAULT 1")
             if "release_notes" not in rom_columns:
                 db.execute("ALTER TABLE official_roms ADD COLUMN release_notes TEXT NOT NULL DEFAULT ''")
+            if "channel" not in rom_columns:
+                db.execute("ALTER TABLE official_roms ADD COLUMN channel TEXT NOT NULL DEFAULT 'official'")
+            if "category" not in rom_columns:
+                db.execute("ALTER TABLE official_roms ADD COLUMN category TEXT NOT NULL DEFAULT 'games'")
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS guest_passes ("
+                "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                "label TEXT NOT NULL,"
+                "code_hash TEXT NOT NULL UNIQUE,"
+                "code_hint TEXT NOT NULL DEFAULT '',"
+                "permissions TEXT NOT NULL DEFAULT '[]',"
+                "note TEXT NOT NULL DEFAULT '',"
+                "created_by INTEGER,"
+                "created_at INTEGER NOT NULL,"
+                "expires_at INTEGER,"
+                "revoked_at INTEGER,"
+                "last_used_at INTEGER)"
+            )
             # Preserve the current release when upgrading older catalog databases.
             db.execute(
                 "INSERT OR IGNORE INTO official_rom_releases("
@@ -2427,6 +2649,8 @@ class AccountStore:
         room_id = str(result["room_rom_id"])
         result["room_rom_id_hex"] = room_id.encode("ascii").hex().upper()
         result["published"] = bool(result.get("published", 1))
+        result["channel"] = str(result.get("channel") or "official")
+        result["category"] = str(result.get("category") or "games")
         return result
 
     def list_official_roms(self, include_unpublished: bool = False) -> list[dict]:
@@ -2436,7 +2660,7 @@ class AccountStore:
             where = "" if include_unpublished else "WHERE published=1 "
             rows = db.execute(
                 "SELECT id,room_rom_id,build,title,version,description,release_notes,file_name,stored_name,"
-                "file_size,sha256,published,created_at,updated_at FROM official_roms " + where +
+                "file_size,sha256,published,channel,category,created_at,updated_at FROM official_roms " + where +
                 "ORDER BY title COLLATE NOCASE,room_rom_id,id"
             ).fetchall()
         return [self._rom_view(row) for row in rows]
@@ -2446,7 +2670,7 @@ class AccountStore:
             suffix = "" if include_unpublished else " AND published=1"
             row = db.execute(
                 "SELECT id,room_rom_id,build,title,version,description,release_notes,file_name,stored_name,"
-                "file_size,sha256,published,created_at,updated_at FROM official_roms WHERE id=?" + suffix,
+                "file_size,sha256,published,channel,category,created_at,updated_at FROM official_roms WHERE id=?" + suffix,
                 (rom_id,),
             ).fetchone()
         return self._rom_view(row) if row else None
@@ -2456,7 +2680,7 @@ class AccountStore:
             suffix = "" if include_unpublished else " AND published=1"
             row = db.execute(
                 "SELECT id,room_rom_id,build,title,version,description,release_notes,file_name,stored_name,"
-                "file_size,sha256,published,created_at,updated_at FROM official_roms "
+                "file_size,sha256,published,channel,category,created_at,updated_at FROM official_roms "
                 "WHERE room_rom_id=?" + suffix,
                 (room_rom_id,),
             ).fetchone()
@@ -2501,6 +2725,8 @@ class AccountStore:
         file_size: int,
         sha256: str,
         remote_ip: str | None,
+        channel: str = "experimental",
+        category: str = "games",
     ) -> dict:
         now = int(time.time())
         try:
@@ -2509,10 +2735,10 @@ class AccountStore:
                 cursor = db.execute(
                     "INSERT INTO official_roms("
                     "room_rom_id,build,title,version,description,release_notes,file_name,stored_name,"
-                    "file_size,sha256,uploaded_by,published,created_at,updated_at) "
-                    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    "file_size,sha256,uploaded_by,published,channel,category,created_at,updated_at) "
+                    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (room_rom_id, build, title, version, description, release_notes, file_name,
-                     stored_name, file_size, sha256, actor_user_id, 1, now, now),
+                     stored_name, file_size, sha256, actor_user_id, 1, channel, category, now, now),
                 )
                 rom_id = int(cursor.lastrowid)
                 db.execute(
@@ -2545,13 +2771,15 @@ class AccountStore:
         file_size: int | None,
         sha256: str | None,
         remote_ip: str | None,
+        channel: str | None = None,
+        category: str | None = None,
     ) -> dict:
         now = int(time.time())
         try:
             with self.connect() as db:
                 db.execute("BEGIN IMMEDIATE")
                 old = db.execute(
-                    "SELECT room_rom_id,stored_name,file_name,file_size,sha256,build,published "
+                    "SELECT room_rom_id,stored_name,file_name,file_size,sha256,build,published,channel,category "
                     "FROM official_roms WHERE id=?", (rom_id,)
                 ).fetchone()
                 if not old:
@@ -2576,12 +2804,16 @@ class AccountStore:
                         )
                 elif build != old_build:
                     raise ValidationError("Changing a ROM build number requires replacing the ROM file.")
+                next_channel = channel if channel is not None else str(old["channel"] or "official")
+                next_category = category if category is not None else str(old["category"] or "games")
                 db.execute(
                     "UPDATE official_roms SET room_rom_id=?,build=?,title=?,version=?,description=?,"
-                    "release_notes=?,file_name=?,stored_name=?,file_size=?,sha256=?,uploaded_by=?,updated_at=? "
+                    "release_notes=?,file_name=?,stored_name=?,file_size=?,sha256=?,uploaded_by=?,"
+                    "channel=?,category=?,updated_at=? "
                     "WHERE id=?",
                     (room_rom_id, build, title, version, description, release_notes, next_file_name,
-                     next_stored_name, next_file_size, next_sha256, actor_user_id, now, rom_id),
+                     next_stored_name, next_file_size, next_sha256, actor_user_id,
+                     next_channel, next_category, now, rom_id),
                 )
                 if stored_name is None:
                     # Release metadata may be corrected without changing the verified
