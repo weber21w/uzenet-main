@@ -22,8 +22,10 @@ typedef unsigned short uint16_t;
 typedef short          int16_t;
 typedef unsigned int   uint32_t;
 
-#define SLOT_VM_DATA  1
-#define FB_OP_SPRITE  0x05
+#define SLOT_VM_DATA       1
+#define FB_OP_BITMAP_SCALE 0x23
+#define BMSCALE_FMT_1BPP   0
+#define BMSCALE_FLAG_DIRTY (1u << 2)
 
 /* APU opcodes */
 #define APU_W_TRIGGER 0x01
@@ -35,10 +37,8 @@ typedef unsigned int   uint32_t;
 #define APU_GATE_ON   1
 #define APU_P_DUTY    2
 
-/* Low-offset buffers for 16-bit FB_OP_SPRITE src_off (4bpp packed: 80 B = 160px) */
-uint8_t  strip_buf[80];
-uint8_t  cmd_buf[20];
-uint8_t  nib_lut[80]; /* 16 x 5 packed 4bpp bytes for fast lo-res 4px -> 10px */
+/* Display-list & APU command staging buffer (44 B for COPROC_FB_OP_BITMAP_SCALE) */
+uint8_t  cmd_buf[48];
 
 /* Host <-> VM Interface (piggybacked on COPROC_CMD_VM_STEP)
  *   host_in[0..1]: keys16 (u16le, bits 0..15 = Hex Keypad 0..F = p1_keys | p2_keys)
@@ -115,34 +115,15 @@ static void apu_init(void) {
 }
 
 static void clear_vram(void) {
-    uint32_t *vp = (uint32_t *)c8_vram;
-    uint16_t i;
-    for (i = 0u; i < 256u; i = (uint16_t)(i + 4u)) {
-        vp[i] = 0u; vp[i + 1u] = 0u; vp[i + 2u] = 0u; vp[i + 3u] = 0u;
-    }
+    memset(c8_vram, 0, sizeof(c8_vram));
     vram_dirty_lo = 0xFFFFFFFFu;
     vram_dirty_hi = hires ? 0xFFFFFFFFu : 0u;
     force_vram_all = 1u;
     render_cursor = 0u;
 }
 
-static void rebuild_nib_lut(uint8_t mode) {
+static void set_pal_mode(uint8_t mode) {
     pal_mode = (uint8_t)(mode & 3u);
-    uint8_t bg = (uint8_t)(pal_mode << 1);
-    uint8_t fg = (uint8_t)(bg + 1u);
-    uint8_t n;
-    for (n = 0u; n < 16u; n++) {
-        uint8_t c3 = (n & 8u) ? fg : bg;
-        uint8_t c2 = (n & 4u) ? fg : bg;
-        uint8_t c1 = (n & 2u) ? fg : bg;
-        uint8_t c0 = (n & 1u) ? fg : bg;
-        uint8_t *o = nib_lut + (uint16_t)n * 5u;
-        o[0] = (uint8_t)((c3 << 4) | c3);
-        o[1] = (uint8_t)((c3 << 4) | c2);
-        o[2] = (uint8_t)((c2 << 4) | c1);
-        o[3] = (uint8_t)((c1 << 4) | c1);
-        o[4] = (uint8_t)((c0 << 4) | c0);
-    }
     vram_dirty_lo = 0xFFFFFFFFu;
     vram_dirty_hi = hires ? 0xFFFFFFFFu : 0u;
     force_vram_all = 1u;
@@ -150,10 +131,10 @@ static void rebuild_nib_lut(uint8_t mode) {
 }
 
 static void c8_reset(void) {
-    uint8_t i;
-    for (i = 0u; i < 16u; i++) { v[i] = 0u; stack[i] = 0u; }
-    for (i = 0u; i < 8u; i++)  rpl[i] = 0u;
-    for (i = 0u; i < 6u; i++)  acc_dirty[i] = 0u;
+    memset(v, 0, sizeof(v));
+    memset(stack, 0, sizeof(stack));
+    memset(rpl, 0, sizeof(rpl));
+    memset(acc_dirty, 0, sizeof(acc_dirty));
     reg_i = 0u;
     pc = 0x0200u;
     sp = 0u;
@@ -166,7 +147,7 @@ static void c8_reset(void) {
     rng_state = 0xACE1u; /* Deterministic initial seed for 2P lockstep! */
     frame_cnt = 0u;
     clear_vram();
-    rebuild_nib_lut((uint8_t)(host_in[4] & 3u));
+    set_pal_mode((uint8_t)(host_in[4] & 3u));
     sound_on = 0xFFu;
     apu_init();
     sync_audio(0u);
@@ -311,24 +292,8 @@ static void chip8_step(uint8_t max_ops, uint16_t keys) {
         uint8_t hi = (uint8_t)(op_hi >> 4);
         uint8_t x  = (uint8_t)(op_hi & 0x0Fu);
 
-        if (hi < 0x08u) {
-            if (hi == 0x06u) {
-                v[x] = op_lo;
-            } else if (hi == 0x07u) {
-                v[x] = (uint8_t)(v[x] + op_lo);
-            } else if (hi == 0x03u) {
-                if (v[x] == op_lo) cur_pc = (uint16_t)((cur_pc + 2u) & 0x0FFFu);
-            } else if (hi == 0x04u) {
-                if (v[x] != op_lo) cur_pc = (uint16_t)((cur_pc + 2u) & 0x0FFFu);
-            } else if (hi == 0x01u) {
-                cur_pc = (uint16_t)(((uint16_t)x << 8) | op_lo);
-            } else if (hi == 0x02u) {
-                if (sp < 16u) { stack[sp] = cur_pc; sp++; }
-                cur_pc = (uint16_t)(((uint16_t)x << 8) | op_lo);
-            } else if (hi == 0x05u) {
-                if (v[x] == v[op_lo >> 4]) cur_pc = (uint16_t)((cur_pc + 2u) & 0x0FFFu);
-            } else {
-                /* hi == 0x00 */
+        switch (hi) {
+            case 0x00:
                 if (op_lo == 0xE0u) {
                     clear_vram();
                 } else if (op_lo == 0xEEu) {
@@ -340,232 +305,212 @@ static void chip8_step(uint8_t max_ops, uint16_t keys) {
                 } else if (op_lo == 0xFCu) {
                     scroll_horiz(1u);
                 } else if (op_lo == 0xFDu) {
-                    halted = 1u; break;
+                    halted = 1u; ops = max_ops;
                 } else if (op_lo == 0xFEu) {
                     hires = 0u; clear_vram();
                 } else if (op_lo == 0xFFu) {
                     hires = 1u; clear_vram();
                 }
-            }
-        } else if (hi == 0x0Du) {
-            draw_sprite(v[x], v[op_lo >> 4], (uint8_t)(op_lo & 0x0Fu));
-        } else if (hi == 0x0Au) {
-            reg_i = (uint16_t)(((uint16_t)x << 8) | op_lo);
-        } else if (hi == 0x08u) {
-            uint8_t y = (uint8_t)(op_lo >> 4);
-            uint8_t n = (uint8_t)(op_lo & 0x0Fu);
-            if (n == 0x00u)      v[x] = v[y];
-            else if (n == 0x01u) v[x] = (uint8_t)(v[x] | v[y]);
-            else if (n == 0x02u) v[x] = (uint8_t)(v[x] & v[y]);
-            else if (n == 0x03u) v[x] = (uint8_t)(v[x] ^ v[y]);
-            else if (n == 0x04u) {
-                uint16_t s = (uint16_t)v[x] + (uint16_t)v[y];
-                v[x] = (uint8_t)s; v[15] = (uint8_t)(s > 0xFFu ? 1u : 0u);
-            } else if (n == 0x05u) {
-                uint8_t nb = (uint8_t)(v[x] >= v[y] ? 1u : 0u);
-                v[x] = (uint8_t)(v[x] - v[y]); v[15] = nb;
-            } else if (n == 0x06u) {
-                uint8_t lsb = (uint8_t)(v[x] & 1u);
-                v[x] = (uint8_t)(v[x] >> 1); v[15] = lsb;
-            } else if (n == 0x07u) {
-                uint8_t nb = (uint8_t)(v[y] >= v[x] ? 1u : 0u);
-                v[x] = (uint8_t)(v[y] - v[x]); v[15] = nb;
-            } else if (n == 0x0Eu) {
-                uint8_t msb = (uint8_t)((v[x] >> 7) & 1u);
-                v[x] = (uint8_t)(v[x] << 1); v[15] = msb;
-            }
-        } else if (hi == 0x0Eu) {
-            uint8_t k = (uint8_t)(v[x] & 0x0Fu);
-            uint8_t pressed = (uint8_t)((keys >> k) & 1u);
-            if (op_lo == 0x9Eu && pressed)  cur_pc = (uint16_t)((cur_pc + 2u) & 0x0FFFu);
-            if (op_lo == 0xA1u && !pressed) cur_pc = (uint16_t)((cur_pc + 2u) & 0x0FFFu);
-        } else if (hi == 0x0Fu) {
-            if (op_lo == 0x07u) {
-                v[x] = dt;
-                if (dt > 0u && ops >= 4u) break; /* Yield remaining DT-polling slice cleanly */
-            } else if (op_lo == 0x15u) {
-                dt = v[x];
-            } else if (op_lo == 0x18u) {
-                st = v[x];
-                sync_audio((uint8_t)(st > 0u));
-            } else if (op_lo == 0x29u) {
-                reg_i = (uint16_t)(0x0050u + (uint16_t)(v[x] & 0x0Fu) * 5u);
-            } else if (op_lo == 0x1Eu) {
-                reg_i = (uint16_t)((reg_i + (uint16_t)v[x]) & 0x0FFFu);
-            } else if (op_lo == 0x0Au) {
-                wait_key_reg = x;
                 break;
-            } else if (op_lo == 0x30u) {
-                reg_i = (uint16_t)(0x00A0u + (uint16_t)(v[x] & 0x0Fu) * 10u);
-            } else if (op_lo == 0x33u) {
-                uint8_t val = v[x];
-                c8_mem[reg_i & 0x0FFFu] = (uint8_t)(val / 100u);
-                c8_mem[(reg_i + 1u) & 0x0FFFu] = (uint8_t)((val / 10u) % 10u);
-                c8_mem[(reg_i + 2u) & 0x0FFFu] = (uint8_t)(val % 10u);
-            } else if (op_lo == 0x55u) {
-                uint8_t ri;
-                for (ri = 0u; ri <= x; ri++) c8_mem[(reg_i + ri) & 0x0FFFu] = v[ri];
-            } else if (op_lo == 0x65u) {
-                uint8_t ri;
-                for (ri = 0u; ri <= x; ri++) v[ri] = c8_mem[(reg_i + ri) & 0x0FFFu];
-            } else if (op_lo == 0x75u) {
-                uint8_t ri, lim = (x > 7u) ? 7u : x;
-                for (ri = 0u; ri <= lim; ri++) rpl[ri] = v[ri];
-            } else if (op_lo == 0x85u) {
-                uint8_t ri, lim = (x > 7u) ? 7u : x;
-                for (ri = 0u; ri <= lim; ri++) v[ri] = rpl[ri];
+            case 0x01:
+                cur_pc = (uint16_t)(((uint16_t)x << 8) | op_lo);
+                break;
+            case 0x02:
+                if (sp < 16u) { stack[sp] = cur_pc; sp++; }
+                cur_pc = (uint16_t)(((uint16_t)x << 8) | op_lo);
+                break;
+            case 0x03:
+                if (v[x] == op_lo) cur_pc = (uint16_t)((cur_pc + 2u) & 0x0FFFu);
+                break;
+            case 0x04:
+                if (v[x] != op_lo) cur_pc = (uint16_t)((cur_pc + 2u) & 0x0FFFu);
+                break;
+            case 0x05:
+                if (v[x] == v[op_lo >> 4]) cur_pc = (uint16_t)((cur_pc + 2u) & 0x0FFFu);
+                break;
+            case 0x06:
+                v[x] = op_lo;
+                break;
+            case 0x07:
+                v[x] = (uint8_t)(v[x] + op_lo);
+                break;
+            case 0x08: {
+                uint8_t y = (uint8_t)(op_lo >> 4);
+                uint8_t n = (uint8_t)(op_lo & 0x0Fu);
+                switch (n) {
+                    case 0x00: v[x] = v[y]; break;
+                    case 0x01: v[x] = (uint8_t)(v[x] | v[y]); break;
+                    case 0x02: v[x] = (uint8_t)(v[x] & v[y]); break;
+                    case 0x03: v[x] = (uint8_t)(v[x] ^ v[y]); break;
+                    case 0x04: {
+                        uint16_t s = (uint16_t)v[x] + (uint16_t)v[y];
+                        v[x] = (uint8_t)s; v[15] = (uint8_t)(s > 0xFFu ? 1u : 0u);
+                        break;
+                    }
+                    case 0x05: {
+                        uint8_t nb = (uint8_t)(v[x] >= v[y] ? 1u : 0u);
+                        v[x] = (uint8_t)(v[x] - v[y]); v[15] = nb;
+                        break;
+                    }
+                    case 0x06: {
+                        uint8_t lsb = (uint8_t)(v[x] & 1u);
+                        v[x] = (uint8_t)(v[x] >> 1); v[15] = lsb;
+                        break;
+                    }
+                    case 0x07: {
+                        uint8_t nb = (uint8_t)(v[y] >= v[x] ? 1u : 0u);
+                        v[x] = (uint8_t)(v[y] - v[x]); v[15] = nb;
+                        break;
+                    }
+                    case 0x0E: {
+                        uint8_t msb = (uint8_t)((v[x] >> 7) & 1u);
+                        v[x] = (uint8_t)(v[x] << 1); v[15] = msb;
+                        break;
+                    }
+                    default: break;
+                }
+                break;
             }
-        } else if (hi == 0x09u) {
-            if (v[x] != v[op_lo >> 4]) cur_pc = (uint16_t)((cur_pc + 2u) & 0x0FFFu);
-        } else if (hi == 0x0Cu) {
-            v[x] = (uint8_t)(next_rand() & op_lo);
-        } else {
-            /* hi == 0x0B */
-            cur_pc = (uint16_t)(((((uint16_t)x << 8) | op_lo) + (uint16_t)v[0]) & 0x0FFFu);
+            case 0x09:
+                if (v[x] != v[op_lo >> 4]) cur_pc = (uint16_t)((cur_pc + 2u) & 0x0FFFu);
+                break;
+            case 0x0A:
+                reg_i = (uint16_t)(((uint16_t)x << 8) | op_lo);
+                break;
+            case 0x0B:
+                cur_pc = (uint16_t)(((((uint16_t)x << 8) | op_lo) + (uint16_t)v[0]) & 0x0FFFu);
+                break;
+            case 0x0C:
+                v[x] = (uint8_t)(next_rand() & op_lo);
+                break;
+            case 0x0D:
+                draw_sprite(v[x], v[op_lo >> 4], (uint8_t)(op_lo & 0x0Fu));
+                break;
+            case 0x0E: {
+                uint8_t k = (uint8_t)(v[x] & 0x0Fu);
+                uint8_t pressed = (uint8_t)((keys >> k) & 1u);
+                if (op_lo == 0x9Eu && pressed)  cur_pc = (uint16_t)((cur_pc + 2u) & 0x0FFFu);
+                if (op_lo == 0xA1u && !pressed) cur_pc = (uint16_t)((cur_pc + 2u) & 0x0FFFu);
+                break;
+            }
+            case 0x0F:
+                if (op_lo == 0x07u) {
+                    v[x] = dt;
+                    if (dt > 0u && ops >= 4u) ops = max_ops; /* Yield DT-polling slice cleanly */
+                } else if (op_lo == 0x15u) {
+                    dt = v[x];
+                } else if (op_lo == 0x18u) {
+                    st = v[x];
+                    sync_audio((uint8_t)(st > 0u));
+                } else if (op_lo == 0x29u) {
+                    reg_i = (uint16_t)(0x0050u + (uint16_t)(v[x] & 0x0Fu) * 5u);
+                } else if (op_lo == 0x1Eu) {
+                    reg_i = (uint16_t)((reg_i + (uint16_t)v[x]) & 0x0FFFu);
+                } else if (op_lo == 0x0Au) {
+                    wait_key_reg = x;
+                    ops = max_ops;
+                } else if (op_lo == 0x30u) {
+                    reg_i = (uint16_t)(0x00A0u + (uint16_t)(v[x] & 0x0Fu) * 10u);
+                } else if (op_lo == 0x33u) {
+                    uint8_t val = v[x];
+                    c8_mem[reg_i & 0x0FFFu] = (uint8_t)(val / 100u);
+                    c8_mem[(reg_i + 1u) & 0x0FFFu] = (uint8_t)((val / 10u) % 10u);
+                    c8_mem[(reg_i + 2u) & 0x0FFFu] = (uint8_t)(val % 10u);
+                } else if (op_lo == 0x55u) {
+                    uint8_t ri;
+                    for (ri = 0u; ri <= x; ri++) c8_mem[(reg_i + ri) & 0x0FFFu] = v[ri];
+                } else if (op_lo == 0x65u) {
+                    uint8_t ri;
+                    for (ri = 0u; ri <= x; ri++) v[ri] = c8_mem[(reg_i + ri) & 0x0FFFu];
+                } else if (op_lo == 0x75u) {
+                    uint8_t ri, lim = (x > 7u) ? 7u : x;
+                    for (ri = 0u; ri <= lim; ri++) rpl[ri] = v[ri];
+                } else if (op_lo == 0x85u) {
+                    uint8_t ri, lim = (x > 7u) ? 7u : x;
+                    for (ri = 0u; ri <= lim; ri++) v[ri] = rpl[ri];
+                }
+                break;
+            default: break;
         }
     }
     pc = cur_pc;
 }
 
-/* Render dirty rows -> 160x192 (Lo-Res 64x32: 2.5x H x 6x V; Hi-Res 128x64: 1.25x H x 3x V) */
-static void render_c8_rows(uint8_t max_rows) {
+static void wr16(uint8_t *dst, uint16_t val) {
+    dst[0] = (uint8_t)(val & 0xFFu);
+    dst[1] = (uint8_t)((val >> 8) & 0xFFu);
+}
+
+/* Native C scaled 1bpp -> 4bpp blit via COPROC_FB_OP_BITMAP_SCALE (0x23)!
+ * Diffs c8_vram vs prev_vram to compute exact dirty_lo/dirty_hi mask, then renders
+ * ALL changed rows (up to full 64x32 or 128x64 -> 160x192) in ONE single C call! */
+static void render_c8_native(void) {
+    uint32_t dlo = 0u, dhi = 0u;
     uint8_t total_rows = hires ? 64u : 32u;
-    uint8_t mask_rows = (uint8_t)(total_rows - 1u);
-    uint8_t bg = (uint8_t)(pal_mode << 1);
-    uint8_t fg = (uint8_t)(bg + 1u);
-    uint8_t k, drawn = 0u;
+    uint8_t y;
 
-    uint8_t start_y = render_cursor;
-    uint8_t bg2 = (uint8_t)((bg << 4) | bg);
-    uint32_t bg4 = (uint32_t)bg2 | ((uint32_t)bg2 << 8) | ((uint32_t)bg2 << 16) | ((uint32_t)bg2 << 24);
-    for (k = 0u; k < total_rows && drawn < max_rows; k++) {
-        uint8_t y = (uint8_t)((start_y + k) & mask_rows);
-        if (y < 32u) {
-            uint32_t bit = (uint32_t)1u << y;
-            if ((vram_dirty_lo & bit) == 0u) continue;
-            vram_dirty_lo &= ~bit;
-        } else {
-            uint32_t bit = (uint32_t)1u << (y - 32u);
-            if ((vram_dirty_hi & bit) == 0u) continue;
-            vram_dirty_hi &= ~bit;
-        }
-        if (!hires) {
-            /* Lo-Res 64x32 -> skip unchanged rows via prev_vram shadow diff */
-            uint32_t *cv = (uint32_t *)(c8_vram + ((uint16_t)y << 3));
-            uint32_t *pv = (uint32_t *)(prev_vram + ((uint16_t)y << 3));
-            if (!force_vram_all && cv[0] == pv[0] && cv[1] == pv[1]) continue;
-            pv[0] = cv[0]; pv[1] = cv[1];
-            drawn++;
-            render_cursor = (uint8_t)((y + 1u) & mask_rows);
-
-            /* Pre-fill strip_buf with background, then only expand non-zero nibbles */
-            uint32_t *sp32 = (uint32_t *)strip_buf;
-            uint8_t w;
-            for (w = 0u; w < 20u; w = (uint8_t)(w + 4u)) {
-                sp32[w] = bg4; sp32[w + 1u] = bg4; sp32[w + 2u] = bg4; sp32[w + 3u] = bg4;
+    if (force_vram_all) {
+        dlo = 0xFFFFFFFFu;
+        dhi = hires ? 0xFFFFFFFFu : 0u;
+        memcpy(prev_vram, c8_vram, hires ? 1024u : 256u);
+        for (y = 0u; y < 6u; y++) acc_dirty[y] = 0xFFu;
+        force_vram_all = 0u;
+    } else if (vram_dirty_lo || vram_dirty_hi) {
+        for (y = 0u; y < total_rows; y++) {
+            uint32_t bit = (y < 32u) ? ((uint32_t)1u << y) : ((uint32_t)1u << (y - 32u));
+            if (y < 32u) { if ((vram_dirty_lo & bit) == 0u) continue; }
+            else         { if ((vram_dirty_hi & bit) == 0u) continue; }
+            if (!hires) {
+                uint32_t *cv = (uint32_t *)(c8_vram + ((uint16_t)y << 3));
+                uint32_t *pv = (uint32_t *)(prev_vram + ((uint16_t)y << 3));
+                if (cv[0] == pv[0] && cv[1] == pv[1]) continue;
+                pv[0] = cv[0]; pv[1] = cv[1];
+                dlo |= bit;
+                uint8_t y0 = (uint8_t)(y * 6u);
+                uint8_t sa = (uint8_t)(y0 >> 2);
+                uint8_t sb = (uint8_t)((y0 + 3u) >> 2);
+                uint8_t sc = (uint8_t)((y0 + 5u) >> 2);
+                acc_dirty[sa >> 3] |= (uint8_t)(1u << (sa & 7u));
+                acc_dirty[sb >> 3] |= (uint8_t)(1u << (sb & 7u));
+                acc_dirty[sc >> 3] |= (uint8_t)(1u << (sc & 7u));
+            } else {
+                uint32_t *cv = (uint32_t *)(c8_vram + ((uint16_t)y << 4));
+                uint32_t *pv = (uint32_t *)(prev_vram + ((uint16_t)y << 4));
+                if (cv[0] == pv[0] && cv[1] == pv[1] && cv[2] == pv[2] && cv[3] == pv[3]) continue;
+                pv[0] = cv[0]; pv[1] = cv[1]; pv[2] = cv[2]; pv[3] = cv[3];
+                if (y < 32u) dlo |= bit; else dhi |= bit;
+                uint8_t y0 = (uint8_t)(y * 3u);
+                uint8_t sa = (uint8_t)(y0 >> 2);
+                uint8_t sb = (uint8_t)((y0 + 2u) >> 2);
+                acc_dirty[sa >> 3] |= (uint8_t)(1u << (sa & 7u));
+                acc_dirty[sb >> 3] |= (uint8_t)(1u << (sb & 7u));
             }
-            if (cv[0] || cv[1]) {
-                uint8_t *vp = c8_vram + ((uint16_t)y << 3);
-                uint8_t *dp = strip_buf;
-                uint8_t bi;
-                for (bi = 0u; bi < 8u; bi++) {
-                    uint8_t b = vp[bi];
-                    if (b) {
-                        uint8_t hi4 = (uint8_t)(b >> 4);
-                        if (hi4) {
-                            uint8_t *lhi = nib_lut + (uint16_t)hi4 * 5u;
-                            dp[0] = lhi[0]; dp[1] = lhi[1]; dp[2] = lhi[2]; dp[3] = lhi[3]; dp[4] = lhi[4];
-                        }
-                        uint8_t lo4 = (uint8_t)(b & 0x0Fu);
-                        if (lo4) {
-                            uint8_t *llo = nib_lut + (uint16_t)lo4 * 5u;
-                            dp[5] = llo[0]; dp[6] = llo[1]; dp[7] = llo[2]; dp[8] = llo[3]; dp[9] = llo[4];
-                        }
-                    }
-                    dp += 10;
-                }
-            }
-            uint8_t y0 = (uint8_t)(y * 6u);
-            uint16_t soff = (uint16_t)((uint32_t)&strip_buf[0]);
-            cmd_buf[0]  = FB_OP_SPRITE;
-            cmd_buf[1]  = SLOT_VM_DATA;
-            cmd_buf[2]  = 0x04u;
-            cmd_buf[3]  = 0u;
-            cmd_buf[4]  = 0u;   cmd_buf[5]  = 0u;
-            cmd_buf[7]  = 0u;
-            cmd_buf[8]  = 160u; cmd_buf[9]  = 0u;
-            cmd_buf[10] = 1u;   cmd_buf[11] = 0u;
-            cmd_buf[12] = (uint8_t)(soff & 0xFFu);
-            cmd_buf[13] = (uint8_t)((soff >> 8) & 0xFFu);
-            cmd_buf[14] = 80u;  cmd_buf[15] = 0u;
-            cmd_buf[6] = y0;                   __fb_draw(cmd_buf, 16);
-            cmd_buf[6] = (uint8_t)(y0 + 1u);   __fb_draw(cmd_buf, 16);
-            cmd_buf[6] = (uint8_t)(y0 + 2u);   __fb_draw(cmd_buf, 16);
-            cmd_buf[6] = (uint8_t)(y0 + 3u);   __fb_draw(cmd_buf, 16);
-            cmd_buf[6] = (uint8_t)(y0 + 4u);   __fb_draw(cmd_buf, 16);
-            cmd_buf[6] = (uint8_t)(y0 + 5u);   __fb_draw(cmd_buf, 16);
-
-            uint8_t sa = (uint8_t)(y0 >> 2);
-            uint8_t sb = (uint8_t)((y0 + 3u) >> 2);
-            uint8_t sc = (uint8_t)((y0 + 5u) >> 2);
-            acc_dirty[sa >> 3] |= (uint8_t)(1u << (sa & 7u));
-            acc_dirty[sb >> 3] |= (uint8_t)(1u << (sb & 7u));
-            acc_dirty[sc >> 3] |= (uint8_t)(1u << (sc & 7u));
-        } else {
-            /* Hi-Res 128x64 -> skip unchanged rows via prev_vram shadow diff */
-            uint32_t *cv = (uint32_t *)(c8_vram + ((uint16_t)y << 4));
-            uint32_t *pv = (uint32_t *)(prev_vram + ((uint16_t)y << 4));
-            if (!force_vram_all && cv[0] == pv[0] && cv[1] == pv[1] &&
-                cv[2] == pv[2] && cv[3] == pv[3]) continue;
-            pv[0] = cv[0]; pv[1] = cv[1]; pv[2] = cv[2]; pv[3] = cv[3];
-            drawn++;
-            render_cursor = (uint8_t)((y + 1u) & mask_rows);
-
-            /* Hi-Res 128x64 -> 16 bytes -> 80 packed 4bpp bytes (1.25x H) x 3 lines */
-            uint8_t *vp = c8_vram + ((uint16_t)y << 4);
-            uint8_t *dp = strip_buf;
-            uint8_t bi;
-            for (bi = 0u; bi < 16u; bi++) {
-                uint8_t b = vp[bi];
-                uint8_t c7 = (b & 0x80u) ? fg : bg;
-                uint8_t c6 = (b & 0x40u) ? fg : bg;
-                uint8_t c5 = (b & 0x20u) ? fg : bg;
-                uint8_t c4 = (b & 0x10u) ? fg : bg;
-                uint8_t c3 = (b & 0x08u) ? fg : bg;
-                uint8_t c2 = (b & 0x04u) ? fg : bg;
-                uint8_t c1 = (b & 0x02u) ? fg : bg;
-                uint8_t c0 = (b & 0x01u) ? fg : bg;
-                dp[0] = (uint8_t)((c7 << 4) | c7);
-                dp[1] = (uint8_t)((c6 << 4) | c5);
-                dp[2] = (uint8_t)((c4 << 4) | c3);
-                dp[3] = (uint8_t)((c3 << 4) | c2);
-                dp[4] = (uint8_t)((c1 << 4) | c0);
-                dp += 5;
-            }
-            uint8_t y0 = (uint8_t)(y * 3u);
-            uint16_t soff = (uint16_t)((uint32_t)&strip_buf[0]);
-            cmd_buf[0]  = FB_OP_SPRITE;
-            cmd_buf[1]  = SLOT_VM_DATA;
-            cmd_buf[2]  = 0x04u;
-            cmd_buf[3]  = 0u;
-            cmd_buf[4]  = 0u;   cmd_buf[5]  = 0u;
-            cmd_buf[7]  = 0u;
-            cmd_buf[8]  = 160u; cmd_buf[9]  = 0u;
-            cmd_buf[10] = 1u;   cmd_buf[11] = 0u;
-            cmd_buf[12] = (uint8_t)(soff & 0xFFu);
-            cmd_buf[13] = (uint8_t)((soff >> 8) & 0xFFu);
-            cmd_buf[14] = 80u;  cmd_buf[15] = 0u;
-            cmd_buf[6] = y0;                 __fb_draw(cmd_buf, 16);
-            cmd_buf[6] = (uint8_t)(y0 + 1u); __fb_draw(cmd_buf, 16);
-            cmd_buf[6] = (uint8_t)(y0 + 2u); __fb_draw(cmd_buf, 16);
-
-            uint8_t sa = (uint8_t)(y0 >> 2);
-            uint8_t sb = (uint8_t)((y0 + 2u) >> 2);
-            acc_dirty[sa >> 3] |= (uint8_t)(1u << (sa & 7u));
-            acc_dirty[sb >> 3] |= (uint8_t)(1u << (sb & 7u));
         }
     }
-    if (vram_dirty_lo == 0u && vram_dirty_hi == 0u) force_vram_all = 0u;
+    vram_dirty_lo = 0u;
+    vram_dirty_hi = 0u;
+    if (dlo == 0u && dhi == 0u) return;
+
+    uint8_t bg = (uint8_t)(pal_mode << 1);
+    uint8_t fg = (uint8_t)(bg + 1u);
+    memset(cmd_buf, 0, 44u);
+    cmd_buf[0] = FB_OP_BITMAP_SCALE;
+    cmd_buf[1] = SLOT_VM_DATA;
+    cmd_buf[2] = BMSCALE_FMT_1BPP;
+    cmd_buf[3] = BMSCALE_FLAG_DIRTY;
+    wr16(&cmd_buf[4],  (uint16_t)((uint32_t)&c8_vram[0]));
+    wr16(&cmd_buf[6],  hires ? 16u : 8u);
+    wr16(&cmd_buf[8],  hires ? 128u : 64u);
+    wr16(&cmd_buf[10], hires ? 64u : 32u);
+    wr16(&cmd_buf[12], 0u);   /* dst_x */
+    wr16(&cmd_buf[14], 0u);   /* dst_y */
+    wr16(&cmd_buf[16], 160u); /* dst_w */
+    wr16(&cmd_buf[18], 192u); /* dst_h */
+    wr32(&cmd_buf[20], dlo);
+    wr32(&cmd_buf[24], dhi);
+    cmd_buf[28] = bg;
+    cmd_buf[29] = fg;
+    __fb_draw(cmd_buf, 44);
 }
 
 int main(void) {
@@ -579,7 +524,7 @@ int main(void) {
     for (i = 0u; i < 6u; i++) acc_dirty[i] = 0u;
 
     if ((uint8_t)(ctl & 3u) != pal_mode) {
-        rebuild_nib_lut((uint8_t)(ctl & 3u));
+        set_pal_mode((uint8_t)(ctl & 3u));
     }
     if ((ctl & 0x80u) != 0u) {
         vram_dirty_lo = 0xFFFFFFFFu;
@@ -596,10 +541,9 @@ int main(void) {
     }
 
     uint16_t keys = (uint16_t)host_in[0] | ((uint16_t)host_in[1] << 8);
-    /* Run up to 80 CHIP-8 ops/frame (yielding cleanly at DT poll) + flush changed rows */
     chip8_step(80u, keys);
     prev_keys = keys;
-    render_c8_rows(force_vram_all ? 5u : 12u);
+    render_c8_native();
 
     frame_cnt++;
     host_status[0] = (uint8_t)(frame_cnt & 0xFFu);

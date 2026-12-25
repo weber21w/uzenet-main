@@ -5025,6 +5025,18 @@ int main(void) {
         memcpy(&sr, env.last_data, sizeof(sr));
         assert(sr.status == COPROC_SNAP_OK);
         assert(ctx.exec.cpu6502.a == 0x7Au && ctx.arena[ctx.slots[0].offset + 0x301] == 0xADu);
+
+        /* Auto-allocated unallocated slot 6 + growing snapshot round-trip! */
+        ctx.exec.cpu6502.a = 0x33u;
+        coproc_cmd_state_snap_t sa = { COPROC_SNAP_OP_SAVE_SLOT, 6, 0x0001u, 0, 2048u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_STATE_SNAP, 78, 0, &sa, sizeof(sa));
+        memcpy(&sr, env.last_data, sizeof(sr));
+        assert(sr.status == COPROC_SNAP_OK && ctx.slots[6].allocated == 1u && ctx.slots[6].size >= 2048u);
+        ctx.exec.cpu6502.a = 0x00u;
+        sa.op = COPROC_SNAP_OP_RESTORE_SLOT;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_STATE_SNAP, 79, 0, &sa, sizeof(sa));
+        memcpy(&sr, env.last_data, sizeof(sr));
+        assert(sr.status == COPROC_SNAP_OK && ctx.exec.cpu6502.a == 0x33u);
     }
 
     coproc_ctx_free(&ctx);

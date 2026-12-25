@@ -55,14 +55,15 @@ extern void sv_video_set_lcd_palette(uint8_t pal_idx);
 
 /* Arena slots */
 #define SLOT_VM_CODE  0u
-#define SLOT_VM_DATA  1u  /* 8 KiB LCD VRAM ($4000-$5FFF) + VM state */
+#define SLOT_VM_DATA  1u  /* 8 KiB LCD VRAM ($4000-$5FFF) + VM state (~9.1 KiB) */
 #define SLOT_RAM      2u  /* 8 KiB Work RAM ($0000-$1FFF) */
 #define SLOT_ROM      3u  /* Up to 32 KiB Arena ROM ($8000-$FFFF, 0 flash writes!) */
+#define SLOT_SNAP     4u  /* Wave 2 STATE_SNAP quick-save/load slot */
 
 #define SV_FRAME_CYC   66667ul
 #define SV_ROM_MAX     65536ul  /* Max 64 KiB in SPI-RAM Bank 1 (128K SD direct via flash) */
 #define SV_SD_ROM_MAX  131072ul /* Max 128 KiB Supervision cartridge on SD */
-#define USV_RX_CAP     512u
+#define USV_RX_CAP     640u
 #define USV_MAX_ROMS   16u
 #define USV_MAX_PUB    16u
 #define USV_MAX_ROOMS  8u
@@ -92,26 +93,29 @@ extern void sv_video_set_lcd_palette(uint8_t pal_idx);
 #define EN_C_LEAVE_ROOM  0x23u
 #define EN_C_ROM_STATUS  0x24u
 #define EN_C_ROM_CHUNK   0x25u
-#define EN_C_ROM_ACK     0x26u
-#define EN_C_INPUT       0x30u
+#define EN_C_ROM_ACK       0x26u
+#define EN_C_SPECTATE_ROOM 0x2Cu
+#define EN_C_INPUT         0x30u
 
-#define EN_S_HELLO_OK    0x81u
-#define EN_S_ROM_LIST    0x90u
-#define EN_S_ROM_DATA    0x91u
-#define EN_S_ROOM_LIST   0xA0u
-#define EN_S_ROOM_JOINED 0xA1u
-#define EN_S_PEER_JOINED 0xA2u
-#define EN_S_PEER_LEFT   0xA3u
-#define EN_S_ROM_REQ     0xA4u
-#define EN_S_ROM_CHUNK   0xA5u
-#define EN_S_MATCH_START 0xA6u
-#define EN_S_STEP_INPUTS 0xB0u
+#define EN_S_HELLO_OK        0x81u
+#define EN_S_ROM_LIST        0x90u
+#define EN_S_ROM_DATA        0x91u
+#define EN_S_ROOM_LIST       0xA0u
+#define EN_S_ROOM_JOINED     0xA1u
+#define EN_S_PEER_JOINED     0xA2u
+#define EN_S_PEER_LEFT       0xA3u
+#define EN_S_ROM_REQ         0xA4u
+#define EN_S_ROM_CHUNK       0xA5u
+#define EN_S_MATCH_START     0xA6u
+#define EN_S_SPECTATE_JOINED 0xADu
+#define EN_S_STEP_INPUTS     0xB0u
 
 #define TAB_SD        0u
 #define TAB_PUBLIC    1u
 #define TAB_NETPLAY   2u
 #define NET_OFF       0u
 #define NET_PLAYING   1u
+#define NET_SPECTATING 2u
 #define NET_RING_SIZE 16u
 #define NET_LEAD_STEPS 2u
 
@@ -125,6 +129,7 @@ typedef struct {
 typedef struct {
     uint8_t  id;
     uint8_t  players;
+    uint8_t  started;
     uint32_t size;
     uint32_t crc32;
     char     name[13];
@@ -150,6 +155,11 @@ static uint8_t      g_io_buf[256];
 static uint8_t      g_row_buf[COLECO_FB_STRIDE];
 static uint8_t      g_seq = 1u;
 static uint8_t      g_cp_ready = 0u;
+static uint8_t      g_has_wave2 = 0u;
+static uint8_t      g_async_inflight = 0u;
+static uint8_t      g_snap_saved = 0u;
+static uint8_t      g_hud_toast = 0u;
+static uint8_t      g_hud_toast_tmr = 0u;
 static uint8_t      g_video_off = 0u;
 static uint8_t      g_apu_ready = 0u;
 static uint8_t      g_emu_running = 0u;
@@ -214,7 +224,7 @@ static uint8_t cp_uart_safe_now(uint8_t allow_active) {
     if (allow_active || g_video_off) return 1u;
     uint8_t ph = sync_phase;
     uint8_t sp = sync_pulse;
-    return (uint8_t)(ph != 2u || sp <= 16u || sp >= 231u);
+    return (uint8_t)(ph != 2u || sp <= 26u || sp >= 231u);
 }
 static void cp_wait_uart_safe(uint8_t allow_active) {
     if (allow_active) return;
@@ -259,8 +269,10 @@ static uint8_t cp_arena_upload_chunk(uint8_t slot_id, uint8_t buf_type,
     hdr.byte_offset = off;
     hdr.total_bytes = total_bytes;
 
-    cp_wait_uart_safe(0u);
-    while (UCSR0A & _BV(RXC0)) (void)UDR0;
+    if (wait_ack) {
+        cp_wait_uart_safe(0u);
+        while (UCSR0A & _BV(RXC0)) (void)UDR0;
+    }
     cp_put(0, COPROC_SYNC_MAGIC);
     cp_put(0, COPROC_CMD_ARENA_LOAD);
     cp_put(0, seq);
@@ -368,6 +380,8 @@ static void fb_draw_hud_bar(void) {
     bar[26] = '\0';
     if (g_net_state == NET_PLAYING) {
         bar[0] = '2'; bar[1] = 'P'; bar[2] = g_net_seat ? '2' : '1';
+    } else if (g_net_state == NET_SPECTATING) {
+        bar[0] = 'S'; bar[1] = 'P'; bar[2] = 'C';
     } else {
         memcpy_P(bar, pal_tags[g_lcd_pal & 3u], 3u);
     }
@@ -375,7 +389,9 @@ static void fb_draw_hud_bar(void) {
     if (g_emu_running && g_rom_name[0]) {
         uint8_t n = 0u;
         while (g_rom_name[n] && n < 12u) { bar[4 + n] = g_rom_name[n]; n++; }
-        memcpy_P(bar + 18, PSTR("X:MENU"), 6);
+        if (g_hud_toast == 1u)      memcpy_P(bar + 18, PSTR("SAVED!"), 6);
+        else if (g_hud_toast == 2u) memcpy_P(bar + 18, PSTR("LOADED"), 6);
+        else                        memcpy_P(bar + 18, PSTR("X:MENU"), 6);
     } else {
         memcpy_P(bar + 4, PSTR("SUPERVISION "), 12);
         memcpy_P(bar + 18, PSTR("A:GO L/R"), 8);
@@ -493,6 +509,16 @@ static inline uint8_t adpcm4_decode_nib(uint8_t code) {
     g_adpcm_state = (uint8_t)ns;
     return g_adpcm_accum;
 }
+static void adpcm4_decode_buf(volatile uint8_t *buf, uint16_t len,
+                              const uint8_t *src, uint16_t nbytes) {
+    uint16_t out = 0u;
+    for (uint16_t i = 0u; i < nbytes && out < len; i++) {
+        uint8_t b = src[i];
+        buf[out++] = adpcm4_decode_nib((uint8_t)(b & 0x0Fu));
+        if (out < len) buf[out++] = adpcm4_decode_nib((uint8_t)(b >> 4));
+    }
+    while (out < len) buf[out++] = g_adpcm_accum;
+}
 void UosCoprocAudioRender(volatile uint8_t *buf, uint16_t len) {
     if (!g_cp_ready || !g_apu_ready || !g_emu_running) {
         for (uint16_t i = 0u; i < len; i++) buf[i] = 0x80u;
@@ -509,15 +535,8 @@ void UosCoprocAudioRender(volatile uint8_t *buf, uint16_t len) {
         for (uint16_t i = 0u; i < len; i++) buf[i] = 0x80u;
         return;
     }
-    const uint8_t *src = pl + sizeof(coproc_rsp_apu_pcm_t);
-    uint16_t nbytes = (uint16_t)(plen - sizeof(coproc_rsp_apu_pcm_t));
-    uint16_t out = 0u;
-    for (uint16_t i = 0u; i < nbytes && out < len; i++) {
-        uint8_t b = src[i];
-        buf[out++] = adpcm4_decode_nib((uint8_t)(b & 0x0Fu));
-        if (out < len) buf[out++] = adpcm4_decode_nib((uint8_t)(b >> 4));
-    }
-    while (out < len) buf[out++] = g_adpcm_accum;
+    adpcm4_decode_buf(buf, len, pl + sizeof(coproc_rsp_apu_pcm_t),
+                      (uint16_t)(plen - sizeof(coproc_rsp_apu_pcm_t)));
 }
 
 /* =========================================================================
@@ -669,6 +688,8 @@ static uint8_t cp_reset_sv_cpu(uint32_t rom_bytes) {
     for (uint8_t s = 4u; s < 44u; s++) g_dirty_strips[s >> 3] |= (uint8_t)(1u << (s & 7u));
     g_scan_strip = 4u;
     g_force_redraw = 1u;
+    g_async_inflight = 0u;
+    g_snap_saved = 0u;
     g_adpcm_state = 0u;
     g_adpcm_accum = 0x80u;
     return 1u;
@@ -775,6 +796,17 @@ static uint8_t usv_coproc_init(void) {
         g_video_off = 0u;
         return 0u;
     }
+    {
+        /* Auto-probe Wave 2 FRAME_SYNC (0x1E) support; gracefully falls back on Wave 1 WASM */
+        coproc_cmd_frame_sync_t probe;
+        memset(&probe, 0, sizeof(probe));
+        probe.strip_lines = 4u;
+        probe.pack_mode   = COPROC_FB_PACK_DIRTY_RLE;
+        probe.max_bytes   = 64u;
+        if (cp_send_cmd(COPROC_CMD_FRAME_SYNC, &probe, sizeof(probe), COPROC_RSP_FRAME_SYNC)) {
+            g_has_wave2 = 1u;
+        }
+    }
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     g_video_off = 0u;
     g_cp_ready = 1u;
@@ -797,13 +829,18 @@ static uint32_t crc32_update(uint32_t crc, const uint8_t *p, uint16_t n) {
 static uint8_t load_rom_from_spiram(uint32_t fsize, uint32_t fcrc, const char *fname) {
     if (fsize < 4096ul || fsize > SV_ROM_MAX) return 0u;
 
+    /* Blank video during bulk UART upload so 16K-32K ROM + RAM load in ~0.2s at 1.79 Mbps! */
+    SetRenderingParameters(FIRST_RENDER_LINE, 0u);
+    g_video_off = 1u;
+    uint8_t ok = 1u;
+
     if (fsize <= (uint32_t)g_arena_rom_cap) {
         g_use_flash_rom = 0u;
         for (uint32_t off = 0ul; off < fsize; off += 256ul) {
             uint16_t n = (fsize - off > 256ul) ? 256u : (uint16_t)(fsize - off);
             UosSpiRead(1u, (uint16_t)off, g_io_buf, n);
             if (!cp_arena_upload_chunk(SLOT_ROM, COPROC_BUF_RAW, (uint16_t)off,
-                                       g_arena_rom_cap, g_io_buf, n, 1u)) return 0u;
+                                       g_arena_rom_cap, g_io_buf, n, 1u)) { ok = 0u; break; }
         }
     } else {
         coproc_cmd_flash_slot_t req;
@@ -812,32 +849,42 @@ static uint8_t load_rom_from_spiram(uint32_t fsize, uint32_t fcrc, const char *f
         memcpy_P(req.tag, PSTR("USUPERV1"), 8u);
         req.byte_len = fsize;
         req.crc32    = fcrc;
-        if (!cp_send_cmd(COPROC_CMD_FLASH_SLOT, &req, sizeof(req), COPROC_RSP_FLASH_SLOT)) return 0u;
+        if (!cp_send_cmd(COPROC_CMD_FLASH_SLOT, &req, sizeof(req), COPROC_RSP_FLASH_SLOT)) { ok = 0u; }
         const uint8_t *pl = ucp_avr_rx_payload(&g_rx);
-        if (g_rx.hdr.length < sizeof(coproc_rsp_flash_slot_t)) return 0u;
         coproc_rsp_flash_slot_t rsp;
-        memcpy(&rsp, pl, sizeof(rsp));
-        if (rsp.status != COPROC_FSLOT_ST_HIT && rsp.status != COPROC_FSLOT_ST_MISS) return 0u;
-
-        uint32_t fbase = rsp.flash_offset;
-        if (rsp.status == COPROC_FSLOT_ST_MISS) {
+        if (ok && g_rx.hdr.length < sizeof(coproc_rsp_flash_slot_t)) ok = 0u;
+        if (ok) {
+            memcpy(&rsp, pl, sizeof(rsp));
+            if (rsp.status != COPROC_FSLOT_ST_HIT && rsp.status != COPROC_FSLOT_ST_MISS) ok = 0u;
+        }
+        uint32_t fbase = ok ? rsp.flash_offset : 0ul;
+        if (ok && rsp.status == COPROC_FSLOT_ST_MISS) {
             for (uint32_t off = 0ul; off < fsize; off += 256ul) {
                 uint16_t n = (fsize - off > 256ul) ? 256u : (uint16_t)(fsize - off);
                 UosSpiRead(1u, (uint16_t)off, g_io_buf, n);
-                if (!cp_flash_write_chunk(fbase + off, g_io_buf, n)) return 0u;
+                if (!cp_flash_write_chunk(fbase + off, g_io_buf, n)) { ok = 0u; break; }
             }
-            req.op = COPROC_FSLOT_OP_COMMIT;
-            if (!cp_send_cmd(COPROC_CMD_FLASH_SLOT, &req, sizeof(req), COPROC_RSP_FLASH_SLOT)) return 0u;
-            pl = ucp_avr_rx_payload(&g_rx);
-            if (g_rx.hdr.length < sizeof(coproc_rsp_flash_slot_t)) return 0u;
-            memcpy(&rsp, pl, sizeof(rsp));
-            if (rsp.status != COPROC_FSLOT_ST_COMMITTED && rsp.status != COPROC_FSLOT_ST_HIT) return 0u;
+            if (ok) {
+                req.op = COPROC_FSLOT_OP_COMMIT;
+                if (!cp_send_cmd(COPROC_CMD_FLASH_SLOT, &req, sizeof(req), COPROC_RSP_FLASH_SLOT)) ok = 0u;
+                pl = ucp_avr_rx_payload(&g_rx);
+                if (ok && g_rx.hdr.length < sizeof(coproc_rsp_flash_slot_t)) ok = 0u;
+                if (ok) {
+                    memcpy(&rsp, pl, sizeof(rsp));
+                    if (rsp.status != COPROC_FSLOT_ST_COMMITTED && rsp.status != COPROC_FSLOT_ST_HIT) ok = 0u;
+                }
+            }
         }
-        g_use_flash_rom = 1u;
-        g_flash_page_base = (uint16_t)(fbase >> 12);
+        if (ok) {
+            g_use_flash_rom = 1u;
+            g_flash_page_base = (uint16_t)(fbase >> 12);
+        }
     }
 
-    if (!cp_reset_sv_cpu(fsize)) return 0u;
+    if (ok && !cp_reset_sv_cpu(fsize)) ok = 0u;
+    SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+    g_video_off = 0u;
+    if (!ok) return 0u;
     g_rom_size  = fsize;
     g_rom_crc32 = fcrc;
     strncpy(g_rom_name, fname, 12);
@@ -1096,8 +1143,8 @@ static uint8_t emunet_fetch_roms(void) {
 static uint8_t emunet_fetch_rooms(void) {
     if (!emunet_connect()) return 0u;
     g_room_count = 0u;
-    uint8_t req = EN_C_LIST_ROOMS;
-    (void)emunet_send(&req, 1u);
+    uint8_t req[2] = { EN_C_LIST_ROOMS, 1u };
+    (void)emunet_send(req, sizeof(req));
     for (uint8_t f = 0u; f < 90u; f++) {
         WaitVsync(1u); UosAudioService();
         coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
@@ -1106,7 +1153,10 @@ static uint8_t emunet_fetch_rooms(void) {
                 uint8_t cnt = d[1]; uint16_t pos = 2u;
                 for (uint8_t i = 0u; i < cnt && g_room_count < USV_MAX_ROOMS && pos + 22u <= dl; i++) {
                     net_room_t *r = &g_rooms[g_room_count++];
-                    r->id = d[pos]; r->players = d[pos + 1u];
+                    uint8_t pbyte = d[pos + 1u];
+                    r->id = d[pos];
+                    r->started = (uint8_t)((pbyte & 0x80u) ? 1u : 0u);
+                    r->players = (uint8_t)(pbyte & 0x7Fu);
                     r->size = rd_le32(d + pos + 2u); r->crc32 = rd_le32(d + pos + 6u);
                     memcpy(r->name, d + pos + 10u, 12u); r->name[12] = '\0';
                     pos = (uint16_t)(pos + 22u);
@@ -1191,16 +1241,18 @@ static void enter_game_display(void) {
 
 static void net_begin_match(uint8_t seat) {
     g_net_seat = seat;
-    g_net_state = NET_PLAYING;
+    g_net_state = (seat == 0xFFu) ? NET_SPECTATING : NET_PLAYING;
     g_net_exec_step = 0u; g_net_send_step = 0u;
     memset(g_net_ring, 0, sizeof(g_net_ring));
     (void)load_rom_from_spiram(g_rom_size, g_rom_crc32, g_rom_name);
-    for (uint8_t i = 0u; i < NET_LEAD_STEPS; i++) {
-        uint8_t pkt[5];
-        pkt[0] = EN_C_INPUT;
-        wr_le16(pkt + 1u, g_net_send_step++);
-        wr_le16(pkt + 3u, 0u);
-        (void)emunet_send(pkt, sizeof(pkt));
+    if (g_net_state == NET_PLAYING) {
+        for (uint8_t i = 0u; i < NET_LEAD_STEPS; i++) {
+            uint8_t pkt[5];
+            pkt[0] = EN_C_INPUT;
+            wr_le16(pkt + 1u, g_net_send_step++);
+            wr_le16(pkt + 3u, 0u);
+            (void)emunet_send(pkt, sizeof(pkt));
+        }
     }
     g_emu_running = 1u;
     enter_game_display();
@@ -1275,10 +1327,12 @@ static uint8_t emunet_host_room(void) {
 static uint8_t emunet_join_room(uint8_t list_pos) {
     if (list_pos >= g_room_count || !emunet_connect()) return 0u;
     uint8_t rid = g_rooms[list_pos].id;
+    uint8_t want_spec = g_rooms[list_pos].started;
     fb_fill_rows(46u, 114u, COL_BLACK);
-    fb_draw_text_row(58u, 8u, PSTR("JOINING LINK ROOM.."), COL_YELLOW, COL_BLACK, 1u, 1u);
+    fb_draw_text_row(58u, 8u, want_spec ? PSTR("SPECTATING MATCH..") : PSTR("JOINING LINK ROOM.."),
+                     COL_YELLOW, COL_BLACK, 1u, 1u);
 
-    uint8_t req[2] = { EN_C_JOIN_ROOM, rid };
+    uint8_t req[2] = { want_spec ? EN_C_SPECTATE_ROOM : EN_C_JOIN_ROOM, rid };
     (void)emunet_send(req, 2u);
 
     uint8_t joined = 0u;
@@ -1288,9 +1342,10 @@ static uint8_t emunet_join_room(uint8_t list_pos) {
         WaitVsync(1u); UosAudioService();
         coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
         while (emunet_poll(&rsp, &d, &dl) && rsp.ev_type) {
-            if (rsp.ev_type == 0x03u && dl >= 24u && d[0] == EN_S_ROOM_JOINED) {
+            if (rsp.ev_type == 0x03u && dl >= 24u &&
+                (d[0] == EN_S_ROOM_JOINED || d[0] == EN_S_SPECTATE_JOINED)) {
                 if (d[1] != 0u) return 0u;
-                g_net_room = d[2]; g_net_seat = d[3];
+                g_net_room = d[2]; g_net_seat = (d[0] == EN_S_SPECTATE_JOINED) ? 0xFFu : d[3];
                 rsize = rd_le32(d + 4u); rcrc = rd_le32(d + 8u);
                 memcpy(rname, d + 12u, 12u); rname[12] = '\0';
                 joined = 1u; break;
@@ -1308,6 +1363,19 @@ static uint8_t emunet_join_room(uint8_t list_pos) {
             fb_draw_text_row(78u, 8u, PSTR("MATCH ON SD! LOAD.."), COL_GREEN, COL_BLACK, 1u, 1u);
             have_rom = load_rom_from_sd(match_name);
         }
+    }
+    if (!have_rom && g_net_seat == 0xFFu) {
+        (void)emunet_fetch_roms();
+        for (uint8_t i = 0u; i < g_pub_count; i++) {
+            if (g_pub_roms[i].size == rsize && g_pub_roms[i].crc32 == rcrc) {
+                if (emunet_download_public_rom(i)) { have_rom = 1u; break; }
+            }
+        }
+    }
+    if (g_net_seat == 0xFFu) {
+        if (!have_rom) { emunet_leave_room(); return 0u; }
+        net_begin_match(0xFFu);
+        return 1u;
     }
 
     if (!have_rom) {
@@ -1471,9 +1539,14 @@ static void draw_browser_ui(void) {
                 line[3] = (char)('0' + (g_rooms[row].id % 10u));
                 uint8_t n = 0u;
                 while (g_rooms[row].name[n] && n < 12u) { line[5 + n] = g_rooms[row].name[n]; n++; }
-                line[18] = (char)('0' + g_rooms[row].players);
-                line[19] = '/';
-                line[20] = '2';
+                if (g_rooms[row].started) {
+                    line[18] = 'L'; line[19] = 'I'; line[20] = 'V'; line[21] = 'E';
+                    if (!sel) fg = COL_CYAN;
+                } else {
+                    line[18] = (char)('0' + g_rooms[row].players);
+                    line[19] = '/';
+                    line[20] = '2';
+                }
                 fb_fill_rows(y, 14u, bg);
                 fb_draw_text_row(y, 4u, line, fg, bg, 0u, 1u);
             }
@@ -1502,9 +1575,14 @@ static void browser_enter_tab(uint8_t tab) {
     draw_browser_ui();
 }
 
+static void sv_drain_async(void);
+
 static void run_sd_browser(void) {
+    sv_drain_async();
     emunet_leave_room();
     g_emu_running = 0u;
+    g_hud_toast = 0u;
+    g_hud_toast_tmr = 0u;
     sd_scan_roms();
     if (g_sd_count == 0u && g_menu_tab == TAB_SD) {
         draw_browser_ui();
@@ -1631,85 +1709,192 @@ static uint8_t cp_uart_safe_for_strip(void) {
     if (g_video_off) return 1u;
     uint8_t ph = sync_phase;
     uint8_t sp = sync_pulse;
-    /* Require >= ~0.8 ms of VBLANK margin before active scanlines start */
-    return (uint8_t)(ph != 2u || sp <= 14u || sp >= 242u);
+    return (uint8_t)(ph != 2u || sp <= 24u || sp >= 235u);
 }
 
-static void sv_pull_video_strips(void) {
-    /* Only pull LCD strips 4..43 (y = 16..175) so our crisp AVR-drawn bezel stays untouched! */
-    for (uint8_t sent = 0u; sent < 16u; sent++) {
-        if (!cp_uart_safe_for_strip()) break;
-        uint8_t found = 0xFFu;
-        for (uint8_t k = 0u; k < 40u; k++) {
-            uint8_t s = (uint8_t)(g_scan_strip + k);
-            if (s >= 44u) s = (uint8_t)(s - 40u);
-            if (g_dirty_strips[s >> 3] & (uint8_t)(1u << (s & 7u))) { found = s; break; }
+static void sv_merge_cpu_status(const uint8_t *pl, uint16_t plen) {
+    if (plen >= sizeof(coproc_rsp_cpu_result_t) + 16u) {
+        const uint8_t *st = pl + sizeof(coproc_rsp_cpu_result_t);
+        for (uint8_t i = 0u; i < 6u; i++) {
+            g_dirty_strips[i] |= st[4u + i];
         }
-        if (found == 0xFFu) break;
+        /* Clamp strictly to LCD strips 4..43 so Watara bezel stays intact */
+        g_dirty_strips[0] &= 0xF0u;
+        g_dirty_strips[5] &= 0x0Fu;
+    }
+}
 
-        g_dirty_strips[found >> 3] &= (uint8_t)~(1u << (found & 7u));
-        g_scan_strip = (uint8_t)(found + 1u);
-        if (g_scan_strip >= 44u) g_scan_strip = 4u;
+static void sv_drain_async(void) {
+    if (!g_async_inflight) return;
+    g_async_inflight = 0u;
+    if (cp_send_cmd(COPROC_CMD_ASYNC_POLL, 0, 0u, COPROC_RSP_CPU_RESULT)) {
+        sv_merge_cpu_status(ucp_avr_rx_payload(&g_rx), g_rx.hdr.length);
+    }
+}
 
-        uint16_t y0 = (uint16_t)found * 4u;
-        coproc_cmd_fb_read_lines_t req = { y0, 4u, COPROC_FB_PACK_DIRTY_RLE, 0u };
-        if (!cp_send_cmd(COPROC_CMD_FB_READ_LINES, &req, sizeof(req), COPROC_RSP_FB_LINES)) break;
-
-        const uint8_t *pl = ucp_avr_rx_payload(&g_rx);
-        uint16_t plen = g_rx.hdr.length;
-        if (plen < sizeof(coproc_rsp_fb_lines_t) + 1u) continue;
-        coproc_rsp_fb_lines_t rsp;
-        memcpy(&rsp, pl, sizeof(rsp));
-        uint16_t lc = (rsp.line_count > 4u) ? 4u : rsp.line_count;
-        uint16_t mbytes = (uint16_t)((lc + 7u) >> 3);
-        uint16_t pos = (uint16_t)(sizeof(coproc_rsp_fb_lines_t) + mbytes);
-        if (pos > plen) continue;
-        const uint8_t *dmask = pl + sizeof(coproc_rsp_fb_lines_t);
-
-        for (uint16_t i = 0u; i < lc; i++) {
+static void sv_decode_batch_strips(const uint8_t *pl, uint16_t plen,
+                                   uint8_t strips_sent, uint8_t strip_lines) {
+    uint16_t pos = 0u;
+    uint16_t mbytes = (uint16_t)((strip_lines + 7u) >> 3);
+    for (uint8_t si = 0u; si < strips_sent && pos + 4u <= plen; si++) {
+        uint8_t sidx = pl[pos];
+        uint8_t lc   = pl[pos + 1u];
+        uint16_t slen = (uint16_t)pl[pos + 2u] | ((uint16_t)pl[pos + 3u] << 8);
+        pos = (uint16_t)(pos + 4u);
+        uint16_t next_pos = (uint16_t)(pos + slen);
+        if (next_pos > plen) break;
+        if (lc > strip_lines) lc = strip_lines;
+        if (pos + mbytes > next_pos) { pos = next_pos; continue; }
+        const uint8_t *dmask = pl + pos;
+        uint16_t sp = (uint16_t)(pos + mbytes);
+        uint16_t y0 = (uint16_t)sidx * (uint16_t)strip_lines;
+        for (uint8_t i = 0u; i < lc; i++) {
             if (!(dmask[i >> 3] & (uint8_t)(1u << (i & 7u)))) continue;
             uint8_t out_x = 0u;
-            while (pos < plen) {
-                uint8_t ctrl = pl[pos++];
+            while (sp < next_pos) {
+                uint8_t ctrl = pl[sp++];
                 if (ctrl == COPROC_RLE_EOL) break;
                 if (ctrl & 0x80u) {
                     uint8_t run = (uint8_t)(ctrl & 0x7Fu);
-                    if (pos >= plen) break;
-                    uint8_t v = pl[pos++];
+                    if (sp >= next_pos) break;
+                    uint8_t v = pl[sp++];
                     while (run-- && out_x < COLECO_FB_STRIDE) g_row_buf[out_x++] = v;
                 } else {
                     uint8_t lit = ctrl;
-                    while (lit-- && pos < plen) {
-                        uint8_t v = pl[pos++];
+                    while (lit-- && sp < next_pos) {
+                        uint8_t v = pl[sp++];
                         if (out_x < COLECO_FB_STRIDE) g_row_buf[out_x++] = v;
                     }
                 }
             }
             while (out_x < COLECO_FB_STRIDE) g_row_buf[out_x++] = 0u;
-            fb_write_row((uint16_t)(y0 + i), g_row_buf);
+            if (y0 + i >= 16u && y0 + i < 176u) fb_write_row((uint16_t)(y0 + i), g_row_buf);
         }
+        pos = next_pos;
     }
 }
 
-static void sv_step_one_frame(uint8_t p1, uint8_t p2) {
+static void sv_fire_next_frame(uint8_t p1, uint8_t p2) {
     uint8_t hin[8];
     hin[0] = (uint8_t)(~p1);
     hin[1] = (uint8_t)(~p2);
-    hin[2] = (uint8_t)((g_force_redraw ? 1u : 0u) | (g_net_state == NET_PLAYING ? 2u : 0u));
+    hin[2] = (uint8_t)((g_force_redraw ? 1u : 0u) | (g_net_state != NET_OFF ? 2u : 0u));
     hin[3] = 0u; hin[4] = 0u; hin[5] = 0u; hin[6] = 0u; hin[7] = 0u;
     g_force_redraw = 0u;
 
+    /* TX-only: upload 8-byte pad state (NO_ACK) + launch 6502 CPU_STEP under DEFER_RSP! */
     (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_VM_DATA, SV_IO_VM_host_in,
                                 SV_IO_VM_DATA_BYTES, hin, 8u, 0u);
 
     coproc_cmd_cpu_step_t cs = { SV_FRAME_CYC, SV_IO_VM_host_status, 16u };
-    if (cp_send_cmd(COPROC_CMD_CPU_STEP, &cs, sizeof(cs), COPROC_RSP_CPU_RESULT)) {
+    uint8_t seq = cp_next_seq();
+    ucp_avr_tx_frame(COPROC_CMD_CPU_STEP, seq,
+                     (uint8_t)(COPROC_FLAG_NO_CRC | COPROC_FLAG_DEFER_RSP),
+                     &cs, sizeof(cs), cp_put, 0);
+    g_async_inflight = 1u;
+}
+
+static void sv_vblank_exchange(uint8_t p1, uint8_t p2) {
+    /* Always clamp dirty mask to LCD area (strips 4..43) so bezel stays untouched */
+    g_dirty_strips[0] &= 0xF0u;
+    g_dirty_strips[5] &= 0x0Fu;
+
+    if (g_has_wave2) {
+        volatile uint8_t *abank = UosAudioBeginExternalFill();
+        coproc_cmd_frame_sync_t fs;
+        memset(&fs, 0, sizeof(fs));
+        fs.audio_samples = UOS_AUDIO_BANK_SAMPLES;
+        fs.audio_fmt     = COPROC_APU_OUT_MONO_ADPCM4_FAST16;
+        fs.strip_lines   = 4u;
+        fs.pack_mode     = COPROC_FB_PACK_DIRTY_RLE;
+        fs.start_strip   = g_scan_strip;
+        fs.max_bytes     = 264u;
+        fs.flags         = 0u; /* Use explicit LCD-clamped dirty_mask */
+        if (g_async_inflight) fs.flags |= COPROC_FSYNC_INCLUDE_ASYNC;
+        if (abank && g_apu_ready) fs.flags |= COPROC_FSYNC_INCLUDE_AUDIO;
+        memcpy(fs.dirty_mask, g_dirty_strips, 6u);
+
+        uint8_t got_sync = cp_send_cmd(COPROC_CMD_FRAME_SYNC, &fs, sizeof(fs), COPROC_RSP_FRAME_SYNC);
+        uint16_t plen = got_sync ? g_rx.hdr.length : 0u;
+
+        if (got_sync) g_async_inflight = 0u;
+        sv_fire_next_frame(p1, p2);
+
+        if (got_sync && plen >= sizeof(coproc_rsp_frame_sync_t)) {
+            const uint8_t *pl = ucp_avr_rx_payload(&g_rx);
+            coproc_rsp_frame_sync_t rsp;
+            memcpy(&rsp, pl, sizeof(rsp));
+            uint16_t off = (uint16_t)sizeof(rsp);
+            if (rsp.async_ready && off + rsp.async_bytes <= plen &&
+                rsp.async_op == COPROC_RSP_CPU_RESULT) {
+                sv_merge_cpu_status(pl + off, rsp.async_bytes);
+            }
+            off = (uint16_t)(off + rsp.async_bytes);
+            if (abank && rsp.audio_bytes > 0u && off + rsp.audio_bytes <= plen) {
+                adpcm4_decode_buf(abank, UOS_AUDIO_BANK_SAMPLES, pl + off, rsp.audio_bytes);
+                UosAudioCommitExternalFill();
+            }
+            off = (uint16_t)(off + rsp.audio_bytes);
+            for (uint8_t i = 0u; i < 6u; i++) g_dirty_strips[i] &= (uint8_t)~rsp.sent_mask[i];
+            g_scan_strip = (rsp.next_strip < 4u || rsp.next_strip >= 44u) ? 4u : rsp.next_strip;
+            if (rsp.strips_sent > 0u && off < plen) {
+                sv_decode_batch_strips(pl + off, (uint16_t)(plen - off),
+                                       rsp.strips_sent, rsp.strip_lines);
+            }
+        }
+        return;
+    }
+
+    /* Wave 1 fallback: ASYNC_POLL + APU_RENDER + FB_READ_DIRTY_BATCH + DEFER_RSP */
+    sv_drain_async();
+    UosAudioService();
+    uint8_t got_b = 0u;
+    if (cp_uart_safe_for_strip()) {
+        coproc_cmd_fb_read_dirty_batch_t br;
+        memset(&br, 0, sizeof(br));
+        br.strip_lines = 4u;
+        br.pack_mode   = COPROC_FB_PACK_DIRTY_RLE;
+        br.max_bytes   = 240u;
+        br.start_strip = g_scan_strip;
+        br.flags       = 0u;
+        memcpy(br.dirty_mask, g_dirty_strips, 6u);
+        got_b = cp_send_cmd(COPROC_CMD_FB_READ_DIRTY_BATCH, &br, sizeof(br), COPROC_RSP_FB_BATCH);
+    }
+    uint16_t bplen = got_b ? g_rx.hdr.length : 0u;
+    sv_fire_next_frame(p1, p2);
+    if (got_b && bplen >= sizeof(coproc_rsp_fb_batch_t)) {
         const uint8_t *pl = ucp_avr_rx_payload(&g_rx);
-        uint16_t plen = g_rx.hdr.length;
-        if (plen >= sizeof(coproc_rsp_cpu_result_t) + 16u) {
-            const uint8_t *st = pl + sizeof(coproc_rsp_cpu_result_t);
-            for (uint8_t i = 0u; i < 6u; i++) {
-                g_dirty_strips[i] |= st[4u + i];
+        coproc_rsp_fb_batch_t rsp;
+        memcpy(&rsp, pl, sizeof(rsp));
+        for (uint8_t i = 0u; i < 6u; i++) g_dirty_strips[i] &= (uint8_t)~rsp.sent_mask[i];
+        g_scan_strip = (rsp.next_strip < 4u || rsp.next_strip >= 44u) ? 4u : rsp.next_strip;
+        if (rsp.strips_sent > 0u) {
+            sv_decode_batch_strips(pl + sizeof(rsp), (uint16_t)(bplen - sizeof(rsp)),
+                                   rsp.strips_sent, rsp.strip_lines);
+        }
+    }
+}
+
+static void sv_quick_snap(uint8_t is_load) {
+    if (!g_has_wave2 || g_net_state != NET_OFF) return;
+    if (is_load && !g_snap_saved) return;
+    sv_drain_async();
+    coproc_cmd_state_snap_t sn;
+    memset(&sn, 0, sizeof(sn));
+    sn.op        = is_load ? COPROC_SNAP_OP_RESTORE_SLOT : COPROC_SNAP_OP_SAVE_SLOT;
+    sn.dst_slot  = SLOT_SNAP;
+    sn.slot_mask = (uint16_t)((1u << SLOT_VM_DATA) | (1u << SLOT_RAM));
+    sn.max_bytes = 8192u;
+    if (cp_send_cmd(COPROC_CMD_STATE_SNAP, &sn, sizeof(sn), COPROC_RSP_STATE_SNAP)) {
+        coproc_rsp_state_snap_t sr;
+        if (g_rx.hdr.length >= sizeof(sr)) {
+            memcpy(&sr, ucp_avr_rx_payload(&g_rx), sizeof(sr));
+            if (sr.status == COPROC_SNAP_OK) {
+                if (!is_load) g_snap_saved = 1u;
+                else g_force_redraw = 1u;
+                g_hud_toast = is_load ? 2u : 1u;
+                g_hud_toast_tmr = 90u;
+                fb_draw_hud_bar();
             }
         }
     }
@@ -1757,7 +1942,6 @@ int main(void) {
 
     for (;;) {
         WaitVsync(1u);
-        UosAudioService();
         ReadControllers();
         uint16_t j0 = ReadJoypad(0);
         uint16_t pressed0 = (uint16_t)(j0 & (uint16_t)~g_prev_joy0);
@@ -1768,9 +1952,19 @@ int main(void) {
             continue;
         }
         if (pressed0 & BTN_SELECT) {
-            g_lcd_pal = (uint8_t)((g_lcd_pal + 1u) & 3u);
-            sv_video_set_lcd_palette(g_lcd_pal);
-            fb_draw_lcd_bezel();
+            if (j0 & BTN_SL) {
+                sv_quick_snap(0u); /* L + SELECT = Quick-Save State */
+            } else if (j0 & BTN_SR) {
+                sv_quick_snap(1u); /* R + SELECT = Quick-Load State */
+            } else {
+                g_lcd_pal = (uint8_t)((g_lcd_pal + 1u) & 3u);
+                sv_video_set_lcd_palette(g_lcd_pal);
+                fb_draw_lcd_bezel();
+                fb_draw_hud_bar();
+            }
+        }
+        if (g_hud_toast_tmr > 0u && --g_hud_toast_tmr == 0u) {
+            g_hud_toast = 0u;
             fb_draw_hud_bar();
         }
 
@@ -1778,7 +1972,7 @@ int main(void) {
         uint8_t p1_pad = my_pad;
         uint8_t p2_pad = encode_sv_pad(ReadJoypad(1));
 
-        if (g_net_state == NET_PLAYING) {
+        if (g_net_state == NET_PLAYING || g_net_state == NET_SPECTATING) {
             uint8_t slot = (uint8_t)(g_net_exec_step & (NET_RING_SIZE - 1u));
             uint16_t wait_frames = 0u;
             uint8_t resend_cnt = 0u;
@@ -1803,7 +1997,7 @@ int main(void) {
                     g_prev_joy0 = cj; run_sd_browser(); goto next_frame;
                 }
                 g_prev_joy0 = cj;
-                if (++resend_cnt >= 15u) {
+                if (g_net_state == NET_PLAYING && ++resend_cnt >= 15u) {
                     resend_cnt = 0u;
                     uint8_t rp[5];
                     rp[0] = EN_C_INPUT; wr_le16(rp + 1u, g_net_exec_step); wr_le16(rp + 3u, (uint16_t)my_pad);
@@ -1816,14 +2010,15 @@ int main(void) {
             g_net_ring[slot].valid = 0u;
             g_net_exec_step++;
 
-            uint8_t pkt[5];
-            pkt[0] = EN_C_INPUT; wr_le16(pkt + 1u, g_net_send_step++); wr_le16(pkt + 3u, (uint16_t)my_pad);
-            (void)emunet_send(pkt, sizeof(pkt));
+            if (g_net_state == NET_PLAYING) {
+                uint8_t pkt[5];
+                pkt[0] = EN_C_INPUT; wr_le16(pkt + 1u, g_net_send_step++); wr_le16(pkt + 3u, (uint16_t)my_pad);
+                (void)emunet_send(pkt, sizeof(pkt));
+            }
         }
 
-        sv_step_one_frame(p1_pad, p2_pad);
-        UosAudioService();
-        sv_pull_video_strips();
+        /* Single-VBLANK pipelined exchange: FRAME_SYNC RX -> immediate DEFER_RSP 6502 TX -> SPI-RAM decode */
+        sv_vblank_exchange(p1_pad, p2_pad);
 
     next_frame:;
     }
