@@ -204,7 +204,7 @@ static void on_click(int mx, int my) {
     }
     if (hit(mx, my, 148, 17, 31, 12)) {
         if (!loc) send_cmd("leave");
-        loc = 0; scr = 0; scpy(msg, "Select room or [AI]", 25); send_cmd("rooms"); return;
+        loc = 0; scr = 0; rx_len = 0; scpy(msg, "Select room or [AI]", 25); send_cmd("rooms"); return;
     }
     if (scr == 1) {
         if (hit(mx, my, 46, 102, 88, 15)) send_cmd((rx_len >= 2 && rx[1] == 1) ? "done" : "start");

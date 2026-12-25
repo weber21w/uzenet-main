@@ -198,7 +198,7 @@ static void on_click(int mx, int my) {
             for (i = 0; i < cnt; i++) {
                 if (hit(mx, my, 6, 43 + i * 13, 174, 12)) {
                     scpy(tbl, (const char *)(rx + 2 + i * 32), 8);
-                    loc = 0; scr = 1; scpy(msg, "Joining table...", 25);
+                    loc = 0; scr = 1; rx_len = 0; scpy(msg, "Joining table...", 25);
                     send_path("state");
                     return;
                 }
@@ -243,7 +243,7 @@ void main(void) {
         if (!loc && fn_poll()) {
             if (!rx_len) scpy(msg, "Offline? Click [AI]", 25);
             else if (rx[0] == 1) { scr = 0; scpy(msg, "Select table or [AI]", 25); }
-            else if (rx[0] == 2) scr = 1;
+            else if (rx[0] == 2) { scr = 1; msg[0] = 0; }
         }
         if (!loc && !sent_t && !inflight && g_io_aux) { sent_t = 1; send_path("tables"); }
         if (fl & 8) {

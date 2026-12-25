@@ -6,8 +6,8 @@
 
 #include "unos_app.h"
 
-static unsigned char rx[514];
-static short rx_len, rx_want;
+static unsigned char rx[258], rx_tmp[258];
+static short rx_len, rx_pos, rx_want;
 static unsigned char rx_st, rx_lo, inflight, rs;
 
 static int rng(void) { rs = (unsigned char)(rs * 73 + 41); return (int)rs; }
@@ -35,7 +35,7 @@ static void fn_open(const char *svc) {
 static void fn_send(const char *line) {
     int n = 0, i = 0, k;
     while (line[n]) n++;
-    rx_st = 1; rx_len = 0; inflight = 1;
+    rx_st = 1; rx_pos = 0; inflight = 1;
     while (i < n) {
         int ch = (n - i > 26) ? 26 : (n - i);
         for (k = 0; k < ch; k++) input.buf[k] = (unsigned char)line[i + k];
@@ -44,7 +44,8 @@ static void fn_send(const char *line) {
     }
 }
 
-/* Returns 1 when a complete 0xFE 0xCA framed packet has arrived in rx[0..rx_len-1]. */
+/* Returns 1 when a complete 0xFE 0xCA framed packet has arrived in rx[0..rx_len-1].
+ * Keeps previous complete packet visible in rx[] while polling (zero UI flicker). */
 static int fn_poll(void) {
     int t, i;
     for (t = 0; t < 12; t++) {
@@ -57,13 +58,17 @@ static int fn_poll(void) {
             else if (rx_st == 3) { rx_lo = b; rx_st = 4; }
             else if (rx_st == 4) {
                 rx_want = (short)((int)rx_lo | ((int)b << 8));
-                if (rx_want > 512) rx_want = 512;
-                rx_len = 0;
-                if (!rx_want) { rx_st = 0; inflight = 0; return 1; }
+                if (rx_want > 256) rx_want = 256;
+                rx_pos = 0;
+                if (!rx_want) { rx_len = 0; rx_st = 0; inflight = 0; return 1; }
                 rx_st = 5;
             } else if (rx_st == 5) {
-                if (rx_len < 512) rx[rx_len] = b;
-                if (++rx_len >= rx_want) { rx_st = 0; inflight = 0; return 1; }
+                rx_tmp[rx_pos] = b;
+                if (++rx_pos >= rx_want) {
+                    for (t = 0; t < rx_want; t++) rx[t] = rx_tmp[t];
+                    rx_len = rx_want; rx_st = 0; inflight = 0;
+                    return 1;
+                }
             }
         }
     }

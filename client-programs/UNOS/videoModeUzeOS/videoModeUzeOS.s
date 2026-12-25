@@ -629,15 +629,15 @@ uzos_hires_tiles:
     sbci r23,hi8(-81)                      /* 1 => clk 1745 */
     sbci r24,hh8(-81)                      /* 1 => clk 1746 */
     dec  r27                               /* 1 => clk 1747 */
-    /* Pad from clk 1747 -> 1786 (39 clks exact). */
+    /* Pad from clk 1750 -> 1786 (36 clks exact). */
 #if UOS_COPROC
     UZEOS_UART_DRAIN_16 .Lhfp0             /* 16 */
     UZEOS_UART_DRAIN_16 .Lhfp1             /* 16 */
-    .rept 7
+    .rept 4
     nop
-    .endr                                  /* => 32+7 = 39 clks exact */
+    .endr                                  /* => 32+4 = 36 clks exact */
 #else
-    ldi  r16,13
+    ldi  r16,12
 4:  dec  r16
     brne 4b
 #endif
@@ -659,13 +659,13 @@ uzos_hires_tiles:
     add  ZL,r20                            /* 1 */
     adc  ZH,r21                            /* 1 => setup = 12 (clk 202 / 234) */
 #if UOS_COPROC
-    /* Exact 63-clock delay (3 * 21 = 63 => clk 297) */
-    ldi  r16,21
+    /* Exact 66-clock delay (3 * 22 = 66 => clk 300, +3 clks right of ROW_BEGINCY=299) */
+    ldi  r16,22
 3:  dec  r16
     brne 3b
 #else
-    /* Exact 95-clock delay (3 * 31 + 2 = 95 => clk 297) */
-    ldi  r16,31
+    /* Exact 98-clock delay (3 * 32 + 2 = 98 => clk 300) */
+    ldi  r16,32
 3:  dec  r16
     brne 3b
     rjmp .+0

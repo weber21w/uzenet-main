@@ -574,7 +574,6 @@ static uint8_t coproc_apu_fetch_radio(volatile uint8_t *dst, uint16_t samples) {
         if (radio_started && !st_on) radio_underruns++;
         radio_started = st_on;
         uos_coproc_radio_started = st_on;
-        radio_label_dirty = 1u;
     }
     if (st_on || !radio_mode) {
         if (radio_mode) { radio_pkts++; uos_coproc_radio_pkts = radio_pkts; }
@@ -607,7 +606,6 @@ static void radio_open_stream(void) {
     radio_stream_ok = 0u;
     radio_pkts = 0u;
     strcpy_P(radio_label, PSTR("UMX1..."));
-    radio_label_dirty = 1u;
     coproc_apu_radio_sync(1u, 1u);
     if (!umx_started) (void)umx_connect_target(NULL);
     coproc_rsp_umx_io_t rsp;
@@ -640,7 +638,6 @@ static void coproc_umx_pump(uint8_t max_iter, uint8_t radio_live) {
         if (!coproc_umx_io(COPROC_UMX_OP_POLL, 0u, 0u, NULL, 0u, &rsp, &pdata, &plen)) break;
         if (rsp.connected != radio_connected) {
             radio_connected = rsp.connected;
-            radio_label_dirty = 1u;
         }
         uint8_t sid = rsp.stream_id;
         if (rsp.ev_type == UMX_TYPE_DATA && plen > 0u) {
@@ -651,12 +648,11 @@ static void coproc_umx_pump(uint8_t max_iter, uint8_t radio_live) {
         } else if (sid >= 1u && sid <= 4u) {
             if (rsp.ev_type == UMX_TYPE_OPEN_OK) {
                 *sp[sid - 1u] = 2u;
-                if (sid == RADIO_STREAM_ID) { radio_send_preset(); radio_label_dirty = 1u; }
+                if (sid == RADIO_STREAM_ID) radio_send_preset();
                 else if (sid == CHAT_STREAM_ID) net_send_op_pkt(CHAT_STREAM_ID, 'T', NULL, 0u);
             } else if (rsp.ev_type == UMX_TYPE_CLOSE || rsp.ev_type == UMX_TYPE_RST) {
                 *sp[sid - 1u] = 0u;
-                if (sid == RADIO_STREAM_ID) radio_label_dirty = 1u;
-                else if (sid == WEB_STREAM_ID) web_loading = 0u;
+                if (sid == WEB_STREAM_ID) web_loading = 0u;
                 else if (sid == TELNET_STREAM_ID) tnet_conn = 0u;
             }
         }
@@ -854,7 +850,7 @@ static void cp_bevel_ex(int16_t x, uint8_t y, uint16_t w, uint8_t h, uint8_t fil
 static void cp_btn_P(int16_t x, uint8_t y, uint8_t w, uint8_t h, PGM_P s, uint8_t act) __attribute__((noinline));
 static void cp_btn_P(int16_t x, uint8_t y, uint8_t w, uint8_t h, PGM_P s, uint8_t act) {
     cp_bevel(x, y, w, h, act ? 3u : 2u, (uint8_t)!act);
-    cp_text_P((int16_t)(x + 4), (uint8_t)(y + ((h - 7u) >> 1)), s, act ? 1u : 0u);
+    cp_text_P((int16_t)(x + (w < 12u ? 2 : 4)), (uint8_t)(y + ((h - 7u) >> 1)), s, act ? 1u : 0u);
 }
 static int16_t dw_x;
 static uint8_t dw_y;
@@ -2102,7 +2098,7 @@ static uint8_t umx_connect_target(const char *arg) {
 
 static void cp_win_btns(int16_t x0, uint8_t y0, uint8_t s, uint8_t step) __attribute__((noinline));
 static void cp_win_btns(int16_t x0, uint8_t y0, uint8_t s, uint8_t step) {
-    static const char wb[3][2] PROGMEM = { "-", "+", "x" };
+    static const char wb[3][2] PROGMEM = { "-", "+", "X" };
     for (uint8_t i = 0u; i < 3u; i++) cp_btn_P((int16_t)(x0 + (int16_t)(i * step)), y0, s, s, wb[i], 0);
 }
 
@@ -3799,7 +3795,6 @@ int main(void) {
                 ra_y = (uint8_t)(ra_y + 4u);
                 if (ra_y >= UZEOS_SCREEN_H) ra_y = 0u;
             }
-            if (radio_label_dirty) radio_label_dirty = 0u;
             if (net_tb_dirty) { net_tb_dirty = 0u; mark_dirty_taskbar(); }
             if (web_img_dirty) {
                 web_img_dirty = 0u;

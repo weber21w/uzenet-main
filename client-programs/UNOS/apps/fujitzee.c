@@ -191,7 +191,7 @@ static void on_click(int mx, int my) {
             for (i = 0; i < cnt; i++) {
                 if (hit(mx, my, 6, 43 + i * 13, 174, 12)) {
                     scpy(tbl, (const char *)(rx + 2 + i * 32), 8);
-                    loc = 0; scr = 1; scpy(msg, "Joining table...", 25);
+                    loc = 0; scr = 1; rx_len = 0; scpy(msg, "Joining table...", 25);
                     send_path("state");
                     return;
                 }
@@ -201,7 +201,7 @@ static void on_click(int mx, int my) {
     }
     if (hit(mx, my, 148, 17, 31, 12)) {
         if (!loc && tbl[0]) send_path("leave");
-        loc = 0; tbl[0] = 0; scr = 0; scpy(msg, "Select table or [AI]", 25);
+        loc = 0; tbl[0] = 0; scr = 0; rx_len = 0; scpy(msg, "Select table or [AI]", 25);
         send_path("tables");
         return;
     }
@@ -271,6 +271,7 @@ void main(void) {
             else if (rx[0] == 2) {
                 int i;
                 scr = (rx[1] == 0) ? 1 : 2;
+                scpy(msg, (const char *)(rx + 16), 25);
                 for (i = 0; i < 5; i++) l_keep[i] = rx[11 + i];
             }
         }

@@ -54,7 +54,6 @@ static uint8_t  apu_dec_acc     = 0x80u;
 static uint16_t radio_pkts      = 0u;
 static uint16_t radio_underruns = 0u;
 static char     radio_label[22] = "UzeNet Radio Ready";
-static uint8_t  radio_label_dirty = 0u;
 
 static void radio_ring_reset(void) __attribute__((noinline));
 static void radio_ring_reset(void) {
@@ -74,7 +73,6 @@ static void radio_set_label(const uint8_t *src, uint8_t n) {
     tmp[n] = 0;
     if (strcmp(radio_label, tmp) != 0) {
         memcpy(radio_label, tmp, (size_t)(n + 1u));
-        radio_label_dirty = 1u;
     }
 }
 
