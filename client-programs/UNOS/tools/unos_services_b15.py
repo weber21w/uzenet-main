@@ -1476,3 +1476,173 @@ class HomeAssistSession:
                         except Exception as exc:
                             self.status = f"Act err:{str(exc)[:12]}"
             return self._list_pkt()
+
+
+# ===========================================================================
+# 6. Graphical File Manager & Cloud Disk Utility Backend ("filemgr")
+# ===========================================================================
+class FileMgrSession:
+    """Provides H:/ (personal cloud) & S:/ (shared) browsing, preview, transfer & quota for FILES.UAP & DISKUTIL.UAP."""
+
+    def __init__(self, get_user_fn, netfs_ref):
+        self._get_user = get_user_fn
+        self.netfs = netfs_ref
+        self.lock = threading.Lock()
+        self.drive = "H"
+        self.subdir = ""
+
+    def _ftype(self, p: pathlib.Path) -> int:
+        if p.is_dir():
+            return 0  # FS_TYPE_DIR
+        nm = p.name.upper()
+        if nm.endswith(".UZE"):
+            return 3
+        if nm.endswith(".UAP"):
+            return 4
+        if nm.endswith((".BMP", ".PNG", ".JPG")):
+            return 5
+        return 2  # FS_TYPE_TXT
+
+    def _quota_info(self) -> tuple[bool, int, int, int, str]:
+        user = self._get_user()
+        if not user or self.netfs is None:
+            return False, 0, 0, 0, "guest"
+        root = self.netfs.user_root(user)
+        used_b, fcnt = self.netfs.dir_usage(root)
+        q_kb = int(getattr(self.netfs, "USER_QUOTA_BYTES", 2 * 1024 * 1024)) // 1024
+        return True, (used_b + 1023) // 1024, max(1, q_kb), fcnt, str(user)[:13]
+
+    def _msg_pkt(self, ok: bool, msg: str) -> bytes:
+        return struct.pack("<BB", 3, 1 if ok else 0) + msg.encode("ascii", "ignore")[:20].ljust(20, b"\x00")
+
+    def _list_pkt(self, drive: str, page: int, subdir: str | None = None) -> bytes:
+        if subdir is not None:
+            self.subdir = subdir.strip("/")
+        self.drive = "H" if drive.upper() == "H" else "S"
+        logged, used_kb, q_kb, _fcnt, _u = self._quota_info()
+        if self.netfs is None:
+            return struct.pack("<BBBc18sHH", 1, 0, 1, self.drive.encode(), b"NetFS offline", 0, 0)
+        try:
+            drv, _base, tgt, rel = self.netfs.resolve_path(self._get_user(), self.drive, self.subdir, ".")
+            self.drive = drv
+            self.subdir = rel
+            entries: list[tuple[str, int, int]] = []
+            if rel:
+                entries.append(("..", 0, 0))
+            if tgt.is_dir():
+                children = sorted(tgt.iterdir(), key=lambda x: (0 if x.is_dir() else 1, x.name.upper()))
+                for c in children:
+                    try:
+                        sz = 0 if c.is_dir() else min(0xFFFFFFFF, c.stat().st_size)
+                    except OSError:
+                        sz = 0
+                    entries.append((c.name[:12], self._ftype(c), sz))
+            per_pg = 10
+            start = max(0, page) * per_pg
+            chunk = entries[start:start + per_pg]
+            disp = f"{drv}:/{rel}"[:17]
+            hdr = struct.pack(
+                "<BBBc18sHH",
+                1, len(chunk), 0, drv.encode("ascii"),
+                disp.encode("ascii", "ignore")[:18].ljust(18, b"\x00"),
+                min(65535, used_kb), min(65535, q_kb),
+            )
+            body = bytearray()
+            for nm, ft, sz in chunk:
+                body += nm.encode("ascii", "ignore")[:12].ljust(13, b"\x00")
+                body += struct.pack("<BI", ft, sz)
+            return hdr + bytes(body)
+        except Exception as exc:
+            err = str(exc)[:17]
+            return struct.pack(
+                "<BBBc18sHH", 1, 0, 1, self.drive.encode("ascii"),
+                err.encode("ascii", "ignore")[:18].ljust(18, b"\x00"),
+                min(65535, used_kb), min(65535, q_kb),
+            )
+
+    def handle_cmd(self, line: str) -> bytes:
+        import base64
+        with self.lock:
+            s = line.strip()
+            if not s:
+                return self._list_pkt(self.drive, 0)
+            parts = s.split(None, 3)
+            op = parts[0].upper()
+            if op == "Q":
+                logged, used_kb, q_kb, fcnt, uname = self._quota_info()
+                return struct.pack(
+                    "<BBIIH14s", 4, 1 if logged else 0, used_kb, q_kb, min(65535, fcnt),
+                    uname.encode("ascii", "ignore")[:13].ljust(14, b"\x00"),
+                )
+            if op == "L":
+                drv = parts[1] if len(parts) >= 2 else self.drive
+                pg = int(parts[2]) if len(parts) >= 3 and parts[2].isdigit() else 0
+                sub = parts[3] if len(parts) >= 4 else None
+                return self._list_pkt(drv, pg, sub)
+            if op == "CD" and len(parts) >= 2:
+                arg = s[3:].strip()
+                try:
+                    drv, _b, tgt, rel = self.netfs.resolve_path(self._get_user(), self.drive, self.subdir, arg)
+                    if tgt.is_dir():
+                        return self._list_pkt(drv, 0, rel)
+                except Exception:
+                    pass
+                return self._list_pkt(self.drive, 0)
+            if op == "G" and len(parts) >= 3:
+                # G <off> <name>
+                off = int(parts[1]) if parts[1].isdigit() else 0
+                nm = s.split(None, 2)[2].strip()
+                try:
+                    _d, _b, tgt, _r = self.netfs.resolve_path(self._get_user(), self.drive, self.subdir, nm)
+                    raw = tgt.read_bytes()
+                    tot = min(65535, len(raw))
+                    ch = raw[off:off + 96]
+                    return struct.pack("<BBH", 2, len(ch), tot) + ch
+                except Exception:
+                    return struct.pack("<BBH", 2, 0, 0)
+            if op == "P" and len(parts) >= 4:
+                # P <off> <name> <b64data>
+                try:
+                    off = int(parts[1])
+                    nm = parts[2]
+                    data = base64.b64decode(parts[3].encode("ascii"), validate=False)
+                    drv, _b, tgt, rel = self.netfs.resolve_path(self._get_user(), "H", self.subdir if self.drive == "H" else "", nm)
+                    self.netfs.write_bytes(self._get_user(), drv, tgt, data, append=(off > 0))
+                    return self._msg_pkt(True, f"Up H:/{rel}"[:20])
+                except Exception as exc:
+                    return self._msg_pkt(False, str(exc)[:20])
+            if op == "M" and len(parts) >= 2:
+                try:
+                    nm = s[2:].strip()
+                    drv, _b, tgt, rel = self.netfs.resolve_path(self._get_user(), "H", self.subdir if self.drive == "H" else "", nm)
+                    self.netfs.check_write_allowed(self._get_user(), drv)
+                    tgt.mkdir(parents=True, exist_ok=True)
+                    return self._msg_pkt(True, f"MkDir {rel}"[:20])
+                except Exception as exc:
+                    return self._msg_pkt(False, str(exc)[:20])
+            if op == "D" and len(parts) >= 2:
+                try:
+                    nm = s[2:].strip()
+                    drv, base, tgt, _rel = self.netfs.resolve_path(self._get_user(), "H", self.subdir if self.drive == "H" else "", nm)
+                    self.netfs.check_write_allowed(self._get_user(), drv)
+                    if tgt == base:
+                        return self._msg_pkt(False, "Cannot delete root")
+                    if tgt.is_dir():
+                        tgt.rmdir()
+                    elif tgt.is_file():
+                        tgt.unlink()
+                    return self._msg_pkt(True, f"Deleted {nm[:11]}")
+                except Exception as exc:
+                    return self._msg_pkt(False, str(exc)[:20])
+            if op == "R" and "|" in s:
+                try:
+                    old_n, new_n = s[2:].strip().split("|", 1)
+                    drv1, _b1, t1, _r1 = self.netfs.resolve_path(self._get_user(), "H", self.subdir if self.drive == "H" else "", old_n.strip())
+                    drv2, _b2, t2, _r2 = self.netfs.resolve_path(self._get_user(), "H", self.subdir if self.drive == "H" else "", new_n.strip())
+                    self.netfs.check_write_allowed(self._get_user(), drv1)
+                    self.netfs.check_write_allowed(self._get_user(), drv2)
+                    t1.rename(t2)
+                    return self._msg_pkt(True, f"Renamed->{new_n[:10]}")
+                except Exception as exc:
+                    return self._msg_pkt(False, str(exc)[:20])
+            return self._list_pkt(self.drive, 0)

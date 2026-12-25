@@ -110,7 +110,7 @@ MUSIC_NAMES = ["1: SymbOS Breeze", "2: UzeNet Groove", "3: Cyber Pulse"]
 START_SUBMENUS = [
     # 0: Programs (16)
     [
-        ("Files", "\x01"), ("Text Edit", "EDIT"), ("UNOS Paint", "PAINT"),
+        ("Files", "FILES"), ("Text Edit", "EDIT"), ("UNOS Paint", "PAINT"),
         ("UzeCalc", "SHEET"), ("Cmd Shell", "\x03"), ("80-Col", "\x06"),
         ("AI Agent", "AGENT"), ("Uzebox IDE", "UZEIDE"), ("C IDE 80", "IDE80"),
         ("Python 3", "PYTHON"), ("E-Books", "BOOKS"), ("Retro VM", "RETROVM"),
@@ -142,7 +142,7 @@ START_SUBMENUS = [
         ("Quick Run", "LAUNCH"), ("Clock/Cal", "CLOCK"), ("Calculator", "CALC"),
         ("Telnet", "TELNET"), ("YModem", "YMODEM"), ("Saves", "SAVES"),
         ("Screen Svr", "SAVER"), ("Sys Mon", "MON"), ("Apps / VM", "\x05"),
-        ("FW Check", "\x07"),
+        ("Disk Util", "DISKUTIL"),
     ],
 ]
 MENU_MAX_ITEMS = 64  # 64 x 12 B labels (768 B) + 64 x 10 B acts (640 B) + 4 B counts = 1412 B

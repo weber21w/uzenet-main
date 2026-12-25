@@ -3521,6 +3521,7 @@ class Stream4TelnetSession:
         self.retrovm: _usvc15.RetroVmSession | None = None
         self.youtube: _usvc15.YouTubeSession | None = None
         self.homeassist: _usvc15.HomeAssistSession | None = None
+        self.filemgr: _usvc15.FileMgrSession | None = None
         self.weather: _usvc2.WeatherSession | None = None
         self.jukebox: _usvc2.JukeboxSession | None = None
         self.teletext: _usvc2.Teletext80Session | None = None
@@ -3610,6 +3611,7 @@ class Stream4TelnetSession:
             self.youtube.close()
             self.youtube = None
         self.homeassist = None
+        self.filemgr = None
         if getattr(self, "zfiction", None) is not None:
             self.zfiction.close()
             self.zfiction = None
@@ -4652,6 +4654,11 @@ class Stream4TelnetSession:
                 self.bbs_line.clear()
                 self.mode = "homeassist"
                 self.emit(b"O")
+            elif low == "filemgr":
+                self.filemgr = _usvc15.FileMgrSession(self._get_user, NETFS)
+                self.bbs_line.clear()
+                self.mode = "filemgr"
+                self.emit(b"O")
             elif low in ("fujinet:lobby", "fujinet:fujitzee", "fujinet:5card", "fujinet:holdem", "fujinet:fujirkle", "fujinet:barrage"):
                 self.fn_svc = low.split(":", 1)[1]
                 self.bbs_line.clear()
@@ -4888,6 +4895,15 @@ class Stream4TelnetSession:
                         self.bbs_line.clear()
                         if ln:
                             self._fn_emit_pkt(self.homeassist.handle_cmd(ln))
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 240:
+                        self.bbs_line.append(b)
+            elif self.mode == "filemgr" and self.filemgr is not None:
+                for b in data:
+                    if b in (10, 13):
+                        ln = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if ln:
+                            self._fn_emit_pkt(self.filemgr.handle_cmd(ln))
                     elif 32 <= b <= 126 and len(self.bbs_line) < 240:
                         self.bbs_line.append(b)
             elif self.mode == "shell" and self.sh_fd is not None:

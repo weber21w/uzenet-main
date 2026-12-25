@@ -240,6 +240,7 @@ static uint8_t uapp_step_vm_gui(int16_t wx, int16_t wy, uint8_t key, uint8_t pad
             uint16_t rd_mask = (uint16_t)((1u << 1) | (1u << 2) | (1u << 6) | (1u << 7) | (1u << 10) | (1u << 13) | (1u << 15));
             if ((cmd < 16u && (((rd_mask >> cmd) & 1u) || (cmd == 5u && !n) ||
                 ((cmd == 8u || cmd == 12u) && arg1 == 1u) || (cmd == 14u && arg1 == 2u))) ||
+                (cmd == 16u && arg1 == 6u) ||
                 ((cmd == 17u || cmd == 18u) && arg1 == 1u)) {
                 const uint8_t *tp = rl ? uapp_vm_read((uint16_t)(uapp_gui_in_off + 16u), rl) : NULL;
                 if (tp) memcpy(buf, tp, rl);
@@ -364,7 +365,10 @@ static uint8_t uapp_step_vm_gui(int16_t wx, int16_t wy, uint8_t key, uint8_t pad
                 break;
             }
             default:
-                if (cmd >= 16u && cmd <= 18u) res = uapp_hub_mbox(cmd, arg1, foff, buf, &aux, &up);
+                if (cmd >= 16u && cmd <= 18u) {
+                    res = uapp_hub_mbox(cmd, arg1, foff, buf, &aux, &up);
+                    if (res == 0xFFFFu) return 1u;
+                }
                 break;
             }
             if (up && res) uapp_vm_write_in16(buf, res);

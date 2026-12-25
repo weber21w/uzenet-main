@@ -900,9 +900,6 @@ static const UiBtn btns_cmd_pgm[5] PROGMEM = {
 static const UiBtn btns_uapp_pgm[3] PROGMEM = {
     { 6, 48, "Z80" }, { 56, 56, "Sokob" }, { 114, 56, "80Col" }
 };
-static const UiBtn btns_files_pgm[3] PROGMEM = {
-    { 6, 34, "Open" }, { 42, 26, "SD:" }, { 70, 22, "U:" }
-};
 static const UiBtn btns_dlg_pgm[2]  PROGMEM = { { 38, 54, "OK" }, { 104, 60, "Cancel" } };
 
 static void fmt_i32(char *dst, int32_t v);
@@ -992,11 +989,11 @@ static PGM_P pgm_nth(PGM_P p, uint8_t idx) {
 }
 
 static WmWindow wins[NUM_WINS] = {
-    {  42,   6, 154, 122,  42,   6, 154, 122, 140,  96, WIN_OPEN }, /* Files */
+    {  42,   6, 154, 122,  42,   6, 154, 122, 140,  96, 0        }, /* Files (now FILES.UAP) */
     {  54,  10, 184, 134,  54,  10, 184, 134, 180, 130, 0        }, /* Ctrl */
     {  88,  58, 190, 128,  88,  58, 190, 128, 178, 118, WIN_OPEN }, /* Cmd */
     { 114,  38, 156, 110, 114,  38, 156, 110, 152, 108, 0        }, /* Music */
-    {  62,  24, 186, 128,  62,  24, 186, 128, 176, 120, 0        }  /* Apps/VM */
+    {  42,   6, 186, 128,  42,   6, 186, 128, 176, 120, 0        }  /* Apps/VM */
 };
 static uint8_t zorder[NUM_WINS] = {
     APP_CTRL, APP_MUSIC, APP_UAPP, APP_CMD, APP_FILES
@@ -1201,6 +1198,7 @@ static uint8_t prefs_load_flash(void) {
         if (p.wy[i] >= 0 && p.wy[i] + (int16_t)wins[i].h <= UZEOS_TASKBAR_Y) wins[i].y = (uint8_t)p.wy[i];
         wins[i].flags = (uint8_t)(p.wflags[i] & (WIN_OPEN | WIN_MIN));
     }
+    wins[APP_FILES].flags = 0u;
     return 1u;
 }
 
@@ -1406,7 +1404,6 @@ static uint8_t sub_menu_y(uint8_t cat) {
 
 static void launch_app_by_name(const char *nm) __attribute__((noinline));
 static void launch_app_by_name(const char *nm) {
-    if (ci_eq_P(nm, PSTR("files"))) { open_or_focus_win(APP_FILES); return; }
     uint8_t r = uapp_load_embedded(nm);
     if (r >= 2u) { uapp_activate(r); return; }
     /* Also allow launching user-installed .UAP apps directly from U:/ UNOSFS */
@@ -1436,15 +1433,87 @@ static void launch_sub_item(uint8_t cat, uint8_t idx) {
 
 static void music_toggle_play(void) __attribute__((noinline));
 static void music_step_track(uint8_t next) __attribute__((noinline));
+static void open_fs_entry(uint8_t idx);
 static uint16_t uapp_hub_mbox(uint8_t cmd, uint8_t arg1, uint16_t foff, uint8_t *buf, uint16_t *aux, uint8_t *up) __attribute__((noinline));
 static uint16_t uapp_hub_mbox(uint8_t cmd, uint8_t arg1, uint16_t foff, uint8_t *buf, uint16_t *aux, uint8_t *up) {
     if (cmd == 16u) {
-        if (!arg1 && !foff && fs_drive_unfs) sd_load_root();
-        *aux = fs_count;
-        if (foff >= fs_count) return 0u;
-        FsEntry e; fs_read_entry((uint8_t)foff, &e);
-        if (!arg1) { memcpy(buf, &e, 18u); *up = 1u; return 18u; }
-        return (e.cluster && sd_file_io(e.cluster, 0u, 0u, 0ul, NULL, UNFS_DATA_SPI, 412u)) ? 412u : 0u;
+        if (arg1 == 0u || arg1 == 2u) {
+            if (!arg1 && !foff && fs_drive_unfs) sd_load_root();
+            *aux = fs_count;
+            if (foff >= fs_count) return 0u;
+            FsEntry e; fs_read_entry((uint8_t)foff, &e);
+            memcpy(buf, &e, sizeof(FsEntry)); *up = 1u; return sizeof(FsEntry);
+        }
+        if (arg1 == 1u) {
+            if (foff >= fs_count) return 0u;
+            FsEntry e; fs_read_entry((uint8_t)foff, &e);
+            if (e.target & 0x80u) return unfs_read_file_spi(e.name, UNFS_DATA_SPI, 512u);
+            return (e.cluster && sd_file_io(e.cluster, 0u, 0u, 0ul, NULL, UNFS_DATA_SPI, 512u)) ? 512u : 0u;
+        }
+        if (arg1 == 3u) {
+            if (foff == 0xFF00u) { sd_load_root(); return fs_count; }
+            if (foff == 0xFF01u) { fs_drive_unfs = 1u; unfs_list_to_files(); return fs_count; }
+            if (foff == 0xFF02u) {
+                uint8_t l = (uint8_t)strlen(fs_cur_path); if (l > 17u) l = 17u;
+                memcpy(buf, fs_cur_path, l); buf[l] = 0; *aux = fs_drive_unfs; *up = 1u; return l;
+            }
+            if (foff < fs_count) {
+                FsEntry e; fs_read_entry((uint8_t)foff, &e);
+                uint8_t is_dir = (uint8_t)(!(e.target & 0x80u) && e.type == FS_TYPE_DIR);
+                open_fs_entry((uint8_t)foff);
+                return is_dir ? fs_count : 0xFFFFu;
+            }
+            return 0u;
+        }
+        if (arg1 == 4u) {
+            buf[0] = unfs_mounted; buf[1] = unos_sd.flags; buf[2] = unos_sd.csize; buf[3] = unfs_file_cnt;
+            buf[4] = (uint8_t)unfs_total_blks; buf[5] = (uint8_t)(unfs_total_blks >> 8);
+            buf[6] = (uint8_t)unfs_used_blks;  buf[7] = (uint8_t)(unfs_used_blks >> 8);
+            buf[8] = (uint8_t)unfs_sd_max_blks; buf[9] = (uint8_t)(unfs_sd_max_blks >> 8);
+            buf[10] = (uint8_t)unos_save_sec;  buf[11] = (uint8_t)(unos_save_sec >> 8);
+            buf[12] = (uint8_t)unos_save_secs; buf[13] = (uint8_t)(unos_save_secs >> 8);
+            buf[14] = coproc_flash_ok; buf[15] = fs_count;
+            buf[16] = (uint8_t)(unfs_sd_clus != 0ul); buf[17] = fs_sd_mounted;
+            buf[18] = (uint8_t)unos_sd.fatp; buf[19] = (uint8_t)(unos_sd.fatp >> 8);
+            *up = 1u; return 20u;
+        }
+        if (arg1 == 5u && foff <= 2000u) {
+            doc_spi_io(0u, (uint16_t)(UNFS_SUPER_SPI + foff), buf, 48u);
+            *up = 1u; return 48u;
+        }
+        if (arg1 == 6u) {
+            if (foff == 0u) {
+                uint8_t ok = unfs_delete((const char *)buf);
+                if (ok && fs_drive_unfs) unfs_list_to_files();
+                return ok;
+            }
+            if (foff == 1u) {
+                uint16_t so = rd_u16_le(buf);
+                uint8_t n = buf[2];
+                if (n > 44u || so + n > 2048u) return 0u;
+                doc_spi_io(1u, (uint16_t)(UNFS_SUPER_SPI + so), buf + 3u, n);
+                return n;
+            }
+            if (foff == 2u) { uint8_t ok = unfs_flush_meta(); if (fs_drive_unfs) unfs_list_to_files(); return ok; }
+            if (foff == 3u) { unfs_format(unfs_total_blks); unfs_seed_default_files(); if (fs_drive_unfs) unfs_list_to_files(); return 1u; }
+            if (foff == 4u) {
+                uint16_t s = rd_u16_le(buf), d = rd_u16_le(buf + 2u);
+                if (s >= unfs_total_blks || d >= unfs_total_blks) return 0u;
+                return (unfs_raw_read((uint32_t)s * UNFS_BLK_SZ, UNFS_DATA_SPI, UNFS_BLK_SZ) &&
+                        unfs_raw_write((uint32_t)d * UNFS_BLK_SZ, UNFS_DATA_SPI, UNFS_BLK_SZ)) ? 1u : 0u;
+            }
+            if (foff == 6u) return sd_file_io(unos_rom_clus, (uint16_t)((uint16_t)buf[0] << 3), 0u, 0ul, NULL, UNFS_DATA_SPI, 4096u) ? 4096u : 0u;
+            if (foff >= 32u) return unfs_resize_kb(foff);
+            return 0u;
+        }
+        if (arg1 == 7u) {
+            uint16_t blk = (uint16_t)(foff >> 8), off = (uint16_t)((foff & 0xFFu) << 4);
+            if (blk >= unfs_total_blks || off + 48u > UNFS_BLK_SZ) return 0u;
+            if (!unfs_raw_read((uint32_t)blk * UNFS_BLK_SZ + off, UNFS_DATA_SPI, 48u)) return 0u;
+            doc_spi_io(0u, UNFS_DATA_SPI, buf, 48u);
+            *up = 1u; return 48u;
+        }
+        return 0u;
     }
     if (cmd == 17u) {
         if (foff >= 64u) return 0u;
@@ -2400,35 +2469,7 @@ static void draw_window(uint8_t id, uint8_t is_top) {
         cp_rect(cur_dx0, cur_dy0, (uint16_t)(cur_dx1 - cur_dx0), (uint8_t)(cur_dy1 - cur_dy0), 1);
     }
 
-    char dbuf[26];
-    if (id == APP_FILES) {
-        dw_text_P(6, 18, PSTR("NAME         SIZE"), 0);
-        cp_rect((int16_t)(x + 5), (uint8_t)(y + 27u), (uint16_t)(ww - 22u), 1, 2);
-        for (uint8_t row = 0; row < 6u; row++) {
-            uint8_t idx = (uint8_t)(files_scroll + row);
-            if (idx >= fs_count) break;
-            uint8_t ry = (uint8_t)(30u + row * 12u);
-            if (y + ry + 10 <= cur_dy0 || y + ry - 1 >= cur_dy1) continue;
-            FsEntry e; fs_read_entry(idx, &e);
-            uint8_t sel = (uint8_t)(idx == files_sel), fg = sel ? 1u : 0u, hi = sel ? 1u : 3u;
-            if (sel) cp_rect((int16_t)(x + 5), (uint8_t)(y + ry - 1u), (uint16_t)(ww - 22u), 10, 3);
-            if (e.type == FS_TYPE_UZE) {
-                dw_rect(7, ry, 7, 5, hi);
-                dw_rect(8, (uint8_t)(ry + 5u), 5, 2, hi);
-                dw_text(16, ry, e.name, fg);
-            } else {
-                if (e.type == FS_TYPE_DIR) dw_text_P(7, ry, PSTR("/"), hi);
-                dw_text(e.type == FS_TYPE_DIR ? 13u : 7u, ry, e.name, fg);
-            }
-            if (e.type == FS_TYPE_DIR) dw_text_P(98, ry, PSTR("<DIR>"), hi);
-            else { fmt_i32(dbuf, e.size); dw_text(98, ry, dbuf, fg); }
-        }
-        cp_scrollbar((int16_t)(x + (int16_t)ww - 15), (uint8_t)(y + 28u), 74, files_scroll, 6u, fs_count);
-        uint8_t fy = (uint8_t)(wh - 19u);
-        dw_btn_bar(fy, 13, btns_files_pgm, 3u, fs_drive_unfs == 1u ? 4u : 2u);
-        fmt_i32(dbuf, (int32_t)unfs_total_blks * 4L); strcat_P(dbuf, PSTR("K"));
-        dw_text(96, (uint8_t)(fy + 3u), dbuf, 0);
-    } else if (id == APP_CMD) {
+    if (id == APP_CMD) {
         if (cur_dy0 < (uint8_t)(y + 106u)) {
             uint8_t f0 = (cur_dy0 > (uint8_t)(y + 16u)) ? cur_dy0 : (uint8_t)(y + 16u);
             uint8_t f1 = (cur_dy1 < (uint8_t)(y + 106u)) ? cur_dy1 : (uint8_t)(y + 106u);
@@ -3093,19 +3134,7 @@ static void handle_key(uint8_t key, uint8_t mods) {
     if (top == 0xFFu) return;
     uint8_t lk = (key >= 'A' && key <= 'Z') ? (uint8_t)(key + 32u) : key;
 
-    if (top == APP_FILES) {
-        if (key == UOS_KEY_UP && files_sel > 0u) {
-            files_sel--;
-            if (files_sel < files_scroll) files_scroll = files_sel;
-            mark_files_list_dirty();
-        } else if (key == UOS_KEY_DOWN && files_sel + 1u < fs_count) {
-            files_sel++;
-            if (files_sel >= files_scroll + 6u) files_scroll = (uint8_t)(files_sel - 5u);
-            mark_files_list_dirty();
-        } else if (key == UOS_KEY_ENTER) {
-            open_fs_entry(files_sel);
-        }
-    } else if (top == APP_CMD || term80_active == 1u) {
+    if (top == APP_CMD || term80_active == 1u) {
         if ((mods & UOS_MOD_CTRL) && lk == 'c') {
             clip_set_buf(cmd_in, cmd_in_len);
         } else if ((mods & UOS_MOD_CTRL) && lk == 'v') {
@@ -3158,22 +3187,6 @@ static void ctx_exec_item(uint8_t kind, uint8_t idx) {
         else if (idx == 2u) cascade_windows();
         else if (idx == 3u) launch_unpk_app(PSTR("SAVER"));
         else if (idx == 4u) open_or_focus_win(APP_CTRL);
-    } else if (kind == 2u) { /* Files: Open, Edit, Hex View, Delete, Pin Desk */
-        if (idx == 0u) open_fs_entry(files_sel);
-        else if (files_sel < fs_count) {
-            FsEntry e; fs_read_entry(files_sel, &e);
-            if (idx == 1u) edit_open_entry(&e);
-            else if (idx == 2u) { open_or_focus_win(APP_CMD); cmd_do_view(e.name, 1u); mark_cmd_body_dirty(); }
-            else if (idx == 3u) {
-                if ((e.target & 0x80u) && unfs_delete(e.name)) unfs_refresh_if_open();
-                else sfx_play(SFX_ERR);
-            } else if (idx == 4u) {
-                char nm[10]; uint8_t k = 0u;
-                while (e.name[k] && e.name[k] != '.' && k < 9u) { nm[k] = e.name[k]; k++; }
-                nm[k] = 0;
-                if (nm[0]) { desk_pin_set(5u, nm); mark_dirty_rect(0, 0, 40, UZEOS_TASKBAR_Y); }
-            }
-        }
     }
 }
 
@@ -3456,29 +3469,7 @@ static void handle_pointer(const UosPointerInput *p) {
             return;
         }
 
-        if (id == APP_FILES) {
-            if (uy >= 29u && uy < 101u && (pressed_b || !hit_scrollbar(px, wx1, uy, 28u, 102u, 6u, fs_count, &files_scroll))) {
-                uint8_t idx = (uint8_t)(files_scroll + div_u8((uint8_t)(uy - 29u), 12u));
-                if (idx < fs_count) {
-                    if (pressed_a && idx == files_sel) open_fs_entry(idx);
-                    else if (idx != files_sel) { files_sel = idx; mark_files_list_dirty(); }
-                }
-                if (pressed_b) open_ctx_menu(2u, px, py);
-            } else if (pressed_b) {
-                open_ctx_menu(2u, px, py);
-            } else if (pressed_a) {
-                if (uy >= 28u && uy < 102u && px >= wx1 - 16) {
-                    mark_files_list_dirty();
-                } else if (uy >= (uint8_t)(wh8 - 20u)) {
-                    int8_t b = hit_btn_bar(ux, btns_files_pgm, 3u);
-                    if (b == 0) open_fs_entry(files_sel);
-                    else if (b == 1 || b == 2) {
-                        if (b == 1) sd_load_root(); else { fs_drive_unfs = 1u; unfs_list_to_files(); }
-                        mark_win_dirty(APP_FILES);
-                    }
-                }
-            }
-        } else if (id == APP_CMD && pressed_a) {
+        if (id == APP_CMD && pressed_a) {
             if (hit_scrollbar(px, wx1, uy, 17u, 105u, 8u, cmd_line_cnt, &cmd_scroll)) {
                 mark_cmd_body_dirty();
             } else if (uy >= 92u && uy < 105u && cmd_in_len > 0u) {
@@ -3740,6 +3731,7 @@ int main(void) {
     UosPointerInput pointer;
     if (pgm_read_byte(&unos_v2_rom_id[0]) == 0u) return 0;
     unos_boot_init();
+    if (!(wins[APP_UAPP].flags & WIN_OPEN)) launch_unpk_app(PSTR("FILES"));
 
     uint8_t last_fc = uos_audio_frame_counter;
     for (;;) {
