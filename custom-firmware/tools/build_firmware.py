@@ -48,6 +48,7 @@ ap.add_argument('--coproc',action='store_true',help='Enable opt-in Uzenet coproc
 ap.add_argument('--lan-room',action='store_true',help='Enable opt-in SoftAP local LAN room (CONFIG_UN_LAN_ROOM=y)')
 ap.add_argument('--unmux',action='store_true',help='Enable opt-in UMX1 multiplexed UDP tunnel (CONFIG_UN_MUX=y)')
 ap.add_argument('--boot6',action='store_true',help='Enable opt-in Bootloader 6 thin-client host (CONFIG_UN_BOOT6_HOST=y)')
+ap.add_argument('--uart0-fast',action='store_true',help='Enable opt-in clean-room IRAM high-baud UART0 driver + PHY lock & TCP ping-pong (CONFIG_UN_UART0_FAST=y)')
 ap.add_argument('--no-ipv6',action='store_true',help='Disable LwIP IPv6 (~15.9 KiB flash saved; opt-in so AT-only programs keep IPv6 by default)')
 ap.add_argument('--slim-tls',action='store_true',default=None,help='Trim unused mbedTLS server/PSK/DHE/renegotiation suites while keeping full TLS 1.2 mutual-auth client (auto-enabled with --coproc)')
 ap.add_argument('--full-tls',dest='slim_tls',action='store_false',help='Retain all stock mbedTLS server/PSK/DHE ciphersuites')
@@ -62,6 +63,7 @@ assert not args.generator_matrix or(args.radio_generator and args.output),'Gener
 assert not args.packet_flight or(args.radio_generator and args.uart_path_trace and args.output),'Flight recorder requires isolated generator'
 assert not args.radio_generator or(args.uart_path_trace and args.output),'Generator requires isolated UART trace'
 assert not args.uart_handoff_fix or (args.uart_path_trace and args.output),'Handoff fix requires isolated trace output'
+assert not (args.uart0_fast and (args.uart_path_trace or args.uart_handoff_fix)),'CONFIG_UN_UART0_FAST cannot be combined with UART path tracing'
 assert not args.uart_path_trace or (args.output and not any((args.rx_path_trace,args.network_bench,args.runtime_trace,args.radio_pacing,args.uart_direct,args.lazy_client,args.radio_baseline,args.mac_bench,args.single_slot_1m))), 'UART path tracing needs an isolated ordinary2MiB build'
 assert not args.rx_path_trace or (args.output and not any((args.network_bench,args.runtime_trace,args.radio_pacing,args.uart_direct,args.lazy_client,args.radio_baseline,args.mac_bench,args.single_slot_1m))), 'RX path tracing needs an isolated ordinary2MiB comparison'
 assert not args.network_bench or (args.output and args.runtime_trace and not args.radio_pacing and not args.single_slot_1m), 'Network trials need a separate runtime-trace full-feature output'
@@ -205,6 +207,8 @@ lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_MUX' not i
 config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_MUX=y' if args.unmux else '# CONFIG_UN_MUX is not set')+'\n')
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_BOOT6_HOST' not in line]
 config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_BOOT6_HOST=y' if args.boot6 else '# CONFIG_UN_BOOT6_HOST is not set')+'\n')
+lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_UART0_FAST' not in line]
+config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_UART0_FAST=y' if args.uart0_fast else '# CONFIG_UN_UART0_FAST is not set')+'\n')
 if args.coproc:
     coproc_trim = (
         'CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_', 'CONFIG_LOG_DEFAULT_LEVEL', 'CONFIG_LOG_COLORS',
@@ -340,6 +344,7 @@ subprocess.check_call([sys.executable,str(ROOT/'tools/check_nothrow_alloc.py')])
 subprocess.check_call([sys.executable,str(ROOT/'tools/check_user_ota.py'),str(tree)])
 subprocess.check_call([sys.executable,str(ROOT/'tests/test_nano_profile.py')])
 if args.uart_direct:subprocess.check_call([sys.executable,str(ROOT/'tools/check_uart_direct.py')])
+if args.uart0_fast:subprocess.check_call([sys.executable,str(ROOT/'tools/check_uart0_fast.py')])
 if args.lazy_client:subprocess.check_call([sys.executable,str(ROOT/'tools/check_lazy_client.py')])
 if args.network_bench:subprocess.check_call([sys.executable,str(ROOT/'tools/check_network_bench.py'),'--checkout',str(tree)])
 if args.uart_handoff_fix:subprocess.check_call([sys.executable,str(ROOT/'tools/check_uart_handoff.py')])

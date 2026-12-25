@@ -295,3 +295,15 @@ config UN_BOOT6_UPDATER_URL
         Base URL (trailing slash) serving catalog.rum and staged .UZE files.
         Supports http:// (default, lowest RAM and fastest on ESP8266) or
         https:// if TLS is desired.
+
+config UN_UART0_FAST
+    bool "Opt-in clean-room IRAM high-baud UART0 driver + PHY lock & TCP ping-pong"
+    default n
+    depends on UN_ENABLE && IDF_TARGET_ESP8266 && !UN_UART_PATH_TRACE && !UN_UART_HANDOFF_FIX
+    help
+        Clean-room Xtensa LX106 assembly module (un_uart0_fast.S) using GNU ld
+        --wrap hooks with zero modified Espressif blobs. Moves UART0 RX/TX ISRs
+        to IRAM with 2 KiB lock-free SPSC rings, eliminates UART_BUFFER_FULL
+        deadlock, narrows phy_wakeup_rf/lmac_check_ac/wdev_hw_mac_reset lockouts
+        to keep UART0 IRQ 5 unmasked, rounds UART0_CLKDIV, and enables 2-slot
+        transparent TCP ping-pong inside the existing 2,920 B buffer.

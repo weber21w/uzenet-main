@@ -63,6 +63,8 @@ target=tree/relative
 copies={
  'firmware/un_small_alloc.cpp':'main/un/un_small_alloc.cpp',
  'firmware/un_compact_crypto.c':'main/un/un_compact_crypto.c',
+ 'firmware/un_uart0_fast.S':'main/un/un_uart0_fast.S',
+ 'include/un_uart0_fast.h':'main/un/un_uart0_fast.h',
  '../uzenet-common/lan_terminal.h':'main/un/lan_terminal.h',
  'include/un_uart_handoff.h':'main/un/un_uart_handoff.h',
  'firmware/un_uart_handoff.c':'main/un/un_uart_handoff.c',
@@ -196,7 +198,7 @@ assert coriginal.count(anchor)==1
 cchanged=coriginal.replace(anchor,anchor+' "un"')+'\nif(CONFIG_UN_ENABLE)\nset_source_files_properties(un/un_wire.c PROPERTIES COMPILE_DEFINITIONS UN_WIRE_DIAGNOSTICS=1)\nendif()\n'
 if not c3:
     cchanged=cchanged.replace('idf_component_register(SRCS ${srcs}',
-        'if(CONFIG_UN_SMALL_ALLOC)\nlist(APPEND srcs un/un_small_alloc.cpp)\nendif()\n\nidf_component_register(SRCS ${srcs}')
+        'if(CONFIG_UN_SMALL_ALLOC)\nlist(APPEND srcs un/un_small_alloc.cpp)\nendif()\nif(CONFIG_UN_UART0_FAST)\nlist(APPEND srcs un/un_uart0_fast.S)\nendif()\n\nidf_component_register(SRCS ${srcs}')
     cchanged+='\nif(CONFIG_UN_SMALL_ALLOC)\ntarget_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,-u,un_small_alloc")\nendif()\n'
 if not c3:
     # at_cmd_parse(input,length,record) copies its input before returning.
@@ -208,6 +210,9 @@ if not c3:
         assert digest((tree/'components/at/lib'/name).read_bytes())==expected, 'Unverified AT parser ABI: '+name
     # un_beacon_trace.inc re-arms the station beacon timer at fixed offsets.
     assert digest((tree/'esp-idf/components/esp8266/lib/libnet80211.a').read_bytes())=='e188b3ca0475f71ff8043216b9b169193761d471899a9461d6a86c7a908a5fab', 'Unverified libnet80211 station layout'
+    # un_uart0_fast.S wraps phy_wakeup_rf / lmac_check_ac / wdev_hw_mac_reset.
+    assert digest((tree/'esp-idf/components/esp8266/lib/libphy.a').read_bytes())=='dee7fcba1d639d3d9ef34f661b6f81f48a3abdff035b4852b61d776f26da237c', 'Unverified libphy archive'
+    assert digest((tree/'esp-idf/components/esp8266/lib/libpp.a').read_bytes())=='2503786d3858558794c750f2793c5852b9c1ba1bbd378af4a1d15c079272207d', 'Unverified libpp archive'
     cchanged+='\nif(CONFIG_UN_ENABLE)\ntarget_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=at_cmd_parse" "-Wl,-u,__wrap_at_cmd_parse")\n'
     for name in ('esp_wifi_set_mode','esp_wifi_set_storage','esp_smartconfig_start','esp_smartconfig_stop','esp_wifi_wps_enable','esp_wifi_wps_disable','esp_wifi_wps_start','esp_wifi_scan_start'):
         cchanged+='target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap='+name+'" "-Wl,-u,__wrap_'+name+'")\n'
@@ -236,7 +241,18 @@ if not c3:
     cchanged+='if(CONFIG_UN_UART_PATH_TRACE)\n'
     for name in ('at_transparent_transmit','lwip_send'):
         cchanged+='target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap='+name+'" "-Wl,-u,__wrap_'+name+'")\n'
-    cchanged+='if(CONFIG_UN_UART_HANDOFF_FIX)\ntarget_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=at_transparent_transmit_preprocess" "-Wl,-u,__wrap_at_transparent_transmit_preprocess")\nendif()\nendif()\nendif()\n'
+    cchanged+='if(CONFIG_UN_UART_HANDOFF_FIX)\ntarget_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=at_transparent_transmit_preprocess" "-Wl,-u,__wrap_at_transparent_transmit_preprocess")\nendif()\nendif()\n'
+    cchanged+='if(CONFIG_UN_UART0_FAST)\n'
+    cchanged+='set_source_files_properties(un/un_uart0_fast.S PROPERTIES COMPILE_OPTIONS "-Wa,--text-section-literals;-Wa,--longcalls")\n'
+    for name in ('_xt_isr_attach','uart_driver_install','uart_intr_config','uart_set_baudrate',
+                 'uart_read_bytes','uart_get_buffered_data_len','uart_flush_input','uart_flush',
+                 'uart_write_bytes','uart_tx_chars','uart_wait_tx_done','un_uart_tx_headroom',
+                 'esp_at_device_ops_regist','esp_at_custom_ops_regist',
+                 'at_transparent_transmit_preprocess','at_transparent_transmit',
+                 'vPortETSIntrLock','vPortETSIntrUnlock',
+                 'phy_wakeup_rf','lmac_check_ac','wdev_hw_mac_reset'):
+        cchanged+='target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap='+name+'" "-Wl,-u,__wrap_'+name+'")\n'
+    cchanged+='endif()\nendif()\n'
 assert normalize(cpath.read_text()) in (normalize(coriginal),normalize(cchanged)) or digest(cpath.read_bytes())==previous.get('main/CMakeLists.txt')
 def write_changed(path,text):
     # Preserve timestamps for identical CMake/Kconfig files; otherwise each
@@ -638,6 +654,8 @@ if not c3 and (tree/'sdkconfig').exists():
         fingerprint.update(b'UN_SMALL_ALLOC=1')
     if 'CONFIG_UN_NANO=y' in (tree/'sdkconfig').read_text().splitlines():
         fingerprint.update(b'UN_NANO=1')
+    if 'CONFIG_UN_UART0_FAST=y' in (tree/'sdkconfig').read_text().splitlines():
+        fingerprint.update(b'UN_UART0_FAST=1')
     fingerprint.update(b'AT_FW_OTA=1' if 'CONFIG_AT_OTA_SUPPORT=y' in (tree/'sdkconfig').read_text().splitlines() else b'AT_FW_OTA=0')
     for feature in ('UN_RELAY','UN_BOOT_STREAM'):
         if 'CONFIG_'+feature+'=y' not in (tree/'sdkconfig').read_text().splitlines():
