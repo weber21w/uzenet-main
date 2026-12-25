@@ -23,6 +23,7 @@ import os
 import pathlib
 import random
 import re
+import shutil
 import sqlite3
 import struct
 import threading
@@ -1714,14 +1715,106 @@ def _file_tag(fp: pathlib.Path, sz: int) -> str:
         return "UNOS App"
     if low.endswith(".uze"):
         return "Uzebox ROM"
+    if low.endswith(".pdf"):
+        return "PDF"
+    if low.endswith((".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp")):
+        return "Image"
+    if low.endswith((".wav", ".mp3", ".ogg")):
+        return "Audio"
+    if low.endswith(".zip"):
+        return "ZIP"
     if low.endswith((".sav", ".eep", ".bin")):
         return "Save"
-    if low.endswith((".c", ".h", ".txt", ".md")):
+    if low.endswith((".c", ".h", ".py", ".txt", ".md", ".json", ".csv", ".cfg", ".ini", ".log", ".bas", ".asm", ".html", ".css", ".js")):
         return "Text/Code"
     return "File"
 
 
-def _http_send(conn, status: str, ctype: str, body: bytes, extra_hdrs: list[str] | None = None):
+_INLINE_PREVIEW_KINDS = {
+    ".png": ("image", "image/png"),
+    ".jpg": ("image", "image/jpeg"),
+    ".jpeg": ("image", "image/jpeg"),
+    ".gif": ("image", "image/gif"),
+    ".webp": ("image", "image/webp"),
+    ".bmp": ("image", "image/bmp"),
+    ".pdf": ("pdf", "application/pdf"),
+    ".wav": ("audio", "audio/wav"),
+    ".mp3": ("audio", "audio/mpeg"),
+    ".ogg": ("audio", "audio/ogg"),
+    ".txt": ("text", "text/plain; charset=utf-8"),
+    ".md": ("text", "text/plain; charset=utf-8"),
+    ".json": ("text", "text/plain; charset=utf-8"),
+    ".c": ("text", "text/plain; charset=utf-8"),
+    ".h": ("text", "text/plain; charset=utf-8"),
+    ".py": ("text", "text/plain; charset=utf-8"),
+    ".csv": ("text", "text/plain; charset=utf-8"),
+    ".cfg": ("text", "text/plain; charset=utf-8"),
+    ".ini": ("text", "text/plain; charset=utf-8"),
+    ".log": ("text", "text/plain; charset=utf-8"),
+    ".bas": ("text", "text/plain; charset=utf-8"),
+    ".asm": ("text", "text/plain; charset=utf-8"),
+    ".html": ("text", "text/plain; charset=utf-8"),
+    ".css": ("text", "text/plain; charset=utf-8"),
+    ".js": ("text", "text/plain; charset=utf-8"),
+}
+
+
+def _preview_kind(name: str, sz: int) -> str:
+    ext = pathlib.Path(name).suffix.lower()
+    info = _INLINE_PREVIEW_KINDS.get(ext)
+    if not info:
+        return ""
+    if info[0] == "text" and sz > 512 * 1024:
+        return ""
+    return info[0]
+
+
+def _inline_mime(name: str) -> str:
+    ext = pathlib.Path(name).suffix.lower()
+    info = _INLINE_PREVIEW_KINDS.get(ext)
+    return info[1] if info else "application/octet-stream"
+
+
+def _resolve_rel_dir(scope_root: pathlib.Path, rel_dir: str) -> tuple[pathlib.Path, str] | None:
+    """Resolve a sanitized relative folder path strictly inside scope_root (no .., no symlinks)."""
+    raw = (rel_dir or "").strip().strip("/")
+    root_res = scope_root.resolve()
+    if not raw:
+        return root_res, ""
+    if "\\" in raw or "\x00" in raw:
+        return None
+    segs = [s for s in raw.split("/") if s]
+    if len(segs) > 8:
+        return None
+    cur = root_res
+    clean_segs: list[str] = []
+    for s in segs:
+        if not _SAFE_NAME_RE.match(s):
+            return None
+        nxt = cur / s
+        if nxt.is_symlink():
+            return None
+        cur = nxt
+        clean_segs.append(s)
+    res = cur.resolve()
+    try:
+        res.relative_to(root_res)
+    except ValueError:
+        return None
+    return res, "/".join(clean_segs)
+
+
+def _has_symlink_inside(p: pathlib.Path) -> bool:
+    if p.is_symlink():
+        return True
+    if p.is_dir():
+        for child in p.rglob("*"):
+            if child.is_symlink():
+                return True
+    return False
+
+
+def _http_send(conn, status: str, ctype: str, body: bytes, extra_hdrs: list[str] | None = None, head_only: bool = False):
     hdrs = [
         f"HTTP/1.1 {status}",
         f"Content-Type: {ctype}",
@@ -1732,7 +1825,7 @@ def _http_send(conn, status: str, ctype: str, body: bytes, extra_hdrs: list[str]
     ]
     if extra_hdrs:
         hdrs.extend(extra_hdrs)
-    conn.sendall(("\r\n".join(hdrs) + "\r\n\r\n").encode("ascii") + body)
+    conn.sendall(("\r\n".join(hdrs) + "\r\n\r\n").encode("ascii") + (b"" if head_only else body))
 
 
 def _http_json(conn, status: str, obj: dict):
@@ -1747,27 +1840,48 @@ _UNOS_FILES_HTML = """<!DOCTYPE html>
 <title>UNOS H:/ Cloud Drive — UzeNet</title>
 <link rel="stylesheet" href="/app.css" />
 <style>
-  .uf-wrap{max-width:900px;margin:24px auto;padding:0 16px;}
+  .uf-wrap{max-width:960px;margin:24px auto;padding:0 16px;}
   .uf-card{background:var(--panel,#141a26);border:1px solid var(--border,#263248);border-radius:12px;padding:18px 20px;margin-bottom:16px;}
   .uf-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;}
-  .uf-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;}
-  .uf-tab{padding:7px 14px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#cbd5e1;cursor:pointer;font-weight:600;}
+  .uf-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0;}
+  .uf-tab{padding:6px 12px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#cbd5e1;cursor:pointer;font-weight:600;font-size:13px;}
   .uf-tab.active{background:#2563eb;border-color:#3b82f6;color:#fff;}
-  .uf-drop{border:2px dashed #3b82f6;border-radius:10px;padding:24px;text-align:center;background:rgba(37,99,235,0.08);cursor:pointer;transition:background .15s;}
+  .uf-crumb{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:10px 0;padding:8px 12px;border-radius:8px;background:#0b1220;border:1px solid #1e293b;font-size:13px;}
+  .uf-crumb a{color:#93c5fd;text-decoration:none;cursor:pointer;font-weight:600;}
+  .uf-crumb a:hover{text-decoration:underline;}
+  .uf-crumb span.sep{color:#475569;}
+  .uf-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0;}
+  .uf-search{flex:1;min-width:160px;padding:6px 10px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:13px;}
+  .uf-drop{border:2px dashed #3b82f6;border-radius:10px;padding:18px;text-align:center;background:rgba(37,99,235,0.08);cursor:pointer;transition:background .15s;}
   .uf-drop.over{background:rgba(37,99,235,0.22);}
   .uf-bar{height:8px;border-radius:6px;background:#1e293b;overflow:hidden;margin-top:6px;}
   .uf-bar>div{height:100%;background:linear-gradient(90deg,#2563eb,#38bdf8);width:0%;}
-  .uf-tbl{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px;}
-  .uf-tbl th,.uf-tbl td{text-align:left;padding:9px 8px;border-bottom:1px solid #1e293b;}
+  .uf-tbl{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px;}
+  .uf-tbl th,.uf-tbl td{text-align:left;padding:8px 8px;border-bottom:1px solid #1e293b;}
+  .uf-tbl tr:hover td{background:rgba(148,163,184,0.05);}
+  .uf-name{color:#e2e8f0;text-decoration:none;cursor:pointer;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;}
+  .uf-name:hover{color:#93c5fd;text-decoration:underline;}
+  .uf-dir{color:#fde68a;font-weight:600;}
   .uf-tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;background:#1e293b;color:#93c5fd;}
   .uf-tag.ok{background:#064e3b;color:#6ee7b7;}
   .uf-tag.warn{background:#78350f;color:#fde68a;}
+  .uf-tag.dir{background:#312e81;color:#c7d2fe;}
   .uf-msg{margin-top:10px;font-size:14px;min-height:20px;color:#93c5fd;}
   .uf-msg.err{color:#fca5a5;}
-  .uf-btn{padding:5px 10px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;cursor:pointer;text-decoration:none;font-size:13px;}
+  .uf-btn{padding:5px 10px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;cursor:pointer;text-decoration:none;font-size:13px;display:inline-block;}
   .uf-btn:hover{background:#334155;}
+  .uf-btn.pri{background:#2563eb;border-color:#3b82f6;color:#fff;}
+  .uf-btn.pri:hover{background:#1d4ed8;}
   .uf-btn.del{border-color:#7f1d1d;color:#fecaca;}
   .uf-btn.del:hover{background:#7f1d1d;}
+  .uf-modal{position:fixed;inset:0;background:rgba(2,6,23,0.82);display:flex;align-items:center;justify-content:center;z-index:999;padding:16px;}
+  .uf-mbox{background:#0f172a;border:1px solid #334155;border-radius:12px;width:min(900px,96vw);max-height:90vh;display:flex;flex-direction:column;overflow:hidden;}
+  .uf-mhdr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #1e293b;background:#141a26;}
+  .uf-mbody{padding:16px;overflow:auto;flex:1;text-align:center;}
+  .uf-mbody img{max-width:100%;max-height:68vh;border:1px solid #334155;border-radius:6px;background:#000;}
+  .uf-mbody img.pix{image-rendering:pixelated;min-width:min(576px,100%);}
+  .uf-mbody iframe{width:100%;height:70vh;border:1px solid #334155;border-radius:6px;background:#fff;}
+  .uf-mbody textarea{width:100%;height:60vh;box-sizing:border-box;background:#020617;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:10px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;resize:vertical;}
   .hidden{display:none!important;}
 </style>
 </head>
@@ -1777,6 +1891,7 @@ _UNOS_FILES_HTML = """<!DOCTYPE html>
   <nav class="nav">
     <a href="/">Home</a>
     <a href="/try/">Web Emulator</a>
+    <a href="/print/">Print Bridge</a>
     <a href="/account.html">Account</a>
   </nav>
 </header>
@@ -1787,15 +1902,16 @@ _UNOS_FILES_HTML = """<!DOCTYPE html>
         <h1 style="margin:0 0 4px 0;font-size:22px;">UNOS H:/ Cloud Drive</h1>
         <div id="userLine" style="color:#94a3b8;font-size:14px;">Checking UzeNet session...</div>
       </div>
-      <div style="display:flex;gap:8px;">
-        <a class="uf-btn" href="/try/">Launch UNOS</a>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a class="uf-btn" href="/try/?rom=60">Launch UNOS</a>
+        <a class="uf-btn" href="/print/">Print Bridge</a>
         <a class="uf-btn" href="/account.html">Account</a>
       </div>
     </div>
     <div id="guestBox" class="hidden" style="margin-top:14px;padding:14px;border-radius:8px;background:#1e293b;">
       <strong id="blockTitle">Registered UzeNet accounts only.</strong>
       <span id="blockDesc">Guests have read-only <code>S:/</code> access in UNOS and cannot upload server files.</span>
-      <div id="signInRow" style="margin-top:10px;"><a class="uf-btn" style="background:#2563eb;border-color:#3b82f6;color:#fff;" href="/">Sign in to UzeNet</a></div>
+      <div id="signInRow" style="margin-top:10px;"><a class="uf-btn pri" href="/">Sign in to UzeNet</a></div>
     </div>
   </div>
 
@@ -1803,9 +1919,11 @@ _UNOS_FILES_HTML = """<!DOCTYPE html>
     <div class="uf-card">
       <div class="uf-row">
         <div class="uf-tabs">
-          <button class="uf-tab active" data-scope="home">H:/ Home</button>
-          <button class="uf-tab" data-scope="saves">H:/SAVES (EEPROM)</button>
-          <button class="uf-tab hidden" id="tabMac" data-scope="mac">Admin: Shared Mac</button>
+          <button class="uf-tab active" data-scope="home" data-dir="">H:/ Home</button>
+          <button class="uf-tab" data-scope="home" data-dir="SAVES">H:/SAVES</button>
+          <button class="uf-tab" data-scope="home" data-dir="PRINT">H:/PRINT</button>
+          <button class="uf-tab" data-scope="home" data-dir="SHOTS">H:/SHOTS</button>
+          <button class="uf-tab hidden" id="tabMac" data-scope="mac" data-dir="">Admin: Shared Mac</button>
         </div>
         <div style="min-width:190px;">
           <div id="quotaTxt" style="font-size:12px;color:#94a3b8;text-align:right;">0 / 32 MB</div>
@@ -1813,32 +1931,162 @@ _UNOS_FILES_HTML = """<!DOCTYPE html>
         </div>
       </div>
 
+      <div id="crumbBar" class="uf-crumb"></div>
+
+      <div class="uf-toolbar">
+        <input id="searchIn" class="uf-search" type="search" placeholder="Filter files &amp; folders..." />
+        <button class="uf-btn pri" id="btnMkdir">+ New Folder</button>
+        <button class="uf-btn" id="btnNewTxt">+ New Text File</button>
+        <button class="uf-btn" id="btnRefresh">Refresh</button>
+      </div>
+
       <div id="dropZone" class="uf-drop">
-        <strong>Drop files here or click to upload</strong>
+        <strong>Drop files here or click to upload into <code id="dropTarget">H:/</code></strong>
         <div style="font-size:13px;color:#94a3b8;margin-top:4px;">
-          Mac Plus <code>vMac.ROM</code> (128 KB, header <code>4d1f8172</code>) + <code>.dsk</code>/<code>.img</code>, UNOS <code>.UAP</code> apps, <code>.TXT</code>, <code>.C</code>, or EEPROM saves (max 16 MB/file)
+          Supports nested folders, Mac Plus <code>vMac.ROM</code> + <code>.dsk</code>/<code>.img</code>, UNOS <code>.UAP</code> apps, <code>.PNG</code>, <code>.PDF</code>, <code>.TXT</code>, <code>.JSON</code>, <code>.C</code>, <code>.PY</code>, or saves (max 16 MB/file)
         </div>
         <input id="fileIn" type="file" multiple class="hidden" />
       </div>
       <div id="statusMsg" class="uf-msg"></div>
 
       <table class="uf-tbl">
-        <thead><tr><th>Filename</th><th>Type</th><th>Size</th><th style="text-align:right;">Actions</th></tr></thead>
-        <tbody id="fileRows"><tr><td colspan="4" style="color:#94a3b8;">Loading...</td></tr></tbody>
+        <thead><tr><th>Name</th><th>Type</th><th>Size</th><th>Modified</th><th style="text-align:right;">Actions</th></tr></thead>
+        <tbody id="fileRows"><tr><td colspan="5" style="color:#94a3b8;">Loading...</td></tr></tbody>
       </table>
     </div>
   </div>
 </main>
+
+<div id="previewModal" class="uf-modal hidden">
+  <div class="uf-mbox">
+    <div class="uf-mhdr">
+      <div><strong id="mTitle">Preview</strong> <span id="mMeta" style="color:#94a3b8;font-size:12px;margin-left:8px;"></span></div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button id="mSave" class="uf-btn pri hidden">Save Changes</button>
+        <a id="mOpen" class="uf-btn hidden" target="_blank" rel="noopener">Open in Tab</a>
+        <a id="mDl" class="uf-btn" href="#">Download</a>
+        <button id="mClose" class="uf-btn">Close</button>
+      </div>
+    </div>
+    <div id="mBody" class="uf-mbody"></div>
+  </div>
+</div>
+
 <script>
 (() => {
-  let scope = "home";
+  let scope = "home", curDir = "", lastData = null, editTarget = null;
   const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmtBytes = b => b < 1024 ? b + " B" : (b < 1048576 ? (b/1024).toFixed(1) + " KB" : (b/1048576).toFixed(2) + " MB");
+  const fmtTime = ts => ts ? new Date(ts * 1000).toLocaleString([], {month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}) : "—";
   const setMsg = (t, err) => { const el = $("statusMsg"); el.textContent = t; el.className = "uf-msg" + (err ? " err" : ""); };
+  const qsBase = (sc, dr) => "scope=" + encodeURIComponent(sc) + (dr ? "&dir=" + encodeURIComponent(dr) : "");
+  const labelRoot = () => scope === "mac" ? "MAC:/" : "H:/";
+
+  function syncTabs() {
+    document.querySelectorAll(".uf-tab").forEach(b => {
+      const bs = b.getAttribute("data-scope"), bd = b.getAttribute("data-dir") || "";
+      const act = (bs === scope) && (bd === "" ? (curDir === "" || !["SAVES","PRINT","SHOTS"].includes(curDir.split("/")[0])) : (curDir === bd || curDir.startsWith(bd + "/")));
+      b.classList.toggle("active", act);
+    });
+  }
+
+  function renderCrumbs() {
+    const cb = $("crumbBar");
+    cb.innerHTML = "";
+    const segs = curDir ? curDir.split("/") : [];
+    const rootA = document.createElement("a");
+    rootA.textContent = labelRoot();
+    rootA.onclick = () => navTo(scope, "");
+    cb.appendChild(rootA);
+    let acc = "";
+    for (const seg of segs) {
+      const sep = document.createElement("span"); sep.className = "sep"; sep.textContent = "›";
+      cb.appendChild(sep);
+      acc = acc ? (acc + "/" + seg) : seg;
+      const target = acc;
+      const a = document.createElement("a");
+      a.textContent = seg;
+      a.onclick = () => navTo(scope, target);
+      cb.appendChild(a);
+    }
+    $("dropTarget").textContent = labelRoot() + (curDir ? curDir + "/" : "");
+  }
+
+  function renderTable() {
+    if (!lastData) return;
+    const filt = ($("searchIn").value || "").trim().toLowerCase();
+    const tb = $("fileRows");
+    tb.innerHTML = "";
+
+    if (curDir) {
+      const parentDir = curDir.includes("/") ? curDir.slice(0, curDir.lastIndexOf("/")) : "";
+      const tr = document.createElement("tr");
+      tr.innerHTML = "<td colspan='5'><a class='uf-name uf-dir'>↩ .. (Parent folder)</a></td>";
+      tr.querySelector("a").onclick = () => navTo(scope, parentDir);
+      tb.appendChild(tr);
+    }
+
+    const dirs = (lastData.dirs || []).filter(d => !filt || d.name.toLowerCase().includes(filt));
+    const files = (lastData.files || []).filter(f => !filt || f.name.toLowerCase().includes(filt) || (f.tag||"").toLowerCase().includes(filt));
+
+    if (!dirs.length && !files.length) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = '<td colspan="5" style="color:#94a3b8;">' + (filt ? "No matching files or folders." : "Folder is empty — drop files above or click + New Folder.") + '</td>';
+      tb.appendChild(tr);
+      return;
+    }
+
+    for (const d of dirs) {
+      const tr = document.createElement("tr");
+      const nextDir = curDir ? (curDir + "/" + d.name) : d.name;
+      tr.innerHTML =
+        "<td><a class='uf-name uf-dir' data-open>📁 " + esc(d.name) + "/</a></td>" +
+        "<td><span class='uf-tag dir'>Folder</span></td>" +
+        "<td>" + d.items + (d.items === 1 ? " item" : " items") + "</td>" +
+        "<td style='color:#94a3b8;font-size:12px;'>" + fmtTime(d.mtime) + "</td>" +
+        "<td style='text-align:right;white-space:nowrap;'>" +
+          "<button class='uf-btn' data-open>Open</button> " +
+          "<button class='uf-btn' data-ren>Rename</button> " +
+          "<button class='uf-btn del' data-del>Delete</button>" +
+        "</td>";
+      tr.querySelectorAll("[data-open]").forEach(el => el.onclick = () => navTo(scope, nextDir));
+      tr.querySelector("[data-ren]").onclick = () => doRename(d.name, true);
+      tr.querySelector("[data-del]").onclick = () => doDelete(d.name, true, d.items);
+      tb.appendChild(tr);
+    }
+
+    for (const f of files) {
+      const tr = document.createElement("tr");
+      const tc = f.tag.includes("(OK)") ? "uf-tag ok" : (f.tag.startsWith("ROM (") ? "uf-tag warn" : "uf-tag");
+      const q = qsBase(scope, curDir) + "&name=" + encodeURIComponent(f.name);
+      const pvBtn = f.preview ? "<button class='uf-btn pri' data-pv>" + (f.preview === "text" ? "View/Edit" : "Preview") + "</button> " : "";
+      tr.innerHTML =
+        "<td><a class='uf-name' data-name>" + esc(f.name) + "</a></td>" +
+        "<td><span class='" + tc + "'>" + esc(f.tag) + "</span></td>" +
+        "<td>" + fmtBytes(f.size) + "</td>" +
+        "<td style='color:#94a3b8;font-size:12px;'>" + fmtTime(f.mtime) + "</td>" +
+        "<td style='text-align:right;white-space:nowrap;'>" +
+          pvBtn +
+          "<button class='uf-btn' data-ren>Rename</button> " +
+          "<a class='uf-btn' href='/unos-files/api/download?" + q + "'>Download</a> " +
+          "<button class='uf-btn del' data-del>Delete</button>" +
+        "</td>";
+      const openFn = () => f.preview ? openPreview(f) : (window.location.href = "/unos-files/api/download?" + q);
+      tr.querySelector("[data-name]").onclick = openFn;
+      const pb = tr.querySelector("[data-pv]");
+      if (pb) pb.onclick = () => openPreview(f);
+      tr.querySelector("[data-ren]").onclick = () => doRename(f.name, false);
+      tr.querySelector("[data-del]").onclick = () => doDelete(f.name, false, 0);
+      tb.appendChild(tr);
+    }
+  }
 
   async function refresh() {
+    syncTabs();
+    renderCrumbs();
     try {
-      const r = await fetch("/unos-files/api/list?scope=" + encodeURIComponent(scope), { credentials: "same-origin" });
+      const r = await fetch("/unos-files/api/list?" + qsBase(scope, curDir), { credentials: "same-origin" });
       if (r.status === 401) {
         $("userLine").textContent = "Not signed in (or signed in as ephemeral guest)";
         $("blockTitle").textContent = "Registered UzeNet accounts only. ";
@@ -1859,54 +2107,167 @@ _UNOS_FILES_HTML = """<!DOCTYPE html>
         return;
       }
       if (!r.ok) { setMsg(d.error || "Error loading files", true); return; }
+      lastData = d;
+      curDir = d.dir || "";
+      syncTabs();
+      renderCrumbs();
       $("guestBox").classList.add("hidden");
       $("mainBox").classList.remove("hidden");
       $("userLine").textContent = "Signed in as " + d.user + (d.is_admin ? " (Admin)" : "") + " — synced live with UNOS H:/";
       if (d.is_admin) $("tabMac").classList.remove("hidden");
       $("quotaTxt").textContent = fmtBytes(d.used_bytes) + " / " + fmtBytes(d.quota_bytes);
       $("quotaFill").style.width = Math.min(100, (d.used_bytes / Math.max(1, d.quota_bytes)) * 100).toFixed(1) + "%";
-      const tb = $("fileRows");
-      if (!d.files.length) {
-        tb.innerHTML = '<tr><td colspan="4" style="color:#94a3b8;">Folder is empty — drop files above to upload.</td></tr>';
-        return;
-      }
-      tb.innerHTML = "";
-      for (const f of d.files) {
-        const tr = document.createElement("tr");
-        const tc = f.tag.includes("(OK)") ? "uf-tag ok" : (f.tag.startsWith("ROM (") ? "uf-tag warn" : "uf-tag");
-        const q = "scope=" + encodeURIComponent(scope) + "&name=" + encodeURIComponent(f.name);
-        tr.innerHTML =
-          "<td><code>" + f.name.replace(/[<>&]/g,"") + "</code></td>" +
-          "<td><span class='" + tc + "'>" + f.tag.replace(/[<>&]/g,"") + "</span></td>" +
-          "<td>" + fmtBytes(f.size) + "</td>" +
-          "<td style='text-align:right;white-space:nowrap;'>" +
-            "<a class='uf-btn' href='/unos-files/api/download?" + q + "'>Download</a> " +
-            "<button class='uf-btn del' data-del='" + f.name.replace(/"/g,"") + "'>Delete</button>" +
-          "</td>";
-        tb.appendChild(tr);
-      }
-      tb.querySelectorAll("[data-del]").forEach(btn => {
-        btn.onclick = async () => {
-          const nm = btn.getAttribute("data-del");
-          if (!confirm("Delete " + nm + "?")) return;
-          setMsg("Deleting " + nm + "...");
-          const dr = await fetch("/unos-files/api/delete?scope=" + encodeURIComponent(scope) + "&name=" + encodeURIComponent(nm), {
-            method: "DELETE", credentials: "same-origin", headers: { "X-Requested-With": "UNOS-Files" }
-          });
-          const dj = await dr.json();
-          if (!dr.ok) setMsg(dj.error || "Delete failed", true);
-          else { setMsg("Deleted " + nm); refresh(); }
-        };
-      });
+      renderTable();
     } catch (e) { setMsg("Network error: " + e, true); }
   }
+
+  function navTo(sc, dr) {
+    scope = sc; curDir = dr || "";
+    $("searchIn").value = "";
+    setMsg("");
+    refresh();
+  }
+
+  async function doDelete(nm, isDir, items) {
+    const promptMsg = isDir
+      ? ("Delete folder " + nm + "/" + (items ? " and all " + items + " item(s) inside?" : "?"))
+      : ("Delete " + nm + "?");
+    if (!confirm(promptMsg)) return;
+    setMsg("Deleting " + nm + "...");
+    const r = await fetch("/unos-files/api/delete?" + qsBase(scope, curDir) + "&name=" + encodeURIComponent(nm), {
+      method: "DELETE", credentials: "same-origin", headers: { "X-Requested-With": "UNOS-Files" }
+    });
+    const j = await r.json();
+    if (!r.ok) setMsg(j.error || "Delete failed", true);
+    else { setMsg("Deleted " + nm); refresh(); }
+  }
+
+  async function doRename(nm, isDir) {
+    const curPath = curDir ? (curDir + "/" + nm) : nm;
+    const raw = prompt("Rename or move " + (isDir ? "folder" : "file") + " (enter new name, or folder/name to move):", curPath);
+    if (raw === null) return;
+    const cleaned = raw.trim().replace(/^\/+|\/+$/g, "");
+    if (!cleaned || cleaned === curPath) return;
+    const idx = cleaned.lastIndexOf("/");
+    const toDir = idx >= 0 ? cleaned.slice(0, idx) : "";
+    const toName = idx >= 0 ? cleaned.slice(idx + 1) : cleaned;
+    setMsg("Renaming " + nm + "...");
+    const q = qsBase(scope, curDir) + "&from=" + encodeURIComponent(nm) + "&to=" + encodeURIComponent(toName) + "&to_dir=" + encodeURIComponent(toDir);
+    const r = await fetch("/unos-files/api/rename?" + q, {
+      method: "POST", credentials: "same-origin", headers: { "X-Requested-With": "UNOS-Files" }
+    });
+    const j = await r.json();
+    if (!r.ok) setMsg(j.error || "Rename failed", true);
+    else { setMsg("Moved/renamed to " + (toDir ? toDir + "/" : "") + toName); refresh(); }
+  }
+
+  async function openPreview(f) {
+    const q = qsBase(scope, curDir) + "&name=" + encodeURIComponent(f.name);
+    const urlInline = "/unos-files/api/download?" + q + "&inline=1";
+    const urlDl = "/unos-files/api/download?" + q;
+    $("mTitle").textContent = (curDir ? curDir + "/" : "") + f.name;
+    $("mMeta").textContent = fmtBytes(f.size) + " · " + f.tag;
+    $("mDl").href = urlDl;
+    $("mOpen").href = urlInline;
+    $("mOpen").classList.toggle("hidden", f.preview === "text");
+    $("mSave").classList.add("hidden");
+    editTarget = null;
+    const body = $("mBody");
+    body.innerHTML = "<div style='color:#94a3b8;'>Loading preview...</div>";
+    $("previewModal").classList.remove("hidden");
+
+    if (f.preview === "image") {
+      const img = document.createElement("img");
+      img.src = urlInline;
+      if (f.name.toLowerCase().endsWith(".png")) img.className = "pix";
+      body.innerHTML = "";
+      body.appendChild(img);
+    } else if (f.preview === "pdf") {
+      body.innerHTML = "<iframe src='" + esc(urlInline) + "'></iframe>";
+    } else if (f.preview === "audio") {
+      body.innerHTML = "<audio controls autoplay style='width:100%;max-width:520px;' src='" + esc(urlInline) + "'></audio>";
+    } else if (f.preview === "text") {
+      try {
+        const r = await fetch(urlInline, { credentials: "same-origin" });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const txt = await r.text();
+        body.innerHTML = "";
+        const ta = document.createElement("textarea");
+        ta.id = "mEditor";
+        ta.value = txt;
+        body.appendChild(ta);
+        editTarget = { scope, dir: curDir, name: f.name };
+        $("mSave").classList.remove("hidden");
+      } catch (e) {
+        body.innerHTML = "<div style='color:#fca5a5;'>Failed to load file: " + esc(e) + "</div>";
+      }
+    }
+  }
+
+  function closeModal() {
+    $("previewModal").classList.add("hidden");
+    $("mBody").innerHTML = "";
+    editTarget = null;
+  }
+
+  $("mClose").onclick = closeModal;
+  $("previewModal").onclick = e => { if (e.target === $("previewModal")) closeModal(); };
+  document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+
+  $("mSave").onclick = async () => {
+    if (!editTarget) return;
+    const ta = $("mEditor");
+    if (!ta) return;
+    const blob = new Blob([ta.value], { type: "text/plain; charset=utf-8" });
+    setMsg("Saving " + editTarget.name + "...");
+    const r = await fetch("/unos-files/api/upload?" + qsBase(editTarget.scope, editTarget.dir) + "&name=" + encodeURIComponent(editTarget.name), {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/octet-stream", "X-Requested-With": "UNOS-Files" },
+      body: blob,
+    });
+    const j = await r.json();
+    if (!r.ok) { alert(j.error || "Save failed"); setMsg(j.error || "Save failed", true); return; }
+    setMsg("Saved " + editTarget.name + " (" + fmtBytes(j.size) + ")");
+    closeModal();
+    refresh();
+  };
+
+  $("btnMkdir").onclick = async () => {
+    const nm = prompt("New folder name (letters, digits, . _ -):");
+    if (!nm || !nm.trim()) return;
+    const r = await fetch("/unos-files/api/mkdir?" + qsBase(scope, curDir) + "&name=" + encodeURIComponent(nm.trim()), {
+      method: "POST", credentials: "same-origin", headers: { "X-Requested-With": "UNOS-Files" }
+    });
+    const j = await r.json();
+    if (!r.ok) setMsg(j.error || "Could not create folder", true);
+    else { setMsg("Created folder " + j.name + "/"); refresh(); }
+  };
+
+  $("btnNewTxt").onclick = async () => {
+    const nm = prompt("New text filename (e.g. NOTES.TXT, SCRIPT.PY, CONFIG.JSON):");
+    if (!nm || !nm.trim()) return;
+    const clean = nm.trim();
+    const r = await fetch("/unos-files/api/upload?" + qsBase(scope, curDir) + "&name=" + encodeURIComponent(clean), {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/octet-stream", "X-Requested-With": "UNOS-Files" },
+      body: "\n",
+    });
+    const j = await r.json();
+    if (!r.ok) { setMsg(j.error || "Could not create file", true); return; }
+    await refresh();
+    openPreview({ name: clean, size: 1, tag: j.tag || "Text/Code", preview: "text" });
+  };
+
+  $("btnRefresh").onclick = () => refresh();
+  $("searchIn").oninput = () => renderTable();
 
   async function uploadFiles(files) {
     for (const file of files) {
       const clean = file.name.replace(/[^A-Za-z0-9._-]/g, "_").replace(/^[._-]+/, "");
       if (!clean) { setMsg("Invalid filename: " + file.name, true); continue; }
       setMsg("Uploading " + clean + " (" + fmtBytes(file.size) + ")...");
-      const r = await fetch("/unos-files/api/upload?scope=" + encodeURIComponent(scope) + "&name=" + encodeURIComponent(clean), {
+      const r = await fetch("/unos-files/api/upload?" + qsBase(scope, curDir) + "&name=" + encodeURIComponent(clean), {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/octet-stream", "X-Requested-With": "UNOS-Files" },
@@ -1920,13 +2281,7 @@ _UNOS_FILES_HTML = """<!DOCTYPE html>
   }
 
   document.querySelectorAll(".uf-tab").forEach(btn => {
-    btn.onclick = () => {
-      document.querySelectorAll(".uf-tab").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      scope = btn.getAttribute("data-scope");
-      setMsg("");
-      refresh();
-    };
+    btn.onclick = () => navTo(btn.getAttribute("data-scope"), btn.getAttribute("data-dir") || "");
   });
   const dz = $("dropZone"), fi = $("fileIn");
   dz.onclick = () => fi.click();
@@ -1964,8 +2319,8 @@ def handle_files_http(conn, req_bytes: bytes, netfs_ref, script_dir: pathlib.Pat
                 k, v = ln.split(":", 1)
                 hdrs[k.strip().lower()] = v.strip()
 
-        if path in ("/unos-files", "/unos-files/") and method == "GET":
-            _http_send(conn, "200 OK", "text/html; charset=utf-8", _UNOS_FILES_HTML.encode("utf-8"))
+        if path in ("/unos-files", "/unos-files/") and method in ("GET", "HEAD"):
+            _http_send(conn, "200 OK", "text/html; charset=utf-8", _UNOS_FILES_HTML.encode("utf-8"), head_only=(method == "HEAD"))
             return
 
         if not path.startswith("/unos-files/api/"):
@@ -1982,68 +2337,107 @@ def handle_files_http(conn, req_bytes: bytes, netfs_ref, script_dir: pathlib.Pat
             return
 
         scope = (qs.get("scope", ["home"])[0] or "home").lower()
+        rel_dir = (qs.get("dir", [""])[0] or "").strip()
         if scope == "mac":
             if not sess["is_admin"]:
                 _http_json(conn, "403 Forbidden", {"error": "Admin permission required for shared Mac folder"})
                 return
-            base_dir = script_dir / "mac"
-            quota_root = base_dir
+            scope_root = script_dir / "mac"
+            quota_root = scope_root
             quota = _ADMIN_MAC_QUOTA_BYTES
         elif scope in ("home", "saves"):
             if netfs_ref is None:
                 _http_json(conn, "500 Internal Server Error", {"error": "NetFS unavailable"})
                 return
-            user_root = netfs_ref.user_root(sess["user"])
-            base_dir = (user_root / "SAVES") if scope == "saves" else user_root
-            quota_root = user_root
+            scope_root = netfs_ref.user_root(sess["user"])
+            quota_root = scope_root
             quota = _USER_QUOTA_BYTES
+            if scope == "saves":
+                scope = "home"
+                rel_dir = ("SAVES/" + rel_dir.strip("/")).strip("/") if rel_dir else "SAVES"
         else:
             _http_json(conn, "400 Bad Request", {"error": "Invalid scope"})
             return
-        base_dir.mkdir(parents=True, exist_ok=True)
+        scope_root.mkdir(parents=True, exist_ok=True)
+
+        resolved_dir = _resolve_rel_dir(scope_root, rel_dir)
+        if resolved_dir is None:
+            _http_json(conn, "400 Bad Request", {"error": "Invalid folder path"})
+            return
+        base_dir, clean_dir = resolved_dir
 
         if path == "/unos-files/api/list" and method == "GET":
+            # Auto-create standard quick-jump folders (SAVES/PRINT/SHOTS) on direct tab click
+            if clean_dir in ("SAVES", "PRINT", "SHOTS") and not base_dir.exists():
+                base_dir.mkdir(parents=True, exist_ok=True)
+            if not base_dir.is_dir():
+                _http_json(conn, "404 Not Found", {"error": "Folder not found"})
+                return
+            dirs = []
             files = []
             for fp in sorted(base_dir.iterdir(), key=lambda p: p.name.lower()):
-                if fp.is_file() and not fp.is_symlink() and not fp.name.startswith("."):
+                if fp.is_symlink() or fp.name.startswith("."):
+                    continue
+                try:
                     st = fp.stat()
+                except OSError:
+                    continue
+                if fp.is_dir():
+                    try:
+                        items = sum(1 for c in fp.iterdir() if not c.name.startswith(".") and not c.is_symlink())
+                    except OSError:
+                        items = 0
+                    dirs.append({"name": fp.name, "items": items, "mtime": int(st.st_mtime)})
+                elif fp.is_file():
                     files.append({
                         "name": fp.name,
                         "size": st.st_size,
                         "mtime": int(st.st_mtime),
                         "tag": _file_tag(fp, st.st_size),
+                        "preview": _preview_kind(fp.name, st.st_size),
                     })
             _http_json(conn, "200 OK", {
                 "user": sess["user"],
                 "is_admin": sess["is_admin"],
                 "scope": scope,
+                "dir": clean_dir,
                 "used_bytes": _dir_size_bytes(quota_root),
                 "quota_bytes": quota,
                 "max_file_bytes": _MAX_UPLOAD_BYTES,
+                "dirs": dirs,
                 "files": files,
             })
             return
 
-        name = (qs.get("name", [""])[0] or "").strip()
-        if not _SAFE_NAME_RE.match(name):
-            _http_json(conn, "400 Bad Request", {"error": "Invalid filename (use letters, digits, . _ -)"})
-            return
-        target = (base_dir / name).resolve()
-        try:
-            target.relative_to(base_dir.resolve())
-        except ValueError:
-            _http_json(conn, "400 Bad Request", {"error": "Invalid path"})
-            return
-
-        if path == "/unos-files/api/download" and method == "GET":
-            if not target.is_file() or target.is_symlink():
+        if path == "/unos-files/api/download" and method in ("GET", "HEAD"):
+            name = (qs.get("name", [""])[0] or "").strip()
+            if not _SAFE_NAME_RE.match(name):
+                _http_json(conn, "400 Bad Request", {"error": "Invalid filename"})
+                return
+            target = base_dir / name
+            if target.is_symlink() or not target.is_file():
                 _http_json(conn, "404 Not Found", {"error": "File not found"})
                 return
+            try:
+                target.resolve().relative_to(scope_root.resolve())
+            except ValueError:
+                _http_json(conn, "400 Bad Request", {"error": "Invalid path"})
+                return
+            inline = (qs.get("inline", ["0"])[0] or "0") == "1"
             data = target.read_bytes()
-            _http_send(
-                conn, "200 OK", "application/octet-stream", data,
-                [f'Content-Disposition: attachment; filename="{name}"'],
-            )
+            if inline:
+                mime = _inline_mime(name)
+                _http_send(
+                    conn, "200 OK", mime, data,
+                    [f'Content-Disposition: inline; filename="{name}"'],
+                    head_only=(method == "HEAD"),
+                )
+            else:
+                _http_send(
+                    conn, "200 OK", "application/octet-stream", data,
+                    [f'Content-Disposition: attachment; filename="{name}"'],
+                    head_only=(method == "HEAD"),
+                )
             return
 
         # State-changing operations require CSRF header!
@@ -2051,22 +2445,109 @@ def handle_files_http(conn, req_bytes: bytes, netfs_ref, script_dir: pathlib.Pat
             _http_json(conn, "403 Forbidden", {"error": "Missing CSRF header"})
             return
 
-        if path == "/unos-files/api/delete" and method == "DELETE":
-            if not target.is_file() or target.is_symlink():
-                _http_json(conn, "404 Not Found", {"error": "File not found"})
+        if path == "/unos-files/api/mkdir" and method == "POST":
+            name = (qs.get("name", [""])[0] or "").strip()
+            if not _SAFE_NAME_RE.match(name):
+                _http_json(conn, "400 Bad Request", {"error": "Invalid folder name (use letters, digits, . _ -)"})
                 return
-            target.unlink()
+            if not base_dir.is_dir():
+                _http_json(conn, "404 Not Found", {"error": "Parent folder not found"})
+                return
+            target = base_dir / name
+            if target.exists() or target.is_symlink():
+                _http_json(conn, "409 Conflict", {"error": "A file or folder with that name already exists"})
+                return
+            target.mkdir(parents=False, exist_ok=False)
+            _http_json(conn, "200 OK", {"ok": True, "name": name, "dir": clean_dir})
+            return
+
+        if path == "/unos-files/api/rename" and method == "POST":
+            src_name = (qs.get("from", [""])[0] or "").strip()
+            dst_name = (qs.get("to", [""])[0] or "").strip()
+            dst_dir_raw = qs.get("to_dir", [clean_dir])[0]
+            if not _SAFE_NAME_RE.match(src_name) or not _SAFE_NAME_RE.match(dst_name):
+                _http_json(conn, "400 Bad Request", {"error": "Invalid name (use letters, digits, . _ -)"})
+                return
+            dst_dir_res = _resolve_rel_dir(scope_root, dst_dir_raw)
+            if dst_dir_res is None:
+                _http_json(conn, "400 Bad Request", {"error": "Invalid destination folder"})
+                return
+            dst_parent, clean_dst_dir = dst_dir_res
+            src = base_dir / src_name
+            if src.is_symlink() or not src.exists():
+                _http_json(conn, "404 Not Found", {"error": "Source item not found"})
+                return
+            if not dst_parent.is_dir():
+                _http_json(conn, "404 Not Found", {"error": "Destination folder does not exist"})
+                return
+            dst = dst_parent / dst_name
+            if dst.exists() or dst.is_symlink():
+                _http_json(conn, "409 Conflict", {"error": "Destination already exists"})
+                return
+            src_r = src.resolve()
+            dst_r = dst.resolve()
+            try:
+                src_r.relative_to(scope_root.resolve())
+                dst_r.relative_to(scope_root.resolve())
+            except ValueError:
+                _http_json(conn, "400 Bad Request", {"error": "Invalid path"})
+                return
+            if src_r.is_dir():
+                try:
+                    dst_r.relative_to(src_r)
+                    _http_json(conn, "400 Bad Request", {"error": "Cannot move a folder into itself"})
+                    return
+                except ValueError:
+                    pass
+            os.rename(src_r, dst_r)
+            _http_json(conn, "200 OK", {"ok": True, "from": src_name, "to": dst_name, "to_dir": clean_dst_dir})
+            return
+
+        name = (qs.get("name", [""])[0] or "").strip()
+        if not _SAFE_NAME_RE.match(name):
+            _http_json(conn, "400 Bad Request", {"error": "Invalid filename (use letters, digits, . _ -)"})
+            return
+        if not base_dir.is_dir():
+            if clean_dir in ("SAVES", "PRINT", "SHOTS"):
+                base_dir.mkdir(parents=True, exist_ok=True)
+            else:
+                _http_json(conn, "404 Not Found", {"error": "Folder not found"})
+                return
+        target = base_dir / name
+        if target.is_symlink():
+            _http_json(conn, "400 Bad Request", {"error": "Invalid path"})
+            return
+        try:
+            target.resolve().relative_to(scope_root.resolve())
+        except ValueError:
+            _http_json(conn, "400 Bad Request", {"error": "Invalid path"})
+            return
+
+        if path == "/unos-files/api/delete" and method == "DELETE":
+            if not target.exists():
+                _http_json(conn, "404 Not Found", {"error": "Item not found"})
+                return
+            if target.is_dir():
+                if target.resolve() == scope_root.resolve() or _has_symlink_inside(target):
+                    _http_json(conn, "400 Bad Request", {"error": "Refused to delete unsafe folder"})
+                    return
+                shutil.rmtree(target)
+            else:
+                target.unlink()
             _http_json(conn, "200 OK", {"ok": True, "deleted": name})
             return
 
         if path == "/unos-files/api/upload" and method == "POST":
+            if target.is_dir():
+                _http_json(conn, "409 Conflict", {"error": "A folder with that name already exists"})
+                return
             try:
                 clen = int(hdrs.get("content-length", "0"))
             except ValueError:
                 _http_json(conn, "400 Bad Request", {"error": "Invalid Content-Length"})
                 return
-            if clen <= 0 or clen > _MAX_UPLOAD_BYTES:
-                _http_json(conn, "413 Payload Too Large", {"error": f"File must be 1 B .. {_MAX_UPLOAD_BYTES // (1024*1024)} MB"})
+            if clen < 0 or clen > _MAX_UPLOAD_BYTES:
+                _http_json(conn, "413 Payload Too Large", {"error": f"File must be 0 B .. {_MAX_UPLOAD_BYTES // (1024*1024)} MB"})
                 return
             existing_sz = target.stat().st_size if (target.is_file() and not target.is_symlink()) else 0
             used_now = _dir_size_bytes(quota_root) - existing_sz
@@ -2093,6 +2574,7 @@ def handle_files_http(conn, req_bytes: bytes, netfs_ref, script_dir: pathlib.Pat
             _http_json(conn, "200 OK", {
                 "ok": True,
                 "name": name,
+                "dir": clean_dir,
                 "size": len(buf),
                 "tag": _file_tag(target, len(buf)),
             })
