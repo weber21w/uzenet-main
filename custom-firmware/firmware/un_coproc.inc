@@ -7,9 +7,17 @@
 #ifdef CONFIG_UN_COPROC
 #include "uzenet_coproc.h"
 #include <stdlib.h>
-#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(CONFIG_ESPTOOLPY_FLASHSIZE_1MB)
+#include "esp_timer.h"
+#include "esp_heap_caps.h"
+#if defined(CONFIG_IDF_TARGET_ESP8266)
+#include "esp_clk.h"
+#include "esp_wifi.h"
+#if !defined(CONFIG_ESPTOOLPY_FLASHSIZE_1MB)
 #include "esp_spi_flash.h"
+#include "esp_http_client.h"
+extern uint32_t spi_flash_get_id(void);
 #define UN_COPROC_FLASH_CACHE_ESP8266 1
+#endif
 #endif
 
 #ifndef UN_COPROC_ARENA_BYTES
@@ -18,6 +26,17 @@
 #ifndef UN_COPROC_ONLINE_ARENA_BYTES
 #define UN_COPROC_ONLINE_ARENA_BYTES 12288u
 #endif
+
+/* 4 x 256 B (1 KiB) lazily allocated RAM block cache for upper-flash reads.
+ * Eliminates repeated spi_flash_read() critical sections & cache flushes on
+ * sequential/tiled FLASH_SLOT and CPU FLASH_RO reads (~35 us aligned miss). */
+#define UCP_FCACHE_LINES 4u
+#define UCP_FCACHE_BSIZE 256u
+typedef struct {
+    uint32_t tag[UCP_FCACHE_LINES];   /* block_index = abs_off >> 8, 0xFFFFFFFF = empty */
+    uint8_t  data[UCP_FCACHE_LINES][UCP_FCACHE_BSIZE];
+    uint8_t  next_rr;
+} ucp_fcache_t;
 
 static volatile bool ucp_active;   /* true only in standalone AT+COPROC mode */
 static coproc_ctx_t *ucp_ctx;
@@ -28,6 +47,54 @@ static uint8_t       ucp_reply_flags;
 static int           ucp_pa7_prev = 1;
 static bool          ucp_pa7_driving_low;
 static bool          ucp_borrowed_client;
+static bool          ucp_turbo_active;
+static bool          ucp_stopped_wifi;
+static ucp_fcache_t *ucp_fcache;
+static uint16_t      ucp_uart_rx_hwm;
+static uint16_t      ucp_uart_rx_ovf;
+static uint16_t      ucp_flash_hits;
+static uint16_t      ucp_flash_misses;
+
+static uint32_t ucp_us(void *user) {
+    (void)user;
+    return (uint32_t)esp_timer_get_time();
+}
+
+static void ucp_sample_uart_hw(void) {
+#ifdef CONFIG_IDF_TARGET_ESP8266
+    uint32_t st = READ_PERI_REG(UART_STATUS(esp_at_uart_port));
+    uint16_t cnt = (uint16_t)((st >> UART_RXFIFO_CNT_S) & UART_RXFIFO_CNT);
+    if (cnt > ucp_uart_rx_hwm) ucp_uart_rx_hwm = cnt;
+    uint32_t raw = READ_PERI_REG(UART_INT_RAW(esp_at_uart_port));
+    if (raw & UART_RXFIFO_OVF_INT_RAW) {
+        WRITE_PERI_REG(UART_INT_CLR(esp_at_uart_port), UART_RXFIFO_OVF_INT_CLR);
+        if (ucp_uart_rx_ovf < 0xFFFFu) ucp_uart_rx_ovf++;
+    }
+#endif
+}
+
+static void ucp_perf(void *user, void *out_perf, uint8_t reset) {
+    (void)user;
+    coproc_rsp_perf_t *p = (coproc_rsp_perf_t *)out_perf;
+    ucp_sample_uart_hw();
+    p->heap_free_8bit  = (uint32_t)heap_caps_get_free_size(MALLOC_CAP_8BIT);
+    p->heap_free_32bit = (uint32_t)heap_caps_get_free_size(MALLOC_CAP_32BIT);
+#ifdef CONFIG_IDF_TARGET_ESP8266
+    p->cpu_mhz         = (uint16_t)(esp_clk_cpu_freq() / 1000000);
+#endif
+    p->uart_rx_hwm     = ucp_uart_rx_hwm;
+    p->uart_rx_ovf     = ucp_uart_rx_ovf;
+    p->flash_hits      = ucp_flash_hits;
+    p->flash_misses    = ucp_flash_misses;
+    p->wifi_stopped    = ucp_stopped_wifi ? 1u : 0u;
+    p->turbo_160       = ucp_turbo_active ? 1u : 0u;
+    if (reset) {
+        ucp_uart_rx_hwm = 0u;
+        ucp_uart_rx_ovf = 0u;
+        ucp_flash_hits = 0u;
+        ucp_flash_misses = 0u;
+    }
+}
 
 /* Tiny zero-heap non-blocking 48-byte UDP SNTP clock + NVS timezone & boot-UTC cache.
  * Polls Cloudflare/Google anycast NTP as soon as Wi-Fi gets an IP (before SSL),
@@ -264,34 +331,45 @@ static void ucp_send_raw(const uint8_t *bytes, uint16_t len) {
 static void ucp_send_frame(void *user, uint8_t opcode, uint8_t seq,
                            const void *data, uint16_t len) {
     (void)user;
+    /* Coalesce header + small payload + optional CRC into a single UART write
+     * to avoid 2-3 separate FreeRTOS ringbuffer lock acquisitions per packet. */
+    uint8_t coal[COPROC_HDR_SIZE + 256u + 1u];
     if (ucp_rx && ucp_rx->hdr.magic == COPROC_SYNC_SHORT && len <= 255u) {
-        uint8_t shdr[COPROC_SHORT_HDR_SIZE];
-        shdr[0] = COPROC_SYNC_SHORT;
-        shdr[1] = opcode;
-        shdr[2] = (uint8_t)len;
-        ucp_send_raw(shdr, sizeof(shdr));
-        if (len && data) ucp_send_raw((const uint8_t *)data, len);
+        coal[0] = COPROC_SYNC_SHORT;
+        coal[1] = opcode;
+        coal[2] = (uint8_t)len;
+        if (len && data) memcpy(coal + COPROC_SHORT_HDR_SIZE, data, len);
+        ucp_send_raw(coal, (uint16_t)(COPROC_SHORT_HDR_SIZE + len));
         return;
     }
     uint8_t flags = (uint8_t)(ucp_reply_flags & COPROC_FLAG_NO_CRC);
-    uint8_t hdr[COPROC_HDR_SIZE];
-    hdr[0] = COPROC_SYNC_MAGIC;
-    hdr[1] = opcode;
-    hdr[2] = seq;
-    hdr[3] = flags;
-    hdr[4] = (uint8_t)(len & 0xFFu);
-    hdr[5] = (uint8_t)(len >> 8);
+    coal[0] = COPROC_SYNC_MAGIC;
+    coal[1] = opcode;
+    coal[2] = seq;
+    coal[3] = flags;
+    coal[4] = (uint8_t)(len & 0xFFu);
+    coal[5] = (uint8_t)(len >> 8);
+    if (len <= 256u) {
+        if (len && data) memcpy(coal + COPROC_HDR_SIZE, data, len);
+        uint16_t tot = (uint16_t)(COPROC_HDR_SIZE + len);
+        if (!(flags & COPROC_FLAG_NO_CRC)) {
+            coal[tot] = coproc_crc8(coal, tot);
+            tot++;
+        }
+        ucp_send_raw(coal, tot);
+        return;
+    }
     if (flags & COPROC_FLAG_NO_CRC) {
-        ucp_send_raw(hdr, sizeof(hdr));
+        ucp_send_raw(coal, COPROC_HDR_SIZE);
         if (len && data) ucp_send_raw((const uint8_t *)data, len);
         return;
     }
-    uint8_t crc = coproc_crc8(hdr, sizeof(hdr));
+    uint8_t crc = coproc_crc8(coal, COPROC_HDR_SIZE);
     if (len && data) {
         const uint8_t *p = (const uint8_t *)data;
         for (uint16_t i = 0; i < len; i++) crc = coproc_crc8_update(crc, p[i]);
     }
-    ucp_send_raw(hdr, sizeof(hdr));
+    ucp_send_raw(coal, COPROC_HDR_SIZE);
     if (len && data) ucp_send_raw((const uint8_t *)data, len);
     ucp_send_raw(&crc, 1);
 }
@@ -346,17 +424,66 @@ static int ucp_flash_info(void *user, coproc_rsp_flash_info_t *out) {
     return 0;
 }
 
+static void ucp_fcache_invalidate(void) {
+    if (!ucp_fcache) return;
+    for (uint8_t i = 0; i < UCP_FCACHE_LINES; i++) ucp_fcache->tag[i] = 0xFFFFFFFFu;
+}
+
 static int ucp_flash_read(void *user, uint32_t off, uint8_t *dst, uint16_t len) {
     (void)user;
     uint32_t sz = ucp_flash_region_bytes();
     if (sz == 0u || off > sz || len > sz - off) return -1;
+    if (len == 0u) return 0;
     uint32_t abs_off = UCP_FLASH_BASE_ADDR + off;
-    uint32_t buf[16]; /* 64 B, 4-byte aligned for ESP8266 spi_flash_read */
+
+    /* Lazily allocate 1 KiB (4 x 256 B) RAM block cache so repeated/sequential
+     * tile/ROM reads hit pure DRAM with 0 us interrupt lockout, and misses do
+     * one bounded 256 B aligned spi_flash_read() (~35 us @ 40 MHz QIO). */
+    if (!ucp_fcache) {
+        ucp_fcache = (ucp_fcache_t *)malloc(sizeof(*ucp_fcache));
+        if (ucp_fcache) {
+            ucp_fcache->next_rr = 0u;
+            ucp_fcache_invalidate();
+        }
+    }
+    if (ucp_fcache) {
+        while (len > 0u) {
+            uint32_t blk = abs_off >> 8;
+            uint32_t boff = abs_off & (UCP_FCACHE_BSIZE - 1u);
+            uint32_t take = UCP_FCACHE_BSIZE - boff;
+            if (take > len) take = len;
+            int hit = -1;
+            for (uint8_t i = 0; i < UCP_FCACHE_LINES; i++) {
+                if (ucp_fcache->tag[i] == blk) { hit = (int)i; break; }
+            }
+            if (hit < 0) {
+                uint8_t slot = ucp_fcache->next_rr;
+                ucp_fcache->next_rr = (uint8_t)((slot + 1u) & (UCP_FCACHE_LINES - 1u));
+                if (spi_flash_read(blk << 8, ucp_fcache->data[slot], UCP_FCACHE_BSIZE) != ESP_OK) {
+                    ucp_fcache->tag[slot] = 0xFFFFFFFFu;
+                    return -1;
+                }
+                ucp_fcache->tag[slot] = blk;
+                hit = (int)slot;
+                ucp_flash_misses++;
+            } else {
+                ucp_flash_hits++;
+            }
+            memcpy(dst, ucp_fcache->data[hit] + boff, take);
+            dst += take;
+            abs_off += take;
+            len = (uint16_t)(len - take);
+        }
+        return 0;
+    }
+
+    /* Fallback without cache: 256 B aligned chunks (4x fewer lockouts than 64 B) */
+    uint32_t buf[64];
     uint8_t *b8 = (uint8_t *)buf;
     while (len > 0u) {
         uint32_t aoff = abs_off & ~3u;
         uint32_t lead = abs_off & 3u;
-        uint32_t take = 64u - lead;
+        uint32_t take = sizeof(buf) - lead;
         if (take > len) take = len;
         uint32_t rlen = (lead + take + 3u) & ~3u;
         if (spi_flash_read(aoff, buf, rlen) != ESP_OK) return -1;
@@ -364,6 +491,7 @@ static int ucp_flash_read(void *user, uint32_t off, uint8_t *dst, uint16_t len) 
         dst += take;
         abs_off += take;
         len = (uint16_t)(len - take);
+        ucp_flash_misses++;
     }
     return 0;
 }
@@ -409,6 +537,85 @@ static int ucp_flash_write(void *user, uint32_t off, const uint8_t *src, uint16_
         abs_off += take;
         len = (uint16_t)(len - take);
     }
+    ucp_fcache_invalidate();
+    return 0;
+}
+
+/* Stream an HTTP/HTTPS URL directly into upper flash [flash_off, flash_off+max_bytes)
+ * without crossing the ATmega644 UART. */
+static int ucp_net_fetch(void *user, const void *cmd_fetch, const char *url,
+                         uint32_t flash_off, uint32_t max_bytes, void *out_fetch) {
+    (void)user;
+    const coproc_cmd_net_fetch_t *cmd = (const coproc_cmd_net_fetch_t *)cmd_fetch;
+    coproc_rsp_net_fetch_t *rsp = (coproc_rsp_net_fetch_t *)out_fetch;
+    if (cmd->op == COPROC_NFETCH_OP_STATUS || cmd->op == COPROC_NFETCH_OP_ABORT) {
+        rsp->state = COPROC_NFETCH_ST_IDLE;
+        return 0;
+    }
+    if (ucp_stopped_wifi || !url || !url[0] || max_bytes == 0u) {
+        rsp->state = COPROC_NFETCH_ST_ERR;
+        rsp->err_code = 2u;
+        return -1;
+    }
+    esp_http_client_config_t hcfg;
+    memset(&hcfg, 0, sizeof(hcfg));
+    hcfg.url = url;
+    hcfg.timeout_ms = 6000;
+    hcfg.buffer_size = 512;
+    esp_http_client_handle_t cl = esp_http_client_init(&hcfg);
+    if (!cl) {
+        rsp->state = COPROC_NFETCH_ST_ERR;
+        rsp->err_code = 2u;
+        return -1;
+    }
+    if (esp_http_client_open(cl, 0) != ESP_OK) {
+        esp_http_client_cleanup(cl);
+        rsp->state = COPROC_NFETCH_ST_ERR;
+        rsp->err_code = 2u;
+        return -1;
+    }
+    int clen = esp_http_client_fetch_headers(cl);
+    int st = esp_http_client_get_status_code(cl);
+    rsp->http_status = (uint16_t)(st > 0 ? st : 0);
+    if (st != 200) {
+        esp_http_client_close(cl);
+        esp_http_client_cleanup(cl);
+        rsp->state = COPROC_NFETCH_ST_ERR;
+        rsp->err_code = 3u;
+        return -1;
+    }
+    if (clen > 0 && (uint32_t)clen > max_bytes) {
+        esp_http_client_close(cl);
+        esp_http_client_cleanup(cl);
+        rsp->state = COPROC_NFETCH_ST_ERR;
+        rsp->err_code = 4u;
+        rsp->bytes_total = (uint32_t)clen;
+        return -1;
+    }
+    rsp->bytes_total = (clen > 0) ? (uint32_t)clen : cmd->expected_len;
+    uint8_t buf[512];
+    uint32_t done = 0u;
+    int err = 0;
+    for (;;) {
+        int r = esp_http_client_read(cl, (char *)buf, (int)sizeof(buf));
+        if (r < 0) { err = 2; break; }
+        if (r == 0) break;
+        if (done + (uint32_t)r > max_bytes) { err = 4; break; }
+        if (ucp_flash_write(NULL, flash_off + done, buf, (uint16_t)r) != 0) {
+            err = 6; break;
+        }
+        done += (uint32_t)r;
+    }
+    esp_http_client_close(cl);
+    esp_http_client_cleanup(cl);
+    rsp->bytes_done = done;
+    if (err != 0 || done == 0u) {
+        rsp->state = COPROC_NFETCH_ST_ERR;
+        rsp->err_code = (uint8_t)(err ? err : 2);
+        return -1;
+    }
+    if (rsp->bytes_total == 0u) rsp->bytes_total = done;
+    rsp->state = COPROC_NFETCH_ST_DONE;
     return 0;
 }
 #endif /* UN_COPROC_FLASH_CACHE_ESP8266 */
@@ -428,27 +635,42 @@ static int ucp_umx_io(void *user, const coproc_cmd_umx_io_t *cmd,
 }
 #endif
 
-static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, bool borrow_net) {
+static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, uint8_t mem_mode) {
     if (ucp_ctx && ucp_rx) return true;
+#ifdef CONFIG_IDF_TARGET_ESP8266
+    /* mem_mode == 2: offline max-DRAM mode — stop Wi-Fi radio to halt libpp/libphy
+     * interrupt lockouts and free STA/AP/supplicant dynamic buffers for larger arena. */
+    if (mem_mode == 2u && !ucp_stopped_wifi && !un_session.active) {
+        if (esp_wifi_stop() == ESP_OK) ucp_stopped_wifi = true;
+    }
+#endif
     coproc_ctx_t *ctx = (coproc_ctx_t *)calloc(1, sizeof(*ctx));
     coproc_rx_t  *rx  = (coproc_rx_t *)calloc(1, sizeof(*rx));
     uint8_t *arena = NULL;
     uint8_t owns_arena = 1;
 #ifndef CONFIG_UN_LAZY_CLIENT
-    if (borrow_net && !un_session.active) {
+    if (mem_mode == 1u && !un_session.active) {
         memset(&un_client, 0, sizeof(un_client));
         arena = (uint8_t *)&un_client;
         arena_bytes = (uint32_t)sizeof(un_client);
         owns_arena = 0;
         ucp_borrowed_client = true;
     } else
-#else
-    (void)borrow_net;
 #endif
     {
+        uint32_t max_arena = ucp_stopped_wifi ? 49152u : 32768u;
         if (arena_bytes < 1024u) arena_bytes = 1024u;
-        if (arena_bytes > 32768u) arena_bytes = 32768u;
+        if (arena_bytes > max_arena) arena_bytes = max_arena;
         arena = (uint8_t *)malloc(arena_bytes);
+        if (!arena && ucp_stopped_wifi) {
+            static const uint32_t ladder[] = { 32768u, 24576u, 16384u, 8192u };
+            for (size_t i = 0; i < sizeof(ladder) / sizeof(ladder[0]); i++) {
+                if (ladder[i] < arena_bytes) {
+                    arena = (uint8_t *)malloc(ladder[i]);
+                    if (arena) { arena_bytes = ladder[i]; break; }
+                }
+            }
+        }
     }
     if (!ctx || !rx || !arena) {
         if (ucp_borrowed_client) {
@@ -460,17 +682,34 @@ static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, bool borrow_net) 
             free(arena);
         }
         free(ctx); free(rx);
+#ifdef CONFIG_IDF_TARGET_ESP8266
+        if (ucp_stopped_wifi) {
+            (void)esp_wifi_start();
+            (void)esp_wifi_connect();
+            ucp_stopped_wifi = false;
+        }
+#endif
         return false;
     }
+#ifdef CONFIG_IDF_TARGET_ESP8266
+    /* Refcounted 80 -> 160 MHz CPU turbo (UART0 uses fixed 80 MHz APB clock). */
+    if (!ucp_turbo_active) {
+        esp_set_cpu_freq(ESP_CPU_FREQ_160M);
+        ucp_turbo_active = true;
+    }
+#endif
     coproc_platform_t plat;
     memset(&plat, 0, sizeof(plat));
     plat.trng_fn = ucp_trng;
     plat.set_baud_fn = ucp_set_baud;
+    plat.us_fn = ucp_us;
+    plat.perf_fn = ucp_perf;
 #ifdef UN_COPROC_FLASH_CACHE_ESP8266
     if (ucp_flash_region_bytes() >= UCP_FLASH_SECTOR_SZ * 3u) {
         plat.flash_info_fn = ucp_flash_info;
         plat.flash_read_fn = ucp_flash_read;
         plat.flash_write_fn = ucp_flash_write;
+        plat.net_fetch_fn = ucp_net_fetch;
     }
 #endif
 #ifdef CONFIG_UN_MUX
@@ -480,7 +719,9 @@ static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, bool borrow_net) 
     plat.fw_info_fn = ucp_fw_info;
     plat.diag_page_fn = ucp_diag_page;
     plat.sys_ctl_fn = ucp_sys_ctl;
-#ifdef CONFIG_ESP8266_DEFAULT_CPU_FREQ_MHZ
+#ifdef CONFIG_IDF_TARGET_ESP8266
+    plat.cpu_mhz = (uint16_t)(esp_clk_cpu_freq() / 1000000);
+#elif defined(CONFIG_ESP8266_DEFAULT_CPU_FREQ_MHZ)
     plat.cpu_mhz = (uint16_t)CONFIG_ESP8266_DEFAULT_CPU_FREQ_MHZ;
 #elif defined(CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ)
     plat.cpu_mhz = (uint16_t)CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ;
@@ -547,12 +788,27 @@ static void ucp_exit_locked(void) {
         free(ucp_rx);
         ucp_rx = NULL;
     }
+    if (ucp_fcache) {
+        free(ucp_fcache);
+        ucp_fcache = NULL;
+    }
     ucp_active = false;
     ucp_pa7_prev = 1;
     if (ucp_saved_baud) {
         (void)un_uart_switch_baud(ucp_saved_baud);
         ucp_saved_baud = 0;
     }
+#ifdef CONFIG_IDF_TARGET_ESP8266
+    if (ucp_turbo_active) {
+        esp_set_cpu_freq(ESP_CPU_FREQ_80M);
+        ucp_turbo_active = false;
+    }
+    if (ucp_stopped_wifi) {
+        (void)esp_wifi_start();
+        (void)esp_wifi_connect();
+        ucp_stopped_wifi = false;
+    }
+#endif
 }
 
 /* Idle-boundary 0x7E/0xA5 mux hook called from un_receive_byte in PA7 mode. */
@@ -569,11 +825,11 @@ static bool ucp_mux_byte(uint8_t byte) {
     if ((byte == COPROC_SYNC_MAGIC || byte == COPROC_SYNC_SHORT) &&
         un_session.rx.count == 0 && !(un_session.rx.flags & 2u)) {
         if (un_session_no_link) {
-            if (!ucp_ensure_ctx(1024u, COPROC_XPORT_UART, false)) return false;
-        } else if (!ucp_ensure_ctx(UN_COPROC_ONLINE_ARENA_BYTES, COPROC_XPORT_UART, false) &&
+            if (!ucp_ensure_ctx(1024u, COPROC_XPORT_UART, 0u)) return false;
+        } else if (!ucp_ensure_ctx(UN_COPROC_ONLINE_ARENA_BYTES, COPROC_XPORT_UART, 0u) &&
             !(UN_COPROC_ONLINE_ARENA_BYTES > 8192u &&
-              ucp_ensure_ctx(8192u, COPROC_XPORT_UART, false)) &&
-            !ucp_ensure_ctx(1024u, COPROC_XPORT_UART, false)) return false;
+              ucp_ensure_ctx(8192u, COPROC_XPORT_UART, 0u)) &&
+            !ucp_ensure_ctx(1024u, COPROC_XPORT_UART, 0u)) return false;
         (void)coproc_rx_feed(ucp_rx, byte);
         return true;
     }
@@ -589,23 +845,29 @@ static bool ucp_tick(void) {
         xSemaphoreGive(un_rx_lock);
         return false;
     }
-    uint8_t byte;
-    unsigned budget = 256;
+    uint8_t chunk[256];
     uint32_t now_ms = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
     if (ucp_rx->pos > 0 && (uint32_t)(now_ms - ucp_last_rx_ms) > 60u) {
         coproc_rx_reset(ucp_rx);
     }
     if (ucp_ctx && ucp_rx && ucp_ctx->pa7_mode != COPROC_PA7_FLOW) ucp_pa7_poll_locked();
-    while (ucp_active && budget-- && at_port_get_data_length() > 0) {
-        if (at_port_read_data(&byte, 1) != 1) break;
+    ucp_sample_uart_hw();
+    for (unsigned burst = 0; ucp_active && burst < 4u; burst++) {
+        int32_t avail = at_port_get_data_length();
+        if (avail <= 0) break;
+        int32_t take = avail > (int32_t)sizeof(chunk) ? (int32_t)sizeof(chunk) : avail;
+        int32_t got = at_port_read_data(chunk, take);
+        if (got <= 0) break;
         ucp_last_rx_ms = now_ms;
-        if (coproc_rx_feed(ucp_rx, byte)) {
-            ucp_reply_flags = ucp_rx->hdr.flags;
-            coproc_handle_packet(ucp_ctx, &ucp_rx->hdr,
-                                 ucp_rx->buf + COPROC_HDR_SIZE, ucp_send_frame);
-            if (ucp_ctx->exit_requested) {
-                ucp_exit_locked();
-                break;
+        for (int32_t i = 0; i < got && ucp_active; i++) {
+            if (coproc_rx_feed(ucp_rx, chunk[i])) {
+                ucp_reply_flags = ucp_rx->hdr.flags;
+                coproc_handle_packet(ucp_ctx, &ucp_rx->hdr,
+                                     ucp_rx->buf + COPROC_HDR_SIZE, ucp_send_frame);
+                if (ucp_ctx->exit_requested) {
+                    ucp_exit_locked();
+                    break;
+                }
             }
         }
     }
@@ -695,9 +957,11 @@ static void ucp_try_binary_open_locked(const uint8_t *frame) {
         raw_arena = op.arena_bytes;
         oflags = op.flags;
     }
+    bool offline_max = (oflags & COPROC_OPEN_FLAG_OFFLINE_MAX_DRAM) != 0u;
     bool borrow_net  = (oflags & COPROC_OPEN_FLAG_BORROW_NET) != 0u;
     bool auto_borrow = (oflags & COPROC_OPEN_FLAG_AUTO_BORROW) != 0u;
     bool short_ack   = (oflags & COPROC_OPEN_FLAG_SHORT_ACK) != 0u;
+    uint8_t mem_req  = offline_max ? 2u : (borrow_net ? 1u : 0u);
     bool ok = false;
 
     if (oflags & COPROC_OPEN_FLAG_ARENA_RANGE) {
@@ -705,17 +969,23 @@ static void ucp_try_binary_open_locked(const uint8_t *frame) {
         uint32_t max_b = (uint32_t)((raw_arena >> 8) & 0xFFu) * 1024u;
         if (min_b < 1024u) min_b = 1024u;
         if (max_b < min_b) max_b = min_b;
-        if (borrow_net) {
-            ok = ucp_ensure_ctx(min_b, COPROC_XPORT_UART, true);
+        if (mem_req) {
+            uint32_t cap = (mem_req == 2u) ? 49152u : 32768u;
+            uint32_t try_b = (mem_req == 2u) ? (max_b > cap ? cap : max_b) : min_b;
+            for (;;) {
+                if (ucp_ensure_ctx(try_b, COPROC_XPORT_UART, mem_req)) { ok = true; break; }
+                if (try_b <= min_b) break;
+                try_b = (try_b > min_b + 2048u) ? (try_b - 2048u) : min_b;
+            }
         } else {
             uint32_t try_b = max_b > 30720u ? 30720u : max_b;
             for (;;) {
-                if (ucp_ensure_ctx(try_b, COPROC_XPORT_UART, false)) { ok = true; break; }
+                if (ucp_ensure_ctx(try_b, COPROC_XPORT_UART, 0u)) { ok = true; break; }
                 if (try_b <= min_b) break;
                 try_b = (try_b > min_b + 2048u) ? (try_b - 2048u) : min_b;
             }
             if (!ok && auto_borrow) {
-                ok = ucp_ensure_ctx(min_b, COPROC_XPORT_UART, true);
+                ok = ucp_ensure_ctx(min_b, COPROC_XPORT_UART, 1u);
             }
         }
     } else {
@@ -723,13 +993,15 @@ static void ucp_try_binary_open_locked(const uint8_t *frame) {
         if (raw_arena == 0xFFFFu) arena_req = 65536u;
         else if (raw_arena > 0u) arena_req = raw_arena;
         if (arena_req < 1024u) arena_req = 1024u;
-        if (borrow_net) {
-            ok = ucp_ensure_ctx(arena_req, COPROC_XPORT_UART, true);
+        if (mem_req) {
+            uint32_t cap = (mem_req == 2u) ? 49152u : 65536u;
+            if (arena_req > cap) arena_req = cap;
+            ok = ucp_ensure_ctx(arena_req, COPROC_XPORT_UART, mem_req);
         } else if (arena_req <= 32768u) {
-            ok = ucp_ensure_ctx(arena_req, COPROC_XPORT_UART, false);
-            if (!ok && auto_borrow) ok = ucp_ensure_ctx(arena_req, COPROC_XPORT_UART, true);
+            ok = ucp_ensure_ctx(arena_req, COPROC_XPORT_UART, 0u);
+            if (!ok && auto_borrow) ok = ucp_ensure_ctx(arena_req, COPROC_XPORT_UART, 1u);
         } else if (auto_borrow) {
-            ok = ucp_ensure_ctx(arena_req, COPROC_XPORT_UART, true);
+            ok = ucp_ensure_ctx(arena_req, COPROC_XPORT_UART, 1u);
         }
     }
 

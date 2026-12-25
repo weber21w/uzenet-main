@@ -1,0 +1,127 @@
+# Hardware Probing Guide — Oscilloscope, Logic Analyzer & ATmega644 A/B Testing
+
+This guide explains how to iteratively understand and verify ESP8266 binary-blob behavior on live hardware using:
+- **1:1 baseline images** (`build/relink/esp-at-relink.bin`, bit-identical to stock),
+- **Instrumented lab images** (`build/lab/esp-at-lab.bin` via `tools/lab_probe.py`),
+- **GPIO2 hardware trigger pulses** (`include/lab_gpio_probe.inc`), and
+- **Custom ATmega644 Uzebox test harnesses** paired with an oscilloscope or logic analyzer.
+
+> **Golden Rule**: `src/` stays **100% 1:1 verified** at all times (comments only!). Every probe pulse or surgical assembly modification goes into `lab/<archive>/<stem>.S` so you keep exact instruction-level control, can always diff cleanly against 1:1, compare A vs B on the bench, and reset cleanly.
+
+---
+
+## 1. Recommended Bench Hookup (ESP-01 / ESP-12 + Uzebox ATmega644)
+
+| Scope / Logic Analyzer Channel | Signal | Notes |
+|---|---|---|
+| **CH0** | **ESP8266 TX0** (`GPIO1`, Uzebox RXD0) | ESP8266 → ATmega644 UART stream |
+| **CH1** | **ESP8266 RX0** (`GPIO3`, Uzebox TXD0) | ATmega644 → ESP8266 UART stream (115.2k up to 3.58 Mbaud) |
+| **CH2** | **ESP8266 GPIO0** (`BIT0`, `0x01`, **Uzebox Expansion / PA7**) — *or* **GPIO2** (`BIT2`, `0x04`) | **Easiest on soldered ESP-12F UzeNet boards**: GPIO0 is broken out on the Uzebox expansion header (shared with ATmega644 PA7). Use the **open-drain active-LOW** macros (`LAB_GPIO_OD_LOW_SAFE` / `LAB_GPIO_OD_RELEASE_SAFE`) so there is zero electrical contention with PA7, idle stays HIGH for boot strapping, and pulses still work even after `un_platform_init()` configures GPIO0 as `GPIO_MODE_INPUT`. If GPIO2 is accessible, push-pull `LAB_GPIO_HIGH_SAFE` / `LAB_GPIO_LOW_SAFE` works too. |
+| **CH3** | Spare Uzebox ATmega644 pin | Uzebox-side test-burst framing / overrun error marker (leaves UART0 and PA7 untouched). |
+
+### Why Atomic W1TS/W1TC (and Open-Drain Active-LOW on GPIO0)?
+`include/lab_gpio_probe.inc` uses single atomic 32-bit stores to `GPIO_OUT_W1TS` / `GPIO_OUT_W1TC` / `GPIO_ENABLE_W1TS` / `GPIO_ENABLE_W1TC` (`0x60000304..0x60000314`), so inserting a probe inside an NMI, ISR, or `vPortETSIntrLock` section **never races** with other GPIO pins. On **GPIO0 (PA7)**, using **open-drain active-LOW** (`LAB_GPIO_OD_LOW_SAFE` / `LAB_GPIO_OD_RELEASE_SAFE`) guarantees:
+- **Zero 5V/3.3V bus contention** even if the ATmega644 pulls PA7 low (both sides are open-drain),
+- **Safe flash boot & PA7 coexistence** (idles HIGH via the 3.3 V pull-up; µs-scale active-LOW pulses never trip UzeNet's ≥ 20 ms PA7 entry detector), and
+- **Survives `un_platform_init()`** setting GPIO0 to `GPIO_MODE_INPUT` (because `LAB_GPIO_OD_LOW_SAFE` asserts `GPIO_ENABLE_W1TS` on every pulse).
+
+### Available Probe Macros (`include/lab_gpio_probe.inc`)
+
+```asm
+.include "esp8266_mmio.inc"
+.include "lab_gpio_probe.inc"
+
+/* Recommended on soldered ESP-12F UzeNet boards: GPIO0 (Uzebox expansion / PA7),
+ * open-drain active-LOW (trigger scope on FALLING edge, measure LOW width): */
+LAB_GPIO_OD_LOW_SAFE     GPIO0_BIT    /* falling edge = enter (pulls LOW) */
+/* ... blob code under test ... */
+LAB_GPIO_OD_RELEASE_SAFE GPIO0_BIT    /* rising edge  = exit  (high-Z -> pull-up HIGH) */
+
+/* Push-pull option when probing a free pin like GPIO2: */
+LAB_GPIO_ENABLE_OUT GPIO2_BIT, a14, a15
+LAB_GPIO_HIGH_SAFE  GPIO2_BIT    /* rising edge  = enter */
+LAB_GPIO_LOW_SAFE   GPIO2_BIT    /* falling edge = exit  */
+LAB_GPIO_PULSE_SAFE GPIO2_BIT    /* ~80-150 ns marker pulse */
+```
+
+> **Literal-pool caveat**: `movi r, 0x60000304` uses `l32r` under `--text-section-literals`. Make sure the function's `.section` already has `.literal_position` before the function (all `inline_literals` files in `libcore`/`libpp`/`libphy`/`librtc` already do!). If you probe `libhal` (`no_literals`), add `.literal_position` at the top of the section and pass `--text-section-literals`.
+
+---
+
+## 2. Lab Workflow (`tools/lab_probe.py`)
+
+```bash
+# 1. Copy one or more 1:1 verified files into lab/
+python3 tools/lab_probe.py init libcore/uart.S
+python3 tools/lab_probe.py init libcore/app_main.S
+
+# 2. Edit lab/libcore/app_main.S (enable GPIO2 output in base_gpio_init)
+#    and lab/libcore/uart.S (bracket uart_div_modify with HIGH_SAFE / LOW_SAFE)
+
+# 3. Inspect exact delta against 1:1 baseline
+python3 tools/lab_probe.py status
+python3 tools/lab_probe.py diff
+
+# 4. Build build/lab/esp-at-lab.bin and build/lab/bootloader-lab.bin
+make lab
+
+# 5. Flash build/lab/esp-at-lab.bin using your normal UzeNet/esptool command,
+#    capture scope/LA traces, and compare against build/relink/esp-at-relink.bin!
+
+# 6. Clear all experiments when done
+python3 tools/lab_probe.py reset
+```
+
+---
+
+## 3. Five High-Value Bench Experiments for UzeNet
+
+### Experiment A — Measure `uart_div_modify` FIFO Reset Window (`UN_SET_BAUD`)
+- **Hypothesis**: Disassembly of `src/libcore/uart.S` shows `uart_div_modify()` pulses `UART_CONF0[18:17]` (`TXFIFO_RST | RXFIFO_RST`) immediately after changing `UART_CLKDIV`.
+- **Probe**: `init libcore/uart.S` → insert `LAB_GPIO_HIGH_SAFE GPIO2_BIT` at `uart_div_modify:` entry and `LAB_GPIO_LOW_SAFE GPIO2_BIT` right before `ret.n`.
+- **ATmega644 test**: Send baud-change command, capture CH0 (ESP TX0), CH1 (ESP RX0), CH2 (GPIO2). Verify whether the last ACK byte finishes shifting out of TX0 *before* GPIO2 rises, and how much guard delay the 644 needs before transmitting at 1.79 / 3.58 Mbaud.
+
+### Experiment B — Measure Real-World `ppTask` / `lmac_check_ac` / `rom_i2c_writeReg` IRQ Lockouts
+- **Hypothesis**: At 3.58 Mbaud, a 128-byte UART0 RX FIFO overflows in **357 µs**. Disassembly flags `ppTask`, `lmac_check_ac` (`vPortETSIntrLock` wrapping `phy_open_rf` + `ets_delay_us(34)`), and `rom_i2c_writeReg` (`vPortETSIntrLock` during internal analog I2C polls) as top lockout candidates.
+- **Probe**: Bracket `vPortETSIntrLock` → `vPortETSIntrUnlock` pairs in `lab/libpp/lmac.S` (`lmac_check_ac`) or `lab/libphy/phy_chip_v5_ana_romfunc.S` (`rom_i2c_writeReg`) with `LAB_GPIO_HIGH_SAFE` / `LAB_GPIO_LOW_SAFE`.
+- **ATmega644 test**: Stream continuous incrementing-counter frames (`0x00..0xFF` + CRC8) at 1.79 Mbaud and 3.58 Mbaud while Wi-Fi is active vs after `esp_wifi_stop()`. Set scope pulse-width trigger on CH2 > 100 µs (or trigger on a Uzebox-detected dropped byte on CH3) to catch the exact offending blob lockout!
+
+### Experiment C — Measure `ets_timer` Guard-Band Stretch (`+256–269 µs`)
+- **Hypothesis**: Disassembly of `src/libcore/ets_timer.S` shows `ets_timer_intr_set` adds `0x500`–`0x540` FRC2 ticks (+256 to +268.8 µs) whenever the deadline is within 256 µs of `FRC2_COUNT`, and IRQ 10 defers execution through `ppTask` (event 16).
+- **Probe**: Pulse GPIO2 inside `ets_timer_handler_dsr` (`.L_s20_4`, IRQ 10 entry) and at `ets_timer_proc:` (`ppTask` entry).
+- **Measurement**: Δt between first pulse and second pulse = exact `ppTask` scheduling jitter under Wi-Fi load!
+
+### Experiment D — Verify `esp_set_cpu_freq` (80 ↔ 160 MHz) Zero-Glitch on UART0
+- **Hypothesis**: Disassembly of `src/libcore/user_interface.S` confirms `esp_set_cpu_freq` only flips `DPORT_CTL_REG` bit 0 under `rsil 3` without touching APB/UART0 clocks.
+- **Probe**: Bracket `esp_set_cpu_freq` with GPIO2 HIGH/LOW while the ATmega644 blasts 3.58 Mbaud data and checks for framing/parity errors (`UART_FRM_ERR_INT_ENA_M`, already hooked in `apply_overlay.py`). Confirm lockout duration (< 2 µs) and zero bit-time distortion on CH0/CH1.
+
+### Experiment E — Validate `ets_delay_us` 16-Bit Wrap & Scaling Behavior
+- **Hypothesis**: `src/libcore/misc.S` masks `us` with `extui a12, a2, 0, 16` (`uint16_t`).
+- **Probe**: Bracket a test call or toggle GPIO0/GPIO2 around `os_delay_us` at both 80 MHz and 160 MHz to measure actual per-µs accuracy and loop overhead (~0.2–0.4 µs).
+
+---
+
+## 3.5. Zero-Clip Profiling with the Custom ATmega644 Uzebox Probe (`ESP_PROBE.uze`)
+
+Because soldered ESP-12F castellated pins are hard to clip onto, you can measure every `GPIO0` (`PA7`) blob pulse continuously on the Uzebox itself using `tools/avr_probe/` (`esp_probe.c` + `pa7_capture.S`):
+
+- **Accuracy**: Runs ATmega644 `Timer1` at `F_CPU / 8 = 3.579545 MHz` (`0.279 µs`/tick, `18.3 ms` max pulse without wrap) inside bounded `cli()` bursts (saving/restoring Uzebox HSYNC `Timer1` registers so NTSC video stays clean between bursts) → **±0.3 µs accuracy**, zero HSync blind spots!
+- **Electrical safety**: Enforces `DDRA7 = 0, PORTA7 = 0` (high-Z input) — never drives 5 V onto ESP8266 3.3 V `GPIO0`.
+- **Live on-screen histogram**: Buckets aligned to ESP8266 UART0 cliffs (`<10`, `10–25`, `25–50`, `50–78`, `78–156`, `156–357`, `357–1000`, `>1000 µs`), `min`/`max`/`avg` µs, last 8 spikes `>= 50 µs`, plus optional simultaneous line-rate UART0 TX/RX stress (`OFF`, `115.5k`, `1.79M`, `3.58M`) with `FE0`/`DOR0` error counters!
+- **Joypad controls**: `A` = 1.0 s burst, `B` = auto-sample toggle, `UP`/`DOWN` = UART0 stress baud, `LEFT`/`RIGHT` = `ACT-LO`/`ACT-HI` polarity, `START` = reset counters, `Y` = send `AT\r\n` ping.
+- **Later USB scope follow-up**: Clip CH2 to the exact same Uzebox expansion header `PA7`/`GPIO0` pin whenever you want analog waveform, RC rise-time, or baud bit-drift checks.
+
+---
+
+## 4. Assembly-First Modification Rules (Keeping A/B Comparisons Clean)
+
+When modifying disassembled `.S` files in `lab/<archive>/<stem>.S` (rather than rewriting in C):
+
+1. **Preserve callee-saved registers (`a12`–`a15`) and `a0` (return address)**: Xtensa LX106 uses the Call0 ABI (`a2`–`a7` args, `a2` return, `a1` stack pointer aligned to 16 bytes, `a12`–`a15` callee-saved). Use `LAB_GPIO_*_SAFE` when you haven't audited live scratch registers yet.
+2. **Respect `.literal_position` range (`l32r` reaches -262,144 to -4 bytes)**: Keep new `.literal` entries or `movi` constants in sections that already have `.literal_position` at the top (for `inline_literals` archives) or add a `.literal` entry inside the matching `.literal.<fn>` section (for `libesp8266_at_core`).
+3. **One surgical change per A/B capture**: Use `python3 tools/lab_probe.py diff` before every `make lab` build so each oscilloscope / logic-analyzer trace isolates one exact register write, delay value, or lock removal.
+4. **Suggested bottom-up exploration order (assembly)**:
+   1. `libcore/uart.S`, `libcore/ets_timer.S`, `libcore/user_interface.S`, `libcore/misc.S` (already 100% instruction-audited)
+   2. `libpp/lmac.S` (`lmac_check_ac`), `libpp/pp.S` (`ppTask`), `libpp/esf_buf.S`, `libpp/wdev.S`
+   3. `libphy/phy_chip_v5_ana_romfunc.S` (`rom_i2c_writeReg`/`readReg`), `libphy/phy_chip_v6*.S`, `libphy/phy_sleep.S`
+   4. `libnet80211/*` and `libesp8266_at_core/*` (`at_port.S`, `at_ipCmd.S`) as needed for UzeNet framing/throughput tuning.

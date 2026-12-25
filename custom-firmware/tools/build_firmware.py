@@ -49,6 +49,8 @@ ap.add_argument('--lan-room',action='store_true',help='Enable opt-in SoftAP loca
 ap.add_argument('--unmux',action='store_true',help='Enable opt-in UMX1 multiplexed UDP tunnel (CONFIG_UN_MUX=y)')
 ap.add_argument('--boot6',action='store_true',help='Enable opt-in Bootloader 6 thin-client host (CONFIG_UN_BOOT6_HOST=y)')
 ap.add_argument('--no-ipv6',action='store_true',help='Disable LwIP IPv6 (~15.9 KiB flash saved; opt-in so AT-only programs keep IPv6 by default)')
+ap.add_argument('--slim-tls',action='store_true',default=None,help='Trim unused mbedTLS server/PSK/DHE/renegotiation suites while keeping full TLS 1.2 mutual-auth client (auto-enabled with --coproc)')
+ap.add_argument('--full-tls',dest='slim_tls',action='store_false',help='Retain all stock mbedTLS server/PSK/DHE ciphersuites')
 ap.add_argument('--lan-terminal',action='store_true',help='Isolated opt-in LAN UART terminal candidate; requires --output')
 services=ap.add_mutually_exclusive_group()
 services.add_argument('--nano',dest='nano',action='store_true',default=True,help='Shared reduced AT services (default); no TLS or UzeNet feature cuts')
@@ -277,6 +279,36 @@ if args.coproc:
         '# CONFIG_MBEDTLS_ECP_DP_SECP224R1_ENABLED is not set\n'
         '# CONFIG_MBEDTLS_ECP_DP_SECP256K1_ENABLED is not set\n'
         '# CONFIG_MBEDTLS_ECP_DP_SECP521R1_ENABLED is not set\n'))
+slim_tls = args.slim_tls if args.slim_tls is not None else bool(args.coproc)
+if slim_tls:
+    # Keep full TLS 1.2 client + mutual TLS (ECDHE_RSA, ECDHE_ECDSA, RSA, AES-GCM/CBC,
+    # SHA-256, client session tickets); drop unused TLS server, PSK, DHE, static ECDH,
+    # renegotiation and legacy ciphers (~60-80 KiB flash reclaimed for unified COPROC+BL6).
+    slim_disable = (
+        'CONFIG_MBEDTLS_TLS_SERVER_AND_CLIENT',
+        'CONFIG_MBEDTLS_TLS_SERVER_ONLY',
+        'CONFIG_MBEDTLS_TLS_SERVER',
+        'CONFIG_MBEDTLS_SERVER_SSL_SESSION_TICKETS',
+        'CONFIG_MBEDTLS_KEY_EXCHANGE_PSK',
+        'CONFIG_MBEDTLS_KEY_EXCHANGE_DHE_PSK',
+        'CONFIG_MBEDTLS_KEY_EXCHANGE_ECDHE_PSK',
+        'CONFIG_MBEDTLS_KEY_EXCHANGE_RSA_PSK',
+        'CONFIG_MBEDTLS_KEY_EXCHANGE_DHE_RSA',
+        'CONFIG_MBEDTLS_KEY_EXCHANGE_ECDH_ECDSA',
+        'CONFIG_MBEDTLS_KEY_EXCHANGE_ECDH_RSA',
+        'CONFIG_MBEDTLS_SSL_RENEGOTIATION',
+        'CONFIG_MBEDTLS_CAMELLIA_C',
+        'CONFIG_MBEDTLS_DES_C',
+        'CONFIG_MBEDTLS_BLOWFISH_C',
+        'CONFIG_MBEDTLS_RIPEMD160_C',
+    )
+    slim_enable = ('CONFIG_MBEDTLS_TLS_CLIENT_ONLY', 'CONFIG_MBEDTLS_TLS_CLIENT')
+    all_slim = slim_disable + slim_enable
+    lines=[line for line in config.read_text().splitlines() if not any(
+        line.startswith(k+'=') or line.startswith('# '+k+' ') for k in all_slim)]
+    lines.extend(k+'=y' for k in slim_enable)
+    lines.extend('# '+k+' is not set' for k in slim_disable)
+    config.write_text('\n'.join(lines)+'\n')
 if args.no_ipv6:
     lines=[line for line in config.read_text().splitlines() if not (line.startswith('CONFIG_LWIP_IPV6') or line.startswith('# CONFIG_LWIP_IPV6') or line.startswith('CONFIG_ENABLE_MDNS') or line.startswith('# CONFIG_ENABLE_MDNS'))]
     config.write_text('\n'.join(lines)+'\n# CONFIG_ENABLE_MDNS is not set\n# CONFIG_LWIP_IPV6 is not set\n')

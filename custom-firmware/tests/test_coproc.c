@@ -15,6 +15,13 @@ typedef struct {
     uint32_t last_baud;
     uint16_t raw_len;
     uint8_t  raw_buf[COPROC_PA7_STAGE_MAX];
+    uint32_t flash_writes;
+    uint32_t mock_us;
+    uint32_t net_fetch_calls;
+    uint8_t  net_payload[512];
+    uint16_t net_payload_len;
+    uint16_t perf_hwm;
+    uint16_t perf_ovf;
 } mock_env_t;
 
 static void mock_send(void *u, uint8_t op, uint8_t seq, const void *d, uint16_t len) {
@@ -34,6 +41,53 @@ static int mock_flash_write(void *u, uint32_t off, const uint8_t *d, uint16_t n)
     mock_env_t *e = (mock_env_t *)u;
     if (off + n > sizeof(e->flash)) return -1;
     memcpy(e->flash + off, d, n);
+    e->flash_writes++;
+    return 0;
+}
+static uint32_t mock_us(void *u) {
+    mock_env_t *e = (mock_env_t *)u;
+    e->mock_us += 250u;
+    return e->mock_us;
+}
+static void mock_perf(void *u, void *out_perf, uint8_t reset) {
+    mock_env_t *e = (mock_env_t *)u;
+    coproc_rsp_perf_t *p = (coproc_rsp_perf_t *)out_perf;
+    p->heap_free_8bit = 28672u;
+    p->heap_free_32bit = 38000u;
+    p->cpu_mhz = 160u;
+    p->uart_rx_hwm = e->perf_hwm;
+    p->uart_rx_ovf = e->perf_ovf;
+    p->flash_hits = 12u;
+    p->flash_misses = 3u;
+    p->wifi_stopped = 1u;
+    p->turbo_160 = 1u;
+    if (reset) { e->perf_hwm = 0u; e->perf_ovf = 0u; }
+}
+static int mock_net_fetch(void *u, const void *cmd_fetch, const char *url,
+                          uint32_t flash_off, uint32_t max_bytes, void *out_fetch) {
+    mock_env_t *e = (mock_env_t *)u;
+    const coproc_cmd_net_fetch_t *cmd = (const coproc_cmd_net_fetch_t *)cmd_fetch;
+    coproc_rsp_net_fetch_t *rsp = (coproc_rsp_net_fetch_t *)out_fetch;
+    if (cmd->op == COPROC_NFETCH_OP_STATUS || cmd->op == COPROC_NFETCH_OP_ABORT) {
+        rsp->state = COPROC_NFETCH_ST_IDLE;
+        return 0;
+    }
+    e->net_fetch_calls++;
+    assert(strncmp(url, "http://", 7) == 0);
+    if (e->net_payload_len > max_bytes) {
+        rsp->state = COPROC_NFETCH_ST_ERR;
+        rsp->err_code = 4u;
+        return -1;
+    }
+    if (mock_flash_write(u, flash_off, e->net_payload, e->net_payload_len) != 0) {
+        rsp->state = COPROC_NFETCH_ST_ERR;
+        rsp->err_code = 6u;
+        return -1;
+    }
+    rsp->state = COPROC_NFETCH_ST_DONE;
+    rsp->http_status = 200u;
+    rsp->bytes_done = e->net_payload_len;
+    rsp->bytes_total = e->net_payload_len;
     return 0;
 }
 static int mock_flash_read(void *u, uint32_t off, uint8_t *d, uint16_t n) {
@@ -5039,7 +5093,245 @@ int main(void) {
         assert(sr.status == COPROC_SNAP_OK && ctx.exec.cpu6502.a == 0x33u);
     }
 
+    /* 60. Hardware Telemetry (COPROC_CMD_PERF = 0x1C -> COPROC_RSP_PERF = 0x91) */
+    {
+        ctx.plat.us_fn = mock_us;
+        ctx.plat.perf_fn = mock_perf;
+        ctx.plat.cpu_mhz = 160u;
+        env.mock_us = 1000u;
+        env.perf_hwm = 96u;
+        env.perf_ovf = 2u;
+
+        /* Run FB_CONFIG + FB_DRAW so last_draw_us and last_cmd_us populate */
+        coproc_cmd_fb_config_t fc; memset(&fc, 0, sizeof(fc));
+        fc.width = 32; fc.height = 16; fc.out_fmt = COPROC_FMT_4BPP;
+        fc.flags = COPROC_FB_FLAG_PACKED_4BPP;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 1, 0, &fc, sizeof(fc));
+        assert(env.last_op == COPROC_RSP_ACK);
+        coproc_fb_op_clear_t clr = { COPROC_FB_OP_CLEAR, 3u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 2, 0, &clr, sizeof(clr));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* Query PERF with 0-byte payload (no reset) */
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_PERF, 3, 0, NULL, 0);
+        assert(env.last_op == COPROC_RSP_PERF);
+        assert(env.last_len == sizeof(coproc_rsp_perf_t));
+        coproc_rsp_perf_t pr; memcpy(&pr, env.last_data, sizeof(pr));
+        assert(pr.last_cmd_us == 250u && pr.last_draw_us == 250u && pr.max_cmd_us >= 250u);
+        assert(pr.heap_free_8bit == 28672u && pr.heap_free_32bit == 38000u);
+        assert(pr.cpu_mhz == 160u && pr.turbo_160 == 1u && pr.wifi_stopped == 1u);
+        assert(pr.uart_rx_hwm == 96u && pr.uart_rx_ovf == 2u);
+        assert(pr.flash_hits == 12u && pr.flash_misses == 3u);
+
+        /* Query with COPROC_PERF_FLAG_RESET -> resets peak & HW counters afterwards */
+        coproc_cmd_perf_t pc = { COPROC_PERF_FLAG_RESET };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_PERF, 4, 0, &pc, sizeof(pc));
+        assert(env.last_op == COPROC_RSP_PERF);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_PERF, 5, 0, NULL, 0);
+        memcpy(&pr, env.last_data, sizeof(pr));
+        assert(pr.max_cmd_us == 0u && pr.uart_rx_hwm == 0u && pr.uart_rx_ovf == 0u);
+    }
+
+    /* 49. Persistent 16-byte-key KV Save Store (COPROC_CMD_FLASH_KV = 0x54) */
+    {
+        memset(env.flash, 0xFF, sizeof(env.flash));
+        /* Wipe UZFC cleanly first */
+        coproc_cmd_flash_slot_t wp; memset(&wp, 0, sizeof(wp));
+        wp.op = COPROC_FSLOT_OP_WIPE;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_SLOT, 10, 0, &wp, sizeof(wp));
+        assert(env.last_op == COPROC_RSP_FLASH_SLOT);
+
+        /* PUT "MARIO/SAVE0" */
+        uint8_t put_buf[sizeof(coproc_cmd_flash_kv_t) + 16u];
+        memset(put_buf, 0, sizeof(put_buf));
+        coproc_cmd_flash_kv_t kv; memset(&kv, 0, sizeof(kv));
+        kv.op = COPROC_FKV_OP_PUT; kv.value_len = 16u;
+        memcpy(kv.key, "MARIO/SAVE0", 11u);
+        memcpy(put_buf, &kv, sizeof(kv));
+        for (uint8_t i = 0; i < 16u; i++) put_buf[sizeof(kv) + i] = (uint8_t)(0xA0u + i);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_KV, 11, 0, put_buf, sizeof(put_buf));
+        assert(env.last_op == COPROC_RSP_FLASH_KV);
+        coproc_rsp_flash_kv_t kr; memcpy(&kr, env.last_data, sizeof(kr));
+        assert(kr.status == COPROC_FKV_ST_OK && kr.entry_count == 1u && kr.value_len == 16u);
+        uint32_t saved_crc = kr.crc32;
+
+        /* Identical PUT -> UNCHANGED with ZERO additional flash writes! */
+        uint32_t wr_before = env.flash_writes;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_KV, 12, 0, put_buf, sizeof(put_buf));
+        memcpy(&kr, env.last_data, sizeof(kr));
+        assert(kr.status == COPROC_FKV_ST_UNCHANGED && kr.crc32 == saved_crc);
+        assert(env.flash_writes == wr_before);
+
+        /* GET back and verify exact payload */
+        kv.op = COPROC_FKV_OP_GET; kv.value_len = 0u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_KV, 13, 0, &kv, sizeof(kv));
+        memcpy(&kr, env.last_data, sizeof(kr));
+        assert(kr.status == COPROC_FKV_ST_OK && kr.value_len == 16u && kr.crc32 == saved_crc);
+        assert(memcmp(env.last_data + sizeof(kr), put_buf + sizeof(kv), 16u) == 0);
+
+        /* Add a second key "UNOS/THEME" and test prefix LIST "MARIO/" */
+        memset(&kv, 0, sizeof(kv));
+        kv.op = COPROC_FKV_OP_PUT; kv.value_len = 4u;
+        memcpy(kv.key, "UNOS/THEME", 10u);
+        uint8_t put2[sizeof(kv) + 4u];
+        memcpy(put2, &kv, sizeof(kv));
+        put2[sizeof(kv) + 0] = 1; put2[sizeof(kv) + 1] = 2; put2[sizeof(kv) + 2] = 3; put2[sizeof(kv) + 3] = 4;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_KV, 14, 0, put2, sizeof(put2));
+        memcpy(&kr, env.last_data, sizeof(kr));
+        assert(kr.status == COPROC_FKV_ST_OK && kr.entry_count == 2u);
+
+        memset(&kv, 0, sizeof(kv));
+        kv.op = COPROC_FKV_OP_LIST;
+        memcpy(kv.key, "MARIO/", 6u);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_KV, 15, 0, &kv, sizeof(kv));
+        memcpy(&kr, env.last_data, sizeof(kr));
+        assert(kr.status == COPROC_FKV_ST_OK && kr.entry_count == 1u);
+        coproc_fkv_list_ent_t le; memcpy(&le, env.last_data + sizeof(kr), sizeof(le));
+        assert(memcmp(le.key, "MARIO/SAVE0", 11u) == 0 && le.value_len == 16u);
+
+        /* Verify regular FLASH_SLOT OPEN skips pinned KV sectors! */
+        coproc_cmd_flash_slot_t fs; memset(&fs, 0, sizeof(fs));
+        fs.op = COPROC_FSLOT_OP_OPEN;
+        memcpy(fs.tag, "TEST1", 5u);
+        fs.byte_len = 200u; fs.crc32 = 0x12345678u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_SLOT, 16, 0, &fs, sizeof(fs));
+        coproc_rsp_flash_slot_t fsr; memcpy(&fsr, env.last_data, sizeof(fsr));
+        assert(fsr.status == COPROC_FSLOT_ST_MISS);
+        assert(fsr.flash_offset >= 8192u); /* skipped sectors 0 & 1 holding KV entries */
+
+        /* DEL "MARIO/SAVE0" then GET -> NOT_FOUND */
+        memset(&kv, 0, sizeof(kv));
+        kv.op = COPROC_FKV_OP_DEL;
+        memcpy(kv.key, "MARIO/SAVE0", 11u);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_KV, 17, 0, &kv, sizeof(kv));
+        memcpy(&kr, env.last_data, sizeof(kr));
+        assert(kr.status == COPROC_FKV_ST_OK && kr.entry_count == 1u);
+        kv.op = COPROC_FKV_OP_GET;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_KV, 18, 0, &kv, sizeof(kv));
+        memcpy(&kr, env.last_data, sizeof(kr));
+        assert(kr.status == COPROC_FKV_ST_NOT_FOUND);
+    }
+
+    /* 50. Direct HTTP -> Flash Streamer (COPROC_CMD_NET_FETCH_FLASH = 0x55) */
+    {
+        ctx.plat.net_fetch_fn = mock_net_fetch;
+        env.net_fetch_calls = 0u;
+        env.net_payload_len = 256u;
+        for (uint16_t i = 0; i < 256u; i++) env.net_payload[i] = (uint8_t)(i ^ 0x5Au);
+
+        const char *url = "http://uzenet.us/api/roms/78/download";
+        uint16_t ulen = (uint16_t)strlen(url);
+        uint8_t req_buf[sizeof(coproc_cmd_net_fetch_t) + 64u];
+        coproc_cmd_net_fetch_t nf; memset(&nf, 0, sizeof(nf));
+        nf.op = COPROC_NFETCH_OP_START;
+        nf.flags = COPROC_NFETCH_FLAG_SKIP_IF_HIT;
+        nf.url_len = ulen;
+        memcpy(nf.tag, "ROMPACK1", 8u);
+        memcpy(req_buf, &nf, sizeof(nf));
+        memcpy(req_buf + sizeof(nf), url, ulen);
+
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_NET_FETCH_FLASH, 20, 0,
+                          req_buf, (uint16_t)(sizeof(nf) + ulen));
+        assert(env.last_op == COPROC_RSP_NET_FETCH);
+        coproc_rsp_net_fetch_t nr; memcpy(&nr, env.last_data, sizeof(nr));
+        assert(nr.state == COPROC_NFETCH_ST_DONE && nr.http_status == 200u);
+        assert(nr.bytes_done == 256u && env.net_fetch_calls == 1u);
+        uint32_t fetched_crc = nr.crc32;
+        uint32_t fetched_off = nr.flash_offset;
+
+        /* Verify flashed bytes via COPROC_CMD_FLASH_LOAD */
+        coproc_cmd_flash_load_t fl = { fetched_off, 256u, 0xFFu, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_LOAD, 21, 0, &fl, sizeof(fl));
+        assert(env.last_op == COPROC_RSP_DATA_BLOB && env.last_len == 256u);
+        assert(memcmp(env.last_data, env.net_payload, 256u) == 0);
+
+        /* Second call with expected_len & expected_crc32 -> instant HIT (0 net calls!) */
+        nf.expected_len = 256u;
+        nf.expected_crc32 = fetched_crc;
+        memcpy(req_buf, &nf, sizeof(nf));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_NET_FETCH_FLASH, 22, 0,
+                          req_buf, (uint16_t)(sizeof(nf) + ulen));
+        memcpy(&nr, env.last_data, sizeof(nr));
+        assert(nr.state == COPROC_NFETCH_ST_HIT && nr.flash_offset == fetched_off);
+        assert(env.net_fetch_calls == 1u);
+
+        /* Wrong expected_crc32 -> BAD_CRC (err_code == 5) */
+        nf.expected_crc32 = fetched_crc ^ 0xFFFFFFFFu;
+        memcpy(req_buf, &nf, sizeof(nf));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_NET_FETCH_FLASH, 23, 0,
+                          req_buf, (uint16_t)(sizeof(nf) + ulen));
+        memcpy(&nr, env.last_data, sizeof(nr));
+        assert(nr.state == COPROC_NFETCH_ST_ERR && nr.err_code == 5u);
+    }
+
+    /* 51. TILEMAP_4BPP (0x21) + 4bpp/FLIP_Y sprite + collision-free 0x1E..0x22 coexistence */
+    {
+        coproc_ctx_reset_arena(&ctx);
+        coproc_cmd_fb_config_t fc; memset(&fc, 0, sizeof(fc));
+        fc.width = 32; fc.height = 16; fc.out_fmt = COPROC_FMT_4BPP;
+        fc.flags = COPROC_FB_FLAG_PACKED_4BPP | COPROC_FB_FLAG_KEEP_PREV;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 30, 0, &fc, sizeof(fc));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* Load 4x2 tilemap (tile 1 at (0,0), tile 0 empty) and 2 packed-4bpp 8x8 tiles */
+        uint8_t tmap[8] = { 1, 0, 1, 0, 0, 1, 0, 1 };
+        uint8_t tsheet[64]; memset(tsheet, 0, sizeof(tsheet));
+        /* Tile 1: solid color 5 (0x55 per byte) */
+        memset(tsheet + 32u, 0x55u, 32u);
+        load_slot(&ctx, &env, 0, COPROC_BUF_TILEMAP, tmap, sizeof(tmap));
+        load_slot(&ctx, &env, 1, COPROC_BUF_SPRITE_SHEET, tsheet, sizeof(tsheet));
+
+        /* Sprite sheet: 2x2 packed 4bpp (top row = [7,8] -> 0x78, bottom row = [9,A] -> 0x9A) */
+        uint8_t spr4[2] = { 0x78u, 0x9Au };
+        load_slot(&ctx, &env, 2, COPROC_BUF_SPRITE_SHEET, spr4, sizeof(spr4));
+
+        /* Draw CLEAR + TILEMAP_4BPP(0x21) + 4bpp FLIP_Y sprite + UI_BOX(0x22) in one DL */
+        struct COPROC_PACKED {
+            coproc_fb_op_clear_t        clr;
+            coproc_fb_op_tilemap_4bpp_t tm;
+            coproc_fb_op_sprite_t       sp;
+            coproc_fb_op_ui_box_t       ub;
+        } dl;
+        memset(&dl, 0, sizeof(dl));
+        dl.clr.op = COPROC_FB_OP_CLEAR; dl.clr.color = 1u;
+        dl.tm.op = COPROC_FB_OP_TILEMAP_4BPP;
+        dl.tm.map_slot = 0; dl.tm.sheet_slot = 1;
+        dl.tm.flags = COPROC_TM4_TILE0_SKIP | COPROC_TM4_WRAP_X | COPROC_TM4_WRAP_Y;
+        dl.tm.map_w = 4; dl.tm.map_h = 2;
+        dl.sp.op = COPROC_FB_OP_SPRITE;
+        dl.sp.sheet_slot = 2;
+        dl.sp.flags = COPROC_SPR_FLAG_PACKED_4BPP | COPROC_SPR_FLAG_FLIP_Y;
+        dl.sp.dst_x = 10; dl.sp.dst_y = 2;
+        dl.sp.src_w = 2; dl.sp.src_h = 2; dl.sp.sheet_stride = 1;
+        dl.ub.op = COPROC_FB_OP_UI_BOX;
+        dl.ub.x = 20; dl.ub.y = 0; dl.ub.w = 8; dl.ub.h = 8;
+        dl.ub.fill_col = 2; dl.ub.hi_col = 15; dl.ub.lo_col = 4;
+
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 31, 0, &dl, sizeof(dl));
+        assert(env.last_op == COPROC_RSP_ACK);
+        /* Pixel (0,0) from tile 1 == 5; pixel (8,0) skipped tile 0 == clear 1 */
+        assert((ctx.fb_pixels[0] >> 4) == 5u);
+        assert((ctx.fb_pixels[4] >> 4) == 1u);
+        /* FLIP_Y packed-4bpp sprite at (10,2): top row is 0x9A -> (10,2)=9, (11,2)=A */
+        assert(ctx.fb_pixels[2u * ctx.fb_row_stride + 5u] == 0x9Au);
+        assert(ctx.fb_pixels[3u * ctx.fb_row_stride + 5u] == 0x78u);
+        /* UI_BOX (0x22) top-left bevel pixel at (20,0) == hi_col 15 */
+        assert((ctx.fb_pixels[10] >> 4) == 15u);
+
+        /* Verify DIRTY_RLE + KEEP_PREV skips identical rows on 2nd frame */
+        coproc_cmd_fb_read_lines_t rl = { 0, 16, COPROC_FB_PACK_DIRTY_RLE, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_LINES, 32, 0, &rl, sizeof(rl));
+        assert(env.last_op == COPROC_RSP_FB_LINES);
+        /* Re-draw identical display list -> DIRTY_RLE fb_prev diff yields 0 dirty rows! */
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 33, 0, &dl, sizeof(dl));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_LINES, 34, 0, &rl, sizeof(rl));
+        assert(env.last_op == COPROC_RSP_FB_LINES);
+        assert(env.last_len == sizeof(coproc_rsp_fb_lines_t) + 2u); /* 16-row mask only */
+        assert(env.last_data[sizeof(coproc_rsp_fb_lines_t) + 0] == 0u);
+        assert(env.last_data[sizeof(coproc_rsp_fb_lines_t) + 1] == 0u);
+    }
+
     coproc_ctx_free(&ctx);
-    printf("test_coproc: all 59 suites passed\n");
+    printf("test_coproc: all 63 suites passed\n");
     return 0;
 }
