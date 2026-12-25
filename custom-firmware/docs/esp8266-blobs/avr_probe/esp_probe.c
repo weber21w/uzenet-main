@@ -1,12 +1,12 @@
 /* ============================================================================
- * esp_probe.c — ATmega644 Uzebox ESP8266 Blob Timing & High-Baud UART0 Probe
+ * esp_probe.c — ATmega644 Uzebox ESP8266 Blob Timing, GMR ID & UART0 Probe
  *
  * Uses PA7 (directly wired to ESP8266 GPIO0 on UzeNet boards) + Timer1 (/8 =
  * 3.579545 MHz, 0.279 us/tick) inside bounded cli() bursts to profile ESP8266
  * NMI / IRQ-lockout pulse widths with +/-0.3 us accuracy and ZERO scope clips.
  *
- * Optional simultaneous line-rate UART0 TX/RX stress (115.5k / 1.79M / 3.58M)
- * lets you correlate exact PA7 lockout spikes with high-baud UART drops!
+ * Also includes an on-screen AT+GMR ASCII readout (auto-probing 115200 & 9600
+ * baud) plus simultaneous line-rate UART0 TX/RX stress (9600/115k/1.79M/3.58M).
  * ============================================================================ */
 
 #include <stdbool.h>
@@ -28,10 +28,11 @@ typedef char _chk_rx_ferr[(offsetof(pa7_stats_t, rx_ferr) == 54) ? 1 : -1];
 typedef char _chk_rx_dor[(offsetof(pa7_stats_t, rx_dor) == 56) ? 1 : -1];
 typedef char _chk_stuck[(offsetof(pa7_stats_t, stuck_active_wraps) == 58) ? 1 : -1];
 
-/* Baud stress modes (U2X0 = 1 @ F_CPU = 28,636,363 Hz):
+/* Baud modes (U2X0 = 1 @ F_CPU = 28,636,363 Hz):
  *   baud = 28,636,363 / (8 * (UBRR0 + 1)) */
 typedef enum {
     BAUD_OFF = 0,
+    BAUD_9600,
     BAUD_115K,
     BAUD_1790K,
     BAUD_3580K,
@@ -39,18 +40,20 @@ typedef enum {
 } baud_mode_t;
 
 static const uint16_t k_ubrr[BAUD_COUNT] = {
-    0u,   /* OFF */
-    30u,  /* 115,469 baud (+0.23% vs 115200) */
-    1u,   /* 1,789,772 baud */
-    0u,   /* 3,579,545 baud */
+    0u,    /* OFF */
+    372u,  /* 9,596.6 baud (-0.035% vs 9600, classic UzeNet boot default) */
+    30u,   /* 115,469 baud (+0.23% vs 115200, stock ESP-AT boot default) */
+    1u,    /* 1,789,772 baud */
+    0u,    /* 3,579,545 baud */
 };
 
 static const char s_baud_0[] PROGMEM = "OFF  ";
-static const char s_baud_1[] PROGMEM = "115K ";
-static const char s_baud_2[] PROGMEM = "1.79M";
-static const char s_baud_3[] PROGMEM = "3.58M";
+static const char s_baud_1[] PROGMEM = "9600 ";
+static const char s_baud_2[] PROGMEM = "115K ";
+static const char s_baud_3[] PROGMEM = "1.79M";
+static const char s_baud_4[] PROGMEM = "3.58M";
 static PGM_P const k_baud_names[BAUD_COUNT] PROGMEM = {
-    s_baud_0, s_baud_1, s_baud_2, s_baud_3
+    s_baud_0, s_baud_1, s_baud_2, s_baud_3, s_baud_4
 };
 
 static const char s_b0[] PROGMEM = "<10u  ";
@@ -67,9 +70,24 @@ static PGM_P const k_bucket_labels[PA7_NUM_BUCKETS] PROGMEM = {
 
 static pa7_stats_t g_stats;
 
+/* 2 lines x 38 chars = 76 chars of sanitized ASCII reply from AT+GMR / AT */
+#define GMR_LINE_LEN 38u
+#define GMR_BUF_LEN  (GMR_LINE_LEN * 2u)
+static char        g_gmr_buf[GMR_BUF_LEN + 1u];
+static baud_mode_t g_gmr_baud = BAUD_OFF;
+static uint8_t     g_gmr_len  = 0u;
+
+static void gmr_clear(void) {
+    memset(g_gmr_buf, ' ', GMR_BUF_LEN);
+    g_gmr_buf[GMR_BUF_LEN] = '\0';
+    g_gmr_baud = BAUD_OFF;
+    g_gmr_len  = 0u;
+}
+
 static void stats_reset(void) {
     memset(&g_stats, 0, sizeof(g_stats));
     g_stats.min_ticks = 0xFFFFu;
+    gmr_clear();
 }
 
 /* Called from pa7_capture.S on every completed PA7 pulse. */
@@ -112,12 +130,84 @@ static void uart0_configure(baud_mode_t mode) {
     UCSR0B = _BV(RXEN0) | _BV(TXEN0);
 }
 
-static void uart0_send_at_ping(void) {
-    static const char cmd[] PROGMEM = "AT\r\n";
-    for (uint8_t i = 0; i < 4u; i++) {
-        while (!(UCSR0A & _BV(UDRE0))) {}
-        UDR0 = pgm_read_byte(&cmd[i]);
+static void uart0_flush_rx(void) {
+    for (uint8_t i = 0; i < 16u && (UCSR0A & _BV(RXC0)); i++) {
+        (void)UDR0;
     }
+}
+
+/* Send an AT command at `probe_baud` and collect up to GMR_BUF_LEN sanitized
+ * ASCII bytes over ~250 ms (15 VSync frames, keeping NTSC video alive!).
+ * Returns number of bytes received. */
+static uint8_t uart0_query_ascii(baud_mode_t probe_baud, PGM_P cmd_pgm) {
+    uart0_configure(probe_baud);
+    uart0_flush_rx();
+
+    for (;;) {
+        uint8_t ch = pgm_read_byte(cmd_pgm++);
+        if (ch == 0u) break;
+        while (!(UCSR0A & _BV(UDRE0))) {}
+        UDR0 = ch;
+    }
+
+    memset(g_gmr_buf, ' ', GMR_BUF_LEN);
+    g_gmr_buf[GMR_BUF_LEN] = '\0';
+
+    uint8_t n = 0u;
+    uint8_t total_rx = 0u;
+    bool prev_sep = true;
+
+    /* Poll across 18 frames (~300 ms) so even 9600-baud multi-line AT+GMR finishes.
+     * Inner tight spin drains bytes continuously between vsync checks. */
+    for (uint8_t frame = 0u; frame < 18u; frame++) {
+        for (uint16_t spin = 0u; spin < 12000u; spin++) {
+            uint8_t st = UCSR0A;
+            if (st & _BV(RXC0)) {
+                uint8_t b = UDR0;
+                total_rx++;
+                g_stats.rx_bytes++;
+                if (st & _BV(FE0))  g_stats.rx_ferr++;
+                if (st & _BV(DOR0)) g_stats.rx_dor++;
+
+                if (n < GMR_BUF_LEN) {
+                    if (b == '\r' || b == '\n') {
+                        if (!prev_sep) {
+                            g_gmr_buf[n++] = '|';
+                            prev_sep = true;
+                        }
+                    } else if (b >= 32u && b <= 126u) {
+                        g_gmr_buf[n++] = (char)b;
+                        prev_sep = false;
+                    } else {
+                        g_gmr_buf[n++] = '.';
+                        prev_sep = false;
+                    }
+                }
+            }
+        }
+    }
+
+    g_gmr_len = n;
+    g_gmr_baud = (total_rx > 0u) ? probe_baud : BAUD_OFF;
+    return total_rx;
+}
+
+static void run_at_query(baud_mode_t cur_baud, bool full_gmr) {
+    static const char k_cmd_gmr[] PROGMEM = "AT+GMR\r\n";
+    static const char k_cmd_at[]  PROGMEM = "AT\r\n";
+    PGM_P cmd = full_gmr ? k_cmd_gmr : k_cmd_at;
+
+    if (cur_baud != BAUD_OFF) {
+        (void)uart0_query_ascii(cur_baud, cmd);
+        return;
+    }
+
+    /* Auto-probe: try 115200 first (ESP-AT default), then 9600 (classic UzeNet) */
+    if (uart0_query_ascii(BAUD_115K, cmd) == 0u) {
+        (void)uart0_query_ascii(BAUD_9600, cmd);
+    }
+    /* Restore UART OFF if user had stress mode OFF */
+    uart0_configure(BAUD_OFF);
 }
 
 /* Convert Timer1 (/8) ticks to tenths of a microsecond:
@@ -154,44 +244,46 @@ static void draw_static_ui(void) {
     Print(1,  0, PSTR("ESP8266 BLOB PA7/GPIO0 TIMING PROBE"));
     Print(0,  1, PSTR("========================================"));
     Print(1,  2, PSTR("POL:         UART:      AUTO:    PA7:"));
-    Print(1,  4, PSTR("PULSES:"));
-    Print(21, 4, PSTR("STUCK:"));
-    Print(1,  5, PSTR("MIN us:"));
-    Print(21, 5, PSTR("MAX us:"));
-    Print(1,  6, PSTR("AVG us:"));
-    Print(1,  8, PSTR("HISTOGRAM (CLIFF: 78u@3.58M 156u@1.79M)"));
+    Print(1,  3, PSTR("PULSES:"));
+    Print(21, 3, PSTR("STUCK:"));
+    Print(1,  4, PSTR("MIN us:"));
+    Print(21, 4, PSTR("MAX us:"));
+    Print(1,  5, PSTR("AVG us:"));
+    Print(1,  6, PSTR("HISTOGRAM (78u@3.58M  156u@1.79M)"));
     for (uint8_t i = 0; i < PA7_NUM_BUCKETS; i++) {
         PGM_P lbl = (PGM_P)pgm_read_word(&k_bucket_labels[i]);
-        Print(1, 9u + i, lbl);
+        Print(1, 7u + i, lbl);
     }
-    Print(1, 18, PSTR("RECENT >=50us SPIKES (us):"));
-    Print(1, 21, PSTR("UART TX:         RX:"));
-    Print(1, 22, PSTR("     FE:        DOR:"));
-    Print(0, 24, PSTR("----------------------------------------"));
-    Print(1, 25, PSTR("A:1s BURST  B:AUTO  START:RESET  Y:AT"));
+    Print(1, 15, PSTR("RECENT >=50us SPIKES (us):"));
+    Print(1, 18, PSTR("UART TX:         RX:"));
+    Print(1, 19, PSTR("     FE:        DOR:"));
+    Print(1, 20, PSTR("AT/GMR (     ):"));
+    Print(0, 23, PSTR("----------------------------------------"));
+    Print(1, 24, PSTR("A:1s BURST  B:AUTO  START:RESET"));
+    Print(1, 25, PSTR("Y:AT+GMR(AUTO 115K/9600)  X:AT PING"));
     Print(1, 26, PSTR("UP/DN:BAUD  L/R:POLARITY (PA7=HI-Z)"));
 }
 
 static void draw_dynamic_ui(baud_mode_t baud, bool active_high, bool auto_run) {
     /* Header status */
-    Print(5, 2, active_high ? PSTR("ACT-HI ") : PSTR("ACT-LO "));
+    Print(5,  2, active_high ? PSTR("ACT-HI ") : PSTR("ACT-LO "));
     Print(19, 2, (PGM_P)pgm_read_word(&k_baud_names[baud]));
     Print(30, 2, auto_run ? PSTR("ON ") : PSTR("OFF"));
     PrintChar(38, 2, (PINA & _BV(PA7)) ? '1' : '0');
 
     /* Pulse summary */
-    print_u32_pad(9, 4, g_stats.total_pulses, 10u);
-    print_u32_pad(28, 4, g_stats.stuck_active_wraps, 6u);
+    print_u32_pad(9,  3, g_stats.total_pulses, 10u);
+    print_u32_pad(28, 3, g_stats.stuck_active_wraps, 6u);
 
     if (g_stats.total_pulses > 0UL) {
-        print_us10(9, 5, ticks_to_us10(g_stats.min_ticks));
-        print_us10(29, 5, ticks_to_us10(g_stats.max_ticks));
+        print_us10(9,  4, ticks_to_us10(g_stats.min_ticks));
+        print_us10(29, 4, ticks_to_us10(g_stats.max_ticks));
         uint32_t avg_ticks = g_stats.sum_ticks / g_stats.total_pulses;
-        print_us10(9, 6, ticks_to_us10(avg_ticks));
+        print_us10(9,  5, ticks_to_us10(avg_ticks));
     } else {
+        Print(9,  4, PSTR("   ---.-"));
+        Print(29, 4, PSTR("   ---.-"));
         Print(9,  5, PSTR("   ---.-"));
-        Print(29, 5, PSTR("   ---.-"));
-        Print(9,  6, PSTR("   ---.-"));
     }
 
     /* 8-bucket histogram + proportional ASCII bar */
@@ -201,7 +293,7 @@ static void draw_dynamic_ui(baud_mode_t baud, bool active_high, bool auto_run) {
     }
     for (uint8_t i = 0; i < PA7_NUM_BUCKETS; i++) {
         uint16_t cnt = g_stats.buckets[i];
-        uint8_t y = 9u + i;
+        uint8_t y = 7u + i;
         print_u32_pad(9, y, cnt, 6u);
         uint8_t bar = (uint8_t)(((uint32_t)cnt * 20UL) / max_b);
         if (cnt > 0u && bar == 0u) bar = 1u;
@@ -210,9 +302,9 @@ static void draw_dynamic_ui(baud_mode_t baud, bool active_high, bool auto_run) {
         }
     }
 
-    /* Last 8 spikes >= 50 us (2 rows of 4) */
+    /* Last 8 spikes >= 50 us (rows 16..17) */
     for (uint8_t i = 0; i < PA7_NUM_RECENT_SPIKES; i++) {
-        uint8_t row = (i < 4u) ? 19u : 20u;
+        uint8_t row = (i < 4u) ? 16u : 17u;
         uint8_t col = 1u + (uint8_t)((i & 3u) * 9u);
         uint16_t t = g_stats.recent_spikes[i];
         if (t != 0u) {
@@ -223,10 +315,23 @@ static void draw_dynamic_ui(baud_mode_t baud, bool active_high, bool auto_run) {
     }
 
     /* UART counters */
-    print_u32_pad(9,  21, g_stats.tx_bytes, 9u);
-    print_u32_pad(22, 21, g_stats.rx_bytes, 9u);
-    print_u32_pad(9,  22, g_stats.rx_ferr,  6u);
-    print_u32_pad(22, 22, g_stats.rx_dor,   6u);
+    print_u32_pad(9,  18, g_stats.tx_bytes, 9u);
+    print_u32_pad(22, 18, g_stats.rx_bytes, 9u);
+    print_u32_pad(9,  19, g_stats.rx_ferr,  6u);
+    print_u32_pad(22, 19, g_stats.rx_dor,   6u);
+
+    /* AT+GMR / AT reply viewer (rows 20..22) */
+    if (g_gmr_baud != BAUD_OFF) {
+        Print(9, 20, (PGM_P)pgm_read_word(&k_baud_names[g_gmr_baud]));
+    } else {
+        Print(9, 20, PSTR("NONE "));
+    }
+    char line[GMR_LINE_LEN + 1u];
+    line[GMR_LINE_LEN] = '\0';
+    memcpy(line, &g_gmr_buf[0], GMR_LINE_LEN);
+    PrintRam(1, 21, (unsigned char *)line);
+    memcpy(line, &g_gmr_buf[GMR_LINE_LEN], GMR_LINE_LEN);
+    PrintRam(1, 22, (unsigned char *)line);
 }
 
 int main(void) {
@@ -274,14 +379,17 @@ int main(void) {
         if (edge & (BTN_LEFT | BTN_RIGHT)) {
             active_high = !active_high;
         }
-        if ((edge & BTN_Y) && baud != BAUD_OFF) {
-            uart0_send_at_ping();
+        if (edge & BTN_Y) {
+            run_at_query(baud, true);
+        }
+        if (edge & BTN_X) {
+            run_at_query(baud, false);
         }
         if (edge & BTN_A) {
             do_burst = true;
             wraps = 55u; /* ~1.007 s continuous capture */
         } else if (auto_run) {
-            if (++auto_div >= 12u) { /* let screen display cleanly ~200 ms between bursts */
+            if (++auto_div >= 12u) {
                 auto_div = 0u;
                 do_burst = true;
                 wraps = 14u; /* ~256 ms capture */
