@@ -77,6 +77,16 @@ void UosAudioService(void){
     ++audio_stats.fills;
 }
 
+volatile uint8_t *UosAudioBeginExternalFill(void){
+    if(!audio_ready || uos_audio_bank_ready) return (volatile uint8_t *)0;
+    return inactive_bank();
+}
+
+void UosAudioCommitExternalFill(void){
+    uos_audio_bank_ready=1u;
+    ++audio_stats.fills;
+}
+
 void UosAudioSetEnabled(u8 enabled){
     audio_enabled=(u8)(enabled!=0u);
     if(!audio_enabled){

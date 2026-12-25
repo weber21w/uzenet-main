@@ -44,6 +44,7 @@ extern volatile uint8_t sync_pulse;
 #define SLOT_VM_DATA          0u
 #define SLOT_VM_CODE          1u
 #define SLOT_ROM              2u  /* 2 KiB Clean-Room ZX81 ROM (or 8 KiB SD ZX81.ROM) */
+#define SLOT_SNAP             3u  /* Wave 2 STATE_SNAP quick-save slot */
 
 #define ZX81_FRAME_CYC        65000ul /* Exact 3.25 MHz / 50 Hz PAL */
 #define UZX81_FILE_MAX        16384ul /* Max .P snapshot size (16 KiB RAM Pack) */
@@ -62,8 +63,8 @@ extern volatile uint8_t sync_pulse;
 #define COL_CYAN     14u
 #define COL_GOLD     15u
 
-#define UZX81_RX_CAP     512u
-#define UZX81_MAX_ROMS   16u
+#define UZX81_RX_CAP     560u
+#define UZX81_MAX_ROMS   12u
 #define UZX81_MAX_PUB    8u
 #define UZX81_MAX_ROOMS  6u
 #define UZX81_NET_CHUNK  192u
@@ -93,6 +94,7 @@ extern volatile uint8_t sync_pulse;
 #define EN_C_ROM_STATUS   0x24u
 #define EN_C_ROM_CHUNK    0x25u
 #define EN_C_ROM_ACK      0x26u
+#define EN_C_SPECTATE     0x2Cu
 #define EN_C_INPUT        0x30u
 
 #define EN_S_HELLO_OK     0x81u
@@ -105,6 +107,7 @@ extern volatile uint8_t sync_pulse;
 #define EN_S_ROM_REQ      0xA4u
 #define EN_S_ROM_CHUNK    0xA5u
 #define EN_S_MATCH_START  0xA6u
+#define EN_S_SPEC_START   0xADu
 #define EN_S_STEP_INPUTS  0xB0u
 
 #define TAB_SD            0u
@@ -113,6 +116,7 @@ extern volatile uint8_t sync_pulse;
 
 #define NET_OFF           0u
 #define NET_PLAYING       1u
+#define NET_SPECTATING    2u
 #define NET_LEAD_STEPS    3u
 #define NET_RING_SIZE     16u
 
@@ -132,6 +136,12 @@ static uint8_t      g_seq = 1u;
 static uint8_t      g_cp_ready = 0u;
 static uint8_t      g_video_off = 0u;
 static uint8_t      g_apu_ready = 0u;
+static uint8_t      g_has_wave2 = 0u;
+static uint8_t      g_async_inflight = 0u;
+static uint8_t      g_big_strip = 0u;
+static uint8_t      g_snap_saved = 0u;
+static uint8_t      g_hud_toast = 0u;
+static uint8_t      g_hud_toast_tmr = 0u;
 static uint8_t      g_emu_running = 0u;
 static uint8_t      g_init_err = 0u;
 static uint8_t      g_has_sd_rom = 0u;
@@ -167,6 +177,7 @@ typedef struct {
 typedef struct {
     uint8_t  id;
     uint8_t  players;
+    uint8_t  started;
     uint32_t size;
     uint32_t crc32;
     char     name[13];
@@ -277,11 +288,11 @@ static uint8_t cp_uart_safe_now(uint8_t allow_active) {
     if (allow_active || g_video_off) return 1u;
     uint8_t ph = sync_phase;
     uint8_t sp = sync_pulse;
-    return (uint8_t)(ph != 2u || sp <= 16u || sp >= 231u);
+    return (uint8_t)(ph != 2u || sp <= 26u || sp >= 231u);
 }
 
 static void cp_wait_uart_safe(uint8_t allow_active) {
-    if (allow_active) return;
+    if (allow_active || g_video_off) return;
     uint16_t guard = 0u;
     while (!cp_uart_safe_now(0u) && ++guard < 28000u) {}
 }
@@ -555,7 +566,8 @@ static void fb_draw_text_row(uint16_t y0, uint8_t x0, const char *str,
 }
 
 static void fb_draw_hud_bar(void) {
-    uint8_t rule_col = (g_net_state == NET_PLAYING) ? COL_GREEN : COL_CRIMSON;
+    uint8_t rule_col = (g_net_state == NET_PLAYING) ? COL_GREEN
+                     : (g_net_state == NET_SPECTATING ? COL_GOLD : COL_CRIMSON);
     fb_fill_rows(192u, 2u, rule_col);
     char hud[27];
     memset(hud, ' ', 26);
@@ -563,6 +575,8 @@ static void fb_draw_hud_bar(void) {
 
     if (g_net_state == NET_PLAYING) {
         hud[0] = '2'; hud[1] = 'P'; hud[2] = (char)('1' + g_net_seat);
+    } else if (g_net_state == NET_SPECTATING) {
+        hud[0] = 'S'; hud[1] = 'P'; hud[2] = 'C';
     } else {
         static const char k_pal_tag[4][3] PROGMEM = { "WHT", "DRK", "GRN", "AMB" };
         hud[0] = (char)pgm_read_byte(&k_pal_tag[g_pal_mode & 3u][0]);
@@ -572,7 +586,9 @@ static void fb_draw_hud_bar(void) {
     if (g_emu_running && g_prog_name[0]) {
         uint8_t n = 0u;
         while (g_prog_name[n] && n < 12u) { hud[4 + n] = g_prog_name[n]; n++; }
-        memcpy_P(hud + 18, PSTR("X:MENU"), 6);
+        if (g_hud_toast == 1u)      memcpy_P(hud + 18, PSTR("  SAVED!"), 8);
+        else if (g_hud_toast == 2u) memcpy_P(hud + 18, PSTR(" LOADED!"), 8);
+        else                        memcpy_P(hud + 18, PSTR("X:MENU"), 6);
     } else {
         memcpy_P(hud + 4,  PSTR("ZX81 16K"), 8);
         memcpy_P(hud + 18, PSTR("A:GO L/R"), 8);
@@ -740,6 +756,17 @@ static inline uint8_t adpcm4_decode_nib(uint8_t code) {
     return g_adpcm_accum;
 }
 
+static void adpcm4_decode_buf(volatile uint8_t *dst, uint16_t samples,
+                              const uint8_t *enc, uint16_t avail) {
+    uint16_t out = 0u;
+    for (uint16_t i = 0u; i < avail && out < samples; i++) {
+        uint8_t b = enc[i];
+        dst[out++] = adpcm4_decode_nib((uint8_t)(b & 0x0Fu));
+        if (out < samples) dst[out++] = adpcm4_decode_nib((uint8_t)(b >> 4));
+    }
+    while (out < samples) dst[out++] = g_adpcm_accum;
+}
+
 void UosCoprocAudioRender(volatile uint8_t *dst, uint16_t samples) {
     if (!g_cp_ready || !g_apu_ready || !g_emu_running) {
         for (uint16_t i = 0u; i < samples; i++) dst[i] = 128u;
@@ -759,15 +786,8 @@ void UosCoprocAudioRender(volatile uint8_t *dst, uint16_t samples) {
         for (uint16_t i = 0u; i < samples; i++) dst[i] = 128u;
         return;
     }
-    const uint8_t *enc = pl + sizeof(coproc_rsp_apu_pcm_t);
-    uint16_t avail = (uint16_t)(plen - sizeof(coproc_rsp_apu_pcm_t));
-    uint16_t out = 0u;
-    for (uint16_t i = 0u; i < avail && out < samples; i++) {
-        uint8_t b = enc[i];
-        dst[out++] = adpcm4_decode_nib((uint8_t)(b & 0x0Fu));
-        if (out < samples) dst[out++] = adpcm4_decode_nib((uint8_t)(b >> 4));
-    }
-    while (out < samples) dst[out++] = 128u;
+    adpcm4_decode_buf(dst, samples, pl + sizeof(coproc_rsp_apu_pcm_t),
+                      (uint16_t)(plen - sizeof(coproc_rsp_apu_pcm_t)));
 }
 
 /* =========================================================================
@@ -882,6 +902,9 @@ static uint8_t cp_reset_zx81_cpu(uint16_t start_pc) {
     memset(g_dirty_strips, 0xFF, sizeof(g_dirty_strips));
     g_scan_strip = 0u;
     g_force_redraw = 1u;
+    g_async_inflight = 0u;
+    g_big_strip = 0u;
+    g_snap_saved = 0u;
     g_adpcm_state = 0u;
     g_adpcm_accum = 0x80u;
     return 1u;
@@ -936,6 +959,17 @@ static uint8_t uzx81_coproc_init(void) {
     }
 
     if (!cp_upload_zx81_vm_and_rom()) { g_init_err = 6u; goto fail; }
+
+    /* Probe Wave 2 firmware (FRAME_SYNC + STATE_SNAP); falls back cleanly to Wave 1 */
+    {
+        coproc_cmd_frame_sync_t probe;
+        memset(&probe, 0, sizeof(probe));
+        probe.strip_lines = 4u;
+        probe.pack_mode   = COPROC_FB_PACK_DIRTY_RLE;
+        probe.max_bytes   = 64u;
+        g_has_wave2 = cp_send_cmd(COPROC_CMD_FRAME_SYNC, &probe, sizeof(probe), COPROC_RSP_FRAME_SYNC) ? 1u : 0u;
+    }
+
     g_video_off = 0u;
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     g_cp_ready = 1u;
@@ -1121,7 +1155,7 @@ static uint8_t emunet_poll(coproc_rsp_umx_io_t *rsp, const uint8_t **data, uint1
 }
 
 static void emunet_leave_room(void) {
-    if (g_net_conn && (g_net_room || g_net_state == NET_PLAYING)) {
+    if (g_net_conn && (g_net_room || g_net_state != NET_OFF)) {
         uint8_t pkt = EN_C_LEAVE_ROOM;
         (void)emunet_send(&pkt, 1u);
     }
@@ -1223,7 +1257,8 @@ static uint8_t emunet_fetch_rooms(void) {
                 for (uint8_t i = 0u; i < cnt && g_room_count < UZX81_MAX_ROOMS && pos + 22u <= dl; i++) {
                     net_room_t *r = &g_rooms[g_room_count++];
                     r->id      = d[pos];
-                    r->players = d[pos + 1u];
+                    r->started = (d[pos + 1u] & 0x80u) ? 1u : 0u;
+                    r->players = (uint8_t)(d[pos + 1u] & 0x7Fu);
                     r->size    = rd_le32(d + pos + 2u);
                     r->crc32   = rd_le32(d + pos + 6u);
                     memcpy(r->name, d + pos + 10u, 12u);
@@ -1323,6 +1358,17 @@ static void net_begin_match(uint8_t seat) {
     enter_game_display();
 }
 
+static void net_begin_spectate(void) {
+    g_net_seat = 0xFEu;
+    g_net_state = NET_SPECTATING;
+    g_net_exec_step = 0u;
+    g_net_send_step = 0u;
+    memset(g_net_ring, 0, sizeof(g_net_ring));
+    (void)load_p_from_spiram(g_prog_size, g_prog_crc32, g_prog_name);
+    g_emu_running = 1u;
+    enter_game_display();
+}
+
 static uint8_t emunet_host_room(void) {
     if (!g_prog_size || g_prog_size > UZX81_FILE_MAX || !emunet_connect()) return 0u;
     fb_fill_rows(46u, 114u, COL_BLACK);
@@ -1395,7 +1441,8 @@ static uint8_t emunet_join_room(uint8_t list_pos) {
     fb_fill_rows(46u, 114u, COL_BLACK);
     fb_draw_text_row(58u, 8u, PSTR("JOINING ROOM..."), COL_GOLD, COL_BLACK, 1u, 1u);
 
-    uint8_t req[2] = { EN_C_JOIN_ROOM, rid };
+    uint8_t is_spec = g_rooms[list_pos].started;
+    uint8_t req[2] = { is_spec ? EN_C_SPECTATE : EN_C_JOIN_ROOM, rid };
     (void)emunet_send(req, 2u);
 
     uint8_t joined = 0u;
@@ -1408,6 +1455,7 @@ static uint8_t emunet_join_room(uint8_t list_pos) {
             if (rsp.ev_type == 0x03u && dl >= 24u && d[0] == EN_S_ROOM_JOINED) {
                 if (d[1] != 0u) return 0u;
                 g_net_room = d[2]; g_net_seat = d[3];
+                if (d[3] == 0xFEu) is_spec = 1u;
                 rsize = rd_le32(d + 4u); rcrc = rd_le32(d + 8u);
                 memcpy(rname, d + 12u, 12u); rname[12] = '\0';
                 joined = 1u; break;
@@ -1424,6 +1472,15 @@ static uint8_t emunet_join_room(uint8_t list_pos) {
         if (sd_find_matching_rom(rsize, rcrc, match_name)) {
             fb_draw_text_row(78u, 8u, PSTR("MATCH ON SD! LOAD.."), COL_GREEN, COL_BLACK, 1u, 1u);
             have_rom = load_p_from_sd(match_name);
+        }
+    }
+    if (is_spec && !have_rom) {
+        if (emunet_fetch_roms()) {
+            for (uint8_t i = 0u; i < g_pub_count; i++) {
+                if (g_pub_roms[i].size == rsize && g_pub_roms[i].crc32 == rcrc) {
+                    if (emunet_download_public_rom(i)) { have_rom = 1u; break; }
+                }
+            }
         }
     }
 
@@ -1481,6 +1538,10 @@ static uint8_t emunet_join_room(uint8_t list_pos) {
         while (emunet_poll(&rsp, &d, &dl) && rsp.ev_type) {
             if (rsp.ev_type == 0x03u && dl >= 6u && d[0] == EN_S_MATCH_START) {
                 net_begin_match(d[1]);
+                return 1u;
+            }
+            if (rsp.ev_type == 0x03u && dl >= 6u && d[0] == EN_S_SPEC_START) {
+                net_begin_spectate();
                 return 1u;
             }
             if (rsp.ev_type == 0x03u && dl >= 1u && d[0] == EN_S_PEER_LEFT) {
@@ -1607,9 +1668,13 @@ static void draw_browser_ui(void) {
                 line[3] = (char)('0' + (g_rooms[row].id % 10u));
                 uint8_t n = 0u;
                 while (g_rooms[row].name[n] && n < 12u) { line[5 + n] = g_rooms[row].name[n]; n++; }
-                line[18] = (char)('0' + g_rooms[row].players);
-                line[19] = '/';
-                line[20] = '2';
+                if (g_rooms[row].started) {
+                    line[18] = 'L'; line[19] = 'I'; line[20] = 'V'; line[21] = 'E';
+                } else {
+                    line[18] = (char)('0' + g_rooms[row].players);
+                    line[19] = '/';
+                    line[20] = '2';
+                }
                 fb_fill_rows(y, 14u, bg);
                 fb_draw_text_row(y, 4u, line, fg, bg, 0u, 1u);
             }
@@ -1640,7 +1705,7 @@ static void browser_enter_tab(uint8_t tab) {
 
 static void run_sd_browser(void) {
     uint8_t saved_running = g_emu_running;
-    if (g_net_state == NET_PLAYING) emunet_leave_room();
+    if (g_net_state != NET_OFF) emunet_leave_room();
     g_emu_running = 0u;
     sd_scan_roms();
     if (g_sd_sel >= g_sd_count) g_sd_sel = 0u;
@@ -1788,89 +1853,72 @@ static uint8_t encode_zx_pad(uint16_t j) {
 }
 
 /* =========================================================================
- * VBlank-Budgeted DIRTY_RLE Video Strip Blitter (48 strips x 4 rows = 192px)
+ * Wave 2 FRAME_SYNC + DEFER_RSP + STATE_SNAP (with Wave 1 Fallback)
  * ========================================================================= */
-static void zx81_pull_video_strips(void) {
-    for (uint8_t sent = 0u; sent < 20u; sent++) {
-        if (!cp_uart_safe_now(0u)) break;
-        uint8_t found = 0xFFu;
-        for (uint8_t k = 0u; k < 48u; k++) {
-            uint8_t s = (uint8_t)(g_scan_strip + k);
-            if (s >= 48u) s = (uint8_t)(s - 48u);
-            if (g_dirty_strips[s >> 3] & (uint8_t)(1u << (s & 7u))) {
-                found = s;
-                break;
-            }
-        }
-        if (found == 0xFFu) break;
+static void zx81_drain_async(void) {
+    if (!g_async_inflight) return;
+    g_async_inflight = 0u;
+    coproc_cmd_cpu_step_t cs = { 0ul, 0u, 0u };
+    (void)cp_send_cmd(COPROC_CMD_CPU_STEP, &cs, sizeof(cs), COPROC_RSP_CPU_RESULT);
+}
 
-        g_dirty_strips[found >> 3] &= (uint8_t)~(1u << (found & 7u));
-        g_scan_strip = (uint8_t)(found + 1u);
-        if (g_scan_strip >= 48u) g_scan_strip = 0u;
-
-        uint16_t y0 = (uint16_t)found * 4u;
-        coproc_cmd_fb_read_lines_t req;
-        req.start_line = y0;
-        req.line_count = 4u;
-        req.pack_mode  = COPROC_FB_PACK_DIRTY_RLE;
-        req.reserved   = 0u;
-        if (!cp_send_cmd(COPROC_CMD_FB_READ_LINES, &req, sizeof(req), COPROC_RSP_FB_LINES)) break;
-
-        const uint8_t *pl = ucp_avr_rx_payload(&g_rx);
-        uint16_t plen = g_rx.hdr.length;
-        if (plen < sizeof(coproc_rsp_fb_lines_t) + 1u) continue;
-        coproc_rsp_fb_lines_t rsp;
-        memcpy(&rsp, pl, sizeof(rsp));
-        uint16_t lc = rsp.line_count;
-        if (lc > 4u) lc = 4u;
-        uint16_t mbytes = (uint16_t)((lc + 7u) >> 3);
-        uint16_t pos = (uint16_t)(sizeof(coproc_rsp_fb_lines_t) + mbytes);
-        if (pos > plen) continue;
-        const uint8_t *dmask = pl + sizeof(coproc_rsp_fb_lines_t);
-
-        for (uint16_t i = 0u; i < lc; i++) {
+static void zx81_decode_batch_strips(const uint8_t *pl, uint16_t len,
+                                     uint8_t strips_sent, uint8_t strip_lines) {
+    uint16_t pos = 0u;
+    if (strip_lines == 0u || strip_lines > 4u) strip_lines = 4u;
+    uint8_t mbytes = (uint8_t)((strip_lines + 7u) >> 3);
+    for (uint8_t s = 0u; s < strips_sent && pos + 4u <= len; s++) {
+        uint8_t sidx = pl[pos];
+        uint8_t lc   = pl[pos + 1u];
+        uint16_t slen = (uint16_t)pl[pos + 2u] | ((uint16_t)pl[pos + 3u] << 8);
+        pos = (uint16_t)(pos + 4u);
+        uint16_t next_pos = (uint16_t)(pos + slen);
+        if (next_pos > len) break;
+        if (lc > strip_lines) lc = strip_lines;
+        if (pos + mbytes > next_pos) { pos = next_pos; continue; }
+        const uint8_t *dmask = pl + pos;
+        uint16_t sp = (uint16_t)(pos + mbytes);
+        uint16_t y0 = (uint16_t)sidx * (uint16_t)strip_lines;
+        for (uint8_t i = 0u; i < lc; i++) {
             if (!(dmask[i >> 3] & (uint8_t)(1u << (i & 7u)))) continue;
             uint8_t out_x = 0u;
-            while (pos < plen) {
-                uint8_t ctrl = pl[pos++];
+            while (sp < next_pos) {
+                uint8_t ctrl = pl[sp++];
                 if (ctrl == COPROC_RLE_EOL) break;
                 if (ctrl & 0x80u) {
                     uint8_t run = (uint8_t)(ctrl & 0x7Fu);
-                    if (pos >= plen) break;
-                    uint8_t v = pl[pos++];
+                    if (sp >= next_pos) break;
+                    uint8_t v = pl[sp++];
                     while (run-- && out_x < COLECO_FB_STRIDE) g_row_buf[out_x++] = v;
                 } else {
                     uint8_t lit = ctrl;
-                    while (lit-- && pos < plen) {
-                        uint8_t v = pl[pos++];
+                    while (lit-- && sp < next_pos) {
+                        uint8_t v = pl[sp++];
                         if (out_x < COLECO_FB_STRIDE) g_row_buf[out_x++] = v;
                     }
                 }
             }
             while (out_x < COLECO_FB_STRIDE) g_row_buf[out_x++] = 0u;
-            fb_write_row((uint16_t)(y0 + i), g_row_buf);
+            if (y0 + i < 192u) fb_write_row((uint16_t)(y0 + i), g_row_buf);
         }
+        pos = next_pos;
     }
 }
 
-/* =========================================================================
- * Step 1 Full ZX81 Frame (65,000 T-states @ 3.25 MHz + ULA + Zon X-81 AY)
- * ========================================================================= */
-static void zx81_step_one_frame(uint8_t pad1, uint8_t pad2) {
+static void zx81_fire_next_frame(uint8_t pad1, uint8_t pad2) {
     uint8_t hio[20];
     memcpy(hio, g_zx_keys, 8u);
-    /* Mirror P1 D-pad/Fire onto classic Sinclair ZX81 cursor keys (5/6/7/8, O/P/Q/A, Space, Newline) */
-    if (pad1 & 0x01u) { hio[4] &= (uint8_t)~0x04u; hio[5] &= (uint8_t)~0x01u; } /* 8 / P */
-    if (pad1 & 0x02u) { hio[3] &= (uint8_t)~0x10u; hio[5] &= (uint8_t)~0x02u; } /* 5 / O */
-    if (pad1 & 0x04u) { hio[4] &= (uint8_t)~0x08u; hio[2] &= (uint8_t)~0x01u; } /* 7 / Q */
-    if (pad1 & 0x08u) { hio[4] &= (uint8_t)~0x10u; hio[1] &= (uint8_t)~0x01u; } /* 6 / A */
-    if (pad1 & 0x10u) { hio[7] &= (uint8_t)~0x01u; }                            /* SPACE */
-    if (pad1 & 0x80u) { hio[6] &= (uint8_t)~0x01u; }                            /* NEWLINE */
+    if (pad1 & 0x01u) { hio[4] &= (uint8_t)~0x04u; hio[5] &= (uint8_t)~0x01u; }
+    if (pad1 & 0x02u) { hio[3] &= (uint8_t)~0x10u; hio[5] &= (uint8_t)~0x02u; }
+    if (pad1 & 0x04u) { hio[4] &= (uint8_t)~0x08u; hio[2] &= (uint8_t)~0x01u; }
+    if (pad1 & 0x08u) { hio[4] &= (uint8_t)~0x10u; hio[1] &= (uint8_t)~0x01u; }
+    if (pad1 & 0x10u) { hio[7] &= (uint8_t)~0x01u; }
+    if (pad1 & 0x80u) { hio[6] &= (uint8_t)~0x01u; }
     hio[8]  = pad1;
     hio[9]  = pad2;
     hio[10] = (uint8_t)((g_force_redraw ? 1u : 0u) |
-                        (g_net_state == NET_PLAYING ? 2u : 0u) |
-                        (g_net_seat ? 4u : 0u) |
+                        (g_net_state != NET_OFF ? 2u : 0u) |
+                        (g_net_seat == 1u ? 4u : 0u) |
                         (g_has_sd_rom ? 8u : 0u));
     g_force_redraw = 0u;
     hio[11] = g_pal_mode;
@@ -1880,18 +1928,115 @@ static void zx81_step_one_frame(uint8_t pad1, uint8_t pad2) {
 
     (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_VM_DATA, ZX81_IO_VM_host_io,
                                 ZX81_IO_VM_DATA_BYTES, hio, 20u, 0u);
+    coproc_cmd_cpu_step_t cs = { ZX81_FRAME_CYC, 0u, 0u };
+    (void)cp_send_cmd_flags(COPROC_CMD_CPU_STEP, COPROC_FLAG_DEFER_RSP, &cs, sizeof(cs), 0u);
+    g_async_inflight = 1u;
+}
 
-    coproc_cmd_cpu_step_t cs;
-    cs.cycle_budget = ZX81_FRAME_CYC;
-    cs.out_offset   = ZX81_IO_VM_zx_status;
-    cs.out_bytes    = 16u;
-    if (cp_send_cmd(COPROC_CMD_CPU_STEP, &cs, sizeof(cs), COPROC_RSP_CPU_RESULT)) {
+static void zx81_vblank_exchange(uint8_t pad1, uint8_t pad2) {
+    uint8_t has_force = (uint8_t)(g_dirty_strips[0] | g_dirty_strips[1] | g_dirty_strips[2] |
+                                  g_dirty_strips[3] | g_dirty_strips[4] | g_dirty_strips[5]);
+    if (g_has_wave2) {
+        volatile uint8_t *abank = UosAudioBeginExternalFill();
+        coproc_cmd_frame_sync_t fs;
+        memset(&fs, 0, sizeof(fs));
+        fs.audio_samples = UOS_AUDIO_BANK_SAMPLES;
+        fs.audio_fmt     = COPROC_APU_OUT_MONO_ADPCM4_FAST16;
+        fs.strip_lines   = 4u;
+        fs.pack_mode     = COPROC_FB_PACK_DIRTY_RLE;
+        fs.start_strip   = g_scan_strip;
+        fs.max_bytes     = g_big_strip ? 528u : 256u;
+        fs.flags         = has_force ? 0u : COPROC_FSYNC_AUTO_DIRTY;
+        if (g_async_inflight) fs.flags |= COPROC_FSYNC_INCLUDE_ASYNC;
+        if (abank && g_apu_ready) fs.flags |= COPROC_FSYNC_INCLUDE_AUDIO;
+        if (has_force) memcpy(fs.dirty_mask, g_dirty_strips, 6u);
+
+        uint8_t got_sync = cp_send_cmd(COPROC_CMD_FRAME_SYNC, &fs, sizeof(fs), COPROC_RSP_FRAME_SYNC);
+        uint16_t plen = got_sync ? g_rx.hdr.length : 0u;
+        if (got_sync) g_async_inflight = 0u;
+
+        zx81_fire_next_frame(pad1, pad2);
+
+        if (got_sync && plen >= sizeof(coproc_rsp_frame_sync_t)) {
+            const uint8_t *pl = ucp_avr_rx_payload(&g_rx);
+            coproc_rsp_frame_sync_t rsp;
+            memcpy(&rsp, pl, sizeof(rsp));
+            uint16_t off = (uint16_t)(sizeof(rsp) + rsp.async_bytes);
+            if (abank && rsp.audio_bytes > 0u && off + rsp.audio_bytes <= plen) {
+                adpcm4_decode_buf(abank, UOS_AUDIO_BANK_SAMPLES, pl + off, rsp.audio_bytes);
+                UosAudioCommitExternalFill();
+            }
+            off = (uint16_t)(off + rsp.audio_bytes);
+            if (has_force) {
+                for (uint8_t i = 0u; i < 6u; i++) g_dirty_strips[i] &= (uint8_t)~rsp.sent_mask[i];
+            }
+            g_scan_strip = (rsp.next_strip >= 48u) ? 0u : rsp.next_strip;
+            g_big_strip = (rsp.strips_sent == 0u && (rsp.flags & COPROC_FSYNC_RSP_MORE_DIRTY)) ? 1u : 0u;
+            if (rsp.strips_sent > 0u && off < plen) {
+                zx81_decode_batch_strips(pl + off, (uint16_t)(plen - off),
+                                         rsp.strips_sent, rsp.strip_lines);
+            }
+        }
+        return;
+    }
+
+    /* Wave 1 fallback */
+    zx81_drain_async();
+    UosAudioService();
+    uint8_t got_b = 0u;
+    if (cp_uart_safe_now(0u)) {
+        coproc_cmd_fb_read_dirty_batch_t br;
+        memset(&br, 0, sizeof(br));
+        br.strip_lines = 4u;
+        br.pack_mode   = COPROC_FB_PACK_DIRTY_RLE;
+        br.max_bytes   = 360u;
+        br.start_strip = g_scan_strip;
+        br.flags       = has_force ? 0u : COPROC_FB_BATCH_AUTO_DIRTY;
+        if (has_force) memcpy(br.dirty_mask, g_dirty_strips, 6u);
+        got_b = cp_send_cmd(COPROC_CMD_FB_READ_DIRTY_BATCH, &br, sizeof(br), COPROC_RSP_FB_BATCH);
+    }
+    uint16_t bplen = got_b ? g_rx.hdr.length : 0u;
+    zx81_fire_next_frame(pad1, pad2);
+    if (got_b && bplen >= sizeof(coproc_rsp_fb_batch_t)) {
         const uint8_t *pl = ucp_avr_rx_payload(&g_rx);
-        uint16_t plen = g_rx.hdr.length;
-        if (plen >= sizeof(coproc_rsp_cpu_result_t) + 16u) {
-            const uint8_t *st = pl + sizeof(coproc_rsp_cpu_result_t);
-            for (uint8_t i = 0u; i < 6u; i++) {
-                g_dirty_strips[i] |= st[6u + i];
+        coproc_rsp_fb_batch_t rsp;
+        memcpy(&rsp, pl, sizeof(rsp));
+        if (has_force) {
+            for (uint8_t i = 0u; i < 6u; i++) g_dirty_strips[i] &= (uint8_t)~rsp.sent_mask[i];
+        }
+        g_scan_strip = (rsp.next_strip >= 48u) ? 0u : rsp.next_strip;
+        if (rsp.strips_sent > 0u) {
+            zx81_decode_batch_strips(pl + sizeof(rsp), (uint16_t)(bplen - sizeof(rsp)),
+                                     rsp.strips_sent, rsp.strip_lines);
+        }
+    }
+}
+
+static void zx81_quick_snap(uint8_t is_load) {
+    if (!g_has_wave2 || g_net_state != NET_OFF) return;
+    if (is_load && !g_snap_saved) return;
+    zx81_drain_async();
+    coproc_cmd_state_snap_t sn;
+    memset(&sn, 0, sizeof(sn));
+    sn.op        = is_load ? COPROC_SNAP_OP_RESTORE_SLOT : COPROC_SNAP_OP_SAVE_SLOT;
+    sn.dst_slot  = SLOT_SNAP;
+    sn.slot_mask = (uint16_t)(1u << SLOT_VM_DATA);
+    if (cp_send_cmd(COPROC_CMD_STATE_SNAP, &sn, sizeof(sn), COPROC_RSP_STATE_SNAP)) {
+        coproc_rsp_state_snap_t sr;
+        if (g_rx.hdr.length >= sizeof(sr)) {
+            memcpy(&sr, ucp_avr_rx_payload(&g_rx), sizeof(sr));
+            if (sr.status == COPROC_SNAP_OK) {
+                if (!is_load) g_snap_saved = 1u;
+                else {
+                    g_force_redraw = 1u;
+                    memset(g_dirty_strips, 0xFF, sizeof(g_dirty_strips));
+                    g_scan_strip = 0u;
+                    g_adpcm_state = 0u;
+                    g_adpcm_accum = 0x80u;
+                }
+                g_hud_toast = is_load ? 2u : 1u;
+                g_hud_toast_tmr = 90u;
+                fb_draw_hud_bar();
             }
         }
     }
@@ -1939,23 +2084,30 @@ int main(void) {
 
     run_sd_browser();
 
-    /* Main 50/60 Hz Sinclair ZX81 emulation loop */
+    /* Main 50/60 Hz Sinclair ZX81 emulation loop (Wave 2 FRAME_SYNC + DEFER_RSP) */
     for (;;) {
         WaitVsync(1u);
-        UosAudioService();
         ReadControllers();
         kb_poll_ps2();
         uint16_t j0 = ReadJoypad(0);
         uint16_t pressed0 = (uint16_t)(j0 & (uint16_t)~g_prev_joy0);
         g_prev_joy0 = j0;
 
-        if ((pressed0 & BTN_X) || g_kb_menu_req) {
+        if (g_hud_toast_tmr && --g_hud_toast_tmr == 0u) {
+            g_hud_toast = 0u;
+            fb_draw_hud_bar();
+        }
+
+        if (((pressed0 & BTN_SELECT) && (j0 & (BTN_SL | BTN_SR))) ||
+            ((j0 & BTN_SELECT) && (pressed0 & (BTN_SL | BTN_SR)))) {
+            zx81_quick_snap((j0 & BTN_SR) ? 1u : 0u);
+        } else if ((pressed0 & BTN_X) || g_kb_menu_req) {
             g_kb_menu_req = 0u;
+            zx81_drain_async();
             run_sd_browser();
             continue;
-        }
-        /* SELECT cycles authentic CRT display palettes (WHT -> DRK -> GRN -> AMB)! */
-        if (pressed0 & BTN_SELECT) {
+        } else if (pressed0 & BTN_SELECT) {
+            /* SELECT cycles authentic CRT display palettes (WHT -> DRK -> GRN -> AMB)! */
             g_pal_mode = (uint8_t)((g_pal_mode + 1u) & 3u);
             g_force_redraw = 1u;
             memset(g_dirty_strips, 0xFF, sizeof(g_dirty_strips));
@@ -1966,8 +2118,9 @@ int main(void) {
         uint8_t p1_pad = my_pad;
         uint8_t p2_pad = encode_zx_pad(ReadJoypad(1));
 
-        /* 2P UzeNet Lockstep Netplay */
-        if (g_net_state == NET_PLAYING) {
+        /* 2P UzeNet Lockstep Netplay / Live Spectator Mode */
+        if (g_net_state != NET_OFF) {
+            zx81_drain_async();
             uint8_t slot = (uint8_t)(g_net_exec_step & (NET_RING_SIZE - 1u));
             uint16_t wait_frames = 0u;
             uint8_t resend_cnt = 0u;
@@ -2000,7 +2153,7 @@ int main(void) {
                     goto next_frame;
                 }
                 g_prev_joy0 = cj;
-                if (++resend_cnt >= 15u) {
+                if (g_net_state == NET_PLAYING && ++resend_cnt >= 15u) {
                     resend_cnt = 0u;
                     uint8_t rp[5];
                     rp[0] = EN_C_INPUT;
@@ -2019,17 +2172,16 @@ int main(void) {
             g_net_ring[slot].valid = 0u;
             g_net_exec_step++;
 
-            uint8_t pkt[5];
-            pkt[0] = EN_C_INPUT;
-            wr_le16(pkt + 1u, g_net_send_step++);
-            wr_le16(pkt + 3u, (uint16_t)my_pad);
-            (void)emunet_send(pkt, sizeof(pkt));
+            if (g_net_state == NET_PLAYING) {
+                uint8_t pkt[5];
+                pkt[0] = EN_C_INPUT;
+                wr_le16(pkt + 1u, g_net_send_step++);
+                wr_le16(pkt + 3u, (uint16_t)my_pad);
+                (void)emunet_send(pkt, sizeof(pkt));
+            }
         }
 
-        zx81_step_one_frame(p1_pad, p2_pad);
-        UosAudioService();
-        zx81_pull_video_strips();
-
+        zx81_vblank_exchange(p1_pad, p2_pad);
     next_frame:;
     }
 }

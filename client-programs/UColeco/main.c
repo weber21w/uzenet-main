@@ -48,6 +48,7 @@ extern volatile uint8_t sync_pulse;
 #define SLOT_VM_CODE   2u
 #define SLOT_BIOS      3u
 #define SLOT_CART      4u
+#define SLOT_SNAP      5u  /* Wave 2 STATE_SNAP quick-save/load slot */
 
 /* TMS9918A color indices for HUD & SD browser */
 #define COL_BLACK      1u
@@ -64,7 +65,7 @@ extern volatile uint8_t sync_pulse;
 #define COL_GRAY      14u
 #define COL_WHITE     15u
 
-#define COLECO_RX_CAP     512u  /* 4-line 80B/row RLE strip <= 344B; APU ADPCM <= 140B */
+#define COLECO_RX_CAP     640u  /* FRAME_SYNC response: audio + video batch + hdr */
 #define COLECO_FRAME_CYC  59659ul
 #define COLECO_MAX_ROMS   20u
 #define COLECO_MAX_PUB    10u
@@ -112,8 +113,17 @@ static uint8_t      g_rx_buf[COLECO_RX_CAP];
 static uint8_t      g_row_buf[COLECO_FB_STRIDE];
 static uint8_t      g_seq = 1u;
 static uint8_t      g_cp_ready = 0u;
+static uint8_t      g_video_off = 0u;
 static uint8_t      g_apu_ready = 0u;
+static uint8_t      g_has_wave2 = 0u;
+static uint8_t      g_async_inflight = 0u;
+static uint8_t      g_big_strip = 0u;
+static uint8_t      g_snap_saved = 0u;
+static uint8_t      g_hud_toast = 0u;
+static uint8_t      g_hud_toast_tmr = 0u;
+static uint16_t     g_arena_cart_cap = 16384u;
 static uint8_t      g_use_flash_cart = 0u;
+static uint16_t     g_cart_flash_page = 0u;
 static uint8_t      g_has_sd_bios = 0u; /* 0=clean-room, 1=SD, 2=NET */
 static uint8_t      g_cart_loaded = 0u;
 static uint8_t      g_init_err = 0u;
@@ -234,14 +244,15 @@ static uint8_t cp_next_seq(void) {
 }
 
 static uint8_t cp_uart_safe_now(uint8_t need_long) {
+    if (g_video_off) return 1u;
     if (uos_spi_video_request || uos_spi_video_active) return 0u;
     if (sync_phase != 3u) return 1u;
-    if (sync_pulse <= 16u) return 1u;
+    if (sync_pulse <= 26u) return 1u;
     return need_long ? (uint8_t)(sync_pulse >= 242u) : (uint8_t)(sync_pulse >= 231u);
 }
 
 static void cp_wait_uart_safe(uint8_t need_long) {
-    if (!g_cp_ready) return;
+    if (!g_cp_ready || g_video_off) return;
     while (!cp_uart_safe_now(need_long)) {}
 }
 
@@ -264,7 +275,7 @@ static uint8_t cp_wait_rsp(uint8_t expect_op, uint8_t expect_seq) {
 }
 
 static uint8_t cp_send_cmd_flags(uint8_t op, uint8_t flags, const void *pl, uint16_t len, uint8_t expect_rsp) {
-    cp_wait_uart_safe((uint8_t)(op == COPROC_CMD_CPU_STEP && expect_rsp));
+    if (expect_rsp) cp_wait_uart_safe((uint8_t)(op == COPROC_CMD_CPU_STEP));
     uint8_t seq = cp_next_seq();
     ucp_avr_tx_frame(op, seq, flags, pl, len, cp_put, 0);
     if (!expect_rsp) return 1u;
@@ -301,7 +312,7 @@ static uint8_t cp_arena_load_stream(uint8_t slot_id, uint8_t buf_type, uint16_t 
 static uint8_t cp_arena_load_ram(uint8_t slot_id, uint8_t buf_type, uint16_t total_bytes,
                                  uint16_t byte_offset, const uint8_t *src, uint16_t chunk_len,
                                  uint8_t no_ack) {
-    cp_wait_uart_safe(0u);
+    if (!no_ack) cp_wait_uart_safe(0u);
     uint8_t seq = cp_next_seq();
     uint16_t plen = (uint16_t)(sizeof(coproc_cmd_arena_load_t) + chunk_len);
     coproc_cmd_arena_load_t cmd = {
@@ -338,6 +349,51 @@ static uint8_t cp_flash_write_ram(uint32_t flash_off, const uint8_t *src, uint16
     for (uint8_t i = 0; i < (uint8_t)sizeof(cmd); i++) cp_put(0, cp[i]);
     for (uint16_t i = 0; i < len; i++) cp_put(0, src[i]);
     return cp_wait_rsp(COPROC_RSP_ACK, seq);
+}
+
+static uint32_t crc32_update(uint32_t crc, const uint8_t *p, uint16_t n) {
+    for (uint16_t i = 0u; i < n; i++) {
+        crc ^= p[i];
+        for (uint8_t b = 0u; b < 8u; b++) {
+            crc = (crc & 1ul) ? ((crc >> 1) ^ 0xEDB88320ul) : (crc >> 1);
+        }
+    }
+    return crc;
+}
+
+static uint8_t cp_flash_slot_open(uint32_t byte_len, uint32_t crc32,
+                                  uint32_t *out_off, uint8_t *out_status) {
+    coproc_cmd_flash_slot_t req;
+    memset(&req, 0, sizeof(req));
+    req.op = COPROC_FSLOT_OP_OPEN;
+    req.tag[0] = 'U'; req.tag[1] = 'C'; req.tag[2] = 'O'; req.tag[3] = 'L';
+    req.tag[4] = 'E'; req.tag[5] = 'C'; req.tag[6] = 'O'; req.tag[7] = '1';
+    req.byte_len = byte_len;
+    req.crc32 = crc32;
+    if (!cp_send_cmd(COPROC_CMD_FLASH_SLOT, &req, sizeof(req), COPROC_RSP_FLASH_SLOT) ||
+        g_rx.hdr.length < sizeof(coproc_rsp_flash_slot_t)) {
+        /* Legacy firmware fallback */
+        *out_off = COLECO_CART_FLASH_OFF;
+        *out_status = COPROC_FSLOT_ST_MISS;
+        return 1u;
+    }
+    coproc_rsp_flash_slot_t rsp;
+    memcpy(&rsp, ucp_avr_rx_payload(&g_rx), sizeof(rsp));
+    if (rsp.status != COPROC_FSLOT_ST_HIT && rsp.status != COPROC_FSLOT_ST_MISS) return 0u;
+    *out_off = rsp.flash_offset;
+    *out_status = rsp.status;
+    return 1u;
+}
+
+static void cp_flash_slot_commit(uint32_t byte_len, uint32_t crc32) {
+    coproc_cmd_flash_slot_t req;
+    memset(&req, 0, sizeof(req));
+    req.op = COPROC_FSLOT_OP_COMMIT;
+    req.tag[0] = 'U'; req.tag[1] = 'C'; req.tag[2] = 'O'; req.tag[3] = 'L';
+    req.tag[4] = 'E'; req.tag[5] = 'C'; req.tag[6] = 'O'; req.tag[7] = '1';
+    req.byte_len = byte_len;
+    req.crc32 = crc32;
+    (void)cp_send_cmd(COPROC_CMD_FLASH_SLOT, &req, sizeof(req), COPROC_RSP_FLASH_SLOT);
 }
 
 /* =========================================================================
@@ -405,7 +461,9 @@ static void draw_hud_bar(void) {
     } else {
         fb_draw_str_P(44u, COLECO_HUD_Y + 5u, PSTR("NO CART"), COL_GRAY, COL_DBLUE);
     }
-    fb_draw_str_P(116u, COLECO_HUD_Y + 5u, PSTR("SEL:SD"), COL_LGREEN, COL_DBLUE);
+    if (g_hud_toast == 1u)      fb_draw_str_P(116u, COLECO_HUD_Y + 5u, PSTR("SAVED!"), COL_LYELLOW, COL_DBLUE);
+    else if (g_hud_toast == 2u) fb_draw_str_P(116u, COLECO_HUD_Y + 5u, PSTR("LOADED"), COL_CYAN, COL_DBLUE);
+    else                        fb_draw_str_P(116u, COLECO_HUD_Y + 5u, PSTR("SEL:SD"), COL_LGREEN, COL_DBLUE);
 }
 
 /* =========================================================================
@@ -428,6 +486,17 @@ static uint8_t adpcm4_decode_nib(uint8_t code) {
     return g_adpcm_accum;
 }
 
+static void adpcm4_decode_buf(volatile uint8_t *dst, uint16_t samples,
+                              const uint8_t *enc, uint16_t avail) {
+    uint16_t out = 0u;
+    for (uint16_t i = 0u; i < avail && out < samples; i++) {
+        uint8_t b = enc[i];
+        dst[out++] = adpcm4_decode_nib((uint8_t)(b & 0x0Fu));
+        if (out < samples) dst[out++] = adpcm4_decode_nib((uint8_t)(b >> 4));
+    }
+    while (out < samples) dst[out++] = 128u;
+}
+
 void UosCoprocAudioRender(volatile uint8_t *dst, uint16_t samples) {
     if (!g_cp_ready || !g_apu_ready || !g_cart_loaded) {
         for (uint16_t i = 0; i < samples; i++) dst[i] = 128u;
@@ -447,15 +516,8 @@ void UosCoprocAudioRender(volatile uint8_t *dst, uint16_t samples) {
         for (uint16_t i = 0; i < samples; i++) dst[i] = 128u;
         return;
     }
-    const uint8_t *enc = pl + sizeof(coproc_rsp_apu_pcm_t);
-    uint16_t avail = (uint16_t)(plen - sizeof(coproc_rsp_apu_pcm_t));
-    uint16_t out = 0u;
-    for (uint16_t i = 0u; i < avail && out < samples; i++) {
-        uint8_t b = enc[i];
-        dst[out++] = adpcm4_decode_nib((uint8_t)(b & 0x0Fu));
-        if (out < samples) dst[out++] = adpcm4_decode_nib((uint8_t)(b >> 4));
-    }
-    while (out < samples) dst[out++] = 128u;
+    adpcm4_decode_buf(dst, samples, pl + sizeof(coproc_rsp_apu_pcm_t),
+                      (uint16_t)(plen - sizeof(coproc_rsp_apu_pcm_t)));
 }
 
 /* =========================================================================
@@ -698,44 +760,37 @@ static uint8_t sd_load_file_to_arena(const char *path, uint8_t slot_id, uint16_t
     return (off > 0u) ? 1u : 0u;
 }
 
-static uint8_t sd_load_file_to_flash(const char *path, uint32_t flash_base, uint16_t max_bytes) {
+static uint8_t sd_read_file_to_spiram(const char *path, uint32_t *out_size, uint32_t *out_crc) {
     if (!g_sd_ok) return 0u;
-    UosSpiWaitSafe();
-    uint8_t sreg = SREG;
-    cli();
+    SetRenderingParameters(FIRST_RENDER_LINE, 0u);
+    g_video_off = 1u;
     PORTA |= _BV(PA4);
     FRESULT fr = pf_open(path);
     spi_restore_fast();
-    SREG = sreg;
-    if (fr != FR_OK) return 0u;
+    if (fr != FR_OK) {
+        SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+        g_video_off = 0u;
+        return 0u;
+    }
 
-    uint16_t off = 0u;
-    while (off < max_bytes) {
+    uint32_t off = 0ul, crc = 0xFFFFFFFFul;
+    while (off < 32768ul) {
         UINT br = 0u;
-        uint16_t want = (uint16_t)(max_bytes - off);
-        if (want > 256u) want = 256u;
-        UosSpiWaitSafe();
-        sreg = SREG;
-        cli();
+        uint16_t want = (32768ul - off > 256ul) ? 256u : (uint16_t)(32768ul - off);
         PORTA |= _BV(PA4);
         fr = pf_read(g_rx_buf, want, &br);
         spi_restore_fast();
-        SREG = sreg;
         if (fr != FR_OK || br == 0u) break;
-        if (!cp_flash_write_ram(flash_base + off, g_rx_buf, (uint16_t)br)) return 0u;
-        off = (uint16_t)(off + br);
+        UosSpiWrite(1u, (uint16_t)off, g_rx_buf, br);
+        crc = crc32_update(crc, g_rx_buf, (uint16_t)br);
+        off += br;
     }
-    /* Pad remainder of 32 KiB cart space with 0xFF */
-    if (off > 0u && off < max_bytes) {
-        memset(g_rx_buf, 0xFFu, 256u);
-        while (off < max_bytes) {
-            uint16_t want = (uint16_t)(max_bytes - off);
-            if (want > 256u) want = 256u;
-            if (!cp_flash_write_ram(flash_base + off, g_rx_buf, want)) return 0u;
-            off = (uint16_t)(off + want);
-        }
-    }
-    return (off > 0u) ? 1u : 0u;
+    SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+    g_video_off = 0u;
+    if (off == 0ul) return 0u;
+    *out_size = off;
+    *out_crc = ~crc;
+    return 1u;
 }
 
 /* =========================================================================
@@ -768,22 +823,33 @@ static uint8_t coleco_install_mem_map(void) {
     mm.r[6].kind = COPROC_MAP_ARENA_RW; mm.r[6].slot_id = SLOT_RAM; mm.r[6].slot_off = 0x0000u;
     mm.r[7].kind = COPROC_MAP_ARENA_RW; mm.r[7].slot_id = SLOT_RAM; mm.r[7].slot_off = 0x0000u;
 
-    /* $8000-$FFFF: 32 KiB Cartridge ROM (Arena RO on 64K host, Flash RO on ESP8266) */
+    /* $8000-$FFFF: up to 32 KiB Cartridge ROM (Arena RO for <=16K on 64K, Flash-Slot RO otherwise) */
     for (uint8_t p = 0u; p < 8u; p++) {
         if (g_use_flash_cart) {
             mm.r[8u + p].kind = COPROC_MAP_FLASH_RO;
             mm.r[8u + p].slot_id = 0u;
-            mm.r[8u + p].slot_off = p; /* 4 KiB flash page index */
+            mm.r[8u + p].slot_off = (uint16_t)(g_cart_flash_page + p);
         } else {
-            mm.r[8u + p].kind = COPROC_MAP_ARENA_RO;
-            mm.r[8u + p].slot_id = SLOT_CART;
-            mm.r[8u + p].slot_off = (uint16_t)p * 4096u;
+            uint16_t off = (uint16_t)p * 4096u;
+            if (off < g_arena_cart_cap) {
+                mm.r[8u + p].kind = COPROC_MAP_ARENA_RO;
+                mm.r[8u + p].slot_id = SLOT_CART;
+                mm.r[8u + p].slot_off = off;
+            }
         }
     }
     return cp_send_cmd(COPROC_CMD_CPU_MEM_MAP, &mm, sizeof(mm), COPROC_RSP_ACK);
 }
 
+static void coleco_drain_async(void) {
+    if (!g_async_inflight) return;
+    g_async_inflight = 0u;
+    (void)cp_send_cmd(COPROC_CMD_ASYNC_POLL, 0, 0u, COPROC_RSP_CPU_RESULT);
+}
+
 static uint8_t coleco_reset_machine(void) {
+    coleco_drain_async();
+    g_snap_saved = 0u;
     /* Clear 4 KiB Coleco RAM + 16,896 B VM_DATA (VRAM + VDP/PSG state) */
     for (uint16_t off = 0u; off < 4096u; off += 1024u) {
         if (!cp_arena_load_stream(SLOT_RAM, COPROC_BUF_RAW, 4096u, off, 1024u, 0, 0x00u, 0u)) return 0u;
@@ -845,11 +911,12 @@ static uint8_t coleco_coproc_init(void) {
         SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
         return 0u;
     }
-    g_use_flash_cart = (pong.arena_cap < 49152ul) ? 1u : 0u;
-
+    g_arena_cart_cap = (pong.arena_cap >= 61440ul) ? 16384u : 0u;
+    g_use_flash_cart = (g_arena_cart_cap == 0u) ? 1u : 0u;
 
     /* Pause active scanout briefly during bulk slot upload */
     SetRenderingParameters(FIRST_RENDER_LINE, 0u);
+    g_video_off = 1u;
 
     /* 1. Allocate SLOT_RAM (4 KiB) + SLOT_VM_DATA (16,896 B) */
     for (uint16_t off = 0u; off < 4096u; off += 1024u) {
@@ -894,14 +961,8 @@ static uint8_t coleco_coproc_init(void) {
         }
     }
 
-    /* 4. Pre-allocate SLOT_CART (32 KiB) if using Arena mode */
-    if (!g_use_flash_cart) {
-        for (uint16_t off = 0u; off < 32768u; off += 1024u) {
-            if (!cp_arena_load_stream(SLOT_CART, COPROC_BUF_RAW, 32768u, off, 1024u, 0, 0xFFu, 0u)) {
-                g_init_err = 9u; return 0u;
-            }
-        }
-    }
+    /* 4. Note: SLOT_CART is allocated on demand (<=16K on 64K arena; >16K uses FLASH_SLOT
+     *    so >=16 KiB arena always remains free for Wave 2 STATE_SNAP quick-save!) */
 
     /* 5. Configure Coprocessor GPU: 160x192 packed 4bpp 16-color (15,360 B) */
     {
@@ -936,124 +997,200 @@ static uint8_t coleco_coproc_init(void) {
         }
     }
 
+    /* 8. Probe Wave 2 firmware (FRAME_SYNC + STATE_SNAP); falls back cleanly to Wave 1 */
+    {
+        coproc_cmd_frame_sync_t probe;
+        memset(&probe, 0, sizeof(probe));
+        probe.strip_lines = 4u;
+        probe.pack_mode   = COPROC_FB_PACK_DIRTY_RLE;
+        probe.max_bytes   = 64u;
+        g_has_wave2 = cp_send_cmd(COPROC_CMD_FRAME_SYNC, &probe, sizeof(probe), COPROC_RSP_FRAME_SYNC) ? 1u : 0u;
+    }
+
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+    g_video_off = 0u;
     g_cp_ready = 1u;
     return 1u;
 }
 
+static uint8_t coleco_load_cart_from_spiram(uint32_t fsize, uint32_t fcrc, const char *filename);
+
 static uint8_t coleco_load_cart_from_sd(const char *filename) {
     if (!g_cp_ready || !g_sd_ok) return 0u;
-
-    /* Pause active scanout briefly so 32 KiB SD->coproc transfer completes in ~0.35s */
-    uint8_t prev_ready = g_cp_ready;
-    g_cp_ready = 0u;
-    SetRenderingParameters(FIRST_RENDER_LINE, 0u);
-
-    uint8_t ok;
-    if (g_use_flash_cart) {
-        ok = sd_load_file_to_flash(filename, COLECO_CART_FLASH_OFF, 32768u);
-    } else {
-        for (uint16_t off = 0u; off < 32768u; off += 1024u) {
-            if (!cp_arena_load_stream(SLOT_CART, COPROC_BUF_RAW, 32768u, off, 1024u, 0, 0xFFu, 0u)) {
-                ok = 0u; break;
-            }
-            ok = 1u;
-        }
-        if (ok) ok = sd_load_file_to_arena(filename, SLOT_CART, 32768u, 32768u);
-    }
-
-    if (ok) {
-        ok = coleco_reset_machine();
-    }
-
-    g_cp_ready = prev_ready;
-    SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
-
-    if (ok) {
-        g_cart_loaded = 1u;
-        strncpy(g_cart_name, filename, 12u);
-        g_cart_name[12] = 0;
-        fb_clear_region(0u, COLECO_GAME_H, COL_BLACK);
-        draw_hud_bar();
-    }
-    return ok;
+    uint32_t fsize = 0ul, fcrc = 0ul;
+    if (!sd_read_file_to_spiram(filename, &fsize, &fcrc)) return 0u;
+    return coleco_load_cart_from_spiram(fsize, fcrc, filename);
 }
 
 /* =========================================================================
  * GPU Packed 4bpp DIRTY_RLE -> Uzebox SPI RAM Bank 0 Streaming
  * ========================================================================= */
-static void coleco_mark_dirty_range(uint8_t dmin, uint8_t dmax) {
-    if (dmin >= COLECO_GAME_H) return;
-    if (dmax >= COLECO_GAME_H) dmax = COLECO_GAME_H - 1u;
-    uint8_t s0 = (uint8_t)(dmin >> 2);
-    uint8_t s1 = (uint8_t)(dmax >> 2);
-    for (uint8_t s = s0; s <= s1 && s < 48u; s++) {
-        g_dirty_strips[s >> 3] |= (uint8_t)(1u << (s & 7u));
-    }
-}
-
-static void coleco_stream_gpu_budget(void) {
-    /* Round-robin fair sweep across all 48 4-line strips (y=0..191) */
-    for (uint8_t sent = 0u; sent < 16u; sent++) {
-        if (!cp_uart_safe_now(0u)) break;
-
-        uint8_t found = 0xFFu;
-        for (uint8_t k = 0u; k < 48u; k++) {
-            uint8_t s = (uint8_t)(g_scan_strip + k);
-            if (s >= 48u) s = (uint8_t)(s - 48u);
-            if (g_dirty_strips[s >> 3] & (uint8_t)(1u << (s & 7u))) {
-                found = s;
-                break;
-            }
-        }
-        if (found == 0xFFu) break;
-
-        g_dirty_strips[found >> 3] &= (uint8_t)~(1u << (found & 7u));
-        g_scan_strip = (uint8_t)(found + 1u);
-        if (g_scan_strip >= 48u) g_scan_strip = 0u;
-
-        uint16_t y0 = (uint16_t)found * 4u;
-        coproc_cmd_fb_read_lines_t req;
-        req.start_line = y0;
-        req.line_count = 4u;
-        req.pack_mode = COPROC_FB_PACK_DIRTY_RLE;
-        req.reserved = 0u;
-        if (!cp_send_cmd(COPROC_CMD_FB_READ_LINES, &req, sizeof(req), COPROC_RSP_FB_LINES)) break;
-
-        const uint8_t *pl = ucp_avr_rx_payload(&g_rx);
-        uint16_t plen = g_rx.hdr.length;
-        if (plen < sizeof(coproc_rsp_fb_lines_t) + 1u) continue;
-        coproc_rsp_fb_lines_t rsp;
-        memcpy(&rsp, pl, sizeof(rsp));
-        uint16_t lc = rsp.line_count;
-        if (lc > 4u) lc = 4u;
-        uint16_t mbytes = (uint16_t)((lc + 7u) >> 3);
-        uint16_t pos = (uint16_t)(sizeof(coproc_rsp_fb_lines_t) + mbytes);
-        if (pos > plen) continue;
-        const uint8_t *dmask = pl + sizeof(coproc_rsp_fb_lines_t);
-
-        for (uint16_t i = 0u; i < lc; i++) {
+static void coleco_decode_batch_strips(const uint8_t *pl, uint16_t plen,
+                                       uint8_t strips_sent, uint8_t strip_lines) {
+    uint16_t pos = 0u;
+    uint16_t mbytes = (uint16_t)((strip_lines + 7u) >> 3);
+    for (uint8_t si = 0u; si < strips_sent && pos + 4u <= plen; si++) {
+        uint8_t sidx = pl[pos];
+        uint8_t lc   = pl[pos + 1u];
+        uint16_t slen = (uint16_t)pl[pos + 2u] | ((uint16_t)pl[pos + 3u] << 8);
+        pos = (uint16_t)(pos + 4u);
+        uint16_t next_pos = (uint16_t)(pos + slen);
+        if (next_pos > plen) break;
+        if (lc > strip_lines) lc = strip_lines;
+        if (pos + mbytes > next_pos) { pos = next_pos; continue; }
+        const uint8_t *dmask = pl + pos;
+        uint16_t sp = (uint16_t)(pos + mbytes);
+        uint16_t y0 = (uint16_t)sidx * (uint16_t)strip_lines;
+        for (uint8_t i = 0u; i < lc; i++) {
             if (!(dmask[i >> 3] & (uint8_t)(1u << (i & 7u)))) continue;
             uint8_t out_x = 0u;
-            while (pos < plen) {
-                uint8_t ctrl = pl[pos++];
+            while (sp < next_pos) {
+                uint8_t ctrl = pl[sp++];
                 if (ctrl == COPROC_RLE_EOL) break;
                 if (ctrl & 0x80u) {
                     uint8_t run = (uint8_t)(ctrl & 0x7Fu);
-                    if (pos >= plen) break;
-                    uint8_t v = pl[pos++];
+                    if (sp >= next_pos) break;
+                    uint8_t v = pl[sp++];
                     while (run-- && out_x < COLECO_FB_STRIDE) g_row_buf[out_x++] = v;
                 } else {
                     uint8_t lit = ctrl;
-                    while (lit-- && pos < plen) {
-                        uint8_t v = pl[pos++];
+                    while (lit-- && sp < next_pos) {
+                        uint8_t v = pl[sp++];
                         if (out_x < COLECO_FB_STRIDE) g_row_buf[out_x++] = v;
                     }
                 }
             }
             while (out_x < COLECO_FB_STRIDE) g_row_buf[out_x++] = 0u;
-            uint16_t dst_addr = (uint16_t)((uint16_t)(y0 + i) * COLECO_FB_STRIDE);
-            UosSpiWrite(0u, dst_addr, g_row_buf, COLECO_FB_STRIDE);
+            if (y0 + i < COLECO_GAME_H) {
+                uint16_t dst_addr = (uint16_t)((uint16_t)(y0 + i) * COLECO_FB_STRIDE);
+                UosSpiWrite(0u, dst_addr, g_row_buf, COLECO_FB_STRIDE);
+            }
+        }
+        pos = next_pos;
+    }
+}
+
+static void coleco_fire_next_frame(void) {
+    (void)cp_arena_load_ram(SLOT_VM_DATA, COPROC_BUF_RAW, COLECO_IO_VM_DATA_BYTES,
+                            COLECO_IO_VM_host_in, g_host_in, 8u, 1u);
+    g_host_in[4] = 0u;
+    coproc_cmd_cpu_step_t st;
+    st.cycle_budget = COLECO_FRAME_CYC;
+    st.out_offset = 0u;
+    st.out_bytes = 0u;
+    uint8_t seq = cp_next_seq();
+    ucp_avr_tx_frame(COPROC_CMD_CPU_STEP, seq,
+                     (uint8_t)(COPROC_FLAG_NO_CRC | COPROC_FLAG_DEFER_RSP),
+                     &st, sizeof(st), cp_put, 0);
+    g_async_inflight = 1u;
+}
+
+static void coleco_vblank_exchange(void) {
+    uint8_t has_force = (uint8_t)(g_dirty_strips[0] | g_dirty_strips[1] | g_dirty_strips[2] |
+                                  g_dirty_strips[3] | g_dirty_strips[4] | g_dirty_strips[5]);
+    if (g_has_wave2) {
+        volatile uint8_t *abank = UosAudioBeginExternalFill();
+        coproc_cmd_frame_sync_t fs;
+        memset(&fs, 0, sizeof(fs));
+        fs.audio_samples = UOS_AUDIO_BANK_SAMPLES;
+        fs.audio_fmt     = COPROC_APU_OUT_MONO_ADPCM4_FAST16;
+        fs.strip_lines   = 4u;
+        fs.pack_mode     = COPROC_FB_PACK_DIRTY_RLE;
+        fs.start_strip   = g_scan_strip;
+        fs.max_bytes     = g_big_strip ? 528u : 256u;
+        fs.flags         = has_force ? 0u : COPROC_FSYNC_AUTO_DIRTY;
+        if (g_async_inflight) fs.flags |= COPROC_FSYNC_INCLUDE_ASYNC;
+        if (abank && g_apu_ready) fs.flags |= COPROC_FSYNC_INCLUDE_AUDIO;
+        if (has_force) memcpy(fs.dirty_mask, g_dirty_strips, 6u);
+
+        uint8_t got_sync = cp_send_cmd(COPROC_CMD_FRAME_SYNC, &fs, sizeof(fs), COPROC_RSP_FRAME_SYNC);
+        uint16_t plen = got_sync ? g_rx.hdr.length : 0u;
+
+        if (got_sync) g_async_inflight = 0u;
+        coleco_fire_next_frame();
+
+        if (got_sync && plen >= sizeof(coproc_rsp_frame_sync_t)) {
+            const uint8_t *pl = ucp_avr_rx_payload(&g_rx);
+            coproc_rsp_frame_sync_t rsp;
+            memcpy(&rsp, pl, sizeof(rsp));
+            uint16_t off = (uint16_t)(sizeof(rsp) + rsp.async_bytes);
+            if (abank && rsp.audio_bytes > 0u && off + rsp.audio_bytes <= plen) {
+                adpcm4_decode_buf(abank, UOS_AUDIO_BANK_SAMPLES, pl + off, rsp.audio_bytes);
+                UosAudioCommitExternalFill();
+            }
+            off = (uint16_t)(off + rsp.audio_bytes);
+            if (has_force) {
+                for (uint8_t i = 0u; i < 6u; i++) g_dirty_strips[i] &= (uint8_t)~rsp.sent_mask[i];
+            }
+            g_scan_strip = (rsp.next_strip >= 48u) ? 0u : rsp.next_strip;
+            g_big_strip = (rsp.strips_sent == 0u && (rsp.flags & COPROC_FSYNC_RSP_MORE_DIRTY)) ? 1u : 0u;
+            if (rsp.strips_sent > 0u && off < plen) {
+                coleco_decode_batch_strips(pl + off, (uint16_t)(plen - off),
+                                           rsp.strips_sent, rsp.strip_lines);
+            }
+        }
+        return;
+    }
+
+    /* Wave 1 fallback */
+    coleco_drain_async();
+    UosAudioService();
+    uint8_t got_b = 0u;
+    if (cp_uart_safe_now(0u)) {
+        coproc_cmd_fb_read_dirty_batch_t br;
+        memset(&br, 0, sizeof(br));
+        br.strip_lines = 4u;
+        br.pack_mode   = COPROC_FB_PACK_DIRTY_RLE;
+        br.max_bytes   = 256u;
+        br.start_strip = g_scan_strip;
+        br.flags       = has_force ? 0u : COPROC_FB_BATCH_AUTO_DIRTY;
+        if (has_force) memcpy(br.dirty_mask, g_dirty_strips, 6u);
+        got_b = cp_send_cmd(COPROC_CMD_FB_READ_DIRTY_BATCH, &br, sizeof(br), COPROC_RSP_FB_BATCH);
+    }
+    uint16_t bplen = got_b ? g_rx.hdr.length : 0u;
+    coleco_fire_next_frame();
+    if (got_b && bplen >= sizeof(coproc_rsp_fb_batch_t)) {
+        const uint8_t *pl = ucp_avr_rx_payload(&g_rx);
+        coproc_rsp_fb_batch_t rsp;
+        memcpy(&rsp, pl, sizeof(rsp));
+        if (has_force) {
+            for (uint8_t i = 0u; i < 6u; i++) g_dirty_strips[i] &= (uint8_t)~rsp.sent_mask[i];
+        }
+        g_scan_strip = (rsp.next_strip >= 48u) ? 0u : rsp.next_strip;
+        if (rsp.strips_sent > 0u) {
+            coleco_decode_batch_strips(pl + sizeof(rsp), (uint16_t)(bplen - sizeof(rsp)),
+                                       rsp.strips_sent, rsp.strip_lines);
+        }
+    }
+}
+
+static void coleco_quick_snap(uint8_t is_load) {
+    if (!g_has_wave2) return;
+    if (is_load && !g_snap_saved) return;
+    coleco_drain_async();
+    coproc_cmd_state_snap_t sn;
+    memset(&sn, 0, sizeof(sn));
+    sn.op        = is_load ? COPROC_SNAP_OP_RESTORE_SLOT : COPROC_SNAP_OP_SAVE_SLOT;
+    sn.dst_slot  = SLOT_SNAP;
+    sn.slot_mask = (uint16_t)((1u << SLOT_RAM) | (1u << SLOT_VM_DATA));
+    sn.max_bytes = 12288u;
+    if (cp_send_cmd(COPROC_CMD_STATE_SNAP, &sn, sizeof(sn), COPROC_RSP_STATE_SNAP)) {
+        coproc_rsp_state_snap_t sr;
+        if (g_rx.hdr.length >= sizeof(sr)) {
+            memcpy(&sr, ucp_avr_rx_payload(&g_rx), sizeof(sr));
+            if (sr.status == COPROC_SNAP_OK) {
+                if (!is_load) g_snap_saved = 1u;
+                else {
+                    g_host_in[4] |= 1u;
+                    memset(g_dirty_strips, 0xFFu, sizeof(g_dirty_strips));
+                    g_scan_strip = 0u;
+                    g_adpcm_state = 0u;
+                    g_adpcm_accum = 0x80u;
+                }
+                g_hud_toast = is_load ? 2u : 1u;
+                g_hud_toast_tmr = 90u;
+                draw_hud_bar();
+            }
         }
     }
 }
@@ -1170,6 +1307,7 @@ static void emunet_sync_sys_bios(void) {
     uint8_t prev_ready = g_cp_ready;
     g_cp_ready = 0u;
     SetRenderingParameters(FIRST_RENDER_LINE, 0u);
+    g_video_off = 1u;
     uint8_t ok = 1u;
     for (uint16_t off = 0u; off < 8192u; off += 256u) {
         UosSpiRead(1u, off, g_rx_buf, 256u);
@@ -1179,6 +1317,7 @@ static void emunet_sync_sys_bios(void) {
     }
     g_cp_ready = prev_ready;
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+    g_video_off = 0u;
     if (ok) g_has_sd_bios = 2u;
 }
 
@@ -1262,33 +1401,61 @@ static uint8_t emunet_fetch_roms(void) {
     return 1u;
 }
 
-static uint8_t coleco_load_cart_from_spiram(uint32_t fsize, const char *filename) {
+static uint8_t coleco_load_cart_from_spiram(uint32_t fsize, uint32_t fcrc, const char *filename) {
     if (!g_cp_ready || fsize < 512ul || fsize > 32768ul) return 0u;
+    coleco_drain_async();
     uint8_t prev_ready = g_cp_ready;
     g_cp_ready = 0u;
     SetRenderingParameters(FIRST_RENDER_LINE, 0u);
+    g_video_off = 1u;
 
     uint8_t ok = 1u;
-    for (uint32_t off = 0ul; off < 32768ul; off += 256ul) {
-        if (off < fsize) {
-            uint16_t avail = (fsize - off > 256ul) ? 256u : (uint16_t)(fsize - off);
-            UosSpiRead(1u, (uint16_t)off, g_rx_buf, avail);
-            if (avail < 256u) memset(g_rx_buf + avail, 0xFFu, (size_t)(256u - avail));
-        } else {
-            memset(g_rx_buf, 0xFFu, 256u);
+    uint8_t want_flash = (fsize > (uint32_t)g_arena_cart_cap) ? 1u : 0u;
+    if (want_flash) {
+        uint32_t fbase = COLECO_CART_FLASH_OFF;
+        uint8_t fst = COPROC_FSLOT_ST_MISS;
+        if (!cp_flash_slot_open(32768ul, fcrc, &fbase, &fst)) {
+            ok = 0u;
+        } else if (fst == COPROC_FSLOT_ST_MISS) {
+            for (uint32_t off = 0ul; off < 32768ul; off += 256ul) {
+                if (off < fsize) {
+                    uint16_t avail = (fsize - off > 256ul) ? 256u : (uint16_t)(fsize - off);
+                    UosSpiRead(1u, (uint16_t)off, g_rx_buf, avail);
+                    if (avail < 256u) memset(g_rx_buf + avail, 0xFFu, (size_t)(256u - avail));
+                } else {
+                    memset(g_rx_buf, 0xFFu, 256u);
+                }
+                if (!cp_flash_write_ram(fbase + off, g_rx_buf, 256u)) { ok = 0u; break; }
+            }
+            if (ok) cp_flash_slot_commit(32768ul, fcrc);
         }
-        if (g_use_flash_cart) {
-            if (!cp_flash_write_ram(COLECO_CART_FLASH_OFF + off, g_rx_buf, 256u)) { ok = 0u; break; }
-        } else {
-            if (!cp_arena_load_ram(SLOT_CART, COPROC_BUF_RAW, 32768u, (uint16_t)off, g_rx_buf, 256u, 0u)) {
+        if (ok) {
+            g_use_flash_cart = 1u;
+            g_cart_flash_page = (uint16_t)(fbase >> 12);
+        }
+    } else {
+        uint16_t pad_end = (uint16_t)((fsize + 4095ul) & ~4095ul);
+        if (pad_end > g_arena_cart_cap) pad_end = g_arena_cart_cap;
+        for (uint32_t off = 0ul; off < (uint32_t)pad_end; off += 256ul) {
+            if (off < fsize) {
+                uint16_t avail = (fsize - off > 256ul) ? 256u : (uint16_t)(fsize - off);
+                UosSpiRead(1u, (uint16_t)off, g_rx_buf, avail);
+                if (avail < 256u) memset(g_rx_buf + avail, 0xFFu, (size_t)(256u - avail));
+            } else {
+                memset(g_rx_buf, 0xFFu, 256u);
+            }
+            if (!cp_arena_load_ram(SLOT_CART, COPROC_BUF_RAW, pad_end, (uint16_t)off, g_rx_buf, 256u, 0u)) {
                 ok = 0u; break;
             }
         }
+        if (ok) g_use_flash_cart = 0u;
     }
+    if (ok) ok = coleco_install_mem_map();
     if (ok) ok = coleco_reset_machine();
 
     g_cp_ready = prev_ready;
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+    g_video_off = 0u;
 
     if (ok) {
         g_cart_loaded = 1u;
@@ -1304,7 +1471,7 @@ static uint8_t emunet_download_pub_rom(uint8_t sel) {
     if (sel >= g_pub_count) return 0u;
     const pub_rom_t *e = &g_pub_roms[sel];
     if (e->size < 512ul || e->size > 32768ul) return 0u;
-    uint32_t off = 0ul;
+    uint32_t off = 0ul, crc = 0xFFFFFFFFul;
     uint8_t retries = 0u;
     while (off < e->size) {
         uint8_t req[8];
@@ -1325,6 +1492,7 @@ static uint8_t emunet_download_pub_rom(uint8_t sel) {
                         uint16_t n = (uint16_t)(dl - 6u);
                         if (off + n > e->size) n = (uint16_t)(e->size - off);
                         UosSpiWrite(1u, (uint16_t)off, d + 6u, n);
+                        crc = crc32_update(crc, d + 6u, n);
                         off += n;
                         got = 1u;
                         retries = 0u;
@@ -1335,7 +1503,7 @@ static uint8_t emunet_download_pub_rom(uint8_t sel) {
         }
         if (!got && ++retries >= 5u) return 0u;
     }
-    return coleco_load_cart_from_spiram(e->size, e->name);
+    return coleco_load_cart_from_spiram(e->size, ~crc, e->name);
 }
 
 /* =========================================================================
@@ -1438,6 +1606,7 @@ static void browser_enter_tab(uint8_t tab) {
 
 static void run_sd_browser(void) {
     /* Pause audio output cleanly while in browser */
+    coleco_drain_async();
     uint8_t saved_loaded = g_cart_loaded;
     g_cart_loaded = 0u;
     UosAudioService();
@@ -1570,43 +1739,25 @@ int main(void) {
     /* Open 16-color SD Cartridge Browser so user can pick WAR2014.ROM (or any .ROM/.COL) */
     run_sd_browser();
 
-    /* Main 60 Hz Pipelined ColecoVision Emulation Loop:
-     *   - Active video (13.2 ms): ATmega644 scans out 16-color SPI RAM while
-     *     ESP8266 executes 59,659 Z80 cycles + TMS9918A GPU render in parallel!
-     *   - VBlank (3.4 ms): Pull FAST16 ADPCM4 audio + dirty 4bpp GPU strips,
-     *     push controllers, and launch next NO_ACK Z80 frame! */
+    /* Main 60 Hz Pipelined ColecoVision Emulation Loop (Wave 2 FRAME_SYNC + DEFER_RSP) */
     for (;;) {
         UosAudioWaitFrame();
 
-        /* 1. Render & double-buffer 262 samples of SN76489 PSG audio (FAST16 ADPCM4) */
-        UosAudioService();
-
-        /* 2. Read 8-byte VM status from the frame that finished during active video */
-        {
-            coproc_cmd_cpu_mem_io_t mio = { COPROC_MEM_OP_READ, 0u, 0x4000u, 8u, 0u };
-            if (cp_send_cmd(COPROC_CMD_CPU_MEM_IO, &mio, sizeof(mio), COPROC_RSP_CPU_MEM) &&
-                g_rx.hdr.length >= (uint16_t)(sizeof(coproc_rsp_cpu_mem_t) + 8u)) {
-                const uint8_t *st = ucp_avr_rx_payload(&g_rx) + sizeof(coproc_rsp_cpu_mem_t);
-                uint8_t dmin = st[5];
-                uint8_t dmax = st[6];
-                uint8_t dcnt = st[7];
-                if (dcnt > 0u && dmin < COLECO_GAME_H && dmax >= dmin) {
-                    coleco_mark_dirty_range(dmin, dmax);
-                }
-            }
-        }
-
-        /* 3. Stream dirty 4bpp GPU strips into Bank 0 SPI RAM within VBlank budget */
-        coleco_stream_gpu_budget();
-
-        /* 4. Poll PS/2 keyboard + SNES gamepads */
+        /* 1. Poll PS/2 keyboard + SNES gamepads */
         kb_poll_ps2();
         uint16_t j0 = poll_joypad_port(0u);
         uint16_t j0_edge = (uint16_t)(j0 & (uint16_t)~g_prev_joy0);
         g_prev_joy0 = j0;
         uint16_t j1 = g_kb_ps2_present ? 0u : poll_joypad_port(1u);
 
-        if ((j0_edge & BTN_SELECT) || g_kb_menu_req) {
+        if (g_hud_toast_tmr && --g_hud_toast_tmr == 0u) {
+            g_hud_toast = 0u;
+            draw_hud_bar();
+        }
+
+        if ((j0_edge & BTN_SELECT) && (j0 & (BTN_SL | BTN_SR))) {
+            coleco_quick_snap((j0 & BTN_SR) ? 1u : 0u);
+        } else if ((j0_edge & BTN_SELECT) || g_kb_menu_req) {
             g_kb_menu_req = 0u;
             run_sd_browser();
             continue;
@@ -1615,19 +1766,7 @@ int main(void) {
         encode_coleco_pad(j0, g_kb_joy_mask, g_kb_f2_down, g_kb_kp_code, &g_host_in[0], &g_host_in[1]);
         encode_coleco_pad(j1, 0u, 0u, 0x0Fu, &g_host_in[2], &g_host_in[3]);
 
-        /* 5. Push 8-byte controller block + launch next 59,659-cyc Z80 frame (NO_ACK)
-         *    so Z80 + TMS9918A GPU run IN PARALLEL with active video scanout! */
-        (void)cp_arena_load_ram(SLOT_VM_DATA, COPROC_BUF_RAW, COLECO_IO_VM_DATA_BYTES,
-                                COLECO_IO_VM_host_in, g_host_in, 8u, 1u);
-        g_host_in[4] = 0u;
-        {
-            coproc_cmd_cpu_step_t st;
-            st.cycle_budget = COLECO_FRAME_CYC;
-            st.out_offset = 0u;
-            st.out_bytes = 0u;
-            (void)cp_send_cmd_flags(COPROC_CMD_CPU_STEP,
-                                    (uint8_t)(COPROC_FLAG_NO_CRC | COPROC_FLAG_NO_ACK),
-                                    &st, sizeof(st), 0u);
-        }
+        /* 2. Single-roundtrip VBlank FRAME_SYNC (async + audio + video) + DEFER_RSP next step */
+        coleco_vblank_exchange();
     }
 }
