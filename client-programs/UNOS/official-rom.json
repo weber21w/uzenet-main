@@ -1,7 +1,7 @@
 {
   "room_rom_id": "UNOS0002",
-  "build": 11,
+  "build": 12,
   "title": "UzenetOS (UNOS)",
   "file_name": "UNOS.UZE",
-  "description": "SymbOS-class 288x216 4+4 split-palette Console Hub & Workstation OS for Uzebox accelerated by the UzeNet ESP8266 Coprocessor. Build 11 packs 56 embedded UNPK VM apps including Autonomous AI Agent Studio (AGENT.UAP — Gemini/OpenAI/Anthropic/Ollama agent inside UNOS building real Mode 1 & Mode 3 .UZE games, .UAP apps & Python scripts directly in H:/), plus external Computer-Use & Hub MCP Server (unos_mcp_server.py), Mode 3 Sprite SDK + H:/UZEBOX/ multi-file includes in Uzebox Game Studio, Project Gutenberg E-Book Reader, Podcast & Custom RSS Player, Sandboxed Python 3 REPL, Live Stock & Crypto Ticker, Real FreeDOS 8086 PC, UzeNet SIP/VoIP Phone Dialer, WebSDR RF Scanner, Net & HW Diagnostics, UK ISO-102 Keyboard, Live Weather/Radar, Teletext P100-P600, UzeMail, Clock/Cal/Pomodoro, Chiptune Jukebox, Instant PNG Screenshots, Z-Machine Interactive Fiction, BBS Dialer, Spotlight Quick Launcher, Mac Plus, ROM Store, and more."
+  "description": "SymbOS-class 288x216 4+4 split-palette Console Hub & Workstation OS for Uzebox accelerated by the UzeNet ESP8266 Coprocessor. Build 12 upgrades Retro Web into a live UzeNetBrowser v2 (Playwright Chromium) Visual + Reader browser (80x44 4-color / 240x132 maximized, real clicks, scrolling & forms) and upgrades Calendar into a persistent Day-Planner (H:/.unos_cal.json event notes), alongside 56 embedded apps including UzeCalc Spreadsheet, Autonomous AI Agent Studio, External MCP Server, Uzebox Game Studio (Mode 1 & Mode 3 SDK), Project Gutenberg E-Books, Podcast/RSS, Sandboxed Python 3, Stock/Crypto Ticker, FreeDOS 8086 PC, UzeNet SIP Phone, WebSDR Scanner, Net & HW Diagnostics, Live Weather/Radar, Teletext, UzeMail, Jukebox, Mac Plus, ROM Store, and more."
 }

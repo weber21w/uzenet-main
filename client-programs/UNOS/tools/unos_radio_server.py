@@ -47,6 +47,7 @@ import unos_services_b8 as _usvc8
 import unos_services_b9 as _usvc9
 import unos_services_b10 as _usvc10
 import unos_services_b11 as _usvc11
+import unos_services_b12 as _usvc12
 try:
     import fcntl
     import pty
@@ -3524,6 +3525,8 @@ class Stream4TelnetSession:
         self.podcast: _usvc10.PodcastSession | None = None
         self.pyrepl: _usvc10.PythonRepl80Session | None = None
         self.agent: _usvc11.Agent80Session | None = None
+        self.web2: _usvc12.Web2BridgeSession | None = None
+        self.calendar: _usvc12.CalendarSession | None = None
         self.wb_joined = False
 
     def _push_mail_unread(self, cnt: int):
@@ -3598,6 +3601,10 @@ class Stream4TelnetSession:
         if getattr(self, "freedos", None) is not None:
             self.freedos.close()
             self.freedos = None
+        if getattr(self, "web2", None) is not None:
+            self.web2.close()
+            self.web2 = None
+        self.calendar = None
         self.netdiag = None
         self.websdr = None
         self.ticker = None
@@ -4500,6 +4507,16 @@ class Stream4TelnetSession:
                 self.podcast = _usvc10.PodcastSession(self._send_raw, self._get_user, NETFS, self.radio_src)
                 self.bbs_line.clear()
                 self.emit(b"O")
+            elif low == "web2":
+                self.mode = "web2"
+                self.web2 = _usvc12.Web2BridgeSession(self._send_raw)
+                self.bbs_line.clear()
+                self.emit(b"O")
+            elif low == "calendar":
+                self.mode = "calendar"
+                self.calendar = _usvc12.CalendarSession(self._send_raw, self._get_user, NETFS)
+                self.bbs_line.clear()
+                self.emit(b"O")
             elif low.startswith("tui:"):
                 self.mode = "tui_uzespy"
                 self.tui_tab = 0
@@ -4732,6 +4749,24 @@ class Stream4TelnetSession:
                         self.bbs_line.clear()
                         if ln:
                             self.podcast.handle_cmd(ln)
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 96:
+                        self.bbs_line.append(b)
+            elif self.mode == "web2" and self.web2 is not None:
+                for b in data:
+                    if b in (10, 13):
+                        ln = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if ln:
+                            self.web2.handle_cmd(ln)
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 96:
+                        self.bbs_line.append(b)
+            elif self.mode == "calendar" and self.calendar is not None:
+                for b in data:
+                    if b in (10, 13):
+                        ln = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if ln:
+                            self.calendar.handle_cmd(ln)
                     elif 32 <= b <= 126 and len(self.bbs_line) < 96:
                         self.bbs_line.append(b)
             elif self.mode == "wboard":
