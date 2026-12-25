@@ -22,5 +22,6 @@ Even if an application doesn't actively use ESP-NOW, `libnet80211 :: esp_wifi_st
 ## Key Observations
 
 - **Interrupt masking**: Every one of the 17 public entry points in `espnow.S` uses `rsil aX, 3` / `wsr.ps aX` around calls into `manatick.S` peer/state tables. None use `ets_delay_us()`.
+- **Hardware MAC filter MMIO (`manatick.S :: mt_init` / `mt_deinit`)**: The single MMIO register touched by `libespnow.a` is **`0x3FF2006C`** (`WDEV + 0x6C`, Wi-Fi MAC RX filter control). `mt_init()` clears bits `2` (`~0x4`) and `10` (`~0x400`) so ESP-NOW vendor-action frames pass hardware MAC filtering, registers vendor-action RX/key callbacks (`register_ieee80211_action_vendor_spec_cb`, `register_ieee80211_action_vendor_get_key_cb`, `ppRegisterTxCallback`), and wakes RF via `pm_goto_rf_on_set_old_state()`; `mt_deinit()` restores `0x3FF2006C`, frees the peer linked list, unregisters callbacks, and calls `pm_goto_rf_old_state()`.
 - **Wi-Fi integration**: Built atop `libnet80211 :: ieee80211_action_vendor.o` (`ieee80211_send_action_vendor_spec`, `ieee80211_recv_action_vendor_spec`) and `libnet80211 :: ieee80211_crypto_ccmp.o` (`ieee80211_decrypt_espnow_pkt`).
 - **UzeNet impact**: Zero background overhead when idle; only `esp_now_deinit()` runs during `esp_wifi_stop()` (which returns immediately if not initialized).
