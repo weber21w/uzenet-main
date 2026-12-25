@@ -3525,6 +3525,10 @@ class Stream4TelnetSession:
         self.netmenu: _usvc15.NetMenuSession | None = None
         self.docs: _usvc15.DocsSession | None = None
         self.notes: _usvc15.NotesSession | None = None
+        self.find_svc: _usvc15.FindSession | None = None
+        self.print_svc: _usvc15.PrintSession | None = None
+        self.profile_svc: _usvc15.ProfileSession | None = None
+        self.pkgstore: _usvc15.PkgStoreSession | None = None
         self.weather: _usvc2.WeatherSession | None = None
         self.jukebox: _usvc2.JukeboxSession | None = None
         self.teletext: _usvc2.Teletext80Session | None = None
@@ -3618,6 +3622,10 @@ class Stream4TelnetSession:
         self.netmenu = None
         self.docs = None
         self.notes = None
+        self.find_svc = None
+        self.print_svc = None
+        self.profile_svc = None
+        self.pkgstore = None
         if getattr(self, "zfiction", None) is not None:
             self.zfiction.close()
             self.zfiction = None
@@ -4680,6 +4688,26 @@ class Stream4TelnetSession:
                 self.bbs_line.clear()
                 self.mode = "notes"
                 self.emit(b"O")
+            elif low == "find":
+                self.find_svc = _usvc15.FindSession(self._get_user, NETFS)
+                self.bbs_line.clear()
+                self.mode = "find"
+                self.emit(b"O")
+            elif low == "print":
+                self.print_svc = _usvc15.PrintSession(self._get_user, NETFS)
+                self.bbs_line.clear()
+                self.mode = "print"
+                self.emit(b"O")
+            elif low == "profile":
+                self.profile_svc = _usvc15.ProfileSession(self._get_user, NETFS)
+                self.bbs_line.clear()
+                self.mode = "profile"
+                self.emit(b"O")
+            elif low == "pkgstore":
+                self.pkgstore = _usvc15.PkgStoreSession(pathlib.Path(__file__).resolve().parent, NETFS)
+                self.bbs_line.clear()
+                self.mode = "pkgstore"
+                self.emit(b"O")
             elif low in ("fujinet:lobby", "fujinet:fujitzee", "fujinet:5card", "fujinet:holdem", "fujinet:fujirkle", "fujinet:barrage"):
                 self.fn_svc = low.split(":", 1)[1]
                 self.bbs_line.clear()
@@ -4952,6 +4980,46 @@ class Stream4TelnetSession:
                         self.bbs_line.clear()
                         if ln:
                             self._fn_emit_pkt(self.notes.handle_cmd(ln))
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 96:
+                        self.bbs_line.append(b)
+            elif self.mode == "find" and self.find_svc is not None:
+                for b in data:
+                    if b in (10, 13):
+                        ln = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if ln:
+                            self._fn_emit_pkt(self.find_svc.handle_cmd(ln))
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 96:
+                        self.bbs_line.append(b)
+            elif self.mode == "print" and self.print_svc is not None:
+                for b in data:
+                    if b in (10, 13):
+                        ln = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if ln:
+                            res = self.print_svc.handle_cmd(ln)
+                            if res is not None:
+                                self._fn_emit_pkt(res)
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 96:
+                        self.bbs_line.append(b)
+            elif self.mode == "profile" and self.profile_svc is not None:
+                for b in data:
+                    if b in (10, 13):
+                        ln = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if ln:
+                            res = self.profile_svc.handle_cmd(ln)
+                            if res is not None:
+                                self._fn_emit_pkt(res)
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 96:
+                        self.bbs_line.append(b)
+            elif self.mode == "pkgstore" and self.pkgstore is not None:
+                for b in data:
+                    if b in (10, 13):
+                        ln = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if ln:
+                            self._fn_emit_pkt(self.pkgstore.handle_cmd(ln))
                     elif 32 <= b <= 126 and len(self.bbs_line) < 96:
                         self.bbs_line.append(b)
             elif self.mode == "shell" and self.sh_fd is not None:

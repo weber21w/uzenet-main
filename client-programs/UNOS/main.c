@@ -952,6 +952,7 @@ static void cp_scrollbar(int16_t x, uint8_t y, uint8_t h, uint8_t scroll, uint8_
 #define WIN_MAX    (1u << 2)
 #define WIN_SNAP   (1u << 3)
 
+#define APP_UAPP2   0u
 #define APP_FILES   0u
 #define APP_CTRL    1u
 #define APP_CMD     2u
@@ -978,9 +979,9 @@ typedef struct {
 } WmWindow;
 
 static const char win_titles_pgm[] PROGMEM =
-    "Files\0Control Panel\0Command Prompt\0Music / Radio\0Apps / VM\0";
+    "App 2\0Control Panel\0Command Prompt\0Music / Radio\0Apps / VM\0";
 static const char win_tabs_pgm[NUM_WINS][6] PROGMEM = {
-    "Files", "Ctrl", "Cmd", "Radio", "App"
+    "App2", "Ctrl", "Cmd", "Radio", "App"
 };
 static PGM_P pgm_nth(PGM_P p, uint8_t idx) __attribute__((noinline));
 static PGM_P pgm_nth(PGM_P p, uint8_t idx) {
@@ -989,12 +990,17 @@ static PGM_P pgm_nth(PGM_P p, uint8_t idx) {
 }
 
 static WmWindow wins[NUM_WINS] = {
-    {  42,   6, 154, 122,  42,   6, 154, 122, 140,  96, 0        }, /* Files (now FILES.UAP) */
+    {  98,  60, 186, 128,  98,  60, 186, 128, 176, 120, 0        }, /* App 2 (Dual VM Slot) */
     {  54,  10, 184, 134,  54,  10, 184, 134, 180, 130, 0        }, /* Ctrl */
     {  88,  58, 190, 128,  88,  58, 190, 128, 178, 118, WIN_OPEN }, /* Cmd */
     { 114,  38, 156, 110, 114,  38, 156, 110, 152, 108, 0        }, /* Music */
     {  42,   6, 186, 128,  42,   6, 186, 128, 176, 120, 0        }  /* Apps/VM */
 };
+static uint8_t uapp_act_win = APP_UAPP;
+static char    uapp_s_name[2][10];
+static char    uapp_s_title[2][12];
+static uint8_t is_vm_win(uint8_t id) { return (uint8_t)(id == APP_UAPP || id == APP_UAPP2); }
+static uint8_t vm_slot_of(uint8_t id) { return (uint8_t)(id == APP_UAPP2); }
 static uint8_t zorder[NUM_WINS] = {
     APP_CTRL, APP_MUSIC, APP_UAPP, APP_CMD, APP_FILES
 };
@@ -1326,6 +1332,23 @@ static void raise_window(uint8_t id) {
 }
 
 static void launch_unpk_app(PGM_P name_p) __attribute__((noinline));
+static uint8_t uapp_load_any(const char *nm) __attribute__((noinline));
+static uint8_t uapp_load_any(const char *nm) {
+    uint8_t r = uapp_load_embedded(nm);
+    if (r >= 2u) return r;
+    char fn[13]; strncpy(fn, nm, 8u); fn[8] = 0; strcat_P(fn, PSTR(".UAP"));
+    return unfs_read_file_spi(fn, UNFS_DATA_SPI, UNFS_BLK_SZ) ? uapp_run_from_spi(UNFS_DATA_SPI, fn, NULL) : 0u;
+}
+static void uapp_switch_to(uint8_t id) __attribute__((noinline));
+static void uapp_switch_to(uint8_t id) {
+    if (!is_vm_win(id) || id == uapp_act_win) return;
+    uint8_t sl = vm_slot_of(id);
+    if (!uapp_s_name[sl][0]) return;
+    uapp_act_win = id;
+    (void)uapp_load_any(uapp_s_name[sl]);
+    mark_win_dirty(id);
+}
+
 static void open_or_focus_win(uint8_t id) __attribute__((noinline));
 static void open_or_focus_win(uint8_t id) {
     if (id == APP_CTRL || id == APP_MUSIC) {
@@ -1337,6 +1360,7 @@ static void open_or_focus_win(uint8_t id) {
     wins[id].flags |= WIN_OPEN;
     wins[id].flags &= (uint8_t)~WIN_MIN;
     if (id == APP_UAPP && !uapp_loaded) uapp_init_z80_shell();
+    if (is_vm_win(id) && id != uapp_act_win) uapp_switch_to(id);
     raise_window(id);
     if (!was_vis) sfx_play(SFX_OPEN);
 }
@@ -1356,11 +1380,13 @@ static void osk_toggle(void) {
 
 static void uapp_activate(uint8_t r) __attribute__((noinline));
 static void uapp_activate(uint8_t r) {
+    uint8_t wid = uapp_act_win;
     if (r == 2u) {
-        wins[APP_UAPP].flags &= (uint8_t)~WIN_MAX;
-        wins[APP_UAPP].w = 186u; wins[APP_UAPP].h = 128u;
+        wins[wid].flags &= (uint8_t)~WIN_MAX;
+        wins[wid].w = 186u; wins[wid].h = 128u;
     }
-    open_or_focus_win(APP_UAPP);
+    memcpy(uapp_s_title[vm_slot_of(wid)], uapp_gui_title, 12u);
+    open_or_focus_win(wid);
     if (r == 3u) {
         term80_enter_app(TERM80_Y0, TERM80_Y1, 0xFFu, 0xFFu, 1u);
         (void)uapp_step_vm_gui(0, 0, 0, 0, 0u);
@@ -1408,15 +1434,17 @@ static uint8_t sub_menu_y(uint8_t cat) {
 
 static void launch_app_by_name(const char *nm) __attribute__((noinline));
 static void launch_app_by_name(const char *nm) {
-    uint8_t r = uapp_load_embedded(nm);
-    if (r >= 2u) { uapp_activate(r); return; }
-    /* Also allow launching user-installed .UAP apps directly from U:/ UNOSFS */
-    char fn[13]; strncpy(fn, nm, 8u); fn[8] = 0; strcat_P(fn, PSTR(".UAP"));
-    if (unfs_read_file_spi(fn, UNFS_DATA_SPI, UNFS_BLK_SZ)) {
-        r = uapp_run_from_spi(UNFS_DATA_SPI, fn, NULL);
-        if (r >= 2u) { uapp_activate(r); return; }
+    uint8_t tgt = APP_UAPP;
+    if (wins[APP_UAPP].flags & WIN_OPEN) {
+        if (ci_eq_ram(nm, uapp_s_name[0])) tgt = APP_UAPP;
+        else if (!(wins[APP_UAPP2].flags & WIN_OPEN) || ci_eq_ram(nm, uapp_s_name[1])) tgt = APP_UAPP2;
+        else tgt = uapp_act_win;
     }
-    open_or_focus_win(APP_UAPP);
+    uapp_act_win = tgt;
+    strncpy(uapp_s_name[vm_slot_of(tgt)], nm, 9u);
+    uapp_s_name[vm_slot_of(tgt)][9] = 0;
+    uint8_t r = uapp_load_any(nm);
+    if (r >= 2u) uapp_activate(r); else open_or_focus_win(tgt);
 }
 
 static void launch_sub_item(uint8_t cat, uint8_t idx) __attribute__((noinline));
@@ -1542,6 +1570,13 @@ static uint16_t uapp_hub_mbox(uint8_t cmd, uint8_t arg1, uint16_t foff, uint8_t 
         &cur_theme, &cur_wallpaper, &uze_return_en, &uze_skip_warn,
         &uze_hide_pres, &sfx_en, &saver_opt, (uint8_t *)&clk_tz_hr
     };
+    if (arg1 == 2u) {
+        for (uint8_t i = 0u; i < 6u; i++) {
+            char pn[10]; desk_pin_get(i, pn);
+            memcpy(buf + i * 8u, pn, 8u);
+        }
+        *up = 1u; return 48u;
+    }
     if (!arg1) {
         for (uint8_t i = 0u; i < 8u; i++) buf[i] = *(uint8_t *)pgm_read_word(&pv[i]);
         buf[8] = coproc_flash_ok; buf[9] = net_online_cnt;
@@ -1579,6 +1614,9 @@ static uint16_t uapp_hub_mbox(uint8_t cmd, uint8_t arg1, uint16_t foff, uint8_t 
                         (uint16_t)mod_u8(music_track, MUSIC_NUM_TRACKS) * 16u), buf + 1u, 16u);
         break;
     case 22u: memcpy(toast_txt, buf, 19u); toast_txt[19] = 0; toast_ttl = 3u; toast_dirty(); break;
+    case 23u:
+        if (v < 6u) { buf[10] = 0; desk_pin_set(v, (const char *)(buf + 1u)); mark_dirty_rect(0, 0, 40, UZEOS_TASKBAR_Y); }
+        break;
     case 16u: radio_mode = 1u; if ((v != 0u) != music_playing) music_toggle_play(); break;
     case 17u: mail_unread = v; if (!v) net_unread = 0u; mark_dirty_taskbar(); break;
     case 18u: ra_set_mode(v); mark_dirty_taskbar(); break;
@@ -2303,8 +2341,9 @@ static void cmd_execute(const char *line) {
     }
 
     if (cid == 19 || cid == 21) { launch_unpk_app(PSTR("MON")); goto end_cmd; }
-    if (cid == 27) { launch_unpk_app(PSTR("MUSIC")); goto end_cmd; }
-    if (cid == 52) { launch_unpk_app(PSTR("SETTINGS")); goto end_cmd; }
+    if (cid == 25 || cid == 26 || cid == 27 || cid == 28) { launch_unpk_app(PSTR("MUSIC")); goto end_cmd; }
+    if (cid == 24 || cid == 29 || cid == 52) { launch_unpk_app(PSTR("SETTINGS")); goto end_cmd; }
+    if (cid == 53) { launch_unpk_app(PSTR("PROFILE")); goto end_cmd; }
 
     switch (cid) {
     case 9: case 10:
@@ -2350,28 +2389,6 @@ static void cmd_execute(const char *line) {
         else { msg = PSTR("Get..."); net_pkg_install(ci_pfx_P(arg, PSTR("install ")) ? arg + 8 : arg); }
         break;
     case 22: save_all_to_flash(); msg = coproc_flash_ok ? s_ok_P : s_err_P; break;
-    case 24:
-        if (*arg >= '0' && *arg < (char)('0' + NUM_WALLPAPERS)) cur_wallpaper = (uint8_t)(*arg - '0');
-        else if (ci_eq_P(arg, PSTR("off"))) cur_wallpaper = 0u;
-        else if (*arg) { cur_wallpaper = WP_CUSTOM_IMG; if (!ci_eq_P(arg, PSTR("img"))) { net_img_fetch(arg); break; } }
-        else break;
-        mark_dirty_all();
-        break;
-    case 25: case 26: case 28: {
-        uint8_t is_rad = (uint8_t)(cid == 25);
-        if (cid == 28 || (is_rad && ci_eq_P(arg, PSTR("stop")))) {
-            music_playing = 0u; if (radio_mode) radio_close_stream();
-        } else {
-            if (*arg >= '1' && *arg <= '7') { music_track = (uint8_t)(*arg - '1'); uos_coproc_music_trk = music_track; }
-            if (!is_rad && radio_mode) radio_close_stream();
-            radio_mode = is_rad; uos_coproc_radio_mode = is_rad; music_playing = 1u;
-            if (is_rad) radio_open_stream();
-        }
-        uos_coproc_music_play = music_playing;
-        msg = music_playing ? (is_rad ? PSTR("Radio ON") : PSTR("Synth ON")) : s_stop_P;
-        break;
-    }
-    case 29: { const char *p = arg; uint16_t ti = parse_u16(&p); if (ti < NUM_THEMES) apply_theme((uint8_t)ti); break; }
     case 30: msg = umx_connect_target(arg) ? s_ok_P : s_err_P; break;
     case 31: case 32: case 33:
         if (cid == 31 || (cid == 33 && *arg == '8')) term80_enter(); else term80_exit();
@@ -2399,18 +2416,6 @@ static void cmd_execute(const char *line) {
         else unos_reboot_to_bl6(cid == 50 ? 0u : uze_return_en,
                                 cid == 50 ? NULL : arg,
                                 (cid == 51 && uze_return_en) ? 2u : 0u);
-        break;
-    case 53:
-        if (ci_eq_P(arg, PSTR("reset"))) {
-            desk_pin_reset(); mark_dirty_rect(0, 0, 40, UZEOS_TASKBAR_Y); msg = s_ok_P;
-        } else {
-            char s1[13], s2[13]; parse_two_args(arg, s1, s2, NULL);
-            if (s1[0] >= '1' && s1[0] <= '6' && s2[0]) {
-                desk_pin_set((uint8_t)(s1[0] - '1'), s2);
-                mark_dirty_rect(0, 0, 40, UZEOS_TASKBAR_Y);
-                msg = s_ok_P;
-            } else msg = PSTR("pin 1-6 app|reset");
-        }
         break;
     }
 end_cmd:
@@ -2445,7 +2450,7 @@ static void draw_window(uint8_t id, uint8_t is_top) {
         if (!cp_clip_intersect(0, 0, UZEOS_SCREEN_W, UZEOS_TASKBAR_Y)) return;
         cp_panel(x, y, ww, wh, 2, (uint8_t)!(w->flags & (WIN_MAX | WIN_SNAP)));
         cp_rect((int16_t)(x + 2), (uint8_t)(y + 2u), (uint16_t)(ww - 4), 11, is_top ? 3u : 0u);
-        const char *rt = (id == APP_UAPP && uapp_mode == UAPP_MODE_VM_GUI) ? uapp_gui_title : NULL;
+        const char *rt = is_vm_win(id) ? ((id == uapp_act_win && uapp_mode == UAPP_MODE_VM_GUI) ? uapp_gui_title : uapp_s_title[vm_slot_of(id)]) : NULL;
         if (rt) dw_text(5, 4, rt, 1);
         else dw_text_P(5, 4, pgm_nth(win_titles_pgm, id), 1);
 
@@ -2472,7 +2477,11 @@ static void draw_window(uint8_t id, uint8_t is_top) {
             cp_scrollbar((int16_t)(x + (int16_t)ww - 15), (uint8_t)(y + 17u), 88, cmd_scroll, 8u, cmd_line_cnt);
         }
         if (cur_dy1 > (uint8_t)(y + 106u)) dw_btn_bar(108, 13, btns_cmd_pgm, 5u, 0u);
-    } else if (id == APP_UAPP) {
+    } else if (is_vm_win(id)) {
+        if (id != uapp_act_win) {
+            dw_text_P(12, 32, PSTR("Click to focus VM"), 3);
+            return;
+        }
         if (uapp_mode == UAPP_MODE_VM_GUI) {
             draw_flush();
             uint8_t k = uapp_gui_key, p = uapp_gui_pad, tk = uapp_gui_tick_ev;
@@ -2835,7 +2844,7 @@ static uint8_t coproc_frame_sync_pull(uint8_t start_strip, uint8_t inc_async) {
         uint8_t st = pl[off + sizeof(*vr) + 7u];
         if (vr->status == COPROC_VM_STATUS_NO_FUEL || (st & 0x80u)) {
             uapp_gui_tick_ev = 1u;
-            if (saver_auto) mark_dirty_all(); else mark_win_sub(APP_UAPP, 4, 16, 0, 0);
+            if (saver_auto) mark_dirty_all(); else mark_win_sub(uapp_act_win, 4, 16, 0, 0);
         } else {
             uapp_gui_want_tick = (uint8_t)((st & 0x02u) != 0u);
         }
@@ -3148,14 +3157,14 @@ static void handle_key(uint8_t key, uint8_t mods) {
             if (r == 2u) cmd_submit_input();
             else if (r == 1u) { if (term80_active) term80_format_prompt(); else mark_cmd_prompt_dirty(); }
         }
-    } else if (top == APP_UAPP && uapp_mode == UAPP_MODE_VM_GUI) {
+    } else if (top == uapp_act_win && uapp_mode == UAPP_MODE_VM_GUI) {
         uint8_t vk = key;
         if ((mods & UOS_MOD_CTRL) && lk >= 'a' && lk <= 'z') vk = (uint8_t)(lk - 'a' + 1u);
-        uapp_gui_key = vk; mark_win_sub(APP_UAPP, 4, 16, 0, 0);
-    } else if (top == APP_UAPP && uapp_mode == UAPP_MODE_Z80_SHELL) {
+        uapp_gui_key = vk; mark_win_sub(uapp_act_win, 4, 16, 0, 0);
+    } else if (top == uapp_act_win && uapp_mode == UAPP_MODE_Z80_SHELL) {
         uint8_t r = key_edit_line(key, uapp_in, &uapp_in_len, sizeof(uapp_in));
         if (r == 2u) { char rb[22]; memcpy(rb, uapp_in, sizeof(rb)); uapp_in_len = 0; uapp_in[0] = 0; z80_execute_cmd(rb); }
-        else if (r == 1u) mark_win_dirty(APP_UAPP);
+        else if (r == 1u) mark_win_dirty(uapp_act_win);
     }
 }
 
@@ -3269,13 +3278,13 @@ static void handle_pointer(const UosPointerInput *p) {
             return;
         }
         WmWindow *w = &wins[id];
-        if (drag_mode == DRAG_APP && id == APP_UAPP && uapp_mode == UAPP_MODE_VM_GUI &&
+        if (drag_mode == DRAG_APP && id == uapp_act_win && uapp_mode == UAPP_MODE_VM_GUI &&
             uapp_gui_kind == UAPP_KIND_VM_APP) {
             int16_t rx = (int16_t)(px - w->x), ry = (int16_t)py - (int16_t)w->y;
             if (rx >= 4 && rx < (int16_t)w->w - 4 && ry >= 16 && ry < (int16_t)w->h - 4 &&
                 ((uint8_t)rx != uapp_gui_mx || (uint8_t)ry != uapp_gui_my)) {
                 uapp_gui_mx = (uint8_t)rx; uapp_gui_my = (uint8_t)ry; uapp_gui_mbtn = 4u;
-                mark_win_sub(APP_UAPP, 4, 16, 0, 0);
+                mark_win_sub(uapp_act_win, 4, 16, 0, 0);
             }
         } else if (drag_mode == DRAG_MOVE) {
             uint16_t mw = (w->flags & WIN_SNAP) ? (uint16_t)w->rw : w->w;
@@ -3451,7 +3460,10 @@ static void handle_pointer(const UosPointerInput *p) {
         if (!(w->flags & WIN_OPEN) || (w->flags & WIN_MIN)) continue;
         if (px < w->x || px >= wx1 || py < w->y || py >= (uint8_t)(w->y + w->h)) continue;
 
-        if (id != top_visible_win()) raise_window(id);
+        if (id != top_visible_win()) {
+            if (is_vm_win(id) && id != uapp_act_win) uapp_switch_to(id);
+            raise_window(id);
+        }
 
         uint8_t ux = (uint8_t)(px - w->x), uy = (uint8_t)(py - w->y);
         uint8_t wh8 = w->h;
@@ -3486,7 +3498,7 @@ static void handle_pointer(const UosPointerInput *p) {
                     cmd_paste_clip();
                 }
             }
-        } else if (id == APP_UAPP && uapp_mode == UAPP_MODE_VM_GUI && (pressed_a || pressed_b)) {
+        } else if (id == uapp_act_win && uapp_mode == UAPP_MODE_VM_GUI && (pressed_a || pressed_b)) {
             if (uapp_gui_kind == UAPP_KIND_VM_APP) {
                 uapp_gui_mx = ux; uapp_gui_my = uy;
                 uapp_gui_mbtn = (uint8_t)((pressed_a ? 1u : 0u) | (pressed_b ? 2u : 0u));
@@ -3498,10 +3510,10 @@ static void handle_pointer(const UosPointerInput *p) {
                 int16_t ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
                 uapp_gui_pad = (ax > ay) ? ((dx < 0) ? 4u : 8u) : ((dy < 0) ? 1u : 2u);
             }
-            mark_win_sub(APP_UAPP, 4, 16, 0, 0);
-        } else if (id == APP_UAPP && pressed_a && uy >= 17u && uy < 31u) {
+            mark_win_sub(uapp_act_win, 4, 16, 0, 0);
+        } else if (id == uapp_act_win && pressed_a && uy >= 17u && uy < 31u) {
             int8_t b = hit_btn_bar(ux, btns_uapp_pgm, 3u);
-            if (b == 0) { uapp_init_z80_shell(); mark_win_dirty(APP_UAPP); }
+            if (b == 0) { uapp_init_z80_shell(); mark_win_dirty(uapp_act_win); }
             else if (b == 1) { launch_unpk_app(PSTR("SOKOBAN")); }
             else if (b == 2) { open_or_focus_win(APP_CMD); term80_enter(); }
         }
@@ -3820,17 +3832,17 @@ int main(void) {
             static uint8_t uapp_tick = 0u;
             uint8_t top = top_visible_win();
             uint8_t cadence = radio_live ? 10u : (uos_coproc_fsync ? 2u : 4u);
-            if (top == APP_UAPP && uapp_mode == UAPP_MODE_VM_GUI &&
+            if (top == uapp_act_win && uapp_mode == UAPP_MODE_VM_GUI &&
                 ((uapp_gui_want_tick && ++uapp_tick >= cadence) || (tnet_conn && tnet_rx_avail()))) {
                 uapp_tick = 0u;
                 if (uos_coproc_fsync && fb_band_h == UZEOS_SCREEN_H && !radio_live && !tnet_conn && !uapp_gui_reset) {
-                    (void)uapp_step_vm_gui(saver_auto ? 0 : wins[APP_UAPP].x,
-                                           saver_auto ? 0 : (int16_t)wins[APP_UAPP].y, 0u, 0u, 3u);
+                    (void)uapp_step_vm_gui(saver_auto ? 0 : wins[uapp_act_win].x,
+                                           saver_auto ? 0 : (int16_t)wins[uapp_act_win].y, 0u, 0u, 3u);
                     vm_defer_inflight = 1u;
                 } else {
                     uapp_gui_tick_ev = 1u;
                     if (saver_auto) mark_dirty_all();
-                    else mark_win_sub(APP_UAPP, 4, 16, 0, 0);
+                    else mark_win_sub(uapp_act_win, 4, 16, 0, 0);
                 }
             }
         }

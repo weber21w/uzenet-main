@@ -110,12 +110,12 @@ MUSIC_NAMES = ["1: SymbOS Breeze", "2: UzeNet Groove", "3: Cyber Pulse"]
 START_SUBMENUS = [
     # 0: Programs (16)
     [
-        ("Files", "FILES"), ("Text Edit", "EDIT"), ("UNOS Paint", "PAINT"),
-        ("Sprite Lab", "SPRITE"), ("Tracker", "TRACKER"), ("Docs/PDF", "DOCS"),
-        ("Notes", "NOTES"), ("UzeCalc", "SHEET"), ("Cmd Shell", "\x03"),
-        ("80-Col", "\x06"), ("AI Agent", "AGENT"), ("Uzebox IDE", "UZEIDE"),
-        ("Python 3", "PYTHON"), ("Retro VM", "RETROVM"), ("YouTube", "YOUTUBE"),
-        ("WebSDR RF", "WEBSDR"),
+        ("Files", "FILES"), ("Find Files", "FIND"), ("Text Edit", "EDIT"),
+        ("UNOS Paint", "PAINT"), ("Sprite Lab", "SPRITE"), ("Tracker", "TRACKER"),
+        ("Docs/PDF", "DOCS"), ("Notes", "NOTES"), ("UzeCalc", "SHEET"),
+        ("Cmd Shell", "\x03"), ("80-Col", "\x06"), ("AI Agent", "AGENT"),
+        ("Uzebox IDE", "UZEIDE"), ("Python 3", "PYTHON"), ("Retro VM", "RETROVM"),
+        ("YouTube", "YOUTUBE"),
     ],
     # 1: Internet (16)
     [
@@ -137,11 +137,11 @@ START_SUBMENUS = [
     ],
     # 3: System (16)
     [
-        ("Control", "\x02"), ("Settings", "SETTINGS"), ("Home Auto", "HOME"),
+        ("Control", "\x02"), ("Settings", "SETTINGS"), ("Profile/Lk", "PROFILE"),
+        ("App Mgr", "APPMGR"), ("Print PDF", "PRINT"), ("Home Auto", "HOME"),
         ("VNC/Assist", "VNC"), ("Sound Lab", "SOUND"), ("Net & HW", "NETDIAG"),
         ("Quick Run", "LAUNCH"), ("Clock/Cal", "CLOCK"), ("Calculator", "CALC"),
-        ("Telnet", "TELNET"), ("Zip/Unzip", "ZIP"), ("Saves", "SAVES"),
-        ("Screen Svr", "SAVER"), ("Sys Mon", "MON"), ("Apps / VM", "\x05"),
+        ("Zip/Unzip", "ZIP"), ("Screen Svr", "SAVER"), ("Sys Mon", "MON"),
         ("Disk Util", "DISKUTIL"),
     ],
 ]

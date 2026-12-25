@@ -262,7 +262,7 @@ int main(void) {
             } else if (my >= 18 && my < 30) {
                 if (mx < 21 && s_page > 0) req_page(s_page - 1);
                 else if (mx >= 22 && mx < 37 && s_page + 1 < s_pages) req_page(s_page + 1);
-                else if (mx >= 38 && mx < 73) { s_apps_mode ^= 1; req_page(0); }
+                else if (mx >= 38 && mx < 73) chain_app("APPMGR");
                 else if (mx >= 74 && mx < 105 && !s_apps_mode) req_info(s_sel);
                 else if (mx >= 106 && mx < 149) launch_or_get(s_sel);
                 else if (mx >= 150) chain_app("GAMES");

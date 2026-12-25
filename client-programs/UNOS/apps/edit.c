@@ -233,6 +233,11 @@ int main(void) {
         } else if (k) {
             if (k == 0x01) { sel_a = 0; sel_b = doc_len; cur = doc_len; }
             else if (k == 0x03) do_copy(0);
+            else if (k == 0x10) {
+                save_doc(); do_copy(0);
+                input.buf[0]='P';input.buf[1]='R';input.buf[2]='I';input.buf[3]='N';input.buf[4]='T';input.buf[5]=0;
+                host_io(MBOX_LAUNCH_UAP, 0, 0, 5);
+            }
             else if (k == 0x18) do_copy(1);
             else if (k == 0x16) do_paste();
             else if (k == UOS_KEY_LEFT) { if (cur > 0) cur--; sel_a = cur; sel_b = cur; }

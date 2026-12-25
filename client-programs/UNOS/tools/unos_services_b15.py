@@ -1940,6 +1940,9 @@ class DocsSession:
             roots = []
             u = self._get_user()
             if u:
+                pr = self.netfs.user_root(u) / "PRINT"
+                if pr.is_dir():
+                    roots.append(("P", pr))
                 roots.append(("H", self.netfs.user_root(u)))
             roots.append(("S", self.netfs.shared_dir))
             for drv, rt in roots:
@@ -2097,3 +2100,276 @@ class NotesSession:
                     self._save(data)
                 return self._pkt(kind, data, synced, "Deleted")
             return self._pkt(kind, data, synced)
+
+
+# =====================================================================
+# Build 23: Global File & Text Search ("find")
+# =====================================================================
+class FindSession:
+    """Recursive filename + case-insensitive text grep across H:/ and S:/."""
+
+    def __init__(self, get_user_fn, netfs_ref):
+        self._get_user = get_user_fn
+        self.netfs = netfs_ref
+        self.lock = threading.Lock()
+
+    def handle_cmd(self, line: str) -> bytes:
+        with self.lock:
+            s = line.strip()
+            parts = s.split(None, 1)
+            if len(parts) < 2 or not parts[1].strip():
+                return struct.pack("<BB", 1, 0)
+            q = parts[1].strip().lower()
+            hits: list[tuple[str, str, str]] = []
+            if self.netfs is not None:
+                roots = []
+                u = self._get_user()
+                if u:
+                    roots.append(("H", self.netfs.user_root(u)))
+                roots.append(("S", self.netfs.shared_dir))
+                for drv, rt in roots:
+                    if not rt.is_dir():
+                        continue
+                    for fp in sorted(rt.rglob("*")):
+                        if len(hits) >= 10:
+                            break
+                        if not fp.is_file():
+                            continue
+                        if q in fp.name.lower():
+                            hits.append((drv, fp.name[:12], "(file)"))
+                            continue
+                        try:
+                            if fp.stat().st_size <= 65536:
+                                txt = fp.read_text(encoding="utf-8", errors="ignore")
+                                for ln_no, ltxt in enumerate(txt.splitlines(), 1):
+                                    if q in ltxt.lower():
+                                        hits.append((drv, fp.name[:12], f"L{ln_no}:{ltxt.strip()[:9]}"))
+                                        break
+                        except OSError:
+                            pass
+            body = bytearray(struct.pack("<BB", 1, len(hits)))
+            for drv, nm, tag in hits:
+                body += drv.encode("ascii")[:1]
+                body += nm.encode("ascii", "ignore")[:12].ljust(13, b"\x00")
+                body += tag.encode("ascii", "ignore")[:12].ljust(13, b"\x00")
+            return bytes(body)
+
+
+# =====================================================================
+# Build 23: Virtual Print-to-PDF Spooler ("print")
+# =====================================================================
+def _build_pdf_14(title: str, text: str) -> bytes:
+    """Build a genuine, standards-compliant Adobe PDF 1.4 document with Courier text."""
+    import textwrap
+    lines = [f"UNOS Print-to-PDF: {title}", "-" * 54, ""]
+    for raw in text.splitlines():
+        lines.extend(textwrap.wrap(raw, width=68) or [""])
+    lines = lines[:55]
+
+    def esc(s: str) -> str:
+        return s.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+    stream_ops = ["BT", "/F1 10 Tf", "48 742 Td", "13 TL"]
+    for i, ln in enumerate(lines):
+        if i == 0:
+            stream_ops.append(f"({esc(ln)}) Tj")
+        else:
+            stream_ops.append(f"T* ({esc(ln)}) Tj")
+    stream_ops.append("ET")
+    stream_b = ("\n".join(stream_ops) + "\n").encode("latin1", "ignore")
+
+    objs = [
+        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+        b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+        b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n",
+        b"4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>\nendobj\n",
+        f"5 0 obj\n<< /Length {len(stream_b)} >>\nstream\n".encode("ascii") + stream_b + b"endstream\nendobj\n",
+    ]
+    out = bytearray(b"%PDF-1.4\n")
+    offs = [0]
+    for ob in objs:
+        offs.append(len(out))
+        out += ob
+    xref_off = len(out)
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode("ascii")
+    for o in offs[1:]:
+        out += f"{o:010d} 00000 n \n".encode("ascii")
+    out += (
+        f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\n"
+        f"startxref\n{xref_off}\n%%EOF\n"
+    ).encode("ascii")
+    return bytes(out)
+
+
+class PrintSession:
+    """Renders printed U:/ docs & clipboard into genuine PDF 1.4 files in H:/PRINT/."""
+
+    def __init__(self, get_user_fn, netfs_ref):
+        self._get_user = get_user_fn
+        self.netfs = netfs_ref
+        self.lock = threading.Lock()
+        self.job_name = "DOC"
+        self.job_chunks: list[str] = []
+
+    def _print_dir(self) -> pathlib.Path | None:
+        u = self._get_user()
+        if u and self.netfs is not None:
+            d = self.netfs.user_root(u) / "PRINT"
+            d.mkdir(parents=True, exist_ok=True)
+            return d
+        return None
+
+    def handle_cmd(self, line: str) -> bytes | None:
+        with self.lock:
+            s = line.strip()
+            parts = s.split(None, 1)
+            op = parts[0].upper() if parts else "L"
+            if op == "B":
+                nm = (parts[1] if len(parts) > 1 else "DOC").strip()
+                stem = re.sub(r"[^A-Za-z0-9_-]", "", nm.split(".")[0])[:8].upper() or "DOC"
+                self.job_name = stem
+                self.job_chunks = []
+                return None
+            if op == "D":
+                if len(parts) > 1:
+                    self.job_chunks.append(parts[1].replace("~", "\n"))
+                return None
+            if op == "E":
+                pd = self._print_dir()
+                if pd is None:
+                    return struct.pack("<BB20s", 2, 0, b"Login for H:/PRINT/".ljust(20, b"\x00"))
+                text = "".join(self.job_chunks) or "(Blank page)"
+                pdf_b = _build_pdf_14(self.job_name, text)
+                out_nm = f"{self.job_name}.PDF"
+                (pd / out_nm).write_bytes(pdf_b)
+                msg = f"PDF {out_nm} ({len(pdf_b)}B)"[:20]
+                return struct.pack("<BB20s", 2, 1, msg.encode("ascii", "ignore").ljust(20, b"\x00"))
+            # L: list H:/PRINT/*.PDF
+            pd = self._print_dir()
+            files = sorted(pd.glob("*.PDF"))[:10] if pd is not None else []
+            body = bytearray(struct.pack("<BB", 1, len(files)))
+            for fp in files:
+                body += fp.name.encode("ascii", "ignore")[:13].ljust(14, b"\x00")
+            return bytes(body)
+
+
+# =====================================================================
+# Build 23: Roaming Cloud Profile & Lock PIN ("profile")
+# =====================================================================
+class ProfileSession:
+    """Syncs UNOS Theme, Wallpaper, SFX, Saver, Locale, TZ, Lock PIN & 6 Desktop Pins to H:/PROFILE.JSON."""
+
+    def __init__(self, get_user_fn, netfs_ref):
+        self._get_user = get_user_fn
+        self.netfs = netfs_ref
+        self.lock = threading.Lock()
+        self._pending_pins: list[str] = []
+
+    def _path(self) -> pathlib.Path | None:
+        u = self._get_user()
+        if u and self.netfs is not None:
+            return self.netfs.user_root(u) / "PROFILE.JSON"
+        return None
+
+    def handle_cmd(self, line: str) -> bytes | None:
+        with self.lock:
+            s = line.strip()
+            parts = s.split()
+            op = parts[0].upper() if parts else "G"
+            if op == "P":
+                raw = s[2:].strip() if len(s) > 2 else ""
+                self._pending_pins = [x.strip()[:8] for x in raw.split("|")][:6]
+                return None
+            if op == "S" and len(parts) >= 8:
+                p = self._path()
+                if p is None:
+                    return struct.pack("<BB20s", 2, 0, b"Login to Sync H:/".ljust(20, b"\x00"))
+                prof = {
+                    "theme": int(parts[1]) % 24,
+                    "wall": int(parts[2]) % 6,
+                    "sfx": int(parts[3]) & 1,
+                    "saver": int(parts[4]) & 3,
+                    "locale": int(parts[5]) & 15,
+                    "tz": max(-12, min(127, int(parts[6]))),
+                    "pin": re.sub(r"[^0-9]", "", parts[7])[:4].ljust(4, "0"),
+                    "pins": self._pending_pins or ["FILES", "EDIT", "PAINT", "NETMENU", "RETROVM", "STORE"],
+                }
+                p.write_text(json.dumps(prof, indent=1), encoding="utf-8")
+                return struct.pack("<BB20s", 2, 1, b"Profile Synced H:/!".ljust(20, b"\x00"))
+            # G: restore profile
+            p = self._path()
+            if p is None or not p.is_file():
+                return struct.pack("<BB20s", 2, 0, b"No H:/PROFILE yet".ljust(20, b"\x00"))
+            try:
+                prof = json.loads(p.read_text(encoding="utf-8"))
+            except Exception:
+                return struct.pack("<BB20s", 2, 0, b"Bad PROFILE.JSON".ljust(20, b"\x00"))
+            u = str(self._get_user() or "Guest")
+            pin = str(prof.get("pin", "1234"))[:4].ljust(4, "0")
+            tz_b = int(prof.get("tz", 127)) & 0xFF
+            hdr = struct.pack(
+                "<BBBBBBB4s14s",
+                1, int(prof.get("theme", 0)) & 0xFF, int(prof.get("wall", 0)) & 0xFF,
+                int(prof.get("sfx", 1)) & 1, int(prof.get("saver", 2)) & 3,
+                int(prof.get("locale", 0)) & 15, tz_b,
+                pin.encode("ascii", "ignore")[:4],
+                u.encode("ascii", "ignore")[:13].ljust(14, b"\x00"),
+            )
+            pins = list(prof.get("pins", []))[:6]
+            while len(pins) < 6:
+                pins.append("")
+            body = bytearray(hdr)
+            for pn in pins:
+                body += str(pn).encode("ascii", "ignore")[:7].ljust(8, b"\x00")
+            return bytes(body)
+
+
+# =====================================================================
+# Build 23: apt-style .UAP Package Store ("pkgstore")
+# =====================================================================
+class PkgStoreSession:
+    """Serves installable .UAP binaries from /opt/uzenet/unos-radio/uap_repo/ & S:/ for APPMGR.UAP."""
+
+    def __init__(self, script_dir: pathlib.Path, netfs_ref):
+        self.repo_dir = script_dir / "uap_repo"
+        self.netfs = netfs_ref
+        self.lock = threading.Lock()
+        self.pkgs: dict[str, pathlib.Path] = {}
+
+    def _scan(self):
+        out: dict[str, pathlib.Path] = {}
+        dirs = [self.repo_dir]
+        if self.netfs is not None:
+            dirs.append(self.netfs.shared_dir)
+        for d in dirs:
+            if d.is_dir():
+                for fp in sorted(d.glob("*.UAP")):
+                    if fp.is_file() and fp.stat().st_size <= 4096 and fp.name.upper() not in out:
+                        out[fp.name.upper()] = fp
+        self.pkgs = out
+
+    def handle_cmd(self, line: str) -> bytes:
+        with self.lock:
+            s = line.strip()
+            parts = s.split()
+            op = parts[0].upper() if parts else "L"
+            if op == "L" or not self.pkgs:
+                self._scan()
+                if op == "L":
+                    items = list(self.pkgs.items())[:10]
+                    body = bytearray(struct.pack("<BB", 1, len(items)))
+                    for nm, fp in items:
+                        body += nm.encode("ascii", "ignore")[:12].ljust(13, b"\x00")
+                        body += struct.pack("<H", min(65535, fp.stat().st_size))
+                    return bytes(body)
+            if op == "G" and len(parts) >= 3:
+                off = int(parts[1]) if parts[1].isdigit() else 0
+                nm = parts[2].upper()
+                fp = self.pkgs.get(nm)
+                if fp is None or not fp.is_file():
+                    return struct.pack("<BBH", 2, 0, 0)
+                raw = fp.read_bytes()
+                ch = raw[off:off + 96]
+                return struct.pack("<BBH", 2, len(ch), min(65535, len(raw))) + ch
+            return struct.pack("<BB", 1, 0)
