@@ -4,9 +4,12 @@
 #include "unos_app.h"
 
 static const char kCatalog[] =
-    "UZEIDE:UzeboxC|"
+    "BOOKS:EBooks|"
+    "PODCAST:PodRSS|"
+    "PYTHON:Py3|"
+    "UZEIDE:UzeC|"
     "TICKER:Stocks|"
-    "FREEDOS:8086 DOS|"
+    "FREEDOS:DOS|"
     "PHONE:SIP Phone|"
     "WEBSDR:RF Scanner|"
     "NETDIAG:Net/HW|"
@@ -58,7 +61,7 @@ static const char kCatalog[] =
 
 static char query[20];
 static int qlen;
-static int cat_off[56];
+static int cat_off[60];
 static int ncat;
 static int matches[16]; /* >=0: built-in idx; <0: -(sd_idx+1) */
 static int nmatch, sel;
@@ -71,7 +74,7 @@ static char upc(char c) { return (c >= 'a' && c <= 'z') ? (char)(c - 32) : c; }
 static void parse_cat(void) {
     int i = 0;
     ncat = 0;
-    while (kCatalog[i] && ncat < 56) {
+    while (kCatalog[i] && ncat < 60) {
         cat_off[ncat++] = i;
         while (kCatalog[i] && kCatalog[i] != '|') i++;
         if (kCatalog[i] == '|') i++;

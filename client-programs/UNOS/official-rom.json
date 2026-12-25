@@ -1,7 +1,7 @@
 {
   "room_rom_id": "UNOS0002",
-  "build": 9,
+  "build": 10,
   "title": "UzenetOS (UNOS)",
   "file_name": "UNOS.UZE",
-  "description": "SymbOS-class 288x216 4+4 split-palette Console Hub & Workstation OS for Uzebox accelerated by the UzeNet ESP8266 Coprocessor. Build 9 packs 52 embedded UNPK VM apps including Uzebox Game Studio (80-col C IDE with live server avr-gcc ATmega644 + Mode 1 SDK + packrom compiling real .UZE ROMs right from UNOS!), Live Stock & Crypto Ticker with 1D/5D/1M sparkline charts, Real FreeDOS 8086 PC, UzeNet SIP/VoIP Phone Dialer, WebSDR RF/NOAA/Scanner Receiver with FFT Waterfall, Net & HW Diagnostics, UK ISO-102 Keyboard & Locale Panel, Live Weather/Radar, Teletext P100-P600, UzeMail, Clock/Cal/Pomodoro, Chiptune Jukebox, Instant PNG Screenshots, Z-Machine Interactive Fiction, BBS Dialer, Spotlight Quick Launcher, Mac Plus, Self-Hosted VM C IDE, ROM Store, Game Library, UzeNet Live, Cloud Saves, FujiNet games, and more."
+  "description": "SymbOS-class 288x216 4+4 split-palette Console Hub & Workstation OS for Uzebox accelerated by the UzeNet ESP8266 Coprocessor. Build 10 packs 55 embedded UNPK VM apps including Project Gutenberg E-Book Reader (70,000+ classics via live OPDS search + H:/ bookmarks), Podcast & Custom RSS/Atom Player (custom feeds + background Stream 1 APU audio), Sandboxed Python 3 Interactive REPL & Script Studio (H:/PY/ save + examples), Uzebox Game Studio (avr-gcc ATmega644 + packrom), Live Stock & Crypto Ticker, Real FreeDOS 8086 PC, UzeNet SIP/VoIP Phone Dialer, WebSDR RF/NOAA/Scanner Receiver, Net & HW Diagnostics, UK ISO-102 Keyboard & Locale Panel, Live Weather/Radar, Teletext P100-P600, UzeMail, Clock/Cal/Pomodoro, Chiptune Jukebox, Instant PNG Screenshots, Z-Machine Interactive Fiction, BBS Dialer, Spotlight Quick Launcher, Mac Plus, ROM Store, and more."
 }

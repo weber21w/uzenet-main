@@ -113,18 +113,18 @@ START_SUBMENUS = [
         ("Files", "\x01"), ("Text Edit", "EDIT"), ("UNOS Paint", "PAINT"),
         ("UzeCalc", "SHEET"), ("Calculator", "CALC"), ("Img View", "IMG"),
         ("Cmd Shell", "\x03"), ("80-Col", "\x06"), ("C IDE 80", "IDE80"),
-        ("Uzebox IDE", "UZEIDE"), ("Mac Plus", "MAC128"), ("FreeDOS PC", "FREEDOS"),
-        ("Quick Run", "LAUNCH"), ("Clock/Cal", "CLOCK"), ("Jukebox", "JUKEBOX"),
+        ("Uzebox IDE", "UZEIDE"), ("Python 3", "PYTHON"), ("E-Books", "BOOKS"),
+        ("Mac Plus", "MAC128"), ("FreeDOS PC", "FREEDOS"), ("Jukebox", "JUKEBOX"),
         ("WebSDR RF", "WEBSDR"),
     ],
     # 1: Internet (16)
     [
         ("Radio/Mus", "\x04"), ("Uze Phone", "PHONE"), ("Weather", "WEATHER"),
-        ("Stocks/BTC", "TICKER"), ("Teletext", "TELETEXT"), ("UzeMail", "UZEMAIL"),
-        ("BBS Dialer", "BBS"), ("Uze Live", "LIVE"), ("Uze Chat", "CHAT"),
-        ("IRC Chat", "IRC"), ("Retro Web", "WEB"), ("UzeSpy", "UZESPY"),
-        ("TUI Portal", "PORTAL"), ("Whiteboard", "WBOARD"), ("Lichess", "LICHESS"),
-        ("Telnet", "TELNET"),
+        ("Stocks/BTC", "TICKER"), ("Podcast/RSS", "PODCAST"), ("Teletext", "TELETEXT"),
+        ("UzeMail", "UZEMAIL"), ("BBS Dialer", "BBS"), ("Uze Live", "LIVE"),
+        ("Uze Chat", "CHAT"), ("IRC Chat", "IRC"), ("Retro Web", "WEB"),
+        ("UzeSpy", "UZESPY"), ("TUI Portal", "PORTAL"), ("Whiteboard", "WBOARD"),
+        ("Lichess", "LICHESS"),
     ],
     # 2: Games (16)
     [
@@ -135,9 +135,10 @@ START_SUBMENUS = [
         ("Solitaire", "SOLITAIR"), ("Mines", "MINES"), ("Snake", "SNAKE"),
         ("Sokoban", "SOKOBAN"),
     ],
-    # 3: System (9)
+    # 3: System (12)
     [
         ("Control", "\x02"), ("Settings", "SETTINGS"), ("Net & HW", "NETDIAG"),
+        ("Quick Run", "LAUNCH"), ("Clock/Cal", "CLOCK"), ("Telnet", "TELNET"),
         ("YModem", "YMODEM"), ("Saves", "SAVES"), ("Screen Svr", "SAVER"),
         ("Sys Mon", "MON"), ("Apps / VM", "\x05"), ("FW Check", "\x07"),
     ],
