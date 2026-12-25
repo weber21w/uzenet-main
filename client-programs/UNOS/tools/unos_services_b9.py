@@ -383,15 +383,20 @@ def compile_uzebox_c(
     title: str,
     author: str,
     sdk_dir: pathlib.Path,
+    extra_inc_dir: pathlib.Path | None = None,
+    mode: int | None = None,
 ) -> tuple[bool, bytes, dict]:
-    """Compile a Uzebox Mode 1 C source file with real avr-gcc + libuze_m1.a + packrom_bin."""
-    # Safety check: block #include of absolute paths or parent traversal
+    """Compile a Uzebox Mode 1 or Mode 3 C source file with real avr-gcc + packrom_bin."""
     for m in re.finditer(r'#\s*include\s*[<"]([^>"]+)[>"]', code):
         inc = m.group(1).strip()
         if inc.startswith("/") or ".." in inc or "\\" in inc:
             return False, b"", {"errors": [f"Security: disallowed #include '{inc}'"]}
-    if not (sdk_dir / "libuze_m1.a").is_file() or not (sdk_dir / "packrom_bin").is_file():
-        return False, b"", {"errors": ["Server Uzebox SDK not installed (/opt/uzenet/unos-radio/uzebox-sdk)"]}
+    if mode is None:
+        m_md = re.search(r"//\s*@mode\s+([13])", code, re.I)
+        mode = int(m_md.group(1)) if m_md else 1
+    lib_name = "libuze_m3.a" if mode == 3 else "libuze_m1.a"
+    if not (sdk_dir / lib_name).is_file() or not (sdk_dir / "packrom_bin").is_file():
+        return False, b"", {"errors": [f"Server Uzebox Mode {mode} SDK not installed"]}
 
     k_dir = sdk_dir / "kernel"
     with tempfile.TemporaryDirectory(prefix="unos_uze_") as td:
@@ -407,15 +412,23 @@ def compile_uzebox_c(
         safe_author = re.sub(r"[^A-Za-z0-9 _\-]", "", author)[:30] or "UNOS Dev"
         prop_p.write_text(f"name={safe_title}\nauthor={safe_author}\nyear=2026\n", encoding="utf-8")
 
-        flags = [
-            "-mmcu=atmega644", "-Os", "-std=gnu99", "-DF_CPU=28636360UL",
-            "-DVIDEO_MODE=1", "-DINTRO_LOGO=0", "-DSOUND_MIXER=1",
-            "-DSOUND_CHANNEL_4_ENABLE=1",
-            '-DMIXER_WAVES="data/sounds.inc"',
-            "-DFONT_TILE_WIDTH=6", "-DFONT_TILE_HEIGHT=8",
-            f"-I{k_dir}",
-        ]
-        # 1. Compile game.c -> game.o
+        if mode == 3:
+            flags = [
+                "-mmcu=atmega644", "-Os", "-std=gnu99", "-DF_CPU=28636360UL",
+                "-DVIDEO_MODE=3", "-DINTRO_LOGO=0", "-DSOUND_MIXER=1",
+                "-DSOUND_CHANNEL_4_ENABLE=1", '-DMIXER_WAVES="data/sounds.inc"',
+                "-DRAM_TILES_COUNT=24", "-DMAX_SPRITES=16", "-DSCROLLING=0",
+                "-DVRAM_TILES_V=28", "-DFIRST_RENDER_LINE=20", f"-I{k_dir}",
+            ]
+        else:
+            flags = [
+                "-mmcu=atmega644", "-Os", "-std=gnu99", "-DF_CPU=28636360UL",
+                "-DVIDEO_MODE=1", "-DINTRO_LOGO=0", "-DSOUND_MIXER=1",
+                "-DSOUND_CHANNEL_4_ENABLE=1", '-DMIXER_WAVES="data/sounds.inc"',
+                "-DFONT_TILE_WIDTH=6", "-DFONT_TILE_HEIGHT=8", f"-I{k_dir}",
+            ]
+        if extra_inc_dir is not None and extra_inc_dir.is_dir():
+            flags.append(f"-I{extra_inc_dir}")
         r1 = subprocess.run(
             ["avr-gcc", *flags, "-Wall", "-c", str(src_p), "-o", str(obj_p)],
             capture_output=True, text=True, timeout=8, preexec_fn=_set_build_limits,
@@ -424,9 +437,8 @@ def compile_uzebox_c(
             errs = [ln.replace(str(src_p), "game.c") for ln in (r1.stderr or r1.stdout).splitlines() if ln.strip()]
             return False, b"", {"errors": errs[:6]}
 
-        # 2. Link with precompiled Mode 1 kernel libuze_m1.a
         r2 = subprocess.run(
-            ["avr-gcc", "-mmcu=atmega644", "-Wl,--gc-sections", str(obj_p), str(sdk_dir / "libuze_m1.a"), "-o", str(elf_p)],
+            ["avr-gcc", "-mmcu=atmega644", "-Wl,--gc-sections", str(obj_p), str(sdk_dir / lib_name), "-o", str(elf_p)],
             capture_output=True, text=True, timeout=8, preexec_fn=_set_build_limits,
         )
         if r2.returncode != 0:
@@ -526,7 +538,8 @@ class UzeIde80Session(_usvc2.Tui80Base):
         def _worker():
             try:
                 t0 = time.monotonic()
-                ok, uze_bytes, info = compile_uzebox_c(code, stem, user or "UNOS Guest", self._find_sdk())
+                extra_inc = (self._netfs.user_root(user) / "UZEBOX") if (user and self._netfs is not None) else None
+                ok, uze_bytes, info = compile_uzebox_c(code, stem, user or "UNOS Guest", self._find_sdk(), extra_inc_dir=extra_inc)
                 ms = int((time.monotonic() - t0) * 1000)
                 if not ok:
                     self.console = ["BUILD FAILED:"] + [e[:78] for e in info.get("errors", ["Unknown error"])[:3]]

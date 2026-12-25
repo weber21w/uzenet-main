@@ -26,6 +26,7 @@ const permissionLabels = {
 	"ssh.use":"SSH",
 	"browser.use":"Web browser",
 	"unos.files":"UNOS H:/ Drive",
+	"unos.agent":"UNOS AI Agent",
 	"developer.upload":"Developer upload",
 	"admin.access":"Administration"
 };

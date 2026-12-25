@@ -111,11 +111,11 @@ START_SUBMENUS = [
     # 0: Programs (16)
     [
         ("Files", "\x01"), ("Text Edit", "EDIT"), ("UNOS Paint", "PAINT"),
-        ("UzeCalc", "SHEET"), ("Calculator", "CALC"), ("Img View", "IMG"),
-        ("Cmd Shell", "\x03"), ("80-Col", "\x06"), ("C IDE 80", "IDE80"),
-        ("Uzebox IDE", "UZEIDE"), ("Python 3", "PYTHON"), ("E-Books", "BOOKS"),
-        ("Mac Plus", "MAC128"), ("FreeDOS PC", "FREEDOS"), ("Jukebox", "JUKEBOX"),
-        ("WebSDR RF", "WEBSDR"),
+        ("UzeCalc", "SHEET"), ("Cmd Shell", "\x03"), ("80-Col", "\x06"),
+        ("AI Agent", "AGENT"), ("Uzebox IDE", "UZEIDE"), ("C IDE 80", "IDE80"),
+        ("Python 3", "PYTHON"), ("E-Books", "BOOKS"), ("Mac Plus", "MAC128"),
+        ("FreeDOS PC", "FREEDOS"), ("Jukebox", "JUKEBOX"), ("WebSDR RF", "WEBSDR"),
+        ("Img View", "IMG"),
     ],
     # 1: Internet (16)
     [
@@ -135,12 +135,13 @@ START_SUBMENUS = [
         ("Solitaire", "SOLITAIR"), ("Mines", "MINES"), ("Snake", "SNAKE"),
         ("Sokoban", "SOKOBAN"),
     ],
-    # 3: System (12)
+    # 3: System (13)
     [
         ("Control", "\x02"), ("Settings", "SETTINGS"), ("Net & HW", "NETDIAG"),
-        ("Quick Run", "LAUNCH"), ("Clock/Cal", "CLOCK"), ("Telnet", "TELNET"),
-        ("YModem", "YMODEM"), ("Saves", "SAVES"), ("Screen Svr", "SAVER"),
-        ("Sys Mon", "MON"), ("Apps / VM", "\x05"), ("FW Check", "\x07"),
+        ("Quick Run", "LAUNCH"), ("Clock/Cal", "CLOCK"), ("Calculator", "CALC"),
+        ("Telnet", "TELNET"), ("YModem", "YMODEM"), ("Saves", "SAVES"),
+        ("Screen Svr", "SAVER"), ("Sys Mon", "MON"), ("Apps / VM", "\x05"),
+        ("FW Check", "\x07"),
     ],
 ]
 MENU_MAX_ITEMS = 64  # 64 x 12 B labels (768 B) + 64 x 10 B acts (640 B) + 4 B counts = 1412 B

@@ -46,6 +46,7 @@ import unos_services_extra as _usvc2
 import unos_services_b8 as _usvc8
 import unos_services_b9 as _usvc9
 import unos_services_b10 as _usvc10
+import unos_services_b11 as _usvc11
 try:
     import fcntl
     import pty
@@ -3522,6 +3523,7 @@ class Stream4TelnetSession:
         self.books: _usvc10.Books80Session | None = None
         self.podcast: _usvc10.PodcastSession | None = None
         self.pyrepl: _usvc10.PythonRepl80Session | None = None
+        self.agent: _usvc11.Agent80Session | None = None
         self.wb_joined = False
 
     def _push_mail_unread(self, cnt: int):
@@ -3603,6 +3605,7 @@ class Stream4TelnetSession:
         self.books = None
         self.podcast = None
         self.pyrepl = None
+        self.agent = None
         self.weather = None
         self.jukebox = None
         self.teletext = None
@@ -4487,6 +4490,11 @@ class Stream4TelnetSession:
                 self.pyrepl = _usvc10.PythonRepl80Session(self._send_raw, self._get_user, self._quit_tui, netfs=NETFS)
                 self.emit(b"O")
                 self.pyrepl.start()
+            elif low == "tui:agent":
+                self.mode = "tui_agent"
+                self.agent = _usvc11.Agent80Session(self._send_raw, self._get_user, self._quit_tui, netfs=NETFS, script_dir=SCRIPT_DIR, mail_store=MAIL_STORE)
+                self.emit(b"O")
+                self.agent.start()
             elif low == "podcast":
                 self.mode = "podcast"
                 self.podcast = _usvc10.PodcastSession(self._send_raw, self._get_user, NETFS, self.radio_src)
@@ -4715,6 +4723,8 @@ class Stream4TelnetSession:
                 self.books.handle_input(data)
             elif self.mode == "tui_python" and self.pyrepl is not None:
                 self.pyrepl.handle_input(data)
+            elif self.mode == "tui_agent" and self.agent is not None:
+                self.agent.handle_input(data)
             elif self.mode == "podcast" and self.podcast is not None:
                 for b in data:
                     if b in (10, 13):

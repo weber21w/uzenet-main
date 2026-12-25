@@ -27,6 +27,7 @@ KNOWN_PERMISSIONS = (
     "ssh.use",
     "browser.use",
     "unos.files",
+    "unos.agent",
     "developer.upload",
     "admin.access",
 )
