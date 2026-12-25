@@ -32,7 +32,6 @@ static SemaphoreHandle_t un_tx_lock,un_writer_lock;
 static bool un_ready=true;
 static struct {bool active;} un_session;
 static bool un_boot_owned(void){return false;}
-static int esp_at_get_para_as_digit(int index,int32_t *out){(void)index;*out=8077;return 0;}
 static pthread_mutex_t serial=PTHREAD_MUTEX_INITIALIZER;
 static uint8_t tx[65536],rx[65536],capture[65536];
 static unsigned txh,txt,rxh,rxt,captured;
@@ -54,7 +53,7 @@ void pump_echo(int approve){
  ul_tick();
 }
 static void *core(void *unused){(void)unused;while(ul_live()){if(ul_active){uint8_t b[32];int n=ul_read(b,sizeof b);if(n>0){pthread_mutex_lock(&serial);memcpy(capture+captured,b,n);captured+=(unsigned)n;pthread_mutex_unlock(&serial);ul_write(b,n);}}vTaskDelay(1);}return NULL;}
-int start_terminal(void){un_tx_lock=xSemaphoreCreateMutex();un_writer_lock=xSemaphoreCreateMutex();int result=un_setup_lan(1);if(result==0){pthread_t thread;pthread_create(&thread,NULL,core,NULL);pthread_detach(thread);}return result;}
+int start_terminal(void){un_tx_lock=xSemaphoreCreateMutex();un_writer_lock=xSemaphoreCreateMutex();int result=un_lan_start_port(LT_PORT)?0:1;if(result==0){pthread_t thread;pthread_create(&thread,NULL,core,NULL);pthread_detach(thread);}return result;}
 unsigned captured_bytes(void){pthread_mutex_lock(&serial);unsigned n=captured;pthread_mutex_unlock(&serial);return n;}
 unsigned copy_capture(uint8_t *out,unsigned size){pthread_mutex_lock(&serial);unsigned n=captured<size?captured:size;memcpy(out,capture,n);pthread_mutex_unlock(&serial);return n;}
 void end_terminal(void){ul_ending=true;}

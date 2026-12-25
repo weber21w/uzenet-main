@@ -91,14 +91,21 @@
     "network/uart.h": "017a892191ec6f784e8b30cc0f34753a7929b70fe467cd6d111b2ca9adb389eb",
     "$UZENET_FW/client/un_minimal.h": [
       "bfbe463b73cb2a5dbf15d96639b69c393345906207d8b7858e077fa9428b9292",
-      "ea3b6b04e822861ce107e85dcd1a5a7d09fe25f78db10f5dfc1a48061c3a9002"
+      "ea3b6b04e822861ce107e85dcd1a5a7d09fe25f78db10f5dfc1a48061c3a9002",
+      "77a46a125c8133029e1711780d4ef69e6b671f255966523ce4bc12ceb1a6ffe2"
     ],
-    "$UZENET_FW/include/un_wire.h": "8d2f13ebe86b75c601e66936bf613e8f9939c3180036e84176888f3c141a4bea",
+    "$UZENET_FW/include/un_wire.h": [
+      "8d2f13ebe86b75c601e66936bf613e8f9939c3180036e84176888f3c141a4bea",
+      "3a42ecc6a0e1ab0b2b3b530348afc84bafb8ab816765b7a45105244b67f19a99"
+    ],
     "network/snapshot.h": "8146013ecedc46d3c13bec8a05f3a85649ea4659a26f2e5480a0510b018f3746",
     "$UZENET_FW/include/un_flow.h": "e4cfcfbe1fe7e1708da05764e9340c15c5814015170c33eae03c6f4b3b1730c7",
     "audio/nes_audio.h": "68970273ff0c6484915c304e149b313c66a74aeff63fb1bd490196905f9f2cd8",
     "audio/speech_data.h": "fce69d68a0ed5d7aeab7eb7dab1f28253317fbf87630ffc7a2d7f817e4497c9a",
     "audio/speech_buffer.h": "f0e0dc1629338cae78441ff22586138637c61901d0b8aad741083ceafd58583a",
-    "$UZENET_FW/client/un_minimal_avr.S": "86cd2fd98c91a58273eba1ad16adc585c8f1178aefe5a2a41d34ca444e2c0ff5"
+    "$UZENET_FW/client/un_minimal_avr.S": [
+      "86cd2fd98c91a58273eba1ad16adc585c8f1178aefe5a2a41d34ca444e2c0ff5",
+      "c72c0107a8f97ab130c2acc97a8ca0af225a4a1e08a1bd1a824cfb098eef9c40"
+    ]
   }
 }
