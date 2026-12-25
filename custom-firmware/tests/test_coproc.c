@@ -5362,7 +5362,7 @@ int main(void) {
         assert(env.last_data[sizeof(coproc_rsp_fb_lines_t) + 1] == 0u);
     }
 
-    /* 64. Universal VM LAN Socket Syscall (COPROC_VM_SYS_NET = 0x09) */
+    /* 64. Universal VM LAN Socket Syscall (COPROC_VM_SYS_NET = 0x0A) */
     {
         coproc_ctx_reset_arena(&ctx);
         uint8_t vdata[64];

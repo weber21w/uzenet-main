@@ -2,7 +2,7 @@
  * UNOS Universal Network, LAN & PDF Print Manager (PRINT.UAP, kind=5, vmcc)
  * Zero ATmega644 flash cost & zero per-driver ESP8266 flash cost!
  *   1. [Web]  PDF 1.4 -> H:/PRINT/*.PDF + live https://uzenet.us/print/ Bridge
- *   2. [LAN]  Direct Home-LAN TCP 9100 via universal COPROC_VM_SYS_NET (0x09)
+ *   2. [LAN]  Direct Home-LAN TCP 9100 via universal COPROC_VM_SYS_NET (0x0A)
  *             Pure-VM drivers: RAW (CRLF+FF), HP PCL, PostScript Level 2 + probe
  *   3. [Net]  Cloud JetDirect 9100 / IPP 631 (RAW / PCL / PS / PDF / IPP)
  *   4. [Que]  Browse H:/PRINT/*.PDF spool queue & open in DOCS.UAP

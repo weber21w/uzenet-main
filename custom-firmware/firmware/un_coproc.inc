@@ -623,7 +623,7 @@ static int ucp_umx_io(void *user, const coproc_cmd_umx_io_t *cmd,
 #endif
 
 /* Universal single-socket raw LAN TCP/UDP syscall backend for VM apps
- * (COPROC_VM_SYS_NET = 0x09): 4 B static DRAM, zero per-driver firmware flash. */
+ * (COPROC_VM_SYS_NET = 0x0A): 4 B static DRAM, zero per-driver firmware flash. */
 static int ucp_vm_sock = -1;
 
 static void ucp_vm_net_close(void) {

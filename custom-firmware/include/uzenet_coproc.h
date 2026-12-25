@@ -1783,7 +1783,8 @@ enum {
     COPROC_VM_SYS_MEMOP       = 0x06, /* r1=op(0=memcpy,1=memset,2=memcmp,3=slot_copy), r2=dst, r3=src/val, r4=len */
     COPROC_VM_SYS_CPU_STEP    = 0x07, /* r1=cycle_budget, r2=flags -> r1=cycles_run, r2=status|(fault_page<<16) */
     COPROC_VM_SYS_CPU_IRQ     = 0x08, /* r1=irq_type(COPROC_CPU_IRQ_*), r2=vector -> r1=0/err */
-    COPROC_VM_SYS_NET         = 0x09  /* r1=op(COPROC_VM_NET_*), r2..r4=args -> r1=res/err (-38=ENOSYS) */
+    /* 0x09 reserved for COPROC_VM_SYS_FLASH_READ */
+    COPROC_VM_SYS_NET         = 0x0A  /* r1=op(COPROC_VM_NET_*), r2..r4=args -> r1=res/err (-38=ENOSYS) */
 };
 
 enum {
