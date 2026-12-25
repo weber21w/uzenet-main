@@ -42,3 +42,16 @@
 
 ### Lab Probing Opportunity
 If you ever suspect `libesp8266_at_core` is silently swallowing bytes, issuing `"busy p...\r\n"` (`at_send_busy`), or blocking in `at_port.S` / `at_ipCmd.S` during mode transitions, use `python3 tools/lab_probe.py init libesp8266_at_core/at_port.S` to pulse GPIO2 inside `esp_at_port_enter_specific` / `esp_at_response_result` / `at_send_busy` and inspect the trace alongside UART0!
+
+---
+
+## Verified Closed-Source Bugs & Pure-Assembly Fixes (`at_port.c.obj` + `at_ipCmd.c.obj`)
+
+Hardware high-baud (`921,600`) transparent TCP testing uncovered two closed-source bugs inside `libesp8266_at_core.a` (full analysis and before/after benchmarks in [`HIGH_BAUD_AUDIT.md`](HIGH_BAUD_AUDIT.md) Section 7, Bugs #3 & #4):
+
+1. **Silent `1,460 B` Segment Overwrite Race + `1460 > 1440` MSS Mismatch (`at_port.c.obj` + `at_ipCmd.c.obj`)**:
+   - In transparent mode (`state == 4`), `at_recv_task` flushes `1,460 B` (`0x5b4`) chunks into the single shared transmit buffer `*(.L_s697_0)` via `at_transparent_transmit_preprocess()` **without checking its in-flight completion credit (`*(a1+0x184)`)** — silently overwriting Segment `N` while `at_process_task` is still inside `lwip_send()` under full-duplex load.
+   - Simultaneously, `at_transparent_transmit_set_func()` already allocates **`2,920 B` (`2 × 1,460 B`)** with the upper half unused, while `sdkconfig` sets `CONFIG_LWIP_TCP_MSS = 1440` and `SND_BUF = 2880` (`2 × 1,440 B`), causing `1,460 B` chunks to split into `1,440 + 20 B` runts and stall on 40 ms TCP Delayed-ACK when serialized to 1-in-flight.
+   - **Verified Pure-Assembly Fix (zero extra heap)**: Segment at exact `1,440 B` (`0x5a0`), upgrade `*(a1+0x184)` to a 2-credit counter (`0..2`) checked before every flush, ping-pong `at_transparent_transmit_preprocess()` between `+0` and `+1460` inside the existing `2,920 B` buffer, and clamp `at_recv_task` reads to `min(avail, free_space)`. Verified **`32,768/32,768 B` bit-perfect (`0` drops)** on `921,600` uplink and **zero overwrites** on `921,600` full-duplex.
+2. **Post-`CLOSED` `+++` Deadlock (`at_ipCmd.c.obj :: esp_at_transmit_terminal`)**:
+   - If the remote TCP peer closes first (`CLOSED\r\n`), sending `+++` afterward enters a hang/loop path in `esp_at_transmit_terminal`. Always exit transparent mode with `+++` *before* closing the remote TCP socket.

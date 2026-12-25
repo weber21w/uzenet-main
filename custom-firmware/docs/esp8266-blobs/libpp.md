@@ -51,3 +51,10 @@
 ### 4. Debug Strings from `libpp_dbg.a`
 Notable extra diagnostics present in `libpp_dbg.a` (helpful when tracing `pm.S` and `pp.S`):
 - `"PM %s -> %s, line: %d"`, `"Set open rf timer:%u"`, `"RF_OFF"`, `"Bcn no TIM"`, `"ALL CNT: "`, `"air: %u, recv: %u"`, `"[%d - %d], ear: %u, to: %u"`.
+
+### 5. Real-Silicon NMI & Lockout Verdict (160 MHz ESP-12F)
+Direct `6.25 ns` CCOUNT profiling across boot, idle, `AT+CWLAP`, Wi-Fi TCP flood, and `921,600`-baud full-duplex streaming (`HIGH_BAUD_AUDIT.md` Sections 5–6) proved:
+- **`wDev_ProcessFiq` (Wi-Fi NMI Level 3, IRAM) is NOT the high-baud bottleneck**: `avg 8.0–9.0 µs`, **`max 10.3–17.9 µs`** across thousands of live NMIs (**0 spikes `>= 50 µs`**, leaving ~15× headroom below `3.58 Mbaud`'s `268 µs` cliff once `rxfifo_full_thresh` is lowered to `32`).
+- **`ppTxPkt+0x1b1` (`vPortETSIntrLock`)**: `avg 1.1–3.0 µs`, **`max 9.2–16.0 µs`**.
+- **`wDev_recycle_hw_rx_buf`**: `max 5–24 µs`; **`lmac_check_ac`** (nominal): `max 13–24 µs`; **outermost `vTaskSuspendAll` → `xTaskResumeAll` scheduler freeze**: `max 460 µs` (boot, `pm_goto_rf_on+0xb`), `max 298–339 µs` (idle/`AT+CWLAP`, `ieee80211_output_pbuf+0x5c`), `max 296–489 µs` (`921,600` streaming) — proving `pp_noise_test` 100 ms freezes accumulate `<= 175 B` (`< 9%` of a `2 KB` IRAM-fed RX ring) even at `3.58 Mbaud`.
+- **Nesting-safe lock narrowing (`lmac_check_ac` & `wdev_hw_mac_reset`)**: Both `"E:RX"` / `"E:AC"` recovery locks in `lmac_check_ac` and the 126-line MAC reset lock in `wdev_hw_mac_reset` can use `lab_phy_nmi_lock_keep_uart0` / `lab_phy_nmi_unlock_keep_uart0` to keep UART0 IRQ 5 unmasked even across TX/RX MAC hang recovery.

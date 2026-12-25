@@ -104,3 +104,13 @@ void rom_i2c_writeReg(uint8_t block, uint8_t host_id, uint8_t reg_add, uint8_t d
 - **10 µs (looped)**: `phy_sleep :: pm_rtc_clock_cali`
 - **5 µs**: `rtc_clock :: change_bbpll160_sleep`, `phy_chip_v6 :: phy_after_init_enrx` (×2), `phy_chip_v6_ana :: chip_60_set_channel`, `ram_pbus_debugmode`
 - **1–2 µs**: `phy_chip_v6_ana :: test_tout`, `phy_adc_read_fast`, `chip_v6_rf_init`, `phy_chip_v6_cal :: ram_cal_tos_v60`, `ram_rfcal_pwrctrl`, `phy_chip_v6 :: sleep_set_rxpbus`, `phy_sleep :: pm_sleep_opt`
+
+---
+
+## 5. Real-Silicon Verification & Pure-Assembly Lockout Fix (160 MHz ESP-12F)
+
+Hardware CCOUNT (`6.25 ns`) + `WDEV_NOW` (`1 µs`) profiling confirmed:
+- **`phy_wakeup_rf` (`phy_chip_v6.o`) is the #1 closed-source IRQ lockout in the entire firmware**: holds `vPortETSIntrLock()` for **`233.89 µs`** (`~243–247 µs` total), exceeding both the `3.58 Mbaud` (`78 µs`) and `1.79 Mbaud` (`156 µs`) stock UART0 RX FIFO cliffs. Deeper audit + silicon verification of `pm_wakeup_init(mode, opt)` confirmed that `mode = 4` (`periodic_cal_top`, `chip_v6_set_chan`, `test_tout`, `phy_get_vdd33`) skips `phy_wakeup_rf()`, whereas `mode = 1, 2, 8` (boot, Modem-Sleep `pm_goto_rf_on`, `phy_open_rf`, and `lmac_check_ac`) invoke it.
+- **`periodic_cal_top(0)` → `bbpll_cal(1)` live mid-stream proof**: Triggering real thermal-drift `periodic_cal_top(0)` during a `921,600`-baud stream took **`1,035 µs`** (`tx_pwctrl_background` `1,181 µs`) with **zero UART0 clock glitch or framing error (`ferr = 0`, `ovf = 0`, `ETS max = 14.10 µs`, `32,768/32,768 B` bit-perfect)**, and setting `chip6_phy_init_ctrl[67] |= 0x02` cleanly gated it to **`9 µs`**!
+- **`rom_i2c_readReg` / `rom_i2c_writeReg` (`phy_chip_v5_ana_romfunc.o`)**: measured **`4.5–4.9 µs` avg / `9–15 µs` max** across 1,800+ live analog I2C transactions (safe per-call).
+- **Verified Pure-Assembly Fix** (see [`HIGH_BAUD_AUDIT.md`](HIGH_BAUD_AUDIT.md) Sections 6–7, Bug #1): Replacing `phy_wakeup_rf`'s `vPortETSIntrLock`/`Unlock` with a nesting-safe IRAM lock that masks WDEV NMI and all `INTENABLE` bits **except bit 5 (`0x20 = UART0 IRQ 5`)** lets the IRAM UART0 RX ISR preempt RF wakeup (`uart0_preempts = 1` proved live under gapless `921,600`-baud `AT+CWMODE=1`), cutting worst-case `vPortETSIntrLock` from **`233.89 µs` → `30.33–40.31 µs` (boot) / `9.23–16.05 µs` (steady-state)** with **0 spikes `>= 50 µs`**.
