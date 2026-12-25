@@ -20,13 +20,18 @@ static void pulse(PGM_P text){assert(text && *text);pulses++;}
 static char cmds[24][112]; static u8 ncmd; static u8 rx[64],rlen,rpos,probe[16],plen; static u32 reopened;
 static void feed(u8 b){ assert(rlen<sizeof(rx)); rx[rlen++]=b; }
 /* deferred: the firmware holds the saved link after a reset until binary SYS_LINK_START. */
-static u8 deferred; static unsigned unlinks; static char saved_link_host[64]; static u8 saved_link_v6;
+static u8 deferred,link_test_enabled,link_test_stage; static unsigned unlinks,link_tests; static char saved_link_host[64]; static u8 saved_link_v6;
 u8 EspCoprocLinkSave(const char *host, u16 port, u8 is_v6){
     assert(port==34567); strcpy(saved_link_host,host); saved_link_v6=is_v6; return 1;
 }
 u8 EspCoprocLinkStart(void){
     if(!deferred) return 0;
     unlinks++; feed('>'); return 1;
+}
+u8 EspCoprocLinkTest(const char *host, EspCoprocLinkTestRes *out){
+    (void)host;
+    if(!link_test_enabled) return 0;
+    link_tests++; memset(out,0,sizeof(*out)); out->stage=link_test_stage; return 1;
 }
 u8 EspCoprocSysCtl(u8 op,u8 flags,const void *req,u8 req_len,void *rsp,u8 rsp_cap,u8 *rsp_len){
     (void)op;(void)flags;(void)req;(void)req_len;(void)rsp;(void)rsp_cap;if(rsp_len)*rsp_len=0;return 0;
@@ -117,6 +122,15 @@ int main(void){
     no_pong=1;unsigned before=frames;assert(!UzenetPollSavedLink()&&frames-before<=60&&uzenet_ssl_failure==UZSSL_NO_REPLY);
     mode=ESP_MODE_AT;before=frames;assert(!UzenetPollSavedLink()&&frames==before&&!ncmd&&!plen);
     puts("PASS: idle tunnel proofs send only the raw challenge, stay bounded, and never issue AT or select a ROM");
+    ncmd=rlen=rpos=plen=0;resets=escapes=0;no_pong=no_handoff_pong=0;mode=ESP_MODE_AT;
+    link_test_enabled=1; link_test_stage=0u;
+    assert(UzenetConfigureAndVerifySavedLink("uzenet.us")==UZASSOC_OK);
+    assert(link_tests==1 && resets==0 && !saw("AT+RST") && mode==ESP_MODE_AT);
+    link_test_stage=5u;
+    assert(UzenetConfigureAndVerifySavedLink("uzenet.us")==UZASSOC_CERT_LOGIN_FAIL);
+    assert(link_tests==2 && resets==0);
+    link_test_enabled=0;
+    puts("PASS: binary SYS_LINK_TEST verifies saved mutual-TLS + Room RSVP with zero AT+RST reboots");
     puts("PASS: UNTool saves v2.3 mutual-TLS UNLINKSAVE (RAM-only SSL, stock SAVETRANSLINK untouched) and verifies raw ping + Room probe"); return 0;
     ncmd=rlen=rpos=plen=0;resets=escapes=0;frames=pulses=0;
     no_pong=no_rsvp=no_handoff_pong=fail_handoff_reset=delayed_reply=fragmented_reply=marker_only=0;reply_at=0;

@@ -2,6 +2,7 @@
 #include "uzenet_ca.h"
 #include "platform_sd.h"
 #include "esp_sysflash.h"
+#include "esp_coproc_ctl.h"
 #include "esp_validate.h"
 #include <avr/pgmspace.h>
 #include <string.h>
@@ -73,8 +74,29 @@ UzenetCaResult __attribute__((noinline)) UzenetCaValidateForHost(const char* hos
 	return validate_ca_impl(path,def,size_out);
 }
 
+/* Check whether client_ca already holds the exact CRC32-matching, mbedTLS-valid
+ * image on the ESP8266; if so, skip erasing/rewriting flash (0 wear, ~8s saved). */
+static u8 __attribute__((noinline)) ca_already_installed(const char* src_path,u16 size){
+	EspCoprocPkiInfo pi;
+	if(!EspCoprocPkiInfoGet(0u,&pi) || !pi.valid_hdr || !pi.valid_pem || pi.image_bytes!=size) return 0u;
+	if(!EspSdOpen(src_path) || !EspSdSeek(ca_base)) return 0u;
+	u8 buf[32]; u32 crc=0xFFFFFFFFUL; u16 left=size;
+	while(left){
+		u8 n=left>sizeof(buf)?(u8)sizeof(buf):(u8)left;
+		if(EspSdRead(buf,n)!=n) return 0u;
+		for(u8 i=0;i<n;i++){
+			crc^=buf[i];
+			for(u8 b=0;b<8u;b++) crc=(crc&1UL)?((crc>>1)^0xEDB88320UL):(crc>>1);
+		}
+		left=(u16)(left-n);
+	}
+	return (~crc)==pi.crc32;
+}
+
 UzenetCaResult __attribute__((noinline)) UzenetCaInstall(const char* path,u16 size,UzenetCaProgressFn progress){
-	return EspSysFlashWriteSdAt(UZENET_CA_PARTITION,ca_embedded?ESP_FW_UZE_PATH:path,ca_base,size,progress)==ESP_SYSFLASH_OK?UZCA_OK:UZCA_INSTALL_FAIL;
+	const char* src=ca_embedded?ESP_FW_UZE_PATH:path;
+	if(ca_already_installed(src,size)) return UZCA_OK;
+	return EspSysFlashWriteSdAt(UZENET_CA_PARTITION,src,ca_base,size,progress)==ESP_SYSFLASH_OK?UZCA_OK:UZCA_INSTALL_FAIL;
 }
 
 PGM_P UzenetCaResultText_P(UzenetCaResult result){

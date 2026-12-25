@@ -50,43 +50,6 @@ typedef struct {
 
 static un_mux_evq_t *umx_evq;
 
-static bool un_mux_coproc_fenced(void) {
-#ifdef CONFIG_UN_COPROC
-    return ucp_active || un_session.active != 0;
-#else
-    return un_session.active != 0;
-#endif
-}
-
-static void un_mux_emit_at(uint8_t type, uint8_t stream_id, uint8_t ext,
-                           const uint8_t *payload, uint16_t len) {
-    char hdr[48];
-    if (type == UMX_DATA && len > 0) {
-        int n = snprintf(hdr, sizeof(hdr), "\r\n+UNMUXD:%u,%u:",
-                         (unsigned)stream_id, (unsigned)len);
-        if (n > 0) esp_at_port_write_data((uint8_t *)hdr, (size_t)n);
-        esp_at_port_write_data((uint8_t *)payload, len);
-        esp_at_port_write_data((uint8_t *)"\r\n", 2);
-    } else if (type == UMX_HELLO_OK || type == UMX_OPEN_OK ||
-               type == UMX_CLOSE || type == UMX_RST) {
-        int n = snprintf(hdr, sizeof(hdr), "\r\n+UNMUXE:%u,%u,%u\r\n",
-                         (unsigned)type, (unsigned)stream_id, (unsigned)ext);
-        if (n > 0) esp_at_port_write_data((uint8_t *)hdr, (size_t)n);
-    }
-}
-
-static void un_mux_evq_flush_at(void) {
-    if (!umx_evq || un_mux_coproc_fenced()) return;
-    while (umx_evq->count > 0) {
-        un_mux_ev_t *e = &umx_evq->slots[umx_evq->head];
-        un_mux_emit_at(e->type, e->stream_id, e->ext, e->data, e->len);
-        umx_evq->head = (uint8_t)((umx_evq->head + 1u) % UN_MUX_EVQ_CAP);
-        umx_evq->count--;
-    }
-    free(umx_evq);
-    umx_evq = NULL;
-}
-
 static void un_mux_evq_push(const umx_pkt_t *pkt) {
     if (!umx_evq) {
         umx_evq = (un_mux_evq_t *)calloc(1, sizeof(*umx_evq));
@@ -157,18 +120,14 @@ static void umx_fw_event(void *user, const umx_pkt_t *pkt) {
     if (pkt->type != UMX_DATA && pkt->type != UMX_HELLO_OK &&
         pkt->type != UMX_OPEN_OK && pkt->type != UMX_CLOSE && pkt->type != UMX_RST)
         return;
-    if (un_mux_coproc_fenced()) {
 #ifdef CONFIG_UN_COPROC
-        if (pkt->type == UMX_DATA && pkt->stream_id == 1u &&
-            (umx_s1_flags & COPROC_UMX_S1_RING) && umx_s1_ring) {
-            un_mux_s1_push(pkt->payload, pkt->payload_len);
-            return;
-        }
-#endif
-        un_mux_evq_push(pkt);
+    if (pkt->type == UMX_DATA && pkt->stream_id == 1u &&
+        (umx_s1_flags & COPROC_UMX_S1_RING) && umx_s1_ring) {
+        un_mux_s1_push(pkt->payload, pkt->payload_len);
         return;
     }
-    un_mux_emit_at(pkt->type, pkt->stream_id, pkt->ext, pkt->payload, pkt->payload_len);
+#endif
+    un_mux_evq_push(pkt);
 }
 
 static void un_mux_stop(void) {
@@ -197,11 +156,9 @@ static int un_mux_start_raw(uint32_t sid, const uint8_t key[32],
 #endif
     umx_ctx = (umx_ctx_t *)calloc(1, sizeof(*umx_ctx));
     if (!umx_ctx) return -1;
-    if (un_mux_coproc_fenced()) {
-        /* Pre-allocate evq up front so OOM fails OP_START loudly instead of silently dropping RX */
-        umx_evq = (un_mux_evq_t *)calloc(1, sizeof(*umx_evq));
-        if (!umx_evq) { un_mux_stop(); return -1; }
-    }
+    /* Pre-allocate evq up front so OOM fails OP_START loudly instead of silently dropping RX */
+    umx_evq = (un_mux_evq_t *)calloc(1, sizeof(*umx_evq));
+    if (!umx_evq) { un_mux_stop(); return -1; }
     umx_fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (umx_fd < 0) { un_mux_stop(); return -1; }
     int fl = fcntl(umx_fd, F_GETFL, 0);
@@ -221,7 +178,6 @@ static int un_mux_start_raw(uint32_t sid, const uint8_t key[32],
 
 static void un_mux_tick(void) {
     if (!umx_ctx || umx_fd < 0) return;
-    if (!un_mux_coproc_fenced()) un_mux_evq_flush_at();
     uint32_t now = umx_now_ms();
     for (int i = 0; i < 8; i++) {
         struct sockaddr_in from;

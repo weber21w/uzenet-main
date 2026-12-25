@@ -2401,7 +2401,13 @@ enum {
     COPROC_SYS_BL6_SET_PUSH     = 12, /* Set LAN Dev Push :6060 enable (flags=0|1) */
     COPROC_SYS_LAN_START        = 13, /* Exit coproc & start LAN UART terminal (uint16 port) */
     COPROC_SYS_ROOM_CTL         = 14, /* Query (flags=0xFF) or set SoftAP LAN room (flags=mode, data[0]=slot) */
-    COPROC_SYS_FAULT_SET        = 15  /* Configure UDP fault injection when compiled in */
+    COPROC_SYS_FAULT_SET        = 15, /* Configure UDP fault injection when compiled in */
+    COPROC_SYS_PKI_INFO         = 16, /* Validate PKI partition (flags=0:ca,1:cert,2:key): hdr+mbedTLS+CRC32 */
+    COPROC_SYS_PKI_WRITE        = 17, /* Framed binary PKI write (flags=(slot&3)|(sub<<4): 0=BEGIN,1=CHUNK,2=COMMIT) */
+    COPROC_SYS_LINK_TEST        = 18, /* Zero-reboot mutual-TLS + Room proof test (optional trailing host) */
+    COPROC_SYS_ENROLL           = 19, /* Autonomous on-ESP TLS enrollment (:34568/:34569) -> direct PKI flash */
+    COPROC_SYS_WIFI_INFO        = 20, /* Binary Wi-Fi STA status (connected, RSSI, ch, IPv4, GW, MAC, SSID, NTP) */
+    COPROC_SYS_WIFI_JOIN        = 21  /* Binary Wi-Fi STA join (flags bit0=persist; payload: ssid_len,pass_len,ssid,pass) */
 };
 
 enum {
@@ -2503,6 +2509,58 @@ typedef struct COPROC_PACKED {
     uint8_t  reserved;
     uint16_t delay_ms;
 } coproc_sys_fault_t;     /* 10 B */
+
+typedef struct COPROC_PACKED {
+    uint8_t  slot;        /* 0=client_ca, 1=client_cert, 2=client_key */
+    uint8_t  present;     /* 1=partition found */
+    uint8_t  valid_hdr;   /* 1=valid 0xF1F1 ESP-AT PKI header */
+    uint8_t  valid_pem;   /* 1=mbedTLS parsed cert/key cleanly */
+    uint16_t image_bytes; /* Total 0xF1F1 image length (0 if invalid) */
+    uint16_t item_count;  /* Number of PKI items */
+    uint32_t crc32;       /* IEEE CRC32 of image_bytes */
+} coproc_sys_pki_info_t;  /* 12 B */
+
+enum {
+    COPROC_LINK_TEST_OK        = 0,
+    COPROC_LINK_TEST_NO_WIFI   = 1,
+    COPROC_LINK_TEST_BAD_PKI   = 2,
+    COPROC_LINK_TEST_TLS_FAIL  = 3,
+    COPROC_LINK_TEST_PING_FAIL = 4,
+    COPROC_LINK_TEST_RSVP_FAIL = 5
+};
+
+typedef struct COPROC_PACKED {
+    uint8_t  stage;       /* COPROC_LINK_TEST_* */
+    uint8_t  reserved;
+    int16_t  tls_err;     /* mbedTLS error if stage==TLS_FAIL */
+    int16_t  cert_flags;  /* mbedTLS cert verify flags */
+    uint16_t elapsed_ms;  /* Handshake + proof duration */
+    uint32_t min_heap;    /* Free heap observed */
+} coproc_sys_link_test_t; /* 12 B */
+
+/* COPROC_SYS_ENROLL (op=19):
+ * Request flags: bit0=rotation_port_first (0=:34568 then :34569 fallback, 1=:34569 only)
+ * Request payload: { uint8_t host_len, uint8_t req_len, char host[host_len], char req_line[req_len] }
+ * Response payload: coproc_sys_enroll_rsp_t followed by name[name_len] + recovery[recovery_len] */
+typedef struct COPROC_PACKED {
+    uint8_t  server_status; /* UZE2 server_status (0=OK, 1..6=server error, 0xFE=TLS fail, 0xFF=PKI flash fail) */
+    uint8_t  pki_verified;  /* 1 if client_cert & client_key written, read back & mbedTLS-verified */
+    uint8_t  name_len;      /* Account name (status=0) or server error text (status!=0) */
+    uint8_t  recovery_len;  /* Recovery code length (status=0) */
+} coproc_sys_enroll_rsp_t;  /* 4 B + trailing ASCII */
+
+typedef struct COPROC_PACKED {
+    uint8_t  connected;   /* 1=STA has IPv4 */
+    int8_t   rssi;        /* dBm (0 if disconnected) */
+    uint8_t  channel;     /* Wi-Fi channel 1..14 */
+    uint8_t  ntp_synced;  /* 1=valid UTC clock */
+    uint32_t ip4;         /* IPv4 address (network byte order) */
+    uint32_t gw4;         /* Gateway IPv4 (network byte order) */
+    uint8_t  mac[6];      /* STA MAC */
+    uint8_t  ssid_len;
+    uint8_t  reserved;
+    char     ssid[32];    /* Connected or configured SSID */
+} coproc_sys_wifi_info_t; /* 52 B */
 
 /* =========================================================================
  * 9. Voice Chat / UzeNetPhone Coprocessor Service (COPROC_CMD_VOICE_*)

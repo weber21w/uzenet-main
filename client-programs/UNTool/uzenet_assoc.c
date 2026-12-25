@@ -14,14 +14,11 @@ static u8 assoc_diag_code;
 PGM_P UzenetAssocDiagText_P(void){
 	if(!assoc_diag_code) return 0;
 	static const char texts[] PROGMEM=
-		"ESP unresponsive after reboot\0"
-		"ESP crash/WDT during TLS (power?)\0"
-		"TLS cert/key handshake rejected\0"
-		"DNS failed for UzeNet server\0"
-		"TCP :34567 blocked or timed out\0"
-		"No Wi-Fi IP after ESP reboot\0"
-		"NTP clock unsynced (UDP 123?)";
-	return FlashText(texts,(unsigned int)(assoc_diag_code-1u),6);
+		"ESP no reply after reboot\0"
+		"TLS cert/key rejected\0"
+		"TCP :34567 timeout\0"
+		"No Wi-Fi IP";
+	return FlashText(texts,(unsigned int)(assoc_diag_code-1u),3);
 }
 static void ssl_stage(u8 stage,u8 attempt){if(uzenet_ssl_progress)uzenet_ssl_progress(stage,attempt);}
 
@@ -50,17 +47,13 @@ static void __attribute__((noinline)) detect_tls_family(void){
  * modifying stock AT+SAVETRANSLINK or persisting CIPMODE=1 / CIPSSLCCONF. */
 static u8 __attribute__((noinline)) config_saved_link(const char* host){
 	EspAtResult r; char cmd[72];
+	static const char cfg[] PROGMEM=
+		"AT+SYSSTORE=0\0AT+CIPMUX=0\0AT+CIPMODE=1\0"
+		"AT+CIPSSLCCONF=3,0,1\0AT+CIPRECONNINTV=10\0AT+CIPSNTPCFG=1,0";
 	(void)EspAtRun_P(PSTR("AT+CIPCLOSE"),90,&r);
-	if(!EspAtRun_P(PSTR("AT+SYSSTORE=0"),120,&r) ||
-	   !EspAtRun_P(PSTR("AT+CIPMUX=0"),120,&r) ||
-	   !EspAtRun_P(PSTR("AT+CIPMODE=1"),120,&r) ||
-	   !EspAtRun_P(PSTR("AT+CIPSSLCCONF=3,0,1"),120,&r) ||
-	   !EspAtRun_P(PSTR("AT+CIPRECONNINTV=10"),120,&r) ||
-	   !EspAtRun_P(PSTR("AT+CIPSNTPCFG=1,0"),120,&r)) return 0u;
-	sprintf_P(cmd,PSTR("AT+CIPSSLCCN=\"%s\""),host);
-	if(!EspAtRun(cmd,120,&r)) return 0u;
-	sprintf_P(cmd,PSTR("AT+CIPSSLCSNI=\"%s\""),host);
-	if(!EspAtRun(cmd,120,&r)) return 0u;
+	for(u8 i=0;i<6u;i++) if(!EspAtRun_P(FlashText(cfg,i,5),120,&r)) return 0u;
+	static const char host_cmds[] PROGMEM="AT+CIPSSLCCN=\"%s\"\0AT+CIPSSLCSNI=\"%s\"";
+	for(u8 i=0;i<2u;i++){ sprintf_P(cmd,FlashText(host_cmds,i,1),host); if(!EspAtRun(cmd,120,&r)) return 0u; }
 	if(!EspAtRun_P(PSTR("AT+UART_DEF=9600,8,1,0,0"),180,&r)) return 0u;
 	if(esp_tls_family==2&&!EspAtRun_P(PSTR("AT+CIPV6=1"),90,&r))return 0;
 	return EspCoprocLinkSave(host,UZENET_PORT,esp_tls_family==2?1u:0u);
@@ -267,23 +260,12 @@ static u8 __attribute__((noinline)) reboot_esp(void){
 	EspAtResult r;
 	return EspAtRun_P(PSTR("AT+RST"),180,&r);
 }
-/* Collect actionable diagnosis on Step 5/5 failure using stock AT +
- * binary SYS_CTL (crash record + SSL timing/error details). */
+/* Compact diagnosis on legacy Step 5/5 reboot-fallback failure. */
 static void __attribute__((noinline)) diagnose_saved_link_failure(void){
+	EspAtResult r;
 	assoc_diag_code=0;
 	if(!EspAtEnsureCommandMode()){ assoc_diag_code=1; return; }
-	EspCoprocCrash cr;
-	if(EspCoprocSysCtl(ESP_COPROC_SYS_CRASH_GET,0,0,0,&cr,sizeof(cr),0) &&
-	   cr.valid && (cr.kind==1u || cr.kind==2u)){ assoc_diag_code=2; return; }
-	EspCoprocSslInfo si;
-	if(EspCoprocSysCtl(ESP_COPROC_SYS_SSL_INFO,0,0,0,&si,sizeof(si),0)){
-		if(si.err_count && (si.last_tls_err || si.last_cert_flags)){ assoc_diag_code=3; return; }
-		if(si.attempts && !si.dns_ms){ assoc_diag_code=4; return; }
-		if(si.dns_ms && !si.tcp_ms){ assoc_diag_code=5; return; }
-	}
-	EspAtResult r;
-	if(EspAtRun_P(PSTR("AT+CIPSTATUS"),90,&r) && !r.wifi_has_ip && !r.ssl_link){ assoc_diag_code=6; return; }
-	if(EspAtRun_P(PSTR("AT+CIPSNTPTIME?"),90,&r) && !r.ntp_time[0]){ assoc_diag_code=7; return; }
+	assoc_diag_code=(EspAtRun_P(PSTR("AT+CIPSTATUS"),90,&r) && !r.wifi_has_ip && !r.ssl_link)?4:2;
 }
 
 UzenetAssocResult __attribute__((noinline)) UzenetConfigureAndVerifySavedLink(const char* host){
@@ -292,8 +274,17 @@ UzenetAssocResult __attribute__((noinline)) UzenetConfigureAndVerifySavedLink(co
 	if(!EspAtEnsureCommandMode()) return UZASSOC_AT_FAIL;
 	if(!esp_tls_family)detect_tls_family();
 	if(!config_saved_link(host)) return UZASSOC_SAVE_LINK_FAIL;
-	/* Saved UzeNet link takes effect after reboot. AT+RST normally returns OK
-	 * before reset; after reset the persisted UART default is 9600. */
+	/* Fast path: zero-reboot mutual-TLS + Room proof on ESP8266 (~2-3s, keeps
+	 * Wi-Fi/DHCP/NTP live and leaves saved link clean for the next game). */
+	EspCoprocLinkTestRes lt;
+	if(EspCoprocLinkTest(host,&lt)){
+		if(lt.stage==0u) return UZASSOC_OK;
+		if(lt.stage==1u){ assoc_diag_code=4; return UZASSOC_LINK_PING_FAIL; }
+		if(lt.stage==2u || lt.stage==3u){ assoc_diag_code=2; return UZASSOC_LINK_PING_FAIL; }
+		assoc_diag_code=3;
+		return (lt.stage==5u)?UZASSOC_CERT_LOGIN_FAIL:UZASSOC_LINK_PING_FAIL;
+	}
+	/* Legacy fallback (or host tests without SYS_LINK_TEST): reboot and prove. */
 	if(!reboot_esp()) return UZASSOC_REBOOT_FAIL;
 	EspUartReopen(9600UL);
     if(!boot_link()){ diagnose_saved_link_failure(); return UZASSOC_LINK_PING_FAIL; }
@@ -311,14 +302,14 @@ UzenetAssocResult __attribute__((noinline)) UzenetConfigureAndVerifySavedLink(co
 }
 
 PGM_P UzenetAssocResultText_P(UzenetAssocResult result){
-	switch(result){
-		case UZASSOC_OK:return PSTR("Saved mutual-TLS link verified");
-		case UZASSOC_AT_FAIL:return PSTR("AT command mode unavailable");
-		case UZASSOC_SSL_CONFIG_FAIL:return PSTR("Saved TLS setup failed");
-		case UZASSOC_SAVE_LINK_FAIL:return PSTR("SAVETRANSLINK failed");
-		case UZASSOC_REBOOT_FAIL:return PSTR("ESP reboot failed");
-		case UZASSOC_LINK_PING_FAIL:return PSTR("Saved TLS link not ready");
-		case UZASSOC_CERT_LOGIN_FAIL:return PSTR("Room proof reply incomplete");
-		default:return PSTR("UzeNet saved link failed");
-	}
+	static const char texts[] PROGMEM=
+		"Saved mutual-TLS link verified\0"
+		"AT command mode unavailable\0"
+		"Saved TLS setup failed\0"
+		"SAVETRANSLINK failed\0"
+		"ESP reboot failed\0"
+		"Saved TLS link not ready\0"
+		"Room proof reply incomplete\0"
+		"UzeNet saved link failed";
+	return FlashText(texts,(unsigned int)result,7);
 }

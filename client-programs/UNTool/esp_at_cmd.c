@@ -18,13 +18,17 @@
 void (*esp_apply_progress)(PGM_P text);
 u8 esp_time_enabled;
 char esp_at_version[32];
-static u8 capture_version,capture_wifi;
+static u8 capture_version;
+#ifndef ESP_AT_ENROLL
+static u8 capture_wifi;
+#endif
 static char* capture_ssid;
 static u8 ssid_valid,ssid_state;
 char esp_time_utc[6];
 char esp_wifi_ip[16],esp_wifi_ip6[40],esp_wifi_mac[18];
 u8 esp_wifi_families,esp_tls_family;
 
+#ifndef ESP_AT_ENROLL
 static void parse_time(const char* line,char* time){
     /* ESP-AT asctime: +CIPSNTPTIME:Tue Oct 20 23:42:01 2026.
      * Reject the unsynchronized 1970 clock, malformed and truncated replies. */
@@ -39,6 +43,7 @@ static void parse_time(const char* line,char* time){
        t[9]!='2'||t[10]!='0'||t[11]<'2') return;
     memcpy(time,t,5); time[5]=0;
 }
+#endif
 
 /* ENROLL builds this file with ESP_AT_ENROLL (esp_at_cmd_enroll.o): it
  * never pings or reads the saved-link mode, and its flash is full. */
@@ -94,8 +99,10 @@ static void parse_ssid(const char* line){
 
 /* Address text is wanted by EspAtWifiConnected alone. Keeping it out of
  * EspAtResult saves 56 bytes in every frame that holds an AT result. */
+#ifndef ESP_AT_ENROLL
 typedef struct{char ip[16],ip6[40];} AtAddresses;
 static AtAddresses* ip_sink;
+#endif
 /* The mode changes on a reply or a timeout, not when a command starts:
  * marking it unknown for every command made the MAIN SCREEN indicator
  * flicker during its live checks. */
@@ -130,12 +137,14 @@ static u8 run_raw(const char* cmd,u8 cmd_in_flash,u16 frames,EspAtResult* r){
                     DIAG_AT_RESULT(cmd,cmd_in_flash,1,r->rx_bytes);
 					return 0;
 				}
+#ifndef ESP_AT_ENROLL
 				if(!strcmp_P(line,PSTR(ESP_FW_IDENTITY))) r->firmware_current=1;
+#endif
                 if(!strncmp_P(line,PSTR("+CIPDOMAIN:\""),12)&&EspIp4(line+12))r->dns_valid=1;
                 if(!strcmp_P(line,PSTR("CONNECT")))r->tcp_connected|=1;
                 if(!strncmp_P(line,PSTR("+CIPSTATUS:0,\"TCP\","),19))r->tcp_connected|=2;
-                parse_time(line,r->ntp_time);
 #ifndef ESP_AT_ENROLL
+                parse_time(line,r->ntp_time);
                 if(capture_version && !strncmp_P(line,PSTR("AT version:"),11)){
                     strncpy(esp_at_version,line+11,sizeof(esp_at_version)-1);
                     esp_at_version[sizeof(esp_at_version)-1]=0;
@@ -151,11 +160,13 @@ static u8 run_raw(const char* cmd,u8 cmd_in_flash,u16 frames,EspAtResult* r){
                 if(!strncmp_P(line,PSTR("+CIFSR:STAIP,\""),14)&&EspIp4(line+14)){ip=line+14;family=1;}
                 if(!strncmp_P(line,PSTR("+CIFSR:STAIP6GL,\""),17)&&EspIp6(line+17)){ip=line+17;family=2;}
                 if(ip){
+#ifndef ESP_AT_ENROLL
                     u8 n=strlen(ip)-1;
                     if(ip_sink){
                         if(family==1){memcpy(ip_sink->ip,ip,n);ip_sink->ip[n]=0;}
                         else {memcpy(ip_sink->ip6,ip,n);ip_sink->ip6[n]=0;}
                     }
+#endif
                     r->wifi_has_ip|=family;
                 }
                 if(!strncmp_P(line,PSTR("+CIPSTATUS:0,\"SSL\","),19))r->ssl_link=1;
@@ -254,7 +265,9 @@ void EspTimeIdle(void){
 }
 
 u8 __attribute__((noinline,section(".text"))) EspAtWifiConnected(void){
-    EspAtResult r;AtAddresses addresses;
+    EspAtResult r;
+#ifndef ESP_AT_ENROLL
+    AtAddresses addresses;
     addresses.ip[0]=addresses.ip6[0]=0;
     esp_wifi_mac[0]=0;capture_wifi=1;ip_sink=&addresses;
     u8 ok=run_raw(PSTR("AT+CIFSR"),1,60,&r);
@@ -263,6 +276,11 @@ u8 __attribute__((noinline,section(".text"))) EspAtWifiConnected(void){
     esp_wifi_families=ready?r.wifi_has_ip:0;
     if(ready){if(DiagWifiSnapshot)DiagWifiSnapshot(addresses.ip);strcpy(esp_wifi_ip,addresses.ip);strcpy(esp_wifi_ip6,addresses.ip6);}
     else esp_wifi_ip[0]=esp_wifi_ip6[0]=0;
+#else
+    u8 ok=run_raw(PSTR("AT+CIFSR"),1,60,&r);
+    u8 ready=ok&&r.wifi_has_ip;
+    esp_wifi_families=ready?r.wifi_has_ip:0;
+#endif
     return ready;
 }
 

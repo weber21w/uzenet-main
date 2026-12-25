@@ -1071,6 +1071,9 @@ static void un_start(void) {
 #ifdef CONFIG_UN_DEFERRED_LINK
     un_link_init();
 #endif
+#ifdef CONFIG_UN_COPROC
+    ucp_ntp_load_tz();
+#endif
     if(un_ready && !un_uart_direct_comparison) un_session.capabilities|=UN_CAP_GPIO_ENTRY|UN_CAP_PA7_FLOW;
     else
         un_session.capabilities&=(uint8_t)~(UN_CAP_GPIO_ENTRY|UN_CAP_PA7_FLOW);

@@ -29,15 +29,31 @@ static int           ucp_pa7_prev = 1;
 static bool          ucp_pa7_driving_low;
 static bool          ucp_borrowed_client;
 
-/* Tiny zero-heap non-blocking 48-byte UDP SNTP clock + NVS timezone offset.
- * Polls Cloudflare/Google anycast NTP as soon as Wi-Fi gets an IP (before SSL). */
+/* Tiny zero-heap non-blocking 48-byte UDP SNTP clock + NVS timezone & boot-UTC cache.
+ * Polls Cloudflare/Google anycast NTP as soon as Wi-Fi gets an IP (before SSL),
+ * sets system wall clock via settimeofday() for mbedTLS, and caches UTC in NVS at
+ * most once every 6 hours so mbedTLS has a valid clock at t=0 ms after reset/reboot. */
+#include <sys/time.h>
 static int           ucp_ntp_fd = -1;
 static uint32_t      ucp_ntp_utc;
 static uint32_t      ucp_ntp_mono_s;
 static uint32_t      ucp_ntp_last_try_ms;
+static uint32_t      ucp_ntp_saved_utc;
 static int16_t       ucp_ntp_tz_min;
 static uint8_t       ucp_ntp_tz_loaded;
 static uint8_t       ucp_ntp_alt;
+static uint8_t       ucp_ntp_live;
+
+static uint32_t ucp_tick_ms(void) {
+    return (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+}
+
+static void ucp_ntp_apply_sys_clock(uint32_t utc) {
+    struct timeval tv;
+    tv.tv_sec = (time_t)utc;
+    tv.tv_usec = 0;
+    (void)settimeofday(&tv, NULL);
+}
 
 static void ucp_ntp_load_tz(void) {
     if (ucp_ntp_tz_loaded) return;
@@ -47,6 +63,15 @@ static void ucp_ntp_load_tz(void) {
     if (nvs_open("uzenet", NVS_READONLY, &h) == ESP_OK) {
         int16_t v = 0;
         if (nvs_get_i16(h, "tz_min", &v) == ESP_OK && v >= -720 && v <= 840) ucp_ntp_tz_min = v;
+        uint32_t cached = 0u;
+        if (nvs_get_u32(h, "ntp_utc", &cached) == ESP_OK && cached >= 1700000000u) {
+            ucp_ntp_saved_utc = cached;
+            if (!ucp_ntp_utc) {
+                ucp_ntp_utc = cached;
+                ucp_ntp_mono_s = ucp_tick_ms() / 1000u;
+                ucp_ntp_apply_sys_clock(cached);
+            }
+        }
         nvs_close(h);
     }
 #endif
@@ -54,7 +79,7 @@ static void ucp_ntp_load_tz(void) {
 
 static void ucp_ntp_tick(void) {
 #ifdef CONFIG_UN_RELAY
-    uint32_t now_ms = (uint32_t)(esp_timer_get_time() / 1000LL);
+    uint32_t now_ms = ucp_tick_ms();
     uint32_t now_s  = now_ms / 1000u;
     if (ucp_ntp_fd >= 0) {
         uint8_t pkt[48];
@@ -63,8 +88,23 @@ static void ucp_ntp_tick(void) {
             uint32_t sec = ((uint32_t)pkt[40] << 24) | ((uint32_t)pkt[41] << 16) |
                            ((uint32_t)pkt[42] << 8)  |  (uint32_t)pkt[43];
             if (sec > 2208988800u) {
-                ucp_ntp_utc = sec - 2208988800u;
+                uint32_t utc = sec - 2208988800u;
+                ucp_ntp_utc = utc;
                 ucp_ntp_mono_s = now_s;
+                ucp_ntp_live = 1u;
+                ucp_ntp_apply_sys_clock(utc);
+                /* Persist coarse UTC to NVS at most once per 6 hours (zero wear) so
+                 * mbedTLS has a valid clock at t=0 ms after soft reset or power cycle. */
+                if (!ucp_ntp_saved_utc || utc > ucp_ntp_saved_utc + 21600u ||
+                    utc + 21600u < ucp_ntp_saved_utc) {
+                    UnNvsHandle h;
+                    if (nvs_open("uzenet", NVS_READWRITE, &h) == ESP_OK) {
+                        if (nvs_set_u32(h, "ntp_utc", utc) == ESP_OK && nvs_commit(h) == ESP_OK) {
+                            ucp_ntp_saved_utc = utc;
+                        }
+                        nvs_close(h);
+                    }
+                }
             }
             close(ucp_ntp_fd); ucp_ntp_fd = -1;
             return;
@@ -74,7 +114,7 @@ static void ucp_ntp_tick(void) {
         }
         return;
     }
-    uint32_t interval_ms = ucp_ntp_utc ? 21600000u : 15000u; /* 6h once synced, 15s until synced */
+    uint32_t interval_ms = ucp_ntp_live ? 21600000u : 15000u; /* 6h once live-synced, 15s until synced */
     if (ucp_ntp_last_try_ms && (uint32_t)(now_ms - ucp_ntp_last_try_ms) < interval_ms) return;
     tcpip_adapter_ip_info_t ip;
     if (tcpip_adapter_get_ip_info(TCPIP_ADAPTER_IF_STA, &ip) != ESP_OK || ip.ip.addr == 0u) return;
@@ -119,7 +159,7 @@ static int ucp_clock_io(void *user, const coproc_cmd_clock_t *cmd, coproc_rsp_cl
     }
     if (cmd && (cmd->flags & COPROC_CLK_FLAG_RESYNC)) ucp_ntp_last_try_ms = 0u;
     ucp_ntp_tick();
-    uint32_t mono_s = (uint32_t)(esp_timer_get_time() / 1000000LL);
+    uint32_t mono_s = ucp_tick_ms() / 1000u;
     memset(out, 0, sizeof(*out));
     out->tz_min = ucp_ntp_tz_min;
     out->uptime_min = (uint16_t)(mono_s / 60u);

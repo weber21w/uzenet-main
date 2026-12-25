@@ -24,7 +24,7 @@ static u8 wait_frame(u8 want_op, u8 *pay, u8 cap, u8 *out_len, u16 max_frames) {
             if (hp < 6u) {
                 hdr[hp++] = b;
                 if (hp == 6u) {
-                    if (hdr[5] || hdr[4] > 96u) { hp = 0; continue; }
+                    if (hdr[5] || hdr[4] > 128u) { hp = 0; continue; }
                     plen = (u8)(hdr[4] + ((hdr[3] & 4u) ? 0u : 1u));
                     got = 0;
                     if (!plen) { if (out_len) *out_len = 0; return hdr[1] == want_op; }
@@ -46,33 +46,48 @@ static void tx_pgm(const u8 *p, u8 n) {
     while (n--) EspUartPut(pgm_read_byte(p++));
 }
 
-/* Unified transaction: open coproc (BORROW_NET), send cmd, read reply, exit unless auto_exit. */
-static u8 __attribute__((noinline)) coproc_xact(u8 cmd, u8 has_sub, u8 op, u8 flags,
-                                                const void *req, u8 req_len,
-                                                u8 want_rsp, void *rsp, u8 rsp_cap, u8 *out_len) {
+static u8 __attribute__((noinline)) coproc_open_hdr(u8 cmd, u8 total, u8 has_sub, u8 op, u8 flags) {
     EspUartFlushRx();
     tx_pgm(kPingOpen, sizeof(kPingOpen));
     if (!wait_frame(0x81u, 0, 0, 0, 32u)) return 0u;
-    u8 total = (u8)((has_sub ? 2u : 0u) + req_len);
     EspUartPut(0xA5u); EspUartPut(cmd); EspUartPut(1u); EspUartPut(4u);
     EspUartPut(total); EspUartPut(0u);
     if (has_sub) { EspUartPut(op); EspUartPut(flags); }
-    const u8 *rp = (const u8 *)req;
-    for (u8 i = 0; i < req_len; i++) EspUartPut(rp[i]);
+    return 1u;
+}
 
+static void __attribute__((noinline)) coproc_close(void) {
+    tx_pgm(kExitCmd, sizeof(kExitCmd));
+    WaitVsync(2);
+    EspUartFlushRx();
+    ESP_MODE(ESP_MODE_AT);
+}
+
+static void tx_buf(const u8 *p, u8 n) {
+    while (n--) EspUartPut(*p++);
+}
+
+static u8 __attribute__((noinline)) coproc_finish(u8 op, u8 *rsp, u8 cap, u8 *olen, u16 tmo) {
     u8 rlen = 0;
-    u8 ok = wait_frame(want_rsp, (u8 *)rsp, rsp_cap, &rlen, 80u);
+    u8 ok = wait_frame(0xDAu, rsp, cap, &rlen, tmo);
+    coproc_close();
+    if (olen) *olen = rlen;
+    return ok && rlen >= 2u && rsp[0] == op && rsp[1] == 0u;
+}
+static u8 __attribute__((noinline)) coproc_xact(u8 cmd, u8 has_sub, u8 op, u8 flags,
+                                                const void *req, u8 req_len,
+                                                u8 want_rsp, void *rsp, u8 rsp_cap, u8 *out_len) {
+    if (!coproc_open_hdr(cmd, (u8)((has_sub ? 2u : 0u) + req_len), has_sub, op, flags)) return 0u;
+    tx_buf((const u8 *)req, req_len);
+
+    u16 tmo = (has_sub && op == ESP_COPROC_SYS_LINK_TEST) ? 960u : 80u;
+    u8 rlen = 0;
+    u8 ok = wait_frame(want_rsp, (u8 *)rsp, rsp_cap, &rlen, tmo);
     if (out_len) *out_len = rlen;
     u8 auto_exit = (u8)(ok && has_sub && rlen >= 2u && ((const u8 *)rsp)[1] == 0u &&
                         (op == ESP_COPROC_SYS_LINK_START || op == ESP_COPROC_SYS_LAN_START));
-    if (!auto_exit) {
-        tx_pgm(kExitCmd, sizeof(kExitCmd));
-        WaitVsync(2);
-        EspUartFlushRx();
-        ESP_MODE(ESP_MODE_AT);
-    } else {
-        ESP_MODE(ESP_MODE_UNKNOWN);
-    }
+    if (!auto_exit) coproc_close();
+    else ESP_MODE(ESP_MODE_UNKNOWN);
     return ok;
 }
 
@@ -84,7 +99,7 @@ u32 __attribute__((noinline)) EspCoprocFwBuild(void) {
 
 u8 __attribute__((noinline)) EspCoprocSysCtl(u8 op, u8 flags, const void *req, u8 req_len,
                                              void *rsp, u8 rsp_cap, u8 *rsp_len) {
-    u8 buf[46], rlen = 0;
+    u8 buf[42], rlen = 0;
     if (rsp_len) *rsp_len = 0;
     if (!coproc_xact(0x5Au, 1u, op, flags, req, req_len, 0xDAu, buf, sizeof(buf), &rlen))
         return 0u;
@@ -110,16 +125,58 @@ u8 EspCoprocLinkStatus(u8 *saved, u8 *state) {
 u8 __attribute__((noinline)) EspCoprocLinkSave(const char *host, u16 port, u8 is_v6) {
     u8 hlen = (u8)strlen(host);
     if (!hlen || hlen > 63u) return 0u;
-    u8 pkt[74];
-    pkt[0] = is_v6 ? 2u : 1u; pkt[1] = 3u; pkt[2] = 0u; pkt[3] = 1u;
-    pkt[4] = (u8)port; pkt[5] = (u8)(port >> 8);
-    pkt[6] = 0u; pkt[7] = 0u; pkt[8] = 10u; pkt[9] = 0u;
-    memcpy(pkt + 10u, host, hlen);
-    return EspCoprocSysCtl(ESP_COPROC_SYS_LINK_SAVE, 0u, pkt, (u8)(10u + hlen), 0, 0u, 0);
+    if (!coproc_open_hdr(0x5Au, (u8)(12u + hlen), 1u, ESP_COPROC_SYS_LINK_SAVE, 0u)) return 0u;
+    u8 h[10] = { is_v6 ? 2u : 1u, 3u, 0u, 1u, (u8)port, (u8)(port >> 8), 0u, 0u, 10u, 0u };
+    tx_buf(h, 10u);
+    tx_buf((const u8 *)host, hlen);
+    u8 rsp[4];
+    return coproc_finish(ESP_COPROC_SYS_LINK_SAVE, rsp, sizeof(rsp), 0, 80u);
 }
 
 u8 EspCoprocLinkStart(void) {
     return EspCoprocSysCtl(ESP_COPROC_SYS_LINK_START, 0u, 0, 0u, 0, 0u, 0);
+}
+
+u8 EspCoprocLinkTest(const char *host, EspCoprocLinkTestRes *out) {
+    u8 len = 0, hlen = host ? (u8)strlen(host) : 0u;
+    if (!out || hlen > 63u) return 0u;
+    return EspCoprocSysCtl(ESP_COPROC_SYS_LINK_TEST, 0u, host, hlen, out, (u8)sizeof(*out), &len) &&
+           len >= (u8)sizeof(*out);
+}
+
+u8 EspCoprocPkiInfoGet(u8 slot, EspCoprocPkiInfo *out) {
+    u8 len = 0;
+    if (!out) return 0u;
+    return EspCoprocSysCtl(ESP_COPROC_SYS_PKI_INFO, slot, 0, 0u, out, (u8)sizeof(*out), &len) &&
+           len >= (u8)sizeof(*out);
+}
+
+static void copy_field(char *dst, u8 cap, const u8 *rsp, u8 off, u8 flen, u8 olen) {
+    if (!dst || !cap) return;
+    u8 c = flen < (u8)(cap - 1u) ? flen : (u8)(cap - 1u);
+    if ((u8)(off + c) <= olen) memcpy(dst, rsp + off, c);
+    else c = 0u;
+    dst[c] = 0;
+}
+
+u8 __attribute__((noinline)) EspCoprocEnroll(const char *host, const char *req_line,
+                                             u8 *srv_status, u8 *pki_ok,
+                                             char *name_out, u8 name_cap,
+                                             char *rec_out, u8 rec_cap) {
+    u8 hlen = (u8)strlen(host), rlen = (u8)strlen(req_line);
+    if (!hlen || hlen > 48u || !rlen || rlen > 96u) return 0u;
+    if (!coproc_open_hdr(0x5Au, (u8)(4u + hlen + rlen), 1u, ESP_COPROC_SYS_ENROLL, 0u)) return 0u;
+    EspUartPut(hlen); EspUartPut(rlen);
+    tx_buf((const u8 *)host, hlen);
+    tx_buf((const u8 *)req_line, rlen);
+
+    u8 rsp[74], olen = 0;
+    if (!coproc_finish(ESP_COPROC_SYS_ENROLL, rsp, sizeof(rsp), &olen, 960u) || olen < 6u) return 0u;
+    if (srv_status) *srv_status = rsp[2];
+    if (pki_ok) *pki_ok = rsp[3];
+    copy_field(name_out, name_cap, rsp, 6u, rsp[4], olen);
+    copy_field(rec_out, rec_cap, rsp, (u8)(6u + rsp[4]), rsp[5], olen);
+    return 1u;
 }
 
 u8 EspCoprocBl6Get(u8 *presence, u8 *unos_shell) {

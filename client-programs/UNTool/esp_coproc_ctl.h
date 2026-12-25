@@ -19,6 +19,12 @@
 #define ESP_COPROC_SYS_BL6_SET_THEME    11u
 #define ESP_COPROC_SYS_BL6_SET_PUSH     12u
 #define ESP_COPROC_SYS_LAN_START        13u
+#define ESP_COPROC_SYS_PKI_INFO         16u
+#define ESP_COPROC_SYS_PKI_WRITE        17u
+#define ESP_COPROC_SYS_LINK_TEST        18u
+#define ESP_COPROC_SYS_ENROLL           19u
+#define ESP_COPROC_SYS_WIFI_INFO        20u
+#define ESP_COPROC_SYS_WIFI_JOIN        21u
 
 typedef struct {
     u8  reset_reason;
@@ -50,6 +56,38 @@ typedef struct {
     u32 last_min_heap8;
 } EspCoprocSslInfo;
 
+typedef struct {
+    u8  slot;
+    u8  present;
+    u8  valid_hdr;
+    u8  valid_pem;
+    u16 image_bytes;
+    u16 item_count;
+    u32 crc32;
+} EspCoprocPkiInfo;
+
+typedef struct {
+    u8  stage;      /* 0=ok, 1=no_wifi, 2=bad_pki, 3=tls_fail, 4=ping_fail, 5=rsvp_fail */
+    u8  reserved;
+    s16 tls_err;
+    s16 cert_flags;
+    u16 elapsed_ms;
+    u32 min_heap;
+} EspCoprocLinkTestRes;
+
+typedef struct {
+    u8  connected;
+    s8  rssi;
+    u8  channel;
+    u8  ntp_synced;
+    u32 ip4;
+    u32 gw4;
+    u8  mac[6];
+    u8  ssid_len;
+    u8  reserved;
+    char ssid[32];
+} EspCoprocWifiInfo;
+
 u32 EspCoprocFwBuild(void);
 u8  EspCoprocSysCtl(u8 op, u8 flags, const void *req, u8 req_len,
                     void *rsp, u8 rsp_cap, u8 *rsp_len);
@@ -57,8 +95,12 @@ u8  EspCoprocSysCtl(u8 op, u8 flags, const void *req, u8 req_len,
 u8  EspCoprocLinkStatus(u8 *saved, u8 *state);
 u8  EspCoprocLinkSave(const char *host, u16 port, u8 is_v6);
 u8  EspCoprocLinkStart(void);
-u8  EspCoprocCrashGet(EspCoprocCrash *out);
-u8  EspCoprocSslInfoGet(EspCoprocSslInfo *out);
+u8  EspCoprocLinkTest(const char *host, EspCoprocLinkTestRes *out);
+u8  EspCoprocPkiInfoGet(u8 slot, EspCoprocPkiInfo *out);
+u8  EspCoprocEnroll(const char *host, const char *req_line,
+                    u8 *srv_status, u8 *pki_ok,
+                    char *name_out, u8 name_cap,
+                    char *rec_out, u8 rec_cap);
 u8  EspCoprocBl6Get(u8 *presence, u8 *unos_shell);
 u8  EspCoprocBl6SetPresence(u8 show);
 u8  EspCoprocBl6SetBootShell(u8 unos);

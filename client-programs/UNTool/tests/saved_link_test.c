@@ -12,6 +12,7 @@ static int transparent,echo_pong=1,send_reject,missing_prompt,send_timeout,escap
 static void feed(const char* s){unsigned n=strlen(s);assert(rlen+n<sizeof(rx));memcpy(rx+rlen,s,n);rlen+=n;}
 u8 EspCoprocLinkStart(void){ unlinks++; if(!held) return 0; held=0; feed(">"); transparent=1; return 1; }
 u8 EspCoprocLinkSave(const char *host,u16 port,u8 is_v6){(void)host;(void)port;(void)is_v6;return 1;}
+u8 EspCoprocLinkTest(const char *host,EspCoprocLinkTestRes *out){(void)host;(void)out;return 0;}
 u8 EspCoprocSysCtl(u8 op,u8 flags,const void *req,u8 req_len,void *rsp,u8 rsp_cap,u8 *rsp_len){(void)op;(void)flags;(void)req;(void)req_len;(void)rsp;(void)rsp_cap;if(rsp_len)*rsp_len=0;return 0;}
 u8 EspCoprocBl6Get(u8 *p,u8 *s){(void)p;(void)s;return 0;}
 u8 EspCoprocBl6SetPresence(u8 show){(void)show;return 0;}

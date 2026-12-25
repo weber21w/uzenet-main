@@ -1,6 +1,9 @@
 #if defined(__XTENSA__) && !defined(__clang__)
 #pragma GCC optimize ("Os,no-inline-small-functions,no-inline-functions-called-once")
 #endif
+#ifdef ESP_PLATFORM
+#include "sdkconfig.h"
+#endif
 #include "uzenet_coproc.h"
 #include <stdlib.h>
 #include <string.h>
@@ -6564,7 +6567,7 @@ btc_done:
                 send_err_len(send_fn, u, hdr); return;
             }
             coproc_cmd_sys_ctl_t cmd; memcpy(&cmd, payload, sizeof(cmd));
-            uint8_t out_frame[sizeof(coproc_rsp_sys_ctl_t) + 96u];
+            uint8_t out_frame[sizeof(coproc_rsp_sys_ctl_t) + 128u];
             coproc_rsp_sys_ctl_t rsp;
             rsp.op = cmd.op;
             rsp.status = COPROC_SYS_ST_UNSUPPORTED;
@@ -8677,6 +8680,19 @@ static void apu_mmio_write_cb(void *u, uint16_t addr, uint8_t val) {
  * Top 2 sectors = ping-pong directory ("UZFC" + gen + CRC32).
  * Remaining sectors = contiguous wear-leveled circular ring.
  * ========================================================================= */
+#ifdef CONFIG_ESPTOOLPY_FLASHSIZE_1MB
+static void cmd_flash_slot(coproc_ctx_t *ctx, const coproc_hdr_t *hdr,
+                           const uint8_t *payload, coproc_send_fn_t send_fn) {
+    void *u = ctx->plat.user;
+    if (hdr->length < sizeof(coproc_cmd_flash_slot_t)) {
+        send_err_len(send_fn, u, hdr); return;
+    }
+    (void)payload;
+    coproc_rsp_flash_slot_t rsp; memset(&rsp, 0, sizeof(rsp));
+    rsp.status = COPROC_FSLOT_ST_UNSUPPORTED;
+    send_fn(u, COPROC_RSP_FLASH_SLOT, hdr->seq, &rsp, (uint16_t)sizeof(rsp));
+}
+#else
 typedef struct COPROC_PACKED {
     uint8_t  tag[8];
     uint16_t start_sec;
@@ -8979,6 +8995,7 @@ static void cmd_flash_slot(coproc_ctx_t *ctx, const coproc_hdr_t *hdr,
     rsp.status = COPROC_FSLOT_ST_ERR;
     send_fn(u, COPROC_RSP_FLASH_SLOT, seq, &rsp, (uint16_t)sizeof(rsp));
 }
+#endif /* !CONFIG_ESPTOOLPY_FLASHSIZE_1MB */
 
 static void cmd_apu_config(coproc_ctx_t *ctx, const coproc_hdr_t *hdr,
                            const uint8_t *p, coproc_send_fn_t fn) {

@@ -558,8 +558,8 @@ static u8 __attribute__((noinline)) enroll_prepare(u8 pairing,char invite[25]){
 	if(!pairing && !InputInviteCode(invite)) return 0;
     if(!enrollment_agreement()) return 0;
 	UI_LOG_CLEAR("Enroll / Repair");
-	if(!SerialDumpRamInit()){
-		UI_LOG_ADD("No SPI RAM: use [5] SSL.CRT"); UiLogWait(); return 0;
+	if(pairing && !SerialDumpRamInit()){
+		UI_LOG_ADD("No SPI RAM: use Invite or [5] SSL.CRT"); UiLogWait(); return 0;
 	}
     UI_LOG_ADD("Checking trust roots");
 	ca=UzenetCaValidateForHost(uzenet_host,UZENET_CA_PATH,&ca_size);
@@ -674,43 +674,20 @@ static u8 __attribute__((noinline)) enroll_failed(UzenetEnrollResult er,const Uz
     return !(InputChooseAB()&BTN_B);
 }
 
-static void __attribute__((noinline)) enroll_install(u8 pairing,UzenetEnrollInfo* info,char recovery[33]){
-	char account[14];
-	char b[48];
-	UzenetCertResult cr;
-	UzenetCertImages images;
-	UzenetAssocResult verify;
-
-	UI_LOG_ADD("Enrollment received");
-	UzenetEnrollReadName(info,account,sizeof(account));
-	if(pairing<3) UzenetEnrollReadRecovery(info,recovery,33);
-	cr=UzenetCertValidateSpi(UZENET_ENROLL_STAGE_BANK,UzenetEnrollCertAddress(info),info->cert_len,&images);
-	crumb(5,cr);
-	if(cr!=UZCERT_OK){ UI_LOG_ADD("Invalid credential"); UiLogWait(); return; }
-	sprintf_P(b,PSTR("Account %s"),account); UiLogAdd(b);
-
-	/* Write complete ESP-AT v2.3 PKI images directly into the named partitions.
-	 * The private key never touches the SD card or AVR SRAM as a whole. */
-	UiProgressBegin();
-    enrollment_status(PSTR("Installing credentials"));
-	crumb(6,0);
-	cr=UzenetCertInstallSpi(UZENET_ENROLL_STAGE_BANK,&images,pki_progress);
-    UiProgressEnd();
-	crumb(8,cr);
-	if(cr!=UZCERT_OK){ UiLogAdd_P(UzenetCertResultText_P(cr)); UiLogWait(); return; }
-
+static void AFTER_M80_TABLES enroll_verify_finish(const char *account, const char *recovery){
+	char b[36];
 	UI_LOG_ADD("Setup 5/5: Verify saved TLS link");
-    UiProgressBegin();
-    esp_apply_progress=saved_link_status;
-	verify=UzenetConfigureAndVerifySavedLink(uzenet_host);
-    esp_apply_progress=0;
+	UiProgressBegin();
+	esp_apply_progress=saved_link_status;
+	UzenetAssocResult verify=UzenetConfigureAndVerifySavedLink(uzenet_host);
+	esp_apply_progress=0;
 	crumb(9,verify);
-    UiProgressEnd();
+	UiProgressEnd();
 	if(verify!=UZASSOC_OK){
 		UiLogAdd_P(UzenetAssocResultText_P(verify));
 		if(UzenetAssocDiagText_P()) UiLogAdd_P(UzenetAssocDiagText_P());
-        UI_LOG_ADD("Credentials remain installed");
-        UI_LOG_ADD("Reset " ESP_TARGET_NAME "; check MAIN SCREEN"); UiLogWait(); return;
+		UI_LOG_ADD("Credentials remain installed");
+		UI_LOG_ADD("Reset " ESP_TARGET_NAME "; check MAIN SCREEN"); UiLogWait(); return;
 	}
 	g_cfg.at_baud=9600UL;
 	crumb(10,0);
@@ -729,6 +706,52 @@ static void __attribute__((noinline)) enroll_install(u8 pairing,UzenetEnrollInfo
 	UI_PRINT(2,13,"Device associated");
 	UI_PRINT(2,14,"Saved TLS ready - SETUP COMPLETE!");
 	UiLogWait();
+}
+
+/* Autonomous on-ESP enrollment: returns 1 if handled (success or server error), 0 if unsupported. */
+static u8 AFTER_M80_TABLES enroll_on_esp(const char *invite, char recovery[33]){
+	char req[40], msg[48];
+	u8 st=0, pki_ok=0;
+	strcpy_P(req,PSTR("UZENROLL2 ")); strcat(req,invite);
+	recovery[0]=0; msg[0]=0;
+	if(!EspCoprocEnroll(uzenet_host,req,&st,&pki_ok,msg,sizeof(msg),recovery,33)) return 0u;
+	uzenet_enroll_progress=0; UiProgressEnd();
+	if(st==0u && pki_ok){
+		msg[13]=0;
+		enroll_verify_finish(msg,recovery);
+		return 1u;
+	}
+	UI_LOG_CLEAR("Enroll failed");
+	if(msg[0]) UiLogAdd(msg);
+	else UI_LOG_ADD("ESP TLS/PKI error");
+	UiLogWait();
+	return 1u;
+}
+
+static void AFTER_M80_TABLES enroll_install(u8 pairing,UzenetEnrollInfo* info,char recovery[33]){
+	char account[14];
+	char b[36];
+	UzenetCertResult cr;
+	UzenetCertImages images;
+
+	UI_LOG_ADD("Enrollment received");
+	UzenetEnrollReadName(info,account,sizeof(account));
+	if(pairing<3) UzenetEnrollReadRecovery(info,recovery,33);
+	cr=UzenetCertValidateSpi(UZENET_ENROLL_STAGE_BANK,UzenetEnrollCertAddress(info),info->cert_len,&images);
+	crumb(5,cr);
+	if(cr!=UZCERT_OK){ UI_LOG_ADD("Invalid credential"); UiLogWait(); return; }
+	sprintf_P(b,PSTR("Account %s"),account); UiLogAdd(b);
+
+	/* Write complete ESP-AT v2.3 PKI images directly into the named partitions.
+	 * The private key never touches the SD card or AVR SRAM as a whole. */
+	UiProgressBegin();
+	enrollment_status(PSTR("Installing credentials"));
+	crumb(6,0);
+	cr=UzenetCertInstallSpi(UZENET_ENROLL_STAGE_BANK,&images,pki_progress);
+	UiProgressEnd();
+	crumb(8,cr);
+	if(cr!=UZCERT_OK){ UiLogAdd_P(UzenetCertResultText_P(cr)); UiLogWait(); return; }
+	enroll_verify_finish(account,recovery);
 }
 
 static void __attribute__((unused)) do_enroll_uzenet(u8 pairing){
@@ -789,10 +812,17 @@ again:
         UI_LOG_CLEAR("UzeNet account");
     }else if(pairing){
         if(!enroll_pair(pairing,&info,&er)) return;
-    }else {
-        er=UzenetEnrollDownload(uzenet_host,invite,&info);
-        uzenet_enroll_progress=0; UiProgressEnd();
-    }
+	}else {
+		if(enroll_on_esp(invite,recovery)) return;
+		uzenet_enroll_progress=0; UiProgressEnd();
+		if(!SerialDumpRamInit()){
+			UI_LOG_ADD("No SPI RAM: update UzeNet FW"); UiLogWait(); return;
+		}
+		UiProgressBegin();
+		uzenet_enroll_progress=enrollment_status;
+		er=UzenetEnrollDownload(uzenet_host,invite,&info);
+		uzenet_enroll_progress=0; UiProgressEnd();
+	}
 	crumb(4,er);
 	if(er!=UZENROLL_OK){ if(enroll_failed(er,&info,(u8)(pairing-1)<2)) goto again; return; }
 	enroll_install(pairing,&info,recovery);
