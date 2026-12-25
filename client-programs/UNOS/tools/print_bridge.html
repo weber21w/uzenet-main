@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UNOS Network Print Bridge — UzeNet</title>
+<style>
+  :root {
+    --bg: #0f141e; --panel: #182233; --border: #2c3e5e; --accent: #4aa3ff;
+    --ok: #37d67a; --warn: #f5b942; --text: #e6eefc; --muted: #8ea2c2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, monospace;
+    background: var(--bg); color: var(--text); min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; padding: 24px 16px;
+  }
+  .card {
+    width: 100%; max-width: 760px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px;
+  }
+  h1 { margin: 0; font-size: 20px; }
+  h1 span { color: var(--accent); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  input, button {
+    background: #0e1522; color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 9px 12px; font-size: 14px;
+  }
+  button { cursor: pointer; font-weight: 700; background: #223452; }
+  button:hover { background: #2d456d; }
+  button.primary { background: var(--accent); color: #08111f; border-color: var(--accent); }
+  .badge { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #101927; border: 1px solid var(--border); }
+  .badge.ok { border-color: var(--ok); color: var(--ok); }
+  .job {
+    background: #0c1320; border: 1px solid var(--border); border-radius: 9px;
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .job pre {
+    margin: 0; background: #070b12; border: 1px solid #1e2d47; border-radius: 6px;
+    padding: 10px; max-height: 180px; overflow: auto; font-size: 12px; color: #cfe0ff;
+    white-space: pre-wrap;
+  }
+  .hint { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 0; }
+  a { color: var(--accent); }
+  #printSheet { display: none; }
+  @media print {
+    body { background: #fff; color: #000; padding: 0; }
+    .card { display: none !important; }
+    #printSheet {
+      display: block !important; font-family: "Courier New", Courier, monospace;
+      font-size: 11pt; white-space: pre-wrap; color: #000; padding: 12mm;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="row" style="justify-content:space-between;">
+      <h1>UNOS <span>Network Print Bridge</span></h1>
+      <span id="stBadge" class="badge">Connecting…</span>
+    </div>
+    <p class="hint">
+      Keep this tab open on any PC, Mac, Linux machine, or phone on your Wi-Fi to print directly from
+      <strong>UNOS <code>PRINT.UAP</code></strong> (or <code>Ctrl+P</code> in Text Editor) to any AirPrint,
+      Wi-Fi, USB, or CUPS printer. Signed-in UzeNet accounts pair automatically; Guests can enter the
+      4-digit code shown in <code>PRINT.UAP</code>.
+    </p>
+    <div class="row">
+      <input id="codeIn" placeholder="4-digit Guest Code (optional)" maxlength="8" style="width:210px;">
+      <input id="userIn" placeholder="or UzeNet username" maxlength="24" style="width:190px;">
+      <button id="connBtn" class="primary">Pair / Reconnect</button>
+      <label class="hint" style="display:flex;align-items:center;gap:6px;">
+        <input id="autoPrt" type="checkbox" checked> Auto-open Print Dialog
+      </label>
+    </div>
+    <div id="jobs" style="display:flex;flex-direction:column;gap:10px;">
+      <p class="hint" id="emptyMsg">Waiting for print jobs from UNOS…</p>
+    </div>
+    <div style="border-top:1px solid var(--border);padding-top:12px;">
+      <p class="hint">
+        <strong>Unattended Home-LAN Printing (Raspberry Pi / Linux / Windows / Mac):</strong>
+        Download <a href="/print/unos_print_bridge.py" download><code>unos_print_bridge.py</code></a>
+        and run <code>python3 unos_print_bridge.py --code 1234 --printer 192.168.1.50:9100</code>
+        (or <code>--cups MyPrinter</code>) to spool UNOS jobs silently to any LAN printer.
+        On real Uzebox hardware with updated ESP8266 firmware, <code>PRINT.UAP</code> also prints
+        directly over Wi-Fi to <code>192.168.x.x:9100</code> with zero PC!
+      </p>
+    </div>
+  </div>
+  <pre id="printSheet"></pre>
+<script>
+(() => {
+  const stBadge = document.getElementById('stBadge');
+  const codeIn = document.getElementById('codeIn');
+  const userIn = document.getElementById('userIn');
+  const autoPrt = document.getElementById('autoPrt');
+  const jobsEl = document.getElementById('jobs');
+  const emptyMsg = document.getElementById('emptyMsg');
+  const printSheet = document.getElementById('printSheet');
+  let ws = null;
+
+  const qs = new URLSearchParams(location.search);
+  if (qs.get('code')) codeIn.value = qs.get('code');
+  if (qs.get('user')) userIn.value = qs.get('user');
+
+  function b64ToBlobUrl(b64, mime) {
+    const bin = atob(b64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return URL.createObjectURL(new Blob([arr], { type: mime }));
+  }
+
+  function printJob(job) {
+    printSheet.textContent = `UNOS Print: ${job.title}\n${'='.repeat(54)}\n\n${job.text || ''}`;
+    window.print();
+  }
+
+  function renderJob(job, triggerPrint) {
+    if (emptyMsg) emptyMsg.style.display = 'none';
+    const div = document.createElement('div');
+    div.className = 'job';
+    const pdfUrl = job.pdf_b64 ? b64ToBlobUrl(job.pdf_b64, 'application/pdf') : null;
+    div.innerHTML = `
+      <div class="row" style="justify-content:space-between;">
+        <strong>${job.title || 'UNOS_DOC'}.PDF</strong>
+        <span class="hint">${job.ts || ''}</span>
+      </div>
+      <pre></pre>
+      <div class="row">
+        <button class="primary prtNow">Print Now</button>
+        ${pdfUrl ? `<a href="${pdfUrl}" download="${job.title || 'UNOS_DOC'}.PDF"><button type="button">Download PDF</button></a>` : ''}
+      </div>`;
+    div.querySelector('pre').textContent = job.text || '';
+    div.querySelector('.prtNow').onclick = () => printJob(job);
+    jobsEl.prepend(div);
+    if (triggerPrint && autoPrt.checked) setTimeout(() => printJob(job), 120);
+  }
+
+  function connect() {
+    if (ws) { try { ws.close(); } catch {} }
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    stBadge.textContent = 'Connecting…';
+    stBadge.className = 'badge';
+    ws = new WebSocket(`${proto}//${location.host}/print/ws`);
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ op: 'sub', code: codeIn.value.trim(), user: userIn.value.trim() }));
+    };
+    ws.onmessage = (ev) => {
+      let msg;
+      try { msg = JSON.parse(ev.data); } catch { return; }
+      if (msg.type === 'paired') {
+        stBadge.textContent = `Ready (${msg.channel})`;
+        stBadge.className = 'badge ok';
+      } else if (msg.type === 'job') {
+        renderJob(msg, !msg.history);
+      }
+    };
+    ws.onclose = () => {
+      stBadge.textContent = 'Reconnecting…';
+      stBadge.className = 'badge';
+      setTimeout(connect, 3000);
+    };
+  }
+
+  document.getElementById('connBtn').onclick = connect;
+  connect();
+})();
+</script>
+</body>
+</html>

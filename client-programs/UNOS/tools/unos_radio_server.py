@@ -5582,6 +5582,10 @@ class WsRadioServer:
                 print(f"[WS] UzeWave Web Mic connected {addr}", flush=True)
                 _usvc14.handle_mic_ws_client(conn, _ws_recv_frame, _ws_send_frame, self.stop_ev)
                 return
+            if req_path.startswith("/print/ws"):
+                print(f"[WS] UNOS Print Bridge connected {addr}", flush=True)
+                _usvc15.handle_print_ws_client(conn, _ws_recv_frame, _ws_send_frame, self.stop_ev, cookie_hdr, _usvc.verify_uzenet_session_cookie)
+                return
             auto_user = _usvc.verify_uzenet_session_cookie(cookie_hdr)
             if auto_user:
                 s3.user = auto_user

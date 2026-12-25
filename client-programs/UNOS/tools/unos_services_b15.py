@@ -2202,8 +2202,161 @@ def _build_pdf_14(title: str, text: str) -> bytes:
     return bytes(out)
 
 
+def _build_ps_level2(title: str, text: str) -> bytes:
+    """Build a genuine PostScript Level 2 document (Courier 10pt) for JetDirect 9100."""
+    import textwrap
+    lines = [f"UNOS Print: {title}", "-" * 54, ""]
+    for raw in text.splitlines():
+        lines.extend(textwrap.wrap(raw, width=68) or [""])
+    lines = lines[:58]
+    def esc(s: str) -> str:
+        return s.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    ops = [
+        "%!PS-Adobe-3.0",
+        "%%Creator: UzenetOS (UNOS)",
+        "/Courier findfont 10 scalefont setfont",
+        "/y 742 def /nl { /y y 13 sub def 48 y moveto } def 48 y moveto",
+    ]
+    for ln in lines:
+        ops.append(f"({esc(ln)}) show nl")
+    ops += ["showpage", "%%EOF", ""]
+    return "\n".join(ops).encode("latin1", "ignore")
+
+
+def _build_ipp_print_job(uri: str, title: str, doc_bytes: bytes, mime: str = "application/pdf") -> bytes:
+    """Build an RFC 8011 IPP/1.1 Print-Job (0x0002) request payload."""
+    def attr(tag: int, name: str, val: str) -> bytes:
+        nb = name.encode("ascii", "ignore")
+        vb = val.encode("ascii", "ignore")
+        return struct.pack(">BH", tag, len(nb)) + nb + struct.pack(">H", len(vb)) + vb
+    out = bytearray(struct.pack(">BBHI", 1, 1, 0x0002, 1))
+    out.append(0x01)  # operation-attributes-tag
+    out += attr(0x47, "attributes-charset", "utf-8")
+    out += attr(0x48, "attributes-natural-language", "en")
+    out += attr(0x45, "printer-uri", uri)
+    out += attr(0x42, "requesting-user-name", "unos")
+    out += attr(0x42, "job-name", title[:32])
+    out += attr(0x49, "document-format", mime)
+    out.append(0x03)  # end-of-attributes-tag
+    out += doc_bytes
+    return bytes(out)
+
+
+def _is_safe_cloud_target(host: str) -> bool:
+    """Prevent SSRF to server loopback/link-local services while allowing real printers."""
+    import ipaddress
+    h = host.strip().lower()
+    if not h or h in ("localhost", "ip6-localhost"):
+        return False
+    try:
+        ip = ipaddress.ip_address(h)
+        return not (ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified)
+    except ValueError:
+        return True
+
+
+class _PrintBridgeHub:
+    """Real-time WebSocket print spooler bridging UNOS PRINT.UAP <-> https://uzenet.us/print/ & unos_print_bridge.py."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.subs: list[tuple[str, object, object]] = []  # (channel, conn, send_fn)
+        self.history: dict[str, list[dict]] = {}
+
+    def subscribe(self, channel: str, conn, send_fn) -> list[dict]:
+        ch = channel.strip().lower()
+        with self.lock:
+            self.subs.append((ch, conn, send_fn))
+            return list(self.history.get(ch, []))[-5:]
+
+    def unsubscribe(self, conn):
+        with self.lock:
+            self.subs = [s for s in self.subs if s[1] is not conn]
+
+    def publish(self, channel: str, job: dict) -> int:
+        ch = channel.strip().lower()
+        payload = json.dumps(job).encode("utf-8")
+        dead = []
+        sent = 0
+        with self.lock:
+            hist = self.history.setdefault(ch, [])
+            hist.append(job)
+            if len(hist) > 8:
+                del hist[:-8]
+            targets = [s for s in self.subs if s[0] == ch]
+        for _c, conn, send_fn in targets:
+            try:
+                send_fn(conn, 0x01, payload)
+                sent += 1
+            except Exception:
+                dead.append(conn)
+        if dead:
+            with self.lock:
+                self.subs = [s for s in self.subs if s[1] not in dead]
+        return sent
+
+
+PRINT_HUB = _PrintBridgeHub()
+
+
+def handle_print_ws_client(conn, recv_fn, send_fn, stop_ev, cookie_hdr: str, verify_cookie_fn):
+    """WebSocket client handler for /print/ws (browser Print Bridge & unos_print_bridge.py)."""
+    auto_user = None
+    try:
+        auto_user = verify_cookie_fn(cookie_hdr) if (cookie_hdr and verify_cookie_fn) else None
+    except Exception:
+        auto_user = None
+    channel = f"u:{auto_user.lower()}" if auto_user else ""
+    try:
+        conn.settimeout(1.0)
+        while not stop_ev.is_set():
+            try:
+                op, data = recv_fn(conn)
+            except socket.timeout:
+                continue
+            if op is None or op == 0x08:
+                break
+            if op == 0x09:
+                send_fn(conn, 0x0A, data)
+                continue
+            if op == 0x01:
+                try:
+                    msg = json.loads(data.decode("utf-8", "ignore"))
+                except Exception:
+                    continue
+                if msg.get("op") == "sub":
+                    PRINT_HUB.unsubscribe(conn)
+                    code = re.sub(r"[^0-9]", "", str(msg.get("code", "")))[:6]
+                    req_u = re.sub(r"[^A-Za-z0-9_-]", "", str(msg.get("user", "")))[:24]
+                    if code:
+                        channel = f"c:{code}"
+                    elif auto_user:
+                        channel = f"u:{auto_user.lower()}"
+                    elif req_u:
+                        channel = f"u:{req_u.lower()}"
+                    else:
+                        channel = "c:1234"
+                    hist = PRINT_HUB.subscribe(channel, conn, send_fn)
+                    send_fn(conn, 0x01, json.dumps({"type": "paired", "channel": channel}).encode("utf-8"))
+                    for h in hist:
+                        h2 = dict(h)
+                        h2["history"] = True
+                        send_fn(conn, 0x01, json.dumps(h2).encode("utf-8"))
+    except Exception:
+        pass
+    finally:
+        PRINT_HUB.unsubscribe(conn)
+
+
 class PrintSession:
-    """Renders printed U:/ docs & clipboard into genuine PDF 1.4 files in H:/PRINT/."""
+    """UNOS Build 24 Network & PDF Print Backend ("print"):
+      - B <name>            : begin print job
+      - D <chunk>           : append text chunk ('~' -> newline)
+      - E                   : render PDF 1.4 -> save H:/PRINT/ + broadcast live to /print/ws!
+      - N <host:port> <fmt> : direct cloud JetDirect 9100 (RAW/PCL/PS/PDF) or IPP/1.1 631!
+      - C                   : return 4-digit Guest pairing code & channel tag
+      - L                   : list H:/PRINT/*.PDF queue
+    """
 
     def __init__(self, get_user_fn, netfs_ref):
         self._get_user = get_user_fn
@@ -2211,6 +2364,7 @@ class PrintSession:
         self.lock = threading.Lock()
         self.job_name = "DOC"
         self.job_chunks: list[str] = []
+        self.pair_code = f"{random.randint(1000, 9999)}"
 
     def _print_dir(self) -> pathlib.Path | None:
         u = self._get_user()
@@ -2220,31 +2374,93 @@ class PrintSession:
             return d
         return None
 
+    def _channel(self) -> tuple[str, str]:
+        u = self._get_user()
+        if u:
+            return f"u:{u.lower()}", f"User:{u[:10]}"
+        return f"c:{self.pair_code}", f"Code:{self.pair_code}"
+
+    def _direct_net_print(self, target: str, fmt: str, title: str, text: str) -> tuple[bool, str]:
+        import urllib.request
+        fmt = fmt.upper()
+        host, _, pstr = target.strip().partition(":")
+        if not _is_safe_cloud_target(host):
+            return False, "Blocked host"
+        port = int(pstr) if pstr.isdigit() else (631 if fmt == "IPP" else 9100)
+        if fmt == "IPP":
+            pdf_b = _build_pdf_14(title, text)
+            uri = f"ipp://{host}:{port}/ipp/print"
+            ipp = _build_ipp_print_job(uri, title, pdf_b, "application/pdf")
+            req = urllib.request.Request(
+                f"http://{host}:{port}/ipp/print",
+                data=ipp,
+                headers={"Content-Type": "application/ipp", "User-Agent": "UNOS/24"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                return (200 <= resp.status < 300), f"IPP OK ({resp.status})"
+        if fmt == "PDF":
+            payload = _build_pdf_14(title, text)
+        elif fmt == "PS":
+            payload = _build_ps_level2(title, text)
+        elif fmt == "PCL":
+            payload = b"\x1bE" + text.replace("\n", "\r\n").encode("ascii", "ignore") + b"\r\n\f\x1bE"
+        else:
+            payload = text.replace("\n", "\r\n").encode("ascii", "ignore") + b"\r\n\f"
+        with socket.create_connection((host, port), timeout=5) as s:
+            s.sendall(payload)
+        return True, f"Sent {fmt} {len(payload)}B!"
+
     def handle_cmd(self, line: str) -> bytes | None:
+        import base64
         with self.lock:
             s = line.strip()
-            parts = s.split(None, 1)
+            parts = s.split(None, 2)
             op = parts[0].upper() if parts else "L"
             if op == "B":
-                nm = (parts[1] if len(parts) > 1 else "DOC").strip()
+                nm = (s[2:] if len(s) > 2 else "DOC").strip()
                 stem = re.sub(r"[^A-Za-z0-9_-]", "", nm.split(".")[0])[:8].upper() or "DOC"
                 self.job_name = stem
                 self.job_chunks = []
                 return None
             if op == "D":
-                if len(parts) > 1:
-                    self.job_chunks.append(parts[1].replace("~", "\n"))
+                if len(s) > 2:
+                    self.job_chunks.append(s[2:].replace("~", "\n"))
                 return None
+            if op == "C":
+                _ch, lbl = self._channel()
+                return struct.pack("<BB20s", 3, 1, lbl.encode("ascii", "ignore")[:19].ljust(20, b"\x00"))
             if op == "E":
-                pd = self._print_dir()
-                if pd is None:
-                    return struct.pack("<BB20s", 2, 0, b"Login for H:/PRINT/".ljust(20, b"\x00"))
                 text = "".join(self.job_chunks) or "(Blank page)"
                 pdf_b = _build_pdf_14(self.job_name, text)
+                ps_s = _build_ps_level2(self.job_name, text).decode("latin1", "ignore")
                 out_nm = f"{self.job_name}.PDF"
-                (pd / out_nm).write_bytes(pdf_b)
-                msg = f"PDF {out_nm} ({len(pdf_b)}B)"[:20]
+                pd = self._print_dir()
+                if pd is not None:
+                    (pd / out_nm).write_bytes(pdf_b)
+                ch, lbl = self._channel()
+                job = {
+                    "type": "job",
+                    "title": self.job_name,
+                    "text": text,
+                    "pdf_b64": base64.b64encode(pdf_b).decode("ascii"),
+                    "ps": ps_s,
+                    "ts": time.strftime("%H:%M:%S"),
+                }
+                n_sub = PRINT_HUB.publish(ch, job)
+                if ch.startswith("u:"):
+                    PRINT_HUB.publish(f"c:{self.pair_code}", job)
+                msg = (f"WebPrt->{n_sub} +PDF" if n_sub else f"PDF+Web {lbl}")[:20]
                 return struct.pack("<BB20s", 2, 1, msg.encode("ascii", "ignore").ljust(20, b"\x00"))
+            if op == "N" and len(parts) >= 2:
+                tgt = parts[1].strip()
+                fmt = parts[2].strip().upper() if len(parts) >= 3 else "RAW"
+                text = "".join(self.job_chunks) or "(Blank page)"
+                try:
+                    ok, msg = self._direct_net_print(tgt, fmt, self.job_name, text)
+                except Exception as exc:
+                    ok, msg = False, f"Err:{str(exc)[:15]}"
+                return struct.pack("<BB20s", 2, 1 if ok else 0, msg.encode("ascii", "ignore")[:19].ljust(20, b"\x00"))
             # L: list H:/PRINT/*.PDF
             pd = self._print_dir()
             files = sorted(pd.glob("*.PDF"))[:10] if pd is not None else []

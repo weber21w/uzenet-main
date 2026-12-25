@@ -635,6 +635,133 @@ static int ucp_umx_io(void *user, const coproc_cmd_umx_io_t *cmd,
 }
 #endif
 
+/* Direct Home-LAN TCP 9100/631 Printer Streaming (COPROC_CMD_LAN_PRINT = 0x5B) */
+static int     ucp_lprt_fd    = -1;
+static uint8_t ucp_lprt_flags = 0u;
+
+static int ucp_lprt_send_all(int fd, const uint8_t *buf, uint16_t len) {
+    uint16_t off = 0u;
+    while (off < len) {
+        int r = send(fd, buf + off, (size_t)(len - off), 0);
+        if (r <= 0) return -1;
+        off = (uint16_t)(off + (uint16_t)r);
+    }
+    return (int)off;
+}
+
+static int ucp_lan_print(void *user, const coproc_cmd_lan_print_t *cmd,
+                         const uint8_t *data, uint16_t data_len,
+                         coproc_rsp_lan_print_t *out) {
+    (void)user;
+    memset(out, 0, sizeof(*out));
+    tcpip_adapter_ip_info_t ipi;
+    if (tcpip_adapter_get_ip_info(TCPIP_ADAPTER_IF_STA, &ipi) == ESP_OK && ipi.ip.addr != 0u) {
+        memcpy(out->my_ip, &ipi.ip.addr, 4u);
+    } else {
+        out->status = COPROC_LPRT_ST_NO_WIFI;
+        return 0;
+    }
+    if (cmd->op == COPROC_LPRT_OP_PROBE && cmd->ip[0] == 0u) {
+        out->status = COPROC_LPRT_ST_OK;
+        return 0;
+    }
+    if (cmd->op == COPROC_LPRT_OP_BEGIN || cmd->op == COPROC_LPRT_OP_PROBE) {
+        if (ucp_lprt_fd >= 0 && cmd->op == COPROC_LPRT_OP_BEGIN) {
+            close(ucp_lprt_fd); ucp_lprt_fd = -1;
+        }
+        int fd = socket(AF_INET, SOCK_STREAM, 0);
+        if (fd < 0) { out->status = COPROC_LPRT_ST_CONN_ERR; out->err = (uint8_t)errno; return 0; }
+        struct timeval tv = { 3, 0 };
+        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+        struct sockaddr_in sa;
+        memset(&sa, 0, sizeof(sa));
+        sa.sin_family = AF_INET;
+        sa.sin_port = htons(cmd->port ? cmd->port : 9100u);
+        memcpy(&sa.sin_addr.s_addr, cmd->ip, 4u);
+        if (connect(fd, (struct sockaddr *)&sa, sizeof(sa)) != 0) {
+            out->status = COPROC_LPRT_ST_CONN_ERR;
+            out->err = (uint8_t)errno;
+            close(fd);
+            return 0;
+        }
+        if (cmd->op == COPROC_LPRT_OP_PROBE) {
+            close(fd);
+            out->status = COPROC_LPRT_ST_OK;
+            return 0;
+        }
+        ucp_lprt_fd = fd;
+        ucp_lprt_flags = cmd->flags;
+        if (cmd->flags & COPROC_LPRT_FL_PCL) {
+            static const uint8_t pcl_init[2] = { 0x1Bu, 'E' };
+            (void)ucp_lprt_send_all(fd, pcl_init, 2u);
+        } else if (cmd->flags & COPROC_LPRT_FL_PS) {
+            static const char ps_hdr[] =
+                "%!PS-Adobe-3.0\n/Courier findfont 10 scalefont setfont\n"
+                "/y 740 def /nl { /y y 12 sub def 48 y moveto } def 48 y moveto\n";
+            (void)ucp_lprt_send_all(fd, (const uint8_t *)ps_hdr, (uint16_t)(sizeof(ps_hdr) - 1u));
+        }
+        out->status = COPROC_LPRT_ST_OK;
+        return 0;
+    }
+    if (cmd->op == COPROC_LPRT_OP_WRITE) {
+        if (ucp_lprt_fd < 0) { out->status = COPROC_LPRT_ST_NOT_OPEN; return 0; }
+        if (ucp_lprt_flags & COPROC_LPRT_FL_PS) {
+            /* Wrap raw ASCII lines as PostScript (text) show nl commands */
+            char ps_ln[120];
+            uint16_t p = 0u;
+            ps_ln[p++] = '(';
+            for (uint16_t i = 0u; i < data_len; i++) {
+                uint8_t c = data[i];
+                if (c == '\r') continue;
+                if (c == '\n' || p >= 96u) {
+                    memcpy(ps_ln + p, ") show nl\n", 10u); p = (uint16_t)(p + 10u);
+                    if (ucp_lprt_send_all(ucp_lprt_fd, (const uint8_t *)ps_ln, p) < 0) {
+                        out->status = COPROC_LPRT_ST_SEND_ERR; out->err = (uint8_t)errno; return 0;
+                    }
+                    p = 0u; ps_ln[p++] = '(';
+                    if (c == '\n') continue;
+                }
+                if (c == '(' || c == ')' || c == '\\') ps_ln[p++] = '\\';
+                ps_ln[p++] = (c >= 32u && c <= 126u) ? (char)c : ' ';
+            }
+            if (p > 1u) {
+                memcpy(ps_ln + p, ") show\n", 7u); p = (uint16_t)(p + 7u);
+                if (ucp_lprt_send_all(ucp_lprt_fd, (const uint8_t *)ps_ln, p) < 0) {
+                    out->status = COPROC_LPRT_ST_SEND_ERR; out->err = (uint8_t)errno; return 0;
+                }
+            }
+            out->sent = data_len;
+        } else {
+            int s = ucp_lprt_send_all(ucp_lprt_fd, data, data_len);
+            if (s < 0) { out->status = COPROC_LPRT_ST_SEND_ERR; out->err = (uint8_t)errno; return 0; }
+            out->sent = (uint16_t)s;
+        }
+        out->status = COPROC_LPRT_ST_OK;
+        return 0;
+    }
+    if (cmd->op == COPROC_LPRT_OP_END) {
+        if (ucp_lprt_fd >= 0) {
+            if (ucp_lprt_flags & COPROC_LPRT_FL_PS) {
+                static const char ps_end[] = "showpage\n%%EOF\n";
+                (void)ucp_lprt_send_all(ucp_lprt_fd, (const uint8_t *)ps_end, (uint16_t)(sizeof(ps_end) - 1u));
+            } else if (ucp_lprt_flags & COPROC_LPRT_FL_PCL) {
+                static const uint8_t pcl_end[3] = { '\f', 0x1Bu, 'E' };
+                (void)ucp_lprt_send_all(ucp_lprt_fd, pcl_end, 3u);
+            } else if (ucp_lprt_flags & COPROC_LPRT_FL_FF) {
+                static const uint8_t ff[3] = { '\r', '\n', '\f' };
+                (void)ucp_lprt_send_all(ucp_lprt_fd, ff, 3u);
+            }
+            close(ucp_lprt_fd);
+            ucp_lprt_fd = -1;
+        }
+        out->status = COPROC_LPRT_ST_OK;
+        return 0;
+    }
+    out->status = COPROC_LPRT_ST_NOT_OPEN;
+    return 0;
+}
+
 static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, uint8_t mem_mode) {
     if (ucp_ctx && ucp_rx) return true;
 #ifdef CONFIG_IDF_TARGET_ESP8266
@@ -716,6 +843,7 @@ static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, uint8_t mem_mode)
     plat.umx_io_fn = ucp_umx_io;
 #endif
     plat.clock_io_fn = ucp_clock_io;
+    plat.lan_print_fn = ucp_lan_print;
     plat.fw_info_fn = ucp_fw_info;
     plat.diag_page_fn = ucp_diag_page;
     plat.sys_ctl_fn = ucp_sys_ctl;
@@ -777,6 +905,7 @@ static void ucp_exit_locked(void) {
         coproc_ctx_free(ucp_ctx);
         free(ucp_ctx);
         ucp_ctx = NULL;
+        if (ucp_lprt_fd >= 0) { close(ucp_lprt_fd); ucp_lprt_fd = -1; }
     }
     if (ucp_borrowed_client) {
 #ifndef CONFIG_UN_LAZY_CLIENT

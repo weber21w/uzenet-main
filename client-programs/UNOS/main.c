@@ -1466,8 +1466,8 @@ static void launch_sub_item(uint8_t cat, uint8_t idx) {
 static void music_toggle_play(void) __attribute__((noinline));
 static void music_step_track(uint8_t next) __attribute__((noinline));
 static void open_fs_entry(uint8_t idx);
-static uint16_t uapp_hub_mbox(uint8_t cmd, uint8_t arg1, uint16_t foff, uint8_t *buf, uint16_t *aux, uint8_t *up) __attribute__((noinline));
-static uint16_t uapp_hub_mbox(uint8_t cmd, uint8_t arg1, uint16_t foff, uint8_t *buf, uint16_t *aux, uint8_t *up) {
+static uint16_t uapp_hub_mbox(uint8_t cmd, uint8_t arg1, uint16_t foff, uint8_t rl, uint8_t *buf, uint16_t *aux, uint8_t *up) __attribute__((noinline));
+static uint16_t uapp_hub_mbox(uint8_t cmd, uint8_t arg1, uint16_t foff, uint8_t rl, uint8_t *buf, uint16_t *aux, uint8_t *up) {
     if (cmd == 16u) {
         if (arg1 == 0u || arg1 == 2u) {
             if (!arg1 && !foff && fs_drive_unfs) sd_load_root();
@@ -1617,6 +1617,12 @@ static uint16_t uapp_hub_mbox(uint8_t cmd, uint8_t arg1, uint16_t foff, uint8_t 
     case 23u:
         if (v < 6u) { buf[10] = 0; desk_pin_set(v, (const char *)(buf + 1u)); mark_dirty_rect(0, 0, 40, UZEOS_TASKBAR_Y); }
         break;
+    case 24u:
+        coproc_tx_frame(COPROC_CMD_LAN_PRINT, buf, rl);
+        if (coproc_recv_reply(COPROC_RSP_LAN_PRINT, 4000u) && ucp_rx.hdr.length >= 8u) {
+            memcpy(buf, ucp_avr_rx_payload(&ucp_rx), 8u); *up = 1u; return 8u;
+        }
+        return 0u;
     case 16u: radio_mode = 1u; if ((v != 0u) != music_playing) music_toggle_play(); break;
     case 17u: mail_unread = v; if (!v) net_unread = 0u; mark_dirty_taskbar(); break;
     case 18u: ra_set_mode(v); mark_dirty_taskbar(); break;
@@ -2102,15 +2108,6 @@ static void unfs_refresh_if_open(void) {
     if (fs_drive_unfs == 1u) { unfs_list_to_files(); mark_win_dirty(APP_FILES); }
 }
 
-static void cmd_do_vcc(const char *args) __attribute__((noinline));
-static void cmd_do_vcc(const char *args) {
-    char s1[13], s2[13];
-    parse_two_args(args, s1, s2, PSTR("OUT.UAP"));
-    uint16_t slen = unfs_read_file_spi(s1, UNFS_DATA_SPI, 1024u);
-    if (slen) { cmd_push_line_P(PSTR("VCC...")); net_vcc_compile(s2, slen); }
-    else cmd_push_line_P(s_nf_P);
-}
-
 static uint8_t cmd_do_run(const char *arg) __attribute__((noinline));
 static uint8_t cmd_do_run(const char *arg) {
     if (unfs_read_file_spi(arg, UNFS_DATA_SPI, UNFS_BLK_SZ)) {
@@ -2398,7 +2395,7 @@ static void cmd_execute(const char *line) {
     case 36: cmd_do_write(arg); break;
     case 37: case 38: cmd_do_cpmv(arg, (uint8_t)(cid == 38)); break;
     case 40: case 41: case 45: cmd_do_view(arg, cid == 40 ? 2u : (cid == 41 ? 1u : 0u)); break;
-    case 42: cmd_do_vcc(arg); break;
+    case 42: launch_unpk_app(PSTR("UZEIDE")); break;
     case 43: case 44:
         for (uint8_t i = 0; i < fs_count && i < 10u; i++) {
             FsEntry e; fs_read_entry(i, &e);
