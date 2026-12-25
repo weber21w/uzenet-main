@@ -295,6 +295,7 @@ def main():
                   bootloader_service_enabled=config.get('CONFIG_UN_BOOT_STREAM')=='y',
                   relay_enabled=config.get('CONFIG_UN_RELAY')=='y',
                   coproc_enabled=config.get('CONFIG_UN_COPROC')=='y',
+                  uart0_fast_enabled=config.get('CONFIG_UN_UART0_FAST')=='y',
                   lan_room_enabled=config.get('CONFIG_UN_LAN_ROOM')=='y',
                   deferred_saved_link=deferred,
                   radio_baseline=args.radio_baseline,
