@@ -3523,6 +3523,8 @@ class Stream4TelnetSession:
         self.homeassist: _usvc15.HomeAssistSession | None = None
         self.filemgr: _usvc15.FileMgrSession | None = None
         self.netmenu: _usvc15.NetMenuSession | None = None
+        self.docs: _usvc15.DocsSession | None = None
+        self.notes: _usvc15.NotesSession | None = None
         self.weather: _usvc2.WeatherSession | None = None
         self.jukebox: _usvc2.JukeboxSession | None = None
         self.teletext: _usvc2.Teletext80Session | None = None
@@ -3614,6 +3616,8 @@ class Stream4TelnetSession:
         self.homeassist = None
         self.filemgr = None
         self.netmenu = None
+        self.docs = None
+        self.notes = None
         if getattr(self, "zfiction", None) is not None:
             self.zfiction.close()
             self.zfiction = None
@@ -4666,6 +4670,16 @@ class Stream4TelnetSession:
                 self.bbs_line.clear()
                 self.mode = "netmenu"
                 self.emit(b"O")
+            elif low == "docs":
+                self.docs = _usvc15.DocsSession(self._get_user, NETFS)
+                self.bbs_line.clear()
+                self.mode = "docs"
+                self.emit(b"O")
+            elif low == "notes":
+                self.notes = _usvc15.NotesSession(self._get_user, NETFS)
+                self.bbs_line.clear()
+                self.mode = "notes"
+                self.emit(b"O")
             elif low in ("fujinet:lobby", "fujinet:fujitzee", "fujinet:5card", "fujinet:holdem", "fujinet:fujirkle", "fujinet:barrage"):
                 self.fn_svc = low.split(":", 1)[1]
                 self.bbs_line.clear()
@@ -4920,6 +4934,24 @@ class Stream4TelnetSession:
                         self.bbs_line.clear()
                         if ln:
                             self._fn_emit_pkt(self.netmenu.handle_cmd(ln))
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 96:
+                        self.bbs_line.append(b)
+            elif self.mode == "docs" and self.docs is not None:
+                for b in data:
+                    if b in (10, 13):
+                        ln = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if ln:
+                            self._fn_emit_pkt(self.docs.handle_cmd(ln))
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 96:
+                        self.bbs_line.append(b)
+            elif self.mode == "notes" and self.notes is not None:
+                for b in data:
+                    if b in (10, 13):
+                        ln = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if ln:
+                            self._fn_emit_pkt(self.notes.handle_cmd(ln))
                     elif 32 <= b <= 126 and len(self.bbs_line) < 96:
                         self.bbs_line.append(b)
             elif self.mode == "shell" and self.sh_fd is not None:

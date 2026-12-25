@@ -1020,6 +1020,10 @@ static uint8_t  ctx_open = 0u;
 static int16_t  ctx_x = 0;
 static uint8_t  ctx_y = 0u;
 static int8_t   ctx_hover = -1;
+static char     toast_txt[20];
+static uint8_t  toast_ttl = 0u;
+static void toast_dirty(void) __attribute__((noinline));
+static void toast_dirty(void) { mark_dirty_rect(152, 2, 134, 14); }
 static uint8_t  saver_opt = 2u;   /* 0=Off, 1=1m, 2=3m, 3=5m */
 static uint8_t  saver_auto = 0u;
 static uint16_t idle_sec = 0u;
@@ -1568,7 +1572,13 @@ static uint16_t uapp_hub_mbox(uint8_t cmd, uint8_t arg1, uint16_t foff, uint8_t 
     case 12u: locale_flags = (uint8_t)(v & 0x0Fu); ps2_layout = (uint8_t)(v & 1u); mark_dirty_taskbar(); break;
     case 13u: wx_temp = (int8_t)v; mark_dirty_taskbar(); break;
     case 14u: capture_screenshot(); break;
-    case 15u: sfx_play(SFX_OPEN); break;
+    case 15u: sfx_play(v ? v : SFX_OPEN); break;
+    case 21u:
+        if (assets_loaded && v < 3u)
+            UosSpiWrite(DOC_SPI_BANK, (uint16_t)(ASSET_SPI_ADDR + ASSET_OFF_LEAD + (uint16_t)v * 48u +
+                        (uint16_t)mod_u8(music_track, MUSIC_NUM_TRACKS) * 16u), buf + 1u, 16u);
+        break;
+    case 22u: memcpy(toast_txt, buf, 19u); toast_txt[19] = 0; toast_ttl = 3u; toast_dirty(); break;
     case 16u: radio_mode = 1u; if ((v != 0u) != music_playing) music_toggle_play(); break;
     case 17u: mail_unread = v; if (!v) net_unread = 0u; mark_dirty_taskbar(); break;
     case 18u: ra_set_mode(v); mark_dirty_taskbar(); break;
@@ -1632,6 +1642,14 @@ static void cascade_windows(void) {
         if (cy > 56u) cy = 10u;
     }
     start_open = 0;
+    mark_dirty_all();
+}
+static void tile_windows(void) __attribute__((noinline));
+static void tile_windows(void) {
+    uint8_t side = 1u;
+    for (uint8_t i = 0u; i < NUM_WINS && side <= 2u; i++) {
+        if ((wins[i].flags & WIN_OPEN) && !(wins[i].flags & WIN_MIN)) set_win_snap(i, side++);
+    }
     mark_dirty_all();
 }
 
@@ -2284,11 +2302,14 @@ static void cmd_execute(const char *line) {
         goto end_cmd;
     }
 
+    if (cid == 19 || cid == 21) { launch_unpk_app(PSTR("MON")); goto end_cmd; }
+    if (cid == 27) { launch_unpk_app(PSTR("MUSIC")); goto end_cmd; }
+    if (cid == 52) { launch_unpk_app(PSTR("SETTINGS")); goto end_cmd; }
+
     switch (cid) {
     case 9: case 10:
         if (cid == 10) { fs_drive_unfs = 1u; unfs_list_to_files(); } else sd_load_root();
         cmd_push_line(fs_cur_path);
-        if (wins[APP_FILES].flags & WIN_OPEN) mark_win_dirty(APP_FILES);
         break;
     case 11: {
         char s1[13], s2[13]; parse_two_args(arg, s1, s2, NULL);
@@ -2323,30 +2344,12 @@ static void cmd_execute(const char *line) {
         break;
     case 18:
         cmd_kv_P(PSTR("UNOS2.2 Ar:"), (int32_t)coproc_arena_used, uos_coproc_fast ? PSTR("B 1.79M") : PSTR("B 358k"));
-        cmd_kv_P(PSTR("Frm:"), (int32_t)uos_coproc_frames, uos_coproc_fsync ? PSTR(" FSYNC") : (uos_coproc_gui_accel ? PSTR(" ACCEL") : NULL));
         break;
-    case 19: {
-        char row[30]; row[0] = 0;
-        for (uint8_t i = 0; i < NUM_WINS; i++) {
-            if (wins[i].flags & WIN_OPEN) {
-                if (row[0]) strcat_P(row, PSTR(" "));
-                strncat_P(row, win_tabs_pgm[i], 5u);
-                if (strlen(row) > 22u) { cmd_push_line(row); row[0] = 0; }
-            }
-        }
-        if (row[0]) cmd_push_line(row);
-        break;
-    }
     case 20:
         if (!*arg || ci_eq_P(arg, PSTR("list"))) { msg = PSTR("Repo..."); net_pkg_list(); }
         else { msg = PSTR("Get..."); net_pkg_install(ci_pfx_P(arg, PSTR("install ")) ? arg + 8 : arg); }
         break;
-    case 21:
-        cmd_kv_P(PSTR("AVR Free: "), avr_free_ram(), PSTR("B"));
-        msg = coproc_flash_ok ? PSTR("SPI:128K SD:ROM") : PSTR("SPI:128K SD:NO");
-        break;
     case 22: save_all_to_flash(); msg = coproc_flash_ok ? s_ok_P : s_err_P; break;
-    case 23: { char c[28]; if (clip_get_buf(c, sizeof(c))) cmd_push_line(c); else msg = PSTR("(Empty)"); break; }
     case 24:
         if (*arg >= '0' && *arg < (char)('0' + NUM_WALLPAPERS)) cur_wallpaper = (uint8_t)(*arg - '0');
         else if (ci_eq_P(arg, PSTR("off"))) cur_wallpaper = 0u;
@@ -2368,11 +2371,6 @@ static void cmd_execute(const char *line) {
         msg = music_playing ? (is_rad ? PSTR("Radio ON") : PSTR("Synth ON")) : s_stop_P;
         break;
     }
-    case 27:
-        radio_half_rate = (uint8_t)(*arg == '2'); uos_coproc_radio_half = radio_half_rate;
-        if (radio_mode && radio_stream_ok == 2u) radio_send_preset();
-        msg = radio_half_rate ? PSTR("7.8kHz") : PSTR("15.7kHz");
-        break;
     case 29: { const char *p = arg; uint16_t ti = parse_u16(&p); if (ti < NUM_THEMES) apply_theme((uint8_t)ti); break; }
     case 30: msg = umx_connect_target(arg) ? s_ok_P : s_err_P; break;
     case 31: case 32: case 33:
@@ -2382,7 +2380,6 @@ static void cmd_execute(const char *line) {
     case 35: if (unfs_delete(arg)) { unfs_refresh_if_open(); msg = s_ok_P; } else msg = s_nf_P; break;
     case 36: cmd_do_write(arg); break;
     case 37: case 38: cmd_do_cpmv(arg, (uint8_t)(cid == 38)); break;
-    case 39: { UnfsEntry e; if (unfs_find(arg, &e) >= 0) cmd_kv_P(PSTR("Size: "), (int32_t)e.size, PSTR("B")); else msg = s_nf_P; break; }
     case 40: case 41: case 45: cmd_do_view(arg, cid == 40 ? 2u : (cid == 41 ? 1u : 0u)); break;
     case 42: cmd_do_vcc(arg); break;
     case 43: case 44:
@@ -2402,13 +2399,6 @@ static void cmd_execute(const char *line) {
         else unos_reboot_to_bl6(cid == 50 ? 0u : uze_return_en,
                                 cid == 50 ? NULL : arg,
                                 (cid == 51 && uze_return_en) ? 2u : 0u);
-        break;
-    case 52:
-        if (*arg) {
-            uze_hide_pres = (uint8_t)(*arg == '0' || arg[1] == 'f' || arg[1] == 'F');
-            uze_bl6_sync |= 2u;
-        }
-        msg = uze_hide_pres ? PSTR("Pres:OFF") : PSTR("Pres:ON");
         break;
     case 53:
         if (ci_eq_P(arg, PSTR("reset"))) {
@@ -2455,8 +2445,7 @@ static void draw_window(uint8_t id, uint8_t is_top) {
         if (!cp_clip_intersect(0, 0, UZEOS_SCREEN_W, UZEOS_TASKBAR_Y)) return;
         cp_panel(x, y, ww, wh, 2, (uint8_t)!(w->flags & (WIN_MAX | WIN_SNAP)));
         cp_rect((int16_t)(x + 2), (uint8_t)(y + 2u), (uint16_t)(ww - 4), 11, is_top ? 3u : 0u);
-        const char *rt = (id == APP_FILES) ? fs_cur_path :
-                         (id == APP_UAPP && uapp_mode == UAPP_MODE_VM_GUI) ? uapp_gui_title : NULL;
+        const char *rt = (id == APP_UAPP && uapp_mode == UAPP_MODE_VM_GUI) ? uapp_gui_title : NULL;
         if (rt) dw_text(5, 4, rt, 1);
         else dw_text_P(5, 4, pgm_nth(win_titles_pgm, id), 1);
 
@@ -2690,10 +2679,15 @@ static void composite_dirty_on_coproc(void) {
         /* Right-Click Context Menu (Desktop or Files) */
         if (ctx_open && cp_clip_intersect(ctx_x, ctx_y, (uint16_t)(CTX_W + 2), (uint8_t)(CTX_H + 2))) {
             static const char ctx_lbls[] PROGMEM =
-                "Refresh\0New File\0Cascade\0Scr Svr\0Control\0"
-                "Open\0Edit\0Hex View\0Delete\0Pin Desk\0";
+                "Next Thm\0Next Wal\0New Note\0Tile Win\0Desk Prp\0"
+                "Tile Win\0Cascade\0Min All\0Sys Mon\0Net Menu\0";
             draw_menu_list(ctx_x, ctx_y, CTX_W, CTX_ITEMS,
                            (ctx_open == 2u) ? CTX_ITEMS : 0u, ctx_lbls, ctx_hover);
+        }
+        /* System Toast Notification Pill (top-right, auto-expires in 3s) */
+        if (toast_ttl && cp_clip_intersect(152, 2, 134, 14)) {
+            cp_bevel(152, 2, 134, 13, 3u, 1u);
+            cp_text(156, 5, toast_txt, 1u);
         }
         /* On-Screen Virtual Keyboard Overlay */
         if (osk_open && cp_clip_intersect(OSK_X, OSK_Y, OSK_W, OSK_H)) draw_osk_panel();
@@ -3181,12 +3175,17 @@ static uint8_t hit_scrollbar(int16_t px, int16_t wx1, uint8_t uy, uint8_t y0, ui
 static void ctx_exec_item(uint8_t kind, uint8_t idx) __attribute__((noinline));
 static void ctx_exec_item(uint8_t kind, uint8_t idx) {
     sfx_play(SFX_CLICK);
-    if (kind == 1u && idx == 1u) { edit_open_entry(NULL); return; }
-    if (kind == 1u) { /* Desktop: Refresh, New File, Cascade, Scr Svr, Control */
-        if (idx == 0u) mark_dirty_all();
-        else if (idx == 2u) cascade_windows();
-        else if (idx == 3u) launch_unpk_app(PSTR("SAVER"));
-        else if (idx == 4u) open_or_focus_win(APP_CTRL);
+    if (kind == 1u) {
+        if (idx == 0u) { if (++cur_theme >= 24u) cur_theme = 0u; apply_theme(cur_theme); uze_bl6_sync |= 1u; }
+        else if (idx == 1u) { if (++cur_wallpaper >= 5u) cur_wallpaper = 0u; mark_dirty_all(); }
+        else if (idx == 2u) launch_unpk_app(PSTR("NOTES"));
+        else if (idx == 3u) tile_windows();
+        else open_or_focus_win(APP_CTRL);
+    } else {
+        if (idx == 0u) tile_windows();
+        else if (idx == 1u) cascade_windows();
+        else if (idx == 2u) { for (uint8_t i = 0u; i < NUM_WINS; i++) if (wins[i].flags & WIN_OPEN) wins[i].flags |= WIN_MIN; mark_dirty_all(); }
+        else launch_unpk_app(idx == 3u ? PSTR("MON") : PSTR("NETMENU"));
     }
 }
 
@@ -3385,6 +3384,10 @@ static void handle_pointer(const UosPointerInput *p) {
     }
 
     /* 1. Taskbar */
+    if (pressed_b && py >= UZEOS_TASKBAR_Y) {
+        open_ctx_menu(2u, px, (uint8_t)(UZEOS_TASKBAR_Y - CTX_H - 2u));
+        return;
+    }
     if (pressed_a && py >= UZEOS_TASKBAR_Y) {
         if (px < 41) {
             if (start_open) close_start_menu();
@@ -3804,7 +3807,6 @@ int main(void) {
                 uos_coproc_cmd_lines = cmd_line_cnt;
                 if (term80_active == 1u) term80_format_prompt();
                 else if (!term80_active && (wins[APP_CMD].flags & WIN_OPEN) && !(wins[APP_CMD].flags & WIN_MIN)) mark_cmd_body_dirty();
-                if (fs_drive_unfs == 1u && (wins[APP_FILES].flags & WIN_OPEN)) { unfs_list_to_files(); mark_win_dirty(APP_FILES); }
             }
             if (term80_active == 2u && (tnet_rx_avail() || (cur_fc & 7u) == 0u) && !has_dirty && !streaming) {
                 (void)uapp_step_vm_gui(0, 0, 0, 0, 0u);
@@ -3835,6 +3837,7 @@ int main(void) {
 
         if (++clk_tick >= 60u) {
             clk_tick = 0;
+            if (toast_ttl && --toast_ttl == 0u) toast_dirty();
             if (++clk_sec >= 60u) {
                 clk_sec = 0;
                 if (++clk_min >= 60u) { clk_min = 0; if (++clk_hour >= 24u) clk_hour = 0; }

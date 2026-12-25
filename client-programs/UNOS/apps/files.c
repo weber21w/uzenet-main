@@ -196,8 +196,8 @@ void main(void) {
             if (my >= 17 && my < 29) {
                 if (mx < 91) sw_drv((mx - 6) / 21);
                 else if (mx < 119) { srt ^= 1; rebuild(); }
-                else if (mx < 149) host_io(MBOX_LAUNCH_UAP, 0, 0, scpy((char *)input.buf, "ZIP", 4, 0));
-                else if (mx < 179) host_io(MBOX_LAUNCH_UAP, 0, 0, scpy((char *)input.buf, "DISKUTIL", 9, 0));
+                else if (mx < 149 && drv == 2 && vcnt) fm_cmd("Z ", nm(vis[sel]), 0);
+                else if (mx < 179) host_io(MBOX_LAUNCH_UAP, 0, 0, scpy((char *)input.buf, mx < 149 ? "ZIP" : "DISKUTIL", 9, 0));
             } else if (pm) {
                 if (my >= by && my < by + 13) { if (mx >= bw - 34) set_pm(0); else if (mx >= bw - 66) sub_prompt(); }
             } else if (my >= 30 && my < 40 && mx >= 140) {
@@ -241,8 +241,7 @@ void main(void) {
         if (full && vcnt) {
             id = vis[sel];
             dw_bevel(174, 32, 106, 122, 1, 0); dw_text(178, 38, nm(id), 3);
-            dw_text(178, 52, !e_type[id] ? "Folder" : "File", 0);
-            fmt_int(szb, (int)e_size[id]); dw_text(178, 66, szb, 0);
+            fmt_int(szb, (int)e_size[id]); dw_text(178, 52, !e_type[id] ? "<DIR>" : szb, 0);
         }
         if (pm) { dw_bevel(6, by, bw - 74, 12, 1, 0); dw_text(9, by + 3, inb, 0); b12(bw - 66, by, 30, "OK", 1); b12(bw - 34, by, 30, "Cn", 0); }
         else {

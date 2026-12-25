@@ -300,11 +300,14 @@ static uint8_t uapp_step_vm_gui(int16_t wx, int16_t wy, uint8_t key, uint8_t pad
                 break;
             case 9u: {
                 (void)coproc_ping_try(1u, 800u);
-                uint16_t st6[6] = { avr_free_ram(), (uint16_t)(unfs_total_blks * 4u), uos_coproc_frames,
+                uint8_t fl = (uint8_t)((uos_coproc_fast & 1u) | ((uos_coproc_fsync & 1u) << 1) |
+                                       ((music_playing & 1u) << 2) | ((sfx_en & 1u) << 3));
+                uint16_t st9[9] = { avr_free_ram(), (uint16_t)(unfs_total_blks * 4u), uos_coproc_frames,
                                     radio_pkts, (uint16_t)(radio_connected | ((uint16_t)radio_underruns << 8)),
-                                    (uint16_t)coproc_arena_used };
-                memcpy(buf, st6, 12u);
-                res = 12u; up = 1u;
+                                    (uint16_t)coproc_arena_used, uos_coproc_dirty_rows, uos_coproc_dor0,
+                                    (uint16_t)(fl | ((uint16_t)net_online_cnt << 8)) };
+                memcpy(buf, st9, 18u);
+                res = 18u; up = 1u;
                 break;
             }
             case 10u:

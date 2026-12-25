@@ -981,6 +981,93 @@ class RetroVmSession:
                     self.a2e.on_key(k)
                 else:
                     self.c64.on_key(k)
+            elif op == "I":
+                # List mountable disk images for current machine (type 3)
+                imgs: list[pathlib.Path] = []
+                if self.mach == 0:
+                    _, imgs = self._find_mac_media()
+                    self.mac_disks = imgs
+                else:
+                    exts = (".img", ".ima") if self.mach == 1 else ((".dsk", ".bas") if self.mach == 2 else (".d64", ".prg", ".bas"))
+                    roots = []
+                    u = self._get_user()
+                    if u and self.netfs is not None:
+                        roots.append(self.netfs.user_root(u))
+                    if self.netfs is not None:
+                        roots.append(self.netfs.shared_dir)
+                    for rt in roots:
+                        if rt.is_dir():
+                            for fp in sorted(rt.rglob("*")):
+                                if fp.is_file() and fp.suffix.lower() in exts and len(imgs) < 5:
+                                    imgs.append(fp)
+                self._listed_imgs = imgs[:5]
+                cur = self.mac_disk_idx if self.mach == 0 else 0
+                body = bytearray(struct.pack("<BBB", 3, len(self._listed_imgs), cur & 0xFF))
+                for fp in self._listed_imgs:
+                    body += fp.name.encode("ascii", "ignore")[:13].ljust(14, b"\x00")
+                return bytes(body)
+            elif op == "M" and len(parts) >= 2 and parts[1].isdigit():
+                idx = int(parts[1])
+                imgs = getattr(self, "_listed_imgs", self.mac_disks)
+                if self.mach == 0 and 0 <= idx < len(self.mac_disks):
+                    self.mac_disk_idx = idx
+                    self._attach_mac(force_cold=True)
+                    self.prev_strips = [None] * self.NUM_STRIPS
+                    self.status = f"Mounted {self.mac_disks[idx].name[:11]}"
+                elif self.mach in (2, 3) and 0 <= idx < len(imgs):
+                    fp = imgs[idx]
+                    m_obj = self.a2e if self.mach == 2 else self.c64
+                    try:
+                        txt = fp.read_text(encoding="ascii", errors="ignore")
+                        m_obj.reset()
+                        for ln in txt.splitlines()[:40]:
+                            for ch in ln + "\r":
+                                m_obj.on_key(ord(ch))
+                        self.status = f"Loaded {fp.name[:12]}"
+                    except Exception:
+                        self.status = f"Mounted {fp.name[:11]}"
+                    self.prev_strips = [None] * self.NUM_STRIPS
+            elif op == "N" and len(parts) >= 2:
+                # Save/Restore VM snapshot (N S / N L)
+                act = parts[1].upper()
+                u = self._get_user()
+                snap_p = (self.netfs.user_root(u) / f"RETRO_SNAP_{self.mach}.json") if (u and self.netfs is not None) else None
+                if not hasattr(self, "_mem_snaps"):
+                    self._mem_snaps = {}
+                if act == "S":
+                    st = {"mach": self.mach, "disk_idx": self.mac_disk_idx}
+                    if self.mach in (2, 3):
+                        m_obj = self.a2e if self.mach == 2 else self.c64
+                        st["prog"] = getattr(m_obj, "prog", {})
+                    self._mem_snaps[self.mach] = st
+                    if snap_p is not None:
+                        try:
+                            snap_p.write_text(json.dumps(st), encoding="utf-8")
+                        except Exception:
+                            pass
+                    self.status = "Snapshot Saved!"
+                elif act == "L":
+                    st = None
+                    if snap_p is not None and snap_p.is_file():
+                        try:
+                            st = json.loads(snap_p.read_text(encoding="utf-8"))
+                        except Exception:
+                            pass
+                    if st is None:
+                        st = self._mem_snaps.get(self.mach)
+                    if st is not None:
+                        if self.mach == 0:
+                            self.mac_disk_idx = int(st.get("disk_idx", 0))
+                            self._attach_mac(force_cold=False)
+                        elif self.mach in (2, 3):
+                            m_obj = self.a2e if self.mach == 2 else self.c64
+                            if isinstance(st.get("prog"), dict):
+                                m_obj.prog = {int(k): v for k, v in st["prog"].items()}
+                                m_obj._out("SNAPSHOT RESTORED")
+                        self.prev_strips = [None] * self.NUM_STRIPS
+                        self.status = "Snapshot Restored!"
+                    else:
+                        self.status = "No snapshot found"
             elif op == "W":  # Force full redraw
                 self.prev_strips = [None] * self.NUM_STRIPS
             return self._next_packet()
@@ -1646,14 +1733,30 @@ class FileMgrSession:
                 except Exception as exc:
                     return self._msg_pkt(False, str(exc)[:20])
             if op == "Z" and len(parts) >= 2:
-                # Z <name> -> zip a file or directory on H:/ into <stem>.ZIP
+                # Z <name> -> auto-toggle: if .ZIP, unzip safely; else zip file/dir on H:/
                 import zipfile
                 try:
                     nm = s[2:].strip()
-                    drv, _b, tgt, rel = self.netfs.resolve_path(self._get_user(), "H", self.subdir if self.drive == "H" else "", nm)
+                    drv, base, tgt, rel = self.netfs.resolve_path(self._get_user(), "H", self.subdir if self.drive == "H" else "", nm)
                     self.netfs.check_write_allowed(self._get_user(), drv)
                     if not tgt.exists():
                         return self._msg_pkt(False, "Not found")
+                    if tgt.is_file() and tgt.suffix.lower() == ".zip":
+                        dest_dir = tgt.parent
+                        ext = 0
+                        with zipfile.ZipFile(tgt, "r") as zf:
+                            for info in zf.infolist()[:64]:
+                                if info.is_dir() or info.file_size > 262144:
+                                    continue
+                                clean = pathlib.Path(info.filename).name
+                                if not clean or clean in (".", ".."):
+                                    continue
+                                out_p = (dest_dir / clean).resolve()
+                                if base.resolve() not in out_p.parents:
+                                    continue
+                                self.netfs.write_bytes(self._get_user(), drv, out_p, zf.read(info.filename), append=False)
+                                ext += 1
+                        return self._msg_pkt(True, f"Unzipped {ext} files")
                     zname = (tgt.stem[:8] or "PACK") + ".ZIP"
                     zpath = tgt.parent / zname
                     cnt = 0
@@ -1778,3 +1881,219 @@ class NetMenuSession:
                     return self._msg_pkt(True, f"Welcome {authed[:12]}!")
                 return self._msg_pkt(False, "Invalid login")
             return self._status_pkt()
+
+
+# =====================================================================
+# Build 22: Markdown & PDF Document Viewer ("docs")
+# =====================================================================
+_BUILTIN_DOCS = [
+    ("UNOS_MANUAL.md", (
+        "# UNOS Build 22 Manual\n"
+        "Welcome to UzenetOS!\n"
+        "Running at 1.79 Mbps UART\n"
+        "with PA7 VBlank flow-pause.\n\n"
+        "## Desktop Shortcuts\n"
+        "- Right-click desktop: Theme\n"
+        "  Wall, Notes, Tile, Props\n"
+        "- Right-click taskbar: Tile\n"
+        "  Cascade, Min All, Monitor\n"
+        "- Ctrl+Space: Spotlight\n\n"
+        "## Build 22 Apps\n"
+        "- SPRITE: 8x8/16x16 C export\n"
+        "- TRACKER: 4-ch APU synth\n"
+        "- ZIP: 80MHz PKZIP + H:/\n"
+        "- DOCS: Markdown & PDF\n"
+        "- NOTES: H:/ Notes+Contacts\n"
+        "- RETROVM: Disks & Snaps\n"
+    )),
+    ("UZEBOX_DEV.md", (
+        "# Uzebox Dev Quick Ref\n"
+        "MCU: ATmega644 @ 28.63 MHz\n"
+        "RAM: 4 KB + 128 KB SPI RAM\n"
+        "Coproc: ESP8266 @ 80 MHz\n\n"
+        "## Color5 4+4 Palette\n"
+        "288x216 @ 5 clks/px exact.\n"
+        "4 workspace + 4 taskbar cols\n"
+        "from 24 curated themes.\n\n"
+        "## Sprite Export Workflow\n"
+        "1. Draw in Sprite Lab\n"
+        "2. Click ExpC -> U:/SPRITE.H\n"
+        "3. Open in Uzebox IDE!\n"
+    )),
+]
+
+
+class DocsSession:
+    """Markdown & PDF paginated reader for DOCS.UAP."""
+
+    def __init__(self, get_user_fn, netfs_ref):
+        self._get_user = get_user_fn
+        self.netfs = netfs_ref
+        self.lock = threading.Lock()
+        self.docs: list[tuple[str, pathlib.Path | None, str | None]] = []
+
+    def _scan(self):
+        out: list[tuple[str, pathlib.Path | None, str | None]] = [
+            (nm, None, txt) for nm, txt in _BUILTIN_DOCS
+        ]
+        if self.netfs is not None:
+            roots = []
+            u = self._get_user()
+            if u:
+                roots.append(("H", self.netfs.user_root(u)))
+            roots.append(("S", self.netfs.shared_dir))
+            for drv, rt in roots:
+                if rt.is_dir():
+                    for fp in sorted(rt.iterdir()):
+                        if fp.is_file() and fp.suffix.lower() in (".md", ".pdf", ".txt") and len(out) < 8:
+                            out.append((f"{drv}:{fp.name[:11]}", fp, None))
+        self.docs = out[:8]
+
+    @staticmethod
+    def _extract_pdf(path: pathlib.Path) -> str:
+        try:
+            res = subprocess.run(["pdftotext", "-layout", str(path), "-"], capture_output=True, text=True, timeout=3)
+            if res.returncode == 0 and res.stdout.strip():
+                return res.stdout
+        except Exception:
+            pass
+        raw = path.read_bytes()[:65536]
+        parts = re.findall(rb"\(([^()]{3,80})\)", raw)
+        if parts:
+            return "\n".join(p.decode("latin1", "ignore") for p in parts[:120])
+        return "# PDF Document\n(Binary PDF stream; upload text PDF or .MD)"
+
+    def _render_lines(self, title: str, text: str) -> list[tuple[int, str]]:
+        import textwrap
+        out: list[tuple[int, str]] = []
+        for raw in text.splitlines():
+            s = raw.rstrip()
+            if not s:
+                out.append((0, ""))
+                continue
+            col = 0
+            if s.startswith("#"):
+                col = 3
+                s = s.lstrip("#").strip()
+            elif s.startswith(("-", "*")):
+                col = 0
+            elif s.startswith("```") or s.startswith("    "):
+                col = 2
+                s = s.strip("`").strip()
+            for w in textwrap.wrap(s, width=29) or [""]:
+                out.append((col, w[:30]))
+        return out or [(0, "(Empty document)")]
+
+    def handle_cmd(self, line: str) -> bytes:
+        with self.lock:
+            s = line.strip()
+            parts = s.split()
+            op = parts[0].upper() if parts else "L"
+            if op == "L" or not self.docs:
+                self._scan()
+                if op == "L":
+                    body = bytearray(struct.pack("<BB", 1, len(self.docs)))
+                    for nm, _, _ in self.docs:
+                        body += nm.encode("ascii", "ignore")[:13].ljust(14, b"\x00")
+                    return bytes(body)
+            if op == "R" and len(parts) >= 3:
+                idx = max(0, min(len(self.docs) - 1, int(parts[1]) if parts[1].isdigit() else 0))
+                pg = max(0, int(parts[2]) if parts[2].isdigit() else 0)
+                nm, fp, builtin = self.docs[idx]
+                if builtin is not None:
+                    txt = builtin
+                elif fp is not None and fp.suffix.lower() == ".pdf":
+                    txt = self._extract_pdf(fp)
+                elif fp is not None:
+                    txt = fp.read_text(encoding="utf-8", errors="ignore")[:16384]
+                else:
+                    txt = ""
+                all_lines = self._render_lines(nm, txt)
+                per = 10
+                pages = max(1, (len(all_lines) + per - 1) // per)
+                pg = min(pg, pages - 1)
+                chunk = all_lines[pg * per:(pg + 1) * per]
+                hdr = struct.pack("<BBBB20s", 2, pg, pages, len(chunk),
+                                  nm.encode("ascii", "ignore")[:19].ljust(20, b"\x00"))
+                body = bytearray(hdr)
+                for col, ln in chunk:
+                    body += struct.pack("<B32s", col & 3, ln.encode("ascii", "ignore")[:31].ljust(32, b"\x00"))
+                return bytes(body)
+            return struct.pack("<BB", 1, 0)
+
+
+# =====================================================================
+# Build 22: Personal Notes & Contacts Suite ("notes")
+# =====================================================================
+class NotesSession:
+    """Synced H:/NOTES.JSON personal notes & contacts backend for NOTES.UAP."""
+
+    def __init__(self, get_user_fn, netfs_ref):
+        self._get_user = get_user_fn
+        self.netfs = netfs_ref
+        self.lock = threading.Lock()
+        self.mem = {
+            "notes": ["Welcome to UNOS Notes!", "Build 22: Sprite+Tracker"],
+            "contacts": ["UzeNet Hub:hub@uzenet", "Echo Test:Ext 100"],
+        }
+
+    def _path(self) -> pathlib.Path | None:
+        u = self._get_user()
+        if u and self.netfs is not None:
+            return self.netfs.user_root(u) / "NOTES.JSON"
+        return None
+
+    def _load(self) -> tuple[dict, bool]:
+        p = self._path()
+        if p is not None:
+            if p.is_file():
+                try:
+                    d = json.loads(p.read_text(encoding="utf-8"))
+                    if isinstance(d, dict):
+                        return {"notes": list(d.get("notes", [])), "contacts": list(d.get("contacts", []))}, True
+                except Exception:
+                    pass
+            return {"notes": list(self.mem["notes"]), "contacts": list(self.mem["contacts"])}, True
+        return self.mem, False
+
+    def _save(self, data: dict):
+        p = self._path()
+        if p is not None:
+            try:
+                p.write_text(json.dumps(data, indent=1), encoding="utf-8")
+            except Exception:
+                pass
+        else:
+            self.mem = data
+
+    def _pkt(self, kind: str, data: dict, synced: bool, msg: str = "") -> bytes:
+        lst = data["contacts" if kind == "C" else "notes"][:8]
+        st = msg or ("H:/ Synced" if synced else "Guest (login to sync)")
+        hdr = struct.pack("<BB22s", 1, len(lst), st.encode("ascii", "ignore")[:21].ljust(22, b"\x00"))
+        body = bytearray(hdr)
+        for it in lst:
+            body += str(it).encode("ascii", "ignore")[:24].ljust(25, b"\x00")
+        return bytes(body)
+
+    def handle_cmd(self, line: str) -> bytes:
+        with self.lock:
+            s = line.strip()
+            parts = s.split(None, 2)
+            op = parts[0].upper() if parts else "L"
+            kind = parts[1].upper() if len(parts) >= 2 else "N"
+            key = "contacts" if kind == "C" else "notes"
+            data, synced = self._load()
+            if op == "A" and len(parts) >= 3:
+                txt = parts[2].strip()[:24]
+                if txt:
+                    data[key].insert(0, txt)
+                    data[key] = data[key][:16]
+                    self._save(data)
+                return self._pkt(kind, data, synced, "Saved!" if synced else "Saved (session)")
+            if op == "D" and len(parts) >= 3 and parts[2].isdigit():
+                idx = int(parts[2])
+                if 0 <= idx < len(data[key]):
+                    data[key].pop(idx)
+                    self._save(data)
+                return self._pkt(kind, data, synced, "Deleted")
+            return self._pkt(kind, data, synced)

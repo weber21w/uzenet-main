@@ -1,9 +1,7 @@
 /*
- * UNOS Unified Retro VM Suite (RETROVM.UAP, kind=5, compiled w/ vmcc)
- * Folds Macintosh Plus (fast-boot 68000 + warm RAM + persistent H:/MAC/),
- * FreeDOS 8086 PC (8086tiny), Apple //e (AppleSoft BASIC + HGR), and
- * Commodore 64 (BASIC V2 + Hi-Res) into ONE unified graphical window.
- * Clicking [+] Maximize doubles the viewport to 256x128!
+ * UNOS Unified Retro VM Suite v2 (RETROVM.UAP, kind=5, compiled w/ vmcc)
+ * Mac Plus (fast-boot 68000 + warm RAM + persistent H:/MAC/), FreeDOS 8086 PC,
+ * Apple //e, and Commodore 64 in ONE window + Disk Image Picker & Snapshots!
  */
 #include "unos_app.h"
 
@@ -13,38 +11,21 @@
 #define MBYTES 1024
 
 static unsigned char fb[MBYTES];
-static unsigned char rx[80];
+static unsigned char rx[72];
+static char imgs[4 * 11];
 static short rx_len, rx_want;
 static unsigned char rx_st, rx_lo, inflight;
 static unsigned char opened, pdiv, more_dirty, vmode, dbl_arm, drag_on;
-static unsigned char vx4, vy4, mach;
+static unsigned char vx4, vy4, mach, dlg_m, img_cnt, img_cur;
 static char status_txt[21];
 
-static int is_max(void) {
-    return (input.win_x == 0 && input.win_y == 0);
-}
-
-static void scpy(char *d, const char *s, int cap) {
-    int i = 0;
-    while (s[i] && i < cap) { d[i] = s[i]; i++; }
-    d[i] = 0;
-}
-
-static void scat(char *d, const char *s) {
-    int i = 0, j = 0;
-    while (d[i]) i++;
-    while (s[j] && i < 36) d[i++] = s[j++];
-    d[i] = 0;
-}
-
-static int hit(int mx, int my, int x, int y, int w, int h) {
-    return (mx >= x && mx < x + w && my >= y && my < y + h);
-}
+static int is_max(void) { return (input.win_x == 0 && input.win_y == 0); }
+static void scpy(char *d, const char *s, int cap) { int i = 0; while (s[i] && i < cap) { d[i] = s[i]; i++; } d[i] = 0; }
+static void scat(char *d, const char *s) { int i = 0, j = 0; while (d[i]) i++; while (s[j] && i < 36) d[i++] = s[j++]; d[i] = 0; }
+static void scati(char *d, int v) { char nb[8]; fmt_int(nb, v); scat(d, nb); }
 
 static void vm_open(void) {
-    const char *s = "retrovm";
-    int i;
-    for (i = 0; i < 7; i++) input.buf[i] = (unsigned char)s[i];
+    scpy((char *)input.buf, "retrovm", 8);
     host_io(MBOX_NET_OPEN, 0, 0, 7);
 }
 
@@ -72,12 +53,12 @@ static int vm_poll(void) {
             else if (rx_st == 3) { rx_lo = b; rx_st = 4; }
             else if (rx_st == 4) {
                 rx_want = (short)((int)rx_lo | ((int)b << 8));
-                if (rx_want > 78) rx_want = 78;
+                if (rx_want > 70) rx_want = 70;
                 rx_len = 0;
                 if (!rx_want) { rx_st = 0; inflight = 0; return 1; }
                 rx_st = 5;
             } else if (rx_st == 5) {
-                if (rx_len < 78) rx[rx_len] = b;
+                if (rx_len < 70) rx[rx_len] = b;
                 if (++rx_len >= rx_want) { rx_st = 0; inflight = 0; return 1; }
             }
         }
@@ -87,152 +68,118 @@ static int vm_poll(void) {
 
 static void handle_pkt(void) {
     int i;
-    if (rx_len < 6) return;
+    if (rx_len < 3) return;
     if (rx[0] == 2 && rx_len >= 70) {
         int strip = (int)rx[1];
-        vmode = rx[2];
-        vx4 = rx[3];
-        vy4 = rx[4];
+        vmode = rx[2]; vx4 = rx[3]; vy4 = rx[4];
         more_dirty = (unsigned char)(rx[5] & 1);
         mach = (unsigned char)((rx[5] >> 2) & 3);
-        if (strip >= 0 && strip < 16) {
-            int base = strip * 64;
-            for (i = 0; i < 64; i++) fb[base + i] = rx[6 + i];
-        }
+        if (strip >= 0 && strip < 16)
+            for (i = 0; i < 64; i++) fb[strip * 64 + i] = rx[6 + i];
     } else if (rx[0] == 1 && rx_len >= 27) {
-        mach = rx[1];
-        vmode = rx[2];
-        vx4 = rx[5];
-        vy4 = rx[6];
+        mach = rx[1]; vmode = rx[2]; vx4 = rx[5]; vy4 = rx[6];
         more_dirty = 0;
         scpy(status_txt, (const char *)(rx + 7), 20);
+    } else if (rx[0] == 3) {
+        img_cnt = rx[1]; if (img_cnt > 4) img_cnt = 4;
+        img_cur = rx[2];
+        for (i = 0; i < img_cnt && 3 + i * 14 + 14 <= rx_len; i++)
+            scpy(imgs + i * 11, (const char *)(rx + 3 + i * 14), 10);
+        dlg_m = 1;
     }
 }
 
 static void send_xy(const char *op, int mx, int my, int extra, int full) {
-    char cmd[36], nb[8];
+    char cmd[32];
     int vx0 = full ? 4 : 29;
     int rx0 = full ? ((mx - vx0) >> 1) : (mx - vx0);
     int ry0 = full ? ((my - 35) >> 1) : (my - 35);
     int macx, macy;
     if (rx0 < 0) rx0 = 0; if (rx0 >= MW) rx0 = MW - 1;
     if (ry0 < 0) ry0 = 0; if (ry0 >= MH) ry0 = MH - 1;
-    if (vmode) {
-        macx = ((int)vx4 << 2) + rx0;
-        macy = ((int)vy4 << 2) + ry0;
-    } else {
-        macx = (rx0 * 512) / MW;
-        macy = (ry0 * 342) / MH;
-    }
-    cmd[0] = 0; scat(cmd, op); scat(cmd, " ");
-    fmt_int(nb, macx); scat(cmd, nb); scat(cmd, " ");
-    fmt_int(nb, macy); scat(cmd, nb);
-    if (extra >= 0) { scat(cmd, " "); fmt_int(nb, extra); scat(cmd, nb); }
-    scat(cmd, "\n");
-    vm_send(cmd);
+    macx = vmode ? (((int)vx4 << 2) + rx0) : ((rx0 * 512) / MW);
+    macy = vmode ? (((int)vy4 << 2) + ry0) : ((ry0 * 342) / MH);
+    cmd[0] = 0; scat(cmd, op); scat(cmd, " "); scati(cmd, macx); scat(cmd, " "); scati(cmd, macy);
+    if (extra >= 0) { scat(cmd, " "); scati(cmd, extra); }
+    scat(cmd, "\n"); vm_send(cmd);
 }
 
 static void send_pan(int dx, int dy) {
-    char cmd[24], nb[8];
-    cmd[0] = 0; scat(cmd, "P ");
-    fmt_int(nb, dx); scat(cmd, nb); scat(cmd, " ");
-    fmt_int(nb, dy); scat(cmd, nb); scat(cmd, "\n");
+    char cmd[22];
+    cmd[0] = 0; scat(cmd, "P "); scati(cmd, dx); scat(cmd, " "); scati(cmd, dy); scat(cmd, "\n");
     vm_send(cmd);
 }
 
-static void render(void) {
-    int y, bx;
-    int full = is_max();
-    int vx0 = full ? 4 : 29;
-    int vy0 = 35;
-    int sc = full ? 2 : 1;
-    int vw = full ? 256 : MW;
-    int vh = full ? 128 : MH;
+static void emit_run(int vx0, int dy, int rs, int re, int full) {
+    int w = re - rs;
+    dw_rect(vx0 + (full ? (rs << 1) : rs), dy, full ? (w << 1) : w, full ? 2 : 1, 0);
+}
 
-    g_wx = input.win_x;
-    g_wy = input.win_y;
-    dl_pos = 0;
-    if (full) {
-        fb_clip(4, 16, 280, 180);
-        dw_rect(4, 16, 280, 180, 1);
-        dw_rect(6, 17, 276, 13, 3);
-        dw_btn(8,   17, 32, 12, "Mac+", mach == 0);
-        dw_btn(42,  17, 28, 12, "DOS",  mach == 1);
-        dw_btn(72,  17, 28, 12, "A2e",  mach == 2);
-        dw_btn(102, 17, 28, 12, "C64",  mach == 3);
-        dw_btn(136, 17, 28, 12, vmode ? "1:1" : "Fit", vmode);
-        dw_btn(166, 17, 28, 12, "Dbl",  dbl_arm);
-        dw_btn(196, 17, 40, 12, mach >= 2 ? "Demo" : "Disk", 0);
-        dw_btn(238, 17, 32, 12, "Rst",  0);
-        dw_bevel(vx0 - 1, vy0 - 1, vw + 2, vh + 2, 1, 0);
-    } else {
-        fb_clip(g_wx + 4, g_wy + 16, 178, 108);
-        dw_rect(4, 16, 178, 108, 1);
-        dw_rect(6, 17, 174, 13, 3);
-        dw_btn(6,   17, 28, 12, "Mac", mach == 0);
-        dw_btn(35,  17, 24, 12, "DOS", mach == 1);
-        dw_btn(60,  17, 24, 12, "A2e", mach == 2);
-        dw_btn(85,  17, 24, 12, "C64", mach == 3);
-        dw_btn(111, 17, 21, 12, vmode ? "1x" : "Zm", vmode);
-        dw_btn(134, 17, 22, 12, mach >= 2 ? "Dm" : "Dk", 0);
-        dw_btn(158, 17, 22, 12, "Rs",  0);
-        dw_bevel(vx0 - 4, vy0 - 4, vw + 8, vh + 8, 2, 1);
-        dw_bevel(vx0 - 1, vy0 - 1, vw + 2, vh + 2, 1, 0);
+static void render(void) {
+    int y, bx, full = is_max();
+    int vx0 = full ? 4 : 29, vw = full ? 256 : MW, vh = full ? 128 : MH;
+    int bw = full ? 34 : 24, x0 = 6;
+
+    g_wx = input.win_x; g_wy = input.win_y; dl_pos = 0;
+    fb_clip(g_wx + 4, g_wy + 16, full ? 280 : 178, full ? 180 : 108);
+    dw_rect(4, 16, full ? 280 : 178, full ? 180 : 108, 1);
+    dw_rect(6, 17, full ? 276 : 174, 13, 3);
+    {
+        static const char * const tb[7] = { "Mac","DOS","A2e","C64","Zm","Dk","Rs" };
+        int i;
+        for (i = 0; i < 7; i++) {
+            int sel = (i < 4) ? (mach == i) : (i == 4 ? vmode : (i == 5 ? dlg_m : 0));
+            dw_btn(x0 + i * (bw + 1), 17, bw, 12, tb[i], sel);
+        }
     }
 
+    if (dlg_m) {
+        int k, by = full ? 165 : 107;
+        dw_bevel(8, 33, full ? 268 : 170, full ? 128 : 72, 1, 0);
+        dw_text(12, 36, "Disks & Snaps:", 3);
+        for (k = 0; k < img_cnt; k++) {
+            int ry = 46 + k * 11;
+            if (k == img_cur) dw_rect(10, ry - 1, full ? 264 : 166, 10, 3);
+            dw_text(14, ry, imgs + k * 11, k == img_cur ? 1 : 0);
+        }
+        if (!img_cnt) dw_text(14, 50, "No images", 0);
+        dw_btn(8,   by, 42, 12, "SvSnp", 0);
+        dw_btn(52,  by, 42, 12, "LdSnp", 0);
+        dw_btn(96,  by, 38, 12, "Demo",  0);
+        dw_btn(136, by, 40, 12, "Back",  1);
+        dl_flush(); return;
+    }
+
+    dw_bevel(vx0 - 1, 34, vw + 2, vh + 2, 1, 0);
     for (y = 0; y < MH; y++) {
-        int roff = y * MSTRIDE;
-        int dy = vy0 + (full ? (y << 1) : y);
-        int run_s = -1;
+        int roff = y * MSTRIDE, dy = 35 + (full ? (y << 1) : y), rs = -1;
         for (bx = 0; bx < MSTRIDE; bx++) {
             unsigned char b = fb[roff + bx];
-            if (b == 0) {
-                if (run_s >= 0) {
-                    int w = (bx << 3) - run_s;
-                    dw_rect(vx0 + (full ? (run_s << 1) : run_s), dy, full ? (w << 1) : w, sc, 0);
-                    run_s = -1;
-                }
-            } else if (b == 0xFF) {
-                if (run_s < 0) run_s = bx << 3;
-            } else {
-                int bit, x0 = bx << 3;
+            if (!b) { if (rs >= 0) { emit_run(vx0, dy, rs, bx << 3, full); rs = -1; } }
+            else if (b == 0xFF) { if (rs < 0) rs = bx << 3; }
+            else {
+                int bit, px0 = bx << 3;
                 for (bit = 0; bit < 8; bit++) {
-                    if (b & (0x80 >> bit)) {
-                        if (run_s < 0) run_s = x0 + bit;
-                    } else if (run_s >= 0) {
-                        int w = (x0 + bit) - run_s;
-                        dw_rect(vx0 + (full ? (run_s << 1) : run_s), dy, full ? (w << 1) : w, sc, 0);
-                        run_s = -1;
-                    }
+                    if (b & (0x80 >> bit)) { if (rs < 0) rs = px0 + bit; }
+                    else if (rs >= 0) { emit_run(vx0, dy, rs, px0 + bit, full); rs = -1; }
                 }
             }
         }
-        if (run_s >= 0) {
-            int w = MW - run_s;
-            dw_rect(vx0 + (full ? (run_s << 1) : run_s), dy, full ? (w << 1) : w, sc, 0);
-        }
+        if (rs >= 0) emit_run(vx0, dy, rs, MW, full);
     }
 
-    if (full) {
-        dw_text(8, 172, status_txt, 0);
+    {
+        int sy = full ? 169 : 108;
+        dw_text(8, sy + 3, status_txt, 0);
         if (mach == 0 && vmode) {
-            dw_btn(164, 169, 20, 13, "<", 0);
-            dw_btn(186, 169, 20, 13, "^", 0);
-            dw_btn(208, 169, 20, 13, "v", 0);
-            dw_btn(230, 169, 20, 13, ">", 0);
+            int px = full ? 164 : 116, pw = full ? 20 : 14;
+            dw_btn(px,            sy, pw, 12, "<", 0);
+            dw_btn(px + pw + 2,   sy, pw, 12, "^", 0);
+            dw_btn(px + pw*2 + 4, sy, pw, 12, "v", 0);
+            dw_btn(px + pw*3 + 6, sy, pw, 12, ">", 0);
         } else {
-            const char *mtag = (mach == 0) ? "68000 LIVE" : (mach == 1 ? "8086 DOS" : (mach == 2 ? "65C02 A2E" : "6510 C64"));
-            dw_text(184, 172, mtag, 3);
+            dw_btn(full ? 230 : 144, sy, 34, 12, "Dbl", dbl_arm);
         }
-    } else if (mach == 0 && vmode) {
-        dw_text(8, 111, status_txt, 0);
-        dw_btn(116, 108, 14, 12, "<", 0);
-        dw_btn(132, 108, 14, 12, "^", 0);
-        dw_btn(148, 108, 14, 12, "v", 0);
-        dw_btn(164, 108, 14, 12, ">", 0);
-    } else {
-        dw_text(8, 111, status_txt, 0);
-        dw_btn(144, 108, 34, 12, "Dbl", dbl_arm);
     }
     dl_flush();
 }
@@ -240,93 +187,78 @@ static void render(void) {
 void main(void) {
     int i;
     for (i = 0; i < MBYTES; i++) fb[i] = 0;
-    opened = 0; pdiv = 0; more_dirty = 0; vmode = 0; dbl_arm = 0; drag_on = 0;
-    vx4 = 0; vy4 = 0; mach = 0; inflight = 0; rx_st = 0; rx_len = 0;
-    scpy(status_txt, "Starting Retro VM...", 20);
+    scpy(status_txt, "Retro VM...", 20);
     vm_open();
 
     for (;;) {
         unsigned char k = input.key;
-        int fl = (int)input.flags;
-        int full = is_max();
+        int fl = (int)input.flags, full = is_max();
         int mx = (int)input.ctl[0], my = (int)input.ctl[1], mb = (int)input.ctl[2];
-        int vx0 = full ? 4 : 29;
-        int vw = full ? 256 : MW;
-        int vh = full ? 128 : MH;
+        int vx0 = full ? 4 : 29, vw = full ? 256 : MW, vh = full ? 128 : MH;
 
         if (full && mx < 4 && my >= 35 && my < 163) mx += 256;
-
         if (vm_poll()) handle_pkt();
 
         if (!inflight) {
             if (!opened && g_io_aux) { opened = 1; vm_send("W\n"); }
-            else if (opened && more_dirty) { vm_send("Q\n"); }
+            else if (opened && more_dirty && !dlg_m) vm_send("Q\n");
         }
-
-        if (fl & 8) {
-            if (++pdiv >= 6) {
-                pdiv = 0;
-                if (!opened) { vm_open(); opened = 1; vm_send("W\n"); }
-                else if (!inflight) vm_send("Q\n");
-            }
+        if ((fl & 8) && ++pdiv >= 6) {
+            pdiv = 0;
+            if (!opened) { vm_open(); opened = 1; vm_send("W\n"); }
+            else if (!inflight && !dlg_m) vm_send("Q\n");
         }
-
-        if (k && !inflight) {
-            char cmd[16], nb[8];
-            cmd[0] = 0; scat(cmd, "K "); fmt_int(nb, (int)k); scat(cmd, nb); scat(cmd, "\n");
-            vm_send(cmd);
+        if (k && !inflight && !dlg_m) {
+            char cmd[14]; cmd[0] = 0; scat(cmd, "K "); scati(cmd, (int)k); scat(cmd, "\n"); vm_send(cmd);
         }
-
         if (fl & 4) {
             if (mb & 1) {
-                if (full) {
-                    if (hit(mx, my, 8, 17, 32, 12)) vm_send("S 0\n");
-                    else if (hit(mx, my, 42, 17, 28, 12)) vm_send("S 1\n");
-                    else if (hit(mx, my, 72, 17, 28, 12)) vm_send("S 2\n");
-                    else if (hit(mx, my, 102, 17, 28, 12)) vm_send("S 3\n");
-                    else if (hit(mx, my, 136, 17, 28, 12)) vm_send("Z\n");
-                    else if (hit(mx, my, 166, 17, 28, 12)) dbl_arm ^= 1;
-                    else if (hit(mx, my, 196, 17, 40, 12)) vm_send("D\n");
-                    else if (hit(mx, my, 238, 17, 32, 12)) vm_send("R\n");
-                    else if (mach == 0 && vmode && hit(mx, my, 164, 169, 20, 13)) send_pan(-64, 0);
-                    else if (mach == 0 && vmode && hit(mx, my, 186, 169, 20, 13)) send_pan(0, -40);
-                    else if (mach == 0 && vmode && hit(mx, my, 208, 169, 20, 13)) send_pan(0, 40);
-                    else if (mach == 0 && vmode && hit(mx, my, 230, 169, 20, 13)) send_pan(64, 0);
-                    else if (mach == 0 && hit(mx, my, vx0, 35, vw, vh)) {
-                        if (dbl_arm) { dbl_arm = 0; send_xy("G", mx, my, -1, 1); }
-                        else { send_xy("C", mx, my, -1, 1); }
-                        drag_on = 1;
+                int bw = full ? 34 : 24, sy = full ? 169 : 108;
+                if (my >= 17 && my < 29 && mx >= 6) {
+                    int idx = (mx - 6) / (bw + 1);
+                    if (idx < 4) { char c[6]; c[0]='S';c[1]=' ';c[2]=(char)('0'+idx);c[3]='\n';c[4]=0; dlg_m=0; vm_send(c); }
+                    else if (idx == 4) { dlg_m = 0; vm_send("Z\n"); }
+                    else if (idx == 5) vm_send("I\n");
+                    else if (idx == 6) { dlg_m = 0; vm_send("R\n"); }
+                } else if (dlg_m) {
+                    int by = full ? 165 : 107;
+                    if (my >= by && my < by + 13) {
+                        if (mx < 50) { dlg_m = 0; vm_send("N S\n"); }
+                        else if (mx < 94) { dlg_m = 0; vm_send("N L\n"); }
+                        else if (mx < 134) { dlg_m = 0; vm_send("D\n"); }
+                        else { dlg_m = 0; vm_send("W\n"); }
+                    } else if (my >= 45 && my < 45 + img_cnt * 11) {
+                        int pick = (my - 45) / 11;
+                        char mc[10]; mc[0] = 'M'; mc[1] = ' '; mc[2] = 0; scati(mc, pick); scat(mc, "\n");
+                        dlg_m = 0; vm_send(mc);
                     }
-                } else {
-                    if (hit(mx, my, 6, 17, 28, 12)) vm_send("S 0\n");
-                    else if (hit(mx, my, 35, 17, 24, 12)) vm_send("S 1\n");
-                    else if (hit(mx, my, 60, 17, 24, 12)) vm_send("S 2\n");
-                    else if (hit(mx, my, 85, 17, 24, 12)) vm_send("S 3\n");
-                    else if (hit(mx, my, 111, 17, 21, 12)) vm_send("Z\n");
-                    else if (hit(mx, my, 134, 17, 22, 12)) vm_send("D\n");
-                    else if (hit(mx, my, 158, 17, 22, 12)) vm_send("R\n");
-                    else if (mach == 0 && vmode && hit(mx, my, 116, 108, 14, 12)) send_pan(-64, 0);
-                    else if (mach == 0 && vmode && hit(mx, my, 132, 108, 14, 12)) send_pan(0, -40);
-                    else if (mach == 0 && vmode && hit(mx, my, 148, 108, 14, 12)) send_pan(0, 40);
-                    else if (mach == 0 && vmode && hit(mx, my, 164, 108, 14, 12)) send_pan(64, 0);
-                    else if (!(mach == 0 && vmode) && hit(mx, my, 144, 108, 34, 12)) dbl_arm ^= 1;
-                    else if (mach == 0 && hit(mx, my, vx0, 35, vw, vh)) {
-                        if (dbl_arm) { dbl_arm = 0; send_xy("G", mx, my, -1, 0); }
-                        else { send_xy("C", mx, my, -1, 0); }
-                        drag_on = 1;
-                    }
+                } else if (my >= sy && my < sy + 13) {
+                    if (mach == 0 && vmode) {
+                        int px = full ? 164 : 116, pw = full ? 20 : 14;
+                        if (mx >= px) {
+                            int pi = (mx - px) / (pw + 2);
+                            if (pi == 0) send_pan(-64, 0);
+                            else if (pi == 1) send_pan(0, -40);
+                            else if (pi == 2) send_pan(0, 40);
+                            else if (pi == 3) send_pan(64, 0);
+                        }
+                    } else if (mx >= (full ? 230 : 144)) dbl_arm ^= 1;
+                } else if (mach == 0 && mx >= vx0 && mx < vx0 + vw && my >= 35 && my < 35 + vh) {
+                    if (dbl_arm) { dbl_arm = 0; send_xy("G", mx, my, -1, full); }
+                    else send_xy("C", mx, my, -1, full);
+                    drag_on = 1;
                 }
-            } else if (mach == 0 && (mb & 2) && hit(mx, my, vx0, 35, vw, vh)) {
+            } else if (!dlg_m && mach == 0 && (mb & 2) && mx >= vx0 && mx < vx0 + vw && my >= 35 && my < 35 + vh) {
                 send_xy("G", mx, my, -1, full);
-            } else if (mach == 0 && (mb & 4) && hit(mx, my, vx0, 35, vw, vh)) {
+            } else if (!dlg_m && mach == 0 && (mb & 4) && mx >= vx0 && mx < vx0 + vw && my >= 35 && my < 35 + vh) {
                 if (!inflight) send_xy("B", mx, my, 1, full);
                 drag_on = 1;
             } else if (drag_on && !(mb & 5)) {
                 drag_on = 0;
-                if (mach == 0 && !inflight && hit(mx, my, vx0, 35, vw, vh)) send_xy("B", mx, my, 0, full);
+                if (!dlg_m && mach == 0 && !inflight && mx >= vx0 && mx < vx0 + vw && my >= 35 && my < 35 + vh)
+                    send_xy("B", mx, my, 0, full);
             }
         }
-
         render();
         input.status = APP_ST_DIRTY | APP_ST_WANT_TICK;
         __yield();

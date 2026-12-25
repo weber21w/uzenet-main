@@ -111,11 +111,11 @@ START_SUBMENUS = [
     # 0: Programs (16)
     [
         ("Files", "FILES"), ("Text Edit", "EDIT"), ("UNOS Paint", "PAINT"),
-        ("UzeCalc", "SHEET"), ("Cmd Shell", "\x03"), ("80-Col", "\x06"),
-        ("AI Agent", "AGENT"), ("Uzebox IDE", "UZEIDE"), ("C IDE 80", "IDE80"),
-        ("Python 3", "PYTHON"), ("E-Books", "BOOKS"), ("Retro VM", "RETROVM"),
-        ("YouTube", "YOUTUBE"), ("Jukebox", "JUKEBOX"), ("WebSDR RF", "WEBSDR"),
-        ("Img View", "IMG"),
+        ("Sprite Lab", "SPRITE"), ("Tracker", "TRACKER"), ("Docs/PDF", "DOCS"),
+        ("Notes", "NOTES"), ("UzeCalc", "SHEET"), ("Cmd Shell", "\x03"),
+        ("80-Col", "\x06"), ("AI Agent", "AGENT"), ("Uzebox IDE", "UZEIDE"),
+        ("Python 3", "PYTHON"), ("Retro VM", "RETROVM"), ("YouTube", "YOUTUBE"),
+        ("WebSDR RF", "WEBSDR"),
     ],
     # 1: Internet (16)
     [
