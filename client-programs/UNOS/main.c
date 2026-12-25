@@ -1939,9 +1939,9 @@ static void open_fs_entry(uint8_t idx) {
     } else if (is_unfs && (has_ext_P(e.name, PSTR(".BIN")) || has_ext_P(e.name, PSTR(".HEX")))) {
         open_or_focus_win(APP_CMD); cmd_do_view(e.name, 1u); mark_cmd_body_dirty();
     } else {
-        static const char assoc_pgm[] PROGMEM = ".CSV\0SHEET\0.SHT\0SHEET\0.SAV\0SAVES\0.IMG\0PAINT\0";
+        static const char assoc_pgm[] PROGMEM = ".CSV\0SHEET\0.SHT\0SHEET\0.SAV\0SAVES\0.IMG\0PAINT\0.ZIP\0ZIP\0";
         PGM_P ap = assoc_pgm;
-        for (uint8_t ai = 0u; ai < 4u; ai++) {
+        for (uint8_t ai = 0u; ai < 5u; ai++) {
             PGM_P app = ap + strlen_P(ap) + 1u;
             if (has_ext_P(e.name, ap)) {
                 if (is_unfs) launch_unpk_with_file(app, e.name); else launch_unpk_app(app);
@@ -3396,7 +3396,7 @@ static void handle_pointer(const UosPointerInput *p) {
         if (px >= 201 && px < 221) { osk_toggle(); return; }
         if (px >= 222 && px < 243) {
             net_unread = 0u; mark_dirty_taskbar();
-            launch_unpk_app(ra_active ? PSTR("VNC") : (mail_unread ? PSTR("UZEMAIL") : PSTR("LIVE")));
+            launch_unpk_app(ra_active ? PSTR("VNC") : (mail_unread ? PSTR("UZEMAIL") : PSTR("NETMENU")));
             return;
         }
         if (px >= 244) { launch_unpk_app(PSTR("CLOCK")); return; }

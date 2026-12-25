@@ -119,11 +119,11 @@ START_SUBMENUS = [
     ],
     # 1: Internet (16)
     [
-        ("Radio/Mus", "\x04"), ("Uze Phone", "PHONE"), ("Weather", "WEATHER"),
-        ("Stocks/BTC", "TICKER"), ("Podcast/RSS", "PODCAST"), ("Teletext", "TELETEXT"),
-        ("UzeMail", "UZEMAIL"), ("BBS Dialer", "BBS"), ("Uze Live", "LIVE"),
-        ("Uze Chat", "CHAT"), ("IRC Chat", "IRC"), ("Retro Web", "WEB"),
-        ("UzeSpy", "UZESPY"), ("TUI Portal", "PORTAL"), ("Whiteboard", "WBOARD"),
+        ("Network", "NETMENU"), ("Radio/Mus", "\x04"), ("Uze Phone", "PHONE"),
+        ("Weather", "WEATHER"), ("Stocks/BTC", "TICKER"), ("Podcast/RSS", "PODCAST"),
+        ("Teletext", "TELETEXT"), ("UzeMail", "UZEMAIL"), ("BBS Dialer", "BBS"),
+        ("Uze Live", "LIVE"), ("Uze Chat", "CHAT"), ("IRC Chat", "IRC"),
+        ("Retro Web", "WEB"), ("TUI Portal", "PORTAL"), ("Whiteboard", "WBOARD"),
         ("Lichess", "LICHESS"),
     ],
     # 2: Games (16) — Fuji Lobby also launches Fujitzee, Fujirkle, Barrage, Battleship & 5 Card Stud
@@ -140,7 +140,7 @@ START_SUBMENUS = [
         ("Control", "\x02"), ("Settings", "SETTINGS"), ("Home Auto", "HOME"),
         ("VNC/Assist", "VNC"), ("Sound Lab", "SOUND"), ("Net & HW", "NETDIAG"),
         ("Quick Run", "LAUNCH"), ("Clock/Cal", "CLOCK"), ("Calculator", "CALC"),
-        ("Telnet", "TELNET"), ("YModem", "YMODEM"), ("Saves", "SAVES"),
+        ("Telnet", "TELNET"), ("Zip/Unzip", "ZIP"), ("Saves", "SAVES"),
         ("Screen Svr", "SAVER"), ("Sys Mon", "MON"), ("Apps / VM", "\x05"),
         ("Disk Util", "DISKUTIL"),
     ],

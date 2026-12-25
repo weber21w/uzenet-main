@@ -1645,4 +1645,136 @@ class FileMgrSession:
                     return self._msg_pkt(True, f"Renamed->{new_n[:10]}")
                 except Exception as exc:
                     return self._msg_pkt(False, str(exc)[:20])
+            if op == "Z" and len(parts) >= 2:
+                # Z <name> -> zip a file or directory on H:/ into <stem>.ZIP
+                import zipfile
+                try:
+                    nm = s[2:].strip()
+                    drv, _b, tgt, rel = self.netfs.resolve_path(self._get_user(), "H", self.subdir if self.drive == "H" else "", nm)
+                    self.netfs.check_write_allowed(self._get_user(), drv)
+                    if not tgt.exists():
+                        return self._msg_pkt(False, "Not found")
+                    zname = (tgt.stem[:8] or "PACK") + ".ZIP"
+                    zpath = tgt.parent / zname
+                    cnt = 0
+                    with zipfile.ZipFile(zpath, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                        if tgt.is_dir():
+                            for fp in sorted(tgt.rglob("*")):
+                                if fp.is_file() and cnt < 64:
+                                    zf.write(fp, arcname=str(fp.relative_to(tgt)))
+                                    cnt += 1
+                        else:
+                            zf.write(tgt, arcname=tgt.name)
+                            cnt = 1
+                    return self._msg_pkt(True, f"Zip {zname[:10]} ({cnt})")
+                except Exception as exc:
+                    return self._msg_pkt(False, str(exc)[:20])
+            if op == "U" and len(parts) >= 2:
+                # U <zipname> -> unzip archive on H:/ safely into current folder
+                import zipfile
+                try:
+                    nm = s[2:].strip()
+                    drv, base, tgt, rel = self.netfs.resolve_path(self._get_user(), "H", self.subdir if self.drive == "H" else "", nm)
+                    self.netfs.check_write_allowed(self._get_user(), drv)
+                    if not tgt.is_file():
+                        return self._msg_pkt(False, "No zip file")
+                    dest_dir = tgt.parent
+                    ext = 0
+                    with zipfile.ZipFile(tgt, "r") as zf:
+                        for info in zf.infolist()[:64]:
+                            if info.is_dir() or info.file_size > 262144:
+                                continue
+                            clean = pathlib.Path(info.filename).name
+                            if not clean or clean in (".", ".."):
+                                continue
+                            out_p = (dest_dir / clean).resolve()
+                            if base.resolve() not in out_p.parents:
+                                continue
+                            data = zf.read(info.filename)
+                            self.netfs.write_bytes(self._get_user(), drv, out_p, data, append=False)
+                            ext += 1
+                    return self._msg_pkt(True, f"Unzipped {ext} files")
+                except Exception as exc:
+                    return self._msg_pkt(False, str(exc)[:20])
             return self._list_pkt(self.drive, 0)
+
+
+# =====================================================================
+# Build 21: Network Menu & Live Session Control ("netmenu")
+# =====================================================================
+class NetMenuSession:
+    """UNOS Build 21 Network Menu backend (NETMENU.UAP).
+    Commands:
+      S               -> status packet (type 1): online users, logged_in, user, H:/ quota, server host
+      P               -> ping / latency probe (type 2): server epoch + uptime
+      L <user>|<pass> -> authenticate UzeNet account (unlocks H:/ RW across all UNOS apps)
+      O               -> logout back to Guest (read-only H:/)
+    """
+
+    def __init__(self, get_user_fn, set_user_fn, netfs, online_count_fn):
+        self._get_user = get_user_fn
+        self._set_user = set_user_fn
+        self.netfs = netfs
+        self._online_count = online_count_fn
+        self._boot_ts = time.time()
+        self.lock = threading.Lock()
+
+    def _status_pkt(self) -> bytes:
+        u = self._get_user()
+        logged = 1 if (u and isinstance(u, str)) else 0
+        uname = u if logged else "Guest"
+        try:
+            online = int(self._online_count())
+        except Exception:
+            online = 1
+        used_kb, q_kb = 0, 0
+        if logged and self.netfs is not None:
+            try:
+                base = self.netfs.user_root(u)
+                used_b, _fcnt = self.netfs.dir_usage(base)
+                used_kb = (used_b + 1023) // 1024
+                q_kb = max(1, int(getattr(self.netfs, "USER_QUOTA_BYTES", 512 * 1024)) // 1024)
+            except Exception:
+                pass
+        # [0]=1 (status), [1]=logged, [2..3]=online(LE16), [4..5]=used_kb(LE16), [6..7]=q_kb(LE16),
+        # [8..21]=uname(14B)
+        return struct.pack(
+            "<BBHHH14s",
+            1, logged, min(65535, online), min(65535, used_kb), min(65535, q_kb),
+            uname.encode("ascii", "ignore")[:13].ljust(14, b"\x00"),
+        )
+
+    @staticmethod
+    def _msg_pkt(ok: bool, msg: str) -> bytes:
+        return struct.pack("<BB22s", 2, 1 if ok else 0, msg.encode("ascii", "ignore")[:21].ljust(22, b"\x00"))
+
+    def handle_cmd(self, line: str) -> bytes:
+        with self.lock:
+            s = line.strip()
+            if not s or s.upper() == "S":
+                return self._status_pkt()
+            op = s[0].upper()
+            if op == "P":
+                return struct.pack("<BB", 3, 1)
+            if op == "O":
+                if self._set_user is not None:
+                    self._set_user(None)
+                return self._msg_pkt(True, "Logged out -> Guest")
+            if op == "L" and "|" in s:
+                creds = s[1:].strip()
+                user, pw = creds.split("|", 1)
+                user = user.strip()
+                pw = pw.strip()
+                if not user or not pw:
+                    return self._msg_pkt(False, "Enter user & pass")
+                try:
+                    auth = getattr(self.netfs, "auth", None) if self.netfs else None
+                    authed = auth.authenticate(user, pw) if auth is not None else None
+                except Exception as exc:
+                    return self._msg_pkt(False, f"Auth err: {str(exc)[:11]}")
+                if authed and isinstance(authed, str):
+                    if self._set_user is not None:
+                        self._set_user(authed)
+                    return self._msg_pkt(True, f"Welcome {authed[:12]}!")
+                return self._msg_pkt(False, "Invalid login")
+            return self._status_pkt()
