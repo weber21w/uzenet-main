@@ -135,13 +135,13 @@ START_SUBMENUS = [
         ("Solitaire", "SOLITAIR"), ("Mines", "MINES"), ("Snake", "SNAKE"),
         ("Sokoban", "SOKOBAN"),
     ],
-    # 3: System (13)
+    # 3: System (14)
     [
-        ("Control", "\x02"), ("Settings", "SETTINGS"), ("Net & HW", "NETDIAG"),
-        ("Quick Run", "LAUNCH"), ("Clock/Cal", "CLOCK"), ("Calculator", "CALC"),
-        ("Telnet", "TELNET"), ("YModem", "YMODEM"), ("Saves", "SAVES"),
-        ("Screen Svr", "SAVER"), ("Sys Mon", "MON"), ("Apps / VM", "\x05"),
-        ("FW Check", "\x07"),
+        ("Control", "\x02"), ("Settings", "SETTINGS"), ("VNC/Assist", "VNC"),
+        ("Net & HW", "NETDIAG"), ("Quick Run", "LAUNCH"), ("Clock/Cal", "CLOCK"),
+        ("Calculator", "CALC"), ("Telnet", "TELNET"), ("YModem", "YMODEM"),
+        ("Saves", "SAVES"), ("Screen Svr", "SAVER"), ("Sys Mon", "MON"),
+        ("Apps / VM", "\x05"), ("FW Check", "\x07"),
     ],
 ]
 MENU_MAX_ITEMS = 64  # 64 x 12 B labels (768 B) + 64 x 10 B acts (640 B) + 4 B counts = 1412 B

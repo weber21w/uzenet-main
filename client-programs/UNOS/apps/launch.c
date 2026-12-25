@@ -4,6 +4,7 @@
 #include "unos_app.h"
 
 static const char kCatalog[] =
+    "VNC:VNC|"
     "AGENT:AI|"
     "BOOKS:Book|"
     "PODCAST:Pod|"

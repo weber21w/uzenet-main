@@ -8,28 +8,7 @@
 #include <avr/eeprom.h>
 #include "audio/radio_adpcm.h"
 
-/* Persistent user preference fallback in upper ATmega644 EEPROM */
-#define UZE_EE_MAGIC0_ADDR  ((uint8_t *)0x07F0u)
-#define UZE_EE_MAGIC1_ADDR  ((uint8_t *)0x07F1u)
-#define UZE_EE_SKIP_ADDR    ((uint8_t *)0x07F2u)
-
 static uint8_t uze_skip_warn = 0u;
-
-static void uze_prefs_load(void) {
-    if (eeprom_read_byte(UZE_EE_MAGIC0_ADDR) == 'U' &&
-        eeprom_read_byte(UZE_EE_MAGIC1_ADDR) == 'N') {
-        uze_skip_warn = eeprom_read_byte(UZE_EE_SKIP_ADDR) ? 1u : 0u;
-    } else {
-        uze_skip_warn = 0u;
-    }
-}
-
-static void uze_prefs_save(uint8_t skip) {
-    uze_skip_warn = skip ? 1u : 0u;
-    eeprom_update_byte(UZE_EE_MAGIC0_ADDR, 'U');
-    eeprom_update_byte(UZE_EE_MAGIC1_ADDR, 'N');
-    eeprom_update_byte(UZE_EE_SKIP_ADDR, uze_skip_warn);
-}
 
 /* =========================================================================
  * SPI-RAM Document Store (3 x 512 B slots, edited by EDIT.UAP via MBOX_DOC)
@@ -197,11 +176,8 @@ static void cmd_clear_log(void) {
 /* =========================================================================
  * Built-in Documents & Real SD/FAT Subdirectory Loader
  * ========================================================================= */
-static const char welcome_txt_pgm[] PROGMEM =
-    "UNOS 2.1 (288x216)\nU:/ S:/ H:/ + Sokoban!";
-
-static const char notes_txt_pgm[] PROGMEM =
-    "SymbOS on Uzebox\n14 Apps + BL6";
+static const char welcome_txt_pgm[] PROGMEM = "UNOS 2.1\nU:/ S:/ H:/";
+static const char notes_txt_pgm[] PROGMEM = "Notes";
 
 static void doc_write_slot_P(uint8_t slot, PGM_P text_p) __attribute__((noinline));
 static void doc_write_slot_P(uint8_t slot, PGM_P text_p) {
@@ -436,9 +412,7 @@ static void sd_load_dir(uint32_t dir_clus, const char *path_label) {
 
     if (dir_clus == 0ul) {
         static const char bfs_pgm[] PROGMEM =
-            "WELCOME.TXT\0NOTES.TXT\0"
-            "BSHIP.UAP\0SOKOBAN.UAP\0SNAKE.UAP\0MINES.UAP\0"
-            "CALC.UAP\0PAINT.UAP\0IMG.UAP\0CHAT.UAP\0WEB.UAP\0";
+            "WELCOME.TXT\0NOTES.TXT\0PAINT.UAP\0WEB.UAP\0";
         if (fs_first_uze == 0xFFu) fs_add_P(PSTR("GAME.UZE"), 32768u, FS_TYPE_UZE, 0u, 0ul);
         uint8_t idx = 0u;
         for (PGM_P p = bfs_pgm; pgm_read_byte(p); p += strlen_P(p) + 1u, idx++) {
@@ -456,13 +430,12 @@ static void sd_load_root(void) {
 
 static void sd_probe_and_release(void) {
     fs_sd_mounted = 0u;
-    uze_prefs_load();
     sd_load_root();
 }
 
 static void apps_init_spiram(void) {
     doc_write_slot_P(0u, welcome_txt_pgm);
     doc_write_slot_P(1u, notes_txt_pgm);
-    doc_write_slot_P(2u, PSTR("SD File Preview\n(Mounted via BL5)"));
+    doc_write_slot_P(2u, PSTR("SD Preview"));
     doc_load_slot(0u, "WELCOME.TXT");
 }

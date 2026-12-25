@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UNOS Remote Assistance — UzeNet</title>
+<style>
+  :root {
+    --bg: #0f141e; --panel: #182233; --border: #2c3e5e; --accent: #4aa3ff;
+    --ok: #37d67a; --warn: #f5b942; --err: #ff5c6c; --text: #e6eefc; --muted: #8ea2c2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, monospace;
+    background: var(--bg); color: var(--text); min-height: 100vh;
+    display: flex; flex-direction: column;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .brand { font-weight: 700; font-size: 16px; letter-spacing: 0.4px; }
+  .brand span { color: var(--accent); }
+  .pill {
+    padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    background: #24324a; color: var(--muted); border: 1px solid var(--border);
+  }
+  .pill.view { background: rgba(245,185,66,0.16); color: var(--warn); border-color: var(--warn); }
+  .pill.ctrl { background: rgba(55,214,122,0.16); color: var(--ok); border-color: var(--ok); }
+  .pill.err { background: rgba(255,92,108,0.16); color: var(--err); border-color: var(--err); }
+  main {
+    flex: 1; display: grid; grid-template-columns: 1fr 310px; gap: 16px;
+    padding: 16px 20px; max-width: 1280px; width: 100%; margin: 0 auto;
+  }
+  @media (max-width: 920px) { main { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  input, button, select {
+    background: #0e1522; color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 7px 10px; font-size: 14px;
+  }
+  input:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
+  button { cursor: pointer; font-weight: 600; background: #223452; }
+  button:hover { background: #2d456d; }
+  button.primary { background: var(--accent); color: #08111f; border-color: var(--accent); }
+  button.primary:hover { filter: brightness(1.08); }
+  button.danger { background: #4a1e28; border-color: var(--err); color: #ffd4d9; }
+  .stage {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    background: #070a10; border-radius: 8px; border: 1px solid var(--border);
+    padding: 12px; min-height: 456px; overflow: auto;
+  }
+  canvas {
+    image-rendering: pixelated; image-rendering: crisp-edges;
+    background: #000; border: 2px solid #2d3e5f; border-radius: 4px;
+    cursor: crosshair; outline: none;
+  }
+  .hint { font-size: 12px; color: var(--muted); }
+  .chat-log {
+    flex: 1; min-height: 260px; max-height: 480px; overflow-y: auto;
+    background: #0b1019; border: 1px solid var(--border); border-radius: 6px;
+    padding: 10px; font-size: 13px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .chat-msg b { color: var(--accent); }
+  .chat-sys { color: var(--muted); font-style: italic; }
+  .chat-row { display: flex; gap: 6px; }
+  .chat-row input { flex: 1; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span>UNOS</span> Remote Assistance</div>
+  <div style="display:flex;gap:10px;align-items:center;">
+    <span id="statusPill" class="pill">Disconnected</span>
+    <a href="/try/?rom=60" style="color:var(--accent);font-size:13px;text-decoration:none;">Open UNOS Web Emu &rarr;</a>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <div class="toolbar">
+      <input id="codeIn" placeholder="6-digit code (e.g. 482-915)" maxlength="7" style="width:180px;font-family:monospace;font-size:15px;letter-spacing:1px;">
+      <input id="nameIn" placeholder="Your name" maxlength="12" value="Helper" style="width:120px;">
+      <button id="joinBtn" class="primary">Connect</button>
+      <button id="discBtn" class="danger" style="display:none;">Disconnect</button>
+      <select id="scaleSel" title="Canvas zoom">
+        <option value="2" selected>2x (576x432)</option>
+        <option value="3">3x (864x648)</option>
+        <option value="1">1x (288x216)</option>
+      </select>
+      <button id="shotBtn">Save PNG</button>
+    </div>
+
+    <div class="stage">
+      <canvas id="scr" width="288" height="216" tabindex="0"></canvas>
+    </div>
+
+    <div class="hint" id="hintBar">
+      Ask the UNOS user to open <b>Start &rarr; System &rarr; VNC/Assist &rarr; Share</b> and give you their 6-digit invite code.
+      When control is granted, click the screen to drive their mouse &amp; keyboard live.
+    </div>
+  </section>
+
+  <aside class="card">
+    <div style="font-weight:700;font-size:14px;">Session Chat</div>
+    <div id="chatLog" class="chat-log">
+      <div class="chat-sys">Enter a 6-digit code to connect to a live UNOS session.</div>
+    </div>
+    <form id="chatForm" class="chat-row">
+      <input id="chatIn" placeholder="Message UNOS user..." maxlength="48" autocomplete="off">
+      <button type="submit">Send</button>
+    </form>
+  </aside>
+</main>
+
+<script>
+(() => {
+  const cv = document.getElementById("scr");
+  const ctx = cv.getContext("2d");
+  const img = ctx.createImageData(288, 216);
+  const fb = new Uint8Array(216 * 72);
+  let wsPal = [0x96, 0xFF, 0x6D, 0x00];
+  let tbPal = [0x96, 0xFF, 0x6D, 0x00];
+  let ws = null;
+  let ctrlAllowed = false;
+  let btnMask = 0;
+
+  const codeIn = document.getElementById("codeIn");
+  const nameIn = document.getElementById("nameIn");
+  const joinBtn = document.getElementById("joinBtn");
+  const discBtn = document.getElementById("discBtn");
+  const scaleSel = document.getElementById("scaleSel");
+  const shotBtn = document.getElementById("shotBtn");
+  const statusPill = document.getElementById("statusPill");
+  const hintBar = document.getElementById("hintBar");
+  const chatLog = document.getElementById("chatLog");
+  const chatForm = document.getElementById("chatForm");
+  const chatIn = document.getElementById("chatIn");
+
+  function rgb332(c) {
+    return [
+      Math.round(((c >> 0) & 7) * 255 / 7),
+      Math.round(((c >> 3) & 7) * 255 / 7),
+      Math.round(((c >> 6) & 3) * 255 / 3),
+    ];
+  }
+
+  function applyScale() {
+    const s = parseInt(scaleSel.value, 10) || 2;
+    cv.style.width = (288 * s) + "px";
+    cv.style.height = (216 * s) + "px";
+  }
+  scaleSel.addEventListener("change", applyScale);
+  applyScale();
+
+  function renderRows(yList) {
+    const wsRgb = wsPal.map(rgb332);
+    const tbRgb = tbPal.map(rgb332);
+    const d = img.data;
+    const ys = yList || Array.from({length: 216}, (_, i) => i);
+    for (const y of ys) {
+      const pal = (y >= 200) ? tbRgb : wsRgb;
+      const sbase = y * 72;
+      let di = y * 288 * 4;
+      for (let bx = 0; bx < 72; bx++) {
+        const b = fb[sbase + bx];
+        for (let sh = 6; sh >= 0; sh -= 2) {
+          const c = pal[(b >> sh) & 3];
+          d[di++] = c[0]; d[di++] = c[1]; d[di++] = c[2]; d[di++] = 255;
+        }
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  function setStatus(txt, cls) {
+    statusPill.textContent = txt;
+    statusPill.className = "pill" + (cls ? " " + cls : "");
+  }
+
+  function addChat(from, msg) {
+    const div = document.createElement("div");
+    if (from === "System") {
+      div.className = "chat-sys";
+      div.textContent = msg;
+    } else {
+      div.className = "chat-msg";
+      const b = document.createElement("b");
+      b.textContent = from + ": ";
+      div.appendChild(b);
+      div.appendChild(document.createTextNode(msg));
+    }
+    chatLog.appendChild(div);
+    chatLog.scrollTop = chatLog.scrollHeight;
+  }
+
+  function connect() {
+    const digits = codeIn.value.replace(/\D/g, "");
+    if (digits.length !== 6) {
+      setStatus("Enter 6-digit code", "err");
+      return;
+    }
+    disconnect();
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    const url = `${proto}//${location.host}/assist/ws`;
+    setStatus("Connecting...", "");
+    ws = new WebSocket(url);
+    ws.binaryType = "arraybuffer";
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ t: "join", code: digits, name: nameIn.value.trim() || "Helper" }));
+    };
+    ws.onmessage = (ev) => {
+      if (typeof ev.data === "string") {
+        let m;
+        try { m = JSON.parse(ev.data); } catch { return; }
+        if (m.t === "joined") {
+          wsPal = m.ws || wsPal;
+          tbPal = m.tb || tbPal;
+          ctrlAllowed = !!m.ctrl;
+          setStatus(ctrlAllowed ? `CONTROL: ${m.host}` : `VIEW ONLY: ${m.host}`, ctrlAllowed ? "ctrl" : "view");
+          hintBar.innerHTML = ctrlAllowed
+            ? `Connected to <b>${m.host}</b> — <b>Remote Control ON</b>. Click or type directly on the UNOS canvas!`
+            : `Connected to <b>${m.host}</b> — <b>View Only</b>. Ask the host to click <b>Allow Ctrl</b> to enable mouse &amp; keyboard.`;
+          joinBtn.style.display = "none";
+          discBtn.style.display = "";
+          chatLog.innerHTML = "";
+          for (const c of (m.chat || [])) addChat(c.from, c.msg);
+          addChat("System", `Connected to ${m.host} (code ${digits.slice(0,3)}-${digits.slice(3)})`);
+        } else if (m.t === "state") {
+          if (m.ws) wsPal = m.ws;
+          if (m.tb) tbPal = m.tb;
+          ctrlAllowed = !!m.ctrl;
+          setStatus(ctrlAllowed ? "CONTROL GRANTED" : "VIEW ONLY", ctrlAllowed ? "ctrl" : "view");
+          renderRows(null);
+        } else if (m.t === "chat") {
+          addChat(m.from, m.msg);
+        } else if (m.t === "err") {
+          setStatus(m.msg || "Error", "err");
+          addChat("System", m.msg || "Error");
+        } else if (m.t === "closed") {
+          setStatus(m.reason || "Session ended", "");
+          addChat("System", m.reason || "Session ended");
+          disconnect(true);
+        }
+      } else {
+        const u8 = new Uint8Array(ev.data);
+        if (!u8.length) return;
+        if (u8[0] === 0x01 && u8.length >= 9 + 216 * 72) {
+          wsPal = Array.from(u8.slice(1, 5));
+          tbPal = Array.from(u8.slice(5, 9));
+          fb.set(u8.slice(9, 9 + 216 * 72));
+          renderRows(null);
+        } else if (u8[0] === 0x02) {
+          const ys = [];
+          let off = 1;
+          while (off + 73 <= u8.length) {
+            const y = u8[off++];
+            if (y < 216) {
+              fb.set(u8.subarray(off, off + 72), y * 72);
+              ys.push(y);
+            }
+            off += 72;
+          }
+          if (ys.length) renderRows(ys);
+        }
+      }
+    };
+    ws.onclose = () => {
+      joinBtn.style.display = "";
+      discBtn.style.display = "none";
+      ctrlAllowed = false;
+      if (!statusPill.textContent.includes("ended") && !statusPill.textContent.includes("Invalid")) {
+        setStatus("Disconnected", "");
+      }
+    };
+  }
+
+  function disconnect(silent) {
+    if (ws) {
+      try { if (!silent) ws.send(JSON.stringify({ t: "leave" })); ws.close(); } catch {}
+      ws = null;
+    }
+    ctrlAllowed = false;
+    joinBtn.style.display = "";
+    discBtn.style.display = "none";
+  }
+
+  function mapCanvasXY(ev) {
+    const r = cv.getBoundingClientRect();
+    const x = Math.max(0, Math.min(287, Math.floor((ev.clientX - r.left) * 288 / r.width)));
+    const y = Math.max(0, Math.min(215, Math.floor((ev.clientY - r.top) * 216 / r.height)));
+    return [x, y];
+  }
+
+  let lastMove = 0;
+  function sendMouse(ev, force) {
+    if (!ws || ws.readyState !== 1 || !ctrlAllowed) return;
+    const now = performance.now();
+    if (!force && now - lastMove < 35) return;
+    lastMove = now;
+    const [x, y] = mapCanvasXY(ev);
+    ws.send(JSON.stringify({ t: "mouse", x, y, b: btnMask }));
+  }
+
+  cv.addEventListener("contextmenu", e => e.preventDefault());
+  cv.addEventListener("mousedown", e => {
+    cv.focus();
+    if (e.button === 0) btnMask |= 1;
+    else if (e.button === 2) btnMask |= 2;
+    sendMouse(e, true);
+  });
+  window.addEventListener("mouseup", e => {
+    if (!btnMask) return;
+    if (e.button === 0) btnMask &= ~1;
+    else if (e.button === 2) btnMask &= ~2;
+    sendMouse(e, true);
+  });
+  cv.addEventListener("mousemove", e => sendMouse(e, false));
+
+  function mapKey(ev) {
+    if (ev.key === "Enter") return 13;
+    if (ev.key === "Backspace") return 8;
+    if (ev.key === "Tab") return 9;
+    if (ev.key === "Escape") return 27;
+    if (ev.key === "Delete") return 127;
+    if (ev.key === "ArrowUp") return 0x80;
+    if (ev.key === "ArrowDown") return 0x81;
+    if (ev.key === "ArrowLeft") return 0x82;
+    if (ev.key === "ArrowRight") return 0x83;
+    if (ev.key === "Home") return 0x84;
+    if (ev.key === "End") return 0x85;
+    if (ev.key === "PageUp") return 0x86;
+    if (ev.key === "PageDown") return 0x87;
+    if (/^F([1-9]|1[0-2])$/.test(ev.key)) return 0x90 + (parseInt(ev.key.slice(1), 10) - 1);
+    if (ev.key.length === 1) {
+      const c = ev.key.charCodeAt(0);
+      if (c >= 32 && c <= 126) return c;
+    }
+    return 0;
+  }
+
+  cv.addEventListener("keydown", e => {
+    if (!ws || ws.readyState !== 1 || !ctrlAllowed) return;
+    const k = mapKey(e);
+    if (!k) return;
+    e.preventDefault();
+    const m = (e.shiftKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.altKey ? 4 : 0);
+    ws.send(JSON.stringify({ t: "key", k, m }));
+  });
+
+  joinBtn.addEventListener("click", connect);
+  discBtn.addEventListener("click", () => disconnect(false));
+  codeIn.addEventListener("keydown", e => { if (e.key === "Enter") connect(); });
+  chatForm.addEventListener("submit", e => {
+    e.preventDefault();
+    const msg = chatIn.value.trim();
+    if (msg && ws && ws.readyState === 1) {
+      ws.send(JSON.stringify({ t: "chat", msg }));
+      chatIn.value = "";
+    }
+  });
+  shotBtn.addEventListener("click", () => {
+    const a = document.createElement("a");
+    a.download = "unos-assist.png";
+    a.href = cv.toDataURL("image/png");
+    a.click();
+  });
+
+  // Auto-fill code from URL hash (#482915) or ?code=482915
+  const hashCode = (location.hash || "").replace(/\D/g, "");
+  const qCode = (new URLSearchParams(location.search).get("code") || "").replace(/\D/g, "");
+  const initCode = hashCode.length === 6 ? hashCode : (qCode.length === 6 ? qCode : "");
+  if (initCode) {
+    codeIn.value = initCode.slice(0, 3) + "-" + initCode.slice(3);
+  }
+  renderRows(null);
+})();
+</script>
+</body>
+</html>

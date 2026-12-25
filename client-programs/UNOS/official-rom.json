@@ -1,7 +1,7 @@
 {
   "room_rom_id": "UNOS0002",
-  "build": 12,
+  "build": 13,
   "title": "UzenetOS (UNOS)",
   "file_name": "UNOS.UZE",
-  "description": "SymbOS-class 288x216 4+4 split-palette Console Hub & Workstation OS for Uzebox accelerated by the UzeNet ESP8266 Coprocessor. Build 12 upgrades Retro Web into a live UzeNetBrowser v2 (Playwright Chromium) Visual + Reader browser (80x44 4-color / 240x132 maximized, real clicks, scrolling & forms) and upgrades Calendar into a persistent Day-Planner (H:/.unos_cal.json event notes), alongside 56 embedded apps including UzeCalc Spreadsheet, Autonomous AI Agent Studio, External MCP Server, Uzebox Game Studio (Mode 1 & Mode 3 SDK), Project Gutenberg E-Books, Podcast/RSS, Sandboxed Python 3, Stock/Crypto Ticker, FreeDOS 8086 PC, UzeNet SIP Phone, WebSDR Scanner, Net & HW Diagnostics, Live Weather/Radar, Teletext, UzeMail, Jukebox, Mac Plus, ROM Store, and more."
+  "description": "SymbOS-class 288x216 4+4 split-palette Console Hub & Workstation OS for Uzebox accelerated by the UzeNet ESP8266 Coprocessor. Build 13 adds Remote Desktop (RFB 3.3/3.8 VNC client with NoAuth/VNCAuth DES, 1bpp Sharp & 4-color 2bpp, Fit/1:1 pan, SSRF guard & unos.vnc permission) AND Live UNOS Remote Assistance (6-digit invite codes to share & drive a live 288x216 UNOS desktop across real hardware, Web Emulator, or https://uzenet.us/assist/ with View-Only/Allow-Control toggle, [RV]/[RC] taskbar indicator, Shift+Esc kill-switch & live chat), alongside 57 embedded apps including UzeNetBrowser v2 (Playwright Chromium), Day-Planner Calendar, UzeCalc Spreadsheet, Autonomous AI Agent Studio, External MCP Server, Uzebox Game Studio, E-Books, Podcast/RSS, Python 3, Stock/Crypto Ticker, FreeDOS 8086 PC, SIP Phone, WebSDR, Net & HW Diagnostics, Weather, Teletext, UzeMail, Mac Plus, and ROM Store."
 }

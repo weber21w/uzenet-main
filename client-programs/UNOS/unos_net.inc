@@ -178,23 +178,37 @@ static void net_web_send_rel(const void *p, uint16_t len) {
     (void)coproc_umx_io(COPROC_UMX_OP_SEND, WEB_STREAM_ID, 0u, p, len, &rsp, NULL, NULL);
 }
 
-/* Stream live 288x216 2bpp framebuffer + 4+4 palette over Stream 3 -> Server PNG in H:/SHOTS/ */
-static void capture_screenshot(void) __attribute__((noinline));
-static void capture_screenshot(void) {
-    net_ensure_web_stream();
-    uint8_t pkt[74];
-    pkt[0] = 'C';
-    memcpy(pkt + 1u, custom_ws, 4u);
-    memcpy(pkt + 5u, custom_tb, 4u);
-    net_web_send_rel(pkt, 9u);
-    for (uint8_t y = 0u; y < UZEOS_SCREEN_H; y++) {
-        pkt[0] = 'c'; pkt[1] = y;
-        UosSpiRead(UZEOS_FB_BANK, (uint16_t)y * UZEOS_FB_STRIDE, pkt + 2u, UZEOS_FB_STRIDE);
-        net_web_send_rel(pkt, (uint16_t)(2u + UZEOS_FB_STRIDE));
+/* Shared 288x216 2bpp framebuffer streamer (mode 1=RA view, 2=RA ctrl, 3=F12 Screenshot) */
+static uint8_t ra_active = 0u, ra_y = 0u, ra_inj_ev = 0u;
+static uint8_t ra_inj_xl, ra_inj_y, ra_inj_btn, ra_inj_prev, ra_inj_key, ra_inj_mod;
+
+static void fb_send_rows(uint8_t op, uint8_t y0, uint8_t cnt) __attribute__((noinline));
+static void fb_send_rows(uint8_t op, uint8_t y0, uint8_t cnt) {
+    uint8_t pkt[2u + UZEOS_FB_STRIDE];
+    if (!y0) {
+        net_ensure_web_stream();
+        pkt[0] = op;
+        memcpy(pkt + 1u, custom_ws, 4u);
+        memcpy(pkt + 5u, custom_tb, 4u);
+        net_web_send_rel(pkt, 9u);
     }
-    pkt[0] = 'c';
-    net_web_send_rel(pkt, 1u);
-    sfx_play(SFX_PING);
+    pkt[0] = (op == 'C') ? 'c' : 'r';
+    while (cnt-- && y0 < UZEOS_SCREEN_H) {
+        pkt[1] = y0;
+        UosSpiRead(UZEOS_FB_BANK, (uint16_t)y0 * UZEOS_FB_STRIDE, pkt + 2u, UZEOS_FB_STRIDE);
+        net_web_send_rel(pkt, (uint16_t)(2u + UZEOS_FB_STRIDE));
+        y0++;
+    }
+    if (op == 'C') { net_send_op_pkt(WEB_STREAM_ID, 'c', NULL, 0u); sfx_play(SFX_PING); }
+}
+#define capture_screenshot() fb_send_rows('C', 0u, UZEOS_SCREEN_H)
+
+static void ra_set_mode(uint8_t m) __attribute__((noinline));
+static void ra_set_mode(uint8_t m) {
+    ra_active = (m > 2u) ? 2u : m;
+    ra_y = 0u; ra_inj_ev = 0u; ra_inj_prev = 0u;
+    if (!ra_active) net_send_op_pkt(WEB_STREAM_ID, 'q', NULL, 0u);
+    else fb_send_rows((uint8_t)('a' + ra_active - 1u), 0u, 0u);
 }
 
 /* Package / VCC / NetFS File Receive Staging (into SPI RAM UNFS_DATA_SPI) */
@@ -306,6 +320,17 @@ static void net_on_web_packet(const uint8_t *p, uint16_t n) {
             if (p[1] == IMG_H - 1u) { img_dirty = 1u; web_img_dirty = 1u; }
         }
         break;
+    case 'I':
+        if (ra_active == 2u && n >= 3u) {
+            if (p[1] == 1u && n >= 5u) {
+                ra_inj_xl = p[2]; ra_inj_y = p[3]; ra_inj_btn = p[4];
+                ra_inj_ev |= 1u;
+            } else if (p[1] == 2u) {
+                ra_inj_key = p[2]; ra_inj_mod = (n >= 4u) ? p[3] : 0u;
+                ra_inj_ev |= 2u;
+            }
+        }
+        return;
     }
     if (++net_rx_ack_cnt >= 3u) {
         net_rx_ack_cnt = 0u;

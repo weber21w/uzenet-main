@@ -48,6 +48,7 @@ import unos_services_b9 as _usvc9
 import unos_services_b10 as _usvc10
 import unos_services_b11 as _usvc11
 import unos_services_b12 as _usvc12
+import unos_services_b13 as _usvc13
 try:
     import fcntl
     import pty
@@ -2159,6 +2160,12 @@ class Stream3Session:
                     self._emit_line(msg)
                     self.emit(b"E")
                 threading.Thread(target=_do_shot, daemon=True).start()
+        elif cmd in (ord("a"), ord("b")) and len(pl) >= 9:
+            _usvc13.ASSIST_HUB.on_host_hdr(self, 2 if cmd == ord("b") else 1, pl[1:5], pl[5:9])
+        elif cmd == ord("r") and len(pl) >= 74:
+            _usvc13.ASSIST_HUB.on_host_row(self, pl[1], pl[2:74])
+        elif cmd == ord("q"):
+            _usvc13.ASSIST_HUB.close_for_s3(self, "Host stopped sharing")
 
 
 # =========================================================================
@@ -3527,6 +3534,7 @@ class Stream4TelnetSession:
         self.agent: _usvc11.Agent80Session | None = None
         self.web2: _usvc12.Web2BridgeSession | None = None
         self.calendar: _usvc12.CalendarSession | None = None
+        self.vnc: _usvc13.VncAssistSession | None = None
         self.wb_joined = False
 
     def _push_mail_unread(self, cnt: int):
@@ -3604,6 +3612,9 @@ class Stream4TelnetSession:
         if getattr(self, "web2", None) is not None:
             self.web2.close()
             self.web2 = None
+        if getattr(self, "vnc", None) is not None:
+            self.vnc.close()
+            self.vnc = None
         self.calendar = None
         self.netdiag = None
         self.websdr = None
@@ -4517,6 +4528,12 @@ class Stream4TelnetSession:
                 self.calendar = _usvc12.CalendarSession(self._send_raw, self._get_user, NETFS)
                 self.bbs_line.clear()
                 self.emit(b"O")
+            elif low == "vnc":
+                self.mode = "vnc"
+                self.vnc = _usvc13.VncAssistSession(self._send_raw, self._get_user, netfs=NETFS, s3_ref=self.s3_ref)
+                self.bbs_line.clear()
+                self.emit(b"O")
+                self.vnc.on_open()
             elif low.startswith("tui:"):
                 self.mode = "tui_uzespy"
                 self.tui_tab = 0
@@ -4769,6 +4786,8 @@ class Stream4TelnetSession:
                             self.calendar.handle_cmd(ln)
                     elif 32 <= b <= 126 and len(self.bbs_line) < 96:
                         self.bbs_line.append(b)
+            elif self.mode == "vnc" and self.vnc is not None:
+                self.vnc.on_data(data)
             elif self.mode == "wboard":
                 for b in data:
                     if b in (10, 13):
@@ -5097,6 +5116,7 @@ class UmxRadioServer:
             self.rx_contig = pkt_seq
             self.audio_stream = self.chat_stream = self.web_stream = self.tnet_stream = None
             self.s4.close()
+            _usvc13.ASSIST_HUB.close_for_s3(self.s3, "Host reconnected")
             with self.out_lock:
                 self.out_q.clear()
             self.src.rate_adj = 0.96
@@ -5340,7 +5360,9 @@ class WsRadioServer:
                 req += chunk
             key = None
             cookie_hdr = ""
-            for line in req.decode("latin1", "ignore").split("\r\n"):
+            req_lines = req.decode("latin1", "ignore").split("\r\n")
+            req_path = req_lines[0].split(" ")[1] if (req_lines and len(req_lines[0].split(" ")) >= 2) else "/"
+            for line in req_lines:
                 low_l = line.lower()
                 if low_l.startswith("sec-websocket-key:"):
                     key = line.split(":", 1)[1].strip()
@@ -5349,15 +5371,19 @@ class WsRadioServer:
             if not key:
                 _usvc.handle_files_http(conn, req, NETFS, SCRIPT_DIR)
                 return
-            auto_user = _usvc.verify_uzenet_session_cookie(cookie_hdr)
-            if auto_user:
-                s3.user = auto_user
-                s4.sh_user = auto_user
             accept = base64.b64encode(hashlib.sha1((key + WS_GUID).encode("ascii")).digest()).decode("ascii")
             conn.sendall(
                 f"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                 f"Sec-WebSocket-Accept: {accept}\r\n\r\n".encode("ascii")
             )
+            if req_path.startswith("/assist/ws"):
+                print(f"[WS] Remote Assist Web Helper connected {addr}", flush=True)
+                _usvc13.handle_assist_ws_client(conn, _ws_recv_frame, _ws_send_frame, self.stop_ev)
+                return
+            auto_user = _usvc.verify_uzenet_session_cookie(cookie_hdr)
+            if auto_user:
+                s3.user = auto_user
+                s4.sh_user = auto_user
             print(f"[WS] UNOS Hub client connected {addr}" + (f" user={auto_user}" if auto_user else ""), flush=True)
             next_emit = next_q = time.monotonic()
 
@@ -5471,14 +5497,15 @@ class WsRadioServer:
                     with out_lock:
                         for idx in range(len(out_q)):
                             cand = out_q[idx]
-                            if (cand[0] != 3 or ws_s3_inflight < 3) and (cand[0] != 4 or ws_s4_inflight < 1):
+                            is_ra_inj = (cand[0] == 3 and cand[1] and cand[1][0] == ord("I"))
+                            if (cand[0] != 3 or is_ra_inj or ws_s3_inflight < 3) and (cand[0] != 4 or ws_s4_inflight < 1):
                                 item = cand
                                 del out_q[idx]
                                 break
                     if item:
                         sid, pl = item[0], item[1]
                         send_ev(sid, UMX_DATA, 0, pl)
-                        if sid == 3:
+                        if sid == 3 and not (pl and pl[0] == ord("I")):
                             ws_s3_inflight += 1
                             ws_s3_last_tx = now
                             if pl and pl[0] == ord("Z"):
@@ -5491,6 +5518,7 @@ class WsRadioServer:
             pass
         finally:
             s4.close()
+            _usvc13.ASSIST_HUB.close_for_s3(s3, "Host disconnected")
             if chat_cid is not None:
                 CHAT_HUB.unregister(chat_cid)
             src.close()

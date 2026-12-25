@@ -1465,7 +1465,8 @@ static uint16_t uapp_hub_mbox(uint8_t cmd, uint8_t arg1, uint16_t foff, uint8_t 
         buf[10] = locale_flags; buf[11] = (uint8_t)wx_temp;
         buf[12] = mail_unread; buf[13] = (uint8_t)(music_playing | (radio_mode << 1));
         memcpy(buf + 14u, &clk_utc, 4u);
-        *up = 1u; return 18u;
+        buf[18] = ra_active;
+        *up = 1u; return 19u;
     }
     uint8_t k = (uint8_t)foff, v = buf[0];
     if (k < 8u) {
@@ -1487,6 +1488,7 @@ static uint16_t uapp_hub_mbox(uint8_t cmd, uint8_t arg1, uint16_t foff, uint8_t 
     case 15u: sfx_play(SFX_OPEN); break;
     case 16u: radio_mode = 1u; if ((v != 0u) != music_playing) music_toggle_play(); break;
     case 17u: mail_unread = v; if (!v) net_unread = 0u; mark_dirty_taskbar(); break;
+    case 18u: ra_set_mode(v); mark_dirty_taskbar(); break;
     }
     return 1u;
 }
@@ -1736,7 +1738,7 @@ static void close_uze_dialog(void) {
 
 static void confirm_uze_dialog(void) {
     uint8_t idx = dlg_fs_idx;
-    if (dlg_dont_remind) { uze_prefs_save(1u); uos_coproc_uze_skip = 1u; }
+    if (dlg_dont_remind) { uze_skip_warn = 1u; uos_coproc_uze_skip = 1u; prefs_save_flash(); }
     dlg_open = 0u; dlg_err = 0u; uos_coproc_dlg_open = 0u;
     mark_dlg_dirty();
     launch_uze_entry(idx);
@@ -1832,20 +1834,23 @@ static void open_fs_entry(uint8_t idx) {
             if (!r) uapp_init_z80_shell();
         }
         uapp_activate(r);
-    } else if (has_ext_P(e.name, PSTR(".CSV")) || has_ext_P(e.name, PSTR(".SHT"))) {
-        if (is_unfs) launch_unpk_with_file(PSTR("SHEET"), e.name); else launch_unpk_app(PSTR("SHEET"));
-    } else if (has_ext_P(e.name, PSTR(".SAV"))) {
-        if (is_unfs) launch_unpk_with_file(PSTR("SAVES"), e.name); else launch_unpk_app(PSTR("SAVES"));
-    } else if (has_ext_P(e.name, PSTR(".IMG"))) {
-        if (is_unfs) launch_unpk_with_file(PSTR("PAINT"), e.name); else launch_unpk_app(PSTR("PAINT"));
     } else if (e.type == FS_TYPE_BMP || has_ext_P(e.name, PSTR(".BMP"))) {
         launch_unpk_app(PSTR("IMG"));
     } else if (is_unfs && (has_ext_P(e.name, PSTR(".BIN")) || has_ext_P(e.name, PSTR(".HEX")))) {
         open_or_focus_win(APP_CMD); cmd_do_view(e.name, 1u); mark_cmd_body_dirty();
-    } else if (is_unfs || e.type == FS_TYPE_TXT) {
-        edit_open_entry(&e);
     } else {
-        open_or_focus_win(e.target);
+        static const char assoc_pgm[] PROGMEM = ".CSV\0SHEET\0.SHT\0SHEET\0.SAV\0SAVES\0.IMG\0PAINT\0";
+        PGM_P ap = assoc_pgm;
+        for (uint8_t ai = 0u; ai < 4u; ai++) {
+            PGM_P app = ap + strlen_P(ap) + 1u;
+            if (has_ext_P(e.name, ap)) {
+                if (is_unfs) launch_unpk_with_file(app, e.name); else launch_unpk_app(app);
+                return;
+            }
+            ap = app + strlen_P(app) + 1u;
+        }
+        if (is_unfs || e.type == FS_TYPE_TXT) edit_open_entry(&e);
+        else open_or_focus_win(e.target);
     }
 }
 
@@ -2193,12 +2198,12 @@ static void cmd_execute(const char *line) {
         else msg = s_nf_P;
         break;
     }
-    case 12: launch_unpk_app(PSTR("SOKOBAN")); break;
+    case 12: break;
     case 13: case 14: {
         static const char h_pgm[] PROGMEM =
-            "sd: u: s: h: ls cat hex rm\0"
-            "login get put wall vcc pkg\0"
-            "term80 apps fw bl6 boot\0";
+            "sd: u: s: h: ls cat rm\0"
+            "login get put wall pkg\0"
+            "term80 apps fw bl6\0";
         for (PGM_P p = h_pgm; pgm_read_byte(p); p += strlen_P(p) + 1u) cmd_push_line_P(p);
         break;
     }
@@ -2417,11 +2422,11 @@ static void draw_window(uint8_t id, uint8_t is_top) {
                     dbuf[16] = 0;
                     dw_text(12, 22, dbuf, 1);
                 }
-                PGM_P sp = music_playing ? PSTR("PLAYING  V:") : PSTR("STOPPED  V:");
+                PGM_P sp = music_playing ? PSTR("PLAY V:") : PSTR("STOP V:");
                 if (radio_mode && music_playing) {
-                    sp = !radio_connected ? PSTR("CONNECTING...") :
-                         (!radio_started ? PSTR("BUFFERING...") :
-                          (radio_half_rate ? PSTR("LIVE 7.8k V:") : PSTR("LIVE 15k  V:")));
+                    sp = !radio_connected ? PSTR("CONN...") :
+                         (!radio_started ? PSTR("BUF...") :
+                          (radio_half_rate ? PSTR("7.8k V:") : PSTR("15k V:")));
                 }
                 strcpy_P(dbuf, sp);
                 uint8_t sl = (uint8_t)strlen(dbuf);
@@ -2695,14 +2700,18 @@ static void composite_dirty_on_coproc(void) {
         cp_bevel(201, (int16_t)(UZEOS_TASKBAR_Y + 2), 19, 12, osk_open ? 3u : 2u, (uint8_t)!osk_open);
         cp_text_P(204, (int16_t)(UZEOS_TASKBAR_Y + 5), PSTR("KB"), osk_open ? 0u : 1u);
 
-        /* Live online / mail unread badge pill */
+        /* Live online / mail unread / Remote Assist badge pill */
         char lv[4];
-        uint8_t cnt = mail_unread ? mail_unread : net_online_cnt;
-        lv[0] = mail_unread ? 'M' : (net_unread ? '!' : 'L');
-        lv[1] = (cnt > 9u) ? '+' : (char)('0' + cnt);
+        if (ra_active) { lv[0] = 'R'; lv[1] = (ra_active > 1u) ? 'C' : 'V'; }
+        else {
+            uint8_t cnt = mail_unread ? mail_unread : net_online_cnt;
+            lv[0] = mail_unread ? 'M' : (net_unread ? '!' : 'L');
+            lv[1] = (cnt > 9u) ? '+' : (char)('0' + cnt);
+        }
         lv[2] = 0;
-        cp_bevel(222, (int16_t)(UZEOS_TASKBAR_Y + 2), 20, 12, (net_unread || mail_unread) ? 3u : 0u, (uint8_t)(net_unread || mail_unread));
-        cp_text(226, (int16_t)(UZEOS_TASKBAR_Y + 5), lv, (net_unread || mail_unread) ? 0u : 3u);
+        uint8_t hi = (uint8_t)(ra_active || net_unread || mail_unread);
+        cp_bevel(222, (int16_t)(UZEOS_TASKBAR_Y + 2), 20, 12, hi ? 3u : 0u, hi);
+        cp_text(226, (int16_t)(UZEOS_TASKBAR_Y + 5), lv, hi ? 0u : 3u);
 
         char clk[7];
         uint8_t hr = clk_hour;
@@ -3021,6 +3030,9 @@ static void handle_key(uint8_t key, uint8_t mods) {
         return;
     }
     if (key == UOS_KEY_PRTSC) { capture_screenshot(); return; }
+    if (ra_active && key == UOS_KEY_ESC && (mods & UOS_MOD_SHIFT)) {
+        ra_set_mode(0u); mark_dirty_taskbar(); return;
+    }
     if (((mods & UOS_MOD_CTRL) && key == ' ') ||
         ((mods & UOS_MOD_WIN) && (key == 'r' || key == 'R'))) {
         start_open = 0; launch_unpk_app(PSTR("LAUNCH"));
@@ -3331,7 +3343,7 @@ static void handle_pointer(const UosPointerInput *p) {
         if (px >= 201 && px < 221) { osk_toggle(); return; }
         if (px >= 222 && px < 243) {
             net_unread = 0u; mark_dirty_taskbar();
-            launch_unpk_app(mail_unread ? PSTR("UZEMAIL") : PSTR("LIVE"));
+            launch_unpk_app(ra_active ? PSTR("VNC") : (mail_unread ? PSTR("UZEMAIL") : PSTR("LIVE")));
             return;
         }
         if (px >= 244) { launch_unpk_app(PSTR("CLOCK")); return; }
@@ -3722,18 +3734,37 @@ int main(void) {
         UosAudioService();
 
         UosInputPoll(&pointer);
+        if (ra_active == 2u && (ra_inj_ev & 1u)) {
+            ra_inj_ev &= (uint8_t)~1u;
+            int16_t rx = (int16_t)((uint16_t)ra_inj_xl | ((uint16_t)(ra_inj_btn & 0x80u) << 1));
+            uint8_t rb = (uint8_t)(ra_inj_btn & 3u);
+            pointer.dx = (int16_t)(rx - UosCursorX());
+            pointer.dy = (int16_t)((int16_t)ra_inj_y - UosCursorY());
+            pointer.buttons = rb;
+            pointer.pressed = (uint8_t)(rb & (uint8_t)~ra_inj_prev);
+            ra_inj_prev = rb;
+        }
         UosCursorService(&pointer);
         handle_pointer(&pointer);
+        if (ra_active == 2u && (ra_inj_ev & 2u)) {
+            ra_inj_ev &= (uint8_t)~2u;
+            handle_key(ra_inj_key, ra_inj_mod);
+        }
         UosAudioService();
         uint8_t radio_live = (uint8_t)(radio_mode && music_playing);
         if (!uos_spi_video_request) {
             coproc_apu_synth_step();
             if (term80_active == 2u) {
                 if (!has_dirty && !streaming && tnet_rx_avail() < 160u) coproc_umx_pump(2u, 0u);
-            } else if (umx_started && (web_loading || (radio_live && radio_stream_ok < 2u) ||
+            } else if (umx_started && (web_loading || ra_active || (radio_live && radio_stream_ok < 2u) ||
                        (tnet_conn && !has_dirty && !streaming && tnet_rx_avail() < 160u) ||
                        (!radio_live && (clk_tick & 7u) == 0u))) {
-                coproc_umx_pump((web_loading || tnet_conn) ? 4u : 2u, radio_live);
+                coproc_umx_pump((web_loading || tnet_conn || ra_active) ? 4u : 2u, radio_live);
+            }
+            if (ra_active && !has_dirty && !streaming && !(clk_tick & 1u)) {
+                fb_send_rows((uint8_t)('a' + ra_active - 1u), ra_y, 4u);
+                ra_y = (uint8_t)(ra_y + 4u);
+                if (ra_y >= UZEOS_SCREEN_H) ra_y = 0u;
             }
             if (radio_label_dirty) {
                 radio_label_dirty = 0u;
