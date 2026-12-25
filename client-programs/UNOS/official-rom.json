@@ -1,7 +1,7 @@
 {
   "room_rom_id": "UNOS0002",
-  "build": 14,
+  "build": 15,
   "title": "UzenetOS (UNOS)",
   "file_name": "UNOS.UZE",
-  "description": "SymbOS-class 288x216 4+4 split-palette Console Hub & Workstation OS for Uzebox accelerated by the UzeNet ESP8266 Coprocessor. Build 14 makes Screen Savers (3D Pipes, Starfield, Bouncing Logo, Mystify) run TRUE edge-to-edge 288x216 full-screen with cursor & taskbar hidden when triggered (and on [Fs] preview, waking cleanly on any mouse/key input) AND adds UzeWave Sound Lab (SOUND.UAP): a visual waveform recorder & DSP editor with built-in Synth/Drum/SFX recording, 6-digit Web Microphone & Audio File Bridge (https://uzenet.us/mic/), A..B selection, Trim/Cut/Rev/Fade/Norm/Echo/4-bit Bitcrush/Pitch/Undo, live Uzebox playback, H:/SOUNDS/*.WAV save/load, and direct Uzebox PROGMEM C header (.H) export to H:/UZEBOX/, alongside 58 embedded apps including VNC & Live Remote Assistance, Chromium Web Browser, Day-Planner Calendar, UzeCalc, AI Agent Studio, Uzebox Game Studio, FreeDOS PC, SIP Phone, WebSDR, Mac Plus, and ROM Store."
+  "description": "SymbOS-class 288x216 4+4 split-palette Console Hub & Workstation OS for Uzebox accelerated by the UzeNet ESP8266 Coprocessor. Build 15 adds 12 classic offline games across 3 new multi-game packs (0 extra AVR flash bytes): Retro Arcade Pack (Falling Blocks/Tetris, Breakout, Space Invaders, Pong), Brain & Board Puzzle Pack (2048, Connect 4 vs AI, Reversi/Othello vs AI, 9x9 Sudoku), and Windows Entertainment Pack (SkiFree w/ Snow Monster, JezzBall, Pipe Dream, Blackjack 21), bringing UNOS to 61 embedded apps alongside True 288x216 Full-Screen Screensavers, UzeWave Sound Studio (+ Web Mic https://uzenet.us/mic/), VNC & Live Remote Assistance (https://uzenet.us/assist/), Chromium Web Browser, Day-Planner Calendar, UzeCalc, AI Agent Studio, Uzebox Game Studio, FreeDOS PC, SIP Phone, WebSDR, Mac Plus, and ROM Store."
 }

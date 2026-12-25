@@ -34,7 +34,7 @@ UNPK_DIR_SECS = 2                   # Sectors 121..122: header + up to 63 embedd
 UNPK_OFFSET = UNPK_START_SEC * 512  # 61,952 bytes
 ASSET_START_SEC = 123               # Sectors 123..128: 3,072 B UNAS (font+icons+themes+songs+64 Start items)
 ASSET_SECS = 6                      # 3,072 B
-SAVE_START_SEC = 768                # 393,216 bytes (leaves 640 sectors = 320 KiB for UNPK apps)
+SAVE_START_SEC = 896                # 458,752 bytes (leaves 767 sectors = 383.5 KiB for UNPK apps)
 SAVE_STATE_SECS = 32                # 16 KiB: Prefs (4K), Docs (4K), Paint (4K), Wallpaper (4K)
 SAVE_UNFS_SECS = 512                # 256 KiB: U:/ UNOSFS container (64 x 4 KiB blocks)
 SAVE_TOTAL_SECS = SAVE_STATE_SECS + SAVE_UNFS_SECS  # 544 sectors = 272 KiB
@@ -126,11 +126,11 @@ START_SUBMENUS = [
         ("UzeSpy", "UZESPY"), ("TUI Portal", "PORTAL"), ("Whiteboard", "WBOARD"),
         ("Lichess", "LICHESS"),
     ],
-    # 2: Games (16)
+    # 2: Games (16) — Fuji Lobby also launches Fujitzee, Fujirkle, Barrage, Battleship & 5 Card Stud
     [
-        ("Game Lib", "GAMES"), ("ROM Store", "STORE"), ("Fuji Lobby", "FNLOBBY"),
-        ("Battleship", "BSHIP"), ("Fujitzee", "FUJITZEE"), ("5 Card Stud", "5CARD"),
-        ("Hold'em", "HOLDEM"), ("Fujirkle", "FUJIRKLE"), ("FujiBarrage", "BARRAGE"),
+        ("Game Lib", "GAMES"), ("ROM Store", "STORE"), ("Arcade Pack", "ARCADE"),
+        ("Puzzle Pack", "PUZZLE"), ("Ent. Pack", "WEPACK"), ("Fuji Lobby", "FNLOBBY"),
+        ("Battleship", "BSHIP"), ("Hold'em", "HOLDEM"), ("5 Card Stud", "5CARD"),
         ("Backgammon", "BGAMMON"), ("C. Checkers", "CCHECK"), ("Z-Fiction", "ZFICTION"),
         ("Solitaire", "SOLITAIR"), ("Mines", "MINES"), ("Snake", "SNAKE"),
         ("Sokoban", "SOKOBAN"),

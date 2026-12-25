@@ -4,6 +4,9 @@
 #include "unos_app.h"
 
 static const char kCatalog[] =
+    "ARCADE:Arc|"
+    "PUZZLE:Puz|"
+    "WEPACK:Ent|"
     "SOUND:Wav|"
     "VNC:VNC|"
     "AGENT:AI|"
