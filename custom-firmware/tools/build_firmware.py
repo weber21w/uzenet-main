@@ -234,7 +234,7 @@ if args.coproc:
         'CONFIG_MBEDTLS_ECP_DP_SECP224R1_ENABLED', 'CONFIG_MBEDTLS_ECP_DP_SECP256K1_ENABLED',
         'CONFIG_MBEDTLS_ECP_DP_SECP521R1_ENABLED',
         'CONFIG_LTM_FAST',
-        'CONFIG_LWIP_NETIF_LOOPBACK', 'CONFIG_LWIP_SO_RCVBUF',
+        'CONFIG_LWIP_SO_RCVBUF',
     )
     lines=[line for line in config.read_text().splitlines() if not any(
         line.startswith(k) or line.startswith('# '+k) for k in coproc_trim)]
@@ -286,7 +286,6 @@ if args.coproc:
         '# CONFIG_MBEDTLS_ECP_DP_SECP256K1_ENABLED is not set\n'
         '# CONFIG_MBEDTLS_ECP_DP_SECP521R1_ENABLED is not set\n'
         '# CONFIG_LTM_FAST is not set\n'
-        '# CONFIG_LWIP_NETIF_LOOPBACK is not set\n'
         '# CONFIG_LWIP_SO_RCVBUF is not set\n'))
 slim_tls = args.slim_tls if args.slim_tls is not None else bool(args.coproc)
 if slim_tls:

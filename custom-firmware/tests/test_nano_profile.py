@@ -47,5 +47,12 @@ class ServicesTest(unittest.TestCase):
         bad=good.copy();del bad['CONFIG_UN_RELAY']
         validate(bad,{'esp_at_fact_cmd_regist'},True,require_game=False)
 
+    def test_build_firmware_preserves_lwip_loopback(self):
+        # libesp8266_at_core at_ipCmd.c.obj binds 127.0.0.1:334 in at_create_local_socket()
+        # and uses lwip_sendto("127.0.0.1:334") for every AT+CIP* socket wakeup.
+        build_py=(Path(__file__).resolve().parents[1]/'tools/build_firmware.py').read_text()
+        self.assertNotIn('# CONFIG_LWIP_NETIF_LOOPBACK is not set',build_py)
+        self.assertNotIn("'CONFIG_LWIP_NETIF_LOOPBACK'",build_py)
+
 
 if __name__=='__main__':unittest.main()

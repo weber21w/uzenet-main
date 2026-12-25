@@ -38,9 +38,9 @@
 
 ### 2. Permanent Heap Pools in `esf_buf.S`
 - `esf_buf_setup()` allocates 3 permanent `MALLOC_CAP_8BIT` DRAM pools guarded by non-NULL static pointers (and **never freed** by `esp_wifi_deinit_internal()`):
-  1. `(rx_buf_num + 8) * 28 B` (hardware RX descriptors, `rdesc m f`)
-  2. `(tx_buf_num + 1) * 8 B` (TX descriptor links, `tdesc m f`)
-  3. `(tx_buf_num + rx_buf_num + 9) * 68 B` (`esf_buf` structs, `eb s m f`)
+  1. `(tx_buf_num + 8) * 28 B` (`g_wifi_menuconfig[17]`, hardware TX descriptors, `tdesc m f`; asserts `end <= 0x40000000` so Wi-Fi DMA always targets DRAM)
+  2. `(rx_buf_num + 1) * 8 B` (`g_wifi_menuconfig[3]`, hardware RX descriptor links, `rdesc m f`)
+  3. `(tx_buf_num + rx_buf_num + 9) * 68 B` (`esf_buf` headers, `eb s m f`), recycled into Pool `1` (`tx_buf_num` data TX frames), Pool `5` (`8` static `76 B` BSS mgmt/ctrl TX buffers with `64 B` payload), and Pool `7` (`rx_buf_num + 1` RX DMA frames — the pool monitored by UzeNet's `un_beacon_trace.inc`)
 - `esf_rx_buf_alloc` (pool type `7`), `esf_buf_alloc` (types `1`, `4`, `5`), and `esf_buf_recycle` pop/push singly-linked free lists under `vPortETSIntrLock()`. Type `4` dynamically allocates via `_heap_caps_malloc`; any unsupported type deliberately dereferences `NULL` and executes `break 1, 15`.
 
 ### 3. Major Interrupt-Lockout & Busy-Wait Hazards (`lmac.S`, `wdev.S`)
