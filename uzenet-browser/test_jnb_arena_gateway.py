@@ -18,15 +18,16 @@ with tempfile.TemporaryDirectory() as tmp:
             ticket=bytearray(68);ticket[:4]=b'UNCT';ticket[4]=8;ticket[6:10]=b'test'
             ticket[10:18]=b'match123';ticket[22:26]=bytes([slot,1<<slot,15,1]);ticket[32:64]=bytes(range(32))
             g.accept_ticket(bytes(ticket));assert native.gateway_ticket(C.byref(state),bytes(ticket),68)
-            packet=bytearray(56);packet[:4]=b'UNR2';packet[4]=0x90;packet[5]=slot
-            packet[6:14]=b'match123';packet[14]=1;packet[18]=1;packet[23]=65
-            packet[24:26]=b'\x03\0';packet[26]=slot
+            packet=bytearray(48)
+            packet[0]=0xC0|(slot<<4)|0x01;packet[1]=0
+            packet[2:6]=b'matc';packet[6:10]=b'\x01\0\0\0'
+            packet[10]=0x27;packet[11]=20;packet[12]=1;packet[16:18]=b'\x03\0';packet[18]=slot
             packet[-16:]=hmac.digest(bytes(range(32)),b'\x01'+packet[:-16],hashlib.sha256)[:16]
             output=C.create_string_buffer(bytes(packet))
             assert bool(native.gateway_packet(C.byref(state),output,len(packet),0))==(compat==76)
             assert bool(g.receive(bytes(packet)))==(compat==76)
-            if compat==76:assert output.raw[:56]==g.receive(bytes(packet))
-            for index in (5,6,22,23,24,55):
+            if compat==76:assert output.raw[:48]==g.receive(bytes(packet))
+            for index in (0,2,10,11,16,47):
                 altered=bytearray(packet);altered[index]^=1
                 output=C.create_string_buffer(bytes(altered))
                 assert not native.gateway_packet(C.byref(state),output,len(altered),0)

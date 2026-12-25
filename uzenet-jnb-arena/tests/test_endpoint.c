@@ -11,25 +11,26 @@ int main(void){
     memset(c->key,0x42,32);memset(c->match,0x11,8);
     c->state=UC_READY;c->protocol=UR_PROFILE_LOBBY;c->history.all=15;c->history.local=1;c->history.width=1;
     c->lobby.active=15;c->lobby.phase=2;c->lobby.epoch=3;c->lease_ms=100;
-    uint8_t packet[UR_PACKET_MAX],payload[16]={3,0,2,100,0,8,0,0,0,0,17,0,9,0x58,0x02,0x01};
+    uint8_t packet[UV3_PACKET_MAX],payload[16]={3,0,2,100,0,8,0,0,0,0,17,0,9,0x58,0x02,0x01};
+    int plen;
     assert(un_snapshot_arena(c->config));
-    assert(ur_seal(packet,c->key,1,c->match,0,UN_JNB_ARENA_STATE,1,9,0,65,payload));
-    assert(uc_receive(c,packet,56,100));assert(c->snapshots.unread==4);
+    plen=uv3_seal_fields(packet,c->key,UV3_FLAG_S2C,c->match,0,UN_JNB_ARENA_STATE,1,9,0,65,payload,NULL,0);
+    assert(plen>0 && uc_receive(c,packet,(size_t)plen,100));assert(c->snapshots.unread==4);
     assert(c->snapshots.data[2][11]==17);
     assert(c->snapshots.data[10][0]==0x58 && c->snapshots.data[10][1]==2 && c->snapshots.data[10][2]==1);
-    assert(!uc_receive(c,packet,56,101)); /* Outer authenticated replay guard. */
-    payload[10]=99;assert(ur_seal(packet,c->key,1,c->match,0,UN_JNB_ARENA_STATE,2,8,0,65,payload));
-    assert(uc_receive(c,packet,56,102));assert(c->snapshots.data[2][11]==17); /* Reordered world. */
-    payload[0]=2;assert(ur_seal(packet,c->key,1,c->match,0,UN_JNB_ARENA_STATE,3,10,0,65,payload));
-    assert(!uc_receive(c,packet,56,103));assert(c->snapshots.data[2][11]==17); /* Stale roster. */
+    assert(!uc_receive(c,packet,(size_t)plen,101)); /* Outer authenticated replay guard. */
+    payload[10]=99;plen=uv3_seal_fields(packet,c->key,UV3_FLAG_S2C,c->match,0,UN_JNB_ARENA_STATE,2,8,0,65,payload,NULL,0);
+    assert(plen>0 && uc_receive(c,packet,(size_t)plen,102));assert(c->snapshots.data[2][11]==17); /* Reordered world. */
+    payload[0]=2;plen=uv3_seal_fields(packet,c->key,UV3_FLAG_S2C,c->match,0,UN_JNB_ARENA_STATE,3,10,0,65,payload,NULL,0);
+    assert(plen>0 && !uc_receive(c,packet,(size_t)plen,103));assert(c->snapshots.data[2][11]==17); /* Stale roster. */
     uint8_t other[32]={0};payload[0]=3;
-    assert(ur_seal(packet,other,1,c->match,0,UN_JNB_ARENA_STATE,4,10,0,65,payload));
-    assert(!uc_receive(c,packet,56,104)); /* Another player's key cannot author state. */
+    plen=uv3_seal_fields(packet,other,UV3_FLAG_S2C,c->match,0,UN_JNB_ARENA_STATE,4,10,0,65,payload,NULL,0);
+    assert(plen>0 && !uc_receive(c,packet,(size_t)plen,104)); /* Another player's key cannot author state. */
     e->running=e->configured=e->snapshot_stream=1;e->snapshot_epoch=3;
     uint8_t input[13]={3,0,0,0,0,8,0,0,0,2}; /* Eleven-byte local input in UART envelope. */
     ue_snapshot_write(e,c,input,sizeof input,105);
     assert(!e->snapshot_error && c->snapshots.pending[0]==128 && c->snapshots.data[4][10]==2);
-    assert(uc_next(c,110,packet));assert(packet[4]==UR_INPUT && packet[22]==1 && packet[26]==2);
+    assert(uc_next(c,110,packet)>=(int)UV3_PACKET_MIN && packet[UV3_HEADER_SIZE]==UV3_REC_INPUT && packet[UV3_HEADER_SIZE+6]==1 && packet[UV3_HEADER_SIZE+10]==2);
     assert(c->state==UC_READY); /* Persistent arena is not the one-hour player-host lease. */
     unsigned captures=c->metrics.captures;input[2]=1;
     ue_snapshot_write(e,c,input,sizeof input,111);

@@ -33,11 +33,14 @@ TICKET[32:64] = KEY
 
 
 def packet():
-    p = bytearray(72)
-    p[:4] = b"UNR2"
-    p[4:6] = bytes([11, 1])
-    p[6:14] = TICKET[10:18]
-    p[23] = 193
+    # UV3 outgoing OOB_DATA (peer=1, flags=0x04, match=TICKET[10:14], nonce=1, rt=0x20, rl=37, mac=16B) -> 65 bytes
+    p = bytearray(65)
+    p[0] = 0xC0 | (1 << 4) | 0x04
+    p[1] = 0
+    p[2:6] = TICKET[10:14]
+    p[6:10] = b"\x01\x00\x00\x00"
+    p[10] = 0x20
+    p[11] = 37
     return bytes(p)
 
 
@@ -53,14 +56,15 @@ def differential(tmp):
     assert lib.gateway_ticket(ctypes.byref(g), bytes(TICKET), 68) == 1
     reference = PacketGateway()
     reference.control(REQUEST); reference.accept_ticket(bytes(TICKET))
-    vectors = [packet(), packet()[:48], b"", bytes(73)]
-    for offset in range(72):
-        for value in (0, 1, 7, 11, 12, 13, 128, 138, 139, 140, 255):
+    vectors = [packet(), packet()[:28], b"", bytes(257)]
+    for offset in range(len(packet())):
+        for value in (0, 1, 0x04, 0x05, 0x10, 0x12, 0x20, 0x21, 0x30, 0xD4, 0xD5, 255):
             p = bytearray(packet()); p[offset] = value; vectors.append(bytes(p))
     for outgoing in (False, True):
         for p in vectors:
-            if not outgoing and len(p) >= 48:
-                p = p[:-16] + hmac.digest(KEY, bytes([7 if p[4] in (138, 139) else 1]) + p[:-16], "sha256")[:16]
+            if not outgoing and len(p) >= 28:
+                dom = 13 if (p[0] & 0x08) else (7 if (p[0] & 0x04) else 1)
+                p = p[:-16] + hmac.digest(KEY, bytes([dom]) + p[:-16], "sha256")[:16]
             try:
                 expected = reference.seal(p) if outgoing else reference.receive(p)
             except ValueError:
@@ -93,13 +97,13 @@ class Echo(asyncio.DatagramProtocol):
         assert data[-16:] == hmac.digest(KEY, b"\x06" + data[:-16], "sha256")[:16]
         self.count += 1
         p = bytearray(data)
-        p[4] = 138
+        p[0] |= 0x01
         p[-16:] = hmac.digest(KEY, b"\x07" + p[:-16], "sha256")[:16]
         burst=getattr(self,'burst',0)
         if burst:
             self.burst=0;os.kill(self.frontend_pid,signal.SIGSTOP)
             for i in range(burst):
-                p[27]=i;p[-16:]=hmac.digest(KEY,b"\x07"+p[:-16],"sha256")[:16]
+                p[15]=i;p[-16:]=hmac.digest(KEY,b"\x07"+p[:-16],"sha256")[:16]
                 self.transport.sendto(p,addr)
             asyncio.get_running_loop().call_later(.05,os.kill,self.frontend_pid,signal.SIGCONT)
         else:self.transport.sendto(p, addr)
@@ -210,13 +214,13 @@ async def test(tmp, tls=False):
             await ws.send(b"\x02" + packet())
             reply = await asyncio.wait_for(ws.recv(), 2)
             timings.append((time.perf_counter() - started) * 1000)
-            assert len(reply) == 73 and reply[5] == 138 and reply[-16:] == bytes(16)
+            assert len(reply) == 66 and reply[1] == 0xD5 and reply[11] == 0x20 and reply[-16:] == bytes(16)
             await asyncio.sleep(.001)
         echo.burst=128;echo.frontend_pid=process.pid
         await ws.send(b"\x02"+packet())
         for i in range(128):
             reply=await asyncio.wait_for(ws.recv(),3)
-            assert reply[28]==i,('Burst reorder/loss',i,reply[28])
+            assert reply[16]==i,('Burst reorder/loss',i,reply[16])
         print("PASS bounded UDP burst: 128 authenticated packets delivered in order without closing or increasing the queue",flush=True)
         assert len(records) == 1, "Gameplay packets reached Python IPC"
         await ws.send(b"\x03")

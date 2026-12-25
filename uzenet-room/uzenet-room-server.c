@@ -31,6 +31,9 @@
 #include <openssl/x509.h>
 #include <netinet/tcp.h>
 #include <poll.h>
+#ifdef UZENET_SUPPORT_ENABLED
+#include <sqlite3.h>
+#endif
 
 /* ----------------------------
 	Ports / files

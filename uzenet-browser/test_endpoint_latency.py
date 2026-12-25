@@ -29,7 +29,7 @@ int web_profile_name(uint8_t *p){(void)p;return -1;}
 void web_packet_send(unsigned kind,const uint8_t *p,unsigned n){
     if(kind==3){assert(!n);cancels++;}
     if(kind==1){assert(n==25);opens++;}
-    if(kind==2 && p[4]==UR_INPUT){assert(n==56);memcpy(sent,p,n);packets++;}
+    if(kind==2 && n>=UV3_PACKET_MIN && p[UV3_HEADER_SIZE]==UV3_REC_INPUT){assert(n==UV3_HEADER_SIZE+2u+22u+UV3_MAC_SIZE);memcpy(sent,p,n);packets++;}
 }
 int main(void){
     web_endpoint_connect(1);
@@ -45,7 +45,7 @@ int main(void){
     for(unsigned i=0;i+1<n;i++)web_endpoint_byte(request[i]);
     assert(!packets);
     web_endpoint_byte(request[n-1]);
-    assert(packets==1 && sent[24]==0x25 && client.next==1);
+    assert(packets==1 && sent[UV3_HEADER_SIZE+8u]==0x25 && client.next==1);
     for(unsigned i=0;i<n;i++)web_endpoint_byte(request[i]);
     assert(packets==1 && client.next==1);
     used=0;un_send(UN_CANCEL,0,0);unsigned cancel_n=used;memcpy(request,uart,cancel_n);used=0;

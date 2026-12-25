@@ -89,13 +89,13 @@ async def test(tmp):
         ws = await open_client(token)
         assert len(authenticated) == 1
         await ws.send(b'\2' + packet())
-        assert (await asyncio.wait_for(ws.recv(), 2))[5] == 138
+        assert (await asyncio.wait_for(ws.recv(), 2))[1] == 0xD5
         # A half-open socket can be fenced without waiting for TCP timeouts.
         old = ws; ws = await open_client(token)
         await old.wait_closed()
         assert old.close_code == 1001 and len(authenticated) == 1
         await ws.send(b'\2' + packet())
-        assert (await asyncio.wait_for(ws.recv(), 2))[5] == 138
+        assert (await asyncio.wait_for(ws.recv(), 2))[1] == 0xD5
         await ws.send(b'\3')
         assert json.loads(await ws.recv())['status'] == 'reset'
         await rejected(token)

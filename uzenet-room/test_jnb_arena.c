@@ -49,11 +49,11 @@ int main(int argc,char **argv){
     assert(r->active==15 && r->claimed==15);
     request[21]=5;ur_room_ticket(clients+4,request,tickets[4]);
     assert(!tickets[4][5] && memcmp(tickets[4]+10,tickets[0]+10,8)); /* Fifth human gets another arena. */
-    uint8_t data[8]={r->epoch,r->epoch>>8,2},packet[UR_PACKET_MAX];
-    assert(ur_seal(packet,r->peer[0].key,0,r->match,0,UR_INPUT,1,1,1,1,data));
-    assert(ur_room_datagram(packet,48,&address));assert(r->arena_pads[0]==2);
-    assert(ur_seal(packet,r->peer[0].key,0,r->match,0,UR_INPUT,2,2,8,1,data));
-    ur_room_datagram(packet,48,&address);assert(!r->arena_pads[3]); /* Owned key cannot control another rabbit. */
+    uint8_t data[8]={r->epoch,r->epoch>>8,2},packet[UV3_PACKET_MAX];
+    int plen=uv3_seal_fields(packet,r->peer[0].key,0,r->match,0,UR_INPUT,1,1,1,1,data,NULL,0);
+    assert(plen>0 && ur_room_datagram(packet,(size_t)plen,&address));assert(r->arena_pads[0]==2);
+    plen=uv3_seal_fields(packet,r->peer[0].key,0,r->match,0,UR_INPUT,2,2,8,1,data,NULL,0);
+    assert(plen>0);ur_room_datagram(packet,(size_t)plen,&address);assert(!r->arena_pads[3]); /* Owned key cannot control another rabbit. */
     ur_arena_tick(r,clock_us);uint8_t before[44];memcpy(before,r->arena_world,44);
     ur_room_close(clients);assert(!r->ended && r->claimed==14 && r->arena==world && !memcmp(before,r->arena_world,44));
     api->stats(world,clock_us,scores);assert(!scores[0].kills && !scores[0].kph);
@@ -61,8 +61,8 @@ int main(int argc,char **argv){
     assert(!tickets[5][5] && tickets[5][23]==1 && memcmp(tickets[5]+32,tickets[0]+32,32));
     r->peer[0].bound=1;r->peer[0].addr=address;ur_arena_roster(r);
     data[0]=r->epoch;data[1]=r->epoch>>8;data[2]=7;
-    assert(ur_seal(packet,tickets[0]+32,0,r->match,0,UR_INPUT,100,100,1,1,data));
-    ur_room_datagram(packet,48,&address);assert(!r->arena_pads[0]); /* Old occupant's key revoked. */
+    plen=uv3_seal_fields(packet,tickets[0]+32,0,r->match,0,UR_INPUT,100,100,1,1,data,NULL,0);
+    assert(plen>0);ur_room_datagram(packet,(size_t)plen,&address);assert(!r->arena_pads[0]); /* Old occupant's key revoked. */
     for(unsigned i=1;i<4;i++)ur_room_close(clients+i);
     ur_room_close(clients+5);assert(!r->claimed && !r->active && !r->ended && r->arena==world);
     assert(ur_browser_status(r,1)==UB_OK && ur_room_bots(r)==15);
