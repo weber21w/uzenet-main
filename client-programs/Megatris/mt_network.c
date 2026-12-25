@@ -97,31 +97,32 @@ static __attribute__((noinline)) void accept(MT_Netplay *play,u8 length) {
         return;
     }
     if(v0==UN_NAME_FRAME && length>=3u) {
-        u8 s=v[1], n=v[2];
-        if(s<2u && n<=12u && (u8)(3u+n)<=length) {
+        u8 s=v[1];
+        if(s<2u && v2<=12u && (u8)(3u+v2)<=length) {
             u8 x=(s?28u:2u);
-            for(u8 i=0;i<12u;i++) PrintChar(x++,27,i<n?v[3u+i]:' ');
+            for(u8 i=0;i<12u;i++) PrintChar(x++,27,i<v2?v[3u+i]:' ');
             net.names_done|=(u8)(1u<<s);
         }
         return;
     }
     if(v0==UN_INPUT_SLIM_FRAME) {
-        if(length<4u || (v[1]&UM_ERROR) || !(v[1]&UM_OK)) {
-            fail_code(4u,(length>=3u && (v[1]&UM_ERROR) && v[2])?v[2]:2u); return;
+        u8 v1=v[1];
+        if(length<4u || (v1&UM_ERROR) || !(v1&UM_OK)) {
+            fail_code(4u,(length>=3u && (v1&UM_ERROR) && v2)?v2:2u); return;
         }
-        u8 count=(u8)((length-4u)/4u);
-        if(length!=(u8)(4u+count*4u)) goto bad2;
-        if(net.tx_length && (s8)(v[2]-(u8)net.tx_frame)>0) {
+        if((length&3u)!=0u) goto bad2;
+        if(net.tx_length && (s8)(v2-(u8)net.tx_frame)>0) {
             net.tx_frame++;
             if(net.tx[4] && (net.tx[0]&1u)) play->final_sent=1;
             net.tx_length=0;
         }
         if(net.phase==MT_NET_PLAY) {
-            for(u8 i=0;i<count;i++) {
-                if((u8)(v[3]+i)!=(u8)net.rx_frame) continue;
+            u8 seq=v3;
+            for(u8 *p=v+4u,*end=v+length;p<end;p+=4u,seq++) {
+                if(seq!=(u8)net.rx_frame) continue;
                 if(play->rx_count>=MT_NET_RX_QUEUE) break;
                 u8 *rec=net.rx+play->rx_count*MT_NET_PACKET;
-                rec[0]=(u8)net.rx_frame; rec[1]=(u8)(net.rx_frame>>8); memcpy(rec+2,v+4u+i*4u,4);
+                rec[0]=(u8)net.rx_frame; rec[1]=(u8)(net.rx_frame>>8); memcpy(rec+2,p,4);
                 if(!MT_NetplayReceive(play,rec,MT_NET_PACKET)) goto bad2;
                 net.rx_frame++; net.last_peer=now(); net.dirty=1u;
             }
@@ -153,14 +154,6 @@ static __attribute__((noinline)) void accept(MT_Netplay *play,u8 length) {
     } else if(op==UM_START || op==UM_POLL) {
         if(length!=10u || (u8)(v3-1u)>1u || v[4]!=3u || v[5]!=4u) goto bad2;
         memcpy(&net.seed,v+6,4); net.ready=v3;
-    } else if(op==UM_DISPLAY_NAME) {
-        u8 n=v[4];
-        if(length<5u || v3!=net.ready || n>12u || length!=(u8)(5u+n)) goto bad2;
-        u8 x=(net.ready?28u:2u);
-        v+=5u;
-        for(u8 i=0;i<12u;i++) PrintChar(x++,27,i<n?*v++:' ');
-        net.names_done|=(u8)(1u<<net.ready);
-        ++net.ready; net.last_peer=now();
     } else if(op==UM_BARRIER) {
         if(length!=3u) goto bad2;
         net.phase=MT_NET_PLAY; net.last_peer=now(); net.dirty=1u;
@@ -222,11 +215,7 @@ void MT_NetworkPoll(MT_Netplay *play) {
             }
         } else if(bs==2u) { memcpy_P(r+3,mtStartCfg,22u); send_req(UM_START,22u); }
     } else if(phase==MT_NET_FENCE) {
-        while(net.ready<2u && (net.names_done&(1u<<net.ready))) ++net.ready;
-        if(net.ready<2u) {
-            if((u16)(time-net.last_peer)>=60u) { ++net.ready; net.last_peer=time; }
-            else { r[3]=net.ready; r[4]=12u; send_req(UM_DISPLAY_NAME,2u); }
-        } else { r[3]=1u; send_req(UM_BARRIER,1u); }
+        if(net.names_done==3u || (u16)(time-net.last_peer)>=60u) { r[3]=1u; send_req(UM_BARRIER,1u); }
     } else if(phase==MT_NET_PLAY) {
         if(play->state>=MT_NETPLAY_STATE_TIMED_OUT) { fail_code(4u,0); return; }
         if((u16)(time-net.last_peer)>300u) { fail_code(3u,phase); return; }

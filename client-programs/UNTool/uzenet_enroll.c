@@ -119,6 +119,7 @@ static u8 wait_send_prompt(u16 len){
 void (*uzenet_enroll_progress)(PGM_P text);
 u8 (*uzenet_enroll_cancel)(void);
 static void __attribute__((noinline)) status(PGM_P text){ if(uzenet_enroll_progress) uzenet_enroll_progress(text); }
+static u8 __attribute__((noinline)) enroll_check_cancel(void){ return uzenet_enroll_cancel ? uzenet_enroll_cancel() : 0u; }
 #define STATUS(text) status(PSTR(text))
 
 static void close_link(void){ EspAtResult r; (void)EspAtRun_P(PSTR("AT+CIPCLOSE"),90,&r); }
@@ -208,7 +209,7 @@ static UzenetEnrollResult download(const char* host,const char* invite,UzenetEnr
 	UzenetEnrollParserInit(&parser);
 	for(u16 frame=0;frame<1800u && !parser.done && !parser.failed;frame++){
 		while(1){ s16 rr=EspUartGet(); if(rr<0) break; UzenetEnrollParserFeed(&parser,(u8)rr); }
-		if(uzenet_enroll_cancel && uzenet_enroll_cancel()) break;
+		if(enroll_check_cancel()) break;
 		WaitVsync(1);
 	}
 	close_link();

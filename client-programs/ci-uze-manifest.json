@@ -444,16 +444,6 @@
       "output": "default/UN_TOOL.UZE"
     },
     {
-      "name": "UzePrion",
-      "title": "UzePrion 3D",
-      "tag": "uzeprion-latest",
-      "asset": "UZEPRION.UZE",
-      "cwd": ".",
-      "toolchain": "avr-gcc-7.3",
-      "cmd": "make vm all",
-      "output": "UZEPRION.uze"
-    },
-    {
       "name": "UzenetTube",
       "title": "UzenetTube",
       "tag": "uzenettube-latest",

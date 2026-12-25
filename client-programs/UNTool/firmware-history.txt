@@ -1,8 +1,6 @@
 # UzeNet ESP8266 firmware builds released in earlier UN_TOOL versions.
 # UN_TOOL offers its keep-setup update when the ESP runs one of these.
 # Build ID (UN_BUILD_ID), flash layout, first UN_TOOL build that bundled it.
-37077508 2MiB 2026122004
-79c636f3 1MiB 2026122004
 4d0e291b 2MiB 2026122005
 9518bbfa 1MiB 2026122005
 e7db43c1 2MiB 2026122006
@@ -23,3 +21,5 @@ da8db2ca 2MiB 2026122303
 5d367115 1MiB 2026122303
 f359d108 2MiB 2026122405
 d588f61d 1MiB 2026122405
+829fb15e 2MiB 2026122501
+96dde4fa 1MiB 2026122501

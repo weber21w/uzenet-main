@@ -228,9 +228,9 @@ if args.coproc:
         'CONFIG_MBEDTLS_ECP_DP_BP512R1_ENABLED', 'CONFIG_MBEDTLS_ECP_DP_SECP192K1_ENABLED',
         'CONFIG_MBEDTLS_ECP_DP_SECP192R1_ENABLED', 'CONFIG_MBEDTLS_ECP_DP_SECP224K1_ENABLED',
         'CONFIG_MBEDTLS_ECP_DP_SECP224R1_ENABLED', 'CONFIG_MBEDTLS_ECP_DP_SECP256K1_ENABLED',
-        'CONFIG_MBEDTLS_ECP_DP_SECP521R1_ENABLED', 'CONFIG_MBEDTLS_ECP_DP_CURVE25519_ENABLED',
-        'CONFIG_LTM_FAST', 'CONFIG_ESP8266_WIFI_ENABLE_WPA3_SAE',
-        'CONFIG_LWIP_NETIF_LOOPBACK', 'CONFIG_LWIP_SO_RCVBUF', 'CONFIG_LWIP_IPV6_AUTOCONFIG',
+        'CONFIG_MBEDTLS_ECP_DP_SECP521R1_ENABLED',
+        'CONFIG_LTM_FAST',
+        'CONFIG_LWIP_NETIF_LOOPBACK', 'CONFIG_LWIP_SO_RCVBUF',
     )
     lines=[line for line in config.read_text().splitlines() if not any(
         line.startswith(k) or line.startswith('# '+k) for k in coproc_trim)]
@@ -281,12 +281,9 @@ if args.coproc:
         '# CONFIG_MBEDTLS_ECP_DP_SECP224R1_ENABLED is not set\n'
         '# CONFIG_MBEDTLS_ECP_DP_SECP256K1_ENABLED is not set\n'
         '# CONFIG_MBEDTLS_ECP_DP_SECP521R1_ENABLED is not set\n'
-        '# CONFIG_MBEDTLS_ECP_DP_CURVE25519_ENABLED is not set\n'
         '# CONFIG_LTM_FAST is not set\n'
-        '# CONFIG_ESP8266_WIFI_ENABLE_WPA3_SAE is not set\n'
         '# CONFIG_LWIP_NETIF_LOOPBACK is not set\n'
-        '# CONFIG_LWIP_SO_RCVBUF is not set\n'
-        '# CONFIG_LWIP_IPV6_AUTOCONFIG is not set\n'))
+        '# CONFIG_LWIP_SO_RCVBUF is not set\n'))
 slim_tls = args.slim_tls if args.slim_tls is not None else bool(args.coproc)
 if slim_tls:
     # Keep full TLS 1.2 client + mutual TLS (ECDHE_RSA, ECDHE_ECDSA, RSA, AES-GCM/CBC,
@@ -407,17 +404,45 @@ if args.coproc:
         '#define MBEDTLS_AES_FEWER_TABLES\n'
         '#define MBEDTLS_SHA256_SMALLER\n'
         '#define MBEDTLS_SHA512_SMALLER\n'
+        '#undef MBEDTLS_ECP_WINDOW_SIZE\n'
+        '#define MBEDTLS_ECP_WINDOW_SIZE 2\n'
+        '#undef MBEDTLS_MPI_WINDOW_SIZE\n'
+        '#define MBEDTLS_MPI_WINDOW_SIZE 3\n'
         '#undef MBEDTLS_PSA_CRYPTO_C\n'
         '#undef MBEDTLS_PSA_CRYPTO_CLIENT\n'
         '#undef MBEDTLS_PSA_CRYPTO_STORAGE_C\n'
         '#undef MBEDTLS_PSA_ITS_FILE_C\n'
+        '#undef MBEDTLS_USE_PSA_CRYPTO\n'
         '#undef MBEDTLS_LMS_C\n'
         '#undef MBEDTLS_LMOTS_C\n'
+        '#undef MBEDTLS_CMAC_C\n'
+        '#undef MBEDTLS_X509_CREATE_C\n'
+        '#undef MBEDTLS_X509_CRT_WRITE_C\n'
+        '#undef MBEDTLS_X509_CSR_WRITE_C\n'
+        '#undef MBEDTLS_SSL_CONTEXT_SERIALIZATION\n'
+        '#undef MBEDTLS_SSL_EXPORT_KEYS\n'
         '#undef MBEDTLS_SHA1_C\n'
         '#undef MBEDTLS_MD5_C\n'
         '#undef MBEDTLS_PKCS1_V21\n'
         '#undef MBEDTLS_X509_RSASSA_PSS_SUPPORT\n'
         '#undef MBEDTLS_TLS_DEFAULT_ALLOW_SHA1_IN_KEY_EXCHANGE\n'
+        '#undef MBEDTLS_CIPHER_PADDING_ONE_AND_ZEROS\n'
+        '#undef MBEDTLS_CIPHER_PADDING_ZEROS_AND_LEN\n'
+        '#undef MBEDTLS_CIPHER_PADDING_ZEROS\n'
+        '#undef MBEDTLS_SSL_ALL_ALERT_MESSAGES\n'
+        '#undef MBEDTLS_SSL_MAX_FRAGMENT_LENGTH\n'
+        '#undef MBEDTLS_SSL_FALLBACK_SCSV\n'
+        '#undef MBEDTLS_PK_PARSE_EC_EXTENDED\n'
+        '#undef MBEDTLS_PK_PARSE_EC_COMPRESSED\n'
+        '#undef MBEDTLS_PK_RSA_ALT_SUPPORT\n'
+        '#undef MBEDTLS_GENPRIME\n'
+        '#undef MBEDTLS_FS_IO\n'
+        '#undef MBEDTLS_CERTS_C\n'
+        '#undef MBEDTLS_VERSION_C\n'
+        '#undef MBEDTLS_VERSION_FEATURES\n'
+        '#undef MBEDTLS_HMAC_DRBG_C\n'
+        '#undef MBEDTLS_SSL_CACHE_C\n'
+        '#undef MBEDTLS_SSL_COOKIE_C\n'
         '#undef MBEDTLS_ARIA_C\n'
         '#undef MBEDTLS_SELF_TEST\n'
         '#undef MBEDTLS_CIPHER_MODE_CFB\n'

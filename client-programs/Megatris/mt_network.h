@@ -8,7 +8,8 @@ enum { MT_NET_OFF, MT_NET_ENTER, MT_NET_MATCH, MT_NET_ROOM,
 typedef struct {
     UnMinimal serial;
     u8 request[26], tx[MT_NET_PACKET], rx[MT_NET_PACKET*MT_NET_RX_QUEUE];
-    u32 seed,tx_frame,rx_frame;
+    u32 seed;
+    u16 tx_frame,rx_frame;
     u16 last_peer, sent_at, fence_at;
     u8 phase, op, tx_length, ready, seat, dirty;
     u8 entry_retries, last_phase, baud_state, err_code, err_sub;

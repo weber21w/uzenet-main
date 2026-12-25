@@ -62,6 +62,7 @@ def normalize(s):return s.replace('\r\n','\n')
 target=tree/relative
 copies={
  'firmware/un_small_alloc.cpp':'main/un/un_small_alloc.cpp',
+ 'firmware/un_compact_crypto.c':'main/un/un_compact_crypto.c',
  '../uzenet-common/lan_terminal.h':'main/un/lan_terminal.h',
  'include/un_uart_handoff.h':'main/un/un_uart_handoff.h',
  'firmware/un_uart_handoff.c':'main/un/un_uart_handoff.c',
@@ -224,6 +225,12 @@ if not c3:
     cchanged+='endif()\nendif()\n'
     cchanged+='if(CONFIG_UN_BEACON_TRACE)\n'
     for name in ('esf_rx_buf_alloc','lmacRxDone','ieee80211_parse_beacon','ieee80211_send_probereq'):
+        cchanged+='target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap='+name+'" "-Wl,-u,__wrap_'+name+'")\n'
+    cchanged+='endif()\n'
+    cchanged+='if(CONFIG_UN_COPROC)\n'
+    for name in ('SHA1Transform','SHA1Init','SHA1Update','SHA1Final','sha1_vector',
+                 'MD5Init','MD5Update','MD5Final','md5_vector',
+                 'aes_encrypt_init','aes_encrypt','aes_encrypt_deinit'):
         cchanged+='target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap='+name+'" "-Wl,-u,__wrap_'+name+'")\n'
     cchanged+='endif()\n'
     cchanged+='if(CONFIG_UN_UART_PATH_TRACE)\n'

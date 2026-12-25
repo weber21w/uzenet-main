@@ -71,7 +71,7 @@ net/un_minimal_avr.o: $(UZENET_FIRMWARE)/client/un_minimal_avr.S | net
 net/mt_network.o: ../data/mt_net_compat.h
 endif
 $(GAME).elf: $(OBJ)
-	$(CC) -mmcu=$(MCU) $(CPU_OPTIONS) -Wl,--gc-sections,--relax,-Map=$(GAME).map $^ -o $@
+	$(CC) -mmcu=$(MCU) -Os $(CPU_OPTIONS) -Wl,--gc-sections,--relax,-Map=$(GAME).map $^ -o $@
 $(GAME).hex: $(GAME).elf
 	avr-objcopy -O ihex -R .eeprom $< $@
 $(GAME).uze: $(GAME).hex $(INFO)

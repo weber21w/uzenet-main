@@ -247,6 +247,7 @@ def main():
     installed[ROOT/'firmware/un_uart_handoff.c']=tree/'main/un/un_uart_handoff.c'
     installed[ROOT/'firmware/un_uart_path_trace.c']=tree/'main/un/un_uart_path_trace.c'
     installed[ROOT/'firmware/un_radio_generator.c']=tree/'main/un/un_radio_generator.c'
+    installed[ROOT/'firmware/un_compact_crypto.c']=tree/'main/un/un_compact_crypto.c'
     installed[ROOT.parent/'uzenet-common/lan_terminal.h']=tree/'main/un/lan_terminal.h'
     installed[ROOT/'firmware/un_esp.h'] = tree/'main/include/un_esp.h'
     for source, destination in installed.items():
