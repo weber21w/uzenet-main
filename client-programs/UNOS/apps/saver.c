@@ -4,11 +4,11 @@
 #include "unos_app.h"
 
 #define NSTARS 32
-#define NMTR   4
-#define PGX    9
-#define PGY    9
-#define PGZ    6
-#define NPIPE  60
+#define NMTR   10
+#define PGX    11
+#define PGY    11
+#define PGZ    7
+#define NPIPE  150
 
 static unsigned char mode, hide_ui, fs_auto;
 static short tick_n;
@@ -19,11 +19,11 @@ static int gx0, gy0, gw, gh;
 static short sx[NSTARS], sy[NSTARS], sz[NSTARS];
 /* Mode 1: Bouncing UNOS Logo */
 static short lx, ly, ldx, ldy, lcol, corners;
-/* Mode 2: 3D Isometric Pipes */
-static unsigned char p_occ[64];
-static unsigned char p_x[NPIPE], p_y[NPIPE], p_z[NPIPE], p_d[NPIPE], p_c[NPIPE];
+/* Mode 2: 3D Isometric Pipes (packed 3B/seg: xy, zd, flags) */
+static unsigned char p_occ[108];
+static unsigned char p_xy[NPIPE], p_zd[NPIPE], p_c[NPIPE];
 static unsigned char p_cnt, p_cx, p_cy, p_cz, p_cd, p_col, p_run, p_hold, p_need_start;
-/* Mode 3: Mystify Polygons (4 vertices x 4 trails) */
+/* Mode 3: Mystify Polygons (4 vertices x 10 trails) */
 static short px[NMTR][4], py[NMTR][4], vx[4], vy[4];
 
 static int rand_u(void) {
@@ -72,20 +72,20 @@ static void pipes_spawn(void) {
             return;
         }
     }
-    p_hold = 14;
+    p_hold = 75;
 }
 
 static void pipes_reset(void) {
     int i;
-    for (i = 0; i < 64; i++) p_occ[i] = 0;
+    for (i = 0; i < 108; i++) p_occ[i] = 0;
     p_cnt = 0; p_hold = 0; p_col = 2;
     pipes_spawn();
 }
 
 static void pipes_step(void) {
-    int d, nx, ny, nz, nd, cands[6], ncand, i, jnt;
+    int d, nx, ny, nz, nd, cands[6], ncand, jnt;
     if (p_hold > 0) { if (--p_hold == 0) pipes_reset(); return; }
-    if (p_cnt >= NPIPE) { p_hold = 14; return; }
+    if (p_cnt >= NPIPE) { p_hold = 75; return; }
     nd = -1;
     if (p_run < 3 && (rand_u() & 3) != 0) {
         nx = (int)p_cx + p_dx((int)p_cd);
@@ -108,8 +108,8 @@ static void pipes_step(void) {
         nd = cands[rand_u() % ncand];
     }
     jnt = p_need_start ? 1 : ((nd != (int)p_cd) ? (((rand_u() & 7) == 0) ? 2 : 1) : 0);
-    p_x[p_cnt] = p_cx; p_y[p_cnt] = p_cy; p_z[p_cnt] = p_cz;
-    p_d[p_cnt] = (unsigned char)nd;
+    p_xy[p_cnt] = (unsigned char)((p_cx & 15) | ((p_cy & 15) << 4));
+    p_zd[p_cnt] = (unsigned char)((p_cz & 15) | ((nd & 15) << 4));
     p_c[p_cnt] = (unsigned char)((p_col & 3) | (jnt << 2));
     p_cnt++;
     p_cx = (unsigned char)((int)p_cx + p_dx(nd));
@@ -178,8 +178,7 @@ static void step_sim(void) {
             if (hit >= 2) corners++;
         }
     } else if (mode == 2) {
-        pipes_step();
-        if (p_hold == 0 && p_cnt < NPIPE) pipes_step();
+        if (p_hold > 0 || (tick_n & 1) == 0) pipes_step();
     } else {
         for (t = NMTR - 1; t > 0; t--) {
             for (i = 0; i < 4; i++) { px[t][i] = px[t - 1][i]; py[t][i] = py[t - 1][i]; }
@@ -238,18 +237,18 @@ static void render(void) {
             dw_text(gx0 + 28, gy0 + gh - 10, cb, 1);
         }
     } else if (mode == 2) {
-        int kx = (gw > 200) ? 14 : 9;
-        int ky = (gh > 140) ? 5 : 3;
-        int kz = (gh > 140) ? 12 : 7;
-        int base_y = cy + ((gh > 140) ? 10 : 4);
+        int kx = (gw > 200) ? 12 : 8;
+        int ky = (gh > 140) ? 4 : 3;
+        int kz = (gh > 140) ? 10 : 6;
         for (i = 0; i < (int)p_cnt; i++) {
-            int gx_a = (int)p_x[i], gy_a = (int)p_y[i], gz_a = (int)p_z[i];
-            int d = (int)p_d[i];
+            int xy = (int)p_xy[i], zd = (int)p_zd[i];
+            int gx_a = xy & 15, gy_a = (xy >> 4) & 15, gz_a = zd & 15;
+            int d = (zd >> 4) & 7;
             int gx_b = gx_a + p_dx(d), gy_b = gy_a + p_dy(d), gz_b = gz_a + p_dz(d);
             int x0 = cx + (gx_a - gy_a) * kx;
-            int y0 = base_y + (gx_a + gy_a) * ky - gz_a * kz;
+            int y0 = cy + (gx_a + gy_a - 10) * ky - (gz_a - 3) * kz;
             int x1 = cx + (gx_b - gy_b) * kx;
-            int y1 = base_y + (gx_b + gy_b) * ky - gz_b * kz;
+            int y1 = cy + (gx_b + gy_b - 10) * ky - (gz_b - 3) * kz;
             int col = (int)(p_c[i] & 3);
             int jnt = (int)((p_c[i] >> 2) & 3);
             if (d >= 4) {
@@ -270,7 +269,7 @@ static void render(void) {
         }
     } else {
         for (t = NMTR - 1; t >= 0; t--) {
-            int col = (t == 0) ? 1 : ((t == 1) ? 3 : 2);
+            int col = (t < 2) ? 1 : ((t < 6) ? 3 : 2);
             for (i = 0; i < 4; i++) {
                 int j = (i + 1) & 3;
                 dw_line(px[t][i], py[t][i], px[t][j], py[t][j], col);
