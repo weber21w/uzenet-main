@@ -20,6 +20,7 @@ Protocol on UMX Stream 0 (svc = 0x09, every payload <= 220 B):
     0x24 ROM_STATUS   [0x24][status:u8]   (0=NEED_ROM, 1=ROM_READY)
     0x25 ROM_CHUNK    [0x25][offset:u32le][bytes...] (Host -> Client, <=192 B)
     0x26 ROM_ACK      [0x26][next_offset:u32le]      (Client -> Host flow ctrl)
+    0x27 SPECTATE     [0x27][room_id:u8]             (Join active/waiting room as read-only spectator)
     0x30 INPUT        [0x30][step:u16le][ctrl:u16le] (Lockstep 2P input)
 
   Server -> Client:
@@ -30,13 +31,15 @@ Protocol on UMX Stream 0 (svc = 0x09, every payload <= 220 B):
     0x92 SYS_ROM_DATA [0x92][status:u8][total_size:u32le][offset:u32le][bytes...] (status: 0=OK, 1=NOT_FOUND)
     0xA0 ROOM_LIST    [0xA0][count:u8]
                       + count * ([room_id:u8][players:u8][size:u32le][crc32:u32le][name:12B]) (22 B each, <=8/pkt)
+                      (players bit7=started when C_LIST_ROOMS[1]&1)
     0xA1 ROOM_JOINED  [0xA1][status:u8][room_id:u8][seat:u8][size:u32le][crc32:u32le][name:12B]
                       status: 0=OK, 1=NOT_FOUND, 2=FULL, 3=BAD
     0xA2 PEER_JOINED  [0xA2][room_id:u8]
     0xA3 PEER_LEFT    [0xA3][reason:u8]
     0xA4 ROM_REQ      [0xA4][offset:u32le] (to Host: send next chunk at offset)
-    0xA5 ROM_CHUNK    [0xA5][offset:u32le][bytes...] (to Client)
-    0xA6 MATCH_START  [0xA6][seat:u8][seed:u32le]
+    0xA5 ROM_CHUNK    [0xA5][offset:u32le][bytes...] (to Client / Spectator)
+    0xA6 MATCH_START  [0xA6][seat:u8][seed:u32le]    (seat=0xFF for spectators)
+    0xA7 SPECTATE_OK  [0xA7][status:u8][room_id:u8][spec_count:u8][size:u32le][crc32:u32le][name:12B]
     0xB0 STEP_INPUTS  [0xB0][step:u16le][p1_ctrl:u16le][p2_ctrl:u16le]
 """
 import argparse
@@ -97,6 +100,7 @@ C_LEAVE_ROOM = 0x23
 C_ROM_STATUS = 0x24
 C_ROM_CHUNK = 0x25
 C_ROM_ACK = 0x26
+C_SPECTATE_ROOM = 0x27
 C_INPUT = 0x30
 
 S_HELLO_OK = 0x81
@@ -110,7 +114,11 @@ S_PEER_LEFT = 0xA3
 S_ROM_REQ = 0xA4
 S_ROM_CHUNK = 0xA5
 S_MATCH_START = 0xA6
+S_SPECTATE_JOINED = 0xA7
 S_STEP_INPUTS = 0xB0
+
+SEAT_SPECTATOR = 0xFF
+MAX_SPECTATORS = 32
 
 MAX_ROM_CHUNK = 192
 MAX_ROM_BYTES = 65536
@@ -262,6 +270,8 @@ class Room:
         self.seed = random.getrandbits(32) or 0x12345678
         self.pending_inputs: dict[int, list[int | None]] = {}
         self.completed_inputs: collections.OrderedDict[int, bytes] = collections.OrderedDict()
+        self.spectators: dict[int, tuple[ClientSession, bool]] = {}  # cid -> (client, ready)
+        self.rom_cache: bytes | None = None
         self.created_at = time.monotonic()
 
 
@@ -289,6 +299,9 @@ class EmuNetHub:
         room = self.rooms.get(rid)
         if not room:
             return
+        if client.seat == SEAT_SPECTATOR:
+            room.spectators.pop(client.cid, None)
+            return
         other = None
         for i in (0, 1):
             if room.seats[i] is client:
@@ -301,6 +314,13 @@ class EmuNetHub:
                 other.send(bytes([S_PEER_LEFT, reason]))
             except Exception:
                 pass
+        for spec, _rdy in list(room.spectators.values()):
+            spec.room_id = None
+            try:
+                spec.send(bytes([S_PEER_LEFT, reason]))
+            except Exception:
+                pass
+        room.spectators.clear()
         self.rooms.pop(rid, None)
 
     def disconnect(self, client: ClientSession):
@@ -372,14 +392,18 @@ class EmuNetHub:
             return
 
         if op == C_LIST_ROOMS:
+            inc_started = (len(pl) >= 2 and (pl[1] & 1) != 0)
             with self.lock:
                 avail = [
                     r for r in self.rooms.values()
-                    if r.platform == client.platform and not r.started and r.seats[0] is not None
+                    if r.platform == client.platform and r.seats[0] is not None
+                    and (inc_started or not r.started)
                 ][:8]
                 out = bytearray([S_ROOM_LIST, len(avail)])
                 for r in avail:
                     players = (1 if r.seats[0] else 0) + (1 if r.seats[1] else 0)
+                    if inc_started and r.started:
+                        players |= 0x80
                     out.extend(struct.pack("<BBII", r.room_id, players, r.rom_size, r.rom_crc32))
                     out.extend(r.rom_name12)
             client.send(bytes(out))
@@ -405,6 +429,10 @@ class EmuNetHub:
                     client.send(struct.pack("<BBBBII", S_ROOM_JOINED, 2, 0, 0, 0, 0) + pack_name12(""))
                     return
                 room = Room(rid, client.platform, client, rom_name, rom_size, rom_crc32)
+                for entry in self.catalog.list_platform(client.platform):
+                    if entry["size"] == rom_size and entry["crc32"] == rom_crc32:
+                        room.rom_cache = entry["data"]
+                        break
                 self.rooms[rid] = room
                 client.room_id = rid
                 client.seat = 0
@@ -438,6 +466,28 @@ class EmuNetHub:
             host.send(bytes([S_PEER_JOINED, rid]))
             return
 
+        if op == C_SPECTATE_ROOM and len(pl) >= 2:
+            rid = pl[1]
+            with self.lock:
+                self._leave_room_locked(client, reason=1)
+                room = self.rooms.get(rid)
+                if not room or room.platform != client.platform or room.seats[0] is None:
+                    client.send(struct.pack("<BBBBII", S_SPECTATE_JOINED, 1, rid, 0, 0, 0) + pack_name12(""))
+                    return
+                if len(room.spectators) >= MAX_SPECTATORS:
+                    client.send(struct.pack("<BBBBII", S_SPECTATE_JOINED, 2, rid, len(room.spectators), 0, 0) + pack_name12(""))
+                    return
+                room.spectators[client.cid] = (client, False)
+                client.room_id = rid
+                client.seat = SEAT_SPECTATOR
+                spec_cnt = len(room.spectators)
+                join_msg = struct.pack(
+                    "<BBBBII", S_SPECTATE_JOINED, 0, rid, spec_cnt, room.rom_size, room.rom_crc32
+                ) + room.rom_name12
+            print(f"[EMUNET] Room #{rid} spectator #{spec_cnt} joined: {client.label}", flush=True)
+            client.send(join_msg)
+            return
+
         if op == C_LEAVE_ROOM:
             with self.lock:
                 self._leave_room_locked(client, reason=1)
@@ -450,10 +500,22 @@ class EmuNetHub:
                 room = self.rooms.get(client.room_id) if client.room_id else None
                 if not room:
                     return
-                if status == 0 and client.seat == 1 and room.seats[0] is not None:
+                if client.seat == SEAT_SPECTATOR:
+                    if status == 0:
+                        if room.rom_cache is not None:
+                            chunk0 = room.rom_cache[0:MAX_ROM_CHUNK]
+                            to_send.append((client, struct.pack("<BI", S_ROM_CHUNK, 0) + chunk0))
+                    elif status == 1:
+                        room.spectators[client.cid] = (client, True)
+                        if room.started:
+                            to_send.append((client, struct.pack("<BBI", S_MATCH_START, SEAT_SPECTATOR, room.seed)))
+                            if 0 in room.completed_inputs:
+                                for cpkt in room.completed_inputs.values():
+                                    to_send.append((client, cpkt))
+                elif status == 0 and client.seat == 1 and room.seats[0] is not None:
                     # Client needs ROM -> ask Host to send from offset 0
                     to_send.append((room.seats[0], struct.pack("<BI", S_ROM_REQ, 0)))
-                elif status == 1:
+                elif status == 1 and client.seat in (0, 1):
                     room.ready[client.seat] = True
                     if room.seats[0] and room.seats[1] and room.ready[0] and room.ready[1] and not room.started:
                         room.started = True
@@ -461,7 +523,10 @@ class EmuNetHub:
                         room.completed_inputs.clear()
                         to_send.append((room.seats[0], struct.pack("<BBI", S_MATCH_START, 0, room.seed)))
                         to_send.append((room.seats[1], struct.pack("<BBI", S_MATCH_START, 1, room.seed)))
-                        print(f"[EMUNET] Room #{room.room_id} MATCH START (seed={room.seed:08x})", flush=True)
+                        for spec, srdy in room.spectators.values():
+                            if srdy:
+                                to_send.append((spec, struct.pack("<BBI", S_MATCH_START, SEAT_SPECTATOR, room.seed)))
+                        print(f"[EMUNET] Room #{room.room_id} MATCH START (seed={room.seed:08x}, specs={len(room.spectators)})", flush=True)
             for peer, msg in to_send:
                 peer.send(msg)
             return
@@ -480,18 +545,26 @@ class EmuNetHub:
             return
 
         if op == C_ROM_ACK and len(pl) >= 5:
-            # Client -> Host flow-control request for next chunk offset
+            # Client -> Host (or Spectator -> server rom_cache) flow-control request for next chunk offset
             next_off = struct.unpack_from("<I", pl, 1)[0]
             target = None
+            reply_pkt = None
             with self.lock:
                 room = self.rooms.get(client.room_id) if client.room_id else None
-                if room and client.seat == 1 and room.seats[0] is not None:
+                if room and client.seat == SEAT_SPECTATOR and room.rom_cache is not None:
+                    chunk_b = room.rom_cache[next_off:next_off + MAX_ROM_CHUNK] if next_off < len(room.rom_cache) else b""
+                    target = client
+                    reply_pkt = struct.pack("<BI", S_ROM_CHUNK, next_off) + chunk_b
+                elif room and client.seat == 1 and room.seats[0] is not None:
                     target = room.seats[0]
-            if target is not None:
-                target.send(struct.pack("<BI", S_ROM_REQ, next_off))
+                    reply_pkt = struct.pack("<BI", S_ROM_REQ, next_off)
+            if target is not None and reply_pkt is not None:
+                target.send(reply_pkt)
             return
 
         if op == C_INPUT and len(pl) >= 5:
+            if client.seat not in (0, 1):
+                return
             step, ctrl = struct.unpack_from("<HH", pl, 1)
             out_msgs: list[tuple[ClientSession, bytes]] = []
             with self.lock:
@@ -522,6 +595,9 @@ class EmuNetHub:
                             out_msgs.append((room.seats[0], pkt))
                         if room.seats[1]:
                             out_msgs.append((room.seats[1], pkt))
+                        for spec, srdy in room.spectators.values():
+                            if srdy:
+                                out_msgs.append((spec, pkt))
             for peer, msg in out_msgs:
                 peer.send(msg)
             return
