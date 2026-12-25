@@ -283,15 +283,13 @@ uzos_buffered_phase:
     UOS_PAD 18
     UOS_RETURN_17
 
+/* Each entry is 2 words (nop+rjmp = 3 clocks), matching jmp timing while
+ * remaining immune to -Wl,--relax shrinking jmp into 1-word rjmp! */
 uzos_phase_table:
-    jmp uzos_buffered_phase
-    jmp uzos_buffered_phase
-    jmp uzos_buffered_phase
-    jmp uzos_buffered_phase
-    jmp uzos_buffered_phase
-    jmp uzos_buffered_phase
-    jmp uzos_buffered_phase
-    jmp uzos_buffered_phase
+    .rept 8
+    nop
+    rjmp uzos_buffered_phase
+    .endr
 
 update_sound:
     push r16

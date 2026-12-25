@@ -105,6 +105,19 @@ static const uint8_t *z80_exec_io(uint16_t entry_pc, uint16_t out_off, uint8_t o
     return ucp_avr_rx_payload(&ucp_rx) + sizeof(res);
 }
 
+/* Shared COPROC_CMD_VM_STEP TX helper (supports synchronous & Tier 3 COPROC_FLAG_DEFER_RSP) */
+static void uapp_vm_step_tx(uint16_t fuel, uint16_t in_off, uint8_t in_b,
+                            uint16_t out_off, uint8_t out_b, uint8_t reset,
+                            const void *in_ptr) __attribute__((noinline));
+static void uapp_vm_step_tx(uint16_t fuel, uint16_t in_off, uint8_t in_b,
+                            uint16_t out_off, uint8_t out_b, uint8_t reset,
+                            const void *in_ptr) {
+    coproc_cmd_vm_step_t vs = { fuel, in_off, in_b, out_off, out_b, reset, 0u };
+    memcpy(tx_buf, &vs, sizeof(vs));
+    if (in_b && in_ptr) memcpy(tx_buf + sizeof(vs), in_ptr, in_b);
+    coproc_tx_frame(COPROC_CMD_VM_STEP, tx_buf, (uint16_t)(sizeof(vs) + in_b));
+}
+
 /* Shared COPROC_CMD_VM_STEP helper (returns pointer to output bytes in ucp_rx, or NULL) */
 static const uint8_t *uapp_vm_step_io(uint16_t fuel, uint16_t in_off, uint8_t in_b,
                                       uint16_t out_off, uint8_t out_b, uint8_t reset,
@@ -112,10 +125,7 @@ static const uint8_t *uapp_vm_step_io(uint16_t fuel, uint16_t in_off, uint8_t in
 static const uint8_t *uapp_vm_step_io(uint16_t fuel, uint16_t in_off, uint8_t in_b,
                                       uint16_t out_off, uint8_t out_b, uint8_t reset,
                                       const void *in_ptr) {
-    coproc_cmd_vm_step_t vs = { fuel, in_off, in_b, out_off, out_b, reset, 0u };
-    memcpy(tx_buf, &vs, sizeof(vs));
-    if (in_b && in_ptr) memcpy(tx_buf + sizeof(vs), in_ptr, in_b);
-    coproc_tx_frame(COPROC_CMD_VM_STEP, tx_buf, (uint16_t)(sizeof(vs) + in_b));
+    uapp_vm_step_tx(fuel, in_off, in_b, out_off, out_b, reset, in_ptr);
     if (!coproc_recv_reply(COPROC_RSP_VM_RESULT, 1400u)) return NULL;
     if (ucp_rx.hdr.length < (uint16_t)(sizeof(coproc_rsp_vm_result_t) + out_b)) return NULL;
     coproc_rsp_vm_result_t vr;
@@ -184,11 +194,18 @@ static uint8_t uapp_step_vm_gui(int16_t wx, int16_t wy, uint8_t key, uint8_t pad
         (uint8_t)wx, (uint8_t)(wx >> 8), (uint8_t)wy, (uint8_t)(wy >> 8),
         key, pad,
         (uint8_t)((redraw_only == 1u ? 1u : 0u) | ((term80_active == 2u) ? 2u : 0u) |
-                  (uapp_gui_mbtn ? 4u : 0u) | ((redraw_only == 2u) ? 8u : 0u)),
+                  (uapp_gui_mbtn ? 4u : 0u) | ((redraw_only >= 2u) ? 8u : 0u)),
         0x55u,
         uapp_gui_mx, uapp_gui_my, uapp_gui_mbtn, uos_audio_frame_counter
     };
     uapp_gui_mbtn = 0u;
+    if (redraw_only == 3u) {
+        ucp_next_flags = (uint8_t)(COPROC_FLAG_NO_CRC | COPROC_FLAG_DEFER_RSP);
+        uapp_vm_step_tx(32000u, uapp_gui_in_off,
+            (uint8_t)(uapp_gui_kind == UAPP_KIND_VM_APP ? 12u : 8u),
+            uapp_gui_in_off, 8u, 0u, inb);
+        return 1u;
+    }
     uint8_t rst = uapp_gui_reset; uapp_gui_reset = 0u;
     uint8_t flushed = 0u, no_in = 0u;
     for (uint16_t iter = 0u; iter < 240u; iter++) {

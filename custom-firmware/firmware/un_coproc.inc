@@ -214,13 +214,47 @@ static uint32_t ucp_trng(void *user) {
 }
 
 static void ucp_send_raw(const uint8_t *bytes, uint16_t len) {
-    if (un_session.active && !ucp_active && len <= (uint16_t)(sizeof(un_tx) - un_tx_used)) {
+    if (un_session.active && !ucp_active && un_tx_used > 0 &&
+        len <= (uint16_t)(sizeof(un_tx) - un_tx_used)) {
         memcpy(un_tx + un_tx_used, bytes, len);
         un_tx_used = (uint8_t)(un_tx_used + len);
         return;
     }
+    bool pa7_gate = (un_ready && ucp_ctx && ucp_ctx->pa7_mode == COPROC_PA7_FLOW &&
+                     (un_session.active || (ucp_ctx->pa7_flags & COPROC_PA7_FLAG_TX_GATE)));
+    if (!pa7_gate) {
+        while (len) {
+            int32_t n = at_port_write_data((uint8_t *)bytes, len);
+            if (n <= 0) break;
+            bytes += n;
+            len = (uint16_t)(len - (uint16_t)n);
+        }
+        return;
+    }
+    /* Hardware PA7 VBlank flow-pause (active-LOW READY, open-drain HIGH = PAUSE):
+     * Emit in <=8-byte bursts into a nearly-empty UART0 TX FIFO so whenever the
+     * AVR releases PA7 HIGH entering active video, <=8-12 B (~45-67 us @ 1.79 Mbps,
+     * < 1 scanline) remain in flight, preventing DOR0 overruns during scanout. */
     while (len) {
-        int32_t n = at_port_write_data((uint8_t *)bytes, len);
+        uint32_t wait_us = 0u;
+        while (gpio_get_level(UN_ENTRY_GPIO) && wait_us < 40000u) {
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+            ets_delay_us(50u);
+#endif
+            wait_us += 50u;
+            if ((wait_us & 2047u) == 0u) vTaskDelay(1);
+        }
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+        uint32_t fwait = 0u;
+        while (((READ_PERI_REG(UART_STATUS(esp_at_uart_port)) >> UART_TXFIFO_CNT_S) & UART_TXFIFO_CNT) > 4u &&
+               fwait < 20000u) {
+            ets_delay_us(20u);
+            fwait += 20u;
+        }
+#endif
+        uint16_t chunk = (len > 8u) ? 8u : len;
+        int32_t n = uart_tx_chars(esp_at_uart_port, (const char *)bytes, chunk);
+        if (n <= 0) n = at_port_write_data((uint8_t *)bytes, chunk);
         if (n <= 0) break;
         bytes += n;
         len = (uint16_t)(len - (uint16_t)n);

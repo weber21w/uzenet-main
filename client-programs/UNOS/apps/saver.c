@@ -203,7 +203,7 @@ static void render(void) {
     g_wx = fs_auto ? 0 : input.win_x;
     g_wy = fs_auto ? 0 : input.win_y;
     dl_pos = 0;
-    fb_clip(gx0, gy0, gw, gh);
+    fb_clip(g_wx + gx0, g_wy + gy0, gw, gh);
     dw_rect(gx0, gy0, gw, gh, 0);
 
     if (!no_bar) {

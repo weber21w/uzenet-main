@@ -34,10 +34,10 @@ for part in ('include','src'):
     shutil.copytree(source.parent/'custom-firmware'/part,firmware/part,dirs_exist_ok=True)
 makefile=root/'Makefile'
 make=makefile.read_text()
-if 'browser_endpoint.o' not in make:
+if 'browser_uzenet_coproc.o' not in make:
     marker='DEPS     = $(wildcard'
     at=make.index(marker)
-    make=make[:at]+'''ifeq ($(TSYS),emscripten)
+    stanza='''ifeq ($(TSYS),emscripten)
 CFLAGS += -I. -Ibrowser_firmware/include
 BROWSER_FIRMWARE = wire endpoint services game client direct relay pace oob boot6_host
 OBJECTS += $(OBD)/browser_endpoint.o $(addprefix $(OBD)/browser_un_,$(addsuffix .o,$(BROWSER_FIRMWARE))) $(OBD)/browser_uzenet_coproc.o $(OBD)/browser_uzenet_coproc_cpu.o
@@ -51,7 +51,13 @@ $(OBD)/browser_endpoint.o: browser_endpoint.c $(wildcard browser_firmware/includ
 \t$(CC) -c -o $@ $< $(CFSPD)
 endif
 
-'''+make[at:]
+'''
+    if 'browser_endpoint.o' in make:
+        s0=make.index('ifeq ($(TSYS),emscripten)\nCFLAGS += -I. -Ibrowser_firmware/include')
+        s1=make.index('endif\n',s0)+len('endif\n')
+        make=make[:s0]+stanza+make[s1:]
+    else:
+        make=make[:at]+stanza+make[at:]
     makefile.write_text(make,newline='\n')
 print('Browser UART overlay prepared; native UART remains unchanged.')
 

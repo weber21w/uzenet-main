@@ -312,8 +312,12 @@ uzos_uart_rx_wr:
 
 sub_video_mode_uzos:
     /* Active scanout now owns physical SPI until the 160-line raster ends.
-     * A busy bus here is a kernel bug/failsafe condition: force SPI-RAM CS
-     * high, record it, and continue rather than corrupting HSync timing. */
+     * Release PA7 open-drain HIGH 1 full scanline before active pixel 0 so
+     * ESP8266 pauses TX during scanout (<=8-byte in-flight burst drains in
+     * UZEOS_SYNC_FIRST_LINE with 0 DOR0 at 1,789,772 bps). */
+#if UOS_COPROC && UZEOS_BPP == 2 && UZEOS_COLOR5
+    cbi  _SFR_IO_ADDR(DDRA),PA7
+#endif
     ldi  r16,1
     sts  uos_spi_video_active,r16
     lds  r17,uos_spi_busy
@@ -536,6 +540,9 @@ uzos_color_scanline_end:
     sts  uzos_video_prearm_enable,r1
     sts  uos_spi_video_active,r1
     sts  uos_spi_video_request,r1
+#if UOS_COPROC && UZEOS_BPP == 2 && UZEOS_COLOR5
+    sbi  _SFR_IO_ADDR(DDRA),PA7            /* Pull PA7 LOW -> READY for VBlank burst */
+#endif
     sbi  UZEOS_CS_IO,UZEOS_CS_BIT
     clr  r18
     out  UZEOS_PIXOUT,r18

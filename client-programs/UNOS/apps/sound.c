@@ -126,7 +126,7 @@ static void render(void) {
     int vx = gfull ? 24 : 12, vcw = gfull ? 3 : 2, vh = gfull ? 84 : 38;
     int by = gfull ? 122 : 74;
     g_wx = input.win_x; g_wy = input.win_y; dl_pos = 0;
-    fb_clip(4, 16, cw, ch);
+    fb_clip(g_wx + 4, g_wy + 16, cw, ch);
     dw_rect(4, 16, cw, ch, 1);
 
     /* Top transport + tabs */

@@ -167,7 +167,7 @@ static int get_bm(int idx, char *out) {
 static void render(int live) {
     int i, cw = gfull ? 280 : 178, ch = gfull ? 180 : 108;
     g_wx = input.win_x; g_wy = input.win_y; dl_pos = 0;
-    fb_clip(4, 16, cw, ch);
+    fb_clip(g_wx + 4, g_wy + 16, cw, ch);
     dw_rect(4, 16, cw, ch, 1);
 
     dw_btn(6, 17, 30, 12, "VNC", tab == 0);
