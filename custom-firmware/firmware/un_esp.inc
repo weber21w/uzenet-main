@@ -218,7 +218,11 @@ static void un_flush_reply(void) {
 }
 static bool un_full_duplex(void){
 #ifdef CONFIG_UN_RELAY
-    return un_endpoint.snapshot_stream || un_endpoint.input_duplex;
+    return un_endpoint.snapshot_stream || un_endpoint.input_duplex ||
+           un_endpoint.voice_stream ||
+           (un_endpoint.start_opts & (UE_START_OPT_VOICE_STREAM | UE_START_OPT_NAME_PUSH |
+                                      UE_START_OPT_INPUT_SLIM | UE_START_OPT_STATUS_PUSH |
+                                      UE_START_OPT_JOIN_STREAM | UE_START_OPT_OOB_PUSH));
 #else
     return false;
 #endif
@@ -238,7 +242,11 @@ static void un_receive_byte(uint8_t byte){
         ue_snapshot_write(&un_endpoint,&un_client,un_session.rx.data+1,n-1,un_now());return;
     }
     if(un_session.rx.data[0]==UN_INPUT_WRITE){ue_input_write(&un_endpoint,&un_client,un_session.rx.data+1,n-1,un_now());return;}
+    if(un_session.rx.data[0]==UN_INPUT_SLIM_WRITE){ue_input_slim_write(&un_endpoint,&un_client,un_session.rx.data+1,n-1,un_now());return;}
+    if(un_session.rx.data[0]==UN_JOIN_WRITE){ue_join_write(&un_endpoint,&un_client,un_session.rx.data+1,n-1,un_now());return;}
     if(un_session.rx.data[0]==UN_TIMED_WRITE){ue_timed_write(&un_endpoint,&un_client,un_session.rx.data+1,n-1,un_now());return;}
+    if(un_session.rx.data[0]==UN_VOICE_WRITE){ue_voice_write(&un_endpoint,&un_client,un_session.rx.data+1,n-1,un_now());return;}
+    if(un_session.rx.data[0]==UN_CHECK_WRITE){ue_check_write(&un_endpoint,&un_client,un_session.rx.data+1,n-1);return;}
 #endif
     if(un_tx_used){memcpy(un_rx_pending,un_session.rx.data,n);un_rx_pending_n=n;}
     else un_exiting=un_session_dispatch(&un_session,n)!=0;
@@ -1004,6 +1012,29 @@ static void un_worker(void *unused) {
         ulTaskNotifyTake(pdTRUE,delay?delay:1);
     }
 }
+#if defined(CONFIG_UN_RELAY) && !defined(UN_NET_HOST_TEST)
+/* Wakes un_worker immediately when a UDP datagram arrives on un_socket instead
+ * of sleeping up to 1 FreeRTOS tick (10 ms on ESP8266 100 Hz tick). */
+static void un_udp_wake_task(void *unused) {
+    (void)unused;
+    for(;;) {
+        int fd = un_socket;
+        if(fd >= 0 && fd < FD_SETSIZE && un_session.active && un_task_handle) {
+            fd_set rfds;
+            struct timeval tv = { 0, 20000 }; /* 20 ms re-check if socket closes */
+            FD_ZERO(&rfds);
+            FD_SET(fd, &rfds);
+            if(select(fd + 1, &rfds, NULL, NULL, &tv) > 0 && un_task_handle) {
+                xTaskNotifyGive(un_task_handle);
+                /* Yield briefly so un_worker drains recvfrom() before re-arming select(). */
+                taskYIELD();
+            }
+        } else {
+            vTaskDelay(pdMS_TO_TICKS(20) ? pdMS_TO_TICKS(20) : 1);
+        }
+    }
+}
+#endif
 static void un_platform_init(void) {
 #if defined(CONFIG_ESP_CONSOLE_UART_NUM) && CONFIG_ESP_CONSOLE_UART_NUM == CONFIG_AT_UART_PORT
     /* Console writes would bypass ownership and invalidate the tail bound. */
@@ -1036,6 +1067,10 @@ static void un_platform_init(void) {
     if(!un_gpio_timer) return;
     if(xTaskCreate(un_worker,"uzenet",UN_WORKER_STACK,NULL,5,&un_task_handle)!=pdPASS)
         un_task_handle=NULL;
+#if defined(CONFIG_UN_RELAY) && !defined(UN_NET_HOST_TEST)
+    if(un_task_handle)
+        (void)xTaskCreate(un_udp_wake_task,"un-udp",1024,NULL,5,NULL);
+#endif
 }
 /* Read-only installer identity. This does not enter the binary UART mode. */
 static uint8_t un_query_firmware(uint8_t *cmd_name) {

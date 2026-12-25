@@ -14,7 +14,7 @@
 static BotNet *current;
 uint32_t bot_now(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return (uint32_t)((uint64_t)t.tv_sec*1000+t.tv_nsec/1000000);}
 int ur_mac(const uint8_t key[32],uint8_t domain,const uint8_t *body,size_t n,uint8_t tag[16]){
-    uint8_t data[UR_PACKET_MAX],digest[32];unsigned count;
+    uint8_t data[UV3_PACKET_MAX+1],digest[32];unsigned count;
     if(n+1>sizeof data)return 0;
     data[0]=domain;memcpy(data+1,body,n);
     if(!HMAC(EVP_sha256(),key,32,data,n+1,digest,&count) || count!=32)return 0;
@@ -68,9 +68,9 @@ static void address(struct sockaddr_in *a,const uint8_t endpoint[6]){
     memset(a,0,sizeof(*a));a->sin_family=AF_INET;memcpy(&a->sin_addr.s_addr,endpoint,4);
     a->sin_port=htons((uint16_t)endpoint[4]|((uint16_t)endpoint[5]<<8));
 }
-static void send_packet(BotNet *n,const uint8_t *packet,const uint8_t endpoint[6],int direct){
+static void send_packet(BotNet *n,const uint8_t *packet,size_t len,const uint8_t endpoint[6],int direct){
     struct sockaddr_in a;address(&a,endpoint);
-    if(sendto(n->udp,packet,UR_SIZE(packet),MSG_DONTWAIT,(const struct sockaddr *)&a,sizeof a)>=0){
+    if(sendto(n->udp,packet,len,MSG_DONTWAIT,(const struct sockaddr *)&a,sizeof a)>=0){
         if(direct)n->direct_packets++;else n->relay_packets++;
     }
 }
@@ -128,7 +128,7 @@ static int metadata(BotNet *n,uint32_t now){
     return 1;
 }
 int bot_net_pump(BotNet *n,uint32_t now){
-    current=n;uint8_t packet[UR_PACKET_MAX],destination[6];
+    current=n;uint8_t packet[UV3_PACKET_MAX],destination[6];
     for(unsigned budget=0;budget<64;budget++){
         struct sockaddr_in from;socklen_t length=sizeof from;
         ssize_t got=recvfrom(n->udp,packet,sizeof packet,MSG_DONTWAIT,(struct sockaddr *)&from,&length);
@@ -142,14 +142,21 @@ int bot_net_pump(BotNet *n,uint32_t now){
     if(n->client.state==UC_FAILED)return 0;
     if(n->client.state==UC_BINDING && n->client.lobby.roster_seq)n->client.state=UC_READY;
     ue_tick(&n->endpoint,&n->client,now);
-    if(uc_next(&n->client,now,packet)){
-        send_packet(n,packet,n->client.endpoint,0);
-        uint8_t direct[UR_PACKET_MAX];
-        for(unsigned i=0;i<4;i++)if(ud_input(&n->client,i,packet,now,direct,destination))send_packet(n,direct,destination,1);
+    int len;
+    if((len=uc_next(&n->client,now,packet))>0){
+        send_packet(n,packet,(size_t)len,n->client.endpoint,0);
+        uint8_t direct[UV3_PACKET_MAX];
+        for(unsigned i=0;i<4;i++){
+            int dlen=ud_input(&n->client,i,packet,now,direct,destination);
+            if(dlen>0)send_packet(n,direct,(size_t)dlen,destination,1);
+        }
     }
-    if(up_next(&n->client,now,packet,destination))send_packet(n,packet,destination,packet[4]==UD_PACE || packet[4]==UD_PACE_REPLY);
-    if(uo_next(&n->client,now,packet,destination))send_packet(n,packet,destination,packet[4]==UD_OOB || packet[4]==UD_OOB_ACK);
-    for(unsigned i=0;i<4;i++)if(ud_next(&n->client,i,now,packet,destination))send_packet(n,packet,destination,1);
+    if((len=up_next(&n->client,now,packet,destination))>0)send_packet(n,packet,(size_t)len,destination,(packet[0]&UV3_FLAG_DIRECT)!=0);
+    if((len=uo_next(&n->client,now,packet,destination))>0)send_packet(n,packet,(size_t)len,destination,(packet[0]&UV3_FLAG_DIRECT)!=0);
+    for(unsigned i=0;i<4;i++){
+        int dlen=ud_next(&n->client,i,now,packet,destination);
+        if(dlen>0)send_packet(n,packet,(size_t)dlen,destination,1);
+    }
     if(!n->reply_n)ue_service(&n->endpoint,&n->game,&n->client,now);
     return metadata(n,now);
 }

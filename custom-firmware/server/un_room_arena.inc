@@ -55,13 +55,13 @@ static void ur_arena_tick(UrRoom *r,uint64_t now){
     for(unsigned j=0;j<4;j++)if(r->peer[j].used && r->peer[j].bound){
         UrRoomPeer *p=&r->peer[j];
         for(unsigned car=0;car<4;car++){
-            uint8_t data[16]={r->epoch,r->epoch>>8},packet[UR_PACKET_MAX];
+            uint8_t data[16]={r->epoch,r->epoch>>8},outv3[UV3_PACKET_MAX];
             memcpy(data+2,r->arena_world+car*11,11);
             data[13]=stats[car].kph;data[14]=stats[car].kph>>8;
             data[15]=stats[car].kills>65535?255:(stats[car].kills>>8);
             if(p->seq==UINT32_MAX){ur_room_end(r,now);return;}
-            if(ur_seal(packet,p->key,1,r->match,j,UN_JNB_ARENA_STATE,++p->seq,r->arena_tick,0,65,data))
-                (void)sendto(udp_fd,packet,UR_SIZE(packet),MSG_DONTWAIT,(const struct sockaddr*)&p->addr,sizeof p->addr);
+            int out_n=uv3_seal_fields(outv3,p->key,UV3_FLAG_S2C,r->match,(uint8_t)j,UN_JNB_ARENA_STATE,++p->seq,r->arena_tick,0,65,data,NULL,0);
+            if(out_n>0)(void)sendto(udp_fd,outv3,(size_t)out_n,MSG_DONTWAIT,(const struct sockaddr*)&p->addr,sizeof p->addr);
         }
     }
 }

@@ -8,15 +8,15 @@ static void ur_recovery_status(UrRoom *r,unsigned peer,uint64_t now){
     ur_room_send(r,peer,UR_RECOVERY_STATUS,0,0,data,&r->peer[peer].addr);
 }
 static void ur_recovery_send_state(UrRoom *r,unsigned to,unsigned car){
-    UrRoomPeer *p=&r->peer[to];uint8_t out[UR_PACKET_MAX],data[32]={0xce,11,r->epoch,r->epoch>>8,p->mask,3,
+    UrRoomPeer *p=&r->peer[to];uint8_t outv3[UV3_PACKET_MAX],data[32]={0xce,11,r->epoch,r->epoch>>8,p->mask,3,
         r->recovery.generation,r->recovery.generation>>8};
     if(r->recovery.sequence==UINT32_MAX || p->oob_seq==UINT32_MAX){ur_room_end(r,ur_now_us());return;}
     memcpy(data+8,r->recovery.state[car],11);
     unsigned owner=un_recovery_owner(r->active,r->host,car),seat=0;
     while(seat<3 && !(owner&(1u<<seat)))seat++;
-    if(ur_seal(out,p->key,7,r->match,to,UR_OOB_FROM,++p->oob_seq,++r->recovery.sequence,
-        (seat<<4)|(1u<<seat),r->history.width|0xc0,data))
-        (void)sendto(udp_fd,out,UR_SIZE(out),MSG_DONTWAIT,(const struct sockaddr*)&p->addr,sizeof p->addr);
+    int out_n=uv3_seal_fields(outv3,p->key,UV3_FLAG_S2C|UV3_FLAG_OOB,r->match,(uint8_t)to,UR_OOB_FROM,++p->oob_seq,++r->recovery.sequence,
+        (seat<<4)|(1u<<seat),r->history.width|0xc0,data,NULL,0);
+    if(out_n>0)(void)sendto(udp_fd,outv3,(size_t)out_n,MSG_DONTWAIT,(const struct sockaddr*)&p->addr,sizeof p->addr);
 }
 static void ur_recovery_cache(UrRoom *r,unsigned peer){
     /* Repeated checkpoints are bounded by the client's 250-ms lobby poll.
@@ -96,10 +96,10 @@ static void ur_recovery_bound(UrRoom *r,unsigned seat,uint64_t now){
     }
     ur_recovery_broadcast(r,now);
 }
-static void ur_recovery_ack(UrRoom *r,unsigned seat,const uint8_t *p,uint64_t now){
-    uint16_t gen=(uint16_t)p[25]|((uint16_t)p[26]<<8);uint8_t bit=1u<<seat;
-    if(p[22] || ur_get32(p+18) || p[24]!=1 || gen!=r->recovery.generation)return;
-    for(unsigned i=27;i<32;i++)if(p[i])return;
+static void ur_recovery_ack(UrRoom *r,unsigned seat,const UrV3Decoded *m,uint64_t now){
+    uint16_t gen=(uint16_t)m->pads[1]|((uint16_t)m->pads[2]<<8);uint8_t bit=1u<<seat;
+    if(m->mask || m->frame || m->pads[0]!=1 || gen!=r->recovery.generation)return;
+    for(unsigned i=3;i<8;i++)if(m->pads[i])return;
     if((r->recovery.returning&bit) && r->recovery.reserved_epoch[seat]!=r->epoch)return;
     if(r->phase==2 && r->recovery.valid!=15 && (r->recovery.returning&bit))return;
     r->recovery.ack[seat]=gen;
@@ -107,19 +107,19 @@ static void ur_recovery_ack(UrRoom *r,unsigned seat,const uint8_t *p,uint64_t no
         r->recovery.countdown[seat]=now+UR_RECOVERY_COUNTDOWN_MS*1000ULL;
     ur_recovery_status(r,seat,now);ur_recovery_cache(r,seat);
 }
-static void ur_recovery_state(UrRoom *r,unsigned seat,const uint8_t *p,int n,uint64_t now){
-    uint8_t record[14];uint16_t gen=(uint16_t)p[30]|((uint16_t)p[31]<<8);
-    if(n!=72 || p[4]!=UR_OOB || r->phase!=2 || p[24]!=0xce || p[25]!=11 ||
-       ((uint16_t)p[26]|((uint16_t)p[27]<<8))!=r->epoch || gen!=r->recovery.generation ||
-       r->recovery.ack[seat]!=gen || !(r->active&(1u<<seat)) || !un_snapshot_recovery_unpack(record,p+32))return;
-    for(unsigned i=43;i<56;i++)if(p[i])return;
+static void ur_recovery_state(UrRoom *r,unsigned seat,const UrV3Decoded *m,uint64_t now){
+    uint8_t record[14];uint16_t gen=(uint16_t)m->pads[6]|((uint16_t)m->pads[7]<<8);
+    if(m->type!=UR_OOB || r->phase!=2 || m->pads[0]!=0xce || m->pads[1]!=11 ||
+       ((uint16_t)m->pads[2]|((uint16_t)m->pads[3]<<8))!=r->epoch || gen!=r->recovery.generation ||
+       r->recovery.ack[seat]!=gen || !(r->active&(1u<<seat)) || !un_snapshot_recovery_unpack(record,m->pads+8))return;
+    for(unsigned i=19;i<32;i++)if(m->pads[i])return;
     unsigned car=record[0];
     if(un_recovery_owner(r->active,r->host,car)!=(1u<<seat))return;
-    uint32_t sequence=ur_get32(p+18);
+    uint32_t sequence=m->frame;
     if(sequence<=r->recovery.received[car])return;
     r->recovery.received[car]=sequence;
     /* Outer authenticated OOB replay filtering already ran before this call. */
-    memcpy(r->recovery.state[car],p+32,11);r->recovery.valid|=1u<<car;r->peer[seat].last_seen=now;
+    memcpy(r->recovery.state[car],m->pads+8,11);r->recovery.valid|=1u<<car;r->peer[seat].last_seen=now;
     for(unsigned to=0;to<4;to++)if(to!=seat && r->peer[to].used && r->peer[to].bound)
         ur_recovery_send_state(r,to,car);
 }

@@ -2,26 +2,29 @@
  * no allocation, sleeps, credential changes or faults in TLS/AT traffic. */
 #ifdef CONFIG_UN_FAULT_INJECTION
 static UnFault un_fault;
-static uint8_t un_fault_packet[UR_PACKET_MAX],un_fault_address[6],un_fault_pending;
+static uint8_t un_fault_packet[UV3_PACKET_MAX],un_fault_address[6],un_fault_pending;
+static size_t un_fault_len;
 static uint32_t un_fault_due,un_fault_overflow;
 static void un_fault_poll(uint32_t now){
     if(un_fault_pending && (int32_t)(now-un_fault_due)>=0){
-        un_net_send_raw(un_fault_packet,un_fault_address);un_fault_pending=0;
+        un_net_send_raw(un_fault_packet,un_fault_len,un_fault_address);un_fault_pending=0;
     }
 }
-static void un_net_send(const uint8_t *p,const uint8_t address[6]){
+static void un_net_send(const uint8_t *p,size_t len,const uint8_t address[6]){
     /* Match departure must never leak into a later session via the delay slot. */
-    if(p[4]==UR_LEAVE){un_net_send_raw(p,address);return;}
+    if(uv3_is_packet(p,len) && p[UV3_HEADER_SIZE]==UV3_REC_LEAVE){
+        un_net_send_raw(p,len,address);return;
+    }
     uint8_t action=un_fault_next(&un_fault);
     if(action==1)return;
-    if(action==4){uint8_t corrupt[UR_PACKET_MAX];memcpy(corrupt,p,UR_SIZE(p));
-        corrupt[UR_SIZE(p)-1]^=1;un_net_send_raw(corrupt,address);return;}
-    if(action==8){
-        if(!un_fault_pending){memcpy(un_fault_packet,p,UR_SIZE(p));memcpy(un_fault_address,address,6);
+    if(action==4 && len<=UV3_PACKET_MAX){uint8_t corrupt[UV3_PACKET_MAX];memcpy(corrupt,p,len);
+        corrupt[len-1]^=1;un_net_send_raw(corrupt,len,address);return;}
+    if(action==8 && len<=UV3_PACKET_MAX){
+        if(!un_fault_pending){memcpy(un_fault_packet,p,len);un_fault_len=len;memcpy(un_fault_address,address,6);
             un_fault_due=un_now()+un_fault.delay;un_fault_pending=1;return;}
         un_fault_overflow++; /* queue full: pass through, never overwrite */
     }
-    un_net_send_raw(p,address);if(action==2)un_net_send_raw(p,address);
+    un_net_send_raw(p,len,address);if(action==2)un_net_send_raw(p,len,address);
 }
 static uint8_t un_fault_page(uint8_t p[24]){
     memset(p,0,24);ur_put32(p,un_fault.seed);ur_put32(p+4,un_fault.seen);

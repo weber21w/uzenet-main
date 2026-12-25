@@ -14,7 +14,21 @@ enum { UM_START=1,UM_POLL,UM_EXCHANGE,UM_CHAT_BEGIN,UM_CHAT_WRITE,
        UM_BARRIER,UM_END,UM_LOBBY,UM_SNAPSHOT,UM_JOIN,UM_SETTLE,
        UM_NAME_FORMAT,UM_NAME_MAP,UM_DISPLAY_NAME,UM_COMPACT_STATUS,
        UM_INPUT_SEND,UM_INPUT_READ,UM_LIVE,UM_LAST_FAILURE,UM_BURST,UM_BURST_ACK,
-       UM_SNAPSHOT_STREAM,UM_PERFORMANCE,UM_INPUT_STREAM,UM_CAPTURE_TIME, UM_SCORES };
+       UM_SNAPSHOT_STREAM,UM_PERFORMANCE,UM_INPUT_STREAM,UM_CAPTURE_TIME,UM_SCORES,
+       UM_STATUS_TEXT,UM_STATUS_ICON };
+enum { UM_ICON_NONE=0,UM_ICON_WAIT,UM_ICON_CONNECT,UM_ICON_ONLINE,
+       UM_ICON_SYNC,UM_ICON_LAG,UM_ICON_LEFT,UM_ICON_ERROR };
+enum { UM_ICON_1BPP=0,UM_ICON_2BPP=1,UM_ICON_4BPP=2 };
+#define UM_TXT_WAIT_MASK     0x03u
+#define UM_TXT_WAIT_PLAYER   0x00u
+#define UM_TXT_WAIT_OPPONENT 0x01u
+#define UM_TXT_WAIT_TEAMMATE 0x02u
+#define UM_TXT_SHOW_CODE     0x04u
+#define UM_TXT_PREFER_NAME   0x08u
+enum { UM_SEV_IDLE=0,UM_SEV_WAIT,UM_SEV_INFO,UM_SEV_RECOVERING,
+       UM_SEV_PEER_LEFT,UM_SEV_FATAL };
+enum { UM_ACT_NONE=0,UM_ACT_WAIT,UM_ACT_RETRY,UM_ACT_FIND_MATCH,
+       UM_ACT_OPEN_UNTOOL,UM_ACT_CHECK_ROM,UM_ACT_UPDATE_FW };
 enum { UM_BURST_REPLAY=1,UM_BURST_INPUT,UM_BURST_LIVE,UM_BURST_SNAPSHOT };
 #define UM_NAME_ASCII 0
 #define UM_NAME_UPPERCASE 1
@@ -30,6 +44,25 @@ enum { UM_STATUS_IDLE=0,UM_STATUS_CONNECTING,UM_STATUS_BINDING,
 #define UM_REPAIR 0x20
 #define UM_DEFER 0x40 /* START width flag; ESP holds WAIT replies. */
 #define UM_AUTO_DELAY 0x80 /* START delay byte: this bit plus maximum 0..8. */
+#define UM_START_OPT_INPUT_STREAM   0x01u /* 22nd START arg: auto-arm UN_INPUT_WRITE/FRAME */
+#define UM_START_OPT_VOICE_STREAM   0x02u /* 22nd START arg: auto-open session voice push */
+#define UM_START_OPT_NAME_PUSH      0x04u /* 22nd START arg: auto-push UN_NAME_FRAME */
+#define UM_START_OPT_INPUT_SLIM     0x08u /* 22nd START arg: slim 8-bit seq UN_INPUT_SLIM_WRITE/FRAME */
+#define UM_START_OPT_STATUS_PUSH    0x10u /* 22nd START arg: push UN_STATUS_FRAME + auto-retry NOT_READY */
+#define UM_START_OPT_JOIN_STREAM    0x20u /* 22nd START arg: stream drop-in snapshots via UN_JOIN_* */
+#define UM_START_OPT_OOB_PUSH       0x40u /* 22nd START arg: push incoming OOB/chat via UN_OOB_FRAME */
+#define UM_START_OPT_UPPERCASE_NAME 0x80u /* 22nd START arg: collapse UE_NAME_FORMAT(UPPERCASE,' ') */
+/* Exact ATmega644 @ 28.63636 MHz (U2X0=1) baud tiers: baud = 28636360 / (8 * (UBRR0 + 1)) */
+#define UM_BAUD_115200 115200UL
+#define UM_UBRR_115200 30u  /* actual 115,469 bps (+0.23%) */
+#define UM_BAUD_149148 149148UL
+#define UM_UBRR_149148 23u  /* actual 149,148 bps (exact) */
+#define UM_BAUD_255682 255682UL
+#define UM_UBRR_255682 13u  /* actual 255,682 bps (exact) */
+#define UM_BAUD_298295 298295UL
+#define UM_UBRR_298295 11u  /* actual 298,295 bps (exact) */
+#define UM_BAUD_357955 357955UL
+#define UM_UBRR_357955 9u   /* actual 357,955 bps (exact) */
 enum {UM_IDLE,UM_HIGH,UM_PULSE,UM_LOW_ACK,UM_HIGH_ACK,UM_ENTRY,UM_READY,UM_FAULT};
 typedef struct {
     UnRx rx;
@@ -70,14 +103,17 @@ uint8_t um_request(UnMinimal *s,uint8_t *body,uint8_t n);
 /* After enabling UM_SNAPSHOT_STREAM: body[3..] holds 11/22 compact state
  * bytes. Borrow n+4 bytes only until TX finishes. No pending reply or tag. */
 uint8_t um_snapshot(UnMinimal *s,uint8_t *body,uint8_t n,uint16_t epoch);
-/* Optional input/timed-state upload. body[0] is UN_INPUT_WRITE or
- * UN_TIMED_WRITE; body[1..n] is payload. Borrow n+2 bytes until TX finishes. */
+/* Optional full-duplex upload. body[0] is UN_INPUT_WRITE..UN_JOIN_WRITE
+ * (0x32..0x37); body[1..n] is payload. Borrow n+2 bytes until TX finishes. */
 uint8_t um_datagram(UnMinimal *s,uint8_t *body,uint8_t n);
 uint8_t um_retry(UnMinimal *s);
 uint8_t um_cancel(UnMinimal *s,uint8_t body[2]);
 /* Switch in-session UART baud (0 restores entry baud). Borrow body[6] until
  * reply (UN_SET_BAUD_REPLY, n==6, or UN_ERROR, n==3) AND TX complete. */
 uint8_t um_set_baud(UnMinimal *s,uint8_t body[6],uint32_t baud);
+/* Same as um_set_baud with optional PA7 TX burst cap (1..UN_ENCODED_MAX, 0=default).
+ * Borrow body[7] until reply AND TX complete. */
+uint8_t um_set_baud_cap(UnMinimal *s,uint8_t *body,uint32_t baud,uint8_t max_batch);
 /* Positive = validated response length; payload status is rx.data[2].
  * A new request is refused until an in-flight retry finishes encoding. */
 uint8_t um_byte(UnMinimal *s,uint8_t byte);

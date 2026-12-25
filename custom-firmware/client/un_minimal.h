@@ -44,6 +44,25 @@ enum { UM_STATUS_IDLE=0,UM_STATUS_CONNECTING,UM_STATUS_BINDING,
 #define UM_REPAIR 0x20
 #define UM_DEFER 0x40 /* START width flag; ESP holds WAIT replies. */
 #define UM_AUTO_DELAY 0x80 /* START delay byte: this bit plus maximum 0..8. */
+#define UM_START_OPT_INPUT_STREAM   0x01u /* 22nd START arg: auto-arm UN_INPUT_WRITE/FRAME */
+#define UM_START_OPT_VOICE_STREAM   0x02u /* 22nd START arg: auto-open session voice push */
+#define UM_START_OPT_NAME_PUSH      0x04u /* 22nd START arg: auto-push UN_NAME_FRAME */
+#define UM_START_OPT_INPUT_SLIM     0x08u /* 22nd START arg: slim 8-bit seq UN_INPUT_SLIM_WRITE/FRAME */
+#define UM_START_OPT_STATUS_PUSH    0x10u /* 22nd START arg: push UN_STATUS_FRAME + auto-retry NOT_READY */
+#define UM_START_OPT_JOIN_STREAM    0x20u /* 22nd START arg: stream drop-in snapshots via UN_JOIN_* */
+#define UM_START_OPT_OOB_PUSH       0x40u /* 22nd START arg: push incoming OOB/chat via UN_OOB_FRAME */
+#define UM_START_OPT_UPPERCASE_NAME 0x80u /* 22nd START arg: collapse UE_NAME_FORMAT(UPPERCASE,' ') */
+/* Exact ATmega644 @ 28.63636 MHz (U2X0=1) baud tiers: baud = 28636360 / (8 * (UBRR0 + 1)) */
+#define UM_BAUD_115200 115200UL
+#define UM_UBRR_115200 30u  /* actual 115,469 bps (+0.23%) */
+#define UM_BAUD_149148 149148UL
+#define UM_UBRR_149148 23u  /* actual 149,148 bps (exact) */
+#define UM_BAUD_255682 255682UL
+#define UM_UBRR_255682 13u  /* actual 255,682 bps (exact) */
+#define UM_BAUD_298295 298295UL
+#define UM_UBRR_298295 11u  /* actual 298,295 bps (exact) */
+#define UM_BAUD_357955 357955UL
+#define UM_UBRR_357955 9u   /* actual 357,955 bps (exact) */
 enum {UM_IDLE,UM_HIGH,UM_PULSE,UM_LOW_ACK,UM_HIGH_ACK,UM_ENTRY,UM_READY,UM_FAULT};
 typedef struct {
     UnRx rx;
@@ -84,8 +103,8 @@ uint8_t um_request(UnMinimal *s,uint8_t *body,uint8_t n);
 /* After enabling UM_SNAPSHOT_STREAM: body[3..] holds 11/22 compact state
  * bytes. Borrow n+4 bytes only until TX finishes. No pending reply or tag. */
 uint8_t um_snapshot(UnMinimal *s,uint8_t *body,uint8_t n,uint16_t epoch);
-/* Optional input/timed-state upload. body[0] is UN_INPUT_WRITE or
- * UN_TIMED_WRITE; body[1..n] is payload. Borrow n+2 bytes until TX finishes. */
+/* Optional full-duplex upload. body[0] is UN_INPUT_WRITE..UN_JOIN_WRITE
+ * (0x32..0x37); body[1..n] is payload. Borrow n+2 bytes until TX finishes. */
 uint8_t um_datagram(UnMinimal *s,uint8_t *body,uint8_t n);
 uint8_t um_retry(UnMinimal *s);
 uint8_t um_cancel(UnMinimal *s,uint8_t body[2]);
@@ -95,6 +114,21 @@ uint8_t um_set_baud(UnMinimal *s,uint8_t body[6],uint32_t baud);
 /* Same as um_set_baud with optional PA7 TX burst cap (1..UN_ENCODED_MAX, 0=default).
  * Borrow body[7] until reply AND TX complete. */
 uint8_t um_set_baud_cap(UnMinimal *s,uint8_t *body,uint32_t baud,uint8_t max_batch);
+/* Same as um_set_baud_cap with optional 7th-byte flags (e.g. UN_SET_BAUD_FLAG_LINK_START
+ * to pre-warm saved TLS during the AVR baud-switch settle delay). Borrow body[8]. */
+static inline uint8_t um_set_baud_warm(UnMinimal *s,uint8_t *body,uint32_t baud,
+                                       uint8_t max_batch,uint8_t flags){
+    if(s->phase!=UM_READY || s->pending || s->length || max_batch>UN_ENCODED_MAX)return 0;
+    body[0]=UN_SET_BAUD;body[1]=(uint8_t)baud;body[2]=(uint8_t)(baud>>8);
+    body[3]=(uint8_t)(baud>>16);body[4]=(uint8_t)(baud>>24);
+    body[5]=max_batch;body[6]=flags;
+    uint8_t crc=0;
+    for(uint8_t i=0;i<7u;i++){
+        crc^=body[i];
+        for(uint8_t b=0;b<8u;b++)crc=(crc&0x80u)?(uint8_t)((crc<<1)^7u):(uint8_t)(crc<<1);
+    }
+    body[7]=crc;s->tx=body;s->length=8u;s->pos=0;s->pending=3u;return 1;
+}
 /* Positive = validated response length; payload status is rx.data[2].
  * A new request is refused until an in-flight retry finishes encoding. */
 uint8_t um_byte(UnMinimal *s,uint8_t byte);

@@ -1,5 +1,5 @@
 #ifndef SOCCER_NET_COMPAT_H
 #define SOCCER_NET_COMPAT_H
-#define SOCCER_NET_COMPAT 0x0dfd4388UL
+#define SOCCER_NET_COMPAT 0xebdea1f4UL
 #define SOCCER_ROM_BUILD 4UL
 #endif

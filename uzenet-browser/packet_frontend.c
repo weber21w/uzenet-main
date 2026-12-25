@@ -20,21 +20,23 @@
 
 #define RECORD_MAX 4096
 #define QUEUE_SIZE 64
-struct record { unsigned char data[LWS_PRE + 1024]; size_t size; int binary; };
+struct record { unsigned char data[LWS_PRE + 4096]; size_t size; int binary; };
 struct session {
     struct lws *ws, *control, *udp;
     struct packet_gateway gateway;
     struct record queue[QUEUE_SIZE];
     unsigned head, count;
-    unsigned char message[1024], ipc_in[RECORD_MAX + 3], ipc_out[16384];
+    unsigned char message[4096], ipc_in[RECORD_MAX + 3], ipc_out[16384];
     size_t used, ipc_used, ipc_pending;
-    unsigned budget, control_budget;
+    unsigned budget, control_budget, rtc_budget;
     lws_usec_t budget_at, started;
     lws_usec_t ping_at;
     lws_usec_t stats_at;
     uint64_t bytes_in, bytes_out;
     int ping_pending, pong_pending;
     int initial, ready, resetting, closing, counted;
+    int has_match;
+    uint8_t match_id[8], peer_idx, local_mask;
     struct lws_context *context;
     lws_sorted_usec_list_t reap;
     char resume[33];
@@ -44,6 +46,7 @@ struct session {
 struct ws_session { struct session *session; };
 struct raw { struct session *session; int udp; };
 static struct session *recoveries[32];
+static struct session *active_sessions[32];
 static const char *origin, *control_path;
 static int room_port = 34567, connections;
 static volatile sig_atomic_t stopped;
@@ -58,7 +61,11 @@ static void close_raw(struct lws **wsi)
 }
 static void release_session(struct session *s)
 {
-    for (unsigned i=0;i<32;i++) if (recoveries[i]==s) recoveries[i]=NULL;
+    for (unsigned i=0;i<32;i++){
+        if (recoveries[i]==s) recoveries[i]=NULL;
+        if (active_sessions[i]==s) active_sessions[i]=NULL;
+    }
+    s->has_match = 0;
     /* The schedule API also supports cancellation on libwebsockets 4.0. */
     lws_sul_cancel(&s->reap);
     close_raw(&s->control); close_raw(&s->udp);
@@ -94,7 +101,7 @@ static int enqueue(struct session *s, int binary, const void *data, size_t n)
 {
     struct record *r;
     if (!s->ws) return 0;
-    if (n > 1024 || s->count == QUEUE_SIZE)
+    if (n > 4096 || s->count == QUEUE_SIZE)
         return fail(s, 1013, "Browser cannot keep up; reconnect");
     r = &s->queue[(s->head + s->count++) % QUEUE_SIZE];
     memcpy(r->data + LWS_PRE, data, n); r->size = n; r->binary = binary;
@@ -237,12 +244,35 @@ static int control_record(struct session *s, unsigned type, unsigned char *p, si
         if (!gateway_ticket(&s->gateway, p, n)) return -1;
         response[0] = 1; memcpy(response + 1, p, 68); memset(response + 33, 0, 32);
         int result=enqueue(s, 1, response, sizeof(response));
+        if(!result && !p[5] && (p[4] == 6 || p[4] == 7) && p[23]){
+            memcpy(s->match_id, p + 10, 8);
+            s->peer_idx = p[22];
+            s->local_mask = p[23];
+            s->has_match = 1;
+            for (unsigned i = 0; i < 32; i++) {
+                struct session *o = active_sessions[i];
+                if (!o || o == s || !o->ws || o->closing || o->resetting || !o->has_match) continue;
+                if (o->peer_idx == s->peer_idx || memcmp(o->match_id, s->match_id, 8)) continue;
+                char msg[128];
+                int mn = snprintf(msg, sizeof(msg),
+                                  "{\"status\":\"rtc_peer\",\"peer\":%u,\"local\":%u,\"initiator\":%u}",
+                                  (unsigned)o->peer_idx, (unsigned)s->peer_idx,
+                                  (unsigned)(s->peer_idx < o->peer_idx));
+                if (mn > 0) (void)enqueue(s, 0, msg, (size_t)mn);
+                mn = snprintf(msg, sizeof(msg),
+                              "{\"status\":\"rtc_peer\",\"peer\":%u,\"local\":%u,\"initiator\":%u}",
+                              (unsigned)s->peer_idx, (unsigned)o->peer_idx,
+                              (unsigned)(o->peer_idx < s->peer_idx));
+                if (mn > 0) (void)enqueue(o, 0, msg, (size_t)mn);
+            }
+        }
         if(!result && gateway_recovery(&s->gateway))result=remember_recovery(s);
         return result;
     }
     if (type == 6 && !n && s->resetting) {
         OPENSSL_cleanse(&s->gateway, sizeof(s->gateway));
         s->resetting = 0;
+        s->has_match = 0;
         s->can_resume=0;OPENSSL_cleanse(s->resume,sizeof s->resume);
         return enqueue(s, 0, "{\"status\":\"reset\"}", 18);
     }
@@ -278,7 +308,7 @@ static int raw_callback(struct lws *wsi, enum lws_callback_reasons reason,
     }
     if (reason == LWS_CALLBACK_RAW_RX_FILE) {
         if (r->udp) {
-            unsigned char p[130];
+            unsigned char p[320];
             unsigned i;
             /* Leave space for control records and let WebSocket writable
              * callbacks drain the bounded queue before reading another burst.
@@ -289,7 +319,10 @@ static int raw_callback(struct lws *wsi, enum lws_callback_reasons reason,
                 if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) break;
                 if (n < 0) return fail(s, 1011, "Room UDP receive failed");
                 if (!s->resetting && gateway_packet(&s->gateway, p + 1, n, 0)) {
-                    if(n==48 && p[5]==0x8c && gateway_recovery(&s->gateway))s->in_setup=p[27]==1;
+                    if (gateway_recovery(&s->gateway) &&
+                        n >= 40 && (p[1] & 0xC0u) == 0xC0u && p[11] == 0x23u && p[12] == 12u) {
+                        s->in_setup = p[19] == 1;
+                    }
                     p[0] = 2;
                     if (enqueue(s, 1, p, n + 1)) return -1;
                 }
@@ -334,6 +367,7 @@ static int ws_callback(struct lws *wsi, enum lws_callback_reasons reason,
         s=calloc(1,sizeof *s);if(!s)return -1;link->session=s;
         s->context=lws_get_context(wsi);
         s->ws = wsi; s->started = s->budget_at = s->ping_at = s->stats_at = lws_now_usecs();
+        for (unsigned i = 0; i < 32; i++) if (!active_sessions[i]) { active_sessions[i] = s; break; }
         connections++; s->counted = 1;
         if (open_session(s)) return fail(s, 1011, "Session service unavailable");
         lws_set_timer_usecs(wsi, LWS_US_PER_SEC);
@@ -346,7 +380,7 @@ static int ws_callback(struct lws *wsi, enum lws_callback_reasons reason,
         if (lws_remaining_packet_payload(wsi) || !lws_is_final_fragment(wsi)) break;
         s->bytes_in += s->used;
         if (lws_now_usecs() - s->budget_at >= LWS_US_PER_SEC) {
-            s->budget_at = lws_now_usecs(); s->budget = s->control_budget = 0;
+            s->budget_at = lws_now_usecs(); s->budget = s->control_budget = s->rtc_budget = 0;
         }
         s->budget += s->used;
         if (s->budget > 65536) return fail(s, 1008, "Network rate exceeded");
@@ -373,7 +407,45 @@ static int ws_callback(struct lws *wsi, enum lws_callback_reasons reason,
                 s->used = 0;
                 break;
             }
-            if (!s->ready || s->resetting || !lws_frame_is_binary(wsi) || !n || n > 73)
+            if (s->ready && !s->resetting && !lws_frame_is_binary(wsi)) {
+                /* Authenticated WebRTC signaling between matched browser peers only. */
+                if (!s->has_match || !n || n > 3800 || ++s->rtc_budget > 32) {
+                    s->used = 0;
+                    break;
+                }
+                struct json_tokener *tok = json_tokener_new();
+                struct json_object *obj = tok ? json_tokener_parse_ex(tok, (const char *)p, (int)n) : NULL;
+                if (tok) json_tokener_free(tok);
+                struct json_object *to_obj = NULL, *rtc_obj = NULL;
+                if (obj && json_object_is_type(obj, json_type_object) &&
+                    json_object_object_get_ex(obj, "to", &to_obj) &&
+                    json_object_is_type(to_obj, json_type_int) &&
+                    json_object_object_get_ex(obj, "rtc", &rtc_obj) &&
+                    json_object_is_type(rtc_obj, json_type_object)) {
+                    int target_peer = json_object_get_int(to_obj);
+                    if (target_peer >= 0 && target_peer < 4 && (uint8_t)target_peer != s->peer_idx) {
+                        for (unsigned i = 0; i < 32; i++) {
+                            struct session *t = active_sessions[i];
+                            if (!t || t == s || !t->ws || t->closing || t->resetting || !t->has_match) continue;
+                            if (t->peer_idx != (uint8_t)target_peer || memcmp(t->match_id, s->match_id, 8)) continue;
+                            struct json_object *fwd = json_object_new_object();
+                            if (fwd) {
+                                json_object_object_add(fwd, "status", json_object_new_string("rtc_signal"));
+                                json_object_object_add(fwd, "from", json_object_new_int((int)s->peer_idx));
+                                json_object_object_add(fwd, "rtc", json_object_get(rtc_obj));
+                                const char *js = json_object_to_json_string_ext(fwd, JSON_C_TO_STRING_PLAIN);
+                                if (js && strlen(js) <= 4096) (void)enqueue(t, 0, js, strlen(js));
+                                json_object_put(fwd);
+                            }
+                            break;
+                        }
+                    }
+                }
+                if (obj) json_object_put(obj);
+                s->used = 0;
+                break;
+            }
+            if (!s->ready || s->resetting || !lws_frame_is_binary(wsi) || !n || n > 257)
                 return fail(s, 1008, "Invalid packet record");
             if (p[0] == 2) {
                 if (!gateway_packet(&s->gateway, p + 1, n - 1, 1))
@@ -385,7 +457,7 @@ static int ws_callback(struct lws *wsi, enum lws_callback_reasons reason,
                 if (p[0] == 1) {
                     if (!gateway_control(&s->gateway, p + 1, n - 1))
                         return fail(s, 1008, "Invalid match request");
-                } else if (p[0] == 3 && n == 1) {s->resetting = 1;s->can_resume=0;}
+                } else if (p[0] == 3 && n == 1) {s->resetting = 1;s->can_resume=0;s->has_match=0;}
                 else return fail(s, 1008, "Invalid control record");
                 if (control_send(s, 3, p, n)) return -1;
             }
@@ -453,7 +525,7 @@ static int ws_callback(struct lws *wsi, enum lws_callback_reasons reason,
 }
 
 static const struct lws_protocols protocols[] = {
-    {.name = "packets", .callback = ws_callback, .per_session_data_size = sizeof(struct ws_session), .rx_buffer_size = 1024},
+    {.name = "packets", .callback = ws_callback, .per_session_data_size = sizeof(struct ws_session), .rx_buffer_size = 4096},
     {.name = "control", .callback = raw_callback, .per_session_data_size = sizeof(struct raw), .rx_buffer_size = 4096},
     {0}
 };

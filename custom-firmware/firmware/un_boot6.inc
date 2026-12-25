@@ -805,6 +805,14 @@ static void un_boot6_release_locked(void)
 #endif
     un_boot6_probe_match = 0u;
     un_boot6_released = true;
+#ifdef CONFIG_UN_DEFERRED_LINK
+    /* Bootloader 6 -> Game warm-session handoff: pre-warm the saved Room TLS
+     * tunnel while the AVR resets into the newly launched ROM (~100-300 ms). */
+    if (un_link_saved && un_link_state == UNSL_HELD) {
+        un_link_requested = true;
+        if (un_task_handle) xTaskNotifyGive(un_task_handle);
+    }
+#endif
 }
 
 static void un_boot6_io_release(void *ctx, uint8_t reason)

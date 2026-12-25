@@ -13,7 +13,7 @@ OPTS = -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=blockattackMode20 \
  -DBA_ENABLE_SOUND=1 -DBA_ENABLE_MUSIC=1 -DNO_PC_TREMOLO=1 -DNO_PC_SLIDE=1 \
  -DNO_PC_LOOP=1 -DNO_CHAN_EXPRESSION=1 -DBA_ENABLE_MOUSE=1 -DCONTROLLERS_VSYNC_READ=0 \
  -DBA_HOT_CLEAR_O2=1 -DBA_ENABLE_AI=0 -DBA_ENABLE_NETPLAY=1 -DBA_ROOM=1 \
- -DUART=2 -DUART_RX_BUFFER_SIZE=64 -DUART_TX_BUFFER_SIZE=8
+ -DUN_MINIMAL_STREAM_EXTENSIONS=1 -DUART=2 -DUART_RX_BUFFER_SIZE=64 -DUART_TX_BUFFER_SIZE=8
 LTO ?= 1
 CFLAGS = -mmcu=$(MCU) -mrelax -Os $(if $(filter 1,$(LTO)),-flto -mcall-prologues) -fomit-frame-pointer -fmerge-all-constants -g -std=gnu99 -fgnu89-inline -fsigned-char -Wall -ffunction-sections -fdata-sections -fno-toplevel-reorder -DF_CPU=28636360UL $(OPTS)
 LDFLAGS = -mmcu=$(MCU) -mrelax -Os $(if $(filter 1,$(LTO)),-flto -mcall-prologues) -ffunction-sections -fdata-sections -Wl,--gc-sections,--relax,-Map=$(GAME).map -T $(KERNEL_DIR)/uzebox_linkscript.x

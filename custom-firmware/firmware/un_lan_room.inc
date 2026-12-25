@@ -231,9 +231,9 @@ static void un_lan_room_tick(void) {
             close(cfd);
         }
     }
-    /* 2. Pump incoming UNR2 UDP datagrams (bounded budget per worker pass) */
+    /* 2. Pump incoming UNR2/UV3 UDP datagrams (bounded budget per worker pass) */
     if (ulr_udp_fd >= 0) {
-        uint8_t pkt[UR_PACKET_MAX];
+        uint8_t pkt[UV3_PACKET_MAX];
         for (unsigned n = 0; n < 16u; n++) {
             struct sockaddr_in src;
             socklen_t slen = sizeof(src);

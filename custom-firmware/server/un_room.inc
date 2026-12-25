@@ -10,6 +10,7 @@
 #include <ctype.h>
 #include "../src/un_relay.c"
 #define UR_ROOMS 32
+#define UR_SPECTATORS 2
 #define UR_LIFETIME_US (3600ULL*1000000)
 typedef struct {
     uint8_t used,mask,key[32],identity[32],nonce[4],bound,challenge[8],protocol;
@@ -21,6 +22,9 @@ typedef struct {
     UrReplay oob_replay;
     uint32_t oob_seq;
     uint64_t oob_at;
+    UrReplay voice_replay;
+    uint32_t voice_seq;
+    uint64_t voice_at;
     uint32_t lobby_nonce;
     uint16_t lobby_epoch;
     uint8_t lobby_action,lobby_error;
@@ -47,6 +51,7 @@ typedef struct {
     uint8_t arena_pads[4],arena_world[44];
     UrHistory history;
     UrRoomPeer peer[4];
+    UrRoomPeer spec[UR_SPECTATORS];
 } UrRoom;
 static uint64_t ur_now_us(void) {
 #ifdef UN_ROOM_TEST_CLOCK
@@ -88,7 +93,8 @@ static int ur_room_is_doom(const UrRoom *r){
     return !memcmp(r->config,"DOOM4NET",8) && r->config[17]==4 && r->config[18]==0x13;
 }
 int ur_mac(const uint8_t key[32],uint8_t domain,const uint8_t *body,size_t bytes,uint8_t tag[16]) {
-    uint8_t input[UR_PACKET_MAX-15],output[32];unsigned n=0;
+    uint8_t input[UV3_PACKET_MAX+1],output[32];unsigned n=0;
+    if(bytes+1>sizeof(input))return 0;
     input[0]=domain;memcpy(input+1,body,bytes);
     if(!HMAC(EVP_sha256(),key,32,input,bytes+1,output,&n) || n!=32)return 0;
     memcpy(tag,output,16);return 1;
@@ -96,18 +102,24 @@ int ur_mac(const uint8_t key[32],uint8_t domain,const uint8_t *body,size_t bytes
 static int ur_same_addr(const struct sockaddr_in *a,const struct sockaddr_in *b) {
     return a->sin_port==b->sin_port && a->sin_addr.s_addr==b->sin_addr.s_addr;
 }
+static void ur_room_send_peer(UrRoom *r,UrRoomPeer *p,unsigned peer_id,uint8_t type,uint32_t frame,
+                              uint8_t mask,const uint8_t pads[8],const struct sockaddr_in *to) {
+    uint8_t packet[UV3_PACKET_MAX],samples[32],width=r->history.width;
+    if(type==UR_FRAME && p->protocol==UR_PROFILE_REDUNDANT){width=ur_samples(&r->history,frame,mask,samples,1);pads=samples;}
+    if(p->seq==UINT32_MAX){if(p->mask){r->ended=1;r->ended_at=ur_now_us();}return;}
+    int out_n=uv3_seal_fields(packet,p->key,UV3_FLAG_S2C,r->match,(uint8_t)peer_id,type,++p->seq,frame,mask,width,pads,NULL,0);
+    if(out_n>0)(void)sendto(udp_fd,packet,(size_t)out_n,MSG_DONTWAIT,(const struct sockaddr*)to,sizeof(*to));
+}
 static void ur_room_send(UrRoom *r,unsigned peer,uint8_t type,uint32_t frame,
                          uint8_t mask,const uint8_t pads[8],const struct sockaddr_in *to) {
-    uint8_t packet[UR_PACKET_MAX],samples[32],width=r->history.width;UrRoomPeer *p=&r->peer[peer];
-    if(type==UR_FRAME && p->protocol==UR_PROFILE_REDUNDANT){width=ur_samples(&r->history,frame,mask,samples,1);pads=samples;}
-    if(p->seq==UINT32_MAX){r->ended=1;r->ended_at=ur_now_us();return;}
-    if(ur_seal(packet,p->key,1,r->match,(uint8_t)peer,type,++p->seq,frame,mask,width,pads))
-        (void)sendto(udp_fd,packet,UR_SIZE(packet),MSG_DONTWAIT,(const struct sockaddr*)to,sizeof(*to));
+    ur_room_send_peer(r,&r->peer[peer],peer,type,frame,mask,pads,to);
 }
 static void ur_room_end(UrRoom *r,uint64_t now) {
     unsigned i;r->ended=1;r->ended_at=now;
     for(i=0;i<4;i++)if(r->peer[i].used && r->peer[i].bound)
         ur_room_send(r,i,UR_END,0,0,NULL,&r->peer[i].addr);
+    for(i=0;i<UR_SPECTATORS;i++)if(r->spec[i].used && r->spec[i].bound)
+        ur_room_send_peer(r,&r->spec[i],i,UR_END,0,0,NULL,&r->spec[i].addr);
 }
 static uint8_t ur_room_bound(const UrRoom *r){
     uint8_t mask=0;for(unsigned i=0;i<4;i++)if(r->peer[i].used && r->peer[i].bound)mask|=r->peer[i].mask;
@@ -143,12 +155,12 @@ static void ur_room_live_leave(UrRoom *r,unsigned seat,uint64_t now){
 }
 #include "un_room_recovery.inc"
 #include "un_room_rejoin.inc"
-static void ur_room_lobby(UrRoom *r,unsigned seat,const uint8_t *packet){
-    UrRoomPeer *p=&r->peer[seat];uint8_t action=packet[24],error=0;
-    uint16_t epoch=(uint16_t)packet[25]|((uint16_t)packet[26]<<8);uint32_t nonce=ur_get32(packet+18);
-    if(action>3 || packet[22])return;
+static void ur_room_lobby(UrRoom *r,unsigned seat,const UrV3Decoded *m){
+    UrRoomPeer *p=&r->peer[seat];uint8_t action=m->pads[0],error=0;
+    uint16_t epoch=(uint16_t)m->pads[1]|((uint16_t)m->pads[2]<<8);uint32_t nonce=m->frame;
+    if(action>3 || m->mask)return;
     if(!r->active){if(un_recovery_enabled(r->config))ur_room_roster(r,seat,nonce,action?1:0);return;}
-    for(unsigned i=27;i<32;i++)if(packet[i])return;
+    for(unsigned i=3;i<8;i++)if(m->pads[i])return;
     if(action){
         if(!nonce || nonce<p->lobby_nonce)error=1;
         else if(nonce==p->lobby_nonce){error=p->lobby_error;if(action!=p->lobby_action || epoch!=p->lobby_epoch)error=1;}
@@ -186,6 +198,9 @@ static void ur_room_expire(uint64_t now) {
     for(i=0;i<UR_ROOMS;i++){
         UrRoom *r=&ur_rooms[i];if(!r->used)continue;
         if(r->ended){if(now-r->ended_at>2000000){free(r->arena);OPENSSL_cleanse(r,sizeof(*r));}continue;}
+        for(j=0;j<UR_SPECTATORS;j++)if(r->spec[j].used &&
+            now-r->spec[j].last_seen>(r->spec[j].orphaned?4000000u:15000000u))
+            OPENSSL_cleanse(&r->spec[j],sizeof(r->spec[j]));
         if(r->arena){
             for(j=0;j<4;j++)if(r->peer[j].used && now-r->peer[j].last_seen>3000000)ur_arena_leave(r,j);
             ur_arena_tick(r,now);continue;
@@ -218,7 +233,10 @@ static void ur_room_close(client_t *c) {
     unsigned i,j;
     if(!c->using_tls || !c->has_client_certificate)return;
     pthread_mutex_lock(&ur_lock);
-    for(i=0;i<UR_ROOMS;i++)if(ur_rooms[i].used && !ur_rooms[i].ended)
+    for(i=0;i<UR_ROOMS;i++)if(ur_rooms[i].used && !ur_rooms[i].ended){
+        for(j=0;j<UR_SPECTATORS;j++)if(ur_rooms[i].spec[j].used && !memcmp(ur_rooms[i].spec[j].identity,c->client_pubkey_sha256,32)){
+            OPENSSL_cleanse(&ur_rooms[i].spec[j],sizeof(ur_rooms[i].spec[j]));
+        }
         for(j=0;j<4;j++)if(ur_rooms[i].peer[j].used && !memcmp(ur_rooms[i].peer[j].identity,c->client_pubkey_sha256,32)){
             if(UR_REJOIN_CONFIG(ur_rooms[i].config) && ur_rooms[i].peer[j].control!=c)continue;
             if(ur_rooms[i].peer[j].bot_control && ur_rooms[i].peer[j].bot_control!=c)continue;
@@ -234,6 +252,7 @@ static void ur_room_close(client_t *c) {
             }else ur_room_end(&ur_rooms[i],ur_now_us());
             break;
         }
+    }
     pthread_mutex_unlock(&ur_lock);
 }
 /* The TLS connection ended without UR_CLOSE. Its seats in waiting rooms may
@@ -250,10 +269,13 @@ static void ur_room_orphan(client_t *c) {
     }
     pthread_mutex_unlock(&g_lock);
     pthread_mutex_lock(&ur_lock);
-    for(i=0;i<UR_ROOMS;i++)if(ur_rooms[i].used && !ur_rooms[i].ended && !ur_rooms[i].started && !ur_rooms[i].arena &&
-        !UR_REJOIN_CONFIG(ur_rooms[i].config))
-        for(j=0;j<4;j++)if(ur_rooms[i].peer[j].used && !ur_rooms[i].peer[j].bot_control &&
-            !memcmp(ur_rooms[i].peer[j].identity,c->client_pubkey_sha256,32))ur_rooms[i].peer[j].orphaned=1;
+    for(i=0;i<UR_ROOMS;i++)if(ur_rooms[i].used && !ur_rooms[i].ended){
+        for(j=0;j<UR_SPECTATORS;j++)if(ur_rooms[i].spec[j].used &&
+            !memcmp(ur_rooms[i].spec[j].identity,c->client_pubkey_sha256,32))ur_rooms[i].spec[j].orphaned=1;
+        if(!ur_rooms[i].started && !ur_rooms[i].arena && !UR_REJOIN_CONFIG(ur_rooms[i].config))
+            for(j=0;j<4;j++)if(ur_rooms[i].peer[j].used && !ur_rooms[i].peer[j].bot_control &&
+                !memcmp(ur_rooms[i].peer[j].identity,c->client_pubkey_sha256,32))ur_rooms[i].peer[j].orphaned=1;
+    }
     pthread_mutex_unlock(&ur_lock);
 }
 static void ur_room_issue_ticket(client_t *c,const uint8_t request[UR_REQUEST],uint8_t reply[UR_TICKET],const uint8_t *target) {
@@ -272,8 +294,9 @@ static void ur_room_issue_ticket(client_t *c,const uint8_t request[UR_REQUEST],u
        ((request[1]==UR_PROFILE_LOBBY || request[1]==UR_PROFILE_READYSTART || request[1]==UR_PROFILE_LIVE)!=!!(cfg[18]&UR_LOBBY)) ||
        ((request[1]==UR_PROFILE_DROPIN || request[1]==UR_PROFILE_READYSTART)!=!!(cfg[18]&UR_DROPIN)) ||
        (request[1]==UR_PROFILE_REDUNDANT)!=!!(cfg[18]&UR_REDUNDANT) ||
-       !cfg[16] || cfg[16]>4 || cfg[17]<2 || cfg[17]>4 || cfg[16]>cfg[17] ||
-       ((cfg[18]&~UR_WIDTH_FLAGS)<1 || (cfg[18]&~UR_WIDTH_FLAGS)>((cfg[18]&UR_REDUNDANT)?2:4)) ||
+       (!cfg[16] && (request[1]!=UR_PROFILE && request[1]!=UR_PROFILE_REDUNDANT)) ||
+       cfg[16]>4 || cfg[17]<2 || cfg[17]>4 || cfg[16]>cfg[17] ||
+       ((cfg[18]&~UR_WIDTH_FLAGS)<1 || (cfg[18]&~UR_WIDTH_FLAGS)>4) ||
        (UR_IS_READYSTART(cfg[18]) ? (cfg[16]!=1 || cfg[17]!=4 || (cfg[18]&UR_WIDTH_FLAGS)!=UR_READYSTART) :
        (((cfg[18]&UR_LOBBY) && (cfg[16]!=1 || cfg[17]!=4 || (cfg[18]!=(UR_LOBBY|1) && !UR_IS_LIVE(cfg[18])))) ||
        ((cfg[18]&UR_DROPIN) && !UR_DROPIN_CONFIG(cfg)))))return;
@@ -281,7 +304,7 @@ static void ur_room_issue_ticket(client_t *c,const uint8_t request[UR_REQUEST],u
     const char *advertise=getenv("UZENET_UN_RELAY_IPV4");
     if(advertise && inet_pton(AF_INET,advertise,&endpoint.sin_addr)!=1)return;
     if(!endpoint.sin_addr.s_addr)return;
-    if(target && (request[0]!=UR_OPEN || !ur_room_bot_allowed(c)))return;
+    if(target && (request[0]!=UR_OPEN || !cfg[16] || !ur_room_bot_allowed(c)))return;
     pthread_mutex_lock(&ur_lock);ur_room_expire(now);
     /* UzeSpy is a browser, never a gameplay peer. Its public selection hint
      * survives TLS/ROM reload and constrains the real game's normal OPEN. */
@@ -297,7 +320,16 @@ static void ur_room_issue_ticket(client_t *c,const uint8_t request[UR_REQUEST],u
     }
     if(un_snapshot_arena(cfg) && !ur_arena_engine())goto done;
     /* One live lease per physical certificate, with idempotent setup retries. */
-    for(i=0;i<UR_ROOMS;i++)if(ur_rooms[i].used && !ur_rooms[i].ended)
+    for(i=0;i<UR_ROOMS;i++)if(ur_rooms[i].used && !ur_rooms[i].ended){
+        for(j=0;j<UR_SPECTATORS;j++)if(ur_rooms[i].spec[j].used && !memcmp(ur_rooms[i].spec[j].identity,c->client_pubkey_sha256,32)){
+            room=&ur_rooms[i];peer=&room->spec[j];
+            if(choice && memcmp(choice->match,room->match,8)){reply[5]=3;goto done;}
+            if(room->browser_pool!=pool || peer->protocol!=request[1] || memcmp(peer->nonce,request+21,4) ||
+               memcmp(room->config,cfg,16) || room->config[17]!=cfg[17] || room->config[18]!=cfg[18] || cfg[16]!=0){
+                reply[5]=3;goto done;
+            }
+            peer->orphaned=0;peer->last_seen=now;pi=(int)j;goto ticket;
+        }
         for(j=0;j<4;j++)if(ur_rooms[i].peer[j].used && !memcmp(ur_rooms[i].peer[j].identity,c->client_pubkey_sha256,32)){
             if(ur_rooms[i].peer[j].bot_control && ur_rooms[i].peer[j].bot_control!=c)continue;
             room=&ur_rooms[i];peer=&room->peer[j];
@@ -320,6 +352,33 @@ static void ur_room_issue_ticket(client_t *c,const uint8_t request[UR_REQUEST],u
                __builtin_popcount(peer->mask)!=cfg[16]){reply[5]=3;goto done;}
             peer->orphaned=0;peer->last_seen=now;pi=(int)j;goto ticket;
         }
+    }
+    if(!cfg[16]){
+        /* Read-only spectator: attach to a live or waiting matching room; never create a room. */
+        int fallback=-1;
+        for(i=0;i<UR_ROOMS;i++){
+            UrRoom *cand=&ur_rooms[i];
+            if(!cand->used || cand->ended || cand->browser_pool!=pool)continue;
+            if(choice && memcmp(choice->match,cand->match,8))continue;
+            if(memcmp(cand->config,cfg,16) || cand->config[17]!=cfg[17] || cand->config[18]!=cfg[18])continue;
+            int slot=-1;
+            for(j=0;j<UR_SPECTATORS;j++)if(!cand->spec[j].used){slot=(int)j;break;}
+            if(slot<0)continue;
+            if(cand->started){ri=(int)i;pi=slot;break;}
+            if(fallback<0){fallback=(int)i;pi=slot;}
+        }
+        if(ri<0)ri=fallback;
+        if(ri<0){reply[5]=4;goto done;}
+        room=&ur_rooms[ri];
+        uint8_t skey[32];
+        if(RAND_bytes(skey,sizeof(skey))!=1)goto done;
+        peer=&room->spec[pi];
+        memset(peer,0,sizeof(*peer));peer->control=c;
+        memcpy(peer->key,skey,sizeof(skey));OPENSSL_cleanse(skey,sizeof(skey));
+        peer->used=1;peer->mask=0;peer->protocol=request[1];peer->last_seen=peer->bucket_time=now;peer->tokens=32;
+        memcpy(peer->identity,c->client_pubkey_sha256,32);memcpy(peer->nonce,request+21,4);
+        goto ticket;
+    }
     uint64_t admission_deadline=now+5000000;
 find_room:
     ri=-1;
@@ -423,102 +482,198 @@ static unsigned ur_room_bot_records(uint8_t *reply){
     }
     pthread_mutex_unlock(&ur_lock);return UR_BOT_LIST_HEADER+reply[6]*UR_BOT_LIST_RECORD;
 }
-static void ur_room_oob(UrRoom *r,unsigned source,const uint8_t *packet,int n,uint64_t now){
-    UrRoomPeer *p=&r->peer[source];uint8_t target=packet[22],type=packet[4];
-    if(un_recovery_enabled(r->config) && packet[29]==3){
+static void ur_room_voice_fanout(UrRoom *r,unsigned source,const uint8_t *vrec,uint8_t vlen,uint8_t skip_routes,uint64_t now){
+    UrRoomPeer *p=&r->peer[source];
+    if(!r->started || r->ended || !vrec || vlen<UV3_VOICE_HDR_SIZE || vlen>UV3_VOICE_MAX_REC)return;
+    uint64_t period=8000u; /* ~125 pps burst 8 per peer */
+    if(p->voice_at>now && p->voice_at-now>7u*period)return;
+    p->voice_at=(p->voice_at>now?p->voice_at:now)+period;
+    uint8_t stamped[UV3_VOICE_MAX_REC];
+    memcpy(stamped,vrec,vlen);
+    stamped[0]=(uint8_t)source;
+    for(unsigned j=0;j<4;j++){
+        if(j==source || (skip_routes&(1u<<j)))continue;
+        UrRoomPeer *to=&r->peer[j];
+        if(!to->used || !to->bound)continue;
+        if((p->protocol==UR_PROFILE_LOBBY || p->protocol==UR_PROFILE_DROPIN) && !(r->active&to->mask))continue;
+        if(to->voice_seq==UINT32_MAX)continue;
+        uint8_t out[UV3_PACKET_MAX];
+        int out_n=uv3_seal_voice_only(out,to->key,UV3_FLAG_S2C,r->match,(uint8_t)j,++to->voice_seq,stamped,vlen);
+        if(out_n>0)(void)sendto(udp_fd,out,(size_t)out_n,MSG_DONTWAIT,(const struct sockaddr*)&to->addr,sizeof(to->addr));
+    }
+    for(unsigned s=0;s<UR_SPECTATORS;s++){
+        UrRoomPeer *sp=&r->spec[s];
+        if(!sp->used || !sp->bound || sp->voice_seq==UINT32_MAX)continue;
+        uint8_t out[UV3_PACKET_MAX];
+        int out_n=uv3_seal_voice_only(out,sp->key,UV3_FLAG_S2C,r->match,(uint8_t)s,++sp->voice_seq,stamped,vlen);
+        if(out_n>0)(void)sendto(udp_fd,out,(size_t)out_n,MSG_DONTWAIT,(const struct sockaddr*)&sp->addr,sizeof(sp->addr));
+    }
+}
+static void ur_room_oob(UrRoom *r,unsigned source,const UrV3Decoded *m,uint64_t now){
+    UrRoomPeer *p=&r->peer[source];uint8_t target=m->mask,type=m->type;
+    if(un_recovery_enabled(r->config) && m->pads[5]==3){
         if(r->started && !r->ended && type==UR_OOB && !target &&
-           (packet[23]&63)==r->history.width && ur_get32(packet+18) &&
-           ur_open(packet,n,p->key,6,r->match,&p->oob_replay))ur_recovery_state(r,source,packet,n,now);
+           (m->width&63)==r->history.width && m->frame)ur_recovery_state(r,source,m,now);
         return;
     }
     if(!r->started || r->ended || (type!=UR_OOB && type!=UR_OOB_ACK) ||
-       (packet[23]&63)!=r->history.width || !target || target>8 || (target&(target-1)) ||
-       (target&(1u<<source)) || !ur_get32(packet+18) ||
-       !ur_open(packet,n,p->key,6,r->match,&p->oob_replay))return;
-    if(un_recovery_enabled(r->config) && ((uint16_t)packet[30]|((uint16_t)packet[31]<<8))!=r->recovery.generation)return;
+       (m->width&63)!=r->history.width || !target || target>8 || (target&(target-1)) ||
+       (target&(1u<<source)) || !m->frame)return;
+    if(un_recovery_enabled(r->config) && ((uint16_t)m->pads[6]|((uint16_t)m->pads[7]<<8))!=r->recovery.generation)return;
     if(UR_REJOIN_CONFIG(r->config) &&
-       (((uint16_t)packet[30]|((uint16_t)packet[31]<<8))!=r->epoch || !(r->active&p->mask)))return;
+       (((uint16_t)m->pads[6]|((uint16_t)m->pads[7]<<8))!=r->epoch || !(r->active&p->mask)))return;
     if((p->protocol==UR_PROFILE_LOBBY || p->protocol==UR_PROFILE_DROPIN) && !(r->active&p->mask))return;
     for(unsigned i=0;i<4;i++)if(target==(1u<<i) && r->peer[i].used && r->peer[i].bound &&
         ((p->protocol!=UR_PROFILE_LOBBY && p->protocol!=UR_PROFILE_DROPIN) || (r->active&r->peer[i].mask))){
-        UrRoomPeer *to=&r->peer[i];uint8_t out[UR_PACKET_MAX];
+        UrRoomPeer *to=&r->peer[i];
         uint8_t seats=type==UR_OOB?to->mask:p->mask;
-        if(!packet[28] || (packet[28]&~seats))return;
+        if(!m->pads[4] || (m->pads[4]&~seats))return;
         if(!ur_oob_rate_take(&p->oob_at,now))return;
         if(to->oob_seq==UINT32_MAX){ur_room_end(r,now);return;}
         p->last_seen=now;
-        if(ur_seal(out,to->key,7,r->match,i,type==UR_OOB?UR_OOB_FROM:UR_OOB_ACK_FROM,
-            ++to->oob_seq,ur_get32(packet+18),(source<<4)|p->mask,packet[23],packet+24))
-            (void)sendto(udp_fd,out,UR_SIZE(out),MSG_DONTWAIT,(const struct sockaddr*)&to->addr,sizeof(to->addr));
+        uint8_t out[UV3_PACKET_MAX];
+        int out_n=uv3_seal_fields(out,to->key,UV3_FLAG_S2C|UV3_FLAG_OOB,r->match,(uint8_t)i,
+            type==UR_OOB?UR_OOB_FROM:UR_OOB_ACK_FROM,++to->oob_seq,m->frame,
+            (uint8_t)((source<<4)|p->mask),m->width,m->pads,NULL,0);
+        if(out_n>0)(void)sendto(udp_fd,out,(size_t)out_n,MSG_DONTWAIT,(const struct sockaddr*)&to->addr,sizeof(to->addr));
         return;
     }
 }
 static int ur_room_datagram(const uint8_t *packet,int n,const struct sockaddr_in *src) {
     unsigned i,j;uint64_t now=ur_now_us();uint8_t error[8]={1};
-    if(n<4 || memcmp(packet,"UNR2",4))return 0;
-    if(n<UR_PACKET || n>UR_PACKET_MAX || packet[5]>=4)return 1;
+    if(!uv3_is_packet(packet,(size_t)n))return 0;
+    uint8_t seat=uv3_peer(packet[0]);
     pthread_mutex_lock(&ur_lock);ur_room_expire(now);
     for(i=0;i<UR_ROOMS;i++){
-        UrRoom *r=&ur_rooms[i];UrRoomPeer *p=&r->peer[packet[5]];uint32_t frame=ur_get32(packet+18),old_high=p->replay.high;
-        if(!r->used || memcmp(r->match,packet+6,8) || !p->used)continue;
-        if(p->reserved_until)break; /* Revoked leases cannot authenticate again. */
-        if(packet[4]!=UR_HELLO && packet[4]!=UR_CONFIRM && (!p->bound || !ur_same_addr(src,&p->addr)))break;
-        if(UR_IS_OOB(packet[4])){ur_room_oob(r,packet[5],packet,n,now);break;}
-        if(packet[4]==UR_CONFIRM && (!p->challenge_until || !ur_same_addr(src,&p->candidate)))break;
-        if((n>UR_PACKET && p->protocol!=UR_PROFILE_REDUNDANT && !((p->protocol==UR_PROFILE || p->protocol==UR_PROFILE_READYSTART || p->protocol==UR_PROFILE_DROPIN) && UR_IS_INPUT(packet[4]) && r->history.width>2 && !(packet[23]>>6))) || !ur_open(packet,(size_t)n,p->key,0,r->match,&p->replay))break;
+        UrRoom *r=&ur_rooms[i];
+        if(!r->used || memcmp(r->match,packet+2,4))continue;
+        UrRoomPeer *p=&r->peer[seat];
+        uint8_t flags=(uint8_t)(packet[0]&0x0Fu);
+        if(flags&(UV3_FLAG_S2C|UV3_FLAG_DIRECT))break;
+        UrV3Decoded dec;
+        if(flags&UV3_FLAG_VOICE_ONLY){
+            if(!p->used || p->reserved_until || !p->bound || !ur_same_addr(src,&p->addr))break;
+            if(!uv3_open(packet,(size_t)n,p->key,UV3_FLAG_VOICE_ONLY,r->match,r->history.width,&p->voice_replay,&dec))break;
+            p->last_seen=now;
+            if(dec.has_voice)ur_room_voice_fanout(r,seat,dec.voice,dec.voice_len,0,now);
+            break;
+        }
+        if(flags&UV3_FLAG_OOB){
+            if(!p->used || p->reserved_until || !p->bound || !ur_same_addr(src,&p->addr))break;
+            if(!uv3_open(packet,(size_t)n,p->key,UV3_FLAG_OOB,r->match,r->history.width,&p->oob_replay,&dec))break;
+            if(dec.has_primary)ur_room_oob(r,seat,&dec,now);
+            break;
+        }
+        uint8_t rec0=packet[UV3_HEADER_SIZE];
+        int is_spec=0,opened=0;
+        uint32_t old_high=0;
+        if(p->used && !p->reserved_until &&
+           (rec0==UV3_REC_HELLO || rec0==UV3_REC_CONFIRM || (p->bound && ur_same_addr(src,&p->addr))) &&
+           (rec0!=UV3_REC_CONFIRM || (p->challenge_until && ur_same_addr(src,&p->candidate)))){
+            old_high=p->replay.high;
+            opened=uv3_open(packet,(size_t)n,p->key,0u,r->match,r->history.width,&p->replay,&dec);
+        }
+        if(!opened && seat<UR_SPECTATORS && r->spec[seat].used){
+            UrRoomPeer *sp=&r->spec[seat];
+            if((rec0==UV3_REC_HELLO || rec0==UV3_REC_CONFIRM || (sp->bound && ur_same_addr(src,&sp->addr))) &&
+               (rec0!=UV3_REC_CONFIRM || (sp->challenge_until && ur_same_addr(src,&sp->candidate)))){
+                old_high=sp->replay.high;
+                opened=uv3_open(packet,(size_t)n,sp->key,0u,r->match,r->history.width,&sp->replay,&dec);
+                if(opened){p=sp;is_spec=1;}
+            }
+        }
+        if(!opened || !dec.has_primary)break;
+        if(is_spec){
+            uint64_t add=(now-p->bucket_time)/4000;
+            if(add){p->tokens=(unsigned)(add+p->tokens>32?32:add+p->tokens);p->bucket_time=now;}
+            if(!p->tokens)break;
+            p->tokens--;
+            if((dec.width&63)!=r->history.width || (dec.width>>6))break;
+            if(r->ended){if(p->bound && ur_same_addr(src,&p->addr))ur_room_send_peer(r,p,seat,UR_END,0,0,NULL,src);break;}
+            if(dec.type==UR_HELLO){
+                if(dec.seq<=old_high || dec.mask || dec.frame)break;
+                if(RAND_bytes(p->challenge,8)!=1)break;
+                p->candidate=*src;p->challenge_until=now+2000000;p->last_seen=now;
+                ur_room_send_peer(r,p,seat,UR_CHALLENGE,0,0,p->challenge,src);break;
+            }
+            if(dec.type==UR_CONFIRM){
+                if(!p->challenge_until || now>p->challenge_until || !ur_same_addr(src,&p->candidate) ||
+                   dec.mask || dec.frame || CRYPTO_memcmp(dec.pads,p->challenge,8))break;
+                p->addr=*src;p->bound=1;p->last_seen=now;
+                ur_room_send_peer(r,p,seat,UR_BOUND,0,0,NULL,src);
+                if(r->started)ur_room_send_peer(r,p,seat,UR_READY,0,0,NULL,src);
+                break;
+            }
+            if(!p->bound || !ur_same_addr(src,&p->addr))break;
+            p->last_seen=now;
+            if(dec.type==UR_PING)ur_room_send_peer(r,p,seat,r->started?UR_READY:UR_BOUND,0,0,NULL,src);
+            else if(dec.type==UR_LEAVE && !dec.mask && !dec.frame)OPENSSL_cleanse(p,sizeof(*p));
+            else if(dec.type==UR_FETCH && !dec.mask && r->started){
+                UrFrame *f=ur_frame(&r->history,dec.frame,1);
+                if(f)ur_room_send_peer(r,p,seat,UR_FRAME,dec.frame,f->mask,f->pads,src);
+                else ur_room_send_peer(r,p,seat,UR_ERROR,dec.frame,0,error,src);
+            }
+            break;
+        }
+        if((dec.width>>6) && p->protocol!=UR_PROFILE_REDUNDANT)break;
+        if(dec.has_voice && p->bound && ur_same_addr(src,&p->addr)){
+            uint8_t skip=(dec.type==UR_INPUT_DIRECT)?(dec.mask>>4):0;
+            ur_room_voice_fanout(r,seat,dec.voice,dec.voice_len,skip,now);
+        }
+        uint32_t frame=dec.frame;
         uint64_t add=(now-p->bucket_time)/4000;
         if(add){p->tokens=(unsigned)(add+p->tokens>32?32:add+p->tokens);p->bucket_time=now;}
         if(!p->tokens)break;
         p->tokens--;
-        if((packet[23]&63)!=r->history.width)break;
-        if(r->ended){if(p->bound && ur_same_addr(src,&p->addr))ur_room_send(r,packet[5],UR_END,0,0,NULL,src);break;}
-        if(packet[4]==UR_HELLO){
-            if(ur_get32(packet+14)<=old_high || packet[22] || frame)break;
+        if((dec.width&63)!=r->history.width)break;
+        if(r->ended){if(p->bound && ur_same_addr(src,&p->addr))ur_room_send(r,seat,UR_END,0,0,NULL,src);break;}
+        if(dec.type==UR_HELLO){
+            if(dec.seq<=old_high || dec.mask || frame)break;
             if(RAND_bytes(p->challenge,8)!=1)break;
             p->candidate=*src;p->challenge_until=now+2000000;p->last_seen=now;
-            ur_room_send(r,packet[5],UR_CHALLENGE,0,0,p->challenge,src);break;
+            ur_room_send(r,seat,UR_CHALLENGE,0,0,p->challenge,src);break;
         }
-        if(packet[4]==UR_CONFIRM){
+        if(dec.type==UR_CONFIRM){
             if(!p->challenge_until || now>p->challenge_until || !ur_same_addr(src,&p->candidate) ||
-               packet[22] || frame || CRYPTO_memcmp(packet+24,p->challenge,8))break;
+               dec.mask || frame || CRYPTO_memcmp(dec.pads,p->challenge,8))break;
             if(!p->bound || !ur_same_addr(src,&p->addr))p->generation++;
             p->addr=*src;p->bound=1;p->last_seen=now;
-            ur_room_send(r,packet[5],UR_BOUND,0,0,NULL,src);
-            if(un_recovery_enabled(r->config))ur_recovery_bound(r,packet[5],now);
+            ur_room_send(r,seat,UR_BOUND,0,0,NULL,src);
+            if(un_recovery_enabled(r->config))ur_recovery_bound(r,seat,now);
         }else if(!p->bound || !ur_same_addr(src,&p->addr))break;
         p->last_seen=now;
         if(r->arena){
-            if(packet[4]==UR_CONFIRM || packet[4]==UR_PING){
-                ur_room_send(r,packet[5],UR_READY,0,0,NULL,src);ur_arena_roster(r);break;
+            if(dec.type==UR_CONFIRM || dec.type==UR_PING){
+                ur_room_send(r,seat,UR_READY,0,0,NULL,src);ur_arena_roster(r);break;
             }
-            if(packet[4]==UR_LEAVE && !packet[22] && !frame){ur_arena_leave(r,packet[5]);break;}
-            if(packet[4]==UR_INPUT && packet[22]==p->mask && frame &&
-               frame>r->arena_input_seq[packet[5]] && packet[26]<=7 &&
-               !(packet[27]|packet[28]|packet[29]|packet[30]|packet[31]) &&
-               ((uint16_t)packet[24]|((uint16_t)packet[25]<<8))==r->epoch){
-                r->arena_input_seq[packet[5]]=frame;r->arena_pads[packet[5]]=packet[26];
-                r->arena_input_at[packet[5]]=now;
+            if(dec.type==UR_LEAVE && !dec.mask && !frame){ur_arena_leave(r,seat);break;}
+            if(dec.type==UR_INPUT && dec.mask==p->mask && frame &&
+               frame>r->arena_input_seq[seat] && dec.pads[2]<=7 &&
+               !(dec.pads[3]|dec.pads[4]|dec.pads[5]|dec.pads[6]|dec.pads[7]) &&
+               ((uint16_t)dec.pads[0]|((uint16_t)dec.pads[1]<<8))==r->epoch){
+                r->arena_input_seq[seat]=frame;r->arena_pads[seat]=dec.pads[2];
+                r->arena_input_at[seat]=now;
             }
             break; /* Players never submit world states or govern the arena. */
         }
         if(p->protocol==UR_PROFILE_LIVE){
             r->started=1;ur_room_live_roster(r,now);
-            if(packet[4]==UR_CONFIRM || packet[4]==UR_PING){ur_room_send(r,packet[5],UR_READY,0,0,NULL,src);ur_room_roster(r,packet[5],0,0);break;}
-            if(packet[4]==UR_LOBBY_REQUEST){
-                ur_room_lobby(r,packet[5],packet);
+            if(dec.type==UR_CONFIRM || dec.type==UR_PING){ur_room_send(r,seat,UR_READY,0,0,NULL,src);ur_room_roster(r,seat,0,0);break;}
+            if(dec.type==UR_LOBBY_REQUEST){
+                ur_room_lobby(r,seat,&dec);
                 for(j=0;j<4;j++)if(r->peer[j].used && r->peer[j].bound)ur_room_roster(r,j,0,0);
                 break;
             }
-            if(packet[4]==UR_LEAVE && !packet[22] && !frame){ur_room_live_leave(r,packet[5],now);break;}
-            if(packet[4]==UR_INPUT && r->phase && packet[22]==p->mask && frame &&
-               packet[26]<16 && !packet[31] &&
-               ((uint16_t)packet[24]|((uint16_t)packet[25]<<8))==r->epoch){
-                for(j=0;j<4;j++)if(j!=packet[5] && r->peer[j].used && r->peer[j].bound)
-                    ur_room_send(r,j,UR_FRAME,frame,p->mask,packet+24,&r->peer[j].addr);
+            if(dec.type==UR_LEAVE && !dec.mask && !frame){ur_room_live_leave(r,seat,now);break;}
+            if(dec.type==UR_INPUT && r->phase && dec.mask==p->mask && frame &&
+               dec.pads[2]<16 && !dec.pads[7] &&
+               ((uint16_t)dec.pads[0]|((uint16_t)dec.pads[1]<<8))==r->epoch){
+                for(j=0;j<4;j++)if(j!=seat && r->peer[j].used && r->peer[j].bound)
+                    ur_room_send(r,j,UR_FRAME,frame,p->mask,dec.pads,&r->peer[j].addr);
             }
             /* Acknowledge liveness and advertise membership even if a sender
              * has not received the latest roster yet. */
-            ur_room_roster(r,packet[5],0,0);break;
+            ur_room_roster(r,seat,0,0);break;
         }
         if(p->protocol==UR_PROFILE_READYSTART){
             uint8_t bound=ur_room_bound(r);
@@ -527,26 +682,26 @@ static int ur_room_datagram(const uint8_t *packet,int n,const struct sockaddr_in
                 r->active=bound;r->ready=0;r->epoch++;r->history.all=bound;
             }
             r->started=1;
-            if(packet[4]==UR_CONFIRM || packet[4]==UR_PING){ur_room_send(r,packet[5],UR_READY,0,0,NULL,src);ur_room_roster(r,packet[5],0,0);break;}
-            if(packet[4]==UR_LOBBY_REQUEST){ur_room_lobby(r,packet[5],packet);break;}
-            if(r->phase!=2 && packet[4]!=UR_LEAVE)break;
+            if(dec.type==UR_CONFIRM || dec.type==UR_PING){ur_room_send(r,seat,UR_READY,0,0,NULL,src);ur_room_roster(r,seat,0,0);break;}
+            if(dec.type==UR_LOBBY_REQUEST){ur_room_lobby(r,seat,&dec);break;}
+            if(r->phase!=2 && dec.type!=UR_LEAVE)break;
         }
         if(p->protocol==UR_PROFILE_DROPIN){
             if(!r->started && (ur_room_bound(r)&1)){
                 r->started=1;r->active=1;r->history.all=1;
             }
-            if(packet[4]==UR_CONFIRM || packet[4]==UR_PING){
-                ur_room_send(r,packet[5],UR_READY,0,0,NULL,src);
-                ur_room_roster(r,packet[5],0,0);break;
+            if(dec.type==UR_CONFIRM || dec.type==UR_PING){
+                ur_room_send(r,seat,UR_READY,0,0,NULL,src);
+                ur_room_roster(r,seat,0,0);break;
             }
-            if(UR_REJOIN_CONFIG(r->config) && packet[4]==UR_LEAVE && !packet[22] && !frame){
-                ur_rejoin_leave(r,packet[5],now);break;
+            if(UR_REJOIN_CONFIG(r->config) && dec.type==UR_LEAVE && !dec.mask && !frame){
+                ur_rejoin_leave(r,seat,now);break;
             }
-            if(packet[4]==UR_ADMIT){
+            if(dec.type==UR_ADMIT){
                 uint8_t bound=ur_room_bound(r);
                 if((!r->phase || (r->config[17]==4 && r->phase==2)) &&
                    p->mask==(UR_REJOIN_CONFIG(r->config)?(1u<<r->host):1u) &&
-                   ((bound&~r->active) || (UR_REJOIN_CONFIG(r->config) && r->departed)) && !packet[22] && frame>r->join_base &&
+                   ((bound&~r->active) || (UR_REJOIN_CONFIG(r->config) && r->departed)) && !dec.mask && frame>r->join_base &&
                    frame>=r->history.floor && frame-r->history.floor>=64 && frame-r->history.floor<=128){
                     if(r->epoch==65535u){ur_room_end(r,now);break;}
                     r->join_base=frame;r->active=bound;r->phase=1;r->ready=0;r->epoch++;r->departed=0;
@@ -554,77 +709,80 @@ static int ur_room_datagram(const uint8_t *packet,int n,const struct sockaddr_in
                     (void)ur_history_init(&r->history,bound,0,r->config[18]&~UR_WIDTH_FLAGS);r->history.floor=frame;
                     for(j=0;j<4;j++)if(r->peer[j].used)r->peer[j].released=frame;
                 }
-                if(r->phase && frame==r->join_base && packet[22]==p->mask && (r->active&p->mask)){
+                if(r->phase && frame==r->join_base && dec.mask==p->mask && (r->active&p->mask)){
                     r->ready|=p->mask;if(r->ready==r->active)r->phase=2;
                 }
                 for(j=0;j<4;j++)if(r->peer[j].used && r->peer[j].bound)ur_room_roster(r,j,0,0);
                 break;
             }
-            if(!(r->active&p->mask) || (r->phase==1 && packet[4]!=UR_LEAVE))break;
+            if(!(r->active&p->mask) || (r->phase==1 && dec.type!=UR_LEAVE))break;
         }
         if(p->protocol==UR_PROFILE_LOBBY){
             if(un_recovery_enabled(r->config)){
                 r->started=1;
-                if(packet[4]==UR_LEAVE && !packet[22] && !frame){ur_recovery_leave(r,packet[5],now,0);break;}
-                if(packet[4]==UR_RECOVERY_REQUEST){ur_recovery_ack(r,packet[5],packet,now);break;}
-                if(packet[4]==UR_LOBBY_REQUEST){ur_room_lobby(r,packet[5],packet);ur_recovery_cache(r,packet[5]);break;}
-                ur_room_send(r,packet[5],UR_READY,0,0,NULL,src);ur_room_roster(r,packet[5],0,0);
-                ur_recovery_cache(r,packet[5]);break;
+                if(dec.type==UR_LEAVE && !dec.mask && !frame){ur_recovery_leave(r,seat,now,0);break;}
+                if(dec.type==UR_RECOVERY_REQUEST){ur_recovery_ack(r,seat,&dec,now);break;}
+                if(dec.type==UR_LOBBY_REQUEST){ur_room_lobby(r,seat,&dec);ur_recovery_cache(r,seat);break;}
+                ur_room_send(r,seat,UR_READY,0,0,NULL,src);ur_room_roster(r,seat,0,0);
+                ur_recovery_cache(r,seat);break;
             }
             if(!r->phase)r->active=ur_room_bound(r);
             if(!(r->active&1u))break;
             r->started=1;
-            if(packet[4]==UR_CONFIRM || packet[4]==UR_PING){ur_room_send(r,packet[5],UR_READY,0,0,NULL,src);ur_room_roster(r,packet[5],0,0);break;}
-            if(packet[4]==UR_LOBBY_REQUEST){ur_room_lobby(r,packet[5],packet);break;}
-            if(packet[4]!=UR_LEAVE)break; /* snapshot profile has no input timeline */
+            if(dec.type==UR_CONFIRM || dec.type==UR_PING){ur_room_send(r,seat,UR_READY,0,0,NULL,src);ur_room_roster(r,seat,0,0);break;}
+            if(dec.type==UR_LOBBY_REQUEST){ur_room_lobby(r,seat,&dec);break;}
+            if(dec.type!=UR_LEAVE)break; /* snapshot profile has no input timeline */
         }
         if(!r->started && r->claimed==r->history.all){
             int all_bound=1;for(j=0;j<4;j++)if(r->peer[j].used && !r->peer[j].bound)all_bound=0;
-            if(all_bound){r->started=1;for(j=0;j<4;j++)if(r->peer[j].used)ur_room_send(r,j,UR_READY,0,0,NULL,&r->peer[j].addr);}
+            if(all_bound){r->started=1;for(j=0;j<4;j++)if(r->peer[j].used)ur_room_send(r,j,UR_READY,0,0,NULL,&r->peer[j].addr);
+                for(j=0;j<UR_SPECTATORS;j++)if(r->spec[j].used && r->spec[j].bound)ur_room_send_peer(r,&r->spec[j],j,UR_READY,0,0,NULL,&r->spec[j].addr);}
         }
-        if(packet[4]==UR_PING){ur_room_send(r,packet[5],r->started?UR_READY:UR_BOUND,0,0,NULL,src);break;}
-        if(packet[4]==UR_LEAVE && !packet[22] && !frame){ur_room_end(r,now);break;}
-        if(packet[4]==UR_CONFIRM)break;
+        if(dec.type==UR_PING){ur_room_send(r,seat,r->started?UR_READY:UR_BOUND,0,0,NULL,src);break;}
+        if(dec.type==UR_LEAVE && !dec.mask && !frame){ur_room_end(r,now);break;}
+        if(dec.type==UR_CONFIRM)break;
         if(!r->started)break;
-        if(packet[4]==UR_PACE || packet[4]==UR_PACE_REPLY){
+        if(dec.type==UR_PACE || dec.type==UR_PACE_REPLY){
             /* Route one authenticated progress probe/reply, no history or
              * fanout. Source identity/seat ownership come from the TLS lease. */
-            uint8_t target=packet[22];
-            if(!target || target>8 || (target&(target-1)) || (target&(1u<<packet[5])) ||
-               frame>=0xffffffc0UL || !ur_get32(packet+24) ||
-               (packet[4]==UR_PACE && ur_get32(packet+28)))break;
+            uint8_t target=dec.mask;
+            if(!target || target>8 || (target&(target-1)) || (target&(1u<<seat)) ||
+               frame>=0xffffffc0UL || !ur_get32(dec.pads) ||
+               (dec.type==UR_PACE && ur_get32(dec.pads+4)))break;
             for(j=0;j<4;j++)if(target==(1u<<j) && r->peer[j].used && r->peer[j].bound)
-                ur_room_send(r,j,packet[4]==UR_PACE?UR_PACE_FROM:UR_PACE_REPLY_FROM,
-                    frame,(packet[5]<<4)|p->mask,packet+24,&r->peer[j].addr);
-        }else if(packet[4]==UR_INPUT || packet[4]==UR_INPUT_DIRECT){
-            uint8_t routes=packet[4]==UR_INPUT_DIRECT?packet[22]>>4:0;
-            if((packet[22]&15)!=p->mask || (packet[4]==UR_INPUT && packet[22]!=p->mask))break;
+                ur_room_send(r,j,dec.type==UR_PACE?UR_PACE_FROM:UR_PACE_REPLY_FROM,
+                    frame,(uint8_t)((seat<<4)|p->mask),dec.pads,&r->peer[j].addr);
+        }else if(dec.type==UR_INPUT || dec.type==UR_INPUT_DIRECT){
+            uint8_t routes=dec.type==UR_INPUT_DIRECT?(uint8_t)(dec.mask>>4):0;
+            if((dec.mask&15)!=p->mask || (dec.type==UR_INPUT && dec.mask!=p->mask))break;
             if(frame<r->history.floor)break; /* a delayed redundant copy */
             if(frame-r->history.floor>=UR_WINDOW)goto failed;
-            if(!ur_merge_packet(&r->history,packet)){error[0]=2;goto failed;}
+            if(!ur_merge_fields(&r->history,dec.frame,dec.mask,dec.width,dec.pads)){error[0]=2;goto failed;}
             UrFrame *f=ur_frame(&r->history,frame,0);
             for(j=0;j<4;j++)if(r->peer[j].used && r->peer[j].bound &&
                 (p->protocol!=UR_PROFILE_DROPIN || (r->active&r->peer[j].mask)) &&
-                (j==packet[5] || !(routes&(1u<<j))))
+                (j==seat || !(routes&(1u<<j))))
                 /* v3 forwards this sender's mask so incomplete earlier frames
                  * still travel in the same redundant datagram. FETCH can
                  * return all known seats; the client merges both forms. */
                 ur_room_send(r,j,UR_FRAME,frame,p->protocol==UR_PROFILE_REDUNDANT?p->mask:f->mask,f->pads,&r->peer[j].addr);
-        }else if(packet[4]==UR_FETCH && !packet[22]){
+            for(j=0;j<UR_SPECTATORS;j++)if(r->spec[j].used && r->spec[j].bound)
+                ur_room_send_peer(r,&r->spec[j],j,UR_FRAME,frame,r->spec[j].protocol==UR_PROFILE_REDUNDANT?p->mask:f->mask,f->pads,&r->spec[j].addr);
+        }else if(dec.type==UR_FETCH && !dec.mask){
             UrFrame *f=ur_frame(&r->history,frame,1);if(!f)goto failed;
-            ur_room_send(r,packet[5],UR_FRAME,frame,f->mask,f->pads,src);
-        }else if(packet[4]==UR_RELEASE && !packet[22]){
-            if(frame<p->released){ur_room_send(r,packet[5],UR_RELEASED,p->released,0,NULL,src);break;}
+            ur_room_send(r,seat,UR_FRAME,frame,f->mask,f->pads,src);
+        }else if(dec.type==UR_RELEASE && !dec.mask){
+            if(frame<p->released){ur_room_send(r,seat,UR_RELEASED,p->released,0,NULL,src);break;}
             if(frame-r->history.floor>UR_WINDOW)goto failed;
             for(uint32_t f=p->released;f<frame;f++){UrFrame *v=ur_frame(&r->history,f,0);if(!v || v->mask!=r->history.all)goto failed;}
             p->released=frame;uint32_t floor=frame;
             for(j=0;j<4;j++)if(r->peer[j].used && (p->protocol!=UR_PROFILE_DROPIN || (r->peer[j].bound && (r->active&r->peer[j].mask))) && r->peer[j].released<floor)floor=r->peer[j].released;
             if(!ur_release(&r->history,floor))goto failed;
-            ur_room_send(r,packet[5],UR_RELEASED,frame,0,NULL,src);
+            ur_room_send(r,seat,UR_RELEASED,frame,0,NULL,src);
         }
         break;
 failed:
-        ur_room_send(r,packet[5],UR_ERROR,frame,0,error,src);break;
+        ur_room_send(r,seat,UR_ERROR,frame,0,error,src);break;
     }
     pthread_mutex_unlock(&ur_lock);return 1;
 }

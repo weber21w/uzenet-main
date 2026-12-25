@@ -1,1 +1,1 @@
-#define BA_NET_COMPAT 0x7bd4141fUL
+#define BA_NET_COMPAT 0xcaea9699UL

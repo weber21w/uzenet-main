@@ -29,6 +29,7 @@ extern "C" {
 
 #define UNROOM_DEFAULT_PORT      43810u
 #define UNROOM_MAX_SLOT          9u
+#define UR_CORE_SPECTATORS       2u
 
 enum {
     UNROOM_MODE_OFF  = 0, /* Online mode / SoftAP room stopped */
@@ -75,6 +76,9 @@ typedef struct {
     uint8_t        lobby_error;
     UrReplay       replay;
     UrReplay       oob_replay;
+    UrReplay       voice_replay;
+    uint32_t       voice_seq;
+    uint64_t       voice_at;
 } UrCorePeer;
 
 typedef struct {
@@ -97,6 +101,7 @@ typedef struct {
     uint64_t   ended_at;
     UrHistory  history;
     UrCorePeer peer[4];
+    UrCorePeer spec[UR_CORE_SPECTATORS];
 } UrRoomCore;
 
 /* Zero/initialize a single room core instance. */
@@ -112,7 +117,7 @@ int ur_core_open(UrRoomCore *r, const UrRoomCorePlatform *plat,
                  uint8_t reply[UR_TICKET]);
 
 /* Handle an incoming UDP datagram from `src`.
- * Returns 1 if recognized as a UNR2 room datagram, 0 otherwise. */
+ * Returns 1 if recognized as a UV3 room datagram, 0 otherwise. */
 int ur_core_receive(UrRoomCore *r, const UrRoomCorePlatform *plat,
                     const uint8_t *packet, size_t len,
                     const ur_core_addr_t *src);

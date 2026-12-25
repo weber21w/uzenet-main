@@ -474,7 +474,7 @@ class Bridge:
                 for _ in range(8):
                     if not receiving.done(): break
                     payload = receiving.result()
-                    if not isinstance(payload, bytes) or not payload or len(payload)>(73 if gateway else 512):
+                    if not isinstance(payload, bytes) or not payload or len(payload)>(257 if gateway else 512):
                         await ws.close(1008, "Invalid binary record"); return
                     if time.monotonic()-budget_time >= 1: budget_time=time.monotonic(); budget=0
                     budget += len(payload)
@@ -511,7 +511,7 @@ class Bridge:
                     elif not endpoint.ticket(reply, now): raise ValueError("Room rejected match")
                     self.chat.bind(ws.chat_token, reply)
                 for _ in range(64):
-                    try: packet = udp.recv(128)
+                    try: packet = udp.recv(512)
                     except BlockingIOError: break
                     if gateway:
                         decoded = gateway.receive(packet)

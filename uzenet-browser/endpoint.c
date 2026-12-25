@@ -12,7 +12,7 @@ typedef struct {
 } Browser;
 static Browser *current;
 int ur_mac(const uint8_t key[32],uint8_t domain,const uint8_t *body,size_t bytes,uint8_t tag[16]) {
-    uint8_t input[UR_PACKET_MAX],out[32];unsigned n=0;
+    uint8_t input[UV3_PACKET_MAX+1],out[32];unsigned n=0;
     if(bytes+1>sizeof(input))return 0;
     input[0]=domain;memcpy(input+1,body,bytes);
     if(!HMAC(EVP_sha256(),key,32,input,bytes+1,out,&n)||n!=32)return 0;
@@ -46,10 +46,11 @@ void browser_feed(Browser *b,const uint8_t *p,unsigned n,uint32_t now){
         if(got==1 && b->rx.data[0]==UN_CANCEL)
             ue_cancel_control(&b->endpoint,&b->game,&b->client,now);
         else if(got && b->rx.data[0]==UN_SET_BAUD){
-            if(got==5 || (got==6 && b->rx.data[5]>=1u && b->rx.data[5]<=UN_ENCODED_MAX)){
+            if(got==5 || (got==6 && b->rx.data[5]>=1u && b->rx.data[5]<=UN_ENCODED_MAX) ||
+               (got==7 && b->rx.data[5]<=UN_ENCODED_MAX)){
                 uint32_t baud=(uint32_t)b->rx.data[1]|((uint32_t)b->rx.data[2]<<8)|
                               ((uint32_t)b->rx.data[3]<<16)|((uint32_t)b->rx.data[4]<<24);
-                uint8_t cap=(got==6)?b->rx.data[5]:0u;
+                uint8_t cap=(got>=6)?b->rx.data[5]:0u;
                 if(baud>=9600u && baud<=2000000u){
                     uint8_t batch=(uint8_t)UN_PA7_TX_BATCH_FOR_BAUD(baud);
                     if(cap && cap<batch)batch=cap;
@@ -70,8 +71,16 @@ void browser_feed(Browser *b,const uint8_t *p,unsigned n,uint32_t now){
             ue_snapshot_write(&b->endpoint,&b->client,b->rx.data+1,got-1,now);
         else if(got && b->rx.data[0]==UN_INPUT_WRITE)
             ue_input_write(&b->endpoint,&b->client,b->rx.data+1,got-1,now);
+        else if(got && b->rx.data[0]==UN_INPUT_SLIM_WRITE)
+            ue_input_slim_write(&b->endpoint,&b->client,b->rx.data+1,got-1,now);
+        else if(got && b->rx.data[0]==UN_JOIN_WRITE)
+            ue_join_write(&b->endpoint,&b->client,b->rx.data+1,got-1,now);
         else if(got && b->rx.data[0]==UN_TIMED_WRITE)
             ue_timed_write(&b->endpoint,&b->client,b->rx.data+1,got-1,now);
+        else if(got && b->rx.data[0]==UN_VOICE_WRITE)
+            ue_voice_write(&b->endpoint,&b->client,b->rx.data+1,got-1,now);
+        else if(got && b->rx.data[0]==UN_CHECK_WRITE)
+            ue_check_write(&b->endpoint,&b->client,b->rx.data+1,got-1);
     }
 }
 int browser_control(Browser *b,uint8_t *p){
@@ -87,7 +96,7 @@ int browser_packet(Browser *b,unsigned kind,uint8_t *p,uint32_t now){
     if(kind==0)got=uc_next(&b->client,now,p);
     if(kind==1)got=up_next(&b->client,now,p,dest);
     if(kind==2)got=uo_next(&b->client,now,p,dest);
-    return got?(int)UR_SIZE(p):0;
+    return got;
 }
 int browser_output(Browser *b,uint8_t *p,uint32_t now){
     current=b;if(b->overflow)return -1;

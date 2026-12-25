@@ -11,7 +11,7 @@ OPTS = -DCOLUMNS_NET=1 -DVIDEO_MODE=3 -DINTRO_LOGO=0 -DRAM_TILES_COUNT=34 \
  -DSCREEN_TILES_V=26 -DFIRST_RENDER_LINE=36 -DCONTROLLERS_VSYNC_READ=1 -DSNES_MOUSE=0 \
  -DSOUND_MIXER=MIXER_TYPE_INLINE -DSOUND_CHANNEL_5_ENABLE=1 -DINCLUDE_DEFAULT_WAVES=1 \
  -DPF_USE_LSEEK=1 -DMUSIC_ENGINE=STREAM -DSTREAM_MUSIC_RAM=1 -DSONG_BUFFER_SIZE=24 -DSONG_SPEED=1 -DSTREAM_MUSIC_DEBUG=1 \
- -DMIXER_WAVES='"data/sound/sounds.inc"' -DUART=2 -DUART_RX_BUFFER_SIZE=64 -DUART_TX_BUFFER_SIZE=8
+ -DMIXER_WAVES='"data/sound/sounds.inc"' -DUN_MINIMAL_STREAM_EXTENSIONS=1 -DUART=2 -DUART_RX_BUFFER_SIZE=64 -DUART_TX_BUFFER_SIZE=8
 CFLAGS = -mmcu=$(MCU) -Os -g -std=gnu99 -fgnu89-inline -fsigned-char -Wall -ffunction-sections -fdata-sections -fno-common -fno-toplevel-reorder -DF_CPU=28636360UL $(OPTS)
 INCLUDES = -I$(KERNEL_DIR)/petitfatfs -I$(KERNEL_DIR) -I.. -I$(UZENET_FIRMWARE)/client -I$(UZENET_FIRMWARE)/include
 OBJ = $(addprefix net/,$(addsuffix .o,main columns_network columns_netplay columns_uart columns_music pff diskio spiram uzeboxCore uzeboxVideoEngine uzeboxSoundEngine uzeboxVideoEngineCore uzeboxSoundEngineCore un_minimal_avr))

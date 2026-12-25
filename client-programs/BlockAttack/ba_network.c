@@ -22,10 +22,10 @@ enum { BA_NET_FAIL_STATUS = BA_NET_ERROR + 1 };
 
 typedef struct {
     UnMinimal serial;
-    u8 request[25], tx[BA_NET_PACKET], rx[BA_NET_PACKET];
+    u8 request[26], tx[BA_NET_PACKET], rx[BA_NET_PACKET];
     u32 seed, tx_frame, rx_frame;
     u16 last_peer, sent_at, fence_at, poll_at;
-    u8 phase, op, error, tx_length, ready, turn;
+    u8 phase, op, error, tx_length, ready, dirty;
     u8 last_sphase, retries, baud_fb;
     u8 no_status, want_status, st_off;
 } BA_Network;
@@ -37,11 +37,11 @@ static u8 net_st_rev;
 static u8 net_last_error;
 static char net_status_text[BA_NET_STATUS_MAX + 1u];
 
-static const u8 ba_start_cfg[22] PROGMEM = {
+static const u8 ba_start_cfg[23] PROGMEM = {
     UM_START, 'B','L','K','A','T','K','0','1',
     (u8)BA_NET_COMPAT, (u8)(BA_NET_COMPAT >> 8),
     (u8)(BA_NET_COMPAT >> 16), (u8)(BA_NET_COMPAT >> 24),
-    0, 0, 0, 0, 1, 2, 3, 0, 0
+    0, 0, 0, 0, 1, 2, 3, 0, 0, UM_START_OPT_INPUT_SLIM
 };
 static u16 now(void) { return GetVsyncCounter(); }
 static u16 __attribute__((noinline)) now_ms(u16 frames) { return (u16)(frames * 17u); }
@@ -195,6 +195,24 @@ static void accept(BA_Async *play, u8 length) {
         if (v[0] == UN_ERROR && v[1] == UN_SET_BAUD && net.op == 2u && start_baud(1u)) return;
         fail_final(2u); return;
     }
+    if (v[0] == UN_INPUT_SLIM_FRAME) {
+        if (length < 4u || (v[1] & UM_ERROR) || !(v[1] & UM_OK)) {
+            fail((length >= 3u && (v[1] & UM_ERROR) && v[2]) ? v[2] : 7u); return;
+        }
+        u8 count = (u8)((length - 4u) / 3u);
+        if (length != (u8)(4u + count * 3u)) { fail(7u); return; }
+        if (net.tx_length && (s8)(v[2] - (u8)net.tx_frame) > 0) { net.tx_frame++; net.tx_length = 0u; }
+        if (net.phase == BA_NET_PLAY) {
+            for (u8 i = 0u; i < count; i++) {
+                if ((u8)(v[3] + i) != (u8)net.rx_frame) continue;
+                if ((u16)(play->received - play->played) >= BA_ASYNC_REMOTE) break;
+                net.rx[0] = (u8)net.rx_frame; net.rx[1] = (u8)(net.rx_frame >> 8); memcpy(net.rx + 2, v + 4u + i * 3u, 3);
+                if (!BA_AsyncReceive(play, net.rx, BA_NET_PACKET)) { fail(7u); return; }
+                net.rx_frame++; net.last_peer = now(); net.dirty = 1u;
+            }
+        }
+        return;
+    }
     if (v[0] != UM_REPLY || length < 3u) { fail(4u); return; }
     status = (u8)(status & (u8)~UM_OOB);
     if (net.op == UM_STATUS_TEXT) {
@@ -210,7 +228,6 @@ static void accept(BA_Async *play, u8 length) {
             net.poll_at = now();
             if (!net.no_status) { net.st_off = 0u; net.want_status = 1u; }
         }
-        net.turn = (u8)(net.op == UM_INPUT_SEND);
         net.op = 0u;
         return;
     }
@@ -220,21 +237,9 @@ static void accept(BA_Async *play, u8 length) {
         net_has_status = 0u; net.want_status = 0u;
     } else if (net.op == UM_BARRIER) {
         if (length != 3u) { fail(6u); return; }
-        net.phase = BA_NET_PLAY; net.last_peer = now();
-    } else if (net.op == UM_INPUT_SEND) {
-        if (length != 3u && length != 10u) { fail(6u); return; }
-        net.tx_frame++; net.tx_length = 0;
-    } else if (net.op != UM_INPUT_READ) { fail(6u); return; }
-    if (net.op == UM_INPUT_READ || (net.op == UM_INPUT_SEND && length == 10u)) {
-        u32 frame;
-        if (length != 10u) { fail(7u); return; }
-        memcpy(&frame, v + 3, 4);
-        if (frame != net.rx_frame) { fail(7u); return; }
-        net.rx[0] = (u8)frame; net.rx[1] = (u8)(frame >> 8); memcpy(net.rx + 2, v + 7, 3);
-        if (!BA_AsyncReceive(play, net.rx, BA_NET_PACKET)) { fail(7u); return; }
-        net.rx_frame++; net.last_peer = now();
-    }
-    net.op = net.turn = 0u;
+        net.phase = BA_NET_PLAY; net.last_peer = now(); net.dirty = 1u;
+    } else { fail(6u); return; }
+    net.op = 0u;
 }
 void BA_NetworkPoll(BA_Async *play) {
     if (!net.phase || net.phase == BA_NET_ERROR) return;
@@ -305,7 +310,7 @@ void BA_NetworkPoll(BA_Async *play) {
 #else
         memcpy(net.request + 2, ba_start_cfg, sizeof(ba_start_cfg));
 #endif
-        if (um_request(&net.serial, net.request, 21u)) {
+        if (um_request(&net.serial, net.request, 22u)) {
             net.op = UM_START; net.sent_at = time; net.serial.since = now_ms(time);
             net.phase = BA_NET_MATCH;
         }
@@ -321,12 +326,21 @@ void BA_NetworkPoll(BA_Async *play) {
         u8 label = 1; request(UM_BARRIER, &label, 1);
     } else if (net.phase == BA_NET_PLAY) {
         if (play->failed || (play->done != 3u && (u16)(time - net.last_peer) > 300u)) { fail(8u); return; }
-        if (!net.tx_length) net.tx_length = BA_AsyncFlush(play, net.tx);
-        if (net.tx_length && !net.turn && (u16)(play->received - play->played) < BA_ASYNC_REMOTE) {
-            u8 args[7]; memcpy(args, &net.tx_frame, 4); memcpy(args + 4, net.tx + 2, 3);
-            request(UM_INPUT_SEND, args, sizeof(args));
-        } else if ((u16)(play->received - play->played) < BA_ASYNC_REMOTE && time != net.sent_at)
-            request(UM_INPUT_READ, 0, 0);
+        if (!net.tx_length) {
+            net.tx_length = BA_AsyncFlush(play, net.tx);
+            if (net.tx_length) net.dirty = 1u;
+        }
+        if (net.dirty || (net.tx_length && (u16)(time - net.sent_at) >= 2u)) {
+            u8 cnt = net.tx_length ? 1u : 0u;
+            net.request[0] = UN_INPUT_SLIM_WRITE;
+            net.request[1] = (u8)net.rx_frame;
+            net.request[2] = (u8)net.tx_frame;
+            if (cnt) memcpy(net.request + 3, net.tx + 2, 3);
+            if (um_datagram(&net.serial, net.request, (u8)(2u + cnt * 3u))) {
+                net.dirty = 0u; net.sent_at = time;
+                um_poll(&net.serial, now_ms(time), 32u);
+            }
+        }
     }
 }
 void BA_NetworkWaitVsync(BA_Async *play, u8 frames) {

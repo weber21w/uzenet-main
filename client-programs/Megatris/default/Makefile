@@ -12,7 +12,7 @@ BUILD = net
 EXTRA = mt_network mt_netplay un_minimal_avr
 INFO = ../gameinfo_net.properties
 CPU_OPTIONS = -mcall-prologues -flto
-NET_OPTIONS = -DUART=2 -DUART_RX_BUFFER_SIZE=64 -DUART_TX_BUFFER_SIZE=8
+NET_OPTIONS = -DUN_MINIMAL_STREAM_EXTENSIONS=1 -DUART=2 -DUART_RX_BUFFER_SIZE=64 -DUART_TX_BUFFER_SIZE=8
 else
 GAME = MegatrisOffline
 BUILD = offline

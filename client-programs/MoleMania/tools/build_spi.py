@@ -51,7 +51,7 @@ def build(directory=None):
              "-DVM14_COLOR0=0", "-DVM14_COLOR1=255", "-DVM14_COLOR2=255", "-DVM14_COLOR3=255",
              "-DSOUND_MIXER=1", "-DMUSIC_ENGINE=STREAM", "-DSTREAM_MUSIC_RAM=0",
              "-DPF_USE_LSEEK=1", "-DMOLE_SPI_VIDEO=1", "-DMOLE_UZENET=1",
-             "-DUART=2", "-DUART_RX_BUFFER_SIZE=64", "-DUART_TX_BUFFER_SIZE=8", "-I"+(ROOT/"net").as_posix()]
+             "-DUART=2", "-DUART_RX_BUFFER_SIZE=64", "-DUART_TX_BUFFER_SIZE=8", "-DUN_MINIMAL_STREAM_EXTENSIONS=1", "-I"+(ROOT/"net").as_posix()]
     sources = [KERNEL / name for name in ("uzeboxVideoEngineCore.s", "uzeboxCore.c", "uzeboxVideoEngine.c",
                "uzeboxSoundEngineCore.s", "uzeboxSoundEngine.c", "spiram.s", "petitfatfs/pff.c", "petitfatfs/diskio.c")]
     flags.append('-DMOLE_ROM_BUILD='+str(metadata['build']))

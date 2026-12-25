@@ -791,3 +791,56 @@ larger snapshot allocation, and needs no Room wire change.
 `demos/Gauntlet/tools/check_join_stream.py` covers the legacy small snapshot and
 32..32528-byte streams with packet loss, backpressure, delayed opt-in/readers and
 idempotent UART retries. No hardware deployment is implied.
+
+## Zero-round-trip v6 streaming extensions
+
+`UE_SERVICE_INFO` version `6` adds a 22nd optional argument byte `p[21]` to
+`UE_START` (total request length 24 bytes including tag and opcode, fitting
+`UN_BODY_MAX = 26` with zero framing change) plus six fire-and-forget /
+unsolicited push opcodes that eliminate per-frame and setup round trips.
+See [FIRMWARE_ARCHITECTURE.md](FIRMWARE_ARCHITECTURE.md) for byte/latency
+budgets and ATmega644 exact baud tables.
+
+### 22nd `UE_START` option byte (`p[21]`)
+
+| Bit | Macro | Behavior |
+| --- | --- | --- |
+| `0x01` | `UE_START_OPT_INPUT_STREAM` | Auto-arms full-duplex `UN_INPUT_WRITE`/`UN_INPUT_FRAME` at match ready (supports `delay > 0` neutral seeding, `UR_PROFILE_READYSTART`, and `UE_BARRIER` pause/resume). Requires `window == 0`. |
+| `0x02` | `UE_START_OPT_VOICE_STREAM` | Auto-opens `UN_VOICE_MODE_UZENET_SESSION` voice and pushes `UN_VOICE_FRAME` only while remote voice is active (+1 silence-end frame; 0 Hz idle). |
+| `0x04` | `UE_START_OPT_NAME_PUSH` | Pushes each discovered remote peer's display name once via `UN_NAME_FRAME`. |
+| `0x08` | `UE_START_OPT_INPUT_SLIM` | Same as `INPUT_STREAM` using compact 8-bit sequence framing (`UN_INPUT_SLIM_WRITE`/`UN_INPUT_SLIM_FRAME`, 2-byte/3-byte headers). Requires `window == 0`. |
+| `0x10` | `UE_START_OPT_STATUS_PUSH` | Pushes `UN_STATUS_FRAME` only on phase/error change (0 Hz idle). Combined with `UE_DEFER`, internally retries `UE_NOT_READY` every 250 ms for up to 15 s while saved TLS opens. |
+| `0x20` | `UE_START_OPT_JOIN_STREAM` | Enables streaming drop-in snapshots (`UN_JOIN_WRITE` / `UN_JOIN_FRAME`, up to 22 data bytes/frame, zero per-chunk replies). |
+| `0x40` | `UE_START_OPT_OOB_PUSH` | Pushes incoming non-internal OOB/chat messages via `UN_OOB_FRAME` and auto-acknowledges `uo_ack` at EOF. |
+| `0x80` | `UE_START_OPT_UPPERCASE_NAME` | Collapses `UE_NAME_FORMAT(UE_UPPERCASE, ' ')` directly into `UE_START`. |
+
+### Full-duplex datagram & push opcodes (`UN_MINIMAL_STREAM_EXTENSIONS=1`)
+
+| Opcode | Dir | Payload layout (max 24 B) | Notes |
+| --- | --- | --- | --- |
+| `0x34` `UN_VOICE_WRITE` | AVR → ESP | `[tx_flags:1][adpcm:0..23]` | Fire-and-forget voice uplink; piggybacked on UV3 UDP. |
+| `0x35` `UN_CHECK_WRITE` | AVR → ESP | `[frame_le32:4][hash_le32:4]` | Fire-and-forget periodic state checksum (zero reply). |
+| `0x36` `UN_INPUT_SLIM_WRITE` | AVR → ESP | `[consumed_lo:1][first_lo:1][pads:cnt*local]` | 2-byte header; `cnt = (n-2)/local <= 8`; signed 8-bit delta reconstruction. |
+| `0x37` `UN_JOIN_WRITE` | AVR → ESP | `[offset_le16:2][data:1..22]` | Host drop-in upload (`0xFFFE` sets total, `0xFFFF` commits). |
+| `0xB5` `UN_VOICE_FRAME` | ESP → AVR | `[status:1][talkers:1][adpcm:0..22]` | Pushed only while active + 1 silence-end 2-byte frame (0 Hz idle). |
+| `0xB6` `UN_NAME_FRAME` | ESP → AVR | `[seat:1][len:1][chars:0..20]` | Pushed once per newly discovered remote peer. |
+| `0xB7` `UN_INPUT_SLIM_FRAME` | ESP → AVR | `[flags:1][next_lo:1][base_lo:1][pads:cnt*remote]` | 3-byte header; `cnt = (n-3)/remote <= 8`; error is `[UE_ERROR, code]`. |
+| `0xB8` `UN_STATUS_FRAME` | ESP → AVR | `[phase:1][src:1][reason:1][mask:1][text:0..20]` | Pushed only when `(phase,src,reason,mask)` changes (0 Hz idle). |
+| `0xB9` `UN_JOIN_FRAME` | ESP → AVR | `[offset_le16:2][data:1..22]` | Joiner push (`0xFFFE` header, 22 B data chunks, `0xFFFF` EOF + auto-ready). |
+| `0xBA` `UN_OOB_FRAME` | ESP → AVR | `[peer:1][chan:1][total:1][offset:1][data:1..20]` | Auto-acks `uo_ack` on final chunk. |
+
+### `UN_SET_BAUD` warm-link flag & high-baud tiers
+
+`UN_SET_BAUD` (`0x09`) accepts an optional 7th byte (`[0x09, baud_le32, max_batch, flags]` where `max_batch=0` keeps the automatic batch). Setting `flags & UN_SET_BAUD_FLAG_LINK_START` (`0x01`) immediately kicks off a held saved TLS connection (`un_session_link_ctrl(1)`) so TLS warms up during the AVR's baud-switch settle delay. Exact ATmega644 (`28.63636 MHz`, `U2X0=1`) high-baud macros (`UM_BAUD_115200`, `149148`, `255682`, `298295`, `357955`) and `um_set_baud_warm()` are defined in `client/un_minimal.h`.
+
+### Live link quality, zero-RT auto-delay, wide redundancy & live spectating
+
+- **Live link quality & direct P2P bits (`UN_INPUT_SLIM_FRAME` `p[0]`):**
+  - `0x01` (`UN_SLIM_FLAG_RETRY`): upload gap/window retry requested.
+  - `0x02` (`UN_SLIM_FLAG_DIRECT`): active direct P2P path (native UDP hole-punch or browser WebRTC DataChannel).
+  - `0x0C` (`UN_SLIM_LQ(flags)` = `(flags >> 2) & 3`): `0` good (<45 ms RTT & <15 ms jitter), `1` fair (45–99 ms / 15–34 ms), `2` poor (>=100 ms / >=35 ms), `3` stalled/retry.
+- **Zero-RT `US_AUTO_DELAY` reply byte:** When `UE_START` requests both `0x80 | max_delay` and `UE_START_OPT_INPUT_STREAM | UE_START_OPT_INPUT_SLIM`, the `UE_OK` reply appends the negotiated `delay` as an extra byte (`reply_n = 10`, total wire payload 11 bytes), eliminating a post-`START` `UE_NET_STATUS` query. Legacy 21-arg `UE_START` replies keep their original length.
+- **2-frame `UR_REDUNDANT` for 3–4 byte widths:** Profile 7 (`UR_PROFILE_REDUNDANT`) accepts `width = 1..4`: narrow 1–2 byte widths carry up to 4 frames (`32 B`), while wide 3–4 byte widths carry 2 frames (`32 B`, `rl = 38`).
+- **Live match spectating (`local_seats = 0`):** Profiles 6 and 7 accept `cfg[16] = 0` to attach up to 2 read-only spectators (`UR_SPECTATORS = 2`) to an existing room without claiming a player seat or affecting `claimed`/`active`/match lifetime. Spectators receive `local_mask = 0` in `UE_START`, stream all players' pads via `UN_INPUT_SLIM_FRAME`, acknowledge consumption with 2-byte `UN_INPUT_SLIM_WRITE` frames, receive room voice fanout, and are strictly blocked from sending inputs/voice/OOB.
+- **Drop-in AVR helper:** `custom-firmware/client/un_easy.h` provides a single-header (~2.2 KiB Flash, zero heap) client covering warm BL6 entry, `um_set_baud_warm`, 22-byte `UM_START`, auto-delay, slim input, live link quality/direct getters, push status/names/voice/OOB, checks, and live spectating.
+

@@ -260,7 +260,7 @@ static void stream_test(void){
     request(UE_EXCHANGE,p,3,309);assert(rx.data[2]==UE_ERROR);
     request(UE_SETTLE,0,0,310);assert(rx.data[2]==UE_ERROR);
     request(UE_BARRIER,p,1,311);assert(rx.data[2]==UE_ERROR);
-    request(UE_SERVICE_INFO,0,0,312);assert(rx.data[3]==5 && (rx.data[4]&128));
+    request(UE_SERVICE_INFO,0,0,312);assert(rx.data[3]>=5 && (rx.data[4]&128));
     setup(3,1,3);c.protocol=UR_PROFILE;c.lease_ms=3600000;
     assert(ur_merge(&c.history,0,2,pads));
     ur_put32(p,0);

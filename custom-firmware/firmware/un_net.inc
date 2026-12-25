@@ -37,7 +37,7 @@ static bool un_client_ready(void){return un_client_heap!=NULL;}
 static bool un_net_acquire(void){
     if(!un_client_heap){
         un_client_heap=UN_CLIENT_CALLOC(1,sizeof(*un_client_heap));
-        if(un_client_heap)un_client_heap->failure=un_client_failure;
+        if(un_client_heap){un_client_heap->failure=un_client_failure;}
     }
     return un_client_ready();
 }
@@ -87,7 +87,7 @@ static bool un_power_end(void) {
     if(esp_wifi_set_ps(un_saved_ps)!=ESP_OK)return false;
     un_sleep_release();un_power_held=false;return true;
 }
-static int un_socket=-1;
+static volatile int un_socket=-1;
 static volatile bool un_transparent;
 #ifdef CONFIG_UN_BOOT_STREAM
 /* Status callbacks can disconnect/reconnect between worker polls. */
@@ -100,13 +100,13 @@ static bool un_capture,un_ticket_pending;
 static uint8_t un_peer_query,un_open_retries;
 static uint32_t un_peer_query_at,un_direct_at,un_open_sent_at;
 static uint32_t un_now(void) {return (uint32_t)xTaskGetTickCount()*portTICK_PERIOD_MS;}
-static void un_net_send_raw(const uint8_t *packet,const uint8_t address[6]) {
+static void un_net_send_raw(const uint8_t *packet,size_t len,const uint8_t address[6]) {
     struct sockaddr_in endpoint={0};endpoint.sin_family=AF_INET;
     memcpy(&endpoint.sin_addr.s_addr,address,4);endpoint.sin_port=htons((uint16_t)address[4]|((uint16_t)address[5]<<8));
     uint32_t profile_at=un_profile_start();
-    int result=sendto(un_socket,packet,UR_SIZE(packet),0,(struct sockaddr*)&endpoint,sizeof(endpoint));
+    int result=sendto(un_socket,packet,len,0,(struct sockaddr*)&endpoint,sizeof(endpoint));
     un_profile_end(&un_profile.send_call,profile_at);
-    if(result!=(int)UR_SIZE(packet) && un_client_ready() &&
+    if(result!=(int)len && un_client_ready() &&
        un_client.tx_errors<65535)un_client.tx_errors++;
 }
 #include "un_fault.inc"
@@ -162,9 +162,9 @@ static void un_net_close(void) {
      * happens halfway through a ticket. Keep filtering until that fence. */
     if(un_capture && un_transparent){un_inject[0]=UR_CLOSE;un_inject_pos=0;un_inject_count=1;}
     if(un_client_ready() && un_socket>=0 && un_client.state>=UC_BINDING && un_client.state<=UC_READY && un_client.seq<UINT32_MAX){
-        uint8_t packet[48];
-        if(ur_seal(packet,un_client.key,0,un_client.match,un_client.peer,UR_LEAVE,++un_client.seq,0,0,un_client.history.width,0))
-            un_net_send(packet,un_client.endpoint);
+        uint8_t packet[UV3_PACKET_MAX];
+        int out_n=uv3_seal_fields(packet,un_client.key,0u,un_client.match,un_client.peer,UR_LEAVE,++un_client.seq,0,0,un_client.history.width,0,NULL,0);
+        if(out_n>0)un_net_send(packet,(size_t)out_n,un_client.endpoint);
     }
     un_net_disconnect();
     if(un_client_ready())uc_restart(&un_client);
@@ -278,7 +278,11 @@ static uint8_t un_net_extension(uint8_t type,const uint8_t *p,uint8_t n) {
     if(type==UN_CANCEL && !n){ue_cancel_control(&un_endpoint,&un_game,&un_client,un_now());return 1;}
     if(type==UN_SNAPSHOT_WRITE){ue_snapshot_write(&un_endpoint,&un_client,p,n,un_now());return 1;}
     if(type==UN_INPUT_WRITE){ue_input_write(&un_endpoint,&un_client,p,n,un_now());return 1;}
+    if(type==UN_INPUT_SLIM_WRITE){ue_input_slim_write(&un_endpoint,&un_client,p,n,un_now());return 1;}
+    if(type==UN_JOIN_WRITE){ue_join_write(&un_endpoint,&un_client,p,n,un_now());return 1;}
     if(type==UN_TIMED_WRITE){ue_timed_write(&un_endpoint,&un_client,p,n,un_now());return 1;}
+    if(type==UN_VOICE_WRITE){ue_voice_write(&un_endpoint,&un_client,p,n,un_now());return 1;}
+    if(type==UN_CHECK_WRITE){ue_check_write(&un_endpoint,&un_client,p,n);return 1;}
     if(type!=UE_REQUEST)return 0;
     ue_command(&un_endpoint,&un_game,&un_client,p,n,un_now());return 1;
 }
@@ -302,7 +306,7 @@ static void un_net_poll(void) {
 #endif
     if(!un_client_ready())return;
     uint32_t profile_at=un_profile_start();
-    uint8_t packet[UR_PACKET_MAX+1],direct[UR_PACKET_MAX],address[6];uint32_t now=un_now();
+    uint8_t packet[UV3_PACKET_MAX+1],direct[UV3_PACKET_MAX],address[6];uint32_t now=un_now();
     if(un_cancelling){if(un_cancelling<3)(void)un_cancel_step(now);un_profile_end(&un_profile.receive,profile_at);return;}
     un_fault_poll(now);
     if(un_io_failed)uc_note_failure(&un_client,6,1,0); /* UART queue/driver failure */
@@ -340,19 +344,27 @@ static void un_net_poll(void) {
     ue_tick(&un_endpoint,&un_client,now);
     /* Stream recovery is serviced by ue_tick, including held UART replies. */
     if(!un_endpoint.input_duplex)ug_recover(&un_game,&un_client);
-    if(uc_next(&un_client,now,packet) && un_socket>=0){
-        for(unsigned i=0;i<4;i++)if(ud_input(&un_client,i,packet,now,direct,address))un_net_send(direct,address);
-        un_net_send(packet,un_client.endpoint);
+    int pkt_len;
+    if((pkt_len=uc_next(&un_client,now,packet))>0 && un_socket>=0){
+        for(unsigned i=0;i<4;i++){
+            int dlen=ud_input(&un_client,i,packet,now,direct,address);
+            if(dlen>0)un_net_send(direct,(size_t)dlen,address);
+        }
+        un_net_send(packet,(size_t)pkt_len,un_client.endpoint);
     }
     if(un_socket>=0 && now-un_direct_at>=5){
         un_direct_at=now;
-        for(unsigned i=0;i<4;i++)if(ud_next(&un_client,i,now,direct,address))un_net_send(direct,address);
+        for(unsigned i=0;i<4;i++){
+            int dlen=ud_next(&un_client,i,now,direct,address);
+            if(dlen>0)un_net_send(direct,(size_t)dlen,address);
+        }
     }
-    if(un_socket>=0 && up_next(&un_client,now,packet,address))un_net_send(packet,address);
+    if(un_socket>=0 && (pkt_len=up_next(&un_client,now,packet,address))>0)un_net_send(packet,(size_t)pkt_len,address);
     /* Its own aggregate budget and class scheduler arbitrate OOB. Requiring
      * an idle gap here can starve control/state behind a continuous input
      * stream. Network service remains independent of PA7/UART readiness. */
-    if(un_socket>=0 && uo_next(&un_client,now,packet,address))un_net_send(packet,address);
+    if(un_socket>=0 && (pkt_len=uo_next(&un_client,now,packet,address))>0)un_net_send(packet,(size_t)pkt_len,address);
+    if(un_socket>=0 && (pkt_len=uc_voice_next(&un_client,now,packet,address))>0)un_net_send(packet,(size_t)pkt_len,address);
     if(un_session.active && un_transparent && !un_inject_count && !un_ticket_pending && !un_control_used &&
        uscores_next(&un_scores,now,un_inject)){
         if(un_client.state==UC_IDLE)un_score_mode=true;

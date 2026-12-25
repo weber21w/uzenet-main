@@ -39,7 +39,7 @@ extern int16_t UartReadChar(void);
 
 typedef struct __attribute__((__may_alias__)) {
     UnMinimal serial;
-    uint8_t request[25];
+    uint8_t request[26];
     uint32_t produced,accepted,consumed,remote_until;
     uint16_t local_input[4];
     uint8_t remote_input[4][6];
@@ -94,8 +94,9 @@ static void prepare_start_request(void){
     /* Four required humans, two bytes per seat, confirmed input only. */
     net.request[21]=2u|UM_DEFER;
     /* Streaming owns explicit frame numbers and a two-tick local capture
-     * horizon. The endpoint must have neither EXCHANGE delay nor prediction. */
+     * horizon. Auto-arm full-duplex UN_INPUT_WRITE/FRAME right inside UM_START. */
     net.request[22]=net.request[23]=0;
+    net.request[24]=UM_START_OPT_INPUT_STREAM;
 }
 
 void SoccerNet_Start(void){
@@ -230,12 +231,6 @@ static void accept(uint8_t n){
     if(net.op==UM_START || net.op==UM_POLL){
         if(n!=10 || v[4]!=15 || v[5]!=2 || !v[3] || (v[3]&(v[3]-1)) || !(v[3]&15)){fail(SOCCER_NET_ERR_PROTOCOL);return;}
         net.mask=15;net.local=0;while((1u<<net.local)!=v[3])net.local++;
-        net.op=UM_INPUT_STREAM; /* capability query, followed by opt-in */
-    }else if(net.op==UM_INPUT_STREAM && !net.stream){
-        if(n!=6 || v[3]!=1 || v[4]<3 || v[5]<22){fail(SOCCER_NET_ERR_MODULE);return;}
-        net.stream=1;
-    }else if(net.op==UM_INPUT_STREAM && net.stream==1){
-        if(n!=3){fail(SOCCER_NET_ERR_PROTOCOL);return;}
         net.stream=2;net.status=SOCCER_NET_MATCHED;
         net.capture_field=fields()-2;net.waiting_since=now();
     }else fail(SOCCER_NET_ERR_PROTOCOL);
@@ -280,9 +275,7 @@ static void service(uint8_t slice){
     }
     if(net.serial.length || net.serial.phase!=UM_READY)return;
     if(net.status==SOCCER_NET_CONNECTING){
-        if(net.op==UM_INPUT_STREAM){
-            net.request[3]=1;request(UM_INPUT_STREAM,net.stream==1?1:0);
-        }else if(!net.op)request(UM_START,21);else request(UM_POLL,0);
+        if(!net.op)request(UM_START,22);else request(UM_POLL,0);
     }else if(net.stream==2 && !slice && (net.dirty || (net.accepted<net.produced && (uint16_t)(time-net.upload_at)>=34u))){
         // Input uploads have priority over diagnostics. Never wait to batch.
         uint8_t count=net.produced-net.accepted;

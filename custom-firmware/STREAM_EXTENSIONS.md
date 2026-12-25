@@ -150,3 +150,36 @@ views of validated events. They allocate no persistent storage. Event pointers
 expire on the next received byte. Caller-owned cursors, input retention and
 game simulation remain the game's responsibility. Do not acknowledge remote
 consumption until those samples have actually been applied/stored by the game.
+
+## Zero-round-trip v6 stream opcodes (`0x34..0x37`, `0xB5..0xBA`)
+
+Building on the same `um_datagram()` / `UN_MINIMAL_STREAM_EXTENSIONS=1` path
+(with zero increase to the 42-byte `UnMinimal` struct):
+
+- **Slim 8-bit input stream (`UN_INPUT_SLIM_WRITE 0x36` / `UN_INPUT_SLIM_FRAME 0xB7`)**:
+  Enabled via `UE_START` 22nd arg `UE_START_OPT_INPUT_SLIM` (`0x08`) or
+  `UE_INPUT_STREAM(2)`. Replaces the 9-byte/10-byte 32-bit header with 2-byte
+  uplink (`consumed_lo, first_lo`) and 3-byte downlink (`flags, next_lo, base_lo`)
+  headers, reconstructing exact 32-bit cursors via signed 8-bit deltas (exact
+  for `UR_WINDOW < 128`). `flags` also carries live P2P status
+  (`UN_SLIM_FLAG_DIRECT = 0x02`) and 2-bit link quality (`UN_SLIM_LQ(flags) = 0..3`).
+  Supports read-only live spectators (`local_seats = 0`, 2-byte consumption ACK).
+  Cuts 60 Hz UART wire traffic by ~55%.
+- **Zero-RT `US_AUTO_DELAY`**: When combined with `INPUT_STREAM` or `INPUT_SLIM`,
+  `UE_START` appends the negotiated `delay` byte directly onto its `UE_OK` reply.
+- **2-frame wide redundancy (`width = 3..4`)**: `UR_PROFILE_REDUNDANT` carries
+  2 frames (32 B) for 3–4 byte input widths (4 frames for 1–2 byte widths).
+- **Drop-in client**: `client/un_easy.h` wraps the full v6 + spectator lifecycle.
+- **Push voice (`UN_VOICE_WRITE 0x34` / `UN_VOICE_FRAME 0xB5`)**:
+  Enabled via `UE_START_OPT_VOICE_STREAM` (`0x02`). Fire-and-forget uplink
+  ADPCM piggybacked on UV3 UDP; downlink pushed only while remote voice is
+  active plus one 2-byte silence-end frame (0 Hz idle polling).
+- **Fire-and-forget checks (`UN_CHECK_WRITE 0x35`)**:
+  8-byte `[frame_le32, hash_le32]` submitted directly into `us_check()` with
+  zero UART reply.
+- **One-shot names (`UN_NAME_FRAME 0xB6`)**, **status push (`UN_STATUS_FRAME 0xB8`)**,
+  **streaming drop-in join (`UN_JOIN_WRITE 0x37` / `UN_JOIN_FRAME 0xB9`)**, and
+  **OOB push (`UN_OOB_FRAME 0xBA`)**:
+  All opt-in via `UE_START` `p[21]` bits (`0x04`, `0x10`, `0x20`, `0x40`, plus
+  `0x80` to collapse `UE_NAME_FORMAT(UE_UPPERCASE, ' ')`). See
+  [PROTOCOL_V4.md](PROTOCOL_V4.md) and [FIRMWARE_ARCHITECTURE.md](FIRMWARE_ARCHITECTURE.md).
