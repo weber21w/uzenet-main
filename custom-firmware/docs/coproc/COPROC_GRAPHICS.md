@@ -113,9 +113,10 @@ Renders an entire Doom/Duke-style 2.5D BSP portal scene from a `COPROC_BUF_PORTA
 
 ## 4. Direct Tile/Bitmap Blitters & Framebuffer Readback
 
-### Direct Blitters (No Full FB Needed)
-- **`COPROC_CMD_FB_TILE_BLIT (0x24)`**: Planar 2bpp/4bpp tilemap + OAM sprite blitter (tailored for Game Boy / NES / SMS / GG style tile engines).
-- **`COPROC_CMD_FB_BLIT_BITMAP (0x25)`**: Blits arbitrary 1bpp/2bpp/4bpp/8bpp bitmaps with palette lookup from an arena slot into the FB.
+### Direct Blitters & Per-Scanline Effects
+- **`COPROC_CMD_FB_TILE_BLIT (0x24)`** / **`COPROC_FB_OP_TILE_BLIT (0x24)`**: Planar 1/2/4bpp tilemap + OAM sprite blitter (Game Boy / NES / SMS / GG style tile engines).
+- **`COPROC_CMD_FB_BLIT_BITMAP (0x25)`** / **`COPROC_FB_OP_BITMAP_SCALE (0x23)`**: Blits/scales 1/2/4bpp bitmaps with optional `COPROC_BMSCALE_FLAG_AA2X` 2×1 anti-aliased/subpixel downscaling (`256–320 px → 160 px` legible text).
+- **`COPROC_FB_OP_SCANLINE_CTL (0x25)`**: Binds a per-scanline arena copperlist (`6 B/line`: `scroll_x`, `scroll_y`, `pal_shift`, `BLANK`) honored by both `TILE_BLIT` and `BITMAP_SCALE` (`slot = 0xFF` disables).
 
 ### Readback & Packing Modes
 - **`COPROC_CMD_FB_READ_LINES (0x22)`**: Reads `[y_start, y_start + count)` rows → `COPROC_RSP_FB_LINES (0xA0)`.

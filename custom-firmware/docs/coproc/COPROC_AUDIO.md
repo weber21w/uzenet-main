@@ -19,7 +19,7 @@ All APU DRAM is dynamically allocated on `COPROC_CMD_APU_CONFIG` (`1..32` voices
 | `0x7A` | `APU_RENDER` | Mix `N` samples → replies `COPROC_RSP_APU_PCM (0xF0)` (8-bit PCM or ADPCM stream ready for AVR Timer2/PWM ring) |
 | `0x7B` | `APU_SAMPLE_MAP` | Register up to `64` samples (`sample_id 0..63`) residing in an arena slot **or directly in 4 MiB ESP Flash** (`COPROC_APU_SAMP_FLASH`) with loop & unsigned/4-bit flags |
 | `0x7C` | `APU_SPATIAL` | Update 2D/3D listener/emitter positions to drive automatic APU voice volume & stereo pan |
-| `0x7D` | `APU_MMIO_BIND` | Bind guest CPU memory/Z80-I/O writes (up to `16` rules) directly to APU voice parameters for zero-AVR-overhead arcade/console sound chips |
+| `0x7D` | `APU_MMIO_BIND` | Bind guest CPU memory/Z80-I/O writes (up to `16` rules) directly to APU voices — supports both direct linear writes and stateful decoders (`MODE_SN76489` latch/nibble PSG, `MODE_AY8910` index/data PSG, `MODE_LO_HI` 11/12-bit period pairs) for zero-AVR-overhead retro sound chips |
 
 ### Supported Voice Sound Sources (`COPROC_APU_SRC_*`)
 

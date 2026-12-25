@@ -34,6 +34,11 @@ Every optimization below attacks a specific slice of that timeline:
 | **`COPROC_VM_EXT_LD_CODE16` (`15`) + `JMP_REG` (`14`) + `vmcc` Jump Tables + `SYS_MEMOP`** | O(N) `if/else` opcode dispatch & bytecode `memcpy`/`memset`/`memcmp` loops | **`3.38×` faster VM execution** (`12,307 → 3,639` VM steps), **`0 B` data RAM** for jump tables |
 | **`COPROC_FB_OP_BITMAP_SCALE` (`0x23`) + `COPROC_FB_OP_TILE_BLIT` (`0x24`)** | Expanding/scaling 1/2/4bpp VRAM rows in VM bytecode (`50–70%` of frame time) | **`>50×` faster** (`~16,500` VM steps / `3.9 ms` → `~15` VM steps + `< 0.1 ms` native C) |
 | **`COPROC_APU_W_PIN_BATCH` (`0x13`)** | 8 B/edge `COPROC_APU_W_PIN_EDGE` overhead for bit-banged speakers & DACs | **`2.67×` denser** (`3 B/edge` vs `8 B/edge`), zero 32-bit timestamp wrap bugs |
+| **`COPROC_CMD_FRAME_SYNC` (`0x1E` / `0x93`)** | 3 separate VBLANK UART handshakes (`ASYNC_POLL` + `APU_RENDER` + `FB_READ_DIRTY_BATCH`) | **1 single VBLANK packet/frame**, saves ~`0.4–0.6 ms` UART turnaround + framing overhead |
+| **`COPROC_BMSCALE_FLAG_AA2X` (`1<<3`)** | Dropped 1-pixel columns when downscaling 256–320 px 1/2bpp text to 160 px Uzebox width | **Zero dropped glyph strokes** — 4-level luminance / subpixel AA via `pal[0..3]` |
+| **`COPROC_FB_OP_SCANLINE_CTL` (`0x25`)** | 100+ per-scanline `TILE_BLIT`/`BITMAP_SCALE` draw ops for parallax & HUD splits | **1 single blit call** with `6 B/line` arena copperlist (scroll X/Y, palette shift, blanking) |
+| **Stateful `APU_MMIO_BIND` (`SN76489`/`AY8910`/`LO_HI`)** | Polling/decoding multi-byte PSG/sound-chip writes on AVR or in VM bytecode | **0 AVR cycles & 0 UART audio writes** — guest CPU writes directly to hardware PSG ports |
+| **`COPROC_CMD_STATE_SNAP` (`0x1F` / `0x94`)** | Slow custom AVR↔ESP state dumps, or no save states / instant rewind / netplay resync | **Zero-heap two-pass PackBits + IEEE CRC32** save/restore to arena slot or ESP Flash (`4–8×` smaller) |
 
 ---
 
@@ -203,3 +208,77 @@ typedef struct COPROC_PACKED {
 - **2.67× wire & VM buffer reduction**: 20 edges drop from `160 B` (`20 × 8 B`) down to **`64 B`** (`4 + 20 × 3 B`).
 - **Seamless integration**: Feeds straight into the existing `COPROC_APU_W_PIN_CFG` anti-aliased box integrator (`apu_pin_advance()`), advancing `a->pin->last_cycle += dt_cycles` cleanly without 32-bit wrap ambiguity.
 - **Flags**: `COPROC_APU_PIN_BATCH_STOP_PAT (1<<0)` stops any active VIA shift-register pattern before replaying the batch; `COPROC_APU_PIN_BATCH_FLUSH (1<<1)` keeps the pin's previous level on the final entry so the caller can flush to end-of-frame in the exact same batch.
+
+---
+
+## 7. Single-Packet VBLANK Combo (`COPROC_CMD_FRAME_SYNC = 0x1E` / `0x93`)
+
+### Reasoning
+Even with `DEFER_RSP` and `FB_READ_DIRTY_BATCH`, an emulator VBLANK still performs **three sequential UART round-trips**:
+1. `COPROC_CMD_ASYNC_POLL` (collect deferred CPU/VM result)
+2. `COPROC_CMD_APU_RENDER` (fetch 1 frame of ADPCM/PCM audio)
+3. `COPROC_CMD_FB_READ_DIRTY_BATCH` (fetch changed framebuffer strips)
+
+Each round-trip costs `6–12 B` of framing plus ESP8266 UART RX/TX turnaround latency. **`COPROC_CMD_FRAME_SYNC (0x1E)`** collapses all three into **ONE single command and ONE `COPROC_RSP_FRAME_SYNC (0x93)` reply** per frame:
+
+```text
+Single-Packet Pipelined VBLANK:
+  VBLANK N:   [FRAME_SYNC (18 B tx -> async + audio + dirty strips in 1 rx)] -> [STEP | DEFER_RSP (tx only)]
+  ACTIVE N:   |<----------- AVR draws 208 scanlines (13.22 ms) ----------->|
+              |<====== ESP8266 runs frame N+1 CPU/VM + GPU render ========>|
+```
+
+- **Flags (`coproc_cmd_frame_sync_t.flags`)**:
+  - `COPROC_FSYNC_AUTO_DIRTY (1<<0)`: OR firmware `ctx->fb_dirty_rows[]` into `dirty_mask`.
+  - `COPROC_FSYNC_INCLUDE_ASYNC (1<<1)`: Attach cached deferred reply payload (and clear `async_ready` unless `COPROC_FSYNC_PEEK_ASYNC` is set).
+  - `COPROC_FSYNC_INCLUDE_AUDIO (1<<2)`: Render `audio_samples` in `audio_fmt` (optional `COPROC_FSYNC_AUDIO_DECIM2`) right after the async payload.
+- **Reply layout (`coproc_rsp_frame_sync_t`, 24 B)**: Header reports exact `async_bytes`, `audio_bytes`, `strips_sent`, `sent_mask[8]`, `next_strip`, and `COPROC_FSYNC_RSP_MORE_DIRTY`, followed contiguously by `[async_payload][audio_payload][strip records...]`.
+
+---
+
+## 8. 2×1 Anti-Aliased / Subpixel Downscaling (`COPROC_BMSCALE_FLAG_AA2X`)
+
+### Reasoning
+Classic 8-bit computers (C64, BBC Micro, ZX Spectrum, MSX, Acorn Atom, Atari 800XL) render `256–320 px` wide text and graphics, while Uzebox SPI-RAM video modes typically display `160 px` wide. Nearest-neighbor `2:1` horizontal scaling drops every odd pixel column, making 1-pixel-wide vertical text stems vanish (`'m'`, `'w'`, `'i'`, `'l'`).
+
+Setting **`COPROC_BMSCALE_FLAG_AA2X (1u << 3)`** on `COPROC_FB_OP_BITMAP_SCALE (0x23)` samples **both** `sx` and `sx + 1` per output pixel whenever `src_w > dst_w`:
+- **1bpp (`COPROC_BMSCALE_FMT_1BPP`)**: Emits `idx = p0 | (p1 << 1)` (`0..3`) mapped through `pal[0..3]`. Putting `{bg, mid, mid, fg}` produces clean 3-level grayscale/green-phosphor anti-aliasing; putting `{bg, left_tint, right_tint, fg}` yields directional subpixel clarity with zero extra cost!
+- **2bpp (`2BPP_CHUNKY` / `2BPP_PLANAR`)**: Emits `idx = (p0 + p1 + 1) >> 1` (`0..3`) mapped through `pal[0..3]`.
+
+---
+
+## 9. Per-Scanline Raster Split / Copperlist (`COPROC_FB_OP_SCANLINE_CTL = 0x25`)
+
+### Reasoning
+Status bars, parallax horizons, road curves, and mid-frame palette swaps (NES/SMS/GB `LY==LYC`, C64 raster IRQs, Atari DLI, Amiga Copper) previously required emitting dozens of separate `TILE_BLIT` or `BITMAP_SCALE` draw ops.
+
+**`COPROC_FB_OP_SCANLINE_CTL (0x25)`** (`8 B`) binds an arena-slot table of `coproc_scanline_entry_t` (`6 B/line`: `{ int16_t scroll_x, scroll_y; uint8_t pal_shift, flags; }`) indexed by output scanline `y` (`slot = 0xFF` disables). Both `fb_planar_tile_blit()` and `fb_bitmap_scale()` honor it natively on every scanline:
+- `COPROC_SCANLINE_OVERRIDE_X (1<<0)`: Replace `scroll_x` (or wrap source bitmap X offset).
+- `COPROC_SCANLINE_OVERRIDE_Y (1<<1)`: Replace `scroll_y` (or source bitmap row).
+- `COPROC_SCANLINE_PAL_SHIFT (1<<2)`: Add `pal_shift` (mod 16) to the BG/bitmap palette index.
+- `COPROC_SCANLINE_BLANK (1<<3)`: Blank scanline `y` with `pal[0]`.
+
+---
+
+## 10. Stateful Sound-Chip Decoders on `COPROC_CMD_APU_MMIO_BIND`
+
+### Reasoning
+Legacy `APU_MMIO_BIND` only supported stateless 1-byte direct parameter writes. Real 8-bit PSGs use multi-byte stateful protocols (SN76489 latch+data nibbles, AY-3-8910 index+data ports, NES/GB/SID 11/12-bit lo+hi period pairs), forcing emulators to log MMIO writes and replay/translate them on AVR or in VM bytecode every frame.
+
+Extending `coproc_apu_mmio_rule_t.flags` bits `2..4` (`COPROC_APU_MMIO_MODE_*`) decodes all three universal hardware families **directly inside `apu_mmio_write_cb()`** at guest write time (**`0` AVR cycles, `0` UART bytes**):
+- **`COPROC_APU_MMIO_MODE_SN76489` (`1<<2`)**: Single-port latch/data decoder for TI SN76489 / SMS / ColecoVision / SG-1000 / BBC Micro — decodes 3× 10-bit tone dividers, white/periodic noise (incl. ch2-clocked noise), and 4-bit `-2 dB` log attenuation across `voices[base..base+3]`.
+- **`COPROC_APU_MMIO_MODE_AY8910` (`2<<2`)**: Dual-port index (`lo`) / data (`hi`) decoder for AY-3-8910 / YM2149 / MSX / ZX Spectrum 128K / Intellivision — decodes regs `0..5` (12-bit tone A/B/C), `6` (noise period), `7` (tone/noise mixer enable mask), and `8..10` (4-bit log amplitude) across `voices[base..base+3]`.
+- **`COPROC_APU_MMIO_MODE_LO_HI` (`3<<2`)**: Generic 2-byte period latch (`lo` = low byte, `hi` = high byte masked by `r->reserved`) for NES/GB/SID/POKEY voices.
+- Clock presets in `r->reg`: `CLK_NTSC` (`3.58/1.79 MHz`), `CLK_PAL` (`3.55/1.77 MHz`), `CLK_4MHZ`, `CLK_1MHZ`. Also properly masks 8-bit Z80 I/O ports (`addr & 0xFF`) when `COPROC_APU_MMIO_Z80_IO` is active and `r->hi <= 0xFF`.
+
+---
+
+## 11. Universal Compressed Save-State Snapshot (`COPROC_CMD_STATE_SNAP = 0x1F` / `0x94`)
+
+### Reasoning
+Saving/restoring emulator state over UART from AVR is slow (`16–32 KB` takes >150 ms) and requires custom per-emulator serialization code. **`COPROC_CMD_STATE_SNAP (0x1F)`** provides a universal, single-command save/restore engine for **any** coprocessor emulator:
+- **Operations**: `SAVE_SLOT (0)`, `RESTORE_SLOT (1)` (fast in-RAM instant rewind / netplay rollback), `SAVE_FLASH (2)`, `RESTORE_FLASH (3)` (persistent ESP8266 Flash save slots via `flash_write_fn`/`flash_read_fn`).
+- **Zero-Heap Two-Pass Streaming**:
+  - *Save*: Pass 1 dry-runs PackBits RLE serialization of `{active CPU regs, VM state, MMIO scalars, scanline ctl, APU voices & PSG latches, selected arena slots}` in `0 B` extra heap to compute exact `raw_bytes`, `comp_bytes`, and IEEE `CRC32`; Pass 2 emits the finalized 20-byte `"UZSS"` header followed sequentially by the compressed stream (NOR-flash friendly, never rewrites offset 0).
+  - *Restore*: Pass 1 verifies `"UZSS"` magic, version, and full IEEE `CRC32` **before** modifying live state (returning `COPROC_SNAP_ERR_BAD_CRC` on any bit flip while leaving the running emulator untouched); Pass 2 stream-decodes directly back into live CPU/VM/APU/arena memory.
+- **Efficiency**: Typical 8-bit machine RAM + registers compresses **`4–8×`** via PackBits in `< 1 ms` with **zero AVR RAM or UART bulk transfer**.
