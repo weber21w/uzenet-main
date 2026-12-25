@@ -32,8 +32,8 @@ import struct
 UNPK_START_SEC = 121
 UNPK_DIR_SECS = 2                   # Sectors 121..122: header + up to 63 embedded apps
 UNPK_OFFSET = UNPK_START_SEC * 512  # 61,952 bytes
-ASSET_START_SEC = 123               # Sectors 123..127: 2,560 B UNAS (font+icons+themes+songs+Start menu)
-ASSET_SECS = 5                      # 2,560 B
+ASSET_START_SEC = 123               # Sectors 123..128: 3,072 B UNAS (font+icons+themes+songs+64 Start items)
+ASSET_SECS = 6                      # 3,072 B
 SAVE_START_SEC = 768                # 393,216 bytes (leaves 640 sectors = 320 KiB for UNPK apps)
 SAVE_STATE_SECS = 32                # 16 KiB: Prefs (4K), Docs (4K), Paint (4K), Wallpaper (4K)
 SAVE_UNFS_SECS = 512                # 256 KiB: U:/ UNOSFS container (64 x 4 KiB blocks)
@@ -108,22 +108,23 @@ MUSIC_NAMES = ["1: SymbOS Breeze", "2: UzeNet Groove", "3: Cyber Pulse"]
 # Start Menu Submenus stored in UNAS SPI RAM (0 bytes ATmega644 PROGMEM!)
 # Action codes: \x01..\x05 = native windows (APP_*+1), \x06 = 80-col, \x07 = FW check, else UNPK name
 START_SUBMENUS = [
-    # 0: Programs (15)
+    # 0: Programs (16)
     [
         ("Files", "\x01"), ("Text Edit", "EDIT"), ("UNOS Paint", "PAINT"),
         ("UzeCalc", "SHEET"), ("Calculator", "CALC"), ("Img View", "IMG"),
         ("Cmd Shell", "\x03"), ("80-Col", "\x06"), ("C IDE 80", "IDE80"),
-        ("Mac Plus", "MAC128"), ("FreeDOS PC", "FREEDOS"), ("Quick Run", "LAUNCH"),
-        ("Clock/Cal", "CLOCK"), ("Jukebox", "JUKEBOX"), ("WebSDR RF", "WEBSDR"),
+        ("Uzebox IDE", "UZEIDE"), ("Mac Plus", "MAC128"), ("FreeDOS PC", "FREEDOS"),
+        ("Quick Run", "LAUNCH"), ("Clock/Cal", "CLOCK"), ("Jukebox", "JUKEBOX"),
+        ("WebSDR RF", "WEBSDR"),
     ],
     # 1: Internet (16)
     [
         ("Radio/Mus", "\x04"), ("Uze Phone", "PHONE"), ("Weather", "WEATHER"),
-        ("Teletext", "TELETEXT"), ("UzeMail", "UZEMAIL"), ("BBS Dialer", "BBS"),
-        ("Uze Live", "LIVE"), ("Uze Chat", "CHAT"), ("IRC Chat", "IRC"),
-        ("Retro Web", "WEB"), ("UzeSpy", "UZESPY"), ("TUI Portal", "PORTAL"),
-        ("Whiteboard", "WBOARD"), ("Lichess", "LICHESS"), ("Telnet", "TELNET"),
-        ("YModem", "YMODEM"),
+        ("Stocks/BTC", "TICKER"), ("Teletext", "TELETEXT"), ("UzeMail", "UZEMAIL"),
+        ("BBS Dialer", "BBS"), ("Uze Live", "LIVE"), ("Uze Chat", "CHAT"),
+        ("IRC Chat", "IRC"), ("Retro Web", "WEB"), ("UzeSpy", "UZESPY"),
+        ("TUI Portal", "PORTAL"), ("Whiteboard", "WBOARD"), ("Lichess", "LICHESS"),
+        ("Telnet", "TELNET"),
     ],
     # 2: Games (16)
     [
@@ -134,14 +135,14 @@ START_SUBMENUS = [
         ("Solitaire", "SOLITAIR"), ("Mines", "MINES"), ("Snake", "SNAKE"),
         ("Sokoban", "SOKOBAN"),
     ],
-    # 3: System (8)
+    # 3: System (9)
     [
         ("Control", "\x02"), ("Settings", "SETTINGS"), ("Net & HW", "NETDIAG"),
-        ("Saves", "SAVES"), ("Screen Svr", "SAVER"), ("Sys Mon", "MON"),
-        ("Apps / VM", "\x05"), ("FW Check", "\x07"),
+        ("YModem", "YMODEM"), ("Saves", "SAVES"), ("Screen Svr", "SAVER"),
+        ("Sys Mon", "MON"), ("Apps / VM", "\x05"), ("FW Check", "\x07"),
     ],
 ]
-MENU_MAX_ITEMS = 56  # 56 x 12 B labels (672 B) + 56 x 10 B acts (560 B) + 4 B counts = 1236 B
+MENU_MAX_ITEMS = 64  # 64 x 12 B labels (768 B) + 64 x 10 B acts (640 B) + 4 B counts = 1412 B
 
 
 def build_asset_pack(unos_root: pathlib.Path) -> bytes:
@@ -174,15 +175,15 @@ def build_asset_pack(unos_root: pathlib.Path) -> bytes:
     out += bytes([len(cat) for cat in START_SUBMENUS])
     flat = [it for cat in START_SUBMENUS for it in cat]
     assert len(flat) <= MENU_MAX_ITEMS, f"Too many Start menu items ({len(flat)} > {MENU_MAX_ITEMS})"
-    # +1326..1997: 56 x 12 B labels (NUL-terminated)
+    # +1326..2093: 64 x 12 B labels (NUL-terminated)
     for i in range(MENU_MAX_ITEMS):
         lbl = flat[i][0][:11].encode("ascii", "ignore") if i < len(flat) else b""
         out += lbl.ljust(12, b"\x00")
-    # +1998..2557: 56 x 10 B action codes/names (NUL-terminated)
+    # +2094..2733: 64 x 10 B action codes/names (NUL-terminated)
     for i in range(MENU_MAX_ITEMS):
         act = flat[i][1][:9].encode("latin1") if i < len(flat) else b""
         out += act.ljust(10, b"\x00")
-    assert len(out) == 2558, f"Unexpected UNAS len: {len(out)}"
+    assert len(out) == 2734, f"Unexpected UNAS len: {len(out)}"
     return bytes(out)
 
 

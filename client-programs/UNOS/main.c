@@ -1414,7 +1414,7 @@ static void launch_sub_item(uint8_t cat, uint8_t idx) {
     /* 1..5=native window (APP_*+1), 6=80-col, 7=fw check, else UNPK/U:/ app name */
     char act[10]; act[0] = 0;
     uint8_t fi = (uint8_t)(sub_base_idx(cat) + idx);
-    if (assets_loaded && fi < 56u)
+    if (assets_loaded && fi < 64u)
         UosSpiRead(DOC_SPI_BANK, (uint16_t)(ASSET_SPI_ADDR + ASSET_OFF_MACTS + (uint16_t)fi * 10u), act, 10u);
     act[9] = 0;
     uint8_t c = (uint8_t)act[0];
@@ -2476,7 +2476,7 @@ static void draw_menu_list(int16_t x, uint8_t y, uint8_t w, uint8_t cnt, uint8_t
         } else {
             char b[12]; b[0] = 0;
             uint8_t fi = (uint8_t)(base + j);
-            if (assets_loaded && fi < 56u)
+            if (assets_loaded && fi < 64u)
                 UosSpiRead(DOC_SPI_BANK, (uint16_t)(ASSET_SPI_ADDR + ASSET_OFF_MITEMS + (uint16_t)fi * 12u), b, 12u);
             b[11] = 0;
             cp_text((int16_t)(x + 6), (uint8_t)(iy + 2u), b, hi ? 1u : 0u);

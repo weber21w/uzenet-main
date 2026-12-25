@@ -44,6 +44,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import unos_services as _usvc
 import unos_services_extra as _usvc2
 import unos_services_b8 as _usvc8
+import unos_services_b9 as _usvc9
 try:
     import fcntl
     import pty
@@ -3515,6 +3516,8 @@ class Stream4TelnetSession:
         self.phone: _usvc8.PhoneSession | None = None
         self.websdr: _usvc8.WebSdrSession | None = None
         self.freedos: _usvc8.FreeDos80Session | None = None
+        self.ticker: _usvc9.TickerSession | None = None
+        self.uzeide: _usvc9.UzeIde80Session | None = None
         self.wb_joined = False
 
     def _push_mail_unread(self, cnt: int):
@@ -3591,6 +3594,8 @@ class Stream4TelnetSession:
             self.freedos = None
         self.netdiag = None
         self.websdr = None
+        self.ticker = None
+        self.uzeide = None
         self.weather = None
         self.jukebox = None
         self.teletext = None
@@ -4455,6 +4460,16 @@ class Stream4TelnetSession:
                 self.freedos = _usvc8.FreeDos80Session(self._send_raw, self._get_user, self._quit_tui, netfs=NETFS, script_dir=SCRIPT_DIR)
                 self.emit(b"O")
                 self.freedos.start()
+            elif low == "tui:uzeide":
+                self.mode = "tui_uzeide"
+                self.uzeide = _usvc9.UzeIde80Session(self._send_raw, self._get_user, self._quit_tui, netfs=NETFS, script_dir=SCRIPT_DIR)
+                self.emit(b"O")
+                self.uzeide.start()
+            elif low == "ticker":
+                self.mode = "ticker"
+                self.ticker = _usvc9.TickerSession(self._send_raw, self._get_user, NETFS)
+                self.bbs_line.clear()
+                self.emit(b"O")
             elif low.startswith("tui:"):
                 self.mode = "tui_uzespy"
                 self.tui_tab = 0
@@ -4663,6 +4678,17 @@ class Stream4TelnetSession:
                         self.bbs_line.append(b)
             elif self.mode == "tui_freedos" and self.freedos is not None:
                 self.freedos.handle_input(data)
+            elif self.mode == "tui_uzeide" and self.uzeide is not None:
+                self.uzeide.handle_input(data)
+            elif self.mode == "ticker" and self.ticker is not None:
+                for b in data:
+                    if b in (10, 13):
+                        ln = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if ln:
+                            self.ticker.handle_cmd(ln)
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 96:
+                        self.bbs_line.append(b)
             elif self.mode == "wboard":
                 for b in data:
                     if b in (10, 13):

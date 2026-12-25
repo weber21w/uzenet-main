@@ -41,9 +41,9 @@
 #define ASSET_OFF_BASS    1223u   /*  48 B: 3 x 16 B bass notes */
 #define ASSET_OFF_TNAMES  1271u   /*  51 B: 3 x 17 B track names */
 #define ASSET_OFF_MCNT    1322u   /*   4 B: Start submenu counts[4] */
-#define ASSET_OFF_MITEMS  1326u   /* 672 B: 56 x 12 B Start submenu labels */
-#define ASSET_OFF_MACTS   1998u   /* 560 B: 56 x 10 B Start submenu actions */
-#define ASSET_TOTAL_BYTES 2558u
+#define ASSET_OFF_MITEMS  1326u   /* 768 B: 64 x 12 B Start submenu labels */
+#define ASSET_OFF_MACTS   2094u   /* 640 B: 64 x 10 B Start submenu actions */
+#define ASSET_TOTAL_BYTES 2734u
 
 static uint8_t  assets_loaded = 0u;
 
