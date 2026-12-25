@@ -22,17 +22,21 @@
 
 .global BL6_RPC_Loop
 BL6_RPC_Loop:
-	rcall WaitVsync_One
-	rcall ReadJoypad32              ; r25:r24 = joypad, r23:r22 = mouse ext, r21 = p2_kb_mask
-	rcall ReadKeyboard              ; clears r25:r24 if P1 kb; sets GPIOR0.3 if kb; r21 = kb_scan
+#if BL_UART == 0
+	cbi   _SFR_IO_ADDR(DDRA), PA7   ; PAUSE ESP TX (open-drain HIGH) during active video scanout
+#endif
+	rcall thin_vsync_joy            ; WaitVsync + ReadJoypad32 + ReadKeyboard
 	movw  r16,     r24
 
-	; Update mouse_present (bit 1) from joy_hi bit 7
+	; Update mouse_present (bit 1) from joy_hi bit 7; advertise PA7 flow-pause (bit 4)
 	cbi   BL6_FLAGS_IO, 1
 	sbrc  r17,     7
 	sbi   BL6_FLAGS_IO, 1
 	in    r24,     BL6_FLAGS_IO
 	andi  r24,     0x0F
+#if BL_UART == 0
+	ori   r24,     0x10             ; BL6_FLAG_PA7_FLOW: AVR supports VBlank PA7 flow-pause & OP_SET_BAUD
+#endif
 
 	; Transmit 8-byte TICK: [0xB6][flags][joy_lo][joy_hi][ext_lo][ext_hi][audio_rd_pair][kb_scan]
 	rcall rpc_tx_status             ; preserves r21, r23:r22
@@ -41,15 +45,17 @@ BL6_RPC_Loop:
 	movw  r24,     r22
 	rcall rpc_tx_pair               ; preserves r21
 	in    r24,     _SFR_IO_ADDR(OCR0B)
-	rcall bl6_uart_tx
-	mov   r24,     r21
-	rcall bl6_uart_tx
+	mov   r25,     r21
+	rcall rpc_tx_pair
+#if BL_UART == 0
+	sbi   _SFR_IO_ADDR(DDRA), PA7   ; READY (open-drain LOW) — ESP may burst @ 1.79 Mbps in VBlank
+#endif
 
 rpc_cmd_loop:
 	rcall bl6_uart_rx
 	tst   r24
 	breq  BL6_RPC_Loop              ; 0x00: OP_END_FRAME
-	cpi   r24,     10
+	cpi   r24,     11
 	brsh  rpc_bad_op
 	ldi   ZL,      lo8(pm(rpc_jump_table - 2))
 	ldi   ZH,      hi8(pm(rpc_jump_table - 2))
@@ -72,6 +78,7 @@ rpc_jump_table:
 	rjmp  op_eeprom_rw              ; 0x07: OP_EEPROM_RW
 	rjmp  op_boot_sd                ; 0x08: OP_BOOT_SD
 	rjmp  op_boot_app               ; 0x09: OP_BOOT_APP
+	rjmp  op_set_baud               ; 0x0A: OP_SET_BAUD
 
 
 ; 0x01 OP_MEM_WRITE: addr:u16 LE, len:u16 LE, data[len]
@@ -260,11 +267,19 @@ op_boot_app:
 	rcall rpc_tx_ok_flush
 	rjmp  Prog_Uze_Boot_Game
 
+; 0x0A OP_SET_BAUD: baud_cfg:u8 (0..20) -> switch UART0 baud immediately
+op_set_baud:
+	rcall bl6_uart_rx
+	rjmp  bl6_set_baud
+
 
 ; ==================================================================
 ; Internal RPC Helpers
 ; ==================================================================
 rpc_tx_ok_flush:
+#if BL_UART == 0
+	cbi   _SFR_IO_ADDR(DDRA), PA7   ; Release PA7 open-drain Hi-Z cleanly before exiting BL6
+#endif
 	clr   r24
 	rcall rpc_tx_status
 	rcall bl6_uart_tx_flush

@@ -212,6 +212,9 @@ static void sim_run_avr_burst(SimEnv *e)
                 }
                 uint8_t rsp[2] = { BL6_TICK_MAGIC, rc };
                 un_boot6_feed(&e->host, rsp, sizeof(rsp));
+            } else if (op == BL6_OP_SET_BAUD) {
+                uint8_t bcfg = buf[pos++];
+                assert(bcfg <= BL6_BAUD_CFG_MAX);
             } else if (op == BL6_OP_EEPROM_RW) {
                 uint8_t rw = buf[pos++];
                 uint16_t addr = rd16(buf + pos); pos += 2;
@@ -383,7 +386,7 @@ static void test_fat16_ui_navigation_and_boot_sd(void)
     env.sd_img = build_fat16_image(&env.sd_sectors);
     env.eeprom[BL6_EEPROM_BOOT_ADDR] = 1u;
 
-    UnBoot6Io io = { sim_tx, sim_set_baud, sim_on_release, sim_rom_read, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, &env };
+    UnBoot6Io io = { .tx = sim_tx, .set_baud = sim_set_baud, .on_release = sim_on_release, .rom_read = sim_rom_read, .ctx = &env };
     un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
 
     /* Send noisy prefix then 1B 'B' 'L' '6' probe */
@@ -458,7 +461,7 @@ static void test_fat32_and_snes_mouse(void)
     memset(&env, 0, sizeof(env));
     env.sd_img = build_fat32_image(&env.sd_sectors);
 
-    UnBoot6Io io = { sim_tx, sim_set_baud, sim_on_release, sim_rom_read, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, &env };
+    UnBoot6Io io = { .tx = sim_tx, .set_baud = sim_set_baud, .on_release = sim_on_release, .rom_read = sim_rom_read, .ctx = &env };
     un_boot6_init(&env.host, &io, BL6_BAUD_CFG_3580K);
 
     const uint8_t probe[4] = { 0x1B, 'B', 'L', '6' };
@@ -508,7 +511,7 @@ static void test_direct_flash_60k_and_sd_write(void)
     }
     memcpy(env.flash, env.src_rom, 100u * 256u);
 
-    UnBoot6Io io = { sim_tx, sim_set_baud, sim_on_release, sim_rom_read, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, &env };
+    UnBoot6Io io = { .tx = sim_tx, .set_baud = sim_set_baud, .on_release = sim_on_release, .rom_read = sim_rom_read, .ctx = &env };
     un_boot6_init(&env.host, &io, BL6_BAUD_CFG_895K);
     const uint8_t probe[4] = { 0x1B, 'B', 'L', '6' };
     un_boot6_feed(&env.host, probe, sizeof(probe));
@@ -909,7 +912,7 @@ static void test_uzenet_theme_and_settings_window(void)
     env.sd_img = img;
     env.sd_sectors = nsec;
 
-    UnBoot6Io io = { sim_tx, sim_set_baud, sim_on_release, sim_rom_read, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, &env };
+    UnBoot6Io io = { .tx = sim_tx, .set_baud = sim_set_baud, .on_release = sim_on_release, .rom_read = sim_rom_read, .ctx = &env };
     un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
 
     const uint8_t probe[4] = { 0x1B, 'B', 'L', '6' };
@@ -2283,6 +2286,369 @@ static void test_unos_integration(void)
     }
 }
 
+typedef struct {
+    SimEnv   *env;
+    bool      pa7_gate;
+    uint8_t   sys_room;
+    uint8_t   crash_present;
+    uint8_t   link_tested;
+    char      joined_ssid[33];
+    char      joined_pass[33];
+    uint8_t   cache_valid;
+    uint8_t   cache_tag[8];
+    uint32_t  cache_crc;
+    uint32_t  cache_size;
+    uint8_t   cache_buf[4096];
+    uint8_t   rom_data[2560];
+    uint32_t  http_rom_calls;
+} V2Mock;
+
+static void v2_tx(void *ctx, const uint8_t *d, size_t n) { sim_tx(((V2Mock *)ctx)->env, d, n); }
+static void v2_baud(void *ctx, uint32_t b) { sim_set_baud(((V2Mock *)ctx)->env, b); }
+static void v2_rel(void *ctx, uint8_t r) { sim_on_release(((V2Mock *)ctx)->env, r); }
+static void v2_pa7(void *ctx, bool en) { ((V2Mock *)ctx)->pa7_gate = en; }
+
+static bool v2_sys_info(void *ctx, bool check_pki, UnBoot6SysInfo *out)
+{
+    V2Mock *m = (V2Mock *)ctx;
+    memset(out, 0, sizeof(*out));
+    out->wifi_connected = 1u;
+    out->rssi = -68; /* 2 Wi-Fi bars */
+    out->ip4 = 0x2A01A8C0u; /* 192.168.1.42 */
+    out->fw_build = 2026122501u;
+    out->time_valid = 1u;
+    out->hour = 14u;
+    out->minute = 35u;
+    out->softap_room = m->sys_room;
+    out->crash_present = m->crash_present;
+    strcpy(out->ssid, "UzeNetLab");
+    if (m->crash_present) strcpy(out->crash_summary, "C28 PC:40201234");
+    if (check_pki) {
+        out->pki_checked = 1u;
+        out->pki_mask = 0x07u;
+    }
+    return true;
+}
+
+static bool v2_sys_act(void *ctx, uint8_t act, const char *a1, const char *a2, char *msg, size_t cap)
+{
+    V2Mock *m = (V2Mock *)ctx;
+    if (act == BL6_SYS_ACT_LINK_TEST) {
+        m->link_tested = 1u;
+        snprintf(msg, cap, "LINK OK (42ms)");
+        return true;
+    }
+    if (act == BL6_SYS_ACT_CRASH_CLEAR) {
+        m->crash_present = 0u;
+        snprintf(msg, cap, "CRASH RECORD CLEARED");
+        return true;
+    }
+    if (act == BL6_SYS_ACT_ROOM_TOGGLE) {
+        m->sys_room = (m->sys_room == 0u) ? 2u : 0u;
+        snprintf(msg, cap, "LAN ROOM: %s", m->sys_room ? "AUTO" : "OFF");
+        return true;
+    }
+    if (act == BL6_SYS_ACT_WIFI_JOIN) {
+        snprintf(m->joined_ssid, sizeof(m->joined_ssid), "%.32s", a1 ? a1 : "");
+        snprintf(m->joined_pass, sizeof(m->joined_pass), "%.32s", a2 ? a2 : "");
+        snprintf(msg, cap, "JOINING %.20s...", m->joined_ssid);
+        return true;
+    }
+    return false;
+}
+
+static bool v2_cache_lookup(void *ctx, const uint8_t tag[8], uint32_t crc, uint32_t sz)
+{
+    V2Mock *m = (V2Mock *)ctx;
+    return m->cache_valid && memcmp(m->cache_tag, tag, 8u) == 0 &&
+           m->cache_crc == crc && m->cache_size == sz;
+}
+
+static int v2_cache_read(void *ctx, uint32_t off, uint8_t *dst, size_t len)
+{
+    V2Mock *m = (V2Mock *)ctx;
+    if (!m->cache_valid || off + len > m->cache_size) return -1;
+    memcpy(dst, m->cache_buf + off, len);
+    return (int)len;
+}
+
+static bool v2_cache_begin(void *ctx, const uint8_t tag[8], uint32_t sz)
+{
+    V2Mock *m = (V2Mock *)ctx;
+    if (sz > sizeof(m->cache_buf)) return false;
+    memcpy(m->cache_tag, tag, 8u);
+    m->cache_size = sz;
+    m->cache_valid = 0u;
+    return true;
+}
+
+static bool v2_cache_write(void *ctx, uint32_t off, const uint8_t *src, size_t len)
+{
+    V2Mock *m = (V2Mock *)ctx;
+    if (off + len > m->cache_size) return false;
+    memcpy(m->cache_buf + off, src, len);
+    return true;
+}
+
+static bool v2_cache_commit(void *ctx, uint32_t crc)
+{
+    V2Mock *m = (V2Mock *)ctx;
+    m->cache_crc = crc;
+    m->cache_valid = 1u;
+    return true;
+}
+
+static int v2_http_get(void *ctx, const char *path, uint32_t off, uint8_t *dst, size_t len, uint32_t *tot)
+{
+    V2Mock *m = (V2Mock *)ctx;
+    if (strcmp(path, "GAME1.UZE") == 0) {
+        m->http_rom_calls++;
+        if (tot) *tot = sizeof(m->rom_data);
+        if (off >= sizeof(m->rom_data)) return 0;
+        size_t take = sizeof(m->rom_data) - off;
+        if (take > len) take = len;
+        memcpy(dst, m->rom_data + off, take);
+        return (int)take;
+    }
+    return -1;
+}
+
+static bool vram_contains_ascii(const SimEnv *env, uint8_t row, const char *needle)
+{
+    char line[BL6_COLS + 1u];
+    for (uint8_t c = 0u; c < BL6_COLS; ++c) {
+        uint8_t g = env->host.vram[(size_t)row * BL6_COLS + c];
+        line[c] = (g < 95u) ? (char)(g + 32u) : ' ';
+    }
+    line[BL6_COLS] = '\0';
+    return strstr(line, needle) != NULL;
+}
+
+static void test_bl6_v2_pa7_telemetry_filters_uzfc_delta_spectate(void)
+{
+    const uint8_t probe[4] = { BL6_PROBE_ESC, 'B', 'L', '6' };
+
+    /* 1. Phase 1 PA7 auto-upgrade (99.4k -> 1.79M via OP_SET_BAUD) + Phase 2 Telemetry/Diag/Wi-Fi + Online Filters + Live Spectate */
+    {
+        SimEnv env;
+        V2Mock m;
+        memset(&env, 0, sizeof(env));
+        memset(&m, 0, sizeof(m));
+        env.sd_img = build_fat16_image(&env.sd_sectors);
+        m.env = &env;
+        m.crash_present = 1u;
+
+        UnBoot6Io io;
+        memset(&io, 0, sizeof(io));
+        io.tx = v2_tx;
+        io.set_baud = v2_baud;
+        io.on_release = v2_rel;
+        io.set_pa7_gate = v2_pa7;
+        io.get_sys_info = v2_sys_info;
+        io.run_sys_action = v2_sys_act;
+        io.ctx = &m;
+
+        un_boot6_init(&env.host, &io, BL6_BAUD_CFG_99K);
+        un_boot6_feed(&env.host, probe, sizeof(probe));
+        assert(env.baud == BL6_BAUD_99K && !m.pa7_gate);
+        env.tx_len = 0;
+
+        /* TICK #1 advertises BL6_FLAG_PA7_FLOW -> upgrades link immediately to 1.79M + PA7 gate */
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u);
+        assert(env.baud == BL6_BAUD_1790K);
+        assert(env.host.pa7_flow_active == 1u && m.pa7_gate);
+
+        /* TICK #2 completes SD scan and enters UI at full 1.79M speed with live clock + 2 RSSI bars */
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u);
+        assert(env.host.phase == BL6_PHASE_UI);
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u);
+        assert(env.host.sys_info_valid == 1u && env.host.wifi_bars == 2u);
+        assert(vram_contains_ascii(&env, 0u, "BL6 14:35"));
+
+        /* Open Settings -> item 12 (LAN Room), item 13 (System Info), item 14 (Wi-Fi Setup) */
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, BL6_BTN_SELECT, 0u);
+        assert(env.host.view_mode == BL6_VIEW_SETTINGS);
+        for (int i = 0; i < 12; ++i) {
+            sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u);
+            sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, BL6_BTN_DOWN, 0u);
+        }
+        assert(env.host.settings_sel == 12u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, BL6_BTN_A, 0u);
+        assert(m.sys_room == 2u);
+
+        /* Down to System Info (13) -> open Diag -> A runs Link Test, X clears Crash */
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, BL6_BTN_DOWN, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, BL6_BTN_A, 0u);
+        assert(env.host.view_mode == BL6_VIEW_DIAG);
+        assert(env.host.sys_info.pki_mask == 0x07u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, BL6_BTN_A, 0u);
+        assert(m.link_tested == 1u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, BL6_BTN_X, 0u);
+        assert(m.crash_present == 0u);
+
+        /* Press Y in Diag -> Wi-Fi Setup; type password with PS/2 Shift+'A' + '1', Enter -> Join */
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, BL6_BTN_Y, 0u);
+        assert(env.host.view_mode == BL6_VIEW_WIFI);
+        assert(strcmp(env.host.wifi_ssid, "UzeNetLab") == 0);
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, BL6_BTN_A, 0u); /* -> PASS */
+        assert(env.host.wifi_field == 1u);
+        sim_send_tick_kb(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u, 0x12u); /* LShift */
+        sim_send_tick_kb(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u, 0x1Cu); /* 'A' */
+        sim_send_tick_kb(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u, 0xF0u);
+        sim_send_tick_kb(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u, 0x12u); /* LShift up */
+        sim_send_tick_kb(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u, 0x16u); /* '1' */
+        assert(strcmp(env.host.wifi_pass, "A1") == 0);
+        sim_send_tick_kb(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u, 0x5Au); /* Enter -> CONNECT */
+        sim_send_tick_kb(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u, 0x5Au); /* Enter -> JOIN */
+        assert(strcmp(m.joined_ssid, "UzeNetLab") == 0 && strcmp(m.joined_pass, "A1") == 0);
+
+        /* Test RUCAT3 r[21] Tier (Official/WIP/All) & Category (Games/Apps/Emus) filtering */
+        uint8_t cat[BL6_RUCAT3_HEADER_LEN + 3u * BL6_RUCAT3_RECORD_LEN];
+        memset(cat, 0, sizeof(cat));
+        memcpy(cat, BL6_RUCAT3_MAGIC, 8u);
+        wr16(cat + 8u, 3u);
+        /* Entry 0: Official Game */
+        uint8_t *r0 = cat + BL6_RUCAT3_HEADER_LEN;
+        memcpy(r0, "OFFGAME1", 8u); wr32(r0 + 16u, 1024u);
+        r0[21] = BL6_RUCAT_META_VALID | (0u << BL6_RUCAT_META_CAT_SH);
+        memcpy(r0 + 22u, "GAME1.UZE", 9u); memcpy(r0 + 35u, "Official Game", 13u);
+        /* Entry 1: Official App */
+        uint8_t *r1 = r0 + BL6_RUCAT3_RECORD_LEN;
+        memcpy(r1, "OFFAPP01", 8u); wr32(r1 + 16u, 1024u);
+        r1[21] = BL6_RUCAT_META_VALID | (1u << BL6_RUCAT_META_CAT_SH);
+        memcpy(r1 + 22u, "UNOS.UZE", 8u); memcpy(r1 + 35u, "UzeNetOS", 8u);
+        /* Entry 2: WIP Emulator */
+        uint8_t *r2 = r1 + BL6_RUCAT3_RECORD_LEN;
+        memcpy(r2, "WIPEMU01", 8u); wr32(r2 + 16u, 1024u);
+        r2[21] = BL6_RUCAT_META_VALID | BL6_RUCAT_META_EXP | (2u << BL6_RUCAT_META_CAT_SH);
+        memcpy(r2 + 22u, "NESEMU.UZE", 10u); memcpy(r2 + 35u, "NES Emu WIP", 11u);
+
+        assert(un_boot6_parse_rucat3(&env.host, cat, sizeof(cat)) == 3);
+        assert(env.host.online_has_meta == 1u);
+        assert(env.host.online_tier_filter == BL6_TIER_OFFICIAL);
+        /* Back to ONLINE tab and check [OFF][ALL] shows 2 official items, SL -> WIP shows 1 */
+        env.host.view_mode = BL6_VIEW_ONLINE;
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, BL6_BTN_SL, 0u);
+        assert(env.host.online_tier_filter == BL6_TIER_WIP);
+        assert(env.host.online_sel_idx == 2u); /* NES Emu WIP */
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, BL6_BTN_SL, 0u);
+        assert(env.host.online_tier_filter == BL6_TIER_ALL);
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, BL6_BTN_SR, 0u); /* Games */
+        assert(env.host.online_cat_filter == BL6_CAT_GAMES);
+        assert(env.host.online_sel_idx == 0u);
+
+        /* Test [LIVE] Spectate hint when room is full (2/2) */
+        uint8_t liv[BL6_RULIV1_HEADER_LEN + BL6_RULIV1_RECORD_LEN];
+        memset(liv, 0, sizeof(liv));
+        memcpy(liv, BL6_RULIV1_MAGIC, 8u);
+        wr16(liv + 8u, 2u);
+        liv[10] = 1u;
+        uint8_t *lr = liv + BL6_RULIV1_HEADER_LEN;
+        memcpy(lr, "Alice", 5u);
+        memcpy(lr + 16u, "OFFGAME1", 8u);
+        lr[24] = BL6_LIVE_STATE_PLAY; lr[25] = 2u; lr[26] = 2u;
+        assert(un_boot6_parse_ruliv1(&env.host, liv, sizeof(liv)) == 1);
+        env.host.view_mode = BL6_VIEW_LIVE;
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, BL6_BTN_DOWN, 0u);
+        assert(vram_contains_ascii(&env, 20u, "SPECTATE"));
+        assert(vram_contains_ascii(&env, 22u, "A:WATCH"));
+        free(env.sd_img);
+    }
+
+    /* 2. Phase 3 UZFC Cache HIT/MISS + Persistent Delta Flash Page Skip */
+    {
+        V2Mock m;
+        memset(&m, 0, sizeof(m));
+        make_uze_header(m.rom_data, "Cached Game", "Dev", 2026, 2048u, false);
+        for (size_t i = 0; i < 2048u; ++i) m.rom_data[512u + i] = (uint8_t)(0x33u + (i * 5u));
+        uint32_t rom_crc = un_boot6_crc32_update(0xFFFFFFFFu, m.rom_data, sizeof(m.rom_data)) ^ 0xFFFFFFFFu;
+
+        uint8_t cat[BL6_RUCAT3_HEADER_LEN + BL6_RUCAT3_RECORD_LEN];
+        memset(cat, 0, sizeof(cat));
+        memcpy(cat, BL6_RUCAT3_MAGIC, 8u);
+        wr16(cat + 8u, 1u);
+        uint8_t *r0 = cat + BL6_RUCAT3_HEADER_LEN;
+        memcpy(r0, "GAME0001", 8u);
+        wr32(r0 + 8u, 1u); wr32(r0 + 12u, rom_crc); wr32(r0 + 16u, sizeof(m.rom_data));
+        memcpy(r0 + 22u, "GAME1.UZE", 9u); memcpy(r0 + 35u, "Cached Game", 11u);
+
+        UnBoot6DeltaCache dcache;
+        memset(&dcache, 0, sizeof(dcache));
+
+        /* Pass 1: Cache MISS -> fetches HTTP, commits UZFC cache, records 8 pages in delta cache */
+        {
+            SimEnv env;
+            memset(&env, 0, sizeof(env));
+            env.sd_img = build_fat16_image(&env.sd_sectors);
+            m.env = &env;
+            UnBoot6Io io;
+            memset(&io, 0, sizeof(io));
+            io.tx = v2_tx; io.set_baud = v2_baud; io.on_release = v2_rel;
+            io.http_get_range = v2_http_get;
+            io.cache_lookup = v2_cache_lookup; io.cache_read = v2_cache_read;
+            io.cache_begin = v2_cache_begin; io.cache_write = v2_cache_write;
+            io.cache_commit = v2_cache_commit;
+            io.delta_cache = &dcache;
+            io.ctx = &m;
+
+            un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+            un_boot6_feed(&env.host, probe, sizeof(probe));
+            env.tx_len = 0;
+            sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+            assert(un_boot6_parse_rucat3(&env.host, cat, sizeof(cat)) == 1);
+            assert(un_boot6_start_online_download(&env.host, 0u, false, true));
+            assert(env.host.net_dl_from_cache == 0u && env.host.net_dl_cache_wr == 1u);
+            sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+            sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+            assert(env.host.net_dl_ok == 1u && m.cache_valid == 1u);
+            assert(env.flash_calls == 8u && m.http_rom_calls > 0u);
+            free(env.sd_img);
+        }
+
+        /* Pass 2: Same ROM -> UZFC Cache HIT (0 HTTP calls!) + Delta Cache skips ALL 8 UART pages (0 flash_calls!) */
+        {
+            SimEnv env;
+            memset(&env, 0, sizeof(env));
+            env.sd_img = build_fat16_image(&env.sd_sectors);
+            m.env = &env;
+            m.http_rom_calls = 0u;
+            UnBoot6Io io;
+            memset(&io, 0, sizeof(io));
+            io.tx = v2_tx; io.set_baud = v2_baud; io.on_release = v2_rel;
+            io.http_get_range = v2_http_get;
+            io.cache_lookup = v2_cache_lookup; io.cache_read = v2_cache_read;
+            io.delta_cache = &dcache;
+            io.ctx = &m;
+
+            un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+            un_boot6_feed(&env.host, probe, sizeof(probe));
+            env.tx_len = 0;
+            sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+            assert(un_boot6_parse_rucat3(&env.host, cat, sizeof(cat)) == 1);
+            assert(un_boot6_start_online_download(&env.host, 0u, false, true));
+            assert(env.host.net_dl_from_cache == 1u);
+            sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+            sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+            assert(env.host.net_dl_ok == 1u);
+            assert(m.http_rom_calls == 0u);          /* 0 HTTP bytes fetched! */
+            assert(env.flash_calls == 0u);           /* 0 UART OP_FLASH_PAGE sent! */
+            assert(env.host.flash_unchanged == 8u);  /* All 8 pages delta-skipped! */
+            free(env.sd_img);
+        }
+    }
+}
+
 int main(void)
 {
     test_crc16_and_rle();
@@ -2299,7 +2665,8 @@ int main(void)
     test_hw_99k_pacing_and_multifat32_sd_writer();
     test_live_players_tab_badges_and_join();
     test_unos_integration();
-    printf("PASS: un_boot6_host (BL6 v6.0: UNOS integration [Boot Shell, Presence privacy, RAM-only AT+UNRETURN/AT+UNBOOT, U:/ UNOSFS launch], LIVE players RULIV1, BL5 parity, PS/2 keyboard, LAN Dev Push :6060, 99.4k HW pacing, multi-FAT32 SD writer, per-page retry, prefs v3; sizeof=%zu B)\n",
+    test_bl6_v2_pa7_telemetry_filters_uzfc_delta_spectate();
+    printf("PASS: un_boot6_host (BL6 v6.0+PA7+Telemetry+OnlineFilters+UZFC+Delta+Spectate; sizeof=%zu B)\n",
            sizeof(UnBoot6Host));
     return 0;
 }

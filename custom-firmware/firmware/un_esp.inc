@@ -74,12 +74,179 @@ static void un_link_on_got_ip(void);
 static bool un_boot6_owned(void);
 static void un_boot6_service(void);
 #endif
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
+#include "esp_clk.h"
+static uint8_t un_turbo_refs;
+static void un_turbo_acquire(void) {
+    if (un_turbo_refs == 0u) {
+        esp_set_cpu_freq(ESP_CPU_FREQ_160M);
+    }
+    if (un_turbo_refs < 255u) un_turbo_refs++;
+}
+static void un_turbo_release(void) {
+    if (un_turbo_refs > 0u) {
+        un_turbo_refs--;
+        if (un_turbo_refs == 0u) {
+            esp_set_cpu_freq(ESP_CPU_FREQ_80M);
+        }
+    }
+}
+#else
+static inline void un_turbo_acquire(void) {}
+static inline void un_turbo_release(void) {}
+#endif
+/* Shared UART TX helper with optional hardware PA7 VBlank flow-pause gating
+ * (active-LOW READY, open-drain HIGH = PAUSE). Used by both coprocessor and BL6. */
+static void un_uart_tx_bytes(const uint8_t *bytes, size_t len, bool pa7_gate) {
+    if (!pa7_gate) {
+        while (len) {
+            int32_t n = at_port_write_data((uint8_t *)bytes, (int32_t)len);
+            if (n <= 0) break;
+            bytes += n;
+            len -= (size_t)n;
+        }
+        return;
+    }
+    while (len) {
+        uint32_t wait_us = 0u;
+        while (gpio_get_level(UN_ENTRY_GPIO) && wait_us < 40000u) {
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+            ets_delay_us(50u);
+#endif
+            wait_us += 50u;
+            if ((wait_us & 2047u) == 0u) vTaskDelay(1);
+        }
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+        uint32_t fwait = 0u;
+        while (((READ_PERI_REG(UART_STATUS(esp_at_uart_port)) >> UART_TXFIFO_CNT_S) & UART_TXFIFO_CNT) > 4u &&
+               fwait < 20000u) {
+            ets_delay_us(20u);
+            fwait += 20u;
+        }
+#endif
+        size_t chunk = (len > 8u) ? 8u : len;
+        int32_t n = uart_tx_chars(esp_at_uart_port, (const char *)bytes, (uint32_t)chunk);
+        if (n <= 0) n = at_port_write_data((uint8_t *)bytes, (int32_t)chunk);
+        if (n <= 0) break;
+        bytes += n;
+        len -= (size_t)n;
+    }
+}
+static bool un_strncaseeq(const char *a, const char *b, size_t n) {
+    for (size_t i = 0u; i < n; ++i) {
+        unsigned char ca = (unsigned char)a[i];
+        unsigned char cb = (unsigned char)b[i];
+        if (ca >= 'A' && ca <= 'Z') ca = (unsigned char)(ca + 32u);
+        if (cb >= 'A' && cb <= 'Z') cb = (unsigned char)(cb + 32u);
+        if (ca != cb) return false;
+        if (ca == 0u) break;
+    }
+    return true;
+}
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST) && \
+    (defined(CONFIG_UN_BOOT6_HTTP) || (defined(CONFIG_UN_COPROC) && !defined(CONFIG_ESPTOOLPY_FLASHSIZE_1MB)))
+#include "lwip/sockets.h"
+#include "lwip/netdb.h"
+#include "esp_tls.h"
+static bool un_http_parse_url(const char *url, bool *is_https, char host[64], char port[8], const char **out_path) {
+    if (!url || !is_https || !host || !port || !out_path) return false;
+    *is_https = false;
+    if (strncmp(url, "https://", 8u) == 0) { *is_https = true; url += 8u; strcpy(port, "443"); }
+    else if (strncmp(url, "http://", 7u) == 0) { url += 7u; strcpy(port, "80"); }
+    else { strcpy(port, "80"); }
+    const char *slash = strchr(url, '/');
+    const char *host_end = slash ? slash : (url + strlen(url));
+    const char *colon = strchr(url, ':');
+    size_t hlen;
+    if (colon && colon < host_end) {
+        hlen = (size_t)(colon - url);
+        size_t plen = (size_t)(host_end - (colon + 1));
+        if (!hlen || hlen >= 64u || !plen || plen >= 8u) return false;
+        memcpy(port, colon + 1, plen);
+        port[plen] = '\0';
+    } else {
+        hlen = (size_t)(host_end - url);
+        if (!hlen || hlen >= 64u) return false;
+    }
+    memcpy(host, url, hlen);
+    host[hlen] = '\0';
+    *out_path = slash ? slash : "/";
+    return true;
+}
+static int un_http_tcp_connect(const char *host, const char *port, int timeout_s) {
+    struct addrinfo hints, *res = NULL;
+    memset(&hints, 0, sizeof(hints));
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_STREAM;
+    if (lwip_getaddrinfo(host, port, &hints, &res) != 0 || !res) return -1;
+    int fd = lwip_socket(res->ai_family, res->ai_socktype, res->ai_protocol);
+    if (fd < 0) { lwip_freeaddrinfo(res); return -1; }
+    struct timeval tv; tv.tv_sec = timeout_s; tv.tv_usec = 0;
+    (void)lwip_setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    (void)lwip_setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+    int cr = lwip_connect(fd, res->ai_addr, res->ai_addrlen);
+    lwip_freeaddrinfo(res);
+    if (cr != 0) { lwip_close(fd); return -1; }
+    return fd;
+}
+static int un_http_io_read(int fd, esp_tls_t *tls, void *dst, size_t len) {
+    if (!tls) return lwip_recv(fd, dst, len, 0);
+    for (unsigned tries = 0; tries < 200u; ++tries) {
+        ssize_t r = esp_tls_conn_read(tls, (char *)dst, len);
+        if (r == ESP_TLS_ERR_SSL_WANT_READ || r == ESP_TLS_ERR_SSL_WANT_WRITE) { vTaskDelay(1); continue; }
+        return (int)r;
+    }
+    return -1;
+}
+static bool un_http_io_write_all(int fd, esp_tls_t *tls, const void *src, size_t len) {
+    const uint8_t *p = (const uint8_t *)src;
+    size_t sent = 0u;
+    while (sent < len) {
+        ssize_t w = tls ? esp_tls_conn_write(tls, p + sent, len - sent)
+                        : lwip_send(fd, p + sent, len - sent, 0);
+        if (tls && (w == ESP_TLS_ERR_SSL_WANT_READ || w == ESP_TLS_ERR_SSL_WANT_WRITE)) { vTaskDelay(1); continue; }
+        if (w <= 0) return false;
+        sent += (size_t)w;
+    }
+    return true;
+}
+static bool un_http_read_line(int fd, esp_tls_t *tls, char *buf, size_t cap) {
+    size_t n = 0u;
+    while (1) {
+        char c = 0;
+        if (un_http_io_read(fd, tls, &c, 1u) <= 0) return false;
+        if (c == '\n') {
+            if (n > 0u && buf[n - 1u] == '\r') --n;
+            buf[n] = '\0';
+            return true;
+        }
+        if (n + 1u < cap) buf[n++] = c;
+    }
+}
+static bool un_http_read_resp_hdrs(int fd, esp_tls_t *tls, int *status_out, uint32_t *clen_out, bool *have_clen_out) {
+    char line[160];
+    if (!un_http_read_line(fd, tls, line, sizeof(line))) return false;
+    const char *sp = strchr(line, ' ');
+    *status_out = sp ? atoi(sp + 1) : 0;
+    *clen_out = 0u;
+    *have_clen_out = false;
+    while (un_http_read_line(fd, tls, line, sizeof(line))) {
+        if (line[0] == '\0') return true;
+        if (un_strncaseeq(line, "content-length:", 15u)) {
+            const char *v = line + 15;
+            while (*v == ' ' || *v == '\t') ++v;
+            *clen_out = (uint32_t)strtoul(v, NULL, 10);
+            *have_clen_out = true;
+        }
+    }
+    return false;
+}
+#endif
 #include "un_boot.inc"
 #include "un_lan.inc"
 #include "un_coproc.inc"
 #include "un_lan_room.inc"
 #include "un_mux.inc"
-#include "un_boot6.inc"
 #ifdef CONFIG_UN_DEFERRED_LINK
 #include "un_saved_link.inc"
 #ifdef CONFIG_IDF_TARGET_ESP8266
@@ -87,6 +254,7 @@ static void un_boot6_service(void);
 #include "un_crash.inc"
 #endif
 #endif
+#include "un_boot6.inc"
 #include "un_sys_ctl.inc"
 /* Keep the idle worker/backend linked for a useful callback comparison.
  * Volatile prevents the compiler from pruning their state after seeing the
@@ -667,6 +835,9 @@ static void un_gpio_sample(TimerHandle_t timer) {
     (void)timer;
 #ifdef CONFIG_UN_LAN_TERMINAL
     if(ul_enabled||ul_fenced)return;
+#endif
+#ifdef CONFIG_UN_BOOT6_HOST
+    if(un_boot6_owned())return;
 #endif
     if(un_ready){un_failure_tick();un_stream_tick();UN_RT_TICK();}
     /* No UART locks or network operations in the timer service. Sampling

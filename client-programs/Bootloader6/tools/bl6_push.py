@@ -78,23 +78,94 @@ def wait_for_ready(host: str, port: int, timeout: float):
         time.sleep(0.3)
 
 
-def push_rom(host: str, port: int, data: bytes, title: str, save_name: str, timeout: float):
+def lz4_compress_block(src: bytes) -> bytes:
+    """Standard LZ4 raw block compressor (pure Python, zero dependencies)."""
+    n = len(src)
+    if n == 0:
+        return b""
+    out = bytearray()
+    ht = {}
+    anchor = 0
+    i = 0
+    limit = n - 5
+    while i <= limit:
+        key = src[i:i + 4]
+        ref = ht.get(key)
+        ht[key] = i
+        if ref is not None and i - ref <= 65535 and src[ref:ref + 4] == key:
+            ml = 4
+            while i + ml < n and src[ref + ml] == src[i + ml]:
+                ml += 1
+            lit_len = i - anchor
+            tok = (min(lit_len, 15) << 4) | min(ml - 4, 15)
+            out.append(tok)
+            if lit_len >= 15:
+                rem = lit_len - 15
+                while rem >= 255:
+                    out.append(255)
+                    rem -= 255
+                out.append(rem)
+            if lit_len:
+                out.extend(src[anchor:i])
+            out.extend(struct.pack("<H", i - ref))
+            if ml - 4 >= 15:
+                rem = (ml - 4) - 15
+                while rem >= 255:
+                    out.append(255)
+                    rem -= 255
+                out.append(rem)
+            i += ml
+            anchor = i
+        else:
+            i += 1
+    lit_len = n - anchor
+    out.append(min(lit_len, 15) << 4)
+    if lit_len >= 15:
+        rem = lit_len - 15
+        while rem >= 255:
+            out.append(255)
+            rem -= 255
+        out.append(rem)
+    if lit_len:
+        out.extend(src[anchor:n])
+    return bytes(out)
+
+
+def lz4_encode_512_stream(data: bytes) -> bytes:
+    """Encode data as 512-byte chunked LZ4 frames: [u16_le clen][lz4_block]..."""
+    out = bytearray()
+    for off in range(0, len(data), 512):
+        blk = lz4_compress_block(data[off:off + 512])
+        out.extend(struct.pack("<H", len(blk)))
+        out.extend(blk)
+    return bytes(out)
+
+
+def push_rom(host: str, port: int, data: bytes, title: str, save_name: str,
+             timeout: float, use_lz4: bool = False):
     crc = zlib.crc32(data) & 0xFFFFFFFF
+    body = data
     path = "/p"
     if save_name:
         path = "/p?f=" + urllib.parse.quote(save_name, safe="._-")
     headers = {
-        "Content-Length": str(len(data)),
         "C": f"{crc:08X}",
         "Connection": "close",
     }
+    if use_lz4:
+        comp = lz4_encode_512_stream(data)
+        if len(comp) < len(data):
+            body = comp
+            headers["Z"] = "1"
+            headers["U"] = str(len(data))
+    headers["Content-Length"] = str(len(body))
     if title:
         headers["T"] = title
 
     t0 = time.monotonic()
     conn = http.client.HTTPConnection(host, port, timeout=timeout)
     try:
-        conn.request("POST", path, body=data, headers=headers)
+        conn.request("POST", path, body=body, headers=headers)
         resp = conn.getresponse()
         raw = resp.read().decode("utf-8", errors="replace").strip()
     finally:
@@ -105,7 +176,7 @@ def push_rom(host: str, port: int, data: bytes, title: str, save_name: str, time
         payload = json.loads(raw) if raw else {}
     except ValueError:
         payload = {"ok": 0, "e": raw or f"HTTP {resp.status}"}
-    return resp.status, payload, dt
+    return resp.status, payload, dt, len(body)
 
 
 def main(argv=None) -> int:
@@ -119,6 +190,8 @@ def main(argv=None) -> int:
                     help="Poll GET /s until Bootloader 6 is open and ready")
     ap.add_argument("--timeout", type=float, default=30.0,
                     help="Timeout in seconds for --wait and upload (default: 30)")
+    ap.add_argument("--lz4", action="store_true",
+                    help="Compress 512 B blocks with LZ4 (faster Wi-Fi upload)")
     ap.add_argument("--status", action="store_true",
                     help="Only query GET /status and exit (ignores rom argument if '-')")
     args = ap.parse_args(argv)
@@ -160,12 +233,15 @@ def main(argv=None) -> int:
     if not title:
         title = os.path.basename(args.rom)[:28]
 
+    use_lz4 = args.lz4
     if args.wait:
         try:
             st = wait_for_ready(args.host, args.port, args.timeout)
             if save_name and not st.get("sd"):
                 print("error: Uzebox reports no SD card inserted (--save requires SD)", file=sys.stderr)
                 return 1
+            if st.get("lz4"):
+                use_lz4 = True
         except Exception as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 1
@@ -173,7 +249,9 @@ def main(argv=None) -> int:
     mode = f"save+run ({save_name})" if save_name else "direct flash"
     print(f"Pushing {os.path.basename(args.rom)} ({len(data)} B, {mode}) -> {args.host}:{args.port} ...")
     try:
-        status, payload, dt = push_rom(args.host, args.port, data, title, save_name, args.timeout)
+        status, payload, dt, wire_len = push_rom(
+            args.host, args.port, data, title, save_name, args.timeout, use_lz4=use_lz4
+        )
     except (OSError, socket.error, http.client.HTTPException) as exc:
         print(f"error: connection failed: {exc}", file=sys.stderr)
         return 1
@@ -181,10 +259,11 @@ def main(argv=None) -> int:
     if status == 200 and payload.get("ok"):
         written = payload.get("w", 0)
         unchanged = payload.get("u", 0)
+        ztag = f", lz4 {wire_len}B" if wire_len < len(data) else ""
         if save_name:
-            print(f"OK in {dt:.2f}s (saved {save_name} to SD and booting)")
+            print(f"OK in {dt:.2f}s (saved {save_name} to SD and booting{ztag})")
         else:
-            print(f"OK in {dt:.2f}s ({written} pages flashed, {unchanged} unchanged; booting)")
+            print(f"OK in {dt:.2f}s ({written} pages flashed, {unchanged} unchanged; booting{ztag})")
         return 0
 
     err = payload.get("e") or f"HTTP {status}"

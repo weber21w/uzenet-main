@@ -579,6 +579,16 @@ if not c3:
     install(ROOT,sdk,lwip,startup_patch)
     from user_ota_overlay import patch_user_ota
     startup_patch(tree,'components/at/src/at_user_cmd.c','components/at/src/at_user_cmd.c',patch_user_ota)
+    def patch_wpa_cmake(source):
+        a='    CONFIG_WPA3_SAE\n'
+        assert source.count(a)==1
+        return source.replace(a,'')+'\nif(CONFIG_ESP8266_WIFI_ENABLE_WPA3_SAE)\ntarget_compile_definitions(${COMPONENT_LIB} PRIVATE CONFIG_WPA3_SAE)\nendif()\n'
+    startup_patch(sdk,'components/wpa_supplicant/CMakeLists.txt','esp-idf/components/wpa_supplicant/CMakeLists.txt',patch_wpa_cmake)
+    def patch_wpa3_hdr(source):
+        a='    wpa_cb->wpa3_parse_sae_msg = NULL;\n}'
+        assert source.count(a)==1
+        return source.replace(a,a+'\nstatic inline void esp_wpa3_free_sae_data(void) {}')
+    startup_patch(sdk,'components/wpa_supplicant/src/esp_supplicant/esp_wpa3_i.h','esp-idf/components/wpa_supplicant/src/esp_supplicant/esp_wpa3_i.h',patch_wpa3_hdr)
 write_changed(target,normalize(changed));write_changed(kpath,normalize(kchanged));write_changed(cpath,normalize(cchanged))
 for source,destination in copies.items():
     path=tree/destination;path.parent.mkdir(parents=True,exist_ok=True)

@@ -20,6 +20,11 @@ static uint8_t un_boot6_probe_match;
 static uint8_t un_boot6_pass[4];
 static uint8_t un_boot6_pass_len, un_boot6_pass_pos;
 static bool un_boot6_released;
+static bool un_boot6_pa7_gate;
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+static bool un_boot6_turbo_active;
+#endif
+static UnBoot6DeltaCache *un_boot6_delta_cache;
 #define UN_BOOT6_IDLE_TIMEOUT_MS 15000u
 static uint32_t un_boot6_last_rx_ms;
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
@@ -67,42 +72,6 @@ static void un_boot6_esp_http_close(bool free_handle)
     un_boot6_http_end = 0u;
 }
 
-static bool un_boot6_http_read_line(int fd, char *buf, size_t cap)
-{
-    size_t n = 0u;
-    while (1) {
-        char c = 0;
-        int r = lwip_recv(fd, &c, 1, 0);
-        if (r <= 0) {
-            return false;
-        }
-        if (c == '\n') {
-            if (n > 0u && buf[n - 1u] == '\r') {
-                --n;
-            }
-            buf[n] = '\0';
-            return true;
-        }
-        if (n + 1u < cap) {
-            buf[n++] = c;
-        }
-    }
-}
-
-static bool un_boot6_hdr_ci_prefix(const char *s, const char *p)
-{
-    while (*p) {
-        char a = *s++;
-        if (a >= 'A' && a <= 'Z') {
-            a = (char)(a + 32);
-        }
-        if (a != *p++) {
-            return false;
-        }
-    }
-    return true;
-}
-
 static bool un_boot6_esp_http_open_at(const char *path, uint32_t offset, uint32_t *out_total)
 {
     tcpip_adapter_ip_info_t ip;
@@ -112,58 +81,17 @@ static bool un_boot6_esp_http_open_at(const char *path, uint32_t offset, uint32_
     }
     un_boot6_esp_http_close(true);
 
-    const char *base = CONFIG_UN_BOOT6_UPDATER_URL;
-    if (strncmp(base, "http://", 7u) == 0) {
-        base += 7u;
+    bool is_https = false;
+    char host[64], port[8];
+    const char *prefix = NULL;
+    if (!un_http_parse_url(CONFIG_UN_BOOT6_UPDATER_URL, &is_https, host, port, &prefix) || is_https) {
+        return false;
     }
-    char host[64];
-    char port[8] = "80";
-    const char *slash = strchr(base, '/');
-    const char *host_end = slash ? slash : (base + strlen(base));
-    const char *colon = strchr(base, ':');
-    if (colon && colon < host_end) {
-        size_t hlen = (size_t)(colon - base);
-        size_t plen = (size_t)(host_end - (colon + 1));
-        if (hlen == 0u || hlen >= sizeof(host) || plen == 0u || plen >= sizeof(port)) {
-            return false;
-        }
-        memcpy(host, base, hlen);
-        host[hlen] = '\0';
-        memcpy(port, colon + 1, plen);
-        port[plen] = '\0';
-    } else {
-        size_t hlen = (size_t)(host_end - base);
-        if (hlen == 0u || hlen >= sizeof(host)) {
-            return false;
-        }
-        memcpy(host, base, hlen);
-        host[hlen] = '\0';
-    }
-    const char *prefix = slash ? slash : "/";
     size_t pre_len = strlen(prefix);
     const char *sep = (pre_len > 0u && prefix[pre_len - 1u] == '/') ? "" : "/";
 
-    struct addrinfo hints, *res = NULL;
-    memset(&hints, 0, sizeof(hints));
-    hints.ai_family = AF_INET;
-    hints.ai_socktype = SOCK_STREAM;
-    if (lwip_getaddrinfo(host, port, &hints, &res) != 0 || !res) {
-        return false;
-    }
-    int fd = lwip_socket(res->ai_family, res->ai_socktype, res->ai_protocol);
+    int fd = un_http_tcp_connect(host, port, 5);
     if (fd < 0) {
-        lwip_freeaddrinfo(res);
-        return false;
-    }
-    struct timeval tv;
-    tv.tv_sec = 5;
-    tv.tv_usec = 0;
-    (void)lwip_setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
-    (void)lwip_setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
-    int cr = lwip_connect(fd, res->ai_addr, res->ai_addrlen);
-    lwip_freeaddrinfo(res);
-    if (cr != 0) {
-        lwip_close(fd);
         return false;
     }
 
@@ -178,43 +106,13 @@ static bool un_boot6_esp_http_open_at(const char *path, uint32_t offset, uint32_
                         "GET %s%s%s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n",
                         prefix, sep, path, host);
     }
-    if (rlen <= 0 || (size_t)rlen >= sizeof(req)) {
-        lwip_close(fd);
-        return false;
-    }
-    int sent = 0;
-    while (sent < rlen) {
-        int w = lwip_send(fd, req + sent, (size_t)(rlen - sent), 0);
-        if (w <= 0) {
-            lwip_close(fd);
-            return false;
-        }
-        sent += w;
-    }
-
-    char line[160];
-    if (!un_boot6_http_read_line(fd, line, sizeof(line))) {
-        lwip_close(fd);
-        return false;
-    }
-    const char *sp = strchr(line, ' ');
-    int st = sp ? atoi(sp + 1) : 0;
+    int st = 0;
     uint32_t clen = 0u;
     bool have_clen = false;
-    while (un_boot6_http_read_line(fd, line, sizeof(line))) {
-        if (line[0] == '\0') {
-            break;
-        }
-        if (un_boot6_hdr_ci_prefix(line, "content-length:")) {
-            const char *v = line + 15;
-            while (*v == ' ' || *v == '\t') {
-                ++v;
-            }
-            clen = (uint32_t)strtoul(v, NULL, 10);
-            have_clen = true;
-        }
-    }
-    if ((offset == 0u && st != 200 && st != 206) || (offset > 0u && st != 206)) {
+    if (rlen <= 0 || (size_t)rlen >= sizeof(req) ||
+        !un_http_io_write_all(fd, NULL, req, (size_t)rlen) ||
+        !un_http_read_resp_hdrs(fd, NULL, &st, &clen, &have_clen) ||
+        (offset == 0u && st != 200 && st != 206) || (offset > 0u && st != 206)) {
         lwip_close(fd);
         return false;
     }
@@ -417,6 +315,8 @@ static int un_boot6_lan_cli = -1;
 static uint8_t *un_boot6_lan_pre;
 static uint16_t un_boot6_lan_pre_pos;
 static uint16_t un_boot6_lan_pre_len;
+static bool un_boot6_lan_lz4;
+static uint8_t *un_boot6_lan_lz4_buf;
 
 static void un_boot6_lan_refresh_ip(UnBoot6Host *h)
 {
@@ -445,6 +345,11 @@ static void un_boot6_lan_close_client(void)
         free(un_boot6_lan_pre);
         un_boot6_lan_pre = NULL;
     }
+    if (un_boot6_lan_lz4_buf) {
+        free(un_boot6_lan_lz4_buf);
+        un_boot6_lan_lz4_buf = NULL;
+    }
+    un_boot6_lan_lz4 = false;
     un_boot6_lan_pre_pos = 0u;
     un_boot6_lan_pre_len = 0u;
 }
@@ -499,22 +404,7 @@ static void un_boot6_lan_send_str(int fd, const char *s)
     }
 }
 
-static bool un_boot6_strncaseeq(const char *a, const char *b, size_t n)
-{
-    for (size_t i = 0u; i < n; ++i) {
-        unsigned char ca = (unsigned char)a[i];
-        unsigned char cb = (unsigned char)b[i];
-        if (ca >= 'A' && ca <= 'Z') ca = (unsigned char)(ca + 32u);
-        if (cb >= 'A' && cb <= 'Z') cb = (unsigned char)(cb + 32u);
-        if (ca != cb) {
-            return false;
-        }
-        if (ca == 0u) {
-            break;
-        }
-    }
-    return true;
-}
+/* Uses shared un_strncaseeq from un_esp.inc */
 
 static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
 {
@@ -577,8 +467,14 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
         /* Reuse heap-allocated un_boot6_lan_pre[512] to avoid stack bloat in un_worker */
         snprintf(hdr, 512u,
                  "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n"
-                 "{\"ok\":1,\"sd\":%u,\"ip\":\"%s\"}\n",
-                 un_boot6_ctx->sd_ok ? 1u : 0u, un_boot6_ctx->lan_ip);
+                 "{\"ok\":1,\"sd\":%u,\"ip\":\"%s\",\"lz4\":%u}\n",
+                 un_boot6_ctx->sd_ok ? 1u : 0u, un_boot6_ctx->lan_ip,
+#ifdef CONFIG_UN_COPROC
+                 1u
+#else
+                 0u
+#endif
+                 );
         un_boot6_lan_send_str(cli, hdr);
         close(cli);
         un_boot6_lan_close_client();
@@ -617,8 +513,10 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
         }
     }
 
-    /* Parse Content-Length, optional C:<hex_crc32>, optional T:<title> */
+    /* Parse Content-Length, optional C:<hex_crc32>, T:<title>, Z:1 (chunked LZ4), U:<raw_len> */
     uint32_t clen = 0u;
+    uint32_t ulen = 0u;
+    bool use_lz4 = false;
     char *line = strstr(hdr, "\r\n");
     while (line && (size_t)(line - hdr) + 2u < hdr_end) {
         line += 2u;
@@ -627,7 +525,7 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
             break;
         }
         size_t llen = (size_t)(eol - line);
-        if (llen > 15u && un_boot6_strncaseeq(line, "Content-Length:", 15u)) {
+        if (llen > 15u && un_strncaseeq(line, "Content-Length:", 15u)) {
             const char *v = line + 15u;
             while (v < eol && *v == ' ') v++;
             clen = (uint32_t)strtoul(v, NULL, 10);
@@ -642,13 +540,21 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
             if (tn > 28u) tn = 28u;
             memcpy(out_req->title, v, tn);
             out_req->title[tn] = '\0';
-        } else if (llen >= 7u && un_boot6_strncaseeq(line, "Expect:", 7u)) {
+        } else if (llen > 2u && (line[0] == 'Z' || line[0] == 'z') && line[1] == ':') {
+            const char *v = line + 2u;
+            while (v < eol && *v == ' ') v++;
+            use_lz4 = (v < eol && *v == '1');
+        } else if (llen > 2u && (line[0] == 'U' || line[0] == 'u') && line[1] == ':') {
+            const char *v = line + 2u;
+            while (v < eol && *v == ' ') v++;
+            ulen = (uint32_t)strtoul(v, NULL, 10);
+        } else if (llen >= 7u && un_strncaseeq(line, "Expect:", 7u)) {
             un_boot6_lan_send_str(cli, "HTTP/1.1 100 Continue\r\n\r\n");
         }
         line = eol;
     }
 
-    if (clen == 0u) {
+    if (clen == 0u || (use_lz4 && ulen == 0u)) {
         un_boot6_lan_send_str(cli,
             "HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n"
             "{\"ok\":0,\"e\":\"no len\"}\n");
@@ -656,21 +562,39 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
         un_boot6_lan_close_client();
         return false;
     }
+#ifdef CONFIG_UN_COPROC
+    if (use_lz4) {
+        un_boot6_lan_lz4_buf = (uint8_t *)malloc(544u);
+        if (!un_boot6_lan_lz4_buf) {
+            un_boot6_lan_send_str(cli,
+                "HTTP/1.1 503 Busy\r\nConnection: close\r\n\r\n"
+                "{\"ok\":0,\"e\":\"oom\"}\n");
+            close(cli);
+            un_boot6_lan_close_client();
+            return false;
+        }
+        un_boot6_lan_lz4 = true;
+    }
+#else
+    if (use_lz4) {
+        un_boot6_lan_send_str(cli,
+            "HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n"
+            "{\"ok\":0,\"e\":\"no lz4\"}\n");
+        close(cli);
+        un_boot6_lan_close_client();
+        return false;
+    }
+#endif
 
-    out_req->size = clen;
+    out_req->size = use_lz4 ? ulen : clen;
     un_boot6_lan_cli = cli;
     un_boot6_lan_pre_pos = (uint16_t)hdr_end;
     un_boot6_lan_pre_len = (uint16_t)got;
     return true;
 }
 
-static int un_boot6_lan_read(void *ctx, uint32_t offset, uint8_t *dst, size_t len)
+static int un_boot6_lan_read_raw(uint8_t *dst, size_t len)
 {
-    (void)ctx;
-    (void)offset;
-    if (un_boot6_lan_cli < 0 || !dst || len == 0u) {
-        return -1;
-    }
     size_t have = 0u;
     if (un_boot6_lan_pre && un_boot6_lan_pre_pos < un_boot6_lan_pre_len) {
         size_t avail = (size_t)(un_boot6_lan_pre_len - un_boot6_lan_pre_pos);
@@ -687,6 +611,33 @@ static int un_boot6_lan_read(void *ctx, uint32_t offset, uint8_t *dst, size_t le
         have += (size_t)r;
     }
     return (int)have;
+}
+
+static int un_boot6_lan_read(void *ctx, uint32_t offset, uint8_t *dst, size_t len)
+{
+    (void)ctx;
+    (void)offset;
+    if (un_boot6_lan_cli < 0 || !dst || len == 0u) {
+        return -1;
+    }
+#ifdef CONFIG_UN_COPROC
+    if (un_boot6_lan_lz4) {
+        uint8_t hdr2[2];
+        if (!un_boot6_lan_lz4_buf || un_boot6_lan_read_raw(hdr2, 2u) != 2) {
+            return -1;
+        }
+        uint16_t flen = (uint16_t)hdr2[0] | ((uint16_t)hdr2[1] << 8);
+        if (flen == 0u || flen > 544u) {
+            return -1;
+        }
+        if (un_boot6_lan_read_raw(un_boot6_lan_lz4_buf, flen) != (int)flen) {
+            return -1;
+        }
+        int dec = coproc_lz4_decompress_block(un_boot6_lan_lz4_buf, flen, dst, (uint32_t)len);
+        return (dec == (int)len) ? dec : -1;
+    }
+#endif
+    return un_boot6_lan_read_raw(dst, len);
 }
 
 static void un_boot6_lan_finish(void *ctx, bool ok, uint16_t pages_written,
@@ -737,15 +688,238 @@ static bool un_boot6_eligible(void)
 static void un_boot6_io_tx(void *ctx, const uint8_t *data, size_t len)
 {
     (void)ctx;
-    size_t off = 0;
-    while (off < len) {
-        int32_t w = at_port_write_data((uint8_t *)(data + off), (int32_t)(len - off));
-        if (w <= 0) {
-            break;
-        }
-        off += (size_t)w;
-    }
+    un_uart_tx_bytes(data, len, un_boot6_pa7_gate);
 }
+
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+static void un_boot6_io_set_pa7_gate(void *ctx, bool enabled)
+{
+    (void)ctx;
+    un_boot6_pa7_gate = enabled;
+}
+#endif
+
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && defined(CONFIG_UN_COPROC)
+static bool un_boot6_sys_info(void *ctx, bool check_pki, UnBoot6SysInfo *out)
+{
+    (void)ctx;
+    if (!out) return false;
+    memset(out, 0, sizeof(*out));
+    out->fw_build = UN_BUILD_ID;
+
+    coproc_cmd_sys_ctl_t cmd;
+    uint8_t st = 0u;
+    uint16_t rlen = 0u;
+
+    /* Wi-Fi status (reuses ucp_sys_ctl COPROC_SYS_WIFI_INFO) */
+    coproc_sys_wifi_info_t wi;
+    memset(&cmd, 0, sizeof(cmd));
+    cmd.op = COPROC_SYS_WIFI_INFO;
+    if (ucp_sys_ctl(NULL, &cmd, NULL, 0u, &st, (uint8_t *)&wi, sizeof(wi), &rlen) == 0 &&
+        rlen == sizeof(wi)) {
+        out->wifi_connected = wi.connected;
+        out->rssi = wi.rssi;
+        out->ip4 = wi.ip4;
+        uint8_t n = wi.ssid_len < 32u ? wi.ssid_len : 32u;
+        memcpy(out->ssid, wi.ssid, n);
+        out->ssid[n] = '\0';
+    }
+
+    /* Boot-time NTP local clock (reuses ucp_clock_io) */
+    coproc_rsp_clock_t clk;
+    if (ucp_clock_io(NULL, NULL, &clk) == 0 && (clk.flags & COPROC_CLK_FLAG_SYNCED)) {
+        out->time_valid = 1u;
+        out->hour = clk.hour;
+        out->minute = clk.minute;
+    }
+
+    /* Crash record (reuses COPROC_SYS_CRASH_GET) */
+    coproc_sys_crash_t cr;
+    cmd.op = COPROC_SYS_CRASH_GET;
+    if (ucp_sys_ctl(NULL, &cmd, NULL, 0u, &st, (uint8_t *)&cr, sizeof(cr), &rlen) == 0 &&
+        rlen == sizeof(cr)) {
+        out->reset_reason = cr.reset_reason;
+        if (cr.valid) {
+            out->crash_present = 1u;
+            snprintf(out->crash_summary, sizeof(out->crash_summary),
+                     "C%u PC:%08lX", (unsigned)cr.exccause, (unsigned long)cr.pc);
+        }
+    }
+
+    /* SoftAP LAN Room status (reuses COPROC_SYS_ROOM_CTL query) */
+    coproc_sys_room_info_t ri;
+    cmd.op = COPROC_SYS_ROOM_CTL;
+    cmd.flags = 0xFFu;
+    if (ucp_sys_ctl(NULL, &cmd, NULL, 0u, &st, (uint8_t *)&ri, sizeof(ri), &rlen) == 0 &&
+        rlen == sizeof(ri)) {
+        out->softap_room = ri.mode;
+    }
+
+    /* PKI partition verification (only when explicitly requested by Diagnostics view) */
+    if (check_pki) {
+        out->pki_checked = 1u;
+        for (uint8_t s = 0u; s < 3u; ++s) {
+            coproc_sys_pki_info_t pi;
+            cmd.op = COPROC_SYS_PKI_INFO;
+            cmd.flags = s;
+            if (ucp_sys_ctl(NULL, &cmd, NULL, 0u, &st, (uint8_t *)&pi, sizeof(pi), &rlen) == 0 &&
+                rlen == sizeof(pi) && pi.valid_hdr && pi.valid_pem) {
+                out->pki_mask |= (uint8_t)(1u << s);
+            }
+        }
+    }
+    return true;
+}
+
+static bool un_boot6_sys_action(void *ctx, uint8_t action, const char *arg1, const char *arg2,
+                                char *out_msg, size_t cap)
+{
+    (void)ctx;
+    coproc_cmd_sys_ctl_t cmd;
+    memset(&cmd, 0, sizeof(cmd));
+    uint8_t st = 0u;
+    uint16_t rlen = 0u;
+
+    if (action == BL6_SYS_ACT_LINK_TEST) {
+        coproc_sys_link_test_t lt;
+        cmd.op = COPROC_SYS_LINK_TEST;
+        if (ucp_sys_ctl(NULL, &cmd, NULL, 0u, &st, (uint8_t *)&lt, sizeof(lt), &rlen) == 0 &&
+            rlen == sizeof(lt)) {
+            if (lt.stage == COPROC_LINK_TEST_OK) {
+                snprintf(out_msg, cap, "LINK OK (%ums)", (unsigned)lt.elapsed_ms);
+                return true;
+            }
+            snprintf(out_msg, cap, "LINK FAIL ST=%u E=%d", (unsigned)lt.stage, (int)lt.tls_err);
+            return false;
+        }
+        snprintf(out_msg, cap, "LINK TEST BUSY/FAIL");
+        return false;
+    }
+    if (action == BL6_SYS_ACT_CRASH_CLEAR) {
+        cmd.op = COPROC_SYS_CRASH_CLEAR;
+        (void)ucp_sys_ctl(NULL, &cmd, NULL, 0u, &st, NULL, 0u, &rlen);
+        snprintf(out_msg, cap, "CRASH RECORD CLEARED");
+        return true;
+    }
+    if (action == BL6_SYS_ACT_ROOM_TOGGLE) {
+        coproc_sys_room_info_t ri;
+        memset(&ri, 0, sizeof(ri));
+        cmd.op = COPROC_SYS_ROOM_CTL;
+        cmd.flags = 0xFFu;
+        (void)ucp_sys_ctl(NULL, &cmd, NULL, 0u, &st, (uint8_t *)&ri, sizeof(ri), &rlen);
+        uint8_t next = (ri.mode == 0u) ? 2u : ((ri.mode == 2u) ? 1u : 0u);
+        cmd.flags = next;
+        uint8_t slot0 = 0u;
+        int rc = ucp_sys_ctl(NULL, &cmd, &slot0, 1u, &st, (uint8_t *)&ri, sizeof(ri), &rlen);
+        if (rc == 0) {
+            snprintf(out_msg, cap, "LAN ROOM: %s",
+                     next == 0u ? "OFF" : (next == 1u ? "HOST" : "AUTO"));
+            return true;
+        }
+        snprintf(out_msg, cap, "LAN ROOM UNSUPPORTED");
+        return false;
+    }
+    if (action == BL6_SYS_ACT_WIFI_JOIN) {
+        if (!arg1 || !arg1[0]) {
+            snprintf(out_msg, cap, "SSID REQUIRED");
+            return false;
+        }
+        size_t slen = strnlen(arg1, 32u);
+        size_t plen = arg2 ? strnlen(arg2, 64u) : 0u;
+        uint8_t buf[98];
+        buf[0] = (uint8_t)slen;
+        buf[1] = (uint8_t)plen;
+        memcpy(buf + 2u, arg1, slen);
+        if (plen) memcpy(buf + 2u + slen, arg2, plen);
+        cmd.op = COPROC_SYS_WIFI_JOIN;
+        cmd.flags = 1u; /* Persist to flash */
+        int rc = ucp_sys_ctl(NULL, &cmd, buf, (uint16_t)(2u + slen + plen), &st, NULL, 0u, &rlen);
+        snprintf(out_msg, cap, rc == 0 ? "JOINING %.20s..." : "WIFI JOIN FAILED", arg1);
+        return (rc == 0);
+    }
+    return false;
+}
+#endif
+
+#if defined(UN_COPROC_FLASH_CACHE_ESP8266) && !defined(UN_NET_HOST_TEST)
+/* 2/4 MiB UZFC upper-flash [ONLINE] ROM cache (0 B compiled on 1 MiB builds) */
+static uint32_t un_boot6_uzfc_rd_off;
+static uint32_t un_boot6_uzfc_rd_size;
+static uint32_t un_boot6_uzfc_wr_off;
+static uint16_t un_boot6_uzfc_wr_sec;
+static uint16_t un_boot6_uzfc_wr_cnt;
+static uint32_t un_boot6_uzfc_wr_size;
+static uint8_t  un_boot6_uzfc_wr_tag[8];
+static bool     un_boot6_uzfc_wr_active;
+
+static void un_boot6_uzfc_plat(coproc_platform_t *plat)
+{
+    memset(plat, 0, sizeof(*plat));
+    plat->flash_info_fn  = ucp_flash_info;
+    plat->flash_read_fn  = ucp_flash_read;
+    plat->flash_write_fn = ucp_flash_write;
+}
+
+static bool un_boot6_cache_lookup(void *ctx, const uint8_t tag[8], uint32_t crc32, uint32_t size)
+{
+    (void)ctx;
+    if (!tag || !crc32 || !size) return false;
+    coproc_platform_t plat;
+    un_boot6_uzfc_plat(&plat);
+    uint32_t off = 0u;
+    if (!coproc_uzfc_find(&plat, tag, size, crc32, &off)) return false;
+    un_boot6_uzfc_rd_off = off;
+    un_boot6_uzfc_rd_size = size;
+    return true;
+}
+
+static int un_boot6_cache_read(void *ctx, uint32_t offset, uint8_t *dst, size_t len)
+{
+    (void)ctx;
+    if (!dst || offset >= un_boot6_uzfc_rd_size || len > un_boot6_uzfc_rd_size - offset) return -1;
+    if (ucp_flash_read(NULL, un_boot6_uzfc_rd_off + offset, dst, (uint16_t)len) != 0) return -1;
+    return (int)len;
+}
+
+static bool un_boot6_cache_begin(void *ctx, const uint8_t tag[8], uint32_t size)
+{
+    (void)ctx;
+    un_boot6_uzfc_wr_active = false;
+    if (!tag || !size) return false;
+    coproc_platform_t plat;
+    un_boot6_uzfc_plat(&plat);
+    if (!coproc_uzfc_alloc(&plat, size, &un_boot6_uzfc_wr_off,
+                           &un_boot6_uzfc_wr_sec, &un_boot6_uzfc_wr_cnt)) {
+        return false;
+    }
+    memcpy(un_boot6_uzfc_wr_tag, tag, 8u);
+    un_boot6_uzfc_wr_size = size;
+    un_boot6_uzfc_wr_active = true;
+    return true;
+}
+
+static bool un_boot6_cache_write(void *ctx, uint32_t offset, const uint8_t *src, size_t len)
+{
+    (void)ctx;
+    if (!un_boot6_uzfc_wr_active || !src || offset + len > un_boot6_uzfc_wr_size) return false;
+    if (ucp_flash_write(NULL, un_boot6_uzfc_wr_off + offset, src, (uint16_t)len) != 0) {
+        un_boot6_uzfc_wr_active = false;
+        return false;
+    }
+    return true;
+}
+
+static bool un_boot6_cache_commit(void *ctx, uint32_t crc32)
+{
+    (void)ctx;
+    if (!un_boot6_uzfc_wr_active) return false;
+    un_boot6_uzfc_wr_active = false;
+    coproc_platform_t plat;
+    un_boot6_uzfc_plat(&plat);
+    return coproc_uzfc_commit(&plat, un_boot6_uzfc_wr_tag, un_boot6_uzfc_wr_sec,
+                              un_boot6_uzfc_wr_cnt, un_boot6_uzfc_wr_size, crc32) != 0;
+}
+#endif
 
 static void un_boot6_io_set_baud(void *ctx, uint32_t baud)
 {
@@ -763,7 +937,15 @@ static void un_boot6_io_set_baud(void *ctx, uint32_t baud)
 
 static void un_boot6_release_locked(void)
 {
+    un_boot6_pa7_gate = false;
+#if defined(UN_COPROC_FLASH_CACHE_ESP8266) && !defined(UN_NET_HOST_TEST)
+    un_boot6_uzfc_wr_active = false;
+#endif
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+    if (un_boot6_turbo_active) {
+        un_turbo_release();
+        un_boot6_turbo_active = false;
+    }
     if (un_boot6_rx_tout_active) {
         (void)un_rx_timeout_swap(un_boot6_rx_tout_saved);
         un_boot6_rx_tout_active = false;
@@ -818,7 +1000,10 @@ static void un_boot6_release_locked(void)
 static void un_boot6_io_release(void *ctx, uint8_t reason)
 {
     (void)ctx;
-    (void)reason;
+    /* SD boot overwrites AVR flash outside our delta digest -> invalidate delta cache */
+    if (reason == BL6_RELEASE_BOOT_SD && un_boot6_delta_cache) {
+        memset(un_boot6_delta_cache, 0, sizeof(*un_boot6_delta_cache));
+    }
     un_boot6_release_locked();
 }
 
@@ -878,12 +1063,32 @@ static void un_boot6_probe_byte(uint8_t b)
             io.lan_read = un_boot6_lan_read;
             io.lan_finish = un_boot6_lan_finish;
 #endif
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+            io.set_pa7_gate = un_boot6_io_set_pa7_gate;
+#ifdef CONFIG_UN_COPROC
+            io.get_sys_info = un_boot6_sys_info;
+            io.run_sys_action = un_boot6_sys_action;
+#endif
+#ifdef UN_COPROC_FLASH_CACHE_ESP8266
+            io.cache_lookup = un_boot6_cache_lookup;
+            io.cache_read   = un_boot6_cache_read;
+            io.cache_begin  = un_boot6_cache_begin;
+            io.cache_write  = un_boot6_cache_write;
+            io.cache_commit = un_boot6_cache_commit;
+#endif
+#endif
+            io.delta_cache = un_boot6_delta_cache;
             io.ctx = un_boot6_net_ctx;
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
             un_boot6_init(un_boot6_ctx, &io, BL6_BAUD_CFG_99K);
 #else
             un_boot6_init(un_boot6_ctx, &io, BL6_BAUD_CFG_1790K);
 #endif
+            /* Lazily allocate persistent 510 B delta-push cache only when LAN Push is enabled */
+            if (un_boot6_ctx->lan_push && !un_boot6_delta_cache) {
+                un_boot6_delta_cache = (UnBoot6DeltaCache *)calloc(1u, sizeof(*un_boot6_delta_cache));
+                un_boot6_ctx->io.delta_cache = un_boot6_delta_cache;
+            }
 #ifdef __XTENSA__
             un_boot6_set_storage(un_boot6_ctx, un_boot6_roms, rom_cap, un_boot6_online, online_cap);
 #endif
@@ -898,6 +1103,11 @@ static void un_boot6_probe_byte(uint8_t b)
             un_boot6_lan_refresh_ip(un_boot6_ctx);
 #endif
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+            /* Refcounted 160 MHz CPU turbo while BL6 is active (halves RLE/CRC/HTTP latency) */
+            if (!un_boot6_turbo_active) {
+                un_turbo_acquire();
+                un_boot6_turbo_active = true;
+            }
             /* Cut ESP8266 UART RX FIFO coalescing from 10 char times (~1.0 ms @ 99.4k) to 1 (~0.1 ms)
              * and hold WIFI_PS_NONE so LAN Push / HTTP streams never stall on DTIM modem sleep. */
             if (!un_boot6_rx_tout_active) {
@@ -982,7 +1192,7 @@ static int32_t un_boot6_at_read(uint8_t *buf, int32_t n)
 /* Called from un_service() under un_rx_lock + un_tx_lock. */
 static void un_boot6_service(void)
 {
-    uint8_t buf[64];
+    uint8_t buf[128];
     if (un_boot6_owned()) {
         uint32_t now_ms = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
         bool got_any = false;
@@ -1008,8 +1218,18 @@ static void un_boot6_service(void)
             return;
         }
 #if !defined(UN_NET_HOST_TEST)
-        if (un_boot6_ctx && !un_boot6_ctx->lan_push && un_boot6_lan_srv >= 0) {
-            un_boot6_lan_close_all();
+        if (un_boot6_ctx) {
+            if (un_boot6_ctx->lan_push && !un_boot6_delta_cache) {
+                un_boot6_delta_cache = (UnBoot6DeltaCache *)calloc(1u, sizeof(*un_boot6_delta_cache));
+                un_boot6_ctx->io.delta_cache = un_boot6_delta_cache;
+            } else if (!un_boot6_ctx->lan_push) {
+                if (un_boot6_lan_srv >= 0) un_boot6_lan_close_all();
+                if (un_boot6_delta_cache) {
+                    free(un_boot6_delta_cache);
+                    un_boot6_delta_cache = NULL;
+                    un_boot6_ctx->io.delta_cache = NULL;
+                }
+            }
         }
 #endif
         return;

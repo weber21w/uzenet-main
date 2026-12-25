@@ -14,7 +14,6 @@
 #include "esp_wifi.h"
 #if !defined(CONFIG_ESPTOOLPY_FLASHSIZE_1MB)
 #include "esp_spi_flash.h"
-#include "esp_http_client.h"
 extern uint32_t spi_flash_get_id(void);
 #define UN_COPROC_FLASH_CACHE_ESP8266 1
 #endif
@@ -289,43 +288,7 @@ static void ucp_send_raw(const uint8_t *bytes, uint16_t len) {
     }
     bool pa7_gate = (un_ready && ucp_ctx && ucp_ctx->pa7_mode == COPROC_PA7_FLOW &&
                      (un_session.active || (ucp_ctx->pa7_flags & COPROC_PA7_FLAG_TX_GATE)));
-    if (!pa7_gate) {
-        while (len) {
-            int32_t n = at_port_write_data((uint8_t *)bytes, len);
-            if (n <= 0) break;
-            bytes += n;
-            len = (uint16_t)(len - (uint16_t)n);
-        }
-        return;
-    }
-    /* Hardware PA7 VBlank flow-pause (active-LOW READY, open-drain HIGH = PAUSE):
-     * Emit in <=8-byte bursts into a nearly-empty UART0 TX FIFO so whenever the
-     * AVR releases PA7 HIGH entering active video, <=8-12 B (~45-67 us @ 1.79 Mbps,
-     * < 1 scanline) remain in flight, preventing DOR0 overruns during scanout. */
-    while (len) {
-        uint32_t wait_us = 0u;
-        while (gpio_get_level(UN_ENTRY_GPIO) && wait_us < 40000u) {
-#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
-            ets_delay_us(50u);
-#endif
-            wait_us += 50u;
-            if ((wait_us & 2047u) == 0u) vTaskDelay(1);
-        }
-#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
-        uint32_t fwait = 0u;
-        while (((READ_PERI_REG(UART_STATUS(esp_at_uart_port)) >> UART_TXFIFO_CNT_S) & UART_TXFIFO_CNT) > 4u &&
-               fwait < 20000u) {
-            ets_delay_us(20u);
-            fwait += 20u;
-        }
-#endif
-        uint16_t chunk = (len > 8u) ? 8u : len;
-        int32_t n = uart_tx_chars(esp_at_uart_port, (const char *)bytes, chunk);
-        if (n <= 0) n = at_port_write_data((uint8_t *)bytes, chunk);
-        if (n <= 0) break;
-        bytes += n;
-        len = (uint16_t)(len - (uint16_t)n);
-    }
+    un_uart_tx_bytes(bytes, (size_t)len, pa7_gate);
 }
 
 static void ucp_send_frame(void *user, uint8_t opcode, uint8_t seq,
@@ -542,7 +505,8 @@ static int ucp_flash_write(void *user, uint32_t off, const uint8_t *src, uint16_
 }
 
 /* Stream an HTTP/HTTPS URL directly into upper flash [flash_off, flash_off+max_bytes)
- * without crossing the ATmega644 UART. */
+ * without crossing the ATmega644 UART. Uses shared lightweight lwIP/esp_tls helper
+ * instead of esp_http_client (saves ~31 KiB flash on 2 MiB!). */
 static int ucp_net_fetch(void *user, const void *cmd_fetch, const char *url,
                          uint32_t flash_off, uint32_t max_bytes, void *out_fetch) {
     (void)user;
@@ -557,47 +521,71 @@ static int ucp_net_fetch(void *user, const void *cmd_fetch, const char *url,
         rsp->err_code = 2u;
         return -1;
     }
-    esp_http_client_config_t hcfg;
-    memset(&hcfg, 0, sizeof(hcfg));
-    hcfg.url = url;
-    hcfg.timeout_ms = 6000;
-    hcfg.buffer_size = 512;
-    esp_http_client_handle_t cl = esp_http_client_init(&hcfg);
-    if (!cl) {
+    bool is_https = false;
+    char host[64], port[8];
+    const char *path = NULL;
+    if (!un_http_parse_url(url, &is_https, host, port, &path)) {
+        rsp->state = COPROC_NFETCH_ST_ERR;
+        rsp->err_code = 1u;
+        return -1;
+    }
+    int fd = -1;
+    esp_tls_t *tls = NULL;
+    if (is_https) {
+        esp_tls_cfg_t tcfg;
+        memset(&tcfg, 0, sizeof(tcfg));
+        tcfg.timeout_ms = 6000;
+        tls = esp_tls_conn_new(host, (int)strlen(host), atoi(port), &tcfg);
+        if (!tls) {
+            rsp->state = COPROC_NFETCH_ST_ERR;
+            rsp->err_code = 2u;
+            return -1;
+        }
+    } else {
+        fd = un_http_tcp_connect(host, port, 6);
+        if (fd < 0) {
+            rsp->state = COPROC_NFETCH_ST_ERR;
+            rsp->err_code = 2u;
+            return -1;
+        }
+    }
+    char req[256];
+    int rlen = snprintf(req, sizeof(req),
+                        "GET %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n",
+                        path, host);
+    int st = 0;
+    uint32_t clen = 0u;
+    bool have_clen = false;
+    if (rlen <= 0 || (size_t)rlen >= sizeof(req) ||
+        !un_http_io_write_all(fd, tls, req, (size_t)rlen) ||
+        !un_http_read_resp_hdrs(fd, tls, &st, &clen, &have_clen)) {
+        if (tls) esp_tls_conn_delete(tls); else lwip_close(fd);
         rsp->state = COPROC_NFETCH_ST_ERR;
         rsp->err_code = 2u;
         return -1;
     }
-    if (esp_http_client_open(cl, 0) != ESP_OK) {
-        esp_http_client_cleanup(cl);
-        rsp->state = COPROC_NFETCH_ST_ERR;
-        rsp->err_code = 2u;
-        return -1;
-    }
-    int clen = esp_http_client_fetch_headers(cl);
-    int st = esp_http_client_get_status_code(cl);
     rsp->http_status = (uint16_t)(st > 0 ? st : 0);
     if (st != 200) {
-        esp_http_client_close(cl);
-        esp_http_client_cleanup(cl);
+        if (tls) esp_tls_conn_delete(tls); else lwip_close(fd);
         rsp->state = COPROC_NFETCH_ST_ERR;
         rsp->err_code = 3u;
         return -1;
     }
-    if (clen > 0 && (uint32_t)clen > max_bytes) {
-        esp_http_client_close(cl);
-        esp_http_client_cleanup(cl);
+    if (have_clen && clen > max_bytes) {
+        if (tls) esp_tls_conn_delete(tls); else lwip_close(fd);
         rsp->state = COPROC_NFETCH_ST_ERR;
         rsp->err_code = 4u;
-        rsp->bytes_total = (uint32_t)clen;
+        rsp->bytes_total = clen;
         return -1;
     }
-    rsp->bytes_total = (clen > 0) ? (uint32_t)clen : cmd->expected_len;
+    rsp->bytes_total = have_clen ? clen : cmd->expected_len;
     uint8_t buf[512];
     uint32_t done = 0u;
     int err = 0;
-    for (;;) {
-        int r = esp_http_client_read(cl, (char *)buf, (int)sizeof(buf));
+    while (!have_clen || done < clen) {
+        size_t want = sizeof(buf);
+        if (have_clen && clen - done < want) want = (size_t)(clen - done);
+        int r = un_http_io_read(fd, tls, buf, want);
         if (r < 0) { err = 2; break; }
         if (r == 0) break;
         if (done + (uint32_t)r > max_bytes) { err = 4; break; }
@@ -606,8 +594,7 @@ static int ucp_net_fetch(void *user, const void *cmd_fetch, const char *url,
         }
         done += (uint32_t)r;
     }
-    esp_http_client_close(cl);
-    esp_http_client_cleanup(cl);
+    if (tls) esp_tls_conn_delete(tls); else lwip_close(fd);
     rsp->bytes_done = done;
     if (err != 0 || done == 0u) {
         rsp->state = COPROC_NFETCH_ST_ERR;
@@ -694,7 +681,7 @@ static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, uint8_t mem_mode)
 #ifdef CONFIG_IDF_TARGET_ESP8266
     /* Refcounted 80 -> 160 MHz CPU turbo (UART0 uses fixed 80 MHz APB clock). */
     if (!ucp_turbo_active) {
-        esp_set_cpu_freq(ESP_CPU_FREQ_160M);
+        un_turbo_acquire();
         ucp_turbo_active = true;
     }
 #endif
@@ -800,7 +787,7 @@ static void ucp_exit_locked(void) {
     }
 #ifdef CONFIG_IDF_TARGET_ESP8266
     if (ucp_turbo_active) {
-        esp_set_cpu_freq(ESP_CPU_FREQ_80M);
+        un_turbo_release();
         ucp_turbo_active = false;
     }
     if (ucp_stopped_wifi) {

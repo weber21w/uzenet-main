@@ -1,8 +1,10 @@
 #if LWIP_TIMERS && !LWIP_TIMERS_CUSTOM
 /* Runs only on the TCP/IP thread. Optional timers are removed, not polled. */
+#if LWIP_IPV6
 extern void un_mld6_feature_policy(int);
 static u32_t un_ipv6_paused_at;
 static struct { struct netif *netif; u8_t autoconfig; } un_ipv6_saved[4];
+#endif
 int un_lwip_feature_policy(u32_t old,u32_t next)
 {
   unsigned i;

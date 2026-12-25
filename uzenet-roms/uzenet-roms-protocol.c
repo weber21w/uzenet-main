@@ -196,9 +196,21 @@ int uzenet_roms_load_catalog(const char *database_path, const char *rom_dir,
         set_error(error, error_cap, "official ROM database unavailable"); goto out;
     }
     sqlite3_busy_timeout(db, 5000);
-    const char *sql =
-        "SELECT room_rom_id,build,title,version,file_name,stored_name,file_size "
-        "FROM official_roms WHERE published=1 ORDER BY title COLLATE NOCASE,room_rom_id";
+    /* Check optional channel/category columns for backward compatibility with older schemas. */
+    int has_channel = 0, has_category = 0;
+    if(sqlite3_prepare_v2(db, "PRAGMA table_info(official_roms)", -1, &stmt, NULL) == SQLITE_OK){
+        while(sqlite3_step(stmt) == SQLITE_ROW){
+            const char *col = (const char *)sqlite3_column_text(stmt, 1);
+            if(col && strcmp(col, "channel") == 0) has_channel = 1;
+            else if(col && strcmp(col, "category") == 0) has_category = 1;
+        }
+        sqlite3_finalize(stmt); stmt = NULL;
+    }
+    const char *sql = (has_channel && has_category)
+        ? "SELECT room_rom_id,build,title,version,file_name,stored_name,file_size,channel,category "
+          "FROM official_roms WHERE published=1 ORDER BY title COLLATE NOCASE,room_rom_id"
+        : "SELECT room_rom_id,build,title,version,file_name,stored_name,file_size,'official','games' "
+          "FROM official_roms WHERE published=1 ORDER BY title COLLATE NOCASE,room_rom_id";
     if(sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK){
         set_error(error, error_cap, "official ROM catalog schema unavailable"); goto out;
     }
@@ -210,6 +222,8 @@ int uzenet_roms_load_catalog(const char *database_path, const char *rom_dir,
         const char *file_name = (const char *)sqlite3_column_text(stmt, 4);
         const char *stored_name = (const char *)sqlite3_column_text(stmt, 5);
         sqlite3_int64 db_size = sqlite3_column_int64(stmt, 6);
+        const char *channel = (const char *)sqlite3_column_text(stmt, 7);
+        const char *category = (const char *)sqlite3_column_text(stmt, 8);
         char path[512];
         struct stat st;
         uint32_t crc = 0u, transfer_size = 0u;
@@ -232,6 +246,14 @@ int uzenet_roms_load_catalog(const char *database_path, const char *rom_dir,
         e->size = transfer_size;
         e->flags = UZENET_ROMS_FLAG_PUBLIC |
                    (transfer_size > UZENET_ROMS_PADDED_UZE_SIZE ? UZENET_ROMS_FLAG_DEPENDENCY : 0u);
+        if(has_channel && has_category){
+            uint8_t meta = 0x80u;
+            if(channel && strcasecmp(channel, "experimental") == 0) meta |= 0x10u;
+            uint8_t cat = 0u;
+            if(category && strcasecmp(category, "apps") == 0) cat = 1u;
+            else if(category && strcasecmp(category, "emulators") == 0) cat = 2u;
+            e->flags |= (uint8_t)(meta | (cat << 5));
+        }
         make_updater_filename(e->filename, sizeof(e->filename), file_name, id);
         make_label(e->label, sizeof(e->label), title, version);
         snprintf(e->image, sizeof(e->image), "%s", stored_name);

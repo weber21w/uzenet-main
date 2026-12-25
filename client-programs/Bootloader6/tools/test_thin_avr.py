@@ -597,6 +597,8 @@ def test_all_rpc_opcodes(sym, ops, rom):
     rx += bytes([0x07, 0, 0x16, 0x00, 0x00])
     rx += bytes([0x07, 1, 0x16, 0x00, 0x00])
     rx += bytes([0x07, 0, 0x00, 0x08, 0x00])
+    # 13b. OP_SET_BAUD: switch UART0 live to 1.79M (baud_cfg=0 -> U2X=0, UBRRL=0)
+    rx += bytes([0x0A, 0x00])
     # 14. OP_END_FRAME -> Frame 2 TICK -> OP_BOOT_APP
     rx += bytes([0x00, 0x09])
 
@@ -604,8 +606,10 @@ def test_all_rpc_opcodes(sym, ops, rom):
     res = sim.run('BL6_RPC_Loop', stop_symbols=('APP_0x0000',), max_steps=600000)
     assert res == 'APP_0x0000', f'expected APP_0x0000, got {res}'
 
-    # Verify clean app handoff (IVSEL cleared, UART0 disabled)
+    # Verify clean app handoff (IVSEL cleared, UART0 disabled, PA7 released Hi-Z, baud upgraded)
     assert sim.mcucr == 0 and sim.ucsrb == 0
+    assert sim.ubrrl == 0 and sim.ucsra == 0, f'OP_SET_BAUD failed: ubrrl={sim.ubrrl} ucsra={sim.ucsra}'
+    assert (sim.ram.get(0x21, 0) & 0x80) == 0, 'PA7 DDRA.7 not released on OP_BOOT_APP'
 
     # Verify VRAM, palette, ram_font, cur_buf, audio_buf writes, and OOB protection!
     assert bytes(sim.ram.get(0x0950 + i, 0) for i in range(3)) == b'\xFF\x3F\xF8'
@@ -619,8 +623,8 @@ def test_all_rpc_opcodes(sym, ops, rom):
     # Verify AVR TX replies byte-for-byte
     tx = bytes(sim.uart_tx)
     off = 0
-    # Frame 1 TICK (8 bytes): [B6][flags=0x02 mouse][00][82][0A][85][audio_rd_pair=0x37][kb=0x00]
-    assert tx[off:off + 8] == bytes([0xB6, 0x02, 0x00, 0x82, 0x0A, 0x85, 0x37, 0x00]), f'bad TICK1: {tx[off:off+8]!r}'
+    # Frame 1 TICK (8 bytes): [B6][flags=0x12 mouse|pa7_flow][00][82][0A][85][audio_rd_pair=0x37][kb=0x00]
+    assert tx[off:off + 8] == bytes([0xB6, 0x12, 0x00, 0x82, 0x0A, 0x85, 0x37, 0x00]), f'bad TICK1: {tx[off:off+8]!r}'
     off += 8
     # SD_INIT reply: [B6][00][03]
     assert tx[off:off + 3] == bytes([0xB6, 0x00, 0x03])
@@ -645,8 +649,8 @@ def test_all_rpc_opcodes(sym, ops, rom):
     assert tx[off:off + 9] == bytes([0xB6, 0x00, 0x01, 0xB6, 0x00, 0x00, 0xB6, 0x01, 0x00])
     off += 9
     assert sim.eeprom[0x16] == 0x00
-    # Frame 2 TICK (8 bytes): flags has sd_init_ok (bit 0) + last_op_err (bit 2) + kbd (bit 3) = 0x0D!
-    assert tx[off:off + 8] == bytes([0xB6, 0x0D, 0x08, 0x00, 0x00, 0x00, 0x37, 0x5A]), f'bad TICK2: {tx[off:off+8]!r}'
+    # Frame 2 TICK (8 bytes): flags has sd_init_ok (bit 0) + last_op_err (bit 2) + kbd (bit 3) + pa7_flow (bit 4) = 0x1D!
+    assert tx[off:off + 8] == bytes([0xB6, 0x1D, 0x08, 0x00, 0x00, 0x00, 0x37, 0x5A]), f'bad TICK2: {tx[off:off+8]!r}'
     off += 8
     # BOOT_APP ACK: [B6][00]
     assert tx[off:off + 2] == bytes([0xB6, 0x00])

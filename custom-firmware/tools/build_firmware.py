@@ -228,7 +228,9 @@ if args.coproc:
         'CONFIG_MBEDTLS_ECP_DP_BP512R1_ENABLED', 'CONFIG_MBEDTLS_ECP_DP_SECP192K1_ENABLED',
         'CONFIG_MBEDTLS_ECP_DP_SECP192R1_ENABLED', 'CONFIG_MBEDTLS_ECP_DP_SECP224K1_ENABLED',
         'CONFIG_MBEDTLS_ECP_DP_SECP224R1_ENABLED', 'CONFIG_MBEDTLS_ECP_DP_SECP256K1_ENABLED',
-        'CONFIG_MBEDTLS_ECP_DP_SECP521R1_ENABLED',
+        'CONFIG_MBEDTLS_ECP_DP_SECP521R1_ENABLED', 'CONFIG_MBEDTLS_ECP_DP_CURVE25519_ENABLED',
+        'CONFIG_LTM_FAST', 'CONFIG_ESP8266_WIFI_ENABLE_WPA3_SAE',
+        'CONFIG_LWIP_NETIF_LOOPBACK', 'CONFIG_LWIP_SO_RCVBUF', 'CONFIG_LWIP_IPV6_AUTOCONFIG',
     )
     lines=[line for line in config.read_text().splitlines() if not any(
         line.startswith(k) or line.startswith('# '+k) for k in coproc_trim)]
@@ -278,7 +280,13 @@ if args.coproc:
         '# CONFIG_MBEDTLS_ECP_DP_SECP224K1_ENABLED is not set\n'
         '# CONFIG_MBEDTLS_ECP_DP_SECP224R1_ENABLED is not set\n'
         '# CONFIG_MBEDTLS_ECP_DP_SECP256K1_ENABLED is not set\n'
-        '# CONFIG_MBEDTLS_ECP_DP_SECP521R1_ENABLED is not set\n'))
+        '# CONFIG_MBEDTLS_ECP_DP_SECP521R1_ENABLED is not set\n'
+        '# CONFIG_MBEDTLS_ECP_DP_CURVE25519_ENABLED is not set\n'
+        '# CONFIG_LTM_FAST is not set\n'
+        '# CONFIG_ESP8266_WIFI_ENABLE_WPA3_SAE is not set\n'
+        '# CONFIG_LWIP_NETIF_LOOPBACK is not set\n'
+        '# CONFIG_LWIP_SO_RCVBUF is not set\n'
+        '# CONFIG_LWIP_IPV6_AUTOCONFIG is not set\n'))
 slim_tls = args.slim_tls if args.slim_tls is not None else bool(args.coproc)
 if slim_tls:
     # Keep full TLS 1.2 client + mutual TLS (ECDHE_RSA, ECDHE_ECDSA, RSA, AES-GCM/CBC,
@@ -395,9 +403,21 @@ if args.coproc:
     trim_hdr=tree/'build/un_mbedtls_trim.h'
     trim_hdr.parent.mkdir(exist_ok=True)
     trim_hdr.write_text(
+        '#define MBEDTLS_AES_ROM_TABLES\n'
         '#define MBEDTLS_AES_FEWER_TABLES\n'
         '#define MBEDTLS_SHA256_SMALLER\n'
         '#define MBEDTLS_SHA512_SMALLER\n'
+        '#undef MBEDTLS_PSA_CRYPTO_C\n'
+        '#undef MBEDTLS_PSA_CRYPTO_CLIENT\n'
+        '#undef MBEDTLS_PSA_CRYPTO_STORAGE_C\n'
+        '#undef MBEDTLS_PSA_ITS_FILE_C\n'
+        '#undef MBEDTLS_LMS_C\n'
+        '#undef MBEDTLS_LMOTS_C\n'
+        '#undef MBEDTLS_SHA1_C\n'
+        '#undef MBEDTLS_MD5_C\n'
+        '#undef MBEDTLS_PKCS1_V21\n'
+        '#undef MBEDTLS_X509_RSASSA_PSS_SUPPORT\n'
+        '#undef MBEDTLS_TLS_DEFAULT_ALLOW_SHA1_IN_KEY_EXCHANGE\n'
         '#undef MBEDTLS_ARIA_C\n'
         '#undef MBEDTLS_SELF_TEST\n'
         '#undef MBEDTLS_CIPHER_MODE_CFB\n'
@@ -406,7 +426,7 @@ if args.coproc:
         '#undef MBEDTLS_SSL_CBC_RECORD_SPLITTING\n'
         '#undef MBEDTLS_PKCS12_C\n'
         '#undef MBEDTLS_PKCS5_C\n')
-    extra_flags=' -I'+str(tree/'build')+' -DMBEDTLS_USER_CONFIG_FILE=\\"un_mbedtls_trim.h\\"'
+    extra_flags=' -fmerge-all-constants -I'+str(tree/'build')+' -DMBEDTLS_USER_CONFIG_FILE=\\"un_mbedtls_trim.h\\"'
 # Relative assertion paths keep firmware reproducible and save flash on 1/2 MiB.
 subprocess.check_call(['cmake','-S',str(tree),'-B',str(tree/'build'),'-G','Ninja',
     '-DCMAKE_MAKE_PROGRAM='+ninja,

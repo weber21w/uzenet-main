@@ -19,6 +19,8 @@
 .global bl6_uart_tx
 .global bl6_uart_tx_flush
 .global bl6_read_ee_flags
+.global bl6_set_baud
+.global thin_vsync_joy
 
 main:
 	rcall thin_disp_reset
@@ -27,13 +29,6 @@ main:
 	brtc  1f
 	rjmp  main_bootld_req_bypass
 1:
-#if BL_UART == 0
-	; Pulse ESP8266 RST low for 1 frame (~16.7 ms), then release open-drain pull-up
-	sbi   _SFR_IO_ADDR(DDRD), PD3
-	rcall WaitVsync_One
-	cbi   _SFR_IO_ADDR(DDRD), PD3
-#endif
-
 	; 45-frame button/key check (~0.75 s); mask out bits 12..15 (SNES mouse signature)
 	ldi   r16,     45
 	rcall thin_wait_input
@@ -54,13 +49,22 @@ main:
 	rjmp  Prog_Uze_Boot_Game
 
 main_enter_loader:
-	; UART0 is already configured @ 9600 baud 8N1 by io_table.
+#if BL_UART == 0
+	; Universal ~16.7 ms PD1 (TXD0) UART BREAK soft-reset (>= 3 ms):
+	; exits Coprocessor / PA7 / passthrough / stale BL6 -> 9600 baud idle
+	; while preserving Wi-Fi, saved TLS session, and DRAM boot/return handoffs.
+	sts   _SFR_MEM_ADDR(BL_UCSRB), r1
+	cbi   _SFR_IO_ADDR(PORTD), PD1
+	rcall WaitVsync_One
+	sbi   _SFR_IO_ADDR(PORTD), PD1
+	ldi   r24,     (1 << BL_RXEN) | (1 << BL_TXEN)
+	sts   _SFR_MEM_ADDR(BL_UCSRB), r24
+#endif
+	; UART0 is configured @ 9600 baud 8N1 by io_table.
 	; Probe ESP8266 @ 9600 baud: 60 attempts x 4 frames (~4.0 s max for cold ESP boot; <1 frame if ready)
 	; TX: 1B 'B' 'L' '6'   RX: 1B 'U' 'N' <baud_cfg 0..20>
 	ldi   r16,     60
-	ldi   ZL,      lo8(str_probe_rx)
 probe_attempt:
-	push  ZL
 	ldi   ZL,      lo8(str_probe_tx)
 	ldi   ZH,      hi8(str_probe_tx)
 	ldi   r18,     4
@@ -70,7 +74,7 @@ probe_attempt:
 	dec   r18
 	brne  1b
 
-	pop   ZL
+	ldi   ZL,      lo8(str_probe_rx)
 	cbi   _SFR_IO_ADDR(GPIOR0), 6
 	ldi   r18,     4
 probe_rx_wait:
@@ -96,8 +100,15 @@ probe_mismatch:
 probe_got_baud:
 	cpi   r24,     21
 	brsh  probe_mismatch
-	; 0: U2X=0,UBRR=0 (1.79M); 1: U2X=0,UBRR=1 (895k); 2: U2X=1,UBRR=0 (3.58M)
-	; 3..20: U2X=0, UBRR=cfg (e.g. 7=223.7k, 15=111.9k, 17=99.4k overrun-proof HW baud)
+	rcall bl6_set_baud
+	rjmp  BL6_RPC_Loop
+
+; Switch UART0 baud from BL6 baud_cfg (r24 = 0..20) and reset RX ring cleanly.
+; 0: U2X=0,UBRR=0 (1.79M); 1: U2X=0,UBRR=1 (895k); 2: U2X=1,UBRR=0 (3.58M)
+; 3..20: U2X=0, UBRR=cfg (e.g. 7=223.7k, 15=111.9k, 17=99.4k)
+bl6_set_baud:
+	cpi   r24,     21
+	brsh  2f
 	rcall bl6_uart_tx_flush         ; Clobbers r25 -> flush BEFORE loading r25!
 	clr   r25
 	cpi   r24,     2
@@ -111,7 +122,8 @@ probe_got_baud:
 	sts   _SFR_MEM_ADDR(BL_UCSRA), r25
 	sts   _SFR_MEM_ADDR(BL_UBRRL), r24
 	sei
-	rjmp  BL6_RPC_Loop
+2:
+	ret
 
 probe_chk_vsync:
 	sbis  _SFR_IO_ADDR(GPIOR0), 6
@@ -318,7 +330,6 @@ thin_disp_reset:
 	std   Z + 34,  r24              ; ui_ctrl + 2: hl_line = 200 (hidden)
 	std   Z + 39,  r24              ; ui_ctrl + 7: cur_y = 200 (hidden)
 	std   Z + 36,  r1               ; ui_ctrl + 4: video_flags = 0 (text mode)
-	cbi   _SFR_IO_ADDR(GPIOR0), 7
 	ldi   r24,     0xFF
 	st    Z,       r24              ; pal_fg[0] = white
 	ret
@@ -405,7 +416,6 @@ prog_check_spiram_bar:
 	rcall spiram_xfer
 	ldi   r24,     0x40
 	rcall spiram_xfer
-	sbi   _SFR_IO_ADDR(PORTA), PA4
 	; Begin READ @ 0x1FF00
 	ldi   r25,     0xFF
 	rcall spiram_read_addr
@@ -430,7 +440,6 @@ prog_check_spiram_bar:
 	brcs  spiram_bar_end
 	cpi   r24,     39
 	brsh  spiram_bar_end
-	sbi   _SFR_IO_ADDR(PORTA), PA4
 	; Stream 2,560 B from SPI RAM 0x1F400 -> AVR SRAM 0x0100..0x0AFF
 	ldi   r25,     0xF4
 	rcall spiram_read_addr
@@ -441,7 +450,6 @@ prog_check_spiram_bar:
 	st    X+,      r24
 	cpi   XH,      hi8(icon_buf + 256)
 	brne  1b
-	sbi   _SFR_IO_ADDR(PORTA), PA4
 	; Enforce validated bar geometry + safe text-mode/cursor ui_ctrl invariants
 	ldi   ZL,      lo8(ui_ctrl)
 	ldi   ZH,      hi8(ui_ctrl)
@@ -464,6 +472,7 @@ spiram_bar_end:
 spiram_read_addr:
 	ldi   r24,     0x03
 spiram_start_addr:
+	sbi   _SFR_IO_ADDR(PORTA), PA4
 	cbi   _SFR_IO_ADDR(PORTA), PA4
 	rcall spiram_xfer               ; cmd (0x03 READ or 0x02 WRITE)
 	ldi   r24,     0x01

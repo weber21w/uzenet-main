@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 import struct
 
-def serve_updater(root: Path, name: str, environ: dict, start_response):
+def serve_updater(root: Path, name: str, environ: dict, start_response, meta_map: dict | None = None):
     def error(status, extra=()):
         start_response(status, [('Content-Length','0'),('Cache-Control','no-store'),*extra]);return []
     if name!='catalog.rum' and not re.fullmatch(r'[A-Z0-9_-]{1,8}\.[A-Z0-9_-]{1,3}',name):
@@ -17,11 +17,17 @@ def serve_updater(root: Path, name: str, environ: dict, start_response):
         count=struct.unpack_from('<H',catalog,8)[0]
         if count>512 or len(catalog)!=10+count*64:return error('503 Service Unavailable')
         entries={}
+        patched=bytearray(catalog) if (name=='catalog.rum' and meta_map) else None
         for i in range(count):
             r=catalog[10+i*64:74+i*64]
             filename=r[22:35].split(b'\0',1)[0].decode('ascii')
             if not re.fullmatch(r'[A-Z0-9_-]{1,8}\.[A-Z0-9_-]{1,3}',filename) or filename in entries or r[34]:return error('503 Service Unavailable')
             entries[filename]=struct.unpack_from('<I',r,16)[0]
+            if patched is not None:
+                rid=r[0:8].split(b'\0',1)[0].decode('ascii','ignore').strip().upper()
+                mval=meta_map.get(rid)
+                if mval is None:mval=meta_map.get(filename.upper())
+                if mval is not None:patched[10+i*64+21]=mval&0xFF
         if name!='catalog.rum' and name not in entries:return error('404 Not Found')
         path=root/name
         if path.resolve().parent!=root:return error('404 Not Found')
@@ -49,6 +55,9 @@ def serve_updater(root: Path, name: str, environ: dict, start_response):
     if requested:headers.append(('Content-Range',f'bytes {begin}-{end}/{size}'))
     start_response(status,headers)
     if environ.get('REQUEST_METHOD')=='HEAD':f.close();return []
+    if patched is not None:
+        f.close()
+        return [bytes(patched[begin:end+1])]
     f.seek(begin)
     def chunks():
         remaining=length

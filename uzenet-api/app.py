@@ -1627,7 +1627,22 @@ class UzeNetApplication:
 
             if path.startswith("/api/roms/updater/") and method in {"GET", "HEAD"}:
                 self._require_rom_access(environ)
-                return serve_updater(self.rom_updater_dir,path[len("/api/roms/updater/"):],environ,start_response)
+                rel_name = path[len("/api/roms/updater/"):]
+                meta_map = None
+                if rel_name == "catalog.rum":
+                    cat_map = {"games": 0, "apps": 1, "emulators": 2}
+                    meta_map = {}
+                    for item in self.store.list_official_roms():
+                        ch = 1 if str(item.get("channel") or "official").lower() == "experimental" else 0
+                        cat = cat_map.get(str(item.get("category") or "games").lower(), 0)
+                        val = 0x80 | ch | (cat << 1)
+                        rid = str(item.get("room_rom_id") or "").strip().upper()
+                        fn = str(item.get("file_name") or "").strip().upper()
+                        if rid:
+                            meta_map[rid] = val
+                        if fn:
+                            meta_map[fn] = val
+                return serve_updater(self.rom_updater_dir, rel_name, environ, start_response, meta_map=meta_map)
 
             if path == "/api/roms" and method == "GET":
                 self._require_rom_access(environ)
