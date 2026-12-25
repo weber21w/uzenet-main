@@ -16,11 +16,14 @@ This guide explains how to iteratively understand and verify ESP8266 binary-blob
 |---|---|---|
 | **CH0** | **ESP8266 TX0** (`GPIO1`, Uzebox RXD0) | ESP8266 → ATmega644 UART stream |
 | **CH1** | **ESP8266 RX0** (`GPIO3`, Uzebox TXD0) | ATmega644 → ESP8266 UART stream (115.2k up to 3.58 Mbaud) |
-| **CH2** | **ESP8266 GPIO2** (`BIT2`, `0x04`) | **Dedicated blob probe pin!** Free on ESP-01/ESP-12 (note: keep external pull-up > 4.7 kΩ or floating-high at boot so GPIO2 stays HIGH during reset strapping). |
-| **CH3** | **ATmega644 PA7 / ESP GPIO0** (or spare Uzebox pin) | Uzebox-side test-burst framing / trigger marker (leaves UART0 untouched). |
+| **CH2** | **ESP8266 GPIO0** (`BIT0`, `0x01`, **Uzebox Expansion / PA7**) — *or* **GPIO2** (`BIT2`, `0x04`) | **Easiest on soldered ESP-12F UzeNet boards**: GPIO0 is broken out on the Uzebox expansion header (shared with ATmega644 PA7). Use the **open-drain active-LOW** macros (`LAB_GPIO_OD_LOW_SAFE` / `LAB_GPIO_OD_RELEASE_SAFE`) so there is zero electrical contention with PA7, idle stays HIGH for boot strapping, and pulses still work even after `un_platform_init()` configures GPIO0 as `GPIO_MODE_INPUT`. If GPIO2 is accessible, push-pull `LAB_GPIO_HIGH_SAFE` / `LAB_GPIO_LOW_SAFE` works too. |
+| **CH3** | Spare Uzebox ATmega644 pin | Uzebox-side test-burst framing / overrun error marker (leaves UART0 and PA7 untouched). |
 
-### Why `GPIO_OUT_W1TS` / `GPIO_OUT_W1TC`?
-`include/lab_gpio_probe.inc` drives GPIO2 using single atomic 32-bit stores to `GPIO_OUT_W1TS (0x60000304)` and `GPIO_OUT_W1TC (0x60000308)` instead of read-modify-write on `GPIO_OUT`. That means inserting a trigger pulse inside an ISR, `ppTask`, or `vPortETSIntrLock` section **cannot race** with any other GPIO output bit!
+### Why Atomic W1TS/W1TC (and Open-Drain Active-LOW on GPIO0)?
+`include/lab_gpio_probe.inc` uses single atomic 32-bit stores to `GPIO_OUT_W1TS` / `GPIO_OUT_W1TC` / `GPIO_ENABLE_W1TS` / `GPIO_ENABLE_W1TC` (`0x60000304..0x60000314`), so inserting a probe inside an NMI, ISR, or `vPortETSIntrLock` section **never races** with other GPIO pins. On **GPIO0 (PA7)**, using **open-drain active-LOW** (`LAB_GPIO_OD_LOW_SAFE` / `LAB_GPIO_OD_RELEASE_SAFE`) guarantees:
+- **Zero 5V/3.3V bus contention** even if the ATmega644 pulls PA7 low (both sides are open-drain),
+- **Safe flash boot & PA7 coexistence** (idles HIGH via the 3.3 V pull-up; µs-scale active-LOW pulses never trip UzeNet's ≥ 20 ms PA7 entry detector), and
+- **Survives `un_platform_init()`** setting GPIO0 to `GPIO_MODE_INPUT` (because `LAB_GPIO_OD_LOW_SAFE` asserts `GPIO_ENABLE_W1TS` on every pulse).
 
 ### Available Probe Macros (`include/lab_gpio_probe.inc`)
 
@@ -28,18 +31,17 @@ This guide explains how to iteratively understand and verify ESP8266 binary-blob
 .include "esp8266_mmio.inc"
 .include "lab_gpio_probe.inc"
 
-/* Call once at init (e.g., end of base_gpio_init in lab/libcore/app_main.S),
- * or configure GPIO2 as output in your C startup code. */
-LAB_GPIO_ENABLE_OUT GPIO2_BIT, a14, a15
-
-/* Bracket any critical section or blob function to measure EXACT duration on a scope!
- * Safe anywhere: spills/restores a14 & a15 on 16 B stack frame. */
-LAB_GPIO_HIGH_SAFE  GPIO2_BIT    /* rising edge  = enter */
+/* Recommended on soldered ESP-12F UzeNet boards: GPIO0 (Uzebox expansion / PA7),
+ * open-drain active-LOW (trigger scope on FALLING edge, measure LOW width): */
+LAB_GPIO_OD_LOW_SAFE     GPIO0_BIT    /* falling edge = enter (pulls LOW) */
 /* ... blob code under test ... */
-LAB_GPIO_LOW_SAFE   GPIO2_BIT    /* falling edge = exit  */
+LAB_GPIO_OD_RELEASE_SAFE GPIO0_BIT    /* rising edge  = exit  (high-Z -> pull-up HIGH) */
 
-/* Crisp ~80-150 ns marker pulse (visible on >= 24 MHz logic analyzers) */
-LAB_GPIO_PULSE_SAFE GPIO2_BIT
+/* Push-pull option when probing a free pin like GPIO2: */
+LAB_GPIO_ENABLE_OUT GPIO2_BIT, a14, a15
+LAB_GPIO_HIGH_SAFE  GPIO2_BIT    /* rising edge  = enter */
+LAB_GPIO_LOW_SAFE   GPIO2_BIT    /* falling edge = exit  */
+LAB_GPIO_PULSE_SAFE GPIO2_BIT    /* ~80-150 ns marker pulse */
 ```
 
 > **Literal-pool caveat**: `movi r, 0x60000304` uses `l32r` under `--text-section-literals`. Make sure the function's `.section` already has `.literal_position` before the function (all `inline_literals` files in `libcore`/`libpp`/`libphy`/`librtc` already do!). If you probe `libhal` (`no_literals`), add `.literal_position` at the top of the section and pass `--text-section-literals`.
@@ -95,7 +97,19 @@ python3 tools/lab_probe.py reset
 
 ### Experiment E — Validate `ets_delay_us` 16-Bit Wrap & Scaling Behavior
 - **Hypothesis**: `src/libcore/misc.S` masks `us` with `extui a12, a2, 0, 16` (`uint16_t`).
-- **Probe**: Bracket a test call or toggle GPIO2 around `os_delay_us` at both 80 MHz and 160 MHz to measure actual per-µs accuracy and loop overhead (~0.2–0.4 µs).
+- **Probe**: Bracket a test call or toggle GPIO0/GPIO2 around `os_delay_us` at both 80 MHz and 160 MHz to measure actual per-µs accuracy and loop overhead (~0.2–0.4 µs).
+
+---
+
+## 3.5. Zero-Clip Profiling with the Custom ATmega644 Uzebox Probe (`ESP_PROBE.uze`)
+
+Because soldered ESP-12F castellated pins are hard to clip onto, you can measure every `GPIO0` (`PA7`) blob pulse continuously on the Uzebox itself using `tools/avr_probe/` (`esp_probe.c` + `pa7_capture.S`):
+
+- **Accuracy**: Runs ATmega644 `Timer1` at `F_CPU / 8 = 3.579545 MHz` (`0.279 µs`/tick, `18.3 ms` max pulse without wrap) inside bounded `cli()` bursts (saving/restoring Uzebox HSYNC `Timer1` registers so NTSC video stays clean between bursts) → **±0.3 µs accuracy**, zero HSync blind spots!
+- **Electrical safety**: Enforces `DDRA7 = 0, PORTA7 = 0` (high-Z input) — never drives 5 V onto ESP8266 3.3 V `GPIO0`.
+- **Live on-screen histogram**: Buckets aligned to ESP8266 UART0 cliffs (`<10`, `10–25`, `25–50`, `50–78`, `78–156`, `156–357`, `357–1000`, `>1000 µs`), `min`/`max`/`avg` µs, last 8 spikes `>= 50 µs`, plus optional simultaneous line-rate UART0 TX/RX stress (`OFF`, `115.5k`, `1.79M`, `3.58M`) with `FE0`/`DOR0` error counters!
+- **Joypad controls**: `A` = 1.0 s burst, `B` = auto-sample toggle, `UP`/`DOWN` = UART0 stress baud, `LEFT`/`RIGHT` = `ACT-LO`/`ACT-HI` polarity, `START` = reset counters, `Y` = send `AT\r\n` ping.
+- **Later USB scope follow-up**: Clip CH2 to the exact same Uzebox expansion header `PA7`/`GPIO0` pin whenever you want analog waveform, RC rise-time, or baud bit-drift checks.
 
 ---
 

@@ -103,44 +103,46 @@ Verified directly against the linked `esp-at.elf` and `esp-idf/components/esp826
 
 ---
 
-## 4. Assembly-Only Lab Probe Recipes (Oscilloscope + Logic Analyzer + ATmega644)
+## 4. Assembly-Only Lab Probe Recipes (ATmega644 `PA7/GPIO0` + Oscilloscope)
 
 All experiments below keep `src/` 100% 1:1 untouched and edit only `lab/<archive>/<stem>.S`.
 
-### Setup: Enable GPIO2 Output Once at Boot
+> **Recommended probe pin on soldered ESP-12F UzeNet boards: `GPIO0` (ATmega644 `PA7`, broken out on Uzebox expansion header)** using the open-drain active-LOW macros (`LAB_GPIO_OD_LOW_SAFE GPIO0_BIT` / `LAB_GPIO_OD_RELEASE_SAFE GPIO0_BIT`). They survive `un_platform_init()`'s `gpio_config(GPIO0, INPUT)`, have zero electrical contention with PA7, idle HIGH for safe boot, and can be profiled continuously at **0.28 µs** resolution with the included ATmega644 `ESP_PROBE.uze` ROM (`tools/avr_probe/`) — no probe clips needed until you want USB scope waveform checks! (If probing a free pin like `GPIO2`, substitute push-pull `LAB_GPIO_HIGH_SAFE GPIO2_BIT` / `LAB_GPIO_LOW_SAFE GPIO2_BIT`.)
+
+### Setup: Ensure `GPIO0` IO_MUX Is `FUNC_GPIO0` at Boot
 ```bash
 python3 tools/lab_probe.py init libcore/app_main.S
 ```
-In `lab/libcore/app_main.S`, add `.include "esp8266_mmio.inc"` and `.include "lab_gpio_probe.inc"` at top, and insert `LAB_GPIO_ENABLE_OUT GPIO2_BIT, a3, a4` right before `movi.n a2, 0; ret.n` at the end of `base_gpio_init:`.
+In `lab/libcore/app_main.S`, clear bits `[8, 5:4]` (`& 0xFFFFFECF`) on `PERIPHS_IO_MUX_GPIO0_U (0x60000834)` inside `base_gpio_init:` while leaving `GPIO0` released (high-Z / pull-up HIGH).
 
 ### Probe 1 — Measure Exact `wDev_ProcessFiq` (NMI) Width Under Live Wi-Fi + 3.58 Mbaud
 ```bash
 python3 tools/lab_probe.py init libpp/wdev.S
 ```
 In `lab/libpp/wdev.S`:
-- At `wDev_ProcessFiq:` (right after `addi a1, a1, -112` and register saves): `LAB_GPIO_HIGH_SAFE GPIO2_BIT`
-- At `.L_s103_13eb:` (common return path before restoring `a0/a12..a15`): `LAB_GPIO_LOW_SAFE GPIO2_BIT`
-- **What to measure**: Set scope pulse-width trigger on CH2 (GPIO2) > `60 µs` while the ATmega644 blasts continuous sequence-numbered bytes at 1.79 / 3.58 Mbaud and the ESP8266 is passing Wi-Fi traffic. Compare CH2 pulse width directly against `UART_FIFO_OVF` occurrences!
+- At `wDev_ProcessFiq:` (right after `s32i a14, a1, 96`): `LAB_GPIO_OD_LOW_SAFE GPIO0_BIT`
+- On the **outer** NMI exit path (right before `j .L_s103_13eb` after `NMIIrqIsOn` decrements back to `0` — nesting-safe!): `LAB_GPIO_OD_RELEASE_SAFE GPIO0_BIT`
+- **What to measure**: Run `ESP_PROBE.uze` on the ATmega644 (`ACT-LO` polarity, press `A` for 1 s burst or `B` for auto-sample, optionally enable `1.79M`/`3.58M` UART stress with `UP`/`DOWN`). Watch the `78-156` and `156-357` µs histogram buckets directly!
 
 ### Probe 2 — Catch `phy_wakeup_rf` & `periodic_cal_top` Stalls During `WIFI_PS_NONE`
 ```bash
 python3 tools/lab_probe.py init libphy/phy_chip_v6.S
 ```
-- **Measure**: Bracket `phy_wakeup_rf:` (`L7669` `vPortETSIntrLock` → `L7807` `vPortETSIntrUnlock`) and/or `periodic_cal_top:` (`L4036` → `L4071`) with `LAB_GPIO_HIGH_SAFE` / `LAB_GPIO_LOW_SAFE`.
+- **Measure**: Bracket `phy_wakeup_rf:` (`vPortETSIntrLock` → `vPortETSIntrUnlock`) and/or `periodic_cal_top:` with `LAB_GPIO_OD_LOW_SAFE GPIO0_BIT` / `LAB_GPIO_OD_RELEASE_SAFE GPIO0_BIT`.
 - **Assembly A/B test (1-instruction skip)**: Inside `lab/libphy/phy_chip_v6.S :: periodic_cal_top:`, jump straight to `.L_s167_78` (or in `lab/libphy/phy_chip_v6_cal.S :: tx_pwctrl_background:`, jump straight to `.L_s85_f4`) and compare UART0 overrun count over a 10-minute warm-up run on your ATmega644!
 
 ### Probe 3 — Measure `pp_noise_test` 100 ms Scheduler Freeze (`vTaskSuspendAll`)
 ```bash
 python3 tools/lab_probe.py init libpp/pp.S
 ```
-- Bracket `.L_s52_60:` (right after `call0 __wifi_task_suspend_all` → right before `call0 __wifi_task_resume_all`) with `LAB_GPIO_HIGH_SAFE` / `LAB_GPIO_LOW_SAFE`.
+- Bracket `.L_s52_60:` (right after `call0 __wifi_task_suspend_all` → right before `call0 __wifi_task_resume_all`) with `LAB_GPIO_OD_LOW_SAFE GPIO0_BIT` / `LAB_GPIO_OD_RELEASE_SAFE GPIO0_BIT`.
 - **What to measure**: Exact duration `at_uart_task` is frozen every 100 ms (and the taller spike every 2,000 ms when `lmac_check_ac()` runs!). Check whether `UART_BUFFER_FULL` correlates with that 2 s spike.
 
 ### Probe 4 — Measure `rom_i2c_writeReg` / `rom_i2c_readReg` Lockout Widths
 ```bash
 python3 tools/lab_probe.py init libphy/phy_chip_v5_ana_romfunc.S
 ```
-- Bracket `L1720` (`vPortETSIntrLock`) → `L1746` (`vPortETSIntrUnlock`) in `rom_i2c_writeReg` (and `L1609` → `L1633` in `rom_i2c_readReg`) to measure exact analog I2C bus busy-poll time on silicon.
+- Bracket `vPortETSIntrLock` → `vPortETSIntrUnlock` in `rom_i2c_writeReg` / `rom_i2c_readReg` with `LAB_GPIO_OD_LOW_SAFE GPIO0_BIT` / `LAB_GPIO_OD_RELEASE_SAFE GPIO0_BIT` to measure exact analog I2C bus busy-poll time on silicon.
 
 ### Build & Compare
 ```bash

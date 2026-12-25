@@ -12,6 +12,7 @@ Clean-room technical documentation of the **8 closed-source Espressif archives**
 |---|---|
 | [HIGH_BAUD_AUDIT.md](HIGH_BAUD_AUDIT.md) | **1.79–3.58 Mbaud UART0 deep dive**: `rxfifo_full_thresh=100` (28 B = 78 µs margin @ 3.58 Mbaud), SPI-flash UART ISR, `wDev_ProcessFiq` NMI, silent `tx_pwctrl_background` → `periodic_cal_top` → `phy_wakeup_rf` lockouts even in `WIFI_PS_NONE`, `pp_noise_test` 100 ms `vTaskSuspendAll`, and ready-to-run GPIO2 scope probes |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Master 8-archive footprint map, Mask ROM `PROVIDE` override table, cross-archive IRQ-lockout & `ets_delay_us` hotspot rankings, and `lib*_dbg.a` string index |
+| [`avr_probe/`](avr_probe/esp_probe.c) | **ATmega644 Uzebox PA7/GPIO0 timing & high-baud UART0 stress probe (`ESP_PROBE.uze`)**: `Timer1` `/8` (`0.28 µs`/tick) live histogram + simultaneous 115.5k / 1.79M / 3.58M UART0 stress with zero scope clips |
 | [HARDWARE_PROBING.md](HARDWARE_PROBING.md) | Assembly-first bench probing workflow (`lab/*.S`), atomic `GPIO_OUT_W1TS`/`W1TC` GPIO2 oscilloscope/logic-analyzer macros, and ATmega644 A/B test experiments |
 
 ---
