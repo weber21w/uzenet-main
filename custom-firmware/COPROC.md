@@ -42,7 +42,7 @@ Use `COPROC_CMD_SET_BAUD` with `COPROC_FLAG_NO_ACK` to switch mid-session withou
 ## Framing (`0xA5` / `0xA6`)
 Standard 6-byte little-endian header + payload (`0..2048 B`) + optional 1-byte CRC-8/MAXIM (poly `0x8C`, init `0x00`):
 - Header: `magic=0xA5`, `opcode`, `seq`, `flags`, `length (u16 LE)`
-- `flags`: bit 0 `COPROC_FLAG_NO_ACK`, bit 1 `COPROC_FLAG_CHAIN_CONT`, bit 2 `COPROC_FLAG_NO_CRC` (omits footer and mirrors in replies).
+- `flags`: bit 0 `COPROC_FLAG_NO_ACK`, bit 1 `COPROC_FLAG_CHAIN_CONT`, bit 2 `COPROC_FLAG_NO_CRC` (omits footer and mirrors in replies), bit 3 `COPROC_FLAG_DEFER_RSP` (executes during active video & caches reply for `COPROC_CMD_ASYNC_POLL = 0x1D`).
 
 Short 3-byte header (`0xA6`, implicitly `NO_CRC`, `seq=0`, replies mirror `0xA6` when `len <= 255`):
 - Header: `magic=0xA6`, `opcode`, `length (u8, 0..255)` (saves 4 B/frame vs CRC-enabled `0xA5`, accepted at idle `0x7E` mux boundaries).
@@ -54,6 +54,7 @@ Short 3-byte header (`0xA6`, implicitly `NO_CRC`, `seq=0`, replies mirror `0xA6`
 - [32-Voice APU, Spatial SFX & Voice Chat](docs/coproc/COPROC_AUDIO.md)
 - [16-Bit VM, Fibers & `vmcc` C Compiler](docs/coproc/COPROC_VM.md)
 - [Guest CPU Emulation Offload](docs/coproc/COPROC_CPUS.md)
+- [Emulator Efficiency Primitives & Flags](docs/coproc/COPROC_EMULATOR_OPTIMIZATION.md)
 - [Flash Cache, OTA, Clock & UMX1 Tunnel](docs/coproc/COPROC_SYSTEM.md)
 
 ## Command Families (`include/uzenet_coproc.h`)

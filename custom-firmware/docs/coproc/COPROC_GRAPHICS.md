@@ -78,6 +78,8 @@ Pack any sequence of `COPROC_FB_OP_*` records into a single `FB_DRAW` payload (o
 | `0x1B` | `STIC` | Native Intellivision AY-3-8900 STIC 16-color renderer |
 | `0x1C` | `RASTER_LAYERS` | Generic 1bpp scanline bit-layer compositor + hardware collision overlap mask |
 | `0x21` | `TILEMAP_4BPP` | Packed 4bpp multi-layer parallax `8×8` tilemap |
+| `0x23` | `BITMAP_SCALE` | Nearest-neighbor scaled 1bpp / 2bpp-chunky / 2bpp-planar / 4bpp-packed VRAM blit (`DIRTY_MASK`, `TRANSP0`, fast row dup) |
+| `0x24` | `TILE_BLIT` | Display-list wrapper for planar 1/2/4bpp tilemap + OAM sprites (callable directly from VM `__fb_draw`) |
 
 ### 3D Polygons, Columns & Textured Surfaces
 | Opcode | Name | Purpose |
@@ -119,6 +121,7 @@ Renders an entire Doom/Duke-style 2.5D BSP portal scene from a `COPROC_BUF_PORTA
 - **`COPROC_CMD_FB_READ_LINES (0x22)`**: Reads `[y_start, y_start + count)` rows → `COPROC_RSP_FB_LINES (0xA0)`.
 - **`COPROC_CMD_FB_READ_RECT (0x26)`**: Reads a sub-rectangle `(x, y, w, h)` for dirty window updates.
 - **`COPROC_CMD_FB_READ_STREAM (0x27)`**: Streams the entire frame in `chunk_rows` packets (`1..16` rows/packet) with zero per-chunk request latency.
+- **`COPROC_CMD_FB_READ_DIRTY_BATCH (0x28)`**: Packs as many dirty strips (`RAW`/`RLE`/`DIRTY_RLE`) as fit inside `max_bytes` into a single `COPROC_RSP_FB_BATCH (0xA2)` reply with atomic `sent_mask[8]` and optional `COPROC_FB_BATCH_AUTO_DIRTY` (see [COPROC_EMULATOR_OPTIMIZATION.md](COPROC_EMULATOR_OPTIMIZATION.md)).
 - **`COPROC_CMD_FB_SAMPLE (0x23)`**: Samples individual `(x, y)` pixel coordinates → `COPROC_RSP_FB_SAMPLES (0xA1)`.
 
 | Pack Mode | Value | Best For |

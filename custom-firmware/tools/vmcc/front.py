@@ -186,6 +186,9 @@ INTRINSICS = {
     '__divq': (T_INT, 2),
     '__fb_draw': (T_INT, 2),
     '__apu_write': (T_INT, 2),
+    '__memop': (T_INT, 4),
+    '__cpu_step': (T_INT, 2),
+    '__cpu_irq': (T_INT, 2),
 }
 
 
@@ -1494,6 +1497,15 @@ class Parser:
                 raise CompileError('%s takes %d arguments' % (fn.name, n), tok)
             if fn.name in ('__fb_draw', '__apu_write') and args and self.rval(args[0]).ty.kind == 'ptr':
                 args = [self.rval(args[0]), self.convert(args[1], T_INT, tok)]
+            elif fn.name == '__memop':
+                out_a = []
+                for idx_a, a in enumerate(args):
+                    rv = self.rval(a)
+                    if idx_a in (1, 2) and rv.ty.kind == 'ptr':
+                        out_a.append(rv)
+                    else:
+                        out_a.append(self.convert(a, T_INT, tok))
+                args = out_a
             else:
                 args = [self.convert(a, T_INT, tok) for a in args]
             return Node('intrin', tok, rty, name=fn.name, args=args)

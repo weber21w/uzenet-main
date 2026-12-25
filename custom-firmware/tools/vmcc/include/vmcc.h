@@ -15,7 +15,14 @@
  * __divq(a, b)    Q16.16 divide:   (a << 16) / b; b == 0 faults the VM
  * __fb_draw(p, n) run n bytes of COPROC_FB_OP_* records at p (SYS FB_DRAW);
  *                 returns 0 or a COPROC_ERR_* code
+ * __apu_write(p,n)run n bytes of COPROC_APU_W_* records at p (SYS APU_WRITE)
+ * __memop(op,d,s,n) native memcpy(0)/memset(1)/memcmp(2)/slot_copy(3)
+ * __slot_copy(ds,doff,ss,soff,n) copy n bytes between arena slots (0xFF=VM data)
+ * __cpu_step(cyc,fl) step active native CPU core from inside VM (returns cycles)
+ * __cpu_irq(type,v)  assert IRQ/NMI/level on active native CPU core from VM
  */
+#define __slot_copy(ds, doff, ss, soff, n) \
+    __memop(3 | (((ss) & 0xFF) << 8) | (((ds) & 0xFF) << 16), (doff), (soff), (n))
 void *memcpy(void *dst, const void *src, unsigned n);
 void *memset(void *dst, int c, unsigned n);
 int memcmp(const void *a, const void *b, unsigned n);
@@ -36,6 +43,12 @@ static inline int __divq(int a, int b) { return (int)(((int64_t)a * 65536) / b);
  * to a coproc_ctx_t built from src/uzenet_coproc.c. */
 int __vmcc_host_fb_draw(const void *p, unsigned n);
 #define __fb_draw(p, n) __vmcc_host_fb_draw((p), (unsigned)(n))
+int __vmcc_host_apu_write(const void *p, unsigned n);
+#define __apu_write(p, n) __vmcc_host_apu_write((p), (unsigned)(n))
+int __vmcc_host_cpu_step(unsigned cycles, unsigned flags);
+#define __cpu_step(c, f) __vmcc_host_cpu_step((unsigned)(c), (unsigned)(f))
+int __vmcc_host_cpu_irq(unsigned irq_type, unsigned vec);
+#define __cpu_irq(t, v) __vmcc_host_cpu_irq((unsigned)(t), (unsigned)(v))
 
 #endif
 

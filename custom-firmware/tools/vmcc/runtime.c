@@ -4,31 +4,19 @@
 
 void *memcpy(void *dst, const void *src, unsigned n)
 {
-    unsigned char *d = dst;
-    const unsigned char *s = src;
-    while (n >= 4) {
-        *(int *)d = *(const int *)s;
-        d += 4; s += 4; n -= 4;
-    }
-    while (n--) *d++ = *s++;
+    __memop(0, dst, src, n);
     return dst;
 }
 
 void *memset(void *dst, int c, unsigned n)
 {
-    unsigned char *d = dst;
-    while (n--) *d++ = (unsigned char)c;
+    __memop(1, dst, c, n);
     return dst;
 }
 
 int memcmp(const void *a, const void *b, unsigned n)
 {
-    const unsigned char *x = a, *y = b;
-    while (n--) {
-        if (*x != *y) return *x - *y;
-        x++; y++;
-    }
-    return 0;
+    return __memop(2, a, b, n);
 }
 
 unsigned strlen(const char *s)

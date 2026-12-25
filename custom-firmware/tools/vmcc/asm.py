@@ -21,6 +21,8 @@ def item_size(it, long_set, idx):
         return 1
     if k == 'words':
         return len(it[1])
+    if k == 'jt':
+        return len(it[1])
     if k in ('ldi16', 'ldsym', 'extsym'):
         return 2
     if k in ('br', 'call'):
@@ -96,6 +98,11 @@ def assemble(items, data_syms, max_words=32767):
             words.append(it[1])
         elif k == 'words':
             words += it[1]
+        elif k == 'jt':
+            for lbl in it[1]:
+                if lbl not in labels:
+                    raise CompileError('undefined jump-table target %r' % lbl)
+                words.append(labels[lbl] & 0xFFFF)
         elif k == 'extsym':
             v = value(it[3], it[4])
             if not 0 <= v <= 32767:

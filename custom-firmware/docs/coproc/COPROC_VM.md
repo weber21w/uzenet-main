@@ -24,17 +24,24 @@ The Coprocessor includes a fast, sandboxed **32-bit register / 16-bit instructio
 ## 2. Bytecode Architecture & Syscalls (v1 ISA)
 
 - **Registers**: General-purpose 32-bit registers + Z/N/V/C condition flags + stack pointer (`SP`) in `data_slot`.
-- **16-bit Little-Endian Instructions**: `SYS`, `LDI8`, `LDI16`, `ADD`, `SUB`, `MULQ16`, `DIVQ16`, `BIT` (`AND`/`OR`/`XOR`/`NOT`/`SHL`/`SHR`/`ASR`/`MOV`/`CMP`/`MUL`/`SDIV`/`UDIV`/`SMOD`/`UMOD`/`SXTB`/`ZXTH`), `LD8/16/32`, `ST8/16/32`, `BR` (15 signed/unsigned conditions), `CALL`/`RET`/extended 16-bit branches & `LDI32`.
+- **16-bit Little-Endian Instructions**: `SYS`, `LDI8`, `LDI16`, `ADD`, `SUB`, `MULQ16`, `DIVQ16`, `BIT` (`AND`/`OR`/`XOR`/`NOT`/`SHL`/`SHR`/`ASR`/`MOV`/`CMP`/`MUL`/`SDIV`/`UDIV`/`SMOD`/`UMOD`/`SXTB`/`ZXTH`), `LD8/16/32`, `ST8/16/32`, `BR` (15 signed/unsigned conditions), `CALL`/`RET`/extended 16-bit branches & `LDI32`, plus **`JMP_REG` (`0xFE`)** and **`LD_CODE16` (`0xFF`)** for zero-RAM code-slot `switch` jump tables.
+- **VM + Native CPU Coexistence**: `ctx->vm` is decoupled from the CPU union so `VM_CONFIG` and `CPU_CONFIG` (`6502`, `Z80`/`SM83`, `CP1610`, `6809`) can run concurrently, driven from VM via `SYS_CPU_STEP`/`SYS_CPU_IRQ`.
 - **Built-In Syscalls (`COPROC_VM_SYS_*`)**:
 
 | ID | Syscall | `vmcc.h` Intrinsic | Description |
 |---:|---|---|---|
 | `0x00` | `SYS_HALT` | `__halt()` | Stop execution (`STATUS_HALTED`) |
 | `0x01` | `SYS_YIELD` | `__yield()` | Pause and return outputs to AVR (`STATUS_YIELDED`) |
-| `0x02` | `SYS_FB_DRAW` | `__fb_draw(ptr, len)` | Execute `COPROC_FB_OP_*` display-list records straight into the ESP framebuffer at zero UART cost! |
-| `0x03` | `SYS_APU_WRITE` | `__apu_write(ptr, len)` | Push `COPROC_APU_W_*` audio commands directly into the 32-voice APU |
+| `0x02` | `SYS_FB_DRAW` | `__fb_draw(ptr, len)` | Execute `COPROC_FB_OP_*` display-list records (incl. `BITMAP_SCALE` & `TILE_BLIT`) straight into the ESP framebuffer at zero UART cost! |
+| `0x03` | `SYS_APU_WRITE` | `__apu_write(ptr, len)` | Push `COPROC_APU_W_*` audio commands (incl. `PIN_BATCH`) directly into the 32-voice APU |
 | `0x04` | `SYS_RAND` | — | Returns 32-bit hardware TRNG value in `r1` |
 | `0x05` | `SYS_MATH` | — | Fast `sin` (`0`), `cos` (`1`), `isqrt` (`2`), `hypot` (`3`), `atan2` (`4`) |
+| `0x06` | `SYS_MEMOP` | `__memop(op,d,s,n)` / `__slot_copy(...)` | Native C `memcpy` (`0`), `memset` (`1`), `memcmp` (`2`), and cross-slot `slot_copy` (`3`) — automatically powers `runtime.c`! |
+| `0x07` | `SYS_CPU_STEP` | `__cpu_step(cyc, fl)` | Step active native guest CPU (`6502`, `Z80`/`SM83`, `CP1610`, `6809`) directly from VM |
+| `0x08` | `SYS_CPU_IRQ` | `__cpu_irq(type, vec)` | Assert IRQ/NMI/level/FIRQ on active native guest CPU directly from VM |
+
+> [!TIP]
+> Dense C `switch` statements (`>= 4` cases, span `<= 256`, `>= 50%` dense) are automatically compiled by `vmcc` into `O(1)` code-slot jump tables using `LD_CODE16` + `JMP_REG` (`0 B` data RAM). See [COPROC_EMULATOR_OPTIMIZATION.md](COPROC_EMULATOR_OPTIMIZATION.md) for timing math and benchmarks.
 
 ---
 

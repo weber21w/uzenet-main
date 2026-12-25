@@ -18,11 +18,12 @@ INV = {EQ: NE, NE: EQ, LT: GE, GE: LT, GT: LE, LE: GT, LO: HS, HS: LO, HI: LS, L
        MI: PL, PL: MI, VS: VC, VC: VS}
 
 SYS_HALT, SYS_YIELD, SYS_FB_DRAW, SYS_APU_WRITE = 0, 1, 2, 3
+SYS_RAND, SYS_MATH, SYS_MEMOP, SYS_CPU_STEP, SYS_CPU_IRQ = 4, 5, 6, 7, 8
 
 # CALL/EXT sub-ops (the rd field of op 0xF)
 CALL_REL, CALL_RET, CALL_REG = 0, 1, 2
 (X_LD8, X_LD16, X_LD32, X_ST8, X_ST16, X_ST32, X_LD8S, X_LD16U,
- X_LDI32, X_BR16, X_CALL16) = range(3, 14)
+ X_LDI32, X_BR16, X_CALL16, X_JMP_REG, X_LD_CODE16) = range(3, 16)
 
 OPNAMES = ['sys', 'ldi8', 'ldi16', 'add', 'sub', 'mulq16', 'divq16', 'bit',
            'ld8', 'ld16', 'ld32', 'st8', 'st16', 'st32', 'br', 'call']
@@ -100,4 +101,8 @@ def disasm(words, pc):
         return 'br16.%s %d' % (CCNAMES[rb] if rb < 15 else '?', pc + 2 + s16(nxt())), 2
     if rd == X_CALL16:
         return 'call16 %d' % (pc + 2 + s16(nxt())), 2
+    if rd == X_JMP_REG:
+        return 'jmp r%d' % rb, 1
+    if rd == X_LD_CODE16:
+        return 'ldcode16 r%d, [r%d]' % (ra, rb), 1
     return 'ext? %04x' % w, 1

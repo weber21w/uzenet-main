@@ -158,9 +158,14 @@ int main(void) {
     mock_env_t env;
     memset(&env, 0, sizeof(env));
     coproc_platform_t plat = {
-        &env, NULL, NULL, mock_trng,
-        mock_flash_info, mock_flash_write, mock_flash_read,
-        mock_set_baud, NULL, NULL, NULL, NULL, 160u, 0u, mock_clock_io
+        .user = &env,
+        .trng_fn = mock_trng,
+        .flash_info_fn = mock_flash_info,
+        .flash_write_fn = mock_flash_write,
+        .flash_read_fn = mock_flash_read,
+        .set_baud_fn = mock_set_baud,
+        .cpu_mhz = 160u,
+        .clock_io_fn = mock_clock_io
     };
     static uint8_t arena[32768];
     coproc_ctx_t ctx;
@@ -4342,7 +4347,379 @@ int main(void) {
         assert(cr.tz_min == 120 && cr.hour == 2u);
     }
 
+    /* Suite 49: Active-Video Async Overlap (COPROC_FLAG_DEFER_RSP + COPROC_CMD_ASYNC_POLL) */
+    {
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 1, 0, NULL, 0);
+        /* Poll when nothing is cached -> COPROC_RSP_ASYNC_STATUS{ready=0} */
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ASYNC_POLL, 2, 0, NULL, 0);
+        assert(env.last_op == COPROC_RSP_ASYNC_STATUS && env.last_len == sizeof(coproc_rsp_async_status_t));
+        coproc_rsp_async_status_t as; memcpy(&as, env.last_data, sizeof(as));
+        assert(as.ready == 0u);
+
+        /* Load a tiny VM that writes 0x12345678 to data[0..3] and halts */
+        uint16_t code[6] = {
+            vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_LDI32, 0, 1), 0x5678u, 0x1234u,
+            vm_ins(COPROC_VM_OP_ST32, 1, 0, 0),
+            vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_HALT),
+            0
+        };
+        uint8_t data[64]; memset(data, 0, sizeof(data));
+        uint8_t pl_c[sizeof(coproc_cmd_arena_load_t) + sizeof(code)];
+        coproc_cmd_arena_load_t lc = { 0, COPROC_BUF_VM_CODE, 0, sizeof(code) };
+        memcpy(pl_c, &lc, sizeof(lc)); memcpy(pl_c + sizeof(lc), code, sizeof(code));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 3, 0, pl_c, sizeof(pl_c));
+        uint8_t pl_d[sizeof(coproc_cmd_arena_load_t) + sizeof(data)];
+        coproc_cmd_arena_load_t ld = { 1, COPROC_BUF_VM_DATA, 0, sizeof(data) };
+        memcpy(pl_d, &ld, sizeof(ld)); memcpy(pl_d + sizeof(ld), data, sizeof(data));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 4, 0, pl_d, sizeof(pl_d));
+        coproc_cmd_vm_config_t vc = { 0, 1, 0, 64, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_CONFIG, 5, 0, &vc, sizeof(vc));
+
+        /* Kick off VM_STEP with COPROC_FLAG_DEFER_RSP -> ZERO immediate reply emitted! */
+        uint32_t before_cnt = env.count;
+        coproc_cmd_vm_step_t vs = { 100, 0, 0, 0, 4, 1, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_STEP, 6, COPROC_FLAG_DEFER_RSP, &vs, sizeof(vs));
+        assert(env.count == before_cnt);
+
+        /* Peek in envelope mode -> ready=1, orig_opcode=VM_RESULT, keeps cached */
+        uint8_t pflag = COPROC_ASYNC_POLL_ENVELOPE | COPROC_ASYNC_POLL_PEEK;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ASYNC_POLL, 7, 0, &pflag, 1);
+        assert(env.last_op == COPROC_RSP_ASYNC_STATUS);
+        memcpy(&as, env.last_data, sizeof(as));
+        assert(as.ready == 1u && as.orig_opcode == COPROC_RSP_VM_RESULT && as.orig_seq == 6u);
+
+        /* Unwrap poll (default mode=0) -> emits COPROC_RSP_VM_RESULT directly and consumes */
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ASYNC_POLL, 8, 0, NULL, 0);
+        assert(env.last_op == COPROC_RSP_VM_RESULT && env.last_seq == 8u);
+        coproc_rsp_vm_result_t vr; memcpy(&vr, env.last_data, sizeof(vr));
+        assert(vr.status == COPROC_VM_STATUS_HALTED && vr.out_bytes == 4u);
+        uint32_t gotv = 0; memcpy(&gotv, env.last_data + sizeof(vr), 4);
+        assert(gotv == 0x12345678u);
+
+        /* Subsequent poll must report ready=0 */
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ASYNC_POLL, 9, 0, NULL, 0);
+        assert(env.last_op == COPROC_RSP_ASYNC_STATUS);
+        memcpy(&as, env.last_data, sizeof(as));
+        assert(as.ready == 0u);
+    }
+
+    /* Suite 50: Multi-Strip Dirty Batch (COPROC_CMD_FB_READ_DIRTY_BATCH) */
+    {
+        coproc_cmd_fb_config_t fc; memset(&fc, 0, sizeof(fc));
+        fc.width = 160; fc.height = 192; fc.out_fmt = COPROC_FMT_4BPP; fc.flags = COPROC_FB_FLAG_PACKED_4BPP;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 10, 0, &fc, sizeof(fc));
+        /* First drain initial FB_CONFIG dirty rows via round-robin AUTO_DIRTY batches (max_bytes=128) */
+        {
+            coproc_cmd_fb_read_dirty_batch_t dr; memset(&dr, 0, sizeof(dr));
+            dr.strip_lines = 4u; dr.pack_mode = COPROC_FB_PACK_DIRTY_RLE;
+            dr.max_bytes = 128u; dr.flags = COPROC_FB_BATCH_AUTO_DIRTY;
+            uint16_t total_drained = 0u;
+            for (int iter = 0; iter < 32; iter++) {
+                dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_DIRTY_BATCH, (uint8_t)(10 + iter), 0, &dr, sizeof(dr));
+                assert(env.last_op == COPROC_RSP_FB_BATCH);
+                coproc_rsp_fb_batch_t drsp; memcpy(&drsp, env.last_data, sizeof(drsp));
+                if (drsp.strips_sent == 0u) break;
+                total_drained = (uint16_t)(total_drained + drsp.strips_sent);
+                dr.start_strip = drsp.next_strip;
+            }
+            assert(total_drained == 48u);
+        }
+        /* Now draw rects touching only strip 0 (y=0..3), strip 5 (y=20..23), strip 20 (y=80..83) */
+        coproc_fb_op_rect_t rects[3] = {
+            { COPROC_FB_OP_RECT, 3, 0, 0, 160, 4 },
+            { COPROC_FB_OP_RECT, 7, 0, 20, 160, 4 },
+            { COPROC_FB_OP_RECT, 11, 0, 80, 160, 4 }
+        };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 11, 0, rects, sizeof(rects));
+
+        /* Pull with AUTO_DIRTY and tight max_bytes so it splits cleanly across calls */
+        coproc_cmd_fb_read_dirty_batch_t br;
+        memset(&br, 0, sizeof(br));
+        br.strip_lines = 4u;
+        br.pack_mode = COPROC_FB_PACK_DIRTY_RLE;
+        br.max_bytes = 512u;
+        br.start_strip = 0u;
+        br.flags = COPROC_FB_BATCH_AUTO_DIRTY;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_DIRTY_BATCH, 12, 0, &br, sizeof(br));
+        assert(env.last_op == COPROC_RSP_FB_BATCH);
+        coproc_rsp_fb_batch_t rsp; memcpy(&rsp, env.last_data, sizeof(rsp));
+        assert(rsp.strips_sent == 3u);
+        assert((rsp.sent_mask[0] & (1u << 0)) != 0);
+        assert((rsp.sent_mask[0] & (1u << 5)) != 0);
+        assert((rsp.sent_mask[2] & (1u << 4)) != 0); /* strip 20 = byte 2, bit 4 */
+
+        /* Verify the 3 strip headers inside batch payload */
+        uint16_t bpos = sizeof(rsp);
+        uint8_t seen[3] = { 0, 0, 0 };
+        for (uint8_t si = 0; si < rsp.strips_sent; si++) {
+            coproc_fb_batch_strip_t sh; memcpy(&sh, env.last_data + bpos, sizeof(sh));
+            assert(sh.line_count == 4u && sh.data_len > 1u);
+            seen[si] = sh.strip_idx;
+            bpos = (uint16_t)(bpos + sizeof(sh) + sh.data_len);
+        }
+        assert(bpos == env.last_len);
+        assert(seen[0] == 0u && seen[1] == 5u && seen[2] == 20u);
+
+        /* Dirty bits were cleared automatically; second AUTO_DIRTY call sends 0 strips */
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_DIRTY_BATCH, 13, 0, &br, sizeof(br));
+        memcpy(&rsp, env.last_data, sizeof(rsp));
+        assert(rsp.strips_sent == 0u);
+    }
+
+    /* Suite 51: Scaled Bitmap Blit (0x23) & Display-List Planar Tile Blit (0x24) */
+    {
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 14, 0, NULL, 0);
+        coproc_cmd_fb_config_t fc; memset(&fc, 0, sizeof(fc));
+        fc.width = 160; fc.height = 192; fc.out_fmt = COPROC_FMT_4BPP; fc.flags = COPROC_FB_FLAG_PACKED_4BPP;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 15, 0, &fc, sizeof(fc));
+
+        /* Upload 64x32 1bpp bitmap (256 B) into slot 2: row 0 = all 1s, row 15 = left half 1s */
+        uint8_t bm1[256]; memset(bm1, 0, sizeof(bm1));
+        memset(bm1, 0xFF, 8);               /* y=0: all foreground */
+        memset(bm1 + 15 * 8, 0xFF, 4);      /* y=15: x=0..31 foreground */
+        uint8_t pl[sizeof(coproc_cmd_arena_load_t) + sizeof(bm1)];
+        coproc_cmd_arena_load_t al = { 2, COPROC_BUF_RAW, 0, sizeof(bm1) };
+        memcpy(pl, &al, sizeof(al)); memcpy(pl + sizeof(al), bm1, sizeof(bm1));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 16, 0, pl, sizeof(pl));
+
+        /* Probe no-op (src_w == 0) must ACK cleanly */
+        coproc_fb_op_bitmap_scale_t bs; memset(&bs, 0, sizeof(bs));
+        bs.op = COPROC_FB_OP_BITMAP_SCALE;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 17, 0, &bs, sizeof(bs));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* Scale 64x32 -> 160x192 (2.5x H x 6x V) with pal={2, 9} */
+        bs.src_slot = 2; bs.fmt = COPROC_BMSCALE_FMT_1BPP; bs.flags = 0;
+        bs.src_w = 64; bs.src_h = 32; bs.dst_x = 0; bs.dst_y = 0; bs.dst_w = 160; bs.dst_h = 192;
+        bs.pal[0] = 2; bs.pal[1] = 9;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 18, 0, &bs, sizeof(bs));
+        assert(env.last_op == COPROC_RSP_ACK);
+        /* Verify row 0..5 all color 9 (0x99 packed), row 6..11 all color 2 (0x22), row 90 left half 9 / right half 2 */
+        assert(ctx.fb_pixels[0] == 0x99u && ctx.fb_pixels[5 * 80 + 79] == 0x99u);
+        assert(ctx.fb_pixels[6 * 80] == 0x22u);
+        assert(ctx.fb_pixels[90 * 80 + 39] == 0x99u && ctx.fb_pixels[90 * 80 + 40] == 0x22u);
+
+        /* Test DIRTY_MASK: change row 1 in source, blit with dirty_lo = (1u<<1) only -> row 0 untouched, row 6..11 updated */
+        memset(bm1 + 8, 0xFF, 8);
+        memcpy(pl + sizeof(al), bm1, sizeof(bm1));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 19, 0, pl, sizeof(pl));
+        bs.flags = COPROC_BMSCALE_FLAG_DIRTY_MASK;
+        bs.dirty_lo = (1u << 1);
+        bs.pal[1] = 14;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 20, 0, &bs, sizeof(bs));
+        assert(ctx.fb_pixels[0] == 0x99u);            /* row 0 untouched */
+        assert(ctx.fb_pixels[6 * 80] == 0xEEu);       /* row 1 (y=6..11) updated to color 14 */
+
+        /* Test COPROC_FB_OP_TILE_BLIT (0x24) inside FB_DRAW (1bpp 8x8 tile #1 solid) */
+        uint8_t tmem[64]; memset(tmem, 0, sizeof(tmem));
+        memset(tmem + 8, 0xFF, 8); /* tile 1 at offset 8: solid 8x8 */
+        tmem[32] = 1;              /* map[0] = tile 1 */
+        uint8_t plt[sizeof(coproc_cmd_arena_load_t) + sizeof(tmem)];
+        coproc_cmd_arena_load_t alt = { 3, COPROC_BUF_TILEMAP, 0, sizeof(tmem) };
+        memcpy(plt, &alt, sizeof(alt)); memcpy(plt + sizeof(alt), tmem, sizeof(tmem));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 21, 0, plt, sizeof(plt));
+        coproc_fb_op_tile_blit_t tb; memset(&tb, 0, sizeof(tb));
+        tb.op = COPROC_FB_OP_TILE_BLIT;
+        tb.cfg.mem_slot = 3; tb.cfg.fmt = COPROC_TILE_FMT_1BPP;
+        tb.cfg.map_w_tiles = 1; tb.cfg.map_h_tiles = 1;
+        tb.cfg.tile_off = 0; tb.cfg.map_off = 32; tb.cfg.attr_off = 0xFFFFu;
+        tb.cfg.y_start = 0; tb.cfg.line_count = 8;
+        tb.cfg.bg_pal[0] = 1; tb.cfg.bg_pal[1] = 5;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 22, 0, &tb, sizeof(tb));
+        assert(env.last_op == COPROC_RSP_ACK);
+        assert(ctx.fb_pixels[0] == 0x55u && ctx.fb_pixels[7 * 80 + 3] == 0x55u);
+    }
+
+    /* Suite 52: VM SYS_MEMOP (memcpy/memset/memcmp/slot_copy) + LD_CODE16/JMP_REG Jump Table */
+    {
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 23, 0, NULL, 0);
+        /* Slot 2: external source bytes [0xAA, 0xBB, 0xCC, 0xDD] */
+        uint8_t ext_src[16] = { 0xAA, 0xBB, 0xCC, 0xDD, 0 };
+        uint8_t ple[sizeof(coproc_cmd_arena_load_t) + sizeof(ext_src)];
+        coproc_cmd_arena_load_t ale = { 2, COPROC_BUF_RAW, 0, sizeof(ext_src) };
+        memcpy(ple, &ale, sizeof(ale)); memcpy(ple + sizeof(ale), ext_src, sizeof(ext_src));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 24, 0, ple, sizeof(ple));
+
+        /* VM program:
+         *  1) memset(data[16..23], 0x5A, 8)
+         *  2) memcpy(data[32..39], data[16..23], 8)
+         *  3) r5 = memcmp(data[16], data[32], 8) -> 0
+         *  4) slot_copy(dst=0xFF[40], src=slot2[0], 4) -> copies AA BB CC DD
+         *  5) Jump table via LD_CODE16 + JMP_REG: r6 = 1 -> table[1] -> writes 0x77 to data[44] -> HALT
+         */
+        uint16_t prog[48];
+        size_t n = 0;
+        /* memset(16, 0x5A, 8) */
+        prog[n++] = vm_insi(COPROC_VM_OP_LDI8, 1, COPROC_VM_MEMOP_MEMSET);
+        prog[n++] = vm_insi(COPROC_VM_OP_LDI8, 2, 16);
+        prog[n++] = vm_insi(COPROC_VM_OP_LDI8, 3, 0x5A);
+        prog[n++] = vm_insi(COPROC_VM_OP_LDI8, 4, 8);
+        prog[n++] = vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_MEMOP);
+        /* memcpy(32, 16, 8) */
+        prog[n++] = vm_insi(COPROC_VM_OP_LDI8, 1, COPROC_VM_MEMOP_MEMCPY);
+        prog[n++] = vm_insi(COPROC_VM_OP_LDI8, 2, 32);
+        prog[n++] = vm_insi(COPROC_VM_OP_LDI8, 3, 16);
+        prog[n++] = vm_insi(COPROC_VM_OP_LDI8, 4, 8);
+        prog[n++] = vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_MEMOP);
+        /* memcmp(16, 32, 8) -> data[0] */
+        prog[n++] = vm_insi(COPROC_VM_OP_LDI8, 1, COPROC_VM_MEMOP_MEMCMP);
+        prog[n++] = vm_insi(COPROC_VM_OP_LDI8, 2, 16);
+        prog[n++] = vm_insi(COPROC_VM_OP_LDI8, 3, 32);
+        prog[n++] = vm_insi(COPROC_VM_OP_LDI8, 4, 8);
+        prog[n++] = vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_MEMOP);
+        prog[n++] = vm_ins(COPROC_VM_OP_ST32, 1, 0, 0);
+        /* slot_copy(dst=0xFF[40], src=slot2[0], 4) */
+        prog[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_LDI32, 0, 1);
+        prog[n++] = (uint16_t)(COPROC_VM_MEMOP_SLOT_COPY | (2u << 8));
+        prog[n++] = 0x00FFu;
+        prog[n++] = vm_insi(COPROC_VM_OP_LDI8, 2, 40);
+        prog[n++] = vm_insi(COPROC_VM_OP_LDI8, 3, 0);
+        prog[n++] = vm_insi(COPROC_VM_OP_LDI8, 4, 4);
+        prog[n++] = vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_MEMOP);
+        /* Jump table dispatch: index=1 -> table at jt_pc -> jumps to case1_pc */
+        size_t ldi_jt = n;
+        prog[n++] = vm_insi(COPROC_VM_OP_LDI16, 6, 0);
+        prog[n++] = 0; /* patched to jt_pc */
+        prog[n++] = vm_insi(COPROC_VM_OP_LDI8, 7, 1);
+        prog[n++] = vm_ins(COPROC_VM_OP_ADD, 6, 6, 7);
+        prog[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_LD_CODE16, 8, 6);
+        prog[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_JMP_REG, 0, 8);
+        size_t jt_pc = n;
+        prog[n++] = 0; /* case0 */
+        prog[n++] = 0; /* case1 */
+        size_t case0_pc = n;
+        prog[n++] = vm_insi(COPROC_VM_OP_LDI8, 9, 0x11);
+        prog[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST8, 9, 0); prog[n++] = 44;
+        prog[n++] = vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_HALT);
+        size_t case1_pc = n;
+        prog[n++] = vm_insi(COPROC_VM_OP_LDI8, 9, 0x77);
+        prog[n++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_ST8, 9, 0); prog[n++] = 44;
+        prog[n++] = vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_HALT);
+        prog[ldi_jt + 1] = (uint16_t)jt_pc;
+        prog[jt_pc] = (uint16_t)case0_pc;
+        prog[jt_pc + 1] = (uint16_t)case1_pc;
+
+        uint8_t plc[sizeof(coproc_cmd_arena_load_t) + sizeof(prog)];
+        coproc_cmd_arena_load_t alc = { 0, COPROC_BUF_VM_CODE, 0, (uint16_t)(n * 2u) };
+        memcpy(plc, &alc, sizeof(alc)); memcpy(plc + sizeof(alc), prog, n * 2u);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 25, 0, plc, (uint16_t)(sizeof(alc) + n * 2u));
+        uint8_t vdata[128]; memset(vdata, 0, sizeof(vdata));
+        uint8_t pld[sizeof(coproc_cmd_arena_load_t) + sizeof(vdata)];
+        coproc_cmd_arena_load_t ald = { 1, COPROC_BUF_VM_DATA, 0, sizeof(vdata) };
+        memcpy(pld, &ald, sizeof(ald)); memcpy(pld + sizeof(ald), vdata, sizeof(vdata));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 26, 0, pld, sizeof(pld));
+        coproc_cmd_vm_config_t vc = { 0, 1, 0, 128, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_CONFIG, 27, 0, &vc, sizeof(vc));
+        coproc_cmd_vm_step_t vs = { 200, 0, 0, 0, 48, 1, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_STEP, 28, 0, &vs, sizeof(vs));
+        assert(env.last_op == COPROC_RSP_VM_RESULT);
+        coproc_rsp_vm_result_t vr; memcpy(&vr, env.last_data, sizeof(vr));
+        assert(vr.status == COPROC_VM_STATUS_HALTED && vr.out_bytes == 48u);
+        const uint8_t *vo = env.last_data + sizeof(vr);
+        int32_t cmp_r; memcpy(&cmp_r, vo, 4);
+        assert(cmp_r == 0);
+        assert(vo[16] == 0x5Au && vo[39] == 0x5Au);
+        assert(vo[40] == 0xAAu && vo[41] == 0xBBu && vo[42] == 0xCCu && vo[43] == 0xDDu);
+        assert(vo[44] == 0x77u);
+    }
+
+    /* Suite 53: Hybrid VM + Native CPU Coexistence (SYS_CPU_STEP + SYS_CPU_IRQ on Z80+SM83) */
+    {
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 29, 0, NULL, 0);
+        /* Slot 2: 256B SM83 (Game Boy LR35902) guest RAM:
+         *   0x0000: LD A, 0x3C; LD HL, 0x0080; LDI (HL), A; LD A, 0x99; LD (HL), A; HALT */
+        uint8_t gb_ram[256]; memset(gb_ram, 0, sizeof(gb_ram));
+        uint8_t gb_code[] = { 0x3E, 0x3C, 0x21, 0x80, 0x00, 0x22, 0x3E, 0x99, 0x77, 0x76 };
+        memcpy(gb_ram, gb_code, sizeof(gb_code));
+        uint8_t plg[sizeof(coproc_cmd_arena_load_t) + sizeof(gb_ram)];
+        coproc_cmd_arena_load_t alg = { 2, COPROC_BUF_CPU_MEM, 0, sizeof(gb_ram) };
+        memcpy(plg, &alg, sizeof(alg)); memcpy(plg + sizeof(alg), gb_ram, sizeof(gb_ram));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 30, 0, plg, sizeof(plg));
+
+        /* Configure SM83 (COPROC_CPU_LR35902 + COPROC_CPU_CFG_SM83) on slot 2 */
+        coproc_cmd_cpu_config_t cc = { COPROC_CPU_LR35902, 2, 0x0000u, 0x00F0u,
+                                       COPROC_CPU_CFG_RESET | COPROC_CPU_CFG_SM83 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_CONFIG, 31, 0, &cc, sizeof(cc));
+
+        /* Now configure a coexisting VM (slot 0 code, slot 1 data) that steps SM83 & copies gb_ram[0x80..0x81] */
+        uint16_t hvm[16];
+        size_t hn = 0;
+        hvm[hn++] = vm_insi(COPROC_VM_OP_LDI8, 1, 64); /* budget = 64 cycles */
+        hvm[hn++] = vm_insi(COPROC_VM_OP_LDI8, 2, 0);
+        hvm[hn++] = vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_CPU_STEP);
+        hvm[hn++] = vm_ins(COPROC_VM_OP_ST32, 1, 0, 0); /* data[0..3] = cycles_run */
+        hvm[hn++] = vm_ins(COPROC_VM_OP_ST32, 2, 0, 1); /* data[4..7] = status */
+        /* slot_copy(dst=0xFF[8], src=slot2[0x80], len=2) */
+        hvm[hn++] = vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_LDI32, 0, 1);
+        hvm[hn++] = (uint16_t)(COPROC_VM_MEMOP_SLOT_COPY | (2u << 8));
+        hvm[hn++] = 0x00FFu;
+        hvm[hn++] = vm_insi(COPROC_VM_OP_LDI8, 2, 8);
+        hvm[hn++] = vm_insi(COPROC_VM_OP_LDI16, 3, 0); hvm[hn++] = 0x0080u;
+        hvm[hn++] = vm_insi(COPROC_VM_OP_LDI8, 4, 2);
+        hvm[hn++] = vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_MEMOP);
+        hvm[hn++] = vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_HALT);
+
+        uint8_t plhc[sizeof(coproc_cmd_arena_load_t) + sizeof(hvm)];
+        coproc_cmd_arena_load_t alhc = { 0, COPROC_BUF_VM_CODE, 0, (uint16_t)(hn * 2u) };
+        memcpy(plhc, &alhc, sizeof(alhc)); memcpy(plhc + sizeof(alhc), hvm, hn * 2u);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 32, 0, plhc, (uint16_t)(sizeof(alhc) + hn * 2u));
+        uint8_t hdata[64]; memset(hdata, 0, sizeof(hdata));
+        uint8_t plhd[sizeof(coproc_cmd_arena_load_t) + sizeof(hdata)];
+        coproc_cmd_arena_load_t alhd = { 1, COPROC_BUF_VM_DATA, 0, sizeof(hdata) };
+        memcpy(plhd, &alhd, sizeof(alhd)); memcpy(plhd + sizeof(alhd), hdata, sizeof(hdata));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 33, 0, plhd, sizeof(plhd));
+        coproc_cmd_vm_config_t vc = { 0, 1, 0, 64, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_CONFIG, 34, 0, &vc, sizeof(vc));
+
+        /* Execute hybrid VM -> drives SM83 natively + copies guest RAM in 1 round-trip! */
+        coproc_cmd_vm_step_t vs = { 200, 0, 0, 0, 12, 1, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_STEP, 35, 0, &vs, sizeof(vs));
+        assert(env.last_op == COPROC_RSP_VM_RESULT);
+        coproc_rsp_vm_result_t vr; memcpy(&vr, env.last_data, sizeof(vr));
+        assert(vr.status == COPROC_VM_STATUS_HALTED);
+        const uint8_t *ho = env.last_data + sizeof(vr);
+        int32_t cyc_run, cpu_st;
+        memcpy(&cyc_run, ho, 4); memcpy(&cpu_st, ho + 4, 4);
+        assert(cyc_run > 0 && (cpu_st & 0xFF) == COPROC_CPU_STATUS_HALTED);
+        assert(ho[8] == 0x3Cu && ho[9] == 0x99u);
+    }
+
+    /* Suite 54: APU Compact Delta-Timestamped Pin Batch (COPROC_APU_W_PIN_BATCH = 0x13) */
+    {
+        coproc_cmd_apu_config_t ac; memset(&ac, 0, sizeof(ac));
+        ac.num_voices = 1; ac.out_rate = 15734; ac.synth_rate = 15734; ac.tick_hz = 60;
+        ac.out_fmt = COPROC_APU_OUT_MONO_U8; ac.master_vol = 255;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_CONFIG, 36, 0, &ac, sizeof(ac));
+
+        coproc_apu_op_pin_cfg_t pcfg = { COPROC_APU_W_PIN_CFG, COPROC_APU_PIN_ENABLE, 255, 0, 1000000u, 0u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 37, 0, &pcfg, sizeof(pcfg));
+
+        /* Push 6 alternating +100/-100 square edges every 1000 cycles (500 Hz) in ONE 22-byte batch */
+        struct {
+            coproc_apu_op_pin_batch_t hdr;
+            coproc_apu_pin_batch_entry_t e[6];
+        } COPROC_PACKED batch;
+        batch.hdr.op = COPROC_APU_W_PIN_BATCH;
+        batch.hdr.flags = COPROC_APU_PIN_BATCH_STOP_PAT | COPROC_APU_PIN_BATCH_FLUSH;
+        batch.hdr.count = 6u;
+        batch.hdr.reserved = 0u;
+        for (uint8_t i = 0; i < 6u; i++) {
+            batch.e[i].dt_cycles = 1000u;
+            batch.e[i].level = (i & 1u) ? -100 : 100;
+        }
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 38, 0, &batch, sizeof(batch));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        coproc_cmd_apu_render_t ar = { 64, 0, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 39, 0, &ar, sizeof(ar));
+        assert(env.last_op == COPROC_RSP_APU_PCM);
+        const uint8_t *pcm = env.last_data + sizeof(coproc_rsp_apu_pcm_t);
+        uint8_t mn = 255, mx = 0;
+        for (uint8_t i = 0; i < 64u; i++) { if (pcm[i] < mn) mn = pcm[i]; if (pcm[i] > mx) mx = pcm[i]; }
+        assert(mx > 160u && mn < 96u); /* Strong alternating square wave generated! */
+    }
+
     coproc_ctx_free(&ctx);
-    printf("test_coproc: all 48 suites passed\n");
+    printf("test_coproc: all 54 suites passed\n");
     return 0;
 }

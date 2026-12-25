@@ -21,7 +21,8 @@ The **UzeNet Coprocessor (`CONFIG_UN_COPROC`)** turns the UzeNet ESP8266 (or ESP
 | **[3D Math, Physics, AI & Compression](COPROC_COMPUTE.md)** | `WALK_TREE`, `XFORM_PROJECT`, `SORT_INDEX`, `RAY_BATCH`, `COLLIDE_BATCH`, `MATH_BATCH`, `PHYS_BATCH`, A*, Flow Field, FOV, ProcGen, Lightmap, Hash/TRNG, LZ4/Inflate/RLE |
 | **[32-Voice APU, Spatial SFX & Voice Chat](COPROC_AUDIO.md)** | 32-voice APU (12 sources incl. SNES BRR4, SID, OPL2, ADPCM), ADSR/Filter/Echo, Pin/DAC, UMX1 Radio, UZMOD, MMIO Bind, Voice Chat & Phone GW |
 | **[16-Bit VM, Fibers & `vmcc` C Compiler](COPROC_VM.md)** | `VM_CONFIG`/`VM_STEP`, cooperative fibers, v1 ISA & syscalls, `vmcc.py` Tiny-C compiler, UNOS `.UAP` apps |
-| **[Guest CPU Emulation Offload](COPROC_CPUS.md)** | 6502, Z80/SM83, 68000, CP1610, 6809 cores, 4 KiB LRU pager, bank mapping, MMIO logs/hooks, virtual beam clock |
+| **[Guest CPU Emulation Offload](COPROC_CPUS.md)** | 6502, Z80/SM83 (`LR35902`), 68000, CP1610, 6809 cores, 4 KiB LRU pager, bank mapping, MMIO logs/hooks, virtual beam clock |
+| **[Emulator Efficiency Primitives & Flags](COPROC_EMULATOR_OPTIMIZATION.md)** | Active-video overlap (`DEFER_RSP`/`ASYNC_POLL`), dirty-strip batching, VM↔CPU bridge, jump tables, `BITMAP_SCALE`, `PIN_BATCH` |
 | **[Flash Cache, OTA, Clock & UMX1](COPROC_SYSTEM.md)** | Raw flash & wear-leveled `FLASH_SLOT` cache, dual-slot `FW_OTA`, NTP/RTC `CLOCK`, `UMX_IO` multi-stream tunnel |
 
 ---
@@ -79,12 +80,13 @@ typedef struct {
     uint8_t  magic;   /* 0xA5 (COPROC_SYNC_MAGIC) */
     uint8_t  opcode;  /* COPROC_CMD_* or COPROC_RSP_* */
     uint8_t  seq;     /* Rolling sequence byte echoed in reply */
-    uint8_t  flags;   /* Bit 0: NO_ACK, Bit 1: CHAIN_CONT, Bit 2: NO_CRC */
+    uint8_t  flags;   /* Bit 0: NO_ACK, Bit 1: CHAIN_CONT, Bit 2: NO_CRC, Bit 3: DEFER_RSP */
     uint16_t length;  /* Little-endian payload bytes (0..2048) */
 } coproc_hdr_t;
 ```
 - **CRC-8/MAXIM** (poly `0x8C`, init `0x00`) covers header + payload unless `COPROC_FLAG_NO_CRC` (bit `2`) is set (replies mirror `NO_CRC`).
 - **`COPROC_FLAG_NO_ACK` (bit `0`)**: Suppresses `COPROC_RSP_ACK` on write-only commands (`ARENA_LOAD`, `FB_DRAW`, `APU_WRITE`, etc.) to double throughput.
+- **`COPROC_FLAG_DEFER_RSP` (bit `3`) + `COPROC_CMD_ASYNC_POLL (0x1D)`**: Executes the command immediately while caching its reply instead of transmitting over UART, letting ESP8266 compute frame `N+1` in parallel during AVR's `13.2 ms` active scanline display and deliver the finished result at `0.0 ms` wait on the next VBLANK (see [COPROC_EMULATOR_OPTIMIZATION.md](COPROC_EMULATOR_OPTIMIZATION.md)).
 
 ### Short Frame (`0xA6`, 3-byte header, `0..255` B payload)
 ```text

@@ -549,9 +549,15 @@ class FuncGen:
             self.insi(I.SYS, 0, I.SYS_HALT)
             return None
         if n == '__fb_draw':
-            return self.fb_draw(e, I.SYS_FB_DRAW)
+            return self.sys_call(e, I.SYS_FB_DRAW)
         if n == '__apu_write':
-            return self.fb_draw(e, I.SYS_APU_WRITE)
+            return self.sys_call(e, I.SYS_APU_WRITE)
+        if n == '__memop':
+            return self.sys_call(e, I.SYS_MEMOP)
+        if n == '__cpu_step':
+            return self.sys_call(e, I.SYS_CPU_STEP)
+        if n == '__cpu_irq':
+            return self.sys_call(e, I.SYS_CPU_IRQ)
         a = self.gen_operand(e.args[0])
         b, (a,) = self.hold([a], e.args[1], lambda: self.gen_operand(e.args[1]))
         d = a[0] if a[1] else (b[0] if b[1] else self.alloc(e.tok))
@@ -562,28 +568,28 @@ class FuncGen:
             self.free(b[0])
         return d
 
-    def fb_draw(self, e, sys_op=I.SYS_FB_DRAW):
-        """SYS FB_DRAW takes r1 = data offset, r2 = length and returns r1.
-        Same register discipline as a call: live temporaries go to the stack
-        while r1/r2 are in use."""
+    def sys_call(self, e, sys_op=I.SYS_FB_DRAW):
+        """Generic VM syscall passing args in r1..rN and returning r1.
+        Live temporaries are saved on the stack while r1..rN are populated."""
+        nargs = len(e.args)
         live = sorted(self.used)
-        size = 4 * (2 + len(live))
+        size = 4 * (nargs + len(live))
         self.addi(SP, SP, -size)
         for j, r in enumerate(live):
-            self.store(4, r, SP, 4 * (2 + j))
+            self.store(4, r, SP, 4 * (nargs + j))
             self.used.discard(r)
         for i, a in enumerate(e.args):
             r = self.gen_expr(a)
             self.store(4, r, SP, 4 * i)
             self.free(r)
-        self.load(T_INT, 1, SP, 0)
-        self.load(T_INT, 2, SP, 4)
+        for i in range(nargs):
+            self.load(T_INT, 1 + i, SP, 4 * i)
         self.insi(I.SYS, 0, sys_op)
         self.used.update(live)
         res = self.alloc(e.tok)
         self.mov(res, 1)
         for j, r in enumerate(live):
-            self.load(T_INT, r, SP, 4 * (2 + j))
+            self.load(T_INT, r, SP, 4 * (nargs + j))
         self.addi(SP, SP, size)
         return res
 
@@ -956,17 +962,44 @@ class FuncGen:
         v = self.gen_operand(s.e)
         labels = {}
         for val, lid in s.cases:
-            lbl = self.cg.label('case')
-            labels[lid] = lbl
-            self.ldc(SCR, val)
-            self.cmp(v[0], SCR)
-            self.br(I.EQ, lbl)
-        self.release(v)
+            labels[lid] = self.cg.label('case')
         if s.default is not None:
             labels[s.default] = self.cg.label('default')
-            self.br(I.ALWAYS, labels[s.default])
+        fallback = labels[s.default] if s.default is not None else lend
+
+        # Emit an O(1) code-slot jump table for dense switches (>=4 cases, span<=256, >=50% dense)
+        use_jt = False
+        if len(s.cases) >= 4:
+            vals = [val for val, _ in s.cases]
+            lo, hi = min(vals), max(vals)
+            span = hi - lo + 1
+            if span <= 256 and len(s.cases) * 2 >= span:
+                use_jt = True
+
+        if use_jt:
+            r_idx = self.owned(v)
+            if lo != 0:
+                self.addi(r_idx, r_idx, -lo)
+            self.ldc(SCR, span)
+            self.cmp(r_idx, SCR)
+            self.br(I.HS, fallback)
+            jt_lbl = self.cg.label('swjt')
+            self.emit('ldsym', SCR, jt_lbl, 0)
+            self.ins(I.ADD, r_idx, r_idx, SCR)
+            self.ins(I.CALL, I.X_LD_CODE16, SCR, r_idx)
+            self.free(r_idx)
+            self.ins(I.CALL, I.X_JMP_REG, 0, SCR)
+            val_to_lbl = {val: labels[lid] for val, lid in s.cases}
+            self.label(jt_lbl)
+            self.emit('jt', [val_to_lbl.get(lo + i, fallback) for i in range(span)])
         else:
-            self.br(I.ALWAYS, lend)
+            for val, lid in s.cases:
+                self.ldc(SCR, val)
+                self.cmp(v[0], SCR)
+                self.br(I.EQ, labels[lid])
+            self.release(v)
+            self.br(I.ALWAYS, fallback)
+
         self.case_labels = getattr(self, 'case_labels', {})
         self.case_labels.update(labels)
         self.loops.append((lend, None))

@@ -17,7 +17,7 @@ Rather than hardcoding complete console or arcade emulators into the ESP8266 fir
 | Core Constant | ID | Architecture | Notes / Example Targets |
 |---|---:|---|---|
 | `COPROC_CPU_6502` | `1` | MOS 6502 (8-bit) | Atari 2600, NES, C64, Apple II, Vectrex/arcade |
-| `COPROC_CPU_Z80` | `2` | Zilog Z80 (8-bit) | Game Boy (`COPROC_CPU_CFG_SM83` flag), SMS, ColecoVision, MSX, UNOS Z80 shell |
+| `COPROC_CPU_Z80` (`COPROC_CPU_LR35902`) | `2` | Zilog Z80 / SM83 (8-bit) | Game Boy (`COPROC_CPU_CFG_SM83` flag), SMS, ColecoVision, MSX, UNOS Z80 shell |
 | `COPROC_CPU_68000` | `3` | Motorola 68000 (16/32-bit) | Classic arcade / 16-bit compute offload |
 | `COPROC_CPU_CP1610` | `4` | GI CP1610 (16-bit word-addressed) | Intellivision (pairs with `COPROC_FB_OP_STIC`) |
 | `COPROC_CPU_6809` | `5` | Motorola 6809 (8/16-bit) | Vectrex, CoCo, Dragon, classic Williams/Konami arcade |
@@ -68,4 +68,5 @@ Flags in `CPU_CONFIG`: `COPROC_CPU_CFG_RESET` (bit `0`, reset registers/PC/SP), 
 3. **Frame Loop on AVR**:
    - Write controller state into the 32 B `CPU_MMIO` mailbox.
    - Issue `CPU_STEP` for one frame's cycles (e.g., `~59,736` cycles for 6502 NTSC, `~70,224` for Game Boy SM83), optionally pulsing VBlank `CPU_IRQ`.
-   - Render video via `FB_TILE_BLIT` / `FB_OP_TMS9918` / `FB_OP_STIC` / `FB_OP_RASTER_LAYERS`, read back delta lines via `FB_READ_LINES` (`DIRTY_RLE` or `BTC4`), and fetch frame audio via `APU_RENDER`.
+   - Render video via `FB_TILE_BLIT` / `FB_OP_BITMAP_SCALE` / `FB_OP_TMS9918` / `FB_OP_STIC` / `FB_OP_RASTER_LAYERS`, read back delta lines via `FB_READ_DIRTY_BATCH` (or `FB_READ_LINES`), and fetch frame audio via `APU_RENDER`.
+   - **Zero-Round-Trip Hybrid Mode**: Configure both `CPU_CONFIG` and `VM_CONFIG` simultaneously and drive the entire frame loop (per-scanline `SYS_CPU_STEP`, `SYS_CPU_IRQ`, `SYS_MEMOP` / `SLOT_COPY`, `SYS_FB_DRAW`, `SYS_APU_WRITE`) in **one** `VM_STEP` call — optionally flagged with `COPROC_FLAG_DEFER_RSP` to overlap execution with AVR's `13.2 ms` active display (see [COPROC_EMULATOR_OPTIMIZATION.md](COPROC_EMULATOR_OPTIMIZATION.md)).
