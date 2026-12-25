@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UNOS UzeWave Web Microphone — UzeNet</title>
+<style>
+  :root {
+    --bg: #0f141e; --panel: #182233; --border: #2c3e5e; --accent: #4aa3ff;
+    --rec: #ff4d63; --ok: #37d67a; --text: #e6eefc; --muted: #8ea2c2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, monospace;
+    background: var(--bg); color: var(--text); min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; padding: 24px 16px;
+  }
+  .card {
+    width: 100%; max-width: 580px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px;
+  }
+  h1 { margin: 0; font-size: 20px; }
+  h1 span { color: var(--accent); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  input, button, select {
+    background: #0e1522; color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 9px 12px; font-size: 14px;
+  }
+  button { cursor: pointer; font-weight: 700; background: #223452; }
+  button:hover { background: #2d456d; }
+  button.primary { background: var(--accent); color: #08111f; border-color: var(--accent); }
+  button.rec { background: var(--rec); color: #fff; border-color: var(--rec); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  canvas {
+    width: 100%; height: 120px; background: #070b12; border: 1px solid var(--border);
+    border-radius: 8px; display: block;
+  }
+  .status { font-size: 13px; color: var(--muted); }
+  .status.ok { color: var(--ok); }
+  .status.err { color: var(--rec); }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1><span>UNOS</span> UzeWave Microphone &amp; Audio Bridge</h1>
+  <div class="status" id="st">
+    Open <b>Start &rarr; Programs &rarr; Sound Studio</b> in UNOS to get your 6-digit Mic Code.
+  </div>
+
+  <div class="row">
+    <input id="codeIn" placeholder="6-digit code" maxlength="7" style="width:150px;font-family:monospace;font-size:16px;letter-spacing:1px;">
+    <button id="pairBtn" class="primary">Pair UNOS</button>
+    <select id="modeSel">
+      <option value="replace" selected>Replace Clip</option>
+      <option value="append">Append to Clip</option>
+    </select>
+  </div>
+
+  <canvas id="vu" width="520" height="120"></canvas>
+
+  <div class="row">
+    <button id="recBtn" class="rec" disabled>&#9679; Record Mic</button>
+    <button id="stopBtn" disabled>&#9632; Stop &amp; Send</button>
+    <label style="cursor:pointer;">
+      <input id="fileIn" type="file" accept="audio/*" style="display:none;">
+      <button type="button" id="fileBtn" disabled>Upload Audio File...</button>
+    </label>
+  </div>
+
+  <div class="status">
+    Audio is resampled locally to <b>15,734 Hz 8-bit mono</b> (native Uzebox PCM) and sent straight into your live UNOS Sound Studio editor for waveform editing, DSP effects, playback, <code>.WAV</code> save, and Uzebox <code>PROGMEM .H</code> export.
+  </div>
+</div>
+
+<script>
+(() => {
+  const RATE = 15734;
+  const MAX_S = 16;
+  const codeIn = document.getElementById("codeIn");
+  const pairBtn = document.getElementById("pairBtn");
+  const modeSel = document.getElementById("modeSel");
+  const recBtn = document.getElementById("recBtn");
+  const stopBtn = document.getElementById("stopBtn");
+  const fileIn = document.getElementById("fileIn");
+  const fileBtn = document.getElementById("fileBtn");
+  const st = document.getElementById("st");
+  const cv = document.getElementById("vu");
+  const ctx = cv.getContext("2d");
+
+  let ws = null, paired = false;
+  let audioCtx = null, stream = null, srcNode = null, procNode = null;
+  let chunks = [], totalSrcSamples = 0, srcRate = 48000;
+
+  function setStatus(msg, cls) {
+    st.textContent = msg;
+    st.className = "status" + (cls ? " " + cls : "");
+  }
+
+  function drawWave(f32) {
+    ctx.fillStyle = "#070b12";
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.strokeStyle = "#223452";
+    ctx.beginPath(); ctx.moveTo(0, 60); ctx.lineTo(cv.width, 60); ctx.stroke();
+    if (!f32 || !f32.length) return;
+    ctx.strokeStyle = "#4aa3ff";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    const step = Math.max(1, Math.floor(f32.length / cv.width));
+    for (let x = 0; x < cv.width; x++) {
+      const idx = Math.min(f32.length - 1, Math.floor(x * f32.length / cv.width));
+      let peak = 0;
+      for (let k = 0; k < step && idx + k < f32.length; k++) {
+        const v = f32[idx + k];
+        if (Math.abs(v) > Math.abs(peak)) peak = v;
+      }
+      const y = 60 - peak * 54;
+      if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  drawWave(null);
+
+  function resampleToU8(f32, inRate) {
+    const ratio = inRate / RATE;
+    const outN = Math.min(RATE * MAX_S, Math.max(1, Math.floor(f32.length / ratio)));
+    const out = new Uint8Array(outN);
+    for (let i = 0; i < outN; i++) {
+      const pos = i * ratio;
+      const idx = Math.floor(pos);
+      const frac = pos - idx;
+      const s = (idx + 1 < f32.length) ? (f32[idx] * (1 - frac) + f32[idx + 1] * frac) : f32[f32.length - 1];
+      out[i] = Math.max(0, Math.min(255, Math.round(s * 127 + 128)));
+    }
+    return out;
+  }
+
+  function sendU8(u8) {
+    if (!ws || ws.readyState !== 1 || !paired) return;
+    ws.send(JSON.stringify({ t: "begin", mode: modeSel.value }));
+    for (let off = 0; off < u8.length; off += 4096) {
+      ws.send(u8.subarray(off, Math.min(u8.length, off + 4096)));
+    }
+    ws.send(JSON.stringify({ t: "end" }));
+    setStatus(`Sent ${(u8.length / RATE).toFixed(2)}s (${u8.length} bytes) to UNOS...`, "ok");
+  }
+
+  pairBtn.addEventListener("click", () => {
+    const digits = codeIn.value.replace(/\D/g, "");
+    if (digits.length !== 6) { setStatus("Enter a 6-digit Mic Code from UNOS.", "err"); return; }
+    if (ws) { try { ws.close(); } catch {} }
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    ws = new WebSocket(`${proto}//${location.host}/mic/ws`);
+    setStatus("Connecting...", "");
+    ws.onopen = () => ws.send(JSON.stringify({ t: "pair", code: digits }));
+    ws.onmessage = (ev) => {
+      if (typeof ev.data !== "string") return;
+      let m; try { m = JSON.parse(ev.data); } catch { return; }
+      if (m.t === "paired") {
+        paired = true;
+        recBtn.disabled = false;
+        fileBtn.disabled = false;
+        setStatus(`Paired with UNOS UzeWave (${m.clip})! Ready to record or upload.`, "ok");
+      } else if (m.t === "done") {
+        setStatus(m.msg || "Uploaded to UNOS!", "ok");
+      } else if (m.t === "err") {
+        setStatus(m.msg || "Error", "err");
+      }
+    };
+    ws.onclose = () => {
+      paired = false;
+      recBtn.disabled = true;
+      stopBtn.disabled = true;
+      fileBtn.disabled = true;
+    };
+  });
+
+  recBtn.addEventListener("click", async () => {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      srcRate = audioCtx.sampleRate;
+      chunks = []; totalSrcSamples = 0;
+      srcNode = audioCtx.createMediaStreamSource(stream);
+      procNode = audioCtx.createScriptProcessor(4096, 1, 1);
+      procNode.onaudioprocess = (e) => {
+        const ch = new Float32Array(e.inputBuffer.getChannelData(0));
+        chunks.push(ch);
+        totalSrcSamples += ch.length;
+        drawWave(ch);
+        const sec = totalSrcSamples / srcRate;
+        setStatus(`Recording... ${sec.toFixed(1)}s / ${MAX_S}s`, "");
+        if (sec >= MAX_S) stopRecording();
+      };
+      srcNode.connect(procNode);
+      procNode.connect(audioCtx.destination);
+      recBtn.disabled = true;
+      stopBtn.disabled = false;
+    } catch (err) {
+      setStatus("Microphone access denied: " + err.message, "err");
+    }
+  });
+
+  function stopRecording() {
+    if (!procNode) return;
+    procNode.disconnect();
+    srcNode.disconnect();
+    stream.getTracks().forEach(t => t.stop());
+    audioCtx.close();
+    procNode = srcNode = stream = audioCtx = null;
+    recBtn.disabled = !paired;
+    stopBtn.disabled = true;
+    const merged = new Float32Array(totalSrcSamples);
+    let off = 0;
+    for (const c of chunks) { merged.set(c, off); off += c.length; }
+    drawWave(merged);
+    sendU8(resampleToU8(merged, srcRate));
+  }
+
+  stopBtn.addEventListener("click", stopRecording);
+  fileBtn.addEventListener("click", () => fileIn.click());
+  fileIn.addEventListener("change", async () => {
+    const f = fileIn.files && fileIn.files[0];
+    if (!f) return;
+    try {
+      setStatus(`Decoding ${f.name}...`, "");
+      const arr = await f.arrayBuffer();
+      const ac = new (window.AudioContext || window.webkitAudioContext)();
+      const ab = await ac.decodeAudioData(arr);
+      const ch0 = ab.getChannelData(0);
+      drawWave(ch0);
+      sendU8(resampleToU8(ch0, ab.sampleRate));
+      ac.close();
+    } catch (err) {
+      setStatus("Audio decode failed: " + err.message, "err");
+    }
+    fileIn.value = "";
+  });
+
+  const h = (location.hash || "").replace(/\D/g, "");
+  if (h.length === 6) codeIn.value = h.slice(0, 3) + "-" + h.slice(3);
+})();
+</script>
+</body>
+</html>

@@ -355,7 +355,7 @@ static void unfs_list_to_files(void) {
     fs_count = 0u;
     files_sel = 0u;
     files_scroll = 0u;
-    strcpy_P(fs_cur_path, unfs_mounted == 2u ? PSTR("U:/ (UNOSFS.IMG)") : PSTR("U:/ (UNOS.UZE)"));
+    strcpy_P(fs_cur_path, unfs_mounted == 2u ? PSTR("U:/IMG") : PSTR("U:/ROM"));
     if (!unfs_mounted) return;
     UnfsEntry ue;
     for (uint8_t i = 0; i < UNFS_MAX_FILES && fs_count < FS_MAX_FILES; i++) {
@@ -373,8 +373,7 @@ static void unfs_list_to_files(void) {
 }
 
 /* Seed starter HELLO.C inside fresh UNOSFS container */
-static const char hello_c_pgm[] PROGMEM =
-    "int main(){int s=0;int i=1;while(i<=10){s=s+i;i=i+1;}return s;}\n";
+static const char hello_c_pgm[] PROGMEM = "int main(){return 55;}\n";
 
 static void unfs_seed_default_files(void) __attribute__((noinline));
 static void unfs_seed_default_files(void) {

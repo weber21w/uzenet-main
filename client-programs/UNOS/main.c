@@ -590,7 +590,7 @@ static void radio_open_stream(void) {
     radio_ring_reset();
     radio_stream_ok = 0u;
     radio_pkts = 0u;
-    strcpy_P(radio_label, PSTR("Connecting UMX1..."));
+    strcpy_P(radio_label, PSTR("UMX1..."));
     radio_label_dirty = 1u;
     coproc_apu_radio_sync(1u, 1u);
     if (!umx_started) (void)umx_connect_target(NULL);
@@ -1465,8 +1465,8 @@ static uint16_t uapp_hub_mbox(uint8_t cmd, uint8_t arg1, uint16_t foff, uint8_t 
         buf[10] = locale_flags; buf[11] = (uint8_t)wx_temp;
         buf[12] = mail_unread; buf[13] = (uint8_t)(music_playing | (radio_mode << 1));
         memcpy(buf + 14u, &clk_utc, 4u);
-        buf[18] = ra_active;
-        *up = 1u; return 19u;
+        buf[18] = ra_active; buf[19] = saver_auto;
+        *up = 1u; return 20u;
     }
     uint8_t k = (uint8_t)foff, v = buf[0];
     if (k < 8u) {
@@ -1489,6 +1489,7 @@ static uint16_t uapp_hub_mbox(uint8_t cmd, uint8_t arg1, uint16_t foff, uint8_t 
     case 16u: radio_mode = 1u; if ((v != 0u) != music_playing) music_toggle_play(); break;
     case 17u: mail_unread = v; if (!v) net_unread = 0u; mark_dirty_taskbar(); break;
     case 18u: ra_set_mode(v); mark_dirty_taskbar(); break;
+    case 19u: saver_auto = 1u; UosCursorHide(); mark_dirty_all(); break;
     }
     return 1u;
 }
@@ -1761,13 +1762,13 @@ static void draw_uze_dialog(void) {
         FsEntry ent; fs_read_entry(dlg_fs_idx, &ent);
         dw_text(36, 22, ent.name, 3);
     }
-    dw_text_P(36, 33, PSTR("This will rewrite flash"), 0);
-    dw_text_P(36, 44, dlg_err ? PSTR("No SD/BL5 ROM!") :
-              (uze_return_en ? PSTR("BL6 Return->UNOS") : PSTR("and reboot Uzebox.")), dlg_err ? 3u : 0u);
+    dw_text_P(36, 33, PSTR("Rewrites AVR flash"), 0);
+    dw_text_P(36, 44, dlg_err ? PSTR("No SD/BL5!") :
+              (uze_return_en ? PSTR("BL6->UNOS") : PSTR("and reboots.")), dlg_err ? 3u : 0u);
     dw_rect(10, 60, 11, 11, 0);
     dw_rect(11, 61, 9, 9, 1);
     if (dlg_dont_remind) dw_text_P(13, 62, PSTR("X"), 3);
-    dw_text_P(26, 62, PSTR("Dont remind again"), 0);
+    dw_text_P(26, 62, PSTR("Skip warning"), 0);
     dw_btn_bar(78, 16, btns_dlg_pgm, 2u, 1u);
 }
 
@@ -2098,7 +2099,7 @@ static void cmd_do_fw(uint8_t do_flash) {
     uint8_t ota_ok = rx_buf[COPROC_HDR_SIZE + offsetof(coproc_rsp_fw_info_t, ota_capable)];
 
     mb_sdc_t sd;
-    if (!sd_open_at(&sd, untool_rom_clus, 7418u)) { msg = PSTR("No UN_TOOL.UZE"); goto out; }
+    if (!sd_open_at(&sd, untool_rom_clus, 7418u)) { msg = PSTR("No UN_TOOL"); goto out; }
     uint8_t bad = (uint8_t)(memcmp_P(rx_buf, PSTR("UZXTRA01"), 8u) != 0);
     uint32_t m[4];
     memcpy(m, &rx_buf[12], 16u); /* [0]=sd_bld [1]=off [2]=len [3]=crc */
@@ -2111,9 +2112,9 @@ static void cmd_do_fw(uint8_t do_flash) {
     row[11] = '/'; fmt_hex32(row + 12, (const uint8_t *)&m[0]);
     cmd_push_line(row);
 
-    if (!ota_ok) { msg = PSTR("1MB: use UN_TOOL.UZE"); goto out; }
+    if (!ota_ok) { msg = PSTR("Use UN_TOOL"); goto out; }
     if (!do_flash) {
-        msg = (fi_bld != m[0]) ? PSTR("Update: fwupdate") : PSTR("FW up to date");
+        msg = (fi_bld != m[0]) ? PSTR("Run fwupdate") : PSTR("FW current");
         goto out;
     }
     if (music_playing) music_toggle_play();
@@ -2564,7 +2565,11 @@ static void composite_dirty_on_coproc(void) {
         draw_append(&clr, sizeof(clr));
     }
 
-    if (cur_dy0 < UZEOS_TASKBAR_Y) {
+    if (saver_auto && uapp_mode == UAPP_MODE_VM_GUI) {
+        draw_flush();
+        uint8_t tk = uapp_gui_tick_ev; uapp_gui_tick_ev = 0u;
+        (void)uapp_step_vm_gui(0, (int16_t)(0 - fb_y_off), 0u, 0u, tk ? 2u : 1u);
+    } else if (cur_dy0 < UZEOS_TASKBAR_Y) {
         if (term80_active == 1u || (term80_active == 2u && term80_y0 == TERM80_Y0)) {
             /* Bitmapped full-width GUI window border + titlebar + [-][+][X] over 80-col rows */
             if (cur_dy0 < (int16_t)TERM80_Y0 && cp_clip_intersect(0, 0, UZEOS_SCREEN_W, TERM80_Y0)) {
@@ -2572,10 +2577,10 @@ static void composite_dirty_on_coproc(void) {
                 cp_rect(2, 2, (uint16_t)(UZEOS_SCREEN_W - 4u), 12, 3);
                 if (term80_active == 2u) {
                     cp_text(6, 4, uapp_gui_title, 1);
-                    cp_text_P(136, 4, PSTR("[80-Col App]"), 2);
+                    cp_text_P(136, 4, PSTR("[80-Col]"), 2);
                 } else {
                     static const char drvs_pgm[4][7] PROGMEM = { "[SD:/]", "[U:/]", "[S:/]", "[H:/]" };
-                    cp_text_P(6, 4, PSTR("UNOS 80-Col Terminal"), 1);
+                    cp_text_P(6, 4, PSTR("UNOS 80-Col"), 1);
                     cp_text_P(136, 4, drvs_pgm[fs_drive_unfs < 4u ? fs_drive_unfs : 0u], 2);
                 }
                 cp_win_btns(250, 3, 10, 12);
@@ -2664,7 +2669,7 @@ static void composite_dirty_on_coproc(void) {
     }
 
     /* Enterprise-128 4+4 Taskbar */
-    if (cur_dy1 > UZEOS_TASKBAR_Y &&
+    if (!saver_auto && cur_dy1 > UZEOS_TASKBAR_Y &&
         cp_clip_intersect(0, UZEOS_TASKBAR_Y, UZEOS_SCREEN_W, UZEOS_TASKBAR_H)) {
         uint8_t top_id = top_visible_win();
         uint8_t tab_w = taskbar_tab_w();
@@ -3168,6 +3173,8 @@ static void handle_pointer(const UosPointerInput *p) {
         if (saver_auto) {
             saver_auto = 0u;
             close_or_min_win(APP_UAPP, 1u);
+            mark_dirty_all();
+            UosCursorShow();
             return;
         }
     }
@@ -3467,7 +3474,7 @@ static void handle_pointer(const UosPointerInput *p) {
                 if (b == 0 && radio_mode) { radio_close_stream(); radio_mode = 0u; uos_coproc_radio_mode = 0u; }
                 else if (b == 1 && !radio_mode) {
                     radio_mode = 1u; uos_coproc_radio_mode = 1u; radio_ring_reset();
-                    if (music_playing) radio_open_stream(); else strcpy_P(radio_label, PSTR("Press Play for Radio"));
+                    if (music_playing) radio_open_stream(); else strcpy_P(radio_label, PSTR("Press Play"));
                 } else if (b == 2) {
                     radio_half_rate ^= 1u; uos_coproc_radio_half = radio_half_rate;
                     if (radio_mode) { radio_ring_reset(); if (radio_stream_ok == 2u) radio_send_preset(); }
@@ -3806,7 +3813,8 @@ int main(void) {
                 ((uapp_gui_want_tick && ++uapp_tick >= cadence) || (tnet_conn && tnet_rx_avail()))) {
                 uapp_tick = 0u;
                 uapp_gui_tick_ev = 1u;
-                mark_win_sub(APP_UAPP, 4, 16, 0, 0);
+                if (saver_auto) mark_dirty_all();
+                else mark_win_sub(APP_UAPP, 4, 16, 0, 0);
             }
         }
 
@@ -3826,7 +3834,7 @@ int main(void) {
                 if (++idle_sec >= pgm_read_word(&svr_secs[saver_opt])) {
                     close_start_menu(); close_ctx_menu();
                     launch_unpk_app(PSTR("SAVER"));
-                    saver_auto = 1u;
+                    saver_auto = 1u; UosCursorHide(); mark_dirty_all();
                 }
             }
         }

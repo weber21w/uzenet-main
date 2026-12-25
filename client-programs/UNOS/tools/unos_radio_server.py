@@ -49,6 +49,7 @@ import unos_services_b10 as _usvc10
 import unos_services_b11 as _usvc11
 import unos_services_b12 as _usvc12
 import unos_services_b13 as _usvc13
+import unos_services_b14 as _usvc14
 try:
     import fcntl
     import pty
@@ -3535,6 +3536,7 @@ class Stream4TelnetSession:
         self.web2: _usvc12.Web2BridgeSession | None = None
         self.calendar: _usvc12.CalendarSession | None = None
         self.vnc: _usvc13.VncAssistSession | None = None
+        self.sound: _usvc14.SoundStudioSession | None = None
         self.wb_joined = False
 
     def _push_mail_unread(self, cnt: int):
@@ -3615,6 +3617,9 @@ class Stream4TelnetSession:
         if getattr(self, "vnc", None) is not None:
             self.vnc.close()
             self.vnc = None
+        if getattr(self, "sound", None) is not None:
+            self.sound.close()
+            self.sound = None
         self.calendar = None
         self.netdiag = None
         self.websdr = None
@@ -4534,6 +4539,12 @@ class Stream4TelnetSession:
                 self.bbs_line.clear()
                 self.emit(b"O")
                 self.vnc.on_open()
+            elif low == "sound":
+                self.mode = "sound"
+                self.sound = _usvc14.SoundStudioSession(self._send_raw, self._get_user, netfs=NETFS, radio_src=self.radio_src)
+                self.bbs_line.clear()
+                self.emit(b"O")
+                self.sound.on_open()
             elif low.startswith("tui:"):
                 self.mode = "tui_uzespy"
                 self.tui_tab = 0
@@ -4788,6 +4799,8 @@ class Stream4TelnetSession:
                         self.bbs_line.append(b)
             elif self.mode == "vnc" and self.vnc is not None:
                 self.vnc.on_data(data)
+            elif self.mode == "sound" and self.sound is not None:
+                self.sound.on_data(data)
             elif self.mode == "wboard":
                 for b in data:
                     if b in (10, 13):
@@ -5379,6 +5392,10 @@ class WsRadioServer:
             if req_path.startswith("/assist/ws"):
                 print(f"[WS] Remote Assist Web Helper connected {addr}", flush=True)
                 _usvc13.handle_assist_ws_client(conn, _ws_recv_frame, _ws_send_frame, self.stop_ev)
+                return
+            if req_path.startswith("/mic/ws"):
+                print(f"[WS] UzeWave Web Mic connected {addr}", flush=True)
+                _usvc14.handle_mic_ws_client(conn, _ws_recv_frame, _ws_send_frame, self.stop_ev)
                 return
             auto_user = _usvc.verify_uzenet_session_cookie(cookie_hdr)
             if auto_user:

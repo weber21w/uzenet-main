@@ -449,7 +449,7 @@ static uint8_t uapp_run_from_spi(uint16_t spi_addr, const char *name, int32_t *o
 fail:
     uapp_reset_small_arena();
     uapp_init_z80_shell();
-    z80_push_line_P(ucp_last_rx_err == 4u ? PSTR("ERR: ESP Arena OOM") : PSTR("ERR: VM load fail"));
+    z80_push_line_P(ucp_last_rx_err == 4u ? PSTR("Arena OOM") : PSTR("VM fail"));
     return 0u;
 }
 
