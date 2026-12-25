@@ -79,6 +79,14 @@ Any code that masks Xtensa interrupts via `vPortETSIntrLock()`, `rsil aX, 3`, or
 
 > **Why `COPROC` mode calls `esp_wifi_stop()`**: Halting Wi-Fi stops `ppTask` / `lmac` / `wdev` / `libphy` background activity so zero closed-source `vPortETSIntrLock` or `rom_i2c_writeReg` stalls can preempt UART0 RX during 1.79–3.58 Mbaud streaming!
 
+### Real-Silicon Measurement & Fix Summary (160 MHz ESP-12F)
+Live `6.25 ns` CCOUNT + `1 µs` `WDEV_NOW` profiling on a hardware Uzebox ESP-12F (`HIGH_BAUD_AUDIT.md` Sections 5–7) measured the exact bottlenecks and verified pure-assembly fixes:
+- **#1 Real Bottleneck (SDK UART Driver, NOT Wi-Fi NMI)**: Stock SPI-Flash UART0 ISR took `125–249 µs` on RX and **`1,020 µs`** on `TXFIFO_EMPTY`, and permanently deadlocked on `UART_BUFFER_FULL` at `921,600` baud. Moving RX-first + TX-second handling to IRAM with `2 KB` SPSC rings and `rxfifo_full_thresh = 32` cut RX ISR to **`13.7–38.9 µs`** and TX ISR to **`22.6–51.9 µs`** (`ovf = 0`, bit-perfect `921,600` uplink & downlink).
+- **#2 Real Bottleneck (`libphy/phy_chip_v6.o :: phy_wakeup_rf`, `libpp/lmac.o :: lmac_check_ac`, `libpp/wdev.o :: wdev_hw_mac_reset`)**: `phy_wakeup_rf` held `vPortETSIntrLock()` for **`233.89 µs`**. Nesting-safe lock narrowing (masking WDEV NMI + non-UART `INTENABLE` bits while keeping UART0 IRQ 5 unmasked across all three sites) cut worst-case `vPortETSIntrLock` to **`<= 40.3 µs`** boot / **`<= 16.0 µs`** steady-state (`0` spikes `>= 50 µs`), with live **`uart0_preempts = 1`** verified inside `phy_wakeup_rf` (`247 µs`) under gapless `921,600` streaming.
+- **`libpp/wdev.o :: wDev_ProcessFiq` (Wi-Fi NMI) & `pp_noise_test` / `periodic_cal_top`**: Verified `wDev_ProcessFiq <= 17.9 µs`, outermost `vTaskSuspendAll → xTaskResumeAll <= 489 µs` (`<= 175 B` @ `3.58 Mbaud`), and live mid-stream `periodic_cal_top` (`bbpll_cal(1)` `1,035 µs`) produces **0** UART0 framing errors (`9 µs` when gated via `chip6_phy_init_ctrl[67] bit 1`).
+- **`libesp8266_at_core` (`at_port.c.obj` + `at_ipCmd.c.obj`)**: Fixed closed-source transparent-mode single-buffer overwrite race + `1460 > 1440` MSS mismatch with zero extra heap via 2-slot `1,440 B` ping-pong inside the existing `2,920 B` allocation; documented post-`CLOSED` `+++` deadlock.
+- **`uzenet-main` overlay (`un_coproc.inc` + `un_esp.inc`)**: Documented both `ucp_probe_eligible()` missing `!un_transparent` (`~3.8 KB/s` cap) and `un_service()` omitting `ucp_at_available()` from `internal_pending` (permanent 9600-baud UART0 deadlock, forensically proved on live silicon).
+
 ---
 
 ## 4. `lib*_dbg.a` Rosetta Stone Index
