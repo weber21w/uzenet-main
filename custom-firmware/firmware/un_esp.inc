@@ -72,6 +72,7 @@ static void un_link_on_got_ip(void);
 #include "un_net.inc"
 #ifdef CONFIG_UN_BOOT6_HOST
 static bool un_boot6_owned(void);
+static bool un_boot6_eligible(void);
 static void un_boot6_service(void);
 #endif
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
@@ -327,7 +328,7 @@ uint8_t un_session_link_ctrl(uint8_t action,uint8_t out[8]){
     out[0]=0u;out[1]=0u;
 #endif
     out[2]=(tcpip_adapter_get_ip_info(TCPIP_ADAPTER_IF_STA,&ip)==ESP_OK && ip.ip.addr!=0u)?1u:0u;
-#if defined(CONFIG_UN_RELAY) || defined(CONFIG_UN_RUNTIME_TRACE)
+#if defined(CONFIG_UN_RELAY) || defined(CONFIG_UN_RUNTIME_TRACE) || defined(CONFIG_UN_COPROC)
     out[3]=un_transparent?1u:0u;
 #else
     out[3]=0u;
@@ -426,11 +427,9 @@ static int32_t un_at_read(uint8_t *buf,int32_t n) {
 #endif
 #ifdef CONFIG_UN_COPROC
     if(ucp_active)return 0;
-    if(ucp_at_available()>0)return ucp_at_read(buf,n);
 #endif
 #ifdef CONFIG_UN_BOOT6_HOST
     if(un_boot6_owned())return 0;
-    if(un_boot6_at_available()>0)return un_boot6_at_read(buf,n);
 #endif
     int32_t result;
     if(un_uart_direct())return at_port_read_data(buf,n);
@@ -463,19 +462,24 @@ static int32_t un_at_read(uint8_t *buf,int32_t n) {
         xSemaphoreGive(un_tx_lock);
     }
     if(ucp_active){xSemaphoreGive(un_rx_lock);UN_RT_STAGE(UN_RT_READ,0);return 0;}
-    if(ucp_at_available()>0){
-        result=ucp_at_read(buf,n);
-        xSemaphoreGive(un_rx_lock);UN_RT_BYTES(UN_RT_READ,result);UN_RT_STAGE(UN_RT_READ,0);return result;
-    }
 #endif
 #ifdef CONFIG_UN_BOOT6_HOST
     if(un_boot6_at_available()>0){
         result=un_boot6_at_read(buf,n);
-        xSemaphoreGive(un_rx_lock);UN_RT_BYTES(UN_RT_READ,result);UN_RT_STAGE(UN_RT_READ,0);return result;
-    }
+    }else
 #endif
 #ifdef CONFIG_UN_BOOT_STREAM
-    if(un_boot_filtered()){un_boot_idle();result=un_boot_mode==UNB_RESTORE?0:un_boot_read(buf,n);}
+    if(un_boot_filtered() && (un_boot_idle(), un_boot_up_count>0 && un_boot_mode!=UNB_RESTORE)){
+        result=un_boot_read(buf,n);
+    }else
+#endif
+#ifdef CONFIG_UN_COPROC
+    if(ucp_at_available()>0){
+        result=ucp_at_read(buf,n);
+    }else
+#endif
+#ifdef CONFIG_UN_BOOT_STREAM
+    if(un_boot_filtered()){result=0;}
     else
 #endif
     {UN_RT_STAGE(UN_RT_READ,3);result=un_session.active?0:at_port_read_data(buf,n);}
@@ -494,11 +498,9 @@ static int32_t un_at_available(void) {
 #endif
 #ifdef CONFIG_UN_COPROC
     if(ucp_active)return 0;
-    if(ucp_at_available()>0)return ucp_at_available();
 #endif
 #ifdef CONFIG_UN_BOOT6_HOST
     if(un_boot6_owned())return 0;
-    if(un_boot6_at_available()>0)return un_boot6_at_available();
 #endif
     int32_t result;
     if(un_uart_direct())return at_port_get_data_length();
@@ -529,10 +531,6 @@ static int32_t un_at_available(void) {
         xSemaphoreGive(un_tx_lock);
     }
     if(ucp_active){xSemaphoreGive(un_rx_lock);UN_RT_STAGE(UN_RT_AVAILABLE,0);return 0;}
-    if(ucp_at_available()>0){
-        result=ucp_at_available();
-        xSemaphoreGive(un_rx_lock);UN_RT_STAGE(UN_RT_AVAILABLE,0);return result;
-    }
 #endif
 #ifdef CONFIG_UN_BOOT6_HOST
     if(un_boot6_at_available()>0){
@@ -541,7 +539,22 @@ static int32_t un_at_available(void) {
     }
 #endif
 #ifdef CONFIG_UN_BOOT_STREAM
-    if(un_boot_filtered()){un_boot_idle();result=un_boot_mode==UNB_RESTORE?0:un_boot_up_count;}
+    if(un_boot_filtered()){
+        un_boot_idle();
+        if(un_boot_up_count>0 && un_boot_mode!=UNB_RESTORE){
+            result=un_boot_up_count;
+            xSemaphoreGive(un_rx_lock);UN_RT_STAGE(UN_RT_AVAILABLE,0);return result;
+        }
+    }
+#endif
+#ifdef CONFIG_UN_COPROC
+    if(ucp_at_available()>0){
+        result=ucp_at_available();
+        xSemaphoreGive(un_rx_lock);UN_RT_STAGE(UN_RT_AVAILABLE,0);return result;
+    }
+#endif
+#ifdef CONFIG_UN_BOOT_STREAM
+    if(un_boot_filtered()){result=0;}
     else
 #endif
     {UN_RT_STAGE(UN_RT_AVAILABLE,3);result=un_session.active?0:at_port_get_data_length();}
@@ -1071,6 +1084,9 @@ static void un_service(void) {
 #endif
 #ifdef CONFIG_UN_BOOT6_HOST
             internal_pending+=un_boot6_at_available();
+#endif
+#ifdef CONFIG_UN_COPROC
+            internal_pending+=ucp_at_available();
 #endif
             uint32_t work=(uint32_t)un_diag_time_us()-service_start;
             if(work>un_diagnostics.service_work)un_diagnostics.service_work=work;

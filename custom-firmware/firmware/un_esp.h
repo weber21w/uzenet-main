@@ -9,7 +9,7 @@ static bool un_at_wait(int32_t);
 static bool un_uart_notify(int32_t,uint32_t);
 static void un_uart_overflow(void);
 static void un_uart_error(unsigned);
-#if defined(CONFIG_UN_RELAY) || defined(CONFIG_UN_RUNTIME_TRACE)
+#if defined(CONFIG_UN_RELAY) || defined(CONFIG_UN_RUNTIME_TRACE) || defined(CONFIG_UN_COPROC)
 static void un_at_status(int);
 #else
 #define un_at_status(status) ((void)(status))

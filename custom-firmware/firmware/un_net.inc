@@ -394,7 +394,7 @@ static void un_net_poll(void) {
 #define un_net_init() ((void)0)
 #define un_net_close() ((void)0)
 #define un_net_poll() ((void)0)
-#ifdef CONFIG_UN_RUNTIME_TRACE
+#if defined(CONFIG_UN_RUNTIME_TRACE) || defined(CONFIG_UN_COPROC)
 static volatile bool un_transparent;
 static void un_at_status(int status) {un_transparent=status==ESP_AT_STATUS_TRANSMIT;}
 #else

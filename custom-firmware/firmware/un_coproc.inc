@@ -958,12 +958,12 @@ static bool ucp_tick(void) {
 static uint8_t  ucp_probe_buf[16];
 static uint8_t  ucp_probe_pos;
 static uint32_t ucp_probe_last_ms;
-static uint8_t  ucp_pass_buf[20];
+static uint8_t  ucp_pass_buf[64];
 static uint8_t  ucp_pass_pos;
 static uint8_t  ucp_pass_len;
 
 static bool ucp_probe_eligible(void) {
-    return un_ready && !un_session.active && !ucp_active
+    return un_ready && !un_session.active && !ucp_active && !un_transparent
 #ifdef CONFIG_UN_RELAY
            && !un_capture
 #endif
@@ -1152,7 +1152,16 @@ static void ucp_probe_service(void) {
         }
     }
     if (!ucp_probe_eligible() || ucp_pass_len > ucp_pass_pos) return;
-    while (at_port_get_data_length() > 0 && ucp_pass_len == ucp_pass_pos && ucp_probe_eligible()) {
+#ifdef CONFIG_UN_BOOT6_HOST
+    /* At 9600 baud, un_boot6_service() runs first and feeds every non-BL6 byte
+     * through ucp_probe_byte(). Reading raw UART here too would race it, steal
+     * 0x1B BL6 probes, or bypass un_boot_up / un_boot6_pass. */
+    if (un_boot6_eligible()) return;
+#endif
+    ucp_pass_pos = ucp_pass_len = 0u;
+    while (at_port_get_data_length() > 0 &&
+           ucp_pass_len <= (uint8_t)(sizeof(ucp_pass_buf) - sizeof(ucp_probe_buf)) &&
+           ucp_probe_eligible()) {
         uint8_t b = 0u;
         if (at_port_read_data(&b, 1) != 1) break;
         if (!ucp_probe_byte(b)) ucp_pass_push(b);
