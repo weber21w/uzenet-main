@@ -31,10 +31,11 @@ static uint8_t ps2_mods;
 static uint8_t ps2_is_up;
 static uint8_t ps2_is_ext;
 static uint8_t ps2_pause;
+uint8_t ps2_layout; /* 0=US, 1=UK ISO-102 */
 
 /* Compact PROGMEM PS/2 Set-2 unshifted scancode table (0 B SRAM) */
 static const uint8_t ps2_keymap[PS2_MAX_SCANCODE + 1u] PROGMEM = {
-    0, 0, 0, UOS_KEY_F5, UOS_KEY_F3, UOS_KEY_F1, UOS_KEY_F2, 0,
+    0, 0, 0, UOS_KEY_F5, UOS_KEY_F3, UOS_KEY_F1, UOS_KEY_F2, UOS_KEY_PRTSC,
     0, 0, 0, UOS_KEY_F6, UOS_KEY_F4, UOS_KEY_TAB, '`', 0,
     /* 0x10..0x1F */
     0, 0, 0, 0, 0, 'q', '1', 0,  0, 0, 'z', 's', 'a', 'w', '2', 0,
@@ -46,8 +47,8 @@ static const uint8_t ps2_keymap[PS2_MAX_SCANCODE + 1u] PROGMEM = {
     0, ',', 'k', 'i', 'o', '0', '9', 0,  0, '.', '/', 'l', ';', 'p', '-', 0,
     /* 0x50..0x5F */
     0, 0, '\'', 0, '[', '=', 0, 0,  0, 0, UOS_KEY_ENTER, ']', 0, '\\', 0, 0,
-    /* 0x60..0x6F */
-    0, 0, 0, 0, 0, 0, UOS_KEY_BKSP, 0,  0, '1', 0, '4', '7', 0, 0, 0,
+    /* 0x60..0x6F (0x61 = ISO-102 extra backslash/pipe key next to Left Shift) */
+    0, '\\', 0, 0, 0, 0, UOS_KEY_BKSP, 0,  0, '1', 0, '4', '7', 0, 0, 0,
     /* 0x70..0x7D */
     '0', '.', '2', '5', '6', '8', UOS_KEY_ESC, 0,  0, '+', '3', '-', '*', '9'
 };
@@ -163,6 +164,7 @@ uint8_t UosPs2DecodeByte(uint8_t sc) {
             case 0x72u: return UOS_KEY_DOWN;
             case 0x74u: return UOS_KEY_RIGHT;
             case 0x75u: return UOS_KEY_UP;
+            case 0x7Cu: return UOS_KEY_PRTSC;
             case 0x5Au: return UOS_KEY_ENTER;
             case 0x4Au: return '/';
             default:    return 0u;
@@ -171,7 +173,17 @@ uint8_t UosPs2DecodeByte(uint8_t sc) {
 
     if (sc <= PS2_MAX_SCANCODE) {
         uint8_t k = pgm_read_byte(&ps2_keymap[sc]);
-        if (k && (ps2_mods & UOS_MOD_SHIFT) && sc < 0x60u) {
+        uint8_t sh = (uint8_t)(ps2_mods & UOS_MOD_SHIFT);
+        if (sc == 0x61u) return sh ? '|' : '\\';
+        if (ps2_layout == 1u) {
+            if (sc == 0x5Du) return sh ? '~' : '#';
+            if (sh) {
+                if (k == '2')  return '"';
+                if (k == '\'') return '@';
+                if (k == '`')  return '|';
+            }
+        }
+        if (k && sh && sc < 0x60u) {
             if (k >= 'a' && k <= 'z') return (uint8_t)(k - 32u);
             for (uint8_t i = 0u; i < 42u; i += 2u)
                 if (pgm_read_byte(&ps2_shift_pairs[i]) == k) return pgm_read_byte(&ps2_shift_pairs[i + 1u]);

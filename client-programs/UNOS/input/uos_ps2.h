@@ -22,6 +22,7 @@
 #define UOS_KEY_F4     0x11u
 #define UOS_KEY_F5     0x12u
 #define UOS_KEY_F6     0x13u
+#define UOS_KEY_PRTSC  0x14u
 #define UOS_KEY_UP     0x1Au
 #define UOS_KEY_ESC    0x1Bu
 #define UOS_KEY_DOWN   0x1Cu
@@ -42,3 +43,6 @@ uint8_t UosPs2DecodeByte(uint8_t sc);
 
 /* Current modifier bitmask (UOS_MOD_*). */
 uint8_t UosPs2Modifiers(void);
+
+/* Keyboard layout: 0=US ANSI, 1=UK ISO-102. */
+extern uint8_t ps2_layout;

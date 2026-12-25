@@ -108,27 +108,30 @@ MUSIC_NAMES = ["1: SymbOS Breeze", "2: UzeNet Groove", "3: Cyber Pulse"]
 # Start Menu Submenus stored in UNAS SPI RAM (0 bytes ATmega644 PROGMEM!)
 # Action codes: \x01..\x05 = native windows (APP_*+1), \x06 = 80-col, \x07 = FW check, else UNPK name
 START_SUBMENUS = [
-    # 0: Programs (10)
+    # 0: Programs (13)
     [
         ("Files", "\x01"), ("Text Edit", "EDIT"), ("UNOS Paint", "PAINT"),
         ("UzeCalc", "SHEET"), ("Calculator", "CALC"), ("Img View", "IMG"),
         ("Cmd Shell", "\x03"), ("80-Col", "\x06"), ("C IDE 80", "IDE80"),
-        ("Mac Plus", "MAC128"),
+        ("Mac Plus", "MAC128"), ("Quick Run", "LAUNCH"), ("Clock/Cal", "CLOCK"),
+        ("Jukebox", "JUKEBOX"),
     ],
-    # 1: Internet (11)
+    # 1: Internet (15)
     [
-        ("Radio/Mus", "\x04"), ("Uze Live", "LIVE"), ("Uze Chat", "CHAT"),
-        ("IRC Chat", "IRC"), ("Retro Web", "WEB"), ("UzeSpy", "UZESPY"),
-        ("TUI Portal", "PORTAL"), ("Whiteboard", "WBOARD"), ("Lichess", "LICHESS"),
-        ("Telnet", "TELNET"), ("YModem", "YMODEM"),
+        ("Radio/Mus", "\x04"), ("Weather", "WEATHER"), ("Teletext", "TELETEXT"),
+        ("UzeMail", "UZEMAIL"), ("BBS Dialer", "BBS"), ("Uze Live", "LIVE"),
+        ("Uze Chat", "CHAT"), ("IRC Chat", "IRC"), ("Retro Web", "WEB"),
+        ("UzeSpy", "UZESPY"), ("TUI Portal", "PORTAL"), ("Whiteboard", "WBOARD"),
+        ("Lichess", "LICHESS"), ("Telnet", "TELNET"), ("YModem", "YMODEM"),
     ],
-    # 2: Games (15)
+    # 2: Games (16)
     [
         ("Game Lib", "GAMES"), ("ROM Store", "STORE"), ("Fuji Lobby", "FNLOBBY"),
         ("Battleship", "BSHIP"), ("Fujitzee", "FUJITZEE"), ("5 Card Stud", "5CARD"),
         ("Hold'em", "HOLDEM"), ("Fujirkle", "FUJIRKLE"), ("FujiBarrage", "BARRAGE"),
-        ("Backgammon", "BGAMMON"), ("C. Checkers", "CCHECK"), ("Solitaire", "SOLITAIR"),
-        ("Mines", "MINES"), ("Snake", "SNAKE"), ("Sokoban", "SOKOBAN"),
+        ("Backgammon", "BGAMMON"), ("C. Checkers", "CCHECK"), ("Z-Fiction", "ZFICTION"),
+        ("Solitaire", "SOLITAIR"), ("Mines", "MINES"), ("Snake", "SNAKE"),
+        ("Sokoban", "SOKOBAN"),
     ],
     # 3: System (7)
     [
@@ -137,7 +140,7 @@ START_SUBMENUS = [
         ("FW Check", "\x07"),
     ],
 ]
-MENU_MAX_ITEMS = 48  # 48 x 12 B labels (576 B) + 48 x 10 B acts (480 B) + 4 B counts = 1060 B
+MENU_MAX_ITEMS = 56  # 56 x 12 B labels (672 B) + 56 x 10 B acts (560 B) + 4 B counts = 1236 B
 
 
 def build_asset_pack(unos_root: pathlib.Path) -> bytes:
@@ -170,15 +173,15 @@ def build_asset_pack(unos_root: pathlib.Path) -> bytes:
     out += bytes([len(cat) for cat in START_SUBMENUS])
     flat = [it for cat in START_SUBMENUS for it in cat]
     assert len(flat) <= MENU_MAX_ITEMS, f"Too many Start menu items ({len(flat)} > {MENU_MAX_ITEMS})"
-    # +1326..1901: 48 x 12 B labels (NUL-terminated)
+    # +1326..1997: 56 x 12 B labels (NUL-terminated)
     for i in range(MENU_MAX_ITEMS):
         lbl = flat[i][0][:11].encode("ascii", "ignore") if i < len(flat) else b""
         out += lbl.ljust(12, b"\x00")
-    # +1902..2381: 48 x 10 B action codes/names (NUL-terminated)
+    # +1998..2557: 56 x 10 B action codes/names (NUL-terminated)
     for i in range(MENU_MAX_ITEMS):
         act = flat[i][1][:9].encode("latin1") if i < len(flat) else b""
         out += act.ljust(10, b"\x00")
-    assert len(out) == 2382, f"Unexpected UNAS len: {len(out)}"
+    assert len(out) == 2558, f"Unexpected UNAS len: {len(out)}"
     return bytes(out)
 
 

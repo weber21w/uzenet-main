@@ -1,7 +1,7 @@
 {
   "room_rom_id": "UNOS0002",
-  "build": 6,
+  "build": 7,
   "title": "UzenetOS (UNOS)",
   "file_name": "UNOS.UZE",
-  "description": "SymbOS-class 288x216 4+4 split-palette Console Hub & Workstation OS for Uzebox accelerated by the UzeNet ESP8266 Coprocessor. Packs 30 embedded UNPK VM apps including Game Library (real .UZE header metadata & Favorites), UzeNet ROM Store (browse/search/install & update 89+ official ROMs via Bootloader 6), UzeNet Live (online players, Join Game & leaderboards), EEPROM Save Manager (local U:/ & UzeNet Cloud H:/SAVES backup), Unified Console/BL6 Settings, plus FujiNet Lobby, Chat, IRC, Retro Web, Edit, Paint, Sheet, Calc, Telnet, Y/ZModem, and 10 games. Features taskbar live online badge, 24 themes + BL6 loading-bar theme sync, RTC/NTP clock, UI SFX, auto-saver, SD/UNOSFS U:/ + Server NetFS S:/ H:/, and Bootloader 6 Boot Shell return."
+  "description": "SymbOS-class 288x216 4+4 split-palette Console Hub & Workstation OS for Uzebox accelerated by the UzeNet ESP8266 Coprocessor. Build 7 packs 46 embedded UNPK VM apps including UK ISO-102 Keyboard + Locale/Regional Control Panel, Live Weather + 5-Day Forecast + 4-Color Radar + Taskbar Temp Badge, Retro Teletext/Ceefax Viewer (P100-P600), UzeMail Offline Inbox + Taskbar Unread Badge, Click-Clock Calendar/World Clock/Pomodoro Timer, Background Chiptune/MOD Jukebox, Instant F12/PrintScreen PNG Screenshots to H:/SHOTS/, Z-Machine Interactive Fiction Player, Curated Telnet BBS Dialer, Spotlight Quick Launcher (Ctrl+Space/Win+R), Mac Plus emulator, Self-Hosted C IDE, ROM Store, Game Library, UzeNet Live, Cloud Saves, FujiNet games, Chat, IRC, Retro Web, Edit, Paint, Sheet, and more."
 }

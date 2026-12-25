@@ -42,6 +42,7 @@ import urllib.parse
 import urllib.request
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import unos_services as _usvc
+import unos_services_extra as _usvc2
 try:
     import fcntl
     import pty
@@ -832,6 +833,27 @@ class NetFsManager:
 
 
 NETFS: NetFsManager | None = None
+MAIL_STORE: _usvc2.UzeMailStore | None = None
+
+
+def _push_user_badges(user: str | None, push_chat_fn):
+    """Push unread UzeMail badge ('U') and saved Weather badge ('W') over Stream 2."""
+    if not user or push_chat_fn is None:
+        return
+    if MAIL_STORE is not None:
+        try:
+            u_cnt = MAIL_STORE.unread_count(user)
+            push_chat_fn(bytes([ord("U"), max(0, min(255, u_cnt))]))
+        except Exception:
+            pass
+    def _bg_wx():
+        t = _usvc2.get_user_saved_wx_temp(user, NETFS)
+        if t is not None:
+            try:
+                push_chat_fn(bytes([ord("W"), t & 0xFF]))
+            except Exception:
+                pass
+    threading.Thread(target=_bg_wx, daemon=True).start()
 
 
 # =========================================================================
@@ -1237,6 +1259,12 @@ class RadioProgramSource:
         self.pcm_q = bytearray()
         self.pcm_lock = threading.Lock()
         self.ff_stop = threading.Event()
+        self.jukebox_track: int | None = None
+        self.jukebox_synth = _usvc2.JukeboxSynth()
+
+    def set_jukebox_track(self, idx: int):
+        self.jukebox_track = idx
+        self.jukebox_synth.set_track(idx)
 
     def cur_bits_and_samples(self) -> tuple[int, int]:
         if self.rate_div == 1:
@@ -1249,6 +1277,8 @@ class RadioProgramSource:
         return STATIONS[self.station_idx % len(STATIONS)][1]
 
     def label(self) -> str:
+        if self.jukebox_track is not None:
+            return self.jukebox_synth.label()
         if self.override_input:
             return f"Stream: {self.override_input[-12:]}"
         return STATIONS[self.station_idx % len(STATIONS)][0]
@@ -1285,6 +1315,10 @@ class RadioProgramSource:
 
     def next_pcm(self, n: int) -> list[int]:
         rate_hz = 7867 if self.rate_div == 2 else 15734
+        if self.jukebox_track is not None:
+            if self.ff_proc is not None:
+                self.close()
+            return self.jukebox_synth.next_pcm(n, rate_hz)
         url = self._active_url()
         if url:
             self._ensure_ffmpeg(url, rate_hz)
@@ -1336,6 +1370,7 @@ class RadioProgramSource:
         self.rate_adj = 1.0 + max(-0.03, min(0.03, (fill - target) / 20000.0))
 
     def on_button_play(self, txt: str):
+        self.jukebox_track = None
         parts = txt.split()
         if len(parts) >= 2 and parts[1].isdigit():
             self.station_idx = max(0, int(parts[1]) - 1) % len(STATIONS)
@@ -1469,6 +1504,9 @@ class Stream3Session:
         self.user: str | None = None   # None = Guest (read-only S:/ only)
         self.drive: str = "S"          # "S" (Shared RO) or "H" (User RW)
         self.subdir: str = ""
+        self.shot_pal: bytes = b""
+        self.shot_fb = bytearray(216 * 72)
+        self.shot_active = False
 
     def on_ack(self):
         self.file_ack_ev.set()
@@ -2033,6 +2071,26 @@ class Stream3Session:
                     self.emit(b"L" + str(exc)[:30].encode("ascii", "ignore"))
                 self.emit(b"E")
             threading.Thread(target=_do_save, daemon=True).start()
+        elif cmd == ord("C") and len(pl) >= 9:
+            # Start 288x216 2bpp screenshot upload (4B ws palette + 4B tb palette)
+            self.shot_pal = bytes(pl[1:9])
+            self.shot_fb = bytearray(216 * 72)
+            self.shot_active = True
+        elif cmd == ord("c") and self.shot_active:
+            if len(pl) >= 74:
+                y = pl[1]
+                if y < 216:
+                    self.shot_fb[y * 72:y * 72 + 72] = pl[2:74]
+            elif len(pl) == 1:
+                self.shot_active = False
+                pal_snap = self.shot_pal
+                fb_snap = bytes(self.shot_fb)
+                usr = self.user
+                def _do_shot():
+                    _ok, msg = _usvc2.save_unos_screenshot(usr, NETFS, pal_snap[:4], pal_snap[4:8], fb_snap)
+                    self._emit_line(msg)
+                    self.emit(b"E")
+                threading.Thread(target=_do_shot, daemon=True).start()
 
 
 # =========================================================================
@@ -2148,17 +2206,11 @@ UZESPY_THEMES = [
 class UzeSpyHub:
     def __init__(self):
         self.lock = threading.Lock()
-        self.next_id = 5
-        self.rooms: list[dict] = [
-            {"id": 1, "rom": "MEGATRIS.UZE", "title": "Friday Night Stack", "host": "D3thAdd3r", "players": 2, "max": 4, "status": "OPEN"},
-            {"id": 2, "rom": "BARBARIA.UZE", "title": "Arena Duel 1v1",     "host": "UzeKnight", "players": 1, "max": 2, "status": "OPEN"},
-            {"id": 3, "rom": "CHESS4UZ.UZE", "title": "Blitz 5+0 Lobby",    "host": "RookBot",   "players": 1, "max": 2, "status": "OPEN"},
-            {"id": 4, "rom": "SPY_VS_S.UZE", "title": "Embassy Heist",      "host": "BlackSpy",  "players": 1, "max": 2, "status": "OPEN"},
-        ]
+        self.next_id = 1
+        self.rooms: list[dict] = []
         self.chat: collections.deque[str] = collections.deque(maxlen=13)
         self.chat.append("[SysOp] Welcome to UzeSpy Matchmaking! (Server 80-Col Dumb TUI)")
-        self.chat.append("[D3thAdd3r] Anyone up for Megatris? Room #1 is open!")
-        self.chat.append("[UzeKnight] Hosting Barbarian duel in Room #2.")
+        self.chat.append("[SysOp] Press [C] to create a real room or [2] to chat.")
         self.players: dict[int, str] = {}
         self.next_pid = 1
 
@@ -3345,9 +3397,11 @@ class _LichessSession:
 
 
 class Stream4TelnetSession:
-    def __init__(self, emit_fn, s3_ref=None):
+    def __init__(self, emit_fn, s3_ref=None, radio_src=None, push_chat_fn=None):
         self.emit = emit_fn
         self.s3_ref = s3_ref
+        self.radio_src = radio_src
+        self.push_chat_fn = push_chat_fn
         self.mode = None
         self.sock: socket.socket | None = None
         self.sh_proc: subprocess.Popen | None = None
@@ -3387,7 +3441,20 @@ class Stream4TelnetSession:
         self.bgammon: _usvc.BackgammonSession | None = None
         self.ccheck: _usvc.ChineseCheckersSession | None = None
         self.mac128: _usvc.Mac128Session | None = None
+        self.weather: _usvc2.WeatherSession | None = None
+        self.jukebox: _usvc2.JukeboxSession | None = None
+        self.teletext: _usvc2.Teletext80Session | None = None
+        self.uzemail: _usvc2.UzeMail80Session | None = None
+        self.zfiction: _usvc2.ZFiction80Session | None = None
+        self.bbs_dialer: _usvc2.BbsDialer80Session | None = None
         self.wb_joined = False
+
+    def _push_mail_unread(self, cnt: int):
+        if self.push_chat_fn is not None:
+            try:
+                self.push_chat_fn(bytes([ord("U"), max(0, min(255, cnt))]))
+            except Exception:
+                pass
 
     def _get_user(self) -> str | None:
         if self.s3_ref is not None and getattr(self.s3_ref, "user", None):
@@ -3442,6 +3509,16 @@ class Stream4TelnetSession:
         if getattr(self, "mac128", None) is not None:
             self.mac128.close()
             self.mac128 = None
+        if getattr(self, "zfiction", None) is not None:
+            self.zfiction.close()
+            self.zfiction = None
+        if getattr(self, "bbs_dialer", None) is not None:
+            self.bbs_dialer.close()
+            self.bbs_dialer = None
+        self.weather = None
+        self.jukebox = None
+        self.teletext = None
+        self.uzemail = None
         self.portal = None
         self.ide80 = None
         self.bgammon = None
@@ -4251,6 +4328,37 @@ class Stream4TelnetSession:
                 self.ide80 = _usvc.Ide80Session(self._send_raw, self._get_user, self.s3_ref, PACK_UAPP_PY, APPS_DIR, self._quit_tui)
                 self.emit(b"O")
                 self.ide80.start()
+            elif low == "tui:teletext":
+                self.mode = "tui_teletext"
+                self.teletext = _usvc2.Teletext80Session(self._send_raw, self._get_user, self._quit_tui, netfs=NETFS, live_fn=_uzenet_api_live, scores_fn=_uzenet_api_scores)
+                self.emit(b"O")
+                self.teletext.start()
+            elif low == "tui:mail":
+                self.mode = "tui_mail"
+                store = MAIL_STORE or _usvc2.UzeMailStore(SCRIPT_DIR / "unos_fs_data" / "uzemail.db")
+                self.uzemail = _usvc2.UzeMail80Session(self._send_raw, self._get_user, self._quit_tui, store, push_unread_fn=self._push_mail_unread)
+                self.emit(b"O")
+                self.uzemail.start()
+            elif low == "tui:zmachine":
+                self.mode = "tui_zmachine"
+                self.zfiction = _usvc2.ZFiction80Session(self._send_raw, self._get_user, self._quit_tui, netfs=NETFS)
+                self.emit(b"O")
+                self.zfiction.start()
+            elif low == "tui:bbs":
+                self.mode = "tui_bbs"
+                self.bbs_dialer = _usvc2.BbsDialer80Session(self._send_raw, self._get_user, self._quit_tui)
+                self.emit(b"O")
+                self.bbs_dialer.start()
+            elif low == "weather":
+                self.mode = "weather"
+                self.weather = _usvc2.WeatherSession(self._send_raw, self._get_user, NETFS)
+                self.bbs_line.clear()
+                self.emit(b"O")
+            elif low == "jukebox":
+                self.mode = "jukebox"
+                self.jukebox = _usvc2.JukeboxSession(self._send_raw, self.radio_src)
+                self.bbs_line.clear()
+                self.emit(b"O")
             elif low.startswith("tui:"):
                 self.mode = "tui_uzespy"
                 self.tui_tab = 0
@@ -4404,6 +4512,32 @@ class Stream4TelnetSession:
                 self.portal.handle_input(data)
             elif self.mode == "tui_ide80" and self.ide80 is not None:
                 self.ide80.handle_input(data)
+            elif self.mode == "tui_teletext" and self.teletext is not None:
+                self.teletext.handle_input(data)
+            elif self.mode == "tui_mail" and self.uzemail is not None:
+                self.uzemail.handle_input(data)
+            elif self.mode == "tui_zmachine" and self.zfiction is not None:
+                self.zfiction.handle_input(data)
+            elif self.mode == "tui_bbs" and self.bbs_dialer is not None:
+                self.bbs_dialer.handle_input(data)
+            elif self.mode == "weather" and self.weather is not None:
+                for b in data:
+                    if b in (10, 13):
+                        ln = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if ln:
+                            self.weather.handle_cmd(ln)
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 96:
+                        self.bbs_line.append(b)
+            elif self.mode == "jukebox" and self.jukebox is not None:
+                for b in data:
+                    if b in (10, 13):
+                        ln = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if ln:
+                            self.jukebox.handle_cmd(ln)
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 96:
+                        self.bbs_line.append(b)
             elif self.mode == "wboard":
                 for b in data:
                     if b in (10, 13):
@@ -4668,7 +4802,12 @@ class UmxRadioServer:
         self.s4_inflight = 0
         self.s4_last_tx = 0.0
         self.s3 = Stream3Session(lambda pl: self._enqueue(self.web_stream or 3, pl))
-        self.s4 = Stream4TelnetSession(lambda pl: self._enqueue(self.tnet_stream or 4, pl), s3_ref=self.s3)
+        self.s4 = Stream4TelnetSession(
+            lambda pl: self._enqueue(self.tnet_stream or 4, pl),
+            s3_ref=self.s3,
+            radio_src=self.src,
+            push_chat_fn=lambda pl: self._enqueue(self.chat_stream or 2, pl),
+        )
 
     @property
     def pkts_sent(self):
@@ -4753,6 +4892,7 @@ class UmxRadioServer:
                     self._enqueue(stream_id, b"M" + h.encode("ascii", "ignore")[:30])
                 cnt_on, _ = _uzenet_api_live()
                 self._enqueue(stream_id, bytes([ord("N"), min(255, cnt_on), 0]))
+                _push_user_badges(self.s3.user, lambda pl, sid=stream_id: self._enqueue(sid, pl))
             elif svc == UMX_SVC_WEB:
                 self.web_stream = stream_id
             elif svc == UMX_SVC_TELNET:
@@ -4777,7 +4917,7 @@ class UmxRadioServer:
                     CHAT_HUB.post(self.chat_cid, payload[1:].decode("ascii", "ignore"))
             elif stream_id == self.web_stream or stream_id == 3:
                 self.web_stream = stream_id
-                if plen >= 1 and payload[0] in (ord("A"), ord("G"), ord("I"), ord("K"), ord("D"), ord("R"), ord("Q"), ord("U"), ord("T"), ord("M"), ord("O"), ord("S")):
+                if plen >= 1 and payload[0] in (ord("A"), ord("G"), ord("I"), ord("K"), ord("D"), ord("R"), ord("Q"), ord("U"), ord("T"), ord("M"), ord("O"), ord("S"), ord("C")):
                     self.s3_inflight = 0
                 self.s3.handle(payload)
             elif stream_id == self.tnet_stream or stream_id == 4:
@@ -4953,7 +5093,12 @@ class WsRadioServer:
                 out_q.append((sid, payload))
 
         s3 = Stream3Session(lambda pl: enqueue(web_sid or 3, pl))
-        s4 = Stream4TelnetSession(lambda pl: enqueue(tnet_sid or 4, pl), s3_ref=s3)
+        s4 = Stream4TelnetSession(
+            lambda pl: enqueue(tnet_sid or 4, pl),
+            s3_ref=s3,
+            radio_src=src,
+            push_chat_fn=lambda pl: enqueue(chat_sid or 2, pl),
+        )
         try:
             conn.settimeout(5.0)
             req = b""
@@ -5030,6 +5175,7 @@ class WsRadioServer:
                                     enqueue(sid, b"M" + h.encode("ascii", "ignore")[:30])
                                 cnt_on, _ = _uzenet_api_live()
                                 enqueue(sid, bytes([ord("N"), min(255, cnt_on), 0]))
+                                _push_user_badges(s3.user, lambda pl, s=sid: enqueue(s, pl))
                             elif svc == UMX_SVC_WEB or sid == 3:
                                 web_sid = sid
                             elif svc == UMX_SVC_TELNET or sid == 4:
@@ -5064,7 +5210,7 @@ class WsRadioServer:
                                     CHAT_HUB.post(chat_cid, pl[1:].decode("ascii", "ignore"))
                             elif sid == web_sid or sid == 3:
                                 web_sid = sid
-                                if len(pl) >= 1 and pl[0] in (ord("A"), ord("G"), ord("I"), ord("K"), ord("D"), ord("R"), ord("Q"), ord("U"), ord("T"), ord("M"), ord("O"), ord("S")):
+                                if len(pl) >= 1 and pl[0] in (ord("A"), ord("G"), ord("I"), ord("K"), ord("D"), ord("R"), ord("Q"), ord("U"), ord("T"), ord("M"), ord("O"), ord("S"), ord("C")):
                                     ws_s3_inflight = 0
                                 s3.handle(pl)
                             elif sid == tnet_sid or sid == 4:
@@ -5149,7 +5295,7 @@ class WsRadioServer:
 
 
 def main():
-    global NETFS
+    global NETFS, MAIL_STORE
     ap = argparse.ArgumentParser(description="UNOS Multi-Stream UMX1 Hub (Radio, Chat, NTP, Web, Pkg, VMCC, NetFS)")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=19991, help="UMX1 UDP port (0 to disable)")
@@ -5166,6 +5312,7 @@ def main():
 
     auth = AuthBackend(accounts_db=args.accounts_db, users_json=args.users_json, dev_users=args.dev_user)
     NETFS = NetFsManager(pathlib.Path(args.fs_root), auth)
+    MAIL_STORE = _usvc2.UzeMailStore(pathlib.Path(args.fs_root) / "uzemail.db")
     print(f"UNOS NetFS mounted: S:/={NETFS.shared_dir} (RO), H:/={NETFS.users_dir}/<user> (RW)", flush=True)
 
     udp_srv = UmxRadioServer(host=args.host, port=args.port, input_src=args.input, bits=args.bits) if args.port > 0 else None

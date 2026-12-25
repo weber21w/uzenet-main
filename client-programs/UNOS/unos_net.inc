@@ -35,6 +35,8 @@ static uint8_t web_img_dirty  = 0u;
 static uint8_t net_online_cnt = 0u;
 static uint8_t net_unread     = 0u;
 static uint8_t net_tb_dirty   = 0u;
+static int8_t  wx_temp        = -128; /* -128 = hidden; else live taskbar temp */
+static uint8_t mail_unread    = 0u;
 static uint8_t net_pkt_rd[2];
 static uint8_t net_pkt_wr[2];
 
@@ -162,7 +164,37 @@ static void net_on_chat_packet(const uint8_t *p, uint16_t n) {
         net_unread = 1u; net_tb_dirty = 1u;
         sfx_play(SFX_PING);
         net_pkt_push(0u, p, (uint8_t)n);
+    } else if (p[0] == 'W' && n >= 2u) {
+        wx_temp = (int8_t)p[1]; net_tb_dirty = 1u;
+    } else if (p[0] == 'U' && n >= 2u) {
+        mail_unread = p[1]; if (p[1]) net_unread = 1u;
+        net_tb_dirty = 1u;
     }
+}
+
+static void net_web_send_rel(const void *p, uint16_t len) __attribute__((noinline));
+static void net_web_send_rel(const void *p, uint16_t len) {
+    coproc_rsp_umx_io_t rsp;
+    (void)coproc_umx_io(COPROC_UMX_OP_SEND, WEB_STREAM_ID, 0u, p, len, &rsp, NULL, NULL);
+}
+
+/* Stream live 288x216 2bpp framebuffer + 4+4 palette over Stream 3 -> Server PNG in H:/SHOTS/ */
+static void capture_screenshot(void) __attribute__((noinline));
+static void capture_screenshot(void) {
+    net_ensure_web_stream();
+    uint8_t pkt[74];
+    pkt[0] = 'C';
+    memcpy(pkt + 1u, custom_ws, 4u);
+    memcpy(pkt + 5u, custom_tb, 4u);
+    net_web_send_rel(pkt, 9u);
+    for (uint8_t y = 0u; y < UZEOS_SCREEN_H; y++) {
+        pkt[0] = 'c'; pkt[1] = y;
+        UosSpiRead(UZEOS_FB_BANK, (uint16_t)y * UZEOS_FB_STRIDE, pkt + 2u, UZEOS_FB_STRIDE);
+        net_web_send_rel(pkt, (uint16_t)(2u + UZEOS_FB_STRIDE));
+    }
+    pkt[0] = 'c';
+    net_web_send_rel(pkt, 1u);
+    sfx_play(SFX_PING);
 }
 
 /* Package / VCC / NetFS File Receive Staging (into SPI RAM UNFS_DATA_SPI) */
@@ -193,7 +225,6 @@ static void net_web_send_cmd(uint8_t op, const char *arg, uint8_t max_len) {
 static void net_stream_spi_upload(uint8_t start_op, const char *name, uint16_t slen, uint8_t end_op) __attribute__((noinline));
 static void net_stream_spi_upload(uint8_t start_op, const char *name, uint16_t slen, uint8_t end_op) {
     net_web_send_cmd(start_op, name, 12u);
-    coproc_rsp_umx_io_t rsp;
     char pkt[32];
     for (uint16_t off = 0u; off < slen; ) {
         uint8_t n = ((slen - off) > 28u) ? 28u : (uint8_t)(slen - off);
@@ -201,7 +232,7 @@ static void net_stream_spi_upload(uint8_t start_op, const char *name, uint16_t s
         pkt[1] = (char)(off & 0xFFu);
         pkt[2] = (char)(off >> 8);
         UosSpiRead(DOC_SPI_BANK, (uint16_t)(UNFS_DATA_SPI + off), pkt + 3, n);
-        (void)coproc_umx_io(COPROC_UMX_OP_SEND, WEB_STREAM_ID, UMX_FLAG_UNREL, pkt, (uint16_t)(3u + n), &rsp, NULL, NULL);
+        net_web_send_rel(pkt, (uint16_t)(3u + n));
         off = (uint16_t)(off + n);
     }
     net_send_op_pkt(WEB_STREAM_ID, end_op, NULL, 0u);
