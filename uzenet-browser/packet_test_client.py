@@ -45,19 +45,23 @@ class PacketClient:
                 if receiving.done():
                     data = receiving.result()
                     if isinstance(data, str):
-                        assert self.resetting and json.loads(data)['status'] == 'reset'
-                        self.endpoint.close()
-                        self.endpoint = Endpoint(library())
-                        while not self.queue.empty(): self.queue.get_nowait()
-                        self.resetting = False
-                        self.reset_done.set()
+                        msg = json.loads(data)
+                        if msg.get('status') in ('rtc_peer', 'rtc_signal'):
+                            pass
+                        else:
+                            assert self.resetting and msg['status'] == 'reset'
+                            self.endpoint.close()
+                            self.endpoint = Endpoint(library())
+                            while not self.queue.empty(): self.queue.get_nowait()
+                            self.resetting = False
+                            self.reset_done.set()
                     elif self.resetting: pass
                     elif data[0] == 1:
                         assert data[33:65] == bytes(32)
                         assert self.endpoint.ticket(data[1:], now)
                     else:
                         assert data[0] == 2 and data[-16:] == bytes(16)
-                        p = data[1:-16]; domain = 7 if p[4] in (0x8a, 0x8b) else 1
+                        p = data[1:-16]; domain = 13 if (p[0] & 0x08) else (7 if (p[0] & 0x04) else 1)
                         # The host .so uses OpenSSL; adapt the redacted gateway
                         # record to its all-zero test traffic key.
                         self.endpoint.receive(p+hmac.digest(bytes(32),bytes([domain])+p,hashlib.sha256)[:16], now)
