@@ -34,7 +34,7 @@ UNPK_DIR_SECS = 2                   # Sectors 121..122: header + up to 63 embedd
 UNPK_OFFSET = UNPK_START_SEC * 512  # 61,952 bytes
 ASSET_START_SEC = 123               # Sectors 123..127: 2,560 B UNAS (font+icons+themes+songs+Start menu)
 ASSET_SECS = 5                      # 2,560 B
-SAVE_START_SEC = 640                # 327,680 bytes (leaves 512 sectors = 256 KiB for UNPK apps)
+SAVE_START_SEC = 768                # 393,216 bytes (leaves 640 sectors = 320 KiB for UNPK apps)
 SAVE_STATE_SECS = 32                # 16 KiB: Prefs (4K), Docs (4K), Paint (4K), Wallpaper (4K)
 SAVE_UNFS_SECS = 512                # 256 KiB: U:/ UNOSFS container (64 x 4 KiB blocks)
 SAVE_TOTAL_SECS = SAVE_STATE_SECS + SAVE_UNFS_SECS  # 544 sectors = 272 KiB
@@ -108,21 +108,22 @@ MUSIC_NAMES = ["1: SymbOS Breeze", "2: UzeNet Groove", "3: Cyber Pulse"]
 # Start Menu Submenus stored in UNAS SPI RAM (0 bytes ATmega644 PROGMEM!)
 # Action codes: \x01..\x05 = native windows (APP_*+1), \x06 = 80-col, \x07 = FW check, else UNPK name
 START_SUBMENUS = [
-    # 0: Programs (13)
+    # 0: Programs (15)
     [
         ("Files", "\x01"), ("Text Edit", "EDIT"), ("UNOS Paint", "PAINT"),
         ("UzeCalc", "SHEET"), ("Calculator", "CALC"), ("Img View", "IMG"),
         ("Cmd Shell", "\x03"), ("80-Col", "\x06"), ("C IDE 80", "IDE80"),
-        ("Mac Plus", "MAC128"), ("Quick Run", "LAUNCH"), ("Clock/Cal", "CLOCK"),
-        ("Jukebox", "JUKEBOX"),
+        ("Mac Plus", "MAC128"), ("FreeDOS PC", "FREEDOS"), ("Quick Run", "LAUNCH"),
+        ("Clock/Cal", "CLOCK"), ("Jukebox", "JUKEBOX"), ("WebSDR RF", "WEBSDR"),
     ],
-    # 1: Internet (15)
+    # 1: Internet (16)
     [
-        ("Radio/Mus", "\x04"), ("Weather", "WEATHER"), ("Teletext", "TELETEXT"),
-        ("UzeMail", "UZEMAIL"), ("BBS Dialer", "BBS"), ("Uze Live", "LIVE"),
-        ("Uze Chat", "CHAT"), ("IRC Chat", "IRC"), ("Retro Web", "WEB"),
-        ("UzeSpy", "UZESPY"), ("TUI Portal", "PORTAL"), ("Whiteboard", "WBOARD"),
-        ("Lichess", "LICHESS"), ("Telnet", "TELNET"), ("YModem", "YMODEM"),
+        ("Radio/Mus", "\x04"), ("Uze Phone", "PHONE"), ("Weather", "WEATHER"),
+        ("Teletext", "TELETEXT"), ("UzeMail", "UZEMAIL"), ("BBS Dialer", "BBS"),
+        ("Uze Live", "LIVE"), ("Uze Chat", "CHAT"), ("IRC Chat", "IRC"),
+        ("Retro Web", "WEB"), ("UzeSpy", "UZESPY"), ("TUI Portal", "PORTAL"),
+        ("Whiteboard", "WBOARD"), ("Lichess", "LICHESS"), ("Telnet", "TELNET"),
+        ("YModem", "YMODEM"),
     ],
     # 2: Games (16)
     [
@@ -133,11 +134,11 @@ START_SUBMENUS = [
         ("Solitaire", "SOLITAIR"), ("Mines", "MINES"), ("Snake", "SNAKE"),
         ("Sokoban", "SOKOBAN"),
     ],
-    # 3: System (7)
+    # 3: System (8)
     [
-        ("Control", "\x02"), ("Settings", "SETTINGS"), ("Saves", "SAVES"),
-        ("Screen Svr", "SAVER"), ("Sys Mon", "MON"), ("Apps / VM", "\x05"),
-        ("FW Check", "\x07"),
+        ("Control", "\x02"), ("Settings", "SETTINGS"), ("Net & HW", "NETDIAG"),
+        ("Saves", "SAVES"), ("Screen Svr", "SAVER"), ("Sys Mon", "MON"),
+        ("Apps / VM", "\x05"), ("FW Check", "\x07"),
     ],
 ]
 MENU_MAX_ITEMS = 56  # 56 x 12 B labels (672 B) + 56 x 10 B acts (560 B) + 4 B counts = 1236 B

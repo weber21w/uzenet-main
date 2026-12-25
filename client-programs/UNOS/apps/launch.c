@@ -4,55 +4,59 @@
 #include "unos_app.h"
 
 static const char kCatalog[] =
-    "WEATHER:Weather+Radar|"
-    "CLOCK:Cal/World/Tmr|"
-    "TELETEXT:Ceefax P100|"
-    "UZEMAIL:Mail Inbox|"
-    "JUKEBOX:MOD Jukebox|"
-    "ZFICTION:Z-Machine|"
-    "BBS:BBS Dialer|"
-    "SETTINGS:Locale/BL6|"
-    "EDIT:Text Editor|"
-    "PAINT:UNOS Paint|"
-    "SHEET:Spreadsheet|"
-    "CALC:Calculator|"
-    "IMG:Img Viewer|"
-    "MAC128:Mac Plus|"
-    "LICHESS:Lichess|"
-    "PORTAL:80c Portal|"
-    "IDE80:80c C IDE|"
-    "WBOARD:Whiteboard|"
-    "WEB:Retro Web|"
-    "CHAT:Uze Chat|"
-    "IRC:IRC Client|"
+    "FREEDOS:8086 DOS|"
+    "PHONE:SIP Phone|"
+    "WEBSDR:RF Scanner|"
+    "NETDIAG:Net/HW|"
+    "WEATHER:Weather|"
+    "CLOCK:Clock/Cal|"
+    "TELETEXT:Ceefax|"
+    "UZEMAIL:Mail|"
+    "JUKEBOX:Jukebox|"
+    "ZFICTION:Fiction|"
+    "BBS:BBS Dial|"
+    "SETTINGS:Locale|"
+    "EDIT:Editor|"
+    "PAINT:Paint|"
+    "SHEET:Sheet|"
+    "CALC:Calc|"
+    "IMG:ImgView|"
+    "MAC128:MacPlus|"
+    "LICHESS:Chess|"
+    "PORTAL:Portal|"
+    "IDE80:C IDE|"
+    "WBOARD:Board|"
+    "WEB:Web|"
+    "CHAT:Chat|"
+    "IRC:IRC|"
     "UZESPY:UzeSpy|"
     "TELNET:Telnet|"
     "YMODEM:YModem|"
     "XMODEM:XModem|"
-    "STORE:ROM Store|"
-    "SAVES:Cloud Saves|"
-    "GAMES:Game Lib|"
-    "LIVE:Live Friends|"
-    "FNLOBBY:Fuji Lobby|"
-    "BSHIP:Battleship|"
-    "FUJITZEE:Fujitzee|"
-    "5CARD:5 Card Stud|"
+    "STORE:Store|"
+    "SAVES:Saves|"
+    "GAMES:Games|"
+    "LIVE:Live|"
+    "FNLOBBY:Lobby|"
+    "BSHIP:Bship|"
+    "FUJITZEE:Yahtzee|"
+    "5CARD:5Card|"
     "HOLDEM:Holdem|"
-    "FUJIRKLE:Fujirkle|"
+    "FUJIRKLE:Farkle|"
     "BARRAGE:Barrage|"
-    "BGAMMON:Backgammon|"
-    "CCHECK:C.Checkers|"
-    "SOLITAIR:Solitaire|"
+    "BGAMMON:Bgammn|"
+    "CCHECK:Checkrs|"
+    "SOLITAIR:Solit|"
     "MINES:Mines|"
     "SNAKE:Snake|"
-    "SOKOBAN:Sokoban|"
-    "SAVER:Pipes Saver|"
-    "MON:Sys Mon|"
-    "HEXVIEW:Hex View|";
+    "SOKOBAN:Soko|"
+    "SAVER:Pipes|"
+    "MON:SysMon|"
+    "HEXVIEW:Hex|";
 
 static char query[20];
 static int qlen;
-static int cat_off[48];
+static int cat_off[52];
 static int ncat;
 static int matches[16]; /* >=0: built-in idx; <0: -(sd_idx+1) */
 static int nmatch, sel;
@@ -65,7 +69,7 @@ static char upc(char c) { return (c >= 'a' && c <= 'z') ? (char)(c - 32) : c; }
 static void parse_cat(void) {
     int i = 0;
     ncat = 0;
-    while (kCatalog[i] && ncat < 48) {
+    while (kCatalog[i] && ncat < 52) {
         cat_off[ncat++] = i;
         while (kCatalog[i] && kCatalog[i] != '|') i++;
         if (kCatalog[i] == '|') i++;

@@ -43,6 +43,7 @@ import urllib.request
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import unos_services as _usvc
 import unos_services_extra as _usvc2
+import unos_services_b8 as _usvc8
 try:
     import fcntl
     import pty
@@ -1261,10 +1262,43 @@ class RadioProgramSource:
         self.ff_stop = threading.Event()
         self.jukebox_track: int | None = None
         self.jukebox_synth = _usvc2.JukeboxSynth()
+        self.sdr_url: str | None = None
+        self.sdr_label: str = ""
+        self.live_pcm_mode = False
+        self.live_pcm_label = ""
+        self.live_pcm_q = bytearray()
+        self.last_pcm: bytes = b""
 
     def set_jukebox_track(self, idx: int):
+        self.sdr_url = None
+        self.live_pcm_mode = False
         self.jukebox_track = idx
         self.jukebox_synth.set_track(idx)
+
+    def set_sdr_stream(self, url: str, label: str):
+        self.jukebox_track = None
+        self.live_pcm_mode = False
+        self.sdr_url = url
+        self.sdr_label = label
+
+    def start_live_pcm_mode(self, label: str):
+        self.jukebox_track = None
+        self.sdr_url = None
+        self.live_pcm_mode = True
+        self.live_pcm_label = label
+        with self.pcm_lock:
+            self.live_pcm_q.clear()
+
+    def push_live_pcm(self, pcm: bytes):
+        with self.pcm_lock:
+            self.live_pcm_q.extend(pcm)
+            if len(self.live_pcm_q) > 8000:
+                del self.live_pcm_q[:len(self.live_pcm_q) - 4000]
+
+    def stop_live_pcm_mode(self):
+        self.live_pcm_mode = False
+        with self.pcm_lock:
+            self.live_pcm_q.clear()
 
     def cur_bits_and_samples(self) -> tuple[int, int]:
         if self.rate_div == 1:
@@ -1272,11 +1306,17 @@ class RadioProgramSource:
         return self.bits, min(self.pkt_samples, (29 * 8) // self.bits)
 
     def _active_url(self) -> str | None:
+        if self.sdr_url:
+            return self.sdr_url
         if self.override_input:
             return self.override_input
         return STATIONS[self.station_idx % len(STATIONS)][1]
 
     def label(self) -> str:
+        if self.live_pcm_mode:
+            return self.live_pcm_label or "UzeNet Phone"
+        if self.sdr_url:
+            return self.sdr_label or "WebSDR"
         if self.jukebox_track is not None:
             return self.jukebox_synth.label()
         if self.override_input:
@@ -1315,10 +1355,26 @@ class RadioProgramSource:
 
     def next_pcm(self, n: int) -> list[int]:
         rate_hz = 7867 if self.rate_div == 2 else 15734
+        if self.live_pcm_mode:
+            if self.ff_proc is not None:
+                self.close()
+            with self.pcm_lock:
+                if len(self.live_pcm_q) >= n:
+                    chunk = bytes(self.live_pcm_q[:n])
+                    del self.live_pcm_q[:n]
+                elif self.live_pcm_q:
+                    chunk = bytes(self.live_pcm_q) + bytes([128] * (n - len(self.live_pcm_q)))
+                    self.live_pcm_q.clear()
+                else:
+                    chunk = bytes([128] * n)
+            self.last_pcm = chunk
+            return list(chunk)
         if self.jukebox_track is not None:
             if self.ff_proc is not None:
                 self.close()
-            return self.jukebox_synth.next_pcm(n, rate_hz)
+            out_jb = self.jukebox_synth.next_pcm(n, rate_hz)
+            self.last_pcm = bytes(out_jb)
+            return out_jb
         url = self._active_url()
         if url:
             self._ensure_ffmpeg(url, rate_hz)
@@ -1326,7 +1382,13 @@ class RadioProgramSource:
                 if len(self.pcm_q) >= n:
                     chunk = bytes(self.pcm_q[:n])
                     del self.pcm_q[:n]
+                    self.last_pcm = chunk
                     return list(chunk)
+            if self.sdr_url:
+                # Quiet static floor while live SDR stream locks (don't play synth music on NOAA/ATC!)
+                noise = bytes(max(0, min(255, 128 + random.randint(-5, 5))) for _ in range(n))
+                self.last_pcm = noise
+                return list(noise)
         else:
             if self.ff_proc is not None:
                 self.close()
@@ -1371,6 +1433,8 @@ class RadioProgramSource:
 
     def on_button_play(self, txt: str):
         self.jukebox_track = None
+        self.sdr_url = None
+        self.live_pcm_mode = False
         parts = txt.split()
         if len(parts) >= 2 and parts[1].isdigit():
             self.station_idx = max(0, int(parts[1]) - 1) % len(STATIONS)
@@ -3447,6 +3511,10 @@ class Stream4TelnetSession:
         self.uzemail: _usvc2.UzeMail80Session | None = None
         self.zfiction: _usvc2.ZFiction80Session | None = None
         self.bbs_dialer: _usvc2.BbsDialer80Session | None = None
+        self.netdiag: _usvc8.NetDiagSession | None = None
+        self.phone: _usvc8.PhoneSession | None = None
+        self.websdr: _usvc8.WebSdrSession | None = None
+        self.freedos: _usvc8.FreeDos80Session | None = None
         self.wb_joined = False
 
     def _push_mail_unread(self, cnt: int):
@@ -3515,6 +3583,14 @@ class Stream4TelnetSession:
         if getattr(self, "bbs_dialer", None) is not None:
             self.bbs_dialer.close()
             self.bbs_dialer = None
+        if getattr(self, "phone", None) is not None:
+            self.phone.close()
+            self.phone = None
+        if getattr(self, "freedos", None) is not None:
+            self.freedos.close()
+            self.freedos = None
+        self.netdiag = None
+        self.websdr = None
         self.weather = None
         self.jukebox = None
         self.teletext = None
@@ -4359,6 +4435,26 @@ class Stream4TelnetSession:
                 self.jukebox = _usvc2.JukeboxSession(self._send_raw, self.radio_src)
                 self.bbs_line.clear()
                 self.emit(b"O")
+            elif low == "netdiag":
+                self.mode = "netdiag"
+                self.netdiag = _usvc8.NetDiagSession(self._send_raw, live_fn=_uzenet_api_live, script_dir=SCRIPT_DIR)
+                self.bbs_line.clear()
+                self.emit(b"O")
+            elif low == "phone":
+                self.mode = "phone"
+                self.phone = _usvc8.PhoneSession(self._send_raw, self._get_user, self.radio_src)
+                self.bbs_line.clear()
+                self.emit(b"O")
+            elif low == "websdr":
+                self.mode = "websdr"
+                self.websdr = _usvc8.WebSdrSession(self._send_raw, self.radio_src)
+                self.bbs_line.clear()
+                self.emit(b"O")
+            elif low == "tui:freedos":
+                self.mode = "tui_freedos"
+                self.freedos = _usvc8.FreeDos80Session(self._send_raw, self._get_user, self._quit_tui, netfs=NETFS, script_dir=SCRIPT_DIR)
+                self.emit(b"O")
+                self.freedos.start()
             elif low.startswith("tui:"):
                 self.mode = "tui_uzespy"
                 self.tui_tab = 0
@@ -4538,6 +4634,35 @@ class Stream4TelnetSession:
                             self.jukebox.handle_cmd(ln)
                     elif 32 <= b <= 126 and len(self.bbs_line) < 96:
                         self.bbs_line.append(b)
+            elif self.mode == "netdiag" and self.netdiag is not None:
+                for b in data:
+                    if b in (10, 13):
+                        ln = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if ln:
+                            self.netdiag.handle_cmd(ln)
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 96:
+                        self.bbs_line.append(b)
+            elif self.mode == "phone" and self.phone is not None:
+                for b in data:
+                    if b in (10, 13):
+                        ln = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if ln:
+                            self.phone.handle_cmd(ln)
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 96:
+                        self.bbs_line.append(b)
+            elif self.mode == "websdr" and self.websdr is not None:
+                for b in data:
+                    if b in (10, 13):
+                        ln = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if ln:
+                            self.websdr.handle_cmd(ln)
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 96:
+                        self.bbs_line.append(b)
+            elif self.mode == "tui_freedos" and self.freedos is not None:
+                self.freedos.handle_input(data)
             elif self.mode == "wboard":
                 for b in data:
                     if b in (10, 13):
