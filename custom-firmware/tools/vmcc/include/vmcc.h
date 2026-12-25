@@ -20,6 +20,9 @@
  * __slot_copy(ds,doff,ss,soff,n) copy n bytes between arena slots (0xFF=VM data)
  * __cpu_step(cyc,fl) step active native CPU core from inside VM (returns cycles)
  * __cpu_irq(type,v)  assert IRQ/NMI/level on active native CPU core from VM
+ * __net_io(op,a,b,c) universal raw LAN TCP/UDP socket syscall (COPROC_VM_SYS_NET)
+ *                    op: 0=OPEN_TCP(ip,port,tmo) 1=SEND(buf,len,0)
+ *                        2=RECV(buf,cap,fl) 3=CLOSE 4=MY_IP 5=OPEN_UDP(ip,port,tmo)
  */
 #define __slot_copy(ds, doff, ss, soff, n) \
     __memop(3 | (((ss) & 0xFF) << 8) | (((ds) & 0xFF) << 16), (doff), (soff), (n))
@@ -49,6 +52,8 @@ int __vmcc_host_cpu_step(unsigned cycles, unsigned flags);
 #define __cpu_step(c, f) __vmcc_host_cpu_step((unsigned)(c), (unsigned)(f))
 int __vmcc_host_cpu_irq(unsigned irq_type, unsigned vec);
 #define __cpu_irq(t, v) __vmcc_host_cpu_irq((unsigned)(t), (unsigned)(v))
+int __vmcc_host_net_io(unsigned op, uintptr_t a, unsigned b, unsigned c);
+#define __net_io(op, a, b, c) __vmcc_host_net_io((unsigned)(op), (uintptr_t)(a), (unsigned)(b), (unsigned)(c))
 
 #endif
 

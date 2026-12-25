@@ -189,6 +189,7 @@ INTRINSICS = {
     '__memop': (T_INT, 4),
     '__cpu_step': (T_INT, 2),
     '__cpu_irq': (T_INT, 2),
+    '__net_io': (T_INT, 4),
 }
 
 
@@ -1502,6 +1503,15 @@ class Parser:
                 for idx_a, a in enumerate(args):
                     rv = self.rval(a)
                     if idx_a in (1, 2) and rv.ty.kind == 'ptr':
+                        out_a.append(rv)
+                    else:
+                        out_a.append(self.convert(a, T_INT, tok))
+                args = out_a
+            elif fn.name == '__net_io':
+                out_a = []
+                for idx_a, a in enumerate(args):
+                    rv = self.rval(a)
+                    if idx_a == 1 and rv.ty.kind == 'ptr':
                         out_a.append(rv)
                     else:
                         out_a.append(self.convert(a, T_INT, tok))

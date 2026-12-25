@@ -622,6 +622,86 @@ static int ucp_umx_io(void *user, const coproc_cmd_umx_io_t *cmd,
 }
 #endif
 
+/* Universal single-socket raw LAN TCP/UDP syscall backend for VM apps
+ * (COPROC_VM_SYS_NET = 0x09): 4 B static DRAM, zero per-driver firmware flash. */
+static int ucp_vm_sock = -1;
+
+static void ucp_vm_net_close(void) {
+    if (ucp_vm_sock >= 0) {
+        lwip_close(ucp_vm_sock);
+        ucp_vm_sock = -1;
+    }
+}
+
+static int32_t ucp_vm_net(void *user, uint8_t op, uint32_t a, uint32_t b, uint32_t c,
+                          uint8_t *buf, uint32_t buf_len) {
+    (void)user;
+#ifdef CONFIG_UN_RELAY
+    if (op == COPROC_VM_NET_CLOSE) { ucp_vm_net_close(); return 0; }
+    if (ucp_stopped_wifi) return -1;
+    if (op == COPROC_VM_NET_MY_IP) {
+        tcpip_adapter_ip_info_t ipi;
+        if (tcpip_adapter_get_ip_info(TCPIP_ADAPTER_IF_STA, &ipi) != ESP_OK) return 0;
+        return (int32_t)ipi.ip.addr;
+    }
+    if (op == COPROC_VM_NET_OPEN_TCP || op == COPROC_VM_NET_OPEN_UDP) {
+        ucp_vm_net_close();
+        if (!a || !b || b > 65535u) return -22;
+        int fd = lwip_socket(AF_INET, op == COPROC_VM_NET_OPEN_UDP ? SOCK_DGRAM : SOCK_STREAM, 0);
+        if (fd < 0) return -1;
+        uint32_t ms = (c >= 200u && c <= 5000u) ? c : 2000u;
+        struct timeval tv;
+        tv.tv_sec = (time_t)(ms / 1000u);
+        tv.tv_usec = (suseconds_t)((ms % 1000u) * 1000u);
+        struct sockaddr_in dst;
+        memset(&dst, 0, sizeof(dst));
+        dst.sin_family = AF_INET;
+        dst.sin_port = htons((uint16_t)b);
+        dst.sin_addr.s_addr = a;
+        int ok = 0;
+        if (op == COPROC_VM_NET_OPEN_TCP) {
+            int fl = lwip_fcntl(fd, F_GETFL, 0);
+            if (fl >= 0) (void)lwip_fcntl(fd, F_SETFL, fl | O_NONBLOCK);
+            int cr = lwip_connect(fd, (struct sockaddr *)&dst, sizeof(dst));
+            if (cr == 0) {
+                ok = 1;
+            } else if (errno == EINPROGRESS) {
+                fd_set wf;
+                FD_ZERO(&wf);
+                FD_SET(fd, &wf);
+                int so_err = 0;
+                socklen_t sl = sizeof(so_err);
+                if (lwip_select(fd + 1, NULL, &wf, NULL, &tv) > 0 &&
+                    lwip_getsockopt(fd, SOL_SOCKET, SO_ERROR, &so_err, &sl) == 0 &&
+                    so_err == 0) {
+                    ok = 1;
+                }
+            }
+            if (ok && fl >= 0) (void)lwip_fcntl(fd, F_SETFL, fl);
+        } else {
+            ok = (lwip_connect(fd, (struct sockaddr *)&dst, sizeof(dst)) == 0);
+        }
+        if (!ok) { lwip_close(fd); return -110; }
+        (void)lwip_setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+        (void)lwip_setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+        ucp_vm_sock = fd;
+        return 0;
+    }
+    if (ucp_vm_sock < 0) return -9;
+    if (op == COPROC_VM_NET_SEND) {
+        int r = lwip_send(ucp_vm_sock, buf, buf_len, 0);
+        return (r >= 0) ? (int32_t)r : -5;
+    }
+    if (op == COPROC_VM_NET_RECV) {
+        int r = lwip_recv(ucp_vm_sock, buf, buf_len, (c & 1u) ? MSG_DONTWAIT : 0);
+        return (r >= 0) ? (int32_t)r : ((errno == EAGAIN || errno == EWOULDBLOCK) ? -11 : -5);
+    }
+#else
+    (void)op; (void)a; (void)b; (void)c; (void)buf; (void)buf_len;
+#endif
+    return -38;
+}
+
 static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, uint8_t mem_mode) {
     if (ucp_ctx && ucp_rx) return true;
 #ifdef CONFIG_IDF_TARGET_ESP8266
@@ -706,6 +786,7 @@ static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, uint8_t mem_mode)
     plat.fw_info_fn = ucp_fw_info;
     plat.diag_page_fn = ucp_diag_page;
     plat.sys_ctl_fn = ucp_sys_ctl;
+    plat.vm_net_fn = ucp_vm_net;
 #ifdef CONFIG_IDF_TARGET_ESP8266
     plat.cpu_mhz = (uint16_t)(esp_clk_cpu_freq() / 1000000);
 #elif defined(CONFIG_ESP8266_DEFAULT_CPU_FREQ_MHZ)
@@ -760,6 +841,7 @@ static void ucp_pa7_poll_locked(void) {
 
 static void ucp_exit_locked(void) {
     ucp_pa7_release();
+    ucp_vm_net_close();
     if (ucp_ctx) {
         coproc_ctx_free(ucp_ctx);
         free(ucp_ctx);

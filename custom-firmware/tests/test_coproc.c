@@ -22,6 +22,12 @@ typedef struct {
     uint16_t net_payload_len;
     uint16_t perf_hwm;
     uint16_t perf_ovf;
+    int      vm_net_open;
+    uint32_t vm_net_ip;
+    uint16_t vm_net_port;
+    uint8_t  vm_net_tx[64];
+    uint16_t vm_net_tx_len;
+    uint32_t vm_net_closes;
 } mock_env_t;
 
 static void mock_send(void *u, uint8_t op, uint8_t seq, const void *d, uint16_t len) {
@@ -106,6 +112,31 @@ static void mock_raw_send(void *u, const uint8_t *d, uint16_t n) {
     assert(n <= sizeof(e->raw_buf));
     memcpy(e->raw_buf, d, n);
     e->raw_len = n;
+}
+static int32_t mock_vm_net(void *u, uint8_t op, uint32_t a, uint32_t b, uint32_t c,
+                           uint8_t *buf, uint32_t buf_len) {
+    mock_env_t *e = (mock_env_t *)u;
+    (void)c;
+    if (op == COPROC_VM_NET_MY_IP) return (int32_t)(192u | (168u << 8) | (1u << 16) | (42u << 24));
+    if (op == COPROC_VM_NET_CLOSE) { e->vm_net_open = 0; e->vm_net_closes++; return 0; }
+    if (op == COPROC_VM_NET_OPEN_TCP || op == COPROC_VM_NET_OPEN_UDP) {
+        e->vm_net_open = 1; e->vm_net_ip = a; e->vm_net_port = (uint16_t)b;
+        return 0;
+    }
+    if (!e->vm_net_open) return -9;
+    if (op == COPROC_VM_NET_SEND) {
+        uint32_t n = buf_len > sizeof(e->vm_net_tx) ? (uint32_t)sizeof(e->vm_net_tx) : buf_len;
+        if (n) memcpy(e->vm_net_tx, buf, n);
+        e->vm_net_tx_len = (uint16_t)n;
+        return (int32_t)n;
+    }
+    if (op == COPROC_VM_NET_RECV) {
+        const char *rep = "OK!";
+        uint32_t n = buf_len < 3u ? buf_len : 3u;
+        memcpy(buf, rep, n);
+        return (int32_t)n;
+    }
+    return -38;
 }
 
 static void dispatch_via_wire(coproc_ctx_t *ctx, mock_env_t *env,
@@ -5331,7 +5362,86 @@ int main(void) {
         assert(env.last_data[sizeof(coproc_rsp_fb_lines_t) + 1] == 0u);
     }
 
+    /* 64. Universal VM LAN Socket Syscall (COPROC_VM_SYS_NET = 0x09) */
+    {
+        coproc_ctx_reset_arena(&ctx);
+        uint8_t vdata[64];
+        memset(vdata, 0, sizeof(vdata));
+        memcpy(vdata + 16, "HELLO", 5);
+        load_slot(&ctx, &env, 1, COPROC_BUF_VM_DATA, vdata, sizeof(vdata));
+
+        uint16_t prog[] = {
+            vm_insi(COPROC_VM_OP_LDI8, 1, COPROC_VM_NET_MY_IP),
+            vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_NET),
+            vm_ins(COPROC_VM_OP_ST32, 1, 0, 0),
+            vm_insi(COPROC_VM_OP_LDI8, 1, COPROC_VM_NET_OPEN_TCP),
+            vm_ins(COPROC_VM_OP_CALL, COPROC_VM_EXT_LDI32, 0, 2),
+            0xA8C0u, 0x3201u,
+            vm_insi(COPROC_VM_OP_LDI16, 3, 0), 9100u,
+            vm_insi(COPROC_VM_OP_LDI16, 4, 0), 1000u,
+            vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_NET),
+            vm_ins(COPROC_VM_OP_ST32, 1, 0, 1),
+            vm_insi(COPROC_VM_OP_LDI8, 1, COPROC_VM_NET_SEND),
+            vm_insi(COPROC_VM_OP_LDI8, 2, 16),
+            vm_insi(COPROC_VM_OP_LDI8, 3, 5),
+            vm_insi(COPROC_VM_OP_LDI8, 4, 0),
+            vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_NET),
+            vm_ins(COPROC_VM_OP_ST32, 1, 0, 2),
+            vm_insi(COPROC_VM_OP_LDI8, 1, COPROC_VM_NET_RECV),
+            vm_insi(COPROC_VM_OP_LDI8, 2, 32),
+            vm_insi(COPROC_VM_OP_LDI8, 3, 8),
+            vm_insi(COPROC_VM_OP_LDI8, 4, 0),
+            vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_NET),
+            vm_ins(COPROC_VM_OP_ST32, 1, 0, 3),
+            vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_HALT)
+        };
+        load_slot(&ctx, &env, 0, COPROC_BUF_VM_CODE, prog, sizeof(prog));
+
+        ctx.plat.vm_net_fn = NULL;
+        coproc_cmd_vm_config_t vc = { 0, 1, 0, 60, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_CONFIG, 40, 0, &vc, sizeof(vc));
+        coproc_cmd_vm_step_t vs = { 200, 0, 0, 0, 16, 1, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_STEP, 41, 0, &vs, sizeof(vs));
+        assert(env.last_op == COPROC_RSP_VM_RESULT);
+        coproc_rsp_vm_result_t vr; memcpy(&vr, env.last_data, sizeof(vr));
+        assert(vr.status == COPROC_VM_STATUS_HALTED);
+        int32_t out0; memcpy(&out0, env.last_data + sizeof(vr), 4);
+        assert(out0 == -38);
+
+        ctx.plat.vm_net_fn = mock_vm_net;
+        env.vm_net_closes = 0u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_CONFIG, 42, 0, &vc, sizeof(vc));
+        assert(env.vm_net_closes == 1u);
+        coproc_cmd_vm_step_t vs2 = { 200, 0, 0, 0, 40, 1, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_STEP, 43, 0, &vs2, sizeof(vs2));
+        memcpy(&vr, env.last_data, sizeof(vr));
+        assert(vr.status == COPROC_VM_STATUS_HALTED);
+        int32_t rvals[4]; memcpy(rvals, env.last_data + sizeof(vr), sizeof(rvals));
+        assert((uint32_t)rvals[0] == (192u | (168u << 8) | (1u << 16) | (42u << 24)));
+        assert(rvals[1] == 0 && rvals[2] == 5 && rvals[3] == 3);
+        assert(env.vm_net_open == 1 && env.vm_net_ip == 0x3201A8C0u && env.vm_net_port == 9100u);
+        assert(env.vm_net_tx_len == 5u && memcmp(env.vm_net_tx, "HELLO", 5) == 0);
+        assert(memcmp(env.last_data + sizeof(vr) + 32, "OK!", 3) == 0);
+
+        uint16_t bad_prog[] = {
+            vm_insi(COPROC_VM_OP_LDI8, 1, COPROC_VM_NET_SEND),
+            vm_insi(COPROC_VM_OP_LDI8, 2, 60),
+            vm_insi(COPROC_VM_OP_LDI8, 3, 16),
+            vm_insi(COPROC_VM_OP_LDI8, 4, 0),
+            vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_NET),
+            vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_HALT)
+        };
+        load_slot(&ctx, &env, 2, COPROC_BUF_VM_CODE, bad_prog, sizeof(bad_prog));
+        vc.code_slot = 2;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_CONFIG, 44, 0, &vc, sizeof(vc));
+        assert(env.vm_net_open == 0 && env.vm_net_closes == 2u);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_STEP, 45, 0, &vs, sizeof(vs));
+        memcpy(&vr, env.last_data, sizeof(vr));
+        assert(vr.status == COPROC_VM_STATUS_FAULT && vr.fault_code == 4u);
+        ctx.plat.vm_net_fn = NULL;
+    }
+
     coproc_ctx_free(&ctx);
-    printf("test_coproc: all 63 suites passed\n");
+    printf("test_coproc: all 64 suites passed\n");
     return 0;
 }
