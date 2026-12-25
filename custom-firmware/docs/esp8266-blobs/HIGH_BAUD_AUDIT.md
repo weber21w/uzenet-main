@@ -252,12 +252,35 @@ Iteration 5 (`esp-at-lab.bin = 899,744 B`, `bootloader-lab.bin = 8,448 B (+0 B)`
 | **Transparent TCP Full-Duplex (`921.6k`, `32 KB` UL + `64 KB` DL, decoupled host send/recv)** | DL: **`65,536 / 65,536 B` BIT-PERFECT (`0` mismatches)**; UL: `27,899` TCP + `4,869` unpaced ring drops = **`32,768` exact**; `tx_iram max = 37.79 µs`, `ovf = 0`, clean `+++` exit | **Beats Iter 3.4 (`+764 B` UL, `-14 µs` TX ISR)** |
 | **Live `phy_wakeup_rf()` Preemption (`AT+SYSSTORE=0`, `AT+CWMODE=0 → 1`, gapless `16 KB` @ `921.6k`)** | `phy_wakeup_rf`: `cnt=2`, `max=247 µs`; **`phy_lock: protected=1`, `uart0_preempts=1`**; **`max_rxfifo = 34/128 B`, `ovf = 0`, `ferr = 0`**; **`ETS max = 40.38 µs`** (`0` spikes `>= 50 µs`); `NMI max = 15.74 µs`; `UART0 ISR = 14.95 / 32.99 µs`; clean Wi-Fi reconnect (`192.168.0.11`)! | **`0` HW FIFO overflows through live RF wakeup!** |
 
-### Headline Verdict on `3.58 Mbaud` Margin
-With `rxfifo_full_thresh = 32` (`96 B` HW FIFO headroom = **`268 µs`** @ `3.58 Mbaud` / **`536 µs`** @ `1.79 Mbaud`) and `2,048 B` IRAM-fed `lab_rx_ring` (**`5.72 ms`** @ `3.58 Mbaud` / **`11.4 ms`** @ `1.79 Mbaud`), **every single measured interrupt lockout, ISR, scheduler freeze, and periodic calibration on silicon now sits far inside the `3.58 Mbaud` budget**:
+### Native ATmega644 `1,789,772` (`1.79M`) & `3,579,545` (`3.58M`) Baud Hardware Qualification (Production `CONFIG_UN_UART0_FAST` / PR #43)
+
+Following Iteration 5, the clean-room zero-blob-fork driver was packaged as a standalone opt-in Kconfig/CMake `--wrap=` module (`custom-firmware/firmware/un_uart0_fast.S`, **PR #43**: `esp-at-uart0fast.bin = 898,544 B`, `+3,120 B` vs stock, `IRAM = 1,027 B`, `Flash = 2,651 B`, `BSS = 4,248 B`, `0 / 65` Espressif blob forks, `AT+SYSRAM? = 31,992 B` free / `4,220 B` min free), OTA-flashed onto the live Uzebox ESP-12F (`192.168.0.11`), and qualified end-to-end **natively from the Uzebox ATmega644 @ `28.636363 MHz`** (with the USB-UART adapter physically disconnected to eliminate bus contention/crosstalk):
+
+- **ATmega644 Bench (`tools/avr_probe/pa7_capture.S` + `esp_probe.c`)**:
+  - `avr_uart0_tx_burst` (`11` AVR cycles/byte in `cli()`, 100% gapless TX at `3.58 Mbaud` = `80` cycles/byte)
+  - `avr_uart0_rx_collect` (bounded `cli()` AT reply capture with Timer1 preservation, eliminating NTSC HSYNC `DOR0` overruns at `1.79M`/`3.58M`)
+  - `avr_uart0_rx_verify` (`24` AVR cycles/byte = `0.838 µs/byte` = **`3.33×` faster than `3.58 Mbaud`**, syncing on `0xFE 0xFF 0xFD 0xFC`, verifying `32,768 B` of `i % 251` byte-by-byte, tallying `FE0`/`DOR0`, and timing via Timer1 `/8`)
+- **Production `un_uart0_fast.S` Live Verification (Pre-AVR, `921,600` baud via CP2102)**:
+  - Live `phy_wakeup_rf()` preemption (`AT+SYSSTORE=0`, `AT+CWMODE=0 → 1` + `16 KB` @ `921.6k`): `phy_lock_cnt = 1`, `phy_preempt_cnt = 1`, `hw_rxfifo_max = 33/128`, `hw_ovf_cnt = 0`, `hw_ferr_cnt = 0`.
+  - Transparent TCP bit-exact: UL `32,768/32,768 B` (`57.5 KB/s`, `ring_max = 321/2,047`, `drops = 0`, `ovf = 0`, `ferr = 0`), DL `65,536/65,536 B` (`ovf = 0`, `ferr = 0`), FD `65,536/65,536 B` DL + `24,826 + 7,942 = 32,768` UL (`ovf = 0`).
+
+| Metric / Sub-Test (ATmega644 `U2X0=1` ↔ ESP-12F `un_uart0_fast.S` ↔ LAN TCP) | **`1,789,772` Baud (`UBRR0 = 1`)** | **`3,579,545` Baud (`UBRR0 = 0`, Max AVR Rate!)** |
+|---|---|---|
+| **Measured HW `UART0_CLKDIV` (`0x60000014`)** | **`45` (`0x2d`)** → ESP `1,777,777.8` vs AVR `1,789,772.7` (**`-0.67%`**) | **`22` (`0x16`)** → ESP `3,636,363.6` vs AVR `3,579,545.4` (**`+1.59%`**) |
+| **Control Path (`AT`, `AT+SYSREG`, `AT+CIPSEND`, `+++`, `115.2k` return)** | **ALL PASS** (`tcp=1, at=1, cipsend=1, exit=1, ret115=1`; AVR `FE0=0, DOR0=0`) | **ALL PASS** (`tcp=1, at=1, cipsend=1, exit=1, ret115=1`; AVR `FE0=0, DOR0=0`) |
+| **`U1`: `1,024 B` Gapless Wire-Rate Uplink Burst** | **`1,024 / 1,024 B` BIT-EXACT** (`0` mismatches; `5.72 ms` wire burst) | **`1,024 / 1,024 B` BIT-EXACT** (`0` mismatches; `2.86 ms` wire burst) |
+| **`U2`: `32,768 B` Sustained Uplink (`32 × 1,024 B` gapless bursts)** | **`32,768 / 32,768 B` BIT-EXACT** (`0` mismatches) | **`32,768 / 32,768 B` BIT-EXACT** (`0` mismatches) |
+| **`D1`: `32,768 B` Continuous TCP → ESP → AVR Downlink (AVR Asm Verified)** | **`32,768 / 32,768 B` BIT-EXACT** (`mm=0`, `FE0=0`, `DOR0=0`, **`123.49 KB/s`** in `0.259 s`) | **`32,768 / 32,768 B` BIT-EXACT** (`mm=0`, `FE0=0`, `DOR0=0`, **`275.45 KB/s`** in `0.116 s` — **`77%`** of theoretical `357.95 KB/s` wire ceiling end-to-end over Wi-Fi + TCP!) |
+| **`S1`: `4,096 B` Completely Unpaced Gapless Wire-Rate Burst** | **`4,096 / 4,096 B` BIT-EXACT** (`0` mismatches; `22.9 ms` wire blast; `124.81 KB/s` TCP arrival) | **`4,096 / 4,096 B` BIT-EXACT** (`0` mismatches; `11.4 ms` wire blast; `54.71 KB/s` TCP arrival) |
+| **ESP8266 `un_uart0_fast_stats` (`UFA1` @ `0x3ffe8750`)** | `rx_bytes = 38,533`, **`hw_rxfifo_max = 34 / 128`**, **`rx_ring_max = 332 / 2,047`**, **`drops = 0`**, **`hw_ovf = 0`**, **`hw_ferr = 0`** (`rx_isr=1,717`, `tx_isr=230`) | `rx_bytes = 38,533`, **`hw_rxfifo_max = 38 / 128`**, **`rx_ring_max = 598 / 2,047`**, **`drops = 0`**, **`hw_ovf = 0`**, **`hw_ferr = 0`** (`rx_isr=1,656`, `tx_isr=258`) |
+
+### Headline Verdict: `1.79 Mbaud` & `3.58 Mbaud` Hardware-Proven on Live Uzebox Silicon
+With `CONFIG_UN_UART0_FAST` (`rxfifo_full_thresh = 32` → `96 B` HW FIFO headroom = **`268 µs`** @ `3.58 Mbaud` / **`536 µs`** @ `1.79 Mbaud`, rounded `UART0_CLKDIV`, `2,048 B` IRAM RX & TX SPSC rings, UART0-preserving PHY/MAC locks, and 2-slot transparent TCP ping-pong), **both `1,789,772` baud (`UBRR0=1`) and `3,579,545` baud (`UBRR0=0`) are now proven 100% bit-exact end-to-end on real ATmega644 ↔ ESP-12F hardware** with massive headroom to spare:
+- **Live `3.58 Mbaud` HW FIFO peak**: **`38 / 128 B`** (`90 B` untouched margin!) with **`0` overflows, `0` framing errors, `0` ring drops**, and **`275.45 KB/s`** sustained bit-exact Wi-Fi TCP → ATmega644 downlink (`32,768 B` in `116 ms`).
+- **Live `3.58 Mbaud` IRAM ring peak**: **`598 / 2,047 B`** (`71%` free even during a `4,096 B` completely unpaced `11.4 ms` wire-rate blast!).
 - `wDev_ProcessFiq` (Wi-Fi NMI Level 3): **`<= 17.90 µs`** (**15× margin** @ `3.58 Mbaud`)
-- `vPortETSIntrLock` (after `phy_wakeup_rf` + `lmac_check_ac` + `wdev_hw_mac_reset` fix): **`<= 16.05 µs`** steady-state / **`<= 40.31 µs`** boot (**6.6×–16.7× margin**)
-- `UART0` IRAM RX ISR: **`<= 45.19 µs`** (`avg 13.7–27.6 µs`, `max_rxfifo <= 34/128 B`, `0` overflows)
-- `UART0` IRAM TX ISR: **`<= 51.94 µs`** full-duplex / **`<= 22.64 µs`** downlink (**down from `1,020.19 µs`**)
+- `vPortETSIntrLock` (after `phy_wakeup_rf` + `lmac_check_ac` + `wdev_hw_mac_reset` fix): **`<= 16.05 µs`** steady-state / **`<= 40.38 µs`** boot (**6.6×–16.7× margin**)
+- `UART0` IRAM RX ISR: **`<= 38.9 µs`** (`avg 11.6–24.4 µs`, `0` overflows); IRAM TX ISR: **`<= 37.8 µs`** full-duplex / **`<= 22.9 µs`** downlink (**down from `1,020.19 µs`**)
 - `vTaskSuspendAll` → `xTaskResumeAll` scheduler freeze: **`<= 489 µs`** (`<= 175 B` @ `3.58 Mbaud` = `< 9%` of `2,048 B` RX ring)
 - `periodic_cal_top` (`bbpll_cal(1)`): **`1,035 µs`**, **`0` framing errors** (`<= 370 B` @ `3.58 Mbaud`, or **`9 µs`** when gated via `chip6_phy_init_ctrl[67] bit 1`)
 
