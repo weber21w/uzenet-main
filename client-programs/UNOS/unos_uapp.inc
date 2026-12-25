@@ -535,25 +535,26 @@ static uint8_t uapp_load_sd_file(uint32_t cluster, const char *name) {
     return sd_open_at(&sd, cluster, 0u) ? uapp_stage_open_sd(&sd, 20u, name) : 0u;
 }
 
-/* List (name == NULL) or load & run an embedded UNPK .UAP (2-sector dir, up to 63 apps) */
+/* List (name == NULL) or load & run an embedded UNPK .UAP (4-sector dir, up to 127 apps) */
 static uint8_t uapp_load_embedded(const char *name) __attribute__((noinline));
 static uint8_t uapp_load_embedded(const char *name) {
     mb_sdc_t sd;
     uint16_t start_sec = 0u;
-    uint8_t nsec = 0u, found = 0u, in_sec2 = 0u;
+    uint8_t nsec = 0u, found = 0u, dir_sec = 0u;
     char ename[11]; ename[0] = 0;
     if (!sd_open_at(&sd, unos_rom_clus, UNPK_START_SEC)) return 0u;
     if (memcmp_P(rx_buf, PSTR("UNPK"), 4u) == 0) {
-        uint8_t cnt = (rx_buf[4] > 63u) ? 63u : rx_buf[4];
+        uint8_t cnt = (rx_buf[4] > 127u) ? 127u : rx_buf[4];
         char want[11]; uint8_t k = 0u;
         if (name) { while (name[k] && name[k] != '.' && name[k] != ' ' && k < 10u) { want[k] = name[k]; k++; } }
         want[k] = 0;
         for (uint8_t i = 0u; i < cnt; i++) {
-            if (i == 31u) {
+            if (i == 31u || i == 63u || i == 95u) {
                 if (MBFS_Next_Sector(&sd) != 0u || MBFS_Read_Sector(&sd) != 0u) break;
-                in_sec2 = 1u;
+                dir_sec++;
             }
-            uint8_t *ent = in_sec2 ? (rx_buf + (uint16_t)(i - 31u) * 16u) : (rx_buf + 16u + (uint16_t)i * 16u);
+            uint8_t slot = dir_sec ? (uint8_t)((i - 31u) & 31u) : (uint8_t)(i + 1u);
+            uint8_t *ent = rx_buf + (uint16_t)slot * 16u;
             memcpy(ename, ent, 10u); ename[10] = 0;
             if (!name) {
                 MBSD_Release(); cmd_push_line(ename);
@@ -568,7 +569,7 @@ static uint8_t uapp_load_embedded(const char *name) {
         }
     }
     if (name && found && nsec) {
-        if (in_sec2 && start_sec > 0u) start_sec--;
+        if (start_sec >= dir_sec) start_sec = (uint16_t)(start_sec - dir_sec);
         while (start_sec--) { if (MBFS_Next_Sector(&sd) != 0u) { found = 0u; goto done; } }
         if (MBFS_Read_Sector(&sd) == 0u) return uapp_stage_open_sd(&sd, nsec, ename);
         found = 0u;

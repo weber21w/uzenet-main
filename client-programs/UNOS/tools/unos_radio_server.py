@@ -50,6 +50,7 @@ import unos_services_b11 as _usvc11
 import unos_services_b12 as _usvc12
 import unos_services_b13 as _usvc13
 import unos_services_b14 as _usvc14
+import unos_services_b15 as _usvc15
 try:
     import fcntl
     import pty
@@ -3517,6 +3518,9 @@ class Stream4TelnetSession:
         self.bgammon: _usvc.BackgammonSession | None = None
         self.ccheck: _usvc.ChineseCheckersSession | None = None
         self.mac128: _usvc.Mac128Session | None = None
+        self.retrovm: _usvc15.RetroVmSession | None = None
+        self.youtube: _usvc15.YouTubeSession | None = None
+        self.homeassist: _usvc15.HomeAssistSession | None = None
         self.weather: _usvc2.WeatherSession | None = None
         self.jukebox: _usvc2.JukeboxSession | None = None
         self.teletext: _usvc2.Teletext80Session | None = None
@@ -3599,6 +3603,13 @@ class Stream4TelnetSession:
         if getattr(self, "mac128", None) is not None:
             self.mac128.close()
             self.mac128 = None
+        if getattr(self, "retrovm", None) is not None:
+            self.retrovm.close()
+            self.retrovm = None
+        if getattr(self, "youtube", None) is not None:
+            self.youtube.close()
+            self.youtube = None
+        self.homeassist = None
         if getattr(self, "zfiction", None) is not None:
             self.zfiction.close()
             self.zfiction = None
@@ -4626,6 +4637,21 @@ class Stream4TelnetSession:
                 self.bbs_line.clear()
                 self.mode = "mac128"
                 self.emit(b"O")
+            elif low == "retrovm":
+                self.retrovm = _usvc15.RetroVmSession(self._get_user, SCRIPT_DIR, NETFS)
+                self.bbs_line.clear()
+                self.mode = "retrovm"
+                self.emit(b"O")
+            elif low == "youtube":
+                self.youtube = _usvc15.YouTubeSession(self._get_user, SCRIPT_DIR, NETFS)
+                self.bbs_line.clear()
+                self.mode = "youtube"
+                self.emit(b"O")
+            elif low == "homeassist":
+                self.homeassist = _usvc15.HomeAssistSession(self._get_user, NETFS)
+                self.bbs_line.clear()
+                self.mode = "homeassist"
+                self.emit(b"O")
             elif low in ("fujinet:lobby", "fujinet:fujitzee", "fujinet:5card", "fujinet:holdem", "fujinet:fujirkle", "fujinet:barrage"):
                 self.fn_svc = low.split(":", 1)[1]
                 self.bbs_line.clear()
@@ -4836,6 +4862,33 @@ class Stream4TelnetSession:
                         if ln:
                             self._fn_emit_pkt(self.mac128.handle_cmd(ln))
                     elif 32 <= b <= 126 and len(self.bbs_line) < 96:
+                        self.bbs_line.append(b)
+            elif self.mode == "retrovm" and self.retrovm is not None:
+                for b in data:
+                    if b in (10, 13):
+                        ln = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if ln:
+                            self._fn_emit_pkt(self.retrovm.handle_cmd(ln))
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 96:
+                        self.bbs_line.append(b)
+            elif self.mode == "youtube" and self.youtube is not None:
+                for b in data:
+                    if b in (10, 13):
+                        ln = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if ln:
+                            self._fn_emit_pkt(self.youtube.handle_cmd(ln))
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 96:
+                        self.bbs_line.append(b)
+            elif self.mode == "homeassist" and self.homeassist is not None:
+                for b in data:
+                    if b in (10, 13):
+                        ln = self.bbs_line.decode("ascii", "ignore").strip()
+                        self.bbs_line.clear()
+                        if ln:
+                            self._fn_emit_pkt(self.homeassist.handle_cmd(ln))
+                    elif 32 <= b <= 126 and len(self.bbs_line) < 240:
                         self.bbs_line.append(b)
             elif self.mode == "shell" and self.sh_fd is not None:
                 try:

@@ -1515,11 +1515,19 @@ class Mac128Session:
                 except Exception:
                     pass
         try:
+            env = os.environ.copy()
+            fb_so = self.script_dir / "umac_fastboot.so"
+            if not fb_so.is_file():
+                fb_so = pathlib.Path("/opt/uzenet/unos-radio/umac_fastboot.so")
+            if fb_so.is_file():
+                env["LD_PRELOAD"] = str(fb_so)
+                env["UMAC_FASTBOOT_FB"] = self.fb_path
             self.proc = self._subp_mod.Popen(
                 cmd,
                 stdin=self._subp_mod.PIPE,
                 stdout=self._subp_mod.PIPE,
                 stderr=self._subp_mod.PIPE,
+                env=env,
             )
             line = self.proc.stdout.readline().decode("ascii", "ignore").strip()
             if not line.startswith("READY"):

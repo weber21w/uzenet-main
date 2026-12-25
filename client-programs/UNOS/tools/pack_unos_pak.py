@@ -30,11 +30,11 @@ import re
 import struct
 
 UNPK_START_SEC = 121
-UNPK_DIR_SECS = 2                   # Sectors 121..122: header + up to 63 embedded apps
+UNPK_DIR_SECS = 4                   # Sectors 121..124: header + up to 127 embedded apps
 UNPK_OFFSET = UNPK_START_SEC * 512  # 61,952 bytes
-ASSET_START_SEC = 123               # Sectors 123..128: 3,072 B UNAS (font+icons+themes+songs+64 Start items)
+ASSET_START_SEC = 125               # Sectors 125..130: 3,072 B UNAS (font+icons+themes+songs+64 Start items)
 ASSET_SECS = 6                      # 3,072 B
-SAVE_START_SEC = 896                # 458,752 bytes (leaves 767 sectors = 383.5 KiB for UNPK apps)
+SAVE_START_SEC = 1024               # 524,288 bytes (leaves 893 sectors = 446.5 KiB for up to 127 UNPK apps)
 SAVE_STATE_SECS = 32                # 16 KiB: Prefs (4K), Docs (4K), Paint (4K), Wallpaper (4K)
 SAVE_UNFS_SECS = 512                # 256 KiB: U:/ UNOSFS container (64 x 4 KiB blocks)
 SAVE_TOTAL_SECS = SAVE_STATE_SECS + SAVE_UNFS_SECS  # 544 sectors = 272 KiB
@@ -113,8 +113,8 @@ START_SUBMENUS = [
         ("Files", "\x01"), ("Text Edit", "EDIT"), ("UNOS Paint", "PAINT"),
         ("UzeCalc", "SHEET"), ("Cmd Shell", "\x03"), ("80-Col", "\x06"),
         ("AI Agent", "AGENT"), ("Uzebox IDE", "UZEIDE"), ("C IDE 80", "IDE80"),
-        ("Python 3", "PYTHON"), ("E-Books", "BOOKS"), ("Mac Plus", "MAC128"),
-        ("FreeDOS PC", "FREEDOS"), ("Jukebox", "JUKEBOX"), ("WebSDR RF", "WEBSDR"),
+        ("Python 3", "PYTHON"), ("E-Books", "BOOKS"), ("Retro VM", "RETROVM"),
+        ("YouTube", "YOUTUBE"), ("Jukebox", "JUKEBOX"), ("WebSDR RF", "WEBSDR"),
         ("Img View", "IMG"),
     ],
     # 1: Internet (16)
@@ -135,13 +135,14 @@ START_SUBMENUS = [
         ("Solitaire", "SOLITAIR"), ("Mines", "MINES"), ("Snake", "SNAKE"),
         ("Sokoban", "SOKOBAN"),
     ],
-    # 3: System (15)
+    # 3: System (16)
     [
-        ("Control", "\x02"), ("Settings", "SETTINGS"), ("VNC/Assist", "VNC"),
-        ("Sound Lab", "SOUND"), ("Net & HW", "NETDIAG"), ("Quick Run", "LAUNCH"),
-        ("Clock/Cal", "CLOCK"), ("Calculator", "CALC"), ("Telnet", "TELNET"),
-        ("YModem", "YMODEM"), ("Saves", "SAVES"), ("Screen Svr", "SAVER"),
-        ("Sys Mon", "MON"), ("Apps / VM", "\x05"), ("FW Check", "\x07"),
+        ("Control", "\x02"), ("Settings", "SETTINGS"), ("Home Auto", "HOME"),
+        ("VNC/Assist", "VNC"), ("Sound Lab", "SOUND"), ("Net & HW", "NETDIAG"),
+        ("Quick Run", "LAUNCH"), ("Clock/Cal", "CLOCK"), ("Calculator", "CALC"),
+        ("Telnet", "TELNET"), ("YModem", "YMODEM"), ("Saves", "SAVES"),
+        ("Screen Svr", "SAVER"), ("Sys Mon", "MON"), ("Apps / VM", "\x05"),
+        ("FW Check", "\x07"),
     ],
 ]
 MENU_MAX_ITEMS = 64  # 64 x 12 B labels (768 B) + 64 x 10 B acts (640 B) + 4 B counts = 1412 B
@@ -202,8 +203,8 @@ def pack_unos_uze(uze_path: pathlib.Path, apps: list[tuple[str, pathlib.Path]]) 
         raise RuntimeError(f"Base ROM exceeds UNPK offset ({len(base)} > {UNPK_OFFSET})")
     base += b"\x00" * (UNPK_OFFSET - len(base))
 
-    if len(apps) > 63:
-        raise RuntimeError("UNPK supports at most 63 embedded apps")
+    if len(apps) > 127:
+        raise RuntimeError("UNPK supports at most 127 embedded apps")
 
     assets_raw = build_asset_pack(unos_root)
     assets_padded = assets_raw + b"\x00" * (ASSET_SECS * 512 - len(assets_raw))
