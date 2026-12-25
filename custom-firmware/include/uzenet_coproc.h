@@ -186,7 +186,6 @@ enum {
     COPROC_CMD_CLOCK         = 0x58, /* Firmware NTP/RTC UTC clock + local timezone offset */
     COPROC_CMD_DIAG          = 0x59, /* Binary diagnostics page query (replaces AT+UNDIAG?) */
     COPROC_CMD_SYS_CTL       = 0x5A, /* Binary system/admin control (replaces all AT+UN*) */
-    COPROC_CMD_LAN_PRINT     = 0x5B, /* Direct Home-LAN TCP 9100/631 printer streaming */
     COPROC_CMD_UMX_IO        = 0x60,
     COPROC_CMD_VOICE_OPEN    = 0x70,
     COPROC_CMD_VOICE_CLOSE   = 0x71,
@@ -247,7 +246,6 @@ enum {
     COPROC_RSP_CLOCK         = 0xD8,
     COPROC_RSP_DIAG          = 0xD9,
     COPROC_RSP_SYS_CTL       = 0xDA,
-    COPROC_RSP_LAN_PRINT     = 0xDB,
     COPROC_RSP_UMX_IO        = 0xE0,
     COPROC_RSP_VOICE_STATUS  = 0xE1,
     COPROC_RSP_VOICE_TICK    = 0xE2,
@@ -2492,37 +2490,6 @@ typedef struct COPROC_PACKED {
     uint8_t  page;        /* 0..10 (0-byte payload also valid -> page 0) */
 } coproc_cmd_diag_t;
 
-/* Direct Home-LAN Network Printer (JetDirect TCP 9100 / Raw IPP 631, 0x5B -> 0xDB) */
-enum {
-    COPROC_LPRT_OP_BEGIN = 0, /* Connect TCP to ip[4]:port (flags: FF/PCL/PS) */
-    COPROC_LPRT_OP_WRITE = 1, /* Stream payload bytes to open printer socket */
-    COPROC_LPRT_OP_END   = 2, /* Flush trailer (FF/PCL/PS) & close TCP socket */
-    COPROC_LPRT_OP_PROBE = 3  /* Test TCP reachability + return ESP STA IPv4 */
-};
-#define COPROC_LPRT_FL_FF   (1u << 0) /* Append CR+LF+FF (\r\n\f) on END */
-#define COPROC_LPRT_FL_PCL  (1u << 1) /* Wrap in HP PCL reset (\x1bE ... \f\x1bE) */
-#define COPROC_LPRT_FL_PS   (1u << 2) /* Wrap text in PostScript Level 2 page */
-enum {
-    COPROC_LPRT_ST_OK       = 0,
-    COPROC_LPRT_ST_NO_WIFI  = 1,
-    COPROC_LPRT_ST_CONN_ERR = 2,
-    COPROC_LPRT_ST_SEND_ERR = 3,
-    COPROC_LPRT_ST_NOT_OPEN = 4
-};
-typedef struct COPROC_PACKED {
-    uint8_t  op;          /* COPROC_LPRT_OP_* */
-    uint8_t  flags;       /* COPROC_LPRT_FL_* */
-    uint16_t port;        /* LE16 TCP port (default 9100) */
-    uint8_t  ip[4];       /* IPv4 octets a.b.c.d */
-} coproc_cmd_lan_print_t; /* 8 B + optional raw data on WRITE */
-
-typedef struct COPROC_PACKED {
-    uint8_t  status;      /* COPROC_LPRT_ST_* */
-    uint8_t  err;         /* lwIP errno (if failed) */
-    uint16_t sent;        /* Bytes transmitted in this call / session */
-    uint8_t  my_ip[4];    /* ESP8266 local Wi-Fi STA IPv4 */
-} coproc_rsp_lan_print_t; /* 8 B */
-
 typedef struct COPROC_PACKED {
     uint8_t  page;
     uint8_t  total_pages;
@@ -2845,10 +2812,6 @@ typedef struct {
     /* Optional firmware NTP/RTC wall-clock & timezone service. */
     int      (*clock_io_fn)(void *user, const coproc_cmd_clock_t *cmd,
                             coproc_rsp_clock_t *out);
-    /* Optional direct Home-LAN TCP 9100/631 printer streaming. */
-    int      (*lan_print_fn)(void *user, const coproc_cmd_lan_print_t *cmd,
-                             const uint8_t *data, uint16_t data_len,
-                             coproc_rsp_lan_print_t *out);
     /* Optional binary diagnostics page reader (replaces AT+UNDIAG?). */
     int      (*diag_page_fn)(void *user, uint8_t page, uint8_t out[24],
                              uint8_t *total_pages);

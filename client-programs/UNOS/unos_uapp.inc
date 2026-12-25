@@ -30,7 +30,7 @@ static void term80_service(uint8_t max_rows);
 static void request_launch_uze(uint8_t idx);
 static void unos_publish_bl6_bar(const char *target);
 static void unos_reboot_to_bl6(uint8_t ret_mode, const char *boot_target, uint8_t ee16_val);
-static uint16_t uapp_hub_mbox(uint8_t cmd, uint8_t arg1, uint16_t foff, uint8_t rl, uint8_t *buf, uint16_t *aux, uint8_t *up);
+static uint16_t uapp_hub_mbox(uint8_t cmd, uint8_t arg1, uint16_t foff, uint8_t *buf, uint16_t *aux, uint8_t *up);
 static void edit_save_active(void);
 static void mark_dirty_all(void);
 static uint8_t term80_cur_row, term80_cur_col;
@@ -369,7 +369,7 @@ static uint8_t uapp_step_vm_gui(int16_t wx, int16_t wy, uint8_t key, uint8_t pad
             }
             default:
                 if (cmd >= 16u && cmd <= 18u) {
-                    res = uapp_hub_mbox(cmd, arg1, foff, rl, buf, &aux, &up);
+                    res = uapp_hub_mbox(cmd, arg1, foff, buf, &aux, &up);
                     if (res == 0xFFFFu) return 1u;
                 }
                 break;

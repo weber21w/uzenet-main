@@ -6817,22 +6817,6 @@ btc_done:
             break;
         }
 
-        case COPROC_CMD_LAN_PRINT: {
-            if (hdr->length < sizeof(coproc_cmd_lan_print_t)) {
-                send_err_len(send_fn, u, hdr); return;
-            }
-            coproc_cmd_lan_print_t lc; memcpy(&lc, payload, sizeof(lc));
-            coproc_rsp_lan_print_t rsp; memset(&rsp, 0, sizeof(rsp));
-            if (!ctx->plat.lan_print_fn) {
-                send_err_hdr(send_fn, u, hdr, COPROC_ERR_UNSUPPORTED, 0); return;
-            }
-            const uint8_t *ldata = payload + sizeof(lc);
-            uint16_t llen = (uint16_t)(hdr->length - sizeof(lc));
-            (void)ctx->plat.lan_print_fn(u, &lc, ldata, llen, &rsp);
-            send_fn(u, COPROC_RSP_LAN_PRINT, seq, &rsp, (uint16_t)sizeof(rsp));
-            break;
-        }
-
         case COPROC_CMD_DIAG: {
             uint8_t page = (hdr->length >= 1u) ? payload[0] : 0u;
             coproc_rsp_diag_t rsp; memset(&rsp, 0, sizeof(rsp));

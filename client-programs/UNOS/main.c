@@ -1466,8 +1466,8 @@ static void launch_sub_item(uint8_t cat, uint8_t idx) {
 static void music_toggle_play(void) __attribute__((noinline));
 static void music_step_track(uint8_t next) __attribute__((noinline));
 static void open_fs_entry(uint8_t idx);
-static uint16_t uapp_hub_mbox(uint8_t cmd, uint8_t arg1, uint16_t foff, uint8_t rl, uint8_t *buf, uint16_t *aux, uint8_t *up) __attribute__((noinline));
-static uint16_t uapp_hub_mbox(uint8_t cmd, uint8_t arg1, uint16_t foff, uint8_t rl, uint8_t *buf, uint16_t *aux, uint8_t *up) {
+static uint16_t uapp_hub_mbox(uint8_t cmd, uint8_t arg1, uint16_t foff, uint8_t *buf, uint16_t *aux, uint8_t *up) __attribute__((noinline));
+static uint16_t uapp_hub_mbox(uint8_t cmd, uint8_t arg1, uint16_t foff, uint8_t *buf, uint16_t *aux, uint8_t *up) {
     if (cmd == 16u) {
         if (arg1 == 0u || arg1 == 2u) {
             if (!arg1 && !foff && fs_drive_unfs) sd_load_root();
@@ -1617,12 +1617,6 @@ static uint16_t uapp_hub_mbox(uint8_t cmd, uint8_t arg1, uint16_t foff, uint8_t 
     case 23u:
         if (v < 6u) { buf[10] = 0; desk_pin_set(v, (const char *)(buf + 1u)); mark_dirty_rect(0, 0, 40, UZEOS_TASKBAR_Y); }
         break;
-    case 24u:
-        coproc_tx_frame(COPROC_CMD_LAN_PRINT, buf, rl);
-        if (coproc_recv_reply(COPROC_RSP_LAN_PRINT, 4000u) && ucp_rx.hdr.length >= 8u) {
-            memcpy(buf, ucp_avr_rx_payload(&ucp_rx), 8u); *up = 1u; return 8u;
-        }
-        return 0u;
     case 16u: radio_mode = 1u; if ((v != 0u) != music_playing) music_toggle_play(); break;
     case 17u: mail_unread = v; if (!v) net_unread = 0u; mark_dirty_taskbar(); break;
     case 18u: ra_set_mode(v); mark_dirty_taskbar(); break;
