@@ -36,6 +36,7 @@
 #include "coproc/un_coproc_avr.h"
 #include "coproc/un_coproc_boot.h"
 #include "coproc/un_pa7.h"
+#include "../common/emunet_party.h"
 #include "a800_io_vm_gen.h"
 #include "a800_os_gen.h"
 
@@ -50,11 +51,32 @@ extern volatile uint8_t sync_pulse;
 #define SLOT_LUT_C1           4u
 #define SLOT_LUT_C2           5u
 #define SLOT_LUT_C3           6u
+#define SLOT_RAM_HI           7u  /* Optional 32 KiB ($4000-$BFFF) on 64K hosts -> 64K 130XE/800XL! */
 
-#define U800_CART_MAX         16400ul /* up to 16 KiB + 16 B .CAR header */
+#define U800_RAM_HI_BYTES     32768u
+#define U800_CART_MAX         131088ul /* up to 128 KiB + 16 B .CAR header (XEGS/AtariMax/5200) */
+#define U800_SPIRAM_MAX       65536ul  /* SPI RAM Bank 1 capacity (64 KiB) */
 #define U800_FLASH_OS         0x00000ul /* Pages 0..3: 16K ATARIXL.ROM (or Page 3: 4K Clean-Room OS) */
 #define U800_FLASH_OS_4K      0x03000ul /* Page 3: $F000-$FFFF Clean-Room OS */
-#define U800_FLASH_CART       0x04000ul /* Pages 4..7: 8K/16K Cart ($8000-$BFFF) */
+#define U800_FLASH_BASIC      0x04000ul /* Pages 4..5: optional 8K ATARIBAS.ROM ($A000-$BFFF) */
+#define U800_FLASH_5200_BIOS  0x06000ul /* Page 6: 2K Atari 5200 BIOS ($F800-$FFFF, mirrored) */
+#define U800_FLASH_CART       0x08000ul /* Pages 8..39: up to 128 KiB Cart ROM */
+#define U800_FLASH_CART_PAGE  8u
+#define U800_FLASH_SCRATCH_SZ 163840ul  /* 40 pages (160 KiB): OS + BASIC + 5200 + 128K Cart */
+static uint32_t g_flash_base    = 0ul;
+static uint16_t g_flash_base_pg = 0u;
+
+/* Cartridge mapper types */
+#define MAP_NONE              0u
+#define MAP_STD_8K            1u
+#define MAP_STD_16K           2u
+#define MAP_XEGS              3u  /* 32K/64K/128K: $D500 wr -> 8K @ $8000, fixed last @ $A000 */
+#define MAP_MEGACART          4u  /* 16K..128K: $D500 wr -> 16K @ $8000-$BFFF */
+#define MAP_ATARIMAX          5u  /* AtariMax 128K / Williams 32K/64K: $D500+N -> 8K @ $A000 */
+#define MAP_5200_32K          6u  /* Atari 5200 32K flat ($4000-$BFFF) */
+#define MAP_5200_16K_1C       7u  /* Atari 5200 16K 1-chip ($4000-$7FFF & $8000-$BFFF) */
+#define MAP_5200_16K_2C       8u  /* Atari 5200 16K 2-chip ($4000/$6000 & $8000/$A000) */
+#define MAP_5200_8K           9u  /* Atari 5200 8K/4K mirrored */
 
 /* Browser Menu UI palette indices (U800_PAL_MENU) */
 #define COL_BLACK     0u
@@ -74,9 +96,9 @@ extern volatile uint8_t sync_pulse;
 #define COL_GREEN    14u
 #define COL_OLIVE    15u
 
-#define U800_RX_CAP     560u
+#define U800_RX_CAP     512u
 #define U800_FRAME_CYC  29868ul /* 1.7897725 MHz / 60 Hz NTSC VBI (262 * 114) */
-#define U800_MAX_ROMS   12u     /* +1 virtual "<ATARI BASIC>" entry */
+#define U800_MAX_ROMS   15u     /* +1 virtual "<ATARI BASIC>" entry */
 #define U800_MAX_PUB    8u
 #define U800_MAX_ROOMS  6u
 #define U800_NET_CHUNK  192u
@@ -107,7 +129,6 @@ extern volatile uint8_t sync_pulse;
 #define EN_C_ROM_STATUS   0x24u
 #define EN_C_ROM_CHUNK    0x25u
 #define EN_C_ROM_ACK      0x26u
-#define EN_C_SPECTATE     0x2Cu
 #define EN_C_INPUT        0x30u
 
 #define EN_S_HELLO_OK     0x81u
@@ -121,16 +142,14 @@ extern volatile uint8_t sync_pulse;
 #define EN_S_ROM_REQ      0xA4u
 #define EN_S_ROM_CHUNK    0xA5u
 #define EN_S_MATCH_START  0xA6u
-#define EN_S_SPEC_START   0xADu
 #define EN_S_STEP_INPUTS  0xB0u
 
 #define TAB_SD       0u
 #define TAB_PUBLIC   1u
 #define TAB_NETPLAY  2u
 
-#define NET_OFF        0u
-#define NET_PLAYING    1u
-#define NET_SPECTATING 2u
+#define NET_OFF      0u
+#define NET_PLAYING  1u
 
 #define NET_STEP_FRAMES 2u
 #define NET_LEAD_STEPS  2u
@@ -154,28 +173,25 @@ static uint8_t      g_seq = 1u;
 static uint8_t      g_cp_ready = 0u;
 static uint8_t      g_apu_ready = 0u;
 static uint8_t      g_has_sd_os = 0u;
+static uint8_t      g_has_basic_rom = 0u; /* 1=SD, 2=NET ATARIBAS.ROM (8K) */
+static uint8_t      g_has_5200_bios = 0u; /* 1=SD, 2=NET 5200.ROM (2K) */
+static uint8_t      g_has_64k = 0u;       /* 1 = 64 KiB arena (SLOT_RAM_HI 32K -> 64K 130XE/800XL!) */
+static uint8_t      g_is_5200 = 0u;       /* 1 = Atari 5200 mode ($C000/$D400/$E800 + 5200 BIOS) */
+static uint8_t      g_cart_mapper = MAP_NONE;
+static uint8_t      g_cart_banks = 0u;
 static uint8_t      g_has_cart = 0u;
 static uint8_t      g_is_xex = 0u;
 static uint8_t      g_emu_running = 0u;
 static uint8_t      g_init_err = 0u;
-static uint8_t      g_video_off = 0u;
-static uint8_t      g_has_wave2 = 0u;
-static uint8_t      g_async_inflight = 0u;
-static uint8_t      g_big_strip = 0u;
-static uint8_t      g_snap_saved = 0u;
-static uint32_t     g_snap_flash_off = 0x10000ul;
-static uint32_t     g_snap_gen = 0ul;
-static uint8_t      g_hud_toast = 0u;
-static uint8_t      g_hud_toast_tmr = 0u;
-static uint8_t      g_force_redraw = 0u;
-static uint32_t     g_os_flash_off = U800_FLASH_OS_4K;
-static uint32_t     g_cart_flash_off = U800_FLASH_CART;
 static uint8_t      g_dirty_strips[6];
 static uint8_t      g_scan_strip = 0u;
 static char         g_cart_name[13];
 static uint32_t     g_cart_size = 0ul;
 static uint32_t     g_cart_crc32 = 0ul;
 static uint16_t     g_prev_joy0 = 0u;
+static uint8_t      g_5200_pad_seq = 0u;
+static uint8_t      g_5200_pad_code = 0xFFu;
+static uint8_t      g_5200_pad_held = 0u;
 
 /* PS/2 Keyboard -> Atari POKEY KBCODE (ASCII for Clean-Room OS) */
 static uint8_t      g_kb_ps2_present = 0u;
@@ -199,7 +215,6 @@ typedef struct {
 typedef struct {
     uint8_t  id;
     uint8_t  players;
-    uint8_t  started;
     uint32_t size;
     uint32_t crc32;
     char     name[13];
@@ -250,58 +265,13 @@ static uint8_t g_sd_count = 0u; /* number of .A8/.CAR/.XEX files */
 static uint8_t g_sd_sel = 0u;   /* 0 = <ATARI BASIC>, 1..g_sd_count = SD carts/exes */
 
 /* =========================================================================
- * Low-level UART @ 9600 / 115200 / 1,789,772 bps + VBlank Guard
+ * Low-level UART Helpers + VBlank Guard
  * ========================================================================= */
-static __attribute__((unused)) void cp_uart_9600(void) {
-    UCSR0A = 0u; UBRR0H = 0u; UBRR0L = 185u;
-    UCSR0B = _BV(RXEN0) | _BV(TXEN0);
-    UCSR0C = _BV(UCSZ01) | _BV(UCSZ00);
-}
-
-static __attribute__((unused)) void cp_uart_115200(void) {
-    UCSR0A = _BV(U2X0); UBRR0H = 0u; UBRR0L = 30u;
-    UCSR0B = _BV(RXEN0) | _BV(TXEN0);
-    UCSR0C = _BV(UCSZ01) | _BV(UCSZ00);
-}
-
-static __attribute__((unused)) void cp_uart_1789k(void) {
-    UCSR0A = _BV(U2X0); UBRR0H = 0u; UBRR0L = 1u;
-    UCSR0B = _BV(RXEN0) | _BV(TXEN0);
-    UCSR0C = _BV(UCSZ01) | _BV(UCSZ00);
-}
-
 static void cp_put(void *u, uint8_t b) {
     (void)u;
     while (!(UCSR0A & _BV(UDRE0))) {}
     UCSR0A |= _BV(TXC0);
     UDR0 = b;
-}
-
-static __attribute__((unused)) void cp_tx_drain(void) {
-    while (!(UCSR0A & _BV(TXC0))) {}
-}
-
-static __attribute__((unused)) void cp_puts_P(const char *s) {
-    uint8_t c;
-    while ((c = pgm_read_byte(s++)) != 0u) cp_put(0, c);
-}
-
-static __attribute__((unused)) uint8_t cp_wait_substr_P(const char *needle_p, uint32_t spins) {
-    uint8_t matched = 0u;
-    uint8_t nlen = 0u;
-    while (pgm_read_byte(needle_p + nlen)) nlen++;
-    while (spins--) {
-        if (UCSR0A & _BV(RXC0)) {
-            uint8_t b = UDR0;
-            if (b == pgm_read_byte(needle_p + matched)) {
-                matched++;
-                if (matched == nlen) return 1u;
-            } else {
-                matched = (b == pgm_read_byte(needle_p)) ? 1u : 0u;
-            }
-        }
-    }
-    return 0u;
 }
 
 static uint8_t cp_next_seq(void) {
@@ -310,17 +280,15 @@ static uint8_t cp_next_seq(void) {
     return s;
 }
 
-static uint32_t crc32_update(uint32_t crc, const uint8_t *p, uint16_t n);
-
 static uint8_t cp_uart_safe_now(uint8_t allow_active) {
-    if (allow_active || g_video_off) return 1u;
+    if (allow_active) return 1u;
     uint8_t ph = sync_phase;
     uint8_t sp = sync_pulse;
-    return (uint8_t)(ph != 2u || sp <= 26u || sp >= 231u);
+    return (uint8_t)(ph != 2u || sp <= 16u || sp >= 231u);
 }
 
 static void cp_wait_uart_safe(uint8_t allow_active) {
-    if (allow_active || g_video_off) return;
+    if (allow_active) return;
     uint16_t guard = 0u;
     while (!cp_uart_safe_now(0u) && ++guard < 28000u) {}
 }
@@ -346,7 +314,7 @@ static uint8_t cp_send_cmd_flags(uint8_t op, uint8_t extra_flags,
                                  const void *pl, uint16_t len, uint8_t expect_rsp) {
     uint8_t seq = cp_next_seq();
     uint8_t fflags = (uint8_t)(COPROC_FLAG_NO_CRC | extra_flags);
-    cp_wait_uart_safe((uint8_t)(!expect_rsp));
+    cp_wait_uart_safe((uint8_t)(op == COPROC_CMD_CPU_STEP && !expect_rsp));
     while (UCSR0A & _BV(RXC0)) (void)UDR0;
     ucp_avr_tx_frame(op, seq, fflags, pl, len, cp_put, 0);
     if (!expect_rsp) return 1u;
@@ -360,7 +328,7 @@ static uint8_t cp_send_cmd(uint8_t op, const void *pl, uint16_t len, uint8_t exp
 static uint8_t cp_arena_upload_chunk(uint8_t slot, uint8_t buf_type, uint16_t off,
                                      uint16_t total, const uint8_t *src, uint16_t len,
                                      uint8_t no_ack) {
-    cp_wait_uart_safe(no_ack);
+    cp_wait_uart_safe(0u);
     uint8_t seq = cp_next_seq();
     uint16_t plen = (uint16_t)(sizeof(coproc_cmd_arena_load_t) + len);
     coproc_cmd_arena_load_t al;
@@ -382,12 +350,35 @@ static uint8_t cp_arena_upload_chunk(uint8_t slot, uint8_t buf_type, uint16_t of
     return cp_wait_rsp(COPROC_RSP_ACK, seq);
 }
 
+static uint8_t cp_flash_open_scratch(void) {
+    coproc_cmd_flash_slot_t fs;
+    memset(&fs, 0, sizeof(fs));
+    fs.op = COPROC_FSLOT_OP_OPEN;
+    memcpy_P(fs.tag, PSTR("U800SCR0"), 8u);
+    fs.byte_len = U800_FLASH_SCRATCH_SZ;
+    fs.crc32    = 0x800F5CA7ul;
+    for (uint8_t tries = 0u; tries < 2u; tries++) {
+        if (!cp_send_cmd(COPROC_CMD_FLASH_SLOT, &fs, sizeof(fs), COPROC_RSP_FLASH_SLOT)) return 0u;
+        if (g_rx.hdr.length < sizeof(coproc_rsp_flash_slot_t)) return 0u;
+        coproc_rsp_flash_slot_t rsp;
+        memcpy(&rsp, ucp_avr_rx_payload(&g_rx), sizeof(rsp));
+        if (rsp.status == COPROC_FSLOT_ST_MISS) {
+            g_flash_base    = rsp.flash_offset;
+            g_flash_base_pg = (uint16_t)(g_flash_base >> 12);
+            return 1u;
+        }
+        if (rsp.status == COPROC_FSLOT_ST_HIT) { fs.crc32 ^= 1ul; continue; }
+        return 0u;
+    }
+    return 0u;
+}
+
 static uint8_t cp_flash_write_chunk(uint32_t flash_off, const uint8_t *src, uint16_t len) {
     cp_wait_uart_safe(0u);
     uint8_t seq = cp_next_seq();
     uint16_t plen = (uint16_t)(sizeof(coproc_cmd_flash_write_t) + len);
     coproc_cmd_flash_write_t cmd;
-    cmd.flash_offset = flash_off;
+    cmd.flash_offset = g_flash_base + flash_off;
     cmd.byte_len     = len;
     cmd.reserved     = 0u;
     uint8_t hdr[COPROC_HDR_SIZE] = {
@@ -400,38 +391,6 @@ static uint8_t cp_flash_write_chunk(uint32_t flash_off, const uint8_t *src, uint
     for (uint8_t i = 0u; i < (uint8_t)sizeof(cmd); i++) cp_put(0, cp[i]);
     for (uint16_t i = 0u; i < len; i++) cp_put(0, src[i]);
     return cp_wait_rsp(COPROC_RSP_ACK, seq);
-}
-
-static uint8_t cp_flash_slot_open(const char *tag_p, uint32_t byte_len, uint32_t crc32,
-                                  uint32_t fallback_off, uint32_t *out_off, uint8_t *out_st) {
-    coproc_cmd_flash_slot_t req;
-    memset(&req, 0, sizeof(req));
-    req.op = COPROC_FSLOT_OP_OPEN;
-    memcpy_P(req.tag, tag_p, 8u);
-    req.byte_len = byte_len;
-    req.crc32    = crc32;
-    if (!cp_send_cmd(COPROC_CMD_FLASH_SLOT, &req, sizeof(req), COPROC_RSP_FLASH_SLOT) ||
-        g_rx.hdr.length < sizeof(coproc_rsp_flash_slot_t)) {
-        *out_off = fallback_off;
-        *out_st  = COPROC_FSLOT_ST_MISS;
-        return 1u;
-    }
-    coproc_rsp_flash_slot_t rsp;
-    memcpy(&rsp, ucp_avr_rx_payload(&g_rx), sizeof(rsp));
-    if (rsp.status != COPROC_FSLOT_ST_HIT && rsp.status != COPROC_FSLOT_ST_MISS) return 0u;
-    *out_off = rsp.flash_offset;
-    *out_st  = rsp.status;
-    return 1u;
-}
-
-static void cp_flash_slot_commit(const char *tag_p, uint32_t byte_len, uint32_t crc32) {
-    coproc_cmd_flash_slot_t req;
-    memset(&req, 0, sizeof(req));
-    req.op = COPROC_FSLOT_OP_COMMIT;
-    memcpy_P(req.tag, tag_p, 8u);
-    req.byte_len = byte_len;
-    req.crc32    = crc32;
-    (void)cp_send_cmd(COPROC_CMD_FLASH_SLOT, &req, sizeof(req), COPROC_RSP_FLASH_SLOT);
 }
 
 /* =========================================================================
@@ -615,10 +574,14 @@ static void fb_draw_hud_bar(void) {
     char line[27];
     memset(line, ' ', 26);
     line[26] = '\0';
-    if (g_net_state == NET_SPECTATING) {
-        memcpy_P(line + 0, PSTR("SPC "), 4);
-    } else if (g_net_state == NET_PLAYING) {
+    if (g_net_state == NET_PLAYING) {
         memcpy_P(line + 0, g_net_seat ? PSTR("P2  ") : PSTR("P1  "), 4);
+    } else if (g_is_5200) {
+        memcpy_P(line + 0, PSTR("5200"), 4);
+    } else if (g_cart_mapper == MAP_XEGS || g_cart_mapper == MAP_ATARIMAX || g_cart_mapper == MAP_MEGACART) {
+        memcpy_P(line + 0, PSTR("XEGS"), 4);
+    } else if (g_has_64k) {
+        memcpy_P(line + 0, PSTR("130X"), 4);
     } else {
         memcpy_P(line + 0, PSTR("800X"), 4);
     }
@@ -628,13 +591,7 @@ static void fb_draw_hud_bar(void) {
     } else {
         memcpy_P(line + 5, PSTR("READY"), 5);
     }
-    if (g_hud_toast == 1u) {
-        memcpy_P(line + 18, PSTR("SAVED!  "), 8);
-    } else if (g_hud_toast == 2u) {
-        memcpy_P(line + 18, PSTR("LOADED! "), 8);
-    } else {
-        memcpy_P(line + 18, (g_net_state != NET_OFF) ? PSTR("SEL:EXIT") : PSTR("SEL:MENU"), 8);
-    }
+    memcpy_P(line + 18, (g_net_state == NET_PLAYING) ? PSTR("SEL:EXIT") : PSTR("SEL:MENU"), 8);
 
     uint8_t pair_bg = (uint8_t)((c_bg << 4) | c_bg);
     for (uint8_t ry = 0u; ry < 14u; ry++) {
@@ -719,17 +676,6 @@ static uint8_t adpcm4_decode_nib(uint8_t code) {
     return g_adpcm_accum;
 }
 
-static void adpcm4_decode_buf(volatile uint8_t *dst, uint16_t samples,
-                              const uint8_t *enc, uint16_t avail) {
-    uint16_t out = 0u;
-    for (uint16_t i = 0u; i < avail && out < samples; i++) {
-        uint8_t b = enc[i];
-        dst[out++] = adpcm4_decode_nib((uint8_t)(b & 0x0Fu));
-        if (out < samples) dst[out++] = adpcm4_decode_nib((uint8_t)(b >> 4));
-    }
-    while (out < samples) dst[out++] = 128u;
-}
-
 void UosCoprocAudioRender(volatile uint8_t *dst, uint16_t samples) {
     if (!g_cp_ready || !g_apu_ready || !g_emu_running) {
         for (uint16_t i = 0u; i < samples; i++) dst[i] = 128u;
@@ -749,8 +695,15 @@ void UosCoprocAudioRender(volatile uint8_t *dst, uint16_t samples) {
         for (uint16_t i = 0u; i < samples; i++) dst[i] = 128u;
         return;
     }
-    adpcm4_decode_buf(dst, samples, pl + sizeof(coproc_rsp_apu_pcm_t),
-                      (uint16_t)(plen - sizeof(coproc_rsp_apu_pcm_t)));
+    const uint8_t *enc = pl + sizeof(coproc_rsp_apu_pcm_t);
+    uint16_t avail = (uint16_t)(plen - sizeof(coproc_rsp_apu_pcm_t));
+    uint16_t out = 0u;
+    for (uint16_t i = 0u; i < avail && out < samples; i++) {
+        uint8_t b = enc[i];
+        dst[out++] = adpcm4_decode_nib((uint8_t)(b & 0x0Fu));
+        if (out < samples) dst[out++] = adpcm4_decode_nib((uint8_t)(b >> 4));
+    }
+    while (out < samples) dst[out++] = 128u;
 }
 
 /* =========================================================================
@@ -771,14 +724,14 @@ static uint8_t cp_upload_os_and_luts(void) {
                                    A800_IO_VM_CODE_BYTES, g_io_buf, n, 0u)) return 0u;
     }
 
-    /* 3. Upload SLOT_FONT4 (4x8 Atari font = 1024 B) and SLOT_FONT8 (8x8 Atari font = 1024 B) */
+    /* 3. Upload SLOT_FONT4 (4x8 Atari font = 1024 B) and SLOT_FONT8 (8x8 Mode 6/7 = 512 B) */
     for (uint16_t off = 0u; off < 1024u; off += 256u) {
         memcpy_P(g_io_buf, a800_font4 + off, 256u);
         if (!cp_arena_upload_chunk(SLOT_FONT4, COPROC_BUF_RAW, off, 1024u, g_io_buf, 256u, 0u)) return 0u;
     }
-    for (uint16_t off = 0u; off < 1024u; off += 256u) {
+    for (uint16_t off = 0u; off < 512u; off += 256u) {
         memcpy_P(g_io_buf, a800_font8 + off, 256u);
-        if (!cp_arena_upload_chunk(SLOT_FONT8, COPROC_BUF_RAW, off, 1024u, g_io_buf, 256u, 0u)) return 0u;
+        if (!cp_arena_upload_chunk(SLOT_FONT8, COPROC_BUF_RAW, off, 512u, g_io_buf, 256u, 0u)) return 0u;
     }
 
     /* 4. Generate & upload 2bpp -> 1bpp color masks (SLOT_LUT_C1..C3, 256 B each) */
@@ -794,53 +747,119 @@ static uint8_t cp_upload_os_and_luts(void) {
                                    COPROC_BUF_RAW, 0u, 256u, g_io_buf, 256u, 0u)) return 0u;
     }
 
-    /* 5. Load real 16 KiB ATARIXL.ROM from SD (or keep NET-synced OS), else Clean-Room 4 KiB Atari OS */
+    /* 5. Allocate optional 32 KiB high RAM ($4000-$BFFF) on 64K hosts (130XE / 800XL 64K!) */
+    if (g_has_64k) {
+        memset(g_io_buf, 0, 16u);
+        if (!cp_arena_upload_chunk(SLOT_RAM_HI, COPROC_BUF_RAW, 0u,
+                                   U800_RAM_HI_BYTES, g_io_buf, 4u, 0u)) {
+            g_has_64k = 0u;
+        }
+    }
+
+    /* 6. Load real 16 KiB ATARIXL.ROM from SD (or keep NET-synced OS), else Clean-Room 4 KiB OS */
     if (g_has_sd_os == 2u) {
-        /* Already synced from uzenet-emunet into g_os_flash_off */
+        /* Already synced from uzenet-emunet into U800_FLASH_OS */
     } else if (g_sd_ok && sd_open_safe("ATARIXL.ROM") == FR_OK && g_fs.fsize == 16384ul) {
         g_has_sd_os = 0u;
-        uint32_t crc = 0xFFFFFFFFul;
         for (uint16_t off = 0u; off < 16384u; off += 256u) {
             UINT br = 0u;
             if (sd_read_safe(g_io_buf, 256u, &br) != FR_OK || br != 256u) return 0u;
-            crc = crc32_update(crc, g_io_buf, 256u);
-        }
-        crc = ~crc;
-        uint8_t fst = COPROC_FSLOT_ST_MISS;
-        if (!cp_flash_slot_open(PSTR("U800OS16"), 16384ul, crc, U800_FLASH_OS, &g_os_flash_off, &fst)) return 0u;
-        if (fst != COPROC_FSLOT_ST_HIT) {
-            if (sd_open_safe("ATARIXL.ROM") != FR_OK) return 0u;
-            for (uint16_t off = 0u; off < 16384u; off += 256u) {
-                UINT br = 0u;
-                if (sd_read_safe(g_io_buf, 256u, &br) != FR_OK || br != 256u) return 0u;
-                if (!cp_flash_write_chunk(g_os_flash_off + off, g_io_buf, 256u)) return 0u;
-            }
-            cp_flash_slot_commit(PSTR("U800OS16"), 16384ul, crc);
+            if (!cp_flash_write_chunk(U800_FLASH_OS + off, g_io_buf, 256u)) return 0u;
         }
         g_has_sd_os = 1u;
     } else {
         g_has_sd_os = 0u;
-        uint32_t crc = 0xFFFFFFFFul;
         for (uint16_t off = 0u; off < 4096u; off += 256u) {
             memcpy_P(g_io_buf, a800_os_rom + off, 256u);
-            crc = crc32_update(crc, g_io_buf, 256u);
+            if (!cp_flash_write_chunk(U800_FLASH_OS_4K + off, g_io_buf, 256u)) return 0u;
         }
-        crc = ~crc;
-        uint8_t fst = COPROC_FSLOT_ST_MISS;
-        if (!cp_flash_slot_open(PSTR("U800OS04"), 4096ul, crc, U800_FLASH_OS_4K, &g_os_flash_off, &fst)) return 0u;
-        if (fst != COPROC_FSLOT_ST_HIT) {
-            for (uint16_t off = 0u; off < 4096u; off += 256u) {
-                memcpy_P(g_io_buf, a800_os_rom + off, 256u);
-                if (!cp_flash_write_chunk(g_os_flash_off + off, g_io_buf, 256u)) return 0u;
+    }
+
+    /* 7. Load optional 8 KiB ATARIBAS.ROM from SD (if not already NET-synced) */
+    if (g_has_basic_rom != 2u) {
+        g_has_basic_rom = 0u;
+        if (g_sd_ok && sd_open_safe("ATARIBAS.ROM") == FR_OK && g_fs.fsize == 8192ul) {
+            uint8_t bok = 1u;
+            for (uint16_t off = 0u; off < 8192u && bok; off += 256u) {
+                UINT br = 0u;
+                if (sd_read_safe(g_io_buf, 256u, &br) != FR_OK || br != 256u) bok = 0u;
+                else if (!cp_flash_write_chunk(U800_FLASH_BASIC + off, g_io_buf, 256u)) bok = 0u;
             }
-            cp_flash_slot_commit(PSTR("U800OS04"), 4096ul, crc);
+            if (bok) g_has_basic_rom = 1u;
+        }
+    }
+
+    /* 8. Load 2 KiB Atari 5200 BIOS (real 5200.ROM from SD/NET, else Clean-Room a5200_bios_rom) */
+    if (g_has_5200_bios == 2u) {
+        /* Already synced into U800_FLASH_5200_BIOS */
+    } else if (g_sd_ok && sd_open_safe("5200.ROM") == FR_OK && g_fs.fsize == 2048ul) {
+        g_has_5200_bios = 0u;
+        uint8_t ok52 = 1u;
+        for (uint16_t off = 0u; off < 2048u && ok52; off += 256u) {
+            UINT br = 0u;
+            if (sd_read_safe(g_io_buf, 256u, &br) != FR_OK || br != 256u) ok52 = 0u;
+            else if (!cp_flash_write_chunk(U800_FLASH_5200_BIOS + off, g_io_buf, 256u) ||
+                     !cp_flash_write_chunk(U800_FLASH_5200_BIOS + 2048ul + off, g_io_buf, 256u)) ok52 = 0u;
+        }
+        if (ok52) g_has_5200_bios = 1u;
+    }
+    if (g_has_5200_bios == 0u) {
+        for (uint16_t off = 0u; off < 2048u; off += 256u) {
+            memcpy_P(g_io_buf, a5200_bios_rom + off, 256u);
+            if (!cp_flash_write_chunk(U800_FLASH_5200_BIOS + off, g_io_buf, 256u)) return 0u;
+            if (!cp_flash_write_chunk(U800_FLASH_5200_BIOS + 2048ul + off, g_io_buf, 256u)) return 0u;
         }
     }
     return 1u;
 }
 
+static uint8_t u800_cfg_flags(uint8_t force_redraw) {
+    return (uint8_t)((force_redraw ? 0x01u : 0u) |
+                     (g_has_cart ? 0x02u : 0u) |
+                     (g_is_xex ? 0x04u : 0u) |
+                     (g_is_5200 ? 0x08u : 0u) |
+                     ((g_has_64k && !g_is_5200) ? 0x10u : 0u) |
+                     ((g_has_basic_rom && !g_is_5200) ? 0x20u : 0u) |
+                     ((g_has_sd_os && !g_is_5200) ? 0x40u : 0u));
+}
+
 static uint8_t cp_reset_u800_cpu(void) {
-    /* 1. Configure 6502C 16 x 4 KiB CPU_MEM_MAP */
+    /* 1. Clear or configure declarative COPROC_CMD_CPU_BANK_MAP ($D500-$D5FF) */
+    {
+        struct { coproc_cmd_cpu_bank_map_t hdr; coproc_bank_rule_t r; } bm;
+        memset(&bm, 0, sizeof(bm));
+        if (!g_is_5200 && g_has_cart && g_cart_banks > 1u &&
+            (g_cart_mapper == MAP_XEGS || g_cart_mapper == MAP_MEGACART || g_cart_mapper == MAP_ATARIMAX)) {
+            bm.hdr.rule_count = 1u;
+            bm.r.wr_lo        = 0xD500u;
+            bm.r.bank_mask    = (uint16_t)(g_cart_banks - 1u);
+            bm.r.bank_base    = (uint16_t)(g_flash_base_pg + U800_FLASH_CART_PAGE);
+            bm.r.val_shift    = 0u;
+            bm.r.cur_bank     = 0u;
+            if (g_cart_mapper == MAP_XEGS) {
+                bm.r.wr_hi     = 0xD5FFu;
+                bm.r.win_lo    = 0x8000u;
+                bm.r.win_pages = 2u; /* 8 KiB switched @ $8000-$9FFF */
+                bm.r.flags     = COPROC_BANK_FLAG_ENABLE | COPROC_BANK_FLAG_SWALLOW_WR;
+            } else if (g_cart_mapper == MAP_MEGACART) {
+                bm.r.wr_hi     = 0xD5FFu;
+                bm.r.win_lo    = 0x8000u;
+                bm.r.win_pages = 4u; /* 16 KiB switched @ $8000-$BFFF */
+                bm.r.flags     = COPROC_BANK_FLAG_ENABLE | COPROC_BANK_FLAG_SWALLOW_WR;
+            } else { /* MAP_ATARIMAX / Williams */
+                bm.r.wr_hi     = (uint16_t)(0xD500u + (uint16_t)(g_cart_banks - 1u));
+                bm.r.win_lo    = 0xA000u;
+                bm.r.win_pages = 2u; /* 8 KiB switched @ $A000-$BFFF */
+                bm.r.flags     = COPROC_BANK_FLAG_ENABLE | COPROC_BANK_FLAG_SWALLOW_WR |
+                                 COPROC_BANK_FLAG_ON_READ | COPROC_BANK_FLAG_ADDR_IDX;
+            }
+            if (!cp_send_cmd(COPROC_CMD_CPU_BANK_MAP, &bm, sizeof(bm), COPROC_RSP_ACK)) return 0u;
+        } else {
+            if (!cp_send_cmd(COPROC_CMD_CPU_BANK_MAP, &bm.hdr, sizeof(bm.hdr), COPROC_RSP_ACK)) return 0u;
+        }
+    }
+
+    /* 2. Configure 6502C 16 x 4 KiB CPU_MEM_MAP */
     {
         struct { coproc_cmd_cpu_mem_map_t h; coproc_mem_region_t r[16]; } mm;
         memset(&mm, 0, sizeof(mm));
@@ -855,37 +874,101 @@ static uint8_t cp_reset_u800_cpu(void) {
             mm.r[p].slot_id  = SLOT_VM_DATA;
             mm.r[p].slot_off = (uint16_t)(A800_IO_VM_atari_ram + (uint16_t)p * 4096u);
         }
-        /* $8000-$BFFF: optional 8K/16K Cartridge ROM in SPI Flash */
-        if (g_has_cart) {
-            uint16_t cbase = (uint16_t)(g_cart_flash_off >> 12);
-            for (uint8_t p = 0u; p < 4u; p++) {
-                mm.r[8u + p].kind     = COPROC_MAP_FLASH_RO;
-                mm.r[8u + p].slot_off = (uint16_t)(cbase + p);
+
+        if (g_is_5200) {
+            /* Atari 5200: $4000-$BFFF Cartridge ROM + $F000-$FFFF 5200 BIOS (page 6) */
+            if (g_cart_mapper == MAP_5200_32K) {
+                for (uint8_t p = 0u; p < 8u; p++) {
+                    mm.r[4u + p].kind = COPROC_MAP_FLASH_RO;
+                    mm.r[4u + p].slot_off = (uint16_t)(g_flash_base_pg + U800_FLASH_CART_PAGE + p);
+                }
+            } else if (g_cart_mapper == MAP_5200_16K_2C) {
+                static const uint8_t m2c[8] PROGMEM = { 0u, 1u, 0u, 1u, 2u, 3u, 2u, 3u };
+                for (uint8_t p = 0u; p < 8u; p++) {
+                    mm.r[4u + p].kind = COPROC_MAP_FLASH_RO;
+                    mm.r[4u + p].slot_off = (uint16_t)(g_flash_base_pg + U800_FLASH_CART_PAGE + pgm_read_byte(&m2c[p]));
+                }
+            } else if (g_cart_mapper == MAP_5200_8K) {
+                for (uint8_t p = 0u; p < 8u; p++) {
+                    mm.r[4u + p].kind = COPROC_MAP_FLASH_RO;
+                    mm.r[4u + p].slot_off = (uint16_t)(g_flash_base_pg + U800_FLASH_CART_PAGE + (p & 1u));
+                }
+            } else { /* MAP_5200_16K_1C */
+                for (uint8_t p = 0u; p < 8u; p++) {
+                    mm.r[4u + p].kind = COPROC_MAP_FLASH_RO;
+                    mm.r[4u + p].slot_off = (uint16_t)(g_flash_base_pg + U800_FLASH_CART_PAGE + (p & 3u));
+                }
             }
-        }
-        /* $C000-$FFFF: Atari 800XL OS ROM ($D000-$D7FF trapped by IO_HOOK_VM) */
-        {
-            uint16_t obase = (uint16_t)(g_os_flash_off >> 12);
+            mm.r[15].kind = COPROC_MAP_FLASH_RO;
+            mm.r[15].slot_off = (uint16_t)(g_flash_base_pg + (U800_FLASH_5200_BIOS >> 12));
+        } else {
+            /* Atari 800XL / 130XE (64K) / XEGS: optional 32 KiB High RAM at $4000-$BFFF */
+            if (g_has_64k) {
+                for (uint8_t p = 0u; p < 8u; p++) {
+                    mm.r[4u + p].kind     = COPROC_MAP_ARENA_RW;
+                    mm.r[4u + p].slot_id  = SLOT_RAM_HI;
+                    mm.r[4u + p].slot_off = (uint16_t)p * 4096u;
+                }
+            }
+            /* Overlay Cartridge ROM (or optional ATARIBAS.ROM at $A000-$BFFF) */
+            if (g_has_cart) {
+                if (g_cart_mapper == MAP_STD_8K) {
+                    mm.r[10].kind = COPROC_MAP_FLASH_RO; mm.r[10].slot_off = (uint16_t)(g_flash_base_pg + U800_FLASH_CART_PAGE);
+                    mm.r[11].kind = COPROC_MAP_FLASH_RO; mm.r[11].slot_off = (uint16_t)(g_flash_base_pg + U800_FLASH_CART_PAGE + 1u);
+                    if (!g_has_64k) {
+                        mm.r[8].kind = COPROC_MAP_FLASH_RO; mm.r[8].slot_off = (uint16_t)(g_flash_base_pg + U800_FLASH_CART_PAGE);
+                        mm.r[9].kind = COPROC_MAP_FLASH_RO; mm.r[9].slot_off = (uint16_t)(g_flash_base_pg + U800_FLASH_CART_PAGE + 1u);
+                    }
+                } else if (g_cart_mapper == MAP_ATARIMAX) {
+                    /* Banked 8K @ $A000-$BFFF: slot_off=0 because bank_rule adds bank_base + cur_bank*2 + (vpage-10) */
+                    mm.r[10].kind = COPROC_MAP_FLASH_RO; mm.r[10].slot_off = 0u;
+                    mm.r[11].kind = COPROC_MAP_FLASH_RO; mm.r[11].slot_off = 0u;
+                } else if (g_cart_mapper == MAP_XEGS) {
+                    /* Banked 8K @ $8000-$9FFF (slot_off=0) + fixed last 8K @ $A000-$BFFF */
+                    uint16_t last_pg = (uint16_t)(g_flash_base_pg + U800_FLASH_CART_PAGE + (uint16_t)(g_cart_banks - 1u) * 2u);
+                    mm.r[8].kind  = COPROC_MAP_FLASH_RO; mm.r[8].slot_off  = 0u;
+                    mm.r[9].kind  = COPROC_MAP_FLASH_RO; mm.r[9].slot_off  = 0u;
+                    mm.r[10].kind = COPROC_MAP_FLASH_RO; mm.r[10].slot_off = last_pg;
+                    mm.r[11].kind = COPROC_MAP_FLASH_RO; mm.r[11].slot_off = (uint16_t)(last_pg + 1u);
+                } else if (g_cart_mapper == MAP_MEGACART) {
+                    /* Banked 16K @ $8000-$BFFF (slot_off=0) */
+                    for (uint8_t p = 0u; p < 4u; p++) {
+                        mm.r[8u + p].kind     = COPROC_MAP_FLASH_RO;
+                        mm.r[8u + p].slot_off = 0u;
+                    }
+                } else { /* MAP_STD_16K */
+                    for (uint8_t p = 0u; p < 4u; p++) {
+                        mm.r[8u + p].kind     = COPROC_MAP_FLASH_RO;
+                        mm.r[8u + p].slot_off = (uint16_t)(g_flash_base_pg + U800_FLASH_CART_PAGE + p);
+                    }
+                }
+            } else if (g_has_basic_rom && !g_is_xex) {
+                mm.r[10].kind = COPROC_MAP_FLASH_RO; mm.r[10].slot_off = (uint16_t)(g_flash_base_pg + 4u);
+                mm.r[11].kind = COPROC_MAP_FLASH_RO; mm.r[11].slot_off = (uint16_t)(g_flash_base_pg + 5u);
+            }
+            /* $C000-$FFFF: Atari 800XL/130XE OS ROM ($D000-$D4FF trapped by IO_HOOK_VM) */
             if (g_has_sd_os) {
-                mm.r[12].kind = COPROC_MAP_FLASH_RO; mm.r[12].slot_off = obase;
-                mm.r[14].kind = COPROC_MAP_FLASH_RO; mm.r[14].slot_off = (uint16_t)(obase + 2u);
-                mm.r[15].kind = COPROC_MAP_FLASH_RO; mm.r[15].slot_off = (uint16_t)(obase + 3u);
-            } else {
-                mm.r[15].kind = COPROC_MAP_FLASH_RO; mm.r[15].slot_off = obase;
+                mm.r[12].kind = COPROC_MAP_FLASH_RO; mm.r[12].slot_off = (uint16_t)(g_flash_base_pg + 0u);
+                mm.r[14].kind = COPROC_MAP_FLASH_RO; mm.r[14].slot_off = (uint16_t)(g_flash_base_pg + 2u);
             }
+            mm.r[15].kind = COPROC_MAP_FLASH_RO; mm.r[15].slot_off = (uint16_t)(g_flash_base_pg + 3u);
         }
         if (!cp_send_cmd(COPROC_CMD_CPU_MEM_MAP, &mm, sizeof(mm), COPROC_RSP_ACK)) return 0u;
     }
 
-    /* 2. Seed host_io[6] (has_cart | keep_ram_on_init for .XEX) BEFORE VM INIT_TICK */
+    /* 3. Seed host_io[6] (machine mode + cart/64K/BASIC/OS flags) & host_io[12..13] (flash base page) BEFORE VM INIT_TICK */
     {
-        uint8_t cfg = (uint8_t)((g_has_cart ? 2u : 0u) | (g_is_xex ? 4u : 0u));
+        uint8_t cfg = u800_cfg_flags(0u);
         if (!cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW,
                                    (uint16_t)(A800_IO_VM_host_io + 6u),
                                    A800_IO_VM_DATA_BYTES, &cfg, 1u, 0u)) return 0u;
+        uint8_t fb_le[2] = { (uint8_t)(g_flash_base_pg & 0xFFu), (uint8_t)(g_flash_base_pg >> 8) };
+        if (!cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW,
+                                   (uint16_t)(A800_IO_VM_host_io + 12u),
+                                   A800_IO_VM_DATA_BYTES, fb_le, 2u, 0u)) return 0u;
     }
 
-    /* 3. Reset generic MOS 6502 core FIRST (init_pc=0xFFFF reads $FFFC/$FFFD reset vector!) */
+    /* 4. Reset generic MOS 6502 core FIRST (init_pc=0xFFFF reads $FFFC/$FFFD reset vector!) */
     {
         coproc_cmd_cpu_config_t cc;
         cc.cpu_kind = COPROC_CPU_6502;
@@ -896,14 +979,14 @@ static uint8_t cp_reset_u800_cpu(void) {
         if (!cp_send_cmd(COPROC_CMD_CPU_CONFIG, &cc, sizeof(cc), COPROC_RSP_ACK)) return 0u;
     }
 
-    /* 4. Install vmcc IO_HOOK_VM on $D000-$D7FF AFTER CPU_CONFIG so INIT_TICK stays armed! */
+    /* 5. Install vmcc IO_HOOK_VM: $C000-$EFFF (5200) or $D000-$D4FF (800XL/130XE/XEGS -> $D500 banks!) */
     {
         coproc_cmd_cpu_io_hook_t ih;
         memset(&ih, 0, sizeof(ih));
         ih.mode       = COPROC_IO_HOOK_VM;
         ih.flags      = COPROC_IO_HOOK_FLAG_VM_RESET | COPROC_IO_HOOK_FLAG_INIT_TICK;
-        ih.io_lo      = 0xD000u;
-        ih.io_hi      = 0xD7FFu;
+        ih.io_lo      = g_is_5200 ? 0xC000u : 0xD000u;
+        ih.io_hi      = g_is_5200 ? 0xEFFFu : 0xD4FFu;
         ih.code_slot  = SLOT_VM_CODE;
         ih.data_slot  = SLOT_VM_DATA;
         ih.entry_pc   = A800_IO_VM_ENTRY_main;
@@ -922,27 +1005,28 @@ static uint8_t cp_reset_u800_cpu(void) {
     g_adpcm_accum = 0x80u;
     g_kb_code = 0xFFu;
     g_kb_seq = 0u;
+    g_5200_pad_seq = 0u;
+    g_5200_pad_code = 0xFFu;
+    g_5200_pad_held = 0u;
     return 1u;
 }
 
-
 static uint8_t u800_coproc_init(void) {
-    ucp_avr_rx_init(&g_rx, g_rx_buf, U800_RX_CAP);
-    g_video_off = 1u;
-    SetRenderingParameters(FIRST_RENDER_LINE, 0u);
+    /* One-shot binary open v2: negotiates 29..64 KiB arena (64K 130XE/XL on 64K hosts, 30K on ESP8266!) */
     ucp_boot_pong_t pong;
-    uint8_t br = ucp_boot_open(UCP_BAUD_1790K, 20u, 30u, COPROC_OPEN_FLAG_AUTO_BORROW, &pong);
+    memset(&pong, 0, sizeof(pong));
+    uint8_t br = ucp_boot_open(UCP_BAUD_1790K, 29u, 64u, COPROC_OPEN_FLAG_AUTO_BORROW, &pong);
     if (br != UCP_BOOT_OK) {
         g_init_err = br;
-        g_video_off = 0u;
-        SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
         return 0u;
     }
-
+    g_has_64k = (pong.arena_cap >= 62400ul) ? 1u : 0u;
+    ucp_avr_rx_init(&g_rx, g_rx_buf, U800_RX_CAP);
 
     SetRenderingParameters(FIRST_RENDER_LINE, 0u);
 
-    ucp_boot_send_noack(COPROC_CMD_ARENA_RESET, 0, 0u);
+    if (!cp_send_cmd(COPROC_CMD_ARENA_RESET, 0, 0u, COPROC_RSP_ACK)) { g_init_err = 4u; goto fail; }
+    (void)cp_flash_open_scratch();
 
     coproc_cmd_fb_config_t fc;
     memset(&fc, 0, sizeof(fc));
@@ -950,7 +1034,7 @@ static uint8_t u800_coproc_init(void) {
     fc.height  = 192u;
     fc.out_fmt = COPROC_FMT_4BPP;
     fc.flags   = COPROC_FB_FLAG_PACKED_4BPP;
-    ucp_boot_send_noack(COPROC_CMD_FB_CONFIG, &fc, sizeof(fc));
+    if (!cp_send_cmd(COPROC_CMD_FB_CONFIG, &fc, sizeof(fc), COPROC_RSP_ACK)) { g_init_err = 5u; goto fail; }
 
     /* Configure 4 generic APU voices for POKEY 4-channel audio (PULSE + LFSR @ 15,734 Hz) */
     coproc_cmd_apu_config_t ac;
@@ -968,23 +1052,11 @@ static uint8_t u800_coproc_init(void) {
 
     if (!cp_upload_os_and_luts()) { g_init_err = 6u; goto fail; }
 
-    /* Probe Wave 2 FRAME_SYNC support (graceful Wave 1 fallback on older firmware) */
-    {
-        coproc_cmd_frame_sync_t probe;
-        memset(&probe, 0, sizeof(probe));
-        probe.strip_lines = 4u;
-        probe.pack_mode   = COPROC_FB_PACK_DIRTY_RLE;
-        probe.max_bytes   = 64u;
-        g_has_wave2 = cp_send_cmd(COPROC_CMD_FRAME_SYNC, &probe, sizeof(probe), COPROC_RSP_FRAME_SYNC) ? 1u : 0u;
-    }
-
-    g_video_off = 0u;
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     g_cp_ready = 1u;
     return 1u;
 
 fail:
-    g_video_off = 0u;
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return 0u;
 }
@@ -1023,36 +1095,39 @@ static void wr_le32(uint8_t *p, uint32_t v) {
 static uint8_t load_basic_only(void) {
     if (!g_cp_ready) return 0u;
     WaitVsync(1u);
-    g_video_off = 1u;
     SetRenderingParameters(FIRST_RENDER_LINE, 0u);
     uos_spi_video_request = 0u;
     uos_spi_video_active  = 0u;
 
     g_has_cart = 0u;
     g_is_xex = 0u;
+    g_is_5200 = 0u;
+    g_cart_mapper = MAP_NONE;
+    g_cart_banks = 0u;
     g_cart_size = 0ul;
     g_cart_crc32 = 0ul;
-    g_snap_saved = 0u;
-    g_async_inflight = 0u;
-    g_big_strip = 0u;
-    g_force_redraw = 0u;
     uint8_t ok = cp_reset_u800_cpu();
     if (ok) {
         strcpy_P(g_cart_name, PSTR("ATARI BASIC"));
         g_emu_running = 1u;
     }
-    g_video_off = 0u;
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
 }
 
 static uint8_t upload_xex_segments_from_spiram(uint32_t fsize) {
-    /* Zero 16 KiB Atari RAM in SLOT_VM_DATA first */
+    /* Zero 16 KiB base RAM + optional 32 KiB high RAM ($4000-$BFFF) first */
     memset(g_io_buf, 0, 256u);
     for (uint16_t off = 0u; off < 16384u; off += 256u) {
         if (!cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW,
                                    (uint16_t)(A800_IO_VM_atari_ram + off),
                                    A800_IO_VM_DATA_BYTES, g_io_buf, 256u, 0u)) return 0u;
+    }
+    if (g_has_64k) {
+        for (uint16_t off = 0u; off < U800_RAM_HI_BYTES; off += 256u) {
+            if (!cp_arena_upload_chunk(SLOT_RAM_HI, COPROC_BUF_RAW, off,
+                                       U800_RAM_HI_BYTES, g_io_buf, 256u, 0u)) return 0u;
+        }
     }
     uint32_t pos = 0ul;
     uint8_t segs = 0u;
@@ -1080,6 +1155,11 @@ static uint8_t upload_xex_segments_from_spiram(uint32_t fsize) {
                 if (!cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW,
                                            (uint16_t)(A800_IO_VM_atari_ram + dst),
                                            A800_IO_VM_DATA_BYTES, g_io_buf, wn, 0u)) return 0u;
+            } else if (g_has_64k && dst >= 16384ul && dst < 49152ul) {
+                uint16_t wn = (dst + n <= 49152ul) ? n : (uint16_t)(49152ul - dst);
+                if (!cp_arena_upload_chunk(SLOT_RAM_HI, COPROC_BUF_RAW,
+                                           (uint16_t)(dst - 16384ul),
+                                           U800_RAM_HI_BYTES, g_io_buf, wn, 0u)) return 0u;
             }
             done += n;
         }
@@ -1089,77 +1169,133 @@ static uint8_t upload_xex_segments_from_spiram(uint32_t fsize) {
     return (segs > 0u) ? 1u : 0u;
 }
 
+static void classify_atari_rom(const uint8_t hdr16[16], uint32_t fsize, const char *fname,
+                               uint32_t *out_src_off, uint32_t *out_pay_sz,
+                               uint8_t *out_is_xex, uint8_t *out_is_5200,
+                               uint8_t *out_mapper, uint8_t *out_banks) {
+    *out_src_off = 0ul;
+    *out_pay_sz  = fsize;
+    *out_is_xex  = 0u;
+    *out_is_5200 = 0u;
+    *out_mapper  = MAP_STD_8K;
+    *out_banks   = 1u;
+
+    const char *dot = strrchr(fname, '.');
+    uint8_t ext_5200 = (dot && (strcmp_P(dot, PSTR(".A52")) == 0 ||
+                                strcmp_P(dot, PSTR(".520")) == 0)) ? 1u : 0u;
+
+    if (!ext_5200 && hdr16[0] == 0xFFu && hdr16[1] == 0xFFu) {
+        *out_is_xex = 1u;
+        *out_mapper = MAP_NONE;
+        return;
+    }
+
+    uint32_t ctype = 0ul;
+    if (fsize > 16ul &&
+        hdr16[0] == 'C' && hdr16[1] == 'A' && hdr16[2] == 'R' && hdr16[3] == 'T') {
+        *out_src_off = 16ul;
+        *out_pay_sz  = fsize - 16ul;
+        ctype = ((uint32_t)hdr16[4] << 24) | ((uint32_t)hdr16[5] << 16) |
+                ((uint32_t)hdr16[6] << 8)  | (uint32_t)hdr16[7];
+    }
+    uint32_t psz = *out_pay_sz;
+
+    /* Explicit Atari800 .CAR cartridge types */
+    if (ctype == 4ul) { *out_is_5200 = 1u; *out_mapper = MAP_5200_32K; return; }
+    if (ctype == 6ul) { *out_is_5200 = 1u; *out_mapper = MAP_5200_16K_2C; return; }
+    if (ctype == 16ul){ *out_is_5200 = 1u; *out_mapper = MAP_5200_16K_1C; return; }
+    if (ctype == 19ul || ctype == 20ul) { *out_is_5200 = 1u; *out_mapper = MAP_5200_8K; return; }
+    if (ctype == 1ul) { *out_mapper = MAP_STD_8K;  return; }
+    if (ctype == 2ul) { *out_mapper = MAP_STD_16K; return; }
+    if (ctype == 8ul || ctype == 22ul || ctype == 41ul) {
+        *out_mapper = MAP_ATARIMAX;
+        uint8_t nb = (uint8_t)(psz >> 13);
+        if (nb < 2u) nb = 2u; else if (nb > 16u) nb = 16u;
+        *out_banks = nb;
+        return;
+    }
+    if (ctype == 26ul || ctype == 27ul || ctype == 28ul || ctype == 29ul) {
+        *out_mapper = MAP_MEGACART;
+        uint8_t nb = (uint8_t)(psz >> 14);
+        if (nb < 2u) nb = 2u; else if (nb > 8u) nb = 8u;
+        *out_banks = nb;
+        return;
+    }
+    if (ctype == 12ul || ctype == 13ul || ctype == 14ul ||
+        ctype == 23ul || ctype == 24ul || ctype == 25ul ||
+        ctype == 33ul || ctype == 34ul || ctype == 35ul) {
+        *out_mapper = MAP_XEGS;
+        uint8_t nb = (uint8_t)(psz >> 13);
+        if (nb < 4u) nb = 4u; else if (nb > 16u) nb = 16u;
+        *out_banks = nb;
+        return;
+    }
+
+    /* Raw extension / size auto-detection */
+    if (ext_5200) {
+        *out_is_5200 = 1u;
+        if (psz <= 8192ul)       *out_mapper = MAP_5200_8K;
+        else if (psz <= 16384ul) *out_mapper = MAP_5200_16K_1C;
+        else                     *out_mapper = MAP_5200_32K;
+        return;
+    }
+    if (psz <= 8192ul) {
+        *out_mapper = MAP_STD_8K;
+    } else if (psz <= 16384ul) {
+        *out_mapper = MAP_STD_16K;
+    } else {
+        /* 32K / 64K / 128K raw .A8 / .XEG -> XEGS bank-switched! */
+        *out_mapper = MAP_XEGS;
+        uint8_t nb = (uint8_t)((psz + 8191ul) >> 13);
+        if (nb < 4u) nb = 4u; else if (nb > 16u) nb = 16u;
+        *out_banks = nb;
+    }
+}
+
 static uint8_t load_cartridge_from_spiram(uint32_t fsize, uint32_t fcrc, const char *fname) {
-    if (!g_cp_ready || fsize < 32ul || fsize > U800_CART_MAX) return 0u;
+    if (!g_cp_ready || fsize < 32ul || fsize > U800_SPIRAM_MAX) return 0u;
     WaitVsync(1u);
-    g_video_off = 1u;
     SetRenderingParameters(FIRST_RENDER_LINE, 0u);
     uos_spi_video_request = 0u;
     uos_spi_video_active  = 0u;
     uint8_t ok = 0u;
 
-    /* Peek first 4 bytes to auto-detect .CAR ("CART") or .XEX (0xFF 0xFF) */
-    uint8_t magic[4];
-    UosSpiRead(1u, 0u, magic, 4u);
-    uint8_t is_xex = (magic[0] == 0xFFu && magic[1] == 0xFFu) ? 1u : 0u;
-    uint32_t src_off = 0ul;
-    uint32_t pay_sz = fsize;
-    if (!is_xex && fsize > 16ul &&
-        magic[0] == 'C' && magic[1] == 'A' && magic[2] == 'R' && magic[3] == 'T') {
-        src_off = 16ul;
-        pay_sz = fsize - 16ul;
-    }
+    uint8_t hdr16[16];
+    UosSpiRead(1u, 0u, hdr16, 16u);
+    uint32_t src_off = 0ul, pay_sz = fsize;
+    uint8_t is_xex = 0u, is_5200 = 0u, mapper = MAP_STD_8K, banks = 1u;
+    classify_atari_rom(hdr16, fsize, fname, &src_off, &pay_sz, &is_xex, &is_5200, &mapper, &banks);
 
     /* Reset arena so CPU_MEM_MAP flash cache invalidates cleanly for the new cartridge */
     if (!cp_send_cmd(COPROC_CMD_ARENA_RESET, 0, 0u, COPROC_RSP_ACK)) goto done;
     if (!cp_upload_os_and_luts()) goto done;
+
+    g_is_5200     = is_5200;
+    g_cart_mapper = mapper;
+    g_cart_banks  = banks;
 
     if (is_xex) {
         if (!upload_xex_segments_from_spiram(fsize)) goto done;
         g_has_cart = 0u;
         g_is_xex = 1u;
     } else {
-        /* Wear-leveled FLASH_SLOT cache for 16 KiB cartridge image ($8000-$BFFF) */
-        uint8_t fst = COPROC_FSLOT_ST_MISS;
-        if (!cp_flash_slot_open(PSTR("U800CRT1"), 16384ul, fcrc, U800_FLASH_CART, &g_cart_flash_off, &fst)) goto done;
-        if (fst != COPROC_FSLOT_ST_HIT) {
-            if (pay_sz <= 8192ul) {
-                for (uint32_t off = 0ul; off < 8192ul; off += 256ul) {
-                    uint16_t n = 256u;
-                    if (off < pay_sz) {
-                        uint16_t avail = (pay_sz - off > 256ul) ? 256u : (uint16_t)(pay_sz - off);
-                        UosSpiRead(1u, (uint16_t)(src_off + off), g_io_buf, avail);
-                        if (avail < n) memset(g_io_buf + avail, 0xFF, (size_t)(n - avail));
-                    } else {
-                        memset(g_io_buf, 0xFF, n);
-                    }
-                    if (!cp_flash_write_chunk(g_cart_flash_off + off, g_io_buf, n)) goto done;
-                    if (!cp_flash_write_chunk(g_cart_flash_off + 8192ul + off, g_io_buf, n)) goto done;
-                }
+        uint32_t pad_sz = (pay_sz <= 8192ul) ? 8192ul
+                        : (pay_sz <= 16384ul) ? 16384ul
+                        : (pay_sz <= 32768ul) ? 32768ul : 65536ul;
+        for (uint32_t off = 0ul; off < pad_sz; off += 256ul) {
+            if (off < pay_sz) {
+                uint16_t avail = (pay_sz - off > 256ul) ? 256u : (uint16_t)(pay_sz - off);
+                UosSpiRead(1u, (uint16_t)(src_off + off), g_io_buf, avail);
+                if (avail < 256u) memset(g_io_buf + avail, 0xFF, (size_t)(256u - avail));
             } else {
-                uint32_t lim = (pay_sz > 16384ul) ? 16384ul : pay_sz;
-                for (uint32_t off = 0ul; off < 16384ul; off += 256ul) {
-                    uint16_t n = 256u;
-                    if (off < lim) {
-                        uint16_t avail = (lim - off > 256ul) ? 256u : (uint16_t)(lim - off);
-                        UosSpiRead(1u, (uint16_t)(src_off + off), g_io_buf, avail);
-                        if (avail < n) memset(g_io_buf + avail, 0xFF, (size_t)(n - avail));
-                    } else {
-                        memset(g_io_buf, 0xFF, n);
-                    }
-                    if (!cp_flash_write_chunk(g_cart_flash_off + off, g_io_buf, n)) goto done;
-                }
+                memset(g_io_buf, 0xFF, 256u);
             }
-            cp_flash_slot_commit(PSTR("U800CRT1"), 16384ul, fcrc);
+            if (!cp_flash_write_chunk(U800_FLASH_CART + off, g_io_buf, 256u)) goto done;
         }
         g_has_cart = 1u;
         g_is_xex = 0u;
     }
 
-    g_snap_saved = 0u;
-    g_async_inflight = 0u;
-    g_big_strip = 0u;
-    g_force_redraw = 0u;
     if (cp_reset_u800_cpu()) {
         strncpy(g_cart_name, fname, 12);
         g_cart_name[12] = '\0';
@@ -1170,7 +1306,6 @@ static uint8_t load_cartridge_from_spiram(uint32_t fsize, uint32_t fcrc, const c
     }
 
 done:
-    g_video_off = 0u;
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
 }
@@ -1178,24 +1313,87 @@ done:
 static uint8_t load_cartridge_from_sd(const char *fname) {
     if (!g_sd_ok || !g_cp_ready) return 0u;
     if (sd_open_safe(fname) != FR_OK) return 0u;
-    if (g_fs.fsize < 32ul || g_fs.fsize > U800_CART_MAX) return 0u;
+    uint32_t fsize = g_fs.fsize;
+    if (fsize < 32ul || fsize > U800_CART_MAX) return 0u;
 
-    UINT br = 0u;
-    uint32_t total = 0ul;
-    uint32_t crc = 0xFFFFFFFFul;
-    while (total < U800_CART_MAX) {
-        if (sd_read_safe(g_io_buf, 256u, &br) != FR_OK || br == 0u) break;
-        if (total + br > U800_CART_MAX) br = (UINT)(U800_CART_MAX - total);
-        UosSpiWrite(1u, (uint16_t)total, g_io_buf, (uint16_t)br);
-        crc = crc32_update(crc, g_io_buf, (uint16_t)br);
-        total += br;
+    /* <= 64 KiB: stage in SPI RAM Bank 1 so 2P netplay ROM transfer works seamlessly */
+    if (fsize <= U800_SPIRAM_MAX) {
+        UINT br = 0u;
+        uint32_t total = 0ul;
+        uint32_t crc = 0xFFFFFFFFul;
+        while (total < fsize) {
+            if (sd_read_safe(g_io_buf, 256u, &br) != FR_OK || br == 0u) break;
+            if (total + br > fsize) br = (UINT)(fsize - total);
+            UosSpiWrite(1u, (uint16_t)total, g_io_buf, (uint16_t)br);
+            crc = crc32_update(crc, g_io_buf, (uint16_t)br);
+            total += br;
+        }
+        if (total < 32ul) return 0u;
+        return load_cartridge_from_spiram(total, ~crc, fname);
     }
-    if (total < 32ul) return 0u;
-    return load_cartridge_from_spiram(total, ~crc, fname);
+
+    /* > 64 KiB up to 128 KiB (XEGS 128K / AtariMax 128K / MegaCart 128K): stream SD -> Flash! */
+    WaitVsync(1u);
+    SetRenderingParameters(FIRST_RENDER_LINE, 0u);
+    uos_spi_video_request = 0u;
+    uos_spi_video_active  = 0u;
+    uint8_t ok = 0u;
+
+    uint8_t hdr16[16];
+    UINT br = 0u;
+    if (sd_read_safe(hdr16, 16u, &br) != FR_OK || br != 16u) goto done128;
+    uint32_t src_off = 0ul, pay_sz = fsize;
+    uint8_t is_xex = 0u, is_5200 = 0u, mapper = MAP_XEGS, banks = 16u;
+    classify_atari_rom(hdr16, fsize, fname, &src_off, &pay_sz, &is_xex, &is_5200, &mapper, &banks);
+    if (is_xex) goto done128;
+
+    if (!cp_send_cmd(COPROC_CMD_ARENA_RESET, 0, 0u, COPROC_RSP_ACK)) goto done128;
+    if (!cp_upload_os_and_luts()) goto done128;
+
+    uint32_t crc = crc32_update(0xFFFFFFFFul, hdr16, 16u);
+    uint32_t flash_off = 0ul;
+    if (src_off == 0ul) {
+        memcpy(g_io_buf, hdr16, 16u);
+        if (sd_read_safe(g_io_buf + 16u, 240u, &br) != FR_OK || br == 0u) goto done128;
+        crc = crc32_update(crc, g_io_buf + 16u, (uint16_t)br);
+        if (16u + br < 256u) memset(g_io_buf + 16u + br, 0xFF, (size_t)(240u - br));
+        if (!cp_flash_write_chunk(U800_FLASH_CART, g_io_buf, 256u)) goto done128;
+        flash_off = 256ul;
+    }
+    while (flash_off < 131072ul) {
+        if (flash_off < pay_sz) {
+            uint16_t want = (pay_sz - flash_off > 256ul) ? 256u : (uint16_t)(pay_sz - flash_off);
+            if (sd_read_safe(g_io_buf, want, &br) != FR_OK || br == 0u) break;
+            crc = crc32_update(crc, g_io_buf, (uint16_t)br);
+            if (br < 256u) memset(g_io_buf + br, 0xFF, (size_t)(256u - br));
+        } else {
+            memset(g_io_buf, 0xFF, 256u);
+        }
+        if (!cp_flash_write_chunk(U800_FLASH_CART + flash_off, g_io_buf, 256u)) goto done128;
+        flash_off += 256ul;
+    }
+
+    g_is_5200     = is_5200;
+    g_cart_mapper = mapper;
+    g_cart_banks  = banks;
+    g_has_cart    = 1u;
+    g_is_xex      = 0u;
+    if (cp_reset_u800_cpu()) {
+        strncpy(g_cart_name, fname, 12);
+        g_cart_name[12] = '\0';
+        g_cart_size = fsize;
+        g_cart_crc32 = ~crc;
+        g_emu_running = 1u;
+        ok = 1u;
+    }
+
+done128:
+    SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+    return ok;
 }
 
 static uint8_t sd_find_matching_rom(uint32_t want_size, uint32_t want_crc, char out_name[13]) {
-    if (!g_sd_ok || want_size < 32ul || want_size > U800_CART_MAX) return 0u;
+    if (!g_sd_ok || want_size < 32ul || want_size > U800_SPIRAM_MAX) return 0u;
     for (uint8_t i = 0u; i < g_sd_count; i++) {
         if (sd_open_safe(g_sd_names[i]) != FR_OK) continue;
         if (g_fs.fsize != want_size) continue;
@@ -1217,14 +1415,16 @@ static uint8_t sd_find_matching_rom(uint32_t want_size, uint32_t want_crc, char 
 }
 
 /* =========================================================================
- * SD File Scanner (strictly .A8 / .CAR / .XEX — hides unrelated .BIN/.ROM!)
+ * SD File Scanner (.A8 / .CAR / .XEX / .A52 / .XEG)
  * ========================================================================= */
 static uint8_t is_atari800_file(const char *name) {
     const char *dot = strrchr(name, '.');
     if (!dot) return 0u;
     return (strcmp_P(dot, PSTR(".A8")) == 0 ||
             strcmp_P(dot, PSTR(".CAR")) == 0 ||
-            strcmp_P(dot, PSTR(".XEX")) == 0) ? 1u : 0u;
+            strcmp_P(dot, PSTR(".XEX")) == 0 ||
+            strcmp_P(dot, PSTR(".A52")) == 0 ||
+            strcmp_P(dot, PSTR(".XEG")) == 0) ? 1u : 0u;
 }
 
 static void sd_scan_roms(void) {
@@ -1303,7 +1503,7 @@ static uint8_t emunet_poll(coproc_rsp_umx_io_t *rsp, const uint8_t **data, uint1
 }
 
 static void emunet_leave_room(void) {
-    if (g_net_conn && (g_net_room || g_net_state != NET_OFF)) {
+    if (g_net_conn && (g_net_room || g_net_state == NET_PLAYING)) {
         uint8_t pkt = EN_C_LEAVE_ROOM;
         (void)emunet_send(&pkt, 1u);
     }
@@ -1357,30 +1557,44 @@ static uint8_t emunet_fetch_sys_to_spiram(const char *rname, uint32_t expect_sz)
 }
 
 static void emunet_sync_sys_os(uint8_t sys_cnt) {
-    if (g_has_sd_os != 0u || sys_cnt == 0u) return;
-    if (!emunet_fetch_sys_to_spiram("ATARIXL.ROM", 16384ul)) return;
-    WaitVsync(1u);
-    g_video_off = 1u;
-    SetRenderingParameters(FIRST_RENDER_LINE, 0u);
-    uos_spi_video_request = 0u; uos_spi_video_active = 0u;
-    uint32_t crc = 0xFFFFFFFFul;
-    for (uint16_t off = 0u; off < 16384u; off += 256u) {
-        UosSpiRead(1u, off, g_io_buf, 256u);
-        crc = crc32_update(crc, g_io_buf, 256u);
-    }
-    crc = ~crc;
-    uint8_t fst = COPROC_FSLOT_ST_MISS;
-    uint8_t ok = cp_flash_slot_open(PSTR("U800OS16"), 16384ul, crc, U800_FLASH_OS, &g_os_flash_off, &fst);
-    if (ok && fst != COPROC_FSLOT_ST_HIT) {
+    if (sys_cnt == 0u) return;
+    if (g_has_sd_os == 0u && emunet_fetch_sys_to_spiram("ATARIXL.ROM", 16384ul)) {
+        WaitVsync(1u);
+        SetRenderingParameters(FIRST_RENDER_LINE, 0u);
+        uos_spi_video_request = 0u; uos_spi_video_active = 0u;
+        uint8_t ok = 1u;
         for (uint16_t off = 0u; off < 16384u && ok; off += 256u) {
             UosSpiRead(1u, off, g_io_buf, 256u);
-            if (!cp_flash_write_chunk(g_os_flash_off + off, g_io_buf, 256u)) ok = 0u;
+            if (!cp_flash_write_chunk(U800_FLASH_OS + off, g_io_buf, 256u)) ok = 0u;
         }
-        if (ok) cp_flash_slot_commit(PSTR("U800OS16"), 16384ul, crc);
+        SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+        if (ok) g_has_sd_os = 2u;
     }
-    g_video_off = 0u;
-    SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
-    if (ok) g_has_sd_os = 2u;
+    if (g_has_basic_rom == 0u && emunet_fetch_sys_to_spiram("ATARIBAS.ROM", 8192ul)) {
+        WaitVsync(1u);
+        SetRenderingParameters(FIRST_RENDER_LINE, 0u);
+        uos_spi_video_request = 0u; uos_spi_video_active = 0u;
+        uint8_t ok = 1u;
+        for (uint16_t off = 0u; off < 8192u && ok; off += 256u) {
+            UosSpiRead(1u, off, g_io_buf, 256u);
+            if (!cp_flash_write_chunk(U800_FLASH_BASIC + off, g_io_buf, 256u)) ok = 0u;
+        }
+        SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+        if (ok) g_has_basic_rom = 2u;
+    }
+    if (g_has_5200_bios == 0u && emunet_fetch_sys_to_spiram("5200.ROM", 2048ul)) {
+        WaitVsync(1u);
+        SetRenderingParameters(FIRST_RENDER_LINE, 0u);
+        uos_spi_video_request = 0u; uos_spi_video_active = 0u;
+        uint8_t ok = 1u;
+        for (uint16_t off = 0u; off < 2048u && ok; off += 256u) {
+            UosSpiRead(1u, off, g_io_buf, 256u);
+            if (!cp_flash_write_chunk(U800_FLASH_5200_BIOS + off, g_io_buf, 256u) ||
+                !cp_flash_write_chunk(U800_FLASH_5200_BIOS + 2048ul + off, g_io_buf, 256u)) ok = 0u;
+        }
+        SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+        if (ok) g_has_5200_bios = 2u;
+    }
 }
 
 static uint8_t emunet_connect(void) {
@@ -1479,8 +1693,7 @@ static uint8_t emunet_fetch_rooms(void) {
                 for (uint8_t i = 0u; i < cnt && g_room_count < U800_MAX_ROOMS && pos + 22u <= dl; i++) {
                     net_room_t *r = &g_rooms[g_room_count++];
                     r->id      = d[pos];
-                    r->started = (d[pos + 1u] & 0x80u) ? 1u : 0u;
-                    r->players = (uint8_t)(d[pos + 1u] & 0x7Fu);
+                    r->players = d[pos + 1u];
                     r->size    = rd_le32(d + pos + 2u);
                     r->crc32   = rd_le32(d + pos + 6u);
                     memcpy(r->name, d + pos + 10u, 12u);
@@ -1509,7 +1722,7 @@ static void draw_progress_bar(uint8_t y, uint32_t cur, uint32_t total) {
 static uint8_t emunet_download_public_rom(uint8_t list_pos) {
     if (list_pos >= g_pub_count || !emunet_connect()) return 0u;
     const pub_rom_t *rom = &g_pub_roms[list_pos];
-    if (rom->size < 32ul || rom->size > U800_CART_MAX) return 0u;
+    if (rom->size < 32ul || rom->size > U800_SPIRAM_MAX) return 0u;
 
     fb_fill_rows(46u, 108u, COL_BLACK);
     fb_draw_text_row(64u, 8u, PSTR("DOWNLOAD PUBLIC ROM"), COL_YELLOW, COL_BLACK, 1u, 1u);
@@ -1579,24 +1792,6 @@ static void net_begin_match(uint8_t seat) {
     g_prev_joy0 = ReadJoypad(0);
 }
 
-static void net_begin_spectate(void) {
-    g_net_seat = 0xFEu;
-    g_net_state = NET_SPECTATING;
-    g_net_exec_step = 0u;
-    g_net_send_step = 0u;
-    g_net_subframe = 0u;
-    g_net_p1_j = 0u;
-    g_net_p2_j = 0u;
-    g_net_accum_j = 0u;
-    memset(g_net_ring, 0, sizeof(g_net_ring));
-    (void)cp_reset_u800_cpu();
-    g_emu_running = 1u;
-    u800_video_set_palette(U800_PAL_ATARI);
-    fb_fill_rows(0u, 192u, 0u);
-    fb_draw_hud_bar();
-    g_prev_joy0 = ReadJoypad(0);
-}
-
 static uint8_t emunet_host_room(void) {
     if (!g_cart_size || !emunet_connect()) return 0u;
     fb_fill_rows(46u, 108u, COL_BLACK);
@@ -1616,7 +1811,7 @@ static uint8_t emunet_host_room(void) {
         coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
         while (emunet_poll(&rsp, &d, &dl) && rsp.ev_type) {
             if (rsp.ev_type == 0x03u && dl >= 12u && d[0] == EN_S_ROOM_JOINED && d[1] == 0u) {
-                g_net_room = d[2];
+                g_net_room = d[2]; g_ep_room_id = d[2]; g_ep_seat = 0u;
                 g_net_seat = 0u;
                 created = 1u;
                 break;
@@ -1664,134 +1859,69 @@ static uint8_t emunet_host_room(void) {
     }
 }
 
-static uint8_t emunet_join_room(uint8_t list_pos) {
-    if (list_pos >= g_room_count || !emunet_connect()) return 0u;
-    uint8_t rid = g_rooms[list_pos].id;
-    fb_fill_rows(46u, 108u, COL_BLACK);
-    fb_draw_text_row(58u, 8u, PSTR("JOINING ROOM..."), COL_YELLOW, COL_BLACK, 1u, 1u);
 
-    uint8_t is_spec = g_rooms[list_pos].started;
-    uint8_t req[2] = { is_spec ? EN_C_SPECTATE : EN_C_JOIN_ROOM, rid };
-    (void)emunet_send(req, 2u);
-
-    uint8_t joined = 0u;
-    uint32_t rsize = 0ul, rcrc = 0ul;
-    char rname[13];
-    for (uint8_t f = 0u; f < 90u && !joined; f++) {
-        WaitVsync(1u); UosAudioService();
-        coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
-        while (emunet_poll(&rsp, &d, &dl) && rsp.ev_type) {
-            if (rsp.ev_type == 0x03u && dl >= 24u && d[0] == EN_S_ROOM_JOINED) {
-                if (d[1] != 0u) return 0u;
-                g_net_room = d[2];
-                g_net_seat = d[3];
-                if (d[3] == 0xFEu) is_spec = 1u;
-                rsize = rd_le32(d + 4u);
-                rcrc  = rd_le32(d + 8u);
-                memcpy(rname, d + 12u, 12u);
-                rname[12] = '\0';
-                joined = 1u;
-                break;
-            }
-        }
-    }
-    if (!joined || rsize < 32ul || rsize > U800_CART_MAX) return 0u;
-
-    uint8_t have_rom = 0u;
-    if (g_cart_size == rsize && g_cart_crc32 == rcrc) {
-        have_rom = 1u;
-    } else {
-        char match_name[13];
-        if (sd_find_matching_rom(rsize, rcrc, match_name)) {
-            fb_draw_text_row(78u, 8u, PSTR("MATCH ON SD! LOAD.."), COL_GREEN, COL_BLACK, 1u, 1u);
-            have_rom = load_cartridge_from_sd(match_name);
-        }
-    }
-    if (is_spec && !have_rom) {
-        if (emunet_fetch_roms()) {
-            for (uint8_t i = 0u; i < g_pub_count; i++) {
-                if (g_pub_roms[i].size == rsize && g_pub_roms[i].crc32 == rcrc) {
-                    if (emunet_download_public_rom(i)) { have_rom = 1u; break; }
-                }
-            }
-        }
-    }
-
-    if (!have_rom) {
-        fb_draw_text_row(58u, 8u, PSTR("RX ROM FROM HOST:"), COL_YELLOW, COL_BLACK, 1u, 1u);
-        fb_draw_text_row(76u, 8u, rname, COL_WHITE, COL_BLACK, 0u, 1u);
-        uint8_t need[2] = { EN_C_ROM_STATUS, 0u };
-        (void)emunet_send(need, 2u);
-
-        uint32_t off = 0ul;
-        uint32_t crc = 0xFFFFFFFFul;
-        uint8_t idle_frames = 0u;
-        uint8_t retries = 0u;
-        while (off < rsize) {
-            WaitVsync(1u); UosAudioService(); ReadControllers();
-            if (ReadJoypad(0) & BTN_B) { emunet_leave_room(); return 0u; }
-            coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
-            uint8_t got_any = 0u;
-            while (emunet_poll(&rsp, &d, &dl) && rsp.ev_type) {
-                if (rsp.ev_type != 0x03u || dl < 1u) continue;
-                if (d[0] == EN_S_PEER_LEFT) { emunet_leave_room(); return 0u; }
-                if (d[0] == EN_S_ROM_CHUNK && dl > 5u && rd_le32(d + 1u) == off) {
-                    uint16_t n = (uint16_t)(dl - 5u);
-                    if (off + n > rsize) n = (uint16_t)(rsize - off);
-                    UosSpiWrite(1u, (uint16_t)off, d + 5u, n);
-                    crc = crc32_update(crc, d + 5u, n);
-                    off += n;
-                    draw_progress_bar(98u, off, rsize);
-                    if (off < rsize) {
-                        uint8_t ack[5];
-                        ack[0] = EN_C_ROM_ACK;
-                        wr_le32(ack + 1u, off);
-                        (void)emunet_send(ack, sizeof(ack));
-                    }
-                    got_any = 1u;
-                    idle_frames = 0u;
-                    retries = 0u;
-                }
-            }
-            if (!got_any && ++idle_frames >= 45u) {
-                idle_frames = 0u;
-                if (++retries >= 6u) { emunet_leave_room(); return 0u; }
-                uint8_t ack[5];
-                ack[0] = EN_C_ROM_ACK;
-                wr_le32(ack + 1u, off);
-                (void)emunet_send(ack, sizeof(ack));
-            }
-        }
-        if ((~crc) != rcrc || !load_cartridge_from_spiram(rsize, rcrc, rname)) {
-            emunet_leave_room();
-            return 0u;
-        }
-    }
-
-    uint8_t rdy[2] = { EN_C_ROM_STATUS, 1u };
-    (void)emunet_send(rdy, 2u);
-    fb_draw_text_row(116u, 8u, PSTR("READY! STARTING..."), COL_GREEN, COL_BLACK, 1u, 1u);
-    for (uint8_t f = 0u; f < 180u; f++) {
-        WaitVsync(1u); UosAudioService(); ReadControllers();
-        if (ReadJoypad(0) & BTN_B) { emunet_leave_room(); return 0u; }
-        coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
-        while (emunet_poll(&rsp, &d, &dl) && rsp.ev_type) {
-            if (rsp.ev_type == 0x03u && dl >= 6u && d[0] == EN_S_MATCH_START) {
-                net_begin_match(d[1]);
-                return 1u;
-            }
-            if (rsp.ev_type == 0x03u && dl >= 6u && d[0] == EN_S_SPEC_START) {
-                net_begin_spectate();
-                return 1u;
-            }
-            if (rsp.ev_type == 0x03u && dl >= 1u && d[0] == EN_S_PEER_LEFT) {
-                emunet_leave_room(); return 0u;
-            }
-        }
-    }
-    emunet_leave_room();
+/* EmuNet v2 Linked Party Lobby callbacks (shared via ../common/emunet_party.h) */
+static uint8_t ep_cb_poll(uint8_t *ev, const uint8_t **data, uint16_t *len) {
+    coproc_rsp_umx_io_t r;
+    if (!emunet_poll(&r, data, len)) { *ev = 0u; return 0u; }
+    *ev = r.ev_type; return 1u;
+}
+static void ep_cb_draw_text(uint16_t y, uint8_t x, const char *str, uint8_t fg, uint8_t bg, uint8_t is_pgm) {
+    fb_draw_text_row(y, x, str, fg, bg, is_pgm, 1u);
+}
+static uint16_t ep_cb_step_joy(void) {
+    WaitVsync(1u); UosAudioService(); ReadControllers(); kb_poll_ps2(); return ReadJoypad(0);
+}
+static void ep_cb_refresh_pub(void) { (void)emunet_fetch_roms(); }
+static uint8_t ep_cb_pub_cnt(void) { return g_pub_count; }
+static uint8_t ep_cb_pub_info(uint8_t idx, char nm[13], uint32_t *sz, uint32_t *crc) {
+    if (idx >= g_pub_count) return 0u;
+    memcpy(nm, g_pub_roms[idx].name, 13u);
+    *sz = g_pub_roms[idx].size; *crc = g_pub_roms[idx].crc32; return 1u;
+}
+static uint8_t ep_cb_sd_cnt(void) { return g_sd_count; }
+static uint8_t ep_cb_sd_name(uint8_t idx, char nm[13]) {
+    if (idx >= g_sd_count) return 0u;
+    memcpy(nm, g_sd_names[idx], 13u); return 1u;
+}
+static uint8_t ep_cb_stage_sd(uint8_t idx, uint32_t *sz, uint32_t *crc) {
+    if (idx >= g_sd_count || !load_cartridge_from_sd(g_sd_names[idx]) || !g_cart_size) return 0u;
+    *sz = g_cart_size; *crc = g_cart_crc32; return 1u;
+}
+static uint8_t ep_cb_fetch_pub(uint8_t idx, uint32_t *sz, uint32_t *crc) {
+    if (idx >= g_pub_count || !emunet_download_public_rom(idx) || !g_cart_size) return 0u;
+    *sz = g_cart_size; *crc = g_cart_crc32; return 1u;
+}
+static uint8_t ep_cb_has_spi(uint32_t sz, uint32_t crc) {
+    if (sz == 0ul) return 0u;
+    if (g_cart_size == sz && g_cart_crc32 == crc) return 1u;
+    char mnm[13];
+    if (sd_find_matching_rom(sz, crc, mnm) && load_cartridge_from_sd(mnm)) return 1u;
     return 0u;
 }
+static uint8_t ep_cb_boot_match(uint8_t seat, uint32_t sz, uint32_t crc, const char *nm) {
+    if (!load_cartridge_from_spiram(sz, crc, nm)) { emunet_leave_room(); return 0u; }
+    net_begin_match(seat);
+    return 1u;
+}
+static void ep_cb_spi_rd(uint16_t off, uint8_t *dst, uint16_t len) { UosSpiRead(1u, off, dst, len); }
+static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) { UosSpiWrite(1u, off, src, len); }
+
+static const emunet_party_ops_t g_ep_ops = {
+    emunet_send, ep_cb_poll, emunet_connect, emunet_leave_room,
+    fb_fill_rows, ep_cb_draw_text, ep_cb_step_joy,
+    ep_cb_refresh_pub, ep_cb_pub_cnt, ep_cb_pub_info,
+    ep_cb_sd_cnt, ep_cb_sd_name, ep_cb_stage_sd, ep_cb_fetch_pub,
+    ep_cb_has_spi, ep_cb_boot_match, ep_cb_spi_rd, ep_cb_spi_wr,
+    65536ul,
+    COL_BLACK, COL_BLUE, COL_BLUE, COL_WHITE, COL_LGRAY, COL_YELLOW, COL_GREEN, COL_RED
+};
+
+static uint8_t emunet_join_room(uint8_t list_pos) {
+    if (list_pos >= g_room_count) return 0u;
+    return emunet_party_join(&g_ep_ops, g_rooms[list_pos].id);
+}
+
 
 /* =========================================================================
  * 3-Tab Browser UI ([SD] / [PUBLIC] / [NET2P])
@@ -1803,7 +1933,7 @@ static void draw_browser_ui(void) {
     fb_fill_rows(9u,  3u, COL_LGRAY);
     fb_fill_rows(12u, 2u, COL_YELLOW);
     fb_fill_rows(14u, 15u, COL_BLUE);
-    fb_draw_text_row(14u, 6u, PSTR("U800XL ATARI 800XL"), COL_YELLOW, COL_BLUE, 1u, 1u);
+    fb_draw_text_row(14u, 6u, PSTR("U800XL XL/XE/5200"), COL_YELLOW, COL_BLUE, 1u, 1u);
     fb_fill_rows(29u, 1u, COL_SKYBLUE);
     fb_fill_rows(30u, 15u, COL_BLACK);
 
@@ -1887,12 +2017,8 @@ static void draw_browser_ui(void) {
                 line[3] = (char)('0' + (g_rooms[row].id % 10u));
                 uint8_t n = 0u;
                 while (g_rooms[row].name[n] && n < 12u) { line[5 + n] = g_rooms[row].name[n]; n++; }
-                if (g_rooms[row].started) {
-                    memcpy_P(line + 18, PSTR("LIVE"), 4);
-                } else {
-                    line[18] = (char)('0' + g_rooms[row].players);
-                    line[19] = '/'; line[20] = '2';
-                }
+                line[18] = (char)('0' + g_rooms[row].players);
+                line[19] = '/'; line[20] = '2';
                 fb_fill_rows(y, 14u, bg);
                 fb_draw_text_row(y, 4u, line, fg, bg, 0u, 1u);
             }
@@ -1902,13 +2028,13 @@ static void draw_browser_ui(void) {
     fb_fill_rows(154u, 1u, COL_BLUE);
     fb_fill_rows(155u, 37u, COL_BLACK);
     if (g_menu_tab == TAB_NETPLAY) {
-        fb_draw_text_row(157u, 4u, PSTR("A:JOIN X:HOST Y:REFR"), COL_GREEN, COL_BLACK, 1u, 1u);
+        fb_draw_text_row(157u, 4u, PSTR("A:JOIN X:PRTY Y:REFR"), COL_GREEN, COL_BLACK, 1u, 1u);
     } else {
         fb_draw_text_row(157u, 4u, PSTR("A:PLAY X:HOST L/R:TB"), COL_GREEN, COL_BLACK, 1u, 1u);
     }
     char info[27];
     memset(info, ' ', 26); info[26] = '\0';
-    memcpy_P(info + 0,  PSTR("6502C POKEY "), 12);
+    memcpy_P(info + 0,  g_has_64k ? PSTR("130XE 64K   ") : PSTR("XL/XEGS/5200"), 12);
     memcpy_P(info + 12, (g_has_sd_os == 1u) ? PSTR("OS:SD ") :
                         (g_has_sd_os == 2u) ? PSTR("OS:NET") : PSTR("OPEN  "), 6);
     memcpy_P(info + 18, g_net_conn ? PSTR("NET:OK") : PSTR("L/R:TB"), 6);
@@ -1930,7 +2056,7 @@ static void browser_enter_tab(uint8_t tab) {
 static void run_sd_browser(void) {
     u800_video_set_palette(U800_PAL_MENU);
     uint8_t saved_running = g_emu_running;
-    if (g_net_state != NET_OFF) {
+    if (g_net_state == NET_PLAYING) {
         emunet_leave_room();
     }
     g_emu_running = 0u; /* mute audio during browser */
@@ -2045,11 +2171,8 @@ static void run_sd_browser(void) {
             } else if (pressed & BTN_Y) {
                 browser_enter_tab(TAB_NETPLAY);
             } else if (pressed & BTN_X) {
-                if (!g_cart_size && g_sd_count > 0u) (void)load_cartridge_from_sd(g_sd_names[0]);
-                if (g_cart_size && emunet_host_room()) return;
-                fb_draw_text_row(120u, 8u, PSTR("LOAD A ROM FIRST!"), COL_RED, COL_BLACK, 1u, 1u);
-                WaitVsync(45u);
-                draw_browser_ui();
+                if (emunet_party_create(&g_ep_ops)) return;
+                browser_enter_tab(TAB_NETPLAY);
             } else if ((pressed & (BTN_A | BTN_START)) && g_room_count > 0u) {
                 if (emunet_join_room(g_room_sel)) return;
                 fb_draw_text_row(120u, 8u, PSTR("JOIN FAILED!"), COL_RED, COL_BLACK, 1u, 1u);
@@ -2064,9 +2187,11 @@ static void run_sd_browser(void) {
             fb_fill_rows(0u, 192u, 0u);
             fb_draw_hud_bar();
             /* Force full ANTIC repaint on resume */
-            g_force_redraw = 1u;
+            uint8_t cfg = u800_cfg_flags(1u);
+            (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW,
+                                        (uint16_t)(A800_IO_VM_host_io + 6u),
+                                        A800_IO_VM_DATA_BYTES, &cfg, 1u, 1u);
             memset(g_dirty_strips, 0xFF, sizeof(g_dirty_strips));
-            g_scan_strip = 0u;
             g_prev_joy0 = ReadJoypad(0);
             return;
         }
@@ -2074,8 +2199,21 @@ static void run_sd_browser(void) {
 }
 
 /* =========================================================================
- * Encode SNES P1/P2 + Console Keys + PS/2 Keyboard -> VM host_io[16]
+ * Encode SNES P1/P2 + Console Keys + 5200 Pots/Keypad + PS/2 -> host_io[16]
  * ========================================================================= */
+static uint8_t ascii_to_5200_key(uint8_t ch) {
+    switch (ch) {
+        case '1': return 0x1Fu; case '2': return 0x1Du; case '3': return 0x1Bu;
+        case '4': return 0x17u; case '5': return 0x15u; case '6': return 0x13u;
+        case '7': return 0x0Fu; case '8': return 0x0Du; case '9': return 0x0Bu;
+        case '*': return 0x07u; case '0': return 0x05u; case '#': return 0x03u;
+        case 0x0Du: return 0x19u; /* Enter -> 5200 START */
+        case 'P':   return 0x11u; /* P     -> 5200 PAUSE */
+        case 'R':   return 0x09u; /* R     -> 5200 RESET */
+        default:    return 0xFFu;
+    }
+}
+
 static void encode_u800_host_io(uint16_t j0, uint16_t j1, uint8_t out[16], uint8_t force_redraw) {
     memset(out, 0, 16u);
     /* [0] PIA PORTA: bits 0..3 = P1 joy (U,D,L,R active-low), bits 4..7 = P2 joy */
@@ -2090,10 +2228,17 @@ static void encode_u800_host_io(uint16_t j0, uint16_t j1, uint8_t out[16], uint8
     if (j1 & BTN_RIGHT) pa &= (uint8_t)~0x80u;
     out[0] = pa;
 
-    /* [1] GTIA TRIG0 / TRIG1 (active-low fire buttons) */
+    /* [1] GTIA TRIG0 / TRIG1 + 5200 Top Fire (bits 2..3, active-low) */
     uint8_t trig = 0xFFu;
-    if (j0 & (BTN_A | BTN_B | BTN_Y)) trig &= (uint8_t)~0x01u;
-    if (j1 & (BTN_A | BTN_B | BTN_Y)) trig &= (uint8_t)~0x02u;
+    if (g_is_5200) {
+        if (j0 & (BTN_B | BTN_A)) trig &= (uint8_t)~0x01u;
+        if (j1 & (BTN_B | BTN_A)) trig &= (uint8_t)~0x02u;
+        if (j0 & (BTN_Y | BTN_X)) trig &= (uint8_t)~0x04u; /* 5200 P1 Top Fire */
+        if (j1 & (BTN_Y | BTN_X)) trig &= (uint8_t)~0x08u; /* 5200 P2 Top Fire */
+    } else {
+        if (j0 & (BTN_A | BTN_B | BTN_Y)) trig &= (uint8_t)~0x01u;
+        if (j1 & (BTN_A | BTN_B | BTN_Y)) trig &= (uint8_t)~0x02u;
+    }
     out[1] = trig;
 
     /* [2] GTIA CONSOL: bit0=START, bit1=SELECT, bit2=OPTION (active-low) */
@@ -2103,8 +2248,27 @@ static void encode_u800_host_io(uint16_t j0, uint16_t j1, uint8_t out[16], uint8
     if (j0 & BTN_SR)    cons &= (uint8_t)~0x04u;
     out[2] = cons;
 
-    /* [3..5] POKEY Keyboard (disabled during deterministic 2P lockstep netplay) */
-    if (g_net_state != NET_OFF) {
+    /* [3..5] POKEY Keyboard / Atari 5200 Keypad */
+    if (g_is_5200) {
+        uint8_t k52 = 0xFFu;
+        if (j0 & BTN_START)      k52 = 0x19u; /* 5200 START */
+        else if (j0 & BTN_SL)    k52 = 0x11u; /* 5200 PAUSE */
+        else if (j0 & BTN_SR)    k52 = 0x09u; /* 5200 RESET */
+        else if (g_kb_held && g_net_state != NET_PLAYING) k52 = ascii_to_5200_key(g_kb_code);
+
+        if (k52 != 0xFFu) {
+            if (!g_5200_pad_held || k52 != g_5200_pad_code) {
+                g_5200_pad_code = k52;
+                g_5200_pad_seq++;
+            }
+            g_5200_pad_held = 1u;
+        } else {
+            g_5200_pad_held = 0u;
+        }
+        out[3] = g_5200_pad_code;
+        out[4] = g_5200_pad_seq;
+        out[5] = g_5200_pad_held ? 1u : 0u;
+    } else if (g_net_state == NET_PLAYING) {
         out[3] = 0xFFu;
         out[4] = 0u;
         out[5] = 0u;
@@ -2114,186 +2278,79 @@ static void encode_u800_host_io(uint16_t j0, uint16_t j1, uint8_t out[16], uint8
         out[5] = (uint8_t)((g_kb_held ? 1u : 0u) | (g_kb_shift ? 2u : 0u));
     }
 
-    /* [6] cfg_flags: bit0=force_redraw, bit1=has_cart (drives GTIA TRIG3 RD5) */
-    out[6] = (uint8_t)((force_redraw ? 1u : 0u) | (g_has_cart ? 2u : 0u));
+    /* [6] cfg_flags */
+    out[6] = u800_cfg_flags(force_redraw);
+
+    /* [7..10] Atari 5200 Analog Pots (POT0=P1X, POT1=P1Y, POT2=P2X, POT3=P2Y, center=114) */
+    out[7]  = (j0 & BTN_LEFT)  ? 16u : ((j0 & BTN_RIGHT) ? 212u : 114u);
+    out[8]  = (j0 & BTN_UP)    ? 16u : ((j0 & BTN_DOWN)  ? 212u : 114u);
+    out[9]  = (j1 & BTN_LEFT)  ? 16u : ((j1 & BTN_RIGHT) ? 212u : 114u);
+    out[10] = (j1 & BTN_UP)    ? 16u : ((j1 & BTN_DOWN)  ? 212u : 114u);
 }
 
 /* =========================================================================
- * Wave 2 FRAME_SYNC + DEFER_RSP Pipelined VBlank Exchange & STATE_SNAP
+ * GPU DIRTY_RLE Strip Blitter (48 strips of 4 rows = 192 lines, round-robin)
  * ========================================================================= */
-static void a800_drain_async(void) {
-    if (!g_async_inflight) return;
-    g_async_inflight = 0u;
-    coproc_cmd_cpu_step_t cs = { 0ul, 0u, 0u };
-    (void)cp_send_cmd(COPROC_CMD_CPU_STEP, &cs, sizeof(cs), COPROC_RSP_CPU_RESULT);
-}
+static void a800_pull_video_strips(void) {
+    for (uint8_t sent = 0u; sent < 24u; sent++) {
+        if (!cp_uart_safe_now(0u)) break;
 
-static void a800_decode_batch_strips(const uint8_t *pl, uint16_t len,
-                                     uint8_t strips_sent, uint8_t strip_lines) {
-    uint16_t pos = 0u;
-    for (uint8_t s = 0u; s < strips_sent && pos + 4u <= len; s++) {
-        uint8_t sidx = pl[pos];
-        uint8_t lc   = pl[pos + 1u];
-        uint16_t slen = (uint16_t)pl[pos + 2u] | ((uint16_t)pl[pos + 3u] << 8);
-        pos = (uint16_t)(pos + 4u);
-        if (pos + slen > len) break;
-        uint16_t next_pos = (uint16_t)(pos + slen);
-        uint16_t y0 = (uint16_t)sidx * (uint16_t)strip_lines;
-        if (lc > strip_lines) lc = strip_lines;
+        uint8_t found = 0xFFu;
+        for (uint8_t k = 0u; k < 48u; k++) {
+            uint8_t s = (uint8_t)(g_scan_strip + k);
+            if (s >= 48u) s = (uint8_t)(s - 48u);
+            if (g_dirty_strips[s >> 3] & (uint8_t)(1u << (s & 7u))) {
+                found = s;
+                break;
+            }
+        }
+        if (found == 0xFFu) break;
+
+        g_dirty_strips[found >> 3] &= (uint8_t)~(1u << (found & 7u));
+        g_scan_strip = (uint8_t)(found + 1u);
+        if (g_scan_strip >= 48u) g_scan_strip = 0u;
+
+        uint16_t y0 = (uint16_t)found * 4u;
+        coproc_cmd_fb_read_lines_t req;
+        req.start_line = y0;
+        req.line_count = 4u;
+        req.pack_mode  = COPROC_FB_PACK_DIRTY_RLE;
+        req.reserved   = 0u;
+        if (!cp_send_cmd(COPROC_CMD_FB_READ_LINES, &req, sizeof(req), COPROC_RSP_FB_LINES)) break;
+
+        const uint8_t *pl = ucp_avr_rx_payload(&g_rx);
+        uint16_t plen = g_rx.hdr.length;
+        if (plen < sizeof(coproc_rsp_fb_lines_t) + 1u) continue;
+        coproc_rsp_fb_lines_t rsp;
+        memcpy(&rsp, pl, sizeof(rsp));
+        uint16_t lc = rsp.line_count;
+        if (lc > 4u) lc = 4u;
         uint16_t mbytes = (uint16_t)((lc + 7u) >> 3);
-        if (pos + mbytes > next_pos) { pos = next_pos; continue; }
-        const uint8_t *dmask = pl + pos;
-        uint16_t sp = (uint16_t)(pos + mbytes);
+        uint16_t pos = (uint16_t)(sizeof(coproc_rsp_fb_lines_t) + mbytes);
+        if (pos > plen) continue;
+        const uint8_t *dmask = pl + sizeof(coproc_rsp_fb_lines_t);
+
         for (uint16_t i = 0u; i < lc; i++) {
             if (!(dmask[i >> 3] & (uint8_t)(1u << (i & 7u)))) continue;
             uint8_t out_x = 0u;
-            while (sp < next_pos) {
-                uint8_t ctrl = pl[sp++];
+            while (pos < plen) {
+                uint8_t ctrl = pl[pos++];
                 if (ctrl == COPROC_RLE_EOL) break;
                 if (ctrl & 0x80u) {
                     uint8_t run = (uint8_t)(ctrl & 0x7Fu);
-                    if (sp >= next_pos) break;
-                    uint8_t v = pl[sp++];
+                    if (pos >= plen) break;
+                    uint8_t v = pl[pos++];
                     while (run-- && out_x < COLECO_FB_STRIDE) g_row_buf[out_x++] = v;
                 } else {
                     uint8_t lit = ctrl;
-                    while (lit-- && sp < next_pos) {
-                        uint8_t v = pl[sp++];
+                    while (lit-- && pos < plen) {
+                        uint8_t v = pl[pos++];
                         if (out_x < COLECO_FB_STRIDE) g_row_buf[out_x++] = v;
                     }
                 }
             }
             while (out_x < COLECO_FB_STRIDE) g_row_buf[out_x++] = 0u;
-            if (y0 + i < 192u) fb_write_row((uint16_t)(y0 + i), g_row_buf);
-        }
-        pos = next_pos;
-    }
-}
-
-static void a800_fire_next_frame(uint16_t j0, uint16_t j1) {
-    uint8_t hio[16];
-    encode_u800_host_io(j0, j1, hio, g_force_redraw);
-    g_force_redraw = 0u;
-    (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW, A800_IO_VM_host_io,
-                                A800_IO_VM_DATA_BYTES, hio, 16u, 1u);
-    coproc_cmd_cpu_step_t cs = { U800_FRAME_CYC, 0u, 0u };
-    (void)cp_send_cmd_flags(COPROC_CMD_CPU_STEP, COPROC_FLAG_DEFER_RSP, &cs, sizeof(cs), 0u);
-    g_async_inflight = 1u;
-}
-
-static void a800_vblank_exchange(uint16_t j0, uint16_t j1) {
-    uint8_t has_force = (uint8_t)(g_dirty_strips[0] | g_dirty_strips[1] | g_dirty_strips[2] |
-                                  g_dirty_strips[3] | g_dirty_strips[4] | g_dirty_strips[5]);
-    if (g_has_wave2) {
-        volatile uint8_t *abank = UosAudioBeginExternalFill();
-        coproc_cmd_frame_sync_t fs;
-        memset(&fs, 0, sizeof(fs));
-        fs.audio_samples = UOS_AUDIO_BANK_SAMPLES;
-        fs.audio_fmt     = COPROC_APU_OUT_MONO_ADPCM4_FAST16;
-        fs.strip_lines   = 4u;
-        fs.pack_mode     = COPROC_FB_PACK_DIRTY_RLE;
-        fs.start_strip   = g_scan_strip;
-        fs.max_bytes     = g_big_strip ? 528u : 256u;
-        fs.flags         = has_force ? 0u : COPROC_FSYNC_AUTO_DIRTY;
-        if (g_async_inflight) fs.flags |= COPROC_FSYNC_INCLUDE_ASYNC;
-        if (abank && g_apu_ready) fs.flags |= COPROC_FSYNC_INCLUDE_AUDIO;
-        if (has_force) memcpy(fs.dirty_mask, g_dirty_strips, 6u);
-
-        uint8_t got_sync = cp_send_cmd(COPROC_CMD_FRAME_SYNC, &fs, sizeof(fs), COPROC_RSP_FRAME_SYNC);
-        uint16_t plen = got_sync ? g_rx.hdr.length : 0u;
-        if (got_sync) g_async_inflight = 0u;
-
-        a800_fire_next_frame(j0, j1);
-
-        if (got_sync && plen >= sizeof(coproc_rsp_frame_sync_t)) {
-            const uint8_t *pl = ucp_avr_rx_payload(&g_rx);
-            coproc_rsp_frame_sync_t rsp;
-            memcpy(&rsp, pl, sizeof(rsp));
-            uint16_t off = (uint16_t)(sizeof(rsp) + rsp.async_bytes);
-            if (abank && rsp.audio_bytes > 0u && off + rsp.audio_bytes <= plen) {
-                adpcm4_decode_buf(abank, UOS_AUDIO_BANK_SAMPLES, pl + off, rsp.audio_bytes);
-                UosAudioCommitExternalFill();
-            }
-            off = (uint16_t)(off + rsp.audio_bytes);
-            if (has_force) {
-                for (uint8_t i = 0u; i < 6u; i++) g_dirty_strips[i] &= (uint8_t)~rsp.sent_mask[i];
-            }
-            g_scan_strip = (rsp.next_strip >= 48u) ? 0u : rsp.next_strip;
-            g_big_strip = (rsp.strips_sent == 0u && (rsp.flags & COPROC_FSYNC_RSP_MORE_DIRTY)) ? 1u : 0u;
-            if (rsp.strips_sent > 0u && off < plen) {
-                a800_decode_batch_strips(pl + off, (uint16_t)(plen - off),
-                                         rsp.strips_sent, rsp.strip_lines);
-            }
-        }
-        return;
-    }
-
-    /* Wave 1 fallback */
-    a800_drain_async();
-    UosAudioService();
-    uint8_t got_b = 0u;
-    if (cp_uart_safe_now(0u)) {
-        coproc_cmd_fb_read_dirty_batch_t br;
-        memset(&br, 0, sizeof(br));
-        br.strip_lines = 4u;
-        br.pack_mode   = COPROC_FB_PACK_DIRTY_RLE;
-        br.max_bytes   = 360u;
-        br.start_strip = g_scan_strip;
-        br.flags       = has_force ? 0u : COPROC_FB_BATCH_AUTO_DIRTY;
-        if (has_force) memcpy(br.dirty_mask, g_dirty_strips, 6u);
-        got_b = cp_send_cmd(COPROC_CMD_FB_READ_DIRTY_BATCH, &br, sizeof(br), COPROC_RSP_FB_BATCH);
-    }
-    uint16_t bplen = got_b ? g_rx.hdr.length : 0u;
-    a800_fire_next_frame(j0, j1);
-    if (got_b && bplen >= sizeof(coproc_rsp_fb_batch_t)) {
-        const uint8_t *pl = ucp_avr_rx_payload(&g_rx);
-        coproc_rsp_fb_batch_t rsp;
-        memcpy(&rsp, pl, sizeof(rsp));
-        if (has_force) {
-            for (uint8_t i = 0u; i < 6u; i++) g_dirty_strips[i] &= (uint8_t)~rsp.sent_mask[i];
-        }
-        g_scan_strip = (rsp.next_strip >= 48u) ? 0u : rsp.next_strip;
-        if (rsp.strips_sent > 0u) {
-            a800_decode_batch_strips(pl + sizeof(rsp), (uint16_t)(bplen - sizeof(rsp)),
-                                     rsp.strips_sent, rsp.strip_lines);
-        }
-    }
-}
-
-static void a800_quick_snap(uint8_t is_load) {
-    if (!g_has_wave2 || g_net_state != NET_OFF) return;
-    if (is_load && !g_snap_saved) return;
-    a800_drain_async();
-    if (!is_load) {
-        uint8_t fst = 0u;
-        g_snap_gen++;
-        if (!cp_flash_slot_open(PSTR("U800SNP1"), 65536ul, g_snap_gen, 0x10000ul, &g_snap_flash_off, &fst)) return;
-    }
-    coproc_cmd_state_snap_t sn;
-    memset(&sn, 0, sizeof(sn));
-    sn.op        = is_load ? COPROC_SNAP_OP_RESTORE_FLASH : COPROC_SNAP_OP_SAVE_FLASH;
-    sn.slot_mask = (uint16_t)(1u << SLOT_VM_DATA);
-    sn.flash_off = g_snap_flash_off;
-    sn.max_bytes = 65536ul;
-    if (cp_send_cmd(COPROC_CMD_STATE_SNAP, &sn, sizeof(sn), COPROC_RSP_STATE_SNAP)) {
-        coproc_rsp_state_snap_t sr;
-        if (g_rx.hdr.length >= sizeof(sr)) {
-            memcpy(&sr, ucp_avr_rx_payload(&g_rx), sizeof(sr));
-            if (sr.status == COPROC_SNAP_OK) {
-                if (!is_load) {
-                    cp_flash_slot_commit(PSTR("U800SNP1"), 65536ul, g_snap_gen);
-                    g_snap_saved = 1u;
-                } else {
-                    g_force_redraw = 1u;
-                    memset(g_dirty_strips, 0xFF, sizeof(g_dirty_strips));
-                    g_scan_strip = 0u;
-                    g_adpcm_state = 0u;
-                    g_adpcm_accum = 0x80u;
-                }
-                g_hud_toast = is_load ? 2u : 1u;
-                g_hud_toast_tmr = 90u;
-                fb_draw_hud_bar();
-            }
+            fb_write_row((uint16_t)(y0 + i), g_row_buf);
         }
     }
 }
@@ -2323,7 +2380,7 @@ int main(void) {
     fb_fill_rows(4u, 3u, COL_BROWN);
     fb_fill_rows(7u, 3u, COL_LGRAY);
     fb_fill_rows(10u, 2u, COL_YELLOW);
-    fb_draw_text_row(18u, 8u, PSTR("U800XL ATARI 800XL"), COL_YELLOW, COL_BLACK, 1u, 1u);
+    fb_draw_text_row(18u, 8u, PSTR("U800XL XL/XE/5200"), COL_YELLOW, COL_BLACK, 1u, 1u);
     fb_draw_text_row(36u, 8u, PSTR("6502C ANTIC GTIA POKEY"), COL_SKYBLUE, COL_BLACK, 1u, 1u);
     fb_draw_text_row(54u, 8u, PSTR("MOUNTING SD CARD..."), COL_LGRAY, COL_BLACK, 1u, 1u);
 
@@ -2343,9 +2400,10 @@ int main(void) {
 
     run_sd_browser();
 
-    /* Main 60 Hz pipelined emulation loop (Wave 2 FRAME_SYNC + DEFER_RSP) */
+    /* Main 60 Hz pipelined emulation loop */
     for (;;) {
         WaitVsync(1u);
+        UosAudioService();
         ReadControllers();
         kb_poll_ps2();
         uint16_t j0 = ReadJoypad(0);
@@ -2353,22 +2411,23 @@ int main(void) {
         uint16_t pressed0 = (uint16_t)(j0 & (uint16_t)~g_prev_joy0);
         g_prev_joy0 = j0;
 
-        if (g_hud_toast_tmr && --g_hud_toast_tmr == 0u) {
-            g_hud_toast = 0u;
-            fb_draw_hud_bar();
-        }
-
-        if ((pressed0 & BTN_SELECT) && (j0 & (BTN_SL | BTN_SR))) {
-            a800_quick_snap((j0 & BTN_SR) ? 1u : 0u);
-        } else if ((pressed0 & BTN_SELECT) || g_kb_menu_req) {
-            g_kb_menu_req = 0u;
-            a800_drain_async();
+        if ((pressed0 & BTN_SELECT) || g_kb_menu_req) {
+            g_kb_menu_req = 0u; 
+            if (g_net_state == NET_PLAYING) {
+                u800_video_set_palette(U800_PAL_MENU);
+                uint8_t act = emunet_party_pause_prompt(&g_ep_ops);
+                if (act == EP_PAUSE_RESUME) { u800_video_set_palette(U800_PAL_ATARI); fb_fill_rows(0u, 192u, COL_BLACK); fb_draw_hud_bar(); continue; }
+                if (act == EP_PAUSE_LOBBY) {
+                    g_net_state = NET_OFF;
+                    if (!emunet_party_resume(&g_ep_ops)) run_sd_browser();
+                    continue;
+                }
+            }
             run_sd_browser();
             continue;
         }
 
-        if (g_net_state != NET_OFF) {
-            a800_drain_async();
+        if (g_net_state == NET_PLAYING) {
             g_net_accum_j |= j0;
             if (g_net_subframe == 0u) {
                 uint8_t slot = (uint8_t)(g_net_exec_step & (NET_RING_SIZE - 1u));
@@ -2378,6 +2437,11 @@ int main(void) {
                     coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
                     while (emunet_poll(&rsp, &d, &dl) && rsp.ev_type) {
                         if (rsp.ev_type != 0x03u || dl < 1u) continue;
+                        if (d[0] == EP_S_LOBBY_RETURN) {
+                            g_net_state = NET_OFF; u800_video_set_palette(U800_PAL_MENU);
+                            if (!emunet_party_resume(&g_ep_ops)) run_sd_browser();
+                            goto next_frame;
+                        }
                         if (d[0] == EN_S_PEER_LEFT) {
                             emunet_leave_room();
                             run_sd_browser();
@@ -2405,7 +2469,7 @@ int main(void) {
                         goto next_frame;
                     }
                     g_prev_joy0 = cj;
-                    if (g_net_state == NET_PLAYING && ++resend_cnt >= 15u) {
+                    if (++resend_cnt >= 15u) {
                         resend_cnt = 0u;
                         uint8_t rp[5];
                         rp[0] = EN_C_INPUT;
@@ -2423,13 +2487,11 @@ int main(void) {
                 g_net_p2_j = g_net_ring[slot].p2;
                 g_net_ring[slot].valid = 0u;
                 g_net_exec_step++;
-                if (g_net_state == NET_PLAYING) {
-                    uint8_t pkt[5];
-                    pkt[0] = EN_C_INPUT;
-                    wr_le16(pkt + 1u, g_net_send_step++);
-                    wr_le16(pkt + 3u, g_net_accum_j);
-                    (void)emunet_send(pkt, sizeof(pkt));
-                }
+                uint8_t pkt[5];
+                pkt[0] = EN_C_INPUT;
+                wr_le16(pkt + 1u, g_net_send_step++);
+                wr_le16(pkt + 3u, g_net_accum_j);
+                (void)emunet_send(pkt, sizeof(pkt));
                 g_net_accum_j = 0u;
             }
             if (++g_net_subframe >= NET_STEP_FRAMES) g_net_subframe = 0u;
@@ -2437,7 +2499,22 @@ int main(void) {
             j1 = g_net_p2_j;
         }
 
-        a800_vblank_exchange(j0, j1);
+        /* 1. Upload PIA P1/P2 joysticks + GTIA TRIG/CONSOL + POKEY keyboard (NO_ACK) */
+        uint8_t hio[16];
+        encode_u800_host_io(j0, j1, hio, 0u);
+        (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW, A800_IO_VM_host_io,
+                                    A800_IO_VM_DATA_BYTES, hio, 16u, 1u);
+
+        memset(g_dirty_strips, 0xFF, sizeof(g_dirty_strips));
+        a800_pull_video_strips();
+
+        /* 2. Fire pipelined NO_ACK generic 6502C + ANTIC/GTIA/POKEY VM step (29,868 cyc = 1.79 MHz!) */
+        coproc_cmd_cpu_step_t cs;
+        cs.cycle_budget = U800_FRAME_CYC;
+        cs.out_offset   = 0u;
+        cs.out_bytes    = 0u;
+        (void)cp_send_cmd_flags(COPROC_CMD_CPU_STEP, COPROC_FLAG_NO_ACK,
+                                &cs, sizeof(cs), 0u);
     next_frame:;
     }
 }

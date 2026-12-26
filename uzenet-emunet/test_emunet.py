@@ -130,6 +130,84 @@ def run_tests():
         a2_rom = bytes((i * 23 + 9) & 0xFF for i in range(12288))
         (a2_dir / "A2BREAK.A2").write_bytes(a2_prog)
         (a2_dir / "APPLE2.ROM").write_bytes(a2_rom)
+        c64_dir = pathlib.Path(td) / "c64"
+        c64_dir.mkdir()
+        (c64_dir / "C64STAR.PRG").write_bytes(bytes((i * 7 + 3) & 0xFF for i in range(1200)))
+        (c64_dir / "KERNAL.ROM").write_bytes(bytes((i * 19 + 5) & 0xFF for i in range(8192)))
+        vic20_dir = pathlib.Path(td) / "vic20"
+        vic20_dir.mkdir()
+        (vic20_dir / "VICINV.PRG").write_bytes(bytes((i * 5 + 1) & 0xFF for i in range(800)))
+        (vic20_dir / "CART.A0").write_bytes(bytes((i * 13 + 2) & 0xFF for i in range(4096)))
+        (vic20_dir / "KERNAL.ROM").write_bytes(bytes((i * 31 + 7) & 0xFF for i in range(8192)))
+        sms_dir = pathlib.Path(td) / "sms"
+        sms_dir.mkdir()
+        (sms_dir / "SMSRUN.SMS").write_bytes(bytes((i * 3 + 1) & 0xFF for i in range(8192)))
+        (sms_dir / "GGSTAR.GG").write_bytes(bytes((i * 9 + 4) & 0xFF for i in range(8192)))
+        (sms_dir / "GAME.SG").write_bytes(bytes((i * 11 + 2) & 0xFF for i in range(4096)))
+        (sms_dir / "BIOS.SMS").write_bytes(bytes((i * 27 + 5) & 0xFF for i in range(8192)))
+        nes_dir = pathlib.Path(td) / "nes"
+        nes_dir.mkdir()
+        (nes_dir / "NESJUMP.NES").write_bytes(b"NES\x1a\x01\x01\x01\x00" + b"\x00" * 8 + b"\xEA" * 24576)
+        a78_dir = pathlib.Path(td) / "a7800"
+        a78_dir.mkdir()
+        (a78_dir / "A78SPACE.A78").write_bytes(b"\x03ATARI7800" + b"\x00" * 118 + b"\xEA" * 16384)
+        ti86_dir = pathlib.Path(td) / "ti86"
+        ti86_dir.mkdir()
+        (ti86_dir / "SNAKE86.86P").write_bytes(b"**TI86**" + b"\x00" * 512)
+        (ti86_dir / "BLOCKDUD.8XP").write_bytes(b"**TI83F*" + b"\x00" * 512)
+        (ti86_dir / "DEMO73.73P").write_bytes(b"**TI73**" + b"\x00" * 512)
+        (ti86_dir / "TI86.ROM").write_bytes(bytes((i * 17 + 3) & 0xFF for i in range(8192)))
+        (ti86_dir / "TI81.ROM").write_bytes(bytes((i * 29 + 1) & 0xFF for i in range(8192)))
+        ti89_dir = pathlib.Path(td) / "ti89"
+        ti89_dir.mkdir()
+        (ti89_dir / "PHNX89.89Z").write_bytes(b"**TI89**" + b"\x00" * 512)
+        (ti89_dir / "MARIO89.89Z").write_bytes(b"**TI89**" + b"\x00" * 512)
+        (ti89_dir / "TI89.ROM").write_bytes(bytes((i * 31 + 7) & 0xFF for i in range(8192)))
+        hp48_dir = pathlib.Path(td) / "hp48"
+        hp48_dir.mkdir()
+        (hp48_dir / "PONG2P.CH8").write_bytes(b"\x00\xE0\x12\x00" + b"\x00" * 256)
+        (hp48_dir / "SNAKE48.SC8").write_bytes(b"\x00\xFF\x00\xE0" + b"\x00" * 256)
+        (hp48_dir / "HP48GX.ROM").write_bytes(bytes((i * 37 + 5) & 0xFF for i in range(4096)))
+        casio_dir = pathlib.Path(td) / "casio"
+        casio_dir.mkdir()
+        (casio_dir / "SNAKE98.CAT").write_text("ClrGraph\nLocate 1,1,\"HI\"\n")
+        (casio_dir / "DUEL98.CAT").write_text("ClrGraph\nOrange Locate 1,1,\"2P\"\n")
+        g850_dir = pathlib.Path(td) / "g850"
+        g850_dir.mkdir()
+        (g850_dir / "SHMUP850.G85").write_bytes(b"\xC3\x00\x81" + b"\x00" * 256)
+        (g850_dir / "PONG850.G85").write_bytes(b"\xC3\x00\x81" + b"\x00" * 256)
+        (g850_dir / "G850V.ROM").write_bytes(bytes((i * 41 + 9) & 0xFF for i in range(4096)))
+        pv_dir = pathlib.Path(td) / "pv1000"
+        pv_dir.mkdir()
+        (pv_dir / "PVSTAR.BIN").write_bytes(b"\xF3\x31\x00\xBC" + b"\x00" * 8188)
+        (pv_dir / "PVDUEL.BIN").write_bytes(b"\xF3\x31\x00\xBC" + b"\x00" * 8188)
+        gb_dir = pathlib.Path(td) / "gb"
+        gb_dir.mkdir()
+        (gb_dir / "GBQUEST.GB").write_bytes(b"\x00" * 32768)
+        (gb_dir / "DUCKDASH.BIN").write_bytes(b"\xF3\x31\xFE\xDF" + b"\x00" * 32764)
+        (gb_dir / "MEGADUCK.MD2").write_bytes(b"\xF3\x31\xFE\xDF" + b"\x00" * 32764)
+        vmu_dir = pathlib.Path(td) / "vmu"
+        vmu_dir.mkdir()
+        (vmu_dir / "CHAOADV.VMS").write_bytes(b"\x21\x00\x02" + b"\x00" * 697)
+        (vmu_dir / "VMUPONG.VMS").write_bytes(b"\x21\x00\x02" + b"\x00" * 802)
+        mv_dir = pathlib.Path(td) / "microvision"
+        mv_dir.mkdir()
+        (mv_dir / "BLKBUSTR.BIN").write_bytes(b"MV\x01" + b"\x00" * 2045)
+        (mv_dir / "MVDUEL2P.BIN").write_bytes(b"MV\x03" + b"\x00" * 2045)
+        for plat, fn, sysf in (
+            ("advvis", "ADVDEFND.BIN", "ADVBIOS.ROM"),
+            ("creativision", "CRINVADR.ROM", "BIOS.ROM"),
+            ("arcadia", "CATTRAX.BIN", None),
+            ("apf1000", "ROCKETP.BIN", "APFBIOS.ROM"),
+            ("rx78", "GUNDAM78.BIN", None),
+            ("oric", "XENON1.TAP", "BASIC11B.ROM"),
+            ("cosmac1802", "VIPINVAD.VIP", "VIP.ROM"),
+        ):
+            pd = pathlib.Path(td) / plat
+            pd.mkdir()
+            (pd / fn).write_bytes(b"\xEA" * 4096)
+            if sysf:
+                (pd / sysf).write_bytes(b"\xEA" * 1024)
 
         catalog = srv.PublicRomCatalog(pathlib.Path(td))
         hub = srv.EmuNetHub(catalog)
@@ -274,6 +352,260 @@ def run_tests():
             assert struct.unpack_from("<I", sd, 2)[0] == 12288
             a2c.close()
             print("PASS: Apple II platform catalog + APPLE2.ROM system ROM")
+
+            # 10. C64 platform (.PRG/.CRT public catalog + KERNAL.ROM system ROM)
+            c64c = WsClient("127.0.0.1", ws_port)
+            c64c.open_stream(0)
+            c64c.send_app(bytes([srv.C_HELLO, 3]) + b"c64")
+            r = c64c.recv_app()
+            assert r[0] == srv.S_HELLO_OK and r[1] == 1 and r[2] == 0 and r[3] == 1
+            c64c.send_app(bytes([srv.C_GET_SYS_ROM, 10]) + b"KERNAL.ROM" + struct.pack("<IH", 0, srv.MAX_ROM_CHUNK))
+            sd = c64c.recv_app()
+            assert sd[0] == srv.S_SYS_ROM_DATA and sd[1] == 0
+            assert struct.unpack_from("<I", sd, 2)[0] == 8192
+            c64c.close()
+            print("PASS: C64 platform catalog + KERNAL.ROM system ROM")
+
+            # 11. VIC-20 platform (.PRG/.A0 public catalog + KERNAL.ROM system ROM)
+            v20c = WsClient("127.0.0.1", ws_port)
+            v20c.open_stream(0)
+            v20c.send_app(bytes([srv.C_HELLO, 5]) + b"vic20")
+            r = v20c.recv_app()
+            assert r[0] == srv.S_HELLO_OK and r[1] == 2 and r[2] == 0 and r[3] == 1
+            v20c.send_app(bytes([srv.C_GET_SYS_ROM, 10]) + b"KERNAL.ROM" + struct.pack("<IH", 0, srv.MAX_ROM_CHUNK))
+            sd = v20c.recv_app()
+            assert sd[0] == srv.S_SYS_ROM_DATA and sd[1] == 0
+            assert struct.unpack_from("<I", sd, 2)[0] == 8192
+            v20c.close()
+            print("PASS: VIC-20 platform catalog (.PRG/.A0) + KERNAL.ROM system ROM")
+
+            # 12. SMS/GG/SG platform (.SMS/.GG/.SG public catalog + BIOS.SMS system ROM)
+            smsc = WsClient("127.0.0.1", ws_port)
+            smsc.open_stream(0)
+            smsc.send_app(bytes([srv.C_HELLO, 3]) + b"sms")
+            r = smsc.recv_app()
+            assert r[0] == srv.S_HELLO_OK and r[1] == 3 and r[2] == 0 and r[3] == 1
+            smsc.send_app(bytes([srv.C_GET_SYS_ROM, 8]) + b"BIOS.SMS" + struct.pack("<IH", 0, srv.MAX_ROM_CHUNK))
+            sd = smsc.recv_app()
+            assert sd[0] == srv.S_SYS_ROM_DATA and sd[1] == 0
+            assert struct.unpack_from("<I", sd, 2)[0] == 8192
+            smsc.close()
+            print("PASS: SMS/GG/SG platform catalog (.SMS/.GG/.SG) + BIOS.SMS system ROM")
+
+            # 13. NES platform (.NES public catalog)
+            nesc = WsClient("127.0.0.1", ws_port)
+            nesc.open_stream(0)
+            nesc.send_app(bytes([srv.C_HELLO, 3]) + b"nes")
+            r = nesc.recv_app()
+            assert r[0] == srv.S_HELLO_OK and r[1] == 1 and r[2] == 0 and r[3] == 0
+            nesc.close()
+            print("PASS: NES platform catalog (.NES)")
+
+            # 14. Atari 7800 platform (.A78 public catalog)
+            a78c = WsClient("127.0.0.1", ws_port)
+            a78c.open_stream(0)
+            a78c.send_app(bytes([srv.C_HELLO, 5]) + b"a7800")
+            r = a78c.recv_app()
+            assert r[0] == srv.S_HELLO_OK and r[1] == 1 and r[2] == 0 and r[3] == 0
+            a78c.close()
+            print("PASS: Atari 7800 platform catalog (.A78)")
+
+            # 14b. TI-86 multi-calculator platform (.86P/.8XP public catalog + TI86.ROM system ROM)
+            tic = WsClient("127.0.0.1", ws_port)
+            tic.open_stream(0)
+            tic.send_app(bytes([srv.C_HELLO, 4]) + b"ti86")
+            r = tic.recv_app()
+            assert r[0] == srv.S_HELLO_OK and r[1] == 3 and r[2] == 0 and r[3] == 2
+            for sname in (b"TI86.ROM", b"TI81.ROM"):
+                tic.send_app(bytes([srv.C_GET_SYS_ROM, len(sname)]) + sname + struct.pack("<IH", 0, srv.MAX_ROM_CHUNK))
+                sd = tic.recv_app()
+                assert sd[0] == srv.S_SYS_ROM_DATA and sd[1] == 0
+                assert struct.unpack_from("<I", sd, 2)[0] == 8192
+            tic.close()
+            print("PASS: UTI-86 8-in-1 TI platform catalog (.86P/.8XP/.73P) + TI86.ROM/TI81.ROM")
+
+            # 14c. TI-89 / TI-92+ 68000 platform (.89Z public catalog + TI89.ROM system ROM)
+            ti89c = WsClient("127.0.0.1", ws_port)
+            ti89c.open_stream(0)
+            ti89c.send_app(bytes([srv.C_HELLO, 4]) + b"ti89")
+            r = ti89c.recv_app()
+            assert r[0] == srv.S_HELLO_OK and r[1] == 2 and r[2] == 0 and r[3] == 1
+            ti89c.send_app(bytes([srv.C_GET_SYS_ROM, 8]) + b"TI89.ROM" + struct.pack("<IH", 0, srv.MAX_ROM_CHUNK))
+            sd = ti89c.recv_app()
+            assert sd[0] == srv.S_SYS_ROM_DATA and sd[1] == 0
+            assert struct.unpack_from("<I", sd, 2)[0] == 8192
+            ti89c.close()
+            print("PASS: UTI-89 68000 platform catalog (.89Z) + TI89.ROM")
+
+            # 14d. HP-48G / CHIP-8 / SCHIP platform (.CH8/.SC8 + HP48GX.ROM)
+            hp48c = WsClient("127.0.0.1", ws_port)
+            hp48c.open_stream(0)
+            hp48c.send_app(bytes([srv.C_HELLO, 4]) + b"hp48")
+            r = hp48c.recv_app()
+            assert r[0] == srv.S_HELLO_OK and r[1] == 2 and r[2] == 0 and r[3] == 1
+            hp48c.send_app(bytes([srv.C_GET_SYS_ROM, 10]) + b"HP48GX.ROM" + struct.pack("<IH", 0, srv.MAX_ROM_CHUNK))
+            sd = hp48c.recv_app()
+            assert sd[0] == srv.S_SYS_ROM_DATA and sd[1] == 0 and struct.unpack_from("<I", sd, 2)[0] == 4096
+            hp48c.close()
+
+            # 14e. Casio CFX-9850G 3-Color platform (.CAT catalog)
+            casioc = WsClient("127.0.0.1", ws_port)
+            casioc.open_stream(0)
+            casioc.send_app(bytes([srv.C_HELLO, 5]) + b"casio")
+            r = casioc.recv_app()
+            assert r[0] == srv.S_HELLO_OK and r[1] == 2 and r[2] == 0 and r[3] == 0
+            casioc.close()
+
+            # 14f. Sharp PC-G850V Z80 platform (.G85 catalog + G850V.ROM)
+            g850c = WsClient("127.0.0.1", ws_port)
+            g850c.open_stream(0)
+            g850c.send_app(bytes([srv.C_HELLO, 4]) + b"g850")
+            r = g850c.recv_app()
+            assert r[0] == srv.S_HELLO_OK and r[1] == 2 and r[2] == 0 and r[3] == 1
+            g850c.send_app(bytes([srv.C_GET_SYS_ROM, 9]) + b"G850V.ROM" + struct.pack("<IH", 0, srv.MAX_ROM_CHUNK))
+            sd = g850c.recv_app()
+            assert sd[0] == srv.S_SYS_ROM_DATA and sd[1] == 0 and struct.unpack_from("<I", sd, 2)[0] == 4096
+            g850c.close()
+            print("PASS: UHP48 (.CH8/.SC8 + HP48GX.ROM), UCASIO (.CAT), UG850 (.G85 + G850V.ROM)")
+
+            # 14g. Casio PV-1000 platform (.BIN catalog)
+            pvc = WsClient("127.0.0.1", ws_port)
+            pvc.open_stream(0)
+            pvc.send_app(bytes([srv.C_HELLO, 6]) + b"pv1000")
+            r = pvc.recv_app()
+            assert r[0] == srv.S_HELLO_OK and r[1] == 2 and r[2] == 0 and r[3] == 0
+            pvc.close()
+            print("PASS: UPV1000 Casio PV-1000 platform catalog (.BIN)")
+
+            # 14h. UGB (Game Boy + Mega Duck), UVMU (Dreamcast VMU), UMVISION (1979 Microvision)
+            gbc = WsClient("127.0.0.1", ws_port)
+            gbc.open_stream(0)
+            gbc.send_app(bytes([srv.C_HELLO, 2]) + b"gb")
+            r = gbc.recv_app()
+            assert r[0] == srv.S_HELLO_OK and r[1] == 3 and r[2] == 0 and r[3] == 0
+            gbc.close()
+
+            vmuc = WsClient("127.0.0.1", ws_port)
+            vmuc.open_stream(0)
+            vmuc.send_app(bytes([srv.C_HELLO, 3]) + b"vmu")
+            r = vmuc.recv_app()
+            assert r[0] == srv.S_HELLO_OK and r[1] == 2 and r[2] == 0 and r[3] == 0
+            vmuc.close()
+
+            mvc = WsClient("127.0.0.1", ws_port)
+            mvc.open_stream(0)
+            mvc.send_app(bytes([srv.C_HELLO, 11]) + b"microvision")
+            r = mvc.recv_app()
+            assert r[0] == srv.S_HELLO_OK and r[1] == 2 and r[2] == 0 and r[3] == 0
+            mvc.close()
+            print("PASS: UGB+MegaDuck (.GB/.BIN/.MD2), UVMU (.VMS), UMVISION (.BIN)")
+
+            # 14i. 5 Arcane Consoles: advvis, creativision, arcadia, apf1000, rx78
+            for plat, exp_sys in (("advvis", 1), ("creativision", 1), ("arcadia", 0), ("apf1000", 1), ("rx78", 0), ("oric", 1), ("cosmac1802", 1)):
+                ac = WsClient("127.0.0.1", ws_port)
+                ac.open_stream(0)
+                pb = plat.encode("ascii")
+                ac.send_app(bytes([srv.C_HELLO, len(pb)]) + pb)
+                r = ac.recv_app()
+                assert r[0] == srv.S_HELLO_OK and r[1] == 1 and r[2] == 0 and r[3] == exp_sys, f"{plat}: {r}"
+                ac.close()
+            print("PASS: 5 Arcane Console hubs (advvis, creativision, arcadia, apf1000, rx78)")
+
+            # 15. Party Lobby v2: Link First -> Share SD Lists -> Chat -> Propose/Accept P2's SD ROM
+            #     -> Reverse Transfer (P2 -> P1!) -> Match Start -> Back to Lobby -> Pick Public ROM!
+            p1 = WsClient("127.0.0.1", ws_port)
+            p1.open_stream(0)
+            p1.send_app(bytes([srv.C_HELLO, 5]) + b"a7800")
+            assert p1.recv_app()[0] == srv.S_HELLO_OK
+
+            p2 = UdpClient("127.0.0.1", udp_port)
+            p2.open_stream(0)
+            p2.send_app(bytes([srv.C_HELLO, 5]) + b"a7800")
+            assert p2.recv_app()[0] == srv.S_HELLO_OK
+
+            # P1 creates an open Party Lobby (rom_size = 0!)
+            p1.send_app(struct.pack("<BII", srv.C_CREATE_ROOM, 0, 0) + srv.pack_name12("PARTY LOBBY"))
+            rj1 = p1.recv_app()
+            assert rj1[0] == srv.S_ROOM_JOINED and rj1[1] == 0 and rj1[3] == 0
+            party_rid = rj1[2]
+
+            # P1 advertises its SD list before P2 joins
+            p1_rom = bytes((i * 19 + 3) & 0xFF for i in range(4096))
+            p1_crc = zlib.crc32(p1_rom) & 0xFFFFFFFF
+            p1.send_app(bytes([srv.C_PEER_ROMS, 1, 1, 0]) + struct.pack("<II", len(p1_rom), p1_crc) + srv.pack_name12("P1GAME.A78"))
+            time.sleep(0.02)
+
+            # P2 joins -> receives ROOM_JOINED + P1's SD list automatically!
+            p2.send_app(bytes([srv.C_JOIN_ROOM, party_rid]))
+            rj2 = p2.recv_app()
+            assert rj2[0] == srv.S_ROOM_JOINED, f"got {rj2.hex()}" and rj2[1] == 0 and rj2[3] == 1
+            pr_from_p1 = p2.recv_app()
+            assert pr_from_p1[0] == srv.S_PEER_ROMS and pr_from_p1[1] == 0 and pr_from_p1[3] == 1
+            assert p1.recv_app()[0] == srv.S_PEER_JOINED
+
+            # P2 advertises its SD ROM
+            p2_rom = bytes((i * 73 + 11) & 0xFF for i in range(6144))
+            p2_crc = zlib.crc32(p2_rom) & 0xFFFFFFFF
+            p2.send_app(bytes([srv.C_PEER_ROMS, 1, 1, 0]) + struct.pack("<II", len(p2_rom), p2_crc) + srv.pack_name12("P2DUEL.A78"))
+            pr_from_p2 = p1.recv_app()
+            assert pr_from_p2[0] == srv.S_PEER_ROMS and pr_from_p2[1] == 1 and pr_from_p2[3] == 1
+
+            # Quick-chat test
+            p2.send_app(bytes([srv.C_PARTY_CHAT, 2, 0]))
+            assert p1.recv_app()[:3] == bytes([srv.S_PARTY_CHAT, 1, 2])
+            assert p2.recv_app()[:3] == bytes([srv.S_PARTY_CHAT, 1, 2])
+
+            # P1 proposes P2's SD ROM (source=2, idx=0)! P2 accepts!
+            p1.send_app(struct.pack("<BBBII", srv.C_PROPOSE_GAME, 2, 0, len(p2_rom), p2_crc) + srv.pack_name12("P2DUEL.A78"))
+            assert p1.recv_app()[0] == srv.S_GAME_PROPOSED
+            prop = p2.recv_app()
+            assert prop[0] == srv.S_GAME_PROPOSED and prop[1] == 0 and prop[2] == 2
+
+            p2.send_app(bytes([srv.C_VOTE_GAME, 1]))
+            lk1 = p1.recv_app()
+            lk2 = p2.recv_app()
+            assert lk1 == lk2 and lk1[0] == srv.S_GAME_LOCKED and lk1[1] == 2 and lk1[3] == 1  # owner_seat = 1 (P2)!
+
+            # Reverse ROM transfer: P1 requests before P2 even finishes loading -> race-free!
+            p1.send_app(bytes([srv.C_ROM_STATUS, 0]))  # P1 needs ROM
+            p2.send_app(bytes([srv.C_ROM_STATUS, 1]))  # P2 finishes loading -> immediately gets ROM_REQ(0)!
+            rx = bytearray()
+            while len(rx) < len(p2_rom):
+                rq = p2.recv_app()
+                assert rq[0] == srv.S_ROM_REQ
+                off = struct.unpack_from("<I", rq, 1)[0]
+                assert off == len(rx)
+                p2.send_app(struct.pack("<BI", srv.C_ROM_CHUNK, off) + p2_rom[off:off + srv.MAX_ROM_CHUNK])
+                ck = p1.recv_app()
+                assert ck[0] == srv.S_ROM_CHUNK and struct.unpack_from("<I", ck, 1)[0] == off
+                rx.extend(ck[5:])
+                if len(rx) < len(p2_rom):
+                    p1.send_app(struct.pack("<BI", srv.C_ROM_ACK, len(rx)))
+            assert bytes(rx) == p2_rom
+            p1.send_app(bytes([srv.C_ROM_STATUS, 1]))
+            assert p1.recv_app()[0] == srv.S_MATCH_START
+            assert p2.recv_app()[0] == srv.S_MATCH_START
+
+            # Persistent Party: P2 sends BACK_TO_LOBBY -> both return without disconnecting!
+            p2.send_app(bytes([srv.C_BACK_TO_LOBBY]))
+            assert p1.recv_app() == bytes([srv.S_LOBBY_RETURN, 1])
+            assert p2.recv_app() == bytes([srv.S_LOBBY_RETURN, 1])
+
+            # Pick a Public ROM (source=0, idx=0) by both proposing it -> instant lock-in!
+            p1.send_app(struct.pack("<BBBII", srv.C_PROPOSE_GAME, 0, 0, 0, 0) + srv.pack_name12("A78SPACE.A78"))
+            assert p1.recv_app()[0] == srv.S_GAME_PROPOSED
+            assert p2.recv_app()[0] == srv.S_GAME_PROPOSED
+            p2.send_app(struct.pack("<BBBII", srv.C_PROPOSE_GAME, 0, 0, 0, 0) + srv.pack_name12("A78SPACE.A78"))
+            lk1 = p1.recv_app()
+            lk2 = p2.recv_app()
+            assert lk1 == lk2 and lk1[0] == srv.S_GAME_LOCKED and lk1[1] == 0 and lk1[3] == 0xFF
+            p1.send_app(bytes([srv.C_ROM_STATUS, 1]))
+            p2.send_app(bytes([srv.C_ROM_STATUS, 1]))
+            assert p1.recv_app()[0] == srv.S_MATCH_START
+            assert p2.recv_app()[0] == srv.S_MATCH_START
+            p1.close()
+            p2.close()
+            print("PASS: Party Lobby v2 (open room, SD list exchange, chat, P2->P1 reverse ROM sync, persistent back-to-lobby, public lock-in)")
         finally:
             udp_srv.close()
             ws_srv.close()

@@ -67,8 +67,6 @@ void UosAudioInit(void);
 /* Wait for the real VSYNC bank-flip point, not the end of active video. */
 void UosAudioWaitFrame(void);
 void UosAudioService(void);
-volatile uint8_t *UosAudioBeginExternalFill(void);
-void UosAudioCommitExternalFill(void);
 void UosAudioSetEnabled(uint8_t enabled);
 uint8_t UosAudioIsEnabled(void);
 const UosAudioStats *UosAudioGetStats(void);

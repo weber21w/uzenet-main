@@ -15,6 +15,7 @@ Clean-room 6502C macro assembler & asset generator for U800XL (Atari 800XL):
                       auto-AI until P2 moves or in 2P UzeNet lockstep netplay!)
 """
 import pathlib
+import struct
 
 # =========================================================================
 # Clean Two-Pass 6502 Assembler (extended from U2600)
@@ -1267,6 +1268,747 @@ def build_tankxl():
     return a.link(8192)
 
 
+# =========================================================================
+# 5. Clean-Room 2 KiB Atari 5200 BIOS ($F800-$FFFF)
+#    $F800-$FBFF: Authentic 128-glyph Atari 8x8 charset (CHBASE=$F8)
+#    $FC00-$FFFF: 5200 RESET / NMI (DLI+VBI) / IRQ (Keypad) -> JMP ($BFFE)
+# =========================================================================
+def build_a5200_bios(f8):
+    a = Asm6502(0xFC00)
+
+    # 5200 OS zero-page shadow registers
+    RTCLOK_H = 0x01
+    RTCLOK_L = 0x02
+    SDLSTL   = 0x05
+    SDLSTH   = 0x06
+    SDMCTL   = 0x07
+    PCOLR0   = 0x08  # ..$0B
+    COLOR0   = 0x0C  # ..$10
+    PADDL0   = 0x11  # ..$14
+    KBC_SH   = 0x24
+
+    # 5200 RAM interrupt vectors ($0200-$020B)
+    VDSLST   = 0x0200
+    VVBLKI   = 0x0202
+    VVBLKD   = 0x0204
+    VKEYBD   = 0x0208
+
+    a.label("bios_reset")
+    a.sei(); a.cld()
+    a.ldx_i(0xFF); a.txs()
+
+    # Silence POKEY ($E800-$E808) & disable ANTIC DMA ($D400)
+    a.lda_i(0x00)
+    a.sta_a(0xD400); a.sta_a(0xD40E)
+    a.sta_a(0xC01D)
+    a.ldx_i(0x08)
+    a.label("clr_pk"); a.sta_ax(0xE800); a.dex(); a.bpl("clr_pk")
+
+    # Clear 5200 16 KiB RAM ($0000-$3FFF)
+    a.lda_i(0x00); a.sta_z(0x00); a.sta_z(0x01)
+    a.ldx_i(0x40)
+    a.label("clr_pg")
+    a.ldy_i(0x00)
+    a.label("clr_bt"); a.sta_iy(0x00); a.iny(); a.bne("clr_bt")
+    a.inc_z(0x01); a.dex(); a.bne("clr_pg")
+    a.lda_i(0x00); a.sta_z(0x01)
+
+    # Install default 5200 OS vectors in $0200-$0209 from table
+    a.ldx_i(0)
+    a.label("cp_vec")
+    a.lda_ax("vec_init"); a.sta_ax(VDSLST)
+    a.inx(); a.cpx_i(10); a.bne("cp_vec")
+
+    a.lda_i(0xFF); a.sta_z(KBC_SH)
+    a.lda_i(0xF8); a.sta_a(0xD409) # CHBASE = $F800 (5200 BIOS font)
+    a.lda_i(0x03); a.sta_a(0xE80F) # SKCTL enable keyboard scan
+    a.lda_i(0x40); a.sta_a(0xE80E) # POKEY IRQEN = keyboard
+    a.lda_i(0x04); a.sta_a(0xC01F) # GTIA CONSOL = enable pot mux
+    a.sta_a(0xE80B)                # POTGO
+    a.cli()
+
+    # Boot Atari 5200 cartridge via standard $BFFE/$BFFF vector!
+    a.db(0x6C, 0xFE, 0xBF)       # JMP ($BFFE)
+
+    # NMI Dispatcher (DLI vs VBI)
+    a.label("bios_nmi")
+    a.pha(); a.txa(); a.pha(); a.tya(); a.pha()
+    a.lda_a(0xD40F)                # NMIST
+    a.and_i(0x80); a.beq("nmi_vbi")
+    a.sta_a(0xD40F)
+    a.jsr("call_dli")
+    a.jmp("nmi_out")
+    a.label("nmi_vbi")
+    a.sta_a(0xD40F)
+    a.jsr("call_vbi")
+    a.label("nmi_out")
+    a.pla(); a.tay(); a.pla(); a.tax(); a.pla()
+    a.rti()
+
+    a.label("call_dli"); a.db(0x6C, 0x00, 0x02) # JMP ($0200)
+    a.label("call_vbi"); a.db(0x6C, 0x02, 0x02) # JMP ($0202)
+    a.label("call_vbd"); a.db(0x6C, 0x04, 0x02) # JMP ($0204)
+    a.label("call_kbd"); a.db(0x6C, 0x08, 0x02) # JMP ($0208)
+
+    # Default Immediate VBI Handler (updates 5200 shadows + POT0..3!)
+    a.label("def_vbi")
+    a.inc_z(RTCLOK_L); a.bne("dv_sh"); a.inc_z(RTCLOK_H)
+    a.label("dv_sh")
+    a.lda_z(SDMCTL); a.sta_a(0xD400)
+    a.lda_z(SDLSTL); a.sta_a(0xD402)
+    a.lda_z(SDLSTH); a.sta_a(0xD403)
+    a.ldx_i(0)
+    a.label("dv_c")
+    a.lda_zx(PCOLR0); a.sta_ax(0xC012)
+    a.inx(); a.cpx_i(9); a.bne("dv_c")
+    a.ldx_i(0)
+    a.label("dv_p")
+    a.lda_ax(0xE800); a.sta_zx(PADDL0)
+    a.inx(); a.cpx_i(4); a.bne("dv_p")
+    a.sta_a(0xE80B)                # POTGO
+    a.jmp("call_vbd")
+
+    a.label("def_kbd")
+    a.lda_a(0xE809); a.sta_z(KBC_SH)
+    a.rts()
+
+    a.label("def_rti")
+    a.rts()
+
+    # IRQ Dispatcher (POKEY Keypad IRQ)
+    a.label("bios_irq")
+    a.pha(); a.txa(); a.pha(); a.tya(); a.pha()
+    a.lda_a(0xE80E)
+    a.and_i(0x40); a.bne("irq_dn")
+    a.lda_i(0x00); a.sta_a(0xE80E)
+    a.lda_i(0x40); a.sta_a(0xE80E)
+    a.jsr("call_kbd")
+    a.label("irq_dn")
+    a.pla(); a.tay(); a.pla(); a.tax(); a.pla()
+    a.rti()
+
+    a.label("vec_init")
+    a.dw("def_rti") # $0200 VDSLST
+    a.dw("def_vbi") # $0202 VVBLKI
+    a.dw("def_rti") # $0204 VVBLKD
+    a.dw("def_rti") # $0206 reserved
+    a.dw("def_kbd") # $0208 VKEYBD
+
+    a.pad_to(0xFFFA, 0xFF)
+    a.dw("bios_nmi")
+    a.dw("bios_reset")
+    a.dw("bios_irq")
+
+    code1k = a.link(1024)
+    assert len(f8) == 1024 and len(code1k) == 1024
+    return bytes(f8) + code1k
+
+
+# =========================================================================
+# 6. XEGSWARS.CAR (32 KiB XEGS Bank-Switched .CAR Type 13 — 4 x 8 KiB Banks!)
+#    Banks 0..2 switchable at $8000-$9FFF via writes to $D500!
+#    Bank 3 fixed at $A000-$BFFF with Mode 6 HUD + Mode E 4-color sectors + PMG + POKEY!
+# =========================================================================
+def build_xegswars():
+    def build_sector_bank(bank_id, col_pf0, col_pf1, col_pf2, col_bk, bass_notes, tag_str, pat_a, pat_b):
+        b = Asm6502(0x8000)
+        # Fixed entry table at $8000..$801F so fixed Bank 3 calls into ANY switched bank!
+        b.label("bank_meta")
+        b.db(bank_id, col_pf0, col_pf1, col_pf2, col_bk, pat_a, pat_b, 0x00)
+        for n in bass_notes: b.db(n)
+        for ch in ascii_to_sc(tag_str.ljust(8)[:8]): b.db(ch | 0x80)
+        # Entry at $8014: draw_sector_pf(PF_RAM=$1000, 160 rows x 40 B)
+        b.pad_to(0x8014, 0xEA)
+        b.label("draw_sector")
+        TMP0, TMP1, ROW = 0x50, 0x51, 0x52
+        b.lda_i(0x00); b.sta_z(TMP0); b.lda_i(0x10); b.sta_z(TMP1)
+        b.lda_i(0); b.sta_z(ROW)
+        b.label("ds_r")
+        b.ldy_i(0)
+        b.label("ds_c")
+        b.lda_i(0x00)
+        # Left/right glowing trench walls (cols 0..2 and 37..39)
+        b.cpy_i(3); b.bcc("ds_w")
+        b.cpy_i(37); b.bcs("ds_w")
+        # Bank-specific scenic bands & star clusters!
+        b.lda_z(ROW); b.and_i(15); b.bne("ds_st")
+        b.tya(); b.eor_z(ROW); b.and_i(7); b.bne("ds_st")
+        b.lda_i(pat_a); b.jmp("ds_wr")
+        b.label("ds_st")
+        b.lda_z(ROW); b.and_i(31); b.cmp_i(20); b.bne("ds_z")
+        b.cpy_i(12); b.bcc("ds_z"); b.cpy_i(28); b.bcs("ds_z")
+        b.lda_i(pat_b); b.jmp("ds_wr")
+        b.label("ds_w")
+        b.lda_i(pat_a); b.jmp("ds_wr")
+        b.label("ds_z")
+        b.lda_i(0x00)
+        b.label("ds_wr")
+        b.sta_iy(TMP0)
+        b.iny(); b.cpy_i(40); b.bne("ds_c")
+        b.clc(); b.lda_z(TMP0); b.adc_i(40); b.sta_z(TMP0)
+        b.bcc("ds_nc"); b.inc_z(TMP1)
+        b.label("ds_nc")
+        b.inc_z(ROW); b.lda_z(ROW); b.cmp_i(160); b.bne("ds_r")
+        b.rts()
+        return b.link(8192)
+
+    bank0 = build_sector_bank(0, 0x2C, 0x86, 0xC8, 0x00, [180, 160, 142, 160], "NEBULA  ", 0xAA, 0x55)
+    bank1 = build_sector_bank(1, 0x38, 0x28, 0xA8, 0x10, [140, 125, 112, 125], "ASTEROID", 0x55, 0xFF)
+    bank2 = build_sector_bank(2, 0x48, 0x66, 0xEC, 0x40, [110, 98,  88,  104], "CITADEL ", 0xFF, 0xAA)
+
+    # Fixed Bank 3 ($A000-$BFFF)
+    a = Asm6502(0xA000)
+    RTCLOK  = 0x14
+    PX      = 0x20; PY = 0x21; MX = 0x22; MY = 0x23; M_ACT = 0x24
+    EX      = 0x25; EY = 0x28; EDX = 0x2B # 3 enemies
+    SCORE_L = 0x2E; SCORE_H = 0x2F
+    CUR_BNK = 0x30; BNK_TMR = 0x31; KILLS = 0x32
+    FIRE_CD = 0x33; SFX1_T = 0x34; SFX1_F = 0x35; SFX2_T = 0x36; BASS_T = 0x37
+    TMP0    = 0x38
+
+    DLIST   = 0x0400
+    HUD_RAM = 0x0500
+    PF_RAM  = 0x1000
+    PMG     = 0x3800
+
+    a.label("cart_start")
+    a.sei(); a.cld()
+    a.ldx_i(0xFF); a.txs()
+
+    # Build Display List: 3x $70 + 2x Mode 6 HUD + 160x Mode E playfield + JVB
+    a.ldx_i(0)
+    a.lda_i(0x70); a.sta_ax(DLIST); a.inx(); a.sta_ax(DLIST); a.inx(); a.sta_ax(DLIST); a.inx()
+    a.lda_i(0x46); a.sta_ax(DLIST); a.inx()
+    a.lda_i(HUD_RAM & 0xFF); a.sta_ax(DLIST); a.inx()
+    a.lda_i(HUD_RAM >> 8); a.sta_ax(DLIST); a.inx()
+    a.lda_i(0x06); a.sta_ax(DLIST); a.inx()
+    a.lda_i(0x4E); a.sta_ax(DLIST); a.inx()
+    a.lda_i(PF_RAM & 0xFF); a.sta_ax(DLIST); a.inx()
+    a.lda_i(PF_RAM >> 8); a.sta_ax(DLIST); a.inx()
+    a.lda_i(0x0E)
+    a.label("dl_lp"); a.sta_ax(DLIST); a.inx(); a.cpx_i(169); a.bne("dl_lp")
+    a.lda_i(0x41); a.sta_ax(DLIST); a.inx()
+    a.lda_i(DLIST & 0xFF); a.sta_ax(DLIST); a.inx()
+    a.lda_i(DLIST >> 8); a.sta_ax(DLIST)
+
+    # Init HUD text
+    a.ldx_i(0)
+    a.label("hu_lp"); a.lda_ax("hud_init"); a.sta_ax(HUD_RAM); a.inx(); a.cpx_i(40); a.bne("hu_lp")
+
+    # Configure PMG & ANTIC
+    a.lda_i(0x38); a.sta_a(0xD407)
+    a.lda_i(0x03); a.sta_a(0xD01D)
+    a.lda_i(0x01); a.sta_a(0xD008); a.sta_a(0xD009); a.sta_a(0xD00A); a.sta_a(0xD00B)
+    a.lda_i(0x05); a.sta_a(0xD00C)
+    a.lda_i(0x0E); a.sta_a(0x02C0)
+    a.lda_i(0x46); a.sta_a(0x02C1)
+    a.lda_i(0x2A); a.sta_a(0x02C2)
+    a.lda_i(0xA8); a.sta_a(0x02C3)
+    a.lda_i(0x48); a.sta_a(0x02C7)
+    a.lda_i(DLIST & 0xFF); a.sta_a(0x0230)
+    a.lda_i(DLIST >> 8); a.sta_a(0x0231)
+    a.lda_i(0x2E); a.sta_a(0x022F)
+    a.lda_i(0x40); a.sta_a(0xD40E)
+    a.cli()
+
+    # Start in XEGS Bank 0!
+    a.lda_i(0); a.sta_z(CUR_BNK); a.sta_z(SCORE_L); a.sta_z(SCORE_H); a.sta_z(KILLS)
+    a.sta_z(M_ACT); a.sta_z(FIRE_CD); a.sta_z(BNK_TMR)
+    a.lda_i(120); a.sta_z(PX); a.lda_i(94); a.sta_z(PY)
+    a.lda_i(75); a.sta_z(EX); a.lda_i(120); a.sta_z(EX + 1); a.lda_i(165); a.sta_z(EX + 2)
+    a.lda_i(28); a.sta_z(EY); a.lda_i(42); a.sta_z(EY + 1); a.lda_i(58); a.sta_z(EY + 2)
+    a.lda_i(1); a.sta_z(EDX); a.lda_i(0xFF); a.sta_z(EDX + 1); a.lda_i(1); a.sta_z(EDX + 2)
+    a.jsr("load_sector_bank")
+
+    a.label("main_loop")
+    a.lda_z(RTCLOK)
+    a.label("w_vbi"); a.cmp_z(RTCLOK); a.beq("w_vbi")
+
+    # Auto-cycle XEGS banks every 180 frames (3 sec) OR every 3 kills to showcase live $D500 banking!
+    a.inc_z(BNK_TMR)
+    a.lda_z(BNK_TMR); a.cmp_i(180); a.bcc("ck_joy")
+    a.lda_i(0); a.sta_z(BNK_TMR)
+    a.inc_z(CUR_BNK); a.lda_z(CUR_BNK); a.cmp_i(3); a.bcc("do_sw"); a.lda_i(0); a.sta_z(CUR_BNK)
+    a.label("do_sw"); a.jsr("load_sector_bank")
+
+    a.label("ck_joy")
+    a.lda_a(0x0278); a.sta_z(TMP0)
+    a.and_i(0x04); a.bne("ck_r"); a.lda_z(PX); a.cmp_i(62); a.bcc("ck_f"); a.dec_z(PX); a.dec_z(PX)
+    a.label("ck_r")
+    a.lda_z(TMP0); a.and_i(0x08); a.bne("ck_f"); a.lda_z(PX); a.cmp_i(182); a.bcs("ck_f"); a.inc_z(PX); a.inc_z(PX)
+    a.label("ck_f")
+    a.lda_z(FIRE_CD); a.beq("can_f"); a.dec_z(FIRE_CD); a.jmp("upd_m")
+    a.label("can_f")
+    a.lda_a(0x0284); a.bne("upd_m")
+    a.lda_z(PX); a.clc(); a.adc_i(6); a.sta_z(MX)
+    a.lda_z(PY); a.sec(); a.sbc_i(4); a.sta_z(MY)
+    a.lda_i(1); a.sta_z(M_ACT); a.lda_i(10); a.sta_z(FIRE_CD)
+    a.lda_i(8); a.sta_z(SFX1_T); a.lda_i(20); a.sta_z(SFX1_F)
+
+    a.label("upd_m")
+    a.lda_z(M_ACT); a.beq("upd_en")
+    a.lda_z(MY); a.sec(); a.sbc_i(3); a.sta_z(MY)
+    a.cmp_i(24); a.bcs("upd_en")
+    a.lda_i(0); a.sta_z(M_ACT); a.sta_a(0xD004)
+
+    a.label("upd_en")
+    a.ldx_i(0)
+    a.label("ue_lp")
+    a.clc(); a.lda_zx(EX); a.adc_zx(EDX); a.sta_zx(EX)
+    a.cmp_i(62); a.bcs("ue_hi"); a.lda_i(1); a.sta_zx(EDX); a.jmp("ue_nx")
+    a.label("ue_hi"); a.cmp_i(180); a.bcc("ue_nx"); a.lda_i(0xFF); a.sta_zx(EDX)
+    a.label("ue_nx"); a.inx(); a.cpx_i(3); a.bne("ue_lp")
+
+    # Hardware M0PL collision
+    a.lda_z(M_ACT); a.beq("no_hit")
+    a.lda_a(0xD008); a.and_i(0x0E); a.beq("no_hit")
+    a.lda_i(0); a.sta_z(M_ACT); a.sta_a(0xD004)
+    a.lda_i(14); a.sta_z(SFX2_T)
+    a.clc(); a.lda_z(SCORE_L); a.adc_i(0x10); a.sta_z(SCORE_L)
+    a.cmp_i(0xA0); a.bcc("ck_k"); a.sec(); a.sbc_i(0xA0); a.sta_z(SCORE_L); a.inc_z(SCORE_H)
+    a.label("ck_k")
+    a.inc_z(KILLS); a.lda_z(KILLS); a.cmp_i(3); a.bcc("no_hit")
+    a.lda_i(0); a.sta_z(KILLS); a.sta_z(BNK_TMR)
+    a.inc_z(CUR_BNK); a.lda_z(CUR_BNK); a.cmp_i(3); a.bcc("sw_k"); a.lda_i(0); a.sta_z(CUR_BNK)
+    a.label("sw_k"); a.jsr("load_sector_bank")
+
+    a.label("no_hit")
+    a.sta_a(0xD01E) # HITCLR
+    a.jsr("draw_pmg")
+    a.jsr("upd_pokey")
+    a.jmp("main_loop")
+
+    # ---- Switch XEGS Bank via real $D500 write & call $8014 in switched bank! ----
+    a.label("load_sector_bank")
+    a.lda_z(CUR_BNK)
+    a.sta_a(0xD500)                 # REAL XEGS BANK SWITCH!
+    a.lda_a(0x8001); a.sta_a(0x02C4) # COLPF0 from bank
+    a.lda_a(0x8002); a.sta_a(0x02C5) # COLPF1 from bank
+    a.lda_a(0x8003); a.sta_a(0x02C6) # COLPF2 from bank
+    a.lda_a(0x8004); a.sta_a(0x02C8) # COLBK from bank
+    # Copy bank tag (8 chars at $800C..$8013) into HUD row 1!
+    a.ldx_i(0)
+    a.label("cp_tg")
+    a.lda_ax(0x800C); a.sta_ax(HUD_RAM + 28)
+    a.inx(); a.cpx_i(8); a.bne("cp_tg")
+    # Update bank number digit from $8000 (verifies switched bank read!)
+    a.lda_a(0x8000); a.clc(); a.adc_i(16); a.sta_a(HUD_RAM + 9)
+    # Call switched bank playfield renderer at $8014!
+    a.db(0x20, 0x14, 0x80)        # JSR $8014
+    a.rts()
+
+    a.label("draw_pmg")
+    a.lda_i(0); a.ldx_i(20)
+    a.label("dp_cl")
+    a.sta_ax(PMG + 0x180); a.sta_ax(PMG + 0x200); a.sta_ax(PMG + 0x280)
+    a.sta_ax(PMG + 0x300); a.sta_ax(PMG + 0x380)
+    a.inx(); a.cpx_i(110); a.bne("dp_cl")
+    a.lda_z(PX); a.sta_a(0xD000)
+    a.ldx_z(PY); a.ldy_i(0)
+    a.label("dp_0"); a.lda_ay("spr_ship"); a.sta_ax(PMG + 0x200); a.inx(); a.iny(); a.cpy_i(7); a.bne("dp_0")
+    a.lda_z(M_ACT); a.beq("dp_e")
+    a.lda_z(MX); a.sta_a(0xD004); a.ldx_z(MY); a.lda_i(0x03); a.sta_ax(PMG + 0x180); a.sta_ax(PMG + 0x181)
+    a.label("dp_e")
+    a.lda_z(EX); a.sta_a(0xD001); a.ldx_z(EY); a.ldy_i(0)
+    a.label("dp_1"); a.lda_ay("spr_en"); a.sta_ax(PMG + 0x280); a.inx(); a.iny(); a.cpy_i(6); a.bne("dp_1")
+    a.lda_z(EX + 1); a.sta_a(0xD002); a.ldx_z(EY + 1); a.ldy_i(0)
+    a.label("dp_2"); a.lda_ay("spr_en"); a.sta_ax(PMG + 0x300); a.inx(); a.iny(); a.cpy_i(6); a.bne("dp_2")
+    a.lda_z(EX + 2); a.sta_a(0xD003); a.ldx_z(EY + 2); a.ldy_i(0)
+    a.label("dp_3"); a.lda_ay("spr_en"); a.sta_ax(PMG + 0x380); a.inx(); a.iny(); a.cpy_i(6); a.bne("dp_3")
+    # Update 4 score digits
+    a.lda_z(SCORE_H); a.lsr_a(); a.lsr_a(); a.lsr_a(); a.lsr_a(); a.clc(); a.adc_i(16); a.sta_a(HUD_RAM + 15)
+    a.lda_z(SCORE_H); a.and_i(15); a.clc(); a.adc_i(16); a.sta_a(HUD_RAM + 16)
+    a.lda_z(SCORE_L); a.lsr_a(); a.lsr_a(); a.lsr_a(); a.lsr_a(); a.clc(); a.adc_i(16); a.sta_a(HUD_RAM + 17)
+    a.lda_z(SCORE_L); a.and_i(15); a.clc(); a.adc_i(16); a.sta_a(HUD_RAM + 18)
+    a.rts()
+
+    a.label("upd_pokey")
+    a.inc_z(BASS_T)
+    a.lda_z(BASS_T); a.lsr_a(); a.lsr_a(); a.lsr_a(); a.lsr_a(); a.and_i(3); a.tax()
+    a.lda_ax(0x8008); a.sta_a(0xD200) # Bank-specific bassline note!
+    a.lda_i(0xA4); a.sta_a(0xD201)
+    a.lda_z(SFX1_T); a.beq("up_m1")
+    a.dec_z(SFX1_T); a.lda_z(SFX1_F); a.sta_a(0xD202); a.clc(); a.adc_i(5); a.sta_z(SFX1_F)
+    a.lda_i(0xAA); a.sta_a(0xD203); a.jmp("up_c2")
+    a.label("up_m1"); a.lda_i(0); a.sta_a(0xD203)
+    a.label("up_c2")
+    a.lda_z(SFX2_T); a.beq("up_m2")
+    a.dec_z(SFX2_T); a.lda_i(85); a.sta_a(0xD204); a.lda_i(0x8A); a.sta_a(0xD205); a.rts()
+    a.label("up_m2"); a.lda_i(0); a.sta_a(0xD205)
+    a.rts()
+
+    a.label("spr_ship"); a.db(0x18, 0x3C, 0x3C, 0x7E, 0xFF, 0xDB, 0x81)
+    a.label("spr_en");   a.db(0x7E, 0xFF, 0xDB, 0xFF, 0x66, 0xC3)
+    a.label("hud_init")
+    for b in ascii_to_sc("XEGS BNK:0  SC:0000 "): a.db(b)
+    for b in ascii_to_sc("SECTOR: NEBULA  32K "): a.db(b | 0x80)
+
+    a.pad_to(0xBFFA, 0xFF)
+    a.dw("cart_start"); a.db(0x00); a.db(0x04); a.dw("cart_start")
+    bank3 = a.link(8192)
+
+    rom32k = bank0 + bank1 + bank2 + bank3
+    assert len(rom32k) == 32768
+    csum = sum(rom32k) & 0xFFFFFFFF
+    hdr = b"CART" + struct.pack(">III", 13, csum, 0) # Type 13 = XEGS 32K
+    return hdr + rom32k
+
+
+# =========================================================================
+# 7. A5200INV.A52 (16 KiB Atari 5200 Cartridge @ $8000-$BFFF)
+#    Authentic 5200 hardware map ($C000 GTIA, $D400 ANTIC, $E800 POKEY + POT0!)
+#    Boots via $BFFE/$BFFF vector through 5200 BIOS!
+# =========================================================================
+def build_a5200inv():
+    a = Asm6502(0x8000)
+
+    RTCLOK  = 0x02  # 5200 OS RTCLOK_L
+    SDLSTL  = 0x05; SDLSTH = 0x06; SDMCTL = 0x07
+    PCOLR0  = 0x08; COLOR0 = 0x0C; PADDL0 = 0x11
+
+    PX      = 0x30; MX = 0x31; MY = 0x32; M_ACT = 0x33
+    EX      = 0x34; EY = 0x37; EDX = 0x3A # 3 diving invaders
+    SCORE_L = 0x3D; SCORE_H = 0x3E
+    FIRE_CD = 0x3F; SFX1_T = 0x40; SFX1_F = 0x41; SFX2_T = 0x42; MARCH_T = 0x43
+    TMP0    = 0x44; TMP1 = 0x45
+
+    DLIST   = 0x0400
+    HUD_RAM = 0x0500
+    PF_RAM  = 0x1000
+    PMG     = 0x3800
+
+    a.label("cart_start")
+    a.sei(); a.cld()
+    a.ldx_i(0xFF); a.txs()
+
+    # Build Display List: 3x $70 + 2x Mode 6 HUD + 160x Mode E starfield/bunkers + JVB
+    a.ldx_i(0)
+    a.lda_i(0x70); a.sta_ax(DLIST); a.inx(); a.sta_ax(DLIST); a.inx(); a.sta_ax(DLIST); a.inx()
+    a.lda_i(0x46); a.sta_ax(DLIST); a.inx()
+    a.lda_i(HUD_RAM & 0xFF); a.sta_ax(DLIST); a.inx()
+    a.lda_i(HUD_RAM >> 8); a.sta_ax(DLIST); a.inx()
+    a.lda_i(0x06); a.sta_ax(DLIST); a.inx()
+    a.lda_i(0x4E); a.sta_ax(DLIST); a.inx()
+    a.lda_i(PF_RAM & 0xFF); a.sta_ax(DLIST); a.inx()
+    a.lda_i(PF_RAM >> 8); a.sta_ax(DLIST); a.inx()
+    a.lda_i(0x0E)
+    a.label("dl_lp"); a.sta_ax(DLIST); a.inx(); a.cpx_i(169); a.bne("dl_lp")
+    a.lda_i(0x41); a.sta_ax(DLIST); a.inx()
+    a.lda_i(DLIST & 0xFF); a.sta_ax(DLIST); a.inx()
+    a.lda_i(DLIST >> 8); a.sta_ax(DLIST)
+
+    # Draw 5200 Galactic Playfield: 4 green defense bunkers + glowing horizon + starfield!
+    a.lda_i(PF_RAM & 0xFF); a.sta_z(TMP0); a.lda_i(PF_RAM >> 8); a.sta_z(TMP1)
+    a.ldx_i(0)
+    a.label("pf_r")
+    a.ldy_i(0)
+    a.label("pf_c")
+    a.lda_i(0x00)
+    # Bottom glowing cyan ground line (rows 154..157)
+    a.cpx_i(154); a.bcc("pf_bk"); a.cpx_i(158); a.bcs("pf_st")
+    a.lda_i(0xAA); a.jmp("pf_st")
+    # 4 Green Bunkers at rows 126..136, cols 5..8, 14..17, 23..26, 32..35
+    a.label("pf_bk")
+    a.cpx_i(126); a.bcc("pf_star"); a.cpx_i(137); a.bcs("pf_st")
+    a.tya(); a.and_i(7); a.cmp_i(4); a.bcc("pf_st")
+    a.cpy_i(36); a.bcs("pf_st")
+    a.lda_i(0xFF); a.jmp("pf_st")
+    a.label("pf_star")
+    a.txa(); a.and_i(15); a.bne("pf_st")
+    a.tya(); a.eor_z(TMP1); a.and_i(7); a.bne("pf_st")
+    a.lda_i(0x55)
+    a.label("pf_st")
+    a.sta_iy(TMP0)
+    a.iny(); a.cpy_i(40); a.bne("pf_c")
+    a.clc(); a.lda_z(TMP0); a.adc_i(40); a.sta_z(TMP0)
+    a.bcc("pf_nc"); a.inc_z(TMP1)
+    a.label("pf_nc")
+    a.inx(); a.cpx_i(160); a.bne("pf_r")
+
+    a.ldx_i(0)
+    a.label("hu_lp"); a.lda_ax("hud_init"); a.sta_ax(HUD_RAM); a.inx(); a.cpx_i(40); a.bne("hu_lp")
+
+    # Configure Atari 5200 GTIA ($C000) & ANTIC ($D400) via 5200 OS shadows!
+    a.lda_i(0x38); a.sta_a(0xD407)   # PMBASE = $3800
+    a.lda_i(0x03); a.sta_a(0xC01D)   # GRACTL ($C01D on 5200!)
+    a.lda_i(0x01); a.sta_a(0xC008); a.sta_a(0xC009); a.sta_a(0xC00A); a.sta_a(0xC00B)
+    a.lda_i(0x05); a.sta_a(0xC00C)
+    a.lda_i(0x0E); a.sta_z(PCOLR0)     # White 5200 Laser Cannon
+    a.lda_i(0x46); a.sta_z(PCOLR0 + 1) # Red Invader
+    a.lda_i(0x2E); a.sta_z(PCOLR0 + 2) # Gold Invader
+    a.lda_i(0x98); a.sta_z(PCOLR0 + 3) # Magenta Invader
+    a.lda_i(0x2C); a.sta_z(COLOR0)     # Gold HUD/Stars
+    a.lda_i(0xA8); a.sta_z(COLOR0 + 1) # Cyan Horizon
+    a.lda_i(0xC8); a.sta_z(COLOR0 + 2) # Green Bunkers/HUD
+    a.lda_i(0x48); a.sta_z(COLOR0 + 3) # Red HUD
+    a.lda_i(0x00); a.sta_z(COLOR0 + 4) # Black Space
+    a.lda_i(DLIST & 0xFF); a.sta_z(SDLSTL)
+    a.lda_i(DLIST >> 8); a.sta_z(SDLSTH)
+    a.lda_i(0x2E); a.sta_z(SDMCTL)
+    a.lda_i(0x40); a.sta_a(0xD40E)   # VBI NMI enable!
+    a.cli()
+
+    a.lda_i(120); a.sta_z(PX)
+    a.lda_i(0); a.sta_z(M_ACT); a.sta_z(SCORE_L); a.sta_z(SCORE_H); a.sta_z(FIRE_CD)
+    a.lda_i(70); a.sta_z(EX); a.lda_i(120); a.sta_z(EX + 1); a.lda_i(168); a.sta_z(EX + 2)
+    a.lda_i(28); a.sta_z(EY); a.lda_i(42); a.sta_z(EY + 1); a.lda_i(56); a.sta_z(EY + 2)
+    a.lda_i(1); a.sta_z(EDX); a.lda_i(0xFF); a.sta_z(EDX + 1); a.lda_i(1); a.sta_z(EDX + 2)
+
+    a.label("main_loop")
+    a.lda_z(RTCLOK)
+    a.label("w_vbi"); a.cmp_z(RTCLOK); a.beq("w_vbi")
+
+    # Read authentic Atari 5200 Analog Potentiometer PADDL0 ($11 from $E800 POT0: <80 Left, >148 Right)!
+    a.lda_z(PADDL0)
+    a.cmp_i(80); a.bcs("ck_r")
+    a.lda_z(PX); a.cmp_i(58); a.bcc("ck_f"); a.dec_z(PX); a.dec_z(PX); a.jmp("ck_f")
+    a.label("ck_r")
+    a.cmp_i(148); a.bcc("ck_f")
+    a.lda_z(PX); a.cmp_i(184); a.bcs("ck_f"); a.inc_z(PX); a.inc_z(PX)
+
+    # Read 5200 Bottom Fire ($C010 TRIG0) OR Top Fire ($E80F SKSTAT bit 3)!
+    a.label("ck_f")
+    a.lda_z(FIRE_CD); a.beq("can_f"); a.dec_z(FIRE_CD); a.jmp("upd_m")
+    a.label("can_f")
+    a.lda_a(0xC010); a.beq("do_fire")
+    a.lda_a(0xE80F); a.and_i(0x08); a.bne("upd_m")
+    a.label("do_fire")
+    a.lda_z(PX); a.clc(); a.adc_i(6); a.sta_z(MX)
+    a.lda_i(94); a.sta_z(MY)
+    a.lda_i(1); a.sta_z(M_ACT); a.lda_i(10); a.sta_z(FIRE_CD)
+    a.lda_i(9); a.sta_z(SFX1_T); a.lda_i(16); a.sta_z(SFX1_F)
+
+    a.label("upd_m")
+    a.lda_z(M_ACT); a.beq("upd_en")
+    a.lda_z(MY); a.sec(); a.sbc_i(3); a.sta_z(MY)
+    a.cmp_i(24); a.bcs("upd_en")
+    a.lda_i(0); a.sta_z(M_ACT); a.sta_a(0xC004)
+
+    a.label("upd_en")
+    a.ldx_i(0)
+    a.label("ue_lp")
+    a.lda_z(RTCLOK); a.and_i(3); a.bne("ue_x")
+    a.inc_zx(EY); a.lda_zx(EY); a.cmp_i(86); a.bcc("ue_x"); a.lda_i(26); a.sta_zx(EY)
+    a.label("ue_x")
+    a.clc(); a.lda_zx(EX); a.adc_zx(EDX); a.sta_zx(EX)
+    a.cmp_i(58); a.bcs("ue_hi"); a.lda_i(1); a.sta_zx(EDX); a.jmp("ue_nx")
+    a.label("ue_hi"); a.cmp_i(182); a.bcc("ue_nx"); a.lda_i(0xFF); a.sta_zx(EDX)
+    a.label("ue_nx"); a.inx(); a.cpx_i(3); a.bne("ue_lp")
+
+    # 5200 GTIA Hardware Collision ($C008 M0PL!)
+    a.lda_z(M_ACT); a.beq("no_hit")
+    a.lda_a(0xC008); a.and_i(0x0E); a.beq("no_hit")
+    a.lsr_a(); a.ldx_i(0)
+    a.label("fh"); a.lsr_a(); a.bcs("fh_g"); a.inx(); a.cpx_i(2); a.bne("fh")
+    a.label("fh_g")
+    a.lda_i(26); a.sta_zx(EY)
+    a.lda_a(0xE80A); a.and_i(127); a.clc(); a.adc_i(58); a.sta_zx(EX)
+    a.lda_i(0); a.sta_z(M_ACT); a.sta_a(0xC004)
+    a.lda_i(14); a.sta_z(SFX2_T)
+    a.clc(); a.lda_z(SCORE_L); a.adc_i(0x10); a.sta_z(SCORE_L)
+    a.cmp_i(0xA0); a.bcc("no_hit"); a.sec(); a.sbc_i(0xA0); a.sta_z(SCORE_L); a.inc_z(SCORE_H)
+
+    a.label("no_hit")
+    a.sta_a(0xC01E) # 5200 HITCLR!
+    a.jsr("draw_pmg")
+    a.jsr("upd_pokey")
+    a.jmp("main_loop")
+
+    a.label("draw_pmg")
+    a.lda_i(0); a.ldx_i(20)
+    a.label("dp_cl")
+    a.sta_ax(PMG + 0x180); a.sta_ax(PMG + 0x200); a.sta_ax(PMG + 0x280)
+    a.sta_ax(PMG + 0x300); a.sta_ax(PMG + 0x380)
+    a.inx(); a.cpx_i(110); a.bne("dp_cl")
+    a.lda_z(PX); a.sta_a(0xC000)
+    a.ldx_i(96); a.ldy_i(0)
+    a.label("dp_0"); a.lda_ay("spr_can"); a.sta_ax(PMG + 0x200); a.inx(); a.iny(); a.cpy_i(6); a.bne("dp_0")
+    a.lda_z(M_ACT); a.beq("dp_e")
+    a.lda_z(MX); a.sta_a(0xC004); a.ldx_z(MY); a.lda_i(0x03); a.sta_ax(PMG + 0x180); a.sta_ax(PMG + 0x181)
+    a.label("dp_e")
+    a.lda_z(EX); a.sta_a(0xC001); a.ldx_z(EY); a.ldy_i(0)
+    a.label("dp_1"); a.lda_ay("spr_inv"); a.sta_ax(PMG + 0x280); a.inx(); a.iny(); a.cpy_i(6); a.bne("dp_1")
+    a.lda_z(EX + 1); a.sta_a(0xC002); a.ldx_z(EY + 1); a.ldy_i(0)
+    a.label("dp_2"); a.lda_ay("spr_inv"); a.sta_ax(PMG + 0x300); a.inx(); a.iny(); a.cpy_i(6); a.bne("dp_2")
+    a.lda_z(EX + 2); a.sta_a(0xC003); a.ldx_z(EY + 2); a.ldy_i(0)
+    a.label("dp_3"); a.lda_ay("spr_inv"); a.sta_ax(PMG + 0x380); a.inx(); a.iny(); a.cpy_i(6); a.bne("dp_3")
+    a.lda_z(SCORE_H); a.lsr_a(); a.lsr_a(); a.lsr_a(); a.lsr_a(); a.clc(); a.adc_i(16); a.sta_a(HUD_RAM + 15)
+    a.lda_z(SCORE_H); a.and_i(15); a.clc(); a.adc_i(16); a.sta_a(HUD_RAM + 16)
+    a.lda_z(SCORE_L); a.lsr_a(); a.lsr_a(); a.lsr_a(); a.lsr_a(); a.clc(); a.adc_i(16); a.sta_a(HUD_RAM + 17)
+    a.lda_z(SCORE_L); a.and_i(15); a.clc(); a.adc_i(16); a.sta_a(HUD_RAM + 18)
+    a.rts()
+
+    a.label("upd_pokey")
+    # Classic 4-note Space Invaders march on 5200 POKEY ($E800)!
+    a.inc_z(MARCH_T)
+    a.lda_z(MARCH_T); a.lsr_a(); a.lsr_a(); a.lsr_a(); a.lsr_a(); a.and_i(3); a.tax()
+    a.lda_ax("tab_march"); a.sta_a(0xE800)
+    a.lda_z(MARCH_T); a.and_i(15); a.cmp_i(8); a.bcs("up_m0")
+    a.lda_i(0xA6); a.sta_a(0xE801); a.jmp("up_c1")
+    a.label("up_m0"); a.lda_i(0); a.sta_a(0xE801)
+    a.label("up_c1")
+    a.lda_z(SFX1_T); a.beq("up_m1")
+    a.dec_z(SFX1_T); a.lda_z(SFX1_F); a.sta_a(0xE802); a.clc(); a.adc_i(5); a.sta_z(SFX1_F)
+    a.lda_i(0xAA); a.sta_a(0xE803); a.jmp("up_c2")
+    a.label("up_m1"); a.lda_i(0); a.sta_a(0xE803)
+    a.label("up_c2")
+    a.lda_z(SFX2_T); a.beq("up_m2")
+    a.dec_z(SFX2_T); a.lda_i(90); a.sta_a(0xE804); a.lda_i(0x8B); a.sta_a(0xE805); a.rts()
+    a.label("up_m2"); a.lda_i(0); a.sta_a(0xE805)
+    a.rts()
+
+    a.label("tab_march"); a.db(210, 195, 180, 165)
+    a.label("spr_can");   a.db(0x18, 0x18, 0x3C, 0x7E, 0xFF, 0xFF)
+    a.label("spr_inv");   a.db(0x24, 0x7E, 0xDB, 0xFF, 0x66, 0xA5)
+    a.label("hud_init")
+    for b in ascii_to_sc("ATARI 5200  SC:0000 "): a.db(b)
+    for b in ascii_to_sc("GALACTIC INVADERS   "): a.db(b | 0x80)
+
+    # Authentic Atari 5200 Cartridge Header at $BFE8-$BFFF
+    a.pad_to(0xBFE8, 0xFF)
+    for b in ascii_to_sc("GALACTIC INVADERS   "): a.db(b)
+    a.db(0x38, 0x33)  # Year '83'
+    a.dw("cart_start") # $BFFE-$BFFF: Atari 5200 Boot Vector!
+    return a.link(16384)
+
+
+# =========================================================================
+# 8. XE130DEM.XEX (Atari 130XE / 64K .XEX Executable!)
+#    Probes $6000 High RAM + PORTB ($D301); renders Mode 6 + Mode D 4-color
+#    wave directly from High RAM ($6000-$7FFF) on 64K hosts, or $1000 on 16K!
+# =========================================================================
+def build_xe130dem():
+    a = Asm6502(0x2000)
+
+    RTCLOK  = 0x14
+    HAS_64K = 0x20
+    DL_LO   = 0x21; DL_HI = 0x22
+    HUD_LO  = 0x23; HUD_HI = 0x24
+    PF_LO   = 0x25; PF_HI = 0x26
+    TMP0    = 0x27; TMP1 = 0x28
+    SHIP_X  = 0x29; SHIP_DX = 0x2A; PHASE = 0x2B
+
+    PMG     = 0x3800
+
+    a.label("start")
+    a.sei(); a.cld()
+    a.ldx_i(0xFF); a.txs()
+
+    # Probe 64K High RAM at $6000!
+    a.lda_i(0x5A); a.sta_a(0x6000)
+    a.lda_a(0x6000); a.cmp_i(0x5A); a.bne("mode_16k")
+    a.lda_i(0xA5); a.sta_a(0x6000)
+    a.lda_a(0x6000); a.cmp_i(0xA5); a.bne("mode_16k")
+    # 64K RAM verified! Place Display List ($6400), HUD ($6500), Playfield ($6800) in High RAM!
+    a.lda_i(1); a.sta_z(HAS_64K)
+    a.lda_i(0x00); a.sta_z(DL_LO);  a.lda_i(0x64); a.sta_z(DL_HI)
+    a.lda_i(0x00); a.sta_z(HUD_LO); a.lda_i(0x65); a.sta_z(HUD_HI)
+    a.lda_i(0x00); a.sta_z(PF_LO);  a.lda_i(0x68); a.sta_z(PF_HI)
+    a.jmp("build_dl")
+
+    a.label("mode_16k")
+    a.lda_i(0); a.sta_z(HAS_64K)
+    a.lda_i(0x00); a.sta_z(DL_LO);  a.lda_i(0x04); a.sta_z(DL_HI)
+    a.lda_i(0x00); a.sta_z(HUD_LO); a.lda_i(0x05); a.sta_z(HUD_HI)
+    a.lda_i(0x00); a.sta_z(PF_LO);  a.lda_i(0x10); a.sta_z(PF_HI)
+
+    # Build Display List at (DL_LO/DL_HI): 3x $70 + 2x Mode 6 + 88x Mode D + JVB
+    a.label("build_dl")
+    a.ldy_i(0)
+    a.lda_i(0x70); a.sta_iy(DL_LO); a.iny(); a.sta_iy(DL_LO); a.iny(); a.sta_iy(DL_LO); a.iny()
+    a.lda_i(0x46); a.sta_iy(DL_LO); a.iny()
+    a.lda_z(HUD_LO); a.sta_iy(DL_LO); a.iny()
+    a.lda_z(HUD_HI); a.sta_iy(DL_LO); a.iny()
+    a.lda_i(0x06); a.sta_iy(DL_LO); a.iny()
+    a.lda_i(0x4D); a.sta_iy(DL_LO); a.iny()
+    a.lda_z(PF_LO); a.sta_iy(DL_LO); a.iny()
+    a.lda_z(PF_HI); a.sta_iy(DL_LO); a.iny()
+    a.lda_i(0x0D)
+    a.label("dl_lp"); a.sta_iy(DL_LO); a.iny(); a.cpy_i(97); a.bne("dl_lp")
+    a.lda_i(0x41); a.sta_iy(DL_LO); a.iny()
+    a.lda_z(DL_LO); a.sta_iy(DL_LO); a.iny()
+    a.lda_z(DL_HI); a.sta_iy(DL_LO)
+
+    # Copy appropriate HUD banner (64K 130XE vs 16K 800XL)
+    a.ldy_i(0)
+    a.lda_z(HAS_64K); a.beq("hu_16")
+    a.label("hu_64"); a.lda_ay("hud_64k"); a.sta_iy(HUD_LO); a.iny(); a.cpy_i(40); a.bne("hu_64"); a.jmp("fill_pf")
+    a.label("hu_16"); a.lda_ay("hud_16k"); a.sta_iy(HUD_LO); a.iny(); a.cpy_i(40); a.bne("hu_16")
+
+    # Fill 88x40 Mode D 4-color diagonal raster waves at (PF_LO/PF_HI)!
+    a.label("fill_pf")
+    a.lda_z(PF_LO); a.sta_z(TMP0); a.lda_z(PF_HI); a.sta_z(TMP1)
+    a.lda_i(0); a.sta_z(PHASE)
+    a.label("fp_r")
+    a.ldy_i(0)
+    a.label("fp_c")
+    a.tya(); a.clc(); a.adc_z(PHASE); a.lsr_a(); a.lsr_a(); a.and_i(3)
+    a.tax(); a.lda_ax("tab_pat"); a.sta_iy(TMP0)
+    a.iny(); a.cpy_i(40); a.bne("fp_c")
+    a.clc(); a.lda_z(TMP0); a.adc_i(40); a.sta_z(TMP0)
+    a.bcc("fp_nc"); a.inc_z(TMP1)
+    a.label("fp_nc")
+    a.inc_z(PHASE); a.lda_z(PHASE); a.cmp_i(88); a.bne("fp_r")
+
+    # Setup PMG sprite
+    a.lda_i(0); a.tax()
+    a.label("cp_p"); a.sta_ax(PMG + 0x200); a.inx(); a.cpx_i(128); a.bne("cp_p")
+    a.ldx_i(0)
+    a.label("sp_p"); a.lda_ax("spr_xe"); a.sta_ax(PMG + 0x200 + 54); a.inx(); a.cpx_i(8); a.bne("sp_p")
+
+    a.lda_i(0x38); a.sta_a(0xD407)
+    a.lda_i(0x03); a.sta_a(0xD01D)
+    a.lda_i(0x03); a.sta_a(0xD008) # 4x wide XE Fuji/Ship!
+    a.lda_i(0x0E); a.sta_a(0x02C0)
+    a.lda_i(0x2C); a.sta_a(0x02C4)
+    a.lda_i(0x86); a.sta_a(0x02C5)
+    a.lda_i(0xC8); a.sta_a(0x02C6)
+    a.lda_i(0x48); a.sta_a(0x02C7)
+    a.lda_i(0x90); a.sta_a(0x02C8)
+    a.lda_z(DL_LO); a.sta_a(0x0230)
+    a.lda_z(DL_HI); a.sta_a(0x0231)
+    a.lda_i(0x2E); a.sta_a(0x022F)
+    a.lda_i(0x40); a.sta_a(0xD40E)
+    a.cli()
+
+    a.lda_i(80); a.sta_z(SHIP_X); a.lda_i(2); a.sta_z(SHIP_DX); a.lda_i(0); a.sta_z(PHASE)
+
+    a.label("main_loop")
+    a.lda_z(RTCLOK)
+    a.label("w_vbi"); a.cmp_z(RTCLOK); a.beq("w_vbi")
+
+    # Cycle GTIA playfield colors smoothly + bounce PMG emblem + POKEY synth chord!
+    a.inc_z(PHASE)
+    a.lda_z(PHASE); a.lsr_a(); a.lsr_a(); a.and_i(0xF0); a.ora_i(0x06); a.sta_a(0x02C5)
+    a.clc(); a.adc_i(0x40); a.sta_a(0x02C6)
+    a.clc(); a.lda_z(SHIP_X); a.adc_z(SHIP_DX); a.sta_z(SHIP_X); a.sta_a(0xD000)
+    a.cmp_i(56); a.bcs("ck_hi"); a.lda_i(2); a.sta_z(SHIP_DX); a.jmp("do_snd")
+    a.label("ck_hi"); a.cmp_i(172); a.bcc("do_snd"); a.lda_i(0xFE); a.sta_z(SHIP_DX)
+
+    a.label("do_snd")
+    a.lda_z(PHASE); a.lsr_a(); a.lsr_a(); a.lsr_a(); a.lsr_a(); a.and_i(3); a.tax()
+    a.lda_ax("tab_arp"); a.sta_a(0xD200); a.lda_i(0xA5); a.sta_a(0xD201)
+    a.jmp("main_loop")
+
+    a.label("tab_pat"); a.db(0x00, 0x55, 0xAA, 0xFF)
+    a.label("tab_arp"); a.db(121, 96, 81, 60)
+    a.label("spr_xe");  a.db(0x18, 0x3C, 0x5A, 0xDB, 0xFF, 0xDB, 0x5A, 0x18)
+    a.label("hud_64k")
+    for b in ascii_to_sc("ATARI 130XE  64K OK "): a.db(b)
+    for b in ascii_to_sc("HIGH RAM DMA $6800! "): a.db(b | 0x80)
+    a.label("hud_16k")
+    for b in ascii_to_sc("ATARI 800XL  16K OK "): a.db(b)
+    for b in ascii_to_sc("BASE RAM DMA $1000! "): a.db(b | 0x80)
+
+    code = a.link()
+    # Build standard Atari .XEX ($FFFF header + segment + RUNAD $02E0)
+    end_addr = 0x2000 + len(code) - 1
+    xex = bytearray()
+    xex += struct.pack("<HHH", 0xFFFF, 0x2000, end_addr) + code
+    xex += struct.pack("<HHH", 0x02E0, 0x02E1, 0x2000) # RUNAD = $2000
+    return bytes(xex)
+
+
 def fmt_c(name, data):
     lines = [f"static const uint8_t {name}[{len(data)}] PROGMEM = {{"]
     for i in range(0, len(data), 16):
@@ -1279,8 +2021,12 @@ def main():
     root = pathlib.Path(__file__).resolve().parent.parent
     f4, f8 = build_atari_fonts()
     os_rom = build_a800_os()
+    bios5200 = build_a5200_bios(f8)
     star = build_starraid()
     tank = build_tankxl()
+    xegs = build_xegswars()
+    inv52 = build_a5200inv()
+    xe130 = build_xe130dem()
 
     hdr = (
         "/* Auto-generated by tools/gen_u800xl_assets.py — do not edit. */\n"
@@ -1294,14 +2040,19 @@ def main():
         "#endif\n"
         "#include <stdint.h>\n\n"
         + fmt_c("a800_font4", f4) + "\n\n"
-        + fmt_c("a800_font8", f8) + "\n\n"
-        + fmt_c("a800_os_rom", os_rom) + "\n"
+        + fmt_c("a800_font8", f8[:512]) + "\n\n"
+        + fmt_c("a800_os_rom", os_rom) + "\n\n"
+        + fmt_c("a5200_bios_rom", bios5200) + "\n"
     )
     (root / "a800_os_gen.h").write_text(hdr)
     (root / "default" / "STARRAID.A8").write_bytes(star)
     (root / "default" / "TANKXL.A8").write_bytes(tank)
-    print(f"Generated a800_os_gen.h (f4={len(f4)}B, f8={len(f8)}B, os={len(os_rom)}B), "
-          f"STARRAID.A8 ({len(star)}B), TANKXL.A8 ({len(tank)}B)")
+    (root / "default" / "XEGSWARS.CAR").write_bytes(xegs)
+    (root / "default" / "A5200INV.A52").write_bytes(inv52)
+    (root / "default" / "XE130DEM.XEX").write_bytes(xe130)
+    print(f"Generated a800_os_gen.h (f4={len(f4)}B, f8=512B, os={len(os_rom)}B, 5200={len(bios5200)}B), "
+          f"STARRAID.A8 ({len(star)}B), TANKXL.A8 ({len(tank)}B), "
+          f"XEGSWARS.CAR ({len(xegs)}B), A5200INV.A52 ({len(inv52)}B), XE130DEM.XEX ({len(xe130)}B)")
 
 
 if __name__ == "__main__":

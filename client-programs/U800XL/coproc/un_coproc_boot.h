@@ -47,17 +47,9 @@
 #define COPROC_FLAG_NO_CRC           (1u << 2)
 #define COPROC_CMD_PING              0x01u
 #define COPROC_RSP_PONG              0x81u
-#endif
-#ifndef COPROC_RSP_ERROR
 #define COPROC_RSP_ERROR             0xFEu
-#endif
-#ifndef COPROC_ERR_ARENA_OOM
 #define COPROC_ERR_ARENA_OOM         0x04u
-#endif
-#ifndef COPROC_OPEN_FLAG_BORROW_NET
 #define COPROC_OPEN_FLAG_BORROW_NET  (1u << 0)
-#endif
-#ifndef COPROC_OPEN_FLAG_ARENA_RANGE
 #define COPROC_OPEN_FLAG_ARENA_RANGE (1u << 1)
 #define COPROC_OPEN_FLAG_AUTO_BORROW (1u << 2)
 #define COPROC_OPEN_FLAG_SHORT_ACK   (1u << 3)

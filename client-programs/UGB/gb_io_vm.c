@@ -787,6 +787,7 @@ static void gb_io_write(uint8_t reg, uint8_t v, uint32_t now) {
 }
 
 static void gb_init(void) {
+    uint8_t keep_md = (uint8_t)(host_io[2] & 0x08u);
     memset(gb_vram, 0, sizeof(gb_vram));
     memset(gb_wram, 0, sizeof(gb_wram));
     memset(gb_hi, 0, sizeof(gb_hi));
@@ -795,6 +796,7 @@ static void gb_init(void) {
     memset(splits, 0, sizeof(splits));
     memset(host_io, 0, sizeof(host_io));
     host_io[0] = 0xFFu;
+    host_io[2] = keep_md;
 
     p1_sel = 0x30u; prev_joy = 0xFFu;
     sb_reg = 0u; sb_tx = 0u; sc_reg = 0x7Eu;
@@ -828,6 +830,83 @@ static void gb_init(void) {
     mbox.next_event_cyc = GB_VBLANK_CYC;
 }
 
+/* =========================================================================
+ * Mega Duck / Cougar Boy Hardware Register & Bit-Swizzle Translation
+ *   Exact megaduck.dev / SameDuck register map:
+ *     - $FF10-$FF1B -> PPU ($FF40-$FF4B) with scrambled LCDC bit positions
+ *     - $FF20-$FF2E, $FF40-$FF46 -> APU ($FF10-$FF26) with nybble-swapped
+ *       NR12/NR22/NR42/NR43 and swizzled NR32 output level code
+ * ========================================================================= */
+static uint8_t md_to_gb_lcdc(uint8_t v) {
+    return (uint8_t)((v & 0xB0u) |
+                     ((v & 0x40u) ? 0x01u : 0u) |
+                     ((v & 0x08u) ? 0x40u : 0u) |
+                     ((v & 0x04u) ? 0x08u : 0u) |
+                     ((v & 0x02u) ? 0x04u : 0u) |
+                     ((v & 0x01u) ? 0x02u : 0u));
+}
+
+static uint8_t gb_to_md_lcdc(uint8_t v) {
+    return (uint8_t)((v & 0xB0u) |
+                     ((v & 0x01u) ? 0x40u : 0u) |
+                     ((v & 0x40u) ? 0x08u : 0u) |
+                     ((v & 0x08u) ? 0x04u : 0u) |
+                     ((v & 0x04u) ? 0x02u : 0u) |
+                     ((v & 0x02u) ? 0x01u : 0u));
+}
+
+static uint8_t md_swap_nib(uint8_t v) {
+    return (uint8_t)(((v & 0x0Fu) << 4) | ((v >> 4) & 0x0Fu));
+}
+
+static uint8_t md_swizzle_nr32(uint8_t v) {
+    uint8_t c = (uint8_t)((v >> 5) & 3u);
+    if (c == 1u) c = 3u;
+    else if (c == 3u) c = 1u;
+    return (uint8_t)((v & 0x9Fu) | (c << 5));
+}
+
+static uint8_t md_map_reg(uint8_t reg, uint8_t *fl) {
+    *fl = 0u;
+    if (reg < 0x10u || (reg >= 0x30u && reg <= 0x3Fu)) return reg;
+    switch (reg) {
+    case 0x10u: *fl = 1u; return 0x40u; /* LCDC */
+    case 0x11u: return 0x41u; /* STAT */
+    case 0x12u: return 0x42u; /* SCY  */
+    case 0x13u: return 0x43u; /* SCX  */
+    case 0x14u: return 0x48u; /* OBP0 */
+    case 0x15u: return 0x49u; /* OBP1 */
+    case 0x16u: return 0x4Au; /* WY   */
+    case 0x17u: return 0x4Bu; /* WX   */
+    case 0x18u: return 0x44u; /* LY   */
+    case 0x19u: return 0x45u; /* LYC  */
+    case 0x1Au: return 0x46u; /* DMA  */
+    case 0x1Bu: return 0x47u; /* BGP  */
+    case 0x20u: return 0x10u; /* NR10 */
+    case 0x21u: *fl = 2u; return 0x12u; /* NR12 (nybble swap) */
+    case 0x22u: return 0x11u; /* NR11 */
+    case 0x23u: return 0x13u; /* NR13 */
+    case 0x24u: return 0x14u; /* NR14 */
+    case 0x25u: return 0x16u; /* NR21 */
+    case 0x27u: *fl = 2u; return 0x17u; /* NR22 (nybble swap) */
+    case 0x28u: return 0x18u; /* NR23 */
+    case 0x29u: return 0x19u; /* NR24 */
+    case 0x2Au: return 0x1Au; /* NR30 */
+    case 0x2Bu: return 0x1Bu; /* NR31 */
+    case 0x2Cu: *fl = 4u; return 0x1Cu; /* NR32 (vol swizzle) */
+    case 0x2Du: return 0x1Eu; /* NR34 */
+    case 0x2Eu: return 0x1Du; /* NR33 */
+    case 0x40u: return 0x20u; /* NR41 */
+    case 0x41u: *fl = 2u; return 0x22u; /* NR43 (nybble swap) */
+    case 0x42u: *fl = 2u; return 0x21u; /* NR42 (nybble swap) */
+    case 0x43u: return 0x23u; /* NR44 */
+    case 0x44u: return 0x24u; /* NR50 */
+    case 0x45u: return 0x26u; /* NR52 */
+    case 0x46u: return 0x25u; /* NR51 */
+    default: return 0xFFu;
+    }
+}
+
 void main(void) {
     for (;;) {
         uint32_t op  = mbox.op;
@@ -835,10 +914,34 @@ void main(void) {
         if (op == KIND_INIT) {
             gb_init();
         } else if (op == KIND_READ) {
-            mbox.val = (uint32_t)gb_io_read((uint8_t)(mbox.addr & 0x7Fu), now);
+            uint8_t r = (uint8_t)(mbox.addr & 0x7Fu);
+            if (host_io[2] & 0x08u) {
+                uint8_t fl = 0u;
+                uint8_t mr = md_map_reg(r, &fl);
+                uint8_t v  = (mr == 0xFFu) ? 0xFFu : gb_io_read(mr, now);
+                if (fl == 1u)      v = gb_to_md_lcdc(v);
+                else if (fl == 2u) v = md_swap_nib(v);
+                else if (fl == 4u) v = md_swizzle_nr32(v);
+                mbox.val = (uint32_t)v;
+            } else {
+                mbox.val = (uint32_t)gb_io_read(r, now);
+            }
             if (mbox.next_event_cyc == 0u) schedule_next_event(now);
         } else if (op == KIND_WRITE) {
-            gb_io_write((uint8_t)(mbox.addr & 0x7Fu), (uint8_t)(mbox.val & 0xFFu), now);
+            uint8_t r = (uint8_t)(mbox.addr & 0x7Fu);
+            uint8_t v = (uint8_t)(mbox.val & 0xFFu);
+            if (host_io[2] & 0x08u) {
+                uint8_t fl = 0u;
+                uint8_t mr = md_map_reg(r, &fl);
+                if (mr != 0xFFu) {
+                    if (fl == 1u)      v = md_to_gb_lcdc(v);
+                    else if (fl == 2u) v = md_swap_nib(v);
+                    else if (fl == 4u) v = md_swizzle_nr32(v);
+                    gb_io_write(mr, v, now);
+                }
+            } else {
+                gb_io_write(r, v, now);
+            }
             if (mbox.next_event_cyc == 0u) schedule_next_event(now);
         } else if (op == KIND_TICK) {
             handle_tick(now);

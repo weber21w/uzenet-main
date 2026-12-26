@@ -172,7 +172,8 @@ static uint8_t      g_hud_toast_tmr = 0u;
 static uint8_t      g_video_off = 0u;
 static uint8_t      g_arena_60k = 1u;
 static uint8_t      g_use_cart_ram = 0u;
-static uint8_t      g_cart_mbc = 0u;   /* 0=ROM-only, 1=MBC1/3 (zero_is_1), 2=MBC5 */
+static uint8_t      g_is_megaduck = 0u; /* 0=Game Boy DMG-01, 1=Mega Duck / Cougar Boy */
+static uint8_t      g_cart_mbc = 0u;    /* 0=ROM-only, 1=MBC1/3, 2=MBC5, 3=MD2($0001), 4=MD1($B000) */
 static uint8_t      g_cart_banks = 2u; /* 16 KiB banks (2..32) */
 static uint16_t     g_flash_page_base = 0u; /* 4 KiB flash page base from COPROC_CMD_FLASH_SLOT */
 static uint8_t      g_emu_running = 0u;
@@ -845,11 +846,37 @@ static uint8_t cp_reset_ugb_cpu(void) {
         if (!cp_send_cmd(COPROC_CMD_CPU_MEM_MAP, &mm, sizeof(mm), COPROC_RSP_ACK)) return 0u;
     }
 
-    /* 2. Configure declarative hardware MBC1/MBC3/MBC5 bank mapper */
+    /* 2. Configure declarative hardware MBC1/MBC3/MBC5 or Mega Duck MD1/MD2 bank mapper */
     {
         struct { coproc_cmd_cpu_bank_map_t h; coproc_bank_rule_t r; } bm;
         memset(&bm, 0, sizeof(bm));
-        if (g_cart_mbc && g_cart_banks > 2u) {
+        if (g_cart_mbc == 4u && g_cart_banks > 2u) {
+            /* Mega Duck MD1 ($B000 switches full 32 KiB $0000-$7FFF) */
+            bm.h.rule_count = 1u;
+            bm.r.wr_lo      = 0xB000u;
+            bm.r.wr_hi      = 0xB000u;
+            bm.r.win_lo     = 0x0000u;
+            bm.r.win_pages  = 8u; /* 32 KiB ROM bank */
+            bm.r.bank_mask  = (uint16_t)((g_cart_banks >> 1) - 1u);
+            bm.r.bank_base  = 0u;
+            bm.r.val_shift  = 0u;
+            bm.r.flags      = COPROC_BANK_FLAG_ENABLE | COPROC_BANK_FLAG_SWALLOW_WR;
+            bm.r.cur_bank   = 0u;
+            if (!cp_send_cmd(COPROC_CMD_CPU_BANK_MAP, &bm, sizeof(bm), COPROC_RSP_ACK)) return 0u;
+        } else if (g_cart_mbc == 3u && g_cart_banks > 2u) {
+            /* Mega Duck MD2 ($0001 switches upper 16 KiB $4000-$7FFF) */
+            bm.h.rule_count = 1u;
+            bm.r.wr_lo      = 0x0001u;
+            bm.r.wr_hi      = 0x0001u;
+            bm.r.win_lo     = 0x4000u;
+            bm.r.win_pages  = 4u; /* 16 KiB ROM bank */
+            bm.r.bank_mask  = (uint16_t)(g_cart_banks - 1u);
+            bm.r.bank_base  = 0u;
+            bm.r.val_shift  = 0u;
+            bm.r.flags      = COPROC_BANK_FLAG_ENABLE | COPROC_BANK_FLAG_SWALLOW_WR | COPROC_BANK_FLAG_ZERO_IS_1;
+            bm.r.cur_bank   = 1u;
+            if (!cp_send_cmd(COPROC_CMD_CPU_BANK_MAP, &bm, sizeof(bm), COPROC_RSP_ACK)) return 0u;
+        } else if (g_cart_mbc && g_cart_banks > 2u) {
             bm.h.rule_count = 1u;
             bm.r.wr_lo      = 0x2000u;
             bm.r.wr_hi      = (g_cart_mbc == 2u) ? 0x2FFFu : 0x3FFFu;
@@ -868,15 +895,22 @@ static uint8_t cp_reset_ugb_cpu(void) {
         }
     }
 
-    /* 3. Reset SM83 CPU core at post-boot PC=$0100, SP=$FFFE */
+    /* 3. Reset SM83 CPU core (Game Boy boots $0100; Mega Duck boots $0000!) */
     {
         coproc_cmd_cpu_config_t cc;
         cc.cpu_kind = COPROC_CPU_Z80;
         cc.mem_slot = SLOT_VM_DATA;
-        cc.init_pc  = 0x0100u;
+        cc.init_pc  = g_is_megaduck ? 0x0000u : 0x0100u;
         cc.init_sp  = 0xFFFEu;
         cc.flags    = COPROC_CPU_CFG_RESET | COPROC_CPU_CFG_SM83;
         if (!cp_send_cmd(COPROC_CMD_CPU_CONFIG, &cc, sizeof(cc), COPROC_RSP_ACK)) return 0u;
+    }
+
+    /* Pre-set Mega Duck mode bit in host_io[2] BEFORE KIND_INIT runs! */
+    {
+        uint8_t hio[4] = { 0xFFu, 0xFFu, g_is_megaduck ? 0x08u : 0x00u, 0u };
+        if (!cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_VM_DATA, GB_IO_VM_host_io,
+                                   GB_IO_VM_DATA_BYTES, hio, 4u, 0u)) return 0u;
     }
 
     /* 4. Install Game Boy I/O VM hook on $FF00-$FF7F (HRAM & IE run at native zero-overhead speed!) */
@@ -968,13 +1002,40 @@ static uint32_t rd_le32(const uint8_t *p) { return (uint32_t)rd_le16(p) | ((uint
 static void wr_le16(uint8_t *p, uint16_t v) { p[0] = (uint8_t)(v & 0xFFu); p[1] = (uint8_t)(v >> 8); }
 static void wr_le32(uint8_t *p, uint32_t v) { wr_le16(p, (uint16_t)(v & 0xFFFFu)); wr_le16(p + 2, (uint16_t)(v >> 16)); }
 
-static void parse_gb_header(const uint8_t hdr3[3], uint32_t fsize, uint8_t *need_ram) {
+static uint8_t is_md_ext(const char *name) {
+    const char *dot = strrchr(name, '.');
+    if (!dot) return 0u;
+    return (strcmp_P(dot, PSTR(".MD")) == 0  || strcmp_P(dot, PSTR(".MD1")) == 0 ||
+            strcmp_P(dot, PSTR(".MD2")) == 0 || strcmp_P(dot, PSTR(".DUCK")) == 0 ||
+            strcmp_P(dot, PSTR(".BIN")) == 0) ? 1u : 0u;
+}
+
+static void parse_gb_header(const uint8_t hdr3[3], const uint8_t logo8[8],
+                            const char *fname, uint32_t fsize, uint8_t *need_ram) {
+    uint8_t logo_ok = 1u;
+    for (uint8_t i = 0u; i < 8u; i++) {
+        if (logo8[i] != pgm_read_byte(&k_nintendo_sig[i])) { logo_ok = 0u; break; }
+    }
+    uint8_t md_ext = is_md_ext(fname);
+    g_is_megaduck = (md_ext || !logo_ok) ? 1u : 0u;
+
+    uint8_t file_banks = (uint8_t)(fsize >> 14);
+    if (file_banks < 2u) file_banks = 2u;
+
+    if (g_is_megaduck) {
+        g_cart_banks = file_banks;
+        const char *dot = strrchr(fname, '.');
+        if (file_banks <= 2u) g_cart_mbc = 0u;
+        else if (dot && strcmp_P(dot, PSTR(".MD1")) == 0) g_cart_mbc = 4u;
+        else g_cart_mbc = 3u;
+        *need_ram = 0u;
+        return;
+    }
+
     uint8_t ctype = hdr3[0]; /* $0147 */
     uint8_t rsize = hdr3[1]; /* $0148 */
     uint8_t ramsz = hdr3[2]; /* $0149 */
     uint8_t banks = (rsize <= 4u) ? (uint8_t)(2u << rsize) : 32u;
-    uint8_t file_banks = (uint8_t)(fsize >> 14);
-    if (file_banks < 2u) file_banks = 2u;
     if (banks > file_banks) banks = file_banks;
     g_cart_banks = banks;
 
@@ -1046,10 +1107,11 @@ static uint8_t load_rom_from_spiram(uint32_t fsize, uint32_t fcrc, const char *f
     uos_spi_video_active  = 0u;
     uint8_t ok = 0u;
 
-    uint8_t hdr3[3];
+    uint8_t hdr3[3], logo8[8];
+    UosSpiRead(1u, 0x0104u, logo8, 8u);
     UosSpiRead(1u, 0x0147u, hdr3, 3u);
     uint8_t need_ram = 0u;
-    parse_gb_header(hdr3, fsize, &need_ram);
+    parse_gb_header(hdr3, logo8, fname, fsize, &need_ram);
 
     if (!cp_setup_fb_and_vm(need_ram)) goto done;
 
@@ -1095,8 +1157,9 @@ static uint8_t load_rom_from_sd(const char *fname) {
     uos_spi_video_active  = 0u;
     uint8_t ok = 0u;
 
-    /* Pass 1: Read SD to compute exact CRC32, extract header ($0147..$0149), and cache <=64 KiB in SPI-RAM */
+    /* Pass 1: Read SD to compute exact CRC32, extract header ($0104..$010B, $0147..$0149), and cache <=64 KiB in SPI-RAM */
     uint8_t hdr3[3] = { 0u, 0u, 0u };
+    uint8_t logo8[8] = { 0u };
     uint32_t total = 0ul;
     uint32_t crc = 0xFFFFFFFFul;
     UINT br = 0u;
@@ -1104,6 +1167,7 @@ static uint8_t load_rom_from_sd(const char *fname) {
         if (sd_read_safe(g_io_buf, 256u, &br) != FR_OK || br == 0u) break;
         if (total + br > fsize) br = (UINT)(fsize - total);
         if (total == 256ul && br >= 0x4Au) {
+            memcpy(logo8, g_io_buf + 0x04u, 8u);
             hdr3[0] = g_io_buf[0x47u];
             hdr3[1] = g_io_buf[0x48u];
             hdr3[2] = g_io_buf[0x49u];
@@ -1117,7 +1181,7 @@ static uint8_t load_rom_from_sd(const char *fname) {
     if (total < 32768ul) goto done;
     uint32_t fcrc = ~crc;
     uint8_t need_ram = 0u;
-    parse_gb_header(hdr3, total, &need_ram);
+    parse_gb_header(hdr3, logo8, fname, total, &need_ram);
 
     if (!cp_setup_fb_and_vm(need_ram)) goto done;
 
@@ -1189,7 +1253,7 @@ static uint8_t sd_find_matching_rom(uint32_t want_size, uint32_t want_crc, char 
 static uint8_t is_gb_ext(const char *name) {
     const char *dot = strrchr(name, '.');
     if (!dot) return 0u;
-    return (strcmp_P(dot, PSTR(".GB")) == 0 || strcmp_P(dot, PSTR(".GBC")) == 0) ? 1u : 0u;
+    return (strcmp_P(dot, PSTR(".GB")) == 0 || strcmp_P(dot, PSTR(".GBC")) == 0 || is_md_ext(name)) ? 1u : 0u;
 }
 
 static uint8_t has_gb_logo_header(const char *fname) {
@@ -1235,9 +1299,9 @@ static void sd_scan_roms(void) {
             ncand++;
         }
     }
-    /* Verify Nintendo boot logo AFTER pf_readdir finishes (Petit FatFs shares FATFS sector buf!) */
+    /* Verify Nintendo boot logo for .GB/.GBC; accept .BIN/.MD/.DUCK (Mega Duck) directly! */
     for (uint8_t i = 0u; i < ncand; i++) {
-        if (has_gb_logo_header(cand[i])) {
+        if (is_md_ext(cand[i]) || has_gb_logo_header(cand[i])) {
             memcpy(g_sd_names[g_sd_count], cand[i], 13u);
             g_sd_count++;
         }
@@ -2045,7 +2109,7 @@ static void ugb_fire_next_frame(uint8_t gb_joy) {
     uint8_t hio[4];
     hio[0] = gb_joy;
     hio[1] = g_link_rx;
-    hio[2] = (uint8_t)((g_net_state != NET_OFF ? 1u : 0u) | g_link_tog);
+    hio[2] = (uint8_t)((g_net_state != NET_OFF ? 1u : 0u) | g_link_tog | (g_is_megaduck ? 0x08u : 0u));
     hio[3] = 0u;
 
     /* TX-only: upload 4-byte joypad/link state (NO_ACK) + launch 4.19 MHz SM83 CPU_STEP under DEFER_RSP! */
@@ -2199,7 +2263,7 @@ int main(void) {
     fb_fill_rows(0u, COLECO_FB_H, COL_SLATE);
     fb_fill_rows(4u, 2u, COL_MAGENTA);
     fb_fill_rows(6u, 2u, COL_NAVY);
-    fb_draw_text_row(18u, 8u, PSTR("UGB  GAME BOY DMG"), COL_LOLIVE, COL_SLATE, 1u, 1u);
+    fb_draw_text_row(18u, 8u, PSTR("UGB GAME BOY+DUCK"), COL_LOLIVE, COL_SLATE, 1u, 1u);
     fb_draw_text_row(36u, 8u, PSTR("SM83 1:1 160x144"), COL_WHITE, COL_SLATE, 1u, 1u);
     fb_draw_text_row(54u, 8u, PSTR("MOUNTING SD CARD..."), COL_LGRAY, COL_SLATE, 1u, 1u);
 

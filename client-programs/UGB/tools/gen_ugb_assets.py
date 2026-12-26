@@ -1341,6 +1341,216 @@ def build_gblink():
     return finalize_gb_rom(a.finish(), "GB LINK ARENA")
 
 
+def build_duckdash():
+    """
+    Authentic 32 KiB Mega Duck / Cougar Boy (.BIN) Cartridge: DUCK DASH!
+      - Boots directly at $0000 (NO Nintendo logo — pure Mega Duck!)
+      - Uses 100% real Mega Duck I/O addresses:
+          $FF10 LCDC (MD bit layout: b7=LCD, b6=BG, b4=$8000 tiles, b0=OBJ!)
+          $FF12/$FF13 SCY/SCX, $FF14 OBP0, $FF18 LY, $FF1A OAM DMA, $FF1B BGP
+          $FF20-$FF29 & $FF44-$FF46 Mega Duck shuffled audio (nybble-swapped $FF21/$FF27!)
+      - Gameplay: Scroll across the river, jump with A/B/Up over floating rocks,
+        grab sparkling coins, upbeat Mega Duck chiptune!
+    """
+    a = SM83Asm(32768)
+
+    # Tiles 0..37 = shared font + space, 38=cloud, 39=water wave, 40=ground, 41=duck, 42=rock, 43=coin
+    tiles = bytearray(make_font_tiles())
+    tiles.extend(tile_from_art([
+        "........", "..----..", ".------.", "--------",
+        ".------.", "........", "........", "........",
+    ]))  # 38: cloud
+    tiles.extend(tile_from_art([
+        "........", "........", "..++..++", ".+++++++",
+        "++++++++", "++++++++", "++++++++", "++++++++",
+    ]))  # 39: water wave
+    tiles.extend(tile_from_art([
+        "########", "++++++++", "+#+++#++", "++++++++",
+        "+++#+++#", "++++++++", "########", "++++++++",
+    ]))  # 40: river bed
+    tiles.extend(tile_from_art([
+        "..####..", ".#++#+#.", ".######+", "#####...",
+        ".######.", ".##++##.", "..####..", "..#..#..",
+    ]))  # 41: Mega Duck hero!
+    tiles.extend(tile_from_art([
+        "..####..", ".#++++#.", "#++##++#", "#+####+#",
+        "########", "########", ".######.", "..####..",
+    ]))  # 42: boulder
+    tiles.extend(tile_from_art([
+        "..####..", ".#----#.", "#--##--#", "#--##--#",
+        "#--##--#", "#--##--#", ".#----#.", "..####..",
+    ]))  # 43: coin
+
+    # $0000: Mega Duck boot entry!
+    a.org(0x0000)
+    a.di()
+    a.jp("start")
+
+    # $0040: VBlank ISR
+    a.org(0x0040)
+    a.jp("vblank_isr")
+
+    # RAM vars ($C100..)
+    VBL_FL   = 0xC100
+    SCROLLX  = 0xC101
+    DUCK_Y   = 0xC102
+    DUCK_VY  = 0xC103  # signed jump vel (0=ground, <0=up, >0=down)
+    ROCK_X   = 0xC104
+    COIN_X   = 0xC105
+    COIN_Y   = 0xC106
+    SCORE    = 0xC107
+    MUS_TMR  = 0xC108
+    MUS_IDX  = 0xC109
+    TICK     = 0xC10A
+
+    a.org(0x0150)
+    a.label("start")
+    a.ld_sp(0xFFFE)
+    # Turn off Mega Duck LCD via $FF10 = 0
+    a.xor_a(); a.ldh_n_a(0x10)
+
+    # Clear OAM shadow $C000..$C09F
+    a.ld_hl(0xC000); a.ld_b(160); a.xor_a()
+    a.label("clr_oam"); a.ld_hli_a(); a.dec_b(); a.jr_nz("clr_oam")
+
+    # Copy tiles -> $8000
+    a.ld_hl("md_tiles"); a.ld_de(0x8000); a.ld_bc(len(tiles))
+    a.label("cp_tl")
+    a.ld_a_hli(); a.ld_de_a(); a.inc_de(); a.dec_bc()
+    a.ld_r_r("a", "b"); a.or_c(); a.jr_nz("cp_tl")
+
+    # Clear BG map $9800..$9BFF with space (0)
+    a.ld_hl(0x9800); a.ld_bc(1024); a.xor_a()
+    a.label("clr_bg")
+    a.ld_hli_a(); a.dec_bc(); a.ld_r_r("a", "b"); a.or_c(); a.jr_nz("clr_bg")
+
+    # Draw title on Window map $9C00 (row 0: "MEGA DUCK DASH  00")
+    a.ld_hl("md_hdr"); a.ld_de(0x9C00); a.ld_b(20)
+    a.label("cp_hdr")
+    a.ld_a_hli(); a.ld_de_a(); a.inc_de(); a.dec_b(); a.jr_nz("cp_hdr")
+
+    # Draw clouds on BG row 4, water waves on row 15, river bed on rows 16..17
+    a.ld_hl(0x9800 + 4 * 32); a.ld_b(32)
+    a.label("dr_cld")
+    a.ld_r_r("a", "b"); a.and_n(0x07); a.cp_n(2); a.ld_a(0); a.jr_nc("nc_s"); a.ld_a(38)
+    a.label("nc_s"); a.ld_hli_a(); a.dec_b(); a.jr_nz("dr_cld")
+
+    a.ld_hl(0x9800 + 15 * 32); a.ld_b(32); a.ld_a(39)
+    a.label("dr_w"); a.ld_hli_a(); a.dec_b(); a.jr_nz("dr_w")
+    a.ld_hl(0x9800 + 16 * 32); a.ld_b(64); a.ld_a(40)
+    a.label("dr_g"); a.ld_hli_a(); a.dec_b(); a.jr_nz("dr_g")
+
+    # Init game state
+    a.xor_a()
+    a.ld_a16_a(VBL_FL); a.ld_a16_a(SCROLLX); a.ld_a16_a(DUCK_VY)
+    a.ld_a16_a(SCORE); a.ld_a16_a(MUS_IDX); a.ld_a16_a(TICK)
+    a.ld_a(112); a.ld_a16_a(DUCK_Y)
+    a.ld_a(148); a.ld_a16_a(ROCK_X)
+    a.ld_a(108); a.ld_a16_a(COIN_X)
+    a.ld_a(92);  a.ld_a16_a(COIN_Y)
+    a.ld_a(1);   a.ld_a16_a(MUS_TMR)
+
+    # Mega Duck Audio init ($FF45=NR52, $FF44=NR50, $FF46=NR51)
+    a.ld_a(0x80); a.ldh_n_a(0x45)
+    a.ld_a(0x77); a.ldh_n_a(0x44)
+    a.ld_a(0xFF); a.ldh_n_a(0x46)
+
+    # Mega Duck Palettes & Window ($FF1B=BGP, $FF14=OBP0, $FF15=OBP1, $FF16=WY=0, $FF17=WX=7)
+    a.ld_a(0xE4); a.ldh_n_a(0x1B); a.ldh_n_a(0x14); a.ldh_n_a(0x15)
+    a.xor_a(); a.ldh_n_a(0x12); a.ldh_n_a(0x13)
+    # Turn ON Mega Duck LCD via $FF10 = 0xD1 (b7=LCD, b6=BG, b4=$8000 tiles, b0=OBJ!)
+    a.ld_a(0xD1); a.ldh_n_a(0x10)
+
+    # Enable VBlank IRQ ($FFFF = 1)
+    a.ld_a(0x01); a.ld_a16_a(0xFFFF)
+    a.ei()
+
+    # Main 60 Hz Loop
+    a.label("md_loop")
+    a.halt()
+    a.ld_a_a16(VBL_FL); a.and_a(); a.jr_z("md_loop")
+    a.xor_a(); a.ld_a16_a(VBL_FL)
+
+    a.ld_a_a16(TICK); a.inc_a(); a.ld_a16_a(TICK)
+    # Scroll river background via Mega Duck SCX ($FF13)
+    a.ld_a_a16(SCROLLX); a.inc_a(); a.ld_a16_a(SCROLLX)
+
+    # Read joypad ($FF00) for jump (A/B or Up)
+    a.ld_a(0x10); a.ldh_n_a(0x00); a.ldh_a_n(0x00); a.ld_r_r("b", "a")  # buttons (low nibble active-low)
+    a.ld_a(0x20); a.ldh_n_a(0x00); a.ldh_a_n(0x00); a.ld_r_r("c", "a")  # dpad (b2=Up)
+    a.ld_a_a16(DUCK_Y); a.cp_n(112); a.jr_nz("in_air")
+    a.ld_r_r("a", "b"); a.and_n(0x03); a.cp_n(0x03); a.jr_nz("do_jump")
+    a.ld_r_r("a", "c"); a.bit_a(2); a.jr_nz("done_phys")
+    a.label("do_jump")
+    a.ld_a(0xFC); a.ld_a16_a(DUCK_VY)  # -4 upward burst!
+    # Mega Duck CH1 Jump SFX ($FF20=NR10, $FF22=NR11, $FF21=NR12 nybble-swapped!, $FF23=NR13, $FF24=NR14)
+    a.ld_a(0x15); a.ldh_n_a(0x20)
+    a.ld_a(0x80); a.ldh_n_a(0x22)
+    a.ld_a(0x2F); a.ldh_n_a(0x21)  # swapped 0xF2 -> vol=15, env dec 2!
+    a.ld_a(0x40); a.ldh_n_a(0x23)
+    a.ld_a(0x86); a.ldh_n_a(0x24)
+    a.jr("in_air")
+
+    a.label("in_air")
+    a.ld_a_a16(DUCK_Y); a.ld_r_r("b", "a")
+    a.ld_a_a16(DUCK_VY); a.add_a_b()
+    a.cp_n(112); a.jr_c("y_ok")
+    a.ld_a(112); a.ld_a16_a(DUCK_Y); a.xor_a(); a.ld_a16_a(DUCK_VY); a.jr("done_phys")
+    a.label("y_ok")
+    a.ld_a16_a(DUCK_Y)
+    a.ld_a_a16(TICK); a.and_n(0x03); a.jr_nz("done_phys")
+    a.ld_a_a16(DUCK_VY); a.inc_a(); a.ld_a16_a(DUCK_VY)
+    a.label("done_phys")
+
+    # Move rock & coin left
+    a.ld_a_a16(ROCK_X); a.sub_n(2); a.jr_nc("rk_ok"); a.ld_a(168)
+    a.label("rk_ok"); a.ld_a16_a(ROCK_X)
+    a.ld_a_a16(COIN_X); a.dec_a(); a.jr_nc("cn_ok"); a.ld_a(164)
+    a.label("cn_ok"); a.ld_a16_a(COIN_X)
+
+    # Collect coin? (Duck X=32, Y=DUCK_Y)
+    a.ld_a_a16(COIN_X); a.sub_n(26); a.cp_n(14); a.jr_nc("no_cn")
+    a.ld_a_a16(DUCK_Y); a.ld_r_r("b", "a"); a.ld_a_a16(COIN_Y); a.sub_b(); a.add_a(8); a.cp_n(16); a.jr_nc("no_cn")
+    a.ld_a(164); a.ld_a16_a(COIN_X)
+    a.ld_a_a16(SCORE); a.inc_a(); a.cp_n(100); a.jr_c("sc_ok"); a.xor_a(); a.label("sc_ok"); a.ld_a16_a(SCORE)
+    a.ld_a(0x2F); a.ldh_n_a(0x21); a.ld_a(0xC0); a.ldh_n_a(0x23); a.ld_a(0x87); a.ldh_n_a(0x24)
+    a.label("no_cn")
+
+    # Update 3 OAM sprites in $C000 (Duck, Rock, Coin)
+    a.ld_hl(0xC000)
+    a.ld_a_a16(DUCK_Y); a.add_a(16); a.ld_hli_a(); a.ld_a(40); a.ld_hli_a(); a.ld_a(41); a.ld_hli_a(); a.xor_a(); a.ld_hli_a()
+    a.ld_a(112 + 16); a.ld_hli_a(); a.ld_a_a16(ROCK_X); a.ld_hli_a(); a.ld_a(42); a.ld_hli_a(); a.xor_a(); a.ld_hli_a()
+    a.ld_a_a16(COIN_Y); a.add_a(16); a.ld_hli_a(); a.ld_a_a16(COIN_X); a.ld_hli_a(); a.ld_a(43); a.ld_hli_a(); a.xor_a(); a.ld_hli_a()
+
+    # Upbeat Mega Duck CH2 chiptune ($FF25=NR21, $FF27=NR22 nybble-swapped!, $FF28=NR23, $FF29=NR24)
+    a.ld_a_a16(MUS_TMR); a.dec_a(); a.ld_a16_a(MUS_TMR); a.jp_nz("md_loop")
+    a.ld_a(12); a.ld_a16_a(MUS_TMR)
+    a.ld_a_a16(MUS_IDX); a.ld_r_r("e", "a"); a.inc_a(); a.and_n(0x07); a.ld_a16_a(MUS_IDX)
+    a.ld_hl("md_mel"); a.ld_d(0); a.add_hl_de(); a.add_hl_de()
+    a.ld_a(0x80); a.ldh_n_a(0x25)
+    a.ld_a(0x2B); a.ldh_n_a(0x27)  # nybble-swapped 0xB2 -> vol=11, dec=2!
+    a.ld_a_hli(); a.ldh_n_a(0x28)
+    a.ld_a_hli(); a.or_n(0x80); a.ldh_n_a(0x29)
+    a.jp("md_loop")
+
+    # VBlank ISR: update SCX ($FF13), OAM DMA ($FF1A), and top score digits on BG row 1
+    a.label("vblank_isr")
+    a.push_af(); a.push_bc(); a.push_hl()
+    a.ld_a_a16(SCROLLX); a.ldh_n_a(0x13)
+    a.ld_a(0xC0); a.ldh_n_a(0x1A)  # Mega Duck OAM DMA!
+    a.ld_a(1); a.ld_a16_a(VBL_FL)
+    a.pop_hl(); a.pop_bc(); a.pop_af()
+    a.reti()
+
+    def gb_f(hz): return max(0, min(2047, int(round(2048 - 131072.0 / hz))))
+    a.label("md_mel")
+    for hz in [523, 659, 784, 659, 587, 659, 880, 784]: a.dw(gb_f(hz))
+    a.label("md_hdr"); a.db(encode_text_row("MEGA DUCK DASH  00  ", 20))
+    a.label("md_tiles"); a.db(tiles)
+
+    return a.finish()
+
+
 def main():
     root = pathlib.Path(__file__).resolve().parent.parent / "default"
     root.mkdir(parents=True, exist_ok=True)
@@ -1348,7 +1558,9 @@ def main():
     (root / "GBQUEST.GB").write_bytes(q)
     l = build_gblink()
     (root / "GBLINK.GB").write_bytes(l)
-    print(f"Generated GBQUEST.GB ({len(q)} B, hdr_chk=0x{q[0x14D]:02X}) and GBLINK.GB ({len(l)} B, hdr_chk=0x{l[0x14D]:02X})")
+    d = build_duckdash()
+    (root / "DUCKDASH.BIN").write_bytes(d)
+    print(f"Generated GBQUEST.GB ({len(q)} B), GBLINK.GB ({len(l)} B), DUCKDASH.BIN ({len(d)} B, Mega Duck)")
 
 
 if __name__ == "__main__":

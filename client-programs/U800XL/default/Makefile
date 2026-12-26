@@ -70,7 +70,7 @@ $(TARGET): $(OBJECTS)
 $(GAME).hex: $(TARGET)
 	$(OBJCOPY) -O ihex -R .eeprom $< $@
 
-PACKROM ?= ../../../../uzebox-master/bin/packrom
+PACKROM ?= ../../FireFighter/build/host/packrom
 
 $(GAME).UZE: $(GAME).hex
 	$(PACKROM) $(GAME).hex $@ ../gameinfo.properties
