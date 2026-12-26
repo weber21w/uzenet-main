@@ -16,7 +16,7 @@ All APU DRAM is dynamically allocated on `COPROC_CMD_APU_CONFIG` (`1..32` voices
 |---:|---|---|
 | `0x78` | `APU_CONFIG` | Allocate `1..32` voices, set sample rate (`15734` default), stereo/soft-clip/LUT curve flags, or free APU DRAM |
 | `0x79` | `APU_WRITE` | Execute a packed batch of `COPROC_APU_W_*` register/control writes |
-| `0x7A` | `APU_RENDER` | Mix `N` samples → replies `COPROC_RSP_APU_PCM (0xF0)` (8-bit PCM, ADPCM4/2, or native 8-bit Q6 SPC700 BRR4 stream `COPROC_APU_OUT_MONO_BRR4_8` at `9 B / 16 samples` ready for AVR Timer2/PWM ring) |
+| `0x7A` | `APU_RENDER` | Mix `N` samples → replies `COPROC_RSP_APU_PCM (0xF0)` (8-bit PCM, `ADPCM4/2_FAST16`, native 8-bit Q6 SPC700 BRR4 `COPROC_APU_OUT_MONO_BRR4_8 = 7`, or zero-LUT no-clamp `BRR4-f01` `COPROC_APU_OUT_MONO_BRR4 = 8` at `9 B / 16 samples` for `31,468 Hz` 2× HSYNC streaming; optional `COPROC_APU_RENDER_VM_TICK` auto-steps a VM sound driver before rendering) |
 | `0x7B` | `APU_SAMPLE_MAP` | Register up to `64` samples (`sample_id 0..63`) residing in an arena slot **or directly in 4 MiB ESP Flash** (`COPROC_APU_SAMP_FLASH`) with loop & unsigned/4-bit flags |
 | `0x7C` | `APU_SPATIAL` | Update 2D/3D listener/emitter positions to drive automatic APU voice volume & stereo pan |
 | `0x7D` | `APU_MMIO_BIND` | Bind guest CPU memory/Z80-I/O writes (up to `16` rules) directly to APU voices — supports both direct linear writes and stateful decoders (`MODE_SN76489` latch/nibble PSG, `MODE_AY8910` index/data PSG, `MODE_LO_HI` 11/12-bit period pairs) for zero-AVR-overhead retro sound chips |
@@ -27,7 +27,7 @@ All APU DRAM is dynamically allocated on `COPROC_CMD_APU_CONFIG` (`1..32` voices
 |---:|---|---|
 | `1` | `PULSE` | Variable duty cycle (`0..255`: 12.5%, 25%, 50%, 75% + PWM) |
 | `2` | `TRI_SAW` | Morphable triangle-to-sawtooth (`0x80` = triangle, `0xFF` = saw) |
-| `3` | `LFSR` | Configurable-width (`7/9/15/17/23`-bit) & custom tap-mask retro noise |
+| `3` | `LFSR` | Arbitrary `2..32`-bit width, full 32-bit tap mask (`TAP_LO/HI/B2/B3`), XOR/XNOR feedback, 1-bit / SNES signed / C64 SID 8-bit spread-tap / LSB8 output modes (`duty_shape`), configurable shared LFSR (`voice=0xFF`), and `MOD_CLK_GATE` cascading (NES, GB, SMS/MD 16-bit, AY/YM 17-bit, PCE HuC6280 18-bit `0x00021803`, SAA1099, Atari TIA/POKEY 4/5/9/17-bit, Lynx 12-bit XNOR, TED 8-bit, VIC-20 16-bit, SNES S-DSP, C64 SID, OPL2/3 `0x0040C001`) |
 | `4` | `WAVE` | 4-bit or 8-bit wavetable from `sample_id` (Game Boy / PC Engine / SCC) |
 | `5` | `PCM8` | Signed or unsigned 8-bit PCM (RAM or 4 MiB ESP Flash) |
 | `6..8` | `ADPCM1/2/4_PREC` | `dconvert` precision 1-bit / 2-bit / 4-bit ADPCM |

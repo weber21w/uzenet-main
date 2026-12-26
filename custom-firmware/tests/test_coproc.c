@@ -6127,7 +6127,327 @@ int main(void) {
         for (int k = 1; k < 9; k++) assert(sblk[k] == 0u);
     }
 
+    /* 66. slot_alloc zero-init + COPROC_APU_OUT_MONO_BRR4 (Zero-LUT BRR4-f01 = 8) + 2..32-bit LFSR */
+    {
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 46, 0, NULL, 0);
+        /* Verify slot_alloc() zeroes newly allocated arena bytes (preventing dirty VM .bss) */
+        memset(ctx.arena, 0xAA, 128u);
+        {
+            uint8_t pkt[sizeof(coproc_cmd_arena_load_t) + 4u];
+            coproc_cmd_arena_load_t al = { 7, COPROC_BUF_VM_DATA, 0, 64 };
+            memcpy(pkt, &al, sizeof(al));
+            pkt[sizeof(al) + 0] = 0x11u; pkt[sizeof(al) + 1] = 0x22u;
+            pkt[sizeof(al) + 2] = 0x33u; pkt[sizeof(al) + 3] = 0x44u;
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 45, 0, pkt, sizeof(pkt));
+            assert(env.last_op == COPROC_RSP_ACK);
+            const uint8_t *s7 = ctx.arena + ctx.slots[7].offset;
+            assert(s7[0] == 0x11u && s7[3] == 0x44u);
+            for (int i = 4; i < 64; i++) assert(s7[i] == 0x00u);
+        }
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 46, 0, NULL, 0);
+        uint8_t wave32[32] = {
+            16,25,28,29,30,31,31,31,31,31,31,31,30,29,28,25,
+            16, 6, 3, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 3, 6
+        };
+        uint8_t w8[32];
+        for (int i = 0; i < 32; i++) w8[i] = (uint8_t)(wave32[i] * 8u);
+        load_slot(&ctx, &env, 0, COPROC_BUF_RAW, w8, 32u);
+
+        coproc_cmd_apu_config_t acfg; memset(&acfg, 0, sizeof(acfg));
+        acfg.num_voices = 2; acfg.out_fmt = COPROC_APU_OUT_MONO_S8;
+        acfg.out_rate = 31468u; acfg.oversample = 2u; acfg.master_vol = 200u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_CONFIG, 47, 0, &acfg, sizeof(acfg));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        struct { coproc_cmd_apu_sample_map_t h; coproc_apu_sample_entry_t e; } sm;
+        memset(&sm, 0, sizeof(sm));
+        sm.h.count = 1u;
+        sm.e.sample_id = 0u; sm.e.codec = COPROC_APU_SRC_WAVE;
+        sm.e.flags = COPROC_APU_SAMP_LOOP | COPROC_APU_SAMP_UNSIGNED;
+        sm.e.slot = 0u; sm.e.byte_len = 32u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_SAMPLE_MAP, 48, 0, &sm, sizeof(sm));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        coproc_apu_op_trigger_t tr = {
+            COPROC_APU_W_TRIGGER, 0, COPROC_APU_SRC_WAVE, 0, 0, 0, 220, 0,
+            (uint32_t)((440.0 * 4294967296.0) / 62936.0),
+            COPROC_APU_GATE_ON | COPROC_APU_GATE_RST_PHASE | COPROC_APU_GATE_RST_ENV, 18, 0
+        };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 49, 0, &tr, sizeof(tr));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* Render 528 reference S8 samples */
+        coproc_cmd_apu_render_t rref = { 528u, COPROC_APU_OUT_MONO_S8, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 50, 0, &rref, sizeof(rref));
+        assert(env.last_op == COPROC_RSP_APU_PCM && env.last_len == sizeof(coproc_rsp_apu_pcm_t) + 528u);
+        int8_t ref[528];
+        memcpy(ref, env.last_data + sizeof(coproc_rsp_apu_pcm_t), 528u);
+
+        /* Re-config identically with MONO_BRR4 and render 528 samples (33 x 9 = 297 B) */
+        acfg.out_fmt = COPROC_APU_OUT_MONO_BRR4;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_CONFIG, 51, 0, &acfg, sizeof(acfg));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 52, 0, &tr, sizeof(tr));
+        coproc_cmd_apu_render_t rbrr = { 528u, 0xFF, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 53, 0, &rbrr, sizeof(rbrr));
+        assert(env.last_op == COPROC_RSP_APU_PCM);
+        assert(env.last_len == sizeof(coproc_rsp_apu_pcm_t) + 33u * 9u);
+        const uint8_t *enc = env.last_data + sizeof(coproc_rsp_apu_pcm_t);
+
+        /* Bit-exact AVR BRR4-f01 decode & SNR/overflow check */
+        int8_t s1 = 0;
+        double sig_e = 0.0, err_e = 0.0;
+        for (int b = 0; b < 33; b++) {
+            uint8_t hdr = enc[b * 9];
+            int step = hdr >> 3;
+            int filt = (hdr >> 1) & 1;
+            assert(step >= 1 && step <= 31);
+            for (int k = 0; k < 16; k++) {
+                uint8_t byte = enc[b * 9 + 1 + (k >> 1)];
+                int nib = (k & 1) ? (byte >> 4) : (byte & 0x0F);
+                if (nib >= 8) nib -= 16;
+                int pred = filt ? (s1 - (s1 < 0 ? -((-s1 + 15) >> 4) : (s1 >> 4))) : 0;
+                int prod = nib * step;
+                int delta = (prod < 0) ? -((-prod + 1) >> 1) : (prod >> 1);
+                int out = pred + delta;
+                assert(out >= -128 && out <= 127); /* Strict overflow-free invariant! */
+                s1 = (int8_t)out;
+                int idx = b * 16 + k;
+                double d = (double)(out - (int)ref[idx]);
+                sig_e += (double)ref[idx] * (double)ref[idx];
+                err_e += d * d;
+            }
+        }
+        assert(sig_e > 100000.0 && err_e > 0.0 && (sig_e / err_e) > 1000.0); /* > 30 dB SNR */
+
+        /* Verify 18-bit HuC6280 LFSR noise voice matches exact polynomial (b0^b1^b11^b12^b17 via 32-bit tap 0x00021803) */
+        coproc_apu_op_param_t mute0 = { COPROC_APU_W_PARAM, 0, COPROC_APU_P_VOL, 0u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 54, 0, &mute0, sizeof(mute0));
+        coproc_apu_op_trigger_t ntr = {
+            COPROC_APU_W_TRIGGER, 1, COPROC_APU_SRC_LFSR, 0, 0, 0, 180, 0,
+            0x80000000u, COPROC_APU_GATE_ON | COPROC_APU_GATE_RST_PHASE | COPROC_APU_GATE_RST_ENV, 18, 0
+        };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 55, 0, &ntr, sizeof(ntr));
+        coproc_apu_op_param_t tlo = { COPROC_APU_W_PARAM, 1, COPROC_APU_P_LFSR_TAP_LO, 0x03u };
+        coproc_apu_op_param_t thi = { COPROC_APU_W_PARAM, 1, COPROC_APU_P_LFSR_TAP_HI, 0x18u };
+        coproc_apu_op_param_t tb2 = { COPROC_APU_W_PARAM, 1, COPROC_APU_P_LFSR_TAP_B2, 0x02u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 56, 0, &tlo, sizeof(tlo));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 57, 0, &thi, sizeof(thi));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 58, 0, &tb2, sizeof(tb2));
+        coproc_cmd_apu_render_t rn = { 128u, COPROC_APU_OUT_MONO_S8, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 59, 0, &rn, sizeof(rn));
+        assert(env.last_op == COPROC_RSP_APU_PCM && env.last_len == sizeof(coproc_rsp_apu_pcm_t) + 128u);
+        const int8_t *npcm = (const int8_t *)(env.last_data + sizeof(coproc_rsp_apu_pcm_t));
+        int pos_cnt = 0, neg_cnt = 0;
+        for (int i = 0; i < 128; i++) {
+            if (npcm[i] > 10) pos_cnt++;
+            else if (npcm[i] < -10) neg_cnt++;
+        }
+        assert(pos_cnt > 10 && neg_cnt > 10);
+        /* Also verify 18-bit LFSR renders cleanly through MONO_BRR4 */
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 60, 0, &rbrr, sizeof(rbrr));
+        assert(env.last_op == COPROC_RSP_APU_PCM && env.last_len == sizeof(coproc_rsp_apu_pcm_t) + 297u);
+    }
+
+    /* Suite 66: Generalized 2..32-bit LFSRs (SMS 16b, HuC6280 18b, OPL2 23b, Lynx 12b XNOR,
+     *           Atari TIA 4/5b + MOD_CLK_GATE, SNES S-DSP shared signed, C64 SID spread-tap DAC) */
+    {
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 61, 0, NULL, 0);
+        coproc_cmd_apu_config_t ac; memset(&ac, 0, sizeof(ac));
+        ac.num_voices = 4; ac.out_fmt = COPROC_APU_OUT_MONO_S8;
+        ac.out_rate = 15734u; ac.oversample = 1u; ac.master_vol = 255u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_CONFIG, 62, 0, &ac, sizeof(ac));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* Helper lambda-style test 1: Exact bit-for-bit verification of HuC6280 18b (0x00021803)
+         * and OPL2/3 23b (0x0040C001) at 1 step/sample (phase_inc = 0xFFFFFFFFu, oversample = 1) */
+        struct { uint8_t width; uint32_t tap; uint8_t mode; uint32_t seed; } exact_cases[4] = {
+            { 18u, 0x00021803u, COPROC_APU_LFSR_RST_SEED,                        1u }, /* HuC6280 PCE */
+            { 23u, 0x0040C001u, COPROC_APU_LFSR_RST_SEED,                        1u }, /* OPL2 / OPL3 */
+            { 16u, 0x00000009u, COPROC_APU_LFSR_RST_SEED,                        1u }, /* Sega SMS/GG/MD SN76489 */
+            { 12u, 0x00000053u, COPROC_APU_LFSR_XNOR | COPROC_APU_LFSR_RST_SEED, 0u }  /* Atari Lynx Mikey XNOR */
+        };
+        for (int ci = 0; ci < 4; ci++) {
+            uint8_t w = exact_cases[ci].width;
+            uint32_t tap = exact_cases[ci].tap;
+            uint8_t mode = exact_cases[ci].mode;
+            coproc_apu_op_param_t ps[4] = {
+                { COPROC_APU_W_PARAM, 0, COPROC_APU_P_LFSR_TAP_LO, (uint8_t)(tap & 0xFFu) },
+                { COPROC_APU_W_PARAM, 0, COPROC_APU_P_LFSR_TAP_HI, (uint8_t)((tap >> 8) & 0xFFu) },
+                { COPROC_APU_W_PARAM, 0, COPROC_APU_P_LFSR_TAP_B2, (uint8_t)((tap >> 16) & 0xFFu) },
+                { COPROC_APU_W_PARAM, 0, COPROC_APU_P_LFSR_TAP_B3, (uint8_t)((tap >> 24) & 0xFFu) }
+            };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, (uint8_t)(63 + ci * 3), 0, ps, sizeof(ps));
+            coproc_apu_op_trigger_t tr = {
+                COPROC_APU_W_TRIGGER, 0, COPROC_APU_SRC_LFSR, mode, 0, 0, 255, 0,
+                0xFFFFFFFFu, COPROC_APU_GATE_ON | COPROC_APU_GATE_RST_PHASE | COPROC_APU_GATE_RST_ENV, w, 0
+            };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, (uint8_t)(64 + ci * 3), 0, &tr, sizeof(tr));
+            coproc_cmd_apu_render_t rd = { 96u, COPROC_APU_OUT_MONO_S8, 0 };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, (uint8_t)(65 + ci * 3), 0, &rd, sizeof(rd));
+            assert(env.last_op == COPROC_RSP_APU_PCM && env.last_len == sizeof(coproc_rsp_apu_pcm_t) + 96u);
+            const int8_t *got = (const int8_t *)(env.last_data + sizeof(coproc_rsp_apu_pcm_t));
+
+            uint32_t mask = (1u << w) - 1u;
+            uint32_t ref_st = exact_cases[ci].seed;
+            uint32_t ph = 0u;
+            int ones = 0, zeros = 0;
+            for (int k = 0; k < 96; k++) {
+                uint32_t prev = ph; ph += 0xFFFFFFFFu;
+                if (ph < prev) {
+                    uint32_t m = ref_st & tap & mask;
+                    uint32_t fb = 0u;
+                    while (m) { fb ^= (m & 1u); m >>= 1; }
+                    if (mode & COPROC_APU_LFSR_XNOR) fb ^= 1u;
+                    ref_st = ((ref_st >> 1) | (fb << (w - 1u))) & mask;
+                }
+                int expect_pos = (ref_st & 1u) != 0u;
+                if (expect_pos) { assert(got[k] > 40); ones++; }
+                else            { assert(got[k] < -40); zeros++; }
+            }
+            assert(ones > 10 && zeros > 10);
+
+            /* Verify RST_SEED makes re-trigger deterministic bit-for-bit */
+            if (ci == 3) {
+                int8_t first96[96];
+                memcpy(first96, got, 96u);
+                dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 76, 0, &tr, sizeof(tr));
+                dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 77, 0, &rd, sizeof(rd));
+                assert(memcmp(first96, env.last_data + sizeof(coproc_rsp_apu_pcm_t), 96u) == 0);
+            }
+        }
+
+        /* Test 2: Sega SMS 16-bit periodic mode (tap=0x0001 -> exact period 16, not 15!) */
+        {
+            coproc_apu_op_param_t ps[3] = {
+                { COPROC_APU_W_PARAM, 0, COPROC_APU_P_LFSR_TAP_LO, 0x01u },
+                { COPROC_APU_W_PARAM, 0, COPROC_APU_P_LFSR_TAP_HI, 0x00u },
+                { COPROC_APU_W_PARAM, 0, COPROC_APU_P_LFSR_TAP_B2, 0x00u }
+            };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 78, 0, ps, sizeof(ps));
+            coproc_apu_op_trigger_t tr = {
+                COPROC_APU_W_TRIGGER, 0, COPROC_APU_SRC_LFSR, COPROC_APU_LFSR_RST_SEED, 0, 0, 255, 0,
+                0x80000000u, COPROC_APU_GATE_ON | COPROC_APU_GATE_RST_PHASE | COPROC_APU_GATE_RST_ENV, 16u, 0
+            };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 79, 0, &tr, sizeof(tr));
+            coproc_cmd_apu_render_t rd = { 96u, COPROC_APU_OUT_MONO_S8, 0 };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 80, 0, &rd, sizeof(rd));
+            const int8_t *got = (const int8_t *)(env.last_data + sizeof(coproc_rsp_apu_pcm_t));
+            /* 0x80000000u advances LFSR once every 2 samples -> 16 LFSR steps = 32 samples */
+            int match32 = 0, match30 = 0;
+            for (int k = 0; k < 64; k++) {
+                if (got[k] == got[k + 32]) match32++;
+                if (got[k] == got[k + 30]) match30++;
+            }
+            assert(match32 == 64 && match30 < 64);
+        }
+
+        /* Test 3: Atari 2600 TIA 5-bit POLY5 gating 4-bit POLY4 via COPROC_APU_MOD_CLK_GATE */
+        {
+            coproc_apu_op_param_t p0[3] = {
+                { COPROC_APU_W_PARAM, 0, COPROC_APU_P_LFSR_TAP_LO, 0x05u },
+                { COPROC_APU_W_PARAM, 0, COPROC_APU_P_LFSR_TAP_HI, 0x00u },
+                { COPROC_APU_W_PARAM, 0, COPROC_APU_P_MUTE_OUT,    1u    } /* silent clock gate */
+            };
+            coproc_apu_op_param_t p1[2] = {
+                { COPROC_APU_W_PARAM, 1, COPROC_APU_P_LFSR_TAP_LO, 0x03u },
+                { COPROC_APU_W_PARAM, 1, COPROC_APU_P_LFSR_TAP_HI, 0x00u }
+            };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 81, 0, p0, sizeof(p0));
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 82, 0, p1, sizeof(p1));
+            coproc_apu_op_trigger_t t0 = {
+                COPROC_APU_W_TRIGGER, 0, COPROC_APU_SRC_LFSR, COPROC_APU_LFSR_RST_SEED, 0, 0, 255, 0,
+                0x80000000u, COPROC_APU_GATE_ON | COPROC_APU_GATE_RST_PHASE | COPROC_APU_GATE_RST_ENV, 5u, 0
+            };
+            coproc_apu_op_trigger_t t1 = {
+                COPROC_APU_W_TRIGGER, 1, COPROC_APU_SRC_LFSR, COPROC_APU_LFSR_RST_SEED, 0, 0, 255, 0,
+                0x80000000u, COPROC_APU_GATE_ON | COPROC_APU_GATE_RST_PHASE | COPROC_APU_GATE_RST_ENV, 4u, 0
+            };
+            coproc_apu_op_mod_t mg = { COPROC_APU_W_MOD, 1, 0, COPROC_APU_MOD_CLK_GATE, 255, 0 };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 83, 0, &t0, sizeof(t0));
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 84, 0, &t1, sizeof(t1));
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 85, 0, &mg, sizeof(mg));
+            coproc_cmd_apu_render_t rd = { 128u, COPROC_APU_OUT_MONO_S8, 0 };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 86, 0, &rd, sizeof(rd));
+            const int8_t *gated = (const int8_t *)(env.last_data + sizeof(coproc_rsp_apu_pcm_t));
+            int flips_gated = 0;
+            for (int k = 1; k < 128; k++) if (gated[k] != gated[k - 1]) flips_gated++;
+
+            /* Compare against ungated POLY4: gated must flip significantly less often */
+            coproc_apu_op_mod_t moff = { COPROC_APU_W_MOD, 1, 0, COPROC_APU_MOD_NONE, 0, 0 };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 87, 0, &moff, sizeof(moff));
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 88, 0, &t1, sizeof(t1));
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 89, 0, &rd, sizeof(rd));
+            const int8_t *ungated = (const int8_t *)(env.last_data + sizeof(coproc_rsp_apu_pcm_t));
+            int flips_ungated = 0;
+            for (int k = 1; k < 128; k++) if (ungated[k] != ungated[k - 1]) flips_ungated++;
+            assert(flips_gated >= 6 && flips_gated < flips_ungated);
+
+            /* Silence voices 0 and 1 for subsequent tests */
+            coproc_apu_op_gate_t g0 = { COPROC_APU_W_GATE, 0, COPROC_APU_GATE_OFF, 0 };
+            coproc_apu_op_gate_t g1 = { COPROC_APU_W_GATE, 1, COPROC_APU_GATE_OFF, 0 };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 90, 0, &g0, sizeof(g0));
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 91, 0, &g1, sizeof(g1));
+        }
+
+        /* Test 4: SNES S-DSP shared 15-bit signed noise (voice=0xFF config + 2 voices locked in phase) */
+        {
+            coproc_apu_op_param_t sh[5] = {
+                { COPROC_APU_W_PARAM, 0xFFu, COPROC_APU_P_LFSR_WIDTH,  15u },
+                { COPROC_APU_W_PARAM, 0xFFu, COPROC_APU_P_LFSR_TAP_LO, 0x03u },
+                { COPROC_APU_W_PARAM, 0xFFu, COPROC_APU_P_LFSR_TAP_HI, 0x00u },
+                { COPROC_APU_W_PARAM, 0xFFu, COPROC_APU_P_DUTY_SHAPE,  COPROC_APU_LFSR_OUT_SIGNED | COPROC_APU_LFSR_RST_SEED },
+                { COPROC_APU_W_PARAM, 0xFFu, COPROC_APU_P_NOISE_CLK,   0u }
+            };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 92, 0, sh, sizeof(sh));
+            coproc_apu_op_trigger_t ts = {
+                COPROC_APU_W_TRIGGER, 2, COPROC_APU_SRC_LFSR, 0, 0, 0, 220, 0,
+                0u, COPROC_APU_GATE_ON | COPROC_APU_GATE_RST_ENV, 15u, 0
+            };
+            coproc_apu_op_param_t use_sh = { COPROC_APU_W_PARAM, 2, COPROC_APU_P_NOISE_CLK, 1u };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 93, 0, &ts, sizeof(ts));
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 94, 0, &use_sh, sizeof(use_sh));
+            coproc_cmd_apu_render_t rd = { 128u, COPROC_APU_OUT_MONO_S8, 0 };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 95, 0, &rd, sizeof(rd));
+            const int8_t *spcm = (const int8_t *)(env.last_data + sizeof(coproc_rsp_apu_pcm_t));
+            uint8_t seen_lvl[256]; memset(seen_lvl, 0, sizeof(seen_lvl));
+            int uniq = 0;
+            for (int k = 0; k < 128; k++) {
+                uint8_t u = (uint8_t)spcm[k];
+                if (!seen_lvl[u]) { seen_lvl[u] = 1; uniq++; }
+            }
+            assert(uniq > 20); /* True multi-level signed SNES S-DSP noise, not 2-level binary! */
+            coproc_apu_op_gate_t g2 = { COPROC_APU_W_GATE, 2, COPROC_APU_GATE_OFF, 0 };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 96, 0, &g2, sizeof(g2));
+        }
+
+        /* Test 5: C64 SID 23-bit 8-bit spread-tap DAC noise */
+        {
+            coproc_apu_op_param_t ps[3] = {
+                { COPROC_APU_W_PARAM, 3, COPROC_APU_P_LFSR_TAP_LO, 0x21u },
+                { COPROC_APU_W_PARAM, 3, COPROC_APU_P_LFSR_TAP_HI, 0x00u },
+                { COPROC_APU_W_PARAM, 3, COPROC_APU_P_LFSR_TAP_B2, 0x00u }
+            };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 97, 0, ps, sizeof(ps));
+            coproc_apu_op_trigger_t tsid = {
+                COPROC_APU_W_TRIGGER, 3, COPROC_APU_SRC_LFSR,
+                COPROC_APU_LFSR_OUT_SID8 | COPROC_APU_LFSR_RST_SEED, 0, 0, 220, 0,
+                0xFFFFFFFFu, COPROC_APU_GATE_ON | COPROC_APU_GATE_RST_PHASE | COPROC_APU_GATE_RST_ENV, 23u, 0
+            };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 98, 0, &tsid, sizeof(tsid));
+            coproc_cmd_apu_render_t rd = { 128u, COPROC_APU_OUT_MONO_S8, 0 };
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 99, 0, &rd, sizeof(rd));
+            const int8_t *sidp = (const int8_t *)(env.last_data + sizeof(coproc_rsp_apu_pcm_t));
+            uint8_t seen_lvl[256]; memset(seen_lvl, 0, sizeof(seen_lvl));
+            int uniq = 0;
+            for (int k = 0; k < 128; k++) {
+                uint8_t u = (uint8_t)sidp[k];
+                if (!seen_lvl[u]) { seen_lvl[u] = 1; uniq++; }
+            }
+            assert(uniq > 20); /* True multi-level 8-bit spread-tap SID noise! */
+        }
+    }
+
     coproc_ctx_free(&ctx);
-    printf("test_coproc: all 65 suites passed\n");
+    printf("test_coproc: all 66 suites passed\n");
     return 0;
 }

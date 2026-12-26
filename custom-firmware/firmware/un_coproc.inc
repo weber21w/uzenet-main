@@ -835,7 +835,7 @@ static void ucp_pa7_poll_locked(void) {
     if (cur != ucp_pa7_prev) {
         int rising = (cur != 0);
         ucp_pa7_prev = cur;
-        (void)coproc_pa7_edge(ucp_ctx, rising, ucp_send_raw_cb);
+        (void)coproc_pa7_edge_exec(ucp_ctx, rising, ucp_send_raw_cb, ucp_send_frame);
     }
 }
 

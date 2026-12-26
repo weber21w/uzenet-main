@@ -3389,8 +3389,18 @@ enum {
     COPROC_APU_MOD_HARD_SYNC  = 1,
     COPROC_APU_MOD_RING_MOD   = 2,
     COPROC_APU_MOD_PHASE_MOD  = 3, /* 2-op FM / PCE LFO */
-    COPROC_APU_MOD_PITCH_MOD  = 4  /* SPC700 PMON */
+    COPROC_APU_MOD_PITCH_MOD  = 4, /* SPC700 PMON */
+    COPROC_APU_MOD_CLK_GATE   = 5  /* advance phase only when mod_src > 0 (TIA POLY5->POLY4) */
 };
+
+/* LFSR mode flags in duty_shape when src_mode == COPROC_APU_SRC_LFSR (or shared LFSR voice=0xFF) */
+#define COPROC_APU_LFSR_XNOR       (1u << 0) /* inverted feedback (Lynx/VB/WonderSwan/POKEY) */
+#define COPROC_APU_LFSR_OUT_MASK   (3u << 1)
+#define COPROC_APU_LFSR_OUT_1BIT   (0u << 1) /* 1-bit +/-24576 (NES/GB/SN/AY/PCE/TIA/OPL) */
+#define COPROC_APU_LFSR_OUT_SIGNED (1u << 1) /* full width-bit signed PCM (SNES S-DSP) */
+#define COPROC_APU_LFSR_OUT_SID8   (2u << 1) /* 8-bit spread-tap DAC (C64 SID 6581/8580) */
+#define COPROC_APU_LFSR_OUT_LSB8   (3u << 1) /* raw 8-bit LSB ((st & 0xFF) - 128) << 8 */
+#define COPROC_APU_LFSR_RST_SEED   (1u << 3) /* reload seed on COPROC_APU_GATE_RST_PHASE */
 
 enum {
     COPROC_APU_OUT_MONO_U8            = 0, /* (L+R)>>1 + 128 */
@@ -3400,7 +3410,8 @@ enum {
     COPROC_APU_OUT_STEREO_S8          = 4,
     COPROC_APU_OUT_NONE               = 5, /* internal render only */
     COPROC_APU_OUT_MONO_ADPCM2_FAST16 = 6, /* 4:1 UART savings (66B/frame @ 15.7kHz) */
-    COPROC_APU_OUT_MONO_BRR4_8        = 7  /* 9B/16-sample 8-bit Q6 SPC700 BRR4 stream (4.5 bits/sample) */
+    COPROC_APU_OUT_MONO_BRR4_8        = 7, /* 9B/16-sample 8-bit Q6 SPC700 BRR4 stream (4.5 bits/sample) */
+    COPROC_APU_OUT_MONO_BRR4          = 8  /* Zero-LUT overflow-free 8-bit BRR4-f01 (9B/16 samples) */
 };
 
 /* coproc_cmd_apu_render_t.flags bits */
@@ -3537,10 +3548,10 @@ enum {
     COPROC_APU_P_INTERP      = 3,
     COPROC_APU_P_VOL         = 4,
     COPROC_APU_P_PAN         = 5, /* int8_t -100..+100 */
-    COPROC_APU_P_LFSR_WIDTH  = 6, /* 7, 9, 15, 17 or 23 */
-    COPROC_APU_P_LFSR_TAP_LO = 7,
-    COPROC_APU_P_LFSR_TAP_HI = 8,
-    COPROC_APU_P_NOISE_CLK   = 9, /* 1 => use shared noise_rate */
+    COPROC_APU_P_LFSR_WIDTH  = 6, /* 2..32 bits (0 => 15); voice=0xFF configures shared LFSR */
+    COPROC_APU_P_LFSR_TAP_LO = 7, /* lfsr_tap bits 0..7 */
+    COPROC_APU_P_LFSR_TAP_HI = 8, /* lfsr_tap bits 8..15 */
+    COPROC_APU_P_NOISE_CLK   = 9, /* voice<N: 1=>shared LFSR; voice=0xFF: set noise_shift */
     COPROC_APU_P_LEN_CNT     = 10,
     COPROC_APU_P_ENV_MODE    = 11,
     COPROC_APU_P_GAIN_RATE   = 12,
@@ -3554,7 +3565,9 @@ enum {
     COPROC_APU_P_ECHO_MASK   = 20, /* byte (voice&3) of 32-bit echo mask */
     COPROC_APU_P_MUTE_OUT    = 21, /* 1=silent FM mod (still drives last_out) */
     COPROC_APU_P_MOD_SRC2    = 22, /* 2nd summed mod source (0xFF=none) */
-    COPROC_APU_P_LFO_FLAGS   = 23  /* bit0=vibrato, bit1=tremolo */
+    COPROC_APU_P_LFO_FLAGS   = 23, /* bit0=vibrato, bit1=tremolo */
+    COPROC_APU_P_LFSR_TAP_B2 = 24, /* lfsr_tap bits 16..23 (HuC6280 bit17, OPL2 bit22) */
+    COPROC_APU_P_LFSR_TAP_B3 = 25  /* lfsr_tap bits 24..31 */
 };
 
 typedef struct COPROC_PACKED {
@@ -3619,7 +3632,7 @@ typedef struct COPROC_PACKED {
     int8_t   pan;         /* -100..+100 */
     uint32_t phase_inc;   /* 32-bit phase increment per synth sample */
     uint8_t  gate_flags;  /* COPROC_APU_GATE_* */
-    uint8_t  lfsr_width;  /* 0 => 15; else 7/9/15/17/23 */
+    uint8_t  lfsr_width;  /* 0 => 15; else 2..32 */
     uint16_t len_cnt;     /* 0 => unlimited */
 } coproc_apu_op_trigger_t;
 

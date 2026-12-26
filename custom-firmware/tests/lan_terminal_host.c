@@ -32,6 +32,7 @@ static SemaphoreHandle_t un_tx_lock,un_writer_lock;
 static bool un_ready=true;
 static struct {bool active;} un_session;
 static bool un_boot_owned(void){return false;}
+static void un_fast_sync_owned(void){}
 static pthread_mutex_t serial=PTHREAD_MUTEX_INITIALIZER;
 static uint8_t tx[65536],rx[65536],capture[65536];
 static unsigned txh,txt,rxh,rxt,captured;
