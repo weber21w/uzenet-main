@@ -862,6 +862,7 @@ static void ucp_exit_locked(void) {
         ucp_fcache = NULL;
     }
     ucp_active = false;
+    un_fast_sync_owned();
     ucp_pa7_prev = 1;
     if (ucp_saved_baud) {
         (void)un_uart_switch_baud(ucp_saved_baud);
@@ -1079,6 +1080,7 @@ static void ucp_try_binary_open_locked(const uint8_t *frame) {
         return;
     }
     ucp_active = true;
+    un_fast_sync_owned();
     ucp_reply_flags = hdr.flags;
     ucp_last_rx_ms = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
     if (short_ack) {

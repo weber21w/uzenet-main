@@ -23,6 +23,9 @@ static bool un_boot6_released;
 static bool un_boot6_pa7_gate;
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
 static bool un_boot6_turbo_active;
+static uint32_t un_boot6_vblank_t0;
+static bool un_boot6_phase_valid;
+static bool un_boot6_need_pace_gap;
 #endif
 static UnBoot6DeltaCache *un_boot6_delta_cache;
 #define UN_BOOT6_IDLE_TIMEOUT_MS 15000u
@@ -58,6 +61,8 @@ static char un_boot6_http_path[24];
 static uint32_t un_boot6_http_pos;
 static uint32_t un_boot6_http_end;
 static bool un_boot6_http_open;
+/* Single-threaded under un_rx_lock + un_tx_lock; keep off un_worker stack! */
+static char un_boot6_http_req[224];
 
 static void un_boot6_esp_http_close(bool free_handle)
 {
@@ -95,22 +100,21 @@ static bool un_boot6_esp_http_open_at(const char *path, uint32_t offset, uint32_
         return false;
     }
 
-    char req[256];
     int rlen;
     if (offset > 0u) {
-        rlen = snprintf(req, sizeof(req),
+        rlen = snprintf(un_boot6_http_req, sizeof(un_boot6_http_req),
                         "GET %s%s%s HTTP/1.1\r\nHost: %s\r\nRange: bytes=%lu-\r\nConnection: close\r\n\r\n",
                         prefix, sep, path, host, (unsigned long)offset);
     } else {
-        rlen = snprintf(req, sizeof(req),
+        rlen = snprintf(un_boot6_http_req, sizeof(un_boot6_http_req),
                         "GET %s%s%s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n",
                         prefix, sep, path, host);
     }
     int st = 0;
     uint32_t clen = 0u;
     bool have_clen = false;
-    if (rlen <= 0 || (size_t)rlen >= sizeof(req) ||
-        !un_http_io_write_all(fd, NULL, req, (size_t)rlen) ||
+    if (rlen <= 0 || (size_t)rlen >= sizeof(un_boot6_http_req) ||
+        !un_http_io_write_all(fd, NULL, un_boot6_http_req, (size_t)rlen) ||
         !un_http_read_resp_hdrs(fd, NULL, &st, &clen, &have_clen) ||
         (offset == 0u && st != 200 && st != 206) || (offset > 0u && st != 206)) {
         lwip_close(fd);
@@ -136,6 +140,10 @@ static int un_boot6_esp_http_range(void *ctx, const char *path, uint32_t offset,
     if (!path || !dst || len == 0u) {
         return -1;
     }
+#if defined(CONFIG_IDF_TARGET_ESP8266)
+    /* Blocking network I/O spans multiple NTSC frames -> invalidate VBlank phase */
+    un_boot6_phase_valid = false;
+#endif
 
     for (uint8_t attempt = 0u; attempt < 2u; ++attempt) {
         bool stream_match = un_boot6_http_open && un_boot6_http_fd >= 0 &&
@@ -688,6 +696,130 @@ static bool un_boot6_eligible(void)
 static void un_boot6_io_tx(void *ctx, const uint8_t *data, size_t len)
 {
     (void)ctx;
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+    if (un_boot6_pa7_gate) {
+        /* NTSC VBlank-aware 1.79 Mbps TX with automatic VSYNC hazard guard and
+         * scanline-safe fallback pacing when phase is unknown (post-SD/HTTP).
+         *
+         * Bootloader 6 AVR raster timing from frame_end (WaitVsync return):
+         *   0.00..0.40 ms: PA7=HIGH (ReadJoypad32 + 8 B TICK TX -> PA7 falls LOW)
+         *   0.40..1.59 ms: Pre-VSYNC VBlank (6.3 us HSYNCs -> 100% 1.79M safe)
+         *   1.59..2.16 ms: VSYNC (58.5 us blind + 18 x 31.8 us bl6_rx_poll -> HAZARD)
+         *   2.16..4.45 ms: Post-VSYNC VBlank (6.3 us HSYNCs -> 100% 1.79M safe)
+         *   4.45..16.65ms: Active Video (192 x 63.55 us bl6_rx_poll -> max 1 B/110 us)
+         * During BL6_VFLAG_BLANK_PROG, active video is off except 8 lines of
+         * Thin_Progress_Bar (49.1 us blind @ t=14.36..14.87 ms) + VSYNC. */
+        const uint8_t *p = data;
+        bool blank_prog = (un_boot6_ctx != NULL) &&
+            ((un_boot6_ctx->ui_ctrl[BL6_CTRL_VIDEO_FLAGS] & BL6_VFLAG_BLANK_PROG) != 0u);
+        while (len > 0u) {
+            uint32_t wait_us = 0u;
+            bool saw_high = false;
+            bool yielded = false;
+            while (gpio_get_level(UN_ENTRY_GPIO) && wait_us < 40000u) {
+                saw_high = true;
+                ets_delay_us(16u);
+                wait_us += 16u;
+                if (!yielded && wait_us >= 20000u) {
+                    yielded = true;
+                    vTaskDelay(1);
+                }
+            }
+            uint32_t now = (uint32_t)un_diag_time_us();
+            if (saw_high && !gpio_get_level(UN_ENTRY_GPIO)) {
+                un_boot6_vblank_t0 = now;
+                un_boot6_phase_valid = true;
+                un_boot6_need_pace_gap = false;
+            }
+            int32_t dt_s = (int32_t)(now - un_boot6_vblank_t0);
+            bool fast_ok = false;
+
+            if (!blank_prog) {
+                if (un_boot6_phase_valid && dt_s >= 0 && dt_s < 3250) {
+                    if (dt_s >= 650 && dt_s < 1900) {
+                        uint32_t fw = 0u;
+                        while (((READ_PERI_REG(UART_STATUS(esp_at_uart_port)) >> UART_TXFIFO_CNT_S) & UART_TXFIFO_CNT) > 0u &&
+                               fw < 5000u) {
+                            ets_delay_us(5u);
+                            fw += 5u;
+                        }
+                        uint32_t gw = 0u;
+                        while (gw < 1400u) {
+                            int32_t cur = (int32_t)((uint32_t)un_diag_time_us() - un_boot6_vblank_t0);
+                            if (cur >= 1900) break;
+                            ets_delay_us(20u);
+                            gw += 20u;
+                        }
+                    }
+                    fast_ok = true;
+                }
+            } else if (un_boot6_phase_valid && dt_s >= 0 && dt_s < 120000) {
+                uint32_t dt_mod = (uint32_t)dt_s % 16651u;
+                if ((dt_mod >= 650u && dt_mod < 1900u) || (dt_mod >= 13650u && dt_mod < 14650u)) {
+                    uint32_t fw = 0u;
+                    while (((READ_PERI_REG(UART_STATUS(esp_at_uart_port)) >> UART_TXFIFO_CNT_S) & UART_TXFIFO_CNT) > 0u &&
+                           fw < 5000u) {
+                        ets_delay_us(5u);
+                        fw += 5u;
+                    }
+                    uint32_t target = (dt_mod < 1900u) ? 1900u : 14650u;
+                    uint32_t guard = 0u;
+                    while (guard < 1400u) {
+                        int32_t cur = (int32_t)((uint32_t)un_diag_time_us() - un_boot6_vblank_t0);
+                        if (cur < 0 || ((uint32_t)cur % 16651u) >= target) break;
+                        ets_delay_us(20u);
+                        guard += 20u;
+                    }
+                }
+                fast_ok = true;
+            }
+
+            if (fast_ok) {
+                /* Keep >= 12 us byte spacing (~83 KB/s) at 1.79 Mbps wire baud so
+                 * ATmega644 2-byte UDR0 holds ~24 us (>3x the 7.26 us BL6 VBlank
+                 * HSYNC + bl6_rx_ring pop worst-case), guaranteeing 0 DOR0 at any
+                 * HSYNC phase while AVR->ESP OP_SD_READ stays full 1.79 Mbps! */
+                uint32_t fwait = 0u;
+                while (((READ_PERI_REG(UART_STATUS(esp_at_uart_port)) >> UART_TXFIFO_CNT_S) & UART_TXFIFO_CNT) > 0u &&
+                       fwait < 20000u) {
+                    ets_delay_us(5u);
+                    fwait += 5u;
+                }
+                if (un_boot6_need_pace_gap) {
+                    ets_delay_us(12u);
+                }
+                int32_t n = uart_tx_chars(esp_at_uart_port, (const char *)p, 1u);
+                if (n <= 0) n = at_port_write_data((uint8_t *)p, 1);
+                if (n <= 0) break;
+                p += n;
+                len -= (size_t)n;
+                un_boot6_need_pace_gap = true;
+            } else {
+                /* Active video or unknown NTSC phase: space single bytes with pure
+                 * hardware CCOUNT ets_delay_us (immune to esp_timer tick rollovers):
+                 * 110 us > 63.55 us scanline poll, > 58.5 us VSYNC blind, and
+                 * <= 110 B per 12.2 ms active video (< 127 B bl6_rx_ring capacity). */
+                uint32_t pace_us = blank_prog ? 72u : 110u;
+                if (un_boot6_need_pace_gap) {
+                    uint32_t fwait = 0u;
+                    while (((READ_PERI_REG(UART_STATUS(esp_at_uart_port)) >> UART_TXFIFO_CNT_S) & UART_TXFIFO_CNT) > 0u &&
+                           fwait < 20000u) {
+                        ets_delay_us(5u);
+                        fwait += 5u;
+                    }
+                    ets_delay_us(pace_us);
+                }
+                int32_t n = uart_tx_chars(esp_at_uart_port, (const char *)p, 1u);
+                if (n <= 0) n = at_port_write_data((uint8_t *)p, 1);
+                if (n <= 0) break;
+                p += n;
+                len -= (size_t)n;
+                un_boot6_need_pace_gap = true;
+            }
+        }
+        return;
+    }
+#endif
     un_uart_tx_bytes(data, len, un_boot6_pa7_gate);
 }
 
@@ -938,6 +1070,10 @@ static void un_boot6_io_set_baud(void *ctx, uint32_t baud)
 static void un_boot6_release_locked(void)
 {
     un_boot6_pa7_gate = false;
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+    un_boot6_phase_valid = false;
+    un_boot6_need_pace_gap = false;
+#endif
 #if defined(UN_COPROC_FLASH_CACHE_ESP8266) && !defined(UN_NET_HOST_TEST)
     un_boot6_uzfc_wr_active = false;
 #endif
@@ -987,6 +1123,7 @@ static void un_boot6_release_locked(void)
 #endif
     un_boot6_probe_match = 0u;
     un_boot6_released = true;
+    un_fast_sync_owned();
 #ifdef CONFIG_UN_DEFERRED_LINK
     /* Bootloader 6 -> Game warm-session handoff: pre-warm the saved Room TLS
      * tunnel while the AVR resets into the newly launched ROM (~100-300 ms). */
@@ -1122,6 +1259,7 @@ static void un_boot6_probe_byte(uint8_t b)
 #endif
 #endif
             un_boot6_last_rx_ms = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+            un_fast_sync_owned();
             un_boot6_feed(un_boot6_ctx, k_probe, sizeof(k_probe));
         }
         return;
@@ -1208,6 +1346,14 @@ static void un_boot6_service(void)
             }
             got_any = true;
             un_boot6_last_rx_ms = now_ms;
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+            un_boot6_need_pace_gap = false;
+            if (un_boot6_ctx && un_boot6_ctx->state == BL6_STATE_WAIT_TICK &&
+                (size_t)un_boot6_ctx->rx_len + (size_t)got >= BL6_TICK_LEN) {
+                un_boot6_vblank_t0 = (uint32_t)un_diag_time_us();
+                un_boot6_phase_valid = true;
+            }
+#endif
             un_boot6_feed(un_boot6_ctx, buf, (size_t)got);
         }
         if (!got_any && un_boot6_owned() && !un_boot6_ctx->lan_dl_active &&

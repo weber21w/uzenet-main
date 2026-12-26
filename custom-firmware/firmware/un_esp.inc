@@ -14,7 +14,15 @@
 #define UN_WORKER_STACK 4096
 #else
 #define UN_ENTRY_GPIO GPIO_NUM_0
+/* BL6 HTTP/lwIP + snprintf + ISR frames exceed 3072 B watchpoint on ESP8266. */
+#if defined(CONFIG_UN_BOOT6_HOST) || defined(CONFIG_UN_COPROC)
+#define UN_WORKER_STACK 4096
+#else
 #define UN_WORKER_STACK 3072
+#endif
+#endif
+#if defined(CONFIG_UN_UART0_FAST) && defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
+#include "un_uart0_fast.h"
 #endif
 
 static UnSession un_session;
@@ -78,16 +86,22 @@ static void un_boot6_service(void);
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
 #include "esp_clk.h"
 static uint8_t un_turbo_refs;
+static bool un_turbo_was_160;
 static void un_turbo_acquire(void) {
     if (un_turbo_refs == 0u) {
-        esp_set_cpu_freq(ESP_CPU_FREQ_160M);
+        /* Preserve baseline 160 MHz builds (CONFIG_ESP8266_DEFAULT_CPU_FREQ_160=y):
+         * only downclock back to 80 MHz on release if the chip was actually at 80 MHz. */
+        un_turbo_was_160 = (esp_clk_cpu_freq() >= 160000000u);
+        if (!un_turbo_was_160) {
+            esp_set_cpu_freq(ESP_CPU_FREQ_160M);
+        }
     }
     if (un_turbo_refs < 255u) un_turbo_refs++;
 }
 static void un_turbo_release(void) {
     if (un_turbo_refs > 0u) {
         un_turbo_refs--;
-        if (un_turbo_refs == 0u) {
+        if (un_turbo_refs == 0u && !un_turbo_was_160) {
             esp_set_cpu_freq(ESP_CPU_FREQ_80M);
         }
     }
@@ -110,19 +124,25 @@ static void un_uart_tx_bytes(const uint8_t *bytes, size_t len, bool pa7_gate) {
     }
     while (len) {
         uint32_t wait_us = 0u;
+        bool yielded = false;
         while (gpio_get_level(UN_ENTRY_GPIO) && wait_us < 40000u) {
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
-            ets_delay_us(50u);
+            ets_delay_us(16u);
 #endif
-            wait_us += 50u;
-            if ((wait_us & 2047u) == 0u) vTaskDelay(1);
+            wait_us += 16u;
+            /* Yield once if AVR stays paused beyond a full 16.7 ms NTSC frame so
+             * normal 12.2 ms active video never sleeps a 10 ms tick past VBlank. */
+            if (!yielded && wait_us >= 20000u) {
+                yielded = true;
+                vTaskDelay(1);
+            }
         }
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
         uint32_t fwait = 0u;
         while (((READ_PERI_REG(UART_STATUS(esp_at_uart_port)) >> UART_TXFIFO_CNT_S) & UART_TXFIFO_CNT) > 4u &&
                fwait < 20000u) {
-            ets_delay_us(20u);
-            fwait += 20u;
+            ets_delay_us(5u);
+            fwait += 5u;
         }
 #endif
         size_t chunk = (len > 8u) ? 8u : len;
@@ -133,6 +153,8 @@ static void un_uart_tx_bytes(const uint8_t *bytes, size_t len, bool pa7_gate) {
         len -= (size_t)n;
     }
 }
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST) && \
+    (defined(CONFIG_UN_BOOT6_HTTP) || (defined(CONFIG_UN_COPROC) && !defined(CONFIG_ESPTOOLPY_FLASHSIZE_1MB)))
 static bool un_strncaseeq(const char *a, const char *b, size_t n) {
     for (size_t i = 0u; i < n; ++i) {
         unsigned char ca = (unsigned char)a[i];
@@ -144,8 +166,6 @@ static bool un_strncaseeq(const char *a, const char *b, size_t n) {
     }
     return true;
 }
-#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST) && \
-    (defined(CONFIG_UN_BOOT6_HTTP) || (defined(CONFIG_UN_COPROC) && !defined(CONFIG_ESPTOOLPY_FLASHSIZE_1MB)))
 #include "lwip/sockets.h"
 #include "lwip/netdb.h"
 #include "esp_tls.h"
@@ -225,7 +245,7 @@ static bool un_http_read_line(int fd, esp_tls_t *tls, char *buf, size_t cap) {
     }
 }
 static bool un_http_read_resp_hdrs(int fd, esp_tls_t *tls, int *status_out, uint32_t *clen_out, bool *have_clen_out) {
-    char line[160];
+    char line[128];
     if (!un_http_read_line(fd, tls, line, sizeof(line))) return false;
     const char *sp = strchr(line, ' ');
     *status_out = sp ? atoi(sp + 1) : 0;
@@ -243,6 +263,7 @@ static bool un_http_read_resp_hdrs(int fd, esp_tls_t *tls, int *status_out, uint
     return false;
 }
 #endif
+static void un_fast_sync_owned(void);
 #include "un_boot.inc"
 #include "un_lan.inc"
 #include "un_coproc.inc"
@@ -257,6 +278,21 @@ static bool un_http_read_resp_hdrs(int fd, esp_tls_t *tls, int *status_out, uint
 #endif
 #include "un_boot6.inc"
 #include "un_sys_ctl.inc"
+static void un_fast_sync_owned(void) {
+#if defined(CONFIG_UN_UART0_FAST) && defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
+    bool owned = un_session.active != 0;
+#ifdef CONFIG_UN_BOOT6_HOST
+    if (un_boot6_owned()) owned = true;
+#endif
+#ifdef CONFIG_UN_COPROC
+    if (ucp_active) owned = true;
+#endif
+#ifdef CONFIG_UN_LAN_TERMINAL
+    if (ul_active || ul_fenced) owned = true;
+#endif
+    un_uart0_fast_set_owned(owned ? 1u : 0u);
+#endif
+}
 /* Keep the idle worker/backend linked for a useful callback comparison.
  * Volatile prevents the compiler from pruning their state after seeing the
  * diagnostic entry fence. The package records the extra byte separately. */
@@ -833,6 +869,7 @@ static bool un_enter(void) {
         un_saved_features_valid=1u;
         un_session.tx_batch=UN_PA7_TX_BATCH_FOR_BAUD(baud);
         un_session_enter(&un_session);
+        un_fast_sync_owned();
         un_ack_low=true;
         un_ack_at=(uint32_t)xTaskGetTickCount()*portTICK_PERIOD_MS;
         un_enter_fail_mask=0u;
@@ -909,6 +946,7 @@ static void un_exit_locked(void) {
     (void)un_rx_timeout_swap(un_rx_timeout_saved);
 #endif
     un_session.active=0;un_session_rx_reset(&un_session);
+    un_fast_sync_owned();
     un_exiting=un_ack_low=false;un_tx_pos=un_tx_used=un_rx_pending_n=0;
     un_pin_requested=false;un_pin_retry_armed=un_pin_link_ready=un_enter_fail_mask=0u;
     un_pin_requested_at=0u;memset(&un_trigger,0,sizeof(un_trigger));
@@ -1150,6 +1188,7 @@ static void un_check_uart_break(void) {
         }
     }
     WRITE_PERI_REG(UART_INT_CLR(esp_at_uart_port), UART_BRK_DET_INT_CLR | UART_FRM_ERR_INT_CLR);
+    un_fast_sync_owned();
     xSemaphoreGive(un_tx_lock);
     xSemaphoreGive(un_rx_lock);
 #endif

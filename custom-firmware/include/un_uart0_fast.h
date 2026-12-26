@@ -25,6 +25,12 @@ typedef struct {
 
 #ifdef CONFIG_UN_UART0_FAST
 extern volatile un_uart0_fast_stats_t un_uart0_fast_stats;
+/* Mark UART0 owned by a custom firmware mode (BL6, Coproc, PA7 session, LAN
+ * terminal) so the high-baud transparent bypass never hides the RX ring or
+ * forwards custom binary frames to a SAVETRANSLINK TCP socket. */
+extern void un_uart0_fast_set_owned(uint32_t owned);
+#else
+static inline void un_uart0_fast_set_owned(uint32_t owned) { (void)owned; }
 #endif
 
 #endif /* UN_UART0_FAST_H */
