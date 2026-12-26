@@ -44,14 +44,31 @@ def app_bytes(image: bytes) -> int:
 
 
 def build_id(app: bytes) -> int:
-    """UN_BUILD_ID follows the runtime-trace constants "STK1", stack_bytes (0x800/0xC00/0x1000), pointer."""
+    """UN_BUILD_ID follows the runtime-trace constants "STK1", [stack_bytes], dram_ptr.
+
+    On ESP8266 Xtensa, 0x800/0xC00 stack sizes sit in the literal pool between
+    "STK1" and the DRAM pointer (+12), whereas 0x1000 (4096 B) is synthesized
+    via movi+slli so the DRAM pointer (0x3ffe0000..0x40000000) immediately
+    follows "STK1" and UN_BUILD_ID sits at +8.
+    """
     hits = []
     for stack_bytes in (0x800, 0xc00, 0x1000):
         marker = struct.pack('<II', 0x314b5453, stack_bytes)
-        hits.extend(i for i in range(len(app)) if app.startswith(marker, i))
+        hits.extend((i, 12) for i in range(len(app) - 15) if app.startswith(marker, i))
+    if not hits:
+        magic = struct.pack('<I', 0x314b5453)
+        pos = 0
+        while True:
+            pos = app.find(magic, pos)
+            if pos < 0 or pos + 12 > len(app):
+                break
+            nxt = struct.unpack_from('<I', app, pos + 4)[0]
+            if 0x3ffe0000 <= nxt < 0x40000000:
+                hits.append((pos, 8))
+            pos += 4
     if len(hits) != 1:
         raise ValueError(f'expected one build ID marker, found {len(hits)}')
-    value = struct.unpack_from('<I', app, hits[0] + 12)[0]
+    value = struct.unpack_from('<I', app, hits[0][0] + hits[0][1])[0]
     if value in (0, 0xffffffff):
         raise ValueError('invalid build ID')
     return value
