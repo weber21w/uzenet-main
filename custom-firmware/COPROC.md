@@ -16,12 +16,22 @@ Design goals:
 | `uzenet_coproc_cpu.o` | `22,458 B` | `0 B` |
 | **Total** | **`60,164 B` (~58.8 KiB)** | **`0 B`** |
 
-Measured on real linked ESP8266 `--nano --coproc --lan-room --unmux` builds (IPv6 still enabled):
-- **1 MiB single-slot (all-in w/ `--boot6`, optimized)**: **`840,720 B` / `851,968 B` app slot → `11,248 B` (~11.0 KiB) free** (down from `841,376 B`, `-656 B` linked flash; `CONFIG_UN_BOOT6_HOST=y`, `CONFIG_UN_BOOT6_HTTP=y`; includes `UMX_IO` bridge, `borrow_net`, extended Z80, and `PACKED_2BPP`/`DIRTY_RLE`/`CLIP`/`BLIT_COPY`/`GLYPH_RUN`). All five core `.o` files have `0 B` `.data`/`.bss`.
-- **1 MiB single-slot (without `--boot6`, prior to `UMX_IO` bridge)**: **`796,240 B` / `851,968 B` app slot → `55,728 B` (~54.4 KiB) free**.
-- **2 MiB dual-OTA (without `--boot6`, prior to `UMX_IO` bridge)**: **`840,064 B` / `917,504 B` app slot → `77,440 B` (~75.6 KiB) free** (ELF: `text=735,606 B`, `data=104,368 B`, `bss=31,352 B`).
-- Optional `--no-ipv6` reclaims an additional `~15.9 KiB` if ever needed.
+Measured on real linked ESP8266 `--nano --deferred-link --coproc --boot6 --lan-room --unmux` builds (with `CONFIG_UN_VOICE=y` and `CONFIG_UN_NO_IPV6=y` auto-enabled under `--coproc`):
+- **2 MiB dual-OTA (all-in w/ `--boot6 --uart0-fast`, `+VOICE`, `+NO_IPV6`)**: **`916,160 B` / `917,504 B` (`0xE0000`) app slot → `1,344 B` free**.
+- **2 MiB dual-OTA (all-in w/ `--boot6`, without `--uart0-fast`, `+VOICE`, `+NO_IPV6`)**: **`912,752 B` / `917,504 B` app slot → `4,752 B` free**.
+- **1 MiB single-slot (all-in w/ `--boot6 --uart0-fast`, `+VOICE`, `+NO_IPV6`)**: **`829,328 B` / `851,968 B` (`0xD0000`) app slot → `22,640 B` free**.
+- **2 MiB dual-OTA (without `--boot6`, w/ `--uart0-fast`, `+VOICE`, IPv6 still enabled)**: **`874,720 B` / `917,504 B` app slot → `42,784 B` free**.
 - See [OS_RUNTIME.md](OS_RUNTIME.md) for the minimal ATmega644 OS runtime contract (`borrow_net`, `AT+UNMUX`, and `COPROC_CMD_UMX_IO`).
+
+## IPv6 Runtime Stub (`CONFIG_UN_NO_IPV6`) & Fitting Voice in 2 MiB OTA
+- **Why IPv6 was disabled under `--coproc`:** On 2 MiB dual-OTA chips, each app slot (`ota_0`/`ota_1`) is fixed at `0xE0000` (`917,504 B`). With the full coprocessor (`uzenet_coproc.c` + `uzenet_coproc_cpu.c` 6502/Z80/6809/68K/CP1610 + `FLASH_SLOT`), Bootloader 6 host (`--boot6`), `AT+USEROTA`/`http_parser`, LAN Room, UMX1, and deferred link, the 2 MiB image with IPv6 enabled already sat at `916,192 B` (`1,312 B` free without `--uart0-fast`, or `919,600 B` / `-2,096 B` over with `--uart0-fast`). Adding `CONFIG_UN_VOICE` (`un_voice_core.c` + `ucp_voice_*`, `~11.2 KiB`) exceeded the 2 MiB OTA slot by `9,936 B` (`13,440 B` with `--uart0-fast`).
+- **How it was made to work safely (ABI-safe stub instead of `CONFIG_LWIP_IPV6=n`):**
+  - Disabling `CONFIG_LWIP_IPV6` directly fails to compile in `esp-idf/components/lwip/lwip/src/core/dns.c` (`dnsserver.type = IPADDR_TYPE_V4;` does not exist when `LWIP_IPV6=0`) and, more importantly, breaks binary ABI compatibility with Espressif's prebuilt `libesp8266_at_core.a` blob, which hard-references `ip6addr_ntoa`, `ip_addr_any_type`, and `tcpip_adapter_get_ip6_*` and was compiled against the 20-byte `ip_addr_t` union and IPv6-sized `struct netif`.
+  - Instead, `CONFIG_UN_NO_IPV6` (`firmware/Kconfig`) keeps `CONFIG_LWIP_IPV6=y` and `ip6_addr.c` untouched so every shared struct (`ip_addr_t`, `struct netif`, `tcp_pcb`, `udp_pcb`) stays 100% binary-ABI-identical to `libesp8266_at_core.a`, while `tools/feature_overlay.py` wraps `ip6.c`, `nd6.c`, `mld6.c`, `icmp6.c`, and `ethip6.c` with `#ifdef CONFIG_UN_NO_IPV6` minimal no-op/drop stubs (`pbuf_free(p)` on RX, `ERR_RTE`/`NULL`/no-op on TX/timers/MLD6/ND6, retaining `un_mld6_feature_policy` as a no-op). This reclaims **`~14.8 KiB` of flash** and **`~600 B` of `.dram0.bss`** with zero AT-core ABI risk, letting both `CONFIG_UN_VOICE=y` and `CONFIG_UN_UART0_FAST=y` fit inside the `917,504 B` 2 MiB OTA slot.
+  - Non-coproc (AT-only) builds leave `CONFIG_UN_NO_IPV6` disabled and retain full IPv6 by default.
+- **How to undo / re-enable full IPv6:**
+  - **Per-build override (zero code edits):** Pass `--ipv6` to `tools/build_firmware.py` (sets `# CONFIG_UN_NO_IPV6 is not set`). Because `CONFIG_UN_NO_IPV6` is purely preprocessor-gated inside the overlay, rebuilding immediately restores the full upstream lwIP IPv6/ND6/MLD6/ICMPv6/ethip6 stack (if building 2 MiB `--coproc --boot6`, pair `--ipv6` with `--no-voice` or free ~14 KiB elsewhere so the image fits the `917,504 B` OTA slot).
+  - **Permanent default revert:** In `tools/build_firmware.py`, change `no_ipv6 = args.no_ipv6 if args.no_ipv6 is not None else bool(args.coproc)` to `no_ipv6 = bool(args.no_ipv6)` (keeping `--no-ipv6` opt-in). To remove the overlay entirely, revert commit `cf3a4c67` (`tools/feature_overlay.py`, `tools/build_firmware.py`, `tools/package_firmware.py`, `firmware/Kconfig`).
 
 ## Entry, Exit & UART Muxing
 - **Zero-AT Binary Probe Entry** (replaces legacy `AT+COPROC`): send a CRC-8-verified `COPROC_CMD_PING` (`0xA5 0x01`) frame (`len=0` for defaults, or `len=8` `coproc_cmd_ping_open_t` `{ baud, arena_bytes, flags, 0 }` with `COPROC_OPEN_FLAG_BORROW_NET` bit 0).

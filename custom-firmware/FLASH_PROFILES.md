@@ -28,6 +28,14 @@ update engine even with AT_OTA_SUPPORT disabled. Its guarded removal recovers
 enough space for the complete non-OTA feature set. The enabled OTA implementation
 and every non-OTA user command are checked against the pinned upstream source.
 
+Under `--coproc` builds, `build_firmware.py` also auto-enables `CONFIG_UN_VOICE`
+(voice coprocessor + PA7 push-voice core, ~11.2 KiB) together with the ABI-safe
+`CONFIG_UN_NO_IPV6` runtime stub (~14.8 KiB reclaimed while keeping `CONFIG_LWIP_IPV6=y`
+struct layouts identical to prebuilt `libesp8266_at_core.a`) so the full 2 MiB
+`--coproc --boot6 --uart0-fast` image fits inside the `0xE0000` (`917,504 B`) OTA
+slot. Pass `--ipv6` (and `--no-voice` on full 2 MiB `--boot6` builds) to restore
+full IPv6 runtime support; see [COPROC.md](COPROC.md) for full details.
+
 UNTool ROM downloads/updates and ROM-loader firmware installation remain
 available on every supported capacity. The 2 MiB factory image works on 2/4 MiB
 chips and retains firmware OTA. Flash layouts differ; 1 MiB uses DIO/40 MHz,
