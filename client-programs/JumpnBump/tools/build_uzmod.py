@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Pack Jump'n Bump's original .mod files into a deduplicated lossless PCM8 UZM1 blob."""
+from pathlib import Path
+import struct
+import zlib
+
+ROOT = Path(__file__).resolve().parents[1]
+MOD_DIR = ROOT / "data/resources/mod"
+OUT_BIN = ROOT / "data/audio/uzmod.bin"
+OUT_SFX = ROOT / "data/audio/sfx_pcm.bin"
+OUT_HDR = ROOT / "data/audio/uzmod_meta.h"
+
+AD4_STEPS = (1, 2, 3, 4, 6, 9, 13, 18, 25, 35, 49, 68, 88, 106, 120, 127)
+AD4_ADJ = (-1, -1, -1, 0, 1, 2, 3, 4)
+SFX_AD4_LEN = (1280, 5724, 1031, 1490, 1598)
+
+
+def decode_sfx_pcm():
+    """Pre-decode data/audio/sfx.bin (ADPCM4_FAST16) into raw U8 PCM (44 sectors)."""
+    raw = (ROOT / "data/audio/sfx.bin").read_bytes()
+    out = bytearray()
+    clip = 0
+    acc = 128
+    state = 0
+    left = SFX_AD4_LEN[0]
+    for packed in raw:
+        for nib in (packed & 15, packed >> 4):
+            if clip < 5:
+                mag = nib & 7
+                d = ((mag * 2 + 1) * AD4_STEPS[state] + 4) >> 3
+                delta = 1 if d == 0 else (127 if d > 127 else d)
+                acc = (acc - delta) & 0xFF if (nib & 8) else (acc + delta) & 0xFF
+                state = max(0, min(15, state + AD4_ADJ[mag]))
+                out.append(acc)
+            else:
+                out.append(128)
+        if clip < 5:
+            left -= 1
+            if left == 0:
+                clip += 1
+                acc = 128
+                state = 0
+                if clip < 5:
+                    left = SFX_AD4_LEN[clip]
+    padded = bytes(out) + bytes((-len(out)) % 512)
+    OUT_SFX.write_bytes(padded)
+    return padded
+
+
+def parse_mod(path: Path):
+    b = path.read_bytes()
+    song_len = b[950]
+    orders = list(b[952 : 952 + 128])
+    num_pats = max(orders) + 1
+    off = 1084 + num_pats * 1024
+    pats = b[1084:off]
+    samps = []
+    for i in range(31):
+        hoff = 20 + i * 30
+        slen, ft, vol, lstart, llen = struct.unpack(">HBBHH", b[hoff + 22 : hoff + 30])
+        slen *= 2
+        lstart *= 2
+        llen *= 2
+        data = b[off : off + slen] if slen else b""
+        off += slen
+        samps.append((i + 1, slen, ft & 15, vol, lstart, llen, data))
+    return song_len, orders[:song_len], num_pats, pats, samps
+
+
+def build_uzmod():
+    mods = [parse_mod(MOD_DIR / fn) for fn in ("jump.mod", "bump.mod", "scores.mod")]
+
+    # Deduplicate raw 8-bit PCM blobs by data[2:] (ProTracker zeros first 2 bytes of non-looped).
+    # Per-song loop_start/loop_end live in coproc_uzmod_inst_t so all 3 songs share 12 blobs.
+    blobs = []
+    blob_map = {}
+    song_insts = []
+    for song_len, orders, num_pats, pats, samps in mods:
+        max_used = max((idx for idx, slen, *_ in samps if slen > 0), default=0)
+        insts = []
+        for idx, slen, ft, vol, lstart, llen, data in samps[:max_used]:
+            if slen == 0:
+                insts.append((0xFF, 0, 0, 0, 0, 0))
+                continue
+            key = data[2:]
+            if key not in blob_map:
+                blob_map[key] = len(blobs)
+                blobs.append(data)
+            bid = blob_map[key]
+            is_loop = 1 if llen > 2 else 0
+            lend = min(slen, lstart + llen) if is_loop else slen
+            insts.append((bid, vol, ft, is_loop, lstart if is_loop else 0, lend))
+        song_insts.append(insts)
+
+    num_songs = len(mods)
+    num_blobs = len(blobs)
+    num_pats_tot = sum(m[2] for m in mods)
+
+    hdr_sz = 16
+    songs_off = hdr_sz
+    blobs_off = songs_off + num_songs * 136
+    insts_off = blobs_off + num_blobs * 8
+    inst_offs = []
+    cur = insts_off
+    for insts in song_insts:
+        inst_offs.append(cur)
+        cur += len(insts) * 12
+    pat_data_off = cur
+    samp_base = pat_data_off + num_pats_tot * 1024
+
+    out = bytearray()
+    # codec = 5 (COPROC_APU_SRC_PCM8), flags = 0
+    out.extend(struct.pack("<4sBBBBHHI", b"UZM1", num_songs, num_blobs, 5, 0, num_pats_tot, 0, pat_data_off))
+
+    pat_cur = 0
+    for mi, (song_len, orders, num_pats, pats, _) in enumerate(mods):
+        ord128 = bytes(orders) + b"\x00" * (128 - len(orders))
+        out.extend(struct.pack("<BBBB128sI", song_len, pat_cur, num_pats, len(song_insts[mi]), ord128, inst_offs[mi]))
+        pat_cur += num_pats
+
+    cur_s = samp_base
+    for bl in blobs:
+        out.extend(struct.pack("<II", cur_s, len(bl)))
+        cur_s += len(bl)
+
+    for insts in song_insts:
+        for bid, vol, ft, flags, lstart, lend in insts:
+            out.extend(struct.pack("<BBBBII", bid, vol, ft, flags, lstart, lend))
+
+    for _, _, _, pats, _ in mods:
+        out.extend(pats)
+    for bl in blobs:
+        out.extend(bl)
+
+    raw_bytes = bytes(out)
+    padded = raw_bytes + bytes((-len(raw_bytes)) % 512)
+    crc = zlib.crc32(padded) & 0xFFFFFFFF
+    sfx_pcm = decode_sfx_pcm()
+    sfx_sum = sum(sfx_pcm) & 0xFFFF
+    OUT_BIN.parent.mkdir(parents=True, exist_ok=True)
+    OUT_BIN.write_bytes(padded)
+    OUT_HDR.write_text(
+        "/* Generated by tools/build_uzmod.py; lossless PCM8 UZM1 pack (jump+bump+scores). */\n"
+        "#pragma once\n"
+        f"#define JNB_UZMOD_BYTES {len(padded)}UL\n"
+        f"#define JNB_UZMOD_SECTORS {len(padded) // 512}u\n"
+        f"#define JNB_UZMOD_CRC32 0x{crc:08X}UL\n"
+        f"#define JNB_SFX_PCM_SECTORS {len(sfx_pcm) // 512}u\n"
+        f"#define JNB_SFX_PCM_SUM {sfx_sum}u\n"
+    )
+    print(f"Built {OUT_BIN}: {len(raw_bytes)} B ({len(padded)} B padded, {len(padded)//512} sectors), "
+          f"blobs={num_blobs}, pats={num_pats_tot}, crc32=0x{crc:08X}; "
+          f"sfx_pcm={len(sfx_pcm)} B (sum={sfx_sum})")
+
+
+if __name__ == "__main__":
+    build_uzmod()
