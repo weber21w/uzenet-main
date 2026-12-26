@@ -428,7 +428,7 @@
        line with a pointer walk so the counter and pointer stay in registers;
        the inlined indexed form spilled the counter and recomputed r*3 every
        iteration (~22 instructions/entry, now ~9). */
-    static unsigned char __attribute__((noinline)) RamTileForAddr(unsigned int addr){
+    unsigned char __attribute__((noinline)) RamTileForAddr(unsigned int addr){
         unsigned char r=free_tile_index;
         unsigned char lo=ram_tiles_reserved;
         struct BgRestoreStruct *p=&ram_tiles_restore[r];
@@ -472,12 +472,67 @@ extern const unsigned char SpecialSprites[];
 
 /* Keep the portal's pixel-loop temporaries out of ProcessSprites' hot frame.
    Other maps retain their tiny assembly-blitter wrappers for inlining. */
-#if MAP == 5 || (MAP == 20 && MYSTERY_CART_GIMMICK)
+#if MAP == 4 || MAP == 5 || (MAP == 20 && MYSTERY_CART_GIMMICK)
 __attribute__((noinline))
 #endif
 void SlowBlitSprite(unsigned char spriteNo,unsigned char ramTileNo,unsigned int xy,unsigned int dxdy){
 
-#if MAP == 5 || (MAP == 20 && MYSTERY_CART_GIMMICK)
+#if MAP == 4 || MAP == 5 || (MAP == 20 && MYSTERY_CART_GIMMICK)
+#if MAP == 20 && MYSTERY_CART_GIMMICK
+          u8 pid=(u8)((sprites[spriteNo].flags>>2)&3u);
+          if(pid){
+             /* Packed 4bpp Mystery Cart with non-white rider (pid 1..3): remap
+                only the 7 bomber indices (2..5, 9..11) to pallet[1+pid*9+c],
+                leaving cart body/wheel indices untouched. */
+             static const u8 k_mcart_bi[16] PROGMEM = {
+                0, 0, 1, 2, 3, 4, 0, 0, 0, 7, 5, 6, 0, 0, 0, 0
+             };
+             const u8 *src4=(const u8 *)GameSprites+
+                (((unsigned int)sprites[spriteNo].tileIndex)*32u);
+             u8 *dest4=ram_tiles+(ramTileNo*TILE_HEIGHT*TILE_WIDTH);
+             u8 fl=sprites[spriteNo].flags;
+             u8 y=xy>>8,x=xy&0xff,dy=dxdy>>8,dx=dxdy&0xff;
+             u8 first_sx,width,xdiffDest,first_sy,height;
+             if(x==0){
+                first_sx=0; dest4+=dx; width=(u8)(TILE_WIDTH-dx); xdiffDest=dx;
+             }else{
+                first_sx=(u8)(TILE_WIDTH-dx); width=dx; xdiffDest=(u8)(TILE_WIDTH-dx);
+             }
+             u8 sx=(fl&SPRITE_FLIP_X)?(u8)((TILE_WIDTH-1u)-first_sx):first_sx;
+             u8 sstep=(fl&SPRITE_FLIP_X)?0xFFu:1u;
+             if(y==0){
+                first_sy=0; height=(u8)(TILE_HEIGHT-dy); dest4+=(dy*TILE_WIDTH);
+             }else{
+                first_sy=(u8)(TILE_HEIGHT-dy); height=dy;
+             }
+             u8 pbase=(u8)(1u+(pid*9u));
+             for(u8 r=0;r<height;r++){
+                const u8 *rsrc=src4+(((u8)(first_sy+r))<<2);
+                u8 csx=sx;
+                for(u8 col=0;col<width;col++){
+                   u8 b=pgm_read_byte(rsrc+(csx>>1));
+                   u8 nib=(csx&1u)?(u8)(b&0x0Fu):(u8)(b>>4);
+                   if(nib){
+                      u8 bi=pgm_read_byte(&k_mcart_bi[nib]);
+                      *dest4=bi?pgm_read_byte(&pallet[pbase+bi]):pgm_read_byte(&pallet[53u+nib]);
+                   }
+                   dest4++;
+                   csx=(u8)(csx+sstep);
+                }
+                dest4+=xdiffDest;
+             }
+             return;
+          }
+#endif
+#if MAP == 4
+          u8 pid=(u8)((sprites[spriteNo].flags>>2)&3u);
+          if(!pid){
+             BlitSprite(spriteNo,ramTileNo,xy,dxdy);
+             return;
+          }
+          const u8 *src=(const u8 *)SpecialSprites+
+             (((unsigned int)sprites[spriteNo].tileIndex)*(8*TILE_WIDTH));
+#else
           /* MAP5 and MAP20 alias direct-color portal overlay sprites straight
              from their flash MapTiles[] frames; neither reserves portal RAM. */
           u8 portalTile=sprites[spriteNo].tileIndex;
@@ -487,6 +542,7 @@ void SlowBlitSprite(unsigned char spriteNo,unsigned char ramTileNo,unsigned int 
 #else
           const u8 *src=(const u8 *)MapTiles+
              (((unsigned int)(MYSTERY_PORTAL0+portalTile))*(8*TILE_WIDTH));
+#endif
 #endif
 #define PORTAL_SOURCE_BYTE(p) pgm_read_byte(p)
           u8 *dest=ram_tiles+(ramTileNo*TILE_HEIGHT*TILE_WIDTH);
@@ -527,20 +583,30 @@ void SlowBlitSprite(unsigned char spriteNo,unsigned char ramTileNo,unsigned int 
              for(x2=xdiffDest;x2<TILE_WIDTH;x2++){
                 if(flags&SPRITE_FLIP_X){
                    px=PORTAL_SOURCE_BYTE(src); src--;
-                   if(px!=TRANSLUCENT_COLOR) *dest=px;
-                   dest++;
                 }else{
                    px=PORTAL_SOURCE_BYTE(src); src++;
-                   if(px!=TRANSLUCENT_COLOR) *dest=px;
-                   dest++;
                 }
+                if(px!=TRANSLUCENT_COLOR){
+#if MAP == 4
+                   /* Recolor WHITE_PALLET bomber pixels inside the minecart to rider pid (1..3);
+                      cart body/wheel colors are disjoint and pass through untouched. */
+                   for(u8 c=1u;c<8u;c++){
+                      if(px==pgm_read_byte(&pallet[1u+c])){
+                         px=pgm_read_byte(&pallet[1u+(pid*9u)+c]);
+                         break;
+                      }
+                   }
+#endif
+                   *dest=px;
+                }
+                dest++;
              }
              src+=xdiffSrc;
              dest+=xdiffDest;
           }
 #undef PORTAL_SOURCE_BYTE
-#elif MAP == 4 || MAP == 7
-          /* Only MAP4/MAP7 retain raw 8bpp flash special sprites. */
+#elif MAP == 7
+          /* MAP7 retains raw 8bpp flash special sprites. */
           BlitSprite(spriteNo,ramTileNo,xy,dxdy);
 #else
           /* All other sprite art is packed 4bpp; this path is defensive only. */

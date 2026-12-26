@@ -11,6 +11,9 @@
 #endif
 #include "v4/un_minimal.h"
 #include "v4/un_cancel.h"
+#ifdef MEGABOMBER_COPROC
+#include "../coproc/coproc_chat.h"
+#endif
 #if MB_NET_DISTRIBUTED
 #include "bot_ownership.h"
 static u8 mb_net_bot_pad[4],mb_net_bot_mask;
@@ -95,15 +98,12 @@ static void __attribute__((noinline)) MbNetStartCold(void){
  * fallback to 5-byte 115200 bps, and leave mb_net in UM_READY at game baud. */
 static bool MbNetSetGameBaud(void){
 #ifdef MEGABOMBER_COPROC
-   if(MbCoprocPa7Active()){
-      /* Coprocessor boot already entered the PA7 binary session at high baud. */
-      uart_rx_head=uart_rx_tail=uart_tx_head=uart_tx_tail=0;
-      um_start(&mb_net,MbNetNow(),13,2);
-      mb_net.phase=UM_READY;
-      mb_net.tag=1;
-      return true;
-   }
-#endif
+   if(!MbCoprocPa7Active()) return false;
+   uart_rx_head=uart_rx_tail=uart_tx_head=uart_tx_tail=0;
+   um_start(&mb_net,MbNetNow(),13,2);
+   mb_net.phase=UM_READY;
+   return true;
+#else
    u8 previous_sprites=manual_sprite_processing;
    manual_sprite_processing=1;
    um_abort(&mb_net);
@@ -176,6 +176,7 @@ static bool MbNetSetGameBaud(void){
 done:
    manual_sprite_processing=previous_sprites;
    return ok;
+#endif
 }
 /* Return one validated reply, preserving rx.data until the caller reads it.
  * A retry retains the exact tag and pad sample. Never resample on WAIT.
@@ -187,13 +188,16 @@ static u8 MbNetPump(void){
    u16 now=MbNetNow();
    u8 used=(u8)(uart_rx_head-uart_rx_tail);
    if(used>UART_RX_BUFFER_SIZE){ MbNetFail(241); return 0; }
-   um_flow(&mb_net,(u8)(UART_RX_BUFFER_SIZE-used));
-   um_poll(&mb_net,now,8);
-   if(mb_net.phase==UM_FAULT){ MbNetFail(242); return 0; }
 #ifdef MEGABOMBER_COPROC
-   /* At 1.79 Mbaud (5.6 us/byte), spin briefly so a whole 0x7E reply arrives
-      within one pump without ever leaving PA7 low during active video. */
-   for(u16 spin=0;spin<320u;spin++){
+   /* Wait for VBlank before pulsing PA7 low at 894,886 bps, and flush the full
+    * outgoing 0x7E frame atomically so MbAdpcmService() never splits a 0x7E TX. */
+   MbCoprocWaitVblankSafe();
+   um_flow(&mb_net,(u8)(UART_RX_BUFFER_SIZE-used));
+   do{
+      um_poll(&mb_net,now,8);
+   }while(mb_net.length);
+   if(mb_net.phase==UM_FAULT){ MbNetFail(242); return 0; }
+   for(u16 spin=0;spin<1850u;spin++){
       if(!UartUnreadCount()) continue;
       spin=0;
       do{
@@ -212,6 +216,9 @@ static u8 MbNetPump(void){
    }
    um_flow(&mb_net,0);
 #else
+   um_flow(&mb_net,(u8)(UART_RX_BUFFER_SIZE-used));
+   um_poll(&mb_net,now,8);
+   if(mb_net.phase==UM_FAULT){ MbNetFail(242); return 0; }
    while(UartUnreadCount()){
       u8 byte=UartReadChar();
       /* Gameplay replies are at most 20 decoded bytes; reserve rx.data[22..25]
@@ -230,7 +237,7 @@ static u8 MbNetPump(void){
 #endif
    return 0;
 }
-#if MB_NET_HAS_STATUS_UI
+#if MB_NET_HAS_STATUS_UI || defined(MEGABOMBER_COPROC)
 static u8 __attribute__((noinline)) MbNetTransactionTimeout(u8 *request,u8 nargs,u16 limit){
 #else
 static u8 MbNetTransaction(u8 *request,u8 nargs){
@@ -244,7 +251,9 @@ static u8 MbNetTransaction(u8 *request,u8 nargs){
       n=MbNetPump();
       if(n) break;
 #ifdef MEGABOMBER_COPROC
-      MbAdpcmService();
+      /* Only service audio inside a network wait if a new VSync elapsed while
+       * waiting (lobby/stall); never collide with an in-flight same-frame reply! */
+      if(GetVsyncFlag()){ ClearVsyncFlag(); MbAdpcmService(); }
 #endif
       if((u16)(MbNetNow()-retry)>=250U){
          um_retry(&mb_net); retry=MbNetNow();
@@ -261,15 +270,28 @@ static u8 MbNetTransaction(u8 *request,u8 nargs){
    if(mb_net_error) goto finished;
    /* NAME_GET uses explicit WAIT: retry with a fresh tag to refresh the
     * metadata snapshot. Transport retries still retain their original tag. */
+#ifdef MEGABOMBER_COPROC
+   {
+      u8 st=mb_net.rx.data[2];
+      if(n && (st&UM_OOB)) mb_chat_rx_pending=1u;
+      st&=(u8)~UM_OOB;
+      if(n && st!=(u8)UM_OK &&
+         !((request[2]==UM_NAME_GET || request[2]==UM_START || request[2]==UM_LOBBY ||
+            request[2]==UM_CHAT_BEGIN || request[2]==UM_CHAT_READ) && n==3 && st==0)){
+         MbNetFail(n>3?mb_net.rx.data[3]:245); goto finished;
+      }
+   }
+#else
    if(n && mb_net.rx.data[2]!=(u8)UM_OK &&
       !((request[2]==UM_NAME_GET || request[2]==UM_START || request[2]==UM_LOBBY) && n==3 && mb_net.rx.data[2]==0)){
       MbNetFail(n>3?mb_net.rx.data[3]:245); goto finished;
    }
+#endif
 finished:
    manual_sprite_processing=previous_sprites;
    return mb_net_error?0:n;
 }
-#if MB_NET_HAS_STATUS_UI
+#if MB_NET_HAS_STATUS_UI || defined(MEGABOMBER_COPROC)
 static u8 MbNetTransaction(u8 *request,u8 nargs){
    return MbNetTransactionTimeout(request,nargs,7200U);
 }
@@ -417,6 +439,21 @@ bool UzeNetConnect(u8 local_count){
       u8 seat=0,lm=uzenet_local_mask;
       while(lm>1u){ lm>>=1; seat++; }
       MbCoprocVoiceOpen(seat);
+      MbChatSetLocalSeat(seat);
+      for(u8 s=0;s<4u;s++){
+         if(!(uzenet_network_mask&(1u<<s))) continue;
+         u8 req[7]={0,0,UM_NAME_GET,s,0,16,0};
+         u8 n=MbNetTransactionTimeout(req,3u,30u);
+         u8 *v=mb_net.rx.data;
+         if(n>=6u && (v[2]&UM_OK) && v[3]==s && v[5]==0u){
+            u8 cnt=(u8)(n-6u);
+            if(cnt>v[4]) cnt=v[4];
+            MbChatSetSeatName(s,(const char *)(v+6),cnt);
+         }else{
+            MbChatSetSeatName(s,"",0u);
+         }
+         mb_net_error=0;
+      }
    }
 #endif
    return true;
@@ -488,7 +525,7 @@ bool UzeNetResume(void){
    mb_net_request[2]=UM_POLL;
    if(MbNetTransaction(mb_net_request,0)!=10) return false;
    u8 *r=mb_net.rx.data;
-   if(r[3]!=uzenet_local_mask || !(r[4]&r[3]) || r[4]>15 || r[5]!=MB_NET_WIDTH) return false;
+   if(r[3]!=uzenet_local_mask || !r[4] || (r[3] && !(r[4]&r[3])) || r[4]>15 || r[5]!=MB_NET_WIDTH) return false;
    uzenet_network_mask=r[4];
    return true;
 #else
@@ -528,7 +565,7 @@ static u8 MbNetHashColumn(u8 sender){
       if(MbNetSlotOwner(uzenet_network_mask,slot)!=sender) return slot;
    return 4;
 }
-static inline __attribute__((always_inline)) void MbNetBuildExchange(u8 pad){
+static void __attribute__((noinline)) MbNetBuildExchange(u8 pad){
    mb_net_request[2]=UM_EXCHANGE;
 #if MB_NET_DISTRIBUTED
    for(u8 s=0,local=uzenet_local_mask,owned=mb_net_bot_mask;s<4;s++,local>>=1,owned>>=1){
@@ -538,9 +575,11 @@ static inline __attribute__((always_inline)) void MbNetBuildExchange(u8 pad){
       mb_net_request[3+s]=value;
    }
    u8 sender=0,local_mask=uzenet_local_mask;
-   while(!(local_mask&1U)){local_mask>>=1;++sender;}
-   u8 hash_slot=MbNetHashColumn(sender);
-   if(hash_slot<4) mb_net_request[3+hash_slot]=mb_net.rx.data[22+(mb_net_frame&3)];
+   if(local_mask){
+      while(!(local_mask&1U)){local_mask>>=1;++sender;}
+      u8 hash_slot=MbNetHashColumn(sender);
+      if(hash_slot<4) mb_net_request[3+hash_slot]=mb_net.rx.data[22+(mb_net_frame&3)];
+   }
 #else
    mb_net_request[3]=pad;
 #endif
@@ -568,6 +607,51 @@ static bool MbNetExchange(u8 pad){
    ++mb_net_frame;
    return true;
 }
+#ifdef MEGABOMBER_COPROC
+/* Non-blocking UzeNet v4 OOB room chat pump (1 step/frame between lockstep exchanges).
+ * Never clobbers rx.data[22..25] (rolling state hash) or aborts gameplay on timeout. */
+static void __attribute__((noinline)) MbNetChatStep(void){
+   if(!uzenet_active || mb_net.pending || mb_net_error || mb_net.phase!=UM_READY) return;
+   u8 *req=mb_net_request;
+   u8 *v=mb_net.rx.data;
+   u8 argn=0u, next_st=0u, next_off=0u, is_rx=mb_chat_rx_pending;
+   if(is_rx){
+      req[2]=(is_rx==2u)?UM_CHAT_NEXT:UM_CHAT_READ;
+   }else{
+      u8 st=mb_chat_tx_state;
+      if(!st) return;
+      u8 dest=(u8)(uzenet_network_mask & (u8)~uzenet_local_mask);
+      if(!dest){ mb_chat_tx_state=0u; return; }
+      u8 tot=mb_chat_tx_len;
+      next_st=2u;
+      if(st==1u){
+         req[2]=UM_CHAT_BEGIN; req[3]=dest; req[4]=MB_CHAT_CHANNEL; req[5]=tot;
+         argn=3u;
+      }else{
+         u8 off=mb_chat_tx_off;
+         argn=(u8)(tot-off);
+         if(argn>16u) argn=16u;
+         req[2]=UM_CHAT_WRITE;
+         MbCoprocSpiXfer((u16)(MB_CHAT_SPI_TXBUF+off),req+3,argn,2u);
+         next_off=(u8)(off+argn);
+         if(next_off>=tot) next_st=0u;
+      }
+   }
+   u8 n=MbNetTransactionTimeout(req,argn,15u);
+   if(is_rx){
+      if(n>=8u && (v[2]&UM_OK)){
+         if(v[5]==MB_CHAT_CHANNEL) MbChatRxChunk(v[3],v[6],v[7],v+8,(u8)(n-8u));
+         mb_chat_rx_pending=2u;
+      }else if(n==3u && (!(v[2]&UM_OK) || !(v[2]&UM_OOB))){
+         mb_chat_rx_pending=0u;
+      }
+   }else if(n>=3u && (v[2]&UM_OK)){
+      mb_chat_tx_state=next_st;
+      mb_chat_tx_off=next_off;
+   }
+   mb_net.pending=0; mb_net.length=0; mb_net_error=0;
+}
+#endif
 static u16 MbNetMenuPad(void){
    u8 mask=uzenet_network_mask,host=0;
    while(!(mask&1U)){ mask>>=1; ++host; }
@@ -575,9 +659,12 @@ static u16 MbNetMenuPad(void){
    oldpadstate[0]=UzeNetUnpackPad(uzenet_frame_pad[host]);
    MbReadControllers();
    if(!MbNetExchange(MbReadPackedPad(0))){ MbNetFaultScreen(); return 0; }
+#ifdef MEGABOMBER_COPROC
+   MbNetChatStep();
+#endif
    return UzeNetUnpackPad(uzenet_frame_pad[host]);
 }
-static inline __attribute__((always_inline)) u8 MbNetSampleFrame(void){
+static u8 __attribute__((noinline)) MbNetSampleFrame(void){
    if(mb_net_error){ MbNetFaultScreen(); return false; }
 #if MB_NET_DISTRIBUTED
    MbNetPlanBots();
@@ -588,20 +675,27 @@ static inline __attribute__((always_inline)) u8 MbNetSampleFrame(void){
 }
 static void MbNetSendAsync(u8 nargs){
    if(!um_request(&mb_net,mb_net_request,nargs)){ MbNetFail(243); return; }
+#ifdef MEGABOMBER_COPROC
+   /* Keep PA7 HIGH while transmitting during active video so 1.79 Mbaud 0x7E
+    * replies stay buffered in the ESP until VBlank MbNetPump() pulls PA7 low. */
+   um_flow(&mb_net,0);
+   while(mb_net.length){
+      um_poll(&mb_net,MbNetNow(),8);
+   }
+#else
    while(mb_net.length){
       um_flow(&mb_net,UART_RX_BUFFER_SIZE-UartUnreadCount());
       um_poll(&mb_net,MbNetNow(),8);
    }
-#ifdef MEGABOMBER_COPROC
-   /* Hold PA7 HIGH during active video so 1.79 Mbaud 0x7E replies wait cleanly for VBlank. */
-   um_flow(&mb_net,0);
-#else
    um_flow(&mb_net,UART_RX_BUFFER_SIZE-UartUnreadCount());
 #endif
 }
 bool UzeNetFrameStep(void){
    u8 pad=mb_net.pending?0:MbNetSampleFrame();
    if(mb_net_error || !MbNetExchange(pad)) return false;
+#ifdef MEGABOMBER_COPROC
+   MbNetChatStep();
+#endif
    return !mb_net_error;
 }
 static __attribute__((noinline,noclone)) void MbNetQueueFrame(void){
@@ -620,6 +714,9 @@ void UzeNetResultBegin(void){ mb_net_result_stream=1; (void)MbNetFence(4); }
 bool UzeNetResultInput(void){
    MbReadControllers();
    if(!MbNetExchange(MbReadPackedPad(0))) { MbNetFaultScreen(); return false; }
+#ifdef MEGABOMBER_COPROC
+   MbNetChatStep();
+#endif
    u8 pressed=0;
    u8 mask=uzenet_network_mask;
    for(u8 i=0;i<4;i++,mask>>=1) if(mask&1U) pressed|=uzenet_frame_pad[i];

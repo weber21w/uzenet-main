@@ -75,13 +75,31 @@ MbResidentRetry:
  ldi r20,84
  call MbResidentBootCrc
  cpi r24,0xba
- fail breq,.Lbad_boot
+ brne 4f
  cpi r25,0x01
- fail breq,.Lbad_boot
+ brne 4f
  cpi r26,0xd7
- fail breq,.Lbad_boot
+ brne 4f
  cpi r27,0x2c
+ breq 3f
+4:
+#ifdef MB_RESIDENT_COPROC
+ /* Bootloader 6 (hardware and browser): Prog_Page at FFAA..FFFF (86 B). */
+ ldi r30,lo8(0xffaa)
+ ldi r31,hi8(0xffaa)
+ ldi r20,86
+ call MbResidentBootCrc
+ cpi r24,0xfd
  fail breq,.Lbad_boot
+ cpi r25,0xa2
+ fail breq,.Lbad_boot
+ cpi r26,0x0a
+ fail breq,.Lbad_boot
+ cpi r27,0x6c
+ fail breq,.Lbad_boot
+#else
+ jmp .Lbad_boot
+#endif
 3:
 #else
  /* This address is private to the exact bundled BL5 binary, not its version. */

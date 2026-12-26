@@ -222,6 +222,21 @@ static void WaitFreshVsync(void){
 #endif
 }
 
+#ifdef MEGABOMBER_COPROC
+static void __attribute__((noinline)) MbNetBotTakeover(void){
+   u8 rp=0;
+   for(u8 slot=0;slot<MAX_PLAYERS;slot++){
+      u8 type=(playerslots>>(slot<<1))&3;
+      if(type==2) continue;
+      if(!(uzenet_local_mask & (1u<<slot))) bot_mask|=(u8)(1u<<rp);
+      rp++;
+   }
+   mb_net.pending=0; mb_net.length=0; mb_net_error=0;
+   UzeNetLeave();
+   MbChatShowBanner(PSTR("PEER LEFT: BOTS IN"));
+}
+#endif
+
 int main(){
    EmulatorHint(EMU_HINT_SPEED,0);
    /* The bundled kernel leaves DDRC black until the first explicit FadeIn(). */
@@ -244,6 +259,30 @@ int main(){
  
 GAME_TOP:
       MB_NET_STAGE(1);
+#ifdef MEGABOMBER_COPROC
+      /* Keep manual sprite ownership through active gameplay frames so a VSync
+       * landing during VBlank audio/net service never runs a duplicate 76k-cycle
+       * automatic ProcessSprites() inside VideoModeVsync(). Also run pipelined
+       * UzeNet RX + Coproc audio service at sync_pulse==20 BEFORE RestoreBackground()
+       * so UART RX gets +6 extra lines of bottom VBlank and sprites stay visible
+       * while waiting for peers. */
+      if(uzenet_active && !guistate && gamestate && !(gamestate&STARTMATCH)){
+         if(!mb_net.pending) RestoreBackground();
+         manual_sprite_processing=1;
+         MB_NET_STAGE(2);
+         bool frame_ready=UzeNetFrameStep();
+         MB_NET_STAGE(4);
+         if(!frame_ready){
+            if(mb_net_error){ MbNetBotTakeover(); }
+            else{ WaitVsync(1); goto GAME_TOP; }
+         }
+         MbAdpcmService();
+         ClearVsyncFlag();
+      }
+      RestoreBackground();
+      if(guistate || !gamestate || (gamestate&STARTMATCH))
+         manual_sprite_processing=0;
+#else
       /* Before a new logical frame reads or mutates VRAM-backed gameplay/map
          state, force any published RAM-tile overlays from the previous frame
          back to their underlying logical tiles. */
@@ -264,6 +303,7 @@ GAME_TOP:
             complete frame merely because a VSync occurred during that wait. */
          ClearVsyncFlag();
       }
+#endif
       Input();
       Gui();
       /* A GUI function returns when it changes to another GUI state.  Do not
@@ -292,6 +332,9 @@ GAME_TOP:
          WaitFreshVsync();
       MB_NET_STAGE(6);
       ProcessSprites();
+#ifdef MEGABOMBER_COPROC
+      MbCoprocDrawSpeakers((u8)((roundtime>>3)&1u));
+#endif
       MB_NET_STAGE(7);
 #if MB_NET_TEST && MB_NET_PIPELINE
 #ifndef MB_RESIDENT_MIDI

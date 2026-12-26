@@ -2,7 +2,8 @@
 from pathlib import Path
 import argparse,hashlib,json,os,socket,subprocess,sys,time,zlib
 R=Path(__file__).resolve().parents[1]
-E=Path('/home/datastream/dev/cuzebox-ex');U=Path('/home/datastream/dev/uzenet-main')
+E=Path('/home/datastream/dev/cuzebox-ex')
+U=R.parents[1] if (R.parents[1]/'uzenet-room/uzenet-room-server.c').exists() else Path('/home/datastream/dev/uzenet-main')
 sys.path.insert(0,str(E/'tools'))
 from cuzebox_api import CUzeBoxApi
 
@@ -107,7 +108,7 @@ def main():
    browser_contract=bytes(int(v,16)for v in re.findall(r'0x([0-9a-f]+)',(R/'resident/browser_boot_contract.inc').read_text()))
    assert (bytes(api.command('READ_MEM FLASH 65420 88')['values'])==contract or bytes(api.command('READ_MEM FLASH 65450 84')['values'])==browser_contract),'known boot helper was not loaded'
   print('Owned pair:',out,flush=True)
-  time.sleep(35)
+  time.sleep(12 if a.coproc else 35)
   for i in range(2):
    print('Boot',i,apis[i].command('READ_REGS')['pc'],apis[i].command('ESP_STATUS'),flush=True)
    key(i,32);key(i,8)

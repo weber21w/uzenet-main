@@ -20,6 +20,12 @@ u8 ram_tiles[512];
 
 #ifdef MEGABOMBER_COPROC
 const char mb_intro_signature[] PROGMEM="MBCPINT";
+/* Official 20-byte UzeNet release identity marker (UZROMID1 | MB4CPRC0 | b14). */
+const uint8_t mb_uzenet_release_id[20] PROGMEM __attribute__((used)) = {
+    'U','Z','R','O','M','I','D','1',
+    'M','B','4','C','P','R','C','0',
+    14u, 0u, 0u, 0u
+};
 #elif defined(MEGABOMBER_ADPCM)
 const char mb_intro_signature[] PROGMEM="MB4INTRO";
 #else
@@ -314,6 +320,9 @@ static void TitleRun(void){
 }
 
 int main(void){
+#ifdef MEGABOMBER_COPROC
+    asm volatile("" :: "r"(pgm_read_byte(&mb_uzenet_release_id[0])));
+#endif
     EmulatorHint(EMU_HINT_SPEED,0);
     u8 warm=IntroAdoptWarmCache();
 

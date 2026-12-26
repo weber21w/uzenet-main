@@ -126,7 +126,13 @@ void Initialize(void){
 	 * a Bootloader5 cross-ROM handoff. */
 	DDRC=0;
 	DDRB=0xff; //h-sync for ad725
+#ifdef MEGABOMBER_COPROC
+	/* Keep PD3 (ESP8266 #RST) released as open-drain input so cold boot and
+	 * overlay self-flash never pull the coprocessor into hardware reset. */
+	DDRD=(1<<PD7)+(1<<PD4);
+#else
 	DDRD=(1<<PD7)+(1<<PD4)+(1<<PD3); //audio-out, midi-in +led + switch
+#endif
 	PORTD|=(1<<PD4); //turn on led
 
 

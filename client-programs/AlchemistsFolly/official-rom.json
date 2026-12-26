@@ -1,0 +1,7 @@
+{
+  "rom_id": "ALCHEMST",
+  "title": "Alchemist's Folly",
+  "build": 5,
+  "platform": "alchem",
+  "output": "ALCHEMST.UZE"
+}

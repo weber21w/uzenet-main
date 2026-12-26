@@ -94,7 +94,13 @@
 ;   '.space 1' / '.space 2' below give an identical RAM layout on old and new
 ;   toolchains.
 	sprites_tiletable_lo: 	.space 1
-	sprites_tiletable_hi: 	.space 1	
+	sprites_tiletable_hi: 	.space 1
+#ifdef MEGABOMBER_COPROC
+	.global mb_chat_color
+	.global mb_chat_line
+	mb_chat_color:			.space 1
+	mb_chat_line:			.space 38
+#endif
 	#if SCROLLING == 1
 	vram_linear_buf:		.space 30
 	#endif
@@ -372,6 +378,7 @@
 
 
 
+
 	;*************************************************
 	; RENDER TILE LINE
 	;
@@ -532,7 +539,8 @@
 		adc r23,r1
 		push r22
 		push r23	
-		ret ;jump into ram_fine_scroll_loop
+		ret
+ ;jump into ram_fine_scroll_loop
 	ram_fine_scroll_loop:
 		.rept 8
 			ld r16,X+
@@ -554,6 +562,7 @@
 		push r22
 		push r23	
 		ret
+
 	rom_fine_scroll_loop:
 		.rept 8
 			lpm r16,Z+
@@ -711,6 +720,7 @@
 
 		ret
 
+
 #else
 
 
@@ -768,7 +778,11 @@
 
 
 
-#ifdef MEGABOMBER_ADPCM
+#ifdef MEGABOMBER_COPROC
+		; Coprocessor scanline mixer (176 cycles): exact entry alignment so row 53
+		; and row 230 both hit 1820 cycles with zero HSync phase error.
+		ldi r16,73-9-RAM_TILES_COUNT-1
+#elif defined(MEGABOMBER_ADPCM)
 		; Tower scanline mixer returns 80 cycles later than the old inline path.
 		; Four fewer 21-cycle wait iterations recover 84 cycles; the four NOPs
 		; after the loop add four back for an exact -80-cycle compensation.
@@ -784,7 +798,19 @@
 
 		dec r16
 		brne wait_loop
-#ifdef MEGABOMBER_ADPCM
+#ifdef MEGABOMBER_COPROC
+		nop
+		nop
+		nop
+		nop
+		nop
+		nop
+		nop
+		nop
+		nop
+		nop
+		nop
+#elif defined(MEGABOMBER_ADPCM)
 		nop
 		nop
 		nop
@@ -845,7 +871,14 @@
 	next_text_line:	
 		rcall hsync_pulse ;3+144=147
 
-#ifdef MEGABOMBER_ADPCM
+#ifdef MEGABOMBER_COPROC
+		; Coprocessor mixer (176 cycles) returns 32 cycles later than the
+		; 144-cycle baseline after the unchanged HSYNC edge: -11 iterations + 1 NOP.
+		ldi r19,43 - 4 + CENTER_ADJUSTMENT - 6 - 11
+		dec r19
+		brne .-4
+		nop
+#elif defined(MEGABOMBER_ADPCM)
 		; Direct Tower ADPCM returns 80 cycles later after the unchanged HSYNC
 		; edge.  Remove 27 loop iterations (-81) and add one NOP (+1).
 		ldi r19,43 - 4 + CENTER_ADJUSTMENT - 6 - 27
@@ -914,13 +947,24 @@
 		rjmp next_text_line
 
 	text_frame_end:
-
+#ifdef MEGABOMBER_COPROC
+		lds r16,mb_chat_color	;2
+		tst r16					;1
+		brne chat_strip_begin	;1 (not taken) / 2 (taken)
+		ldi r19,4				;1
+		dec r19					;11 (4*3-1)
+		brne .-4
+		nop						;1 (total from dec r10: 1+2+2+1+1+1+11+1 = 20)
+	text_frame_finish:
+		rcall hsync_pulse ;145
+#else
 		ldi r19,5
 		dec r19			
 		brne .-4
 		rjmp .
 
 		rcall hsync_pulse ;145
+#endif
 	
 		clr r1
 		call RestoreBackground
@@ -951,6 +995,123 @@
 
 
 		ret
+#ifdef MEGABOMBER_COPROC
+	;*************************************************
+	; 38-column 6x7 monochrome bottom-border chat strip
+	; Draws 2 black gap lines + 7 glyph rows (9 lines total)
+	; using zero Mode-3 RAM tiles and exact 1,820-cycle lines.
+	;*************************************************
+	chat_strip_begin:
+		; 1+2+2+1+2 = 8 cycles elapsed since dec r10; need 12 more -> 20 total
+		clr r22					;1 (0..1 = black gap, 2..8 = font rows 0..6)
+		ldi r16,9				;1
+		mov r10,r16				;1
+		ldi r19,3				;1
+		dec r19					;8 (3*3-1)
+		brne .-4
+	chat_strip_line:
+		rcall hsync_pulse
+		ldi r19,43 - 4 + CENTER_ADJUSTMENT - 6 - 11
+		dec r19
+		brne .-4
+		nop
+		call render_chat_line	;exact 1,495 cycles matching render_tile_line
+		ldi r19,7 + 4 - CENTER_ADJUSTMENT
+		dec r19
+		brne .-4
+		rjmp .
+		dec r10					;1
+		breq chat_strip_done	;1 (not taken) / 2 (taken)
+		inc r22					;1
+		ldi r19,5				;1
+		dec r19					;14 (5*3-1)
+		brne .-4
+		rjmp chat_strip_line	;2 (total: 20 cycles)
+	chat_strip_done:
+		ldi r19,5				;1
+		dec r19					;14 (5*3-1)
+		brne .-4
+		rjmp text_frame_finish	;2 (total: 1+2+1+14+2 = 20 cycles)
+
+	; Exact 1,495-cycle 6 cy/px 38-column chat scanline renderer
+	render_chat_line:
+		lds r2,mb_chat_color	;2
+		clr r3					;1
+		mov r16,r22				;1
+		subi r16,2				;1 (carry set on gap rows 0..1)
+		brcc 1f					;1 (not taken) / 2 (taken)
+		clr r2					;1 (gap rows render pure black)
+		clr r16					;1
+		rjmp 2f					;2 (path A: 1+1+1+2 = 5)
+	1:
+		nop						;1
+		rjmp .					;2 (path B: 2+1+2 = 5)
+	2:
+		ldi r17,64				;1
+		mul r16,r17				;2
+		ldi r16,lo8(mb_chat_font) ;1
+		ldi r17,hi8(mb_chat_font) ;1
+		add r0,r16				;1
+		adc r1,r17				;1
+		movw r4,r0				;1 (r4:r5 = 64B-aligned font row base)
+		ldi XL,lo8(mb_chat_line) ;1
+		ldi XH,hi8(mb_chat_line) ;1
+		ld r19,X+				;2
+		movw ZL,r4				;1
+		add ZL,r19				;1
+		lpm r18,Z				;3
+		ldi r17,38				;1 (prologue so far = 28 cycles)
+		; Left margin delay: 45 cycles -> total prologue 73 cycles
+		ldi r16,15				;1
+		dec r16					;44 (15*3-1)
+		brne .-4
+	chat_char_loop:
+		lsl r18					;1 (t=0)
+		sbc r16,r16				;1 (t=1)
+		and r16,r2				;1 (t=2)
+		out _SFR_IO_ADDR(DATA_PORT),r16 ;1 (t=3) pixel 0
+		ld r19,X+				;2 (t=4..5)
+		lsl r18					;1 (t=6)
+		sbc r16,r16				;1 (t=7)
+		and r16,r2				;1 (t=8)
+		out _SFR_IO_ADDR(DATA_PORT),r16 ;1 (t=9) pixel 1
+		lsl r18					;1 (t=10)
+		sbc r16,r16				;1 (t=11)
+		and r16,r2				;1 (t=12)
+		movw ZL,r4				;1 (t=13)
+		add ZL,r19				;1 (t=14)
+		out _SFR_IO_ADDR(DATA_PORT),r16 ;1 (t=15) pixel 2
+		lsl r18					;1 (t=16)
+		sbc r16,r16				;1 (t=17)
+		and r16,r2				;1 (t=18)
+		lsl r18					;1 (t=19)
+		sbc r21,r21				;1 (t=20)
+		out _SFR_IO_ADDR(DATA_PORT),r16 ;1 (t=21) pixel 3
+		and r21,r2				;1 (t=22)
+		lpm r20,Z				;3 (t=23..25)
+		nop						;1 (t=26)
+		out _SFR_IO_ADDR(DATA_PORT),r21 ;1 (t=27) pixel 4
+		lsl r18					;1 (t=28)
+		sbc r16,r16				;1 (t=29)
+		and r16,r2				;1 (t=30)
+		mov r18,r20				;1 (t=31)
+		dec r17					;1 (t=32)
+		out _SFR_IO_ADDR(DATA_PORT),r16 ;1 (t=33) pixel 5
+		brne chat_char_loop		;2 (t=34..35) / 1 on exit (t=34)
+		; Total loop = 37*36 + 35 = 1,367 cycles
+		rjmp .					;2 (t=35..36)
+		rjmp .					;2 (t=37..38)
+		out _SFR_IO_ADDR(DATA_PORT),r3 ;1 (t=39) blank to black!
+		; Pad 46 cycles + 4 (ret) -> 73 + 1367 + 5 + 46 + 4 = 1,495 exact!
+		ldi r16,15				;1
+		dec r16					;44 (15*3-1)
+		brne .-4
+		nop						;1
+		ret						;4
+
+	#include "../../data/chat_font_6x7.inc"
+#endif
+
 
 
 
@@ -1122,6 +1283,7 @@
 
 
 		ret
+
 
 #endif
 

@@ -18,7 +18,9 @@ static inline bool Map12UnderIgloo(u8 x,u8 y);
 static inline bool Map27UnderIgloo(u8 x,u8 y);
 #endif
 
-#if !defined(MB_DISABLE_AI)
+#if defined(MEGABOMBER_COPROC)
+u8 *MbPhaseScratch(void){ return mb_phase_scratch; }
+#elif !defined(MB_DISABLE_AI)
 /* AI danger, sprite source bytes and menu names have disjoint lifetimes.
  * BotFrameTick rebuilds danger before using it and blocks automatic sprite
  * composition while it owns the scratch. BotResetAll clears it on round start. */
@@ -63,6 +65,8 @@ static void BotFrameTick(void){
 }
 static void BotResetAll(void){ bot_mask=0; }
 static inline void BotDangerQueueBomb(u8 b){ (void)b; }
+#elif defined(MEGABOMBER_COPROC)
+#include "coproc/coproc_bot.h"
 #else
 #include "bot.h"
 #endif
@@ -70,6 +74,9 @@ static inline void BotDangerQueueBomb(u8 b){ (void)b; }
    definition lives later in logic.h.  Give C99 the exact linkage/signature
    before input.h so this does not become an implicit external declaration. */
 static inline bool IsBombFace(u8 t,u8 dir);
+#ifdef MEGABOMBER_COPROC
+#include "coproc/coproc_chat.h"
+#endif
 #include "input.h"
 #include "previewstream.h"
 #include "bootfs.h"
@@ -146,6 +153,9 @@ void EngineInit(){
 #endif
    MbDbgWrite(2,0xE2);
    MbAdpcmInit(resume_adpcm_cache,(u8)(resume==MB_RESUME_GAME));
+#ifdef MEGABOMBER_COPROC
+   MbChatInit();
+#endif
 #ifdef MB_DEBUG_EEPROM
    MbDbgSpi24(0x43,(u32)(MB_BUNDLE_PREVIEW_SPI_BASE+(MB_BUNDLE_PREVIEW_COUNT-1U)*MB_BUNDLE_PREVIEW_SLOT_SIZE),8);
    MbDbgSpi24(0x4B,(u32)MB_BUNDLE_PREVIEW_SPI_BASE,8);

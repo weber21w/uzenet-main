@@ -245,7 +245,9 @@ u8 decked_anim_count;
    The same 42 bytes formerly used for double-buffered binary danger are now
    two coherent per-frame bitplanes: [0]=ANY future blast, [1]=URGENT blast. */
 u8 bot_mask;                         /* bits0..3 CPU membership; bits4..7 READY */
-#ifndef MB_DISABLE_AI
+#if defined(MEGABOMBER_COPROC)
+u8 mb_phase_scratch[32];             /* 32 B scratch (replaces 59 B bot_danger/state!) */
+#elif !defined(MB_DISABLE_AI)
 u8 bot_state[MAX_PLAYERS];           /* root phase + pending/escape dirs + flags */
 int8_t bot_best[MAX_PLAYERS];         /* route score */
 u8 bot_origin[MAX_PLAYERS];          /* plan origin / glove sentinel */

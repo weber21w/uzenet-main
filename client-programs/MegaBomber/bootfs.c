@@ -1,4 +1,5 @@
 #include <avr/io.h>
+#include <avr/interrupt.h>
 #include <stdint.h>
 #include <avr/pgmspace.h>
 #include <uzebox.h>
@@ -9,6 +10,7 @@
 #include "kernel/spiram.h"
 #ifdef MEGABOMBER_COPROC
 #include "data/coproc_audio.inc"
+#include "data/bl6_loading.inc"
 #include "coproc/coproc_link.h"
 #include "adpcm_cache_ids.h"
 extern u8 MbCoprocFlashAudioValid(void);
@@ -508,7 +510,7 @@ u8 BootFsAdoptResumeCache(u8 cache_flags){
 #if MB_BOOTFS_COLD_OWNER
 u8 BootFsLoadBundleAssets(void){
     mb_sdc_t fs;
-    u32 dst=0;
+    u32 dst=MB_BUNDLE_ASSET_SPI_START;
     u8 fast=0,ok=0;
 
     if(bundle_assets_ready)
@@ -538,14 +540,14 @@ u8 BootFsLoadBundleAssets(void){
        runtime: 8K legacy music, twenty-nine 2560-byte previews, then the
        trophy/title slot.  Sector alignment means no 512-byte write can straddle
        the 0xffff -> 0x10000 bank boundary. */
-    for(u16 sec=0;sec<MB_BUNDLE_ASSET_SECTORS;sec++){
+    for(u16 sec=0;sec<MB_BUNDLE_ASSET_LOAD_SECTORS;sec++){
         if(MBFS_Read_Sector(&fs)){
             MB_DIAG_SET(MB_BOOTFS_DIAG_ASSET_LOAD);
             goto done;
         }
         SpiRamWriteFrom((u8)(dst>>16),(u16)dst,ram_tiles,MB_BUNDLE_SECTOR_BYTES);
         dst+=(u32)MB_BUNDLE_SECTOR_BYTES;
-        if((sec+1U)<MB_BUNDLE_ASSET_SECTORS && MBFS_Next_Sector(&fs)){
+        if((sec+1U)<MB_BUNDLE_ASSET_LOAD_SECTORS && MBFS_Next_Sector(&fs)){
             MB_DIAG_SET(MB_BOOTFS_DIAG_ASSET_LOAD); goto done;
         }
     }
@@ -653,6 +655,9 @@ extern void MbIntroLoadProgress(u16 done,u16 total);
 #define MB_INTRO_PHASE_VERIFY 4U
 #define MB_INTRO_PHASE_DONE   5U
 #define MB_INTRO_PHASE_ERROR  6U
+#ifdef MEGABOMBER_COPROC
+#define MB_INTRO_PHASE_BL6    7U
+#endif
 
 static mb_sdc_t intro_load_fs;
 static u32 intro_load_dst;
@@ -680,14 +685,14 @@ static u8 BootFsIntroLoadRestart(void){
         if(slot_st==1U && !MbCoprocFlashAudioValid())
             intro_load_audio_left=(u16)MB_COPROC_AUDIO_SECTORS;
     }
-    intro_load_total=(u16)(MB_BUNDLE_ASSET_SECTORS+intro_load_audio_left);
+    intro_load_total=(u16)(MB_BUNDLE_ASSET_LOAD_SECTORS+MB_BUNDLE_BL6_LOAD_SECTORS+intro_load_audio_left);
 #elif defined(MEGABOMBER_ADPCM)
     const u32 audio_bytes=(u32)MB_AUDIO_COMMON_BYTES+(u32)MB_AUDIO_MENU_BYTES+(u32)MB_AUDIO_GAME_BYTES;
     intro_load_audio_left=(u16)((audio_bytes+511UL)>>9);
 #endif
     intro_load_done=0;
-    intro_load_dst=0;
-    intro_load_left=(u16)MB_BUNDLE_ASSET_SECTORS;
+    intro_load_dst=MB_BUNDLE_ASSET_SPI_START;
+    intro_load_left=(u16)MB_BUNDLE_ASSET_LOAD_SECTORS;
     intro_load_phase=MB_INTRO_PHASE_IDLE;
 
     if(!BootFsGetState(&intro_load_fs)) return 0;
@@ -720,7 +725,7 @@ static u8 BootFsIntroLoadProblem(u8 diag){
 
 u8 BootFsIntroLoadBegin(void){
 #ifdef MEGABOMBER_COPROC
-    intro_load_total=(u16)MB_BUNDLE_ASSET_SECTORS;
+    intro_load_total=(u16)(MB_BUNDLE_ASSET_LOAD_SECTORS+MB_BUNDLE_BL6_LOAD_SECTORS);
 #elif defined(MEGABOMBER_ADPCM)
     const u32 audio_bytes=(u32)MB_AUDIO_COMMON_BYTES+(u32)MB_AUDIO_MENU_BYTES+(u32)MB_AUDIO_GAME_BYTES;
     const u16 audio_sectors=(u16)((audio_bytes+511UL)>>9);
@@ -762,16 +767,9 @@ u8 BootFsIntroLoadStep(void){
                 if(!BootFsAssetCachePresent())
                     return BootFsIntroLoadProblem(MB_BOOTFS_DIAG_ASSET_VERIFY);
 #ifdef MEGABOMBER_COPROC
-                if(intro_load_audio_left){
-                    intro_load_dst=0UL;
-                    intro_load_phase=MB_INTRO_PHASE_AUDIO;
-                }else{
-                    bundle_assets_ready=1;
-                    MB_DIAG_SET(MB_BOOTFS_DIAG_OK);
-                    intro_load_phase=MB_INTRO_PHASE_DONE;
-                    MbIntroLoadProgress(intro_load_total,intro_load_total);
-                    return MB_INTRO_LOAD_DONE;
-                }
+                intro_load_dst=MB_BUNDLE_BL6_LOAD_SPI_BASE;
+                intro_load_left=(u16)MB_BUNDLE_BL6_LOAD_SECTORS;
+                intro_load_phase=MB_INTRO_PHASE_BL6;
 #elif defined(MEGABOMBER_ADPCM)
                 intro_load_phase=MB_INTRO_PHASE_HEADER;
 #else
@@ -786,6 +784,28 @@ u8 BootFsIntroLoadStep(void){
         }
 
 #ifdef MEGABOMBER_COPROC
+        if(intro_load_phase==MB_INTRO_PHASE_BL6){
+            if(BootFsIntroNextSector(&intro_load_fs) || BootFsIntroReadSector(&intro_load_fs))
+                return BootFsIntroLoadProblem(MB_BOOTFS_DIAG_ASSET_LOAD);
+            SpiRamWriteFrom((u8)(intro_load_dst>>16),(u16)intro_load_dst,
+                            ram_tiles,MB_BUNDLE_SECTOR_BYTES);
+            intro_load_dst+=(u32)MB_BUNDLE_SECTOR_BYTES;
+            intro_load_done++;
+            if(!--intro_load_left){
+                if(intro_load_audio_left){
+                    intro_load_dst=0UL;
+                    intro_load_phase=MB_INTRO_PHASE_AUDIO;
+                }else{
+                    bundle_assets_ready=1;
+                    MB_DIAG_SET(MB_BOOTFS_DIAG_OK);
+                    intro_load_phase=MB_INTRO_PHASE_DONE;
+                    MbIntroLoadProgress(intro_load_total,intro_load_total);
+                    return MB_INTRO_LOAD_DONE;
+                }
+            }
+            continue;
+        }
+
         if(intro_load_phase==MB_INTRO_PHASE_AUDIO){
             if(BootFsIntroNextSector(&intro_load_fs) || BootFsIntroReadSector(&intro_load_fs))
                 return BootFsIntroLoadProblem(MB_BOOTFS_DIAG_ADPCM_LOAD);
@@ -859,6 +879,52 @@ u8 BootFsIntroLoadStep(void){
 }
 #endif /* MEGABOMBER_INTRO */
 
+#ifdef MEGABOMBER_COPROC
+static inline u8 BootFsIsBl6(void){
+    return (u8)(pgm_read_byte(0xF006U)>=0x60U);
+}
+
+static void BootFsArmBl6Loading(u16 record){
+    /* Populate the dynamic stage/menu label on BL6 VRAM row 15 and arm the
+     * one-shot 'B','S' custom loading mailbox @ 0x1FF00. The 2,560-byte screen
+     * payload @ 0x1F400..0x1FDFF was loaded once by BASE at cold boot and stays
+     * intact across every ROM flash (BL6 clears only 0x1FF00..0x1FF01). */
+    u8 row[38];
+    u8 len=0U;
+    for(u8 i=0U;i<38U;i++) row[i]=0U;
+    if(record==0U){
+        static const char s_title[] PROGMEM="TITLE SCREEN";
+        while(len<12U){ row[13U+len]=(u8)(pgm_read_byte(s_title+len)-32U); len++; }
+    }else{
+        u8 map=(u8)(record-MB_BUNDLE_MAP_RECORD_BASE);
+        if(map<MB_BUNDLE_MAP_COUNT){
+            u8 target=SpiRamReadU8(MB_RESUME_BANK,MB_RESUME_ADDR);
+            if((target & MB_RESUME_TARGET_SETUP) && map==0U){
+                static const char s_setup[] PROGMEM="SETUP MENU";
+                while(len<10U){ row[14U+len]=(u8)(pgm_read_byte(s_setup+len)-32U); len++; }
+            }else{
+                u8 name[16];
+                u32 naddr=MB_BUNDLE_PREVIEW_SPI_BASE +
+                          ((u32)map*MB_BUNDLE_PREVIEW_SLOT_SIZE) +
+                          (MB_BUNDLE_PREVIEW_SLOT_SIZE-16U);
+                SpiRamReadInto((u8)(naddr>>16),(u16)naddr,name,16U);
+                while(len<15U && name[len]) len++;
+                u8 col=(u8)((38U-len)>>1);
+                for(u8 i=0U;i<len;i++){
+                    u8 c=name[i];
+                    row[col+i]=(c>=32U && c<=95U)?(u8)(c-32U):0U;
+                }
+            }
+        }
+    }
+    SpiRamWriteFrom(1U,(u16)(MB_BL6_VRAM_SPI_ADDR+(MB_BL6_STAGE_ROW*38U)),row,38U);
+    {
+        u8 hdr[5]={'B','S',MB_BL6_BAR_ROW,MB_BL6_BAR_COL,MB_BL6_BAR_CELLS};
+        SpiRamWriteFrom(1U,MB_BL6_HDR_SPI_ADDR,hdr,5U);
+    }
+}
+#endif
+
 static u8 BootFsBootRecord(u16 record){
     mb_sdc_t fs;
 #ifndef MB_RESIDENT_MIDI
@@ -877,6 +943,15 @@ static u8 BootFsBootRecord(u16 record){
     /* Child state is already positioned at the first bundle cluster. */
     sector=(u16)(record*MB_BUNDLE_ROM_SECTORS);
     if(!BootFsSkipSectors(&fs,sector)) goto done;
+#endif
+#ifdef MEGABOMBER_COPROC
+    if(BootFsIsBl6()){
+        BootFsSpiRamEarlySetup();
+        MbCoprocSaveState();
+        cli();
+        BootFsArmBl6Loading(record);
+        MBBootld_Request(&fs);
+    }
 #endif
 #ifdef MB_RESIDENT_PROTOTYPE
     /* Every gameplay record uses the same immutable resident prefix. */

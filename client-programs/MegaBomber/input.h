@@ -53,7 +53,7 @@ void MbReadControllers(void){
 
       if(++chainBits==10){
 #ifdef MEGABOMBER_COPROC
-         mb_hwpad[chainPlayer++]=MbCoprocMicPresent()?0u:MbPackSnes(chain);
+         mb_hwpad[chainPlayer++]=(MbCoprocMicPresent() || MbChatKbPresent())?0u:MbPackSnes(chain);
 #else
          mb_hwpad[chainPlayer++]=MbPackSnes(chain);
 #endif
@@ -69,7 +69,9 @@ void MbReadControllers(void){
 
 #ifdef MEGABOMBER_COPROC
    mb_p1_extra=(u8)(((p1&(BTN_SL|BTN_SR))?MB_P1_EXTRA_PTT:0u)|
-                    ((p1&BTN_SELECT)?MB_P1_EXTRA_SELECT:0u));
+                    ((p1&BTN_SELECT)?MB_P1_EXTRA_SELECT:0u)|
+                    ((p1&BTN_Y)?MB_P1_EXTRA_Y:0u)|
+                    (u8)(p1&0xF0u));
 #endif
    mb_hwpad[0]=MbPackSnes(p1);
 }
@@ -223,6 +225,29 @@ void Input(){
    for(u8 i=0;i<MAX_PLAYERS;i++)
       oldpadstate[i]=padstate[i];
 
+#ifdef MEGABOMBER_COPROC
+   static u8 replay_prev_hw;
+   if(MbReplayPlaying()){
+      MbReadControllers();
+      u8 hw=mb_hwpad[0];
+      u8 exit_now=(u8)((hw & (u8)(BTN_START|BTN_B)) && !(replay_prev_hw & (u8)(BTN_START|BTN_B)));
+      replay_prev_hw=hw;
+      u8 rp[4];
+      if(exit_now || !MbReplayStep(rp)){
+         MbReplayStop();
+         StopSong();
+         fadeStep=0;
+         FadeIn(2,false);
+         guistate=GVICTORYMENU;
+         return;
+      }
+      for(u8 i=0;i<MAX_PLAYERS;i++)
+         padstate[i]=UzeNetUnpackPad(rp[i]);
+      goto replay_apply_pads;
+   }
+   replay_prev_hw=0xFFu;
+#endif
+
    if(uzenet_active){
       /* Fixed-slot Room frames always contain P1..P4. Only slots in the
          authoritative network mask consume them; CPU slots remain available
@@ -256,6 +281,15 @@ void Input(){
    if(!uzenet_active)
 #endif
    BotFrameTick();
+
+#ifdef MEGABOMBER_COPROC
+   if(mb_replay_mode == 1u){
+      u8 rp[4];
+      for(u8 i=0;i<MAX_PLAYERS;i++) rp[i]=MbPackSnes((u16)(padstate[i] & ~BTN_START));
+      MbReplayStep(rp);
+   }
+replay_apply_pads:
+#endif
 
    for(u8 i=0;i<numplayers;i++){
 
@@ -383,6 +417,10 @@ void Input(){
 	  if(padstate[i] & BTN_A && !(oldpadstate[i] & BTN_A))         {mb_pl[i].state |= BOMB;}
    }
    
+#ifdef MEGABOMBER_COPROC
+   if(!uzenet_active && !MbReplayPlaying() && (padstate[0] & BTN_START) && !(oldpadstate[0] & BTN_START) && !(gamestate & VICTORY))
+#else
    if(!uzenet_active && padstate[0] & BTN_START && !(oldpadstate[0] & BTN_START) && !(gamestate & VICTORY))
+#endif
       InGameMenu();
 }

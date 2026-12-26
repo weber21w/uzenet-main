@@ -396,19 +396,22 @@ un_minimal_avr.o: ../network/v4/un_minimal_avr.S
 # assembly entry points and cycle-specific SPI-RAM assembly routines; keeping
 # the ordinary AVR ABI here also makes cold-load behavior match the last known
 # good asset loader.
-bootfs.o: ../bootfs.c ../bootfs.h ../bundle.h $(KERNEL_DIR)/bootlib_min.h $(if $(filter 1,$(COPROC)),../data/coproc_audio.inc,$(if $(filter 1,$(ADPCM)),../data/adpcm4_music.inc,))
+bootfs.o: ../bootfs.c ../bootfs.h ../bundle.h $(KERNEL_DIR)/bootlib_min.h $(if $(filter 1,$(COPROC)),../data/coproc_audio.inc ../data/bl6_loading.inc,$(if $(filter 1,$(ADPCM)),../data/adpcm4_music.inc,))
 	$(CC) $(INCLUDES) $(filter-out -flto,$(CFLAGS)) -c  $<
 
 soundMixerCoproc.o: ../scanlineMixer/soundMixerCoproc.s ../scanlineMixer/generated/spiram_adpcm4_music_lut.inc
 	$(CC) $(INCLUDES) -I".." -I"../scanlineMixer" $(ASMFLAGS) -c $< -o $@
 
-coproc_link.o: ../coproc/coproc_link.c ../coproc/coproc_link.h ../coproc/uzenet_coproc.h
+coproc_link.o: ../coproc/coproc_link.c ../coproc/coproc_link.h ../coproc/uzenet_coproc.h ../data/coproc_audio.inc
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
 coproc_voice.o: ../coproc/coproc_voice.c ../coproc/coproc_voice.h ../coproc/coproc_link.h ../coproc/un_voice_core.h ../coproc/uzemic_protocol.h ../scanlineMixer/coprocMixer.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
-coproc_audio.o: ../coproc/coproc_audio.c ../coproc/coproc_link.h ../coproc/coproc_voice.h ../data/coproc_audio.inc ../scanlineMixer/coprocMixer.h
+coproc_chat.o: ../coproc/coproc_chat.c ../coproc/coproc_chat.h ../coproc/coproc_link.h ../kernel/defines.h ../kernel/spiram.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+coproc_audio.o: ../coproc/coproc_audio.c ../coproc/coproc_link.h ../coproc/coproc_voice.h ../coproc/mb_bot_vm_abi.h ../data/coproc_audio.inc ../scanlineMixer/coprocMixer.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
 musicstream.o: ../musicstream.c ../musicstream.h ../data/music_stream.inc

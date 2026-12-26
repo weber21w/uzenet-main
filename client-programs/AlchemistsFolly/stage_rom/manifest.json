@@ -1,0 +1,17 @@
+{
+  "room_rom_id": "ALCHEMST",
+  "build": 5,
+  "title": "Alchemist's Folly",
+  "version": "build 5 (3 Classes, Alchemy/Tech ARPG, 2-8P UzeNet Co-op & PvP)",
+  "description": "Grounded, 100% non-magical Diablo 2-inspired isometric ARPG for Uzebox + 128 KiB SPI RAM + UzeNet ESP8266 Coprocessor. Play as Alchemist (Naphtha Firebomb, Vitriol Acid, Cryo-Brine, Quicklime Flash), Artificer (Voltaic Arc Coil, Clockwork Repeater, Pneumatic Shock-Lance, Sentry Turret), or Vanguard (Broadsword Cleave, Buckler Bash, Francisca Axe, Forge-Horn Warcry) across Ironhearth Camp, Outlaw Borderland, Foundry Catacombs, Highland Giant Stronghold, and the 2-8P Iron Crucible PvP Arena. Features level-gated skill unlocks, R1-R5 rank scaling, cross-skill synergies, field alchemy crafting, realistic enemies (Brigands, Savages, Barbarians, Rogue Pyrotechs, Ironclads, 16x24 Hill Giants), 4-song dark medieval UZM1 soundtrack, Joypad/SNES Mouse/PS2 Keyboard controls, and 2-8 player UzeNet Co-op & PvP matchmaking.",
+  "release_notes": "Build 5: Initial release with 3 non-magical classes, 12 skills with R1-R5 mechanical scaling, level-gated unlocks (Lv 2 / Lv 4) and class synergies, 5 zones, 3 bosses including Goliath the Iron-Crowned, Diablo 2 orb HUD, mouse-clickable Stats/Skill Tree & Pack/Alchemy Bench overlays, 4-song UZM1 dark medieval soundtrack, and 2-8P UzeNet Co-op & PvP Crucible Arena.",
+  "file_name": "ALCHEMST.UZE",
+  "file_size": 61820,
+  "sha256": "5c0440b4d308bb6bbdc21e38fd3da6b8e87502a88255ffc3b6eb092b34ff150f",
+  "directory": "alchemistsfolly-build5",
+  "files": {
+    "ALCHEMST.UZE": "5c0440b4d308bb6bbdc21e38fd3da6b8e87502a88255ffc3b6eb092b34ff150f",
+    "README.txt": "d2d1987259a6d7519804350215d0427de2d6348e3d17488fdbc71f54fd166cb2",
+    "SHA256SUMS.txt": "462a58d03e2cee7d15a7dc7ffcdb65e365d5aa38f4b7277b57c47501f7a73879"
+  }
+}

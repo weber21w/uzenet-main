@@ -449,6 +449,144 @@ static u8 ConfirmReloadBaseRom(void){
 }
 #endif
 
+#if MAP == 0 && defined(MEGABOMBER_COPROC)
+extern const uint8_t mb_chat_font[] PROGMEM;
+
+static void ExtrasPrintU16(u8 x,u8 y,u16 v){
+   u16 div=1000u;
+   u8 started=0u;
+   for(u8 i=0u;i<4u;i++){
+      u8 d=0u;
+      while(v>=div){ v=(u16)(v-div); d++; }
+      if(d || started || i==3u){
+         vram[(y*30)+x+i]=(d<=5u)?d:(u8)(26u+d);
+         started=1u;
+      }else{
+         SetTile((u8)(x+i),y,BLANKT);
+      }
+      div=(u16)(div/10u);
+   }
+}
+
+static const char k_ex_bgm[] PROGMEM =
+   "TITLE   \0SETUP   \0PREGAME \0TROPHY  \0DRAW    \0"
+   "CHAMPION\0BATTLE 1\0HURRY 1 \0BATTLE 2\0HURRY 2 ";
+static const char k_ex_rules[] PROGMEM =
+   "GOLDEN START\0SUDDEN DEATH\0MAX POWER\0RANDOM ARENA";
+static const char k_ex_stats[] PROGMEM =
+   "MATCHES\0WINS\0ROUNDS\0KILLS\0BOMBS\0STREAK";
+
+static void ExtrasPrintIdx(u8 x,u8 y,const char *tbl,u8 idx){
+   while(idx--){ while(pgm_read_byte(tbl++)){} }
+   CompPrint(x,y,tbl);
+}
+
+static void __attribute__((noinline)) CoprocExtrasMenu(void){
+   u8 page=0u, cur=0u, bgm=6u, sfx=0u, voc=0u, dirty=1u, bgm_changed=0u;
+   u8 rules=MbCoprocGetRules();
+   MbCareerStats_t st;
+   MbCoprocStatsLoad(&st);
+
+   SetTileTable(GuiTiles);
+   HideSprites(0,MAX_SPRITES);
+   RamifyFont(0,RAM_TILES_COUNT);
+   /* Render missing digits '6'..'9' from 6x7 resident mb_chat_font into RAM tiles 32..35! */
+   for(u8 d=0u;d<4u;d++){
+      u8 *dst=&ram_tiles[(u16)(32u+d)*64u];
+      for(u8 y=0u;y<8u;y++){
+         u8 bits=(y<7u)?pgm_read_byte(&mb_chat_font[(u16)y*64u+(u8)('6'-32u+d)]):0u;
+         for(u8 x=0u;x<8u;x++){ *dst++=(bits&0x80u)?0xFFu:0u; bits<<=1; }
+      }
+   }
+   MbChatShowBanner(PSTR("X:TAB  A:TOGGLE/PLAY  B:BACK"));
+
+   while(true){
+      if(dirty){
+         dirty=0u;
+         FillScreen(BLANKT);
+         DrawMenu(3,1,24,18);
+         if(page==0u){
+            CompPrint(8,3,PSTR("CUSTOM RULES"));
+            for(u8 i=0u;i<4u;i++) ExtrasPrintIdx(7,(u8)(6u+(i<<1)),k_ex_rules,i);
+            CompPrint(6,16,PSTR("X NEXT   B BACK"));
+         }else if(page==1u){
+            CompPrint(9,3,PSTR("SOUND TEST"));
+            CompPrint(7,6,PSTR("BGM"));
+            CompPrint(7,9,PSTR("SFX"));
+            CompPrint(7,12,PSTR("VOICE"));
+            CompPrint(6,16,PSTR("A PLAY   X NEXT"));
+         }else{
+            CompPrint(8,3,PSTR("CAREER STATS"));
+            static const u8 k_st_off[6] PROGMEM = { 0u, 2u, 1u, 4u, 3u, 6u };
+            for(u8 i=0u;i<6u;i++){
+               ExtrasPrintIdx(6,(u8)(6u+(i<<1)),k_ex_stats,i);
+               u8 idx=pgm_read_byte(&k_st_off[i]);
+               u16 v=(idx==6u)?(u16)st.streak:((const u16 *)&st)[idx];
+               ExtrasPrintU16(i==5u?13u:19u,(u8)(6u+(i<<1)),v);
+            }
+            CompPrint(18,16,PSTR("HI"));
+            ExtrasPrintU16(20,16,st.best_streak);
+         }
+         if(fadeStep==0) FadeIn(1,false);
+      }
+
+      if(page==0u){
+         for(u8 i=0u;i<4u;i++)
+            CompPrint(21,(u8)(6u+(i<<1)),(rules&(1u<<i))?strOn:strOff);
+         BlankCursor(5,6,2,8);
+         DrawCursor(5,(u8)(6u+(cur<<1)));
+      }else if(page==1u){
+         ExtrasPrintU16(12,6,bgm);
+         ExtrasPrintIdx(17,6,k_ex_bgm,bgm);
+         ExtrasPrintU16(12,9,sfx);
+         ExtrasPrintU16(12,12,voc);
+         BlankCursor(5,6,2,8);
+         DrawCursor(5,(u8)(6u+cur*3u));
+      }
+
+      FillPad();
+      u16 pressed=(u16)(padstate[0] & ~oldpadstate[0]);
+      if(pressed&(BTN_B|BTN_START)){
+         EX_SFX(MB_SFX_BACK);
+         if(bgm_changed) StartSong(SETUP_SONG_OFFSET);
+         return;
+      }
+      if(pressed&BTN_X){
+         EX_SFX(MB_SFX_CURSOR);
+         page=(u8)((page+1u)%3u);
+         cur=0u;
+         dirty=1u;
+         continue;
+      }
+      if(page==0u){
+         if(pressed&BTN_UP){ EX_SFX(MB_SFX_CURSOR); cur=(cur==0u)?3u:(u8)(cur-1u); }
+         else if(pressed&BTN_DOWN){ EX_SFX(MB_SFX_CURSOR); cur=(u8)((cur+1u)&3u); }
+         else if(pressed&(BTN_A|BTN_LEFT|BTN_RIGHT)){
+            EX_SFX(MB_SFX_SELECT);
+            rules^=(u8)(1u<<cur);
+            MbCoprocSetRules(rules);
+         }
+      }else if(page==1u){
+         if(pressed&BTN_UP){ EX_SFX(MB_SFX_CURSOR); cur=(cur==0u)?2u:(u8)(cur-1u); }
+         else if(pressed&BTN_DOWN){ EX_SFX(MB_SFX_CURSOR); cur=(u8)((cur+1u)%3u); }
+         else if(pressed&(BTN_LEFT|BTN_RIGHT)){
+            s8 d=(pressed&BTN_LEFT)?-1:1;
+            EX_SFX(MB_SFX_CURSOR);
+            if(cur==0u)      bgm=(u8)((bgm+10u+d)%10u);
+            else if(cur==1u) sfx=(u8)((sfx+MB_SFX_COUNT+d)%MB_SFX_COUNT);
+            else             voc=(u8)((voc+MB_VOICE_COUNT+d)%MB_VOICE_COUNT);
+         }else if(pressed&BTN_A){
+            if(cur==0u){ MbCoprocPlayTrackId(bgm); bgm_changed=1u; }
+            else if(cur==1u) MbAdpcmTriggerSfx(sfx,255u,true);
+            else             MbAdpcmTriggerVoice(voc,255u,true);
+         }
+      }
+      DoHideSprites();
+      WaitVsync(1);
+   }
+}
+#endif
+
 void SetupMenu(){
    /* No preview is active while setup is on-screen. Clear only the compact
       name marker so a network client that skips Map Select cannot flash stale
@@ -512,10 +650,29 @@ setup_redraw:
    WaitVsync(1);
 
    FadeIn(1,false);
+#if MAP == 0 && defined(MEGABOMBER_COPROC)
+   MbCoprocStatsPrime(); /* prime/flush Bank 1 mirror <-> ESP Flash KV */
+   u8 prev_ex_y=(u8)(mb_p1_extra & MB_P1_EXTRA_Y);
+   if(!uzenet_active) MbChatShowBanner(PSTR("X OR Y: RULES / JUKEBOX / STATS"));
+#endif
 
    while(true){
       FillPad();
       u16 pressed=(u16)(padstate[0] & ~oldpadstate[0]);
+#if MAP == 0 && defined(MEGABOMBER_COPROC)
+      {
+         u8 cur_ex_y=(u8)(mb_p1_extra & MB_P1_EXTRA_Y);
+         u8 open_ex=(u8)(!uzenet_active && ((pressed&BTN_X) || (cur_ex_y && !prev_ex_y)));
+         prev_ex_y=cur_ex_y;
+         if(open_ex){
+            EX_SFX(MB_SFX_SELECT);
+            FadeOut(1,true);
+            CoprocExtrasMenu();
+            FadeOut(1,true);
+            goto setup_redraw;
+         }
+      }
+#endif
       if(pressed&(BTN_START|BTN_A)){
          EX_SFX(MB_SFX_SELECT);
          cpu_difficulty=difficulty;
@@ -818,6 +975,14 @@ void MapSelectMenu(){
 
    if(choice>=selectable_maps)
       choice=MAP;
+#ifdef MEGABOMBER_COPROC
+   if(!uzenet_active && (MbCoprocGetRules() & MB_RULE_RANDOM_MAP)){
+      u8 r=(u8)(prand() & 31u);
+      if(r>=selectable_maps) r=(u8)(r-selectable_maps);
+      if(r==choice && selectable_maps>1u) r=(u8)((r+1u==selectable_maps)?0u:(r+1u));
+      choice=r;
+   }
+#endif
    if(!MapSelectLoad(choice)){
       choice=MAP;
       MapSelectLoad(choice);
@@ -1494,6 +1659,14 @@ void VictoryMenu(){
       if(RoundWinner(i))
          round_draw = false;
    }
+#ifdef MEGABOMBER_COPROC
+   if(mb_stat_local_p < MAX_PLAYERS){
+      u8 fl=0u;
+      if(!round_draw && RoundWinner(mb_stat_local_p)) fl|=1u;
+      if(matchdone){ fl|=2u; if(GetScore(mb_stat_local_p) >= GetNumRounds()) fl|=4u; }
+      MbCoprocStatsCommitRound(fl);
+   }
+#endif
 
 #ifdef MEGABOMBER_ADPCM
    /* MENU audio owns SPI during its set swap, so finish that before the result
@@ -1581,9 +1754,21 @@ void VictoryMenu(){
    u8 network_dismiss=0;
    if(uzenet_active) UzeNetResultBegin();
 #endif
+#ifdef MEGABOMBER_COPROC
+   u8 replay_go=0u;
+   if(!uzenet_active && MbReplayHasData()) MbChatShowBanner(PSTR("X/Y:REPLAY"));
+#endif
    while(true){
       FillPad();
 
+#ifdef MEGABOMBER_COPROC
+      if(!replay_go && !uzenet_active && MbReplayHasData() && fadeStep == FADER_STEPS+1 &&
+         (MbButtonDown(0,BTN_X) || (mb_p1_extra & MB_P1_EXTRA_Y))){
+         replay_go=1u;
+         EX_SFX(MB_SFX_SELECT);
+         FadeOut(2,false);
+      }
+#endif
       bool dismiss = matchdone ? MatchVictoryDismiss() : StartDown(0);
 #if MB_NET_TEST
       if(uzenet_active){
@@ -1599,7 +1784,7 @@ void VictoryMenu(){
          if(uzenet_active){ UzeNetResultDismiss(); network_dismiss=2; }
 #endif
          EX_SFX(MB_SFX_SELECT);
-#ifdef MEGABOMBER_ADPCM
+#if defined(MEGABOMBER_ADPCM) || defined(MEGABOMBER_COPROC)
          FadeOut(2,false);
 #else
          FadeOut(6,false);
@@ -1640,11 +1825,17 @@ void VictoryMenu(){
 
       WaitVsync(1);
 
-      if(fadeStep == 0){
+      if(!fadeActive && fadeStep == 0){
          ram_tiles_reserved=0;
          ram_tiles_limit=RAM_TILES_COUNT;
          StopSong();
 
+#ifdef MEGABOMBER_COPROC
+         if(replay_go){
+            prng=MbReplayBeginPlay();
+            goto start_next_round;
+         }
+#endif
          if(matchdone){
             if(uzenet_active){
                if(!UzeNetMatchDoneWait()) uzenet_active=0;
@@ -1652,18 +1843,23 @@ void VictoryMenu(){
             }
             score = 0;
             gamestate = 0;
+            /* Clear result VRAM while black so returning to setup never exposes stale tiles. */
+            FillScreen(BLANKT);
+            WaitVsync(1);
             /* Finished matches return to setup in-place. No child -> MAP0
                chainload means no unnecessary AVR flash erase/program cycle. */
             guistate = GSETUPMENU;
             StartSong(SETUP_SONG_OFFSET);
          }
          else{
-#ifdef MEGABOMBER_ADPCM
-            FadeIn(2,false);
-#else
-            FadeIn(6,false);
+#ifdef MEGABOMBER_COPROC
+         start_next_round:
 #endif
-            SetTileSet();
+            /* Keep screen black while switching to arena tiles: Logic()'s
+               STARTMATCH calls SetTileSet(); StartMatch(); WaitVsync(1); FadeIn(1,true);
+               so victory-menu VRAM is never rendered with ArenaTiles! */
+            FillScreen(BLANKT);
+            WaitVsync(1);
             gamestate = STARTMATCH;
             guistate = 0;
          }

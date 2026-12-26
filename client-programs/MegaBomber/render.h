@@ -30,10 +30,15 @@ bool PutSprite(u8 x, u8 y, u8 t, bool flip, u8 pallet){
 #elif MAP == 20 && MYSTERY_CART_GIMMICK
    /* Cart/debris tiles are packed 4bpp and appended to GameSprites. Warp
       overlay pseudo-tiles use the direct path but alias the three flash MapTiles
-      frames, so no duplicate portal sprite bank or reserved portal RAM exists. */
+      frames, so no duplicate portal sprite bank or reserved portal RAM exists.
+      Non-white Mystery Cart riders (pallet 1..3) also route through SlowBlitSprite
+      to remap only the 7 bomber colors while keeping the cart shell untouched. */
    if(t >= FIRSTSPECIALSPRITE+12){
       sprites[spritecount].tileIndex=(u8)(t-(FIRSTSPECIALSPRITE+12));
       sprites[spritecount].flags |= SPR_DIRECT_COLOR;
+   }else if(t >= FIRSTSPECIALSPRITE && t < FIRSTSPECIALSPRITE+9 && pallet < 4){
+      sprites[spritecount].tileIndex=t;
+      sprites[spritecount].flags |= (u8)(SPR_DIRECT_COLOR | (pallet<<2));
    }else{
       sprites[spritecount].tileIndex=t;
       sprites[spritecount].flags |= pallet<<2;
@@ -41,7 +46,11 @@ bool PutSprite(u8 x, u8 y, u8 t, bool flip, u8 pallet){
 #else
    if(t >= FIRSTSPECIALSPRITE){
       sprites[spritecount].tileIndex = t-FIRSTSPECIALSPRITE;
+#if MAP == 4
+      sprites[spritecount].flags |= (u8)(SPR_DIRECT_COLOR | (pallet<<2));
+#else
       sprites[spritecount].flags |= SPR_DIRECT_COLOR;
+#endif
    }else{
       sprites[spritecount].tileIndex=t;
       sprites[spritecount].flags |= pallet<<2;
@@ -309,6 +318,9 @@ __attribute__((noinline,noclone))
 #endif
 void Render(){
    spritecount = 0;
+#ifdef MEGABOMBER_COPROC
+   MbCoprocBeginSpeakers(uzenet_local_mask);
+#endif
 
    char xoff,yoff;
    s16 draw_y;
@@ -486,6 +498,10 @@ void Render(){
                u8 t1=(e==1U)?2U:((e==3U)?0U:1U);
                PutSprite(gx,gy,(FIRSTBOMBSPRITE+t1)+state,e==2U,BOMB_PALLET);
                PutSprite((u8)(gx+dx),(u8)(gy+dy),(FIRSTBOMBSPRITE+t1+((e&1U)?1U:2U))+state,e==2U,BOMB_PALLET);
+#ifdef MEGABOMBER_COPROC
+               if(mb_spk_mask&(1u<<t))
+                  MbCoprocQueueSpeaker((u8)(gx>>3),(e==1u || gy<8u)?1u:(u8)((gy-8u)>>3));
+#endif
             }
          }
          continue;
@@ -525,6 +541,13 @@ void Render(){
          else                   {foff = CARRY_DOWN_STARTFRAME;}
       }
 	  
+	  if((gamestate & VICTORY) && state != DYING){
+	     u8 hop=mb_pl[t].ftime;
+	     if(hop < 8u){
+	        yoff = -(s8)((hop < 4u ? hop : (u8)(8u - hop)) << 1);
+	        foff = THROW_DOWN_FRAME;
+	     }
+	  }
                                                                      
 	  /* player_y is the logical 16x16 cell anchor; the 16x24 bomber begins
 	     eight pixels above it.  Preserve the signed -8 top at arena row zero;
@@ -538,6 +561,10 @@ void Render(){
          visibly above the carrier's head until B throws it. */
       if(carried != 255)
          DrawCarriedBombSprite(t,carried,xoff,draw_y);
+#ifdef MEGABOMBER_COPROC
+      if(mb_spk_mask&(1u<<t))
+         MbCoprocQueuePlayerSpeaker((u8)((mb_pl[t].x<<3)+xoff),(u8)(draw_y+8),carried!=255);
+#endif
 
    }//FOR PLAYERS
 

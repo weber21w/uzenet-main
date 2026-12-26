@@ -1,0 +1,126 @@
+{
+  "atari_script_matches": [
+    3072
+  ],
+  "atari_expected_offset": 3072,
+  "atari_script_bytes": 165,
+  "scripts": [
+    {
+      "name": "WALK_A",
+      "start": 0,
+      "end": 10,
+      "entries": 8,
+      "cadence_frames": 16,
+      "relative_dx": 8,
+      "relative_dy": 0,
+      "facing_flips": 0,
+      "audio_triggers": 1
+    },
+    {
+      "name": "CLIMB_U",
+      "start": 27,
+      "end": 45,
+      "entries": 13,
+      "cadence_frames": 33,
+      "relative_dx": 8,
+      "relative_dy": -8,
+      "facing_flips": 0,
+      "audio_triggers": 0
+    },
+    {
+      "name": "CLIMB_D",
+      "start": 46,
+      "end": 62,
+      "entries": 12,
+      "cadence_frames": 33,
+      "relative_dx": -8,
+      "relative_dy": 8,
+      "facing_flips": 0,
+      "audio_triggers": 0
+    },
+    {
+      "name": "WALK_B",
+      "start": 63,
+      "end": 72,
+      "entries": 8,
+      "cadence_frames": 16,
+      "relative_dx": 8,
+      "relative_dy": 0,
+      "facing_flips": 0,
+      "audio_triggers": 0
+    },
+    {
+      "name": "DROP_D",
+      "start": 79,
+      "end": 84,
+      "entries": 4,
+      "cadence_frames": 8,
+      "relative_dx": 0,
+      "relative_dy": 8,
+      "facing_flips": 0,
+      "audio_triggers": 0
+    },
+    {
+      "name": "JUMP",
+      "start": 85,
+      "end": 102,
+      "entries": 11,
+      "cadence_frames": 22,
+      "relative_dx": 8,
+      "relative_dy": 0,
+      "facing_flips": 1,
+      "audio_triggers": 0
+    },
+    {
+      "name": "HOP",
+      "start": 112,
+      "end": 126,
+      "entries": 10,
+      "cadence_frames": 21,
+      "relative_dx": 8,
+      "relative_dy": 0,
+      "facing_flips": 0,
+      "audio_triggers": 1
+    },
+    {
+      "name": "FLIP",
+      "start": 127,
+      "end": 133,
+      "entries": 5,
+      "cadence_frames": 10,
+      "relative_dx": 0,
+      "relative_dy": 0,
+      "facing_flips": 1,
+      "audio_triggers": 0
+    },
+    {
+      "name": "DEATH",
+      "start": 155,
+      "end": 164,
+      "entries": 8,
+      "cadence_frames": 16,
+      "relative_dx": 0,
+      "relative_dy": 0,
+      "facing_flips": 1,
+      "audio_triggers": 0
+    }
+  ],
+  "c64_entries": [
+    {
+      "name": "TOWER OF RUBBLE",
+      "file_type": 130,
+      "start_track": 17,
+      "start_sector": 0,
+      "blocks": 0,
+      "byte_length": 20364
+    },
+    {
+      "name": "DATA",
+      "file_type": 130,
+      "start_track": 19,
+      "start_sector": 1,
+      "blocks": 0,
+      "byte_length": 20
+    }
+  ]
+}

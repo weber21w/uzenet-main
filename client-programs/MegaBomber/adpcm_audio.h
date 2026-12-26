@@ -36,6 +36,12 @@ u8 MbAdpcmCacheMask(void);
 u8 MbAdpcmReady(void);
 u8 MbAdpcmSfxBusy(void);
 void MbAdpcmService(void);
+#ifdef MEGABOMBER_COPROC
+void MbCoprocFadeOut(u8 speed, bool blocking);
+void MbCoprocFadeIn(u8 speed, bool blocking);
+void MbCoprocSetTempoBoost(u8 boost);
+void MbCoprocPlayTrackId(u8 tid);
+#endif
 void MbAdpcmVsyncService(void);
 void MbAdpcmWaitVsync(int count);
 void MbAdpcmPrepareMenu(void);
@@ -54,4 +60,10 @@ void MbAdpcmResumeAfterSpi(void);
  * legacy playSong/masterVolume semantics) attached to normal game waits.  The
  * actual samples are decoded directly by the scanline mixer. */
 #define WaitVsync(n) MbAdpcmWaitVsync(n)
+#ifdef MEGABOMBER_COPROC
+/* Blocking kernel FadeOut/FadeIn spin without calling MbAdpcmService(), which
+ * drained the audio ring between menus. Wrap them so music never drops! */
+#define FadeOut(s, b) MbCoprocFadeOut((s), (b))
+#define FadeIn(s, b)  MbCoprocFadeIn((s), (b))
+#endif
 #endif

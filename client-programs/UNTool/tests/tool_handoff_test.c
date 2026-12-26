@@ -18,7 +18,7 @@ u8 EspSdBootFile(const char* path,u32 offset,u8 action){
         assert(strlen(path)<sizeof(boot_path));strcpy(boot_path,path);
         assert(!offset&&!action&&!ram[UZ_BOOT_HANDOFF_ADDR]);boots++;return 0;
     }
-    assert((offset==ESP_SSL_IMPORT_OFFSET&&action==ESP_TOOL_SSL_IMPORT)||(offset==ESP_DUMP_OFFSET&&(action==ESP_TOOL_DUMP||action==ESP_TOOL_DIAG_EXPORT||action==ESP_TOOL_FLASH_SAVE||action==ESP_TOOL_FLASH_RESTORE))||(offset==ESP_ENROLL_OFFSET && (action==ESP_TOOL_ACCOUNT||action==ESP_TOOL_REGISTER||action==ESP_TOOL_INVITE))||(offset==ESP_TERMINAL_OFFSET && (action==ESP_TOOL_CONSOLE||action==ESP_TOOL_LAN))||(offset==ESP_WIFI_OFFSET&&(action==ESP_TOOL_WIFI||action==ESP_TOOL_PING||action==ESP_TOOL_APPLY))||(!offset&&(action==ESP_TOOL_HOME||action==ESP_TOOL_RETURN))||(offset==ESP_INSTALL_OFFSET&&(action==ESP_TOOL_INSTALL||action==ESP_TOOL_APP_UPDATE||action==ESP_TOOL_STOCK||action==ESP_TOOL_VALIDATE))||(offset==ESP_DIAG_OFFSET&&(action==ESP_TOOL_DIAG||(action>=ESP_TOOL_REPAIR&&action<=ESP_TOOL_RAM_TEST)||action==ESP_TOOL_CONFIG||action==ESP_TOOL_ROM_INFO)));boots++;return 0;}
+    assert((offset==ESP_SSL_IMPORT_OFFSET&&action==ESP_TOOL_SSL_IMPORT)||(offset==ESP_DUMP_OFFSET&&(action==ESP_TOOL_DUMP||action==ESP_TOOL_DIAG_EXPORT||action==ESP_TOOL_FLASH_SAVE||action==ESP_TOOL_FLASH_RESTORE))||(offset==ESP_ENROLL_OFFSET && (action==ESP_TOOL_ACCOUNT||action==ESP_TOOL_REGISTER||action==ESP_TOOL_INVITE))||(offset==ESP_TERMINAL_OFFSET && (action==ESP_TOOL_CONSOLE||action==ESP_TOOL_LAN))||(offset==ESP_WIFI_OFFSET&&(action==ESP_TOOL_WIFI||action==ESP_TOOL_PING||action==ESP_TOOL_APPLY||action==ESP_TOOL_WIFI_IMPORT))||(!offset&&(action==ESP_TOOL_HOME||action==ESP_TOOL_RETURN))||(offset==ESP_INSTALL_OFFSET&&(action==ESP_TOOL_INSTALL||action==ESP_TOOL_APP_UPDATE||action==ESP_TOOL_STOCK||action==ESP_TOOL_VALIDATE))||(offset==ESP_DIAG_OFFSET&&(action==ESP_TOOL_DIAG||(action>=ESP_TOOL_REPAIR&&action<=ESP_TOOL_RAM_TEST)||action==ESP_TOOL_CONFIG||action==ESP_TOOL_ROM_INFO)));boots++;return 0;}
 void UiLogClear_P(PGM_P text){strcpy(screen,text);}
 void UiLogAdd_P(PGM_P text){strcat(screen," ");strcat(screen,text);}
 void UiLogWait(void){}
@@ -43,7 +43,7 @@ int main(void){
  EspToolSave(4);ram[0xC010]^=1;assert(!EspToolResume());
  g_cfg=saved;EspToolSave(4);ram[0xC004]=1;assert(!EspToolResume());
  EspToolSave(6);assert(!EspToolResume());
- EspToolSave(ESP_TOOL_VALIDATE+1);assert(!EspToolResume());EspToolSave(127);assert(!EspToolResume());EspToolSave(68);assert(!EspToolResume());
+ EspToolSave(ESP_TOOL_VALIDATE+1);assert(!EspToolResume());EspToolSave(127);assert(!EspToolResume());EspToolSave(69);assert(!EspToolResume());
  loader=0;EspToolLaunch(ESP_TOOL_ACCOUNT);
  assert(!boots && strstr(screen,"Bootloader 5 required") && strstr(screen,"bundled tools"));
  loader=1;EspToolLaunch(ESP_TOOL_ACCOUNT);assert(boots==1);EspToolLaunch(ESP_TOOL_CONSOLE);assert(boots==2);EspToolSave(ESP_TOOL_WIFI);assert(EspToolResume()==ESP_TOOL_WIFI);EspToolLaunch(ESP_TOOL_WIFI);assert(boots==3);EspToolSave(ESP_TOOL_DIAG);assert(EspToolResume()==ESP_TOOL_DIAG);EspToolLaunch(ESP_TOOL_DIAG);assert(boots==4);
@@ -59,6 +59,7 @@ int main(void){
  EspToolSave(ESP_TOOL_HOME);assert(EspToolResume()==ESP_TOOL_HOME);EspToolLaunch(ESP_TOOL_HOME);
  EspToolSave(ESP_TOOL_PING);assert(EspToolResume()==ESP_TOOL_PING);EspToolLaunch(ESP_TOOL_PING);
  EspToolSave(ESP_TOOL_APPLY);assert(EspToolResume()==ESP_TOOL_APPLY);EspToolLaunch(ESP_TOOL_APPLY);
+ EspToolSave(ESP_TOOL_WIFI_IMPORT);assert(EspToolResume()==ESP_TOOL_WIFI_IMPORT);EspToolLaunch(ESP_TOOL_WIFI_IMPORT);
  /* Radio return record: reason, 8.3 path, consumed before loading and
   * restored when the load fails; corruption hides it. */
  assert(UZ_BOOT_HANDOFF_BANK==1&&UZ_BOOT_HANDOFF_ADDR>=0xD180&&UZ_BOOT_HANDOFF_ADDR+UZ_BOOT_HANDOFF_SIZE<=0xD200);

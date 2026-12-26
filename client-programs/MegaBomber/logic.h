@@ -3002,6 +3002,13 @@ void LoadLevel(){
    roundtime = (GetRoundTimeBits())*(60*SEC);
    
    numplayers = 0;
+#ifdef MEGABOMBER_COPROC
+   u8 cp_rules = MbCoprocGetRules();
+   if((cp_rules & MB_RULE_SUDDEN) && roundtime > (45*SEC))
+      roundtime = (45*SEC);
+   mb_stat_rd[0] = mb_stat_rd[1] = mb_stat_rd[2] = 0u;
+   mb_stat_local_p = 255u;
+#endif
    for(u8 i=0;i<MAX_PLAYERS;i++){
       u8 slot = GetSlot(i);
 
@@ -3013,6 +3020,19 @@ void LoadLevel(){
          mb_pl[numplayers].attrb |= TEAM2;
 #if START_WITH_THROW
       mb_pl[numplayers].attrb |= GLOVE;
+#endif
+#ifdef MEGABOMBER_COPROC
+      if(cp_rules & MB_RULE_MAXPOWER){
+         mb_pl[numplayers].attrb |= (u8)(GLOVE|BOOT|0x07u);
+         mb_pl[numplayers].attrb2 = (u8)((mb_pl[numplayers].attrb2 & ~PLAYER_BOMB_MASK) |
+                                         (PLAYER_BOMB_BONUS_MAX<<PLAYER_BOMB_SHIFT));
+      }else if(cp_rules & MB_RULE_GOLDEN){
+         mb_pl[numplayers].attrb |= (u8)(BOOT|1u);
+         mb_pl[numplayers].attrb2 += (u8)(1u + (1u<<PLAYER_BOMB_SHIFT));
+      }
+      if(!MbReplayPlaying() && mb_stat_local_p == 255u &&
+         (uzenet_active ? (uzenet_local_mask & (1u<<i)) : (slot == 0u)))
+         mb_stat_local_p = numplayers;
 #endif
       numplayers++;
    }
@@ -3958,7 +3978,9 @@ static inline void MinecartUpdateOne(u8 c){
       m->offset=0;
 
       if(m->phase == CART_ENTER){
-         RestoreMapTile(m->x,m->y);
+         /* RestoreMapTile() protects parked CT cells from explosions, so
+            explicitly restore the rail underlay when the cart departs. */
+         SetMapTile(m->x,m->y,Map3UnderTile(m->x,m->y));
          mb_pl[p].x=m->x;
          mb_pl[p].y=m->y;
          m->phase=CART_RIDE;
@@ -4075,7 +4097,7 @@ static inline void MinecartRenderOne(u8 c){
       y-=arc;
       DrawSpriteTile((u8)x,(u8)y,THROWSTARTFRAME+DIR_FRAME_INDEX(dir),p*BOMBER_PALLET_ENTRIES,0,0);
    }else{
-      DrawSpriteTile((u8)x,(u8)y,FIRSTSPECIALFRAME+DIR_FRAME_INDEX(dir),0,0,0);
+      DrawSpriteTile((u8)x,(u8)y,FIRSTSPECIALFRAME+DIR_FRAME_INDEX(dir),p,0,0);
    }
 }
 
@@ -4368,7 +4390,8 @@ static void MysteryPortalOverlay(u8 x,u8 y){
 static void MYSTERY_NOINLINE MysteryRenderRide(u8 inbound){
    u8 from=mystery_cart.pos,to=inbound?(u8)(from-1):(u8)(from+1);
    u8 x,y; u8 dir=MysteryRidePixel(from,to,mystery_cart.offset,&x,&y);
-   DrawSpriteTile(x,(u8)(y-8),FIRSTSPECIALFRAME+DIR_FRAME_INDEX(dir),MYSTERY_CART_PALLET,0,0);
+   u8 p=mystery_cart.owner;
+   DrawSpriteTile(x,(u8)(y-8),FIRSTSPECIALFRAME+DIR_FRAME_INDEX(dir),(p && p<4)?p:MYSTERY_CART_PALLET,0,0);
 }
 static void MysteryRenderPortal(u8 rising){
    u8 len=pgm_read_byte(&mystery_route_len[mystery_cart.segment]);
@@ -4381,7 +4404,8 @@ static void MysteryRenderPortal(u8 rising){
    u8 depth=rising?mystery_cart.timer:(u8)(MYSTERY_SINK_FRAMES-mystery_cart.timer);
    y+=depth;
    u8 before=spritecount;
-   DrawSpriteTile(x,y,FIRSTSPECIALFRAME+DIR_FRAME_INDEX(dir),MYSTERY_CART_PALLET,0,0);
+   u8 p=mystery_cart.owner;
+   DrawSpriteTile(x,y,FIRSTSPECIALFRAME+DIR_FRAME_INDEX(dir),(p && p<4)?p:MYSTERY_CART_PALLET,0,0);
    if((u8)(spritecount-before)==6){
       if(depth>=17) spritecount=before; else if(depth>=9) spritecount=(u8)(before+2); else if(depth) spritecount=(u8)(before+4);
    }
@@ -4985,6 +5009,10 @@ void PlaceBomb(u8 p){
    mb_bm[b].x = x;
    mb_bm[b].y = y;
    mb_bm[b].owner = p;
+#ifdef MEGABOMBER_COPROC
+   if(p == mb_stat_local_p && !MbReplayPlaying() && mb_stat_rd[0] < 255u)
+      mb_stat_rd[0]++;
+#endif
    mb_bm[b].timer = BOMBSTARTTIME;
    mb_bm[b].offset = 0;
    mb_bm[b].state = 0;
@@ -5725,7 +5753,12 @@ void UpdatePlayers(){
 			if(!(mb_pl[i].attrb2 & INVULN_MASK)){
 				KillPlayer(i);
 				mb_pl[i].wait = FindKiller(i);//keep track of who killed him
-
+#ifdef MEGABOMBER_COPROC
+				if(!MbReplayPlaying() && mb_pl[i].wait == mb_stat_local_p){
+				   u8 idx=(i == mb_stat_local_p)?2u:1u;
+				   if(mb_stat_rd[idx] < 255u) mb_stat_rd[idx]++;
+				}
+#endif
 				continue;
 			}
 	     }
@@ -5739,11 +5772,11 @@ void UpdatePlayers(){
          
 	     }
       }
-	  else{//VICTORY: freeze survivors while the short fade enters results.
+	  else{//VICTORY: jump up and down celebrating during the victory bell.
          mb_pl[i].offset=0;
          mb_pl[i].state=DOWN;
          mb_pl[i].frame=0;
-         mb_pl[i].ftime=0;
+         mb_pl[i].ftime=(u8)((mb_pl[i].ftime+1u)&15u);
          continue;
       }
 
@@ -6144,6 +6177,15 @@ static inline void Map21AnimateDeck(void){
 void StartMatch(){
 #if MB_NET_TEST && (!defined(MB_RESIDENT_PROTOTYPE) || MAP == 0)
    if(uzenet_active) MbNetRosterScreen();
+#endif
+#ifdef MEGABOMBER_COPROC
+   if(MbReplayPlaying()){
+      MbChatShowBanner(PSTR("REPLAY  START:EXIT"));
+   }else{
+      MbReplayStartRec(prng);
+      if(uzenet_active && !uzenet_local_mask)
+         MbChatShowBanner(PSTR("SPECTATING"));
+   }
 #endif
 #ifdef MEGABOMBER_ADPCM
    /* GAME audio is loaded before LoadLevel() because BootFs uses ram_tiles[]
@@ -7118,7 +7160,7 @@ void Logic(){
       if(!(gamestate & VICTORY)){//first victory tick
          gamestate |= VICTORY;
 #if MB_NET_TEST
-         if(uzenet_active) mb_net_result_stream=63;
+         if(uzenet_active) mb_net_result_stream=120;
 #endif
          TriggerFx(VICTORY_FX,255,true);
 	     
@@ -7134,6 +7176,11 @@ void Logic(){
 #endif
          fadeStep == 0){//kernel done fading
          
+#ifdef MEGABOMBER_COPROC
+		 u8 was_replay = MbReplayPlaying();
+		 MbReplayStop();
+		 if(!was_replay)
+#endif
 		 for(u8 i=0;i<MAX_PLAYERS;i++)
 		    if(PlayerCountsAliveForRound(i))
 			   SetScore(i,GetScore(i)+1);		 
@@ -7157,6 +7204,13 @@ void Logic(){
          MbAdpcmEnterCritical();
          MbAdpcmTriggerVoice(MB_VOICE_HURRYUP,255,false);
       }
+#ifdef MEGABOMBER_COPROC
+      else if(roundtime == (30*SEC)){
+         MbCoprocSetTempoBoost(16u);
+      }else if(roundtime == (15*SEC)){
+         MbCoprocSetTempoBoost(28u);
+      }
+#endif
 #else
       if(roundtime == (60*SEC)){
          MbMidiEnterCritical();
@@ -7164,7 +7218,11 @@ void Logic(){
       }
 #endif
 
+#ifdef MEGABOMBER_COPROC
+      if(((gameoptions & USEBLITZ) || (MbCoprocGetRules() & MB_RULE_SUDDEN)) && roundtime < 60*SEC){//hurry up / sudden-death blocks
+#else
       if((gameoptions & USEBLITZ) && roundtime < 60*SEC){//hurry up / sudden-death blocks
+#endif
          if(roundtime == (60*SEC)-1){
 #ifdef MEGABOMBER_ADPCM
 		    TriggerFx(HURRY_FX,255,true);

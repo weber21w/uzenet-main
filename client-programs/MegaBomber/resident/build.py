@@ -61,7 +61,7 @@ def linker(network=False,midi=False,coproc=False):
         text=text.replace('soundMixerSpiRamAdpcm4.o(.text .text.* .progmem*)','soundMixerCoproc.o(.text .text.* .progmem*)')
         text=text.replace('soundMixerSpiRamAdpcm4.o(.bss)','soundMixerCoproc.o(.bss)')
         text=text.replace('    KEEP(*(.bss.mb_mix))\n','')
-        text=text.replace('0x2000','0x1500').replace('0x800e24','0x800e44')
+        text=text.replace('0x2000','0x1800').replace('0x800e24','0x800e64')
     return text
 
 def main():
@@ -81,7 +81,7 @@ def main():
         assert a.pipeline, 'MIDI resident builds require --pipeline'
         SLOT=0x1400
     if a.coproc:
-        SLOT=0x1500
+        SLOT=0x1800
     assert not a.measure or set(a.maps)!=set(range(29)), 'Measurement links cannot be packaged'
     filename='MGABMBCP.UZE' if a.coproc else ('MGABMBER.UZE' if a.midi else 'MGABMB4X.UZE')
     base_filename='MGABMBER.UZE' if a.coproc else filename
@@ -100,18 +100,24 @@ def main():
     if a.midi:extra_options+=' -DMB_RESIDENT_MIDI=1 -DMB_RESIDENT_SLOT=0x1400 -DMB_RESIDENT_DATA_BASE=0x0e16'
     if a.midi:database='0x800e16'
     if a.coproc:
-        extra_options+=' -DMB_RESIDENT_COPROC=1 -DMB_RESIDENT_SLOT=0x1500 -DMB_RESIDENT_DATA_BASE=0x0e44'
-        database='0x800e44'
+        extra_options+=' -DMB_RESIDENT_COPROC=1 -DMB_RESIDENT_SLOT=0x1800 -DMB_RESIDENT_DATA_BASE=0x0e64'
+        database='0x800e64'
     out=ROOT/'build'/variant;out.mkdir(parents=True,exist_ok=True)
     protected={str(q):hashlib.sha256(q.read_bytes()).hexdigest() for q in [ROOT/'default/MGABMBER.UZE',ROOT/'default/MGABMB4X.UZE']}
     original=(ROOT/'default'/base_filename).read_bytes()
     assert len(original)%512==0
     coproc_audio=b''
     if a.coproc:
-        # Base 30 ROM slots (3630 sectors) + 228 common asset sectors = 3858 sectors.
-        base_bytes=(30*121+228)*512
-        assert len(original)>=base_bytes
-        original=original[:base_bytes]
+        # Base 30 ROM slots (3630 sectors) + 156 graphics asset sectors (skipping
+        # the 72 dead legacy MIDI MUSIC.DAT sectors!) + 5 BL6 custom loading screen
+        # sectors (2,560 B) = 3791 sectors.
+        roms_bytes=30*121*512
+        gfx_start=(30*121+72)*512
+        gfx_end=(30*121+228)*512
+        assert len(original)>=gfx_end
+        bl6_load=(ROOT/'data/BL6LOAD.DAT').read_bytes()
+        assert len(bl6_load)==5*512, f'BL6LOAD.DAT must be 2560 bytes, got {len(bl6_load)}'
+        original=original[:roms_bytes]+original[gfx_start:gfx_end]+bl6_load
         coproc_audio=(ROOT/'data/COPROC_AUDIO.DAT').read_bytes()
         coproc_audio=coproc_audio.ljust(((len(coproc_audio)+511)//512)*512,b'\x00')
     arena0_sector=len(original)//512
@@ -132,14 +138,14 @@ def main():
             if not a.relink:run(args+['clean-map'],work,log)
             objects='uzeboxVideoEngineCore.o uzeboxCore.o uzeboxVideoEngine.o bootlib_min.o spiram.o bootfs.o main.o previewstream.o soundMixerSpiRamAdpcm4.o adpcm4_audio.o uart_ring.o'.split()
             if a.midi:objects=objects[:-3]+['uzeboxSoundEngine.o','uzeboxSoundEngineCore.o','musicstream.o','uart_ring.o']
-            if a.coproc:objects=objects[:-3]+['soundMixerCoproc.o','coproc_link.o','coproc_voice.o','coproc_audio.o','uart_ring.o']
+            if a.coproc:objects=objects[:-3]+['soundMixerCoproc.o','coproc_link.o','coproc_voice.o','coproc_chat.o','coproc_audio.o','uart_ring.o']
             if a.network:objects+=['un_minimal_avr.o']
             if not a.relink:run(args+objects,work,log)
             if a.midi and not a.relink:
                 from sprite_banks import build_bank
                 build_bank(ROOT,work,TC,m,log)
             for src,obj in [(ROOT/'resident/entry.S','resident_entry.o'),(work/'palette.S','palette.o'),(ROOT/'resident/loader.S','resident_loader.o'),(ROOT/'resident/restore_background.S','resident_restore.o')]:
-                run([TC/'avr-gcc','-mmcu=atmega644',f'-DMAP={0 if m==29 else m}',*(['-DMB_RESIDENT_FRONTEND=1'] if m==29 else []),f'-DMB_NET_TEST={int(a.network)}',f'-DMB_METADATA_SECTOR={metadata_sector}',*(['-DMB_RESIDENT_MIDI=1','-DMB_RESIDENT_SLOT=0x1400','-DMB_RESIDENT_DATA_BASE=0x0e16'] if a.midi else []),*(['-DMB_RESIDENT_COPROC=1','-DMB_RESIDENT_SLOT=0x1500','-DMB_RESIDENT_DATA_BASE=0x0e44'] if a.coproc else []),'-I',ROOT/'kernel','-I',ROOT/'resident','-x','assembler-with-cpp','-Wa,-mno-link-relax','-c',src,'-o',obj],work,log)
+                run([TC/'avr-gcc','-mmcu=atmega644',f'-DMAP={0 if m==29 else m}',*(['-DMB_RESIDENT_FRONTEND=1'] if m==29 else []),f'-DMB_NET_TEST={int(a.network)}',f'-DMB_METADATA_SECTOR={metadata_sector}',*(['-DMB_RESIDENT_MIDI=1','-DMB_RESIDENT_SLOT=0x1400','-DMB_RESIDENT_DATA_BASE=0x0e16'] if a.midi else []),*(['-DMB_RESIDENT_COPROC=1','-DMB_RESIDENT_SLOT=0x1800','-DMB_RESIDENT_DATA_BASE=0x0e64'] if a.coproc else []),'-I',ROOT/'kernel','-I',ROOT/'resident','-x','assembler-with-cpp','-Wa,-mno-link-relax','-c',src,'-o',obj],work,log)
             run(['python3',ROOT/'tools/verify_asm_norelax.py','resident_entry.o','resident_loader.o','resident_restore.o','uzeboxVideoEngineCore.o',('soundMixerCoproc.o' if a.coproc else ('uzeboxSoundEngineCore.o' if a.midi else 'soundMixerSpiRamAdpcm4.o')),'bootlib_min.o','spiram.o'],work,log)
             run([TC/'avr-gcc','-mmcu=atmega644','-nostartfiles','-flto','-mrelax',f'-Wl,--gc-sections,--undefined=main,--undefined=Initialize,--undefined=VideoModeVsync,--undefined={audio_service}',
                  f'-Wl,--wrap=VideoModeVsync,--wrap={audio_service}',f'-Wl,--section-start=.data={database}','-Wl,-T,resident.ld,-Map=resident.map','resident_entry.o','resident_loader.o','resident_restore.o','palette.o',*objects,'-o','resident.elf'],work,log)

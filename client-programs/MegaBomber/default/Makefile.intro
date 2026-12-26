@@ -25,7 +25,7 @@ ifeq ($(COPROC),1)
 UZE = MBCPINTRO.UZE
 INFO = ../gameinfo_coproc_map.properties
 EDITION_OPTIONS = -DMEGABOMBER_ADPCM=1 -DMEGABOMBER_ADPCM4=1 -DMEGABOMBER_COPROC=1 -DSOUND_MIXER=MIXER_TYPE_CUSTOM -DCUSTOM_SOUND_MIXER=1 -DNO_CHANNELS=1 -DEXTERNAL_MUSIC=1
-INTRO_DATA_DEPS = ../data/coproc_audio.inc
+INTRO_DATA_DEPS = ../data/coproc_audio.inc ../data/bl6_loading.inc
 INTRO_AUDIO_OBJECTS = intro_soundMixerCoproc.o intro_coproc_link.o intro_coproc_voice.o intro_coproc_audio.o
 INTRO_AUDIO_HSYNC = 176
 else ifeq ($(ADPCM),1)
@@ -111,13 +111,13 @@ intro_soundMixerSpiRamAdpcm4.o: ../scanlineMixer/soundMixerSpiRamAdpcm4.s $(ADPC
 intro_soundMixerCoproc.o: ../scanlineMixer/soundMixerCoproc.s $(ADPCM4_LUTS)
 	$(CC) $(INCLUDES) -I".." -I"../scanlineMixer" $(ASMFLAGS) -c $< -o $@
 
-intro_coproc_link.o: ../coproc/coproc_link.c ../coproc/coproc_link.h ../coproc/uzenet_coproc.h
+intro_coproc_link.o: ../coproc/coproc_link.c ../coproc/coproc_link.h ../coproc/uzenet_coproc.h ../data/coproc_audio.inc
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
 intro_coproc_voice.o: ../coproc/coproc_voice.c ../coproc/coproc_voice.h ../coproc/coproc_link.h ../coproc/un_voice_core.h ../coproc/uzemic_protocol.h ../scanlineMixer/coprocMixer.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
-intro_coproc_audio.o: ../coproc/coproc_audio.c ../coproc/coproc_link.h ../coproc/coproc_voice.h ../data/coproc_audio.inc ../scanlineMixer/coprocMixer.h
+intro_coproc_audio.o: ../coproc/coproc_audio.c ../coproc/coproc_link.h ../coproc/coproc_voice.h ../coproc/mb_bot_vm_abi.h ../data/coproc_audio.inc ../scanlineMixer/coprocMixer.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
 intro_adpcm4_audio.o: ../adpcm4_audio.c ../adpcm_audio.h ../adpcm_song_ids.h ../adpcm_cache_ids.h ../adpcm_sfx_ids.h ../adpcm_voice_ids.h ../data/adpcm4_music.inc

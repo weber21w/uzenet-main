@@ -1,0 +1,10 @@
+name,start,end,entries,cadence_frames,relative_dx,relative_dy,facing_flips,audio_triggers
+WALK_A,0,10,8,16,8,0,0,1
+CLIMB_U,27,45,13,33,8,-8,0,0
+CLIMB_D,46,62,12,33,-8,8,0,0
+WALK_B,63,72,8,16,8,0,0,0
+DROP_D,79,84,4,8,0,8,0,0
+JUMP,85,102,11,22,8,0,1,0
+HOP,112,126,10,21,8,0,0,1
+FLIP,127,133,5,10,0,0,1,0
+DEATH,155,164,8,16,0,0,1,0

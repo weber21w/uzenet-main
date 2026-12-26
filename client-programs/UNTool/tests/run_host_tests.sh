@@ -55,7 +55,7 @@ cc -std=gnu99 -Wall -Wextra -Werror -DSCREEN_TILES_H=86 -DSCREEN_TILES_V=24 \
 for source in \
 	UNTool.c platform_uart.c platform_sd.c esp_cfg.c esp_hw.c \
 	esp_flash_layout.c esp_at_cmd.c ip_address.c esp_sysflash.c esp_at_escape.c esp_rom.c \
-	esp_wifi_scan.c esp_validate.c esp_recovery.c ui_log.c input_text.c input_keyboard.c input_pad.c \
+	esp_wifi_scan.c wifi_cfg_import.c esp_validate.c esp_recovery.c ui_log.c input_text.c input_keyboard.c input_pad.c \
 	esp_device.c account_tools.c uzenet_config.c uzenet_ca.c uzenet_enroll.c uzenet_cert.c uzenet_assoc.c
 do
 	cc -std=gnu99 -Wall -Wextra -Werror \
@@ -279,6 +279,8 @@ cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined -DUNTOOL_LAN_TE
 
 python3 tests/test_lan_build_modes.py
 
+cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined -Itests/fake -I. tests/wifi_cfg_import_test.c wifi_cfg_import.c -o /tmp/untool-wifi-cfg-import-test
+/tmp/untool-wifi-cfg-import-test
 python3 tests/test_wifi_setup_flow.py
 cc -std=gnu99 -Wall -Wextra -Werror -Itests/fake -I. tests/ui_settings_test.c ui_settings.c -o /tmp/untool-ui-settings
 /tmp/untool-ui-settings

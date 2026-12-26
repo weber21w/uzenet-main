@@ -20,7 +20,7 @@ bundled ESP8266 firmware; ESP32-C3 has a separate build.
    to continue into Wi-Fi setup. If custom firmware was already compatible,
    use **A / Set up WiFi** when no IP is shown. If Wi-Fi is already connected,
    use **Y / Certificate setup** to start first-time enrollment.
-4. Choose **A / Scan**, or **X / Manual** for a hidden SSID. In the AP list,
+4. Choose **A / Scan**, **X / Manual** for a hidden SSID, or **Select / keyboard 5 → Import UZENET.CFG** to import an existing UzeboxPC `/UZENET.CFG` file from the SD card root (line 1: SSID, line 2: password, or leave line 2 empty for an open network; also available under **Tools → WiFi → Import UZENET.CFG**). Importing previews the SSID without displaying the password and asks for confirmation before saving and connecting; remove `UZENET.CFG` from the SD card once setup is complete. In the AP list,
    **X / Rescan** refreshes the results. Empty and failed scans also offer
    **A / Rescan**. Highlight the AP with arrows and press **A / Auto** for
    normal selection, or **Y / Pin BSSID** to connect only to that specific
