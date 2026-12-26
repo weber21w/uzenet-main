@@ -1,8 +1,8 @@
 # Sokoban World (Uzebox — Authentic PC Engine Audio & 2P UzeNet Co-op)
 
-Single-ROM Uzebox edition of **Sokoban World** (`SOKOWRLD.UZE`, `114,176 B`, Room ROM ID `SOKOCOP1`, build `1`) combining all single-player features, authentic dual-mode PC Engine (HuC6280) audio, and 12 mathematically proven 2-player-only co-op stages playable locally or online over UzeNet.
+Single-ROM Uzebox edition of **Sokoban World** (`SOKOWRLD.UZE`, `114,176 B`, Room ROM ID `SOKOCOP1`, build `2`) combining all single-player features, authentic dual-mode PC Engine (HuC6280) audio, and 12 mathematically proven 2-player-only co-op stages playable locally or online over UzeNet.
 
-- **Program Flash:** `61,378 B` / `61,440 B` (Bootloader 5/6 safe, `UZROMID1` marker `SOKOCOP1` build `1`)
+- **Program Flash:** `61,378 B` / `61,440 B` (Bootloader 5/6 safe, `UZROMID1` marker `SOKOCOP1` build `2`)
 - **SRAM:** `3,784 B` / `4,096 B` (`0 B` static co-op/net BSS — board and UzeNet buffers live in reserved Mode-3 user RAM tiles)
 - **Embedded Data:** `SOKOWRLD.DAT` v6 (`SW06`, `52,224 B` — 2×50 stock levels + demos, 52 custom slots, `PCE5` audio/VM, 12 co-op stages)
 - **SPI RAM:** Not required

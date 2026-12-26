@@ -1,16 +1,16 @@
 {
   "id": 132,
   "room_rom_id": "SOKOCOP1",
-  "build": 1,
+  "build": 2,
   "title": "Sokoban World",
-  "version": "2026-12-26 build 1",
+  "version": "2026-12-26 build 2",
   "channel": "official",
   "category": "games",
   "file_name": "SOKOWRLD.UZE",
   "file_size": 114176,
-  "sha256": "e29d1fd2ec13ccced8325f85de8af184c0906bbeb6069ac28ac5e6417e672eb2",
-  "rom_crc": "75DAD497",
+  "sha256": "dbca78fb8a7a2e38604222ce96ac47cc99af16e06a5562129b12b2bd37c5215d",
+  "rom_crc": "6448BB9D",
   "download_url": "https://uzenet.us/api/roms/132/download",
-  "static_url": "https://uzenet.us/downloads/sokobanworld-build1/SOKOWRLD.UZE",
+  "static_url": "https://uzenet.us/downloads/sokobanworld-build2/SOKOWRLD.UZE",
   "browser_url": "https://uzenet.us/try/?rom=SOKOCOP1"
 }

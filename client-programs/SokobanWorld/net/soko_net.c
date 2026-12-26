@@ -17,12 +17,12 @@
 #define T_BLANKT 129u
 enum { NP_ENTER = 1, NP_CONNECT, NP_WAIT, NP_ROOM, NP_RUN, NP_CANCEL, NP_FAIL };
 
-/* Canonical 20-byte UzeNet release identity (UZROMID1 | SOKOCOP1 | build=1 LE32)
+/* Canonical 20-byte UzeNet release identity (UZROMID1 | SOKOCOP1 | build=2 LE32)
  * shared directly with UM_START setup[3..22] so identity and wire args stay in sync. */
 static const uint8_t k_uzromid1[28] PROGMEM = {
     'U','Z','R','O','M','I','D','1',
-    'S','O','K','O','C','O','P','1', 1,0,0,0,
-    1,0,0,0, 1u, 2u, (uint8_t)(1u | UM_DEFER), (uint8_t)(UM_AUTO_DELAY | 2u)
+    'S','O','K','O','C','O','P','1', 2,0,0,0,
+    2,0,0,0, 1u, 2u, (uint8_t)(1u | UM_DEFER), (uint8_t)(UM_AUTO_DELAY | 2u)
 };
 
 typedef struct {
