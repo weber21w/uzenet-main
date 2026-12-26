@@ -54,6 +54,7 @@ TICK_HEADER_SIZE = struct.calcsize(TICK_HEADER_FMT)
 VTYPE_MASK = 0x03
 VTYPE_SKIP = 0x00
 VTYPE_KEYFRAME = 0x01
+VTYPE_DELTA_COMPACT = 0x02
 VTYPE_DELTA_MASK = 0x02
 VTYPE_DELTA_LIST = 0x03
 
@@ -65,7 +66,8 @@ ATYPE_ADPCM4_15734 = 0x02
 ATYPE_SILENCE = 0x03
 
 FLAG_ADPCM_SYNC = 0x10  # Audio payload starts with 3-byte [int16_le pred, uint8 idx]
-FLAG_MODE_HIRES = 0x20  # 0 = 192x144 4x4 CCC, 1 = 224x144 8x4 Hi-Res CCC
+FLAG_MODE_HIRES = 0x20  # Legacy whole-frame mode bit (0=192x144, 1=224x144)
+FLAG_ROW_MODES  = 0x40  # Per-row 5-byte mode bitmask present (Mode 0/1 mixing!)
 FLAG_EOS = 0x80         # End of stream
 
 # UART burst protocol constants (AVR <-> ESP8266)

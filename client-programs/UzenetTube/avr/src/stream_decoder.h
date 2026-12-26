@@ -15,8 +15,8 @@
  * Mode 1 (168 B/row): [fg0,bg0,...,fg27,bg27 (56B), pat_r0..r3 (4x28B = 112B)] */
 extern uint8_t ccc_row_buf[2][ROW_BYTES];
 
-/* Active video scanline mode (0 = 192x144 4x4, 1 = 224x144 8x4) read by video_ccc.S */
-extern volatile uint8_t g_video_mode;
+/* Per-row video mode (0 = 192x144 4x4, 1 = 224x144 8x4) read by video_ccc.S */
+extern volatile uint8_t g_row_mode[BLOCKS_Y];
 
 /* Circular 8-bit unsigned PWM audio ring (1024 bytes) */
 extern volatile uint8_t  g_audio_ring[AUDIO_RING_SIZE];
@@ -35,16 +35,20 @@ typedef enum {
 typedef struct {
     PlayerState     state;
     AdpcmDecoderAvr adpcm;
-    uint8_t         field_in_tick;   /* 0 or 1 (2 NTSC fields per 30.027 Hz tick) */
-    uint8_t         kf_half_pending; /* 1 = second half of keyframe pending */
-    uint8_t         kf_hires;        /* target mode (0/1) for in-progress split keyframe */
-    uint8_t         active_hires;    /* current decoded framebuffer mode (0=192x144, 1=224x144) */
+    uint8_t         field_in_tick;        /* 0 or 1 (2 NTSC fields per 30.027 Hz tick) */
+    uint8_t         kf_half_pending;      /* 1 = second half of keyframe pending */
+    uint8_t         kf_row_modes[BLOCKS_Y]; /* target per-row modes for in-progress split KF */
+    uint8_t         pan_half_pending;     /* 1 = second half of global pan + residual delta pending */
+    int8_t          pan_dx;
+    int8_t          pan_dy;
+    uint8_t         pan_dflags;
+    uint16_t        pan_vlen_rem;
     uint16_t        pending_audio_bytes;
     uint16_t        pending_video_bytes;
     uint8_t         pending_flags;
     uint32_t        ticks_decoded;
     uint16_t        underruns;
-    uint8_t         stall_fields;    /* consecutive buffering fields with 0 new bytes */
+    uint8_t         stall_fields;         /* consecutive buffering fields with 0 new bytes */
 } StreamPlayer;
 
 void stream_player_init(StreamPlayer *pl);
@@ -60,5 +64,6 @@ void fb_clear(uint8_t bg_col);
 void fb_write_row(uint8_t by, const uint8_t *row192);
 void fb_read_row(uint8_t by, uint8_t *row192);
 void fb_set_block(uint8_t bx, uint8_t by, uint8_t fg, uint8_t bg, uint8_t hi, uint8_t lo);
+void fb_write_mini_row(uint8_t by, const uint8_t *row88);
 
 #endif /* STREAM_DECODER_H */

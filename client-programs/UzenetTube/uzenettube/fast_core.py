@@ -47,6 +47,10 @@ def _load_lib() -> ctypes.CDLL | None:
         lib.ccc_set_target_vbytes.argtypes = [ctypes.c_void_p, ctypes.c_float]
         lib.ccc_set_target_vbytes.restype = None
 
+    if hasattr(lib, "ccc_add_bonus_vbytes"):
+        lib.ccc_add_bonus_vbytes.argtypes = [ctypes.c_void_p, ctypes.c_float]
+        lib.ccc_add_bonus_vbytes.restype = None
+
     if hasattr(lib, "ccc_set_mode_override"):
         lib.ccc_set_mode_override.argtypes = [ctypes.c_void_p, ctypes.c_int]
         lib.ccc_set_mode_override.restype = None
@@ -111,9 +115,9 @@ class FastCccDeltaEncoder:
             raise MemoryError("ccc_create failed")
         if force_mode != -1 and hasattr(self._lib, "ccc_set_mode_override"):
             self._lib.ccc_set_mode_override(self._ptr, int(force_mode))
-        self._out_buf = (ctypes.c_uint8 * KEYFRAME_BYTES)()
+        self._out_buf = (ctypes.c_uint8 * (KEYFRAME_BYTES + 256))()
         self._res = _CccFrameResult()
-        self.bucket = float(bucket_capacity) * 0.5
+        self.bucket = 6600.0
 
     def __del__(self) -> None:
         ptr = getattr(self, "_ptr", None)
@@ -127,6 +131,10 @@ class FastCccDeltaEncoder:
     def set_target_video_bytes_per_tick(self, target_vbytes: float) -> None:
         if hasattr(self._lib, "ccc_set_target_vbytes"):
             self._lib.ccc_set_target_vbytes(self._ptr, float(target_vbytes))
+
+    def add_bonus_video_bytes(self, bonus_bytes: float) -> None:
+        if hasattr(self._lib, "ccc_add_bonus_vbytes"):
+            self._lib.ccc_add_bonus_vbytes(self._ptr, float(bonus_bytes))
 
     def set_mode_override(self, mode: int) -> None:
         if hasattr(self._lib, "ccc_set_mode_override"):

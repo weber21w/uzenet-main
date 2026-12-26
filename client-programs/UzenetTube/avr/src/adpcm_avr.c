@@ -32,6 +32,7 @@ static const int16_t IMA_STEP_TBL[89] PROGMEM = {
 void adpcm_avr_reset(AdpcmDecoderAvr *dec) {
     dec->predictor = 0;
     dec->index = 0;
+    dec->prev_u8 = 128;
 }
 
 static inline __attribute__((always_inline)) uint8_t decode_nibble_fast(
@@ -78,17 +79,36 @@ uint8_t adpcm_avr_decode_nibble(AdpcmDecoderAvr *dec, uint8_t nibble) {
     return decode_nibble_fast(&dec->predictor, &dec->index, nibble);
 }
 
-void adpcm_avr_decode_from_mem(
+static inline __attribute__((always_inline)) void emit_sample(
+    volatile uint8_t *audio_ring,
+    uint16_t *wp_io,
+    uint8_t *prev_io,
+    uint8_t cur,
+    uint8_t half_rate
+) {
+    uint16_t wp = *wp_io;
+    if (half_rate) {
+        audio_ring[wp] = (uint8_t)(((uint16_t)(*prev_io) + (uint16_t)cur) >> 1);
+        wp = (wp + 1) & AUDIO_RING_MASK;
+    }
+    audio_ring[wp] = cur;
+    *wp_io = (wp + 1) & AUDIO_RING_MASK;
+    *prev_io = cur;
+}
+
+void adpcm_avr_decode_from_mem_ex(
     AdpcmDecoderAvr *dec,
     const uint8_t *src,
     uint16_t nbytes,
     uint8_t has_sync,
+    uint8_t half_rate,
     volatile uint8_t *audio_ring,
     volatile uint16_t *audio_wpos
 ) {
     if (nbytes == 0) return;
     int16_t pred = dec->predictor;
     int8_t idx = dec->index;
+    uint8_t prev = dec->prev_u8;
     uint16_t pos = 0;
     if (has_sync && nbytes >= 3) {
         pred = (int16_t)((uint16_t)src[0] | ((uint16_t)src[1] << 8));
@@ -98,21 +118,21 @@ void adpcm_avr_decode_from_mem(
     uint16_t wp = *audio_wpos;
     while (pos < nbytes) {
         uint8_t packed = src[pos++];
-        audio_ring[wp] = decode_nibble_fast(&pred, &idx, packed & 0x0F);
-        wp = (wp + 1) & AUDIO_RING_MASK;
-        audio_ring[wp] = decode_nibble_fast(&pred, &idx, packed >> 4);
-        wp = (wp + 1) & AUDIO_RING_MASK;
+        emit_sample(audio_ring, &wp, &prev, decode_nibble_fast(&pred, &idx, packed & 0x0F), half_rate);
+        emit_sample(audio_ring, &wp, &prev, decode_nibble_fast(&pred, &idx, packed >> 4), half_rate);
     }
     *audio_wpos = wp;
     dec->predictor = pred;
     dec->index = idx;
+    dec->prev_u8 = prev;
 }
 
-void adpcm_avr_decode_from_spiram(
+void adpcm_avr_decode_from_spiram_ex(
     AdpcmDecoderAvr *dec,
     SpiRamRing *ring,
     uint16_t nbytes,
     uint8_t has_sync,
+    uint8_t half_rate,
     volatile uint8_t *audio_ring,
     volatile uint16_t *audio_wpos
 ) {
@@ -122,6 +142,7 @@ void adpcm_avr_decode_from_spiram(
     uint8_t chunk[160];
     int16_t pred = dec->predictor;
     int8_t idx = dec->index;
+    uint8_t prev = dec->prev_u8;
     while (nbytes > 0) {
         uint16_t take = (nbytes > sizeof(chunk)) ? (uint16_t)sizeof(chunk) : nbytes;
         spiram_ring_read(ring, chunk, take);
@@ -138,13 +159,12 @@ void adpcm_avr_decode_from_spiram(
         uint16_t wp = *audio_wpos;
         while (pos < take) {
             uint8_t packed = chunk[pos++];
-            audio_ring[wp] = decode_nibble_fast(&pred, &idx, packed & 0x0F);
-            wp = (wp + 1) & AUDIO_RING_MASK;
-            audio_ring[wp] = decode_nibble_fast(&pred, &idx, packed >> 4);
-            wp = (wp + 1) & AUDIO_RING_MASK;
+            emit_sample(audio_ring, &wp, &prev, decode_nibble_fast(&pred, &idx, packed & 0x0F), half_rate);
+            emit_sample(audio_ring, &wp, &prev, decode_nibble_fast(&pred, &idx, packed >> 4), half_rate);
         }
         *audio_wpos = wp;
     }
     dec->predictor = pred;
     dec->index = idx;
+    dec->prev_u8 = prev;
 }

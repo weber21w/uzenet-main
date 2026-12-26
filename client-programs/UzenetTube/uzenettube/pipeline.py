@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import queue
 import shutil
@@ -13,22 +14,33 @@ from dataclasses import dataclass
 from typing import Iterator
 import numpy as np
 
-_YT_URL_CACHE: dict[str, tuple[float, list[str], str]] = {}
+_YT_URL_CACHE: dict[str, tuple[float, list[str], str, str]] = {}
 _YT_URL_CACHE_LOCK = threading.Lock()
 _YT_URL_CACHE_TTL_SEC = 300.0
+
+_DEFAULT_HTTP_HEADERS = (
+    "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36\r\n"
+    "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\r\n"
+    "Accept-Language: en-us,en;q=0.5\r\n"
+    "Sec-Fetch-Mode: navigate\r\n"
+)
 
 from uzenettube.adpcm import ImaAdpcmEncoder
 from uzenettube.ccc import CccDeltaEncoder, EncodeFrameStats
 from uzenettube.fast_core import FastCccDeltaEncoder, FastImaAdpcmEncoder, HAS_C_CORE
 from uzenettube.protocol import (
     ATYPE_ADPCM4_15734,
+    ATYPE_ADPCM4_7867,
     ATYPE_SHIFT,
+    ATYPE_SILENCE,
     AUDIO_SAMPLE_RATE,
     AUDIO_SAMPLES_PER_TICK,
     AvTick,
     FLAG_ADPCM_SYNC,
     FLAG_EOS,
     FLAG_MODE_HIRES,
+    FLAG_ROW_MODES,
     TICK_FPS,
     VIDEO_H,
     VIDEO_SRC_H,
@@ -65,11 +77,11 @@ def find_ytdlp_cmd() -> list[str] | None:
     return None
 
 
-def resolve_youtube_url(url: str) -> tuple[list[str], str]:
-    """Resolve a YouTube URL via yt-dlp into ([media_url(s)], title), preferring 144p/240p.
+def resolve_youtube_url(url: str) -> tuple[list[str], str, str]:
+    """Resolve a YouTube URL via yt-dlp into ([media_url(s)], title, http_headers_crlf).
 
-    Returns 1 URL for a muxed stream, or [video_url, audio_url] for separate DASH streams
-    (so single-process ffmpeg can ingest ultra-light 144p/240p video + low-bitrate audio!).
+    Uses `tv_downgraded` first (non-PO-token-gated muxed fmt 18, ~5.5s single Node solve)
+    with `web` fallback, and captures yt-dlp's exact HTTP headers so ffmpeg avoids 403s.
     Results are cached for 5 minutes so thumbnails, playback, and seeks are instant.
     """
     cookies_file = os.environ.get("UZENETTUBE_COOKIES", "").strip()
@@ -85,7 +97,7 @@ def resolve_youtube_url(url: str) -> tuple[list[str], str]:
     with _YT_URL_CACHE_LOCK:
         cached = _YT_URL_CACHE.get(cache_key)
         if cached and (now - cached[0]) < _YT_URL_CACHE_TTL_SEC:
-            return list(cached[1]), cached[2]
+            return list(cached[1]), cached[2], cached[3]
 
     ytdlp_cmd = find_ytdlp_cmd()
     if not ytdlp_cmd:
@@ -104,7 +116,7 @@ def resolve_youtube_url(url: str) -> tuple[list[str], str]:
         shutil.copyfile(cookies_file, tmp_cookie_path)
         cookie_args = ["--cookies", tmp_cookie_path]
 
-    # yt-dlp 2025/2026+ requires a JS runtime (Node 20+ or Deno) + EJS solver for YouTube n-challenge
+    # yt-dlp 2025/2026+ requires a JS runtime (Node 20+ or Deno) for YouTube n-challenge.
     ejs_args: list[str] = []
     for node_cand in (
         "/opt/uzenet/runtimes/node-v24.24.0/bin/node",
@@ -113,56 +125,79 @@ def resolve_youtube_url(url: str) -> tuple[list[str], str]:
     ):
         if node_cand and os.path.isfile(node_cand) and os.access(node_cand, os.X_OK):
             rt = "deno" if os.path.basename(node_cand) == "deno" else f"node:{node_cand}"
-            ejs_args = ["--js-runtimes", rt, "--remote-components", "ejs:github"]
+            ejs_args = ["--js-runtimes", rt]
             break
 
-    # Prefer unthrottled HLS m3u8_native or single muxed 360p MP4 (fmt 18 via web_safari, ~22x real-time!)
-    # over YouTube's ~0.8x-throttled separate HTTPS DASH streams or PO-token-gated default fmt 18.
-    cmd = ytdlp_cmd + cookie_args + ejs_args + [
-        "--extractor-args",
-        "youtube:player_client=web_safari,default",
-        "--no-playlist",
-        "--no-warnings",
-        "-f",
-        (
-            "bestvideo[height<=240][vcodec^=avc1][protocol=m3u8_native]+bestaudio[protocol=m3u8_native]/"
-            "18/best[height<=360][ext=mp4][vcodec!=none][acodec!=none]/"
-            "best[height<=360][vcodec!=none][acodec!=none]/"
-            "bestvideo[height<=240][vcodec^=avc1][protocol=https]+bestaudio[abr<=96][protocol=https]/"
-            "bestvideo[height<=240][protocol=https]+bestaudio[protocol=https]/"
-            "worst"
-        ),
-        "--print",
-        "%(title)s",
-        "--get-url",
-        url,
-    ]
+    # Prefer `tv_downgraded` first (avoids PO-token 403s on fmt 18 while keeping a single
+    # ~5.5s Node solve), falling back to `web` if needed.
+    fmt_selector = (
+        "18/best[height<=360][ext=mp4][vcodec!=none][acodec!=none]/"
+        "best[height<=360][vcodec!=none][acodec!=none]/"
+        "bestvideo[height<=240][vcodec^=avc1][protocol=m3u8_native]+bestaudio[protocol=m3u8_native]/"
+        "bestvideo[height<=240][vcodec^=avc1][protocol=https]+bestaudio[abr<=96][protocol=https]/"
+        "bestvideo[height<=240][protocol=https]+bestaudio[protocol=https]/"
+        "worst"
+    )
+    res = None
+    last_err = ""
     try:
-        res = subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=25)
-    except subprocess.CalledProcessError as exc:
-        err = (exc.stderr or exc.stdout or "").lower()
-        if "no longer valid" in err or "rotated" in err:
-            raise RuntimeError("YT COOKIE EXPIRED - TRY DEMO") from exc
-        if "not a bot" in err or "sign in to confirm" in err or "login_required" in err:
-            raise RuntimeError("YT NEEDS COOKIES - TRY DEMO") from exc
-        raise RuntimeError("YOUTUBE STREAM UNAVAILABLE") from exc
+        for client in ("tv_downgraded", "web"):
+            cmd = ytdlp_cmd + cookie_args + ejs_args + [
+                "--extractor-args",
+                f"youtube:player_client={client}",
+                "--no-playlist",
+                "--no-warnings",
+                "-f",
+                fmt_selector,
+                "--print",
+                "%(title)s",
+                "--print",
+                "%(http_headers)j",
+                "--get-url",
+                url,
+            ]
+            try:
+                res = subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=30)
+                break
+            except subprocess.TimeoutExpired as exc:
+                last_err = "timeout"
+                if client == "web":
+                    raise RuntimeError("YT RESOLVE TIMEOUT - TRY AGAIN") from exc
+            except subprocess.CalledProcessError as exc:
+                err = (exc.stderr or exc.stdout or "").lower()
+                last_err = err
+                if "no longer valid" in err or "rotated" in err:
+                    raise RuntimeError("YT COOKIE EXPIRED - TRY DEMO") from exc
+                if "not a bot" in err or "sign in to confirm" in err or "login_required" in err:
+                    raise RuntimeError("YT NEEDS COOKIES - TRY DEMO") from exc
+                if client == "web":
+                    raise RuntimeError("YOUTUBE STREAM UNAVAILABLE") from exc
     finally:
         if tmp_cookie_path:
             try:
                 os.unlink(tmp_cookie_path)
             except OSError:
                 pass
+    if res is None:
+        raise RuntimeError("YT RESOLVE TIMEOUT - TRY AGAIN" if last_err == "timeout" else "YOUTUBE STREAM UNAVAILABLE")
     lines = [ln.strip() for ln in res.stdout.splitlines() if ln.strip()]
-    if len(lines) < 2:
+    if len(lines) < 3:
         raise RuntimeError(f"Unexpected yt-dlp output: {res.stdout!r}")
     title = lines[0]
-    urls = [ln for ln in lines[1:] if ln.startswith(("http://", "https://"))]
+    http_headers_crlf = _DEFAULT_HTTP_HEADERS
+    try:
+        hdr_dict = json.loads(lines[1])
+        if isinstance(hdr_dict, dict) and hdr_dict:
+            http_headers_crlf = "\r\n".join(f"{k}: {v}" for k, v in hdr_dict.items()) + "\r\n"
+    except Exception:
+        pass
+    urls = [ln for ln in lines[2:] if ln.startswith(("http://", "https://"))]
     if not urls:
         raise RuntimeError(f"No media URL returned by yt-dlp for {url!r}")
     urls = urls[:2]
     with _YT_URL_CACHE_LOCK:
-        _YT_URL_CACHE[cache_key] = (time.monotonic(), list(urls), title)
-    return urls, title
+        _YT_URL_CACHE[cache_key] = (time.monotonic(), list(urls), title, http_headers_crlf)
+    return urls, title, http_headers_crlf
 
 
 def generate_demo_video(output_path: str, duration_sec: float = 45.0) -> str:
@@ -252,8 +287,12 @@ def stream_encode_media(
 ) -> Iterator[EncodedTickResult]:
     """Transcode a local file or URL using a SINGLE ffmpeg process -> live AvTick stream."""
     media_inputs = [source]
-    if source.startswith(("http://", "https://")) and ("youtube.com" in source or "youtu.be" in source):
-        media_inputs, _ = resolve_youtube_url(source)
+    http_headers_crlf = _DEFAULT_HTTP_HEADERS
+    is_youtube = source.startswith(("http://", "https://")) and (
+        "youtube.com" in source or "youtu.be" in source
+    )
+    if is_youtube:
+        media_inputs, _, http_headers_crlf = resolve_youtube_url(source)
 
     audio_bps = AUDIO_SAMPLE_RATE / 2.0
     header_bps = 6.0 * TICK_FPS
@@ -297,68 +336,110 @@ def stream_encode_media(
         f"aresample={AUDIO_SAMPLE_RATE}"
     )
 
-    # Dedicated OS pipe for audio output (video -> stdout pipe:1, audio -> pipe:<a_w>)
-    a_r, a_w = os.pipe()
-    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error"]
-    for m_in in media_inputs:
-        if m_in.startswith(("http://", "https://")):
-            cmd += [
-                "-headers",
-                "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36\r\n"
-                "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\r\n"
-                "Accept-Language: en-us,en;q=0.5\r\n"
-                "Sec-Fetch-Mode: navigate\r\n",
+    use_ytdlp_pipe = False
+
+    def _spawn_ffmpeg_pipeline(pipe_mode: bool):
+        a_r_loc, a_w_loc = os.pipe()
+        yt_proc = None
+        yt_tmp_ck = None
+        cmd_loc = ["ffmpeg", "-hide_banner", "-loglevel", "error"]
+        if pipe_mode:
+            ytdlp_cmd = find_ytdlp_cmd() or ["yt-dlp"]
+            ck_file = os.environ.get("UZENETTUBE_COOKIES", "").strip()
+            ck_args: list[str] = []
+            if ck_file and os.path.isfile(ck_file) and os.path.getsize(ck_file) > 0:
+                fd_ck, yt_tmp_ck = tempfile.mkstemp(prefix="uztb-pipe-ck-", suffix=".txt")
+                os.close(fd_ck)
+                os.chmod(yt_tmp_ck, 0o600)
+                shutil.copyfile(ck_file, yt_tmp_ck)
+                ck_args = ["--cookies", yt_tmp_ck]
+            ejs_loc: list[str] = []
+            for node_cand in (
+                "/opt/uzenet/runtimes/node-v24.24.0/bin/node",
+                shutil.which("deno"),
+                shutil.which("node"),
+            ):
+                if node_cand and os.path.isfile(node_cand) and os.access(node_cand, os.X_OK):
+                    rt = "deno" if os.path.basename(node_cand) == "deno" else f"node:{node_cand}"
+                    ejs_loc = ["--js-runtimes", rt]
+                    break
+            yt_cmd = ytdlp_cmd + ck_args + ejs_loc + [
+                "--extractor-args", "youtube:player_client=tv_downgraded",
+                "--no-playlist", "--no-warnings", "-q",
+                "-f", "18/92/91/best[height<=360][vcodec!=none][acodec!=none]/worst",
+                "-o", "-", source,
             ]
-            if ".m3u8" not in m_in:
-                cmd += ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]
-        if start_sec > 0.0:
-            cmd += ["-ss", f"{start_sec:.3f}"]
-        cmd += ["-i", m_in]
-    audio_map = "1:a:0?" if len(media_inputs) >= 2 else "0:a:0?"
-    t_args = ["-t", f"{max_duration:.3f}"] if max_duration is not None else []
-    cmd += [
-        # Output 1: raw 128x72 RGB24 video on stdout
-        "-map", "0:v:0", "-an",
-        *t_args,
-        "-vf", vf, "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1",
-        # Output 2: raw 15734 Hz mono int16 PCM on extra fd
-        "-map", audio_map, "-vn",
-        *t_args,
-        "-ac", "1", "-af", af, "-f", "s16le", f"pipe:{a_w}",
-    ]
+            yt_proc = subprocess.Popen(yt_cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            if start_sec > 0.0:
+                cmd_loc += ["-ss", f"{start_sec:.3f}"]
+            cmd_loc += ["-i", "pipe:0"]
+            audio_map_loc = "0:a:0?"
+        else:
+            for m_in in media_inputs:
+                if m_in.startswith(("http://", "https://")):
+                    cmd_loc += ["-headers", http_headers_crlf]
+                    if ".m3u8" not in m_in:
+                        cmd_loc += ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]
+                if start_sec > 0.0:
+                    cmd_loc += ["-ss", f"{start_sec:.3f}"]
+                cmd_loc += ["-i", m_in]
+            audio_map_loc = "1:a:0?" if len(media_inputs) >= 2 else "0:a:0?"
+        t_args = ["-t", f"{max_duration:.3f}"] if max_duration is not None else []
+        cmd_loc += [
+            "-map", "0:v:0", "-an",
+            *t_args,
+            "-vf", vf, "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1",
+            "-map", audio_map_loc, "-vn",
+            *t_args,
+            "-ac", "1", "-af", af, "-f", "s16le", f"pipe:{a_w_loc}",
+        ]
+        ff_proc = subprocess.Popen(
+            cmd_loc,
+            stdin=(yt_proc.stdout if yt_proc is not None else None),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            pass_fds=(a_w_loc,),
+        )
+        if yt_proc is not None and yt_proc.stdout is not None:
+            yt_proc.stdout.close()
+        os.close(a_w_loc)
+        vq: queue.Queue[bytes | None] = queue.Queue(maxsize=128)
+        aq: queue.Queue[bytes | None] = queue.Queue(maxsize=1024)
+        vt = threading.Thread(target=_pipe_reader_worker, args=(ff_proc.stdout, frame_bytes, vq, False), daemon=True)
+        at = threading.Thread(target=_pipe_reader_worker, args=(a_r_loc, audio_pcm_bytes, aq, True), daemon=True)
+        vt.start()
+        at.start()
+        return ff_proc, yt_proc, yt_tmp_ck, vq, aq, vt, at
+
+    def _cleanup_pipeline(ff_proc, yt_proc, yt_tmp_ck, vt, at) -> None:
+        if ff_proc.poll() is None:
+            ff_proc.terminate()
+            try:
+                ff_proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                ff_proc.kill()
+        if yt_proc is not None and yt_proc.poll() is None:
+            yt_proc.terminate()
+            try:
+                yt_proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                yt_proc.kill()
+        if yt_tmp_ck:
+            try:
+                os.unlink(yt_tmp_ck)
+            except OSError:
+                pass
+        vt.join(timeout=1.0)
+        at.join(timeout=1.0)
 
     frame_bytes = in_w * in_h * 3
     audio_pcm_bytes = AUDIO_SAMPLES_PER_TICK * 2
 
-    proc = subprocess.Popen(
-        cmd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        pass_fds=(a_w,),
-    )
-    # Parent closes write end of audio pipe so reader sees EOF when ffmpeg exits
-    os.close(a_w)
-
-    # Dedicated reader threads for BOTH pipes prevent AB-BA pipe deadlocks at 160x88
-    # (42,240 B/frame > half of Linux's 64 KiB pipe buffer) on interleaved MP4s.
-    video_q: queue.Queue[bytes | None] = queue.Queue(maxsize=128)
-    audio_q: queue.Queue[bytes | None] = queue.Queue(maxsize=1024)
-    v_thread = threading.Thread(
-        target=_pipe_reader_worker,
-        args=(proc.stdout, frame_bytes, video_q, False),
-        daemon=True,
-    )
-    a_thread = threading.Thread(
-        target=_pipe_reader_worker,
-        args=(a_r, audio_pcm_bytes, audio_q, True),
-        daemon=True,
-    )
-    v_thread.start()
-    a_thread.start()
+    proc, yt_pipe_proc, yt_pipe_ck, video_q, audio_q, v_thread, a_thread = _spawn_ffmpeg_pipeline(False)
 
     tick_idx = 0
     audio_eof = False
+    prev_atype = -1
     zero_audio = bytes(audio_pcm_bytes)
 
     try:
@@ -373,6 +454,13 @@ def stream_encode_media(
                         err_txt = proc.stderr.read().decode("utf-8", "replace").strip()
                         if err_txt:
                             print(f"[PIPELINE] ffmpeg exited with 0 frames: {err_txt[-400:]}")
+                    if is_youtube and not use_ytdlp_pipe:
+                        print(f"[PIPELINE] Retrying YouTube stream via yt-dlp pipe fallback: {source}")
+                        _cleanup_pipeline(proc, yt_pipe_proc, yt_pipe_ck, v_thread, a_thread)
+                        use_ytdlp_pipe = True
+                        audio_eof = False
+                        proc, yt_pipe_proc, yt_pipe_ck, video_q, audio_q, v_thread, a_thread = _spawn_ffmpeg_pipeline(True)
+                        continue
                 break
 
             if not audio_eof:
@@ -393,15 +481,44 @@ def stream_encode_media(
                     new_vbps = max(3000.0, active_kbps * 1000.0 - audio_bps - header_bps)
                     encoder.set_target_video_bytes_per_tick(new_vbps / TICK_FPS)
 
-            vtype, vpayload, stats = encoder.encode_frame(frame_rgb)
-            sync_adpcm = (tick_idx % adpcm_sync_interval == 0)
-            apayload = adpcm.encode_chunk(pcm_i16, include_sync=sync_adpcm)
+            # Dynamic audio bitrate borrowing: hand silence (+262 B) and low-HF speech (+131 B)
+            # straight into the video VBV reservoir while staying at 15.7 kHz for music/SFX!
+            pcm_i32 = pcm_i16.astype(np.int32)
+            peak = int(np.max(np.abs(pcm_i32)))
+            bonus_vbytes = 0.0
+            if peak < 140:
+                atype = ATYPE_SILENCE
+                sync_adpcm = False
+                apayload = b""
+                bonus_vbytes = 262.0
+            else:
+                mean_abs = float(np.mean(np.abs(pcm_i32)))
+                hf_diff = float(np.mean(np.abs(np.diff(pcm_i32))))
+                hf_ratio = hf_diff / (mean_abs + 1.0)
+                if hf_ratio < 0.24 and (encoder.bucket < 10000.0 or active_kbps <= 18.0):
+                    atype = ATYPE_ADPCM4_7867
+                    sync_adpcm = (prev_atype != atype) or (tick_idx % adpcm_sync_interval == 0)
+                    pcm_half = ((pcm_i32[0::2] + pcm_i32[1::2]) >> 1).astype("<i2")
+                    apayload = adpcm.encode_chunk(pcm_half, include_sync=sync_adpcm)
+                    bonus_vbytes = 131.0
+                else:
+                    atype = ATYPE_ADPCM4_15734
+                    sync_adpcm = (prev_atype != atype) or (tick_idx % adpcm_sync_interval == 0)
+                    apayload = adpcm.encode_chunk(pcm_i16, include_sync=sync_adpcm)
+            prev_atype = atype
 
-            flags = vtype | (ATYPE_ADPCM4_15734 << ATYPE_SHIFT)
+            if bonus_vbytes > 0.0 and hasattr(encoder, "add_bonus_video_bytes"):
+                encoder.add_bonus_video_bytes(bonus_vbytes)
+
+            vtype, vpayload, stats = encoder.encode_frame(frame_rgb)
+
+            flags = vtype | (atype << ATYPE_SHIFT)
             if sync_adpcm:
                 flags |= FLAG_ADPCM_SYNC
-            if stats.mode_hires:
+            if stats.mode_hires & 1:
                 flags |= FLAG_MODE_HIRES
+            if stats.mode_hires & 2:
+                flags |= FLAG_ROW_MODES
 
             tick = AvTick(flags=flags, audio=apayload, video=vpayload)
             yield EncodedTickResult(
@@ -430,12 +547,6 @@ def stream_encode_media(
             source_rgb=None,
         )
     finally:
-        if proc.poll() is None:
-            proc.terminate()
-            try:
-                proc.wait(timeout=2)
-            except subprocess.TimeoutExpired:
-                proc.kill()
         if proc.stderr:
             try:
                 proc.stderr.close()
@@ -448,8 +559,7 @@ def stream_encode_media(
                     q.get_nowait()
                 except queue.Empty:
                     break
-        v_thread.join(timeout=1.0)
-        a_thread.join(timeout=1.0)
+        _cleanup_pipeline(proc, yt_pipe_proc, yt_pipe_ck, v_thread, a_thread)
 
 
 def _read_exact(pipe, n: int) -> bytes:

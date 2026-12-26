@@ -35,4 +35,14 @@ uint16_t uart_burst_vblank_poll(
     uint8_t requested_cmd
 );
 
+/* Flush active-video caught SRAM bytes to SPI RAM at start of bottom VBLANK (line 192) */
+uint16_t uart_burst_flush_catch(SpiRamRing *ring);
+
+/* Top-blanking (lines 9..39) second UART burst + active-video SRAM catch trigger */
+uint16_t uart_burst_top_blank_poll(
+    UartBurstState *st,
+    SpiRamRing *ring,
+    uint8_t requested_cmd
+);
+
 #endif /* UART_BURST_H */

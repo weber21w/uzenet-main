@@ -133,7 +133,15 @@ void ui_draw_text_P(uint8_t col, uint8_t row, const char *pstr, uint8_t fg_col, 
     }
 }
 
-static void format_duration(uint16_t sec, char out[6]) {
+static void format_duration(uint16_t sec, uint8_t is_twitch, char out[6]) {
+    if (sec == 0) {
+        if (is_twitch) {
+            out[0]=' '; out[1]='L'; out[2]='I'; out[3]='V'; out[4]='E'; out[5]='\0';
+        } else {
+            out[0]='-'; out[1]='-'; out[2]=':'; out[3]='-'; out[4]='-'; out[5]='\0';
+        }
+        return;
+    }
     uint16_t m = sec / 60;
     uint16_t s = sec % 60;
     if (m > 99) m = 99;
@@ -143,6 +151,61 @@ static void format_duration(uint16_t sec, char out[6]) {
     out[3] = (char)('0' + (s / 10));
     out[4] = (char)('0' + (s % 10));
     out[5] = '\0';
+}
+
+typedef struct {
+    const char *code;
+    const char *name;
+    const char *tagline;
+    uint8_t     badge_col;
+} ServiceInfoP;
+
+static const char S_C0[] PROGMEM = "yt";
+static const char S_N0[] PROGMEM = "YOUTUBE";
+static const char S_D0[] PROGMEM = "DEMO REEL, FEATURED & SEARCH";
+
+static const char S_C1[] PROGMEM = "bc";
+static const char S_N1[] PROGMEM = "BITCHUTE";
+static const char S_D1[] PROGMEM = "POPULAR FEED & SEARCH";
+
+static const char S_C2[] PROGMEM = "od";
+static const char S_N2[] PROGMEM = "ODYSEE";
+static const char S_D2[] PROGMEM = "TRENDING & SEARCH";
+
+static const char S_C3[] PROGMEM = "ia";
+static const char S_N3[] PROGMEM = "ARCHIVE.ORG";
+static const char S_D3[] PROGMEM = "CLASSICS, CARTOONS & RETRO";
+
+static const char S_C4[] PROGMEM = "pt";
+static const char S_N4[] PROGMEM = "PEERTUBE";
+static const char S_D4[] PROGMEM = "FEDERATED VIDEO NETWORK";
+
+static const char S_C5[] PROGMEM = "tw";
+static const char S_N5[] PROGMEM = "TWITCH LIVE";
+static const char S_D5[] PROGMEM = "LIVE RETRO & TOP STREAMS";
+
+static const ServiceInfoP SERVICES[UI_SERVICE_COUNT] PROGMEM = {
+    { S_C0, S_N0, S_D0, 0x07 }, /* YouTube red */
+    { S_C1, S_N1, S_D1, 0x1F }, /* BitChute orange */
+    { S_C2, S_N2, S_D2, 0xC7 }, /* Odysee magenta */
+    { S_C3, S_N3, S_D3, 0xF8 }, /* Archive cyan */
+    { S_C4, S_N4, S_D4, 0x3F }, /* PeerTube yellow */
+    { S_C5, S_N5, S_D5, 0xC5 }, /* Twitch purple */
+};
+
+const char *ui_service_code_P(uint8_t svc_idx) {
+    if (svc_idx >= UI_SERVICE_COUNT) svc_idx = 0;
+    return (const char *)pgm_read_word(&SERVICES[svc_idx].code);
+}
+
+const char *ui_service_name_P(uint8_t svc_idx) {
+    if (svc_idx >= UI_SERVICE_COUNT) svc_idx = 0;
+    return (const char *)pgm_read_word(&SERVICES[svc_idx].name);
+}
+
+static uint8_t ui_service_color(uint8_t svc_idx) {
+    if (svc_idx >= UI_SERVICE_COUNT) svc_idx = 0;
+    return pgm_read_byte(&SERVICES[svc_idx].badge_col);
 }
 
 typedef struct {
@@ -173,15 +236,12 @@ static const PresetEntryP STARTER_PRESETS[6] PROGMEM = {
     { P_ID5, P_T5, 1684 },
 };
 
-void ui_init(UiState *ui) {
-    memset(ui, 0, sizeof(*ui));
-    ui->screen = UI_SCREEN_RESULTS;
-    ui->dirty = 1;
+void ui_load_yt_presets(UiState *ui) {
+    ui->result_count = 6;
+    ui->selected_idx = 0;
+    ui->mini_thumb_valid = 0;
     strcpy_P(ui->query, PSTR("GAME SACK"));
     ui->query_len = 9;
-    strcpy_P(ui->status_msg, PSTR("READY - 192/224X144 HD MODE"));
-
-    ui->result_count = 6;
     for (uint8_t i = 0; i < 6; i++) {
         const char *pid = (const char *)pgm_read_word(&STARTER_PRESETS[i].id);
         const char *pt  = (const char *)pgm_read_word(&STARTER_PRESETS[i].title);
@@ -189,6 +249,15 @@ void ui_init(UiState *ui) {
         strcpy_P(ui->results[i].title, pt);
         ui->results[i].duration_sec = pgm_read_word(&STARTER_PRESETS[i].dur);
     }
+}
+
+void ui_init(UiState *ui) {
+    memset(ui, 0, sizeof(*ui));
+    ui->screen = UI_SCREEN_SERVICES;
+    ui->service_idx = SVC_YOUTUBE;
+    ui->dirty = 1;
+    ui_load_yt_presets(ui);
+    strcpy_P(ui->status_msg, PSTR("READY - SELECT A SERVICE"));
 }
 
 void ui_set_status_P(UiState *ui, const char *pmsg) {
@@ -209,14 +278,106 @@ static void trow_flush_cursor(uint8_t row, const UiState *ui) {
     trow_flush(row);
 }
 
-static void redraw_results(const UiState *ui) {
-    /* Row 0: Branded header (48 cols) */
+static void trow_flush_keep_mini(uint8_t row, const UiState *ui) {
+    if (ui->mouse_active && ui->mouse_row == row && ui->mouse_col < UI_COLS) {
+        uint8_t c = ui->mouse_col;
+        if (c < 2u || c >= 24u) {
+            g_ui_trow[0][c * 2u + 0] = COL_HDR_FG;
+            g_ui_trow[0][c * 2u + 1] = COL_BRAND_FG;
+            g_ui_trow[1][c * 2u + 0] = COL_HDR_FG;
+            g_ui_trow[1][c * 2u + 1] = COL_BRAND_FG;
+        }
+    }
+    /* Write cols 0..1 and cols 24..47 only, preserving the 88x48 inline thumbnail in cols 2..23! */
+    for (uint8_t sub = 0; sub < 2u; sub++) {
+        uint8_t by = (uint8_t)(row * 2u + sub);
+        uint32_t base = SPIRAM_FB_BASE + (uint32_t)by * ROW_BYTES;
+        const uint8_t *r = g_ui_trow[sub];
+        spiram_raw_write(base,            r,            4u);
+        spiram_raw_write(base + 48u,      r + 48u,      48u);
+        spiram_raw_write(base + 96u,      r + 96u,      2u);
+        spiram_raw_write(base + 96u + 24u, r + 96u + 24u, 24u);
+        spiram_raw_write(base + 144u,     r + 144u,     2u);
+        spiram_raw_write(base + 144u + 24u, r + 144u + 24u, 24u);
+    }
+}
+
+static void redraw_services(const UiState *ui) {
+    /* Row 0: Branded header */
     trow_fill(COL_HDR_FG, COL_HDR_BG);
     trow_text_P(1,  PSTR("UZENET"), COL_HDR_FG, COL_HDR_BG);
     trow_text_P(7,  PSTR("TUBE"), COL_BRAND_FG, COL_HDR_BG);
     trow_text_P(12, PSTR("HD224"), COL_KEY_SEL_BG, COL_HDR_BG);
-    trow_text_P(19, PSTR("Q:"), COL_DIM_FG, COL_HDR_BG);
-    trow_text(21, ui->query, COL_ACCENT_FG, COL_HDR_BG);
+    trow_text_P(33, PSTR("SELECT SERVICE"), COL_ACCENT_FG, COL_HDR_BG);
+    trow_flush_cursor(0, ui);
+
+    /* Row 1: blank */
+    trow_fill(COL_TEXT_FG, COL_BG_DARK);
+    trow_flush_cursor(1, ui);
+
+    /* Row 2: Subtitle */
+    trow_fill(COL_TEXT_FG, COL_BG_DARK);
+    trow_text_P(2, PSTR("CHOOSE A VIDEO SERVICE:"), COL_HDR_FG, COL_BG_DARK);
+    trow_flush_cursor(2, ui);
+
+    /* Row 3: blank */
+    trow_fill(COL_TEXT_FG, COL_BG_DARK);
+    trow_flush_cursor(3, ui);
+
+    /* Rows 4..9: 6 video services */
+    for (uint8_t i = 0; i < UI_SERVICE_COUNT; i++) {
+        uint8_t row = (uint8_t)(4 + i);
+        uint8_t sel = (i == ui->service_idx);
+        uint8_t bg  = sel ? COL_SEL_BG : COL_BG_DARK;
+        uint8_t fg  = sel ? COL_SEL_FG : COL_TEXT_FG;
+        uint8_t bcol = sel ? COL_SEL_FG : ui_service_color(i);
+        const char *sname = ui_service_name_P(i);
+        const char *stag  = (const char *)pgm_read_word(&SERVICES[i].tagline);
+
+        trow_fill(fg, bg);
+        trow_char(2, sel ? '>' : (char)('1' + i), fg, bg);
+        trow_text_P(4, sname, bcol, bg);
+        trow_text_P(17, stag, sel ? COL_SEL_FG : COL_DIM_FG, bg);
+        trow_flush_cursor(row, ui);
+    }
+
+    /* Rows 10..14: Helpful hints */
+    for (uint8_t r = 10; r <= 14; r++) {
+        trow_fill(COL_TEXT_FG, COL_BG_DARK);
+        if (r == 11) {
+            trow_text_P(2, PSTR("PRESS A TO BROWSE OR Y TO SEARCH DIRECTLY."), COL_DIM_FG, COL_BG_DARK);
+        } else if (r == 12) {
+            trow_text_P(2, PSTR("PRESS B IN ANY LIST TO SWITCH SERVICES."), COL_DIM_FG, COL_BG_DARK);
+        }
+        trow_flush_cursor(r, ui);
+    }
+
+    /* Row 15: Live status line */
+    trow_fill(COL_KEY_SEL_BG, COL_BG_DARK);
+    trow_text(2, ui->status_msg, COL_KEY_SEL_BG, COL_BG_DARK);
+    trow_flush_cursor(15, ui);
+
+    /* Row 16: spacer */
+    trow_fill(COL_TEXT_FG, COL_BG_DARK);
+    trow_flush_cursor(16, ui);
+
+    /* Row 17: Footer */
+    trow_fill(COL_FOOTER_FG, COL_FOOTER_BG);
+    trow_text_P(2, PSTR("UP/DN:PICK      A:OPEN      Y:SEARCH"), COL_FOOTER_FG, COL_FOOTER_BG);
+    trow_flush_cursor(17, ui);
+}
+
+static void redraw_results(const UiState *ui) {
+    /* Row 0: Branded header with active service badge (48 cols) */
+    trow_fill(COL_HDR_FG, COL_HDR_BG);
+    trow_text_P(1, PSTR("UZENET"), COL_HDR_FG, COL_HDR_BG);
+    trow_text_P(8, ui_service_name_P(ui->service_idx), ui_service_color(ui->service_idx), COL_HDR_BG);
+    trow_text_P(20, PSTR("Q:"), COL_DIM_FG, COL_HDR_BG);
+    if (ui->query[0]) {
+        trow_text(22, ui->query, COL_ACCENT_FG, COL_HDR_BG);
+    } else {
+        trow_text_P(22, PSTR("FEATURED"), COL_ACCENT_FG, COL_HDR_BG);
+    }
     trow_flush_cursor(0, ui);
 
     /* Row 1: blank spacer */
@@ -224,6 +385,7 @@ static void redraw_results(const UiState *ui) {
     trow_flush_cursor(1, ui);
 
     /* Rows 2..8: Video list (31-char title + 5-char MM:SS cleanly spaced across 48 cols!) */
+    uint8_t is_tw = (ui->service_idx == SVC_TWITCH) ? 1u : 0u;
     for (uint8_t i = 0; i < UI_MAX_RESULTS; i++) {
         uint8_t row = (uint8_t)(2 + i);
         if (i < ui->result_count) {
@@ -238,18 +400,56 @@ static void redraw_results(const UiState *ui) {
                 trow_char((uint8_t)(3 + c), t[c], fg, bg);
             }
             char dur[6];
-            format_duration(ui->results[i].duration_sec, dur);
-            trow_text(42, dur, sel ? COL_SEL_FG : COL_DIM_FG, bg);
+            format_duration(ui->results[i].duration_sec, is_tw, dur);
+            trow_text(42, dur, sel ? COL_SEL_FG : (is_tw && ui->results[i].duration_sec == 0 ? COL_BRAND_FG : COL_DIM_FG), bg);
         } else {
             trow_fill(COL_TEXT_FG, COL_BG_DARK);
         }
         trow_flush_cursor(row, ui);
     }
 
-    /* Rows 9..14: spacious blank area */
-    trow_fill(COL_TEXT_FG, COL_BG_DARK);
+    /* Rows 9..14: Inline 88x48 cursor thumbnail (cols 2..23) + selected video info card (cols 25..47) */
+    const UzenetTubeSearchEntry *cur =
+        (ui->selected_idx < ui->result_count) ? &ui->results[ui->selected_idx] : 0;
     for (uint8_t r = 9; r <= 14; r++) {
-        trow_flush_cursor(r, ui);
+        trow_fill(COL_TEXT_FG, COL_BG_DARK);
+        if (!ui->mini_thumb_valid) {
+            for (uint8_t c = 2; c < 24; c++) {
+                trow_char(c, ' ', COL_DIM_FG, COL_FOOTER_BG);
+            }
+            if (r == 11) {
+                trow_text_P(6, PSTR("PREVIEW..."), COL_DIM_FG, COL_FOOTER_BG);
+            }
+        }
+        if (cur) {
+            if (r == 9) {
+                for (uint8_t c = 0; c < 22 && cur->title[c]; c++) {
+                    trow_char((uint8_t)(25 + c), cur->title[c], COL_HDR_FG, COL_BG_DARK);
+                }
+            } else if (r == 10) {
+                uint8_t len = (uint8_t)strlen(cur->title);
+                if (len > 22) {
+                    for (uint8_t c = 22; c < len && c < 31; c++) {
+                        trow_char((uint8_t)(25 + (c - 22)), cur->title[c], COL_HDR_FG, COL_BG_DARK);
+                    }
+                }
+            } else if (r == 11) {
+                char dur[6];
+                format_duration(cur->duration_sec, is_tw, dur);
+                trow_text_P(25, PSTR("TIME: "), COL_DIM_FG, COL_BG_DARK);
+                trow_text(31, dur, COL_ACCENT_FG, COL_BG_DARK);
+            } else if (r == 12) {
+                trow_text_P(25, PSTR("ID: "), COL_DIM_FG, COL_BG_DARK);
+                trow_text(29, cur->video_id, COL_DIM_FG, COL_BG_DARK);
+            } else if (r == 14) {
+                trow_text_P(25, PSTR("A:PLAY  X:FULL THUMB"), COL_KEY_SEL_BG, COL_BG_DARK);
+            }
+        }
+        if (ui->mini_thumb_valid) {
+            trow_flush_keep_mini(r, ui);
+        } else {
+            trow_flush_cursor(r, ui);
+        }
     }
 
     /* Row 15: Live status line */
@@ -263,14 +463,15 @@ static void redraw_results(const UiState *ui) {
 
     /* Row 17: Footer key hints */
     trow_fill(COL_FOOTER_FG, COL_FOOTER_BG);
-    trow_text_P(2, PSTR("A:PLAY    X:THUMB    Y:SEARCH YOUTUBE"), COL_FOOTER_FG, COL_FOOTER_BG);
+    trow_text_P(2, PSTR("A:PLAY  X:THUMB  Y:SEARCH  B:SERVICE"), COL_FOOTER_FG, COL_FOOTER_BG);
     trow_flush_cursor(17, ui);
 }
 
 static void redraw_keyboard(const UiState *ui) {
     /* Row 0: Header */
     trow_fill(COL_HDR_FG, COL_HDR_BG);
-    trow_text_P(2, PSTR("SEARCH YOUTUBE"), COL_HDR_FG, COL_HDR_BG);
+    trow_text_P(2, PSTR("SEARCH "), COL_HDR_FG, COL_HDR_BG);
+    trow_text_P(9, ui_service_name_P(ui->service_idx), ui_service_color(ui->service_idx), COL_HDR_BG);
     trow_text_P(38, PSTR("START:GO"), COL_ACCENT_FG, COL_HDR_BG);
     trow_flush_cursor(0, ui);
 
@@ -365,7 +566,9 @@ void ui_draw_buffering_screen(const UiState *ui) {
 
 void ui_redraw(UiState *ui) {
     if (!ui->dirty) return;
-    if (ui->screen == UI_SCREEN_RESULTS) {
+    if (ui->screen == UI_SCREEN_SERVICES) {
+        redraw_services(ui);
+    } else if (ui->screen == UI_SCREEN_RESULTS) {
         redraw_results(ui);
     } else if (ui->screen == UI_SCREEN_KEYBOARD) {
         redraw_keyboard(ui);
@@ -397,13 +600,15 @@ UiAction ui_handle_input(UiState *ui, const SnesPadState *pad) {
             ui->mouse_active = 1;
             ui->mouse_col = mc;
             ui->mouse_row = mr;
-            if (ui->screen == UI_SCREEN_RESULTS && mr >= 2 && mr < (uint8_t)(2 + ui->result_count)) {
+            if (ui->screen == UI_SCREEN_SERVICES && mr >= 4 && mr < (uint8_t)(4 + UI_SERVICE_COUNT)) {
+                ui->service_idx = (uint8_t)(mr - 4);
+            } else if (ui->screen == UI_SCREEN_RESULTS && mr >= 2 && mr < (uint8_t)(2 + ui->result_count)) {
                 ui->selected_idx = (uint8_t)(mr - 2);
             } else if (ui->screen == UI_SCREEN_KEYBOARD && mr >= 5 && mr <= 8) {
                 ui->kb_row = (uint8_t)(mr - 5);
                 ui->kb_col = kb_col_from_cell_x(mc);
             }
-            if (ui->screen == UI_SCREEN_RESULTS || ui->screen == UI_SCREEN_KEYBOARD) {
+            if (ui->screen == UI_SCREEN_SERVICES || ui->screen == UI_SCREEN_RESULTS || ui->screen == UI_SCREEN_KEYBOARD) {
                 ui->dirty = 1;
             }
         }
@@ -414,9 +619,62 @@ UiAction ui_handle_input(UiState *ui, const SnesPadState *pad) {
 
     if (p == 0 && k == 0 && mb == 0) return UI_ACTION_NONE;
 
+    if (ui->screen == UI_SCREEN_SERVICES) {
+        if (mb & MOUSE_BTN_LEFT) {
+            if (ui->mouse_row >= 4 && ui->mouse_row < (uint8_t)(4 + UI_SERVICE_COUNT)) {
+                ui->service_idx = (uint8_t)(ui->mouse_row - 4);
+                p |= BTN_A;
+            } else if (ui->mouse_row == 17 && ui->mouse_col >= 28) {
+                p |= BTN_Y;
+            } else if (ui->mouse_row == 17 && ui->mouse_col >= 16) {
+                p |= BTN_A;
+            }
+        }
+        if (k >= '1' && k < (uint8_t)('1' + UI_SERVICE_COUNT)) {
+            ui->service_idx = (uint8_t)(k - '1');
+            p |= BTN_A;
+        } else if (k == KEY_UP) p |= BTN_UP;
+        else if (k == KEY_DOWN) p |= BTN_DOWN;
+        else if (k == KEY_ENTER) p |= BTN_A;
+        else if (k == '/' || k == 'Y' || k == 'F') p |= BTN_Y;
+
+        if ((p & BTN_UP) && ui->service_idx > 0) {
+            ui->service_idx--;
+            ui->dirty = 1;
+        } else if ((p & BTN_DOWN) && ui->service_idx + 1 < UI_SERVICE_COUNT) {
+            ui->service_idx++;
+            ui->dirty = 1;
+        } else if (p & BTN_Y) {
+            ui->query[0] = '\0';
+            ui->query_len = 0;
+            ui->screen = UI_SCREEN_KEYBOARD;
+            ui->dirty = 1;
+        } else if (p & (BTN_A | BTN_START)) {
+            ui->mini_thumb_valid = 0;
+            ui->screen = UI_SCREEN_RESULTS;
+            ui->dirty = 1;
+            if (ui->service_idx == SVC_YOUTUBE) {
+                ui_load_yt_presets(ui);
+                return UI_ACTION_NONE;
+            }
+            ui->result_count = 0;
+            ui->selected_idx = 0;
+            ui->query[0] = '\0';
+            ui->query_len = 0;
+            return UI_ACTION_BROWSE_SERVICE;
+        }
+        return UI_ACTION_NONE;
+    }
+
     if (ui->screen == UI_SCREEN_RESULTS) {
         /* Mouse clicks on Results screen */
         if (mb & MOUSE_BTN_LEFT) {
+            if (ui->mouse_row == 0 && ui->mouse_col < 19) {
+                ui->screen = UI_SCREEN_SERVICES;
+                ui->mini_thumb_valid = 0;
+                ui->dirty = 1;
+                return UI_ACTION_NONE;
+            }
             if (ui->mouse_row == 0 && ui->mouse_col >= 19) {
                 ui->screen = UI_SCREEN_KEYBOARD;
                 ui->dirty = 1;
@@ -428,12 +686,18 @@ UiAction ui_handle_input(UiState *ui, const SnesPadState *pad) {
                 return UI_ACTION_PLAY;
             }
             if (ui->mouse_row == 17) {
-                if (ui->mouse_col >= 23) {
+                if (ui->mouse_col >= 29) {
+                    ui->screen = UI_SCREEN_SERVICES;
+                    ui->mini_thumb_valid = 0;
+                    ui->dirty = 1;
+                    return UI_ACTION_NONE;
+                }
+                if (ui->mouse_col >= 19) {
                     ui->screen = UI_SCREEN_KEYBOARD;
                     ui->dirty = 1;
                     return UI_ACTION_NONE;
                 }
-                if (ui->mouse_col >= 12 && ui->result_count > 0) {
+                if (ui->mouse_col >= 10 && ui->result_count > 0) {
                     ui->screen = UI_SCREEN_THUMB;
                     ui->dirty = 1;
                     return UI_ACTION_FETCH_THUMB;
@@ -459,12 +723,17 @@ UiAction ui_handle_input(UiState *ui, const SnesPadState *pad) {
         else if (k == KEY_ENTER) p |= BTN_A;
         else if (k == 'X' || k == 'T') p |= BTN_X;
         else if (k == '/' || k == 'Y' || k == 'F' || k == KEY_TAB) p |= BTN_Y;
+        else if (k == KEY_ESC || k == KEY_BACKSPACE || k == 'B') p |= BTN_B;
 
         if ((p & BTN_UP) && ui->selected_idx > 0) {
             ui->selected_idx--;
             ui->dirty = 1;
         } else if ((p & BTN_DOWN) && ui->selected_idx + 1 < ui->result_count) {
             ui->selected_idx++;
+            ui->dirty = 1;
+        } else if (p & (BTN_B | BTN_SELECT)) {
+            ui->screen = UI_SCREEN_SERVICES;
+            ui->mini_thumb_valid = 0;
             ui->dirty = 1;
         } else if (p & BTN_Y) {
             ui->screen = UI_SCREEN_KEYBOARD;
@@ -494,7 +763,7 @@ UiAction ui_handle_input(UiState *ui, const SnesPadState *pad) {
     if (ui->screen == UI_SCREEN_KEYBOARD) {
         /* Direct PS/2 Keyboard typing (instant YouTube query entry!) */
         if (k == KEY_ESC) {
-            ui->screen = UI_SCREEN_RESULTS;
+            ui->screen = (ui->result_count > 0) ? UI_SCREEN_RESULTS : UI_SCREEN_SERVICES;
             ui->dirty = 1;
             return UI_ACTION_NONE;
         }
@@ -525,7 +794,7 @@ UiAction ui_handle_input(UiState *ui, const SnesPadState *pad) {
                 ui->query[--ui->query_len] = '\0';
                 ui->dirty = 1;
             } else {
-                ui->screen = UI_SCREEN_RESULTS;
+                ui->screen = (ui->result_count > 0) ? UI_SCREEN_RESULTS : UI_SCREEN_SERVICES;
                 ui->dirty = 1;
             }
             return UI_ACTION_NONE;
@@ -538,7 +807,7 @@ UiAction ui_handle_input(UiState *ui, const SnesPadState *pad) {
             }
             if (ui->mouse_row == 17) {
                 if (ui->mouse_col >= 30) {
-                    ui->screen = UI_SCREEN_RESULTS;
+                    ui->screen = (ui->result_count > 0) ? UI_SCREEN_RESULTS : UI_SCREEN_SERVICES;
                     ui->dirty = 1;
                     return UI_ACTION_NONE;
                 }
@@ -570,7 +839,7 @@ UiAction ui_handle_input(UiState *ui, const SnesPadState *pad) {
         if (p & BTN_RIGHT) { ui->kb_col = (ui->kb_col == 9) ? 0 : (uint8_t)(ui->kb_col + 1); ui->dirty = 1; }
 
         if (p & BTN_SELECT) {
-            ui->screen = UI_SCREEN_RESULTS;
+            ui->screen = (ui->result_count > 0) ? UI_SCREEN_RESULTS : UI_SCREEN_SERVICES;
             ui->dirty = 1;
             return UI_ACTION_NONE;
         }

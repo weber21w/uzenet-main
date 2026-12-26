@@ -36,17 +36,25 @@
 #define SD_CS_DDR       DDRD
 #define SD_CS_BIT       6
 
-/* ==================== Clock-Matched UART0 Presets (U2X0 = 1) ==================== */
-/* F_CPU / (8 * (UBRR0 + 1)) matched to ESP8266 80 MHz integer divisors */
-#define UBRR_115200     30  /* 115,469 baud (+0.23% err) - boot/control fallback */
+/* ==================== Clock-Matched UART0 Presets ==================== */
+/* U2X0 = 0 (16x RX oversampling): F_CPU / (16 * (UBRR0 + 1)) */
+#define UBRR_9600_1X    185 /* 9,622 baud (+0.23% err) - real ESP8266 boot default */
+#define UBRR_597K_1X    2   /* 596,591 baud (+0.07% err, 16x sampling, 1.68 us eye) */
+#define UBRR_895K_1X    1   /* 894,886 baud (+0.45% err, 16x sampling, 1.12 us eye) */
+#define UBRR_1790K_1X   0   /* 1,789,773 baud (-0.67% err, 16x sampling, 559 ns eye) */
+
+/* U2X0 = 1 (8x RX oversampling): F_CPU / (8 * (UBRR0 + 1)) */
+#define UBRR_115200     30  /* 115,469 baud (+0.23% err) - boot/control default */
 #define UBRR_447K       7   /* 447,443 baud (-0.11% err vs ESP 80M/179) */
 #define UBRR_895K       3   /* 894,886 baud (+0.45% err vs ESP 80M/89)  */
 #define UBRR_1193K      2   /* 1,193,182 baud (+0.07% err vs ESP 80M/67) */
-#define UBRR_1790K      1   /* 1,789,773 baud (-0.67% err vs ESP 80M/45) [FALLBACK] */
+#define UBRR_1790K      1   /* 1,789,773 baud (-0.67% err vs ESP 80M/45) */
 #define UBRR_3580K      0   /* 3,579,545 baud (+1.59% err vs ESP 80M/22) [TURBO] */
 
 #define UZENETTUBE_DEFAULT_UBRR UBRR_1790K
 #define UZENETTUBE_DEFAULT_BAUD 1789772UL
+#define UZENETTUBE_SAFE_BAUD    894886UL
+#define UZENETTUBE_MID_BAUD     596591UL
 #define UZENETTUBE_TURBO_UBRR   UBRR_3580K
 #define UZENETTUBE_TURBO_BAUD   3579545UL
 
@@ -94,7 +102,8 @@
 #define VTYPE_MASK              0x03
 #define VTYPE_SKIP              0x00
 #define VTYPE_KEYFRAME          0x01
-#define VTYPE_DELTA_MASK        0x02
+#define VTYPE_DELTA_COMPACT     0x02
+#define VTYPE_DELTA_MASK        0x02  /* legacy alias */
 #define VTYPE_DELTA_LIST        0x03
 
 #define ATYPE_SHIFT             2
@@ -105,8 +114,13 @@
 #define ATYPE_SILENCE           0x03
 
 #define FLAG_ADPCM_SYNC         0x10
-#define FLAG_MODE_HIRES         0x20  /* 0 = 192x144 4x4 CCC, 1 = 224x144 8x4 Hi-Res CCC */
+#define FLAG_MODE_HIRES         0x20  /* Legacy whole-frame mode bit (0=192x144, 1=224x144) */
+#define FLAG_ROW_MODES          0x40  /* Per-row 5-byte mode bitmask present (Mode 0/1 mixing!) */
 #define FLAG_EOS                0x80
+
+#define ROW_MODE_MASK_BYTES     5     /* 36 rows -> 5 bytes (bit by = 1 for Mode 1 224x144) */
+#define DELTA_FLAG_PAN          0x80  /* Compact delta has 1-byte packed (dy:4, dx:4) pan */
+#define DELTA_FLAG_ROW_MODES    0x40  /* Compact delta has 5-byte row_mode_mask update */
 
 /* AVR <-> ESP8266 VBLANK Burst Protocol */
 #define BURST_MAGIC             0xA5
@@ -151,31 +165,58 @@ typedef struct {
 /* Matches cuzebox-ex/third_party/uzenet/include/uzenet_coproc.h & un_mux_core.h */
 #define UCP_SYNC_MAGIC          0xA5
 #define UCP_SYNC_SHORT          0xA6
+#define UCP_FLAG_NO_ACK         0x01
+#define UCP_FLAG_NO_CRC         0x04
+#define UCP_CMD_PING            0x01
 #define UCP_CMD_SET_BAUD        0x14
 #define UCP_CMD_UMX_IO          0x60
 #define UCP_CMD_EXIT            0xFF
+#define UCP_RSP_PONG            0x81
 #define UCP_RSP_ACK             0x82
 #define UCP_RSP_UMX_IO          0xE0
+#define UCP_EXT_CAP_UMX_V2      0x80
 
 #define UCP_UMX_OP_POLL         0
 #define UCP_UMX_OP_OPEN         1
 #define UCP_UMX_OP_CLOSE        2
 #define UCP_UMX_OP_RESET        3
 #define UCP_UMX_OP_SEND         4
+#define UCP_UMX_OP_START        5
+#define UCP_UMX_OP_STOP         6
+#define UCP_UMX_OP_DRAIN        7
+#define UCP_UMX_OP_S1_CFG       8
+#define UCP_UMX_S1_RING         0x01
+#define UCP_UMX_S1_LZ4          0x02
+
+#define UCP_UMX_SVC_RPC         4
+#define UCP_UMX_SVC_AUDIO       5
 
 #define UCP_UMX_TYPE_DATA       0x03
 #define UCP_UMX_FLAG_UNRELIABLE 0x01
 #define UCP_UMX_CTRL_CREDIT     0x20
 #define UCP_UMX_CTRL_S0_PULL    0x21
 #define UCP_UMX_CTRL_RATE       0x22
+#define UCP_UMX_CTRL_S0_MTU     0x23
 
 /* Official UzeNet ROM Identity (UZROMID1 + 8-byte ASCII ID + uint32_le build) */
 #define UZENETTUBE_ROM_ID       "UZTUBE01"
-#define UZENETTUBE_BUILD_NUM    28UL
+#define UZENETTUBE_BUILD_NUM    27UL
 
-/* Default UMX1 server endpoint (override via CFLAGS for local testing) */
+/* Default UMX1 server endpoint (binary PA7 COPROC_UMX_OP_START + /try/ fallback) */
 #ifndef UZENETTUBE_UMX_HOST
-#define UZENETTUBE_UMX_HOST     "uzenet.us"
+#define UZENETTUBE_UMX_HOST     "54.91.103.195"
+#endif
+#ifndef UZENETTUBE_UMX_IP0
+#define UZENETTUBE_UMX_IP0      54u
+#define UZENETTUBE_UMX_IP1      91u
+#define UZENETTUBE_UMX_IP2      103u
+#define UZENETTUBE_UMX_IP3      195u
+#endif
+#ifndef UZENETTUBE_UMX_PORT_U16
+#define UZENETTUBE_UMX_PORT_U16 8444u
+#endif
+#ifndef UZENETTUBE_UMX_SID_U32
+#define UZENETTUBE_UMX_SID_U32  0x555A5442UL
 #endif
 #ifndef UZENETTUBE_UMX_PORT
 #define UZENETTUBE_UMX_PORT     "8444"
