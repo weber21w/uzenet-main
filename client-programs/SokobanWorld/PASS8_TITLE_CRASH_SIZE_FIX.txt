@@ -1,0 +1,51 @@
+Sokoban World Pass 8 - title sprites, selection crash, and flash size
+====================================================================
+
+Runtime fixes
+-------------
+- MainMenu explicitly returns Mode 3 to zero user-reserved RAM tiles and enables
+  sprite processing before the five 16x16 Sokoban title sprites are submitted.
+  This preserves the original title-pushing animation after editor/demo modes.
+- EpisodeSelect and EngineInit normalize the same Mode 3 state at their GUI
+  boundaries.
+- ClearSprites no longer writes 32 sprite descriptors when MAX_SPRITES is 20;
+  it hides exactly MAX_SPRITES entries.
+- Stock levels no longer stage their 113-byte record in ram_tiles[]. They are
+  opened from SOKOWRLD.DAT and decoded directly as fourteen 8-byte packed rows.
+  This removes normal stock-level loading from the Mode-3 RAM-tile reservation
+  system entirely.
+
+Audio/flash reductions
+----------------------
+- Sokoban already used a project-local data/sounds.inc through MIXER_WAVES.
+- Removed the unused fifth 256-byte waveform page. Original wave 4 is now wave 3
+  and every patch reference is remapped accordingly: 256 flash bytes saved.
+- Duplicate/empty patch command streams now share canonical arrays while the
+  original 42-entry patch-number table remains intact: 111 stream bytes saved.
+- NO_PC_SLIDE and NO_PC_LOOP are enabled because no Sokoban patch uses those
+  commands. Tremolo remains enabled because it is used.
+- NO_CHAN_EXPRESSION is enabled; the compressed STREAM music contains no retained
+  expression controller commands.
+- AVR-GCC LTO and linker relaxation are enabled in addition to the existing -Os,
+  function/data sections, and --gc-sections.
+
+Build/data behavior
+-------------------
+- SOKOWRLD.DAT remains format v3 (29184 bytes). No custom-level migration is
+  required from Pass 7.
+- Stock levels and solution data remain SD-backed; custom slots remain writable.
+- resources/icon.png / icon.raw and gameinfo icon=../resources/icon.raw remain.
+
+Validation performed here
+-------------------------
+- make check: PASS
+- 20,000 randomized mouse BFS cases: PASS
+- both stock episode packs + both solution packs + custom-slot layout: PASS
+- 42 patch ABI entries: PASS; current 26 unique backing patch streams
+- all 42 old/new patch command streams compared semantically after wave 4->3
+  remapping: exact match
+- custom wavetable: exactly 4 x 256 bytes
+- title/episode RAM-tile reset and stock direct-row loader checks: PASS
+
+The final AVR-GCC 5.4 link/size and CUzeBox/hardware behavior must be verified in
+an actual Uzebox checkout. Run: make clean && make

@@ -1,0 +1,34 @@
+Sokoban World PFF/mouse/editor Pass 4
+====================================
+
+Build/API fixes
+---------------
+- Use the kernel's existing MOUSE_SIGNATURE instead of redefining it.
+- TriggerFx calls use the current 3-argument Uzebox API with retrig=false.
+- FadeIn calls use the current 2-argument API; legacy behavior is non-blocking
+  (blocking=false) except at the original explicitly-blocking call sites.
+- Reduced LoadLevel calls now consistently pass (skiptoprow, skipsong).
+- LoadCustomLevel calls consistently pass (slot, skiptoprow, skipsong).
+- PutSprite mouse-cursor calls now pass flip=false.
+- Removed the obsolete sixth DrawOpeningMenu argument left at InGameMenu.
+- Removed unused DrawRamTileLine helper.
+
+Title integration fix
+---------------------
+The four-item title menu had inherited the old two-item toggle/routing logic.
+UP/DOWN now select all four entries, and START routes to:
+  NEW GAME  -> stock level selector
+  CONTINUE  -> stock level selector at first incomplete level
+  CUSTOM    -> custom level selector
+  EDITOR    -> editor
+
+Regression tests
+----------------
+`make check` runs:
+- tools/verify_call_arity.py
+- tools/verify_mouse_input.py
+- tests/test_custom_levels.py
+
+Stock levels remain compiled in flash. SOKOEDIT.DAT stores only custom levels.
+
+NOTE: PASS5 supersedes the stock-level statement above; stock Maps[] data is now in SOKOWRLD.DAT.

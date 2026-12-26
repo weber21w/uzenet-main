@@ -1,0 +1,64 @@
+Sokoban World mouse controls
+============================
+
+Controller timing
+-----------------
+The kernel SNES mouse reader is not used. The Makefile sets
+CONTROLLERS_VSYNC_READ=0 and SOKOWRLD.c reads the controller bus directly with
+the UzeVBP latch/clock cadence that has been used for Hyperkin mouse testing.
+A normal SNES joypad remains supported by the same slower read. The protocol
+contract matches the hardware-tested UzeVBP/Toorum reader: mouse signature
+0x8000, left button 0x0100, right button 0x0200, with sign/magnitude Y/X in
+the extended word.
+
+Gameplay
+--------
+- Move the mouse: move the 8x8 pointer.
+- Left-click an empty floor/target square: find the shortest route to it while
+  treating walls and every crate as impassable. The route therefore cannot
+  accidentally push a crate.
+- Left-click a crate: only accepted when Sokoban is already directly adjacent
+  to that crate. This requests exactly one push in the crate's direction.
+- Invalid/unreachable destination or impossible requested push: play the short
+  reject sound and do not alter the route/map.
+- Right-click: cancel the remaining automatic route. If Sokoban is between two
+  cells, the current single-cell move is allowed to finish safely.
+- A new left-click during a route cancels the old remainder and is processed
+  after the current cell move finishes.
+- Joypad directional/start/select input immediately cancels mouse autopilot.
+
+Dual-port single-player input
+-----------------------------
+Either controller socket can control the game. Joypad reports from P1 and P2 are
+merged into one logical player, while a mouse can be present on either port at
+the same time. This allows P1 joypad + P2 mouse, P1 mouse + P2 joypad, P2-only
+joypad, or ordinary P1-only play without changing modes.
+
+Menus
+-----
+The existing menus were not redesigned around a pointer in this pass. For
+mouse-only use, mouse motion is translated to menu D-pad movement, left click
+acts as START/select, and right click acts as SELECT/back where supported.
+
+Memory
+------
+The 15x14 BFS uses 420 transient bytes in ram_tiles[] (210-byte queue +
+210-byte parent map). Those seven RAM tiles are reserved only while a route is
+being calculated. The completed route is packed to two bits per move in at most
+53 bytes, so only one RAM tile remains reserved while Sokoban auto-walks. This
+keeps the route safe from the Mode 3 sprite blitter without permanently taking
+a large block of sprite RAM tiles. Persistent mouse state remains small. The
+cursor adds one 64-byte ROM sprite tile.
+
+Editor
+------
+The same UzeVBP-timed mouse reader is reused by the PFF level editor.
+Right click opens a quick toolbox; one click on a brush name selects it and returns
+to the map. GFX, MUSIC, TOOL and SLOT have visible L/R mouse controls. MUSIC DEF
+follows GFX; tracks 1..5 may be selected explicitly.
+
+PAINT places one cell per left click. RECT uses the first left click as one corner,
+shows a flashing checkerboard preview while the pointer moves, then fills the
+inclusive rectangle on the second click. Right click cancels a pending rectangle.
+PLAYER is paint-only.
+

@@ -1,0 +1,29 @@
+Sokoban World pass 5: stock levels moved to SD
+================================================
+
+- The selected 50-level Maps[] array is no longer linked into AVR flash.
+- Both original 50-level packs are packed at build time into SOKOWRLD.DAT.
+- Each stock level remains byte-for-byte in the original 113-byte compressed format.
+- Episode 1 stock region begins at byte 512.
+- Episode 2 stock region begins at byte 6656.
+- Writable custom slots begin at byte 12800.
+- Total SOKOWRLD.DAT size is 19456 bytes.
+- The game never writes to either stock region.
+- Existing EEPROM completion/par handling and demo data remain in flash and unchanged.
+- make clean does not remove SOKOWRLD.DAT.
+- make reset-custom-data explicitly rebuilds the stock regions and clears custom slots.
+
+Flash expectation
+-----------------
+The former Maps[] array is 50 * 113 = 5650 bytes. Removing it should recover roughly
+5.65 KiB of flash, minus the small PFF stock-read helper. Against the user's reported
+3764-byte link overflow, this should restore about 1.8 KiB of headroom before the
+loader-code delta. The real avr-gcc link remains authoritative.
+
+Validation
+----------
+PASS: generated data file is 19456 bytes.
+PASS: both stock regions match ep1Maps.inc / ep2Maps.inc byte-for-byte.
+PASS: custom-slot sector-neighbor preservation test.
+PASS: call-arity/title-routing checker.
+PASS: UzeVBP mouse timing/button/BFS checker.

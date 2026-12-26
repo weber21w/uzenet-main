@@ -1,0 +1,32 @@
+Sokoban World Pass 6 - runtime episodes + solutions on SD
+==========================================================
+
+- Removed compile-time episode selection.
+- NEW GAME / CONTINUE now select Episode 1 or Episode 2 at runtime.
+- Both stock level packs are read from SOKOWRLD.DAT.
+- Both 50-solution/demo streams are also stored in SOKOWRLD.DAT.
+- Each solution pack has a 51-entry offset index for O(1) level lookup.
+- The selected solution is loaded into <=255 bytes of existing ram_tiles scratch,
+  then SOLVE/demo/optimum logic runs without further SD reads.
+- Episode selection switches the stock map region, solution region, and existing
+  EEPROM completion/par offset (0 for E1, 15 for E2).
+- Episode 1 retains the original ending; Episode 2 has no ending, matching the
+  former separate Episode 2 build behavior.
+- SOKOWRLD.DAT format is v3, 29,184 bytes.
+- Normal make uses --ensure to preserve custom slots while refreshing stock and
+  solution regions. Existing v2 custom slots are migrated automatically.
+
+Flash effect:
+- Pass 5 already removed the selected 5,650-byte stock Maps[] array from flash.
+- Pass 6 additionally removes the selected Episode 1 Demos[] array (3,422 bytes)
+  from flash. Episode 2's 4,633-byte stream is available at runtime without ever
+  being linked into the ROM.
+
+Validation:
+- both map packs compare byte-for-byte against source arrays
+- both solution streams compare byte-for-byte against source arrays
+- all 50 indexed solution slices per episode terminate correctly
+- maximum solution length <256 bytes
+- v2 -> v3 migration preserves all custom bytes
+- mouse/UzeVBP timing + 20,000 randomized BFS tests still pass
+- API arity/title/episode-routing static checks pass

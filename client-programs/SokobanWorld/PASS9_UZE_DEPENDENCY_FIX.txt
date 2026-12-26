@@ -1,0 +1,36 @@
+Sokoban World Pass 9 - self-contained writable UZE dependency
+==============================================================
+
+Root cause of the post-title black screen
+-----------------------------------------
+Pass 8 inherited an old Toorum PFF idiom, pf_mount(NULL), inside SokoDataOpen().
+The current Petit FatFs used by the Uzebox kernel does not treat NULL as an
+unmount request: pf_mount() performs disk initialization / FAT probing and later
+writes through the FATFS pointer. Passing NULL can therefore corrupt low SRAM.
+The game stayed alive enough for music to continue, but video/game state could
+be destroyed immediately on the first SD access.
+
+Pass 9 removes all pf_mount(NULL)/pf_mount(0) calls. The filesystem and the one
+data-bearing file are mounted/opened once and then reused.
+
+Packaging
+---------
+SOKOWRLD.DAT is now a build intermediate, not a second SD-card file.
+gameinfo.properties contains:
+
+    dependency=SOKOWRLD.DAT
+
+packrom pads the program area to 60 KiB after the 512-byte UZE header and appends
+the 29184-byte dependency. At runtime the game opens SOKOWRLD.UZE itself and
+seeks to dependency byte zero at absolute file offset 61952.
+
+This matches the original design goal: one SOKOWRLD.UZE on the SD card contains
+the program, both stock packs, both solution packs, and the writable custom
+level area. PFF writes only the custom dependency sectors; the AVR program and
+UZE header/CRC region are never modified.
+
+Diagnostics
+-----------
+Title selection now verifies that the UZE/dependency can be opened before
+fading out. If it cannot, a visible SD DATA ERROR / SOKOWRLD.UZE DATA NOT FOUND
+panel is shown instead of falling into a black screen.

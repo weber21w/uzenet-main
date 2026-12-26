@@ -1,0 +1,16 @@
+Sokoban World Pass 10 - menu/glyph cleanup
+============================================
+
+- Fixed runtime episode selector digit rendering. The game's print() routine uses
+  a compact pseudo-character mapping; ASCII '1' mapped to menu corner tile 128,
+  not the numeric digit. Episode digits are now drawn with FONTSTART+5/+6.
+- Fixed the episode selector cursor position. MENUSTART+4 already contains the
+  left window border, so it now replaces the menu's actual left-edge tile rather
+  than being drawn one tile inside the window.
+- Fixed Level Select E1/E2 rendering using direct numeric glyph tiles.
+- Made completion/par indicators explicit: FONTSTART+2 is the star and
+  FONTSTART+3 is the dash. This replaces the original print("5")/print("6")
+  pseudo-character trick in LevelSelect without changing its intended visuals.
+- Corrected the new editor palette cursors to replace the actual left window
+  border for the same baked-border menu-arrow convention.
+- Updated regression checks for the explicit glyph mapping.

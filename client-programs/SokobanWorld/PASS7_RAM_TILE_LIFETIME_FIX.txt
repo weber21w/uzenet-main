@@ -1,0 +1,41 @@
+Sokoban World Pass 7 - Mode 3 RAM-tile lifetime fix
+====================================================
+
+Root cause of corrupted SD-loaded levels
+-----------------------------------------
+Pass 6 used ram_tiles[] as ordinary persistent scratch. Video Mode 3 also uses
+unreserved RAM tiles as sprite-compositing scratch during ProcessSprites(), so a
+VSync could overwrite an SD-loaded level record before it was fully consumed.
+The same lifetime bug could affect solution playback, mouse routes, and the live
+editor map.
+
+Pass 7 fixes every persistent/transient scratch lifetime with
+SetUserRamTilesCount():
+
+- stock level record: 113 bytes, reserve 2 tiles only while loading/decoding
+- solution stream: <=255 bytes, reserve first 4 tiles throughout demo/SOLVE scan
+- custom PFF sector: 512 bytes, reserve first 8 tiles while reading/writing
+- mouse BFS: 420 transient bytes, reserve 7 tiles only while calculating
+- mouse route: packed to 2 bits/move, <=53 bytes, reserve 1 tile while walking
+- editor map: packed 14 x 8 = 112 bytes at byte offset 512, reserve 10 total tiles
+  while the editor or editor test is active; 20 of 30 remain for sprite blitting
+- legacy in-game menu's tile-14 restore cache is explicitly reserved while open
+
+SokoDataOpen now uses a 16-byte stack header and solution-index reads use a
+4-byte stack buffer rather than placing either in persistent RAM-tile scratch.
+
+The SOKOWRLD.DAT v3 format is unchanged. No data-file conversion is required
+from Pass 6.
+
+Validation
+----------
+- host C99 syntax check: PASS
+- AVR-targeted Clang compile with Uzebox/PFF API stubs: PASS
+- call-arity/title/episode routing check: PASS
+- UzeVBP mouse timing/button check: PASS
+- 20,000 randomized BFS cases: PASS
+- packed route encode/decode checked on those cases: PASS
+- Mode-3 RAM-tile region/lifetime static checks: PASS
+- both stock packs + both solution packs + custom DAT layout/migration: PASS
+
+A real avr-gcc link and CUzeBox/hardware test remain authoritative.

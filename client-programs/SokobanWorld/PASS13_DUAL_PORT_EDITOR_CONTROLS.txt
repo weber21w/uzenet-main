@@ -1,0 +1,39 @@
+Sokoban World Pass 13 - dual-port input + editor controls
+==========================================================
+
+Controller ports
+----------------
+- P1 and P2 are symmetric for this single-player game.
+- Every non-mouse controller report is ORed into one logical joypad state.
+- P1 joypad + P2 mouse works simultaneously.
+- P1 mouse + P2 joypad works simultaneously.
+- A joypad in P2 works even when P1 is empty.
+- Two joypads can both control the same player/menu.
+- The UzeVBP mouse latch/clock timing is unchanged.
+
+Editor palette
+--------------
+- Right mouse or START opens the palette.
+- It opens focused on the current brush so brush changes are quick.
+- D-pad UP/DOWN navigates every brush, option, and action.
+- A or START selects a brush/action.
+- On GFX, MUSIC, TOOL, and SLOT, D-pad LEFT/RIGHT changes the value.
+- Visible < and > tiles are clickable with the mouse for those four options.
+- Clicking a brush chooses it immediately and returns to the map.
+- The current brush has a star marker independent of the menu cursor.
+
+Rectangle tool
+--------------
+- Select TOOL=RECT.
+- First A/LMB sets the first corner.
+- Move the cursor; a flashing checkerboard previews the inclusive rectangle.
+- Second A/LMB commits the fill using the current brush.
+- Right mouse cancels an active rectangle.
+- PLAYER forces PAINT because a rectangle cannot contain multiple players.
+
+TEST
+----
+- TEST now accepts work-in-progress maps; SAVE remains strict.
+- TEST only requires a valid player position and valid map tile values.
+- A map with zero open targets no longer immediately exits test mode.
+- START, SELECT, or right mouse returns from TEST to the editor.

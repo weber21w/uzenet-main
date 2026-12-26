@@ -1,0 +1,14 @@
+Sokoban World Pass 11 - editor controls and rectangle fill
+===========================================================
+
+- Brush list is now a quick palette: right-click, click brush, return to map.
+- GFX, MUSIC, TOOL, and SLOT have visible mouse L/R controls.
+- Custom level music is independent of GFX. 0=default/follow GFX, 1..5=track.
+- Music selection previews immediately while editing.
+- Added PAINT and RECT tools.
+- RECT is a two-click inclusive rectangle fill with an 8-frame flashing
+  checkerboard preview. Preview changes VRAM only; packed editor data is untouched
+  until the second click commits.
+- Right-click cancels a pending rectangle before opening the toolbox.
+- PLAYER remains paint-only to preserve the one-player invariant.
+- SNES shoulder brush cycling now wraps.
