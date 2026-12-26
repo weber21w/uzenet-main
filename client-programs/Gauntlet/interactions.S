@@ -8,6 +8,8 @@
  * immediately. No saved registers or local frame, even on contents dispatch. */
 BumpObject:
     mov r19,r24
+    cpi r24,129
+    brsh .Lbump_touch
     dec r24
     mov r18,r24
     ldi r25,0
@@ -16,6 +18,7 @@ BumpObject:
     call SpiReadByte0
     cpi r24,47
     breq .Lbump_chest
+.Lbump_touch:
     mov r24,r19
     jmp Touch
 .Lbump_chest:
@@ -63,10 +66,12 @@ BumpObject:
  * retain both coordinates there. NesReadSlow preserves r19 for object ID.
  * Tail dispatch keeps this wrapper off the deeper pickup/ghost stack. */
 CollectAt:
-    mov r26,r24
-    mov r27,r22
+    push r24
+    push r22
     ldi r20,0
     call ContactAt
+    pop r27
+    pop r26
     tst r24
     breq .Lcollect_sack
     mov r19,r24
@@ -91,8 +96,12 @@ CollectAt:
     lsr r26
     add r24,r26
     call SpiReadByte0
+    tst r24
+    breq .Lcollect_done
     cpi r24,3
-    brsh .Lcollect_done
+    brlo .Lcollect_touch
+    cpi r24,129
+    brlo .Lcollect_done
 .Lcollect_touch:
     jmp Touch
 .Lcollect_done:

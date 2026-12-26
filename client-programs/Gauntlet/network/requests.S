@@ -31,6 +31,12 @@ StateAddress:
     brlo 1f
 3:  ldi r30,lo8(89664)
     ldi r31,hi8(89664)
+    cpi r22,lo8(30592)
+    ldi r18,hi8(30592)
+    cpc r23,r18
+    brlo 1f
+    ldi r30,lo8(98816)
+    ldi r31,hi8(98816)
 1:  add r22,r30
     adc r23,r31
     adc r24,r1
@@ -68,9 +74,7 @@ SendOperation:
     ldi r25,32
     rjmp .Lrequest_two
 .Lrequest_name:
-    lds r24,view_player
-    ldi r25,1
-    eor r24,r25
+    call NetNameTarget
     ldi r25,13
     rjmp .Lrequest_two
 .Lrequest_start:
@@ -155,7 +159,36 @@ SendOperation:
 .Lrequest_template:
     .ascii "GAUNTLET"
     .long GAUNTLET_NET_COMPAT
-    .byte 0,0,0,0,1,2,0x52,2,0
+    .byte 0,0,0,0,1,4,0x52,2,0
 .balign 2
 .size SendOperation,.-SendOperation
+
+.section .text.NetNameTarget,"ax",@progbits
+.global NetNameTarget
+.type NetNameTarget,@function
+/* Pick peer seat (0..3) for UM_DISPLAY_NAME: prefer newly admitted peer,
+ * else lowest active peer other than view_player. */
+NetNameTarget:
+    lds r24,view_player
+    call GameBit
+    com r24
+    lds r18,s240_workspace+1791
+    mov r19,r18
+    swap r19
+    andi r19,15
+    and r19,r24
+    brne 1f
+    mov r19,r18
+    andi r19,15
+    and r19,r24
+    brne 1f
+    clr r24
+    ret
+1:  clr r24
+2:  lsr r19
+    brcs 3f
+    inc r24
+    rjmp 2b
+3:  ret
+.size NetNameTarget,.-NetNameTarget
 #endif

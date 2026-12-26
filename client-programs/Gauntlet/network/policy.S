@@ -7,30 +7,29 @@
 #define CONTROL s240_workspace+1374
 #define OPERATION s240_workspace+1535
 #define OFFSET s240_workspace+1629
-#define RETRIES s240_workspace+1791
+#define HEROES s240_workspace+1629
+#define SEATS s240_workspace+1791
+#define RETRIES s240_workspace+1023
 #define LAST_REPLY s240_workspace+1885
 .section .text.LinkTick,"ax",@progbits
 .global LinkTick
 .type LinkTick,@function
-/* Same policy as online.inc. Keep serial in Y, caller's two input pointers
- * in r15:r14/r17:r16. No local buffers or speculative world updates. */
+/* 1..4 seat drop-in policy. Keep serial in Y, caller's u16 pads[4] pointer
+ * in r15:r14. No local buffers or speculative world updates. */
 LinkTick:
     push r14
     push r15
-    push r16
-    push r17
     push r28
     push r29
     movw r14,r24
-    movw r16,r22
     ldi r28,lo8(serial)
     ldi r29,hi8(serial)
     lds r24,link_state
     tst r24
     brne .Lnet_begin
     lds r24,player_count
-    cpi r24,2
-    brne .Lnet_begin
+    cpi r24,1
+    breq .Lnet_begin
     lds r24,PHASE
     tst r24
     breq .Lnet_begin
@@ -120,7 +119,8 @@ LinkTick:
     brne .Lnet_status
     cpi r19,8
     brne .Lnet_status
-    cpi r18,4
+    /* 4-seat UM_JOINING reply is 5 bytes: [0xb1, tag, 0x08, role, active_mask]. */
+    cpi r18,5
     brne .Lnet_status
     ldi r24,1
     lds r25,view_player
@@ -130,6 +130,26 @@ LinkTick:
 3:  ldd r25,Y+3
     cp r24,r25
     brne .Lnet_status
+    ldd r22,Y+4
+    mov r24,r22
+    andi r24,240
+    brne .Lnet_status
+    sbrs r22,0
+    rjmp .Lnet_status
+    lds r24,view_player
+    call GameBit
+    and r24,r22
+    breq .Lnet_status
+    /* Host computes new_mask = active_mask & ~player_mask; non-host receives it in GND3 hdr[11]. */
+    lds r24,view_player
+    tst r24
+    brne 4f
+    lds r24,player_mask
+    com r24
+    and r24,r22
+    swap r24
+    or r22,r24
+4:  sts SEATS,r22
     call JoinBegin
     rjmp .Lnet_send
 .Lnet_status:
@@ -211,33 +231,55 @@ LinkTick:
 .Lnet_match:
     cpi r18,10
     brne .Lnet_caps_bad
+    /* Validate local_mask is a single bit in {1, 2, 4, 8}. */
     ldd r24,Y+3
-    mov r25,r24
-    subi r25,1
-    cpi r25,2
+    tst r24
+    breq .Lnet_caps_bad
+    cpi r24,9
     brsh .Lnet_caps_bad
-    ldd r22,Y+4
-    cpi r22,1
-    breq 1f
-    cpi r22,3
+    mov r25,r24
+    dec r25
+    and r25,r24
     brne .Lnet_caps_bad
-1:  ldd r25,Y+5
+    /* Validate active_mask: bits 0..3 only, host bit 0 set, contains local_mask. */
+    ldd r22,Y+4
+    mov r25,r22
+    andi r25,240
+    brne .Lnet_caps_bad
+    sbrs r22,0
+    rjmp .Lnet_caps_bad
+    mov r25,r22
+    and r25,r24
+    breq .Lnet_caps_bad
+    ldd r25,Y+5
     cpi r25,2
     brne .Lnet_caps_bad
-    lsr r24
-    sts view_player,r24
+    /* view_player = ctz(local_mask) in 0..3. */
+    clr r19
+1:  lsr r24
+    brcs 2f
+    inc r19
+    rjmp 1b
+2:  sts view_player,r19
+    /* Reject guest seat on a loaded online checkpoint. */
     lds r18,save_pending
-    lsr r18
-    and r24,r18
+    cpi r18,2
+    brlo .Lcheckpoint_host_ok
+    tst r19
     brne .Lnet_caps_bad
 .Lcheckpoint_host_ok:
-    dec r22
-    sts link_state,r22
+    sts SEATS,r22
+    clr r24
+    cpi r22,1
+    breq 3f
+    ldi r24,2
+3:  sts link_state,r24
     sts PREFIX,r25
     ldi r24,7
     rjmp .Lnet_set_phase
 .Lnet_input:
-    cpi r18,7
+    /* 4-seat UM_EXCHANGE RUN reply is 11 bytes: [0xb1, tag, 0x80, p0..p3 (8B)]. */
+    cpi r18,11
     brne .Lnet_caps_bad
     call DropSample
     lds r24,link_frame
@@ -254,28 +296,51 @@ LinkTick:
 1:  lds r24,CONTROL
     tst r24
     breq .Lnet_pads
-    ldd r24,Y+6
+    /* Hero exchange: wait until EVERY active seat reports bit 6 (0x40) in high byte. */
+    lds r19,SEATS
+    andi r19,15
+    clr r20
+    clr r21
+    movw r30,r28
+    adiw r30,4
+.Lnet_hero_chk:
+    lsr r19
+    brcc .Lnet_hero_next
+    ld r24,Z
     sbrs r24,6
-    rjmp .Lnet_wait
+    rjmp .Lnet_wait_jump
     swap r24
     andi r24,3
-    sts HERO,r24
+    mov r25,r21
+    tst r25
+    breq 2f
+1:  lsl r24
+    lsl r24
+    dec r25
+    brne 1b
+2:  or r20,r24
+.Lnet_hero_next:
+    adiw r30,2
+    inc r21
+    cpi r21,4
+    brlo .Lnet_hero_chk
+    sts HEROES,r20
     ldi r24,17
     sts PHASE,r24
+.Lnet_wait_jump:
     rjmp .Lnet_wait
 .Lnet_pads:
-    movw r30,r14
-    ldd r24,Y+3
-    st Z+,r24
-    ldd r24,Y+4
+    movw r26,r14
+    movw r30,r28
+    adiw r30,3
+    ldi r18,4
+1:  ld r24,Z+
+    st X+,r24
+    ld r24,Z+
     andi r24,15
-    st Z,r24
-    movw r30,r16
-    ldd r24,Y+5
-    st Z+,r24
-    ldd r24,Y+6
-    andi r24,15
-    st Z,r24
+    st X+,r24
+    dec r18
+    brne 1b
     movw r24,r28
     clr r22
     call um_flow
@@ -318,9 +383,7 @@ LinkTick:
 .Lnet_name:
     cpi r18,5
     brlo .Lnet_barrier_phase
-    lds r24,view_player
-    ldi r25,1
-    eor r24,r25
+    call NetNameTarget
     ldd r25,Y+3
     cp r24,r25
     brne .Lnet_barrier_phase
@@ -338,6 +401,10 @@ LinkTick:
     ldi r24,13
     rjmp .Lnet_set_phase
 .Lnet_barrier:
+    /* Clear gn_new_mask (high nibble of SEATS) now that N_NAME has displayed the joiner. */
+    lds r24,SEATS
+    andi r24,15
+    sts SEATS,r24
     sts save_pending,r1
     ldi r24,3
     sts link_state,r24
@@ -373,9 +440,7 @@ LinkTick:
     lds r18,CONTROL
     tst r18
     breq .Lnet_sample
-    lds r18,view_player
-    tst r18
-    breq .Lnet_store_sample
+    /* Every active seat sends 0x4000 | (gn_hero << 12) during hero exchange. */
     lds r25,HERO
     swap r25
     ori r25,64
@@ -419,7 +484,7 @@ LinkTick:
 .Lnet_grant:
     lds r24,save_pending
     cpi r24,2
-    breq .Lnet_wait
+    brsh .Lnet_wait
     ldi r24,1
     rjmp .Lnet_return
 .Lnet_bad:
@@ -430,8 +495,6 @@ LinkTick:
 .Lnet_return:
     pop r29
     pop r28
-    pop r17
-    pop r16
     pop r15
     pop r14
     ret

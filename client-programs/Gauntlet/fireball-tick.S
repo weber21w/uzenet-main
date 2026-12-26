@@ -9,6 +9,29 @@
 .global FireballsTick
 .type FireballsTick,@function
 FireballsTick:
+#if !GAUNTLET_TAS_COMPAT
+    /* Fast exit when all 6 flat fireballs and all 4 lobber shots are inactive. */
+    lds r18,nes_cache_live
+    tst r18
+    breq .Lfb_enter
+    lds r19,fireball_active_mask
+    tst r19
+    brne .Lfb_enter
+    lds r20,s240_cache+NES_CACHE_LOB+(0x39-0x1f)+0
+    lds r21,s240_cache+NES_CACHE_LOB+(0x39-0x1f)+1
+    and r20,r21
+    lds r21,s240_cache+NES_CACHE_LOB+(0x39-0x1f)+2
+    and r20,r21
+    lds r21,s240_cache+NES_CACHE_LOB+(0x39-0x1f)+3
+    and r20,r21
+    sbrs r20,7
+    rjmp .Lfb_enter
+    tst r24
+    brne 1f
+    sts render_enemy_shots,r1
+1:  ret
+.Lfb_enter:
+#endif
     ldi r26,6
     clr r27
     ldi r30,lo8(pm(.Lfb_begin))
@@ -24,6 +47,37 @@ FireballsTick:
 1:
 #endif
 .Lfb_loop:
+#if !GAUNTLET_TAS_COMPAT
+    /* Skip FireballGet call completely for inactive flat/lobber slots. */
+    cpi r16,6
+    brsh .Lfb_check_lob
+    lds r19,fireball_active_mask
+    tst r19
+    brne 1f
+    ldi r16,6
+    rjmp .Lfb_check_lob
+1:  ldi r18,1
+    mov r20,r16
+    rjmp 3f
+2:  lsl r18
+3:  dec r20
+    brpl 2b
+    and r19,r18
+    brne .Lfb_load
+    rjmp .Lfb_next
+.Lfb_check_lob:
+    lds r19,nes_cache_live
+    tst r19
+    breq .Lfb_load
+    ldi r26,lo8(s240_cache+NES_CACHE_LOB+(0x39-0x1f)+9)
+    sub r26,r16
+    ldi r27,hi8(s240_cache+NES_CACHE_LOB)
+    ld r18,X
+    sbrs r18,7
+    rjmp .Lfb_load
+    rjmp .Lfb_next
+.Lfb_load:
+#endif
     mov r24,r16
     movw r22,r28
     subi r22,-1
@@ -153,9 +207,14 @@ FireballsTick:
 .Lfb_players:
     clr r15
 .Lfb_player:
-    tst r15
-    breq .Lfb_health
-    call PlayerSwap
+    mov r24,r15
+    call GameBit
+    lds r25,player_mask
+    and r24,r25
+    brne 1f
+    rjmp .Lfb_player_skip
+1:  mov r24,r15
+    call PlayerActorSwap
 .Lfb_health:
     lds r24,player_health
     lds r25,player_health+1
@@ -247,12 +306,12 @@ FireballsTick:
 .Lfb_player_hit:
     std Y+6,r1
 .Lfb_player_done:
-    tst r15
-    breq 1f
-    call PlayerSwap
-1:  inc r15
-    lds r24,player_count
-    cp r15,r24
+    mov r24,r15
+    call PlayerActorSwap
+.Lfb_player_skip:
+    inc r15
+    mov r24,r15
+    cpi r24,4
     brsh .Lfb_store
     ldd r24,Y+6
     tst r24

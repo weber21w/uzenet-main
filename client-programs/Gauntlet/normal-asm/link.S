@@ -441,8 +441,8 @@ JoinStreamRead:
 .LJoinStreamAddr:
     mov r18,r20
     movw r20,r22
-    subi r24,lo8(-46976)
-    sbci r25,hi8(-46976)
+    subi r24,lo8(-47104)
+    sbci r25,hi8(-47104)
     ldi r19,1
     sts s240_busy,r19
     sbci r19,0
@@ -520,7 +520,7 @@ JoinBaseline:
 	subi r25,-64	 ; ,
 	call SpiWriteSmall0	 ; 
 	subi r28,lo8(-(1))	 ;  block,
-	cpi r28,lo8(-17)	 ;  block,
+	cpi r28,lo8(-16)	 ;  240 blocks (30720B)
 	brne .L67	 ; ,
 	ldi r24,lo8(1)	 ;  D.3232,
 .L63:
@@ -567,8 +567,9 @@ JoinRead:
 	lds r24,s240_workspace+1629	 ;  D.3240, MEM[(u16 *)&s240_workspace + 1629B]
 	lds r25,s240_workspace+1629+1	 ;  D.3240, MEM[(u16 *)&s240_workspace + 1629B]
 	sbiw r24,0	 ;  D.3240,
-	brne .L75	 ; ,
-	ldi r20,lo8(4)	 ; ,
+	breq 1f
+	rjmp .L75	 ; ,
+1:	ldi r20,lo8(4)	 ; ,
 	ldi r21,0	 ; 
 	ldi r22,lo8(state_magic)	 ; ,
 	ldi r23,hi8(state_magic)	 ; ,
@@ -599,11 +600,20 @@ JoinRead:
 	movw r18,r24	 ;  D.3240, D.3240
 	subi r18,32	 ;  D.3240,
 	sbc r19,__zero_reg__	 ;  D.3240
-	cpi r18,-15	 ;  D.3240,
-	sbci r19,126	 ;  D.3240,
+	cpi r18,lo8(32641)	 ;  NET_STATE_MAX(32672) - 32 + 1
+	ldi r25,hi8(32641)
+	cpc r19,r25	 ;  D.3240,
 	brsh .L78	 ; ,
 	andi r24,15	 ;  D.3240,
 	brne .L78	 ; ,
+	/* Extract gn_new_mask from GND3 header byte 11 (serial+14) into SEATS high nibble. */
+	ldd r24,Z+14
+	andi r24,14
+	swap r24
+	lds r25,s240_workspace+1791
+	andi r25,15
+	or r24,r25
+	sts s240_workspace+1791,r24
 	ldd r16,Z+8	 ;  crc, MEM[(u8 *)&serial + 8B]
 	ldd r17,Z+9	 ;  crc, MEM[(u8 *)&serial + 9B]
 	call Blank	 ; 
@@ -743,6 +753,7 @@ LinkInit:
 	sts s240_workspace+1117,__zero_reg__	 ;  s240_workspace,
 	sts s240_workspace+1374,__zero_reg__	 ;  s240_workspace,
 	sts s240_workspace+1118,__zero_reg__	 ;  s240_workspace,
+	sts s240_workspace+1791,__zero_reg__	 ;  SEATS
 	sts view_player,__zero_reg__	 ;  view_player,
 	ret
 	.size	LinkInit, .-LinkInit
@@ -780,24 +791,63 @@ LinkService:
 .L__stack_usage = 0
 	lds r24,s240_workspace+1117	 ;  D.3267, s240_workspace
 	cpi r24,lo8(18)	 ;  D.3267,
-	brne .L100	 ; ,
-	ser r24	 ;  tmp55,
+	breq 1f
+	rjmp .L100	 ; ,
+1:	ser r24	 ;  tmp55,
 	sts local_input+4+1,r24	 ;  local_input, tmp55
 	sts local_input+4,r24	 ;  local_input, tmp55
 	lds r24,view_player	 ;  D.3267, view_player
 	cpse r24,__zero_reg__	 ;  D.3267,
 	rjmp .L101	 ; 
 	call Blank	 ; 
-	lds r24,player_count	 ;  D.3267, player_count
-	cpi r24,lo8(1)	 ;  D.3267,
-	brne .L102	 ; ,
+	/* Host admits all newly joined seats in gn_new_mask (SEATS high nibble).
+	 * Preserves loaded checkpoint heroes for seats < save_pending. */
+	push r16
+	push r17
+	lds r17,s240_workspace+1791
+	swap r17
+	andi r17,14
+	ldi r16,1
+.Lprep_seat:
+	mov r24,r16
+	call GameBit
+	mov r25,r24
+	and r24,r17
+	breq .Lprep_next
 	lds r24,save_pending
 	cpi r24,2
-	brne .Lcheckpoint_new_partner
-	sts player_count,r24
-	rjmp .L102
-.Lcheckpoint_new_partner:
-	call PlayerJoin	 ; 
+	brlo .Lprep_join
+	cp r16,r24
+	brsh .Lprep_join
+	/* Saved checkpoint seat: mark active and clear from gn_new_mask. */
+	lds r24,player_mask
+	or r24,r25
+	sts player_mask,r24
+	/* Recompute player_count = popcount(player_mask). */
+	clr r18
+1:	lsr r24
+	adc r18,__zero_reg__
+	tst r24
+	brne 1b
+	sts player_count,r18
+	com r25
+	and r17,r25
+	rjmp .Lprep_next
+.Lprep_join:
+	mov r24,r16
+	call PlayerJoin
+.Lprep_next:
+	inc r16
+	cpi r16,4
+	brlo .Lprep_seat
+	/* Store finalized gn_new_mask back into SEATS high nibble for JoinCodec header. */
+	swap r17
+	lds r24,s240_workspace+1791
+	andi r24,15
+	or r24,r17
+	sts s240_workspace+1791,r24
+	pop r17
+	pop r16
 .L102:
 	call MonstersSave	 ; 
 	call JoinBaseline	 ; 
@@ -857,16 +907,38 @@ LinkService:
 .L111:
 	cpi r24,lo8(17)	 ;  D.3267,
 	brne .L99	 ; ,
-	lds r24,save_pending
-	cpi r24,2
-	breq .Lcheckpoint_keep_partner
-	lds r24,s240_workspace+1373	 ; , s240_workspace
-	call PlayerJoinClass	 ; 
-.Lcheckpoint_keep_partner:
+	/* Apply exchanged hero classes (HEROES packed 2 bits/seat) to all seats in gn_new_mask. */
+	push r16
+	push r17
+	lds r17,s240_workspace+1791
+	swap r17
+	andi r17,14
+	ldi r16,1
+.Lrest_seat:
+	mov r24,r16
+	call GameBit
+	and r24,r17
+	breq .Lrest_next
+	lds r22,s240_workspace+1629
+	mov r25,r16
+1:	lsr r22
+	lsr r22
+	dec r25
+	brne 1b
+	andi r22,3
+	mov r24,r16
+	call PlayerJoinClass
+.Lrest_next:
+	inc r16
+	cpi r16,4
+	brlo .Lrest_seat
+	pop r17
+	pop r16
 	call Blank	 ; 
 	call LinkVideoRestore	 ; 
 	tst r24	 ; 
-	breq .L104	 ; ,
+	brne .+2	 ; 
+	rjmp .L104	 ; 
 	ldi r24,lo8(12)	 ;  tmp73,
 	sts s240_workspace+1117,r24	 ;  s240_workspace, tmp73
 	sts s240_workspace+1374,__zero_reg__	 ;  s240_workspace,

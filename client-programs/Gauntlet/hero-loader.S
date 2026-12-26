@@ -17,10 +17,8 @@ HeroesLoad:
     mov r12,r24
     ldi r24,64
     sts nes_cache_prefix,r24
+    sts nes_cache_low_prefix,r24
     lds r24,player_class
-    cpi r24,4
-    brsh .Lhero_bad_header
-    call PlayerOtherClass
     cpi r24,4
     brsh .Lhero_bad_header
     ldi r24,lo8(s240_workspace)
@@ -39,8 +37,6 @@ HeroesLoad:
 2:  ldi r22,16
     clr r23
     rcall .Lhero_read
-    tst r24
-    breq .Lhero_bad_read
     ldi r24,lo8(BLOCK)
     ldi r25,hi8(BLOCK)
     ldi r22,lo8(.Lhero_header)
@@ -58,7 +54,7 @@ HeroesLoad:
     rjmp .Lhero_done
 3:  lds r14,BLOCK+8
     lds r15,BLOCK+9
-    ldi r24,255
+    ser r24
     std Y+1,r24
     std Y+2,r24
     movw r16,r28
@@ -68,10 +64,8 @@ HeroesLoad:
     ldi r19,hi8(12816)
     clr r20
     clr r21
-    ldi r22,255
-    ldi r23,255
-    ldi r24,255
-    ldi r25,255
+    mov r25,r24
+    movw r22,r24
     call StreamAsset
     tst r24
     brne .Lhero_bad_read
@@ -95,18 +89,9 @@ HeroesLoad:
     ldi r23,hi8(126912)
     ldi r20,lo8(TABLES)
     ldi r21,hi8(TABLES)
-    ldi r18,88
+    ldi r18,96
     clr r19
     call SpiRamReadInto
-#if !GAUNTLET_COLOR_WORDS
-    ldi r24,lo8(hero_background)
-    ldi r25,hi8(hero_background)
-    ldi r22,lo8(TABLES)
-    ldi r23,hi8(TABLES)
-    ldi r20,32
-    clr r21
-    call memcpy
-#endif
     ldi r24,lo8(hero_colors)
     ldi r25,hi8(hero_colors)
     ldi r22,lo8(TABLES+64)
@@ -114,40 +99,25 @@ HeroesLoad:
     ldi r20,16
     clr r21
     call memcpy
-    lds r24,MAPS+7
+    /* Pack 4x4 hero_maps (entry 0 is always 0) into 8 SRAM bytes: [m1, (m2<<4)|m3]. */
+    ldi r30,lo8(MAPS)
+    ldi r31,hi8(MAPS)
+    ldi r26,lo8(hero_maps)
+    ldi r27,hi8(hero_maps)
+    ldi r18,4
+.Lpack_hmaps:
+    ldd r24,Z+1
+    st X+,r24
+    ldd r24,Z+2
     swap r24
-    andi r24,240
-    lds r25,MAPS+3
+    ldd r25,Z+3
     or r24,r25
-    sts hero_colors+16,r24
-    ldi r24,lo8(BLOCK)
-    ldi r25,hi8(BLOCK)
-    ldi r22,lo8(TABLES+64)
-    ldi r23,hi8(TABLES+64)
-    call PairLut
-    ldi r22,lo8(127000)
-    ldi r23,hi8(127000)
-    ldi r18,1
-    ldi r19,1
-    rcall .Lhero_write
-    clr r13
-    ldi r16,lo8(MAPS)
-    ldi r17,hi8(MAPS)
-.Lhero_who:
-    lds r24,player_class
-    tst r13
-    breq 1f
-    call PlayerOtherClass
-1:  ldi r22,lo8(3204)
-    ldi r23,hi8(3204)
-    mul r24,r22
-    movw r22,r0
-    ldi r25,hi8(3204)
-    mul r24,r25
-    add r23,r0
-    clr r1
-    subi r22,lo8(-20)
-    sbci r23,hi8(-20)
+    st X+,r24
+    adiw r30,4
+    dec r18
+    brne .Lpack_hmaps
+    ldi r22,16
+    clr r23
     clr r24
     clr r25
     call pf_lseek
@@ -156,49 +126,42 @@ HeroesLoad:
     ldi r24,lo8(120256)
     ldi r25,hi8(120256)
     movw r14,r24
-    tst r13
-    breq 2f
-    ldi r25,12
-    add r15,r25
-2:  ldi r24,6
+    clr r13
+    ldi r16,lo8(MAPS)
+    ldi r17,hi8(MAPS)
+.Lhero_who:
+    ldi r22,4
+    clr r23
+    rcall .Lhero_read
+    ldi r24,6
     mov r12,r24
 .Lhero_frame:
     clr r22
     ldi r23,2
     rcall .Lhero_read
-    tst r24
-    breq .Lhero_read_error
     ldi r24,lo8(BLOCK)
     ldi r25,hi8(BLOCK)
-    movw r22,r16
-    call HeroRemap
+    call HeroPack2bpp
     movw r22,r14
-    clr r18
-    ldi r19,2
     rcall .Lhero_write
-    ldi r24,2
-    add r15,r24
+    inc r15
     dec r12
     brne .Lhero_frame
     ldi r22,128
     clr r23
     rcall .Lhero_read
-    tst r24
-    breq .Lhero_read_error
     ldi r24,lo8(BLOCK)
     ldi r25,hi8(BLOCK)
     movw r22,r16
     call ArrowExpand
-    ldi r22,lo8(126400)
-    ldi r23,hi8(126400)
+    ldi r22,lo8(129536)
+    ldi r23,hi8(129536)
     add r23,r13
-    clr r18
-    ldi r19,1
     rcall .Lhero_write
     subi r16,lo8(-4)
     sbci r17,hi8(-4)
     inc r13
-    sbrs r13,1
+    sbrs r13,2
     rjmp .Lhero_who
     clr r24
     rjmp .Lhero_done
@@ -211,11 +174,19 @@ HeroesLoad:
 .Lhero_read:
     ldi r24,lo8(BLOCK)
     ldi r25,hi8(BLOCK)
-    jmp ReadExact
+    call ReadExact
+    tst r24
+    brne 1f
+    pop r0
+    pop r0
+    rjmp .Lhero_read_error
+1:  ret
 .Lhero_write:
     ldi r24,1
     ldi r20,lo8(BLOCK)
     ldi r21,hi8(BLOCK)
+    clr r18
+    ldi r19,1
     jmp SpiRamWriteFrom
 .Lhero_header: .ascii "GCH1"
     .byte 4,1,lo8(3204),hi8(3204)

@@ -30,8 +30,10 @@ def text(im,x,y,value,color=(252,252,252)):
  # existing PLAYER/PLAYERS labels rather than the compact diagnostic font.
  ppu=(BUILD/'players1.ppu').read_bytes();d=ImageDraw.Draw(im)
  for n,c in enumerate(value):
-  if 'A'<=c<='Z':
-   tile=(ord(c)-ord('A')+10)*16
+  if 'A'<=c<='Z':tile=(ord(c)-ord('A')+10)*16
+  elif '0'<=c<='9':tile=(ord(c)-ord('0'))*16
+  else:tile=None
+  if tile is not None:
    for yy in range(8):
     for xx in range(8):
      bit=7-xx
@@ -183,10 +185,15 @@ def main():
  parser=argparse.ArgumentParser();parser.add_argument('--uzenet',type=int,default=1);args=parser.parse_args()
  BUILD.mkdir(exist_ok=True)
  title=Image.open(BUILD/'title.png').convert('RGB').crop((8,0,248,224))
- count=Image.open(BUILD/'players1.png').convert('RGB').crop((8,0,248,224));ImageDraw.Draw(count).rectangle((80,160,87,167),fill=(0,0,0))
- # Two extra tile rows leave room for the Uzenet entry in the online menu.
+ count=Image.open(BUILD/'players1.png').convert('RGB').crop((8,0,248,224))
+ # Two extra tile rows hold 1..4 local players plus Uzenet inside the menu box.
  bottom=count.crop((64,192,176,200));side=count.crop((64,184,176,192))
  count.paste(side,(64,192));count.paste(side,(64,200));count.paste(bottom,(64,208))
+ ImageDraw.Draw(count).rectangle((80,160,167,199),fill=(0,0,0))
+ text(count,88,160,'1 PLAYER')
+ text(count,88,168,'2 PLAYERS')
+ text(count,88,176,'3 PLAYERS')
+ text(count,88,184,'4 PLAYERS')
  if args.uzenet:text(count,88,192,'UZENET')
  directions=['up','left','down','right']
  heroes=[Image.open(ROOT/'build/characters'/f'{d}-menu.png').convert('RGB').crop((8,0,248,224)) for d in directions]

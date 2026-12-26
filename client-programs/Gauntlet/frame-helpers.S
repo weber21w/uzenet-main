@@ -85,23 +85,161 @@ SceneScroll:
     ret
 .size SceneScroll,.-SceneScroll
 #if !GAUNTLET_TAS_COMPAT
-#if GAUNTLET_UZENET && !GAUNTLET_C_REFERENCE
+#if !GAUNTLET_C_REFERENCE
+.section .text.PlayerClass,"ax",@progbits
+.global PlayerClass
+.type PlayerClass,@function
+PlayerClass:
+    tst r24
+    brne 1f
+    lds r24,player_class
+    ret
+1:  dec r24
+    swap r24
+    ldi r30,lo8(other+11)
+    ldi r31,hi8(other+11)
+    add r30,r24
+    adc r31,r1
+    ld r24,Z
+    ret
+.size PlayerClass,.-PlayerClass
+
+.section .text.PlayerSetClass,"ax",@progbits
+.global PlayerSetClass
+.type PlayerSetClass,@function
+PlayerSetClass:
+    andi r22,3
+    tst r24
+    brne 1f
+    sts player_class,r22
+    ret
+1:  dec r24
+    swap r24
+    ldi r30,lo8(other+11)
+    ldi r31,hi8(other+11)
+    add r30,r24
+    adc r31,r1
+    st Z,r22
+    ret
+.size PlayerSetClass,.-PlayerSetClass
+
 .section .text.PlayerJoinClass,"ax",@progbits
 .global PlayerJoinClass
 .type PlayerJoinClass,@function
+/* slot r24 (1..3), hero r22 (0..3). */
 PlayerJoinClass:
-    sts other+28,r24
+    push r16
+    andi r22,3
+    dec r24
+    swap r24
+    mov r16,r24
+    ldi r30,lo8(other+11)
+    ldi r31,hi8(other+11)
+    add r30,r16
+    adc r31,r1
+    st Z,r22
 #if GAUNTLET_TEST_PRESET
     ldi r24,lo8(9999)
     ldi r25,hi8(9999)
 #else
+    mov r24,r22
     clr r22
     call HeroHealth
 #endif
-    sts other+4,r24
-    sts other+5,r25
+    ldi r30,lo8(other+4)
+    ldi r31,hi8(other+4)
+    add r30,r16
+    adc r31,r1
+    st Z+,r24
+    st Z,r25
+    pop r16
     ret
 .size PlayerJoinClass,.-PlayerJoinClass
+
+.section .text.PlayerJoin,"ax",@progbits
+.global PlayerJoin
+.type PlayerJoin,@function
+/* slot r24 (1..3): zero hot SRAM + cold SPI context, copy P0 spawn, set hero/HP,
+ * set player_mask bit and recompute player_count. */
+PlayerJoin:
+    push r16
+    push r17
+    push r28
+    push r29
+    mov r16,r24
+    dec r24
+    swap r24
+    mov r17,r24
+    ldi r28,lo8(other)
+    ldi r29,hi8(other)
+    add r28,r17
+    adc r29,r1
+    ldd r18,Y+11
+    push r18
+    movw r30,r28
+    ldi r25,16
+1:  st Z+,r1
+    dec r25
+    brne 1b
+    mov r24,r17
+    ori r24,lo8(129408-65536)
+    ldi r25,hi8(129408-65536)
+    ldi r22,16
+    call SpiClear1
+    lds r24,player_px
+    lds r25,player_px+1
+    st Y,r24
+    std Y+1,r25
+    lds r24,player_py
+    lds r25,player_py+1
+    std Y+2,r24
+    std Y+3,r25
+    lds r24,player_x
+    std Y+6,r24
+    lds r24,player_y
+    std Y+7,r24
+    pop r22
+    mov r24,r16
+    call PlayerJoinClass
+    mov r24,r16
+    call GameBit
+    lds r25,player_mask
+    or r25,r24
+    sts player_mask,r25
+    /* Recompute player_count = popcount(player_mask). */
+    clr r24
+2:  lsr r25
+    adc r24,r1
+    tst r25
+    brne 2b
+    sts player_count,r24
+    pop r29
+    pop r28
+    pop r17
+    pop r16
+    ret
+.size PlayerJoin,.-PlayerJoin
+
+.section .text.ReadPlayerPads,"ax",@progbits
+.global ReadPlayerPads
+.type ReadPlayerPads,@function
+/* Populate player_buttons[0..3] from hardware joypads 0..1; slots 2..3 are
+ * zeroed stubs ready for future SNES/Uzebox multitap support. */
+ReadPlayerPads:
+    lds r24,joypad1_status_lo
+    lds r25,joypad1_status_lo+1
+    sts player_buttons,r24
+    sts player_buttons+1,r25
+    lds r24,joypad2_status_lo
+    lds r25,joypad2_status_lo+1
+    sts player_buttons+2,r24
+    sts player_buttons+3,r25
+    sts player_buttons+4,r1
+    sts player_buttons+5,r1
+    sts player_buttons+6,r1
+    sts player_buttons+7,r1
+    ret
+.size ReadPlayerPads,.-ReadPlayerPads
 #endif
 .section .text.DrawPlayerView,"ax",@progbits
 .global DrawPlayerView
@@ -123,10 +261,7 @@ DrawPlayerView:
 .type PlayerViewSwap,@function
 PlayerViewSwap:
     lds r24,view_player
-    tst r24
-    breq 2f
     jmp PlayerSwap
-2:  ret
 .size PlayerViewSwap,.-PlayerViewSwap
 .section .text.ResetSpriteCache,"ax",@progbits
 .global ResetSpriteCache
@@ -134,6 +269,13 @@ PlayerViewSwap:
 ResetSpriteCache:
     sts sprite_count,r1
     sts hud_valid,r1
+    ldi r24,1
+    sts pair_lut_dirty,r24
+    ldi r24,64
+    sts nes_cache_prefix,r24
+    sts nes_cache_low_prefix,r24
+    ldi r24,0x3f
+    sts fireball_active_mask,r24
     ldi r24,255
     sts cached_x,r24
     sts cached_y,r24
@@ -163,27 +305,27 @@ PresentScreen:
 .section .text.ActorViewport,"ax",@progbits
 .global ActorViewport
 .type ActorViewport,@function
-/* side r24: any nonzero side selects other. Read the same position/camera
- * fields as a full PlayerSwap pair, without modifying either context.
- * Only call-clobbered registers. Cached NES $5f/$61 match NesCached(). */
+/* side r24: 0 = primary, 1..3 = other[(side - 1) * 16]. Read the same
+ * position fields as a full PlayerSwap pair, without modifying any context. */
 ActorViewport:
-    ldi r30,lo8(other)
-    ldi r31,hi8(other)
     tst r24
-    brne .Lviewport_pointer
+    brne .Lviewport_other
+    lds r19,player_enabled
     ldi r30,lo8(player_px)
     ldi r31,hi8(player_px)
-.Lviewport_pointer:
-    lds r19,player_enabled
     tst r19
     brne .Lviewport_read
-    tst r24
-    breq .Lviewport_camera_primary
-    adiw r30,10
-    rjmp .Lviewport_read
-.Lviewport_camera_primary:
     ldi r30,lo8(s240_x)
     ldi r31,hi8(s240_x)
+    rjmp .Lviewport_read
+.Lviewport_other:
+    lds r19,player_enabled
+    dec r24
+    swap r24
+    ldi r30,lo8(other)
+    ldi r31,hi8(other)
+    add r30,r24
+    adc r31,r1
 .Lviewport_read:
     ld r24,Z+
     ld r25,Z+
@@ -230,23 +372,30 @@ ActorViewport:
 .section .text.ShotReserve,"ax",@progbits
 .global ShotReserve
 .type ShotReserve,@function
-/* Publication/empty pass: two lines; four per live player shot; six per
- * enemy drawing slot. Enemy budget is one in co-op, two in single player. */
+/* Publication/empty pass: two lines; three per live player shot (with fast
+ * ComposeProjRow + fused ReadExpandSpriteTile); six per enemy drawing slot.
+ * Enemy budget is one in co-op, two in single player. */
 ShotReserve:
     ldi r24,2
     lds r18,shots+5
     cpse r18,r1
-    subi r24,-4
+    subi r24,-3
     lds r18,shots+11
     cpse r18,r1
-    subi r24,-4
+    subi r24,-3
+    lds r18,shots+17
+    cpse r18,r1
+    subi r24,-3
+    lds r18,shots+23
+    cpse r18,r1
+    subi r24,-3
     lds r18,render_enemy_shots
     tst r18
     breq .Lshot_reserve_done
     subi r24,-6
     lds r18,player_count
-    cpi r18,2
-    breq .Lshot_reserve_done
+    cpi r18,1
+    brne .Lshot_reserve_done
     subi r24,-6
 .Lshot_reserve_done:
     ret
@@ -289,30 +438,16 @@ WaitFrame:
 .global RouteTick
 .type RouteTick,@function
 RouteTick:
-    ldi r26,2
-    clr r27
-    ldi r30,lo8(pm(.Lroute_tick_start))
-    ldi r31,hi8(pm(.Lroute_tick_start))
-    jmp __prologue_saves__+30
-.Lroute_tick_start:
+    push r17
     mov r17,r24
 .Lroute_tick_wait:
     call WaitFrame
-    lds r24,joypad1_status_lo
-    lds r25,joypad1_status_lo+1
-    std Y+1,r24
-    std Y+2,r25
-    lds r24,joypad2_status_lo
-    lds r25,joypad2_status_lo+1
-    sts player2_buttons,r24
-    sts player2_buttons+1,r25
+    call ReadPlayerPads
     lds r24,link_state
     cpi r24,3
     brne .Lroute_tick_clock
-    ldi r22,lo8(player2_buttons)
-    ldi r23,hi8(player2_buttons)
-    movw r24,r28
-    adiw r24,1
+    ldi r24,lo8(player_buttons)
+    ldi r25,hi8(player_buttons)
     call LinkTick
     tst r24
     breq .Lroute_tick_wait
@@ -341,15 +476,19 @@ RouteTick:
     sts game_frame,r24
     sts game_frame+1,r25
 .Lroute_tick_buttons:
-    ldd r24,Y+1
-    ldd r25,Y+2
-    lds r18,player2_buttons
-    lds r19,player2_buttons+1
-    or r24,r18
-    or r25,r19
-    adiw r28,2
-    ldi r30,3
-    jmp __epilogue_restores__+30
+    ldi r30,lo8(player_buttons)
+    ldi r31,hi8(player_buttons)
+    clr r24
+    clr r25
+    ldi r18,4
+1:  ld r20,Z+
+    ld r21,Z+
+    or r24,r20
+    or r25,r21
+    dec r18
+    brne 1b
+    pop r17
+    ret
 .size RouteTick,.-RouteTick
 #endif
 

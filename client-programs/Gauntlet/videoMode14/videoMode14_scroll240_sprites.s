@@ -209,24 +209,163 @@ s240_render:
      * refill interval can consume 253 samples (seven samples per byte). */
     call SpeechRefill
 #if GAUNTLET_WRAP_RENDERER
-    WAIT r16,1285-(SPEECH_REFILL_CYCLES+4)-12
+    WAIT r16,1285-(SPEECH_REFILL_CYCLES+4)-13
 #else
     WAIT r16,1285-(SPEECH_REFILL_CYCLES+4)
 #endif
 #endif
     clr r2
     clr r13
-    clr r14
     ldi r16,3
     mov r11,r16
-    ldi r16,lo8(s240_workspace)
-    ldi r17,hi8(s240_workspace)
-    movw r4,r16
     lds r6,s240_address+2
     lds r7,s240_address+1
     lds r12,s240_address
     lds r16,render_lines_count
     mov r8,r16
+#if !GAUNTLET_TAS_COMPAT && GAUNTLET_WRAP_RENDERER
+    /* Dedicated 8-scanline ROM-tile HUD before world scanout: zero RAM tiles,
+     * zero SPI traffic, and r3 stays completely free for wrap loop counting. */
+    lds r16,hud_valid
+    cpi r16,1
+    breq s240_hud_start
+    rjmp .Lworld_start
+s240_hud_start:
+    ldi r16,lo8(hud_font_rows)
+    ldi r17,hi8(hud_font_rows)
+    movw r14,r16
+    lds r20,hero_colors
+    ldi r16,8
+    mov r9,r16
+    WAIT r25,29
+s240_hud_line:
+    call hsync_pulse
+    ldi r16,1
+    cp r9,r16
+    brne .Lhud_draw
+    rjmp .Lhud_row7
+.Lhud_draw:
+    WAIT r25,71
+    ldi YL,lo8(s240_hud_map)
+    ldi YH,hi8(s240_hud_map)
+    ldi XL,lo8(hud_fg_colors)
+    ldi XH,hi8(hud_fg_colors)
+    ld r21,X
+    ld r24,Y+
+    movw ZL,r14
+    add ZL,r24
+    adc ZH,r2
+    lpm r18,Z
+    mov r16,r20
+    sbrc r18,7
+    mov r16,r21
+    ldi r25,30
+s240_hud_col:
+    out VIDEO,r16
+    mov r16,r20
+    sbrc r18,6
+    mov r16,r21
+    ld r24,Y+
+    out VIDEO,r16
+    mov r16,r20
+    sbrc r18,5
+    mov r16,r21
+    lsl r24
+    adc XL,r2
+    out VIDEO,r16
+    mov r16,r20
+    sbrc r18,4
+    mov r16,r21
+    adc XH,r2
+    lsr r24
+    out VIDEO,r16
+    mov r16,r20
+    sbrc r18,3
+    mov r16,r21
+    movw ZL,r14
+    add ZL,r24
+    out VIDEO,r16
+    mov r16,r20
+    sbrc r18,2
+    mov r16,r21
+    adc ZH,r2
+    nop
+    out VIDEO,r16
+    mov r17,r20
+    sbrc r18,1
+    mov r17,r21
+    ld r21,X
+    out VIDEO,r17
+    lpm r18,Z
+    mov r16,r20
+    nop
+    out VIDEO,r20
+    sbrc r18,7
+    mov r16,r21
+    dec r25
+    brne s240_hud_col
+    nop
+    out VIDEO,r20
+    nop
+    nop
+    out VIDEO,r2
+    ldi r16,47
+    add r14,r16
+    adc r15,r2
+    dec r9
+    WAIT r25,68
+    rjmp s240_hud_line
+.Lhud_row7:
+    WAIT r25,88
+    out VIDEO,r20
+    WAIT r25,700
+    WAIT r25,742
+    out VIDEO,r2
+    mov r16,r8
+    subi r16,8
+    mov r8,r16
+    breq .Lhud_only_end
+    ldi r16,lo8(1072)
+    add r6,r16
+    ldi r16,hi8(1072)
+    adc r7,r16
+    adc r12,r2
+    ldi r16,2
+    mov r13,r16
+    ldi r16,lo8(s240_workspace+31)
+    ldi r17,hi8(s240_workspace+31)
+    movw r4,r16
+    lds r14,s240_yfine
+    ldi r16,8
+    sub r16,r14
+    mov r9,r16
+    ldi r16,1<<TOIE1
+    sts _SFR_MEM_ADDR(TIMSK1),r16
+    ldi r16,1<<CS10
+    sts _SFR_MEM_ADDR(TCCR1B),r16
+    WAIT r25,35
+    rjmp s240_line
+.Lhud_only_end:
+    WAIT r25,43
+    jmp s240_end
+.Lworld_start:
+    ldi r16,lo8(s240_workspace)
+    ldi r17,hi8(s240_workspace)
+    movw r4,r16
+    lds r14,s240_yfine
+    ldi r16,8
+    sub r16,r14
+    mov r9,r16
+    ldi r16,1<<TOIE1
+    sts _SFR_MEM_ADDR(TIMSK1),r16
+    ldi r16,1<<CS10
+    sts _SFR_MEM_ADDR(TCCR1B),r16
+    WAIT r16,9
+#else
+    clr r14
+    ldi r16,lo8(s240_workspace)
+    ldi r17,hi8(s240_workspace)
+    movw r4,r16
     lds r14,s240_yfine
     /* The first eight scanlines use a fixed HUD descriptor row and fine=0.
      * Equal cycles on both paths preserve the six-cycle pixel raster. */
@@ -247,15 +386,17 @@ s240_render:
     sts _SFR_MEM_ADDR(TIMSK1),r16
     ldi r16,1<<CS10
     sts _SFR_MEM_ADDR(TCCR1B),r16
+#endif
 s240_line:
 #if GAUNTLET_WRAP_RENDERER
-    /* Both mixer entries reach HSYNC at the original cycle. The 12-cycle
-     * dispatch allowance is taken from the preceding blanking interval. */
+    /* Both mixer entries reach HSYNC at the original cycle (16 cy lead-in). */
     lds r16,w_delta
-    tst r3
-    breq 1f
+#if GAUNTLET_TAS_COMPAT
+    nop
+    sbrc r3,0
     clr r16
-1:  tst r16
+#endif
+    tst r16
     brne s240_wrap_line
     WAIT r25,5
 #endif
@@ -373,8 +514,13 @@ s240_prefetch_ready:
 #endif
 #else
     lds r21,s240_fine
+#if !GAUNTLET_TAS_COMPAT && GAUNTLET_WRAP_RENDERER
+    nop
+    nop
+#else
     sbrc r3,0
     clr r21
+#endif
     cpi r20,64
     brlo 3f
     ori r21,8
@@ -408,7 +554,8 @@ s240_wrap_line:
     add r19,r14
     ld r20,Y+
     ld r18,Y+
-    lds r16,w_delta
+    /* r16 still holds w_delta from s240_line (w_mixer preserves r16). */
+    lds r3,w_groups
     sub r6,r16
     sbc r7,r2
     sbc r12,r2
@@ -437,7 +584,7 @@ s240_wrap_line:
     add XL,r16
     adc XH,r2
     ld r0,X
-    nop
+    bst r3,7
     ldi r16,(1<<OCF1B)+(1<<OCF1A)+(1<<TOV1)
     sts _SFR_MEM_ADDR(TIFR1),r16
     ldi r16,hi8(65536-1460)
@@ -503,9 +650,12 @@ s240_overflow:
 1:  WAIT r25,15
 2:  /* At the HUD boundary resume the world at camera Y+8. The SPI
      * address has advanced normally; only descriptors/fine Y need switching. */
-#if GAUNTLET_WRAP_RENDERER
-    tst r3
-    breq 8f
+#if GAUNTLET_WRAP_RENDERER && !GAUNTLET_TAS_COMPAT
+    WAIT r25,11
+    sbi _SFR_IO_ADDR(PORTA),4
+#elif GAUNTLET_WRAP_RENDERER
+    sbrs r3,0
+    rjmp 8f
     tst r14
     breq 9f
     WAIT r25,5
@@ -538,20 +688,25 @@ s240_overflow:
     dec r8
     breq s240_end
 #if GAUNTLET_STREAM
-#if !GAUNTLET_WRAP_RENDERER
+#if GAUNTLET_WRAP_RENDERER && !GAUNTLET_TAS_COMPAT
+    WAIT r25,3
+#elif !GAUNTLET_WRAP_RENDERER
     WAIT r25,1
 #endif
 #else
     WAIT r25,16
 #endif
     jmp s240_line
+#if !GAUNTLET_TAS_COMPAT && GAUNTLET_WRAP_RENDERER
+#include "hud_font_rows.s"
+#endif
 s240_end:
     clr r1
     jmp text_frame_end
 .global s240_blank
 s240_blank:
     WAIT r16,800
-    WAIT r16,534
+    WAIT r16,553
     lds r16,render_lines_count
     mov r8,r16
     clr r1
@@ -574,7 +729,7 @@ s240_blank_end:
 s240_error_render:
     WAIT r16,800
 #if !GAUNTLET_TAS_COMPAT
-    WAIT r16,530
+    WAIT r16,550
 #else
     WAIT r16,743
 #endif

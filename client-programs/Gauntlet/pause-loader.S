@@ -16,6 +16,7 @@ SavePanelLoad:
     push r28
     push r29
     mov r15,r24
+    sts hud_valid,r1
     ldi r24,lo8(s240_workspace)
     ldi r25,hi8(s240_workspace)
     call pf_mount
@@ -84,8 +85,7 @@ SavePanelLoad:
     ldi r24,lo8(s240_hud_map)
     ldi r25,hi8(s240_hud_map)
     ldi r22,31
-    clr r23
-    rcall .Lpause_exact
+    rcall .Lpause_exact8
     movw r24,r16
     ldi r22,lo8(s240_hud_map)
     ldi r23,hi8(s240_hud_map)
@@ -102,27 +102,18 @@ SavePanelLoad:
 .Lpause_row:
     movw r24,r28
     ldi r22,93
-    clr r23
-    rcall .Lpause_exact
+    rcall .Lpause_exact8
 .Lpause_cache:
-    clr r24
-    clr r25
     ldi r22,2
-    clr r23
-    rcall .Lpause_exact
-    movw r24,r28
-    subi r24,lo8(-95)
-    sbci r25,hi8(-95)
+    rcall .Lpause_skip
+    ldi r24,95
+    mov r25,r29
     ldi r22,160
-    clr r23
-    rcall .Lpause_exact
+    rcall .Lpause_exact8
     dec r16
     breq .Lpause_palette
-    clr r24
-    clr r25
     ldi r22,1
-    clr r23
-    rcall .Lpause_exact
+    rcall .Lpause_skip
     inc r29
     rjmp .Lpause_row
 .Lpause_palette:
@@ -147,6 +138,11 @@ SavePanelLoad:
     call SpiReadSmall1
     clr r24
     rjmp .Lpause_return
+.Lpause_skip:
+    clr r24
+    clr r25
+.Lpause_exact8:
+    clr r23
 .Lpause_exact:
     call ReadExact
     tst r24

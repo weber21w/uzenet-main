@@ -22,13 +22,17 @@ EraseObject:
     in r29,_SFR_IO_ADDR(SPH)
     mov r16,r24
     cpi r24,2
-    brsh .Lerase_actor
+    brlo .Lerase_sack
+    cpi r24,128
+    brlo .Lerase_actor
+    subi r24,126
+.Lerase_sack:
     ldi r18,6
     mul r24,r18
     movw r24,r0
     clr r1
-    subi r24,lo8(-120224)
-    sbci r25,hi8(-120224)
+    subi r24,lo8(-120196)
+    sbci r25,hi8(-120196)
     /* The byte SPI adapter preserves r22:r23, including this address. */
     call SpiReadByte1
     mov r14,r24
@@ -36,7 +40,8 @@ EraseObject:
     adiw r24,1
     call SpiReadByte1
     mov r15,r24
-    rjmp .Lerase_kind
+    clr r17
+    rjmp .Lerase_layers
 .Lerase_actor:
     call ObjectX
     lsr r24
@@ -103,10 +108,31 @@ EraseObject:
     rjmp .Lerase_row
 .Lerase_unlink:
     cpi r16,2
-    brlo .Lerase_lookup
+    brlo .Lerase_sack_clear
+    cpi r16,128
+    brsh .Lerase_sack_clear
     mov r24,r16
     mov r22,r14
     call ObjectFree
+    rjmp .Lerase_lookup
+.Lerase_sack_clear:
+    mov r24,r16
+    cpi r24,2
+    brlo 1f
+    subi r24,126
+1:  call GameBit
+    com r24
+    push r24
+    ldi r24,lo8(120224)
+    ldi r25,hi8(120224)
+    call SpiReadByte1
+    pop r22
+    and r22,r24
+    ldi r24,lo8(120224)
+    ldi r25,hi8(120224)
+    call SpiWriteByte1
+    cpi r16,128
+    brsh .Lerase_restore
 .Lerase_lookup:
     mov r24,r16
     ldi r25,0
@@ -120,6 +146,7 @@ EraseObject:
     sbci r25,hi8(-15680)
     ldi r22,0
     call SpiWriteByte0
+.Lerase_restore:
     mov r24,r14
     mov r22,r15
     call LevelRestore

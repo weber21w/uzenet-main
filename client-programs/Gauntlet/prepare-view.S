@@ -55,34 +55,48 @@ Prepare:
     cpi r20,lo8(273)
     ldi r24,hi8(273)
     cpc r21,r24
-    brlo .Lprepare_linear
-    andi r18,254
+    brsh 0f
+    rjmp .Lprepare_linear
+0:  andi r18,254
     mov r24,r18
     subi r24,6
     sts w_delta,r24
     movw r24,r18
     lsr r25
     ror r24
-    mov r26,r24
     ldi r25,65
     sub r25,r24
     sts s240_fine,r25
-    subi r24,34
-    clr r25
-    lsl r24
-    rol r25
-    ldi r30,lo8(w_entries)
-    ldi r31,hi8(w_entries)
-    add r30,r24
-    adc r31,r25
-    lpm r24,Z+
-    lpm r25,Z
-    sts w_entry_bg,r24
-    sts w_entry_bg+1,r25
-    mov r24,r26
+    ldi r22,63
+    sub r22,r24
+    mov r24,r22
     ldi r22,3
     call __udivmodqi4
-    mov r24,r25
+    mov r22,r24
+    or r22,r25
+    brne 1f
+    sts w_groups,r1
+    ldi r22,3
+    rjmp 2f
+1:  ldi r22,128
+    sub r22,r24
+    sts w_groups,r22
+    mov r22,r25
+2:  lsl r22
+    ldi r30,lo8(w_entries)
+    ldi r31,hi8(w_entries)
+    add r30,r22
+    adc r31,r1
+    lpm r24,Z+
+    lpm r22,Z
+    sts w_entry_bg,r24
+    sts w_entry_bg+1,r22
+    tst r25
+    breq 3f
+    ldi r24,3
+    sub r24,r25
+    mov r25,r24
+3:  mov r24,r25
     swap r24
     mov r22,r20
     andi r22,7

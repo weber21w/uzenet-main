@@ -20,6 +20,7 @@ RouteLoad:
 #endif
 .Lroute_start:
     mov r14,r24
+    sts hud_valid,r1
     ldi r24,lo8(s240_workspace)
     ldi r25,hi8(s240_workspace)
     call pf_mount
@@ -37,10 +38,7 @@ RouteLoad:
     rjmp .Lroute_return
 1:  ldi r22,16
     rcall .Lroute_exact
-    tst r24
-    brne 1f
-    rjmp .Lroute_read_error
-1:  movw r24,r28
+    movw r24,r28
     ldi r22,lo8(.Lroute_magic)
     ldi r23,hi8(.Lroute_magic)
     ldi r20,4
@@ -51,9 +49,8 @@ RouteLoad:
     call memcmp_P
 #endif
     or r24,r25
-    breq 1f
-    rjmp .Lroute_format_error
-1:  ldi r30,lo8(s240_workspace+23)
+    brne .Lroute_fmt_near
+    ldi r30,lo8(s240_workspace+23)
     ldi r31,hi8(s240_workspace+23)
     ldi r26,lo8(input+4)
     ldi r27,hi8(input+4)
@@ -62,9 +59,8 @@ RouteLoad:
     ld r24,X+
     ld r25,Z+
     cp r24,r25
-    breq 1f
-    rjmp .Lroute_format_error
-1:  dec r18
+    brne .Lroute_fmt_near
+    dec r18
     brne .Lroute_filesize
     ldd r12,Y+8
     ldd r13,Y+9
@@ -74,17 +70,13 @@ RouteLoad:
 .Lroute_entry:
     mov r24,r12
     or r24,r13
-    brne 1f
-    rjmp .Lroute_format_error
-1:  ldi r24,1
+    breq .Lroute_fmt_near
+    ldi r24,1
     sub r12,r24
     sbc r13,r1
     ldi r22,4
     rcall .Lroute_exact
-    tst r24
-    brne 1f
-    rjmp .Lroute_read_error
-1:  ld r24,Y
+    ld r24,Y
     lds r25,gauntlet_level
     cp r24,r25
     brne .Lroute_entry
@@ -95,9 +87,8 @@ RouteLoad:
     ldd r11,Y+3
     ldi r24,5
     cp r11,r24
-    brlo 1f
-    rjmp .Lroute_format_error
-1:  ldi r24,6
+    brsh .Lroute_fmt_near
+    ldi r24,6
     mul r11,r24
     movw r22,r0
     clr r1
@@ -106,17 +97,14 @@ RouteLoad:
     rcall .Lroute_seek16
     ldi r22,6
     rcall .Lroute_exact
-    tst r24
-    brne 1f
-    rjmp .Lroute_read_error
-1:  ldd r16,Y+4
+    ldd r16,Y+4
     ldd r17,Y+5
     cpi r16,lo8(17079)
     ldi r24,hi8(17079)
     cpc r17,r24
-    brsh 1f
-    rjmp .Lroute_format_error
-1:  sbrc r17,7
+    brlo .Lroute_fmt_near
+    sbrc r17,7
+.Lroute_fmt_near:
     rjmp .Lroute_format_error
     ld r22,Y
     ldd r23,Y+1
@@ -140,18 +128,7 @@ RouteLoad:
     cp r10,r24
     brsh .Lroute_variants
     mov r24,r10
-    andi r24,7
-    call GameBit
-    mov r6,r24
-    mov r22,r10
-    lsr r22
-    lsr r22
-    lsr r22
-    clr r23
-    subi r22,lo8(-120240)
-    sbci r23,hi8(-120240)
-    ldi r24,1
-    call SpiRamReadU8
+    rcall .Lroute_hist_read
     or r24,r6
     mov r20,r24
     ldi r24,1
@@ -179,9 +156,8 @@ RouteLoad:
     adiw r24,3
     cp r16,r24
     cpc r17,r25
-    brsh 1f
-    rjmp .Lroute_format_error
-1:  movw r22,r14
+    brlo .Lroute_fmt_near2
+    movw r22,r14
     ldi r18,3
     rcall .Lroute_read
     ld r8,Y
@@ -189,15 +165,13 @@ RouteLoad:
     ldd r11,Y+2
     ldi r24,5
     cp r11,r24
-    brlo 1f
-    rjmp .Lroute_format_error
-1:  ldi r24,lo8(840)
+    brsh .Lroute_fmt_near2
+    ldi r24,lo8(840)
     ldi r25,hi8(840)
     cp r8,r24
     cpc r9,r25
-    brlo 1f
-    rjmp .Lroute_format_error
-1:  ldi r24,3
+    brsh .Lroute_fmt_near2
+    ldi r24,3
     add r14,r24
     adc r15,r1
     clr r10
@@ -212,21 +186,8 @@ RouteLoad:
     add r14,r18
     adc r15,r1
     cpi r24,128
-    brlo 1f
-    rjmp .Lroute_format_error
-1:  mov r22,r24
-    lsr r22
-    lsr r22
-    lsr r22
-    clr r23
-    subi r22,lo8(-120240)
-    sbci r23,hi8(-120240)
-    /* GameBit preserves the prepared raw SPI address. */
-    andi r24,7
-    call GameBit
-    mov r6,r24
-    ldi r24,1
-    call SpiRamReadU8
+    brsh .Lroute_fmt_near2
+    rcall .Lroute_hist_read
     and r24,r6
     breq .Lroute_path_next
     mov r24,r7
@@ -235,6 +196,8 @@ RouteLoad:
 .Lroute_path_next:
     inc r7
     rjmp .Lroute_path
+.Lroute_fmt_near2:
+    rjmp .Lroute_format_error
 .Lroute_path_done:
     ldi r24,17
     clr r25
@@ -252,9 +215,8 @@ RouteLoad:
     adc r25,r15
     cp r16,r24
     cpc r17,r25
-    brsh 1f
-    rjmp .Lroute_format_error
-1:  ldi r24,17
+    brlo .Lroute_fmt_near2
+    ldi r24,17
     mul r10,r24
     movw r22,r0
     clr r1
@@ -324,6 +286,19 @@ RouteLoad:
 #else
     jmp __epilogue_restores__+8
 #endif
+.Lroute_hist_read:
+    mov r22,r24
+    lsr r22
+    lsr r22
+    lsr r22
+    clr r23
+    subi r22,lo8(-120240)
+    sbci r23,hi8(-120240)
+    andi r24,7
+    call GameBit
+    mov r6,r24
+    ldi r24,1
+    jmp SpiRamReadU8
 .Lroute_read:
     clr r19
     movw r20,r28
@@ -332,7 +307,13 @@ RouteLoad:
 .Lroute_exact:
     clr r23
     movw r24,r28
-    jmp ReadExact
+    call ReadExact
+    tst r24
+    brne 1f
+    pop r18
+    pop r18
+    rjmp .Lroute_read_error
+1:  ret
 .Lroute_seek16:
     clr r24
     clr r25

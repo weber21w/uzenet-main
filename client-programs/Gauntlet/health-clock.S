@@ -9,11 +9,11 @@
  * Zero-page queue head/tail use the same cached bytes as constant NesRead.
  * other field offsets are compile-time checked in monsters.c. */
 HealthTick:
-    mov r0,r24
-    ldi r30,lo8(other)
-    ldi r31,hi8(other)
-    lds r18,health_clock
-    tst r18
+    push r16
+    push r17
+    mov r17,r24
+    lds r16,health_clock
+    tst r16
     breq .Lhealth_reset
     rjmp .Lhealth_phase
 .Lhealth_reset:
@@ -45,43 +45,69 @@ HealthTick:
     sts player_dirty,r19
 #endif
 .Lhealth_secondary:
-    lds r19,player_count
-    cpi r19,2
-    brne .Lhealth_reload
+    lds r18,player_mask
+    lsr r18
+    ldi r30,lo8(other)
+    ldi r31,hi8(other)
+.Lhealth_sec_loop:
+    tst r18
+    breq .Lhealth_reload
+    lsr r18
+    brcc .Lhealth_sec_next
     ldd r24,Z+4
     ldd r25,Z+5
     sbiw r24,0
-    breq .Lhealth_reload
-    ldd r19,Z+27
-    tst r19
-    brne .Lhealth_reload
-    ldd r19,Z+30
-    tst r19
-    brne .Lhealth_reload
+    breq .Lhealth_sec_next
+    ldd r19,Z+10
+    ldd r20,Z+14
+    or r19,r20
+    brne .Lhealth_sec_next
     sbiw r24,1
     std Z+5,r25
     std Z+4,r24
-#if GAUNTLET_DIAGNOSTICS
-    ldi r19,1
-    std Z+22,r19
-#endif
+.Lhealth_sec_next:
+    adiw r30,16
+    rjmp .Lhealth_sec_loop
 .Lhealth_reload:
-    ldi r18,60
+    ldi r16,60
     lds r19,player_repellent_time
     tst r19
     breq .Lhealth_other_repellent
     dec r19
     sts player_repellent_time,r19
 .Lhealth_other_repellent:
-    ldd r19,Z+32
+    /* Only touch SPI cold repellent_time when hot repellent flag is active. */
+    clr r18
+.Lhealth_rep_loop:
+    ldi r30,lo8(other+13)
+    ldi r31,hi8(other+13)
+    add r30,r18
+    adc r31,r1
+    ld r19,Z
     tst r19
-    breq .Lhealth_phase
-    dec r19
-    std Z+32,r19
+    breq .Lhealth_rep_next
+    push r18
+    mov r24,r18
+    ori r24,lo8(129408-65536+10)
+    ldi r25,hi8(129408-65536)
+    call SpiReadByte1
+    tst r24
+    breq 1f
+    dec r24
+    mov r22,r24
+    pop r18
+    push r18
+    mov r24,r18
+    ori r24,lo8(129408-65536+10)
+    ldi r25,hi8(129408-65536)
+    call SpiWriteByte1
+1:  pop r18
+.Lhealth_rep_next:
+    subi r18,-16
+    cpi r18,48
+    brlo .Lhealth_rep_loop
 .Lhealth_phase:
-    lds r20,game_frame
-    lds r21,game_frame+1
-    mov r19,r20
+    lds r19,game_frame
     andi r19,7
     brne .Lhealth_frame
     lds r19,player_repellent_time
@@ -89,11 +115,37 @@ HealthTick:
     brne .Lhealth_other_clear
     sts player_repellent,r1
 .Lhealth_other_clear:
-    ldd r19,Z+32
+    clr r18
+.Lhealth_clr_loop:
+    ldi r30,lo8(other+13)
+    ldi r31,hi8(other+13)
+    add r30,r18
+    adc r31,r1
+    ld r19,Z
     tst r19
-    brne .Lhealth_frame
-    std Z+31,r1
+    breq .Lhealth_clr_next
+    push r18
+    mov r24,r18
+    ori r24,lo8(129408-65536+10)
+    ldi r25,hi8(129408-65536)
+    call SpiReadByte1
+    pop r18
+    tst r24
+    brne .Lhealth_clr_next
+    ldi r30,lo8(other+13)
+    ldi r31,hi8(other+13)
+    add r30,r18
+    adc r31,r1
+    st Z,r1
+.Lhealth_clr_next:
+    subi r18,-16
+    cpi r18,48
+    brlo .Lhealth_clr_loop
 .Lhealth_frame:
+    mov r18,r16
+    mov r0,r17
+    lds r20,game_frame
+    lds r21,game_frame+1
     add r20,r0
     adc r21,r1
     sts game_frame+1,r21
@@ -136,6 +188,8 @@ HealthTick:
     sts monster_animation_clock,r19
     sts monster_animation_phase,r22
     sts s240_cache+NES_CACHE_ZERO+23,r20
+    pop r17
+    pop r16
     ret
 .size HealthTick,.-HealthTick
 #endif

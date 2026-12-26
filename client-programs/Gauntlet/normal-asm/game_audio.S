@@ -707,7 +707,7 @@ game_cues:
  ;  id:
 	.byte	38
  ;  stream:
-	.word	-10424
+	.word	-10392
  ;  id:
 	.byte	18
  ;  stream:

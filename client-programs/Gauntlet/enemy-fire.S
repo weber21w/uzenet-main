@@ -108,6 +108,15 @@ EnemyShot:
     sbci r23,-1
     ldi r20,6
     call SpiWriteSmall1
+    ldi r18,1
+    mov r19,r17
+    rjmp 2f
+1:  lsl r18
+2:  dec r19
+    brpl 1b
+    lds r19,fireball_active_mask
+    or r19,r18
+    sts fireball_active_mask,r19
     ldi r24,1
     rjmp .Ldemon_done
 .Ldemon_full:
@@ -134,6 +143,15 @@ EnemyShotSlot:
     subi r22,lo8(-(120160+5))
     sbci r23,hi8(-(120160+5))
 .Lshot_slot_read:
+    ldi r18,1
+    mov r19,r17
+    rjmp 2f
+1:  lsl r18
+2:  dec r19
+    brpl 1b
+    lds r19,fireball_active_mask
+    and r19,r18
+    breq .Lshot_slot_return
     ldi r24,1
     call SpiRamReadU8
     tst r24

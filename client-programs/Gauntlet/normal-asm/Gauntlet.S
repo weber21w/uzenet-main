@@ -2224,6 +2224,12 @@ w_delta:
 	.size	w_head, 1
 w_head:
 	.zero	1
+.global	w_groups
+	.section	.bss.w_groups,"aw",@nobits
+	.type	w_groups, @object
+	.size	w_groups, 1
+w_groups:
+	.zero	1
 .global	w_mixer
 	.section	.bss.w_mixer,"aw",@nobits
 	.type	w_mixer, @object
@@ -2290,21 +2296,9 @@ gauntlet_demo:
 	.size	gauntlet_online, 1
 gauntlet_online:
 	.zero	1
-	.section	.bss.demo_position,"aw",@nobits
-	.type	demo_position, @object
-	.size	demo_position, 2
-demo_position:
-	.zero	2
-	.section	.bss.demo_wait,"aw",@nobits
-	.type	demo_wait, @object
-	.size	demo_wait, 1
-demo_wait:
-	.zero	1
-	.section	.bss.demo_input,"aw",@nobits
-	.type	demo_input, @object
-	.size	demo_input, 1
-demo_input:
-	.zero	1
+.set demo_position,serial
+.set demo_wait,serial+2
+.set demo_input,serial+3
 .global	gauntlet_asset_crc
 	.section	.bss.gauntlet_asset_crc,"aw",@nobits
 	.type	gauntlet_asset_crc, @object
@@ -2334,44 +2328,42 @@ sprite_count:
 	.zero	1
 	.section	.bss.sprite_cells,"aw",@nobits
 	.type	sprite_cells, @object
-	.size	sprite_cells, 39
+	.size	sprite_cells, 60
 sprite_cells:
-	.zero	39
+	.zero	60
 	.section	.bss.hero_colors,"aw",@nobits
 	.type	hero_colors, @object
-	.size	hero_colors, 17
+	.size	hero_colors, 16
 hero_colors:
-	.zero	17
-	.section	.bss.hero_background,"aw",@nobits
-	.type	hero_background, @object
-	.size	hero_background, 32
-hero_background:
-	.zero	32
+	.zero	16
+.global	hero_maps
+	.section	.bss.hero_maps,"aw",@nobits
+	.type	hero_maps, @object
+	.size	hero_maps, 8
+hero_maps:
+	.zero	8
+.global	pair_lut_dirty
+	.section	.data.pair_lut_dirty,"aw",@progbits
+	.type	pair_lut_dirty, @object
+	.size	pair_lut_dirty, 1
+pair_lut_dirty:
+	.byte	1
 	.section	.bss.hud_valid,"aw",@nobits
 	.type	hud_valid, @object
 	.size	hud_valid, 1
 hud_valid:
 	.zero	1
-	.section	.bss.hud_inventory,"aw",@nobits
-	.type	hud_inventory, @object
-	.size	hud_inventory, 1
-hud_inventory:
-	.zero	1
+.global	hud_fg_colors
+	.section	.bss.hud_fg_colors,"aw",@nobits
+	.type	hud_fg_colors, @object
+	.size	hud_fg_colors, 5
+hud_fg_colors:
+	.zero	5
 	.section	.bss.join_notice,"aw",@nobits
 	.type	join_notice, @object
 	.size	join_notice, 1
 join_notice:
 	.zero	1
-	.section	.bss.hud_treasure,"aw",@nobits
-	.type	hud_treasure, @object
-	.size	hud_treasure, 2
-hud_treasure:
-	.zero	2
-	.section	.bss.hud_health,"aw",@nobits
-	.type	hud_health, @object
-	.size	hud_health, 2
-hud_health:
-	.zero	2
 	.section	.progmem.data.error_font,"a",@progbits
 	.type	error_font, @object
 	.size	error_font, 130
@@ -2720,7 +2712,7 @@ LevelRestore:
 /* #APP */
 	.global wall_dx, wall_dy, wall_shape, wall_shape_rows, Stamp, bg_encode
 	.global sprite_count, sprite_cells
-	.global cached_x, cached_y, hero_background, hero_colors
+	.global cached_x, cached_y, hero_colors
 /* #NOAPP */
 	.section	.text.HudByte,"ax",@progbits
 	.type	HudByte, @function
@@ -2788,6 +2780,7 @@ RestorePairLut:
 /* frame size = 0 */
 /* stack size = 0 */
 .L__stack_usage = 0
+	sts pair_lut_dirty,__zero_reg__
 	ldi r22,lo8(hero_colors)	 ; ,
 	ldi r23,hi8(hero_colors)	 ; ,
 	ldi r24,lo8(s240_pair_lut)	 ; ,
@@ -2808,7 +2801,11 @@ RenderCheckpoint:
     push r28
     push r29
     lds r17,s240_busy
+    lds r24,pair_lut_dirty
+    tst r24
+    breq .Lcheckpoint_clean
     call RestorePairLut
+.Lcheckpoint_clean:
     lds r28,s240_frames
     lds r29,s240_frames+1
     call ClearVsyncFlag
@@ -2842,11 +2839,13 @@ RenderResume:
 /* frame size = 0 */
 /* stack size = 0 */
 .L__stack_usage = 0
-	ldi r20,lo8(32)	 ; ,
+	ldi r24,lo8(1)
+	sts pair_lut_dirty,r24
+	ldi r20,lo8(64)	 ; ,
 	ldi r22,lo8(s240_pair_lut+160)	 ; ,
 	ldi r23,hi8(s240_pair_lut+160)	 ; ,
-	ldi r24,lo8(-32)	 ; ,
-	ldi r25,lo8(-17)	 ; ,
+	ldi r24,lo8(126912)	 ; ,
+	ldi r25,hi8(126912)	 ; ,
 	call SpiReadSmall1	 ; 
 	sts s240_pair_lut+155,__zero_reg__	 ;  s240_pair_lut,
 	sts s240_pair_lut+153,__zero_reg__	 ;  s240_pair_lut,
@@ -2856,7 +2855,7 @@ RenderResume:
 	.global pair_decode
 	.global pair_encode
 	.global timer_pair
-	.global join_notice, hud_valid, hud_inventory, hud_health, hud_treasure, RestorePairLut
+	.global join_notice, hud_valid, RestorePairLut
 	.global RenderCheckpoint,RenderResume
 /* #NOAPP */
 	.section	.text.LinkJoinProgress,"ax",@progbits
@@ -2903,7 +2902,8 @@ LinkJoinProgress:
 	ldi r24,lo8(14)	 ; ,
 	call HudDraw	 ; 
 	call RestorePairLut	 ; 
-	sts hud_valid,__zero_reg__	 ;  hud_valid,
+	ldi r24,lo8(1)
+	sts hud_valid,r24	 ;  hud_valid,
 	sts s240_busy,__zero_reg__	 ;  s240_busy,
 /* epilogue start */
 	pop r28	 ; 
@@ -3731,6 +3731,7 @@ ScreenFade:
 	mov r28,r24	 ;  in, in
 	ldi r24,lo8(64)	 ;  tmp45,
 	sts nes_cache_prefix,r24	 ;  nes_cache_prefix, tmp45
+	sts nes_cache_low_prefix,r24	 ;  nes_cache_low_prefix, tmp45
 	call ApuSilence	 ; 
 	sts s240_busy,__zero_reg__	 ;  s240_busy,
 	tst r28	 ;  in
@@ -3827,7 +3828,7 @@ FrontPreload:
 	ldd r25,Z+24	 ;  MEM[(struct FATFS *)&s240_workspace].fsize, MEM[(struct FATFS *)&s240_workspace].fsize
 	ldd r26,Z+25	 ;  MEM[(struct FATFS *)&s240_workspace].fsize, MEM[(struct FATFS *)&s240_workspace].fsize
 	ldd r27,Z+26	 ;  MEM[(struct FATFS *)&s240_workspace].fsize, MEM[(struct FATFS *)&s240_workspace].fsize
-	cpi r24,-122	 ;  MEM[(struct FATFS *)&s240_workspace].fsize,
+	cpi r24,-90	 ;  MEM[(struct FATFS *)&s240_workspace].fsize,
 	sbci r25,87	 ;  MEM[(struct FATFS *)&s240_workspace].fsize,
 	sbci r26,1	 ;  MEM[(struct FATFS *)&s240_workspace].fsize,
 	cpc r27,__zero_reg__	 ;  MEM[(struct FATFS *)&s240_workspace].fsize
@@ -3841,7 +3842,7 @@ FrontPreload:
 	movw r16,r28	 ; ,
 	subi r16,-1	 ; ,
 	sbci r17,-1	 ; ,
-	ldi r18,lo8(118)	 ; ,
+	ldi r18,lo8(-106)	 ; ,
 	ldi r19,lo8(87)	 ; ,
 	ldi r20,lo8(1)	 ; ,
 	ldi r21,0	 ; 
@@ -3863,7 +3864,7 @@ FrontPreload:
 	ldi r19,lo8(-32)	 ; ,
 	ldi r20,lo8(1)	 ; ,
 	ldi r21,0	 ; 
-	ldi r22,lo8(64)	 ; ,
+	ldi r22,lo8(96)	 ; ,
 	ldi r23,lo8(-72)	 ; ,
 	ldi r24,lo8(1)	 ; ,
 	ldi r25,0	 ; 
@@ -4114,7 +4115,7 @@ save_magic:
 	.byte	71
 	.byte	83
 	.byte	86
-	.byte	49
+	.byte	50
 	.section	.progmem.data.pause_digits,"a",@progbits
 	.type	pause_digits, @object
 	.size	pause_digits, 10
@@ -4135,20 +4136,21 @@ pause_digits:
 	.section	.text.PauseScreen,"ax",@progbits
 	.type	PauseScreen, @function
 PauseScreen:
+	push r16	 ; 
 	push r17	 ; 
 	push r28	 ; 
 	push r29	 ; 
 /* prologue: function */
 /* frame size = 0 */
-/* stack size = 3 */
-.L__stack_usage = 3
+/* stack size = 4 */
+.L__stack_usage = 4
 	mov r17,r24	 ;  show, show
 	ldi r24,0	 ; 
 	call ScreenFade	 ; 
 	tst r17	 ;  show
-	brne .+2	 ; 
+	brne 1f	 ; 
 	rjmp .L151	 ; 
-	call PauseLoad	 ; 
+1:	call PauseLoad	 ; 
 	sts s240_error,r24	 ;  s240_error, D.4705
 	tst r24	 ;  D.4705
 	breq .L152	 ; ,
@@ -4158,121 +4160,177 @@ PauseScreen:
 	rjmp .L150	 ; 
 .L152:
 	lds r20,gauntlet_level	 ;  gauntlet_level, gauntlet_level
-	ldi r21,0	 ;  D.4706
-	subi r20,-1	 ;  D.4706,
-	sbci r21,-1	 ;  D.4706,
-	ldi r22,lo8(2)	 ; ,
-	ldi r24,lo8(23)	 ; ,
+	clr r21	 ;  D.4706
+	inc r20	 ;  D.4706,
+	ldi r22,2	 ; ,
+	ldi r24,23	 ; ,
 	call PauseNumber	 ; 
-	ldi r28,lo8(12)	 ;  x,
-	ldi r29,0	 ;  who
+	lds r24,player_mask
+	cpi r24,4
+	brsh 1f
+	rjmp .Lpause_2p
+1:	/* 3-4 player unified table: knock out central divider (cols 14..15) and
+	 * clear cols 8..26 on rows 6..15 (cols 3..26 on row 7), left-align MAX. */
+	ldi r24,12
+	ldi r20,128
+.Lpw_clr_row:
+	rcall .Lpause_row
+	adiw r26,3
+	ldi r18,24
+	cpi r24,14
+	breq 1f
+	adiw r26,5
+	ldi r18,19
+1:	st X+,r20
+	dec r18
+	brne 1b
+	subi r24,-2
+	cpi r24,32
+	brne .Lpw_clr_row
+	ldi r24,24
+	rcall .Lpause_row
+	ldd r18,Z+5
+	std Z+3,r18
+	ldd r18,Z+6
+	std Z+4,r18
+	ldd r18,Z+7
+	std Z+5,r18
+	std Z+6,r20
+	std Z+7,r20
+	/* 4P: x=11, stride=5 (cols 11,16,21,26) with 4-char labels (PTS/PWR/MAX/KEYS/BOMB)
+	 * so col 7 stays a clean 1-tile gutter before 4-digit 1P values.
+	 * <=3 active: x=12, stride=6 (cols 12,18,24) keeping full SCORE/POWER/BOMBS labels. */
+	ldi r28,12
+	ldi r16,6
+	lds r24,player_count
+	cpi r24,4
+	brne 1f
+	dec r28
+	dec r16
+	ldi r24,20	 ;  row 10: SCORE -> PTS
+	rcall .Lpause_row
+	ldi r18,160	 ;  'P'
+	std Z+3,r18
+	ldi r18,244	 ;  'T'
+	std Z+4,r18
+	ldi r18,180	 ;  'S'
+	std Z+5,r18
+	std Z+6,r20
+	std Z+7,r20
+	ldi r24,22	 ;  row 11: POWER -> PWR
+	rcall .Lpause_row
+	ldi r18,192	 ;  'W'
+	std Z+4,r18
+	ldi r18,144	 ;  'R'
+	std Z+5,r18
+	std Z+6,r20
+	std Z+7,r20
+	ldi r24,28	 ;  row 14: BOMBS -> BOMB
+	rcall .Lpause_row
+	std Z+7,r20
+1:	clr r29
+.Lpw_player:
+	cpi r29,4
+	brsh .L162
+	mov r24,r29
+	call GameBit
+	lds r25,player_mask
+	and r24,r25
+	breq .Lpw_skip
+	/* Header "1P".."4P" on row 8 at cols (x-1, x). */
+	ldi r30,lo8(pause_digits+1)
+	ldi r31,hi8(pause_digits+1)
+	add r30,r29
+	adc r31,__zero_reg__
+	lpm r18,Z
+	ldi r24,16
+	rcall .Lpause_row
+	add r26,r28
+	adc r27,__zero_reg__
+	ldi r19,160
+	st X,r19
+	st -X,r18
+	rcall .Lpause_stats
+	add r28,r16
+.Lpw_skip:
+	inc r29
+	rjmp .Lpw_player
+.Lpause_2p:
+	ldi r28,12	 ;  x,
+	clr r29	 ;  who
 .L154:
 	lds r24,player_count	 ;  player_count, player_count
 	cp r29,r24	 ;  who, player_count
-	brlo .+2	 ; 
-	rjmp .L162	 ; 
+	brsh .L162	 ; ,
 	tst r29	 ;  who
 	breq .L155	 ; ,
-	ldi r24,0	 ;  ivtmp.265
-	ldi r25,0	 ;  ivtmp.265
+	ldi r24,14	 ;  row 7 * 2
 .L156:
-	movw r30,r24	 ;  __addr16, ivtmp.265
-	subi r30,lo8(-(s240_map_rows+14))	 ;  __addr16,
-	sbci r31,hi8(-(s240_map_rows+14))	 ;  __addr16,
-/* #APP */
- ;  90 "../pause.inc" 1
-	lpm r18, Z+	 ;  __result
-	lpm r19, Z	 ;  __result
-	
- ;  0 "" 2
-/* #NOAPP */
-	movw r26,r18	 ;  D.4709, __result
-	adiw r26,16	 ;  D.4709,
-	movw r30,r18	 ;  D.4708, __result
-	adiw r30,3	 ;  D.4708,
-	ldi r18,lo8(11)	 ;  tmp97,
-	0:
-	ld r0,Z+	 ; 
+	rcall .Lpause_row
+	adiw r26,16	 ;  D.4709
+	adiw r30,3	 ;  D.4708
+	ldi r18,11	 ;  tmp97,
+0:	ld r0,Z+	 ; 
 	st X+,r0	 ; 
 	dec r18	 ;  tmp97
 	brne 0b
-	adiw r24,2	 ;  ivtmp.265,
-	cpi r24,16	 ;  ivtmp.265,
-	cpc r25,__zero_reg__	 ;  ivtmp.265
+	subi r24,-2
+	cpi r24,30
 	brne .L156	 ; ,
-	ldi r30,lo8(s240_map_rows+14)	 ;  __addr16,
-	ldi r31,hi8(s240_map_rows+14)	 ;  __addr16,
-/* #APP */
- ;  92 "../pause.inc" 1
-	lpm r24, Z+	 ;  __result
-	lpm r25, Z	 ;  __result
-	
- ;  0 "" 2
-/* #NOAPP */
-	ldi r30,lo8(pause_digits+2)	 ;  tmp101,
-	ldi r31,hi8(pause_digits+2)	 ; ,
-/* #APP */
- ;  92 "../pause.inc" 1
-	lpm r18, Z	 ;  __result
-	
- ;  0 "" 2
-/* #NOAPP */
-	movw r30,r24	 ; , __result
+	ldi r24,14
+	rcall .Lpause_row
+	ldi r18,204	 ;  pause_digits[2]
 	std Z+24,r18	 ;  *_45, __result
-	call PlayerSwap	 ; 
 .L155:
-	lds r20,player_treasure	 ;  player_treasure, player_treasure
-	lds r21,player_treasure+1	 ;  player_treasure, player_treasure
-	ldi r22,lo8(10)	 ; ,
-	rcall .Lpause_num
-	lds r20,player_health	 ;  player_health, player_health
-	lds r21,player_health+1	 ;  player_health, player_health
-	ldi r22,lo8(11)	 ; ,
-	rcall .Lpause_num
-	lds r22,player_rank	 ; , player_rank
-	lds r24,player_class	 ; , player_class
-	call HeroHealth	 ; 
-	movw r20,r24	 ; , D.4707
-	ldi r22,lo8(12)	 ; ,
-	rcall .Lpause_num
-	lds r20,player_keys	 ;  player_keys, player_keys
-	ldi r21,0	 ;  D.4707
-	ldi r22,lo8(13)	 ; ,
-	rcall .Lpause_num
-	lds r20,player_bombs	 ;  player_bombs, player_bombs
-	ldi r21,0	 ;  D.4707
-	ldi r22,lo8(14)	 ; ,
-	rcall .Lpause_num
-	cpse r29,__zero_reg__	 ;  who
-	call PlayerSwap	 ; 
-.L157:
-	subi r29,lo8(-(1))	 ;  who,
-	subi r28,lo8(-(13))	 ;  x,
+	rcall .Lpause_stats
+	inc r29	 ;  who,
+	subi r28,-13	 ;  x,
 	rjmp .L154	 ; 
 .L162:
-	ldi r30,lo8(s240_map_rows)	 ;  __addr16,
-	ldi r31,hi8(s240_map_rows)	 ;  __addr16,
-/* #APP */
- ;  101 "../pause.inc" 1
-	lpm r24, Z+	 ;  __result
-	lpm r25, Z	 ;  __result
-	
- ;  0 "" 2
-/* #NOAPP */
-	ldi r18,lo8(31)	 ;  tmp112,
-	movw r30,r24	 ; , __result
-	ldi r26,lo8(s240_hud_map)	 ; ,
-	ldi r27,hi8(s240_hud_map)	 ; ,
-	0:
-	ld r0,Z+	 ; 
-	st X+,r0	 ; 
-	dec r18	 ;  tmp112
-	brne 0b
 	sts w_delta,__zero_reg__	 ;  w_delta,
 	sts s240_yfine,__zero_reg__	 ;  s240_yfine,
 	sts s240_fine,__zero_reg__	 ;  s240_fine,
 	ldi r24,lo8(-128)	 ;  D.4704,
 	rjmp .L159	 ; 
+.Lpause_row:
+	ldi r30,lo8(s240_map_rows)
+	ldi r31,hi8(s240_map_rows)
+	add r30,r24
+	adc r31,__zero_reg__
+	lpm r26,Z+
+	lpm r27,Z
+	movw r30,r26
+	ret
+.Lpause_stats:
+	mov r24,r29
+	call PlayerSwap
+	lds r20,player_treasure	 ;  player_treasure, player_treasure
+	lds r21,player_treasure+1	 ;  player_treasure, player_treasure
+	ldi r22,10	 ; ,
+	rcall .Lpn
+	lds r20,player_health	 ;  player_health, player_health
+	lds r21,player_health+1	 ;  player_health, player_health
+	ldi r22,11	 ; ,
+	rcall .Lpn
+	lds r22,player_rank	 ; , player_rank
+	lds r24,player_class	 ; , player_class
+	call HeroHealth	 ; 
+	movw r20,r24	 ; , D.4707
+	ldi r22,12	 ; ,
+	rcall .Lpn
+	lds r20,player_keys	 ;  player_keys, player_keys
+	clr r21	 ;  D.4707
+	ldi r22,13	 ; ,
+	rcall .Lpn
+	lds r20,player_bombs	 ;  player_bombs, player_bombs
+	clr r21	 ;  D.4707
+	ldi r22,14	 ; ,
+	rcall .Lpn
+	mov r24,r29
+	jmp PlayerSwap
+.Lpn:
+	mov r24,r28	 ; , x
+	jmp PauseNumber	 ; 
 .L151:
 	call WorldPalette	 ; 
 	call ResetSpriteCache	 ; 
@@ -4302,10 +4360,8 @@ PauseScreen:
 	pop r29	 ; 
 	pop r28	 ; 
 	pop r17	 ; 
+	pop r16	 ; 
 	ret
-.Lpause_num:
-	mov r24,r28
-	jmp PauseNumber
 	.size	PauseScreen, .-PauseScreen
 	.section	.text.RankScreen,"ax",@progbits
 .global	RankScreen
@@ -4339,8 +4395,12 @@ RankScreen:
 	rjmp .L172	 ; 
 .L166:
 	movw r20,r28	 ; , previous_limit
-	ldi r22,lo8(12)	 ; ,
-	ldi r24,lo8(12)	 ; ,
+	ldi r24,12	 ; ,
+	lds r22,player_count
+	cpi r22,4
+	brne 1f
+	dec r24
+1:	ldi r22,12	 ; ,
 	call PauseNumber	 ; 
 	cp r28,r16	 ;  previous_limit, limit
 	cpc r29,r17	 ;  previous_limit, limit
@@ -4371,11 +4431,7 @@ RankScreen:
 	brne .L168	 ; ,
 	ldi r24,0	 ; 
 	call ScreenFade	 ; 
-.L171:
-	ldi r24,lo8(2)	 ; ,
-	call RouteTick	 ; 
-	sbrc r24,3	 ; ,
-	rjmp .L171	 ; 
+	rcall .Lrt_rel
 	ldi r24,0	 ; 
 	call PauseScreen	 ; 
 	call LinkResume	 ; 
@@ -4438,10 +4494,7 @@ gauntlet_hint_ready:
 	brne .L177	 ; ,
 	rjmp .L212	 ; 
 .L204:
-	ldi r24,lo8(2)	 ; ,
-	call RouteTick	 ; 
-	sbrc r24,3	 ; ,
-	rjmp .L204	 ; 
+	rcall .Lrt_rel
 .L183:
 	ldi r24,0	 ; 
 	call ScreenFade	 ; 
@@ -4469,7 +4522,7 @@ gauntlet_hint_ready:
 	ldi r24,lo8(1)	 ; ,
 	rjmp .L213	 ; 
 .L215:
-	ldi r28,lo8(3)	 ;  pending,
+	ldi r28,lo8(15)	 ;  pending,
 .L187:
 	ldi r24,lo8(1)	 ; ,
 	call RouteTick	 ; 
@@ -4490,10 +4543,7 @@ gauntlet_hint_ready:
 	brne .L188	 ; ,
 	rjmp .L183	 ; 
 .L181:
-	ldi r24,lo8(2)	 ; ,
-	call RouteTick	 ; 
-	sbrc r24,3	 ; ,
-	rjmp .L181	 ; 
+	rcall .Lrt_rel
 	ldi r24,0	 ; 
 	call PlayerResults	 ; 
 	lds r24,game_frame	 ;  game_frame, game_frame
@@ -4558,6 +4608,12 @@ gauntlet_route_ready:
 	pop r29	 ; 
 	pop r28	 ; 
 	pop r17	 ; 
+	ret
+.Lrt_rel:
+	ldi r24,lo8(2)
+	call RouteTick
+	sbrc r24,3
+	rjmp .Lrt_rel
 	ret
 	.size	RouteScreen, .-RouteScreen
 	.section	.text.SceneBegin,"ax",@progbits
@@ -4695,11 +4751,10 @@ gauntlet_level_loaded:
 	ldi r22,lo8(-64)	 ; ,
 	ldi r24,lo8(36)	 ; ,
 	call PresentScreen	 ; 
-	ldi r24,lo8(1)	 ;  tmp159,
-	sts gauntlet_ready,r24	 ;  gauntlet_ready, tmp159
+	sts gauntlet_ready,r24	 ;  gauntlet_ready, tmp159 (PresentScreen returns 1 in r24)
 	lds r24,save_pending
 	cpi r24,2
-	brne .Lcheckpoint_no_wait
+	brlo .Lcheckpoint_no_wait
 .global gauntlet_checkpoint_waiting
 gauntlet_checkpoint_waiting:
 	call SaveWait
@@ -4709,25 +4764,26 @@ gauntlet_checkpoint_waiting:
 	call LinkResume	 ; 
 .L229:
 	call LinkService	 ; 
-	ldi r24,0	 ; 
-	call ReadJoypad	 ; 
+	call ReadPlayerPads
+	lds r24,player_buttons
+	lds r25,player_buttons+1
 	std Y+4,r25	 ;  buttons, D.4749
 	std Y+3,r24	 ;  buttons, D.4749
 	sts preview_pad+1,r25	 ;  preview_pad, D.4749
 	sts preview_pad,r24	 ;  preview_pad, D.4749
-	ldi r24,lo8(1)	 ; ,
-	call ReadJoypad	 ; 
-	sts player2_buttons+1,r25	 ;  player2_buttons, D.4749
-	sts player2_buttons,r24	 ;  player2_buttons, D.4749
 	lds r18,gauntlet_demo	 ;  gauntlet_demo, gauntlet_demo
 	tst r18	 ;  gauntlet_demo
 	brne .+2	 ; 
 	rjmp .L230	 ; 
-	ldd r18,Y+3	 ;  buttons, buttons
-	ldd r19,Y+4	 ;  buttons, buttons
-	or r18,r19	 ;  buttons
-	or r18,r24	 ;  D.4749
-	or r18,r25
+	ldi r30,lo8(player_buttons)
+	ldi r31,hi8(player_buttons)
+	clr r18
+	ldi r19,8
+1:	ld r24,Z+
+	or r18,r24
+	dec r19
+	brne 1b
+	tst r18
 	breq .+2	 ; 
 	rjmp .L234	 ; 
 	lds r24,demo_wait	 ;  demo_wait, demo_wait
@@ -4761,27 +4817,29 @@ gauntlet_checkpoint_waiting:
 	lds r22,demo_input	 ;  D.4748, demo_input
 	clr r18
 	clr r19
-	sbrc r22,0
-	ori r18,0x80
-	sbrc r22,1
-	ori r18,0x40
-	sbrc r22,2
-	ori r18,0x20
-	sbrc r22,3
-	ori r18,0x10
-	sbrc r22,6
-	ori r18,0x01
-	sbrc r22,7
-	ori r19,0x01
+	bst r22,0
+	bld r18,7
+	bst r22,1
+	bld r18,6
+	bst r22,2
+	bld r18,5
+	bst r22,3
+	bld r18,4
+	bst r22,6
+	bld r18,0
+	bst r22,7
+	bld r19,0
 	std Y+4,r19	 ;  buttons, D.4747
 	std Y+3,r18	 ;  buttons, D.4747
 	rjmp .L240	 ; 
 .L230:
-	ldi r22,lo8(player2_buttons)	 ; ,
-	ldi r23,hi8(player2_buttons)	 ; ,
-	movw r24,r28	 ; ,
-	adiw r24,3	 ; ,
+	ldi r24,lo8(player_buttons)
+	ldi r25,hi8(player_buttons)
 	call LinkTick	 ; 
+	lds r18,player_buttons
+	lds r19,player_buttons+1
+	std Y+3,r18
+	std Y+4,r19
 	cpse r24,__zero_reg__	 ; ,
 	rjmp .L240	 ; 
 	lds r24,link_state	 ;  D.4748, link_state
@@ -4800,7 +4858,7 @@ gauntlet_checkpoint_waiting:
     breq .Lcheckpoint_cancel_check
     lds r24,save_pending
     cpi r24,2
-    brne .Lnet_error_wait
+    brlo .Lnet_error_wait
 .Lcheckpoint_cancel_check:
     ldd r24,Y+3
     sbrc r24,3
@@ -4934,10 +4992,13 @@ gauntlet_ending_ready:
 	and r24,r14	 ;  D.4749, D.4749
 	sbrs r24,2	 ;  D.4749,
 	rjmp .L257	 ; 
+	lds r24,gauntlet_online
+	tst r24
+	breq 1f
 	lds r24,view_player
 	cpse r24,__zero_reg__
 	rjmp .L257
-	ldi r24,lo8(1)	 ; ,
+1:	ldi r24,lo8(1)	 ; ,
 	call SaveMenu	 ; 
 	ldi r24,lo8(1)	 ; ,
 	call PauseScreen	 ; 
@@ -4983,12 +5044,38 @@ gauntlet_ending_ready:
 gauntlet_monsters_begin:
  ;  0 "" 2
 /* #NOAPP */
-	lds r24,player_count	 ;  player_count, player_count
-	cpi r24,lo8(1)	 ;  player_count,
-	brne .L260	 ; ,
-	lds r24,player2_buttons	 ;  player2_buttons, player2_buttons
-	sbrc r24,3	 ;  player2_buttons,
-	call PlayerJoin	 ; 
+	/* Offline local drop-in: any inactive pad 1..3 pressing START joins. */
+	lds r24,gauntlet_online
+	lds r25,monster_paused
+	or r24,r25
+	brne .L260
+	lds r24,player_enabled
+	tst r24
+	breq .L260
+	ldi r24,1
+.Ldropin_chk:
+	push r24
+	call GameBit
+	lds r25,player_mask
+	and r24,r25
+	pop r24
+	brne .Ldropin_next
+	mov r25,r24
+	lsl r25
+	ldi r30,lo8(player_buttons)
+	ldi r31,hi8(player_buttons)
+	add r30,r25
+	adc r31,__zero_reg__
+	ld r25,Z
+	sbrs r25,3
+	rjmp .Ldropin_next
+	push r24
+	call PlayerJoin
+	pop r24
+.Ldropin_next:
+	inc r24
+	cpi r24,4
+	brlo .Ldropin_chk
 .L260:
 	ldd r24,Y+3	 ; , buttons
 	ldd r25,Y+4	 ; , buttons
@@ -5026,6 +5113,57 @@ gauntlet_monsters_end:
 	call PauseScreen	 ; 
 	call LinkResume	 ; 
 .L245:
+	/* Offline dead-viewer fallback: if local view_player is dead, follow lowest alive seat. */
+	lds r24,gauntlet_online
+	tst r24
+	brne .L245_draw
+	lds r24,player_enabled
+	tst r24
+	breq .L245_draw
+	lds r24,view_player
+	tst r24
+	brne 1f
+	lds r20,player_health
+	lds r21,player_health+1
+	rjmp 2f
+1:	dec r24
+	swap r24
+	ldi r30,lo8(other+4)
+	ldi r31,hi8(other+4)
+	add r30,r24
+	adc r31,__zero_reg__
+	ld r20,Z+
+	ld r21,Z
+2:	or r20,r21
+	brne .L245_draw
+	lds r18,player_mask
+	clr r19
+	ldi r30,lo8(other+4)
+	ldi r31,hi8(other+4)
+3:	lsr r18
+	brcc 5f
+	tst r19
+	brne 4f
+	lds r20,player_health
+	lds r21,player_health+1
+	rjmp 6f
+4:	ld r20,Z
+	ldd r21,Z+1
+6:	or r20,r21
+	breq 5f
+	sts view_player,r19
+	call PlayerViewSwap
+	clr r24
+	call CameraUpdate
+	call PlayerViewSwap
+	rjmp .L245_draw
+5:	tst r19
+	breq 7f
+	adiw r30,16
+7:	inc r19
+	tst r18
+	brne 3b
+.L245_draw:
 	lds r24,hud_valid	 ;  hud_valid, hud_valid
 	sbrs r24,7	 ;  hud_valid,
 	call DrawPlayerView	 ; 

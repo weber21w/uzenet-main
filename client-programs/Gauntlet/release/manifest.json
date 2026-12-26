@@ -1,20 +1,20 @@
 {
   "title": "Gauntlet",
-  "version": "2026-12-20 development build 7",
+  "version": "2026-12-26 build 14",
   "room_rom_id": "GAUNTLET",
-  "build": 7,
-  "description": "NES Gauntlet development port with four heroes, local co-op, Uzenet and three saves. Shared online checkpoints and join/startup fixes. Single UZE with all assets; requires 128 KiB SPI RAM and BL5 5.0.6+.",
-  "release_notes": "Development build 7. Fixes the post-join preview stack corruption and UART startup race. Host checkpoints now restore the level and both heroes; WAIT PLAYER freezes the party until synchronization. Load on the host first, then the partner selects UZENET and B NEW GAME. Start cancels waiting. Existing three-slot saves remain compatible. Four private paired checkpoint startups passed, plus focused AVR, visible-error/retry and 120-update offline checks; protected raster unchanged. An earlier isolated snapshot-integrity rejection has not recurred; its cause is unresolved. Public browser, hardware and full TAS remain unverified. Flash 61,440/61,440; SRAM 3,903. One padded GAUNT128.UZE includes all 11 payloads and blank saves; no separate runtime files. Requires BL5 5.0.6+ and 128 KiB SPI RAM. Connect online before UZENET; both players need build 7. Back up the old UZE and transfer its saves before updating.",
+  "build": 14,
+  "description": "NES Gauntlet development port with 1-4 players (local & Uzenet), 30-tile colored ROM HUD, unified 3-4P pause table, and three saves. Single UZE with all assets; requires 128 KiB SPI RAM and BL5 5.0.6+.",
+  "release_notes": "Build 14 (4-player local & Uzenet; aligned with uzenet-main). Full 240x192 4-player support: 5-choice menu (1P/2P/3P/4P/UZENET), sequential 4P hero select, 30-tile colored ROM-font HUD (0 RAM tiles), universal hero palettes, virtual P3/P4 death sacks, unified 3-4P pause screen table, and 4-seat Uzenet v4 drop-in. Retains all build 8-12 hardware fixes including the 2A03 w_mixer SPI timing fix, binary PA7 149,148 bps bootstrap, >=18-clock SPI timings, exact 1820-cycle HSYNC, warm ESP8266 link, UE_NOT_READY retries, and UM_STATUS_TEXT diagnostics. Verified: 4P L9/L91 local (0 black frames), 4-console UV3 Room drop-in (60/60 lockstep updates, 0 black frames), exact 1820-cycle HSYNC, 246/246 wrap paths. Flash 61,436/61,440; SRAM 3,924/4,096 (172B stack). Requires BL5 5.0.6+ and 128 KiB SPI RAM. Back up GAUNT128.UZE before updating.",
   "file_name": "GAUNT128.UZE",
-  "file_size": 657920,
-  "sha256": "eb1dace4b71b80613e48ebf55743fcbaa0de1ddf9ad8238acaaf8b666c73814a",
-  "flash": 61440,
-  "sram": 3903,
+  "file_size": 644608,
+  "sha256": "a6293fb5969d7a3720d14a50c1868f81317200c30c5cf23f8f69675594c1f493",
+  "flash": 61436,
+  "sram": 3924,
   "bundled_assets": 11,
   "bundled_saves": true,
   "previous": {
     "id": 28,
-    "build": 6,
-    "sha256": "1696c7173ebcb06591e8b1ceddf04eb56c289842fbe14ee6f41128f861832ac0"
+    "build": 13,
+    "sha256": "93252c7c5384d6d55ee01028af428c1e0715fe6ad8f51750f8fb7890b1876352"
   }
 }

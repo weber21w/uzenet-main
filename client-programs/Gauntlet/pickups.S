@@ -22,7 +22,11 @@ Touch:
 .Ltouch_start:
     mov r16,r24
     dec r16
-    mov r24,r16
+    cpi r16,128
+    brlo 1f
+    subi r16,126
+    rjmp .Ltouch_sack
+1:  mov r24,r16
     clr r25
     subi r24,lo8(-15808)
     sbci r25,hi8(-15808)
@@ -161,7 +165,7 @@ Touch:
     sts exit_next,r14
     ldi r30,lo8(shots)
     ldi r31,hi8(shots)
-    ldi r24,12
+    ldi r24,24
 1:  st Z+,r1
     dec r24
     brne 1b
@@ -251,8 +255,8 @@ Touch:
     call SpiReadSmall1
     mov r24,r16
     clr r25
-    subi r24,lo8(-120212)
-    sbci r25,hi8(-120212)
+    subi r24,lo8(-120220)
+    sbci r25,hi8(-120220)
     call SpiReadByte1
     lds r18,player_upgrades
     or r24,r18
@@ -269,7 +273,10 @@ Touch:
     ldd r19,Y+6
     rcall .Ltouch_add_treasure
     mov r24,r16
-    call EraseObject
+    cpi r24,2
+    brlo 1f
+    subi r24,lo8(-126)
+1:  call EraseObject
     std Y+1,r1
     std Y+2,r1
     std Y+3,r1
@@ -295,8 +302,8 @@ Touch:
     mul r16,r24
     movw r24,r0
     clr r1
-    subi r24,lo8(-120224)
-    sbci r25,hi8(-120224)
+    subi r24,lo8(-120196)
+    sbci r25,hi8(-120196)
     ret
 .Ltouch_add_treasure:
     lds r24,player_treasure

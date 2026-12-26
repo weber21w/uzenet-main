@@ -84,14 +84,20 @@ ProjectileImpact:
 1:  ldi r18,4
     ldi r19,68
     mov r24,r15
-    cpi r24,2
-    breq .Limpact_bomb
+    cpi r24,4
+    brsh .Limpact_bomb
     lds r18,player_class
     lds r19,player_upgrades
-    cpi r24,1
-    brne 2f
-    lds r18,other+28
-    lds r19,other+29
+    tst r24
+    breq 2f
+    dec r24
+    swap r24
+    ldi r30,lo8(other)
+    ldi r31,hi8(other)
+    add r30,r24
+    adc r31,r1
+    ldd r18,Z+11
+    ldd r19,Z+12
 2:  andi r19,8
     or r19,r18
     andi r18,3

@@ -12,28 +12,39 @@ FrontCursor:
     tst r24
     breq 1f
     subi r18,4
-1:  ldi r26,lo8(s240_workspace+6*256+72)
-    ldi r27,hi8(s240_workspace+6*256+72)
-    ldi r30,lo8(s240_workspace+7*256+41)
-    ldi r31,hi8(s240_workspace+7*256+41)
+1:  ldi r30,lo8(.Lcursor_rows)
+    ldi r31,hi8(.Lcursor_rows)
     ldi r19,1
+    ldi r20,5
+2:  lpm r26,Z+
+    lpm r27,Z+
     st X,r19
-    st Z,r19
+    dec r20
+    brne 2b
+    lds r24,player_count
+    dec r24
 #if GAUNTLET_UZENET
-    sts s240_last_map+10,r19
-    lds r24,gauntlet_online
-    tst r24
+    lds r25,gauntlet_online
+    tst r25
     breq 3f
-    sts s240_last_map+10,r18
-    ret
+    ldi r24,4
 3:
 #endif
-    lds r24,player_count
-    cpi r24,1
-    breq 2f
-    movw r26,r30
-2:  st X,r18
+    lsl r24
+    ldi r30,lo8(.Lcursor_rows)
+    ldi r31,hi8(.Lcursor_rows)
+    add r30,r24
+    adc r31,r1
+    lpm r26,Z+
+    lpm r27,Z
+    st X,r18
     ret
+.Lcursor_rows:
+    .word s240_workspace+6*256+72
+    .word s240_workspace+7*256+10
+    .word s240_workspace+7*256+41
+    .word s240_workspace+7*256+72
+    .word s240_last_map+10
 .size FrontCursor,.-FrontCursor
 
 .section .text.FrontTalk,"ax",@progbits

@@ -120,37 +120,26 @@ LoadWorld:
     sts level_marker_tile,r24
     lds r24,player_class
     cpi r24,4
-    brsh .Lworld_badhero
-    call PlayerOtherClass
-    cpi r24,4
     brlo 1f
 .Lworld_badhero:
     ldi r24,16
     rjmp .Lworld_return
-1:  lds r25,player_class
-    lsl r25
-    lsl r25
-    add r24,r25
-    ldi r25,94
-    mul r24,r25
-    movw r24,r0
-    clr r1
-    subi r24,lo8(-105568)
-    sbci r25,hi8(-105568)
+1:  ldi r24,lo8(105568)
+    ldi r25,hi8(105568)
     ldi r22,lo8(INPUT)
     ldi r23,hi8(INPUT)
-    ldi r20,94
+    ldi r20,102
     call SpiReadSmall1
     ldi r24,lo8(126912)
     ldi r25,hi8(126912)
     ldi r22,lo8(INPUT)
     ldi r23,hi8(INPUT)
-    ldi r20,88
+    ldi r20,96
     call SpiWriteSmall1
-    ldi r26,lo8(INPUT+88)
-    ldi r27,hi8(INPUT+88)
-    ldi r30,lo8(INPUT+100)
-    ldi r31,hi8(INPUT+100)
+    ldi r26,lo8(INPUT+96)
+    ldi r27,hi8(INPUT+96)
+    ldi r30,lo8(INPUT+108)
+    ldi r31,hi8(INPUT+108)
     ldi r18,6
 1:  ld r24,X+
     mov r25,r24
@@ -163,8 +152,8 @@ LoadWorld:
     brne 1b
     ldi r24,lo8(119883)
     ldi r25,hi8(119883)
-    ldi r22,lo8(INPUT+100)
-    ldi r23,hi8(INPUT+100)
+    ldi r22,lo8(INPUT+108)
+    ldi r23,hi8(INPUT+108)
     ldi r20,12
     call SpiWriteSmall1
     ldi r24,lo8(100592)

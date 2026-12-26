@@ -189,122 +189,22 @@ HudUpdate:
 .Lhud_notice:
     lds r24,join_notice
     tst r24
-    breq .Lhud_values
+    breq .Lhud_redraw
     dec r24
     sts join_notice,r24
-    brne .Lhud_values
-    sts hud_valid,r1
-.Lhud_values:
-    lds r20,player_treasure
-    lds r21,player_treasure+1
-    lds r22,player_health
-    lds r23,player_health+1
-    lds r24,join_notice
-    tst r24
     brne .Lhud_publish
-    lds r24,hud_valid
-    cpi r24,1
-    brne .Lhud_redraw
-    lds r24,player_keys
-    /* The original comparison promotes keys<<4 to a word. Even a debug
-     * key value above fifteen must force redraw rather than match a byte. */
-    cpi r24,16
-    brsh .Lhud_redraw
-    swap r24
-    andi r24,240
-    lds r18,player_bombs
-    or r24,r18
-    lds r18,hud_inventory
-    cp r24,r18
-    brne .Lhud_redraw
-    lds r18,hud_treasure
-    cp r20,r18
-    lds r18,hud_treasure+1
-    cpc r21,r18
-    brne .Lhud_redraw
-    lds r18,hud_health
-    cp r22,r18
-    lds r18,hud_health+1
-    cpc r23,r18
-    brne .Lhud_health_redraw
-.Lhud_publish:
-    jmp RestorePairLut
-.Lhud_health_redraw:
-    /* The cache's high bit marks level-notice artwork. With both HUDs
-     * normal, <=10 old glyphs plus at most four new health digits fit.
-     * Larger unions use the decrement/no-borrow proof below or the full
-     * redraw reserve. No health value or gameplay rule changes here. */
-    lds r24,player_notice
-    tst r24
-    brne .Lhud_redraw
-    lds r24,hud_glyph_count
-    cpi r24,1
-    brlo .Lhud_redraw
-    cpi r24,11
-    brlo .Lhud_health_fast
-    cpi r24,14
-    brsh .Lhud_redraw
-    /* A decrement without a decimal borrow changes only the units glyph.
-     * Up to thirteen old glyphs plus that one new digit still fit. */
-    lds r18,hud_health
-    lds r19,hud_health+1
-    subi r18,1
-    sbci r19,0
-    cp r22,r18
-    cpc r23,r19
-    brne .Lhud_redraw
-    lds r30,s240_hud_map+6
-    lsr r30
-    lsr r30
-    ldi r31,0
-    subi r30,lo8(-(hud_glyph_ids-50))
-    sbci r31,hi8(-(hud_glyph_ids-50))
-    ld r18,Z
-    tst r18
-    breq .Lhud_redraw
-.Lhud_health_fast:
-    ldi r24,10
-    rjmp .Lhud_save_values
+    sts hud_valid,r1
 .Lhud_redraw:
-    ldi r24,18
-.Lhud_save_values:
-    push r20
-    push r21
-    push r22
-    push r23
-#if GAUNTLET_DEADLINE_YIELD
-    call RenderCheckpoint
-#endif
-    in r30,_SFR_IO_ADDR(SPL)
-    in r31,_SFR_IO_ADDR(SPH)
-    adiw r30,1
-    ld r25,Z+
-    ld r24,Z+
-    ld r23,Z+
-    ld r22,Z
+    /* ROM-tile HUD: HudInventoryText writes all 1P or 4P glyph IDs and
+     * per-player colors directly into SRAM with zero SPI traffic. */
+    lds r24,player_health
+    lds r25,player_health+1
+    lds r22,player_treasure
+    lds r23,player_treasure+1
     call HudInventoryText
-    ldi r24,18
-#if GAUNTLET_TAS_COMPAT
-    call HudDraw
-#else
-    call HudDraw
-#endif
-    pop r23
-    pop r22
-    pop r21
-    pop r20
-    sts hud_treasure,r20
-    sts hud_treasure+1,r21
-    sts hud_health,r22
-    sts hud_health+1,r23
-    lds r24,player_keys
-    swap r24
-    andi r24,240
-    lds r18,player_bombs
-    or r24,r18
-    sts hud_inventory,r24
     ldi r24,1
     sts hud_valid,r24
+.Lhud_publish:
     jmp RestorePairLut
 .size HudUpdate,.-HudUpdate
 

@@ -97,7 +97,7 @@ Slime:
     rjmp .Lslime_pose
 .Lslime_choose:
     lds r18,previous
-    lds r19,player2_buttons
+    lds r19,player_buttons+2
     eor r18,r19
     clr r19
     sbrc r18,7

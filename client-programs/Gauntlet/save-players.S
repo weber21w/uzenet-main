@@ -11,10 +11,20 @@ SaveSelect:
     sts gauntlet_level,r24
     ld r24,Z+
     sts player_count,r24
-    ld r24,Z
-    sts player_class,r24
-    ldd r24,Z+9
-    sts other+28,r24
+    clr r18
+1:  ld r22,Z
+    mov r24,r18
+    push r18
+    push r30
+    push r31
+    call PlayerSetClass
+    pop r31
+    pop r30
+    pop r18
+    adiw r30,9
+    inc r18
+    cpi r18,4
+    brlo 1b
     ldi r24,1
     sts save_pending,r24
     ret
@@ -29,28 +39,38 @@ SaveApply:
     ret
 1:  call SaveStageRead
 #if GAUNTLET_UZENET
-    lds r24,gauntlet_online
-    tst r24
+    /* save_pending >= 2 stores the target online party size (2..4) while waiting. */
+    clr r24
+    lds r25,gauntlet_online
+    tst r25
     breq 2f
-    lds r24,player_count
-    dec r24
-    lsl r24
+    lds r25,player_count
+    cpi r25,2
+    brlo 2f
+    mov r24,r25
 2:  sts save_pending,r24
 #else
     sts save_pending,r1
 #endif
-    lds r24,s240_workspace+532
-    sts password_key,r24
-    lds r24,s240_workspace+533
-    sts password_key+1,r24
+    ldi r30,lo8(s240_workspace+512+38)
+    ldi r31,hi8(s240_workspace+512+38)
+    ldi r26,lo8(password_key)
+    ldi r27,hi8(password_key)
+    ldi r18,4
+3:  ld r24,Z+
+    st X+,r24
+    dec r18
+    brne 3b
     ldi r24,1
     ldi r22,lo8(s240_workspace+514)
     ldi r23,hi8(s240_workspace+514)
     call SavePlayers
     lds r24,save_pending
-    lsr r24
-    cpse r24,r1
+    cpi r24,2
+    brlo 1f
+    ldi r24,1
     sts player_count,r24
+    sts player_mask,r24
 1:  ret
 .size SaveApply,.-SaveApply
 .section .text.SaveStageRead,"ax",@progbits
@@ -61,7 +81,7 @@ SaveStageRead:
     ldi r25,hi8(130560)
     ldi r22,lo8(s240_workspace+512)
     ldi r23,hi8(s240_workspace+512)
-    ldi r20,22
+    ldi r20,42
     jmp SpiReadSmall1
 .size SaveStageRead,.-SaveStageRead
 .section .text.SaveAccess,"ax",@progbits
@@ -126,7 +146,7 @@ SaveAccess:
     ldi r25,hi8(130560)
     ldi r22,lo8(s240_lut+6)
     ldi r23,hi8(s240_lut+6)
-    ldi r20,22
+    ldi r20,42
     call SpiWriteSmall1
 .Laccess_empty:
     ldi r30,lo8(s240_lut)
@@ -172,7 +192,7 @@ SaveAccess:
     st X+,r24
     ldi r24,'V'
     st X+,r24
-    ldi r24,'1'
+    ldi r24,'2'
     st X+,r24
     st X+,r17
     inc r14
@@ -185,10 +205,15 @@ SaveAccess:
     ldi r22,lo8(s240_lut+8)
     ldi r23,hi8(s240_lut+8)
     call SavePlayers
-    lds r24,password_key
-    sts s240_lut+26,r24
-    lds r24,password_key+1
-    sts s240_lut+27,r24
+    ldi r30,lo8(password_key)
+    ldi r31,hi8(password_key)
+    ldi r26,lo8(s240_lut+44)
+    ldi r27,hi8(s240_lut+44)
+    ldi r18,4
+1:  ld r24,Z+
+    st X+,r24
+    dec r18
+    brne 1b
     rcall .Lsave_crc
     sts s240_lut+510,r24
     sts s240_lut+511,r25
@@ -249,10 +274,14 @@ SaveValid:
     brsh .Linvalid
     ldd r19,Z+7
     dec r19
-    cpi r19,2
+    cpi r19,4
     brsh .Linvalid
     ldd r19,Z+8
     ldd r20,Z+17
+    or r19,r20
+    ldd r20,Z+26
+    or r19,r20
+    ldd r20,Z+35
     or r19,r20
     andi r19,252
     brne .Linvalid
@@ -286,8 +315,10 @@ SavePlayers:
     push r29
     mov r16,r24
     movw r28,r22
-    ldi r17,2
+    clr r17
 .Lsave_hero:
+    mov r24,r17
+    call PlayerSwap
     ldi r30,lo8(.Lsave_fields)
     ldi r31,hi8(.Lsave_fields)
     ldi r18,9
@@ -303,26 +334,46 @@ SavePlayers:
 3:  dec r18
     brne 1b
     /* SaveApply follows MonstersInit, which clears temporary effects. */
+    mov r24,r17
     call PlayerSwap
-    dec r17
-    brne .Lsave_hero
+    inc r17
+    cpi r17,4
+    brlo .Lsave_hero
     tst r16
     breq .Lsave_done
+    /* Recompute dead_players across loaded active seats 0..player_count-1. */
+    lds r24,player_count
+    call GameBit
+    dec r24
+    sts player_mask,r24
+    mov r17,r24
+    clr r16
+    clr r22
+    ldi r23,1
+    ldi r30,lo8(other+4)
+    ldi r31,hi8(other+4)
+.Lsave_dead:
+    lsr r17
+    brcc .Lsave_dead_next
+    tst r16
+    brne 1f
     lds r24,player_health
     lds r25,player_health+1
-    or r24,r25
-    ldi r24,0
-    brne 1f
-    inc r24
-1:  lds r25,player_count
-    cpi r25,2
-    brne 2f
-    lds r18,other+4
-    lds r19,other+5
-    or r18,r19
-    brne 2f
-    ori r24,2
-2:  sts dead_players,r24
+    rjmp 2f
+1:  ld r24,Z
+    ldd r25,Z+1
+2:  or r24,r25
+    brne .Lsave_dead_next
+    or r22,r23
+.Lsave_dead_next:
+    tst r16
+    breq 3f
+    adiw r30,16
+3:  lsl r23
+    inc r16
+    tst r17
+    brne .Lsave_dead
+    sts dead_players,r22
 .Lsave_done:
     pop r29
     pop r28

@@ -7,7 +7,7 @@ extern volatile u16 link_frame,link_retries;
 void LinkInit(void);
 void LinkResume(void);
 void LinkService(void);
-u8 LinkTick(u16 *p1,u16 *p2);
+u8 LinkTick(u16 *pads);
 u8 LinkMenuTick(void);
 u8 LinkVideoRestore(void);
 u8 LinkLoadLevel(u8 level,u16 crc);

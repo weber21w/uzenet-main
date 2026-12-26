@@ -2,8 +2,8 @@
 #define GAUNTLET_SNAPSHOT_H
 #include <stdint.h>
 #define GN_SNAPSHOT_BLOCK 128
-#define GN_SNAPSHOT_BLOCKS 239
-#define GN_SNAPSHOT_BYTES 30592UL
+#define GN_SNAPSHOT_BLOCKS 240
+#define GN_SNAPSHOT_BYTES 30720UL
 
 /* Exact XOR delta against the selected SD level variant; last two blocks use
  * zero as baseline. 0 length means 128 literal XOR bytes. Other lengths are

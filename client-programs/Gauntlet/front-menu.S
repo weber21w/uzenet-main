@@ -22,13 +22,20 @@ FrontendRun:
 #endif
     sts password_key,r1
     sts password_key+1,r1
+    sts password_key+2,r1
+    sts password_key+3,r1
     sts player_enabled,r1
     ldi r24,1
     sts gauntlet_frontend,r24
     sts player_count,r24
-    ldi r24,3
-    sts player_class,r24
-    call PlayerSetOtherClass
+    sts player_mask,r24
+    clr r16
+1:  mov r24,r16
+    ldi r22,3
+    call PlayerSetClass
+    inc r16
+    cpi r16,4
+    brlo 1b
 #if GAUNTLET_UZENET
     sts gauntlet_online,r1
 #endif
@@ -75,23 +82,44 @@ FrontendRun:
     dec r24
     rjmp .Lmenu_screen
 .Lmenu_hero_screen:
-    ldi r24,22
-    tst r11
-    breq .Lmenu_screen
-    lds r24,player_count
-    cpi r24,1
-    breq 2f
-    sbrs r11,1
-    rjmp 2f
-    call PlayerOtherClass
-    lds r25,player_class
-    lsl r25
-    lsl r25
+    /* Reuse screens 2..21 in pairs: P0/P1 use (P0,P1), P2/P3 use (P2,P3). */
+    subi r24,3
+    mov r25,r24
+    andi r25,2
+    push r25
+    mov r24,r25
+    call GameBit
+    and r24,r11
+    pop r25
+    breq .Lmenu_hero_blank
+    push r25
+    mov r24,r25
+    inc r24
+    call GameBit
+    and r24,r11
+    pop r25
+    breq .Lmenu_hero_single
+    push r25
+    mov r24,r25
+    inc r24
+    call PlayerClass
+    pop r25
+    push r24
+    mov r24,r25
+    call PlayerClass
+    lsl r24
+    lsl r24
+    pop r25
     add r24,r25
     subi r24,-6
     rjmp .Lmenu_screen
-2:  lds r24,player_class
+.Lmenu_hero_single:
+    mov r24,r25
+    call PlayerClass
     subi r24,-2
+    rjmp .Lmenu_screen
+.Lmenu_hero_blank:
+    ldi r24,22
 .Lmenu_screen:
     mov r13,r24
     cp r24,r10
@@ -261,20 +289,24 @@ gauntlet_frontend_ready:
     sbci r31,hi8(-(password_key-3))
     st Z,r24
     lds r24,gauntlet_frontend
-    cpi r24,4
-    breq .Lmenu_release
-    lds r24,player_count
-    cpi r24,1
-    brne .Lmenu_forward
+    subi r24,2
+    lds r25,player_count
+    cp r24,r25
+    brlo .Lmenu_forward
 .Lmenu_release:
-    /* Both pads must release confirmation before entering the game. */
-    clr r24
-    call ReadJoypad
-    movw r8,r24
-    ldi r24,1
-    call ReadJoypad
+    /* All active pads must release confirmation before entering the game. */
+    call ReadPlayerPads
+    ldi r30,lo8(player_buttons)
+    ldi r31,hi8(player_buttons)
+    clr r8
+    clr r9
+    ldi r18,4
+2:  ld r24,Z+
+    ld r25,Z+
     or r8,r24
     or r9,r25
+    dec r18
+    brne 2b
     rcall .Lmenu_held
     tst r24
     brne 1f
@@ -303,33 +335,42 @@ gauntlet_frontend_ready:
     lds r25,gauntlet_online
     tst r25
     breq 1f
-    ldi r24,3
+    ldi r24,5
 1:  mov r25,r28
     andi r25,80
     breq 2f
     dec r24
     brne 3f
-    ldi r24,3
+    ldi r24,5
     rjmp 3f
 2:  inc r24
-    cpi r24,4
+    cpi r24,6
     brlo 3f
     ldi r24,1
 3:  clr r25
-    cpi r24,3
+    cpi r24,5
     brne 4f
     inc r25
-4:  sts gauntlet_online,r25
-    cpi r24,2
-    breq 5f
     ldi r24,1
-5:
+4:  sts gauntlet_online,r25
 #else
-    ldi r25,3
-    sub r25,r24
-    mov r24,r25
+    mov r25,r28
+    andi r25,80
+    breq 2f
+    dec r24
+    brne 3f
+    ldi r24,4
+    rjmp 3f
+2:  inc r24
+    cpi r24,5
+    brlo 3f
+    ldi r24,1
+3:
 #endif
     sts player_count,r24
+    call GameBit
+    dec r24
+    sts player_mask,r24
     clr r24
     call FrontCursor
     ldi r24,0x1a
@@ -341,23 +382,20 @@ gauntlet_frontend_ready:
     mov r24,r28
     andi r24,240
     breq .Lmenu_exit_direction
-    clr r24
+    clr r22
     sbrc r28,4
     rjmp 1f
-    inc r24
+    inc r22
     sbrc r28,6
     rjmp 1f
-    inc r24
+    inc r22
     sbrs r28,5
-    inc r24
-1:  lds r25,gauntlet_frontend
-    cpi r25,3
-    brne 2f
-    sts player_class,r24
-    rjmp 3f
-2:  call PlayerSetOtherClass
-3:  lds r24,gauntlet_frontend
+    inc r22
+1:  lds r24,gauntlet_frontend
     subi r24,3
+    push r24
+    call PlayerSetClass
+    pop r24
     call GameBit
     or r11,r24
 .Lmenu_exit_direction:
@@ -402,14 +440,22 @@ gauntlet_frontend_ready:
     ldi r30,12
     jmp __epilogue_restores__+12
 .Lmenu_pads:
-    clr r24
-    call ReadJoypad
-    movw r8,r24
+    call ReadPlayerPads
+    lds r8,player_buttons
+    lds r9,player_buttons+1
     lds r24,gauntlet_frontend
+    subi r24,3
     cpi r24,4
-    brne 1f
-    ldi r24,1
-    call ReadJoypad
+    brsh 1f
+    tst r24
+    breq 1f
+    lsl r24
+    ldi r30,lo8(player_buttons)
+    ldi r31,hi8(player_buttons)
+    add r30,r24
+    adc r31,r1
+    ld r24,Z+
+    ld r25,Z
     or r8,r24
     or r9,r25
 1:  ret

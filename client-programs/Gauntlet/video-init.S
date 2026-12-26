@@ -111,7 +111,9 @@ ReadTile:
     ret
 
 /* ExpandSpriteTile(raw r25:r24,palette r23:r22,cache r21:r20).
- * Two source bytes become four palette bytes per 256-byte cache row. */
+ * Two source bytes become four palette bytes per 256-byte cache row.
+ * Caches the previous raw byte's expanded pair (seeded with raw=0 -> pal[0])
+ * so repeated/solid background bytes write in 9 cy instead of 22 cy. */
 .section .text.ExpandSpriteTile,"ax",@progbits
 .global ExpandSpriteTile
 ExpandSpriteTile:
@@ -119,6 +121,38 @@ ExpandSpriteTile:
     push r29
     movw r26,r24
     movw r28,r20
+#if !GAUNTLET_TAS_COMPAT
+    movw r30,r22
+    ld r20,Z
+    mov r21,r20
+    clr r0
+    ldi r24,8
+1:
+    .rept 2
+    ld r18,X+
+    cp r18,r0
+    breq 2f
+    mov r0,r18
+    mov r19,r18
+    swap r19
+    andi r19,15
+    movw r30,r22
+    add r30,r19
+    adc r31,r1
+    ld r20,Z
+    andi r18,15
+    movw r30,r22
+    add r30,r18
+    adc r31,r1
+    ld r21,Z
+2:  st Y+,r20
+    st Y+,r21
+    .endr
+    subi r28,lo8(-252)
+    sbci r29,hi8(-252)
+    dec r24
+    brne 1b
+#else
     ldi r24,8
 1:
     .rept 2
@@ -142,9 +176,307 @@ ExpandSpriteTile:
     sbci r29,hi8(-252)
     dec r24
     brne 1b
+#endif
     pop r29
     pop r28
     ret
+
+#if !GAUNTLET_TAS_COMPAT
+/* Fused 16-byte SPI tile read + palette expansion into s240_cache, while
+ * saving the 16 raw bytes at s240_pair_lut+128..143 for CopySpriteTile reuse.
+ * Overlaps copying pal[0..15] into aligned scratch s240_pair_lut+224..239
+ * during the 4 SPI address windows, then expands each raw byte inside the
+ * 16-cycle SPI transfer window!
+ * ABI: bank r24, addr r23:r22, cache r21:r20, pal r19:r18. */
+.section .text.ReadExpandSpriteTile,"ax",@progbits
+.global ReadExpandSpriteTile
+.type ReadExpandSpriteTile,@function
+ReadExpandSpriteTile:
+    push r28
+    push r29
+    movw r28,r20
+    movw r30,r18
+    ldi r26,lo8(s240_pair_lut+224)
+    ldi r27,hi8(s240_pair_lut+224)
+    cbi _SFR_IO_ADDR(PORTA),4
+    ldi r19,3
+    out _SFR_IO_ADDR(SPDR),r19
+    .rept 4
+    ld r18,Z+
+    st X+,r18
+    .endr
+    rjmp .+0
+    out _SFR_IO_ADDR(SPDR),r24
+    .rept 4
+    ld r18,Z+
+    st X+,r18
+    .endr
+    rjmp .+0
+    out _SFR_IO_ADDR(SPDR),r23
+    .rept 4
+    ld r18,Z+
+    st X+,r18
+    .endr
+    rjmp .+0
+    out _SFR_IO_ADDR(SPDR),r22
+    .rept 4
+    ld r18,Z+
+    st X+,r18
+    .endr
+    rjmp .+0
+    out _SFR_IO_ADDR(SPDR),r1
+    ldi r26,lo8(s240_pair_lut+128)
+    ldi r27,hi8(s240_pair_lut+128)
+    ldi r31,hi8(s240_pair_lut+224)
+    ldi r24,8
+    desc_wait 14
+.Lre_row:
+    in r18,_SFR_IO_ADDR(SPDR)
+    out _SFR_IO_ADDR(SPDR),r1
+    st X+,r18
+    mov r30,r18
+    swap r30
+    andi r30,15
+    ori r30,224
+    ld r19,Z
+    st Y+,r19
+    mov r30,r18
+    andi r30,15
+    ori r30,224
+    ld r19,Z
+    st Y+,r19
+    in r18,_SFR_IO_ADDR(SPDR)
+    dec r24
+    breq .Lre_last
+    out _SFR_IO_ADDR(SPDR),r1
+    st X+,r18
+    mov r30,r18
+    swap r30
+    andi r30,15
+    ori r30,224
+    ld r19,Z
+    st Y+,r19
+    mov r30,r18
+    andi r30,15
+    ori r30,224
+    ld r19,Z
+    st Y+,r19
+    subi r28,lo8(-252)
+    sbci r29,hi8(-252)
+    rjmp .Lre_row
+.Lre_last:
+    sbi _SFR_IO_ADDR(PORTA),4
+    st X+,r18
+    mov r30,r18
+    swap r30
+    andi r30,15
+    ori r30,224
+    ld r19,Z
+    st Y+,r19
+    mov r30,r18
+    andi r30,15
+    ori r30,224
+    ld r19,Z
+    st Y+,r19
+    pop r29
+    pop r28
+    ret
+.size ReadExpandSpriteTile,.-ReadExpandSpriteTile
+
+/* Unpack 64 2bpp bytes from SPI bank 1 into 128 4bpp bytes at s240_pair_lut[0..127].
+ * ABI: addr r25:r24 (bank-1 offset), hero_idx r22 (0..3).
+ * Overlaps building the 16-byte nibble->pair LUT at s240_pair_lut+208 with
+ * the 5 SPI header transfer windows. Clobbers call-clobbered regs only. */
+.section .text.UnpackHeroFrame,"ax",@progbits
+.global UnpackHeroFrame
+.type UnpackHeroFrame,@function
+UnpackHeroFrame:
+    movw r20,r24
+    lsl r22
+    ldi r30,lo8(hero_maps)
+    ldi r31,hi8(hero_maps)
+    add r30,r22
+    adc r31,r1
+    clr r18
+    ld r19,Z+
+    ld r23,Z
+    mov r22,r23
+    swap r22
+    andi r22,15
+    andi r23,15
+    ldi r26,lo8(s240_pair_lut+224)
+    ldi r27,hi8(s240_pair_lut+224)
+    mov r24,r18
+    rcall .Lunpack_lut_row
+    mov r24,r19
+    rcall .Lunpack_lut_row
+    mov r24,r22
+    rcall .Lunpack_lut_row
+    mov r24,r23
+    rcall .Lunpack_lut_row
+    movw r22,r20
+    ldi r24,1
+    call SpiRamSeqReadStart
+    ldi r26,lo8(s240_pair_lut)
+    ldi r27,hi8(s240_pair_lut)
+    ldi r31,hi8(s240_pair_lut+224)
+    ldi r21,64
+    rjmp .+0
+    rjmp .+0
+    rjmp .+0
+    rjmp .+0
+    rjmp .+0
+    nop
+.Lunpack_loop:
+    in r18,_SFR_IO_ADDR(SPDR)
+    dec r21
+    breq 1f
+    out _SFR_IO_ADDR(SPDR),r1
+    rjmp 2f
+1:  sbi _SFR_IO_ADDR(PORTA),4
+2:  mov r30,r18
+    swap r30
+    andi r30,15
+    ori r30,224
+    ld r20,Z
+    st X+,r20
+    mov r30,r18
+    andi r30,15
+    ori r30,224
+    ld r20,Z
+    st X+,r20
+    tst r21
+    brne .Lunpack_loop
+    ret
+.Lunpack_lut_row:
+    swap r24
+    mov r25,r24
+    or r25,r18
+    st X+,r25
+    mov r25,r24
+    or r25,r19
+    st X+,r25
+    mov r25,r24
+    or r25,r22
+    st X+,r25
+    or r24,r23
+    st X+,r24
+    ret
+.size UnpackHeroFrame,.-UnpackHeroFrame
+
+/* Compute exact 9-bit tile occupancy mask (bit row*3+col) for a 16x16 4bpp
+ * sprite at s240_pair_lut[0..127] with fine offsets fx=r24 (0..7), fy=r22 (0..7).
+ * Returns 9-bit mask in r25:r24. Uses s240_pair_lut+224..231 as 8-byte scratch. */
+.section .text.HeroTileMask,"ax",@progbits
+.global HeroTileMask
+.type HeroTileMask,@function
+HeroTileMask:
+    push r14
+    push r15
+    push r16
+    push r17
+    mov r16,r24
+    mov r17,r22
+    clr r14
+    clr r15
+    ldi r30,lo8(s240_pair_lut)
+    ldi r31,hi8(s240_pair_lut)
+    ldi r26,8
+    sub r26,r17
+    rcall .Lhtm_band
+    mov r14,r24
+    ldi r26,8
+    rcall .Lhtm_band
+    lsl r24
+    lsl r24
+    lsl r24
+    or r14,r24
+    tst r17
+    breq .Lhtm_done
+    mov r26,r17
+    rcall .Lhtm_band
+    sbrc r24,2
+    inc r15
+    andi r24,3
+    swap r24
+    lsl r24
+    lsl r24
+    or r14,r24
+.Lhtm_done:
+    movw r24,r14
+    pop r17
+    pop r16
+    pop r15
+    pop r14
+    ret
+.Lhtm_band:
+    clr r18
+    clr r19
+    clr r20
+    clr r21
+    clr r22
+    clr r23
+    clr r24
+    clr r25
+.Lhtm_row:
+    ld r0,Z+
+    or r18,r0
+    ld r0,Z+
+    or r19,r0
+    ld r0,Z+
+    or r20,r0
+    ld r0,Z+
+    or r21,r0
+    ld r0,Z+
+    or r22,r0
+    ld r0,Z+
+    or r23,r0
+    ld r0,Z+
+    or r24,r0
+    ld r0,Z+
+    or r25,r0
+    dec r26
+    brne .Lhtm_row
+    /* Compact exact fx (0..7) column pack using s240_pair_lut+224..231 scratch. */
+    movw r26,r30
+    ldi r30,lo8(s240_pair_lut+224)
+    ldi r31,hi8(s240_pair_lut+224)
+    st Z+,r18
+    st Z+,r19
+    st Z+,r20
+    st Z+,r21
+    st Z+,r22
+    st Z+,r23
+    st Z+,r24
+    st Z,r25
+    ldi r30,lo8(s240_pair_lut+224)
+    clr r24
+    mov r21,r16
+    ldi r19,8
+1:  ld r22,Z+
+    mov r23,r22
+    andi r23,240
+    breq 2f
+    rcall .Lhtm_setbit
+2:  inc r21
+    andi r22,15
+    breq 3f
+    rcall .Lhtm_setbit
+3:  inc r21
+    dec r19
+    brne 1b
+    movw r30,r26
+    ret
+.Lhtm_setbit:
+    ldi r20,1
+    sbrc r21,3
+    ldi r20,2
+    sbrc r21,4
+    ldi r20,4
+    or r24,r20
+    ret
+.size HeroTileMask,.-HeroTileMask
+#endif
 
 /* Compose sixteen transparent pixels into the three prepared background slots.
  * source r25:r24, slots r23:r22, cache row r21:r20, fx r18, flash r16, source pair count r14.
@@ -391,6 +723,8 @@ ComposeHeroRows:
     mov r17,r20
     movw r10,r22
     movw r28,r24
+    tst r16
+    breq .Lhero_rows_fast
     andi r20,1
     mov r0,r20
     set
@@ -405,7 +739,398 @@ ComposeHeroRows:
     add r25,r0
     clr r24
     rjmp .Lhero_destination
+.Lhero_rows_fast:
+    mov r15,r17
+    lsr r15
+    ldi r16,4
+    sub r16,r15
+    ldi r21,hi8(s240_cache)
+    add r21,r13
+    sbrc r17,0
+    rjmp .Lfo_band
+/* Fast non-hurt even-fx compositor: hoist all 3 tile-slot low bytes ONCE per
+ * 8-row tile band (0 = clipped sentinel since valid s240_cache lo8 is 0x60..0xFF),
+ * keep r21 as the live cache page, pin ZH to hi8(pair_encode), and use inc r26. */
+.Lfe_band:
+    movw r30,r10
+    ld r23,Z
+    clr r13
+    cpi r23,254
+    brsh 1f
+    lsl r23
+    lsl r23
+    or r23,r15
+    subi r23,lo8(-(s240_cache))
+    mov r13,r23
+1:  ldd r23,Z+1
+    clr r14
+    cpi r23,254
+    brsh 2f
+    lsl r23
+    lsl r23
+    subi r23,lo8(-(s240_cache))
+    mov r14,r23
+2:  clr r17
+    tst r15
+    breq 3f
+    ldd r23,Z+2
+    cpi r23,254
+    brsh 3f
+    lsl r23
+    lsl r23
+    subi r23,lo8(-(s240_cache))
+    mov r17,r23
+3:  ldi r31,hi8(pair_encode)
+.Lfe_row:
+    mov r26,r13
+    tst r26
+    brne 1f
+    add r28,r16
+    adc r29,r1
+    rjmp .Lfe_t1
+1:  mov r27,r21
+    mov r18,r16
+    rcall .Lfast_even_span
+.Lfe_t1:
+    mov r26,r14
+    tst r26
+    brne 2f
+    adiw r28,4
+    rjmp .Lfe_t2
+2:  mov r27,r21
+    ldi r18,4
+    rcall .Lfast_even_span
+.Lfe_t2:
+    tst r15
+    breq .Lfe_next
+    mov r26,r17
+    tst r26
+    brne 3f
+    add r28,r15
+    adc r29,r1
+    rjmp .Lfe_next
+3:  mov r27,r21
+    mov r18,r15
+    rcall .Lfast_even_span
+.Lfe_next:
+    dec r12
+    brne 4f
+    rjmp .Lhero_rows_done
+4:  inc r21
+    cpi r21,hi8(s240_cache+2048)
+    brlo .Lfe_row
+    ldi r21,hi8(s240_cache)
+    ldi r18,3
+    add r10,r18
+    adc r11,r1
+    rjmp .Lfe_band
+.Lfast_even_span:
+    ld r19,Y+
+    tst r19
+    breq .Lfe_skip
+    mov r22,r19
+    andi r22,15
+    breq .Lfe_hi_only
+    cp r22,r19
+    breq .Lfe_lo_only
+    mov r30,r19
+    lpm r22,Z
+    st X+,r22
+    dec r18
+    brne .Lfast_even_span
+    ret
+.Lfe_skip:
+    inc r26
+    dec r18
+    brne .Lfast_even_span
+    ret
+.Lfe_hi_only:
+    ld r22,X
+    mov r30,r22
+    ldi r31,hi8(pair_decode)
+    lpm r22,Z
+    andi r22,15
+    or r22,r19
+    mov r30,r22
+    ldi r31,hi8(pair_encode)
+    lpm r22,Z
+    st X+,r22
+    dec r18
+    brne .Lfast_even_span
+    ret
+.Lfe_lo_only:
+    ld r22,X
+    mov r30,r22
+    ldi r31,hi8(pair_decode)
+    lpm r22,Z
+    andi r22,240
+    or r22,r19
+    mov r30,r22
+    ldi r31,hi8(pair_encode)
+    lpm r22,Z
+    st X+,r22
+    dec r18
+    brne .Lfast_even_span
+    ret
+/* Fast non-hurt odd-fx compositor: band-hoisted slot bases, zero per-pair
+ * end-of-row counter checks (.Lfo_mid_span always reads Y+), and dedicated
+ * high-nibble-only trailing pair (.Lfo_trail). */
+.Lfo_band:
+    movw r30,r10
+    ld r23,Z
+    clr r13
+    cpi r23,254
+    brsh 1f
+    lsl r23
+    lsl r23
+    or r23,r15
+    subi r23,lo8(-(s240_cache))
+    mov r13,r23
+1:  ldd r23,Z+1
+    clr r14
+    cpi r23,254
+    brsh 2f
+    lsl r23
+    lsl r23
+    subi r23,lo8(-(s240_cache))
+    mov r14,r23
+2:  ldd r23,Z+2
+    clr r17
+    cpi r23,254
+    brsh 3f
+    lsl r23
+    lsl r23
+    subi r23,lo8(-(s240_cache))
+    mov r17,r23
+3:  ldi r31,hi8(pair_encode)
+.Lfo_row:
+    clr r24
+    mov r26,r13
+    tst r26
+    brne 1f
+    add r28,r16
+    adc r29,r1
+    sbiw r28,1
+    ld r24,Y+
+    rjmp .Lfo_t1
+1:  mov r27,r21
+    mov r18,r16
+    rcall .Lfo_mid_span
+.Lfo_t1:
+    mov r26,r14
+    tst r26
+    brne 2f
+    adiw r28,3
+    ld r24,Y+
+    rjmp .Lfo_t2
+2:  mov r27,r21
+    ldi r18,4
+    rcall .Lfo_mid_span
+.Lfo_t2:
+    mov r26,r17
+    tst r26
+    brne 3f
+    add r28,r15
+    adc r29,r1
+    rjmp .Lfo_next
+3:  mov r27,r21
+    tst r15
+    breq 4f
+    mov r18,r15
+    rcall .Lfo_mid_span
+4:  mov r19,r24
+    swap r19
+    andi r19,240
+    breq .Lfo_next
+    ld r22,X
+    mov r30,r22
+    ldi r31,hi8(pair_decode)
+    lpm r22,Z
+    andi r22,15
+    or r22,r19
+    mov r30,r22
+    ldi r31,hi8(pair_encode)
+    lpm r22,Z
+    st X,r22
+.Lfo_next:
+    dec r12
+    brne 5f
+    rjmp .Lhero_rows_done
+5:  inc r21
+    cpi r21,hi8(s240_cache+2048)
+    brlo .Lfo_row
+    ldi r21,hi8(s240_cache)
+    ldi r18,3
+    add r10,r18
+    adc r11,r1
+    rjmp .Lfo_band
+.Lfo_mid_span:
+    mov r19,r24
+    swap r19
+    andi r19,240
+    ld r24,Y+
+    mov r22,r24
+    swap r22
+    andi r22,15
+    or r19,r22
+    tst r19
+    breq .Lfo_skip
+    mov r22,r19
+    andi r22,15
+    breq .Lfo_hi_only
+    cp r22,r19
+    breq .Lfo_lo_only
+    mov r30,r19
+    lpm r22,Z
+    st X+,r22
+    dec r18
+    brne .Lfo_mid_span
+    ret
+.Lfo_skip:
+    inc r26
+    dec r18
+    brne .Lfo_mid_span
+    ret
+.Lfo_hi_only:
+    ld r22,X
+    mov r30,r22
+    ldi r31,hi8(pair_decode)
+    lpm r22,Z
+    andi r22,15
+    or r22,r19
+    mov r30,r22
+    ldi r31,hi8(pair_encode)
+    lpm r22,Z
+    st X+,r22
+    dec r18
+    brne .Lfo_mid_span
+    ret
+.Lfo_lo_only:
+    ld r22,X
+    mov r30,r22
+    ldi r31,hi8(pair_decode)
+    lpm r22,Z
+    andi r22,240
+    or r22,r19
+    mov r30,r22
+    ldi r31,hi8(pair_encode)
+    lpm r22,Z
+    st X+,r22
+    dec r18
+    brne .Lfo_mid_span
+    ret
+.Lfo_trail:
+    mov r19,r24
+    swap r19
+    andi r19,240
+    breq 1f
+    ld r22,X
+    mov r30,r22
+    ldi r31,hi8(pair_decode)
+    lpm r22,Z
+    andi r22,15
+    or r22,r19
+    mov r30,r22
+    ldi r31,hi8(pair_encode)
+    lpm r22,Z
+    st X,r22
+1:  ret
 .size ComposeHeroRows,.-ComposeHeroRows
+
+/* Fast non-hurt 4-pair (8-pixel) projectile row compositor reusing the fast
+ * even/odd span helpers above. Private ABI for ProjectileCompose:
+ *   Y (r28:r29) = 4 source bytes (advances +4 on return)
+ *   r10:r11     = row slots pointer (slot[0], slot[1])
+ *   r7          = cache row page (0..7)
+ *   r6          = fine X (0..7)
+ * Preserves r2..r12,r13,r14; clobbers r15,r16,r18..r27,Z. */
+.global ComposeProjRow
+.type ComposeProjRow,@function
+ComposeProjRow:
+    mov r15,r6
+    lsr r15
+    ldi r16,4
+    sub r16,r15
+    ldi r21,hi8(s240_cache)
+    add r21,r7
+    sbrc r6,0
+    rjmp .Lproj_odd
+    movw r30,r10
+    ld r23,Z
+    cpi r23,254
+    brlo 1f
+    add r28,r16
+    adc r29,r1
+    rjmp .Lproj_e_t1
+1:  mov r26,r23
+    lsl r26
+    lsl r26
+    or r26,r15
+    subi r26,lo8(-(s240_cache))
+    mov r27,r21
+    mov r18,r16
+    ldi r31,hi8(pair_encode)
+    rcall .Lfast_even_span
+.Lproj_e_t1:
+    tst r15
+    breq .Lproj_done
+    movw r30,r10
+    ldd r23,Z+1
+    cpi r23,254
+    brlo 2f
+    add r28,r15
+    adc r29,r1
+    ret
+2:  mov r26,r23
+    lsl r26
+    lsl r26
+    subi r26,lo8(-(s240_cache))
+    mov r27,r21
+    mov r18,r15
+    ldi r31,hi8(pair_encode)
+    rjmp .Lfast_even_span
+.Lproj_odd:
+    clr r24
+    movw r30,r10
+    ld r23,Z
+    cpi r23,254
+    brlo 1f
+    add r28,r16
+    adc r29,r1
+    sbiw r28,1
+    ld r24,Y+
+    rjmp .Lproj_o_t1
+1:  mov r26,r23
+    lsl r26
+    lsl r26
+    or r26,r15
+    subi r26,lo8(-(s240_cache))
+    mov r27,r21
+    mov r18,r16
+    ldi r31,hi8(pair_encode)
+    rcall .Lfo_mid_span
+.Lproj_o_t1:
+    movw r30,r10
+    ldd r23,Z+1
+    cpi r23,254
+    brlo 2f
+    add r28,r15
+    adc r29,r1
+    ret
+2:  mov r26,r23
+    lsl r26
+    lsl r26
+    subi r26,lo8(-(s240_cache))
+    mov r27,r21
+    ldi r31,hi8(pair_encode)
+    tst r15
+    breq 3f
+    mov r18,r15
+    rcall .Lfo_mid_span
+3:  rjmp .Lfo_trail
+.Lproj_done:
+    ret
+.size ComposeProjRow,.-ComposeProjRow
 #endif
 
 /* Foreground pair encoder: same 256-entry mapping as player_codec.h.
@@ -469,6 +1194,137 @@ PairEncodeR22:
 .section .text.PairLut,"ax",@progbits
 .global PairLut
 PairLut:
+#if 0
+    /* Preload all 16 palette entries into registers once and emit the 120
+     * triangular pairs via an unrolled 15-step ladder (4 cy/pair, zero loop). */
+    push r10
+    push r11
+    push r12
+    push r13
+    push r14
+    push r15
+    push r16
+    push r17
+    movw r26,r24
+    movw r30,r22
+    ld r18,Z+
+    ld r20,Z+
+    ld r21,Z+
+    ld r22,Z+
+    ld r23,Z+
+    ld r24,Z+
+    ld r25,Z+
+    ld r0,Z+
+    ld r10,Z+
+    ld r11,Z+
+    ld r12,Z+
+    ld r13,Z+
+    ld r14,Z+
+    ld r15,Z+
+    ld r16,Z+
+    ld r17,Z
+    mov r19,r18
+    st X+,r19
+    rcall .Lpl_1
+    mov r19,r20
+    st X+,r19
+    rcall .Lpl_2
+    mov r19,r21
+    st X+,r19
+    rcall .Lpl_3
+    mov r19,r22
+    st X+,r19
+    rcall .Lpl_4
+    mov r19,r23
+    st X+,r19
+    rcall .Lpl_5
+    mov r19,r24
+    st X+,r19
+    rcall .Lpl_6
+    mov r19,r25
+    st X+,r19
+    rcall .Lpl_7
+    mov r19,r0
+    st X+,r19
+    rcall .Lpl_8
+    mov r19,r10
+    st X+,r19
+    rcall .Lpl_9
+    mov r19,r11
+    st X+,r19
+    rcall .Lpl_10
+    mov r19,r12
+    st X+,r19
+    rcall .Lpl_11
+    mov r19,r13
+    st X+,r19
+    rcall .Lpl_12
+    mov r19,r14
+    st X+,r19
+    rcall .Lpl_13
+    mov r19,r15
+    st X+,r19
+    rcall .Lpl_14
+    st X+,r16
+    st X+,r16
+    st X+,r17
+    st X+,r17
+    st X,r18
+    pop r17
+    pop r16
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    ret
+.Lpl_1:
+    st X+,r19
+    st X+,r20
+.Lpl_2:
+    st X+,r19
+    st X+,r21
+.Lpl_3:
+    st X+,r19
+    st X+,r22
+.Lpl_4:
+    st X+,r19
+    st X+,r23
+.Lpl_5:
+    st X+,r19
+    st X+,r24
+.Lpl_6:
+    st X+,r19
+    st X+,r25
+.Lpl_7:
+    st X+,r19
+    st X+,r0
+.Lpl_8:
+    st X+,r19
+    st X+,r10
+.Lpl_9:
+    st X+,r19
+    st X+,r11
+.Lpl_10:
+    st X+,r19
+    st X+,r12
+.Lpl_11:
+    st X+,r19
+    st X+,r13
+.Lpl_12:
+    st X+,r19
+    st X+,r14
+.Lpl_13:
+    st X+,r19
+    st X+,r15
+.Lpl_14:
+    st X+,r19
+    st X+,r16
+    st X+,r19
+    st X+,r17
+    ret
+#else
     push r28
     push r29
     movw r26,r24
@@ -487,13 +1343,6 @@ PairLut:
     ld r22,Z+
     st X+,r22
     dec r21
-#if !GAUNTLET_TAS_COMPAT
-    breq .Lpalette_outer
-    st X+,r19
-    ld r22,Z+
-    st X+,r22
-    dec r21
-#endif
     brne .Lpalette_inner
     rjmp .Lpalette_outer
 .Lpalette_done:
@@ -501,6 +1350,7 @@ PairLut:
     pop r29
     pop r28
     ret
+#endif
 
 /* Copy a still-uncomposited background tile, four bytes per cache row. */
 .section .text.CopySpriteTile,"ax",@progbits
@@ -508,6 +1358,27 @@ PairLut:
 CopySpriteTile:
     movw r26,r24
     movw r30,r22
+#if !GAUNTLET_TAS_COMPAT
+    ldi r24,2
+.Lcopy_tile:
+    .rept 4
+    ld r18,X+
+    st Z+,r18
+    ld r18,X+
+    st Z+,r18
+    ld r18,X+
+    st Z+,r18
+    ld r18,X+
+    st Z+,r18
+    subi r26,lo8(-252)
+    sbci r27,hi8(-252)
+    subi r30,lo8(-252)
+    sbci r31,hi8(-252)
+    .endr
+    dec r24
+    brne .Lcopy_tile
+    ret
+#else
     ldi r24,8
 .Lcopy_tile:
     .rept 4
@@ -521,6 +1392,7 @@ CopySpriteTile:
     dec r24
     brne .Lcopy_tile
     ret
+#endif
 
 /* Foreground 8-row panorama stamp, preserving the original SPI writes.
  * address r25:r22, planar tile bytes r21:r20, width r18 (2/4),
@@ -533,6 +1405,50 @@ StampRows:
     movw r26,r20
     mov r20,r18
     ldi r17,8
+#if !GAUNTLET_TAS_COMPAT
+    tst r16
+    brne .Lstamp_row
+    cpi r18,4
+    brne .Lstamp_row
+/* Fast non-mirrored 4-byte width path (>90% of StampRows calls): preloads all
+ * 4 row bytes during the final address window and hides row advance in tail wait. */
+.Lstamp4_row:
+    cbi _SFR_IO_ADDR(PORTA),4
+    ldi r19,2
+    out _SFR_IO_ADDR(SPDR),r19
+    rcall .Lstamp_wait
+    out _SFR_IO_ADDR(SPDR),r24
+    rcall .Lstamp_wait
+    out _SFR_IO_ADDR(SPDR),r23
+    rcall .Lstamp_wait
+    out _SFR_IO_ADDR(SPDR),r22
+    movw r30,r26
+    ld r19,Z+
+    ld r20,Z
+    adiw r30,15
+    ld r21,Z+
+    ld r18,Z
+    rjmp .+0
+    rjmp .+0
+    nop
+    out _SFR_IO_ADDR(SPDR),r19
+    rcall .Lstamp_wait
+    out _SFR_IO_ADDR(SPDR),r20
+    rcall .Lstamp_wait
+    out _SFR_IO_ADDR(SPDR),r21
+    rcall .Lstamp_wait
+    out _SFR_IO_ADDR(SPDR),r18
+    adiw r26,2
+    subi r22,lo8(-134)
+    sbci r23,hi8(-134)
+    sbci r24,hh8(-134)
+    desc_wait 10
+    dec r17
+    sbi _SFR_IO_ADDR(PORTA),4
+    brne .Lstamp4_row
+    pop r17
+    ret
+#endif
 .Lstamp_row:
     rcall .Lstamp_line
     tst r16

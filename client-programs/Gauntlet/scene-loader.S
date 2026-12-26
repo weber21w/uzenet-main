@@ -7,6 +7,7 @@
 SceneLoad:
     push r16
     mov r16,r24
+    sts hud_valid,r1
     ldi r24,lo8(s240_workspace)
     ldi r25,hi8(s240_workspace)
     call pf_mount
@@ -106,8 +107,8 @@ HintScreen:
     rjmp 2f
     ldi r17,1
     lds r24,player_count
-    cpi r24,2
-    brne 1f
+    cpi r24,1
+    breq 1f
     ldi r17,3
 1:  lds r24,dead_players
     com r24
@@ -115,8 +116,8 @@ HintScreen:
 2:  call SceneBegin
     mov r24,r17
     lds r18,player_count
-    cpi r18,2
-    brne 1f
+    cpi r18,1
+    breq 1f
     subi r24,-2
 1:  call SceneLoad
     sts s240_error,r24
@@ -133,6 +134,9 @@ HintScreen:
     mov r14,r24
     clr r15
 .Lhint_hero:
+    mov r24,r15
+    cpi r24,2
+    brsh .Lhint_show
     lds r24,player_count
     cp r15,r24
     brsh .Lhint_show

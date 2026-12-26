@@ -197,6 +197,9 @@
                   // normal banner; stale retry replies cannot latch an error.
                   if (frame[1] === waitingTag)
                     status.textContent = 'UzeNet: restoring connection. Local actions stay pending.';
+                } else if (gauntlet && (waitingOp === 1 || waitingOp === 2 || waitingOp === 3) && !lastError &&
+                    frame.length === 5 && (frame[2] & ~0x40) === 0x10 && frame[3] === 2) {
+                  status.textContent = matchActive ? 'UzeNet: restoring connection. Local actions stay pending.' : 'UzeNet: connecting to the game service...';
                 } else {
                   lastError = `UzeNet E${frame[3]}: ${errors[frame[3]] || 'The match failed.'}`;
                   status.textContent = lastError + ' Reconnect before trying another match.';
@@ -208,7 +211,7 @@
                   else if (result === 0x80) {
                     inputWaitingSince = 0;
                     if (matchActive)
-                      status.textContent = 'UzeNet: two-player match connected. Keep both game tabs visible.';
+                      status.textContent = 'UzeNet: multiplayer match connected. Keep game tabs visible.';
                   }
                 }
                 if (result === 8 && waitingOp === 3) {
@@ -216,17 +219,17 @@
                   status.textContent = 'UzeNet: player found. Synchronizing the game...';
                 } else if (result === 0x80) {
                   if (waitingOp === 2 && frame.length === 11) {
-                    status.textContent = frame[4] === 3 ?
+                    status.textContent = ((frame[4] & 15) & ((frame[4] & 15) - 1)) ?
                       'UzeNet: player found. Synchronizing the game...' :
-                      'UzeNet: waiting for another player. Both players need the same ROM build.';
+                      'UzeNet: waiting for other players. All players need the same ROM build.';
                   } else if (waitingOp === 22) {
                     matchActive = true;
-                    status.textContent = 'UzeNet: two-player match connected. Keep both game tabs visible.';
+                    status.textContent = 'UzeNet: multiplayer match connected. Keep game tabs visible.';
                   } else if (waitingOp === 1 && frame.length === 11) {
                     // Deferred START can return the MATCH payload directly.
-                    status.textContent = frame[4] === 3 ?
+                    status.textContent = ((frame[4] & 15) & ((frame[4] & 15) - 1)) ?
                       'UzeNet: player found. Synchronizing the game...' :
-                      'UzeNet: waiting for another player. Both players need the same ROM build.';
+                      'UzeNet: waiting for other players. All players need the same ROM build.';
                   }
                 }
               } else if (!lastError && frame[2] & 0x80) {
@@ -247,7 +250,7 @@
   let watchTx = observer(false), watchRx = observer(true);
   setInterval(() => {
     if (connected && !lastError && gauntlet && matchActive && inputWaitingSince && Date.now()-inputWaitingSince > 10000)
-      status.textContent = 'UzeNet: waiting for player input. Keep both game tabs visible and check the other connection.';
+      status.textContent = 'UzeNet: waiting for player input. Keep game tabs visible and check the other connections.';
     else if (connected && !lastError && waitingSince && Date.now()-waitingSince > 10000)
       status.textContent = waitingOp === 1 ? 'Waiting for a compatible player. Both players need the same ROM build.' :
         'Waiting for the other player. They may still be loading; keep both game tabs visible.';

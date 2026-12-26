@@ -26,16 +26,19 @@ PlayerSpritesDraw:
     ldi r31,hi8(pm(.Ldraw_start))
     jmp __prologue_saves__+12
 .Ldraw_start:
+    ldi r24,1
+    sts pair_lut_dirty,r24
     sts s240_pair_lut+153,r1
     sts s240_pair_lut+155,r1
-    ldi r24,lo8(126912+32)
-    ldi r25,hi8(126912+32)
+    ldi r24,lo8(126912)
+    ldi r25,hi8(126912)
     ldi r22,lo8(s240_pair_lut+160)
     ldi r23,hi8(s240_pair_lut+160)
-    ldi r20,32
+    ldi r20,64
     call SpiReadSmall1
-    lds r9,player_count
-    mov r10,r9
+    lds r9,player_mask
+    ldi r24,4
+    mov r10,r24
     lds r24,room_frames
     lds r25,room_frames+1
     or r24,r25
@@ -48,7 +51,8 @@ PlayerSpritesDraw:
     rjmp .Ldraw_tail
 1:  clr r11
     ldi r24,16
-    cp r8,r9
+    mov r25,r8
+    cpi r25,4
     brne 1f
     inc r11
     ldi r24,8
@@ -56,12 +60,17 @@ PlayerSpritesDraw:
     clr r13
     tst r11
     brne .Ldraw_timer_position
-    ldi r24,1
-    cp r8,r24
+    mov r24,r8
+    call GameBit
+    and r24,r9
     brne 1f
-    inc r13
+    rjmp .Ldraw_next
+1:  tst r8
+    breq 2f
+    mov r13,r8
+    mov r24,r8
     call PlayerRenderSwap
-1:  lds r14,player_px
+2:  lds r14,player_px
     lds r15,player_px+1
     lds r16,player_py
     lds r17,player_py+1
@@ -152,49 +161,72 @@ PlayerSpritesDraw:
 .Ldraw_skip:
     rjmp .Ldraw_next
 .Ldraw_visible:
+    tst r11
+    brne .Ldraw_timer_visible
 #if GAUNTLET_DEADLINE_YIELD
-    ldi r24,5
-    rcall .Ldraw_checkpoint
-    rcall .Ldraw_slots
+    /* Single checkpoint before unpack + HeroSlotsMasked + fast ComposeHeroRows. */
     mov r24,r14
     or r24,r16
     andi r24,7
+    ldi r24,10
     brne 1f
-    lds r25,player_class
-    cpi r25,2
-    brlo 1f
-    /* Include palette publication after the composition batch. */
-    ldi r24,11
-    sub r24,r25
-    rjmp 2f
-1:  ldi r24,10
-2:  call RenderCheckpoint
-    tst r24
-    breq 1f
-    call RenderResume
-    rcall .Ldraw_slots
-1:
+    ldi r24,8
+1:  rcall .Ldraw_checkpoint
 #endif
-    tst r11
-    brne .Ldraw_timer_art
-    lds r24,view_player
-    eor r24,r8
-    ldi r25,12
-    mul r24,r25
+    lds r22,player_class
+    ldi r25,6
+    mul r22,r25
     mov r25,r0
     clr r24
     clr r1
     ldd r18,Y+5
     lsr r18
     ror r24
+    lsr r18
+    ror r24
     add r25,r18
     subi r24,lo8(-120256)
     sbci r25,hi8(-120256)
-    ldi r22,lo8(s240_pair_lut)
-    ldi r23,hi8(s240_pair_lut)
-    ldi r20,128
-    call SpiReadSmall1
+    call UnpackHeroFrame
+    push r16
+    push r17
+    mov r24,r14
+    andi r24,7
+    mov r22,r16
+    andi r22,7
+    mov r25,r24
+    or r25,r22
+    breq .Ldraw_mask_full
+    call HeroTileMask
+    movw r16,r24
+    rjmp .Ldraw_slots_masked
+.Ldraw_mask_full:
+    ldi r16,255
+    ldi r17,255
+.Ldraw_slots_masked:
+    pop r23
+    pop r22
+    push r22
+    movw r24,r14
+    mov r20,r12
+    ldi r18,lo8(s240_pair_lut+144)
+    ldi r19,hi8(s240_pair_lut+144)
+    call HeroSlotsMasked
+    pop r16
     rjmp .Ldraw_compose
+.Ldraw_timer_visible:
+#if GAUNTLET_DEADLINE_YIELD
+    ldi r24,5
+    rcall .Ldraw_checkpoint
+    rcall .Ldraw_slots
+    ldi r24,7
+    call RenderCheckpoint
+    tst r24
+    breq 1f
+    call RenderResume
+    rcall .Ldraw_slots
+1:
+#endif
 .Ldraw_timer_art:
     lds r24,room_frames
     lds r25,room_frames+1
@@ -227,12 +259,14 @@ PlayerSpritesDraw:
     lds r24,monster_tick
     andi r24,4
     breq .Ldraw_color
-    lds r24,hero_colors+16
-    lds r25,view_player
-    cp r25,r8
-    breq 1f
-    swap r24
-1:  andi r24,15
+    lds r24,player_class
+    lsl r24
+    ldi r30,lo8(hero_maps+1)
+    ldi r31,hi8(hero_maps+1)
+    add r30,r24
+    adc r31,r1
+    ld r24,Z
+    andi r24,15
     ori r24,128
 .Ldraw_color:
     mov r20,r14
@@ -249,6 +283,7 @@ PlayerSpritesDraw:
 .Ldraw_next:
     tst r13
     breq 1f
+    mov r24,r13
     call PlayerRenderSwap
 1:  inc r8
     rjmp .Ldraw_who
@@ -272,8 +307,8 @@ gauntlet_draw_shots:
     breq .Ldraw_shots
     ldi r24,2
     lds r25,player_count
-    cpi r25,2
-    brne .Ldraw_shots
+    cpi r25,1
+    breq .Ldraw_shots
     ldi r24,1
 .Ldraw_shots:
     call DrawShots
@@ -299,6 +334,22 @@ gauntlet_draw_hud:
 1:  ret
 #endif
 .Ldraw_digit:
+#if !GAUNTLET_TAS_COMPAT && GAUNTLET_WRAP_RENDERER
+    /* Read 7 rows directly from ROM hud_font_rows (stride 47), plus blank row 7. */
+    ldi r30,lo8(hud_font_rows)
+    ldi r31,hi8(hud_font_rows)
+    add r30,r24
+    adc r31,r1
+    ldi r26,lo8(s240_pair_lut+192)
+    ldi r27,hi8(s240_pair_lut+192)
+    ldi r18,7
+1:  lpm r19,Z
+    st X+,r19
+    adiw r30,47
+    dec r18
+    brne 1b
+    st X,r1
+#else
     push r22
     push r23
     lsl r24
@@ -313,6 +364,7 @@ gauntlet_draw_hud:
     call SpiReadSmall1
     pop r23
     pop r22
+#endif
     ldi r24,lo8(s240_pair_lut+192)
     ldi r25,hi8(s240_pair_lut+192)
     ldi r20,8

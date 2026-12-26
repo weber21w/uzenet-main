@@ -61,8 +61,10 @@ extern u8 render_enemy_shots;
 #endif
 extern GAME_STATE u8 player_rank,player_notice,player_exit;
 extern GAME_STATE u8 player_class;
-u8 PlayerOtherClass(void);
-void PlayerSetOtherClass(u8 hero);
+u8 PlayerClass(u8 who);
+void PlayerSetClass(u8 who,u8 hero);
+#define PlayerOtherClass() PlayerClass(1)
+#define PlayerSetOtherClass(h) PlayerSetClass(1,(h))
 extern GAME_STATE u16 room_frames;
 extern u16 game_frame;
 void LevelFloorFlash(u8 x,u8 y,u8 kind,u8 visible);
@@ -87,8 +89,12 @@ extern GAME_STATE u8 player_keys,player_bombs,player_transition;
 extern GAME_STATE u8 player_pose;
 /* Player shots use life as a countdown; demon shots use owner+1 (zero inactive). */
 typedef struct {u16 x,y;u8 direction,life;} Shot;
-extern Shot shots[2];
+extern Shot shots[4];
 #define FIREBALL_BASE 120160UL
+#define SACK_BASE 120196UL
+#define SACK_UPGRADES 120220UL
+#define SACK_ACTIVE 120224UL
+#define OTHER_COLD_SPI 129408UL
 #define FIREBALL_COUNT 6
 #define ENEMY_SHOT_COUNT (FIREBALL_COUNT+4)
 #define DEMON_FIREBALL_COUNT 4
@@ -100,13 +106,14 @@ extern GAME_STATE u8 monster_work_limit,monster_work,monster_cursor;
 extern GAME_STATE u16 monster_tick,monster_spawns,monster_moves,monster_contacts;
 extern GAME_STATE u16 monster_tiles,monster_tiles_peak,monster_delay_peak;
 
-/* The primary context remains exported for the debugger. Swap selects P2. */
-extern GAME_STATE u8 player_count,view_player;
-extern u16 player2_buttons;
-void PlayerSwap(void);
-void PlayerJoin(void);
+/* The primary context remains exported for the debugger. Swap selects slot 1..3. */
+extern GAME_STATE u8 player_count,player_mask,view_player;
+extern u16 player_buttons[4];
+void ReadPlayerPads(void);
+void PlayerSwap(u8 who);
+void PlayerJoin(u8 slot);
 /* Set the newly admitted hero after restoring its canonical spawn context. */
-void PlayerJoinClass(u8 hero);
+void PlayerJoinClass(u8 slot,u8 hero);
 /* Nonzero: count pending player bits and return those still waiting.
  * Zero: finalize escaped-player health and password state. */
 u8 PlayerResults(u8 pending);
@@ -118,7 +125,7 @@ u8 PlayerHurt(void);
 void ReadWorldRow(u16 base,u16 cell,u8 *dst,u8 n);
 
 #define PASSWORD_SPI 120196UL
-extern u8 password_key[2];
+extern u8 password_key[4];
 
 /* Synchronized dragon destruction phase; zero during ordinary play. */
 extern u8 dragon_scene;

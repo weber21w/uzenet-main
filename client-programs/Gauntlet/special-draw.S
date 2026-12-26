@@ -27,6 +27,8 @@ SpecialDraw:
     ldi r31,hi8(pm(.Lspecial_start))
     jmp __prologue_saves__
 .Lspecial_start:
+    ldi r26,1
+    sts pair_lut_dirty,r26
     mov r2,r24
     mov r3,r24
     mov r22,r24
@@ -121,17 +123,19 @@ SpecialDraw:
     breq 1f
     rjmp .Lspecial_next
 1:  mov r24,r13
-    ldi r25,4
-    subi r24,128
-    sbci r25,-1
-    call NesReadSlow
+    clr r25
+    subi r24,lo8(-(97088+0x480))
+    sbci r25,hi8(-(97088+0x480))
+    call SpiReadByte1
     lsl r24
     clr r25
     rol r25
     movw r8,r24
     mov r24,r13
-    ldi r25,5
-    call NesReadSlow
+    clr r25
+    subi r24,lo8(-(97088+0x500))
+    sbci r25,hi8(-(97088+0x500))
+    call SpiReadByte1
     lsl r24
     clr r25
     rol r25
@@ -238,8 +242,8 @@ SpecialDraw:
     movw r24,r8
     movw r22,r10
     mov r20,r7
-    ldi r18,lo8(s240_pair_lut+200)
-    ldi r19,hi8(s240_pair_lut+200)
+    ldi r18,lo8(s240_pair_lut+240)
+    ldi r19,hi8(s240_pair_lut+240)
     call HeroSlotsMasked
     mov r24,r5
     cpi r24,2
@@ -282,8 +286,8 @@ SpecialDraw:
     clr r25
     subi r24,lo8(-(119883-65536))
     sbci r25,hi8(-(119883-65536))
-    ldi r22,lo8(s240_pair_lut+212)
-    ldi r23,hi8(s240_pair_lut+212)
+    ldi r22,lo8(s240_pair_lut+252)
+    ldi r23,hi8(s240_pair_lut+252)
     ldi r20,4
     call SpiReadSmall1
     movw r24,r14
@@ -295,8 +299,8 @@ SpecialDraw:
     call SpiReadSmall1
     ldi r24,lo8(s240_pair_lut)
     ldi r25,hi8(s240_pair_lut)
-    ldi r22,lo8(s240_pair_lut+212)
-    ldi r23,hi8(s240_pair_lut+212)
+    ldi r22,lo8(s240_pair_lut+252)
+    ldi r23,hi8(s240_pair_lut+252)
     mov r20,r7
     lsl r20
     lsl r20
@@ -309,8 +313,8 @@ SpecialDraw:
     call SpecialMirror
 1:  ldi r24,lo8(s240_pair_lut)
     ldi r25,hi8(s240_pair_lut)
-    ldi r22,lo8(s240_pair_lut+200)
-    ldi r23,hi8(s240_pair_lut+200)
+    ldi r22,lo8(s240_pair_lut+240)
+    ldi r23,hi8(s240_pair_lut+240)
     mov r20,r8
     andi r20,7
     mov r18,r10
@@ -333,11 +337,11 @@ SpecialDraw:
     ldi r30,18
     jmp __epilogue_restores__
 .Lspecial_tables:
-    ldi r24,lo8(126944-65536)
-    ldi r25,hi8(126944-65536)
+    ldi r24,lo8(126912-65536)
+    ldi r25,hi8(126912-65536)
     ldi r22,lo8(s240_pair_lut+160)
     ldi r23,hi8(s240_pair_lut+160)
-    ldi r20,32
+    ldi r20,64
     call SpiReadSmall1
 .Lspecial_reset:
     sts s240_pair_lut+153,r1

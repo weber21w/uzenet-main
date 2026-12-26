@@ -1,3 +1,4 @@
+#include "nes-cache.h"
 /* Maintained AVR assembly for the canonical normal128K cartridge.
  * Migrated from monsters.c using the verified
  * existing instruction sequence. This initial conversion is behavior/size
@@ -1027,9 +1028,9 @@ collect_fraction:
 .global	shots
 	.section	.bss.shots,"aw",@nobits
 	.type	shots, @object
-	.size	shots, 12
+	.size	shots, 24
 shots:
-	.zero	12
+	.zero	24
 .global	player_shots
 	.section	.bss.player_shots,"aw",@nobits
 	.type	player_shots, @object
@@ -1077,9 +1078,9 @@ game_frame:
 .global	password_key
 	.section	.bss.password_key,"aw",@nobits
 	.type	password_key, @object
-	.size	password_key, 2
+	.size	password_key, 4
 password_key:
-	.zero	2
+	.zero	4
 .global	player_upgrades
 	.section	.bss.player_upgrades,"aw",@nobits
 	.type	player_upgrades, @object
@@ -1169,106 +1170,35 @@ bomb_class:
 	.size	player_count, 1
 player_count:
 	.byte	1
+.global	player_mask
+	.section	.data.player_mask,"aw",@progbits
+	.type	player_mask, @object
+	.size	player_mask, 1
+player_mask:
+	.byte	1
 .global	view_player
 	.section	.bss.view_player,"aw",@nobits
 	.type	view_player, @object
 	.size	view_player, 1
 view_player:
 	.zero	1
-.global	player2_buttons
-	.section	.bss.player2_buttons,"aw",@nobits
-	.type	player2_buttons, @object
-	.size	player2_buttons, 2
-player2_buttons:
-	.zero	2
+.global	player_buttons
+	.section	.bss.player_buttons,"aw",@nobits
+	.type	player_buttons, @object
+	.size	player_buttons, 8
+player_buttons:
+	.zero	8
 	.section	.bss.other,"aw",@nobits
 	.type	other, @object
-	.size	other, 37
+	.size	other, 48
 other:
-	.zero	37
+	.zero	48
 /* #APP */
-	.global other, player_invulnerable
+	.global other, player_invulnerable, dead_players, player_dirty, bomb_held, player_firing
 /* #NOAPP */
-	.section	.text.PlayerOtherClass,"ax",@progbits
-.global	PlayerOtherClass
-	.type	PlayerOtherClass, @function
-PlayerOtherClass:
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 0 */
-.L__stack_usage = 0
-	lds r24,other+28	 ; , other.character
-	ret
-	.size	PlayerOtherClass, .-PlayerOtherClass
-/* #APP */
-	.global dead_players
-/* #NOAPP */
-	.section	.text.PlayerSetOtherClass,"ax",@progbits
-.global	PlayerSetOtherClass
-	.type	PlayerSetOtherClass, @function
-PlayerSetOtherClass:
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 0 */
-.L__stack_usage = 0
-	andi r24,lo8(3)	 ;  D.4530,
-	sts other+28,r24	 ;  other.character, D.4530
-	ret
-	.size	PlayerSetOtherClass, .-PlayerSetOtherClass
-/* #APP */
-	.global player_dirty, bomb_held, player_firing
-/* #NOAPP */
-	.section	.text.PlayerJoin,"ax",@progbits
-.global	PlayerJoin
-	.type	PlayerJoin, @function
-PlayerJoin:
-	push r28	 ; 
-	push r29	 ; 
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 2 */
-.L__stack_usage = 2
-	ldi r28,lo8(other)	 ;  tmp49,
-	ldi r29,hi8(other)	 ; ,
-	ldd r24,Y+28	 ;  hero, other.character
-	ldi r25,lo8(37)	 ;  tmp51,
-	movw r30,r28	 ; , tmp49
-	0:
-	st Z+,__zero_reg__	 ; 
-	dec r25	 ;  tmp51
-	brne 0b
-	lds r18,player_px	 ;  player_px, player_px
-	lds r19,player_px+1	 ;  player_px, player_px
-	std Y+1,r19	 ;  other.px, player_px
-	st Y,r18	 ;  other.px, player_px
-	lds r18,player_py	 ;  player_py, player_py
-	lds r19,player_py+1	 ;  player_py, player_py
-	std Y+3,r19	 ;  other.py, player_py
-	std Y+2,r18	 ;  other.py, player_py
-	lds r25,player_x	 ;  player_x, player_x
-	std Y+14,r25	 ;  other.x, player_x
-	lds r25,player_y	 ;  player_y, player_y
-	std Y+15,r25	 ;  other.y, player_y
-	lds r18,s240_x	 ;  D.4532, s240_x
-	lds r19,s240_x+1	 ;  D.4532, s240_x
-	std Y+11,r19	 ;  other.cx, D.4532
-	std Y+10,r18	 ;  other.cx, D.4532
-	lds r18,s240_y	 ;  D.4532, s240_y
-	lds r19,s240_y+1	 ;  D.4532, s240_y
-	std Y+13,r19	 ;  other.cy, D.4532
-	std Y+12,r18	 ;  other.cy, D.4532
-	call PlayerJoinClass	 ; 
-	std Y+18,__zero_reg__	 ;  other.bombs,
-	ldi r24,lo8(2)	 ;  tmp64,
-	sts player_count,r24	 ;  player_count, tmp64
-/* epilogue start */
-	pop r29	 ; 
-	pop r28	 ; 
-	ret
-	.size	PlayerJoin, .-PlayerJoin
 	.section	.progmem.data.state_fields,"a",@progbits
 	.type	state_fields, @object
-	.size	state_fields, 112
+	.size	state_fields, 116
 state_fields:
 	.word	dragon_scene-256
 	.word	monster_paused-256
@@ -1299,6 +1229,7 @@ state_fields:
 	.word	player_moves+3840
 	.word	player_pose-256
 	.word	shots-20736
+	.word	shots+12-20736
 	.word	player_attack-256
 	.word	player_teleport-256
 	.word	player_invulnerable-256
@@ -1312,13 +1243,14 @@ state_fields:
 	.word	other-4352
 	.word	dead_players-256
 	.word	player_count-256
+	.word	player_mask-256
 	.word	s240_x+3840
 	.word	s240_y+3840
 	.word	gauntlet_level_request-256
 	.word	health_clock-256
 	.word	arrival_health_due-256
 	.word	game_frame+3840
-	.word	password_key+3840
+	.word	password_key+12032
 	.word	player_upgrades-256
 	.word	player_repellent-256
 	.word	player_repellent_time-256
@@ -1629,8 +1561,8 @@ QueueDraw:
 /* frame size = 0 */
 /* stack size = 0 */
 .L__stack_usage = 0
-	ldi r30,lo8(s240_cache+574)	 ;  tmp46,
-	ldi r31,hi8(s240_cache+574)	 ; ,
+	ldi r30,lo8(s240_cache+NES_CACHE_ZERO+22)	 ;  tmp46,
+	ldi r31,hi8(s240_cache+NES_CACHE_ZERO+22)	 ; ,
 	ld r24,Z	 ;  MEM[(u8 *)&s240_cache + 574B], MEM[(u8 *)&s240_cache + 574B]
 	subi r24,lo8(-(1))	 ;  D.4546,
 	andi r24,lo8(15)	 ;  D.4545,
@@ -1662,7 +1594,7 @@ FireballContact:
 	andi r25,lo8(1)	 ;  D.4548,
 	rjmp .L15	 ; 
 .L14:
-	ldi r18,lo8(2)	 ; ,
+	ldi r18,lo8(4)	 ; ,
 	ldi r20,0	 ; 
 	ldi r22,lo8(1)	 ; ,
 	mov r24,r28	 ; , object
@@ -2015,7 +1947,6 @@ monsters_clear:
 	.word	player_notice-256
 	.word	exit_next-256
 	.word	player_teleport-256
-	.word	other-226
 	.word	player_moves+3840
 	.word	door_group-256
 	.word	door_cursor-256
@@ -2026,21 +1957,8 @@ monsters_clear:
 	.word	player_firing-256
 	.word	player_pose-256
 	.word	shots-20736
+	.word	shots+12-20736
 	.word	previous+3840
-	.section	.progmem.data.monsters_clear_other,"a",@progbits
-	.type	monsters_clear_other, @object
-	.size	monsters_clear_other, 20
-monsters_clear_other:
-	.word	other-229
-	.word	other-230
-	.word	other+3850
-	.word	other+3852
-	.word	other-236
-	.word	other-235
-	.word	other+3848
-	.word	other-237
-	.word	other-233
-	.word	other-232
 	.section	.progmem.data.monsters_clear_new,"a",@progbits
 	.type	monsters_clear_new, @object
 	.size	monsters_clear_new, 8
@@ -2049,13 +1967,8 @@ monsters_clear_new:
 	.word	player_rank-256
 	.word	player_upgrades-256
 	.word	player_repellent+20224
-	.section	.progmem.data.monsters_clear_idle,"a",@progbits
-	.type	monsters_clear_idle, @object
-	.size	monsters_clear_idle, 2
-monsters_clear_idle:
-	.word	other+20255
 /* #APP */
-	.global monsters_clear,monsters_clear_other,monsters_clear_new,monsters_clear_idle
+	.global monsters_clear,monsters_clear_new
 	.global interaction_work
 	.global door_cursor,door_group
 /* #NOAPP */
@@ -2428,7 +2341,7 @@ PortalTarget:
 /* stack size = 11 */
 .L__stack_usage = 11
 	mov r29,r24	 ;  source, source
-	sts s240_cache+581,r24	 ;  MEM[(u8 *)&s240_cache + 581B], source
+	sts s240_cache+NES_CACHE_ZERO+29,r24	 ;  MEM[(u8 *)&s240_cache + 581B], source
 	call ObjectX	 ; 
 	mov r12,r24	 ;  sx,
 	mov r24,r29	 ;  D.4617, source
@@ -2436,7 +2349,7 @@ PortalTarget:
 	subi r25,-5	 ; ,
 	call NesReadSlow	 ; 
 	mov r11,r24	 ;  sy,
-	lds r28,s240_cache+569	 ;  source, MEM[(u8 *)&s240_cache + 569B]
+	lds r28,s240_cache+NES_CACHE_ZERO+17	 ;  source, MEM[(u8 *)&s240_cache + 569B]
 	mov r14,r29	 ;  source, source
 	ldi r24,lo8(-128)	 ; ,
 	mov r9,r24	 ;  last,
@@ -2445,7 +2358,7 @@ PortalTarget:
 .L96:
 	sbrc r28,7	 ;  source,
 	rjmp .L118	 ; 
-	sts s240_cache+579,r28	 ;  MEM[(u8 *)&s240_cache + 579B], source
+	sts s240_cache+NES_CACHE_ZERO+27,r28	 ;  MEM[(u8 *)&s240_cache + 579B], source
 	mov r24,r28	 ; , source
 	call ObjectX	 ; 
 	mov r13,r24	 ;  x,
@@ -2455,11 +2368,11 @@ PortalTarget:
 	subi r25,-5	 ; ,
 	call NesReadSlow	 ; 
 	mov r15,r24	 ;  y,
-	lds r24,s240_cache+608	 ;  D.4616, MEM[(u8 *)&s240_cache + 608B]
+	lds r24,s240_cache+NES_CACHE_ZERO+56	 ;  D.4616, MEM[(u8 *)&s240_cache + 608B]
 	ldi r25,lo8(-8)	 ;  tmp94,
 	mov r18,r25	 ;  D.4615, tmp94
 	sub r18,r24	 ;  D.4615, D.4616
-	lds r25,s240_cache+561	 ;  D.4616, MEM[(u8 *)&s240_cache + 561B]
+	lds r25,s240_cache+NES_CACHE_ZERO+9	 ;  D.4616, MEM[(u8 *)&s240_cache + 561B]
 	mov r24,r15	 ;  ry, y
 	sub r24,r25	 ;  ry, D.4616
 	cp r15,r25	 ;  y, D.4616
@@ -2540,7 +2453,7 @@ PortalTarget:
 	mov r28,r24	 ;  source,
 	rjmp .L96	 ; 
 .L118:
-	sts s240_cache+599,r10	 ;  MEM[(u8 *)&s240_cache + 599B], last
+	sts s240_cache+NES_CACHE_ZERO+47,r10	 ;  MEM[(u8 *)&s240_cache + 599B], last
 	mov r24,r14	 ; , source
 /* epilogue start */
 	in r28,__SP_L__	 ; 
@@ -2801,10 +2714,10 @@ Reveal:
 	rjmp .L140	 ; 
 	mov r24,r15	 ; , slot
 	call EraseObject	 ; 
-	lds r24,s240_cache+574	 ;  MEM[(u8 *)&s240_cache + 574B], MEM[(u8 *)&s240_cache + 574B]
+	lds r24,s240_cache+NES_CACHE_ZERO+22	 ;  MEM[(u8 *)&s240_cache + 574B], MEM[(u8 *)&s240_cache + 574B]
 	subi r24,lo8(-(-1))	 ;  D.4636,
 	andi r24,lo8(15)	 ;  D.4635,
-	sts s240_cache+574,r24	 ;  MEM[(u8 *)&s240_cache + 574B], D.4635
+	sts s240_cache+NES_CACHE_ZERO+22,r24	 ;  MEM[(u8 *)&s240_cache + 574B], D.4635
 	tst r11	 ;  state
 	brne .+2	 ; 
 	rjmp .L137	 ; 
@@ -2823,7 +2736,7 @@ Reveal:
 	call PlaceContents	 ; 
 	rjmp .L137	 ; 
 .L140:
-	lds r9,s240_cache+565	 ;  child, MEM[(u8 *)&s240_cache + 565B]
+	lds r9,s240_cache+NES_CACHE_ZERO+13	 ;  child, MEM[(u8 *)&s240_cache + 565B]
 	sbrc r9,7	 ;  child,
 	rjmp .L137	 ; 
 	cpse r24,__zero_reg__	 ;  D.4635,
@@ -2852,7 +2765,7 @@ Reveal:
 	sbc r13,r24	 ;  D.4634,
 	movw r24,r12	 ; , D.4634
 	call NesReadSlow	 ; 
-	sts s240_cache+565,r24	 ;  MEM[(u8 *)&s240_cache + 565B],
+	sts s240_cache+NES_CACHE_ZERO+13,r24	 ;  MEM[(u8 *)&s240_cache + 565B],
 	ldi r22,lo8(-128)	 ; ,
 	movw r24,r12	 ; , D.4634
 	call NesWriteSlow	 ; 
@@ -3190,16 +3103,23 @@ MonstersTick:
 	rjmp .L193	 ; 
 	cpi r18,lo8(1)	 ;  D.4667,
 	brne .L194	 ; ,
-	lds r24,player_attack	 ;  D.4667, player_attack
-	sbrc r24,7	 ;  D.4667,
-	sts player_attack,__zero_reg__	 ;  player_attack,
+	/* Clear stun bit 7 on all active players (0..3). */
+	lds r17,player_mask
+	clr r16
 .L195:
-	call PlayerSwap	 ; 
-	lds r24,player_attack	 ;  D.4667, player_attack
-	sbrc r24,7	 ;  D.4667,
-	sts player_attack,__zero_reg__	 ;  player_attack,
+	lsr r17
+	brcc .L196
+	mov r24,r16
+	call PlayerSwap
+	lds r24,player_attack
+	sbrc r24,7
+	sts player_attack,__zero_reg__
+	mov r24,r16
+	call PlayerSwap
 .L196:
-	call PlayerSwap	 ; 
+	inc r16
+	tst r17
+	brne .L195
 .L194:
 	lds r25,monster_paused	 ;  D.4667, monster_paused
 	ldi r24,lo8(1)	 ;  D.4669,
@@ -3221,6 +3141,25 @@ MonstersTick:
 .L193:
 	sts previous,r28	 ;  previous, buttons
 	sts previous+1,r29	 ;  previous, buttons
+	/* In offline mode keep player_mask synced to (1 << player_count) - 1
+	 * whenever popcount(player_mask) != player_count (so test harnesses that
+	 * patch player_count work while preserving non-contiguous local drop-in). */
+	lds r24,gauntlet_online
+	tst r24
+	brne .Lmask_ok
+	lds r25,player_mask
+	clr r18
+1:	lsr r25
+	adc r18,__zero_reg__
+	tst r25
+	brne 1b
+	lds r24,player_count
+	cp r18,r24
+	breq .Lmask_ok
+	call GameBit
+	dec r24
+	sts player_mask,r24
+.Lmask_ok:
 	sts monster_work,__zero_reg__	 ;  monster_work,
 	lds r24,monster_paused	 ;  D.4667, monster_paused
 	cpse r24,__zero_reg__	 ;  D.4667,
@@ -3247,24 +3186,33 @@ MonstersTick:
 	subi r18,lo8(-(-2))	 ;  D.4667,
 	sts player_transition,r18	 ;  player_transition, D.4667
 .L201:
-	lds r28,player_exit	 ;  D.4667, player_exit
-	cpse r28,__zero_reg__	 ;  D.4667,
-	rjmp .L202	 ; 
-	call PlayerSwap	 ; 
+	/* Spin pose for whichever active player(s) have exit != 0 (pure SRAM). */
+	lds r24,player_transition
+	dec r24
+	lsr r24
+	lsr r24
+	andi r24,7
+	subi r24,lo8(-(8))
+	lds r25,player_exit
+	tst r25
+	breq 1f
+	sts player_pose,r24
+1:	lds r17,player_mask
+	lsr r17
+	ldi r30,lo8(other)
+	ldi r31,hi8(other)
 .L202:
-	lds r24,player_transition	 ;  D.4667, player_transition
-	ldi r25,0	 ;  D.4671
-	sbiw r24,1	 ;  D.4671,
-	asr r25	 ;  D.4671
-	ror r24	 ;  D.4671
-	asr r25	 ;  D.4671
-	ror r24	 ;  D.4671
-	andi r24,lo8(7)	 ;  D.4667,
-	subi r24,lo8(-(8))	 ;  D.4667,
-	sts player_pose,r24	 ;  player_pose, D.4667
-	cpse r28,__zero_reg__	 ;  D.4667,
-	rjmp .L203	 ; 
-	rjmp .L294	 ; 
+	tst r17
+	brne 1f
+	rjmp .L203
+1:	lsr r17
+	brcc 2f
+	ldd r25,Z+10
+	tst r25
+	breq 2f
+	std Z+8,r24
+2:	adiw r30,16
+	rjmp .L202
 .L199:
 	lds r24,room_frames	 ;  D.4668, room_frames
 	lds r25,room_frames+1	 ;  D.4668, room_frames
@@ -3288,27 +3236,80 @@ MonstersTick:
 .L204:
 	lds r24,player_enabled	 ;  D.4667, player_enabled
 	tst r24	 ;  D.4667
-	breq .L206	 ; ,
-	ldi r22,0	 ; 
-	movw r24,r28	 ; ,
-	call PlayerTick	 ; 
+	brne 1f
+	rjmp .L207	 ; ,
+1:	/* Tick all active players 0..3 in player_mask (and check rank-up while swapped in). */
+	sts player_buttons,r28
+	sts player_buttons+1,r29
+	lds r17,player_mask
+	clr r16
 .L206:
-	lds r24,player_enabled	 ;  D.4667, player_enabled
-	tst r24	 ;  D.4667
-	breq .L207	 ; ,
-	lds r24,player_count	 ;  D.4667, player_count
-	cpi r24,lo8(2)	 ;  D.4667,
-	brne .L208	 ; ,
-	lds r24,player_transition	 ;  D.4667, player_transition
-	cpse r24,__zero_reg__	 ;  D.4667,
-	rjmp .L208	 ; 
-	call PlayerSwap	 ; 
-	ldi r22,lo8(1)	 ; ,
-	lds r24,player2_buttons	 ; , player2_buttons
-	lds r25,player2_buttons+1	 ; , player2_buttons
-	call PlayerTick	 ; 
-.L294:
-	call PlayerSwap	 ; 
+	lsr r17
+	brcs 1f
+	rjmp .L206_next
+1:	lds r24,player_transition
+	tst r24
+	breq 1f
+	rjmp .L203
+1:	mov r24,r16
+	call PlayerSwap
+	ldi r30,lo8(player_buttons)
+	ldi r31,hi8(player_buttons)
+	mov r24,r16
+	lsl r24
+	add r30,r24
+	adc r31,__zero_reg__
+	ld r24,Z+
+	ld r25,Z
+	mov r22,r16
+	call PlayerTick
+	/* Inline rank-up check while player context is already swapped in (0 extra SPI). */
+	lds r18,player_treasure
+	lds r19,player_treasure+1
+	cpi r18,50
+	cpc r19,__zero_reg__
+	brlo .L206_unswap
+	ldi r24,50
+	ldi r25,0
+	clr r22
+.L230:
+	cp r18,r24
+	cpc r19,r25
+	brlo .L231
+	inc r22
+	lsl r24
+	rol r25
+	cpi r22,8
+	brne .L230
+.L231:
+	lds r24,player_rank
+	cp r24,r22
+	brsh .L206_unswap
+	push r22
+	call HealthLimit
+	movw r28,r24
+	pop r22
+	sts player_rank,r22
+	ldi r24,0
+	call NesCache
+	movw r24,r28
+	call RankScreen
+	ldi r24,1
+	call NesCache
+	sts s240_cache+NES_CACHE_ZERO+22,__zero_reg__
+	sts s240_cache+NES_CACHE_ZERO+23,__zero_reg__
+	lds r24,player_attack
+	sbrc r24,7
+	sts player_attack,__zero_reg__
+.L206_unswap:
+	mov r24,r16
+	call PlayerSwap
+.L206_next:
+	inc r16
+	tst r17
+	breq 1f
+	rjmp .L206
+1:
 .L203:
 	lds r24,player_enabled	 ;  D.4667, player_enabled
 	tst r24	 ;  D.4667
@@ -3344,24 +3345,42 @@ MonstersTick:
 	ldi r24,lo8(1)	 ;  tmp137,
 	sts interaction_work,r24	 ;  interaction_work, tmp137
 .L212:
-	lds r24,player_count	 ;  D.4667, player_count
-	cpi r24,lo8(2)	 ;  D.4667,
-	brne .L240	 ; ,
-	lds r24,player_health	 ;  D.4668, player_health
-	lds r25,player_health+1	 ;  D.4668, player_health
-	or r24,r25	 ;  D.4668
-	breq .L239	 ; ,
-	lds r28,s240_cache+599	 ;  side, MEM[(u8 *)&s240_cache + 599B]
-	lds r24,other+4	 ;  D.4668, other.health
-	lds r25,other+4+1	 ;  D.4668, other.health
-	or r24,r25	 ;  D.4668
-	breq .L240	 ; ,
-	rjmp .L214	 ; 
-.L239:
-	ldi r28,lo8(1)	 ;  side,
-	rjmp .L214	 ; 
-.L240:
-	ldi r28,0	 ;  side
+	/* Select actor viewport side (0..3) among active alive players in player_mask. */
+	lds r28,s240_cache+NES_CACHE_ZERO+47
+	cpi r28,4
+	brlo 1f
+	clr r28
+1:	ldi r17,4
+	lds r16,player_mask
+.L212_find:
+	mov r24,r28
+	call GameBit
+	and r24,r16
+	breq .L212_try_next
+	tst r28
+	brne .L212_other
+	lds r24,player_health
+	lds r25,player_health+1
+	rjmp .L212_chk
+.L212_other:
+	mov r24,r28
+	dec r24
+	swap r24
+	ldi r30,lo8(other+4)
+	ldi r31,hi8(other+4)
+	add r30,r24
+	adc r31,__zero_reg__
+	ld r24,Z+
+	ld r25,Z
+.L212_chk:
+	or r24,r25
+	brne .L214
+.L212_try_next:
+	inc r28
+	andi r28,3
+	dec r17
+	brne .L212_find
+	clr r28
 .L214:
 	mov r24,r28	 ; , side
 	call ActorViewport	 ; 
@@ -3375,20 +3394,31 @@ gauntlet_actor_scan_begin:
 	cpse r24,__zero_reg__	 ;  D.4667
 	call NesActorScan	 ; 
 .L215:
-	lds r24,s240_cache+581	 ;  D.4667, MEM[(u8 *)&s240_cache + 581B]
+	lds r24,s240_cache+NES_CACHE_ZERO+29	 ;  D.4667, MEM[(u8 *)&s240_cache + 581B]
 	sts monster_cursor,r24	 ;  monster_cursor, D.4667
-	lds r24,s240_cache+556	 ;  D.4667, MEM[(u8 *)&s240_cache + 556B]
+	lds r24,s240_cache+NES_CACHE_ZERO+4	 ;  D.4667, MEM[(u8 *)&s240_cache + 556B]
 	sbrc r24,6	 ;  D.4667,
 	rjmp .L216	 ; 
 	ldi r24,lo8(-128)	 ;  tmp145,
 	sts bomb_cursor,r24	 ;  bomb_cursor, tmp145
 .L216:
-	lds r24,s240_cache+598	 ;  D.4667, MEM[(u8 *)&s240_cache + 598B]
+	lds r24,s240_cache+NES_CACHE_ZERO+46	 ;  D.4667, MEM[(u8 *)&s240_cache + 598B]
 	cpse r24,__zero_reg__	 ;  D.4667,
 	rjmp .L217	 ; 
-	ldi r24,lo8(1)	 ;  tmp148,
-	eor r28,r24	 ;  D.4667, tmp148
-	sts s240_cache+599,r28	 ;  MEM[(u8 *)&s240_cache + 599B], D.4667
+	/* Advance NES $87 to the next active seat in player_mask (0..3). */
+	lds r16,player_mask
+	ldi r17,4
+.L216_adv:
+	inc r28
+	andi r28,3
+	mov r24,r28
+	call GameBit
+	and r24,r16
+	brne 1f
+	dec r17
+	brne .L216_adv
+	clr r28
+1:	sts s240_cache+NES_CACHE_ZERO+47,r28	 ;  MEM[(u8 *)&s240_cache + 599B], D.4667
 .L217:
 	call ActorTimers	 ; 
 	call DragonDefeatTick	 ; 
@@ -3398,10 +3428,8 @@ gauntlet_actor_scan_begin:
 .L225:
 	lds r24,player_enabled	 ;  D.4667, player_enabled
 	tst r24	 ;  D.4667
-	brne .+2	 ; 
+	brne .L292	 ; 
 	rjmp .L293	 ; 
-	lds r17,player_count	 ;  who, player_count
-	rjmp .L226	 ; 
 .L218:
 	lds r17,game_frame	 ;  D.4668, game_frame
 	andi r17,lo8(15)	 ;  D.4667,
@@ -3446,68 +3474,15 @@ gauntlet_actor_scan_begin:
 .L222:
 	subi r17,lo8(-(16))	 ;  slot,
 	rjmp .L221	 ; 
-.L237:
-	subi r17,lo8(-(-1))	 ;  who,
-	brne .L296	 ; ,
-.L227:
-	ldi r24,lo8(50)	 ;  threshold,
-	ldi r25,0	 ;  threshold
-	ldi r16,0	 ;  rank
-.L230:
-	lds r18,player_treasure	 ;  D.4668, player_treasure
-	lds r19,player_treasure+1	 ;  D.4668, player_treasure
-	cp r18,r24	 ;  D.4668, threshold
-	cpc r19,r25	 ;  D.4668, threshold
-	brlo .L231	 ; ,
-	subi r16,lo8(-(1))	 ;  rank,
-	lsl r24	 ;  threshold
-	rol r25	 ;  threshold
-	cpi r16,lo8(8)	 ;  rank,
-	brne .L230	 ; ,
-.L231:
-	lds r24,player_rank	 ;  D.4667, player_rank
-	cp r24,r16	 ;  D.4667, rank
-	brlo .L297	 ; ,
-.L234:
-	tst r17	 ;  who
-	breq .L292	 ; ,
-	call PlayerSwap	 ; 
-.L226:
-	cpse r17,__zero_reg__	 ;  who,
-	rjmp .L237	 ; 
-	rjmp .L292	 ; 
-.L296:
-	lds r24,other+6	 ;  D.4668, other.treasure
-	lds r25,other+6+1	 ;  D.4668, other.treasure
-	sbiw r24,50	 ;  D.4668,
-	brlo .L226	 ; ,
-	call PlayerSwap	 ; 
-	rjmp .L227	 ; 
-.L297:
-	call HealthLimit	 ; 
-	movw r28,r24	 ;  previous_limit,
-	sts player_rank,r16	 ;  player_rank, rank
-	ldi r24,0	 ; 
-	call NesCache	 ; 
-	movw r24,r28	 ; , previous_limit
-	call RankScreen	 ; 
-	ldi r24,lo8(1)	 ; ,
-	call NesCache	 ; 
-	sts s240_cache+574,__zero_reg__	 ;  MEM[(u8 *)&s240_cache + 574B],
-	sts s240_cache+575,__zero_reg__	 ;  MEM[(u8 *)&s240_cache + 575B],
-	lds r24,player_attack	 ;  D.4667, player_attack
-	sbrs r24,7	 ;  D.4667,
-	rjmp .L234	 ; 
-	sts player_attack,__zero_reg__	 ;  player_attack,
-	rjmp .L234	 ; 
 .L292:
 	call EffectsClock	 ; 
 	ldi r24,lo8(1)	 ; ,
 	call HealthTick	 ; 
 	call ShotsTick	 ; 
     /* Complete player/actor batches before the projectile collision pass.
-     * No sprite pixels are allocated yet and no SPI transaction is live. */
-    ldi r24,20
+     * No sprite pixels are allocated yet and no SPI transaction is live.
+     * With NES_CACHE_LOB and fireball_active_mask, FireballsTick peaks <2 lines. */
+    ldi r24,10
     call RenderCheckpoint
 	ldi r24,0	 ; 
 	call FireballsTick	 ; 
@@ -3515,7 +3490,7 @@ gauntlet_actor_scan_begin:
     /* Actor writes are complete, sprite descriptors have been restored,
      * and the cache writeback has not started. Publish before that batch
      * can consume the palette-cleanup margin. Drawing reloads its scratch. */
-    ldi r24,8
+    ldi r24,6
     call RenderCheckpoint
 	ldi r24,0	 ; 
 	call NesCache	 ; 

@@ -20,30 +20,33 @@ def hero_colors():
             for name in ('up','left','down','right')]
 
 def palette_records(background,families,special_colors=None):
-    """Same allocation order as HeroesLoad, computed once by the exporter."""
+    """Universal 4-hero palette record (102B: 64B bg + 16B pool + 16B maps + 6B special)
+    padded to 1504B. Pins pool[14]=95 and pool[15]=14 so bg + all 4 hero classes fit
+    without overflow on all 101 levels."""
     encode=list(map(int,re.search(r'pair_encode\[256\].*?=\{([^}]+)',(ROOT/'player_codec.h').read_text())[1].split(',')))
-    out=bytearray()
-    for first in hero_colors():
-        for second in hero_colors():
-            pool=[0]*16;pool[0]=background[0];pool[5]=background[5];pool[14]=31;pool[15]=15
-            used={0,5,14,15}
-            def allocate(color,opaque=False,quantize=False):
-                for i in range(int(opaque),16):
-                    if i in used and pool[i]==color:return i
-                for i in range(1,16):
-                    if i not in used:used.add(i);pool[i]=color;return i
-                assert quantize,('palette full',list(background),first,second)
-                def distance(i):
-                    c=pool[i]
-                    return ((color&7)-(c&7))**2+(((color>>3)&7)-((c>>3)&7))**2+4*((color>>6)-(c>>6))**2
-                return min(range(1,16),key=distance)
-            bg=[allocate(v) for v in background]
-            maps=[0]+[allocate(v,True) for v in first]+[0]+[allocate(v,True) for v in second]
-            special=[0]*12
-            for family in sorted(families):
-                for j in (3,2,1):special[family*4+j]=allocate((special_colors or data())[family*3+j-1],True,True)
-            tables=bytes(encode[(bg[p*4+(v>>2)]<<4)|bg[p*4+(v&3)]] for p in range(4) for v in range(16))
-            out+=tables+bytes(pool)+bytes(maps)+bytes((special[i]<<4)|special[i+1] for i in range(0,12,2))
+    pool=[0]*16;pool[0]=background[0];pool[5]=background[5];pool[14]=95;pool[15]=14
+    used={0,5,14,15}
+    def allocate(color,opaque=False,quantize=False):
+        for i in range(int(opaque),16):
+            if i in used and pool[i]==color:return i
+        for i in range(1,16):
+            if i not in used:used.add(i);pool[i]=color;return i
+        assert quantize,('palette full',list(background))
+        def distance(i):
+            c=pool[i]
+            return ((color&7)-(c&7))**2+(((color>>3)&7)-((c>>3)&7))**2+4*((color>>6)-(c>>6))**2
+        return min(range(1,16),key=distance)
+    bg=[allocate(v) for v in background]
+    maps=[]
+    for hero in hero_colors():
+        maps+=[0]+[allocate(v,True) for v in hero]
+    special=[0]*12
+    for family in sorted(families):
+        for j in (3,2,1):special[family*4+j]=allocate((special_colors or data())[family*3+j-1],True,True)
+    tables=bytes(encode[(bg[p*4+(v>>2)]<<4)|bg[p*4+(v&3)]] for p in range(4) for v in range(16))
+    record=tables+bytes(pool)+bytes(maps)+bytes((special[i]<<4)|special[i+1] for i in range(0,12,2))
+    assert len(record)==102
+    out=record+bytes(94*16-len(record))
     assert len(out)==94*16 and PALETTES+len(out)<=107108
     return out
 

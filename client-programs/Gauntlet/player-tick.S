@@ -346,7 +346,10 @@ PlayerTick:
     rjmp 1f
     ldi r24,255
     sts player_pose,r24
-1:  ldi r24,1
+1:  lds r24,view_player
+    cp r5,r24
+    brne .Lpt_done
+    ldi r24,1
     call CameraUpdate
 .Lpt_done:
     in r28,_SFR_IO_ADDR(SPL)

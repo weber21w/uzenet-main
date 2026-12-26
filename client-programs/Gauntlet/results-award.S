@@ -4,22 +4,21 @@
 .section .text.PlayerResults,"ax",@progbits
 .global PlayerResults
 .type PlayerResults,@function
-/* pending r24. r16 pending, r17 remaining, r28 player mask (who+1).
- * Preserve player-swap and HealthLimit call order. The mask's domain is the
- * game's zero/one/two-player count; both players use their own context/cap. */
+/* pending r24. r16 pending, r17 remaining, r28 who (0..3), r29 bitmask (1<<who). */
 PlayerResults:
     push r16
     push r17
     push r28
+    push r29
     mov r16,r24
     clr r17
-    ldi r28,1
+    clr r28
+    ldi r29,1
 .Lresults_player:
-    lds r24,player_count
-    cp r24,r28
-    brlo .Lresults_done
-    cpi r28,1
-    breq .Lresults_selected
+    lds r24,player_mask
+    and r24,r29
+    breq .Lresults_next
+    mov r24,r28
     call PlayerSwap
 .Lresults_selected:
     tst r16
@@ -31,7 +30,7 @@ PlayerResults:
     rjmp .Lresults_store
 .Lresults_pending:
     mov r24,r16
-    and r24,r28
+    and r24,r29
     breq .Lresults_restore
     call HealthLimit
     movw r18,r24
@@ -48,22 +47,24 @@ PlayerResults:
     adiw r24,1
     /* The 65535 -> 0 award is stored but does not keep this bit pending. */
     breq .Lresults_store
-    or r17,r28
+    or r17,r29
 .Lresults_store:
     sts player_health+1,r25
     sts player_health,r24
     rjmp .Lresults_restore
 .Lresults_remaining:
-    or r17,r28
+    or r17,r29
 .Lresults_restore:
-    cpi r28,1
-    breq .Lresults_next
+    mov r24,r28
     call PlayerSwap
 .Lresults_next:
+    lsl r29
     inc r28
-    rjmp .Lresults_player
+    cpi r28,4
+    brlo .Lresults_player
 .Lresults_done:
     mov r24,r17
+    pop r29
     pop r28
     pop r17
     pop r16

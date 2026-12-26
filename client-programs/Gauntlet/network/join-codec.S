@@ -117,8 +117,8 @@ JoinCodec:
     ldi r24,32
     add r14,r24
     adc r15,r1
-    ldi r24,lo8(30592)
-    ldi r25,hi8(30592)
+    ldi r24,lo8(30720)
+    ldi r25,hi8(30720)
     cp r14,r24
     cpc r15,r25
     breq .Ljc_end
@@ -188,6 +188,11 @@ JoinCodec:
     st Z+,r17
     st Z+,r12
     st Z+,r13
+    /* GND3 header byte 11 carries gn_new_mask (bits 1..3 = newly joined seats). */
+    lds r24,s240_workspace+1791
+    swap r24
+    andi r24,14
+    st Z+,r24
     clr r24
     clr r25
     ldi r22,lo8(STATE)

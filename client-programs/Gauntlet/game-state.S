@@ -1,3 +1,4 @@
+#include "nes-cache.h"
 /* Untimed foreground storage helpers. The kernel owns SPI transfer timing. */
 .section .text.ClearFields,"ax",@progbits
 .global ClearFields
@@ -106,7 +107,7 @@ StateCopy:
     inc r21
     cpi r18,16
     brne .Lstate_length
-    ldi r18,37
+    ldi r18,48
 .Lstate_length:
     mov r17,r18
     clr r19
@@ -132,6 +133,28 @@ StateCopy:
 /* Byte-wrapped NES address r24, value r22. This leaf and its assembly SPI
  * tail preserve r18, used by FireballPut's two ordered writes. */
 LobWrite:
+#if !GAUNTLET_TAS_COMPAT
+    lds r25,nes_cache_live
+    tst r25
+    breq .Llob_write_spi
+    mov r25,r24
+    subi r25,0x1f
+    cpi r25,64
+    brsh .Llob_write_spi
+    push r30
+    push r31
+    ldi r30,lo8(s240_cache+NES_CACHE_LOB)
+    ldi r31,hi8(s240_cache+NES_CACHE_LOB)
+    add r30,r25
+    adc r31,r1
+    st Z,r22
+    ldi r25,1
+    sts nes_lob_dirty,r25
+    pop r31
+    pop r30
+    ret
+.Llob_write_spi:
+#endif
     ldi r25,0
     subi r24,lo8(-97088)
     sbci r25,hi8(-97088)
@@ -147,6 +170,24 @@ LobWrite:
 FireballPut:
     cpi r24,6
     brsh .Lput_lob
+#if !GAUNTLET_TAS_COMPAT
+    ldi r18,1
+    mov r19,r24
+    rjmp 2f
+1:  lsl r18
+2:  dec r19
+    brpl 1b
+    movw r30,r22
+    ldd r19,Z+5
+    lds r20,fireball_active_mask
+    tst r19
+    breq 3f
+    or r20,r18
+    rjmp 4f
+3:  com r18
+    and r20,r18
+4:  sts fireball_active_mask,r20
+#endif
     ldi r18,6
     mul r24,r18
     movw r24,r0

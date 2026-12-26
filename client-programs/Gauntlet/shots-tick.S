@@ -10,6 +10,10 @@ ShotsTick:
     lds r24,shots+5
     lds r25,shots+11
     or r24,r25
+    lds r25,shots+17
+    or r24,r25
+    lds r25,shots+23
+    or r24,r25
     brne 1f
     ret
 1:  clr r26
@@ -37,9 +41,16 @@ ShotsTick:
 1:
     tst r17
     breq .Lshots_primary
-    lds r19,other+28
-    lds r20,other+29
-    lds r8,other+33
+    mov r18,r17
+    dec r18
+    swap r18
+    ldi r30,lo8(other)
+    ldi r31,hi8(other)
+    add r30,r18
+    adc r31,r1
+    ldd r19,Z+11
+    ldd r20,Z+12
+    ldd r8,Z+15
     rjmp .Lshots_strength
 .Lshots_primary:
     lds r19,player_class
@@ -143,7 +154,10 @@ ShotsTick:
     mov r11,r24
     tst r24
     breq .Lshots_wall
-    clr r25
+    cpi r24,129
+    brlo 1f
+    rjmp .Lshots_advance
+1:  clr r25
     subi r24,lo8(-(15808-1))
     sbci r25,hi8(-(15808-1))
     call SpiReadByte0
@@ -220,7 +234,7 @@ ShotsTick:
 .Lshots_next:
     adiw r28,6
     inc r17
-    sbrs r17,1
+    sbrs r17,2
     rjmp .Lshots_loop
 .Lshots_done:
     mov r24,r16

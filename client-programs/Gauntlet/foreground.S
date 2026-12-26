@@ -1,8 +1,6 @@
 #include "nes-cache.h"
-#if GAUNTLET_FULL_COLOR || GAUNTLET_COLOR_WORDS
-/* Persistent glyph IDs survive the bitmap scratch being reused by scanout.
- * The full-color frontend owns this build option; the normal build retains
- * its existing pair-LUT scratch and cached-glyph renderer. */
+#if !GAUNTLET_TAS_COMPAT
+/* ROM-tile HUD reads glyph IDs directly from s240_hud_map (no RAM tile cache). */
 #define HUD_TEXT_BASE s240_hud_map
 #else
 #define HUD_TEXT_BASE s240_pair_lut
@@ -47,6 +45,7 @@ RenderDeadline:
     ret
 .size RenderDeadline,.-RenderDeadline
 
+#if GAUNTLET_TAS_COMPAT
 .section .text.HudGlyph,"ax",@progbits
 .global HudGlyph
 .type HudGlyph,@function
@@ -129,6 +128,7 @@ HudGlyph:
 .Lglyph_percent_bits:
     .byte 0x62,0x64,0x08,0x10,0x20,0x4c,0x8c,0
 .size HudGlyph,.-HudGlyph
+#endif
 
 .section .text.LevelMonster,"ax",@progbits
 .global LevelMonster
@@ -196,16 +196,25 @@ PlayerSpritesRestore:
     tst r22
     breq .Lsprites_restore_done
 #if !GAUNTLET_TAS_COMPAT
-    lds r24,nes_cache_prefix
     mov r18,r22
     lsl r18
     lsl r18
+    mov r19,r18
+    subi r19,NES_CACHE_LOW
+    brcs .Lsprites_low_done
+    cpi r19,64
+    brlo 1f
+    ldi r19,64
+1:  lds r24,nes_cache_low_prefix
+    cp r24,r19
+    brsh .Lsprites_low_done
+    sts nes_cache_low_prefix,r19
+.Lsprites_low_done:
+    lds r24,nes_cache_prefix
     subi r18,NES_CACHE_LINKS
     brcs .Lsprites_restore_cells
     cp r24,r18
     brsh .Lsprites_restore_cells
-    /* At most 26 cells: count*4-40 is bounded by 64. The comparison
-     * above also preserves unknown ownership (old prefix >=64). */
     sts nes_cache_prefix,r18
 .Lsprites_restore_cells:
 #endif
@@ -458,6 +467,29 @@ LegacyStamp:
     ldi r31,hi8(pm(.Lstamp_start))
     jmp __prologue_saves__+8
 .Lstamp_start:
+#if !GAUNTLET_TAS_COMPAT
+    /* Stamp owns s240_pair_lut+80..223 as an 8-slot decoded-tile cache
+     * whenever pair_lut_dirty == 2; any other scratch user sets 0 or 1.
+     * Leaves +0..63 (active 2x2), +64..71 (LinkRebuildWorld refs/attrs),
+     * and +224..255 (PackedLoad/DrawShots) completely untouched. */
+    lds r26,pair_lut_dirty
+    cpi r26,2
+    breq .Lstamp_cache_ready
+    ldi r26,2
+    sts pair_lut_dirty,r26
+    sts s240_pair_lut+208,r1
+    sts s240_pair_lut+209,r1
+    sts s240_pair_lut+210,r1
+    sts s240_pair_lut+211,r1
+    sts s240_pair_lut+212,r1
+    sts s240_pair_lut+213,r1
+    sts s240_pair_lut+214,r1
+    sts s240_pair_lut+215,r1
+.Lstamp_cache_ready:
+#else
+    ldi r26,1
+    sts pair_lut_dirty,r26
+#endif
     mov r6,r24
     mov r7,r22
     movw r8,r20
@@ -498,6 +530,61 @@ LegacyStamp:
     add r30,r13
     adc r31,r1
     ld r15,Z
+#if !GAUNTLET_TAS_COMPAT
+    movw r30,r10
+    add r30,r13
+    adc r31,r1
+    ld r16,Z
+    /* Direct-mapped 8-slot decoded-tile cache indexed by ref & 7. */
+    ldi r18,1
+    sbrs r15,7
+    rjmp 1f
+    sbrs r16,2
+    rjmp 1f
+    ldi r18,5
+1:  mov r24,r15
+    andi r24,7
+    ldi r30,lo8(s240_pair_lut+208)
+    ldi r31,hi8(s240_pair_lut+208)
+    add r30,r24
+    ld r19,Z
+    cp r19,r18
+    brne .Lstamp_cache_miss
+    ldd r19,Z+8
+    cp r19,r15
+    brne .Lstamp_cache_miss
+    /* Cache HIT: copy 16 bytes from s240_pair_lut+80+slot*16 to Y. */
+    swap r24
+    subi r24,lo8(-(s240_pair_lut+80))
+    mov r30,r24
+    movw r26,r28
+    rjmp .Lstamp_copy16
+.Lstamp_cache_miss:
+    st Z,r18
+    std Z+8,r15
+    mov r18,r16
+    andi r18,4
+    ldi r20,lo8(bg_encode)
+    ldi r21,hi8(bg_encode)
+    movw r22,r28
+    mov r24,r15
+    call ReadTile
+    mov r26,r15
+    andi r26,7
+    swap r26
+    subi r26,lo8(-(s240_pair_lut+80))
+    ldi r27,hi8(s240_pair_lut+80)
+    movw r30,r28
+.Lstamp_copy16:
+    ldi r17,4
+.Lstamp_copy:
+    .rept 4
+    ld r0,Z+
+    st X+,r0
+    .endr
+    dec r17
+    brne .Lstamp_copy
+#else
     mov r18,r14
     lsr r18
     and r18,r12
@@ -518,20 +605,10 @@ LegacyStamp:
     movw r30,r28
     sbiw r30,16
     movw r26,r28
-#if GAUNTLET_TAS_COMPAT
     ldi r17,16
-#else
-    ldi r17,4
-#endif
 .Lstamp_copy:
-#if !GAUNTLET_TAS_COMPAT
-    .rept 4
-#endif
     ld r0,Z+
     st X+,r0
-#if !GAUNTLET_TAS_COMPAT
-    .endr
-#endif
     dec r17
     brne .Lstamp_copy
     rjmp .Lstamp_descriptor
@@ -546,9 +623,6 @@ LegacyStamp:
     ldi r21,hi8(bg_encode)
     movw r22,r28
     mov r24,r15
-#if GAUNTLET_TAS_COMPAT
-    call ReadTile
-#else
     call ReadTile
 #endif
 .Lstamp_descriptor:
@@ -981,6 +1055,8 @@ LevelWallTick:
     call SpiRamReadU8
     tst r24
     breq .Lwall_tick_art
+    cpi r24,129
+    brsh .Lwall_tick_art
     mov r22,r24
     clr r23
     subi r22,lo8(-(15808-1))
@@ -1123,6 +1199,8 @@ WallPresent:
     call SpiRamReadU8
     tst r24
     breq .Lwall_done
+    cpi r24,129
+    brsh .Lwall_done
     mov r22,r24
     clr r23
     subi r22,lo8(-(15808-1))
@@ -1822,6 +1900,13 @@ MonsterArt:
  * until its formatting call. TAS retains the old register-only holding. */
 HudInventoryText:
 #if !GAUNTLET_TAS_COMPAT
+    lds r18,player_count
+    cpi r18,1
+    breq .Lhud_1p
+    rjmp .Lhud_multi
+.Lhud_1p:
+    lds r18,hero_colors+5
+    sts hud_fg_colors,r18
     push r22
     push r23
 #else
@@ -1902,32 +1987,138 @@ HudInventoryText:
 #else
     rcall .Ldecimal_digit
 #endif
-    lds r18,player_notice
-    tst r18
-    breq .Lhud_text_done
-    sbiw r30,9
-    ldi r18,15
-    st Z+,r18
-    ldi r19,16
-    st Z+,r19
-    ldi r20,17
-    st Z+,r20
-    st Z+,r19
-    st Z+,r18
-    ldi r18,12
-    st Z+,r18
-    ldi r19,18
-    st Z+,r19
-    ldi r19,19
-    st Z+,r19
-    st Z+,r18
-    st Z+,r1
-    lds r19,player_rank
-    inc r19
-    st Z+,r19
-    st Z,r18
 .Lhud_text_done:
+#if !GAUNTLET_TAS_COMPAT && !GAUNTLET_FULL_COLOR && !GAUNTLET_COLOR_WORDS
+    ldi r30,lo8(s240_hud_map+18)
+    ldi r31,hi8(s240_hud_map+18)
+    ldi r18,12
+    ldi r19,13
+1:  st Z+,r18
+    dec r19
+    brne 1b
+#endif
     ret
+#if !GAUNTLET_TAS_COMPAT
+/* 2P..4P color-coded 30-tile ROM HUD:
+ *   cols  0.. 5: Seat 0 "W#### " (hud_fg_colors[0])
+ *   cols  6..11: Seat 1 "V#### " (bit-7 step -> hud_fg_colors[1])
+ *   cols 12..17: Seat 2 "Z#### " (bit-7 step -> hud_fg_colors[2])
+ *   cols 18..23: Seat 3 "E#### " (bit-7 step -> hud_fg_colors[3])
+ *   cols 24..29: Viewer " K# B#" (bit-7 step -> hud_fg_colors[4] white) */
+.Lhud_multi:
+    push r16
+    push r17
+    push r28
+    push r29
+    ldi r28,lo8(s240_hud_map)
+    ldi r29,hi8(s240_hud_map)
+    lds r17,player_mask
+    clr r16
+.Lhud_4p_seat:
+    lsr r17
+    brcc .Lhud_4p_blank
+    /* Locate seat r16's live health & class (view_player is swapped into primary). */
+    lds r18,view_player
+    cp r16,r18
+    brne .Lhud_4p_other
+    lds r22,player_health
+    lds r23,player_health+1
+    lds r24,player_class
+    rjmp .Lhud_4p_fmt
+.Lhud_4p_other:
+    mov r24,r16
+    tst r24
+    brne 1f
+    mov r24,r18
+1:  dec r24
+    swap r24
+    ldi r30,lo8(other)
+    ldi r31,hi8(other)
+    add r30,r24
+    adc r31,r1
+    ldd r22,Z+4
+    ldd r23,Z+5
+    ldd r24,Z+11
+.Lhud_4p_fmt:
+    ldi r30,lo8(.Lhud_class_colors)
+    ldi r31,hi8(.Lhud_class_colors)
+    add r30,r24
+    adc r31,r1
+    lpm r25,Z
+    ldi r26,lo8(hud_fg_colors)
+    ldi r27,hi8(hud_fg_colors)
+    add r26,r16
+    adc r27,r1
+    st X,r25
+    ldi r30,lo8(.Lhud_class_glyphs)
+    ldi r31,hi8(.Lhud_class_glyphs)
+    add r30,r24
+    adc r31,r1
+    lpm r25,Z
+    tst r16
+    breq 2f
+    ori r25,128
+2:  st Y,r25
+    ldi r18,12
+    std Y+5,r18
+    movw r30,r28
+    adiw r30,5
+    clr r18
+    ldi r20,4
+    rcall .Ldecimal_digit
+    rjmp .Lhud_4p_next
+.Lhud_4p_blank:
+    ldi r18,12
+    mov r19,r18
+    tst r16
+    breq 1f
+    ori r19,128
+1:  st Y,r19
+    std Y+1,r18
+    std Y+2,r18
+    std Y+3,r18
+    std Y+4,r18
+    std Y+5,r18
+.Lhud_4p_next:
+    adiw r28,6
+    inc r16
+    cpi r16,4
+    brsh 1f
+    rjmp .Lhud_4p_seat
+1:
+    /* Trailing 6 tiles (cols 24..29): " K# B#" in white (hud_fg_colors[4]). */
+    lds r18,hero_colors+5
+    sts hud_fg_colors+4,r18
+    ldi r18,12+128
+    st Y,r18
+    ldi r18,10
+    std Y+1,r18
+    lds r24,player_keys
+    cpi r24,10
+    brlo 1f
+    ldi r24,9
+1:  std Y+2,r24
+    ldi r18,12
+    std Y+3,r18
+    ldi r19,14
+    std Y+4,r19
+    lds r24,player_bombs
+    cpi r24,10
+    brlo 2f
+    ldi r24,9
+2:  std Y+5,r24
+    std Y+6,r18
+    pop r29
+    pop r28
+    pop r17
+    pop r16
+    ret
+.Lhud_class_glyphs:
+    .byte 42,41,45,24
+.Lhud_class_colors:
+    .byte 0x0f,0xf8,0x3f,0x38
+    .balign 2
+#endif
 .size HudInventoryText,.-HudInventoryText
 
 .section .text.DrawShots,"ax",@progbits
@@ -1979,10 +2170,10 @@ DrawShots:
     clr SHOT_DRAW
 .Lshots_next:
     mov r16,SHOT_DRAW
-    cpi r16,2
+    cpi r16,4
     brlo .Lshots_player
     add r16,SHOT_FIRST
-    cpi r16,12
+    cpi r16,14
     brlo .Lshots_parity
     subi r16,10
 .Lshots_parity:
@@ -1996,14 +2187,14 @@ DrawShots:
     breq .Lshots_advance
 #else
     brne 1f
-    /* Both player slots are done; no later enemy can use a zero budget. */
+    /* All four player slots are done; no later enemy can use a zero budget. */
     rjmp .Lshots_done
 1:
 #endif
     ldi r28,lo8(s240_pair_lut+248)
     ldi r29,hi8(s240_pair_lut+248)
     mov r24,r16
-    subi r24,2
+    subi r24,4
     movw r22,r28
 #if GAUNTLET_TAS_COMPAT
     call FireballGet
@@ -2022,7 +2213,7 @@ DrawShots:
     ldd r18,Y+5
     tst r18
     breq .Lshots_advance
-    cpi r16,2
+    cpi r16,4
 #if GAUNTLET_TAS_COMPAT
     brlo .Lshots_arrow
 #else
@@ -2044,7 +2235,7 @@ DrawShots:
     sbci r23,0
     call ProjectilePrepare
     brtc .Lshots_advance
-    cpi r16,2
+    cpi r16,4
     brlo .Lshots_arrow
 #endif
     lds r18,s240_pair_lut+255
@@ -2055,18 +2246,36 @@ DrawShots:
     sts s240_pair_lut+255,r18
     rjmp .Lshots_compose
 .Lshots_arrow:
+    /* DrawPlayerView swapped view_player into primary globals.
+     * Map shot slot r16 (0..3) to its live class location:
+     *   r16 == view_player -> player_class
+     *   r16 == 0           -> other[(view_player - 1) * 16 + 11]
+     *   else               -> other[(r16 - 1) * 16 + 11] */
+    lds r19,view_player
+    lds r18,player_class
+    cp r16,r19
+    breq .Lshots_arrow_class
+    mov r18,r16
+    tst r18
+    brne 1f
+    mov r18,r19
+1:  dec r18
+    swap r18
+    ldi r30,lo8(other+11)
+    ldi r31,hi8(other+11)
+    add r30,r18
+    adc r31,r1
+    ld r18,Z
+.Lshots_arrow_class:
     ldd r24,Y+4
-    ldi r18,32
-    mul r24,r18
+    ldi r19,32
+    mul r24,r19
     movw r24,r0
     clr r1
-    lds r18,player_count
-    cpi r18,2
-    brne .Lshots_arrow_address
-    add r25,r16
+    add r25,r18
 .Lshots_arrow_address:
-    subi r24,lo8(-(126400-65536))
-    sbci r25,hi8(-(126400-65536))
+    subi r24,lo8(-(129536-65536))
+    sbci r25,hi8(-(129536-65536))
     ldi r22,lo8(s240_pair_lut)
     ldi r23,hi8(s240_pair_lut)
     ldi r20,32
@@ -2091,7 +2300,7 @@ DrawShots:
 #endif
 .Lshots_advance:
     inc SHOT_DRAW
-    ldi r18,12
+    ldi r18,14
     cp SHOT_DRAW,r18
     brsh .Lshots_done
     rjmp .Lshots_next
@@ -2194,12 +2403,20 @@ ProjectileCompose:
     ldi r29,hi8(s240_pair_lut)
     ldi r18,8
     mov r12,r18
-#if !GAUNTLET_TAS_COMPAT
-    /* The row compositor and background allocator preserve r14. */
-    ldi r19,4
-    mov r14,r19
-#endif
 .Lprojectile_row:
+#if !GAUNTLET_TAS_COMPAT
+    ld r18,Y
+    ldd r19,Y+1
+    or r18,r19
+    ldd r19,Y+2
+    or r18,r19
+    ldd r19,Y+3
+    or r18,r19
+    brne .Lprojectile_nonempty
+    adiw r28,4
+    rjmp .Lprojectile_next_row
+.Lprojectile_nonempty:
+#endif
     movw r30,r10
     ld r18,Z
     ldd r19,Z+1
@@ -2223,7 +2440,11 @@ ProjectileCompose:
     cpi r18,254
     brne .Lprojectile_next_column
     lds r18,sprite_count
+#if GAUNTLET_TAS_COMPAT
     cpi r18,26
+#else
+    cpi r18,40
+#endif
     brlo .Lprojectile_background
     ldi r18,255
     st Z,r18
@@ -2269,6 +2490,10 @@ ProjectileCompose:
     cp r15,r18
     brlo .Lprojectile_column
 .Lprojectile_compose:
+#if !GAUNTLET_TAS_COMPAT
+    call ComposeProjRow
+.Lprojectile_next_row:
+#else
     movw r24,r28
     movw r22,r10
     ldi r20,lo8(s240_cache)
@@ -2276,12 +2501,11 @@ ProjectileCompose:
     add r21,r7
     mov r18,r6
     clr r16
-#if GAUNTLET_TAS_COMPAT
     ldi r19,4
     mov r14,r19
-#endif
     call ComposeHeroRow
     adiw r28,4
+#endif
     dec r12
     breq .Lprojectile_done
     inc r7
@@ -2403,13 +2627,21 @@ HeroSlots:
     brne .Lhero_slots_row
     dec r13
 .Lhero_slots_row:
+#if !GAUNTLET_TAS_COMPAT
+    mov r24,r8
+    andi r24,7
+    breq .Lhero_slots_do_skip
+#endif
     lds r18,cached_y
     mov r24,r12
     sub r24,r18
-    brcs .Lhero_slots_skip_row
-    breq .Lhero_slots_skip_row
+    brcs .Lhero_slots_do_skip
+    breq .Lhero_slots_do_skip
     cpi r24,25
-    brsh .Lhero_slots_skip_row
+    brlo .Lhero_slots_row_vis
+.Lhero_slots_do_skip:
+    rjmp .Lhero_slots_skip_row
+.Lhero_slots_row_vis:
     lsl r24
     ldi r30,lo8(s240_map_rows)
     ldi r31,hi8(s240_map_rows)
@@ -2417,6 +2649,74 @@ HeroSlots:
     adc r31,r1
     lpm r16,Z+
     lpm r17,Z
+#if !GAUNTLET_TAS_COMPAT
+    /* When >=2 masked-on columns on this row are unallocated (<96 in map)
+     * and don't wrap the 64-tile row edge, burst-read LEVEL_MAP in one SPI call. */
+    sts s240_pair_lut+243,r1
+    lds r24,sprite_count
+    cpi r24,40
+    brsh .Lhero_slots_col_start
+    mov r24,r10
+    andi r24,63
+    cpi r24,62
+    brsh .Lhero_slots_col_start
+    mov r18,r8
+    andi r18,7
+    tst r15
+    breq 1f
+    andi r18,3
+1:  cpi r18,3
+    brlo .Lhero_slots_col_start
+    cpi r18,4
+    breq .Lhero_slots_col_start
+    /* Check that >=2 masked-on visible columns are actually unallocated (<96). */
+    lds r19,cached_x
+    mov r20,r10
+    sub r20,r19
+    andi r20,63
+    cpi r20,29
+    brsh .Lhero_slots_do_burst
+    movw r30,r16
+    add r30,r20
+    adc r31,r1
+    clr r19
+    sbrs r18,0
+    rjmp 2f
+    ld r20,Z
+    cpi r20,96
+    brsh 2f
+    inc r19
+2:  sbrs r18,1
+    rjmp 3f
+    ldd r20,Z+1
+    cpi r20,96
+    brsh 3f
+    inc r19
+3:  sbrs r18,2
+    rjmp 4f
+    ldd r20,Z+2
+    cpi r20,96
+    brsh 4f
+    inc r19
+4:  cpi r19,2
+    brlo .Lhero_slots_col_start
+.Lhero_slots_do_burst:
+    ldi r18,64
+    mul r12,r18
+    or r0,r24
+    movw r24,r0
+    clr r1
+    subi r24,lo8(-4128)
+    sbci r25,hi8(-4128)
+    ldi r22,lo8(s240_pair_lut+240)
+    ldi r23,hi8(s240_pair_lut+240)
+    ldi r20,3
+    sub r20,r15
+    call SpiReadSmall0
+    ldi r24,1
+    sts s240_pair_lut+243,r24
+.Lhero_slots_col_start:
+#endif
     mov r14,r10
 .Lhero_slots_column:
 #if !GAUNTLET_TAS_COMPAT
@@ -2441,16 +2741,29 @@ HeroSlots:
     rjmp .Lhero_slots_store
 .Lhero_slots_background:
     lds r24,sprite_count
+#if GAUNTLET_TAS_COMPAT
     cpi r24,26
+#else
+    cpi r24,40
+#endif
     brsh .Lhero_slots_next_column
     subi r20,hi8(s240_lut)
     mov r24,r14
     mov r22,r12
-#if GAUNTLET_TAS_COMPAT
-    call SpriteBackground
-#else
-    call SpriteBackground
+#if !GAUNTLET_TAS_COMPAT
+    lds r18,s240_pair_lut+243
+    tst r18
+    breq 1f
+    mov r30,r14
+    sub r30,r10
+    subi r30,lo8(-(s240_pair_lut+240))
+    ldi r31,hi8(s240_pair_lut+240)
+    ld r18,Z
+    call SpriteBackgroundRef
+    rjmp .Lhero_slots_store
+1:
 #endif
+    call SpriteBackground
 .Lhero_slots_store:
     st Y,r24
 .Lhero_slots_next_column:
@@ -2837,6 +3150,21 @@ GameMusicDecode:
 FireballGet:
     cpi r24,6
     brsh .Lshot_lobber
+#if !GAUNTLET_TAS_COMPAT
+    lds r19,fireball_active_mask
+    ldi r18,1
+    mov r20,r24
+    rjmp 2f
+1:  lsl r18
+2:  dec r20
+    brpl 1b
+    and r19,r18
+    brne .Lshot_flat_spi
+    movw r30,r22
+    std Z+5,r1
+    ret
+.Lshot_flat_spi:
+#endif
     ldi r20,6
     mul r24,r20
     movw r24,r0
@@ -2845,6 +3173,59 @@ FireballGet:
     sbci r25,hi8(-(120160-65536))
     jmp SpiReadSmall1
 .Lshot_lobber:
+#if !GAUNTLET_TAS_COMPAT
+    lds r19,nes_cache_live
+    tst r19
+    breq .Lshot_lobber_spi
+    /* Direct SRAM read from NES_CACHE_LOB ($1f..$5e) when NesCache is live. */
+    movw r30,r22
+    std Z+5,r1
+    ldi r18,9
+    sub r18,r24
+    ldi r27,hi8(s240_cache+NES_CACHE_LOB)
+    ldi r26,lo8(s240_cache+NES_CACHE_LOB+(0x39-0x1f))
+    add r26,r18
+    ld r24,X
+    sbrc r24,7
+    ret
+    ldi r26,lo8(s240_cache+NES_CACHE_LOB+(0x43-0x1f))
+    add r26,r18
+    ld r19,X
+    ldi r26,lo8(s240_cache+NES_CACHE_LOB+(0x57-0x1f))
+    add r26,r18
+    ld r24,X
+    lsl r24
+    rol r19
+    clr r24
+    rol r24
+    st Z+,r19
+    st Z+,r24
+    ldi r26,lo8(s240_cache+NES_CACHE_LOB+(0x4d-0x1f))
+    add r26,r18
+    ld r19,X
+    ldi r26,lo8(s240_cache+NES_CACHE_LOB+(0x5b-0x1f))
+    add r26,r18
+    ld r24,X
+    lsl r24
+    rol r19
+    clr r24
+    rol r24
+    st Z+,r19
+    st Z+,r24
+    ldi r26,lo8(s240_cache+NES_CACHE_LOB+(0x25-0x1f))
+    add r26,r18
+    ld r24,X
+    lsr r24
+    lsr r24
+    st Z+,r24
+    ldi r26,lo8(s240_cache+NES_CACHE_LOB+(0x2f-0x1f))
+    add r26,r18
+    ld r24,X
+    inc r24
+    st Z,r24
+    ret
+.Lshot_lobber_spi:
+#endif
 #if GAUNTLET_TAS_COMPAT
 #define LOB_SLOT r16
 #define LOB_PIXEL r17
@@ -2919,6 +3300,26 @@ FireballGet:
 .global LobRead
 .type LobRead,@function
 LobRead:
+#if !GAUNTLET_TAS_COMPAT
+    lds r25,nes_cache_live
+    tst r25
+    breq .Llob_read_spi
+    mov r25,r24
+    subi r25,0x1f
+    cpi r25,64
+    brsh .Llob_read_spi
+    push r30
+    push r31
+    ldi r30,lo8(s240_cache+NES_CACHE_LOB)
+    ldi r31,hi8(s240_cache+NES_CACHE_LOB)
+    add r30,r25
+    adc r31,r1
+    ld r24,Z
+    pop r31
+    pop r30
+    ret
+.Llob_read_spi:
+#endif
     ldi r25,0
     subi r24,lo8(-(97088-65536))
     sbci r25,hi8(-(97088-65536))
@@ -3029,6 +3430,7 @@ LinkPacket:
     ret
 .size LinkPacket,.-LinkPacket
 
+#if GAUNTLET_TAS_COMPAT
 .section .text.HeroRemap,"ax",@progbits
 .global HeroRemap
 .type HeroRemap,@function
@@ -3059,6 +3461,38 @@ HeroRemap:
     brne .Lremap_byte
     ret
 .size HeroRemap,.-HeroRemap
+#else
+.section .text.HeroPack2bpp,"ax",@progbits
+.global HeroPack2bpp
+.type HeroPack2bpp,@function
+/* Pack 512 4bpp bytes (nibbles 0..3) in place into 256 2bpp bytes. */
+HeroPack2bpp:
+    movw r26,r24
+    movw r30,r24
+    clr r20
+.Lpack_2bpp:
+    ld r18,X+
+    mov r19,r18
+    andi r19,3
+    swap r19
+    andi r18,0x30
+    lsl r18
+    lsl r18
+    or r18,r19
+    ld r19,X+
+    mov r21,r19
+    andi r21,3
+    lsr r19
+    lsr r19
+    andi r19,0x0c
+    or r18,r19
+    or r18,r21
+    st Z+,r18
+    dec r20
+    brne .Lpack_2bpp
+    ret
+.size HeroPack2bpp,.-HeroPack2bpp
+#endif
 
 .section .text.ArrowExpand,"ax",@progbits
 .global ArrowExpand
@@ -3498,69 +3932,31 @@ MonoTile:
     ret
 .size MonoTile,.-MonoTile
 
-#if !GAUNTLET_TAS_COMPAT
-.section .bss.hud_glyph_cache,"aw",@nobits
-.global hud_glyph_ids,hud_glyph_count
-.type hud_glyph_ids,@object
-.size hud_glyph_ids,14
-hud_glyph_ids: .skip 14
-.type hud_glyph_count,@object
-.size hud_glyph_count,1
-hud_glyph_count: .skip 1
-#endif
 #if GAUNTLET_TAS_COMPAT
 #define HUD_COUNT r14
-#else
-#define HUD_COUNT r17
-#endif
 .section .text.HudDraw,"ax",@progbits
 .global HudDraw
 .type HudDraw,@function
-/* Text is in pair_lut[0..length); callers guarantee <=14 distinct glyphs,
- * including blank 12. TAS uses LUT scratch [32..45] for IDs. Default IDs
- * persist in SRAM; count bit7 tags level-notice pixels. Columns pad blank. */
 HudDraw:
-#if GAUNTLET_COLOR_WORDS
-    jmp FullColorWordText
-#elif GAUNTLET_FULL_COLOR
-    /* Formatting already populated the persistent ID row. Padding is part
-     * of publication; rebuild the overlapping bitmap again each frame. */
-    jmp FullColorHudDraw
-#else
     push HUD_COUNT
     push r15
     push r16
     push r28
     clr HUD_COUNT
-#if !GAUNTLET_TAS_COMPAT
-    lds r18,hud_valid
-    cpi r18,1
-    brne .Lhud_cache_start
-    lds HUD_COUNT,hud_glyph_count
-    andi HUD_COUNT,127
-.Lhud_cache_start:
-    mov r0,HUD_COUNT
-#endif
     clr r15
     mov r16,r24
 .Lhud_column:
     ldi r24,12
-    mov r30,r15
-    subi r30,2
-    cp r30,r16
+    cp r15,r16
     brsh .Lhud_find
-    clr r31
-    subi r30,lo8(-(s240_pair_lut))
-    sbci r31,hi8(-(s240_pair_lut))
+    ldi r30,lo8(s240_pair_lut)
+    ldi r31,hi8(s240_pair_lut)
+    add r30,r15
+    adc r31,r1
     ld r24,Z
 .Lhud_find:
-#if GAUNTLET_TAS_COMPAT
     ldi r30,lo8(s240_pair_lut+32)
     ldi r31,hi8(s240_pair_lut+32)
-#else
-    ldi r30,lo8(hud_glyph_ids)
-    ldi r31,hi8(hud_glyph_ids)
-#endif
     clr r28
 .Lhud_search:
     cp r28,HUD_COUNT
@@ -3571,23 +3967,10 @@ HudDraw:
     inc r28
     rjmp .Lhud_search
 .Lhud_new:
-#if !GAUNTLET_TAS_COMPAT
-    /* Union with old glyphs exhausted the cache. Restart the bounded
-     * <=14-glyph text with an empty dictionary; never evict a live glyph. */
-    cpi HUD_COUNT,14
-    brlo .Lhud_allocate
-    clr HUD_COUNT
-    clr r15
-    clr r0
-    rjmp .Lhud_column
-.Lhud_allocate:
-#endif
     st Z,r24
     inc HUD_COUNT
-#if GAUNTLET_TAS_COMPAT
     mov r22,r28
     call HudGlyph
-#endif
 .Lhud_map:
     mov r18,r28
     lsl r18
@@ -3602,41 +3985,45 @@ HudDraw:
     ldi r18,31
     cp r15,r18
     brne .Lhud_column
-#if !GAUNTLET_TAS_COMPAT
-    /* Resolve the complete union before loading any pixels. An overflowing
-     * union restarts metadata only; a redraw loads at most fourteen glyphs. */
-    mov r28,r0
-.Lhud_load_new:
-    cp r28,HUD_COUNT
-    brsh .Lhud_loaded
-    ldi r30,lo8(hud_glyph_ids)
-    ldi r31,hi8(hud_glyph_ids)
-    add r30,r28
-    adc r31,r1
-    ld r24,Z
-    mov r22,r28
-    call HudGlyph
-    inc r28
-    rjmp .Lhud_load_new
-.Lhud_loaded:
-    /* Bit 7 records level-notice artwork. A later health-only update can
-     * use a small union bound only when both old and new HUDs are normal. */
-    lds r18,player_notice
-    neg r18
-    sbc r18,r18
-    bst r18,0
-    bld HUD_COUNT,7
-    sts hud_glyph_count,HUD_COUNT
-#endif
     pop r28
     pop r16
     pop r15
     pop HUD_COUNT
     ret
+.size HudDraw,.-HudDraw
+#undef HUD_COUNT
+#else
+.section .text.HudDraw,"ax",@progbits
+.global HudDraw
+.type HudDraw,@function
+/* ROM-tile HUD: copy r24 glyph IDs from s240_pair_lut into s240_hud_map
+ * and pad the remainder of the 31-byte row with blank glyph 12. */
+HudDraw:
+#if GAUNTLET_COLOR_WORDS
+    jmp FullColorWordText
+#elif GAUNTLET_FULL_COLOR
+    jmp FullColorHudDraw
+#else
+    ldi r18,255
+    sts hud_fg_colors,r18
+    ldi r26,lo8(s240_pair_lut)
+    ldi r27,hi8(s240_pair_lut)
+    ldi r30,lo8(s240_hud_map)
+    ldi r31,hi8(s240_hud_map)
+    ldi r19,31
+.Lhud_copy:
+    ldi r18,12
+    tst r24
+    breq 1f
+    ld r18,X+
+    dec r24
+1:  st Z+,r18
+    dec r19
+    brne .Lhud_copy
+    ret
 #endif
 .size HudDraw,.-HudDraw
-
-#undef HUD_COUNT
+#endif
 .section .text.SpriteCell,"ax",@progbits
 .global SpriteCell
 .type SpriteCell,@function
@@ -3708,6 +4095,59 @@ SpriteCell:
 /* Decode NES planes to packed bright-red pixels. Low plane wins (14),
  * high-only is 15, transparent is zero; two pixels per output byte. */
 FireballPixels:
+#if !GAUNTLET_TAS_COMPAT
+    push r28
+    push r29
+    movw r28,r24
+    movw r26,r22
+    ldi r25,8
+.Lfire_row:
+    ldd r19,Y+8
+    ld r18,Y+
+    mov r20,r18
+    or r20,r19
+    brne .Lfire_decode
+    st X+,r1
+    st X+,r1
+    st X+,r1
+    st X+,r1
+    dec r25
+    breq 2f
+    rjmp .Lfire_row
+2:  pop r29
+    pop r28
+    ret
+.Lfire_decode:
+    ldi r24,4
+.Lfire_pair:
+    clr r20
+    lsl r19
+    rol r20
+    lsl r19
+    rol r20
+    lsl r18
+    rol r20
+    lsl r18
+    rol r20
+    breq 1f
+    ldi r30,lo8(.Lfire_lut)
+    ldi r31,hi8(.Lfire_lut)
+    add r30,r20
+    adc r31,r1
+    lpm r20,Z
+1:  st X+,r20
+    dec r24
+    brne .Lfire_pair
+    dec r25
+    brne .Lfire_row
+    pop r29
+    pop r28
+    ret
+.Lfire_lut:
+    .byte 0x00,0x0e,0xe0,0xee,0x0f,0x0e,0xef,0xee
+    .byte 0xf0,0xfe,0xe0,0xee,0xff,0xfe,0xef,0xee
+    .balign 2
+#else
     movw r30,r24
     movw r26,r22
     ldi r25,8
@@ -3737,6 +4177,7 @@ FireballPixels:
     dec r25
     brne .Lfire_row
     ret
+#endif
 .size FireballPixels,.-FireballPixels
 
 .section .text.ActorOverlap,"ax",@progbits
@@ -3804,29 +4245,73 @@ ActorOverlapX:
 .global ActorTimers
 .type ActorTimers,@function
 /* NES $9824: saturating decrement of all 128 timers in two cache bands.
- * Bytes 64..255 in each band belong to the display and must be untouched. */
+ * Shrinks each band's active upper bound and updates dirty writeback [lo..hi). */
 ActorTimers:
+#if !GAUNTLET_TAS_COMPAT
+    lds r24,timers_max0
+    tst r24
+    breq .Ltimers_b1
+    ldi r30,lo8(s240_cache+NES_CACHE_TIMERS)
+    ldi r31,hi8(s240_cache+NES_CACHE_TIMERS)
+    lds r22,timers_lo0
+    lds r23,timers_hi0
+    rcall .Ltimers_scan
+    sts timers_max0,r20
+    sts timers_lo0,r22
+    sts timers_hi0,r23
+.Ltimers_b1:
+    lds r24,timers_max1
+    tst r24
+    breq .Ltimers_ret
+    ldi r30,lo8(s240_cache+NES_CACHE_TIMERS+256)
+    ldi r31,hi8(s240_cache+NES_CACHE_TIMERS+256)
+    lds r22,timers_lo1
+    lds r23,timers_hi1
+    rcall .Ltimers_scan
+    sts timers_max1,r20
+    sts timers_lo1,r22
+    sts timers_hi1,r23
+.Ltimers_ret:
+    ret
+.Ltimers_scan:
+    /* r24=old_max (1..64), Z=band base (lo8=0xC0). Returns r20=new_max,
+     * r22=updated lo, r23=updated hi. */
+    subi r24,lo8(-(s240_cache+NES_CACHE_TIMERS))
+    clr r20
+.Ltimers_loop:
+    ld r18,Z+
+    tst r18
+    breq .Ltimers_chk
+    dec r18
+    st -Z,r18
+    inc r30
+    mov r21,r30
+    subi r21,lo8(s240_cache+NES_CACHE_TIMERS)
+    tst r18
+    breq 1f
+    mov r20,r21
+1:  cp r23,r21
+    brsh 2f
+    mov r23,r21
+2:  dec r21
+    cp r21,r22
+    brsh .Ltimers_chk
+    mov r22,r21
+.Ltimers_chk:
+    cp r30,r24
+    brne .Ltimers_loop
+    ret
+#else
     ldi r30,lo8(s240_cache+NES_CACHE_TIMERS)
     ldi r31,hi8(s240_cache+NES_CACHE_TIMERS)
     ldi r25,2
 .Ltimers_band:
-#if GAUNTLET_TAS_COMPAT
     ldi r24,64
-#else
-    ldi r24,16
-#endif
 .Ltimers_byte:
-#if !GAUNTLET_TAS_COMPAT
-    /* Four timers share one loop decrement/branch; byte order is unchanged. */
-    .rept 4
-#endif
     ld r18,Z
     cpse r18,r1
     dec r18
     st Z+,r18
-#if !GAUNTLET_TAS_COMPAT
-    .endr
-#endif
     dec r24
     brne .Ltimers_byte
     subi r30,lo8(-192)
@@ -3834,11 +4319,46 @@ ActorTimers:
     dec r25
     brne .Ltimers_band
     ret
+#endif
 .size ActorTimers,.-ActorTimers
 
 .section .text.SpriteBackground,"ax",@progbits
 .global SpriteBackground
 .type SpriteBackground,@function
+#if !GAUNTLET_TAS_COMPAT
+/* Fast entry when LEVEL_MAP ref was pre-read by a row burst (ref in r18).
+ * Skips the per-tile LEVEL_MAP SpiRamReadU8; reads LEVEL_ATTR only if ref>=128. */
+.global SpriteBackgroundRef
+SpriteBackgroundRef:
+    push r14
+    push r15
+    push r16
+    push r17
+    mov r14,r24
+    mov r15,r22
+    mov r16,r20
+    lds r17,sprite_count
+    mov r24,r18
+    clr r25
+    sbrs r24,7
+    rjmp .Lbg_phase_ready
+    mov r19,r24
+    ldi r18,64
+    mul r15,r18
+    mov r24,r14
+    andi r24,63
+    or r0,r24
+    movw r22,r0
+    clr r1
+    subi r22,lo8(-7968)
+    sbci r23,hi8(-7968)
+    ldi r24,0
+    call SpiRamReadU8
+    andi r24,4
+    mov r25,r24
+    mov r24,r19
+    rjmp .Lbg_phase_ready
+#endif
 /* World tile at x r24, y r22, palette r20. Same raw/expanded cache
  * lifetime as C; use bank-zero 16-bit addresses instead of 32-bit setup.
  * LEVEL_TILES=32, LEVEL_MAP=4128; guarded by C layout assertions. */
@@ -3906,11 +4426,29 @@ SpriteBackground:
     sbci r23,hi8(32+2048-(127258-65536))
     ldi r24,1
 .Lbg_tile_address:
+#if !GAUNTLET_TAS_COMPAT
+    /* Fused SPI read + palette expansion directly into s240_cache, while
+     * storing raw tile at s240_pair_lut+128..143 for CopySpriteTile reuse. */
+    ldi r18,4
+    mul r17,r18
+    movw r20,r0
+    subi r20,lo8(-(s240_cache))
+    sbci r21,hi8(-(s240_cache))
+    ldi r18,16
+    mul r16,r18
+    movw r18,r0
+    clr r1
+    subi r18,lo8(-(s240_pair_lut+160))
+    sbci r19,hi8(-(s240_pair_lut+160))
+    call ReadExpandSpriteTile
+    rjmp .Lbg_composed
+#else
     ldi r20,lo8(s240_pair_lut+128)
     ldi r21,hi8(s240_pair_lut+128)
     ldi r19,0
     call SpiRamReadInto
     sts s240_pair_lut+155,r1
+#endif
 .Lbg_ready:
     ldi r18,4
     mul r17,r18
@@ -3939,15 +4477,8 @@ SpriteBackground:
     mul r16,r18
     movw r22,r0
     clr r1
-    cpi r16,2
-    brsh .Lbg_world_palette
-    subi r22,lo8(-(hero_background))
-    sbci r23,hi8(-(hero_background))
-    rjmp .Lbg_palette_ready
-.Lbg_world_palette:
-    subi r22,lo8(-(s240_pair_lut+128))
-    sbci r23,hi8(-(s240_pair_lut+128))
-.Lbg_palette_ready:
+    subi r22,lo8(-(s240_pair_lut+160))
+    sbci r23,hi8(-(s240_pair_lut+160))
     ldi r24,lo8(s240_pair_lut+128)
     ldi r25,hi8(s240_pair_lut+128)
     call ExpandSpriteTile
@@ -3981,16 +4512,16 @@ SpriteBackground:
 .section .text.PlayerActorSwap,"ax",@progbits
 .global PlayerActorSwap
 .type PlayerActorSwap,@function
-/* Move/Slime/Teleporter and their helpers use these thirteen context bytes.
- * Keep tile X/Y for the disabled-player/stress NearTarget fallback as well.
- * Share the tagged subset loop with rendering; leave full PlayerSwap intact. */
+/* Move/Slime/Teleporter and their helpers use these thirteen hot SRAM bytes.
+ * who r24: 0 = no-op, 1..3 = swap with other[(who - 1) * 16]. Zero SPI! */
 PlayerActorSwap:
-    push r28
-    push r29
-    ldi r30,lo8(.Lactor_fields)
+    tst r24
+    brne 1f
+    ret
+1:  ldi r30,lo8(.Lactor_fields)
     ldi r31,hi8(.Lactor_fields)
     ldi r18,10
-    rjmp .Lsubset_field
+    rjmp .Lsubset_start
 .size PlayerActorSwap,.-PlayerActorSwap
 .Lactor_fields:
     .word player_px
@@ -4000,32 +4531,38 @@ PlayerActorSwap:
     .word player_health
     .byte 128+4
     .word player_x
-    .byte 128+14
+    .byte 6
+    .word player_y
+    .byte 7
     .word player_invulnerable
-    .byte 21
-    .word player_dirty
-    .byte 22
+    .byte 9
     .word player_class
-    .byte 28
+    .byte 11
     .word player_upgrades
-    .byte 29
+    .byte 12
     .word player_repellent
-    .byte 31
+    .byte 13
     .word player_effects
-    .byte 33
+    .byte 15
     .balign 2
 
 .section .text.PlayerRenderSwap,"ax",@progbits
 .global PlayerRenderSwap
 .type PlayerRenderSwap,@function
 PlayerRenderSwap:
+    tst r24
+    brne 1f
+    ret
+1:  ldi r30,lo8(.Lrender_fields)
+    ldi r31,hi8(.Lrender_fields)
+    ldi r18,7
+.Lsubset_start:
     push r28
     push r29
-    ldi r30,lo8(.Lrender_fields)
-    ldi r31,hi8(.Lrender_fields)
-    ldi r18,6
-/* Offset bit7 tags a word; the low seven bits address the other context.
- * Inline the first byte of tagged words instead of counting a byte loop. */
+    dec r24
+    swap r24
+    mov r22,r24
+/* Offset bit7 tags a word; the low seven bits address the 16-byte other_hot slot. */
 .Lsubset_field:
     lpm r26,Z+
     lpm r27,Z+
@@ -4034,6 +4571,7 @@ PlayerRenderSwap:
     ldi r29,hi8(other)
     mov r20,r19
     andi r20,127
+    add r20,r22
     add r28,r20
     adc r29,r1
     sbrs r19,7
@@ -4061,8 +4599,11 @@ PlayerRenderSwap:
     .word player_health
     .byte 128+4
     .word player_pose
-    .byte 19
+    .byte 8
     .word player_invulnerable
-    .byte 21
+    .byte 9
     .word player_exit
-    .byte 27
+    .byte 10
+    .word player_class
+    .byte 11
+    .balign 2

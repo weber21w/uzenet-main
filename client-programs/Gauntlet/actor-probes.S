@@ -1,4 +1,5 @@
 #include "nes-cache.h"
+#include <avr/io.h>
 /* Foreground actor probes. Linked next to monsters.c to retain short calls. */
 .section .text.ProjectileTerrainCell,"ax",@progbits
 .global ProjectileTerrainCell
@@ -29,6 +30,8 @@ ProjectileTerrainCell:
     call SpiRamReadU8
     tst r24
     breq .Lprojectile_solid
+    cpi r24,129
+    brsh .Lprojectile_solid
     dec r24
     ldi r25,4
     call NesReadSlow
@@ -171,61 +174,101 @@ NativeActor:
     rjmp .Lnative_done
 .Lnative_target:
     clr r16
-    lds r24,player_count
-    cpi r24,2
-    brne .Lnative_primary
-    lds r24,other+33
-    sbrc r24,0
-    rjmp .Lnative_primary
-    lds r24,other+4
-    lds r25,other+5
-    or r24,r25
-    breq .Lnative_primary
-    lds r24,player_effects
-    sbrc r24,0
-    rjmp .Lnative_second
+#if !GAUNTLET_TAS_COMPAT
+    lds r24,player_enabled
+    tst r24
+    brne 1f
+    rjmp .Lnative_move
+1:
+#endif
+    lds r21,player_mask
+    cpi r21,1
+    brne .Lnative_multi
     lds r24,player_health
     lds r25,player_health+1
     or r24,r25
-    breq .Lnative_second
-    lds r24,other
-    lds r25,other+1
-    lds r22,other+2
-    lds r23,other+3
-    rcall .Lnative_distance
-    movw r14,r24
+    brne 1f
+    rjmp .Lnative_done
+1:  rjmp .Lnative_move
+.Lnative_multi:
+    ldi r16,255
+    mov r20,r16
+    mov r14,r16
+    mov r15,r16
+    clr r26
+    ldi r30,lo8(other)
+    ldi r31,hi8(other)
+.Lnative_scan:
+    lsr r21
+    brcc .Lnative_next
+    tst r26
+    brne .Lnative_other
+    lds r24,player_health
+    lds r25,player_health+1
+    or r24,r25
+    breq .Lnative_next
+    lds r24,player_effects
+    sbrc r24,0
+    rjmp .Lnative_fallback
     lds r24,player_px
     lds r25,player_px+1
     lds r22,player_py
     lds r23,player_py+1
+    rjmp .Lnative_eval
+.Lnative_other:
+    ldd r24,Z+4
+    ldd r25,Z+5
+    or r24,r25
+    breq .Lnative_next
+    ldd r24,Z+15
+    sbrc r24,0
+    rjmp .Lnative_fallback
+    ld r24,Z
+    ldd r25,Z+1
+    ldd r22,Z+2
+    ldd r23,Z+3
+.Lnative_eval:
     rcall .Lnative_distance
-    cp r14,r24
-    cpc r15,r25
-    brsh .Lnative_move
-.Lnative_second:
+    cpi r16,255
+    breq .Lnative_pick
+    cp r24,r14
+    cpc r25,r15
+    brsh .Lnative_next
+.Lnative_pick:
+    movw r14,r24
+    mov r16,r26
+    rjmp .Lnative_next
+.Lnative_fallback:
+    cpi r20,255
+    brne .Lnative_next
+    mov r20,r26
+.Lnative_next:
+    tst r26
+    breq 1f
+    adiw r30,16
+1:  inc r26
+    tst r21
+    brne .Lnative_scan
+    cpi r16,255
+    brne 2f
+    mov r16,r20
+    cpi r16,255
+    brne 2f
+    rjmp .Lnative_done
+2:  tst r16
+    breq .Lnative_move
+    mov r24,r16
 #if GAUNTLET_TAS_COMPAT
     call PlayerSwap
 #else
     call PlayerActorSwap
-#endif
-    ldi r16,1
-    rjmp .Lnative_move
-.Lnative_primary:
-#if !GAUNTLET_TAS_COMPAT
-    /* Disabled-player stress mode deliberately supplies a synthetic target. */
-    lds r24,player_enabled
-    tst r24
-    breq .Lnative_move
-    lds r24,player_health
-    lds r25,player_health+1
-    or r24,r25
-    breq .Lnative_done
 #endif
 .Lnative_move:
     rcall .Lnative_args
     call Move
     tst r16
     breq .Lnative_done
+    mov r24,r16
 #if GAUNTLET_TAS_COMPAT
     call PlayerSwap
 #else
@@ -497,6 +540,44 @@ Generate:
     call NesReadSlow
     rjmp .Lgen_object
 .Lgen_free:
+    /* Reject spawns on top of active P2/P3 heroes (not linked into actor slots 2/3). */
+    lds r18,player_mask
+    andi r18,12
+    breq .Lgen_alloc
+    ldi r30,lo8(other+16)
+    ldi r31,hi8(other+16)
+    mov r19,r16
+    lsr r19
+.Lgen_extra_p:
+    sbrs r18,2
+    rjmp .Lgen_extra_next
+    ldd r24,Z+4
+    ldd r25,Z+5
+    or r24,r25
+    breq .Lgen_extra_next
+    ld r24,Z
+    ldd r25,Z+1
+    swap r24
+    swap r25
+    andi r24,15
+    andi r25,240
+    or r24,r25
+    cp r24,r19
+    brne .Lgen_extra_next
+    ldd r24,Z+2
+    ldd r25,Z+3
+    lsr r25
+    ror r24
+    add r24,r21
+    cpi r24,12
+    brsh .Lgen_extra_next
+    rjmp .Lgen_next
+.Lgen_extra_next:
+    adiw r30,16
+    lsr r18
+    cpi r18,4
+    brsh .Lgen_extra_p
+.Lgen_alloc:
     lds r19,s240_cache+NES_CACHE_ZERO+13
     sbrc r19,7
     rjmp .Lgen_next
@@ -623,6 +704,63 @@ Generate:
  * Keep the velocity pointer, byte offsets and carry-minus-sign delta in
  * caller-saved registers. Preserve each fraction write before position read. */
 LobberAdvance:
+#if !GAUNTLET_TAS_COMPAT
+    /* All lobber fields ($25..$5e) are cached in NES_CACHE_LOB ($1f..$5e).
+     * Mutate SRAM directly and mark nes_lob_dirty for bulk writeback. */
+    mov r19,r24
+    ldi r26,lo8(s240_cache+NES_CACHE_LOB+(0x25-0x1f))
+    ldi r27,hi8(s240_cache+NES_CACHE_LOB+(0x25-0x1f))
+    add r26,r19
+    adc r27,r1
+    ld r24,X
+    ldi r30,lo8(lobber_velocity)
+    ldi r31,hi8(lobber_velocity)
+    add r30,r24
+    adc r31,r1
+    ldi r21,0x57-0x1f
+    add r21,r19
+    ldi r18,0x43-0x1f
+    add r18,r19
+    ldi r24,2
+    mov r0,r24
+.Llobber_axis:
+    lpm r22,Z+
+    adiw r30,31
+    ldi r26,lo8(s240_cache+NES_CACHE_LOB)
+    ldi r27,hi8(s240_cache+NES_CACHE_LOB)
+    add r26,r21
+    adc r27,r1
+    ld r24,X
+    mov r20,r22
+    andi r20,254
+    add r20,r24
+    clr r25
+    adc r25,r1
+    sbrc r22,0
+    dec r25
+    st X,r20
+    ldi r26,lo8(s240_cache+NES_CACHE_LOB)
+    ldi r27,hi8(s240_cache+NES_CACHE_LOB)
+    add r26,r18
+    adc r27,r1
+    ld r24,X
+    add r24,r25
+    st X,r24
+    subi r21,-4
+    subi r18,-10
+    dec r0
+    brne .Llobber_axis
+    ldi r26,lo8(s240_cache+NES_CACHE_LOB+(0x39-0x1f))
+    ldi r27,hi8(s240_cache+NES_CACHE_LOB+(0x39-0x1f))
+    add r26,r19
+    adc r27,r1
+    ld r24,X
+    dec r24
+    st X,r24
+    ldi r24,1
+    sts nes_lob_dirty,r24
+    ret
+#else
     mov r19,r24
     ldi r22,0x25
     add r22,r19
@@ -674,6 +812,7 @@ LobberAdvance:
     sbci r23,hi8(-97088)
     ldi r24,1
     jmp SpiRamReadU8
+#endif
 .size LobberAdvance,.-LobberAdvance
 
 .section .text.DragonTail,"ax",@progbits
@@ -903,6 +1042,7 @@ ContactAt:
     mov CONTACT_COLUMN,r24
 #else
     mov r16,r20
+    dec r16
     mov CONTACT_X,r24
     mov CONTACT_Y,r22
     mov CONTACT_COLUMN,r24
@@ -920,6 +1060,7 @@ ContactAt:
 #endif
     ld r28,Z
 .Lcontact_slot:
+#if GAUNTLET_TAS_COMPAT
     cpi r28,128
     brsh .Lcontact_next_column
     cpi r28,2
@@ -930,6 +1071,20 @@ ContactAt:
     breq .Lcontact_next_slot
     rcall .Lcontact_cache_slot
     subi r31,-4
+#else
+    sbrc r28,7
+    rjmp .Lcontact_next_column
+    cpi r28,2
+    brlo .Lcontact_next_slot
+    cp r28,r16
+    breq .Lcontact_next_slot
+    /* Inline NES_CACHE_Y lookup using ori 0xc0 (lo8(s240_cache+NES_CACHE_Y)). */
+    mov r30,r28
+    ori r30,0xc0
+    ldi r31,hi8(s240_cache+NES_CACHE_Y)
+    sbrc r28,6
+    inc r31
+#endif
     ld r18,Z
     mov r24,CONTACT_Y
     sub r24,r18
@@ -944,18 +1099,18 @@ ContactAt:
     rjmp .Lcontact_slot
 .Lcontact_kind:
 #endif
-    mov r22,r28
 #if GAUNTLET_TAS_COMPAT
+    mov r22,r28
     ldi r23,0
     subi r22,lo8(-(97088+0x400))
     sbci r23,hi8(-(97088+0x400))
-#else
-    /* Kind slot <128 and base low byte64: this addition cannot carry. */
-    ldi r23,hi8(97088+0x400)
-    subi r22,lo8(-(97088+0x400))
-#endif
     ldi r24,1
     call SpiRamReadU8
+#else
+    /* Z still points at NES_CACHE_Y[slot]; NES_CACHE_KINDS is 64 bytes below. */
+    subi r30,64
+    ld r24,Z
+#endif
 #if GAUNTLET_TAS_COMPAT
     ldi r18,9
     cpi r24,0x35
@@ -980,7 +1135,15 @@ ContactAt:
     cp r18,CONTACT_WIDTH
     brlo .Lcontact_found
 .Lcontact_next_slot:
+#if GAUNTLET_TAS_COMPAT
     rcall .Lcontact_cache_slot
+#else
+    mov r30,r28
+    ori r30,0xc0
+    ldi r31,hi8(s240_cache+NES_CACHE_LINKS)
+    sbrc r28,6
+    inc r31
+#endif
     ld r28,Z
     rjmp .Lcontact_slot
 .Lcontact_next_column:
@@ -1012,22 +1175,18 @@ ContactAt:
     pop r13
 #endif
     ret
+#if GAUNTLET_TAS_COMPAT
 /* Slot 0..127 maps to two cache rows; X/Y/links have the same low byte. */
 .Lcontact_cache_slot:
     mov r30,r28
     andi r30,63
-#if GAUNTLET_TAS_COMPAT
     ldi r31,0
-#else
-    ldi r31,hi8(s240_cache+NES_CACHE_LINKS)
-#endif
     sbrc r28,6
     inc r31
     subi r30,lo8(-(s240_cache+NES_CACHE_LINKS))
-#if GAUNTLET_TAS_COMPAT
     sbci r31,hi8(-(s240_cache+NES_CACHE_LINKS))
-#endif
     ret
+#endif
 #undef CONTACT_WIDTH
 #undef CONTACT_X
 #undef CONTACT_Y
@@ -1068,12 +1227,19 @@ ObjectUnlink:
     ret
 .Lunlink_address:
     mov r30,r18
+#if GAUNTLET_TAS_COMPAT
     andi r30,63
     ldi r31,0
     sbrc r18,6
     inc r31
     subi r30,lo8(-(s240_cache+NES_CACHE_LINKS))
     sbci r31,hi8(-(s240_cache+NES_CACHE_LINKS))
+#else
+    ori r30,0xc0
+    ldi r31,hi8(s240_cache+NES_CACHE_LINKS)
+    sbrc r18,6
+    inc r31
+#endif
     ret
 .size ObjectUnlink,.-ObjectUnlink
 
@@ -1093,7 +1259,10 @@ ObjectX:
 /* Original read/unlink, X write, Y write, insert order. Save only the owner;
  * coordinate shifts retain the high word bit before byte truncation. */
 PlayerRelink:
-    push r16
+    cpi r24,2
+    brlo 1f
+    ret
+1:  push r16
     mov r16,r24
 #if GAUNTLET_TAS_COMPAT
     call ObjectX
@@ -1221,10 +1390,180 @@ MoveMask:
     ldi r31,hi8(pm(.Lmask_saved))
     jmp __prologue_saves__+12
 .Lmask_saved:
-    /* Every masked terrain address is 0..127; 255 is an invalid key. */
+    /* Phase 1: check terrain only on even (px, py) perimeter points
+     * (8 when both even, 4 when one odd, 0 when both odd).
+     * Phase 2: walk each of the 3 distinct actor columns ONCE instead of 16x! */
     mov r15,r18
     ldi r18,255
     mov r8,r18
+    subi r24,2
+    andi r24,63
+    mov r12,r24
+    subi r22,2
+    andi r22,63
+    mov r13,r22
+    mov r14,r20
+    sbrc r12,0
+    rjmp .Lmask_t_xodd
+    ldi r28,lo8(.Lmask_t_ee)
+    ldi r29,hi8(.Lmask_t_ee)
+    ldi r18,8
+    sbrs r13,0
+    rjmp .Lmask_t_start
+    ldi r28,lo8(.Lmask_t_eo)
+    ldi r29,hi8(.Lmask_t_eo)
+    ldi r18,4
+    rjmp .Lmask_t_start
+.Lmask_t_xodd:
+    sbrc r13,0
+    rjmp .Lmask_phase2
+    ldi r28,lo8(.Lmask_t_oe)
+    ldi r29,hi8(.Lmask_t_oe)
+    ldi r18,4
+.Lmask_t_start:
+    mov r10,r18
+.Lmask_t_point:
+    movw r30,r28
+    lpm r24,Z+
+    lpm r11,Z+
+    movw r28,r30
+    mov r19,r15
+    and r19,r11
+    cp r19,r11
+    breq .Lmask_t_next
+    mov r16,r24
+    swap r16
+    andi r16,15
+    add r16,r12
+    andi r16,63
+    andi r24,15
+    add r24,r13
+    andi r24,63
+    mov r17,r24
+    rcall .Lmask_terrain
+    tst r24
+    breq .Lmask_t_next
+    or r15,r11
+    mov r24,r15
+    cpi r24,255
+    brne .Lmask_t_next
+    rjmp .Lmask_done
+.Lmask_t_next:
+    dec r10
+    brne .Lmask_t_point
+.Lmask_phase2:
+    /* Phase 2: single-pass 3-column actor walk. Pre-shift y0<<2 into r13 so
+     * Y-range test is a single sub+cpi 20, and keep current actor in r16. */
+    lsl r13
+    lsl r13
+    mov r9,r12
+    lsr r9
+    clr r8
+    clr r17
+    ldi r28,lo8(.Lmask_col_dy)
+    ldi r29,hi8(.Lmask_col_dy)
+    sbrs r12,0
+    rjmp .Lmask_col_loop
+    ldi r17,3
+    adiw r28,15
+.Lmask_col_loop:
+    ldi r30,lo8(.Lmask_col_union)
+    ldi r31,hi8(.Lmask_col_union)
+    add r30,r17
+    adc r31,r1
+    add r30,r8
+    adc r31,r1
+    lpm r18,Z
+    mov r19,r15
+    and r19,r18
+    cp r19,r18
+    brne 1f
+    rjmp .Lmask_next_col
+1:  mov r30,r9
+    ori r30,0xc0
+    ldi r31,hi8(s240_cache+NES_CACHE_HEADS)
+    ld r16,Z
+.Lmask_col_actor:
+    sbrc r16,7
+    rjmp .Lmask_next_col
+    cpi r16,2
+    brlo .Lmask_col_next_s
+    cp r16,r14
+    breq .Lmask_col_next_s
+    mov r30,r16
+    ori r30,0xc0
+    ldi r31,hi8(s240_cache+NES_CACHE_Y)
+    sbrc r16,6
+    inc r31
+    ld r24,Z
+    sub r24,r13
+    cpi r24,20
+    brlo .Lmask_col_in_y
+    subi r31,4
+    ld r16,Z
+    rjmp .Lmask_col_actor
+.Lmask_col_in_y:
+    lsr r24
+    lsr r24
+    mov r11,r24
+    subi r30,64
+    ld r22,Z
+    tst r22
+    breq .Lmask_col_next_s
+    movw r30,r28
+    add r30,r11
+    adc r31,r1
+    lpm r18,Z
+    mov r19,r15
+    and r19,r18
+    cp r19,r18
+    breq .Lmask_col_next_s
+    mov r24,r16
+    call MovingX
+    lsr r24
+    lsr r24
+    mov r19,r24
+    lsr r19
+    cp r19,r9
+    brne .Lmask_col_next_s
+    sub r24,r12
+    andi r24,63
+    cpi r24,5
+    brsh .Lmask_col_next_s
+    mov r18,r11
+    lsl r18
+    lsl r18
+    add r18,r11
+    add r18,r24
+    ldi r30,lo8(.Lmask_grid)
+    ldi r31,hi8(.Lmask_grid)
+    add r30,r18
+    adc r31,r1
+    lpm r18,Z
+    or r15,r18
+    mov r24,r15
+    cpi r24,255
+    brne .Lmask_col_next_s
+    rjmp .Lmask_done
+.Lmask_col_next_s:
+    mov r30,r16
+    ori r30,0xc0
+    ldi r31,hi8(s240_cache+NES_CACHE_LINKS)
+    sbrc r16,6
+    inc r31
+    ld r16,Z
+    rjmp .Lmask_col_actor
+.Lmask_next_col:
+    mov r24,r9
+    inc r24
+    andi r24,31
+    mov r9,r24
+    adiw r28,5
+    inc r8
+    mov r24,r8
+    cpi r24,3
+    brsh .Lmask_done
+    rjmp .Lmask_col_loop
 #else
     push r10
     push r11
@@ -1236,33 +1575,16 @@ MoveMask:
     push r17
     push r28
     push r29
-#endif
     mov r12,r24
     mov r13,r22
     mov r14,r20
-#if GAUNTLET_TAS_COMPAT
     clr r15
-#endif
     ldi r28,lo8(.Lmask_points)
     ldi r29,hi8(.Lmask_points)
 .Lmask_point:
     movw r30,r28
     lpm r24,Z+
-#if !GAUNTLET_TAS_COMPAT
-    /* Keep this point's mask across probes; Y already names the next pair. */
-    lpm r11,Z+
     movw r28,r30
-    /* A point contributes only these direction bits. Once all are set,
-     * repeating its read-only terrain/actor probe cannot change the mask. */
-    mov r19,r15
-    and r19,r11
-    cp r19,r11
-    brne .Lmask_probe_point
-    rjmp .Lmask_next_point
-.Lmask_probe_point:
-#else
-    movw r28,r30
-#endif
     mov r16,r24
     swap r16
     andi r16,15
@@ -1277,32 +1599,20 @@ MoveMask:
     or r24,r16
     sbrc r24,0
     rjmp .Lmask_actors
-#if GAUNTLET_TAS_COMPAT
     mov r24,r16
     mov r22,r17
     call TerrainAt
-#else
-    rcall .Lmask_terrain
-#endif
     tst r24
     brne .Lmask_hit
 .Lmask_actors:
     lsl r17
     lsl r17
-#if GAUNTLET_TAS_COMPAT
     mov r24,r16
     lsr r24
     ldi r30,lo8(s240_cache+NES_CACHE_HEADS)
     ldi r31,hi8(s240_cache+NES_CACHE_HEADS)
     add r30,r24
     adc r31,r1
-#else
-    /* Form the column address directly from masked tile X in Z. */
-    mov r30,r16
-    lsr r30
-    subi r30,lo8(-(s240_cache+NES_CACHE_HEADS))
-    ldi r31,hi8(s240_cache+NES_CACHE_HEADS)
-#endif
     ld r10,Z
 .Lmask_actor:
     mov r24,r10
@@ -1312,51 +1622,20 @@ MoveMask:
     brlo .Lmask_next_actor
     cp r24,r14
     breq .Lmask_next_actor
-#if GAUNTLET_TAS_COMPAT
     mov r18,r10
     rcall .Lunlink_address
     subi r31,-4
-#else
-    /* Inline the shared cache mapping on this candidate-list hot path. */
-    mov r30,r10
-    andi r30,63
-    ldi r31,hi8(s240_cache+NES_CACHE_Y)
-    sbrc r10,6
-    inc r31
-    subi r30,lo8(-(s240_cache+NES_CACHE_LINKS))
-#endif
     ld r24,Z
     andi r24,252
     cp r24,r17
-#if GAUNTLET_TAS_COMPAT
     brne .Lmask_next_actor
-#else
-    breq .Lmask_matching_y
-    /* Z still points at this slot's Y byte; its next link is four
-     * pages earlier. Avoid remapping the slot on this common rejection. */
-    subi r31,4
-    ld r10,Z
-    rjmp .Lmask_actor
-.Lmask_matching_y:
-#endif
     mov r22,r10
-#if GAUNTLET_TAS_COMPAT
     ldi r23,0
     subi r22,lo8(-(97088+0x400))
     sbci r23,hi8(-(97088+0x400))
-#else
-    /* Kind slot <128 and base low byte64: this addition cannot carry. */
-    ldi r23,hi8(97088+0x400)
-    subi r22,lo8(-(97088+0x400))
-#endif
     ldi r24,1
     call SpiRamReadU8
-#if GAUNTLET_TAS_COMPAT
     mov r11,r24
-#else
-    /* MovingX and both SPI-only tails preserve r19. No r7 save needed. */
-    mov r19,r24
-#endif
     mov r22,r24
     mov r24,r10
     call MovingX
@@ -1364,48 +1643,24 @@ MoveMask:
     lsr r24
     cp r24,r16
     brne .Lmask_next_actor
-#if GAUNTLET_TAS_COMPAT
     tst r11
-#else
-    tst r19
-#endif
     breq .Lmask_next_point
 .Lmask_hit:
-#if GAUNTLET_TAS_COMPAT
     movw r30,r28
     lpm r24,Z
     or r15,r24
-#else
-    or r15,r11
-#endif
-#if !GAUNTLET_TAS_COMPAT
-    mov r24,r15
-    cpi r24,255
-    breq .Lmask_done
-#endif
     rjmp .Lmask_next_point
 .Lmask_next_actor:
-#if GAUNTLET_TAS_COMPAT
     mov r18,r10
     rcall .Lunlink_address
-#else
-    /* Inline the shared cache mapping on this candidate-list hot path. */
-    mov r30,r10
-    andi r30,63
-    ldi r31,hi8(s240_cache+NES_CACHE_LINKS)
-    sbrc r10,6
-    inc r31
-    subi r30,lo8(-(s240_cache+NES_CACHE_LINKS))
-#endif
     ld r10,Z
     rjmp .Lmask_actor
 .Lmask_next_point:
-#if GAUNTLET_TAS_COMPAT
     adiw r28,1
-#endif
     cpi r28,lo8(.Lmask_points_end)
     breq .Lmask_done
     rjmp .Lmask_point
+#endif
 .Lmask_done:
     mov r24,r15
     com r24
@@ -1463,11 +1718,41 @@ MoveMask:
     ret
 #endif
 .size MoveMask,.-MoveMask
+#if GAUNTLET_TAS_COMPAT
 /* Interleave the existing offset/mask tables so one pointer serves both. */
 .Lmask_points:
     .byte 0x00,32,0x10,48,0x20,56,0x30,24,0x40,8,0x01,96,0x41,12,0x02,224
     .byte 0x42,14,0x03,192,0x43,6,0x04,128,0x14,129,0x24,131,0x34,3,0x44,2
 .Lmask_points_end:
+#else
+/* Perimeter points partitioned by (dx&1, dy&1) for Phase 1 terrain checks.
+ * Grouped by dy so adjacent probes share the same cached terrain bitmap byte. */
+.Lmask_t_ee:
+    .byte 0x00,32,0x20,56,0x40,8,0x02,224,0x42,14,0x04,128,0x24,131,0x44,2
+.Lmask_t_oe:
+    .byte 0x10,48,0x30,24,0x14,129,0x34,3
+.Lmask_t_eo:
+    .byte 0x01,96,0x41,12,0x03,192,0x43,6
+.Lmask_grid:
+    .byte 32,48,56,24,8
+    .byte 96,0,0,0,12
+    .byte 224,0,0,0,14
+    .byte 192,0,0,0,6
+    .byte 128,129,131,3,2
+.Lmask_col_dy:
+    /* Even x0: col0={dx 0,1}, col1={dx 2,3}, col2={dx 4} */
+    .byte 48,96,224,192,129
+    .byte 56,0,0,0,131
+    .byte 8,12,14,6,2
+    /* Odd x0: col0={dx 0}, col1={dx 1,2}, col2={dx 3,4} */
+    .byte 32,96,224,192,128
+    .byte 56,0,0,0,131
+    .byte 24,12,14,6,3
+.Lmask_col_union:
+    .byte 241,187,14
+    .byte 224,187,31
+    .balign 2
+#endif
 
 
 .section .text.Occupy,"ax",@progbits
@@ -1567,6 +1852,12 @@ PutMotion:
     sbci r23,hi8(-((97088+0x400)-15808))
     ldi r24,1
     call SpiRamWriteU8
+#if !GAUNTLET_TAS_COMPAT
+    rcall .Lunlink_address
+    subi r31,-4
+    subi r30,64
+    st Z,r20
+#endif
     sbiw r26,1
 #if !GAUNTLET_TAS_COMPAT
     rjmp .Lput_y
@@ -1601,8 +1892,17 @@ PutMotion:
     adiw r26,4
     ld r20,X
 .Lput_timer_store:
+#if !GAUNTLET_TAS_COMPAT
+    ld r19,Z
+    cp r19,r20
+    breq 1f
+    st Z,r20
+    jmp TimerMarkDirty
+1:  ret
+#else
     st Z,r20
     ret
+#endif
 .size Put,.-Put
 .size PutMotion,.-PutMotion
 
@@ -1736,18 +2036,18 @@ PlayerObstruction:
     rjmp .Lob_actor
 .Lob_kind_read:
 #endif
-    mov r22,r14
 #if GAUNTLET_TAS_COMPAT
+    mov r22,r14
     ldi r23,0
     subi r22,lo8(-(97088+0x400))
     sbci r23,hi8(-(97088+0x400))
-#else
-    /* Kind slot <128 and base low byte64: this addition cannot carry. */
-    ldi r23,hi8(97088+0x400)
-    subi r22,lo8(-(97088+0x400))
-#endif
     ldi r24,1
     call SpiRamReadU8
+#else
+    /* Z still points at NES_CACHE_Y[r14]; NES_CACHE_KINDS is 64 bytes below. */
+    subi r30,64
+    ld r24,Z
+#endif
     mov r15,r24
 #if GAUNTLET_TAS_COMPAT
     mov r18,r14
@@ -1999,6 +2299,8 @@ PlayerObstruction:
     ldi r16,1
     rjmp .Lob_cell_next
 .Lob_object_kind:
+    cpi r24,129
+    brsh .Lob_cell_next
 #if !GAUNTLET_TAS_COMPAT
     cp r24,r9
     breq .Lob_kind_known
@@ -2345,49 +2647,94 @@ DiagonalTarget:
     ldi r30,18
     jmp __epilogue_restores__
 .Ldiagonal_kind:
+#if GAUNTLET_TAS_COMPAT
     ldi r23,0
     subi r22,lo8(-(97088+0x400))
     sbci r23,hi8(-(97088+0x400))
     ldi r24,1
     jmp SpiRamReadU8
+#else
+    mov r30,r22
+    andi r30,63
+    ldi r31,hi8(s240_cache+NES_CACHE_KINDS)
+    sbrc r22,6
+    inc r31
+    subi r30,lo8(-(s240_cache+NES_CACHE_KINDS))
+    ld r24,Z
+    ret
+#endif
 .size DiagonalTarget,.-DiagonalTarget
 
 .section .text.PlayerSwap,"ax",@progbits
 .global PlayerSwap
 .type PlayerSwap,@function
-/* Exact full-context byte order. Pointer bit15 tags a two-byte entry;
- * SRAM addresses use fewer bits. Two adjacent pairs replace four byte
- * entries; the linker checks their adjacency. No per-byte counter loop.
- * Only Y is callee-saved; r1 remains zero and interrupts stay enabled. */
+/* Full 4-player context swap: who r24 (0 = no-op, 1..3 = slot who-1).
+ * Swaps 16 hot bytes in SRAM (other + (who-1)*16) and 14 cold bytes in
+ * SPI Bank 1 (OTHER_COLD_SPI 129408 + (who-1)*16) via a 14-byte stack buffer. */
 PlayerSwap:
+    tst r24
+    brne 1f
+    ret
+1:  push r16
+    push r17
     push r28
     push r29
+    in r28,_SFR_IO_ADDR(SPL)
+    in r29,_SFR_IO_ADDR(SPH)
+    sbiw r28,14
+    in r0,_SFR_IO_ADDR(SREG)
+    cli
+    out _SFR_IO_ADDR(SPH),r29
+    out _SFR_IO_ADDR(SREG),r0
+    out _SFR_IO_ADDR(SPL),r28
+    dec r24
+    swap r24
+    mov r16,r24
     ldi r26,lo8(other)
     ldi r27,hi8(other)
-    ldi r30,lo8(.Lswap_fields)
-    ldi r31,hi8(.Lswap_fields)
-#if GAUNTLET_TAS_COMPAT
-    ldi r18,26
+    add r26,r16
+    adc r27,r1
+    ldi r30,lo8(.Lswap_hot_fields)
+    ldi r31,hi8(.Lswap_hot_fields)
+    ldi r17,(.Lswap_hot_end-.Lswap_hot_fields)/2
+    rcall .Lswap_table
+    mov r24,r16
+    ori r24,lo8(129408-65536)
+    ldi r25,hi8(129408-65536)
+    movw r22,r28
+    subi r22,-1
+    sbci r23,-1
+    ldi r20,14
+    call SpiReadSmall1
+    movw r26,r28
+    adiw r26,1
+    ldi r30,lo8(.Lswap_cold_fields)
+    ldi r31,hi8(.Lswap_cold_fields)
+    ldi r17,(.Lswap_cold_end-.Lswap_cold_fields)/2
+    rcall .Lswap_table
+    mov r24,r16
+    ori r24,lo8(129408-65536)
+    ldi r25,hi8(129408-65536)
+    movw r22,r28
+    subi r22,-1
+    sbci r23,-1
+    ldi r20,14
+    call SpiWriteSmall1
+    adiw r28,14
+    in r0,_SFR_IO_ADDR(SREG)
+    cli
+    out _SFR_IO_ADDR(SPH),r29
+    out _SFR_IO_ADDR(SREG),r0
+    out _SFR_IO_ADDR(SPL),r28
+    pop r29
+    pop r28
+    pop r17
+    pop r16
+    ret
+.Lswap_table:
+    push r28
+    push r29
 .Lswap_field:
-    lpm r28,Z+
-    lpm r29,Z+
-    sbrs r29,7
-    rjmp .Lswap_last_byte
-    andi r29,127
-    ld r20,X
-    ld r21,Y
-    st X+,r21
-    st Y+,r20
-.Lswap_last_byte:
-    ld r20,X
-    ld r21,Y
-    st X+,r21
-    st Y+,r20
-#else
-    /* Two table entries per iteration; preserve the original swap order. */
-    ldi r18,(.Lswap_fields_end-.Lswap_fields)/4
-.Lswap_field:
-    .rept 2
     lpm r28,Z+
     lpm r29,Z+
     sbrs r29,7
@@ -2397,32 +2744,25 @@ PlayerSwap:
     ld r21,Y
     st X+,r21
     st Y+,r20
-1:
-    ld r20,X
+1:  ld r20,X
     ld r21,Y
     st X+,r21
     st Y+,r20
-    .endr
-#endif
-    dec r18
+    dec r17
     brne .Lswap_field
     pop r29
     pop r28
     ret
 .size PlayerSwap,.-PlayerSwap
-.Lswap_fields:
+.Lswap_hot_fields:
     .word player_px+0x8000,player_py+0x8000,player_health+0x8000
-    .word player_treasure+0x8000,player_moves+0x8000
-    .word s240_x+0x8000,s240_y+0x8000,player_x+0x8000
-    .word player_direction,player_keys,player_bombs,player_pose
-    .word player_attack+0x8000,player_dirty,bomb_held,player_firing
-    .word player_rank,player_notice,player_exit,player_class,player_upgrades
-    .word player_teleport,player_repellent,player_repellent_time
-    .word player_effects+0x8000,player_effects+2+0x8000
-
-.Lswap_fields_end:
-#if !GAUNTLET_TAS_COMPAT
-.if ((.Lswap_fields_end-.Lswap_fields) % 4)
-.error "PlayerSwap requires an even number of tagged table entries"
-.endif
-#endif
+    .word player_x,player_y,player_pose,player_invulnerable,player_exit
+    .word player_class,player_upgrades,player_repellent,player_teleport
+    .word player_effects
+.Lswap_hot_end:
+.Lswap_cold_fields:
+    .word player_direction,player_attack,player_moves+0x8000
+    .word player_treasure+0x8000,player_keys,player_bombs,player_rank
+    .word bomb_held,player_repellent_time
+    .word player_effects+1+0x8000,player_effects+3
+.Lswap_cold_end:

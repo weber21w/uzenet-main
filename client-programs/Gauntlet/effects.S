@@ -75,6 +75,18 @@ EffectPickup:
 .global EffectsClock
 .type EffectsClock,@function
 EffectsClock:
+    push r16
+    push r17
+    push r28
+    push r29
+    in r28,_SFR_IO_ADDR(SPL)
+    in r29,_SFR_IO_ADDR(SPH)
+    sbiw r28,4
+    in r0,_SFR_IO_ADDR(SREG)
+    cli
+    out _SFR_IO_ADDR(SPH),r29
+    out _SFR_IO_ADDR(SREG),r0
+    out _SFR_IO_ADDR(SPL),r28
     lds r18,health_clock
     lds r19,game_frame
     andi r19,7
@@ -87,18 +99,120 @@ EffectsClock:
     or r20,r21
     lds r21,player_repellent_time
     rcall .Leffect_clock_one
-    lds r24,player_count
-    cpi r24,2
-    brne .Leffect_clock_done
-    ldi r26,lo8(other+33)
-    ldi r27,hi8(other+33)
-    ldi r30,lo8(other+4)
-    ldi r31,hi8(other+4)
-    lds r20,other+27
-    lds r21,other+30
+    /* Loop over secondary active seats 1..3 in player_mask.
+     * Skip completely (0 SPI!) whenever other[i].effects0 == 0. */
+    lds r17,player_mask
+    lsr r17
+    clr r16
+.Leffect_other_loop:
+    tst r17
+    brne 1f
+    rjmp .Leffect_return
+1:  lsr r17
+    brcs 1f
+    rjmp .Leffect_other_next
+1:  ldi r30,lo8(other)
+    ldi r31,hi8(other)
+    add r30,r16
+    adc r31,r1
+    ldd r22,Z+15
+    tst r22
+    brne 1f
+    rjmp .Leffect_other_next
+1:  lds r18,health_clock
+    lds r19,game_frame
+    andi r19,7
+    tst r18
+    breq .Leffect_other_spi
+    tst r19
+    breq .Leffect_other_spi
+    /* Fast pure-SRAM drain path (59/60 frames when not on 8-frame expire tick). */
+    ldd r20,Z+10
+    ldd r21,Z+14
     or r20,r21
-    lds r21,other+32
-    rjmp .Leffect_clock_one
+    breq 1f
+    rjmp .Leffect_other_next
+1:  adiw r30,4
+    sbrc r22,6
+    rjmp 2f
+    cpi r18,30
+    breq 1f
+    rjmp .Leffect_other_next
+1:  sbrs r22,5
+    rjmp .Leffect_other_next
+2:  ld r24,Z
+    ldd r25,Z+1
+    sbiw r24,0
+    brne 1f
+    rjmp .Leffect_other_next
+1:  sbiw r24,1
+    st Z,r24
+    std Z+1,r25
+    rjmp .Leffect_other_next
+.Leffect_other_spi:
+    /* Read repellent_time + effects[1..2] (3 bytes) from OTHER_COLD_SPI+10..12. */
+    std Y+1,r22
+    mov r24,r16
+    ori r24,lo8(129408-65536+10)
+    ldi r25,hi8(129408-65536)
+    movw r22,r28
+    subi r22,-2
+    sbci r23,-1
+    ldi r20,3
+    call SpiReadSmall1
+    /* Stack layout: Y+1=effects0, Y+2=repellent_time, Y+3=effects[1], Y+4=effects[2].
+     * Shift Y+1 -> Y+2 so Y+2..4 is effects[0..2] contiguous for .Leffect_clock_one! */
+    ldd r21,Y+2
+    ldd r22,Y+1
+    std Y+2,r22
+    movw r26,r28
+    adiw r26,2
+    ldi r30,lo8(other)
+    ldi r31,hi8(other)
+    add r30,r16
+    adc r31,r1
+    ldd r20,Z+10
+    ldd r24,Z+14
+    or r20,r24
+    adiw r30,4
+    lds r18,health_clock
+    lds r19,game_frame
+    andi r19,7
+    rcall .Leffect_clock_one
+    /* Store updated effects0 back to SRAM other[i]+15. */
+    ldd r22,Y+2
+    ldi r30,lo8(other+15)
+    ldi r31,hi8(other+15)
+    add r30,r16
+    adc r31,r1
+    st Z,r22
+    /* If health_clock == 0, write decremented effects[1..2] back to SPI cold+11..12. */
+    lds r18,health_clock
+    tst r18
+    brne .Leffect_other_next
+    mov r24,r16
+    ori r24,lo8(129408-65536+11)
+    ldi r25,hi8(129408-65536)
+    movw r22,r28
+    subi r22,-3
+    sbci r23,-1
+    ldi r20,2
+    call SpiWriteSmall1
+.Leffect_other_next:
+    subi r16,-16
+    rjmp .Leffect_other_loop
+.Leffect_return:
+    adiw r28,4
+    in r0,_SFR_IO_ADDR(SREG)
+    cli
+    out _SFR_IO_ADDR(SPH),r29
+    out _SFR_IO_ADDR(SREG),r0
+    out _SFR_IO_ADDR(SPL),r28
+    pop r29
+    pop r28
+    pop r17
+    pop r16
+    ret
 .Leffect_clock_done:
     ret
 .Leffect_clock_one:

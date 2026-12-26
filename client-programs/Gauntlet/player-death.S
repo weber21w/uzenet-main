@@ -14,15 +14,24 @@ PlayerDeath:
     rcall .Lsack_address
     rcall .Lsack_buffer
     call SpiReadSmall1
+    /* Virtual sack tracking: SACK_ACTIVE (120224) bitmask covers all 4 players
+     * without touching actor slots 2/3. P0/P1 still mirror LEVEL_OBJECT_KIND. */
+    ldi r24,lo8(120224)
+    ldi r25,hi8(120224)
+    call SpiReadByte1
+    mov r14,r24
     mov r24,r16
-    clr r25
-    subi r24,lo8(-15808)
-    sbci r25,hi8(-15808)
-    call SpiReadByte0
-    cpi r24,74
-    brne 1f
+    call GameBit
+    mov r15,r24
+    and r24,r14
+    breq 1f
     rjmp .Lsack_merge
-1:  lds r24,player_px
+1:  or r14,r15
+    ldi r24,lo8(120224)
+    ldi r25,hi8(120224)
+    mov r22,r14
+    call SpiWriteByte1
+    lds r24,player_px
     lds r25,player_px+1
     ldi r22,62
     rcall .Lsack_round
@@ -34,20 +43,26 @@ PlayerDeath:
     rcall .Lsack_round
     mov r15,r24
     std Y+2,r24
+    /* Interaction ID: P0->1, P1->2, P2->129, P3->130. */
     mov r24,r16
     inc r24
-    std Y+7,r24
+    cpi r16,2
+    brlo 2f
+    subi r24,lo8(-126)
+2:  std Y+7,r24
     std Y+8,r24
     ldi r24,1
     std Y+9,r24
     std Y+10,r24
+    cpi r16,2
+    brsh 3f
     mov r24,r16
     clr r25
     subi r24,lo8(-15808)
     sbci r25,hi8(-15808)
     ldi r22,74
     call SpiWriteByte0
-    ldi r24,64
+3:  ldi r24,64
     mul r15,r24
     movw r12,r0
     clr r1
@@ -102,17 +117,16 @@ PlayerDeath:
     call SpiWriteSmall1
     mov r24,r16
     clr r25
-    subi r24,lo8(-120212)
-    sbci r25,hi8(-120212)
+    subi r24,lo8(-120220)
+    sbci r25,hi8(-120220)
     lds r22,player_upgrades
     call SpiWriteByte1
     ldi r24,lo8(.Lsack_clear)
     ldi r25,hi8(.Lsack_clear)
     ldi r22,3
     call ClearFields
-    ldi r24,1
-    sbrc r16,0
-    lsl r24
+    mov r24,r16
+    call GameBit
     lds r18,dead_players
     or r24,r18
     sts dead_players,r24
@@ -128,8 +142,8 @@ PlayerDeath:
     mul r16,r24
     movw r24,r0
     clr r1
-    subi r24,lo8(-120224)
-    sbci r25,hi8(-120224)
+    subi r24,lo8(-120196)
+    sbci r25,hi8(-120196)
     ret
 .Lsack_buffer:
     movw r22,r28

@@ -48,7 +48,7 @@ volatile u16 s240_frames,s240_x,s240_y;
 #endif
 u8 s240_address[3],s240_stride_lo,s240_stride_hi;
 #if GAUNTLET_WRAP_RENDERER
-u8 w_delta,w_head;
+u8 w_delta,w_head,w_groups;
 /* Wrapped world lines use a table-selected head; HUD always forces fine=0. */
 #define w_column s240_fine
 u16 w_mixer,w_entry_bg;
@@ -72,13 +72,13 @@ GAME_STATE u16 gauntlet_asset_crc;
 u8 level_marker_tile=248;
 static u8 cached_x=255,cached_y=255;
 static u8 sprite_count;
-static u8 sprite_cells[39];
+static u8 sprite_cells[60];
 #if !GAUNTLET_TAS_COMPAT
 extern u8 nes_cache_prefix;
 extern u8 plate_present;
 #endif
 /* Level-static palette tables avoid an SPI fetch on every composed frame. */
-static u8 hero_colors[17],hero_background[32];
+static u8 hero_colors[16],hero_background[32],hero_maps[16];
 static u8 hud_valid,hud_inventory;
 /* Cosmetic only: never serialized, counted by rendered gameplay updates. */
 static u8 join_notice;
@@ -370,7 +370,7 @@ extern u8 ProjectileRowMask(const u8 *source,u8 fx);
 extern void ProjectileSlots(u8 left,s16 top,u8 *slots);
 extern void ComposeProjectile(s16 px,s16 py);
 extern void DrawShots(u8 budget);
-_Static_assert(ENEMY_SHOT_COUNT==10 && HERO_ARROWS==126400UL && sizeof(Shot)==6,
+_Static_assert(ENEMY_SHOT_COUNT==10 && HERO_ARROWS==129536UL && sizeof(Shot)==6,
                "Assembly shot drawing layout");
 extern void HeroSlots(u16 px,u16 py,u8 height,u8 *slots);
 extern void Decimal(u8 *end,u16 value,u8 count);
@@ -719,11 +719,11 @@ static u8 __attribute__((noinline,optimize("tree-ter"))) LoadWorld(u16 requested
     player_x=block[5];player_y=block[6];level_marker_tile=block[8];
     /* Native hero frames come from HEROES.DAT. Preserve the only NES CHR
      * tile still used, then reuse that obsolete 8 KB dump for streamed voice. */
-    if(player_class>3||PlayerOtherClass()>3)return 16;
-    Read1((u16)SPECIAL_PALETTES+((u16)player_class*4+PlayerOtherClass())*94,block,94);
-    Write(HERO_PALETTES,block,88);
-    for(u8 i=0;i<6;++i){block[100+i*2]=block[88+i]>>4;block[101+i*2]=block[88+i]&15;}
-    Write(SPECIAL_MAPS,block+100,12);
+    if(player_class>3)return 16;
+    Read1((u16)SPECIAL_PALETTES,block,102);
+    Write(HERO_PALETTES,block,96);
+    for(u8 i=0;i<6;++i){block[108+i*2]=block[96+i]>>4;block[109+i*2]=block[96+i]&15;}
+    Write(SPECIAL_MAPS,block+108,12);
     Read(LEVEL_NES_CHR+0x5b0,block,16);Write(LEVEL_PLAYER_FRAMES,block,16);
     SpiCopy(SPECIAL_SOURCE,SPECIAL_BANK,SPECIAL_SIZE);
     strcpy_P((char *)block,PSTR("SPEECH.DAT"));
@@ -824,11 +824,13 @@ static void __attribute__((optimize("tree-ter"))) Prepare(void){
     w_delta=0;
     if(s240_x>272){
         column&=~1U;
-        u8 tile=s240_x>>3,phase=tile%3;
+        u8 tile=s240_x>>3,rem=63-tile,q=rem/3,r=rem%3;
+        u8 phase=r?3-r:0;
         w_delta=column-6;w_column=65-tile;
+        w_groups=rem?128-q:0;
         w_mixer=pgm_read_word(w_mixers+phase);
         w_head=phase*16+(s240_x&7)*2;
-        u8 entry=tile-34;
+        u8 entry=rem?r:3;
         w_entry_bg=pgm_read_word(w_entries+entry);
     }
     u16 stride=LEVEL_STRIDE+w_delta;
