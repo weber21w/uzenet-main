@@ -45,6 +45,9 @@ boot.add_argument('--boot-grants',action='store_true',default=None,help='Enable 
 boot.add_argument('--no-boot-grants',dest='boot_grants',action='store_false',help='Build a separate compatibility package without BL6 service')
 ap.add_argument('--single-slot-1m',action='store_true',help='Build a separate 1 MiB checkout without OTA')
 ap.add_argument('--coproc',action='store_true',help='Enable opt-in Uzenet coprocessor (CONFIG_UN_COPROC=y)')
+voice=ap.add_mutually_exclusive_group()
+voice.add_argument('--voice',dest='voice',action='store_true',default=None,help='Enable UzeNet Voice core (CONFIG_UN_VOICE=y; auto-enabled on --coproc when slot fits, i.e. 1 MiB or 2 MiB without --boot6)')
+voice.add_argument('--no-voice',dest='voice',action='store_false',help='Disable UzeNet Voice core (CONFIG_UN_VOICE=n)')
 ap.add_argument('--lan-room',action='store_true',help='Enable opt-in SoftAP local LAN room (CONFIG_UN_LAN_ROOM=y)')
 ap.add_argument('--unmux',action='store_true',help='Enable opt-in UMX1 multiplexed UDP tunnel (CONFIG_UN_MUX=y)')
 ap.add_argument('--boot6',action='store_true',help='Enable opt-in Bootloader 6 thin-client host (CONFIG_UN_BOOT6_HOST=y)')
@@ -201,6 +204,9 @@ lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_SMALL_ALLO
 config.write_text('\n'.join(lines)+'\nCONFIG_UN_SMALL_ALLOC=y\n')
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_COPROC' not in line]
 config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_COPROC=y' if args.coproc else '# CONFIG_UN_COPROC is not set')+'\n')
+voice_enabled=bool(args.coproc) and (args.voice if args.voice is not None else (args.single_slot_1m or not args.boot6))
+lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_VOICE' not in line]
+config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_VOICE=y' if voice_enabled else '# CONFIG_UN_VOICE is not set')+'\n')
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_LAN_ROOM' not in line]
 config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_LAN_ROOM=y' if args.lan_room else '# CONFIG_UN_LAN_ROOM is not set')+'\n')
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_MUX' not in line]

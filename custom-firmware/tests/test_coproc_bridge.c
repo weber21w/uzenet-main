@@ -331,6 +331,47 @@ int main(void) {
         feed_in(ping, sizeof(ping));
         un_service();
         assert(ucp_active);
+#ifdef CONFIG_UN_VOICE
+        /* 5b. Exercise COPROC_CMD_VOICE_* end-to-end over ucp_voice_io (LOOPBACK + DTMF + TICK + CLOSE) */
+        assert(ucp_ctx && ucp_ctx->plat.voice_io_fn != NULL);
+        {
+            uint8_t out_op = 0;
+            uint8_t out_buf[200];
+            uint16_t out_len = 0;
+            coproc_cmd_voice_open_t vo;
+            memset(&vo, 0, sizeof(vo));
+            vo.mode = UN_VOICE_MODE_LOOPBACK;
+            vo.uart_codec = UN_VOICE_CODEC_PCM8;
+            vo.net_codec = UN_VOICE_CODEC_PCM8;
+            vo.sample_div = 4u;
+            vo.cfg_flags = UN_VOICE_CFG_FULL_DUPLEX;
+            assert(ucp_ctx->plat.voice_io_fn(NULL, COPROC_CMD_VOICE_OPEN,
+                                             (const uint8_t *)&vo, (uint16_t)sizeof(vo),
+                                             &out_op, out_buf, (uint16_t)sizeof(out_buf), &out_len) == 0);
+            assert(out_op == COPROC_RSP_VOICE_STATUS && out_len == sizeof(coproc_rsp_voice_status_t));
+            coproc_rsp_voice_status_t st;
+            memcpy(&st, out_buf, sizeof(st));
+            assert(st.err_code == 0u && ucp_voice_ctx && ucp_voice_ctx->active);
+
+            coproc_cmd_voice_dtmf_t dt = { '5', UN_VOICE_DTMF_LOCAL, 100u };
+            assert(ucp_ctx->plat.voice_io_fn(NULL, COPROC_CMD_VOICE_DTMF,
+                                             (const uint8_t *)&dt, (uint16_t)sizeof(dt),
+                                             &out_op, out_buf, (uint16_t)sizeof(out_buf), &out_len) == 0);
+            assert(out_op == COPROC_RSP_VOICE_STATUS);
+
+            coproc_cmd_voice_tick_t vt = { 0u, 32u };
+            assert(ucp_ctx->plat.voice_io_fn(NULL, COPROC_CMD_VOICE_TICK,
+                                             (const uint8_t *)&vt, (uint16_t)sizeof(vt),
+                                             &out_op, out_buf, (uint16_t)sizeof(out_buf), &out_len) == 0);
+            assert(out_op == COPROC_RSP_VOICE_TICK && out_len == sizeof(coproc_rsp_voice_tick_t) + 32u);
+            assert((out_buf[0] & UN_VOICE_ST_RX_ACTIVE) != 0u);
+
+            assert(ucp_ctx->plat.voice_io_fn(NULL, COPROC_CMD_VOICE_CLOSE,
+                                             NULL, 0u,
+                                             &out_op, out_buf, (uint16_t)sizeof(out_buf), &out_len) == 0);
+            assert(out_op == COPROC_RSP_VOICE_STATUS && ucp_voice_ctx == NULL);
+        }
+#endif
         ucp_exit_locked();
         assert(!ucp_active);
     }

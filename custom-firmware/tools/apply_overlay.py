@@ -143,6 +143,7 @@ copies={
  'include/uzenet_coproc.h':'main/un/uzenet_coproc.h',
  'include/un_room_core.h':'main/un/un_room_core.h',
  'include/un_mux_core.h':'main/un/un_mux_core.h',
+ 'include/un_voice_core.h':'main/un/un_voice_core.h',
  'include/un_boot6_host.h':'main/un/un_boot6_host.h',
  'src/un_wire.c':'main/un/un_wire.c',
  'src/un_session.c':'main/un/un_session.c',
@@ -159,6 +160,7 @@ copies={
  'src/uzenet_coproc_cpu.c':'main/un/uzenet_coproc_cpu.c',
  'src/un_room_core.c':'main/un/un_room_core.c',
  'src/un_mux_core.c':'main/un/un_mux_core.c',
+ 'src/un_voice_core.c':'main/un/un_voice_core.c',
  'src/un_boot6_host.c':'main/un/un_boot6_host.c'}
 generated=[]
 manifest=tree/'.uzenet-overlay.json'

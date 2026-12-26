@@ -249,6 +249,20 @@ config UN_COPROC
         pathfind, LZ4, hash/TRNG, framebuffer/HAM4/RLE, VM/fibers, 6502/Z80).
         All large buffers are lazily allocated on entry and freed on EXIT.
 
+config UN_VOICE
+    bool "UzeNet Voice Coprocessor & Push-Voice core (un_voice_core)"
+    default n
+    depends on UN_ENABLE && UN_COPROC && (IDF_TARGET_ESP8266 || IDF_TARGET_ESP32C3)
+    help
+        Wires un_voice_core into the coprocessor (COPROC_CMD_VOICE_* and
+        VOICE_APU_TICK) and overrides the weak PA7 push-voice callbacks
+        (ue_voice_open_auto / ue_voice_write_cb / ue_voice_poll_push).
+        Lazily allocates un_voice_ctx_t (~4.6 KiB on ESP8266) only while
+        a voice session is active (0 B static DRAM). Costs ~11.2 KiB flash;
+        auto-enabled by build_firmware.py on --coproc profiles with room
+        (1 MiB single-slot or 2 MiB without --boot6) and opt-in via --voice
+        on full 2 MiB --coproc --boot6 OTA builds.
+
 config UN_LAN_ROOM
     bool "Opt-in SoftAP local LAN room host/join (AT+UNROOM)"
     default n

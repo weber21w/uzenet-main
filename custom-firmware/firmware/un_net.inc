@@ -167,6 +167,9 @@ static void un_net_close(void) {
         if(out_n>0)un_net_send(packet,(size_t)out_n,un_client.endpoint);
     }
     un_net_disconnect();
+#if defined(CONFIG_UN_COPROC) && defined(CONFIG_UN_VOICE)
+    ucp_voice_reset();
+#endif
     if(un_client_ready())uc_restart(&un_client);
     ug_reset(&un_game);ue_reset(&un_endpoint);
 }

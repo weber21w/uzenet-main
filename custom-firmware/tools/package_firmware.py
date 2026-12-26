@@ -240,7 +240,12 @@ def main():
                 raise SystemExit('BL6 boot transport missing: '+symbol)
     # Round admission is a host-tested prototype; the browser bridge header
     # is server-only. Neither belongs to the ESP firmware overlay.
-    prototypes = {'un_round.h', 'un_round.c', 'un_browser.h', 'un_voice_core.h', 'un_voice_core.c'}
+    prototypes = {'un_round.h', 'un_round.c', 'un_browser.h'}
+    voice_symbols = {'un_voice_open', 'un_voice_tick'}
+    if config.get('CONFIG_UN_VOICE') == 'y':
+        assert voice_symbols <= names, 'Voice core enabled but linked symbols are missing'
+    else:
+        assert not voice_symbols & names, 'Disabled voice core still consumes linked code/data'
     installed = {p: tree/'main/un'/p.name for folder in ('include','src')
                  for p in (ROOT/folder).glob('*') if p.is_file() and p.name not in prototypes}
     installed.update({ROOT/'firmware'/name: tree/'main/interface/uart'/name for name in ('un_esp.inc','un_coproc.inc','un_sys_ctl.inc','un_lan_room.inc','un_lan.inc','un_lan_page.h','un_net.inc','un_boot.inc','un_boot_browser.inc','un_boot6.inc','un_rx_filter.inc','un_network_bench.inc','un_beacon_trace.inc','un_link_liveness.inc','un_saved_link.inc','un_tls_session.inc','un_crash.inc')})
@@ -295,6 +300,7 @@ def main():
                   bootloader_service_enabled=config.get('CONFIG_UN_BOOT_STREAM')=='y',
                   relay_enabled=config.get('CONFIG_UN_RELAY')=='y',
                   coproc_enabled=config.get('CONFIG_UN_COPROC')=='y',
+                  voice_enabled=config.get('CONFIG_UN_VOICE')=='y',
                   uart0_fast_enabled=config.get('CONFIG_UN_UART0_FAST')=='y',
                   lan_room_enabled=config.get('CONFIG_UN_LAN_ROOM')=='y',
                   deferred_saved_link=deferred,

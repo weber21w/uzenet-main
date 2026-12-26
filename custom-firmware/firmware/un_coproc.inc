@@ -6,6 +6,16 @@
  * (no duplicate raw UDP stack). */
 #ifdef CONFIG_UN_COPROC
 #include "uzenet_coproc.h"
+#ifdef CONFIG_UN_VOICE
+#include "un_voice_core.h"
+#ifdef CONFIG_UN_RELAY
+#ifndef UN_NET_HOST_TEST
+#include "lwip/netdb.h"
+#else
+#include <netdb.h>
+#endif
+#endif
+#endif
 #include <stdlib.h>
 #include "esp_timer.h"
 #include "esp_heap_caps.h"
@@ -53,6 +63,396 @@ static uint16_t      ucp_uart_rx_hwm;
 static uint16_t      ucp_uart_rx_ovf;
 static uint16_t      ucp_flash_hits;
 static uint16_t      ucp_flash_misses;
+#ifdef CONFIG_UN_VOICE
+static un_voice_ctx_t *ucp_voice_ctx;
+#ifdef CONFIG_UN_RELAY
+static int                 ucp_voice_fd = -1;
+static struct sockaddr_in  ucp_voice_peer;
+static bool                ucp_voice_peer_valid;
+#endif
+
+#ifdef UN_COPROC_FLASH_CACHE_ESP8266
+static int ucp_flash_read(void *user, uint32_t off, uint8_t *dst, uint16_t len);
+#endif
+
+static uint32_t ucp_voice_now_ms(void) {
+    return (uint32_t)(esp_timer_get_time() / 1000u);
+}
+
+#ifdef CONFIG_UN_RELAY
+static uint32_t ucp_voice_fnv1a(const uint8_t *data, size_t n) {
+    uint32_t h = 2166136261u;
+    for (size_t i = 0u; i < n; ++i) { h ^= data[i]; h *= 16777619u; }
+    return h ? h : 1u;
+}
+#endif
+
+static void ucp_voice_reset(void) {
+#ifdef CONFIG_UN_RELAY
+    if (un_client_ready()) uc_set_voice_rx(&un_client, NULL, NULL);
+    if (ucp_voice_fd >= 0) {
+        close(ucp_voice_fd);
+        ucp_voice_fd = -1;
+    }
+    ucp_voice_peer_valid = false;
+    memset(&ucp_voice_peer, 0, sizeof(ucp_voice_peer));
+#endif
+    if (ucp_voice_ctx) {
+        un_voice_close(ucp_voice_ctx);
+        free(ucp_voice_ctx);
+        ucp_voice_ctx = NULL;
+    }
+}
+
+static void ucp_voice_send_udp(void *user, const uint8_t *pkt, uint16_t len) {
+    (void)user;
+    if (!ucp_voice_ctx || !ucp_voice_ctx->active || !pkt || !len) return;
+#ifdef CONFIG_UN_RELAY
+    if (ucp_voice_ctx->mode == UN_VOICE_MODE_UZENET_SESSION) {
+        if (un_client_ready() && un_client.state >= UC_WAITING && un_client.state <= UC_READY) {
+            uint8_t rec[UV3_VOICE_MAX_REC];
+            uint8_t rlen = uv3_pack_voice_from_uv(pkt, len, rec);
+            if (rlen) (void)uc_voice_queue(&un_client, rec, rlen, un_now());
+        }
+        return;
+    }
+    if (ucp_voice_fd >= 0 && ucp_voice_peer_valid) {
+        (void)sendto(ucp_voice_fd, pkt, len, 0,
+                     (struct sockaddr *)&ucp_voice_peer, sizeof(ucp_voice_peer));
+    }
+#endif
+}
+
+#ifdef CONFIG_UN_RELAY
+static bool ucp_voice_resolve_peer(const char *host, uint16_t port) {
+    struct sockaddr_in sa;
+    memset(&sa, 0, sizeof(sa));
+    sa.sin_family = AF_INET;
+    sa.sin_port = htons(port);
+    if (!host || !host[0] || !port) return false;
+    uint32_t ip = (uint32_t)inet_addr(host);
+    if (ip != INADDR_NONE) {
+        sa.sin_addr.s_addr = ip;
+        ucp_voice_peer = sa;
+        return true;
+    }
+    struct addrinfo hints, *res = NULL;
+    memset(&hints, 0, sizeof(hints));
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_DGRAM;
+    if (getaddrinfo(host, NULL, &hints, &res) == 0 && res) {
+        memcpy(&sa.sin_addr, &((struct sockaddr_in *)res->ai_addr)->sin_addr, sizeof(sa.sin_addr));
+        freeaddrinfo(res);
+        ucp_voice_peer = sa;
+        return true;
+    }
+    if (res) freeaddrinfo(res);
+    return false;
+}
+
+static void ucp_voice_poll_udp(uint32_t now_ms) {
+    if (!ucp_voice_ctx || !ucp_voice_ctx->active || ucp_voice_fd < 0) return;
+    uint8_t pkt[UN_VOICE_UDP_MAX_PKT];
+    for (unsigned budget = 0u; budget < 8u; ++budget) {
+        struct sockaddr_in from;
+        socklen_t flen = (socklen_t)sizeof(from);
+        int n = recvfrom(ucp_voice_fd, pkt, sizeof(pkt), 0,
+                         (struct sockaddr *)&from, &flen);
+        if (n <= 0) break;
+        if (!ucp_voice_peer_valid && ucp_voice_ctx->mode == UN_VOICE_MODE_P2P_UDP) {
+            ucp_voice_peer = from;
+            ucp_voice_peer_valid = true;
+            ucp_voice_ctx->remote_port = ntohs(from.sin_port);
+        }
+        un_voice_rx_udp(ucp_voice_ctx, pkt, (uint16_t)n, now_ms);
+    }
+}
+
+static void ucp_voice_on_rx(void *user, const uint8_t *rec, uint8_t len, uint32_t now) {
+    (void)user;
+    if (!ucp_voice_ctx || !ucp_voice_ctx->active) return;
+    uint8_t uv_pkt[UN_VOICE_UDP_MAX_PKT];
+    uint16_t uv_len = uv3_unpack_voice_to_uv(rec, len, ucp_voice_ctx->room_id,
+                                             uv_pkt, (uint16_t)sizeof(uv_pkt));
+    if (uv_len) un_voice_rx_udp(ucp_voice_ctx, uv_pkt, uv_len, now);
+}
+
+uint8_t ue_voice_open_auto(UrClient *c, uint32_t now) {
+    (void)now;
+    if (!c) return 0u;
+    ucp_voice_reset();
+    ucp_voice_ctx = (un_voice_ctx_t *)calloc(1, sizeof(*ucp_voice_ctx));
+    if (!ucp_voice_ctx) return 0u;
+    {
+#ifdef UN_COPROC_FLASH_CACHE_ESP8266
+        un_voice_plat_t pl = { NULL, ucp_voice_send_udp, ucp_flash_read };
+#else
+        un_voice_plat_t pl = { NULL, ucp_voice_send_udp, NULL };
+#endif
+        un_voice_init(ucp_voice_ctx, &pl);
+    }
+    uint32_t room_id = ucp_voice_fnv1a(c->match, sizeof(c->match));
+    uc_set_voice_rx(c, ucp_voice_on_rx, NULL);
+    un_voice_open(ucp_voice_ctx, UN_VOICE_MODE_UZENET_SESSION,
+                  UN_VOICE_CODEC_ADPCM4, UN_VOICE_CODEC_ADPCM4,
+                  4u, (uint8_t)(UN_VOICE_CFG_FULL_DUPLEX | UN_VOICE_CFG_MIX_MULTI | UN_VOICE_CFG_TX_VAD),
+                  room_id, c->peer, 0u, 0u);
+    return 1u;
+}
+
+void ue_voice_write_cb(UrClient *c, const uint8_t *p, uint8_t n, uint32_t now) {
+    (void)c;
+    if (!ucp_voice_ctx || !ucp_voice_ctx->active || !p || !n) return;
+    (void)un_voice_tick(ucp_voice_ctx, p[0], 0u, p + 1u, (uint8_t)(n - 1u), NULL, NULL, NULL, 0u, now);
+}
+
+uint8_t ue_voice_poll_push(UrClient *c, uint8_t out[24], uint32_t now) {
+    (void)c;
+    if (!ucp_voice_ctx || !ucp_voice_ctx->active) return 0u;
+    uint8_t st = 0u, talkers = 0u;
+    uint8_t rx_n = un_voice_tick(ucp_voice_ctx, 0u, 22u, NULL, 0u, &st, &talkers, out + 2u, 22u, now);
+    out[0] = st;
+    out[1] = talkers;
+    return (uint8_t)(2u + rx_n);
+}
+#endif
+
+static void ucp_voice_fill_status(coproc_rsp_voice_status_t *st, uint8_t err) {
+    memset(st, 0, sizeof(*st));
+    st->err_code = err;
+    if (ucp_voice_ctx && ucp_voice_ctx->active) {
+        st->call_state = ucp_voice_ctx->call_state;
+        st->peer_count = un_voice_active_peer_count(ucp_voice_ctx, ucp_voice_now_ms());
+        st->uart_codec = ucp_voice_ctx->uart_codec;
+        st->local_port = ucp_voice_ctx->local_port;
+        st->sample_div = ucp_voice_ctx->sample_div;
+    }
+}
+
+static int ucp_voice_io(void *user, uint8_t opcode,
+                        const uint8_t *payload, uint16_t len,
+                        uint8_t *out_opcode,
+                        uint8_t *out_buf, uint16_t out_cap,
+                        uint16_t *out_len) {
+    (void)user;
+    if (!out_opcode || !out_buf || !out_len) return -1;
+    *out_len = 0u;
+    uint32_t now_ms = ucp_voice_now_ms();
+    switch (opcode) {
+        case COPROC_CMD_VOICE_OPEN: {
+            coproc_cmd_voice_open_t cmd;
+            coproc_rsp_voice_status_t st;
+            uint16_t bound_port = 0u;
+            if (len < sizeof(cmd) || out_cap < sizeof(st)) return -1;
+            memcpy(&cmd, payload, sizeof(cmd));
+            if ((uint16_t)(sizeof(cmd) + cmd.host_len) > len) return -1;
+            ucp_voice_reset();
+            ucp_voice_ctx = (un_voice_ctx_t *)calloc(1, sizeof(*ucp_voice_ctx));
+            if (!ucp_voice_ctx) {
+                ucp_voice_fill_status(&st, 1u);
+                memcpy(out_buf, &st, sizeof(st));
+                *out_opcode = COPROC_RSP_VOICE_STATUS; *out_len = (uint16_t)sizeof(st);
+                return 0;
+            }
+            {
+#ifdef UN_COPROC_FLASH_CACHE_ESP8266
+                un_voice_plat_t pl = { NULL, ucp_voice_send_udp, ucp_flash_read };
+#else
+                un_voice_plat_t pl = { NULL, ucp_voice_send_udp, NULL };
+#endif
+                un_voice_init(ucp_voice_ctx, &pl);
+            }
+            if (cmd.mode == UN_VOICE_MODE_UZENET_SESSION) {
+#ifdef CONFIG_UN_RELAY
+                if (un_client_ready()) {
+                    if (cmd.room_id == 0u) {
+                        cmd.room_id = (un_client.state >= UC_BINDING)
+                                          ? ucp_voice_fnv1a(un_client.match, sizeof(un_client.match))
+                                          : 0x554E5631u;
+                    }
+                    if (cmd.peer_id == 0u && un_client.state >= UC_BINDING) {
+                        cmd.peer_id = un_client.peer;
+                    }
+                    uc_set_voice_rx(&un_client, ucp_voice_on_rx, NULL);
+                }
+#endif
+            } else if (cmd.mode != UN_VOICE_MODE_LOOPBACK) {
+#ifdef CONFIG_UN_RELAY
+                if (ucp_stopped_wifi) {
+                    ucp_voice_reset();
+                    ucp_voice_fill_status(&st, 2u);
+                    memcpy(out_buf, &st, sizeof(st));
+                    *out_opcode = COPROC_RSP_VOICE_STATUS; *out_len = (uint16_t)sizeof(st);
+                    return 0;
+                }
+                int fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+                if (fd < 0) {
+                    ucp_voice_reset();
+                    ucp_voice_fill_status(&st, 2u);
+                    memcpy(out_buf, &st, sizeof(st));
+                    *out_opcode = COPROC_RSP_VOICE_STATUS; *out_len = (uint16_t)sizeof(st);
+                    return 0;
+                }
+                {
+                    int reuse = 1;
+                    (void)setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
+                }
+                {
+                    int fl = fcntl(fd, F_GETFL, 0);
+                    if (fl >= 0) (void)fcntl(fd, F_SETFL, fl | O_NONBLOCK);
+                }
+                struct sockaddr_in sa;
+                socklen_t salen = (socklen_t)sizeof(sa);
+                memset(&sa, 0, sizeof(sa));
+                sa.sin_family = AF_INET;
+                sa.sin_addr.s_addr = htonl(INADDR_ANY);
+                sa.sin_port = htons(cmd.local_port);
+                if (bind(fd, (struct sockaddr *)&sa, sizeof(sa)) != 0) {
+                    close(fd);
+                    ucp_voice_reset();
+                    ucp_voice_fill_status(&st, 3u);
+                    memcpy(out_buf, &st, sizeof(st));
+                    *out_opcode = COPROC_RSP_VOICE_STATUS; *out_len = (uint16_t)sizeof(st);
+                    return 0;
+                }
+                ucp_voice_fd = fd;
+                if (getsockname(fd, (struct sockaddr *)&sa, &salen) == 0) {
+                    bound_port = ntohs(sa.sin_port);
+                } else {
+                    bound_port = cmd.local_port;
+                }
+                if (cmd.host_len > 0u) {
+                    char host[128];
+                    uint8_t copy_n = cmd.host_len < (sizeof(host) - 1u)
+                                         ? cmd.host_len
+                                         : (uint8_t)(sizeof(host) - 1u);
+                    memcpy(host, payload + sizeof(cmd), copy_n);
+                    host[copy_n] = '\0';
+                    ucp_voice_peer_valid = ucp_voice_resolve_peer(host, cmd.remote_port);
+                }
+#else
+                ucp_voice_reset();
+                ucp_voice_fill_status(&st, 2u);
+                memcpy(out_buf, &st, sizeof(st));
+                *out_opcode = COPROC_RSP_VOICE_STATUS; *out_len = (uint16_t)sizeof(st);
+                return 0;
+#endif
+            } else {
+                bound_port = cmd.local_port;
+            }
+            un_voice_open(ucp_voice_ctx, cmd.mode, cmd.uart_codec, cmd.net_codec,
+                          cmd.sample_div, cmd.cfg_flags, cmd.room_id, cmd.peer_id,
+                          bound_port, cmd.remote_port);
+            ucp_voice_fill_status(&st, 0u);
+            memcpy(out_buf, &st, sizeof(st));
+            *out_opcode = COPROC_RSP_VOICE_STATUS; *out_len = (uint16_t)sizeof(st);
+            return 0;
+        }
+        case COPROC_CMD_VOICE_CLOSE: {
+            coproc_rsp_voice_status_t st;
+            if (out_cap < sizeof(st)) return -1;
+            ucp_voice_reset();
+            ucp_voice_fill_status(&st, 0u);
+            memcpy(out_buf, &st, sizeof(st));
+            *out_opcode = COPROC_RSP_VOICE_STATUS; *out_len = (uint16_t)sizeof(st);
+            return 0;
+        }
+        case COPROC_CMD_VOICE_CTRL: {
+            coproc_cmd_voice_ctrl_t cmd;
+            coproc_rsp_voice_status_t st;
+            if (len < sizeof(cmd) || out_cap < sizeof(st)) return -1;
+            memcpy(&cmd, payload, sizeof(cmd));
+            if (ucp_voice_ctx && ucp_voice_ctx->active) {
+                un_voice_ctrl(ucp_voice_ctx, cmd.tx_gain, cmd.rx_gain, cmd.ctrl_flags, cmd.mute_peer_mask);
+                if (len >= sizeof(cmd) + 1u) un_voice_set_fx(ucp_voice_ctx, payload[sizeof(cmd)]);
+                if (len >= sizeof(cmd) + 1u + UN_VOICE_MAX_PEERS)
+                    un_voice_set_peer_gains(ucp_voice_ctx, payload + sizeof(cmd) + 1u);
+                ucp_voice_fill_status(&st, 0u);
+            } else ucp_voice_fill_status(&st, 4u);
+            memcpy(out_buf, &st, sizeof(st));
+            *out_opcode = COPROC_RSP_VOICE_STATUS; *out_len = (uint16_t)sizeof(st);
+            return 0;
+        }
+        case COPROC_CMD_VOICE_CLIP: {
+            coproc_cmd_voice_clip_t cmd;
+            coproc_rsp_voice_status_t st;
+            if (len < sizeof(cmd) || out_cap < sizeof(st)) return -1;
+            memcpy(&cmd, payload, sizeof(cmd));
+            if (ucp_voice_ctx && ucp_voice_ctx->active) {
+                un_voice_clip(ucp_voice_ctx, cmd.flash_off, cmd.byte_len, cmd.codec, cmd.gain, cmd.flags);
+                ucp_voice_fill_status(&st, 0u);
+            } else ucp_voice_fill_status(&st, 4u);
+            memcpy(out_buf, &st, sizeof(st));
+            *out_opcode = COPROC_RSP_VOICE_STATUS; *out_len = (uint16_t)sizeof(st);
+            return 0;
+        }
+        case COPROC_CMD_VOICE_DTMF: {
+            coproc_cmd_voice_dtmf_t cmd;
+            coproc_rsp_voice_status_t st;
+            if (len < sizeof(cmd) || out_cap < sizeof(st)) return -1;
+            memcpy(&cmd, payload, sizeof(cmd));
+            if (ucp_voice_ctx && ucp_voice_ctx->active) {
+                un_voice_dtmf(ucp_voice_ctx, cmd.tone_id, cmd.duration_ms, cmd.flags);
+                ucp_voice_fill_status(&st, 0u);
+            } else ucp_voice_fill_status(&st, 4u);
+            memcpy(out_buf, &st, sizeof(st));
+            *out_opcode = COPROC_RSP_VOICE_STATUS; *out_len = (uint16_t)sizeof(st);
+            return 0;
+        }
+        case COPROC_CMD_VOICE_STATUS: {
+            coproc_rsp_voice_status_t st;
+            if (out_cap < sizeof(st)) return -1;
+#ifdef CONFIG_UN_RELAY
+            ucp_voice_poll_udp(now_ms);
+#endif
+            ucp_voice_fill_status(&st, (ucp_voice_ctx && ucp_voice_ctx->active) ? 0u : 4u);
+            memcpy(out_buf, &st, sizeof(st));
+            *out_opcode = COPROC_RSP_VOICE_STATUS; *out_len = (uint16_t)sizeof(st);
+            return 0;
+        }
+        case COPROC_CMD_VOICE_DIAL: {
+            coproc_rsp_voice_dial_t rsp;
+            if (out_cap < sizeof(rsp)) return -1;
+            memset(&rsp, 0, sizeof(rsp));
+            rsp.err_code = 1u;
+            rsp.call_state = 5u;
+            memcpy(out_buf, &rsp, sizeof(rsp));
+            *out_opcode = COPROC_RSP_VOICE_DIAL; *out_len = (uint16_t)sizeof(rsp);
+            return 0;
+        }
+        case COPROC_CMD_VOICE_TICK: {
+            coproc_cmd_voice_tick_t cmd;
+            coproc_rsp_voice_tick_t rsp;
+            uint8_t rx_n = 0u;
+            uint16_t tx_len;
+            uint8_t max_rx;
+            if (len < sizeof(cmd) || out_cap < sizeof(rsp)) return -1;
+            memcpy(&cmd, payload, sizeof(cmd));
+#ifdef CONFIG_UN_RELAY
+            ucp_voice_poll_udp(now_ms);
+#endif
+            tx_len = (uint16_t)(len - sizeof(cmd));
+            if (tx_len > UN_VOICE_MAX_UART_DATA) tx_len = UN_VOICE_MAX_UART_DATA;
+            memset(&rsp, 0, sizeof(rsp));
+            max_rx = (out_cap - sizeof(rsp) > UN_VOICE_MAX_UART_DATA)
+                         ? (uint8_t)UN_VOICE_MAX_UART_DATA
+                         : (uint8_t)(out_cap - sizeof(rsp));
+            if (ucp_voice_ctx && ucp_voice_ctx->active) {
+                rx_n = un_voice_tick(ucp_voice_ctx, cmd.flags, cmd.rx_want,
+                                     payload + sizeof(cmd), (uint8_t)tx_len,
+                                     &rsp.status, &rsp.talkers,
+                                     out_buf + sizeof(rsp), max_rx, now_ms);
+            }
+            memcpy(out_buf, &rsp, sizeof(rsp));
+            *out_opcode = COPROC_RSP_VOICE_TICK;
+            *out_len = (uint16_t)(sizeof(rsp) + rx_n);
+            return 0;
+        }
+        default:
+            return -1;
+    }
+}
+#endif /* CONFIG_UN_VOICE */
 
 static uint32_t ucp_us(void *user) {
     (void)user;
@@ -782,6 +1182,9 @@ static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, uint8_t mem_mode)
 #ifdef CONFIG_UN_MUX
     plat.umx_io_fn = ucp_umx_io;
 #endif
+#ifdef CONFIG_UN_VOICE
+    plat.voice_io_fn = ucp_voice_io;
+#endif
     plat.clock_io_fn = ucp_clock_io;
     plat.fw_info_fn = ucp_fw_info;
     plat.diag_page_fn = ucp_diag_page;
@@ -840,6 +1243,9 @@ static void ucp_pa7_poll_locked(void) {
 }
 
 static void ucp_exit_locked(void) {
+#ifdef CONFIG_UN_VOICE
+    ucp_voice_reset();
+#endif
     ucp_pa7_release();
     ucp_vm_net_close();
     if (ucp_ctx) {
