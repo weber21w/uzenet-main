@@ -641,62 +641,18 @@ static uint8_t cp_reset_st2_vm(void) {
     return 1u;
 }
 
-static uint8_t cp_try_open(uint16_t arena_bytes, uint8_t open_flags) {
-    uint8_t op[8] = {
-        0u, 0u, 0u, 0u,
-        (uint8_t)(arena_bytes & 0xFFu), (uint8_t)(arena_bytes >> 8),
-        open_flags, 0u
-    };
-    uint8_t sreg = SREG;
-    cli();
-    while (UCSR0A & _BV(RXC0)) (void)UDR0;
-    ucp_avr_rx_reset(&g_rx);
-    uint8_t seq = cp_next_seq();
-    ucp_avr_tx_frame(COPROC_CMD_PING, seq, 0u, op, 8u, cp_put, 0);
-    uint8_t ok = cp_wait_rsp(COPROC_RSP_PONG, seq);
-    SREG = sreg;
-    return ok;
-}
-
 static uint8_t ust2_coproc_init(void) {
     ucp_avr_rx_init(&g_rx, g_rx_buf, UST2_RX_CAP);
     SetRenderingParameters(FIRST_RENDER_LINE, 0u);
     g_video_off = 1u;
 
-    ucp_boot_release_pins();
-    ucp_boot_uart_break();
-    ucp_boot_set_uart(185u, 0u); /* 9600 baud */
-
-    /* Only ~12.8 KiB arena needed — fits in 16K/32K/48K with Wi-Fi active! */
-    if (!cp_try_open(32768u, 0u)) {
-        if (!cp_try_open(16384u, 0u)) {
-            if (!cp_try_open(32768u, COPROC_OPEN_FLAG_BORROW_NET)) {
-                g_init_err = 1u;
-                SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
-                g_video_off = 0u;
-                return 0u;
-            }
-        }
-    }
-
-    {
-        uint8_t seq = cp_next_seq();
-        ucp_avr_set_baud(seq, 1789772ul, COPROC_FLAG_NO_ACK | COPROC_FLAG_NO_CRC, cp_put, 0);
-        ucp_boot_tx_flush();
-        _delay_ms(4);
-        ucp_boot_set_uart(1u, 1u); /* 1789772 baud (U2X=1, UBRR=1) */
-        uint8_t pong_ok = 0u;
-        for (uint8_t tries = 0u; tries < 4u && !pong_ok; tries++) {
-            uint8_t pseq = cp_next_seq();
-            ucp_avr_ping(pseq, COPROC_FLAG_NO_CRC, cp_put, 0);
-            if (cp_wait_rsp(COPROC_RSP_PONG, pseq)) pong_ok = 1u;
-        }
-        if (!pong_ok) {
-            g_init_err = 3u;
-            SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
-            g_video_off = 0u;
-            return 0u;
-        }
+    ucp_boot_pong_t pong;
+    uint8_t br = ucp_boot_open(UCP_BAUD_1790K, 16u, 48u, COPROC_OPEN_FLAG_AUTO_BORROW, &pong);
+    if (br != UCP_BOOT_OK) {
+        g_init_err = br;
+        SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+        g_video_off = 0u;
+        return 0u;
     }
 
     if (!cp_send_cmd(COPROC_CMD_ARENA_RESET, 0, 0u, COPROC_RSP_ACK)) {
