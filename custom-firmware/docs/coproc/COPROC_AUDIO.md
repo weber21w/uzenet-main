@@ -16,7 +16,7 @@ All APU DRAM is dynamically allocated on `COPROC_CMD_APU_CONFIG` (`1..32` voices
 |---:|---|---|
 | `0x78` | `APU_CONFIG` | Allocate `1..32` voices, set sample rate (`15734` default), stereo/soft-clip/LUT curve flags, or free APU DRAM |
 | `0x79` | `APU_WRITE` | Execute a packed batch of `COPROC_APU_W_*` register/control writes |
-| `0x7A` | `APU_RENDER` | Mix `N` samples → replies `COPROC_RSP_APU_PCM (0xF0)` (8-bit PCM or ADPCM stream ready for AVR Timer2/PWM ring) |
+| `0x7A` | `APU_RENDER` | Mix `N` samples → replies `COPROC_RSP_APU_PCM (0xF0)` (8-bit PCM, ADPCM4/2, or native 8-bit Q6 SPC700 BRR4 stream `COPROC_APU_OUT_MONO_BRR4_8` at `9 B / 16 samples` ready for AVR Timer2/PWM ring) |
 | `0x7B` | `APU_SAMPLE_MAP` | Register up to `64` samples (`sample_id 0..63`) residing in an arena slot **or directly in 4 MiB ESP Flash** (`COPROC_APU_SAMP_FLASH`) with loop & unsigned/4-bit flags |
 | `0x7C` | `APU_SPATIAL` | Update 2D/3D listener/emitter positions to drive automatic APU voice volume & stereo pan |
 | `0x7D` | `APU_MMIO_BIND` | Bind guest CPU memory/Z80-I/O writes (up to `16` rules) directly to APU voices — supports both direct linear writes and stateful decoders (`MODE_SN76489` latch/nibble PSG, `MODE_AY8910` index/data PSG, `MODE_LO_HI` 11/12-bit period pairs) for zero-AVR-overhead retro sound chips |

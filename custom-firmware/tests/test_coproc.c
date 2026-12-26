@@ -5441,7 +5441,99 @@ int main(void) {
         ctx.plat.vm_net_fn = NULL;
     }
 
+    /* 65. Native 8-bit Q6 SPC700 BRR4 streaming output (COPROC_APU_OUT_MONO_BRR4_8 = 7) */
+    {
+        static const int8_t k_a1[4] = { 0, 60, 122, 115 };
+        static const int8_t k_a2[4] = { 0,  0, -60, -52 };
+        uint8_t ref_u8[128];
+        uint8_t dec_u8[128];
+
+        /* Render 128 samples (two 64-sample chunks) of a ~440Hz sine wave as MONO_U8 reference */
+        coproc_cmd_apu_config_t acfg; memset(&acfg, 0, sizeof(acfg));
+        acfg.num_voices = 2; acfg.out_fmt = COPROC_APU_OUT_MONO_U8;
+        acfg.out_rate = 15734; acfg.oversample = 1;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_CONFIG, 50, 0, &acfg, sizeof(acfg));
+        assert(env.last_op == COPROC_RSP_ACK);
+        coproc_apu_op_trigger_t tr; memset(&tr, 0, sizeof(tr));
+        tr.op = COPROC_APU_W_TRIGGER; tr.voice = 0; tr.src_mode = COPROC_APU_SRC_SINE;
+        tr.vol = 200; tr.pan = 0; tr.phase_inc = 0x07290000u;
+        tr.gate_flags = COPROC_APU_GATE_ON | COPROC_APU_GATE_RST_PHASE | COPROC_APU_GATE_RST_ENV;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 51, 0, &tr, sizeof(tr));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        coproc_cmd_apu_render_t arend = { 64, 0xFF, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 52, 0, &arend, sizeof(arend));
+        assert(env.last_op == COPROC_RSP_APU_PCM && env.last_len == sizeof(coproc_rsp_apu_pcm_t) + 64u);
+        memcpy(ref_u8, env.last_data + sizeof(coproc_rsp_apu_pcm_t), 64u);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 53, 0, &arend, sizeof(arend));
+        assert(env.last_op == COPROC_RSP_APU_PCM && env.last_len == sizeof(coproc_rsp_apu_pcm_t) + 64u);
+        memcpy(ref_u8 + 64, env.last_data + sizeof(coproc_rsp_apu_pcm_t), 64u);
+        uint8_t min_ref = 255u, max_ref = 0u;
+        for (int i = 0; i < 128; i++) {
+            if (ref_u8[i] < min_ref) min_ref = ref_u8[i];
+            if (ref_u8[i] > max_ref) max_ref = ref_u8[i];
+        }
+        assert(min_ref < 90u && max_ref > 165u);
+
+        /* Render identical signal as MONO_BRR4_8 across two 64-sample chunks (36 B each) */
+        acfg.out_fmt = COPROC_APU_OUT_MONO_BRR4_8;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_CONFIG, 54, 0, &acfg, sizeof(acfg));
+        assert(env.last_op == COPROC_RSP_ACK);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 55, 0, &tr, sizeof(tr));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        int32_t ds1 = 0, ds2 = 0;
+        for (int chunk = 0; chunk < 2; chunk++) {
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, (uint8_t)(56 + chunk), 0, &arend, sizeof(arend));
+            assert(env.last_op == COPROC_RSP_APU_PCM);
+            assert(env.last_len == sizeof(coproc_rsp_apu_pcm_t) + 36u);
+            const uint8_t *blk = env.last_data + sizeof(coproc_rsp_apu_pcm_t);
+            for (int b = 0; b < 4; b++) {
+                uint8_t hdr = blk[b * 9];
+                uint8_t f = hdr & 0x03u;
+                uint8_t step4 = hdr & 0xFCu;
+                assert(step4 == 0x04u || step4 == 0x08u || step4 == 0x10u || step4 == 0x20u || step4 == 0x40u);
+                int32_t step = (int32_t)(step4 >> 2);
+                for (int s = 0; s < 16; s++) {
+                    uint8_t nb = blk[b * 9 + 1 + (s >> 1)];
+                    int32_t q = (s & 1) ? (int32_t)(nb & 0x0Fu) : (int32_t)(nb >> 4);
+                    if (q >= 8) q -= 16;
+                    int32_t v = ((int32_t)k_a1[f] * ds1 + (int32_t)k_a2[f] * ds2 + (q * step * 64)) >> 6;
+                    if (v > 127) v = 127; else if (v < -128) v = -128;
+                    ds2 = ds1; ds1 = v;
+                    dec_u8[chunk * 64 + b * 16 + s] = (uint8_t)((uint8_t)v ^ 0x80u);
+                }
+            }
+        }
+        int32_t sum_abs_err = 0;
+        for (int i = 0; i < 128; i++) {
+            int32_t d = (int32_t)dec_u8[i] - (int32_t)ref_u8[i];
+            if (d < 0) d = -d;
+            sum_abs_err += d;
+        }
+        assert(sum_abs_err < 128 * 3); /* < 3 LSB average error across 128 samples */
+
+        /* Non-multiple-of-16 sample count pads cleanly to ceil(37/16)*9 = 27 B */
+        coproc_cmd_apu_render_t arend_odd = { 37, 0xFF, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 58, 0, &arend_odd, sizeof(arend_odd));
+        assert(env.last_op == COPROC_RSP_APU_PCM);
+        assert(env.last_len == sizeof(coproc_rsp_apu_pcm_t) + 27u);
+
+        /* Silence renders cleanly to 0x80 without limit-cycle oscillation */
+        coproc_cmd_apu_config_t acfg_free; memset(&acfg_free, 0, sizeof(acfg_free));
+        acfg_free.flags = COPROC_APU_FLAG_FREE;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_CONFIG, 59, 0, &acfg_free, sizeof(acfg_free));
+        assert(env.last_op == COPROC_RSP_ACK);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_CONFIG, 60, 0, &acfg, sizeof(acfg));
+        assert(env.last_op == COPROC_RSP_ACK);
+        coproc_cmd_apu_render_t arend_sil = { 16, 0xFF, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 61, 0, &arend_sil, sizeof(arend_sil));
+        assert(env.last_op == COPROC_RSP_APU_PCM && env.last_len == sizeof(coproc_rsp_apu_pcm_t) + 9u);
+        const uint8_t *sblk = env.last_data + sizeof(coproc_rsp_apu_pcm_t);
+        for (int k = 1; k < 9; k++) assert(sblk[k] == 0u);
+    }
+
     coproc_ctx_free(&ctx);
-    printf("test_coproc: all 64 suites passed\n");
+    printf("test_coproc: all 65 suites passed\n");
     return 0;
 }
