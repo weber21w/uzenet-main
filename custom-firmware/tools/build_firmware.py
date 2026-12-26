@@ -46,13 +46,15 @@ boot.add_argument('--no-boot-grants',dest='boot_grants',action='store_false',hel
 ap.add_argument('--single-slot-1m',action='store_true',help='Build a separate 1 MiB checkout without OTA')
 ap.add_argument('--coproc',action='store_true',help='Enable opt-in Uzenet coprocessor (CONFIG_UN_COPROC=y)')
 voice=ap.add_mutually_exclusive_group()
-voice.add_argument('--voice',dest='voice',action='store_true',default=None,help='Enable UzeNet Voice core (CONFIG_UN_VOICE=y; auto-enabled on --coproc when slot fits, i.e. 1 MiB or 2 MiB without --boot6)')
+voice.add_argument('--voice',dest='voice',action='store_true',default=None,help='Enable UzeNet Voice core (CONFIG_UN_VOICE=y; default on --coproc builds)')
 voice.add_argument('--no-voice',dest='voice',action='store_false',help='Disable UzeNet Voice core (CONFIG_UN_VOICE=n)')
 ap.add_argument('--lan-room',action='store_true',help='Enable opt-in SoftAP local LAN room (CONFIG_UN_LAN_ROOM=y)')
 ap.add_argument('--unmux',action='store_true',help='Enable opt-in UMX1 multiplexed UDP tunnel (CONFIG_UN_MUX=y)')
 ap.add_argument('--boot6',action='store_true',help='Enable opt-in Bootloader 6 thin-client host (CONFIG_UN_BOOT6_HOST=y)')
 ap.add_argument('--uart0-fast',action='store_true',help='Enable opt-in clean-room IRAM high-baud UART0 driver + PHY lock & TCP ping-pong (CONFIG_UN_UART0_FAST=y)')
-ap.add_argument('--no-ipv6',action='store_true',help='Disable LwIP IPv6 (~15.9 KiB flash saved; opt-in so AT-only programs keep IPv6 by default)')
+ipv6=ap.add_mutually_exclusive_group()
+ipv6.add_argument('--no-ipv6',dest='no_ipv6',action='store_true',default=None,help='Disable IPv6 runtime via ABI-safe CONFIG_UN_NO_IPV6 (~14.5 KiB flash reclaimed; default with --coproc so voice fits in 2 MiB OTA)')
+ipv6.add_argument('--ipv6',dest='no_ipv6',action='store_false',help='Retain full IPv6/ND6/MLD6 runtime even with --coproc')
 ap.add_argument('--slim-tls',action='store_true',default=None,help='Trim unused mbedTLS server/PSK/DHE/renegotiation suites while keeping full TLS 1.2 mutual-auth client (auto-enabled with --coproc)')
 ap.add_argument('--full-tls',dest='slim_tls',action='store_false',help='Retain all stock mbedTLS server/PSK/DHE ciphersuites')
 ap.add_argument('--lan-terminal',action='store_true',help='Isolated opt-in LAN UART terminal candidate; requires --output')
@@ -204,7 +206,7 @@ lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_SMALL_ALLO
 config.write_text('\n'.join(lines)+'\nCONFIG_UN_SMALL_ALLOC=y\n')
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_COPROC' not in line]
 config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_COPROC=y' if args.coproc else '# CONFIG_UN_COPROC is not set')+'\n')
-voice_enabled=bool(args.coproc) and (args.voice if args.voice is not None else (args.single_slot_1m or not args.boot6))
+voice_enabled=bool(args.coproc) and (args.voice if args.voice is not None else True)
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_VOICE' not in line]
 config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_VOICE=y' if voice_enabled else '# CONFIG_UN_VOICE is not set')+'\n')
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_LAN_ROOM' not in line]
@@ -323,10 +325,10 @@ if slim_tls:
     lines.extend(k+'=y' for k in slim_enable)
     lines.extend('# '+k+' is not set' for k in slim_disable)
     config.write_text('\n'.join(lines)+'\n')
-if args.no_ipv6:
-    lines=[line for line in config.read_text().splitlines() if not (line.startswith('CONFIG_LWIP_IPV6') or line.startswith('# CONFIG_LWIP_IPV6') or line.startswith('CONFIG_ENABLE_MDNS') or line.startswith('# CONFIG_ENABLE_MDNS'))]
-    config.write_text('\n'.join(lines)+'\n# CONFIG_ENABLE_MDNS is not set\n# CONFIG_LWIP_IPV6 is not set\n')
-elif '# CONFIG_LWIP_IPV6 is not set' in config.read_text():
+no_ipv6 = args.no_ipv6 if args.no_ipv6 is not None else bool(args.coproc)
+lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_NO_IPV6' not in line]
+config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_NO_IPV6=y' if no_ipv6 else '# CONFIG_UN_NO_IPV6 is not set')+'\n')
+if '# CONFIG_LWIP_IPV6 is not set' in config.read_text():
     lines=[line for line in config.read_text().splitlines() if not (line.startswith('CONFIG_LWIP_IPV6') or line.startswith('# CONFIG_LWIP_IPV6'))]
     config.write_text('\n'.join(lines)+'\nCONFIG_LWIP_IPV6=y\n')
 if args.single_slot_1m:

@@ -258,10 +258,20 @@ config UN_VOICE
         VOICE_APU_TICK) and overrides the weak PA7 push-voice callbacks
         (ue_voice_open_auto / ue_voice_write_cb / ue_voice_poll_push).
         Lazily allocates un_voice_ctx_t (~4.6 KiB on ESP8266) only while
-        a voice session is active (0 B static DRAM). Costs ~11.2 KiB flash;
-        auto-enabled by build_firmware.py on --coproc profiles with room
-        (1 MiB single-slot or 2 MiB without --boot6) and opt-in via --voice
-        on full 2 MiB --coproc --boot6 OTA builds.
+        a voice session is active (0 B static DRAM). Enabled by default on
+        --coproc builds alongside CONFIG_UN_NO_IPV6 so both 1 MiB and 2 MiB
+        OTA builds fit cleanly.
+
+config UN_NO_IPV6
+    bool "ABI-safe IPv6 runtime stub (reclaim ~14.5 KiB flash)"
+    default n
+    depends on UN_ENABLE && IDF_TARGET_ESP8266
+    help
+        Keeps CONFIG_LWIP_IPV6=y so ip_addr_t and struct netif remain binary
+        ABI-identical to prebuilt libesp8266_at_core.a, while replacing the
+        IPv6/ND6/MLD6/ICMPv6/ethip6 runtime engines with minimal stubs.
+        Reclaims ~14.5 KiB flash and ~600 B DRAM so CONFIG_UN_VOICE fits
+        inside the 917,504 B 2 MiB OTA slot alongside --coproc --boot6.
 
 config UN_LAN_ROOM
     bool "Opt-in SoftAP local LAN room host/join (AT+UNROOM)"
