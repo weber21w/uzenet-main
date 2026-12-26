@@ -558,8 +558,12 @@ class FuncGen:
             return self.sys_call(e, I.SYS_CPU_STEP)
         if n == '__cpu_irq':
             return self.sys_call(e, I.SYS_CPU_IRQ)
+        if n == '__flash_read':
+            return self.sys_call(e, I.SYS_FLASH_READ)
         if n == '__net_io':
             return self.sys_call(e, I.SYS_NET)
+        if n == '__dispatch':
+            return self.sys_call(e, I.SYS_DISPATCH)
         a = self.gen_operand(e.args[0])
         b, (a,) = self.hold([a], e.args[1], lambda: self.gen_operand(e.args[1]))
         d = a[0] if a[1] else (b[0] if b[1] else self.alloc(e.tok))

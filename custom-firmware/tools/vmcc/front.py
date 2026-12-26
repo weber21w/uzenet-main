@@ -186,6 +186,8 @@ INTRINSICS = {
     '__divq': (T_INT, 2),
     '__fb_draw': (T_INT, 2),
     '__apu_write': (T_INT, 2),
+    '__flash_read': (T_INT, 3),
+    '__dispatch': (T_INT, 5),
     '__memop': (T_INT, 4),
     '__cpu_step': (T_INT, 2),
     '__cpu_irq': (T_INT, 2),
@@ -1498,6 +1500,19 @@ class Parser:
                 raise CompileError('%s takes %d arguments' % (fn.name, n), tok)
             if fn.name in ('__fb_draw', '__apu_write') and args and self.rval(args[0]).ty.kind == 'ptr':
                 args = [self.rval(args[0]), self.convert(args[1], T_INT, tok)]
+            elif fn.name == '__flash_read' and len(args) == 3 and self.rval(args[1]).ty.kind == 'ptr':
+                args = [self.convert(args[0], T_INT, tok), self.rval(args[1]),
+                        self.convert(args[2], T_INT, tok)]
+            elif fn.name == '__dispatch' and len(args) == 5:
+                r1 = self.rval(args[1])
+                r3 = self.rval(args[3])
+                args = [
+                    self.convert(args[0], T_INT, tok),
+                    r1 if r1.ty.kind == 'ptr' else self.convert(args[1], T_INT, tok),
+                    self.convert(args[2], T_INT, tok),
+                    r3 if r3.ty.kind == 'ptr' else self.convert(args[3], T_INT, tok),
+                    self.convert(args[4], T_INT, tok),
+                ]
             elif fn.name == '__memop':
                 out_a = []
                 for idx_a, a in enumerate(args):

@@ -139,6 +139,47 @@ static int32_t mock_vm_net(void *u, uint8_t op, uint32_t a, uint32_t b, uint32_t
     return -38;
 }
 
+static int mock_voice_io(void *u, uint8_t opcode, const uint8_t *payload, uint16_t len,
+                         uint8_t *out_opcode, uint8_t *out_buf, uint16_t out_cap,
+                         uint16_t *out_len) {
+    (void)u;
+    if (opcode != COPROC_CMD_VOICE_TICK || len < 2u || out_cap < 6u) return -1;
+    uint8_t rx_want = payload[1];
+    uint8_t rx_n = (rx_want < 4u) ? rx_want : 4u;
+    *out_opcode = COPROC_RSP_VOICE_TICK;
+    out_buf[0] = 0xA3u; /* status + VU */
+    out_buf[1] = 0x05u; /* talkers mask: players 0 and 2 */
+    for (uint8_t i = 0; i < rx_n; i++) out_buf[2u + i] = (uint8_t)(0x40u + i);
+    *out_len = (uint16_t)(2u + rx_n);
+    return 0;
+}
+
+static uint8_t mock_vpremix_status = 0xABu; /* bit3 DUCK_GAME + bit1 RX_RESET + bit0 RX_ACTIVE */
+static uint8_t mock_vpremix_fill   = 0x30u; /* signed PCM8 +48 or IMA4 nibble 0x0/0x3 */
+static uint8_t mock_vpremix_len    = 8u;
+
+static int mock_voice_premix_io(void *user, uint8_t opcode,
+                                const uint8_t *payload, uint16_t len,
+                                uint8_t *out_opcode,
+                                uint8_t *out_buf, uint16_t out_cap,
+                                uint16_t *out_len) {
+    (void)user; (void)payload; (void)len;
+    if (opcode != COPROC_CMD_VOICE_TICK) return -1;
+    if (out_cap < (uint16_t)(2u + mock_vpremix_len)) return -1;
+    *out_opcode = COPROC_RSP_VOICE_TICK;
+    out_buf[0] = mock_vpremix_status;
+    out_buf[1] = 0x03u; /* talkers 0 & 1 */
+    for (uint8_t i = 0u; i < mock_vpremix_len; i++) out_buf[2u + i] = mock_vpremix_fill;
+    *out_len = (uint16_t)(2u + mock_vpremix_len);
+    return 0;
+}
+
+static uint32_t mock_flash_read_count;
+static int mock_flash_read_counted(void *user, uint32_t off, uint8_t *dst, uint16_t len) {
+    mock_flash_read_count++;
+    return mock_flash_read(user, off, dst, len);
+}
+
 static void dispatch_via_wire(coproc_ctx_t *ctx, mock_env_t *env,
                               uint8_t op, uint8_t seq, uint8_t flags,
                               const void *payload, uint16_t len) {
@@ -5125,6 +5166,8 @@ int main(void) {
     }
 
     /* 60. Hardware Telemetry (COPROC_CMD_PERF = 0x1C -> COPROC_RSP_PERF = 0x91) */
+
+    /* 48. Hardware Telemetry (COPROC_CMD_PERF = 0x1C -> COPROC_RSP_PERF = 0x91) */
     {
         ctx.plat.us_fn = mock_us;
         ctx.plat.perf_fn = mock_perf;
@@ -5360,6 +5403,557 @@ int main(void) {
         assert(env.last_len == sizeof(coproc_rsp_fb_lines_t) + 2u); /* 16-row mask only */
         assert(env.last_data[sizeof(coproc_rsp_fb_lines_t) + 0] == 0u);
         assert(env.last_data[sizeof(coproc_rsp_fb_lines_t) + 1] == 0u);
+    }
+
+    /* 52. VM Flash XIP (0xFE) + SYS_FLASH_READ (0x06) + VM_STEP NO_ACK +
+     *     APU_RENDER_VM_TICK (0x02) + combined VOICE_APU_TICK (0x7E -> 0xF1) */
+    {
+        coproc_ctx_reset_arena(&ctx);
+        ctx.plat.voice_io_fn = mock_voice_io;
+
+        /* Put test data in mock flash at offset 0x2000 */
+        const uint8_t flash_magic[8] = { 0x11, 0x22, 0x33, 0x44, 0xDE, 0xAD, 0xBE, 0xEF };
+        memcpy(env.flash + 0x2000u, flash_magic, sizeof(flash_magic));
+
+        /* Assemble a 2-entry VM program placed in Flash at 0x1000 spanning >256 B
+         * (to exercise XIP cache line refill across multiple 256 B lines):
+         *   entry0 (pc=0):
+         *     ldi16 r1, 0x2000  (flash_off)
+         *     ldi8  r2, 16      (dst_off in data slot)
+         *     ldi8  r3, 8       (len)
+         *     sys   FLASH_READ  (0x06) -> r1 = 0
+         *     st8   r1, [r0+0]  (store err at data[0])
+         *     ldi8  r4, 0x5A
+         *     st8   r4, [r0+1]  (marker data[1] = 0x5A)
+         *     br16.always +140  (jump across 256 B XIP line boundary to pc=150)
+         *   pc=150:
+         *     ldi8  r5, 0x77
+         *     st8   r5, [r0+2]  (marker data[2] = 0x77)
+         *     halt
+         *   entry1 tick_pc (pc=160):
+         *     ld8   r1, [r0+4]
+         *     addi  r1, 1
+         *     st8   r1, [r0+4]  (increment data[4] on every APU render tick)
+         *     halt
+         */
+        uint16_t prog[180];
+        memset(prog, 0, sizeof(prog));
+        uint16_t p = 0;
+        prog[p++] = (uint16_t)((COPROC_VM_OP_LDI16 << 12) | (1u << 8));
+        prog[p++] = 0x2000u;
+        prog[p++] = (uint16_t)((COPROC_VM_OP_LDI8  << 12) | (2u << 8) | 16u);
+        prog[p++] = (uint16_t)((COPROC_VM_OP_LDI8  << 12) | (3u << 8) | 8u);
+        prog[p++] = (uint16_t)((COPROC_VM_OP_SYS   << 12) | COPROC_VM_SYS_FLASH_READ);
+        prog[p++] = (uint16_t)((COPROC_VM_OP_ST8   << 12) | (1u << 8) | (0u << 4) | 0u);
+        prog[p++] = (uint16_t)((COPROC_VM_OP_LDI8  << 12) | (4u << 8) | 0x5Au);
+        prog[p++] = (uint16_t)((COPROC_VM_OP_ST8   << 12) | (4u << 8) | (0u << 4) | 1u);
+        /* pc is 8 here; BR16 fetches rel at pc=9, then pc becomes 10, adds rel -> 150 => rel = 140 */
+        prog[p++] = (uint16_t)((COPROC_VM_OP_CALL  << 12) | (COPROC_VM_EXT_BR16 << 8) | COPROC_VM_BR_ALWAYS);
+        prog[p++] = (uint16_t)140u;
+        assert(p == 10u);
+        p = 150u;
+        prog[p++] = (uint16_t)((COPROC_VM_OP_LDI8  << 12) | (5u << 8) | 0x77u);
+        prog[p++] = (uint16_t)((COPROC_VM_OP_ST8   << 12) | (5u << 8) | (0u << 4) | 2u);
+        prog[p++] = (uint16_t)((COPROC_VM_OP_SYS   << 12) | COPROC_VM_SYS_HALT);
+        uint16_t tick_pc = 160u;
+        p = tick_pc;
+        prog[p++] = (uint16_t)((COPROC_VM_OP_LD8   << 12) | (1u << 8) | (0u << 4) | 4u);
+        prog[p++] = (uint16_t)((COPROC_VM_OP_SYS   << 12) | (1u << 8) | 1u);
+        prog[p++] = (uint16_t)((COPROC_VM_OP_ST8   << 12) | (1u << 8) | (0u << 4) | 4u);
+        prog[p++] = (uint16_t)((COPROC_VM_OP_SYS   << 12) | COPROC_VM_SYS_HALT);
+        memcpy(env.flash + 0x1000u, prog, sizeof(prog));
+
+        /* Allocate ONLY data slot (64 B); bind code via Flash XIP (0 B arena!) */
+        uint8_t vm_data[64];
+        memset(vm_data, 0, sizeof(vm_data));
+        load_slot(&ctx, &env, 1, COPROC_BUF_VM_DATA, vm_data, sizeof(vm_data));
+        uint32_t arena_before_xip = ctx.arena_used;
+
+        coproc_cmd_flash_load_t fl = { 0x1000u, (uint16_t)sizeof(prog), COPROC_SLOT_VM_XIP, COPROC_BUF_VM_CODE };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_LOAD, 40, 0, &fl, sizeof(fl));
+        assert(env.last_op == COPROC_RSP_ACK);
+        assert(ctx.arena_used == arena_before_xip); /* 0 arena bytes consumed by XIP code! */
+
+        coproc_cmd_vm_config_t vc = { COPROC_SLOT_VM_XIP, 1, 0, 64, tick_pc };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_CONFIG, 41, 0, &vc, sizeof(vc));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* Step VM with NO_ACK: must execute across XIP lines + SYS_FLASH_READ and send 0 replies */
+        uint32_t cnt_before = env.count;
+        coproc_cmd_vm_step_t st = { 256, 0, 0, 0, 0, 1, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_STEP, 42, COPROC_FLAG_NO_ACK, &st, sizeof(st));
+        assert(env.count == cnt_before); /* NO_ACK honored! */
+
+        /* Verify data slot updated by XIP + SYS_FLASH_READ */
+        uint8_t *dp = ctx.arena + ctx.slots[1].offset;
+        assert(dp[0] == 0u);
+        assert(dp[1] == 0x5Au);
+        assert(dp[2] == 0x77u);
+        assert(memcmp(dp + 16, flash_magic, sizeof(flash_magic)) == 0);
+
+        /* Configure APU and verify COPROC_APU_RENDER_VM_TICK auto-steps tick_pc */
+        coproc_cmd_apu_config_t ac; memset(&ac, 0, sizeof(ac));
+        ac.num_voices = 4; ac.out_fmt = COPROC_APU_OUT_MONO_ADPCM4_FAST16;
+        ac.out_rate = 15734; ac.master_vol = 200;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_CONFIG, 43, 0, &ac, sizeof(ac));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        coproc_cmd_apu_render_t ar = { 64, 0xFFu, COPROC_APU_RENDER_VM_TICK };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_RENDER, 44, 0, &ar, sizeof(ar));
+        assert(env.last_op == COPROC_RSP_APU_PCM);
+        assert(dp[4] == 1u); /* tick_pc ran once! */
+
+        /* Verify COPROC_CMD_VOICE_APU_TICK combines VOICE_TICK + VM_TICK + APU_RENDER */
+        uint8_t va_req[sizeof(coproc_cmd_voice_apu_tick_t) + 4u];
+        coproc_cmd_voice_apu_tick_t va = { 0x01u, 16u, 64u, 0xFFu, COPROC_APU_RENDER_VM_TICK, 0u };
+        memcpy(va_req, &va, sizeof(va));
+        va_req[sizeof(va) + 0] = 0xAAu; va_req[sizeof(va) + 1] = 0xBBu;
+        va_req[sizeof(va) + 2] = 0xCCu; va_req[sizeof(va) + 3] = 0xDDu;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VOICE_APU_TICK, 45, 0, va_req, sizeof(va_req));
+        assert(env.last_op == COPROC_RSP_VOICE_APU);
+        assert(dp[4] == 2u); /* tick_pc ran a second time! */
+        coproc_rsp_voice_apu_t vrsp;
+        memcpy(&vrsp, env.last_data, sizeof(vrsp));
+        assert(vrsp.voice_status == 0xA3u);
+        assert(vrsp.voice_talkers == 0x05u);
+        assert(vrsp.voice_rx_len == 4u);
+        assert(vrsp.sample_count == 64u);
+        assert(vrsp.out_fmt == COPROC_APU_OUT_MONO_ADPCM4_FAST16);
+        assert(env.last_len == (uint16_t)(sizeof(vrsp) + 4u + 32u));
+        assert(env.last_data[sizeof(vrsp) + 0] == 0x40u);
+        assert(env.last_data[sizeof(vrsp) + 3] == 0x43u);
+        ctx.plat.voice_io_fn = NULL;
+    }
+
+    /* 53. Nibble-LUT CRC8 exactness & block-mode coproc_rx_feed_buf() */
+    {
+        for (uint16_t b = 0u; b < 256u; b++) {
+            uint8_t ref = (uint8_t)b;
+            for (int k = 0; k < 8; k++) ref = (ref & 1u) ? (uint8_t)((ref >> 1) ^ 0x8Cu) : (uint8_t)(ref >> 1);
+            assert(coproc_crc8_update(0u, (uint8_t)b) == ref);
+        }
+        uint8_t stream[128];
+        uint8_t p1[5] = { 1, 2, 3, 4, 5 };
+        uint8_t p2[3] = { 0xAA, 0xBB, 0xCC };
+        uint16_t n1 = coproc_encode_frame(COPROC_CMD_PING, 9, 0, p1, sizeof(p1), stream, sizeof(stream));
+        uint16_t n2 = coproc_encode_short(COPROC_CMD_PERF, p2, sizeof(p2), stream + n1, (uint16_t)(sizeof(stream) - n1));
+        assert(n1 > 0u && n2 > 0u);
+        coproc_rx_t rx;
+        coproc_rx_reset(&rx);
+        int got = 0;
+        size_t c1 = coproc_rx_feed_buf(&rx, stream, (size_t)(n1 + n2), &got);
+        assert(got == 1 && c1 == n1);
+        assert(rx.hdr.opcode == COPROC_CMD_PING && rx.hdr.seq == 9 && rx.hdr.length == 5u);
+        assert(memcmp(rx.buf + COPROC_HDR_SIZE, p1, sizeof(p1)) == 0);
+        got = 0;
+        size_t c2 = coproc_rx_feed_buf(&rx, stream + c1, (size_t)(n1 + n2 - c1), &got);
+        assert(got == 1 && c2 == n2);
+        assert(rx.hdr.magic == COPROC_SYNC_SHORT && rx.hdr.opcode == COPROC_CMD_PERF && rx.hdr.length == 3u);
+        assert(memcmp(rx.buf + COPROC_HDR_SIZE, p2, sizeof(p2)) == 0);
+    }
+
+    /* 54. 2-way Set-Associative VM XIP Cache (zero thrash on 512B/1KiB-strided calls) */
+    {
+        coproc_ctx_reset_arena(&ctx);
+        ctx.plat.flash_read_fn = mock_flash_read_counted;
+        uint16_t xprog[600];
+        memset(xprog, 0, sizeof(xprog));
+        /* Caller loop at pc=0 (byte 0, set 0) calls helper at pc=256 (byte 512, ALSO set 0!)
+         * 10 times; in a 2-way cache both lines stay resident -> exactly 2 flash reads total! */
+        uint16_t p = 0;
+        xprog[p++] = vm_insi(COPROC_VM_OP_LDI8, 2, 10); /* loop count */
+        xprog[p++] = vm_insi(COPROC_VM_OP_LDI8, 1, 0);  /* accum */
+        /* loop at pc=2: */
+        xprog[p++] = (uint16_t)((COPROC_VM_OP_CALL << 12) | (COPROC_VM_EXT_CALL16 << 8));
+        xprog[p++] = (uint16_t)(256u - 4u); /* target pc=256 */
+        xprog[p++] = vm_insi(COPROC_VM_OP_SYS, 2, -1);  /* r2-- */
+        xprog[p++] = vm_insi(COPROC_VM_OP_BR, COPROC_VM_BR_NE, -4); /* back to pc=2 */
+        xprog[p++] = vm_ins(COPROC_VM_OP_ST8, 1, 0, 0);
+        xprog[p++] = vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_HALT);
+        /* helper at pc=256 (byte offset 512 = same set 0 as byte 0!): */
+        p = 256u;
+        xprog[p++] = vm_insi(COPROC_VM_OP_SYS, 1, 3); /* r1 += 3 */
+        xprog[p++] = (uint16_t)((COPROC_VM_OP_CALL << 12) | (COPROC_VM_CALL_RET << 8));
+
+        memcpy(env.flash + 0x4000u, xprog, sizeof(xprog));
+        uint8_t dslot[64]; memset(dslot, 0, sizeof(dslot));
+        load_slot(&ctx, &env, 1, COPROC_BUF_VM_DATA, dslot, sizeof(dslot));
+        coproc_cmd_flash_load_t fl = { 0x4000u, (uint16_t)sizeof(xprog), COPROC_SLOT_VM_XIP, COPROC_BUF_VM_CODE };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_LOAD, 50, 0, &fl, sizeof(fl));
+        assert(env.last_op == COPROC_RSP_ACK);
+        coproc_cmd_vm_config_t vc = { COPROC_SLOT_VM_XIP, 1, 0, 64, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_CONFIG, 51, 0, &vc, sizeof(vc));
+        mock_flash_read_count = 0u;
+        coproc_cmd_vm_step_t st = { 500, 0, 0, 0, 1, 1, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_STEP, 52, 0, &st, sizeof(st));
+        assert(env.last_op == COPROC_RSP_VM_RESULT);
+        assert(env.last_data[sizeof(coproc_rsp_vm_result_t)] == 30u);
+        assert(mock_flash_read_count == 2u); /* Both set-0 lines coexisted without thrashing! */
+        ctx.plat.flash_read_fn = mock_flash_read;
+    }
+
+    /* 55. ESP-Side Voice + APU Premix (PREMIX, PREMIX_DUCK, PREMIX_IMA4) */
+    {
+        coproc_ctx_reset_arena(&ctx);
+        ctx.plat.voice_io_fn = mock_voice_premix_io;
+        coproc_cmd_apu_config_t ac; memset(&ac, 0, sizeof(ac));
+        ac.num_voices = 2; ac.out_fmt = COPROC_APU_OUT_MONO_S8;
+        ac.out_rate = 15734; ac.master_vol = 255;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_CONFIG, 55, 0, &ac, sizeof(ac));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        /* Silent APU + positive PCM8 voice (+48) with PREMIX -> voice_rx_len==0, output ~+48 */
+        mock_vpremix_status = 0xABu;
+        mock_vpremix_fill   = 0x30u; /* +48 */
+        mock_vpremix_len    = 8u;
+        coproc_cmd_voice_apu_tick_t va = {
+            (uint8_t)(COPROC_VA_FLAG_PREMIX | COPROC_VA_FLAG_PREMIX_DUCK),
+            8u, 32u, COPROC_APU_OUT_MONO_S8, 0u, 0u
+        };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VOICE_APU_TICK, 56, 0, &va, sizeof(va));
+        assert(env.last_op == COPROC_RSP_VOICE_APU);
+        coproc_rsp_voice_apu_t vrsp;
+        memcpy(&vrsp, env.last_data, sizeof(vrsp));
+        assert(vrsp.voice_status == 0xABu && vrsp.voice_talkers == 0x03u);
+        assert(vrsp.voice_rx_len == 0u); /* Premixed: 0 voice bytes on wire! */
+        assert(env.last_len == (uint16_t)(sizeof(vrsp) + 32u));
+        int8_t s_mid = (int8_t)env.last_data[sizeof(vrsp) + 16u];
+        assert(s_mid >= 44 && s_mid <= 52);
+
+        /* Trigger constant loud pulse on voice 0, compare unducked vs PREMIX_DUCK (-6 dB) */
+        coproc_apu_op_trigger_t tr; memset(&tr, 0, sizeof(tr));
+        tr.op = COPROC_APU_W_TRIGGER; tr.voice = 0; tr.src_mode = COPROC_APU_SRC_PULSE;
+        tr.duty_shape = 255; tr.vol = 200; tr.phase_inc = 0;
+        tr.gate_flags = (uint8_t)(COPROC_APU_GATE_ON | COPROC_APU_GATE_RST_ENV | COPROC_APU_GATE_RST_PHASE);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 57, 0, &tr, sizeof(tr));
+        mock_vpremix_fill = 0u; /* silent voice, DUCK_GAME bit set */
+        coproc_cmd_voice_apu_tick_t va_noduck = { COPROC_VA_FLAG_PREMIX, 8u, 16u, COPROC_APU_OUT_MONO_S8, 0u, 0u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VOICE_APU_TICK, 58, 0, &va_noduck, sizeof(va_noduck));
+        int8_t amp_full = (int8_t)env.last_data[sizeof(vrsp) + 8u];
+        coproc_cmd_voice_apu_tick_t va_duck = {
+            (uint8_t)(COPROC_VA_FLAG_PREMIX | COPROC_VA_FLAG_PREMIX_DUCK),
+            8u, 16u, COPROC_APU_OUT_MONO_S8, 0u, 0u
+        };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VOICE_APU_TICK, 59, 0, &va_duck, sizeof(va_duck));
+        int8_t amp_duck = (int8_t)env.last_data[sizeof(vrsp) + 8u];
+        assert(abs(amp_full) >= 40 && abs(amp_duck) <= (abs(amp_full) / 2 + 2));
+
+        /* IMA-ADPCM4 premix with silent APU */
+        coproc_apu_op_gate_t gt = { COPROC_APU_W_GATE, 0, COPROC_APU_GATE_OFF, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_WRITE, 60, 0, &gt, sizeof(gt));
+        mock_vpremix_fill = 0x77u; /* positive IMA4 max-step nibbles */
+        mock_vpremix_len  = 8u;
+        coproc_cmd_voice_apu_tick_t va_ima = {
+            (uint8_t)(COPROC_VA_FLAG_PREMIX | COPROC_VA_FLAG_PREMIX_IMA4),
+            8u, 32u, COPROC_APU_OUT_MONO_S8, 0u, 0u
+        };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VOICE_APU_TICK, 61, 0, &va_ima, sizeof(va_ima));
+        assert(env.last_op == COPROC_RSP_VOICE_APU);
+        int8_t ima_end = (int8_t)env.last_data[sizeof(vrsp) + 30u];
+        assert(ima_end > 5);
+        ctx.plat.voice_io_fn = NULL;
+    }
+
+    /* 56. Bundled-Reply EXEC_CHAIN (COPROC_FLAG_BUNDLE_RSP -> COPROC_RSP_CHAIN_BUNDLE) */
+    {
+        coproc_ctx_reset_arena(&ctx);
+        uint8_t slot0[16] = { 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16 };
+        load_slot(&ctx, &env, 0, COPROC_BUF_RAW, slot0, sizeof(slot0));
+        uint8_t chain[128];
+        uint16_t pos = 0;
+        /* Item 0: STATE_HASH (wants reply) */
+        coproc_cmd_state_hash_t sh = { 0, 1u, 0, 16 };
+        coproc_chain_item_t ci0 = { COPROC_CMD_STATE_HASH, 0u, (uint16_t)sizeof(sh) };
+        memcpy(chain + pos, &ci0, sizeof(ci0)); pos = (uint16_t)(pos + sizeof(ci0));
+        memcpy(chain + pos, &sh, sizeof(sh));   pos = (uint16_t)(pos + sizeof(sh));
+        /* Item 1: MATH_BATCH HYPOT(3,4)=5 (wants reply) */
+        struct { coproc_cmd_math_batch_t h; coproc_math_in_t in; } mb;
+        mb.h.math_op = COPROC_MATH_HYPOT; mb.h.reserved = 0; mb.h.count = 1;
+        mb.in.a = 300; mb.in.b = 400;
+        coproc_chain_item_t ci1 = { COPROC_CMD_MATH_BATCH, 0u, (uint16_t)sizeof(mb) };
+        memcpy(chain + pos, &ci1, sizeof(ci1)); pos = (uint16_t)(pos + sizeof(ci1));
+        memcpy(chain + pos, &mb, sizeof(mb));   pos = (uint16_t)(pos + sizeof(mb));
+
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_EXEC_CHAIN, 62, COPROC_FLAG_BUNDLE_RSP, chain, pos);
+        assert(env.last_op == COPROC_RSP_CHAIN_BUNDLE);
+        coproc_chain_rsp_item_t r0, r1;
+        uint16_t rp = 0;
+        memcpy(&r0, env.last_data + rp, sizeof(r0)); rp = (uint16_t)(rp + sizeof(r0));
+        assert(r0.opcode == COPROC_RSP_HASH_TRNG && r0.length == sizeof(coproc_rsp_hash_trng_t));
+        rp = (uint16_t)(rp + r0.length);
+        memcpy(&r1, env.last_data + rp, sizeof(r1)); rp = (uint16_t)(rp + sizeof(r1));
+        assert(r1.opcode == COPROC_RSP_MATH_RESULTS && r1.length == 4u);
+        int32_t hyp = 0; memcpy(&hyp, env.last_data + rp, 4u);
+        assert(hyp == 500);
+        assert(rp + r1.length == env.last_len);
+    }
+
+    /* 57. PA7 Edge-Triggered Auto-Exec (COPROC_PA7_AUTO_EXEC + FLAG_BUNDLE + REPEAT) */
+    {
+        coproc_cmd_pa7_mode_t pm = {
+            COPROC_PA7_AUTO_EXEC,
+            (uint8_t)(COPROC_PA7_FLAG_BUNDLE | COPROC_PA7_FLAG_REPEAT),
+            0u
+        };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_PA7_MODE, 63, 0, &pm, sizeof(pm));
+        assert(env.last_op == COPROC_RSP_ACK);
+        uint8_t staged[32];
+        coproc_cmd_state_hash_t sh = { 0xFFu, 0, 0, 0 };
+        coproc_chain_item_t ci = { COPROC_CMD_STATE_HASH, 0u, (uint16_t)sizeof(sh) };
+        memcpy(staged, &ci, sizeof(ci));
+        memcpy(staged + sizeof(ci), &sh, sizeof(sh));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_PA7_STAGE, 64, 0, staged, (uint16_t)(sizeof(ci) + sizeof(sh)));
+        assert(env.last_op == COPROC_RSP_ACK);
+
+        env.last_op = 0;
+        uint16_t fired = coproc_pa7_edge_exec(&ctx, 0, NULL, mock_send);
+        assert(fired == (uint16_t)(sizeof(ci) + sizeof(sh)));
+        assert(env.last_op == COPROC_RSP_CHAIN_BUNDLE);
+        assert(ctx.pa7_armed == 1u); /* REPEAT kept it armed */
+        coproc_cmd_pa7_mode_t pm_off = { COPROC_PA7_FLOW, 0u, 0u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_PA7_MODE, 65, 0, &pm_off, sizeof(pm_off));
+    }
+
+    /* 58. Generic Sparse Patch & XOR-Sparse Patch on ARENA_LOAD and VM_STEP */
+    {
+        coproc_ctx_reset_arena(&ctx);
+        uint8_t init_buf[300];
+        memset(init_buf, 0x11, sizeof(init_buf));
+        load_slot(&ctx, &env, 0, COPROC_BUF_VM_DATA, init_buf, sizeof(init_buf));
+        /* Sparse patch: skip 5, write 2 bytes {0xAA,0xBB}, skip 255, skip 10, write 1 byte {0xCC} -> idx 272 */
+        uint8_t sp_pkt[sizeof(coproc_cmd_arena_load_t) + 11u];
+        coproc_cmd_arena_load_t al = { 0, COPROC_BUF_VM_DATA, 0, sizeof(init_buf) };
+        memcpy(sp_pkt, &al, sizeof(al));
+        uint8_t patch[11] = { 5, 2, 0xAA, 0xBB, 255, 0, 10, 1, 0xCC, 0, 0 };
+        memcpy(sp_pkt + sizeof(al), patch, sizeof(patch));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 66, COPROC_FLAG_PATCH_SPARSE, sp_pkt, sizeof(sp_pkt));
+        assert(env.last_op == COPROC_RSP_ACK);
+        uint8_t *dp = ctx.arena + ctx.slots[0].offset;
+        assert(dp[4] == 0x11u && dp[5] == 0xAAu && dp[6] == 0xBBu && dp[7] == 0x11u);
+        assert(dp[272] == 0xCCu && dp[273] == 0x11u);
+        /* XOR sparse patch on byte 5 (0xAA ^ 0xFF = 0x55) */
+        uint8_t xp_pkt[sizeof(coproc_cmd_arena_load_t) + 3u];
+        memcpy(xp_pkt, &al, sizeof(al));
+        xp_pkt[sizeof(al) + 0] = 5; xp_pkt[sizeof(al) + 1] = 1; xp_pkt[sizeof(al) + 2] = 0xFF;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 67, COPROC_FLAG_PATCH_XOR, xp_pkt, sizeof(xp_pkt));
+        assert(env.last_op == COPROC_RSP_ACK && dp[5] == 0x55u);
+
+        /* VM_STEP sparse patch input */
+        uint16_t tiny_vm[2] = { vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_HALT), 0 };
+        load_slot(&ctx, &env, 1, COPROC_BUF_VM_CODE, tiny_vm, sizeof(tiny_vm));
+        coproc_cmd_vm_config_t vc = { 1, 0, 0, 296, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_CONFIG, 68, 0, &vc, sizeof(vc));
+        uint8_t vs_pkt[sizeof(coproc_cmd_vm_step_t) + 4u];
+        coproc_cmd_vm_step_t vs = { 16, 0, 4, 0, 10, 1, COPROC_PATCH_SPARSE };
+        memcpy(vs_pkt, &vs, sizeof(vs));
+        vs_pkt[sizeof(vs) + 0] = 2; vs_pkt[sizeof(vs) + 1] = 2;
+        vs_pkt[sizeof(vs) + 2] = 0x77; vs_pkt[sizeof(vs) + 3] = 0x88;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_STEP, 69, 0, vs_pkt, sizeof(vs_pkt));
+        assert(env.last_op == COPROC_RSP_VM_RESULT);
+        assert(dp[2] == 0x77u && dp[3] == 0x88u && dp[5] == 0x55u);
+    }
+
+    /* 59. Direct Flash-to-Arena & Flash-to-Blob LZ4 Decompression (COPROC_FLOAD_FLAG_LZ4) */
+    {
+        coproc_ctx_reset_arena(&ctx);
+        /* Build a valid LZ4 block: 4 literal bytes "ABCD" + match offset=4, len=20 -> 24 bytes "ABCDABCD..." */
+        uint8_t lz4_raw[7] = {
+            (uint8_t)((4u << 4) | 15u), 'A', 'B', 'C', 'D',
+            4u, 0u /* offset=4; wait matchlen = 15+4 + ext */
+        };
+        /* Simpler exact LZ4 block: token=(4<<4)|12 -> 4 literals + match len (12+4)=16 -> total 20 B */
+        uint8_t lz4_blk[7] = { (uint8_t)((4u << 4) | 12u), 'A', 'B', 'C', 'D', 4u, 0u };
+        (void)lz4_raw;
+        /* Store with 2-byte LE uncompressed_len prefix at flash 0x3000 */
+        env.flash[0x3000u] = 20u; env.flash[0x3001u] = 0u;
+        memcpy(env.flash + 0x3002u, lz4_blk, sizeof(lz4_blk));
+
+        coproc_cmd_flash_load_t fl_slot = {
+            0x3000u, (uint16_t)(2u + sizeof(lz4_blk)), 2u,
+            (uint8_t)(COPROC_BUF_RAW | COPROC_FLOAD_FLAG_LZ4)
+        };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_LOAD, 70, 0, &fl_slot, sizeof(fl_slot));
+        assert(env.last_op == COPROC_RSP_ACK);
+        assert(ctx.slots[2].allocated && ctx.slots[2].size == 20u);
+        uint8_t *s2 = ctx.arena + ctx.slots[2].offset;
+        for (int i = 0; i < 20; i++) assert(s2[i] == (uint8_t)('A' + (i & 3)));
+
+        /* Explicit trailing dst_len mode to DATA_BLOB (0xFF) directly from raw block at 0x3002 */
+        uint8_t fl_exp[sizeof(coproc_cmd_flash_load_t) + 2u];
+        coproc_cmd_flash_load_t fl2 = {
+            0x3002u, (uint16_t)sizeof(lz4_blk), 0xFFu,
+            (uint8_t)(COPROC_BUF_RAW | COPROC_FLOAD_FLAG_LZ4)
+        };
+        memcpy(fl_exp, &fl2, sizeof(fl2));
+        fl_exp[sizeof(fl2) + 0] = 20u; fl_exp[sizeof(fl2) + 1] = 0u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FLASH_LOAD, 71, 0, fl_exp, sizeof(fl_exp));
+        assert(env.last_op == COPROC_RSP_DATA_BLOB && env.last_len == 20u);
+        assert(memcmp(env.last_data, s2, 20u) == 0);
+    }
+
+    /* 60. VM SYS_DISPATCH (0x07), SYS_MEMOP (0x08), and SYS_RO_BASE (0x09) */
+    {
+        coproc_ctx_reset_arena(&ctx);
+        /* Place 16-byte lookup table in flash at 0x5000 */
+        const uint8_t ro_tab[8] = { 0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC, 0xDE, 0xF0 };
+        memcpy(env.flash + 0x5000u, ro_tab, sizeof(ro_tab));
+
+        uint8_t dslot[512]; memset(dslot, 0, sizeof(dslot));
+        /* Build MATH_BATCH(HYPOT(60, 80) -> 100) request at dslot[128] */
+        struct { coproc_cmd_math_batch_t h; coproc_math_in_t in; } mb;
+        mb.h.math_op = COPROC_MATH_HYPOT; mb.h.reserved = 0; mb.h.count = 1;
+        mb.in.a = 60; mb.in.b = 80;
+        memcpy(dslot + 128, &mb, sizeof(mb));
+        /* Build 256-byte LUT at dslot[256] that maps x -> x ^ 0x5A */
+        for (int i = 0; i < 256; i++) dslot[256 + i] = (uint8_t)(i ^ 0x5A);
+        load_slot(&ctx, &env, 1, COPROC_BUF_VM_DATA, dslot, sizeof(dslot));
+
+        uint16_t vprog[128]; uint16_t p = 0;
+        /* 1) SYS_RO_BASE(0x5000, 8) -> maps 0x8000..0x8007 to ro_tab */
+        vprog[p++] = (uint16_t)((COPROC_VM_OP_LDI16 << 12) | (1u << 8)); vprog[p++] = 0x5000u;
+        vprog[p++] = vm_insi(COPROC_VM_OP_LDI8, 2, 8);
+        vprog[p++] = vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_RO_BASE);
+        /* Read LD8 at 0x8000 (0x12) and LD32 at 0x8004 (0xF0DEBC9A), store at dslot[0] and dslot[4] */
+        vprog[p++] = (uint16_t)((COPROC_VM_OP_CALL << 12) | (COPROC_VM_EXT_LDI32 << 8) | 6u);
+        vprog[p++] = 0x8000u; vprog[p++] = 0x0000u;
+        vprog[p++] = vm_ins(COPROC_VM_OP_LD8, 3, 6, 0);
+        vprog[p++] = vm_ins(COPROC_VM_OP_ST8, 3, 0, 0);
+        vprog[p++] = vm_ins(COPROC_VM_OP_LD32, 4, 6, 1); /* 0x8000 + 1*4 = 0x8004 */
+        vprog[p++] = vm_ins(COPROC_VM_OP_ST32, 4, 0, 1); /* dslot[4..7] */
+        /* 2) SYS_MEMOP MEMSET(dslot[16], 0x33, 8) + LUT_REMAP(dslot[16], dslot[256], 8) -> 0x33^0x5A = 0x69 */
+        vprog[p++] = vm_insi(COPROC_VM_OP_LDI8, 1, COPROC_VM_MEMOP_MEMSET);
+        vprog[p++] = vm_insi(COPROC_VM_OP_LDI8, 2, 16);
+        vprog[p++] = vm_insi(COPROC_VM_OP_LDI8, 3, 0x33);
+        vprog[p++] = vm_insi(COPROC_VM_OP_LDI8, 4, 8);
+        vprog[p++] = vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_MEMOP);
+        vprog[p++] = vm_insi(COPROC_VM_OP_LDI8, 1, COPROC_VM_MEMOP_LUT_REMAP);
+        vprog[p++] = vm_insi(COPROC_VM_OP_LDI8, 2, 16);
+        vprog[p++] = (uint16_t)((COPROC_VM_OP_LDI16 << 12) | (3u << 8)); vprog[p++] = 256u;
+        vprog[p++] = vm_insi(COPROC_VM_OP_LDI8, 4, 8);
+        vprog[p++] = vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_MEMOP);
+        /* 3) SYS_MEMOP FIND_BYTE(dslot[16], 0x69, 8) -> 0, store at dslot[24] */
+        vprog[p++] = vm_insi(COPROC_VM_OP_LDI8, 1, COPROC_VM_MEMOP_FIND_BYTE);
+        vprog[p++] = vm_insi(COPROC_VM_OP_LDI8, 2, 16);
+        vprog[p++] = vm_insi(COPROC_VM_OP_LDI8, 3, 0x69);
+        vprog[p++] = vm_insi(COPROC_VM_OP_LDI8, 4, 8);
+        vprog[p++] = vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_MEMOP);
+        vprog[p++] = (uint16_t)((COPROC_VM_OP_CALL << 12) | (COPROC_VM_EXT_ST8 << 8) | (1u << 4) | 0u);
+        vprog[p++] = 24u;
+        /* 4) SYS_DISPATCH(COPROC_CMD_MATH_BATCH, in=128, len=8, out=32, cap=16) */
+        vprog[p++] = vm_insi(COPROC_VM_OP_LDI8, 1, COPROC_CMD_MATH_BATCH);
+        vprog[p++] = (uint16_t)((COPROC_VM_OP_LDI16 << 12) | (2u << 8)); vprog[p++] = 128u;
+        vprog[p++] = vm_insi(COPROC_VM_OP_LDI8, 3, (int8_t)sizeof(mb));
+        vprog[p++] = vm_insi(COPROC_VM_OP_LDI8, 4, 32);
+        vprog[p++] = vm_insi(COPROC_VM_OP_LDI8, 5, 16);
+        vprog[p++] = vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_DISPATCH);
+        vprog[p++] = (uint16_t)((COPROC_VM_OP_CALL << 12) | (COPROC_VM_EXT_ST8 << 8) | (1u << 4) | 0u);
+        vprog[p++] = 25u; /* rsp_len = 4 */
+        vprog[p++] = (uint16_t)((COPROC_VM_OP_CALL << 12) | (COPROC_VM_EXT_ST8 << 8) | (2u << 4) | 0u);
+        vprog[p++] = 26u; /* rsp_op = COPROC_RSP_MATH_RESULTS */
+        /* 5) Recursion guard: SYS_DISPATCH(COPROC_CMD_VM_STEP) must return -COPROC_ERR_BAD_OPCODE */
+        vprog[p++] = vm_insi(COPROC_VM_OP_LDI8, 1, COPROC_CMD_VM_STEP);
+        vprog[p++] = vm_insi(COPROC_VM_OP_LDI8, 2, 0);
+        vprog[p++] = vm_insi(COPROC_VM_OP_LDI8, 3, 0);
+        vprog[p++] = vm_insi(COPROC_VM_OP_LDI8, 4, 0);
+        vprog[p++] = vm_insi(COPROC_VM_OP_LDI8, 5, 0);
+        vprog[p++] = vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_DISPATCH);
+        vprog[p++] = (uint16_t)((COPROC_VM_OP_CALL << 12) | (COPROC_VM_EXT_ST8 << 8) | (1u << 4) | 0u);
+        vprog[p++] = 27u; /* (uint8_t)(-1) == 0xFF */
+        vprog[p++] = vm_insi(COPROC_VM_OP_SYS, 0, COPROC_VM_SYS_HALT);
+
+        load_slot(&ctx, &env, 0, COPROC_BUF_VM_CODE, vprog, (uint16_t)(p * 2u));
+        coproc_cmd_vm_config_t vc = { 0, 1, 0, 120, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_CONFIG, 72, 0, &vc, sizeof(vc));
+        coproc_cmd_vm_step_t st = { 256, 0, 0, 0, 0, 1, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_STEP, 73, 0, &st, sizeof(st));
+        assert(env.last_op == COPROC_RSP_VM_RESULT);
+        coproc_rsp_vm_result_t vr; memcpy(&vr, env.last_data, sizeof(vr));
+        assert(vr.status == COPROC_VM_STATUS_HALTED);
+        uint8_t *dp = ctx.arena + ctx.slots[1].offset;
+        assert(dp[0] == 0x12u);
+        assert(dp[4] == 0x9Au && dp[5] == 0xBCu && dp[6] == 0xDEu && dp[7] == 0xF0u);
+        for (int i = 0; i < 8; i++) assert(dp[16 + i] == 0x69u);
+        assert(dp[24] == 0u);
+        assert(dp[25] == 4u && dp[26] == COPROC_RSP_MATH_RESULTS);
+        int32_t disp_hyp = 0; memcpy(&disp_hyp, dp + 32, 4u);
+        assert(disp_hyp == 100);
+        assert(dp[27] == (uint8_t)(-(int8_t)COPROC_ERR_BAD_OPCODE));
+    }
+
+    /* 61. Generic Lockstep / Rollback Input Collector (COPROC_CMD_LOCKSTEP = 0x1D) */
+    {
+        coproc_ctx_reset_arena(&ctx);
+        uint8_t vm_buf[64], snap_buf[128];
+        memset(vm_buf, 0, sizeof(vm_buf));
+        memset(snap_buf, 0, sizeof(snap_buf));
+        load_slot(&ctx, &env, 0, COPROC_BUF_VM_DATA, vm_buf, sizeof(vm_buf));
+        load_slot(&ctx, &env, 1, COPROC_BUF_RAW, snap_buf, sizeof(snap_buf));
+
+        /* Configure 2 seats, 2 B/seat, local=seat0 (0x01), active=0x03, delay=0, COMMIT_VM -> slot 0 @ off 8 */
+        coproc_cmd_lockstep_t cfg = {
+            COPROC_LS_OP_CFG, 2u, 2u, COPROC_LS_FLAG_COMMIT_VM,
+            0x01u, 0x03u, 8u, (0u | (0u << 8))
+        };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_LOCKSTEP, 74, 0, &cfg, sizeof(cfg));
+        assert(env.last_op == COPROC_RSP_LOCKSTEP);
+        coproc_rsp_lockstep_t lr; memcpy(&lr, env.last_data, sizeof(lr));
+        assert(lr.status == COPROC_LS_ST_OK && lr.active_mask == 0x03u);
+
+        /* Push local seat 0 tick 0 = {0x11, 0x22} */
+        uint8_t pl_pkt[sizeof(coproc_cmd_lockstep_t) + 2u];
+        coproc_cmd_lockstep_t pl = { COPROC_LS_OP_PUSH_LOCAL, 0, 0, 0, 0, 0, 0, 0xFFFFFFFFu };
+        memcpy(pl_pkt, &pl, sizeof(pl)); pl_pkt[sizeof(pl)] = 0x11u; pl_pkt[sizeof(pl) + 1] = 0x22u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_LOCKSTEP, 75, 0, pl_pkt, sizeof(pl_pkt));
+        assert(env.last_op == COPROC_RSP_LOCKSTEP);
+
+        /* Strict POP_FRAME must WAIT (seat 1 missing) */
+        coproc_cmd_lockstep_t pop_s = { COPROC_LS_OP_POP_FRAME, 0, 0, 0, 0, 0, 0, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_LOCKSTEP, 76, 0, &pop_s, sizeof(pop_s));
+        memcpy(&lr, env.last_data, sizeof(lr));
+        assert(lr.status == COPROC_LS_ST_WAIT && lr.play_tick == 0u);
+
+        /* Save snapshot 0 of slot 0 (16 B), then POP_FRAME with PREDICT -> fills seat 1 with {0,0} */
+        coproc_cmd_lockstep_t sn_save = { COPROC_LS_OP_SNAPSHOT, 0u, 0u, 0u, 1u, 0u, 0u, 16u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_LOCKSTEP, 77, 0, &sn_save, sizeof(sn_save));
+        coproc_cmd_lockstep_t pop_p = { COPROC_LS_OP_POP_FRAME, 0, 0, COPROC_LS_FLAG_PREDICT, 0, 0, 0, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_LOCKSTEP, 78, 0, &pop_p, sizeof(pop_p));
+        memcpy(&lr, env.last_data, sizeof(lr));
+        assert(lr.status == COPROC_LS_ST_PREDICTED && lr.play_tick == 0u && lr.predicted_mask == 0x02u);
+        uint8_t *v0 = ctx.arena + ctx.slots[0].offset;
+        assert(v0[8] == 0x11u && v0[9] == 0x22u && v0[10] == 0x00u && v0[11] == 0x00u);
+
+        /* Late remote seat 1 arrives for tick 0 with {0xAA, 0xBB} != {0,0} -> MISPREDICT! */
+        uint8_t pr_pkt[sizeof(coproc_cmd_lockstep_t) + 2u];
+        coproc_cmd_lockstep_t pr = { COPROC_LS_OP_PUSH_REMOTE, 1u, 0, 0, 0, 0, 0, 0u };
+        memcpy(pr_pkt, &pr, sizeof(pr)); pr_pkt[sizeof(pr)] = 0xAAu; pr_pkt[sizeof(pr) + 1] = 0xBBu;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_LOCKSTEP, 79, 0, pr_pkt, sizeof(pr_pkt));
+        memcpy(&lr, env.last_data, sizeof(lr));
+        assert(lr.status == COPROC_LS_ST_MISPREDICT && lr.mispredict_tick == 0u && lr.confirmed_tick == 0u);
+
+        /* Restore snapshot 0 with rewind flag (0x80) -> play_tick rewinds to 0, re-POP gets confirmed {AA,BB} */
+        coproc_cmd_lockstep_t sn_rest = { COPROC_LS_OP_SNAPSHOT, 1u, 0u, 0x80u, 1u, 0u, 0u, 16u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_LOCKSTEP, 80, 0, &sn_rest, sizeof(sn_rest));
+        memcpy(&lr, env.last_data, sizeof(lr));
+        assert(lr.play_tick == 0u && lr.mispredict_tick == 0xFFFFFFFFu);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_LOCKSTEP, 81, 0, &pop_s, sizeof(pop_s));
+        memcpy(&lr, env.last_data, sizeof(lr));
+        assert(lr.status == COPROC_LS_ST_OK && lr.play_tick == 0u);
+        assert(v0[8] == 0x11u && v0[9] == 0x22u && v0[10] == 0xAAu && v0[11] == 0xBBu);
+
+        /* Mid-match SET_ACTIVE drop seat 1 -> seat 0 alone suffices on tick 1 */
+        coproc_cmd_lockstep_t drop = { COPROC_LS_OP_SET_ACTIVE, 0, 0, 0, 0, 0x01u, 0, 0 };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_LOCKSTEP, 82, 0, &drop, sizeof(drop));
+        pl_pkt[sizeof(pl)] = 0x33u; pl_pkt[sizeof(pl) + 1] = 0x44u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_LOCKSTEP, 83, 0, pl_pkt, sizeof(pl_pkt));
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_LOCKSTEP, 84, 0, &pop_s, sizeof(pop_s));
+        memcpy(&lr, env.last_data, sizeof(lr));
+        assert(lr.status == COPROC_LS_ST_OK && lr.play_tick == 1u && lr.confirmed_tick == 1u);
+        assert(v0[8] == 0x33u && v0[9] == 0x44u);
+
+        /* Free lockstep context (arg0=0) */
+        coproc_cmd_lockstep_t off = { COPROC_LS_OP_CFG, 0u, 0u, 0u, 0u, 0u, 0u, 0u };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_LOCKSTEP, 85, 0, &off, sizeof(off));
+        assert(ctx.lockstep == NULL);
     }
 
     /* 64. Universal VM LAN Socket Syscall (COPROC_VM_SYS_NET = 0x0A) */
