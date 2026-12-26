@@ -104,12 +104,13 @@ static bool ul_tick(void){
   /* Never release a stale framed UART tail into the normal AT parser.
    * The AVR resets the ESP on End; until then UART admission stays fenced. */
   xSemaphoreTake(ul_lock,portMAX_DELAY);ul_fenced=true;ul_in_count=0;ul_active=false;ul_enabled=false;xSemaphoreGive(ul_lock);
+  un_fast_sync_owned();
   xSemaphoreTake(ul_lock,portMAX_DELAY);
   if(ul_listener>=0)shutdown(ul_listener,SHUT_RDWR);
   xSemaphoreGive(ul_lock);
   return true;
  }
- if(!ul_active){if((uint32_t)(ul_now()-ul_start)>=250)ul_active=true;else return true;}
+ if(!ul_active){if((uint32_t)(ul_now()-ul_start)>=250){ul_active=true;un_fast_sync_owned();}else return true;}
  uint8_t b;unsigned budget=256;
  while(budget--&&at_port_get_data_length()>0&&at_port_read_data(&b,1)==1)if(!ul_raw_byte(b)&&lt_feed(&ul_decoder,b))ul_packet();
  int32_t available=ul_available();if(available)esp_at_port_recv_data_notify(available,0);

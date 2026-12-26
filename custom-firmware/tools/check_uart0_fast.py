@@ -81,6 +81,7 @@ def main():
             for sym in WRAPPED_SYMBOLS:
                 wsym = '__wrap_' + sym
                 assert defined.get(wsym) == 'T', f'Missing global text symbol {wsym}'
+            assert defined.get('un_uart0_fast_set_owned') == 'T', 'Missing global text symbol un_uart0_fast_set_owned'
             for bsym in ('un_uart0_fast_stats', 'un_uart0_fast_state', 'un_uart0_rx_ring', 'un_uart0_tx_ring'):
                 assert defined.get(bsym) == 'B', f'Missing global BSS symbol {bsym}'
             sec_out = subprocess.check_output([xsize, '-A', str(obj)], text=True)

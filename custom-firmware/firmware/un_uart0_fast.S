@@ -111,7 +111,7 @@ un_uart0_fast_stats:
  *   +0x58 (88)  tx_done_sem      (SemaphoreHandle_t, lazy binary sem)
  *   +0x5C (92)  uart_real_fn     (fn ptr from _xt_isr_attach IRQ 5)
  *   +0x60 (96)  uart_real_arg    (arg ptr from _xt_isr_attach IRQ 5)
- *   +0x64 (100) reserved
+ *   +0x64 (100) custom_owned     (u32, 1 when BL6/Coproc/PA7/LAN owns UART0)
  * ---------------------------------------------------------------------------- */
     .section .bss.un_uart0_fast_state,"aw",@nobits
     .align 4
@@ -813,7 +813,10 @@ __wrap_uart_get_buffered_data_len:
     l32i.n  a5, a4, 40
     beqz.n  a5, .L_len_pass
     beqz.n  a3, .L_len_err
-    /* Hide UART0 RX ring from background sniffers during high-baud transparent */
+    /* Hide UART0 RX ring from background sniffers during high-baud transparent,
+     * EXCEPT when a custom mode (BL6/Coproc/PA7/LAN) owns UART0! */
+    l32i    a5, a4, 100         /* custom_owned */
+    bnez.n  a5, .L_len_calc
     l32i.n  a5, a4, 12          /* is_transparent */
     beqz.n  a5, .L_len_calc
     movi    a6, UART0_BASE
@@ -859,6 +862,8 @@ __wrap_uart_read_bytes:
     movi    a6, un_uart0_fast_state
     l32i.n  a7, a6, 40
     beqz.n  a7, .L_rd_pass
+    l32i    a7, a6, 100         /* custom_owned */
+    bnez.n  a7, un_uart0_read_direct
     l32i.n  a7, a6, 12          /* is_transparent */
     beqz.n  a7, un_uart0_read_direct
     movi    a7, UART0_BASE
@@ -1347,6 +1352,20 @@ __wrap_un_uart_tx_headroom:
     .size __wrap_un_uart_tx_headroom, . - __wrap_un_uart_tx_headroom
 
 /* ----------------------------------------------------------------------------
+ * un_uart0_fast_set_owned(a2=owned)
+ * ---------------------------------------------------------------------------- */
+    .section .text.un_fast_set_owned,"ax",@progbits
+    .literal_position
+    .align 4
+    .global un_uart0_fast_set_owned
+    .type un_uart0_fast_set_owned, @function
+un_uart0_fast_set_owned:
+    movi    a3, un_uart0_fast_state
+    s32i    a2, a3, 100         /* custom_owned */
+    ret.n
+    .size un_uart0_fast_set_owned, . - un_uart0_fast_set_owned
+
+/* ----------------------------------------------------------------------------
  * High-Baud Transparent Direct Path (`__wrap_esp_at_custom_ops_regist` &
  * `__wrap_esp_at_device_ops_regist`)
  * ---------------------------------------------------------------------------- */
@@ -1417,6 +1436,8 @@ __wrap_esp_at_device_ops_regist:
     .type un_fast_at_avail, @function
 un_fast_at_avail:
     movi    a4, un_uart0_fast_state
+    l32i    a5, a4, 100         /* custom_owned */
+    bnez.n  a5, .L_fa_real
     l32i.n  a5, a4, 12          /* is_transparent */
     beqz.n  a5, .L_fa_real
     movi    a6, UART0_BASE
@@ -1445,6 +1466,8 @@ un_fast_at_avail:
     .type un_fast_at_read, @function
 un_fast_at_read:
     movi    a4, un_uart0_fast_state
+    l32i    a5, a4, 100         /* custom_owned */
+    bnez.n  a5, .L_fr_real
     l32i.n  a5, a4, 12          /* is_transparent */
     beqz.n  a5, .L_fr_real
     beqz.n  a2, .L_fr_real
@@ -1470,6 +1493,8 @@ un_fast_at_read:
     .type un_fast_at_write, @function
 un_fast_at_write:
     movi    a4, un_uart0_fast_state
+    l32i    a5, a4, 100         /* custom_owned */
+    bnez.n  a5, .L_fw_real
     l32i.n  a5, a4, 12          /* is_transparent */
     beqz.n  a5, .L_fw_real
     movi    a6, UART0_BASE
