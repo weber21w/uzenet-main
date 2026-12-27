@@ -1,20 +1,20 @@
 {
   "title": "Gauntlet",
-  "version": "2026-12-26 build 14",
+  "version": "2026-12-27 build 15",
   "room_rom_id": "GAUNTLET",
-  "build": 14,
+  "build": 15,
   "description": "NES Gauntlet development port with 1-4 players (local & Uzenet), 30-tile colored ROM HUD, unified 3-4P pause table, and three saves. Single UZE with all assets; requires 128 KiB SPI RAM and BL5 5.0.6+.",
-  "release_notes": "Build 14 (4-player local & Uzenet; aligned with uzenet-main). Full 240x192 4-player support: 5-choice menu (1P/2P/3P/4P/UZENET), sequential 4P hero select, 30-tile colored ROM-font HUD (0 RAM tiles), universal hero palettes, virtual P3/P4 death sacks, unified 3-4P pause screen table, and 4-seat Uzenet v4 drop-in. Retains all build 8-12 hardware fixes including the 2A03 w_mixer SPI timing fix, binary PA7 149,148 bps bootstrap, >=18-clock SPI timings, exact 1820-cycle HSYNC, warm ESP8266 link, UE_NOT_READY retries, and UM_STATUS_TEXT diagnostics. Verified: 4P L9/L91 local (0 black frames), 4-console UV3 Room drop-in (60/60 lockstep updates, 0 black frames), exact 1820-cycle HSYNC, 246/246 wrap paths. Flash 61,436/61,440; SRAM 3,924/4,096 (172B stack). Requires BL5 5.0.6+ and 128 KiB SPI RAM. Back up GAUNT128.UZE before updating.",
+  "release_notes": "Build 15 (Uzenet flicker fix + Save/Pause cache alignment + real-silicon SPI WCOL fix). Rewrites GnUartFlow/GnUartRead in normal-asm/uart.S with lock-free fast paths and <=6/<=9-cycle cli (down from 46/26 cycles), eliminating TIMER1_COMPA false-VSync blank-frame flicker and 42 FPS throttling during Uzenet waiting, drop-in sync, and gameplay (both desktop and web emulator). Fixes 1-byte s240_cache misalignment in pause-loader.S (ldi r24, lo8(s240_cache)) that caused vertical lines on Save Slot Select and Pause screens, and extends StampRows 4-byte fast path to 18-clock SPI spacing for real ATmega644. Verified: 1P/2P/4P Uzenet online (60/60 4P lockstep, 0 black frames, exact 1:1 frame/vsync sync), 4P L9/L91/sacks/menu local, clean Save/Pause renders, 1820-cycle HSYNC, 246/246 wrap paths. Flash 61,436/61,440; SRAM 3,924/4,096. Requires BL5 5.0.6+ and 128 KiB SPI RAM.",
   "file_name": "GAUNT128.UZE",
   "file_size": 644608,
-  "sha256": "a6293fb5969d7a3720d14a50c1868f81317200c30c5cf23f8f69675594c1f493",
+  "sha256": "5f79f01a5fd12cdb73335b0de36d2bcc372f818c03a918486844259687436122",
   "flash": 61436,
   "sram": 3924,
   "bundled_assets": 11,
   "bundled_saves": true,
   "previous": {
     "id": 28,
-    "build": 13,
-    "sha256": "93252c7c5384d6d55ee01028af428c1e0715fe6ad8f51750f8fb7890b1876352"
+    "build": 14,
+    "sha256": "a6293fb5969d7a3720d14a50c1868f81317200c30c5cf23f8f69675594c1f493"
   }
 }

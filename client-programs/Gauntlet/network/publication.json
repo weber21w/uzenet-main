@@ -1,15 +1,32 @@
 {
   "passed": true,
   "id": 28,
-  "build": 14,
-  "version": "2026-12-26 build 14",
+  "room_rom_id": "GAUNTLET",
+  "build": 15,
+  "version": "2026-12-27 build 15",
   "channel": "experimental",
   "category": "games",
   "file_size": 644608,
-  "sha256": "a6293fb5969d7a3720d14a50c1868f81317200c30c5cf23f8f69675594c1f493",
-  "rom_crc": "F377ED4F",
+  "sha256": "5f79f01a5fd12cdb73335b0de36d2bcc372f818c03a918486844259687436122",
+  "downloads": [
+    {
+      "url": "https://uzenet.us/api/roms/28/download",
+      "file_size": 644608,
+      "sha256": "5f79f01a5fd12cdb73335b0de36d2bcc372f818c03a918486844259687436122",
+      "content_disposition": "attachment; filename=\"GAUNT128.UZE\""
+    },
+    {
+      "url": "https://uzenet.us/downloads/gauntlet-development-build15/GAUNT128.UZE",
+      "file_size": 644608,
+      "sha256": "5f79f01a5fd12cdb73335b0de36d2bcc372f818c03a918486844259687436122",
+      "content_disposition": ""
+    }
+  ],
   "download_url": "https://uzenet.us/api/roms/28/download",
-  "static_url": "https://uzenet.us/downloads/gauntlet-development-build14/GAUNT128.UZE",
+  "static_url": "https://uzenet.us/downloads/gauntlet-development-build15/GAUNT128.UZE",
+  "catalog_visible": true,
+  "public_manifest_verified": true,
+  "previous_build_retained": true,
   "browser_url": "https://uzenet.us/try/",
-  "browser_status_js_sha256": "51e017fb966f2cff1a99e918df3f317b327591c4ee6fcfa39feb9d36f43ff734"
+  "server_staging": "/home/ubuntu/releases/gauntlet-build15-20261227/"
 }

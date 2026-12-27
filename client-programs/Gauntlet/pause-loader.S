@@ -106,7 +106,7 @@ SavePanelLoad:
 .Lpause_cache:
     ldi r22,2
     rcall .Lpause_skip
-    ldi r24,95
+    ldi r24,lo8(s240_cache)
     mov r25,r29
     ldi r22,160
     rcall .Lpause_exact8

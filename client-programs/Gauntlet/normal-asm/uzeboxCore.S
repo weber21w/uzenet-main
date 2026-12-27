@@ -140,34 +140,25 @@ Initialize:
 	cli
  ;  0 "" 2
 /* #NOAPP */
-	ldi r20,lo8(io_table)	 ;  ptr
-	ldi r21,hi8(io_table)
+	ldi r30,lo8(io_table)	 ;  ptr
+	ldi r31,hi8(io_table)
 	ldi r18,lo8(25)	 ;  count
+	clr r27
 .L3:
-	movw r30,r20
-	lpm r24,Z+	 ;  addr
+	lpm r26,Z+	 ;  addr
 	lpm r25,Z+	 ;  val
-	movw r20,r30
-	mov r30,r24
-	clr r31
-	st Z,r25	 ;  *ptr_11, val
+	st X,r25	 ;  *ptr_11, val
 	dec r18
 	brne .L3	 ; ,
-	sts sync_phase,__zero_reg__	 ;  sync_phase,
-	sts sync_flags,__zero_reg__	 ;  sync_flags,
+	/* sync_phase, sync_flags, joypad1/2_status_hi are in .bss (zeroed in .init4). */
 	ldi r24,lo8(18)	 ;  tmp57,
 	sts sync_pulse,r24	 ;  sync_pulse, tmp57
 	ldi r24,lo8(-64)	 ;  tmp58,
 	sts render_lines_count,r24	 ;  render_lines_count, tmp58
 	ldi r24,lo8(16)	 ;  tmp59,
 	sts first_render_line,r24	 ;  first_render_line, tmp59
-	sts joypad1_status_hi+1,__zero_reg__	 ;  joypad1_status_hi,
-	sts joypad1_status_hi,__zero_reg__	 ;  joypad1_status_hi,
-	sts joypad2_status_hi+1,__zero_reg__	 ;  joypad2_status_hi,
-	sts joypad2_status_hi,__zero_reg__	 ;  joypad2_status_hi,
 	ldi r24,lo8(1)	 ;  tmp60,
 	sts sound_enabled,r24	 ;  sound_enabled, tmp60
-	call InitializeVideoMode	 ; 
 /* #APP */
  ;  263 "../kernel/uzeboxCore.c" 1
 	sei
