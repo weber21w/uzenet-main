@@ -4,7 +4,7 @@ import zlib
 root=Path(__file__).resolve().parents[1]
 crc=0
 for name in ['game.h','kitty_roster.c','kitty_roster.h','kitty_drop.c','kitty_drop.h','kitty_snapshot.h','kitty_bot.h','kitty_link.c','kitty_link.h','kitty_transport.h','KittyBros.c','kitty_view.h','kitty_network.c','kitty_network.h','data/tiles.inc','kitty_audio.h','data/cat_pcm.inc',
-             'vendor/uzenet/SOURCE.json','vendor/uzenet/client/un_minimal.h','vendor/uzenet/client/un_minimal.c','vendor/uzenet/client/un_minimal_avr.S','vendor/uzenet/client/un_pad.c','vendor/uzenet/client/un_pad.h','vendor/uzenet/include/un_wire.h','kitty_mode13/config.h','kitty_mode13/video.c','kitty_mode13/video.h','kitty_mode13/core.s','kitty_mode13/span_avr.h','kitty_mode13/paletteTable.h']:
+             'vendor/uzenet/SOURCE.json','vendor/uzenet/client/un_minimal.h','vendor/uzenet/client/un_minimal.c','vendor/uzenet/client/un_minimal_avr.S','vendor/uzenet/client/un_pad.c','vendor/uzenet/client/un_pad.h','vendor/uzenet/include/un_wire.h','kitty_mode13/config.h','kitty_mode13/video.c','kitty_mode13/video.h','kitty_mode13/core.s','kitty_mode13/span_avr.h','kitty_mode13/paletteTable.h','kitty_mode13/soundMixerInline.s','kitty_mode13/SOUND_SOURCE.json','tools/prepare_sound_core.py']:
     # Every input is source text. Git checkout line endings do not change the
     # compiled rules or assets and must not split otherwise identical peers.
     source=(root/name).read_bytes().replace(b'\r\n',b'\n')

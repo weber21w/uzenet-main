@@ -116,7 +116,9 @@ uses 56 packed RAM tiles, at 32 bytes each, with background repair enabled. Stat
 drawn on screen/phase changes; ordinary frames repair sprite cells and update
 changing tiles. Direct sprite drawing removes the former 48-byte sprite array.
 With networking enabled, static SRAM is 3580 bytes, leaving 516 bytes for
-stack/runtime. The title has a shaded gold marquee, enlarged cat cameos and pacing rooftop cats, with local/Uzenet choices and Start.
+stack/runtime. The inline mixer is frozen under `kitty_mode13` so Make and
+PowerShell retain the tested noise-divider behavior with older SDK kernels.
+The title has a shaded gold marquee, enlarged cat cameos and pacing rooftop cats, with local/Uzenet choices and Start.
 
 Mode 13, 240x208 pixels, 15 opaque palette colors and a transparent sprite index,
 60 Hz fixed-point simulation, up to four cats and four enemy/token actors at once.
