@@ -10,3 +10,7 @@ uzebox/demos/OregonTrail/tests/build/
 uzebox/demos/OregonTrail/tests/results/
 **/__pycache__/
 **/*.pyc
+
+# Public release artifacts override the repository-wide binary/log ignores.
+!release/OREGON85.UZE
+!release/standalone-build.log

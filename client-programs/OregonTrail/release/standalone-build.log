@@ -1,0 +1,3666 @@
+make: Entering directory '/tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail'
+mkdir -p uzebox/bin
+g++ -O2 -o uzebox/bin/packrom uzebox/tools/packrom/packrom.cpp
+mkdir -p uzebox/demos/OregonTrail/tests/results
+make -C uzebox/demos/OregonTrail/default
+make[1]: Entering directory '/tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail/uzebox/demos/OregonTrail/default'
+python3 ../tools/gen_a2hgr_codelets.py ../videoModeApple2/a2hgr_codelets.inc
+../videoModeApple2/a2hgr_codelets.inc
+codelets: 401
+words/prefix: 9; nested four/two-pixel tails: 6/8 words
+generated flash bytes: 9066
+python3 ../tools/gen_a2text_codelets.py ../videoModeApple2/a2text_codelets.inc
+../videoModeApple2/a2text_codelets.inc
+codelets: 256
+words/codelet: 23
+generated flash bytes: 11776
+python3 ../tools/extract_mecc_font.py ../reference/disks/Oregon_Trail_Disk_1_of_2.dsk ../data/generated/font --c-inc ../data/generated/font/mecc_font.inc --a2text-inc ../videoModeApple2/a2text_font.inc
+MECC font: ASCII $20-$7F, 96 glyphs
+font header/raw disk offset: $6BEB / $37EB
+font bytes through final glyph: 1081
+wide 8-pixel glyphs: ['$', '*']
+../data/generated/font/mecc_font.inc
+../videoModeApple2/a2text_font.inc
+python3 ../tools/extract_mecc_boot_title.py ../reference/disks/Oregon_Trail_Disk_1_of_2.dsk ../data/generated/startup --c-inc ../data/generated/startup/mecc_boot_title.inc
+Exact MECC boot/title recovered from original Disk 1
+  hidden module: $7400-$7EFF (2816 bytes), sha256 e1bfa427b2545ac8a849ac79d519a10f7507579ff3658769853c36ce13cbcd87
+  original packed stream: $7623, 1780 bytes including terminator
+  decoded HGR: 7680 bytes, sha256 d3b7bedde30922db0abda5504869382e4178b4219c2178a5df27309ac08cb020
+  runtime row-major repack: 2318 bytes
+  preview: ../data/generated/startup/MECC_TITLE_EXACT.png
+python3 ../tools/build_hunting_stress_assets.py ../reference/screenshots/hunting_sprite_reference.png ../data/generated/hunting
+background: 7680 bytes / 1393 packed; animal 28x19; hunter 21x25; shifted span 5 bytes
+python3 ../tools/build_hunt_engine_assets.py
+wrote /tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail/uzebox/demos/OregonTrail/data/generated/hunting/hunt_engine_assets.inc from hunt_lc_d000_ffff.bin (5a2a820c89b3c7d3fa9ef4332504e762811c4d2719123a7b0a1d181bed859eb0)
+python3 ../tools/build_hunt_scenery_assets.py
+Exact hunt scenery: 2916 bytes, 15 sprites
+python3 ../tools/build_grave_assets.py
+Original graves: 4 records, 512 payload bytes
+python3 ../tools/build_startup_assets.py ../reference/extracted/side1/FIRST.IMA ../data/generated/startup
+FIRST title/flourish/Top Ten strips: 960 560 480
+Host TrueType font dependency: none
+python3 ../tools/build_daily_assets.py
+Daily climate: six exact VAR.BIN rows; travel/event/river/trade BASIC listings recovered
+python3 ../tools/build_raft_assets.py
+Raft assets: 24086 bytes; six exact raw-row sprites; FLOAT/END/WIN source recovered
+python3 ../tools/build_raft_audio.py
+{
+  "clock_reference": "Apple master/14; Uzebox audio master*2/1820; 65 CPU cycles/sample",
+  "duration_scope": "Collision: first tone entry through source750, including player gaps; leading FOR/setup counted separately. Arrival: primitive tones only.",
+  "disk_sha256": "eafcda20e184757c2395aaf7d39636bd5f649664631cc37487e55e4b062a22de",
+  "ms17_sha256": "c490613e6d2d1e7da23b0c1f18bdedcad7f2f7033d45c560c982dfe09e7a8083",
+  "collision": {
+    "notes": 84,
+    "events": 168,
+    "cpu_cycles": 541025,
+    "samples": 8323,
+    "seconds": 0.5290022893971161
+  },
+  "arrival": {
+    "notes": 68,
+    "events": 68,
+    "cpu_cycles": 17001524,
+    "samples": 261562,
+    "seconds": 16.623714466503426
+  }
+}
+python3 ../tools/build_raft_graphics_work.py
+{"source_sha256": "267f09ddb77a1d471cf31d6e4fca00eed32534e098a9912e5fb431cb3f0d1d66", "opcodes_sha256": "2385d90845dd8e0d054642ce72abb3ab6db930e4abe0976c39e24f970eb96c54", "art_bytes": 1046, "art_packed_bytes": 684, "art_lossless_verified": true, "functions": 23, "unique_instruction_pcs": 779, "mutable_bytes": 117, "opcode_writes": 0, "generated_sha256": "415294c5f183d5102227b7574ceff7c50c8f97ffc0efdcb3bf21eddb168adbf1", "scope": "Exact original DALLES numeric graphics calls; source-clock accounting only, no framebuffer pixels and no BASIC interpreter cost."}
+python3 ../tools/build_store_art.py
+Exact disk store art: 1078 resident bytes
+python3 ../tools/build_runtime_blob.py --root ..
+UZEBLOB.BIN: 26668 bytes; 628 strings / 13070 bytes; 511 UI line records
+  oregon_ox_hgr: 280 @ 0
+  oregon_wagon_cover_hgr: 259 @ 280
+  oregon_wheel_hgr: 322 @ 540
+  store_food: 324 @ 862
+  store_cloth: 322 @ 1186
+  store_ammo: 432 @ 1508
+  prairie_wagons: 1008 @ 1940
+  hunt_orig_animals: 1440 @ 2948
+  hunt_orig_hunter: 1260 @ 4388
+  mecc_font_advance: 96 @ 5648
+  mecc_font_rows: 768 @ 5744
+  hunt_scenery: 2916 @ 6512
+  GRAVES: 512 @ 9428
+  UI_STRINGS: 13070 @ 9940
+  UI_LINES_OCC_DIFF: 50 @ 23010
+  UI_LINES_MATT0: 40 @ 23060
+  UI_LINES_MATT1: 50 @ 23100
+  UI_LINES_HUNT_INSTR: 60 @ 23150
+  UI_LINES_PURCHASE_OX: 30 @ 23210
+  UI_LINES_PURCHASE_FOOD: 55 @ 23240
+  UI_LINES_PURCHASE_CLOTH: 40 @ 23296
+  UI_LINES_PURCHASE_AMMO: 30 @ 23336
+  UI_LINES_PURCHASE_PARTS: 35 @ 23366
+  UI_LINES_CHANGE_PACE_STATIC: 55 @ 23402
+  UI_LINES_CHANGE_RATIONS_STATIC: 65 @ 23458
+  UI_LINES_TRAIL_SUPPLIES_STATIC: 45 @ 23524
+  UI_LINES_COMMANDS_826DBCB0C2: 30 @ 23570
+  UI_LINES_COMMANDS_49FDBC91F3: 75 @ 23600
+  UI_LINES_COMMANDS_52159EEBEA: 50 @ 23676
+  UI_LINES_COMMANDS_6ABFD8E9E0: 60 @ 23726
+  UI_LINES_COMMANDS_377FF953E6: 60 @ 23786
+  UI_LINES_COMMANDS_9F13A200F3: 75 @ 23846
+  UI_LINES_COMMANDS_65D872E6C5: 55 @ 23922
+  UI_LINES_COMMANDS_8CD7F57655: 50 @ 23978
+  UI_LINES_COMMANDS_899E24B8A8: 20 @ 24028
+  UI_LINES_COMMANDS_47102F73B4: 15 @ 24048
+  UI_LINES_COMMANDS_952F9525E5: 105 @ 24064
+  UI_LINES_COMMANDS_1E139A8942: 125 @ 24170
+  UI_LINES_COMMANDS_49C665E590: 60 @ 24296
+  UI_LINES_COMMANDS_3F976BE1AD: 60 @ 24356
+  UI_LINES_COMMANDS_B0C9171382: 15 @ 24416
+  UI_LINES_COMMANDS_A9BF92EA90: 15 @ 24432
+  UI_LINES_COMMANDS_27A482A2B8: 20 @ 24448
+  UI_LINES_COMMANDS_25462D53A6: 25 @ 24468
+  UI_LINES_COMMANDS_66B58B0055: 15 @ 24494
+  UI_LINES_COMMANDS_83FBE7A69E: 15 @ 24510
+  UI_LINES_COMMANDS_AE29F239B0: 15 @ 24526
+  UI_LINES_COMMANDS_F119E7D2D1: 70 @ 24542
+  UI_LINES_COMMANDS_4F4903009D: 80 @ 24612
+  UI_LINES_COMMANDS_FC91CE8B27: 15 @ 24692
+  UI_LINES_COMMANDS_CBBA69C493: 60 @ 24708
+  UI_LINES_COMMANDS_D9E27C2583: 15 @ 24768
+  UI_LINES_COMMANDS_59F97B2724: 35 @ 24784
+  UI_LINES_COMMANDS_1671E688AC: 15 @ 24820
+  UI_LINES_COMMANDS_EDA1DEC7F8: 20 @ 24836
+  UI_LINES_COMMANDS_69F26E7DA2: 75 @ 24856
+  UI_LINES_COMMANDS_07C0B305CC: 15 @ 24932
+  UI_LINES_COMMANDS_9190C446AD: 205 @ 24948
+  UI_LINES_COMMANDS_60722557F2: 15 @ 25154
+  UI_LINES_COMMANDS_2C8B7C0271: 20 @ 25170
+  UI_LINES_COMMANDS_6196D5EEAD: 15 @ 25190
+  UI_LINES_COMMANDS_20D39233A7: 15 @ 25206
+  UI_LINES_COMMANDS_A379931E8D: 20 @ 25222
+  UI_LINES_COMMANDS_00D76B1DFA: 20 @ 25242
+  UI_LINES_COMMANDS_FDDFB61EA2: 15 @ 25262
+  UI_LINES_COMMANDS_DA94E81EC2: 15 @ 25278
+  UI_LINES_COMMANDS_44F48C2AD5: 15 @ 25294
+  UI_LINES_COMMANDS_EECD2F60A1: 15 @ 25310
+  UI_LINES_COMMANDS_4CAFD6C659: 15 @ 25326
+  UI_LINES_COMMANDS_4A765F1A70: 15 @ 25342
+  UI_LINES_COMMANDS_912DF8F9CE: 20 @ 25358
+  UI_LINES_COMMANDS_74A023E781: 15 @ 25378
+  UI_LINES_COMMANDS_99AF853A57: 15 @ 25394
+  UI_LINES_COMMANDS_F222203E34: 20 @ 25410
+  UI_LINES_COMMANDS_32C55AFBFA: 15 @ 25430
+  UI_LINES_COMMANDS_3717E42E1E: 25 @ 25446
+  UI_LINES_COMMANDS_53E66FF3E1: 20 @ 25472
+  UI_LINES_COMMANDS_8AC398BAE1: 15 @ 25492
+  UI_LINES_COMMANDS_2A7DC6E83B: 25 @ 25508
+  UI_LINES_COMMANDS_D3235FF51C: 15 @ 25534
+  UI_LINES_COMMANDS_26C3963DCA: 25 @ 25550
+  UI_LINES_COMMANDS_AB9FFEC206: 15 @ 25576
+  UI_LINES_COMMANDS_882FAB18B8: 25 @ 25592
+  UI_LINES_COMMANDS_654FB1B7F6: 15 @ 25618
+  UI_LINES_COMMANDS_908578B919: 15 @ 25634
+  UI_LINES_COMMANDS_9FEB5F4686: 20 @ 25650
+  UI_LINES_COMMANDS_AD90B71659: 20 @ 25670
+  UI_LINES_COMMANDS_02D45EE9CE: 20 @ 25690
+  UI_LINES_SINGLE_74: 10 @ 25710
+  UI_LINES_SINGLE_75: 10 @ 25720
+  UI_LINES_SINGLE_76: 10 @ 25730
+  UI_LINES_SINGLE_77: 10 @ 25740
+  UI_LINES_SINGLE_78: 10 @ 25750
+  UI_LINES_SINGLE_79: 10 @ 25760
+  UI_LINES_SINGLE_80: 10 @ 25770
+  UI_LINES_SINGLE_81: 10 @ 25780
+  UI_LINES_SINGLE_82: 10 @ 25790
+  UI_LINES_SINGLE_83: 10 @ 25800
+  UI_LINES_SINGLE_84: 10 @ 25810
+  UI_LINES_SINGLE_85: 10 @ 25820
+  UI_LINES_SINGLE_86: 10 @ 25830
+  UI_LINES_SINGLE_87: 10 @ 25840
+  UI_LINES_SINGLE_88: 10 @ 25850
+  UI_LINES_SINGLE_89: 10 @ 25860
+  UI_LINES_SINGLE_90: 10 @ 25870
+  UI_LINES_SINGLE_91: 10 @ 25880
+  UI_LINES_SINGLE_92: 10 @ 25890
+  UI_LINES_SINGLE_93: 10 @ 25900
+  UI_LINES_SINGLE_94: 10 @ 25910
+  UI_LINES_SINGLE_95: 10 @ 25920
+  UI_LINES_SINGLE_96: 10 @ 25930
+  UI_LINES_SINGLE_97: 10 @ 25940
+  UI_LINES_SINGLE_98: 10 @ 25950
+  UI_LINES_SINGLE_99: 10 @ 25960
+  UI_LINES_SINGLE_100: 10 @ 25970
+  UI_LINES_SINGLE_101: 10 @ 25980
+  UI_LINES_SINGLE_102: 10 @ 25990
+  UI_LINES_SINGLE_103: 10 @ 26000
+  UI_LINES_SINGLE_104: 10 @ 26010
+  UI_LINES_SINGLE_105: 10 @ 26020
+  UI_LINES_SINGLE_106: 10 @ 26030
+  UI_LINES_SINGLE_107: 10 @ 26040
+  UI_LINES_SINGLE_108: 10 @ 26050
+  UI_LINES_SINGLE_109: 10 @ 26060
+  UI_LINES_SINGLE_110: 10 @ 26070
+  UI_LINES_SINGLE_111: 10 @ 26080
+  UI_LINES_SINGLE_112: 10 @ 26090
+  UI_LINES_SINGLE_113: 10 @ 26100
+  UI_LINES_SINGLE_114: 10 @ 26110
+  UI_LINES_SINGLE_115: 10 @ 26120
+  UI_LINES_SINGLE_116: 10 @ 26130
+  UI_LINES_SINGLE_117: 10 @ 26140
+  UI_LINES_SINGLE_118: 10 @ 26150
+  UI_LINES_SINGLE_119: 10 @ 26160
+  UI_LINES_SINGLE_120: 10 @ 26170
+  UI_LINES_SINGLE_121: 10 @ 26180
+  UI_LINES_SINGLE_122: 10 @ 26190
+  UI_LINES_SINGLE_123: 10 @ 26200
+  UI_LINES_SINGLE_124: 10 @ 26210
+  UI_LINES_SINGLE_125: 10 @ 26220
+  UI_LINES_SINGLE_126: 10 @ 26230
+  UI_LINES_SINGLE_127: 10 @ 26240
+  TEXT_LOOKUP_0: 36 @ 26250
+  TEXT_LOOKUP_1: 24 @ 26286
+  TEXT_LOOKUP_2: 20 @ 26310
+  TEXT_LOOKUP_3: 8 @ 26330
+  TEXT_LOOKUP_4: 28 @ 26338
+  TEXT_LOOKUP_5: 18 @ 26366
+  TEXT_LOOKUP_6: 6 @ 26384
+  TEXT_LOOKUP_7: 14 @ 26390
+  TEXT_LOOKUP_8: 6 @ 26404
+  TEXT_LOOKUP_9: 30 @ 26410
+  TEXT_LOOKUP_10: 14 @ 26440
+  TEXT_LOOKUP_11: 14 @ 26454
+  TEXT_LOOKUP_12: 14 @ 26468
+  TRAIL_SECONDARY_ROUTE: 36 @ 26482
+  TRAIL_PRIMARY_ROUTE: 36 @ 26518
+  TRAIL_ROUTE_NEXT: 38 @ 26554
+  TRAIL_ROUTE_MD: 38 @ 26592
+  TRAIL_ROUTE_DISTANCE: 38 @ 26630
+python3 ../tools/build_runtime_cache.py ../reference/extracted/side1 ../data/generated ../data/generated/sd --side2 ../reference/extracted/side2
+OTDATA.BIN: 170434 bytes total; preload 62464 bytes / 122 sectors / 24 resident entries; 21 cold entries; FNV 43E3512B
+python3 ../tools/bin_to_progmem.py ../data/generated/hunting/HUNT_STRESS.hgr ../data/generated/landmarks/test_scene_progmem.inc --symbol=test_scene_hgr
+../data/generated/landmarks/test_scene_progmem.inc: 7680 bytes
+Renderer test scene: HUNT  MIXED=0 TEXT_SPLIT=60
+Startup/menu flow: 1
+Sprite stress: 0  moving sprites=6
+HSYNC edge calibration: ENTRY_TRIM=4 FIRST_DELAY=0 FINAL_DELAY=0 clocks
+cd .. && python3 tools/project_preflight.py
+A2HGR timing source checks: PASS
+  semantic color mappings: 512/512 PASS
+  immediate-register legality: PASS
+  codelets isolated from kernel RCALL range: PASS
+  codelets: 401
+  codelet prefix: 9 words / 18 bytes; nested four/two-pixel shared tails
+  pixel output cycles: [0, 4, 8, 12, 16, 20, 24]
+  active video: 1120 cycles (280 pixels @ 4 cycles/pixel)
+  renderer total: 1510 cycles
+  manual HSYNC period: 1820 cycles
+  entry boundary CBI: 1356 cycles from VMODE entry (trim 4 )
+  first CBI->ordinary CBI: 1820 cycles (first delay 0 )
+  final rendered-line CBI->terminal CBI: 1820 cycles (delay 0 )
+  generated codelet flash: 9066 bytes (before section alignment)
+  NOTE: avr-objdump and hardware verification are still required.
+A2TEXT timing source checks: PASS
+  columns/cell: 40 x 7 pixels
+  glyph height: 8 scanlines
+  codelets: 256 x 46 bytes = 11776 bytes
+  codelet pixel starts: [0, 4, 8, 12, 16, 20, 24]
+  active video: 1120 cycles
+  renderer total: 1510 cycles
+  mixed/full transition tails: 68 cycles PASS
+  font planes: 2048 bytes
+Oregon custom audio timing: PASS
+  kernel-visible mixer state: 28 bytes
+  pre/post-EQ SYNC rise: 8 + 60 = 68 clocks
+  HSYNC SYNC rise:       9 + 127 = 136 clocks
+  HSYNC update_sound ABI: 144 clocks
+  EQ update_sound path:   143 clocks (COMPB restores SYNC)
+  monophonic square-wave phase accumulator: 24 fixed clocks
+  stock Uzebox sound-engine objects: not linked
+MECC landmark music format: PASS
+  player: $8B89 pitch/duration pairs -> $7F2B Apple speaker toggle
+  hardware: direct $C030 one-bit speaker, monophonic square-wave tone
+  tracks: MS0..MS17 (18)
+  pitches used: $11..$22 (18 chromatic codes)
+  MS0 opening contour matches Yankee Doodle
+Oregon route/streaming data: PASS
+  landmarks: 18; numeric route rows: 19
+  river landmarks: Kansas(1), Big Blue(2), Green(9), Snake(12)
+  branch landmarks: South Pass, Blue Mountains
+  L0..L17 + M0: cold PCK dependency streaming; MS5..MS17 resident
+Runtime flash-offload blob: PASS
+  blob: 26668 bytes; UI strings: 628 / 13070 bytes; UI line records: 511
+  recovered hunt sprites + exact MECC font verified byte-for-byte
+  exact title is verified separately in the cold dependency
+  naming/Matt decode the original FIRST.IMA; store art is checked against original IMAGE
+Production build configuration: PASS
+  legacy mixed-text codelets: excluded by default (11776 flash bytes)
+  legacy text tilemap/palette: excluded by default (1056 SRAM bytes)
+  exact 864-byte MECC font: dependency-resident, not AVR flash-resident
+  boot title: exact HGR bytes cold-streamed from appended dependency; dedicated ~15 KiB renderer excluded
+  AVR size optimizers: LTO, linker relaxation, shared prologues enabled
+
+Oregon Trail project preflight: PASS
+  original disks: 2 x 143360 bytes
+  original PCK screens: 21 x 7680 bytes
+  mixed STATUS backdrop: 7680 bytes
+  renderer visible/span: 7680/7682 SPI-RAM bytes
+  selected flash test asset: 7680 bytes
+  HGR codelets: 401
+  text codelets/font: 256 / 2048 bytes
+  disk1 sha256: eafcda20e184757c2395aaf7d39636bd5f649664631cc37487e55e4b062a22de
+  disk2 sha256: 5accf6325b1c8de8b1db4639582fff596636cebcbecbdedebe050bedc18fd86b
+  AVR toolchain: found
+cd .. && python3 tools/verify_hunting_stress.py --sprites 6
+Hunting sprite stress preflight: PASS
+  moving sprites: 6
+  sprite: 28x19, max 5 HGR bytes/row, 7 x-shift variants
+  worst-case SPI transactions/frame: 456
+  framebuffer payload bytes/frame: 2280
+  SPI wire bytes incl. command/address: 4104
+  raw 14.318MHz SPI floor: 2.293 ms/frame (CPU overhead excluded)
+  shifted sprite mask flash: 665 bytes
+cd .. && python3 tools/verify_hunting_game.py
+Hunting-game verification PASS
+  recovered LC: 5a2a820c89b3c7d3fa9ef4332504e762811c4d2719123a7b0a1d181bed859eb0
+  exact now: $E003 entry, 2 slots, 2500 ticks, 6 class tables, 18 animal + 15 hunter frames, controls, raw-meat ranges
+  exact wrapper: ammo/meat/capacity/one-day HUNT.LIB behavior
+  remaining A027: input-timer seed clock, variable real-time cadence and platform controls
+cd .. && python3 tools/verify_hunt_random.py
+{
+  "status": "PASS",
+  "original_lc_sha256": "5a2a820c89b3c7d3fa9ef4332504e762811c4d2719123a7b0a1d181bed859eb0",
+  "seed_cases": 64,
+  "range_calls": 4096,
+  "continuous_original_gameplay_calls": 2233,
+  "scope": "Recovered original 6502 seed/range routines executed unmodified; no complete hunting gameplay equivalence claim",
+  "linked_to_release": true
+}
+cd .. && python3 tools/verify_hunt_spawn.py
+{
+  "status": "PASS",
+  "original_spawn_rolls": 329,
+  "successful_spawn_records": 6,
+  "original_6502_quirks": [
+    "low-byte SBC carry determines spawn",
+    "Y indexes delay data for vertical range",
+    "zero countdown wraps to255 after spawn"
+  ],
+  "scope": "Production spawn and countdown paths against original input-only hunt; scenery, full collision and projectile equivalence remain open"
+}
+cd .. && python3 tools/verify_hunt_field.py
+{
+  "status": "PASS",
+  "original_initializers": 40,
+  "regions": 5,
+  "scope": "Unmodified recovered LC E56C, original seed and HGR initialization, all five terrain regions",
+  "linked_to_release": true
+}
+cd .. && python3 tools/verify_hunt_motion.py
+{
+  "status": "PASS",
+  "continuous_ticks": 2500,
+  "original_collision_boundary_cases": 256,
+  "later_state_or_rng_injections": 0,
+  "scope": "Idle original hunt actor/RNG state, not projectile or frame timing equivalence"
+}
+cd .. && python3 tools/verify_hunt_projectile.py
+{
+  "status": "PASS",
+  "muzzle_cases": 256,
+  "projectile_cases": 256,
+  "scope": "Unmodified original muzzle and projectile advance routines; synthetic pixel obstacles, not a complete armed hunting replay",
+  "linked_to_release": true
+}
+cd .. && python3 tools/verify_hunt_hunter.py
+{
+  "status": "PASS",
+  "original_control_ticks": 20480,
+  "continuous_sequences": 80,
+  "later_state_injections": 0,
+  "scope": "Unmodified E0B3-E0C8/EB5C-ED1D; 80 continuous256-tick keyboard sequences, all5regional fields and screen bounds; source entry states, not a TAS capture"
+}
+cd .. && python3 tools/verify_hunt_replay.py
+{
+  "status": "PASS",
+  "runs": [
+    {
+      "fixture": "hunt_original.json",
+      "ticks": 2500,
+      "hgr_screens_compared": 0,
+      "accepted_shots": 0,
+      "ammo": 0,
+      "raw_meat": 0,
+      "kills": 0
+    },
+    {
+      "fixture": "hunt_armed_original.json",
+      "ticks": 2500,
+      "hgr_screens_compared": 2500,
+      "accepted_shots": 29,
+      "ammo": 151,
+      "raw_meat": 138,
+      "kills": 1
+    },
+    {
+      "fixture": "hunt_moving_original.json",
+      "ticks": 2500,
+      "hgr_screens_compared": 2500,
+      "accepted_shots": 31,
+      "ammo": 149,
+      "raw_meat": 0,
+      "kills": 0
+    }
+  ],
+  "later_state_or_rng_injections": 0,
+  "scope": "Continuous original logical tick/controls/walking/actor/projectile/ammo/kill/RNG replay from one initial seed each; field/input timing remains separate"
+}
+cd .. && python3 tools/verify_hunt_timing_contract.py
+{
+  "status": "PASS",
+  "source_busy_loop": [
+    57583,
+    57593
+  ],
+  "source_tick_clock_increment": 57523,
+  "source_loop_branch": 57620,
+  "runs": [
+    {
+      "fixture": "hunt_original.json",
+      "sha256": "eeb1d37f2ec35224e49c28e96bb06dac275e9eadf2dfac8933ba7f4fb1ce562b",
+      "ticks": 2500,
+      "original_video_fields": 1463,
+      "min_tick_cycles": 6667,
+      "median_tick_cycles": 7873,
+      "max_tick_cycles": 34228
+    },
+    {
+      "fixture": "hunt_armed_original.json",
+      "sha256": "2bc6886272079dbb2de0fcb9d8edc31ab90e1dd5d415b2e128576a29e8d001dd",
+      "ticks": 2500,
+      "original_video_fields": 1454,
+      "min_tick_cycles": 7267,
+      "median_tick_cycles": 7873,
+      "max_tick_cycles": 38583
+    },
+    {
+      "fixture": "hunt_moving_original.json",
+      "sha256": "52a5fe3e7304bb7afbe292f4a5b74b0d9cf3554bf814783994379e276f62c05c",
+      "ticks": 2500,
+      "original_video_fields": 1539,
+      "min_tick_cycles": 7460,
+      "median_tick_cycles": 9257,
+      "max_tick_cycles": 46201
+    }
+  ],
+  "source_clock": "Instruction-paced, drawing and workload dependent, without a VSync wait in the engine loop.",
+  "accepted_platform_adaptation": "Display fields schedule2500 logical ticks over a calibrated1464-field idle budget. Drawing/partial-raster cadence, field-latched input delivery and associated initial seed-clock phase differ from original wall-clock histories. Logical controls/RNG/scoring remain separately compared; seed transformation itself is source-exact.",
+  "acceptance": "User explicitly accepts hunting timing approximation when original drawing is not VSync-synchronized; raft timing remains unchanged."
+}
+cd .. && python3 tools/verify_hunt_stream.py
+{
+  "status": "PASS",
+  "original_hgr_images": 40,
+  "regions": 5,
+  "pixel_bytes_compared": 307200,
+  "scope": "Production C background and initial hunter rendering match original E56C HGR bytes; moving sprites/collisions remain separate"
+}
+cd .. && python3 tools/verify_ima.py
+{
+  "status": "PASS",
+  "original_image_draws": 42,
+  "hgr_bytes_compared": 322560,
+  "source_placements": 11,
+  "placements_also_matching_original_tas": 4,
+  "scope": "Unmodified original resident &DFT/&IMAGE and Apple ROM executed with literal parameters; full HGR hashes. Four placements additionally match complete original TAS screen regions. This does not certify surrounding port text or timing."
+}
+cd .. && python3 tools/verify_startup_flow.py
+Oregon startup/menu preflight: PASS
+  exact boot-derived MECC title: 7680 bytes, cold-streamed after safe blanked resident preload
+  original FIRST.IMA title strip: 960 bytes
+  original FIRST.IMA flourish: 560 bytes
+  original FIRST.IMA Top Ten title: 480 bytes
+  main menu, Learn, Top Ten, occupation and differences paths present
+  5-person party naming/confirmation path present; 9-character limit
+cd .. && python3 tools/verify_ui_commands.py
+{
+  "status": "PASS",
+  "sets": 128,
+  "ordered_ui_calls": 511,
+  "migrated_call_groups": 64,
+  "full_hgr_fill_byte_values": 256,
+  "scope": "Actual C decoder preserves the ordered coordinates, text offsets, colors, characters and drawing operations of the reviewed migration catalog"
+}
+cd .. && python3 tools/verify_uzenet.py
+{
+  "status": "PASS",
+  "checks": [
+    "absent module: bounded probes only",
+    "off: no bytes",
+    "party and RNG unchanged",
+    "PONG + identify + game-service handshake required",
+    "same branch within ten miles; dates independent",
+    "phrase delivered to authenticated nearby peer",
+    "foreign/stale/invalid chat rejected",
+    "branch, radius and raft exclusion boundaries",
+    "landmark meeting after different approaches",
+    "expired presence cannot chat",
+    "malformed/oversize frames rejected",
+    "lost service times out without blocking",
+    "reserved identities and other tunnels rejected",
+    "inventory commands disabled"
+  ],
+  "implementation": "production C client + Python Room sidecar"
+}
+cd .. && python3 tools/verify_online_trades.py
+{
+  "status": "PASS",
+  "checks": [
+    "immutable exact terms; mirrored recipient view",
+    "both authenticated participants must confirm",
+    "duplicate proposals and confirmations are idempotent",
+    "confirmation and commit survive service restart",
+    "lost commit reply recovers by transaction ID",
+    "cancel cannot roll back a committed exchange",
+    "cancel before second confirmation prevents commit",
+    "presence expiry aborts only undecided offers",
+    "both receipts required before either participant can start a new exchange",
+    "transaction ID exhaustion rolls back without wrapping"
+  ],
+  "scope": "durable server decision engine and service protocol; paired AVR checks are in test_exchange_emulator.py"
+}
+cd .. && python3 tools/verify_exchange_journal.py
+{
+  "status": "PASS",
+  "torn_commit_write_boundaries": 189,
+  "duplicate_commit_receipts": 20,
+  "torn_prepare_boundaries": 189,
+  "torn_clear_boundaries": 6,
+  "unsigned_transaction_id_boundaries": 4,
+  "capacity_boundary_cases": 11,
+  "completed_transaction_replays_rejected": 4,
+  "subsequent_transaction_allowed": true,
+  "pending_inventory_changes": 0,
+  "aborted_inventory_changes": 0,
+  "scope": "actual portable C inventory and two-slot EEPROM journal; paired AVR integration checked by test_exchange_emulator.py"
+}
+cd .. && python3 tools/verify_high_scores.py
+High-score reader: PASS
+  all 30 fields match bundled Disk-1 HISCORE.SEQ; changed records propagate
+  bounded reads, truncation, canaries, empty/malformed records verified
+  WIN insertion/ties/ratings and217 interrupted terminal-save positions verified
+cd .. && python3 tools/verify_score_rules.py
+{
+  "status": "PASS",
+  "fixture_sha256": "a546f73a14a224961698d544abc721d90bdddd4cd4b54bc2b20d09ae27c0530f",
+  "original_semantic_phase_checks": 4,
+  "source_rule_cases": 1313,
+  "exact_category_values": 10504,
+  "half_ox_cases": 644,
+  "occupation_multipliers": [
+    1,
+    2,
+    3
+  ],
+  "health_classes": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "all_totals_match_original": true,
+  "source_rating_thresholds_match": true,
+  "sum_displayed_categories_matches_total": true,
+  "party_inventory_rng_unchanged": true,
+  "previous_page_mismatching_cases": 1089,
+  "wide_native_score_preserved": true,
+  "scope": "Production C final category points and total versus unmodified END/WIN instructions on stored numeric boundaries. Includes serializer rounding and occupation redistribution. Does not establish every gameplay branch or WIN layout/interaction/timing parity."
+}
+cd .. && python3 tools/verify_embedded_stage.py
+Embedded stages: PASS (production C, fragmented file traversal, CRC/FNV, bounds and I/O failures)
+Stage handoff: PASS (CRC16, destination/length guards, every interrupted write, output canaries)
+cd .. && python3 tools/verify_party_raft.py
+Party transfer: PASS (165-byte versioned state, all phases, CRC and semantic validation)
+Raft rules: PASS (steering, 3 signs, landing window, losses, Barlow toll, WIN score)
+Raft assets: PASS (exact disk PCK screens and six raw-row ORSPRITE records)
+cd .. && python3 tools/verify_raft_render.py
+{
+  "status": "PASS",
+  "original_hgr_tick_frames": 444,
+  "original_hgr_glide_frames": 2,
+  "compared_pixel_bytes": 3425280,
+  "scope": "Actual C renderer with continuous saved-background history versus unmodified original HGR at FLOAT1170 and after FLOAT960 PUTP. State-fed rendering; logical tick/RNG and real-time cadence are separate checks."
+}
+cd .. && python3 tools/verify_raft_graphics_work.py
+{
+  "status": "PASS",
+  "source_fixture_sha256": "0c49628d0074760bd62b3631cd60b109e5ca1453d0b5f45a5b90f2651d523c43",
+  "source_cases": 4096,
+  "continuous": [
+    {
+      "capture": "raft-work-probe70",
+      "ticks": 225,
+      "later_state_injections": 0,
+      "cycles_and_all_dpb_bytes_match": true
+    },
+    {
+      "capture": "raft-work-drift70",
+      "ticks": 219,
+      "later_state_injections": 0,
+      "cycles_and_all_dpb_bytes_match": true
+    }
+  ],
+  "cycle_mismatches": 0,
+  "dpb_mismatches": 0,
+  "unmapped_accesses": 0,
+  "first_cycle_mismatches": [],
+  "first_dpb_mismatches": [],
+  "first_unmapped_accesses": [],
+  "scope": "Actual native compiled DALLES numeric calls versus original source-clock spans; complete48-byte DPB state. Does not include BASIC interpreter overhead or certify whole runtime cadence.",
+  "audio_scratch_overwritten_between_every_call": false
+}
+cd .. && python3 tools/verify_raft_graphics_work.py --reuse-audio-scratch
+{
+  "status": "PASS",
+  "source_fixture_sha256": "0c49628d0074760bd62b3631cd60b109e5ca1453d0b5f45a5b90f2651d523c43",
+  "source_cases": 4096,
+  "continuous": [
+    {
+      "capture": "raft-work-probe70",
+      "ticks": 225,
+      "later_state_injections": 0,
+      "cycles_and_all_dpb_bytes_match": true
+    },
+    {
+      "capture": "raft-work-drift70",
+      "ticks": 219,
+      "later_state_injections": 0,
+      "cycles_and_all_dpb_bytes_match": true
+    }
+  ],
+  "cycle_mismatches": 0,
+  "dpb_mismatches": 0,
+  "unmapped_accesses": 0,
+  "first_cycle_mismatches": [],
+  "first_dpb_mismatches": [],
+  "first_unmapped_accesses": [],
+  "scope": "Actual native compiled DALLES numeric calls versus original source-clock spans; complete48-byte DPB state. Does not include BASIC interpreter overhead or certify whole runtime cadence.",
+  "audio_scratch_overwritten_between_every_call": true
+}
+cd .. && python3 tools/verify_raft_work.py
+{
+  "status": "PASS",
+  "source_cases": 4540,
+  "continuous": [
+    {
+      "capture": "raft-work-probe70",
+      "bodies": 225,
+      "later_metadata_injections": 0
+    },
+    {
+      "capture": "raft-work-drift70",
+      "bodies": 219,
+      "later_metadata_injections": 0
+    }
+  ],
+  "max_phase_errors_fields": [
+    0.09518496770405167,
+    0.11379917792131533,
+    0.11661773341162654,
+    0.14838520258367588
+  ],
+  "max_terminal_error_fields": 0.05819142689371697,
+  "source_fixture_sha256": "0c49628d0074760bd62b3631cd60b109e5ca1453d0b5f45a5b90f2651d523c43",
+  "scope": "Actual C work features/predictions/append-only variable growth and production raft rules on new original-code RNG/input cases. BASIC timing is calibrated, not exact; graphics work is checked independently."
+}
+cd .. && python3 tools/verify_raft_resume.py
+{
+  "status": "PASS",
+  "independent_source_boundary_cases": 3072,
+  "unaltered_original_paths": 13,
+  "exact_graphics_removal_clocks_and_all_dpb_bytes": true,
+  "max_phase_errors_fields": [
+    0.2566059894304169,
+    0.2746330005871991,
+    0.2770405167351732
+  ],
+  "original_max_phase_errors_fields": [
+    0.09577216676453318,
+    0.09348209042865531,
+    0.0920728126834997
+  ],
+  "full_name_and_condition_compaction_match": true,
+  "source_fixture_sha256": "9cedda392979970af0163c8b642207fbb0cd705b49aad0dad47ff9f381a9edfd",
+  "scope": "Actual production C estimator, source name-only compaction and exact numeric graphics removal. Restore/BASIC costs calibrated; arbitrary string-heap GC and per-field input/pixel equivalence are unproven."
+}
+cd .. && python3 tools/verify_raft_resume_pixels.py
+{
+  "status": "PASS",
+  "original_resume_paths": 13,
+  "checked_hgr_bytes": 199680,
+  "source_fixture_sha256": "d2bc5dde0e82339e2a9bc079c23d8cc69128d274dea7733ee018239c14344b9e",
+  "rock_remains_until_removal": true,
+  "cases": [
+    {
+      "capture": "raft-resume-stationary74",
+      "tick": 209,
+      "changed_after_restoration_bytes": 37
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 16,
+      "changed_after_restoration_bytes": 0
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 33,
+      "changed_after_restoration_bytes": 0
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 50,
+      "changed_after_restoration_bytes": 0
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 67,
+      "changed_after_restoration_bytes": 0
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 84,
+      "changed_after_restoration_bytes": 0
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 101,
+      "changed_after_restoration_bytes": 0
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 118,
+      "changed_after_restoration_bytes": 0
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 135,
+      "changed_after_restoration_bytes": 0
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 152,
+      "changed_after_restoration_bytes": 0
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 169,
+      "changed_after_restoration_bytes": 0
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 186,
+      "changed_after_restoration_bytes": 0
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 203,
+      "changed_after_restoration_bytes": 0
+    }
+  ],
+  "scope": "Actual C save/restore and subsequent rock removal over continuous production renderer history; exact original HGR at restored and next1070. Per-scanline drawing is not certified."
+}
+cd .. && python3 tools/verify_raft_loss.py
+{
+  "status": "PASS",
+  "source_boundary_cases": 3072,
+  "unaltered_original_paths": 14,
+  "loss_and_rng_match": true,
+  "actual_rng_call_counts_match": true,
+  "max_roll_error_fields": 0.4736347621843805,
+  "original_max_roll_error_fields": 0.08555490311215502,
+  "exact_player_setup_components": 50,
+  "exact_player_notes": 84,
+  "player_events": 168,
+  "player_cpu_cycles": 541025,
+  "player_samples": 8323,
+  "source_fixture_sha256": "1e7a212f488cdbfee85622e2fc5540fdce8abeb66ee047997ca6e3d2570d44a1",
+  "scope": "Actual C loss/work features plus original-instruction rolling/player oracle. Roll clocks calibrated; player generic setup/body exact on fixtures. Waveform duty/analog, arbitrary heap GC and pre-input dialog rendering remain open."
+}
+cd .. && python3 tools/verify_raft_dialog.py
+{
+  "status": "PASS",
+  "source_fixture_sha256": "d20b4ed9de6c792c8e3818eac5f8c3f7fde38b17b00c6a7d1c465a1ffc7815e4",
+  "source_boundary_cases": 4096,
+  "unaltered_original_paths": 14,
+  "max_boundary_error_fields": 0.04321785085143864,
+  "max_original_error_fields": 0.04392248972401644,
+  "early_source_keys_cleared": true,
+  "original": [
+    {
+      "capture": "raft-dialog79",
+      "tick": 16,
+      "source_cycles": 977074,
+      "native_cycles": 977120,
+      "error_fields": 0.002701115678214915
+    },
+    {
+      "capture": "raft-dialog79",
+      "tick": 33,
+      "source_cycles": 866272,
+      "native_cycles": 866204,
+      "error_fields": 0.003992953611274222
+    },
+    {
+      "capture": "raft-dialog79",
+      "tick": 50,
+      "source_cycles": 776216,
+      "native_cycles": 776155,
+      "error_fields": 0.0035819142689371697
+    },
+    {
+      "capture": "raft-dialog79",
+      "tick": 67,
+      "source_cycles": 766806,
+      "native_cycles": 766915,
+      "error_fields": 0.006400469759248385
+    },
+    {
+      "capture": "raft-dialog79",
+      "tick": 84,
+      "source_cycles": 828627,
+      "native_cycles": 828469,
+      "error_fields": 0.009277745155607751
+    },
+    {
+      "capture": "raft-dialog79",
+      "tick": 101,
+      "source_cycles": 718240,
+      "native_cycles": 718453,
+      "error_fields": 0.012507339988256018
+    },
+    {
+      "capture": "raft-dialog79",
+      "tick": 118,
+      "source_cycles": 718240,
+      "native_cycles": 718453,
+      "error_fields": 0.012507339988256018
+    },
+    {
+      "capture": "raft-dialog79",
+      "tick": 135,
+      "source_cycles": 754751,
+      "native_cycles": 754909,
+      "error_fields": 0.009277745155607751
+    },
+    {
+      "capture": "raft-dialog79",
+      "tick": 152,
+      "source_cycles": 714570,
+      "native_cycles": 714778,
+      "error_fields": 0.012213740458015267
+    },
+    {
+      "capture": "raft-dialog79",
+      "tick": 169,
+      "source_cycles": 717428,
+      "native_cycles": 717633,
+      "error_fields": 0.012037580739870817
+    },
+    {
+      "capture": "raft-dialog79",
+      "tick": 186,
+      "source_cycles": 754743,
+      "native_cycles": 754968,
+      "error_fields": 0.013211978860833822
+    },
+    {
+      "capture": "raft-dialog79",
+      "tick": 203,
+      "source_cycles": 719639,
+      "native_cycles": 719926,
+      "error_fields": 0.01685261303581914
+    },
+    {
+      "capture": "raft-dialog79",
+      "tick": 219,
+      "source_cycles": 739177,
+      "native_cycles": 739317,
+      "error_fields": 0.008220786846741044
+    },
+    {
+      "capture": "raft-dialog-stationary79",
+      "tick": 209,
+      "source_cycles": 1082275,
+      "native_cycles": 1081527,
+      "error_fields": 0.04392248972401644
+    }
+  ],
+  "scope": "Full original750 through first SPACE keyboard poll. Fourteen independent unmodified-emulator boundaries match cycles, active RAM and all language-card RAM; synthetic text boundaries retain source code. Arbitrary heap garbage collection and progressive pixels are not certified. Production C uses live names/losses and source variable count; no replay tick table."
+}
+cd .. && python3 tools/verify_raft_dialog_pixels.py
+{
+  "status": "PASS",
+  "source_fixture_sha256": "685062ae9dd9ecac9811e2d4c1434ee4261383607049ff00c135af87103ee4e6",
+  "original_paths": 15,
+  "synthetic_boundary_cases": 4096,
+  "compared_hgr_bytes": 31572480,
+  "original_font_bounds_checked": 96,
+  "scope": "Actual production dialog and proportional UI C, whole framebuffer including unchanged surrounding scene and artifact phase bits, compared with original instruction output. Original boundaries independently matched to unmodified Virtu captures; synthetic cases are labeled source750 text boundaries. Progressive presentation and arbitrary heap GC remain unverified."
+}
+cd .. && python3 tools/verify_raft_progress.py
+{
+  "status": "PASS",
+  "fixture_sha256": "91d93a86207a09eaf3540489b04ecf55c5d14c730fb689b0c817ad2e7272c3fc",
+  "dialogs": 4110,
+  "independently_checked_original_stages": 0,
+  "production_timed_stages": 97366,
+  "max_estimator_error_fields": 0.08890193775689958,
+  "scope": "Production C intermediate framebuffer sequence and live work model; original stage cycles/images independently match unmodified Virtu. Stage timing is calibrated, not full per-field or scanline equivalence."
+}
+cd .. && python3 tools/verify_raft_missed.py
+{
+  "status": "PASS",
+  "fixture_sha256": "39cb2eb98aed95d2778d6e0cc3a2f2a9c08f66743823b6360bc9bf064f4a1780",
+  "source_boundary_cases": 2048,
+  "unmodified_original_paths": 1,
+  "quiet_cases": 214,
+  "exact_intermediate_framebuffers": 1313,
+  "full_inventory_and_rng_match": true,
+  "max_roll_error_fields": 0.30088079859072225,
+  "max_input_ready_error_fields": 0.16212566059894304,
+  "max_stage_estimator_error_fields": 0.24920728126834998,
+  "max_restore_error_fields": 0.1455079271873165,
+  "original": {
+    "roll_error_fields": 0.09518496770405167,
+    "ready_error_fields": 0.09512624779800352,
+    "restore_error_fields": 0.08913681738109219,
+    "stages": 24,
+    "source_ready_cycles": 1389469,
+    "native_ready_cycles": 1387849,
+    "source_restore_cycles": 129373,
+    "native_restore_cycles": 127855
+  },
+  "scope": "Production C versus independent original950 executions. Every visible operation endpoint is checked on65 cases; phases are calibrated clocks, not scanline/heap-GC equivalence."
+}
+cd .. && python3 tools/verify_raft_glide.py
+{
+  "status": "PASS",
+  "fixture_sha256": "f29e3a54011978713e37915ba126bac82a481c7f62b0cf375a28fba1d539f36c",
+  "source_sequences": 379,
+  "original_paths": 1,
+  "labeled_boundary_sequences": 378,
+  "source_basic_phases": 3972,
+  "exact_graphics_calls": 3593,
+  "exact_dpb_endpoints": 3593,
+  "exact_hgr_frames": 3593,
+  "positions": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17
+  ],
+  "max_basic_phase_residual_cycles": 203,
+  "max_cumulative_residual_fields": 0.04785672342924251,
+  "no_inventory_rng_or_tick_changes": true,
+  "original": {
+    "stages": [
+      {
+        "position": 16,
+        "source_cycles": 51839,
+        "native_cycles": 51948,
+        "error_fields": 0.006400469759248385
+      },
+      {
+        "position": 17,
+        "source_cycles": 146311,
+        "native_cycles": 146375,
+        "error_fields": 0.0037580739870816207
+      }
+    ],
+    "source_terminal_cycles": 187860,
+    "native_terminal_cycles": 187957
+  },
+  "scope": "Actual C numeric graphics, complete DPB and progressive frames with restored native saved-background history. BASIC delays are calibrated; complete transition/loading after900 and source scanlines remain unproven."
+}
+cd .. && python3 tools/verify_raft_landing.py
+{
+  "status": "PASS",
+  "fixture_sha256": "b282053c85020f2e23f0cc489d4ac5e83e555c88de3cebd7da50d082a14ace92",
+  "source_cases": 11,
+  "independent_original_paths": 2,
+  "exact_graphics_calls": 11,
+  "exact_dpb_endpoints": 11,
+  "exact_hgr_frames": 11,
+  "prelude_cycles": 22061,
+  "post_draw_cycles": 31324,
+  "source_phase_cycles_exact_on_fixture": true,
+  "changed": [
+    {
+      "capture": "raft-landing84",
+      "tick": 206,
+      "changed_bytes": 104
+    },
+    {
+      "capture": "raft-progress-stationary81",
+      "tick": 226,
+      "changed_bytes": 0
+    },
+    {
+      "capture": "raft-resume-stationary74",
+      "tick": 1,
+      "changed_bytes": 104
+    },
+    {
+      "capture": "raft-resume-stationary74",
+      "tick": 60,
+      "changed_bytes": 104
+    },
+    {
+      "capture": "raft-resume-stationary74",
+      "tick": 180,
+      "changed_bytes": 104
+    },
+    {
+      "capture": "raft-resume-stationary74",
+      "tick": 225,
+      "changed_bytes": 104
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 1,
+      "changed_bytes": 183
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 15,
+      "changed_bytes": 232
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 80,
+      "changed_bytes": 215
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 175,
+      "changed_bytes": 215
+    },
+    {
+      "capture": "raft-resume74",
+      "tick": 200,
+      "changed_bytes": 210
+    }
+  ],
+  "scope": "Actual C900 PUTP counter, full DPB and pixels against original instruction/capture evidence. Scalar setup/tail are measured constants on these paths;33000 disk check/reads and WIN startup are excluded."
+}
+cd .. && python3 tools/verify_daily_sim.py
+{
+  "original_daily_vectors": 99,
+  "deterministic_kernel": "PASS",
+  "weather_boundaries": "PASS",
+  "applesoft_maximum_absolute_error": {
+    "H": 0,
+    "AR": 0,
+    "AS": 0,
+    "FS": 0,
+    "M": 0,
+    "D": 0
+  },
+  "numeric_outputs_exact": 693,
+  "chained_carry_maximum_absolute_error": {
+    "H": 0.0,
+    "AR": 0.0,
+    "AS": 0.0,
+    "FS": 0.0
+  },
+  "weather_with_original_rng_state_matches": 99,
+  "event_order_scope": "This checks the daily kernel; continuous event order is checked separately by verify_trade_game.py and compare_tas_gameplay.py"
+}
+cd .. && python3 tools/verify_oregon_float.py
+{
+  "status": "PASS",
+  "original_rom_sha256": "aab38a03ca8deabbb2f868733148c2efd6f655a59cd9c5d058ef3e0b7aa86a1a",
+  "binary_operations": 8992,
+  "signed_integer_conversions": 8645,
+  "extended_fac_chains": 512,
+  "structured_zero_byte_multiplications": 800,
+  "chain_operations": 4096,
+  "scope": "FAC primitives, zero-byte multiply carry shortcut and integer conversion; no overflow/divide-by-zero cases",
+  "used_by_release_daily_simulation": true
+}
+cd .. && python3 tools/verify_medical_factors.py
+{
+  "status": "PASS",
+  "medical_followup": "source 3235/10300/11500 boundaries",
+  "river_medical_suppression": "PASS",
+  "rest_death_cached_speed": "PASS: P=0 during GOSUB 650",
+  "river_drowning_compaction": "PASS: direct TOMB, factors retained",
+  "half_ox_strength_and_endgame_rounding": "PASS",
+  "scope": "Production C source boundary checks; these are not additional original TAS branch captures"
+}
+cd .. && python3 tools/verify_journey_events.py
+{
+  "status": "PASS",
+  "death_swap_and_health_cap": "PASS: TOMB.LIB 50000/50005 source boundaries",
+  "source": "Original TAS, OREGON TRAIL/PART.LIB and eight recorded daily updates",
+  "travel_days": 3,
+  "rest_days": 5,
+  "arrival": [
+    1848,
+    4,
+    9
+  ],
+  "food": 1869,
+  "health": 12.412721399217844,
+  "original_health": 12.412721399217844,
+  "rng_after_last_travel_day": "8022caa9ca",
+  "events": [
+    "wagon tongue repaired; one rest day",
+    "wrong trail; four rest days"
+  ],
+  "scope": "Continuous first leg with original RNG; later event branches are not certified by this fixture"
+}
+cd .. && python3 tools/verify_weather_event_math.py
+{
+  "status": "PASS",
+  "original_rom_boundary_entries": 480,
+  "event_probability_values": 7200,
+  "weather_and_full_rng_states": 480,
+  "scope": "Original CHRGET/FIN literal bytes and unrounded H/1500 FAC before addition; Applesoft ROM RND/FAC/INT primitives in OREGON3160/3205/3206 expression order; synthetic climate/health/water boundary entries, not extra full TAS runs"
+}
+cd .. && python3 tools/verify_river_game.py
+{
+  "status": "PASS",
+  "original_float_crossings": 4,
+  "animation_strokes": 456,
+  "animation_rng_transitions": 912,
+  "geometry_matches": 4,
+  "continuous_route": "Independence -> Kansas River float -> Big Blue River -> one camp day -> float",
+  "final_date": [
+    1848,
+    4,
+    14
+  ],
+  "final_food": 1794,
+  "final_rng": "8013223797",
+  "scope": "Original TAS success paths and shallow boundaries; other loss/ferry branches remain unverified"
+}
+cd .. && python3 tools/verify_river_math.py
+{
+  "status": "PASS",
+  "composed_crossings": 1536,
+  "outcome_counts": {
+    "4": 8,
+    "8": 48,
+    "12": 586,
+    "1": 15,
+    "11": 102,
+    "7": 224,
+    "9": 275,
+    "0": 60,
+    "2": 22,
+    "3": 23,
+    "6": 28,
+    "5": 4,
+    "10": 61,
+    "13": 31,
+    "14": 49
+  },
+  "full_party_and_rng": true,
+  "scope": "Unmodified ROM RND/FAC/INT for RIVER geometry/probability/loss expressions; daily rest composed from production daily engine independently checked against99 original days and480 ROM weather entries; synthetic input states, not complete original branch captures"
+}
+cd .. && python3 tools/verify_river_branches.py
+{"scenario": "kansas-ford", "camp_days": 0, "ferry_days": 0, "message": 7, "loss": [1, 0, 0, 3, 0, 0, 833], "drowned_mask": 0, "survivors": 5, "date": [1848, 4, 9], "food": 1036, "rng": "80265c88d5", "animation_strokes": 75, "animation_draws": 172, "source_state_phases_exact": true}
+{"scenario": "kansas-ferry", "camp_days": 0, "ferry_days": 6, "message": 12, "loss": [0, 0, 0, 0, 0, 0, 0], "drowned_mask": 0, "survivors": 5, "date": [1848, 4, 15], "food": 1779, "rng": "7e7bc2167e", "animation_strokes": 114, "animation_draws": 228, "source_state_phases_exact": true}
+{"scenario": "green-ford", "camp_days": 0, "ferry_days": 0, "message": 7, "loss": [8, 1, 0, 3, 2, 3, 30], "drowned_mask": 30, "survivors": 1, "date": [1848, 5, 17], "food": 1269, "rng": "8023971ba5", "animation_strokes": 75, "animation_draws": 172, "source_state_phases_exact": true}
+{"scenario": "green-float-loss", "camp_days": 9, "ferry_days": 0, "message": 10, "loss": [0, 0, 0, 2, 0, 0, 365], "drowned_mask": 2, "survivors": 4, "date": [1848, 5, 27], "food": 784, "rng": "800a96a7c6", "animation_strokes": 53, "animation_draws": 106, "source_state_phases_exact": true}
+{
+  "status": "PASS",
+  "fixture_sha256": "72529b4b3392eb55a4007c4f8a1137b0e794f48deae127798f0ec000f4271965",
+  "complete_original_crossings": 4,
+  "exact_animation_rng_transitions": 678,
+  "animation_strokes": 317,
+  "river_camp_days": 9,
+  "ferry_wait_days": 6,
+  "drownings": 5,
+  "cases": [
+    {
+      "scenario": "kansas-ford",
+      "camp_days": 0,
+      "ferry_days": 0,
+      "message": 7,
+      "loss": [
+        1,
+        0,
+        0,
+        3,
+        0,
+        0,
+        833
+      ],
+      "drowned_mask": 0,
+      "survivors": 5,
+      "date": [
+        1848,
+        4,
+        9
+      ],
+      "food": 1036,
+      "rng": "80265c88d5",
+      "animation_strokes": 75,
+      "animation_draws": 172,
+      "source_state_phases_exact": true
+    },
+    {
+      "scenario": "kansas-ferry",
+      "camp_days": 0,
+      "ferry_days": 6,
+      "message": 12,
+      "loss": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "drowned_mask": 0,
+      "survivors": 5,
+      "date": [
+        1848,
+        4,
+        15
+      ],
+      "food": 1779,
+      "rng": "7e7bc2167e",
+      "animation_strokes": 114,
+      "animation_draws": 228,
+      "source_state_phases_exact": true
+    },
+    {
+      "scenario": "green-ford",
+      "camp_days": 0,
+      "ferry_days": 0,
+      "message": 7,
+      "loss": [
+        8,
+        1,
+        0,
+        3,
+        2,
+        3,
+        30
+      ],
+      "drowned_mask": 30,
+      "survivors": 1,
+      "date": [
+        1848,
+        5,
+        17
+      ],
+      "food": 1269,
+      "rng": "8023971ba5",
+      "animation_strokes": 75,
+      "animation_draws": 172,
+      "source_state_phases_exact": true
+    },
+    {
+      "scenario": "green-float-loss",
+      "camp_days": 9,
+      "ferry_days": 0,
+      "message": 10,
+      "loss": [
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        365
+      ],
+      "drowned_mask": 2,
+      "survivors": 4,
+      "date": [
+        1848,
+        5,
+        27
+      ],
+      "food": 784,
+      "rng": "800a96a7c6",
+      "animation_strokes": 53,
+      "animation_draws": 106,
+      "source_state_phases_exact": true
+    }
+  ],
+  "scope": "Four complete original river crossings after unchanged TAS prefixes, keyboard-only choices, no guest state/code patches. Original rules, rest, animation RNG and drowning compaction are observed; port tests use labeled initial crossing checkpoints. Presentation timing/pixels and unobserved branches are excluded. Source I(8) is compared during loss/animation before3505 copies it to PF; returned phase compares the actual synchronized PF. Native captures do not inject state after entry."
+}
+cd .. && python3 tools/verify_rare_rivers.py
+{"scenario": "wet-ford", "camp_days": 5, "message": 6, "message_text": "Your supplies got wet.  Lose 1 day.", "rejected_choices": [], "ferry_wait_days": 0, "loss": [0, 0, 0, 0, 0, 0, 0], "drowned_mask": 0, "animation_strokes": 114, "animation_rng_draws": 228, "final_date": [1848, 4, 15], "final_rng": "7e00c74e96", "final_items": [8, 9, 0, 3, 3, 3, 1779], "survivors": 5, "full_source_numeric_inventory_rng_actor_cache_state_exact": true}
+{"scenario": "shallow-float", "camp_days": 17, "message": 9, "message_text": "You had no trouble floating the wagon across.", "rejected_choices": [], "ferry_wait_days": 0, "loss": [0, 0, 0, 0, 0, 0, 0], "drowned_mask": 0, "animation_strokes": 114, "animation_rng_draws": 228, "final_date": [1848, 4, 27], "final_rng": "7e2e3ad2c6", "final_items": [8, 9, 0, 3, 3, 3, 1599], "survivors": 5, "full_source_numeric_inventory_rng_actor_cache_state_exact": true}
+{"scenario": "ferry-drowning", "camp_days": 38, "message": 13, "message_text": "The ferry broke loose from moorings. You lose:", "rejected_choices": [], "ferry_wait_days": 4, "loss": [3, 3, 0, 0, 3, 2, 538], "drowned_mask": 8, "animation_strokes": 53, "animation_rng_draws": 106, "final_date": [1848, 6, 28], "final_rng": "8064da099f", "final_items": [5, 3, 0, 3, 0, 1, 131], "survivors": 4, "full_source_numeric_inventory_rng_actor_cache_state_exact": true}
+{"scenario": "dry-ford", "camp_days": 7, "message": 0, "message_text": "You made the crossing successfully.", "rejected_choices": [], "ferry_wait_days": 0, "loss": [0, 0, 0, 0, 0, 0, 0], "drowned_mask": 0, "animation_strokes": 114, "animation_rng_draws": 228, "final_date": [1848, 4, 16], "final_rng": "7e61e10652", "final_items": [8, 9, 0, 3, 3, 3, 1764], "survivors": 5, "full_source_numeric_inventory_rng_actor_cache_state_exact": true}
+{"scenario": "mud-safe", "camp_days": 4, "message": 1, "message_text": "It was a muddy crossing, but you did not get stuck.", "rejected_choices": [], "ferry_wait_days": 0, "loss": [0, 0, 0, 0, 0, 0, 0], "drowned_mask": 0, "animation_strokes": 114, "animation_rng_draws": 228, "final_date": [1848, 4, 16], "final_rng": "7a0cbd25a6", "final_items": [8, 9, 0, 3, 3, 3, 1764], "survivors": 5, "full_source_numeric_inventory_rng_actor_cache_state_exact": true}
+{"scenario": "mud-stuck", "camp_days": 5, "message": 2, "message_text": "You become stuck in the mud.  Lose 1 day.", "rejected_choices": [], "ferry_wait_days": 0, "loss": [0, 0, 0, 0, 0, 0, 0], "drowned_mask": 0, "animation_strokes": 114, "animation_rng_draws": 228, "final_date": [1848, 4, 18], "final_rng": "7f0fcbaf01", "final_items": [8, 9, 0, 3, 3, 3, 1734], "survivors": 5, "full_source_numeric_inventory_rng_actor_cache_state_exact": true}
+{"scenario": "shallow-rejections", "camp_days": 18, "message": 0, "message_text": "You made the crossing successfully.", "rejected_choices": [{"method": 2, "answer": null, "depth_tenths": 14, "rng": "80611cecdd"}, {"method": 3, "answer": null, "depth_tenths": 14, "rng": "80611cecdd"}], "ferry_wait_days": 0, "loss": [0, 0, 0, 0, 0, 0, 0], "drowned_mask": 0, "animation_strokes": 114, "animation_rng_draws": 228, "final_date": [1848, 4, 27], "final_rng": "7f7ac2a7b1", "final_items": [8, 9, 0, 3, 3, 3, 1599], "survivors": 5, "full_source_numeric_inventory_rng_actor_cache_state_exact": true}
+{"scenario": "ferry-declined", "camp_days": 0, "message": 9, "message_text": "You had no trouble floating the wagon across.", "rejected_choices": [{"method": 3, "answer": "N", "depth_tenths": 40, "rng": "8061f4589e"}], "ferry_wait_days": 0, "loss": [0, 0, 0, 0, 0, 0, 0], "drowned_mask": 0, "animation_strokes": 114, "animation_rng_draws": 228, "final_date": [1848, 4, 10], "final_rng": "7c2925c85a", "final_items": [8, 9, 0, 3, 3, 3, 1854], "survivors": 5, "full_source_numeric_inventory_rng_actor_cache_state_exact": true}
+{"scenario": "ferry-break-loose", "camp_days": 20, "message": 13, "message_text": "The ferry broke loose from moorings. You lose:", "rejected_choices": [], "ferry_wait_days": 4, "loss": [2, 0, 0, 0, 1, 3, 489], "drowned_mask": 0, "animation_strokes": 53, "animation_rng_draws": 106, "final_date": [1848, 6, 10], "final_rng": "7f353c3115", "final_items": [6, 6, 0, 3, 2, 0, 450], "survivors": 5, "full_source_numeric_inventory_rng_actor_cache_state_exact": true}
+{
+  "status": "PASS",
+  "fixture_sha256": "a5b953c53074ec351abd016c717ffb5995e4f754012cb7606bd0a88a89c1e70d",
+  "complete_original_histories": 9,
+  "river_menu_states": 126,
+  "animation_rng_draws": 1808,
+  "cases": [
+    {
+      "scenario": "wet-ford",
+      "camp_days": 5,
+      "message": 6,
+      "message_text": "Your supplies got wet.  Lose 1 day.",
+      "rejected_choices": [],
+      "ferry_wait_days": 0,
+      "loss": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "drowned_mask": 0,
+      "animation_strokes": 114,
+      "animation_rng_draws": 228,
+      "final_date": [
+        1848,
+        4,
+        15
+      ],
+      "final_rng": "7e00c74e96",
+      "final_items": [
+        8,
+        9,
+        0,
+        3,
+        3,
+        3,
+        1779
+      ],
+      "survivors": 5,
+      "full_source_numeric_inventory_rng_actor_cache_state_exact": true
+    },
+    {
+      "scenario": "shallow-float",
+      "camp_days": 17,
+      "message": 9,
+      "message_text": "You had no trouble floating the wagon across.",
+      "rejected_choices": [],
+      "ferry_wait_days": 0,
+      "loss": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "drowned_mask": 0,
+      "animation_strokes": 114,
+      "animation_rng_draws": 228,
+      "final_date": [
+        1848,
+        4,
+        27
+      ],
+      "final_rng": "7e2e3ad2c6",
+      "final_items": [
+        8,
+        9,
+        0,
+        3,
+        3,
+        3,
+        1599
+      ],
+      "survivors": 5,
+      "full_source_numeric_inventory_rng_actor_cache_state_exact": true
+    },
+    {
+      "scenario": "ferry-drowning",
+      "camp_days": 38,
+      "message": 13,
+      "message_text": "The ferry broke loose from moorings. You lose:",
+      "rejected_choices": [],
+      "ferry_wait_days": 4,
+      "loss": [
+        3,
+        3,
+        0,
+        0,
+        3,
+        2,
+        538
+      ],
+      "drowned_mask": 8,
+      "animation_strokes": 53,
+      "animation_rng_draws": 106,
+      "final_date": [
+        1848,
+        6,
+        28
+      ],
+      "final_rng": "8064da099f",
+      "final_items": [
+        5,
+        3,
+        0,
+        3,
+        0,
+        1,
+        131
+      ],
+      "survivors": 4,
+      "full_source_numeric_inventory_rng_actor_cache_state_exact": true
+    },
+    {
+      "scenario": "dry-ford",
+      "camp_days": 7,
+      "message": 0,
+      "message_text": "You made the crossing successfully.",
+      "rejected_choices": [],
+      "ferry_wait_days": 0,
+      "loss": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "drowned_mask": 0,
+      "animation_strokes": 114,
+      "animation_rng_draws": 228,
+      "final_date": [
+        1848,
+        4,
+        16
+      ],
+      "final_rng": "7e61e10652",
+      "final_items": [
+        8,
+        9,
+        0,
+        3,
+        3,
+        3,
+        1764
+      ],
+      "survivors": 5,
+      "full_source_numeric_inventory_rng_actor_cache_state_exact": true
+    },
+    {
+      "scenario": "mud-safe",
+      "camp_days": 4,
+      "message": 1,
+      "message_text": "It was a muddy crossing, but you did not get stuck.",
+      "rejected_choices": [],
+      "ferry_wait_days": 0,
+      "loss": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "drowned_mask": 0,
+      "animation_strokes": 114,
+      "animation_rng_draws": 228,
+      "final_date": [
+        1848,
+        4,
+        16
+      ],
+      "final_rng": "7a0cbd25a6",
+      "final_items": [
+        8,
+        9,
+        0,
+        3,
+        3,
+        3,
+        1764
+      ],
+      "survivors": 5,
+      "full_source_numeric_inventory_rng_actor_cache_state_exact": true
+    },
+    {
+      "scenario": "mud-stuck",
+      "camp_days": 5,
+      "message": 2,
+      "message_text": "You become stuck in the mud.  Lose 1 day.",
+      "rejected_choices": [],
+      "ferry_wait_days": 0,
+      "loss": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "drowned_mask": 0,
+      "animation_strokes": 114,
+      "animation_rng_draws": 228,
+      "final_date": [
+        1848,
+        4,
+        18
+      ],
+      "final_rng": "7f0fcbaf01",
+      "final_items": [
+        8,
+        9,
+        0,
+        3,
+        3,
+        3,
+        1734
+      ],
+      "survivors": 5,
+      "full_source_numeric_inventory_rng_actor_cache_state_exact": true
+    },
+    {
+      "scenario": "shallow-rejections",
+      "camp_days": 18,
+      "message": 0,
+      "message_text": "You made the crossing successfully.",
+      "rejected_choices": [
+        {
+          "method": 2,
+          "answer": null,
+          "depth_tenths": 14,
+          "rng": "80611cecdd"
+        },
+        {
+          "method": 3,
+          "answer": null,
+          "depth_tenths": 14,
+          "rng": "80611cecdd"
+        }
+      ],
+      "ferry_wait_days": 0,
+      "loss": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "drowned_mask": 0,
+      "animation_strokes": 114,
+      "animation_rng_draws": 228,
+      "final_date": [
+        1848,
+        4,
+        27
+      ],
+      "final_rng": "7f7ac2a7b1",
+      "final_items": [
+        8,
+        9,
+        0,
+        3,
+        3,
+        3,
+        1599
+      ],
+      "survivors": 5,
+      "full_source_numeric_inventory_rng_actor_cache_state_exact": true
+    },
+    {
+      "scenario": "ferry-declined",
+      "camp_days": 0,
+      "message": 9,
+      "message_text": "You had no trouble floating the wagon across.",
+      "rejected_choices": [
+        {
+          "method": 3,
+          "answer": "N",
+          "depth_tenths": 40,
+          "rng": "8061f4589e"
+        }
+      ],
+      "ferry_wait_days": 0,
+      "loss": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "drowned_mask": 0,
+      "animation_strokes": 114,
+      "animation_rng_draws": 228,
+      "final_date": [
+        1848,
+        4,
+        10
+      ],
+      "final_rng": "7c2925c85a",
+      "final_items": [
+        8,
+        9,
+        0,
+        3,
+        3,
+        3,
+        1854
+      ],
+      "survivors": 5,
+      "full_source_numeric_inventory_rng_actor_cache_state_exact": true
+    },
+    {
+      "scenario": "ferry-break-loose",
+      "camp_days": 20,
+      "message": 13,
+      "message_text": "The ferry broke loose from moorings. You lose:",
+      "rejected_choices": [],
+      "ferry_wait_days": 4,
+      "loss": [
+        2,
+        0,
+        0,
+        0,
+        1,
+        3,
+        489
+      ],
+      "drowned_mask": 0,
+      "animation_strokes": 53,
+      "animation_rng_draws": 106,
+      "final_date": [
+        1848,
+        6,
+        10
+      ],
+      "final_rng": "7f353c3115",
+      "final_items": [
+        6,
+        6,
+        0,
+        3,
+        2,
+        0,
+        450
+      ],
+      "survivors": 5,
+      "full_source_numeric_inventory_rng_actor_cache_state_exact": true
+    }
+  ],
+  "scope": "Complete input-only original river histories following unchanged TAS prefixes. Native/AVR initial crossing checkpoints are labeled; no later state injection. Includes normal menu rejection/decline returns, camp/rest, outcome, animation RNG and compaction. Presentation clocks/pixels and hardware excluded."
+}
+cd .. && python3 tools/verify_ferry_no_loss.py
+{
+  "status": "PASS",
+  "fixture_sha256": "ceffa0b1d00c53409db21df04b83db691c63e9faec737a6acaaa825bbe11a1cc",
+  "original_full_statement_inputs": 16,
+  "cpu_status_starts_per_input": 3,
+  "synthetic_inputs": true,
+  "complete_natural_crossings": 0,
+  "message": 14,
+  "full_primary_numeric_rng_inventory_actor_cache_state_exact": true,
+  "scope": "Original unmodified BASIC50120 through50125 including GOSUB50205/50175/50185 and message selection. Explicit synthetic post-wait rule inputs, not natural full-game captures; payment/wait and animations checked separately. Native zero-day helper call isolates the same post-wait resolution, offsetting the already-paid source fare by100 five-cent units before the helper. This is not a zero-day ferry choice in actual gameplay.",
+  "cases": [
+    {
+      "seed": "3f6fc726f3",
+      "final_rng": "80212e4186"
+    },
+    {
+      "seed": "654873d728",
+      "final_rng": "80208b0990"
+    },
+    {
+      "seed": "736d210f58",
+      "final_rng": "807a23578a"
+    },
+    {
+      "seed": "460f0e90bb",
+      "final_rng": "803a32fcf1"
+    },
+    {
+      "seed": "6471b19426",
+      "final_rng": "804e69a3e5"
+    },
+    {
+      "seed": "4b5fd8badd",
+      "final_rng": "80399417c1"
+    },
+    {
+      "seed": "4773fdfee1",
+      "final_rng": "8019ad3083"
+    },
+    {
+      "seed": "4a4cbe850b",
+      "final_rng": "80348162e1"
+    },
+    {
+      "seed": "806ace2628",
+      "final_rng": "804a2b38bb"
+    },
+    {
+      "seed": "5c7ec97373",
+      "final_rng": "807da34b9c"
+    },
+    {
+      "seed": "691b54564b",
+      "final_rng": "804b7a27af"
+    },
+    {
+      "seed": "6f0e028ca3",
+      "final_rng": "8054df05b5"
+    },
+    {
+      "seed": "546aa402a5",
+      "final_rng": "80723c718b"
+    },
+    {
+      "seed": "65060697e6",
+      "final_rng": "80623a63c9"
+    },
+    {
+      "seed": "634ae685f6",
+      "final_rng": "8047a993ac"
+    },
+    {
+      "seed": "4f35d9f613",
+      "final_rng": "802981d1a6"
+    }
+  ]
+}
+cd .. && python3 tools/verify_river_reachability.py
+{
+  "status": "PASS",
+  "disk_sha256": "eafcda20e184757c2395aaf7d39636bd5f649664631cc37487e55e4b062a22de",
+  "source_sha256": {
+    "HELLO": "e35ad8840275c12dcf3bde471a472f2a78188c3dbb37de0ada0136245aa98a17",
+    "TOMB.LIB": "c23526d58ac17b6a698cf53454e1700aaa585d9a010ddc0154bc18ed6b2a0cdf",
+    "BUY.LIB": "200ebd1a3ff05cb6290bf2c596715ef48122c9e9f003e70c07a4b91816139df9",
+    "RIVER.LIB": "95bcf63edada43ca85bd1a678b25ad56ced53f7dd363145646a1f415a4ef3a1e",
+    "PACE.LIB": "fe33d2e71b2d20b90ddb71d24321167bf0d62347aedf590439949a895224b794",
+    "RATION.LIB": "6c14765adfb552d66ec75d4dde8263302efc2fea6b6fffbda8877686a325f7ef",
+    "PART.LIB": "2342bfcda59e95c4e630878b5da46d14dd1078feabd02f3bbd20c19863c7a551",
+    "TRADE.LIB": "09a7c89086115af81faef25baec999517963d457142d11b4aa9608ca45c0971a",
+    "MAP.LIB": "77d7a07698820969e8137e941a983048fda4fea0e7acba91fb300a4a2be77b8e",
+    "TALK.LIB": "82d27749651b104f61606464f89f7f36d4b3620aab39ba958ff403fd15f6ee07",
+    "HUNT.LIB": "540fc887f78e0c871b216b9260f89bd4a8d836f5f960edc9fb796d0c64997c50",
+    "LF.LIB": "9831b7c5e1508835eab179570dc219c80fb4e260a7595e03acd1df45dfe1b45c",
+    "CROSS.LIB": "32501805c719ebcf84214b5f0bcdf4d9c651d4f52e8696a7d886a86a7456312b",
+    "COMMON.LIB": "d92450a1bd69e8c932f8739f3415643e5503a4f503cbbbda80e682200aeaf84a",
+    "OREGON TRAIL": "13ec2ec1d2b1bd3b22988f25c39d01f367cd1a858d782cf66cbd30cb49bf5837",
+    "BUY SUPPLIES": "825302c16576f11d7b51e4af562be45645fb71a6a44e9743474ea146a7a0a75c",
+    "MENU": "48421bb0004afbc1fb22fff806a3eea93c56980f9b28cadbc4dacd057b853b1e",
+    "MANAGEMENT": "bd4b8df028799aa49454aadb68973376be556dac5f7901f517b7ef310d1dbda5",
+    "FLIP.LIB": "ddbd1c4abb064a71776d3b970c6d1dccc74240cf650a7f45442408e02d133684",
+    "VAR.BIN": "9499fefa1283f15d59ca99cfbb35305224a5a3486de08e2351e3cc815423908e",
+    "PT.BIN": "a42cb08c2e300401eb25839514fac5eb538408208e4f34d2225a8b3871e8f66f"
+  },
+  "starting_month_range": [
+    3,
+    7
+  ],
+  "river_rows": [
+    [
+      1.0,
+      600.0,
+      3.0,
+      0.0,
+      3.0,
+      2.0
+    ],
+    [
+      1.0,
+      220.0,
+      2.0,
+      1.0,
+      2.0,
+      0.0
+    ],
+    [
+      20.0,
+      400.0,
+      5.0,
+      2.0,
+      12.0,
+      2.0
+    ],
+    [
+      6.0,
+      1000.0,
+      7.0,
+      2.0,
+      9.0,
+      1.0
+    ]
+  ],
+  "water_assignment_lines": {
+    "OREGON TRAIL": [
+      "3240 AR = .9 * AR + TR:AS = .97 * AS + TS:C = (AR > .2) + (AR > C2): IF AS THEN : IF TM > C2 OR W = 8 THEN AR = AR + P5:AS = AS - 5: IF AS < C0 THEN AS = C0",
+      "10602 A$ = \"Severe \":Z = 1:Z$ = \"thunderstorm\":I = 1:AR = AR + 1: IF TM < C2 THEN Z$ = \"blizzard\":I = 3:AR = AR - 1:AS = AS + 8",
+      "29004 TM = W:AR = 7 -  PEEK (902) +  RND (1):SA = 37380:Y5 = 111:Q1 = 1: & DFW,5 AT 135,125,144,57: & OPEN,\"TOMB.SEQ\": FOR L = 0 TO 1: & TPTR,L * 49: & TREED,CM$,N$:SN(L) =  VAL (N$): & TREED,CM$,N$:ML(L) =  VAL (N$): NEXT : & CLOSE"
+    ]
+  },
+  "water_nonnegative_invariant": [
+    "Initial7-month+RND(1) is nonnegative for legal March..July departures.",
+    "Daily .9*AR+TR and snow-melt +.5 preserve nonnegative AR; TR is0,.2 or .8.",
+    "A storm adds1. A blizzard then subtracts1 from a rounded value at least1; monotone rounding preserves nonnegativity.",
+    "These are all AR assignments in every original side1 BASIC program/library."
+  ],
+  "rough_ford_requires": "RD<2.5 and RB=2",
+  "rough_rivers": [
+    {
+      "river": 2,
+      "minimum_depth": 20.0,
+      "bottom": 2
+    },
+    {
+      "river": 3,
+      "minimum_depth": 6.0,
+      "bottom": 2
+    }
+  ],
+  "guide_ford_requires": "guide accepted and RD<=2.4",
+  "guide_rivers": [
+    {
+      "river": 3,
+      "minimum_depth": 6.0
+    }
+  ],
+  "unreachable_in_normal_play": [
+    "rough-safe",
+    "rough-overturn-with-loss",
+    "rough-overturn-without-loss",
+    "guided-ford"
+  ],
+  "scope": "Source/data reachability argument for legal new-game histories with normal water updates. Numeric primitives and finite gameplay water range are independently checked. Corrupt/edited states and imported impossible synthetic geometry excluded; rough outcome implementations remain covered by explicitly synthetic composed-ROM cases, not claimed as natural replays."
+}
+cd .. && python3 tools/verify_survival_rules.py
+{"scenario": "starvation", "days": 150, "completed_daily_updates": 149, "rest_blocks": 17, "medical_followups": 11, "deaths": 5, "death_sequence": [{"day": 139, "date": [1848, 9, 1], "survivors": 4}, {"day": 142, "date": [1848, 9, 4], "survivors": 3}, {"day": 144, "date": [1848, 9, 6], "survivors": 2}, {"day": 147, "date": [1848, 9, 9], "survivors": 1}, {"day": 150, "date": [1848, 9, 11], "survivors": 0}], "first_food_exhaustion": [1848, 8, 12], "zero_food_days": 32, "snow_days": 0, "max_snow": 0, "months": [[1848, 4], [1848, 5], [1848, 6], [1848, 7], [1848, 8], [1848, 9]], "terminal_date": [1848, 9, 11], "terminal_rng": "80213ee599", "full_stored_numeric_inventory_rng_actor_cache_state_exact": true, "no_later_state_injections": true}
+{"scenario": "winter", "days": 386, "completed_daily_updates": 385, "rest_blocks": 43, "medical_followups": 10, "deaths": 5, "death_sequence": [{"day": 372, "date": [1849, 4, 22], "survivors": 4}, {"day": 376, "date": [1849, 4, 26], "survivors": 3}, {"day": 381, "date": [1849, 5, 1], "survivors": 2}, {"day": 383, "date": [1849, 5, 3], "survivors": 1}, {"day": 386, "date": [1849, 5, 5], "survivors": 0}], "first_food_exhaustion": [1849, 4, 6], "zero_food_days": 31, "snow_days": 80, "max_snow": 6.400000000372529, "months": [[1848, 4], [1848, 5], [1848, 6], [1848, 7], [1848, 8], [1848, 9], [1848, 10], [1848, 11], [1848, 12], [1849, 1], [1849, 2], [1849, 3], [1849, 4], [1849, 5]], "terminal_date": [1849, 5, 5], "terminal_rng": "802b6ba290", "full_stored_numeric_inventory_rng_actor_cache_state_exact": true, "no_later_state_injections": true}
+{
+  "status": "PASS",
+  "fixture_sha256": "f04fad455ab62e4209c5590df8dd7dd8a73b0adcd7b18447d8314b0ee6a0cef8",
+  "cases": [
+    {
+      "scenario": "starvation",
+      "days": 150,
+      "completed_daily_updates": 149,
+      "rest_blocks": 17,
+      "medical_followups": 11,
+      "deaths": 5,
+      "death_sequence": [
+        {
+          "day": 139,
+          "date": [
+            1848,
+            9,
+            1
+          ],
+          "survivors": 4
+        },
+        {
+          "day": 142,
+          "date": [
+            1848,
+            9,
+            4
+          ],
+          "survivors": 3
+        },
+        {
+          "day": 144,
+          "date": [
+            1848,
+            9,
+            6
+          ],
+          "survivors": 2
+        },
+        {
+          "day": 147,
+          "date": [
+            1848,
+            9,
+            9
+          ],
+          "survivors": 1
+        },
+        {
+          "day": 150,
+          "date": [
+            1848,
+            9,
+            11
+          ],
+          "survivors": 0
+        }
+      ],
+      "first_food_exhaustion": [
+        1848,
+        8,
+        12
+      ],
+      "zero_food_days": 32,
+      "snow_days": 0,
+      "max_snow": 0,
+      "months": [
+        [
+          1848,
+          4
+        ],
+        [
+          1848,
+          5
+        ],
+        [
+          1848,
+          6
+        ],
+        [
+          1848,
+          7
+        ],
+        [
+          1848,
+          8
+        ],
+        [
+          1848,
+          9
+        ]
+      ],
+      "terminal_date": [
+        1848,
+        9,
+        11
+      ],
+      "terminal_rng": "80213ee599",
+      "full_stored_numeric_inventory_rng_actor_cache_state_exact": true,
+      "no_later_state_injections": true
+    },
+    {
+      "scenario": "winter",
+      "days": 386,
+      "completed_daily_updates": 385,
+      "rest_blocks": 43,
+      "medical_followups": 10,
+      "deaths": 5,
+      "death_sequence": [
+        {
+          "day": 372,
+          "date": [
+            1849,
+            4,
+            22
+          ],
+          "survivors": 4
+        },
+        {
+          "day": 376,
+          "date": [
+            1849,
+            4,
+            26
+          ],
+          "survivors": 3
+        },
+        {
+          "day": 381,
+          "date": [
+            1849,
+            5,
+            1
+          ],
+          "survivors": 2
+        },
+        {
+          "day": 383,
+          "date": [
+            1849,
+            5,
+            3
+          ],
+          "survivors": 1
+        },
+        {
+          "day": 386,
+          "date": [
+            1849,
+            5,
+            5
+          ],
+          "survivors": 0
+        }
+      ],
+      "first_food_exhaustion": [
+        1849,
+        4,
+        6
+      ],
+      "zero_food_days": 31,
+      "snow_days": 80,
+      "max_snow": 6.400000000372529,
+      "months": [
+        [
+          1848,
+          4
+        ],
+        [
+          1848,
+          5
+        ],
+        [
+          1848,
+          6
+        ],
+        [
+          1848,
+          7
+        ],
+        [
+          1848,
+          8
+        ],
+        [
+          1848,
+          9
+        ],
+        [
+          1848,
+          10
+        ],
+        [
+          1848,
+          11
+        ],
+        [
+          1848,
+          12
+        ],
+        [
+          1849,
+          1
+        ],
+        [
+          1849,
+          2
+        ],
+        [
+          1849,
+          3
+        ],
+        [
+          1849,
+          4
+        ],
+        [
+          1849,
+          5
+        ]
+      ],
+      "terminal_date": [
+        1849,
+        5,
+        5
+      ],
+      "terminal_rng": "802b6ba290",
+      "full_stored_numeric_inventory_rng_actor_cache_state_exact": true,
+      "no_later_state_injections": true
+    }
+  ],
+  "scope": "Two complete original boot/TAS-prefix keyboard-only rest sequences through terminal medical death, including filling-ration starvation and bare-bones winter/year rollover. No original RAM/code/RNG/savestate patches. Port checks start from one labeled initial rest checkpoint and continue without later injections; movement/travel events and presentation timing are excluded. Original temporary P=0/D=0 during4505 is normalized to native resting semantics; native pace/distance are separately asserted unchanged. Rest-return phases compare the restored original values."
+}
+cd .. && python3 tools/verify_snowbound.py
+{
+  "status": "PASS",
+  "fixture_sha256": "34d4e0decd1892cd2b9903edd60c0509e339f7e3e4e800b8dca8e2d9fc9c1734",
+  "provisioning_rest_days": 217,
+  "travel_days": 33,
+  "nested_rest_days": 11,
+  "matched_day_endpoints": 44,
+  "event_scan_threshold_matrices": 77,
+  "snowbound_delays": [
+    {
+      "kind": 0,
+      "subject": 0,
+      "value": 4,
+      "date": [
+        1849,
+        1,
+        2
+      ]
+    }
+  ],
+  "blizzards": [
+    {
+      "kind": 6,
+      "subject": 0,
+      "value": 1,
+      "date": [
+        1848,
+        12,
+        3
+      ]
+    },
+    {
+      "kind": 6,
+      "subject": 0,
+      "value": 1,
+      "date": [
+        1848,
+        12,
+        5
+      ]
+    },
+    {
+      "kind": 6,
+      "subject": 0,
+      "value": 1,
+      "date": [
+        1848,
+        12,
+        11
+      ]
+    },
+    {
+      "kind": 6,
+      "subject": 0,
+      "value": 1,
+      "date": [
+        1848,
+        12,
+        19
+      ]
+    },
+    {
+      "kind": 6,
+      "subject": 0,
+      "value": 1,
+      "date": [
+        1848,
+        12,
+        22
+      ]
+    },
+    {
+      "kind": 6,
+      "subject": 0,
+      "value": 1,
+      "date": [
+        1848,
+        12,
+        28
+      ]
+    }
+  ],
+  "events": [
+    {
+      "kind": 6,
+      "subject": 0,
+      "value": 1,
+      "date": [
+        1848,
+        12,
+        3
+      ]
+    },
+    {
+      "kind": 6,
+      "subject": 0,
+      "value": 1,
+      "date": [
+        1848,
+        12,
+        5
+      ]
+    },
+    {
+      "kind": 26,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1848,
+        12,
+        6
+      ]
+    },
+    {
+      "kind": 27,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1848,
+        12,
+        7
+      ]
+    },
+    {
+      "kind": 27,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1848,
+        12,
+        8
+      ]
+    },
+    {
+      "kind": 6,
+      "subject": 0,
+      "value": 1,
+      "date": [
+        1848,
+        12,
+        11
+      ]
+    },
+    {
+      "kind": 27,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1848,
+        12,
+        11
+      ]
+    },
+    {
+      "kind": 27,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1848,
+        12,
+        12
+      ]
+    },
+    {
+      "kind": 26,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1848,
+        12,
+        13
+      ]
+    },
+    {
+      "kind": 2,
+      "subject": 1,
+      "value": 5,
+      "date": [
+        1848,
+        12,
+        14
+      ]
+    },
+    {
+      "kind": 26,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1848,
+        12,
+        14
+      ]
+    },
+    {
+      "kind": 28,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1848,
+        12,
+        15
+      ]
+    },
+    {
+      "kind": 26,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1848,
+        12,
+        16
+      ]
+    },
+    {
+      "kind": 3,
+      "subject": 1,
+      "value": 0,
+      "date": [
+        1848,
+        12,
+        16
+      ]
+    },
+    {
+      "kind": 6,
+      "subject": 0,
+      "value": 1,
+      "date": [
+        1848,
+        12,
+        19
+      ]
+    },
+    {
+      "kind": 28,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1848,
+        12,
+        19
+      ]
+    },
+    {
+      "kind": 6,
+      "subject": 0,
+      "value": 1,
+      "date": [
+        1848,
+        12,
+        22
+      ]
+    },
+    {
+      "kind": 27,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1848,
+        12,
+        22
+      ]
+    },
+    {
+      "kind": 28,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1848,
+        12,
+        23
+      ]
+    },
+    {
+      "kind": 27,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1848,
+        12,
+        24
+      ]
+    },
+    {
+      "kind": 27,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1848,
+        12,
+        25
+      ]
+    },
+    {
+      "kind": 27,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1848,
+        12,
+        26
+      ]
+    },
+    {
+      "kind": 6,
+      "subject": 0,
+      "value": 1,
+      "date": [
+        1848,
+        12,
+        28
+      ]
+    },
+    {
+      "kind": 14,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1848,
+        12,
+        28
+      ]
+    },
+    {
+      "kind": 27,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1848,
+        12,
+        28
+      ]
+    },
+    {
+      "kind": 0,
+      "subject": 0,
+      "value": 4,
+      "date": [
+        1849,
+        1,
+        2
+      ]
+    },
+    {
+      "kind": 28,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1849,
+        1,
+        2
+      ]
+    },
+    {
+      "kind": 27,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1849,
+        1,
+        3
+      ]
+    },
+    {
+      "kind": 23,
+      "subject": 0,
+      "value": 1,
+      "date": [
+        1849,
+        1,
+        5
+      ]
+    },
+    {
+      "kind": 26,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1849,
+        1,
+        5
+      ]
+    },
+    {
+      "kind": 27,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1849,
+        1,
+        8
+      ]
+    },
+    {
+      "kind": 26,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1849,
+        1,
+        9
+      ]
+    },
+    {
+      "kind": 27,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1849,
+        1,
+        11
+      ]
+    },
+    {
+      "kind": 27,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1849,
+        1,
+        12
+      ]
+    },
+    {
+      "kind": 28,
+      "subject": 0,
+      "value": 0,
+      "date": [
+        1849,
+        1,
+        13
+      ]
+    }
+  ],
+  "final_date": [
+    1849,
+    1,
+    15
+  ],
+  "final_food": 724,
+  "final_rng": "80294f3585",
+  "full_stored_numeric_rng_inventory_actor_cache_state_exact": true,
+  "scope": "Original boot/TAS prefix followed by keyboard-only provisioning,217 rest days, steady winter travel through snowbound recovery to Independence Rock. Port tests use labeled initial rest/travel checkpoints, with no later state replacement within each window. Presentation clocks/pixels and arbitrary routes excluded. Native preparation rest and winter travel are separate labeled initial windows; no later state replacement within either. Nested source P=0/D=0 is normalized to native rest semantics; all restored scan and outer-day fields compare exactly."
+}
+cd .. && python3 tools/verify_fatigue_literal.py
+{
+  "status": "PASS",
+  "fixture_sha256": "273e6f4a8def9be5e7f40bf1ac98f07aabdbc925c04a5d88c2306e1dc1149ed9",
+  "original_literal_cases": 1058,
+  "previous_rounded_literal_mismatches": 132,
+  "production_daily_path": true,
+  "rng_unchanged": true,
+  "scope": "Unmodified original CHRGET/FIN(.8)/E7BE/EB2B. Labeled stored nonnegative fatigue boundaries, including actual winter day232; these are isolated arithmetic cases, not complete games."
+}
+cd .. && python3 tools/verify_quantities.py
+{
+  "status": "PASS",
+  "original_rom_quantity_cases": 9152,
+  "scope": "Unmodified original RND/E97F multiplication/operator-stack rounding/INT. Modes: scale*RND; scale*RND+1; RND*scale+1; RND*(scale+half)+1. Synthetic boundaries, not additional full runs."
+}
+cd .. && python3 tools/verify_lost_found.py
+{
+  "status": "PASS",
+  "original_rom_lost_found_cases": 1536,
+  "scope": "LF.LIB50000/51000/52000 source branches with unmodified original ROM RND/FAC/INT; synthetic inventories including lone half ox and100.5 overlap. Not additional complete original input runs."
+}
+cd .. && python3 tools/verify_trade_game.py
+{
+  "status": "PASS",
+  "original_trade_calls": 4,
+  "original_no_offer": {
+    "give_item": 2,
+    "receive_item": 3,
+    "give_count": 205,
+    "receive_count": 1,
+    "status": 0,
+    "female": 0,
+    "capacity_exceeded": true
+  },
+  "continuous_route": "Independence -> Green River shortcut/float -> guided Snake River float -> The Dalles shortcut -> Barlow -> Oregon",
+  "final_date": [
+    1848,
+    7,
+    9
+  ],
+  "final_food": 524,
+  "final_rng": "8025aadc99",
+  "health_error": 0.0,
+  "fort_kearney": {
+    "date": [
+      1848,
+      4,
+      19
+    ],
+    "food": 1719,
+    "rng": "801e9b93ad"
+  },
+  "condition": [
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "duration": [
+    0,
+    30,
+    0,
+    0,
+    30
+  ],
+  "later_progression": {
+    "route": "Fort Kearney -> Chimney Rock -> Fort Laramie",
+    "final_date": [
+      1848,
+      4,
+      29
+    ],
+    "final_food": 1569,
+    "final_rng": "7f67182d7d",
+    "health_error": 0.0,
+    "conditions": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "durations": [
+      0,
+      0,
+      0,
+      30,
+      0
+    ]
+  },
+  "mountain_progression": {
+    "route": "Fort Laramie -> Independence Rock -> South Pass",
+    "final_date": [
+      1848,
+      5,
+      14
+    ],
+    "final_food": 1344,
+    "final_rng": "7d137d5d5d",
+    "notices": [
+      [
+        9,
+        4,
+        0
+      ],
+      [
+        10,
+        4,
+        0
+      ],
+      [
+        2,
+        3,
+        7
+      ],
+      [
+        2,
+        2,
+        6
+      ],
+      [
+        25,
+        0,
+        0
+      ]
+    ],
+    "health_error": 0.0,
+    "seasonal_probability": "April leg stays frozen across May; May leg starts with fruit enabled"
+  },
+  "western_progression": [
+    {
+      "checkpoint": "green_river_arrival",
+      "date": [
+        1848,
+        5,
+        17
+      ],
+      "food": 1299,
+      "rng": "8077baa1bf",
+      "notices": [
+        [
+          2,
+          3,
+          7
+        ]
+      ],
+      "health_error": 0.0
+    },
+    {
+      "checkpoint": "fort_hall",
+      "date": [
+        1848,
+        5,
+        25
+      ],
+      "food": 1179,
+      "rng": "7d763e6d95",
+      "notices": [
+        [
+          27,
+          0,
+          0
+        ],
+        [
+          26,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          7
+        ]
+      ],
+      "health_error": 0.0
+    },
+    {
+      "checkpoint": "soda_springs",
+      "date": [
+        1848,
+        5,
+        28
+      ],
+      "food": 1134,
+      "rng": "7f040b3509",
+      "notices": [],
+      "health_error": 0.0
+    },
+    {
+      "checkpoint": "snake_river_arrival",
+      "date": [
+        1848,
+        6,
+        13
+      ],
+      "food": 894,
+      "rng": "803b8513f5",
+      "notices": [
+        [
+          19,
+          0,
+          8
+        ]
+      ],
+      "health_error": 0.0
+    },
+    {
+      "checkpoint": "fort_boise",
+      "date": [
+        1848,
+        6,
+        19
+      ],
+      "food": 804,
+      "rng": "802de012f2",
+      "notices": [
+        [
+          13,
+          4,
+          0
+        ],
+        [
+          27,
+          0,
+          0
+        ],
+        [
+          13,
+          1,
+          0
+        ]
+      ],
+      "health_error": 0.0
+    },
+    {
+      "checkpoint": "blue_mountains",
+      "date": [
+        1848,
+        6,
+        27
+      ],
+      "food": 704,
+      "rng": "7f6b7ccb65",
+      "notices": [
+        [
+          27,
+          0,
+          0
+        ],
+        [
+          28,
+          0,
+          0
+        ],
+        [
+          20,
+          0,
+          0
+        ],
+        [
+          7,
+          0,
+          1
+        ]
+      ],
+      "health_error": 0.0
+    },
+    {
+      "checkpoint": "the_dalles",
+      "date": [
+        1848,
+        7,
+        4
+      ],
+      "food": 599,
+      "rng": "7e344ba652",
+      "notices": [
+        [
+          7,
+          0,
+          1
+        ],
+        [
+          27,
+          0,
+          0
+        ],
+        [
+          28,
+          0,
+          0
+        ]
+      ],
+      "health_error": 0.0
+    },
+    {
+      "checkpoint": "arrival",
+      "date": [
+        1848,
+        7,
+        9
+      ],
+      "food": 524,
+      "rng": "8025aadc99",
+      "notices": [
+        [
+          28,
+          0,
+          0
+        ]
+      ],
+      "health_error": 0.0
+    }
+  ],
+  "continuous_arrival_score": 1798,
+  "later_snapshot_injections": 0,
+  "source_boundary_checks": [
+    "unavailable offer rejected",
+    "insufficient bullets",
+    "decline preserves items",
+    "accept exchanges 205 bullets for one wheel"
+  ],
+  "scope": "Observed TAS route continuously from departure through Oregon, all four floats, guide and Barlow; unobserved branches and source FP edges remain open"
+}
+cd .. && python3 tools/verify_trade_math.py
+{
+  "status": "PASS",
+  "original_rom_offers": 1024,
+  "accepted_offers": 793,
+  "scope": "TRADE.LIB expression ordering using unmodified ROM RND, FAC arithmetic and INT; synthetic inventory/seed entries, not additional complete TAS executions",
+  "accepted_trade_refreshes_factors": true
+}
+cd .. && python3 tools/verify_forced_trade.py
+{
+  "status": "PASS",
+  "forced_spare": "PART.LIB decline/no spare, one rest day, stop remaining event draws, consume one acquired replacement",
+  "zero_oxen": "whole+half strength blocks/re-enables travel",
+  "event_return": "pause before outer physiology; same captured rest-day RNG",
+  "scope": "Original BASIC source boundaries and captured first repair-rest RNG; alternate menu paths still need original full-run captures"
+}
+cd .. && python3 tools/verify_graves.py
+{
+  "status": "PASS",
+  "original_disk_records": 4,
+  "original_route_302_grave_miles_remaining": 69.125,
+  "threshold": "strict D<DL, next grave selected only after visit",
+  "terminal_save_roundtrip": true,
+  "interrupted_write_positions_rejected": 262,
+  "separate_side_records": true,
+  "scope": "Original TOMB.SEQ/BASIC semantics and actual C EEPROM persistence; raw256-byte side files retain STR$/VAL rounding and overlapping49-byte record positions"
+}
+cd .. && python3 tools/verify_number_text.py
+{
+  "status": "PASS",
+  "original_fout_fin_roundtrips": 2057,
+  "scope": "Unmodified original ED34 FOUT, actual ZP CHRGET and EC4A FIN; positive stored floats through255 including tiny exponents"
+}
+cd .. && python3 tools/verify_oregon_random.py
+{
+  "original_range_edge_cases": 7,
+  "tas_random_calls": 2362,
+  "tas_entire_rng_stream": "MATCH",
+  "isolated_positive_seed_cases": 4501,
+  "isolated_negative_integer_seed_cases": 512,
+  "continuous_oracle_steps": 3072,
+  "default_names": [
+    "Sara",
+    "Mary",
+    "Beth",
+    "John"
+  ],
+  "default_name_rng_state": "806fc5089f",
+  "scope": "Five-byte RNG and sampled integer ranges; continuous event call order is checked separately by verify_trade_game.py and compare_tas_gameplay.py"
+}
+cd .. && python3 tools/verify_blank_vsync.py
+Blanked VSYNC: PASS (WaitVsync flag and parity continue; active rasters publish once)
+HGR SRAM dispatch: PASS (256-byte alignment and all 512 transposed target words)
+cd .. && python3 tools/verify_keyboard_input.py
+Keyboard/joypad input preflight: PASS
+  keyboard: digits/text + RETURN, arrows, Backspace/Delete, ESC
+  joypad: port-1 Up/Down selection + START confirmation retained
+cd .. && python3 tools/verify_mecc_boot_title.py
+Exact MECC boot/title preflight: PASS
+  boot trace: $0A38 -> $0B97 -> $7400 -> packed stream $7623
+  hidden module: 2816 bytes, sha256 e1bfa427b2545ac8a849ac79d519a10f7507579ff3658769853c36ce13cbcd87
+  original packed stream: 1780 bytes
+  exact HGR: 7680 bytes, sha256 d3b7bedde30922db0abda5504869382e4178b4219c2178a5df27309ac08cb020
+  runtime row repack: 2318 bytes, exact round-trip PASS
+  production path: resident preload with rendering off -> cold title -> normal SPI-HGR framebuffer
+cd .. && python3 tools/verify_mecc_font.py
+MECC proportional font preflight: PASS
+  source: original Disk 1 raw offset $37EB / memory $6BEB
+  glyphs: 96 ASCII $20-$7F
+  normalized runtime rows: 768 bytes + 96 advances, resident in packed dependency
+  exact 8-pixel-wide glyph support: $ and *
+  fast fixed-cell derivative: 2048 bytes
+cd .. && python3 tools/verify_runtime_cache.py
+Oregon runtime cache/dependency preflight: PASS
+  dependency: 170434 bytes; preload 62464 bytes / 122 sectors
+  resident: 24 entries; cold: 21 entries
+  FNV-1a preload: 43E3512B
+  one sector/field minimum preload: 2.03 s; title minimum: 2.00 s
+cd .. && python3 tools/verify_dependency_contract.py
+Packed-dependency contract: PASS
+  SD file: OREGON85.UZE
+  packrom dependency offset: 61952 / sector 121
+  standalone OTDATA.BIN is not required at runtime
+cd .. && python3 tools/verify_bootlite.py
+PASS: Bootlite exports Oregon Trail filesystem ABI + delegated stage request
+PASS: Bootloader5 >= 5.0.06 signature/version gate + 0x80 required error
+PASS: no local SD init/FAT fallback/write implementation
+PASS: per-routine/helper sections support --gc-sections
+PASS: 200-line boot-safe raster contains no SPI access and stays 1820 clocks/line
+PASS: boot-safe raster wraps FS_Init only; later SD transfers remain render-disabled
+mkdir -p obj
+mkdir -p dep
+mkdir -p bin
+avr-gcc -mmcu=atmega644 -Wall -gdwarf-2 -DF_CPU=28636360UL -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -x assembler-with-cpp -Wa,-gdwarf2 -c ../audio/oregonAudioCore.s -o obj/oregonAudioCore.o
+Audio ABI: Oregon custom inline timing core + MECC tone oscillator present
+avr-gcc -mmcu=atmega644 -Wall -gdwarf-2 -DF_CPU=28636360UL -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -x assembler-with-cpp -Wa,-gdwarf2 -c ../../../kernel/uzeboxVideoEngineCore.s -o obj/uzeboxVideoEngineCore.o
+avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -MMD -MP -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -mcall-prologues -flto -fuse-linker-plugin -c ../../../kernel/uzeboxCore.c -o obj/uzeboxCore.o
+avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -MMD -MP -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -mcall-prologues -flto -fuse-linker-plugin -c ../../../kernel/uzeboxVideoEngine.c -o obj/uzeboxVideoEngine.o
+../../../kernel/uzeboxVideoEngine.c: In function ‘doFade’:
+../../../kernel/uzeboxVideoEngine.c:437:27: warning: unused parameter ‘speed’ [-Wunused-parameter]
+ void doFade(unsigned char speed,bool blocking){
+                           ^
+../../../kernel/uzeboxVideoEngine.c:437:38: warning: unused parameter ‘blocking’ [-Wunused-parameter]
+ void doFade(unsigned char speed,bool blocking){
+                                      ^
+../../../kernel/uzeboxVideoEngine.c: In function ‘FadeIn’:
+../../../kernel/uzeboxVideoEngine.c:449:27: warning: unused parameter ‘speed’ [-Wunused-parameter]
+ void FadeIn(unsigned char speed,bool blocking){
+                           ^
+../../../kernel/uzeboxVideoEngine.c:449:38: warning: unused parameter ‘blocking’ [-Wunused-parameter]
+ void FadeIn(unsigned char speed,bool blocking){
+                                      ^
+../../../kernel/uzeboxVideoEngine.c: In function ‘FadeOut’:
+../../../kernel/uzeboxVideoEngine.c:461:28: warning: unused parameter ‘speed’ [-Wunused-parameter]
+ void FadeOut(unsigned char speed,bool blocking){
+                            ^
+../../../kernel/uzeboxVideoEngine.c:461:39: warning: unused parameter ‘blocking’ [-Wunused-parameter]
+ void FadeOut(unsigned char speed,bool blocking){
+                                       ^
+avr-gcc -mmcu=atmega644 -Wall -gdwarf-2 -DF_CPU=28636360UL -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -x assembler-with-cpp -Wa,-gdwarf2 -c ../../../kernel/spiram.s -o obj/spiram.o
+avr-gcc -mmcu=atmega644 -Wall -gdwarf-2 -DF_CPU=28636360UL -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -x assembler-with-cpp -Wa,-gdwarf2 -c ../bootlite.s -o obj/bootlite.o
+avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -MMD -MP -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -mcall-prologues -flto -fuse-linker-plugin -c ../../../kernel/keyboard.c -o obj/keyboard.o
+avr-gcc -mmcu=atmega644 -Wall -gdwarf-2 -DF_CPU=28636360UL -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -x assembler-with-cpp -Wa,-gdwarf2 -c ../videoModeApple2/a2hgr_codelets.S -o obj/a2hgr_codelets.o
+avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -MMD -MP -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -mcall-prologues -flto -fuse-linker-plugin -c ../high_scores.c -o obj/high_scores.o
+avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -MMD -MP -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -mcall-prologues -flto -fuse-linker-plugin -c ../grave_game.c -o obj/grave_game.o
+avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -MMD -MP -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -mcall-prologues -flto -fuse-linker-plugin -c ../raft_game.c -o obj/raft_game.o
+avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -MMD -MP -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -mcall-prologues -flto -fuse-linker-plugin -c ../party_state.c -o obj/party_state.o
+avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -MMD -MP -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -mcall-prologues -flto -fuse-linker-plugin -c ../daily_sim.c -o obj/daily_sim.o
+avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -MMD -MP -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -mcall-prologues -flto -fuse-linker-plugin -c ../oregon_float.c -o obj/oregon_float.o
+avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -MMD -MP -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -mcall-prologues -flto -fuse-linker-plugin -c ../oregon_random.c -o obj/oregon_random.o
+avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -MMD -MP -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -mcall-prologues -flto -fuse-linker-plugin -c ../stage_handoff.c -o obj/stage_handoff.o
+avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -MMD -MP -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -mcall-prologues -flto -fuse-linker-plugin -c ../embedded_stage.c -o obj/embedded_stage.o
+avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -MMD -MP -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -mcall-prologues -flto -fuse-linker-plugin -c ../ui/oregon_ui.c -o obj/oregon_ui.o
+../ui/oregon_ui.c:279:13: warning: ‘mecc_scaled_pixel’ defined but not used [-Wunused-function]
+ static void mecc_scaled_pixel(uint8_t row[A2HGR_BYTES_PER_ROW], uint16_t x, uint8_t on){
+             ^
+avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -MMD -MP -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -mcall-prologues -flto -fuse-linker-plugin -c ../startup_flow.c -o obj/startup_flow.o
+../startup_flow.c:1010:16: warning: ‘enter_other_party_names’ defined but not used [-Wunused-function]
+ static uint8_t enter_other_party_names(void){
+                ^
+avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -MMD -MP -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -mcall-prologues -flto -fuse-linker-plugin -c ../online/oregon_online.c -o obj/oregon_online.o
+avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -MMD -MP -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -mcall-prologues -flto -fuse-linker-plugin -c ../online/oregon_uart.c -o obj/oregon_uart.o
+avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -MMD -MP -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -mcall-prologues -flto -fuse-linker-plugin -c ../online/oregon_exchange.c -o obj/oregon_exchange.o
+avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -MMD -MP -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -mcall-prologues -flto -fuse-linker-plugin -c ../online/oregon_exchange_journal.c -o obj/oregon_exchange_journal.o
+avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -MMD -MP -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -mcall-prologues -flto -fuse-linker-plugin -c ../resource_cache.c -o obj/resource_cache.o
+avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -MMD -MP -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -mcall-prologues -flto -fuse-linker-plugin -c ../OregonTrail85.c -o obj/OregonTrail85.o
+avr-gcc -mmcu=atmega644 -flto -fuse-linker-plugin -Wl,-Map=bin/OregonTrail85.map -Wl,-gc-sections -Wl,--relax obj/uzeboxVideoEngineCore.o obj/uzeboxCore.o obj/uzeboxVideoEngine.o obj/spiram.o obj/bootlite.o obj/keyboard.o obj/oregonAudioCore.o obj/a2hgr_codelets.o obj/high_scores.o obj/grave_game.o obj/raft_game.o obj/party_state.o obj/daily_sim.o obj/oregon_float.o obj/oregon_random.o obj/stage_handoff.o obj/embedded_stage.o obj/oregon_ui.o obj/startup_flow.o obj/oregon_online.o obj/oregon_uart.o obj/oregon_exchange.o obj/oregon_exchange_journal.o obj/resource_cache.o obj/OregonTrail85.o -o bin/OregonTrail85.elf
+avr-objcopy -O ihex -R .eeprom bin/OregonTrail85.elf bin/OregonTrail85.hex
+cp bin/OregonTrail85.hex ./
+avr-objdump -h -S bin/OregonTrail85.elf > bin/OregonTrail85.lss
+make -f Makefile.stage STAGE_KIND=raft STAGE_ID=1 STAGE_DIR=raft-stage
+make[2]: Entering directory '/tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail/uzebox/demos/OregonTrail/default'
+mkdir -p raft-stage
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../../../kernel/uzeboxCore.c -o raft-stage/uzeboxCore.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../../../kernel/uzeboxVideoEngine.c -o raft-stage/uzeboxVideoEngine.o
+../../../kernel/uzeboxVideoEngine.c: In function ‘doFade’:
+../../../kernel/uzeboxVideoEngine.c:437:27: warning: unused parameter ‘speed’ [-Wunused-parameter]
+ void doFade(unsigned char speed,bool blocking){
+                           ^
+../../../kernel/uzeboxVideoEngine.c:437:38: warning: unused parameter ‘blocking’ [-Wunused-parameter]
+ void doFade(unsigned char speed,bool blocking){
+                                      ^
+../../../kernel/uzeboxVideoEngine.c: In function ‘FadeIn’:
+../../../kernel/uzeboxVideoEngine.c:449:27: warning: unused parameter ‘speed’ [-Wunused-parameter]
+ void FadeIn(unsigned char speed,bool blocking){
+                           ^
+../../../kernel/uzeboxVideoEngine.c:449:38: warning: unused parameter ‘blocking’ [-Wunused-parameter]
+ void FadeIn(unsigned char speed,bool blocking){
+                                      ^
+../../../kernel/uzeboxVideoEngine.c: In function ‘FadeOut’:
+../../../kernel/uzeboxVideoEngine.c:461:28: warning: unused parameter ‘speed’ [-Wunused-parameter]
+ void FadeOut(unsigned char speed,bool blocking){
+                            ^
+../../../kernel/uzeboxVideoEngine.c:461:39: warning: unused parameter ‘blocking’ [-Wunused-parameter]
+ void FadeOut(unsigned char speed,bool blocking){
+                                       ^
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../embedded_stage.c -o raft-stage/embedded_stage.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../stage_handoff.c -o raft-stage/stage_handoff.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../raft_stage.c -o raft-stage/raft_stage.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../raft_render.c -o raft-stage/raft_render.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../raft_dialog_render.c -o raft-stage/raft_dialog_render.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../raft_game.c -o raft-stage/raft_game.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../raft_graphics_work.c -o raft-stage/raft_graphics_work.o
+In file included from ../raft_graphics_work.c:11:0:
+../data/generated/raft/graphics_work.inc: In function ‘gr’:
+../data/generated/raft/graphics_work.inc:28:123: warning: signed and unsigned type in conditional expression [-Wsign-compare]
+ if(a>=0xd670u && a<0xdd70u){uint16_t off=a-0xd670u;uint8_t shift=off>>8,value=off&127u;return (off&128u)?value>>(7u-shift):(uint8_t)(value<<shift)&127u;}
+                                                                                                                           ^
+../data/generated/raft/graphics_work.inc: In function ‘gf_36cc’:
+../data/generated/raft/graphics_work.inc:175:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x36a9u;
+          ^
+../data/generated/raft/graphics_work.inc:186:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x36aau;
+          ^
+../data/generated/raft/graphics_work.inc:237:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x00e6u;
+          ^
+../data/generated/raft/graphics_work.inc:344:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x36a9u;
+          ^
+../data/generated/raft/graphics_work.inc:350:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x36a9u;
+          ^
+../data/generated/raft/graphics_work.inc:360:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x36aau;
+          ^
+../data/generated/raft/graphics_work.inc:396:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3728u;
+          ^
+../data/generated/raft/graphics_work.inc:407:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3729u;
+          ^
+../data/generated/raft/graphics_work.inc:426:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x377au;
+          ^
+../data/generated/raft/graphics_work.inc:443:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x377bu;
+          ^
+../data/generated/raft/graphics_work.inc:469:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3722u;
+          ^
+../data/generated/raft/graphics_work.inc:475:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x375du;
+          ^
+../data/generated/raft/graphics_work.inc:486:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3738u;
+          ^
+../data/generated/raft/graphics_work.inc:492:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3739u;
+          ^
+../data/generated/raft/graphics_work.inc:503:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3747u;
+          ^
+../data/generated/raft/graphics_work.inc:509:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3748u;
+          ^
+../data/generated/raft/graphics_work.inc:550:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x00e6u;
+          ^
+../data/generated/raft/graphics_work.inc:626:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3779u;
+          ^
+../data/generated/raft/graphics_work.inc:792:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3728u;
+          ^
+../data/generated/raft/graphics_work.inc:798:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3728u;
+          ^
+../data/generated/raft/graphics_work.inc:808:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3729u;
+          ^
+../data/generated/raft/graphics_work.inc: In function ‘gf_3ac4’:
+../data/generated/raft/graphics_work.inc:875:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x032bu;
+          ^
+../data/generated/raft/graphics_work.inc:886:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x032au;
+          ^
+../data/generated/raft/graphics_work.inc: In function ‘gf_37fa’:
+../data/generated/raft/graphics_work.inc:926:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3893u;
+          ^
+../data/generated/raft/graphics_work.inc:1182:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3893u;
+          ^
+../data/generated/raft/graphics_work.inc:1193:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3893u;
+          ^
+../data/generated/raft/graphics_work.inc:1221:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3893u;
+          ^
+../data/generated/raft/graphics_work.inc: In function ‘gf_3a09’:
+../data/generated/raft/graphics_work.inc:1405:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3a55u;
+          ^
+../data/generated/raft/graphics_work.inc:1606:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3a55u;
+          ^
+../data/generated/raft/graphics_work.inc: In function ‘gf_30cb’:
+../data/generated/raft/graphics_work.inc:1623:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3139u;
+          ^
+../data/generated/raft/graphics_work.inc:1634:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x313au;
+          ^
+../data/generated/raft/graphics_work.inc:1645:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x314cu;
+          ^
+../data/generated/raft/graphics_work.inc:1656:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x314du;
+          ^
+../data/generated/raft/graphics_work.inc:1667:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x316bu;
+          ^
+../data/generated/raft/graphics_work.inc:1678:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x316cu;
+          ^
+../data/generated/raft/graphics_work.inc:1697:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x31a8u;
+          ^
+../data/generated/raft/graphics_work.inc:1708:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x31acu;
+          ^
+../data/generated/raft/graphics_work.inc:1719:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x31a9u;
+          ^
+../data/generated/raft/graphics_work.inc:1749:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x316bu;
+          ^
+../data/generated/raft/graphics_work.inc:1760:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x316cu;
+          ^
+../data/generated/raft/graphics_work.inc:1842:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x31a8u;
+          ^
+../data/generated/raft/graphics_work.inc:1848:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x31aau;
+          ^
+../data/generated/raft/graphics_work.inc:1854:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x31a9u;
+          ^
+../data/generated/raft/graphics_work.inc:1860:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x31abu;
+          ^
+../data/generated/raft/graphics_work.inc:1902:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x31aau;
+          ^
+../data/generated/raft/graphics_work.inc:1908:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x316eu;
+          ^
+../data/generated/raft/graphics_work.inc:1922:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x31aau;
+          ^
+../data/generated/raft/graphics_work.inc:1978:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x31abu;
+          ^
+../data/generated/raft/graphics_work.inc:1984:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3170u;
+          ^
+../data/generated/raft/graphics_work.inc:1998:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x31abu;
+          ^
+../data/generated/raft/graphics_work.inc:2079:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x316bu;
+          ^
+../data/generated/raft/graphics_work.inc:2090:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x316cu;
+          ^
+../data/generated/raft/graphics_work.inc:2111:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x31aau;
+          ^
+../data/generated/raft/graphics_work.inc:2117:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x31acu;
+          ^
+../data/generated/raft/graphics_work.inc:2123:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x316eu;
+          ^
+../data/generated/raft/graphics_work.inc:2129:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x31abu;
+          ^
+../data/generated/raft/graphics_work.inc:2140:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3170u;
+          ^
+../data/generated/raft/graphics_work.inc: In function ‘gf_39ea’:
+../data/generated/raft/graphics_work.inc:2176:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x03c0u;
+          ^
+../data/generated/raft/graphics_work.inc:2227:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x03c0u;
+          ^
+../data/generated/raft/graphics_work.inc: In function ‘gf_3251’:
+../data/generated/raft/graphics_work.inc:2244:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3286u;
+          ^
+../data/generated/raft/graphics_work.inc:2250:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3287u;
+          ^
+../data/generated/raft/graphics_work.inc:2261:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3289u;
+          ^
+../data/generated/raft/graphics_work.inc:2280:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3289u;
+          ^
+../data/generated/raft/graphics_work.inc:2289:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3287u;
+          ^
+../data/generated/raft/graphics_work.inc:2307:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3286u;
+          ^
+../data/generated/raft/graphics_work.inc:2317:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3289u;
+          ^
+../data/generated/raft/graphics_work.inc:2333:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3288u;
+          ^
+../data/generated/raft/graphics_work.inc:2349:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3288u;
+          ^
+../data/generated/raft/graphics_work.inc:2359:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3289u;
+          ^
+../data/generated/raft/graphics_work.inc:2366:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3289u;
+          ^
+../data/generated/raft/graphics_work.inc: In function ‘gf_394b’:
+../data/generated/raft/graphics_work.inc:2378:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3967u;
+          ^
+../data/generated/raft/graphics_work.inc:2389:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3968u;
+          ^
+../data/generated/raft/graphics_work.inc:2417:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3968u;
+          ^
+../data/generated/raft/graphics_work.inc:2423:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3967u;
+          ^
+../data/generated/raft/graphics_work.inc: In function ‘gf_3a56’:
+../data/generated/raft/graphics_work.inc:2443:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3a84u;
+          ^
+../data/generated/raft/graphics_work.inc:2559:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3a84u;
+          ^
+../data/generated/raft/graphics_work.inc: In function ‘gf_31ad’:
+../data/generated/raft/graphics_work.inc:2616:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x31ecu;
+          ^
+../data/generated/raft/graphics_work.inc:2627:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x31edu;
+          ^
+../data/generated/raft/graphics_work.inc: In function ‘gf_38ba’:
+../data/generated/raft/graphics_work.inc:2791:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3931u;
+          ^
+../data/generated/raft/graphics_work.inc:2818:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3931u;
+          ^
+../data/generated/raft/graphics_work.inc:2890:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3931u;
+          ^
+../data/generated/raft/graphics_work.inc:3037:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3931u;
+          ^
+../data/generated/raft/graphics_work.inc:3067:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3931u;
+          ^
+../data/generated/raft/graphics_work.inc:3078:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3931u;
+          ^
+../data/generated/raft/graphics_work.inc:3105:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3931u;
+          ^
+../data/generated/raft/graphics_work.inc: In function ‘gf_39c9’:
+../data/generated/raft/graphics_work.inc:3127:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x39e9u;
+          ^
+../data/generated/raft/graphics_work.inc:3136:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3931u;
+          ^
+../data/generated/raft/graphics_work.inc:3170:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x39e9u;
+          ^
+../data/generated/raft/graphics_work.inc:3176:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x39e9u;
+          ^
+../data/generated/raft/graphics_work.inc:3191:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x39e9u;
+          ^
+../data/generated/raft/graphics_work.inc: In function ‘gf_328a’:
+../data/generated/raft/graphics_work.inc:3216:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x32f3u;
+          ^
+../data/generated/raft/graphics_work.inc:3242:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x32f5u;
+          ^
+../data/generated/raft/graphics_work.inc:3248:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x32f4u;
+          ^
+../data/generated/raft/graphics_work.inc:3274:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x32f4u;
+          ^
+../data/generated/raft/graphics_work.inc:3291:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x32f4u;
+          ^
+../data/generated/raft/graphics_work.inc:3298:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x32f4u;
+          ^
+../data/generated/raft/graphics_work.inc:3304:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x32f3u;
+          ^
+../data/generated/raft/graphics_work.inc:3314:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x32f3u;
+          ^
+../data/generated/raft/graphics_work.inc:3335:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x32f4u;
+          ^
+../data/generated/raft/graphics_work.inc:3361:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x32f4u;
+          ^
+../data/generated/raft/graphics_work.inc:3382:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x32f5u;
+          ^
+../data/generated/raft/graphics_work.inc:3388:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x32f5u;
+          ^
+../data/generated/raft/graphics_work.inc:3394:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x32f4u;
+          ^
+../data/generated/raft/graphics_work.inc:3401:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x32f4u;
+          ^
+../data/generated/raft/graphics_work.inc:3407:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x32f3u;
+          ^
+../data/generated/raft/graphics_work.inc:3417:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x32f5u;
+          ^
+../data/generated/raft/graphics_work.inc: In function ‘gf_32f6’:
+../data/generated/raft/graphics_work.inc:3442:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x3301u;
+          ^
+../data/generated/raft/graphics_work.inc: In function ‘gf_3969’:
+../data/generated/raft/graphics_work.inc:3753:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x03c0u;
+          ^
+../data/generated/raft/graphics_work.inc:4021:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x03c0u;
+          ^
+../data/generated/raft/graphics_work.inc: In function ‘gf_33c7’:
+../data/generated/raft/graphics_work.inc:4194:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x33f1u;
+          ^
+../data/generated/raft/graphics_work.inc:4205:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x33f2u;
+          ^
+../data/generated/raft/graphics_work.inc:4236:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x33f2u;
+          ^
+../data/generated/raft/graphics_work.inc:4264:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x33f1u;
+          ^
+../data/generated/raft/graphics_work.inc:4270:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x33f2u;
+          ^
+../data/generated/raft/graphics_work.inc: In function ‘gf_349e’:
+../data/generated/raft/graphics_work.inc:4300:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x031eu;
+          ^
+../data/generated/raft/graphics_work.inc:4311:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x031fu;
+          ^
+../data/generated/raft/graphics_work.inc:4335:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x34deu;
+          ^
+../data/generated/raft/graphics_work.inc:4470:10: warning: unused variable ‘base’ [-Wunused-variable]
+ uint16_t base=0x34deu;
+          ^
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../raft_work.c -o raft-stage/raft_work.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../raft_resume.c -o raft-stage/raft_resume.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../raft_loss_time.c -o raft-stage/raft_loss_time.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../raft_dialog_time.c -o raft-stage/raft_dialog_time.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../raft_progress_time.c -o raft-stage/raft_progress_time.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../oregon_float.c -o raft-stage/oregon_float.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../oregon_random.c -o raft-stage/oregon_random.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../party_state.c -o raft-stage/party_state.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../resource_cache.c -o raft-stage/resource_cache.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../ui/oregon_ui.c -o raft-stage/oregon_ui.o
+../ui/oregon_ui.c:279:13: warning: ‘mecc_scaled_pixel’ defined but not used [-Wunused-function]
+ static void mecc_scaled_pixel(uint8_t row[A2HGR_BYTES_PER_ROW], uint16_t x, uint8_t on){
+             ^
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../online/oregon_online.c -o raft-stage/oregon_online.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../online/oregon_uart.c -o raft-stage/oregon_uart.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../../../kernel/keyboard.c -o raft-stage/keyboard.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -x assembler-with-cpp -c ../../../kernel/uzeboxVideoEngineCore.s -o raft-stage/uzeboxVideoEngineCore.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -x assembler-with-cpp -c ../../../kernel/spiram.s -o raft-stage/spiram.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -x assembler-with-cpp -c ../bootlite.s -o raft-stage/bootlite.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -x assembler-with-cpp -c ../audio/oregonAudioCore.s -o raft-stage/oregonAudioCore.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -x assembler-with-cpp -c ../videoModeApple2/a2hgr_codelets.S -o raft-stage/a2hgr_codelets.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -x assembler-with-cpp -c ../raft_glyph.S -o raft-stage/raft_glyph.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -x assembler-with-cpp -c ../raft_s24.S -o raft-stage/raft_s24.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -Wl,--gc-sections -Wl,--relax -Wl,-Map=raft-stage/stage.map raft-stage/uzeboxCore.o raft-stage/uzeboxVideoEngine.o raft-stage/embedded_stage.o raft-stage/stage_handoff.o raft-stage/raft_stage.o raft-stage/raft_render.o raft-stage/raft_dialog_render.o raft-stage/raft_game.o raft-stage/raft_graphics_work.o raft-stage/raft_work.o raft-stage/raft_resume.o raft-stage/raft_loss_time.o raft-stage/raft_dialog_time.o raft-stage/raft_progress_time.o raft-stage/oregon_float.o raft-stage/oregon_random.o raft-stage/party_state.o raft-stage/resource_cache.o raft-stage/oregon_ui.o raft-stage/oregon_online.o raft-stage/oregon_uart.o raft-stage/keyboard.o raft-stage/uzeboxVideoEngineCore.o raft-stage/spiram.o raft-stage/bootlite.o raft-stage/oregonAudioCore.o raft-stage/a2hgr_codelets.o raft-stage/raft_glyph.o raft-stage/raft_s24.o -o raft-stage/stage.elf
+avr-size -C --mcu=atmega644 raft-stage/stage.elf
+AVR Memory Usage
+----------------
+Device: atmega644
+
+Program:   61112 bytes (93.2% Full)
+(.text + .data + .bootloader)
+
+Data:       3072 bytes (75.0% Full)
+(.data + .bss + .noinit)
+
+
+python3 ../tools/verify_program_budget.py raft-stage/stage.elf
+AVR application budget: PASS (61112/61440 bytes, 328 free)
+python3 ../tools/verify_raft_audio.py --elf raft-stage/stage.elf
+Raft audio: PASS (3456 linked ISR paths, 144/143 clocks, exact SYNC edges; source sweep and C clock wrap)
+python3 ../tools/verify_raft_glyph_asm.py raft-stage/stage.elf
+{
+  "status": "PASS",
+  "elf_sha256": "e7752c74699bb2c9b9f0bd629c1e9e8153399f1637526f04de1774b73e5ddf65",
+  "linked_instruction_cases": 14912,
+  "all_shifts": 7,
+  "all_widths": 8,
+  "all_single_row_bitmap_bytes": 256,
+  "row_counts": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "minimum_spi_gap_avr_clocks": 19,
+  "minimum_routine_cycles": 6,
+  "maximum_routine_cycles": 2335,
+  "avr_call_saved_registers_preserved": true,
+  "scope": "Actual linked AVR glyph instruction execution with bank0 SPI read/modify/write protocol, source/destination masks, phase-bit preservation, zero/multiple rows and minimum byte spacing. Emulator dialog checks independently exercise the hardware model and video interrupt boundary."
+}
+python3 ../tools/verify_raft_s24_asm.py raft-stage/stage.elf
+{
+  "status": "PASS",
+  "elf_sha256": "e7752c74699bb2c9b9f0bd629c1e9e8153399f1637526f04de1774b73e5ddf65",
+  "linked_packed_coefficients": 199,
+  "coefficient_bytes_saved": 199,
+  "linked_reader_cases": 8800,
+  "flash_pointer_cases": 4,
+  "min_avr_cycles": 17,
+  "max_avr_cycles": 17,
+  "call_saved_and_zero_registers_preserved": true,
+  "no_spi_or_data_sram_access": true,
+  "scope": "Actual linked AVR instructions and actual linked packed bytes versus every existing JSON coefficient. All sign/byte boundaries, multiple flash pages and randomized values; C model fixtures separately verify calculations."
+}
+avr-objcopy -O ihex -R .eeprom raft-stage/stage.elf raft-stage/stage.hex
+make[2]: Leaving directory '/tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail/uzebox/demos/OregonTrail/default'
+make -f Makefile.stage STAGE_KIND=journey STAGE_ID=2 STAGE_DIR=journey-stage
+make[2]: Entering directory '/tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail/uzebox/demos/OregonTrail/default'
+mkdir -p journey-stage
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../../../kernel/uzeboxCore.c -o journey-stage/uzeboxCore.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../../../kernel/uzeboxVideoEngine.c -o journey-stage/uzeboxVideoEngine.o
+../../../kernel/uzeboxVideoEngine.c: In function ‘doFade’:
+../../../kernel/uzeboxVideoEngine.c:437:27: warning: unused parameter ‘speed’ [-Wunused-parameter]
+ void doFade(unsigned char speed,bool blocking){
+                           ^
+../../../kernel/uzeboxVideoEngine.c:437:38: warning: unused parameter ‘blocking’ [-Wunused-parameter]
+ void doFade(unsigned char speed,bool blocking){
+                                      ^
+../../../kernel/uzeboxVideoEngine.c: In function ‘FadeIn’:
+../../../kernel/uzeboxVideoEngine.c:449:27: warning: unused parameter ‘speed’ [-Wunused-parameter]
+ void FadeIn(unsigned char speed,bool blocking){
+                           ^
+../../../kernel/uzeboxVideoEngine.c:449:38: warning: unused parameter ‘blocking’ [-Wunused-parameter]
+ void FadeIn(unsigned char speed,bool blocking){
+                                      ^
+../../../kernel/uzeboxVideoEngine.c: In function ‘FadeOut’:
+../../../kernel/uzeboxVideoEngine.c:461:28: warning: unused parameter ‘speed’ [-Wunused-parameter]
+ void FadeOut(unsigned char speed,bool blocking){
+                            ^
+../../../kernel/uzeboxVideoEngine.c:461:39: warning: unused parameter ‘blocking’ [-Wunused-parameter]
+ void FadeOut(unsigned char speed,bool blocking){
+                                       ^
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../embedded_stage.c -o journey-stage/embedded_stage.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../stage_handoff.c -o journey-stage/stage_handoff.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../online/oregon_online.c -o journey-stage/oregon_online.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../online/oregon_uart.c -o journey-stage/oregon_uart.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../online/oregon_exchange.c -o journey-stage/oregon_exchange.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../online/oregon_exchange_journal.c -o journey-stage/oregon_exchange_journal.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../journey_stage.c -o journey-stage/journey_stage.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../startup_flow.c -o journey-stage/startup_flow.o
+../startup_flow.c:1010:16: warning: ‘enter_other_party_names’ defined but not used [-Wunused-function]
+ static uint8_t enter_other_party_names(void){
+                ^
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../party_state.c -o journey-stage/party_state.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../resource_cache.c -o journey-stage/resource_cache.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../ui/oregon_ui.c -o journey-stage/oregon_ui.o
+../ui/oregon_ui.c:279:13: warning: ‘mecc_scaled_pixel’ defined but not used [-Wunused-function]
+ static void mecc_scaled_pixel(uint8_t row[A2HGR_BYTES_PER_ROW], uint16_t x, uint8_t on){
+             ^
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../daily_sim.c -o journey-stage/daily_sim.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../oregon_float.c -o journey-stage/oregon_float.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../river_game.c -o journey-stage/river_game.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../trade_game.c -o journey-stage/trade_game.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../journey_events.c -o journey-stage/journey_events.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../grave_game.c -o journey-stage/grave_game.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../oregon_random.c -o journey-stage/oregon_random.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../high_scores.c -o journey-stage/high_scores.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../hunting_game.c -o journey-stage/hunting_game.o
+../hunting_game.c: In function ‘hunt_ram_write’:
+../hunting_game.c:88:38: warning: passing argument 3 of ‘SpiRamWriteFrom’ discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+         SpiRamWriteFrom(bank,address,src,n);address+=n;src=(const uint8_t*)src+n;len-=n;}
+                                      ^
+In file included from ../hunting_game.c:16:0:
+../../../kernel/spiram.h:98:6: note: expected ‘void *’ but argument is of type ‘const void *’
+ void SpiRamWriteFrom(u8 bank, u16 addr, void* src, u16 len);
+      ^
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../hunt_random.c -o journey-stage/hunt_random.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../hunt_field.c -o journey-stage/hunt_field.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../hunt_projectile.c -o journey-stage/hunt_projectile.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../hunt_hunter.c -o journey-stage/hunt_hunter.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../../../kernel/keyboard.c -o journey-stage/keyboard.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -x assembler-with-cpp -c ../../../kernel/uzeboxVideoEngineCore.s -o journey-stage/uzeboxVideoEngineCore.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -x assembler-with-cpp -c ../../../kernel/spiram.s -o journey-stage/spiram.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -x assembler-with-cpp -c ../bootlite.s -o journey-stage/bootlite.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -x assembler-with-cpp -c ../audio/oregonAudioCore.s -o journey-stage/oregonAudioCore.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -x assembler-with-cpp -c ../videoModeApple2/a2hgr_codelets.S -o journey-stage/a2hgr_codelets.o
+avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -Wl,--gc-sections -Wl,--relax -Wl,-Map=journey-stage/stage.map journey-stage/uzeboxCore.o journey-stage/uzeboxVideoEngine.o journey-stage/embedded_stage.o journey-stage/stage_handoff.o journey-stage/oregon_online.o journey-stage/oregon_uart.o journey-stage/oregon_exchange.o journey-stage/oregon_exchange_journal.o journey-stage/journey_stage.o journey-stage/startup_flow.o journey-stage/party_state.o journey-stage/resource_cache.o journey-stage/oregon_ui.o journey-stage/daily_sim.o journey-stage/oregon_float.o journey-stage/river_game.o journey-stage/trade_game.o journey-stage/journey_events.o journey-stage/grave_game.o journey-stage/oregon_random.o journey-stage/high_scores.o journey-stage/hunting_game.o journey-stage/hunt_random.o journey-stage/hunt_field.o journey-stage/hunt_projectile.o journey-stage/hunt_hunter.o journey-stage/keyboard.o journey-stage/uzeboxVideoEngineCore.o journey-stage/spiram.o journey-stage/bootlite.o journey-stage/oregonAudioCore.o journey-stage/a2hgr_codelets.o -o journey-stage/stage.elf
+avr-size -C --mcu=atmega644 journey-stage/stage.elf
+AVR Memory Usage
+----------------
+Device: atmega644
+
+Program:   61380 bytes (93.7% Full)
+(.text + .data + .bootloader)
+
+Data:       2816 bytes (68.8% Full)
+(.data + .bss + .noinit)
+
+
+python3 ../tools/verify_program_budget.py journey-stage/stage.elf
+AVR application budget: PASS (61380/61440 bytes, 60 free)
+avr-objcopy -O ihex -R .eeprom journey-stage/stage.elf journey-stage/stage.hex
+make[2]: Leaving directory '/tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail/uzebox/demos/OregonTrail/default'
+python3 ../tools/build_raft_release.py
+AVR application budget: PASS (61112/61440 bytes, 328 free)
+
+	Packing file: [/tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail/uzebox/demos/OregonTrail/default/raft-stage/stage.hex]->[/tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail/uzebox/demos/OregonTrail/default/raft-stage/stage.uze]
+	Game Name: Oregon Trail raft-stage
+	Author: MECC (Uzebox port)
+	Year: 2026
+	SPI RAM banks: 2
+	Keyboard: Supported
+	Area-weighted sampling: On
+	Description: Embedded Columbia River and Oregon arrival
+	CRC32: 0xdfeb0a01
+	Program size: 61112
+AVR application budget: PASS (61380/61440 bytes, 60 free)
+
+	Packing file: [/tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail/uzebox/demos/OregonTrail/default/journey-stage/stage.hex]->[/tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail/uzebox/demos/OregonTrail/default/journey-stage/stage.uze]
+	Game Name: Oregon Trail journey-stage
+	Author: MECC (Uzebox port)
+	Year: 2026
+	SPI RAM banks: 2
+	Keyboard: Supported
+	Area-weighted sampling: On
+	Description: Embedded Overland journey
+	CRC32: 0x2b3490bb
+	Program size: 61380
+Single-file journey release payload: 170434 asset bytes, 294912 total bytes
+python3 ../tools/verify_program_budget.py bin/OregonTrail85.elf
+AVR application budget: PASS (45950/61440 bytes, 15490 free)
+../../../bin/packrom bin/OregonTrail85.hex bin/OREGON85.UZE ../gameinfo.properties
+
+	Packing file: [bin/OregonTrail85.hex]->[bin/OREGON85.UZE]
+	Game Name: The Oregon Trail
+	Author: MECC (Uzebox port)
+	Year: 2026
+	Unknown Option [genre=Educational]
+	SPI RAM banks: 2
+	Keyboard: Supported
+	Area-weighted sampling: On
+Warning: description truncated to 63 bytes to preserve zero termination.
+	Description: Apple II Oregon Trail port using original-disk assets and code
+	CRC32: 0xb18f4bc0
+	Program size: 45950
+	Padding program area to 60K (+512-byte header)
+	Dependency file: ../data/generated/sd/OTRELEASE.BIN
+	Dependency size: 294912
+	Total Size(ROM+Header+Dependency): 356864
+python3 ../tools/verify_uze_dependency.py bin/OREGON85.UZE ../data/generated/sd/OTRELEASE.BIN
+UZE dependency packaging: PASS
+  program bytes: 45950
+  dependency offset: 61952 (sector 121)
+  dependency bytes: 294912
+  final UZE bytes: 356864
+python3 ../tools/stage_container.py --verify bin/OREGON85.UZE
+Embedded stage release: PASS (2 stages)
+cp bin/OREGON85.UZE ./OREGON85.UZE
+avr-size -C --mcu=atmega644 bin/OregonTrail85.elf
+AVR Memory Usage
+----------------
+Device: atmega644
+
+Program:   45950 bytes (70.1% Full)
+(.text + .data + .bootloader)
+
+Data:       2560 bytes (62.5% Full)
+(.data + .bss + .noinit)
+
+
+make[1]: Leaving directory '/tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail/uzebox/demos/OregonTrail/default'
+cmp release/OREGON85.UZE uzebox/demos/OregonTrail/default/OREGON85.UZE
+make: Leaving directory '/tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail'
