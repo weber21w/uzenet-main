@@ -1,0 +1,17 @@
+{
+  "room_rom_id": "UELECT01",
+  "build": 1,
+  "title": "UElectron",
+  "version": "build 1 (Acorn Electron 1983 6502A + Custom ULA Emulator, MODE 0-6 + 3 Built-In Games)",
+  "description": "Full-speed Acorn Electron (1983) emulator for Uzebox + UzeNet Coprocessor built 100% on generic primitives (MOS 6502A @ 2.00 MHz, 32 KiB RAM, custom Acorn Electron ULA $FE00-$FE0F with 50 Hz Display End & 100 Hz RTC IRQs, hardware scroll, exact 8-byte inverted-RGB ULA palette, MODE 0-6 including 1:1 native 160x192 MODE 2 8-color + 1 Hz flashing, and ULA + Plus-Sound 4-voice audio at 15,734 Hz ADPCM4). Ships ready to play with 3 built-in MODE 2 6502 games (Chuckie Elk, Elk Hopper, Zalaga Elk), Open Electron MOS 1.00 + Interactive BASIC, SD .ELK/.BIN loading, and [PUBLIC]/[NET2P] on platform electron.",
+  "release_notes": "Build 1: Initial release with authentic Acorn Electron (1983) MOS 6502A, custom ULA ($FE00-$FE0F), all 7 video modes (MODE 0..6), exact inverted-RGB palette, zero-flash-wear Arena mapping, 3 built-in MODE 2 arcade games (Chuckie Elk, Elk Hopper, Zalaga Elk), Open Electron MOS 1.00 + Interactive BASIC, SD .ELK/.BIN support, and UzeNet [PUBLIC]/[NET2P] browser.",
+  "file_name": "UELECTRON.UZE",
+  "file_size": 42382,
+  "sha256": "b1ccc40958fe8f8e59f8411aa43b9e8420e9e3eb4831a8b242413d68241a60c1",
+  "directory": "uelectron-build1",
+  "files": {
+    "README.txt": "e3178b8d6d4828f12974d3996d8d140111fce530b6eca4778793730082a92c32",
+    "SHA256SUMS.txt": "740cd47b19bec9e11d303ad065db8b3b01cf10af60a99065accf54ee44bc6296",
+    "UELECTRON.UZE": "b1ccc40958fe8f8e59f8411aa43b9e8420e9e3eb4831a8b242413d68241a60c1"
+  }
+}
