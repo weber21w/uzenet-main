@@ -1,6 +1,6 @@
 # Oregon Trail release publication
 
-Pass92 build2026122702 is prepared for the existing three release destinations:
+Published2026-12-27: Pass92 build2026122702 is available at the existing three destinations:
 
 - Website: https://uzenet.us/downloads/oregontrail-pass92-20261227/
 - Catalog: https://uzenet.us/api/roms/54/download
@@ -22,7 +22,13 @@ Oregon with1,798 points and12 landmark art/music/mixed-input checks, with no
 later state injections. Earlier gameplay coverage keeps
 its original provenance. Physical hardware and exhaustive histories are open.
 
-The release's deployment/publication JSON records the verified live status.
+HTTPS checks confirm matching ROM bytes from GitHub release/source, website
+and catalog. The web loader uses the current catalog and verifies its SHA256.
+Fresh interactive browser startup was not rerun because this session has no
+browser surface. The identical ROM boots and passes hints/handoffs in native
+CUzeBox-ex. The trade service retains PID680768 and zero restarts. All three
+catalog builds are retained, with a mode0600 backup. The release's
+deployment/publication JSON records these results.
 The existing local uzenet-main working tree is preserved; publication uses an
 isolated checkout and retains earlier releases.
 

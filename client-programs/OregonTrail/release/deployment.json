@@ -1,32 +1,32 @@
 {
-  "status": "PREPARED",
-  "activated_on": "2026-12-17",
-  "rom_sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
-  "rom_bytes": 359936,
+  "status": "ACTIVE",
+  "published_on": "2026-12-27",
   "room_rom_id": "OREGON85",
   "build": 2026122702,
+  "rom_sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
+  "rom_bytes": 359936,
   "catalog_id": 54,
   "catalog_download": "https://uzenet.us/api/roms/54/download",
-  "catalog_public_download_verified": false,
-  "online_service": "uzenet-oregon.service",
-  "enabled": true,
-  "room_socket_connected": true,
-  "persistent_trade_database": "/var/lib/uzenet-oregon/trades.sqlite3",
-  "installed_code_isolated_smoke_test": "PASS: hello/nearby, exact dual confirmation, commit recovery and retry/cancel",
-  "production_player_transactions_tested": false,
-  "public_listener_added": false,
-  "game_rom_changed": true,
-  "prepared_on": "2026-12-27",
   "website": "https://uzenet.us/downloads/oregontrail-pass92-20261227/",
   "web_emulator": "https://uzenet.us/try/?rom=OREGON85",
-  "online_service_change": "none; existing durable trade state preserved",
-  "published_on": "2026-12-27",
-  "website_public_download_verified": false,
-  "github_public_download_verified": false,
-  "web_emulator_startup": "PENDING",
+  "catalog_public_download_verified": true,
+  "website_public_download_verified": true,
+  "github_public_download_verified": true,
+  "web_emulator_catalog_delivery": "PASS",
+  "web_emulator_interactive_startup": "NOT RUN: no browser surface available in this session",
+  "native_startup_and_hint_checks": "PASS",
   "retained_catalog_builds": [
     2026121603,
-    2026122701
+    2026122701,
+    2026122702
   ],
-  "service_restarted": false
+  "online_service": {
+    "name": "uzenet-oregon.service",
+    "active": true,
+    "pid_before": 680768,
+    "pid_after": 680768,
+    "restarts": 0,
+    "restarted_for_release": false,
+    "trade_database_reset": false
+  }
 }
