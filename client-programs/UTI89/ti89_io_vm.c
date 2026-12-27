@@ -43,7 +43,7 @@ typedef int            int32_t;
 #define APU_W_PIN_CFG     0x0C
 #define APU_W_PIN_EDGE    0x0D
 #define APU_PIN_ENABLE    0x01
-#define APU_PIN_KEEP_LVL  0x02
+#define APU_PIN_KEEP_LVL  0x01  /* COPROC_APU_PIN_EDGE_KEEP_LVL (0x02 is STOP_PAT) */
 
 #define KIND_READ         0
 #define KIND_WRITE        1

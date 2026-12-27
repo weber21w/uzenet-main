@@ -166,6 +166,7 @@ static uint8_t      g_snap_saved = 0u;
 static uint8_t      g_hud_toast = 0u;
 static uint8_t      g_hud_toast_tmr = 0u;
 static uint16_t     g_arena_rom_cap = 24576u;
+static uint16_t     g_rom_slot_bytes = 0u; /* allocated SLOT_ROM size (0 = not allocated) */
 static uint8_t      g_use_flash_rom = 0u;
 static uint16_t     g_flash_page_base = 0u;
 static uint8_t      g_dirty_strips[6];
@@ -698,6 +699,7 @@ static uint8_t usg1000_coproc_init(void) {
         g_video_off = 0u;
         g_init_err = 4u; return 0u;
     }
+    g_rom_slot_bytes = 0u;
 
     {
         coproc_cmd_fb_config_t fc;
@@ -772,7 +774,18 @@ static uint8_t load_rom_from_spiram(uint32_t fsize, uint32_t fcrc, const char *f
         uint16_t pad_end = (uint16_t)((fsize + 4095ul) & ~4095ul);
         if (pad_end > g_arena_rom_cap) pad_end = g_arena_rom_cap;
         g_use_flash_rom = 0u;
-        for (uint32_t off = 0ul; off < fsize; off += 256ul) {
+        /* Firmware ARENA_LOAD refuses to resize an allocated slot (BAD_LENGTH), so a cart of a
+         * different padded size needs a fresh arena: ARENA_RESET + VM re-upload. This keeps the
+         * exact-size slot (and its STATE_SNAP headroom) instead of always reserving the cap. */
+        if (g_rom_slot_bytes != 0u && g_rom_slot_bytes != pad_end) {
+            g_rom_size = 0ul;      /* old cart is gone from the arena: never resume it */
+            g_rom_slot_bytes = 0u;
+            g_snap_saved = 0u;
+            if (!cp_send_cmd(COPROC_CMD_ARENA_RESET, 0, 0u, COPROC_RSP_ACK) ||
+                !cp_upload_sg1000_vm()) ok = 0u;
+        }
+        if (ok) g_rom_slot_bytes = pad_end;
+        for (uint32_t off = 0ul; ok && off < fsize; off += 256ul) {
             uint16_t n = (fsize - off > 256ul) ? 256u : (uint16_t)(fsize - off);
             UosSpiRead(1u, (uint16_t)off, g_io_buf, n);
             if (!cp_arena_upload_chunk(SLOT_ROM, COPROC_BUF_RAW, (uint16_t)off,

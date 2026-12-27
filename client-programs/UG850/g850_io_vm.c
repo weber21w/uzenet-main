@@ -37,7 +37,7 @@ typedef int            int32_t;
 #define APU_W_PIN_CFG     0x0Cu
 #define APU_W_PIN_EDGE    0x0Du
 #define APU_PIN_ENABLE    0x01u
-#define APU_PIN_KEEP_LVL  0x02u
+#define APU_PIN_KEEP_LVL  0x01u  /* COPROC_APU_PIN_EDGE_KEEP_LVL */
 
 #define KIND_READ         0
 #define KIND_WRITE        1
@@ -89,14 +89,16 @@ static void wr32(uint8_t *p, uint32_t v) {
     p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24);
 }
 
-static void init_pin_audio(void) {
+static void init_pin_audio(uint32_t cyc) {
+    /* coproc_apu_op_pin_cfg_t: op, flags, vol, pan, cpu_hz, init_cycle (12 B) */
     memset(cmd_buf, 0, 12);
     cmd_buf[0] = APU_W_PIN_CFG;
-    cmd_buf[1] = 1u; /* voice 1 = 1-bit piezo buzzer */
-    cmd_buf[2] = APU_PIN_ENABLE | APU_PIN_KEEP_LVL;
-    cmd_buf[3] = 120u;
+    cmd_buf[1] = APU_PIN_ENABLE;
+    cmd_buf[2] = 120u;  /* gain */
+    cmd_buf[3] = 0u;    /* pan centre */
     wr32(cmd_buf + 4, 8000000u); /* 8.0 MHz Z80 clock */
-    __apu_write(cmd_buf, 8);
+    wr32(cmd_buf + 8, cyc);
+    __apu_write(cmd_buf, 12);
 }
 
 static void trigger_beep(uint8_t pitch) {
@@ -207,9 +209,10 @@ static void g850_io_wr(uint32_t port, uint8_t val, uint32_t cyc) {
         uint8_t lvl = (val & 0x30u) ? 1u : 0u;
         if (lvl != spk_lvl) {
             spk_lvl = lvl;
+            /* coproc_apu_op_pin_edge_t: op, level (int8), flags, reserved, cycle */
             cmd_buf[0] = APU_W_PIN_EDGE;
-            cmd_buf[1] = 1u;
-            cmd_buf[2] = lvl;
+            cmd_buf[1] = lvl ? 96u : 0u;
+            cmd_buf[2] = 0u;
             cmd_buf[3] = 0u;
             wr32(cmd_buf + 4, cyc);
             __apu_write(cmd_buf, 8);
@@ -258,7 +261,7 @@ int main(void) {
         key_strobe = 0u; rom_bank = 0u; spk_lvl = 0u; frame_cnt = 0u;
         rng_state = 0x850Fu;
         for (int i = 0; i < 6; i++) strip_hash[i] = 0x55555555u;
-        init_pin_audio();
+        init_pin_audio(cyc);
         render_lcd();
         io_mbox[5] = cyc + 133333u; /* Schedule 60 Hz Z80 frame tick @ 8.0 MHz */
         if (kind == KIND_TICK || kind == KIND_INIT) return 0;

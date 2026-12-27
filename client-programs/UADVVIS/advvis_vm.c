@@ -128,7 +128,7 @@ static void cop411_sound(uint8_t code) {
         return;
     }
     /* Map COP411L sound code (1..255) to authentic arcade frequencies & noise! */
-    uint8_t wave = (code & 0x80u) ? 4u : 1u; /* bit7 = noise explosion, else square */
+    uint8_t wave = (code & 0x80u) ? 3u : 1u; /* bit7 = noise explosion (3 = COPROC_APU_SRC_LFSR), else square */
     uint16_t hz = (uint16_t)(220u + (uint16_t)(code & 0x7Fu) * 18u);
     uint8_t dur = (code & 0x80u) ? 8u : 4u;
     uint32_t pinc = (uint32_t)hz * 272973u;

@@ -287,7 +287,8 @@ static uint8_t adpcm4_step(uint8_t nib) {
     uint8_t st = g_adpcm_state;
     uint8_t step = pgm_read_byte(&k_adpcm4_steps[st]);
     uint8_t mag = (uint8_t)(nib & 7u);
-    int16_t delta = (int16_t)((((uint16_t)mag * 2u + 1u) * step) >> 3);
+    int16_t delta = (int16_t)((((uint16_t)step * (uint16_t)(mag * 2u + 1u)) + 4u) >> 3); /* match firmware encoder rounding */
+    if (delta < 1) delta = 1; else if (delta > 127) delta = 127;
     if (nib & 8u) delta = -delta;
     int16_t v = (int16_t)g_adpcm_accum + delta;
     if (v < 0) v = 0; else if (v > 255) v = 255;

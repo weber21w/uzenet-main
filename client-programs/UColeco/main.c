@@ -1434,8 +1434,12 @@ static uint8_t coleco_load_cart_from_spiram(uint32_t fsize, uint32_t fcrc, const
             g_cart_flash_page = (uint16_t)(fbase >> 12);
         }
     } else {
-        uint16_t pad_end = (uint16_t)((fsize + 4095ul) & ~4095ul);
-        if (pad_end > g_arena_cart_cap) pad_end = g_arena_cart_cap;
+        /* Always allocate SLOT_CART at the full cap: the firmware refuses to resize an
+         * allocated slot (ARENA_LOAD -> BAD_LENGTH) and this client never ARENA_RESETs, so
+         * a per-cart size made every later cart of another size fail until power-cycle.
+         * 4K RAM + VM data/code + 8K BIOS + 16K cart still leaves >12K for SLOT_SNAP on the
+         * >=60K arenas that enable this path. Bytes past fsize are 0xFF filled. */
+        uint16_t pad_end = g_arena_cart_cap;
         for (uint32_t off = 0ul; off < (uint32_t)pad_end; off += 256ul) {
             if (off < fsize) {
                 uint16_t avail = (fsize - off > 256ul) ? 256u : (uint16_t)(fsize - off);
