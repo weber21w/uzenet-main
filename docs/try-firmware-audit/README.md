@@ -10,7 +10,9 @@ sources and coprocessor core remain byte-identical. See
 `latest-firmware-verification.json`.
 
 All 132 installed files match their catalog SHA-256. This verifies file identity,
-not runtime compatibility. No production releases have been changed by this audit.
+not runtime compatibility. KittyBros build 4 was published separately after PR #46 merged as `73e27ee3`.
+Its installed download and source archive hashes match the tested artifacts.
+Builds 1–3 remain retained. The wider migration in this draft is not deployed.
 
 ## Changes staged
 
@@ -40,7 +42,9 @@ with local player counts 2,2,1,1 passed the current local TLS/UDP Room endpoint
 integration with names, paused admission and packet loss. Ten selected AVR
 render deadline samples missed zero deadlines (minimum margin 4585 cycles).
 Its source archive and GitHub CI reproduce the tested padded ROM byte for byte. These checks
-are not physical hardware or live Internet qualification.
+do not establish physical module qualification. Two independent browser AVR
+clients also passed through the public Room service, showing guest names and
+bot seats before readying and advancing together during live play.
 
 Of 70 shared-client build commands, 66 passed; one of those is Joust's host
 build rather than an AVR release. Three additional v6 input-stream clients and

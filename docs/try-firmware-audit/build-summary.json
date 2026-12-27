@@ -73,7 +73,7 @@
       "log": "KITTYBROS_WORKSPACE/build/firmware-audit/staged/logs/Megatris-v6.log"
     }
   ],
-  "production_changed": false,
+  "production_changed": true,
   "github_changed": true,
   "server_access": "Verified through existing uzenet-maintenance alias (ubuntu@uzenet.us), strict host key checking",
   "shared_avr_build_passes": 65,
@@ -98,11 +98,15 @@
     "esp8266_result": "Reject insufficient arena with error 2 before upload; online support remains unresolved",
     "physical_hardware_verified": false
   },
-  "main_changed": false,
+  "main_changed": true,
   "kitty_pull_request": "https://github.com/weber21w/uzenet-main/pull/46",
   "required_hardware": [
     "ESP8266",
     "ESP32-C3"
   ],
-  "live_netplay_required_on_both": true
+  "live_netplay_required_on_both": true,
+  "kitty_published_build": 4,
+  "kitty_source_merge_commit": "73e27ee30837fad6c1bd762131358337020d4fdb",
+  "catalog_draft_pull_request": "https://github.com/weber21w/uzenet-main/pull/47",
+  "other_catalog_releases_changed": false
 }
