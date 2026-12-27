@@ -65,6 +65,8 @@ resets the module and restores the cold 9600-baud entry path. Saved provisioning
 is unchanged. The pinned AVR client comes from
 `weber21w/uzenet-main@68aac37a20727ca1359b12779c7e404caea49979` and is included
 under `vendor/uzenet`, with exact file hashes in `SOURCE.json`.
+The compatibility fingerprint normalizes source line endings so equivalent
+Windows and Linux checkouts identify the same rules and assets.
 
 BOTS + JOIN checks JOIN v2 support before START, then uses the existing four-seat
 Room drop-in profile. Each machine reserves one transport seat, with primary

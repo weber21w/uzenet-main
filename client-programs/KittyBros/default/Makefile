@@ -30,11 +30,13 @@ LDFLAGS = $(COMMON) -Wl,--gc-sections,-Map=$(GAME).map -T $(KERNEL_DIR)/uzebox_l
 OBJECTS = KittyBros.o uzeboxCore.o uzeboxVideoEngine.o uzeboxVideoEngineCore.o uzeboxSoundEngineCore.o
 OBJECTS += kitty_network.o kitty_drop.o kitty_roster.o kitty_link.o un_pad.o un_minimal_avr.o
 
-.PHONY: all clean size rom check-layout
+.PHONY: all clean size rom check-layout check-compat
 all: check-layout $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze size
 rom: $(GAME).uze size
 check-layout: $(TARGET)
 	$(PYTHON) ../tools/check_mode13_layout.py
+check-compat:
+	$(PYTHON) ../tests/test_net_compat.py
 
 KittyBros.o: ../KittyBros.c ../kitty_snapshot.h ../kitty_bot.h ../game.h ../kitty_view.h ../kitty_audio.h ../data/cat_pcm.inc ../data/tiles.inc ../data/net_compat.h Makefile
 	$(CC) $(CFLAGS) -fstack-usage -MF $(@:.o=.d) -c $< -o $@
@@ -69,7 +71,7 @@ $(GAME).eep: $(TARGET)
 	$(OBJCOPY) -O ihex -j .eeprom --set-section-flags=.eeprom=alloc,load --change-section-lma .eeprom=0 --no-change-warnings $< $@
 $(GAME).lss: $(TARGET)
 	$(OBJDUMP) -h -S $< > $@
-$(GAME).uze: $(GAME).hex $(INFO) ../tools/package_assets.py | check-layout
+$(GAME).uze: $(GAME).hex $(INFO) ../tools/package_assets.py | check-layout check-compat
 	$(PYTHON) ../tools/package_assets.py .
 	$(PACKROM) $(GAME).hex $@ $(GAME).properties
 	$(PYTHON) ../tools/package_assets.py . --verify
