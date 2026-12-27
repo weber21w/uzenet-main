@@ -4879,13 +4879,20 @@ void TitleScreenUpdate(){
 		}
 #if TOR_BUILD_EX
 		else if(cursor == 1){
-			if(UzenetGameSetup() == OPT_START)
+			if(UzenetGameSetup() == OPT_START){
 				TorBeginConfiguredGame();
-			else
+			}else{
+				FadeOut(1,1);
 				TitleScreenSetup();
+				FadeIn(1,0);
+				return;
+			}
 		}else{
 			TorShowUzenetScoresScreen();
+			FadeOut(1,1);
 			TitleScreenSetup();
+			FadeIn(1,0);
+			return;
 		}
 #endif
 	}
@@ -5164,11 +5171,27 @@ static void __attribute__((noinline)) TorUzenetLeaveClean(void){
 	net_ids = 0;
 }
 
-static void TorShowUzenetErrorScreen(void){
+/* UzeNet menu/error/scores scratch overlays the unused upper half of
+ * ram_tiles[] (past the 512 B SD sector buffer at [0..511] and before
+ * InGameMenu's 64 B backup at [1920..1983]). Every caller invokes
+ * ResetSprites() first so Mode 3 sprite rendering never touches ram_tiles[]. */
+typedef struct {
 	char status[UN_STATUS_MAX + 1u];
+	char names[MAX_PLAYERS][UN_NAME_MAX_DISPLAY + 1u];
+	TorScoreRow score_row;
+} TorUzenetScratch;
+
+static const u8 tor_uzenet_scratch_fits[
+	(1024u + sizeof(TorUzenetScratch) <= (RAM_TILES_COUNT - 1u) * 64u) ? 1 : -1
+] PROGMEM = { 1 };
+#define TOR_NET_SCRATCH ((TorUzenetScratch *)(void *)&ram_tiles[1024])
+
+static void TorShowUzenetErrorScreen(void){
+	char *status = TOR_NET_SCRATCH->status;
 	u8 err = uzenet_error;
 	u8 has_status = 0u;
 
+	ResetSprites();
 	if(err != UN_ERROR_CANCELLED)
 		has_status = Uzenet_FetchStatus(status, UN_STATUS_MAX, UN_STATUS_ERR_FLAGS);
 	Uzenet_Close();
@@ -5176,7 +5199,6 @@ static void TorShowUzenetErrorScreen(void){
 	if(err == UN_ERROR_CANCELLED)
 		return;
 
-	ResetSprites();
 	TorUzenetMenuFrame();
 	TorPrint(9, 10, tor_text_uzenet_error);
 	if(has_status){
@@ -5210,7 +5232,7 @@ static void __attribute__((noinline)) TorUzenetConnectHeader(u8 x, const char *t
 }
 
 static void __attribute__((noinline)) TorShowUzenetScoresScreen(void){
-	TorScoreRow row;
+	TorScoreRow *row = &TOR_NET_SCRATCH->score_row;
 	u8 count = 0u;
 	u8 ok = 0u;
 
@@ -5218,20 +5240,20 @@ static void __attribute__((noinline)) TorShowUzenetScoresScreen(void){
 	TorUzenetConnectHeader(8, PSTR("UZENET SCORES"));
 	if(Uzenet_ScoresBegin(0u) &&
 	   Uzenet_ScoreTopBegin(0u, UN_SCORE_ROWS_MAX) &&
-	   Uzenet_ScoreReadRow(0u, &row, &count)){
+	   Uzenet_ScoreReadRow(0u, row, &count)){
 		ok = 1u;
 		TorClearRows(11, 22);
 		if(!count){
 			TorPrint(8, 14, PSTR("NO SCORES YET"));
 		}else{
 			for(u8 i = 0u; i < count; i++){
-				if(i && !Uzenet_ScoreReadRow(i, &row, &count))
+				if(i && !Uzenet_ScoreReadRow(i, row, &count))
 					break;
 				u8 y = (u8)(11u + i);
-				TorPrintInt(2, y, row.rank);
+				TorPrintInt(2, y, row->rank);
 				TorPrintChar(3, y, '.');
-				TorPrintRam(5, y, row.name);
-				TorPrintInt(21, y, (row.score >> 16) ? 65535u : (u16)row.score);
+				TorPrintRam(5, y, row->name);
+				TorPrintInt(21, y, (row->score >> 16) ? 65535u : (u16)row->score);
 			}
 		}
 	}
@@ -5367,8 +5389,8 @@ static u8 TorUzenetRoomSetup(void){
 }
 
 u8 UzenetGameSetup(void){
-	char status[UN_STATUS_MAX + 1u];
-	char names[MAX_PLAYERS][UN_NAME_MAX_DISPLAY + 1u];
+	char *status = TOR_NET_SCRATCH->status;
+	char (*names)[UN_NAME_MAX_DISPLAY + 1u] = TOR_NET_SCRATCH->names;
 	u8 name_mask = 0u;
 	u8 poll_tick = 0u;
 	u8 status_tick = 0u;
@@ -5380,6 +5402,7 @@ u8 UzenetGameSetup(void){
 	if(Uzenet_IsPlaying())
 		return TorUzenetRoomSetup();
 
+	ResetSprites();
 	for(u8 s = 0u; s < MAX_PLAYERS; s++)
 		names[s][0] = 0;
 

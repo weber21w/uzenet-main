@@ -15,7 +15,7 @@
 
 #ifdef __AVR__
 #include "uzenet_rom_identity.h"
-UZENET_ROM_IDENTITY_DEFINE(tor_rom_identity, "TOWRUB01", 2UL);
+UZENET_ROM_IDENTITY_DEFINE(tor_rom_identity, "TOWRUB01", 3UL);
 
 extern u8 UartUnreadCount(void);
 extern s16 UartReadChar(void);
