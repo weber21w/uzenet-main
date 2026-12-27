@@ -19,7 +19,7 @@ REPO = PROJECT.parent
 sys.path.insert(0, str(PROJECT))
 
 from app import UzeNetApplication  # noqa: E402
-from account_store import AccountStore, decrypt_token  # noqa: E402
+from account_store import AccountStore, GUEST_GRANTABLE_PERMISSIONS, decrypt_token  # noqa: E402
 import signup_terms  # noqa: E402
 from geoip_enrich import enrich_pending  # noqa: E402
 from esp_cert import parse_esp_certificate  # noqa: E402
@@ -169,6 +169,8 @@ def main() -> None:
             "browser_guests": False,
             "browser_guests_registered": False,
             "browser_guest_hourly_limit": 30,
+            "guest_permissions": [],
+            "guest_grantable_permissions": list(GUEST_GRANTABLE_PERMISSIONS),
             "registration_available": True,
             "registration_mode": "open",
             "email_verification_required": False,
