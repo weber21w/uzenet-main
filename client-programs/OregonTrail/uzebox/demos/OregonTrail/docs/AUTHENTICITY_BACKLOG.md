@@ -144,8 +144,9 @@ Numeric boundaries are labeled seeds, not complete reachable games. Details:
 `../PASS85_SCORE_RULES.txt` and `tests/build/parity-score85/` from project root.
 
 Original WIN's base-then-multiplied reveal, proportional text geometry and
-progressive printing timing remain presentation work (A005/A012). The port
-retains its single final summary; this pass corrects its numeric values.
+progressive printing timing remain presentation work (A005/A012). Pass92 adds full quantities, health/resource descriptions, singular/plural labels
+and cash cents, checked on three actual AVR score/save paths. The port retains
+its single final summary; original reveal/printing geometry remains open.
 
 
 ## FIRST.IMA / OREGON.IMA artwork
@@ -324,6 +325,12 @@ underA005/A018/A021.
 
 ### A021 — CROSS.LIB animation/presentation — APPROX / BRANCH VERIFY
 
+Pass92 keeps the completed crossing picture behind wrapped results and fixes
+loss-list/name spacing. Four actual AVR histories preserve3,640 background
+bytes outside the dialog/footer, with exact gameplay endpoints. Exact crossing
+bank rasterization and dialog/frame geometry remain unverified.
+
+
 Full-FAC river rules and frozen geometry replace the old Q8 arithmetic. All
 four observed TAS floats and 912 animation RNG transitions match. The 1,536
 crossing-expression matrix includes ford, float, ferry, guide/loss and drowning
@@ -465,6 +472,10 @@ A001 and hardware remain open. Evidence: `../PASS84_RAFT_LANDING.txt`.
 
 ### A024 — journey fort/store presentation — APPROX
 
+Pass92 fixes initial Matt-store item/price row spacing so the last row does not
+overwrite the lower green separator. Other store/window geometry remains adapted.
+
+
 Pass 41 implements the original `BUY.LIB` purchasing mechanics: store
 availability only at `LM$(LM,1)=1` locations, the seven original item types,
 base prices from `VAR.BIN`, 25% price increases at the exact landmark
@@ -491,8 +502,9 @@ Manual presentation exceptions remain.
 ### A027 — hunting — AVR LOGICAL MATCH / TIMING ACCEPTED
 
 Pass 91 restores HUNT50010's original inverse keyboard illustration from the
-resident cache. The rifle illustration and remaining instruction geometry are
-still presentation differences. Hunting timing and logical rules are unchanged.
+resident cache. Pass92 replaces the whole static instruction page with the original captured
+HGR bytes, including the rifle and geometry. Pad hints use verified blank space;
+every other byte matches. Hunting timing and logical rules are unchanged.
 
 The recovered LC image SHA2565a2a820c89b3c7d3fa9ef4332504e762811c4d2719123a7b0a1d181bed859eb0
 supplies RNG, scenery, hunter/animal/corpse banks, projectiles and collision rules.

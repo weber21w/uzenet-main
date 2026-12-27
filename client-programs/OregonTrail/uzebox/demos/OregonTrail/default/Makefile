@@ -165,6 +165,7 @@ preflight: generated
 	cd .. && python3 tools/verify_ima.py
 	cd .. && python3 tools/verify_startup_flow.py
 	cd .. && python3 tools/verify_ui_commands.py
+	cd .. && python3 tools/verify_presentation_polish.py
 	cd .. && python3 tools/verify_uzenet.py
 	cd .. && python3 tools/verify_online_trades.py
 	cd .. && python3 tools/verify_exchange_journal.py

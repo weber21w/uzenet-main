@@ -7,6 +7,8 @@ packrom dependency preloaded in SPI RAM bank 1.
 """
 from pathlib import Path
 import argparse, json, re, hashlib
+from mecc_pck_encode import encode_pck
+from mecc_pck_decode import decode_pck, colmajor_to_rowmajor
 
 
 def extract_array(path: Path, name: str) -> bytes:
@@ -68,6 +70,15 @@ def main():
 
     add('hunt_scenery',(r/'data/generated/hunting/hunt_scenery.bin').read_bytes(),'Recovered original LC D430 scenery')
     add('GRAVES',(r/'data/generated/graves/graves.bin').read_bytes(),'Original Disk1/2 TOMB.SEQ records at offsets0 and49')
+
+    # Static original instruction page, including the rifle artwork. PCK uses
+    # the existing resident decoder; no new executable or runtime SD file.
+    page=(r/'data/runtime/hunting_instructions.hgr').read_bytes()
+    provenance=json.loads((r/'data/runtime/hunting_instructions.json').read_text())
+    assert len(page)==7680 and hashlib.sha256(page).hexdigest()==provenance['linear_hgr_sha256']
+    packed=encode_pck(bytes(page[y*40+x] for x in range(40) for y in range(192)))
+    assert colmajor_to_rowmajor(decode_pck(packed)[0])==page
+    add('HUNT_INSTRUCTIONS_PCK',packed,'data/runtime/hunting_instructions.hgr')
 
     strings=json.loads((r/'data/runtime/ui_strings.json').read_text())
     string_blob=bytearray(); string_off={}

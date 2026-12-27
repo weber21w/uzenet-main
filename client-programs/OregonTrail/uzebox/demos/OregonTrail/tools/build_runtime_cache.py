@@ -27,6 +27,10 @@ def main():
         p=a.generated/rel
         if not p.exists(): raise SystemExit(f'missing {p}')
         entries.append(dict(name=name.rstrip(),id=norm11(name),flags=1,path=p,source=rel))
+    # Keep the landmark picture/music lookup in the same resident payload.
+    # Offsets are filled after both resident and cold positions are known.
+    landmarks=a.outdir/'LMMETA.BIN';landmarks.write_bytes(bytes(17*10))
+    entries.append(dict(name='LMMETA.BIN',id=norm11('LMMETA.BIN'),flags=1,path=landmarks,source='sd/LMMETA.BIN'))
     cold_side1={'L0.PCK','L1.PCK','L2.PCK','L3.PCK','L4.PCK','M0.PCK'}
     for p in sorted(a.side1.iterdir(),key=lambda q:q.name.upper()):
         if not p.is_file() or p.name=='manifest.json': continue
@@ -77,6 +81,21 @@ def main():
         if len(dependency)&1: dependency.append(0xff)
         eo=len(dependency); data=e['path'].read_bytes(); dependency+=data
         cold_manifest.append(dict(name=e['name'],offset=eo,length=len(data),source=e['source'],sha256=hashlib.sha256(data).hexdigest()))
+    resident_by_name={m['name']:m for m in manifest}
+    cold_by_name={m['name']:m for m in cold_manifest}
+    late_by_track={track:(resident_by_name['MSLATE.BIN']['offset']+rel,length) for track,rel,length in late_music}
+    table=bytearray()
+    for lm in range(1,18):
+        picture=cold_by_name.get(f'L{lm}.PCK')
+        if not picture:table+=bytes(10);continue
+        music=resident_by_name.get(f'MS{lm}.BIN')
+        mo,ml=(music['offset'],music['length'])if music else late_by_track[lm]
+        table+=struct.pack('<IHHH',picture['offset'],picture['length'],mo,ml)
+    lm_entry=resident_by_name['LMMETA.BIN']
+    dependency[lm_entry['offset']:lm_entry['offset']+len(table)]=table
+    landmarks.write_bytes(table);lm_entry['sha256']=hashlib.sha256(table).hexdigest()
+    dependency[12:16]=bytes(4);checksum=fnv1a32(dependency[:total]);struct.pack_into('<I',dependency,12,checksum)
+
     raft=a.generated/'raft/RAFT.BIN'
     if not raft.exists(): raise SystemExit(f'missing {raft}')
     if len(dependency)&1: dependency.append(0xff)

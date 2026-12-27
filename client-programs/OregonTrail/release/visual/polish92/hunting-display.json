@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "rom_sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
+  "hgr_sha256": "fafe51cf56cbc631b155c479be8b6fddd497b07698c1e63542343865f15d685b",
+  "source_page_preservation": "verified separately outside the two blank pad-hint rectangles",
+  "display_path": true,
+  "area_weighted": 1,
+  "area_weighted_mode": 0,
+  "render_path": 3,
+  "flash_eeprom_unchanged": true
+}

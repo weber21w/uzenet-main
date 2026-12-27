@@ -1371,7 +1371,7 @@ static void build_general_store(uint8_t occupation,uint8_t month_choice,uint8_t 
     OregonUiPrintC(23,32,month_name(month_choice),0);
     draw_ui_line_set(OTBLOB_UI_LINES_COMMANDS_CBBA69C493_OFFSET);
     for(uint8_t i=0;i<5u;i++){
-        uint8_t y=(uint8_t)(54u+i*10u);
+        uint8_t y=(uint8_t)(53u+i*9u);
         if(selected==(uint8_t)(i+1u)) OregonUiPutChar(9,y,'>',0);
         print_money(30,y,store_item_cost_money((uint8_t)(i+1u)));
     }
@@ -2145,14 +2145,11 @@ static void trail_consume_one_day(void){
 }
 
 static void show_hunting_instructions(void){
-    /* HUNT.LIB50010 IMAGE1: restore the original inverse key-panel bitmap.
-     * Remaining geometry/rifle illustration differences stay in A027. */
+    /* HUNT.LIB50000..50010: exact static original page and rifle artwork.
+     * Only the pad hints in the empty lower-right margin are additions. */
     begin_rebuild();
-    OregonUiClear();
+    (void)draw_cached_pck(OTCACHE_UZEBLOB_OFFSET+OTBLOB_HUNT_INSTRUCTIONS_PCK_OFFSET,OTBLOB_HUNT_INSTRUCTIONS_PCK_LENGTH);
     draw_ui_line_set(OTBLOB_UI_LINES_HUNT_INSTR_OFFSET);
-    (void)draw_cached_ima_bitmap(OTCACHE_OREGON_IMA_OFFSET,OTCACHE_OREGON_IMA_LENGTH,0u,4u,78u);
-    /* Uzebox-only control mapping; tracked under A003/A027. */
-    page_footer();
     end_rebuild();
     wait_space_or_start();
 }
@@ -2348,50 +2345,16 @@ static uint8_t trail_event_notice(uint8_t kind,uint8_t subject,uint8_t value,con
 /* Offsets remain in the appended release payload; only these lookup records
  * are resident, keeping picture/music selection independent of flash writes. */
 static uint8_t draw_landmark_pck(uint8_t lm){
-    static const struct {uint32_t offset;uint16_t length;} scenes[17] PROGMEM={
-        {OTDEP_L1_PCK_OFFSET,OTDEP_L1_PCK_LENGTH},
-        {OTDEP_L2_PCK_OFFSET,OTDEP_L2_PCK_LENGTH},
-        {OTDEP_L3_PCK_OFFSET,OTDEP_L3_PCK_LENGTH},
-        {OTDEP_L4_PCK_OFFSET,OTDEP_L4_PCK_LENGTH},
-        {OTDEP_L5_PCK_OFFSET,OTDEP_L5_PCK_LENGTH},
-        {OTDEP_L6_PCK_OFFSET,OTDEP_L6_PCK_LENGTH},
-        {OTDEP_L7_PCK_OFFSET,OTDEP_L7_PCK_LENGTH},
-        {OTDEP_L8_PCK_OFFSET,OTDEP_L8_PCK_LENGTH},
-        {OTDEP_L9_PCK_OFFSET,OTDEP_L9_PCK_LENGTH},
-        {OTDEP_L10_PCK_OFFSET,OTDEP_L10_PCK_LENGTH},
-        {OTDEP_L11_PCK_OFFSET,OTDEP_L11_PCK_LENGTH},
-        {OTDEP_L12_PCK_OFFSET,OTDEP_L12_PCK_LENGTH},
-        {OTDEP_L13_PCK_OFFSET,OTDEP_L13_PCK_LENGTH},
-        {OTDEP_L14_PCK_OFFSET,OTDEP_L14_PCK_LENGTH},
-        {OTDEP_L15_PCK_OFFSET,OTDEP_L15_PCK_LENGTH},
-        {OTDEP_L16_PCK_OFFSET,OTDEP_L16_PCK_LENGTH},
-        {OTDEP_L17_PCK_OFFSET,OTDEP_L17_PCK_LENGTH},
-    };
+    struct __attribute__((packed)) {uint32_t offset;uint16_t length;} scene;
     if(!lm || lm>17u)return 0;
-    return draw_cold_pck(pgm_read_dword(&scenes[lm-1u].offset),pgm_read_word(&scenes[lm-1u].length));
+    OregonCacheRead(OTCACHE_LMMETA_BIN_OFFSET+(uint16_t)(lm-1u)*10u,&scene,sizeof(scene));
+    return draw_cold_pck(scene.offset,scene.length);
 }
 static uint8_t landmark_music(uint8_t lm,uint16_t *off,uint16_t *len){
-    static const uint16_t music[17][2] PROGMEM={
-        {OTCACHE_MS1_BIN_OFFSET,OTCACHE_MS1_BIN_LENGTH},
-        {OTCACHE_MS2_BIN_OFFSET,OTCACHE_MS2_BIN_LENGTH},
-        {OTCACHE_MS3_BIN_OFFSET,OTCACHE_MS3_BIN_LENGTH},
-        {OTCACHE_MS4_BIN_OFFSET,OTCACHE_MS4_BIN_LENGTH},
-        {OTCACHE_MS5_BIN_OFFSET,OTCACHE_MS5_BIN_LENGTH},
-        {OTCACHE_MS6_BIN_OFFSET,OTCACHE_MS6_BIN_LENGTH},
-        {OTCACHE_MS7_BIN_OFFSET,OTCACHE_MS7_BIN_LENGTH},
-        {OTCACHE_MS8_BIN_OFFSET,OTCACHE_MS8_BIN_LENGTH},
-        {OTCACHE_MS9_BIN_OFFSET,OTCACHE_MS9_BIN_LENGTH},
-        {OTCACHE_MS10_BIN_OFFSET,OTCACHE_MS10_BIN_LENGTH},
-        {OTCACHE_MS11_BIN_OFFSET,OTCACHE_MS11_BIN_LENGTH},
-        {OTCACHE_MS12_BIN_OFFSET,OTCACHE_MS12_BIN_LENGTH},
-        {OTCACHE_MS13_BIN_OFFSET,OTCACHE_MS13_BIN_LENGTH},
-        {OTCACHE_MS14_BIN_OFFSET,OTCACHE_MS14_BIN_LENGTH},
-        {OTCACHE_MS15_BIN_OFFSET,OTCACHE_MS15_BIN_LENGTH},
-        {OTCACHE_MS16_BIN_OFFSET,OTCACHE_MS16_BIN_LENGTH},
-        {OTCACHE_MS17_BIN_OFFSET,OTCACHE_MS17_BIN_LENGTH},
-    };
+    uint16_t music[2];
     if(!lm || lm>17u)return 0;
-    *off=pgm_read_word(&music[lm-1u][0]);*len=pgm_read_word(&music[lm-1u][1]);return 1;
+    OregonCacheRead(OTCACHE_LMMETA_BIN_OFFSET+(uint16_t)(lm-1u)*10u+6u,music,sizeof(music));
+    *off=music[0];*len=music[1];return 1;
 }
 
 /* Debugger visibility: 0=inactive, 1=look-around prompt, 2=picture, 3=loading. */
@@ -2536,13 +2499,12 @@ static uint8_t river_yes_no(const char *text){
     }
 }
 
-static uint8_t river_any_loss(const RiverLossState *l){ return OregonRiverHasLoss(l); }
 static uint8_t river_draw_losses(uint8_t y,const RiverLossState *l){
-    for(uint8_t i=0;i<OREGON_PARTY_COUNT && y<174u;i++) if(l->drowned_mask&(1u<<i)){
-        OregonUiPrint(5,y,party_names[i],0); OregonUiPrintC(15,y,OTSTR_BAE9EFF13C,0); y=(uint8_t)(y+10u);
+    for(uint8_t i=0;i<OREGON_PARTY_COUNT && y<=184u;i++) if(l->drowned_mask&(1u<<i)){
+        OregonUiPrint(5,y,party_names[i],0); OregonUiPrintC((uint8_t)(5u+strlen(party_names[i])),y,OTSTR_BAE9EFF13C,0); y=(uint8_t)(y+9u);
     }
-    for(uint8_t i=0;i<7u && y<174u;i++) if(l->item[i]){
-        print_uint_value(5,y,l->item[i]); OregonUiPrintC(10,y,trade_item_name(i,l->item[i]),0); y=(uint8_t)(y+10u);
+    for(uint8_t i=0;i<7u && y<=184u;i++) if(l->item[i]){
+        print_uint_value(5,y,l->item[i]); OregonUiPrintC(10,y,trade_item_name(i,l->item[i]),0); y=(uint8_t)(y+9u);
     }
     return y;
 }
@@ -2591,10 +2553,14 @@ static void animate_river_crossing(uint8_t method,uint8_t lost){
     if(lost){build_river_crossing_scene(method,1u);WaitVsync(20);}
 }
 static void show_river_result(uint16_t msg,const RiverLossState *loss){
-    begin_rebuild(); OregonUiClear(); OregonUiDrawFlourish(5);
-    OregonUiPrintC(3,50,msg,0); uint8_t y=70u;
-    if(river_any_loss(loss)){ OregonUiPrintC(3,y,OTSTR_87FC6B9AA5,0); y=(uint8_t)(y+12u); y=river_draw_losses(y,loss); }
-    (void)y; OregonUiDrawFlourish(164); page_footer(); end_rebuild(); oregon_river_view=5u; wait_space_or_start();
+    uint8_t records=0;
+    for(uint8_t i=0;i<5u;i++)records+=!!(loss->drowned_mask&(1u<<i));
+    for(uint8_t i=0;i<7u;i++)records+=!!loss->item[i];
+    begin_rebuild(); draw_frame_box(4,60,30,(uint8_t)(31u+9u*records));
+    char text[80];OregonUiCopyC(text,sizeof(text),msg);
+    uint8_t y=OregonUiPrintWrapped(5,68,28,text,9);
+    (void)river_draw_losses(y,loss);
+    page_footer(); end_rebuild(); oregon_river_view=5u; wait_space_or_start();
     OregonJourneyFinishDrowning(&oregon_party);
 }
 

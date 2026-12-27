@@ -1,20 +1,20 @@
 {
   "status": "PASS",
-  "rom_sha256": "f5333d306930f3f36d35aa7ee8af73ceb17182c4de5b99d710c4418a77f4be23",
-  "release_bytes": 356864,
-  "build": 2026122701,
+  "rom_sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
+  "build": 2026122702,
+  "release_bytes": 359936,
   "sd_input_files": [
     "OREGON85.UZE"
   ],
   "program_bytes": {
-    "menu": 45950,
-    "journey": 61380,
-    "raft": 61112
+    "menu": 45778,
+    "journey": 61348,
+    "raft": 61328
   },
   "free_program_bytes": {
-    "menu": 15490,
-    "journey": 60,
-    "raft": 328
+    "menu": 15662,
+    "journey": 92,
+    "raft": 112
   },
   "static_sram_bytes": [
     2560,
@@ -22,12 +22,14 @@
     3072
   ],
   "full_build_preflight": "PASS",
-  "standalone_reproducible_build": "PASS: clean source tree regenerates assets, passes full preflight, links all programs and cmp matches published ROM",
-  "video_hint_verification": "hires-hint-verification.json",
-  "ui_style_evidence": "ui-style-verification.json",
-  "title_alignment_evidence": "title-indent-verification.json",
-  "prior_gameplay_evidence": "pass90-hunting-validation.json",
-  "scope": "Current build preflight, budgets, container integrity and latest-emulator title/hint/chapter handoffs. Earlier UI and gameplay evidence retains its original ROM hashes. Whole-game exhaustive equivalence, physical hardware, analog colors and exact raster timing are not certified.",
-  "publication_verification": "publication-verification.json",
-  "web_emulator_startup": "PASS: current catalog selection, actual title and .UZE HINT in live browser UI"
+  "standalone_reproducible_build": "PASS: actual staged archive extracted, full preflight and clean build, byte-for-byte cmp matched release",
+  "menu_style_checks": "ui-style-verification.json",
+  "score_checks": "score-rules-verification.json",
+  "river_checks": "river-rules-verification.json",
+  "resident_hunting": "resident-hunting-verification.json",
+  "video_hints": "hires-hint-verification.json",
+  "scope": "Presentation polish, scoped original-rule fixtures and resident execution; no exhaustive whole-game or physical hardware claim.",
+  "armed_hunt_ticks": 2500,
+  "armed_hunt_verification": "hunt_rules_emulator-armed.json",
+  "presentation_report": "polish-verification.json"
 }

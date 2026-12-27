@@ -1,4 +1,30 @@
-# Published Oregon Trail release
+# Oregon Trail release publication
+
+Pass92 build2026122702 is prepared for the existing three release destinations:
+
+- Website: https://uzenet.us/downloads/oregontrail-pass92-20261227/
+- Catalog: https://uzenet.us/api/roms/54/download
+- Browser: https://uzenet.us/try/?rom=OREGON85
+- GitHub: https://github.com/weber21w/uzenet-main/releases/tag/oregontrail-latest
+
+The359,936-byte single padded OREGON85.UZE has SHA256
+2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156.
+Only this file is required on the SD root; keep the filename. All data and
+chapter programs are appended via dependency=. Repeatable gameplay stays
+resident and the existing online trade service/database require no changes.
+
+The actual staged source archive includes the recovered binary build inputs;
+its extracted clean build and full preflight reproduce the exact ROM. Current
+emulator checks cover37 styles, four river histories, three occupation score/
+save paths, three repeated resident hunts,2,500 original armed-hunt ticks and
+high-resolution hints through chapter handoffs. Earlier gameplay coverage keeps
+its original provenance. Physical hardware and exhaustive histories are open.
+
+The release's deployment/publication JSON records the verified live status.
+The existing local uzenet-main working tree is preserved; publication uses an
+isolated checkout and retains earlier releases.
+
+# Historical Pass91 publication
 
 Pass91, build2026122701. The release contains the menu/color corrections,
 option4 alignment fix and area-weighted sampling hints on all three programs.

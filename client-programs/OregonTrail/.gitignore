@@ -14,3 +14,8 @@ uzebox/demos/OregonTrail/tests/results/
 # Public release artifacts override the repository-wide binary/log ignores.
 !release/OREGON85.UZE
 !release/standalone-build.log
+
+# These are original-game build inputs, not runtime files or private state.
+!uzebox/demos/OregonTrail/reference/**
+!uzebox/demos/OregonTrail/disk/**
+!uzebox/demos/OregonTrail/tests/fixtures/**

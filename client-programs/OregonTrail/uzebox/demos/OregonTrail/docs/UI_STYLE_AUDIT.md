@@ -1,4 +1,4 @@
-# Menu sections and intended colors — Pass 91
+# Menu sections and intended colors — Pass91 / Pass92 follow-up
 
 For new captures, use the [current emulator and ROM-hint configuration](EMULATOR_VERIFICATION.md).
 This page records the historical section/color audit and its original emulator
@@ -86,15 +86,16 @@ Exact wrapping, spacing, box geometry, physical TV color calibration and timing
 are separate. Source and native frames are normalized to a common active area
 without color adjustment or image generation.
 
-Known structural differences remain: river result pages still use a separate
-message screen instead of retaining the crossing picture behind the original
-dialog; score labels remain shortened; the hunting rifle illustration and some
-instruction geometry remain adapted. These are documented presentation gaps,
-not closed by the color checks. Uzebox options, online menus and controller hints
+Pass92 subsequently preserves river-result backdrops, restores the full hunting
+page/rifle and expands score quantities/descriptions. These follow-up checks are
+documented in PRESENTATION_POLISH.md; the historical color audit alone did not
+close those gaps. River frame geometry and progressive score reveal remain
+adaptations. Uzebox options, online menus and controller hints
 are intentional additions without Apple II counterparts.
 
-The store's adapted last-item text overlaps part of the lower green rule. Color
-checks use its exposed segments; they do not claim that geometry is identical.
+Pass92 uses nine-row store spacing so the last item no longer overlaps the
+lower green rule. Current checks cover the whole rule; other geometry is not
+asserted identical.
 Raft and hunting timing remain at their previously accepted settings.
 
 ## Reproduce

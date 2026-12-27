@@ -71,12 +71,12 @@ authoritative transaction decisions and receipts. It opens no public listener an
 the authenticated UID supplied by Room, rather than a client-supplied sender ID.
 The production sidecar is enabled on uzenet.us as `uzenet-oregon.service`
 (activated2026-12-17), using `/var/lib/uzenet-oregon/trades.sqlite3` for durable
-trade decisions. Catalog entry54 publishes build2026122701. The client remains
+trade decisions. Catalog entry54 publishes build2026122702. The client remains
 playable offline if its configured module or service is unavailable.
 
 ## Protocol and implementation
 
-- ROM identity: `OREGON85`, standard `UZROMID1` marker, build 2026122701.
+- ROM identity: `OREGON85`, standard `UZROMID1` marker, build 2026122702.
 - UART: U2X, UBRR=372, approximately 9596.6 baud on the Uzebox clock.
 - Boot probe: `37` / `38`; identification is
   `20 "OREGON85" 26 00 00 35 20` (TCP-only, no matchmaking room).

@@ -69,7 +69,7 @@
   },
   {
     "id": "OTSTR_08173F24AA",
-    "text": "The wagon tipped over while floating."
+    "text": "The wagon tipped over while floating.  You lose:"
   },
   {
     "id": "OTSTR_08C6F33FF4",
@@ -501,7 +501,7 @@
   },
   {
     "id": "OTSTR_3A5D76BB01",
-    "text": "The river is too deep to ford."
+    "text": "The river is too deep to ford.  You lose:"
   },
   {
     "id": "OTSTR_3A7195D99B",
@@ -2145,7 +2145,7 @@
   },
   {
     "id": "OTSTR_E6525320A8",
-    "text": "The ferry broke loose from moorings."
+    "text": "The ferry broke loose from moorings. You lose:"
   },
   {
     "id": "OTSTR_E72D54A281",
@@ -2510,5 +2510,129 @@
   {
     "id": "OTSTR_EX_ENTRY",
     "text": "5. Trade supplies"
+  },
+  {
+    "id": "OTSTR_933302C790",
+    "text": "You do not have enough cash."
+  },
+  {
+    "id": "OTSTR_629C96C959",
+    "text": "Everyone in the party has died."
+  },
+  {
+    "id": "OTSTR_EBE89B4402",
+    "text": "Congratulations!  You have made it to Oregon!  Let's see how many points you have received."
+  },
+  {
+    "id": "OTSTR_902B756889",
+    "text": "Use the arrow keys to guide your raft through the rushing waters of the Columbia River."
+  },
+  {
+    "id": "OTSTR_8D478CDD3E",
+    "text": "After passing the third direction sign, land your raft at the trail to the Willamette Valley."
+  },
+  {
+    "id": "OTSTR_0746613D1C",
+    "text": "person in good health"
+  },
+  {
+    "id": "OTSTR_78F201D1BB",
+    "text": "people in good health"
+  },
+  {
+    "id": "OTSTR_82849FA811",
+    "text": "person in fair health"
+  },
+  {
+    "id": "OTSTR_1711708A67",
+    "text": "people in fair health"
+  },
+  {
+    "id": "OTSTR_D5309188F2",
+    "text": "person in poor health"
+  },
+  {
+    "id": "OTSTR_DFD131EF87",
+    "text": "people in poor health"
+  },
+  {
+    "id": "OTSTR_DC61578CD9",
+    "text": "person in very poor health"
+  },
+  {
+    "id": "OTSTR_E2501AD60F",
+    "text": "people in very poor health"
+  },
+  {
+    "id": "OTSTR_16F6D443F3",
+    "text": "spare wagon parts"
+  },
+  {
+    "id": "OTSTR_AB0FCEC08E",
+    "text": "cash"
+  },
+  {
+    "id": "OTSTR_601A7A6B45",
+    "text": "The trail divides here."
+  },
+  {
+    "id": "OTSTR_BCE271F1F2",
+    "text": "1. float down the Columbia River"
+  },
+  {
+    "id": "OTSTR_7347462F70",
+    "text": "2. take the Barlow Toll Road"
+  },
+  {
+    "id": "OTSTR_4750B24453",
+    "text": "What is your choice?"
+  },
+  {
+    "id": "OTSTR_E9A712702C",
+    "text": "You must pay $"
+  },
+  {
+    "id": "OTSTR_82968FCDA8",
+    "text": ".50"
+  },
+  {
+    "id": "OTSTR_C13319E372",
+    "text": ".00"
+  },
+  {
+    "id": "OTSTR_B9C87E8410",
+    "text": "to travel the Barlow road."
+  },
+  {
+    "id": "OTSTR_8C76E8D3D2",
+    "text": "Are you willing to do this?"
+  },
+  {
+    "id": "OTSTR_36D0AA9C84",
+    "text": "1. Yes       2. No"
+  },
+  {
+    "id": "OTSTR_08C9601859",
+    "text": "The Willamette Valley, Oregon"
+  },
+  {
+    "id": "OTSTR_EC91547BA8",
+    "text": "Points for arriving in Oregon"
+  },
+  {
+    "id": "OTSTR_82DC36DFF2",
+    "text": "Occupation multiplier:"
+  },
+  {
+    "id": "OTSTR_18E872BE23",
+    "text": "Total:"
+  },
+  {
+    "id": "OTSTR_5720C35A9D",
+    "text": "Pad: START walk"
+  },
+  {
+    "id": "OTSTR_ACED98EF1B",
+    "text": "D-pad aim  A fire"
   }
 ]

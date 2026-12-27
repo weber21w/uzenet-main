@@ -1,0 +1,661 @@
+{
+  "status": "PASS",
+  "rom_sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
+  "build": 2026122702,
+  "sd_input_files": [
+    "OREGON85.UZE"
+  ],
+  "release_bytes": 359936,
+  "reports": {
+    "styles": {
+      "status": "PASS",
+      "audited_rom_sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
+      "intended_color_and_inverse_checks": 37,
+      "checks": [
+        "top_ten: solid white heading at6,21",
+        "top_ten: solid white heading at19,21",
+        "top_ten: solid white heading at32,21",
+        "points_health: solid white heading at2,82",
+        "points_health: solid white heading at22,82",
+        "points_resources: solid white heading at2,66",
+        "points_resources: solid white heading at24,66",
+        "top_ten: inverse Name",
+        "top_ten: inverse Points",
+        "top_ten: inverse Rating",
+        "points_health: inverse Health of",
+        "points_health: inverse Points per",
+        "points_resources: inverse Resources of",
+        "points_resources: inverse Points per",
+        "monitor swatch: orange",
+        "monitor swatch: green",
+        "monitor swatch: blue",
+        "monitor swatch: violet",
+        "pace info: blue underline at20",
+        "pace info: blue underline at60",
+        "pace info: blue underline at120",
+        "store rule: green at5",
+        "store rule: green at47",
+        "store rule: green at100",
+        "hunting instructions: original complete page; extra pad hints use blank space",
+        "travel numeric field: black on white at18,156",
+        "travel numeric field: black on white at20,166",
+        "travel numeric field: black on white at20,176",
+        "arrival: inverse The Willamette Valley, Oregon",
+        "score: inverse Points for arriving in Oregon",
+        "score rows: normal white on black; inverse mode restored",
+        "main_top_ten_after_win: inverse Name",
+        "post-game Top Ten: normal Name",
+        "main_top_ten_after_win: inverse Points",
+        "post-game Top Ten: normal Points",
+        "main_top_ten_after_win: inverse Rating",
+        "post-game Top Ten: normal Rating"
+      ],
+      "original_core_white_panel_checks": [
+        {
+          "capture": "startup",
+          "frame": 6000,
+          "verified_white_region_points": [
+            [
+              32,
+              19
+            ],
+            [
+              128,
+              19
+            ],
+            [
+              206,
+              19
+            ]
+          ],
+          "manifest_sha256": "eeeb7a69e6b41c8412208ae78a5bd1d34bb25372a1a74fc5d4dbfcbd7a3ca1e7"
+        },
+        {
+          "capture": "startup",
+          "frame": 6600,
+          "verified_white_region_points": [
+            [
+              8,
+              82
+            ],
+            [
+              148,
+              82
+            ]
+          ],
+          "manifest_sha256": "eeeb7a69e6b41c8412208ae78a5bd1d34bb25372a1a74fc5d4dbfcbd7a3ca1e7"
+        },
+        {
+          "capture": "startup",
+          "frame": 7200,
+          "verified_white_region_points": [
+            [
+              8,
+              64
+            ],
+            [
+              168,
+              64
+            ]
+          ],
+          "manifest_sha256": "eeeb7a69e6b41c8412208ae78a5bd1d34bb25372a1a74fc5d4dbfcbd7a3ca1e7"
+        },
+        {
+          "capture": "arrival",
+          "frame": 30600,
+          "verified_white_region_points": [
+            [
+              10,
+              161
+            ]
+          ],
+          "manifest_sha256": "1db11d7757ebda5728d0324cd82bbb2e6bb0245c47d900f369d91c8b184e44ce"
+        }
+      ],
+      "source_style_rules": [
+        {
+          "disk": 1,
+          "program": "MENU",
+          "line": 2005,
+          "raw_program_sha256": "48421bb0004afbc1fb22fff806a3eea93c56980f9b28cadbc4dacd057b853b1e"
+        },
+        {
+          "disk": 1,
+          "program": "MENU",
+          "line": 2207,
+          "raw_program_sha256": "48421bb0004afbc1fb22fff806a3eea93c56980f9b28cadbc4dacd057b853b1e"
+        },
+        {
+          "disk": 1,
+          "program": "MENU",
+          "line": 2222,
+          "raw_program_sha256": "48421bb0004afbc1fb22fff806a3eea93c56980f9b28cadbc4dacd057b853b1e"
+        },
+        {
+          "disk": 1,
+          "program": "MENU",
+          "line": 7410,
+          "raw_program_sha256": "48421bb0004afbc1fb22fff806a3eea93c56980f9b28cadbc4dacd057b853b1e"
+        },
+        {
+          "disk": 1,
+          "program": "PACE.LIB",
+          "line": 50100,
+          "raw_program_sha256": "fe33d2e71b2d20b90ddb71d24321167bf0d62347aedf590439949a895224b794"
+        },
+        {
+          "disk": 1,
+          "program": "BUY SUPPLIES",
+          "line": 3000,
+          "raw_program_sha256": "825302c16576f11d7b51e4af562be45645fb71a6a44e9743474ea146a7a0a75c"
+        },
+        {
+          "disk": 1,
+          "program": "OREGON TRAIL",
+          "line": 315,
+          "raw_program_sha256": "13ec2ec1d2b1bd3b22988f25c39d01f367cd1a858d782cf66cbd30cb49bf5837"
+        },
+        {
+          "disk": 1,
+          "program": "HUNT.LIB",
+          "line": 50010,
+          "raw_program_sha256": "540fc887f78e0c871b216b9260f89bd4a8d836f5f960edc9fb796d0c64997c50"
+        },
+        {
+          "disk": 2,
+          "program": "WIN",
+          "line": 601,
+          "raw_program_sha256": "ab23d3e55d5b8a050c87523fcff85e8963fcdee88929626f3079644f12c45753"
+        },
+        {
+          "disk": 2,
+          "program": "WIN",
+          "line": 606,
+          "raw_program_sha256": "ab23d3e55d5b8a050c87523fcff85e8963fcdee88929626f3079644f12c45753"
+        },
+        {
+          "disk": 2,
+          "program": "WIN",
+          "line": 2000,
+          "raw_program_sha256": "ab23d3e55d5b8a050c87523fcff85e8963fcdee88929626f3079644f12c45753"
+        }
+      ],
+      "captured_menu_screens": 31,
+      "terminal_style_screens": 5,
+      "resident_menu_programming_or_spm_hits": 0,
+      "resident_menu_flash_eeprom_unchanged": true,
+      "scope": "Actual AVR HGR bytes and original emulator normal/inverse panels; intended color classes and restored source keyboard bitmap. Excludes RGB fringes, timing, exact geometry and all-game branch coverage."
+    },
+    "scores": {
+      "status": "PASS",
+      "rom_sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
+      "fixture_sha256": "a546f73a14a224961698d544abc721d90bdddd4cd4b54bc2b20d09ae27c0530f",
+      "score_pages": 3,
+      "numeric_category_draws": 24,
+      "exact_source_totals": true,
+      "original_ratings": [
+        2,
+        1,
+        0
+      ],
+      "cases": [
+        {
+          "occupation": 1,
+          "half_ox": false,
+          "actual_numeric_draw_values": [
+            1500,
+            50,
+            32,
+            18,
+            8,
+            0,
+            20,
+            170
+          ],
+          "quantity_and_description_pixels_exact": true,
+          "quantity_labels": [
+            "people in poor health",
+            "wagon",
+            "oxen",
+            "spare wagon parts",
+            "sets of clothing",
+            "bullets",
+            "pounds of food",
+            "cash"
+          ],
+          "cash_label": "$853.20",
+          "total": 1798,
+          "rating": 2,
+          "sum_matches_total": true,
+          "full_party_rng_unchanged": true,
+          "score_display_flash_eeprom_unchanged": true,
+          "score_display_programming_or_spm_hits": 0,
+          "terminal_name": "RULE BANKER",
+          "confirmed_score_persisted": true
+        },
+        {
+          "occupation": 2,
+          "half_ox": true,
+          "actual_numeric_draw_values": [
+            3000,
+            100,
+            72,
+            24,
+            48,
+            0,
+            0,
+            2
+          ],
+          "quantity_and_description_pixels_exact": true,
+          "quantity_labels": [
+            "people in poor health",
+            "wagon",
+            "oxen",
+            "spare wagon parts",
+            "sets of clothing",
+            "bullets",
+            "pounds of food",
+            "cash"
+          ],
+          "cash_label": "$5.00",
+          "total": 3246,
+          "rating": 1,
+          "sum_matches_total": true,
+          "full_party_rng_unchanged": true,
+          "score_display_flash_eeprom_unchanged": true,
+          "score_display_programming_or_spm_hits": 0,
+          "terminal_name": "RULE CARPENTER",
+          "confirmed_score_persisted": true
+        },
+        {
+          "occupation": 3,
+          "half_ox": true,
+          "actual_numeric_draw_values": [
+            7500,
+            150,
+            108,
+            36,
+            72,
+            0,
+            0,
+            3
+          ],
+          "quantity_and_description_pixels_exact": true,
+          "quantity_labels": [
+            "people in good health",
+            "wagon",
+            "oxen",
+            "spare wagon parts",
+            "sets of clothing",
+            "bullets",
+            "pounds of food",
+            "cash"
+          ],
+          "cash_label": "$5.00",
+          "total": 7869,
+          "rating": 0,
+          "sum_matches_total": true,
+          "full_party_rng_unchanged": true,
+          "score_display_flash_eeprom_unchanged": true,
+          "score_display_programming_or_spm_hits": 0,
+          "terminal_name": "RULE FARMER",
+          "confirmed_score_persisted": true
+        }
+      ],
+      "style_capture_files": {
+        "arrival": {
+          "png": "20626c238bdd08f7dcabf1465270ed9f5f040e964c81bb2ff08173832359ec7e",
+          "hgr": "f9786325709e855195a92592d510eb3ce0ce3acd3ae34bd01ce128297e469a2a"
+        },
+        "congratulations": {
+          "png": "1775fa781dfbf1ee2581608d19501f5d24d2d81f6745634a9b9de238d7203887",
+          "hgr": "0c9f7f36328c3a0ab86126b408da44ad491bbad366b7762f321dfae2016b6d0d"
+        },
+        "score": {
+          "png": "bd891d330f3c2f5c0cc431d2a9ee9ce841e42db06101e632ae6c1151e18ab96d",
+          "hgr": "483bf6c30fa29477f3a99e2d75bdcd4a2f93e88dc5ce0497f50c10f869290a8c"
+        },
+        "win_top_ten": {
+          "png": "c0b6816d431265628b07d07d46309ea6c99117c2a91b4c3bed65fcd519d82b82",
+          "hgr": "93fe9137a9bfb8c86e5baeae1d8ca72e398978e8bd42f32366bfac904fcc938d"
+        },
+        "main_top_ten_after_win": {
+          "png": "de0da1188737f04038d2ca712e6b602ee70a67442ae8f9840ab7b4f44472f5e2",
+          "hgr": "cccfc7c674ff2c67bbc74efcb492b228f491e3017c962f3eccc61b0fe2c404d6"
+        }
+      },
+      "scope": "Actual AVR numeric arguments plus exact final quantity/description/point glyph pixels for the listed occupations and source-rule fixture values; read-only display and terminal menu recomputation/persistence. Initial overland-arrival checkpoints are labeled seeds; does not claim whole-route or layout/timing equivalence."
+    },
+    "rivers": {
+      "status": "PASS",
+      "rom_sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
+      "fixture_sha256": "72529b4b3392eb55a4007c4f8a1137b0e794f48deae127798f0ec000f4271965",
+      "complete_crossings": 4,
+      "sd_input_files": [
+        "OREGON85.UZE"
+      ],
+      "cases": [
+        {
+          "scenario": "kansas-ford",
+          "camp_days": 0,
+          "ferry_days": 0,
+          "date": [
+            1848,
+            4,
+            9
+          ],
+          "items": [
+            7,
+            9,
+            0,
+            0,
+            3,
+            3,
+            1036
+          ],
+          "survivors": 5,
+          "names": [
+            "a",
+            "Sara",
+            "Mary",
+            "Beth",
+            "John"
+          ],
+          "conditions": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "durations": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "rng": "80265c88d5",
+          "source_numeric_state_and_cached_factors_exact": true,
+          "initial_checkpoint_only": true,
+          "programming_or_spm_hits": 0,
+          "flash_bytes_unchanged": 65536,
+          "eeprom_bytes_unchanged": 2048,
+          "journey_resident": true,
+          "backdrop_unchanged_bytes_outside_dialog": 3640
+        },
+        {
+          "scenario": "kansas-ferry",
+          "camp_days": 0,
+          "ferry_days": 6,
+          "date": [
+            1848,
+            4,
+            15
+          ],
+          "items": [
+            8,
+            9,
+            0,
+            3,
+            3,
+            3,
+            1779
+          ],
+          "survivors": 5,
+          "names": [
+            "a",
+            "Sara",
+            "Mary",
+            "Beth",
+            "John"
+          ],
+          "conditions": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "durations": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "rng": "7e7bc2167e",
+          "source_numeric_state_and_cached_factors_exact": true,
+          "initial_checkpoint_only": true,
+          "programming_or_spm_hits": 0,
+          "flash_bytes_unchanged": 65536,
+          "eeprom_bytes_unchanged": 2048,
+          "journey_resident": true,
+          "backdrop_unchanged_bytes_outside_dialog": 3640
+        },
+        {
+          "scenario": "green-ford",
+          "camp_days": 0,
+          "ferry_days": 0,
+          "date": [
+            1848,
+            5,
+            17
+          ],
+          "items": [
+            0,
+            5,
+            0,
+            0,
+            1,
+            0,
+            1269
+          ],
+          "survivors": 1,
+          "names": [
+            "a",
+            "Mary",
+            "Beth",
+            "John",
+            "Sara"
+          ],
+          "conditions": [
+            0,
+            -1,
+            -1,
+            -1,
+            -1
+          ],
+          "durations": [
+            0,
+            0,
+            0,
+            8,
+            0
+          ],
+          "rng": "8023971ba5",
+          "source_numeric_state_and_cached_factors_exact": true,
+          "initial_checkpoint_only": true,
+          "programming_or_spm_hits": 0,
+          "flash_bytes_unchanged": 65536,
+          "eeprom_bytes_unchanged": 2048,
+          "journey_resident": true,
+          "backdrop_unchanged_bytes_outside_dialog": 3640
+        },
+        {
+          "scenario": "green-float-loss",
+          "camp_days": 9,
+          "ferry_days": 0,
+          "date": [
+            1848,
+            5,
+            27
+          ],
+          "items": [
+            8,
+            6,
+            0,
+            1,
+            3,
+            3,
+            784
+          ],
+          "survivors": 4,
+          "names": [
+            "a",
+            "John",
+            "Mary",
+            "Beth",
+            "Sara"
+          ],
+          "conditions": [
+            0,
+            0,
+            0,
+            0,
+            -1
+          ],
+          "durations": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "rng": "800a96a7c6",
+          "source_numeric_state_and_cached_factors_exact": true,
+          "initial_checkpoint_only": true,
+          "programming_or_spm_hits": 0,
+          "flash_bytes_unchanged": 65536,
+          "eeprom_bytes_unchanged": 2048,
+          "journey_resident": true,
+          "backdrop_unchanged_bytes_outside_dialog": 3640
+        }
+      ],
+      "scope": "Actual resident AVR menu/input, camp, ferry offer/payment/wait, failed ford/float animation and result acknowledgment/death compaction. Original comparisons are exact for tested numeric/RNG/inventory/name/condition/cache state. Initial river checkpoints are labeled seeds; no later gameplay-state injection. No pixel/timing, complete-route or hardware claim."
+    },
+    "resident_hunts": {
+      "rom_sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
+      "sd_input_files": [
+        "OREGON85.UZE"
+      ],
+      "hunt_return": "PASS: resident hunt results and rest days preserve inventory, names, distance and conditions",
+      "resident_hunting": {
+        "attempts": 3,
+        "control_p_lower_and_uppercase_pause_resume": true,
+        "pause_fields_verified": 80,
+        "bootloader_or_spm_hits": 0,
+        "flash_bytes_unchanged": 65536,
+        "eeprom_bytes_unchanged": 2048,
+        "background_bytes_verified_each_hunt": 7680,
+        "guards_word_addresses": [
+          30744,
+          32761
+        ],
+        "journey_resident": true,
+        "abort_inputs": [
+          "joypad B",
+          "keyboard Escape twice",
+          "joypad B"
+        ]
+      }
+    },
+    "armed_hunt": {
+      "status": "PASS",
+      "rom_sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
+      "fixture": "hunt_armed_original.json",
+      "fixture_sha256": "2bc6886272079dbb2de0fcb9d8edc31ab90e1dd5d415b2e128576a29e8d001dd",
+      "ticks": 2500,
+      "bullets_left": 151,
+      "raw_meat": 138,
+      "programming_or_spm_hits": 0,
+      "flash_bytes_unchanged": 65536,
+      "eeprom_bytes_unchanged": 2048,
+      "scope": "Actual packed AVR run: one initial hunt RNG seed, then only source accepted logical input events at the control boundary. No later gameplay/RNG corrections. Every pre-tick hunter/actor/shot/ammo/meat/kill/RNG state and final result match. Display-field key delivery, seed-clock phase and variable original raster timing are accepted platform approximations; this does not claim wall-clock input equivalence."
+    },
+    "hints": {
+      "status": "PASS",
+      "rom_sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
+      "emulator": "/home/datastream/dev/uzebox-master/demos/OregonTrail/tests/build/cuzebox-latest/cuzebox",
+      "emulator_sha256": "3ff3e94f2bdb3c452d725a466a82ec2572908a8fe8a74645049f4e90fafb094d",
+      "release_bytes": 359936,
+      "video_hint": 4,
+      "all_avr_program_bytes_unchanged": null,
+      "program_change_scope": "not compared",
+      "asset_data_unchanged": null,
+      "changed_container_bytes": null,
+      "sd_input_files": [
+        "OREGON85.UZE"
+      ],
+      "scenes": {
+        "title": {
+          "settings": {
+            "area_weighted_mode": 0,
+            "area_weighted": 1,
+            "render_path": 3,
+            "spiram_pages": 0,
+            "resident_bootloader_version": 5
+          },
+          "cycle_png_sha256": "676d8ef88eb7da5f1c38c0ab8c70c02140e3309e4e46529053eef78efa9ea26d",
+          "display_png_sha256": "cd024a7cc7cc5ce85583f44b673804855c71ce4efddf9297a47eaca03b88acd9"
+        },
+        "journey": {
+          "settings": {
+            "area_weighted_mode": 0,
+            "area_weighted": 1,
+            "render_path": 3,
+            "spiram_pages": 0,
+            "resident_bootloader_version": 5
+          },
+          "cycle_png_sha256": "1c28a505591fb2eff809c5cdb2ab9c0cc1299b036857a53a99fa1dfbf6443956",
+          "display_png_sha256": "3519038f30ee2761a6e19b0411e0a795e9f0fc494b1d0b47d548075a1e2364e6"
+        },
+        "end_choice": {
+          "settings": {
+            "area_weighted_mode": 0,
+            "area_weighted": 1,
+            "render_path": 3,
+            "spiram_pages": 0,
+            "resident_bootloader_version": 5
+          },
+          "cycle_png_sha256": "c1d515cdad0349c186f6cbd53b2bfaa1ac20cd6a434265e279dbf11b0e888186",
+          "display_png_sha256": "1a614979ea2eff2ec590ce3135d94afde8132f2f47d01dc50867bc8c0f37f040"
+        },
+        "raft_instructions": {
+          "settings": {
+            "area_weighted_mode": 0,
+            "area_weighted": 1,
+            "render_path": 3,
+            "spiram_pages": 0,
+            "resident_bootloader_version": 5
+          },
+          "cycle_png_sha256": "669e428966f547114dca760e2a3e18e8d6498bbb2feac223d4453e1371520bab",
+          "display_png_sha256": "a953ff4112af2dcb0801661d029d2d96c09930ce33875e6e380b62df81bab451"
+        }
+      },
+      "emulator_build": {
+        "upstream": "https://github.com/weber21w/cuzebox-ex",
+        "commit": "f50839363beab140315e56af5e8b20f973ce08a0",
+        "executable_sha256": "3ff3e94f2bdb3c452d725a466a82ec2572908a8fe8a74645049f4e90fafb094d",
+        "source_worktree_clean": true,
+        "isolated_build": true
+      },
+      "title_hgr_identical_to_previous_emulator": true,
+      "saved_override_and_hint_restore_verified": true,
+      "scope": "Latest-build ROM-hint resolution, title framebuffer identity, actual display versus raw-cycle exports and chapter handoffs. No claim of full gameplay revalidation, analog video matching or changed raster timing."
+    },
+    "native_assets": {
+      "status": "PASS",
+      "compression_roundtrips": 41,
+      "original_hunting_hgr_sha256": "c1399f2c13d247d5e8d5ca9b68fd5fe07fced1dfc6ec14aca9f222269631108b",
+      "original_hunting_hgr_bytes": 7680,
+      "compressed_instruction_bytes": 2014,
+      "landmark_picture_music_pairs": 17,
+      "metadata_bytes": 170,
+      "preload_bytes": 65536,
+      "preload_unpadded_bytes": 65506,
+      "scope": "Original static instruction-page bytes, MECC PCK roundtrips and all source picture/music lookup offsets. Rendering, input and gameplay state require separate actual-AVR checks."
+    }
+  },
+  "scope": "Current presentation, bounded original gameplay fixtures, residency, packaging and live hint/chapter checks. Accepted timing, physical hardware and exhaustive histories remain separate."
+}
