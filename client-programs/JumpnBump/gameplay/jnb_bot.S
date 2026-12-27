@@ -133,7 +133,7 @@ JnbBotInput:               /* Valid slot 0..3 in r24. The complete bot driver. *
     std Y+8,r24
     rcall JnbBotRandom
     andi r24,7
-    subi r24,lo8(-4)
+    subi r24,lo8(-7)
     ldi ZL,lo8(jnb_bot_hold)
     ldi ZH,hi8(jnb_bot_hold)
     add ZL,r16

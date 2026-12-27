@@ -67,3 +67,16 @@ waiting should select explicit polling rather than deferred replies.
 The table and settings live on the ESP. Existing game binaries, AVR UART buffers,
 and RAM tile allocation are unchanged. Additional diagnostics counters were not
 added; NET_STATUS and PEER_STATUS remain available.
+
+## Line-indexed `STATUS_TEXT` (`UE_TXT_BY_ROW`)
+
+Opcode 43 (`UE_STATUS_TEXT`, request `[cols, lines, flags, offset]`) supports
+flag `UE_TXT_BY_ROW` (`0x10`, `UM_TXT_BY_ROW`). In this mode:
+- `cols` is clamped to at most 18 so every wrapped row fits in one 24-byte UART
+  payload with no client-side chunk reassembly or staging buffer.
+- `offset` selects the wrapped row index (`0..lines-1`; `offset >= lines`
+  returns `UE_BAD_REQUEST`).
+- The reply is `[UE_OK, icon, meta, row_count, row, text...]`, where `row_count`
+  is the total number of wrapped rows (`0..lines`). Requesting `row_count <= row < lines`
+  returns `UE_OK` with zero text bytes. `NAME_FORMAT`/`NAME_MAP` applies to every
+  character.

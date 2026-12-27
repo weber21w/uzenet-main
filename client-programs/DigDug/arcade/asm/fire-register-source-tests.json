@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "interpreter_cases": 1796,
+  "fire_cases": 14336,
+  "turn_pointer_cases": 768,
+  "read_order": true,
+  "short_circuit": true,
+  "call_clobbers": true,
+  "slot_and_r8_r9_preserved": true
+}

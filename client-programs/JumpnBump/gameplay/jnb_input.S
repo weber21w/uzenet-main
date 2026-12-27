@@ -31,6 +31,7 @@ JnbCollectInput:
 .Lcollect_human:
     mov r24,r16
     call ReadJoypad
+    andi r24,239            /* BTN_UP does not jump in gameplay; use BTN_B. */
     std Y+8,r24             /* Match the original low-byte controller cast. */
     rjmp .Lcollect_next
 .Lcollect_disabled:

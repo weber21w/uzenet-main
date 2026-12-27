@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "cases": 24576,
+  "all_state_bytes": true,
+  "helper_contracts": true,
+  "ABI": true
+}

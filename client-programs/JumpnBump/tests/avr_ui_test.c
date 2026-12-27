@@ -40,7 +40,7 @@ int main(void){
             if(!menu){if(p&8)expected=1;}
             else if(menu==128){expected=p?128:0;}
             else{
-                if(p&16)expected=1;if(p&32)expected=2;
+                if(p&80)expected=1;if(p&160)expected=2;
                 if(p&8)expected=128;
                 else if(p&1){if(expected==2){quit=1;end=5;expected=0;}else expected=128;}
             }

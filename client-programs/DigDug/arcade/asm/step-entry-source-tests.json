@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "cases": 65536,
+  "all_byte_slots_and_states": true,
+  "ABI": true,
+  "actor_pointer": true,
+  "read_only_actor": true,
+  "frame_registers": 10
+}

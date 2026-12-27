@@ -1,0 +1,62 @@
+{
+  "scope": "Full AVR ROM cold startup in local CUzeBox coprocessor emulator; no physical hardware or live Internet; selected candidate preserves Wi-Fi and uses 895 kbaud",
+  "emulator_sha256": "a6e4ba6528569f5de2d4399061884f751a8539240add58468cc044b00a0c77a8",
+  "results": [
+    {
+      "project": "U5200",
+      "rom_sha256": "ad09f6f90efb8cc76dad2720023a41a28954dcf90d57a4a6cacdacf976b15023",
+      "emulation_model": 1,
+      "g_cp_ready": 0,
+      "g_init_err": 2,
+      "passed": false
+    },
+    {
+      "project": "UAquarius",
+      "rom_sha256": "525d8af78bf78822484247cb29bf027563c62814c70312249fd114c9d5fff5b3",
+      "emulation_model": 1,
+      "g_cp_ready": 0,
+      "g_init_err": 2,
+      "passed": false
+    },
+    {
+      "project": "UAstrocade",
+      "rom_sha256": "43c6a3fac709cb609ae7543f3066c2e3ffeff1edd1ec009c232acf9d4fab16ce",
+      "emulation_model": 1,
+      "g_cp_ready": 0,
+      "g_init_err": 2,
+      "passed": false
+    },
+    {
+      "project": "UElectron",
+      "rom_sha256": "395be8df339ea6f026958dcbb7477d383fca08b0b09c4186af4c3efbb5d3d349",
+      "emulation_model": 1,
+      "g_cp_ready": 0,
+      "g_init_err": 2,
+      "passed": false
+    },
+    {
+      "project": "UOdyssey2",
+      "rom_sha256": "8e02ea23f75a0c2a9253e95fccb32190d8579510b5df3db29ef7c48e3a7e8673",
+      "emulation_model": 1,
+      "g_cp_ready": 0,
+      "g_init_err": 2,
+      "passed": false
+    },
+    {
+      "project": "UPCE",
+      "rom_sha256": "ad30844dbab6b94771050a9ad8682af80df7eae7d6e64799ba1e4f1a857d90b8",
+      "emulation_model": 1,
+      "g_cp_ready": 0,
+      "g_init_err": 2,
+      "passed": false
+    },
+    {
+      "project": "UChip8",
+      "rom_sha256": "809b8f6d4d9d08dbc598e7d8eab5935601f6f908cc24c8c9a86e7ba40e81fe47",
+      "emulation_model": 1,
+      "g_cp_ready": 0,
+      "g_init_err": 2,
+      "passed": false
+    }
+  ]
+}

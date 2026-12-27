@@ -1,0 +1,31 @@
+{
+  "state": "Published KittyBros build 4; broader catalog migration remains blocked",
+  "previous_live_build": 3,
+  "planned_catalog_build": 4,
+  "firmware_commit": "68aac37a20727ca1359b12779c7e404caea49979",
+  "room_rom_id": "KITTYBR1",
+  "transport_compatibility": "1d4fc6c6",
+  "sha256": "b7bc6a9d546aa621c630941b52bd5b4a392818a19a85a32e8d19ead4bbebfb73",
+  "file_size": 75950,
+  "program_bytes": 61096,
+  "static_sram_bytes": 3580,
+  "runtime_sram_budget": 516,
+  "source_sha256": "98edd46031fa3573d4d51ce3ef9c6df323378529a478eae3dfe2c3f48e65cd69",
+  "timing_samples": 10,
+  "timing_misses": 0,
+  "physical_hardware_verified": false,
+  "runtime_files": [
+    "KITTYBRS.UZE"
+  ],
+  "source_rebuild_matches_rom": true,
+  "line_ending_regression_passed": true,
+  "latest_firmware_reviewed": "5e3d0225524b7c518f8b0cc65adc9ad73ee01ae4",
+  "ci_build_matches_tested_rom": true,
+  "ci_run": 52061823866,
+  "live_public_browser_test_passed": true,
+  "catalog_build": 4,
+  "published": true,
+  "source_merge_commit": "73e27ee30837fad6c1bd762131358337020d4fdb",
+  "download_url": "https://uzenet.us/api/roms/31/download",
+  "source_url": "https://uzenet.us/downloads/kittybros-20261227-r4/source.tar.gz"
+}

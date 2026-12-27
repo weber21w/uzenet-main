@@ -11,33 +11,33 @@
 #include "../data/audio/uzmod_meta.h"
 #if defined(__AVR__) && M18_ASM_BLIT
 extern void JnbMixSfxSamples(volatile uint8_t *,uint8_t);
+extern uint8_t jnb_sfx_gain;
 #endif
 #include "../data/audio/layout.h"
 
 typedef char SfxCacheBeforeNetwork[JNB_SFX_BASE+2*JNB_SFX_BYTES<=0xd000UL?1:-1];
 typedef char MenuMapBeforeMusic[JNB_MENU_MAP+46*512UL<=JNB_MUSIC_BASE?1:-1];
 
-/* Compact PROGMEM tables (12 B SFX offsets, 24 B ADPCM4_FAST16 tables, 4 B strip rows). */
+/* Compact PROGMEM tables (12 B SFX offsets, 8 B magic). Zero ADPCM! */
 static const uint16_t jnb_sfx_off[6] PROGMEM={0x7000u,0x7a00u,0xa6b8u,0xaec6u,0xba6au,0xc6e6u};
-static const uint8_t  jnb_ad4_steps[16] PROGMEM={1,2,3,4,6,9,13,18,25,35,49,68,88,106,120,127};
-static const int8_t   jnb_ad4_adj[8] PROGMEM={-1,-1,-1,0,1,2,3,4};
-static const uint16_t jnb_strip_src[4] PROGMEM={5u*704u,8u*704u,10u*704u,32u*704u};
 static const uint8_t  jnb_magic[8] PROGMEM={'J','N','B','A','U','D','0','6'};
 
 uint8_t jnb_ram_banks,jnb_music_available,jnb_audio_loaded;
 uint8_t jnb_asset_error;
 volatile uint8_t jnb_audio_ring[256];
 volatile uint8_t jnb_audio_write,jnb_audio_decode_state,jnb_audio_underruns;
-static volatile uint8_t effect_request=255,song_request=255;
-static uint8_t service_busy;
+static volatile uint8_t effect_request=255,effect_gain=96,song_request=255;
+static uint8_t service_busy,sfx_active;
 extern volatile uint8_t m18_loading_raster;
 
-/* Persistent audio + ESP8266 UZMOD state in SPI RAM (0 B AVR .bss).
- * Keep ad_acc/ad_state/ad_prev first for compact zero-offset AVR loads. */
+static __attribute__((noinline)) void ring_fill(uint8_t i,uint8_t n,uint8_t v){
+    do{jnb_audio_ring[i++]=v;}while(--n);
+}
+
+/* Persistent audio + ESP8266 UZMOD state in SPI RAM (0 B AVR .bss). */
 typedef struct {
-    uint8_t  ad_acc,ad_state,ad_prev;
-    uint8_t  song,cp_mode; /* cp_mode: 0=off, 1=offline binary PING, 2=online PA7 mux */
-    uint8_t  inflight,cp_age,rx_rem,rx_pcm_rem,online_init;
+    uint8_t  song,cp_mode; /* cp_mode: 0=off, 1=offline 1.79M coproc, 2=online PA7 mux */
+    uint8_t  inflight,cp_age,rx_rem,rx_pcm_rem,online_init,rx_in7e;
     uint16_t sfx_cur,sfx_end;
     uint16_t mod_page;    /* flash offset >> 8 (4 KiB aligned, < 2 MiB) */
 } AudioState;
@@ -61,38 +61,41 @@ static __attribute__((noinline)) void save_state(const AudioState *s){
 }
 
 #if defined(__AVR__) && JNB_UZENET
+#ifndef F_CPU
+#define F_CPU 28636360UL
+#endif
 #include <util/atomic.h>
+#include <util/delay.h>
 extern u8 um_write(u8);
 extern u8 UartUnreadCount(void);
 extern s16 UartReadChar(void);
 extern void InitUartRxBuffer(void);
 extern void InitUartTxBuffer(void);
+extern volatile u8 uart_rx_buf[64],uart_rx_head,uart_rx_tail;
 extern volatile u8 uart_tx_head,uart_tx_tail;
 extern u16 GetVsyncCounter(void);
 extern void WaitVsync(int);
 extern void JnbNetSetBaud(u8 ubrr);
+extern u8 JnbPrepLinesLeft(void);
 
-#define JNB_CP_UBRR_149K 23u
+#define JNB_CP_UBRR_1790K 1u
 
-/* Combined APU_CONFIG(27) + MOD_LOAD header(7) = 34 B. */
-static const uint8_t jnb_apu_start[34] PROGMEM={
-    0xA6u,0x78u,24u,
-    4u,2u,2u,1u,
-    0xBBu,0x1Eu,0u,0u,  /* 7867 Hz (15734/2, 2x linear interp on AVR) */
-    0u,0u,0u,0u,
-    60u,0u,
-    230u,0u,
-    0u,0u,0u,0u,0u,0u,
-    0u,0u,
-    0xA6u,0x79u,12u,0x11u,7u,0u,0u
+/* APU_CONFIG(30) + MOD_LOAD hdr(10) — 0xA5 NO_ACK|NO_CRC, lossless 15,734 Hz MONO_U8 (zero ADPCM!). */
+static const uint8_t jnb_apu_start[40] PROGMEM={
+    0xA5u,0x78u,0u,5u,24u,0u, 4u,2u,0u,1u, 0u,0u,0u,0u, 0u,0u,0u,0u, 60u,0u,230u,
+    0u,0u,0u,0u, 0u,0u,0u,0u, 0u,
+    0xA5u,0x79u,0u,5u,12u,0u, 0x11u,7u,0u,0u
 };
-/* CRC-8 binary COPROC_CMD_PING open frame: baud=149148, arena=default, flags=SHORT_ACK (0x08) */
+/* CRC-8 binary COPROC_CMD_PING open v2:
+ * baud=1,769,471 (0x001AFFFF -> ESP8266 divider 45 = 1,777,778 bps, -0.67% err, ZERO 0x1B BL6 clash!),
+ * ARENA_RANGE(1,4)=0x0401, flags=ARENA_RANGE|AUTO_BORROW|SHORT_ACK (0x0E). */
 static const uint8_t jnb_cp_open[15] PROGMEM={
     0xA5u,0x01u,0x00u,0x00u,0x08u,0x00u,
-    0x9Cu,0x46u,0x02u,0x00u,0x00u,0x00u,0x08u,0x00u,0x97u
+    0xFFu,0xFFu,0x1Au,0x00u,0x01u,0x04u,0x0Eu,0x00u,0xBDu
 };
+/* Enable PA7 hardware TX flow-gating (0xA5 NO_ACK|NO_CRC, PA7 LOW=ready, HIGH=pause). */
+static const uint8_t jnb_pa7_gate[10] PROGMEM={0xA5u,0x15u,0u,5u,4u,0u,0u,8u,0u,0u};
 static const uint8_t jnb_fslot_hdr[6] PROGMEM={0xA5u,0x53u,0u,4u,20u,0u};
-/* First 3 zero bytes also serve as 3-byte zero padding for MOD_CTL song switch. */
 static const uint8_t jnb_fslot_tail[19] PROGMEM={
     0u,0u,0u,
     'J','N','B','M','O','D','0','1',
@@ -102,109 +105,113 @@ static const uint8_t jnb_fslot_tail[19] PROGMEM={
     (uint8_t)(JNB_UZMOD_CRC32>>16),(uint8_t)(JNB_UZMOD_CRC32>>24)
 };
 static const uint8_t jnb_fw_hdr[6] PROGMEM={0xA5u,0x51u,0u,4u,8u,2u};
-static const uint8_t jnb_apu_ren[7] PROGMEM={0xA6u,0x7Au,4u,46u,0u,0xFFu,0u};
+static const uint8_t jnb_apu_ren[6] PROGMEM={0xA6u,0x7Au,4u,0u,0xFFu,0u};
 static const uint8_t jnb_cp_exit[3] PROGMEM={0xA6u,0xFFu,0u};
-static const uint8_t jnb_song_hdr[5] PROGMEM={0xA6u,0x79u,6u,0x12u,4u};
+static const uint8_t jnb_song_hdr[8] PROGMEM={0xA5u,0x79u,0u,5u,6u,0u,0x12u,4u};
 static const uint8_t jnb_mod_tail[3] PROGMEM={1u,255u,0u};
 
-static __attribute__((noinline)) uint8_t ring_free(void){
-    return (uint8_t)(GPIOR0-jnb_audio_write-1u);
+/* Open-drain PA7 control: 1 = drive LOW (AVR ready), 0 = Hi-Z HIGH (pause ESP TX). */
+static __attribute__((noinline)) void cp_pa7(uint8_t low){
+    PORTA&=(uint8_t)~_BV(PA7);
+    if(low)DDRA|=_BV(PA7);
+    else DDRA&=(uint8_t)~_BV(PA7);
 }
-static __attribute__((noinline)) uint8_t cp_vsync8(void){
-    uint8_t v;
-    ATOMIC_BLOCK(ATOMIC_RESTORESTATE){v=(uint8_t)GetVsyncCounter();}
-    return v;
+/* Direct UDR0 TX (boot, offline 1.79M, and online 1.79M when uart_tx_buf is idle). */
+static __attribute__((noinline)) void cp_tx(uint8_t b){
+    while(!(UCSR0A&_BV(UDRE0))){}
+    UDR0=b;
 }
-static __attribute__((noinline)) void cp_putc(uint8_t b){
-    while(!um_write(b)){}
+static __attribute__((noinline)) void cp_tx_P(const uint8_t *p,uint8_t n){
+    while(n--)cp_tx(pgm_read_byte(p++));
 }
-static __attribute__((noinline)) void cp_put_P(const uint8_t *p,uint8_t n){
-    while(n--)cp_putc(pgm_read_byte(p++));
+static __attribute__((noinline)) void cp_tx_page(uint16_t pg){
+    cp_tx(0u);cp_tx((uint8_t)pg);cp_tx((uint8_t)(pg>>8));cp_tx(0u);
 }
-static __attribute__((noinline)) void cp_put_page(uint16_t pg){
-    cp_putc(0u);cp_putc((uint8_t)pg);cp_putc((uint8_t)(pg>>8));cp_putc(0u);
-}
-static __attribute__((noinline)) int16_t cp_getc(void){
-    uint8_t t0=cp_vsync8();
-    for(;;){
-        int16_t c=UartReadChar();
-        if(c>=0)return c;
-        if((uint8_t)(cp_vsync8()-t0)>=30u)return -1;
-    }
-}
-static __attribute__((noinline)) void cp_reset_ad(AudioState *s){
-    s->ad_acc=128u;s->ad_state=0u;s->ad_prev=128u;
-    s->inflight=0u;s->cp_age=0u;jnb_audio_decode_state=0u;
-}
-static __attribute__((noinline)) uint8_t cp_enter_at(void){
-    JnbNetSetBaud(JNB_CP_UBRR_149K);
-    cp_put_P(jnb_cp_exit,3u);
-    WaitVsync(2);
-    JnbNetSetBaud(0u);UCSR0B=_BV(RXEN0)|_BV(TXEN0);
-    for(uint8_t attempt=0;attempt<2u;attempt++){
-        cp_put_P(jnb_cp_open,sizeof jnb_cp_open);
-        uint8_t seen=0;
-        for(;;){
-            int16_t c=cp_getc();
-            if(c<0)break;
-            if((uint8_t)c==0x81u && seen){
-                WaitVsync(3);
-                JnbNetSetBaud(JNB_CP_UBRR_149K);
-                return 1;
-            }
-            seen=((uint8_t)c==0xA6u);
+/* VBlank-safe direct UDR0 RX for boot (9600 open or 1.79M PA7-gated flash erase/write). */
+static __attribute__((noinline)) int16_t cp_rx_boot(void){
+    uint8_t t0=(uint8_t)GetVsyncCounter();
+    while((uint8_t)((uint8_t)GetVsyncCounter()-t0)<45u){
+        if(UCSR0A&_BV(RXC0))goto got;
+        if(JnbPrepLinesLeft()<16u){
+            cp_pa7(0u);
+            uint8_t k=0u;
+            do{if(UCSR0A&_BV(RXC0))goto got;}while(--k);
+            WaitVsync(1);
+            cp_pa7(1u);
         }
     }
-    UCSR0B=0;
-    return 0;
+    return -1;
+got:
+    return (int16_t)UDR0;
 }
-static uint8_t cp_read_n(uint8_t *dst,uint8_t n){
-    while(n--){int16_t v=cp_getc();if(v<0)return 0;*dst++=(uint8_t)v;}
+/* Universal 3 ms PD1 UART BREAK + binary COPROC_CMD_PING open v2 -> 1,789,772 bps + PA7 TX_GATE. */
+static __attribute__((noinline)) uint8_t cp_enter_at(void){
+    UCSR0B=0u;PORTD&=(uint8_t)~_BV(PD1);DDRD|=_BV(PD1);
+    _delay_ms(3);
+    JnbNetSetBaud(0u);GPIOR2=0u;
+    WaitVsync(1);
+    UCSR0B=_BV(RXEN0)|_BV(TXEN0);
+    cp_tx_P(jnb_cp_open,sizeof jnb_cp_open);
+    uint8_t seen=0,ok=0;
+    for(;;){
+        int16_t c=cp_rx_boot();
+        if(c<0)break;
+        if((uint8_t)c==0x81u && seen){(void)cp_rx_boot();ok=1;break;}
+        seen=((uint8_t)c==0xA6u);
+    }
+    cp_pa7(0u);
+    if(ok){WaitVsync(1);JnbNetSetBaud(JNB_CP_UBRR_1790K);cp_tx_P(jnb_pa7_gate,sizeof jnb_pa7_gate);}
+    else UCSR0B=0;
+    return ok;
+}
+static __attribute__((noinline)) uint8_t cp_read_n(uint8_t n){
+    uint8_t *dst=rcproam_vm_ram_tiles+768;
+    while(n--){int16_t v=cp_rx_boot();if(v<0)return 0;*dst++=(uint8_t)v;}
     return 1;
 }
-/* Receives a framed 0xA5 reply during boot into rcproam_vm_ram_tiles+768 (0 B stack). */
+/* Receives a framed 0xA5 NO_CRC reply during boot into rcproam_vm_ram_tiles+768 (0 B stack). */
 static __attribute__((noinline)) uint8_t cp_recv_a5(uint8_t expect_op){
     uint8_t *dst=rcproam_vm_ram_tiles+768;
+    uint8_t ok=0;
+    cp_pa7(1u);
     for(;;){
-        int16_t c=cp_getc();
-        if(c<0)return 0;
+        int16_t c=cp_rx_boot();
+        if(c<0)break;
         if((uint8_t)c!=0xA5u)continue;
-        if(!cp_read_n(dst,5u) || dst[4])return 0;
-        uint8_t op=dst[0],len=dst[3];
-        if(!(dst[2]&4u))len++;
-        return cp_read_n(dst,len) && op==expect_op;
+        if(cp_read_n(5u) && dst[0]==expect_op)ok=cp_read_n(dst[3]);
+        break;
     }
+    cp_pa7(0u);
+    return ok;
 }
 static __attribute__((noinline)) void cp_send_fslot(uint8_t op){
-    cp_put_P(jnb_fslot_hdr,6u);cp_putc(op);cp_put_P(jnb_fslot_tail,19u);
+    cp_tx_P(jnb_fslot_hdr,6u);cp_tx(op);cp_tx_P(jnb_fslot_tail,19u);
 }
 static __attribute__((noinline)) void cp_poll_tx(AudioState *s){
-    uint8_t free=(uint8_t)((uart_tx_tail-uart_tx_head-1u)&(UART_TX_BUFFER_SIZE-1u));
-    uint8_t now=cp_vsync8();
-    if(s->inflight && (uint8_t)(now-s->cp_age)>=12u){s->inflight=0u;jnb_audio_decode_state=0u;}
+    if(uart_tx_head!=uart_tx_tail)return;
+    uint8_t now=(uint8_t)GetVsyncCounter();
+    if(s->inflight && (uint8_t)(now-s->cp_age)>=4u){s->inflight=0u;jnb_audio_decode_state=0u;}
     if(s->online_init){
-        if(free>=44u){
-            cp_put_P(jnb_apu_start,sizeof jnb_apu_start);
-            cp_put_page(s->mod_page);
-            cp_putc(s->song);cp_put_P(jnb_mod_tail,3u);
-            s->online_init=0u;
-        }
+        cp_tx_P(jnb_apu_start,sizeof jnb_apu_start);
+        cp_tx_page(s->mod_page);
+        cp_tx(s->song);cp_tx_P(jnb_mod_tail,3u);
+        s->online_init=0u;
         return;
     }
     if(song_request<3u){
-        if(free>=10u){
-            if(s->song!=song_request){
-                s->song=song_request;
-                cp_put_P(jnb_song_hdr,5u);cp_putc(s->song);cp_put_P(jnb_fslot_tail,3u);
-            }
-            song_request=255u;
+        if(s->song!=song_request){
+            s->song=song_request;
+            cp_tx_P(jnb_song_hdr,sizeof jnb_song_hdr);cp_tx(s->song);cp_tx_P(jnb_fslot_tail,3u);
         }
+        song_request=255u;
         return;
     }
-    if(s->inflight<2u && (s->cp_mode==1u || ring_free()>=64u) && free>=8u){
-        cp_put_P(jnb_apu_ren,7u);
+    uint8_t free_sp=(uint8_t)(GPIOR0-jnb_audio_write-1u);
+    if(!s->inflight && free_sp>=32u){
+        if(free_sp>240u)free_sp=240u;
+        cp_tx_P(jnb_apu_ren,3u);cp_tx(free_sp);cp_tx_P(jnb_apu_ren+3u,3u);
         s->cp_age=now;
-        s->inflight++;
+        s->inflight=1u;
     }
 }
 static __attribute__((noinline)) uint8_t cp_sync_uzmod_flash(M18FsState *fs,uint16_t *out_page){
@@ -212,16 +219,16 @@ static __attribute__((noinline)) uint8_t cp_sync_uzmod_flash(M18FsState *fs,uint
     cp_send_fslot(0u);
     if(!cp_recv_a5(0xD1u))goto fail_cp;
     uint8_t *rsp=rcproam_vm_ram_tiles+768;
-    uint16_t pg=(uint16_t)rsp[5]|((uint16_t)rsp[6]<<8);
+    uint16_t pg=*(const uint16_t *)(const void *)(rsp+5);
     *out_page=pg;
     if(rsp[0]==1u)return 1;
     if(rsp[0]!=2u)goto fail_cp;
     for(uint8_t sec=0;sec<JNB_UZMOD_SECTORS;sec++){
         if(M18FSNextSector(fs) || M18FSReadSector(fs))goto fail_cp;
-        cp_put_P(jnb_fw_hdr,6u);
-        cp_put_page(pg);
-        cp_put_page(2u);
-        {uint8_t *p=rcproam_vm_ram_tiles;uint16_t n=512u;do{cp_putc(*p++);}while(--n);}
+        cp_tx_P(jnb_fw_hdr,6u);
+        cp_tx_page(pg);
+        cp_tx_page(2u);
+        {uint8_t *p=rcproam_vm_ram_tiles;uint16_t n=512u;do{cp_tx(*p++);}while(--n);}
         if(!cp_recv_a5(0x82u))goto fail_cp;
         pg+=2u;
         jnb_audio_ring[84u+sec]=0x07;
@@ -230,108 +237,118 @@ static __attribute__((noinline)) uint8_t cp_sync_uzmod_flash(M18FsState *fs,uint
     if(!cp_recv_a5(0xD1u) || rsp[0]!=5u)goto fail_cp;
     return 1;
 fail_cp:
-    cp_put_P(jnb_cp_exit,3u);UCSR0B=0;
+    cp_tx_P(jnb_cp_exit,3u);UCSR0B=0;
     return 0;
 }
-
-static __attribute__((noinline)) uint8_t decode_ad4_nib(AudioState *s,uint8_t code){
-    uint8_t mag=code&7u;
-    uint8_t step=pgm_read_byte(jnb_ad4_steps+s->ad_state);
-    uint8_t delta=(uint8_t)(((uint16_t)(uint8_t)(mag*2u+1u)*(uint16_t)step+4u)>>3);
-    if(delta>127u)delta=127u;
-    if(!delta)delta=1u;
-    s->ad_acc=(code&8u)?(uint8_t)(s->ad_acc-delta):(uint8_t)(s->ad_acc+delta);
-    int8_t ns=(int8_t)s->ad_state+(int8_t)pgm_read_byte(jnb_ad4_adj+mag);
-    if(ns<0)ns=0;else if(ns>15)ns=15;
-    s->ad_state=(uint8_t)ns;
-    return s->ad_acc;
-}
 #endif
 
-static __attribute__((noinline)) void mix_sfx_span(AudioState *s,volatile uint8_t *out,uint8_t n){
-    if(s->sfx_cur==s->sfx_end)return;
-    uint16_t rem=s->sfx_end-s->sfx_cur;
-    if(n>rem)n=(uint8_t)rem;
-    SpiRamSeqReadStart(0u,s->sfx_cur);
+static __attribute__((noinline)) void mix_sfx_wrap(AudioState *s,uint8_t wr,uint8_t n){
+    while(n && s->sfx_cur!=s->sfx_end){
+        uint8_t chunk=n,room=(uint8_t)(0u-wr);
+        if(room && chunk>room)chunk=room;
+        uint16_t rem=s->sfx_end-s->sfx_cur;
+        if(!(rem>>8) && chunk>(uint8_t)rem)chunk=(uint8_t)rem;
+        SpiRamSeqReadStart(0u,s->sfx_cur);
 #if defined(__AVR__) && M18_ASM_BLIT
-    JnbMixSfxSamples(out,n);
+        JnbMixSfxSamples(jnb_audio_ring+wr,chunk);
 #else
-    for(uint8_t i=0;i<n;i++){
-        int16_t mix=(int16_t)out[i]+((int16_t)SpiRamSeqReadU8()-128)*3/4;
-        if(mix<0)mix=0;
-        if(mix>255)mix=255;
-        out[i]=(uint8_t)mix;
-    }
+        for(uint8_t i=0;i<chunk;i++){
+            int16_t mix=(int16_t)jnb_audio_ring[(uint8_t)(wr+i)]+((int16_t)SpiRamSeqReadU8()-128)*3/4;
+            if(mix<0)mix=0;
+            if(mix>255)mix=255;
+            jnb_audio_ring[(uint8_t)(wr+i)]=(uint8_t)mix;
+        }
 #endif
-    SpiRamSeqReadEnd();
-    s->sfx_cur+=n;
+        SpiRamSeqReadEnd();
+        s->sfx_cur+=chunk;wr=(uint8_t)(wr+chunk);n=(uint8_t)(n-chunk);
+    }
+    sfx_active=(s->sfx_cur!=s->sfx_end);
 }
 
 static void select_sfx(AudioState *s,uint8_t id){
     s->sfx_cur=pgm_read_word(jnb_sfx_off+id);
     s->sfx_end=pgm_read_word(jnb_sfx_off+id+1u);
+    sfx_active=1u;
+#if defined(__AVR__) && M18_ASM_BLIT
+    jnb_sfx_gain=effect_gain;
+#endif
 }
 
 #if defined(__AVR__) && JNB_UZENET
-/* Compact 4-state 0xA6 parser: 0=sync, 1=op, 2=len, 3=payload (skip 4B hdr + decode ADPCM4). */
-static __attribute__((noinline)) void feed_coproc_rx_byte(AudioState *s,uint8_t b){
-    uint8_t st=jnb_audio_decode_state;
-    if(st==0u){
-        if(b==0xA6u)st=1u;
-    }else if(st==1u){
-        s->rx_pcm_rem=(b==0xF0u);st=2u;
-    }else if(st==2u){
-        s->rx_rem=b;
-        if(b){s->rx_pcm_rem=(s->rx_pcm_rem && b>4u)?(uint8_t)(b-4u):0u;st=3u;}
-        else st=0u;
-    }else{
-        if(s->rx_rem<=s->rx_pcm_rem){
-            uint8_t s0=decode_ad4_nib(s,(uint8_t)(b&15u));
-            uint8_t s1=decode_ad4_nib(s,(uint8_t)(b>>4));
-            uint8_t wr=(uint8_t)(jnb_audio_write&0xFCu);
-            uint8_t *out=(uint8_t *)(void *)jnb_audio_ring+wr;
-            out[0]=(uint8_t)(((uint16_t)s->ad_prev+s0)>>1);
-            out[1]=s0;
-            out[2]=(uint8_t)(((uint16_t)s0+s1)>>1);
-            out[3]=s1;
-            s->ad_prev=s1;
-            mix_sfx_span(s,out,4u);
-            jnb_audio_write=(uint8_t)(wr+4u);
+/* Unified 1.79M PA7 VBlank burst collector (offline + online, zero SPI while PA7 is LOW).
+ * Routes 0xA6 0xF0 lossless 15,734 Hz MONO_U8 directly into jnb_audio_ring and 0x7E into uart_rx_buf. */
+static __attribute__((noinline)) void cp_burst_rx(AudioState *s){
+    if(GPIOR2 || JnbPrepLinesLeft()<20u)return;
+    uint8_t start_wr=jnb_audio_write,wr=start_wr,max_wr=(uint8_t)(GPIOR0-1u);
+    uint8_t head=uart_rx_head,pa7=1u;
+    uint16_t wait=4800u;
+    cp_pa7(1u);
+    for(;;){
+        if(!pa7 || (((uint8_t)(uart_rx_tail-head-1u)&48u) && JnbPrepLinesLeft()>=16u)){
+            uint16_t u=wait;
+            do{if(UCSR0A&_BV(RXC0))goto have_b;}while(--u);
         }
-        if(--s->rx_rem==0u){
-            st=0u;
-            if(s->rx_pcm_rem && s->inflight)s->inflight--;
+        if(!pa7)break;
+        cp_pa7(0u);pa7=0u;wait=256u;continue;
+    have_b:;
+        wait=1024u;
+        uint8_t b=UDR0,st=jnb_audio_decode_state;
+        if(!s->cp_mode || (!st && (b!=0xA6u || s->rx_in7e))){
+            if(s->cp_mode!=1u){
+                if(b==0x7Eu)s->rx_in7e^=1u;
+                uint8_t next=(uint8_t)((head+1u)&63u);
+                if(next!=uart_rx_tail){uart_rx_buf[head]=b;head=next;}
+            }
+            continue;
         }
+        if(!st){st=1u;}
+        else if(st==1u){s->rx_pcm_rem=(b==0xF0u);st=2u;}
+        else if(st==2u){
+            s->rx_rem=b;
+            s->rx_pcm_rem=(s->rx_pcm_rem && b>4u)?(uint8_t)(b-4u):0u;
+            st=b?3u:0u;
+        }else{
+            if(s->rx_rem<=s->rx_pcm_rem && wr!=max_wr)jnb_audio_ring[wr++]=b;
+            if(--s->rx_rem==0u){
+                st=0u;
+                if(s->rx_pcm_rem){
+                    s->inflight=0u;
+                    if(s->cp_mode==1u){jnb_audio_decode_state=0u;break;}
+                }
+            }
+        }
+        jnb_audio_decode_state=st;
     }
-    jnb_audio_decode_state=st;
+    cp_pa7(0u);
+    uart_rx_head=head;
+    uint8_t got=(uint8_t)(wr-start_wr);
+    if(got){
+        mix_sfx_wrap(s,start_wr,got);
+        jnb_audio_write=wr;
+    }
 }
 #endif
 
 uint8_t JnbLoadAssets(uint16_t row_base,uint16_t row_bytes){
-    uint8_t err=1u;
     jnb_asset_error=0;
-    memset((void *)jnb_audio_ring,255,240);
+    ring_fill(0u,240u,255u);
     M18BootFsSharedSpiIdle();jnb_ram_banks=SpiRamInitGetSize();
     if(jnb_ram_banks<2)goto fail;
     jnb_music_available=0;
     uint8_t *b=rcproam_vm_ram_tiles;
     M18FsState *fs=(M18FsState *)(void *)(b+512);
-    err=2u;if(!M18BootFsMount(fs))goto fail;
-    err=3u;if(!M18BootFsOpenSelf(fs))goto fail;
-    err=4u;if(!M18BootFsSkipSectors(fs,121))goto fail;
-    err=5u;if(M18FSReadSector(fs))goto fail;
-    err=6u;for(uint8_t i=0;i<8u;i++)if(b[i]!=pgm_read_byte(jnb_magic+i))goto fail;
+    if(!M18BootFsMount(fs) || !M18BootFsOpenSelf(fs) ||
+       !M18BootFsSkipSectors(fs,121) || M18FSReadSector(fs))goto fail;
+    for(uint8_t i=0;i<8u;i++)if(b[i]!=pgm_read_byte(jnb_magic+i))goto fail;
     uint8_t bank=0;
     uint16_t addr=0,sum=0;
     const uint8_t sectors=(uint8_t)(114u+JNB_SFX_PCM_SECTORS);
     for(uint8_t sector=0;sector<sectors;sector++){
-        err=12u;if(M18FSNextSector(fs))goto fail;
-        err=7u;if(M18FSReadSector(fs))goto fail;
+        if(M18FSNextSector(fs) || M18FSReadSector(fs))goto fail;
         {uint8_t *p=b;uint16_t n=512u;do{sum+=*p++;}while(--n);}
         if(sector<92u){
             uint16_t *w=(uint16_t *)(void *)b;
             uint8_t i=0,lim=(sector==45u || sector==91u)?96u:0u;
-            err=8u;
             do{
                 uint16_t offset=*w;
                 if(!lim || i<lim){
@@ -345,48 +362,47 @@ uint8_t JnbLoadAssets(uint16_t row_base,uint16_t row_bytes){
         if(sector==45u){bank=1u;addr=0u;}
         else if(sector==91u){bank=(uint8_t)(jnb_ram_banks-1u);addr=0xd000u;}
         else if(sector==113u){bank=0u;addr=(uint16_t)JNB_SFX_BASE;}
-        if(sector<120u)jnb_audio_ring[sector]=0x07;
+        jnb_audio_ring[sector]=0x07;
     }
-    err=10u;if(sum!=(uint16_t)(JNB_MAP_SUM+JNB_MENU_SUM+JNB_FOREGROUND_SUM+JNB_SFX_PCM_SUM))goto fail;
+    if(sum!=(uint16_t)(JNB_MAP_SUM+JNB_MENU_SUM+JNB_FOREGROUND_SUM+JNB_SFX_PCM_SUM))goto fail;
 
     AudioState *s=(AudioState *)(void *)(b+800);
     memset(s,0,sizeof *s);
 #if defined(__AVR__) && JNB_UZENET
     if(cp_sync_uzmod_flash(fs,&s->mod_page))jnb_music_available=1;
-    cp_reset_ad(s);
-#else
-    s->ad_acc=128u;s->ad_prev=128u;jnb_audio_decode_state=0;
 #endif
-    memset((void *)(jnb_audio_ring+120u),0x07,120u);
+    jnb_audio_decode_state=0;
+    ring_fill(120u,120u,0x07u);
     M18BootFsSpiRamEarlySetup();
     s->cp_mode=jnb_music_available;
     s->online_init=jnb_music_available;
     save_state(s);
 
-    uint16_t dst=(uint16_t)JNB_MAP_BACKUP;
-    for(uint8_t strip=0;strip<4u;strip++){
-        SpiRamReadInto(0u,pgm_read_word(jnb_strip_src+strip),b,704u);
-        SpiRamWriteFrom(0u,dst,b,704u);
-        dst+=704u;
-    }
+    SpiRamReadInto(0u,32u*704u,b,704u);
+    SpiRamWriteFrom(0u,(uint16_t)(JNB_MAP_BACKUP+3u*704u),b,704u);
 #if defined(__AVR__) && M18_ASM_BLIT
     JnbBuildEdgeCache(b);
 #endif
     return 1;
 fail:
-    jnb_asset_error=err;
+    jnb_asset_error=1u;
     return 0;
 }
 
 void JnbAudioInit(void){
-    memset((void *)jnb_audio_ring,0x80,sizeof jnb_audio_ring);
-    GPIOR0=0;GPIOR1=128;GPIOR2=0;jnb_audio_write=jnb_music_available?192u:0u;jnb_audio_underruns=0;
+    ring_fill(0u,0u,0x80u);
+    GPIOR1=128;if(jnb_music_available)jnb_audio_write=192u;
     jnb_audio_loaded=1;
     JnbAudioFill();
 }
 
-void JnbAudioSfx(uint8_t id){
-    if(id<5 && (effect_request==255 || id==2 || (effect_request!=2 && id>=3)))effect_request=id;
+void JnbAudioSfx(uint8_t arg){
+    uint8_t id=arg&7u,g=arg&0xF8u;
+    if(id>=5u || (!id && g && sfx_active))return;
+    if(effect_request==255u || id==2u || (effect_request!=2u && id>=3u)){
+        effect_request=id;
+        effect_gain=g?g:96u;
+    }
 }
 
 #if !defined(__AVR__) || !M18_ASM_BLIT
@@ -421,24 +437,17 @@ void JnbAudioFillBorrow(void *workspace){
 #if defined(__AVR__) && JNB_UZENET
     if(s->cp_mode){
         if(s->cp_mode==1u){
-            int16_t c;
-            while(ring_free()>=4u && (c=UartReadChar())>=0)
-                feed_coproc_rx_byte(s,(uint8_t)c);
+            if(s->inflight && JnbPrepLinesLeft()<90u)cp_burst_rx(s);
             cp_poll_tx(s);
         }
         target=32u;
     }
 #endif
-    for(;;){
-        uint8_t wr=jnb_audio_write;
-        uint8_t buffered=(uint8_t)(wr-GPIOR0);
-        if(buffered>=target)break;
-        uint8_t need=(uint8_t)(target-buffered);
-        uint8_t room=(uint8_t)(0u-wr);
-        if(room && need>room)need=room;
-        volatile uint8_t *out=jnb_audio_ring+wr;
-        memset((void *)out,128u,need);
-        mix_sfx_span(s,out,need);
+    uint8_t wr=jnb_audio_write,buffered=(uint8_t)(wr-GPIOR0);
+    if(buffered<target){
+        uint8_t start=wr,need=(uint8_t)(target-buffered);
+        ring_fill(wr,need,128u);
+        mix_sfx_wrap(s,start,need);
         jnb_audio_write=(uint8_t)(wr+need);
     }
     save_state(s);
@@ -457,24 +466,26 @@ void JnbAudioService(void){
     }
 }
 
+typedef char CoprocEventOrder[(JNB_AUD_CP_ONLINE_RDY<JNB_AUD_CP_LEAVE_COLD && JNB_AUD_CP_LEAVE_WARM<JNB_AUD_CP_LEAVE_COLD)?1:-1];
+
 void JnbAudioCoproc(uint8_t ev,uint8_t arg){
 #if defined(__AVR__) && JNB_UZENET
-    if(!jnb_music_available)return;
-    AudioState s;load_state(&s);
-    if(ev==JNB_AUD_CP_ONLINE_TX){
-        cp_poll_tx(&s);
-    }else if(ev==JNB_AUD_CP_ONLINE_RX){
-        feed_coproc_rx_byte(&s,arg);
+    AudioState s;
+    load_state(&s);
+    if(ev==JNB_AUD_CP_BURST_RX){
+        cp_burst_rx(&s);
+    }else if(!jnb_music_available){
+        return;
+    }else if(ev==JNB_AUD_CP_ONLINE_TX){
+        if(s.cp_mode==2u)cp_poll_tx(&s);
     }else{
         uint8_t prev=s.cp_mode;
-        cp_reset_ad(&s);
+        s.inflight=0u;s.rx_in7e=0u;jnb_audio_decode_state=0u;
         s.cp_mode=0u;
         if(ev==JNB_AUD_CP_ENTER_COLD){
-            if(prev==1u){cp_put_P(jnb_cp_exit,3u);WaitVsync(2);}
-        }else if(ev==JNB_AUD_CP_LEAVE_WARM){
-            DDRD&=(uint8_t)~_BV(PD3);UCSR0B=_BV(RXEN0)|_BV(TXEN0);
-            s.cp_mode=1u;s.online_init=1u;
-        }else if(ev==JNB_AUD_CP_ONLINE_RDY || cp_enter_at()){
+            if(prev==1u){cp_tx_P(jnb_cp_exit,3u);WaitVsync(2);}
+        }else if(ev<JNB_AUD_CP_LEAVE_COLD?(arg==JNB_CP_UBRR_1790K):cp_enter_at()){
+            if(ev==JNB_AUD_CP_LEAVE_WARM)JnbNetSetBaud(JNB_CP_UBRR_1790K);
             s.cp_mode=(ev==JNB_AUD_CP_ONLINE_RDY)?2u:1u;
             s.online_init=1u;
         }
