@@ -2,10 +2,10 @@
 
 Minesweeper for Uzebox by Lee Weber, with local shared-board play and UzeNet co-op.
 
-Download [uzesweeper.uze](https://uzenet.us/downloads/uzesweeper-20261226-r7/uzesweeper.uze).
+Download [uzesweeper.uze](https://uzenet.us/downloads/uzesweeper-20261227-r8/uzesweeper.uze).
 Copy this one file to the SD root. Its music, waves and optional coprocessor VM
 are appended to the padded cartridge; no separate runtime files are required.
-Both online players must use matching r7 builds (wire compatibility 3).
+Both online players must use matching r8 builds (game compatibility 4).
 
 ## Playing
 
@@ -20,7 +20,10 @@ the current field. Reset Field is explicit; clicking the face after a loss also
 starts again. Winning does not make the face reset the board automatically.
 Next Level and Custom Size are staged until Reset. The menu includes question
 marks, sound, music, mouse speed, solo high scores, About and Online/Leave Online.
-Online settings and resets travel through the shared command stream. Opening a
+Online settings and resets travel through the shared command stream. Resetting
+an active online field requires both players: one requests Reset Field, and the
+other chooses Accept Reset in their menu. Resume declines a pending request.
+Finished fields and solo waiting fields reset immediately. Opening a
 menu keeps network input and the partner's moves running. Leaving online keeps
 the field for local play. Online/co-op records never write EEPROM.
 
@@ -28,13 +31,25 @@ In the browser, connect as a guest or account before selecting UzeNet in the
 game. The lobby distinguishes Connecting from Waiting for Player. Start Playing
 works while waiting; a late joiner inherits the existing field, reveals, flags,
 questions and timer. Joining online from an existing local field also preserves
-it. If both players started fields before pairing, red supplies the shared field.
-If a connection fails after play started, that board remains playable offline.
-An initial failure offers offline play or Back. Reconnect using Online in the
-menu. If the browser banner says the previous match ended, reconnect the browser
-guest/account first, then choose Online in the game. Both consoles' local cursors, reveal previews and flag previews respond
+it. After an established connection fails, the game reconnects automatically,
+preserving pending clicks and choosing the most advanced copy of the board.
+Confirmed clicks are not applied twice, even when their reply was lost. Local
+previews remain usable during recovery. Leave Online returns to local play and
+discards any unconfirmed clicks. An initial failure offers offline play or Back.
+Both consoles' local cursors, reveal previews and flag previews respond
 without waiting for a network round trip. SYNC N appears only after about 200 ms
 of continuously pending actions and disappears when those actions confirm.
+
+Simultaneous flags set the intended mark instead of cycling it twice. A white
+teammate cursor briefly highlights their latest action. Co-op Results in the
+menu shows the outcome, elapsed time, and each player's reveals and mark changes.
+These counters live only in RAM, for both local and online shared-board play.
+The queue holds eight actions plus one in flight; Queue Full Retry means the
+latest click was not accepted.
+
+The illustrated title is scaled to three quarters of its original size. This
+build uses 61,432 of 61,440 application flash bytes and 3,583 bytes of static RAM.
+The music bank, coprocessor VM and waves are unchanged and remain in the single UZE.
 
 ## Optional audio coprocessor
 
@@ -73,3 +88,10 @@ memory diagnostics. Network impairment changes packet delivery, not game state.
 
 validation.json and verification/ in the published source record the exact build
 and check results. Emulator results do not qualify physical console timing.
+
+Native network tests require a current UV3 Room server matching the emulator.
+The older native emulator forces stock AT mode on UART BREAK, unlike firmware
+`un_check_uart_break`; repeated audio/network handovers then fail to restore
+the saved transparent link. `tests/cuzebox-break-mode.patch` records the single
+model correction used in an isolated emulator for reconnect checks. It is not
+a cartridge change. Public browser tests use the unmodified live emulator.

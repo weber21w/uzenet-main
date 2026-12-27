@@ -1,82 +1,160 @@
 {
   "passed": true,
-  "version": "2026-12-26 r7",
-  "rom_sha256": "0920583e374a953226753192f2699da00c733c8de85c9b3a7c0d1e1a142ef2ef",
-  "program_bytes": 61132,
-  "static_ram_bytes": 3518,
-  "stack_link_margin_bytes": 578,
+  "version": "2026-12-27 r8",
+  "rom_sha256": "e0a448771f195360309c441f928b78dfbea4de0165cf1cb90ddb04d56d717d41",
+  "program_bytes": 61432,
+  "application_limit_bytes": 61440,
+  "flash_free_bytes": 8,
+  "static_ram_bytes": 3583,
+  "stack_link_margin_bytes": 513,
   "uze_bytes": 79851,
   "payload_bytes": 17899,
-  "wire_compatibility": 3,
-  "package_integrity": "passed",
+  "payload_sha256": "8153220a7e2aabd81ef74d5748a974d988cc88b9b2f3490266f09f666465826d",
+  "music_bank_vm_waves_unchanged": true,
+  "wire_compatibility": 4,
   "standalone_build_byte_identical": true,
+  "runtime_files": [
+    "uzesweeper.uze"
+  ],
   "host_checks": {
-    "actual_board_and_chord_cases": 18000,
+    "board_and_chord_cases": 18000,
     "preview_models": 4000,
+    "cached_openings": 600,
+    "two_world_journals": 800,
     "snapshot_round_trips": 2240,
-    "input_capture": "passed",
-    "rebind_and_sync": "passed",
-    "online_coop_no_eeprom": "passed",
-    "mixer_all_path_cycle_verification": "passed",
-    "menu_string_termination": "passed"
+    "sequence_wrap_exhaustive": true,
+    "mixer_cycle_exact": true,
+    "online_and_local_coop_no_eeprom": true,
+    "input_and_sync": "passed"
   },
-  "public_gameplay": {
-    "passed": true,
-    "report": "verification/public-browser-r7/result.json",
-    "supporting_rom_sha256": "52633603be4dc4b955c2d15d855c18c955a4699b965162bd1ea41581ff3d063d",
-    "exact_matching_checkpoints": 119,
-    "actions": 23,
-    "max_observed_feedback_fields": 3,
-    "menu_open_while_peer_plays_fields": 960
-  },
-  "packet_outage": {
-    "passed": true,
-    "report": "verification/packet-outage-r7/result.json",
-    "cycles": 8,
-    "actions": 33,
-    "max_observed_feedback_fields": 3
-  },
-  "late_join": {
-    "passed": true,
-    "report": "verification/public-latejoin-r7/result.json",
-    "matching_checkpoints": 17,
-    "dropped_packets": 1,
-    "preserved_board_timer_and_handoff_actions": true
-  },
-  "rejoin": {
-    "passed": true,
-    "report": "verification/public-rejoin-r7/result.json",
-    "cycles": 2,
-    "browser_guest_reconnect_used": true
-  },
-  "native_menu_audio": {
-    "passed": true,
-    "report": "verification/menu-audio-r7/result.json",
-    "cases": 6,
-    "both_mouse_ports": true,
-    "copro_and_avr": true,
-    "failed_connection_preserves_board": true
-  },
-  "measured_audio": {
-    "passed": true,
-    "report": "verification/audio-output-r7/result.json",
-    "avr_hz": 15734,
-    "copro_hz": 31468
-  },
-  "final_changes_since_full_gameplay_test": "The final handoff fix invalidates the cached reusable network session after audio releases UART; repeated reconnects passed on f3200dcf76f9019e18b5c4448543f89a348466089a175c13b733b73f39e05ffc. The distributed image then changes only one menu-label byte from S to NUL at UZE offset 1691, plus its header CRC; executable code and all data/assets otherwise match that tested reconnect/audio build. Final rendered-menu and package checks passed.",
-  "test_harness": "Delayed packet callbacks now recheck the outage hold at actual delivery. Earlier invalid outage attempts are not counted. The browser rAF observer permits one extra sample field (limit 4); the verified main and eight-outage reports observed at most 3.",
-  "scope": "Emulator and host verification; physical-console timing remains unqualified.",
-  "published_catalog_id": 51,
-  "published_catalog_version": "2026-12-26 r7",
-  "published_rom_sha256": "0920583e374a953226753192f2699da00c733c8de85c9b3a7c0d1e1a142ef2ef",
-  "published_browser_test": "passed",
-  "published_browser_report": "verification/public-r7-published/result.json",
-  "published_audio_bank_ready": true,
-  "published_matching_checkpoints": 16,
-  "published_handoff_packet_hold": {
-    "wall_ms": 1506,
-    "dropped_packets": 1,
-    "released_packets": 197
-  },
-  "published_feedback_max_fields": 3
+  "native_audio": "passed",
+  "public_browser_test": "passed",
+  "public_matching_checkpoints": 186,
+  "native_recovery": "passed",
+  "native_emulator_model_patch": "tests/cuzebox-break-mode.patch; private copy matches firmware BREAK mode preservation",
+  "native_stack_canary_bytes": [
+    119
+  ],
+  "severe_network": [
+    {
+      "name": "severe",
+      "one_way_latency_ms": 300,
+      "jitter_ms": 100,
+      "loss_probability": 0.3,
+      "actions": [
+        {
+          "action": "flag",
+          "console": 0,
+          "cell": [
+            13,
+            10
+          ],
+          "local_video_fields": 1,
+          "canonical_unchanged_at_feedback": true,
+          "settle_ms": 10297.1
+        },
+        {
+          "action": "question",
+          "console": 0,
+          "cell": [
+            13,
+            10
+          ],
+          "local_video_fields": 1,
+          "canonical_unchanged_at_feedback": true,
+          "settle_ms": 13172.4
+        },
+        {
+          "action": "unmark",
+          "console": 0,
+          "cell": [
+            13,
+            10
+          ],
+          "local_video_fields": 1,
+          "canonical_unchanged_at_feedback": true,
+          "settle_ms": 15654.8
+        },
+        {
+          "action": "reveal",
+          "console": 0,
+          "cell": [
+            12,
+            10
+          ],
+          "local_video_fields": 1,
+          "canonical_unchanged_at_feedback": true,
+          "settle_ms": 14109.2
+        }
+      ],
+      "conflicting_flags_settle_ms": 11815.9,
+      "network": {
+        "profile": "severe",
+        "latency_ms": 300,
+        "jitter_ms": 100,
+        "loss_probability": 0.3,
+        "seed": 7344,
+        "counters": {
+          "received": 4657,
+          "direct_tx": 446,
+          "impaired_packets": 4347,
+          "relay_tx": 2045,
+          "dropped": 1288,
+          "random_drops": 1288,
+          "delivered": 3292,
+          "relay_rx": 1856,
+          "direct_rx": 310
+        },
+        "packet_types": {
+          "direct_tx:seen:uv3:23": 1,
+          "relay_tx:seen:uv3:19": 459,
+          "direct_tx:seen:uv3:22": 5,
+          "direct_tx:seen:uv3:24": 264,
+          "direct_tx:drop:uv3:24": 75,
+          "direct_tx:seen:uv3:16": 5,
+          "direct_tx:drop:uv3:16": 2,
+          "relay_tx:seen:uv3:17": 5,
+          "relay_tx:seen:uv3:20": 496,
+          "relay_tx:drop:uv3:17": 1,
+          "relay_rx:seen:uv3:18": 1252,
+          "relay_tx:drop:uv3:19": 132,
+          "relay_tx:drop:uv3:20": 158,
+          "relay_tx:seen:uv3:16": 684,
+          "relay_tx:seen:uv3:22": 258,
+          "direct_rx:seen:uv3:22": 5,
+          "relay_tx:drop:uv3:22": 70,
+          "relay_tx:seen:uv3:23": 131,
+          "direct_rx:seen:uv3:24": 185,
+          "relay_rx:seen:uv3:21": 326,
+          "relay_rx:drop:uv3:21": 95,
+          "direct_tx:seen:uv3:25": 171,
+          "direct_tx:drop:uv3:25": 53,
+          "relay_tx:drop:uv3:16": 204,
+          "relay_rx:drop:uv3:18": 375,
+          "relay_tx:drop:uv3:23": 42,
+          "direct_rx:seen:uv3:23": 1,
+          "direct_rx:seen:uv3:16": 3,
+          "relay_rx:seen:uv3:22": 184,
+          "relay_rx:seen:uv3:23": 87,
+          "relay_tx:seen:uv3:6": 12,
+          "direct_rx:seen:uv3:25": 116,
+          "relay_rx:seen:uv3:5": 7,
+          "relay_rx:drop:uv3:23": 28,
+          "relay_rx:drop:uv3:22": 46,
+          "relay_tx:drop:uv3:6": 5,
+          "relay_rx:drop:uv3:5": 2
+        },
+        "queued": 77,
+        "observed_delivery_delay_ms": {
+          "min": 216.666666666665,
+          "max": 416.6666666666679,
+          "samples": 2982
+        }
+      },
+      "dropped_gameplay_or_fetch_packets": 967,
+      "canonical_sha256": "8f7528d45a9cf40bf4b517daa0314f3a91c9f35d2ae73ff78ea89f3285b6c622",
+      "passed": true
+    }
+  ],
+  "physical_hardware_timing": "not qualified; user hardware check remains"
 }

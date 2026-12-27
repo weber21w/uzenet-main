@@ -1,0 +1,48 @@
+{
+  "passed": true,
+  "rom_sha256": "e0a448771f195360309c441f928b78dfbea4de0165cf1cb90ddb04d56d717d41",
+  "cases": [
+    {
+      "route": 0,
+      "mode": 0,
+      "measurement": {
+        "ok": 1,
+        "kind": "source",
+        "rate": 15734,
+        "count": 4096,
+        "min": 104,
+        "max": 145,
+        "rail_low": 0,
+        "rail_high": 0,
+        "rail_run_max": 0,
+        "mean_x1000": 125403,
+        "rms_centered_x1000": 5901,
+        "available": 16384,
+        "guest_total": 133217,
+        "silence_total": 0,
+        "dropped_total": 0
+      }
+    },
+    {
+      "route": 7,
+      "mode": 1,
+      "measurement": {
+        "ok": 1,
+        "kind": "source",
+        "rate": 31468,
+        "count": 4096,
+        "min": 64,
+        "max": 128,
+        "rail_low": 0,
+        "rail_high": 0,
+        "rail_run_max": 0,
+        "mean_x1000": 105156,
+        "rms_centered_x1000": 38236,
+        "available": 16384,
+        "guest_total": 251197,
+        "silence_total": 0,
+        "dropped_total": 0
+      }
+    }
+  ]
+}

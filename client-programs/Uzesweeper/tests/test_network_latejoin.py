@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+from coop_fixture import declaration
 ROOT=Path(__file__).resolve().parents[1]
 tree=ast.parse((ROOT/'tests/test_board.py').read_text());nodes=[]
 for node in tree.body:
@@ -27,7 +28,7 @@ prelude=ns['prelude']+'''
 #define MINERED 11
 #define MINEX 12
 #define NET_QUEUE 8
-'''+state+'''
+'''+state+declaration(network)+'''
 static SweeperNetwork net;
 static uint8_t numflags;
 static int seconds;
@@ -59,7 +60,7 @@ tests=r'''
 static uint8_t expectedField[15][20],expectedView[15][20];
 static unsigned cases,runCases,packedCases;
 static void verify(unsigned seed,unsigned w,unsigned h,unsigned mines,unsigned mode,unsigned source){
-    memset(&net,0,sizeof net);fwidth=w;fheight=h;nummines=mines;
+    memset(&coop,0,sizeof coop);memset(&net,0,sizeof net);fwidth=w;fheight=h;nummines=mines;
     flags=MARKS|SOUND|(w>15||h>10?BIGFIELD:0);NewGame();
     net.seed=boardRandom=seed;net.firstCell=((seed%h)<<5)|(seed%w);net.seat=source;
     bool started=mode && mode!=4 && mode!=6;
@@ -86,12 +87,14 @@ static void verify(unsigned seed,unsigned w,unsigned h,unsigned mines,unsigned m
     uint16_t expectedSafe=safeRemaining,expectedElapsed=net.elapsedFrames;
     uint8_t expectedFlags=flags&0x57,expectedCount=numflags,expectedAffected=boardAffectedMask;
     uint32_t expectedRandom=boardRandom;int expectedClock=seconds;
+    coop.shared.step=seed*3;coop.shared.round=seed;coop.shared.ack[0]=seed;coop.shared.ack[1]=seed+1;
+    coop.shared.reveals[0]=seed*2;coop.shared.marks[1]=seed;
     receiving=false;length=position=resets=0;NetworkSnapshot(source);
     assert(!net.failed&&!net.quit&&!resets);
-    assert(length<=8+(w*h+7)/8);
-    if(words[7])runCases++;else packedCases++;
+    assert(length<=8+sizeof(coop.shared)/2+(w*h+7)/8);
+    if(words[7+sizeof(coop.shared)/2])runCases++;else packedCases++;
     assert(!memcmp(expectedField,field,sizeof field)&&!memcmp(expectedView,viewfield,sizeof viewfield));
-    memset(&net,0,sizeof net);net.seat=source^1;
+    memset(&net,0,sizeof net);memset(&coop.shared,0,sizeof coop.shared);net.seat=source^1;
     flags=SOUND|(w>15||h>10?BIGFIELD:0);NewGame();boardAffectedMask=0;
     receiving=true;position=resets=0;NetworkSnapshot(source);
     assert(!net.failed&&!net.quit&&position==length&&resets==1);
@@ -100,6 +103,8 @@ static void verify(unsigned seed,unsigned w,unsigned h,unsigned mines,unsigned m
     assert(net.seed==seed&&net.elapsedFrames==expectedElapsed&&seconds==expectedClock&&net.lastTime==expectedClock);
     assert(net.firstCell==((seed%h)<<5|(seed%w))&&boardAffectedMask==expectedAffected);
     assert(boardRandom==expectedRandom);
+    assert(coop.shared.step==seed*3 && coop.shared.round==seed && coop.shared.ack[0]==seed && coop.shared.ack[1]==seed+1);
+    assert(coop.shared.reveals[0]==seed*2 && coop.shared.marks[1]==seed);
     cases++;
 }
 int main(void){

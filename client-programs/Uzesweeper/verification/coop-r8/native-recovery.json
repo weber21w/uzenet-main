@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "rom_sha256": "e0a448771f195360309c441f928b78dfbea4de0165cf1cb90ddb04d56d717d41",
+  "joined": true,
+  "stack_untouched_canary_bytes": [
+    119
+  ],
+  "disconnect_recovery": {
+    "target": [
+      15,
+      8
+    ],
+    "pending_flag_and_question_retained": true,
+    "exactly_two_mark_changes": true,
+    "boards_equal": true
+  }
+}

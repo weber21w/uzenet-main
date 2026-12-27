@@ -2,11 +2,11 @@
   "room_rom_id": "UZSWPR01",
   "title": "Uzesweeper",
   "file_name": "uzesweeper.uze",
-  "build": 7,
-  "version": "2026-12-26 r7",
-  "description": "Shared-board Minesweeper with preserving menus, late join, graceful offline play, instant local previews, and optional coprocessor music.",
-  "release_notes": "R7 replaces face reset/exit shortcuts with a complete menu. Settings are staged until explicit Reset; online menu pages keep partner moves running. Started boards survive connection failures and entering/leaving online. Optional SokobanWorld PCE copro music with AVR fallback; all assets are inside one UZE. Co-op records never write EEPROM. Both consoles need matching r7 builds.",
-  "sha256": "0920583e374a953226753192f2699da00c733c8de85c9b3a7c0d1e1a142ef2ef",
+  "build": 8,
+  "version": "2026-12-27 r8",
+  "description": "Shared-board Minesweeper with instant local input, reliable co-op recovery, reset approval, session results and unchanged music.",
+  "release_notes": "R8 adds intent-based simultaneous flags, two-player reset approval, teammate action highlights, RAM-only co-op results and retry-safe pending actions across reconnects. Scaled illustrated title and dirty-only menus reduce flash and flicker. Music, waves and copro VM are unchanged. One padded UZE contains all assets. Both players need r8 (game compatibility 4).",
+  "sha256": "e0a448771f195360309c441f928b78dfbea4de0165cf1cb90ddb04d56d717d41",
   "file_size": 79851,
-  "release_url": "https://uzenet.us/downloads/uzesweeper-20261226-r7/"
+  "release_url": "https://uzenet.us/downloads/uzesweeper-20261227-r8/"
 }

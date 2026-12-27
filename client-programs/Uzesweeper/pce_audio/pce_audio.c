@@ -542,7 +542,7 @@ void __attribute__((noinline)) PceAudioSuspendForNet(void) {
     pce_mix_mode   = 0u;
     avr_silence_hw();
     cp_uart_break_9600();
-    cp_set_uart(30u, 1u); /* Uzesweeper UzeNet uses saved 115200 baud. */
+    cp_set_uart(185u, 0u); /* BREAK returns the module to 9600 baud. */
     pce_mix_mode = 2u; /* Enable Mode 2: 5-ch AVR PCE + HSYNC UART0 RX/TX */
     SREG = sreg;
     if (pce_was_coproc) avr_driver_reset();

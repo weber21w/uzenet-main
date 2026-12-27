@@ -31,12 +31,9 @@ static int NetworkPreviewFlagCount(void){return (int)numflags+preview.flagDelta;
 static bool NetworkPreviewHasLoss(void){return preview.lost;}
 static void NetworkPreviewReset(void){memset(&preview,0,sizeof(preview));}
 
-static void PreviewMark(uint8_t x,uint8_t y){
-	uint8_t old=PreviewVisible(x,y),value;
-	if(old==OPEN) value=FLAG;
-	else if(old==FLAG) value=(flags&MARKS)?QUESTION:OPEN;
-	else if(old==QUESTION) value=OPEN;
-	else return;
+static void PreviewMark(uint8_t x,uint8_t y,uint8_t target){
+ uint8_t old=PreviewVisible(x,y),value=target==0?FLAG:target==1?QUESTION:OPEN;
+ if(old!=OPEN && old!=FLAG && old!=QUESTION) return;
 	uint16_t cell=((uint16_t)y<<5)|x;
 	uint8_t i;
 	for(i=0;i<preview.markCount;i++) if(preview.marks[i].cell==cell) break;
@@ -124,7 +121,7 @@ static void PreviewChord(uint8_t x,uint8_t y){
 static void PreviewCommand(uint16_t command){
 	uint8_t action=(command>>10)&7u,x=command&31u,y=(command>>5)&31u;
 	if(!(command&NET_VALID) || x>=fwidth || y>=fheight || preview.lost) return;
-	if(action==NET_MARK){PreviewMark(x,y);return;}
+	if(action==NET_MARK){PreviewMark(x,y,(command>>13)&3u);return;}
 	if(action!=NET_REVEAL && action!=NET_CHORD) return;
 	uint8_t visible=PreviewVisible(x,y);
 	if(visible>=2u && visible<=9u){PreviewChord(x,y);return;}
@@ -150,9 +147,9 @@ static void PreviewCommand(uint16_t command){
 static void NetworkPreviewUpdate(void){
 	if(net.previewBusy || net.applying) return;
 	net.previewBusy=true;net.previewDirty=false;
-	bool playing=net.playing || (net.handoff && net.lobbyPlaying);
-	if(!playing || net.failed || net.quit) openingCandidate.valid=false;
-	bool rebase=net.previewRebase || !playing || net.failed || net.quit || (flags&(LOST|WON));
+	bool playing=net.playing || coop.recovering || (net.handoff && net.lobbyPlaying);
+	if(!playing || (net.failed && !coop.recovering) || net.quit) openingCandidate.valid=false;
+	bool rebase=net.previewRebase || !playing || (net.failed && !coop.recovering) || net.quit || (flags&(LOST|WON));
 	net.previewRebase=false;
 	/* Restore only cells touched by the previous presentation, using the
 	 * latest canonical state. No old logical state is ever copied back. */
@@ -168,14 +165,14 @@ static void NetworkPreviewUpdate(void){
 		}
 	}
 	if(rebase) NetworkPreviewReset();
-	if(playing && !net.failed && !net.quit && !(flags&(LOST|WON))){
+	if(playing && !(net.failed && !coop.recovering) && !net.quit && !(flags&(LOST|WON))){
 		/* Appended input can extend the existing preview immediately. Only a
 		 * canonical grant requires clearing/replaying the pending sequence. */
-		bool submitted=net.submitted && !net.handoff;
+		bool submitted=coop.pendingId && coop.pendingId!=coop.shared.ack[coop.origin];
 		uint8_t count=net.count+(submitted?1u:0u);
 		while(preview.applied<count && !preview.boundary){
 			uint8_t i=preview.applied++;
-			uint16_t command=submitted && !i ? net.inFlight : net.queue[(net.read+i-(submitted?1u:0u))%NET_QUEUE];
+			uint16_t command=submitted && !i ? coop.pending : net.queue[(net.read+i-(submitted?1u:0u))%NET_QUEUE];
 			uint8_t action=(command>>10)&7u;
 			if(action==NET_NEW || action==NET_QUIT){preview.boundary=true;break;}
 			PreviewCommand(command);

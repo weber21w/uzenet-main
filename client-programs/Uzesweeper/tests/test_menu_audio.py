@@ -12,7 +12,7 @@ exec(compile(ast.Module(body=nodes,type_ignores=[]),'title-fixture','exec'),ns)
 a=ns['a'];Game=ns['Game'];cases=[]
 def click(g,x,y,port=0):
     g.position(x,y,port);g.mouse(port,left=True);g.run(3);g.mouse(port);g.run(6)
-def back(g,port=0):g.mouse(port,right=True);g.mouse(port);g.run(6)
+def back(g,port=0):g.mouse(port,right=True);g.run(3);g.mouse(port);g.run(6)
 def wait(g,condition,frames=2400):
     for _ in range(frames//8):
         if condition():return

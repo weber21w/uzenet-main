@@ -15,8 +15,15 @@ static void SweeperAudioInit(void){
 	}
 }
 extern volatile bool fadeActive;
+static bool audioInputServiced;
 static void SweeperWaitVsync(uint8_t fields){
-	while(fields--){(WaitVsync)(1);PceAudioService();}
+	while(fields--){
+		(WaitVsync)(1);
+		/* Normal frames service audio in the mouse's word-boundary gap.
+		 * Long waits/flood animations still service it without an input read. */
+		if(!audioInputServiced) PceAudioService();
+		audioInputServiced=false;
+	}
 }
 static void SweeperFade(uint8_t speed,bool blocking,bool in){
 	if(in) (FadeIn)(speed,false); else (FadeOut)(speed,false);
