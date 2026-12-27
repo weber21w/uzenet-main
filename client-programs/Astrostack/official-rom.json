@@ -1,0 +1,53 @@
+{
+  "id": 136,
+  "room_rom_id": "ASTROEX1",
+  "build": 2026122701,
+  "title": "Astrostack EX",
+  "version": "2026-12-27 build 1",
+  "channel": "official",
+  "category": "games",
+  "file_name": "ASTROEX.UZE",
+  "file_size": 428572,
+  "sha256": "b8fe59c99e045f36ec2088ec84fbf8f8134bb3738574b92f72136e67b4ada2a8",
+  "rom_crc": "D379649E",
+  "download_url": "https://uzenet.us/api/roms/136/download",
+  "static_url": "https://uzenet.us/downloads/astrostack-build2026122701/ASTROEX.UZE",
+  "browser_url": "https://uzenet.us/try/?rom=ASTROEX1",
+  "variants": [
+    {
+      "id": 135,
+      "room_rom_id": "ASTROSTK",
+      "build": 2026122701,
+      "title": "Astrostack",
+      "version": "2026-12-27 build 1",
+      "channel": "official",
+      "category": "games",
+      "file_name": "ASTROSTK.UZE",
+      "file_size": 59474,
+      "sha256": "447ff3bd0b0d12cb044474fd9a8c05414b5148f8fe9e2c99a3d6113380aa797f",
+      "rom_crc": "0017BF88",
+      "download_url": "https://uzenet.us/api/roms/135/download",
+      "static_url": "https://uzenet.us/downloads/astrostack-build2026122701/ASTROSTK.UZE",
+      "browser_url": "https://uzenet.us/try/?rom=ASTROSTK"
+    },
+    {
+      "id": 136,
+      "room_rom_id": "ASTROEX1",
+      "build": 2026122701,
+      "title": "Astrostack EX",
+      "version": "2026-12-27 build 1",
+      "channel": "official",
+      "category": "games",
+      "file_name": "ASTROEX.UZE",
+      "file_size": 428572,
+      "sha256": "b8fe59c99e045f36ec2088ec84fbf8f8134bb3738574b92f72136e67b4ada2a8",
+      "rom_crc": "D379649E",
+      "download_url": "https://uzenet.us/api/roms/136/download",
+      "static_url": "https://uzenet.us/downloads/astrostack-build2026122701/ASTROEX.UZE",
+      "browser_url": "https://uzenet.us/try/?rom=ASTROEX1",
+      "companion_sd_file": "ASTROEX.DAT",
+      "companion_sd_size": 366592,
+      "companion_sd_sha256": "97cb4a90aafde42d40166127fe03d7c11624275ad5480b225c5f579bb71f8954"
+    }
+  ]
+}
