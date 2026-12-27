@@ -18,12 +18,14 @@ a=p.parse_args();a.output.mkdir(parents=True,exist_ok=True)
 sys.path.insert(0,str(a.support.resolve()))
 from cuzebox_api import CUzeBoxApi
 symbols={v[-1]:int(v[0],16)&65535 for line in subprocess.check_output(['avr-nm','-n',str(ROOT/'default/uzesweeper.elf')],text=True).splitlines() if len(v:=line.split())==3}
+import re
+symbols.update({re.sub(r'\.lto_priv\.\d+$','',k):v for k,v in list(symbols.items())})
 report={'passed':False,'rom_sha256':hashlib.sha256((ROOT/'default/uzesweeper.uze').read_bytes()).hexdigest(),'cases':[]}
 
 class Game:
-    def __init__(self,name):
+    def __init__(self,name,serial=7):
         self.folder=a.output/name;self.folder.mkdir(exist_ok=True)
-        config=self.folder/'config.cfg';config.write_text('ResidentBootloader=0\nFrameRateLimiter=0\nAudioMasterVolume=0\n')
+        config=self.folder/'config.cfg';config.write_text(f'ResidentBootloader=0\nFrameRateLimiter=0\nAudioMasterVolume=0\nSerialRoute="{serial}"\n')
         with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
         self.log=(self.folder/'emulator.log').open('w')
         self.proc=subprocess.Popen([str(a.emulator.resolve()),'--headless','--paused','--config',str(config.resolve()),'--api-port',str(port),str(ROOT/'default/uzesweeper.uze')],cwd=self.folder,stdout=self.log,stderr=self.log,env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy'))
@@ -35,9 +37,9 @@ class Game:
     def byte(self,name):return self.mem(name)[0]
     def title(self):
         table=self.byte('tile_table_lo')|(self.byte('tile_table_hi')<<8)
-        return bool(self.byte('flags')&32) and table==symbols['TitleTiles']
-    def marker(self,row):return self.mem('vram',1,offset=row*32+5)[0]==17+113+ord('X')-ord('A')
-    def held(self,mask,frames=4,port=0):self.cmd(f'SET_INPUT {port} {mask} {frames}');self.run(frames)
+        return bool(self.byte('flags')&32) and self.byte('Screen')==8
+    def marker(self,row):return self.mem('vram',1,offset=row*32+5)[0]==9+112+ord('X')-32
+    def held(self,mask,frames=4,port=0):self.cmd(f'PACKET_INPUT {port} {mask} 16');self.run(frames)
     def press(self,mask,port=0):self.held(mask,port=port);self.held(0,port=port)
     def mouse(self,port=0,left=False,right=False,dx=0,dy=0):
         axis=lambda d:abs(d)|(128 if d<0 else 0)
@@ -75,7 +77,7 @@ try:
         g.press(1);g.run(400);assert g.title() and not g.byte('onlineActive')
         g.run(30);assert g.title() # Cancellation must not rejoin
         g.press(16);assert g.marker(12)
-        g.held(8,60);assert not g.title() and not(g.byte('flags')&4) and g.byte('fwidth')==30
+        g.held(8,160);assert not g.title() and not(g.byte('flags')&4) and g.byte('fwidth')==30
         g.held(0,8);assert not(g.byte('flags')&4)
         g.press(256);g.run(60);assert g.byte('flags')&4
         report['cases'].append('pad: wrapped selection, level cycling, direct online, cancel to title, held START guard, fresh reveal')
@@ -85,7 +87,7 @@ try:
         try:
             g.mouse(port);g.position(100,144,port);g.mouse(port,left=True);g.mouse(port)
             assert g.title() and g.byte('skill')==2 # Click LEVEL once
-            g.position(100,120,port);g.mouse(port,left=True);g.mouse(port);g.run(60)
+            g.position(100,120,port);g.mouse(port,left=True);g.mouse(port);g.run(160)
             assert g.byte('onlineActive')
             g.mouse(port,right=True);g.mouse(port);g.run(400);assert g.title() and not g.byte('onlineActive')
             g.position(100,96,port);g.mouse(port,left=True);g.run(40)

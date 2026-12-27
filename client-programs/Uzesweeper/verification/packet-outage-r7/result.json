@@ -1,0 +1,1106 @@
+{
+  "passed": true,
+  "public_url": "https://uzenet.us/try/",
+  "rom_url": "https://uzenet.us/downloads/uzesweeper-20261226-r7/uzesweeper.uze",
+  "rom_sha256": "52633603be4dc4b955c2d15d855c18c955a4699b965162bd1ea41581ff3d063d",
+  "input_method": "ordinary browser keyboard events; read-only AVR SRAM diagnostics",
+  "game_state_modified": false,
+  "browser_overlay_candidate": false,
+  "local_candidate_rom": true,
+  "cached_openings": [
+    {
+      "console": 0,
+      "target": [
+        15,
+        10
+      ],
+      "predicted": {
+        "valid": true,
+        "seed": [
+          116,
+          108,
+          193,
+          204
+        ],
+        "after": [
+          196,
+          110,
+          10,
+          111
+        ],
+        "cell": 335,
+        "width": 30,
+        "height": 20,
+        "mines": 99
+      },
+      "confirmed": [
+        196,
+        110,
+        10,
+        111
+      ],
+      "consumed": true
+    }
+  ],
+  "sync_checks": [],
+  "actions": [
+    {
+      "scenario": "opening",
+      "console": 0,
+      "target": [
+        15,
+        10
+      ],
+      "value": 1,
+      "local_video_fields": 1,
+      "local_feedback_ms": 11.9,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 4,
+      "endpoint_frame_at_feedback": 4,
+      "queued_actions": 1,
+      "preview_busy": true,
+      "sync": {
+        "state": 128,
+        "since": 896,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          22,
+          22,
+          22,
+          22,
+          22,
+          22
+        ]
+      }
+    },
+    {
+      "scenario": "0-flag",
+      "console": 1,
+      "target": [
+        11,
+        10
+      ],
+      "value": 13,
+      "local_video_fields": 3,
+      "local_feedback_ms": 47.4,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 11,
+      "endpoint_frame_at_feedback": 11,
+      "queued_actions": 1,
+      "preview_busy": true,
+      "sync": {
+        "state": 128,
+        "since": 712,
+        "age": 2,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          22,
+          22,
+          22,
+          22,
+          22,
+          22
+        ]
+      }
+    },
+    {
+      "scenario": "0-question",
+      "console": 1,
+      "target": [
+        11,
+        10
+      ],
+      "value": 14,
+      "local_video_fields": 2,
+      "local_feedback_ms": 32.8,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 12,
+      "endpoint_frame_at_feedback": 12,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 2,
+        "since": 712,
+        "age": 14,
+        "visible": true,
+        "count": 2,
+        "tiles": [
+          172,
+          178,
+          167,
+          156,
+          22,
+          146
+        ]
+      }
+    },
+    {
+      "scenario": "0-unmark",
+      "console": 1,
+      "target": [
+        11,
+        10
+      ],
+      "value": 0,
+      "local_video_fields": 1,
+      "local_feedback_ms": 18.4,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 12,
+      "endpoint_frame_at_feedback": 12,
+      "queued_actions": 2,
+      "preview_busy": false,
+      "sync": {
+        "state": 3,
+        "since": 712,
+        "age": 29,
+        "visible": true,
+        "count": 3,
+        "tiles": [
+          172,
+          178,
+          167,
+          156,
+          22,
+          147
+        ]
+      }
+    },
+    {
+      "scenario": "0-reveal",
+      "console": 1,
+      "target": [
+        11,
+        10
+      ],
+      "value": 4,
+      "local_video_fields": 2,
+      "local_feedback_ms": 25.3,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 12,
+      "endpoint_frame_at_feedback": 12,
+      "queued_actions": 3,
+      "preview_busy": false,
+      "sync": {
+        "state": 4,
+        "since": 712,
+        "age": 53,
+        "visible": true,
+        "count": 4,
+        "tiles": [
+          172,
+          178,
+          167,
+          156,
+          22,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "1-flag",
+      "console": 1,
+      "target": [
+        10,
+        10
+      ],
+      "value": 13,
+      "local_video_fields": 2,
+      "local_feedback_ms": 31.1,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 20,
+      "endpoint_frame_at_feedback": 20,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 128,
+        "since": 1225,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          22,
+          22,
+          22,
+          22,
+          22,
+          22
+        ]
+      }
+    },
+    {
+      "scenario": "1-question",
+      "console": 1,
+      "target": [
+        10,
+        10
+      ],
+      "value": 14,
+      "local_video_fields": 3,
+      "local_feedback_ms": 41.8,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 20,
+      "endpoint_frame_at_feedback": 20,
+      "queued_actions": 2,
+      "preview_busy": false,
+      "sync": {
+        "state": 2,
+        "since": 1225,
+        "age": 16,
+        "visible": true,
+        "count": 2,
+        "tiles": [
+          172,
+          178,
+          167,
+          156,
+          22,
+          146
+        ]
+      }
+    },
+    {
+      "scenario": "1-unmark",
+      "console": 1,
+      "target": [
+        10,
+        10
+      ],
+      "value": 0,
+      "local_video_fields": 2,
+      "local_feedback_ms": 23.7,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 20,
+      "endpoint_frame_at_feedback": 20,
+      "queued_actions": 3,
+      "preview_busy": false,
+      "sync": {
+        "state": 3,
+        "since": 1225,
+        "age": 26,
+        "visible": true,
+        "count": 3,
+        "tiles": [
+          172,
+          178,
+          167,
+          156,
+          22,
+          147
+        ]
+      }
+    },
+    {
+      "scenario": "1-reveal",
+      "console": 1,
+      "target": [
+        10,
+        10
+      ],
+      "value": 2,
+      "local_video_fields": 2,
+      "local_feedback_ms": 23,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 20,
+      "endpoint_frame_at_feedback": 20,
+      "queued_actions": 4,
+      "preview_busy": false,
+      "sync": {
+        "state": 4,
+        "since": 1225,
+        "age": 40,
+        "visible": true,
+        "count": 4,
+        "tiles": [
+          172,
+          178,
+          167,
+          156,
+          22,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "2-flag",
+      "console": 1,
+      "target": [
+        11,
+        9
+      ],
+      "value": 13,
+      "local_video_fields": 1,
+      "local_feedback_ms": 10.8,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 28,
+      "endpoint_frame_at_feedback": 28,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 128,
+        "since": 1742,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          22,
+          22,
+          22,
+          22,
+          22,
+          22
+        ]
+      }
+    },
+    {
+      "scenario": "2-question",
+      "console": 1,
+      "target": [
+        11,
+        9
+      ],
+      "value": 14,
+      "local_video_fields": 2,
+      "local_feedback_ms": 28.6,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 29,
+      "endpoint_frame_at_feedback": 29,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 2,
+        "since": 1742,
+        "age": 15,
+        "visible": true,
+        "count": 2,
+        "tiles": [
+          172,
+          178,
+          167,
+          156,
+          22,
+          146
+        ]
+      }
+    },
+    {
+      "scenario": "2-unmark",
+      "console": 1,
+      "target": [
+        11,
+        9
+      ],
+      "value": 0,
+      "local_video_fields": 2,
+      "local_feedback_ms": 19.7,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 29,
+      "endpoint_frame_at_feedback": 29,
+      "queued_actions": 2,
+      "preview_busy": false,
+      "sync": {
+        "state": 3,
+        "since": 1742,
+        "age": 31,
+        "visible": true,
+        "count": 3,
+        "tiles": [
+          172,
+          178,
+          167,
+          156,
+          22,
+          147
+        ]
+      }
+    },
+    {
+      "scenario": "2-reveal",
+      "console": 1,
+      "target": [
+        11,
+        9
+      ],
+      "value": 3,
+      "local_video_fields": 1,
+      "local_feedback_ms": 12.3,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 29,
+      "endpoint_frame_at_feedback": 29,
+      "queued_actions": 3,
+      "preview_busy": false,
+      "sync": {
+        "state": 4,
+        "since": 1742,
+        "age": 54,
+        "visible": true,
+        "count": 4,
+        "tiles": [
+          172,
+          178,
+          167,
+          156,
+          22,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "3-flag",
+      "console": 1,
+      "target": [
+        9,
+        9
+      ],
+      "value": 13,
+      "local_video_fields": 1,
+      "local_feedback_ms": 6.8,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 40,
+      "endpoint_frame_at_feedback": 40,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 128,
+        "since": 2273,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          22,
+          22,
+          22,
+          22,
+          22,
+          22
+        ]
+      }
+    },
+    {
+      "scenario": "3-question",
+      "console": 1,
+      "target": [
+        9,
+        9
+      ],
+      "value": 14,
+      "local_video_fields": 1,
+      "local_feedback_ms": 10.4,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 40,
+      "endpoint_frame_at_feedback": 40,
+      "queued_actions": 2,
+      "preview_busy": false,
+      "sync": {
+        "state": 2,
+        "since": 2273,
+        "age": 14,
+        "visible": true,
+        "count": 2,
+        "tiles": [
+          172,
+          178,
+          167,
+          156,
+          22,
+          146
+        ]
+      }
+    },
+    {
+      "scenario": "3-unmark",
+      "console": 1,
+      "target": [
+        9,
+        9
+      ],
+      "value": 0,
+      "local_video_fields": 2,
+      "local_feedback_ms": 30.8,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 40,
+      "endpoint_frame_at_feedback": 40,
+      "queued_actions": 3,
+      "preview_busy": false,
+      "sync": {
+        "state": 3,
+        "since": 2273,
+        "age": 25,
+        "visible": true,
+        "count": 3,
+        "tiles": [
+          172,
+          178,
+          167,
+          156,
+          22,
+          147
+        ]
+      }
+    },
+    {
+      "scenario": "3-reveal",
+      "console": 1,
+      "target": [
+        9,
+        9
+      ],
+      "value": 3,
+      "local_video_fields": 3,
+      "local_feedback_ms": 56.8,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 40,
+      "endpoint_frame_at_feedback": 40,
+      "queued_actions": 4,
+      "preview_busy": false,
+      "sync": {
+        "state": 4,
+        "since": 2273,
+        "age": 40,
+        "visible": true,
+        "count": 4,
+        "tiles": [
+          172,
+          178,
+          167,
+          156,
+          22,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "4-flag",
+      "console": 1,
+      "target": [
+        7,
+        10
+      ],
+      "value": 13,
+      "local_video_fields": 2,
+      "local_feedback_ms": 20.1,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 49,
+      "endpoint_frame_at_feedback": 49,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 128,
+        "since": 2793,
+        "age": 2,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          22,
+          22,
+          22,
+          22,
+          22,
+          22
+        ]
+      }
+    },
+    {
+      "scenario": "4-question",
+      "console": 1,
+      "target": [
+        7,
+        10
+      ],
+      "value": 14,
+      "local_video_fields": 2,
+      "local_feedback_ms": 42.8,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 49,
+      "endpoint_frame_at_feedback": 49,
+      "queued_actions": 2,
+      "preview_busy": false,
+      "sync": {
+        "state": 2,
+        "since": 2793,
+        "age": 22,
+        "visible": true,
+        "count": 2,
+        "tiles": [
+          172,
+          178,
+          167,
+          156,
+          22,
+          146
+        ]
+      }
+    },
+    {
+      "scenario": "4-unmark",
+      "console": 1,
+      "target": [
+        7,
+        10
+      ],
+      "value": 0,
+      "local_video_fields": 2,
+      "local_feedback_ms": 34.9,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 49,
+      "endpoint_frame_at_feedback": 49,
+      "queued_actions": 3,
+      "preview_busy": false,
+      "sync": {
+        "state": 3,
+        "since": 2793,
+        "age": 40,
+        "visible": true,
+        "count": 3,
+        "tiles": [
+          172,
+          178,
+          167,
+          156,
+          22,
+          147
+        ]
+      }
+    },
+    {
+      "scenario": "4-reveal",
+      "console": 1,
+      "target": [
+        7,
+        10
+      ],
+      "value": 2,
+      "local_video_fields": 2,
+      "local_feedback_ms": 31.4,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 49,
+      "endpoint_frame_at_feedback": 49,
+      "queued_actions": 4,
+      "preview_busy": false,
+      "sync": {
+        "state": 4,
+        "since": 2793,
+        "age": 62,
+        "visible": true,
+        "count": 4,
+        "tiles": [
+          172,
+          178,
+          167,
+          156,
+          22,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "5-flag",
+      "console": 1,
+      "target": [
+        7,
+        9
+      ],
+      "value": 13,
+      "local_video_fields": 2,
+      "local_feedback_ms": 35.5,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 58,
+      "endpoint_frame_at_feedback": 58,
+      "queued_actions": 1,
+      "preview_busy": true,
+      "sync": {
+        "state": 128,
+        "since": 3306,
+        "age": 2,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          22,
+          22,
+          22,
+          22,
+          22,
+          22
+        ]
+      }
+    },
+    {
+      "scenario": "5-question",
+      "console": 1,
+      "target": [
+        7,
+        9
+      ],
+      "value": 14,
+      "local_video_fields": 1,
+      "local_feedback_ms": 17.8,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 59,
+      "endpoint_frame_at_feedback": 59,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 2,
+        "since": 3306,
+        "age": 17,
+        "visible": true,
+        "count": 2,
+        "tiles": [
+          172,
+          178,
+          167,
+          156,
+          22,
+          146
+        ]
+      }
+    },
+    {
+      "scenario": "5-unmark",
+      "console": 1,
+      "target": [
+        7,
+        9
+      ],
+      "value": 0,
+      "local_video_fields": 1,
+      "local_feedback_ms": 7.3,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 59,
+      "endpoint_frame_at_feedback": 59,
+      "queued_actions": 2,
+      "preview_busy": false,
+      "sync": {
+        "state": 3,
+        "since": 3306,
+        "age": 32,
+        "visible": true,
+        "count": 3,
+        "tiles": [
+          172,
+          178,
+          167,
+          156,
+          22,
+          147
+        ]
+      }
+    },
+    {
+      "scenario": "5-reveal",
+      "console": 1,
+      "target": [
+        7,
+        9
+      ],
+      "value": 3,
+      "local_video_fields": 2,
+      "local_feedback_ms": 30.5,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 59,
+      "endpoint_frame_at_feedback": 59,
+      "queued_actions": 3,
+      "preview_busy": false,
+      "sync": {
+        "state": 4,
+        "since": 3306,
+        "age": 55,
+        "visible": true,
+        "count": 4,
+        "tiles": [
+          172,
+          178,
+          167,
+          156,
+          22,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "6-flag",
+      "console": 1,
+      "target": [
+        7,
+        8
+      ],
+      "value": 13,
+      "local_video_fields": 2,
+      "local_feedback_ms": 18.5,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 68,
+      "endpoint_frame_at_feedback": 68,
+      "queued_actions": 1,
+      "preview_busy": true,
+      "sync": {
+        "state": 128,
+        "since": 3782,
+        "age": 2,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          22,
+          22,
+          22,
+          22,
+          22,
+          22
+        ]
+      }
+    },
+    {
+      "scenario": "6-question",
+      "console": 1,
+      "target": [
+        7,
+        8
+      ],
+      "value": 14,
+      "local_video_fields": 1,
+      "local_feedback_ms": 8.1,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 68,
+      "endpoint_frame_at_feedback": 68,
+      "queued_actions": 2,
+      "preview_busy": false,
+      "sync": {
+        "state": 2,
+        "since": 3782,
+        "age": 15,
+        "visible": true,
+        "count": 2,
+        "tiles": [
+          172,
+          178,
+          167,
+          156,
+          22,
+          146
+        ]
+      }
+    },
+    {
+      "scenario": "6-unmark",
+      "console": 1,
+      "target": [
+        7,
+        8
+      ],
+      "value": 0,
+      "local_video_fields": 2,
+      "local_feedback_ms": 33.3,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 68,
+      "endpoint_frame_at_feedback": 68,
+      "queued_actions": 3,
+      "preview_busy": false,
+      "sync": {
+        "state": 3,
+        "since": 3782,
+        "age": 28,
+        "visible": true,
+        "count": 3,
+        "tiles": [
+          172,
+          178,
+          167,
+          156,
+          22,
+          147
+        ]
+      }
+    },
+    {
+      "scenario": "6-reveal",
+      "console": 1,
+      "target": [
+        7,
+        8
+      ],
+      "value": 2,
+      "local_video_fields": 2,
+      "local_feedback_ms": 29.7,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 68,
+      "endpoint_frame_at_feedback": 68,
+      "queued_actions": 4,
+      "preview_busy": false,
+      "sync": {
+        "state": 4,
+        "since": 3782,
+        "age": 44,
+        "visible": true,
+        "count": 4,
+        "tiles": [
+          172,
+          178,
+          167,
+          156,
+          22,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "7-flag",
+      "console": 1,
+      "target": [
+        7,
+        7
+      ],
+      "value": 13,
+      "local_video_fields": 2,
+      "local_feedback_ms": 29.9,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 77,
+      "endpoint_frame_at_feedback": 77,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 128,
+        "since": 4299,
+        "age": 2,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          22,
+          22,
+          22,
+          22,
+          22,
+          22
+        ]
+      }
+    },
+    {
+      "scenario": "7-question",
+      "console": 1,
+      "target": [
+        7,
+        7
+      ],
+      "value": 14,
+      "local_video_fields": 1,
+      "local_feedback_ms": 11.1,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 77,
+      "endpoint_frame_at_feedback": 77,
+      "queued_actions": 2,
+      "preview_busy": false,
+      "sync": {
+        "state": 2,
+        "since": 4299,
+        "age": 20,
+        "visible": true,
+        "count": 2,
+        "tiles": [
+          172,
+          178,
+          167,
+          156,
+          22,
+          146
+        ]
+      }
+    },
+    {
+      "scenario": "7-unmark",
+      "console": 1,
+      "target": [
+        7,
+        7
+      ],
+      "value": 0,
+      "local_video_fields": 2,
+      "local_feedback_ms": 32.7,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 77,
+      "endpoint_frame_at_feedback": 77,
+      "queued_actions": 3,
+      "preview_busy": false,
+      "sync": {
+        "state": 3,
+        "since": 4299,
+        "age": 40,
+        "visible": true,
+        "count": 3,
+        "tiles": [
+          172,
+          178,
+          167,
+          156,
+          22,
+          147
+        ]
+      }
+    },
+    {
+      "scenario": "7-reveal",
+      "console": 1,
+      "target": [
+        7,
+        7
+      ],
+      "value": 2,
+      "local_video_fields": 1,
+      "local_feedback_ms": 5.7,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 77,
+      "endpoint_frame_at_feedback": 77,
+      "queued_actions": 4,
+      "preview_busy": false,
+      "sync": {
+        "state": 4,
+        "since": 4299,
+        "age": 63,
+        "visible": true,
+        "count": 4,
+        "tiles": [
+          172,
+          178,
+          167,
+          156,
+          22,
+          148
+        ]
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "cycle": 0,
+      "passed": true
+    },
+    {
+      "cycle": 1,
+      "passed": true
+    },
+    {
+      "cycle": 2,
+      "passed": true
+    },
+    {
+      "cycle": 3,
+      "passed": true
+    },
+    {
+      "cycle": 4,
+      "passed": true
+    },
+    {
+      "cycle": 5,
+      "passed": true
+    },
+    {
+      "cycle": 6,
+      "passed": true
+    },
+    {
+      "cycle": 7,
+      "passed": true
+    }
+  ],
+  "errors": []
+}

@@ -1,3 +1,7 @@
+R7 menu/audio checks are recorded in validation.json and verification/.
+Current controls and test entry points are in README.md. Earlier results below
+retain their original release hashes and controls.
+
 Two-browser Uzesweeper syncing-HUD test
 =============================
 

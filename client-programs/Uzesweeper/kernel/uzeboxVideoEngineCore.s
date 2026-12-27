@@ -208,8 +208,16 @@ TIMER1_COMPA_vect:
 sync_pre_eq_no_sound_update:
 	WAIT ZL,64
 	sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN	;TCNT1=0xAC
-		
+	rcall eq_mid_audio
 	rjmp sync_end
+
+eq_mid_audio:
+	lds ZL,pce_rate_2x
+	sbrs ZL,0
+	ret
+	lds ZL,pce_mid_sample
+	sts _SFR_MEM_ADDR(OCR2A),ZL
+	ret
 	
 	
 ;***************************************************
@@ -230,14 +238,22 @@ sync_eq:
 
 	bst ZL,0
 	ldi ZL,4
-	brtc sync_eq_skip
+	brtc sync_eq_even
 	
 	call update_sound
+	rjmp sync_eq_skip
+
+sync_eq_even:
+	rcall eq_mid_audio
 
 sync_eq_skip:
 	;enable interupt to bring back sync 
 	;level instead of wasting cycles
 	;in a big wait loop
+	ldi ZL,0x03
+	sts _SFR_MEM_ADDR(OCR1BH),ZL
+	ldi ZL,0x19
+	sts _SFR_MEM_ADDR(OCR1BL),ZL
 
  	;clear interrupt flag
 	ldi ZL,(1<<OCF1B)
@@ -252,13 +268,18 @@ sync_eq_skip:
 
 ;**********************************************************
 ; Interrupt that set the sync signal back to .3v
-; during VSYNC EQ pulses to recover ~5000 cycles per field
-; with interrupt latency conpensation
+; during VSYNC EQ pulses (sync_phase==0), or emits the
+; mid-scanline 31.468 kHz OCR2A sample during VBlank
+; non-rendered lines (sync_phase==1).
 ;**********************************************************
 TIMER1_COMPB_vect:
 	push  ZL
 
-	lds   ZL,      _SFR_MEM_ADDR(TCNT1L) ; 0x28 - 0x2D (5 cy jitter)
+	lds   ZL,      _SFR_MEM_ADDR(OCR1BH)
+	sbrc  ZL,      2
+	rjmp  compb_mid_audio
+
+	lds   ZL,      _SFR_MEM_ADDR(TCNT1L) ; 0x28 - 0x2D (5 cy jitter, OCR1B=0x0319)
 
 	sbrc  ZL,      2
 	rjmp  .+8              ; 0x2D ( 5) or 0x2C ( 6)
@@ -274,6 +295,14 @@ TIMER1_COMPB_vect:
 	sbi   _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN ; 68
 	sts   _SFR_MEM_ADDR(TIMSK1), ZL ; Stop generate interrupt on match
 
+	pop   ZL
+	reti
+
+compb_mid_audio:
+	lds   ZL,      pce_mid_sample
+	sts   _SFR_MEM_ADDR(OCR2A), ZL
+	ldi   ZL,      (1 << OCIE1A)
+	sts   _SFR_MEM_ADDR(TIMSK1), ZL
 	pop   ZL
 	reti
 
@@ -299,6 +328,7 @@ sync_post_eq_no_sound_update:
 	WAIT ZL,64
 
 	sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN 
+	rcall eq_mid_audio
 
 sync_pre_eq_cont:	
 	;check if it's the last vsync pulse
@@ -307,7 +337,11 @@ sync_pre_eq_cont:
 	breq .+2 ;skip rjmp
 	rjmp sync_end
 	
-	;update sync flags
+	;update sync flags & preload mid-line OCR1B (1137 = 0x0471, +910 cy after Mode 1 OCR2A)
+	ldi ZL,hi8(1137)
+	sts _SFR_MEM_ADDR(OCR1BH),ZL
+	ldi ZL,lo8(1137)
+	sts _SFR_MEM_ADDR(OCR1BL),ZL
 	ldi ZL,SYNC_HSYNC_PULSES
 	sts sync_pulse,ZL
 	ldi ZL,1
@@ -365,8 +399,11 @@ push_loop:
 
 	;timing compensation
 	;to insure we always call the video mode 
-	;routine at the same cycle	
-	WAIT r16,230-(AUDIO_OUT_HSYNC_CYCLES)
+	;routine at the same cycle
+	rjmp .
+	rjmp .
+	rjmp .
+	nop
 
 	call VMODE_FUNC		;TCNT1=0x234
 
@@ -380,13 +417,23 @@ pop_loop:
 	brlo pop_loop	
 
 no_render:
-
-	;check if it's the last hsync pulse and we are 
-	;ready for VSYNC
+	; Arm mid-line OCR2A interrupt (+910 cy after Mode 1 HSYNC OCR2A) on ALL
+	; VBlank HSYNC lines (including sync_pulse==0) when pce_rate_2x != 0.
+	; OCR1B=1137 (0x0471) was preloaded at VSync->HSync transition.
+	lds ZL,pce_rate_2x
+	sbrs ZL,0
+	rjmp no_render_check_vsync
+	ldi ZL,(1<<OCF1B)
+	sts _SFR_MEM_ADDR(TIFR1),ZL
+	ldi ZL,(1<<OCIE1A)+(1<<OCIE1B)
+	sts _SFR_MEM_ADDR(TIMSK1),ZL
+no_render_check_vsync:
 	lds ZL,sync_pulse
 	cpi ZL,0
-	breq .+2
+	breq no_render_vsync
 	rjmp sync_end
+
+no_render_vsync:
 
 ;***************************************************
 ; Process VSYNC stuff
@@ -490,7 +537,7 @@ sync_end:
 ;*************************************************
 hsync_pulse:
 	cbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN ;2
-	ldi ZL,2
+	ldi ZL,2 ;indicate update_sound to generate the SBI for HSYNC
 	rjmp .
 	call update_sound
 

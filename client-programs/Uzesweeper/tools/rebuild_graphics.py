@@ -143,6 +143,10 @@ def main() -> None:
     title = title[:113 * 64] + [255 if v == 246 else v for v in tiles[145 * 64:171 * 64]]
     tt = tt.replace("@@TITLE_TILES@@", title_tiles(title))
     write_ascii(d / "title.inc", tt)
+    from compact_title import compact_title
+    compact_title(d)
+    from compact_background import compact_background
+    compact_background(d)
 
 
 if __name__ == "__main__":

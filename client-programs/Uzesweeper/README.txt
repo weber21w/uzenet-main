@@ -1,52 +1,75 @@
-Uzesweeper - Uzenet co-op, 2026-12-26 r6
+# Uzesweeper
 
-Copy ONLY uzesweeper.uze to SD. All runtime data is embedded in this single
-padded UZE. No SPI RAM or separate runtime data file is needed. Both clients
-must use this r6 release; its late-join handshake is isolated from older builds.
+Minesweeper for Uzebox by Lee Weber, with local shared-board play and UzeNet co-op.
 
-Starting a game
-----------------
-Choose LOCAL GAME or UZENET ONLINE on the title, with LEVEL selected beforehand.
-Up/down selects; A or START confirms; left/right changes level. Mouse users click
-an option. In the web emulator, load Uzesweeper, connect online or play as guest,
-then select UZENET ONLINE inside the cartridge.
+Download [uzesweeper.uze](https://uzenet.us/downloads/uzesweeper-20261226-r7/uzesweeper.uze).
+Copy this one file to the SD root. Its music, waves and optional coprocessor VM
+are appended to the padded cartridge; no separate runtime files are required.
+Both online players must use matching r7 builds (wire compatibility 3).
 
-In the waiting dialog, press A/START or click START PLAYING to play while waiting.
-B/right click returns to the title before starting. After play begins, SELECT
-or right click on the face exits. The open board accepts a late joiner without
-resetting its minefield, reveals, marks, questions or timer. A percentage shows
-the one-time transfer. Host clicks remain responsive and queued during it, then
-confirm on both consoles. The canonical timer pauses during this transfer.
-If both clients started boards, the red board is used. Once paired, shared
-restart/exit rules apply; leaving ends the shared session.
+## Playing
 
-Controls and records
----------------------
-D-pad/mouse moves locally. A/left-button release reveals or chords a number.
-B/right-button press cycles flag/question/covered. Dual mouse buttons chord the
-original cell. START/face-left starts a shared board; SELECT/face-right leaves.
-Browser defaults: arrows move, S is A, A is B, Enter is Start, Space/Tab is Select.
-The emulator may auto-enable the ROM's mouse; F6 cycles mouse mode back to pad.
+The title offers Local Game, UzeNet Online and Level. With a pad, use Up/Down,
+A/Start to select and Left/Right to change the initial level. Mouse users click.
+On the board, A reveals, B marks and directional buttons move the local pointer.
+A on an open number chords when the surrounding flags match. Mouse controls are
+left-click reveal, right-click mark, and both buttons for a chord.
 
-Online/co-op scores do not write EEPROM, including time spent alone on an open
-online board. Only solo preset best times are persistent, through the SCORE menu.
+Start, Select while online, or clicking the face opens the complete game menu. Resume preserves
+the current field. Reset Field is explicit; clicking the face after a loss also
+starts again. Winning does not make the face reset the board automatically.
+Next Level and Custom Size are staged until Reset. The menu includes question
+marks, sound, music, mouse speed, solo high scores, About and Online/Leave Online.
+Online settings and resets travel through the shared command stream. Opening a
+menu keeps network input and the partner's moves running. Leaving online keeps
+the field for local play. Online/co-op records never write EEPROM.
 
-Hardware online play uses provisioned custom Uzenet UART-v4 firmware at 115200
-baud with a saved authenticated Room connection. Existing server/firmware
-protocols are used; this release requires no shared server or firmware changes.
+In the browser, connect as a guest or account before selecting UzeNet in the
+game. The lobby distinguishes Connecting from Waiting for Player. Start Playing
+works while waiting; a late joiner inherits the existing field, reveals, flags,
+questions and timer. Joining online from an existing local field also preserves
+it. If both players started fields before pairing, red supplies the shared field.
+If a connection fails after play started, that board remains playable offline.
+An initial failure offers offline play or Back. Reconnect using Online in the
+menu. If the browser banner says the previous match ended, reconnect the browser
+guest/account first, then choose Online in the game. Both consoles' local cursors, reveal previews and flag previews respond
+without waiting for a network round trip. SYNC N appears only after about 200 ms
+of continuously pending actions and disappears when those actions confirm.
 
-Validation
------------
-2240 sanitizer-checked snapshot round trips cover both source seats/codecs,
-four sizes, empty/active/won/lost boards, exact layers/counters/PRNG/timer and
-malformed metadata. Preview/sync/rebind tests cover host clicks during handoff.
-The actual Win guard skips EEPROM score paths for online/co-op and preserves
-solo score behavior. Published-catalog browser runs passed late join with retained
-flags/questions/time, a 1.5-second delivery hold and one dropped packet, responsive
-handoff clicks, delay/outage recovery, shared
-restart and clean leave. Current published checks are in validation.json and
-the source verification folder; earlier reports retain their original hashes.
-Physical-console timing remains unqualified.
+## Optional audio coprocessor
 
-ROM SHA-256: ea9c16986a2d94252d59d208980de3122f6e729174b1bc64bdbe62730478a48b
-ROM size: 90,325 bytes (512 header + 61,440 padded program + 28,373 payload).
+This release adapts the local ../SokobanWorld PCE audio runtime and supplied music
+bank. It automatically uses a compatible ESP coprocessor when available, with
+31,468 Hz streamed audio. Without one, the AVR plays the same five selectable
+tracks at 15,734 Hz. About shows the current audio backend. UzeNet needs the same
+UART, so online play temporarily uses the native five-channel mixer and releases
+the coprocessor; returning to local play restores/probes the audio backend.
+
+The payload is read from the game's own UZE, discovered by its appended bank
+signature, so FAT short aliases and renamed downloads work. Keep the UZE in the
+SD root. Music and the prebuilt VM images came from the user's local SokobanWorld
+project; pce_audio/ retains the runtime, driver, VM source and binary assets.
+
+## Build and checks
+
+Run make, or make -C default. Output: default/uzesweeper.uze. The repository copy
+includes the required kernel subset and packrom source for a standalone build.
+The original Uzebox-tree working copy uses its parent SDK. Generated graphics
+remain checked in; the optional graphics and historical MIDI regeneration targets
+are retained. The active music backend uses pce_audio/, not the MIDI streams.
+
+make test runs the actual board/chord, input, preview, rebind, snapshot and syncing
+routines under host sanitizers, the mixer cycle verifier, and UZE integrity checks.
+Native mouse/audio checks require CUzeboxEX and its tools directory:
+
+    python3 tests/test_menu_audio.py --emulator /path/to/cuzebox \
+      --support /path/to/cuzebox-ex/tools --output build/menu-audio
+
+Public browser tests require Playwright and Chromium. Run tests/test_public_browser.js
+and tests/test_public_latejoin.js with UZSW_CHROMIUM set. They normally load the
+published ROM from the actual library dropdown. UZSW_BROWSER_ROM selects a local
+candidate for pre-publication testing. Tests use ordinary input and read-only game
+memory diagnostics. Network impairment changes packet delivery, not game state.
+
+validation.json and verification/ in the published source record the exact build
+and check results. Emulator results do not qualify physical console timing.

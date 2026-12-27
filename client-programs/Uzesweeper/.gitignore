@@ -5,3 +5,6 @@ data/.music/
 data/.gfx/
 __pycache__/
 *.pyc
+
+# Supplied build inputs embedded into the single UZE payload.
+!pce_audio/*.bin

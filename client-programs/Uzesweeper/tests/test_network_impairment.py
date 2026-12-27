@@ -27,6 +27,8 @@ from uzenet_local import LocalNetwork
 from test_uzenet_room import port
 from cuzebox_api import CUzeBoxApi
 symbols={v[-1]:int(v[0],16)&65535 for line in subprocess.check_output(['avr-nm','-n',str(ROOT/'default/uzesweeper.elf')],text=True).splitlines() if len(v:=line.split())==3}
+import re
+symbols.update({re.sub(r'\.lto_priv\.\d+$','',k):v for k,v in list(symbols.items())})
 network=LocalNetwork(a.uzenet,a.output/'services')
 virtual_fields=0
 clock_file=(a.output/'room-clock.us').resolve();clock_file.write_bytes(bytes(8))
@@ -60,7 +62,7 @@ def advance(frames=1,buttons=(0,0)):
         virtual_fields+=step
         os.pwrite(clock_fd,struct.pack('<Q',round(virtual_fields*1000000/60)),0)
         for i,api in enumerate(apis):
-            command(api,f'SET_INPUT 0 {buttons[i]} {step}');command(api,f'RUN_FRAMES {step}')
+            command(api,f'PACKET_INPUT 0 {buttons[i]} 16');command(api,f'RUN_FRAMES {step}')
         for api in apis:api.wait_run_complete(20)
         proxy.snapshot()
 
@@ -110,13 +112,13 @@ def tile(i,x,y):
     scale=1 if mem(i,'flags')[0]&64 else 2
     tx=1+(x+mem(i,'xoff')[0])*scale;ty=7+(y+mem(i,'yoff')[0])*scale
     offset=ty*32+tx;value=mem(i,'vram',1,offset)[0]
-    if value<17:
+    if value<9:
         saved=mem(i,'ram_tiles_restore',3,value*3)
         assert int.from_bytes(saved[:2],'little')==symbols['vram']+offset
         value=saved[2]
     return value
 
-def expected_tile(i,value):return 47+(60+value if mem(i,'flags')[0]&64 else value*4)
+def expected_tile(i,value):return 39+(60+value if mem(i,'flags')[0]&64 else value*4)
 
 def find_cell(i=0,safe=False,exclude=()):
     view=mem(i,'viewfield',300);mines=mem(i,'field',300);x,y=mem(i,'players',2,2)

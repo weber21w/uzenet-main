@@ -30,6 +30,10 @@ prelude+='''
 #define MINERED 11
 #define MAXWIDTH 30
 #define MAXHEIGHT 20
+#define MINMINES 10
+#define MAXMINES 99
+static uint8_t skill,customwidth=14,customheight=10,custommines=25;
+static void ClampCustomSettings(void){}
 static uint8_t painted[30][20];
 static unsigned generations;
 static void PaintGrid(uint8_t x,uint8_t y,uint8_t v){assert(x<fwidth&&y<fheight);painted[x][y]=v;}

@@ -38,7 +38,7 @@ static uint8_t skill=1;
 static unsigned short time=999;
 #define VICTORYFX 0
 static void DrawFace(uint8_t x,uint8_t y,uint8_t v){(void)x;(void)y;(void)v;}
-static void TriggerFx(unsigned fx,unsigned volume,bool retrigger){(void)fx;(void)volume;(void)retrigger;}
+static void PceAudioPlayTrack(uint8_t song){(void)song;}
 static void LoadHighScore(uint8_t slot){(void)slot;scoreReads++;time=999;}
 static void VictoryMenu(void){scoreWrites++;}
 static void print(int x,int y,const char *s){(void)x;(void)y;(void)s;}

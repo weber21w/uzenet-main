@@ -8,7 +8,7 @@
 #define NET_ACTION(n) ((uint16_t)(n)<<10)
 #define NET_SYNC_DELAY 12u /* 200 ms at 60 video fields per second. */
 #define NET_SYNC_WAIT 0x80u
-enum {NET_MOVE,NET_REVEAL,NET_MARK,NET_CHORD,NET_NEW,NET_QUIT,NET_TIME};
+enum {NET_MOVE,NET_REVEAL,NET_MARK,NET_CHORD,NET_NEW,NET_QUIT,NET_TIME,NET_CONFIG};
 typedef struct {
 	UnMinimal serial;
 	UnPad policy;
@@ -30,13 +30,14 @@ typedef struct {
 	uint8_t start[25];
 	uint16_t firstCell;
 	bool lobbyPlaying,handoff;
+	uint8_t status;
 } SweeperNetwork;
 static SweeperNetwork net;
 static bool networkResetPending;
 static void NetworkPreviewUpdate(void);
 static void NetworkPreviewReset(void);
 static const uint8_t networkSetup[25] PROGMEM={
-	0,0,UM_START,'U','Z','S','W','P','R','0','1',2,0,0,0,
+	0,0,UM_START,'U','Z','S','W','P','R','0','1',3,0,0,0,
 	0,0,0,0,1,2,0xc2,0,0,0
 };
 
@@ -92,11 +93,11 @@ static void NetworkCapture(void){
 		return;
 	}
 	uint16_t pointer=NetworkPointer();
-	if(PadPressed(BTN_SELECT)){NetworkEnqueue(NET_ACTION(NET_QUIT));return;}
-	if(PadPressed(BTN_START)){NetworkEnqueue(NET_ACTION(NET_NEW));return;}
+	if(PadPressed(BTN_START|BTN_SELECT)){GameMenuOpen();return;}
 	if(p->device==INPUT_DEVICE_MOUSE && !p->chordState && PointerOnHudFace(p)){
-		if(p->rb && !p->oldRb) NetworkEnqueue(NET_ACTION(NET_QUIT));
-		else if(p->oldLb && !p->lb) NetworkEnqueue(NET_ACTION(NET_NEW));
+		if((p->rb && !p->oldRb) || (p->oldLb && !p->lb)){
+			if(flags&LOST) MenuReset(); else GameMenuOpen();
+		}
 		return;
 	}
 	/* Mouse dual-button chords consume both release edges, as in local play.
@@ -136,12 +137,26 @@ static void NetworkAccept(uint8_t length,uint16_t now){
 		if(net.recoveryCount!=255u) net.recoveryCount++;
 		return;
 	}
+	/* Non-deferred lobby transactions let us distinguish a live room from
+	 * missing WiFi/backend access. A WAIT never acknowledges a game action. */
+	if(reply[0]==UM_REPLY && net.policy.phase==UMP_CONNECT &&
+	   net.request[2]==UM_COMPACT_STATUS && length==7 && (reply[2]&~UM_OOB)==UM_OK){
+		net.status=reply[3];
+		if(net.status==UM_STATUS_FAILED) net.failed=true;
+		if(net.status>=UM_STATUS_WAIT_PLAYERS && net.status<=UM_STATUS_RUNNING) net.since=now;
+		net.recoveryAt=now;return;
+	}
+	if(length==3 && reply[0]==UM_REPLY && !(reply[2]&~UM_OOB)){
+		net.recoveryAt=now;
+		if(net.policy.phase==UMP_WAIT) net.retryExchange=true;
+		return;
+	}
 	ump_accept(&net.serial,&net.policy,length);
 }
 
 static void NetworkRetryExchange(uint16_t now){
 	if(!net.retryExchange || net.serial.phase!=UM_READY || net.policy.phase!=UMP_WAIT ||
-	   net.serial.pending || net.serial.length || (uint16_t)(now-net.recoveryAt)<250u) return;
+	   net.serial.pending || net.serial.length || (uint16_t)(now-net.recoveryAt)<17u) return;
 	/* A retry must never replace an unacknowledged click with a newer cursor
 	 * position, consume another queued action, or acknowledge a simulated tick. */
 	net.request[2]=UM_EXCHANGE;
@@ -149,6 +164,24 @@ static void NetworkRetryExchange(uint16_t now){
 	if(um_request(&net.serial,net.request,2)){
 		net.retryExchange=false;net.serial.since=now;
 	}
+}
+
+static void NetworkConnectPoll(uint16_t now){
+	if(net.policy.phase!=UMP_CONNECT) return;
+	if((uint16_t)(now-net.since)>=15000u){net.failed=true;return;}
+	if(net.serial.phase!=UM_READY || net.serial.pending || net.serial.length ||
+	   (uint16_t)(now-net.recoveryAt)<250u) return;
+	net.request[2]=net.request[2]==UM_COMPACT_STATUS?UM_POLL:UM_COMPACT_STATUS;
+	if(um_request(&net.serial,net.request,0)) net.serial.since=now;
+	if(!net.lobbyPlaying)
+		print(5,13,net.status==UM_STATUS_WAIT_PLAYERS?PSTR("WAITING FOR PLAYER   "):PSTR("CONNECTING TO UZENET "));
+}
+
+static void NetworkBegin(void){
+	uint8_t reuse=um_session_reusable;um_session_reusable=0;
+	ump_begin(&net.serial,&net.policy,net.start,NetworkNow(),13,2);
+	net.start[21]&=(uint8_t)~UM_DEFER;net.since=NetworkNow();
+	if(reuse) net.serial.phase=UM_READY;
 }
 
 static void NetworkPoll(void){
@@ -162,15 +195,22 @@ static void NetworkPoll(void){
 		}
 		Input();
 		soloPort=lastActivePort;coopActive=false;CopyPlayerToGlobals(soloPort);
-		if(net.playing || net.lobbyPlaying) NetworkCapture();
+		if(menuOpen) GameMenuTick();
+		else if(net.playing || net.lobbyPlaying) NetworkCapture();
 		else if(PadPressed(BTN_B|BTN_SELECT) || (mrb && !mrbwd)) net.quit=true;
 		NetworkSyncUpdate(frame);
-		DrawCursor();
+		DrawCursor();PceAudioService();
 	}
 	if((net.playing || (net.handoff && net.lobbyPlaying)) && !net.failed && !net.quit && !net.applying && !net.previewBusy && net.previewDirty)
 		NetworkPreviewUpdate();
 	if(net.failed) return;
 	uint16_t now=NetworkNow();
+	/* A cold module must sample its boot pins before entry. Keep input,
+	 * menu and the open board live throughout this two-second grace period. */
+	if(networkResetPending){
+		if((uint16_t)(now-net.recoveryAt)<2040u) return;
+		networkResetPending=false;NetworkBegin();
+	}
 	ump_poll(&net.serial,&net.policy,now,16);
 	if(net.serial.phase>=UM_ENTRY && net.serial.phase<=UM_READY)
 		UCSR0B=_BV(RXEN0)|_BV(TXEN0);
@@ -183,7 +223,7 @@ static void NetworkPoll(void){
 	}
 	if(net.serial.phase==UM_FAULT || net.policy.phase==UMP_FAILED) net.failed=true;
 	if(net.policy.phase==UMP_WAIT && (uint16_t)(now-net.since)>=15000u) net.failed=true;
-	if(!net.failed) NetworkRetryExchange(now);
+	if(!net.failed){NetworkRetryExchange(now);NetworkConnectPoll(now);}
 	/* The cycle-identical UART2 producer releases PA7 on every received byte.
 	 * Resume ONLY with an empty 63-byte ring. A concurrent RX can admit at most
 	 * two batches of 13 ESP-tail + 2 hardware bytes (30 < 63). No interrupt mask
@@ -224,7 +264,7 @@ static void DrawNetworkCursors(void){
 }
 
 static void NetworkHint(void){
-	print(1,6,inputDevice==INPUT_DEVICE_MOUSE ? PSTR("FACE L NEW R EXIT") : PSTR("START NEW  SELECT EXIT"));
+	print(1,6,inputDevice==INPUT_DEVICE_MOUSE ? PSTR("CLICK FACE FOR MENU") : PSTR("START MENU"));
 	print(25,6,net.lobbyPlaying?PSTR("OPEN  "):PSTR("      "));
 }
 
@@ -238,7 +278,7 @@ static void NetworkRestart(void){
 	net.syncState=0;
 	net.submitted=false;NetworkPreviewReset();
 	net.cursor[0]=net.cursor[1]=0;
-	NewGame();
+	NewGame();ApplyMusicSelection();
 	flags &= (uint8_t)~GUIOPEN;
 	NetworkHint();
 }
@@ -247,10 +287,22 @@ static void NetworkApplyCommands(const uint16_t inputs[2]){
 	for(uint8_t seat=0;seat<2;seat++){
 		uint16_t command=inputs[seat];
 		uint8_t action=(command>>10)&7u;
-		if(command&0x6000u || action>NET_TIME){net.failed=true;return;}
+		if(command&0x6000u){net.failed=true;return;}
 		if(action<=NET_CHORD) net.cursor[seat]=command;
 		if(action==NET_QUIT){net.quit=true;return;}
-		if(action==NET_NEW){NetworkRestart();return;}
+		if(action==NET_NEW){
+			skill=command&3u;ClampCustomSettings();NetworkRestart();return;
+		}
+		if(action==NET_CONFIG){
+			uint8_t value=(command&1023u)>>2;
+			switch(command&3u){
+			case 0: if(value>=9 && value<=MAXWIDTH) customwidth=value;else net.failed=true;break;
+			case 1: if(value>=9 && value<=MAXHEIGHT) customheight=value;else net.failed=true;break;
+			case 2: if(value>=MINMINES && value<=MAXMINES) custommines=value;else net.failed=true;break;
+			case 3: flags=(flags&~MARKS)|(value?MARKS:0);break;
+			}
+			continue;
+		}
 		if(action==NET_TIME){
 			if(seat==0 && (command&1023u)<=999u && !(flags&(LOST|WON))) seconds=command&1023u;
 			continue;
@@ -306,6 +358,11 @@ static void NetworkQuitFence(void){
 			/* The other endpoint can finish CLOSE after both reached this
 			 * barrier, before our final reply. The UART remains usable. */
 			if(n==4 && (v[2]&~UM_OOB)==UM_ERROR && (v[3]==3 || v[3]==9)) return;
+			if(n==3 && !(v[2]&~UM_OOB)){
+				while(net.serial.length){NetworkPoll();WaitVsync(1);}
+				net.request[2]=UM_BARRIER;net.request[3]=0x53;
+				if(um_request(&net.serial,net.request,1)) continue;
+			}
 			net.failed=true;return;
 		}
 		if((uint16_t)(NetworkNow()-since)>=15000u){net.failed=true;return;}
@@ -419,32 +476,33 @@ static void NetworkLobbyTick(void){
 	Draw();
 }
 
-static void NetworkGame(void){
+static void NetworkGame(bool resume){
 	/* START keeps its own immutable retry body while the open board floods. */
-	/* A failed close fence resets the module with GPIO0 released. Allow its
-	 * cold boot to complete before the next entry pulse; never pulse a module
-	 * that may still be sampling its boot pins. */
-	if(networkResetPending){
-		for(uint8_t frame=0;frame<120u;frame++){Input();DrawCursor();WaitVsync(1);}
-		networkResetPending=false;
-	}
+	PceAudioSuspendForNet();
+	/* The audio BREAK releases the endpoint too; its old cancel lease cannot
+	 * skip the physical entry handshake after UART ownership changes. */
+	um_session_reusable=0;
+	ApplyMusicSelection();
 	memset(&net,0,sizeof(net));
 	NetworkPreviewReset();
-	onlineActive=true;
+	onlineActive=true;networkBoardReady=resume;
+	if(resume){net.lobbyPlaying=true;net.seed=(flags&STARTED)?initialSeed:GetPrngNumber(0);
+		if(!net.seed) net.seed=0xace1u;net.firstCell=firstOpening;if(!(flags&STARTED)) boardRandom=net.seed;net.elapsedFrames=(uint16_t)seconds*60u;net.guard=2;}
 	net.lastVsync=GetVsyncCounter();
 	UCSR0B=0;InitUartRxBuffer();InitUartTxBuffer();
 	PORTA &= (uint8_t)~_BV(PA7);DDRA &= (uint8_t)~_BV(PA7);
 	UCSR0A=_BV(U2X0);UBRR0H=0;UBRR0L=30; /* Saved ESP baud: 115200 */
 	UCSR0C=_BV(UCSZ01)|_BV(UCSZ00);
 	memcpy_P(net.start,networkSetup,sizeof(networkSetup));
-	uint8_t reuse=um_session_reusable;um_session_reusable=0;
-	ump_begin(&net.serial,&net.policy,net.start,NetworkNow(),13,2);
-	if(reuse) net.serial.phase=UM_READY;
+	net.recoveryAt=NetworkNow();
+	if(!networkResetPending) NetworkBegin();
+	if(resume) NetworkHint();else{
 	DrawMenu(3,10,25,9);
 	print(6,11,PSTR("UZENET COOP"));
-	print(5,13,PSTR("WAITING FOR PLAYER"));
+	print(5,13,PSTR("CONNECTING TO UZENET"));
 	print(5,15,inputDevice==INPUT_DEVICE_MOUSE?PSTR("CLICK TO START PLAYING"):PSTR("A START PLAYING"));
 	print(5,17,PSTR("B OR RIGHT CLICK BACK"));
+	}
 	bool released=false;
 	while(!net.failed && !net.quit && (net.policy.phase!=UMP_ROOM || net.serial.length)){
 		NetworkPoll();
@@ -474,15 +532,17 @@ static void NetworkGame(void){
 		else{snapshot=((inputs[0]|inputs[1])&1u)!=0;source=(inputs[0]&1u)?0u:(inputs[1]&1u)?1u:0u;
 			net.lobbyPlaying=snapshot && net.seat==source;}
 	}
-	uint16_t settings=NetworkShared(skill|((uint16_t)(flags&MARKS)<<4),source);
-	if(settings&~0x0103u) net.failed=true;
-	else{skill=settings&3u;flags=(flags&~MARKS)|((settings>>4)&MARKS);}
-	uint16_t dimensions=NetworkShared(customwidth|((uint16_t)customheight<<8),source);
-	customwidth=dimensions&255u;customheight=dimensions>>8;
-	if(customwidth<9 || customwidth>MAXWIDTH || customheight<9 || customheight>MAXHEIGHT) net.failed=true;
-	uint16_t mines=NetworkShared(custommines,source);
-	if(mines<MINMINES || mines>MAXMINES) net.failed=true;
-	else{custommines=mines;ClampCustomSettings();}
+	if(!net.failed && !net.quit){
+		uint16_t settings=NetworkShared(skill|((uint16_t)(flags&MARKS)<<4),source);
+		uint16_t dimensions=NetworkShared(customwidth|((uint16_t)customheight<<8),source);
+		uint16_t mines=NetworkShared(custommines,source);
+		uint8_t width=dimensions&255u,height=dimensions>>8;
+		if(!net.failed && !net.quit){
+			if(settings&~0x0103u || width<9 || width>MAXWIDTH || height<9 || height>MAXHEIGHT || mines<MINMINES || mines>MAXMINES) net.failed=true;
+			else{skill=settings&3u;flags=(flags&~MARKS)|((settings>>4)&MARKS);
+				customwidth=width;customheight=height;custommines=mines;ClampCustomSettings();}
+		}
+	}
 	if(!net.failed && !net.quit){
 		if(snapshot){
 			/* Receiver needs the agreed dimensions before the snapshot header. */
@@ -511,12 +571,13 @@ static void NetworkGame(void){
 			if(net.overflow){print(1,6,PSTR("INPUT QUEUE FULL RETRY  "));net.overflow=false;}
 		}
 	}
+	networkBoardReady=net.playing || hadBoard;
 	bool agreedQuit=net.playing && net.quit && !net.failed;
 	net.playing=false;
 	NetworkSyncUpdate(net.lastVsync);
 	NetworkPreviewUpdate();
 	if(agreedQuit) NetworkQuitFence();
-	bool failed=net.failed;
+	bool failed=net.failed && !net.quit;
 	uint8_t cancelled=UM_CANCEL_WAIT(&net.serial, (UartUnreadCount()?0:63u),
 	                                 UartReadChar(),NetworkNow(),WaitVsync(1));
 	UCSR0B=0;onlineActive=false;
@@ -527,16 +588,53 @@ static void NetworkGame(void){
 		networkResetPending=true;
 	}
 	InitUartRxBuffer();InitUartTxBuffer();
+	menuOpen=false;
+	PceAudioResumeAfterNet();ApplyMusicSelection();
+	if(networkBoardReady){
+		boardAffectedMask=3;flags&=(uint8_t)~GUIOPEN;RedrawBoard();
+		print(1,6,failed?PSTR("OFFLINE  START MENU"):PSTR("LOCAL  START MENU"));
+		return;
+	}
 	if(failed){
 		flags |= GUIOPEN;DrawMenu(3,10,25,7);
-		print(5,12,PSTR("CONNECTION ENDED"));
-		print(5,14,PSTR("PRESS A OR CLICK"));
+		print(5,12,PSTR("NO UZENET CONNECTION"));
+		print(5,14,PSTR("A OR CLICK PLAY OFFLINE"));
 		/* Consume any held control before accepting a dismissal. */
 		bool released=false;
 		for(;;){
 			Input();DrawCursor();WaitVsync(1);
 			if(!mlb && !(padstate&(BTN_A|BTN_B|BTN_START))) released=true;
-			if(released && (PadPressed(BTN_A|BTN_B|BTN_START) || (mlb&&!mlbwd))) break;
+			if(released && (PadPressed(BTN_B) || (mrb&&!mrbwd))) break;
+			if(released && (PadPressed(BTN_A|BTN_START) || (mlb&&!mlbwd))){
+				NewGame();networkBoardReady=true;boardAffectedMask=3;
+				flags&=(uint8_t)~GUIOPEN;print(1,6,PSTR("OFFLINE  START MENU"));break;
+			}
 		}
 	}
+}
+
+static void MenuReset(void){
+	if(onlineActive){
+		if(net.count>NET_QUEUE-4u){net.overflow=true;return;}
+		NetworkEnqueue(NET_ACTION(NET_CONFIG)|(nextWidth<<2));
+		NetworkEnqueue(NET_ACTION(NET_CONFIG)|(nextHeight<<2)|1u);
+		NetworkEnqueue(NET_ACTION(NET_CONFIG)|(nextMines<<2)|2u);
+		NetworkEnqueue(NET_ACTION(NET_NEW)|nextSkill);
+	}else ResetBoard();
+}
+static void MenuOnline(void){
+	if(onlineActive) NetworkEnqueue(NET_ACTION(NET_QUIT));
+	else{NetworkGame(true);RedrawBoard();gameplayInputGuard=2;}
+}
+
+static void MenuClosed(void){
+	if(onlineActive){
+		net.previewRebase=true;net.previewDirty=true;net.guard=2;NetworkHint();
+		if(net.syncState) net.syncState=NET_SYNC_WAIT;
+		NetworkSyncUpdate(net.lastVsync);
+	}
+}
+static void MenuMarks(void){
+	if(onlineActive) NetworkEnqueue(NET_ACTION(NET_CONFIG)|((flags&MARKS)?0u:4u)|3u);
+	else flags^=MARKS;
 }

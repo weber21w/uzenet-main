@@ -118,10 +118,11 @@
 ; using a RAM tile count not being a multiple of 4.
 ;
 
+overlay_vram:
 vram:
 	.space VRAM_SIZE
 
-overlay_vram:
+/* Overlay shares the top of VRAM; no extra framebuffer. */
 #if ((SCROLLING == 0) && (OVERLAY_LINES != 0))
 	.space VRAM_TILES_H * OVERLAY_LINES
 #endif
@@ -286,8 +287,8 @@ no_ramtiles:
 #else
 
 	clr   r22              ; Fine Y scrolling (line counter within tile row)
-
-	WAIT  r17,     23
+	lds   r16, overlay_height ; 0 or 8 rows; four cycles replace padding
+	WAIT  r17,     19
 
 #endif
 
@@ -303,6 +304,10 @@ no_ramtiles:
 	; Save main section values
 
 	movw  r10,     YL      ; Main section VRAM begin
+#if (SCROLLING == 0)
+	sbrc r16,3
+	inc r11                ; split resumes at vram + 8 * 32
+#endif
 	mov   r23,     r22     ; Main section line counter within tile row (fine Y scroll)
 #if (SCROLLING != 0)
 	mov   r24,     r15     ; Y tiles to draw before wrapping
@@ -534,9 +539,17 @@ next_tile_line:
 	add   ZL,      r0
 	adc   ZH,      r1      ; ZH:ZL: Tile 0 address to start with
 
-	; Pad to match scrolling Mode 3's cycle budget
-
-	WAIT  r17,     31
+	; Pad to match scrolling Mode 3's cycle budget & arm mid-line 31.468 kHz OCR2A
+	lds   r15,     _SFR_MEM_ADDR(OCR2A) ; 2 cy (Mode 0/2: hold current HSYNC sample)
+	lds   r17,     pce_rate_2x          ; 2 cy
+	sbrs  r17,     0                    ; 1 (0 -> 5) / 2 (1 -> 6)
+	rjmp  1f                            ; 2 (0 -> 7)
+	lds   r15,     pce_mid_sample       ; 2 (1 -> 8)
+	rjmp  2f                            ; 2 (1 -> 10)
+1:	nop                                 ; 1 (0 -> 8)
+	rjmp  .                             ; 2 (0 -> 10)
+2:	ldi   r25,     13                   ; 1 cy (fire at tile 12->13, ~910 cy after Mode 1 HSYNC OCR2A)
+	WAIT  r17,     20                   ; 20 cycles (total = exact 31 cycles on BOTH paths!)
 
 	; Enter scanline loop
 
@@ -872,6 +885,81 @@ ramram_e:
 	; and 3 cycles JMP in the generated interrupt entry table before the
 	; zero pixel output).
 
+#if (SCROLLING == 0) && (RESOLUTION_EXT == 0)
+; Placed immediately above romloop so both brcc rom_mid_rom (-33w) and
+; breq rom_mid_px3 (-54w) stay well within AVR +-63 word branch range.
+rom_mid_rom:
+	lpm   r16,     Z+
+	out   PIXOUT,  r16     ; Pixel 6 (next tile is ROM)
+	add   r0,      r2      ; 1 cy
+	dec   r25              ; 1 cy (r25: 0->0xFF, preserves Carry C!)
+
+	lpm   r16,     Z+
+	out   PIXOUT,  r16     ; Pixel 7
+	adc   r1,      r3      ; 1 cy
+	movw  ZL,      r0      ; 1 cy -> fallthrough to rom_emit_px0
+
+rom_emit_px0:
+	lpm   r16,     Z+
+	out   PIXOUT,  r16     ; Next tile Pixel 0 (ROM)
+	sts   _SFR_MEM_ADDR(OCR2A), r15 ; Mid-line 31.468 kHz DAC sample (2 cy)
+
+	lpm   r16,     Z+
+	out   PIXOUT,  r16     ; Pixel 1
+	ld    r20,     Y+      ; 2 cy
+
+	lpm   r16,     Z+
+	out   PIXOUT,  r16     ; Pixel 2
+	rjmp  romloop_px3      ; 2 cy -> lpm(3)+out(1) = exact 6 cy from P2
+
+rom_mid_px3:
+	lpm   r16,     Z+
+	out   PIXOUT,  r16     ; Pixel 3
+	mul   r20,     r14     ; 2 cy
+
+	lpm   r16,     Z+
+	out   PIXOUT,  r16     ; Pixel 4
+	cpi   r20,     RAM_TILES_COUNT ; 1 cy
+	nop
+
+	lpm   r16,     Z+
+	out   PIXOUT,  r16     ; Pixel 5
+	brcc  rom_mid_rom      ; 1 (RAM) / 2 (ROM)
+	nop
+
+	lpm   r16,     Z+
+	out   PIXOUT,  r16     ; Pixel 6 (next tile is RAM)
+	add   r0,      r4      ; 1 cy
+	dec   r25              ; 1 cy (r25: 0->0xFF, preserves Carry C!)
+
+	lpm   r16,     Z+
+	out   PIXOUT,  r16     ; Pixel 7
+	adc   r1,      r5      ; 1 cy
+	movw  ZL,      r0      ; 1 cy -> fallthrough to ram_emit_px0
+
+ram_emit_px0:
+	nop
+	ld    r16,     Z+
+	out   PIXOUT,  r16     ; Next tile Pixel 0 (RAM)
+	sts   _SFR_MEM_ADDR(OCR2A), r15 ; Mid-line 31.468 kHz DAC sample (2 cy)
+	nop
+
+	ld    r16,     Z+
+	out   PIXOUT,  r16     ; Pixel 1
+	ld    r20,     Y+      ; 2 cy
+	nop
+
+	ld    r16,     Z+
+	out   PIXOUT,  r16     ; Pixel 2
+	mul   r20,     r14     ; 2 cy
+	nop
+
+	ld    r16,     Z+
+	out   PIXOUT,  r16     ; Pixel 3
+	nop
+	rjmp  ramloop_px4      ; 2 cy -> ld(2)+out(1) = exact 6 cy from P3
+#endif
+
 romloop:
 	lpm   r16,     Z+
 	out   PIXOUT,  r16     ; Pixel 6
@@ -888,7 +976,10 @@ romloop:
 romloop_px0:
 	lpm   r16,     Z+
 	out   PIXOUT,  r16     ; Pixel 0
-#if (RESOLUTION_EXT == 0)
+#if (SCROLLING == 0) && (RESOLUTION_EXT == 0)
+	dec   r25              ; Tile countdown for mid-line OCR2A
+	nop
+#elif (RESOLUTION_EXT == 0)
 	rjmp  .
 #else
 	nop
@@ -897,7 +988,7 @@ romloop_px0:
 	lpm   r16,     Z+
 	out   PIXOUT,  r16     ; Pixel 1
 #if (SCROLLING == 0)
-	ld    r20,     Y+      ; Load next tile ID from VRAM
+	ld    r20,     Y+      ; Load next tile ID from VRAM (preserves SREG Z!)
 #else
 	ld    r20,     Y       ; Load next tile ID from VRAM
 #endif
@@ -906,7 +997,8 @@ romloop_px0:
 	out   PIXOUT,  r16     ; Pixel 2
 #if (SCROLLING == 0)
 #if (RESOLUTION_EXT == 0)
-	rjmp  .
+	breq  rom_mid_px3      ; Tile 16 -> emit mid-line OCR2A on next tile's Pixel 0
+	nop
 #else
 	nop
 #endif
@@ -917,6 +1009,7 @@ romloop_px0:
 #endif
 #endif
 
+romloop_px3:
 	lpm   r16,     Z+
 	out   PIXOUT,  r16     ; Pixel 3
 	mul   r20,     r14     ; r14 = Width * Height
@@ -955,13 +1048,17 @@ ramloop_px0:
 #else
 	ld    r20,     Y       ; Load next tile ID from VRAM
 #endif
-#if (RESOLUTION_EXT == 0)
+#if (SCROLLING == 0) && (RESOLUTION_EXT == 0)
+	dec   r25              ; Tile countdown for mid-line OCR2A
+#elif (RESOLUTION_EXT == 0)
 	nop
 #endif
 
 	ld    r16,     Z+
 	out   PIXOUT,  r16     ; Pixel 1
-#if (SCROLLING == 0)
+#if (SCROLLING == 0) && (RESOLUTION_EXT == 0)
+	breq  ram_mid_px2      ; Tile 16 -> emit mid-line OCR2A on Pixel 2
+#elif (SCROLLING == 0)
 	nop
 #else
 	subi  YL,      0xF8    ; Add 8 to VRAM address low
@@ -980,6 +1077,7 @@ ramloop_px0:
 	out   PIXOUT,  r16     ; Pixel 3
 	lpm   r16,     Z       ; Dummy load (nop)
 
+ramloop_px4:
 	ld    r16,     Z+
 	out   PIXOUT,  r16     ; Pixel 4
 	cpi   r20,     RAM_TILES_COUNT ; Is tile in RAM or ROM? (RAM tiles have indexes < RAM_TILES_COUNT)
@@ -989,6 +1087,7 @@ ramloop_px0:
 	nop
 #endif
 
+ramloop_px5:
 	ld    r16,     Z+
 	out   PIXOUT,  r16     ; Pixel 5
 	brcc  ramloop_tr       ; ROM tiles: transfer to ROM loop
@@ -1022,6 +1121,28 @@ ramloop_tr:
 	out   PIXOUT,  r16     ; Pixel 7, Timer1 OVF IT hits after this when no scrolling
 	rjmp  romloop_px0
 
+#if (SCROLLING == 0) && (RESOLUTION_EXT == 0)
+; =========================================================================
+; Exact 6-cycle/pixel mid-scanline OCR2A handlers (Tile 16 -> Tile 17)
+; =========================================================================
+ram_mid_px2:
+	nop                    ; +2 (breq) +1 (nop) +2 (ld) +1 (out) = 6 cy from P1
+	ld    r16,     Z+
+	out   PIXOUT,  r16     ; Pixel 2
+	sts   _SFR_MEM_ADDR(OCR2A), r15 ; Mid-line 31.468 kHz DAC sample (2 cy)
+	nop
+
+	ld    r16,     Z+
+	out   PIXOUT,  r16     ; Pixel 3
+	mul   r20,     r14     ; 2 cy
+	nop
+
+	ld    r16,     Z+
+	out   PIXOUT,  r16     ; Pixel 4
+	cpi   r20,     RAM_TILES_COUNT ; 1 cy
+	rjmp  ramloop_px5      ; 2 cy -> ld(2)+out(1) = exact 6 cy from P4
+#endif
+
 
 
 
@@ -1050,11 +1171,15 @@ CopyFlashTile:
 	add XL,r0
 	adc XH,r1
 
-	;copy data (fastest possible)
-.rept TILE_HEIGHT*TILE_WIDTH
+	;copy data (4-byte unrolled loop to save ~464 B Flash)
+	ldi r18,(TILE_HEIGHT*TILE_WIDTH)/4
+1:
+.rept 4
 	lpm r1,Z+
 	st X+,r1
 .endr
+	dec r18
+	brne 1b
 	clr r1
 	ret
 
@@ -1082,11 +1207,15 @@ CopyRamTile:
 	add XL,r0
 	adc XH,r1
 
-	;copy data (fastest possible)
-.rept TILE_HEIGHT*TILE_WIDTH
+	;copy data (4-byte unrolled loop)
+	ldi r18,(TILE_HEIGHT*TILE_WIDTH)/4
+1:
+.rept 4
 	ld r1,Z+
 	st X+,r1
 .endr
+	dec r18
+	brne 1b
 	clr r1
 	ret
 
@@ -1271,37 +1400,19 @@ x_check_end:
 	add   XL,      r0
 	adc   XH,      r1      ; dest += (dy * TILE_WIDTH)
 
-	sbrc  r23,     SPRITE_FLIP_Y_BIT
-	subi  ZL,      lo8(-(TILE_WIDTH * (TILE_HEIGHT - 1)))
-	sbrc  r23,     SPRITE_FLIP_Y_BIT
-	sbci  ZH,      hi8(-(TILE_WIDTH * (TILE_HEIGHT - 1)))
-
 	mov   r1,      r18     ; yspan = temp
 
 	rjmp  y_check_end
 
 y_2nd_tile:
 
-	mov   r1,      r19     ; temp = dy - 1
-	dec   r1
-	sbrs  r23,     SPRITE_FLIP_Y_BIT
-	mov   r1,      r18     ; temp = TILE_HEIGHT - dy
-	mul   r22,     r1      ; src += (temp * TILE_WIDTH)
+	mul   r22,     r18     ; src += ((TILE_HEIGHT - dy) * TILE_WIDTH)
 	add   ZL,      r0
 	adc   ZH,      r1
 
 	mov   r1,      r19     ; yspan = dy
 
 y_check_end:
-
-	/*
-	if ((flags & SPRITE_FLIP_Y) != 0U){
-		srcXdiff -= (TILE_WIDTH * 2);
-	}
-	*/
-
-	sbrc  r23,     SPRITE_FLIP_Y_BIT
-	sbiw  r24,     (TILE_WIDTH * 2)
 
 	/*
 	if ((flags & SPRITE_FLIP_X) == 0U){
@@ -1311,7 +1422,6 @@ y_check_end:
 		destXdiff = TILE_WIDTH + (xspan - 1);
 		step = -1;
 	}
-	; destXdiff is calculated negated for an optimization in the loop
 	*/
 
 	sbrc  r23,     SPRITE_FLIP_X_BIT
@@ -1336,66 +1446,24 @@ x_diff_xf:
 
 x_diff_end:
 
-	/*
-	for (y2 = 0U; y2 < yspan; y2++){
-		for (x2 = 0U; x2 < xspan; x2++){
-			px = pgm_read_byte(src);
-			src ++;
-			if(px != TRANSLUCENT_COLOR){
-				*dest = px;
-			}
-			dest += step;
-		}
-		src += srcXdiff;
-		dest += destXdiff;
-	}
-	*/
-	;     r19 = translucent color
-	;  r1:r20 = yspan:xspan
-	; r23:r22 = step
-	;     r21 = destXdiff (negated)
-	;       X = dest
-	; r25:r24 = srcXdiff
-	;       Z = src
-	;
-	; dest += step; is omitted for the last X iteration, compensated with
-	; destXdiff.
-	; destXdiff is negated to allow for using sub instead of add, so subi
-	; can be used to subtract high byte.
-
 	ldi   r19,     TRANSLUCENT_COLOR
-
 	mov   r0,      r20     ; xspan
-	lsr   r20
-#if (SPRITE_RAM_ENABLE != 0)
-	brts  bsp_ramloop      ; T flag set: RAM loop, clear: ROM loop
-#endif
-	brcc  x_loop1          ; ROM sprite loop entry
-	breq  x_loopx
 
-x_loop0:
+y_loop_start:
+	mov   r20,     r0      ; xspan
+x_loop_one:
 	lpm   r18,     Z+      ; px = pgm_read_byte(src); src ++;
 	cpse  r18,     r19     ; if (px != TRANSLUCENT_COLOR)
 	st    X,       r18     ; *dest = px
+	dec   r20
+	breq  x_loop_row_end
 	add   XL,      r22     ; dest += step;
 #if (RT_ALIGNED == 0)
 	adc   XH,      r23
 #endif
-x_loop1:
-	lpm   r18,     Z+      ; px = pgm_read_byte(src); src ++;
-	cpse  r18,     r19     ; if (px != TRANSLUCENT_COLOR)
-	st    X,       r18     ; *dest = px
-	add   XL,      r22     ; dest += step;
-#if (RT_ALIGNED == 0)
-	adc   XH,      r23
-#endif
-	subi  r20,     1
-	brne  x_loop0
-x_loopx:
-	lpm   r18,     Z+      ; px = pgm_read_byte(src); src ++;
-	cpse  r18,     r19     ; if (px != TRANSLUCENT_COLOR)
-	st    X,       r18     ; *dest = px
+	rjmp  x_loop_one
 
+x_loop_row_end:
 	dec   r1
 	breq  loop_e
 
@@ -1405,12 +1473,7 @@ x_loopx:
 #if (RT_ALIGNED == 0)
 	sbci  XH,      0xFF
 #endif
-
-	mov   r20,     r0      ; xspan
-	lsr   r20
-	brcc  x_loop1
-	brne  x_loop0
-	rjmp  x_loopx
+	rjmp  y_loop_start
 
 loop_e:
 

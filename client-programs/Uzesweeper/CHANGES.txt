@@ -1,13 +1,36 @@
+R7: preserving menus, graceful offline play and optional coprocessor audio
+-------------------------------------------------------------------------
+* Start/Select or the face opens one complete, nonblocking menu. The former
+  FACE L NEW R EXIT shortcuts are removed. Only Reset Field or restarting a
+  lost field resets it. Difficulty/custom settings are staged for Reset.
+* Online menu pages keep servicing transport and canonical partner moves;
+  closing them redraws current cells and refreshes the delayed SYNC indicator.
+  Question-mark changes, custom configuration and resets are shared commands.
+* Online entry from a local board and online exit preserve its field. A failed
+  connection preserves an already-started board for offline play. Initial
+  failure offers offline play/Back. Cold-reset waiting no longer blocks input.
+* The lobby queries compact connection status, distinguishes connecting/waiting,
+  and times out a stalled connection without timing out an empty healthy room.
+  WAIT retries retain immutable submitted samples. Wire compatibility is 3.
+* Copied the user's SokobanWorld PCE driver, native mixer, copro streaming VM
+  and supplied music bank. Copro is optional and auto-detected; online UART use
+  temporarily selects AVR audio. Explicit reset resumes the selected music.
+* All runtime audio/VM assets are appended to one padded UZE with dependency=.
+  The bank is discovered inside the game's UZE in the SD root; no sidecars.
+* RAM tiles reduced from 17 to 9 for the two cursors. The title shares gameplay
+  font tiles through a split-table renderer and losslessly deduplicates its logo;
+  the gameplay background map is losslessly RLE encoded. Hidden debug overlay
+  code is excluded from release builds. Font indices no longer depend on the
+  number of reserved RAM tiles. Online/co-op wins still never write EEPROM.
+
+Earlier release history follows.
+
 Uzesweeper r6 - playable waiting and late join (2026-12-26)
 ---------------------------------------------------------
 - Fix unsupported waiting-dialog punctuation and add START PLAYING.
 - Preserve the open board, marks, timer and PRNG when a second console joins.
 - Keep host input previews responsive during the compressed board transfer.
 - Retain solo EEPROM records; online/co-op scores stay session-only.
-
-Uzesweeper r5 - clean title footer (2026-12-20)
-----------------------------------------------
-- Remove the two bottom title instruction lines; retain mode choices and caption.
 
 Uzesweeper r4 - direct title mode selection (2026-12-20)
 -------------------------------------------------------

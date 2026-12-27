@@ -1,3 +1,31 @@
+R7 CURRENT BEHAVIOR (wire compatibility 3; both consoles need r7)
+================================================================
+Start/Select or the face opens the complete game menu. Resume, settings and
+menu pages preserve the field and keep transport/partner moves running. Reset
+Field sends three staged custom settings followed by an explicit shared reset.
+Next Level and Custom Size do not reset the current field. Question Mark changes
+are synchronized. Leave Online preserves the field for local play. Joining
+Online from the local menu preserves its original generation seed/opening too.
+
+A missing/failed connection keeps an existing board playable offline; with no
+board, the failure dialog offers offline play or Back. The waiting dialog's Start
+Playing remains usable during connection attempts and cold-module boot grace.
+Compact status distinguishes Connecting from Waiting for Player. A stalled
+connection has a 15-second budget, refreshed by a healthy waiting-room status.
+The lobby uses nondeferred START/POLL/status requests; gameplay WAITs retry the
+same immutable sample under fresh tags without granting simulation steps.
+
+The optional copro and UzeNet share UART0. Online entry releases copro streaming,
+selects 115200 baud and the native five-channel PCE mixer; exit restores/probes
+the local audio backend. The 224-cycle HSYNC mixer uses persistent 64/16-byte
+rings and releases PA7 on every received byte. Foreground resumes only on an
+empty RX ring. Neither audio nor networking borrows sprite RAM.
+
+The deployed download is one padded UZE containing its appended PCE5 bank and
+VM. Copy only the UZE to the SD root. Online/co-op scores never write EEPROM.
+See README.md for current controls and tests. Earlier implementation/release
+notes below describe their original versions and may show superseded shortcuts.
+
 Uzesweeper online co-op
 ======================
 
@@ -301,7 +329,7 @@ The initial join transfers the existing board; it does not start a new round.
 The board, protected opening, marks, questions, loss decorations, safe counter,
 shared seed/PRNG and elapsed time are preserved. Host clicks during handoff are
 presented immediately and queued in the existing bounded FIFO, then confirmed
-on both boards. The canonical timer pauses during that one-time transfer; a percentage shows progress.
+on both boards. The canonical timer pauses during that one-time transfer.
 
 The initial handoff uses acknowledged EXCHANGE words. A seed/protected opening
 reproduces the minefield, and cell states use either runs or packed two-bit

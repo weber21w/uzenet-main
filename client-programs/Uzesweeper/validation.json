@@ -1,42 +1,82 @@
 {
   "passed": true,
-  "version": "2026-12-26 r6",
-  "rom_sha256": "ea9c16986a2d94252d59d208980de3122f6e729174b1bc64bdbe62730478a48b",
-  "program_bytes": 61388,
-  "static_ram_bytes": 3558,
-  "stack_link_margin_bytes": 538,
-  "added_net_ram_bytes": 29,
-  "uze_bytes": 90325,
-  "payload_bytes": 28373,
+  "version": "2026-12-26 r7",
+  "rom_sha256": "0920583e374a953226753192f2699da00c733c8de85c9b3a7c0d1e1a142ef2ef",
+  "program_bytes": 61132,
+  "static_ram_bytes": 3518,
+  "stack_link_margin_bytes": 578,
+  "uze_bytes": 79851,
+  "payload_bytes": 17899,
+  "wire_compatibility": 3,
   "package_integrity": "passed",
   "standalone_build_byte_identical": true,
-  "native_checks": {
+  "host_checks": {
+    "actual_board_and_chord_cases": 18000,
+    "preview_models": 4000,
     "snapshot_round_trips": 2240,
-    "both_codecs_and_source_seats": "passed",
-    "pre_opening_active_won_lost_boards": "passed",
-    "online_coop_skip_eeprom_solo_scores_enabled": "passed",
-    "handoff_input_preview_sync_and_rebind": "passed",
-    "preview_and_cache_oracles": "passed",
-    "full_make_test": "passed"
+    "input_capture": "passed",
+    "rebind_and_sync": "passed",
+    "online_coop_no_eeprom": "passed",
+    "mixer_all_path_cycle_verification": "passed",
+    "menu_string_termination": "passed"
   },
-  "gameplay_candidate_checks": {
-    "rom_sha256": "45a51726c17f471a2efe6d7b85051859ee3dcbf1bf8164c82a4d154e95af6e28",
-    "latejoin": "passed",
-    "exact_preserved_board_and_pending_handoff_inputs": "passed",
-    "normal_delay_outage_restart": "passed",
-    "matched_committed_states": 72,
-    "difference_from_release": "Release adds transfer percentage display and retains host control capture from the beginning of handoff; published-catalog tests are pending."
+  "public_gameplay": {
+    "passed": true,
+    "report": "verification/public-browser-r7/result.json",
+    "supporting_rom_sha256": "52633603be4dc4b955c2d15d855c18c955a4699b965162bd1ea41581ff3d063d",
+    "exact_matching_checkpoints": 119,
+    "actions": 23,
+    "max_observed_feedback_fields": 3,
+    "menu_open_while_peer_plays_fields": 960
   },
-  "scope": "Current ROM: native sanitizer/oracle checks, byte-identical standalone build, two published-catalog browser clients preserving an open board and queued handoff actions through delayed/dropped delivery, plus full delayed/outage/restart/quit regression. Physical-console timing remains unqualified.",
-  "public_browser": "passed",
-  "public_browser_report": "verification/public-browser-r6-published/result.json",
-  "public_latejoin": "passed",
-  "public_latejoin_report": "verification/public-latejoin-r6-published/result.json",
-  "catalog_id": 51,
-  "published_rom_sha256": "ea9c16986a2d94252d59d208980de3122f6e729174b1bc64bdbe62730478a48b",
-  "matched_public_regression_states": 56,
-  "matched_public_latejoin_states": 13,
-  "handoff_delivery_hold_ms": 1509,
-  "handoff_dropped_packets": 1,
-  "handoff_packets_released": 210
+  "packet_outage": {
+    "passed": true,
+    "report": "verification/packet-outage-r7/result.json",
+    "cycles": 8,
+    "actions": 33,
+    "max_observed_feedback_fields": 3
+  },
+  "late_join": {
+    "passed": true,
+    "report": "verification/public-latejoin-r7/result.json",
+    "matching_checkpoints": 17,
+    "dropped_packets": 1,
+    "preserved_board_timer_and_handoff_actions": true
+  },
+  "rejoin": {
+    "passed": true,
+    "report": "verification/public-rejoin-r7/result.json",
+    "cycles": 2,
+    "browser_guest_reconnect_used": true
+  },
+  "native_menu_audio": {
+    "passed": true,
+    "report": "verification/menu-audio-r7/result.json",
+    "cases": 6,
+    "both_mouse_ports": true,
+    "copro_and_avr": true,
+    "failed_connection_preserves_board": true
+  },
+  "measured_audio": {
+    "passed": true,
+    "report": "verification/audio-output-r7/result.json",
+    "avr_hz": 15734,
+    "copro_hz": 31468
+  },
+  "final_changes_since_full_gameplay_test": "The final handoff fix invalidates the cached reusable network session after audio releases UART; repeated reconnects passed on f3200dcf76f9019e18b5c4448543f89a348466089a175c13b733b73f39e05ffc. The distributed image then changes only one menu-label byte from S to NUL at UZE offset 1691, plus its header CRC; executable code and all data/assets otherwise match that tested reconnect/audio build. Final rendered-menu and package checks passed.",
+  "test_harness": "Delayed packet callbacks now recheck the outage hold at actual delivery. Earlier invalid outage attempts are not counted. The browser rAF observer permits one extra sample field (limit 4); the verified main and eight-outage reports observed at most 3.",
+  "scope": "Emulator and host verification; physical-console timing remains unqualified.",
+  "published_catalog_id": 51,
+  "published_catalog_version": "2026-12-26 r7",
+  "published_rom_sha256": "0920583e374a953226753192f2699da00c733c8de85c9b3a7c0d1e1a142ef2ef",
+  "published_browser_test": "passed",
+  "published_browser_report": "verification/public-r7-published/result.json",
+  "published_audio_bank_ready": true,
+  "published_matching_checkpoints": 16,
+  "published_handoff_packet_hold": {
+    "wall_ms": 1506,
+    "dropped_packets": 1,
+    "released_packets": 197
+  },
+  "published_feedback_max_fields": 3
 }

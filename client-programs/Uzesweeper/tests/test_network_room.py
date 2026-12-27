@@ -23,6 +23,8 @@ from uzenet_local import LocalNetwork
 from test_uzenet_room import port
 from cuzebox_api import CUzeBoxApi
 symbols={v[-1]:int(v[0],16)&65535 for line in subprocess.check_output(['avr-nm','-n',str(ROOT/'default/uzesweeper.elf')],text=True).splitlines() if len(v:=line.split())==3}
+import re
+symbols.update({re.sub(r'\.lto_priv\.\d+$','',k):v for k,v in list(symbols.items())})
 a.output.mkdir(parents=True,exist_ok=True)
 network=LocalNetwork(a.uzenet,a.output/'services')
 processes=[];apis=[];logs=[];stack_ranges=[]
@@ -43,12 +45,19 @@ def mem(api,name,n=1,offset=0):
 
 def batch(frames=10,buttons=(0,0)):
     for i,api in enumerate(apis):
-        command(api,f'SET_INPUT 0 {buttons[i]} {frames}')
+        command(api,f'PACKET_INPUT 0 {buttons[i]} 16')
         command(api,f'RUN_FRAMES {frames}')
     for api in apis:api.wait_run_complete(20)
 
 def press(buttons,frames=3):
     batch(frames,buttons);batch(3)
+
+def menu_choice(index,row):
+    buttons=[0,0];buttons[index]=8;press(tuple(buttons));batch(6)
+    assert mem(apis[index],'menuOpen')[0]
+    for _ in range(row):
+        buttons[index]=32;press(tuple(buttons))
+    buttons[index]=256;press(tuple(buttons));batch(10)
 
 def cell(data,x,y):
     v=data[(x//2)*20+y]
@@ -86,7 +95,7 @@ def stack_margins():
     return margins
 
 def solo(index,frames,buttons=0):
-    api=apis[index];command(api,f'SET_INPUT 0 {buttons} {frames}')
+    api=apis[index];command(api,f'PACKET_INPUT 0 {buttons} 16')
     command(api,f'RUN_FRAMES {frames}');api.wait_run_complete(20)
 
 def drawn(api,x,y):
@@ -94,14 +103,14 @@ def drawn(api,x,y):
     tx=1+(x+mem(api,'xoff')[0])*scale;ty=7+(y+mem(api,'yoff')[0])*scale
     offset=ty*32+tx
     value=mem(api,'vram',1,offset)[0]
-    if value<17:
+    if value<9:
         saved=mem(api,'ram_tiles_restore',3,value*3)
         assert int.from_bytes(saved[:2],'little')==symbols['vram']+offset
         value=saved[2]
     return value
 
 def expected_tile(api,value):
-    return 17+30+(60+value if mem(api,'flags')[0]&64 else value*4)
+    return 9+30+(60+value if mem(api,'flags')[0]&64 else value*4)
 
 def screenshot(api,path):
     info=command(api,'SCREENSHOT_CAPTURE');data=bytearray()
@@ -188,13 +197,13 @@ try:
     # Queue a mark while the peer cannot grant it, then move away. Its
     # eventual target must be the click's cell, not the later pointer cell.
     for mask in (1,0):
-        command(apis[0],f'SET_INPUT 0 {mask} 3');command(apis[0],'RUN_FRAMES 3');apis[0].wait_run_complete(20)
+        command(apis[0],f'PACKET_INPUT 0 {mask} 16');command(apis[0],'RUN_FRAMES 3');apis[0].wait_run_complete(20)
     assert cell(mem(apis[0],'viewfield',300),*target)==0,'Unagreed mark changed canonical cells'
     assert drawn(apis[0],*target)==expected_tile(apis[0],13),'Flag preview did not draw while peer paused'
     report['instant_flag']=True
     before=mem(apis[0],'players',2)
     direction=128 if target[0]+1<w else 64
-    command(apis[0],f'SET_INPUT 0 {direction} 3')
+    command(apis[0],f'PACKET_INPUT 0 {direction} 16')
     command(apis[0],'RUN_FRAMES 3');apis[0].wait_run_complete(20)
     after=mem(apis[0],'players',2)
     assert before!=after,('Local pointer stalled',before,after)
@@ -216,7 +225,7 @@ try:
     assert mem(apis[0],'viewfield',300)==mem(apis[1],'viewfield',300)
     assert mem(apis[0],'safeRemaining',2)==mem(apis[1],'safeRemaining',2)
     old=mem(apis[0],'field',300)
-    press((8,0));batch(100)
+    menu_choice(0,1);batch(100)
     assert not any(mem(api,'flags')[0]&4 for api in apis),'Restart failed'
     assert all(int.from_bytes(mem(api,'safeRemaining',2),'little')==w*h-mem(api,'nummines')[0] for api in apis)
     press((0,256));batch(100)
@@ -226,7 +235,7 @@ try:
     report['restart']=True
     # Graceful synchronized SELECT -> local game on both.
     for api in apis:command(api,"SERIAL_TRACE ON")
-    press((4,0));batch(100)
+    menu_choice(0,2);batch(100)
     assert all(not mem(api,'onlineActive')[0] for api in apis),debug()
     report['leave']=True
     report['cancel_fence']=[mem(api,'um_session_reusable')[0] for api in apis]
@@ -234,7 +243,7 @@ try:
         (a.output/f'leave-trace-{i}.json').write_text(json.dumps(command(api,'SERIAL_TRACE READ 0 2048')))
     # A transport fault may require the bounded GPIO0-safe reset fallback.
     # Both paths must subsequently admit a real new game.
-    press((8,8));batch(50);press((32,32));press((32,32));press((256,256))
+    menu_choice(0,2);menu_choice(1,2)
     for _ in range(300):
         batch(10)
         if all(mem(api,'net',1,87)[0] for api in apis):break
@@ -249,9 +258,9 @@ try:
     command(apis[0],'RUN_FRAMES 1400');apis[0].wait_run_complete(30)
     assert not mem(apis[0],'onlineActive')[0],'Disconnect wait did not time out'
     assert not mem(apis[0],'preview',1,104)[0],'Disconnect retained unconfirmed presentation'
-    assert mem(apis[0],'flags')[0]&32,'Expected connection-ended dialog'
-    command(apis[0],'SET_INPUT 0 256 3');command(apis[0],'RUN_FRAMES 30');apis[0].wait_run_complete(20)
-    command(apis[0],'SET_INPUT 0 0 3');command(apis[0],'RUN_FRAMES 5');apis[0].wait_run_complete(20)
+    assert not(mem(apis[0],'flags')[0]&32),'Disconnected board must remain playable'
+    command(apis[0],'PACKET_INPUT 0 256 16');command(apis[0],'RUN_FRAMES 30');apis[0].wait_run_complete(20)
+    command(apis[0],'PACKET_INPUT 0 0 16');command(apis[0],'RUN_FRAMES 5');apis[0].wait_run_complete(20)
     assert not mem(apis[0],'onlineActive')[0]
     report['disconnect_recovery']=True
     report['passed']=True

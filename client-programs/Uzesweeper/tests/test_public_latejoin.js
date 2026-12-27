@@ -15,8 +15,10 @@ function boardOnly(w){const {seconds,lobby,handoff,playing,...board}=w;return bo
  if(!process.env.UZSW_BROWSER_ROM){const response=await fetch(new globalThis.URL('/api/roms',URL));assert(response.ok);catalogGame=(await response.json()).roms.find(g=>g.room_rom_id==='UZSWPR01');assert(catalogGame);assert.equal(catalogGame.sha256,report.rom_sha256);report.catalog={id:catalogGame.id,title:catalogGame.title,version:catalogGame.version,sha256:catalogGame.sha256};report.rom_load_method='actual game-library dropdown and Load selected game button';}
  browser=await driver.chromium.launch({executablePath:process.env.UZSW_CHROMIUM,headless:true,args:['--no-sandbox','--mute-audio','--disable-dev-shm-usage','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});report.browser=await browser.version();
  await boot(0,rom);await fields(pages[0],40);
+ report.published_audio=await pages[0].evaluate(()=>{const s=swSymbols,b=a=>Module._web_read_sram(a);return {ready:b(s.pce_ready),mode:b(s.pce_mix_mode)};});
+ assert.equal(report.published_audio.ready,1,'Published catalog load must expose the embedded audio bank on virtual SD');
  const waiting=await pages[0].evaluate(()=>{const b=a=>Module._web_read_sram(a),s=swSymbols;return {title:Array.from({length:11},(_,i)=>b(s.vram+11*32+6+i)),back:Array.from({length:21},(_,i)=>b(s.vram+17*32+5+i))};});
- const textTiles=text=>Array.from(text,c=>c===' '?148:c.charCodeAt(0)+97);
+ const textTiles=text=>Array.from(text,c=>c===' '?22:c.charCodeAt(0)+89);
  assert.deepEqual(waiting.title,textTiles('UZENET COOP'));assert.deepEqual(waiting.back,textTiles('B OR RIGHT CLICK BACK'));
  await pages[0].screenshot({path:path.join(OUT,'waiting.png')});report.waiting_text=waiting;
  await tap(pages[0],'s');await pages[0].waitForFunction(()=>Module._web_read_sram(swSymbols.net+132)===1&&!swState().playing,null,{timeout:10000});await fields(pages[0],6);
@@ -54,7 +56,7 @@ function boardOnly(w){const {seconds,lobby,handoff,playing,...board}=w;return bo
   const safe=await pages[i].evaluate(()=>swFind(true));assert(safe);await local(i,safe.slice(0,2),safe[2],'s','paired-delayed-reveal',true);await settle(safe.slice(0,2),safe[2]);
  }
  report.matching_committed_checkpoints=await checkHistory('late-join-delayed');
- for(const p of pages)await p.evaluate(()=>{swFault.delayMs=0;});await tap(pages[0],'Space');for(const p of pages)await p.waitForFunction(()=>!swState().online,null,{timeout:20000});report.clean_leave=true;
+ for(const p of pages)await p.evaluate(()=>{swFault.delayMs=0;});await menuChoice(pages[0],2);for(const p of pages)await p.waitForFunction(()=>!swState().online,null,{timeout:20000});report.clean_leave=true;
  const final=await Promise.all(pages.map(world));assert.deepEqual(boardOnly(final[0]),boardOnly(final[1]));assert.equal(final[0].seconds,final[1].seconds);
  report.final_worlds=final;assert.equal(report.errors.length,0);report.passed=true;console.log('PASS public late join, delayed paired inputs and shared leave');
  }finally{

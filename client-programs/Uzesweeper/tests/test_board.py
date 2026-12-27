@@ -44,7 +44,9 @@ static uint16_t safeRemaining;
 static uint8_t boardAffectedMask,mgridx,mgridy;
 static void Win(void){flags|=WON;}
 static void Loss(void){flags|=LOST;}
-static uint32_t boardRandom;
+static uint32_t boardRandom,initialSeed;
+static uint16_t firstOpening;
+static bool menuOpen;
 static bool onlineActive=true;
 static union {uint16_t search[108];} scratch;
 static unsigned polls,waits,tiles;

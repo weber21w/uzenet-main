@@ -44,7 +44,7 @@ int main(void){
     setup();net.serial.length=6;NetworkAccept(4,1000);
     assert(net.retryExchange&&net.recoveryCount==1&&net.policy.phase==UMP_WAIT&&net.serial.phase==UM_READY);
     NetworkRetryExchange(1250);assert(!requests&&net.serial.tag==7); // Partial retry body still borrowed.
-    net.serial.length=0;NetworkRetryExchange(1249);assert(!requests);
+    net.serial.length=0;NetworkRetryExchange(1016);assert(!requests);
     net.serial.pending=1;NetworkRetryExchange(1250);assert(!requests);net.serial.pending=0;
     net.queue[2]=0xbeef;NetworkRetryExchange(1250);
     assert(requests==1&&!net.retryExchange&&net.serial.tag==8&&net.serial.since==1250);
@@ -55,8 +55,8 @@ int main(void){
     net.serial.pending=net.serial.length=0;net.serial.rx.data[2]=UM_OK;
     net.policy.all_bytes=4;NetworkAccept(7,1600);assert(net.policy.phase==UMP_RUN&&net.serial.phase==UM_READY);
     setup();net.serial.tag=255;net.recoveryCount=255;net.serial.rx.data[2]=UM_ERROR|UM_OOB;
-    NetworkAccept(4,65500);NetworkRetryExchange((uint16_t)(65500u+249u));assert(!requests);
-    NetworkRetryExchange((uint16_t)(65500u+250u));assert(requests==1&&net.serial.tag==0&&net.recoveryCount==255);
+    NetworkAccept(4,65500);NetworkRetryExchange((uint16_t)(65500u+16u));assert(!requests);
+    NetworkRetryExchange((uint16_t)(65500u+17u));assert(requests==1&&net.serial.tag==0&&net.recoveryCount==255);
     setup();net.serial.rx.data[3]=4;NetworkAccept(4,1000);assert(net.policy.phase==UMP_FAILED&&net.serial.phase==UM_FAULT&&!net.retryExchange);
     setup();net.policy.phase=UMP_CONNECT;NetworkAccept(4,1000);assert(net.policy.phase==UMP_FAILED&&!net.retryExchange);
     setup();net.playing=false;NetworkAccept(4,1000);assert(net.policy.phase==UMP_FAILED&&!net.retryExchange);

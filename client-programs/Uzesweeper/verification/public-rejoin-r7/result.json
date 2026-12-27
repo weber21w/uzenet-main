@@ -1,0 +1,800 @@
+{
+  "passed": true,
+  "public_url": "https://uzenet.us/try/",
+  "rom_url": "https://uzenet.us/downloads/uzesweeper-20261226-r7/uzesweeper.uze",
+  "rom_sha256": "f3200dcf76f9019e18b5c4448543f89a348466089a175c13b733b73f39e05ffc",
+  "input_method": "ordinary browser keyboard events; read-only AVR SRAM diagnostics",
+  "game_state_modified": false,
+  "browser_overlay_candidate": false,
+  "local_candidate_rom": true,
+  "cached_openings": [
+    {
+      "console": 0,
+      "target": [
+        15,
+        10
+      ],
+      "predicted": {
+        "valid": true,
+        "seed": [
+          228,
+          116,
+          188,
+          211
+        ],
+        "after": [
+          47,
+          100,
+          115,
+          162
+        ],
+        "cell": 335,
+        "width": 30,
+        "height": 20,
+        "mines": 99
+      },
+      "confirmed": [
+        47,
+        100,
+        115,
+        162
+      ],
+      "consumed": true
+    }
+  ],
+  "sync_checks": [],
+  "actions": [
+    {
+      "scenario": "opening",
+      "console": 0,
+      "target": [
+        15,
+        10
+      ],
+      "value": 1,
+      "local_video_fields": 1,
+      "local_feedback_ms": 20.6,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 5,
+      "endpoint_frame_at_feedback": 5,
+      "queued_actions": 1,
+      "preview_busy": true,
+      "sync": {
+        "state": 128,
+        "since": 907,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          22,
+          22,
+          22,
+          22,
+          22,
+          22
+        ]
+      }
+    },
+    {
+      "scenario": "rejoin-flag-0",
+      "console": 0,
+      "target": [
+        13,
+        11
+      ],
+      "value": 13,
+      "local_video_fields": 2,
+      "local_feedback_ms": 33.2,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 43,
+      "endpoint_frame_at_feedback": 43,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 128,
+        "since": 2844,
+        "age": 2,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          22,
+          22,
+          22,
+          22,
+          22,
+          22
+        ]
+      }
+    },
+    {
+      "scenario": "rejoin-flag-1",
+      "console": 1,
+      "target": [
+        15,
+        13
+      ],
+      "value": 13,
+      "local_video_fields": 1,
+      "local_feedback_ms": 13.2,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 43,
+      "endpoint_frame_at_feedback": 43,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 128,
+        "since": 4355,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          22,
+          22,
+          22,
+          22,
+          22,
+          22
+        ]
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "preserved-rejoin-0",
+      "passed": true,
+      "before": [
+        {
+          "video": 1344,
+          "presented": 1432,
+          "frame": 0,
+          "backend": 5,
+          "uart": 0,
+          "online": 0,
+          "playing": 0,
+          "failed": 0,
+          "seat": 0,
+          "count": 0,
+          "inFlight": 5,
+          "submitted": 0,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "3bb3218c",
+          "flags": 92,
+          "seed": [
+            228,
+            116,
+            188,
+            211
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 0,
+          "safe": 437,
+          "cursor": [
+            132,
+            140,
+            15,
+            10
+          ],
+          "pad": 0,
+          "seconds": 0,
+          "rebinds": 0,
+          "sync": {
+            "state": 0,
+            "since": 1018,
+            "age": 326,
+            "visible": false,
+            "count": 0,
+            "tiles": [
+              33,
+              33,
+              33,
+              33,
+              33,
+              33
+            ]
+          },
+          "boardRandom": [
+            47,
+            100,
+            115,
+            162
+          ],
+          "opening": {
+            "valid": false,
+            "seed": [
+              228,
+              116,
+              188,
+              211
+            ],
+            "after": [
+              47,
+              100,
+              115,
+              162
+            ],
+            "cell": 335,
+            "width": 30,
+            "height": 20,
+            "mines": 99
+          },
+          "status": "Online - match connected. Keep this tab visible during play."
+        },
+        {
+          "video": 902,
+          "presented": 990,
+          "frame": 0,
+          "backend": 4,
+          "uart": 0,
+          "online": 0,
+          "playing": 0,
+          "failed": 0,
+          "seat": 1,
+          "count": 0,
+          "inFlight": 0,
+          "submitted": 0,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "3bb3218c",
+          "flags": 92,
+          "seed": [
+            228,
+            116,
+            188,
+            211
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 0,
+          "safe": 437,
+          "cursor": [
+            132,
+            140,
+            15,
+            10
+          ],
+          "pad": 0,
+          "seconds": 0,
+          "rebinds": 0,
+          "sync": {
+            "state": 0,
+            "since": 0,
+            "age": 902,
+            "visible": false,
+            "count": 0,
+            "tiles": [
+              33,
+              33,
+              33,
+              33,
+              33,
+              33
+            ]
+          },
+          "boardRandom": [
+            47,
+            100,
+            115,
+            162
+          ],
+          "opening": {
+            "valid": false,
+            "seed": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "after": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "cell": 0,
+            "width": 0,
+            "height": 0,
+            "mines": 0
+          },
+          "status": "Online - match connected. Keep this tab visible during play."
+        }
+      ],
+      "after": [
+        {
+          "video": 2786,
+          "presented": 2875,
+          "frame": 39,
+          "backend": 4,
+          "uart": 848,
+          "online": 1,
+          "playing": 1,
+          "failed": 0,
+          "seat": 0,
+          "count": 0,
+          "inFlight": 0,
+          "submitted": 1,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "3bb3218c",
+          "flags": 92,
+          "seed": [
+            228,
+            116,
+            188,
+            211
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 0,
+          "safe": 437,
+          "cursor": [
+            132,
+            140,
+            15,
+            10
+          ],
+          "pad": 0,
+          "seconds": 6,
+          "rebinds": 0,
+          "sync": {
+            "state": 0,
+            "since": 0,
+            "age": 2786,
+            "visible": false,
+            "count": 0,
+            "tiles": [
+              22,
+              22,
+              22,
+              22,
+              22,
+              22
+            ]
+          },
+          "boardRandom": [
+            47,
+            100,
+            115,
+            162
+          ],
+          "opening": {
+            "valid": false,
+            "seed": [
+              228,
+              116,
+              188,
+              211
+            ],
+            "after": [
+              47,
+              100,
+              115,
+              162
+            ],
+            "cell": 335,
+            "width": 30,
+            "height": 20,
+            "mines": 99
+          },
+          "status": "Online - match connected. Keep this tab visible during play."
+        },
+        {
+          "video": 2346,
+          "presented": 2435,
+          "frame": 39,
+          "backend": 4,
+          "uart": 8389430,
+          "online": 1,
+          "playing": 1,
+          "failed": 0,
+          "seat": 1,
+          "count": 0,
+          "inFlight": 0,
+          "submitted": 1,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "3bb3218c",
+          "flags": 92,
+          "seed": [
+            228,
+            116,
+            188,
+            211
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 0,
+          "safe": 437,
+          "cursor": [
+            132,
+            140,
+            15,
+            10
+          ],
+          "pad": 0,
+          "seconds": 6,
+          "rebinds": 0,
+          "sync": {
+            "state": 0,
+            "since": 0,
+            "age": 2346,
+            "visible": false,
+            "count": 0,
+            "tiles": [
+              22,
+              22,
+              22,
+              22,
+              22,
+              22
+            ]
+          },
+          "boardRandom": [
+            47,
+            100,
+            115,
+            162
+          ],
+          "opening": {
+            "valid": false,
+            "seed": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "after": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "cell": 0,
+            "width": 0,
+            "height": 0,
+            "mines": 0
+          },
+          "status": "Online - match connected. Keep this tab visible during play."
+        }
+      ]
+    },
+    {
+      "name": "preserved-rejoin-1",
+      "passed": true,
+      "before": [
+        {
+          "video": 3263,
+          "presented": 3372,
+          "frame": 0,
+          "backend": 5,
+          "uart": 0,
+          "online": 0,
+          "playing": 0,
+          "failed": 0,
+          "seat": 0,
+          "count": 0,
+          "inFlight": 5,
+          "submitted": 0,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "1c7e7a42",
+          "flags": 92,
+          "seed": [
+            228,
+            116,
+            188,
+            211
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 1,
+          "safe": 437,
+          "cursor": [
+            116,
+            148,
+            13,
+            11
+          ],
+          "pad": 0,
+          "seconds": 8,
+          "rebinds": 0,
+          "sync": {
+            "state": 0,
+            "since": 2935,
+            "age": 328,
+            "visible": false,
+            "count": 0,
+            "tiles": [
+              33,
+              33,
+              33,
+              33,
+              33,
+              33
+            ]
+          },
+          "boardRandom": [
+            47,
+            100,
+            115,
+            162
+          ],
+          "opening": {
+            "valid": false,
+            "seed": [
+              228,
+              116,
+              188,
+              211
+            ],
+            "after": [
+              47,
+              100,
+              115,
+              162
+            ],
+            "cell": 335,
+            "width": 30,
+            "height": 20,
+            "mines": 99
+          },
+          "status": "Online - match connected. Keep this tab visible during play."
+        },
+        {
+          "video": 2841,
+          "presented": 2950,
+          "frame": 0,
+          "backend": 4,
+          "uart": 0,
+          "online": 0,
+          "playing": 0,
+          "failed": 0,
+          "seat": 1,
+          "count": 0,
+          "inFlight": 0,
+          "submitted": 0,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "1c7e7a42",
+          "flags": 92,
+          "seed": [
+            228,
+            116,
+            188,
+            211
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 1,
+          "safe": 437,
+          "cursor": [
+            132,
+            140,
+            15,
+            10
+          ],
+          "pad": 0,
+          "seconds": 8,
+          "rebinds": 0,
+          "sync": {
+            "state": 0,
+            "since": 0,
+            "age": 2841,
+            "visible": false,
+            "count": 0,
+            "tiles": [
+              33,
+              33,
+              33,
+              33,
+              33,
+              33
+            ]
+          },
+          "boardRandom": [
+            47,
+            100,
+            115,
+            162
+          ],
+          "opening": {
+            "valid": false,
+            "seed": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "after": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "cell": 0,
+            "width": 0,
+            "height": 0,
+            "mines": 0
+          },
+          "status": "Online - match connected. Keep this tab visible during play."
+        }
+      ],
+      "after": [
+        {
+          "video": 4727,
+          "presented": 4837,
+          "frame": 40,
+          "backend": 4,
+          "uart": 852,
+          "online": 1,
+          "playing": 1,
+          "failed": 0,
+          "seat": 0,
+          "count": 0,
+          "inFlight": 0,
+          "submitted": 1,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "1c7e7a42",
+          "flags": 92,
+          "seed": [
+            228,
+            116,
+            188,
+            211
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 1,
+          "safe": 437,
+          "cursor": [
+            116,
+            148,
+            13,
+            11
+          ],
+          "pad": 0,
+          "seconds": 14,
+          "rebinds": 0,
+          "sync": {
+            "state": 0,
+            "since": 0,
+            "age": 4727,
+            "visible": false,
+            "count": 0,
+            "tiles": [
+              22,
+              22,
+              22,
+              22,
+              22,
+              22
+            ]
+          },
+          "boardRandom": [
+            47,
+            100,
+            115,
+            162
+          ],
+          "opening": {
+            "valid": false,
+            "seed": [
+              228,
+              116,
+              188,
+              211
+            ],
+            "after": [
+              47,
+              100,
+              115,
+              162
+            ],
+            "cell": 335,
+            "width": 30,
+            "height": 20,
+            "mines": 99
+          },
+          "status": "Online - match connected. Keep this tab visible during play."
+        },
+        {
+          "video": 4301,
+          "presented": 4411,
+          "frame": 40,
+          "backend": 4,
+          "uart": 8389435,
+          "online": 1,
+          "playing": 1,
+          "failed": 0,
+          "seat": 1,
+          "count": 0,
+          "inFlight": 0,
+          "submitted": 1,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "1c7e7a42",
+          "flags": 92,
+          "seed": [
+            228,
+            116,
+            188,
+            211
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 1,
+          "safe": 437,
+          "cursor": [
+            132,
+            140,
+            15,
+            10
+          ],
+          "pad": 0,
+          "seconds": 14,
+          "rebinds": 0,
+          "sync": {
+            "state": 0,
+            "since": 0,
+            "age": 4301,
+            "visible": false,
+            "count": 0,
+            "tiles": [
+              22,
+              22,
+              22,
+              22,
+              22,
+              22
+            ]
+          },
+          "boardRandom": [
+            47,
+            100,
+            115,
+            162
+          ],
+          "opening": {
+            "valid": false,
+            "seed": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "after": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "cell": 0,
+            "width": 0,
+            "height": 0,
+            "mines": 0
+          },
+          "status": "Online - match connected. Keep this tab visible during play."
+        }
+      ]
+    }
+  ],
+  "errors": []
+}

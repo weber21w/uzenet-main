@@ -1,0 +1,104 @@
+{
+  "passed": true,
+  "cases": [
+    {
+      "serial_route": 0,
+      "mouse_port": 0,
+      "passed": true,
+      "stack": {
+        "ok": 1,
+        "enabled": 1,
+        "minimum_sp": 3991,
+        "word_pc": 26882,
+        "cycle": 355801495,
+        "instructions": 211265449,
+        "sph_pairs": 63743,
+        "raw_minimum_sp": 3841,
+        "floor": 0,
+        "floor_break": 0,
+        "floor_hits": 0,
+        "floor_first_sp": 0,
+        "floor_first_word_pc": 0,
+        "floor_first_cycle": 0,
+        "floor_lowest_sp": 0
+      }
+    },
+    {
+      "serial_route": 0,
+      "mouse_port": 1,
+      "passed": true,
+      "stack": {
+        "ok": 1,
+        "enabled": 1,
+        "minimum_sp": 3993,
+        "word_pc": 26882,
+        "cycle": 353948736,
+        "instructions": 211381224,
+        "sph_pairs": 65019,
+        "raw_minimum_sp": 3841,
+        "floor": 0,
+        "floor_break": 0,
+        "floor_hits": 0,
+        "floor_first_sp": 0,
+        "floor_first_word_pc": 0,
+        "floor_first_cycle": 0,
+        "floor_lowest_sp": 0
+      }
+    },
+    {
+      "serial_route": 7,
+      "mouse_port": 0,
+      "passed": true,
+      "stack": {
+        "ok": 1,
+        "enabled": 1,
+        "minimum_sp": 3991,
+        "word_pc": 26882,
+        "cycle": 353599295,
+        "instructions": 216529640,
+        "sph_pairs": 34515,
+        "raw_minimum_sp": 3841,
+        "floor": 0,
+        "floor_break": 0,
+        "floor_hits": 0,
+        "floor_first_sp": 0,
+        "floor_first_word_pc": 0,
+        "floor_first_cycle": 0,
+        "floor_lowest_sp": 0
+      }
+    },
+    {
+      "serial_route": 7,
+      "mouse_port": 1,
+      "passed": true,
+      "stack": {
+        "ok": 1,
+        "enabled": 1,
+        "minimum_sp": 3991,
+        "word_pc": 26882,
+        "cycle": 353599295,
+        "instructions": 216662027,
+        "sph_pairs": 35859,
+        "raw_minimum_sp": 3841,
+        "floor": 0,
+        "floor_break": 0,
+        "floor_hits": 0,
+        "floor_first_sp": 0,
+        "floor_first_word_pc": 0,
+        "floor_first_cycle": 0,
+        "floor_lowest_sp": 0
+      }
+    },
+    {
+      "scenario": "start with no modem",
+      "mouse_port": 0,
+      "passed": true
+    },
+    {
+      "scenario": "start with no modem",
+      "mouse_port": 1,
+      "passed": true
+    }
+  ],
+  "rom_sha256": "f3200dcf76f9019e18b5c4448543f89a348466089a175c13b733b73f39e05ffc"
+}

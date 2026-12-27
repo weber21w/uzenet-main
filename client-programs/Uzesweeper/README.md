@@ -1,122 +1,75 @@
 # Uzesweeper
 
-Minesweeper for Uzebox by Lee Weber (D3thAdd3r), with two-console Uzenet co-op,
-local cursor movement and provisional reveals/marks during network waits.
+Minesweeper for Uzebox by Lee Weber, with local shared-board play and UzeNet co-op.
 
-Download the tested [single-file ROM](https://uzenet.us/downloads/uzesweeper-20261226-r6/uzesweeper.uze).
-Copy only `uzesweeper.uze` to SD. Both players must use this release.
-See [README.txt](README.txt) for controls and [UZENET.txt](UZENET.txt) for setup.
+Download [uzesweeper.uze](https://uzenet.us/downloads/uzesweeper-20261226-r7/uzesweeper.uze).
+Copy this one file to the SD root. Its music, waves and optional coprocessor VM
+are appended to the padded cartridge; no separate runtime files are required.
+Both online players must use matching r7 builds (wire compatibility 3).
 
-## Starting a game
+## Playing
 
-The title offers **Local game**, **UzeNet online**, and **Level**. Choose online
-on both consoles; the red seat supplies the level. Up/down selects, A or Start
-confirms, and left/right changes level. A on Level cycles it; mouse users click
-an option. Online leave/cancel returns to the title. Held controls are consumed
-before the local board can accept reveals.
+The title offers Local Game, UzeNet Online and Level. With a pad, use Up/Down,
+A/Start to select and Left/Right to change the initial level. Mouse users click.
+On the board, A reveals, B marks and directional buttons move the local pointer.
+A on an open number chords when the surrounding flags match. Mouse controls are
+left-click reveal, right-click mark, and both buttons for a chord.
 
-In the web emulator, load the game and click **Play as guest** or **Connect online**
-first. Then select UzeNet online on the cartridge title (Down, then S or Enter).
+Start, Select while online, or clicking the face opens the complete game menu. Resume preserves
+the current field. Reset Field is explicit; clicking the face after a loss also
+starts again. Winning does not make the face reset the board automatically.
+Next Level and Custom Size are staged until Reset. The menu includes question
+marks, sound, music, mouse speed, solo high scores, About and Online/Leave Online.
+Online settings and resets travel through the shared command stream. Opening a
+menu keeps network input and the partner's moves running. Leaving online keeps
+the field for local play. Online/co-op records never write EEPROM.
 
-## Play while waiting
+In the browser, connect as a guest or account before selecting UzeNet in the
+game. The lobby distinguishes Connecting from Waiting for Player. Start Playing
+works while waiting; a late joiner inherits the existing field, reveals, flags,
+questions and timer. Joining online from an existing local field also preserves
+it. If both players started fields before pairing, red supplies the shared field.
+If a connection fails after play started, that board remains playable offline.
+An initial failure offers offline play or Back. Reconnect using Online in the
+menu. If the browser banner says the previous match ended, reconnect the browser
+guest/account first, then choose Online in the game. Both consoles' local cursors, reveal previews and flag previews respond
+without waiting for a network round trip. SYNC N appears only after about 200 ms
+of continuously pending actions and disappears when those actions confirm.
 
-Choose **Start playing** in the UzeNet waiting dialog (A/Start, or click it).
-A late joiner inherits the existing board, reveals, flags, questions and timer.
-Host clicks remain responsive during the one-time board transfer; their queued
-actions then confirm on both consoles. Use matching r6 releases on both clients.
-If both players started boards before pairing, red supplies the board. Once
-paired, the existing shared restart/exit rules apply.
+## Optional audio coprocessor
 
-Online/co-op best times do not write EEPROM, including time spent alone on an
-open online board. Solo best times remain available through the SCORE menu.
-See [UZENET.txt](UZENET.txt) for the transfer protocol and test commands.
+This release adapts the local ../SokobanWorld PCE audio runtime and supplied music
+bank. It automatically uses a compatible ESP coprocessor when available, with
+31,468 Hz streamed audio. Without one, the AVR plays the same five selectable
+tracks at 15,734 Hz. About shows the current audio backend. UzeNet needs the same
+UART, so online play temporarily uses the native five-channel mixer and releases
+the coprocessor; returning to local play restores/probes the audio backend.
 
-## Build
+The payload is read from the game's own UZE, discovered by its appended bank
+signature, so FAT short aliases and renamed downloads work. Keep the UZE in the
+SD root. Music and the prebuilt VM images came from the user's local SokobanWorld
+project; pce_audio/ retains the runtime, driver, VM source and binary assets.
 
-Install `make`, `gcc-avr`, `avr-libc`, `binutils-avr`, a host C++ compiler and
-Python 3.10 or later. Run `make` here, or `make -C default`. The output is
-`default/uzesweeper.uze`. This directory includes the exact kernel subset,
-network vendor sources, packrom source, and converted music/graphics used by
-the tested release. A normal build needs no parent Uzebox tree or asset tools.
+## Build and checks
 
-The Makefiles retain optional graphics/music regeneration commands. Set
-`UZE_ROOT=/path/to/uzebox-master` for those host tools and run
-`make -C default graphics-rebuild` or `music-rebuild`. Use `REBUILD_ASSETS=1`
-to enable MIDI timestamp dependencies. Normal `clean` preserves converted assets.
+Run make, or make -C default. Output: default/uzesweeper.uze. The repository copy
+includes the required kernel subset and packrom source for a standalone build.
+The original Uzebox-tree working copy uses its parent SDK. Generated graphics
+remain checked in; the optional graphics and historical MIDI regeneration targets
+are retained. The active music backend uses pce_audio/, not the MIDI streams.
 
-## Validation
+make test runs the actual board/chord, input, preview, rebind, snapshot and syncing
+routines under host sanitizers, the mixer cycle verifier, and UZE integrity checks.
+Native mouse/audio checks require CUzeboxEX and its tools directory:
 
-Run `make test` for the board/chord and preview oracles, input capture,
-ASan/UBSan rebind recovery checks and UZE integrity verification. The native
-checks require a host C compiler with AddressSanitizer/UndefinedBehaviorSanitizer.
+    python3 tests/test_menu_audio.py --emulator /path/to/cuzebox \
+      --support /path/to/cuzebox-ex/tools --output build/menu-audio
 
-[validation.json](validation.json) records the exact ROM and current checks.
-[verification/packet-impairment-validation.json](verification/packet-impairment-validation.json)
-contains the latency/loss matrix; raw run results are beside it. Full AVR
-integration requires CUzeBox and temporary local Uzenet services; commands are
-in [UZENET.txt](UZENET.txt). No service credentials or databases are included.
-The r3 cartridge adds a delayed `SYNC N` next to the online control hint. It
-appears after 12 video fields (about 200 ms) of continuous pending local actions,
-counts the queue plus the action in flight, and clears when they are confirmed.
-Pointer/timer traffic does not count, and local reveal/mark previews stay immediate.
-The HUD needs three extra SRAM bytes. See [PUBLIC_BROWSER_TEST.txt](PUBLIC_BROWSER_TEST.txt)
-and [verification/sync-validation.json](verification/sync-validation.json) for
-r3 evidence. Older reports retain their original hashes. Physical
-console timing remains unqualified.
+Public browser tests require Playwright and Chromium. Run tests/test_public_browser.js
+and tests/test_public_latejoin.js with UZSW_CHROMIUM set. They normally load the
+published ROM from the actual library dropdown. UZSW_BROWSER_ROM selects a local
+candidate for pre-publication testing. Tests use ordinary input and read-only game
+memory diagnostics. Network impairment changes packet delivery, not game state.
 
-The original source and kernel license notices are retained; see LICENSE.txt,
-kernel/COPYING and network/vendor/LICENSE. main.c is the compiled game.
-
-Run `node tests/test_public_browser.js` with Playwright and Chromium for the public
-two-client check. By default it selects Uzesweeper from the actual browser game
-library and clicks Load selected game. It uses ordinary controls and read-only
-AVR diagnostics. The r4 catalog-load run passed 67 matching committed states; see
-[verification/public-browser-title-published/result.json](verification/public-browser-title-published/result.json).
-
-The browser status observer regression requires Node.js and runs in `make test`.
-Reload the public play page to load the new recovery-banner script.
-
-R3 adds `SYNC N` after about 200 ms of continuously pending local clicks; it
-clears when confirmed and never counts cursor/timer traffic. The indicator uses
-three SRAM bytes. Run `python3 tests/test_network_sync.py` for its regression.
-R4 evidence is in `verification/title-menu/` and
-`verification/public-browser-title-published/`; older reports retain their
-original cartridge hashes.
-
-## Browser game catalog
-
-Reload [the web emulator](https://uzenet.us/try/) and select
-**Uzesweeper — 2026-12-26 r6** in the game library, then click **Load selected game**.
-The public catalog entry is ID 51 and serves the exact tested single-file ROM.
-
-Publishing a static download does not populate the emulator library.
-`official-rom.json` records this release's catalog metadata and expected ROM hash.
-For initial registration, copy that manifest to the server and run
-`tools/publish_catalog.py RELEASE_DIRECTORY --manifest MANIFEST --actor FOUNDER_ID`
-with the deployed API code available, as its existing service user (`uzenet`).
-The tool verifies the package, release validation, identity, hash and founder
-audit actor before creating the published catalog entry. Repeating the same
-registration is safe. A newer build replaces an existing release only when
-`--replace-sha256` matches its explicitly reviewed previous checksum; the store
-retains the old release and its audit history.
-
-[verification/catalog-publication.json](verification/catalog-publication.json)
-records the public entry and confirms its download matches the tested ROM.
-
-The bundled sound mixer matches the current Uzebox tree, including upstream
-noise-divider fix #132 (delay LPMs preserve ZL). This keeps a standalone build
-byte-identical to the AVR cartridge tested from the development tree.
-
-R5 removes the two control-instruction footer lines from the title. Its rendered
-title, normal local entry/held-input guard, package integrity and byte-identical
-standalone build passed; see `verification/title-clean/` and `validation.json`.
-Gameplay code is unchanged. Earlier network reports retain their r4 ROM hash.
-
-R6 current verification is in `verification/public-latejoin-r6-published/`,
-`verification/public-browser-r6-published/`, and `validation.json`. The actual
-catalog build passed exact board inheritance, responsive host input during a
-1.5-second delivery hold with one dropped packet, delayed paired actions and
-clean leave. The full regression passed 56 matched committed states, queued
-outage recovery, competing marks, shared restart and syncing-HUD checks.
-2240 native round trips cover both source seats/codecs and terminal boards; the
-actual online/co-op Win guard skips EEPROM score paths while solo remains enabled.
+validation.json and verification/ in the published source record the exact build
+and check results. Emulator results do not qualify physical console timing.

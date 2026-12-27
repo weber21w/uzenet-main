@@ -15,16 +15,12 @@ length=struct.unpack_from('<I',rom,0x195)[0]
 payload=rom[61952:]
 assert length==len(payload)>0
 assert payload==(ROOT/'default/uzesweeper.assets').read_bytes()
-assert payload[:8]==b'UZSWAS01'
-count=struct.unpack_from('<H',payload,8)[0]
-assert count==9
-end=10+24*count
-names=[]
-for i in range(count):
-    name,offset,size=struct.unpack_from('<16sII',payload,10+24*i)
-    names.append(name.rstrip(b'\0').decode())
-    assert offset==end and size>0
-    end+=size
-assert end==len(payload)
-assert names==['GameTiles','TitleTiles','GameSprites','waves']+[f'Song{i}' for i in range(1,6)]
-print(f'PASS: one padded UZE, {program_size} program bytes, {length} appended asset bytes')
+assert payload[:4]==b'PCE5' and payload[40:48]==b'UZSWAS02'
+w=struct.unpack_from('<16H',payload,4)
+blob=(ROOT/'pce_audio/pce_music_blob.bin').read_bytes()
+assert payload[w[2]:w[2]+w[3]]==blob
+assert payload[w[6]:w[6]+w[7]]==(ROOT/'pce_audio/pce_coproc_vm.code.bin').read_bytes()
+vm=(ROOT/'pce_audio/pce_coproc_vm.data.bin').read_bytes()
+assert len(vm)==w[8] and payload[w[10]:w[10]+w[11]]==vm[w[9]:w[9]+w[11]]
+assert max(w[2]+w[3],w[6]+w[7],w[10]+w[11])==len(payload)
+print(f'PASS: one padded UZE, {program_size} program bytes, {length} appended audio/VM bytes; exact user-provided PCE bank and VM verified')

@@ -1,3 +1,14 @@
+R7 COMPACTION
+=============
+Stock gconvert still supplies the exact pixels. rebuild_graphics.py then runs
+compact_title.py and compact_background.py. The logo's first 113 tiles are
+losslessly deduplicated; its bottom menu shares the existing gameplay font via
+Mode 3's top-eight-row split-table renderer, with one shared VRAM allocation.
+The largely empty gameplay background map is losslessly run-length encoded.
+Two pointer sprites reserve nine RAM tiles (eight possible compositing tiles
+plus a spare). Font indexing is independent of RAM_TILES_COUNT.
+Earlier pipeline notes follow.
+
 Uzesweeper graphics source / stock gconvert pipeline
 ===================================================
 

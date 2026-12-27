@@ -30,17 +30,21 @@ prelude='''
 #define INPUT_DEVICE_PAD 0
 #define BTN_START 8
 #define BTN_SELECT 4
+#define LOST 1
 #define BIGFIELD 64
 '''+player+'\n'+constants+'\n'+state+'''
 static SweeperNetwork net;
 static PlayerInputState players[2];
 static uint8_t soloPort,flags,xoff,yoff,fwidth=15,fheight=10,inputDevice;
 static uint16_t padstate,oldpadstate;
+static unsigned menus,resets;
+static void GameMenuOpen(void){menus++;}
+static void MenuReset(void){resets++;}
 '''
 body='\n'.join(function(main,n) for n in ['PadPressed','PointerCoordsToGrid','PointerOnHudFace'])
 body+='\n'+'\n'.join(function(network,n) for n in ['NetworkEnqueue','NetworkPointer','NetworkCapture'])
 test=r'''
-static void reset(void){memset(&net,0,sizeof(net));memset(players,0,sizeof(players));inputDevice=players[0].device=INPUT_DEVICE_MOUSE;}
+static void reset(void){memset(&net,0,sizeof(net));memset(players,0,sizeof(players));menus=resets=0;inputDevice=players[0].device=INPUT_DEVICE_MOUSE;}
 static void position(unsigned x,unsigned y){players[0].x=16+x*16;players[0].y=64+y*16;}
 static void buttons(bool left,bool right){PlayerInputState *p=players;p->oldLb=p->lb;p->oldRb=p->rb;p->lb=left;p->rb=right;NetworkCapture();}
 static uint16_t expected(unsigned action,unsigned x,unsigned y){return 0x8000|(action<<10)|(y<<5)|x;}
@@ -56,13 +60,13 @@ int main(void){
     reset();position(3,4);buttons(0,1);buttons(0,1);buttons(0,0);
     assert(net.count==1&&net.queue[0]==expected(NET_MARK,3,4));
     reset();players[0].x=120;players[0].y=24;buttons(1,0);buttons(0,0);
-    assert(net.count==1&&net.queue[0]==NET_ACTION(NET_NEW));
+    assert(!net.count&&menus==1);
     reset();players[0].x=120;players[0].y=24;buttons(0,1);
-    assert(net.count==1&&net.queue[0]==NET_ACTION(NET_QUIT));
+    assert(!net.count&&menus==1);
     reset();inputDevice=INPUT_DEVICE_PAD;padstate=BTN_START;oldpadstate=0;NetworkCapture();
-    assert(net.count==1&&net.queue[0]==NET_ACTION(NET_NEW));
-    oldpadstate=padstate;NetworkCapture();assert(net.count==1);
-    oldpadstate=0;padstate=BTN_SELECT;NetworkCapture();assert(net.count==2&&net.queue[1]==NET_ACTION(NET_QUIT));
+    assert(!net.count&&menus==1);
+    oldpadstate=padstate;NetworkCapture();assert(!net.count&&menus==1);
+    oldpadstate=0;padstate=BTN_SELECT;NetworkCapture();assert(!net.count&&menus==2);
     reset();position(3,4);
     for(unsigned i=0;i<20;i++){buttons(1,0);buttons(0,0);}
     assert(net.count==8&&net.overflow);

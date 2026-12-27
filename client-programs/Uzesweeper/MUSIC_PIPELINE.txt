@@ -1,3 +1,13 @@
+R7 ACTIVE AUDIO BACKEND
+=======================
+The active runtime now uses pce_audio/, adapted from the user's ../SokobanWorld
+project. Its supplied PCE music bank, waves and VM images are packed into a PCE5
+payload appended by packrom dependency= to the single padded UZE. No separate
+runtime data file is opened. Native AVR fallback and optional copro streaming
+use that same bank. Online play temporarily releases copro UART ownership.
+See pce_audio/README.md and README.md. The original MIDI conversion workflow
+below remains available for historical assets, which are no longer linked.
+
 Uzesweeper MIDI source / compression pipeline
 =============================================
 

@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := all
-# Standalone client build; generated music/graphics are supplied in data/.
+# Standalone build: converted graphics and supplied PCE/VM assets are checked in.
 ## General Flags
 PROJECT = uzesweeper
 GAME = uzesweeper
@@ -49,13 +49,12 @@ SPACE_ESC:= \\$(SPACE)
 MIX_PATH:= $(realpath ../data/sound/sounds.inc)
 MIX_PATH_ESC:= $(subst $(SPACE),$(SPACE_ESC),$(MIX_PATH))
 
-KERNEL_OPTIONS = -DVIDEO_MODE=3 -DINTRO_LOGO=0 -DSOUND_MIXER=1 -DRESOLUTION_EXT=1 -DVRAM_TILES_H=32
-KERNEL_OPTIONS += -DMAX_SPRITES=2 -DRAM_TILES_COUNT=17 -DSNES_MOUSE=0 -DCONTROLLERS_VSYNC_READ=0
-KERNEL_OPTIONS += -DMUSIC_ENGINE=STREAM -DSTREAM_MUSIC_RAM=0
-KERNEL_OPTIONS += -DMIXER_WAVES=\"$(MIX_PATH_ESC)\" -DNO_PATCH_SLIDE -DNO_PATCH_LOOP #-DSOUND_CHANNEL_5_ENABLE=0
-
-# Cycle-identical, game-local UART2 receive pause. Keep all five audio channels.
+KERNEL_OPTIONS = -DVIDEO_MODE=3 -DINTRO_LOGO=0 -DSOUND_MIXER=3 -DNO_CHANNELS=1 -DCUSTOM_SOUND_MIXER=1
+KERNEL_OPTIONS += -DAUDIO_OUT_HSYNC_CYCLES=224 -DAUDIO_OUT_VSYNC_CYCLES=62
+KERNEL_OPTIONS += -DRESOLUTION_EXT=1 -DVRAM_TILES_H=32 -DMAX_SPRITES=2 -DRAM_TILES_COUNT=9
+KERNEL_OPTIONS += -DSNES_MOUSE=0 -DCONTROLLERS_VSYNC_READ=0 -DTRUE_RANDOM_GEN=0
 KERNEL_OPTIONS += -DUART=2 -DUART_RX_BUFFER_SIZE=64 -DUART_TX_BUFFER_SIZE=16
+KERNEL_OPTIONS += -DPF_USE_DIR=1 -DPF_USE_LSEEK=1
 NETWORK_DIR = ../network
 NETWORK_VENDOR = $(NETWORK_DIR)/vendor
 NETWORK_MIXER = network-kernel/uzeboxSoundEngineCore.s
@@ -79,7 +78,7 @@ CFLAGS += -Wall -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunc
 CFLAGS += -MD -MP -MT $(*F).o -MF dep/$(@F).d
 CFLAGS += $(KERNEL_OPTIONS)
 CFLAGS += $(DEMO_OPTIONS)
-CFLAGS += -mcall-prologues -fdata-sections -ffreestanding -fomit-frame-pointer
+CFLAGS += -mcall-prologues -mstrict-X -finline-limit=4 -fdata-sections -ffreestanding -fomit-frame-pointer -fmerge-all-constants -flto
 
 ## Assembly specific flags
 ASMFLAGS = $(COMMON)
@@ -89,7 +88,7 @@ ASMFLAGS += -x assembler-with-cpp -Wa,-gdwarf2
 ## Linker flags
 LDFLAGS = $(COMMON)
 LDFLAGS += -Wl,-Map=$(GAME).map
-LDFLAGS += -Wl,-gc-sections
+LDFLAGS += -Wl,-gc-sections,--relax -flto -mstrict-X -finline-limit=4
 
 
 ## Intel Hex file production flags
@@ -101,16 +100,16 @@ HEX_EEPROM_FLAGS += --change-section-lma .eeprom=0 --no-change-warnings
 
 
 ## Objects that must be built in order to link
-OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngine.o uzeboxSoundEngineCore.o uzeboxVideoEngine.o main.o un_minimal.o un_pad.o
+OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o soundMixerPce.o pce_audio.o pce_driver.o pff.o diskio.o uzeboxVideoEngine.o main.o un_minimal.o un_pad.o
 
 ## Objects explicitly added by the user
 LINKONLYOBJECTS =
 
 ## Include Directories
-INCLUDES = -I"$(KERNEL_DIR)" -I"$(NETWORK_VENDOR)"
+INCLUDES = -I"../kernel" -I"../pce_audio" -I"$(KERNEL_DIR)" -I"$(NETWORK_VENDOR)"
 
 ## Build
-all: $(MUSIC_INC) $(TARGET) $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze size
+all: $(TARGET) $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze size
 
 ## Host music tools and music assets.
 # Tool checks are performed only when music.inc actually needs regeneration,
@@ -131,11 +130,7 @@ music-tools:
 ## Note-off switches are deliberately omitted: the original raw Uzesweeper
 ## streams had no note-off events; inc2midi inserted cleanup offs in the
 ## reconstructed MIDI files and midiconv's default drops them again.
-ifeq ($(REBUILD_ASSETS),1)
 $(MUSIC_INC): $(MIDI_SOURCES) $(MCONVERT_CFG)
-else
-$(MUSIC_INC):
-endif
 	$(MAKE) music-tools
 	@mkdir -p $(MUSIC_BUILD_DIR)
 	$(MIDICONV) -f $(MIDICONV_FACTOR) -v midisong ../data/AmericaSong.mid $(MUSIC_BUILD_DIR)/AmericaSong.inc
@@ -176,7 +171,7 @@ graphics-rebuild:
 	$(MAKE) graphics
 
 ## Compile Kernel files
-uzeboxVideoEngineCore.o: $(KERNEL_DIR)/uzeboxVideoEngineCore.s
+uzeboxVideoEngineCore.o: ../kernel/uzeboxVideoEngineCore.s ../kernel/videoMode3/videoMode3core.s
 	$(CC) $(INCLUDES) $(ASMFLAGS) -c  $<
 
 uzeboxCore.o: $(KERNEL_DIR)/uzeboxCore.c
@@ -201,7 +196,7 @@ un_pad.o: $(NETWORK_VENDOR)/un_pad.c
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
 ## Compile game sources
-main.o: ../main.c $(MUSIC_INC)
+main.o: ../main.c
 	$(CC) $(INCLUDES) $(CFLAGS) -c  $<
 
 ##Link
@@ -217,9 +212,9 @@ $(TARGET): $(OBJECTS)
 %.lss: $(TARGET)
 	avr-objdump -h -S $< > $@
 
-# Embed the linked binary asset bank as one concatenated payload. The game currently
-# renders/plays from flash; no loose SD assets or sidecar config are required.
-$(GAME).assets: $(TARGET) ../tools/package_assets.py
+# The PCE bank and optional VM are concatenated by packrom into one UZE.
+# Both audio backends read that same file; no loose SD assets are required.
+$(GAME).assets: $(TARGET) ../tools/package_assets.py $(wildcard ../pce_audio/*.bin) ../pce_audio/pce_coproc_vm.h
 	python3 ../tools/package_assets.py $(TARGET) $@
 
 $(UZEBIN_DIR)/packrom: ../tools/packrom.cpp
@@ -241,3 +236,16 @@ clean:
 
 ## Other dependencies
 -include $(shell mkdir dep 2>/dev/null) $(wildcard dep/*)
+
+
+$(OBJECTS): Makefile
+soundMixerPce.o: ../pce_audio/soundMixerPce.s ../pce_audio/pce_waves_avr.inc
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+pce_audio.o: ../pce_audio/pce_audio.c
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+pce_driver.o: ../pce_audio/pce_driver.c
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+pff.o: $(KERNEL_DIR)/petitfatfs/pff.c
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+diskio.o: $(KERNEL_DIR)/petitfatfs/diskio.c
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
