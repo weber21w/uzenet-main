@@ -11,11 +11,7 @@
 #ifndef UN_MINIMAL_BRANCH_GUARDS
 #define UN_MINIMAL_BRANCH_GUARDS 0
 #endif
-#if UN_MINIMAL_STREAM_EXTENSIONS || UN_MINIMAL_BRANCH_GUARDS
 #define UM_RETRY_ZERO .Lretry_zero
-#else
-#define UM_RETRY_ZERO .Lrequest_zero
-#endif
 #define UM_REPLY_ZERO .Lreply_zero
 #define COUNT 26
 #define FLAGS 27
@@ -224,7 +220,7 @@ um_datagram:
     movw r26,r22
     ld r24,X
     subi r24,0x32
-    cpi r24,2
+    cpi r24,6
     brsh .Ldatagram_zero
     std Z+TX,r22
     std Z+TX+1,r23
@@ -310,7 +306,7 @@ um_set_baud_cap:
     ldi r19,6
 .Lset_baud_crc:
     movw r26,r22
-    call .Lcrc_span
+    rcall .Lcrc_span
     st X,r24
     ldi r24,6
     tst r0
@@ -348,11 +344,9 @@ um_retry:
     std Z+LENGTH,r18
     std Z+POS,r1
     rjmp .Lrequest_success
-#if UN_MINIMAL_STREAM_EXTENSIONS || UN_MINIMAL_BRANCH_GUARDS
 .Lretry_zero:
     clr r24
     ret
-#endif
 .size um_retry,.-um_retry
 
 .section .text.um_poll,"ax",@progbits
@@ -375,7 +369,7 @@ um_poll:
     subi r24,lo8(2000)
     sbci r25,hi8(2000)
     brlo 1f
-    jmp .Lfault
+    rjmp .Lfault
 1:  cpi r18,3
     brlo .Ltimed
     breq .Lack_low
@@ -420,8 +414,8 @@ um_poll:
     brsh 1f
     ldi r18,3
     std Z+PHASE,r18
-    jmp .Lrelease
-1:  jmp .Lfault
+    rjmp .Lrelease
+1:  rjmp .Lfault
 
 .Ltransmit:
     push r16
@@ -550,7 +544,7 @@ um_byte:
     brlo .Lrx_zero
     movw r26,r30
     mov r19,r18
-    call .Lcrc_span
+    rcall .Lcrc_span
     tst r24
     brne .Lrx_zero
     dec r18                 /* length excluding CRC */
@@ -597,6 +591,14 @@ um_byte:
     breq .Lrx_result
     rjmp .Lrx_zero
 .Lnot_timed_event:
+    mov r24,r19
+    subi r24,0xb5
+    cpi r24,6
+    brsh .Lnot_push_event
+    cpi r18,3
+    brsh .Lrx_result
+    rjmp .Lrx_zero
+.Lnot_push_event:
 #endif
     cpi r19,0xb0
     brne 2f
@@ -659,7 +661,7 @@ um_byte:
 1:  std Z+PENDING,r1
     rjmp .Lrx_result
 .Lbaud_fault:
-    jmp .Lfault
+    rjmp .Lfault
 .Lcheck_baud_err:
     cpi r19,127
     brne .Lreply_zero
@@ -713,5 +715,5 @@ um_byte:
     std Z+PHASE,r24
     rjmp .Lrx_zero
 .Lentry_fault:
-    jmp .Lfault
+    rjmp .Lfault
 .size um_byte,.-um_byte

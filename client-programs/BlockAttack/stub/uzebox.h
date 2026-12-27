@@ -83,3 +83,7 @@ void InitUartRxBuffer(void);
 u8 UartUnreadCount(void);
 u8 IsUartRxBufferEmpty(void);
 #endif
+
+#ifndef PSTR
+#define PSTR(text) (text)
+#endif

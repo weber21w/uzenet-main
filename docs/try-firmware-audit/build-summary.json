@@ -1,0 +1,108 @@
+{
+  "shared_projects": 70,
+  "shared_build_passes": 66,
+  "shared_build_failures": [
+    "FrogFeast",
+    "GoldenAxeWarrior",
+    "MarbleMadness",
+    "MegaBomber"
+  ],
+  "additional_builds": [
+    {
+      "project": "U5200",
+      "exit_code": 0,
+      "log": "KITTYBROS_WORKSPACE/build/firmware-audit/staged/logs/U5200-wifi-preserved.log",
+      "baud": 894886,
+      "wifi_preserved": true
+    },
+    {
+      "project": "UAquarius",
+      "exit_code": 0,
+      "log": "KITTYBROS_WORKSPACE/build/firmware-audit/staged/logs/UAquarius-wifi-preserved.log",
+      "baud": 894886,
+      "wifi_preserved": true
+    },
+    {
+      "project": "UAstrocade",
+      "exit_code": 0,
+      "log": "KITTYBROS_WORKSPACE/build/firmware-audit/staged/logs/UAstrocade-wifi-preserved.log",
+      "baud": 894886,
+      "wifi_preserved": true
+    },
+    {
+      "project": "UElectron",
+      "exit_code": 0,
+      "log": "KITTYBROS_WORKSPACE/build/firmware-audit/staged/logs/UElectron-wifi-preserved.log",
+      "baud": 894886,
+      "wifi_preserved": true
+    },
+    {
+      "project": "UOdyssey2",
+      "exit_code": 0,
+      "log": "KITTYBROS_WORKSPACE/build/firmware-audit/staged/logs/UOdyssey2-wifi-preserved.log",
+      "baud": 894886,
+      "wifi_preserved": true
+    },
+    {
+      "project": "UPCE",
+      "exit_code": 0,
+      "log": "KITTYBROS_WORKSPACE/build/firmware-audit/staged/logs/UPCE-wifi-preserved.log",
+      "baud": 894886,
+      "wifi_preserved": true
+    },
+    {
+      "project": "UChip8",
+      "exit_code": 0,
+      "log": "KITTYBROS_WORKSPACE/build/firmware-audit/staged/logs/UChip8-wifi-preserved.log",
+      "baud": 894886,
+      "wifi_preserved": true
+    },
+    {
+      "project": "BlockAttack",
+      "exit_code": 0,
+      "log": "KITTYBROS_WORKSPACE/build/firmware-audit/staged/logs/BlockAttack-v6.log"
+    },
+    {
+      "project": "ColumnsUzenet",
+      "exit_code": 0,
+      "log": "KITTYBROS_WORKSPACE/build/firmware-audit/staged/logs/ColumnsUzenet-v6.log"
+    },
+    {
+      "project": "Megatris",
+      "exit_code": 0,
+      "log": "KITTYBROS_WORKSPACE/build/firmware-audit/staged/logs/Megatris-v6.log"
+    }
+  ],
+  "production_changed": false,
+  "github_changed": true,
+  "server_access": "Verified through existing uzenet-maintenance alias (ubuntu@uzenet.us), strict host key checking",
+  "shared_avr_build_passes": 65,
+  "shared_host_only_builds": [
+    "Joust"
+  ],
+  "qualification_blockers": [
+    "FrogFeast and MarbleMadness flash overflow",
+    "MegaBomber map 2 flash overflow (2202 bytes)",
+    "GoldenAxeWarrior asset extraction assertion",
+    "Joust missing original asset input for AVR build",
+    "3dBilliards frozen kernel hashes mismatch",
+    "BlockAttack missing test asset fixtures",
+    "Megatris input stream fixture API mismatch",
+    "Current ESP8266 online RAM allocation cannot supply the heavier VM/framebuffer requirements; offline fallback is excluded by user requirement"
+  ],
+  "coprocessor_startup": {
+    "baud": 894886,
+    "selected_profiles": "Wi-Fi preserved; offline fallbacks excluded",
+    "esp32_startup_passes": 7,
+    "esp8266_startup_passes": 0,
+    "esp8266_result": "Reject insufficient arena with error 2 before upload; online support remains unresolved",
+    "physical_hardware_verified": false
+  },
+  "main_changed": false,
+  "kitty_pull_request": "https://github.com/weber21w/uzenet-main/pull/46",
+  "required_hardware": [
+    "ESP8266",
+    "ESP32-C3"
+  ],
+  "live_netplay_required_on_both": true
+}

@@ -1,0 +1,17 @@
+{
+  "room_rom_id": "UAQUAR01",
+  "build": 1,
+  "title": "UAquarius",
+  "version": "build 1 (Mattel Aquarius 1983 Z80A + Mini-Expander AY-3-8910, 16-Color TEA1002 + 3 Built-In Games)",
+  "description": "Full-speed Mattel Aquarius (1983) + Mini-Expander emulator for Uzebox + UzeNet Coprocessor built 100% on generic primitives (Zilog Z80A @ 3.579545 MHz, 4 KiB internal RAM + 16 KiB Mini-Expander RAM, authentic 40x24 16-color TEA1002 character & 2x3 block-mosaic video at 160x192 4bpp, Mini-Expander AY-3-8910 3-tone + noise PSG + 1-bit speaker at 15,734 Hz ADPCM4, dual Mini-Expander hand controllers, and 8x6 keyboard matrix). Ships ready to play with 3 built-in Z80 cartridges (Astrosmash '83, Night Stalker, Aqua Snafu '83), Open Aquarius S2 BASIC, SD .BIN/.AQ/.ROM loading, and [PUBLIC]/[NET2P] on platform aquarius.",
+  "release_notes": "Build 1: Initial release with authentic Mattel Aquarius (1983) Z80A @ 3.58 MHz, 16-color TEA1002 palette, 40x24 character & 2x3 block-mosaic graphics, Mini-Expander AY-3-8910 PSG + dual hand controllers, zero-flash-wear Arena RO mapping, 3 built-in Z80 cartridges (Astrosmash '83, Night Stalker, Aqua Snafu '83), Open Aquarius S2 BASIC, SD .BIN/.AQ/.ROM support, and UzeNet [PUBLIC]/[NET2P] browser.",
+  "file_name": "UAQUARIUS.UZE",
+  "file_size": 36470,
+  "sha256": "52895437e01b1cc4fdc441138eb110c94e65917a220a0608c30d20820e0eb483",
+  "directory": "uaquarius-build1",
+  "files": {
+    "README.txt": "7b860871890129f1f4713951af99baec81180d5e1ad129efd12c25c4c32f9860",
+    "SHA256SUMS.txt": "e7b169865a8b32e5aca1c70b3edfcc050f8dee9d7c0cc6efd1c027aca04e8986",
+    "UAQUARIUS.UZE": "52895437e01b1cc4fdc441138eb110c94e65917a220a0608c30d20820e0eb483"
+  }
+}

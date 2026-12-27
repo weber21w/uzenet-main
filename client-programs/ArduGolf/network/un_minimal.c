@@ -26,7 +26,7 @@ uint8_t um_cancel(UnMinimal *s,uint8_t body[2]){
 uint8_t um_set_baud(UnMinimal *s,uint8_t body[6],uint32_t baud){
     return um_set_baud_cap(s,body,baud,0);
 }
-uint8_t um_set_baud_cap(UnMinimal *s,uint8_t body[7],uint32_t baud,uint8_t max_batch){
+uint8_t um_set_baud_cap(UnMinimal *s,uint8_t *body,uint32_t baud,uint8_t max_batch){
     if(s->phase!=UM_READY || s->pending || s->length || max_batch>UN_ENCODED_MAX)return 0;
     body[0]=UN_SET_BAUD;body[1]=baud;body[2]=baud>>8;body[3]=baud>>16;body[4]=baud>>24;
     uint8_t n=5;
@@ -46,7 +46,7 @@ uint8_t um_snapshot(UnMinimal *s,uint8_t *p,uint8_t n,uint16_t epoch){
 }
 uint8_t um_datagram(UnMinimal *s,uint8_t *p,uint8_t n){
     if(s->phase!=UM_READY || s->pending || s->length || n>24 ||
-       (p[0]!=UN_INPUT_WRITE && p[0]!=UN_TIMED_WRITE))return 0;
+       p[0]<UN_INPUT_WRITE || p[0]>UN_JOIN_WRITE)return 0;
     uint8_t crc=0;for(uint8_t i=0;i<n+1;i++)crc=un_crc8(crc,p[i]);
     p[n+1]=crc;s->tx=p;s->length=n+2;s->pos=0;return 1;
 }
@@ -96,6 +96,7 @@ uint8_t um_byte(UnMinimal *s,uint8_t b){
 #if UN_MINIMAL_STREAM_EXTENSIONS
     else if(s->phase==UM_READY && p[0]==UN_INPUT_FRAME && (n==3 || n>=11))return n;
     else if(s->phase==UM_READY && p[0]==UN_TIMED_FRAME && (n==3 || n==4 || n==20))return n;
+    else if(s->phase==UM_READY && p[0]>=UN_VOICE_FRAME && p[0]<=UN_OOB_FRAME && n>=3)return n;
 #endif
     else if(s->phase==UM_READY && s->pending==1 && n>=3 && p[0]==UM_REPLY && p[1]==s->tag){
         s->pending=0;return n;

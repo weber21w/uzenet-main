@@ -1,0 +1,17 @@
+{
+  "room_rom_id": "U5200001",
+  "build": 1,
+  "title": "U5200",
+  "version": "build 1 (Atari 5200 SuperSystem 1982 6502C + ANTIC/GTIA/POKEY + DLI + 3 Built-In Games)",
+  "description": "Full-speed Atari 5200 SuperSystem (1982) emulator for Uzebox + UzeNet Coprocessor built 100% on generic primitives (MOS 6502C SALLY @ 1.7897725 MHz, 16 KiB RAM, relocated GTIA $C000 with 128->16 Atari NTSC palette, 4 Hardware Players & 4 Missiles + Hardware Collisions, ANTIC $D400 Display List DMA with real Display List Interrupts (DLIs) & VBI NMIs, and relocated POKEY $E800 with 4-channel PULSE/LFSR audio @ 15,734 Hz ADPCM4, analog POT0-POT7 sticks, top/bottom fire buttons, and 5200 keypad). Ships ready to play with 3 built-in Atari 5200 6502C games (Super Breakout, Missile Cmd 5200, Space Dungeon), Open Atari 5200 Rainbow BIOS, SD .A52/.BIN/.ROM loading, and [PUBLIC]/[NET2P] on platform a5200.",
+  "release_notes": "Build 1: Initial release with authentic Atari 5200 SuperSystem (1982) 6502C @ 1.79 MHz, relocated GTIA ($C000) + ANTIC ($D400) with real Display List Interrupts (DLIs) + relocated POKEY ($E800) with 4-channel audio and analog POT0-POT7 joysticks, zero-flash-wear Arena RO mapping, 3 built-in Atari 5200 games (Super Breakout, Missile Cmd 5200, Space Dungeon), Open Atari 5200 Rainbow BIOS, SD .A52/.BIN/.ROM support, and UzeNet [PUBLIC]/[NET2P] browser.",
+  "file_name": "U5200.UZE",
+  "file_size": 44564,
+  "sha256": "92b7cf7029c1d8f485bf798521318c628828991e40203eeda0e613b082f0046e",
+  "directory": "u5200-build1",
+  "files": {
+    "README.txt": "d245c15f577ce214af93a4a2fa829a0f137eed338a1d2edd0dbff5e360757ea7",
+    "SHA256SUMS.txt": "ff53a426fd1a8c041b56a587ea5ed1e6672d783ded31f4bad3d4e5fe6c42178b",
+    "U5200.UZE": "92b7cf7029c1d8f485bf798521318c628828991e40203eeda0e613b082f0046e"
+  }
+}

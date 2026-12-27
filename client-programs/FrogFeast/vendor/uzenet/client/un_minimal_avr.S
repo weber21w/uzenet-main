@@ -220,7 +220,7 @@ um_datagram:
     movw r26,r22
     ld r24,X
     subi r24,0x32
-    cpi r24,2
+    cpi r24,6
     brsh .Ldatagram_zero
     std Z+TX,r22
     std Z+TX+1,r23
@@ -591,6 +591,14 @@ um_byte:
     breq .Lrx_result
     rjmp .Lrx_zero
 .Lnot_timed_event:
+    mov r24,r19
+    subi r24,0xb5
+    cpi r24,6
+    brsh .Lnot_push_event
+    cpi r18,3
+    brsh .Lrx_result
+    rjmp .Lrx_zero
+.Lnot_push_event:
 #endif
     cpi r19,0xb0
     brne 2f

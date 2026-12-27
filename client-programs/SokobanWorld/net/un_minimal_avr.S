@@ -600,7 +600,6 @@ um_byte:
     rjmp .Lrx_zero
 .Lnot_push_event:
 #endif
-#if UN_MINIMAL_STREAM_EXTENSIONS
     cpi r19,0xb0
     brne 2f
     cpi r18,5
@@ -618,10 +617,8 @@ um_byte:
     cpi r18,25
     breq .Lrx_result
     rjmp .Lrx_zero
-3:
-#endif
-    cpi r19,0xb1
-    brne .Lreply_zero
+3:  cpi r19,0xb1
+    brne .Lcheck_baud
     cpi r18,3
     brlo UM_REPLY_ZERO
     ldd r24,Z+PENDING
@@ -637,7 +634,6 @@ um_byte:
     ret
 .Lreply_zero:
     rjmp .Lrx_zero
-#if UN_MINIMAL_STREAM_EXTENSIONS
 .Lcheck_baud:
     cpi r19,0x89
     brne .Lcheck_baud_err
@@ -679,7 +675,6 @@ um_byte:
     brne .Lreply_zero
     std Z+PENDING,r1
     rjmp .Lrx_result
-#endif
 .Lentered:
     ldd r24,Z+PHASE
     cpi r24,5

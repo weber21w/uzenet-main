@@ -46,7 +46,7 @@ uint8_t um_snapshot(UnMinimal *s,uint8_t *p,uint8_t n,uint16_t epoch){
 }
 uint8_t um_datagram(UnMinimal *s,uint8_t *p,uint8_t n){
     if(s->phase!=UM_READY || s->pending || s->length || n>24 ||
-       (p[0]!=UN_INPUT_WRITE && p[0]!=UN_TIMED_WRITE))return 0;
+       p[0]<UN_INPUT_WRITE || p[0]>UN_JOIN_WRITE)return 0;
     uint8_t crc=0;for(uint8_t i=0;i<n+1;i++)crc=un_crc8(crc,p[i]);
     p[n+1]=crc;s->tx=p;s->length=n+2;s->pos=0;return 1;
 }
@@ -96,6 +96,7 @@ uint8_t um_byte(UnMinimal *s,uint8_t b){
 #if UN_MINIMAL_STREAM_EXTENSIONS
     else if(s->phase==UM_READY && p[0]==UN_INPUT_FRAME && (n==3 || n>=11))return n;
     else if(s->phase==UM_READY && p[0]==UN_TIMED_FRAME && (n==3 || n==4 || n==20))return n;
+    else if(s->phase==UM_READY && p[0]>=UN_VOICE_FRAME && p[0]<=UN_OOB_FRAME && n>=3)return n;
 #endif
     else if(s->phase==UM_READY && s->pending==1 && n>=3 && p[0]==UM_REPLY && p[1]==s->tag){
         s->pending=0;return n;

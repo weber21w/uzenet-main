@@ -1,0 +1,17 @@
+{
+  "room_rom_id": "UPCE0001",
+  "build": 1,
+  "title": "UPCE",
+  "version": "build 1 (NEC PC Engine / TurboGrafx-16 1987 HuC6270 + VCE + PSG + 3 Built-In Games)",
+  "description": "Full-speed NEC PC Engine / TurboGrafx-16 (1987) emulator for Uzebox + UzeNet Coprocessor built 100% on generic primitives (HuC6280-compatible 6502 core via COPROC_CPU_6502 with 8 KiB Work RAM, authentic HuC6270 VDC 4-bitplane interleaved 8x8 BG tiles & 16x16 Hardware Sprites, 32x32 scrollable BAT, 64-sprite SATB OAM + DMA, smooth pixel BXR/BYR scrolling + RCR HUD split, HuC6260 VCE 9-bit GRB333 palette mapped to a vivid 16-color TG-16 master palette, and HuC6280 6-channel 5-bit wavetable & noise PSG driving 4 generic APU voices @ 15,734 Hz ADPCM4). Ships ready to play with 3 built-in PC Engine classics (Bonk's Adventure, Blazing Lazers, Bomberman '93), Turbo System 1987 Demo, SD .PCE/.BIN/.ROM loading, and [PUBLIC]/[NET2P] on platform pce.",
+  "release_notes": "Build 1: Initial release with HuC6280-compatible 6502 core, authentic HuC6270 VDC (4-bitplane 8x8 tiles & 16x16 sprites, 32x32 BAT, 64-sprite SATB, smooth BXR/BYR scroll + RCR split HUD), HuC6260 VCE 9-bit GRB333 palette, HuC6280 6-channel wavetable & noise PSG, zero-flash-wear Arena RO mapping (~36 KiB Arena), 3 built-in PC Engine games (Bonk's Adventure, Blazing Lazers, Bomberman '93), Turbo System 1987 Demo, SD .PCE/.BIN/.ROM support, and UzeNet [PUBLIC]/[NET2P] browser.",
+  "file_name": "UPCE.UZE",
+  "file_size": 50118,
+  "sha256": "2f00b069ef00c90007784c5758d0a1ce8252fef1738b6a00f34332150e83f517",
+  "directory": "upce-build1",
+  "files": {
+    "README.txt": "952ced039337d0efc53f153009f51e158913f983ba1202f9c8405cb2dda4844d",
+    "SHA256SUMS.txt": "b4971ff39bdcb0113aa6e7d8c9516c4fed02d2bddef1d180deab6de7c52847e2",
+    "UPCE.UZE": "2f00b069ef00c90007784c5758d0a1ce8252fef1738b6a00f34332150e83f517"
+  }
+}
