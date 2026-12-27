@@ -1,0 +1,40 @@
+Pass 91 — menu sections and intended colors
+
+User scope: verify incorrect sections/foreground/background colors; leave
+artifact fringes alone. No raft or hunting timing redesign.
+
+Corrected: solid inverse Top Ten/points headings, monitor swatch phase/parity,
+blue pace underlines, green store separators, inverse travel numbers, inverse
+arrival caption/date, inverse final-score band, source hunting keyboard image,
+and normal WIN Top Ten headings distinct from inverse MENU Top Ten headings.
+Stopped terminal name/epitaph editors rebuilding on idle fields, after an actual
+black capture revealed the defect. Keyboard/joypad editing semantics remain.
+
+34 paired original/native scene contexts, two supplemental post-game views.
+Source: input-only unmodified Virtu replays, original supplied disks and BASIC
+line checks. Native: actual packed release; labeled initial journey checkpoint,
+then keyboard inputs. Intended HGR color/inverse checks exclude RGB fringes,
+timing, exact geometry and all-branch/gameplay claims. See docs/UI_STYLE_AUDIT.md.
+
+Default preflight passed; final packaging and 60-KiB budgets passed. C decoder
+checks cover all256 fill-byte values. Actual menu tour preserves FLASH/EEPROM
+with zero programming/SPM hits. Intermediate build also passes three occupation
+score/persistence cases and three resident hunts with80 paused fields. Embedded
+executables and complete appended dependency remain byte-identical after the
+final menu-only corrections; component hashes are retained. Final build verifies
+score1798, save/reopen, normal post-game versus inverse main-menu headings, and
+visible idle editor samples with confirmed-before-save epitaph persistence.
+
+Final local release: default/OREGON85.UZE —356864 bytes
+SHA256:20a8f35bee5a40963f5b857bbb449fbd6a3c25ce49455107191909eef1703565
+Menu45950/61440; journey61380 (60 free); raft61112 (328 free).
+Static SRAM2560/2816/3072. All runtime material stays appended to the single
+padded .uze; no repeatable action was moved across a flash boundary.
+
+Known remaining presentation differences include river result backdrops/dialogs,
+shortened score labels, some hunting-instruction art/geometry and other wrapping.
+The store's adapted last-item text overlaps part of its lower separator. These
+are documented rather than hidden by the intended-color checks.
+
+Evidence: tests/results/ui_style_audit/, tests/build/parity-ui91/.
+Publication: local build only; published Pass90 URLs remain unchanged.

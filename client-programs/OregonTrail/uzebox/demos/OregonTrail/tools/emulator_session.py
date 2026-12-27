@@ -51,7 +51,8 @@ class Emulator:
         self.work=Path(self.temp.name); sd=self.work/'sd'; sd.mkdir()
         shutil.copyfile(self.rom,sd/'OREGON85.UZE')
         config=self.work/'config.cfg'
-        config.write_text('ResidentBootloader=1\nSpiRamPagesMode=3\nFastFlash=1\nLogVerbosity=1\n'+self.config_text)
+        config.write_text('ResidentBootloader=1\nResidentBootloaderVersion=5\nSpiRamPagesMode=0\n'
+                          'AreaWeightedMode=0\nRenderPath=3\nFastFlash=1\nCheckForUpdates=0\nLogVerbosity=1\n'+self.config_text)
         with socket.socket() as probe:
             probe.bind(('127.0.0.1',0)); port=probe.getsockname()[1]
         self.log=(self.work/'run.log').open('w')
@@ -117,12 +118,22 @@ class Emulator:
         self.command(f'SET_INPUT 0 {mask} {frames}'); self.run(frames)
         self.command('CLEAR_INPUT 0'); self.run(2)
 
-    def screenshot(self,path):
-        self.run(2)  # show() may have enabled the raster mid-field
-        metadata=self.command('SCREENSHOT_CAPTURE PNG'); image=bytearray()
-        for offset in range(0,metadata['size'],4096):
-            image+=bytes(self.command(f'SCREENSHOT_READ {offset} {min(4096,metadata["size"]-offset)}')['values'])
-        Path(path).write_bytes(image)
+    def screenshot(self,path,display=False):
+        # Raw cycle captures remain the default for logical/pixel diagnostics.
+        # Display captures include the actual staged renderer and ROM sampling
+        # hint instead of bypassing the presentation path.
+        previous=None
+        if display:
+            previous=self.command('SCREENSHOT_SETTINGS STATUS')['bypass_filters']
+            self.command('SCREENSHOT_SETTINGS SET BYPASS_FILTERS 0')
+        try:
+            self.run(2)  # show() may have enabled the raster mid-field
+            metadata=self.command('SCREENSHOT_CAPTURE PNG'); image=bytearray()
+            for offset in range(0,metadata['size'],4096):
+                image+=bytes(self.command(f'SCREENSHOT_READ {offset} {min(4096,metadata["size"]-offset)}')['values'])
+            Path(path).write_bytes(image)
+        finally:
+            if previous is not None:self.command('SCREENSHOT_SETTINGS SET BYPASS_FILTERS '+str(int(previous)))
 
     def __exit__(self,*exc):
         if self.connection:

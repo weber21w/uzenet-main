@@ -48,8 +48,21 @@ void draw(const uint8_t *input,uint16_t offset){blob=input;count=0;draw_ui_line_
   for key,records in sets.items():
    lib.draw(data,defines['OTBLOB_UI_LINES_'+key+'_OFFSET']);want=list(map(expected,records))
    assert [list(calls[i]) for i in range(count.value)]==want,key
-  for group in audit['groups']:assert sets[group['id']]==group['records'],group['id']
+  # Fill commands must preserve all8 HGR bits while keeping width independent
+  # of bit7. Includes blue/orange phases, black2 and white2, not only old fills.
+  for value in range(256):
+   packed=bytes((2,10,3|(value&128),2,128|(value&127),255,0,0,0,0))
+   raw=(C.c_uint8*len(packed)).from_buffer_copy(packed);lib.draw(raw,0)
+   assert count.value==1 and list(calls[0])==[4,2,10,3,2,value],value
+  fixes=json.loads((ROOT/'data/runtime/ui_style_fixes.json').read_text())['overrides']
+  for group in audit['groups']:
+   key=group['id']
+   if key in fixes:
+    assert group['records']==fixes[key]['before'],key
+    assert sets[key]==fixes[key]['after'],key
+   else:assert sets[key]==group['records'],key
  report={'status':'PASS','sets':len(sets),'ordered_ui_calls':sum(map(len,sets.values())),'migrated_call_groups':len(audit['groups']),
+  'full_hgr_fill_byte_values':256,
   'scope':'Actual C decoder preserves the ordered coordinates, text offsets, colors, characters and drawing operations of the reviewed migration catalog'}
  (ROOT/'tests/results/ui_commands_native.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
 if __name__=='__main__':main()

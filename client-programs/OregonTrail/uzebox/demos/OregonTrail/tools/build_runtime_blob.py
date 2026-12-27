@@ -102,8 +102,9 @@ def main():
             control=None
             if kind=='fill':
                 _,x,y,w,h,value=rec
-                if not 0<=value<128:raise ValueError(rec)
-                control=[x,y,w,h,128|value]
+                if not 0<=value<=255 or not 0<w<=40:raise ValueError(rec)
+                # Width is at most40: its high bit carries the HGR phase bit.
+                control=[x,y,w|(value&128),h,128|(value&127)]
             elif kind=='char':
                 _,x,y,ch,inv=rec;control=[x,y,ch,0,32|((inv&1)<<2)]
             elif kind=='flourish':control=[0,rec[1],0,0,64]

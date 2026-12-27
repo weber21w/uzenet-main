@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Verify terminal epitaph/Top Ten writes inside a single-file release."""
 import argparse,binascii,ctypes as C,hashlib,json,struct,subprocess,tempfile
+from PIL import Image
 from pathlib import Path
 from emulator_session import Emulator,ReleasePrograms,symbol
 from party_wire import Party,sample_party
@@ -25,6 +26,12 @@ def main():
   seed(emu,p);emu.wait(lambda:emu.read('SRAM',tomb,1)==b'\1',step=1,frames=1600)
   flash=emu.read('FLASH',0,65536);emu.screenshot(ROOT/'tests/results/terminal_tomb.png');send(emu,' ')
   emu.wait(lambda:emu.read('SRAM',tomb,1)==b'\2',step=1);send(emu,'Y');emu.wait(lambda:emu.read('SRAM',tomb,1)==b'\3',step=1)
+  emu.run(8)
+  for _ in range(3):
+   path=ROOT/'tests/results/terminal_tomb_edit_idle.png';emu.screenshot(path)
+   assert Image.open(path).convert('RGB').getbbox(),'epitaph editor blanked during idle'
+   emu.run(1)
+  report['epitaph_idle_visible_samples']=3
   send(emu,'PEPERONY AND CHEASE\r');emu.wait(lambda:emu.read('SRAM',tomb,1)==b'\4',step=1)
   assert emu.read('EEPROM',0x400,1)!=b'G','epitaph saved before confirmation'
   send(emu,'N');emu.wait(lambda:emu.read('SRAM',tomb,1)==b'\5',step=1)

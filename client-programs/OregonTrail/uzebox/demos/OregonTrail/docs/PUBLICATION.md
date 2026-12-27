@@ -1,0 +1,80 @@
+# Published Oregon Trail release
+
+Pass91, build2026122701. The release contains the menu/color corrections,
+option4 alignment fix and area-weighted sampling hints on all three programs.
+
+- Website: https://uzenet.us/downloads/oregontrail-pass91-20261227/
+- Public ROM: https://uzenet.us/downloads/oregontrail-pass91-20261227/OREGON85.UZE
+- Browser emulator: https://uzenet.us/try/?rom=OREGON85
+- Catalog: https://uzenet.us/api/roms/54/download
+- GitHub source: https://github.com/weber21w/uzenet-main/tree/main/client-programs/OregonTrail
+- GitHub release: https://github.com/weber21w/uzenet-main/releases/tag/oregontrail-latest
+
+The356864-byte single padded OREGON85.UZE has SHA256
+f5333d306930f3f36d35aa7ee8af73ceb17182c4de5b99d710c4418a77f4be23.
+Copy only this file to the SD root and retain its name. All runtime assets and
+chapter programs are appended via packrom dependency=. Repeatable gameplay stays
+resident. No companion files or trade-triggered reflashing are required.
+
+A clean standalone source build regenerated assets, passed full preflight and
+reproduced the exact ROM. CUzeBox-ex f508393 verified the current title image,
+video-hint resolution, overrides and actual journey/raft handoffs. Prior UI,
+hunting and gameplay reports retain their original hashes and scoped claims;
+physical hardware and exhaustive gameplay equivalence are not certified.
+
+Catalog updates retain entry54 and earlier releases. This publication changes
+no online service code and preserves the existing durable trade database.
+The web emulator downloads the same catalog ROM; its engine is maintained
+separately. GitHub publication uses an isolated checkout to preserve unrelated
+local work. Current publication verification is recorded in release metadata.
+
+## Historical Pass90 publication and initial service activation
+
+Published2026-12-17 to the website and weber21w/uzenet-main.
+
+- Website: https://uzenet.us/downloads/oregontrail-pass90-20261217/
+- Public ROM: https://uzenet.us/downloads/oregontrail-pass90-20261217/OREGON85.UZE
+- Downloads page: https://uzenet.us/roms.html#oregon-trail
+- GitHub source: https://github.com/weber21w/uzenet-main/tree/main/client-programs/OregonTrail
+- GitHub release: https://github.com/weber21w/uzenet-main/releases/tag/oregontrail-latest
+- Source import commit:911626fbb293a164bcdd9cb99e54937aab8d6d90
+- Downloads-card commit:73e8f08 (on main)
+
+The356864-byte UZE has SHA256
+71a61478249e120590aa26d5f9768fbd604e8594641b504892c0c6cf3cc345af.
+Both public ROM downloads were fetched over HTTPS and checked byte-for-byte.
+Copy only OREGON85.UZE to the SD root and keep the name. All runtime assets and
+programs are appended using packrom dependency=; no companion files are required.
+
+The published project preserves the verified Uzebox kernel/demos layout under
+its uzebox/ directory, includes the required reference/data files, fixtures,
+vendored kernel and packrom source, and has a top-level Makefile. Its clean
+standalone build/preflight produced the exact published ROM. Release metadata,
+checksums, source snapshot and validation are available from both releases.
+The existing local uzenet-main working tree's unrelated edits were not touched;
+publication used an isolated temporary checkout.
+
+## Production activation completed2026-12-17
+
+After explicit operator approval, uzenet-oregon.service was installed, enabled
+and started. Its process has an established connection to /run/uzenet/room.sock
+and durable trade storage at /var/lib/uzenet-oregon/trades.sqlite3. No other
+production service was restarted and no public listener was added.
+
+Catalog entry54 now publishes OREGON85 build2026121603. The public catalog
+download https://uzenet.us/api/roms/54/download was fetched and verified against
+the same356864-byte release hash. The publisher saved a mode0600 catalog backup
+before creating the row. Existing game/trade state was not reset.
+
+An isolated on-host test of the installed code passed hello/nearby, exact dual
+confirmation, committed-state recovery after database reopen, and retry/cancel
+behavior. The test used a temporary database and no production player messages
+or transactions. Physical paired-console testing is not claimed.
+
+Deployment and catalog tools are tracked in GitHub under
+client-programs/OregonTrail/deploy/ and tools/publish_catalog.py.
+
+Activation documentation/catalog-link commit:9cb3ce70f25efedead2a9c84d5f74b77664607be.
+Final public checks confirmed the active deployment notes, catalog download link
+and exact hashes for both catalog and static ROM downloads. The service remained
+enabled, active/running with zero restarts.

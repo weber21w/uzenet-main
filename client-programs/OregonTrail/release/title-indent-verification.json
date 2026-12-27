@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "rom_sha256": "af13a267aef2a92ca445bb9c550cb36a2c3de53b37b3c8ce12350ba674ab0af4",
+  "option4_translation_pixels": 16,
+  "all_other_hgr_rows_byte_identical": true,
+  "option4_glyph_bits_exactly_translated": true,
+  "sd_input_files": [
+    "OREGON85.UZE"
+  ],
+  "screenshot_sha256": "676d8ef88eb7da5f1c38c0ab8c70c02140e3309e4e46529053eef78efa9ea26d",
+  "runtime_blob_changes": [
+    [
+      26190,
+      32,
+      48
+    ]
+  ],
+  "runtime_blob_length_unchanged": true
+}

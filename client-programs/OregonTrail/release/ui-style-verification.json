@@ -1,0 +1,179 @@
+{
+  "status": "PASS",
+  "audited_rom_sha256": "20a8f35bee5a40963f5b857bbb449fbd6a3c25ce49455107191909eef1703565",
+  "intended_color_and_inverse_checks": 37,
+  "checks": [
+    "top_ten: solid white heading at6,21",
+    "top_ten: solid white heading at19,21",
+    "top_ten: solid white heading at32,21",
+    "points_health: solid white heading at2,82",
+    "points_health: solid white heading at22,82",
+    "points_resources: solid white heading at2,66",
+    "points_resources: solid white heading at24,66",
+    "top_ten: inverse Name",
+    "top_ten: inverse Points",
+    "top_ten: inverse Rating",
+    "points_health: inverse Health of",
+    "points_health: inverse Points per",
+    "points_resources: inverse Resources of",
+    "points_resources: inverse Points per",
+    "monitor swatch: orange",
+    "monitor swatch: green",
+    "monitor swatch: blue",
+    "monitor swatch: violet",
+    "pace info: blue underline at20",
+    "pace info: blue underline at60",
+    "pace info: blue underline at120",
+    "store rule: green at5",
+    "store rule: green at47",
+    "store rule: green at100",
+    "hunting instructions: original inverse keyboard image",
+    "travel numeric field: black on white at18,156",
+    "travel numeric field: black on white at20,166",
+    "travel numeric field: black on white at20,176",
+    "arrival: inverse The Willamette Valley, Oregon",
+    "score: inverse Points for arriving in Oregon",
+    "score rows: normal white on black; inverse mode restored",
+    "main_top_ten_after_win: inverse Name",
+    "post-game Top Ten: normal Name",
+    "main_top_ten_after_win: inverse Points",
+    "post-game Top Ten: normal Points",
+    "main_top_ten_after_win: inverse Rating",
+    "post-game Top Ten: normal Rating"
+  ],
+  "original_core_white_panel_checks": [
+    {
+      "capture": "startup",
+      "frame": 6000,
+      "verified_white_region_points": [
+        [
+          32,
+          19
+        ],
+        [
+          128,
+          19
+        ],
+        [
+          206,
+          19
+        ]
+      ],
+      "manifest_sha256": "eeeb7a69e6b41c8412208ae78a5bd1d34bb25372a1a74fc5d4dbfcbd7a3ca1e7"
+    },
+    {
+      "capture": "startup",
+      "frame": 6600,
+      "verified_white_region_points": [
+        [
+          8,
+          82
+        ],
+        [
+          148,
+          82
+        ]
+      ],
+      "manifest_sha256": "eeeb7a69e6b41c8412208ae78a5bd1d34bb25372a1a74fc5d4dbfcbd7a3ca1e7"
+    },
+    {
+      "capture": "startup",
+      "frame": 7200,
+      "verified_white_region_points": [
+        [
+          8,
+          64
+        ],
+        [
+          168,
+          64
+        ]
+      ],
+      "manifest_sha256": "eeeb7a69e6b41c8412208ae78a5bd1d34bb25372a1a74fc5d4dbfcbd7a3ca1e7"
+    },
+    {
+      "capture": "arrival",
+      "frame": 30600,
+      "verified_white_region_points": [
+        [
+          10,
+          161
+        ]
+      ],
+      "manifest_sha256": "1db11d7757ebda5728d0324cd82bbb2e6bb0245c47d900f369d91c8b184e44ce"
+    }
+  ],
+  "source_style_rules": [
+    {
+      "disk": 1,
+      "program": "MENU",
+      "line": 2005,
+      "raw_program_sha256": "48421bb0004afbc1fb22fff806a3eea93c56980f9b28cadbc4dacd057b853b1e"
+    },
+    {
+      "disk": 1,
+      "program": "MENU",
+      "line": 2207,
+      "raw_program_sha256": "48421bb0004afbc1fb22fff806a3eea93c56980f9b28cadbc4dacd057b853b1e"
+    },
+    {
+      "disk": 1,
+      "program": "MENU",
+      "line": 2222,
+      "raw_program_sha256": "48421bb0004afbc1fb22fff806a3eea93c56980f9b28cadbc4dacd057b853b1e"
+    },
+    {
+      "disk": 1,
+      "program": "MENU",
+      "line": 7410,
+      "raw_program_sha256": "48421bb0004afbc1fb22fff806a3eea93c56980f9b28cadbc4dacd057b853b1e"
+    },
+    {
+      "disk": 1,
+      "program": "PACE.LIB",
+      "line": 50100,
+      "raw_program_sha256": "fe33d2e71b2d20b90ddb71d24321167bf0d62347aedf590439949a895224b794"
+    },
+    {
+      "disk": 1,
+      "program": "BUY SUPPLIES",
+      "line": 3000,
+      "raw_program_sha256": "825302c16576f11d7b51e4af562be45645fb71a6a44e9743474ea146a7a0a75c"
+    },
+    {
+      "disk": 1,
+      "program": "OREGON TRAIL",
+      "line": 315,
+      "raw_program_sha256": "13ec2ec1d2b1bd3b22988f25c39d01f367cd1a858d782cf66cbd30cb49bf5837"
+    },
+    {
+      "disk": 1,
+      "program": "HUNT.LIB",
+      "line": 50010,
+      "raw_program_sha256": "540fc887f78e0c871b216b9260f89bd4a8d836f5f960edc9fb796d0c64997c50"
+    },
+    {
+      "disk": 2,
+      "program": "WIN",
+      "line": 601,
+      "raw_program_sha256": "ab23d3e55d5b8a050c87523fcff85e8963fcdee88929626f3079644f12c45753"
+    },
+    {
+      "disk": 2,
+      "program": "WIN",
+      "line": 606,
+      "raw_program_sha256": "ab23d3e55d5b8a050c87523fcff85e8963fcdee88929626f3079644f12c45753"
+    },
+    {
+      "disk": 2,
+      "program": "WIN",
+      "line": 2000,
+      "raw_program_sha256": "ab23d3e55d5b8a050c87523fcff85e8963fcdee88929626f3079644f12c45753"
+    }
+  ],
+  "captured_menu_screens": 31,
+  "terminal_style_screens": 5,
+  "resident_menu_programming_or_spm_hits": 0,
+  "resident_menu_flash_eeprom_unchanged": true,
+  "scope": "Actual AVR HGR bytes and original emulator normal/inverse panels; intended color classes and restored source keyboard bitmap. Excludes RGB fringes, timing, exact geometry and all-game branch coverage."
+}

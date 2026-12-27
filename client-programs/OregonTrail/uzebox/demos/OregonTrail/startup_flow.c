@@ -205,7 +205,8 @@ static void page_footer(void){
  * resident dependency.  Record = x,y,string-rel-lo,string-rel-hi,flags.
  * flags: bit0 centered, bit1 proportional MECC font, bit2 inverse,
  * bits3..4 proportional-font hspace. Extended flags carry exact clear, fill,
- * flourish, title and constant-character calls. x=$ff terminates the set. */
+ * flourish, title and constant-character calls. For fills, width bit7 carries
+ * the raw HGR phase bit; the lower7 bits remain the width. x=$ff terminates. */
 static void draw_ui_line_set(uint16_t rel){
     uint8_t r[OTBLOB_UI_LINE_RECORD_BYTES];
     for(;;){
@@ -213,7 +214,7 @@ static void draw_ui_line_set(uint16_t rel){
         if(r[0]==0xffu) return;
         uint16_t text=(uint16_t)r[2]|((uint16_t)r[3]<<8);
         uint8_t flags=r[4],inverse=(uint8_t)((flags>>2)&1u);
-        if(flags&128u)OregonUiFillByteRect(r[0],r[1],r[2],r[3],flags&127u);
+        if(flags&128u)OregonUiFillByteRect(r[0],r[1],r[2]&127u,r[3],(flags&127u)|(r[2]&128u));
         else if(flags&64u){
             if(flags&32u){if(flags&1u)OregonUiDrawFirstTitle(r[1]);else OregonUiClear();}
             else OregonUiDrawFlourish(r[1]);
@@ -340,14 +341,12 @@ static void build_learn_page_5(void){
 }
 
 static void fill_color_box(uint8_t bx, uint8_t y, uint8_t phase, uint8_t odd_color){
-    /* Approximate the original Apple II color swatches with simple local
-     * artifact-style bit patterns, then frame them in white. bx is in HGR
-     * bytes, so a 7-byte interior yields a clearly visible swatch. */
-    uint8_t raw;
-    if(odd_color) raw = phase ? 0x2au : 0x55u;
-    else          raw = phase ? 0x55u : 0x2au;
-    OregonUiFillByteRect((uint8_t)(bx-1), (uint8_t)(y-1), 9, 32, 0x7f);
-    OregonUiFillByteRect(bx, y, 7, 30, raw);
+    /* MENU7410: HCOLOR5/1/6/2, without a white outline. Seven-bit
+     * HGR bytes alternate parity; bit7 selects orange/blue vs green/violet. */
+    for(uint8_t i=0;i<7u;i++){
+        uint8_t raw=((bx+i)&1u)^odd_color ? 0x2au:0x55u;
+        OregonUiFillByteRect(bx+i,y,1u,30u,raw|(phase?128u:0u));
+    }
 }
 
 static void build_learn_page_6(void){
@@ -677,9 +676,10 @@ static void draw_supply_overlay_box(void){
 }
 
 static void draw_topten_headings(void){
-    draw_frame_box(5,20,6,14);
-    draw_frame_box(18,20,8,14);
-    draw_frame_box(31,20,8,14);
+    /* MENU2005 uses solid white BOX regions with inverse text. */
+    OregonUiFillByteRect(5,20,6,14,0x7f);
+    OregonUiFillByteRect(18,20,8,14,0x7f);
+    OregonUiFillByteRect(31,20,8,14,0x7f);
     draw_ui_line_set(OTBLOB_UI_LINES_COMMANDS_899E24B8A8_OFFSET);
 }
 
@@ -745,10 +745,9 @@ static void build_points_page_1(void){
 
     /* MENU 2200-2210, matched to the captured Apple-II screen. */
 
-    /* The original uses two inverse BOX regions at roughly x=6..81 and
-     * x=146..229.  These byte-aligned equivalents preserve that composition. */
-    draw_frame_box(1,81,11,22);
-    draw_frame_box(21,81,13,22);
+    /* MENU2207: white-filled inverse headings, not black dialog interiors. */
+    OregonUiFillByteRect(1,81,11,22,0x7f);
+    OregonUiFillByteRect(21,81,13,22,0x7f);
     draw_ui_line_set(OTBLOB_UI_LINES_COMMANDS_952F9525E5_OFFSET);
     end_rebuild();
 }
@@ -760,8 +759,8 @@ static void build_points_page_2(void){
     /* MENU 2220-2225.  The title remains conceptually the same section title
      * while the text/table area is cleared for the resources page. */
 
-    draw_frame_box(1,65,15,22);
-    draw_frame_box(23,65,13,22);
+    OregonUiFillByteRect(1,65,15,22,0x7f);
+    OregonUiFillByteRect(23,65,13,22,0x7f);
     draw_ui_line_set(OTBLOB_UI_LINES_COMMANDS_1E139A8942_OFFSET);
     end_rebuild();
 }
@@ -1247,8 +1246,9 @@ static void build_matt_intro(uint8_t page){
 }
 
 static void draw_store_rule(uint8_t y){
-    /* HGR isolated-bit pattern gives the original green rule appearance. */
-    OregonUiFillByteRect(7,y,32,2,0x2au);
+    /* BUY SUPPLIES3000 BOX color1: keep green across seven-bit byte edges. */
+    for(uint8_t x=7;x<39u;x++)
+        OregonUiFillByteRect(x,y,1u,2u,(x&1u)?0x55u:0x2au);
 }
 
 static uint16_t month_name(uint8_t month_choice){
@@ -1294,6 +1294,7 @@ static OregonMoney store_total_money(void){
     return v;
 }
 
+static uint8_t inverse_numbers;
 static void print_uint_value(uint8_t x,uint8_t y,uint16_t v){
     char b[6]; uint8_t n=0;
     if(v==0u){ b[n++]='0'; }
@@ -1302,7 +1303,7 @@ static void print_uint_value(uint8_t x,uint8_t y,uint16_t v){
         while(v && rn<5u){ r[rn++]=(char)('0'+(v%10u)); v/=10u; }
         while(rn) b[n++]=r[--rn];
     }
-    b[n]=0; OregonUiPrint(x,y,b,0);
+    b[n]=0; OregonUiPrint(x,y,b,inverse_numbers);
 }
 
 static uint8_t uint_digits(uint16_t v){
@@ -2079,7 +2080,9 @@ static void draw_travel_status_panel(uint8_t active_prompt){
     }
     draw_ui_line_set(OTBLOB_UI_LINES_SINGLE_94_OFFSET); OregonUiPrintC(18,136,trail_weather_name(),1);
     draw_ui_line_set(OTBLOB_UI_LINES_SINGLE_95_OFFSET); OregonUiPrintC(18,146,trail_health_name(),1);
+    inverse_numbers=1u; /* OREGON TRAIL315/320: the entire status panel is inverse. */
     draw_ui_line_set(OTBLOB_UI_LINES_SINGLE_96_OFFSET); print_uint_value(18,156,trail_items[6]); draw_ui_line_set(OTBLOB_UI_LINES_COMMANDS_DA94E81EC2_OFFSET); print_uint_value(20,166,(uint16_t)(trail_leg_remaining+(oregon_party.leg_frac>=128u))); draw_ui_line_set(OTBLOB_UI_LINES_COMMANDS_44F48C2AD5_OFFSET); print_uint_value(20,176,(uint16_t)(trail_miles_traveled+(oregon_party.miles_frac>=128u))); draw_ui_line_set(OTBLOB_UI_LINES_SINGLE_97_OFFSET);
+    inverse_numbers=0u;
 }
 
 static void draw_wagon_frame(uint8_t frame){
@@ -2142,16 +2145,12 @@ static void trail_consume_one_day(void){
 }
 
 static void show_hunting_instructions(void){
-    /* HUNT.LIB 50000-50010.  Text is disk-derived; exact DFW geometry and
-     * IMAGE,1/6 keyboard illustrations remain part of A027. */
+    /* HUNT.LIB50010 IMAGE1: restore the original inverse key-panel bitmap.
+     * Remaining geometry/rifle illustration differences stay in A027. */
     begin_rebuild();
     OregonUiClear();
     draw_ui_line_set(OTBLOB_UI_LINES_HUNT_INSTR_OFFSET);
-
-
-
-
-
+    (void)draw_cached_ima_bitmap(OTCACHE_OREGON_IMA_OFFSET,OTCACHE_OREGON_IMA_LENGTH,0u,4u,78u);
     /* Uzebox-only control mapping; tracked under A003/A027. */
     page_footer();
     end_rebuild();
@@ -3302,6 +3301,7 @@ static void terminal_tomb(void){
         tomb_question(&g,OTSTR_29D0DCAD19);oregon_tomb_view=3;
         for(;;){
             OregonInputEvent in=wait_input(&old);uint8_t key=in.key;
+            if(key==KB_NULL && !in.joy_edge)continue;
             if(key==KB_ENTER || (in.joy_edge&BTN_START))break;
             if(key==KB_BCKSP || key==KB_DEL || (in.joy_edge&BTN_B)){
                 if(len)g.epitaph[--len]=0;
@@ -3326,7 +3326,12 @@ static void terminal_tomb(void){
 
 volatile uint8_t oregon_score_view;
 static void build_win_score_list(uint8_t rank){
-    begin_rebuild();OregonUiClear();OregonUiDrawTopTenTitle(4);draw_topten_headings();
+    begin_rebuild();OregonUiClear();OregonUiDrawTopTenTitle(4);
+    /* WIN2000 uses normal headings; MENU2005's inverse panels belong only
+     * to the title-menu Top Ten viewer. */
+    OregonUiPrintC(6,23,OTSTR_709A23220F,0);
+    OregonUiPrintC(19,23,OTSTR_4B2A6A3149,0);
+    OregonUiPrintC(32,23,OTSTR_6437B7BF65,0);
     char text[33];
     for(uint8_t row=0;row<10u;row++){
         if(row==rank)continue;
@@ -3358,6 +3363,7 @@ static void finish_top_ten(void){
         uint16_t old=ReadJoypad(0);
         for(;;){
             OregonInputEvent in=wait_input(&old);uint8_t key=in.key;
+            if(key==KB_NULL && !in.joy_edge)continue;
             if((key==KB_ENTER || (in.joy_edge&BTN_START)) && len)break;
             if(key==KB_BCKSP || key==KB_DEL || (in.joy_edge&BTN_B)){
                 if(len)name[--len]=0;

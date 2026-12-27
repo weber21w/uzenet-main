@@ -57,6 +57,7 @@ static uint8_t sound_loop_index,sound_prefix_extra;
 _Static_assert(sizeof(raft_collision_audio)<=OREGON_RAFT_AUDIO_BYTES,"Audio workspace too small");
 static uint16_t old_joy;
 static uint8_t last_key;
+static uint8_t inverse_text;
 static volatile uint8_t key_sequence, joy_sequence, captured_key, captured_modifiers;
 static volatile uint16_t captured_joy;
 static uint8_t seen_key, seen_joy, rafting;
@@ -98,7 +99,7 @@ static uint16_t collect_input(void){
 static uint16_t input(void){WaitVsync(1);return collect_input();}
 static void print_P(uint8_t x,uint8_t y,const char *text){
     char line[80]; strncpy_P(line,text,sizeof(line)-1); line[sizeof(line)-1]=0;
-    OregonUiPrint(x,y,line,0);
+    OregonUiPrint(x,y,line,inverse_text);
 }
 static void wrapped_P(uint8_t x,uint8_t y,const char *text){
     char line[180]; strncpy_P(line,text,sizeof(line)-1); line[sizeof(line)-1]=0;
@@ -107,7 +108,7 @@ static void wrapped_P(uint8_t x,uint8_t y,const char *text){
 static void number(uint8_t x,uint8_t y,uint32_t value){
     char line[12]; uint8_t end=sizeof(line)-1u; line[end]=0;
     do { line[--end]=(char)('0'+value%10u); value/=10u; } while(value);
-    OregonUiPrint(x,y,line+end,0);
+    OregonUiPrint(x,y,line+end,inverse_text);
 }
 static void footer(void){ print_P(7,183,oregon_raft_footer); }
 static void wait_continue(void){
@@ -342,10 +343,12 @@ static void arrival(void){
     oregon_party.next_landmark=17; oregon_party.leg_remaining=0;
     /* WIN 100/601/955 plays MS17 on the landscape, before the quiet popup. */
     blank(); OregonRaftDrawScreen(2); OregonUiFillByteRect(0,160,40,20,0x7fu);
+    inverse_text=1u;
     print_P(5,162,PSTR("The Willamette Valley, Oregon"));
     static const char months[12][10] PROGMEM={"January","February","March","April","May","June","July","August","September","October","November","December"};
     print_P(8,172,months[oregon_party.month-1u]); number(19,172,oregon_party.day);
-    OregonUiPutChar(21,172,',',0); number(23,172,oregon_party.year); footer();
+    OregonUiPutChar(21,172,',',1u); number(23,172,oregon_party.year);
+    inverse_text=0u;footer();
     start_audio(raft_arrival_audio,sizeof(raft_arrival_audio)); show(); oregon_raft_view=12;
     for(;;){
         uint16_t edge=input();
@@ -355,7 +358,9 @@ static void arrival(void){
     OregonAudioStopTone();
     message(PSTR("Congratulations!  You have made it to Oregon!  Let's see how many points you have received."),2,6);
     blank(); OregonUiClear();
-    print_P(1,5,PSTR("Points for arriving in Oregon"));
+    /* WIN606: black heading on a solid white band; all score rows stay normal. */
+    OregonUiFillByteRect(2,0,36,12,0x7fu);
+    inverse_text=1u;print_P(5,2,PSTR("Points for arriving in Oregon"));inverse_text=0u;
     static const char labels[8][21] PROGMEM={"People","Wagon","Oxen","Spare wagon parts","Clothing","Bullets","Pounds of food","Cash"};
     for(uint8_t i=0;i<8u;i++){
         uint8_t y=(uint8_t)(30u+i*14u); print_P(3,y,labels[i]); number(29,y,OregonArrivalPoints(&oregon_party,i));

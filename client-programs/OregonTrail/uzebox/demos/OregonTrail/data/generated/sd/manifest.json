@@ -6,7 +6,7 @@
   "preload_bytes": 62464,
   "total_bytes": 170434,
   "sectors": 122,
-  "fnv1a32_zeroed_hash_field": "4f7d63e7",
+  "fnv1a32_zeroed_hash_field": "43e3512b",
   "entries": [
     {
       "name": "FIRSTTITLE",
@@ -40,15 +40,15 @@
       "id11": "UZEBLOB    ",
       "flags": 1,
       "offset": 2512,
-      "length": 26568,
+      "length": 26668,
       "source": "runtime/UZEBLOB.BIN",
-      "sha256": "193a1ec7c20add049433a23a50cf0fd16711a6db56771e0115822afd56ff2ac1"
+      "sha256": "7e2fee545dec6b2129af74a664f32a7f9d56d9b470927bbd3ba62c4f23bd4f4b"
     },
     {
       "name": "EVENTS.IMA",
       "id11": "EVENTS.IMA ",
       "flags": 0,
-      "offset": 29080,
+      "offset": 29180,
       "length": 1021,
       "source": "reference/extracted/side1/EVENTS.IMA",
       "sha256": "30408d05c9eec162b914334db61795e4fdd51e2aae8d60fc28f2ab1f49c61980"
@@ -57,7 +57,7 @@
       "name": "FIRST.IMA",
       "id11": "FIRST.IMA  ",
       "flags": 0,
-      "offset": 30102,
+      "offset": 30202,
       "length": 3597,
       "source": "reference/extracted/side1/FIRST.IMA",
       "sha256": "203a5eabbcd13675e772a4289747e8b077d0471e310efb7875cfe2f7f68f35e2"
@@ -66,7 +66,7 @@
       "name": "HISCORE.SEQ",
       "id11": "HISCORE.SEQ",
       "flags": 0,
-      "offset": 33700,
+      "offset": 33800,
       "length": 512,
       "source": "reference/extracted/side1/HISCORE.SEQ",
       "sha256": "653f5d52c43f82e3bd96cbdf616abbfcf0897250dc780f34ab2656c3d680bcf7"
@@ -75,7 +75,7 @@
       "name": "MECC$$DISK",
       "id11": "MECC$$DISK ",
       "flags": 0,
-      "offset": 34212,
+      "offset": 34312,
       "length": 40,
       "source": "reference/extracted/side1/MECC$$DISK",
       "sha256": "d68ba7e0db09f592e3bfcb2d22a6017c9023a7e2fcec9d902bcd5f65146c83c7"
@@ -84,7 +84,7 @@
       "name": "MS0.BIN",
       "id11": "MS0.BIN    ",
       "flags": 0,
-      "offset": 34252,
+      "offset": 34352,
       "length": 117,
       "source": "reference/extracted/side1/MS0.BIN",
       "sha256": "2cda2ec4328c8d43d4f5133b9ac910e812107711382231249f8bddfb1f7ff2b3"
@@ -93,7 +93,7 @@
       "name": "MS1.BIN",
       "id11": "MS1.BIN    ",
       "flags": 0,
-      "offset": 34370,
+      "offset": 34470,
       "length": 96,
       "source": "reference/extracted/side1/MS1.BIN",
       "sha256": "f68facd4786e43418f63d54bf79934dfa059e5407b14f953bc0551a0afdfaa2a"
@@ -102,7 +102,7 @@
       "name": "MS2.BIN",
       "id11": "MS2.BIN    ",
       "flags": 0,
-      "offset": 34466,
+      "offset": 34566,
       "length": 226,
       "source": "reference/extracted/side1/MS2.BIN",
       "sha256": "26d9b6ea84ef6049f4d5cb46019e9468a5ab3a8991b1b7d2bee5521cf9a7f74d"
@@ -111,7 +111,7 @@
       "name": "MS3.BIN",
       "id11": "MS3.BIN    ",
       "flags": 0,
-      "offset": 34692,
+      "offset": 34792,
       "length": 256,
       "source": "reference/extracted/side1/MS3.BIN",
       "sha256": "949bde27f03f6862a75e336f2c508b6037b71f3443749fe4cbc73995a4b9a265"
@@ -120,7 +120,7 @@
       "name": "MS4.BIN",
       "id11": "MS4.BIN    ",
       "flags": 0,
-      "offset": 34948,
+      "offset": 35048,
       "length": 118,
       "source": "reference/extracted/side1/MS4.BIN",
       "sha256": "8aa13a0d6d49cb4b5279c5e3f30318ef7e7bc11f9a781e09a2e6e86bd16ee758"
@@ -129,7 +129,7 @@
       "name": "OREGON.IMA",
       "id11": "OREGON.IMA ",
       "flags": 0,
-      "offset": 35066,
+      "offset": 35166,
       "length": 1752,
       "source": "reference/extracted/side1/OREGON.IMA",
       "sha256": "5f2cf196d8ab8a0fa16e293d639d6633ef342c79ef4c6c7f86fd6ff1f28f8d36"
@@ -138,7 +138,7 @@
       "name": "OREGON1.SEQ",
       "id11": "OREGON1.SEQ",
       "flags": 0,
-      "offset": 36818,
+      "offset": 36918,
       "length": 3840,
       "source": "reference/extracted/side1/OREGON1.SEQ",
       "sha256": "302997ad27e9685fe1377bdd07356d2dd668ad2cf2b1c6acc994caa1ddf5667a"
@@ -147,7 +147,7 @@
       "name": "PRAIRIE.IMA",
       "id11": "PRAIRIE.IMA",
       "flags": 0,
-      "offset": 40658,
+      "offset": 40758,
       "length": 1411,
       "source": "reference/extracted/side1/PRAIRIE.IMA",
       "sha256": "997547c293fdf0f4306f59c2d11f8cafd37ac4493c94650cf2e2650b3083eea6"
@@ -156,7 +156,7 @@
       "name": "PT.BIN",
       "id11": "PT.BIN     ",
       "flags": 0,
-      "offset": 42070,
+      "offset": 42170,
       "length": 12,
       "source": "reference/extracted/side1/PT.BIN",
       "sha256": "a42cb08c2e300401eb25839514fac5eb538408208e4f34d2225a8b3871e8f66f"
@@ -165,7 +165,7 @@
       "name": "RIVER.IMA",
       "id11": "RIVER.IMA  ",
       "flags": 0,
-      "offset": 42082,
+      "offset": 42182,
       "length": 1022,
       "source": "reference/extracted/side1/RIVER.IMA",
       "sha256": "2f9cd4e1f0e33efab8756656901b208710af53e2a9c6f6eb985674c6113012de"
@@ -174,7 +174,7 @@
       "name": "TOMB.SEQ",
       "id11": "TOMB.SEQ   ",
       "flags": 0,
-      "offset": 43104,
+      "offset": 43204,
       "length": 256,
       "source": "reference/extracted/side1/TOMB.SEQ",
       "sha256": "c5617c889dc26e9074cc573159ac4c8dcb25d2e722bc24bb98818ad5ae16053b"
@@ -183,7 +183,7 @@
       "name": "TS.BIN",
       "id11": "TS.BIN     ",
       "flags": 0,
-      "offset": 43360,
+      "offset": 43460,
       "length": 58,
       "source": "reference/extracted/side1/TS.BIN",
       "sha256": "860b7697ee885bbf314d31a46644eec93baed9348566499877ebec4186f563c5"
@@ -192,7 +192,7 @@
       "name": "TS.PCK",
       "id11": "TS.PCK     ",
       "flags": 0,
-      "offset": 43418,
+      "offset": 43518,
       "length": 3544,
       "source": "reference/extracted/side1/TS.PCK",
       "sha256": "0a6064e75d89ab11fb8f5b976b98dc8b2bc3201be4d4bde714df84da442ae1c9"
@@ -201,7 +201,7 @@
       "name": "VAR.BIN",
       "id11": "VAR.BIN    ",
       "flags": 0,
-      "offset": 46962,
+      "offset": 47062,
       "length": 4516,
       "source": "reference/extracted/side1/VAR.BIN",
       "sha256": "9499fefa1283f15d59ca99cfbb35305224a5a3486de08e2351e3cc815423908e"
@@ -210,7 +210,7 @@
       "name": "OREGON2.SEQ",
       "id11": "OREGON2.SEQ",
       "flags": 0,
-      "offset": 51478,
+      "offset": 51578,
       "length": 9216,
       "source": "reference/extracted/side2/OREGON2.SEQ",
       "sha256": "1fab63e9a8b09d63db13e403df01faed025c0066e366d22586da8fcb06207fce"
@@ -219,7 +219,7 @@
       "name": "MSLATE.BIN",
       "id11": "MSLATE.BIN ",
       "flags": 1,
-      "offset": 60694,
+      "offset": 60794,
       "length": 1600,
       "source": "sd/MSLATE.BIN",
       "sha256": "ddbf5286dbbc22f76aea0a801c86dc816d924b74077c39c355946911aa71acd7"

@@ -1,0 +1,42 @@
+{
+  "status": "PASS",
+  "rom_sha256": "71a61478249e120590aa26d5f9768fbd604e8594641b504892c0c6cf3cc345af",
+  "release_bytes": 356864,
+  "sd_input_files": [
+    "OREGON85.UZE"
+  ],
+  "journey_program_bytes": 61344,
+  "journey_free_bytes": 96,
+  "raft_program_bytes": 61066,
+  "raft_free_bytes": 374,
+  "static_sram_bytes": [
+    2560,
+    2816,
+    3072
+  ],
+  "actual_avr_original_hunts": 3,
+  "actual_avr_exact_ticks": 7500,
+  "original_ticks_per_hunt": 2500,
+  "actual_avr_programming_or_spm_hits": 0,
+  "flash_bytes_unchanged_each": 65536,
+  "eeprom_bytes_unchanged_each": 2048,
+  "fresh_normal_input_resident_hunts": 3,
+  "normal_input_pause_fields": 80,
+  "host_original_control_ticks": 20480,
+  "host_hgr_frames": 5000,
+  "fresh_unmodified_original_shooting_runs": 2,
+  "fresh_original_unchanged_ticks_pixels_cycles": 5000,
+  "observed_original_speaker_edges": 0,
+  "pcm_waveform_available": false,
+  "original_hunt_fields": [
+    1463,
+    1454,
+    1539
+  ],
+  "port_hunt_field_budget": 1464,
+  "timing_adaptation_explicitly_accepted": true,
+  "whole_game_startup_seed_clock_closed": false,
+  "full_build_preflight": "PASS",
+  "runtime_identical_to_baseline": true,
+  "scope": "Hunting logical rules reasonably verified by original component/boundary checks plus complete actual AVR ticks, with only initial hunt seed and logical accepted key injection. Normal mixed input/pauses/repeat resident tests separate. Original partial-raster/workload cadence accepted; wall-clock key/seed phase, physical hardware/audio and arbitrary histories are not claimed1:1."
+}

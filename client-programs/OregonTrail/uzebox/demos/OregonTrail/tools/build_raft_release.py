@@ -11,7 +11,7 @@ for stage_id, directory, label in [(1, 'raft-stage', 'Columbia River and Oregon 
                                     (2, 'journey-stage', 'Overland journey')]:
     out = ROOT / 'default' / directory
     subprocess.run(['python3', str(ROOT / 'tools/verify_program_budget.py'), str(out / 'stage.elf')], check=True)
-    (out / 'stage.properties').write_text(f'name=Oregon Trail {directory}\nauthor=MECC (Uzebox port)\nyear=2026\nspiram=2\nkeyboard=supported\ndesc=Embedded {label}\n')
+    (out / 'stage.properties').write_text(f'name=Oregon Trail {directory}\nauthor=MECC (Uzebox port)\nyear=2026\nspiram=2\nkeyboard=supported\nareaweight=1\ndesc=Embedded {label}\n')
     subprocess.run([str(ROOT.parents[1] / 'bin/packrom'), str(out / 'stage.hex'),
                     str(out / 'stage.uze'), str(out / 'stage.properties')], check=True)
     stages.append((stage_id, (out / 'stage.uze').read_bytes()))

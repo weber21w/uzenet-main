@@ -37,6 +37,14 @@ the exact host renderer (`docs/APPLE2_HGR_VIDEO_MODE.md`).
 
 Later pass: add a cycle-safe boundary correction and compare captures.
 
+The [actual emulator visual audit](VISUAL_COMPARISON.md) also observes much more
+visible differences between Virtu output and native output: solid Apple II green
+ground becomes striped native green/black patterns, with similar effects in
+landmark skies/grass. The percentages above concern the project's host preview,
+not actual Apple II emulator RGB equivalence. Pixel-identical presentation is
+not established by matching source HGR bytes. See the audit for paired captures,
+text/layout differences and coverage limits.
+
 ### A002 — startup/loading dwell — PLATFORM / VERIFY
 
 The exact Disk-1 title pixels are preserved.  The normal SPI-HGR framebuffer /
@@ -92,6 +100,11 @@ one exact shared implementation.
 
 ### A005 — learn/points/occupation line wrapping and geometry — CAPTURE
 
+[Pass 91](UI_STYLE_AUDIT.md) verifies the sampled normal/inverse panels and
+intended colors, and corrects table fills, status numerals, arrival/score text
+modes and the distinction between MENU and WIN Top Ten headings. This closes
+those documented color defects, not all text geometry or structural dialogs.
+
 Text content/order is disk-derived, but several screens were manually wrapped
 and positioned from captures instead of reproducing the exact `DFW/WIND/IN/VSP`
 text flow. This includes portions of:
@@ -104,11 +117,13 @@ text flow. This includes portions of:
 Later pass: implement enough of the original window/text layout primitives to
 let the recovered BASIC coordinates generate these screens directly.
 
-### A006 — monitor color-adjust swatches — APPROX
+### A006 — monitor color-adjust swatches — COLORS VERIFIED / GEOMETRY ADAPTED
 
-The Orange/Green/Blue/Violet swatches use hand-selected HGR bit patterns. Labels
-and sequence are source-derived, but the exact original color-bar generation has
-not been reproduced from the MECC routine.
+Pass 91 restores the MENU7410 HCOLOR5/1/6/2 intended orange/green/blue/violet
+classes, source phase bits and global parity. Actual AVR framebuffer checks
+cover every byte of all four fills. Added white outlines are removed. The
+swatch rectangles retain adapted positioning/size; RGB fringes and calibrated
+physical-TV color matching are not asserted.
 
 ### A007 — Top Ten records and persistence — IMPLEMENTED / PRESENTATION VERIFY
 
@@ -474,6 +489,10 @@ Manual presentation exceptions remain.
 
 
 ### A027 — hunting — AVR LOGICAL MATCH / TIMING ACCEPTED
+
+Pass 91 restores HUNT50010's original inverse keyboard illustration from the
+resident cache. The rifle illustration and remaining instruction geometry are
+still presentation differences. Hunting timing and logical rules are unchanged.
 
 The recovered LC image SHA2565a2a820c89b3c7d3fa9ef4332504e762811c4d2719123a7b0a1d181bed859eb0
 supplies RNG, scenery, hunter/animal/corpse banks, projectiles and collision rules.

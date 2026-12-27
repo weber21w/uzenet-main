@@ -1,0 +1,137 @@
+{
+  "rom_sha256": "20a8f35bee5a40963f5b857bbb449fbd6a3c25ce49455107191909eef1703565",
+  "emulator": "/home/datastream/dev/uzebox-master/tools/CUzeboxEX/cuzebox",
+  "emulator_sha256": "fa160b3a2f2c71238bff74c7fd19d4dbe2f75845c437fa5d108cfda26f6b9a70",
+  "sd_input_files": [
+    "OREGON85.UZE"
+  ],
+  "scenes": {
+    "title": {
+      "png_sha256": "d18b4b118b3f5b0d7c5b90e58de36d3bea3550e70e65f621dc0e175bbdb8051d",
+      "hgr_sha256": "5129039088fe9561b12d5cfb070682d0c4042d1a10775230b41793e076017964"
+    },
+    "learn_1": {
+      "png_sha256": "f11933beb129973e584bd8c8192f4f82b8e7c3efb3fb6b53207bf2c149c577e2",
+      "hgr_sha256": "9b4121fed4cedbabee47232e40a1b17a29004c48b3ef9a5e54d6efcd2ca0d96b"
+    },
+    "learn_2": {
+      "png_sha256": "a4b8e4160661a0505db69854ca5a688f431523f086fd33b1ab435f440f6d2076",
+      "hgr_sha256": "2c8b64398448439b4f7270d7014a1f255d450e2d9187ff100d9bbcfe9008c5a9"
+    },
+    "learn_3": {
+      "png_sha256": "32d95160950b706a25241d5a5b3273b0cb720a735f5ecadcb7463c5f13c111e1",
+      "hgr_sha256": "f861a2ff11a2450cbb3f4c4bb5f98a844c153bf8e0dc38706e2a0088fa93ca28"
+    },
+    "learn_4": {
+      "png_sha256": "c127d4365fcb828a88f5d1bc4698739f896db1a3f975e5dbccbb7ca18ea0dc79",
+      "hgr_sha256": "cb5c60f1b16dfb55735fa1de4d5e4a90cc2755ee9704a7aabd1ca3e073065c67"
+    },
+    "learn_5": {
+      "png_sha256": "0ad30ba00e37e6d6cf227d30dbfa267485729407c3891b543fd8a3f323f36267",
+      "hgr_sha256": "2abb72fa449051e8abd2058aa230390fe2e47e7f4ee60919082ea1ca4b50b033"
+    },
+    "learn_6": {
+      "png_sha256": "e3ccae23cb5f292f10b458de48947c267ac7b45a23249187d3e0c08411cae078",
+      "hgr_sha256": "f780bf8568371b55102e072cdac1884dd964d42827c3a3fd7838a2e183dda7f6"
+    },
+    "learn_7": {
+      "png_sha256": "33e465f0a7a35436ed2b5d5226885f049eba94b18ecb8072c6578bcf96e2d653",
+      "hgr_sha256": "e809f645c96d04540d293ada2a465fc823026309d35b3b9033e0ee0802fe4b8d"
+    },
+    "top_ten": {
+      "png_sha256": "50a9e29bd12aa017e89e50f82a94ce64aec52fe5de3c4a8670fa5efe66f850f6",
+      "hgr_sha256": "d186617c454d77914c689d7dbab106793f9e985f21918b4a667dfa2d87e06485"
+    },
+    "points_health": {
+      "png_sha256": "618f86891dd9487c685e448e2edfac6e7157bc3603587e9904368245c85fa37f",
+      "hgr_sha256": "8e2a125b615bf413df16dce3fd25629219d3166a6b422243e03a8b5cf8e74018"
+    },
+    "points_resources": {
+      "png_sha256": "30e2ef301f514ac5071884d507b365521514d94f1b82025a7d51ec84c20c1f1d",
+      "hgr_sha256": "30625fab5bfed834562eca2ef6d1f4d3e8d14b6f940a8d59fad5a2dfaf2b8f48"
+    },
+    "points_occupation": {
+      "png_sha256": "7a8933d78fd16b77ae26a37c26e47de8418ecd5f012fc42498ffa9fbe4753e30",
+      "hgr_sha256": "110e7ac7cdc38ca3ca60dd7867141c866aa2f242857cdc1f09c7d8ab1c5fc276"
+    },
+    "occupation": {
+      "png_sha256": "72999181855e8e19c7fd6d135fbaac52f53cad47df9cacc170b02f5952bb8a81",
+      "hgr_sha256": "db62ca5432b51ed85e3808a64363b6ae8d4c0ed918fe729fb78a467c00d3af7b"
+    },
+    "occupation_info": {
+      "png_sha256": "f039722ce36648cb07c8395f28a7e6ea2bcb3dcbfcf97ea70e3ec1826638e539",
+      "hgr_sha256": "eb988080aece34343999e0ecd954b03ebfa681f2e28a036836e15d579f00daf6"
+    },
+    "naming": {
+      "png_sha256": "af091e191095672354e5c36ed7df2a2736c5d5e18d92c553b3f66de667479e76",
+      "hgr_sha256": "71e464cd55da518eba6d30df8397789cc3510bd551fdc86cdd5329425d52d0c5"
+    },
+    "month": {
+      "png_sha256": "60689d3452d49370997d6acc5fdaed71ec51dd957149b9029817e847f16d2092",
+      "hgr_sha256": "64c1b4f19eac6977eb2cc5b0ef6361ba2a34d091069781f00ab719fc1d587965"
+    },
+    "matt_intro": {
+      "png_sha256": "51cc3365539aba1caf210e63d25dd230bc9f01996b625427a424e7d49e42b23e",
+      "hgr_sha256": "d88afe96b85ebe20cb629af55e70df0298aca42093e54c25d5af6b2322131084"
+    },
+    "general_store": {
+      "png_sha256": "17e9076261139293f48654c34ae9181bc3ff09de32cc16dbf7ce97942a4c48e8",
+      "hgr_sha256": "9448f9c682491397f0a8057841d4e7cda9303cc4d713b2bae9fa4efbb8fb8784"
+    },
+    "buy_oxen": {
+      "png_sha256": "32776acf50cd5bc6c5565bb3015eed2bb4dc7e6e555957e1ccd3edd923b6ec26",
+      "hgr_sha256": "809805ba3b72a3d81fce2d639e9bed8f036497fdbfca640784cfd411aa8017ad"
+    },
+    "buy_food": {
+      "png_sha256": "cf38c34b30d2884d5899e097be656bd16b102ae0f75f441a99db7419f0c6ad88",
+      "hgr_sha256": "513d449c8186cd8d95edf0bc487c22c88efa475a6dab2af3e7c7aa87bcfefc9f"
+    },
+    "buy_clothing": {
+      "png_sha256": "d998480d8eec68c79ff40f70838dc709ac0a2c74b10483779eb205f5965691ae",
+      "hgr_sha256": "5793eca5a1d1afc916fcf7fb0debae5c7c40208247538432e092b87d5e4e6ec3"
+    },
+    "buy_ammo": {
+      "png_sha256": "68323666a8d810db46bb0d066ce17a2691f706c91bb7839563d8b978956ea04e",
+      "hgr_sha256": "4280daae9ac5b0b65b564643fe90920001f44f2775e422b2f3e54c9027622c29"
+    },
+    "commands": {
+      "png_sha256": "cfe3e3c2ba1b52b1430deb917585ee2320b473649defacacfd7f36cdd87a0e82",
+      "hgr_sha256": "20386b9086cf936d522030eb38c5c5133dbdb185fc8e3c4d46b9fa5a0ee9200e"
+    },
+    "supplies": {
+      "png_sha256": "4ff50db4282d4bce84688ea5bd8c58803be263d46c7f0859a9cf6eb9b9699f00",
+      "hgr_sha256": "84d1df1523cc3023e762b19c16d42365b785be586d4bc2bcbf604d70e716c9d0"
+    },
+    "map": {
+      "png_sha256": "d66f23b20fa803d85a4dd299635d346a2bd25b8055558092bbd2fda4edbd5fad",
+      "hgr_sha256": "f5db6e0c24345b45e8cc404d024545c9d0b3c32c1f9e83e8890c8b147fdd061a"
+    },
+    "pace": {
+      "png_sha256": "4fc32deceef6a416c94c51c6a2205c9e49a6eba8931466be20873a63e9cecb66",
+      "hgr_sha256": "afcaeefbaa6f670f39799919e717759837ce6182ef4f3b3c64e2240eca95dd6f"
+    },
+    "pace_info": {
+      "png_sha256": "f8bd607702fbba428194d15b9847419af6658f36e9b49e0643f58a65303710ce",
+      "hgr_sha256": "e9435170cd8af330d654cd59aff16c5d3e63e8982f762ac79a0b0b793b9ed3ec"
+    },
+    "rations": {
+      "png_sha256": "8e489628f433ad991feca2a0d3d278dbcd1ad78c560f79041ada60c2988ff3ee",
+      "hgr_sha256": "80e84ab0469774710e2089b3bccbcc047b0ab291349940aa902cd9818d52b26e"
+    },
+    "rest": {
+      "png_sha256": "31a5333fd3800a7f561fc10a220b48f77f31356aa104b92be6b1535d25458647",
+      "hgr_sha256": "df3a9979c191802743bae5fe05f48e09569b43ae098f76523af04acfae8a7aee"
+    },
+    "hunt_instructions": {
+      "png_sha256": "880d60333860b681ef49ee5629c5e42f15e42d3ac5bd81c7541254b432290ab4",
+      "hgr_sha256": "2adeec54395176759481ad47c9add2168ff6a3383e7ed33d5df70c20d4de680a"
+    },
+    "travel_status": {
+      "png_sha256": "ceae04ded4704ad4e96eaaeabc83d6b3e7c1584ed30b0805b080432282b367c9",
+      "hgr_sha256": "8b63d8d88baae20a2081ff9943dff153669e131c5a7353a4e319cd1786985f14"
+    }
+  },
+  "resident_menu_flash_eeprom_unchanged": true,
+  "resident_menu_programming_or_spm_hits": 0,
+  "journey_setup": "One original frame9240 party checkpoint; route sentinel for command menu, then keyboard input only"
+}
