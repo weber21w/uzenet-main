@@ -4,6 +4,15 @@
 #ifndef UN_MINIMAL_STREAM_EXTENSIONS
 #define UN_MINIMAL_STREAM_EXTENSIONS 0
 #endif
+#ifndef UN_MINIMAL_BAUD_SWITCH
+#define UN_MINIMAL_BAUD_SWITCH 1
+#endif
+#ifndef UN_MINIMAL_SNAPSHOT_RX
+#define UN_MINIMAL_SNAPSHOT_RX 1
+#endif
+#ifndef UN_MINIMAL_CANCEL_RX
+#define UN_MINIMAL_CANCEL_RX 1
+#endif
 /* ESP service opcodes; no network headers needed on the AVR. */
 #define UM_REQUEST 0x30
 #define UM_REPLY 0xb1
@@ -25,6 +34,7 @@ enum { UM_ICON_1BPP=0,UM_ICON_2BPP=1,UM_ICON_4BPP=2 };
 #define UM_TXT_WAIT_TEAMMATE 0x02u
 #define UM_TXT_SHOW_CODE     0x04u
 #define UM_TXT_PREFER_NAME   0x08u
+#define UM_TXT_BY_ROW        0x10u
 enum { UM_SEV_IDLE=0,UM_SEV_WAIT,UM_SEV_INFO,UM_SEV_RECOVERING,
        UM_SEV_PEER_LEFT,UM_SEV_FATAL };
 enum { UM_ACT_NONE=0,UM_ACT_WAIT,UM_ACT_RETRY,UM_ACT_FIND_MATCH,
