@@ -1,0 +1,71 @@
+{
+  "status": "PASS",
+  "rom_sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
+  "emulator": "/home/datastream/dev/uzebox-master/demos/OregonTrail/tests/build/cuzebox-latest/cuzebox",
+  "emulator_sha256": "3ff3e94f2bdb3c452d725a466a82ec2572908a8fe8a74645049f4e90fafb094d",
+  "release_bytes": 359936,
+  "video_hint": 4,
+  "all_avr_program_bytes_unchanged": null,
+  "program_change_scope": "not compared",
+  "asset_data_unchanged": null,
+  "changed_container_bytes": null,
+  "sd_input_files": [
+    "OREGON85.UZE"
+  ],
+  "scenes": {
+    "title": {
+      "settings": {
+        "area_weighted_mode": 0,
+        "area_weighted": 1,
+        "render_path": 3,
+        "spiram_pages": 0,
+        "resident_bootloader_version": 5
+      },
+      "cycle_png_sha256": "676d8ef88eb7da5f1c38c0ab8c70c02140e3309e4e46529053eef78efa9ea26d",
+      "display_png_sha256": "cd024a7cc7cc5ce85583f44b673804855c71ce4efddf9297a47eaca03b88acd9"
+    },
+    "journey": {
+      "settings": {
+        "area_weighted_mode": 0,
+        "area_weighted": 1,
+        "render_path": 3,
+        "spiram_pages": 0,
+        "resident_bootloader_version": 5
+      },
+      "cycle_png_sha256": "1c28a505591fb2eff809c5cdb2ab9c0cc1299b036857a53a99fa1dfbf6443956",
+      "display_png_sha256": "3519038f30ee2761a6e19b0411e0a795e9f0fc494b1d0b47d548075a1e2364e6"
+    },
+    "end_choice": {
+      "settings": {
+        "area_weighted_mode": 0,
+        "area_weighted": 1,
+        "render_path": 3,
+        "spiram_pages": 0,
+        "resident_bootloader_version": 5
+      },
+      "cycle_png_sha256": "c1d515cdad0349c186f6cbd53b2bfaa1ac20cd6a434265e279dbf11b0e888186",
+      "display_png_sha256": "1a614979ea2eff2ec590ce3135d94afde8132f2f47d01dc50867bc8c0f37f040"
+    },
+    "raft_instructions": {
+      "settings": {
+        "area_weighted_mode": 0,
+        "area_weighted": 1,
+        "render_path": 3,
+        "spiram_pages": 0,
+        "resident_bootloader_version": 5
+      },
+      "cycle_png_sha256": "669e428966f547114dca760e2a3e18e8d6498bbb2feac223d4453e1371520bab",
+      "display_png_sha256": "a953ff4112af2dcb0801661d029d2d96c09930ce33875e6e380b62df81bab451"
+    }
+  },
+  "emulator_build": {
+    "upstream": "https://github.com/weber21w/cuzebox-ex",
+    "commit": "f50839363beab140315e56af5e8b20f973ce08a0",
+    "executable_sha256": "3ff3e94f2bdb3c452d725a466a82ec2572908a8fe8a74645049f4e90fafb094d",
+    "source_worktree_clean": true,
+    "isolated_build": true
+  },
+  "title_hgr_identical_to_previous_emulator": true,
+  "saved_override_and_hint_restore_verified": true,
+  "scope": "Latest-build ROM-hint resolution, title framebuffer identity, actual display versus raw-cycle exports and chapter handoffs. No claim of full gameplay revalidation, analog video matching or changed raster timing."
+}

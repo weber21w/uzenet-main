@@ -1,7 +1,7 @@
 {
   "kind": "four-player-128k",
   "passed": true,
-  "binary_sha256": "a6293fb5969d7a3720d14a50c1868f81317200c30c5cf23f8f69675594c1f493",
+  "binary_sha256": "5f79f01a5fd12cdb73335b0de36d2bcc372f818c03a918486844259687436122",
   "file_size": 644608,
   "memory": {
     "profile": "Gauntlet",
@@ -13,22 +13,42 @@
   },
   "wrap_paths": 246,
   "hsync_cycles": 1820,
+  "max_uart_cli_cycles": {
+    "GnUartFlow": 6,
+    "GnUartRead": 9
+  },
   "blank_published_slots": true,
   "local_4p": {
     "l9_black": 0,
     "l91_black": 0,
     "death_sacks": true,
-    "menu_4p": true
+    "menu_4p": true,
+    "save_pause_clean": true
   },
   "online_4p_uv3": {
     "players": 4,
     "matched_updates": 60,
+    "missed_frames": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "partial_frames": [
+      0,
+      0,
+      0,
+      0
+    ],
     "black_frames": [
       0,
       0,
       0,
       0
-    ]
+    ],
+    "menu_sequential_2p": true,
+    "menu_simultaneous_2p": true,
+    "false_vsync_frames": 0
   },
   "hardware_tested": false
 }

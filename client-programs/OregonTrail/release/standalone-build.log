@@ -1,9 +1,9 @@
-make: Entering directory '/tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail'
+make: Entering directory '/tmp/oregon-polish92-extracted/OregonTrail'
 mkdir -p uzebox/bin
 g++ -O2 -o uzebox/bin/packrom uzebox/tools/packrom/packrom.cpp
 mkdir -p uzebox/demos/OregonTrail/tests/results
 make -C uzebox/demos/OregonTrail/default
-make[1]: Entering directory '/tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail/uzebox/demos/OregonTrail/default'
+make[1]: Entering directory '/tmp/oregon-polish92-extracted/OregonTrail/uzebox/demos/OregonTrail/default'
 python3 ../tools/gen_a2hgr_codelets.py ../videoModeApple2/a2hgr_codelets.inc
 ../videoModeApple2/a2hgr_codelets.inc
 codelets: 401
@@ -31,7 +31,7 @@ Exact MECC boot/title recovered from original Disk 1
 python3 ../tools/build_hunting_stress_assets.py ../reference/screenshots/hunting_sprite_reference.png ../data/generated/hunting
 background: 7680 bytes / 1393 packed; animal 28x19; hunter 21x25; shifted span 5 bytes
 python3 ../tools/build_hunt_engine_assets.py
-wrote /tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail/uzebox/demos/OregonTrail/data/generated/hunting/hunt_engine_assets.inc from hunt_lc_d000_ffff.bin (5a2a820c89b3c7d3fa9ef4332504e762811c4d2719123a7b0a1d181bed859eb0)
+wrote /tmp/oregon-polish92-extracted/OregonTrail/uzebox/demos/OregonTrail/data/generated/hunting/hunt_engine_assets.inc from hunt_lc_d000_ffff.bin (5a2a820c89b3c7d3fa9ef4332504e762811c4d2719123a7b0a1d181bed859eb0)
 python3 ../tools/build_hunt_scenery_assets.py
 Exact hunt scenery: 2916 bytes, 15 sprites
 python3 ../tools/build_grave_assets.py
@@ -69,7 +69,7 @@ python3 ../tools/build_raft_graphics_work.py
 python3 ../tools/build_store_art.py
 Exact disk store art: 1078 resident bytes
 python3 ../tools/build_runtime_blob.py --root ..
-UZEBLOB.BIN: 26668 bytes; 628 strings / 13070 bytes; 511 UI line records
+UZEBLOB.BIN: 29610 bytes; 659 strings / 13974 bytes; 502 UI line records
   oregon_ox_hgr: 280 @ 0
   oregon_wagon_cover_hgr: 259 @ 280
   oregon_wheel_hgr: 322 @ 540
@@ -83,155 +83,158 @@ UZEBLOB.BIN: 26668 bytes; 628 strings / 13070 bytes; 511 UI line records
   mecc_font_rows: 768 @ 5744
   hunt_scenery: 2916 @ 6512
   GRAVES: 512 @ 9428
-  UI_STRINGS: 13070 @ 9940
-  UI_LINES_OCC_DIFF: 50 @ 23010
-  UI_LINES_MATT0: 40 @ 23060
-  UI_LINES_MATT1: 50 @ 23100
-  UI_LINES_HUNT_INSTR: 60 @ 23150
-  UI_LINES_PURCHASE_OX: 30 @ 23210
-  UI_LINES_PURCHASE_FOOD: 55 @ 23240
-  UI_LINES_PURCHASE_CLOTH: 40 @ 23296
-  UI_LINES_PURCHASE_AMMO: 30 @ 23336
-  UI_LINES_PURCHASE_PARTS: 35 @ 23366
-  UI_LINES_CHANGE_PACE_STATIC: 55 @ 23402
-  UI_LINES_CHANGE_RATIONS_STATIC: 65 @ 23458
-  UI_LINES_TRAIL_SUPPLIES_STATIC: 45 @ 23524
-  UI_LINES_COMMANDS_826DBCB0C2: 30 @ 23570
-  UI_LINES_COMMANDS_49FDBC91F3: 75 @ 23600
-  UI_LINES_COMMANDS_52159EEBEA: 50 @ 23676
-  UI_LINES_COMMANDS_6ABFD8E9E0: 60 @ 23726
-  UI_LINES_COMMANDS_377FF953E6: 60 @ 23786
-  UI_LINES_COMMANDS_9F13A200F3: 75 @ 23846
-  UI_LINES_COMMANDS_65D872E6C5: 55 @ 23922
-  UI_LINES_COMMANDS_8CD7F57655: 50 @ 23978
-  UI_LINES_COMMANDS_899E24B8A8: 20 @ 24028
-  UI_LINES_COMMANDS_47102F73B4: 15 @ 24048
-  UI_LINES_COMMANDS_952F9525E5: 105 @ 24064
-  UI_LINES_COMMANDS_1E139A8942: 125 @ 24170
-  UI_LINES_COMMANDS_49C665E590: 60 @ 24296
-  UI_LINES_COMMANDS_3F976BE1AD: 60 @ 24356
-  UI_LINES_COMMANDS_B0C9171382: 15 @ 24416
-  UI_LINES_COMMANDS_A9BF92EA90: 15 @ 24432
-  UI_LINES_COMMANDS_27A482A2B8: 20 @ 24448
-  UI_LINES_COMMANDS_25462D53A6: 25 @ 24468
-  UI_LINES_COMMANDS_66B58B0055: 15 @ 24494
-  UI_LINES_COMMANDS_83FBE7A69E: 15 @ 24510
-  UI_LINES_COMMANDS_AE29F239B0: 15 @ 24526
-  UI_LINES_COMMANDS_F119E7D2D1: 70 @ 24542
-  UI_LINES_COMMANDS_4F4903009D: 80 @ 24612
-  UI_LINES_COMMANDS_FC91CE8B27: 15 @ 24692
-  UI_LINES_COMMANDS_CBBA69C493: 60 @ 24708
-  UI_LINES_COMMANDS_D9E27C2583: 15 @ 24768
-  UI_LINES_COMMANDS_59F97B2724: 35 @ 24784
-  UI_LINES_COMMANDS_1671E688AC: 15 @ 24820
-  UI_LINES_COMMANDS_EDA1DEC7F8: 20 @ 24836
-  UI_LINES_COMMANDS_69F26E7DA2: 75 @ 24856
-  UI_LINES_COMMANDS_07C0B305CC: 15 @ 24932
-  UI_LINES_COMMANDS_9190C446AD: 205 @ 24948
-  UI_LINES_COMMANDS_60722557F2: 15 @ 25154
-  UI_LINES_COMMANDS_2C8B7C0271: 20 @ 25170
-  UI_LINES_COMMANDS_6196D5EEAD: 15 @ 25190
-  UI_LINES_COMMANDS_20D39233A7: 15 @ 25206
-  UI_LINES_COMMANDS_A379931E8D: 20 @ 25222
-  UI_LINES_COMMANDS_00D76B1DFA: 20 @ 25242
-  UI_LINES_COMMANDS_FDDFB61EA2: 15 @ 25262
-  UI_LINES_COMMANDS_DA94E81EC2: 15 @ 25278
-  UI_LINES_COMMANDS_44F48C2AD5: 15 @ 25294
-  UI_LINES_COMMANDS_EECD2F60A1: 15 @ 25310
-  UI_LINES_COMMANDS_4CAFD6C659: 15 @ 25326
-  UI_LINES_COMMANDS_4A765F1A70: 15 @ 25342
-  UI_LINES_COMMANDS_912DF8F9CE: 20 @ 25358
-  UI_LINES_COMMANDS_74A023E781: 15 @ 25378
-  UI_LINES_COMMANDS_99AF853A57: 15 @ 25394
-  UI_LINES_COMMANDS_F222203E34: 20 @ 25410
-  UI_LINES_COMMANDS_32C55AFBFA: 15 @ 25430
-  UI_LINES_COMMANDS_3717E42E1E: 25 @ 25446
-  UI_LINES_COMMANDS_53E66FF3E1: 20 @ 25472
-  UI_LINES_COMMANDS_8AC398BAE1: 15 @ 25492
-  UI_LINES_COMMANDS_2A7DC6E83B: 25 @ 25508
-  UI_LINES_COMMANDS_D3235FF51C: 15 @ 25534
-  UI_LINES_COMMANDS_26C3963DCA: 25 @ 25550
-  UI_LINES_COMMANDS_AB9FFEC206: 15 @ 25576
-  UI_LINES_COMMANDS_882FAB18B8: 25 @ 25592
-  UI_LINES_COMMANDS_654FB1B7F6: 15 @ 25618
-  UI_LINES_COMMANDS_908578B919: 15 @ 25634
-  UI_LINES_COMMANDS_9FEB5F4686: 20 @ 25650
-  UI_LINES_COMMANDS_AD90B71659: 20 @ 25670
-  UI_LINES_COMMANDS_02D45EE9CE: 20 @ 25690
-  UI_LINES_SINGLE_74: 10 @ 25710
-  UI_LINES_SINGLE_75: 10 @ 25720
-  UI_LINES_SINGLE_76: 10 @ 25730
-  UI_LINES_SINGLE_77: 10 @ 25740
-  UI_LINES_SINGLE_78: 10 @ 25750
-  UI_LINES_SINGLE_79: 10 @ 25760
-  UI_LINES_SINGLE_80: 10 @ 25770
-  UI_LINES_SINGLE_81: 10 @ 25780
-  UI_LINES_SINGLE_82: 10 @ 25790
-  UI_LINES_SINGLE_83: 10 @ 25800
-  UI_LINES_SINGLE_84: 10 @ 25810
-  UI_LINES_SINGLE_85: 10 @ 25820
-  UI_LINES_SINGLE_86: 10 @ 25830
-  UI_LINES_SINGLE_87: 10 @ 25840
-  UI_LINES_SINGLE_88: 10 @ 25850
-  UI_LINES_SINGLE_89: 10 @ 25860
-  UI_LINES_SINGLE_90: 10 @ 25870
-  UI_LINES_SINGLE_91: 10 @ 25880
-  UI_LINES_SINGLE_92: 10 @ 25890
-  UI_LINES_SINGLE_93: 10 @ 25900
-  UI_LINES_SINGLE_94: 10 @ 25910
-  UI_LINES_SINGLE_95: 10 @ 25920
-  UI_LINES_SINGLE_96: 10 @ 25930
-  UI_LINES_SINGLE_97: 10 @ 25940
-  UI_LINES_SINGLE_98: 10 @ 25950
-  UI_LINES_SINGLE_99: 10 @ 25960
-  UI_LINES_SINGLE_100: 10 @ 25970
-  UI_LINES_SINGLE_101: 10 @ 25980
-  UI_LINES_SINGLE_102: 10 @ 25990
-  UI_LINES_SINGLE_103: 10 @ 26000
-  UI_LINES_SINGLE_104: 10 @ 26010
-  UI_LINES_SINGLE_105: 10 @ 26020
-  UI_LINES_SINGLE_106: 10 @ 26030
-  UI_LINES_SINGLE_107: 10 @ 26040
-  UI_LINES_SINGLE_108: 10 @ 26050
-  UI_LINES_SINGLE_109: 10 @ 26060
-  UI_LINES_SINGLE_110: 10 @ 26070
-  UI_LINES_SINGLE_111: 10 @ 26080
-  UI_LINES_SINGLE_112: 10 @ 26090
-  UI_LINES_SINGLE_113: 10 @ 26100
-  UI_LINES_SINGLE_114: 10 @ 26110
-  UI_LINES_SINGLE_115: 10 @ 26120
-  UI_LINES_SINGLE_116: 10 @ 26130
-  UI_LINES_SINGLE_117: 10 @ 26140
-  UI_LINES_SINGLE_118: 10 @ 26150
-  UI_LINES_SINGLE_119: 10 @ 26160
-  UI_LINES_SINGLE_120: 10 @ 26170
-  UI_LINES_SINGLE_121: 10 @ 26180
-  UI_LINES_SINGLE_122: 10 @ 26190
-  UI_LINES_SINGLE_123: 10 @ 26200
-  UI_LINES_SINGLE_124: 10 @ 26210
-  UI_LINES_SINGLE_125: 10 @ 26220
-  UI_LINES_SINGLE_126: 10 @ 26230
-  UI_LINES_SINGLE_127: 10 @ 26240
-  TEXT_LOOKUP_0: 36 @ 26250
-  TEXT_LOOKUP_1: 24 @ 26286
-  TEXT_LOOKUP_2: 20 @ 26310
-  TEXT_LOOKUP_3: 8 @ 26330
-  TEXT_LOOKUP_4: 28 @ 26338
-  TEXT_LOOKUP_5: 18 @ 26366
-  TEXT_LOOKUP_6: 6 @ 26384
-  TEXT_LOOKUP_7: 14 @ 26390
-  TEXT_LOOKUP_8: 6 @ 26404
-  TEXT_LOOKUP_9: 30 @ 26410
-  TEXT_LOOKUP_10: 14 @ 26440
-  TEXT_LOOKUP_11: 14 @ 26454
-  TEXT_LOOKUP_12: 14 @ 26468
-  TRAIL_SECONDARY_ROUTE: 36 @ 26482
-  TRAIL_PRIMARY_ROUTE: 36 @ 26518
-  TRAIL_ROUTE_NEXT: 38 @ 26554
-  TRAIL_ROUTE_MD: 38 @ 26592
-  TRAIL_ROUTE_DISTANCE: 38 @ 26630
+  HUNT_INSTRUCTIONS_PCK: 2014 @ 9940
+  UI_STRINGS: 13974 @ 11954
+  UI_LINES_OCC_DIFF: 50 @ 25928
+  UI_LINES_MATT0: 40 @ 25978
+  UI_LINES_MATT1: 50 @ 26018
+  UI_LINES_HUNT_INSTR: 15 @ 26068
+  UI_LINES_PURCHASE_OX: 30 @ 26084
+  UI_LINES_PURCHASE_FOOD: 55 @ 26114
+  UI_LINES_PURCHASE_CLOTH: 40 @ 26170
+  UI_LINES_PURCHASE_AMMO: 30 @ 26210
+  UI_LINES_PURCHASE_PARTS: 35 @ 26240
+  UI_LINES_CHANGE_PACE_STATIC: 55 @ 26276
+  UI_LINES_CHANGE_RATIONS_STATIC: 65 @ 26332
+  UI_LINES_TRAIL_SUPPLIES_STATIC: 45 @ 26398
+  UI_LINES_COMMANDS_826DBCB0C2: 30 @ 26444
+  UI_LINES_COMMANDS_49FDBC91F3: 75 @ 26474
+  UI_LINES_COMMANDS_52159EEBEA: 50 @ 26550
+  UI_LINES_COMMANDS_6ABFD8E9E0: 60 @ 26600
+  UI_LINES_COMMANDS_377FF953E6: 60 @ 26660
+  UI_LINES_COMMANDS_9F13A200F3: 75 @ 26720
+  UI_LINES_COMMANDS_65D872E6C5: 55 @ 26796
+  UI_LINES_COMMANDS_8CD7F57655: 50 @ 26852
+  UI_LINES_COMMANDS_899E24B8A8: 20 @ 26902
+  UI_LINES_COMMANDS_47102F73B4: 15 @ 26922
+  UI_LINES_COMMANDS_952F9525E5: 105 @ 26938
+  UI_LINES_COMMANDS_1E139A8942: 125 @ 27044
+  UI_LINES_COMMANDS_49C665E590: 60 @ 27170
+  UI_LINES_COMMANDS_3F976BE1AD: 60 @ 27230
+  UI_LINES_COMMANDS_B0C9171382: 15 @ 27290
+  UI_LINES_COMMANDS_A9BF92EA90: 15 @ 27306
+  UI_LINES_COMMANDS_27A482A2B8: 20 @ 27322
+  UI_LINES_COMMANDS_25462D53A6: 25 @ 27342
+  UI_LINES_COMMANDS_66B58B0055: 15 @ 27368
+  UI_LINES_COMMANDS_83FBE7A69E: 15 @ 27384
+  UI_LINES_COMMANDS_AE29F239B0: 15 @ 27400
+  UI_LINES_COMMANDS_F119E7D2D1: 70 @ 27416
+  UI_LINES_COMMANDS_4F4903009D: 80 @ 27486
+  UI_LINES_COMMANDS_FC91CE8B27: 15 @ 27566
+  UI_LINES_COMMANDS_CBBA69C493: 60 @ 27582
+  UI_LINES_COMMANDS_D9E27C2583: 15 @ 27642
+  UI_LINES_COMMANDS_59F97B2724: 35 @ 27658
+  UI_LINES_COMMANDS_1671E688AC: 15 @ 27694
+  UI_LINES_COMMANDS_EDA1DEC7F8: 20 @ 27710
+  UI_LINES_COMMANDS_69F26E7DA2: 75 @ 27730
+  UI_LINES_COMMANDS_07C0B305CC: 15 @ 27806
+  UI_LINES_COMMANDS_9190C446AD: 205 @ 27822
+  UI_LINES_COMMANDS_60722557F2: 15 @ 28028
+  UI_LINES_COMMANDS_2C8B7C0271: 20 @ 28044
+  UI_LINES_COMMANDS_6196D5EEAD: 15 @ 28064
+  UI_LINES_COMMANDS_20D39233A7: 15 @ 28080
+  UI_LINES_COMMANDS_A379931E8D: 20 @ 28096
+  UI_LINES_COMMANDS_00D76B1DFA: 20 @ 28116
+  UI_LINES_COMMANDS_FDDFB61EA2: 15 @ 28136
+  UI_LINES_COMMANDS_DA94E81EC2: 15 @ 28152
+  UI_LINES_COMMANDS_44F48C2AD5: 15 @ 28168
+  UI_LINES_COMMANDS_EECD2F60A1: 15 @ 28184
+  UI_LINES_COMMANDS_4CAFD6C659: 15 @ 28200
+  UI_LINES_COMMANDS_4A765F1A70: 15 @ 28216
+  UI_LINES_COMMANDS_912DF8F9CE: 20 @ 28232
+  UI_LINES_COMMANDS_74A023E781: 15 @ 28252
+  UI_LINES_COMMANDS_99AF853A57: 15 @ 28268
+  UI_LINES_COMMANDS_F222203E34: 20 @ 28284
+  UI_LINES_COMMANDS_32C55AFBFA: 15 @ 28304
+  UI_LINES_COMMANDS_3717E42E1E: 25 @ 28320
+  UI_LINES_COMMANDS_53E66FF3E1: 20 @ 28346
+  UI_LINES_COMMANDS_8AC398BAE1: 15 @ 28366
+  UI_LINES_COMMANDS_2A7DC6E83B: 25 @ 28382
+  UI_LINES_COMMANDS_D3235FF51C: 15 @ 28408
+  UI_LINES_COMMANDS_26C3963DCA: 25 @ 28424
+  UI_LINES_COMMANDS_AB9FFEC206: 15 @ 28450
+  UI_LINES_COMMANDS_882FAB18B8: 25 @ 28466
+  UI_LINES_COMMANDS_654FB1B7F6: 15 @ 28492
+  UI_LINES_COMMANDS_908578B919: 15 @ 28508
+  UI_LINES_COMMANDS_9FEB5F4686: 20 @ 28524
+  UI_LINES_COMMANDS_AD90B71659: 20 @ 28544
+  UI_LINES_COMMANDS_02D45EE9CE: 20 @ 28564
+  UI_LINES_SINGLE_74: 10 @ 28584
+  UI_LINES_SINGLE_75: 10 @ 28594
+  UI_LINES_SINGLE_76: 10 @ 28604
+  UI_LINES_SINGLE_77: 10 @ 28614
+  UI_LINES_SINGLE_78: 10 @ 28624
+  UI_LINES_SINGLE_79: 10 @ 28634
+  UI_LINES_SINGLE_80: 10 @ 28644
+  UI_LINES_SINGLE_81: 10 @ 28654
+  UI_LINES_SINGLE_82: 10 @ 28664
+  UI_LINES_SINGLE_83: 10 @ 28674
+  UI_LINES_SINGLE_84: 10 @ 28684
+  UI_LINES_SINGLE_85: 10 @ 28694
+  UI_LINES_SINGLE_86: 10 @ 28704
+  UI_LINES_SINGLE_87: 10 @ 28714
+  UI_LINES_SINGLE_88: 10 @ 28724
+  UI_LINES_SINGLE_89: 10 @ 28734
+  UI_LINES_SINGLE_90: 10 @ 28744
+  UI_LINES_SINGLE_91: 10 @ 28754
+  UI_LINES_SINGLE_92: 10 @ 28764
+  UI_LINES_SINGLE_93: 10 @ 28774
+  UI_LINES_SINGLE_94: 10 @ 28784
+  UI_LINES_SINGLE_95: 10 @ 28794
+  UI_LINES_SINGLE_96: 10 @ 28804
+  UI_LINES_SINGLE_97: 10 @ 28814
+  UI_LINES_SINGLE_98: 10 @ 28824
+  UI_LINES_SINGLE_99: 10 @ 28834
+  UI_LINES_SINGLE_100: 10 @ 28844
+  UI_LINES_SINGLE_101: 10 @ 28854
+  UI_LINES_SINGLE_102: 10 @ 28864
+  UI_LINES_SINGLE_103: 10 @ 28874
+  UI_LINES_SINGLE_104: 10 @ 28884
+  UI_LINES_SINGLE_105: 10 @ 28894
+  UI_LINES_SINGLE_106: 10 @ 28904
+  UI_LINES_SINGLE_107: 10 @ 28914
+  UI_LINES_SINGLE_108: 10 @ 28924
+  UI_LINES_SINGLE_109: 10 @ 28934
+  UI_LINES_SINGLE_110: 10 @ 28944
+  UI_LINES_SINGLE_111: 10 @ 28954
+  UI_LINES_SINGLE_112: 10 @ 28964
+  UI_LINES_SINGLE_113: 10 @ 28974
+  UI_LINES_SINGLE_114: 10 @ 28984
+  UI_LINES_SINGLE_115: 10 @ 28994
+  UI_LINES_SINGLE_116: 10 @ 29004
+  UI_LINES_SINGLE_117: 10 @ 29014
+  UI_LINES_SINGLE_118: 10 @ 29024
+  UI_LINES_SINGLE_119: 10 @ 29034
+  UI_LINES_SINGLE_120: 10 @ 29044
+  UI_LINES_SINGLE_121: 10 @ 29054
+  UI_LINES_SINGLE_122: 10 @ 29064
+  UI_LINES_SINGLE_123: 10 @ 29074
+  UI_LINES_SINGLE_124: 10 @ 29084
+  UI_LINES_SINGLE_125: 10 @ 29094
+  UI_LINES_SINGLE_126: 10 @ 29104
+  UI_LINES_SINGLE_127: 10 @ 29114
+  TEXT_LOOKUP_0: 36 @ 29124
+  TEXT_LOOKUP_1: 24 @ 29160
+  TEXT_LOOKUP_2: 20 @ 29184
+  TEXT_LOOKUP_3: 8 @ 29204
+  TEXT_LOOKUP_4: 28 @ 29212
+  TEXT_LOOKUP_5: 18 @ 29240
+  TEXT_LOOKUP_6: 6 @ 29258
+  TEXT_LOOKUP_7: 14 @ 29264
+  TEXT_LOOKUP_8: 6 @ 29278
+  TEXT_LOOKUP_9: 30 @ 29284
+  TEXT_LOOKUP_10: 14 @ 29314
+  TEXT_LOOKUP_11: 14 @ 29328
+  TEXT_LOOKUP_12: 14 @ 29342
+  TRAIL_SECONDARY_ROUTE: 36 @ 29356
+  TRAIL_PRIMARY_ROUTE: 36 @ 29392
+  TRAIL_ROUTE_NEXT: 38 @ 29428
+  TRAIL_ROUTE_MD: 38 @ 29466
+  TRAIL_ROUTE_DISTANCE: 38 @ 29504
+  SCORE_LABELS: 44 @ 29542
+  SCORE_MONTHS: 24 @ 29586
 python3 ../tools/build_runtime_cache.py ../reference/extracted/side1 ../data/generated ../data/generated/sd --side2 ../reference/extracted/side2
-OTDATA.BIN: 170434 bytes total; preload 62464 bytes / 122 sectors / 24 resident entries; 21 cold entries; FNV 43E3512B
+OTDATA.BIN: 173506 bytes total; preload 65536 bytes / 128 sectors / 25 resident entries; 21 cold entries; FNV 572FA603
 python3 ../tools/bin_to_progmem.py ../data/generated/hunting/HUNT_STRESS.hgr ../data/generated/landmarks/test_scene_progmem.inc --symbol=test_scene_hgr
 ../data/generated/landmarks/test_scene_progmem.inc: 7680 bytes
 Renderer test scene: HUNT  MIXED=0 TEXT_SPLIT=60
@@ -283,7 +286,7 @@ Oregon route/streaming data: PASS
   branch landmarks: South Pass, Blue Mountains
   L0..L17 + M0: cold PCK dependency streaming; MS5..MS17 resident
 Runtime flash-offload blob: PASS
-  blob: 26668 bytes; UI strings: 628 / 13070 bytes; UI line records: 511
+  blob: 29610 bytes; UI strings: 659 / 13974 bytes; UI line records: 502
   recovered hunt sprites + exact MECC font verified byte-for-byte
   exact title is verified separately in the cold dependency
   naming/Matt decode the original FIRST.IMA; store art is checked against original IMAGE
@@ -480,10 +483,23 @@ cd .. && python3 tools/verify_ui_commands.py
 {
   "status": "PASS",
   "sets": 128,
-  "ordered_ui_calls": 511,
+  "ordered_ui_calls": 502,
   "migrated_call_groups": 64,
   "full_hgr_fill_byte_values": 256,
   "scope": "Actual C decoder preserves the ordered coordinates, text offsets, colors, characters and drawing operations of the reviewed migration catalog"
+}
+cd .. && python3 tools/verify_presentation_polish.py
+{
+  "status": "PASS",
+  "compression_roundtrips": 41,
+  "original_hunting_hgr_sha256": "c1399f2c13d247d5e8d5ca9b68fd5fe07fced1dfc6ec14aca9f222269631108b",
+  "original_hunting_hgr_bytes": 7680,
+  "compressed_instruction_bytes": 2014,
+  "landmark_picture_music_pairs": 17,
+  "metadata_bytes": 170,
+  "preload_bytes": 65536,
+  "preload_unpadded_bytes": 65506,
+  "scope": "Original static instruction-page bytes, MECC PCK roundtrips and all source picture/music lookup offsets. Rendering, input and gameplay state require separate actual-AVR checks."
 }
 cd .. && python3 tools/verify_uzenet.py
 {
@@ -2941,10 +2957,10 @@ MECC proportional font preflight: PASS
   fast fixed-cell derivative: 2048 bytes
 cd .. && python3 tools/verify_runtime_cache.py
 Oregon runtime cache/dependency preflight: PASS
-  dependency: 170434 bytes; preload 62464 bytes / 122 sectors
-  resident: 24 entries; cold: 21 entries
-  FNV-1a preload: 43E3512B
-  one sector/field minimum preload: 2.03 s; title minimum: 2.00 s
+  dependency: 173506 bytes; preload 65536 bytes / 128 sectors
+  resident: 25 entries; cold: 21 entries
+  FNV-1a preload: 572FA603
+  one sector/field minimum preload: 2.13 s; title minimum: 2.00 s
 cd .. && python3 tools/verify_dependency_contract.py
 Packed-dependency contract: PASS
   SD file: OREGON85.UZE
@@ -3000,7 +3016,7 @@ avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -O
 avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -MMD -MP -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -mcall-prologues -flto -fuse-linker-plugin -c ../stage_handoff.c -o obj/stage_handoff.o
 avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -MMD -MP -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -mcall-prologues -flto -fuse-linker-plugin -c ../embedded_stage.c -o obj/embedded_stage.o
 avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -MMD -MP -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -mcall-prologues -flto -fuse-linker-plugin -c ../ui/oregon_ui.c -o obj/oregon_ui.o
-../ui/oregon_ui.c:279:13: warning: ‘mecc_scaled_pixel’ defined but not used [-Wunused-function]
+../ui/oregon_ui.c:280:13: warning: ‘mecc_scaled_pixel’ defined but not used [-Wunused-function]
  static void mecc_scaled_pixel(uint8_t row[A2HGR_BYTES_PER_ROW], uint16_t x, uint8_t on){
              ^
 avr-gcc -mmcu=atmega644 -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os -fsigned-char -ffunction-sections -fdata-sections -fno-toplevel-reorder -MMD -MP -I"../../../kernel" -I"../videoModeApple2" -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0 -DA2TEXT_TEST=0 -DA2TEXT_TEST_SPLIT=60 -DA2STARTUP_FLOW=1 -DA2SPRITE_STRESS=0 -DA2SPRITE_STRESS_COUNT=6 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_BOOT_DIAG=0 -mcall-prologues -flto -fuse-linker-plugin -c ../startup_flow.c -o obj/startup_flow.o
@@ -3018,7 +3034,7 @@ avr-objcopy -O ihex -R .eeprom bin/OregonTrail85.elf bin/OregonTrail85.hex
 cp bin/OregonTrail85.hex ./
 avr-objdump -h -S bin/OregonTrail85.elf > bin/OregonTrail85.lss
 make -f Makefile.stage STAGE_KIND=raft STAGE_ID=1 STAGE_DIR=raft-stage
-make[2]: Entering directory '/tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail/uzebox/demos/OregonTrail/default'
+make[2]: Entering directory '/tmp/oregon-polish92-extracted/OregonTrail/uzebox/demos/OregonTrail/default'
 mkdir -p raft-stage
 avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../../../kernel/uzeboxCore.c -o raft-stage/uzeboxCore.o
 avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../../../kernel/uzeboxVideoEngine.c -o raft-stage/uzeboxVideoEngine.o
@@ -3436,7 +3452,7 @@ avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffuncti
 avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../party_state.c -o raft-stage/party_state.o
 avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../resource_cache.c -o raft-stage/resource_cache.o
 avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../ui/oregon_ui.c -o raft-stage/oregon_ui.o
-../ui/oregon_ui.c:279:13: warning: ‘mecc_scaled_pixel’ defined but not used [-Wunused-function]
+../ui/oregon_ui.c:280:13: warning: ‘mecc_scaled_pixel’ defined but not used [-Wunused-function]
  static void mecc_scaled_pixel(uint8_t row[A2HGR_BYTES_PER_ROW], uint16_t x, uint8_t on){
              ^
 avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=1 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -DOREGON_AUDIO_SEQUENCER=1 -DOREGON_RAFT_LOSS_WORK=1 -MMD -MP -c ../online/oregon_online.c -o raft-stage/oregon_online.o
@@ -3455,7 +3471,7 @@ AVR Memory Usage
 ----------------
 Device: atmega644
 
-Program:   61112 bytes (93.2% Full)
+Program:   61328 bytes (93.6% Full)
 (.text + .data + .bootloader)
 
 Data:       3072 bytes (75.0% Full)
@@ -3463,13 +3479,13 @@ Data:       3072 bytes (75.0% Full)
 
 
 python3 ../tools/verify_program_budget.py raft-stage/stage.elf
-AVR application budget: PASS (61112/61440 bytes, 328 free)
+AVR application budget: PASS (61328/61440 bytes, 112 free)
 python3 ../tools/verify_raft_audio.py --elf raft-stage/stage.elf
 Raft audio: PASS (3456 linked ISR paths, 144/143 clocks, exact SYNC edges; source sweep and C clock wrap)
 python3 ../tools/verify_raft_glyph_asm.py raft-stage/stage.elf
 {
   "status": "PASS",
-  "elf_sha256": "e7752c74699bb2c9b9f0bd629c1e9e8153399f1637526f04de1774b73e5ddf65",
+  "elf_sha256": "6cbc7b735665208594ac46ae6d0227fe3db7a082d039e54778466fadade64293",
   "linked_instruction_cases": 14912,
   "all_shifts": 7,
   "all_widths": 8,
@@ -3494,7 +3510,7 @@ python3 ../tools/verify_raft_glyph_asm.py raft-stage/stage.elf
 python3 ../tools/verify_raft_s24_asm.py raft-stage/stage.elf
 {
   "status": "PASS",
-  "elf_sha256": "e7752c74699bb2c9b9f0bd629c1e9e8153399f1637526f04de1774b73e5ddf65",
+  "elf_sha256": "6cbc7b735665208594ac46ae6d0227fe3db7a082d039e54778466fadade64293",
   "linked_packed_coefficients": 199,
   "coefficient_bytes_saved": 199,
   "linked_reader_cases": 8800,
@@ -3506,9 +3522,9 @@ python3 ../tools/verify_raft_s24_asm.py raft-stage/stage.elf
   "scope": "Actual linked AVR instructions and actual linked packed bytes versus every existing JSON coefficient. All sign/byte boundaries, multiple flash pages and randomized values; C model fixtures separately verify calculations."
 }
 avr-objcopy -O ihex -R .eeprom raft-stage/stage.elf raft-stage/stage.hex
-make[2]: Leaving directory '/tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail/uzebox/demos/OregonTrail/default'
+make[2]: Leaving directory '/tmp/oregon-polish92-extracted/OregonTrail/uzebox/demos/OregonTrail/default'
 make -f Makefile.stage STAGE_KIND=journey STAGE_ID=2 STAGE_DIR=journey-stage
-make[2]: Entering directory '/tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail/uzebox/demos/OregonTrail/default'
+make[2]: Entering directory '/tmp/oregon-polish92-extracted/OregonTrail/uzebox/demos/OregonTrail/default'
 mkdir -p journey-stage
 avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../../../kernel/uzeboxCore.c -o journey-stage/uzeboxCore.o
 avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../../../kernel/uzeboxVideoEngine.c -o journey-stage/uzeboxVideoEngine.o
@@ -3547,7 +3563,7 @@ avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffuncti
 avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../party_state.c -o journey-stage/party_state.o
 avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../resource_cache.c -o journey-stage/resource_cache.o
 avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../ui/oregon_ui.c -o journey-stage/oregon_ui.o
-../ui/oregon_ui.c:279:13: warning: ‘mecc_scaled_pixel’ defined but not used [-Wunused-function]
+../ui/oregon_ui.c:280:13: warning: ‘mecc_scaled_pixel’ defined but not used [-Wunused-function]
  static void mecc_scaled_pixel(uint8_t row[A2HGR_BYTES_PER_ROW], uint16_t x, uint8_t on){
              ^
 avr-gcc -mmcu=atmega644 -Os -Wall -Wextra -std=gnu99 -DF_CPU=28636360UL -ffunction-sections -fdata-sections -mcall-prologues -flto -I../../../kernel -I../videoModeApple2 -DUZEBOX -DVIDEO_MODE=0 -DVIDEO_MODE_PATH=../demos/OregonTrail/videoModeApple2 -DINTRO_LOGO=0 -DNO_FADER=1 -DNO_EEPROM_FORMAT=1 -DINCLUDE_DEFAULT_WAVES=0 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0 -DENABLE_MIXER=0 -DA2TEXT_RENDERER_ENABLE=0 -DOREGON_STAGE_ID=2 -DA2HGR_ENTRY_HSYNC_TRIM=4 -DA2HGR_FIRST_LINE_DELAY=0 -DA2HGR_FINAL_HSYNC_DELAY=0  -fno-ipa-sra -fno-move-loop-invariants -MMD -MP -c ../daily_sim.c -o journey-stage/daily_sim.o
@@ -3583,7 +3599,7 @@ AVR Memory Usage
 ----------------
 Device: atmega644
 
-Program:   61380 bytes (93.7% Full)
+Program:   61348 bytes (93.6% Full)
 (.text + .data + .bootloader)
 
 Data:       2816 bytes (68.8% Full)
@@ -3591,13 +3607,13 @@ Data:       2816 bytes (68.8% Full)
 
 
 python3 ../tools/verify_program_budget.py journey-stage/stage.elf
-AVR application budget: PASS (61380/61440 bytes, 60 free)
+AVR application budget: PASS (61348/61440 bytes, 92 free)
 avr-objcopy -O ihex -R .eeprom journey-stage/stage.elf journey-stage/stage.hex
-make[2]: Leaving directory '/tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail/uzebox/demos/OregonTrail/default'
+make[2]: Leaving directory '/tmp/oregon-polish92-extracted/OregonTrail/uzebox/demos/OregonTrail/default'
 python3 ../tools/build_raft_release.py
-AVR application budget: PASS (61112/61440 bytes, 328 free)
+AVR application budget: PASS (61328/61440 bytes, 112 free)
 
-	Packing file: [/tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail/uzebox/demos/OregonTrail/default/raft-stage/stage.hex]->[/tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail/uzebox/demos/OregonTrail/default/raft-stage/stage.uze]
+	Packing file: [/tmp/oregon-polish92-extracted/OregonTrail/uzebox/demos/OregonTrail/default/raft-stage/stage.hex]->[/tmp/oregon-polish92-extracted/OregonTrail/uzebox/demos/OregonTrail/default/raft-stage/stage.uze]
 	Game Name: Oregon Trail raft-stage
 	Author: MECC (Uzebox port)
 	Year: 2026
@@ -3605,11 +3621,11 @@ AVR application budget: PASS (61112/61440 bytes, 328 free)
 	Keyboard: Supported
 	Area-weighted sampling: On
 	Description: Embedded Columbia River and Oregon arrival
-	CRC32: 0xdfeb0a01
-	Program size: 61112
-AVR application budget: PASS (61380/61440 bytes, 60 free)
+	CRC32: 0x5837a2f5
+	Program size: 61328
+AVR application budget: PASS (61348/61440 bytes, 92 free)
 
-	Packing file: [/tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail/uzebox/demos/OregonTrail/default/journey-stage/stage.hex]->[/tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail/uzebox/demos/OregonTrail/default/journey-stage/stage.uze]
+	Packing file: [/tmp/oregon-polish92-extracted/OregonTrail/uzebox/demos/OregonTrail/default/journey-stage/stage.hex]->[/tmp/oregon-polish92-extracted/OregonTrail/uzebox/demos/OregonTrail/default/journey-stage/stage.uze]
 	Game Name: Oregon Trail journey-stage
 	Author: MECC (Uzebox port)
 	Year: 2026
@@ -3617,11 +3633,11 @@ AVR application budget: PASS (61380/61440 bytes, 60 free)
 	Keyboard: Supported
 	Area-weighted sampling: On
 	Description: Embedded Overland journey
-	CRC32: 0x2b3490bb
-	Program size: 61380
-Single-file journey release payload: 170434 asset bytes, 294912 total bytes
+	CRC32: 0x97710c75
+	Program size: 61348
+Single-file journey release payload: 173506 asset bytes, 297984 total bytes
 python3 ../tools/verify_program_budget.py bin/OregonTrail85.elf
-AVR application budget: PASS (45950/61440 bytes, 15490 free)
+AVR application budget: PASS (45778/61440 bytes, 15662 free)
 ../../../bin/packrom bin/OregonTrail85.hex bin/OREGON85.UZE ../gameinfo.properties
 
 	Packing file: [bin/OregonTrail85.hex]->[bin/OREGON85.UZE]
@@ -3634,18 +3650,18 @@ AVR application budget: PASS (45950/61440 bytes, 15490 free)
 	Area-weighted sampling: On
 Warning: description truncated to 63 bytes to preserve zero termination.
 	Description: Apple II Oregon Trail port using original-disk assets and code
-	CRC32: 0xb18f4bc0
-	Program size: 45950
+	CRC32: 0x360c0d37
+	Program size: 45778
 	Padding program area to 60K (+512-byte header)
 	Dependency file: ../data/generated/sd/OTRELEASE.BIN
-	Dependency size: 294912
-	Total Size(ROM+Header+Dependency): 356864
+	Dependency size: 297984
+	Total Size(ROM+Header+Dependency): 359936
 python3 ../tools/verify_uze_dependency.py bin/OREGON85.UZE ../data/generated/sd/OTRELEASE.BIN
 UZE dependency packaging: PASS
-  program bytes: 45950
+  program bytes: 45778
   dependency offset: 61952 (sector 121)
-  dependency bytes: 294912
-  final UZE bytes: 356864
+  dependency bytes: 297984
+  final UZE bytes: 359936
 python3 ../tools/stage_container.py --verify bin/OREGON85.UZE
 Embedded stage release: PASS (2 stages)
 cp bin/OREGON85.UZE ./OREGON85.UZE
@@ -3654,13 +3670,13 @@ AVR Memory Usage
 ----------------
 Device: atmega644
 
-Program:   45950 bytes (70.1% Full)
+Program:   45778 bytes (69.9% Full)
 (.text + .data + .bootloader)
 
 Data:       2560 bytes (62.5% Full)
 (.data + .bss + .noinit)
 
 
-make[1]: Leaving directory '/tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail/uzebox/demos/OregonTrail/default'
+make[1]: Leaving directory '/tmp/oregon-polish92-extracted/OregonTrail/uzebox/demos/OregonTrail/default'
 cmp release/OREGON85.UZE uzebox/demos/OregonTrail/default/OREGON85.UZE
-make: Leaving directory '/tmp/oregon-publish-uzenet-main-new/client-programs/OregonTrail'
+make: Leaving directory '/tmp/oregon-polish92-extracted/OregonTrail'

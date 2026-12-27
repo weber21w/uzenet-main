@@ -1,0 +1,47 @@
+make -C default
+make[1]: Entering directory '/home/datastream/dev/uzebox-master/demos/uzesweeper/default'
+
+AVR Memory Usage
+----------------
+Device: atmega644
+
+Program:   61432 bytes (93.7% Full)
+(.text + .data + .bootloader)
+
+Data:       3583 bytes (87.5% Full)
+(.data + .bss + .noinit)
+
+
+make[1]: Leaving directory '/home/datastream/dev/uzebox-master/demos/uzesweeper/default'
+python3 tests/test_board.py
+PASS: 6000 board/flood + 3000 chord cases, queue capacity 108; 1571919 service calls
+PASS: 6000 board/flood + 3000 chord cases, queue capacity 4; 3187914 service calls
+python3 tests/test_menu_labels.py
+PASS: all menu labels terminate within their PROGMEM rows
+python3 tests/test_network_input.py
+PASS: guarded inputs, fixed click coordinates, chord release outside board, mouse face controls, pad controls, queue overflow
+python3 tests/test_network_preview.py
+PASS: 2000 independent preview models; 300 cached/protected openings with reentrant input; 400 two-world journals with simultaneous intent flags, duplicate RUN/header/payload, lost committed replies, latest snapshots, seat swaps, unacknowledged replay, reset approval/decline, and RAM counters
+PASS: 2000 independent preview models; 300 cached/protected openings with reentrant input; 400 two-world journals with simultaneous intent flags, duplicate RUN/header/payload, lost committed replies, latest snapshots, seat swaps, unacknowledged replay, reset approval/decline, and RAM counters
+python3 tests/test_network_rebind.py
+PASS: rebind retries preserve immutable input, UART buffer lifetime, queue order, tag/time wrap, and RUN-only simulation grants
+python3 tests/test_network_sync.py
+PASS: no fast-click flicker; 12-field delay, live pending count, FIFO/in-flight handoff, immediate clearing, clock wrap, noise exclusion, and session cleanup; protocol state unchanged
+python3 tests/test_network_latejoin.py
+PASS: 2240 actual snapshot round trips: both source seats, four sizes, packed and run codecs, empty boards, first floods, pre-opening marks, active/won/lost boards, questions, exploded/wrong-flag tiles, exact packed layers, counters, PRNG and timer; malformed header rejected; online/co-op wins skip EEPROM while solo records remain enabled
+python3 tools/check_pce_cycles.py
+Parsed 507 instructions starting at 0x238
+Mode0 HSYNC(ZL=2)   : EQ=[59] HSYNC=[126] OCR2A=[209] RET=[224]
+Mode0 PreEQ(ZL=1)   : EQ=[59] HSYNC=[127] OCR2A=[209] RET=[224]
+Mode0 SyncEQ(ZL=4)  : EQ=[59] HSYNC=[126] OCR2A=[208] RET=[223]
+Mode1 HSYNC(ZL=2)   : EQ=[59] HSYNC=[126] OCR2A=[129] RET=[224]
+Mode1 PreEQ(ZL=1)   : EQ=[59] HSYNC=[127] OCR2A=[129] RET=[224]
+Mode1 SyncEQ(ZL=4)  : EQ=[59] HSYNC=[126] OCR2A=[128] RET=[223]
+Mode2 HSYNC(ZL=2)   : EQ=[59] HSYNC=[126] OCR2A=[209] RET=[224]
+Mode2 PreEQ(ZL=1)   : EQ=[59] HSYNC=[127] OCR2A=[209] RET=[224]
+Mode2 SyncEQ(ZL=4)  : EQ=[59] HSYNC=[126] OCR2A=[208] RET=[223]
+PASS: ALL Mode 0, Mode 1, and Mode 2 paths through soundMixerPce.s verified cycle-exact!
+node tests/test_browser_status.js
+PASS: established Uzesweeper NOT_READY recovers on RUN; stale replies, startup, duplicate settings, other games and terminal errors stay correct
+python3 tests/test_package.py
+PASS: one padded UZE, 61432 program bytes, 17899 appended audio/VM bytes; exact user-provided PCE bank and VM verified

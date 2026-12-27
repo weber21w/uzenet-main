@@ -203,48 +203,54 @@ GnUartRead:
 /* frame size = 0 */
 /* stack size = 0 */
 .L__stack_usage = 0
-	in r19,__SREG__	 ;  flags, MEM[(volatile uint8_t *)95B]
-/* #APP */
- ;  30 "../network/uart.c" 1
-	cli
- ;  0 "" 2
-/* #NOAPP */
+	/* Lock-free ring pop and idle poll (0 cycles cli). Only the direct
+	 * UDR0 fallback briefly masks interrupts (<= 12 cycles, well below the
+	 * 34-cycle false-VSync threshold) while re-checking ring/RXC0 order. */
 	clr r25	 ;  byte high = 0
-	lds r18,tail	 ;  D.1910, tail
-	lds r24,link_rx_head	 ;  D.1910, link_rx_head
-	cp r18,r24	 ;  D.1910, D.1910
-	breq .L11	 ; ,
-	mov r30,r18	 ;  D.1911, D.1910
-	ldi r31,0	 ;  D.1911
-	subi r30,lo8(-(link_rx))	 ;  tmp58,
-	sbci r31,hi8(-(link_rx))	 ;  tmp58,
-	ld r24,Z	 ;  D.1910, link_rx
-	subi r18,lo8(-(1))	 ;  D.1912,
-	andi r18,lo8(31)	 ;  D.1910,
-	sts tail,r18	 ;  tail, D.1910
-	rjmp .L12	 ; 
-.L11:
-	lds r24,192	 ;  D.1910, MEM[(volatile uint8_t *)192B]
-	sbrs r24,7	 ;  D.1910,
-	rjmp .L13	 ; 
-	lds r24,198	 ;  D.1910, MEM[(volatile uint8_t *)198B]
-	cbi 0x1,7	 ; ,
-	rjmp .L12	 ; 
-.L13:
-	ldi r24,lo8(-1)	 ;  byte,
-	ldi r25,lo8(-1)	 ;  byte,
-.L12:
-	out __SREG__,r19	 ;  MEM[(volatile uint8_t *)95B], flags
+	lds r18,tail
+	lds r24,link_rx_head
+	cp r18,r24
+	breq .Lrx_direct
+.Lrx_ring:
+	mov r30,r18
+	ldi r31,0
+	subi r30,lo8(-(link_rx))
+	sbci r31,hi8(-(link_rx))
+	ld r24,Z
+	inc r18
+	andi r18,lo8(31)
+	sts tail,r18
+	ret
+.Lrx_direct:
+	ldi r30,lo8(192)	 ;  UCSR0A (0xC0)
+	ldi r31,0
+	ld r24,Z
+	sbrs r24,7	 ;  RXC0
+	rjmp .Lrx_none
+	in r19,__SREG__
+	cli
+	lds r24,link_rx_head
+	cp r18,r24
+	brne .Lrx_raced
+	ldd r24,Z+6	 ;  UDR0 (0xC6); RXC0 cannot clear without ISR advancing head
+	cbi 0x1,7	 ;  release PA7 (match ISR)
+	out __SREG__,r19
+	ret
+.Lrx_raced:
+	out __SREG__,r19
+	rjmp .Lrx_ring
+.Lrx_none:
+	ser r24
+	ser r25
 	ret
 	.size	GnUartRead, .-GnUartRead
 	.section	.text.GnUartFlow,"ax",@progbits
 .global	GnUartFlow
 	.type	GnUartFlow, @function
 GnUartFlow:
-    /* The pinned leaf um_flow preserves r0; use it to retain SREG without
-     * a callee-saved register or a stack byte. No UART IRQs are enabled. */
-    in r0,__SREG__
-    cli
+    /* Keep HSYNC IRQ latency <= 6 cycles (0 cycles when PA7 already low or
+     * releasing flow) so spinning in Pump never delays TIMER1_COMPA into the
+     * 1718..1786-cycle false-VSync window. Preserves r22:r23 for LinkPollByte. */
     movw r30,r24
     ldd r19,Z+34
     ldi r18,8                 /* TXEN0 only while arming/pulsing GPIO0. */
@@ -252,15 +258,44 @@ GnUartFlow:
     brlo 1f
     ori r18,16                /* RXEN0 */
 1:  sts 193,r18
+    subi r19,5                /* UM_ENTERED (5) or UM_READY (6)? */
+    cpi r19,2
+    brsh .Lflow_clr
+.Lflow_active:
+    lds r20,link_rx_head
+    lds r21,tail
+    dec r21
+    sub r21,r20
+    andi r21,31
+    ldd r19,Z+37              /* serial->threshold */
+    inc r19                   /* hysteresis reserve (matches ready=0) */
+    cp r19,r21                /* (threshold + 1) < free? */
+    brlo .Lflow_ready
+    cbi 0x1,7                 /* release PA7 (atomic) */
+    cbi 0x2,7
+.Lflow_clr:
     std Z+35,__zero_reg__
-    lds r18,link_rx_head
-    lds r22,tail
-    dec r22
-    sub r22,r18
-    andi r22,31
-    call um_flow
-    out __SREG__,r0
     ret
+.Lflow_ready:
+    ldi r18,1
+    sbis 0x1,7                /* already asserted low & no RX raced? */
+    rjmp .Lflow_assert
+.Lflow_done:
+    std Z+35,r18
+    ret
+.Lflow_assert:
+    cbi 0x2,7                 /* PORTA.7 = 0 before cli */
+    in r0,__SREG__
+    cli
+    lds r19,link_rx_head      /* verify no RX arrived since snapshot */
+    cpse r19,r20
+    rjmp .Lflow_raced
+    sbi 0x1,7                 /* assert PA7 low (CTS ready) */
+    out __SREG__,r0
+    rjmp .Lflow_done
+.Lflow_raced:
+    out __SREG__,r0
+    rjmp .Lflow_active
 	.size	GnUartFlow, .-GnUartFlow
 	.ident	"GCC: (GNU) 5.4.0"
 .global __do_clear_bss

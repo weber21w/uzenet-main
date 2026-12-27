@@ -276,12 +276,8 @@ Fail:
 	.type	LinkPollByte, @function
 /* Shared UART service step: Y=&serial, r22:r23=now. Returns um_byte() length. */
 LinkPollByte:
-    push r22
-    push r23
     movw r24,r28
     call GnUartFlow
-    pop r23
-    pop r22
     movw r24,r28
     ldi r20,8
     call um_poll
@@ -662,12 +658,14 @@ JoinAdvance:
 /* frame size = 0 */
 /* stack size = 0 */
 .L__stack_usage = 0
-	lds r18,s240_workspace+1629	 ;  D.3248, MEM[(u16 *)&s240_workspace + 1629B]
-	lds r19,s240_workspace+1629+1	 ;  D.3248, MEM[(u16 *)&s240_workspace + 1629B]
+	ldi r30,lo8(s240_workspace+1629)
+	ldi r31,hi8(s240_workspace+1629)
+	ld r18,Z	 ;  D.3248, MEM[(u16 *)&s240_workspace + 1629B]
+	ldd r19,Z+1	 ;  D.3248, MEM[(u16 *)&s240_workspace + 1629B]
 	subi r18,-16	 ;  D.3248,
 	sbci r19,-1	 ;  D.3248,
-	sts s240_workspace+1629+1,r19	 ;  MEM[(u16 *)&s240_workspace + 1629B], D.3248
-	sts s240_workspace+1629,r18	 ;  MEM[(u16 *)&s240_workspace + 1629B], D.3248
+	st Z,r18	 ;  MEM[(u16 *)&s240_workspace + 1629B], D.3248
+	std Z+1,r19	 ;  MEM[(u16 *)&s240_workspace + 1629B], D.3248
 	cpse r18,__zero_reg__	 ;  D.3248,
 	rjmp .L88	 ; 
 	lds r24,local_input+4	 ;  D.3248, local_input
@@ -715,14 +713,11 @@ DropSample:
 	sts input_latched,r24	 ;  input_latched, D.3255
 	ldi r30,lo8(local_input)	 ;  &local_input[0]
 	ldi r31,hi8(local_input)	 ; 
-	ldd r24,Z+2	 ;  local_input[1]
-	ldd r25,Z+3	 ; 
-	std Z+0,r24	 ;  local_input[0]
-	std Z+1,r25	 ; 
-	ldd r24,Z+4	 ;  local_input[2]
-	ldd r25,Z+5	 ; 
-	std Z+2,r24	 ;  local_input[1]
-	std Z+3,r25	 ; 
+	ldi r25,4
+1:	ldd r24,Z+2
+	st Z+,r24
+	dec r25
+	brne 1b
 .L90:
 	ret
 	.size	DropSample, .-DropSample

@@ -1,20 +1,20 @@
 {
-  "total_bytes": 294912,
-  "asset_bytes": 170434,
+  "total_bytes": 297984,
+  "asset_bytes": 173506,
   "stages": [
     {
       "id": 1,
-      "offset": 232448,
-      "length": 61624,
-      "fnv32": 4291894519,
-      "sha256": "ddad71c9c1c927dd01a2e3dd1e37942ed1cdea2b8b20b935ed952ae658176053"
+      "offset": 235520,
+      "length": 61840,
+      "fnv32": 1974616493,
+      "sha256": "6dbc60370c52f70ecd763b6daf5b8f50de1ceb5c4d6fff718988cfa82f30e782"
     },
     {
       "id": 2,
-      "offset": 294400,
-      "length": 61892,
-      "fnv32": 519559533,
-      "sha256": "f720a83714976bf65f36923b5232cf8412e935930335186a606bc4fef03d275d"
+      "offset": 297472,
+      "length": 61860,
+      "fnv32": 1517931314,
+      "sha256": "4e353b40910fa983d0fd9a22c9b6b90daa7d8b187e999314b1aad5a4770e8064"
     }
   ]
 }

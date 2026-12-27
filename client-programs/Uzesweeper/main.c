@@ -142,12 +142,19 @@ int seconds;
 static bool onlineActive;
 static bool networkBoardReady;
 static bool menuOpen;
+static bool menuDirty;
 static uint8_t menuSelection,menuGuard,nextSkill,menuPage,nextWidth,nextHeight,nextMines;
+static uint8_t hudFace;
+static int16_t hudTime,hudMines;
 static void RedrawBoard(void);
 static void MenuReset(void);
 static void MenuOnline(void);
 static void MenuClosed(void);
 static void MenuMarks(void);
+static void CoopCredit(uint8_t kind,uint8_t actor);
+static void MenuResume(void);
+static const char *MenuResetLabel(void);
+static void MenuCoopResults(void);
 
 static uint16_t safeRemaining;
 static uint32_t boardRandom,initialSeed;
@@ -194,6 +201,7 @@ static void DrawFace(uint8_t x, uint8_t y, uint8_t override);
 static void DrawTimer();
 static void DrawMineCount();
 static void DrawMenu(uint8_t x, uint8_t y, uint8_t w, uint8_t h);
+static void GameMenuDraw(void);
 static void DrawCursor();
 static bool ProcessGameplayPlayer(uint8_t playerIndex);
 static void MainMenu();
@@ -475,7 +483,7 @@ static void MainMenu(){
 		Screen.overlayTileTable=TitleTiles;Screen.overlayHeight=8;
 		for(uint8_t y=0;y<SCREEN_TILES_V;y++)
 		for(uint8_t x=0;x<SCREEN_TILES_H;x++) SetTile(x,y,y<8?TITLEBLANK:BLANKT);
-		DrawMap2((SCREEN_TILES_H/2)-14,3,TitleMap);
+		DrawMap2((SCREEN_TILES_H-TITLE_MAP_WIDTH)/2,TITLE_MAP_Y,TitleMap);
 		TitlePrint(4,8,PSTR("MINESWEEPER WITH FRIENDS"));
 		TitlePrint(8,12,PSTR("LOCAL GAME"));
 		TitlePrint(8,15,PSTR("UZENET ONLINE"));
@@ -484,6 +492,7 @@ static void MainMenu(){
 		FadeIn(3,false);
 		/* A held click/START from cancellation must not immediately rejoin. */
 		bool released=false;
+		uint8_t drawnSelection=255u,drawnSkill=255u;
 		for(;;){
 			Input();
 			bool activate=false;
@@ -501,12 +510,18 @@ static void MainMenu(){
 				mx=6u*8u;my=(12u+3u*selection)*8u;
 			}
 			if(activate && selection==2u){skill=skill<3u ? skill+1u : 0u;activate=false;}
-			TitlePrint(15,18,PSTR("       "));
-			TitlePrint(15,18,skill==0u ? PSTR("NOVICE") : skill==1u ? PSTR("MIDDLE") : skill==2u ? PSTR("EXPERT") : PSTR("CUSTOM"));
-			for(uint8_t i=0;i<3u;i++) SetTile(5,12+3u*i,BLANKT);
-			TitlePrint(5,12+3u*selection,PSTR("X"));
-			TitlePrint(2,21,PSTR("                            "));
-			TitlePrint(3,21,selection==1u ? PSTR("TWO CONSOLES SHARED BOARD") : PSTR("LOCAL SHARED BOARD PLAY"));
+			if(drawnSkill!=skill){
+				TitlePrint(15,18,PSTR("       "));
+				TitlePrint(15,18,skill==0u ? PSTR("NOVICE") : skill==1u ? PSTR("MIDDLE") : skill==2u ? PSTR("EXPERT") : PSTR("CUSTOM"));
+				drawnSkill=skill;
+			}
+			if(drawnSelection!=selection){
+				if(drawnSelection!=255u) SetTile(5,12+3u*drawnSelection,BLANKT);
+				TitlePrint(5,12+3u*selection,PSTR("X"));
+				TitlePrint(2,21,PSTR("                            "));
+				TitlePrint(3,21,selection==1u ? PSTR("TWO CONSOLES SHARED BOARD") : PSTR("LOCAL SHARED BOARD PLAY"));
+				drawnSelection=selection;
+			}
 			DrawCursor();GetPrngNumber(0);WaitVsync(1);
 			if(activate) break;
 		}
@@ -540,9 +555,14 @@ static void GameMenuClose(void){
 	RedrawBoard();MenuClosed();gameplayInputGuard=2;menuGuard=2;
 }
 static void GameMenuOpen(void){
-	menuOpen=true;menuPage=0;menuSelection=0;menuGuard=2;flags|=GUIOPEN;
+	menuOpen=true;menuDirty=true;menuPage=0;menuSelection=0;menuGuard=2;flags|=GUIOPEN;
 }
 static void GameMenuDraw(void){
+	/* Also notice settings changed by the partner while this menu is open. */
+	static uint8_t drawnState;
+	uint8_t state=menuSelection|(flags&MARKS);
+	if(!menuDirty && drawnState==state) return;
+	menuDirty=false;drawnState=state;
 	flags|=GUIOPEN;
 	DrawMenu(5,8,23,16);
 	if(menuPage){
@@ -553,6 +573,7 @@ static void GameMenuDraw(void){
 				for(uint8_t j=0;j<7;j++)
 					if(name[j]>='A' && name[j]<='Z') SetTile(13+j,13+i,FONTSTART+name[j]-32);
 			}
+		}else if(menuPage==4){MenuCoopResults();
 		}else if(menuPage==2){
 			print(7,10,PSTR("UZESWEEPER"));print(7,13,PSTR("LEE WEBER 2011"));
 			print(7,16,PceAudioIsCoproc()?PSTR("COPRO AUDIO"):PSTR("AVR AUDIO"));
@@ -566,20 +587,23 @@ static void GameMenuDraw(void){
 	}
 	for(uint8_t i=0;i<11;i++){
 		print(7,10+i,(const char *)menuLabels[i]);
-		if(i==2 && onlineActive) print(7,12,PSTR("LEAVE ONLINE"));
+		if(i==1 && onlineActive) print(7,11,MenuResetLabel());
+  if(i==9 && (onlineActive || boardAffectedMask==3)) print(7,19,PSTR("COOP RESULTS"));
+  if(i==2 && onlineActive) print(7,12,PSTR("LEAVE ONLINE"));
 	}
 	print(6,10+menuSelection,PSTR("X"));
-	print(7,22,PSTR("LEVEL APPLIES ON RESET"));
 	print(20,13,nextSkill==0?PSTR("NOVICE"):nextSkill==1?PSTR("MIDDLE"):nextSkill==2?PSTR("EXPERT"):PSTR("CUSTOM"));
 	printnum(26,15,(flags&MARKS)!=0,false);
 	printnum(26,16,(flags&SOUND)!=0,false);
 	printnum(26,17,music,false);printnum(26,18,mouseSpeed,false);
 }
 static void GameMenuTick(void){
+	if(PadPressed(BTN_A|BTN_B|BTN_START|BTN_LEFT|BTN_RIGHT) ||
+	   (mlb&&!mlbwd) || (mrb&&!mrbwd)) menuDirty=true;
 	if(menuGuard){
 		if(mlb || mrb || padstate&(BTN_A|BTN_B|BTN_START|BTN_SELECT)) menuGuard=2;
 		else menuGuard--;
-		GameMenuDraw();return;
+		return;
 	}
 	bool activate=PadPressed(BTN_A);
 	if(inputDevice==INPUT_DEVICE_MOUSE){
@@ -592,7 +616,9 @@ static void GameMenuTick(void){
 	}
 	if(menuPage){
 		if(menuPage==3){
-			if(inputDevice==INPUT_DEVICE_MOUSE && my>=13*8 && my<16*8) menuSelection=my/8-13;
+			if(inputDevice==INPUT_DEVICE_MOUSE && my>=13*8 && my<16*8){
+				menuSelection=my/8-13;
+			}
 			if(PadPressed(BTN_UP)) menuSelection=menuSelection?menuSelection-1:2;
 			if(PadPressed(BTN_DOWN)) menuSelection=menuSelection<2?menuSelection+1:0;
 			int8_t delta=PadPressed(BTN_LEFT)?-1:PadPressed(BTN_RIGHT|BTN_A)?1:0;
@@ -603,14 +629,14 @@ static void GameMenuTick(void){
 			if(delta>0 && *value<max) ++*value;
 			nextSkill=3;
 		}else if(activate || (mlb&&!mlbwd)){menuPage=0;menuSelection=0;menuGuard=2;}
-		GameMenuDraw();return;
+		return;
 	}
 	if(PadPressed(BTN_UP)) menuSelection=menuSelection?menuSelection-1:10;
 	if(PadPressed(BTN_DOWN)) menuSelection=menuSelection<10?menuSelection+1:0;
 	if(PadPressed(BTN_LEFT|BTN_RIGHT) && menuSelection>=3 && menuSelection<=8) activate=true;
 	if(activate){
 		switch(menuSelection){
-		case 0: GameMenuClose();return;
+		case 0: MenuResume();GameMenuClose();return;
 		case 1: GameMenuClose();MenuReset();return;
 		case 2: GameMenuClose();MenuOnline();return;
 		case 3: nextSkill=(nextSkill+(PadPressed(BTN_LEFT)?3:1))&3;break;
@@ -621,11 +647,10 @@ static void GameMenuTick(void){
 			music=PadPressed(BTN_LEFT)?(music?music-1:NUMSONGS):(music<NUMSONGS?music+1:0);
 			ApplyMusicSelection();break;
 		case 8: mouseSpeed=PadPressed(BTN_LEFT)?(mouseSpeed>1?mouseSpeed-1:4):(mouseSpeed<4?mouseSpeed+1:1);break;
-		case 9: menuPage=1;menuGuard=2;break;
+		case 9: menuPage=(onlineActive || boardAffectedMask==3)?4:1;menuGuard=2;break;
 		case 10: menuPage=2;menuGuard=2;break;
 		}
 	}
-	GameMenuDraw();
 }
 static void InGameMenu(){
 	GameMenuOpen();
@@ -799,6 +824,7 @@ static bool PointerOnHudFace(const PlayerInputState *player){
 }
 
 static bool ProcessGameplayPlayer(uint8_t playerIndex){
+ CoopCredit(2,playerIndex);
 	PlayerInputState *player = &players[playerIndex];
 	uint8_t gx,gy;
 	bool onGrid = PointerCoordsToGrid(player->x,player->y,&gx,&gy);
@@ -913,6 +939,7 @@ static void MarkCell(uint8_t gx, uint8_t gy, uint8_t playerIndex){
 	else if(mark == QUESTION) SetVidGrid(gx,gy,OPEN);
 	else return;
 	boardAffectedMask |= (uint8_t)(1u << playerIndex);
+ CoopCredit(1,playerIndex);
 }
 
 static void MainLoop(){
@@ -1003,6 +1030,7 @@ static void Draw(){
 }
 
 static void NewGame(){
+ CoopCredit(3,0);
 	openingCandidate.valid=false;
 	if(skill == 0){
 		fwidth = (SCREEN_TILES_V/2)-4;
@@ -1031,10 +1059,8 @@ static void NewGame(){
 	numflags = 0;
 	seconds = 0;
 	fracs = 0;
-	if(flags & LOST){flags ^= LOST;}
-	if(flags & WON){flags ^= WON;}
-	if(flags & STARTED){flags ^= STARTED;}
-	if(fwidth > MAX_LOGICAL_WIDTH || fheight > MAX_LOGICAL_HEIGHT){flags |= BIGFIELD;}else if(flags & BIGFIELD){flags ^= BIGFIELD;}
+	flags &= (uint8_t)~(LOST|WON|STARTED);
+	if(fwidth > MAX_LOGICAL_WIDTH || fheight > MAX_LOGICAL_HEIGHT) flags |= BIGFIELD;else flags &= (uint8_t)~BIGFIELD;
 	
 	if(flags & BIGFIELD){
 		xoff = (MAXWIDTH-fwidth)/2;
@@ -1069,16 +1095,15 @@ static void NewGame(){
 	RedrawBoard();
 }
 static void RedrawBoard(void){
+	hudTime=hudMines=-32768;hudFace=255u;
+	menuDirty=true; /* A shared reset may repaint behind an open menu. */
 	uint16_t cell=0;
 	for(uint16_t at=0;at<sizeof(BGMapRle);at+=2){
 		uint8_t count=pgm_read_byte(BGMapRle+at),tile=pgm_read_byte(BGMapRle+at+1);
 		while(count--){SetTile(cell%32,cell/32,tile);cell++;}
 	}
 
-	for(uint8_t x=0;x<MAXWIDTH;x++)
-	for(uint8_t y=0;y<MAXHEIGHT;y++)
-		SetTile(1+x,7+y,13);
-
+	/* BGMapRle already clears the complete play area to BLANKT. */
 	for(uint8_t x=0;x<fwidth;x++)
 	for(uint8_t y=0;y<fheight;y++)
 		PaintGrid(x,y,GetViewGrid(x,y)==FLOOD_PENDING?OPEN:GetViewGrid(x,y));
@@ -1148,15 +1173,6 @@ static void InitField(uint8_t safeX, uint8_t safeY){
 	}
 }
 
-/* UzeVBP's hardware-verified ~200 ns delay.  Keep this local: Wait200ns() is
- * not a public/linkable kernel API in every Uzebox configuration.  At the
- * 28.63636 MHz Uzebox clock, two LPM instructions take six cycles (~209 ns). */
-#ifdef __AVR__
-#define MOUSE_WAIT_200NS() __asm__ __volatile__("lpm\n\tlpm\n\t")
-#else
-#define MOUSE_WAIT_200NS() do { } while(0)
-#endif
-
 static void ReadControllersExtended(uint16_t *raw1, uint16_t *extended1,
                                     uint16_t *raw2, uint16_t *extended2){
 	uint16_t low1 = 0, low2 = 0;
@@ -1171,39 +1187,51 @@ static void ReadControllersExtended(uint16_t *raw1, uint16_t *extended1,
 	 */
 	JOYPAD_OUT_PORT |= _BV(JOYPAD_CLOCK_PIN);
 	JOYPAD_OUT_PORT |= _BV(JOYPAD_LATCH_PIN);
-	for(uint8_t i=0;i<9u;i++)
-		MOUSE_WAIT_200NS();
+	/* Save the previous input while the controller latches its new report.
+	 * These are real bookkeeping operations, outside the sampling window. */
+	for(uint8_t i=0;i<PLAYER_COUNT;i++){
+		players[i].oldPad=players[i].pad;
+		players[i].oldLb=players[i].lb;players[i].oldRb=players[i].rb;
+	}
+	WaitUs(12);
 	JOYPAD_OUT_PORT &= (uint8_t)~_BV(JOYPAD_LATCH_PIN);
+	WaitUs(12);
 
 	for(uint8_t i=0;i<16u;i++){
+		JOYPAD_OUT_PORT &= (uint8_t)~_BV(JOYPAD_CLOCK_PIN);
 		low1 >>= 1;
 		low2 >>= 1;
-		JOYPAD_OUT_PORT &= (uint8_t)~_BV(JOYPAD_CLOCK_PIN);
+		WaitUs(8);
 		if((JOYPAD_IN_PORT & _BV(JOYPAD_DATA1_PIN)) == 0)
 			low1 |= 0x8000u;
 		if((JOYPAD_IN_PORT & _BV(JOYPAD_DATA2_PIN)) == 0)
 			low2 |= 0x8000u;
 		JOYPAD_OUT_PORT |= _BV(JOYPAD_CLOCK_PIN);
-		for(uint8_t j=0;j<34u;j++)
-			MOUSE_WAIT_200NS();
+		WaitUs(8);
 	}
 
+	/* No clock edges during foreground SD audio service or a dirty menu
+	 * repaint. HSYNC/video/UART interrupts stay enabled throughout. The extra
+	 * 24 us guard exceeds the Hyperkin's ~16 us word-boundary minimum even
+	 * when both jobs have no work. Do not call NetworkPoll here: it calls Input. */
+	PceAudioService();
+	audioInputServiced=true;
+	if(menuOpen) GameMenuDraw();
 	if((low1 | low2) & MOUSE_SIGNATURE){
-		for(uint8_t i=0;i<9u;i++)
-			MOUSE_WAIT_200NS();
+		WaitUs(24);
 
 		/* Clocks 17..24 are Y, 25..32 are X, both MSB first. */
 		for(uint8_t i=0;i<16u;i++){
+			JOYPAD_OUT_PORT &= (uint8_t)~_BV(JOYPAD_CLOCK_PIN);
 			high1 <<= 1;
 			high2 <<= 1;
-			JOYPAD_OUT_PORT &= (uint8_t)~_BV(JOYPAD_CLOCK_PIN);
+			WaitUs(8);
 			if((JOYPAD_IN_PORT & _BV(JOYPAD_DATA1_PIN)) == 0)
 				high1 |= 1u;
 			if((JOYPAD_IN_PORT & _BV(JOYPAD_DATA2_PIN)) == 0)
 				high2 |= 1u;
 			JOYPAD_OUT_PORT |= _BV(JOYPAD_CLOCK_PIN);
-			for(uint8_t j=0;j<34u;j++)
-				MOUSE_WAIT_200NS();
+			WaitUs(8);
 		}
 	}
 
@@ -1287,11 +1315,22 @@ static uint8_t UpdatePhysicalPlayer(uint8_t playerIndex, uint16_t raw, uint16_t 
 	bool movementActivity = false;
 	bool uiActivity = false;
 
-	player->oldPad = player->pad;
-	player->oldLb = player->lb;
-	player->oldRb = player->rb;
+	/* All eight reserved bits and all four signature bits must match. A
+	 * corrupted report must not become a movement or a button release. Allow
+	 * a real mouse-to-pad hot swap only after eight clean pad reports; repeat
+	 * is otherwise unused for a mouse, so this costs no extra per-port RAM. */
+	bool isMouse=(raw&0xf0ffu)==MOUSE_SIGNATURE;
+	if(!isMouse){
+		if(raw&0xf000u){player->repeat=0;return 0;}
+		if(player->device==INPUT_DEVICE_MOUSE){
+			if(++player->repeat<8u) return 0;
+			/* Device replacement is not a mouse button release/click. */
+			player->oldPad=raw;player->oldLb=(raw&BTN_A)!=0;player->oldRb=(raw&BTN_B)!=0;
+		}
+	}
 
-	if(raw & MOUSE_SIGNATURE){
+	if(isMouse){
+		player->repeat=0;
 		uint8_t oldX = player->x;
 		uint8_t oldY = player->y;
 		bool motionInput = ((extended & 0x007fu) != 0u) || ((extended & 0x7f00u) != 0u);
@@ -1504,7 +1543,7 @@ static void Loss(){
 inline void SetGrid(uint8_t x, uint8_t y, uint8_t g){
 	uint8_t t;
 
-	if(x%2 || x == 1){
+	if(x&1u){
 		t = (field[x/2][y] & 0b11110000);
 		field[x/2][y] = (t|g);
 	}
@@ -1517,7 +1556,7 @@ inline void SetGrid(uint8_t x, uint8_t y, uint8_t g){
 
 inline uint8_t GetGrid(uint8_t x, uint8_t y){
 
-	if(x%2 || x == 1)
+	if(x&1u)
 		return (field[x/2][y] & 0b00001111);
 	else
 		return (field[x/2][y] & 0b11110000)>>4;
@@ -1553,7 +1592,7 @@ static void SetVidGrid(uint8_t x, uint8_t y, uint8_t t){
 
 	uint8_t previous=GetViewGrid(x,y);
 	if(t>=1u && t<=9u && (previous==OPEN || previous==QUESTION || previous==FLOOD_PENDING))
-		safeRemaining--;
+		{safeRemaining--;CoopCredit(0,0);}
 	SetViewGrid(x,y,t);
 	PaintGrid(x,y,t);
 }
@@ -1589,47 +1628,29 @@ static void DrawNumber(uint8_t x, uint8_t y, int num){
 		SetTile(x+xo,y+yo,pgm_read_byte(&NumberMaps[(num*6)+(yo*2)+xo])+NUMBERSTART-1);
 }
 
-static void DrawTimer(){
-	uint8_t c,i,x;
-
-	x = 26;
-	int val = seconds;
-	 
-	for(i=0;i<3;i++){
-		c=val%10;
-		if(val>0 || i==0){
-			DrawNumber(x,2,c);
-			 x -= 2;
-		}else{
-			DrawNumber(x,2,0);
-			x -= 2;
-		}
-		val=val/10;
+static void DrawCounter(uint8_t x,uint16_t value){
+	for(uint8_t i=0;i<3;i++){
+		DrawNumber(x,2,value%10u);x-=2u;value/=10u;
 	}
 }
 
-static void DrawMineCount(){
-	uint8_t c,i,x;
+static void DrawTimer(){
+	if(hudTime==seconds) return;
+	hudTime=seconds;DrawCounter(26,seconds);
+}
 
-	x = 6;
+static void DrawMineCount(){
 	 int displayFlags=onlineActive ? NetworkPreviewFlagCount() : numflags;
-	 int val = abs(nummines-displayFlags);
+	 int difference=nummines-displayFlags;
+	 if(hudMines==difference) return;
+	 hudMines=difference;
+	 int val = abs(difference);
 	 if(val > 99)
 		val = 99;
 
-	for(i=0;i<3;i++){
-		c=val%10;
-		if(val>0 || i==0){
-			DrawNumber(x,2,c);
-			 x -= 2;
-		}else{
-			DrawNumber(x,2,0);
-			x -= 2;
-		}
-		val=val/10;
-	}
+	DrawCounter(6,val);
 
-	if(displayFlags > nummines){//draw negative sign
+	if(difference < 0){//draw negative sign
 		 DrawNumber(2,2,10);
 	}
  
@@ -1649,6 +1670,8 @@ static void DrawFaceBase(uint8_t x, uint8_t y, uint8_t override, uint8_t tileBas
 		face = 4u;
 	else if(pressed)
 		face = 1u;
+	if(hudFace==face) return;
+	hudFace=face;
 
 	uint8_t tx = x / 8u;
 	uint8_t ty = y / 8u;
@@ -1669,7 +1692,7 @@ static void HideCursorSprite(uint8_t spriteIndex){
 	sprites[spriteIndex].x = 255u;
 	sprites[spriteIndex].y = 255u;
 	sprites[spriteIndex].tileIndex = CURSOR_WHITE;
-	sprites[spriteIndex].flags = 0u;
+	sprites[spriteIndex].flags = SPRITE_OFF;
 }
 
 static void SetCursorSprite(uint8_t spriteIndex, uint8_t x, uint8_t y, uint8_t tile){

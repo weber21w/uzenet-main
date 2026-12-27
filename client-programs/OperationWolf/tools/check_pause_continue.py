@@ -82,7 +82,7 @@ def main():
         put(e,0x102,[stage]);put(e,0x108,[used]);put(e,0x40,[2]);put(e,0x1f4,[1])
         wait_card(26);button(4)
     try:
-        sample=enter_stage(e,0,1)
+        sample=enter_stage(e,0,3)
         a.command('STEP_INTO');a.command(f'RUN_TO {sample//2}');a.wait();a.command('STEP_OUT');a.wait()
         a.frames(8);button(4)
         assert a.memory('SRAM',e.sym['wolf_game']+8,1)==b'\1','Start did not pause'
@@ -95,7 +95,7 @@ def main():
         assert a.memory('SRAM',e.sym['wolf_cursor_y'],1)==bytes([8+(110+7)//2]),'Paused cursor stopped following aim'
         a.screenshot(e.folder/'paused.png');button(4);a.frames(12)
         assert a.memory('SRAM',e.sym['wolf_game']+8,1)==b'\0' and e.read('wolf_ticks',2)>ticks
-        button(4,1);assert e.read('wolf_players')==3 and a.memory('SRAM',e.sym['wolf_game']+8,1)==b'\0','P2 joining also paused'
+        assert e.read('wolf_players')==3
         button(4,1);assert a.memory('SRAM',e.sym['wolf_game']+8,1)==b'\1','P2 could not pause'
         button(4);assert a.memory('SRAM',e.sym['wolf_game']+8,1)==b'\0','P1 could not resume'
         put(e,0x190,[0x12,0x34,0x56]);put(e,0x7b,[2]);defeat(0)
@@ -110,7 +110,7 @@ def main():
         # The second defeat in the same mission offers no further continue.
         defeat(0,1);wait_card(31);button(4);wait_card(32);button(4);wait_card(0)
         assert not e.read('wolf_scene') and state()==0
-        button(4);wait_card(1)
+        button(4);wait_card(36);button(4);wait_card(1)
         # Original combat statistics use the lower four BCD digits. Its
         # two-digit accuracy wraps 100 percent to 00; retain that behavior.
         for counts in ((0,0,0,0,0,0,0,0,1,0,0,0),
@@ -135,7 +135,7 @@ def main():
         report={'status':'passed','uze_sha256':hashlib.sha256((e.folder/'OPWOLF.UZE').read_bytes()).hexdigest(),
                 'scope':'Executed SMS retry instructions and AVR UI terminal-state fixtures; not a campaign playthrough',
                 'source':reference,'pause_preserves_entire_game_and_pending_halfstep':True,
-                'pause_aim_and_audio_60_hz':True,'join_does_not_pause':True,'either_player_can_pause_resume':True,
+                'pause_aim_and_audio_60_hz':True,'explicit_coop_selection':True,'either_player_can_pause_resume':True,
                 'coop_retry_independent_resources':True,'second_defeat_ends_game':True,
                 'continue_decline_and_timeout':True,'statistics_match_sms':True,'hardware_tested':False}
         (OUT/'pause-continue-checks.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))

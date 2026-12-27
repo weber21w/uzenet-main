@@ -29,7 +29,11 @@ class Game:
         with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
         self.log=(self.folder/'emulator.log').open('w')
         self.proc=subprocess.Popen([str(a.emulator.resolve()),'--headless','--paused','--config',str(config.resolve()),'--api-port',str(port),str(ROOT/'default/uzesweeper.uze')],cwd=self.folder,stdout=self.log,stderr=self.log,env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy'))
-        self.api=CUzeBoxApi(port=port,timeout=15);self.api.wait_ready(20);self.run(140)
+        self.api=CUzeBoxApi(port=port,timeout=15);self.api.wait_ready(20)
+        self.api.sock.setsockopt(socket.IPPROTO_TCP,socket.TCP_NODELAY,1)
+        # ROM mouse hints must not choose a title row before pad tests start.
+        for slot in [0,1]:self.cmd(f'PACKET_INPUT {slot} 0 16')
+        self.run(320)
     def cmd(self,text):
         result=self.api.command(text);assert result.get('ok'),(text,result);return result
     def run(self,n=4):self.cmd(f'RUN_FRAMES {n}');self.api.wait_run_complete(20)
@@ -48,10 +52,17 @@ class Game:
         packet=32768|(512 if left else 0)|(256 if right else 0)|(reverse<<16)
         self.cmd(f'PACKET_INPUT {port} {packet} 32');self.run(1)
     def position(self,x,y,port=0):
-        for _ in range(30):
+        # Packet overrides are latched at the real GPIO latch edge. A report
+        # may straddle the emulator's frame boundary while foreground SD work
+        # runs, so release motion and let the entire report finish before
+        # checking its result. A static override otherwise repeats the delta.
+        self.mouse(port);self.run(3)
+        for _ in range(80):
             pos=self.mem('players',2,offset=port*19)
             if tuple(pos)==(x,y):return
-            self.mouse(port,dx=max(-24,min(24,x-pos[0])),dy=max(-24,min(24,y-pos[1])))
+            step=lambda d:(-1 if d<0 else 1)*min(24,max(1,abs(d)//2)) if d else 0
+            self.mouse(port,dx=step(x-pos[0]),dy=step(y-pos[1]))
+            self.mouse(port);self.run(3)
         raise AssertionError(('mouse movement',x,y,list(self.mem('players',2,offset=port*19))))
     def screenshot(self,name):
         info=self.cmd('SCREENSHOT_CAPTURE');data=bytearray()
@@ -85,11 +96,19 @@ try:
     for port in [0,1]:
         g=Game(f'mouse-{port}')
         try:
-            g.mouse(port);g.position(100,144,port);g.mouse(port,left=True);g.mouse(port)
+            g.mouse(port);g.position(100,144,port);g.mouse(port,left=True);g.run(3);g.mouse(port);g.run(6)
             assert g.title() and g.byte('skill')==2 # Click LEVEL once
-            g.position(100,120,port);g.mouse(port,left=True);g.mouse(port);g.run(160)
+            g.position(100,120,port);g.mouse(port,left=True);g.run(3);g.mouse(port)
+            for _ in range(60):
+                if g.byte('onlineActive'):break
+                g.run(4)
             assert g.byte('onlineActive')
-            g.mouse(port,right=True);g.mouse(port);g.run(400);assert g.title() and not g.byte('onlineActive')
+            # Entry changes UART/audio ownership before its first input poll.
+            # Wait for the title's held click to be observed as released.
+            for _ in range(60):
+                if not g.mem('players',1,port*19+10)[0]:break
+                g.run(4)
+            g.mouse(port,right=True);g.run(3);g.mouse(port);g.run(400);assert g.title() and not g.byte('onlineActive')
             g.position(100,96,port);g.mouse(port,left=True);g.run(40)
             assert not g.title() and not(g.byte('flags')&4)
             g.mouse(port);g.run(8);assert not(g.byte('flags')&4)

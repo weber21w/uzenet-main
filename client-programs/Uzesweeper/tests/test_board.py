@@ -50,6 +50,7 @@ static bool menuOpen;
 static bool onlineActive=true;
 static union {uint16_t search[108];} scratch;
 static unsigned polls,waits,tiles;
+static void CoopCredit(uint8_t kind,uint8_t actor){(void)kind;(void)actor;}
 static void NetworkPoll(void){polls++;}
 static void WaitVsync(int frames){waits+=frames;}
 static uint16_t GetPrngNumber(int unused){(void)unused;return 123;}

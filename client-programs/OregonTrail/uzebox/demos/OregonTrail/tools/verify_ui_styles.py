@@ -59,15 +59,17 @@ def main():
         checks.append(f'pace info: blue underline at{y}')
     raw=hgr('general_store')
     for y in (5,47,100):
-        # The adapted final item row overlaps part of the lower rule; compare
-        # its exposed segments instead of treating glyph pixels as rule fill.
-        columns=range(7,39)if y!=100 else [7,8,9,10,25,26,27,28,29,35,36,37,38]
+        # Item rows use nine-line spacing and no longer overwrite the rule.
+        columns=range(7,39)
         assert all(raw[yy*40+x]==(85 if x&1 else 42)for yy in range(y,y+2)for x in columns),('green store rule',y)
         checks.append(f'store rule: green at{y}')
-    _,_,_,record=next(r for r in parse_ima(ROOT/'reference/extracted/side1/OREGON.IMA')if r[0]==0)
-    w,height,columns=unpack_bitmap(record);raw=hgr('hunt_instructions')
-    assert all(raw[(78+y)*40+4+x]==columns[x*height+y]for y in range(height)for x in range(w))
-    checks.append('hunting instructions: original inverse keyboard image')
+    raw=hgr('hunt_instructions');original=(ROOT/'data/runtime/hunting_instructions.hgr').read_bytes()
+    text_catalog={e['id']:e['text']for e in json.loads((ROOT/'data/runtime/ui_strings.json').read_text())}
+    hint_records=json.loads((ROOT/'data/runtime/ui_line_sets.json').read_text())['HUNT_INSTR']
+    hints={yy*40+x for _,col,y,ident,_ in hint_records for yy in range(y,y+8)for x in range(col,col+len(text_catalog[ident]))}
+    assert all(original[i]==0 for i in hints),'extra controls must not cover source artwork'
+    assert all(raw[i]==original[i]for i in range(7680)if i not in hints)
+    checks.append('hunting instructions: original complete page; extra pad hints use blank space')
     raw=hgr('travel_status')
     for x,y in [(18,156),(20,166),(20,176)]:
         actual=bytes(raw[(y+j)*40+x]for j in range(8))
@@ -78,8 +80,8 @@ def main():
     inverse_text('score',5,2,'Points for arriving in Oregon')
     assert all(hgr('arrival')[161*40+x]==127 for x in range(40))
     assert all(hgr('score')[1*40+x]==127 for x in range(2,38))
-    raw=hgr('score');glyph=font[(ord('P')-32)*8:(ord('P')-31)*8]
-    assert all(raw[(30+j)*40+3]==v&127 for j,v in enumerate(glyph)),'normal score row must remain white on black'
+    raw=hgr('score');glyph=font[(ord('5')-32)*8:(ord('5')-31)*8]
+    assert all(raw[(30+j)*40+3]==v&127 for j,v in enumerate(glyph)),'normal score quantity must remain white on black'
     checks.append('score rows: normal white on black; inverse mode restored')
     for x,text in [(6,'Name'),(19,'Points'),(32,'Rating')]:
         inverse_text('main_top_ten_after_win',x,23,text)

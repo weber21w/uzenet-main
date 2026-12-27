@@ -1430,7 +1430,7 @@ StampRows:
     ld r18,Z
     rjmp .+0
     rjmp .+0
-    nop
+    rjmp .+0
     out _SFR_IO_ADDR(SPDR),r19
     rcall .Lstamp_wait
     out _SFR_IO_ADDR(SPDR),r20

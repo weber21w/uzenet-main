@@ -11,7 +11,7 @@ void OregonUiClearChars(uint8_t col, uint8_t y, uint8_t count);
 void OregonUiPutChar(uint8_t col, uint8_t y, uint8_t ch, uint8_t inverse);
 void OregonUiPrint(uint8_t col, uint8_t y, const char *s, uint8_t inverse);
 void OregonUiPrintCentered(uint8_t y, const char *s, uint8_t inverse);
-void OregonUiPrintWrapped(uint8_t col, uint8_t y, uint8_t width,
+uint8_t OregonUiPrintWrapped(uint8_t col, uint8_t y, uint8_t width,
                           const char *s, uint8_t line_step);
 void OregonUiPrintC(uint8_t col,uint8_t y,uint16_t rel,uint8_t inverse);
 void OregonUiPrintCenteredC(uint8_t y,uint16_t rel,uint8_t inverse);

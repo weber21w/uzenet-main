@@ -77,3 +77,12 @@ in all three AVR programs and their integrity fields. Its SHA256 is
 `f5333d306930f3f36d35aa7ee8af73ceb17182c4de5b99d710c4418a77f4be23`. Run with `--allow-build-update` to verify this
 explicit identity-only exception against the historical title-alignment baseline.
 The published download remains a single padded OREGON85.UZE.
+
+## Pass92 follow-up
+
+Current build2026122702 includes intentional presentation/code/data changes. The
+video-hint verifier now defaults to checking current container metadata, live
+sampling, title identity and chapter handoffs. Historical byte-only comparisons
+require --baseline; --allow-build-update applies only to that explicit baseline.
+Those strict historical comparisons are not claims that Pass92 code is unchanged.
+The current hunting display also confirms .UZE HINT with area sampling enabled.

@@ -178,7 +178,7 @@ def main():
     (OUT/'build.json').write_text(json.dumps(record,indent=2)+'\n');print(json.dumps(record,indent=2))
     for name in ('checks.json','hybrid-video-checks.json','raster-checks.json','cursor-checks.json','sprite-checks.json',
                  'network-checks.json','game-avr-checks.json','assembly-coop-checks.json','assembly-input-checks.json','assembly-clear-checks.json',
-                 'spi-timing-checks.json','vertical-uart-checks.json','network-lifecycle-checks.json','storage-checks.json',
+                 'spi-timing-checks.json','controller-timing-checks.json','mode-menu-checks.json','retry-graphics-checks.json','options-checks.json','vertical-uart-checks.json','network-lifecycle-checks.json','storage-checks.json',
                  'presentation-checks.json','pause-continue-checks.json','controls-checks.json','death-debug-checks.json','warning-reference-checks.json','performance.json','endurance-checks.json','mouse-performance.json','profile-current.json','campaign-avr-checks.json','campaign-rescue-avr-checks.json','campaign-sprite-checks.json','campaign-network-checks.json','campaign-performance.json','audio-checks.json','audio-timing-checks.json','audio-synthesis-checks.json','audio-combat-checks.json'):
         path=OUT/name
         if path.exists() and json.loads(path.read_text()).get('uze_sha256')!=record['uze_sha256']:

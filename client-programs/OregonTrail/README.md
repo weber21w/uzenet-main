@@ -15,7 +15,7 @@ provide additional controls. Options controls sound and optional Uzenet (default
 on); without an already configured connected module the game stays playable.
 Online encounters and mutually confirmed trading use the separately installed
 Oregon sidecar in `uzebox/demos/OregonTrail/server/`. The production Oregon sidecar is active on uzenet.us, with durable trade
-storage. The browser game catalog also lists OREGON85 (entry54, build2026122701).
+storage. The browser game catalog also lists OREGON85 (entry54, build2026122702).
 
 ## Verification
 
@@ -28,13 +28,11 @@ physical hardware and every possible gameplay history are not certified.
 See [release validation](release/validation.json) and the source's
 [Pass90 notes](uzebox/demos/OregonTrail/PASS90_HUNTING.txt).
 
-Pass91 adds audited menu colors/inverse panels, corrected option4 alignment and
-ROM-selected high-resolution sampling on the title and both embedded programs.
-CUzeBox-ex f508393 boots and preserves the hint through actual chapter handoffs.
-Public GitHub, website and catalog ROM hashes match. The web emulator loads
-Pass91 and displays the corrected title with default `.UZE HINT` sampling.
-See [publication verification](release/publication-verification.json).
-See [current display captures](release/visual/) and the scoped JSON reports.
+Pass92 restores the original hunting instruction page and rifle, keeps crossing
+pictures behind wrapped river results, shows full score quantities/descriptions/
+cash, and fixes the store's last-row overlap. Current scoped reports cover the
+menu tour, four river histories, all occupation score/save paths, repeated
+resident hunting and latest-emulator chapter/hint behavior.
 
 ## Build
 

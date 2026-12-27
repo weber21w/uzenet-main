@@ -1,0 +1,253 @@
+{
+  "passed": true,
+  "rom_sha256": "e0a448771f195360309c441f928b78dfbea4de0165cf1cb90ddb04d56d717d41",
+  "emulator_sha256": "8a7ae9753e70fc810641013fce60c31c8706f762db23cc650a3450550b2c18bf",
+  "scenarios": [
+    {
+      "name": "severe",
+      "one_way_latency_ms": 300,
+      "jitter_ms": 100,
+      "loss_probability": 0.3,
+      "actions": [
+        {
+          "action": "flag",
+          "console": 0,
+          "cell": [
+            13,
+            10
+          ],
+          "local_video_fields": 1,
+          "canonical_unchanged_at_feedback": true,
+          "settle_ms": 10297.1
+        },
+        {
+          "action": "question",
+          "console": 0,
+          "cell": [
+            13,
+            10
+          ],
+          "local_video_fields": 1,
+          "canonical_unchanged_at_feedback": true,
+          "settle_ms": 13172.4
+        },
+        {
+          "action": "unmark",
+          "console": 0,
+          "cell": [
+            13,
+            10
+          ],
+          "local_video_fields": 1,
+          "canonical_unchanged_at_feedback": true,
+          "settle_ms": 15654.8
+        },
+        {
+          "action": "reveal",
+          "console": 0,
+          "cell": [
+            12,
+            10
+          ],
+          "local_video_fields": 1,
+          "canonical_unchanged_at_feedback": true,
+          "settle_ms": 14109.2
+        }
+      ],
+      "conflicting_flags_settle_ms": 11815.9,
+      "network": {
+        "profile": "severe",
+        "latency_ms": 300,
+        "jitter_ms": 100,
+        "loss_probability": 0.3,
+        "seed": 7344,
+        "counters": {
+          "received": 4657,
+          "direct_tx": 446,
+          "impaired_packets": 4347,
+          "relay_tx": 2045,
+          "dropped": 1288,
+          "random_drops": 1288,
+          "delivered": 3292,
+          "relay_rx": 1856,
+          "direct_rx": 310
+        },
+        "packet_types": {
+          "direct_tx:seen:uv3:23": 1,
+          "relay_tx:seen:uv3:19": 459,
+          "direct_tx:seen:uv3:22": 5,
+          "direct_tx:seen:uv3:24": 264,
+          "direct_tx:drop:uv3:24": 75,
+          "direct_tx:seen:uv3:16": 5,
+          "direct_tx:drop:uv3:16": 2,
+          "relay_tx:seen:uv3:17": 5,
+          "relay_tx:seen:uv3:20": 496,
+          "relay_tx:drop:uv3:17": 1,
+          "relay_rx:seen:uv3:18": 1252,
+          "relay_tx:drop:uv3:19": 132,
+          "relay_tx:drop:uv3:20": 158,
+          "relay_tx:seen:uv3:16": 684,
+          "relay_tx:seen:uv3:22": 258,
+          "direct_rx:seen:uv3:22": 5,
+          "relay_tx:drop:uv3:22": 70,
+          "relay_tx:seen:uv3:23": 131,
+          "direct_rx:seen:uv3:24": 185,
+          "relay_rx:seen:uv3:21": 326,
+          "relay_rx:drop:uv3:21": 95,
+          "direct_tx:seen:uv3:25": 171,
+          "direct_tx:drop:uv3:25": 53,
+          "relay_tx:drop:uv3:16": 204,
+          "relay_rx:drop:uv3:18": 375,
+          "relay_tx:drop:uv3:23": 42,
+          "direct_rx:seen:uv3:23": 1,
+          "direct_rx:seen:uv3:16": 3,
+          "relay_rx:seen:uv3:22": 184,
+          "relay_rx:seen:uv3:23": 87,
+          "relay_tx:seen:uv3:6": 12,
+          "direct_rx:seen:uv3:25": 116,
+          "relay_rx:seen:uv3:5": 7,
+          "relay_rx:drop:uv3:23": 28,
+          "relay_rx:drop:uv3:22": 46,
+          "relay_tx:drop:uv3:6": 5,
+          "relay_rx:drop:uv3:5": 2
+        },
+        "queued": 77,
+        "observed_delivery_delay_ms": {
+          "min": 216.666666666665,
+          "max": 416.6666666666679,
+          "samples": 2982
+        }
+      },
+      "dropped_gameplay_or_fetch_packets": 967,
+      "canonical_sha256": "8f7528d45a9cf40bf4b517daa0314f3a91c9f35d2ae73ff78ea89f3285b6c622",
+      "passed": true
+    }
+  ],
+  "scope": "Real AVR ROMs and authenticated TLS/UDP. Gameplay packet delay, jitter, loss and private Room monotonic deadlines share AVR video time; debugger pauses do not expire the server. TCP bootstrap, certificate time and UART are unchanged.",
+  "board": [
+    30,
+    20
+  ],
+  "local_console": 0,
+  "assigned_seats": [
+    0,
+    1
+  ],
+  "settle_observations": [
+    {
+      "video_fields": 88,
+      "wall_ms": 8115.7
+    },
+    {
+      "video_fields": 0,
+      "wall_ms": 384.1
+    },
+    {
+      "video_fields": 0,
+      "wall_ms": 386.8
+    },
+    {
+      "video_fields": 114,
+      "wall_ms": 10297.1
+    },
+    {
+      "video_fields": 0,
+      "wall_ms": 421.3
+    },
+    {
+      "video_fields": 142,
+      "wall_ms": 13172.4
+    },
+    {
+      "video_fields": 0,
+      "wall_ms": 403.8
+    },
+    {
+      "video_fields": 148,
+      "wall_ms": 15654.8
+    },
+    {
+      "video_fields": 0,
+      "wall_ms": 389.9
+    },
+    {
+      "video_fields": 148,
+      "wall_ms": 14109.2
+    },
+    {
+      "video_fields": 0,
+      "wall_ms": 384.9
+    },
+    {
+      "video_fields": 116,
+      "wall_ms": 11815.9
+    },
+    {
+      "video_fields": 0,
+      "wall_ms": 420.3
+    }
+  ],
+  "final_proxy": {
+    "profile": "severe",
+    "latency_ms": 300,
+    "jitter_ms": 100,
+    "loss_probability": 0.3,
+    "seed": 7344,
+    "counters": {
+      "received": 4657,
+      "direct_tx": 446,
+      "impaired_packets": 4347,
+      "relay_tx": 2045,
+      "dropped": 1288,
+      "random_drops": 1288,
+      "delivered": 3292,
+      "relay_rx": 1856,
+      "direct_rx": 310
+    },
+    "packet_types": {
+      "direct_tx:seen:uv3:23": 1,
+      "relay_tx:seen:uv3:19": 459,
+      "direct_tx:seen:uv3:22": 5,
+      "direct_tx:seen:uv3:24": 264,
+      "direct_tx:drop:uv3:24": 75,
+      "direct_tx:seen:uv3:16": 5,
+      "direct_tx:drop:uv3:16": 2,
+      "relay_tx:seen:uv3:17": 5,
+      "relay_tx:seen:uv3:20": 496,
+      "relay_tx:drop:uv3:17": 1,
+      "relay_rx:seen:uv3:18": 1252,
+      "relay_tx:drop:uv3:19": 132,
+      "relay_tx:drop:uv3:20": 158,
+      "relay_tx:seen:uv3:16": 684,
+      "relay_tx:seen:uv3:22": 258,
+      "direct_rx:seen:uv3:22": 5,
+      "relay_tx:drop:uv3:22": 70,
+      "relay_tx:seen:uv3:23": 131,
+      "direct_rx:seen:uv3:24": 185,
+      "relay_rx:seen:uv3:21": 326,
+      "relay_rx:drop:uv3:21": 95,
+      "direct_tx:seen:uv3:25": 171,
+      "direct_tx:drop:uv3:25": 53,
+      "relay_tx:drop:uv3:16": 204,
+      "relay_rx:drop:uv3:18": 375,
+      "relay_tx:drop:uv3:23": 42,
+      "direct_rx:seen:uv3:23": 1,
+      "direct_rx:seen:uv3:16": 3,
+      "relay_rx:seen:uv3:22": 184,
+      "relay_rx:seen:uv3:23": 87,
+      "relay_tx:seen:uv3:6": 12,
+      "direct_rx:seen:uv3:25": 116,
+      "relay_rx:seen:uv3:5": 7,
+      "relay_rx:drop:uv3:23": 28,
+      "relay_rx:drop:uv3:22": 46,
+      "relay_tx:drop:uv3:6": 5,
+      "relay_rx:drop:uv3:5": 2
+    },
+    "queued": 77,
+    "observed_delivery_delay_ms": {
+      "min": 216.666666666665,
+      "max": 416.6666666666679,
+      "samples": 2982
+    }
+  }
+}

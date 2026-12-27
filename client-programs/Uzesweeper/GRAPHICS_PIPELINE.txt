@@ -1,4 +1,18 @@
-R7 COMPACTION
+CURRENT TITLE DOWNSCALE
+======================
+compact_title.py reconstructs the original illustrated 224x32 logo from the
+historical tile sheet and map, then area-resamples it to 168x24 (3/4 scale).
+An even 22x3-tile map adds four background pixels on either side for exact
+centering. RGB332 area weights are calculated at build time without dithering;
+there is no runtime scaling, extra RAM, or separate SD logo file. The original
+artwork remains unchanged. The logo's paper colour is F6, matching the font and
+the rest of the title. Scaled tiles are deduplicated losslessly after resampling.
+
+Before the remaining co-op features, the scaled-logo candidate used 58,626
+program bytes and 3,526 bytes of static RAM, freeing 2,814 flash bytes. The full
+co-op build uses 61,432 program bytes and 3,583 bytes of static RAM.
+
+R7 COMPACTION (historical)
 =============
 Stock gconvert still supplies the exact pixels. rebuild_graphics.py then runs
 compact_title.py and compact_background.py. The logo's first 113 tiles are

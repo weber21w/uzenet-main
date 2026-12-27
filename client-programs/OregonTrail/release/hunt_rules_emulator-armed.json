@@ -1,6 +1,6 @@
 {
   "status": "PASS",
-  "rom_sha256": "71a61478249e120590aa26d5f9768fbd604e8594641b504892c0c6cf3cc345af",
+  "rom_sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
   "fixture": "hunt_armed_original.json",
   "fixture_sha256": "2bc6886272079dbb2de0fcb9d8edc31ab90e1dd5d415b2e128576a29e8d001dd",
   "ticks": 2500,

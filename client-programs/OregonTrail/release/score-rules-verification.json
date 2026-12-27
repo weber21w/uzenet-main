@@ -1,0 +1,140 @@
+{
+  "status": "PASS",
+  "rom_sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
+  "fixture_sha256": "a546f73a14a224961698d544abc721d90bdddd4cd4b54bc2b20d09ae27c0530f",
+  "score_pages": 3,
+  "numeric_category_draws": 24,
+  "exact_source_totals": true,
+  "original_ratings": [
+    2,
+    1,
+    0
+  ],
+  "cases": [
+    {
+      "occupation": 1,
+      "half_ox": false,
+      "actual_numeric_draw_values": [
+        1500,
+        50,
+        32,
+        18,
+        8,
+        0,
+        20,
+        170
+      ],
+      "quantity_and_description_pixels_exact": true,
+      "quantity_labels": [
+        "people in poor health",
+        "wagon",
+        "oxen",
+        "spare wagon parts",
+        "sets of clothing",
+        "bullets",
+        "pounds of food",
+        "cash"
+      ],
+      "cash_label": "$853.20",
+      "total": 1798,
+      "rating": 2,
+      "sum_matches_total": true,
+      "full_party_rng_unchanged": true,
+      "score_display_flash_eeprom_unchanged": true,
+      "score_display_programming_or_spm_hits": 0,
+      "terminal_name": "RULE BANKER",
+      "confirmed_score_persisted": true
+    },
+    {
+      "occupation": 2,
+      "half_ox": true,
+      "actual_numeric_draw_values": [
+        3000,
+        100,
+        72,
+        24,
+        48,
+        0,
+        0,
+        2
+      ],
+      "quantity_and_description_pixels_exact": true,
+      "quantity_labels": [
+        "people in poor health",
+        "wagon",
+        "oxen",
+        "spare wagon parts",
+        "sets of clothing",
+        "bullets",
+        "pounds of food",
+        "cash"
+      ],
+      "cash_label": "$5.00",
+      "total": 3246,
+      "rating": 1,
+      "sum_matches_total": true,
+      "full_party_rng_unchanged": true,
+      "score_display_flash_eeprom_unchanged": true,
+      "score_display_programming_or_spm_hits": 0,
+      "terminal_name": "RULE CARPENTER",
+      "confirmed_score_persisted": true
+    },
+    {
+      "occupation": 3,
+      "half_ox": true,
+      "actual_numeric_draw_values": [
+        7500,
+        150,
+        108,
+        36,
+        72,
+        0,
+        0,
+        3
+      ],
+      "quantity_and_description_pixels_exact": true,
+      "quantity_labels": [
+        "people in good health",
+        "wagon",
+        "oxen",
+        "spare wagon parts",
+        "sets of clothing",
+        "bullets",
+        "pounds of food",
+        "cash"
+      ],
+      "cash_label": "$5.00",
+      "total": 7869,
+      "rating": 0,
+      "sum_matches_total": true,
+      "full_party_rng_unchanged": true,
+      "score_display_flash_eeprom_unchanged": true,
+      "score_display_programming_or_spm_hits": 0,
+      "terminal_name": "RULE FARMER",
+      "confirmed_score_persisted": true
+    }
+  ],
+  "style_capture_files": {
+    "arrival": {
+      "png": "20626c238bdd08f7dcabf1465270ed9f5f040e964c81bb2ff08173832359ec7e",
+      "hgr": "f9786325709e855195a92592d510eb3ce0ce3acd3ae34bd01ce128297e469a2a"
+    },
+    "congratulations": {
+      "png": "1775fa781dfbf1ee2581608d19501f5d24d2d81f6745634a9b9de238d7203887",
+      "hgr": "0c9f7f36328c3a0ab86126b408da44ad491bbad366b7762f321dfae2016b6d0d"
+    },
+    "score": {
+      "png": "bd891d330f3c2f5c0cc431d2a9ee9ce841e42db06101e632ae6c1151e18ab96d",
+      "hgr": "483bf6c30fa29477f3a99e2d75bdcd4a2f93e88dc5ce0497f50c10f869290a8c"
+    },
+    "win_top_ten": {
+      "png": "c0b6816d431265628b07d07d46309ea6c99117c2a91b4c3bed65fcd519d82b82",
+      "hgr": "93fe9137a9bfb8c86e5baeae1d8ca72e398978e8bd42f32366bfac904fcc938d"
+    },
+    "main_top_ten_after_win": {
+      "png": "de0da1188737f04038d2ca712e6b602ee70a67442ae8f9840ab7b4f44472f5e2",
+      "hgr": "cccfc7c674ff2c67bbc74efcb492b228f491e3017c962f3eccc61b0fe2c404d6"
+    }
+  },
+  "scope": "Actual AVR numeric arguments plus exact final quantity/description/point glyph pixels for the listed occupations and source-rule fixture values; read-only display and terminal menu recomputation/persistence. Initial overland-arrival checkpoints are labeled seeds; does not claim whole-route or layout/timing equivalence."
+}

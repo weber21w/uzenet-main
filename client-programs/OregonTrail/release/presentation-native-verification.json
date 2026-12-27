@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "compression_roundtrips": 41,
+  "original_hunting_hgr_sha256": "c1399f2c13d247d5e8d5ca9b68fd5fe07fced1dfc6ec14aca9f222269631108b",
+  "original_hunting_hgr_bytes": 7680,
+  "compressed_instruction_bytes": 2014,
+  "landmark_picture_music_pairs": 17,
+  "metadata_bytes": 170,
+  "preload_bytes": 65536,
+  "preload_unpadded_bytes": 65506,
+  "scope": "Original static instruction-page bytes, MECC PCK roundtrips and all source picture/music lookup offsets. Rendering, input and gameplay state require separate actual-AVR checks."
+}

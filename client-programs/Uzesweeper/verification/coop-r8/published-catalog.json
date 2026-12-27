@@ -1,0 +1,284 @@
+{
+  "passed": true,
+  "public_url": "https://uzenet.us/try/",
+  "rom_url": "https://uzenet.us/downloads/uzesweeper-20261227-r8/uzesweeper.uze",
+  "rom_sha256": "e0a448771f195360309c441f928b78dfbea4de0165cf1cb90ddb04d56d717d41",
+  "input_method": "ordinary browser keyboard events; read-only AVR SRAM diagnostics",
+  "game_state_modified": false,
+  "browser_overlay_candidate": false,
+  "local_candidate_rom": false,
+  "cached_openings": [
+    {
+      "console": 0,
+      "target": [
+        15,
+        10
+      ],
+      "predicted": {
+        "valid": true,
+        "seed": [
+          28,
+          120,
+          254,
+          1
+        ],
+        "after": [
+          72,
+          176,
+          130,
+          6
+        ],
+        "cell": 335,
+        "width": 30,
+        "height": 20,
+        "mines": 99
+      },
+      "confirmed": [
+        72,
+        176,
+        130,
+        6
+      ],
+      "consumed": true
+    }
+  ],
+  "sync_checks": [],
+  "actions": [
+    {
+      "scenario": "published-opening",
+      "console": 0,
+      "target": [
+        15,
+        10
+      ],
+      "value": 1,
+      "local_video_fields": 1,
+      "local_feedback_ms": 18.7,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 9,
+      "endpoint_frame_at_feedback": 9,
+      "queued_actions": 1,
+      "preview_busy": true,
+      "sync": {
+        "state": 128,
+        "since": 1254,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          22,
+          22,
+          22,
+          22,
+          22,
+          22
+        ]
+      }
+    },
+    {
+      "scenario": "published-flag",
+      "console": 1,
+      "target": [
+        13,
+        10
+      ],
+      "value": 13,
+      "local_video_fields": 1,
+      "local_feedback_ms": 19.7,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 15,
+      "endpoint_frame_at_feedback": 15,
+      "queued_actions": 1,
+      "preview_busy": true,
+      "sync": {
+        "state": 128,
+        "since": 870,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          22,
+          22,
+          22,
+          22,
+          22,
+          22
+        ]
+      }
+    }
+  ],
+  "scenarios": [],
+  "errors": [],
+  "catalog": {
+    "id": 51,
+    "title": "Uzesweeper",
+    "version": "2026-12-27 r8",
+    "sha256": "e0a448771f195360309c441f928b78dfbea4de0165cf1cb90ddb04d56d717d41"
+  },
+  "rom_load_method": "actual game-library dropdown and Load selected game button",
+  "final_states": [
+    {
+      "video": 1442,
+      "presented": 1510,
+      "frame": 18,
+      "backend": 4,
+      "uart": 831,
+      "online": 1,
+      "playing": 1,
+      "failed": 0,
+      "seat": 0,
+      "count": 0,
+      "pendingActions": 0,
+      "inFlight": 6,
+      "submitted": 1,
+      "busy": 0,
+      "applying": 0,
+      "pending": false,
+      "hash": "de7bd420",
+      "flags": 92,
+      "seed": [
+        28,
+        120,
+        254,
+        1
+      ],
+      "width": 30,
+      "height": 20,
+      "mines": 99,
+      "numflags": 1,
+      "safe": 461,
+      "cursor": [
+        132,
+        140,
+        15,
+        10
+      ],
+      "pad": 0,
+      "seconds": 1,
+      "rebinds": 0,
+      "sync": {
+        "state": 0,
+        "since": 1254,
+        "age": 188,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          22,
+          22,
+          22,
+          22,
+          22,
+          22
+        ]
+      },
+      "boardRandom": [
+        72,
+        176,
+        130,
+        6
+      ],
+      "opening": {
+        "valid": false,
+        "seed": [
+          28,
+          120,
+          254,
+          1
+        ],
+        "after": [
+          72,
+          176,
+          130,
+          6
+        ],
+        "cell": 335,
+        "width": 30,
+        "height": 20,
+        "mines": 99
+      },
+      "status": "Online - match connected. Keep this tab visible during play."
+    },
+    {
+      "video": 924,
+      "presented": 992,
+      "frame": 18,
+      "backend": 4,
+      "uart": 8389412,
+      "online": 1,
+      "playing": 1,
+      "failed": 0,
+      "seat": 1,
+      "count": 0,
+      "pendingActions": 0,
+      "inFlight": 0,
+      "submitted": 1,
+      "busy": 0,
+      "applying": 0,
+      "pending": false,
+      "hash": "de7bd420",
+      "flags": 92,
+      "seed": [
+        28,
+        120,
+        254,
+        1
+      ],
+      "width": 30,
+      "height": 20,
+      "mines": 99,
+      "numflags": 1,
+      "safe": 461,
+      "cursor": [
+        116,
+        140,
+        13,
+        10
+      ],
+      "pad": 0,
+      "seconds": 1,
+      "rebinds": 0,
+      "sync": {
+        "state": 0,
+        "since": 870,
+        "age": 54,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          22,
+          22,
+          22,
+          22,
+          22,
+          22
+        ]
+      },
+      "boardRandom": [
+        72,
+        176,
+        130,
+        6
+      ],
+      "opening": {
+        "valid": false,
+        "seed": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "after": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "cell": 0,
+        "width": 0,
+        "height": 0,
+        "mines": 0
+      },
+      "status": "Online - match connected. Keep this tab visible during play."
+    }
+  ],
+  "published_audio_bank_ready": true
+}

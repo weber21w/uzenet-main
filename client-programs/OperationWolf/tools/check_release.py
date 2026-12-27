@@ -5,6 +5,7 @@ performance cases stay in one lane because they share cached measurements.
 Staging still independently checks every required report and its ROM hash.
 """
 import concurrent.futures
+import argparse
 import hashlib
 import json
 import os
@@ -18,6 +19,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--retry-failed', action='store_true',
+                        help='Retain passed checks for the identical UZE; rerun failures and missing checks')
+    parser.add_argument('--retry-only', help='Rerun one failed command; merge after an active full run finishes')
+    args = parser.parse_args()
+    selected = args.retry_only
     build = json.loads((ROOT / 'build/port/build.json').read_text())
     digest = build['uze_sha256']
     rom = ROOT / 'default/OPWOLF.UZE'
@@ -34,6 +41,7 @@ def main():
         'check_audio_synthesis', 'check_audio_combat', 'check_death_debug',
         'check_warning_reference', 'check_presentation', 'check_pause_continue',
         'check_controls', 'check_options', 'check_attract', 'check_ambush',
+        'check_mode_menu', 'check_retry_graphics', 'check_controller_timing',
         'check_transition_audio', 'check_graphics', 'check_spi_timing',
         'check_vertical_uart', 'check_network_lifecycle', 'check_storage',
     ]
@@ -49,21 +57,48 @@ def main():
             ('check_frame_intervals', ['--fields', '1200', '--ambush', '1', '--mouse-ports', '2']),
         ],
         'network': [('check_network', ['--samples', '512'])],
-        'quota-clears': [('check_campaign_clear_avr', ['--jobs', '2'])],
+        'quota-clears': [('check_campaign_clear_avr', ['--jobs', '6'])],
     }
     report = {'status': 'running', 'uze_sha256': digest, 'checks': []}
+    if (args.retry_failed or selected) and (directory/'checks.json').exists():
+        previous = json.loads((directory/'checks.json').read_text())
+        assert previous['uze_sha256'] == digest, 'Cannot reuse checks from a different ROM'
+        report['checks'] = previous['checks']
     lock = threading.Lock()
+    def key(item):
+        return item['lane'], item['name'], tuple(item['args'])
 
     def record(item):
+        if selected:
+            # A long retry can run independently while the other full-run
+            # lanes finish. Merge only after that writer closes its report.
+            while True:
+                latest = json.loads((directory/'checks.json').read_text())
+                assert latest['uze_sha256'] == digest
+                if latest['status'] != 'running':
+                    report['checks'] = latest['checks']
+                    break
+                time.sleep(1)
         with lock:
+            old = next((c for c in report['checks'] if key(c) == key(item)), None)
+            if old is not None:
+                item['previous_runs'] = old.get('previous_runs', []) + [
+                    {k: old[k] for k in ('status','returncode','log','seconds')}]
+                report['checks'].remove(old)
             report['checks'].append(item)
             (directory / 'checks.json').write_text(json.dumps(report, indent=2) + '\n')
             print(item['status'], item['lane'], item['name'], flush=True)
 
     def lane(name, cases):
         for index, (check, args) in enumerate(cases):
+            if selected and check != selected:
+                continue
             assert hashlib.sha256(rom.read_bytes()).hexdigest() == digest, 'ROM changed during checks'
+            if any(c['status']=='passed' and key(c)==(name,check,tuple(args)) for c in report['checks']):
+                continue
             log = directory / f'{name}-{index:02d}-{check}.log'
+            if log.exists():
+                log = directory / f'{name}-{index:02d}-{check}-retry-{time.time_ns()}.log'
             started = time.monotonic()
             with log.open('w') as stream:
                 result = subprocess.run([sys.executable, str(ROOT / 'tools' / (check + '.py')), *args],
@@ -77,7 +112,8 @@ def main():
         futures = [pool.submit(lane, name, cases) for name, cases in lanes.items()]
         for future in futures:
             future.result()
-    report['status'] = 'passed' if all(c['status'] == 'passed' for c in report['checks']) else 'failed'
+    complete = len(report['checks']) == sum(len(cases) for cases in lanes.values())
+    report['status'] = 'passed' if complete and all(c['status'] == 'passed' for c in report['checks']) else 'failed'
     (directory / 'checks.json').write_text(json.dumps(report, indent=2) + '\n')
     raise SystemExit(0 if report['status'] == 'passed' else 1)
 

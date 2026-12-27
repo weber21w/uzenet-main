@@ -207,9 +207,19 @@ def main():
     # the callbacks that run under the video interrupt. Fail on indirect code
     # flow rather than silently skipping an unverified path.
     irq_paths = {}
+    prologue = sym['__prologue_saves__']
+    prologue_end = sym['__epilogue_restores__'] - 2
+    assert c.code[prologue_end][1] == 'ijmp'
+    # GCC's shared stack prologue returns through a constant Z loaded at
+    # each direct caller. Verify that Z survives the entire helper.
+    for pc in range(prologue, prologue_end, 2):
+        _, op, arg, _ = c.code[pc]
+        assert op in ('push','in','sub','sbc','cli','out'), (hex(pc), op)
+        assert op in ('push','cli','out') or arg.split(',')[0].strip() not in ('r30','r31')
     for root in ('field_tick', 'WolfAudioTick', 'hsync_pulse'):
         seen = set()
         pending = [sym[root]]
+        verified_prologue = False
         while pending:
             pc = pending.pop()
             if pc in seen:
@@ -221,11 +231,23 @@ def main():
             assert not (op == 'out' and int(args[0], 0) == 0x2e), (root, hex(pc))
             assert not (op == 'lds' and int(args[1], 0) == 0x4e), (root, hex(pc))
             assert not (op == 'sts' and int(args[0], 0) == 0x4e), (root, hex(pc))
+            if op == 'ijmp' and pc == prologue_end and verified_prologue:
+                continue  # Continuations were checked and queued at callers.
             assert op not in ('ijmp', 'icall', 'eijmp', 'eicall'), (root, 'Unverified indirect control flow', hex(pc))
             if op in ('ret', 'reti'):
                 continue
             following = pc + size
             if op in ('jmp', 'rjmp'):
+                if prologue <= target < prologue_end:
+                    assert (target-prologue) % 2 == 0
+                    low, high = c.code[pc-4], c.code[pc-2]
+                    assert low[1] == high[1] == 'ldi'
+                    lr, lv = [a.strip() for a in low[2].split(',')]
+                    hr, hv = [a.strip() for a in high[2].split(',')]
+                    assert lr == 'r30' and hr == 'r31'
+                    assert (int(lv,0) | int(hv,0)<<8)*2 == following
+                    verified_prologue = True
+                    pending.append(following)
                 pending.append(target)
                 continue
             if op in ('call', 'rcall') or op.startswith('br'):

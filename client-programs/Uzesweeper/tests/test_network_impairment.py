@@ -26,6 +26,7 @@ sys.path.insert(0,str(a.support.resolve()))
 from uzenet_local import LocalNetwork
 from test_uzenet_room import port
 from cuzebox_api import CUzeBoxApi
+assert 'UV3_HEADER_SIZE' in (a.uzenet/'custom-firmware/include/un_relay.h').read_text(), 'Use a current UV3 Room server with the current emulator'
 symbols={v[-1]:int(v[0],16)&65535 for line in subprocess.check_output(['avr-nm','-n',str(ROOT/'default/uzesweeper.elf')],text=True).splitlines() if len(v:=line.split())==3}
 import re
 symbols.update({re.sub(r'\.lto_priv\.\d+$','',k):v for k,v in list(symbols.items())})
@@ -78,7 +79,7 @@ def state(i):
 def pending(i):
     data=mem(i,'net',98)
     action=(int.from_bytes(data[91:93],'little')>>10)&7
-    return data[85]!=0 or (data[93] and action in (1,2,3,4,5)) or data[95] or data[96]
+    return data[85]!=0 or int.from_bytes(mem(i,'coop',2,46),'little')!=0 or data[95] or data[96]
 
 def healthy():
     for i in range(2):
@@ -164,12 +165,15 @@ try:
     for i in range(2):
         folder=a.output/f'player-{i+1}';folder.mkdir()
         cfg=network.identities[i]['config']
-        with cfg.open('a') as f:f.write('ResidentBootloader=0\nFrameRateLimiter=0\nAudioMasterVolume=0\n')
+        with cfg.open('a') as f:
+            f.write('ResidentBootloader=0\nFrameRateLimiter=0\nAudioMasterVolume=0\nSerialRoute="7"\nEspAtUzenetLinkEnabled="1"\nEspAtTranslinkEnabled="0"\n')
+            f.write(f'EspAtUzenetLinkKind="1"\nEspAtUzenetLinkHost="localhost"\nEspAtUzenetLinkPort="{network.room_port}"\nEspAtUzenetLinkAuth="3"\nEspAtUzenetLinkPki="{i}"\nEspAtUzenetLinkCa="{i}"\n')
         log=(folder/'emulator.log').open('w');logs.append(log);api_port=port()
         processes.append(subprocess.Popen([str(a.emulator.resolve()),'--headless','--paused','--config',str(cfg),'--api-port',str(api_port),str(ROOT/'default/uzesweeper.uze')],cwd=folder,stdout=log,stderr=log,
             env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',LD_PRELOAD=str(shim.resolve()),UZSW_TEST_UDP_PROXY=str(proxy.port))))
         api=CUzeBoxApi(port=api_port,timeout=15);api.wait_ready(20);api.sock.setsockopt(socket.IPPROTO_TCP,socket.TCP_NODELAY,1);apis.append(api)
-    advance(120)
+        for slot in (0,1):command(api,f'PACKET_INPUT {slot} 0 16')
+    advance(320)
     if not a.small:press((128,128)) # MIDDLE -> EXPERT
     press((32,32));press((256,256)) # Title -> UZENET ONLINE
     for _ in range(400):
@@ -223,10 +227,10 @@ try:
         record['actions'][-1]['settle_ms']=settled(lambda:cell(mem(0,'viewfield',300),*safe)==value)
         target=find_cell(a.actor);move_to(0,target);move_to(1,target);settled()
         advance(3,(1,1));advance(3)
-        record['conflicting_flags_settle_ms']=settled(lambda:cell(mem(0,'viewfield',300),*target)==14)
+        record['conflicting_flags_settle_ms']=settled(lambda:cell(mem(0,'viewfield',300),*target)==13)
         # Stable equality is checked only after all scripted actions are
         # acknowledged; equal old boards are not a convergence success.
-        advance(30);settled(lambda:cell(mem(0,'viewfield',300),*target)==14)
+        advance(30);settled(lambda:cell(mem(0,'viewfield',300),*target)==13)
         if loss:
             assert all(v['canonical_unchanged_at_feedback'] for v in record['actions']),record
         record['network']=proxy.snapshot()
@@ -234,7 +238,7 @@ try:
             assert record['network']['counters'].get('random_drops',0)>0,record
             assert record['network']['observed_delivery_delay_ms']['min']>=latency-jitter-.5,record
             data_drops=sum(n for key,n in record['network']['packet_types'].items()
-                           if ':drop:' in key and int(key.rsplit(':',1)[1]) in (3,4,8,66,132))
+                           if ':drop:' in key and int(key.rsplit(':',1)[1]) in (3,4,8,66,132,16,17,18,19,20,21))
             assert data_drops>0,('No real gameplay/recovery datagrams were lost',record)
             record['dropped_gameplay_or_fetch_packets']=data_drops
         assert record['network']['counters'].get('direct_tx',0)+record['network']['counters'].get('relay_tx',0)>0

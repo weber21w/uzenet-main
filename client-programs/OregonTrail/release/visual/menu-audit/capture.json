@@ -1,14 +1,14 @@
 {
-  "rom_sha256": "20a8f35bee5a40963f5b857bbb449fbd6a3c25ce49455107191909eef1703565",
-  "emulator": "/home/datastream/dev/uzebox-master/tools/CUzeboxEX/cuzebox",
-  "emulator_sha256": "fa160b3a2f2c71238bff74c7fd19d4dbe2f75845c437fa5d108cfda26f6b9a70",
+  "rom_sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
+  "emulator": "/home/datastream/dev/uzebox-master/demos/OregonTrail/tests/build/cuzebox-latest/cuzebox",
+  "emulator_sha256": "3ff3e94f2bdb3c452d725a466a82ec2572908a8fe8a74645049f4e90fafb094d",
   "sd_input_files": [
     "OREGON85.UZE"
   ],
   "scenes": {
     "title": {
-      "png_sha256": "d18b4b118b3f5b0d7c5b90e58de36d3bea3550e70e65f621dc0e175bbdb8051d",
-      "hgr_sha256": "5129039088fe9561b12d5cfb070682d0c4042d1a10775230b41793e076017964"
+      "png_sha256": "676d8ef88eb7da5f1c38c0ab8c70c02140e3309e4e46529053eef78efa9ea26d",
+      "hgr_sha256": "cdc2c10785569069e4260bfeb5a3e18f235ac4d6b84d3f5859718df012150d3c"
     },
     "learn_1": {
       "png_sha256": "f11933beb129973e584bd8c8192f4f82b8e7c3efb3fb6b53207bf2c149c577e2",
@@ -75,8 +75,8 @@
       "hgr_sha256": "d88afe96b85ebe20cb629af55e70df0298aca42093e54c25d5af6b2322131084"
     },
     "general_store": {
-      "png_sha256": "17e9076261139293f48654c34ae9181bc3ff09de32cc16dbf7ce97942a4c48e8",
-      "hgr_sha256": "9448f9c682491397f0a8057841d4e7cda9303cc4d713b2bae9fa4efbb8fb8784"
+      "png_sha256": "38a05ab10824a5f375b97f56d608be872ce4f3c9a8c04ed98e36e588174fafb8",
+      "hgr_sha256": "e98d9a4d2de100f3a06e248ddc2e4452252012a4bd8e417b32b579f3a5434842"
     },
     "buy_oxen": {
       "png_sha256": "32776acf50cd5bc6c5565bb3015eed2bb4dc7e6e555957e1ccd3edd923b6ec26",
@@ -123,8 +123,8 @@
       "hgr_sha256": "df3a9979c191802743bae5fe05f48e09569b43ae098f76523af04acfae8a7aee"
     },
     "hunt_instructions": {
-      "png_sha256": "880d60333860b681ef49ee5629c5e42f15e42d3ac5bd81c7541254b432290ab4",
-      "hgr_sha256": "2adeec54395176759481ad47c9add2168ff6a3383e7ed33d5df70c20d4de680a"
+      "png_sha256": "a846cafc279c8f374c2f7088fc2d9375ca3be844639c80de960f4a4f43830b40",
+      "hgr_sha256": "fafe51cf56cbc631b155c479be8b6fddd497b07698c1e63542343865f15d685b"
     },
     "travel_status": {
       "png_sha256": "ceae04ded4704ad4e96eaaeabc83d6b3e7c1584ed30b0805b080432282b367c9",

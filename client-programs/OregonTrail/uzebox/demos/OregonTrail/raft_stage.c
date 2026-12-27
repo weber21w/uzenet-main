@@ -24,6 +24,7 @@
 #include "raft_dialog_render.h"
 #include "raft_progress_time.h"
 #include "data/generated/sd/runtime_cache.inc"
+#include "data/generated/runtime/runtime_blob.inc"
 #include "data/generated/raft/raft_assets.inc"
 #include "data/generated/raft/raft_audio.inc"
 
@@ -97,20 +98,19 @@ static uint16_t collect_input(void){
     return edge;
 }
 static uint16_t input(void){WaitVsync(1);return collect_input();}
-static void print_P(uint8_t x,uint8_t y,const char *text){
-    char line[80]; strncpy_P(line,text,sizeof(line)-1); line[sizeof(line)-1]=0;
-    OregonUiPrint(x,y,line,inverse_text);
+static void print_C(uint8_t x,uint8_t y,uint16_t text){
+    OregonUiPrintC(x,y,text,inverse_text);
 }
-static void wrapped_P(uint8_t x,uint8_t y,const char *text){
-    char line[180]; strncpy_P(line,text,sizeof(line)-1); line[sizeof(line)-1]=0;
+static void wrapped_C(uint8_t x,uint8_t y,uint16_t text){
+    char line[180]; OregonUiCopyC(line,sizeof(line),text);
     OregonUiPrintWrapped(x,y,34u,line,10u);
 }
-static void number(uint8_t x,uint8_t y,uint32_t value){
+static uint8_t number(uint8_t x,uint8_t y,uint32_t value){
     char line[12]; uint8_t end=sizeof(line)-1u; line[end]=0;
     do { line[--end]=(char)('0'+value%10u); value/=10u; } while(value);
-    OregonUiPrint(x,y,line+end,inverse_text);
+    OregonUiPrint(x,y,line+end,inverse_text);return (uint8_t)(x+sizeof(line)-1u-end);
 }
-static void footer(void){ print_P(7,183,oregon_raft_footer); }
+static void footer(void){ print_C(7,183,OTSTR_72E3028EBF); }
 static void wait_continue(void){
     for(;;){ uint16_t edge=input(); if(last_key==KB_SPACE || last_key==KB_ENTER || (edge&(BTN_A|BTN_START))) return; }
 }
@@ -176,11 +176,11 @@ static void return_outer(void){
     if(!OregonPartySave(destination,&oregon_party)) fail(0xe6u);
     fail(OregonCacheEnterStage(destination));
 }
-static void message(const char *text,uint8_t backdrop,uint8_t view){
+static void message(uint16_t text,uint8_t backdrop,uint8_t view){
     blank(); OregonRaftDrawScreen(backdrop);
     OregonUiFillByteRect(1,62,36,52,0x7fu);
     OregonUiFillByteRect(2,66,34,44,0);
-    wrapped_P(3,72,text); footer(); show(); oregon_raft_view=view; wait_continue();
+    wrapped_C(3,72,text); footer(); show(); oregon_raft_view=view; wait_continue();
 }
 static uint8_t choice(uint8_t count){
     uint8_t selected=1;
@@ -197,24 +197,24 @@ static uint8_t choice(uint8_t count){
 static void end_choice(void){
     for(;;){
         blank(); OregonUiClear(); OregonUiDrawFlourish(20); OregonUiDrawFlourish(160);
-        print_P(2,50,PSTR("The trail divides here.")); print_P(2,63,PSTR("You may:"));
-        print_P(2,85,PSTR("1. float down the Columbia River"));
-        print_P(2,108,PSTR("2. take the Barlow Toll Road"));
-        print_P(2,145,PSTR("What is your choice?")); show(); oregon_raft_view=1;
+        print_C(2,50,OTSTR_601A7A6B45); print_C(2,63,OTSTR_58C3957C36);
+        print_C(2,85,OTSTR_BCE271F1F2);
+        print_C(2,108,OTSTR_7347462F70);
+        print_C(2,145,OTSTR_4750B24453); show(); oregon_raft_view=1;
         if(choice(2)==1u) return;
         uint32_t toll=OregonBarlowToll(&oregon_party);
         blank(); OregonUiClear();
-        print_P(2,60,PSTR("You must pay $")); number(16,60,toll/20u);
-        print_P(20,60,(toll%20u)?PSTR(".50"):PSTR(".00"));
-        print_P(2,75,PSTR("to travel the Barlow road."));
-        print_P(2,95,PSTR("Are you willing to do this?"));
-        print_P(2,120,PSTR("1. Yes       2. No")); show(); oregon_raft_view=2;
+        print_C(2,60,OTSTR_E9A712702C); number(16,60,toll/20u);
+        print_C(20,60,(toll%20u)?OTSTR_82968FCDA8:OTSTR_C13319E372);
+        print_C(2,75,OTSTR_B9C87E8410);
+        print_C(2,95,OTSTR_8C76E8D3D2);
+        print_C(2,120,OTSTR_36D0AA9C84); show(); oregon_raft_view=2;
         if(choice(2)==1u){
             /* END.LIB 50020 uses strict MY>V; equal cash does not pass. */
             if(OregonBarlowPay(&oregon_party)){
                 return_outer();
             }
-            if(oregon_party.money<toll) message(PSTR("You do not have enough cash."),1,11);
+            if(oregon_party.money<toll) message(OTSTR_933302C790,1,11);
         }
     }
 }
@@ -326,7 +326,7 @@ static void loss_message(uint8_t type,OregonRaftClock *resume_clock){
     if(!oregon_party.alive){
         rafting=0;
         oregon_party.phase=OREGON_PHASE_DEAD; oregon_party.simulation_flags|=OREGON_DEATH_NO_TOMB;oregon_raft_view=9;
-        message(PSTR("Everyone in the party has died."),0,9); return_outer();
+        message(OTSTR_629C96C959,0,9); return_outer();
     }
     {
         OregonRaftClockAdvance(resume_clock,resume.tail+graphics);
@@ -344,9 +344,9 @@ static void arrival(void){
     /* WIN 100/601/955 plays MS17 on the landscape, before the quiet popup. */
     blank(); OregonRaftDrawScreen(2); OregonUiFillByteRect(0,160,40,20,0x7fu);
     inverse_text=1u;
-    print_P(5,162,PSTR("The Willamette Valley, Oregon"));
-    static const char months[12][10] PROGMEM={"January","February","March","April","May","June","July","August","September","October","November","December"};
-    print_P(8,172,months[oregon_party.month-1u]); number(19,172,oregon_party.day);
+    print_C(5,162,OTSTR_08C9601859);
+    uint16_t month;OregonCacheRead(OTCACHE_UZEBLOB_OFFSET+OTBLOB_SCORE_MONTHS_OFFSET+(uint16_t)(oregon_party.month-1u)*2u,&month,2);
+    print_C(8,172,month); number(19,172,oregon_party.day);
     OregonUiPutChar(21,172,',',1u); number(23,172,oregon_party.year);
     inverse_text=0u;footer();
     start_audio(raft_arrival_audio,sizeof(raft_arrival_audio)); show(); oregon_raft_view=12;
@@ -356,17 +356,27 @@ static void arrival(void){
         if(oregon_party.sound && !OregonAudioSequenceBusy()) OregonAudioStartSequence(audio_queue);
     }
     OregonAudioStopTone();
-    message(PSTR("Congratulations!  You have made it to Oregon!  Let's see how many points you have received."),2,6);
+    message(OTSTR_EBE89B4402,2,6);
     blank(); OregonUiClear();
     /* WIN606: black heading on a solid white band; all score rows stay normal. */
     OregonUiFillByteRect(2,0,36,12,0x7fu);
-    inverse_text=1u;print_P(5,2,PSTR("Points for arriving in Oregon"));inverse_text=0u;
-    static const char labels[8][21] PROGMEM={"People","Wagon","Oxen","Spare wagon parts","Clothing","Bullets","Pounds of food","Cash"};
+    inverse_text=1u;print_C(5,2,OTSTR_EC91547BA8);inverse_text=0u;
+    uint8_t people=0;for(uint8_t i=0;i<5u;i++)people+=!!(oregon_party.alive&(1u<<i));
+    uint32_t amounts[8]={people,1u,(uint32_t)oregon_party.items[0]+!!(oregon_party.simulation_flags&OREGON_OX_HALF),
+        (uint32_t)oregon_party.items[3]+oregon_party.items[4]+oregon_party.items[5],oregon_party.items[1],
+        oregon_party.items[2],oregon_party.items[6],oregon_party.money};
     for(uint8_t i=0;i<8u;i++){
-        uint8_t y=(uint8_t)(30u+i*14u); print_P(3,y,labels[i]); number(29,y,OregonArrivalPoints(&oregon_party,i));
+        uint8_t y=(uint8_t)(30u+i*9u),label=i?8u+(i-1u)*2u+(amounts[i]!=1u):(oregon_party.health/35u)*2u+(people!=1u);
+        uint16_t text;OregonCacheRead(OTCACHE_UZEBLOB_OFFSET+OTBLOB_SCORE_LABELS_OFFSET+(uint16_t)label*2u,&text,2);
+        if(i==7u){
+            OregonUiPutChar(3,y,'$',0);uint8_t x=number(4,y,amounts[i]/20u),cents=(amounts[i]%20u)*5u;
+            OregonUiPutChar(x,y,'.',0);OregonUiPutChar(x+1u,y,'0'+cents/10u,0);OregonUiPutChar(x+2u,y,'0'+cents%10u,0);
+        }else number(3,y,amounts[i]);
+        OregonUiMeccPrintC(i==7u?105u:56u,y,text,1u,0);
+        number(35,y,OregonArrivalPoints(&oregon_party,i));
     }
-    print_P(3,151,PSTR("Occupation multiplier:")); number(30,151,oregon_party.occupation);
-    print_P(3,165,PSTR("Total:")); number(29,165,OregonArrivalScore(&oregon_party));
+    print_C(3,137,OTSTR_82DC36DFF2); number(30,137,oregon_party.occupation);
+    print_C(26,111,OTSTR_18E872BE23); number(35,111,OregonArrivalScore(&oregon_party));
     footer(); show(); oregon_raft_view=7; wait_continue(); return_outer();
 }
 static void river_picture(const OregonRaftClock *clock,uint8_t position,uint8_t lead_fields){
@@ -420,8 +430,8 @@ int main(void){
     A2HgrSetFramebuffer(0,0);old_joy=ReadJoypad(0);
     if(oregon_party.landmark==17u) arrival();
     end_choice();
-    message(PSTR("Use the arrow keys to guide your raft through the rushing waters of the Columbia River."),1,3);
-    message(PSTR("After passing the third direction sign, land your raft at the trail to the Willamette Valley."),1,10);
+    message(OTSTR_902B756889,1,3);
+    message(OTSTR_8D478CDD3E,1,10);
     OregonRaftBegin(&oregon_party);OregonRaftInit(&oregon_raft);
     blank();OregonRaftRenderBegin();show();
     OregonRaftWorkReset(&work_state);OregonRaftGraphicsClockReset();

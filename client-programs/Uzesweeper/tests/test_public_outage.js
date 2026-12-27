@@ -11,7 +11,7 @@ const test=String.raw`
  for(let cycle=0;cycle<8;cycle++){
  for(const p of pages)await p.evaluate(()=>{swFault.delayMs=250;});await settle();
  const shared=await pages[0].evaluate(()=>swFind());assert(shared);for(const p of pages)await move(p,shared.slice(0,2));await settle();
- await Promise.all(pages.map(p=>p.locator('canvas').focus()));await Promise.all(pages.map(p=>p.keyboard.down('a')));await Promise.all(pages.map(p=>fields(p,3)));await Promise.all(pages.map(p=>p.keyboard.up('a')));await Promise.all(pages.map(p=>fields(p,3)));await settle(shared.slice(0,2),14);
+ await Promise.all(pages.map(p=>p.locator('canvas').focus()));await Promise.all(pages.map(p=>p.keyboard.down('a')));await Promise.all(pages.map(p=>fields(p,3)));await Promise.all(pages.map(p=>p.keyboard.up('a')));await Promise.all(pages.map(p=>fields(p,3)));await settle(shared.slice(0,2),13);
  const target=await pages[1].evaluate(()=>swFind(true));assert(target);await move(pages[1],target.slice(0,2));await settle();
  for(const p of pages)await p.evaluate(()=>{swFault.hold=true;});
  for(const [value,label] of [[13,'flag'],[14,'question'],[0,'unmark']])await local(1,target.slice(0,2),value,'a',cycle+'-'+label,true,false);

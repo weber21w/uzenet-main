@@ -1,13 +1,18 @@
 /* Both ports are read together: sixteen bits for pads, thirty-two when either
- * port has a mouse. 12 us latch, 5 us clock phases at 28.63636 MHz. */
+ * port has a mouse. At 28.63636 MHz: >=12 us latch, >=8 us before the first
+ * clock, >8 us between reads, >=16 us at the button/motion boundary.
+ * Interrupts may extend these minima; compatibility never relies on that.
+ * Cursor-overlay clearing, packet initialization and menu/signature decoding
+ * occupy settling time. WolfInputPoll clears wolf_overlay on every call. */
 #include <avr/io.h>
-.macro DELAY143
-    ldi r16,47
+.macro DELAY cycles
+    ldi r16,(\cycles / 3)
 .Ldelay143\@:
     dec r16
     brne .Ldelay143\@
+    .rept (\cycles % 3)
     nop
-    nop
+    .endr
 .endm
 .macro READ_BIT pin,lo,hi
     clc
@@ -68,6 +73,9 @@ WolfInputPoll:
     dec r17
     brne .Lreset_aim
 .Lpoll_begin:
+    sbi _SFR_IO_ADDR(PORTA),3
+    sbi _SFR_IO_ADDR(PORTA),2
+    /* Useful work during latch-high, included in the minimum pulse width. */
     clr r18
     clr r19
     clr r20
@@ -76,27 +84,52 @@ WolfInputPoll:
     clr r23
     clr r24
     clr r25
-    sbi _SFR_IO_ADDR(PORTA),3
-    sbi _SFR_IO_ADDR(PORTA),2
-    ldi r16,114
-.Llatch:
+    /* This field needs a cleared overlay anyway. Its 128 stores hold latch
+     * high for >22 us, replacing the old pure delay without extra work. */
+    ldi r30,lo8(wolf_overlay)
+    ldi r31,hi8(wolf_overlay)
+    ldi r16,128
+.Lclear_overlay:
+    st Z+,r1
     dec r16
-    brne .Llatch
-    nop
-    nop
+    brne .Lclear_overlay
     cbi _SFR_IO_ADDR(PORTA),2
     ldi r16,16
     mov r14,r16
+    /* 87 + the first DELAY 143, plus instructions: >8 us after latch fall. */
+    ldi r16,29
+.Lfirst_clock:
+    dec r16
+    brne .Lfirst_clock
 .Lbuttons:
-    DELAY143
+    DELAY 143
     cbi _SFR_IO_ADDR(PORTA),3
+    lpm
+    lpm
     in r15,_SFR_IO_ADDR(PINA)
     READ_BIT 0,r18,r19
     READ_BIT 1,r20,r21
     sbi _SFR_IO_ADDR(PORTA),3
-    DELAY143
+    DELAY 83
     dec r14
     brne .Lbuttons
+    /* Raw up/down edges are only needed by the local mode chooser.
+     * Store in the HUD's unscanned spare byte; wire profiles stay 1..6. */
+    lds r16,wolf_scene
+    tst r16
+    brne .Lmenu_keys_done
+    mov r16,r18
+    swap r16
+    andi r16,3
+    mov r17,r20
+    swap r17
+    andi r17,3
+    lsl r17
+    lsl r17
+    or r16,r17
+    sts wolf_menu_keys,r16
+.Lmenu_keys_done:
+    /* Decode completed buttons while a Hyperkin prepares motion data. */
     clr r16
     sbrc r19,7
     ori r16,1
@@ -105,11 +138,14 @@ WolfInputPoll:
     sts wolf_mouse_ports,r16
     tst r16
     breq .Ldecode_ports
+    DELAY 203
     ldi r16,16
     mov r14,r16
 .Lmotion:
-    DELAY143
+    DELAY 143
     cbi _SFR_IO_ADDR(PORTA),3
+    lpm
+    lpm
     in r15,_SFR_IO_ADDR(PINA)
     lsl r22
     rol r23
@@ -120,7 +156,7 @@ WolfInputPoll:
     sbrs r15,1
     ori r24,1
     sbi _SFR_IO_ADDR(PORTA),3
-    DELAY143
+    DELAY 83
     dec r14
     brne .Lmotion
 .Ldecode_ports:

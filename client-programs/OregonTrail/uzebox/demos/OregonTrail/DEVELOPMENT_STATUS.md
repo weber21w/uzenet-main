@@ -1,49 +1,26 @@
-# Oregon Trail Uzebox port — Pass 91
+# Oregon Trail Uzebox port — Pass92
 
-Current emulator verification uses upstream CUzeBox-ex `f508393`, built cleanly
-and retained as `tests/build/cuzebox-latest/cuzebox`. The outer UZE and both
-embedded programs now declare `areaweight=1`. With `.UZE HINT` selected, the
-live emulator confirms high-resolution area sampling on the title, journey,
-end choice and raft instructions. Raw cycle and actual display captures are
-kept separate. See [current emulator verification](docs/EMULATOR_VERIFICATION.md).
+Current build2026122702 is [OREGON85.UZE](default/OREGON85.UZE),359,936 bytes,
+SHA256 `2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156`.
+The [presentation polish](docs/PRESENTATION_POLISH.md) restores the original
+hunting page/rifle, preserves river-result backdrops, adds full score quantities/
+descriptions/cash, and keeps store rows clear of their separator.
 
-Title-menu alignment follow-up: option 4 was missing the two-space indent used
-by options 1–3. Its dependency-resident drawing origin moves from x32 to x48,
-matching the original 16-pixel indent without changing any string/table offsets.
-Latest local single-file ROM: [default/OREGON85.UZE](default/OREGON85.UZE),
-356,864 bytes; SHA256
-`1ecca8d39a6f774345debdf4d425215a14ce4b2b7aaa99577a7de946dcff1eba`.
-See `tests/results/title_indent/` for the fresh title capture and pixel-shift
-verification of the preceding alignment build. The added video hints change
-only container metadata and integrity fields; all AVR code/assets and program
-budgets are unchanged. Published downloads are unchanged.
+Menu45,778; journey61,348 (92 free); raft61,328 (112 free), each below61,440.
+Static SRAM2,560/2,816/3,072. All data and chapter programs remain in one padded
+UZE. Repeatable gameplay stays resident. Original arithmetic/RNG rules and the
+accepted raft/hunting timing are unchanged. Hardware and exhaustive history
+verification remain open; visual matching does not establish gameplay parity.
+See [publication status](docs/PUBLICATION.md) for the deployed build.
 
-## Section/color audit build
+# Previous release — Pass91
 
-The [menu section/color audit](docs/UI_STYLE_AUDIT.md) compares 34 original/native
-screen contexts, with two supplemental post-game views. It corrects solid white
-inverse headings, intended monitor colors, blue pace underlines, green store
-rules, travel status numerals, arrival caption/date and score-heading modes.
-MENU and WIN Top Ten headings now retain their distinct source styles. The
-original hunting keyboard illustration is resident again. Idle name/epitaph
-editors stop repeatedly blanking their screens while waiting for input.
-
-This is evidence for the named sections and color classes, not all-screen pixel
-or layout equivalence. River-result backdrops, shortened score labels and some
-hunting-instruction presentation remain documented differences. RGB fringes,
-raft timing and hunting cadence are unchanged.
-
-Audited color build: [frozen OREGON85.UZE](tests/build/parity-ui91/OREGON85.UZE), **356,864 bytes**.
-SHA256: `20a8f35bee5a40963f5b857bbb449fbd6a3c25ce49455107191909eef1703565`.
-Menu 45,950/61,440; journey 61,380/61,440 (**60 free**);
-raft 61,112/61,440 (**328 free**). Static SRAM 2,560/2,816/3,072.
-Runtime assets and embedded programs remain in the one padded UZE. Resident
-menu execution has zero programming/SPM hits and unchanged FLASH/EEPROM. Three
-repeat-hunt checks use the byte-identical final journey executable/dependency;
-the final menu build directly verifies score/save/return and visible idle editors.
-
-This local Pass 91 build has not replaced the published Pass 90 downloads.
-Frozen evidence is under `tests/build/parity-ui91/`.
+Published build2026122701 added the section/color audit, option4 alignment and
+high-resolution hints. Its356,864-byte ROM SHA256 is
+`f5333d306930f3f36d35aa7ee8af73ceb17182c4de5b99d710c4418a77f4be23`.
+Historical captures and audits retain their original provenance. Current native
+verification uses CUzeBox-ex f508393 with .UZE HINT and separate display/cycle
+exports. See docs/UI_STYLE_AUDIT.md and docs/EMULATOR_VERIFICATION.md.
 
 # Previous release — Pass 90
 

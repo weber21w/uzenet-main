@@ -98,9 +98,9 @@ void OregonUiPrintCentered(uint8_t y, const char *s, uint8_t inverse){
     OregonUiPrint((uint8_t)((A2HGR_BYTES_PER_ROW-n)/2u),y,s,inverse);
 }
 
-void OregonUiPrintWrapped(uint8_t col, uint8_t y, uint8_t width,
+uint8_t OregonUiPrintWrapped(uint8_t col, uint8_t y, uint8_t width,
                           const char *s, uint8_t line_step){
-    if(width==0 || col>=A2HGR_BYTES_PER_ROW) return;
+    if(width==0 || col>=A2HGR_BYTES_PER_ROW) return y;
     if((uint16_t)col+width>A2HGR_BYTES_PER_ROW) width=A2HGR_BYTES_PER_ROW-col;
     while(*s && y<=A2HGR_HEIGHT-8){
         while(*s==' ') s++;
@@ -118,6 +118,7 @@ void OregonUiPrintWrapped(uint8_t col, uint8_t y, uint8_t width,
         if(*s=='\n') s++;
         y=(uint8_t)(y+line_step);
     }
+    return y;
 }
 
 void OregonUiPrintC(uint8_t col,uint8_t y,uint16_t rel,uint8_t inverse){

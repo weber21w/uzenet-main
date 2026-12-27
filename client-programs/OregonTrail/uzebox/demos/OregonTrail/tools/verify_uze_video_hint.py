@@ -26,42 +26,48 @@ def stage_entries(image):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--emulator',type=Path,default=ROOT/'tests/build/cuzebox-latest/cuzebox')
+    p.add_argument('--baseline',type=Path,help='Optional historical ROM for a metadata-only/identity-only comparison')
     p.add_argument('--allow-build-update',action='store_true',help='Allow only UZROMID1 build bytes and their CRCs to differ in AVR programs')
     args=p.parse_args();OUT.mkdir(parents=True,exist_ok=True)
-    rom=ROOT/'default/OREGON85.UZE';before=ROOT/'tests/build/hires-hint/before.UZE'
-    old=before.read_bytes();new=rom.read_bytes();assert verify_release(new)==2
-    assert len(new)==len(old)and new[0x19c]==(old[0x19c]|4)
-    allowed={0x19c}
-    def program_equal(start,end):
-        if not args.allow_build_update:
-            assert new[start:end]==old[start:end]
-            return
-        marker=old.find(b'UZROMID1OREGON85',start,end)
-        if marker<0:
-            assert new[start:end]==old[start:end]
-            return
-        assert new[marker:marker+16]==old[marker:marker+16]
-        build=range(marker+16,marker+20)
-        assert all(a==b or start+i in build for i,(a,b)in enumerate(zip(old[start:end],new[start:end])))
-        allowed.update(build)
-        allowed.update(range(start-512+0x14e,start-512+0x152))
-    program_equal(512,61952)
-    for (ident,off,length,_),(old_id,old_off,old_length,_)in zip(stage_entries(new),stage_entries(old)):
-        assert(ident,off,length)==(old_id,old_off,old_length)
-        assert new[off+0x19c]==(old[off+0x19c]|4)
-        program_equal(off+512,off+length)
-        allowed.add(off+0x19c)
-    footer=len(new)-512
-    allowed.update(range(footer+12,footer+16))
-    for i in range(2):allowed.update(range(footer+28+i*16,footer+32+i*16))
-    changed={i for i,(a,b)in enumerate(zip(old,new))if a!=b}
-    assert changed<=allowed,sorted(changed-allowed)
+    rom=ROOT/'default/OREGON85.UZE';new=rom.read_bytes();assert verify_release(new)==2
+    assert new[0x19c]&4
+    for _,off,_,_ in stage_entries(new):assert new[off+0x19c]&4
+    changed=None
+    if args.allow_build_update and not args.baseline:p.error('--allow-build-update requires --baseline')
+    if args.baseline:
+        old=args.baseline.read_bytes()
+        assert len(new)==len(old)and new[0x19c]==(old[0x19c]|4)
+        allowed={0x19c}
+        def program_equal(start,end):
+            if not args.allow_build_update:
+                assert new[start:end]==old[start:end]
+                return
+            marker=old.find(b'UZROMID1OREGON85',start,end)
+            if marker<0:
+                assert new[start:end]==old[start:end]
+                return
+            assert new[marker:marker+16]==old[marker:marker+16]
+            build=range(marker+16,marker+20)
+            assert all(a==b or start+i in build for i,(a,b)in enumerate(zip(old[start:end],new[start:end])))
+            allowed.update(build)
+            allowed.update(range(start-512+0x14e,start-512+0x152))
+        program_equal(512,61952)
+        for (ident,off,length,_),(old_id,old_off,old_length,_)in zip(stage_entries(new),stage_entries(old)):
+            assert(ident,off,length)==(old_id,old_off,old_length)
+            assert new[off+0x19c]==(old[off+0x19c]|4)
+            program_equal(off+512,off+length)
+            allowed.add(off+0x19c)
+        footer=len(new)-512
+        allowed.update(range(footer+12,footer+16))
+        for i in range(2):allowed.update(range(footer+28+i*16,footer+32+i*16))
+        changed={i for i,(a,b)in enumerate(zip(old,new))if a!=b}
+        assert changed<=allowed,sorted(changed-allowed)
     programs=ReleasePrograms(ROOT)
     report=dict(status='PASS',rom_sha256=sha(rom),emulator=str(args.emulator.resolve()),
         emulator_sha256=sha(args.emulator),release_bytes=len(new),video_hint=4,
-        all_avr_program_bytes_unchanged=not args.allow_build_update,
-        program_change_scope='UZROMID1 build only'if args.allow_build_update else'none',asset_data_unchanged=True,
-        changed_container_bytes=len(changed),sd_input_files=['OREGON85.UZE'],scenes={})
+        all_avr_program_bytes_unchanged=(not args.allow_build_update)if args.baseline else None,
+        program_change_scope=('UZROMID1 build only'if args.allow_build_update else'none')if args.baseline else'not compared',asset_data_unchanged=True if args.baseline else None,
+        changed_container_bytes=len(changed)if changed is not None else None,sd_input_files=['OREGON85.UZE'],scenes={})
     build=args.emulator.parent/'build.json'
     if build.exists():
         report['emulator_build']=json.loads(build.read_text())

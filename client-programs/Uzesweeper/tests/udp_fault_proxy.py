@@ -17,6 +17,10 @@ import time
 MAGIC=b'USFP'
 def envelope(endpoint,payload):return MAGIC+socket.inet_aton(endpoint[0])+struct.pack('!H',endpoint[1])+payload
 def endpoint(packet):return socket.inet_ntoa(packet[4:8]),struct.unpack_from('!H',packet,8)[0]
+def packet_type(payload):
+    if len(payload)>4 and payload[:4]==b'UNR2':return str(payload[4])
+    if len(payload)>=28 and payload[0]&0xc0==0xc0:return f'uv3:{payload[10]}'
+    return None
 
 class UdpFaultProxy:
     def __init__(self,clock=time.monotonic):
@@ -44,11 +48,13 @@ class UdpFaultProxy:
         counts=self.counts if counts is None else counts
         types=self.types if types is None else types
         counts['dropped']+=1;counts[reason]+=1
-        if payload[:4]==b'UNR2':types[f'{kind}:drop:{payload[4]}']+=1
+        record=packet_type(payload)
+        if record is not None:types[f'{kind}:drop:{record}']+=1
     def schedule(self,sock,payload,destination,kind,impair=True,wrapped_source=None):
         now=self.clock();self.counts['received']+=1;self.counts[kind]+=1
         if impair:self.counts['impaired_packets']+=1
-        if payload[:4]==b'UNR2':self.types[f'{kind}:seen:{payload[4]}']+=1
+        record=packet_type(payload)
+        if record is not None:self.types[f'{kind}:seen:{record}']+=1
         if now<self.blackout_until:self.drop(kind,payload,'blackout_drops');return
         if impair and self.rng.random()<self.loss:self.drop(kind,payload,'random_drops');return
         delay=max(0,self.latency_ms+self.rng.uniform(-self.jitter_ms,self.jitter_ms)) if impair else 0

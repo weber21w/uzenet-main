@@ -11,8 +11,8 @@ briefings, supplies, clearance bonus, stage-clear portraits, four rescue-based
 endings and final score tally are connected to the campaign. The defeat screens
 include injury, empty supplies and failure to rescue anyone. All text is
 re-rendered for this display. Start/fire advances each presentation screen;
-holding a button does not skip later screens. Either player can join during
-the opening briefings. These are native presentation routines, not combat
+holding a button does not skip later screens. LOCAL 2P activates both players
+before the opening briefings. These are native presentation routines, not combat
 playback. NES-derived music and effects use Contra's DDS mixer.
 
 A successful ending keeps the accumulated score and begins another campaign
@@ -26,7 +26,8 @@ the same confirmed 60 Hz inputs online, so missing remote inputs also pause
 cutscene timers. Original single-player rules and co-op extensions remain
 separate.
 The random surprise-attack interlude and gunsight-speed setup are implemented.
-The original four-panel idle title-attract sequence is implemented.
+The clean title explicitly selects LOCAL 1P, LOCAL 2P or UZENET, followed by
+cursor setup for the active local player(s); it does not run an attract loop.
 
 Every mission now starts with full life for both players, including reviving a
 defeated co-op player. This is a requested balance change. The original SMS
@@ -39,6 +40,11 @@ register. SPI instruction timing and atomic flow-control windows are checked
 against the linked binary. Physical receive/CS timing remains unqualified.
 A root-only FAT filename lookup saves 354 flash bytes without adding combat
 work, retaining FAT16/FAT32 and the single embedded-asset UZE.
+
+v0.9.3 fixes corrupted sprites after Retry, adds the explicit mode chooser and
+local cursor setup, and uses required cursor-overlay clearing during mouse
+latch settling. Mouse and joypad are optional independently on either port.
+Online game-over closes the Room and returns both consoles to local menus.
 
 The release targets a fixed 30 pictures per second, with aiming and cursors
 at 60 Hz. Hash-matched reports in verification/ record the release's measured
@@ -163,9 +169,13 @@ build/port/build.json. Audio occupies bank-one rows 80..107, loaded before play.
 
 Controls
 --------
-Start or fire on either port starts single-player using that controller.
-The other player joins with Start or fire. Each port independently accepts
-a SNES joypad or mouse, including mixed controller arrangements.
+Choose LOCAL 1P, LOCAL 2P or UZENET with Up/Down or Select, then Start/fire.
+A mouse can point and click the desired choice. Each port independently
+accepts a SNES joypad or mouse, including mixed arrangements and two mice.
+LOCAL 1P uses the confirming controller; LOCAL 2P activates both ports.
+Cursor setup follows the choice: one local player for LOCAL 1P/UZENET,
+both players for LOCAL 2P. Adjust your own speed with A/right mouse or
+Select, then Start/fire continues. Setup waits for confirmation indefinitely.
 
 Joypad: directions aim, B fires, A throws a grenade. Select during play cycles
 your own aim speed; holding it changes only once. A1 is the slower option,
@@ -175,8 +185,8 @@ The A number next to each player's resources shows their current setting.
 Mouse sensitivity changes with the same setting; A2 retains 1:1 motion and
 A1 preserves fractional motion at half sensitivity. Settings persist between
 missions in this session.
-Start pauses/resumes an active player's game. A new player's joining Start
-does not pause. Either active player may resume, including over Uzenet.
+Start pauses/resumes an active player's game. Either active player may resume,
+including over Uzenet. LOCAL 1P remains single-player.
 Testing controls: X fills both life bars; Y starts the next mission fresh.
 After defeat, X retries the current mission. These also work over Uzenet.
 Mouse: movement aims, left fires, right throws a grenade.
@@ -184,6 +194,14 @@ Hold both mouse buttons for half a second, then release before one second,
 to pause/resume. Release after one second (before two) for Select. Hold for
 two seconds for the separate network command. Shorter overlaps retain normal
 fire/grenade behavior.
+The assembly reader clears the 128-byte cursor overlay while latch is high,
+doing required work during the mouse's settling time. The no-interrupt linked
+timing audit measures minima of 22.77 us latch-high, 8.17 us before the first
+clock, 8.66 us between samples and 16.34 us between buttons and motion data.
+Video/audio interrupts can extend these waits. Both ports are clocked together;
+a mouse on either requests 32 bits. check_controller_timing.py covers both
+ports, mixed devices and all six profiles. Real Hyperkin hardware qualification
+is still required; emulator serial packets do not test electrical behavior.
 White is player one; yellow is player two. After the result/fade, Start or a
 fresh fire press advances presentation. At CONTINUE PLAY, Start/fire accepts;
 grenade declines, with decline taking priority if both are pressed. The offer
@@ -191,11 +209,8 @@ expires after 512 confirmed 60 Hz inputs. Mission numbers identify the current
 stage. The prison camp must rescue at least one prisoner to advance; no rescue
 ends the game. Successful airport completion starts another campaign.
 
-On the title, A/right mouse opens gunsight setup. Adjust your own speed with
-A/right mouse or Select, then Start/fire continues. Title Start/fire chooses
-local quick play; the other player joins with Start/fire. Title Select chooses
-Uzenet using that controller, with visible
-waiting/error screens. Select cancels waiting or returns from an error.
+UZENET opens matchmaking after local cursor setup, with visible waiting/error
+screens. Select cancels waiting or returns from an error.
 During play Select adjusts speed. Start+Select enters/leaves Uzenet from
 either joypad; a two-second mouse chord does the same. Speed changes never
 switch modes. Online settings travel with confirmed absolute aim inputs.
@@ -426,7 +441,7 @@ Real Uzebox hardware and physical SNES mice have not yet been validated.
 The campaign performance report measures source ticks 300..900 in each
 mission, solo/co-op, with physical joypad polling and combat inputs. It is not
 an exhaustive late-phase worst-case proof. NES-derived audio is enabled. Original
-title-attract screens are implemented. Ending
+the explicit title chooser is implemented. Ending
 artwork and the repeat-campaign difficulty loop are implemented.
 
 Provenance
@@ -470,7 +485,7 @@ original portrait, preserving readable text within the same 167-line mode.
 Presentation verification
 -------------------------
 check_presentation.py checks actual AVR intro picture intervals, zero playback
-SD access, all six mission transitions, co-op joining, original BCD score bonuses
+SD access, all six mission transitions, explicitly selected co-op, original BCD score bonuses
 and every rescued count from zero through five. Completed-mission fixtures
 exercise these transitions; they are not an unassisted playthrough.
 Debug X bypasses presentation into the current/next mission for testing; Y
@@ -516,14 +531,13 @@ The native core now keeps short-lived arithmetic conditions in AVR status
 flags when the following branch is their only user. This reduces flash and
 execution work without changing source timers or adding work to interrupts.
 
-Gunsight setup (v0.8.0)
+Gunsight setup (v0.9.3)
 -----------------------
-On the title, A or the right mouse button opens GUNSIGHT SPEED. Each player
-cycles their own setting with A/right mouse or Select; holding a button changes
-it only once. Start or fire begins the intro, and the other player can join
-by confirming from their controller. Title Start/fire still starts local play
-directly. Title Select still chooses Uzenet. A new online session begins with
-the same gunsight setup; both screens show confirmed P1/P2 preferences.
+The title offers LOCAL 1P, LOCAL 2P and UZENET. Confirmation opens CURSOR
+SETUP for the active local player(s). Each player cycles their own setting
+with A/right mouse or Select; holding a button changes it only once.
+Start/fire begins the intro for local play, or matchmaking for UZENET.
+Online players configure their own controller before connecting.
 
 The five original profiles and labels are retained as A2 SLOWEST, A3 SLOWER,
 A4 MEDIUM, A5 FASTER and A6 FASTEST. A1 EXTRA SLOW is the port's extra setting.
@@ -532,19 +546,17 @@ keeps its existing A2 default and each controller's current preference, so
 opening setup does not make aiming faster. Automatic joypad/mouse detection
 replaces the SMS's separate Light Phaser/second-port joypad selection.
 
-The original 2048-field setup timeout is retained. Either player may confirm;
-no combat or uncommitted gameplay advances while setup is open. Online timeout
-and confirmation use RUN grants, so missing remote input freezes the screen
-timer. Profile choices also travel as confirmed input metadata; they do not
-rely on the other console's local preference. A held confirmation does not
-skip the following intro. Gameplay Select continues to adjust aim as before.
+Setup waits indefinitely for confirmation. Either active local player may
+confirm; no combat advances while setup is open. Profile choices travel as
+confirmed online input metadata. A held confirmation does not skip the
+following intro. Gameplay Select continues to adjust aim as before.
 
 check_options.py executes the SMS selector, all five source speed records,
-wraparound, confirmation priority and timeout. Native AVR tests cover both
-pads, every port setting, independent changes, the timeout, co-op joining and
-32-bit raw mouse packets on either physical polling port. check_network.py
-compares setup labels from deliberately different local preferences, confirmed
-profile changes and the transition into the intro on two actual AVR peers.
+wraparound, confirmation priority and the source timeout. check_mode_menu.py
+covers the revised native chooser and setup, independent profiles, no timeout,
+explicit co-op selection and raw mouse buttons on either polling port.
+check_network.py compares independent local profiles and the transition into
+the intro on two actual AVR peers.
 These are menu/input tests, not gameplay or physical hardware qualification.
 
 check_controls.py also seeds a sprite-history mask whose low byte equals the
@@ -553,44 +565,16 @@ controller poller. Combat must treat that storage as sprite history and still
 change speed. The scene guard keeps the setup rule out of combat. This is an explicit
 renderer/input fixture.
 
-Title attract sequence (v0.9.0)
-------------------------------
-After 1280 neutral title updates, the four original silent close-ups appear
-in their source order and screen corners. Each panel holds for 256 logical
-updates, then the title returns. Start/fire during a panel returns to the
-title; the held press does not also start a game. A fresh press starts normally.
-The right/grenade button is ignored during attract. Select still opens Uzenet,
-including its waiting/cancel screens. X/Y debugging shortcuts remain disabled
-on title/attract screens, where no campaign has necessarily been initialized.
-
-The supplied SMS instructions are executed by capture_attract.py. They load
-the panels on calls 1, 257, 513 and 769 and return on call 1025. The script's
-1280-call watchdog is not reached during the normal four-panel sequence.
-No gameplay inputs, combat state, or enemy simulation are recorded for this
-feature. Existing native combat remains separate.
-
-Presentation uses the title's full 167-line bitmap window: the complete
-256x192 source composition is sampled to 128x84, with the final logical row
-emitted once. No HUD covers the artwork. Original placement and all available
-source palette colors are retained through RGB332 conversion. Panel loading
-occurs with video blanked; holds do not read the SD card. Source loop counters
-exclude blocked graphics loading, as do the native presentation timers.
-
-A connected game's shared title uses confirmed RUN updates for the same
-sequence. Both peers agree on panel changes, automatic return and fire wake-up;
-no world or pending gameplay state advances during attract. The regular
-source-reference, solo/co-op, mouse, audio and 30 fps checks still apply.
-
-check_attract.py executes all 1024 native panel-hold updates, verifies pixels
-and palettes, waits for real scanout before capturing, and tests ignored
-buttons, wake-up, P2-only start, and network selection/cancel. Its title timer
-boundary uses an explicit counter fixture. check_network.py exercises the real
-game-over-to-title route and confirmed panel transitions using counter
-fixtures. These are presentation tests, not gameplay or hardware validation.
-
-The isolated audio decoder tests hold a neutral indefinite presentation while
-stepping synthetic cue frames, so the real title-idle timer cannot stop the
-cue under test. Actual 60 Hz title playback is still measured separately.
+Title chooser (v0.9.3)
+----------------------
+The clean title offers LOCAL 1P, LOCAL 2P and UZENET and waits indefinitely.
+The former automatic attract sequence is removed from the native frontend;
+its four artwork panels and source trace remain historical reference assets.
+check_attract.py verifies a 1,800-field stable chooser with no world changes.
+An online game-over closes the Room session and returns each console to its
+own chooser. The full two-peer regression checks both local menus remain usable.
+The audio transition check covers chooser/setup/intro scene loads, verifies
+muting of deliberately stale notes and a complete quiet frame before resume.
 
 Full-quota AVR comparison
 ------------------------
@@ -628,7 +612,7 @@ The following cue starts through the normal 60 Hz decoder. No SPI access is
 added to interrupts, and the scheduler's no-work assembly guard is retained.
 
 check_transition_audio.py seeds a deliberately stale audible frame, then
-executes real title-to-attract, attract-to-title and title-to-intro SD loads.
+executes real chooser-to-setup, setup-to-chooser and setup-to-intro SD loads.
 It verifies the muted consumer, quiet-frame publication and zero audio
 underruns across loading and resume. The cartridge adds 32 program bytes and
 no static SRAM for this fix; all runtime assets remain in the single UZE.

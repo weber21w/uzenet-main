@@ -1,0 +1,85 @@
+{
+  "source": "Unmodified original Virtu input-only replay of supplied disks and TAS prefix; HUNT.LIB50000..50010",
+  "original_capture": "ui-style-journey/snapshots.zip:ram/16800.bin",
+  "ram_sha256": "dbe9ab7465c5435b81a001a119c02f7a3b933469ada2e59250371470b3b34ac8",
+  "disk_sha256": "eafcda20e184757c2395aaf7d39636bd5f649664631cc37487e55e4b062a22de",
+  "hunt_basic_sha256": "540fc887f78e0c871b216b9260f89bd4a8d836f5f960edc9fb796d0c64997c50",
+  "linear_hgr_sha256": "c1399f2c13d247d5e8d5ca9b68fd5fe07fced1dfc6ec14aca9f222269631108b",
+  "guest_code_ram_rng_core_patches": false,
+  "replay_manifest": {
+    "movie_sha256": "03a70c9b222b204a02b316c5b0dcec186366fa788b41c6d240d21b226e756888",
+    "header": {
+      "MovieVersion": "BizHawk v2.0.0",
+      "rerecordCount": "3412",
+      "Author": "adelikat",
+      "emuVersion": "Version 1.10.0",
+      "Platform": "AppleII",
+      "GameName": "Oregon Trail",
+      "SHA1": "E6CF6B2B4B299C366C899407C6D939FAEB4A5637",
+      "AppleII_Firmware_AppleIIe": "B8EA90ABE135A0031065E01697C4A3A20D51198B",
+      "AppleII_Firmware_DiskII": "D4181C9F046AAFC3FB326B381BAAC809D9E38D16",
+      "Core": "Virtu"
+    },
+    "movie_frames": 17100,
+    "tail_frames": 0,
+    "core_dll_sha256": "3dfa7bbaf3e610d23dcd24be5f7fa2876c2e1d2bd9cd8a46cf13057622073288",
+    "json_dll_sha256": "c7f49752c86e2411e81f7935084a4a6ac8725a07524ad9058cf08a0a3efa601e",
+    "core_modified": false,
+    "daily_trace": false,
+    "rng_trace": false,
+    "raft_trace": false,
+    "raft_work_trace": false,
+    "raft_resume_trace": false,
+    "raft_dialog_trace": false,
+    "raft_progress_trace": false,
+    "raft_landing_trace": false,
+    "hunt_trace": false,
+    "score_trace": false,
+    "adapter_source_sha256": {
+      "Program.cs": "fcce80ad977b2b9130e9cf4c34bc8e0bc30f8ef31ddc4035bdf148c173c3f678",
+      "tas_replay.csproj": "f663a503e99ca1fc95b60a986e46f196c34fe9ae6ac3618e469b4206ad8a57c9"
+    },
+    "runtime": "original Virtu.dll in .NET 8; headless adapter mirrors 1.10 AppleII.cs initialization/frame/disk behavior",
+    "game_bundled_sha1": "e6cf6b2b4b299c366c899407c6d939faeb4a5637",
+    "game_hash_verified": true,
+    "firmware": {
+      "AppleIIe": {
+        "path": "/home/datastream/dev/uzebox-master/demos/OregonTrail/tests/build/tas-replay/AppleIIe.rom",
+        "archive_member": "APPLE II ROMS/APPLE IIe/APPLE IIe - CF - 342-0349 - B - 27128.bin",
+        "sha1": "b8ea90abe135a0031065e01697c4a3a20d51198b"
+      },
+      "DiskII": {
+        "path": "/home/datastream/dev/uzebox-master/demos/OregonTrail/tests/build/tas-replay/DiskII.rom",
+        "archive_member": "APPLE II ROMS/DISK II P5A.bin",
+        "sha1": "d4181c9f046aafc3fb326b381baac809d9e38d16"
+      }
+    },
+    "disk_sha1": [
+      "fb0c887c7902106a72327f9797cdd14a254e3228",
+      "8ca19d02c1b3eb35061b97f8640cc338ba129b9f"
+    ],
+    "capture_directory": "tests/build/tas-replay/ui-style-journey",
+    "river_trace": false,
+    "survival_trace": false,
+    "snow_trace": false,
+    "capture_files": {
+      "frames.tsv": "ca417030923d5a7664805984d016b7afa9f2094581137b512c54c7c375ddad9f",
+      "lowram.bin.gz": "dddf393aaa8fd54bb9e9f23b82ed2027e0710f7bdc82f653ef2c20e1dcfef590",
+      "snapshots.zip": "960652b4d6f04467ba6a90681f25c158369748415d3f09c453cf2bc222630cc2",
+      "rng.tsv": "ffa66d9527aaeec2282f9c8400d57e3d7d1aeaf82ddd837187c78fd028bbe9cd",
+      "hunt.tsv": "af4d9b0bf9991e9aa7a5bbfd2c137bb23fd7459289515bb3f71fc74d902171ab",
+      "raft.tsv": "69b13ee7aa071e7290d83ef293fded7b39c5c6b9e7f8a54ebfbcfa8235b65647",
+      "raft_detail.tsv": "163b290107e481088513c75fc49b85cdc6d7a0df9837ffb2e8c2f418243eced6",
+      "raft_resume.tsv": "b27387ca9e1e3dcaf5c988dc78cdc1a1afb330b8f45025259309783815c1af1c",
+      "raft_landing.tsv": "b27387ca9e1e3dcaf5c988dc78cdc1a1afb330b8f45025259309783815c1af1c",
+      "score.tsv": "584598b91bc2e77b50840a0cd9d78f06aad32195ce8174082bbaf6702b160335",
+      "river.tsv": "584598b91bc2e77b50840a0cd9d78f06aad32195ce8174082bbaf6702b160335",
+      "survival.tsv": "06356461a5eab0b92044af50593e5f4e4ad0c4da5ffb7ca5c81af948c35914b6",
+      "snow.tsv": "584598b91bc2e77b50840a0cd9d78f06aad32195ce8174082bbaf6702b160335",
+      "hunt_audio.json": "40ed4c367564543a39a1c6261210ba859d2044cd260bf5b3891b46204f63a00e"
+    },
+    "source": "https://github.com/TASEmulators/BizHawk/releases/tag/1.10.0",
+    "hash_algorithm_source": "https://github.com/TASEmulators/BizHawk/blob/1.10.0/BizHawk.Client.Common/XmlGame.cs",
+    "adapter_source": "https://github.com/TASEmulators/BizHawk/blob/1.10.0/BizHawk.Emulation.Cores/Computers/AppleII/AppleII.cs"
+  }
+}

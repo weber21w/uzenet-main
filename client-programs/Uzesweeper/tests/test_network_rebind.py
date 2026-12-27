@@ -58,7 +58,7 @@ int main(void){
     NetworkAccept(4,65500);NetworkRetryExchange((uint16_t)(65500u+16u));assert(!requests);
     NetworkRetryExchange((uint16_t)(65500u+17u));assert(requests==1&&net.serial.tag==0&&net.recoveryCount==255);
     setup();net.serial.rx.data[3]=4;NetworkAccept(4,1000);assert(net.policy.phase==UMP_FAILED&&net.serial.phase==UM_FAULT&&!net.retryExchange);
-    setup();net.policy.phase=UMP_CONNECT;NetworkAccept(4,1000);assert(net.policy.phase==UMP_FAILED&&!net.retryExchange);
+    setup();net.policy.phase=UMP_CONNECT;NetworkAccept(4,1000);assert(net.policy.phase==UMP_CONNECT&&net.retryExchange&&net.serial.phase==UM_READY);
     setup();net.playing=false;NetworkAccept(4,1000);assert(net.policy.phase==UMP_FAILED&&!net.retryExchange);
     setup();net.serial.rx.data[2]=UM_ERROR|UM_REPAIR;NetworkAccept(4,1000);assert(net.policy.phase==UMP_FAILED&&!net.retryExchange);
     setup();net.playing=false;net.handoff=true;NetworkAccept(4,1000);NetworkRetryExchange(1250);

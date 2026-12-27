@@ -518,14 +518,12 @@ pf_read:
 	cp r16,__zero_reg__	 ;  count
 	cpc r17,__zero_reg__	 ;  count
 	breq .L63	 ; ,
-	ldd r25,Y+32	 ;  fs_12->fptr >> 8
-	ldd r26,Y+33
-	ldd r27,Y+34
-	lsr r27	 ;  >> 9
-	ror r26
+	ldd r24,Y+32	 ;  fs_12->fptr >> 8
+	ldd r25,Y+33
+	ldd r26,Y+34
+	lsr r26	 ;  >> 9
 	ror r25
-	mov r24,r25
-	mov r25,r26
+	ror r24
 	ldd r14,Y+27	 ;  fs_12->base, fs_12->base
 	ldd r15,Y+28	 ;  fs_12->base, fs_12->base
 	add r14,r24	 ;  sector, D.2289
@@ -622,9 +620,8 @@ pf_lseek:
 	lsr r27	 ;  D.2300 >> 9
 	ror r26
 	ror r25
-	mov r24,r25
-	mov r25,r26
-	movw r16,r24	 ;  sector, D.2297
+	mov r16,r25	 ;  sector, D.2297
+	mov r17,r26
 	add r16,r20	 ;  sector, D.2299
 	adc r17,r21	 ;  sector, D.2299
 	ldd r24,Y+35	 ;  fs_7->sector, fs_7->sector
