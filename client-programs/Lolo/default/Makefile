@@ -65,7 +65,7 @@ lolo_audio_inline.o: ../src/lolo_audio_inline.S ../src/kconf.h
 	$(CC) $(INCLUDES) $(ASMFLAGS) -c $<
 
 un_minimal_avr.o: ../src/un_minimal_avr.S ../src/kconf.h
-	$(CC) $(INCLUDES) $(ASMFLAGS) -c $<
+	$(CC) $(INCLUDES) $(ASMFLAGS) -DUN_MINIMAL_BAUD_SWITCH=0 -DUN_MINIMAL_SNAPSHOT_RX=0 -c $<
 
 main.o: ../main.c ../src/kconf.h ../src/lolo_assets.h ../src/lolo_types.h ../src/lolo_sd.h ../src/lolo_coproc.h ../src/lolo_audio.h ../src/lolo_render.h ../src/lolo_net.h ../src/un_minimal.h ../src/un_wire.h ../src/lolo_logic.h ../src/lolo_ui.h ../data/generated/lolo_sprites.inc ../data/generated/lolo_sfx.inc
 	$(CC) $(INCLUDES) $(CFLAGS) -c $<

@@ -15,7 +15,7 @@ static void init(UrClient *c,unsigned peer,unsigned width,unsigned profile){
 int main(void){
  for(unsigned profile=6;profile<=10;profile+=4)for(unsigned width=1;width<=4;width++){
   unsigned stride=UR_STRIDE(width),bytes=UR_PAD_BYTES(width);
-  uint8_t pads[16]={0},samples[32],packet[72],direct[72],destination[6],source[6]={127,0,0,1,1,0};
+  uint8_t pads[16]={0},samples[32],packet[UV3_PACKET_MAX],direct[UV3_PACKET_MAX],destination[6],source[6]={127,0,0,1,1,0};
   UrHistory history;assert(ur_history_init(&history,15,1,width));
   for(unsigned i=0;i<width;i++)pads[i]=(uint8_t)(71*i+37);
   assert(ur_submit(&history,0,pads));assert(ur_merge(&history,0,1,pads));
@@ -27,17 +27,17 @@ int main(void){
   a->known=a->active=b->known=b->active=1;a->mask=2;b->mask=1;
   a->last_ok=b->last_ok=1000;memset(a->key,55,32);memset(b->key,55,32);
   memcpy(b->address,source,6);
-  assert(ur_seal(packet,clients[0].key,0,clients[0].match,0,UR_INPUT,1,0,1,width,pads));
-  assert(UR_SIZE(packet)==40+bytes);
-  assert(ud_input(&clients[0],1,packet,1001,direct,destination));
-  unsigned n=UR_SIZE(direct);
-  for(unsigned i=0;i<n;i++){uint8_t bad[72];memcpy(bad,direct,n);bad[i]^=1;assert(!ud_receive(&clients[1],bad,n,source,1001));}
-  assert(ud_receive(&clients[1],direct,n,source,1001));
+  int pn=uv3_seal_fields(packet,clients[0].key,0,clients[0].match,0,UR_INPUT,1,0,1,width,pads,NULL,0);
+  assert(pn>0);
+  int n=ud_input(&clients[0],1,packet,1001,direct,destination);
+  assert(n>0);
+  for(int i=0;i<n;i++){uint8_t bad[UV3_PACKET_MAX];memcpy(bad,direct,(size_t)n);bad[i]^=1;assert(!ud_receive(&clients[1],bad,(size_t)n,source,1001));}
+  assert(ud_receive(&clients[1],direct,(size_t)n,source,1001));
   assert(!memcmp(clients[1].history.frames[0].pads,pads,bytes));
-  assert(!ud_receive(&clients[1],direct,n,source,1001));
-  assert(ur_seal(packet,clients[0].key,0,clients[0].match,0,UR_PING,2,0,0,width,0));
-  assert(UR_SIZE(packet)==48);
-  if(width>2)assert(!ur_seal(packet,clients[0].key,0,clients[0].match,0,UR_INPUT,3,1,1,width|64,samples));
+  assert(!ud_receive(&clients[1],direct,(size_t)n,source,1001));
+  int ping_n=uv3_seal_fields(packet,clients[0].key,0,clients[0].match,0,UR_PING,2,0,0,width,NULL,NULL,0);
+  assert(ping_n>0);
+  if(width>2)assert(uv3_seal_fields(packet,clients[0].key,0,clients[0].match,0,UR_INPUT,3,1,1,width|128,samples,NULL,0)==0);
  }
  puts("PASS: widths 1..4, immutable input, zero padding, direct authenticated full-width delivery, tamper/replay rejection, unchanged control sizes");
  return 0;

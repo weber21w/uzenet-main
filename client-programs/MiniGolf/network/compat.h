@@ -1,1 +1,1 @@
-#define MG_NET_COMPAT 0x4df5de7bUL
+#define MG_NET_COMPAT 0xb2f80463UL

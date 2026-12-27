@@ -4,6 +4,15 @@
 #ifndef UN_MINIMAL_STREAM_EXTENSIONS
 #define UN_MINIMAL_STREAM_EXTENSIONS 0
 #endif
+#ifndef UN_MINIMAL_BAUD_SWITCH
+#define UN_MINIMAL_BAUD_SWITCH 1
+#endif
+#ifndef UN_MINIMAL_SNAPSHOT_RX
+#define UN_MINIMAL_SNAPSHOT_RX 1
+#endif
+#ifndef UN_MINIMAL_CANCEL_RX
+#define UN_MINIMAL_CANCEL_RX 1
+#endif
 /* ESP service opcodes; no network headers needed on the AVR. */
 #define UM_REQUEST 0x30
 #define UM_REPLY 0xb1
