@@ -1,0 +1,25 @@
+# User-provided original ROMs (never commit!)
+roms/
+*.nes
+*.rom
+*.mx1
+*.MX1
+data/*.zip
+
+# Generated assets extracted from user ROMs
+data/generated/
+src/lolo_assets.h
+
+# Build outputs & Python caches
+default/*.o
+default/*.elf
+default/*.hex
+default/*.eep
+default/*.lss
+default/*.map
+default/*.uze
+default/*.DAT
+default/dep/
+data/ADV_LOLO.DAT
+tools/__pycache__/
+*.pyc

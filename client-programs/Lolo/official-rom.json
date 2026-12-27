@@ -1,0 +1,15 @@
+{
+  "id": 133,
+  "room_rom_id": "ADVLOLO1",
+  "build": 2,
+  "title": "Adventures of Lolo Collection",
+  "version": "2026-12-27 build 2",
+  "channel": "official",
+  "category": "games",
+  "file_name": "ADV_LOLO.UZE",
+  "file_size": 174080,
+  "sha256": "89a1225975fbb94d16e9816076bec0ecbdb0127a194ff32d3cd84db0615946c9",
+  "rom_crc": "AB99FFAE",
+  "download_url": "https://uzenet.us/api/roms/133/download",
+  "browser_url": "https://uzenet.us/try/?rom=ADVLOLO1"
+}
