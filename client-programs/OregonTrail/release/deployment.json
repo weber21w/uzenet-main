@@ -1,5 +1,5 @@
 {
-  "status": "PREPARED",
+  "status": "ACTIVE",
   "activated_on": "2026-12-17",
   "rom_sha256": "f5333d306930f3f36d35aa7ee8af73ceb17182c4de5b99d710c4418a77f4be23",
   "rom_bytes": 356864,
@@ -7,7 +7,7 @@
   "build": 2026122701,
   "catalog_id": 54,
   "catalog_download": "https://uzenet.us/api/roms/54/download",
-  "catalog_public_download_verified": false,
+  "catalog_public_download_verified": true,
   "online_service": "uzenet-oregon.service",
   "enabled": true,
   "room_socket_connected": true,
@@ -19,5 +19,14 @@
   "prepared_on": "2026-12-27",
   "website": "https://uzenet.us/downloads/oregontrail-pass91-20261227/",
   "web_emulator": "https://uzenet.us/try/?rom=OREGON85",
-  "online_service_change": "none; existing durable trade state preserved"
+  "online_service_change": "none; existing durable trade state preserved",
+  "published_on": "2026-12-27",
+  "website_public_download_verified": true,
+  "github_public_download_verified": true,
+  "web_emulator_startup": "PASS: actual title rendered; default .UZE HINT shown",
+  "retained_catalog_builds": [
+    2026121603,
+    2026122701
+  ],
+  "service_restarted": false
 }

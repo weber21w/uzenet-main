@@ -26,7 +26,11 @@ Catalog updates retain entry54 and earlier releases. This publication changes
 no online service code and preserves the existing durable trade database.
 The web emulator downloads the same catalog ROM; its engine is maintained
 separately. GitHub publication uses an isolated checkout to preserve unrelated
-local work. Current publication verification is recorded in release metadata.
+local work. Current publication verification is recorded in release metadata. HTTPS checks
+confirmed matching ROM bytes from GitHub release/source, website and catalog.
+The live browser selected Pass91, rendered the corrected title and showed
+SAMPLING: .UZE HINT. The existing trade service retained its PID with zero
+restarts; the catalog retains both builds2026121603 and2026122701.
 
 ## Historical Pass90 publication and initial service activation
 

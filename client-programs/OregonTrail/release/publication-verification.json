@@ -1,0 +1,67 @@
+{
+  "status": "PASS",
+  "rom_sha256": "f5333d306930f3f36d35aa7ee8af73ceb17182c4de5b99d710c4418a77f4be23",
+  "build": 2026122701,
+  "downloads": {
+    "website": {
+      "url": "https://uzenet.us/downloads/oregontrail-pass91-20261227/OREGON85.UZE",
+      "sha256": "f5333d306930f3f36d35aa7ee8af73ceb17182c4de5b99d710c4418a77f4be23",
+      "size": 356864,
+      "status": "PASS"
+    },
+    "catalog": {
+      "url": "https://uzenet.us/api/roms/54/download",
+      "sha256": "f5333d306930f3f36d35aa7ee8af73ceb17182c4de5b99d710c4418a77f4be23",
+      "size": 356864,
+      "status": "PASS"
+    },
+    "github_release": {
+      "url": "https://github.com/weber21w/uzenet-main/releases/download/oregontrail-latest/OREGON85.UZE",
+      "sha256": "f5333d306930f3f36d35aa7ee8af73ceb17182c4de5b99d710c4418a77f4be23",
+      "size": 356864,
+      "status": "PASS"
+    },
+    "github_source": {
+      "url": "https://raw.githubusercontent.com/weber21w/uzenet-main/main/client-programs/OregonTrail/release/OREGON85.UZE",
+      "sha256": "f5333d306930f3f36d35aa7ee8af73ceb17182c4de5b99d710c4418a77f4be23",
+      "size": 356864,
+      "status": "PASS"
+    }
+  },
+  "catalog": {
+    "id": 54,
+    "room_rom_id": "OREGON85",
+    "build": 2026122701,
+    "version": "Pass91",
+    "sha256": "f5333d306930f3f36d35aa7ee8af73ceb17182c4de5b99d710c4418a77f4be23",
+    "channel": "experimental",
+    "category": "games"
+  },
+  "downloads_card": "PASS",
+  "browser": {
+    "status": "PASS",
+    "url": "https://uzenet.us/try/?rom=OREGON85",
+    "selectedLibrary": "The Oregon Trail \u2014 Pass91 (0.3 MiB)",
+    "loadedFile": "OREGON85.UZE",
+    "titleRendered": true,
+    "option4Aligned": true,
+    "samplingDisplayed": ".UZE HINT",
+    "renderPathDisplayed": "POTATO",
+    "source": "Observed live public browser UI",
+    "scope": "Catalog selection, actual title startup and displayed default sampling setting; no full browser playthrough or network trade test."
+  },
+  "published_on": "2026-12-27",
+  "source_import_commit": "9b01f033aa5406ff5d77ebf5271dab00ee6d575c",
+  "retained_catalog_builds": [
+    2026121603,
+    2026122701
+  ],
+  "trading_service": {
+    "active": true,
+    "pid_before": 680768,
+    "pid_after": 680768,
+    "restarts": 0,
+    "trade_database_reset": false
+  },
+  "catalog_backup_mode": "0600"
+}

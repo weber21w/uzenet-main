@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "url": "https://uzenet.us/try/?rom=OREGON85",
+  "selectedLibrary": "The Oregon Trail — Pass91 (0.3 MiB)",
+  "loadedFile": "OREGON85.UZE",
+  "titleRendered": true,
+  "option4Aligned": true,
+  "samplingDisplayed": ".UZE HINT",
+  "renderPathDisplayed": "POTATO",
+  "source": "Observed live public browser UI",
+  "scope": "Catalog selection, actual title startup and displayed default sampling setting; no full browser playthrough or network trade test."
+}

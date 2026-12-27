@@ -27,5 +27,7 @@
   "ui_style_evidence": "ui-style-verification.json",
   "title_alignment_evidence": "title-indent-verification.json",
   "prior_gameplay_evidence": "pass90-hunting-validation.json",
-  "scope": "Current build preflight, budgets, container integrity and latest-emulator title/hint/chapter handoffs. Earlier UI and gameplay evidence retains its original ROM hashes. Whole-game exhaustive equivalence, physical hardware, analog colors and exact raster timing are not certified."
+  "scope": "Current build preflight, budgets, container integrity and latest-emulator title/hint/chapter handoffs. Earlier UI and gameplay evidence retains its original ROM hashes. Whole-game exhaustive equivalence, physical hardware, analog colors and exact raster timing are not certified.",
+  "publication_verification": "publication-verification.json",
+  "web_emulator_startup": "PASS: current catalog selection, actual title and .UZE HINT in live browser UI"
 }
