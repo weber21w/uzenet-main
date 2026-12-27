@@ -38,25 +38,14 @@ def main():
             glyph=font[(ord(ch)-32)*8:(ord(ch)-31)*8]
             assert all(raw[(y+j)*40+x+i]==(~v&127)for j,v in enumerate(glyph)),(name,x+i,y,ch)
         checks.append(name+': inverse '+text)
-    for name,x,y in [('top_ten',6,21),('top_ten',19,21),('top_ten',32,21),
-                     ('points_health',2,82),('points_health',22,82),
-                     ('points_resources',2,66),('points_resources',24,66)]:
-        assert hgr(name)[y*40+x]==127,(name,x,y,'white heading fill')
-        checks.append(f'{name}: solid white heading at{x},{y}')
+    for x,y in [(6,21),(19,21),(32,21)]:
+        assert hgr('top_ten')[y*40+x]==127
     for x,y,text in [(6,23,'Name'),(19,23,'Points'),(32,23,'Rating')]:inverse_text('top_ten',x,y,text)
-    for name,x,y,text in [('points_health',2,84,'Health of'),('points_health',23,84,'Points per'),
-                          ('points_resources',2,68,'Resources of'),('points_resources',24,68,'Points per')]:inverse_text(name,x,y,text)
-    raw=hgr('learn_6')
-    for bx,phase,odd,color in [(4,1,1,'orange'),(13,0,1,'green'),(22,1,0,'blue'),(31,0,0,'violet')]:
-        for y in range(114,144):
-            for x in range(bx,bx+7):
-                expected=(42 if (x&1)^odd else 85)|(128 if phase else 0)
-                assert raw[y*40+x]==expected,(color,x,y,raw[y*40+x],expected)
-        checks.append('monitor swatch: '+color)
-    raw=hgr('pace_info')
-    for x,y,w in [(1,20,6),(1,60,9),(1,120,8)]:
-        assert all(raw[y*40+b]==(0xaa if b&1 else 0xd5)for b in range(x,x+w)),('blue underline',y)
-        checks.append(f'pace info: blue underline at{y}')
+    pages=json.loads((ROOT/'data/runtime/menu_pages/manifest.json').read_text())['pages']
+    for page in pages:
+        original=(ROOT/'data/runtime/menu_pages'/(page['name']+'.hgr')).read_bytes()
+        assert hgr(page['name'])==original,(page['name'],'static source layout differs')
+        checks.append(page['name']+': all7680 original HGR bytes, including wrapping and colors')
     raw=hgr('general_store')
     for y in (5,47,100):
         # Item rows use nine-line spacing and no longer overwrite the rule.
@@ -119,9 +108,12 @@ def main():
     report=dict(status='PASS',audited_rom_sha256=capture['rom_sha256'],
         intended_color_and_inverse_checks=len(checks),checks=checks,original_core_white_panel_checks=source,
         source_style_rules=source_rules,captured_menu_screens=len(capture['scenes']),terminal_style_screens=len(score_capture['style_capture_files']),
+        exact_static_menu_pages=len(pages),
+        startup_menu_programming_or_spm_hits=capture['startup_menu_programming_or_spm_hits'],
+        startup_menu_flash_eeprom_unchanged=capture['startup_menu_flash_eeprom_unchanged'],
         resident_menu_programming_or_spm_hits=capture['resident_menu_programming_or_spm_hits'],
         resident_menu_flash_eeprom_unchanged=capture['resident_menu_flash_eeprom_unchanged'],
-        scope='Actual AVR HGR bytes and original emulator normal/inverse panels; intended color classes and restored source keyboard bitmap. Excludes RGB fringes, timing, exact geometry and all-game branch coverage.')
+        scope='Actual AVR HGR bytes and original emulator normal/inverse panels; intended color classes and restored source keyboard bitmap. All11 static information layouts are source-byte-exact. Other geometry, RGB fringes, timing and all-game branch coverage are excluded.')
     (OUT/'verification.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
 
 if __name__=='__main__':main()

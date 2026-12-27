@@ -98,32 +98,26 @@ one exact shared implementation.
 
 ## Menu / informational presentation
 
-### A005 — learn/points/occupation line wrapping and geometry — CAPTURE
+### A005 — static information wrapping and geometry — VERIFIED / DYNAMIC OPEN
 
-[Pass 91](UI_STYLE_AUDIT.md) verifies the sampled normal/inverse panels and
-intended colors, and corrects table fills, status numerals, arrival/score text
-modes and the distinction between MENU and WIN Top Ten headings. This closes
-those documented color defects, not all text geometry or structural dialogs.
+Pass93 displays source-exact HGR pages for Learn1..7, points-earned1..3 and the
+occupation explanation. All84,480 bytes match the original input-only capture
+in the actual AVR framebuffer. These pages live in the appended cold payload
+and use the resident reader/decoder; complete startup and journey menu tours
+preserve FLASH/EEPROM with zero programming/SPM hits. Existing line-set fallbacks
+remain for read errors. Dynamic occupation selection, naming, Matt/store and
+other generated dialogs still have adapted geometry. See
+[PRESENTATION_POLISH.md](PRESENTATION_POLISH.md).
 
-Text content/order is disk-derived, but several screens were manually wrapped
-and positioned from captures instead of reproducing the exact `DFW/WIND/IN/VSP`
-text flow. This includes portions of:
+Later pass: recover original text-flow primitives for the remaining dynamic
+screens, without changing the accepted rendering/timing exceptions.
 
-- Learn about the trail pages;
-- points-earned pages;
-- occupation-selection presentation;
-- some Matt/store text layouts.
+### A006 — monitor color-adjust swatches — SOURCE BYTES VERIFIED
 
-Later pass: implement enough of the original window/text layout primitives to
-let the recovered BASIC coordinates generate these screens directly.
-
-### A006 — monitor color-adjust swatches — COLORS VERIFIED / GEOMETRY ADAPTED
-
-Pass 91 restores the MENU7410 HCOLOR5/1/6/2 intended orange/green/blue/violet
-classes, source phase bits and global parity. Actual AVR framebuffer checks
-cover every byte of all four fills. Added white outlines are removed. The
-swatch rectangles retain adapted positioning/size; RGB fringes and calibrated
-physical-TV color matching are not asserted.
+Pass93 restores the entire original Learn6 page, including all four MENU7410
+color-adjust rectangles, their positions/sizes and source phase bits. The actual
+AVR framebuffer matches every source byte. Physical-TV calibration and RGB
+fringes remain outside this claim.
 
 ### A007 — Top Ten records and persistence — IMPLEMENTED / PRESENTATION VERIFY
 
@@ -143,10 +137,14 @@ read-only display preserves party/RNG/FLASH/EEPROM and hits no programming/SPM.
 Numeric boundaries are labeled seeds, not complete reachable games. Details:
 `../PASS85_SCORE_RULES.txt` and `tests/build/parity-score85/` from project root.
 
-Original WIN's base-then-multiplied reveal, proportional text geometry and
-progressive printing timing remain presentation work (A005/A012). Pass92 adds full quantities, health/resource descriptions, singular/plural labels
-and cash cents, checked on three actual AVR score/save paths. The port retains
-its single final summary; original reveal/printing geometry remains open.
+Pass92 adds full quantities, health/resource descriptions, singular/plural labels
+and cash cents. Pass93 restores WIN's base-then-multiplied reveal and separate
+acknowledgment gates for carpenter/farmer. Actual AVR checks cover all five
+base/final pages, original totals, exact quantity/description/point/explanation
+glyphs, both input devices and terminal save/rating persistence, with unchanged
+party/RNG/FLASH/EEPROM during display. The1,313-case original numeric oracle
+also covers every base category and source display quantity. Progressive printing
+and exact dynamic score geometry remain presentation work (A012).
 
 
 ## FIRST.IMA / OREGON.IMA artwork

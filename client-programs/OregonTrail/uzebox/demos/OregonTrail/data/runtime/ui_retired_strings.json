@@ -1,0 +1,45 @@
+{
+  "reason": "Unreferenced former hunting text and replaced score multiplier label",
+  "strings": [
+    {
+      "id": "OTSTR_1F7F477D9E",
+      "text": "Space Bar"
+    },
+    {
+      "id": "OTSTR_202199AD7E",
+      "text": "(expert hunters)"
+    },
+    {
+      "id": "OTSTR_2802C25E7B",
+      "text": "Joypad: START walk  D-pad aim  A fire"
+    },
+    {
+      "id": "OTSTR_517908D938",
+      "text": "(novice hunters)"
+    },
+    {
+      "id": "OTSTR_54B261E4DC",
+      "text": "Return Key"
+    },
+    {
+      "id": "OTSTR_826410A0B6",
+      "text": "To fire the rifle"
+    },
+    {
+      "id": "OTSTR_8F50D1626C",
+      "text": "To point the rifle"
+    },
+    {
+      "id": "OTSTR_CD239F40F5",
+      "text": "Arrow Keys"
+    },
+    {
+      "id": "OTSTR_DCBA05B991",
+      "text": "To start or stop walking"
+    },
+    {
+      "id": "OTSTR_82DC36DFF2",
+      "text": "Occupation multiplier:"
+    }
+  ]
+}

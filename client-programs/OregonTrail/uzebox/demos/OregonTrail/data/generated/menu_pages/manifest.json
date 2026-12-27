@@ -1,0 +1,71 @@
+{
+  "pages": [
+    {
+      "name": "learn_1",
+      "length": 3161,
+      "sha256": "c6be1315ee857f897ea0b1610aeb63686dc6ddaea9fda8307752599a0d54f4ed",
+      "hgr_sha256": "72f974e67c9b67de7adfe76a1182598dd544f1ccadcb077e883ba06f6cefcba6"
+    },
+    {
+      "name": "learn_2",
+      "length": 2874,
+      "sha256": "323e5207b85ed8344dfc2b2f7e23a774a057527ce351d79de1e328cb2fcefb33",
+      "hgr_sha256": "a608418dafdc52b3d1a199fea637d80bc14358f781de8553d2ca2a70f6f4fa89"
+    },
+    {
+      "name": "learn_3",
+      "length": 2558,
+      "sha256": "058db58be27b91087d90ead8e0726e6748b39203b62bf61d0bd3c134c1d5adf6",
+      "hgr_sha256": "dabe77a7063ffba05978ebad09db3e5f1fcc23bac932ea737455a5d4a6d0b450"
+    },
+    {
+      "name": "learn_4",
+      "length": 2712,
+      "sha256": "10b4537d225afcdb5f425ae856f0cea2186237153a73ed2cc04e5ed551ef762d",
+      "hgr_sha256": "e70ea5faa2dc294a846598df03a4d2bb9ef60900b4a128f15afd36f7b1498e1d"
+    },
+    {
+      "name": "learn_5",
+      "length": 3257,
+      "sha256": "c3c2ae6ce2963d058fcd0d74f5647d800da7387bd3d9395e66f9a29c27f9da18",
+      "hgr_sha256": "b9c4cd888f75e9680f024593f032fec81d3319c78b040ce5b5981b43180f455d"
+    },
+    {
+      "name": "learn_6",
+      "length": 2314,
+      "sha256": "75b435e7d781651d55ed241362e5e67c010ec44c70358e5e944a168aa97561ae",
+      "hgr_sha256": "486e62371ed254cb583a1ab0fda6cdc5c6f79f3fc5682ac51e225f21650a294e"
+    },
+    {
+      "name": "learn_7",
+      "length": 2206,
+      "sha256": "e19463d0a9c3e9ce8c4667b7e55f9889981b604d4931e09891563a803907759e",
+      "hgr_sha256": "3b867b6337596d9ed089ac06c82f758fa513de01828c08bb4d5098a6521451e0"
+    },
+    {
+      "name": "points_health",
+      "length": 2670,
+      "sha256": "a49bd8229cc9a549a12357de1232af9c94766795175659d21749bbeb916115f9",
+      "hgr_sha256": "ebe95497fc55afcee133bcdce44f406a719c44653edafa8b86c1a5921af1166c"
+    },
+    {
+      "name": "points_resources",
+      "length": 2878,
+      "sha256": "3819dc0039c08c60959ec9c0f118008b8b162c2edace16b9a4eb92b43906fe4a",
+      "hgr_sha256": "d17542fd5da6b23ed3026c16ec55327f9fe303f6aacbb20e07f2f0f206463990"
+    },
+    {
+      "name": "points_occupation",
+      "length": 3065,
+      "sha256": "9d555e54c573dba9815b4a3fe181ced783e89c32dfb73d7f8bedc3e03216ba77",
+      "hgr_sha256": "af12fb5f74a53c722f02aef64f9779c3f98b514e42cba77599bef886ceee5d8a"
+    },
+    {
+      "name": "occupation_info",
+      "length": 3332,
+      "sha256": "78ca65ed2a330e623d75982e14e7e1c4fa0949b4f610dae94b71e95ab9ebe596",
+      "hgr_sha256": "8d2d0e64c892d1cd22b463dafc5c42925269e695cf3da667f3b73a12b55dde0d"
+    }
+  ],
+  "total_bytes": 31027
+}

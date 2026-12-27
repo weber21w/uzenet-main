@@ -18,6 +18,10 @@ void OregonRaftPrepare(OregonRaftState *raft,OregonPartyState *party);
 void OregonRaftSteer(OregonRaftState *raft,int8_t key);
 void OregonRaftTick(OregonRaftState *raft,OregonPartyState *party,int8_t key);
 void OregonRaftApplyLoss(OregonPartyState *party,uint8_t type,OregonRaftLoss *loss);
+/* WIN130/140 category quantity; cash stays in native 5-cent units. */
+uint32_t OregonArrivalQuantity(const OregonPartyState *party,uint8_t category);
+/* WIN625 explicit display scale; read-only, never edits occupation. */
+uint32_t OregonArrivalPointsScaled(const OregonPartyState *party,uint8_t category,uint8_t scale);
 /* Final WIN category points, including occupation multiplier. */
 uint32_t OregonArrivalPoints(const OregonPartyState *party,uint8_t category);
 uint32_t OregonArrivalScore(const OregonPartyState *party);

@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "rom_sha256": "cec7309ddf150c154451d735462ae70046a0e709f0446ba737846a1fd7b4deb1",
+  "route_tested_rom_sha256": "758ceeeebea033ec67a25eea6ce69b1ddfd161fcebff36fe937fa133212b7b61",
+  "route_report_sha256": "22da5b566d459f6d1f59a1738e097bd8e5ed714eed10b5125bf888bafa47a1dd",
+  "appended_offset": 61952,
+  "identical_appended_bytes": 329216,
+  "all_embedded_gameplay_programs_and_data_byte_identical": true,
+  "final_change": "Menu executable adds framebuffer clear on failed static-page read/decode; current menu, fault, score/save and hint tests verify final executable.",
+  "scope": "The continuous route ran on the pre-fallback-fix candidate. Its entire appended payload, including both chapter executables, equals the final release. This is explicit evidence reuse, not a claim the final menu program was used for that route."
+}

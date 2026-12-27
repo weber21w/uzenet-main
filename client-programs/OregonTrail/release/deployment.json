@@ -1,32 +1,8 @@
 {
-  "status": "ACTIVE",
-  "published_on": "2026-12-27",
-  "room_rom_id": "OREGON85",
-  "build": 2026122702,
-  "rom_sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
-  "rom_bytes": 359936,
-  "catalog_id": 54,
-  "catalog_download": "https://uzenet.us/api/roms/54/download",
-  "website": "https://uzenet.us/downloads/oregontrail-pass92-20261227/",
-  "web_emulator": "https://uzenet.us/try/?rom=OREGON85",
-  "catalog_public_download_verified": true,
-  "website_public_download_verified": true,
-  "github_public_download_verified": true,
-  "web_emulator_catalog_delivery": "PASS",
-  "web_emulator_interactive_startup": "NOT RUN: no browser surface available in this session",
-  "native_startup_and_hint_checks": "PASS",
-  "retained_catalog_builds": [
-    2026121603,
-    2026122701,
-    2026122702
-  ],
-  "online_service": {
-    "name": "uzenet-oregon.service",
-    "active": true,
-    "pid_before": 680768,
-    "pid_after": 680768,
-    "restarts": 0,
-    "restarted_for_release": false,
-    "trade_database_reset": false
-  }
+  "status": "PREPARED",
+  "build": 2026122703,
+  "rom_sha256": "cec7309ddf150c154451d735462ae70046a0e709f0446ba737846a1fd7b4deb1",
+  "publication": "Final HTTP and service checks are recorded after publishing; this archive preserves the pre-publication source snapshot.",
+  "web_emulator_interactive_startup": "NOT RUN: no browser surface available",
+  "online_service_restart_required": false
 }

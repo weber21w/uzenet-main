@@ -1,13 +1,13 @@
 {
   "room_rom_id": "OREGON85",
-  "build": 2026122702,
+  "build": 2026122703,
   "title": "The Oregon Trail",
-  "version": "Pass92",
+  "version": "Pass93",
   "file_name": "OREGON85.UZE",
-  "file_size": 359936,
-  "sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
+  "file_size": 391168,
+  "sha256": "cec7309ddf150c154451d735462ae70046a0e709f0446ba737846a1fd7b4deb1",
   "description": "Apple II Oregon Trail port for Uzebox with resident hunting and single-file assets. Keyboard and joypad controls; optional Uzenet travelers and confirmed trading.",
-  "release_notes": "Pass92 restores the original hunting instruction page and rifle, keeps river pictures behind wrapped results, expands score quantities/health/resource/cash labels, and fixes store row overlap. Full preflight and current AVR menu, river, score/save, repeated-hunting and chapter/hint checks are supplied. Original gameplay rules and accepted raft/hunting timing are unchanged. Copy only OREGON85.UZE to SD root; requires128 KiB SPI RAM. Repeatable gameplay stays resident; optional online trading retains exact dual confirmation and disconnect recovery. Physical hardware and exhaustive histories remain unverified.",
+  "release_notes": "Pass93 restores every source HGR byte of eleven Learn, points-earned and occupation-explanation pages. The score screen restores base points, the carpenter/farmer multiplier explanation and separate acknowledgments before final points. Original numeric fixtures and current AVR page/input/save/residency checks are supplied. All programs and assets remain in one OREGON85.UZE; repeatable gameplay never reflashes. Accepted raft/hunting timing is unchanged. Requires128 KiB SPI RAM; physical hardware and exhaustive histories remain unverified.",
   "catalog_id": 54,
   "catalog_download": "https://uzenet.us/api/roms/54/download",
   "online_service_active": true

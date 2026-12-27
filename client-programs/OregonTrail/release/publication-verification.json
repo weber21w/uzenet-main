@@ -1,65 +1,8 @@
 {
-  "status": "PASS",
-  "build": 2026122702,
-  "rom_sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
-  "downloads": {
-    "website": {
-      "status": "PASS",
-      "url": "https://uzenet.us/downloads/oregontrail-pass92-20261227/OREGON85.UZE",
-      "sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
-      "bytes": 359936
-    },
-    "catalog": {
-      "status": "PASS",
-      "url": "https://uzenet.us/api/roms/54/download",
-      "sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
-      "bytes": 359936
-    },
-    "github_release": {
-      "status": "PASS",
-      "url": "https://github.com/weber21w/uzenet-main/releases/download/oregontrail-latest/OREGON85.UZE",
-      "sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
-      "bytes": 359936
-    },
-    "github_source": {
-      "status": "PASS",
-      "url": "https://raw.githubusercontent.com/weber21w/uzenet-main/main/client-programs/OregonTrail/release/OREGON85.UZE",
-      "sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
-      "bytes": 359936
-    }
-  },
-  "catalog": {
-    "id": 54,
-    "room_rom_id": "OREGON85",
-    "build": 2026122702,
-    "version": "Pass92",
-    "sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
-    "channel": "experimental",
-    "category": "games"
-  },
-  "downloads_card": "PASS",
-  "web_emulator": {
-    "catalog_and_rom_delivery": "PASS",
-    "loader_uses_current_catalog": true,
-    "loader_checks_rom_sha256": true,
-    "interactive_browser_startup": "NOT RUN: no browser surface available in this session",
-    "native_same_rom_startup_and_hints": "PASS"
-  },
-  "published_on": "2026-12-27",
-  "source_code_commit": "70967a9c2f224517a43b96116f120cbfd57198b1",
-  "retained_catalog_builds": [
-    2026121603,
-    2026122701,
-    2026122702
-  ],
-  "catalog_backup_mode": "0600",
-  "online_service": {
-    "name": "uzenet-oregon.service",
-    "active": true,
-    "pid_before": 680768,
-    "pid_after": 680768,
-    "restarts": 0,
-    "restarted_for_release": false,
-    "trade_database_reset": false
-  }
+  "status": "PREPARED",
+  "build": 2026122703,
+  "rom_sha256": "cec7309ddf150c154451d735462ae70046a0e709f0446ba737846a1fd7b4deb1",
+  "publication": "Final HTTP and service checks are recorded after publishing; this archive preserves the pre-publication source snapshot.",
+  "web_emulator_interactive_startup": "NOT RUN: no browser surface available",
+  "online_service_restart_required": false
 }

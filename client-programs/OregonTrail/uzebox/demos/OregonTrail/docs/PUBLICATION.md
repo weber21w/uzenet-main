@@ -1,4 +1,25 @@
-# Oregon Trail release publication
+# Oregon Trail Pass93 publication preparation
+
+Build2026122703 restores eleven original static information pages and the
+base-points → occupation-multiplier score reveal. The single padded ROM is
+391,168 bytes, SHA256
+cec7309ddf150c154451d735462ae70046a0e709f0446ba737846a1fd7b4deb1.
+The release archive is built from this snapshot; publication results are
+recorded separately after deployment. Only OREGON85.UZE is required on SD.
+Repeatable gameplay stays resident and the trade service requires no changes.
+
+Current evidence covers all84,480 static page bytes,1,313 original numeric
+cases, all five actual AVR score pages, both confirmation devices, terminal
+saves/ratings, resident menu/Back behavior and the deliberately corrupted-asset
+fallback. The continuous TAS route reaches Oregon with1,798 points and12
+landmark art/music checks. It used the candidate before the four-byte menu
+fallback fix; all329,216 appended gameplay/data bytes equal the final release.
+Both hashes and that precise evidence reuse are recorded. Current native
+hint/chapter checks pass. A fresh browser UI smoke test is unavailable because
+the browser inventory is empty; HTTP catalog delivery is checked separately.
+Physical hardware and exhaustive histories remain open.
+
+# Historical Pass92 publication
 
 Published2026-12-27: Pass92 build2026122702 is available at the existing three destinations:
 

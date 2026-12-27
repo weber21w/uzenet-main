@@ -141,6 +141,7 @@ generated:
 	python3 ../tools/build_raft_audio.py
 	python3 ../tools/build_raft_graphics_work.py
 	python3 ../tools/build_store_art.py
+	python3 ../tools/build_menu_pages.py
 	python3 ../tools/build_runtime_blob.py --root ..
 	python3 ../tools/build_runtime_cache.py ../reference/extracted/side1 ../data/generated ../data/generated/sd --side2 ../reference/extracted/side2
 	python3 ../tools/bin_to_progmem.py $(SCENE_FILE) ../data/generated/landmarks/test_scene_progmem.inc --symbol=test_scene_hgr

@@ -1,4 +1,57 @@
-# Presentation polish — Pass92
+# Presentation polish — Pass93
+
+Build2026122703 restores all eleven static information pages from unmodified
+original-emulator captures: seven Learn pages, three points-earned pages and
+the occupation explanation. Every7,680-byte HGR page is preserved, including
+original wrapping, spacing, headings and color-adjust swatches. Source frame,
+RAM and HGR hashes live in data/runtime/menu_pages/manifest.json. The occupation
+explanation is held unchanged at source frames9240 and9360;9360 supplies its
+recorded RAM snapshot. The dynamic occupation selector and other input screens
+remain adaptations.
+
+The pages compress to31,027 bytes in the cold portion of the same appended
+payload. The existing resident SD reader and MECC PCK decoder display them;
+none loads a new program. Existing line sets remain as read-error fallbacks.
+The actual AVR menu tour checks all84,480 source bytes and guards programming/
+SPM entry points, while comparing complete FLASH and EEPROM before and after
+startup and journey information/menu tours.
+
+The score page now follows WIN610..630: show base category points and total,
+explain doubled carpenter or tripled farmer points, wait for acknowledgment,
+then show the multiplied category points and total. Bankers have one score
+page. The explanation remains on the final page, as in the original. A second
+acknowledgment returns to the existing terminal score/name path. Displaying a
+base score never edits party occupation, inventory or RNG. The score APIs share
+quantity and scaled-category arithmetic to fit the resident raft program.
+
+Original END/WIN fixtures verify1,313 cases,10,504 base category values,10,504
+final values and10,504 display quantities, including serializer rounding,
+half oxen, all occupations, health classes and rating boundaries. Actual AVR
+checks observe numeric draw arguments and every quantity, description, point,
+total and occupation-explanation glyph across all five score pages. Idle checks
+verify separate confirmation gates; joypad starts the base page and keyboard
+Space requests the multiplied page. The final records and ratings are checked
+in EEPROM after name entry. FLASH/EEPROM and full party/RNG remain unchanged
+through score display; only the existing terminal save writes EEPROM.
+
+Release size:391,168 bytes. Menu45,700/61,440; journey61,348/61,440 (92 free);
+raft61,268/61,440 (172 free). Static SRAM remains2,560/2,816/3,072. Resident
+cache uses65,420 bytes, padded to65,536. Removing189 bytes of already-unused
+hunting/old multiplier strings makes room for the explanation text. The retired
+IDs are recorded in data/runtime/ui_retired_strings.json. Requires128 KiB SPI
+RAM; only OREGON85.UZE is required on SD. SHA256:
+cec7309ddf150c154451d735462ae70046a0e709f0446ba737846a1fd7b4deb1.
+
+## Limits
+
+This closes the listed static-page geometry and score reveal differences.
+Original progressive printing, other dynamic menu geometry, physical hardware,
+two physical online consoles and arbitrary gameplay histories remain unverified.
+Accepted raft and hunting display timing, renderer fringes and analog colors
+are unchanged. These visual comparisons do not establish exhaustive rule parity.
+The prior river/hunting improvements and their scoped evidence are below.
+
+## Historical Pass92
 
 Build2026122702 restores the complete original hunting instruction page,
 including its rifle artwork and text geometry. The static7,680-byte HGR page

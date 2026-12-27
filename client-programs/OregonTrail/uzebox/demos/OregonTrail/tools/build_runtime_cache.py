@@ -23,6 +23,10 @@ def main():
     boot_title=a.generated/'startup/MECC_TITLE_EXACT.hgr'
     if not boot_title.exists(): raise SystemExit(f'missing {boot_title}')
     cold_entries.append(dict(name='BOOT_TITLE_HGR',path=boot_title,source='data/generated/startup/MECC_TITLE_EXACT.hgr'))
+    menu_manifest=json.loads((a.generated/'menu_pages/manifest.json').read_text())
+    for page in menu_manifest['pages']:
+        name=page['name'];p=a.generated/f'menu_pages/{name}.pck'
+        cold_entries.append(dict(name='UI_'+name.upper()+'_PCK',path=p,source=f'data/generated/menu_pages/{name}.pck'))
     for name,rel in DERIVED:
         p=a.generated/rel
         if not p.exists(): raise SystemExit(f'missing {p}')

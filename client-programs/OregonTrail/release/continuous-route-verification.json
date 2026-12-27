@@ -1,5 +1,5 @@
 {
-  "rom_sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
+  "rom_sha256": "758ceeeebea033ec67a25eea6ce69b1ddfd161fcebff36fe937fa133212b7b61",
   "original_baseline_sha256": "a6f348a32af46e3de0dc1a24ee4e879bf9ba042b7e0bdb1c946095978e19ae7f",
   "scope": "Continuous observed-route semantic checkpoints from one departure seed through Oregon; no frame-synchronous movie replay or general branch equivalence",
   "sd_input_files": [
