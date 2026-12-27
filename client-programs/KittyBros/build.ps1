@@ -1,6 +1,6 @@
 param([string]$AvrBin = 'C:\Program Files (x86)\Atmel\Studio\7.0\toolchain\avr8\avr8-gnu-toolchain\bin',
       [string]$Python = 'python',
-      [string]$UzenetFirmware = '../../../uzenet-master/custom-firmware',
+      [string]$UzenetFirmware = 'vendor/uzenet',
       [string]$OutputDirectory = 'default',
       [switch]$FourCatRenderTest,
       [switch]$ParityOnly)
@@ -19,7 +19,11 @@ try {
     if($LASTEXITCODE -ne 0) { throw 'Packed asset generation failed' }
     & $Python tools/generate_net_compat.py
     if($LASTEXITCODE -ne 0) { throw 'Network compatibility generation failed' }
-    foreach($source in @('KittyBros.c','../../kernel/uzeboxCore.c','../../kernel/uzeboxVideoEngine.c','../../kernel/uzeboxVideoEngineCore.s','../../kernel/uzeboxSoundEngineCore.s','kitty_network.c','kitty_roster.c','kitty_drop.c','kitty_link.c',(Join-Path $UzenetFirmware 'client/un_pad.c'),(Join-Path $UzenetFirmware 'client/un_minimal_avr.S'))) {
+    & $Python tools/prepare_sound_core.py ../../kernel/uzeboxSoundEngineCore.s "$OutputDirectory/kitty_sound_core.s"
+    if($LASTEXITCODE -ne 0) { throw 'Inline mixer preparation failed' }
+    & $Python tests/test_net_compat.py
+    if($LASTEXITCODE -ne 0) { throw 'Network compatibility regression failed' }
+    foreach($source in @('KittyBros.c','../../kernel/uzeboxCore.c','../../kernel/uzeboxVideoEngine.c','../../kernel/uzeboxVideoEngineCore.s',"$OutputDirectory/kitty_sound_core.s",'kitty_network.c','kitty_roster.c','kitty_drop.c','kitty_link.c',(Join-Path $UzenetFirmware 'client/un_pad.c'),(Join-Path $UzenetFirmware 'client/un_minimal_avr.S'))) {
         $object=$OutputDirectory+'/'+[IO.Path]::GetFileNameWithoutExtension($source)+'.o'
         $extra=@(); if($source.EndsWith('.s')) { $extra=@('-x','assembler-with-cpp') }
         if($source -eq 'KittyBros.c' -or $source -eq 'kitty_network.c' -or $source -eq 'kitty_roster.c' -or $source -eq 'kitty_drop.c' -or $source -eq 'kitty_link.c') { $extra+='-fstack-usage' }

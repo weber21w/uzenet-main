@@ -13,8 +13,8 @@ SIZE = avr-size
 KERNEL_DIR ?= ../../../kernel
 PACKROM ?= ../../../tools/packrom/packrom
 INFO = ../gameinfo.properties
-UZENET_FIRMWARE ?= ../../../custom-firmware
-PYTHON ?= python3
+UZENET_FIRMWARE ?= ../vendor/uzenet
+PYTHON ?= python
 SPRITE_PARITY_ONLY ?= 0
 
 KERNEL_OPTIONS = -DVIDEO_MODE=13 -DINTRO_LOGO=0 -DSOUND_MIXER=1 -DMUSIC_VSYNC_PROCESS=0 -DSOUND_CHANNEL_5_ENABLE=1
@@ -30,11 +30,13 @@ LDFLAGS = $(COMMON) -Wl,--gc-sections,-Map=$(GAME).map -T $(KERNEL_DIR)/uzebox_l
 OBJECTS = KittyBros.o uzeboxCore.o uzeboxVideoEngine.o uzeboxVideoEngineCore.o uzeboxSoundEngineCore.o
 OBJECTS += kitty_network.o kitty_drop.o kitty_roster.o kitty_link.o un_pad.o un_minimal_avr.o
 
-.PHONY: all clean size rom check-layout
+.PHONY: all clean size rom check-layout check-compat
 all: check-layout $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze size
 rom: $(GAME).uze size
 check-layout: $(TARGET)
 	$(PYTHON) ../tools/check_mode13_layout.py
+check-compat:
+	$(PYTHON) ../tests/test_net_compat.py
 
 KittyBros.o: ../KittyBros.c ../kitty_snapshot.h ../kitty_bot.h ../game.h ../kitty_view.h ../kitty_audio.h ../data/cat_pcm.inc ../data/tiles.inc ../data/net_compat.h Makefile
 	$(CC) $(CFLAGS) -fstack-usage -MF $(@:.o=.d) -c $< -o $@
@@ -46,11 +48,17 @@ kitty_drop.o: ../kitty_drop.c ../kitty_drop.h ../kitty_network.h ../kitty_transp
 	$(CC) $(CFLAGS) -fstack-usage -MF $(@:.o=.d) -c $< -o $@
 kitty_link.o: ../kitty_link.c ../kitty_link.h ../kitty_transport.h ../data/net_compat.h Makefile
 	$(CC) $(CFLAGS) -fstack-usage -MF $(@:.o=.d) -c $< -o $@
+kitty_sound_core.s: $(KERNEL_DIR)/uzeboxSoundEngineCore.s ../kitty_mode13/soundMixerInline.s ../kitty_mode13/SOUND_SOURCE.json ../tools/prepare_sound_core.py
+	$(PYTHON) ../tools/prepare_sound_core.py "$(KERNEL_DIR)/uzeboxSoundEngineCore.s" $@
+kitty_sound_mixer.s: kitty_sound_core.s
+	$(PYTHON) ../tools/prepare_sound_core.py "$(KERNEL_DIR)/uzeboxSoundEngineCore.s" kitty_sound_core.s
+uzeboxSoundEngineCore.o: kitty_sound_core.s kitty_sound_mixer.s Makefile
+	$(CC) $(CFLAGS) -MF $(@:.o=.d) -x assembler-with-cpp -c $< -o $@
 un_pad.o: $(UZENET_FIRMWARE)/client/un_pad.c Makefile
 	$(CC) $(CFLAGS) -MF $(@:.o=.d) -c $< -o $@
 un_minimal_avr.o: $(UZENET_FIRMWARE)/client/un_minimal_avr.S Makefile
 	$(CC) $(CFLAGS) -MF $(@:.o=.d) -x assembler-with-cpp -c $< -o $@
-../data/net_compat.h: ../kitty_roster.c ../kitty_roster.h ../kitty_drop.c ../kitty_drop.h ../kitty_snapshot.h ../kitty_bot.h ../kitty_link.c ../kitty_link.h ../kitty_transport.h ../kitty_audio.h ../data/cat_pcm.inc ../tools/generate_net_compat.py ../game.h ../KittyBros.c ../kitty_view.h ../kitty_network.c ../kitty_network.h ../data/tiles.inc ../kitty_mode13/video.c ../kitty_mode13/video.h ../kitty_mode13/core.s ../kitty_mode13/config.h ../kitty_mode13/span_avr.h
+../data/net_compat.h: ../kitty_roster.c ../kitty_roster.h ../kitty_drop.c ../kitty_drop.h ../kitty_snapshot.h ../kitty_bot.h ../kitty_link.c ../kitty_link.h ../kitty_transport.h ../kitty_audio.h ../data/cat_pcm.inc ../tools/generate_net_compat.py ../game.h ../KittyBros.c ../kitty_view.h ../kitty_network.c ../kitty_network.h ../data/tiles.inc ../kitty_mode13/video.c ../kitty_mode13/video.h ../kitty_mode13/core.s ../kitty_mode13/config.h ../kitty_mode13/span_avr.h ../kitty_mode13/soundMixerInline.s ../kitty_mode13/SOUND_SOURCE.json ../tools/prepare_sound_core.py $(wildcard ../vendor/uzenet/client/* ../vendor/uzenet/include/* ../vendor/uzenet/src/*)
 	$(PYTHON) ../tools/generate_net_compat.py
 ../data/tiles.inc: ../tools/generate_assets.py ../kitty_mode13/paletteTable.h ../game.h
 	$(PYTHON) ../tools/generate_assets.py
@@ -69,7 +77,7 @@ $(GAME).eep: $(TARGET)
 	$(OBJCOPY) -O ihex -j .eeprom --set-section-flags=.eeprom=alloc,load --change-section-lma .eeprom=0 --no-change-warnings $< $@
 $(GAME).lss: $(TARGET)
 	$(OBJDUMP) -h -S $< > $@
-$(GAME).uze: $(GAME).hex $(INFO) ../tools/package_assets.py | check-layout
+$(GAME).uze: $(GAME).hex $(INFO) ../tools/package_assets.py | check-layout check-compat
 	$(PYTHON) ../tools/package_assets.py .
 	$(PACKROM) $(GAME).hex $@ $(GAME).properties
 	$(PYTHON) ../tools/package_assets.py . --verify
@@ -78,5 +86,6 @@ size: $(TARGET)
 	$(SIZE) -C --mcu=$(MCU) $<
 clean:
 	$(RM) $(OBJECTS) $(OBJECTS:.o=.d) $(GAME).elf $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze $(GAME).map $(GAME).assets.bin $(GAME).properties
+	$(RM) kitty_sound_core.s kitty_sound_mixer.s
 
 -include $(OBJECTS:.o=.d)

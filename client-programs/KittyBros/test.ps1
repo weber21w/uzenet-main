@@ -1,5 +1,5 @@
 param([string]$Gcc='gcc', [string]$Python='python',
-      [string]$UzenetFirmware='../../../uzenet-master/custom-firmware')
+      [string]$UzenetFirmware='vendor/uzenet')
 $ErrorActionPreference='Stop'
 $savedPath=$env:PATH
 if([IO.Path]::IsPathRooted($Gcc)) { $env:PATH=(Split-Path -Parent $Gcc)+';'+$env:PATH }
@@ -10,6 +10,7 @@ try {
     & $Python tools/generate_cat_audio.py; Check-Exit
     & $Python tools/generate_assets.py; Check-Exit
     & $Python tools/generate_net_compat.py; Check-Exit
+    & $Python tests/test_net_compat.py; Check-Exit
     & $Python tools/reference_check.py; Check-Exit
     $common=@('-std=c99','-Wall','-Wextra','-Werror')
     & $Gcc @common tests/game_test.c -o build/game_test.exe; Check-Exit

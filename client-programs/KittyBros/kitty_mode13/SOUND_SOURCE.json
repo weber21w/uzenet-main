@@ -1,0 +1,5 @@
+{
+  "source": "User-provided Uzebox kernel/soundMixerInline.s",
+  "sha256": "e9d9e4619c144e7125ab3453f9f16b9e14d93ffd937f74c0f110fbda446fa574",
+  "reason": "Preserve the noise divider during equal-cycle padding; use ZH for dummy LPM reads instead of clobbering ZL."
+}
