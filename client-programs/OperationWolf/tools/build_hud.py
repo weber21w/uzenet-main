@@ -44,6 +44,10 @@ def generate():
             ((sms.vram[tile*32+y*4+k]>>(7-x))&1)<<k for k in range(4))]))
             for y in range(8) for x in range(8)))
     assert all(tiles[t][56:]==bytes(8) for t in (46,48,50))
+    emit(tiles)
+    return tiles
+
+def emit(tiles,out=OUT):
     rows=[];indices=[]
     for tile in tiles:
         for y in range(8):
@@ -51,16 +55,16 @@ def generate():
             if row not in rows:rows.append(row)
             indices.append(rows.index(row))
     assert len(rows)<=256
-    (OUT/'hud_tiles.bin').write_bytes(b''.join(tiles))
-    (OUT/'hud_indices.bin').write_bytes(bytes(indices))
-    (OUT/'hud_rows.bin').write_bytes(b''.join(rows))
-    (OUT/'hud-icons.json').write_text(json.dumps({'source_rom_sha256':hashlib.sha256(ROM.read_bytes()).hexdigest(),
-        'source_tiles':list(source_tiles),'icon_tile_ids':[45,47,49],'icon_size':[8,16],
+    (out/'hud_tiles.bin').write_bytes(b''.join(tiles))
+    (out/'hud_indices.bin').write_bytes(bytes(indices))
+    (out/'hud_rows.bin').write_bytes(b''.join(rows))
+    (out/'hud-icons.json').write_text(json.dumps({'source_rom_sha256':hashlib.sha256((ROOT/'assets/Operation Wolf (U) [!].sms').read_bytes()).hexdigest(),
+        'source_tiles':[0x197,0x198,0x195,0x196,0x193,0x194],'icon_tile_ids':[45,47,49],'icon_size':[8,16],
         'bottom_icon_row_black':True,'unique_dac_rows':len(rows),'tile_count':len(tiles)},indent=2)+'\n')
     text=['.section .progmem.wolf_hud,"a",@progbits','.balign 256',
         '.global wolf_hud_rows,wolf_hud_indices','wolf_hud_rows:']
     for row in rows:text.append('.byte '+','.join(map(str,row)))
     text.append('wolf_hud_indices:')
     for i in range(0,len(indices),8):text.append('.byte '+','.join(map(str,indices[i:i+8])))
-    (OUT/'hud_data.s').write_text('\n'.join(text)+'\n')
+    (out/'hud_data.s').write_text('\n'.join(text)+'\n')
 if __name__=='__main__':generate()

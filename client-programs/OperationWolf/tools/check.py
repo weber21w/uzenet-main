@@ -15,7 +15,7 @@ def symbols():
 class Emulator:
     def __init__(self,folder,extra_config='',realtime=False):
         folder.mkdir(parents=True,exist_ok=True);self.folder=folder
-        shutil.copy2(ROOT/'default/OPWOLF.UZE',folder/'OPWOLF.UZE')
+        shutil.copy2(Path(os.environ.get('OPWOLF_ROM',str(ROOT/'default/OPWOLF.UZE'))),folder/'OPWOLF.UZE')
         with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
         (folder/'config.cfg').write_text(extra_config+f'\nApiServer=1\nApiServerPort={port}\nRenderPath=3\nFrameRateLimiter={1 if realtime else 0}\nSpiRamPagesMode=3\nResidentBootloader=0\n')
         local=ROOT/'build/emulator/cuzebox'

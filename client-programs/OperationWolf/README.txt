@@ -33,6 +33,13 @@ defeated co-op player. This is a requested balance change. The original SMS
 partial recovery remains in the reference core for comparisons; enemy damage,
 ammunition, quotas and timing during a mission are unchanged.
 
+v0.9.2 updates the shared Uzenet client, warm baud handoff and session reuse,
+fixes UART servicing during vertical sync and preserves the renderer zero
+register. SPI instruction timing and atomic flow-control windows are checked
+against the linked binary. Physical receive/CS timing remains unqualified.
+A root-only FAT filename lookup saves 354 flash bytes without adding combat
+work, retaining FAT16/FAT32 and the single embedded-asset UZE.
+
 The release targets a fixed 30 pictures per second, with aiming and cursors
 at 60 Hz. Hash-matched reports in verification/ record the release's measured
 AVR-emulator budgets; build/port contains fresh local runs. Publication is
@@ -54,8 +61,11 @@ these same gameplay events. Audio is presentation state, not network state.
 
 The four-voice synthesizer is Contra's small DDS mixer adapted to share
 HSYNC with the fixed-cost UART. Noise runs before the sync edge. Exact
-HSYNC/EQ edge and return budgets are tested across noise branches. Pulse
-and triangle are synthesized at scanline rate; noise above that sample rate
+HSYNC/EQ edge and return budgets are tested across noise branches.
+The UART continues through vertical sync to prevent hardware RX overrun.
+Its local 66-cycle service restores r1 before cursor and ROM-HUD math;
+nonzero ring indices are included in the DAC and linked-branch fixtures.
+Pulse and triangle are synthesized at scanline rate; noise above that sample rate
 is clamped. This is not cycle-accurate NES APU emulation. SFX channels take
 priority over music; a new effect replaces the active effect stream, so
 overlapping effects can end earlier than in the NES driver. Original NES
@@ -191,7 +201,17 @@ either joypad; a two-second mouse chord does the same. Speed changes never
 switch modes. Online settings travel with confirmed absolute aim inputs.
 NET WAIT / NET PLAY / NET ERROR show the connection state. Compatible custom
 UART-v4 module firmware, saved Wi-Fi/TLS settings and provisioning are needed.
-UART runs at 115200 baud with open-drain PA7 flow control.
+UART gameplay runs at 115200 baud with open-drain PA7 flow control. Startup
+first probes the current UNTool/bootloader handoff at 9600 without resetting
+Wi-Fi, negotiates the game baud and a 12-byte ESP burst cap, and waits for
+the old-baud reply and switch-settle interval. Cold recovery also tries the
+legacy 115200 profile. A temporary TLS NOT_READY response starts a new tagged
+START transaction after 250 ms, within the connection deadline.
+Leaving uses the shared bounded CANCEL/close fence and reuses a successfully
+closed session; a failed close falls back to hardware reset. Audio preparation
+continues while closing. PA7's AVR pull-up is disabled at mode initialization,
+and disabled UART TX idles high so newer firmware does not mistake it for
+a BREAK/reset. UNTool continues to own Wi-Fi, TLS credentials and saved links.
 
 A newly joined online game resets both consoles to the same first-stage state.
 Only confirmed RUN grants advance combat; a missing remote input freezes the
@@ -335,6 +355,13 @@ the header, CRC, flash padding and exact concatenated dependency payload.
 
 Validation
 ----------
+    python3 tools/check_release.py
+
+The release runner executes the complete functional, timing, two-peer and
+original-quota clear suites against one immutable build, with separate logs
+under build/release-checks/<build>/. The staging gate independently validates
+the required hash-matched reports and clean source rebuild. Individual checks:
+
     python3 tools/check_input.py
     python3 tools/check_assembly_input.py
     python3 tools/check_assembly_clear.py
@@ -357,6 +384,9 @@ Validation
     python3 tools/check_cursor.py
     python3 tools/check_sprites.py
     python3 tools/check_network.py
+    python3 tools/check_network_lifecycle.py
+    python3 tools/check_spi_timing.py
+    python3 tools/check_vertical_uart.py
     python3 tools/check_performance.py
     python3 tools/check_campaign_performance.py
     python3 tools/check_endurance.py
@@ -367,12 +397,18 @@ Validation
     python3 tools/check_audio_synthesis.py
     python3 tools/check_audio_combat.py
     python3 tools/check_transition_audio.py
+    python3 tools/check_graphics.py
 
 The project-local emulator includes OpenSSL for private Uzenet tests.
 check_network.py uses two actual AVR instances and private loopback Identity /
 Room services from ../../../uzenet-master. It compares completed native game
 states at matching grants, all five confirmed mission transitions, campaign
-replay, stalled input and leaving a session.
+replay, stalled input, clean cancellation and warm rejoining. By default the
+test uses the current held UNTool link and a 9600-to-115200 baud transition;
+--legacy-link --entry-baud 115200 selects the older autoconnect fixture.
+Startup runs continuously because the real room server must not outpace a
+debugger-paused 9600-baud UART. Wire/lifecycle fixtures separately exercise
+partial transmission, busy close, timeout, fresh START tags and cold fallback.
 No production accounts are involved. check.py isolates controller and frozen
 renderer fixtures; those fixtures are not gameplay performance measurements.
 check_cursor.py checks actual DAC pixels and one cursor update per field while
@@ -397,8 +433,11 @@ Provenance
 ----------
 Video mode and SPI access derive from ../Contra/src/video and spiram.s;
 the offline SMS probe derives from ../RType/tools/capture_sms_vram.py.
-UART-v4 client files derive from ../UfoRace/vendor/uzenet, with hashes in
-vendor/uzenet/snapshot.json. GPL notices are retained in LICENSE and sources.
+UART-v4 client files are pinned to uzenet-main commit
+68aac37a20727ca1359b12779c7e404caea49979, with exact hashes in
+vendor/uzenet/snapshot.json. The cartridge uses its AVR assembly transport
+and shared three-byte lockstep policy. Optional voice, streaming snapshots
+and rollback are not enabled. GPL notices are retained in LICENSE and sources.
 Extracted game artwork remains part of the supplied ROM. Legacy Duck Hunt
 files already present in this directory are unused by this build.
 
@@ -593,3 +632,17 @@ executes real title-to-attract, attract-to-title and title-to-intro SD loads.
 It verifies the muted consumer, quiet-frame publication and zero audio
 underruns across loading and resume. The cartridge adds 32 program bytes and
 no static SRAM for this fix; all runtime assets remain in the single UZE.
+
+Editable artwork
+----------------
+assets/graphics/graphics.png is an optional editable sheet of all stored
+visible bitmap art, with an untouched baseline and full-resolution references.
+See assets/graphics/README.md for its palette and sprite-cell layout.
+
+Build a single-file graphics preview without replacing the default cartridge:
+
+    python3 tools/build.py --graphics assets/graphics --output build/graphics-preview/OPWOLF.UZE
+
+Without --graphics, builds retain the original artwork. The editable sheet is
+never regenerated by a normal build. Edit it at native pixel size and retain
+manifest.json beside it. Only OPWOLF.UZE goes on the runtime SD card.

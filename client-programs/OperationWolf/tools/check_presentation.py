@@ -8,6 +8,7 @@ from check import Emulator,OUT,ROOT,skip_presentation
 from check_campaign_avr import put
 from source_game import SourceGame
 from check_game import Game
+from graphics import active_card
 STRIDE=7680
 
 def main():
@@ -19,7 +20,7 @@ def main():
   a.command(f'SET_INPUT {port} 0 4');a.frames(4)
  def capture(label):a.screenshot(e.folder/(label+'.png'))
  def card_exact(card):
-  data=(ROOT/'assets/presentation/scenes.bin').read_bytes()[(card-1)*STRIDE:card*STRIDE]
+  data=active_card(card)
   pixels=b''.join(a.memory('SPIRAM',r<<9,64)for r in range(112))
   assert pixels==data[:7168],('Presentation artwork',card)
   assert a.memory('SRAM',e.sym['wolf_palette'],16)==data[7168:7184],('Presentation palette',card)

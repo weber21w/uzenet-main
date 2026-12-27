@@ -1,4 +1,4 @@
-.PHONY: all assets check emulator check-network check-performance
+.PHONY: all assets check emulator check-network check-performance check-release
 all:
 	python3 ../tools/build.py
 assets:
@@ -28,6 +28,8 @@ emulator:
 	python3 ../tools/build_emulator.py
 check-network: all
 	python3 ../tools/check_network.py
+check-release: all
+	python3 ../tools/check_release.py
 check-performance: all
 	python3 ../tools/check_performance.py
 	python3 ../tools/check_campaign_performance.py

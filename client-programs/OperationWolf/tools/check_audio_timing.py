@@ -16,12 +16,12 @@ def main():
       a.command('LOGIC_TRACE MASK 4');a.command('LOGIC_TRACE ENABLE');a.command('LOGIC_TRACE CLEAR')
       before=a.command('READ_REGS')['cycle'];a.command('STEP_OUT');a.wait();after=a.command('READ_REGS')['cycle']
       events=a.command('LOGIC_TRACE READ 0 8')['events'];rises=[v['abs_cycle']-before for v in events if v['type']=='SYNC'and v['value']]
-      expected_total=208 if phase==2 else 66 if phase==1 else 14
+      expected_total=208 if phase==2 else 145 if phase==1 else 93
       expected_edges=[129]if phase==2 else [62]if phase==1 else []
       assert after-before==expected_total,(phase,mode,divider,lfsr,after-before)
       assert rises==expected_edges,(phase,mode,divider,lfsr,rises)
       cases.append({'phase':phase,'noise_mode':mode,'divider':divider,'lfsr':lfsr,'total_cycles':after-before,'sync_raise_completion_cycles':rises})
-  report={'status':'passed','uze_sha256':hashlib.sha256((e.folder/'OPWOLF.UZE').read_bytes()).hexdigest(),'cases':cases,'hsync_edge_instruction_cycle':127,'hsync_total_cycles':208,'eq_edge_instruction_cycle':60,'eq_total_cycles':66,'uart_service_cycles':66}
+  report={'status':'passed','uze_sha256':hashlib.sha256((e.folder/'OPWOLF.UZE').read_bytes()).hexdigest(),'cases':cases,'hsync_edge_instruction_cycle':127,'hsync_total_cycles':208,'eq_edge_instruction_cycle':60,'eq_total_cycles':145,'equalization_total_cycles':93,'uart_service_cycles':66,'uart_serviced_during_vertical_sync':True}
   (OUT/'audio-timing-checks.json').write_text(json.dumps(report,indent=2)+'\n');print('Mixer timing passed',len(cases),'cases')
  finally:e.close()
 if __name__=='__main__':main()

@@ -1,0 +1,39 @@
+{
+  "status": "passed",
+  "uze_sha256": "77883d0dda8c5e45aeda6a4ed696769e642185c6193260c4b1ef6d344e3160d0",
+  "cases": 97,
+  "instruction_start_minimum_cycles": {
+    "tx": 18,
+    "rx": 17,
+    "release": 17
+  },
+  "linked_ram_entry_points": [
+    "SpiRamInit",
+    "SpiRamReadInto",
+    "SpiRamReadU8",
+    "SpiRamWriteFrom",
+    "SpiRamWriteU8"
+  ],
+  "events_checked": {
+    "tx": 42236,
+    "rx": 34761,
+    "release": 612
+  },
+  "polled_sd_write_minimum_cycles": 29,
+  "stale_spif_handoff_checked": true,
+  "interrupt_callback_instructions_without_spi": {
+    "field_tick": 845,
+    "WolfAudioTick": 46,
+    "hsync_pulse": 298
+  },
+  "atomic_flow_guard_cases": 8192,
+  "flow_entry_to_sreg_restore_max_cycles": 59,
+  "guarded_timer_window_minimum_cycles_before_compare": 79,
+  "startup_pa7_released_and_tx_idle_high": true,
+  "noise_lfsr_seeded": true,
+  "tx_bound_cycles": 18,
+  "rx_model_bound_cycles": 17,
+  "cs_instruction_start_model_bound_cycles": 17,
+  "hardware_qualified": false,
+  "scope": "Linked AVR RAM initialization, reads, writes, bank wrap and complete bitmap scanout; physical RX/CS limits remain unmeasured"
+}

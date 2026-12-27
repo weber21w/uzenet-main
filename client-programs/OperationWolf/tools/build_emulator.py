@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 ROOT=Path(__file__).resolve().parents[1]
 SOURCE=Path(os.environ.get('CUZEBOX_SOURCE',str(Path(os.environ.get('UZEBOX_ROOT',str(ROOT.parents[1])))/'tools/CUzeboxEX')))
-OUT=ROOT/'build/emulator'
+OUT=Path(os.environ.get('CUZEBOX_OUTPUT',str(ROOT/'build/emulator')))
 
 def main():
     OUT.mkdir(parents=True,exist_ok=True)

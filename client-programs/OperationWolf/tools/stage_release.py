@@ -15,7 +15,7 @@ def main():
  assert uze[61952:]==(OUT/'WOLF.DAT').read_bytes()
  assert b'UZROMID1'+meta['room_rom_id'].encode()+struct.pack('<I',meta['build']) in program
  reports={}
- names=['checks','hybrid-video-checks','raster-checks','cursor-checks','assembly-input-checks',
+ names=['spi-timing-checks','vertical-uart-checks','network-lifecycle-checks','storage-checks','checks','hybrid-video-checks','raster-checks','cursor-checks','assembly-input-checks',
         'campaign-sprite-checks','campaign-avr-checks','campaign-clear-avr-checks','network-checks','endurance-checks','mouse-performance','audio-checks','audio-timing-checks','audio-synthesis-checks','audio-combat-checks','transition-audio-checks','death-debug-checks','warning-reference-checks','presentation-checks','pause-continue-checks','controls-checks','options-checks','attract-checks','ambush-checks','ambush-performance']
  for name in names:
   report=json.loads((OUT/(name+'.json')).read_text())
@@ -85,7 +85,10 @@ def main():
  transition=reports['transition-audio-checks.json']
  assert transition['cold_title_underruns']==0 and [c['card']for c in transition['checks']]==[37,0,1]
  assert all(c['load_consumer_muted']and c['quiet_frame_before_resume']and not c['audio_underruns']for c in transition['checks'])
- assert reports['audio-timing-checks.json']['hsync_total_cycles']==208 and reports['audio-timing-checks.json']['eq_total_cycles']==66
+ assert reports['audio-timing-checks.json']['hsync_total_cycles']==208 and reports['audio-timing-checks.json']['eq_total_cycles']==145
+ assert reports['audio-timing-checks.json']['uart_serviced_during_vertical_sync']
+ assert reports['vertical-uart-checks.json']['zero_register_preserved'] and reports['vertical-uart-checks.json']['nonzero_ring_indices']
+ assert reports['hybrid-video-checks.json']['nonzero_uart_ring_indices']
  assert reports['audio-synthesis-checks.json']['mixed_sample_and_phase_cases']==48
  assert network['completed_gameplay_states_compared']>=500 and len(network['campaign_transitions'])==5
  assert network['online_visible_cadence']['picture_intervals_fields']==2 and network['uart_faults']==[0,0]
@@ -133,7 +136,7 @@ def main():
   'checks':list(reports)}
  (release/'verification.json').write_text(json.dumps(summary,indent=2)+'\n')
  (verify/'release.json').write_text(json.dumps(summary,indent=2)+'\n')
- for name in ('README.txt','official-rom.json'):
+ for name in ('README.txt','official-rom.json','SPI-UZENET-AUDIT.md'):
   shutil.copy2(ROOT/name,release/name);shutil.copy2(ROOT/name,args.source_tree/name)
  shutil.copy2(ROOT/'default/OPWOLF.UZE',release/'OPWOLF.UZE')
  shutil.copy2(OUT/'emulator/combat.png',release/'gameplay.png')
@@ -161,7 +164,7 @@ def main():
 <img src="ambush.png" alt="Both players fighting soldiers on the stationary SMS surprise-attack backdrop">
 <img src="options.png" alt="Native gunsight setup showing independent player speed settings">
 <img src="attract.png" alt="First original SMS attract panel shown using the full 167-line bitmap">
-<p>SHA-256: <code>'''+digest+'''</code></p><p><a href="verification.json">Verification summary</a> &middot; <a href="SHA256SUMS.txt">Checksums</a> &middot; <a href="https://github.com/weber21w/uzenet-main/tree/main/client-programs/OperationWolf">GitHub source</a> &middot; <a href="/roms.html">All downloads</a></p></html>''')
+<p>SHA-256: <code>'''+digest+'''</code></p><p><a href="verification.json">Verification summary</a> &middot; <a href="SPI-UZENET-AUDIT.md">SPI/UART audit</a> &middot; <a href="SHA256SUMS.txt">Checksums</a> &middot; <a href="https://github.com/weber21w/uzenet-main/tree/main/client-programs/OperationWolf">GitHub source</a> &middot; <a href="/roms.html">All downloads</a></p></html>''')
  with tarfile.open(release/'source.tar.gz','w:gz') as archive:
   for path in sorted(args.source_tree.rglob('*')):
    rel=path.relative_to(args.source_tree)

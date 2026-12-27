@@ -28,6 +28,9 @@ def main():
    assert font[code*64:(code+2)*64]==native,('Original 8x16 icon',code)
    assert native[-8:]==bytes(8),'Trimmed icon row is black'
   a.command('VIDEO_BEAM ENABLE')
+  # Empty UART rings can have nonzero indices after earlier traffic. The
+  # ISR must restore r1 before the bitmap cursor and ROM-HUD pointer math.
+  e.write('uart_tx_head',17);e.write('uart_tx_tail',17)
   def go(n):a.command('STEP_INTO');a.command(f'RUN_TO {e.sym[n]//2}');a.wait();return a.command('VIDEO_BEAM READ')
   entry=go('WolfVideo');page=e.read('wolf_hud_front');tiles=a.memory('SRAM',e.sym['wolf_hud1' if page else 'wolf_hud0'],84)
   assert list(tiles[3:12])==[40]*4+[39]+[37]*4,('P1 straight life bar',list(tiles[3:12]))
@@ -77,7 +80,7 @@ def main():
   assert result[:28]==tiles[:28],'Pause preserves both life bars'
   assert all(not any(font[c*64+56:c*64+64]) for c in result[56:84]),'Omitted result row is black'
   assert not e.read('video_misses') and not e.read('wolf_lost_inputs')
-  report={'status':'passed','uze_sha256':hashlib.sha256((OUT/'OPWOLF.UZE').read_bytes()).hexdigest(),'scope':'Frozen DAC and HUD fixtures, not gameplay',
+  report={'status':'passed','uze_sha256':hashlib.sha256((OUT/'OPWOLF.UZE').read_bytes()).hexdigest(),'scope':'Frozen DAC and HUD fixtures, not gameplay','nonzero_uart_ring_indices':True,
    'bitmap_rows':72,'bitmap_physical_lines':144,'hud_physical_lines':23,'hud_tiles':[26,3],'tilemap_stride':28,'total_physical_lines':167,'scanline_clocks':1820,'bitmap_first_pixel':304,'hud_first_pixel':320,'hud_pixel_clocks':list(periods),'separate_resources':True,'both_life_bars_on_same_row':True,'score_only_on_result':True,'original_8x16_resource_icons':True,'omitted_last_row_black':True,'enemy_counters_hidden':True}
   (OUT/'hybrid-video-checks.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
  finally:e.close()

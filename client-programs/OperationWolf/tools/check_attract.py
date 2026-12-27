@@ -4,6 +4,7 @@ Attract panels are presentation artwork, never gameplay or recorded combat.
 """
 import hashlib,json,subprocess
 from check import Emulator,ROOT,OUT
+from graphics import active_card
 
 def card(e):return 0 if e.read('wolf_scene')else e.api.memory('SRAM',e.sym['old_dirty'],1)[0]
 def elapsed(e):return int.from_bytes(e.api.memory('SRAM',e.sym['old_dirty']+4,2),'little')
@@ -35,10 +36,10 @@ def main():
         # period; every panel hold below executes all 256 real UI updates.
         put_elapsed(e,1278);finish();assert card(e)==0 and elapsed(e)==1279
         tick();assert card(e)==37 and elapsed(e)==0
-        payload=(ROOT/'assets/presentation/scenes.bin').read_bytes();panels=[]
+        panels=[]
         for index in range(4):
             expected=37+index;assert card(e)==expected
-            block=payload[(expected-1)*7680:expected*7680]
+            block=active_card(expected)
             pixels=b''.join(a.memory('SPIRAM',row<<9,64)for row in range(112))
             assert pixels==block[:7168]and a.memory('SRAM',e.sym['wolf_palette'],16)==block[7168:7184]
             assert e.read('video_row_base')==0 and e.read('video_row_limit')==168

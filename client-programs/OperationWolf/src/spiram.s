@@ -23,6 +23,13 @@
 **  initialize the SD card (otherwise it will interfere with the SPI RAM, so
 **  doing an SPI init is not sufficient!). The routines assume that the SPI
 **  is set up for a data rate of 14MHz (maximal speed on the UzeBox).
+**
+**  Timing comments below count cycles after the preceding OUT completes.
+**  A named w17 delay therefore gives 18 cycles between OUT instruction starts.
+**  Do not globally relax CALL/JMP here: command/address timing includes them.
+**  Linked instruction timings are checked by tools/check_spi_timing.py.
+**  That check distinguishes transmit acceptance from receive availability
+**  and CS release; it is not physical RX/CS qualification.
 */
 
 

@@ -1,0 +1,13 @@
+{
+  "status": "passed",
+  "uze_sha256": "77883d0dda8c5e45aeda6a4ed696769e642185c6193260c4b1ef6d344e3160d0",
+  "cases": 72,
+  "hsync_cycles": 208,
+  "pre_post_sync_cycles": 145,
+  "equalization_cycles": 93,
+  "hsync_edge_cycle": 127,
+  "pre_post_sync_edge_cycle": 60,
+  "zero_register_preserved": true,
+  "nonzero_ring_indices": true,
+  "scope": "Linked AVR RX/TX/overflow and mixer-branch fixtures; hardware FIFO and complete networking tested separately"
+}

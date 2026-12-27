@@ -7,7 +7,7 @@ from source_game import SourceGame,ROOT
 from sms_reference import sms_color
 from extract_assets import rgb332,dac_rgb,convert
 OUT=ROOT/'build/port'
-def extract_stage(stage):
+def extract_stage(stage,source_dir=None):
     if stage==6:g=SourceGame();g.enter_ambush()
     else:g=SourceGame(stage=stage)
     s=g.sms
@@ -19,6 +19,7 @@ def extract_stage(stage):
     if stage==0:(OUT/'game_initial.h').write_text('static const uint8_t game_initial[] FLASH={'+','.join(map(str,triples))+'};\n')
     g.camera();world=[[0]*512 for _ in range(72)]
     nt=((s.vreg[2]&14)<<10)&0x3fff
+    original=[[0]*1024 for _ in range(144)] if source_dir is not None else None
     def bg(x,y):
         ent=nt+((y//8)*32+(x//8))*2
         lo,hi=s.vram[ent:ent+2];tile=lo|((hi&1)<<8)
@@ -30,12 +31,17 @@ def extract_stage(stage):
     if stage==6:
         # The surprise attack uses a stationary, fully initialized name table.
         for y in range(72):world[y]=[bg(x*2+1,y*2+1) for x in range(128)]*4
+        if original is not None:
+            for y in range(144):original[y]=[bg(x,y)for x in range(256)]*4
     else:
         direction=-1 if stage in (0,4,5) else 1
         for col in range(128):
             cam=(direction*col*8)&65535
             for y in range(72):
                 for x in range(4):world[y][((cam&1023)//2+x)&511]=bg(((cam&255)+x*2+1)&255,y*2+1)
+            if original is not None:
+                for y in range(144):
+                    for x in range(8):original[y][((cam&1023)+x)&1023]=bg(((cam&255)+x)&255,y)
             for _ in range(40):g.camera()
     hud=[[bg(x*2+1,y*2+1) for x in range(128)] for y in range(72,96)]
     source_palette=[rgb332(sms_color(v)) for v in s.cram]
@@ -64,6 +70,22 @@ def extract_stage(stage):
     special=bytearray(normal)
     if stage==1:special[:42*128]=rom[0x1b000:0x1b000+42*128]
     if stage==5:special[:40*128]=rom[0x1c800:0x1c800+40*128]
+    if source_dir is not None:
+        source_dir=Path(source_dir);source_dir.mkdir(parents=True,exist_ok=True)
+        colors=[sms_color(v)for v in s.cram]
+        im=Image.new('RGB',(1024,144));im.putdata([colors[v]for row in original for v in row])
+        im.save(source_dir/f'stage-{stage}-world.png')
+        for name,patterns in zip(('normal','flipped','special'),(normal,flipped,special)):
+            from graphics import sprite_origin
+            im=Image.new('RGBA',(128,128))
+            for sprite in range(128):
+                xx,yy=sprite_origin(sprite)
+                for y in range(16):
+                    tile=sprite*2+y//8;o=tile*32+(y&7)*4
+                    for x in range(8):
+                        ci=sum(((patterns[o+k]>>(7-x))&1)<<k for k in range(4))
+                        im.putpixel((xx*2+x,yy*2+y),(*colors[16+ci],255 if ci else 0))
+            im.save(source_dir/f'stage-{stage}-{name}.png')
     atlas=[]
     for variant,patterns in enumerate((normal,flipped,special)):
         for tile in range(256):

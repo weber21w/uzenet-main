@@ -1,6 +1,6 @@
 /* Four-voice DDS synthesis adapted from Contra's 2a03_inline.s.
  * GPL-3.0-or-later. Noise is scheduled before SYNC to retain our fixed 66-cycle
- * UART service. HSYNC edge 127, return 208; EQ edge 60, return 66.
+ * UART service. HSYNC edge 127, return 208; pre/post EQ edge 60, return 145.
  * No SPI, SD, PCM ring, division, or register conversion in the scanline ISR.
  */
 #include <avr/io.h>
@@ -68,10 +68,16 @@ update_sound:
  rjmp .Lnormal
  WAIT_NOPS 54
  sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
- ret
+.Lvertical_uart:
+ /* Service every full scanline through pre/equalization/post sync too.
+  * A 115200-baud reply can overrun the two-byte hardware FIFO if reception
+  * stops for the whole vertical interval. Save r18 as on the normal path;
+  * run after the fixed sync edge so its phase is unchanged. */
+ push r18
+ rjmp .Lpublish_uart
 .Lnormal:
  sbrs ZL,1
- rjmp .Leq
+ rjmp .Lvertical_uart
  push r18
  /* Measured with the cartridge's actual kernel and SPI scanout: one cycle
   * of padding gives the physical 136-cycle edge and 208-cycle call. */
@@ -207,9 +213,9 @@ update_sound:
 
  sts ApuLastSample,ZL
  sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
+.Lpublish_uart:
  rcall .Luart
  pop r18
-.Leq:
  ret
 .Luart:
 #include "uartFast.s"

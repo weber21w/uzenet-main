@@ -18,7 +18,10 @@ def run(command,**kwargs):
     if p.stderr:print(p.stderr,end='')
     return p.stdout
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('--assets',action='store_true');args=ap.parse_args()
+    ap=argparse.ArgumentParser();ap.add_argument('--assets',action='store_true')
+    ap.add_argument('--graphics',type=Path,help='Import an editable graphics.png + manifest.json directory')
+    ap.add_argument('--output',type=Path,help='Write a preview UZE here instead of replacing default/OPWOLF.UZE')
+    args=ap.parse_args()
     OUT.mkdir(parents=True,exist_ok=True)
     release=json.loads((ROOT/'official-rom.json').read_text())
     assert len(release['room_rom_id'])==8 and 0<release['build']<=0xffffffff
@@ -27,11 +30,12 @@ def main():
     import extract_assets
     generator=hashlib.sha256(b''.join((ROOT/'tools'/p).read_bytes() for p in ('extract_assets.py','sms_reference.py','build_game.py','build_title.py','build_hud.py','source_game.py'))).hexdigest()
     record=json.loads(stamp.read_text()) if stamp.exists() else {}
-    missing=any(not (OUT/name).exists() for name in ('assets.h','WOLF.DAT','game_initial.h','game_sprites.h','game_stages.h'))
+    missing=any(not (OUT/name).exists() for name in ('assets.h','BASE.DAT','game_initial.h','game_sprites.h','game_stages.h'))
     if args.assets or missing or record.get('generator')!=generator or record.get('rom',{}).get('sha256')!=hashlib.sha256(source.read_bytes()).hexdigest():
         record=extract_assets.extract()
         import build_game
         record['game']=build_game.extract();record['generator']=generator
+        shutil.copy2(OUT/'WOLF.DAT',OUT/'BASE.DAT')
         stamp.write_text(json.dumps(record,indent=2)+'\n')
     import lift_game
     lift_game.generate()
@@ -43,7 +47,16 @@ def main():
     audio=build_audio.generate()
     base=record['game']['payload_bytes']
     scenes=(ROOT/'assets/presentation/scenes.bin').read_bytes()
-    payload=(OUT/'WOLF.DAT').read_bytes()[:base]+scenes+(OUT/'AUDIO.DAT').read_bytes()
+    base_data=(OUT/'BASE.DAT').read_bytes()
+    assert len(base_data)==base
+    import graphics
+    graphics.write_stage_atlases(base_data,record['game'])
+    graphics_record=None
+    if args.graphics:
+        base_data,scenes,graphics_record=graphics.apply(args.graphics,base_data,scenes,record['game'])
+    else:
+        (OUT/'graphics-import.json').unlink(missing_ok=True)
+    payload=base_data+scenes+(OUT/'AUDIO.DAT').read_bytes()
     payload+=bytes((-len(payload))%512)
     (OUT/'WOLF.DAT').write_bytes(payload)
     header=(OUT/'assets.h').read_text()
@@ -51,6 +64,9 @@ def main():
     header=re.sub(r'#define OW_ASSET_BYTES \d+UL',f'#define OW_ASSET_BYTES {len(payload)}UL',header)
     header=re.sub(r'^#define OW_(?:(?:DEATH|PRESENT)_OFFSET|PRESENT_CARDS|INTRO_BYTES).*\n','',header,flags=re.M)
     presentation=json.loads((ROOT/'assets/presentation/source.json').read_text())
+    if graphics_record:
+        presentation.update({k:graphics_record[k]for k in ('intro_stream_bytes','intro_max_changed_rows','intro_max_changed_bytes')})
+        presentation['payload_bytes']=len(scenes)
     intro=presentation['intro_stream_bytes']
     cards=presentation['scene_count']
     assert cards==40 and presentation['scene_stride']==7680
@@ -61,7 +77,7 @@ def main():
     compatible=['src/game.h','src/input.h','src/net/network.h',
                 'build/port/game_initial.h','build/port/game_stages.h','build/port/WOLF.DAT','build/port/game_native.inc','build/port/game_rom.inc',
                 'build/port/game_avr.s','build/port/game_avr_data.s','build/port/hud_data.s','src/video/scanout.s','src/video/hud_scanout.s','src/video/videoMode.def.h']
-    compatible += ['src/video/sync_uart.s','build/port/audio_data.s']+[str(p.relative_to(ROOT)) for p in assembly]
+    compatible += ['src/video/sync_uart.s','src/video/uartFast.s','build/port/audio_data.s']+[str(p.relative_to(ROOT)) for p in assembly]
     imported=json.loads((ROOT/'src/asm/reference_import.json').read_text())
     assert imported['api_sha256']==hashlib.sha256((OUT/'game_api.inc').read_bytes()).hexdigest(),'Update assembly world entry indices after changing the core API'
     compatibility=hashlib.sha256(b''.join((ROOT/name).read_bytes() for name in compatible)).digest()[:4]
@@ -77,18 +93,28 @@ def main():
     flags=['-mmcu=atmega644','-Os','-flto','-g','-fno-common','-ffunction-sections','-fdata-sections',
            '-DF_CPU=28636360UL','-DWOLF_ASM=1','-DVIDEO_MODE=0','-DVIDEO_MODE_PATH='+str(ROOT/'src/video'),
            '-DINTRO_LOGO=0','-DNO_EEPROM_FORMAT=1','-DSOUND_MIXER=2','-DNO_CHANNELS=1',
-           '-DAUDIO_OUT_HSYNC_CYCLES=208','-DAUDIO_OUT_VSYNC_CYCLES=66',
+           '-DAUDIO_OUT_HSYNC_CYCLES=208','-DAUDIO_OUT_VSYNC_CYCLES=145',
            '-DCUSTOM_SOUND_MIXER=1','-DUART=3','-DUART_RX_BUFFER_SIZE=128','-DUART_TX_BUFFER_SIZE=32',
            '-DCONTROLLERS_VSYNC_READ=0','-DSNES_MOUSE=0','-DPF_USE_LSEEK=1',
-           '-I'+str(KERNEL),'-I'+str(ROOT/'src'),'-I'+str(ROOT/'vendor/uzenet'),'-I'+str(OUT)]
+           '-I'+str(ROOT/'vendor/petitfatfs'),'-I'+str(KERNEL),'-I'+str(ROOT/'src'),'-I'+str(ROOT/'vendor/uzenet'),'-I'+str(OUT)]
     # Keep kernel state out of the palette's 256-byte-aligned BSS section.
     # Otherwise 25 bytes following the palette consume a second whole page.
     core=OUT/'uzeboxVideoEngineCore.s'
     core.write_text((KERNEL/'uzeboxVideoEngineCore.s').read_text().replace('.section .bss','.section .bss.kernel,"aw",@nobits'))
+    # Fixed-cycle RAM accesses leave SPIF set. Clear the observed status/data
+    # before a polled SD transaction, even with an unpatched external SDK.
+    diskio=OUT/'diskio.c'
+    disk_source=(KERNEL/'petitfatfs/diskio.c').read_text()
+    if '(void)SPSR;' not in disk_source:
+        marker='\tif (cmd & 0x80)'
+        assert disk_source.count(marker)==1,'Review changed SDK SD command entry'
+        disk_source=disk_source.replace(marker,'\t(void)SPSR;\n\t(void)SPDR;\n\n'+marker,1)
+    diskio.write_text(disk_source)
+    flags+=['-I'+str(KERNEL/'petitfatfs')]
     sources=[core,KERNEL/'uzeboxCore.c',KERNEL/'uzeboxVideoEngine.c',
-             ROOT/'src/video/sync_uart.s',KERNEL/'petitfatfs/pff.c',KERNEL/'petitfatfs/diskio.c',
+             ROOT/'src/video/sync_uart.s',ROOT/'vendor/petitfatfs/pff.c',diskio,
              ROOT/'src/spiram.s',
-             ROOT/'vendor/uzenet/un_minimal.c',ROOT/'vendor/uzenet/un_wire.c',ROOT/'vendor/uzenet/un_pad.c',
+             ROOT/'vendor/uzenet/un_minimal_avr.S',ROOT/'vendor/uzenet/un_pad.c',
              *assembly,OUT/'game_avr.s',OUT/'game_avr_data.s',OUT/'hud_data.s',OUT/'audio_data.s']
     assert not any(s.suffix=='.c' and s.is_relative_to(ROOT/'src') for s in sources),'Game runtime must be assembly'
     from relax_foreground import ForegroundRelaxation
@@ -134,21 +160,25 @@ def main():
     assert struct.unpack_from('<I',uze,405)[0]==len(payload)
     identity=b'UZROMID1'+release['room_rom_id'].encode('ascii')+struct.pack('<I',release['build'])
     assert program.count(b'UZROMID1')==1 and identity in program
-    shutil.copy2(OUT/'OPWOLF.UZE',ROOT/'default/OPWOLF.UZE')
+    destination=args.output if args.output else ROOT/'default/OPWOLF.UZE'
+    destination.parent.mkdir(parents=True,exist_ok=True)
+    shutil.copy2(OUT/'OPWOLF.UZE',destination)
     record={'flash_bytes':flash,'static_sram_bytes':sram,'stack_reserve_bytes':4096-sram,
             'foreground_short_calls':len(relaxation.short),
             'dependency_bytes':len(payload),'dependency_offset':61952,'uze_bytes':len(uze),
             'gameplay_compatibility':compatibility.hex(),'official_rom':release,
+            'uzenet_client':json.loads((ROOT/'vendor/uzenet/snapshot.json').read_text()),
             'uze_sha256':hashlib.sha256(uze).hexdigest(),'package_verified':True,'hardware_tested':False,
             'runtime_language':'AVR assembly',
             'game_assembly_modules':[str(s.relative_to(ROOT)) for s in sources if s.suffix.lower()=='.s' and s.is_relative_to(ROOT)],
             'external_c_dependencies':[str(s) for s in sources if s.suffix=='.c'],
             'audio':{'source':'Supplied NES ROM sound driver','embedded_spi_bytes':audio['payload_bytes'],'cue_count':len(audio['cues']),'sequencer_hz':60,'synthesis':'Contra four-voice DDS mixer plus direct DAC bias'},
-            'presentation':json.loads((ROOT/'assets/presentation/source.json').read_text()),
+            'presentation':presentation,'graphics_import':graphics_record,
             'status':'Assembly six-mission campaign with SMS presentation and NES-derived audio; see matching timing reports'}
     (OUT/'build.json').write_text(json.dumps(record,indent=2)+'\n');print(json.dumps(record,indent=2))
     for name in ('checks.json','hybrid-video-checks.json','raster-checks.json','cursor-checks.json','sprite-checks.json',
                  'network-checks.json','game-avr-checks.json','assembly-coop-checks.json','assembly-input-checks.json','assembly-clear-checks.json',
+                 'spi-timing-checks.json','vertical-uart-checks.json','network-lifecycle-checks.json','storage-checks.json',
                  'presentation-checks.json','pause-continue-checks.json','controls-checks.json','death-debug-checks.json','warning-reference-checks.json','performance.json','endurance-checks.json','mouse-performance.json','profile-current.json','campaign-avr-checks.json','campaign-rescue-avr-checks.json','campaign-sprite-checks.json','campaign-network-checks.json','campaign-performance.json','audio-checks.json','audio-timing-checks.json','audio-synthesis-checks.json','audio-combat-checks.json'):
         path=OUT/name
         if path.exists() and json.loads(path.read_text()).get('uze_sha256')!=record['uze_sha256']:

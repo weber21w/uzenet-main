@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "uze_sha256": "600075518935ba3059eb4c1172a8a0b97346caf0cbfcdf3e273d83cf97d1c984",
+  "uze_sha256": "77883d0dda8c5e45aeda6a4ed696769e642185c6193260c4b1ef6d344e3160d0",
   "physical_X_refill": true,
   "physical_Y_stage_sequence": [
     1,
@@ -11,7 +11,7 @@
     0
   ],
   "dead_cursors_hidden_before_fade": true,
-  "source_defeat_asset_exact": true,
+  "packed_defeat_asset_exact": true,
   "X_retries_after_death": true,
   "individual_coop_dead_cursor_hidden": true,
   "X_heals_both_players": true,

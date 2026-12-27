@@ -3,6 +3,9 @@ import json,socket,time
 class Api:
     def __init__(self,port,skip_frontend=True):
         self.sock=socket.create_connection(('127.0.0.1',port),timeout=3)
+        # Small synchronous debugger commands should not wait for Nagle's
+        # algorithm and delayed ACKs. This changes host control latency only.
+        self.sock.setsockopt(socket.IPPROTO_TCP,socket.TCP_NODELAY,1)
         self.sock.settimeout(15);self.stream=self.sock.makefile('rb')
         self.hello=json.loads(self.stream.readline())
         self.frontend_skip=None;self.boot_pc=None

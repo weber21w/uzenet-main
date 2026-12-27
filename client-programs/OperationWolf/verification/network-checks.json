@@ -1,10 +1,12 @@
 {
   "status": "passed",
-  "scope": "Native first-stage combat and confirmed campaign transition fixtures; source accuracy checked separately",
+  "scope": "Native first-stage combat and confirmed campaign fixtures; source accuracy checked separately",
   "actual_avr_instances": 2,
+  "entry_baud": 9600,
+  "saved_link_profile": "UNTool-held",
   "identity": "real private test database",
-  "uze_sha256": "600075518935ba3059eb4c1172a8a0b97346caf0cbfcdf3e273d83cf97d1c984",
-  "emulator_sha256": "be826ad820a7902f68b71016fcfa6337de1e6ef096660ae990be5859c4fb3058",
+  "uze_sha256": "77883d0dda8c5e45aeda6a4ed696769e642185c6193260c4b1ef6d344e3160d0",
+  "emulator_sha256": "02c6286b13147505e978c049d554db49fa3ec0f83bea1d5fe99fdf080f9e3be2",
   "room": "real loopback TLS/authenticated UDP",
   "lossless_aim_and_buttons": [
     37,
@@ -16,10 +18,10 @@
     3,
     6
   ],
-  "gameplay_compatibility_checked": "a4095303",
+  "gameplay_compatibility_checked": "f1b22a97",
   "network_frames": [
     640,
-    641
+    640
   ],
   "seats": [
     0,
@@ -33,8 +35,13 @@
     0,
     0
   ],
-  "completed_gameplay_states_compared": 511,
+  "completed_gameplay_states_compared": 512,
   "bytes_compared_per_game_state": 1449,
+  "server": {
+    "source": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/audit/server-source",
+    "commit": "68aac37a20727ca1359b12779c7e404caea49979",
+    "udp_protocol": "UV3"
+  },
   "online_combat_render_windows": [
     {
       "wolf_fields": 512,
@@ -42,8 +49,8 @@
       "wolf_late_draws": 0
     },
     {
-      "wolf_fields": 512,
-      "wolf_presented": 256,
+      "wolf_fields": 513,
+      "wolf_presented": 257,
       "wolf_late_draws": 0
     }
   ],
@@ -79,6 +86,7 @@
     ]
   ],
   "confirmed_pause_freezes_pending_state_and_other_seat_resumes": true,
+  "campaign_handoffs_skipped_via_debug": 0,
   "campaign_transitions": [
     {
       "from_stage": 0,
@@ -343,5 +351,10 @@
   "confirmed_attract_wake_and_held_fire": true,
   "attract_preserves_world_and_pending_state": true,
   "missing_remote_input_stalls_simulation": true,
-  "leave_discards_pending_exchange": true
+  "leave_discards_pending_exchange": true,
+  "cancel_reused_entered_session": [
+    true,
+    false
+  ],
+  "clean_room_cancel_and_warm_rejoin": true
 }

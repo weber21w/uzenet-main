@@ -4026,7 +4026,7 @@ main:
 	call strcpy_P
 	ldi r24,lo8(work)
 	ldi r25,hi8(work)
-	call pf_open
+	call pf_open_root_sfn
 	or r24,r25
 	brne .L597
 	lds r24,filesystem+26
@@ -4256,9 +4256,9 @@ __c.2827:
 	.string	"P1"
 	.section	.progmem.data.__c.2641,"a",@progbits
 	.type	__c.2641, @object
-	.size	__c.2641, 11
+	.size	__c.2641, 12
 __c.2641:
-	.string	"OPWOLF.UZE"
+	.string	"OPWOLF  UZE"
 	.section	.progmem.data.sprite_bits,"a",@progbits
 	.type	sprite_bits, @object
 	.size	sprite_bits, 32

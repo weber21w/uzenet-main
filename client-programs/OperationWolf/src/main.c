@@ -1,7 +1,7 @@
 /* Native SMS campaign; source ticks remain independent of presentation. */
 #include <uzebox.h>
 #include <spiram.h>
-#include <petitfatfs/pff.h>
+#include "../vendor/petitfatfs/pff.h"
 #include <avr/pgmspace.h>
 #include <util/atomic.h>
 #include <string.h>
@@ -150,7 +150,7 @@ static uint8_t load_audio(void){
 static uint8_t load_assets(void){
     if(pf_mount(&filesystem)!=FR_OK)return 1;
     if(!SpiRamInit())return 2;
-    strcpy_P((char*)work,PSTR("OPWOLF.UZE"));if(pf_open((char*)work)!=FR_OK)return 3;
+    strcpy_P((char*)work,PSTR("OPWOLF  UZE"));if(pf_open_root_sfn((char*)work)!=FR_OK)return 3;
     if(filesystem.fsize!=61952UL+OW_ASSET_BYTES)return 4;
     uint8_t picture=load_picture(0);if(picture)return picture;
     uint8_t err=load_audio();if(err)return err;

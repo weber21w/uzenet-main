@@ -13,21 +13,65 @@ import subprocess
 from check import Emulator,ROOT,OUT,skip_presentation
 from check_game import Game
 
+def close_and_rejoin(emus,report):
+    reusable=[]
+    for index,e in enumerate(emus):
+        controller=e.read('wolf_net_port');values=[96,64,0,0,160,64,0,0];values[controller*4+2]=64
+        e.write('wolf_test_inputs',values)
+        for _ in range(240):
+            e.api.frames(1)
+            if e.read('wolf_net_state')==0:break
+        assert e.read('wolf_net_state')==0 and e.read('wolf_net_error')==0
+        reusable.append(bool(e.read('um_session_reusable')))
+        # The first console initiates a healthy close. The other may already
+        # have processed the peer-left error and taken cold recovery.
+        if index==0:assert reusable[-1],'Initiating room close did not return a reusable session'
+        values[controller*4+2]=0;e.write('wolf_test_inputs',values);e.api.frames(2)
+    report['leave_discards_pending_exchange']=True
+    for e in emus:
+        controller=e.read('wolf_net_port');values=[96,64,0,0,160,64,0,0];values[controller*4+2]=64
+        e.write('wolf_test_inputs',values);e.api.frames(2)
+        assert e.read('um_session_reusable')==0
+        values[controller*4+2]=0;e.write('wolf_test_inputs',values)
+    for e in emus:e.api.command('RESUME')
+    deadline=time.monotonic()+90
+    while time.monotonic()<deadline:
+        assert all(e.read('wolf_net_error')==0 for e in emus)
+        if all(e.read('wolf_net_frame',2)>=8 for e in emus):break
+        time.sleep(.01)
+    else:raise AssertionError('Warm rejoin did not grant both peers new inputs')
+    for e in emus:e.api.command('PAUSE')
+    report['cancel_reused_entered_session']=reusable
+    report['clean_room_cancel_and_warm_rejoin']=True
+
 def main():
     sdk=Path(os.environ.get('UZEBOX_ROOT',str(ROOT.parents[1])))
-    server=Path(os.environ.get('UZENET_SERVER_ROOT',str(sdk if (sdk/'uzenet-room').is_dir() else sdk.parent/'uzenet-master')))
-    ap=argparse.ArgumentParser();ap.add_argument('--samples',type=int,default=512);ap.add_argument('--from-stage',type=int,default=0);ap.add_argument('--output',default='network-checks.json');ap.add_argument('--server-root',type=Path,
+    pinned=ROOT/'build/audit/server-source'
+    server=Path(os.environ.get('UZENET_SERVER_ROOT',str(pinned if pinned.is_dir() else
+        sdk if (sdk/'uzenet-room').is_dir() else sdk.parent/'uzenet-main')))
+    ap=argparse.ArgumentParser();ap.add_argument('--samples',type=int,default=512);ap.add_argument('--transport-only',action='store_true',help='Check native combat grants, cadence, cancellation and rejoin without repeating campaign fixtures');ap.add_argument('--entry-baud',type=int,choices=(9600,115200),default=9600);ap.add_argument('--legacy-link',action='store_true',help='Test the earlier autoconnect passthrough profile instead of the current held UNTool link');ap.add_argument('--from-stage',type=int,default=0);ap.add_argument('--output',default='network-checks.json');ap.add_argument('--server-root',type=Path,
         default=Path(os.environ.get('UZENET_SERVER_ROOT',str(server))));args=ap.parse_args()
     sys.path.insert(0,str(sdk/'tools/CUzeboxEX/tools'))
     from uzenet_local import LocalNetwork
     folder=OUT/'network'/str(time.time_ns())
-    network=LocalNetwork(args.server_root,folder,players=2,baud=115200)
+    network=LocalNetwork(args.server_root,folder,players=2,baud=args.entry_baud)
     emus=[]
     try:
         network.start()
-        for identity in network.identities:
-            config=identity['config'];e=Emulator(config.parent,config.read_text(),realtime=True);emus.append(e)
-            e.api.command('LOAD_ROM WAIT '+str(e.folder/'OPWOLF.UZE'));e.api.frames(500)
+        for index,identity in enumerate(network.identities):
+            config=identity['config'];settings=config.read_text()
+            if not args.legacy_link:
+                # UNTool's current saved link remains held until PA7 entry.
+                # Legacy autoconnect can flood a 9600-baud cold probe with
+                # stock +IPD beacons before custom-mode framing begins.
+                settings=settings.replace('EspAtTranslinkEnabled="1"','EspAtTranslinkEnabled="0"')
+                values={'EspAtUzenetLinkEnabled':1,'EspAtUzenetLinkKind':3,
+                        'EspAtUzenetLinkHost':'localhost','EspAtUzenetLinkPort':network.room_port,
+                        'EspAtUzenetLinkAuth':3,'EspAtUzenetLinkPki':index,'EspAtUzenetLinkCa':index}
+                settings+='\n'+''.join(f'{k}="{v}"\n'for k,v in values.items())
+            e=Emulator(config.parent,settings,realtime=True);emus.append(e)
+            e.api.command('LOAD_ROM WAIT '+str(e.folder/'OPWOLF.UZE'));e.api.frames(180)
+            assert e.read('video_ready') and not e.read('wolf_error'),'Network fixture assets not ready'
             e.write('wolf_test_override',1)
             e.write('wolf_test_inputs',[96,64,0,0,160,64,0,0])
         for i,e in enumerate(emus):
@@ -36,26 +80,32 @@ def main():
         for e in emus:e.write('wolf_test_inputs',[96,64,0,0,160,64,0,0])
         compatibility=bytes.fromhex(json.loads((OUT/'build.json').read_text())['gameplay_compatibility'])
         namespace_checked=set()
-        last=None;deadline=time.monotonic()+50
+        last=None;deadline=time.monotonic()+240
+        # The real TLS server continues on wall time. Keep the slow 9600-baud
+        # entry running continuously so debugger pauses cannot accumulate a
+        # stock-beacon backlog faster than the emulated UART can drain it.
+        for e in emus:e.api.command('RESUME')
         while time.monotonic()<deadline:
-            for e in emus:e.api.frames(1)
             states=[(e.read('wolf_net_state'),e.read('wolf_net_error'),e.read('wolf_net_frame',2)) for e in emus]
             for i,e in enumerate(emus):
                 if i not in namespace_checked and states[i][0] in (1,2,3):
                     address=next(v for k,v in e.sym.items() if k=='request' or k.startswith('request.'))
                     request=e.api.memory('SRAM',address,25)
-                    assert request[3:11]==b'OWSTAGE1' and request[11:15]==compatibility,'Stale gameplay namespace in assembly adapter'
-                    namespace_checked.add(i)
-            key=tuple(s[:2] for s in states)
-            if key!=last:print('Network states:',states,flush=True);last=key
+                    if request[2]==1:
+                        assert request[3:11]==b'OWSTAGE1' and request[11:15]==compatibility,'Stale gameplay namespace in assembly adapter'
+                        namespace_checked.add(i)
+            phases=[e.api.memory('SRAM',e.sym['wolf_serial']+34,1)[0] for e in emus]
+            key=tuple(s[:2] for s in states)+tuple(phases)
+            if key!=last:print('Network states:',states,'transport',phases,flush=True);last=key
             if any(s[0]==6 for s in states):
                 raise AssertionError({'states':states,
                     'replies':[list(e.api.memory('SRAM',e.sym['wolf_serial'],28)) for e in emus],
                     'serial':[e.api.command('SERIAL_STATUS') for e in emus],
                     'esp':[e.api.command('ESP_STATUS') for e in emus]})
             if all(s[2]>=8 for s in states):break
-            time.sleep(.005)
+            time.sleep(.01)
         else:raise AssertionError(('No paired RUN grants',states))
+        for e in emus:e.api.command('PAUSE')
         assert sorted(e.read('wolf_net_local') for e in emus)==[0,1]
         assert len(namespace_checked)==2,'Did not observe both connection namespaces'
         # Both peers display confirmed profile metadata, even when their
@@ -162,7 +212,7 @@ def main():
             if step%128==0:print('Native lockstep states compared:',len(compared),flush=True)
         assert len(compared)>=args.samples-12,len(compared)
         report={'status':'passed','scope':'Native first-stage combat lockstep; source accuracy tested separately',
-                'actual_avr_instances':2,'identity':'real private test database',
+                'actual_avr_instances':2,'entry_baud':args.entry_baud,'saved_link_profile':'legacy-autoconnect'if args.legacy_link else 'UNTool-held','identity':'real private test database',
                 'uze_sha256':hashlib.sha256((emus[0].folder/'OPWOLF.UZE').read_bytes()).hexdigest(),
                 'emulator_sha256':hashlib.sha256(emus[0].exe.read_bytes()).hexdigest(),
                 'room':'real loopback TLS/authenticated UDP','lossless_aim_and_buttons':list(want),
@@ -172,6 +222,10 @@ def main():
                 'controller_ports':[e.read('wolf_net_port') for e in emus],
                 'uart_faults':[e.read('uart_rx_faults') for e in emus],
                 'completed_gameplay_states_compared':len(compared),'bytes_compared_per_game_state':size}
+        revision=subprocess.run(['git','-C',str(args.server_root),'rev-parse','HEAD'],capture_output=True,text=True)
+        relay_header=(args.server_root/'custom-firmware/include/un_relay.h').read_text()
+        report['server']={'source':str(args.server_root),'commit':revision.stdout.strip()if revision.returncode==0 else None,
+                          'udp_protocol':'UV3'if 'uv3_is_packet' in relay_header else 'UNR2'}
         render=[]
         for e,before in zip(emus,render_before):
             delta={key:(e.read(key,2)-value)&65535 for key,value in before.items()}
@@ -192,6 +246,10 @@ def main():
             assert len(times)>=118 and {y-x for x,y in zip(times,times[1:])}=={2},('Online visible cadence',times)
         report['online_visible_cadence']={'fields_per_console':240,'picture_intervals_fields':2,'pictures_per_console':list(map(len,events))}
         for i,e in enumerate(emus):e.api.screenshot(folder/f'player-{i+1}.png')
+        if args.transport_only:
+            close_and_rejoin(emus,report)
+            report['scope']='Native first-stage combat lockstep, visible cadence and session lifecycle; campaign transitions not exercised in this run'
+            (OUT/args.output).write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2));return
         def matched_steps(count,desired=None):
             histories=[{},{}];matched=set()
             for _ in range(count):
@@ -296,13 +354,14 @@ def main():
                 e.api.command(f'WRITE_MEM SRAM {(e.sym["wolf_game"]+offset)&4095} {value}')
         matches,cards=advance_cards(0)
         assert len(matches)>=8,('Campaign replay did not synchronize',len(matches))
-        report['scope']='Native first-stage combat and confirmed campaign transition fixtures; source accuracy checked separately'
+        report['scope']='Native first-stage combat and confirmed campaign fixtures; source accuracy checked separately'
+        report['campaign_handoffs_skipped_via_debug']=args.from_stage
         report['campaign_transitions']=campaign
         report['title_online_selection_and_speed_metadata']=True
         report['confirmed_options_profile_HUD_and_start']=True
         report['options_settings_do_not_advance_world']=True
         report['options_speed_metadata_before_play']=[[1,6],[4,3]]
-        report['full_health_on_campaign_transitions']=True
+        report['full_health_on_campaign_transitions']=args.from_stage==0
         report['completed_campaign_replay_state_matches']=len(matches)
         report['confirmed_ending_and_replay_presentation']=cards
         # Debug commands travel through the same four-byte confirmed inputs.
@@ -387,17 +446,14 @@ def main():
         assert emus[1].api.memory('SRAM',emus[1].sym['wolf_game'],size)==frozen,'Advanced combat without remote input'
         assert emus[1].read('wolf_net_error')==0
         report['missing_remote_input_stalls_simulation']=True
-        for e in emus:
-            controller=e.read('wolf_net_port');values=[96,64,0,0,160,64,0,0];values[controller*4+2]=64
-            e.write('wolf_test_inputs',values);e.api.frames(2)
-            assert e.read('wolf_net_state')==0 and e.read('wolf_net_error')==0
-        report['leave_discards_pending_exchange']=True
+        close_and_rejoin(emus,report)
         (OUT/args.output).write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
     except BaseException:
         for i,e in enumerate(emus):
             try:
                 print('FAILED PEER',i,'cpu',e.api.command('GET_STATE'),
                  'net',e.read('wolf_net_state'),e.read('wolf_net_error'),e.read('wolf_net_frame',2),
+                 'uart_fault_bits',e.read('uart_rx_faults'),
                  'scene',e.read('wolf_scene'),'card',list(e.api.memory('SRAM',e.sym['old_dirty'],10)),
                  'fields',e.read('wolf_fields',2),'last_grant',e.read('last_grant',2),
                  'serial',e.api.command('SERIAL_STATUS'),flush=True)

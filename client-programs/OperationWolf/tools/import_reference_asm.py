@@ -4,22 +4,29 @@ The executable game is assembled from src/asm. This utility records the C
 reference lineage of its initial control routines. Hot kernels have separate
 hand-written AVR implementations and are never imported here.
 """
-import hashlib,json,os,re,subprocess
+import argparse,hashlib,json,os,re,subprocess
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'build/port';KERNEL=Path(os.environ.get('UZEBOX_ROOT',str(ROOT.parents[1])))/'kernel'
 FRONTEND_GUARD='/* Most calls occur between raster rows with no new input or sound work.\n * Bypass the imported stack frame only when every producer is caught up.\n * Online polling always takes the full path. Scratch r24/r25 are call-clobbered. */\n\tlds r24,input_read\n\tlds r25,input_write\n\tcp r24,r25\n\tbrne .Lsample_work\n\tlds r24,wolf_net_state\n\ttst r24\n\tbrne .Lsample_work\n\tlds r24,wolf_audio_ready\n\ttst r24\n\tbreq .Lsample_work\n\tret\n.Lsample_work:\n'
 def main():
+    ap=argparse.ArgumentParser()
+    ap.add_argument('--only',choices=('frontend','world','aim','network'),help='Preserve other checked-in assembly modules')
+    args=ap.parse_args()
     headers=OUT/'assembly-import-include';headers.mkdir(exist_ok=True)
     (headers/'game_compat.h').write_text(''.join(f'#define OW_COMPAT_{i} {209+i}\n' for i in range(4)))
     common=['-mmcu=atmega644','-Os','-g0','-fno-common','-ffunction-sections','-fdata-sections',
         '-DF_CPU=28636360UL','-DWOLF_ASM=1','-DVIDEO_MODE=0','-DVIDEO_MODE_PATH='+str(ROOT/'src/video'),
         '-DINTRO_LOGO=0','-DNO_EEPROM_FORMAT=1','-DSOUND_MIXER=2','-DNO_CHANNELS=1',
-        '-DAUDIO_OUT_HSYNC_CYCLES=208','-DAUDIO_OUT_VSYNC_CYCLES=66','-DCUSTOM_SOUND_MIXER=1',
+        '-DAUDIO_OUT_HSYNC_CYCLES=208','-DAUDIO_OUT_VSYNC_CYCLES=145','-DCUSTOM_SOUND_MIXER=1',
         '-DUART=3','-DUART_RX_BUFFER_SIZE=128','-DUART_TX_BUFFER_SIZE=32','-DCONTROLLERS_VSYNC_READ=0',
         '-DSNES_MOUSE=0','-DPF_USE_LSEEK=1','-std=gnu99','-I'+str(KERNEL),'-I'+str(ROOT/'src'),
         '-I'+str(ROOT/'vendor/uzenet'),'-I'+str(headers),'-I'+str(OUT)]
     records=[]
     for source,target in (('src/game.c','world.s'),('src/main.c','frontend.s'),('src/input.c','aim.s'),('src/net/network.c','network.s')):
+        if args.only and target!=args.only+'.s':
+            old=json.loads((ROOT/'src/asm/reference_import.json').read_text())
+            records.extend(r for r in old['imported_controls'] if r['reference']==source)
+            continue
         dest=ROOT/'src/asm'/target;temporary=OUT/('import-'+target)
         subprocess.run(['avr-gcc',*common,*(['-mcall-prologues']if target=='frontend.s'else []),'-S',str(ROOT/source),'-o',str(temporary)],check=True)
         text=temporary.read_text()
