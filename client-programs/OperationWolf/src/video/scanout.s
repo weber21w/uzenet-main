@@ -9,6 +9,9 @@
 .global wolf_hud0,wolf_hud1,wolf_hud_front
 wolf_hud0: .space 85
 wolf_hud_front: .byte 0
+.global wolf_graphics_started,wolf_menu_keys
+.set wolf_graphics_started,wolf_hud0+84
+.set wolf_menu_keys,wolf_hud1+84
 .section .bss
 .balign 256
 .global wolf_palette

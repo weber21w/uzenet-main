@@ -9,7 +9,7 @@
     {
       "reference": "src/main.c",
       "assembly": "src/asm/frontend.s",
-      "reference_sha256": "c19e10969ed6eca86d36b147bc56a9d8fdbe4d5d94cb858ab2e29f830a68205f"
+      "reference_sha256": "69f61d46493cbc21da94bbdd82e03fa56236722e5640f59f317b628582a2b853"
     },
     {
       "reference": "src/input.c",

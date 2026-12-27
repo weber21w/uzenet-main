@@ -137,8 +137,8 @@ def export(directory, replace=False):
     improved = title.copy()
     original = Image.open(OUT / 'title-source.png').convert('RGB')
     original.save(source / 'title.png')
-    improved.paste(reduce_art(original.crop((48, 16, 208, 56)), (96, 24)), (16, 8))
-    improved.paste(reduce_art(original.crop((96, 136, 160, 162)), (40, 8)), (44, 60))
+    # Menu labels are already rendered at native resolution. Reintroducing
+    # the old scaled logos would overwrite the new mode choices.
     improved = normalize(improved, palette)
     tiles = (OUT / 'hud_tiles.bin').read_bytes()
     hud = Image.new('RGBA', (136, 40), (0, 0, 0, 255))

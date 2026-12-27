@@ -4,15 +4,15 @@ Frozen scenes isolate rendering. They are not gameplay or speed measurements.
 """
 import hashlib,json
 from PIL import Image
-from check import Emulator,OUT,skip_presentation
+from check import Emulator,OUT,skip_presentation,start_local
 from check_campaign_avr import put
 
 def main():
  e=Emulator(OUT/'hybrid-video');a=e.api
  try:
   a.command('LOAD_ROM WAIT '+str(e.folder/'OPWOLF.UZE'));a.frames(500)
-  e.write('wolf_test_override',1);e.write('wolf_test_inputs',[120,72,4,0,160,72,0,0]);a.frames(120);skip_presentation(e)
-  e.write('wolf_test_inputs',[120,72,0,0,160,72,4,0]);a.frames(16)
+  start_local(e,3);skip_presentation(e)
+  e.write('wolf_test_inputs',[120,72,0,0,160,72,0,0]);a.frames(16)
   p=e.sym['WolfGameSample'];a.command('STEP_INTO');a.command(f'RUN_TO {p//2}');a.wait();a.command('STEP_OUT');a.wait()
   put(e,0x40,[0]);put(e,0x1f4,[1]);put(e,0x200,[192]*64)
   put(e,0x105,[13]);put(e,0x190,[0x56,0x34,0x12]);put(e,0x116,[0x19]);put(e,0x118,[3,4])

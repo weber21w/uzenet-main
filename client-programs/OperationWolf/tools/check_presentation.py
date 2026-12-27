@@ -4,7 +4,7 @@ Completed-mission fixtures exercise transitions; they are not playthroughs.
 """
 import collections,hashlib,json
 from pathlib import Path
-from check import Emulator,OUT,ROOT,skip_presentation
+from check import Emulator,OUT,ROOT,skip_presentation,start_local
 from check_campaign_avr import put
 from source_game import SourceGame
 from check_game import Game
@@ -15,9 +15,9 @@ def main():
  e=Emulator(OUT/'presentation-check');a=e.api;cases=[]
  def state():return 0 if e.read('wolf_scene')else a.memory('SRAM',e.sym['old_dirty'],1)[0]
  def press(port=0):
-  a.command(f'SET_INPUT {port} 0 4');a.frames(4)
-  a.command(f'SET_INPUT {port} 8 4');a.frames(90)
-  a.command(f'SET_INPUT {port} 0 4');a.frames(4)
+  a.command(f'PACKET_INPUT {port} OFF');a.frames(4)
+  a.command(f'PACKET_INPUT {port} 8 16');a.frames(90)
+  a.command(f'PACKET_INPUT {port} OFF');a.frames(4)
  def capture(label):a.screenshot(e.folder/(label+'.png'))
  def card_exact(card):
   data=active_card(card)
@@ -29,7 +29,7 @@ def main():
  def finish(stage,rescued=5):
   # A camp failure now ends the game, so the following independent ending
   # fixture must start a new campaign before using the debug bypass.
-  if not e.read('wolf_scene')and not state():press()
+  if not e.read('wolf_scene')and not state():start_local(e,3,True)
   skip_presentation(e,True)if not e.read('wolf_scene')else None
   put(e,0x5b,[1]);put(e,0x102,[stage]);put(e,0x105,[11,5]);put(e,Game.damage.offset,[11,27])
   put(e,0x40,[1]);put(e,0x1f4,[1]);put(e,0x14c,[rescued]);put(e,0x14e,[rescued]);a.frames(40)
@@ -38,7 +38,7 @@ def main():
  try:
   a.command('LOAD_ROM WAIT '+str(e.folder/'OPWOLF.UZE'));a.frames(500)
   assert not e.read('wolf_error') and not e.read('wolf_scene')
-  capture('title');a.command('SET_INPUT 0 8 4');a.frames(2);a.command('SET_INPUT 0 0 4')
+  capture('title');start_local(e,3,True)
   for _ in range(120):
    a.frames(1)
    if state()==1 and e.read('video_ready'):break
@@ -59,7 +59,7 @@ def main():
   assert not e.read('video_misses') and not e.read('wolf_lost_inputs')
   a.frames(30);assert state()==2,('Automatic intro duration',state())
   card_exact(2);capture('map')
-  press(1);assert e.read('wolf_players')==3,'P2 could not join during briefing'
+  press(1);assert e.read('wolf_players')==3,'Explicit co-op lost P2 during briefing'
   assert state()==8;card_exact(8);capture('briefing')
   press();assert state()==29;card_exact(29);capture('supplies')
   press();assert e.read('wolf_scene')==1 and e.read('wolf_players')==3
@@ -102,8 +102,9 @@ def main():
    if rescued:assert a.memory('SRAM',e.sym['wolf_game']+0x7b,1)==bytes([(difficulty+1)&3]),'Repeat campaign difficulty was lost'
    outcomes.append({'rescued':rescued,'ending_card':ending,'source_tally_bcd':list(actual)})
   a.command('LOAD_ROM WAIT '+str(e.folder/'OPWOLF.UZE'));a.frames(500)
-  press(1);assert state()==1 and e.read('wolf_players')==2
-  press(1);press(1);press(1);assert state()==29
+  start_local(e,2,True);assert state()==1 and e.read('wolf_players')==2
+  a.frames(380);assert state()==2
+  press(1);press(1);assert state()==29
   page='wolf_hud1'if e.read('wolf_hud_front')else 'wolf_hud0'
   assert a.memory('SRAM',e.sym[page]+1,1)==b'\x03','P2-only supplies label is incorrect'
   press(1);assert e.read('wolf_scene')==1 and e.read('wolf_players')==2
@@ -112,7 +113,7 @@ def main():
    'scope':'Real AVR presentation paths with explicit completed-mission fixtures; not unassisted campaign completion',
    'intro_visible_picture_intervals_fields':dict(collections.Counter(b-a for a,b in zip(events,events[1:]))),
    'intro_playback_SD_reads':False,'mission_transitions':cases,'rescue_outcomes':outcomes,
-   'native_text_and_artwork':True,'coop_briefing_join':True,'failed_camp_ends_game':True,'full_health_on_all_mission_transitions':True,
+   'native_text_and_artwork':True,'explicit_coop_through_briefing':True,'failed_camp_ends_game':True,'full_health_on_all_mission_transitions':True,
    'raster_misses':e.read('video_misses'),'lost_input_fields':e.read('wolf_lost_inputs')}
   (OUT/'presentation-checks.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
  finally:e.close()

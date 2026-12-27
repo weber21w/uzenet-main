@@ -64,6 +64,7 @@ class AVR:
             elif op=='mul':
                 self.setword(0,self.r[reg(a[0])]*self.r[reg(a[1])]); cost=2
             elif op=='bst': self.t=(self.r[reg(a[0])]>>int(a[1]))&1
+            elif op in ('clc','sec'): self.c=int(op=='sec')
             elif op=='bld':
                 d=reg(a[0]);bit=int(a[1]);self.r[d]=(self.r[d]&~(1<<bit))|(self.t<<bit)
             elif op in ('lsr','ror','asr'):

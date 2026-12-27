@@ -49,7 +49,7 @@ def main():
     pinned=ROOT/'build/audit/server-source'
     server=Path(os.environ.get('UZENET_SERVER_ROOT',str(pinned if pinned.is_dir() else
         sdk if (sdk/'uzenet-room').is_dir() else sdk.parent/'uzenet-main')))
-    ap=argparse.ArgumentParser();ap.add_argument('--samples',type=int,default=512);ap.add_argument('--transport-only',action='store_true',help='Check native combat grants, cadence, cancellation and rejoin without repeating campaign fixtures');ap.add_argument('--entry-baud',type=int,choices=(9600,115200),default=9600);ap.add_argument('--legacy-link',action='store_true',help='Test the earlier autoconnect passthrough profile instead of the current held UNTool link');ap.add_argument('--from-stage',type=int,default=0);ap.add_argument('--output',default='network-checks.json');ap.add_argument('--server-root',type=Path,
+    ap=argparse.ArgumentParser();ap.add_argument('--game-over-only',action='store_true',help='Probe terminal cards and local menus after the initial combat/cadence checks');ap.add_argument('--samples',type=int,default=512);ap.add_argument('--transport-only',action='store_true',help='Check native combat grants, cadence, cancellation and rejoin without repeating campaign fixtures');ap.add_argument('--entry-baud',type=int,choices=(9600,115200),default=9600);ap.add_argument('--legacy-link',action='store_true',help='Test the earlier autoconnect passthrough profile instead of the current held UNTool link');ap.add_argument('--from-stage',type=int,default=0);ap.add_argument('--output',default='network-checks.json');ap.add_argument('--server-root',type=Path,
         default=Path(os.environ.get('UZENET_SERVER_ROOT',str(server))));args=ap.parse_args()
     sys.path.insert(0,str(sdk/'tools/CUzeboxEX/tools'))
     from uzenet_local import LocalNetwork
@@ -74,10 +74,24 @@ def main():
             assert e.read('video_ready') and not e.read('wolf_error'),'Network fixture assets not ready'
             e.write('wolf_test_override',1)
             e.write('wolf_test_inputs',[96,64,0,0,160,64,0,0])
+        # Select UZENET explicitly, then configure each local device before
+        # either console opens its Room session. These are absolute fixtures.
+        def local_input(index,button,profile=2):
+            values=[96,64,0,0,160,64,0,0];values[index*4+2]=button;values[index*4+3]=profile
+            emus[index].write('wolf_test_inputs',values)
         for i,e in enumerate(emus):
-            values=[96,64,0,0,160,64,0,0];values[i*4+2]=8
-            e.write('wolf_test_inputs',values);e.api.frames(2)
-        for e in emus:e.write('wolf_test_inputs',[96,64,0,0,160,64,0,0])
+            for _ in range(2):
+                local_input(i,8);e.api.frames(4);local_input(i,0);e.api.frames(4)
+            local_input(i,4);e.api.frames(8);local_input(i,0);e.api.frames(4)
+            assert e.read('wolf_net_state')==0 and e.api.memory('SRAM',e.sym['old_dirty'],1)==bytes([36])
+        for profiles in ((1,6),(4,3)):
+            for i,e in enumerate(emus):
+                local_input(i,0,profiles[i]);e.api.frames(8)
+                page='wolf_hud1'if e.read('wolf_hud_front')else 'wolf_hud0'
+                assert e.api.memory('SRAM',e.sym[page]+3,2)==bytes([11,1+profiles[i]])
+                assert not e.read('wolf_ticks',2)and not e.read('wolf_net_state')
+        for i,e in enumerate(emus):
+            local_input(i,4,(4,3)[i]);e.api.frames(4);local_input(i,0,(4,3)[i])
         compatibility=bytes.fromhex(json.loads((OUT/'build.json').read_text())['gameplay_compatibility'])
         namespace_checked=set()
         last=None;deadline=time.monotonic()+240
@@ -108,33 +122,13 @@ def main():
         for e in emus:e.api.command('PAUSE')
         assert sorted(e.read('wolf_net_local') for e in emus)==[0,1]
         assert len(namespace_checked)==2,'Did not observe both connection namespaces'
-        # Both peers display confirmed profile metadata, even when their
-        # console-local preferences differ. These are explicit input fixtures.
         def card(e):return 0 if e.read('wolf_scene')else e.api.memory('SRAM',e.sym['old_dirty'],1)[0]
-        def options_inputs(profiles,button=0):
-            for e in emus:
-                seat=e.read('wolf_net_local');port=e.read('wolf_net_port')
-                values=[120,72,0,0,160,72,0,0];values[port*4+2]=button if seat==1 else 0
-                values[port*4+3]=profiles[seat];e.write('wolf_test_inputs',values)
-        def options_labels(profiles):
-            for _ in range(300):
-                for e in emus:e.api.frames(1)
-                maps=[e.api.memory('SRAM',e.sym['wolf_hud1'if e.read('wolf_hud_front')else 'wolf_hud0'],84)for e in emus]
-                if maps[0]==maps[1]and maps[0][3:5]==bytes([11,1+profiles[0]])and maps[0][31:33]==bytes([11,1+profiles[1]]):
-                    assert all(card(e)==36 and e.read('wolf_ticks',2)==0 for e in emus)
-                    return
-            raise AssertionError(('Online gunsight setup labels',profiles,[card(e)for e in emus],maps))
-        for i,e in enumerate(emus):e.write('wolf_aim_speed',0 if i==0 else 45)
-        options_inputs((1,6));options_labels((1,6))
-        options_inputs((4,3),2);options_labels((4,3))
-        options_inputs((4,3),4)
-        for _ in range(300):
-            for e in emus:e.api.frames(1)
-            if all(card(e)==1 for e in emus):break
-        else:raise AssertionError('Confirmed setup Start did not reach both intros')
-        for _ in range(20):
-            for e in emus:e.api.frames(1)
-        assert all(card(e)==1 for e in emus),'Held setup Start skipped the intro'
+        assert all(card(e)==1 and not e.read('wolf_ticks',2)for e in emus),'Pairing did not reach both intros'
+        profiles=[0,0]
+        for i,e in enumerate(emus):profiles[e.read('wolf_net_local')]=(4,3)[i]
+        for e in emus:
+            values=e.api.memory('SRAM',e.sym['wolf_inputs'],8)
+            assert [values[3],values[7]]==profiles,'Setup speed metadata lost during pairing'
         # Only a confirmed debug X bypasses presentation into battle.
         for e in emus:
             values=[96,64,0,0,160,64,0,0];values[e.read('wolf_net_port')*4+2]=16 if e.read('wolf_net_local')==0 else 0
@@ -211,6 +205,7 @@ def main():
                     compared.add(frame)
             if step%128==0:print('Native lockstep states compared:',len(compared),flush=True)
         assert len(compared)>=args.samples-12,len(compared)
+        print('Completed native combat comparisons:',len(compared),flush=True)
         report={'status':'passed','scope':'Native first-stage combat lockstep; source accuracy tested separately',
                 'actual_avr_instances':2,'entry_baud':args.entry_baud,'saved_link_profile':'legacy-autoconnect'if args.legacy_link else 'UNTool-held','identity':'real private test database',
                 'uze_sha256':hashlib.sha256((emus[0].folder/'OPWOLF.UZE').read_bytes()).hexdigest(),
@@ -245,7 +240,28 @@ def main():
         for times in events:
             assert len(times)>=118 and {y-x for x,y in zip(times,times[1:])}=={2},('Online visible cadence',times)
         report['online_visible_cadence']={'fields_per_console':240,'picture_intervals_fields':2,'pictures_per_console':list(map(len,events))}
+        print('Online two-field picture cadence passed',flush=True)
         for i,e in enumerate(emus):e.api.screenshot(folder/f'player-{i+1}.png')
+        # Leave one console paused: after its delayed input is exhausted the
+        # other must keep rendering while its synchronized state stops.
+        emus[1].api.frames(20);held=emus[1].read('wolf_net_frame',2)
+        frozen=emus[1].api.memory('SRAM',emus[1].sym['wolf_game'],size)
+        emus[1].api.frames(40)
+        assert emus[1].read('wolf_net_frame',2)==held,'Invented a remote input'
+        assert emus[1].api.memory('SRAM',emus[1].sym['wolf_game'],size)==frozen,'Advanced combat without remote input'
+        assert emus[1].read('wolf_net_error')==0
+        report['missing_remote_input_stalls_simulation']=True
+        # Restore both clocks before later breakpoint-driven comparisons.
+        # Waiting for one peer's next grant while the other remains paused
+        # can exhaust the delay queue and deadlock the debugger itself.
+        resume_frame=max(e.read('wolf_net_frame',2)for e in emus)+16
+        for e in emus:e.api.command('RESUME')
+        deadline=time.monotonic()+20
+        while min(e.read('wolf_net_frame',2)for e in emus)<resume_frame:
+            assert time.monotonic()<deadline,'Peers did not resume after missing-input fixture'
+            assert all(not e.read('wolf_net_error')for e in emus)
+            time.sleep(.01)
+        for e in emus:e.api.command('PAUSE')
         if args.transport_only:
             close_and_rejoin(emus,report)
             report['scope']='Native first-stage combat lockstep, visible cadence and session lifecycle; campaign transitions not exercised in this run'
@@ -276,11 +292,52 @@ def main():
                 i=0 if frames[0]<frames[1] else 1;e=emus[i]
                 e.api.command('STEP_INTO');e.api.command(f'RUN_TO {entries[i]//2}');e.api.wait();finish_sample(e)
             raise AssertionError('Could not align campaign fixture grants')
+        def campaign_input(start):
+            for e in emus:
+                values=bytearray([120,72,0,0,160,72,0,0]);port=e.read('wolf_net_port')
+                values[port*4:port*4+4]=bytes([120,72,4 if start and e.read('wolf_net_local')==0 else 0,0])
+                e.write('wolf_test_inputs',values)
+        def terminal_chooser():
+            # Actual terminal-card route closes the Room before the local chooser.
+            for e in emus:
+                for offset,value in ((0x40,2),(0x1f4,1),(0x108,1),(0x118,5)):
+                    e.api.command(f'WRITE_MEM SRAM {(e.sym["wolf_game"]+offset)&4095} {value}')
+            campaign_input(False);matched_steps(8)
+            assert all(card(e)==26 for e in emus)
+            campaign_input(True);matched_steps(8)
+            campaign_input(False);matched_steps(8)
+            assert all(card(e)==31 for e in emus)
+            campaign_input(True);matched_steps(8)
+            campaign_input(False);matched_steps(8)
+            assert all(card(e)==32 for e in emus)
+            print('Both peers reached Game Over; closing to local menus',flush=True)
+            campaign_input(True)
+            for e in emus:e.api.command('RESUME')
+            deadline=time.monotonic()+60
+            while time.monotonic()<deadline:
+                if all(e.read('wolf_net_state')==0 and card(e)==0 and e.read('video_ready')for e in emus):break
+                time.sleep(.02)
+            else:raise AssertionError(('Game over did not release both choosers',[(card(e),e.read('wolf_net_state'))for e in emus]))
+            for e in emus:e.api.command('PAUSE')
+            report['online_game_over_closes_room_and_returns_local_chooser']=True
+            # Both newly local choosers accept their physical owner's menu input.
+            from check import choose_mode
+            for e in emus:
+                port=e.read('wolf_net_port');e.write('wolf_test_inputs',[120,72,0,0,160,72,0,0]);e.api.frames(4)
+                choose_mode(e,0,port)
+                assert card(e)==36 and e.read('wolf_players')==(1<<port) and not e.read('wolf_net_state')
+            report['post_online_game_over_local_setup_usable']=True
         # Scanout observation can leave the peers on adjacent grants.
         # Finish a confirmed update on each and align before mutating state.
         for e,entry in zip(emus,entries):
-            e.api.command('STEP_INTO');e.api.command(f'RUN_TO {entry//2}');e.api.wait();finish_sample(e)
+            e.api.command('STEP_INTO');e.api.command(f'RUN_TO {entry//2}')
+        for e in emus:
+            e.api.wait();finish_sample(e)
         align_states()
+        if args.game_over_only:
+            terminal_chooser()
+            report['scope']='Native combat/cadence and actual online terminal-card route; campaign handoffs not exercised'
+            (OUT/args.output).write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2));return
         # Seed a completed round at a committed tick on each console. The
         # confirmed Start event must reset both to an identical new round.
         for e in emus:
@@ -291,11 +348,6 @@ def main():
             e.write('wolf_test_inputs',values)
         # Use fresh confirmed Start presses through retry map/briefing/supply
         # cards rather than waiting at a gameplay breakpoint during a cutscene.
-        def campaign_input(start):
-            for e in emus:
-                values=bytearray([120,72,0,0,160,72,0,0]);port=e.read('wolf_net_port')
-                values[port*4:port*4+4]=bytes([120,72,4 if start and e.read('wolf_net_local')==0 else 0,0])
-                e.write('wolf_test_inputs',values)
         def advance_cards(stage):
             seen=[]
             for _ in range(12):
@@ -358,7 +410,8 @@ def main():
         report['campaign_handoffs_skipped_via_debug']=args.from_stage
         report['campaign_transitions']=campaign
         report['title_online_selection_and_speed_metadata']=True
-        report['confirmed_options_profile_HUD_and_start']=True
+        report['local_setup_before_matchmaking']=True
+        report['network_profiles_agree_after_pairing']=True
         report['options_settings_do_not_advance_world']=True
         report['options_speed_metadata_before_play']=[[1,6],[4,3]]
         report['full_health_on_campaign_transitions']=args.from_stage==0
@@ -405,48 +458,14 @@ def main():
             ambushes.append({'variant':variant,'matching_entry_states':len(matches),'warning_cards':cards,
                 'matching_return_states':len(returned),'return_cards':return_cards})
         report['confirmed_ambush_variants']=ambushes
-        # A terminal-state fixture reaches the real shared title. Attract
-        # timers/panel changes then use confirmed grants, never local clocks.
-        campaign_input(False);matched_steps(12);align_states()
-        for e in emus:
-            for offset,value in ((0x40,2),(0x1f4,1),(0x108,1),(0x118,5)):
-                e.api.command(f'WRITE_MEM SRAM {(e.sym["wolf_game"]+offset)&4095} {value}')
-        for expected in (26,31,32):
-            campaign_input(False);matched_steps(8)
-            assert all(card(e)==expected for e in emus),('Attract title route',expected,[card(e)for e in emus])
-            campaign_input(True);matched_steps(8)
-        campaign_input(False);matched_steps(12);align_states();assert all(card(e)==0 for e in emus)
-        frozen_title=[e.api.memory('SRAM',e.sym['wolf_game'],size)for e in emus]
-        def elapsed_fixture(value):
-            align_states()
-            for e in emus:e.api.command(f'WRITE_MEM SRAM {(e.sym["old_dirty"]+4)&4095} {value&255} {value>>8}')
-        elapsed_fixture(1278);matched_steps(8);assert all(card(e)==37 for e in emus)
-        attract_matches=[]
-        for panel in range(37,41):
-            assert all(card(e)==panel and e.read('video_row_base')==0 for e in emus)
-            elapsed_fixture(254);matches=matched_steps(8);attract_matches.append(len(matches))
-            assert all(card(e)==(panel+1 if panel<40 else 0)for e in emus)
-        elapsed_fixture(1278);matched_steps(8);assert all(card(e)==37 for e in emus)
-        seat_buttons(1,2);matched_steps(16);assert all(card(e)==37 for e in emus),'Grenade advanced attract'
-        seat_buttons(0,1);matched_steps(24);assert all(card(e)==0 for e in emus),'Fire did not wake the title'
-        for e,state in zip(emus,frozen_title):assert e.api.memory('SRAM',e.sym['wolf_game'],size)==state,'Attract changed the world'
-        campaign_input(False);matched_steps(12);seat_buttons(1,4);matched_steps(16)
-        assert all(card(e)==1 for e in emus),'Fresh title Start did not begin a campaign'
-        seat_buttons(1,16);matched_steps(32);assert all(e.read('wolf_scene')for e in emus)
-        campaign_input(False);matched_steps(12)
-        report['confirmed_attract_panel_transitions']=attract_matches
-        report['confirmed_attract_wake_and_held_fire']=True
-        report['attract_preserves_world_and_pending_state']=True
-        # Leave one console paused: after its delayed input is exhausted the
-        # other must keep rendering while its synchronized state stops.
-        emus[1].api.frames(20);held=emus[1].read('wolf_net_frame',2)
-        frozen=emus[1].api.memory('SRAM',emus[1].sym['wolf_game'],size)
-        emus[1].api.frames(40)
-        assert emus[1].read('wolf_net_frame',2)==held,'Invented a remote input'
-        assert emus[1].api.memory('SRAM',emus[1].sym['wolf_game'],size)==frozen,'Advanced combat without remote input'
-        assert emus[1].read('wolf_net_error')==0
-        report['missing_remote_input_stalls_simulation']=True
         close_and_rejoin(emus,report)
+        # Follow normal presentation after rejoin. Debug X bypasses
+        # play_sample itself, so it is an unsuitable rendezvous breakpoint
+        # while the peers independently finish the cold stage loader.
+        advance_cards(0)
+        campaign_input(False);matched_steps(12);align_states()
+        assert all(e.read('wolf_scene')for e in emus)
+        terminal_chooser()
         (OUT/args.output).write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
     except BaseException:
         for i,e in enumerate(emus):

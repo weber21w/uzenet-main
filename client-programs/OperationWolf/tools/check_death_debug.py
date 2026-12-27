@@ -1,6 +1,6 @@
 """Check real debug input decoding and source-derived defeat presentation."""
 import hashlib,json
-from check import Emulator,OUT,skip_presentation
+from check import Emulator,OUT,skip_presentation,start_local
 from check_campaign_avr import enter_stage,put
 from check_game import Game
 from graphics import active_card
@@ -9,12 +9,12 @@ def main():
  e=Emulator(OUT/'death-debug');a=e.api;cases=[]
  try:
   a.command('LOAD_ROM WAIT '+str(e.folder/'OPWOLF.UZE'));a.frames(500)
-  a.command('SET_INPUT 0 8 4');a.frames(120);skip_presentation(e,True)
-  put(e,0x105,[20]);a.command('SET_INPUT 0 512 2');a.frames(4)
+  start_local(e,3,True);skip_presentation(e,True)
+  put(e,0x105,[20]);a.command('PACKET_INPUT 0 512 16');a.frames(4);a.command('PACKET_INPUT 0 OFF')
   assert a.memory('SRAM',e.sym['wolf_game']+0x105,1)==b'\0','Physical X did not refill life'
   a.command('SET_INPUT 0 0 4');a.frames(4)
   for stage in (1,2,3,4,5,0):
-   a.command('SET_INPUT 0 2 2');a.frames(120)
+   a.command('PACKET_INPUT 0 2 16');a.frames(120);a.command('PACKET_INPUT 0 OFF')
    assert a.memory('SRAM',e.sym['wolf_game']+0x102,1)[0]==stage,('Physical Y advance',stage)
    a.command('SET_INPUT 0 0 4');a.frames(4);cases.append(stage)
   # Defeat hides the live cursor before the fade completes.
@@ -31,15 +31,15 @@ def main():
   assert text==active_card(26)[7192:7276],'Defeat native caption map differs'
   a.screenshot(e.folder/'defeat.png')
   # X on the defeat screen retries the same mission; it does not reset to title.
-  a.command('SET_INPUT 0 512 2');a.frames(120)
+  a.command('PACKET_INPUT 0 512 16');a.frames(120);a.command('PACKET_INPUT 0 OFF')
   assert e.read('wolf_scene')==1
   assert a.memory('SRAM',e.sym['wolf_game']+0x105,1)==b'\0'
-  a.command('SET_INPUT 0 0 4');a.command('SET_INPUT 1 8 2');a.frames(6)
+  a.command('SET_INPUT 0 0 4');a.frames(6)
   assert e.read('wolf_players')==3
   put(e,Game.damage.offset,[27,0]);put(e,0x105,[0]);a.frames(2)
   cursors=list(a.memory('SRAM',e.sym['wolf_cursor_y'],2))
   assert cursors[0]==255 and cursors[1]!=255,('Individual co-op death cursor',cursors)
-  a.command('SET_INPUT 0 512 2');a.frames(4)
+  a.command('PACKET_INPUT 0 512 16');a.frames(4);a.command('PACKET_INPUT 0 OFF')
   assert list(a.memory('SRAM',e.sym['wolf_game']+Game.damage.offset,2))==[0,0]
   for phase,expected in ((8,0),(16,27)):
    a.command('STEP_INTO');a.command(f'RUN_TO {e.sym["WolfAudioCommit"]//2}');a.wait()
@@ -51,7 +51,7 @@ def main():
   image=b''.join(a.memory('SPIRAM',row*512,64)for row in range(112))
   assert image==asset[7680:7680+7168],'Out-of-supplies defeat variant differs'
   for _ in range(5):
-   a.command('SET_INPUT 0 0 4');a.frames(4);a.command('SET_INPUT 0 8 2');a.frames(90)
+   a.command('SET_INPUT 0 0 4');a.frames(4);a.command('PACKET_INPUT 0 8 16');a.frames(90);a.command('PACKET_INPUT 0 OFF')
   assert e.read('wolf_scene')==1 and e.read('wolf_players')==3,'Defeat retry lost co-op'
   report={'status':'passed','uze_sha256':hashlib.sha256((e.folder/'OPWOLF.UZE').read_bytes()).hexdigest(),'physical_X_refill':True,'physical_Y_stage_sequence':cases,'dead_cursors_hidden_before_fade':True,'packed_defeat_asset_exact':True,'X_retries_after_death':True,'individual_coop_dead_cursor_hidden':True,'X_heals_both_players':True,'critical_warning_alternate_requests_suppressed':True}
   (OUT/'death-debug-checks.json').write_text(json.dumps(report,indent=2)+'\n');print(report)
