@@ -1,5 +1,5 @@
 param([string]$Gcc='gcc', [string]$Python='python',
-      [string]$UzenetFirmware='../../../uzenet-master/custom-firmware')
+      [string]$UzenetFirmware='vendor/uzenet')
 $ErrorActionPreference='Stop'
 $savedPath=$env:PATH
 if([IO.Path]::IsPathRooted($Gcc)) { $env:PATH=(Split-Path -Parent $Gcc)+';'+$env:PATH }

@@ -60,7 +60,7 @@ END = tails.pop()
 SCANOUT = int(re.search(r'^([0-9a-f]+) <sub_video_mode13>:', listing, re.M)[1], 16) // 2
 output = args.output.resolve()
 output.mkdir(parents=True, exist_ok=True)
-(output / 'config.cfg').write_text('ApiServer=0\nApiServerPort=7431\nFrameRateLimiter=0\n')
+(output / 'config.cfg').write_text('ApiServer=0\nApiServerPort=7431\nFrameRateLimiter=0\nResidentBootloader=0\n')
 with socket.socket() as probe:
     probe.bind(('127.0.0.1', 0))
     port = probe.getsockname()[1]
@@ -295,7 +295,7 @@ try:
     cmd('SET_INPUT 0 8 10')
     cmd('RUN_FRAMES 10'); client.wait_run_complete()
     cmd('CLEAR_INPUT 0')
-    assert read('players')[0] == 4 and read('mode')[0] == 1
+    assert read('players')[0] == 4 and read('mode')[0] == 1, {'players':list(read('players')),'mode':list(read('mode')),'vsync':list(read('vsync_counter',2)),'previous':list(read('previous',8))}
     for name, count in [('natural', args.natural), ('six_actors', args.samples*4),
             ('hud_changes', args.samples), ('overlays_and_hud', args.samples*4),
             ('bonus', args.samples), ('rebuild', args.samples)]:

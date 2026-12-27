@@ -13,8 +13,10 @@ static unsigned granted,applied,checks,retries;
 static uint8_t grantedPads[4];
 static uint8_t testDelay,localCount,totalCount,submittedSamples[160][2];
 static unsigned matchAt;
-static uint8_t matchReleased,takeoverEnabled;
-static char atLine[40];
+static uint8_t matchReleased,takeoverEnabled,forceFallback;
+static unsigned baudRequests,cancelRequests;
+static uint8_t retriedBaud;
+
 static uint8_t rosterFixture,rosterQueue[8];
 static unsigned rosterGrants;
 static UnRx command;
@@ -25,7 +27,8 @@ uint8_t IsUartRxBufferEmpty(void) { return rxHead==rxTail; }
 uint8_t IsUartTxBufferEmpty(void) { return txHead==txTail; }
 void InitUartRxBuffer(void) { rxHead=rxTail=0; }
 void InitUartTxBuffer(void) { txHead=txTail=0; }
-void WaitVsync(uint8_t n) { millis+=17*n; }
+static void wireTick(void);
+void WaitVsync(uint8_t n) { while(n--) {millis+=17;wireTick();} }
 void SetRenderingParameters(uint8_t first,uint8_t lines) { (void)first;(void)lines; }
 int16_t UartReadChar(void) {
     if(rxHead==rxTail) return -1;
@@ -37,18 +40,36 @@ int8_t UartSendChar(uint8_t b) {
     txWire[txHead]=b; txHead=next; return 0;
 }
 void um_drive(uint8_t low) { (void)low; }
-uint8_t um_pin(void) { return net.serial.phase!=UM_LOW_ACK; }
+uint8_t um_pin(void) { return net.serial.phase!=UM_LOW_ACK || muteAt==1 || (muteAt==254 && millis<4000); }
 void un_put(uint8_t b) {
     if(discard) return;
     unsigned next=(rxHead+1)&31; assert(next!=rxTail);
     rxWire[rxHead]=b; rxHead=next;
 }
 static void reply(void) {
-    if(lastRequest[2]==UM_START && millis<matchAt) return;
+    if(lastRequest[2]==UM_START && (millis<matchAt || (muteAt==253 && millis<12000))) return;
     assert(un_send(UM_REPLY,lastReply,lastReplyN));
 }
 static void request(uint8_t n) {
     uint8_t *v=command.data;
+    if(v[0]==UN_CANCEL) {
+        assert(n==1);cancelRequests++;uint8_t ok=1;
+        assert(un_send(UN_CANCEL_REPLY,&ok,1));lastTag=0;return;
+    }
+    if(v[0]==UN_SET_BAUD) {
+        assert((n==7 && v[5]==12 && v[6]==UN_SET_BAUD_FLAG_LINK_START) || n==5);
+        uint32_t rate=(uint32_t)v[1]|(uint32_t)v[2]<<8|(uint32_t)v[3]<<16|(uint32_t)v[4]<<24;
+        assert(rate==(n==7?149148UL:115200UL));
+        baudRequests++;
+        if(muteAt==3)return;
+        uint8_t baudReply[5]={v[1],v[2],v[3],v[4],12};
+        if(muteAt==4 || (forceFallback && rate==149148UL)) {
+            uint8_t err[2]={UN_SET_BAUD,1};assert(un_send(UN_ERROR,err,2));
+            if(forceFallback && !retriedBaud) {assert(um_retry(&net.serial));retriedBaud=1;}
+        }
+        else assert(un_send(UN_SET_BAUD_REPLY,baudReply,5));
+        return;
+    }
     assert(v[0]==UM_REQUEST && n>=3);
     if(v[1]==lastTag) {
         assert(n==lastRequestN && !memcmp(v,lastRequest,n));
@@ -117,27 +138,12 @@ static void wireTick(void) {
     }
     for(unsigned i=0;i<6 && txTail!=txHead;i++) {
         uint8_t b=txWire[txTail]; txTail=(txTail+1)&7;
-        if(atStep<5) {
-            static const char *const expect[]={"+++","AT\r\n","AT+UART_CUR=57600,8,1,0,0\r\n","AT\r\n","AT+CIPSEND\r\n"};
-            assert(atUsed<sizeof(atLine)); atLine[atUsed++]=(char)b;
-            if(atUsed==strlen(expect[atStep])) {
-                assert(!memcmp(atLine,expect[atStep],atUsed));
-                const char *s=atStep==4?"\r\nOK\r\n>":"\r\nOK\r\n";
-                uint8_t replyStage=atStep==1 || atStep==3 || atStep==4;
-                uint8_t respond=muteAt!=atStep && !(muteAt==254 && atStep==1 && millis<4000) &&
-                    !(muteAt==253 && atStep==4 && millis<12000);
-                if(replyStage && respond) while(*s) un_put((uint8_t)*s++);
-                if(!replyStage || respond) atStep++;
-                atUsed=0;
-            }
-        } else {
-            uint8_t n=un_receive(&command,b);
-            if(n) request(n);
-        }
+        uint8_t n=un_receive(&command,b);
+        if(n)request(n);
     }
     if(net.serial.phase==UM_ENTRY && !entered) {
         const uint8_t p[10]={'U','N',4,2,0xe5,1,0,7,6,40};
-        assert(atStep==5); assert(un_send(0x80,p,10)); entered=1;
+        assert(un_send(0x80,p,10)); entered=1;atStep=5;
     }
 }
 static void scenario(uint8_t seat,uint8_t local,uint8_t total,unsigned wait,uint8_t drop,uint8_t mute,uint8_t roomFault,uint8_t padFault,uint8_t checksumFault) {
@@ -149,7 +155,7 @@ static void scenario(uint8_t seat,uint8_t local,uint8_t total,unsigned wait,uint
     seatMask=seat; dropEnabled=drop; muteAt=mute; wrongRoom=roomFault; badPad=padFault; badCheck=checksumFault;
     testDelay=1; for(uint8_t mask=seat;mask>1;mask>>=1) testDelay++;
     uint8_t loaded=0,stepped=0;
-    kn_begin(setup,local,total);
+    um_session_reusable=0;kn_begin(setup,local,total);
     for(;millis<matchAt+40000 && applied<140 && kn_phase()!=KN_ERROR;millis++) {
         /* Approximate video blocking: UART hardware runs throughout the
          * frame; foreground service has only its last three milliseconds. */
@@ -187,7 +193,7 @@ static void scenario(uint8_t seat,uint8_t local,uint8_t total,unsigned wait,uint
     }
     if(mute<253 || roomFault || padFault || checksumFault) {
         assert(kn_phase()==KN_ERROR);
-        if(mute<253) assert(!entered && !applied);
+        if(mute<253) assert(!applied);
         if(roomFault || padFault) assert(!applied);
         if(checksumFault) assert(applied==64 && checks==1);
     } else {
@@ -220,7 +226,7 @@ static void dropBootstrap(void) {
     uint8_t setup[25];
     millis=rxHead=rxTail=txHead=txTail=atStep=atUsed=entered=0;
     muteAt=255;matchAt=0;
-    kn_begin(setup,2,0);
+    um_session_reusable=0;kn_begin(setup,2,0);
     assert(setup[19]==1 && setup[20]==4 && setup[21]==0x11 && setup[22]==2);
     for(;millis<10000 && !kn_dropin();millis++) {
         kn_poll();wireTick();kn_poll();
@@ -264,6 +270,15 @@ static void fixedRoster(uint8_t local,uint8_t delay) {
     kn_poll();assert(kn_phase()==KN_ROOM);kn_close();assert(kn_phase()==KN_OFF);
     rosterFixture=0;
 }
+static void warmReuse(void) {
+    assert(um_session_reusable);uint8_t setup[25];
+    unsigned before=baudRequests;unsigned start=millis;
+    kn_begin(setup,localCount,totalCount);
+    assert(net.boot==3 && net.serial.phase==UM_READY);
+    for(;millis<start+3000 && !kn_room_ready();millis++) {kn_poll();wireTick();kn_poll();}
+    assert(kn_room_ready() && baudRequests==before);
+    kn_close();assert(kn_phase()==KN_OFF && um_session_reusable && cancelRequests);
+}
 int main(void) {
     scenario(1,1,4,0,1,255,0,0,0); scenario(2,1,4,0,0,255,0,0,0);
     scenario(4,1,4,0,0,255,0,0,0); scenario(8,1,4,0,0,255,0,0,0);
@@ -278,6 +293,9 @@ int main(void) {
     scenario(1,1,2,0,0,254,0,0,0); scenario(3,2,4,0,0,253,0,0,0);
     scenario(3,2,2,0,0,255,0,0,0);
     takeoverEnabled=1; scenario(1,1,2,0,1,255,0,0,0); takeoverEnabled=0;
+    forceFallback=1;scenario(1,1,4,0,0,255,0,0,0);
+    assert(kn_link_divider==30 && retriedBaud);warmReuse();forceFallback=0;
+    puts("PASS: binary baud/link warm start, rejected-fast-baud fallback, successful cancel and reset-free rejoin");
     renewalAndStall();dropBootstrap();
     fixedRoster(1,1);fixedRoster(2,3);
     assert(kr_glyph(0xc3)=='-' && kr_glyph('_')=='-' && kr_glyph('z')=='Z');

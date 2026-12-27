@@ -52,13 +52,19 @@ bots do not silently replace disconnected network peers or migrate the host.
 
 ## Module and protocol requirements
 
-The ESP needs current custom UART v4 firmware, saved Wi-Fi, mutual-TLS Room
-configuration and a 9600-baud 8N1 boot rate. The game escapes transparent mode,
-retries AT during startup, selects 57600 temporarily with UART_CUR, checks AT
-again, and resumes the saved connection. AT stages allow five seconds; saved
-connection readiness is retried for up to 30 seconds. Saved provisioning is
-unchanged. Error screens identify module response, UART setup, module link,
-Room/protocol and gameplay timeout failures.
+The ESP needs custom UART v4 firmware and saved Wi-Fi/Room provisioning.
+KittyBros enters PA7 binary mode at 9600 baud, requests the saved link while
+switching to exact 149148 baud with a twelve-byte burst cap, and falls back to
+the five-byte 115200-baud request when the newer command is rejected. It uses
+no AT or transparent-mode escape bootstrap. An entry pulse that receives no
+ACK is retried up to five times. Initial player matching has no game deadline.
+
+A completed binary CANCEL keeps the entered UART link and baud for a warm
+rejoin, preserving the Wi-Fi connection. Failed cancellation releases PA7,
+resets the module and restores the cold 9600-baud entry path. Saved provisioning
+is unchanged. The pinned AVR client comes from
+`weber21w/uzenet-main@68aac37a20727ca1359b12779c7e404caea49979` and is included
+under `vendor/uzenet`, with exact file hashes in `SOURCE.json`.
 
 BOTS + JOIN checks JOIN v2 support before START, then uses the existing four-seat
 Room drop-in profile. Each machine reserves one transport seat, with primary
@@ -112,10 +118,10 @@ transport union. Kernel UART rings remain 32 bytes RX and eight bytes TX. A shor
 status raster lets foreground drain snapshot/metadata replies safely. START
 borrows 25 bytes from inactive enemy storage until its reply and TX complete.
 
-The build uses **3576 static SRAM bytes**, leaving **520 bytes** for stack/runtime,
+The build uses **3580 static SRAM bytes**, leaving **516 bytes** for stack/runtime,
 and retains 56 packed RAM tiles. Compiler stack reports are not a physical stack
-high-water measurement. Make and PowerShell build the same ROM using the sibling
-`uzenet-master/custom-firmware` client.
+high-water measurement. Make and PowerShell build the same ROM using the pinned
+`vendor/uzenet` client.
 
 ## UzeLink: two consoles, four controllers
 

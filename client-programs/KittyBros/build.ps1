@@ -1,6 +1,6 @@
 param([string]$AvrBin = 'C:\Program Files (x86)\Atmel\Studio\7.0\toolchain\avr8\avr8-gnu-toolchain\bin',
       [string]$Python = 'python',
-      [string]$UzenetFirmware = '../../../uzenet-master/custom-firmware',
+      [string]$UzenetFirmware = 'vendor/uzenet',
       [string]$OutputDirectory = 'default',
       [switch]$FourCatRenderTest,
       [switch]$ParityOnly)

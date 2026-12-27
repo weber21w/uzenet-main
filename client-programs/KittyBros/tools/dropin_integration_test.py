@@ -69,8 +69,8 @@ with tempfile.TemporaryDirectory(prefix='kitty-dropin-') as directory:
         ROOT/'tests/relay_crypto.c',BASE/'tests/room_endpoint_harness.c','-lcrypto','-o',endpoint_so)
     build('cc','-std=gnu99','-O2','-Wall','-Wextra','-Werror','-fPIC','-shared',
         '-DKITTY_NETWORK=1','-I'+str(BASE/'tests/render_include'),
-        '-I'+str(ROOT/'include'),'-I'+str(ROOT/'client'),BASE/'tests/drop_game_harness.c',
-        BASE/'kitty_drop.c',BASE/'kitty_roster.c',ROOT/'client/un_minimal.c',ROOT/'client/un_pad.c',ROOT/'src/un_wire.c','-o',game_so)
+        '-I'+str(BASE/'vendor/uzenet/include'),'-I'+str(BASE/'vendor/uzenet/client'),BASE/'tests/drop_game_harness.c',
+        BASE/'kitty_drop.c',BASE/'kitty_roster.c',BASE/'vendor/uzenet/client/un_minimal.c',BASE/'vendor/uzenet/client/un_pad.c',BASE/'vendor/uzenet/src/un_wire.c','-o',game_so)
     ep,game=C.CDLL(str(endpoint_so)),C.CDLL(str(game_so))
     ep.kb_names_fixture(1)
     game.kb_drop_hash.restype=C.c_uint32
@@ -96,11 +96,11 @@ with tempfile.TemporaryDirectory(prefix='kitty-dropin-') as directory:
             roster_checks=[0]*4
             first_roster_at=None
             profiles=((b'ALICE-UZEN',b'BOB'),(b'CHARLIE.LO',b'DANA!'),(b'EVE---',b'FOX'),(None,b'HANA'))
-            def udp_send(i,packet,destination):
+            def udp_send(i,packet,destination,n):
                 traffic['outgoing']+=1
                 if a.drop_every and traffic['outgoing']%a.drop_every==0:
                     traffic['dropped']+=1;return
-                sockets[i].sendto(packet.raw[:48+8*(packet.raw[23]>>6)],destination)
+                sockets[i].sendto(packet.raw[:n if n>1 else 48+8*(packet.raw[23]>>6)],destination)
             def reply(i,data):
                 global corrupted,corrupt_reads
                 if data and a.corrupt_snapshot and i==1 and len(data)==19:
@@ -142,16 +142,18 @@ with tempfile.TemporaryDirectory(prefix='kitty-dropin-') as directory:
                 for i in range(enabled):
                     if sockets[i] is None:continue
                     ep.probe_tick(i,now)
-                    packet=buf(72);dst=buf(6)
-                    if ep.probe_next(i,now,packet):udp_send(i,packet,('127.0.0.1',port))
+                    packet=buf(256);dst=buf(6)
+                    n=ep.probe_next(i,now,packet)
+                    if n:udp_send(i,packet,('127.0.0.1',port),n)
                     for fn in (ep.probe_pacing_next,ep.probe_oob_next):
-                        if fn(i,now,packet,dst):udp_send(i,packet,(socket.inet_ntoa(dst.raw[:4]),struct.unpack('<H',dst.raw[4:])[0]))
+                        n=fn(i,now,packet,dst)
+                        if n:udp_send(i,packet,(socket.inet_ntoa(dst.raw[:4]),struct.unpack('<H',dst.raw[4:])[0]),n)
                     for _ in range(32):
-                        try:data,source=sockets[i].recvfrom(100)
+                        try:data,source=sockets[i].recvfrom(300)
                         except BlockingIOError:break
                         assert source[0]=='127.0.0.1'
                         ep.probe_receive(i,data,len(data),now)
-                    assert ep.probe_state(i)!=5,(i,ep.probe_error(i))
+                    assert ep.probe_state(i)!=5,(i,ep.probe_error(i),enabled,now,matched)
                     out=buf(26);n=ep.probe_service(i,now,out)
                     if n:reply(i,out.raw[:n])
                 for i in range(enabled):

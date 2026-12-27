@@ -8,6 +8,7 @@
 #endif
 #include "kitty_network.h"
 #include "un_pad.h"
+#include "un_cancel.h"
 #include "kitty_transport.h"
 #include "data/net_compat.h"
 #ifndef UART_RX_BUFFER_SIZE
@@ -17,6 +18,7 @@
 KittyTransport kittyTransport;
 uint8_t kittyTransportMode;
 static uint8_t *kn_boot_setup;
+static uint8_t kn_link_divider;
 #define net kittyTransport.online
 static uint16_t now(void) { return (uint16_t)(GetVsyncCounter()*17u); }
 static void statusRaster(uint8_t compact) {
@@ -61,12 +63,19 @@ void kn_begin(uint8_t setup[25],uint8_t local,uint8_t total) {
     if((local!=1 && local!=2) || (total!=2 && total!=4) || local>total) { fail(); return; }
     net.boot=1; net.stage_at=net.last_reply=now();
 #ifdef __AVR__
-    DDRD&=(uint8_t)~_BV(PD3);
+    PORTD&=(uint8_t)~_BV(PD3); DDRD&=(uint8_t)~_BV(PD3);
+    PORTD|=_BV(PD1); DDRD|=_BV(PD1);
     EmulatorHint(EMU_HINT_UZELINK,0); EmulatorHint(EMU_HINT_ESP8266,1);
     DDRA|=_BV(PA6); /* Standard Uzenet module enable, as in 8266Tool. */
 #endif
-    baud(372); /* Saved ESP boot baud: 9600, 8N1. */
-    um_start(&net.serial,net.stage_at,7,2);
+    if(um_session_reusable) {
+        baud(kn_link_divider);um_reconnect(&net.serial,net.stage_at,13,2);
+        net.boot=3;net.stage_at-=34;
+    } else {
+        baud(372); /* Binary entry at the module's 9600-baud idle rate. */
+        um_start(&net.serial,net.stage_at,13,2);
+    }
+    net.matched=net.serial.phase;
 }
 static void bootstrap(uint16_t time) {
     uint16_t age=(uint16_t)(time-net.stage_at);
@@ -76,20 +85,28 @@ static void bootstrap(uint16_t time) {
         if(age<34u) return;
         uint8_t *setup=kn_boot_setup;
         uint8_t locals=net.pad.local_bytes;
-        baud(61);
+        baud(kn_link_divider);
         if(setup[21]&0x10) {
             kd_enter(setup,locals,time);
             kittyTransport.drop.serial.phase=UM_READY;
+            kittyTransport.drop.serial.tail=13;kittyTransport.drop.serial.reserve=15;
             return;
         }
-        ump_begin(&net.serial,&net.pad,setup,time,7,2);
+        ump_begin(&net.serial,&net.pad,setup,time,13,2);
         net.serial.phase=UM_READY;
         net.boot=net.ready=0; net.last_reply=time;
         return;
     }
     um_flow(&net.serial,(uint8_t)(UART_RX_BUFFER_SIZE-1-UartUnreadCount()));
     um_poll(&net.serial,time,32);
-    if(net.serial.phase==UM_FAULT) { fail(); return; }
+    if(net.serial.phase==UM_FAULT) {
+        if(net.boot==1 && net.matched==UM_LOW_ACK && net.sent++<5) {
+            InitUartRxBuffer();InitUartTxBuffer();
+            um_start(&net.serial,time,13,2);net.stage_at=time;
+        } else fail();
+        return;
+    }
+    net.matched=net.serial.phase;
     uint8_t budget=64;
     while(budget-- && !IsUartRxBufferEmpty()) {
         int16_t b=UartReadChar(); if(b<0) break;
@@ -99,6 +116,11 @@ static void bootstrap(uint16_t time) {
             if(net.serial.rx.data[0]==UN_SET_BAUD_REPLY && n==6u) {
                 um_flow(&net.serial,0); net.boot=3u; net.stage_at=time; return;
             }
+            if(n==3 && net.serial.rx.data[0]==UN_ERROR && net.serial.rx.data[1]==UN_SET_BAUD && kn_link_divider!=30) {
+                kn_link_divider=30;
+                net.boot=4;net.stage_at=time;
+                return;
+            }
             fail(); return;
         }
     }
@@ -107,8 +129,15 @@ static void bootstrap(uint16_t time) {
         if((uint16_t)(time-net.serial.since)>=250u && um_retry(&net.serial)) net.serial.since=time;
         return;
     }
+    if(net.boot==4u && !net.serial.length && (uint16_t)(time-net.stage_at)>=34u) {
+        if(um_set_baud(&net.serial,net.request,115200UL)) {
+            net.boot=2;net.stage_at=net.serial.since=time;
+        }
+        return;
+    }
     if(net.boot==1u && net.serial.phase==UM_READY && !net.serial.length) {
-        if(um_set_baud(&net.serial,net.request,57600UL)) {
+        kn_link_divider=23; /* Exact AVR 149148 baud, bounded twelve-byte ESP bursts. */
+        if(um_set_baud_warm(&net.serial,net.request,UM_BAUD_149148,12,UN_SET_BAUD_FLAG_LINK_START)) {
             net.boot=2u; net.stage_at=net.serial.since=time;
         }
     }
@@ -257,16 +286,16 @@ uint8_t kn_advance(const uint8_t local[2],uint32_t hash) {
 }
 void kn_close(void) {
     if(kittyTransportMode==KT_ROSTER)kr_close();
-    if(kn_dropin()) { kd_close(); kittyTransportMode=KT_ONLINE; net.pad.phase=UMP_FAILED; net.ready=0; }
-    if(kittyTransportMode!=KT_ONLINE) return;
-    if(net.pad.phase==UMP_ROOM && net.ready==1) statusRaster(0);
-    /* Always release GPIO0 before a reset; a lost/absent module must not
-     * prevent local play. Saved provisioning and boot baud are unchanged. */
-    um_abort(&net.serial);
+    if(kittyTransportMode!=KT_ONLINE && kittyTransportMode!=KT_DROP)return;
+    statusRaster(0);
+    /* Keep the entered link and negotiated baud after a completed cancel. */
+    uint8_t reusable=UM_CANCEL_KERNEL(&net.serial,UART_RX_BUFFER_SIZE-1);
 #ifdef __AVR__
-    UCSR0B=0; PORTD&=(uint8_t)~_BV(PD3); DDRD|=_BV(PD3);
-    WaitVsync(2); DDRD&=(uint8_t)~_BV(PD3);
+    if(!reusable) {
+        UCSR0B=0; PORTD&=(uint8_t)~_BV(PD3); DDRD|=_BV(PD3);
+        WaitVsync(2); DDRD&=(uint8_t)~_BV(PD3);
+    }
 #endif
-    baud(372); memset(&net,0,sizeof(net));
-    kittyTransportMode=KT_OFF;
+    if(!reusable)baud(372);
+    memset(&net,0,sizeof(net));kittyTransportMode=KT_OFF;
 }

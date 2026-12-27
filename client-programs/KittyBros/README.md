@@ -55,8 +55,8 @@ needed on the SD card.
 
 ## Build
 
-The Uzenet-enabled build uses the UART v4 client in the sibling
-`uzenet-master/custom-firmware` checkout. See [UZENET.md](UZENET.md) for module
+The Uzenet-enabled build uses the pinned UART v4 client in
+`vendor/uzenet`, copied from `weber21w/uzenet-main@68aac37a`. See [UZENET.md](UZENET.md) for module
 requirements, controls and protocol/testing limits. SPI RAM is not required.
 
 The normal Uzebox Makefile is in `default/`. With the AVR tools on PATH, run:
@@ -115,7 +115,7 @@ prioritized gameplay differences, and measured SRAM budget. The build
 uses 56 packed RAM tiles, at 32 bytes each, with background repair enabled. Static scenery is
 drawn on screen/phase changes; ordinary frames repair sprite cells and update
 changing tiles. Direct sprite drawing removes the former 48-byte sprite array.
-With networking enabled, static SRAM is 3576 bytes, leaving 520 bytes for
+With networking enabled, static SRAM is 3580 bytes, leaving 516 bytes for
 stack/runtime. The title has a shaded gold marquee, enlarged cat cameos and pacing rooftop cats, with local/Uzenet choices and Start.
 
 Mode 13, 240x208 pixels, 15 opaque palette colors and a transparent sprite index,
