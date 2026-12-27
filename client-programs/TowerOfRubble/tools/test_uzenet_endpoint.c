@@ -24,13 +24,13 @@ static u8 uart_rxtx_enabled;
 static u8 entered_sent;
 static u8 fail_first_low_ack;
 static u8 low_ack_seen;
-static u8 reject_fast_baud;
 static u8 fail_start_once;
+static u8 start_calls;
 static u8 fail_cancel;
 static u8 cancel_calls;
 static u8 esp_resets;
 static u8 cancel_pressed;
-static u8 baud_149_reqs, baud_115_reqs;
+static u8 baud_149_reqs;
 
 /* Simulated score backend (fed through real un_scores.c state machine) */
 typedef struct {
@@ -82,8 +82,7 @@ u8 TorHostUartTxEmpty(void){
 }
 
 void TorHostUartConfigure(u8 ubrr, u8 enable_rxtx){
-	current_baud = (ubrr == UN_UBRR_149148) ? 149148u
-	             : (ubrr == UN_UBRR_115200) ? 115200u : 9600u;
+	current_baud = (ubrr == UN_UBRR_149148) ? 149148u : 9600u;
 	uart_rxtx_enabled = enable_rxtx;
 	rx_head = rx_tail = tx_head = tx_tail = 0u;
 }
@@ -222,6 +221,7 @@ uint8_t ue_start(const uint8_t config[19], uint32_t now){
 	assert(config[17] == 4u);
 	assert(config[18] == 0x31u); /* UR_READYSTART (0x30) | width 1; DEFER stripped */
 
+	start_calls++;
 	if(fail_start_once){
 		fail_start_once = 0u;
 		return UE_NOT_READY;
@@ -323,23 +323,14 @@ static void pump_wire(void){
 
 		if(command.data[0] == UN_SET_BAUD){
 			assert(current_baud == 9600u);
-			assert(n == 5u || n == 6u);
+			assert(n == 6u);
 			u32 req_baud = (u32)command.data[1] | ((u32)command.data[2] << 8) |
 			               ((u32)command.data[3] << 16) | ((u32)command.data[4] << 24);
-			if(req_baud == 149148UL){
-				baud_149_reqs++;
-				if(reject_fast_baud){
-					u8 err[2] = { UN_SET_BAUD, 1u };
-					un_send(UN_ERROR, err, 2u);
-					continue;
-				}
-			}else{
-				assert(req_baud == 115200UL);
-				baud_115_reqs++;
-			}
+			assert(req_baud == 149148UL && command.data[5] == 12u);
+			baud_149_reqs++;
 			u8 rep[5];
 			memcpy(rep, command.data + 1, 4u);
-			rep[4] = (n == 6u && command.data[5]) ? command.data[5] : 12u;
+			rep[4] = command.data[5];
 			un_send(UN_SET_BAUD_REPLY, rep, 5u);
 		}else if(command.data[0] == UN_CANCEL){
 			cancel_calls++;
@@ -365,6 +356,7 @@ static void pump_wire(void){
 		}
 	}
 
+	ue_tick(&endpoint, &client, millis);
 	if(endpoint.awaiting){
 		feed_remote_inputs_and_services();
 		ue_service(&endpoint, &game, &client, millis);
@@ -399,14 +391,13 @@ static void reset_sim(void){
 	entered_sent = 0u;
 	fail_first_low_ack = 0u;
 	low_ack_seen = 0u;
-	reject_fast_baud = 0u;
 	fail_start_once = 0u;
+	start_calls = 0u;
 	fail_cancel = 0u;
 	cancel_calls = 0u;
 	esp_resets = 0u;
 	cancel_pressed = 0u;
 	baud_149_reqs = 0u;
-	baud_115_reqs = 0u;
 	sim_active_mask = 0x07u; /* 3 players: seats 0, 1, 2 */
 	sim_ready_mask = 0x06u;  /* peers 1 & 2 ready; waiting on local seat 0 */
 	sim_phase = 0u;
@@ -422,9 +413,9 @@ static void reset_sim(void){
 static void drive_connect_to_lobby(void){
 	for(unsigned guard = 0; guard < 500u && uzenet_step != UN_STEP_LOBBY; guard++){
 		if(!Uzenet_StepConnect()){
-			fprintf(stderr, "CONNECT FAILED: step=%u err=%u sphase=%u last=%u entry_ret=%u start_ret=%u baud=%u b149=%u b115=%u entered=%u\n",
+			fprintf(stderr, "CONNECT FAILED: step=%u err=%u sphase=%u last=%u entry_ret=%u start_calls=%u baud=%u b149=%u entered=%u\n",
 				uzenet_step, uzenet_error, un.serial.phase, un.last_sphase,
-				un.entry_retries, un.start_retries, current_baud, baud_149_reqs, baud_115_reqs, entered_sent);
+				un.entry_retries, start_calls, current_baud, baud_149_reqs, entered_sent);
 			assert(0);
 		}
 		TorNetYieldFrame();
@@ -442,15 +433,25 @@ static void test_full_v4_lifecycle_and_warm_reuse(void){
 	Uzenet_Begin();
 	drive_connect_to_lobby();
 
+	/* AVR sends UM_START once; firmware holds UE_NOT_READY and retries in background! */
 	assert(un.entry_retries >= 1u);
-	assert(un.start_retries == 1u);
+	assert(start_calls == 1u && endpoint.start_retry == 1u);
 	assert(current_baud == 149148u);
 	assert(baud_149_reqs == 1u);
-	assert(baud_115_reqs == 0u);
+
+	/* While firmware retries Wi-Fi/TLS bring-up, row-indexed status reports CONNECTING... */
+	u8 rlen = Uzenet_FetchStatusRow(0u, UN_STATUS_WAIT_FLAGS);
+	assert(rlen == 13u && memcmp(Uzenet_StatusRowPtr(), "CONNECTING...", 13u) == 0);
+	assert(Uzenet_FetchStatusRow(1u, UN_STATUS_WAIT_FLAGS) == 0u);
+
+	/* Advance >=250ms so firmware retries ue_start() internally and connects. */
+	for(unsigned w = 0u; w < 20u && endpoint.start_retry; w++)
+		TorNetYieldFrame();
+	assert(start_calls == 2u && !endpoint.start_retry);
 
 	/* Poll lobby roster before pressing ready. */
 	assert(Uzenet_LobbyPoll(0u));
-	assert(!Uzenet_LobbyStarted());
+	assert(!Uzenet_IsPlaying());
 	assert(Uzenet_ActiveMask() == 0x07u);
 	assert(Uzenet_ReadyMask() == 0x06u);
 	assert(Uzenet_PlayerCount() == 3u);
@@ -464,16 +465,16 @@ static void test_full_v4_lifecycle_and_warm_reuse(void){
 	assert(Uzenet_FetchName(2u, name, 12u) && strcmp(name, "CAROL") == 0);
 	assert(!Uzenet_FetchName(3u, name, 12u));
 
-	/* Fetch firmware-formatted UM_STATUS_TEXT v2. */
-	char status[UN_STATUS_MAX + 1u];
-	assert(Uzenet_FetchStatus(status, UN_STATUS_MAX, UN_STATUS_WAIT_FLAGS));
-	assert(status[0] != '\0');
+	/* Fetch firmware-formatted line-indexed UM_STATUS_TEXT (2 rows, zero staging buffer). */
+	rlen = Uzenet_FetchStatusRow(0u, UN_STATUS_WAIT_FLAGS);
+	assert(rlen == 11u && memcmp(Uzenet_StatusRowPtr(), "WAITING FOR", 11u) == 0);
+	rlen = Uzenet_FetchStatusRow(1u, UN_STATUS_WAIT_FLAGS);
+	assert(rlen == 5u && memcmp(Uzenet_StatusRowPtr(), "READY", 5u) == 0);
 
-	/* Mark ready -> Room ACKs asynchronously -> next poll observes phase 2. */
+	/* Mark ready -> Room ACKs asynchronously -> next poll observes phase 2,
+	 * embeds 4-byte seed, and enters UN_STEP_PLAYING with zero UM_POLL! */
 	assert(Uzenet_LobbyPoll(1u));
 	assert(Uzenet_LobbyPoll(0u));
-	assert(Uzenet_LobbyStarted());
-	assert(Uzenet_FinishLobby());
 	assert(Uzenet_IsPlaying());
 	assert(Uzenet_MatchSeed() == 0x13579BDFUL);
 	assert(Uzenet_Barrier(1u));
@@ -507,9 +508,9 @@ static void test_full_v4_lifecycle_and_warm_reuse(void){
 	Uzenet_ScoresEnd();
 	assert(Uzenet_IsPlaying());
 
-	/* Unsupported firmware must fail score probe cleanly without breaking match. */
+	/* Unsupported firmware must fail score submit cleanly without breaking match. */
 	sim_scores_disabled = 1u;
-	assert(!Uzenet_ScoresBegin(1u));
+	assert(!Uzenet_ScoreSubmit(0u, 1234UL, &match_rank));
 	assert(Uzenet_IsPlaying());
 	sim_scores_disabled = 0u;
 
@@ -522,10 +523,11 @@ static void test_full_v4_lifecycle_and_warm_reuse(void){
 	assert(uzenet_step == UN_STEP_ERROR);
 	assert(uzenet_error == UN_ERROR_DESYNC);
 
-	/* Fetch error UM_STATUS_TEXT before warm close. */
-	status[0] = '\0';
-	assert(Uzenet_FetchStatus(status, UN_STATUS_MAX, UN_STATUS_ERR_FLAGS));
-	assert(status[0] != '\0');
+	/* Fetch line-indexed error UM_STATUS_TEXT before warm close. */
+	rlen = Uzenet_FetchStatusRow(0u, UN_STATUS_ERR_FLAGS);
+	assert(rlen == 11u && memcmp(Uzenet_StatusRowPtr(), "OUT OF SYNC", 11u) == 0);
+	rlen = Uzenet_FetchStatusRow(1u, UN_STATUS_ERR_FLAGS);
+	assert(rlen == 9u && memcmp(Uzenet_StatusRowPtr(), "CHECK ROM", 9u) == 0);
 
 	/* Close via UM_CANCEL -> warm reuse preserved, zero ESP resets! */
 	Uzenet_Close();
@@ -547,17 +549,15 @@ static void test_full_v4_lifecycle_and_warm_reuse(void){
 	assert(esp_resets == 0u);
 }
 
-static void test_baud_115200_fallback_and_cancel_reset(void){
+static void test_cancel_reset_fallback(void){
 	reset_sim();
-	reject_fast_baud = 1u;
 	fail_cancel = 1u;
 
 	Uzenet_Begin();
 	drive_connect_to_lobby();
 
 	assert(baud_149_reqs == 1u);
-	assert(baud_115_reqs == 1u);
-	assert(current_baud == 115200u);
+	assert(current_baud == 149148u);
 
 	/* Failed UM_CANCEL must clear saved UBRR and trigger hardware ESP reset. */
 	Uzenet_Close();
@@ -576,7 +576,6 @@ static void test_scores_standalone_and_warm_reuse(void){
 
 	TorScoreRow row;
 	u8 count = 99u;
-	assert(Uzenet_ScoreTopBegin(0u, UN_SCORE_ROWS_MAX));
 	assert(Uzenet_ScoreReadRow(0u, &row, &count));
 	assert(count == 0u);
 
@@ -586,8 +585,7 @@ static void test_scores_standalone_and_warm_reuse(void){
 	assert(Uzenet_ScoreSubmit(0u, 1800UL, &rank) && rank == 2u);
 	assert(Uzenet_ScoreSubmit(0u, 4250UL, &rank) && rank == 1u);
 
-	/* Read back leaderboard rows via real un_scores.c snapshot. */
-	assert(Uzenet_ScoreTopBegin(0u, UN_SCORE_ROWS_MAX));
+	/* Read back leaderboard rows via deferred USCORE_WAIT|TOP + 2-byte READ. */
 	assert(Uzenet_ScoreReadRow(0u, &row, &count));
 	assert(count == 3u);
 	assert(row.rank == 1u && row.score == 4250UL && strcmp(row.name, "PLAYER1") == 0);
@@ -613,8 +611,8 @@ static void test_scores_standalone_and_warm_reuse(void){
 
 int main(void){
 	test_full_v4_lifecycle_and_warm_reuse();
-	test_baud_115200_fallback_and_cancel_reset();
+	test_cancel_reset_fallback();
 	test_scores_standalone_and_warm_reuse();
-	printf("PASS: TowerOfRubble UzeNet v4 endpoint suite (PA7 retry, 149148+115200 fallback, READYSTART 3P lobby, names, status_text, barrier, lockstep exchange, desync check, UM_SCORES submit+top+read+ties+offline, warm cancel reuse, reset fallback)\n");
+	printf("PASS: TowerOfRubble UzeNet v4 endpoint suite (PA7 retry, 149148 single-baud, firmware-held UM_START retry, READYSTART 3P lobby phase-2 seed+autostart, names, status_text, barrier, lockstep exchange, desync check, deferred UM_SCORES submit+top+read+ties+offline, warm cancel reuse, reset fallback)\n");
 	return 0;
 }

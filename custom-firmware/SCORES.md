@@ -17,10 +17,25 @@ UM_SCORES, excluding the normal UART type/tag/opcode envelope.
 |---|---|---|
 | Capabilities | empty | version=1, rows=8, name bytes=13, jobs=4 |
 | OPEN | `01 rom[8]` | state |
-| SUBMIT | `02 board score:u32` | PENDING, job:u32 |
-| TOP | `03 board count:1..8` | PENDING, query:u32 |
-| READ | `04 query:u32 index` | state, count, index, rank, score:u32, name length, name |
-| STATUS | `05 job:u32` | state, board, score:u32, rank:u16 |
+| SUBMIT | `02 board score:u32 [rom[8]]` | PENDING, job:u32 |
+| TOP | `03 board count:1..8 [rom[8]]` | PENDING, query:u32 |
+| READ | `04 [query:u32] index` | state, count, index, rank, score:u32, name length, name |
+| STATUS | `05 [job:u32]` | state, board, score:u32, rank:u16 |
+
+`SUBMIT` and `TOP` optionally accept an inline trailing `rom[8]` (lengths 14
+and 11 respectively) to bind the ROM atomically in the same frame with no
+separate `OPEN` command. `STATUS` with no ID (`05`) or `job == 0` queries the
+most recent job; `READ` with no ID (`04 index`) or `query == 0` reads the most
+recent `TOP` snapshot.
+
+ORing `USCORE_WAIT` (`0x20`) onto `SUBMIT` (`0x22`) or `TOP` (`0x23`) instructs
+the endpoint to hold the UART reply internally (retrying saved-link TLS
+bring-up for up to 15 s if needed) until the server responds or times out:
+- `USCORE_WAIT | USCORE_SUBMIT` returns the final `STATUS` payload directly
+  (`state, board, score:u32, rank:u16`).
+- `USCORE_WAIT | USCORE_TOP` returns `READ` row 0 directly (including total
+  `count` and display-formatted name, or `EMPTY` if the board has zero rows);
+  subsequent rows `1..count-1` can be read immediately with 2-byte `04 index`.
 
 Non-success commands may return a single state byte. READ with an empty
 successful snapshot returns EMPTY,count=0,index. Never read subsequent fields

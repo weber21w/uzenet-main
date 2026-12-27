@@ -215,6 +215,11 @@ static void un_link_on_got_ip(void){
         (void)xTimerChangePeriod(un_link_reconnect,kick,0);
     }
 }
+#ifdef CONFIG_UN_RELAY
+static bool un_link_connecting(void){
+    return un_link_saved && (un_link_state==UNSL_HELD || un_link_state==UNSL_STARTING || un_link_state==UNSL_STARTED);
+}
+#endif
 #ifdef CONFIG_IDF_TARGET_ESP32C3
 #define UN_LINK_START_STACK 4096
 #else

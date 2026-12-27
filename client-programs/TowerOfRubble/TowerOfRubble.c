@@ -5134,19 +5134,19 @@ static void __attribute__((noinline)) TorClearRows(u8 y0, u8 y1){
 	}
 }
 
-static void __attribute__((noinline)) TorPrintStatusText(u8 top_y, const char *s){
-	TorClearRows(top_y, (u8)(top_y + 1u));
-	for(u8 row = 0u; row < 2u && *s; row++){
-		u8 len = 0u;
-		while(s[len] && s[len] != '\n')
-			len++;
+static u8 __attribute__((noinline)) TorDrawUzenetStatus(u8 top_y, u8 flags){
+	for(u8 row = 0u; row < UN_STATUS_ROWS; row++){
+		u8 len = Uzenet_FetchStatusRow(row, flags);
+		if(!len)
+			return row;
+		if(!row)
+			TorClearRows(top_y, (u8)(top_y + 1u));
+		const u8 *txt = Uzenet_StatusRowPtr();
 		u8 x = (len < SCREEN_TILES_H) ? (u8)((SCREEN_TILES_H - len) >> 1) : 0u;
 		for(u8 i = 0u; i < len; i++)
-			TorPrintChar(x++, (u8)(top_y + row), (u8)s[i]);
-		s += len;
-		if(*s == '\n')
-			s++;
+			TorPrintChar(x++, (u8)(top_y + row), txt[i]);
 	}
+	return 1u;
 }
 
 static void TorWaitForButtonPress(void){
@@ -5176,7 +5176,6 @@ static void __attribute__((noinline)) TorUzenetLeaveClean(void){
  * InGameMenu's 64 B backup at [1920..1983]). Every caller invokes
  * ResetSprites() first so Mode 3 sprite rendering never touches ram_tiles[]. */
 typedef struct {
-	char status[UN_STATUS_MAX + 1u];
 	char names[MAX_PLAYERS][UN_NAME_MAX_DISPLAY + 1u];
 	TorScoreRow score_row;
 } TorUzenetScratch;
@@ -5187,23 +5186,22 @@ static const u8 tor_uzenet_scratch_fits[
 #define TOR_NET_SCRATCH ((TorUzenetScratch *)(void *)&ram_tiles[1024])
 
 static void TorShowUzenetErrorScreen(void){
-	char *status = TOR_NET_SCRATCH->status;
 	u8 err = uzenet_error;
-	u8 has_status = 0u;
 
 	ResetSprites();
-	if(err != UN_ERROR_CANCELLED)
-		has_status = Uzenet_FetchStatus(status, UN_STATUS_MAX, UN_STATUS_ERR_FLAGS);
-	Uzenet_Close();
-	net_ids = 0;
-	if(err == UN_ERROR_CANCELLED)
+	if(err == UN_ERROR_CANCELLED){
+		Uzenet_Close();
+		net_ids = 0;
 		return;
+	}
 
+	Uzenet_PauseFlow();
 	TorUzenetMenuFrame();
 	TorPrint(9, 10, tor_text_uzenet_error);
-	if(has_status){
-		TorPrintStatusText(13, status);
-	}else{
+	u8 has_status = TorDrawUzenetStatus(13, UN_STATUS_ERR_FLAGS);
+	Uzenet_Close();
+	net_ids = 0;
+	if(!has_status){
 		TorPrint(9, 13, Uzenet_FallbackErrorText(err));
 		TorPrint(9, 16, tor_text_error_num);
 		TorPrintInt(16, 16, err);
@@ -5239,7 +5237,6 @@ static void __attribute__((noinline)) TorShowUzenetScoresScreen(void){
 	ResetSprites();
 	TorUzenetConnectHeader(8, PSTR("UZENET SCORES"));
 	if(Uzenet_ScoresBegin(0u) &&
-	   Uzenet_ScoreTopBegin(0u, UN_SCORE_ROWS_MAX) &&
 	   Uzenet_ScoreReadRow(0u, row, &count)){
 		ok = 1u;
 		TorClearRows(11, 22);
@@ -5389,7 +5386,6 @@ static u8 TorUzenetRoomSetup(void){
 }
 
 u8 UzenetGameSetup(void){
-	char *status = TOR_NET_SCRATCH->status;
 	char (*names)[UN_NAME_MAX_DISPLAY + 1u] = TOR_NET_SCRATCH->names;
 	u8 name_mask = 0u;
 	u8 poll_tick = 0u;
@@ -5410,24 +5406,11 @@ u8 UzenetGameSetup(void){
 	Uzenet_Begin();
 
 	while(uzenet_step != UN_STEP_LOBBY){
-		u8 prev_step = uzenet_step;
 		if(!Uzenet_StepConnect()){
 			TorShowUzenetErrorScreen();
 			return OPT_BACK;
 		}
-		if(prev_step == UN_STEP_START && uzenet_step == UN_STEP_START){
-			if(Uzenet_FetchStatus(status, UN_STATUS_MAX, UN_STATUS_WAIT_FLAGS))
-				TorPrintStatusText(14, status);
-			for(u8 w = 0u; w < 15u; w++){
-				if(TorNetCancelPressed()){
-					Uzenet_Close();
-					return OPT_BACK;
-				}
-				TorAnimWait();
-			}
-		}else{
-			TorAnimWait();
-		}
+		TorAnimWait();
 	}
 
 	TorClearRows(9, 20);
@@ -5451,7 +5434,7 @@ u8 UzenetGameSetup(void){
 				return OPT_BACK;
 			}
 			want_ready = 0u;
-			if(Uzenet_LobbyStarted())
+			if(Uzenet_IsPlaying())
 				break;
 
 			u8 active = Uzenet_ActiveMask();
@@ -5473,8 +5456,7 @@ u8 UzenetGameSetup(void){
 					TorPrint(5, 17, PSTR("PRESS START FOR READY"));
 			}
 			if(!status_tick){
-				if(Uzenet_FetchStatus(status, UN_STATUS_MAX, UN_STATUS_WAIT_FLAGS))
-					TorPrintStatusText(19, status);
+				(void)TorDrawUzenetStatus(19, UN_STATUS_WAIT_FLAGS);
 				status_tick = 3u;
 			}else{
 				status_tick--;
@@ -5487,7 +5469,7 @@ u8 UzenetGameSetup(void){
 		TorAnimWait();
 	}
 
-	if(!Uzenet_FinishLobby() || !Uzenet_Barrier(1u)){
+	if(!Uzenet_Barrier(1u)){
 		TorShowUzenetErrorScreen();
 		return OPT_BACK;
 	}

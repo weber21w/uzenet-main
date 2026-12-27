@@ -286,7 +286,7 @@ int main(void){
         player_enabled = 0x03u; bot_enabled = 0x02u;
         bot_hold[1] = 0u;
         bot_input(1u);
-        if((rc=require(bot_hold[1] >= 4u && bot_hold[1] <= 11u,34,"bot reaction window"))) return rc;
+        if((rc=require(bot_hold[1] >= 7u && bot_hold[1] <= 14u,34,"bot reaction window"))) return rc;
     }
 
     /* Stomp spawns gibs within the budget. */

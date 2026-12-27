@@ -1153,6 +1153,21 @@ static void un_boot6_probe_byte(uint8_t b)
 {
     static const uint8_t k_probe[4] = { BL6_PROBE_ESC, 'B', 'L', '6' };
 
+#ifdef CONFIG_UN_COPROC
+    if (un_boot6_probe_match == 0u && ucp_probe_pos > 0u) {
+        if (!ucp_probe_byte(b)) {
+#ifdef CONFIG_UN_BOOT_STREAM
+            un_boot_browser_byte(b);
+#else
+            if (un_boot6_pass_len < sizeof(un_boot6_pass)) {
+                un_boot6_pass[un_boot6_pass_len++] = b;
+            }
+#endif
+        }
+        return;
+    }
+#endif
+
     if (b == k_probe[un_boot6_probe_match]) {
         un_boot6_probe_match++;
         if (un_boot6_probe_match == 4u) {

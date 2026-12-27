@@ -19,6 +19,7 @@ auint cu_esp_uzebox_read_ready(auint a){(void)a;return 0;}
 auint cu_esp_uzebox_write_ready(auint a){(void)a;return 1;}
 void cu_esp_uzebox_modify(auint a,auint b,auint c){(void)a;(void)b;(void)c;}
 void cu_esp_reset_pin(uint8 a,auint b){(void)a;(void)b;}
+void cu_esp_uart_break(auint a){(void)a;}
 uint8 cu_uart_pa7(uint8 a,uint8 b,uint8 c,auint d){(void)a;(void)b;(void)d;return c;}
 static unsigned read32(cu_state_cpu_t *p,unsigned a){
     unsigned v=0;for(unsigned i=0;i<4;i++)v|=(unsigned)p->sram[(a+i)&4095]<<(8*i);return v;

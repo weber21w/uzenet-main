@@ -72,6 +72,9 @@ static void un_radio_pace_connection_reset(void);
 #endif
 #ifdef CONFIG_UN_DEFERRED_LINK
 static void un_link_on_got_ip(void);
+#ifdef CONFIG_UN_RELAY
+static bool un_link_connecting(void);
+#endif
 #endif
 #if defined(CONFIG_UN_COPROC) && defined(CONFIG_UN_VOICE)
 static void ucp_voice_reset(void);

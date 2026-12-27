@@ -114,7 +114,7 @@ int main(void){
     net.serial.rx.data[3]=254;net.serial.rx.data[4]=3;
     memcpy(net.serial.rx.data+5,"025 KPH00180",12);stream_frame(17);
     assert(!memcmp(stats_text+36,"025 KPH00180",12));
-    /* Cold boot sends UN_SET_BAUD(149148, cap=12) before UM_START, and paces UM_POLL. */
+    /* Cold boot sends UN_SET_BAUD(1789772, cap=12) before UM_START, and paces UM_POLL. */
     um_session_reusable=0;memset(&transmitted_rx,0,sizeof transmitted_rx);written_count=written_read=0;
     clock_ms=100;JnbInitGame();JnbUzeNet_Init();
     net.serial.phase=UM_READY;
@@ -123,7 +123,7 @@ int main(void){
         u8 q[26];unsigned n=game_request(q);
         assert(n==6 && q[0]==UN_SET_BAUD && q[5]==12);
         u32 baud=(u32)q[1]|((u32)q[2]<<8)|((u32)q[3]<<16)|((u32)q[4]<<24);
-        assert(baud==149148UL);
+        assert(baud==1789772UL);
         u8 rep[6]={UN_SET_BAUD_REPLY,q[1],q[2],q[3],q[4],12};
         assert(net.serial.pending==3);
         net.serial.pending=net.serial.length=0;
@@ -196,7 +196,7 @@ int main(void){
     JnbUzeNet_Title();JnbUzeNet_Service(BTN_START);
     assert(!jnb_un_active && jnb_un_stage==JNB_NET_PLAY && JnbStepGame());
     assert(bot_enabled==14);
-    puts("PASS equal authority, UN_SET_BAUD(149148,12), UM_LOW_ACK retry, UM_STATUS_TEXT v2, reuse, local fallback");
+    puts("PASS equal authority, UN_SET_BAUD(1789772,12), UM_LOW_ACK retry, UM_STATUS_TEXT v2, reuse, local fallback");
     return 0;
 }
 #endif
