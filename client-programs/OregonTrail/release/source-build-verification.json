@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "build": 2026122703,
+  "source_archive_sha256": "6590b99892bf2d2aadd170f62bd309fe449a40154ae413ac0a5b3f9a21491358",
+  "source_archive_bytes": 23819611,
+  "source_tree_sha1": "816d7d0baab05425a4ef6094db58648d73379812",
+  "rom_sha256": "cec7309ddf150c154451d735462ae70046a0e709f0446ba737846a1fd7b4deb1",
+  "full_preflight_clean_build": "PASS",
+  "byte_for_byte_release_match": true,
+  "release_checksums": "PASS",
+  "fresh_extraction_without_existing_objects": true,
+  "build_log_sha256": "1f8e10676d927ecc2b9bad434e7d4988aaa661bf8b67409d243e3a487cc3e037",
+  "scope": "Actual distributable source archive extracted into a new directory; normal wrapper make regenerates all assets, runs full preflight and builds all AVR programs and packrom, then cmp matches the published ROM. make verify checks every listed release artifact.",
+  "unmodified_build_log_sha256": "3cc0a8934c9ac0dc68629010b56d2d5ccb4f0f72e1f4ea8ef5d4373d2912806a",
+  "build_log_whitespace_normalized": true
+}

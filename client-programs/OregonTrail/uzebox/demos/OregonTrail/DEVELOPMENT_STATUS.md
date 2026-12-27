@@ -1,6 +1,6 @@
 # Oregon Trail Uzebox port — Pass93
 
-Current build2026122703 is [OREGON85.UZE](default/OREGON85.UZE),391,168 bytes,
+Published build2026122703 is [OREGON85.UZE](default/OREGON85.UZE),391,168 bytes,
 SHA256 `cec7309ddf150c154451d735462ae70046a0e709f0446ba737846a1fd7b4deb1`.
 The [presentation polish](docs/PRESENTATION_POLISH.md) restores all eleven
 static Learn/points/occupation-explanation layouts byte-for-byte and restores

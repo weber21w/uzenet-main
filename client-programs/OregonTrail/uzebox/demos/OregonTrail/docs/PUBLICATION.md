@@ -1,23 +1,44 @@
-# Oregon Trail Pass93 publication preparation
+# Oregon Trail release publication
 
-Build2026122703 restores eleven original static information pages and the
-base-points → occupation-multiplier score reveal. The single padded ROM is
-391,168 bytes, SHA256
+Published2026-12-27: Pass93 build2026122703 is available at the existing destinations:
+
+- Website: https://uzenet.us/downloads/oregontrail-pass93-20261227/
+- Catalog: https://uzenet.us/api/roms/54/download
+- Browser: https://uzenet.us/try/?rom=OREGON85
+- GitHub source: https://github.com/weber21w/uzenet-main/tree/main/client-programs/OregonTrail
+- GitHub release: https://github.com/weber21w/uzenet-main/releases/tag/oregontrail-latest
+
+The391,168-byte single padded OREGON85.UZE has SHA256
 cec7309ddf150c154451d735462ae70046a0e709f0446ba737846a1fd7b4deb1.
-The release archive is built from this snapshot; publication results are
-recorded separately after deployment. Only OREGON85.UZE is required on SD.
-Repeatable gameplay stays resident and the trade service requires no changes.
+Only this file is required on SD; retain its name. All data/programs are appended
+through dependency=. Repeatable gameplay remains resident.
 
-Current evidence covers all84,480 static page bytes,1,313 original numeric
-cases, all five actual AVR score pages, both confirmation devices, terminal
-saves/ratings, resident menu/Back behavior and the deliberately corrupted-asset
+All four public ROM copies match: website, catalog, GitHub release and GitHub
+source. Both23,819,611-byte source archive downloads have SHA256
+6590b99892bf2d2aadd170f62bd309fe449a40154ae413ac0a5b3f9a21491358.
+The actual distributable archive, extracted into a new directory without object
+files, runs full preflight and builds the exact ROM byte-for-byte. Its release
+checksums pass. It preserves the immutable source snapshot tagged
+oregontrail-pass93-2026122703 at b4620f63d1e6340fc8245408b4e573b1a0ef2cfa;
+post-publication verification metadata is recorded separately on main.
+
+Current checks cover all84,480 source bytes across eleven static information
+pages,1,313 original score cases, all five AVR score pages, both input devices,
+terminal saves/ratings, resident menus/Back and a deliberately corrupted-asset
 fallback. The continuous TAS route reaches Oregon with1,798 points and12
-landmark art/music checks. It used the candidate before the four-byte menu
-fallback fix; all329,216 appended gameplay/data bytes equal the final release.
-Both hashes and that precise evidence reuse are recorded. Current native
-hint/chapter checks pass. A fresh browser UI smoke test is unavailable because
-the browser inventory is empty; HTTP catalog delivery is checked separately.
-Physical hardware and exhaustive histories remain open.
+landmark art/music checks. Its candidate precedes the four-byte menu fallback
+fix; all329,216 appended gameplay/data bytes equal the final release. Both ROM
+hashes and the precise evidence reuse are recorded. Native hint/chapter checks
+pass. Accepted raft/hunt timing is unchanged; physical hardware and exhaustive
+histories remain open.
+
+The web loader selects catalog entry54, fetches current metadata without cache
+and verifies the ROM SHA256. Fresh interactive browser startup is NOT RUN:
+this session has no browser surface. The online trade service retains PID680768
+and zero restarts; no trade database reset or service update occurred. All four
+catalog builds remain, with a mode0600 database backup. The user's existing
+uzenet-main working tree was untouched; publication used an isolated checkout
+and preserved concurrent main-branch changes.
 
 # Historical Pass92 publication
 
