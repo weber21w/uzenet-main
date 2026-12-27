@@ -156,5 +156,8 @@
       "passed": true
     }
   ],
-  "physical_hardware_timing": "not qualified; user hardware check remains"
+  "physical_hardware_timing": "not qualified; user hardware check remains",
+  "published_catalog_test": "passed",
+  "published_catalog_id": 51,
+  "published_audio_bank_ready": true
 }
