@@ -1,3 +1,4 @@
+#include <string.h>
 #include "TowerOfRubble.h"
 #if TOR_BUILD_EX
 #include <avr/interrupt.h>
@@ -37,9 +38,8 @@ static void TorPlayMenuSfx(u8 patch, u8 volume){
 		TorPlayMenuSfx((patch),(volume)); \
 	}while(0)
 
-static void TorCustomMixerSilence(void){
-	for(u16 i=0; i<MIX_BUF_SIZE; i++)
-		tor_mix_buf[i] = 128;
+static void __attribute__((noinline)) TorCustomMixerSilence(void){
+	memset(tor_mix_buf, 128, MIX_BUF_SIZE);
 }
 
 /* Stop both ADPCM voices, retire one inactive bank as silence, then clear the
@@ -128,7 +128,7 @@ typedef char TorSpritePoolSizeCheck[
  * records and UzeNet's spill queue are now internal-SRAM backed, so neither
  * foreground subsystem competes with audio for SPI RAM during gameplay.
  */
-static void TorWaitVsync(u16 frames){
+static void __attribute__((noinline)) TorWaitVsync(u8 frames){
 	while(frames--){
 #if TOR_BUILD_EX
 		/* EX keeps Mode 3 restore records in SPI RAM. Process sprites while
@@ -149,29 +149,37 @@ static void TorWaitVsync(u16 frames){
 
 extern bool volatile fadeActive;
 
-static void TorFadeIn(u8 speed, bool blocking){
-	FadeIn(speed,false);
-	if(!speed)
-		return;
-	if(blocking){
-		while(fadeActive)
-			TorWaitVsync(1);
-	}
-}
-
-static void TorFadeOut(u8 speed, bool blocking){
-	FadeOut(speed,false);
-	if(!speed)
-		return;
-	if(blocking){
+static void __attribute__((noinline)) TorFade(u8 in, u8 speed, bool blocking){
+	if(in)
+		FadeIn(speed,false);
+	else
+		FadeOut(speed,false);
+	if(speed && blocking){
 		while(fadeActive)
 			TorWaitVsync(1);
 	}
 }
 
 #define WaitVsync(frames) TorWaitVsync(frames)
-#define FadeIn(speed,blocking) TorFadeIn((speed),(blocking))
-#define FadeOut(speed,blocking) TorFadeOut((speed),(blocking))
+#define FadeIn(speed,blocking) TorFade(1,(speed),(blocking))
+#define FadeOut(speed,blocking) TorFade(0,(speed),(blocking))
+
+static void __attribute__((noinline)) TorAnimWait(void){
+	AnimateStars();
+	WaitVsync(1);
+}
+
+static void __attribute__((noinline)) TorPrintTable(const char *p){
+	for(;;){
+		u8 x = pgm_read_byte(p++);
+		if(x == 0xFFu)
+			return;
+		u8 y = pgm_read_byte(p++);
+		TorPrint(x, y, p);
+		while(pgm_read_byte(p++))
+			;
+	}
+}
 
 #if TOR_BUILD_EX
 /*
@@ -236,6 +244,8 @@ static u8 tor_net_round;
 static u8 tor_net_check_tick;
 static u8 TorUzenetRoomSetup(void);
 static void TorShowUzenetErrorScreen(void);
+static void TorShowUzenetScoresScreen(void);
+static void TorSubmitOnlineScore(u16 score);
 
 void TorNetYieldFrame(void){
 	TorWaitVsync(1);
@@ -1502,6 +1512,15 @@ static u16 TorHighScoreNameOffset(u8 p){
 	return 5U + ((u16)p * 15U);
 }
 
+static const char tor_hiscore_entry_tbl[] PROGMEM =
+	"\x0A\x07" "HIGH SCORE\0"
+	"\x09\x09" "ENTER NAME\0"
+	"\x06\x0F" "UP DOWN A-Z SPACE\0"
+	"\x07\x10" "LEFT RIGHT MOVE\0"
+	"\x09\x12" "START SAVE\0"
+	"\x0A\x15" "SCORE\0"
+	"\xFF";
+
 static void TorPrepareHighScoreEntry(u8 p){
 	u16 name_off = TorHighScoreNameOffset(p);
 	u8 a_tile = FIRST_ALPHA_TILE + RAM_TILES_COUNT;
@@ -1517,12 +1536,7 @@ static void TorPrepareHighScoreEntry(u8 p){
 		// editable tiles left over in the gameplay HUD.
 		ClearVram();
 		PopulateStars();
-		TorPrint(10,7,PSTR("HIGH SCORE"));
-		TorPrint(9,9,PSTR("ENTER NAME"));
-		TorPrint(6,15,PSTR("UP DOWN A-Z SPACE"));
-		TorPrint(7,16,PSTR("LEFT RIGHT MOVE"));
-		TorPrint(9,18,PSTR("START SAVE"));
-		TorPrint(10,21,PSTR("SCORE"));
+		TorPrintTable(tor_hiscore_entry_tbl);
 		TorPrintInt(16,21,pscore[p]);
 	}
 
@@ -2828,29 +2842,20 @@ void LoadMap(const u8 *map){
 }
 
 #if TOR_BUILD_EX
-static u16 TorResourceDirectoryU16(u8 entry){
-	u16 off = (u16)entry*4U;
-	return (u16)ram_tiles[off] | ((u16)ram_tiles[off+1] << 8);
+static u8 __attribute__((noinline)) TorReadSectorTable(u8 base, u8 count, u16 *dst){
+	for(u8 i = 0; i < count; i++){
+		u16 off = (u16)(base + i) * 4U;
+		if(ram_tiles[off+2] || ram_tiles[off+3])
+			return 0;
+		dst[i] = (u16)ram_tiles[off] | ((u16)ram_tiles[off+1] << 8);
+	}
+	return 1;
 }
 
 static u8 TorReadResourceDirectory(void){
-	/* Cache the 14 logo resource sectors while the DAT directory is already in
-	 * ram_tiles. This avoids spending audio-safe SPI windows rereading the
-	 * directory during every animation frame. */
-	for(u8 i=0; i<14U; i++){
-		u16 off = (u16)i*4U;
-		if(ram_tiles[off+2] || ram_tiles[off+3])
-			return 0;
-		tor_logo_sector[i] = TorResourceDirectoryU16(i);
-	}
-
-	for(u8 i=0; i<5; i++){
-		u16 off = (u16)(TOR_RESOURCE_INTRO+i)*4U;
-		if(ram_tiles[off+2] || ram_tiles[off+3])
-			return 0;
-		tor_resource_sector[i] =
-			TorResourceDirectoryU16(TOR_RESOURCE_INTRO+i);
-	}
+	if(!TorReadSectorTable(0, 14U, tor_logo_sector) ||
+	   !TorReadSectorTable(TOR_RESOURCE_INTRO, 5U, tor_resource_sector))
+		return 0;
 	/* The exact 30x16 title is appended after dconvert as a 300-byte,
 	 * five-bit-per-tile asset. Its sector also serves as the end marker for
 	 * the final menu-blip resource. */
@@ -2865,50 +2870,24 @@ static u8 TorReadResourceDirectory(void){
 	return 1;
 }
 
-static u8 TorCopyResourceRangeToSpi(u16 first, u16 end, u32 dst){
-	if(first >= end ||
-	   dst+((u32)(end-first)*512UL) > SPIROFF_VAR_START)
-		return 0;
-
+static u8 __attribute__((noinline)) TorSeekResourceSector(u16 sector){
 	FS_Select_Cluster(&sd_struct,tor_resource_cluster);
-	for(u16 i=0; i<first; i++){
+	while(sector--){
 		if(FS_Next_Sector(&sd_struct))
-			return 0;
-	}
-
-	for(u16 sector=first; sector<end; sector++){
-		if(FS_Read_Sector(&sd_struct))
-			return 0;
-
-		SpiRamSeqWriteStart((u8)(dst>>16),(u16)(dst&0xffff));
-		for(u16 i=0; i<512; i++)
-			SpiRamSeqWriteU8(ram_tiles[i]);
-		SpiRamSeqWriteEnd();
-		dst += 512UL;
-
-		if(sector+1U < end && FS_Next_Sector(&sd_struct))
 			return 0;
 	}
 	return 1;
 }
 
-static u8 TorCopyResourceBytesToSpi(u16 first, u16 bytes, u32 dst){
-	if(!bytes || dst+(u32)bytes > SPIROFF_VAR_START)
+static u8 __attribute__((noinline)) TorCopyResourceBytesToSpi(u16 first, u32 bytes, u32 dst){
+	if(!bytes || dst+bytes > SPIROFF_VAR_START || !TorSeekResourceSector(first))
 		return 0;
-
-	FS_Select_Cluster(&sd_struct,tor_resource_cluster);
-	for(u16 i=0; i<first; i++){
-		if(FS_Next_Sector(&sd_struct))
-			return 0;
-	}
 
 	while(bytes){
 		if(FS_Read_Sector(&sd_struct))
 			return 0;
 
-		u16 chunk = bytes;
-		if(chunk > 512U)
-			chunk = 512U;
+		u16 chunk = (bytes > 512UL) ? 512U : (u16)bytes;
 		SpiRamSeqWriteStart((u8)(dst>>16),(u16)(dst&0xffff));
 		for(u16 i=0; i<chunk; i++)
 			SpiRamSeqWriteU8(ram_tiles[i]);
@@ -2920,6 +2899,12 @@ static u8 TorCopyResourceBytesToSpi(u16 first, u16 bytes, u32 dst){
 			return 0;
 	}
 	return 1;
+}
+
+static u8 __attribute__((noinline)) TorCopyResourceRangeToSpi(u16 first, u16 end, u32 dst){
+	if(first >= end)
+		return 0;
+	return TorCopyResourceBytesToSpi(first, (u32)(end-first)*512UL, dst);
 }
 
 static u8 TorPrepareMenuSfx(void){
@@ -3112,23 +3097,23 @@ u8 LoadSpiRamSong(u8 song){
 	return 1;
 }
 
-static void TorStartTitleMusic(){
-	if(LoadSpiRamSong(TOR_ADPCM_SONG_TITLE))
+static void __attribute__((noinline)) TorStartSongEx(u8 song){
+	if(LoadSpiRamSong(song))
 		return;
 
 	TorAdpcmStop();
 	game_state &= ~GS_SONG_LOADED;
 	tor_adpcm_cache = TOR_ADPCM_SONG_NONE;
-	TorCustomMixerSilence();
+	if(song == TOR_ADPCM_SONG_TITLE)
+		TorCustomMixerSilence();
+}
+
+static void TorStartTitleMusic(){
+	TorStartSongEx(TOR_ADPCM_SONG_TITLE);
 }
 
 static void TorStartGameplayMusic(){
-	if(LoadSpiRamSong(TOR_ADPCM_SONG_LEVEL))
-		return;
-
-	TorAdpcmStop();
-	game_state &= ~GS_SONG_LOADED;
-	tor_adpcm_cache = TOR_ADPCM_SONG_NONE;
+	TorStartSongEx(TOR_ADPCM_SONG_LEVEL);
 }
 #else
 static void TorStartTitleMusic(void){
@@ -3150,20 +3135,11 @@ static void TorStartGameplayMusic(void){
  * burst loop preserves the previous call sites without depending on the
  * experimental scanline mixer's private SPI-window state.
  */
-#define TOR_SPIRAM_WINDOW_BURST 32U
-static void TorSpiRamReadWindowed(u32 src, u8 *dst, u16 bytes){
-	while(bytes){
-		u8 chunk = (bytes > TOR_SPIRAM_WINDOW_BURST) ?
-			TOR_SPIRAM_WINDOW_BURST : (u8)bytes;
-
-		SpiRamSeqReadStart((u8)(src >> 16),(u16)(src & 0xffff));
-		for(u8 i=0; i<chunk; i++)
-			*dst++ = SpiRamSeqReadU8();
-		SpiRamSeqReadEnd();
-
-		src += chunk;
-		bytes -= chunk;
-	}
+static void __attribute__((noinline)) TorSpiRamReadWindowed(u32 src, u8 *dst, u16 bytes){
+	SpiRamSeqReadStart((u8)(src >> 16),(u16)(src & 0xffff));
+	while(bytes--)
+		*dst++ = SpiRamSeqReadU8();
+	SpiRamSeqReadEnd();
 }
 
 
@@ -3180,12 +3156,7 @@ static void TorSpiRamReadWindowed(u32 src, u8 *dst, u16 bytes){
 /* Seven reveal frames, five frame-5/6 hold steps, then frames 5..0. */
 #define TOR_DA_SEQUENCE_FRAMES ((TOR_DA_FRAME_COUNT*2U)+4U)
 static u8 TorReadTitleMapSector(void){
-	FS_Select_Cluster(&sd_struct,tor_resource_cluster);
-	for(u16 i=0; i<TOR_TITLE_MAP_SECTOR; i++){
-		if(FS_Next_Sector(&sd_struct))
-			return 0;
-	}
-	return FS_Read_Sector(&sd_struct) ? 0 : 1;
+	return TorSeekResourceSector(TOR_TITLE_MAP_SECTOR) && !FS_Read_Sector(&sd_struct);
 }
 
 static void TorDrawTitleMap(void){
@@ -3212,22 +3183,14 @@ static void TorDrawTitleMap(void){
 	}
 }
 
+__attribute__((noinline))
 static void TorClearScreenToRomBlank(void){
 	/* In Mode 3, indices below RAM_TILES_COUNT select mutable RAM tiles. */
-	for(u16 i=0; i<VRAM_SIZE; i++)
-		vram[i]=RAM_TILES_COUNT;
-}
-
-static void TorClearD3thLogoRect(void){
-	for(u8 y=10U; y<10U+TOR_DA_MAP_H; y++){
-		u16 off=(u16)y*VRAM_TILES_H+10U;
-		for(u8 x=0; x<TOR_DA_MAP_W; x++)
-			vram[off+x]=RAM_TILES_COUNT;
-	}
+	memset(vram, RAM_TILES_COUNT, VRAM_SIZE);
 }
 
 
-static void TorDrawD3thLogoFrame(u8 frame){
+static void __attribute__((noinline)) TorDrawD3thLogoFrame(u8 frame){
 	/* Leave the last valid frame in VRAM if a future sequence edit ever
 	 * attempts to step beyond the seven resources. */
 	if(frame >= TOR_DA_FRAME_COUNT)
@@ -3254,12 +3217,6 @@ const char ub_string[] PROGMEM = {'U','Z','E','B','O','X'};
 static const char tor_text_pad[] PROGMEM = {'P','A','D',0};
 static const char tor_text_on[] PROGMEM = {'O','N',0};
 static const char tor_text_off[] PROGMEM = {'O','F','F',0};
-static const char tor_text_scoring[] PROGMEM = {'S','C','O','R','I','N','G',0};
-static const char tor_text_match[] PROGMEM = {'M','A','T','C','H',0};
-static const char tor_text_ghosts[] PROGMEM = {'G','H','O','S','T','S',0};
-static const char tor_text_back_to_title[] PROGMEM = {
-	'B','A','C','K',' ','T','O',' ','T','I','T','L','E',0
-};
 #if TOR_BUILD_EX
 static const char tor_text_uzenet[] PROGMEM = {'U','Z','E','N','E','T',0};
 static const char tor_text_connecting_uzenet[] PROGMEM = {
@@ -3276,6 +3233,20 @@ static const char tor_text_select_cancel[] PROGMEM = {
 	'S','E','L','E','C','T',' ','T','O',' ','C','A','N','C','E','L',0
 };
 #endif
+static const char tor_credits_tbl[] PROGMEM =
+	"\x03\x01" "CREDITS\0"
+	"\x03\x04" "ORIGINAL VERSION a_`f\0"
+	"\x06\x05" "BY FLATGUB\0"
+	"\x03\x08" "Cec PETSCII TITLE GFX\0"
+	"\x06\x09" "BY WORRIOR`\0"
+	"\x03\x0C" "ae__ PORT INSPIRATION\0"
+	"\x06\x0D" "BY DIONOID\0"
+	"\x03\x10" "UZEBOX PORT a_ac\0"
+	"\x06\x11" "BY LEE WEBER\0"
+	"\x03\x16" "THANKS FOR THE INTEREST\0"
+	"\x04\x17" "UZEBOX FORUM MEMBERS]\0"
+	"\xFF";
+
 void Intro(){
 	ResetSprites();
 	ClearVram();
@@ -3297,10 +3268,8 @@ void Intro(){
 			for(u8 j=0;j<y;j++)//draw beam above
 				vram[x_start+i+(j*VRAM_TILES_H)] = RAM_TILES_COUNT+27+((y>>1)%2);
 			vram[x_start+i+(y*VRAM_TILES_H)] = i;//point to ram_tile[] version of font tiles
-			for(u8 j=0;j<2;j++){
-				AnimateStars();
-				WaitVsync(1);
-			}
+			for(u8 j=0;j<2;j++)
+				TorAnimWait();
 		}
 		u16 voff = x_start+i;//restore star column
 		for(u8 i=0; i<SCREEN_TILES_V; i++){
@@ -3311,8 +3280,7 @@ void Intro(){
 		//TriggerFx(TOR_PATCH_MENU_MOVE,255,1);
 	}
 	for(u8 i=0;i<120;i++){
-		AnimateStars();
-		WaitVsync(1);
+		TorAnimWait();
 		for(u8 j=0;j<2+(i/10);j++)
 			ram_tiles[GetPrngNumber(0)%(64*6)] = 0;
 		if(i == 45)
@@ -3320,17 +3288,7 @@ void Intro(){
 	}
 	ClearVram();
 	FadeIn(4,0);
-	TorPrint(3,1,PSTR("CREDITS"));
-	TorPrint(3,4,PSTR("ORIGINAL VERSION a_`f"));
-	TorPrint(6,5,PSTR("BY FLATGUB"));
-	TorPrint(3,8,PSTR("Cec PETSCII TITLE GFX"));
-	TorPrint(6,9,PSTR("BY WORRIOR`"));
-	TorPrint(3,12,PSTR("ae__ PORT INSPIRATION"));
-	TorPrint(6,13,PSTR("BY DIONOID"));
-	TorPrint(3,16,PSTR("UZEBOX PORT a_ac"));
-	TorPrint(6,17,PSTR("BY LEE WEBER"));
-	TorPrint(3,22,PSTR("THANKS FOR THE INTEREST"));
-	TorPrint(4,23,PSTR("UZEBOX FORUM MEMBERS]"));
+	TorPrintTable(tor_credits_tbl);
 
 	// Set up optional SD/SPI-RAM resources while the credits are visible.
 	WaitVsync(1);
@@ -3400,8 +3358,7 @@ void Intro(){
 			WaitVsync(frames_left);
 		FadeOut(4,1);
 		ClearVram();
-		for(u16 i=0;i<RAM_TILES_COUNT*64;i++)
-			ram_tiles[i] = 0;
+		memset(ram_tiles, 0, RAM_TILES_COUNT*64);
 		TorClearScreenToRomBlank();
 		WaitVsync(1);
 		FadeIn(2,0);
@@ -4843,6 +4800,7 @@ void TitleScreenSetup(){
 	TorPrint((SCREEN_TILES_H/2)-3,17,PSTR("LOCAL"));
 #if TOR_BUILD_EX
 	TorPrint((SCREEN_TILES_H/2)-3,18,tor_text_uzenet);
+	TorPrint((SCREEN_TILES_H/2)-3,19,PSTR("SCORES"));
 #endif
 }
 
@@ -4894,12 +4852,13 @@ void TitleScreenUpdate(){
 	if(((pad[0] & BTN_SELECT) && !(last_pad[0] & BTN_SELECT))){
 #if TOR_BUILD_EX
 		TorTriggerFx(TOR_PATCH_MENU_MOVE,200,1);
-		cursor = !cursor;
+		if(++cursor > 2)
+			cursor = 0;
 #endif
 	}
 
 #if TOR_BUILD_EX
-	for(u8 i=0;i<2;i++)//blank cursor
+	for(u8 i=0;i<3;i++)//blank cursor
 		SetTile((SCREEN_TILES_H/2)-4,17+i,0);
 #else
 	cursor = 0;
@@ -4919,11 +4878,14 @@ void TitleScreenUpdate(){
 			TorBeginConfiguredGame();
 		}
 #if TOR_BUILD_EX
-		else{// if(cursor == 1){
+		else if(cursor == 1){
 			if(UzenetGameSetup() == OPT_START)
 				TorBeginConfiguredGame();
 			else
 				TitleScreenSetup();
+		}else{
+			TorShowUzenetScoresScreen();
+			TitleScreenSetup();
 		}
 #endif
 	}
@@ -4978,30 +4940,35 @@ void PrintOptionsHelp(u8 option, u8 val){
 		voff++;
 	}
 
-	if(option == OPT_BACK || option == OPT_START){
-		return;
-	}else if(option == OPT_SCORING){
-		TorPrint(1,SCREEN_TILES_V-1,val?PSTR("PLAY UNTIL NO PLAYERS LEFT"):PSTR("PLAY UNTIL ` PLAYER LEFT"));
+	const char *s = NULL;
+	if(option == OPT_SCORING){
+		s = val?PSTR("PLAY UNTIL NO PLAYERS LEFT"):PSTR("PLAY UNTIL ` PLAYER LEFT");
 	}else if(option == OPT_GHOSTS){
-		TorPrint(1,SCREEN_TILES_V-1,val?PSTR("GHOST DROPS ENABLED "):PSTR("GHOST DROPS DISABLED"));
+		s = val?PSTR("GHOST DROPS ENABLED "):PSTR("GHOST DROPS DISABLED");
 	}else if(option == OPT_MATCH){
-			TorPrint(1,SCREEN_TILES_V-1,PSTR("MATCH REQUIRES ` WIN"));
-			TorPrintInt(16,SCREEN_TILES_V-1,val);
-			if(val > 1)
-				TorPrint(21,SCREEN_TILES_V-1,PSTR("S"));
+		s = PSTR("MATCH REQUIRES ` WIN");
+		TorPrintInt(16,SCREEN_TILES_V-1,val);
+		if(val > 1)
+			TorPrint(21,SCREEN_TILES_V-1,PSTR("S"));
 	}else if(option >= OPT_PAD1 && option <= OPT_PAD4){
-		TorPrint(1,SCREEN_TILES_V-1,tor_text_pad);
+		s = tor_text_pad;
 		TorPrintInt(4,SCREEN_TILES_V-1,(option-OPT_PAD1)+1);
-		const char *s;
-		if(!(val & 2))
-			s = PSTR("NOT DETECTED");
-		else if(val & 1)
-			s = PSTR("ENABLED     ");
-		else
-			s = PSTR("DISABLED    ");
-		TorPrint(6,SCREEN_TILES_V-1,s);
+		const char *p = !(val & 2) ? PSTR("NOT DETECTED") :
+		                (val & 1)  ? PSTR("ENABLED     ") :
+		                             PSTR("DISABLED    ");
+		TorPrint(6,SCREEN_TILES_V-1,p);
 	}
+	if(s)
+		TorPrint(1,SCREEN_TILES_V-1,s);
 }
+
+static const char tor_local_setup_tbl[] PROGMEM =
+	"\x08\x0B" "SCORING\0"
+	"\x08\x0C" "MATCH\0"
+	"\x08\x0D" "GHOSTS\0"
+	"\x08\x14" "BACK TO TITLE\0"
+	"\x08\x15" "START GAME\0"
+	"\xFF";
 
 u8 LocalGameSetup(){
 	//static u8 pslots = 1;
@@ -5016,15 +4983,11 @@ u8 LocalGameSetup(){
 	ClearVram();
 	DrawMenuHeader();
 
-	TorPrint(8,11,tor_text_scoring);
-	TorPrint(8,12,tor_text_match);
-	TorPrint(8,13,tor_text_ghosts);
+	TorPrintTable(tor_local_setup_tbl);
 	for(u8 i=0; i<MAX_PLAYERS; i++){
-		TorPrintInt(11,15+(i*1), i+1);
-		TorPrint(8,15+(i*1),tor_text_pad);
+		TorPrintInt(11,15+i, i+1);
+		TorPrint(8,15+i,tor_text_pad);
 	}
-	TorPrint(8,20,tor_text_back_to_title);
-	TorPrint(8,21,PSTR("START GAME"));
 
 	u8 cursor = 0;
 	while(1){
@@ -5064,40 +5027,23 @@ u8 LocalGameSetup(){
 			}else if(cursor == 2){//ghosts
 				game_state ^= GS_GHOSTS;
 			}else if(cursor > 3 && cursor < 8){
-				u8 idx = cursor-4;
-
-				u8 on = (pads_active >> idx) & 1;
-				u8 ai = (ptype       >> idx) & 1;
-
-				// 0 = OFF, 1 = HUMAN, 2 = AI
-				u8 state;
-				if(!on)        state = 0;
-				else if(ai)    state = 2;
-				else           state = 1;
+				u8 bit = (u8)(1u << (cursor - 4));
+				u8 state = !(pads_active & bit) ? 0u : ((ptype & bit) ? 2u : 1u);
 
 				if((pad[0] & BTN_LEFT) && !(last_pad[0] & BTN_LEFT)){
-					if(state == 0) state = 2;
-					else           state--;
+					state = state ? (u8)(state - 1u) : 2u;
 				}else{
-					state++;
-					if(state > 2) state = 0;
+					if(++state > 2u) state = 0u;
 				}
 
-				// commit bits
-				switch(state){
-					case 0: // OFF
-						pads_active &= ~(1<<idx);
-						ptype       &= ~(1<<idx);
-						break;
-					case 1: // HUMAN
-						pads_active |=  (1<<idx);
-						ptype       &= ~(1<<idx);
-						break;
-					case 2: // AI
-						pads_active |=  (1<<idx);
-						ptype       |=  (1<<idx);
-						break;
-				}
+				if(state)
+					pads_active |= bit;
+				else
+					pads_active &= (u8)~bit;
+				if(state == 2u)
+					ptype |= bit;
+				else
+					ptype &= (u8)~bit;
 			}
 		}
 
@@ -5113,38 +5059,31 @@ u8 LocalGameSetup(){
 		TorPrintInt(16,12,match_points);
 		TorPrintFixedField(16,13,3,(game_state&GS_GHOSTS)?tor_text_on:tor_text_off);
 
-		SetTile(7,11+(cursor*1),CURSOR_TILE);
-		for(u8 i=0; i<MAX_PLAYERS; i++){
-			const char *s;
-			if(!(pads_active & (1<<i)))
-				s = tor_text_off;
-			else if(ptype & (1<<i))
-				s = PSTR("AI");
-			else
-				s = PSTR("HUM");
-			TorPrintFixedField(16,15+(i*1),3,s);
+		SetTile(7,11+cursor,CURSOR_TILE);
+		for(u8 i=0, bit=1; i<MAX_PLAYERS; i++, bit<<=1){
+			const char *s = !(pads_active & bit) ? tor_text_off :
+			                (ptype & bit)        ? PSTR("AI") :
+			                                       PSTR("HUM");
+			TorPrintFixedField(16,15+i,3,s);
 		}
 
 		//option help messages
 		u8 item_val = 0;
-		if(cursor == 0 && (game_state & GS_SCORING))
-			item_val = 1;
-		if(cursor == 1)
+		if(cursor == 0)
+			item_val = (u8)((game_state & GS_SCORING) != 0);
+		else if(cursor == 1)
 			item_val = match_points;
-		if(cursor == 2 && (game_state&GS_GHOSTS))
-			item_val = 1;
-		if(cursor > 3 && cursor < 8){
-			u8 idx = cursor-4;
-			u8 val = 0;
-			if(pads_active & (1<<idx))
-				val |= 1; // enabled/disabled (we don’t distinguish human vs AI here)
-			if(DetectMultitap() & (1<<idx))
-				val |= 2; // detected
-			item_val = val;
+		else if(cursor == 2)
+			item_val = (u8)((game_state & GS_GHOSTS) != 0);
+		else if(cursor > 3 && cursor < 8){
+			u8 bit = (u8)(1u << (cursor - 4));
+			if(pads_active & bit)
+				item_val |= 1;
+			if(DetectMultitap() & bit)
+				item_val |= 2;
 		}
 		PrintOptionsHelp(cursor, item_val);
-		AnimateStars();
-		WaitVsync(1);
+		TorAnimWait();
 	}
 	if(cursor == OPT_START && !pads_active){
 		pads_active = 1;
@@ -5206,10 +5145,8 @@ static void __attribute__((noinline)) TorPrintStatusText(u8 top_y, const char *s
 static void TorWaitForButtonPress(void){
 	while(ReadJoypad(0))
 		WaitVsync(1);
-	while(!ReadJoypad(0)){
-		AnimateStars();
-		WaitVsync(1);
-	}
+	while(!ReadJoypad(0))
+		TorAnimWait();
 	while(ReadJoypad(0))
 		WaitVsync(1);
 }
@@ -5253,6 +5190,62 @@ static void TorShowUzenetErrorScreen(void){
 	TorWaitForButtonPress();
 }
 
+static void __attribute__((noinline)) TorSubmitOnlineScore(u16 score){
+	if(!score)
+		return;
+	if(!Uzenet_IsPlaying())
+		tor_net_cancel_mode = 0u;
+	if(!Uzenet_ScoresBegin(1u))
+		return;
+	(void)Uzenet_ScoreSubmit(0u, (u32)score, NULL);
+	Uzenet_ScoresEnd();
+}
+
+static void __attribute__((noinline)) TorUzenetConnectHeader(u8 x, const char *title){
+	TorUzenetMenuFrame();
+	TorPrint(x, 9, title);
+	TorPrint(10, 14, tor_text_connecting_uzenet);
+	TorPrint(7, 22, tor_text_select_cancel);
+	tor_net_cancel_mode = 0u;
+}
+
+static void __attribute__((noinline)) TorShowUzenetScoresScreen(void){
+	TorScoreRow row;
+	u8 count = 0u;
+	u8 ok = 0u;
+
+	ResetSprites();
+	TorUzenetConnectHeader(8, PSTR("UZENET SCORES"));
+	if(Uzenet_ScoresBegin(0u) &&
+	   Uzenet_ScoreTopBegin(0u, UN_SCORE_ROWS_MAX) &&
+	   Uzenet_ScoreReadRow(0u, &row, &count)){
+		ok = 1u;
+		TorClearRows(11, 22);
+		if(!count){
+			TorPrint(8, 14, PSTR("NO SCORES YET"));
+		}else{
+			for(u8 i = 0u; i < count; i++){
+				if(i && !Uzenet_ScoreReadRow(i, &row, &count))
+					break;
+				u8 y = (u8)(11u + i);
+				TorPrintInt(2, y, row.rank);
+				TorPrintChar(3, y, '.');
+				TorPrintRam(5, y, row.name);
+				TorPrintInt(21, y, (row.score >> 16) ? 65535u : (u16)row.score);
+			}
+		}
+	}
+	Uzenet_ScoresEnd();
+	if(!ok){
+		if(uzenet_error == UN_ERROR_CANCELLED || TorNetCancelPressed())
+			return;
+		TorClearRows(11, 22);
+		TorPrint(6, 14, PSTR("SCORES UNAVAILABLE"));
+	}
+	TorPrint(8, 21, tor_text_press_button);
+	TorWaitForButtonPress();
+}
+
 static void TorDrawUzenetRoster(u8 start_y, char names[MAX_PLAYERS][UN_NAME_MAX_DISPLAY + 1u], u8 show_ready){
 	u8 active = Uzenet_ActiveMask();
 	u8 ready = Uzenet_ReadyMask();
@@ -5277,6 +5270,15 @@ static void TorDrawUzenetRoster(u8 start_y, char names[MAX_PLAYERS][UN_NAME_MAX_
 	}
 }
 
+static const char tor_room_setup_tbl[] PROGMEM =
+	"\x09\x08" "UZENET ROOM\0"
+	"\x08\x0F" "SCORING\0"
+	"\x08\x10" "MATCH\0"
+	"\x08\x11" "GHOSTS\0"
+	"\x08\x13" "START MATCH\0"
+	"\x08\x14" "LEAVE ROOM\0"
+	"\xFF";
+
 /* Shared lockstep rules screen: all consoles execute the host seat's exchanged
  * input so SCORING, MATCH, GHOSTS, and START stay bit-for-bit synchronized. */
 static u8 TorUzenetRoomSetupWithNames(char names[MAX_PLAYERS][UN_NAME_MAX_DISPLAY + 1u]){
@@ -5285,13 +5287,8 @@ static u8 TorUzenetRoomSetupWithNames(char names[MAX_PLAYERS][UN_NAME_MAX_DISPLA
 	u8 last_host_pad = 0u;
 
 	TorUzenetMenuFrame();
-	TorPrint(9, 8, PSTR("UZENET ROOM"));
+	TorPrintTable(tor_room_setup_tbl);
 	TorDrawUzenetRoster(10, names, 0u);
-	TorPrint(8, 15, tor_text_scoring);
-	TorPrint(8, 16, tor_text_match);
-	TorPrint(8, 17, tor_text_ghosts);
-	TorPrint(8, 19, PSTR("START MATCH"));
-	TorPrint(8, 20, PSTR("LEAVE ROOM"));
 	if(Uzenet_LocalPlayer() != host)
 		TorPrint(5, 22, PSTR("HOST SETS THE RULES"));
 	else
@@ -5360,8 +5357,7 @@ static u8 TorUzenetRoomSetupWithNames(char names[MAX_PLAYERS][UN_NAME_MAX_DISPLA
 		TorPrintFixedField(17, 15, 3, (game_state & GS_SCORING) ? tor_text_on : tor_text_off);
 		TorPrintInt(17, 16, match_points);
 		TorPrintFixedField(17, 17, 3, (game_state & GS_GHOSTS) ? tor_text_on : tor_text_off);
-		AnimateStars();
-		WaitVsync(1);
+		TorAnimWait();
 	}
 	return OPT_BACK;
 }
@@ -5387,12 +5383,7 @@ u8 UzenetGameSetup(void){
 	for(u8 s = 0u; s < MAX_PLAYERS; s++)
 		names[s][0] = 0;
 
-	TorUzenetMenuFrame();
-	TorPrint(12, 9, tor_text_uzenet);
-	TorPrint(10, 14, tor_text_connecting_uzenet);
-	TorPrint(7, 22, tor_text_select_cancel);
-
-	tor_net_cancel_mode = 0u;
+	TorUzenetConnectHeader(12, tor_text_uzenet);
 	Uzenet_Begin();
 
 	while(uzenet_step != UN_STEP_LOBBY){
@@ -5409,12 +5400,10 @@ u8 UzenetGameSetup(void){
 					Uzenet_Close();
 					return OPT_BACK;
 				}
-				AnimateStars();
-				WaitVsync(1);
+				TorAnimWait();
 			}
 		}else{
-			AnimateStars();
-			WaitVsync(1);
+			TorAnimWait();
 		}
 	}
 
@@ -5472,8 +5461,7 @@ u8 UzenetGameSetup(void){
 			poll_tick--;
 		}
 
-		AnimateStars();
-		WaitVsync(1);
+		TorAnimWait();
 	}
 
 	if(!Uzenet_FinishLobby() || !Uzenet_Barrier(1u)){
@@ -5544,7 +5532,7 @@ u8 InGameMenu(u8 instigator){
 	return cursor;
 }
 
-void TorPrint(int x,int y,const char *string){
+void TorPrint(u8 x,u8 y,const char *string){
 	u8 i=0;
 	char c;
 
@@ -5924,14 +5912,20 @@ MATCH_TOP:
 			goto TITLE_TOP;
 		}
 #if TOR_BUILD_EX
-		if(Uzenet_IsPlaying())
+		if(Uzenet_IsPlaying()){
+			TorSubmitOnlineScore(pscore[Uzenet_LocalPlayer()]);
 			Uzenet_PauseFlow();
+		}
 #endif
 		u8 solo_game = (TorActivePlayerCount() <= 1);
 		u8 winner = RoundEnd();
 		if(solo_game){
 			FadeOut(1,1);
 			TorHighScoreFlush();
+#if TOR_BUILD_EX
+			if((pads_active & 1) && !(ptype & 1))
+				TorSubmitOnlineScore(pscore[0]);
+#endif
 			title_needs_fade_in = 1;
 			goto TITLE_TOP;
 		}

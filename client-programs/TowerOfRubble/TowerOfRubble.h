@@ -586,7 +586,7 @@ u16 island_dissolve_next;//erodes 2 blocks horizontally(all the way up verticall
 u8 island_dissolve_x[2];//leftmost of 2 block wide section(needn't be the same island)
 
 
-void TorPrint(int x,int y,const char *string);
+void TorPrint(u8 x,u8 y,const char *string);
 void TorPrintInt(u8 x, u8 y, u16 v);
 void TitleScreenSetup();
 void TitleScreenUpdate();

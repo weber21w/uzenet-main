@@ -12,6 +12,11 @@ Port of *Tower of Rubble* for Uzebox (`TOWRUB.uze` MIDI base build and `TOWRUBEX
   - Uses Profile 10 (`UR_PROFILE_READYSTART`, `UM_START` game ID `"TOWRUB01"`, 32-bit generated `TOR_NET_COMPAT` fingerprint, 1-byte pad width, `UM_DEFER`, fixed 2-frame delay, 0 rollback).
   - Live lobby displays connected seats (`P1`–`P4`), fetched `UM_DISPLAY_NAME` names, `RDY` status, and firmware-formatted `UM_STATUS_TEXT` v2 messages.
   - Shared host-driven Rules screen (`SCORING`, `MATCH`, `GHOSTS`, `START MATCH`) and 60 Hz gameplay run in deterministic lockstep via `UM_EXCHANGE`, synchronized by `UM_BARRIER` around SD/SPI audio loads and round boundaries, with periodic 4-byte `UM_CHECK` desync detection every 64 frames and seamless in-room rematches.
+- **Asynchronous UzeNet High Scores (`UM_SCORES`, opcode 42)**:
+  - Title menu includes a `SCORES` leaderboard screen that connects standalone (without opening a multiplayer room), binds `"TOWRUB01"` via 3-part atomic `USCORE_OPEN_PART`, queries the top 8 entries (`USCORE_TOP` + `USCORE_READ`), renders rank/name/score using zero extra persistent SRAM, and preserves the warm session via `UM_CANCEL_KERNEL`.
+  - Automatically submits positive human scores to board `0` via compact `USCORE_SUBMIT24` + `USCORE_STATUS` confirmation at the end of every online round (over the active match connection) and best-effort after local solo human runs.
+- **Local LAN & Offline SoftAP Multiplayer**:
+  - Works out of the box with zero extra ROM code via UzeNet custom firmware's same-router STA LAN discovery and routerless SoftAP LAN Room (enable **LAN ROOM** → `AUTO` / `HOST` / `JOIN` in Bootloader 6, then choose `UZENET`). See [custom-firmware/LAN_ROOM.md](../../custom-firmware/LAN_ROOM.md).
 
 ## Building & Testing
 

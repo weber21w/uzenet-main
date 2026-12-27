@@ -100,7 +100,24 @@ static bool un_capture,un_ticket_pending;
 static uint8_t un_peer_query,un_open_retries;
 static uint32_t un_peer_query_at,un_direct_at,un_open_sent_at;
 static uint32_t un_now(void) {return (uint32_t)xTaskGetTickCount()*portTICK_PERIOD_MS;}
+#ifdef CONFIG_UN_LAN_ROOM
+static uint8_t un_lan_room_mode(void);
+static bool    un_lan_room_active(void);
+static bool    un_lan_room_is_host_endpoint(const uint8_t address[6]);
+static void    un_lan_room_local_tx(const uint8_t *pkt, size_t len);
+static int     un_lan_room_local_rx(uint8_t *out, size_t cap);
+static int     un_lan_room_begin(const uint8_t cfg[19], const uint8_t req[25],
+                                 uint8_t tkt_out[68], uint32_t now);
+static int     un_lan_room_take_ticket(uint8_t tkt_out[68]);
+static void    un_lan_room_on_close(void);
+#endif
 static void un_net_send_raw(const uint8_t *packet,size_t len,const uint8_t address[6]) {
+#ifdef CONFIG_UN_LAN_ROOM
+    if(un_lan_room_is_host_endpoint(address)){
+        un_lan_room_local_tx(packet,len);
+        return;
+    }
+#endif
     struct sockaddr_in endpoint={0};endpoint.sin_family=AF_INET;
     memcpy(&endpoint.sin_addr.s_addr,address,4);endpoint.sin_port=htons((uint16_t)address[4]|((uint16_t)address[5]<<8));
     uint32_t profile_at=un_profile_start();
@@ -170,6 +187,9 @@ static void un_net_close(void) {
 #if defined(CONFIG_UN_COPROC) && defined(CONFIG_UN_VOICE)
     ucp_voice_reset();
 #endif
+#ifdef CONFIG_UN_LAN_ROOM
+    un_lan_room_on_close();
+#endif
     if(un_client_ready())uc_restart(&un_client);
     ug_reset(&un_game);ue_reset(&un_endpoint);
 }
@@ -177,7 +197,11 @@ static uint32_t un_cancel_at;
 static uint8_t un_cancel_step(uint32_t now){
     un_discard_ready_beacons(&un_session);
     if(un_cancelling==1 && !un_inject_count){un_net_close();un_endpoint.cancelling=1;un_cancelling=2;}
-    if(un_cancelling==2 && !un_capture && !un_ticket_pending && !un_control_used && !un_inject_count && un_transparent && un_power_end())un_cancelling=3;
+    bool link_ready=un_transparent;
+#ifdef CONFIG_UN_LAN_ROOM
+    if(un_lan_room_active())link_ready=true;
+#endif
+    if(un_cancelling==2 && !un_capture && !un_ticket_pending && !un_control_used && !un_inject_count && link_ready && un_power_end())un_cancelling=3;
     if(un_cancelling<3 && (un_io_failed || now-un_cancel_at>=3000)){
         uc_note_failure(&un_client,5,UE_SESSION_TIMEOUT,0);un_cancelling=4;
     }
@@ -236,12 +260,6 @@ uint8_t ue_scores(const uint8_t *p,uint8_t n,uint32_t now,uint8_t out[22]){
     return uscores_command(&un_scores,p,n,now,out);
 }
 
-#ifdef CONFIG_UN_LAN_ROOM
-static uint8_t un_lan_room_mode(void);
-static bool    un_lan_room_bind_config(const uint8_t cfg[UR_CONFIG]);
-static int     un_lan_room_open(const uint8_t req[UR_REQUEST], uint8_t reply[UR_TICKET]);
-#endif
-
 static void un_net_queue_open(uint32_t now) {
     memcpy(un_inject,un_open_req,25);
     un_inject_pos=0;un_inject_count=25;
@@ -252,12 +270,13 @@ uint8_t ue_start(const uint8_t p[19],uint32_t now) {
 #ifdef CONFIG_UN_LAN_ROOM
     if(un_lan_room_mode()!=0){
         if(un_client.state!=UC_IDLE)return UE_NOT_READY;
-        if(!un_lan_room_bind_config(p))return UE_NOT_READY;
         uint32_t nonce=esp_random();
         if(!uc_begin(&un_client,p,(uint8_t*)&nonce,now,un_inject))return UE_BAD_REQUEST;
         if(!un_power_begin()){uc_note_failure(&un_client,5,UE_BACKEND,0);uc_restart(&un_client);return UE_BACKEND;}
-        uint8_t tkt[UR_TICKET];
-        if(un_lan_room_open(un_inject,tkt)!=0 || !uc_ticket(&un_client,tkt,now)){uc_restart(&un_client);return UE_BACKEND;}
+        uint8_t tkt[68];
+        int rc=un_lan_room_begin(p,un_inject,tkt,now);
+        if(rc<0){uc_restart(&un_client);return UE_BACKEND;}
+        if(rc==0 && !uc_ticket(&un_client,tkt,now)){uc_restart(&un_client);return UE_BACKEND;}
         un_score_mode=false;un_cancelling=0;ug_reset(&un_game);un_inject_pos=0;un_inject_count=0;
         un_capture=un_ticket_pending=false;un_peer_query_at=now;un_peer_query=0;return 0;
     }
@@ -317,12 +336,34 @@ static void un_net_poll(void) {
     uscores_tick(&un_scores,now);
     if(!un_transparent){
         uscores_disconnect(&un_scores);
-        if(un_client.state==UC_TICKET)uc_fail(&un_client,12);
+        bool lan_ticket=false;
+#ifdef CONFIG_UN_LAN_ROOM
+        lan_ticket=un_lan_room_active();
+#endif
+        if(un_client.state==UC_TICKET && !lan_ticket)uc_fail(&un_client,12);
         un_inject_count=un_inject_pos=0;
         /* An established UDP lease survives control-TCP loss. Only a ticket
          * still in flight must remain filtered until its close fence/reset. */
         if(!un_ticket_pending && !un_control_used)un_capture=false;
     }
+#ifdef CONFIG_UN_LAN_ROOM
+    if(un_lan_room_active() && un_client.state==UC_TICKET){
+        uint8_t tkt[68];
+        int tr=un_lan_room_take_ticket(tkt);
+        if(tr>0){
+            if(!uc_ticket(&un_client,tkt,now))uc_fail(&un_client,6);
+        }else if(tr<0){
+            uc_fail(&un_client,13);
+        }
+    }
+    if(un_client.state>=UC_BINDING && un_client.state<=UC_READY){
+        for(unsigned budget=0;budget<8;budget++){
+            int ln=un_lan_room_local_rx(packet,sizeof(packet));
+            if(ln<=0)break;
+            (void)uc_receive(&un_client,packet,(size_t)ln,now);
+        }
+    }
+#endif
     if(un_client.state>=UC_BINDING && un_client.state<=UC_READY && un_socket<0){
         un_socket=socket(AF_INET,SOCK_DGRAM,IPPROTO_UDP);
         if(un_socket<0){uc_fail(&un_client,13);un_profile_end(&un_profile.receive,profile_at);return;}

@@ -10,11 +10,12 @@
 #include "uzenet.h"
 #include "un_minimal.h"
 #include "un_cancel.h"
+#include "un_scores.h"
 #include "data/tor_net_compat.h"
 
 #ifdef __AVR__
 #include "uzenet_rom_identity.h"
-UZENET_ROM_IDENTITY_DEFINE(tor_rom_identity, "TOWRUB01", 1UL);
+UZENET_ROM_IDENTITY_DEFINE(tor_rom_identity, "TOWRUB01", 2UL);
 
 extern u8 UartUnreadCount(void);
 extern s16 UartReadChar(void);
@@ -54,7 +55,8 @@ volatile u8 uzenet_error;
 
 typedef struct {
 	UnMinimal serial;
-	u8 request[8];
+	u8 request[10];
+	u8 score_qid[4];
 	u32 seed;
 	u16 epoch;
 	u16 started;
@@ -553,11 +555,25 @@ u8 Uzenet_CheckHash(u32 state_hash){
 	return 1u;
 }
 
+static void __attribute__((noinline)) un_copy_upper(char *dst, const u8 *src, u8 len){
+	for(u8 i = 0u; i < len; i++){
+		char c = (char)src[i];
+		if(c >= 'a' && c <= 'z')
+			c = (char)(c - ('a' - 'A'));
+		dst[i] = c;
+	}
+	dst[len] = 0;
+}
+
+static u8 __attribute__((noinline)) un_ready(void){
+	return (u8)(!un.need_baud && un.serial.phase == UM_READY);
+}
+
 u8 Uzenet_FetchStatus(char *dst, u8 max_len, u8 flags){
 	if(!dst || !max_len)
 		return 0u;
 	dst[0] = 0;
-	if(un.no_status || un.need_baud || un.serial.phase != UM_READY)
+	if(un.no_status || !un_ready())
 		return 0u;
 	if(uzenet_step == UN_STEP_ERROR && !un.serial.length){
 		un.serial.pending = 0u;
@@ -568,8 +584,6 @@ u8 Uzenet_FetchStatus(char *dst, u8 max_len, u8 flags){
 			(void)um_byte(&un.serial, (u8)ch);
 		}
 	}
-	if(un.serial.pending || un.serial.length)
-		return 0u;
 
 	u8 off = 0u;
 	for(u8 chunks = 0u; chunks < 4u; chunks++){
@@ -587,13 +601,8 @@ u8 Uzenet_FetchStatus(char *dst, u8 max_len, u8 flags){
 		u8 chunk = (u8)(n - 7u);
 		if(chunk > (u8)(total - off))
 			chunk = (u8)(total - off);
-		for(u8 i = 0u; i < chunk; i++){
-			char c = (char)v[7u + i];
-			if(c >= 'a' && c <= 'z')
-				c = (char)(c - ('a' - 'A'));
-			dst[off++] = c;
-		}
-		dst[off] = 0;
+		un_copy_upper(dst + off, v + 7u, chunk);
+		off = (u8)(off + chunk);
 		if(!chunk || off >= total)
 			return (u8)(dst[0] != 0);
 	}
@@ -604,9 +613,7 @@ u8 Uzenet_FetchName(u8 seat, char *dst, u8 max_len){
 	if(!dst || !max_len || seat >= UN_MAX_PLAYERS)
 		return 0u;
 	dst[0] = 0;
-	if(un.need_baud || un.serial.phase != UM_READY)
-		return 0u;
-	if(un.serial.pending || un.serial.length)
+	if(!un_ready())
 		return 0u;
 	if(max_len > 20u)
 		max_len = 20u;
@@ -624,14 +631,134 @@ u8 Uzenet_FetchName(u8 seat, char *dst, u8 max_len){
 		cnt = max_len;
 	if((u8)(5u + cnt) > n)
 		cnt = (u8)(n - 5u);
-	for(u8 i = 0u; i < cnt; i++){
-		char c = (char)v[5u + i];
-		if(c >= 'a' && c <= 'z')
-			c = (char)(c - ('a' - 'A'));
-		dst[i] = c;
-	}
-	dst[cnt] = 0;
+	un_copy_upper(dst, v + 5u, cnt);
 	return (u8)(cnt != 0u);
+}
+
+static u8 __attribute__((noinline)) un_score_cmd(const u8 *args, u8 nargs, u8 min_len){
+	if(!un_ready())
+		return 0u;
+	u8 n = un_request(UM_SCORES, args, nargs, 800u, 2u);
+	if(n < min_len || !(un.serial.rx.data[2] & UM_OK))
+		return 0u;
+	return n;
+}
+
+static u8 __attribute__((noinline)) un_score_poll(const u8 *args, u8 nargs,
+                                                  u16 limit_ms, u8 allow_cancel){
+	u16 since = un_now_ms();
+	for(;;){
+		u8 n = un_score_cmd(args, nargs, 4u);
+		if(!n || un.serial.rx.data[3] != USCORE_PENDING)
+			return n;
+		if((u16)(un_now_ms() - since) >= limit_ms)
+			return 0u;
+		for(u8 f = 0u; f < 6u; f++){
+			if(allow_cancel && TorNetCancelPressed())
+				return 0u;
+			TorNetYieldFrame();
+		}
+	}
+}
+
+void Uzenet_ScoresEnd(void){
+	if(uzenet_step != UN_STEP_PLAYING)
+		Uzenet_Close();
+}
+
+u8 Uzenet_ScoresBegin(u8 fast_probe){
+	if(uzenet_step != UN_STEP_PLAYING){
+		Uzenet_Begin();
+		if(fast_probe)
+			un.entry_retries = 5u;
+		while(uzenet_step == UN_STEP_ENTER){
+			if(!Uzenet_StepConnect())
+				goto fail;
+			TorNetYieldFrame();
+		}
+		if(uzenet_step != UN_STEP_START)
+			goto fail;
+	}
+	if(un_score_cmd((const u8 *)0, 0u, 7u) != 7u ||
+	   un.serial.rx.data[3] != USCORE_VERSION)
+		goto fail;
+	for(u8 at = 0u; at < 8u; at = (u8)(at + 3u)){
+		u8 bytes = (at == 6u) ? 2u : 3u;
+		u8 args[4];
+		args[0] = (u8)(USCORE_OPEN_PART | at);
+		for(u8 j = 0u; j < bytes; j++)
+			args[1u + j] = pgm_read_byte(tor_start_cfg + 3u + at + j);
+		if(!un_score_cmd(args, (u8)(bytes + 1u), 4u) ||
+		   un.serial.rx.data[3] != USCORE_OK)
+			goto fail;
+	}
+	return 1u;
+fail:
+	Uzenet_ScoresEnd();
+	return 0u;
+}
+
+u8 Uzenet_ScoreSubmit(u8 board, u32 score, u16 *rank_out){
+	u8 args[4];
+	args[0] = (u8)(USCORE_SUBMIT24 | (board & 0x7Fu));
+	args[1] = (u8)score;
+	args[2] = (u8)(score >> 8);
+	args[3] = (u8)(score >> 16);
+	if(un_score_cmd(args, 4u, 8u) != 8u || un.serial.rx.data[3] != USCORE_PENDING)
+		return 0u;
+
+	u8 poll[5];
+	poll[0] = USCORE_STATUS;
+	memcpy(poll + 1, un.serial.rx.data + 4, 4u);
+	u8 n = un_score_poll(poll, 5u, 3000u, 0u);
+	u8 *v = un.serial.rx.data;
+	if(n != 11u || (v[3] != USCORE_OK && v[3] != USCORE_DUPLICATE))
+		return 0u;
+	if(rank_out)
+		*rank_out = (u16)v[9] | ((u16)v[10] << 8);
+	return 1u;
+}
+
+u8 Uzenet_ScoreTopBegin(u8 board, u8 max_rows){
+	if(!max_rows || max_rows > UN_SCORE_ROWS_MAX)
+		max_rows = UN_SCORE_ROWS_MAX;
+	u8 args[3] = { USCORE_TOP, board, max_rows };
+	if(un_score_cmd(args, 3u, 8u) != 8u || un.serial.rx.data[3] != USCORE_PENDING)
+		return 0u;
+	memcpy(un.score_qid, un.serial.rx.data + 4, 4u);
+	return 1u;
+}
+
+u8 Uzenet_ScoreReadRow(u8 index, TorScoreRow *row_out, u8 *count_out){
+	if(!row_out || !count_out)
+		return 0u;
+	u8 args[6];
+	args[0] = USCORE_READ;
+	memcpy(args + 1, un.score_qid, 4u);
+	args[5] = index;
+	u8 n = un_score_poll(args, 6u, index ? 500u : 8000u, (u8)(index == 0u));
+	if(!n)
+		return 0u;
+	u8 *v = un.serial.rx.data;
+	if(v[3] == USCORE_EMPTY){
+		*count_out = 0u;
+		return 1u;
+	}
+	if(v[3] != USCORE_OK || n < 12u)
+		return 0u;
+	u8 cnt = v[4];
+	if(cnt > UN_SCORE_ROWS_MAX)
+		cnt = UN_SCORE_ROWS_MAX;
+	*count_out = cnt;
+	row_out->rank = v[6];
+	memcpy(&row_out->score, v + 7, 4u);
+	u8 len = v[11];
+	if(len > UN_SCORE_NAME_MAX)
+		len = UN_SCORE_NAME_MAX;
+	if((u8)(12u + len) > n)
+		len = (u8)(n - 12u);
+	un_copy_upper(row_out->name, v + 12u, len);
+	return 1u;
 }
 
 const char *Uzenet_FallbackErrorText(u8 err){

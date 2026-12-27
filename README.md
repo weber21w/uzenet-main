@@ -24,6 +24,10 @@ For a tested UzeSpy Identity + Room + Radio deployment on Ubuntu Server, see
 `install-uzenet-core.sh`. Do not use the repository-wide `make install` when
 only the UzeSpy core services are needed.
 
+For local multiplayer without the central server—both **same-router LAN** and
+**completely offline SoftAP direct play** (no Wi-Fi router required)—see
+[`custom-firmware/LAN_ROOM.md`](custom-firmware/LAN_ROOM.md).
+
 The core installer and ISO setup enable HTTPS for both `HOSTNAME` and
 `www.HOSTNAME` by default, redirecting `www` to the primary hostname. Configure
 DNS for both first, or pass `--no-www` for a single-hostname deployment.

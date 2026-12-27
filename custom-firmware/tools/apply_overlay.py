@@ -237,8 +237,12 @@ if not c3:
     cchanged+='if(CONFIG_UN_COPROC)\n'
     for name in ('SHA1Transform','SHA1Init','SHA1Update','SHA1Final','sha1_vector',
                  'MD5Init','MD5Update','MD5Final','md5_vector',
-                 'aes_encrypt_init','aes_encrypt','aes_encrypt_deinit'):
+                 'aes_encrypt_init','aes_encrypt','aes_encrypt_deinit',
+                 'mbedtls_aes_setkey_enc','mbedtls_aes_setkey_dec',
+                 'mbedtls_internal_aes_encrypt','mbedtls_internal_aes_decrypt',
+                 'mbedtls_aes_crypt_ecb','mbedtls_aes_crypt_cbc','mbedtls_aes_crypt_ctr'):
         cchanged+='target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap='+name+'" "-Wl,-u,__wrap_'+name+'")\n'
+    cchanged+='if(NOT CONFIG_AT_EAP_COMMAND_SUPPORT)\ntarget_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=at_release_wpa2" "-Wl,-u,__wrap_at_release_wpa2")\nendif()\n'
     cchanged+='endif()\n'
     cchanged+='if(CONFIG_UN_UART_PATH_TRACE)\n'
     for name in ('at_transparent_transmit','lwip_send'):

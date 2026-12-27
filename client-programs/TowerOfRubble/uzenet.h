@@ -34,6 +34,14 @@ typedef int16_t s16;
 #define UN_NAME_MAX_DISPLAY     12u
 #define UN_STATUS_WAIT_FLAGS    0x08u
 #define UN_STATUS_ERR_FLAGS     0x0Cu
+#define UN_SCORE_ROWS_MAX       8u
+#define UN_SCORE_NAME_MAX       13u
+
+typedef struct {
+	u32 score;
+	u8 rank;
+	char name[UN_SCORE_NAME_MAX + 1u];
+} TorScoreRow;
 
 #define UN_UBRR_9600            0u
 #define UN_UBRR_149148          23u
@@ -87,6 +95,13 @@ u8 Uzenet_CheckHash(u32 state_hash);
 u8 Uzenet_FetchStatus(char *dst, u8 max_len, u8 flags);
 u8 Uzenet_FetchName(u8 seat, char *dst, u8 max_len);
 const char *Uzenet_FallbackErrorText(u8 err);
+
+/* Asynchronous high scores (UM_SCORES, opcode 42; zero static SRAM). */
+u8 Uzenet_ScoresBegin(u8 fast_probe);
+u8 Uzenet_ScoreSubmit(u8 board, u32 score, u16 *rank_out);
+u8 Uzenet_ScoreTopBegin(u8 board, u8 max_rows);
+u8 Uzenet_ScoreReadRow(u8 index, TorScoreRow *row_out, u8 *count_out);
+void Uzenet_ScoresEnd(void);
 
 /* Accessors */
 u8 Uzenet_HasRoom(void);

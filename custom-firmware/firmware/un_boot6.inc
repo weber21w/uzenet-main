@@ -939,13 +939,17 @@ static bool un_boot6_sys_action(void *ctx, uint8_t action, const char *arg1, con
         cmd.op = COPROC_SYS_ROOM_CTL;
         cmd.flags = 0xFFu;
         (void)ucp_sys_ctl(NULL, &cmd, NULL, 0u, &st, (uint8_t *)&ri, sizeof(ri), &rlen);
-        uint8_t next = (ri.mode == 0u) ? 2u : ((ri.mode == 2u) ? 1u : 0u);
+        /* Cycle: OFF (0) -> AUTO (3) -> HOST (1) -> JOIN (2) -> OFF (0). */
+        uint8_t next = (ri.mode == 0u) ? 3u
+                     : (ri.mode == 3u) ? 1u
+                     : (ri.mode == 1u) ? 2u
+                     : 0u;
         cmd.flags = next;
         uint8_t slot0 = 0u;
         int rc = ucp_sys_ctl(NULL, &cmd, &slot0, 1u, &st, (uint8_t *)&ri, sizeof(ri), &rlen);
         if (rc == 0) {
             snprintf(out_msg, cap, "LAN ROOM: %s",
-                     next == 0u ? "OFF" : (next == 1u ? "HOST" : "AUTO"));
+                     next == 0u ? "OFF" : (next == 1u ? "HOST" : (next == 2u ? "JOIN" : "AUTO")));
             return true;
         }
         snprintf(out_msg, cap, "LAN ROOM UNSUPPORTED");

@@ -117,6 +117,8 @@ void ue_check_write(UnEndpoint *e,UrClient *c,const uint8_t *p,uint8_t n);
 uint8_t ue_voice_open_auto(UrClient *c,uint32_t now);
 void ue_voice_write_cb(UrClient *c,const uint8_t *p,uint8_t n,uint32_t now);
 uint8_t ue_voice_poll_push(UrClient *c,uint8_t out[24],uint32_t now);
+/* Optional LAN room status text override (weak default returns NULL). */
+const char *ue_lan_status_text(uint8_t *icon,uint8_t *meta);
 /* Call only when the UART reply slot is free. Returns 1 if a reply was sent. */
 uint8_t ue_service(UnEndpoint *e,UrGame *g,UrClient *c,uint32_t now);
 /* Network-worker service, including while UART is paused or a reply is held. */

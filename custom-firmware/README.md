@@ -10,6 +10,8 @@ bits, protected protocols, the pinned parser adapter, and measurement limits.
 
 Development-only networking comparisons are documented in [NETWORK_BENCH.md](NETWORK_BENCH.md). The automatic trial controller is disabled in normal builds and its packages use a separate output directory.
 
+Local multiplayer without the central server—covering **same-router STA LAN discovery** and **completely offline SoftAP direct play** (no Wi-Fi router needed)—is documented in [LAN_ROOM.md](LAN_ROOM.md).
+
 ### Combined local baseline (2026-11-25)
 
 Build `03f3c94c` combines the current Radio, BL6 and game firmware work into one

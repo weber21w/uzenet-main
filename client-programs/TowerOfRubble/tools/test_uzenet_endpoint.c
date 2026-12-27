@@ -14,6 +14,7 @@ static UnEndpoint endpoint;
 static UrClient client;
 static UrGame game;
 static UnRx command;
+static UnScores scores;
 
 static u32 millis;
 static u8 rx_wire[64], tx_wire[16];
@@ -30,6 +31,19 @@ static u8 cancel_calls;
 static u8 esp_resets;
 static u8 cancel_pressed;
 static u8 baud_149_reqs, baud_115_reqs;
+
+/* Simulated score backend (fed through real un_scores.c state machine) */
+typedef struct {
+	u32 score;
+	char name[14];
+} SimScoreEntry;
+
+static SimScoreEntry sim_board[16];
+static unsigned sim_board_count;
+static u8 sim_scores_disabled;
+static u8 sim_score_inflight;
+static u8 sim_score_req[USCORE_REQUEST_BYTES];
+static u8 sim_score_delay;
 
 /* Simulated peer state */
 static u8 sim_active_mask;
@@ -114,8 +128,92 @@ int ur_mac(const uint8_t key[32], uint8_t domain, const uint8_t *body, size_t n,
 }
 
 uint8_t ue_scores(const uint8_t *p, uint8_t n, uint32_t now, uint8_t out[22]){
-	(void)p; (void)n; (void)now; (void)out;
-	return 0u;
+	if(sim_scores_disabled)
+		return 0u;
+	return uscores_command(&scores, p, n, now, out);
+}
+
+static void put_be32(u8 *dst, u32 v){
+	dst[0] = (u8)(v >> 24);
+	dst[1] = (u8)(v >> 16);
+	dst[2] = (u8)(v >> 8);
+	dst[3] = (u8)v;
+}
+
+static void service_score_backend(void){
+	if(!sim_score_inflight){
+		if(uscores_next(&scores, millis, sim_score_req)){
+			assert(sim_score_req[0] == USCORE_CONTROL);
+			assert(memcmp(sim_score_req + 6, "TOWRUB01", 8) == 0);
+			sim_score_inflight = 1u;
+			sim_score_delay = 2u; /* Force client to poll USCORE_PENDING */
+		}
+		return;
+	}
+	if(sim_score_delay){
+		sim_score_delay--;
+		return;
+	}
+	sim_score_inflight = 0u;
+
+	u8 kind = sim_score_req[1];
+	u8 board = sim_score_req[14];
+	u32 val = (u32)sim_score_req[15] | ((u32)sim_score_req[16] << 8) |
+	          ((u32)sim_score_req[17] << 16) | ((u32)sim_score_req[18] << 24);
+
+	u8 rep[256];
+	memcpy(rep, sim_score_req + 2, 4u); /* job_id LE32 */
+	if(kind == 1u){
+		/* Insert into descending leaderboard */
+		unsigned pos = sim_board_count;
+		if(sim_board_count < 16u){
+			while(pos > 0u && sim_board[pos - 1u].score < val){
+				sim_board[pos] = sim_board[pos - 1u];
+				pos--;
+			}
+			sim_board[pos].score = val;
+			snprintf(sim_board[pos].name, sizeof(sim_board[pos].name),
+			         "Player%u", sim_board_count + 1u);
+			sim_board_count++;
+		}
+		/* Competition rank (ties share rank) */
+		u16 rank = 1u;
+		for(unsigned i = 0u; i < sim_board_count; i++){
+			if(sim_board[i].score > val)
+				rank++;
+		}
+		rep[4] = 0x90u;
+		rep[5] = USCORE_OK;
+		rep[6] = board;
+		put_be32(rep + 7, val);
+		rep[11] = (u8)(rank >> 8);
+		rep[12] = (u8)rank;
+		assert(uscores_receive(&scores, rep, 13u) == 1);
+	}else if(kind == 2u){
+		unsigned cnt = sim_board_count < val ? sim_board_count : (unsigned)val;
+		if(cnt > USCORE_ROWS)
+			cnt = USCORE_ROWS;
+		rep[4] = 0x91u;
+		rep[5] = USCORE_OK;
+		rep[6] = board;
+		rep[7] = (u8)cnt;
+		unsigned at = 8u;
+		u8 last_rank = 1u;
+		for(unsigned i = 0u; i < cnt; i++){
+			u8 rank = (i && sim_board[i].score == sim_board[i - 1u].score)
+			        ? last_rank : (u8)(i + 1u);
+			last_rank = rank;
+			u8 nlen = (u8)strlen(sim_board[i].name);
+			rep[at++] = 0u;
+			rep[at++] = rank;
+			put_be32(rep + at, sim_board[i].score);
+			at += 4u;
+			rep[at++] = nlen;
+			memcpy(rep + at, sim_board[i].name, nlen);
+			at += nlen;
+		}
+		assert(uscores_receive(&scores, rep, at) == 1);
+	}
 }
 
 uint8_t ue_start(const uint8_t config[19], uint32_t now){
@@ -271,6 +369,7 @@ static void pump_wire(void){
 		feed_remote_inputs_and_services();
 		ue_service(&endpoint, &game, &client, millis);
 	}
+	service_score_backend();
 }
 
 void TorNetYieldFrame(void){
@@ -286,6 +385,12 @@ static void reset_sim(void){
 	memset(&client, 0, sizeof(client));
 	memset(&game, 0, sizeof(game));
 	memset(&command, 0, sizeof(command));
+	memset(&scores, 0, sizeof(scores));
+	memset(sim_board, 0, sizeof(sim_board));
+	sim_board_count = 0u;
+	sim_scores_disabled = 0u;
+	sim_score_inflight = 0u;
+	sim_score_delay = 0u;
 	ue_reset(&endpoint); ug_reset(&game);
 	millis = 100u;
 	rx_head = rx_tail = tx_head = tx_tail = 0u;
@@ -394,6 +499,20 @@ static void test_full_v4_lifecycle_and_warm_reuse(void){
 		assert(pads[3] == 0u);
 	}
 
+	/* Submit an online score mid-session without disturbing UN_STEP_PLAYING. */
+	u16 match_rank = 0u;
+	assert(Uzenet_ScoresBegin(1u));
+	assert(Uzenet_ScoreSubmit(0u, 9900UL, &match_rank));
+	assert(match_rank == 1u);
+	Uzenet_ScoresEnd();
+	assert(Uzenet_IsPlaying());
+
+	/* Unsupported firmware must fail score probe cleanly without breaking match. */
+	sim_scores_disabled = 1u;
+	assert(!Uzenet_ScoresBegin(1u));
+	assert(Uzenet_IsPlaying());
+	sim_scores_disabled = 0u;
+
 	/* State checksum OK, then inject peer checksum mismatch -> UN_ERROR_DESYNC. */
 	assert(Uzenet_CheckHash(0xCAFEBABEUL));
 	/* Force a desync flag in services and verify next exchange catches error 6. */
@@ -447,9 +566,55 @@ static void test_baud_115200_fallback_and_cancel_reset(void){
 	assert(Uzenet_SavedUbrr() == 0u);
 }
 
+static void test_scores_standalone_and_warm_reuse(void){
+	reset_sim();
+
+	/* Standalone connect (no UM_START / multiplayer room needed) + empty board. */
+	assert(Uzenet_ScoresBegin(0u));
+	assert(current_baud == 149148u);
+	assert(uzenet_step == UN_STEP_START);
+
+	TorScoreRow row;
+	u8 count = 99u;
+	assert(Uzenet_ScoreTopBegin(0u, UN_SCORE_ROWS_MAX));
+	assert(Uzenet_ScoreReadRow(0u, &row, &count));
+	assert(count == 0u);
+
+	/* Submit three scores including a tie and verify competition ranks. */
+	u16 rank = 0u;
+	assert(Uzenet_ScoreSubmit(0u, 4250UL, &rank) && rank == 1u);
+	assert(Uzenet_ScoreSubmit(0u, 1800UL, &rank) && rank == 2u);
+	assert(Uzenet_ScoreSubmit(0u, 4250UL, &rank) && rank == 1u);
+
+	/* Read back leaderboard rows via real un_scores.c snapshot. */
+	assert(Uzenet_ScoreTopBegin(0u, UN_SCORE_ROWS_MAX));
+	assert(Uzenet_ScoreReadRow(0u, &row, &count));
+	assert(count == 3u);
+	assert(row.rank == 1u && row.score == 4250UL && strcmp(row.name, "PLAYER1") == 0);
+	assert(Uzenet_ScoreReadRow(1u, &row, &count));
+	assert(row.rank == 1u && row.score == 4250UL && strcmp(row.name, "PLAYER3") == 0);
+	assert(Uzenet_ScoreReadRow(2u, &row, &count));
+	assert(row.rank == 3u && row.score == 1800UL && strcmp(row.name, "PLAYER2") == 0);
+
+	/* End scores session via warm UM_CANCEL -> zero ESP resets, saved 149148 baud. */
+	Uzenet_ScoresEnd();
+	assert(uzenet_step == UN_STEP_IDLE);
+	assert(esp_resets == 0u);
+	assert(Uzenet_SavedUbrr() == UN_UBRR_149148);
+
+	/* Second fast-probe submit reuses warm session with zero baud renegotiation. */
+	unsigned prev_149 = baud_149_reqs;
+	assert(Uzenet_ScoresBegin(1u));
+	assert(baud_149_reqs == prev_149);
+	assert(Uzenet_ScoreSubmit(0u, 7777UL, &rank) && rank == 1u);
+	Uzenet_ScoresEnd();
+	assert(esp_resets == 0u);
+}
+
 int main(void){
 	test_full_v4_lifecycle_and_warm_reuse();
 	test_baud_115200_fallback_and_cancel_reset();
-	printf("PASS: TowerOfRubble UzeNet v4 endpoint suite (PA7 retry, 149148+115200 fallback, READYSTART 3P lobby, names, status_text, barrier, lockstep exchange, desync check, warm cancel reuse, reset fallback)\n");
+	test_scores_standalone_and_warm_reuse();
+	printf("PASS: TowerOfRubble UzeNet v4 endpoint suite (PA7 retry, 149148+115200 fallback, READYSTART 3P lobby, names, status_text, barrier, lockstep exchange, desync check, UM_SCORES submit+top+read+ties+offline, warm cancel reuse, reset fallback)\n");
 	return 0;
 }

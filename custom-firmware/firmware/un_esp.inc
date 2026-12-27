@@ -1218,11 +1218,14 @@ static void un_worker(void *unused) {
 #ifdef CONFIG_UN_MUX
             un_mux_tick();
 #endif
+#ifdef CONFIG_UN_LAN_ROOM
+            un_lan_room_tick();
+#endif
             ulTaskNotifyTake(pdTRUE,1);continue;
         }
+#endif
 #ifdef CONFIG_UN_LAN_ROOM
         un_lan_room_tick();
-#endif
 #endif
 #ifdef CONFIG_UN_MUX
         un_mux_tick();
@@ -1231,6 +1234,9 @@ static void un_worker(void *unused) {
         /* A 1 ms active receive/pump cadence; stock mode keeps the old idle
          * budget. UART notifications still wake immediately. */
         TickType_t delay=pdMS_TO_TICKS((un_session.active || un_pin_requested
+#ifdef CONFIG_UN_LAN_ROOM
+            || un_lan_room_busy()
+#endif
 #ifdef CONFIG_UN_BOOT_STREAM
             || un_boot_owned()
 #endif

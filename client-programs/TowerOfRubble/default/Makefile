@@ -38,6 +38,7 @@ host-test:
 		$(UZENET_FIRMWARE)/src/un_oob.c \
 		$(UZENET_FIRMWARE)/src/un_pace.c \
 		$(UZENET_FIRMWARE)/src/un_relay.c \
+		$(UZENET_FIRMWARE)/src/un_scores.c \
 		$(UZENET_FIRMWARE)/src/un_services.c \
 		$(UZENET_FIRMWARE)/src/un_direct.c \
 		$(UZENET_FIRMWARE)/src/un_session.c \

@@ -143,6 +143,13 @@ run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/un_relay.c'
     'src/un_direct.c','src/un_pace.c','src/un_oob.c','src/un_services.c','src/un_room_core.c',
     'tests/relay_crypto.c','tests/test_room_core.c','-lcrypto','-o',OUT/'test_room_core')
 print(run(OUT/'test_room_core').strip())
+run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/un_wire.c','src/un_relay.c',
+    'src/un_client.c','src/un_direct.c','src/un_pace.c','src/un_oob.c','src/un_game.c',
+    'src/un_endpoint.c','src/un_services.c','src/un_scores.c','src/un_room_core.c',
+    'tests/relay_crypto.c','tests/test_lan_room.c','-lcrypto','-o',OUT/'test_lan_room')
+print(run(OUT/'test_lan_room').strip())
+run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','tests/test_compact_crypto.c','-o',OUT/'test_compact_crypto')
+print(run(OUT/'test_compact_crypto').strip())
 
 run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/un_boot6_host.c',
     'tests/test_boot6_host.c','-o',OUT/'test_boot6_host')

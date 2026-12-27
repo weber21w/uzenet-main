@@ -27,6 +27,7 @@
    <div class="choices">
     <a class="btn primary" href="#browser">Play in your browser</a>
     <a class="btn" href="#uzebox">Set up a Uzebox</a>
+    <a class="btn" href="#lan">Local LAN (no router)</a>
     <a class="btn" href="#desktop">Desktop emulator</a>
    </div>
   </section>
@@ -75,6 +76,21 @@
     <li><b>Tools &gt; Startup diagnostics</b> shows a trace of the start-up checks and can save a report to SD. <b>Tools &gt; Request Remote Help</b> shares safe diagnostics live.</li>
     <li>Ask on the <a class="textLink" href="https://uzebox.org/forums/" target="_blank" rel="noopener">Uzebox forums</a>.</li>
    </ul>
+  </section>
+
+  <section class="card pageCard" id="lan">
+   <h2>Local LAN &amp; no-router play</h2>
+   <p>With UzeNet custom firmware and Bootloader 6, up to <b>4 Uzeboxes</b> can play any UzeNet v4 game (such as <i>Tower of Rubble EX</i> or <i>MegaBomber</i>) together locally&mdash;either on the same Wi-Fi router or completely offline with no Wi-Fi router at all.</p>
+   <h3>With no Wi-Fi router (direct SoftAP)</h3>
+   <ol class="steps">
+    <li><b>Turn on LAN Room in Bootloader 6.</b> On each Uzebox, press <b>Select</b> &gt; <b>Settings</b> &gt; <b>LAN ROOM</b> and press <b>A</b> to choose <b>AUTO</b> (or set <b>HOST</b> on one console and <b>JOIN</b> on the others).</li>
+    <li><b>Launch the same game</b> on each console and pick <b>UZENET</b> on the title screen&mdash;no SSID, password, or IP address is needed.</li>
+    <li><b>Automatic host &amp; join.</b> The first console scans briefly and then starts a temporary WPA2 SoftAP derived from the game ID, running a local room server on its ESP8266. The other consoles automatically detect and join it, landing straight in the game's lobby.</li>
+    <li><b>Back to normal Wi-Fi.</b> Temporary SoftAP settings are kept in RAM only, so your saved home Wi-Fi credentials are never overwritten. Power-cycle the consoles or set <b>LAN ROOM</b> back to <b>OFF</b> to rejoin your home router.</li>
+   </ol>
+   <h3>On the same Wi-Fi router</h3>
+   <p>If your consoles are already connected to the same home or local router, <b>AUTO</b>, <b>HOST</b>, and <b>JOIN</b> discover each other over the router without switching to SoftAP&mdash;keeping your normal Wi-Fi connection, online high scores, and Bootloader 6 LAN Push working.</p>
+   <p class="tip">In <b>AUTO</b> mode with no router, stagger pressing <b>UZENET</b> by about a second between consoles (or pick <b>HOST</b> on one console and <b>JOIN</b> on the others) so two consoles do not start hosting at the exact same instant.</p>
   </section>
 
   <section class="card pageCard" id="desktop">

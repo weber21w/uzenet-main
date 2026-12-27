@@ -7,6 +7,7 @@ __attribute__((weak)) uint8_t ue_scores(const uint8_t *p,uint8_t n,uint32_t now,
 __attribute__((weak)) uint8_t ue_voice_open_auto(UrClient *c,uint32_t now){(void)c;(void)now;return 0;}
 __attribute__((weak)) void ue_voice_write_cb(UrClient *c,const uint8_t *p,uint8_t n,uint32_t now){(void)c;(void)p;(void)n;(void)now;}
 __attribute__((weak)) uint8_t ue_voice_poll_push(UrClient *c,uint8_t out[24],uint32_t now){(void)c;(void)out;(void)now;return 0;}
+__attribute__((weak)) const char *ue_lan_status_text(uint8_t *icon,uint8_t *meta){(void)icon;(void)meta;return NULL;}
 void ue_reset(UnEndpoint *e){memset(e,0,sizeof(*e));e->read_peer=4;e->oob_push_peer=4;e->policy[3]=17;e->name_fallback='?';}
 __attribute__((weak)) uint8_t ue_stop(UrClient *c,uint8_t begin,uint32_t now){(void)now;if(begin)uc_restart(c);return 1;}
 void ue_cancel_control(UnEndpoint *e,UrGame *g,UrClient *c,uint32_t now){
@@ -981,9 +982,11 @@ static void ue_status_text(UnEndpoint *e,UrClient *c,uint8_t cols,uint8_t lines,
             msg="SYNC ERROR";
         }
     }else if(c->state==UC_IDLE){
-        icon=UE_ICON_NONE;meta=UE_META(UE_SEV_IDLE,UE_ACT_NONE);msg="OFFLINE";
+        msg=ue_lan_status_text(&icon,&meta);
+        if(!msg){icon=UE_ICON_NONE;meta=UE_META(UE_SEV_IDLE,UE_ACT_NONE);msg="OFFLINE";}
     }else if(c->state==UC_TICKET){
-        icon=UE_ICON_CONNECT;meta=UE_META(UE_SEV_WAIT,UE_ACT_WAIT);msg="CONNECTING...";
+        msg=ue_lan_status_text(&icon,&meta);
+        if(!msg){icon=UE_ICON_CONNECT;meta=UE_META(UE_SEV_WAIT,UE_ACT_WAIT);msg="CONNECTING...";}
     }else if(c->state==UC_BINDING){
         if(e->running){icon=UE_ICON_LAG;meta=UE_META(UE_SEV_RECOVERING,UE_ACT_WAIT);msg="RECONNECTING...";}
         else{icon=UE_ICON_CONNECT;meta=UE_META(UE_SEV_WAIT,UE_ACT_WAIT);msg="JOINING ROOM...";}
