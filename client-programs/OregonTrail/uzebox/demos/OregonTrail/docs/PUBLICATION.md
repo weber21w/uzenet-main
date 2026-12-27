@@ -17,7 +17,9 @@ The actual staged source archive includes the recovered binary build inputs;
 its extracted clean build and full preflight reproduce the exact ROM. Current
 emulator checks cover37 styles, four river histories, three occupation score/
 save paths, three repeated resident hunts,2,500 original armed-hunt ticks and
-high-resolution hints through chapter handoffs. Earlier gameplay coverage keeps
+high-resolution hints through chapter handoffs. The continuous route reaches
+Oregon with1,798 points and12 landmark art/music/mixed-input checks, with no
+later state injections. Earlier gameplay coverage keeps
 its original provenance. Physical hardware and exhaustive histories are open.
 
 The release's deployment/publication JSON records the verified live status.

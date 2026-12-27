@@ -31,5 +31,7 @@
   "scope": "Presentation polish, scoped original-rule fixtures and resident execution; no exhaustive whole-game or physical hardware claim.",
   "armed_hunt_ticks": 2500,
   "armed_hunt_verification": "hunt_rules_emulator-armed.json",
-  "presentation_report": "polish-verification.json"
+  "presentation_report": "polish-verification.json",
+  "continuous_original_route": "PASS: one departure seed through Oregon,1798 points,12 landmark art/music/mixed-input checks, zero later state injections",
+  "continuous_route_report": "continuous-route-verification.json"
 }

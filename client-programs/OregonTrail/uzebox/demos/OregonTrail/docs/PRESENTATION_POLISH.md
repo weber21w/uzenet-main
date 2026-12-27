@@ -46,7 +46,9 @@ cache uses65,506 bytes, padded to65,536; requires128 KiB SPI RAM. SHA256:
 Full build/preflight,41 compression roundtrips, all17 original picture/music
 pairs, the menu/color tour, four actual AVR river histories, all three occupation
 score/save paths, repeated resident hunts and ROM-hint/chapter handoffs are
-recorded separately with the tested ROM hash. See tests/results/polish92 and
+recorded separately with the tested ROM hash. The continuous original-route
+regression also reaches Oregon with1,798 points,12 landmark picture/music checks
+and no later state injections. See tests/results/polish92 and
 its verification.json for the completed release checks. The hunt logical oracle
 remains separate from display-field cadence and seed-clock phase.
 

@@ -655,6 +655,2703 @@
       "preload_bytes": 65536,
       "preload_unpadded_bytes": 65506,
       "scope": "Original static instruction-page bytes, MECC PCK roundtrips and all source picture/music lookup offsets. Rendering, input and gameplay state require separate actual-AVR checks."
+    },
+    "continuous_route": {
+      "rom_sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
+      "original_baseline_sha256": "a6f348a32af46e3de0dc1a24ee4e879bf9ba042b7e0bdb1c946095978e19ae7f",
+      "scope": "Continuous observed-route semantic checkpoints from one departure seed through Oregon; no frame-synchronous movie replay or general branch equivalence",
+      "sd_input_files": [
+        "OREGON85.UZE"
+      ],
+      "checks": {
+        "arrival_score": {
+          "status": "MATCH",
+          "original": 1798,
+          "port": 1798,
+          "method": "production C on original arrival state"
+        },
+        "barlow_price": {
+          "status": "MATCH",
+          "original": 9,
+          "port": 9.0
+        },
+        "default_names": {
+          "status": "MATCH",
+          "original": [
+            "a",
+            "Sara",
+            "Mary",
+            "Beth",
+            "John"
+          ],
+          "port": [
+            "a",
+            "Sara",
+            "Mary",
+            "Beth",
+            "John"
+          ],
+          "note": "Applesoft RNG and MENU placement; explicit names below keep commerce input identical"
+        },
+        "initial_rng_state": {
+          "status": "MATCH",
+          "original": "7C1A00CA79",
+          "port": "7C1A00CA79",
+          "method": "actual new game after ten name draws, snow/rain initialization and talk draw"
+        },
+        "initial_purchases": {
+          "status": "MATCH",
+          "port": {
+            "date": [
+              1848,
+              4,
+              1
+            ],
+            "landmark": 0,
+            "next_landmark": 0,
+            "miles": 0.0,
+            "remaining": 0.0,
+            "health": 0.0,
+            "water": 3.46236967574805,
+            "snow": 0.0,
+            "weather": 2,
+            "temperature": 2,
+            "leg_entry_month": 0,
+            "items": [
+              8,
+              9,
+              0,
+              3,
+              3,
+              3,
+              1989
+            ],
+            "cash_dollars": 862.2,
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "random_state": "7c1a00ca79",
+            "pace": 1,
+            "rations": 1,
+            "survivors": 5,
+            "fatigue": 0.0
+          },
+          "method": "real new-game/store UI, decoded keyboard injection; names explicitly normalized"
+        },
+        "routes": {
+          "status": "MATCH",
+          "rows": 19,
+          "method": "original live LM() array versus resident single-UZE route data"
+        },
+        "first_day_food_distance": {
+          "status": "MATCH",
+          "original_food": 1974.0,
+          "port_food": 1974,
+          "original_miles": 40.0,
+          "port_miles": 40.0
+        },
+        "first_day_health": {
+          "status": "MATCH",
+          "original": 6.0,
+          "port": 6.0,
+          "scope": "Daily equations and original event/RNG call order match this leg"
+        },
+        "first_river_arrival": {
+          "status": "MATCH",
+          "original": {
+            "random_state": "7f5f1357cd",
+            "date": [
+              1848,
+              4,
+              9
+            ],
+            "landmark": 1,
+            "next_landmark": 1,
+            "miles": 102.0,
+            "remaining": 0.0,
+            "health": 12.412721399217844,
+            "water": 1.4904366130940616,
+            "snow": 0.0,
+            "fatigue": 0.0,
+            "weather": 3,
+            "temperature": 3,
+            "precip": 0,
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "cash_dollars": 862.2000000476837,
+            "items": [
+              8.0,
+              9.0,
+              0.0,
+              3.0,
+              3.0,
+              3.0,
+              1869.0
+            ],
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "conditions": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "durations": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "port": {
+            "date": [
+              1848,
+              4,
+              9
+            ],
+            "landmark": 1,
+            "next_landmark": 1,
+            "miles": 102.0,
+            "remaining": 0.0,
+            "health": 12.412721399217844,
+            "water": 1.4904366130940616,
+            "snow": 0.0,
+            "weather": 3,
+            "temperature": 3,
+            "leg_entry_month": 4,
+            "items": [
+              8,
+              9,
+              0,
+              3,
+              3,
+              3,
+              1869
+            ],
+            "cash_dollars": 862.2,
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "random_state": "7f5f1357cd",
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "fatigue": 0.0
+          },
+          "events": [
+            "repaired wagon tongue; one day",
+            "wrong trail; four days"
+          ],
+          "rng_state": "MATCH",
+          "health_error": 0.0,
+          "scope": "Continuous first leg from original pre-event state; later journey not certified"
+        },
+        "kansas_crossed": {
+          "status": "MATCH",
+          "port": {
+            "date": [
+              1848,
+              4,
+              10
+            ],
+            "landmark": 1,
+            "next_landmark": 1,
+            "miles": 102.0,
+            "remaining": 0.0,
+            "health": 11.17144925892353,
+            "water": 1.3413929515518248,
+            "snow": 0.0,
+            "weather": 3,
+            "temperature": 3,
+            "leg_entry_month": 4,
+            "items": [
+              8,
+              9,
+              0,
+              3,
+              3,
+              3,
+              1854
+            ],
+            "cash_dollars": 862.2,
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "random_state": "803ca3eca0",
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "fatigue": 0.0
+          },
+          "original": {
+            "random_state": "803ca3eca0",
+            "date": [
+              1848,
+              4,
+              10
+            ],
+            "landmark": 1,
+            "next_landmark": 2,
+            "miles": 102.0,
+            "remaining": 83.0,
+            "health": 11.17144925892353,
+            "water": 1.3413929515518248,
+            "snow": 0.0,
+            "fatigue": 0.0,
+            "weather": 3,
+            "temperature": 3,
+            "precip": 0,
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "cash_dollars": 862.2000000476837,
+            "items": [
+              8.0,
+              9.0,
+              0.0,
+              3.0,
+              3.0,
+              3.0,
+              1854.0
+            ],
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "conditions": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "durations": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "health_error": 0.0,
+          "miles_error": 0.0,
+          "method": "continuous party from Independence; actual river menus, camp, float and source bank-stroke RNG"
+        },
+        "big_blue_arrival": {
+          "status": "MATCH",
+          "port": {
+            "date": [
+              1848,
+              4,
+              12
+            ],
+            "landmark": 2,
+            "next_landmark": 2,
+            "miles": 185.0,
+            "remaining": 0.0,
+            "health": 20.44887389987707,
+            "water": 1.086528290528804,
+            "snow": 0.0,
+            "weather": 3,
+            "temperature": 3,
+            "leg_entry_month": 4,
+            "items": [
+              8,
+              9,
+              0,
+              3,
+              3,
+              3,
+              1824
+            ],
+            "cash_dollars": 862.2,
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "random_state": "807e78f9dc",
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "fatigue": 0.0
+          },
+          "original": {
+            "random_state": "807e78f9dc",
+            "date": [
+              1848,
+              4,
+              12
+            ],
+            "landmark": 2,
+            "next_landmark": 2,
+            "miles": 185.0,
+            "remaining": 0.0,
+            "health": 20.44887389987707,
+            "water": 1.086528290528804,
+            "snow": 0.0,
+            "fatigue": 0.0,
+            "weather": 3,
+            "temperature": 3,
+            "precip": 0,
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "cash_dollars": 862.2000000476837,
+            "items": [
+              8.0,
+              9.0,
+              0.0,
+              3.0,
+              3.0,
+              3.0,
+              1824.0
+            ],
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "conditions": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "durations": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "health_error": 0.0,
+          "miles_error": 0.0,
+          "method": "continuous party from Independence; actual river menus, camp, float and source bank-stroke RNG"
+        },
+        "big_blue_crossed": {
+          "status": "MATCH",
+          "port": {
+            "date": [
+              1848,
+              4,
+              14
+            ],
+            "landmark": 2,
+            "next_landmark": 2,
+            "miles": 185.0,
+            "remaining": 0.0,
+            "health": 16.563587851822376,
+            "water": 0.8800879151094705,
+            "snow": 0.0,
+            "weather": 3,
+            "temperature": 3,
+            "leg_entry_month": 4,
+            "items": [
+              8,
+              9,
+              0,
+              3,
+              3,
+              3,
+              1794
+            ],
+            "cash_dollars": 862.2,
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "random_state": "8013223797",
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "fatigue": 0.0
+          },
+          "original": {
+            "random_state": "8013223797",
+            "date": [
+              1848,
+              4,
+              14
+            ],
+            "landmark": 2,
+            "next_landmark": 2,
+            "miles": 185.0,
+            "remaining": 0.0,
+            "health": 16.563587851822376,
+            "water": 0.8800879151094705,
+            "snow": 0.0,
+            "fatigue": 0.0,
+            "weather": 3,
+            "temperature": 3,
+            "precip": 0,
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "cash_dollars": 862.2000000476837,
+            "items": [
+              8.0,
+              9.0,
+              0.0,
+              3.0,
+              3.0,
+              3.0,
+              1794.0
+            ],
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "conditions": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "durations": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "health_error": 0.0,
+          "miles_error": 0.0,
+          "method": "continuous party from Independence; actual river menus, camp, float and source bank-stroke RNG"
+        },
+        "before_trade": {
+          "status": "MATCH",
+          "port": {
+            "date": [
+              1848,
+              4,
+              15
+            ],
+            "landmark": 2,
+            "next_landmark": 3,
+            "miles": 221.0,
+            "remaining": 83.0,
+            "health": 41.90722906589508,
+            "water": 0.792079123435542,
+            "snow": 0.0,
+            "weather": 3,
+            "temperature": 3,
+            "leg_entry_month": 4,
+            "items": [
+              8,
+              9,
+              0,
+              3,
+              3,
+              3,
+              1779
+            ],
+            "cash_dollars": 862.2,
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "random_state": "80542c3fc9",
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "fatigue": 0.0
+          },
+          "original": {
+            "random_state": "80542c3fc9",
+            "date": [
+              1848,
+              4,
+              15
+            ],
+            "landmark": 2,
+            "next_landmark": 3,
+            "miles": 221.0,
+            "remaining": 83.0,
+            "health": 41.90722906589508,
+            "water": 0.792079123435542,
+            "snow": 0.0,
+            "fatigue": 0.0,
+            "weather": 3,
+            "temperature": 3,
+            "precip": 0,
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "cash_dollars": 862.2000000476837,
+            "items": [
+              8.0,
+              9.0,
+              0.0,
+              3.0,
+              3.0,
+              3.0,
+              1779.0
+            ],
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "conditions": [
+              0.0,
+              0.0,
+              4.0,
+              0.0,
+              0.0
+            ],
+            "durations": [
+              0.0,
+              0.0,
+              9.0,
+              0.0,
+              0.0
+            ]
+          },
+          "conditions": [
+            0,
+            0,
+            4,
+            0,
+            0
+          ],
+          "durations": [
+            0,
+            0,
+            9,
+            0,
+            0
+          ],
+          "health_error": 0.0,
+          "miles_error": 0.0,
+          "method": "continuous party from Independence; original observed route, decisions and source event order"
+        },
+        "no_offer": {
+          "status": "MATCH",
+          "port": {
+            "date": [
+              1848,
+              4,
+              15
+            ],
+            "landmark": 2,
+            "next_landmark": 3,
+            "miles": 221.0,
+            "remaining": 83.0,
+            "health": 41.90722906589508,
+            "water": 0.792079123435542,
+            "snow": 0.0,
+            "weather": 3,
+            "temperature": 3,
+            "leg_entry_month": 4,
+            "items": [
+              8,
+              9,
+              0,
+              3,
+              3,
+              3,
+              1779
+            ],
+            "cash_dollars": 862.2,
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "random_state": "7f051cff3f",
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "fatigue": 0.0
+          },
+          "original": {
+            "random_state": "7f051cff3f",
+            "date": [
+              1848,
+              4,
+              15
+            ],
+            "landmark": 2,
+            "next_landmark": 3,
+            "miles": 221.0,
+            "remaining": 83.0,
+            "health": 41.90722906589508,
+            "water": 0.792079123435542,
+            "snow": 0.0,
+            "fatigue": 0.0,
+            "weather": 3,
+            "temperature": 3,
+            "precip": 0,
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "cash_dollars": 862.2000000476837,
+            "items": [
+              8.0,
+              9.0,
+              0.0,
+              3.0,
+              3.0,
+              3.0,
+              1779.0
+            ],
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "conditions": [
+              0.0,
+              0.0,
+              4.0,
+              0.0,
+              0.0
+            ],
+            "durations": [
+              0.0,
+              0.0,
+              9.0,
+              0.0,
+              0.0
+            ]
+          },
+          "conditions": [
+            0,
+            0,
+            4,
+            0,
+            0
+          ],
+          "durations": [
+            0,
+            0,
+            9,
+            0,
+            0
+          ],
+          "health_error": 0.0,
+          "miles_error": 0.0,
+          "method": "continuous party from Independence; original observed route, decisions and source event order"
+        },
+        "after_trade_day": {
+          "status": "MATCH",
+          "port": {
+            "date": [
+              1848,
+              4,
+              16
+            ],
+            "landmark": 2,
+            "next_landmark": 3,
+            "miles": 221.0,
+            "remaining": 83.0,
+            "health": 38.71650615334511,
+            "water": 0.7128712111152709,
+            "snow": 0.0,
+            "weather": 3,
+            "temperature": 3,
+            "leg_entry_month": 4,
+            "items": [
+              8,
+              9,
+              0,
+              3,
+              3,
+              3,
+              1764
+            ],
+            "cash_dollars": 862.2,
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "random_state": "80228237bd",
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "fatigue": 0.0
+          },
+          "original": {
+            "random_state": "80228237bd",
+            "date": [
+              1848,
+              4,
+              16
+            ],
+            "landmark": 2,
+            "next_landmark": 3,
+            "miles": 221.0,
+            "remaining": 83.0,
+            "health": 38.71650615334511,
+            "water": 0.7128712111152709,
+            "snow": 0.0,
+            "fatigue": 0.0,
+            "weather": 3,
+            "temperature": 3,
+            "precip": 0,
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "cash_dollars": 862.2000000476837,
+            "items": [
+              8.0,
+              9.0,
+              0.0,
+              3.0,
+              3.0,
+              3.0,
+              1764.0
+            ],
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "conditions": [
+              0.0,
+              0.0,
+              4.0,
+              0.0,
+              0.0
+            ],
+            "durations": [
+              0.0,
+              0.0,
+              8.0,
+              0.0,
+              0.0
+            ]
+          },
+          "conditions": [
+            0,
+            0,
+            4,
+            0,
+            0
+          ],
+          "durations": [
+            0,
+            0,
+            8,
+            0,
+            0
+          ],
+          "health_error": 0.0,
+          "miles_error": 0.0,
+          "method": "continuous party from Independence; original observed route, decisions and source event order"
+        },
+        "gravesite_prompt": {
+          "status": "MATCH",
+          "original_input": "N at TAS frame9911",
+          "resident": true
+        },
+        "fort_kearney": {
+          "status": "MATCH",
+          "port": {
+            "date": [
+              1848,
+              4,
+              19
+            ],
+            "landmark": 3,
+            "next_landmark": 3,
+            "miles": 304.0,
+            "remaining": 0.0,
+            "health": 48.00433297455311,
+            "water": 0.51968311262317,
+            "snow": 0.0,
+            "weather": 2,
+            "temperature": 2,
+            "leg_entry_month": 4,
+            "items": [
+              8,
+              9,
+              0,
+              3,
+              3,
+              3,
+              1719
+            ],
+            "cash_dollars": 862.2,
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "random_state": "801e9b93ad",
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "fatigue": 0.0
+          },
+          "original": {
+            "random_state": "801e9b93ad",
+            "date": [
+              1848,
+              4,
+              19
+            ],
+            "landmark": 3,
+            "next_landmark": 3,
+            "miles": 304.0,
+            "remaining": 0.0,
+            "health": 48.00433297455311,
+            "water": 0.51968311262317,
+            "snow": 0.0,
+            "fatigue": 0.0,
+            "weather": 2,
+            "temperature": 2,
+            "precip": 0,
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "cash_dollars": 862.2000000476837,
+            "items": [
+              8.0,
+              9.0,
+              0.0,
+              3.0,
+              3.0,
+              3.0,
+              1719.0
+            ],
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "conditions": [
+              0.0,
+              0.0,
+              4.0,
+              0.0,
+              0.0
+            ],
+            "durations": [
+              0.0,
+              0.0,
+              5.0,
+              0.0,
+              0.0
+            ]
+          },
+          "conditions": [
+            0,
+            0,
+            4,
+            0,
+            0
+          ],
+          "durations": [
+            0,
+            0,
+            5,
+            0,
+            0
+          ],
+          "health_error": 0.0,
+          "miles_error": 0.0,
+          "method": "continuous party from Independence; original observed route, decisions and source event order"
+        },
+        "fort_kearney_picture": {
+          "status": "MATCH",
+          "landmark": 3,
+          "original_art_bytes": 6400,
+          "art_sha256": "089f0bf857733decbadfeb1e18a960759836982b2126dabb71f2606f7963b959",
+          "music": "audible PWM verified; stops on leaving",
+          "party_and_rng": "unchanged",
+          "controls": "keyboard Y opens; joypad Start closes"
+        },
+        "chimney_rock": {
+          "status": "MATCH",
+          "port": {
+            "date": [
+              1848,
+              4,
+              26
+            ],
+            "landmark": 4,
+            "next_landmark": 4,
+            "miles": 554.0,
+            "remaining": 0.0,
+            "health": 60.37954060733318,
+            "water": 1.1685628215782344,
+            "snow": 0.0,
+            "weather": 6,
+            "temperature": 2,
+            "leg_entry_month": 4,
+            "items": [
+              8,
+              9,
+              0,
+              3,
+              3,
+              3,
+              1614
+            ],
+            "cash_dollars": 862.2,
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "random_state": "806fb9a890",
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "fatigue": 0.0
+          },
+          "original": {
+            "random_state": "806fb9a890",
+            "date": [
+              1848,
+              4,
+              26
+            ],
+            "landmark": 4,
+            "next_landmark": 4,
+            "miles": 554.0,
+            "remaining": 0.0,
+            "health": 60.37954060733318,
+            "water": 1.1685628215782344,
+            "snow": 0.0,
+            "fatigue": 0.0,
+            "weather": 6,
+            "temperature": 2,
+            "precip": 1,
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "cash_dollars": 862.2000000476837,
+            "items": [
+              8.0,
+              9.0,
+              0.0,
+              3.0,
+              3.0,
+              3.0,
+              1614.0
+            ],
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "conditions": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "durations": [
+              0.0,
+              0.0,
+              0.0,
+              30.0,
+              0.0
+            ]
+          },
+          "conditions": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "durations": [
+            0,
+            0,
+            0,
+            30,
+            0
+          ],
+          "health_error": 0.0,
+          "miles_error": 0.0,
+          "method": "continuous party from Independence; original observed route, decisions and source event order"
+        },
+        "chimney_rock_picture": {
+          "status": "MATCH",
+          "landmark": 4,
+          "original_art_bytes": 6400,
+          "art_sha256": "4b262a789fb6a06469aa55c80912e99b27c7eea1ecb4205f8da25bb51ca8eb53",
+          "music": "audible PWM verified; stops on leaving",
+          "party_and_rng": "unchanged",
+          "controls": "keyboard Y opens; joypad Start closes"
+        },
+        "fort_laramie": {
+          "status": "MATCH",
+          "port": {
+            "date": [
+              1848,
+              4,
+              29
+            ],
+            "landmark": 5,
+            "next_landmark": 5,
+            "miles": 640.0,
+            "remaining": 0.0,
+            "health": 60.27668508887291,
+            "water": 0.8518822966143489,
+            "snow": 0.0,
+            "weather": 3,
+            "temperature": 3,
+            "leg_entry_month": 4,
+            "items": [
+              8,
+              9,
+              0,
+              3,
+              3,
+              3,
+              1569
+            ],
+            "cash_dollars": 862.2,
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "random_state": "7f67182d7d",
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "fatigue": 0.0
+          },
+          "original": {
+            "random_state": "7f67182d7d",
+            "date": [
+              1848,
+              4,
+              29
+            ],
+            "landmark": 5,
+            "next_landmark": 5,
+            "miles": 640.0,
+            "remaining": 0.0,
+            "health": 60.27668508887291,
+            "water": 0.8518822966143489,
+            "snow": 0.0,
+            "fatigue": 0.0,
+            "weather": 3,
+            "temperature": 3,
+            "precip": 0,
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "cash_dollars": 862.2000000476837,
+            "items": [
+              8.0,
+              9.0,
+              0.0,
+              3.0,
+              3.0,
+              3.0,
+              1569.0
+            ],
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "conditions": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "durations": [
+              0.0,
+              0.0,
+              0.0,
+              30.0,
+              0.0
+            ]
+          },
+          "conditions": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "durations": [
+            0,
+            0,
+            0,
+            30,
+            0
+          ],
+          "health_error": 0.0,
+          "miles_error": 0.0,
+          "method": "continuous party from Independence; original observed route, decisions and source event order"
+        },
+        "fort_laramie_picture": {
+          "status": "MATCH",
+          "landmark": 5,
+          "original_art_bytes": 6400,
+          "art_sha256": "43f535ea058d4848e7e8ad64b8f6008e0c875646770f2bfa38db76d0325890f0",
+          "music": "audible PWM verified; stops on leaving",
+          "party_and_rng": "unchanged",
+          "controls": "keyboard Y opens; joypad Start closes"
+        },
+        "independence_rock": {
+          "status": "MATCH",
+          "port": {
+            "date": [
+              1848,
+              5,
+              9
+            ],
+            "landmark": 6,
+            "next_landmark": 6,
+            "miles": 829.9999995231628,
+            "remaining": 0.0,
+            "health": 94.25952181220055,
+            "water": 0.29703299002721906,
+            "snow": 0.0,
+            "weather": 4,
+            "temperature": 4,
+            "leg_entry_month": 4,
+            "items": [
+              8,
+              9,
+              0,
+              3,
+              3,
+              3,
+              1419
+            ],
+            "cash_dollars": 862.2,
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "random_state": "803e3495c7",
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "fatigue": 0.0
+          },
+          "original": {
+            "random_state": "803e3495c7",
+            "date": [
+              1848,
+              5,
+              9
+            ],
+            "landmark": 6,
+            "next_landmark": 6,
+            "miles": 829.9999995231628,
+            "remaining": 0.0,
+            "health": 94.25952181220055,
+            "water": 0.29703299002721906,
+            "snow": 0.0,
+            "fatigue": 0.0,
+            "weather": 4,
+            "temperature": 4,
+            "precip": 0,
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "cash_dollars": 862.2000000476837,
+            "items": [
+              8.0,
+              9.0,
+              0.0,
+              3.0,
+              3.0,
+              3.0,
+              1419.0
+            ],
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "conditions": [
+              0.0,
+              0.0,
+              6.0,
+              7.0,
+              0.0
+            ],
+            "durations": [
+              0.0,
+              0.0,
+              8.0,
+              3.0,
+              0.0
+            ]
+          },
+          "conditions": [
+            0,
+            0,
+            6,
+            7,
+            0
+          ],
+          "durations": [
+            0,
+            0,
+            8,
+            3,
+            0
+          ],
+          "health_error": 0.0,
+          "miles_error": 0.0,
+          "method": "continuous party from Independence; original observed route, decisions and source event order"
+        },
+        "independence_rock_picture": {
+          "status": "MATCH",
+          "landmark": 6,
+          "original_art_bytes": 6400,
+          "art_sha256": "81fc548f37b41c875f2b881fcd6f54e44b6f4294cf1fa2cf9f8c416a3c67f506",
+          "music": "audible PWM verified; stops on leaving",
+          "party_and_rng": "unchanged",
+          "controls": "keyboard Y opens; joypad Start closes"
+        },
+        "south_pass": {
+          "status": "MATCH",
+          "port": {
+            "date": [
+              1848,
+              5,
+              14
+            ],
+            "landmark": 7,
+            "next_landmark": 7,
+            "miles": 931.9999995231628,
+            "remaining": 0.0,
+            "health": 86.52010500431061,
+            "water": 0.1753950102138333,
+            "snow": 0.0,
+            "weather": 3,
+            "temperature": 3,
+            "leg_entry_month": 5,
+            "items": [
+              8,
+              6,
+              0,
+              3,
+              3,
+              3,
+              1344
+            ],
+            "cash_dollars": 862.2,
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "random_state": "7d137d5d5d",
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "fatigue": 0.0
+          },
+          "original": {
+            "random_state": "7d137d5d5d",
+            "date": [
+              1848,
+              5,
+              14
+            ],
+            "landmark": 7,
+            "next_landmark": 7,
+            "miles": 931.9999995231628,
+            "remaining": 0.0,
+            "health": 86.52010500431061,
+            "water": 0.1753950102138333,
+            "snow": 0.0,
+            "fatigue": 0.0,
+            "weather": 3,
+            "temperature": 3,
+            "precip": 0,
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "cash_dollars": 862.2000000476837,
+            "items": [
+              8.0,
+              6.0,
+              0.0,
+              3.0,
+              3.0,
+              3.0,
+              1344.0
+            ],
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "conditions": [
+              0.0,
+              0.0,
+              6.0,
+              0.0,
+              0.0
+            ],
+            "durations": [
+              0.0,
+              0.0,
+              3.0,
+              0.0,
+              0.0
+            ]
+          },
+          "conditions": [
+            0,
+            0,
+            6,
+            0,
+            0
+          ],
+          "durations": [
+            0,
+            0,
+            3,
+            0,
+            0
+          ],
+          "health_error": 0.0,
+          "miles_error": 0.0,
+          "method": "continuous party from Independence; original observed route, decisions and source event order"
+        },
+        "south_pass_picture": {
+          "status": "MATCH",
+          "landmark": 7,
+          "original_art_bytes": 6400,
+          "art_sha256": "5e7d52903b64a7e86b9ce7f08fecbc1cf8c4165a6a1e8f214455da557128554d",
+          "music": "audible PWM verified; stops on leaving",
+          "party_and_rng": "unchanged",
+          "controls": "keyboard Y opens; joypad Start closes"
+        },
+        "green_river_arrival": {
+          "status": "MATCH",
+          "port": {
+            "date": [
+              1848,
+              5,
+              17
+            ],
+            "landmark": 9,
+            "next_landmark": 9,
+            "miles": 988.9999995231628,
+            "remaining": 0.0,
+            "health": 101.94315654039383,
+            "water": 0.1278629624284804,
+            "snow": 0.0,
+            "weather": 2,
+            "temperature": 2,
+            "leg_entry_month": 5,
+            "items": [
+              8,
+              6,
+              0,
+              3,
+              3,
+              3,
+              1299
+            ],
+            "cash_dollars": 862.2,
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "random_state": "8077baa1bf",
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "fatigue": 0.0
+          },
+          "original": {
+            "random_state": "8077baa1bf",
+            "date": [
+              1848,
+              5,
+              17
+            ],
+            "landmark": 9,
+            "next_landmark": 9,
+            "miles": 988.9999995231628,
+            "remaining": 0.0,
+            "health": 101.94315654039383,
+            "water": 0.1278629624284804,
+            "snow": 0.0,
+            "fatigue": 0.0,
+            "weather": 2,
+            "temperature": 2,
+            "precip": 0,
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "cash_dollars": 862.2000000476837,
+            "items": [
+              8.0,
+              6.0,
+              0.0,
+              3.0,
+              3.0,
+              3.0,
+              1299.0
+            ],
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "conditions": [
+              0.0,
+              0.0,
+              0.0,
+              7.0,
+              0.0
+            ],
+            "durations": [
+              0.0,
+              0.0,
+              0.0,
+              8.0,
+              0.0
+            ]
+          },
+          "conditions": [
+            0,
+            0,
+            0,
+            7,
+            0
+          ],
+          "durations": [
+            0,
+            0,
+            0,
+            8,
+            0
+          ],
+          "health_error": 0.0,
+          "miles_error": 0.0,
+          "method": "continuous party from Independence; original observed route, decisions and source event order",
+          "blocking_event_views": [
+            3
+          ]
+        },
+        "green_river_arrival_picture": {
+          "status": "MATCH",
+          "landmark": 9,
+          "original_art_bytes": 6400,
+          "art_sha256": "85b412ba67d97107501ecc73bd68501cb7ef67487b343a096fe524074664c4e3",
+          "music": "audible PWM verified; stops on leaving",
+          "party_and_rng": "unchanged",
+          "controls": "keyboard Y opens; joypad Start closes"
+        },
+        "green_river_crossed": {
+          "status": "MATCH",
+          "port": {
+            "date": [
+              1848,
+              5,
+              18
+            ],
+            "landmark": 9,
+            "next_landmark": 9,
+            "miles": 988.9999995231628,
+            "remaining": 0.0,
+            "health": 92.74884086847305,
+            "water": 0.11507666617399082,
+            "snow": 0.0,
+            "weather": 2,
+            "temperature": 2,
+            "leg_entry_month": 5,
+            "items": [
+              8,
+              6,
+              0,
+              3,
+              3,
+              3,
+              1284
+            ],
+            "cash_dollars": 862.2,
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "random_state": "80548cb292",
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "fatigue": 0.0
+          },
+          "original": {
+            "random_state": "80548cb292",
+            "date": [
+              1848,
+              5,
+              18
+            ],
+            "landmark": 9,
+            "next_landmark": 9,
+            "miles": 988.9999995231628,
+            "remaining": 0.0,
+            "health": 92.74884086847305,
+            "water": 0.11507666617399082,
+            "snow": 0.0,
+            "fatigue": 0.0,
+            "weather": 2,
+            "temperature": 2,
+            "precip": 0,
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "cash_dollars": 862.2000000476837,
+            "items": [
+              8.0,
+              6.0,
+              0.0,
+              3.0,
+              3.0,
+              3.0,
+              1284.0
+            ],
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "conditions": [
+              0.0,
+              0.0,
+              0.0,
+              7.0,
+              0.0
+            ],
+            "durations": [
+              0.0,
+              0.0,
+              0.0,
+              7.0,
+              0.0
+            ]
+          },
+          "conditions": [
+            0,
+            0,
+            0,
+            7,
+            0
+          ],
+          "durations": [
+            0,
+            0,
+            0,
+            7,
+            0
+          ],
+          "health_error": 0.0,
+          "miles_error": 0.0,
+          "method": "continuous party from Independence; original observed route, decisions and source event order"
+        },
+        "fort_hall": {
+          "status": "MATCH",
+          "port": {
+            "date": [
+              1848,
+              5,
+              25
+            ],
+            "landmark": 10,
+            "next_landmark": 10,
+            "miles": 1132.9999985694885,
+            "remaining": 0.0,
+            "health": 122.47069999575615,
+            "water": 0.36284081265330315,
+            "snow": 0.0,
+            "weather": 2,
+            "temperature": 2,
+            "leg_entry_month": 5,
+            "items": [
+              8,
+              6,
+              0,
+              3,
+              3,
+              3,
+              1179
+            ],
+            "cash_dollars": 862.2,
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "random_state": "7d763e6d95",
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "fatigue": 0.0
+          },
+          "original": {
+            "random_state": "7d763e6d95",
+            "date": [
+              1848,
+              5,
+              25
+            ],
+            "landmark": 10,
+            "next_landmark": 10,
+            "miles": 1132.9999985694885,
+            "remaining": 0.0,
+            "health": 122.47069999575615,
+            "water": 0.36284081265330315,
+            "snow": 0.0,
+            "fatigue": 0.0,
+            "weather": 2,
+            "temperature": 2,
+            "precip": 0,
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "cash_dollars": 862.2000000476837,
+            "items": [
+              8.0,
+              6.0,
+              0.0,
+              3.0,
+              3.0,
+              3.0,
+              1179.0
+            ],
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "conditions": [
+              0.0,
+              7.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "durations": [
+              0.0,
+              7.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "conditions": [
+            0,
+            7,
+            0,
+            0,
+            0
+          ],
+          "durations": [
+            0,
+            7,
+            0,
+            0,
+            0
+          ],
+          "health_error": 0.0,
+          "miles_error": 0.0,
+          "method": "continuous party from Independence; original observed route, decisions and source event order",
+          "blocking_event_views": [
+            3
+          ]
+        },
+        "fort_hall_picture": {
+          "status": "MATCH",
+          "landmark": 10,
+          "original_art_bytes": 6400,
+          "art_sha256": "0a4ae1542a3b20c6eafc02218b3f53efddcdc7281195a2509611ab8363d58b97",
+          "music": "audible PWM verified; stops on leaving",
+          "party_and_rng": "unchanged",
+          "controls": "keyboard Y opens; joypad Start closes"
+        },
+        "soda_springs": {
+          "status": "MATCH",
+          "port": {
+            "date": [
+              1848,
+              5,
+              28
+            ],
+            "landmark": 11,
+            "next_landmark": 11,
+            "miles": 1189.9999985694885,
+            "remaining": 0.0,
+            "health": 108.25114026665688,
+            "water": 0.26451095228549093,
+            "snow": 0.0,
+            "weather": 2,
+            "temperature": 2,
+            "leg_entry_month": 5,
+            "items": [
+              8,
+              6,
+              0,
+              3,
+              3,
+              3,
+              1134
+            ],
+            "cash_dollars": 862.2,
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "random_state": "7f040b3509",
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "fatigue": 0.0
+          },
+          "original": {
+            "random_state": "7f040b3509",
+            "date": [
+              1848,
+              5,
+              28
+            ],
+            "landmark": 11,
+            "next_landmark": 11,
+            "miles": 1189.9999985694885,
+            "remaining": 0.0,
+            "health": 108.25114026665688,
+            "water": 0.26451095228549093,
+            "snow": 0.0,
+            "fatigue": 0.0,
+            "weather": 2,
+            "temperature": 2,
+            "precip": 0,
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "cash_dollars": 862.2000000476837,
+            "items": [
+              8.0,
+              6.0,
+              0.0,
+              3.0,
+              3.0,
+              3.0,
+              1134.0
+            ],
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "conditions": [
+              0.0,
+              7.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "durations": [
+              0.0,
+              4.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "conditions": [
+            0,
+            7,
+            0,
+            0,
+            0
+          ],
+          "durations": [
+            0,
+            4,
+            0,
+            0,
+            0
+          ],
+          "health_error": 0.0,
+          "miles_error": 0.0,
+          "method": "continuous party from Independence; original observed route, decisions and source event order",
+          "blocking_event_views": []
+        },
+        "soda_springs_picture": {
+          "status": "MATCH",
+          "landmark": 11,
+          "original_art_bytes": 6400,
+          "art_sha256": "9aa76c8259840587cbdaaa16c42b47f83a43c402129e0beae0040b4556ac0c62",
+          "music": "audible PWM verified; stops on leaving",
+          "party_and_rng": "unchanged",
+          "controls": "keyboard Y opens; joypad Start closes"
+        },
+        "snake_river_arrival": {
+          "status": "MATCH",
+          "port": {
+            "date": [
+              1848,
+              6,
+              13
+            ],
+            "landmark": 12,
+            "next_landmark": 12,
+            "miles": 1371.9999980926514,
+            "remaining": 0.0,
+            "health": 42.23301522433758,
+            "water": 0.04901441338006407,
+            "snow": 0.0,
+            "weather": 3,
+            "temperature": 3,
+            "leg_entry_month": 5,
+            "items": [
+              8,
+              6,
+              0,
+              3,
+              3,
+              3,
+              894
+            ],
+            "cash_dollars": 862.2,
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "random_state": "803b8513f5",
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "fatigue": 0.0
+          },
+          "original": {
+            "random_state": "803b8513f5",
+            "date": [
+              1848,
+              6,
+              13
+            ],
+            "landmark": 12,
+            "next_landmark": 12,
+            "miles": 1371.9999980926514,
+            "remaining": 0.0,
+            "health": 42.23301522433758,
+            "water": 0.04901441338006407,
+            "snow": 0.0,
+            "fatigue": 0.0,
+            "weather": 3,
+            "temperature": 3,
+            "precip": 0,
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "cash_dollars": 862.2000000476837,
+            "items": [
+              8.0,
+              6.0,
+              0.0,
+              3.0,
+              3.0,
+              3.0,
+              894.0
+            ],
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "conditions": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "durations": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "conditions": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "durations": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "health_error": 0.0,
+          "miles_error": 0.0,
+          "method": "continuous party from Independence; original observed route, decisions and source event order",
+          "blocking_event_views": [
+            20
+          ]
+        },
+        "snake_river_arrival_picture": {
+          "status": "MATCH",
+          "landmark": 12,
+          "original_art_bytes": 6400,
+          "art_sha256": "871ad9ee79d87c33ea366ed10c7eac8bcb3b997eb65d35c66d74a0a279f04a18",
+          "music": "audible PWM verified; stops on leaving",
+          "party_and_rng": "unchanged",
+          "controls": "keyboard Y opens; joypad Start closes"
+        },
+        "snake_river_crossed": {
+          "status": "MATCH",
+          "port": {
+            "date": [
+              1848,
+              6,
+              14
+            ],
+            "landmark": 12,
+            "next_landmark": 12,
+            "miles": 1371.9999980926514,
+            "remaining": 0.0,
+            "health": 38.00971369445324,
+            "water": 0.04411297204205766,
+            "snow": 0.0,
+            "weather": 3,
+            "temperature": 3,
+            "leg_entry_month": 5,
+            "items": [
+              8,
+              4,
+              0,
+              3,
+              3,
+              3,
+              879
+            ],
+            "cash_dollars": 862.2,
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "random_state": "80535e3eae",
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "fatigue": 0.0
+          },
+          "original": {
+            "random_state": "80535e3eae",
+            "date": [
+              1848,
+              6,
+              14
+            ],
+            "landmark": 12,
+            "next_landmark": 12,
+            "miles": 1371.9999980926514,
+            "remaining": 0.0,
+            "health": 38.00971369445324,
+            "water": 0.04411297204205766,
+            "snow": 0.0,
+            "fatigue": 0.0,
+            "weather": 3,
+            "temperature": 3,
+            "precip": 0,
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "cash_dollars": 862.2000000476837,
+            "items": [
+              8.0,
+              4.0,
+              0.0,
+              3.0,
+              3.0,
+              3.0,
+              879.0
+            ],
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "conditions": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "durations": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "conditions": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "durations": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "health_error": 0.0,
+          "miles_error": 0.0,
+          "method": "continuous party from Independence; original observed route, decisions and source event order"
+        },
+        "fort_boise": {
+          "status": "MATCH",
+          "port": {
+            "date": [
+              1848,
+              6,
+              19
+            ],
+            "landmark": 13,
+            "next_landmark": 13,
+            "miles": 1485.9999980926514,
+            "remaining": 0.0,
+            "health": 57.31005580723286,
+            "water": 0.026048268853628542,
+            "snow": 0.0,
+            "weather": 3,
+            "temperature": 3,
+            "leg_entry_month": 6,
+            "items": [
+              8,
+              4,
+              0,
+              3,
+              3,
+              3,
+              804
+            ],
+            "cash_dollars": 862.2,
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "random_state": "802de012f2",
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "fatigue": 0.0
+          },
+          "original": {
+            "random_state": "802de012f2",
+            "date": [
+              1848,
+              6,
+              19
+            ],
+            "landmark": 13,
+            "next_landmark": 13,
+            "miles": 1485.9999980926514,
+            "remaining": 0.0,
+            "health": 57.31005580723286,
+            "water": 0.026048268853628542,
+            "snow": 0.0,
+            "fatigue": 0.0,
+            "weather": 3,
+            "temperature": 3,
+            "precip": 0,
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "cash_dollars": 862.2000000476837,
+            "items": [
+              8.0,
+              4.0,
+              0.0,
+              3.0,
+              3.0,
+              3.0,
+              804.0
+            ],
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "conditions": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "durations": [
+              0.0,
+              30.0,
+              0.0,
+              0.0,
+              30.0
+            ]
+          },
+          "conditions": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "durations": [
+            0,
+            30,
+            0,
+            0,
+            30
+          ],
+          "health_error": 0.0,
+          "miles_error": 0.0,
+          "method": "continuous party from Independence; original observed route, decisions and source event order",
+          "blocking_event_views": [
+            14,
+            14
+          ]
+        },
+        "fort_boise_picture": {
+          "status": "MATCH",
+          "landmark": 13,
+          "original_art_bytes": 6400,
+          "art_sha256": "27b8860f9dd546de5df4bd7f7abedd1fa4228719e127c4323ad89b73e453a20c",
+          "music": "audible PWM verified; stops on leaving",
+          "party_and_rng": "unchanged",
+          "controls": "keyboard Y opens; joypad Start closes"
+        },
+        "blue_mountains": {
+          "status": "MATCH",
+          "port": {
+            "date": [
+              1848,
+              6,
+              27
+            ],
+            "landmark": 14,
+            "next_landmark": 14,
+            "miles": 1645.9999980926514,
+            "remaining": 0.0,
+            "health": 63.556914418935776,
+            "water": 0.1293109254911542,
+            "snow": 0.0,
+            "weather": 4,
+            "temperature": 4,
+            "leg_entry_month": 6,
+            "items": [
+              8,
+              4,
+              0,
+              3,
+              3,
+              3,
+              704
+            ],
+            "cash_dollars": 862.2,
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "random_state": "7f6b7ccb65",
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "fatigue": 0.0
+          },
+          "original": {
+            "random_state": "7f6b7ccb65",
+            "date": [
+              1848,
+              6,
+              27
+            ],
+            "landmark": 14,
+            "next_landmark": 14,
+            "miles": 1645.9999980926514,
+            "remaining": 0.0,
+            "health": 63.556914418935776,
+            "water": 0.1293109254911542,
+            "snow": 0.0,
+            "fatigue": 0.0,
+            "weather": 4,
+            "temperature": 4,
+            "precip": 0,
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "cash_dollars": 862.2000000476837,
+            "items": [
+              8.0,
+              4.0,
+              0.0,
+              3.0,
+              3.0,
+              3.0,
+              704.0
+            ],
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "conditions": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "durations": [
+              0.0,
+              30.0,
+              0.0,
+              0.0,
+              30.0
+            ]
+          },
+          "conditions": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "durations": [
+            0,
+            30,
+            0,
+            0,
+            30
+          ],
+          "health_error": 0.0,
+          "miles_error": 0.0,
+          "method": "continuous party from Independence; original observed route, decisions and source event order",
+          "blocking_event_views": [
+            21,
+            8
+          ]
+        },
+        "blue_mountains_picture": {
+          "status": "MATCH",
+          "landmark": 14,
+          "original_art_bytes": 6400,
+          "art_sha256": "17c37af3625710d38c60674ce42c83c0f1a465834fa917c94b0c406946dd18e3",
+          "music": "audible PWM verified; stops on leaving",
+          "party_and_rng": "unchanged",
+          "controls": "keyboard Y opens; joypad Start closes"
+        },
+        "the_dalles": {
+          "status": "MATCH",
+          "port": {
+            "date": [
+              1848,
+              7,
+              4
+            ],
+            "landmark": 16,
+            "next_landmark": 16,
+            "miles": 1770.9999980926514,
+            "remaining": 0.0,
+            "health": 71.25972214341164,
+            "water": 0.06184901476080995,
+            "snow": 0.0,
+            "weather": 5,
+            "temperature": 5,
+            "leg_entry_month": 6,
+            "items": [
+              8,
+              4,
+              0,
+              3,
+              3,
+              3,
+              599
+            ],
+            "cash_dollars": 862.2,
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "random_state": "7e344ba652",
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "fatigue": 0.0
+          },
+          "original": {
+            "random_state": "7e344ba652",
+            "date": [
+              1848,
+              7,
+              4
+            ],
+            "landmark": 16,
+            "next_landmark": 16,
+            "miles": 1770.9999980926514,
+            "remaining": 0.0,
+            "health": 71.25972214341164,
+            "water": 0.06184901476080995,
+            "snow": 0.0,
+            "fatigue": 0.0,
+            "weather": 5,
+            "temperature": 5,
+            "precip": 0,
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "cash_dollars": 862.2000000476837,
+            "items": [
+              8.0,
+              4.0,
+              0.0,
+              3.0,
+              3.0,
+              3.0,
+              599.0
+            ],
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "conditions": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "durations": [
+              0.0,
+              30.0,
+              0.0,
+              0.0,
+              30.0
+            ]
+          },
+          "conditions": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "durations": [
+            0,
+            30,
+            0,
+            0,
+            30
+          ],
+          "health_error": 0.0,
+          "miles_error": 0.0,
+          "method": "continuous party from Independence; original observed route, decisions and source event order",
+          "blocking_event_views": [
+            8
+          ]
+        },
+        "the_dalles_picture": {
+          "status": "MATCH",
+          "landmark": 16,
+          "original_art_bytes": 6400,
+          "art_sha256": "8817f1cf02bb62a88143064e17d5c4e08cd788fc5aedd069f5f70ae478bea3f2",
+          "music": "audible PWM verified; stops on leaving",
+          "party_and_rng": "unchanged",
+          "controls": "keyboard Y opens; joypad Start closes"
+        },
+        "resident_journey": {
+          "status": "MATCH",
+          "route": "Independence to The Dalles",
+          "bootloader_or_spm_hits": 0,
+          "flash_bytes_unchanged": 65536,
+          "eeprom_bytes_unchanged": 2048,
+          "guards_word_addresses": [
+            30744,
+            32761
+          ]
+        },
+        "continuous_barlow": {
+          "status": "MATCH",
+          "cash_dollars": 853.2,
+          "method": "same journey party, real END.LIB payment and parent return"
+        },
+        "arrival": {
+          "status": "MATCH",
+          "port": {
+            "date": [
+              1848,
+              7,
+              9
+            ],
+            "landmark": 17,
+            "next_landmark": 17,
+            "miles": 1870.9999980926514,
+            "remaining": 0.0,
+            "health": 70.58995333313942,
+            "water": 0.03652122471248731,
+            "snow": 0.0,
+            "weather": 4,
+            "temperature": 4,
+            "leg_entry_month": 7,
+            "items": [
+              8,
+              4,
+              0,
+              3,
+              3,
+              3,
+              524
+            ],
+            "cash_dollars": 853.2,
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "random_state": "8025aadc99",
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "fatigue": 0.0
+          },
+          "original": {
+            "random_state": "8025aadc99",
+            "date": [
+              1848,
+              7,
+              9
+            ],
+            "landmark": 17,
+            "next_landmark": 17,
+            "miles": 1870.9999980926514,
+            "remaining": 0.0,
+            "health": 70.58995333313942,
+            "water": 0.03652122471248731,
+            "snow": 0.0,
+            "fatigue": 0.0,
+            "weather": 4,
+            "temperature": 4,
+            "precip": 0,
+            "pace": 3,
+            "rations": 1,
+            "survivors": 5,
+            "cash_dollars": 853.2000000476837,
+            "items": [
+              8.0,
+              4.0,
+              0.0,
+              3.0,
+              3.0,
+              3.0,
+              524.0
+            ],
+            "names": [
+              "a",
+              "Sara",
+              "Mary",
+              "Beth",
+              "John"
+            ],
+            "conditions": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "durations": [
+              0.0,
+              30.0,
+              0.0,
+              0.0,
+              30.0
+            ]
+          },
+          "conditions": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "durations": [
+            0,
+            30,
+            0,
+            0,
+            30
+          ],
+          "health_error": 0.0,
+          "miles_error": 0.0,
+          "method": "continuous party from Independence; original observed route, decisions and source event order"
+        },
+        "continuous_score": {
+          "status": "MATCH",
+          "original": 1798,
+          "port": 1798,
+          "method": "production score on live continuous party and actual score page",
+          "later_snapshot_injections": 0
+        },
+        "barlow_payment_transfer": {
+          "status": "MATCH",
+          "before_dollars": 862.2,
+          "after_dollars": 853.2,
+          "method": "real child payment and exact 165-byte parent return"
+        },
+        "arrival_ui": {
+          "status": "REACHED",
+          "note": "actual child landscape, congratulations and score pages; see screenshot comparison"
+        }
+      },
+      "full_journey_equivalent": false,
+      "original_rng_algorithm_reproduced": true,
+      "original_event_call_order_reproduced": false,
+      "first_leg_event_call_order_reproduced": true,
+      "first_two_legs_and_crossings_reproduced": true,
+      "continuous_fort_kearney_reproduced": true,
+      "continuous_fort_laramie_reproduced": true,
+      "continuous_south_pass_reproduced": true,
+      "continuous_original_route_arrival_reproduced": true,
+      "continuous_arrival_score": 1798,
+      "later_snapshot_injections": 0,
+      "landmark_picture_music_and_mixed_controls_verified": 12
     }
   },
   "scope": "Current presentation, bounded original gameplay fixtures, residency, packaging and live hint/chapter checks. Accepted timing, physical hardware and exhaustive histories remain separate."
