@@ -287,3 +287,38 @@ python3 tests/test_title_menu.py --emulator /path/to/cuzebox \
 checks real AVR pad/mouse packets, both mouse ports, level selection, direct
 online entry/cancel, title return and held-control protection for the local
 board. No game state is written through the debugger.
+
+Playable waiting and late join (r6)
+-----------------------------------
+The waiting dialog uses UZENET COOP and B OR RIGHT CLICK BACK, avoiding the
+unsupported hyphen/slash glyphs. A or START chooses START PLAYING while waiting;
+mouse users click CLICK TO START PLAYING. The board remains open for a peer.
+Move, reveal, flag, question and restart work immediately while waiting.
+
+When the peer arrives, a started board takes precedence over a waiting console,
+regardless of assigned color. If both have started, the red board is used.
+The initial join transfers the existing board; it does not start a new round.
+The board, protected opening, marks, questions, loss decorations, safe counter,
+shared seed/PRNG and elapsed time are preserved. Host clicks during handoff are
+presented immediately and queued in the existing bounded FIFO, then confirmed
+on both boards. The canonical timer pauses during that one-time transfer; a percentage shows progress.
+
+The initial handoff uses acknowledged EXCHANGE words. A seed/protected opening
+reproduces the minefield, and cell states use either runs or packed two-bit
+words, whichever is shorter. The snapshot needs at most 8 + ceil(cells/8) words.
+There is no extra board allocation. START has a separate immutable 25-byte retry
+body, so flood-fill scratch cannot corrupt a pending matchmaking request.
+The extension adds 29 static SRAM bytes. The START compatibility value is 2;
+r6 must be used on both consoles. Existing server/firmware protocols are used.
+
+This is initial late joining to an open waiting board. After pairing, the usual
+shared restart/exit rules apply; leaving the paired game ends the shared session.
+Online waiting boards do not write solo EEPROM records, even before a peer
+arrives. Co-op results remain session-only; solo best-time behavior is retained.
+
+python3 tests/test_network_latejoin.py validates exact snapshot round trips under
+ASan/UBSan, both source seats and codecs, active/unstarted/won/lost states, and
+the actual online/co-op versus solo high-score guard. Native preview/sync/rebind
+cases also cover queued host actions during handoff and exclude snapshot words
+from the pending-click count. node tests/test_public_latejoin.js tests the real
+public Room service with two actual AVR cartridges and ordinary controls.

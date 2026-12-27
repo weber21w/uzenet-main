@@ -101,3 +101,17 @@ candidate overrides still use file upload and are labeled as candidates.
 Title screenshots wait for the existing fade to finish; early fade colors are
 not the final palette. tests/test_title_menu.py separately drives real pad and
 32-bit mouse packets on both ports and checks activation/cancellation guards.
+
+R6 playable-waiting and handoff verification
+------------------------------------------
+node tests/test_public_latejoin.js loads the actual catalog ROM by default. It
+checks the waiting dialog glyphs, starts Expert before a peer exists, opens cells
+and retains a flag/question and elapsed time. During join it queues another flag
+and reveal while holding outgoing packets for 1.5 seconds, drops one packet and
+releases the remainder. Both clients must inherit the exact board plus those
+pending actions; delayed paired inputs and normal shared exit must agree.
+The first protected cell paints before generation/flood finish; the next test
+target is chosen after the canonical opening stabilizes. Keyboard tests select
+pad mode with the emulator's ordinary F6 shortcut when ROM mouse auto-enable is
+active. No game SRAM is written by the test. Candidate overrides retain their
+explicit labels and hashes. See verification/public-latejoin-r6-published/.

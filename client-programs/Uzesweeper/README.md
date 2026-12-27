@@ -3,7 +3,7 @@
 Minesweeper for Uzebox by Lee Weber (D3thAdd3r), with two-console Uzenet co-op,
 local cursor movement and provisional reveals/marks during network waits.
 
-Download the tested [single-file ROM](https://uzenet.us/downloads/uzesweeper-20261220-r5/uzesweeper.uze).
+Download the tested [single-file ROM](https://uzenet.us/downloads/uzesweeper-20261226-r6/uzesweeper.uze).
 Copy only `uzesweeper.uze` to SD. Both players must use this release.
 See [README.txt](README.txt) for controls and [UZENET.txt](UZENET.txt) for setup.
 
@@ -17,6 +17,19 @@ before the local board can accept reveals.
 
 In the web emulator, load the game and click **Play as guest** or **Connect online**
 first. Then select UzeNet online on the cartridge title (Down, then S or Enter).
+
+## Play while waiting
+
+Choose **Start playing** in the UzeNet waiting dialog (A/Start, or click it).
+A late joiner inherits the existing board, reveals, flags, questions and timer.
+Host clicks remain responsive during the one-time board transfer; their queued
+actions then confirm on both consoles. Use matching r6 releases on both clients.
+If both players started boards before pairing, red supplies the board. Once
+paired, the existing shared restart/exit rules apply.
+
+Online/co-op best times do not write EEPROM, including time spent alone on an
+open online board. Solo best times remain available through the SCORE menu.
+See [UZENET.txt](UZENET.txt) for the transfer protocol and test commands.
 
 ## Build
 
@@ -73,7 +86,7 @@ original cartridge hashes.
 ## Browser game catalog
 
 Reload [the web emulator](https://uzenet.us/try/) and select
-**Uzesweeper — 2026-12-20 r5** in the game library, then click **Load selected game**.
+**Uzesweeper — 2026-12-26 r6** in the game library, then click **Load selected game**.
 The public catalog entry is ID 51 and serves the exact tested single-file ROM.
 
 Publishing a static download does not populate the emulator library.
@@ -98,3 +111,12 @@ R5 removes the two control-instruction footer lines from the title. Its rendered
 title, normal local entry/held-input guard, package integrity and byte-identical
 standalone build passed; see `verification/title-clean/` and `validation.json`.
 Gameplay code is unchanged. Earlier network reports retain their r4 ROM hash.
+
+R6 current verification is in `verification/public-latejoin-r6-published/`,
+`verification/public-browser-r6-published/`, and `validation.json`. The actual
+catalog build passed exact board inheritance, responsive host input during a
+1.5-second delivery hold with one dropped packet, delayed paired actions and
+clean leave. The full regression passed 56 matched committed states, queued
+outage recovery, competing marks, shared restart and syncing-HUD checks.
+2240 native round trips cover both source seats/codecs and terminal boards; the
+actual online/co-op Win guard skips EEPROM score paths while solo remains enabled.

@@ -1,0 +1,1 @@
+PASS: 2240 actual snapshot round trips: both source seats, four sizes, packed and run codecs, empty boards, first floods, pre-opening marks, active/won/lost boards, questions, exploded/wrong-flag tiles, exact packed layers, counters, PRNG and timer; malformed header rejected; online/co-op wins skip EEPROM while solo records remain enabled

@@ -240,7 +240,27 @@ static void boundaries(void){
     NetworkEnqueue(command(NET_MARK,9,0));assert(net.overflow&&net.count==8);
     net.playing=false;NetworkPreviewUpdate();assert(!preview.active&&!preview.markCount&&NetworkPreviewFlagCount()==0);
 }
+static void handoff_preview(void){
+    reset(123,true);net.playing=false;net.handoff=net.lobbyPlaying=true;
+    net.submitted=true;net.inFlight=NET_ACTION(NET_QUIT); // raw snapshot word, not a game control
+    uint16_t mark=command(NET_MARK,5,5),both[2]={mark,0};
+    NetworkEnqueue(mark);NetworkPreviewUpdate();
+    assert(PreviewVisible(5,5)==FLAG&&GetViewGrid(5,5)==OPEN&&preview.markCount==1);
+    net.handoff=net.lobbyPlaying=false;net.playing=true;net.submitted=false;
+    NetworkPreviewUpdate();assert(PreviewVisible(5,5)==FLAG&&GetViewGrid(5,5)==OPEN);
+    net.inFlight=net.queue[net.read++];net.count--;net.submitted=true;NetworkApply(both);
+    assert(GetViewGrid(5,5)==FLAG&&NetworkPreviewFlagCount()==1);
+    reset(123,false);net.playing=false;net.handoff=net.lobbyPlaying=true;
+    net.submitted=true;net.inFlight=NET_ACTION(NET_QUIT);
+    uint16_t reveal=command(NET_REVEAL,15,10);NetworkEnqueue(reveal);NetworkPreviewUpdate();
+    assert(openingCandidate.valid&&PreviewVisible(15,10)==1&&!(flags&STARTED));
+    unsigned before=generations;
+    net.handoff=net.lobbyPlaying=false;net.playing=true;net.inFlight=net.queue[net.read++];net.count--;net.submitted=true;
+    both[0]=reveal;NetworkApply(both);
+    assert((flags&STARTED)&&generations==before&&GetViewGrid(15,10)==1);
+}
 int main(void){
+    handoff_preview();
     for(unsigned seed=1;seed<=2000;seed++)random_case(seed);
     conflicts();boundaries();incremental_fifo();cache_keys();
     for(unsigned seed=1;seed<=300;seed++){opening(seed);cached_opening(seed);question_chord(seed);}

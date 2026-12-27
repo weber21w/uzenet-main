@@ -1,0 +1,3006 @@
+{
+  "passed": true,
+  "public_url": "https://uzenet.us/try/",
+  "rom_url": "https://uzenet.us/downloads/uzesweeper-20261220-r5/uzesweeper.uze",
+  "rom_sha256": "45a51726c17f471a2efe6d7b85051859ee3dcbf1bf8164c82a4d154e95af6e28",
+  "input_method": "ordinary browser keyboard events; read-only AVR SRAM diagnostics",
+  "game_state_modified": false,
+  "browser_overlay_candidate": false,
+  "local_candidate_rom": true,
+  "cached_openings": [
+    {
+      "console": 0,
+      "target": [
+        15,
+        10
+      ],
+      "predicted": {
+        "valid": true,
+        "seed": [
+          98,
+          95,
+          193,
+          69
+        ],
+        "after": [
+          54,
+          210,
+          182,
+          154
+        ],
+        "cell": 335,
+        "width": 30,
+        "height": 20,
+        "mines": 99
+      },
+      "confirmed": [
+        54,
+        210,
+        182,
+        154
+      ],
+      "consumed": true
+    },
+    {
+      "console": 1,
+      "target": [
+        15,
+        10
+      ],
+      "predicted": {
+        "valid": true,
+        "seed": [
+          244,
+          38,
+          136,
+          171
+        ],
+        "after": [
+          59,
+          104,
+          55,
+          38
+        ],
+        "cell": 335,
+        "width": 30,
+        "height": 20,
+        "mines": 99
+      },
+      "confirmed": [
+        59,
+        104,
+        55,
+        38
+      ],
+      "consumed": true
+    }
+  ],
+  "sync_checks": [
+    {
+      "name": "delayed-display-and-drain",
+      "during": {
+        "state": 4,
+        "since": 1713,
+        "age": 93,
+        "visible": true,
+        "count": 4,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          156
+        ]
+      },
+      "pending_actions": 4,
+      "after": {
+        "state": 0,
+        "since": 1713,
+        "age": 271,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ]
+      },
+      "passed": true
+    }
+  ],
+  "actions": [
+    {
+      "scenario": "first-opening",
+      "console": 0,
+      "target": [
+        15,
+        10
+      ],
+      "value": 1,
+      "local_video_fields": 1,
+      "local_feedback_ms": 16.7,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 5,
+      "endpoint_frame_at_feedback": 5,
+      "queued_actions": 1,
+      "preview_busy": true,
+      "sync": {
+        "state": 128,
+        "since": 895,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "public-flag",
+      "console": 0,
+      "target": [
+        15,
+        6
+      ],
+      "value": 13,
+      "local_video_fields": 1,
+      "local_feedback_ms": 13.9,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 11,
+      "endpoint_frame_at_feedback": 11,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 128,
+        "since": 1018,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "public-question",
+      "console": 0,
+      "target": [
+        15,
+        6
+      ],
+      "value": 14,
+      "local_video_fields": 1,
+      "local_feedback_ms": 11.4,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 13,
+      "endpoint_frame_at_feedback": 13,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 128,
+        "since": 1060,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "public-unmark",
+      "console": 0,
+      "target": [
+        15,
+        6
+      ],
+      "value": 0,
+      "local_video_fields": 1,
+      "local_feedback_ms": 9.6,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 15,
+      "endpoint_frame_at_feedback": 15,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 128,
+        "since": 1103,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "public-reveal",
+      "console": 0,
+      "target": [
+        14,
+        6
+      ],
+      "value": 3,
+      "local_video_fields": 2,
+      "local_feedback_ms": 52.7,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 18,
+      "endpoint_frame_at_feedback": 19,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 128,
+        "since": 1167,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "public-flag",
+      "console": 1,
+      "target": [
+        15,
+        6
+      ],
+      "value": 13,
+      "local_video_fields": 1,
+      "local_feedback_ms": 14.3,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 25,
+      "endpoint_frame_at_feedback": 25,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 128,
+        "since": 880,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "public-question",
+      "console": 1,
+      "target": [
+        15,
+        6
+      ],
+      "value": 14,
+      "local_video_fields": 1,
+      "local_feedback_ms": 10.1,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 27,
+      "endpoint_frame_at_feedback": 27,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 128,
+        "since": 926,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "public-unmark",
+      "console": 1,
+      "target": [
+        15,
+        6
+      ],
+      "value": 0,
+      "local_video_fields": 1,
+      "local_feedback_ms": 23.2,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 29,
+      "endpoint_frame_at_feedback": 29,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 128,
+        "since": 967,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "public-reveal",
+      "console": 1,
+      "target": [
+        16,
+        6
+      ],
+      "value": 4,
+      "local_video_fields": 1,
+      "local_feedback_ms": 9.7,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 32,
+      "endpoint_frame_at_feedback": 32,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 128,
+        "since": 1025,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "delayed-public-flag",
+      "console": 0,
+      "target": [
+        13,
+        6
+      ],
+      "value": 13,
+      "local_video_fields": 1,
+      "local_feedback_ms": 22.3,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 35,
+      "endpoint_frame_at_feedback": 35,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 128,
+        "since": 1492,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "delayed-public-question",
+      "console": 0,
+      "target": [
+        13,
+        6
+      ],
+      "value": 14,
+      "local_video_fields": 1,
+      "local_feedback_ms": 11.7,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 37,
+      "endpoint_frame_at_feedback": 37,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 128,
+        "since": 1527,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "delayed-public-unmark",
+      "console": 0,
+      "target": [
+        13,
+        6
+      ],
+      "value": 0,
+      "local_video_fields": 1,
+      "local_feedback_ms": 15,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 39,
+      "endpoint_frame_at_feedback": 39,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 128,
+        "since": 1570,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "delayed-public-reveal",
+      "console": 0,
+      "target": [
+        12,
+        6
+      ],
+      "value": 2,
+      "local_video_fields": 1,
+      "local_feedback_ms": 18.7,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 42,
+      "endpoint_frame_at_feedback": 42,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 128,
+        "since": 1645,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "delayed-public-flag",
+      "console": 1,
+      "target": [
+        15,
+        6
+      ],
+      "value": 13,
+      "local_video_fields": 1,
+      "local_feedback_ms": 15.2,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 45,
+      "endpoint_frame_at_feedback": 45,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 128,
+        "since": 1311,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "delayed-public-question",
+      "console": 1,
+      "target": [
+        15,
+        6
+      ],
+      "value": 14,
+      "local_video_fields": 1,
+      "local_feedback_ms": 17.6,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 47,
+      "endpoint_frame_at_feedback": 47,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 128,
+        "since": 1372,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "delayed-public-unmark",
+      "console": 1,
+      "target": [
+        15,
+        6
+      ],
+      "value": 0,
+      "local_video_fields": 1,
+      "local_feedback_ms": 17.2,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 49,
+      "endpoint_frame_at_feedback": 49,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 128,
+        "since": 1418,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "delayed-public-reveal",
+      "console": 1,
+      "target": [
+        14,
+        5
+      ],
+      "value": 3,
+      "local_video_fields": 1,
+      "local_feedback_ms": 12.3,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 53,
+      "endpoint_frame_at_feedback": 53,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 128,
+        "since": 1502,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "outage-flag",
+      "console": 1,
+      "target": [
+        10,
+        6
+      ],
+      "value": 13,
+      "local_video_fields": 1,
+      "local_feedback_ms": 14.6,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 62,
+      "endpoint_frame_at_feedback": 62,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 128,
+        "since": 1713,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ]
+      }
+    },
+    {
+      "scenario": "outage-question",
+      "console": 1,
+      "target": [
+        10,
+        6
+      ],
+      "value": 14,
+      "local_video_fields": 1,
+      "local_feedback_ms": 18.3,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 63,
+      "endpoint_frame_at_feedback": 63,
+      "queued_actions": 1,
+      "preview_busy": false,
+      "sync": {
+        "state": 2,
+        "since": 1713,
+        "age": 22,
+        "visible": true,
+        "count": 2,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          154
+        ]
+      }
+    },
+    {
+      "scenario": "outage-unmark",
+      "console": 1,
+      "target": [
+        10,
+        6
+      ],
+      "value": 0,
+      "local_video_fields": 1,
+      "local_feedback_ms": 18.3,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 63,
+      "endpoint_frame_at_feedback": 63,
+      "queued_actions": 2,
+      "preview_busy": false,
+      "sync": {
+        "state": 3,
+        "since": 1713,
+        "age": 46,
+        "visible": true,
+        "count": 3,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          155
+        ]
+      }
+    },
+    {
+      "scenario": "outage-reveal",
+      "console": 1,
+      "target": [
+        10,
+        6
+      ],
+      "value": 2,
+      "local_video_fields": 1,
+      "local_feedback_ms": 15,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 63,
+      "endpoint_frame_at_feedback": 63,
+      "queued_actions": 3,
+      "preview_busy": false,
+      "sync": {
+        "state": 4,
+        "since": 1713,
+        "age": 66,
+        "visible": true,
+        "count": 4,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          156
+        ]
+      }
+    },
+    {
+      "scenario": "blue-first-opening",
+      "console": 1,
+      "target": [
+        15,
+        10
+      ],
+      "value": 1,
+      "local_video_fields": 1,
+      "local_feedback_ms": 12.7,
+      "canonical_unchanged_at_feedback": true,
+      "endpoint_frame_before": 70,
+      "endpoint_frame_at_feedback": 70,
+      "queued_actions": 1,
+      "preview_busy": true,
+      "sync": {
+        "state": 128,
+        "since": 2047,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ]
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "first-opening",
+      "passed": true,
+      "states": [
+        {
+          "video": 941,
+          "presented": 988,
+          "frame": 7,
+          "backend": 4,
+          "uart": 16777993,
+          "online": 1,
+          "playing": 1,
+          "failed": 0,
+          "seat": 0,
+          "count": 0,
+          "inFlight": 0,
+          "submitted": 1,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "5c438be9",
+          "flags": 92,
+          "seed": [
+            98,
+            95,
+            193,
+            69
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 0,
+          "safe": 404,
+          "cursor": [
+            132,
+            140,
+            15,
+            10
+          ],
+          "pad": 0,
+          "seconds": 0,
+          "rebinds": 0,
+          "sync": {
+            "state": 0,
+            "since": 895,
+            "age": 46,
+            "visible": false,
+            "count": 0,
+            "tiles": [
+              148,
+              148,
+              148,
+              148,
+              148,
+              148
+            ]
+          },
+          "boardRandom": [
+            54,
+            210,
+            182,
+            154
+          ],
+          "opening": {
+            "valid": false,
+            "seed": [
+              98,
+              95,
+              193,
+              69
+            ],
+            "after": [
+              54,
+              210,
+              182,
+              154
+            ],
+            "cell": 335,
+            "width": 30,
+            "height": 20,
+            "mines": 99
+          },
+          "status": "Online - match connected. Keep this tab visible during play."
+        },
+        {
+          "video": 530,
+          "presented": 577,
+          "frame": 7,
+          "backend": 4,
+          "uart": 16777993,
+          "online": 1,
+          "playing": 1,
+          "failed": 0,
+          "seat": 1,
+          "count": 0,
+          "inFlight": 0,
+          "submitted": 1,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "5c438be9",
+          "flags": 92,
+          "seed": [
+            98,
+            95,
+            193,
+            69
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 0,
+          "safe": 404,
+          "cursor": [
+            132,
+            140,
+            15,
+            10
+          ],
+          "pad": 0,
+          "seconds": 0,
+          "rebinds": 0,
+          "sync": {
+            "state": 0,
+            "since": 0,
+            "age": 530,
+            "visible": false,
+            "count": 0,
+            "tiles": [
+              148,
+              148,
+              148,
+              148,
+              148,
+              148
+            ]
+          },
+          "boardRandom": [
+            54,
+            210,
+            182,
+            154
+          ],
+          "opening": {
+            "valid": false,
+            "seed": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "after": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "cell": 0,
+            "width": 0,
+            "height": 0,
+            "mines": 0
+          },
+          "status": "Online - match connected. Keep this tab visible during play."
+        }
+      ]
+    },
+    {
+      "name": "public",
+      "packet_delay_ms": 0,
+      "matching_checkpoints": 31,
+      "passed": true
+    },
+    {
+      "name": "delayed-public",
+      "packet_delay_ms": 250,
+      "matching_checkpoints": 52,
+      "passed": true
+    },
+    {
+      "name": "competing-marks",
+      "passed": true
+    },
+    {
+      "name": "queued-outage",
+      "passed": true,
+      "held_ms": 2352,
+      "held_packets": [
+        126,
+        124
+      ],
+      "peak_queued_actions": 3,
+      "cursor_before": [
+        92,
+        108,
+        10,
+        6
+      ],
+      "cursor_after": [
+        100,
+        108,
+        11,
+        6
+      ],
+      "states": [
+        {
+          "video": 2345,
+          "presented": 2392,
+          "frame": 67,
+          "backend": 4,
+          "uart": 16778058,
+          "online": 1,
+          "playing": 1,
+          "failed": 0,
+          "seat": 0,
+          "count": 0,
+          "inFlight": 0,
+          "submitted": 1,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "b26b0a08",
+          "flags": 92,
+          "seed": [
+            98,
+            95,
+            193,
+            69
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 0,
+          "safe": 399,
+          "cursor": [
+            100,
+            108,
+            11,
+            6
+          ],
+          "pad": 0,
+          "seconds": 23,
+          "rebinds": 5,
+          "sync": {
+            "state": 0,
+            "since": 2024,
+            "age": 321,
+            "visible": false,
+            "count": 0,
+            "tiles": [
+              148,
+              148,
+              148,
+              148,
+              148,
+              148
+            ]
+          },
+          "boardRandom": [
+            54,
+            210,
+            182,
+            154
+          ],
+          "opening": {
+            "valid": false,
+            "seed": [
+              98,
+              95,
+              193,
+              69
+            ],
+            "after": [
+              54,
+              210,
+              182,
+              154
+            ],
+            "cell": 335,
+            "width": 30,
+            "height": 20,
+            "mines": 99
+          },
+          "status": "Online - match connected. Keep this tab visible during play."
+        },
+        {
+          "video": 1985,
+          "presented": 2032,
+          "frame": 67,
+          "backend": 4,
+          "uart": 16778058,
+          "online": 1,
+          "playing": 1,
+          "failed": 0,
+          "seat": 1,
+          "count": 0,
+          "inFlight": 0,
+          "submitted": 1,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "b26b0a08",
+          "flags": 92,
+          "seed": [
+            98,
+            95,
+            193,
+            69
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 0,
+          "safe": 399,
+          "cursor": [
+            100,
+            108,
+            11,
+            6
+          ],
+          "pad": 0,
+          "seconds": 23,
+          "rebinds": 5,
+          "sync": {
+            "state": 0,
+            "since": 1713,
+            "age": 272,
+            "visible": false,
+            "count": 0,
+            "tiles": [
+              148,
+              148,
+              148,
+              148,
+              148,
+              148
+            ]
+          },
+          "boardRandom": [
+            54,
+            210,
+            182,
+            154
+          ],
+          "opening": {
+            "valid": false,
+            "seed": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "after": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "cell": 0,
+            "width": 0,
+            "height": 0,
+            "mines": 0
+          },
+          "status": "Online - match connected. Keep this tab visible during play."
+        }
+      ]
+    },
+    {
+      "name": "shared-restart",
+      "passed": true,
+      "states": [
+        {
+          "video": 2382,
+          "presented": 2429,
+          "frame": 69,
+          "backend": 4,
+          "uart": 8389452,
+          "online": 1,
+          "playing": 1,
+          "failed": 0,
+          "seat": 0,
+          "count": 0,
+          "inFlight": 0,
+          "submitted": 1,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "32249c3a",
+          "flags": 88,
+          "seed": [
+            244,
+            38,
+            136,
+            171
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 0,
+          "safe": 501,
+          "cursor": [
+            132,
+            140,
+            15,
+            10
+          ],
+          "pad": 0,
+          "seconds": 0,
+          "rebinds": 5,
+          "sync": {
+            "state": 0,
+            "since": 2356,
+            "age": 26,
+            "visible": false,
+            "count": 0,
+            "tiles": [
+              148,
+              148,
+              148,
+              148,
+              148,
+              148
+            ]
+          },
+          "boardRandom": [
+            244,
+            38,
+            136,
+            171
+          ],
+          "opening": {
+            "valid": false,
+            "seed": [
+              98,
+              95,
+              193,
+              69
+            ],
+            "after": [
+              54,
+              210,
+              182,
+              154
+            ],
+            "cell": 335,
+            "width": 30,
+            "height": 20,
+            "mines": 99
+          },
+          "status": "Online - match connected. Keep this tab visible during play."
+        },
+        {
+          "video": 2023,
+          "presented": 2070,
+          "frame": 69,
+          "backend": 4,
+          "uart": 16778060,
+          "online": 1,
+          "playing": 1,
+          "failed": 0,
+          "seat": 1,
+          "count": 0,
+          "inFlight": 0,
+          "submitted": 1,
+          "busy": 0,
+          "applying": 0,
+          "pending": false,
+          "hash": "32249c3a",
+          "flags": 88,
+          "seed": [
+            244,
+            38,
+            136,
+            171
+          ],
+          "width": 30,
+          "height": 20,
+          "mines": 99,
+          "numflags": 0,
+          "safe": 501,
+          "cursor": [
+            132,
+            140,
+            15,
+            10
+          ],
+          "pad": 0,
+          "seconds": 0,
+          "rebinds": 5,
+          "sync": {
+            "state": 0,
+            "since": 1713,
+            "age": 310,
+            "visible": false,
+            "count": 0,
+            "tiles": [
+              148,
+              148,
+              148,
+              148,
+              148,
+              148
+            ]
+          },
+          "boardRandom": [
+            244,
+            38,
+            136,
+            171
+          ],
+          "opening": {
+            "valid": false,
+            "seed": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "after": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "cell": 0,
+            "width": 0,
+            "height": 0,
+            "mines": 0
+          },
+          "status": "Online - match connected. Keep this tab visible during play."
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "browser": "156.0.8078.4",
+  "joined": [
+    {
+      "video": 873,
+      "presented": 920,
+      "frame": 4,
+      "backend": 4,
+      "uart": 8389382,
+      "online": 1,
+      "playing": 1,
+      "failed": 0,
+      "seat": 0,
+      "count": 0,
+      "inFlight": 0,
+      "submitted": 1,
+      "busy": 0,
+      "applying": 0,
+      "pending": false,
+      "hash": "10bcbe70",
+      "flags": 88,
+      "seed": [
+        98,
+        95,
+        193,
+        69
+      ],
+      "width": 30,
+      "height": 20,
+      "mines": 99,
+      "numflags": 0,
+      "safe": 501,
+      "cursor": [
+        132,
+        140,
+        15,
+        10
+      ],
+      "pad": 0,
+      "seconds": 0,
+      "rebinds": 0,
+      "sync": {
+        "state": 0,
+        "since": 0,
+        "age": 873,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ]
+      },
+      "boardRandom": [
+        98,
+        95,
+        193,
+        69
+      ],
+      "opening": {
+        "valid": false,
+        "seed": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "after": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "cell": 0,
+        "width": 0,
+        "height": 0,
+        "mines": 0
+      },
+      "status": "Online - match connected. Keep this tab visible during play."
+    },
+    {
+      "video": 457,
+      "presented": 504,
+      "frame": 4,
+      "backend": 4,
+      "uart": 8389382,
+      "online": 1,
+      "playing": 1,
+      "failed": 0,
+      "seat": 1,
+      "count": 0,
+      "inFlight": 0,
+      "submitted": 1,
+      "busy": 0,
+      "applying": 0,
+      "pending": false,
+      "hash": "10bcbe70",
+      "flags": 88,
+      "seed": [
+        98,
+        95,
+        193,
+        69
+      ],
+      "width": 30,
+      "height": 20,
+      "mines": 99,
+      "numflags": 0,
+      "safe": 501,
+      "cursor": [
+        132,
+        140,
+        15,
+        10
+      ],
+      "pad": 0,
+      "seconds": 0,
+      "rebinds": 0,
+      "sync": {
+        "state": 0,
+        "since": 0,
+        "age": 457,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ]
+      },
+      "boardRandom": [
+        98,
+        95,
+        193,
+        69
+      ],
+      "opening": {
+        "valid": false,
+        "seed": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "after": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "cell": 0,
+        "width": 0,
+        "height": 0,
+        "mines": 0
+      },
+      "status": "Online - match connected. Keep this tab visible during play."
+    }
+  ],
+  "matching_committed_checkpoints": 70,
+  "final_states": [
+    {
+      "video": 2482,
+      "presented": 2529,
+      "frame": 74,
+      "backend": 4,
+      "uart": 16778065,
+      "online": 1,
+      "playing": 1,
+      "failed": 0,
+      "seat": 0,
+      "count": 0,
+      "inFlight": 0,
+      "submitted": 1,
+      "busy": 0,
+      "applying": 0,
+      "pending": false,
+      "hash": "514d6951",
+      "flags": 92,
+      "seed": [
+        244,
+        38,
+        136,
+        171
+      ],
+      "width": 30,
+      "height": 20,
+      "mines": 99,
+      "numflags": 0,
+      "safe": 417,
+      "cursor": [
+        132,
+        140,
+        15,
+        10
+      ],
+      "pad": 0,
+      "seconds": 0,
+      "rebinds": 5,
+      "sync": {
+        "state": 0,
+        "since": 2356,
+        "age": 126,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ]
+      },
+      "boardRandom": [
+        59,
+        104,
+        55,
+        38
+      ],
+      "opening": {
+        "valid": false,
+        "seed": [
+          98,
+          95,
+          193,
+          69
+        ],
+        "after": [
+          54,
+          210,
+          182,
+          154
+        ],
+        "cell": 335,
+        "width": 30,
+        "height": 20,
+        "mines": 99
+      },
+      "status": "Online - match connected. Keep this tab visible during play."
+    },
+    {
+      "video": 2133,
+      "presented": 2180,
+      "frame": 73,
+      "backend": 4,
+      "uart": 8389456,
+      "online": 1,
+      "playing": 1,
+      "failed": 0,
+      "seat": 1,
+      "count": 0,
+      "inFlight": 0,
+      "submitted": 1,
+      "busy": 0,
+      "applying": 0,
+      "pending": false,
+      "hash": "514d6951",
+      "flags": 92,
+      "seed": [
+        244,
+        38,
+        136,
+        171
+      ],
+      "width": 30,
+      "height": 20,
+      "mines": 99,
+      "numflags": 0,
+      "safe": 417,
+      "cursor": [
+        132,
+        140,
+        15,
+        10
+      ],
+      "pad": 0,
+      "seconds": 0,
+      "rebinds": 5,
+      "sync": {
+        "state": 0,
+        "since": 2047,
+        "age": 86,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ]
+      },
+      "boardRandom": [
+        59,
+        104,
+        55,
+        38
+      ],
+      "opening": {
+        "valid": false,
+        "seed": [
+          244,
+          38,
+          136,
+          171
+        ],
+        "after": [
+          59,
+          104,
+          55,
+          38
+        ],
+        "cell": 335,
+        "width": 30,
+        "height": 20,
+        "mines": 99
+      },
+      "status": "Online - match connected. Keep this tab visible during play."
+    }
+  ],
+  "browser_status_warning": false,
+  "packet_delays": [
+    {
+      "delayed": 1607,
+      "sent": 2327
+    },
+    {
+      "delayed": 1637,
+      "sent": 2376
+    }
+  ],
+  "clean_leave": true,
+  "title_menu": {
+    "direct_online_entry": true,
+    "expert_selected_before_join": true,
+    "returned_after_online_leave": true
+  },
+  "sync_histories": [
+    [
+      {
+        "state": 0,
+        "since": 0,
+        "age": 861,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 861,
+        "frame": 3
+      },
+      {
+        "state": 128,
+        "since": 895,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 896,
+        "frame": 5
+      },
+      {
+        "state": 1,
+        "since": 895,
+        "age": 12,
+        "visible": true,
+        "count": 1,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          153
+        ],
+        "video": 907,
+        "frame": 5
+      },
+      {
+        "state": 0,
+        "since": 895,
+        "age": 36,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 931,
+        "frame": 6
+      },
+      {
+        "state": 128,
+        "since": 1018,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1019,
+        "frame": 11
+      },
+      {
+        "state": 1,
+        "since": 1018,
+        "age": 13,
+        "visible": true,
+        "count": 1,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          153
+        ],
+        "video": 1031,
+        "frame": 12
+      },
+      {
+        "state": 0,
+        "since": 1018,
+        "age": 31,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1049,
+        "frame": 12
+      },
+      {
+        "state": 128,
+        "since": 1060,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1061,
+        "frame": 13
+      },
+      {
+        "state": 1,
+        "since": 1060,
+        "age": 13,
+        "visible": true,
+        "count": 1,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          153
+        ],
+        "video": 1073,
+        "frame": 14
+      },
+      {
+        "state": 0,
+        "since": 1060,
+        "age": 28,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1088,
+        "frame": 14
+      },
+      {
+        "state": 128,
+        "since": 1103,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1104,
+        "frame": 15
+      },
+      {
+        "state": 1,
+        "since": 1103,
+        "age": 13,
+        "visible": true,
+        "count": 1,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          153
+        ],
+        "video": 1116,
+        "frame": 16
+      },
+      {
+        "state": 0,
+        "since": 1103,
+        "age": 25,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1128,
+        "frame": 16
+      },
+      {
+        "state": 128,
+        "since": 1167,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1168,
+        "frame": 19
+      },
+      {
+        "state": 1,
+        "since": 1167,
+        "age": 13,
+        "visible": true,
+        "count": 1,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          153
+        ],
+        "video": 1180,
+        "frame": 19
+      },
+      {
+        "state": 0,
+        "since": 1167,
+        "age": 37,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1204,
+        "frame": 20
+      },
+      {
+        "state": 128,
+        "since": 1492,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1493,
+        "frame": 35
+      },
+      {
+        "state": 1,
+        "since": 1492,
+        "age": 13,
+        "visible": true,
+        "count": 1,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          153
+        ],
+        "video": 1505,
+        "frame": 36
+      },
+      {
+        "state": 0,
+        "since": 1492,
+        "age": 23,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1515,
+        "frame": 36
+      },
+      {
+        "state": 128,
+        "since": 1527,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1528,
+        "frame": 37
+      },
+      {
+        "state": 1,
+        "since": 1527,
+        "age": 13,
+        "visible": true,
+        "count": 1,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          153
+        ],
+        "video": 1540,
+        "frame": 38
+      },
+      {
+        "state": 0,
+        "since": 1527,
+        "age": 29,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1556,
+        "frame": 38
+      },
+      {
+        "state": 128,
+        "since": 1570,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1571,
+        "frame": 39
+      },
+      {
+        "state": 1,
+        "since": 1570,
+        "age": 13,
+        "visible": true,
+        "count": 1,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          153
+        ],
+        "video": 1583,
+        "frame": 39
+      },
+      {
+        "state": 0,
+        "since": 1570,
+        "age": 33,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1603,
+        "frame": 40
+      },
+      {
+        "state": 128,
+        "since": 1645,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1646,
+        "frame": 42
+      },
+      {
+        "state": 1,
+        "since": 1645,
+        "age": 13,
+        "visible": true,
+        "count": 1,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          153
+        ],
+        "video": 1658,
+        "frame": 43
+      },
+      {
+        "state": 0,
+        "since": 1645,
+        "age": 32,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1677,
+        "frame": 43
+      },
+      {
+        "state": 128,
+        "since": 2024,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 2025,
+        "frame": 59
+      },
+      {
+        "state": 1,
+        "since": 2024,
+        "age": 13,
+        "visible": true,
+        "count": 1,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          153
+        ],
+        "video": 2037,
+        "frame": 59
+      },
+      {
+        "state": 0,
+        "since": 2024,
+        "age": 45,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 2069,
+        "frame": 60
+      },
+      {
+        "state": 128,
+        "since": 2356,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 2357,
+        "frame": 67
+      },
+      {
+        "state": 1,
+        "since": 2356,
+        "age": 13,
+        "visible": true,
+        "count": 1,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          153
+        ],
+        "video": 2369,
+        "frame": 68
+      },
+      {
+        "state": 0,
+        "since": 2356,
+        "age": 22,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 2378,
+        "frame": 68
+      },
+      {
+        "state": 128,
+        "since": 2489,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 2490,
+        "frame": 74
+      },
+      {
+        "state": 1,
+        "since": 2489,
+        "age": 13,
+        "visible": true,
+        "count": 1,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          153
+        ],
+        "video": 2502,
+        "frame": 74
+      },
+      {
+        "state": 0,
+        "since": 2489,
+        "age": 40,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 2529,
+        "frame": 75
+      }
+    ],
+    [
+      {
+        "state": 0,
+        "since": 0,
+        "age": 445,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 445,
+        "frame": 3
+      },
+      {
+        "state": 128,
+        "since": 880,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 881,
+        "frame": 25
+      },
+      {
+        "state": 1,
+        "since": 880,
+        "age": 13,
+        "visible": true,
+        "count": 1,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          153
+        ],
+        "video": 893,
+        "frame": 25
+      },
+      {
+        "state": 0,
+        "since": 880,
+        "age": 35,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 915,
+        "frame": 26
+      },
+      {
+        "state": 128,
+        "since": 926,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 927,
+        "frame": 27
+      },
+      {
+        "state": 1,
+        "since": 926,
+        "age": 13,
+        "visible": true,
+        "count": 1,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          153
+        ],
+        "video": 939,
+        "frame": 28
+      },
+      {
+        "state": 0,
+        "since": 926,
+        "age": 28,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 954,
+        "frame": 28
+      },
+      {
+        "state": 128,
+        "since": 967,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 968,
+        "frame": 29
+      },
+      {
+        "state": 1,
+        "since": 967,
+        "age": 13,
+        "visible": true,
+        "count": 1,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          153
+        ],
+        "video": 980,
+        "frame": 30
+      },
+      {
+        "state": 0,
+        "since": 967,
+        "age": 27,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 994,
+        "frame": 30
+      },
+      {
+        "state": 128,
+        "since": 1025,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1026,
+        "frame": 32
+      },
+      {
+        "state": 1,
+        "since": 1025,
+        "age": 13,
+        "visible": true,
+        "count": 1,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          153
+        ],
+        "video": 1038,
+        "frame": 33
+      },
+      {
+        "state": 0,
+        "since": 1025,
+        "age": 28,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1053,
+        "frame": 33
+      },
+      {
+        "state": 128,
+        "since": 1311,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1312,
+        "frame": 45
+      },
+      {
+        "state": 1,
+        "since": 1311,
+        "age": 13,
+        "visible": true,
+        "count": 1,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          153
+        ],
+        "video": 1324,
+        "frame": 45
+      },
+      {
+        "state": 0,
+        "since": 1311,
+        "age": 48,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1359,
+        "frame": 46
+      },
+      {
+        "state": 128,
+        "since": 1372,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1373,
+        "frame": 47
+      },
+      {
+        "state": 1,
+        "since": 1372,
+        "age": 13,
+        "visible": true,
+        "count": 1,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          153
+        ],
+        "video": 1385,
+        "frame": 48
+      },
+      {
+        "state": 0,
+        "since": 1372,
+        "age": 33,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1405,
+        "frame": 48
+      },
+      {
+        "state": 128,
+        "since": 1418,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1419,
+        "frame": 49
+      },
+      {
+        "state": 1,
+        "since": 1418,
+        "age": 13,
+        "visible": true,
+        "count": 1,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          153
+        ],
+        "video": 1431,
+        "frame": 50
+      },
+      {
+        "state": 0,
+        "since": 1418,
+        "age": 33,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1451,
+        "frame": 50
+      },
+      {
+        "state": 128,
+        "since": 1502,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1503,
+        "frame": 53
+      },
+      {
+        "state": 1,
+        "since": 1502,
+        "age": 13,
+        "visible": true,
+        "count": 1,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          153
+        ],
+        "video": 1515,
+        "frame": 53
+      },
+      {
+        "state": 0,
+        "since": 1502,
+        "age": 43,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1545,
+        "frame": 54
+      },
+      {
+        "state": 128,
+        "since": 1637,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1638,
+        "frame": 59
+      },
+      {
+        "state": 1,
+        "since": 1637,
+        "age": 13,
+        "visible": true,
+        "count": 1,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          153
+        ],
+        "video": 1650,
+        "frame": 59
+      },
+      {
+        "state": 0,
+        "since": 1637,
+        "age": 41,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1678,
+        "frame": 60
+      },
+      {
+        "state": 128,
+        "since": 1713,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1714,
+        "frame": 62
+      },
+      {
+        "state": 1,
+        "since": 1713,
+        "age": 13,
+        "visible": true,
+        "count": 1,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          153
+        ],
+        "video": 1726,
+        "frame": 62
+      },
+      {
+        "state": 2,
+        "since": 1713,
+        "age": 22,
+        "visible": true,
+        "count": 2,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          154
+        ],
+        "video": 1735,
+        "frame": 63
+      },
+      {
+        "state": 3,
+        "since": 1713,
+        "age": 46,
+        "visible": true,
+        "count": 3,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          155
+        ],
+        "video": 1759,
+        "frame": 63
+      },
+      {
+        "state": 4,
+        "since": 1713,
+        "age": 66,
+        "visible": true,
+        "count": 4,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          156
+        ],
+        "video": 1779,
+        "frame": 63
+      },
+      {
+        "state": 3,
+        "since": 1713,
+        "age": 193,
+        "visible": true,
+        "count": 3,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          155
+        ],
+        "video": 1906,
+        "frame": 63
+      },
+      {
+        "state": 2,
+        "since": 1713,
+        "age": 217,
+        "visible": true,
+        "count": 2,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          154
+        ],
+        "video": 1930,
+        "frame": 64
+      },
+      {
+        "state": 1,
+        "since": 1713,
+        "age": 241,
+        "visible": true,
+        "count": 1,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          153
+        ],
+        "video": 1954,
+        "frame": 65
+      },
+      {
+        "state": 0,
+        "since": 1713,
+        "age": 264,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 1977,
+        "frame": 66
+      },
+      {
+        "state": 128,
+        "since": 2047,
+        "age": 1,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 2048,
+        "frame": 70
+      },
+      {
+        "state": 1,
+        "since": 2047,
+        "age": 13,
+        "visible": true,
+        "count": 1,
+        "tiles": [
+          180,
+          186,
+          175,
+          164,
+          148,
+          153
+        ],
+        "video": 2060,
+        "frame": 70
+      },
+      {
+        "state": 0,
+        "since": 2047,
+        "age": 45,
+        "visible": false,
+        "count": 0,
+        "tiles": [
+          148,
+          148,
+          148,
+          148,
+          148,
+          148
+        ],
+        "video": 2092,
+        "frame": 71
+      }
+    ]
+  ],
+  "exact_matching_checkpoints": 72,
+  "feedback_summary": {
+    "actions": 22,
+    "video_fields": [
+      1,
+      2
+    ],
+    "wall_ms": {
+      "min": 9.6,
+      "median": 15.0,
+      "max": 52.7
+    }
+  },
+  "timing_note": "Browser keyboard event to first painted-VRAM observation; joining wall time includes peer ROM loading/compilation; physical-console timing remains unqualified."
+}

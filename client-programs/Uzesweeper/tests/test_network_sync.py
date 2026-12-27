@@ -63,6 +63,12 @@ int main(void){
     net.failed=true;update(13);hidden();assert(!net.syncState);
     reset();net.submitted=true;net.inFlight=NET_ACTION(NET_REVEAL);update(1);update(13);net.quit=true;update(13);hidden();
     reset();net.submitted=true;net.inFlight=NET_ACTION(NET_MARK);update(1);update(13);net.playing=false;update(13);hidden();
+    reset();net.playing=false;net.handoff=net.lobbyPlaying=true;
+    net.count=2;net.queue[0]=NET_ACTION(NET_MARK);net.queue[1]=NET_ACTION(NET_REVEAL);
+    net.submitted=true;net.inFlight=NET_ACTION(NET_QUIT);update(0);update(12);
+    assert(NetworkPendingActions()==2&&!strcmp(status,"SYNC 2"));
+    net.handoff=net.lobbyPlaying=false;net.playing=true;net.submitted=false;update(13);
+    assert(NetworkPendingActions()==2&&!strcmp(status,"SYNC 2")&&net.syncSince==0);
     puts("PASS: no fast-click flicker; 12-field delay, live pending count, FIFO/in-flight handoff, immediate clearing, clock wrap, noise exclusion, and session cleanup; protocol state unchanged");
 }
 '''

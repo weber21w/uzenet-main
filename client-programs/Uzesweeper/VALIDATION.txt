@@ -450,3 +450,16 @@ Delayed syncing HUD r3 (2026-12-16)
   matches the current kernel's upstream #132 noise-divider delay-register fix.
 - Candidate browser/live Room run PASS with 56 matched committed states. The
   published catalog run is recorded separately in verification/ and validation.json.
+
+2026-12-26 r6 late join
+----------------------
+- 2240 sanitizer snapshot round trips PASS, both seats/codecs, four sizes and
+  empty/active/won/lost boards; exact layers, counters, PRNG, timer and marks.
+- Actual Win guard PASS: online waiting/paired and local cooperative results
+  skip EEPROM score paths, while solo records remain enabled.
+- Published-catalog late join PASS: host plays first, exact inherited board,
+  immediate flag/reveal previews during a 1509 ms delivery hold with one dropped
+  packet, 210 retained packets released, delayed paired inputs and shared leave.
+- Full published-catalog regression PASS: 56 exact committed checkpoints,
+  conflicting marks, queued outage, delayed inputs, restart and syncing HUD.
+- Current ROM is in validation.json; earlier candidates retain their own hashes.

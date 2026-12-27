@@ -26,22 +26,26 @@ typedef struct {
 	uint8_t recoveryCount;
 	uint16_t syncSince;
 	uint8_t syncState;
+	/* START retries retain these bytes while flood fill borrows scratch. */
+	uint8_t start[25];
+	uint16_t firstCell;
+	bool lobbyPlaying,handoff;
 } SweeperNetwork;
 static SweeperNetwork net;
 static bool networkResetPending;
 static void NetworkPreviewUpdate(void);
 static void NetworkPreviewReset(void);
 static const uint8_t networkSetup[25] PROGMEM={
-	0,0,UM_START,'U','Z','S','W','P','R','0','1',1,0,0,0,
+	0,0,UM_START,'U','Z','S','W','P','R','0','1',2,0,0,0,
 	0,0,0,0,1,2,0xc2,0,0,0
 };
 
 uint8_t um_write(uint8_t byte){return UartSendChar(byte)==0;}
 static uint16_t NetworkNow(void){return GetVsyncCounter()*17u;}
 static uint8_t NetworkPendingActions(void){
-	if(!net.playing || net.failed || net.quit) return 0;
+	if((!net.playing && !(net.handoff && net.lobbyPlaying)) || net.failed || net.quit) return 0;
 	uint8_t count=0;
-	if(net.submitted){
+	if(net.submitted && !net.handoff){
 		uint8_t action=(net.inFlight>>10)&7u;
 		if(action>=NET_REVEAL && action<=NET_QUIT) count++;
 	}
@@ -121,7 +125,7 @@ static void NetworkCapture(void){
 
 static void NetworkAccept(uint8_t length,uint16_t now){
 	const uint8_t *reply=net.serial.rx.data;
-	if(length==4 && net.policy.phase==UMP_WAIT && net.playing && net.submitted &&
+	if(length==4 && net.policy.phase==UMP_WAIT && (net.playing || net.handoff) && net.submitted &&
 	   net.request[2]==UM_EXCHANGE && reply[0]==UM_REPLY &&
 	   (reply[2] & (uint8_t)~UM_OOB)==UM_ERROR && reply[3]==3u){
 		/* UDP rebind temporarily makes EXCHANGE return NOT_READY. This is
@@ -152,18 +156,18 @@ static void NetworkPoll(void){
 	uint16_t frame=GetVsyncCounter();
 	if(frame!=net.lastVsync){
 		uint16_t delta=frame-net.lastVsync;net.lastVsync=frame;
-		if(net.playing && (flags&STARTED) && !(flags&(WON|LOST)) && net.elapsedFrames<59940u){
+		if((net.playing || net.lobbyPlaying) && !net.handoff && (flags&STARTED) && !(flags&(WON|LOST)) && net.elapsedFrames<59940u){
 			uint32_t elapsed=(uint32_t)net.elapsedFrames+delta;
 			net.elapsedFrames=elapsed>59940u?59940u:elapsed;
 		}
 		Input();
 		soloPort=lastActivePort;coopActive=false;CopyPlayerToGlobals(soloPort);
-		if(net.playing) NetworkCapture();
+		if(net.playing || net.lobbyPlaying) NetworkCapture();
 		else if(PadPressed(BTN_B|BTN_SELECT) || (mrb && !mrbwd)) net.quit=true;
 		NetworkSyncUpdate(frame);
 		DrawCursor();
 	}
-	if(net.playing && !net.failed && !net.quit && !net.applying && !net.previewBusy && net.previewDirty)
+	if((net.playing || (net.handoff && net.lobbyPlaying)) && !net.failed && !net.quit && !net.applying && !net.previewBusy && net.previewDirty)
 		NetworkPreviewUpdate();
 	if(net.failed) return;
 	uint16_t now=NetworkNow();
@@ -190,7 +194,7 @@ static void NetworkPoll(void){
 
 static bool NetworkExchange(uint16_t sample,uint16_t out[2]){
 	uint8_t bytes[2]={(uint8_t)sample,(uint8_t)(sample>>8)};
-	if(net.playing){net.inFlight=sample;net.submitted=true;}
+	if(net.playing || net.handoff){net.inFlight=sample;net.submitted=true;}
 	while(!net.failed && !net.quit && !ump_exchange(&net.serial,&net.policy,net.request,bytes)) NetworkPoll();
 	net.since=NetworkNow();
 	while(!net.failed && !net.quit && net.policy.phase!=UMP_RUN){
@@ -221,7 +225,7 @@ static void DrawNetworkCursors(void){
 
 static void NetworkHint(void){
 	print(1,6,inputDevice==INPUT_DEVICE_MOUSE ? PSTR("FACE L NEW R EXIT") : PSTR("START NEW  SELECT EXIT"));
-	print(25,6,PSTR("      "));
+	print(25,6,net.lobbyPlaying?PSTR("OPEN  "):PSTR("      "));
 }
 
 #include "uzesweeper_preview.inc"
@@ -255,7 +259,14 @@ static void NetworkApplyCommands(const uint16_t inputs[2]){
 		if(!action) continue;
 		if(!(command&NET_VALID) || x>=fwidth || y>=fheight){net.failed=true;return;}
 		if(flags&(LOST|WON)) continue;
-		if(action==NET_REVEAL) RevealCell(x,y,seat);
+		if(action==NET_REVEAL){
+			if(net.lobbyPlaying && !(flags&STARTED)){
+				net.firstCell=((uint16_t)y<<5)|x;
+				/* The protected opening is known safe before generation. */
+				PaintGrid(x,y,1u);
+			}
+			RevealCell(x,y,seat);
+		}
 		else if(action==NET_MARK) MarkCell(x,y,seat);
 		else if(action==NET_CHORD && GetVidGrid(x,y)>=2u && GetVidGrid(x,y)<=9u) ChordCell(x,y,seat);
 	}
@@ -302,9 +313,114 @@ static void NetworkQuitFence(void){
 	}
 }
 
+/* Exchange one snapshot word using the same acknowledged, retry-safe stream
+ * as gameplay. Only the selected source supplies state. */
+static uint16_t NetworkShared(uint16_t value,uint8_t source){
+	uint16_t inputs[2]={0,0};
+	NetworkExchange(value,inputs);
+	return inputs[source];
+}
+
+static uint8_t NetworkCellKind(uint16_t cell){
+	uint8_t value=GetViewGrid(cell%fwidth,cell/fwidth);
+	return value==OPEN?0u:value==FLAG || value==MINEX?2u:value==QUESTION?3u:1u;
+}
+
+static void NetworkSnapshot(uint8_t source){
+	bool receiving=net.seat!=source;
+	uint8_t state=flags&(LOST|WON|STARTED|MARKS);
+	uint16_t red=65535u;
+	for(uint8_t y=0;y<fheight;y++) for(uint8_t x=0;x<fwidth;x++)
+		if(GetViewGrid(x,y)==MINERED) red=((uint16_t)y<<5)|x;
+	uint32_t seed=net.seed;
+	uint16_t low=NetworkShared((uint16_t)seed,source);
+	seed=(uint32_t)NetworkShared(seed>>16,source)<<16|low;
+	uint16_t first=NetworkShared(net.firstCell,source);
+	uint16_t meta=NetworkShared(state|((uint16_t)boardAffectedMask<<8),source);
+	red=NetworkShared(red,source);
+	uint16_t elapsed=NetworkShared(net.elapsedFrames,source);
+	uint16_t clock=NetworkShared(seconds,source);
+	if(net.failed || net.quit) return;
+	if(!seed || (meta&~0x0317u) || clock>999u || elapsed>59940u ||
+	   ((meta&STARTED) && ((first&31u)>=fwidth || (first>>5)>=fheight))){net.failed=true;return;}
+	net.seed=seed;net.firstCell=first;
+	if(receiving){
+		NewGame();boardRandom=seed;
+		if(meta&STARTED) InitField(first&31u,first>>5);
+		flags=(flags&~(LOST|WON|STARTED|MARKS|GUIOPEN))|(meta&0x17u);
+		boardAffectedMask=meta>>8;
+		net.count=net.read=0;
+	}
+	net.elapsedFrames=elapsed;net.lastTime=seconds=clock;
+	print(1,6,PSTR("SYNCING BOARD    PCT"));
+	/* A minefield is reproduced from the seed/protected opening. Eight cells
+	 * fit each word: covered, revealed, flag, question. Loss decorations are
+	 * recovered from the field and the exploded cell. No second board buffer. */
+	uint16_t cells=(uint16_t)fwidth*fheight,runs=0;
+	uint8_t previous=255u;
+	for(uint16_t i=0;i<cells;i++){
+		uint8_t kind=NetworkCellKind(i);
+		if(kind!=previous){runs++;previous=kind;}
+	}
+	/* Early openings compress into runs. Dense scattered play uses packed
+	 * words instead, bounding the transfer to one word per eight cells. */
+	uint16_t format=NetworkShared(runs<(cells+7u)/8u,source);
+	if(format>1u){net.failed=true;return;}
+	for(uint16_t index=0;index<cells && !net.failed && !net.quit;){
+		uint16_t word=0,count=8u;
+		if(format){
+			uint8_t kind=NetworkCellKind(index);count=1;
+			while(index+count<cells && NetworkCellKind(index+count)==kind) count++;
+			word=((uint16_t)kind<<14)|count;
+		}else{
+			if(cells-index<count) count=cells-index;
+			for(uint8_t n=0;n<count;n++) word|=(uint16_t)NetworkCellKind(index+n)<<(n*2u);
+		}
+		word=NetworkShared(word,source);
+		if(format){count=word&16383u;if(!count || count>cells-index){net.failed=true;return;}}
+		if(receiving){
+			for(uint16_t n=0;n<count;n++){
+				uint16_t cell=index+n;
+				uint8_t x=cell%fwidth,y=cell/fwidth,kind=format?word>>14:(word>>(n*2u))&3u;
+				uint8_t value=OPEN;
+				if(kind==1u){value=GetGrid(x,y);if((((uint16_t)y<<5)|x)==red) value=MINERED;}
+				else if(kind==2u) value=(flags&LOST) && GetGrid(x,y)!=MINE?MINEX:FLAG;
+				else if(kind==3u) value=QUESTION;
+				SetVidGrid(x,y,value);
+			}
+		}
+		index+=count;
+		printnum(17,6,(index*100u)/cells,false);
+	}
+
+	/* SetVidGrid handles safeRemaining; both flag decorations count as marks. */
+	if(receiving){
+		numflags=0;
+		for(uint8_t y=0;y<fheight;y++) for(uint8_t x=0;x<fwidth;x++){
+			uint8_t v=GetViewGrid(x,y);if(v==FLAG || v==MINEX) numflags++;
+		}
+	}
+}
+
+static void NetworkLobbyStart(void){
+	net.seed=GetPrngNumber(0);if(!net.seed) net.seed=0xace1u;
+	boardRandom=net.seed;NewGame();flags&=(uint8_t)~GUIOPEN;
+	net.lobbyPlaying=true;net.guard=2;
+	NetworkHint();
+}
+
+static void NetworkLobbyTick(void){
+	if(net.count){
+		uint16_t inputs[2]={net.queue[net.read],0};
+		net.read=(net.read+1u)%NET_QUEUE;net.count--;
+		NetworkApplyCommands(inputs);
+	}
+	if(!(flags&(LOST|WON))) seconds=net.elapsedFrames/60u;
+	Draw();
+}
+
 static void NetworkGame(void){
-	/* The caller has switched to GameTiles. START may borrow the shared
-	 * scratch until ROOM and encoder completion; no flood/menu uses it then. */
+	/* START keeps its own immutable retry body while the open board floods. */
 	/* A failed close fence resets the module with GPIO0 released. Allow its
 	 * cold boot to complete before the next entry pulse; never pulse a module
 	 * that may still be sampling its boot pins. */
@@ -320,44 +436,68 @@ static void NetworkGame(void){
 	PORTA &= (uint8_t)~_BV(PA7);DDRA &= (uint8_t)~_BV(PA7);
 	UCSR0A=_BV(U2X0);UBRR0H=0;UBRR0L=30; /* Saved ESP baud: 115200 */
 	UCSR0C=_BV(UCSZ01)|_BV(UCSZ00);
-	memcpy_P(scratch.menu,networkSetup,sizeof(networkSetup));
+	memcpy_P(net.start,networkSetup,sizeof(networkSetup));
 	uint8_t reuse=um_session_reusable;um_session_reusable=0;
-	ump_begin(&net.serial,&net.policy,scratch.menu,NetworkNow(),13,2);
+	ump_begin(&net.serial,&net.policy,net.start,NetworkNow(),13,2);
 	if(reuse) net.serial.phase=UM_READY;
-	DrawMenu(3,10,25,7);
-	print(6,11,PSTR("UZENET CO-OP"));
+	DrawMenu(3,10,25,9);
+	print(6,11,PSTR("UZENET COOP"));
 	print(5,13,PSTR("WAITING FOR PLAYER"));
-	print(5,15,PSTR("B / RIGHT CLICK BACK"));
+	print(5,15,inputDevice==INPUT_DEVICE_MOUSE?PSTR("CLICK TO START PLAYING"):PSTR("A START PLAYING"));
+	print(5,17,PSTR("B OR RIGHT CLICK BACK"));
+	bool released=false;
 	while(!net.failed && !net.quit && (net.policy.phase!=UMP_ROOM || net.serial.length)){
-		NetworkPoll();WaitVsync(1);
+		NetworkPoll();
+		if(!mlb && !(padstate&(BTN_A|BTN_START))) released=true;
+		if(!net.lobbyPlaying && released &&
+		   (PadPressed(BTN_A|BTN_START) || (inputDevice==INPUT_DEVICE_MOUSE && mlb && !mlbwd &&
+		    mx>=5u*8u && mx<27u*8u && my>=14u*8u && my<16u*8u))) NetworkLobbyStart();
+		if(net.lobbyPlaying && net.policy.phase!=UMP_ROOM) NetworkLobbyTick();
+		WaitVsync(1);
 	}
 	if(!net.failed && !net.quit){
 		const uint8_t *v=net.serial.rx.data;
 		if((v[3]!=1u && v[3]!=2u) || v[4]!=3u || v[5]!=2u) net.failed=true;
 		else{
 			net.seat=v[3]-1u;
-			memcpy(&net.seed,v+6,4);
+			if(!net.lobbyPlaying) memcpy(&net.seed,v+6,4);
 			if(!net.seed) net.seed=0xace1u;
 		}
 	}
 	uint16_t inputs[2];
-	if(!net.failed && !net.quit && NetworkExchange(skill|((uint16_t)(flags&MARKS)<<4),inputs)){
-		uint16_t settings=inputs[0];
-		if(settings&~0x0103u) net.failed=true;
-		else{skill=settings&3u;flags=(flags&~MARKS)|((settings>>4)&MARKS);}
-		if(!net.failed && NetworkExchange(customwidth|((uint16_t)customheight<<8),inputs)){
-			customwidth=inputs[0]&255u;customheight=inputs[0]>>8;
-			if(customwidth<9 || customwidth>MAXWIDTH || customheight<9 || customheight>MAXHEIGHT) net.failed=true;
-			if(!net.failed && NetworkExchange(custommines,inputs)){
-				if(inputs[0]<MINMINES || inputs[0]>MAXMINES) net.failed=true;
-				else{custommines=inputs[0];ClampCustomSettings();}
-			}
-		}
+	net.handoff=true;
+	bool hadBoard=net.lobbyPlaying;
+	uint8_t source=0;
+	bool snapshot=false;
+	if(!net.failed && !net.quit && NetworkExchange(0x5300u|hadBoard,inputs)){
+		if((inputs[0]&0xfffeu)!=0x5300u || (inputs[1]&0xfffeu)!=0x5300u) net.failed=true;
+		else{snapshot=((inputs[0]|inputs[1])&1u)!=0;source=(inputs[0]&1u)?0u:(inputs[1]&1u)?1u:0u;
+			net.lobbyPlaying=snapshot && net.seat==source;}
 	}
+	uint16_t settings=NetworkShared(skill|((uint16_t)(flags&MARKS)<<4),source);
+	if(settings&~0x0103u) net.failed=true;
+	else{skill=settings&3u;flags=(flags&~MARKS)|((settings>>4)&MARKS);}
+	uint16_t dimensions=NetworkShared(customwidth|((uint16_t)customheight<<8),source);
+	customwidth=dimensions&255u;customheight=dimensions>>8;
+	if(customwidth<9 || customwidth>MAXWIDTH || customheight<9 || customheight>MAXHEIGHT) net.failed=true;
+	uint16_t mines=NetworkShared(custommines,source);
+	if(mines<MINMINES || mines>MAXMINES) net.failed=true;
+	else{custommines=mines;ClampCustomSettings();}
 	if(!net.failed && !net.quit){
-		boardRandom=net.seed;NewGame();flags &= (uint8_t)~GUIOPEN;
+		if(snapshot){
+			/* Receiver needs the agreed dimensions before the snapshot header. */
+			if(net.seat!=source){NewGame();flags&=(uint8_t)~GUIOPEN;}
+			NetworkSnapshot(source);
+		}else{boardRandom=net.seed;NewGame();flags&=(uint8_t)~GUIOPEN;}
+	}
+	net.lobbyPlaying=false;net.handoff=false;net.submitted=false;
+	if(!net.failed && !net.quit){
 		net.playing=true;net.guard=2;
-		NetworkHint();
+		if(!snapshot || net.seat!=source) NetworkPreviewReset();
+		print(1,6,PSTR("                              "));NetworkHint();
+		if(net.syncState) net.syncState=NET_SYNC_WAIT;
+		NetworkSyncUpdate(net.lastVsync);
+
 		while(!net.failed && !net.quit){
 			NetworkPoll();
 			uint16_t sample=NetworkPointer();

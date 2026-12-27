@@ -61,6 +61,8 @@ int main(void){
     setup();net.policy.phase=UMP_CONNECT;NetworkAccept(4,1000);assert(net.policy.phase==UMP_FAILED&&!net.retryExchange);
     setup();net.playing=false;NetworkAccept(4,1000);assert(net.policy.phase==UMP_FAILED&&!net.retryExchange);
     setup();net.serial.rx.data[2]=UM_ERROR|UM_REPAIR;NetworkAccept(4,1000);assert(net.policy.phase==UMP_FAILED&&!net.retryExchange);
+    setup();net.playing=false;net.handoff=true;NetworkAccept(4,1000);NetworkRetryExchange(1250);
+    assert(requests==1&&!net.retryExchange&&net.inFlight==0x885a&&net.count==3);
     puts("PASS: rebind retries preserve immutable input, UART buffer lifetime, queue order, tag/time wrap, and RUN-only simulation grants");
 }
 '''

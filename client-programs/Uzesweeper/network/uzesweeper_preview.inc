@@ -150,8 +150,9 @@ static void PreviewCommand(uint16_t command){
 static void NetworkPreviewUpdate(void){
 	if(net.previewBusy || net.applying) return;
 	net.previewBusy=true;net.previewDirty=false;
-	if(!net.playing || net.failed || net.quit) openingCandidate.valid=false;
-	bool rebase=net.previewRebase || !net.playing || net.failed || net.quit || (flags&(LOST|WON));
+	bool playing=net.playing || (net.handoff && net.lobbyPlaying);
+	if(!playing || net.failed || net.quit) openingCandidate.valid=false;
+	bool rebase=net.previewRebase || !playing || net.failed || net.quit || (flags&(LOST|WON));
 	net.previewRebase=false;
 	/* Restore only cells touched by the previous presentation, using the
 	 * latest canonical state. No old logical state is ever copied back. */
@@ -167,13 +168,14 @@ static void NetworkPreviewUpdate(void){
 		}
 	}
 	if(rebase) NetworkPreviewReset();
-	if(net.playing && !net.failed && !net.quit && !(flags&(LOST|WON))){
+	if(playing && !net.failed && !net.quit && !(flags&(LOST|WON))){
 		/* Appended input can extend the existing preview immediately. Only a
 		 * canonical grant requires clearing/replaying the pending sequence. */
-		uint8_t count=net.count+(net.submitted?1u:0u);
+		bool submitted=net.submitted && !net.handoff;
+		uint8_t count=net.count+(submitted?1u:0u);
 		while(preview.applied<count && !preview.boundary){
 			uint8_t i=preview.applied++;
-			uint16_t command=net.submitted && !i ? net.inFlight : net.queue[(net.read+i-(net.submitted?1u:0u))%NET_QUEUE];
+			uint16_t command=submitted && !i ? net.inFlight : net.queue[(net.read+i-(submitted?1u:0u))%NET_QUEUE];
 			uint8_t action=(command>>10)&7u;
 			if(action==NET_NEW || action==NET_QUIT){preview.boundary=true;break;}
 			PreviewCommand(command);

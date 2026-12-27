@@ -1,0 +1,6 @@
+PASS: 2000 preview models; 300 competing/cached openings and chords; cache keys, PRNG, one generation across rebase/confirmation, boundaries, reentrant polling, full-board flood
+PASS: 2000 preview models; 300 competing/cached openings and chords; cache keys, PRNG, one generation across rebase/confirmation, boundaries, reentrant polling, full-board flood
+PASS: no fast-click flicker; 12-field delay, live pending count, FIFO/in-flight handoff, immediate clearing, clock wrap, noise exclusion, and session cleanup; protocol state unchanged
+PASS: rebind retries preserve immutable input, UART buffer lifetime, queue order, tag/time wrap, and RUN-only simulation grants
+PASS: 2240 actual snapshot round trips: both source seats, four sizes, packed and run codecs, empty boards, first floods, pre-opening marks, active/won/lost boards, questions, exploded/wrong-flag tiles, exact packed layers, counters, PRNG and timer; malformed header rejected
+PASS: one padded UZE, 61360 program bytes, 28373 appended asset bytes

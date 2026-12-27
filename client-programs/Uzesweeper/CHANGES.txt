@@ -1,3 +1,10 @@
+Uzesweeper r6 - playable waiting and late join (2026-12-26)
+---------------------------------------------------------
+- Fix unsupported waiting-dialog punctuation and add START PLAYING.
+- Preserve the open board, marks, timer and PRNG when a second console joins.
+- Keep host input previews responsive during the compressed board transfer.
+- Retain solo EEPROM records; online/co-op scores stay session-only.
+
 Uzesweeper r5 - clean title footer (2026-12-20)
 ----------------------------------------------
 - Remove the two bottom title instruction lines; retain mode choices and caption.

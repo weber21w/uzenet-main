@@ -2,11 +2,11 @@
   "room_rom_id": "UZSWPR01",
   "title": "Uzesweeper",
   "file_name": "uzesweeper.uze",
-  "build": 5,
-  "version": "2026-12-20 r5",
-  "description": "Shared-board Minesweeper with a direct Local / UzeNet title menu, immediate reveals and flags, and a delayed syncing count.",
-  "release_notes": "R5 removes the two title-screen control-instruction footer lines. Mode selection, difficulty, local feedback and UzeNet behavior are unchanged.",
-  "sha256": "84468188b4aa318afdf81a33c823c05993d72c412333b56a1585f10ab4b5fd85",
+  "build": 6,
+  "version": "2026-12-26 r6",
+  "description": "Shared-board Minesweeper with playable waiting, late join into the current board, immediate local reveals/flags and a delayed syncing count.",
+  "release_notes": "R6 adds Start playing while waiting and transfers the current minefield, reveals, flags, questions and elapsed time to a late joiner. Host clicks remain responsive during the transfer. Waiting-dialog punctuation is fixed. Online/co-op scores do not write EEPROM. Use matching r6 builds.",
+  "sha256": "ea9c16986a2d94252d59d208980de3122f6e729174b1bc64bdbe62730478a48b",
   "file_size": 90325,
-  "release_url": "https://uzenet.us/downloads/uzesweeper-20261220-r5/"
+  "release_url": "https://uzenet.us/downloads/uzesweeper-20261226-r6/"
 }

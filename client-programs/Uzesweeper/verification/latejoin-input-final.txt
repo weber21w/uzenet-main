@@ -1,0 +1,2 @@
+PASS: guarded inputs, fixed click coordinates, chord release outside board, mouse face controls, pad controls, queue overflow
+PASS: established Uzesweeper NOT_READY recovers on RUN; stale replies, startup, duplicate settings, other games and terminal errors stay correct

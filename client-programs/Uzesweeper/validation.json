@@ -1,21 +1,42 @@
 {
   "passed": true,
-  "version": "2026-12-20 r5",
-  "rom_sha256": "84468188b4aa318afdf81a33c823c05993d72c412333b56a1585f10ab4b5fd85",
-  "program_bytes": 59278,
-  "static_ram_bytes": 3529,
-  "stack_link_margin_bytes": 567,
+  "version": "2026-12-26 r6",
+  "rom_sha256": "ea9c16986a2d94252d59d208980de3122f6e729174b1bc64bdbe62730478a48b",
+  "program_bytes": 61388,
+  "static_ram_bytes": 3558,
+  "stack_link_margin_bytes": 538,
+  "added_net_ram_bytes": 29,
   "uze_bytes": 90325,
   "payload_bytes": 28373,
   "package_integrity": "passed",
   "standalone_build_byte_identical": true,
-  "title_cleanup_report": "verification/title-clean/result.json",
-  "title_cleanup": "rendered footer blank; normal local entry and held-input guard passed",
-  "previous_gameplay_validation": {
-    "version": "2026-12-20 r4",
-    "rom_sha256": "f21ad0a893e760d181440cc89186a5c3fab2e8786f2b32bdefde6e5319fdf1b2",
-    "report": "verification/public-browser-title-published/result.json",
-    "matching_committed_states": 67
+  "native_checks": {
+    "snapshot_round_trips": 2240,
+    "both_codecs_and_source_seats": "passed",
+    "pre_opening_active_won_lost_boards": "passed",
+    "online_coop_skip_eeprom_solo_scores_enabled": "passed",
+    "handoff_input_preview_sync_and_rebind": "passed",
+    "preview_and_cache_oracles": "passed",
+    "full_make_test": "passed"
   },
-  "scope": "R5 removes two title drawing calls only. Current checks cover the rendered title, local entry, package and identical standalone build. Network gameplay code is unchanged; prior r4 evidence retains its original hash."
+  "gameplay_candidate_checks": {
+    "rom_sha256": "45a51726c17f471a2efe6d7b85051859ee3dcbf1bf8164c82a4d154e95af6e28",
+    "latejoin": "passed",
+    "exact_preserved_board_and_pending_handoff_inputs": "passed",
+    "normal_delay_outage_restart": "passed",
+    "matched_committed_states": 72,
+    "difference_from_release": "Release adds transfer percentage display and retains host control capture from the beginning of handoff; published-catalog tests are pending."
+  },
+  "scope": "Current ROM: native sanitizer/oracle checks, byte-identical standalone build, two published-catalog browser clients preserving an open board and queued handoff actions through delayed/dropped delivery, plus full delayed/outage/restart/quit regression. Physical-console timing remains unqualified.",
+  "public_browser": "passed",
+  "public_browser_report": "verification/public-browser-r6-published/result.json",
+  "public_latejoin": "passed",
+  "public_latejoin_report": "verification/public-latejoin-r6-published/result.json",
+  "catalog_id": 51,
+  "published_rom_sha256": "ea9c16986a2d94252d59d208980de3122f6e729174b1bc64bdbe62730478a48b",
+  "matched_public_regression_states": 56,
+  "matched_public_latejoin_states": 13,
+  "handoff_delivery_hold_ms": 1509,
+  "handoff_dropped_packets": 1,
+  "handoff_packets_released": 210
 }
