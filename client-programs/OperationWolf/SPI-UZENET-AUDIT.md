@@ -188,3 +188,60 @@ Upstream was refreshed before publication to
 optional firmware LAN-room interfaces and other-game updates. Operation Wolf
 and the canonical shared UART client are unchanged; this release qualifies
 the tested central Room path, not the new optional LAN discovery modes.
+
+## v0.9.3 release: menus, retry and mouse settling
+
+Build 2026122702, SHA-256
+`7f7fca451630aab34e5999d54757a70c6f57e7c9f5424a682371122f4d7e2061`,
+uses 61,240 application flash bytes and unchanged static SRAM. The complete release qualification is recorded in the matching verification
+reports distributed with source.
+
+The native chooser explicitly selects LOCAL 1P, LOCAL 2P or UZENET. Cursor
+setup follows for the active local players before local play or matchmaking.
+The original attract loop and setup timeout are no longer part of this UI.
+Retry invalidates renderer atlas tags and defers flipped/special artwork until
+the source's first graphics transfer, preserving the original logical flags.
+
+The controller reader clocks both ports together and requests motion if either
+reports a mouse. Clearing the 128-byte cursor overlay now occupies latch-high;
+the input-override path still clears it independently. Packet initialization
+and menu/signature decoding also occupy settling intervals. Ordinary bit waits
+are shorter while the button-to-motion gap has an explicit longer minimum.
+The linked-instruction audit exercises 48 port/profile/menu cases without
+interrupts, checks decoded input against C and verifies overlay clearing.
+Minimum measured intervals are 652 cycles latch-high (22.77 us), 234 cycles
+before first clock (8.17 us), 248 cycles between reads (8.66 us) and 468 cycles
+at the motion boundary (16.34 us). These exceed the documented Hyperkin
+170/336 SNES-master-cycle read/boundary floors. Electrical behavior and real
+Hyperkin hardware remain unqualified.
+
+Hash-matched emulator endurance checks pass 1,800 fields for each mouse mask
+1, 2 and 3: 900 pictures, no late pictures, no raster/input misses, and 1,800
+audio updates per window. These use explicit life/ammo refills. A separate
+P2-only mouse scanout check observes 900 pictures across 1,800 fields and 899
+consecutive intervals of exactly two fields. Menus, both tested retry routes,
+SPI and vertical UART checks also pass for this candidate. This evidence does
+not replace the complete release suite or an unassisted campaign playthrough.
+
+The interrupt SPI audit now follows GCC's shared stack prologue after checking
+its fixed Z continuation and that the helper preserves Z. All helper and
+continuation instructions remain subject to the SPI prohibition; other
+indirect control flow still fails closed.
+
+The final candidate also passes the bounded 64-step two-console loopback
+transport check, including native combat state comparisons, independent local
+setup before pairing, online visible cadence, session CANCEL and warm rejoin
+(`menu-network-transport.json`). All 35 frozen campaign sprite-form/pixel
+fixtures pass. These are focused regressions, not complete release checks.
+
+All 47 release commands pass for this exact UZE, including all twelve
+original-quota AVR clears, all 32 timing windows, four visible-cadence checks
+and the complete 512-step two-peer campaign regression. The online test covers
+all mission handoffs, ending/replay, both ambushes, cancellation/warm rejoin,
+missing-input stalls and usable local setup after Game Over.
+
+Room cancellation completes before video is blanked for the title load.
+CANCEL pumps WaitVsync, whose flag is set by completed scanout; blanking first
+would leave the close waiting indefinitely. The terminal-route regression
+exposes that ordering error. Physical Hyperkin and SPI RX/CS qualification
+remain pending. Quota-clear tests use explicit resource/absolute-aim fixtures.

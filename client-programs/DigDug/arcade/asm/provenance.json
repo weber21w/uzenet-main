@@ -1,0 +1,1905 @@
+{
+  "origin": "Frozen compiler output from iteration123; runtime build never compiles C.",
+  "compiler": "avr-gcc (GCC) 5.4.0",
+  "modules": [
+    {
+      "object": "video.o",
+      "assembly": "arcade/asm/runtime/video.s",
+      "original_source": "arcade/game-128k/generated_kernel/uzeboxVideoEngine.c",
+      "original_source_sha256": "f5912be5e1b8a88407d1b36e68a4921fba0ca9fb0fada20aeb631d67c4dc783a",
+      "export_command": [
+        "avr-gcc",
+        "-mmcu=atmega644",
+        "-DF_CPU=28636360UL",
+        "-Os",
+        "-std=gnu99",
+        "-Wall",
+        "-Wextra",
+        "-g",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-toplevel-reorder",
+        "-I../../kernel",
+        "-I../generated",
+        "-Igenerated_kernel",
+        "-DVIDEO_MODE=13",
+        "-DEXTENDED_PALETTE=1",
+        "-DSCROLLING=0",
+        "-DINTRO_LOGO=0",
+        "-DDD_ARCADE_WORLD=1",
+        "-DVRAM_TILES_H=28",
+        "-DVRAM_TILES_V=36",
+        "-DSCREEN_TILES_V=25",
+        "-DFIRST_RENDER_LINE=26",
+        "-DSOUND_MIXER=3",
+        "-DNO_CHANNELS=1",
+        "-DCUSTOM_SOUND_MIXER=1",
+        "-DCUSTOM_MIXER_FILE=\"namco_mixer.s\"",
+        "-DAUDIO_OUT_HSYNC_CYCLES=196",
+        "-DAUDIO_OUT_VSYNC_CYCLES=196",
+        "-DDD_GAME_DIRECT_ACTORS",
+        "-DDD_GAME_FIXED_HUD",
+        "-DDD_GAME_BACKGROUND_ROCKS",
+        "-fno-common",
+        "-DDD_SOUND_COMPACT",
+        "-DDD_GAME_ROCKS",
+        "-DDD_GAME_COMBAT",
+        "-DDD_GAME_LIFE",
+        "-DDD_GAME_PROGRESS",
+        "-DDD_GAME_FRUIT",
+        "-DDD_GAME_HUD",
+        "-DDD_GAME_FRONTEND",
+        "-DMAX_SPRITES=1",
+        "-DDD_GAME_SPIRAM",
+        "-DDD_GAME_VRAM_TAIL_STATE",
+        "-DRAM_TILES_COUNT=63",
+        "-DSPRITE_RAM_TILES_COUNT=63",
+        "-DDD_GAME_PACKED_RAM",
+        "-DDD_GAME_ASM_CRITICAL",
+        "-DDD_GAME_ASM_TERRAIN",
+        "-DDD_GAME_FOOTER_SCENE",
+        "-DDD_GAME_ASM_VOICE",
+        "-DDD_GAME_ASM_CONTACT",
+        "-DDD_GAME_ASM_PLAYER",
+        "-DDD_GAME_LEAN_KERNEL",
+        "-DNO_FADER=1",
+        "-DDD_GAME_ASM_PITCH",
+        "-DDD_AUDIO_PACKED",
+        "-DDD_GAME_STATIC_BANKS",
+        "-DDD_GAME_ASM_ACTOR",
+        "-S",
+        "generated_kernel/uzeboxVideoEngine.c",
+        "-o",
+        "/home/datastream/dev/uzebox-master/demos/DigDug/arcade/asm/runtime/video.s"
+      ],
+      "hand_replacements": [
+        {
+          "function": "SetSpriteVisibility",
+          "source": "arcade/asm/optimized/video_sys.s"
+        },
+        {
+          "function": "ProcessSprites",
+          "source": "arcade/asm/optimized/video_sys.s"
+        },
+        {
+          "function": "DisplayLogo",
+          "source": "arcade/asm/optimized/video_sys.s"
+        },
+        {
+          "function": "InitializeVideoMode",
+          "source": "arcade/asm/optimized/video_sys.s"
+        },
+        {
+          "function": "VideoModeVsync",
+          "source": "arcade/asm/optimized/video_sys.s"
+        },
+        {
+          "function": "SetPalette",
+          "source": "arcade/asm/optimized/video_sys.s"
+        },
+        {
+          "function": "WaitVsync",
+          "source": "arcade/asm/optimized/video_sys.s"
+        }
+      ]
+    },
+    {
+      "object": "core.o",
+      "assembly": "arcade/asm/runtime/core.s",
+      "original_source": "kernel/uzeboxCore.c",
+      "original_source_sha256": "41691d1c6944fb0b1ccf9f42754840a262c89f03c8537a0c33d3679965e5a342",
+      "export_command": [
+        "avr-gcc",
+        "-mmcu=atmega644",
+        "-DF_CPU=28636360UL",
+        "-Os",
+        "-std=gnu99",
+        "-Wall",
+        "-Wextra",
+        "-g",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-toplevel-reorder",
+        "-I../../kernel",
+        "-I../generated",
+        "-Igenerated_kernel",
+        "-DVIDEO_MODE=13",
+        "-DEXTENDED_PALETTE=1",
+        "-DSCROLLING=0",
+        "-DINTRO_LOGO=0",
+        "-DDD_ARCADE_WORLD=1",
+        "-DVRAM_TILES_H=28",
+        "-DVRAM_TILES_V=36",
+        "-DSCREEN_TILES_V=25",
+        "-DFIRST_RENDER_LINE=26",
+        "-DSOUND_MIXER=3",
+        "-DNO_CHANNELS=1",
+        "-DCUSTOM_SOUND_MIXER=1",
+        "-DCUSTOM_MIXER_FILE=\"namco_mixer.s\"",
+        "-DAUDIO_OUT_HSYNC_CYCLES=196",
+        "-DAUDIO_OUT_VSYNC_CYCLES=196",
+        "-DDD_GAME_DIRECT_ACTORS",
+        "-DDD_GAME_FIXED_HUD",
+        "-DDD_GAME_BACKGROUND_ROCKS",
+        "-fno-common",
+        "-DDD_SOUND_COMPACT",
+        "-DDD_GAME_ROCKS",
+        "-DDD_GAME_COMBAT",
+        "-DDD_GAME_LIFE",
+        "-DDD_GAME_PROGRESS",
+        "-DDD_GAME_FRUIT",
+        "-DDD_GAME_HUD",
+        "-DDD_GAME_FRONTEND",
+        "-DMAX_SPRITES=1",
+        "-DDD_GAME_SPIRAM",
+        "-DDD_GAME_VRAM_TAIL_STATE",
+        "-DRAM_TILES_COUNT=63",
+        "-DSPRITE_RAM_TILES_COUNT=63",
+        "-DDD_GAME_PACKED_RAM",
+        "-DDD_GAME_ASM_CRITICAL",
+        "-DDD_GAME_ASM_TERRAIN",
+        "-DDD_GAME_FOOTER_SCENE",
+        "-DDD_GAME_ASM_VOICE",
+        "-DDD_GAME_ASM_CONTACT",
+        "-DDD_GAME_ASM_PLAYER",
+        "-DDD_GAME_LEAN_KERNEL",
+        "-DNO_FADER=1",
+        "-DDD_GAME_ASM_PITCH",
+        "-DDD_AUDIO_PACKED",
+        "-DDD_GAME_STATIC_BANKS",
+        "-DDD_GAME_ASM_ACTOR",
+        "-S",
+        "../../kernel/uzeboxCore.c",
+        "-o",
+        "/home/datastream/dev/uzebox-master/demos/DigDug/arcade/asm/runtime/core.s"
+      ],
+      "hand_replacements": [
+        {
+          "function": "wdt_init",
+          "source": "arcade/asm/optimized/core_sys.s"
+        },
+        {
+          "function": "Initialize",
+          "source": "arcade/asm/optimized/core_sys.s"
+        },
+        {
+          "function": "ReadButtons",
+          "source": "arcade/asm/optimized/core_sys.s"
+        },
+        {
+          "function": "ReadControllers",
+          "source": "arcade/asm/optimized/core_sys.s"
+        },
+        {
+          "function": "FormatEeprom",
+          "source": "arcade/asm/optimized/core_sys.s"
+        },
+        {
+          "function": "isEepromFormatted",
+          "source": "arcade/asm/optimized/core_sys.s"
+        }
+      ]
+    },
+    {
+      "object": "namco.o",
+      "assembly": "arcade/asm/runtime/namco.s",
+      "original_source": "arcade/namco.c",
+      "original_source_sha256": "7bf5e3f8d8c28b34902d0a32f02f17100248903c279504591e10b14a1bdc3e43",
+      "export_command": [
+        "avr-gcc",
+        "-mmcu=atmega644",
+        "-DF_CPU=28636360UL",
+        "-Os",
+        "-std=gnu99",
+        "-Wall",
+        "-Wextra",
+        "-g",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-toplevel-reorder",
+        "-I../../kernel",
+        "-I../generated",
+        "-Igenerated_kernel",
+        "-DVIDEO_MODE=13",
+        "-DEXTENDED_PALETTE=1",
+        "-DSCROLLING=0",
+        "-DINTRO_LOGO=0",
+        "-DDD_ARCADE_WORLD=1",
+        "-DVRAM_TILES_H=28",
+        "-DVRAM_TILES_V=36",
+        "-DSCREEN_TILES_V=25",
+        "-DFIRST_RENDER_LINE=26",
+        "-DSOUND_MIXER=3",
+        "-DNO_CHANNELS=1",
+        "-DCUSTOM_SOUND_MIXER=1",
+        "-DCUSTOM_MIXER_FILE=\"namco_mixer.s\"",
+        "-DAUDIO_OUT_HSYNC_CYCLES=196",
+        "-DAUDIO_OUT_VSYNC_CYCLES=196",
+        "-DDD_GAME_DIRECT_ACTORS",
+        "-DDD_GAME_FIXED_HUD",
+        "-DDD_GAME_BACKGROUND_ROCKS",
+        "-fno-common",
+        "-DDD_SOUND_COMPACT",
+        "-DDD_GAME_ROCKS",
+        "-DDD_GAME_COMBAT",
+        "-DDD_GAME_LIFE",
+        "-DDD_GAME_PROGRESS",
+        "-DDD_GAME_FRUIT",
+        "-DDD_GAME_HUD",
+        "-DDD_GAME_FRONTEND",
+        "-DMAX_SPRITES=1",
+        "-DDD_GAME_SPIRAM",
+        "-DDD_GAME_VRAM_TAIL_STATE",
+        "-DRAM_TILES_COUNT=63",
+        "-DSPRITE_RAM_TILES_COUNT=63",
+        "-DDD_GAME_PACKED_RAM",
+        "-DDD_GAME_ASM_CRITICAL",
+        "-DDD_GAME_ASM_TERRAIN",
+        "-DDD_GAME_FOOTER_SCENE",
+        "-DDD_GAME_ASM_VOICE",
+        "-DDD_GAME_ASM_CONTACT",
+        "-DDD_GAME_ASM_PLAYER",
+        "-DDD_GAME_LEAN_KERNEL",
+        "-DNO_FADER=1",
+        "-DDD_GAME_ASM_PITCH",
+        "-DDD_AUDIO_PACKED",
+        "-DDD_GAME_STATIC_BANKS",
+        "-DDD_GAME_ASM_ACTOR",
+        "-S",
+        "../namco.c",
+        "-o",
+        "/home/datastream/dev/uzebox-master/demos/DigDug/arcade/asm/runtime/namco.s"
+      ],
+      "hand_replacements": [
+        {
+          "function": "NamcoWriteFrequency",
+          "source": "arcade/asm/optimized/namco.s"
+        },
+        {
+          "function": "NamcoFillQueue",
+          "source": "arcade/asm/optimized/namco.s"
+        }
+      ]
+    },
+    {
+      "object": "sound_driver.o",
+      "assembly": "arcade/asm/runtime/sound_driver.s",
+      "original_source": "arcade/sound_driver.c",
+      "original_source_sha256": "86f14f2cc99bea37892f5d64b126b29adf56091a5a5fa8bb8a06bfe5ed0be286",
+      "export_command": [
+        "avr-gcc",
+        "-mmcu=atmega644",
+        "-DF_CPU=28636360UL",
+        "-Os",
+        "-std=gnu99",
+        "-Wall",
+        "-Wextra",
+        "-g",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-toplevel-reorder",
+        "-I../../kernel",
+        "-I../generated",
+        "-Igenerated_kernel",
+        "-DVIDEO_MODE=13",
+        "-DEXTENDED_PALETTE=1",
+        "-DSCROLLING=0",
+        "-DINTRO_LOGO=0",
+        "-DDD_ARCADE_WORLD=1",
+        "-DVRAM_TILES_H=28",
+        "-DVRAM_TILES_V=36",
+        "-DSCREEN_TILES_V=25",
+        "-DFIRST_RENDER_LINE=26",
+        "-DSOUND_MIXER=3",
+        "-DNO_CHANNELS=1",
+        "-DCUSTOM_SOUND_MIXER=1",
+        "-DCUSTOM_MIXER_FILE=\"namco_mixer.s\"",
+        "-DAUDIO_OUT_HSYNC_CYCLES=196",
+        "-DAUDIO_OUT_VSYNC_CYCLES=196",
+        "-DDD_GAME_DIRECT_ACTORS",
+        "-DDD_GAME_FIXED_HUD",
+        "-DDD_GAME_BACKGROUND_ROCKS",
+        "-fno-common",
+        "-DDD_SOUND_COMPACT",
+        "-DDD_GAME_ROCKS",
+        "-DDD_GAME_COMBAT",
+        "-DDD_GAME_LIFE",
+        "-DDD_GAME_PROGRESS",
+        "-DDD_GAME_FRUIT",
+        "-DDD_GAME_HUD",
+        "-DDD_GAME_FRONTEND",
+        "-DMAX_SPRITES=1",
+        "-DDD_GAME_SPIRAM",
+        "-DDD_GAME_VRAM_TAIL_STATE",
+        "-DRAM_TILES_COUNT=63",
+        "-DSPRITE_RAM_TILES_COUNT=63",
+        "-DDD_GAME_PACKED_RAM",
+        "-DDD_GAME_ASM_CRITICAL",
+        "-DDD_GAME_ASM_TERRAIN",
+        "-DDD_GAME_FOOTER_SCENE",
+        "-DDD_GAME_ASM_VOICE",
+        "-DDD_GAME_ASM_CONTACT",
+        "-DDD_GAME_ASM_PLAYER",
+        "-DDD_GAME_LEAN_KERNEL",
+        "-DNO_FADER=1",
+        "-DDD_GAME_ASM_PITCH",
+        "-DDD_AUDIO_PACKED",
+        "-DDD_GAME_STATIC_BANKS",
+        "-DDD_GAME_ASM_ACTOR",
+        "-S",
+        "../sound_driver.c",
+        "-o",
+        "/home/datastream/dev/uzebox-master/demos/DigDug/arcade/asm/runtime/sound_driver.s"
+      ],
+      "hand_replacements": [
+        {
+          "function": "ArcadeSoundRequest",
+          "source": "arcade/asm/optimized/sound_driver.s"
+        },
+        {
+          "function": "ArcadeSoundPending",
+          "source": "arcade/asm/optimized/sound_driver.s"
+        },
+        {
+          "function": "ArcadeSoundInit",
+          "source": "arcade/asm/optimized/sound_driver.s"
+        },
+        {
+          "function": "ArcadeSoundClearRequests",
+          "source": "arcade/asm/optimized/sound_driver.s"
+        },
+        {
+          "function": "Track",
+          "source": "arcade/asm/optimized/sound_driver.s"
+        },
+        {
+          "function": "Music",
+          "source": "arcade/asm/optimized/sound_driver.s"
+        },
+        {
+          "function": "ArcadeSoundTick",
+          "source": "arcade/asm/optimized/sound_driver.s"
+        },
+        {
+          "function": "ArcadeSoundApply",
+          "source": "arcade/asm/optimized/sound_driver.s"
+        }
+      ]
+    },
+    {
+      "object": "prototype.o",
+      "assembly": "arcade/asm/runtime/prototype.s",
+      "original_source": "arcade/game.c",
+      "original_source_sha256": "850a7e256b282dcc28a77de0809758fd23f556b87e9a1af59b7299d3173eb43f",
+      "export_command": [
+        "avr-gcc",
+        "-mmcu=atmega644",
+        "-DF_CPU=28636360UL",
+        "-Os",
+        "-std=gnu99",
+        "-Wall",
+        "-Wextra",
+        "-g",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-toplevel-reorder",
+        "-I../../kernel",
+        "-I../generated",
+        "-Igenerated_kernel",
+        "-DVIDEO_MODE=13",
+        "-DEXTENDED_PALETTE=1",
+        "-DSCROLLING=0",
+        "-DINTRO_LOGO=0",
+        "-DDD_ARCADE_WORLD=1",
+        "-DVRAM_TILES_H=28",
+        "-DVRAM_TILES_V=36",
+        "-DSCREEN_TILES_V=25",
+        "-DFIRST_RENDER_LINE=26",
+        "-DSOUND_MIXER=3",
+        "-DNO_CHANNELS=1",
+        "-DCUSTOM_SOUND_MIXER=1",
+        "-DCUSTOM_MIXER_FILE=\"namco_mixer.s\"",
+        "-DAUDIO_OUT_HSYNC_CYCLES=196",
+        "-DAUDIO_OUT_VSYNC_CYCLES=196",
+        "-DDD_GAME_DIRECT_ACTORS",
+        "-DDD_GAME_FIXED_HUD",
+        "-DDD_GAME_BACKGROUND_ROCKS",
+        "-fno-common",
+        "-DDD_SOUND_COMPACT",
+        "-DDD_GAME_ROCKS",
+        "-DDD_GAME_COMBAT",
+        "-DDD_GAME_LIFE",
+        "-DDD_GAME_PROGRESS",
+        "-DDD_GAME_FRUIT",
+        "-DDD_GAME_HUD",
+        "-DDD_GAME_FRONTEND",
+        "-DMAX_SPRITES=1",
+        "-DDD_GAME_SPIRAM",
+        "-DDD_GAME_VRAM_TAIL_STATE",
+        "-DRAM_TILES_COUNT=63",
+        "-DSPRITE_RAM_TILES_COUNT=63",
+        "-DDD_GAME_PACKED_RAM",
+        "-DDD_GAME_ASM_CRITICAL",
+        "-DDD_GAME_ASM_TERRAIN",
+        "-DDD_GAME_FOOTER_SCENE",
+        "-DDD_GAME_ASM_VOICE",
+        "-DDD_GAME_ASM_CONTACT",
+        "-DDD_GAME_ASM_PLAYER",
+        "-DDD_GAME_LEAN_KERNEL",
+        "-DNO_FADER=1",
+        "-DDD_GAME_ASM_PITCH",
+        "-DDD_AUDIO_PACKED",
+        "-DDD_GAME_STATIC_BANKS",
+        "-DDD_GAME_ASM_ACTOR",
+        "-S",
+        "../game.c",
+        "-o",
+        "/home/datastream/dev/uzebox-master/demos/DigDug/arcade/asm/runtime/prototype.s"
+      ],
+      "hand_replacements": [
+        {
+          "function": "DrawEnemiesRotating",
+          "source": "arcade/asm/optimized/draw_enemies.s"
+        },
+        {
+          "function": "DrawRock",
+          "source": "arcade/asm/optimized/scene_render.s"
+        },
+        {
+          "function": "LargeActor",
+          "source": "arcade/asm/optimized/scene_render.s"
+        },
+        {
+          "function": "Enemy",
+          "source": "arcade/asm/optimized/scene_render.s"
+        },
+        {
+          "function": "DrawStatus",
+          "source": "arcade/asm/optimized/scene_render.s"
+        },
+        {
+          "function": "DrawSceneBackground",
+          "source": "arcade/asm/optimized/scene_render.s"
+        },
+        {
+          "function": "DrawRocksAndEnemies",
+          "source": "arcade/asm/optimized/scene_render.s"
+        },
+        {
+          "function": "ArcadeApplyRoundVisuals",
+          "source": "arcade/asm/optimized/scene_render.s"
+        },
+        {
+          "function": "ArcadeBlink1P",
+          "source": "arcade/asm/optimized/scene_render.s"
+        },
+        {
+          "function": "Hose",
+          "source": "arcade/asm/optimized/scene_render.s"
+        },
+        {
+          "function": "ArcadeTitleDrawDiff",
+          "source": "arcade/asm/optimized/scene_render.s"
+        },
+        {
+          "function": "DrawMenuOverlay",
+          "source": "arcade/asm/optimized/scene_render.s"
+        },
+        {
+          "function": "ArcadeEepromLoad",
+          "source": "arcade/asm/optimized/scene_render.s"
+        },
+        {
+          "function": "ArcadeEepromSave",
+          "source": "arcade/asm/optimized/scene_render.s"
+        },
+        {
+          "function": "DrawTutorial",
+          "source": "arcade/asm/optimized/scene_render.s"
+        },
+        {
+          "function": "ArcadeLifeSound",
+          "source": "arcade/asm/optimized/prototype_core.s"
+        },
+        {
+          "function": "FillGameAudio",
+          "source": "arcade/asm/optimized/prototype_core.s"
+        },
+        {
+          "function": "TileSprite",
+          "source": "arcade/asm/optimized/prototype_core.s"
+        },
+        {
+          "function": "DrawForeground",
+          "source": "arcade/asm/optimized/prototype_core.s"
+        },
+        {
+          "function": "DrawScene",
+          "source": "arcade/asm/optimized/prototype_core.s"
+        },
+        {
+          "function": "CoopSwapPlayer",
+          "source": "arcade/asm/optimized/coop_core.s"
+        },
+        {
+          "function": "CoopCopyToP2",
+          "source": "arcade/asm/optimized/coop_core.s"
+        },
+        {
+          "function": "CoopInitRound",
+          "source": "arcade/asm/optimized/coop_core.s"
+        },
+        {
+          "function": "CoopUntetherSlot",
+          "source": "arcade/asm/optimized/coop_core.s"
+        },
+        {
+          "function": "CoopDecodePad",
+          "source": "arcade/asm/optimized/coop_core.s"
+        },
+        {
+          "function": "CoopLatchPump",
+          "source": "arcade/asm/optimized/coop_core.s"
+        },
+        {
+          "function": "CoopTryKnockout",
+          "source": "arcade/asm/optimized/coop_core.s"
+        },
+        {
+          "function": "CoopCrushTick",
+          "source": "arcade/asm/optimized/coop_core.s"
+        },
+        {
+          "function": "CoopNearestPlayer",
+          "source": "arcade/asm/optimized/coop_core.s"
+        },
+        {
+          "function": "PrepareTutorial",
+          "source": "arcade/asm/optimized/prototype_core.s"
+        },
+        {
+          "function": "ArcadeDrawActors",
+          "source": "arcade/asm/optimized/prototype_core.s"
+        },
+        {
+          "function": "ArcadeInputFrame",
+          "source": "arcade/asm/optimized/prototype_core.s"
+        },
+        {
+          "function": "ArcadeFrame",
+          "source": "arcade/asm/optimized/prototype_core.s"
+        },
+        {
+          "function": "ArcadePublishCamera",
+          "source": "arcade/asm/optimized/prototype_core.s"
+        },
+        {
+          "function": "main",
+          "source": "arcade/asm/optimized/prototype_core.s"
+        },
+        {
+          "function": "NetTxPump",
+          "source": "arcade/asm/optimized/uzenet_core.s"
+        },
+        {
+          "function": "NetStart",
+          "source": "arcade/asm/optimized/uzenet_core.s"
+        },
+        {
+          "function": "NetStop",
+          "source": "arcade/asm/optimized/uzenet_core.s"
+        },
+        {
+          "function": "NetPoll",
+          "source": "arcade/asm/optimized/uzenet_core.s"
+        },
+        {
+          "function": "NetExchangeLocal",
+          "source": "arcade/asm/optimized/uzenet_core.s"
+        }
+      ]
+    },
+    {
+      "object": "stage_cache.o",
+      "assembly": "arcade/asm/runtime/stage_cache.s",
+      "original_source": "arcade/stage_cache.c",
+      "original_source_sha256": "c2b3bd3ddebc7c3c6bfafbb0f4fab6affee86e6b5cb268acd3c3dfef8aa82e4d",
+      "export_command": [
+        "avr-gcc",
+        "-mmcu=atmega644",
+        "-DF_CPU=28636360UL",
+        "-Os",
+        "-std=gnu99",
+        "-Wall",
+        "-Wextra",
+        "-g",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-toplevel-reorder",
+        "-I../../kernel",
+        "-I../generated",
+        "-Igenerated_kernel",
+        "-DVIDEO_MODE=13",
+        "-DEXTENDED_PALETTE=1",
+        "-DSCROLLING=0",
+        "-DINTRO_LOGO=0",
+        "-DDD_ARCADE_WORLD=1",
+        "-DVRAM_TILES_H=28",
+        "-DVRAM_TILES_V=36",
+        "-DSCREEN_TILES_V=25",
+        "-DFIRST_RENDER_LINE=26",
+        "-DSOUND_MIXER=3",
+        "-DNO_CHANNELS=1",
+        "-DCUSTOM_SOUND_MIXER=1",
+        "-DCUSTOM_MIXER_FILE=\"namco_mixer.s\"",
+        "-DAUDIO_OUT_HSYNC_CYCLES=196",
+        "-DAUDIO_OUT_VSYNC_CYCLES=196",
+        "-DDD_GAME_DIRECT_ACTORS",
+        "-DDD_GAME_FIXED_HUD",
+        "-DDD_GAME_BACKGROUND_ROCKS",
+        "-fno-common",
+        "-DDD_SOUND_COMPACT",
+        "-DDD_GAME_ROCKS",
+        "-DDD_GAME_COMBAT",
+        "-DDD_GAME_LIFE",
+        "-DDD_GAME_PROGRESS",
+        "-DDD_GAME_FRUIT",
+        "-DDD_GAME_HUD",
+        "-DDD_GAME_FRONTEND",
+        "-DMAX_SPRITES=1",
+        "-DDD_GAME_SPIRAM",
+        "-DDD_GAME_VRAM_TAIL_STATE",
+        "-DRAM_TILES_COUNT=63",
+        "-DSPRITE_RAM_TILES_COUNT=63",
+        "-DDD_GAME_PACKED_RAM",
+        "-DDD_GAME_ASM_CRITICAL",
+        "-DDD_GAME_ASM_TERRAIN",
+        "-DDD_GAME_FOOTER_SCENE",
+        "-DDD_GAME_ASM_VOICE",
+        "-DDD_GAME_ASM_CONTACT",
+        "-DDD_GAME_ASM_PLAYER",
+        "-DDD_GAME_LEAN_KERNEL",
+        "-DNO_FADER=1",
+        "-DDD_GAME_ASM_PITCH",
+        "-DDD_AUDIO_PACKED",
+        "-DDD_GAME_STATIC_BANKS",
+        "-DDD_GAME_ASM_ACTOR",
+        "-S",
+        "../stage_cache.c",
+        "-o",
+        "/home/datastream/dev/uzebox-master/demos/DigDug/arcade/asm/runtime/stage_cache.s"
+      ],
+      "hand_replacements": [
+        {
+          "function": "ArcadeStageCacheInit",
+          "source": "arcade/asm/optimized/stage_cache.s"
+        },
+        {
+          "function": "ArcadeStageCacheRead",
+          "source": "arcade/asm/optimized/stage_cache.s"
+        },
+        {
+          "function": "ArcadeStageCacheWrite",
+          "source": "arcade/asm/optimized/stage_cache.s"
+        }
+      ]
+    },
+    {
+      "object": "game_core.o",
+      "assembly": "arcade/asm/runtime/game_core.s",
+      "original_source": "arcade/game_core.c",
+      "original_source_sha256": "fb0d24a10f571da377949b1ff6fe953c9108825ed71b5ff20fbfdaa5fa395e3e",
+      "export_command": [
+        "avr-gcc",
+        "-mmcu=atmega644",
+        "-DF_CPU=28636360UL",
+        "-Os",
+        "-std=gnu99",
+        "-Wall",
+        "-Wextra",
+        "-g",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-toplevel-reorder",
+        "-I../../kernel",
+        "-I../generated",
+        "-Igenerated_kernel",
+        "-DVIDEO_MODE=13",
+        "-DEXTENDED_PALETTE=1",
+        "-DSCROLLING=0",
+        "-DINTRO_LOGO=0",
+        "-DDD_ARCADE_WORLD=1",
+        "-DVRAM_TILES_H=28",
+        "-DVRAM_TILES_V=36",
+        "-DSCREEN_TILES_V=25",
+        "-DFIRST_RENDER_LINE=26",
+        "-DSOUND_MIXER=3",
+        "-DNO_CHANNELS=1",
+        "-DCUSTOM_SOUND_MIXER=1",
+        "-DCUSTOM_MIXER_FILE=\"namco_mixer.s\"",
+        "-DAUDIO_OUT_HSYNC_CYCLES=196",
+        "-DAUDIO_OUT_VSYNC_CYCLES=196",
+        "-DDD_GAME_DIRECT_ACTORS",
+        "-DDD_GAME_FIXED_HUD",
+        "-DDD_GAME_BACKGROUND_ROCKS",
+        "-fno-common",
+        "-DDD_SOUND_COMPACT",
+        "-DDD_GAME_ROCKS",
+        "-DDD_GAME_COMBAT",
+        "-DDD_GAME_LIFE",
+        "-DDD_GAME_PROGRESS",
+        "-DDD_GAME_FRUIT",
+        "-DDD_GAME_HUD",
+        "-DDD_GAME_FRONTEND",
+        "-DMAX_SPRITES=1",
+        "-DDD_GAME_SPIRAM",
+        "-DDD_GAME_VRAM_TAIL_STATE",
+        "-DRAM_TILES_COUNT=63",
+        "-DSPRITE_RAM_TILES_COUNT=63",
+        "-DDD_GAME_PACKED_RAM",
+        "-DDD_GAME_ASM_CRITICAL",
+        "-DDD_GAME_ASM_TERRAIN",
+        "-DDD_GAME_FOOTER_SCENE",
+        "-DDD_GAME_ASM_VOICE",
+        "-DDD_GAME_ASM_CONTACT",
+        "-DDD_GAME_ASM_PLAYER",
+        "-DDD_GAME_LEAN_KERNEL",
+        "-DNO_FADER=1",
+        "-DDD_GAME_ASM_PITCH",
+        "-DDD_AUDIO_PACKED",
+        "-DDD_GAME_STATIC_BANKS",
+        "-DDD_GAME_ASM_ACTOR",
+        "-S",
+        "../game_core.c",
+        "-o",
+        "/home/datastream/dev/uzebox-master/demos/DigDug/arcade/asm/runtime/game_core.s"
+      ],
+      "hand_replacements": [
+        {
+          "function": "ArcadeWriteTile",
+          "source": "arcade/asm/optimized/game_core.s"
+        },
+        {
+          "function": "ArcadeRoundIndex",
+          "source": "arcade/asm/optimized/game_core.s"
+        },
+        {
+          "function": "ArcadeSpawn",
+          "source": "arcade/asm/optimized/game_core.s"
+        },
+        {
+          "function": "Stamp",
+          "source": "arcade/asm/optimized/game_core.s"
+        },
+        {
+          "function": "ArcadeInitStage",
+          "source": "arcade/asm/optimized/game_core.s"
+        },
+        {
+          "function": "ArcadeTurnAllowed",
+          "source": "arcade/asm/optimized/game_core.s"
+        },
+        {
+          "function": "ArcadePlayerMoveTwo",
+          "source": "arcade/asm/optimized/game_core.s"
+        },
+        {
+          "function": "ArcadePlayerFrame",
+          "source": "arcade/asm/optimized/game_core.s"
+        },
+        {
+          "function": "ArcadeCarveFront",
+          "source": "arcade/asm/optimized/game_core.s"
+        },
+        {
+          "function": "ArcadeCarveBack",
+          "source": "arcade/asm/optimized/game_core.s"
+        },
+        {
+          "function": "ArcadePlayerTerrain",
+          "source": "arcade/asm/optimized/game_core.s"
+        },
+        {
+          "function": "ArcadeGameTicks",
+          "source": "arcade/asm/optimized/game_core.s"
+        }
+      ]
+    },
+    {
+      "object": "enemy_core.o",
+      "assembly": "arcade/asm/runtime/enemy_core.s",
+      "original_source": "arcade/enemy_core.c",
+      "original_source_sha256": "3969c3b1284a37b6b32dbc629bf9a55771dd38b88ab1c7009d60c851879d93b9",
+      "export_command": [
+        "avr-gcc",
+        "-mmcu=atmega644",
+        "-DF_CPU=28636360UL",
+        "-Os",
+        "-std=gnu99",
+        "-Wall",
+        "-Wextra",
+        "-g",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-toplevel-reorder",
+        "-I../../kernel",
+        "-I../generated",
+        "-Igenerated_kernel",
+        "-DVIDEO_MODE=13",
+        "-DEXTENDED_PALETTE=1",
+        "-DSCROLLING=0",
+        "-DINTRO_LOGO=0",
+        "-DDD_ARCADE_WORLD=1",
+        "-DVRAM_TILES_H=28",
+        "-DVRAM_TILES_V=36",
+        "-DSCREEN_TILES_V=25",
+        "-DFIRST_RENDER_LINE=26",
+        "-DSOUND_MIXER=3",
+        "-DNO_CHANNELS=1",
+        "-DCUSTOM_SOUND_MIXER=1",
+        "-DCUSTOM_MIXER_FILE=\"namco_mixer.s\"",
+        "-DAUDIO_OUT_HSYNC_CYCLES=196",
+        "-DAUDIO_OUT_VSYNC_CYCLES=196",
+        "-DDD_GAME_DIRECT_ACTORS",
+        "-DDD_GAME_FIXED_HUD",
+        "-DDD_GAME_BACKGROUND_ROCKS",
+        "-fno-common",
+        "-DDD_SOUND_COMPACT",
+        "-DDD_GAME_ROCKS",
+        "-DDD_GAME_COMBAT",
+        "-DDD_GAME_LIFE",
+        "-DDD_GAME_PROGRESS",
+        "-DDD_GAME_FRUIT",
+        "-DDD_GAME_HUD",
+        "-DDD_GAME_FRONTEND",
+        "-DMAX_SPRITES=1",
+        "-DDD_GAME_SPIRAM",
+        "-DDD_GAME_VRAM_TAIL_STATE",
+        "-DRAM_TILES_COUNT=63",
+        "-DSPRITE_RAM_TILES_COUNT=63",
+        "-DDD_GAME_PACKED_RAM",
+        "-DDD_GAME_ASM_CRITICAL",
+        "-DDD_GAME_ASM_TERRAIN",
+        "-DDD_GAME_FOOTER_SCENE",
+        "-DDD_GAME_ASM_VOICE",
+        "-DDD_GAME_ASM_CONTACT",
+        "-DDD_GAME_ASM_PLAYER",
+        "-DDD_GAME_LEAN_KERNEL",
+        "-DNO_FADER=1",
+        "-DDD_GAME_ASM_PITCH",
+        "-DDD_AUDIO_PACKED",
+        "-DDD_GAME_STATIC_BANKS",
+        "-DDD_GAME_ASM_ACTOR",
+        "-S",
+        "../enemy_core.c",
+        "-o",
+        "/home/datastream/dev/uzebox-master/demos/DigDug/arcade/asm/runtime/enemy_core.s"
+      ],
+      "hand_replacements": [
+        {
+          "function": "ArcadeEnemyFireLength",
+          "source": "arcade/asm/optimized/enemy_fire.s"
+        },
+        {
+          "function": "Read",
+          "source": "arcade/asm/optimized/enemy_read.s"
+        },
+        {
+          "function": "ArcadeEnemiesFrame",
+          "source": "arcade/asm/optimized/enemy_frame.s"
+        },
+        {
+          "function": "ArcadeEnemyWalkable",
+          "source": "arcade/asm/optimized/enemy_walkable.s"
+        },
+        {
+          "function": "Pursue",
+          "source": "arcade/asm/optimized/enemy_pursue.s"
+        },
+        {
+          "function": "ArcadeEnemyUpdate",
+          "source": "arcade/asm/optimized/enemy_update.s",
+          "scope": "Manual optimization of compiler-derived control flow; not a from-scratch rewrite"
+        },
+        {
+          "function": "ArcadeEnemyStep",
+          "source": "arcade/asm/optimized/enemy_step.s",
+          "scope": "Compiler-derived movement body; manual early deflation and ten-register allocation; fire address reuses r16:r17, Walk slot in r13"
+        },
+        {
+          "function": "ArcadeEnemyNative",
+          "source": "arcade/asm/optimized/enemy_misc.s"
+        },
+        {
+          "function": "Random",
+          "source": "arcade/asm/optimized/enemy_misc.s"
+        },
+        {
+          "function": "ArcadeEnemyDifficulty",
+          "source": "arcade/asm/optimized/enemy_misc.s"
+        },
+        {
+          "function": "ArcadeEnemiesInit",
+          "source": "arcade/asm/optimized/enemy_misc.s"
+        },
+        {
+          "function": "Open",
+          "source": "arcade/asm/optimized/enemy_misc.s"
+        },
+        {
+          "function": "VerticalPassage",
+          "source": "arcade/asm/optimized/enemy_misc.s"
+        },
+        {
+          "function": "HorizontalPassage",
+          "source": "arcade/asm/optimized/enemy_misc.s"
+        },
+        {
+          "function": "Ghost",
+          "source": "arcade/asm/optimized/enemy_misc.s"
+        },
+        {
+          "function": "Move",
+          "source": "arcade/asm/optimized/enemy_misc.s"
+        },
+        {
+          "function": "ArcadeEnemyFireTick",
+          "source": "arcade/asm/optimized/enemy_misc.s"
+        },
+        {
+          "function": "GhostPassage",
+          "source": "arcade/asm/optimized/enemy_misc.s"
+        }
+      ]
+    },
+    {
+      "object": "rock_core.o",
+      "assembly": "arcade/asm/runtime/rock_core.s",
+      "original_source": "arcade/rock_core.c",
+      "original_source_sha256": "08565b2d4f7a35070c777cc748c5650c39f45cf6ccde49e772a0a70c3019c3c0",
+      "export_command": [
+        "avr-gcc",
+        "-mmcu=atmega644",
+        "-DF_CPU=28636360UL",
+        "-Os",
+        "-std=gnu99",
+        "-Wall",
+        "-Wextra",
+        "-g",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-toplevel-reorder",
+        "-I../../kernel",
+        "-I../generated",
+        "-Igenerated_kernel",
+        "-DVIDEO_MODE=13",
+        "-DEXTENDED_PALETTE=1",
+        "-DSCROLLING=0",
+        "-DINTRO_LOGO=0",
+        "-DDD_ARCADE_WORLD=1",
+        "-DVRAM_TILES_H=28",
+        "-DVRAM_TILES_V=36",
+        "-DSCREEN_TILES_V=25",
+        "-DFIRST_RENDER_LINE=26",
+        "-DSOUND_MIXER=3",
+        "-DNO_CHANNELS=1",
+        "-DCUSTOM_SOUND_MIXER=1",
+        "-DCUSTOM_MIXER_FILE=\"namco_mixer.s\"",
+        "-DAUDIO_OUT_HSYNC_CYCLES=196",
+        "-DAUDIO_OUT_VSYNC_CYCLES=196",
+        "-DDD_GAME_DIRECT_ACTORS",
+        "-DDD_GAME_FIXED_HUD",
+        "-DDD_GAME_BACKGROUND_ROCKS",
+        "-fno-common",
+        "-DDD_SOUND_COMPACT",
+        "-DDD_GAME_ROCKS",
+        "-DDD_GAME_COMBAT",
+        "-DDD_GAME_LIFE",
+        "-DDD_GAME_PROGRESS",
+        "-DDD_GAME_FRUIT",
+        "-DDD_GAME_HUD",
+        "-DDD_GAME_FRONTEND",
+        "-DMAX_SPRITES=1",
+        "-DDD_GAME_SPIRAM",
+        "-DDD_GAME_VRAM_TAIL_STATE",
+        "-DRAM_TILES_COUNT=63",
+        "-DSPRITE_RAM_TILES_COUNT=63",
+        "-DDD_GAME_PACKED_RAM",
+        "-DDD_GAME_ASM_CRITICAL",
+        "-DDD_GAME_ASM_TERRAIN",
+        "-DDD_GAME_FOOTER_SCENE",
+        "-DDD_GAME_ASM_VOICE",
+        "-DDD_GAME_ASM_CONTACT",
+        "-DDD_GAME_ASM_PLAYER",
+        "-DDD_GAME_LEAN_KERNEL",
+        "-DNO_FADER=1",
+        "-DDD_GAME_ASM_PITCH",
+        "-DDD_AUDIO_PACKED",
+        "-DDD_GAME_STATIC_BANKS",
+        "-DDD_GAME_ASM_ACTOR",
+        "-S",
+        "../rock_core.c",
+        "-o",
+        "/home/datastream/dev/uzebox-master/demos/DigDug/arcade/asm/runtime/rock_core.s"
+      ],
+      "hand_replacements": [
+        {
+          "function": "ArcadeRockY",
+          "source": "arcade/asm/optimized/rock_access.s"
+        },
+        {
+          "function": "ArcadeRockFlags",
+          "source": "arcade/asm/optimized/rock_access.s"
+        },
+        {
+          "function": "ArcadeRockX",
+          "source": "arcade/asm/optimized/rock_access.s"
+        },
+        {
+          "function": "ArcadeRockHit",
+          "source": "arcade/asm/optimized/rock_access.s"
+        },
+        {
+          "function": "ArcadeRockTimer",
+          "source": "arcade/asm/optimized/rock_access.s"
+        },
+        {
+          "function": "ArcadeRockSprite",
+          "source": "arcade/asm/optimized/rock_access.s"
+        },
+        {
+          "function": "ArcadeRockSet",
+          "source": "arcade/asm/optimized/rock_core.s"
+        },
+        {
+          "function": "ArcadeRocksInit",
+          "source": "arcade/asm/optimized/rock_core.s"
+        },
+        {
+          "function": "Cap",
+          "source": "arcade/asm/optimized/rock_core.s"
+        },
+        {
+          "function": "Shatter",
+          "source": "arcade/asm/optimized/rock_core.s"
+        },
+        {
+          "function": "ArcadeRockStep",
+          "source": "arcade/asm/optimized/rock_core.s"
+        },
+        {
+          "function": "ArcadeRocksFrame",
+          "source": "arcade/asm/optimized/rock_core.s"
+        }
+      ]
+    },
+    {
+      "object": "combat_core.o",
+      "assembly": "arcade/asm/runtime/combat_core.s",
+      "original_source": "arcade/combat_core.c",
+      "original_source_sha256": "40737cc36c5284cdafd27c26b8c04ae5f1da5c62747009a5c2c0b05e01c1eefe",
+      "export_command": [
+        "avr-gcc",
+        "-mmcu=atmega644",
+        "-DF_CPU=28636360UL",
+        "-Os",
+        "-std=gnu99",
+        "-Wall",
+        "-Wextra",
+        "-g",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-toplevel-reorder",
+        "-I../../kernel",
+        "-I../generated",
+        "-Igenerated_kernel",
+        "-DVIDEO_MODE=13",
+        "-DEXTENDED_PALETTE=1",
+        "-DSCROLLING=0",
+        "-DINTRO_LOGO=0",
+        "-DDD_ARCADE_WORLD=1",
+        "-DVRAM_TILES_H=28",
+        "-DVRAM_TILES_V=36",
+        "-DSCREEN_TILES_V=25",
+        "-DFIRST_RENDER_LINE=26",
+        "-DSOUND_MIXER=3",
+        "-DNO_CHANNELS=1",
+        "-DCUSTOM_SOUND_MIXER=1",
+        "-DCUSTOM_MIXER_FILE=\"namco_mixer.s\"",
+        "-DAUDIO_OUT_HSYNC_CYCLES=196",
+        "-DAUDIO_OUT_VSYNC_CYCLES=196",
+        "-DDD_GAME_DIRECT_ACTORS",
+        "-DDD_GAME_FIXED_HUD",
+        "-DDD_GAME_BACKGROUND_ROCKS",
+        "-fno-common",
+        "-DDD_SOUND_COMPACT",
+        "-DDD_GAME_ROCKS",
+        "-DDD_GAME_COMBAT",
+        "-DDD_GAME_LIFE",
+        "-DDD_GAME_PROGRESS",
+        "-DDD_GAME_FRUIT",
+        "-DDD_GAME_HUD",
+        "-DDD_GAME_FRONTEND",
+        "-DMAX_SPRITES=1",
+        "-DDD_GAME_SPIRAM",
+        "-DDD_GAME_VRAM_TAIL_STATE",
+        "-DRAM_TILES_COUNT=63",
+        "-DSPRITE_RAM_TILES_COUNT=63",
+        "-DDD_GAME_PACKED_RAM",
+        "-DDD_GAME_ASM_CRITICAL",
+        "-DDD_GAME_ASM_TERRAIN",
+        "-DDD_GAME_FOOTER_SCENE",
+        "-DDD_GAME_ASM_VOICE",
+        "-DDD_GAME_ASM_CONTACT",
+        "-DDD_GAME_ASM_PLAYER",
+        "-DDD_GAME_LEAN_KERNEL",
+        "-DNO_FADER=1",
+        "-DDD_GAME_ASM_PITCH",
+        "-DDD_AUDIO_PACKED",
+        "-DDD_GAME_STATIC_BANKS",
+        "-DDD_GAME_ASM_ACTOR",
+        "-S",
+        "../combat_core.c",
+        "-o",
+        "/home/datastream/dev/uzebox-master/demos/DigDug/arcade/asm/runtime/combat_core.s"
+      ],
+      "hand_replacements": [
+        {
+          "function": "ArcadeDifficultyStep",
+          "source": "arcade/asm/optimized/combat_core.s"
+        },
+        {
+          "function": "ArcadeScore",
+          "source": "arcade/asm/optimized/combat_core.s"
+        },
+        {
+          "function": "ArcadeAddScore",
+          "source": "arcade/asm/optimized/combat_core.s"
+        },
+        {
+          "function": "Award",
+          "source": "arcade/asm/optimized/combat_core.s"
+        },
+        {
+          "function": "ArcadeRockAward",
+          "source": "arcade/asm/optimized/combat_core.s"
+        },
+        {
+          "function": "ArcadePopupClear",
+          "source": "arcade/asm/optimized/combat_core.s"
+        },
+        {
+          "function": "ArcadeCombatInit",
+          "source": "arcade/asm/optimized/combat_core.s"
+        },
+        {
+          "function": "ArcadeHarpoonClearCable",
+          "source": "arcade/asm/optimized/combat_core.s"
+        },
+        {
+          "function": "ArcadeHarpoonReset",
+          "source": "arcade/asm/optimized/combat_core.s"
+        },
+        {
+          "function": "ArcadeHarpoonCoordinate",
+          "source": "arcade/asm/optimized/combat_core.s"
+        },
+        {
+          "function": "ArcadeHarpoonDirt",
+          "source": "arcade/asm/optimized/combat_core.s"
+        },
+        {
+          "function": "ArcadeHarpoonHit",
+          "source": "arcade/asm/optimized/combat_core.s"
+        },
+        {
+          "function": "ArcadePumpAdvance",
+          "source": "arcade/asm/optimized/combat_core.s"
+        },
+        {
+          "function": "ArcadeCombatPlayer",
+          "source": "arcade/asm/optimized/combat_core.s"
+        },
+        {
+          "function": "ArcadeHarpoonFrame",
+          "source": "arcade/asm/optimized/combat_core.s"
+        },
+        {
+          "function": "ArcadeEnemyInflationSprite",
+          "source": "arcade/asm/optimized/combat_core.s"
+        },
+        {
+          "function": "ArcadeEnemyDeflate",
+          "source": "arcade/asm/optimized/combat_core.s"
+        }
+      ]
+    },
+    {
+      "object": "life_core.o",
+      "assembly": "arcade/asm/runtime/life_core.s",
+      "original_source": "arcade/life_core.c",
+      "original_source_sha256": "6099be1782915c804bc4ab02a055aef6b13725561f376ac44a1e2940d33ee09f",
+      "export_command": [
+        "avr-gcc",
+        "-mmcu=atmega644",
+        "-DF_CPU=28636360UL",
+        "-Os",
+        "-std=gnu99",
+        "-Wall",
+        "-Wextra",
+        "-g",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-toplevel-reorder",
+        "-I../../kernel",
+        "-I../generated",
+        "-Igenerated_kernel",
+        "-DVIDEO_MODE=13",
+        "-DEXTENDED_PALETTE=1",
+        "-DSCROLLING=0",
+        "-DINTRO_LOGO=0",
+        "-DDD_ARCADE_WORLD=1",
+        "-DVRAM_TILES_H=28",
+        "-DVRAM_TILES_V=36",
+        "-DSCREEN_TILES_V=25",
+        "-DFIRST_RENDER_LINE=26",
+        "-DSOUND_MIXER=3",
+        "-DNO_CHANNELS=1",
+        "-DCUSTOM_SOUND_MIXER=1",
+        "-DCUSTOM_MIXER_FILE=\"namco_mixer.s\"",
+        "-DAUDIO_OUT_HSYNC_CYCLES=196",
+        "-DAUDIO_OUT_VSYNC_CYCLES=196",
+        "-DDD_GAME_DIRECT_ACTORS",
+        "-DDD_GAME_FIXED_HUD",
+        "-DDD_GAME_BACKGROUND_ROCKS",
+        "-fno-common",
+        "-DDD_SOUND_COMPACT",
+        "-DDD_GAME_ROCKS",
+        "-DDD_GAME_COMBAT",
+        "-DDD_GAME_LIFE",
+        "-DDD_GAME_PROGRESS",
+        "-DDD_GAME_FRUIT",
+        "-DDD_GAME_HUD",
+        "-DDD_GAME_FRONTEND",
+        "-DMAX_SPRITES=1",
+        "-DDD_GAME_SPIRAM",
+        "-DDD_GAME_VRAM_TAIL_STATE",
+        "-DRAM_TILES_COUNT=63",
+        "-DSPRITE_RAM_TILES_COUNT=63",
+        "-DDD_GAME_PACKED_RAM",
+        "-DDD_GAME_ASM_CRITICAL",
+        "-DDD_GAME_ASM_TERRAIN",
+        "-DDD_GAME_FOOTER_SCENE",
+        "-DDD_GAME_ASM_VOICE",
+        "-DDD_GAME_ASM_CONTACT",
+        "-DDD_GAME_ASM_PLAYER",
+        "-DDD_GAME_LEAN_KERNEL",
+        "-DNO_FADER=1",
+        "-DDD_GAME_ASM_PITCH",
+        "-DDD_AUDIO_PACKED",
+        "-DDD_GAME_STATIC_BANKS",
+        "-DDD_GAME_ASM_ACTOR",
+        "-S",
+        "../life_core.c",
+        "-o",
+        "/home/datastream/dev/uzebox-master/demos/DigDug/arcade/asm/runtime/life_core.s"
+      ],
+      "hand_replacements": [
+        {
+          "function": "HudTile",
+          "source": "arcade/asm/optimized/life_core.s"
+        },
+        {
+          "function": "ArcadeHudInit",
+          "source": "arcade/asm/optimized/life_core.s"
+        },
+        {
+          "function": "HudDigits",
+          "source": "arcade/asm/optimized/life_core.s"
+        },
+        {
+          "function": "ArcadeHighScore",
+          "source": "arcade/asm/optimized/life_core.s"
+        },
+        {
+          "function": "ArcadeHudRound",
+          "source": "arcade/asm/optimized/life_core.s"
+        },
+        {
+          "function": "ArcadeIntroStart",
+          "source": "arcade/asm/optimized/life_core.s"
+        },
+        {
+          "function": "ArcadeLifeScoreChanged",
+          "source": "arcade/asm/optimized/life_core.s"
+        },
+        {
+          "function": "ArcadeLifeLivesChanged",
+          "source": "arcade/asm/optimized/life_core.s"
+        },
+        {
+          "function": "ArcadeLifeInit",
+          "source": "arcade/asm/optimized/life_core.s"
+        },
+        {
+          "function": "ArcadePlayerHit",
+          "source": "arcade/asm/optimized/life_core.s"
+        },
+        {
+          "function": "ArcadeGameOverTextVisible",
+          "source": "arcade/asm/optimized/life_core.s"
+        },
+        {
+          "function": "ArcadeLifeFrame",
+          "source": "arcade/asm/optimized/life_core.s"
+        }
+      ]
+    },
+    {
+      "object": "progress_core.o",
+      "assembly": "arcade/asm/runtime/progress_core.s",
+      "original_source": "arcade/progress_core.c",
+      "original_source_sha256": "5e035e68f1e4dcb70efc2f142ff14248ffdfc2fcd691c2cddd7b3863e7388208",
+      "export_command": [
+        "avr-gcc",
+        "-mmcu=atmega644",
+        "-DF_CPU=28636360UL",
+        "-Os",
+        "-std=gnu99",
+        "-Wall",
+        "-Wextra",
+        "-g",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-toplevel-reorder",
+        "-I../../kernel",
+        "-I../generated",
+        "-Igenerated_kernel",
+        "-DVIDEO_MODE=13",
+        "-DEXTENDED_PALETTE=1",
+        "-DSCROLLING=0",
+        "-DINTRO_LOGO=0",
+        "-DDD_ARCADE_WORLD=1",
+        "-DVRAM_TILES_H=28",
+        "-DVRAM_TILES_V=36",
+        "-DSCREEN_TILES_V=25",
+        "-DFIRST_RENDER_LINE=26",
+        "-DSOUND_MIXER=3",
+        "-DNO_CHANNELS=1",
+        "-DCUSTOM_SOUND_MIXER=1",
+        "-DCUSTOM_MIXER_FILE=\"namco_mixer.s\"",
+        "-DAUDIO_OUT_HSYNC_CYCLES=196",
+        "-DAUDIO_OUT_VSYNC_CYCLES=196",
+        "-DDD_GAME_DIRECT_ACTORS",
+        "-DDD_GAME_FIXED_HUD",
+        "-DDD_GAME_BACKGROUND_ROCKS",
+        "-fno-common",
+        "-DDD_SOUND_COMPACT",
+        "-DDD_GAME_ROCKS",
+        "-DDD_GAME_COMBAT",
+        "-DDD_GAME_LIFE",
+        "-DDD_GAME_PROGRESS",
+        "-DDD_GAME_FRUIT",
+        "-DDD_GAME_HUD",
+        "-DDD_GAME_FRONTEND",
+        "-DMAX_SPRITES=1",
+        "-DDD_GAME_SPIRAM",
+        "-DDD_GAME_VRAM_TAIL_STATE",
+        "-DRAM_TILES_COUNT=63",
+        "-DSPRITE_RAM_TILES_COUNT=63",
+        "-DDD_GAME_PACKED_RAM",
+        "-DDD_GAME_ASM_CRITICAL",
+        "-DDD_GAME_ASM_TERRAIN",
+        "-DDD_GAME_FOOTER_SCENE",
+        "-DDD_GAME_ASM_VOICE",
+        "-DDD_GAME_ASM_CONTACT",
+        "-DDD_GAME_ASM_PLAYER",
+        "-DDD_GAME_LEAN_KERNEL",
+        "-DNO_FADER=1",
+        "-DDD_GAME_ASM_PITCH",
+        "-DDD_AUDIO_PACKED",
+        "-DDD_GAME_STATIC_BANKS",
+        "-DDD_GAME_ASM_ACTOR",
+        "-S",
+        "../progress_core.c",
+        "-o",
+        "/home/datastream/dev/uzebox-master/demos/DigDug/arcade/asm/runtime/progress_core.s"
+      ],
+      "hand_replacements": [
+        {
+          "function": "ArcadeProgressRespawn",
+          "source": "arcade/asm/optimized/progress_core.s"
+        },
+        {
+          "function": "ArcadeProgressInit",
+          "source": "arcade/asm/optimized/progress_core.s"
+        },
+        {
+          "function": "ArcadeBonusFrame",
+          "source": "arcade/asm/optimized/progress_core.s"
+        },
+        {
+          "function": "ArcadeDirtScore",
+          "source": "arcade/asm/optimized/progress_core.s"
+        },
+        {
+          "function": "ArcadeRoundTimers",
+          "source": "arcade/asm/optimized/progress_core.s"
+        },
+        {
+          "function": "ArcadeEscapeFrame",
+          "source": "arcade/asm/optimized/progress_core.s"
+        },
+        {
+          "function": "ArcadeRoundClear",
+          "source": "arcade/asm/optimized/progress_core.s"
+        },
+        {
+          "function": "ArcadeRoundWait",
+          "source": "arcade/asm/optimized/progress_core.s"
+        },
+        {
+          "function": "ArcadeLoadNextRound",
+          "source": "arcade/asm/optimized/progress_core.s"
+        }
+      ]
+    },
+    {
+      "object": "fruit_core.o",
+      "assembly": "arcade/asm/runtime/fruit_core.s",
+      "original_source": "arcade/fruit_core.c",
+      "original_source_sha256": "154d5a9e469067b9a72aad9d5e69b3f2741156189ed0bac3bd3102499105c716",
+      "export_command": [
+        "avr-gcc",
+        "-mmcu=atmega644",
+        "-DF_CPU=28636360UL",
+        "-Os",
+        "-std=gnu99",
+        "-Wall",
+        "-Wextra",
+        "-g",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-toplevel-reorder",
+        "-I../../kernel",
+        "-I../generated",
+        "-Igenerated_kernel",
+        "-DVIDEO_MODE=13",
+        "-DEXTENDED_PALETTE=1",
+        "-DSCROLLING=0",
+        "-DINTRO_LOGO=0",
+        "-DDD_ARCADE_WORLD=1",
+        "-DVRAM_TILES_H=28",
+        "-DVRAM_TILES_V=36",
+        "-DSCREEN_TILES_V=25",
+        "-DFIRST_RENDER_LINE=26",
+        "-DSOUND_MIXER=3",
+        "-DNO_CHANNELS=1",
+        "-DCUSTOM_SOUND_MIXER=1",
+        "-DCUSTOM_MIXER_FILE=\"namco_mixer.s\"",
+        "-DAUDIO_OUT_HSYNC_CYCLES=196",
+        "-DAUDIO_OUT_VSYNC_CYCLES=196",
+        "-DDD_GAME_DIRECT_ACTORS",
+        "-DDD_GAME_FIXED_HUD",
+        "-DDD_GAME_BACKGROUND_ROCKS",
+        "-fno-common",
+        "-DDD_SOUND_COMPACT",
+        "-DDD_GAME_ROCKS",
+        "-DDD_GAME_COMBAT",
+        "-DDD_GAME_LIFE",
+        "-DDD_GAME_PROGRESS",
+        "-DDD_GAME_FRUIT",
+        "-DDD_GAME_HUD",
+        "-DDD_GAME_FRONTEND",
+        "-DMAX_SPRITES=1",
+        "-DDD_GAME_SPIRAM",
+        "-DDD_GAME_VRAM_TAIL_STATE",
+        "-DRAM_TILES_COUNT=63",
+        "-DSPRITE_RAM_TILES_COUNT=63",
+        "-DDD_GAME_PACKED_RAM",
+        "-DDD_GAME_ASM_CRITICAL",
+        "-DDD_GAME_ASM_TERRAIN",
+        "-DDD_GAME_FOOTER_SCENE",
+        "-DDD_GAME_ASM_VOICE",
+        "-DDD_GAME_ASM_CONTACT",
+        "-DDD_GAME_ASM_PLAYER",
+        "-DDD_GAME_LEAN_KERNEL",
+        "-DNO_FADER=1",
+        "-DDD_GAME_ASM_PITCH",
+        "-DDD_AUDIO_PACKED",
+        "-DDD_GAME_STATIC_BANKS",
+        "-DDD_GAME_ASM_ACTOR",
+        "-S",
+        "../fruit_core.c",
+        "-o",
+        "/home/datastream/dev/uzebox-master/demos/DigDug/arcade/asm/runtime/fruit_core.s"
+      ],
+      "hand_replacements": [
+        {
+          "function": "ArcadeFruitIndex",
+          "source": "arcade/asm/optimized/fruit_core.s"
+        },
+        {
+          "function": "ArcadeFruitValue",
+          "source": "arcade/asm/optimized/fruit_core.s"
+        },
+        {
+          "function": "ArcadeFruitInit",
+          "source": "arcade/asm/optimized/fruit_core.s"
+        },
+        {
+          "function": "ArcadeFruitScore",
+          "source": "arcade/asm/optimized/fruit_core.s"
+        },
+        {
+          "function": "ArcadeFruitFrame",
+          "source": "arcade/asm/optimized/fruit_core.s"
+        }
+      ]
+    },
+    {
+      "object": "frontend_core.o",
+      "assembly": "arcade/asm/runtime/frontend_core.s",
+      "original_source": "arcade/frontend_core.c",
+      "original_source_sha256": "28f3efdce5225c051156ce451aaeb0283db5687057ec167b80f106f3df490675",
+      "export_command": [
+        "avr-gcc",
+        "-mmcu=atmega644",
+        "-DF_CPU=28636360UL",
+        "-Os",
+        "-std=gnu99",
+        "-Wall",
+        "-Wextra",
+        "-g",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-toplevel-reorder",
+        "-I../../kernel",
+        "-I../generated",
+        "-Igenerated_kernel",
+        "-DVIDEO_MODE=13",
+        "-DEXTENDED_PALETTE=1",
+        "-DSCROLLING=0",
+        "-DINTRO_LOGO=0",
+        "-DDD_ARCADE_WORLD=1",
+        "-DVRAM_TILES_H=28",
+        "-DVRAM_TILES_V=36",
+        "-DSCREEN_TILES_V=25",
+        "-DFIRST_RENDER_LINE=26",
+        "-DSOUND_MIXER=3",
+        "-DNO_CHANNELS=1",
+        "-DCUSTOM_SOUND_MIXER=1",
+        "-DCUSTOM_MIXER_FILE=\"namco_mixer.s\"",
+        "-DAUDIO_OUT_HSYNC_CYCLES=196",
+        "-DAUDIO_OUT_VSYNC_CYCLES=196",
+        "-DDD_GAME_DIRECT_ACTORS",
+        "-DDD_GAME_FIXED_HUD",
+        "-DDD_GAME_BACKGROUND_ROCKS",
+        "-fno-common",
+        "-DDD_SOUND_COMPACT",
+        "-DDD_GAME_ROCKS",
+        "-DDD_GAME_COMBAT",
+        "-DDD_GAME_LIFE",
+        "-DDD_GAME_PROGRESS",
+        "-DDD_GAME_FRUIT",
+        "-DDD_GAME_HUD",
+        "-DDD_GAME_FRONTEND",
+        "-DMAX_SPRITES=1",
+        "-DDD_GAME_SPIRAM",
+        "-DDD_GAME_VRAM_TAIL_STATE",
+        "-DRAM_TILES_COUNT=63",
+        "-DSPRITE_RAM_TILES_COUNT=63",
+        "-DDD_GAME_PACKED_RAM",
+        "-DDD_GAME_ASM_CRITICAL",
+        "-DDD_GAME_ASM_TERRAIN",
+        "-DDD_GAME_FOOTER_SCENE",
+        "-DDD_GAME_ASM_VOICE",
+        "-DDD_GAME_ASM_CONTACT",
+        "-DDD_GAME_ASM_PLAYER",
+        "-DDD_GAME_LEAN_KERNEL",
+        "-DNO_FADER=1",
+        "-DDD_GAME_ASM_PITCH",
+        "-DDD_AUDIO_PACKED",
+        "-DDD_GAME_STATIC_BANKS",
+        "-DDD_GAME_ASM_ACTOR",
+        "-S",
+        "../frontend_core.c",
+        "-o",
+        "/home/datastream/dev/uzebox-master/demos/DigDug/arcade/asm/runtime/frontend_core.s"
+      ],
+      "hand_replacements": [
+        {
+          "function": "ArcadeTitleInit",
+          "source": "arcade/asm/optimized/frontend_core.s"
+        },
+        {
+          "function": "ArcadeTitleTick",
+          "source": "arcade/asm/optimized/frontend_core.s"
+        },
+        {
+          "function": "ContinueText",
+          "source": "arcade/asm/optimized/frontend_core.s"
+        },
+        {
+          "function": "ContinueClock",
+          "source": "arcade/asm/optimized/frontend_core.s"
+        },
+        {
+          "function": "ArcadeContinueInit",
+          "source": "arcade/asm/optimized/frontend_core.s"
+        },
+        {
+          "function": "ArcadeContinueTick",
+          "source": "arcade/asm/optimized/frontend_core.s"
+        },
+        {
+          "function": "ArcadeDemoInit",
+          "source": "arcade/asm/optimized/frontend_core.s"
+        },
+        {
+          "function": "ArcadeDemoStep",
+          "source": "arcade/asm/optimized/frontend_core.s"
+        },
+        {
+          "function": "ArcadeDemoCommand",
+          "source": "arcade/asm/optimized/frontend_core.s"
+        },
+        {
+          "function": "ArcadeDemoFinished",
+          "source": "arcade/asm/optimized/frontend_core.s"
+        }
+      ]
+    },
+    {
+      "object": "tutorial_core.o",
+      "assembly": "arcade/asm/runtime/tutorial_core.s",
+      "original_source": "arcade/tutorial_core.c",
+      "original_source_sha256": "b47c5e6aa7a3395e77e867ff7862692ff1d00c2788295eb9949402efcdf78e48",
+      "export_command": [
+        "avr-gcc",
+        "-mmcu=atmega644",
+        "-DF_CPU=28636360UL",
+        "-Os",
+        "-std=gnu99",
+        "-Wall",
+        "-Wextra",
+        "-g",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-toplevel-reorder",
+        "-I../../kernel",
+        "-I../generated",
+        "-Igenerated_kernel",
+        "-DVIDEO_MODE=13",
+        "-DEXTENDED_PALETTE=1",
+        "-DSCROLLING=0",
+        "-DINTRO_LOGO=0",
+        "-DDD_ARCADE_WORLD=1",
+        "-DVRAM_TILES_H=28",
+        "-DVRAM_TILES_V=36",
+        "-DSCREEN_TILES_V=25",
+        "-DFIRST_RENDER_LINE=26",
+        "-DSOUND_MIXER=3",
+        "-DNO_CHANNELS=1",
+        "-DCUSTOM_SOUND_MIXER=1",
+        "-DCUSTOM_MIXER_FILE=\"namco_mixer.s\"",
+        "-DAUDIO_OUT_HSYNC_CYCLES=196",
+        "-DAUDIO_OUT_VSYNC_CYCLES=196",
+        "-DDD_GAME_DIRECT_ACTORS",
+        "-DDD_GAME_FIXED_HUD",
+        "-DDD_GAME_BACKGROUND_ROCKS",
+        "-fno-common",
+        "-DDD_SOUND_COMPACT",
+        "-DDD_GAME_ROCKS",
+        "-DDD_GAME_COMBAT",
+        "-DDD_GAME_LIFE",
+        "-DDD_GAME_PROGRESS",
+        "-DDD_GAME_FRUIT",
+        "-DDD_GAME_HUD",
+        "-DDD_GAME_FRONTEND",
+        "-DMAX_SPRITES=1",
+        "-DDD_GAME_SPIRAM",
+        "-DDD_GAME_VRAM_TAIL_STATE",
+        "-DRAM_TILES_COUNT=63",
+        "-DSPRITE_RAM_TILES_COUNT=63",
+        "-DDD_GAME_PACKED_RAM",
+        "-DDD_GAME_ASM_CRITICAL",
+        "-DDD_GAME_ASM_TERRAIN",
+        "-DDD_GAME_FOOTER_SCENE",
+        "-DDD_GAME_ASM_VOICE",
+        "-DDD_GAME_ASM_CONTACT",
+        "-DDD_GAME_ASM_PLAYER",
+        "-DDD_GAME_LEAN_KERNEL",
+        "-DNO_FADER=1",
+        "-DDD_GAME_ASM_PITCH",
+        "-DDD_AUDIO_PACKED",
+        "-DDD_GAME_STATIC_BANKS",
+        "-DDD_GAME_ASM_ACTOR",
+        "-S",
+        "../tutorial_core.c",
+        "-o",
+        "/home/datastream/dev/uzebox-master/demos/DigDug/arcade/asm/runtime/tutorial_core.s"
+      ],
+      "hand_replacements": [
+        {
+          "function": "ArcadeTutorialInit",
+          "source": "arcade/asm/optimized/tutorial_core.s"
+        },
+        {
+          "function": "ArcadeTutorialStep",
+          "source": "arcade/asm/optimized/tutorial_core.s"
+        }
+      ]
+    },
+    {
+      "object": "entrance_core.o",
+      "assembly": "arcade/asm/runtime/entrance_core.s",
+      "original_source": "arcade/entrance_core.c",
+      "original_source_sha256": "25255e76dcb5084521ddfcfea97ee708a3417392bc7e9b9c687b3879f8f6c750",
+      "export_command": [
+        "avr-gcc",
+        "-mmcu=atmega644",
+        "-DF_CPU=28636360UL",
+        "-Os",
+        "-std=gnu99",
+        "-Wall",
+        "-Wextra",
+        "-g",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-toplevel-reorder",
+        "-I../../kernel",
+        "-I../generated",
+        "-Igenerated_kernel",
+        "-DVIDEO_MODE=13",
+        "-DEXTENDED_PALETTE=1",
+        "-DSCROLLING=0",
+        "-DINTRO_LOGO=0",
+        "-DDD_ARCADE_WORLD=1",
+        "-DVRAM_TILES_H=28",
+        "-DVRAM_TILES_V=36",
+        "-DSCREEN_TILES_V=25",
+        "-DFIRST_RENDER_LINE=26",
+        "-DSOUND_MIXER=3",
+        "-DNO_CHANNELS=1",
+        "-DCUSTOM_SOUND_MIXER=1",
+        "-DCUSTOM_MIXER_FILE=\"namco_mixer.s\"",
+        "-DAUDIO_OUT_HSYNC_CYCLES=196",
+        "-DAUDIO_OUT_VSYNC_CYCLES=196",
+        "-DDD_GAME_DIRECT_ACTORS",
+        "-DDD_GAME_FIXED_HUD",
+        "-DDD_GAME_BACKGROUND_ROCKS",
+        "-fno-common",
+        "-DDD_SOUND_COMPACT",
+        "-DDD_GAME_ROCKS",
+        "-DDD_GAME_COMBAT",
+        "-DDD_GAME_LIFE",
+        "-DDD_GAME_PROGRESS",
+        "-DDD_GAME_FRUIT",
+        "-DDD_GAME_HUD",
+        "-DDD_GAME_FRONTEND",
+        "-DMAX_SPRITES=1",
+        "-DDD_GAME_SPIRAM",
+        "-DDD_GAME_VRAM_TAIL_STATE",
+        "-DRAM_TILES_COUNT=63",
+        "-DSPRITE_RAM_TILES_COUNT=63",
+        "-DDD_GAME_PACKED_RAM",
+        "-DDD_GAME_ASM_CRITICAL",
+        "-DDD_GAME_ASM_TERRAIN",
+        "-DDD_GAME_FOOTER_SCENE",
+        "-DDD_GAME_ASM_VOICE",
+        "-DDD_GAME_ASM_CONTACT",
+        "-DDD_GAME_ASM_PLAYER",
+        "-DDD_GAME_LEAN_KERNEL",
+        "-DNO_FADER=1",
+        "-DDD_GAME_ASM_PITCH",
+        "-DDD_AUDIO_PACKED",
+        "-DDD_GAME_STATIC_BANKS",
+        "-DDD_GAME_ASM_ACTOR",
+        "-S",
+        "../entrance_core.c",
+        "-o",
+        "/home/datastream/dev/uzebox-master/demos/DigDug/arcade/asm/runtime/entrance_core.s"
+      ],
+      "hand_replacements": [
+        {
+          "function": "Logo",
+          "source": "arcade/asm/optimized/entrance_fx.s"
+        },
+        {
+          "function": "ArcadeEntranceInit",
+          "source": "arcade/asm/optimized/entrance_fx.s"
+        },
+        {
+          "function": "ArcadeEntranceStep",
+          "source": "arcade/asm/optimized/entrance_fx.s"
+        }
+      ]
+    }
+  ],
+  "assembly_data_contracts": {
+    "arcade/generated/game_assets.inc": "fbbbefbbaa3f0ace5c935fd836c33b5d2247535b7fe28087b52f954037052d9e",
+    "arcade/generated/game_sprite_frames.inc": "384abda98492106d8faf85906bef58adb8fef922455bb8e3896e77050e2b09d4",
+    "arcade/generated/sound_rom.inc": "747ed2cc2c6036718ce62dc4c274050245ce7b0e9d0e41285830006ea2227dfa",
+    "data/graphics/maps/generated.inc": "30d63962de9480df2495cb25e082ff8197f0ca044f03712a67ca5f550ace75dc",
+    "data/graphics/graphics.inc": "b169c0b751f5a6ebff6ef5c005a69966f83e260e8e1e5791f4aef9c56e4f994b",
+    "arcade/game_core.h": "36ee570b62d098bbecabe8ae5aae025b7cacf88b8b22a3f1772b4fcf983b42ba",
+    "arcade/namco.h": "3ceb35329467801e5cc925a214167715127333f4845dc583199e175bd9eacacf",
+    "arcade/sound_driver.h": "5d5acb9962c9685b0f7d46b2ea1bd00b6cd346a7d1c336cb515e2a19150fd2e5",
+    "arcade/stage_cache.h": "29dc7256f725492cea868d2b07495be3dcd8166a775575b54849e188fd906e47"
+  },
+  "baseline_uze_sha256": "a7b619b03a4a37d49d12e8905c46ccd9eb01fc364084da4d1ef57e5f96603165",
+  "baseline_bit_identical_verified_before_hand_optimization": true,
+  "assembly_defines": {
+    "F_CPU": "28636360UL",
+    "VIDEO_MODE": "13",
+    "EXTENDED_PALETTE": "1",
+    "SCROLLING": "0",
+    "INTRO_LOGO": "0",
+    "DD_ARCADE_WORLD": "1",
+    "VRAM_TILES_H": "28",
+    "VRAM_TILES_V": "36",
+    "SCREEN_TILES_V": "25",
+    "FIRST_RENDER_LINE": "34",
+    "SOUND_MIXER": "3",
+    "NO_CHANNELS": "1",
+    "CUSTOM_SOUND_MIXER": "1",
+    "CUSTOM_MIXER_FILE": "\"namco_mixer.s\"",
+    "AUDIO_OUT_HSYNC_CYCLES": "225",
+    "AUDIO_OUT_VSYNC_CYCLES": "225",
+    "DD_GAME_DIRECT_ACTORS": "1",
+    "DD_GAME_FIXED_HUD": "1",
+    "DD_GAME_BACKGROUND_ROCKS": "1",
+    "DD_SOUND_COMPACT": "1",
+    "DD_GAME_ROCKS": "1",
+    "DD_GAME_COMBAT": "1",
+    "DD_GAME_LIFE": "1",
+    "DD_GAME_PROGRESS": "1",
+    "DD_GAME_FRUIT": "1",
+    "DD_GAME_HUD": "1",
+    "DD_GAME_FRONTEND": "1",
+    "MAX_SPRITES": "1",
+    "DD_GAME_SPIRAM": "1",
+    "DD_GAME_VRAM_TAIL_STATE": "1",
+    "RAM_TILES_COUNT": "63",
+    "SPRITE_RAM_TILES_COUNT": "63",
+    "DD_GAME_PACKED_RAM": "1",
+    "DD_GAME_ASM_CRITICAL": "1",
+    "DD_GAME_ASM_TERRAIN": "1",
+    "DD_GAME_FOOTER_SCENE": "1",
+    "DD_GAME_ASM_VOICE": "1",
+    "DD_GAME_ASM_CONTACT": "1",
+    "DD_GAME_ASM_PLAYER": "1",
+    "DD_GAME_LEAN_KERNEL": "1",
+    "NO_FADER": "1",
+    "DD_GAME_ASM_PITCH": "1",
+    "DD_AUDIO_PACKED": "1",
+    "DD_GAME_STATIC_BANKS": "1",
+    "DD_GAME_ASM_ACTOR": "1",
+    "DD_GAME_UZENET": "1"
+  },
+  "assembly_header_contracts": {
+    "kernel/defines.h": "4b39e30371a91e08231df1785dd71dc4369b296d9ad95a4e043f1512e67bc71a",
+    "kernel/videoMode13/videoMode13.def.h": "abb8a2b85dbda801a113e7e6638fefd3db3bcff1d131cdf82a22f17926ff20c4"
+  }
+}

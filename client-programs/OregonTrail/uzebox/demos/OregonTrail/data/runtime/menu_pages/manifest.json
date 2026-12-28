@@ -1,0 +1,73 @@
+{
+  "source": "Unmodified original Virtu input-only capture of supplied disks, MENU static information pages",
+  "capture_manifest_sha256": "eeeb7a69e6b41c8412208ae78a5bd1d34bb25372a1a74fc5d4dbfcbd7a3ca1e7",
+  "guest_code_ram_rng_core_patches": false,
+  "pages": [
+    {
+      "name": "learn_1",
+      "frame": 1200,
+      "ram_sha256": "3f318030605920ade98b734001c08583f2e70d859c85d90301629ad19865d49a",
+      "hgr_sha256": "72f974e67c9b67de7adfe76a1182598dd544f1ccadcb077e883ba06f6cefcba6"
+    },
+    {
+      "name": "learn_2",
+      "frame": 1800,
+      "ram_sha256": "41023fc7afd644834fbb6d0568ca33d163d4ebd90533f81b6c22899a9bde944c",
+      "hgr_sha256": "a608418dafdc52b3d1a199fea637d80bc14358f781de8553d2ca2a70f6f4fa89"
+    },
+    {
+      "name": "learn_3",
+      "frame": 2400,
+      "ram_sha256": "a147c5df7805006badd93201dcf91c135c81f2c6364a459f0cae76a23f67ffc2",
+      "hgr_sha256": "dabe77a7063ffba05978ebad09db3e5f1fcc23bac932ea737455a5d4a6d0b450"
+    },
+    {
+      "name": "learn_4",
+      "frame": 3000,
+      "ram_sha256": "186ed7513ef59e6f76657b7197bfd91235a54769e6e75cd75db86d42abf23167",
+      "hgr_sha256": "e70ea5faa2dc294a846598df03a4d2bb9ef60900b4a128f15afd36f7b1498e1d"
+    },
+    {
+      "name": "learn_5",
+      "frame": 3600,
+      "ram_sha256": "81d787916ebcbc9dd59c38d4dc30087142f89468e3bb155a2a02c941ac9814d2",
+      "hgr_sha256": "b9c4cd888f75e9680f024593f032fec81d3319c78b040ce5b5981b43180f455d"
+    },
+    {
+      "name": "learn_6",
+      "frame": 4200,
+      "ram_sha256": "b114443d54b9b50be7f8322c04d9743953e08d079f7c0826ab90efbb4bec134c",
+      "hgr_sha256": "486e62371ed254cb583a1ab0fda6cdc5c6f79f3fc5682ac51e225f21650a294e"
+    },
+    {
+      "name": "learn_7",
+      "frame": 4800,
+      "ram_sha256": "271b0a033064d945b44e9d24b8ae8b7baf666e50e970606a167d754478e67a89",
+      "hgr_sha256": "3b867b6337596d9ed089ac06c82f758fa513de01828c08bb4d5098a6521451e0"
+    },
+    {
+      "name": "points_health",
+      "frame": 6600,
+      "ram_sha256": "ce52ec426ac8d0c7972792f7dca776c9b3a74a9c081cbfd8555ce111d91a9228",
+      "hgr_sha256": "ebe95497fc55afcee133bcdce44f406a719c44653edafa8b86c1a5921af1166c"
+    },
+    {
+      "name": "points_resources",
+      "frame": 7200,
+      "ram_sha256": "6c9e4df525857d18b4899d769814de573e6a44fe9a4bcc8731c61e717aa3a215",
+      "hgr_sha256": "d17542fd5da6b23ed3026c16ec55327f9fe303f6aacbb20e07f2f0f206463990"
+    },
+    {
+      "name": "points_occupation",
+      "frame": 7800,
+      "ram_sha256": "b798e639aa2b04b653e06ab121c5a11e69fe5b851c94e60891635c999279e2d3",
+      "hgr_sha256": "af12fb5f74a53c722f02aef64f9779c3f98b514e42cba77599bef886ceee5d8a"
+    },
+    {
+      "name": "occupation_info",
+      "frame": 9360,
+      "ram_sha256": "6731e342af8488d29ee12e24617119cfbb98766d1ad0b28ef35881499de4d356",
+      "hgr_sha256": "8d2d0e64c892d1cd22b463dafc5c42925269e695cf3da667f3b73a12b55dde0d"
+    }
+  ]
+}

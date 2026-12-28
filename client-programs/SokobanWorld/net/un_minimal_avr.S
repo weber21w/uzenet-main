@@ -11,8 +11,21 @@
 #ifndef UN_MINIMAL_BRANCH_GUARDS
 #define UN_MINIMAL_BRANCH_GUARDS 0
 #endif
+#ifndef UN_MINIMAL_BAUD_SWITCH
+#define UN_MINIMAL_BAUD_SWITCH 1
+#endif
+#ifndef UN_MINIMAL_SNAPSHOT_RX
+#define UN_MINIMAL_SNAPSHOT_RX 1
+#endif
+#ifndef UN_MINIMAL_CANCEL_RX
+#define UN_MINIMAL_CANCEL_RX 1
+#endif
 #define UM_RETRY_ZERO .Lretry_zero
+#if UN_MINIMAL_STREAM_EXTENSIONS || UN_MINIMAL_BRANCH_GUARDS || UN_MINIMAL_BAUD_SWITCH
 #define UM_REPLY_ZERO .Lreply_zero
+#else
+#define UM_REPLY_ZERO .Lrx_zero
+#endif
 #define COUNT 26
 #define FLAGS 27
 #define TX 28
@@ -556,6 +569,7 @@ um_byte:
     ldd r24,Z+PHASE
     cpi r24,6
     brne .Lrx_zero
+#if UN_MINIMAL_CANCEL_RX
     cpi r19,0x85
     brne .Lnot_cancel_reply
     cpi r18,2
@@ -572,6 +586,7 @@ um_byte:
     std Z+TAG,r1
     rjmp .Lrx_result
 .Lnot_cancel_reply:
+#endif
 #if UN_MINIMAL_STREAM_EXTENSIONS
     cpi r19,0xb3
     brne .Lnot_input_event
@@ -600,12 +615,13 @@ um_byte:
     rjmp .Lrx_zero
 .Lnot_push_event:
 #endif
-#if UN_MINIMAL_STREAM_EXTENSIONS
     cpi r19,0xb0
     brne 2f
     cpi r18,5
     brsh .Lrx_result
-2:  cpi r19,0xb2
+2:
+#if UN_MINIMAL_SNAPSHOT_RX
+    cpi r19,0xb2
     brne 3f
     cpi r18,3
     breq .Lrx_result
@@ -618,10 +634,13 @@ um_byte:
     cpi r18,25
     breq .Lrx_result
     rjmp .Lrx_zero
-3:
 #endif
-    cpi r19,0xb1
-    brne .Lreply_zero
+3:  cpi r19,0xb1
+#if UN_MINIMAL_BAUD_SWITCH
+    brne .Lcheck_baud
+#else
+    brne UM_REPLY_ZERO
+#endif
     cpi r18,3
     brlo UM_REPLY_ZERO
     ldd r24,Z+PENDING
@@ -635,9 +654,11 @@ um_byte:
 .Lrx_result:
     mov r24,r18
     ret
+#if UN_MINIMAL_STREAM_EXTENSIONS || UN_MINIMAL_BRANCH_GUARDS || UN_MINIMAL_BAUD_SWITCH
 .Lreply_zero:
     rjmp .Lrx_zero
-#if UN_MINIMAL_STREAM_EXTENSIONS
+#endif
+#if UN_MINIMAL_BAUD_SWITCH
 .Lcheck_baud:
     cpi r19,0x89
     brne .Lcheck_baud_err

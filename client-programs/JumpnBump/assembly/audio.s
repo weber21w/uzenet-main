@@ -893,46 +893,6 @@ jnb_sfx_off:
 	.word	-20794
 	.word	-17814
 	.word	-14618
-	.section	.progmem.data.jnb_ad4_steps,"a",@progbits
-	.type	jnb_ad4_steps, @object
-	.size	jnb_ad4_steps, 16
-jnb_ad4_steps:
-	.byte	1
-	.byte	2
-	.byte	3
-	.byte	4
-	.byte	6
-	.byte	9
-	.byte	13
-	.byte	18
-	.byte	25
-	.byte	35
-	.byte	49
-	.byte	68
-	.byte	88
-	.byte	106
-	.byte	120
-	.byte	127
-	.section	.progmem.data.jnb_ad4_adj,"a",@progbits
-	.type	jnb_ad4_adj, @object
-	.size	jnb_ad4_adj, 8
-jnb_ad4_adj:
-	.byte	-1
-	.byte	-1
-	.byte	-1
-	.byte	0
-	.byte	1
-	.byte	2
-	.byte	3
-	.byte	4
-	.section	.progmem.data.jnb_strip_src,"a",@progbits
-	.type	jnb_strip_src, @object
-	.size	jnb_strip_src, 8
-jnb_strip_src:
-	.word	3520
-	.word	5632
-	.word	7040
-	.word	22528
 	.section	.progmem.data.jnb_magic,"a",@progbits
 	.type	jnb_magic, @object
 	.size	jnb_magic, 8
@@ -958,6 +918,11 @@ jnb_magic:
 	.size	effect_request, 1
 effect_request:
 	.byte	-1
+	.section	.data.effect_gain,"aw",@progbits
+	.type	effect_gain, @object
+	.size	effect_gain, 1
+effect_gain:
+	.byte	96
 	.section	.data.song_request,"aw",@progbits
 	.type	song_request, @object
 	.size	song_request, 1
@@ -968,6 +933,31 @@ song_request:
 	.size	service_busy, 1
 service_busy:
 	.zero	1
+	.section	.bss.sfx_active,"aw",@nobits
+	.type	sfx_active, @object
+	.size	sfx_active, 1
+sfx_active:
+	.zero	1
+	.section	.text.ring_fill,"ax",@progbits
+	.type	ring_fill, @function
+ring_fill:
+/* prologue: function */
+/* frame size = 0 */
+/* stack size = 0 */
+.L__stack_usage = 0
+	add r22,r24
+.L2:
+	mov r30,r24
+	ldi r31,0
+	subi r30,lo8(-(jnb_audio_ring))
+	sbci r31,hi8(-(jnb_audio_ring))
+	st Z,r20
+	subi r24,lo8(-(1))
+	cpse r24,r22
+	rjmp .L2
+/* epilogue start */
+	ret
+	.size	ring_fill, .-ring_fill
 	.section	.text.load_state,"ax",@progbits
 	.type	load_state, @function
 load_state:
@@ -975,7 +965,7 @@ load_state:
 /* frame size = 0 */
 /* stack size = 0 */
 .L__stack_usage = 0
-	ldi r18,lo8(16)
+	ldi r18,lo8(14)
 	ldi r19,0
 	movw r20,r24
 	ldi r22,0
@@ -992,7 +982,7 @@ save_state:
 /* frame size = 0 */
 /* stack size = 0 */
 .L__stack_usage = 0
-	ldi r18,lo8(16)
+	ldi r18,lo8(14)
 	ldi r19,0
 	movw r20,r24
 	ldi r22,0
@@ -1004,17 +994,20 @@ save_state:
 	.size	save_state, .-save_state
 	.section	.progmem.data.jnb_apu_start,"a",@progbits
 	.type	jnb_apu_start, @object
-	.size	jnb_apu_start, 34
+	.size	jnb_apu_start, 40
 jnb_apu_start:
-	.byte	-90
+	.byte	-91
 	.byte	120
+	.byte	0
+	.byte	5
 	.byte	24
+	.byte	0
 	.byte	4
 	.byte	2
-	.byte	2
+	.byte	0
 	.byte	1
-	.byte	-69
-	.byte	30
+	.byte	0
+	.byte	0
 	.byte	0
 	.byte	0
 	.byte	0
@@ -1033,9 +1026,12 @@ jnb_apu_start:
 	.byte	0
 	.byte	0
 	.byte	0
-	.byte	-90
+	.byte	-91
 	.byte	121
+	.byte	0
+	.byte	5
 	.byte	12
+	.byte	0
 	.byte	17
 	.byte	7
 	.byte	0
@@ -1050,15 +1046,29 @@ jnb_cp_open:
 	.byte	0
 	.byte	8
 	.byte	0
-	.byte	-100
-	.byte	70
-	.byte	2
+	.byte	-1
+	.byte	-1
+	.byte	26
 	.byte	0
+	.byte	1
+	.byte	4
+	.byte	14
+	.byte	0
+	.byte	-67
+	.section	.progmem.data.jnb_pa7_gate,"a",@progbits
+	.type	jnb_pa7_gate, @object
+	.size	jnb_pa7_gate, 10
+jnb_pa7_gate:
+	.byte	-91
+	.byte	21
+	.byte	0
+	.byte	5
+	.byte	4
 	.byte	0
 	.byte	0
 	.byte	8
 	.byte	0
-	.byte	-105
+	.byte	0
 	.section	.progmem.data.jnb_fslot_hdr,"a",@progbits
 	.type	jnb_fslot_hdr, @object
 	.size	jnb_fslot_hdr, 6
@@ -1104,12 +1114,11 @@ jnb_fw_hdr:
 	.byte	2
 	.section	.progmem.data.jnb_apu_ren,"a",@progbits
 	.type	jnb_apu_ren, @object
-	.size	jnb_apu_ren, 7
+	.size	jnb_apu_ren, 6
 jnb_apu_ren:
 	.byte	-90
 	.byte	122
 	.byte	4
-	.byte	46
 	.byte	0
 	.byte	-1
 	.byte	0
@@ -1122,11 +1131,14 @@ jnb_cp_exit:
 	.byte	0
 	.section	.progmem.data.jnb_song_hdr,"a",@progbits
 	.type	jnb_song_hdr, @object
-	.size	jnb_song_hdr, 5
+	.size	jnb_song_hdr, 8
 jnb_song_hdr:
-	.byte	-90
+	.byte	-91
 	.byte	121
+	.byte	0
+	.byte	5
 	.byte	6
+	.byte	0
 	.byte	18
 	.byte	4
 	.section	.progmem.data.jnb_mod_tail,"a",@progbits
@@ -1136,61 +1148,41 @@ jnb_mod_tail:
 	.byte	1
 	.byte	-1
 	.byte	0
-	.section	.text.ring_free,"ax",@progbits
-	.type	ring_free, @function
-ring_free:
+	.section	.text.cp_pa7,"ax",@progbits
+	.type	cp_pa7, @function
+cp_pa7:
 /* prologue: function */
 /* frame size = 0 */
 /* stack size = 0 */
 .L__stack_usage = 0
-	in r24,0x1e
-	lds r25,jnb_audio_write
-	subi r24,lo8(-(-1))
-	sub r24,r25
-/* epilogue start */
-	ret
-	.size	ring_free, .-ring_free
-	.section	.text.cp_vsync8,"ax",@progbits
-	.type	cp_vsync8, @function
-cp_vsync8:
-	push r28
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 1 */
-.L__stack_usage = 1
-	in r28,__SREG__
-/* #APP */
- ;  50 "/home/datastream/toolchains/avr-gcc-7.3/avr/include/util/atomic.h" 1
-	cli
- ;  0 "" 2
-/* #NOAPP */
-	call GetVsyncCounter
-	out __SREG__,r28
-/* epilogue start */
-	pop r28
-	ret
-	.size	cp_vsync8, .-cp_vsync8
-	.section	.text.cp_putc,"ax",@progbits
-	.type	cp_putc, @function
-cp_putc:
-	push r28
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 1 */
-.L__stack_usage = 1
-	mov r28,r24
-.L6:
-	mov r24,r28
-	call um_write
+	cbi 0x2,7
 	tst r24
-	breq .L6
-/* epilogue start */
-	pop r28
+	breq .L7
+	sbi 0x1,7
 	ret
-	.size	cp_putc, .-cp_putc
-	.section	.text.cp_put_P,"ax",@progbits
-	.type	cp_put_P, @function
-cp_put_P:
+.L7:
+	cbi 0x1,7
+/* epilogue start */
+	ret
+	.size	cp_pa7, .-cp_pa7
+	.section	.text.cp_tx,"ax",@progbits
+	.type	cp_tx, @function
+cp_tx:
+/* prologue: function */
+/* frame size = 0 */
+/* stack size = 0 */
+.L__stack_usage = 0
+.L10:
+	lds r25,192
+	sbrs r25,5
+	rjmp .L10
+	sts 198,r24
+/* epilogue start */
+	ret
+	.size	cp_tx, .-cp_tx
+	.section	.text.cp_tx_P,"ax",@progbits
+	.type	cp_tx_P, @function
+cp_tx_P:
 	push r16
 	push r17
 	push r28
@@ -1200,30 +1192,30 @@ cp_put_P:
 .L__stack_usage = 3
 	mov r28,r22
 	movw r16,r24
-.L10:
+.L14:
 	subi r28,1
-	brcc .L11
+	brcc .L15
 /* epilogue start */
 	pop r28
 	pop r17
 	pop r16
 	ret
-.L11:
+.L15:
 	movw r30,r16
 /* #APP */
- ;  118 "../audio/JnbAudio.c" 1
+ ;  125 "../audio/JnbAudio.c" 1
 	lpm r24, Z
 	
  ;  0 "" 2
 /* #NOAPP */
-	rcall cp_putc
+	rcall cp_tx
 	subi r16,-1
 	sbci r17,-1
-	rjmp .L10
-	.size	cp_put_P, .-cp_put_P
-	.section	.text.cp_put_page,"ax",@progbits
-	.type	cp_put_page, @function
-cp_put_page:
+	rjmp .L14
+	.size	cp_tx_P, .-cp_tx_P
+	.section	.text.cp_tx_page,"ax",@progbits
+	.type	cp_tx_page, @function
+cp_tx_page:
 	push r28
 	push r29
 /* prologue: function */
@@ -1233,61 +1225,66 @@ cp_put_page:
 	mov r29,r24
 	mov r28,r25
 	ldi r24,0
-	rcall cp_putc
+	rcall cp_tx
 	mov r24,r29
-	rcall cp_putc
+	rcall cp_tx
 	mov r24,r28
-	rcall cp_putc
+	rcall cp_tx
 	ldi r24,0
-	rcall cp_putc
+	rcall cp_tx
 /* epilogue start */
 	pop r29
 	pop r28
 	ret
-	.size	cp_put_page, .-cp_put_page
-	.section	.text.cp_getc,"ax",@progbits
-	.type	cp_getc, @function
-cp_getc:
+	.size	cp_tx_page, .-cp_tx_page
+	.section	.text.cp_rx_boot,"ax",@progbits
+	.type	cp_rx_boot, @function
+cp_rx_boot:
 	push r28
 /* prologue: function */
 /* frame size = 0 */
 /* stack size = 1 */
 .L__stack_usage = 1
-	rcall cp_vsync8
+	call GetVsyncCounter
 	mov r28,r24
-.L15:
-	call UartReadChar
-	sbrs r25,7
-	rjmp .L13
-	rcall cp_vsync8
+.L20:
+	call GetVsyncCounter
 	sub r24,r28
-	cpi r24,lo8(30)
-	brlo .L15
+	cpi r24,lo8(45)
+	brlo .L22
 	ldi r24,lo8(-1)
 	ldi r25,lo8(-1)
-.L13:
+.L17:
 /* epilogue start */
 	pop r28
 	ret
-	.size	cp_getc, .-cp_getc
-	.section	.text.cp_reset_ad,"ax",@progbits
-	.type	cp_reset_ad, @function
-cp_reset_ad:
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 0 */
-.L__stack_usage = 0
-	movw r30,r24
-	ldi r24,lo8(-128)
-	st Z,r24
-	std Z+1,__zero_reg__
-	std Z+2,r24
-	std Z+5,__zero_reg__
-	std Z+6,__zero_reg__
-	sts jnb_audio_decode_state,__zero_reg__
-/* epilogue start */
-	ret
-	.size	cp_reset_ad, .-cp_reset_ad
+.L22:
+	lds r24,192
+	sbrc r24,7
+	rjmp .L19
+	call JnbPrepLinesLeft
+	cpi r24,lo8(16)
+	brsh .L20
+	ldi r24,0
+	rcall cp_pa7
+	ldi r24,0
+.L21:
+	lds r25,192
+	sbrc r25,7
+	rjmp .L19
+	subi r24,lo8(-(-1))
+	brne .L21
+	ldi r24,lo8(1)
+	ldi r25,0
+	call WaitVsync
+	ldi r24,lo8(1)
+	rcall cp_pa7
+	rjmp .L20
+.L19:
+	lds r24,198
+	ldi r25,0
+	rjmp .L17
+	.size	cp_rx_boot, .-cp_rx_boot
 	.section	.text.cp_enter_at,"ax",@progbits
 	.type	cp_enter_at, @function
 cp_enter_at:
@@ -1296,143 +1293,145 @@ cp_enter_at:
 /* frame size = 0 */
 /* stack size = 1 */
 .L__stack_usage = 1
-	ldi r24,lo8(23)
-	call JnbNetSetBaud
-	ldi r22,lo8(3)
-	ldi r24,lo8(jnb_cp_exit)
-	ldi r25,hi8(jnb_cp_exit)
-	rcall cp_put_P
-	ldi r24,lo8(2)
-	ldi r25,0
-	call WaitVsync
+	sts 193,__zero_reg__
+	cbi 0xb,1
+	sbi 0xa,1
+	ldi r24,lo8(-27)
+	ldi r25,lo8(83)
+/* #APP */
+ ;  105 "/home/datastream/toolchains/avr-gcc-7.3/avr/include/util/delay_basic.h" 1
+	1: sbiw r24,1
+	brne 1b
+ ;  0 "" 2
+/* #NOAPP */
 	ldi r24,0
 	call JnbNetSetBaud
+	out 0x2b,__zero_reg__
+	ldi r24,lo8(1)
+	ldi r25,0
+	call WaitVsync
 	ldi r24,lo8(24)
 	sts 193,r24
 	ldi r22,lo8(15)
 	ldi r24,lo8(jnb_cp_open)
 	ldi r25,hi8(jnb_cp_open)
-	rcall cp_put_P
-.L39:
+	rcall cp_tx_P
+.L40:
 	ldi r28,0
-.L22:
-	rcall cp_getc
+.L30:
+	rcall cp_rx_boot
 	sbrc r25,7
-	rjmp .L19
-	cpi r24,lo8(129)
-	breq .L20
-.L24:
-	ldi r28,lo8(1)
-	cpi r24,lo8(166)
-	brne .L39
-	rjmp .L22
-.L20:
+	rjmp .L33
+	cpi r24,lo8(-127)
+	brne .L28
 	tst r28
-	breq .L24
-.L23:
-	ldi r24,lo8(2)
+	breq .L28
+	rcall cp_rx_boot
+.L27:
+	ldi r24,0
+	rcall cp_pa7
+	tst r28
+	breq .L31
+	ldi r24,lo8(1)
 	ldi r25,0
 	call WaitVsync
-	ldi r24,lo8(23)
-	call JnbNetSetBaud
 	ldi r24,lo8(1)
-.L18:
+	call JnbNetSetBaud
+	ldi r22,lo8(10)
+	ldi r24,lo8(jnb_pa7_gate)
+	ldi r25,hi8(jnb_pa7_gate)
+	rcall cp_tx_P
+.L26:
+	mov r24,r28
 /* epilogue start */
 	pop r28
 	ret
-.L19:
-	ldi r22,lo8(15)
-	ldi r24,lo8(jnb_cp_open)
-	ldi r25,hi8(jnb_cp_open)
-	rcall cp_put_P
-.L40:
-	ldi r28,0
-.L29:
-	rcall cp_getc
-	sbrc r25,7
-	rjmp .L25
-	cpi r24,lo8(129)
-	brne .L26
-	cpse r28,__zero_reg__
-	rjmp .L23
-.L26:
+.L28:
 	ldi r28,lo8(1)
-	cpi r24,lo8(166)
+	cpi r24,lo8(-90)
 	brne .L40
-	rjmp .L29
-.L25:
+	rjmp .L30
+.L33:
+	ldi r28,0
+	rjmp .L27
+.L31:
 	sts 193,__zero_reg__
-	ldi r24,0
-	rjmp .L18
+	rjmp .L26
 	.size	cp_enter_at, .-cp_enter_at
-	.section	.text.unlikely.cp_recv_a5,"ax",@progbits
-	.type	cp_recv_a5, @function
-cp_recv_a5:
-	push r14
-	push r15
+	.section	.text.unlikely.cp_read_n,"ax",@progbits
+	.type	cp_read_n, @function
+cp_read_n:
 	push r16
 	push r17
 	push r28
-	push r29
 /* prologue: function */
 /* frame size = 0 */
-/* stack size = 6 */
-.L__stack_usage = 6
-	mov r29,r24
-.L44:
-	rcall cp_getc
-	sbrs r25,7
-	rjmp .L42
-.L61:
-	ldi r24,0
-	rjmp .L41
-.L42:
-	cpi r24,lo8(-91)
-	brne .L44
+/* stack size = 3 */
+.L__stack_usage = 3
+	mov r28,r24
 	ldi r16,lo8(rcproam_vm_ram_tiles+768)
 	ldi r17,hi8(rcproam_vm_ram_tiles+768)
-	movw r14,r16
-	ldi r28,lo8(6)
-.L45:
-	subi r28,lo8(-(-1))
-	brne .L47
-	lds r24,rcproam_vm_ram_tiles+772
-	cpse r24,__zero_reg__
-	rjmp .L61
-	lds r15,rcproam_vm_ram_tiles+768
-	lds r28,rcproam_vm_ram_tiles+771
-	lds r24,rcproam_vm_ram_tiles+770
-	sbrs r24,2
-	subi r28,lo8(-(1))
-.L51:
+.L42:
 	cpse r28,__zero_reg__
-	rjmp .L52
+	rjmp .L44
 	ldi r24,lo8(1)
-	cpse r15,r29
-	rjmp .L61
 .L41:
 /* epilogue start */
-	in r28,__SP_L__
-	in r29,__SP_H__
-	ldi r30, lo8(6)
-	jmp __epilogue_restores__ + ((18 - 6) * 2)
-.L47:
-	rcall cp_getc
-	sbrc r25,7
-	rjmp .L61
-	movw r30,r14
-	st Z+,r24
-	movw r14,r30
-	rjmp .L45
-.L52:
-	rcall cp_getc
+	pop r28
+	pop r17
+	pop r16
+	ret
+.L44:
+	rcall cp_rx_boot
 	subi r28,lo8(-(-1))
 	sbrc r25,7
-	rjmp .L61
+	rjmp .L45
 	movw r30,r16
 	st Z+,r24
 	movw r16,r30
-	rjmp .L51
+	rjmp .L42
+.L45:
+	ldi r24,0
+	rjmp .L41
+	.size	cp_read_n, .-cp_read_n
+	.section	.text.unlikely.cp_recv_a5,"ax",@progbits
+	.type	cp_recv_a5, @function
+cp_recv_a5:
+	push r28
+/* prologue: function */
+/* frame size = 0 */
+/* stack size = 1 */
+.L__stack_usage = 1
+	mov r28,r24
+	ldi r24,lo8(1)
+	rcall cp_pa7
+.L49:
+	rcall cp_rx_boot
+	sbrs r25,7
+	rjmp .L47
+.L50:
+	ldi r28,0
+.L48:
+	ldi r24,0
+	rcall cp_pa7
+	mov r24,r28
+/* epilogue start */
+	pop r28
+	ret
+.L47:
+	cpi r24,lo8(-91)
+	brne .L49
+	ldi r24,lo8(5)
+	rcall cp_read_n
+	tst r24
+	breq .L50
+	lds r24,rcproam_vm_ram_tiles+768
+	cpse r24,r28
+	rjmp .L50
+	lds r24,rcproam_vm_ram_tiles+771
+	rcall cp_read_n
+	mov r28,r24
+	rjmp .L48
 	.size	cp_recv_a5, .-cp_recv_a5
 	.section	.text.unlikely.cp_send_fslot,"ax",@progbits
 	.type	cp_send_fslot, @function
@@ -1446,13 +1445,13 @@ cp_send_fslot:
 	ldi r22,lo8(6)
 	ldi r24,lo8(jnb_fslot_hdr)
 	ldi r25,hi8(jnb_fslot_hdr)
-	rcall cp_put_P
+	rcall cp_tx_P
 	mov r24,r28
-	rcall cp_putc
+	rcall cp_tx
 	ldi r22,lo8(19)
 	ldi r24,lo8(jnb_fslot_tail)
 	ldi r25,hi8(jnb_fslot_tail)
-	rcall cp_put_P
+	rcall cp_tx_P
 /* epilogue start */
 	pop r28
 	ret
@@ -1468,238 +1467,105 @@ cp_poll_tx:
 /* frame size = 0 */
 /* stack size = 4 */
 .L__stack_usage = 4
+	lds r19,uart_tx_head
+	lds r18,uart_tx_tail
+	cpse r19,r18
+	rjmp .L56
 	movw r28,r24
-	lds r17,uart_tx_tail
-	lds r24,uart_tx_head
-	subi r17,lo8(-(-1))
-	sub r17,r24
-	andi r17,lo8(63)
-	rcall cp_vsync8
+	call GetVsyncCounter
 	mov r16,r24
-	ldd r24,Y+5
+	ldd r24,Y+2
 	tst r24
-	breq .L64
-	ldd r24,Y+6
+	breq .L59
+	ldd r24,Y+3
 	mov r25,r16
 	sub r25,r24
-	cpi r25,lo8(12)
-	brlo .L64
-	std Y+5,__zero_reg__
+	cpi r25,lo8(4)
+	brlo .L59
+	std Y+2,__zero_reg__
 	sts jnb_audio_decode_state,__zero_reg__
-.L64:
-	ldd r24,Y+9
+.L59:
+	ldd r24,Y+6
 	tst r24
-	breq .L65
-	cpi r17,lo8(44)
-	brlo .L63
-	ldi r22,lo8(34)
+	breq .L60
+	ldi r22,lo8(40)
 	ldi r24,lo8(jnb_apu_start)
 	ldi r25,hi8(jnb_apu_start)
-	rcall cp_put_P
-	ldd r24,Y+14
-	ldd r25,Y+15
-	rcall cp_put_page
-	ldd r24,Y+3
-	rcall cp_putc
+	rcall cp_tx_P
+	ldd r24,Y+12
+	ldd r25,Y+13
+	rcall cp_tx_page
+	ld r24,Y
+	rcall cp_tx
 	ldi r22,lo8(3)
 	ldi r24,lo8(jnb_mod_tail)
 	ldi r25,hi8(jnb_mod_tail)
-	rcall cp_put_P
-	std Y+9,__zero_reg__
-.L63:
+	rcall cp_tx_P
+	std Y+6,__zero_reg__
+.L56:
 /* epilogue start */
 	pop r29
 	pop r28
 	pop r17
 	pop r16
 	ret
-.L65:
+.L60:
 	lds r24,song_request
 	cpi r24,lo8(3)
-	brsh .L68
-	cpi r17,lo8(10)
-	brlo .L63
+	brsh .L61
 	lds r24,song_request
-	ldd r25,Y+3
+	ld r25,Y
 	cp r25,r24
-	breq .L70
+	breq .L62
 	lds r24,song_request
-	std Y+3,r24
-	ldi r22,lo8(5)
+	st Y,r24
+	ldi r22,lo8(8)
 	ldi r24,lo8(jnb_song_hdr)
 	ldi r25,hi8(jnb_song_hdr)
-	rcall cp_put_P
-	ldd r24,Y+3
-	rcall cp_putc
+	rcall cp_tx_P
+	ld r24,Y
+	rcall cp_tx
 	ldi r22,lo8(3)
 	ldi r24,lo8(jnb_fslot_tail)
 	ldi r25,hi8(jnb_fslot_tail)
-	rcall cp_put_P
-.L70:
+	rcall cp_tx_P
+.L62:
 	ldi r24,lo8(-1)
 	sts song_request,r24
-	rjmp .L63
-.L68:
-	ldd r24,Y+5
-	cpi r24,lo8(2)
-	brsh .L63
-	ldd r24,Y+4
-	cpi r24,lo8(1)
-	brne .L71
-.L73:
-	cpi r17,lo8(8)
-	brlo .L63
-	ldi r22,lo8(7)
+	rjmp .L56
+.L61:
+	in r24,0x1e
+	lds r25,jnb_audio_write
+	ldd r18,Y+2
+	cpse r18,__zero_reg__
+	rjmp .L56
+	subi r24,lo8(-(-1))
+	mov r17,r24
+	sub r17,r25
+	cpi r17,lo8(32)
+	brlo .L56
+	ldi r22,lo8(3)
 	ldi r24,lo8(jnb_apu_ren)
 	ldi r25,hi8(jnb_apu_ren)
-	rcall cp_put_P
-	std Y+6,r16
-	ldd r24,Y+5
-	subi r24,lo8(-(1))
-	std Y+5,r24
-	rjmp .L63
-.L71:
-	rcall ring_free
-	cpi r24,lo8(64)
-	brsh .L73
-	rjmp .L63
+	rcall cp_tx_P
+	mov r24,r17
+	cpi r17,lo8(-15)
+	brlo .L64
+	ldi r24,lo8(-16)
+.L64:
+	rcall cp_tx
+	ldi r22,lo8(3)
+	ldi r24,lo8(jnb_apu_ren+3)
+	ldi r25,hi8(jnb_apu_ren+3)
+	rcall cp_tx_P
+	std Y+3,r16
+	ldi r24,lo8(1)
+	std Y+2,r24
+	rjmp .L56
 	.size	cp_poll_tx, .-cp_poll_tx
-	.section	.text.decode_ad4_nib,"ax",@progbits
-	.type	decode_ad4_nib, @function
-decode_ad4_nib:
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 0 */
-.L__stack_usage = 0
-	movw r26,r24
-	mov r20,r22
-	andi r20,lo8(7)
-	adiw r26,1
-	ld r25,X
-	sbiw r26,1
-	mov r30,r25
-	ldi r31,0
-	subi r30,lo8(-(jnb_ad4_steps))
-	sbci r31,hi8(-(jnb_ad4_steps))
-/* #APP */
- ;  235 "../audio/JnbAudio.c" 1
-	lpm r30, Z
-	
- ;  0 "" 2
-/* #NOAPP */
-	mov r18,r20
-	lsl r18
-	subi r18,lo8(-(1))
-	mul r18,r30
-	movw r18,r0
-	clr __zero_reg__
-	subi r18,-4
-	sbci r19,-1
-	ldi r24,3
-	1:
-	lsr r19
-	ror r18
-	dec r24
-	brne 1b
-	sbrc r18,7
-	rjmp .L83
-	tst r18
-	breq .L84
-.L78:
-	ld r24,X
-	sbrs r22,3
-	rjmp .L79
-	sub r24,r18
-.L80:
-	st X,r24
-	mov r30,r20
-	ldi r31,0
-	subi r30,lo8(-(jnb_ad4_adj))
-	sbci r31,hi8(-(jnb_ad4_adj))
-/* #APP */
- ;  240 "../audio/JnbAudio.c" 1
-	lpm r30, Z
-	
- ;  0 "" 2
-/* #NOAPP */
-	add r30,r25
-	cpi r30,lo8(16)
-	brlt .L81
-	ldi r30,lo8(15)
-.L81:
-	sbrc r30,7
-	ldi r30,0
-.L82:
-	adiw r26,1
-	st X,r30
-/* epilogue start */
-	ret
-.L83:
-	ldi r18,lo8(127)
-	rjmp .L78
-.L84:
-	ldi r18,lo8(1)
-	rjmp .L78
-.L79:
-	add r24,r18
-	rjmp .L80
-	.size	decode_ad4_nib, .-decode_ad4_nib
-	.section	.text.mix_sfx_span,"ax",@progbits
-	.type	mix_sfx_span, @function
-mix_sfx_span:
-	push r14
-	push r15
-	push r16
-	push r17
-	push r28
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 5 */
-.L__stack_usage = 5
-	movw r16,r24
-	movw r14,r22
-	mov r28,r20
-	movw r30,r24
-	ldd r22,Z+10
-	ldd r23,Z+11
-	ldd r24,Z+12
-	ldd r25,Z+13
-	cp r22,r24
-	cpc r23,r25
-	breq .L85
-	sub r24,r22
-	sbc r25,r23
-	cp r20,r24
-	cpc __zero_reg__,r25
-	breq .L87
-	brlo .L87
-	mov r28,r24
-.L87:
-	ldi r24,0
-	call SpiRamSeqReadStart
-	mov r22,r28
-	movw r24,r14
-	call JnbMixSfxSamples
-	call SpiRamSeqReadEnd
-	movw r30,r16
-	ldd r20,Z+10
-	ldd r21,Z+11
-	add r20,r28
-	adc r21,__zero_reg__
-	std Z+11,r21
-	std Z+10,r20
-.L85:
-/* epilogue start */
-	pop r28
-	pop r17
-	pop r16
-	pop r15
-	pop r14
-	ret
-	.size	mix_sfx_span, .-mix_sfx_span
-	.section	.text.feed_coproc_rx_byte,"ax",@progbits
-	.type	feed_coproc_rx_byte, @function
-feed_coproc_rx_byte:
+	.section	.text.mix_sfx_wrap,"ax",@progbits
+	.type	mix_sfx_wrap, @function
+mix_sfx_wrap:
 	push r15
 	push r16
 	push r17
@@ -1709,113 +1575,262 @@ feed_coproc_rx_byte:
 /* frame size = 0 */
 /* stack size = 5 */
 .L__stack_usage = 5
-	movw r28,r24
-	lds r16,jnb_audio_decode_state
-	cpse r16,__zero_reg__
-	rjmp .L89
-	ldi r16,lo8(1)
-	cpi r22,lo8(-90)
-	breq .L91
-.L115:
-	ldi r16,0
-	rjmp .L91
-.L89:
-	cpi r16,lo8(1)
-	brne .L92
-	ldi r24,lo8(1)
-	cpi r22,lo8(-16)
-	breq .L93
-	ldi r24,0
-.L93:
-	std Y+8,r24
-	ldi r16,lo8(2)
-.L91:
-	sts jnb_audio_decode_state,r16
+	movw r16,r24
+	mov r15,r22
+	mov r29,r20
+.L69:
+	movw r30,r16
+	ldd r22,Z+8
+	ldd r23,Z+9
+	ldd r24,Z+10
+	ldd r25,Z+11
+	tst r29
+	breq .L74
+	cp r22,r24
+	cpc r23,r25
+	brne .L75
+.L74:
+	ldi r18,lo8(1)
+	cp r22,r24
+	cpc r23,r25
+	brne .L76
+	ldi r18,0
+.L76:
+	sts sfx_active,r18
 /* epilogue start */
 	in r28,__SP_L__
 	in r29,__SP_H__
 	ldi r30, lo8(5)
 	jmp __epilogue_restores__ + ((18 - 5) * 2)
-.L92:
-	cpi r16,lo8(2)
-	brne .L94
-	std Y+7,r22
-	tst r22
-	breq .L115
-	ldd r24,Y+8
-	tst r24
-	breq .L96
-	ldi r24,lo8(-4)
-	add r24,r22
-	cpi r22,lo8(5)
-	brsh .L96
+.L75:
+	mov r18,r15
+	neg r18
+	mov r28,r29
+	tst r18
+	breq .L70
+	cp r18,r29
+	brsh .L70
+	mov r28,r18
+.L70:
+	sub r24,r22
+	sbc r25,r23
+	mov r18,r25
+	clr r19
+	or r18,r19
+	brne .L72
+	cp r24,r28
+	brsh .L72
+	mov r28,r24
+.L72:
 	ldi r24,0
-.L96:
-	std Y+8,r24
-	ldi r16,lo8(3)
+	call SpiRamSeqReadStart
+	mov r24,r15
+	ldi r25,0
+	mov r22,r28
+	subi r24,lo8(-(jnb_audio_ring))
+	sbci r25,hi8(-(jnb_audio_ring))
+	call JnbMixSfxSamples
+	call SpiRamSeqReadEnd
+	movw r30,r16
+	ldd r24,Z+8
+	ldd r25,Z+9
+	add r24,r28
+	adc r25,__zero_reg__
+	std Z+9,r25
+	std Z+8,r24
+	add r15,r28
+	sub r29,r28
+	rjmp .L69
+	.size	mix_sfx_wrap, .-mix_sfx_wrap
+	.section	.text.cp_burst_rx,"ax",@progbits
+	.type	cp_burst_rx, @function
+cp_burst_rx:
+	ldi r27,0
+	ldi r26,0
+	ldi r30,lo8(gs(1f))
+	ldi r31,hi8(gs(1f))
+	jmp __prologue_saves__+((18 - 10) * 2)
+1:
+/* prologue: function */
+/* frame size = 0 */
+/* stack size = 10 */
+.L__stack_usage = 10
+	in r18,0x2b
+	cpse r18,__zero_reg__
+	rjmp .L81
+	movw r28,r24
+	call JnbPrepLinesLeft
+	cpi r24,lo8(20)
+	brlo .L81
+	lds r12,jnb_audio_write
+	in r11,0x1e
+	dec r11
+	lds r15,uart_rx_head
+	ldi r24,lo8(1)
+	rcall cp_pa7
+	mov r14,r12
+	ldi r16,lo8(-64)
+	ldi r17,lo8(18)
+	clr r13
+	inc r13
+	clr r10
+	inc r10
+.L85:
+	tst r13
+	breq .L87
+	lds r24,uart_rx_tail
+	subi r24,lo8(-(-1))
+	sub r24,r15
+	andi r24,lo8(48)
+	brne .L88
+.L91:
+	ldi r24,0
+	rcall cp_pa7
+	ldi r16,0
+	ldi r17,lo8(1)
+	mov r13,__zero_reg__
+.L87:
+	lds r24,192
+	sbrc r24,7
+	rjmp .L92
+	subi r16,1
+	sbc r17,__zero_reg__
+	brne .L87
+	cpse r13,__zero_reg__
 	rjmp .L91
+.L93:
+	ldi r24,0
+	rcall cp_pa7
+	sts uart_rx_head,r15
+	mov r20,r14
+	sub r20,r12
+	breq .L81
+	mov r22,r12
+	movw r24,r28
+	rcall mix_sfx_wrap
+	sts jnb_audio_write,r14
+.L81:
+/* epilogue start */
+	in r28,__SP_L__
+	in r29,__SP_H__
+	ldi r30, lo8(10)
+	jmp __epilogue_restores__ + ((18 - 10) * 2)
+.L88:
+	call JnbPrepLinesLeft
+	cpi r24,lo8(16)
+	brlo .L91
+	rjmp .L87
+.L92:
+	lds r24,198
+	lds r18,jnb_audio_decode_state
+	ldd r25,Y+1
+	tst r25
+	breq .L94
+	cpse r18,__zero_reg__
+	rjmp .L95
+	cpi r24,lo8(-90)
+	brne .L96
+	ldd r18,Y+7
+	cpse r18,__zero_reg__
+	rjmp .L97
+	ldi r24,lo8(1)
+.L98:
+	sts jnb_audio_decode_state,r24
+	rjmp .L106
+.L96:
+	cpi r25,lo8(1)
+	breq .L106
 .L94:
-	mov r17,r22
+	cpi r24,lo8(126)
+	brne .L99
 	ldd r25,Y+7
-	ldd r24,Y+8
-	cp r24,r25
-	brlo .L97
-	andi r22,lo8(15)
-	movw r24,r28
-	rcall decode_ad4_nib
-	mov r15,r24
-	mov r22,r17
-	swap r22
-	andi r22,lo8(15)
-	movw r24,r28
-	rcall decode_ad4_nib
-	lds r17,jnb_audio_write
-	andi r17,lo8(-4)
-	mov r30,r17
+	eor r25,r10
+	std Y+7,r25
+.L99:
+	ldi r25,lo8(1)
+	add r25,r15
+	andi r25,lo8(63)
+	lds r18,uart_rx_tail
+	cp r18,r25
+	breq .L106
+	mov r30,r15
+	ldi r31,0
+	subi r30,lo8(-(uart_rx_buf))
+	sbci r31,hi8(-(uart_rx_buf))
+	st Z,r24
+	mov r15,r25
+.L106:
+	ldi r16,0
+	ldi r17,lo8(4)
+	rjmp .L85
+.L95:
+	cpi r18,lo8(1)
+	brne .L100
+	ldi r25,lo8(1)
+	cpi r24,lo8(-16)
+	breq .L101
+	ldi r25,0
+.L101:
+	std Y+5,r25
+	ldi r24,lo8(2)
+	rjmp .L98
+.L100:
+	ldd r25,Y+5
+	cpi r18,lo8(2)
+	brne .L102
+	std Y+4,r24
+	tst r25
+	breq .L103
+	ldi r25,lo8(-4)
+	add r25,r24
+	cpi r24,lo8(5)
+	brsh .L103
+	ldi r25,0
+.L103:
+	std Y+5,r25
+	tst r24
+	breq .L98
+	ldi r24,lo8(3)
+	rjmp .L98
+.L102:
+	ldd r19,Y+4
+	cp r25,r19
+	brlo .L104
+	cp r14,r11
+	breq .L104
+	mov r30,r14
 	ldi r31,0
 	subi r30,lo8(-(jnb_audio_ring))
 	sbci r31,hi8(-(jnb_audio_ring))
-	mov r18,r15
-	ldi r19,0
-	ldd r20,Y+2
-	add r20,r18
-	mov r21,r19
-	adc r21,__zero_reg__
-	lsr r21
-	ror r20
-	st Z,r20
-	std Z+1,r15
-	add r18,r24
-	adc r19,__zero_reg__
-	lsr r19
-	ror r18
-	std Z+2,r18
-	std Z+3,r24
-	std Y+2,r24
-	ldi r20,lo8(4)
-	movw r22,r30
-	movw r24,r28
-	rcall mix_sfx_span
-	subi r17,lo8(-(4))
-	sts jnb_audio_write,r17
-.L97:
-	ldd r24,Y+7
+	st Z,r24
+	inc r14
+.L104:
+	ldd r24,Y+4
 	subi r24,lo8(-(-1))
-	std Y+7,r24
+	std Y+4,r24
 	cpse r24,__zero_reg__
-	rjmp .L91
-	ldd r24,Y+8
-	tst r24
-	brne .+2
-	rjmp .L115
+	rjmp .L109
 	ldd r24,Y+5
 	tst r24
 	brne .+2
-	rjmp .L115
-	subi r24,lo8(-(-1))
-	std Y+5,r24
-	rjmp .L115
-	.size	feed_coproc_rx_byte, .-feed_coproc_rx_byte
+	rjmp .L98
+	std Y+2,__zero_reg__
+	ldd r24,Y+1
+	cpi r24,lo8(1)
+	brne .L110
+	sts jnb_audio_decode_state,__zero_reg__
+	rjmp .L93
+.L109:
+	mov r24,r18
+	rjmp .L98
+.L110:
+	ldi r24,0
+	rjmp .L98
+.L97:
+	cpi r25,lo8(1)
+	breq .L106
+	rjmp .L99
+	.size	cp_burst_rx, .-cp_burst_rx
 	.section	.text.JnbLoadAssets,"ax",@progbits
 .global	JnbLoadAssets
 	.type	JnbLoadAssets, @function
@@ -1824,28 +1839,25 @@ JnbLoadAssets:
 	ldi r26,0
 	ldi r30,lo8(gs(1f))
 	ldi r31,hi8(gs(1f))
-	jmp __prologue_saves__+((18 - 14) * 2)
+	jmp __prologue_saves__+((18 - 13) * 2)
 1:
 /* prologue: function */
 /* frame size = 0 */
-/* stack size = 14 */
-.L__stack_usage = 14
+/* stack size = 13 */
+.L__stack_usage = 13
 	movw r10,r24
 	movw r8,r22
 	sts jnb_asset_error,__zero_reg__
-	ldi r20,lo8(-16)
-	ldi r21,0
-	ldi r22,lo8(-1)
-	ldi r23,0
-	ldi r24,lo8(jnb_audio_ring)
-	ldi r25,hi8(jnb_audio_ring)
-	call memset
+	ldi r20,lo8(-1)
+	ldi r22,lo8(-16)
+	ldi r24,0
+	rcall ring_fill
 	call M18BootFsSharedSpiIdle
 	call SpiRamInitGetSize
 	sts jnb_ram_banks,r24
 	cpi r24,lo8(2)
 	brsh .+2
-	rjmp .L133
+	rjmp .L134
 	sts jnb_music_available,__zero_reg__
 	ldi r24,lo8(rcproam_vm_ram_tiles+512)
 	ldi r25,hi8(rcproam_vm_ram_tiles+512)
@@ -1858,7 +1870,7 @@ JnbLoadAssets:
 	call M18BootFsOpenSelf
 	tst r24
 	brne .+2
-	rjmp .L135
+	rjmp .L134
 	ldi r22,lo8(121)
 	ldi r23,0
 	ldi r24,lo8(rcproam_vm_ram_tiles+512)
@@ -1866,33 +1878,32 @@ JnbLoadAssets:
 	call M18BootFsSkipSectors
 	tst r24
 	brne .+2
-	rjmp .L136
+	rjmp .L134
 	ldi r24,lo8(rcproam_vm_ram_tiles+512)
 	ldi r25,hi8(rcproam_vm_ram_tiles+512)
 	call M18FSReadSector
-	mov r7,r24
+	mov r28,r24
 	cpse r24,__zero_reg__
-	rjmp .L137
+	rjmp .L134
 	ldi r30,lo8(jnb_magic)
 	ldi r31,hi8(jnb_magic)
-	ldi r24,lo8(rcproam_vm_ram_tiles+8)
-	ldi r25,hi8(rcproam_vm_ram_tiles+8)
 	ldi r26,lo8(rcproam_vm_ram_tiles)
 	ldi r27,hi8(rcproam_vm_ram_tiles)
-.L118:
-	ld r19,X+
+.L135:
+	ld r25,X+
 /* #APP */
- ;  319 "../audio/JnbAudio.c" 1
-	lpm r18, Z
+ ;  342 "../audio/JnbAudio.c" 1
+	lpm r24, Z
 	
  ;  0 "" 2
 /* #NOAPP */
-	cpse r19,r18
-	rjmp .L138
+	cpse r25,r24
+	rjmp .L134
 	adiw r30,1
-	cp r24,r26
-	cpc r25,r27
-	brne .L118
+	ldi r24,hi8(rcproam_vm_ram_tiles+8)
+	cpi r26,lo8(rcproam_vm_ram_tiles+8)
+	cpc r27,r24
+	brne .L135
 	mov r15,__zero_reg__
 	mov r14,__zero_reg__
 	mov r13,__zero_reg__
@@ -1900,63 +1911,61 @@ JnbLoadAssets:
 	ldi r17,0
 	ldi r16,0
 	ldi r24,lo8(7)
-	mov r6,r24
-.L129:
+	mov r7,r24
+.L144:
 	ldi r24,lo8(rcproam_vm_ram_tiles+512)
 	ldi r25,hi8(rcproam_vm_ram_tiles+512)
 	call M18FSNextSector
 	cpse r24,__zero_reg__
-	rjmp .L139
+	rjmp .L134
 	ldi r24,lo8(rcproam_vm_ram_tiles+512)
 	ldi r25,hi8(rcproam_vm_ram_tiles+512)
 	call M18FSReadSector
-	mov r29,r24
 	cpse r24,__zero_reg__
-	rjmp .L140
-	ldi r24,lo8(rcproam_vm_ram_tiles+512)
-	ldi r25,hi8(rcproam_vm_ram_tiles+512)
+	rjmp .L134
 	ldi r30,lo8(rcproam_vm_ram_tiles)
 	ldi r31,hi8(rcproam_vm_ram_tiles)
-.L119:
-	ld r18,Z+
-	add r12,r18
+.L136:
+	ld r24,Z+
+	add r12,r24
 	adc r13,__zero_reg__
-	cp r24,r30
-	cpc r25,r31
-	brne .L119
-	mov r28,r14
-	cpi r28,lo8(92)
-	brsh .L120
-	cpi r28,lo8(45)
-	breq .L141
+	ldi r24,hi8(rcproam_vm_ram_tiles+512)
+	cpi r30,lo8(rcproam_vm_ram_tiles+512)
+	cpc r31,r24
+	brne .L136
+	mov r29,r14
+	cpi r29,lo8(92)
+	brsh .L137
+	cpi r29,lo8(45)
+	breq .L147
 	ldi r19,0
-	cpi r28,lo8(91)
-	brne .L121
-.L141:
+	cpi r29,lo8(91)
+	brne .L138
+.L147:
 	ldi r19,lo8(96)
-.L121:
+.L138:
 	ldi r30,lo8(rcproam_vm_ram_tiles)
 	ldi r31,hi8(rcproam_vm_ram_tiles)
 	ldi r18,0
-.L124:
+.L141:
 	ld r24,Z
 	ldd r25,Z+1
 	tst r19
-	breq .L122
+	breq .L139
 	cp r18,r19
-	brsh .L123
-.L122:
+	brsh .L140
+.L139:
 	cp r24,r8
 	cpc r25,r9
 	brlo .+2
-	rjmp .L144
+	rjmp .L134
 	movw r20,r24
 	andi r20,7
 	clr r21
 	or r20,r21
 	breq .+2
-	rjmp .L144
-.L123:
+	rjmp .L134
+.L140:
 	add r24,r10
 	adc r25,r11
 	st Z+,r24
@@ -1964,40 +1973,33 @@ JnbLoadAssets:
 	ldi r24,lo8(1)
 	add r24,r18
 	cpi r18,lo8(-1)
-	brne .L145
-.L120:
+	breq .+2
+	rjmp .L149
+.L137:
 	call M18BootFsSpiRamEarlySetup
 	ldi r18,0
 	ldi r19,lo8(2)
 	ldi r20,lo8(rcproam_vm_ram_tiles)
 	ldi r21,hi8(rcproam_vm_ram_tiles)
 	movw r22,r16
-	mov r24,r7
+	mov r24,r28
 	call SpiRamWriteFrom
 	subi r17,-2
-	cpi r28,lo8(45)
+	cpi r29,lo8(45)
 	brne .+2
-	rjmp .L146
-	cpi r28,lo8(91)
-	brne .L126
-	lds r29,jnb_ram_banks
-	subi r29,lo8(-(-1))
+	rjmp .L150
+	cpi r29,lo8(91)
+	breq .+2
+	rjmp .L143
+	lds r28,jnb_ram_banks
+	subi r28,lo8(-(-1))
 	ldi r16,0
 	ldi r17,lo8(-48)
-.L127:
-	mov r7,r29
-	rjmp .L125
-.L145:
-	mov r18,r24
-	rjmp .L124
-.L126:
-	cpi r28,lo8(113)
-	brne .+2
-	rjmp .L147
-	cpi r28,lo8(120)
-	brsh .+2
-	rjmp .L125
-.L128:
+.L142:
+	movw r30,r14
+	subi r30,lo8(-(jnb_audio_ring))
+	sbci r31,hi8(-(jnb_audio_ring))
+	st Z,r7
 	ldi r24,-1
 	sub r14,r24
 	sbc r15,r24
@@ -2005,135 +2007,85 @@ JnbLoadAssets:
 	cp r14,r24
 	cpc r15,__zero_reg__
 	breq .+2
-	rjmp .L129
+	rjmp .L144
 	ldi r24,-126
 	cp r12,r24
 	ldi r24,-85
 	cpc r13,r24
 	breq .+2
-	rjmp .L148
-	ldi r20,lo8(16)
+	rjmp .L134
+	ldi r20,lo8(14)
 	ldi r21,0
 	ldi r23,0
 	ldi r22,0
 	ldi r24,lo8(rcproam_vm_ram_tiles+800)
 	ldi r25,hi8(rcproam_vm_ram_tiles+800)
 	call memset
-	rcall cp_sync_uzmod_flash.constprop.2
+	rcall cp_sync_uzmod_flash.constprop.1
 	tst r24
-	breq .L130
+	breq .L145
 	ldi r24,lo8(1)
 	sts jnb_music_available,r24
-.L130:
-	ldi r24,lo8(rcproam_vm_ram_tiles+800)
-	ldi r25,hi8(rcproam_vm_ram_tiles+800)
-	rcall cp_reset_ad
-	ldi r20,lo8(120)
-	ldi r21,0
-	ldi r22,lo8(7)
-	ldi r23,0
-	ldi r24,lo8(jnb_audio_ring+120)
-	ldi r25,hi8(jnb_audio_ring+120)
-	call memset
+.L145:
+	sts jnb_audio_decode_state,__zero_reg__
+	ldi r20,lo8(7)
+	ldi r22,lo8(120)
+	ldi r24,lo8(120)
+	rcall ring_fill
 	call M18BootFsSpiRamEarlySetup
 	lds r24,jnb_music_available
-	sts rcproam_vm_ram_tiles+804,r24
-	sts rcproam_vm_ram_tiles+809,r24
+	sts rcproam_vm_ram_tiles+801,r24
+	sts rcproam_vm_ram_tiles+806,r24
 	ldi r24,lo8(rcproam_vm_ram_tiles+800)
 	ldi r25,hi8(rcproam_vm_ram_tiles+800)
 	rcall save_state
-	ldi r16,lo8(jnb_strip_src)
-	ldi r17,hi8(jnb_strip_src)
-	ldi r28,0
-	ldi r29,lo8(96)
-.L131:
-	movw r30,r16
-/* #APP */
- ;  364 "../audio/JnbAudio.c" 1
-	lpm r22, Z+
-	lpm r23, Z
-	
- ;  0 "" 2
-/* #NOAPP */
 	ldi r18,lo8(-64)
 	ldi r19,lo8(2)
 	ldi r20,lo8(rcproam_vm_ram_tiles)
 	ldi r21,hi8(rcproam_vm_ram_tiles)
+	ldi r22,0
+	ldi r23,lo8(88)
 	ldi r24,0
 	call SpiRamReadInto
 	ldi r18,lo8(-64)
 	ldi r19,lo8(2)
 	ldi r20,lo8(rcproam_vm_ram_tiles)
 	ldi r21,hi8(rcproam_vm_ram_tiles)
-	movw r22,r28
+	ldi r22,lo8(64)
+	ldi r23,lo8(104)
 	ldi r24,0
 	call SpiRamWriteFrom
-	subi r28,64
-	sbci r29,-3
-	subi r16,-2
-	sbci r17,-1
-	cp r28,__zero_reg__
-	ldi r24,107
-	cpc r29,r24
-	brne .L131
 	ldi r24,lo8(rcproam_vm_ram_tiles)
 	ldi r25,hi8(rcproam_vm_ram_tiles)
 	call JnbBuildEdgeCache
 	ldi r24,lo8(1)
-.L116:
+.L133:
 /* epilogue start */
 	in r28,__SP_L__
 	in r29,__SP_H__
-	ldi r30, lo8(14)
-	jmp __epilogue_restores__ + ((18 - 14) * 2)
-.L146:
-	ldi r17,0
-	ldi r16,0
-	clr r7
-	inc r7
-.L125:
-	movw r30,r14
-	subi r30,lo8(-(jnb_audio_ring))
-	sbci r31,hi8(-(jnb_audio_ring))
-	st Z,r6
-	rjmp .L128
-.L133:
-	ldi r24,lo8(1)
-.L117:
-	sts jnb_asset_error,r24
-	ldi r24,0
-	rjmp .L116
-.L134:
-	ldi r24,lo8(2)
-	rjmp .L117
-.L135:
-	ldi r24,lo8(3)
-	rjmp .L117
-.L136:
-	ldi r24,lo8(4)
-	rjmp .L117
-.L137:
-	ldi r24,lo8(5)
-	rjmp .L117
-.L138:
-	ldi r24,lo8(6)
-	rjmp .L117
-.L139:
-	ldi r24,lo8(12)
-	rjmp .L117
-.L140:
-	ldi r24,lo8(7)
-	rjmp .L117
-.L144:
-	ldi r24,lo8(8)
-	rjmp .L117
-.L148:
-	ldi r24,lo8(10)
-	rjmp .L117
-.L147:
+	ldi r30, lo8(13)
+	jmp __epilogue_restores__ + ((18 - 13) * 2)
+.L149:
+	mov r18,r24
+	rjmp .L141
+.L143:
+	cpi r29,lo8(113)
+	breq .+2
+	rjmp .L142
+	ldi r28,0
 	ldi r16,0
 	ldi r17,lo8(112)
-	rjmp .L127
+	rjmp .L142
+.L150:
+	ldi r17,0
+	ldi r16,0
+	ldi r28,lo8(1)
+	rjmp .L142
+.L134:
+	ldi r24,lo8(1)
+	sts jnb_asset_error,r24
+	ldi r24,0
+	rjmp .L133
 	.size	JnbLoadAssets, .-JnbLoadAssets
 	.section	.text.JnbAudioInit,"ax",@progbits
 .global	JnbAudioInit
@@ -2143,23 +2095,18 @@ JnbAudioInit:
 /* frame size = 0 */
 /* stack size = 0 */
 .L__stack_usage = 0
-	ldi r20,0
-	ldi r21,lo8(1)
-	ldi r22,lo8(-128)
-	ldi r23,0
-	ldi r24,lo8(jnb_audio_ring)
-	ldi r25,hi8(jnb_audio_ring)
-	call memset
-	out 0x1e,__zero_reg__
+	ldi r20,lo8(-128)
+	ldi r22,0
+	ldi r24,0
+	rcall ring_fill
 	ldi r24,lo8(-128)
 	out 0x2a,r24
-	out 0x2b,__zero_reg__
 	lds r24,jnb_music_available
-	cpse r24,__zero_reg__
+	tst r24
+	breq .L171
 	ldi r24,lo8(-64)
-.L160:
 	sts jnb_audio_write,r24
-	sts jnb_audio_underruns,__zero_reg__
+.L171:
 	ldi r24,lo8(1)
 	sts jnb_audio_loaded,r24
 	rcall JnbAudioFill
@@ -2174,21 +2121,36 @@ JnbAudioSfx:
 /* frame size = 0 */
 /* stack size = 0 */
 .L__stack_usage = 0
-	cpi r24,lo8(5)
-	brsh .L162
-	lds r25,effect_request
-	cpi r25,lo8(-1)
-	breq .L164
-	cpi r24,lo8(2)
-	breq .L164
-	lds r25,effect_request
+	mov r25,r24
+	andi r25,lo8(7)
+	cpi r25,lo8(5)
+	brsh .L175
+	andi r24,lo8(-8)
+	cpse r25,__zero_reg__
+	rjmp .L177
+	breq .L177
+	lds r18,sfx_active
+	cpse r18,__zero_reg__
+	rjmp .L175
+.L177:
+	lds r18,effect_request
+	cpi r18,lo8(-1)
+	breq .L178
 	cpi r25,lo8(2)
-	breq .L162
-	cpi r24,lo8(3)
-	brlo .L162
-.L164:
-	sts effect_request,r24
-.L162:
+	breq .L178
+	lds r18,effect_request
+	cpi r18,lo8(2)
+	breq .L175
+	cpi r25,lo8(3)
+	brlo .L175
+.L178:
+	sts effect_request,r25
+	cpse r24,__zero_reg__
+	rjmp .L179
+	ldi r24,lo8(96)
+.L179:
+	sts effect_gain,r24
+.L175:
 /* epilogue start */
 	ret
 	.size	JnbAudioSfx, .-JnbAudioSfx
@@ -2201,9 +2163,9 @@ JnbAudioMusic:
 /* stack size = 0 */
 .L__stack_usage = 0
 	cpi r24,lo8(3)
-	brsh .L174
+	brsh .L193
 	sts song_request,r24
-.L174:
+.L193:
 /* epilogue start */
 	ret
 	.size	JnbAudioMusic, .-JnbAudioMusic
@@ -2211,31 +2173,28 @@ JnbAudioMusic:
 .global	JnbAudioFillBorrow
 	.type	JnbAudioFillBorrow, @function
 JnbAudioFillBorrow:
-	ldi r27,0
-	ldi r26,0
-	ldi r30,lo8(gs(1f))
-	ldi r31,hi8(gs(1f))
-	jmp __prologue_saves__+((18 - 7) * 2)
-1:
+	push r16
+	push r17
+	push r28
+	push r29
 /* prologue: function */
 /* frame size = 0 */
-/* stack size = 7 */
-.L__stack_usage = 7
+/* stack size = 4 */
+.L__stack_usage = 4
 	lds r18,jnb_audio_loaded
 	tst r18
 	brne .+2
-	rjmp .L176
+	rjmp .L195
 	lds r18,service_busy
 	cpse r18,__zero_reg__
-	rjmp .L176
+	rjmp .L195
 	movw r28,r24
-	ldi r24,lo8(1)
-	sts service_busy,r24
-	movw r24,r28
+	ldi r17,lo8(1)
+	sts service_busy,r17
 	rcall load_state
 	lds r24,effect_request
 	cpi r24,lo8(5)
-	brsh .L178
+	brsh .L197
 	lds r18,effect_request
 	ldi r19,0
 	lsl r18
@@ -2244,7 +2203,19 @@ JnbAudioFillBorrow:
 	subi r30,lo8(-(jnb_sfx_off))
 	sbci r31,hi8(-(jnb_sfx_off))
 /* #APP */
- ;  267 "../audio/JnbAudio.c" 1
+ ;  269 "../audio/JnbAudio.c" 1
+	lpm r24, Z+
+	lpm r25, Z
+	
+ ;  0 "" 2
+/* #NOAPP */
+	std Y+9,r25
+	std Y+8,r24
+	movw r30,r18
+	subi r30,lo8(-(jnb_sfx_off+2))
+	sbci r31,hi8(-(jnb_sfx_off+2))
+/* #APP */
+ ;  270 "../audio/JnbAudio.c" 1
 	lpm r24, Z+
 	lpm r25, Z
 	
@@ -2252,112 +2223,81 @@ JnbAudioFillBorrow:
 /* #NOAPP */
 	std Y+11,r25
 	std Y+10,r24
-	movw r30,r18
-	subi r30,lo8(-(jnb_sfx_off+2))
-	sbci r31,hi8(-(jnb_sfx_off+2))
-/* #APP */
- ;  268 "../audio/JnbAudio.c" 1
-	lpm r24, Z+
-	lpm r25, Z
-	
- ;  0 "" 2
-/* #NOAPP */
-	std Y+13,r25
-	std Y+12,r24
+	sts sfx_active,r17
+	lds r24,effect_gain
+	sts jnb_sfx_gain,r24
 	ldi r24,lo8(-1)
 	sts effect_request,r24
-.L178:
-	ldd r24,Y+4
-	clr r13
-	dec r13
-	tst r24
-	breq .L187
-	cpi r24,lo8(1)
-	breq .L180
 .L197:
-	ldi r24,lo8(32)
-	mov r13,r24
-.L187:
-	lds r17,jnb_audio_write
-	in r24,0x1e
-	mov r18,r17
-	sub r18,r24
-	cp r18,r13
-	brsh .L184
-	mov r16,r13
-	sub r16,r18
-	mov r24,r17
-	neg r24
+	ldd r24,Y+1
+	ldi r17,lo8(-1)
 	tst r24
-	breq .L185
-	cp r24,r16
-	brsh .L185
-	mov r16,r24
-.L185:
-	mov r24,r17
-	ldi r25,0
-	movw r18,r24
-	subi r18,lo8(-(jnb_audio_ring))
-	sbci r19,hi8(-(jnb_audio_ring))
-	movw r14,r18
-	mov r20,r16
-	ldi r21,0
-	ldi r22,lo8(-128)
-	ldi r23,0
-	movw r24,r18
-	call memset
-	mov r20,r16
-	movw r22,r14
+	breq .L198
+	cpi r24,lo8(1)
+	brne .L204
+	ldd r24,Y+2
+	tst r24
+	breq .L200
+	call JnbPrepLinesLeft
+	cpi r24,lo8(90)
+	brsh .L200
 	movw r24,r28
-	rcall mix_sfx_span
-	add r17,r16
-	sts jnb_audio_write,r17
-	rjmp .L187
-.L181:
-	call UartReadChar
-	sbrc r25,7
-	rjmp .L183
-	mov r22,r24
-	movw r24,r28
-	rcall feed_coproc_rx_byte
-.L180:
-	rcall ring_free
-	cpi r24,lo8(4)
-	brsh .L181
-.L183:
+	rcall cp_burst_rx
+.L200:
 	movw r24,r28
 	rcall cp_poll_tx
-	rjmp .L197
-.L184:
+.L204:
+	ldi r17,lo8(32)
+.L198:
+	lds r16,jnb_audio_write
+	in r24,0x1e
+	mov r25,r16
+	sub r25,r24
+	cp r25,r17
+	brsh .L202
+	sub r17,r25
+	ldi r20,lo8(-128)
+	mov r22,r17
+	mov r24,r16
+	rcall ring_fill
+	mov r20,r17
+	mov r22,r16
+	movw r24,r28
+	rcall mix_sfx_wrap
+	mov r22,r16
+	add r22,r17
+	sts jnb_audio_write,r22
+.L202:
 	movw r24,r28
 	rcall save_state
 	sts service_busy,__zero_reg__
-.L176:
+.L195:
 /* epilogue start */
-	in r28,__SP_L__
-	in r29,__SP_H__
-	ldi r30, lo8(7)
-	jmp __epilogue_restores__ + ((18 - 7) * 2)
+	pop r29
+	pop r28
+	pop r17
+	pop r16
+	ret
 	.size	JnbAudioFillBorrow, .-JnbAudioFillBorrow
 	.section	.text.JnbAudioFill,"ax",@progbits
 .global	JnbAudioFill
 	.type	JnbAudioFill, @function
 JnbAudioFill:
-	ldi r26,lo8(16)
+	ldi r26,lo8(14)
 	ldi r27,0
 	ldi r30,lo8(gs(1f))
 	ldi r31,hi8(gs(1f))
 	jmp __prologue_saves__+((18 - 2) * 2)
 1:
 /* prologue: function */
-/* frame size = 16 */
-/* stack size = 18 */
-.L__stack_usage = 18
+/* frame size = 14 */
+/* stack size = 16 */
+.L__stack_usage = 16
 	movw r24,r28
 	adiw r24,1
 	rcall JnbAudioFillBorrow
 /* epilogue start */
-	adiw r28,16
+	adiw r28,14
 	ldi r30, lo8(2)
 	jmp __epilogue_restores__ + ((18 - 2) * 2)
 	.size	JnbAudioFill, .-JnbAudioFill
@@ -2371,12 +2311,12 @@ JnbAudioService:
 .L__stack_usage = 0
 	lds r24,m18_loading_raster
 	cpse r24,__zero_reg__
-	rjmp .L199
+	rjmp .L209
 	ldi r24,lo8(1)
 	sts m18_loading_raster,r24
 	rcall JnbAudioFill
 	sts m18_loading_raster,__zero_reg__
-.L199:
+.L209:
 /* epilogue start */
 	ret
 	.size	JnbAudioService, .-JnbAudioService
@@ -2384,191 +2324,182 @@ JnbAudioService:
 .global	JnbAudioCoproc
 	.type	JnbAudioCoproc, @function
 JnbAudioCoproc:
-	ldi r26,lo8(16)
+	ldi r26,lo8(14)
 	ldi r27,0
 	ldi r30,lo8(gs(1f))
 	ldi r31,hi8(gs(1f))
 	jmp __prologue_saves__+((18 - 4) * 2)
 1:
 /* prologue: function */
-/* frame size = 16 */
-/* stack size = 20 */
-.L__stack_usage = 20
-	lds r25,jnb_music_available
-	tst r25
-	breq .L201
-	mov r16,r22
+/* frame size = 14 */
+/* stack size = 18 */
+.L__stack_usage = 18
 	mov r17,r24
+	mov r16,r22
 	movw r24,r28
 	adiw r24,1
 	rcall load_state
-	cpse r17,__zero_reg__
-	rjmp .L203
+	cpi r17,lo8(6)
+	brne .L212
 	movw r24,r28
 	adiw r24,1
-	rcall cp_poll_tx
-.L204:
+	rcall cp_burst_rx
+.L213:
 	movw r24,r28
 	adiw r24,1
 	rcall save_state
-.L201:
+.L211:
 /* epilogue start */
-	adiw r28,16
+	adiw r28,14
 	ldi r30, lo8(4)
 	jmp __epilogue_restores__ + ((18 - 4) * 2)
-.L203:
-	cpi r17,lo8(1)
-	brne .L205
-	mov r22,r16
+.L212:
+	lds r24,jnb_music_available
+	tst r24
+	breq .L211
+	ldd r24,Y+2
+	cpse r17,__zero_reg__
+	rjmp .L215
+	cpi r24,lo8(2)
+	brne .L213
 	movw r24,r28
 	adiw r24,1
-	rcall feed_coproc_rx_byte
-	rjmp .L204
-.L205:
-	ldd r16,Y+5
-	movw r24,r28
-	adiw r24,1
-	rcall cp_reset_ad
-	std Y+5,__zero_reg__
+	rcall cp_poll_tx
+	rjmp .L213
+.L215:
+	std Y+3,__zero_reg__
+	std Y+8,__zero_reg__
+	sts jnb_audio_decode_state,__zero_reg__
+	std Y+2,__zero_reg__
 	cpi r17,lo8(2)
-	brne .L206
-	cpi r16,lo8(1)
-	brne .L204
+	brne .L217
+	cpi r24,lo8(1)
+	brne .L213
 	ldi r22,lo8(3)
 	ldi r24,lo8(jnb_cp_exit)
 	ldi r25,hi8(jnb_cp_exit)
-	rcall cp_put_P
+	rcall cp_tx_P
 	ldi r24,lo8(2)
 	ldi r25,0
 	call WaitVsync
-	rjmp .L204
-.L206:
+	rjmp .L213
+.L217:
+	cpi r17,lo8(5)
+	brsh .L219
+	cpi r16,lo8(1)
+	brne .L213
 	cpi r17,lo8(4)
-	brne .L208
-	cbi 0xa,3
-	ldi r24,lo8(24)
-	sts 193,r24
+	brne .L221
 	ldi r24,lo8(1)
-	std Y+5,r24
+	call JnbNetSetBaud
+.L222:
+	std Y+2,r16
+	ldi r24,lo8(1)
+	std Y+7,r24
+	rjmp .L213
 .L219:
-	std Y+10,r24
-	rjmp .L204
-.L208:
-	ldi r24,lo8(2)
-	cpi r17,lo8(3)
-	breq .L209
 	rcall cp_enter_at
 	tst r24
-	breq .L204
-	ldi r24,lo8(1)
-.L209:
-	std Y+5,r24
-	ldi r24,lo8(1)
-	rjmp .L219
+	breq .L213
+.L221:
+	ldi r16,lo8(2)
+	cpi r17,lo8(3)
+	breq .L222
+	ldi r16,lo8(1)
+	rjmp .L222
 	.size	JnbAudioCoproc, .-JnbAudioCoproc
-	.section	.text.unlikely.cp_sync_uzmod_flash.constprop.2,"ax",@progbits
-	.type	cp_sync_uzmod_flash.constprop.2, @function
-cp_sync_uzmod_flash.constprop.2:
-	push r10
-	push r11
-	push r13
-	push r14
-	push r15
-	push r16
-	push r17
-	push r28
-	push r29
+	.section	.text.unlikely.cp_sync_uzmod_flash.constprop.1,"ax",@progbits
+	.type	cp_sync_uzmod_flash.constprop.1, @function
+cp_sync_uzmod_flash.constprop.1:
+	ldi r27,0
+	ldi r26,0
+	ldi r30,lo8(gs(1f))
+	ldi r31,hi8(gs(1f))
+	jmp __prologue_saves__+((18 - 7) * 2)
+1:
 /* prologue: function */
 /* frame size = 0 */
-/* stack size = 9 */
-.L__stack_usage = 9
+/* stack size = 7 */
+.L__stack_usage = 7
 	rcall cp_enter_at
 	tst r24
-	breq .L220
+	breq .L228
 	ldi r24,0
 	rcall cp_send_fslot
 	ldi r24,lo8(-47)
 	rcall cp_recv_a5
 	cpse r24,__zero_reg__
-	rjmp .L222
-.L224:
+	rjmp .L230
+.L232:
 	ldi r22,lo8(3)
 	ldi r24,lo8(jnb_cp_exit)
 	ldi r25,hi8(jnb_cp_exit)
-	rcall cp_put_P
+	rcall cp_tx_P
 	sts 193,__zero_reg__
 	ldi r24,0
-.L220:
+.L228:
 /* epilogue start */
-	pop r29
-	pop r28
-	pop r17
-	pop r16
-	pop r15
-	pop r14
-	pop r13
-	pop r11
-	pop r10
-	ret
-.L222:
+	in r28,__SP_L__
+	in r29,__SP_H__
+	ldi r30, lo8(7)
+	jmp __epilogue_restores__ + ((18 - 7) * 2)
+.L230:
 	lds r16,rcproam_vm_ram_tiles+773
 	lds r17,rcproam_vm_ram_tiles+773+1
-	sts rcproam_vm_ram_tiles+814+1,r17
-	sts rcproam_vm_ram_tiles+814,r16
+	sts rcproam_vm_ram_tiles+812+1,r17
+	sts rcproam_vm_ram_tiles+812,r16
 	lds r24,rcproam_vm_ram_tiles+768
 	cpi r24,lo8(1)
-	brne .L223
-.L227:
+	brne .L231
+.L235:
 	ldi r24,lo8(1)
-	rjmp .L220
-.L223:
+	rjmp .L228
+.L231:
 	cpi r24,lo8(2)
-	brne .L224
+	brne .L232
 	ldi r28,lo8(84)
 	ldi r29,0
-	ldi r18,lo8(7)
-	mov r13,r18
-.L226:
+	ldi r25,lo8(7)
+	mov r13,r25
+.L234:
 	ldi r24,lo8(rcproam_vm_ram_tiles+512)
 	ldi r25,hi8(rcproam_vm_ram_tiles+512)
 	call M18FSNextSector
 	cpse r24,__zero_reg__
-	rjmp .L224
+	rjmp .L232
 	ldi r24,lo8(rcproam_vm_ram_tiles+512)
 	ldi r25,hi8(rcproam_vm_ram_tiles+512)
 	call M18FSReadSector
 	cpse r24,__zero_reg__
-	rjmp .L224
+	rjmp .L232
 	ldi r22,lo8(6)
 	ldi r24,lo8(jnb_fw_hdr)
 	ldi r25,hi8(jnb_fw_hdr)
-	rcall cp_put_P
+	rcall cp_tx_P
 	movw r24,r16
-	rcall cp_put_page
+	rcall cp_tx_page
 	ldi r24,lo8(2)
 	ldi r25,0
-	rcall cp_put_page
+	rcall cp_tx_page
 	ldi r24,lo8(rcproam_vm_ram_tiles)
 	mov r14,r24
 	ldi r24,hi8(rcproam_vm_ram_tiles)
 	mov r15,r24
-	ldi r25,lo8(rcproam_vm_ram_tiles+512)
-	mov r10,r25
-	ldi r25,hi8(rcproam_vm_ram_tiles+512)
-	mov r11,r25
-.L225:
+.L233:
 	movw r30,r14
 	ld r24,Z+
 	movw r14,r30
-	rcall cp_putc
-	cp r10,r14
-	cpc r11,r15
-	brne .L225
+	rcall cp_tx
+	ldi r31,lo8(rcproam_vm_ram_tiles+512)
+	cp r14,r31
+	ldi r31,hi8(rcproam_vm_ram_tiles+512)
+	cpc r15,r31
+	brne .L233
 	ldi r24,lo8(-126)
 	rcall cp_recv_a5
 	tst r24
 	brne .+2
-	rjmp .L224
+	rjmp .L232
 	subi r16,-2
 	sbci r17,-1
 	movw r30,r28
@@ -2577,21 +2508,21 @@ cp_sync_uzmod_flash.constprop.2:
 	st Z,r13
 	adiw r28,1
 	cp r28,__zero_reg__
-	ldi r31,1
-	cpc r29,r31
-	brne .L226
+	ldi r24,1
+	cpc r29,r24
+	brne .L234
 	ldi r24,lo8(1)
 	rcall cp_send_fslot
 	ldi r24,lo8(-47)
 	rcall cp_recv_a5
 	tst r24
 	brne .+2
-	rjmp .L224
+	rjmp .L232
 	lds r24,rcproam_vm_ram_tiles+768
 	cpi r24,lo8(5)
 	breq .+2
-	rjmp .L224
-	rjmp .L227
-	.size	cp_sync_uzmod_flash.constprop.2, .-cp_sync_uzmod_flash.constprop.2
+	rjmp .L232
+	rjmp .L235
+	.size	cp_sync_uzmod_flash.constprop.1, .-cp_sync_uzmod_flash.constprop.1
 .global __do_copy_data
 .global __do_clear_bss

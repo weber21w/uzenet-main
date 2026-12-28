@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "terrain_addresses": 196608,
+  "phase_cases": 256,
+  "ABI": true,
+  "read_only_terrain": true
+}

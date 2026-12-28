@@ -2,9 +2,10 @@
  * Tower of Rubble EX — UzeNet UART v4 controlled client.
  *
  * Transport: binary PA7 entry at 9600 bps (with cold-boot UM_LOW_ACK retries),
- * live UN_SET_BAUD(149148, max_batch=12) with automatic 5-byte 115200 fallback,
- * warm UM_CANCEL session reuse, UM_STATUS_TEXT v2, UM_DISPLAY_NAME, and
- * Profile 10 (UR_PROFILE_READYSTART) 2..4 player deterministic lockstep.
+ * single-command UN_SET_BAUD(149148, max_batch=12), warm UM_CANCEL session
+ * reuse, UM_STATUS_TEXT v2, UM_DISPLAY_NAME, deferred UM_SCORES with inline
+ * ROM binding, and Profile 10 (UR_PROFILE_READYSTART) lockstep with lobby
+ * phase-2 seed + auto-start.
  */
 #include <string.h>
 #include "uzenet.h"
@@ -55,21 +56,16 @@ volatile u8 uzenet_error;
 
 typedef struct {
 	UnMinimal serial;
-	u8 request[10];
-	u8 score_qid[4];
+	u8 request[18];
 	u32 seed;
 	u16 epoch;
-	u16 started;
 	u8 local_mask;
 	u8 active_mask;
 	u8 ready_mask;
 	u8 local_seat;
 	u8 host_seat;
-	u8 baud_fb;
 	u8 need_baud;
 	u8 no_status;
-	u8 lobby_started;
-	u8 start_retries;
 	u8 entry_retries;
 	u8 last_sphase;
 } TorUzenetState;
@@ -183,6 +179,11 @@ static u8 __attribute__((noinline)) un_wait_reply(u16 limit_ms, u8 mode){
 		if(mode == 2u){
 			if(un.serial.phase != UM_READY)
 				break;
+			if(uzenet_step != UN_STEP_PLAYING && TorNetCancelPressed()){
+				un.serial.pending = 0u;
+				un.serial.length = 0u;
+				break;
+			}
 			um_flow(&un.serial, un_free_rx());
 			um_poll(&un.serial, un_now_ms(), 16u);
 		}else if(!un_pump((u8)(mode == 0u))){
@@ -277,37 +278,26 @@ static u8 un_first_seat(u8 mask){
 }
 
 static u8 __attribute__((noinline)) un_negotiate_baud(void){
-	for(u8 attempt = 0u; attempt < 2u; attempt++){
-		un.baud_fb = attempt;
-		un.serial.pending = 0u;
-		un.serial.length = 0u;
-		if(!um_set_baud_cap(&un.serial, un.request,
-		                    attempt ? 115200UL : 149148UL,
-		                    attempt ? 0u : 12u)){
-			un_fail(UN_ERROR_TX);
-			return 0u;
-		}
-		u8 n = un_wait_reply(attempt ? 2000u : 750u, 1u);
-		u8 *v = un.serial.rx.data;
-		if(n == 6u && v[0] == UN_SET_BAUD_REPLY){
-			/* Disable RXEN0 before releasing PA7 and pause 2 VSyncs so the
-			 * ESP cleanly finishes its own UART rate change. */
-			um_flow(&un.serial, 0u);
-			un_tx_idle();
-			TorNetYieldFrame();
-			TorNetYieldFrame();
-			un_uart_cfg(attempt ? UN_UBRR_115200 : UN_UBRR_149148, 1u);
-			un.need_baud = 0u;
-			return 1u;
-		}
-		if(uzenet_step == UN_STEP_ERROR)
-			return 0u;
-		if(attempt || (n && (v[0] != UN_ERROR || v[1] != UN_SET_BAUD))){
-			un_fail(n ? UN_ERROR_BAUD : UN_ERROR_TIMEOUT);
-			return 0u;
-		}
+	un.serial.pending = 0u;
+	un.serial.length = 0u;
+	if(!um_set_baud_cap(&un.serial, un.request, 149148UL, 12u)){
+		un_fail(UN_ERROR_TX);
+		return 0u;
 	}
-	un_fail(UN_ERROR_BAUD);
+	u8 n = un_wait_reply(2000u, 1u);
+	if(n == 6u && un.serial.rx.data[0] == UN_SET_BAUD_REPLY){
+		/* Disable RXEN0 before releasing PA7 and pause 2 VSyncs so the
+		 * ESP cleanly finishes its own UART rate change. */
+		um_flow(&un.serial, 0u);
+		un_tx_idle();
+		TorNetYieldFrame();
+		TorNetYieldFrame();
+		un_uart_cfg(UN_UBRR_149148, 1u);
+		un.need_baud = 0u;
+		return 1u;
+	}
+	if(uzenet_step != UN_STEP_ERROR)
+		un_fail(n ? UN_ERROR_BAUD : UN_ERROR_TIMEOUT);
 	return 0u;
 }
 
@@ -320,13 +310,11 @@ void Uzenet_Begin(void){
 	uzenet_error = UN_ERROR_NONE;
 	uzenet_step = UN_STEP_ENTER;
 	un.need_baud = 1u;
-	un.started = un_now_ms();
 
-	if(ubrr == UN_UBRR_149148 || ubrr == UN_UBRR_115200){
-		un_uart_cfg(ubrr, 1u);
-		un.baud_fb = (u8)(ubrr == UN_UBRR_115200);
+	if(ubrr == UN_UBRR_149148){
+		un_uart_cfg(UN_UBRR_149148, 1u);
 		un.need_baud = 0u;
-		um_reconnect(&un.serial, un.started, 13u, 2u);
+		um_reconnect(&un.serial, un_now_ms(), 13u, 2u);
 		un.last_sphase = un.serial.phase;
 	}else{
 		um_session_reusable = 0u;
@@ -351,7 +339,7 @@ void Uzenet_Close(void){
 	if(!un.need_baud && un.serial.phase == UM_READY){
 #ifdef __AVR__
 		if(UM_CANCEL_KERNEL(&un.serial, TOR_UART_RX_CAP)){
-			un_saved_ubrr = un.baud_fb ? UN_UBRR_115200 : UN_UBRR_149148;
+			un_saved_ubrr = UN_UBRR_149148;
 			un_tx_idle();
 			uzenet_step = UN_STEP_IDLE;
 			return;
@@ -359,7 +347,7 @@ void Uzenet_Close(void){
 #else
 		if(UM_CANCEL_WAIT(&un.serial, un_free_rx(), UartReadChar(),
 		                  un_now_ms(), TorNetYieldFrame())){
-			un_saved_ubrr = un.baud_fb ? UN_UBRR_115200 : UN_UBRR_149148;
+			un_saved_ubrr = UN_UBRR_149148;
 			uzenet_step = UN_STEP_IDLE;
 			return;
 		}
@@ -414,8 +402,6 @@ u8 Uzenet_StepConnect(void){
 			if(!un_negotiate_baud())
 				return 0u;
 		}
-		un.started = un_now_ms();
-		un.start_retries = 0u;
 		uzenet_step = UN_STEP_START;
 		return 1u;
 	}
@@ -432,24 +418,14 @@ u8 Uzenet_StepConnect(void){
 			return 0u;
 		u8 *v = un.serial.rx.data;
 		if(v[2] & UM_ERROR){
-			/* Retry transient UE_NOT_READY (3) while ESP finishes Wi-Fi/TLS boot. */
-			if(n == 4u && v[3] == 3u && (u16)(un_now_ms() - un.started) < 30000u){
-				un.start_retries++;
-				return 1u;
-			}
 			un_fail(n >= 4u ? v[3] : UN_ERROR_PROTO);
 			return 0u;
 		}
-		/* Ready-start START returns WAIT (3 bytes) until lobby phase locks. */
+		/* Ready-start START returns WAIT (3 bytes) even while ESP retries Wi-Fi/TLS. */
 		if(n != 3u){
 			un_fail(UN_ERROR_PROTO);
 			return 0u;
 		}
-		un.epoch = 0u;
-		un.active_mask = 0u;
-		un.ready_mask = 0u;
-		un.local_mask = 0u;
-		un.lobby_started = 0u;
 		uzenet_step = UN_STEP_LOBBY;
 		return 1u;
 	}
@@ -476,11 +452,13 @@ u8 Uzenet_LobbyPoll(u8 send_ready){
 		return 0u;
 	}
 	if(!(status & UM_OK)){
-		/* WAIT: still acquiring room ticket / binding. */
+		/* WAIT: still connecting Wi-Fi/TLS, acquiring room ticket, or negotiating delay. */
 		return 1u;
 	}
-	if(n != 10u || !v[3] || v[3] > 15u || (v[5] != 0u && v[5] != 2u) ||
-	   (v[6] & (u8)~v[3]) || !v[9] || (v[9] & (u8)(v[9] - 1u)) || !(v[9] & v[3])){
+	u8 phase = v[5];
+	if((phase == 0u ? (n != 10u) : (phase != 2u || n != 14u)) ||
+	   !v[3] || v[3] > 15u || (v[6] & (u8)~v[3]) ||
+	   !v[9] || (v[9] & (u8)(v[9] - 1u)) || !(v[9] & v[3])){
 		un_fail(UN_ERROR_PROTO);
 		return 0u;
 	}
@@ -490,31 +468,12 @@ u8 Uzenet_LobbyPoll(u8 send_ready){
 	un.local_mask = v[9];
 	un.local_seat = un_first_seat(un.local_mask);
 	un.host_seat = un_first_seat(un.active_mask);
-	if(v[5] == 2u)
-		un.lobby_started = 1u;
-	return 1u;
-}
-
-u8 Uzenet_LobbyStarted(void){
-	return un.lobby_started;
-}
-
-u8 Uzenet_FinishLobby(void){
-	if(uzenet_step != UN_STEP_LOBBY || !un.lobby_started)
-		return 0u;
-
-	u8 n = un_request(UM_POLL, (const u8 *)0, 0u, 15000u, 0u);
-	if(!un_check_reply(n, 10u))
-		return 0u;
-	u8 *v = un.serial.rx.data;
-	if(v[3] != un.local_mask || v[4] != un.active_mask || v[5] != 1u){
-		un_fail(UN_ERROR_PROTO);
-		return 0u;
+	if(phase == 2u){
+		memcpy(&un.seed, v + 10u, 4u);
+		if(!un.seed)
+			un.seed = 1u;
+		uzenet_step = UN_STEP_PLAYING;
 	}
-	memcpy(&un.seed, v + 6, 4u);
-	if(!un.seed)
-		un.seed = 1u;
-	uzenet_step = UN_STEP_PLAYING;
 	return 1u;
 }
 
@@ -569,10 +528,7 @@ static u8 __attribute__((noinline)) un_ready(void){
 	return (u8)(!un.need_baud && un.serial.phase == UM_READY);
 }
 
-u8 Uzenet_FetchStatus(char *dst, u8 max_len, u8 flags){
-	if(!dst || !max_len)
-		return 0u;
-	dst[0] = 0;
+u8 Uzenet_FetchStatusRow(u8 row, u8 flags){
 	if(un.no_status || !un_ready())
 		return 0u;
 	if(uzenet_step == UN_STEP_ERROR && !un.serial.length){
@@ -585,28 +541,20 @@ u8 Uzenet_FetchStatus(char *dst, u8 max_len, u8 flags){
 		}
 	}
 
-	u8 off = 0u;
-	for(u8 chunks = 0u; chunks < 4u; chunks++){
-		u8 args[4] = { UN_STATUS_COLS, UN_STATUS_ROWS, flags, off };
-		u8 n = un_request(UM_STATUS_TEXT, args, 4u, 600u, 2u);
-		if(!n)
-			return 0u;
-		u8 *v = un.serial.rx.data;
-		if(!(v[2] & UM_OK) || n < 7u || v[6] != off){
-			un.no_status = 1u;
-			dst[0] = 0;
-			return 0u;
-		}
-		u8 total = v[5] > max_len ? max_len : v[5];
-		u8 chunk = (u8)(n - 7u);
-		if(chunk > (u8)(total - off))
-			chunk = (u8)(total - off);
-		un_copy_upper(dst + off, v + 7u, chunk);
-		off = (u8)(off + chunk);
-		if(!chunk || off >= total)
-			return (u8)(dst[0] != 0);
+	u8 args[4] = { UN_STATUS_COLS, UN_STATUS_ROWS, (u8)(flags | UM_TXT_BY_ROW), row };
+	u8 n = un_request(UM_STATUS_TEXT, args, 4u, 600u, 2u);
+	if(!n)
+		return 0u;
+	u8 *v = un.serial.rx.data;
+	if(!(v[2] & UM_OK) || n < 7u || v[6] != row){
+		un.no_status = 1u;
+		return 0u;
 	}
-	return (u8)(dst[0] != 0);
+	return (u8)(n - 7u);
+}
+
+const u8 *Uzenet_StatusRowPtr(void){
+	return un.serial.rx.data + 7u;
 }
 
 u8 Uzenet_FetchName(u8 seat, char *dst, u8 max_len){
@@ -635,30 +583,14 @@ u8 Uzenet_FetchName(u8 seat, char *dst, u8 max_len){
 	return (u8)(cnt != 0u);
 }
 
-static u8 __attribute__((noinline)) un_score_cmd(const u8 *args, u8 nargs, u8 min_len){
+static u8 __attribute__((noinline)) un_score_cmd(const u8 *args, u8 nargs,
+                                                 u16 limit_ms, u8 min_len){
 	if(!un_ready())
 		return 0u;
-	u8 n = un_request(UM_SCORES, args, nargs, 800u, 2u);
+	u8 n = un_request(UM_SCORES, args, nargs, limit_ms, 2u);
 	if(n < min_len || !(un.serial.rx.data[2] & UM_OK))
 		return 0u;
 	return n;
-}
-
-static u8 __attribute__((noinline)) un_score_poll(const u8 *args, u8 nargs,
-                                                  u16 limit_ms, u8 allow_cancel){
-	u16 since = un_now_ms();
-	for(;;){
-		u8 n = un_score_cmd(args, nargs, 4u);
-		if(!n || un.serial.rx.data[3] != USCORE_PENDING)
-			return n;
-		if((u16)(un_now_ms() - since) >= limit_ms)
-			return 0u;
-		for(u8 f = 0u; f < 6u; f++){
-			if(allow_cancel && TorNetCancelPressed())
-				return 0u;
-			TorNetYieldFrame();
-		}
-	}
 }
 
 void Uzenet_ScoresEnd(void){
@@ -679,19 +611,6 @@ u8 Uzenet_ScoresBegin(u8 fast_probe){
 		if(uzenet_step != UN_STEP_START)
 			goto fail;
 	}
-	if(un_score_cmd((const u8 *)0, 0u, 7u) != 7u ||
-	   un.serial.rx.data[3] != USCORE_VERSION)
-		goto fail;
-	for(u8 at = 0u; at < 8u; at = (u8)(at + 3u)){
-		u8 bytes = (at == 6u) ? 2u : 3u;
-		u8 args[4];
-		args[0] = (u8)(USCORE_OPEN_PART | at);
-		for(u8 j = 0u; j < bytes; j++)
-			args[1u + j] = pgm_read_byte(tor_start_cfg + 3u + at + j);
-		if(!un_score_cmd(args, (u8)(bytes + 1u), 4u) ||
-		   un.serial.rx.data[3] != USCORE_OK)
-			goto fail;
-	}
 	return 1u;
 fail:
 	Uzenet_ScoresEnd();
@@ -699,18 +618,12 @@ fail:
 }
 
 u8 Uzenet_ScoreSubmit(u8 board, u32 score, u16 *rank_out){
-	u8 args[4];
-	args[0] = (u8)(USCORE_SUBMIT24 | (board & 0x7Fu));
-	args[1] = (u8)score;
-	args[2] = (u8)(score >> 8);
-	args[3] = (u8)(score >> 16);
-	if(un_score_cmd(args, 4u, 8u) != 8u || un.serial.rx.data[3] != USCORE_PENDING)
-		return 0u;
-
-	u8 poll[5];
-	poll[0] = USCORE_STATUS;
-	memcpy(poll + 1, un.serial.rx.data + 4, 4u);
-	u8 n = un_score_poll(poll, 5u, 3000u, 0u);
+	u8 args[14];
+	args[0] = (u8)(USCORE_WAIT | USCORE_SUBMIT);
+	args[1] = board;
+	memcpy(args + 2, &score, 4u);
+	memcpy_P(args + 6, tor_start_cfg + 3u, 8u);
+	u8 n = un_score_cmd(args, 14u, 8000u, 11u);
 	u8 *v = un.serial.rx.data;
 	if(n != 11u || (v[3] != USCORE_OK && v[3] != USCORE_DUPLICATE))
 		return 0u;
@@ -719,24 +632,26 @@ u8 Uzenet_ScoreSubmit(u8 board, u32 score, u16 *rank_out){
 	return 1u;
 }
 
-u8 Uzenet_ScoreTopBegin(u8 board, u8 max_rows){
-	if(!max_rows || max_rows > UN_SCORE_ROWS_MAX)
-		max_rows = UN_SCORE_ROWS_MAX;
-	u8 args[3] = { USCORE_TOP, board, max_rows };
-	if(un_score_cmd(args, 3u, 8u) != 8u || un.serial.rx.data[3] != USCORE_PENDING)
-		return 0u;
-	memcpy(un.score_qid, un.serial.rx.data + 4, 4u);
-	return 1u;
-}
-
 u8 Uzenet_ScoreReadRow(u8 index, TorScoreRow *row_out, u8 *count_out){
 	if(!row_out || !count_out)
 		return 0u;
-	u8 args[6];
-	args[0] = USCORE_READ;
-	memcpy(args + 1, un.score_qid, 4u);
-	args[5] = index;
-	u8 n = un_score_poll(args, 6u, index ? 500u : 8000u, (u8)(index == 0u));
+	u8 args[11];
+	u8 nargs;
+	u16 limit;
+	if(!index){
+		args[0] = (u8)(USCORE_WAIT | USCORE_TOP);
+		args[1] = 0u;
+		args[2] = UN_SCORE_ROWS_MAX;
+		memcpy_P(args + 3, tor_start_cfg + 3u, 8u);
+		nargs = 11u;
+		limit = 16000u;
+	}else{
+		args[0] = USCORE_READ;
+		args[1] = index;
+		nargs = 2u;
+		limit = 800u;
+	}
+	u8 n = un_score_cmd(args, nargs, limit, 4u);
 	if(!n)
 		return 0u;
 	u8 *v = un.serial.rx.data;

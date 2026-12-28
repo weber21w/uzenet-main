@@ -166,23 +166,35 @@ void OregonRaftFinishLoss(OregonPartyState *p){
 }
 /* WIN130/140/625: final per-category points, after occupation scaling.
  * END50050 rounds half oxen before the shared-byte WIN handoff. */
-uint32_t OregonArrivalPoints(const OregonPartyState *p,uint8_t category){
-    uint32_t points;
+uint32_t OregonArrivalQuantity(const OregonPartyState *p,uint8_t category){
     switch(category){
-    case 0:{
-        uint8_t count=0;for(uint8_t i=0;i<5u;i++)count+=!!(p->alive&(1u<<i));
-        points=(uint16_t)count*(uint16_t)(500u-100u*(p->health/35u));break;
-    }
-    case 1:points=50u;break;
-    case 2:points=((uint32_t)p->items[0]+!!(p->simulation_flags&OREGON_OX_HALF))*4u;break;
-    case 3:points=((uint32_t)p->items[3]+p->items[4]+p->items[5])*2u;break;
-    case 4:points=(uint32_t)p->items[1]*2u;break;
-    case 5:points=p->items[2]/50u;break;
-    case 6:points=p->items[6]/25u;break;
-    case 7:points=p->money/100u;break;
+    case 0:{uint8_t count=0;for(uint8_t i=0;i<5u;i++)count+=!!(p->alive&(1u<<i));return count;}
+    case 1:return 1u;
+    case 2:return (uint32_t)p->items[0]+!!(p->simulation_flags&OREGON_OX_HALF);
+    case 3:return (uint32_t)p->items[3]+p->items[4]+p->items[5];
+    case 4:return p->items[1];
+    case 5:return p->items[2];
+    case 6:return p->items[6];
+    case 7:return p->money;
     default:return 0;
     }
-    return points*p->occupation;
+}
+uint32_t OregonArrivalPointsScaled(const OregonPartyState *p,uint8_t category,uint8_t scale){
+    uint32_t points=OregonArrivalQuantity(p,category);
+    switch(category){
+    case 0:points=(uint16_t)points*(uint16_t)(500u-100u*(p->health/35u));break;
+    case 1:points*=50u;break;
+    case 2:points*=4u;break;
+    case 3:case 4:points*=2u;break;
+    case 5:points/=50u;break;
+    case 6:points/=25u;break;
+    case 7:points/=100u;break;
+    default:return 0;
+    }
+    return points*scale;
+}
+uint32_t OregonArrivalPoints(const OregonPartyState *p,uint8_t category){
+    return OregonArrivalPointsScaled(p,category,p->occupation);
 }
 uint32_t OregonArrivalScore(const OregonPartyState *p){
     uint32_t score=0;

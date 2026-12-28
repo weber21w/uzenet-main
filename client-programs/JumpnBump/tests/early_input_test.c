@@ -7,7 +7,7 @@ static u8 bytes[64],credit;
 static unsigned count,cases;
 u8 JnbNetTxFree(void){return credit;}
 u8 um_write(u8 b){if(!credit)return 0;assert(count<sizeof bytes);credit--;bytes[count++]=b;return 1;}
-static u8 compact(u8 p){return (!!(p&BTN_LEFT))|((!!(p&BTN_RIGHT))<<1)|((!!(p&(BTN_UP|BTN_B)))<<2);}
+static u8 compact(u8 p){return (!!(p&BTN_LEFT))|((!!(p&BTN_RIGHT))<<1)|((!!(p&BTN_B))<<2);}
 static void one(u16 epoch,u8 slot,u8 pad,u8 free,u8 ready){
     u8 out[4]={0x55,0x66,0x77,0x88},saved[sizeof net];
     memset(&net,0xa5,sizeof net);memcpy(saved,&net,sizeof net);

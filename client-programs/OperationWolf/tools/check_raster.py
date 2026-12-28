@@ -13,12 +13,15 @@ def main():
         goto('WolfVideo');entry=a.command('VIDEO_BEAM READ')
         base=e.read('video_bank')<<16
         stage=a.memory('SPIRAM',base,57344)
-        palette=a.memory('SRAM',e.sym['wolf_palette'],16)
+        palette=a.memory('SRAM',e.sym['wolf_palette'],256)
+        overlay=a.memory('SRAM',e.sym['wolf_overlay'],128)
+        cursors=a.memory('SRAM',e.sym['wolf_cursor_y'],2)
         positions=set(range(240,360));starts=[];render=[]
         for physical in range(167):
             goto('wolf_line_end');beam=a.command('VIDEO_BEAM READ')
             row=physical//2;packed=stage[row*512:row*512+64]
-            colors=[palette[(b>>s)&15] for b in packed for s in (4,0)]
+            mask=sum((16<<(p*2)if abs(row-cursors[p])<=3 else 0)|(32<<(p*2)if row==cursors[p]else 0)for p in range(2))
+            colors=[palette[((b>>s)&15)|(overlay[i*2+(s==0)]&mask)]for i,b in enumerate(packed)for s in(4,0)]
             expected=[c for i,c in enumerate(colors) for _ in range(6 if i==127 else 11)]
             matches=[offset for offset in range(240,360) if beam['pixels'][offset:offset+len(expected)]==expected]
             assert matches,('DAC mismatch',physical,set(beam['pixels']),set(expected))

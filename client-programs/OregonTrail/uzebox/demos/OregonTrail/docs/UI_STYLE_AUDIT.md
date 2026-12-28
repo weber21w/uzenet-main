@@ -1,3 +1,12 @@
+# Pass93 follow-up
+
+All eleven static Learn/points/occupation-explanation pages now match every
+original HGR byte in the actual AVR framebuffer, including wrapping, colors
+and rectangle geometry. Both startup and journey menu tours guard program/SPM
+entry points and preserve complete FLASH/EEPROM. Source provenance is in
+`data/runtime/menu_pages/manifest.json`; current captures use the current ROM
+SHA. Dynamic screens and physical-TV fringes retain the limitations below.
+
 # Menu sections and intended colors — Pass91 / Pass92 follow-up
 
 For new captures, use the [current emulator and ROM-hint configuration](EMULATOR_VERIFICATION.md).

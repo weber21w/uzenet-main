@@ -338,6 +338,30 @@ static void loss_message(uint8_t type,OregonRaftClock *resume_clock){
         wait_clock(resume_clock);oregon_raft_resume_next_field=field();
     }
 }
+static __attribute__((noinline)) void draw_arrival_score(uint8_t scale){
+    blank(); OregonUiClear();
+    /* WIN606: black heading on a solid white band; all score rows stay normal. */
+    OregonUiFillByteRect(2,0,36,12,0x7fu);
+    inverse_text=1u;print_C(5,2,OTSTR_EC91547BA8);inverse_text=0u;
+    uint32_t total=0;
+    for(uint8_t i=0;i<8u;i++){
+        uint32_t amount=OregonArrivalQuantity(&oregon_party,i);
+        uint8_t y=(uint8_t)(30u+i*9u),label=i?8u+(i-1u)*2u+(amount!=1u):(oregon_party.health/35u)*2u+(amount!=1u);
+        uint16_t text;OregonCacheRead(OTCACHE_UZEBLOB_OFFSET+OTBLOB_SCORE_LABELS_OFFSET+(uint16_t)label*2u,&text,2);
+        if(i==7u){
+            OregonUiPutChar(3,y,'$',0);uint8_t x=number(4,y,amount/20u),cents=(amount%20u)*5u;
+            OregonUiPutChar(x,y,'.',0);OregonUiPutChar(x+1u,y,'0'+cents/10u,0);OregonUiPutChar(x+2u,y,'0'+cents%10u,0);
+        }else number(3,y,amount);
+        OregonUiMeccPrintC(i==7u?105u:56u,y,text,1u,0);
+        uint32_t points=OregonArrivalPointsScaled(&oregon_party,i,scale);total+=points;number(35,y,points);
+    }
+    if(oregon_party.occupation>1u){
+        uint16_t text;OregonCacheRead(OTCACHE_UZEBLOB_OFFSET+OTBLOB_SCORE_REVEAL_OFFSET+(uint16_t)(oregon_party.occupation-2u)*2u,&text,2);
+        wrapped_C(3,137,text);
+    }
+    print_C(26,111,OTSTR_18E872BE23); number(35,111,total);
+    footer();
+}
 static void arrival(void){
     oregon_party.phase=OREGON_PHASE_ARRIVED; oregon_party.landmark=17;
     oregon_party.next_landmark=17; oregon_party.leg_remaining=0;
@@ -357,27 +381,14 @@ static void arrival(void){
     }
     OregonAudioStopTone();
     message(OTSTR_EBE89B4402,2,6);
-    blank(); OregonUiClear();
-    /* WIN606: black heading on a solid white band; all score rows stay normal. */
-    OregonUiFillByteRect(2,0,36,12,0x7fu);
-    inverse_text=1u;print_C(5,2,OTSTR_EC91547BA8);inverse_text=0u;
-    uint8_t people=0;for(uint8_t i=0;i<5u;i++)people+=!!(oregon_party.alive&(1u<<i));
-    uint32_t amounts[8]={people,1u,(uint32_t)oregon_party.items[0]+!!(oregon_party.simulation_flags&OREGON_OX_HALF),
-        (uint32_t)oregon_party.items[3]+oregon_party.items[4]+oregon_party.items[5],oregon_party.items[1],
-        oregon_party.items[2],oregon_party.items[6],oregon_party.money};
-    for(uint8_t i=0;i<8u;i++){
-        uint8_t y=(uint8_t)(30u+i*9u),label=i?8u+(i-1u)*2u+(amounts[i]!=1u):(oregon_party.health/35u)*2u+(people!=1u);
-        uint16_t text;OregonCacheRead(OTCACHE_UZEBLOB_OFFSET+OTBLOB_SCORE_LABELS_OFFSET+(uint16_t)label*2u,&text,2);
-        if(i==7u){
-            OregonUiPutChar(3,y,'$',0);uint8_t x=number(4,y,amounts[i]/20u),cents=(amounts[i]%20u)*5u;
-            OregonUiPutChar(x,y,'.',0);OregonUiPutChar(x+1u,y,'0'+cents/10u,0);OregonUiPutChar(x+2u,y,'0'+cents%10u,0);
-        }else number(3,y,amounts[i]);
-        OregonUiMeccPrintC(i==7u?105u:56u,y,text,1u,0);
-        number(35,y,OregonArrivalPoints(&oregon_party,i));
+    uint8_t scale=1u;
+    for(;;){
+        draw_arrival_score(scale);
+        show();oregon_raft_view=scale==oregon_party.occupation?7u:17u;wait_continue();
+        if(scale==oregon_party.occupation)break;
+        scale=oregon_party.occupation;
     }
-    print_C(3,137,OTSTR_82DC36DFF2); number(30,137,oregon_party.occupation);
-    print_C(26,111,OTSTR_18E872BE23); number(35,111,OregonArrivalScore(&oregon_party));
-    footer(); show(); oregon_raft_view=7; wait_continue(); return_outer();
+    return_outer();
 }
 static void river_picture(const OregonRaftClock *clock,uint8_t position,uint8_t lead_fields){
     OregonRaftClock target=*clock;target.deadline-=lead_fields;wait_clock(&target);

@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "fixture_sha256": "a546f73a14a224961698d544abc721d90bdddd4cd4b54bc2b20d09ae27c0530f",
+  "original_semantic_phase_checks": 4,
+  "source_rule_cases": 1313,
+  "exact_category_values": 10504,
+  "base_category_values": 10504,
+  "source_display_quantities": 10504,
+  "half_ox_cases": 644,
+  "occupation_multipliers": [
+    1,
+    2,
+    3
+  ],
+  "health_classes": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "all_totals_match_original": true,
+  "source_rating_thresholds_match": true,
+  "sum_displayed_categories_matches_total": true,
+  "party_inventory_rng_unchanged": true,
+  "previous_page_mismatching_cases": 1089,
+  "wide_native_score_preserved": true,
+  "scope": "Production C source quantities, base/final category points and totals versus unmodified END/WIN instructions on stored numeric boundaries. Includes serializer rounding and occupation redistribution. Does not establish every gameplay branch or WIN layout/interaction/timing parity."
+}

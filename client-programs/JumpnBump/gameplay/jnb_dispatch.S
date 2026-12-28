@@ -4,9 +4,10 @@
 .global JnbDispatchPlayerEvents
 .type JnbDispatchPlayerEvents,@function
 JnbDispatchPlayerEvents:     /* idx=24, events=22, spawn=20, sound=18 */
- .irp reg,r14,r15,r17
+ .irp reg,r14,r15,r16,r17
     push \reg
  .endr
+    mov r16,r24
     mov r17,r22
     movw r14,r18
     sbrs r17,4
@@ -17,12 +18,14 @@ JnbDispatchPlayerEvents:     /* idx=24, events=22, spawn=20, sound=18 */
     sbrs r17,0
     rjmp .Levent_jump1
     ldi r24,0
+    mov r22,r16
     movw r30,r14
     icall
 .Levent_jump1:
     sbrs r17,1
     rjmp .Levent_spring
     ldi r24,0
+    mov r22,r16
     movw r30,r14
     icall
 .Levent_spring:
@@ -31,16 +34,18 @@ JnbDispatchPlayerEvents:     /* idx=24, events=22, spawn=20, sound=18 */
     sts jnb_spring_frame,r1
     ldi r24,3
     sts jnb_spring_tick,r24
+    mov r22,r16
     movw r30,r14
     icall
 .Levent_splash:
     sbrs r17,3
     rjmp .Levent_return
     ldi r24,4
+    mov r22,r16
     movw r30,r14
     icall
 .Levent_return:
- .irp reg,r17,r15,r14
+ .irp reg,r17,r16,r15,r14
     pop \reg
  .endr
     ret

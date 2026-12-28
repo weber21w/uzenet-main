@@ -1,0 +1,17 @@
+{
+  "room_rom_id": "UASTRO01",
+  "build": 1,
+  "title": "UAstrocade",
+  "version": "build 1 (Bally Astrocade 1978 Z80 Emulator, 256-col NTSC Split, Custom Sound + 3 Built-In Games)",
+  "description": "Full-speed Bally Astrocade (1978) emulator for Uzebox + UzeNet Coprocessor using 100% generic primitives (Z80 @ 1.789772 MHz, 160x100 2bpp VRAM scanline-doubled to 160x200 with authentic 256-color NTSC palette and Horizontal Color Boundary for 8 simultaneous colors, Custom 3-voice + Vibrato + Noise Sound Chip at 15,734 Hz ADPCM4, 4 Hand Controllers, 24-Key Keypad, and Analog Twist Knobs). Includes 3 built-in authentic Z80 games (Gun Fight 78, Space Fortress, Checkmate 78) + Open Astrocade BIOS Scribbling Studio + SD .BIN/.ROM loader + [PUBLIC] & [NET2P] on platform astrocade.",
+  "release_notes": "Build 1: Initial release featuring full Bally Astrocade (1978) Z80, 256-color NTSC palette, 8-color horizontal split, custom sound chip with vibrato & noise, zero-flash-wear Arena RO mapping, 3 built-in playable Z80 cartridges (Gun Fight 78, Space Fortress, Checkmate 78), Open Astrocade BIOS Scribbling Studio, SD .BIN/.ROM support, and UzeNet [PUBLIC]/[NET2P] browser.",
+  "file_name": "UASTROCADE.UZE",
+  "file_size": 37958,
+  "sha256": "685da54674cde290c31c8377f795597135ad53c1695d5b94e89448ce6f5eb495",
+  "directory": "uastrocade-build1",
+  "files": {
+    "README.txt": "9a34ffc3aab21cb7580e40f5b61db2a3c5f123ee1969b035122710fec5b5050f",
+    "SHA256SUMS.txt": "11774270062c8b94ac7604db04d7d5f5e1cada889e031952f551b4c5c041abb0",
+    "UASTROCADE.UZE": "685da54674cde290c31c8377f795597135ad53c1695d5b94e89448ce6f5eb495"
+  }
+}

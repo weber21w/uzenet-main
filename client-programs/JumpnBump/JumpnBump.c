@@ -118,14 +118,39 @@ static s16 iabs16(s16 value)
     return value < 0 ? (s16)-value : value;
 }
 
-static void sfx(u8 patch)
+static void sfx(u8 patch,u8 idx)
 {
 #if JNB_AUDIO && !defined(JNB_HOST_TEST)
+    const u8 focus =
+#if JNB_LINK_CABLE
+        JNB_LINK_ROLE;
+#elif JNB_UZENET
+        jnb_un_active ? (jnb_un_local_mask==8u?3u:(u8)(jnb_un_local_mask>>1)) : 0u;
+#else
+        0u;
+#endif
+    if(idx != focus){
+        s8 dx = (s8)((u16)player[idx].x >> 8) - (s8)((u16)player[focus].x >> 8);
+        s8 dy = (s8)((u16)player[idx].y >> 8) - (s8)((u16)player[focus].y >> 8);
+        if(dx < 0) dx = (s8)-dx;
+        if(dy < 0) dy = (s8)-dy;
+        u8 d = (u8)((u8)dx + (u8)dy);
+        if(patch == SFX_JUMP){
+            if(d >= 30u) return;
+            u8 g = (u8)(((30u - d) << 2) & 0xF8u);
+            if(!g) return;
+            patch |= g;
+        }else{
+            u8 gain = (d >= 56u) ? 16u : (u8)(96u - d);
+            if(gain < 92u) patch |= (u8)((gain << 1) & 0xF8u);
+        }
+    }
     JnbAudioSfx(patch);
 #elif !defined(JNB_HOST_TEST) && !JNB_MODE18
+    (void)idx;
     TriggerFx(patch, 0xffu, true);
 #else
-    (void)patch;
+    (void)patch; (void)idx;
 #endif
 }
 
@@ -290,7 +315,7 @@ static void kill_player(u8 killer,u8 victim)
 #if !JNB_UZENET || M18_PARTICLES
     spawn_gibs(victim);
 #endif
-    sfx(SFX_DEATH);
+    sfx(SFX_DEATH, victim);
 }
 
 /* player_action_left/right(): dir = -1 left, +1 right. */
@@ -665,7 +690,7 @@ static void render_player_m18(u8 idx, u16 camx, u16 camy)
     }
     const s16 wx = title?72:(s16)(player[idx].x >> JNB_FP_SHIFT);
 #if JNB_UZENET
-    const s16 wy = title?(jnb_un_stage==JNB_NET_TITLE_LOCAL?124:140):(s16)(player[idx].y >> JNB_FP_SHIFT);
+    const s16 wy = title?(jnb_un_stage==JNB_NET_TITLE_LOCAL?84:100):(s16)(player[idx].y >> JNB_FP_SHIFT);
 #else
     const s16 wy = (s16)(player[idx].y >> JNB_FP_SHIFT);
 #endif
@@ -1038,31 +1063,40 @@ static void jnb_text_row(u16 sy,const char *text){
 static __attribute__((noinline)) u8 jnb_network_hud(void){
     u8 key=(jnb_un_stage<<4)|jnb_un_network_mask;
     if(key==hud_net_cache)return jnb_un_stage!=JNB_NET_PLAY;
-    u8 title=jnb_un_stage>=JNB_NET_TITLE_LOCAL;
+    hud_net_cache=key;
 #if JNB_AUDIO
     if(rcproam_vm.spi_base==JNB_MENU_MAP){
-        jnb_text_row(128,title?PSTR("          LOCAL"):PSTR(""));
-        jnb_text_row(144,title?PSTR("          UZENET"):PSTR(""));
+        const char *l0=PSTR("       CONNECTING");
+        const char *l1=PSTR("        B  MENU");
+        const char *l2=PSTR("");
+        if(jnb_un_stage>=JNB_NET_TITLE_LOCAL){
+            l0=PSTR("          LOCAL");
+            l1=PSTR("          UZENET");
+        }else if(jnb_un_stage==JNB_NET_ERROR){
+            l0=PSTR("       LINK ERROR");
+            l1=PSTR("      START  RETRY");
+            l2=PSTR("        B  MENU");
+        }else if(jnb_un_stage==JNB_NET_WAIT || jnb_un_stage==JNB_NET_SYNC){
+            l0=PSTR("        JOINING");
+        }
+        jnb_text_row(88,l0);
+        jnb_text_row(104,l1);
+        jnb_text_row(120,l2);
     }
+    if(jnb_un_stage==JNB_NET_PLAY)JnbAudioMusic(1);
 #else
+    u8 title=jnb_un_stage>=JNB_NET_TITLE_LOCAL;
     if(title || (hud_net_cache>>4)>=JNB_NET_TITLE_LOCAL){
         jnb_text_row(40,title?PSTR("         JUMP N BUMP"):0);
         jnb_text_row(64,title?(jnb_un_stage==JNB_NET_TITLE_LOCAL?
             PSTR("  START LOCAL    UZENET"):PSTR("  LOCAL    START UZENET")):0);
-#if JNB_AUDIO
-        jnb_text_row(80,title?(jnb_music_available?PSTR("        MUSIC AND SFX"):PSTR("          SFX ONLY")):0);
-#endif
     }
-#endif
-    hud_net_cache=key;
     const char *text=PSTR(" CONNECTING B MENU");
     if(title)text=PSTR("");
     if(jnb_un_stage==JNB_NET_WAIT || jnb_un_stage==JNB_NET_SYNC)text=PSTR(" JOINING");
-    if(jnb_un_stage==JNB_NET_ERROR)text=PSTR(" LINK ERROR START RETRY B MENU");
-#if JNB_AUDIO
-    if(jnb_un_stage==JNB_NET_PLAY)JnbAudioMusic(1);
-#endif
+    if(jnb_un_stage==JNB_NET_ERROR)text=PSTR("LINK ERR  START RETRY B MENU");
     jnb_text_row(JNB_BG_HEIGHT*8u,jnb_un_stage==JNB_NET_PLAY?0:text);
+#endif
     for(u8 i=0;i<4;i++)hud_score_cache[i]=255;
     return jnb_un_stage!=JNB_NET_PLAY;
 }
@@ -1432,7 +1466,7 @@ u8 JnbStepGame(void)
         return 0u;
     apply_input_pads(pads,3u);
 #elif JNB_UZENET
-    if(jnb_un_stage>=JNB_NET_TITLE_LOCAL)return 0u;
+    if(jnb_un_stage!=JNB_NET_PLAY)return 0u;
     if(jnb_un_active){
         u8 netPads[4];
         if(!JnbUzeNet_Field((u8)ReadJoypad(0u), netPads))
@@ -1447,10 +1481,15 @@ u8 JnbStepGame(void)
 #else
     collect_input();
 #endif
-#if JNB_LINK_CABLE
-    step_players(15u,choose_spawn,sfx);
+#if JNB_ASM_GAME
+#define JNB_SFX_CB ((void (*)(u8))(void *)sfx)
 #else
-    step_players(player_enabled,choose_spawn,sfx);
+#define JNB_SFX_CB sfx
+#endif
+#if JNB_LINK_CABLE
+    step_players(15u,choose_spawn,JNB_SFX_CB);
+#else
+    step_players(player_enabled,choose_spawn,JNB_SFX_CB);
 #endif
     player_collisions();
     update_spring();

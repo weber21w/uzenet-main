@@ -21,7 +21,7 @@ static unsigned web_radio=1, web_phase, web_low;
 static auint web_rx_at,web_tx_at;
 static unsigned char web_rx[4096];
 static unsigned web_connected,web_at_size,web_at_overflow,web_passthrough,web_pluses;
-static unsigned web_unmux_mode,web_coproc,web_ucp_state,web_umx_qh,web_umx_qt;
+static unsigned web_unmux_mode,web_coproc,web_ucp_state,web_ucp_probe_pos,web_ucp_pa7_gate,web_umx_qh,web_umx_qt;
 static auint web_last_raw,web_service_cycle;
 static struct {auint cycle;} avr;
 

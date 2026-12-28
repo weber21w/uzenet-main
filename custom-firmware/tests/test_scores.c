@@ -51,5 +51,35 @@ int main(void){
     assert(uscores_command(&s,small,4,0,out)==5);
     assert(uscores_next(&s,0,request) && request[14]==127 && get(request+15)==0xffffff);
     puts("PASS: compact atomic ROM binding and maximum 24-bit score/board");
+    /* Inline ROM binding, qid==0/short STATUS & READ, and USCORE_WAIT opcodes. */
+    memset(&s,0,sizeof s);
+    uint8_t bad_inline_top[11]={USCORE_TOP,0,0,'T','O','W','R','U','B','0','1'};
+    assert(uscores_command(&s,bad_inline_top,11,0,out)==1 && out[0]==USCORE_INVALID && !s.bound);
+    uint8_t bad_rom_submit[14]={USCORE_SUBMIT,0,10,0,0,0,'T','O','W',1,'U','B','0','1'};
+    assert(uscores_command(&s,bad_rom_submit,14,0,out)==1 && out[0]==USCORE_INVALID && !s.bound);
+    uint8_t inline_sub[14]={USCORE_WAIT|USCORE_SUBMIT,2,0x88,0x13,0,0,'T','O','W','R','U','B','0','1'};
+    assert(uscores_command(&s,inline_sub,14,0,out)==5 && out[0]==USCORE_PENDING && s.bound && !memcmp(s.rom,"TOWRUB01",8));
+    uint32_t jid=get(out+1);
+    assert(uscores_next(&s,0,request) && !memcmp(request+6,"TOWRUB01",8) && request[14]==2 && get(request+15)==5000);
+    memset(reply,0,sizeof reply);put(reply,jid);reply[4]=0x90;reply[5]=USCORE_OK;reply[6]=2;
+    reply[9]=0x13;reply[10]=0x88;reply[12]=1;
+    assert(uscores_receive(&s,reply,13));
+    /* Short 1-byte STATUS and qid==0 5-byte STATUS both resolve latest job. */
+    uint8_t st1[1]={USCORE_STATUS},st0[5]={USCORE_STATUS,0,0,0,0};
+    assert(uscores_command(&s,st1,1,1,out)==8 && out[0]==USCORE_OK && out[6]==1);
+    assert(uscores_command(&s,st0,5,1,out)==8 && out[0]==USCORE_OK && out[6]==1);
+    /* Inline ROM on TOP + 2-byte short READ and qid==0 6-byte READ. */
+    uint8_t inline_top[11]={USCORE_WAIT|USCORE_TOP,2,8,'T','O','W','R','U','B','0','2'};
+    assert(uscores_command(&s,inline_top,11,2,out)==5 && out[0]==USCORE_PENDING && !memcmp(s.rom,"TOWRUB02",8));
+    uint32_t tid=get(out+1);
+    assert(uscores_next(&s,2,request) && !memcmp(request+6,"TOWRUB02",8));
+    memset(reply,0,sizeof reply);put(reply,tid);reply[4]=0x91;reply[5]=USCORE_OK;reply[6]=2;reply[7]=1;
+    uint8_t rec1[]={0,1,0,0,0x13,0x88,3,'A','C','E'};memcpy(reply+8,rec1,sizeof rec1);
+    assert(uscores_receive(&s,reply,8+sizeof rec1));
+    uint8_t rd2[2]={USCORE_READ,0},rd0[6]={USCORE_READ,0,0,0,0,0};
+    assert(uscores_command(&s,rd2,2,3,out)==12 && out[0]==USCORE_OK && out[1]==1 && get(out+4)==5000 && !memcmp(out+9,"ACE",3));
+    assert(uscores_command(&s,rd0,6,3,out)==12 && out[0]==USCORE_OK && !memcmp(out+9,"ACE",3));
+    rd2[1]=1;assert(uscores_command(&s,rd2,2,3,out)==3 && out[0]==USCORE_EMPTY);
+    puts("PASS: inline ROM binding, short/qid=0 STATUS & READ, and USCORE_WAIT opcodes");
     puts("PASS: score queue, exact retry coalescing, persistence statuses, malformed atomicity, ties, cached rows, context isolation, timeout and ID/clock wrap");
 }

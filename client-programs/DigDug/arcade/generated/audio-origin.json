@@ -1,0 +1,16 @@
+{
+  "origin": "original Dig Dug PROM (zero-DC cabinet anti-aliased)",
+  "waveform_crc32": "7a2815b4",
+  "waveform_sha256": "079f5fd72fc52bfa9354927ecea9aaba240b1527f1a5951ee15975286b166b3b",
+  "voices": 3,
+  "waveforms": 8,
+  "samples_per_wave": 32,
+  "sound_rom_sha256": "4e3d055460899aaa70bdf59bdd0e001ef03016363e6b442b8feb7cf3211bae2b",
+  "sequencer": "native dd1.7 driver translation with original tables; scanline-timed control FIFO",
+  "sound_table_base": 1585,
+  "sound_table_end": 3820,
+  "sound_table_bytes": 2235,
+  "sound_unused_bytes_removed": 1861,
+  "packed_queue": true,
+  "packet_bytes": 13
+}

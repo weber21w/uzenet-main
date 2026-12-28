@@ -4,6 +4,15 @@
 #ifndef UN_MINIMAL_STREAM_EXTENSIONS
 #define UN_MINIMAL_STREAM_EXTENSIONS 0
 #endif
+#ifndef UN_MINIMAL_BAUD_SWITCH
+#define UN_MINIMAL_BAUD_SWITCH 1
+#endif
+#ifndef UN_MINIMAL_SNAPSHOT_RX
+#define UN_MINIMAL_SNAPSHOT_RX 1
+#endif
+#ifndef UN_MINIMAL_CANCEL_RX
+#define UN_MINIMAL_CANCEL_RX 1
+#endif
 /* ESP service opcodes; no network headers needed on the AVR. */
 #define UM_REQUEST 0x30
 #define UM_REPLY 0xb1
@@ -25,6 +34,7 @@ enum { UM_ICON_1BPP=0,UM_ICON_2BPP=1,UM_ICON_4BPP=2 };
 #define UM_TXT_WAIT_TEAMMATE 0x02u
 #define UM_TXT_SHOW_CODE     0x04u
 #define UM_TXT_PREFER_NAME   0x08u
+#define UM_TXT_BY_ROW        0x10u
 enum { UM_SEV_IDLE=0,UM_SEV_WAIT,UM_SEV_INFO,UM_SEV_RECOVERING,
        UM_SEV_PEER_LEFT,UM_SEV_FATAL };
 enum { UM_ACT_NONE=0,UM_ACT_WAIT,UM_ACT_RETRY,UM_ACT_FIND_MATCH,
@@ -114,6 +124,21 @@ uint8_t um_set_baud(UnMinimal *s,uint8_t body[6],uint32_t baud);
 /* Same as um_set_baud with optional PA7 TX burst cap (1..UN_ENCODED_MAX, 0=default).
  * Borrow body[7] until reply AND TX complete. */
 uint8_t um_set_baud_cap(UnMinimal *s,uint8_t *body,uint32_t baud,uint8_t max_batch);
+/* Same as um_set_baud_cap with optional 7th-byte flags (e.g. UN_SET_BAUD_FLAG_LINK_START
+ * to pre-warm saved TLS during the AVR baud-switch settle delay). Borrow body[8]. */
+static inline uint8_t um_set_baud_warm(UnMinimal *s,uint8_t *body,uint32_t baud,
+                                       uint8_t max_batch,uint8_t flags){
+    if(s->phase!=UM_READY || s->pending || s->length || max_batch>UN_ENCODED_MAX)return 0;
+    body[0]=UN_SET_BAUD;body[1]=(uint8_t)baud;body[2]=(uint8_t)(baud>>8);
+    body[3]=(uint8_t)(baud>>16);body[4]=(uint8_t)(baud>>24);
+    body[5]=max_batch;body[6]=flags;
+    uint8_t crc=0;
+    for(uint8_t i=0;i<7u;i++){
+        crc^=body[i];
+        for(uint8_t b=0;b<8u;b++)crc=(crc&0x80u)?(uint8_t)((crc<<1)^7u):(uint8_t)(crc<<1);
+    }
+    body[7]=crc;s->tx=body;s->length=8u;s->pos=0;s->pending=3u;return 1;
+}
 /* Positive = validated response length; payload status is rx.data[2].
  * A new request is refused until an in-flight retry finishes encoding. */
 uint8_t um_byte(UnMinimal *s,uint8_t byte);

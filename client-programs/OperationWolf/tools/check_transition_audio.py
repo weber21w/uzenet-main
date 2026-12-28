@@ -24,7 +24,7 @@ def main():
         def returns(name):
             result = set()
             for line in disassembly.splitlines():
-                if '<' + name + '>' in line and ('\tcall\t' in line or '\trcall\t' in line):
+                if (name == '*' or '<' + name + '>' in line) and ('\tcall\t' in line or '\trcall\t' in line):
                     result.add((int(line.split(':', 1)[0], 16) + (2 if '\trcall\t' in line else 4)) // 2)
             return result
 
@@ -85,25 +85,16 @@ def main():
                            'muted_fields_observed': muted, 'quiet_frame_before_resume': True,
                            'audio_underruns': 0})
 
-        run_to('play_sample')
-        outer = return_address('play_sample')
-        put_elapsed(e, 1279)
-        run_to('show_card')
-        transition(37, outer)
-        assert quiet(a.memory('SRAM', e.sym['wolf_audio_hot'], 16)), 'Attract must remain silent'
-
-        for expected in (0, 1):
-            e.write('wolf_test_inputs', [120, 72, 0, 0, 160, 72, 0, 0])
-            a.frames(4)
-            e.write('wolf_test_inputs', [120, 72, 1, 0, 160, 72, 0, 0])
-            run_to('play_sample')
-            outer = return_address('play_sample')
+        for expected,button in ((36,1),(0,64),(36,1),(1,1)):
+            e.write('wolf_test_inputs',[120,72,0,0,160,72,0,0]);a.frames(4)
+            e.write('wolf_test_inputs',[120,72,button,0,160,72,0,0])
             run_to('show_card')
-            transition(expected, outer)
+            outer=return_address('*')
+            transition(expected,outer)
         assert any(c['muted_fields_observed'] for c in checks)
         assert not e.read('wolf_error') and not e.read('video_misses') and not e.read('wolf_lost_inputs')
         report = {'status': 'passed', 'uze_sha256': hashlib.sha256((e.folder / 'OPWOLF.UZE').read_bytes()).hexdigest(),
-                  'scope': 'Actual title/attract/intro SD transitions with a deliberately stale audio fixture',
+                  'scope': 'Actual chooser/setup/intro SD transitions with a deliberately stale audio fixture',
                   'checks': checks, 'cold_title_underruns': under,
                   'no_SPI_reads_added_to_interrupts': True, 'silence_uses_neutral_direct_DAC': 96}
         (OUT / 'transition-audio-checks.json').write_text(json.dumps(report, indent=2) + '\n')

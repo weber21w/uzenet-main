@@ -26,6 +26,7 @@ enum {
     JNB_AUD_CP_ENTER_COLD = 2,
     JNB_AUD_CP_ONLINE_RDY = 3,
     JNB_AUD_CP_LEAVE_WARM = 4,
-    JNB_AUD_CP_LEAVE_COLD = 5
+    JNB_AUD_CP_LEAVE_COLD = 5,
+    JNB_AUD_CP_BURST_RX   = 6
 };
 void JnbAudioCoproc(uint8_t ev,uint8_t arg);

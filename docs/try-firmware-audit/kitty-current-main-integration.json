@@ -1,0 +1,76 @@
+{
+  "status": "passed",
+  "corrupt_snapshot_rejected": false,
+  "paused_handoff_verified": true,
+  "compatibility": "1d4fc6c6",
+  "local_players": [
+    2,
+    2,
+    1,
+    1
+  ],
+  "joins": [
+    {
+      "newcomer": 1,
+      "at_sequence": 96,
+      "host_wave": 1,
+      "host_humans": 3,
+      "host_paused": 1
+    },
+    {
+      "newcomer": 2,
+      "at_sequence": 128,
+      "host_wave": 1,
+      "host_humans": 15,
+      "host_paused": 0
+    },
+    {
+      "newcomer": 3,
+      "at_sequence": 96,
+      "host_wave": 1,
+      "host_humans": 15,
+      "host_paused": 0
+    }
+  ],
+  "matched_frames_by_active_mask": {
+    "1": 111,
+    "3": 142,
+    "7": 110,
+    "15": 192
+  },
+  "snapshot_bytes": 352,
+  "join_completions": [
+    3,
+    3,
+    2,
+    1
+  ],
+  "primary_cats": [
+    0,
+    2,
+    255,
+    255
+  ],
+  "saved_name_roster_checks": [
+    816,
+    510,
+    306,
+    153
+  ],
+  "initial_ready_wait_ms": 100,
+  "pre_match_admission_verified": false,
+  "checksum_rounds": [
+    6,
+    6,
+    4,
+    3
+  ],
+  "uart_lost_ack_recovered": true,
+  "udp_traffic": {
+    "outgoing": 4475,
+    "dropped": 46
+  },
+  "server_modified": false,
+  "live_service_used": false,
+  "scope": "Real frontend, UART adapter/codec, ESP endpoint and localhost TLS/UDP Room; no physical AVR/ESP"
+}

@@ -1,4 +1,5 @@
 #include "un_endpoint.h"
+#include "un_scores.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -7,9 +8,36 @@
 int us_profile_read(uint8_t local,uint8_t text[US_NAME_MAX]){(void)local;(void)text;return -1;}
 #endif
 static UnEndpoint e;static UrClient c;static UrGame g;static uint8_t wire[54],last[24];
-static unsigned used,starts;static uint8_t tag,last_n;static UnRx rx;
+static unsigned used,starts,start_not_ready_left;static uint8_t tag,last_n;static UnRx rx;
+static uint8_t score_tls_pending_left,score_reply_ready,score_empty_board;
 void un_put(uint8_t b){assert(used<54);wire[used++]=b;}
-uint8_t ue_start(const uint8_t p[19],uint32_t now){assert(!(p[18]&UE_DEFER));(void)now;starts++;c.state=UC_TICKET;return 0;}
+uint8_t ue_start(const uint8_t p[19],uint32_t now){
+    assert(!(p[18]&UE_DEFER));(void)now;starts++;
+    if(start_not_ready_left){start_not_ready_left--;return UE_NOT_READY;}
+    memcpy(c.config,p,19);c.state=UC_TICKET;return 0;
+}
+uint8_t ue_scores(const uint8_t *p,uint8_t n,uint32_t now,uint8_t out[22]){
+    (void)now;
+    if(!n)return 0;
+    uint8_t op=(p[0]&USCORE_SUBMIT24)?p[0]:(uint8_t)(p[0]&(uint8_t)~USCORE_WAIT);
+    if(op==USCORE_SUBMIT || op==USCORE_TOP){
+        if(score_tls_pending_left){score_tls_pending_left--;out[0]=USCORE_PENDING;return 1;}
+        out[0]=USCORE_PENDING;ur_put32(out+1,77u);return 5;
+    }
+    if(op==USCORE_STATUS){
+        out[0]=score_reply_ready?USCORE_OK:USCORE_PENDING;
+        out[1]=0;ur_put32(out+2,1234u);out[6]=3u;out[7]=0u;return 8;
+    }
+    if(op==USCORE_READ){
+        if(!score_reply_ready){out[0]=USCORE_PENDING;return 1;}
+        uint8_t idx=(n==6)?p[5]:p[1];
+        if(score_empty_board || idx>=2u){out[0]=USCORE_EMPTY;out[1]=score_empty_board?0u:2u;out[2]=idx;return 3;}
+        out[0]=USCORE_OK;out[1]=2u;out[2]=idx;out[3]=(uint8_t)(idx+1u);
+        ur_put32(out+4,idx?500u:1000u);out[8]=4u;
+        memcpy(out+9,idx?"dave":"hero",4);return 13;
+    }
+    return 0;
+}
 static unsigned decode(void){unsigned n=0;memset(&rx,0,sizeof(rx));for(unsigned i=0;i<used;i++){unsigned k=un_receive(&rx,wire[i]);if(k)n=k;}assert(n>=3 && rx.data[0]==UE_REPLY);return n;}
 static unsigned request(uint8_t op,const uint8_t *p,uint8_t n,uint32_t now){
     last[0]=++tag;last[1]=op;if(n)memcpy(last+2,p,n);last_n=n+2;
@@ -441,8 +469,116 @@ static void status_text_icon_test(void){
     c.state=UC_WAITING;c.config[17]=2;
     FETCH_STATUS(10,3,UE_TXT_WAIT_OPPONENT);
     assert(icon==UE_ICON_WAIT && !strcmp(out,"WAITING\nFOR\nOPPONENT"));
+    /* Line-indexed mode (UE_TXT_BY_ROW): 1 frame per row, zero chunk loop. */
+    assert(request(UE_STATUS_TEXT,(uint8_t[]){10,3,UE_TXT_WAIT_OPPONENT|UE_TXT_BY_ROW,0},4,60)==14 &&
+           rx.data[2]==UE_OK && rx.data[5]==3 && rx.data[6]==0 && !memcmp(rx.data+7,"WAITING",7));
+    assert(request(UE_STATUS_TEXT,(uint8_t[]){10,3,UE_TXT_WAIT_OPPONENT|UE_TXT_BY_ROW,1},4,61)==10 &&
+           rx.data[2]==UE_OK && rx.data[5]==3 && rx.data[6]==1 && !memcmp(rx.data+7,"FOR",3));
+    assert(request(UE_STATUS_TEXT,(uint8_t[]){10,3,UE_TXT_WAIT_OPPONENT|UE_TXT_BY_ROW,2},4,62)==15 &&
+           rx.data[2]==UE_OK && rx.data[5]==3 && rx.data[6]==2 && !memcmp(rx.data+7,"OPPONENT",8));
+    assert(request(UE_STATUS_TEXT,(uint8_t[]){10,3,UE_TXT_WAIT_OPPONENT|UE_TXT_BY_ROW,3},4,63)==4 && rx.data[2]==UE_ERROR);
+    /* Single-row text reports row_count=1 and returns empty (0 text bytes) for row 1 < lines. */
+    c.state=UC_TICKET;
+    assert(request(UE_STATUS_TEXT,(uint8_t[]){24,2,UE_TXT_BY_ROW,0},4,64)==20 &&
+           rx.data[2]==UE_OK && rx.data[5]==1 && rx.data[6]==0 && !memcmp(rx.data+7,"CONNECTING...",13));
+    assert(request(UE_STATUS_TEXT,(uint8_t[]){24,2,UE_TXT_BY_ROW,1},4,65)==7 &&
+           rx.data[2]==UE_OK && rx.data[5]==1 && rx.data[6]==1);
+    /* cols > 18 clamps wrapping cleanly to 18 so every row fits in a single UART frame. */
+    c.state=UC_FAILED;c.error=13;
+    assert(request(UE_STATUS_TEXT,(uint8_t[]){24,2,UE_TXT_BY_ROW,0},4,66)==14 &&
+           rx.data[5]==2 && !memcmp(rx.data+7,"NETWORK",7));
+    assert(request(UE_STATUS_TEXT,(uint8_t[]){24,2,UE_TXT_BY_ROW,1},4,67)==18 &&
+           rx.data[5]==2 && !memcmp(rx.data+7,"UNAVAILABLE",11));
     #undef FETCH_STATUS
     puts("PASS: v2 status text (flags/severity/friendly errors/code toggle/peer name/wrapping) and 1/2/4-bpp animated icons");
+}
+static void ergonomics_test(void){
+    /* 1. Profile 10 UE_LOBBY phase==2 waits on services.ready (when US_AUTO_DELAY),
+     *    auto-starts gameplay (e.running=1 + neutral delay frames), and returns 4-byte seed. */
+    ue_reset(&e);uc_reset(&c);ug_reset(&g);tag=starts=start_not_ready_left=0;
+    uint8_t cfg[21]={0};cfg[16]=1;cfg[17]=4;cfg[18]=UR_READYSTART|UE_DEFER|1u;cfg[19]=0x80u|2u;
+    assert(request(UE_START,cfg,21,0)==3 && !rx.data[2] && !e.awaiting);
+    assert(ur_history_init(&c.history,3,1,1));
+    c.protocol=UR_PROFILE_READYSTART;c.state=UC_READY;
+    c.lobby.active=3;c.lobby.ready=3;c.lobby.phase=2;c.lobby.epoch=1;
+    uint32_t want_seed=0xCAFEBABEUL;memcpy(c.seed,&want_seed,4);
+    uint8_t poll[3]={0,1,0};
+    /* Before auto-delay services.ready completes, phase==2 holds as WAIT instead of returning unready match. */
+    assert(request(UE_LOBBY,poll,3,10)==3 && !rx.data[2] && !e.running);
+    c.services.ready=1;c.services.delay=2;
+    assert(request(UE_LOBBY,poll,3,20)==14 && rx.data[2]==UE_OK && rx.data[5]==2 && e.running);
+    assert(ur_get32(rx.data+10)==want_seed && c.next==2); /* 2 neutral delay frames primed! */
+    /* Immediate EXCHANGE works with zero UE_POLL round-trip, and UE_POLL remains idempotent. */
+    c.pace.peer[1].mask=2;c.pace.peer[1].seen_at=30;c.pace.peer[1].frame=0;
+    assert(ur_merge(&c.history,0,2,(uint8_t[]){0,0,0x42,0,0,0,0,0}));
+    assert(request(UE_EXCHANGE,(uint8_t[]){0x11},1,30)==7 && rx.data[2]==UE_OK && rx.data[3]==0 && rx.data[4]==0x42);
+    assert(request(UE_POLL,0,0,31)==10 && rx.data[2]==UE_OK && ur_get32(rx.data+6)==want_seed);
+    puts("PASS: Profile 10 UE_LOBBY phase==2 auto-starts gameplay and embeds 4-byte match seed");
+
+    /* 2. General UE_START UE_DEFER holds UE_NOT_READY during Wi-Fi/TLS bring-up
+     *    without requiring UE_START_OPT_STATUS_PUSH (both non-READYSTART and READYSTART). */
+    ue_reset(&e);uc_reset(&c);ug_reset(&g);tag=starts=0;start_not_ready_left=2;
+    uint8_t rs_cfg[21]={0};rs_cfg[16]=1;rs_cfg[17]=4;rs_cfg[18]=UR_READYSTART|UE_DEFER|1u;rs_cfg[19]=2u;
+    assert(request(UE_START,rs_cfg,21,100)==3 && !rx.data[2] && !e.awaiting && e.start_retry && starts==1);
+    /* Status text & compact status report CONNECTING while start_retry is active. */
+    assert(request(UE_COMPACT_STATUS,0,0,150)==7 && rx.data[3]==UE_STATUS_CONNECTING);
+    assert(request(UE_STATUS_TEXT,(uint8_t[]){20,2,0,0},4,160)>=7 && !memcmp(rx.data+7,"CONNECTING...",13));
+    /* First retry at +250ms still returns UE_NOT_READY; second at +500ms succeeds! */
+    assert(request(UE_LOBBY,(uint8_t[]){0,0,0},3,360)==3 && !rx.data[2] && e.start_retry && starts==2);
+    assert(request(UE_LOBBY,(uint8_t[]){0,0,0},3,620)==3 && !rx.data[2] && !e.start_retry && starts==3 && c.state==UC_TICKET);
+    /* Timeout after 30s surfaces UE_NOT_READY error on UE_LOBBY + NETWORK UNAVAILABLE status. */
+    ue_reset(&e);uc_reset(&c);ug_reset(&g);tag=starts=0;start_not_ready_left=200;
+    assert(request(UE_START,rs_cfg,21,100)==3 && e.start_retry);
+    assert(request(UE_LOBBY,(uint8_t[]){0,0,0},3,30200)==4 && rx.data[2]==UE_ERROR && rx.data[3]==UE_NOT_READY);
+    assert(request(UE_STATUS_TEXT,(uint8_t[]){20,2,0,0},4,30201)==25 && rx.data[5]==19 && !memcmp(rx.data+7,"NETWORK\nUNAVAILABL",18));
+    /* Non-READYSTART UE_DEFER holds reply in awaiting until link comes up. */
+    ue_reset(&e);uc_reset(&c);ug_reset(&g);tag=starts=0;start_not_ready_left=1;
+    uint8_t nr_req[23]={1,UE_START};nr_req[18]=1;nr_req[19]=2;nr_req[20]=UE_DEFER|1u;
+    used=0;ue_command(&e,&g,&c,nr_req,sizeof nr_req,1000);
+    assert(!used && e.awaiting && e.start_retry && starts==1);
+    assert(!ue_service(&e,&g,&c,1260) && !e.start_retry && starts==2 && c.state==UC_TICKET);
+    assert(ur_history_init(&c.history,3,1,1));c.state=UC_READY;c.services.active=c.services.ready=1;
+    assert(ue_service(&e,&g,&c,1270) && decode()==10 && rx.data[2]==UE_OK && e.running);
+    puts("PASS: UE_START UE_DEFER retries UE_NOT_READY internally for both READYSTART and standard profiles");
+
+    /* 3. Deferred UE_SCORES (USCORE_WAIT) + TLS wait + uppercase display_char + 2-byte READ. */
+    ue_reset(&e);uc_reset(&c);ug_reset(&g);tag=0;
+    assert(request(UE_NAME_FORMAT,(uint8_t[]){UE_UPPERCASE,' '},2,0)==3 && rx.data[2]==UE_OK);
+    /* Deferred SUBMIT waiting for TLS bring-up then server reply. */
+    score_tls_pending_left=1;score_reply_ready=0;score_empty_board=0;
+    uint8_t sub_req[16]={++tag,UE_SCORES,USCORE_WAIT|USCORE_SUBMIT,0,0xd2,0x04,0,0,'T','O','W','R','U','B','0','1'};
+    used=0;ue_command(&e,&g,&c,sub_req,sizeof sub_req,100);
+    assert(!used && e.awaiting && e.score_wait_op==USCORE_SUBMIT && !e.score_wait_qid);
+    assert(!ue_service(&e,&g,&c,200)); /* <250ms, still waiting */
+    assert(!ue_service(&e,&g,&c,360) && e.score_wait_qid==77u); /* TLS came up, qid acquired */
+    assert(!ue_service(&e,&g,&c,400)); /* score reply still pending */
+    score_reply_ready=1;
+    assert(ue_service(&e,&g,&c,420) && decode()==11 && rx.data[2]==UE_OK && rx.data[3]==USCORE_OK && rx.data[9]==3u);
+    assert(!e.awaiting && !e.score_wait_op);
+    /* Deferred TOP returns row 0 directly (with uppercase applied), then 2-byte READ gets row 1. */
+    score_tls_pending_left=0;score_reply_ready=0;
+    uint8_t top_req[13]={++tag,UE_SCORES,USCORE_WAIT|USCORE_TOP,0,8,'T','O','W','R','U','B','0','1'};
+    used=0;ue_command(&e,&g,&c,top_req,sizeof top_req,500);
+    assert(!used && e.awaiting && e.score_wait_op==USCORE_TOP && e.score_wait_qid==77u);
+    assert(!ue_service(&e,&g,&c,510));
+    score_reply_ready=1;
+    assert(ue_service(&e,&g,&c,520) && decode()==16 && rx.data[2]==UE_OK && rx.data[3]==USCORE_OK);
+    assert(rx.data[4]==2u && rx.data[5]==0u && ur_get32(rx.data+7)==1000u && !memcmp(rx.data+12,"HERO",4));
+    assert(request(UE_SCORES,(uint8_t[]){USCORE_READ,1u},2,530)==16 && rx.data[3]==USCORE_OK && !memcmp(rx.data+12,"DAVE",4));
+    /* Empty board on deferred TOP returns USCORE_EMPTY cleanly. */
+    score_empty_board=1;score_reply_ready=1;
+    uint8_t top_empty[13]={++tag,UE_SCORES,USCORE_WAIT|USCORE_TOP,0,8,'T','O','W','R','U','B','0','1'};
+    used=0;ue_command(&e,&g,&c,top_empty,sizeof top_empty,600);
+    assert(!used && e.awaiting);
+    assert(ue_service(&e,&g,&c,610) && decode()==6 && rx.data[2]==UE_OK && rx.data[3]==USCORE_EMPTY && rx.data[4]==0u);
+    /* TLS timeout at 15s returns USCORE_TIMEOUT. */
+    score_tls_pending_left=200;
+    uint8_t top_to[5]={++tag,UE_SCORES,USCORE_WAIT|USCORE_TOP,0,8};
+    used=0;ue_command(&e,&g,&c,top_to,sizeof top_to,1000);
+    assert(!used && e.awaiting && !e.score_wait_qid);
+    assert(ue_service(&e,&g,&c,16100) && decode()==4 && rx.data[2]==UE_OK && rx.data[3]==USCORE_TIMEOUT);
+    score_tls_pending_left=0;
+    puts("PASS: deferred UE_SCORES (USCORE_WAIT submit/top/empty/TLS-retry/timeout + 2-byte READ uppercase)");
 }
 int main(void){
     cancel_test();
@@ -450,6 +586,7 @@ int main(void){
     stream_test();
     display_status_test();
     status_text_icon_test();
+    ergonomics_test();
     /* BOUND may precede the first roster: never expose an empty ready lobby. */
     for(unsigned width=1;width<=4;width++){
         setup(15,1,width);e.running=0;c.protocol=UR_PROFILE_READYSTART;

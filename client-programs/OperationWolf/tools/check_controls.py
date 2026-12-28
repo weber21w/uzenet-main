@@ -82,22 +82,17 @@ def main():
         a.command('SET_INPUT 0 2 4');a.frames(120);a.command('SET_INPUT 0 0 4');a.frames(8)
         assert e.read('wolf_aim_speed')==17 and not e.read('wolf_net_state')
         a.screenshot(e.folder/'aim-settings.png')
-        # Title Select chooses online; cancel/error returns to a usable
-        # local title. Failure is an explicit UI fixture, not an auth test.
+        # Explicit online chooser -> local setup -> wait/error -> cancel.
+        from check import choose_mode,start_local
         a.command('LOAD_ROM WAIT '+str(e.folder/'OPWOLF.UZE'));a.frames(500)
-        a.screenshot(e.folder/'title-controls.png')
-        a.command('SET_INPUT 0 4 4');a.frames(90)
+        press=choose_mode(e,2,physical=True);press(8);a.frames(90)
         card=lambda:a.memory('SRAM',e.sym['old_dirty'],1)[0]
-        assert e.read('wolf_net_state')!=0 and card()in(33,34),'Title Select did not choose online'
-        if card()==33:
-            a.screenshot(e.folder/'online-wait.png');e.write('wolf_net_state',6);a.frames(90)
-        assert card()==34,'Connection failure did not show its error card'
-        a.command('SET_INPUT 0 0 4');a.frames(4);a.command('SET_INPUT 0 4 4');a.frames(90)
-        assert e.read('wolf_net_state')==0 and card()==0 and not e.read('wolf_scene'),'Cancel did not return to local title'
-        a.command('SET_INPUT 1 8 4');a.frames(90)
-        assert e.read('wolf_players')==2 and card()==1,'P2 could not start local play after cancel'
-        a.command('SET_INPUT 0 8 4');a.frames(90)
-        assert e.read('wolf_players')==3,'Other controller could not join local co-op'
+        assert e.read('wolf_net_state')!=0 and card()in(33,34)
+        if card()==33:e.write('wolf_net_state',6);a.frames(90)
+        assert card()==34
+        a.command('PACKET_INPUT 0 4 16');a.frames(90);a.command('PACKET_INPUT 0 OFF');a.frames(4)
+        assert e.read('wolf_net_state')==0 and card()==0
+        start_local(e,2,True);assert card()==1 and e.read('wolf_players')==2
         assert not e.read('video_misses')and not e.read('wolf_lost_inputs')and not e.read('wolf_error')
         report={'status':'passed','uze_sha256':hashlib.sha256((e.folder/'OPWOLF.UZE').read_bytes()).hexdigest(),
                 'scope':'Host gesture/scaling invariants and actual AVR physical controller routing; not hardware validation',
@@ -105,7 +100,7 @@ def main():
                 'independent_select_settings_and_hold_edges':True,'physical_speed_metadata_and_HUD':True,
                 'settings_retained_across_missions':True,'network_chord_separate_from_speed':True,
                 'select_with_fire_ignores_sprite_history_menu_alias':True,'sprite_history_alias_masks':[36,37,40],
-                'title_online_wait_error_cancel_and_local_join':True}
+                'mode_online_setup_wait_error_cancel_and_local_solo':True}
         (OUT/'controls-checks.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
     finally:e.close()
 

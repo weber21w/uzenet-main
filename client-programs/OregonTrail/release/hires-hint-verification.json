@@ -1,9 +1,9 @@
 {
   "status": "PASS",
-  "rom_sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
+  "rom_sha256": "cec7309ddf150c154451d735462ae70046a0e709f0446ba737846a1fd7b4deb1",
   "emulator": "/home/datastream/dev/uzebox-master/demos/OregonTrail/tests/build/cuzebox-latest/cuzebox",
   "emulator_sha256": "3ff3e94f2bdb3c452d725a466a82ec2572908a8fe8a74645049f4e90fafb094d",
-  "release_bytes": 359936,
+  "release_bytes": 391168,
   "video_hint": 4,
   "all_avr_program_bytes_unchanged": null,
   "program_change_scope": "not compared",

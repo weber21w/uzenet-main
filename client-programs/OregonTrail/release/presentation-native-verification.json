@@ -5,8 +5,10 @@
   "original_hunting_hgr_bytes": 7680,
   "compressed_instruction_bytes": 2014,
   "landmark_picture_music_pairs": 17,
+  "exact_static_menu_pages": 11,
+  "exact_static_menu_bytes": 84480,
   "metadata_bytes": 170,
   "preload_bytes": 65536,
-  "preload_unpadded_bytes": 65506,
+  "preload_unpadded_bytes": 65420,
   "scope": "Original static instruction-page bytes, MECC PCK roundtrips and all source picture/music lookup offsets. Rendering, input and gameplay state require separate actual-AVR checks."
 }

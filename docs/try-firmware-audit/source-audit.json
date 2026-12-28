@@ -1,0 +1,4893 @@
+{
+  "catalog_url": "https://uzenet.us/api/roms",
+  "source_repository": "https://github.com/weber21w/uzenet-main",
+  "source_commit": "68aac37a20727ca1359b12779c7e404caea49979",
+  "scope": "Source compatibility and published-hash reconciliation; no runtime certification or publication performed. Source scan predates the final Wi-Fi-preserving policy; build-summary.json and startup reports specify current qualification.",
+  "modified_snapshot": true,
+  "feature_policy": "Streaming, voice and coprocessor extensions are optional and must fit the game; tagged UART-v4 lockstep remains supported.",
+  "catalog_sha256": "37569d0b8dfbac38b58abd2f7b91b58265dfe603fc3ebe5f7b5dac3979a1b76a",
+  "counts": {
+    "review-required": 123,
+    "tracked-release-hash-found": 9
+  },
+  "source_origins": {
+    "github": 111,
+    "local-only": 14,
+    "staged-local-import": 7
+  },
+  "entries": [
+    {
+      "id": 45,
+      "title": "3dBilliards",
+      "room_rom_id": "3DBILLRD",
+      "build": 13,
+      "sha256": "25e17b31893be2a453edcfed35257eee615fae5aff57eb1502d230a1b99c3b5f",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "3DBILLRD.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "coproc/pool_coproc_link.c",
+            "line": 465
+          }
+        ],
+        "pa7_session": [
+          {
+            "path": "pool_net.c",
+            "line": 83
+          }
+        ],
+        "session_names": [
+          {
+            "path": "pool_net.c",
+            "line": 192
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "coproc/pool_coproc_link.c",
+            "line": 415
+          },
+          {
+            "path": "pool_net.c",
+            "line": 143
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "pool_net.c",
+            "line": 273
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "3dBilliards"
+    },
+    {
+      "id": 133,
+      "title": "Adventures of Lolo Collection",
+      "room_rom_id": "ADVLOLO1",
+      "build": 1,
+      "sha256": "d363a1bb66984a1494927b6fd73579cd73623e5529b27a5ac083c7bb225ad2aa",
+      "category": "games",
+      "channel": "official",
+      "file_name": "ADV_LOLO.UZE",
+      "source_origin": "local-only",
+      "mapping": "explicit local project",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "src/lolo_net.h",
+            "line": 647
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "src/lolo_net.h",
+            "line": 671
+          }
+        ]
+      },
+      "vendor_differences": [
+        {
+          "path": "src/un_minimal.h",
+          "canonical": "custom-firmware/client/un_minimal.h",
+          "sha256": "cd17aeb8c9dd42a456531bac0850d4a672584f57ec14e5c59fd6cc11779f5a95",
+          "canonical_sha256": "77a46a125c8133029e1711780d4ef69e6b671f255966523ce4bc12ceb1a6ffe2"
+        },
+        {
+          "path": "src/un_minimal_avr.S",
+          "canonical": "custom-firmware/client/un_minimal_avr.S",
+          "sha256": "34a96d61c6ef1e177555f75dfd5c50314c9f63eb49ce17fe40a1b60a5dfc36be",
+          "canonical_sha256": "c72c0107a8f97ab130c2acc97a8ca0af225a4a1e08a1bd1a824cfb098eef9c40"
+        },
+        {
+          "path": "src/un_wire.h",
+          "canonical": "custom-firmware/include/un_wire.h",
+          "sha256": "8b95891842d264ac44ab8fb07ae6d901ec08c1347d5cd99afdaeb20a53e5ac0e",
+          "canonical_sha256": "3a42ecc6a0e1ab0b2b3b530348afc84bafb8ab816765b7a45105244b67f19a99"
+        }
+      ],
+      "findings": [
+        "Published title has no matched project in pinned GitHub revision; local source needs reconciliation.",
+        "Vendored shared clients differ from the pinned canonical files; review differences and rebuild.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "Lolo"
+    },
+    {
+      "id": 116,
+      "title": "Alchemist's Folly",
+      "room_rom_id": "ALCHEMST",
+      "build": 5,
+      "sha256": "5c0440b4d308bb6bbdc21e38fd3da6b8e87502a88255ffc3b6eb092b34ff150f",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "ALCHEMST.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "src/coproc_client.c",
+            "line": 551
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "AlchemistsFolly"
+    },
+    {
+      "id": 3,
+      "title": "Amoebax",
+      "room_rom_id": "AMOENET1",
+      "build": 5,
+      "sha256": "2ba6885cc7713664b3933e650c1a28da5a5b42e9512c6a9f8b041165af35e745",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "AMOEBAX.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "amoebax_network.c",
+            "line": 94
+          }
+        ],
+        "session_names": [
+          {
+            "path": "amoebax_network.c",
+            "line": 186
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "amoebax_network.c",
+            "line": 76
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "amoebax_network.c",
+            "line": 85
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "Amoebax"
+    },
+    {
+      "id": 55,
+      "title": "ArduBaseball",
+      "room_rom_id": "ARDUBAS1",
+      "build": 4,
+      "sha256": "cab9047b99fc907021da0d4527efc2a1d9b983814b975a26e1da89d7d0d312c8",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "ArduBaseball.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "Uzebox/SoccerNet.c",
+            "line": 119
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "Uzebox/SoccerNet.c",
+            "line": 198
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "Uzebox/SoccerNet.c",
+            "line": 106
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "ArduBaseball"
+    },
+    {
+      "id": 46,
+      "title": "ArduGolf",
+      "room_rom_id": "ARDUGLF1",
+      "build": 2026122403,
+      "sha256": "2acdf1df33dd5b1472e8a5efa3e83e2e4f4c3cbe587c00602f80b70c03575121",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "ARDUGOLF.UZE",
+      "source_origin": "github",
+      "mapping": "official-rom.json",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "coproc/ag_coproc.c",
+            "line": 288
+          }
+        ],
+        "pa7_session": [
+          {
+            "path": "network/ArduGolfNet.c",
+            "line": 280
+          },
+          {
+            "path": "network/un_cancel.h",
+            "line": 8
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "network/ArduGolfNet.c",
+            "line": 264
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "network/ArduGolfNet.c",
+            "line": 141
+          },
+          {
+            "path": "network/un_cancel.h",
+            "line": 7
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "ArduGolf"
+    },
+    {
+      "id": 53,
+      "title": "ArduHockey",
+      "room_rom_id": "ARDUHOC1",
+      "build": 3,
+      "sha256": "80f1dceb19228988279d37378bab7656609a2a0a4a13e68d0cbbe966501a105b",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "ArduHockey.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "Uzebox/SoccerNet.c",
+            "line": 119
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "Uzebox/SoccerNet.c",
+            "line": 198
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "Uzebox/SoccerNet.c",
+            "line": 106
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "ArduHockey"
+    },
+    {
+      "id": 49,
+      "title": "ArduSoccer",
+      "room_rom_id": "ARDUSOC1",
+      "build": 15,
+      "sha256": "bdbf0ea3e2a91f9f5e9938cc5021aedb5acee73e2b3f51983b49e240a46bd08a",
+      "category": "games",
+      "channel": "official",
+      "file_name": "ArduSoccer.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "Uzebox/SoccerNet.c",
+            "line": 119
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "Uzebox/SoccerNet.c",
+            "line": 198
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "Uzebox/SoccerNet.c",
+            "line": 106
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "ArduSoccer"
+    },
+    {
+      "id": 33,
+      "title": "Backgammon",
+      "room_rom_id": "FNBACKGM",
+      "build": 2,
+      "sha256": "6c7b509a16e8a2e3aa50c0546f7e9b671f5c6e1e1b5d80b29051afb26fe26ea2",
+      "category": "games",
+      "channel": "official",
+      "file_name": "FNBACKGM.UZE",
+      "source_origin": "github",
+      "mapping": "official-rom.json",
+      "published_binary_matches": [],
+      "evidence": {
+        "binary_boot_tunnel": [
+          {
+            "path": "net/bg_net.c",
+            "line": 28
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "Backgammon"
+    },
+    {
+      "id": 29,
+      "title": "Barbarian",
+      "room_rom_id": "BARBNET1",
+      "build": 30,
+      "sha256": "3a2f816b27b8d435dd84ccb3a35ac08e6a49e36276341634ed761256b8f5685d",
+      "category": "games",
+      "channel": "official",
+      "file_name": "BARBARIN.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "network/barbarian_net.inc",
+            "line": 358
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "network/barbarian_net.inc",
+            "line": 351
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "Barbarian"
+    },
+    {
+      "id": 5,
+      "title": "Block Attack Net",
+      "room_rom_id": "BLKATK01",
+      "build": 5,
+      "sha256": "149d6a2d7b47c5ccc6c097654bfb521f61e800d54803004301afe666d82d2ef1",
+      "category": "games",
+      "channel": "official",
+      "file_name": "BlockAttackNet.uze",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "ba_network.c",
+            "line": 129
+          },
+          {
+            "path": "default/async-before/ba_network.c",
+            "line": 47
+          }
+        ],
+        "slim_input_stream": [
+          {
+            "path": "ba_network.c",
+            "line": 44
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "ba_network.c",
+            "line": 108
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "ba_network.c",
+            "line": 118
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "BlockAttack"
+    },
+    {
+      "id": 39,
+      "title": "BoneShakers",
+      "room_rom_id": "BONESHK1",
+      "build": 3060027613,
+      "sha256": "9d916c2e1c808db030fa6ed43600dea41869268475e08230910006f09d058b19",
+      "category": "games",
+      "channel": "official",
+      "file_name": "BONESHKR.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "BoneNet.c",
+            "line": 86
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "BoneNet.c",
+            "line": 73
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "BoneShakers"
+    },
+    {
+      "id": 6,
+      "title": "Catacombs of the Damned EX",
+      "room_rom_id": "CATACMB1",
+      "build": 4,
+      "sha256": "b8b5ae63f25a4e7ac875e740832beac263cee460a27c0667f6ac4e5011f13e82",
+      "category": "games",
+      "channel": "official",
+      "file_name": "CATACMEX.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "UzeNet.c",
+            "line": 84
+          }
+        ],
+        "session_names": [
+          {
+            "path": "UzeNet.c",
+            "line": 248
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "UzeNet.c",
+            "line": 228
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "UzeNet.c",
+            "line": 73
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "CatacombsOfTheDamned"
+    },
+    {
+      "id": 75,
+      "title": "Catacombs of the Damned EX (Coprocessor)",
+      "room_rom_id": "CATACMEX",
+      "build": 2026122402,
+      "sha256": "896c08ef3c7faee0d844833abbb48383cebe6683dc54a33498d899c3194535bd",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "CATACMCP.UZE",
+      "source_origin": "local-only",
+      "mapping": "explicit local project",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "src/cotd_coproc.c",
+            "line": 211
+          }
+        ]
+      },
+      "vendor_differences": [
+        {
+          "path": "src/un_coproc_boot.h",
+          "canonical": "custom-firmware/client/un_coproc_boot.h",
+          "sha256": "28cb74b0254b00fa5e07712e4c10713b346d72370e60c42eb2395a77712e24bf",
+          "canonical_sha256": "888f52cbaeb1d8955e3e731738670b0f33b2aaa562e2942538fade77558de80a"
+        }
+      ],
+      "findings": [
+        "Published title has no matched project in pinned GitHub revision; local source needs reconciliation.",
+        "Vendored shared clients differ from the pinned canonical files; review differences and rebuild.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "CatacombsOfTheDamnedEX"
+    },
+    {
+      "id": 35,
+      "title": "Chinese Checkers",
+      "room_rom_id": "FNCHNCK1",
+      "build": 3,
+      "sha256": "6ce4a6aaefcd1c3c4b1c507109821a5b289d56de6dcfdf642d774831b470780c",
+      "category": "games",
+      "channel": "official",
+      "file_name": "FN_CHNCK.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "binary_boot_tunnel": [
+          {
+            "path": "checkers.c",
+            "line": 119
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "fujinet-chinese-checkers"
+    },
+    {
+      "id": 4,
+      "title": "Columns UzeNet",
+      "room_rom_id": "COLUNET1",
+      "build": 9,
+      "sha256": "95aa21e250aa5283f9ebf3c9b13094eb50edd3a7ea3b15bd801bacbaaf33fd48",
+      "category": "games",
+      "channel": "official",
+      "file_name": "COLUNET.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "columns_network.c",
+            "line": 139
+          }
+        ],
+        "slim_input_stream": [
+          {
+            "path": "columns_network.c",
+            "line": 51
+          }
+        ],
+        "name_push": [
+          {
+            "path": "columns_network.c",
+            "line": 51
+          }
+        ],
+        "session_names": [
+          {
+            "path": "columns_network.c",
+            "line": 181
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "columns_network.c",
+            "line": 117
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "columns_network.c",
+            "line": 128
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "ColumnsUzenet"
+    },
+    {
+      "id": 50,
+      "title": "Contra",
+      "room_rom_id": "CONTRA01",
+      "build": 6,
+      "sha256": "39789c30b290c0ec0563c30eb6e12b900f6d914db743a2ab96e2ca1f76292f45",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "CONTRA.UZE",
+      "source_origin": "github",
+      "mapping": "official-rom.json",
+      "published_binary_matches": [
+        "client-programs/Contra/default/CONTRA.UZE"
+      ],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "src/net/network.c",
+            "line": 60
+          },
+          {
+            "path": "src/net/shared/un_pad.c",
+            "line": 3
+          },
+          {
+            "path": "src/net/shared/un_pad.h",
+            "line": 12
+          }
+        ],
+        "binary_boot_tunnel": [
+          {
+            "path": "src/net/network.c",
+            "line": 52
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "src/net/network.c",
+            "line": 82
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "src/avr/network.s",
+            "line": 1123
+          },
+          {
+            "path": "src/net/network.c",
+            "line": 181
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [],
+      "status": "tracked-release-hash-found",
+      "deployment_verified": false,
+      "source_project": "Contra"
+    },
+    {
+      "id": 131,
+      "title": "Dig Dug",
+      "room_rom_id": "DIGDUG82",
+      "build": 1,
+      "sha256": "d80344e4691a2975d8771834d75e72f383180744f5ef4e6cdf4d6103325e5bab",
+      "category": "games",
+      "channel": "official",
+      "file_name": "DIGDUG.UZE",
+      "source_origin": "local-only",
+      "mapping": "explicit local project",
+      "published_binary_matches": [],
+      "evidence": {},
+      "vendor_differences": [],
+      "findings": [
+        "Published title has no matched project in pinned GitHub revision; local source needs reconciliation.",
+        "No standard startup entry identified automatically; inspect assembly/custom transport before certifying.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "DigDug"
+    },
+    {
+      "id": 56,
+      "title": "FireFighter",
+      "room_rom_id": "FIREFGT1",
+      "build": 4,
+      "sha256": "fe1a98319208d6fee73f9bbeff5cac6dea3357a376b66748b38ee9fdaa319b18",
+      "category": "games",
+      "channel": "official",
+      "file_name": "FIREFGHT.UZE",
+      "source_origin": "github",
+      "mapping": "official-rom.json",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "network/firefighter_net.inc",
+            "line": 241
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "network/firefighter_net.inc",
+            "line": 131
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "network/firefighter_net.inc",
+            "line": 354
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "FireFighter"
+    },
+    {
+      "id": 77,
+      "title": "FreeTennis 3D",
+      "room_rom_id": "FREETEN1",
+      "build": 2026122402,
+      "sha256": "d6338d25ba31c1e7387633d2d56cdf463e8b77d4e911b102018fde734efe1d2c",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "FREETEN.UZE",
+      "source_origin": "local-only",
+      "mapping": "explicit local project",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "coproc/ft_coproc.c",
+            "line": 301
+          }
+        ],
+        "pa7_session": [
+          {
+            "path": "network/FreeTennisNet.c",
+            "line": 240
+          },
+          {
+            "path": "network/un_cancel.h",
+            "line": 8
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "network/FreeTennisNet.c",
+            "line": 223
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "network/FreeTennisNet.c",
+            "line": 162
+          },
+          {
+            "path": "network/un_cancel.h",
+            "line": 7
+          }
+        ]
+      },
+      "vendor_differences": [
+        {
+          "path": "coproc/un_coproc_boot.h",
+          "canonical": "custom-firmware/client/un_coproc_boot.h",
+          "sha256": "4787422d60d6b6aab31135124a9e3b1b7b097b3a9f56dbdd2b66f9049c58339f",
+          "canonical_sha256": "888f52cbaeb1d8955e3e731738670b0f33b2aaa562e2942538fade77558de80a"
+        },
+        {
+          "path": "network/un_minimal.c",
+          "canonical": "custom-firmware/client/un_minimal.c",
+          "sha256": "737e8db30ef566c63fa52925c9ee1193143e40afafede1a318f534f844ef78c6",
+          "canonical_sha256": "cedfbcc905f3e8452a4c57b0845e850a9dda5b2d2e0f81b54041c14e84cbfba1"
+        },
+        {
+          "path": "network/un_minimal.h",
+          "canonical": "custom-firmware/client/un_minimal.h",
+          "sha256": "bfbe463b73cb2a5dbf15d96639b69c393345906207d8b7858e077fa9428b9292",
+          "canonical_sha256": "77a46a125c8133029e1711780d4ef69e6b671f255966523ce4bc12ceb1a6ffe2"
+        },
+        {
+          "path": "network/un_wire.h",
+          "canonical": "custom-firmware/include/un_wire.h",
+          "sha256": "8d2f13ebe86b75c601e66936bf613e8f9939c3180036e84176888f3c141a4bea",
+          "canonical_sha256": "3a42ecc6a0e1ab0b2b3b530348afc84bafb8ab816765b7a45105244b67f19a99"
+        }
+      ],
+      "findings": [
+        "Published title has no matched project in pinned GitHub revision; local source needs reconciliation.",
+        "Vendored shared clients differ from the pinned canonical files; review differences and rebuild.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "FreeTennis"
+    },
+    {
+      "id": 19,
+      "title": "FrogFeast",
+      "room_rom_id": "FRGFEAST",
+      "build": 4248104144,
+      "sha256": "cb5f51170f757299811d0bfc7df0d578ec630bf8c39300d18ea6d93269dbd3b2",
+      "category": "games",
+      "channel": "official",
+      "file_name": "FRGFEAST.uze",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [
+        "client-programs/FrogFeast/default/FRGFEAST.uze"
+      ],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "net/uzenet_pipe.c",
+            "line": 142
+          }
+        ],
+        "session_names": [
+          {
+            "path": "net/uzenet_pipe.c",
+            "line": 357
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "net/uzenet_pipe.c",
+            "line": 179
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "net/uzenet_pipe.c",
+            "line": 135
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [],
+      "status": "tracked-release-hash-found",
+      "deployment_verified": false,
+      "source_project": "FrogFeast"
+    },
+    {
+      "id": 8,
+      "title": "FujiNet 5 Card Stud",
+      "room_rom_id": "FN5STUD1",
+      "build": 1,
+      "sha256": "e84ffa7ea8bfeec351107c10c52a7f2ae754eb707fa40f37cb78cca6d7ec5bd2",
+      "category": "games",
+      "channel": "official",
+      "file_name": "FN_5CARD.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "binary_boot_tunnel": [
+          {
+            "path": "stud.c",
+            "line": 159
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "fujinet-5cardstud"
+    },
+    {
+      "id": 13,
+      "title": "FujiNet Battleships",
+      "room_rom_id": "FNBATTLE",
+      "build": 1,
+      "sha256": "c7e9bc2e61eaf11df35839af052228c5fd52cae8f7e9bf2849078cffaa979003",
+      "category": "games",
+      "channel": "official",
+      "file_name": "FNBATTLE.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "binary_boot_tunnel": [
+          {
+            "path": "battleship.c",
+            "line": 150
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "fujinet-battleship"
+    },
+    {
+      "id": 17,
+      "title": "FujiNet Checkers",
+      "room_rom_id": "FNCHECK1",
+      "build": 1,
+      "sha256": "875b71daea4e9fb6fbff88ff8e1b2c175e073adda5835dd6c5a527357d8154d2",
+      "category": "games",
+      "channel": "official",
+      "file_name": "FN_CHECK.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "binary_boot_tunnel": [
+          {
+            "path": "checkers.c",
+            "line": 100
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "fujinet-checkers"
+    },
+    {
+      "id": 15,
+      "title": "FujiNet Connect Four",
+      "room_rom_id": "FNCONN41",
+      "build": 1,
+      "sha256": "9bb11c40921e3ea70632adaa0e49a54eb9709712b551ee6a50733bb1137b640b",
+      "category": "games",
+      "channel": "official",
+      "file_name": "FN_CONN4.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "binary_boot_tunnel": [
+          {
+            "path": "connect_four.c",
+            "line": 91
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "fujinet-connect-four"
+    },
+    {
+      "id": 16,
+      "title": "FujiNet Reversi",
+      "room_rom_id": "FNREVRS1",
+      "build": 3,
+      "sha256": "43d832cfbb7d1767915f0d01e2ba4fc86cbf5f1a45a349043fbc8033f670784b",
+      "category": "games",
+      "channel": "official",
+      "file_name": "FN_REVRS.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "binary_boot_tunnel": [
+          {
+            "path": "reversi.c",
+            "line": 99
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "fujinet-reversi"
+    },
+    {
+      "id": 14,
+      "title": "FujiNet Texas Holdem",
+      "room_rom_id": "FNHOLDEM",
+      "build": 1,
+      "sha256": "ac9fe4e876ee2a544cd81fdfe363649de3be9afcabe3d2180a593eb043a5dcd1",
+      "category": "games",
+      "channel": "official",
+      "file_name": "FN_HOLDM.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "binary_boot_tunnel": [
+          {
+            "path": "holdem.c",
+            "line": 164
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "fujinet-holdem"
+    },
+    {
+      "id": 9,
+      "title": "Fujirkle",
+      "room_rom_id": "FNFARKL1",
+      "build": 1,
+      "sha256": "ee23809a6df5f02ce3872900cbc4976c14ac566a9bb9f9064c15d558fee9863e",
+      "category": "games",
+      "channel": "official",
+      "file_name": "FN_FARKL.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "binary_boot_tunnel": [
+          {
+            "path": "farkle.c",
+            "line": 166
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "fujinet-fujirkle"
+    },
+    {
+      "id": 12,
+      "title": "Fujitzee",
+      "room_rom_id": "FUJITZEE",
+      "build": 1,
+      "sha256": "ae0e0d0d71047b1bc1caf5135b54715793f213f1d57c431ee8de22c7d9975611",
+      "category": "games",
+      "channel": "official",
+      "file_name": "FUJITZEE.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "binary_boot_tunnel": [
+          {
+            "path": "fujitzee.c",
+            "line": 144
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "fujinet-fujitzee"
+    },
+    {
+      "id": 28,
+      "title": "Gauntlet",
+      "room_rom_id": "GAUNTLET",
+      "build": 14,
+      "sha256": "a6293fb5969d7a3720d14a50c1868f81317200c30c5cf23f8f69675594c1f493",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "GAUNT128.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "network/online.inc",
+            "line": 95
+          }
+        ],
+        "session_names": [
+          {
+            "path": "network/online.inc",
+            "line": 228
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "network/online.inc",
+            "line": 123
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "Gauntlet"
+    },
+    {
+      "id": 36,
+      "title": "Golden Axe Warrior",
+      "room_rom_id": "GAWCO001",
+      "build": 2,
+      "sha256": "5937c049c76cd0b1249f2c216c8736339b1db65c48f33e6a397c2fd7f8b47922",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "GAW.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "network/network.c",
+            "line": 54
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "network/network.c",
+            "line": 178
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "GoldenAxeWarrior"
+    },
+    {
+      "id": 73,
+      "title": "GrubWars",
+      "room_rom_id": "GRUBWARS",
+      "build": 7,
+      "sha256": "754c8fcce6e478a38ec4bbc98bf6a374a0d3b09bb6c7d6e0e705dfd13b87577e",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "GRUBWARS.UZE",
+      "source_origin": "github",
+      "mapping": "official-rom.json",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "gw_coproc.c",
+            "line": 387
+          }
+        ],
+        "pa7_session": [
+          {
+            "path": "gw_net.c",
+            "line": 70
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "gw_coproc.c",
+            "line": 341
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "GrubWars"
+    },
+    {
+      "id": 68,
+      "title": "IK748 (Test Build)",
+      "room_rom_id": "IK748NET",
+      "build": 4,
+      "sha256": "b4c8d08fb457162f83daca7162c44d9f52660506d4c35cf5d58a87fe88dca68e",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "IK748.UZE",
+      "source_origin": "local-only",
+      "mapping": "explicit local project",
+      "published_binary_matches": [],
+      "evidence": {},
+      "vendor_differences": [],
+      "findings": [
+        "Published title has no matched project in pinned GitHub revision; local source needs reconciliation.",
+        "No standard startup entry identified automatically; inspect assembly/custom transport before certifying.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "IK748-main"
+    },
+    {
+      "id": 72,
+      "title": "IKD",
+      "room_rom_id": "IKDTANK1",
+      "build": 2026122301,
+      "sha256": "af79c62db92dcc00839b69ad96151ac632ca87d1631986a5806e7729ed21050d",
+      "category": "games",
+      "channel": "official",
+      "file_name": "IKD.UZE",
+      "source_origin": "local-only",
+      "mapping": "explicit local project",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "network/ikd_net.c",
+            "line": 289
+          },
+          {
+            "path": "network/un_cancel.h",
+            "line": 8
+          }
+        ],
+        "session_names": [
+          {
+            "path": "network/ikd_net.c",
+            "line": 357
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "network/ikd_net.c",
+            "line": 269
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "network/ikd_net.c",
+            "line": 210
+          },
+          {
+            "path": "network/un_cancel.h",
+            "line": 7
+          }
+        ]
+      },
+      "vendor_differences": [
+        {
+          "path": "network/un_minimal.c",
+          "canonical": "custom-firmware/client/un_minimal.c",
+          "sha256": "737e8db30ef566c63fa52925c9ee1193143e40afafede1a318f534f844ef78c6",
+          "canonical_sha256": "cedfbcc905f3e8452a4c57b0845e850a9dda5b2d2e0f81b54041c14e84cbfba1"
+        },
+        {
+          "path": "network/un_minimal.h",
+          "canonical": "custom-firmware/client/un_minimal.h",
+          "sha256": "bfbe463b73cb2a5dbf15d96639b69c393345906207d8b7858e077fa9428b9292",
+          "canonical_sha256": "77a46a125c8133029e1711780d4ef69e6b671f255966523ce4bc12ceb1a6ffe2"
+        },
+        {
+          "path": "network/un_wire.h",
+          "canonical": "custom-firmware/include/un_wire.h",
+          "sha256": "8d2f13ebe86b75c601e66936bf613e8f9939c3180036e84176888f3c141a4bea",
+          "canonical_sha256": "3a42ecc6a0e1ab0b2b3b530348afc84bafb8ab816765b7a45105244b67f19a99"
+        }
+      ],
+      "findings": [
+        "Published title has no matched project in pinned GitHub revision; local source needs reconciliation.",
+        "Vendored shared clients differ from the pinned canonical files; review differences and rebuild.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "IKD"
+    },
+    {
+      "id": 22,
+      "title": "Joust",
+      "room_rom_id": "JOUST780",
+      "build": 173,
+      "sha256": "2d5a84c1cdc805cfb88db31af81cbeca55c2cca062127ef824d4b37150db66cf",
+      "category": "games",
+      "channel": "official",
+      "file_name": "JOUST78.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [
+        "client-programs/Joust/default/JOUST78.UZE"
+      ],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "joust_net.c",
+            "line": 176
+          }
+        ],
+        "session_names": [
+          {
+            "path": "joust_net.c",
+            "line": 125
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "joust_net.c",
+            "line": 14
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [],
+      "status": "tracked-release-hash-found",
+      "deployment_verified": false,
+      "source_project": "Joust"
+    },
+    {
+      "id": 25,
+      "title": "Jump'n Bump",
+      "room_rom_id": "JNBBOT01",
+      "build": 81,
+      "sha256": "2ec0b9615a2af5bf61ecedcce4cc7c1f9e51500ed4dc668a5bd2e96c6c607d7d",
+      "category": "games",
+      "channel": "official",
+      "file_name": "JUMPNBMP.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "JnbUzeNet.c",
+            "line": 10
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "JnbUzeNet.c",
+            "line": 172
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "JnbUzeNet.c",
+            "line": 9
+          },
+          {
+            "path": "assembly/arena_net.s",
+            "line": 326
+          },
+          {
+            "path": "assembly/support.s",
+            "line": 1334
+          },
+          {
+            "path": "gameplay/jnb_leave.inc",
+            "line": 18
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "JumpnBump"
+    },
+    {
+      "id": 31,
+      "title": "KittyBros",
+      "room_rom_id": "KITTYBR1",
+      "build": 3,
+      "sha256": "68bba34eb2ed4c303c991a0e3b8307fea36bb08c2f83671ded14127a914a3777",
+      "category": "games",
+      "channel": "official",
+      "file_name": "KITTYBRS.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "kitty_drop.c",
+            "line": 32
+          },
+          {
+            "path": "kitty_network.c",
+            "line": 72
+          }
+        ],
+        "session_names": [
+          {
+            "path": "kitty_drop.c",
+            "line": 171
+          },
+          {
+            "path": "kitty_roster.c",
+            "line": 184
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "kitty_network.c",
+            "line": 119
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "kitty_network.c",
+            "line": 71
+          }
+        ],
+        "link_start_flag": [
+          {
+            "path": "kitty_network.c",
+            "line": 140
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "KittyBros"
+    },
+    {
+      "id": 41,
+      "title": "Lichess",
+      "room_rom_id": "UZCHESS1",
+      "build": 6,
+      "sha256": "90120336fcb95e6fc8aa6a334e7640ab6f188f947ae6eb59eb05ff0e2dbe831c",
+      "category": "games",
+      "channel": "official",
+      "file_name": "LICHESS.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {},
+      "vendor_differences": [],
+      "findings": [
+        "No standard startup entry identified automatically; inspect assembly/custom transport before certifying.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "Lichess"
+    },
+    {
+      "id": 26,
+      "title": "Link's Awakening DX",
+      "room_rom_id": "LADXCO01",
+      "build": 2,
+      "sha256": "69eba9cff3ca677926b9db9798a2542fbdefe29e611122176067fb5ba2040dbe",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "LINKAWAK.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "network.h",
+            "line": 48
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "network.h",
+            "line": 187
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "network.h",
+            "line": 47
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "LinksAwakening"
+    },
+    {
+      "id": 57,
+      "title": "Marble Madness",
+      "room_rom_id": "MARBLEM1",
+      "build": 2026121701,
+      "sha256": "4757854b0016458a0083edf3cea9ab2a9cdcfd2a2fdf00ec7c16d8f7839bae9c",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "MarbleMadness.uze",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [
+        "client-programs/MarbleMadness/release/effects-20261217/MarbleMadness.uze"
+      ],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "network/net.c",
+            "line": 59
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "network/net.c",
+            "line": 163
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [],
+      "status": "tracked-release-hash-found",
+      "deployment_verified": false,
+      "source_project": "MarbleMadness"
+    },
+    {
+      "id": 78,
+      "title": "Marquee",
+      "room_rom_id": "MARQUEE1",
+      "build": 3,
+      "sha256": "1be32b898ea0f32c374683793de91a9898cd3847dbf4606614645c107dc4c5ff",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "MARQUEE.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "rom/marquee_rom.c",
+            "line": 407
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "Marquee"
+    },
+    {
+      "id": 88,
+      "title": "MegaBomber (Coprocessor)",
+      "room_rom_id": "MB4CPRC0",
+      "build": 14,
+      "sha256": "49c0c276277f5a3f57225ec822fae18073c20c64807881f2a3645df2ae3c55f6",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "MGABMBCP.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "coproc/coproc_link.c",
+            "line": 622
+          }
+        ],
+        "pa7_session": [
+          {
+            "path": "network/pipeline_client.h",
+            "line": 94
+          },
+          {
+            "path": "network/test_client.h",
+            "line": 82
+          },
+          {
+            "path": "network/v4/un_cancel.h",
+            "line": 8
+          }
+        ],
+        "session_names": [
+          {
+            "path": "network/pipeline_client.h",
+            "line": 279
+          },
+          {
+            "path": "network/test_client.h",
+            "line": 212
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "coproc/coproc_link.c",
+            "line": 595
+          },
+          {
+            "path": "network/pipeline_client.h",
+            "line": 138
+          },
+          {
+            "path": "network/test_client.h",
+            "line": 119
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "network/pipeline_client.h",
+            "line": 373
+          },
+          {
+            "path": "network/test_client.h",
+            "line": 293
+          },
+          {
+            "path": "network/v4/un_cancel.h",
+            "line": 7
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "MegaBomber"
+    },
+    {
+      "id": 21,
+      "title": "MegaBomber EX - All maps online",
+      "room_rom_id": "MB4ADPC0",
+      "build": 8,
+      "sha256": "7d1bc1a3963e179344f218e20c5352aee5f23b481f2a3095cbeaf0d7eb41cb88",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "MGABMB4X.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "coproc/coproc_link.c",
+            "line": 622
+          }
+        ],
+        "pa7_session": [
+          {
+            "path": "network/pipeline_client.h",
+            "line": 94
+          },
+          {
+            "path": "network/test_client.h",
+            "line": 82
+          },
+          {
+            "path": "network/v4/un_cancel.h",
+            "line": 8
+          }
+        ],
+        "session_names": [
+          {
+            "path": "network/pipeline_client.h",
+            "line": 279
+          },
+          {
+            "path": "network/test_client.h",
+            "line": 212
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "coproc/coproc_link.c",
+            "line": 595
+          },
+          {
+            "path": "network/pipeline_client.h",
+            "line": 138
+          },
+          {
+            "path": "network/test_client.h",
+            "line": 119
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "network/pipeline_client.h",
+            "line": 373
+          },
+          {
+            "path": "network/test_client.h",
+            "line": 293
+          },
+          {
+            "path": "network/v4/un_cancel.h",
+            "line": 7
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "MegaBomber"
+    },
+    {
+      "id": 20,
+      "title": "MegaBomber MIDI - All maps online",
+      "room_rom_id": "MB4MIDI0",
+      "build": 32,
+      "sha256": "9393d41a4a6d8b0dca2bc157bb405393c14812271d632d1ed6c5ab3798502c46",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "MGABMBER.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "coproc/coproc_link.c",
+            "line": 622
+          }
+        ],
+        "pa7_session": [
+          {
+            "path": "network/pipeline_client.h",
+            "line": 94
+          },
+          {
+            "path": "network/test_client.h",
+            "line": 82
+          },
+          {
+            "path": "network/v4/un_cancel.h",
+            "line": 8
+          }
+        ],
+        "session_names": [
+          {
+            "path": "network/pipeline_client.h",
+            "line": 279
+          },
+          {
+            "path": "network/test_client.h",
+            "line": 212
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "coproc/coproc_link.c",
+            "line": 595
+          },
+          {
+            "path": "network/pipeline_client.h",
+            "line": 138
+          },
+          {
+            "path": "network/test_client.h",
+            "line": 119
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "network/pipeline_client.h",
+            "line": 373
+          },
+          {
+            "path": "network/test_client.h",
+            "line": 293
+          },
+          {
+            "path": "network/v4/un_cancel.h",
+            "line": 7
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "MegaBomber"
+    },
+    {
+      "id": 2,
+      "title": "MegaDoom",
+      "room_rom_id": "MEGADOOM",
+      "build": 16,
+      "sha256": "aa773695632fb65acc566b7f3ad42d49e4256123e46c1ca2e2636f0e931fa0dc",
+      "category": "games",
+      "channel": "official",
+      "file_name": "MEGADOOM.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "DoomUzenet.c",
+            "line": 125
+          }
+        ],
+        "session_names": [
+          {
+            "path": "DoomUzenet.c",
+            "line": 359
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "DoomUzenet.c",
+            "line": 213
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "DoomUzenet.c",
+            "line": 121
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "DoomNew"
+    },
+    {
+      "id": 30,
+      "title": "MegaLemmings",
+      "room_rom_id": "MEGALEM1",
+      "build": 2,
+      "sha256": "4f85a6c83e2e5a296cf43642eec4d2f42a8f20c955210a08614a97a8c67b84c0",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "MEGALEMM.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "link.c",
+            "line": 525
+          },
+          {
+            "path": "network/v4/un_cancel.h",
+            "line": 8
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "network/v4/un_cancel.h",
+            "line": 7
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "MegaLemmings"
+    },
+    {
+      "id": 23,
+      "title": "Megatris",
+      "room_rom_id": "MEGATR01",
+      "build": 4,
+      "sha256": "1a1b5d18f1d4ec7107439ae2c249ea356001ccb55e7e018d6b8d3fb98ac07643",
+      "category": "games",
+      "channel": "official",
+      "file_name": "MEGATRIS.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "default/combined-baseline/mt_network.c",
+            "line": 47
+          },
+          {
+            "path": "mt_network.c",
+            "line": 59
+          }
+        ],
+        "slim_input_stream": [
+          {
+            "path": "mt_network.c",
+            "line": 64
+          }
+        ],
+        "name_push": [
+          {
+            "path": "mt_network.c",
+            "line": 64
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "mt_network.c",
+            "line": 213
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "mt_network.c",
+            "line": 67
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "Megatris"
+    },
+    {
+      "id": 42,
+      "title": "MiniGolf",
+      "room_rom_id": "MINIGLF1",
+      "build": 2026121501,
+      "sha256": "b8c43d6da70f3a2aafa8058396e6fdb7f0ee45b851f56449fbc9f9d1cbb9a6b1",
+      "category": "games",
+      "channel": "official",
+      "file_name": "MINIGOLF.UZE",
+      "source_origin": "github",
+      "mapping": "official-rom.json",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "MgNet.c",
+            "line": 61
+          },
+          {
+            "path": "network/un_cancel.h",
+            "line": 8
+          }
+        ],
+        "session_names": [
+          {
+            "path": "MgNet.c",
+            "line": 109
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "network/un_cancel.h",
+            "line": 7
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "MiniGolf"
+    },
+    {
+      "id": 34,
+      "title": "Mole Mania",
+      "room_rom_id": "MOLENET1",
+      "build": 14,
+      "sha256": "7562924151d3327af2b48a8a1dcaa202e4127f64bbe829a0147b517ee7e4671c",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "MOLEMANI.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "net/mole_network.c",
+            "line": 50
+          },
+          {
+            "path": "net/un_cancel.h",
+            "line": 8
+          }
+        ],
+        "slim_input_stream": [
+          {
+            "path": "net/mole_network.c",
+            "line": 75
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "net/mole_network.c",
+            "line": 139
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "net/mole_network.c",
+            "line": 49
+          },
+          {
+            "path": "net/un_cancel.h",
+            "line": 7
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "MoleMania"
+    },
+    {
+      "id": 24,
+      "title": "Mortal Kombat",
+      "room_rom_id": "MKSCALE1",
+      "build": 8,
+      "sha256": "0df3376b8aa28a9e3780fe26469a573b6e7abc208d4783113128537726a3c07f",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "MORTALK1.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "actor_video/network.inc",
+            "line": 157
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "actor_video/network.inc",
+            "line": 55
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "MortalKombat"
+    },
+    {
+      "id": 52,
+      "title": "Operation Wolf",
+      "room_rom_id": "OWSTAGE1",
+      "build": 2026122006,
+      "sha256": "600075518935ba3059eb4c1172a8a0b97346caf0cbfcdf3e273d83cf97d1c984",
+      "category": "games",
+      "channel": "official",
+      "file_name": "OPWOLF.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [
+        "client-programs/OperationWolf/default/OPWOLF.UZE"
+      ],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "src/net/network.c",
+            "line": 94
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [],
+      "status": "tracked-release-hash-found",
+      "deployment_verified": false,
+      "source_project": "OperationWolf"
+    },
+    {
+      "id": 32,
+      "title": "Punch-Out",
+      "room_rom_id": "PUNCHOUT",
+      "build": 1,
+      "sha256": "6e67411c90099f06a14e4e217111e9d79a19668d856b724ca173e7d86bee7275",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "PUNCHOUT.UZE",
+      "source_origin": "local-only",
+      "mapping": "explicit local project",
+      "published_binary_matches": [],
+      "evidence": {},
+      "vendor_differences": [],
+      "findings": [
+        "Published title has no matched project in pinned GitHub revision; local source needs reconciliation.",
+        "No standard startup entry identified automatically; inspect assembly/custom transport before certifying.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "PunchOut"
+    },
+    {
+      "id": 38,
+      "title": "QuadraPong",
+      "room_rom_id": "QPONG002",
+      "build": 4,
+      "sha256": "4a511c567259caad18149e173849e53095d193f4eb9ef41fcb49773a5a8f1a01",
+      "category": "games",
+      "channel": "official",
+      "file_name": "QUADPONG.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [
+        "client-programs/QuadraPong/default/QuadraPong.uze"
+      ],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "Uzenet.c",
+            "line": 66
+          }
+        ],
+        "binary_boot_tunnel": [
+          {
+            "path": "Uzenet.c",
+            "line": 55
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "Uzenet.c",
+            "line": 50
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [],
+      "status": "tracked-release-hash-found",
+      "deployment_verified": false,
+      "source_project": "QuadraPong"
+    },
+    {
+      "id": 11,
+      "title": "RCF1",
+      "room_rom_id": "RCF1SNP2",
+      "build": 20,
+      "sha256": "38a5869924225873be4165fcad52191b129b394fe07a2d9763f15ce63da664ad",
+      "category": "games",
+      "channel": "official",
+      "file_name": "RCPROAM.UZE",
+      "source_origin": "github",
+      "mapping": "official-rom.json",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "rcp_online.c",
+            "line": 30
+          }
+        ],
+        "session_names": [
+          {
+            "path": "rcp_online.c",
+            "line": 114
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "RCF1"
+    },
+    {
+      "id": 58,
+      "title": "RoadDemo",
+      "room_rom_id": "ROADDEM1",
+      "build": 14,
+      "sha256": "d3fd4f034175e17a4dfaa7b95de6353d04c86c05a59c32fc8ea35dc7666b6cef",
+      "category": "games",
+      "channel": "official",
+      "file_name": "ROADDEMO.UZE",
+      "source_origin": "github",
+      "mapping": "official-rom.json",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "network/roaddemo_net.inc",
+            "line": 272
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "network/roaddemo_net.inc",
+            "line": 138
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "network/roaddemo_net.inc",
+            "line": 394
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "RoadDemo"
+    },
+    {
+      "id": 47,
+      "title": "Samurai Shodown IV",
+      "room_rom_id": "SS4NET01",
+      "build": 1,
+      "sha256": "85fcbfc272e0d8aa63dc6084b541c1db085b4242226f15903553e8dc7614d466",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "SAMSHO4.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "fifo_display/network.c",
+            "line": 83
+          }
+        ],
+        "session_names": [
+          {
+            "path": "fifo_display/main.c",
+            "line": 1340
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "fifo_display/network.c",
+            "line": 234
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "SamuraiShodown4"
+    },
+    {
+      "id": 132,
+      "title": "Sokoban World",
+      "room_rom_id": "SOKOCOP1",
+      "build": 3,
+      "sha256": "045ef4e724334e0fdc26153d8fac328c0be3c67895206da42a36be37d7823c9e",
+      "category": "games",
+      "channel": "official",
+      "file_name": "SOKOWRLD.UZE",
+      "source_origin": "github",
+      "mapping": "official-rom.json",
+      "published_binary_matches": [
+        "client-programs/SokobanWorld/default/SOKOWRLD.uze"
+      ],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "net/soko_net.c",
+            "line": 96
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "net/soko_net.c",
+            "line": 213
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [],
+      "status": "tracked-release-hash-found",
+      "deployment_verified": false,
+      "source_project": "SokobanWorld"
+    },
+    {
+      "id": 130,
+      "title": "Spy vs Spy (GBC)",
+      "room_rom_id": "SPYGBC01",
+      "build": 3,
+      "sha256": "82662c2c702baea364c5440babfdc6a04c8dcda01083dbc654ea9d6a561fb074",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "SPYVSSPY.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {},
+      "vendor_differences": [],
+      "findings": [
+        "No standard startup entry identified automatically; inspect assembly/custom transport before certifying.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "SpyVsSpy"
+    },
+    {
+      "id": 1,
+      "title": "Street Fighter Alpha 2",
+      "room_rom_id": "SFA2NET1",
+      "build": 4294672742,
+      "sha256": "3e2d64b1514f0d3a9ddab64e761a5c771f33b4bbe8e1fb126c71da6164ffd391",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "SFA2.uze",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "fifo_display/network.c",
+            "line": 52
+          }
+        ],
+        "session_names": [
+          {
+            "path": "fifo_display/main.c",
+            "line": 1023
+          },
+          {
+            "path": "fifo_display/main_abi.h",
+            "line": 7
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "fifo_display/network.c",
+            "line": 189
+          },
+          {
+            "path": "fifo_display/network_session.S",
+            "line": 21
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "SFA2"
+    },
+    {
+      "id": 74,
+      "title": "Tank Fu",
+      "room_rom_id": "TANKFU01",
+      "build": 2,
+      "sha256": "3f0bf004317f505d1be953669e344c6c5f7aac9d200b568715b0de5e318ecee5",
+      "category": "games",
+      "channel": "official",
+      "file_name": "TANKFU.UZE",
+      "source_origin": "local-only",
+      "mapping": "explicit local project",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "src/network/tankfu_net.c",
+            "line": 329
+          },
+          {
+            "path": "src/network/un_cancel.h",
+            "line": 8
+          }
+        ],
+        "session_names": [
+          {
+            "path": "src/network/tankfu_net.c",
+            "line": 434
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "src/network/tankfu_net.c",
+            "line": 282
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "src/network/tankfu_net.c",
+            "line": 222
+          },
+          {
+            "path": "src/network/un_cancel.h",
+            "line": 7
+          }
+        ]
+      },
+      "vendor_differences": [
+        {
+          "path": "src/network/un_minimal.c",
+          "canonical": "custom-firmware/client/un_minimal.c",
+          "sha256": "737e8db30ef566c63fa52925c9ee1193143e40afafede1a318f534f844ef78c6",
+          "canonical_sha256": "cedfbcc905f3e8452a4c57b0845e850a9dda5b2d2e0f81b54041c14e84cbfba1"
+        },
+        {
+          "path": "src/network/un_minimal.h",
+          "canonical": "custom-firmware/client/un_minimal.h",
+          "sha256": "bfbe463b73cb2a5dbf15d96639b69c393345906207d8b7858e077fa9428b9292",
+          "canonical_sha256": "77a46a125c8133029e1711780d4ef69e6b671f255966523ce4bc12ceb1a6ffe2"
+        },
+        {
+          "path": "src/network/un_minimal_avr.S",
+          "canonical": "custom-firmware/client/un_minimal_avr.S",
+          "sha256": "d18d29b96c3fb630943ff648619ed06151e6cd0a995d08541a37d66290abe2ae",
+          "canonical_sha256": "c72c0107a8f97ab130c2acc97a8ca0af225a4a1e08a1bd1a824cfb098eef9c40"
+        },
+        {
+          "path": "src/network/un_wire.h",
+          "canonical": "custom-firmware/include/un_wire.h",
+          "sha256": "8d2f13ebe86b75c601e66936bf613e8f9939c3180036e84176888f3c141a4bea",
+          "canonical_sha256": "3a42ecc6a0e1ab0b2b3b530348afc84bafb8ab816765b7a45105244b67f19a99"
+        }
+      ],
+      "findings": [
+        "Published title has no matched project in pinned GitHub revision; local source needs reconciliation.",
+        "Vendored shared clients differ from the pinned canonical files; review differences and rebuild.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "tankfu-3.2"
+    },
+    {
+      "id": 107,
+      "title": "The Legend of Zelda",
+      "room_rom_id": "ZELDA3N1",
+      "build": 2026122301,
+      "sha256": "4fec963f963515443665a355446e56e210d999027d3234ae8fef4baef5d17633",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "ZELDA.UZE",
+      "source_origin": "local-only",
+      "mapping": "explicit local project",
+      "published_binary_matches": [],
+      "evidence": {
+        "binary_baud": [
+          {
+            "path": "assembly/runtime/network/znet_common.inc",
+            "line": 58
+          },
+          {
+            "path": "assembly/runtime/network/znet_lobby.s",
+            "line": 5
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "assembly/runtime/network/znet_common.inc",
+            "line": 401
+          }
+        ]
+      },
+      "vendor_differences": [
+        {
+          "path": "assembly/runtime/network/un_minimal_avr.S",
+          "canonical": "custom-firmware/client/un_minimal_avr.S",
+          "sha256": "60ef5abed9a5d971ced2dd14cce0aa1ade15ab39421b87eddc30ae1279e4fc76",
+          "canonical_sha256": "c72c0107a8f97ab130c2acc97a8ca0af225a4a1e08a1bd1a824cfb098eef9c40"
+        }
+      ],
+      "findings": [
+        "Published title has no matched project in pinned GitHub revision; local source needs reconciliation.",
+        "Vendored shared clients differ from the pinned canonical files; review differences and rebuild.",
+        "No standard startup entry identified automatically; inspect assembly/custom transport before certifying.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "Zelda3"
+    },
+    {
+      "id": 54,
+      "title": "The Oregon Trail",
+      "room_rom_id": "OREGON85",
+      "build": 2026121603,
+      "sha256": "71a61478249e120590aa26d5f9768fbd604e8594641b504892c0c6cf3cc345af",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "OREGON85.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {},
+      "vendor_differences": [],
+      "findings": [
+        "No standard startup entry identified automatically; inspect assembly/custom transport before certifying.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "OregonTrail"
+    },
+    {
+      "id": 67,
+      "title": "Tower of Rubble EX",
+      "room_rom_id": "TOWRUB01",
+      "build": 2,
+      "sha256": "f418f0ca669326baea493d546d97eaefee1748660dda7ff7f5a413ceed4fd356",
+      "category": "games",
+      "channel": "official",
+      "file_name": "TOWRUBEX.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "uzenet.c",
+            "line": 131
+          }
+        ],
+        "session_names": [
+          {
+            "path": "uzenet.c",
+            "line": 615
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "uzenet.c",
+            "line": 282
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "uzenet.c",
+            "line": 316
+          }
+        ],
+        "legacy_at_strings": [
+          {
+            "path": "adpcmMixer/adpcmMode44.s",
+            "line": 352
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Legacy AT strings present in product source; verify reachability and replace startup dependencies where applicable.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "TowerOfRubble"
+    },
+    {
+      "id": 129,
+      "title": "U1802 COSMAC 1802 Multi-System",
+      "room_rom_id": "U1802001",
+      "build": 2,
+      "sha256": "4111ff698fa93fa60a164a80cf8bb1da0515aedc6dd02e7745113f7cf59d1892",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "U1802.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 310
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "U1802"
+    },
+    {
+      "id": 66,
+      "title": "U2600 (Atari 2600)",
+      "room_rom_id": "U2600001",
+      "build": 8,
+      "sha256": "db3e25047dc0b8e4e4e61f1e54a62d7128a068a22f33fa5a64f8a47cf35660e7",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "U2600.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 774
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "U2600"
+    },
+    {
+      "id": 109,
+      "title": "U5200",
+      "room_rom_id": "U5200001",
+      "build": 1,
+      "sha256": "92b7cf7029c1d8f485bf798521318c628828991e40203eeda0e613b082f0046e",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "U5200.UZE",
+      "source_origin": "staged-local-import",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 660
+          }
+        ]
+      },
+      "vendor_differences": [
+        {
+          "path": "coproc/un_wire.h",
+          "canonical": "custom-firmware/include/un_wire.h",
+          "sha256": "8d2f13ebe86b75c601e66936bf613e8f9939c3180036e84176888f3c141a4bea",
+          "canonical_sha256": "3a42ecc6a0e1ab0b2b3b530348afc84bafb8ab816765b7a45105244b67f19a99"
+        }
+      ],
+      "findings": [
+        "Local-only project imported and migrated in the isolated candidate; absent from the pinned GitHub commit.",
+        "Vendored shared clients differ from the pinned canonical files; review differences and rebuild.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "U5200"
+    },
+    {
+      "id": 98,
+      "title": "U7800 (Atari 7800 ProSystem)",
+      "room_rom_id": "U7800001",
+      "build": 8,
+      "sha256": "9527d6cd4fbca38e02b45e6df6f602aa428f716cfe640811f78c54ff0d22d0fe",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "U7800.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 649
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "U7800"
+    },
+    {
+      "id": 82,
+      "title": "U800XL Atari XL / 130XE / XEGS / 5200",
+      "room_rom_id": "U800X001",
+      "build": 8,
+      "sha256": "b153dcdf58d15ab6a6752a18392a6d4015c478e9f2f99e8ea0f745a32ffceb1f",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "U800XL.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 1018
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "U800XL"
+    },
+    {
+      "id": 123,
+      "title": "UADVVIS Entex Adventure Vision",
+      "room_rom_id": "UADVV001",
+      "build": 2,
+      "sha256": "3109be7e2d640b25c3b4e29a96eafde3c3170d92af288a9b1415f7c495cac3fd",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UADVVIS.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 309
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UADVVIS"
+    },
+    {
+      "id": 126,
+      "title": "UAPF1000 APF-MP1000",
+      "room_rom_id": "UAPF0001",
+      "build": 2,
+      "sha256": "c662efa310656d518208b270fe53a6dbc40f7346d362cd5924a47ff4a3e2c373",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UAPF1000.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 309
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UAPF1000"
+    },
+    {
+      "id": 87,
+      "title": "UApple2 (Apple II / II+)",
+      "room_rom_id": "UAPPL201",
+      "build": 5,
+      "sha256": "af2510f5188162825422be513f5d7ef0d335325d13a04d74138f618ad8a40d15",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UApple2.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 955
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UApple2"
+    },
+    {
+      "id": 106,
+      "title": "UAquarius",
+      "room_rom_id": "UAQUAR01",
+      "build": 1,
+      "sha256": "52895437e01b1cc4fdc441138eb110c94e65917a220a0608c30d20820e0eb483",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UAQUARIUS.UZE",
+      "source_origin": "staged-local-import",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 725
+          }
+        ]
+      },
+      "vendor_differences": [
+        {
+          "path": "coproc/un_wire.h",
+          "canonical": "custom-firmware/include/un_wire.h",
+          "sha256": "8d2f13ebe86b75c601e66936bf613e8f9939c3180036e84176888f3c141a4bea",
+          "canonical_sha256": "3a42ecc6a0e1ab0b2b3b530348afc84bafb8ab816765b7a45105244b67f19a99"
+        }
+      ],
+      "findings": [
+        "Local-only project imported and migrated in the isolated candidate; absent from the pinned GitHub commit.",
+        "Vendored shared clients differ from the pinned canonical files; review differences and rebuild.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UAquarius"
+    },
+    {
+      "id": 125,
+      "title": "UARCADIA Emerson Arcadia 2001",
+      "room_rom_id": "UARCA001",
+      "build": 2,
+      "sha256": "0fe11ee07d26938bbe95a1deb088e0205f2dd3055b81eafeee49db70904ffe91",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UARCADIA.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 309
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UARCADIA"
+    },
+    {
+      "id": 102,
+      "title": "UAstrocade",
+      "room_rom_id": "UASTRO01",
+      "build": 1,
+      "sha256": "685da54674cde290c31c8377f795597135ad53c1695d5b94e89448ce6f5eb495",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UASTROCADE.UZE",
+      "source_origin": "staged-local-import",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 822
+          }
+        ]
+      },
+      "vendor_differences": [
+        {
+          "path": "coproc/un_wire.h",
+          "canonical": "custom-firmware/include/un_wire.h",
+          "sha256": "8d2f13ebe86b75c601e66936bf613e8f9939c3180036e84176888f3c141a4bea",
+          "canonical_sha256": "3a42ecc6a0e1ab0b2b3b530348afc84bafb8ab816765b7a45105244b67f19a99"
+        }
+      ],
+      "findings": [
+        "Local-only project imported and migrated in the isolated candidate; absent from the pinned GitHub commit.",
+        "Vendored shared clients differ from the pinned canonical files; review differences and rebuild.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UAstrocade"
+    },
+    {
+      "id": 62,
+      "title": "UATOM (Acorn Atom)",
+      "room_rom_id": "UATOM001",
+      "build": 6,
+      "sha256": "d138558fff4e557a15db32616efa63430a74f0dbeb89941f66dcd37c62ea2843",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UATOM.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 772
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UATOM"
+    },
+    {
+      "id": 96,
+      "title": "UBBC - BBC Micro Emulator",
+      "room_rom_id": "UBBC0001",
+      "build": 5,
+      "sha256": "5cda91ce55cdb8480aeb378280156b8d85e322a153aef6d5af10a5713677eff3",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UBBC.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 974
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UBBC"
+    },
+    {
+      "id": 100,
+      "title": "UC16 - Commodore 16 Emulator",
+      "room_rom_id": "UC160001",
+      "build": 4,
+      "sha256": "c34b4f9b10d0922efd4b80b96b1d85a5aeee4620faaf44dd2dcdc219166ea2b7",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UC16.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 874
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UC16"
+    },
+    {
+      "id": 90,
+      "title": "UC64 (Commodore 64)",
+      "room_rom_id": "UC640001",
+      "build": 5,
+      "sha256": "99fc187d157bb29e0ba54c93cac9a5fb14ad3f9ae5f31edd8bf158431f09b31c",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UC64.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 998
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UC64"
+    },
+    {
+      "id": 119,
+      "title": "UCASIO CFX-9850G 3-Color",
+      "room_rom_id": "UCASIO01",
+      "build": 2,
+      "sha256": "d86e7aded102d3a64dd0da63eac0666a52965d49162a79cadf15fba6c7fbb480",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UCASIO.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 1062
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UCASIO"
+    },
+    {
+      "id": 108,
+      "title": "UChannelF - Fairchild Channel F Emulator",
+      "room_rom_id": "UCF00001",
+      "build": 3,
+      "sha256": "3640c5c2c013bc1f836f4c66c43e66ecafaa8dca89ea1bce6263cbc13b5ae078",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UChannelF.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 646
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UChannelF"
+    },
+    {
+      "id": 114,
+      "title": "UChip8",
+      "room_rom_id": "UCHIP801",
+      "build": 1,
+      "sha256": "281eddd54b3714a95f691728cddad3561f2fc2955c98979b31d10db11c1d975a",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "UCHIP8.UZE",
+      "source_origin": "staged-local-import",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 522
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Local-only project imported and migrated in the isolated candidate; absent from the pinned GitHub commit.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UChip8"
+    },
+    {
+      "id": 115,
+      "title": "UCHIP8 - CHIP-8 / Super-CHIP Emulator",
+      "room_rom_id": "UC800001",
+      "build": 3,
+      "sha256": "9887d506ba67f32bc8f5a3c666f19acbcaf16d258babb5f1d33820249a4926cf",
+      "category": "games",
+      "channel": "official",
+      "file_name": "UCHIP8-SCHIP.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 615
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UCHIP8"
+    },
+    {
+      "id": 81,
+      "title": "UCoCo TRS-80 Color Computer",
+      "room_rom_id": "UCOCO001",
+      "build": 7,
+      "sha256": "2eabdf8fcb9af49c6a7014a5e9c8d909940e63a72c126a5820928ac40f9c4961",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UCoCo.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 1000
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UCoCo"
+    },
+    {
+      "id": 63,
+      "title": "UColeco (ColecoVision)",
+      "room_rom_id": "UCOLECO1",
+      "build": 6,
+      "sha256": "7f0146f25028923fdd6b51d67fdfa55884e3229498e69c41464c11fc6fe8011c",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UCOLECO.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 908
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UColeco"
+    },
+    {
+      "id": 86,
+      "title": "UCPC Amstrad CPC 464",
+      "room_rom_id": "UCPC0001",
+      "build": 6,
+      "sha256": "a5c386a278b62200f8aac8ff6b7bd169417b714caa1b52e4c1df56d72f983553",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UCPC.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 982
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UCPC"
+    },
+    {
+      "id": 124,
+      "title": "UCREATI VTech CreatiVision",
+      "room_rom_id": "UCREA001",
+      "build": 2,
+      "sha256": "22390b060795c760710945d8293a2ca1651ef1f44b8e6b8a9ac3b66fb183b249",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UCREATI.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 398
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UCREATI"
+    },
+    {
+      "id": 104,
+      "title": "UElectron",
+      "room_rom_id": "UELECT01",
+      "build": 1,
+      "sha256": "b1ccc40958fe8f8e59f8411aa43b9e8420e9e3eb4831a8b242413d68241a60c1",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UELECTRON.UZE",
+      "source_origin": "staged-local-import",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 759
+          }
+        ]
+      },
+      "vendor_differences": [
+        {
+          "path": "coproc/un_wire.h",
+          "canonical": "custom-firmware/include/un_wire.h",
+          "sha256": "8d2f13ebe86b75c601e66936bf613e8f9939c3180036e84176888f3c141a4bea",
+          "canonical_sha256": "3a42ecc6a0e1ab0b2b3b530348afc84bafb8ab816765b7a45105244b67f19a99"
+        }
+      ],
+      "findings": [
+        "Local-only project imported and migrated in the isolated candidate; absent from the pinned GitHub commit.",
+        "Vendored shared clients differ from the pinned canonical files; review differences and rebuild.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UElectron"
+    },
+    {
+      "id": 48,
+      "title": "UFO Race",
+      "room_rom_id": "UFORACE2",
+      "build": 2026121605,
+      "sha256": "b503360a31cf13fcf5e41e1b468465df5bcfd1f904abd552380f3c4e3cda3cc7",
+      "category": "games",
+      "channel": "official",
+      "file_name": "UFORACE.UZE",
+      "source_origin": "github",
+      "mapping": "official-rom.json",
+      "published_binary_matches": [
+        "client-programs/UfoRace/release/UFORACE.UZE"
+      ],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "UzeNet.c",
+            "line": 32
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "UzeNet.c",
+            "line": 28
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [],
+      "status": "tracked-release-hash-found",
+      "deployment_verified": false,
+      "source_project": "UfoRace"
+    },
+    {
+      "id": 120,
+      "title": "UG850 Sharp PC-G850V Z80",
+      "room_rom_id": "UG850001",
+      "build": 2,
+      "sha256": "a5e9e6396896ef27923229c287ddbe500c5603cd98fbf51e656a7c7e0446d5eb",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UG850.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 1190
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UG850"
+    },
+    {
+      "id": 93,
+      "title": "UGB - Game Boy & Mega Duck",
+      "room_rom_id": "UGB00001",
+      "build": 6,
+      "sha256": "79f3fba3082160cb08ddb3aa6d3031692d9fadb062b95e22f655fbf32822da6c",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UGB.UZE",
+      "source_origin": "github",
+      "mapping": "normalized short title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 955
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UGB"
+    },
+    {
+      "id": 118,
+      "title": "UHP-48 HP-48G / CHIP-8",
+      "room_rom_id": "UHP48001",
+      "build": 2,
+      "sha256": "774992f7a1f5b554e574de1597a514c7ff0fa1abe2f42896b812daad851f2678",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UHP48.uze",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 1194
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UHP48"
+    },
+    {
+      "id": 65,
+      "title": "UINTV (Intellivision)",
+      "room_rom_id": "UINTV001",
+      "build": 7,
+      "sha256": "2183e55ebc622c9d6b2d0bf73e09c9545d9c0d8615655e1c7cbfb2a750df379b",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UINTV.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 777
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UINTV"
+    },
+    {
+      "id": 44,
+      "title": "Ultimate Mortal Kombat 3",
+      "room_rom_id": "UMK3UZ01",
+      "build": 2,
+      "sha256": "a92d92edce2d96dbe2a7e0f287a258281dd648eb7d1953c826fe78cc6167e70e",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "UMK3.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "actor_video/network.inc",
+            "line": 142
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "actor_video/network.inc",
+            "line": 124
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UMK3"
+    },
+    {
+      "id": 89,
+      "title": "UMSX - MSX1 Emulator",
+      "room_rom_id": "UMSX0001",
+      "build": 5,
+      "sha256": "a3be9c92a62ae87836833cc1d01f548555052951ee40ca6c6ca597c54ab951ba",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UMSX.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 975
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UMSX"
+    },
+    {
+      "id": 122,
+      "title": "UMVISION 1979 Microvision",
+      "room_rom_id": "UMVIS001",
+      "build": 2,
+      "sha256": "902692aa69eb4a8fe44b61cf5b42d031afd209ce452eb7da15b4a929d0d54c6d",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UMVISION.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 309
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UMVISION"
+    },
+    {
+      "id": 97,
+      "title": "UNES (Nintendo NES)",
+      "room_rom_id": "UNES0001",
+      "build": 5,
+      "sha256": "fb2064e87df6ce49a5a7d11d989a5e178dc4e8e3f7ccf60de8ec32c3fd303be2",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UNES.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 651
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UNES"
+    },
+    {
+      "id": 111,
+      "title": "UOdyssey2",
+      "room_rom_id": "UODYSS01",
+      "build": 1,
+      "sha256": "b090560a435c17212b48deca3599a6369bdb5b685038a90cbb3db3da9d6ccb6b",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UODYSSEY2.UZE",
+      "source_origin": "staged-local-import",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 558
+          }
+        ]
+      },
+      "vendor_differences": [
+        {
+          "path": "coproc/un_wire.h",
+          "canonical": "custom-firmware/include/un_wire.h",
+          "sha256": "8d2f13ebe86b75c601e66936bf613e8f9939c3180036e84176888f3c141a4bea",
+          "canonical_sha256": "3a42ecc6a0e1ab0b2b3b530348afc84bafb8ab816765b7a45105244b67f19a99"
+        }
+      ],
+      "findings": [
+        "Local-only project imported and migrated in the isolated candidate; absent from the pinned GitHub commit.",
+        "Vendored shared clients differ from the pinned canonical files; review differences and rebuild.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UOdyssey2"
+    },
+    {
+      "id": 128,
+      "title": "UORIC Oric-1 / Atmos",
+      "room_rom_id": "UORIC001",
+      "build": 2,
+      "sha256": "c82341c2c3510548fcdfd4af2c9ed61f0b932e0593219b51c54bcf0b4ab87c65",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UORIC.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 399
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UORIC"
+    },
+    {
+      "id": 113,
+      "title": "UPCE",
+      "room_rom_id": "UPCE0001",
+      "build": 1,
+      "sha256": "2f00b069ef00c90007784c5758d0a1ce8252fef1738b6a00f34332150e83f517",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "UPCE.UZE",
+      "source_origin": "staged-local-import",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 593
+          }
+        ]
+      },
+      "vendor_differences": [
+        {
+          "path": "coproc/un_wire.h",
+          "canonical": "custom-firmware/include/un_wire.h",
+          "sha256": "8d2f13ebe86b75c601e66936bf613e8f9939c3180036e84176888f3c141a4bea",
+          "canonical_sha256": "3a42ecc6a0e1ab0b2b3b530348afc84bafb8ab816765b7a45105244b67f19a99"
+        }
+      ],
+      "findings": [
+        "Local-only project imported and migrated in the isolated candidate; absent from the pinned GitHub commit.",
+        "Vendored shared clients differ from the pinned canonical files; review differences and rebuild.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UPCE"
+    },
+    {
+      "id": 61,
+      "title": "UPETem (Commodore PET)",
+      "room_rom_id": "UPETEM01",
+      "build": 4,
+      "sha256": "46ee0ec23aa2d8d08bf584eac038d7cfd794cdc63c35b7fcd677f0427059ef07",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UPETEM.UZE",
+      "source_origin": "local-only",
+      "mapping": "explicit local project",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "pet_coproc.c",
+            "line": 238
+          }
+        ]
+      },
+      "vendor_differences": [
+        {
+          "path": "coproc/un_coproc_boot.h",
+          "canonical": "custom-firmware/client/un_coproc_boot.h",
+          "sha256": "4787422d60d6b6aab31135124a9e3b1b7b097b3a9f56dbdd2b66f9049c58339f",
+          "canonical_sha256": "888f52cbaeb1d8955e3e731738670b0f33b2aaa562e2942538fade77558de80a"
+        },
+        {
+          "path": "coproc/un_wire.h",
+          "canonical": "custom-firmware/include/un_wire.h",
+          "sha256": "8d2f13ebe86b75c601e66936bf613e8f9939c3180036e84176888f3c141a4bea",
+          "canonical_sha256": "3a42ecc6a0e1ab0b2b3b530348afc84bafb8ab816765b7a45105244b67f19a99"
+        }
+      ],
+      "findings": [
+        "Published title has no matched project in pinned GitHub revision; local source needs reconciliation.",
+        "Vendored shared clients differ from the pinned canonical files; review differences and rebuild.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UPETem"
+    },
+    {
+      "id": 105,
+      "title": "UPV1000 Casio PV-1000",
+      "room_rom_id": "UPV10001",
+      "build": 4,
+      "sha256": "fd2620b55ca46b3d9aefd6e246dec861aea504b4595d1decfc3e41ced67baf7c",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UPV1000.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 398
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UPV1000"
+    },
+    {
+      "id": 127,
+      "title": "URX78 Bandai RX-78 Gundam",
+      "room_rom_id": "URX78001",
+      "build": 2,
+      "sha256": "92f4bba2d7a4b63f36355aaffba1f8dca07d3ab2cc09ef1f8503b8c2a57b7f2b",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "URX78.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 398
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "URX78"
+    },
+    {
+      "id": 101,
+      "title": "USG1000 - Sega SG-1000 Emulator",
+      "room_rom_id": "USG10001",
+      "build": 4,
+      "sha256": "9c938286603765e8710ebd95d49364907ea3128317fda7e645cf77115ccba6f8",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "USG1000.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 687
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "USG1000"
+    },
+    {
+      "id": 92,
+      "title": "USMS (Sega Master System / GG)",
+      "room_rom_id": "USMS0001",
+      "build": 5,
+      "sha256": "aafb704c519824b638034e523583a52d7fa1c8041d647c0bdc3347eac30f5dbf",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "USMS.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 689
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "USMS"
+    },
+    {
+      "id": 85,
+      "title": "USPEC ZX Spectrum",
+      "room_rom_id": "USPEC001",
+      "build": 5,
+      "sha256": "9729621ba1fe6fbd98be3ebb64e7f2ff37e816097cfc2094937b581bf281226f",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "USPEC.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 974
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "USPEC"
+    },
+    {
+      "id": 110,
+      "title": "UStudioII - RCA Studio II Emulator",
+      "room_rom_id": "US200001",
+      "build": 3,
+      "sha256": "e471d56fb614d7a509c6fe9e8de48b729829c18f5152dbd90a07f577f0038520",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UStudioII.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 650
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UStudioII"
+    },
+    {
+      "id": 103,
+      "title": "USupervision - Watara Supervision Emulator",
+      "room_rom_id": "USV00001",
+      "build": 3,
+      "sha256": "cd420bc0c78e9cce3de540e20c9d1b268cb0ad35abbd355f2cb78be133d6d834",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "USupervision.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 704
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "USupervision"
+    },
+    {
+      "id": 112,
+      "title": "UTI-86 (8-in-1 TI Z80 Calculator)",
+      "room_rom_id": "UTI86001",
+      "build": 4,
+      "sha256": "7afadf263ae4eb0f6d69239fbc0ac6d1440e22f2b0b29f1db2d4a78b8871e78d",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UTI86.uze",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 1513
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UTI86"
+    },
+    {
+      "id": 117,
+      "title": "UTI-89 68K Calculator",
+      "room_rom_id": "UTI89001",
+      "build": 2,
+      "sha256": "3daef92febeb5840b3299359fe379bbec0260d7d601dc504c341891559ac48cf",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UTI89.uze",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 1380
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UTI89"
+    },
+    {
+      "id": 79,
+      "title": "UVEC (GCE Vectrex)",
+      "room_rom_id": "UVEC0001",
+      "build": 7,
+      "sha256": "5e9a66fbb568ce130e24088e827e060a367352014c6855d78af4d8853812e742",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UVEC.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 818
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UVEC"
+    },
+    {
+      "id": 91,
+      "title": "UVIC20 (Commodore VIC-20)",
+      "room_rom_id": "UVIC2001",
+      "build": 5,
+      "sha256": "4263b10c44e34e848ec2cd9ac4cc2f633e63987bf83175d90e53ffb2940714a3",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UVIC20.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 838
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UVIC20"
+    },
+    {
+      "id": 121,
+      "title": "UVMU Sega Dreamcast VMU",
+      "room_rom_id": "UVMU0001",
+      "build": 2,
+      "sha256": "e1da851db7d86317cdb6bb86ad2267beb7b591ee2ebdb1a377ee9c9c1305adea",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UVMU.uze",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 310
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UVMU"
+    },
+    {
+      "id": 43,
+      "title": "Uze8Ball",
+      "room_rom_id": "UZE8BALL",
+      "build": 8,
+      "sha256": "91eae9364c044b90c8ce2c1d91c0f2e3721cf2d0eff66c3406d1fbc6be4d79c3",
+      "category": "games",
+      "channel": "official",
+      "file_name": "UZE8BALL.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "pool_net.c",
+            "line": 24
+          }
+        ],
+        "session_names": [
+          {
+            "path": "pool_net.c",
+            "line": 62
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "pool_net.c",
+            "line": 111
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "Uze8Ball"
+    },
+    {
+      "id": 95,
+      "title": "UzeCrash",
+      "room_rom_id": "UZCRASH1",
+      "build": 8,
+      "sha256": "8fc32f9e303b034d715fa226fe696187501688ece0844643d9f107b268957844",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "UZECRASH.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "src/coproc_client.c",
+            "line": 504
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UzeCrash"
+    },
+    {
+      "id": 64,
+      "title": "UzeDoom",
+      "room_rom_id": "UZDOOM01",
+      "build": 21,
+      "sha256": "e87f5b49a13d14da0d57842dfec1eb6cd59cfb438af0827a45eb1ee7afd35e67",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "UZEDOOM.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "src/coproc_link.c",
+            "line": 510
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UzeDoom"
+    },
+    {
+      "id": 76,
+      "title": "UzeDuke",
+      "room_rom_id": "UZEDUKE1",
+      "build": 2026122305,
+      "sha256": "f857ec2de992d5f00fd845b54d5cc535dea7e800519f8727fd3678ae2f7327d8",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "UZEDUKE.UZE",
+      "source_origin": "local-only",
+      "mapping": "explicit local project",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "coproc/duke_coproc.c",
+            "line": 303
+          }
+        ],
+        "pa7_session": [
+          {
+            "path": "network/DukeNet.c",
+            "line": 194
+          },
+          {
+            "path": "network/un_cancel.h",
+            "line": 8
+          }
+        ],
+        "session_names": [
+          {
+            "path": "network/DukeNet.c",
+            "line": 465
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "network/DukeNet.c",
+            "line": 252
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "network/DukeNet.c",
+            "line": 222
+          },
+          {
+            "path": "network/un_cancel.h",
+            "line": 7
+          }
+        ]
+      },
+      "vendor_differences": [
+        {
+          "path": "coproc/un_coproc_boot.h",
+          "canonical": "custom-firmware/client/un_coproc_boot.h",
+          "sha256": "4787422d60d6b6aab31135124a9e3b1b7b097b3a9f56dbdd2b66f9049c58339f",
+          "canonical_sha256": "888f52cbaeb1d8955e3e731738670b0f33b2aaa562e2942538fade77558de80a"
+        },
+        {
+          "path": "network/un_minimal.c",
+          "canonical": "custom-firmware/client/un_minimal.c",
+          "sha256": "737e8db30ef566c63fa52925c9ee1193143e40afafede1a318f534f844ef78c6",
+          "canonical_sha256": "cedfbcc905f3e8452a4c57b0845e850a9dda5b2d2e0f81b54041c14e84cbfba1"
+        },
+        {
+          "path": "network/un_minimal.h",
+          "canonical": "custom-firmware/client/un_minimal.h",
+          "sha256": "bfbe463b73cb2a5dbf15d96639b69c393345906207d8b7858e077fa9428b9292",
+          "canonical_sha256": "77a46a125c8133029e1711780d4ef69e6b671f255966523ce4bc12ceb1a6ffe2"
+        },
+        {
+          "path": "network/un_wire.h",
+          "canonical": "custom-firmware/include/un_wire.h",
+          "sha256": "8d2f13ebe86b75c601e66936bf613e8f9939c3180036e84176888f3c141a4bea",
+          "canonical_sha256": "3a42ecc6a0e1ab0b2b3b530348afc84bafb8ab816765b7a45105244b67f19a99"
+        }
+      ],
+      "findings": [
+        "Published title has no matched project in pinned GitHub revision; local source needs reconciliation.",
+        "Vendored shared clients differ from the pinned canonical files; review differences and rebuild.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UzeDuke"
+    },
+    {
+      "id": 83,
+      "title": "UzeMario16",
+      "room_rom_id": "UZMARIO1",
+      "build": 7,
+      "sha256": "b3c9232568b059da52e621896ffd4a943d073a295ccd0578773f2926fe1eaec2",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "UZEMARIO16.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "src/coproc_client.c",
+            "line": 502
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UzeMario16"
+    },
+    {
+      "id": 40,
+      "title": "Uzenet Browser",
+      "room_rom_id": "UZWEB001",
+      "build": 4,
+      "sha256": "0928c727d22357cd3923dacb5468e5421ea972b835816a11276083fda00164ff",
+      "category": "apps",
+      "channel": "experimental",
+      "file_name": "UZEBROWS.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "legacy_at_strings": [
+          {
+            "path": "firmware/link.c",
+            "line": 123
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Legacy AT strings present in product source; verify reachability and replace startup dependencies where applicable.",
+        "No standard startup entry identified automatically; inspect assembly/custom transport before certifying.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UzenetBrowser"
+    },
+    {
+      "id": 7,
+      "title": "UzeNet Radio",
+      "room_rom_id": "UZRADIO1",
+      "build": 52,
+      "sha256": "5408382d28fea5c41401e733fb1d024905180d0bb1e585275291752507cb7d0a",
+      "category": "apps",
+      "channel": "official",
+      "file_name": "UN_RADIO.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "binary_boot_tunnel": [
+          {
+            "path": "UzenetRadio.c",
+            "line": 3100
+          },
+          {
+            "path": "radio_network_task.h",
+            "line": 80
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UzenetRadio"
+    },
+    {
+      "id": 37,
+      "title": "UzeNet Tool",
+      "room_rom_id": "UNTOOL00",
+      "build": 2026122601,
+      "sha256": "b019c6e320828892380454744af3caa0b3bc0b74861e0ed839aa202f123ea2ca",
+      "category": "apps",
+      "channel": "official",
+      "file_name": "UN_TOOL.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "legacy_at_strings": [
+          {
+            "path": "esp_at_cmd.c",
+            "line": 390
+          },
+          {
+            "path": "esp_console.c",
+            "line": 87
+          },
+          {
+            "path": "esp_device.c",
+            "line": 68
+          },
+          {
+            "path": "esp_tls_connect.c",
+            "line": 9
+          },
+          {
+            "path": "esp_wifi_scan.c",
+            "line": 214
+          },
+          {
+            "path": "maintenance.c",
+            "line": 53
+          },
+          {
+            "path": "network_ota.c",
+            "line": 29
+          },
+          {
+            "path": "tool_update_check.c",
+            "line": 40
+          },
+          {
+            "path": "update.c",
+            "line": 191
+          },
+          {
+            "path": "uzenet_assoc.c",
+            "line": 57
+          },
+          {
+            "path": "uzenet_enroll.c",
+            "line": 104
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Legacy AT strings present in product source; verify reachability and replace startup dependencies where applicable.",
+        "No standard startup entry identified automatically; inspect assembly/custom transport before certifying.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UNTool"
+    },
+    {
+      "id": 84,
+      "title": "UzeNetBrowser v2 (Visual + Reader)",
+      "room_rom_id": "UZWEB201",
+      "build": 4,
+      "sha256": "31e4cb34c932076b0a2563d8714d25dc2e8937533e661b4c957b52867c1df1be",
+      "category": "apps",
+      "channel": "official",
+      "file_name": "UzeNetBrowserV2.uze",
+      "source_origin": "local-only",
+      "mapping": "explicit local project",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "avr/src/coproc_uzenet.c",
+            "line": 383
+          }
+        ]
+      },
+      "vendor_differences": [
+        {
+          "path": "avr/src/un_coproc_boot.h",
+          "canonical": "custom-firmware/client/un_coproc_boot.h",
+          "sha256": "4787422d60d6b6aab31135124a9e3b1b7b097b3a9f56dbdd2b66f9049c58339f",
+          "canonical_sha256": "888f52cbaeb1d8955e3e731738670b0f33b2aaa562e2942538fade77558de80a"
+        }
+      ],
+      "findings": [
+        "Published title has no matched project in pinned GitHub revision; local source needs reconciliation.",
+        "Vendored shared clients differ from the pinned canonical files; review differences and rebuild.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UzeNetBrowserV2"
+    },
+    {
+      "id": 80,
+      "title": "UzeNetIRC",
+      "room_rom_id": "UZENIRC1",
+      "build": 4,
+      "sha256": "bbb65ca421fdc37f008712b45fd70fce02de1496dea07eafe0f456acbb219618",
+      "category": "apps",
+      "channel": "official",
+      "file_name": "UZENETIRC.UZE",
+      "source_origin": "local-only",
+      "mapping": "explicit local project",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "irc_net.c",
+            "line": 247
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published title has no matched project in pinned GitHub revision; local source needs reconciliation.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UzeNetIRC"
+    },
+    {
+      "id": 60,
+      "title": "UzenetOS (UNOS)",
+      "room_rom_id": "UNOS0002",
+      "build": 25,
+      "sha256": "f2604c53be142c136832549299093683b9519d02be27f539abd7156ac95901c6",
+      "category": "apps",
+      "channel": "official",
+      "file_name": "UNOS.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {},
+      "vendor_differences": [],
+      "findings": [
+        "No standard startup entry identified automatically; inspect assembly/custom transport before certifying.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UNOS"
+    },
+    {
+      "id": 59,
+      "title": "UzenetTube",
+      "room_rom_id": "UZTUBE01",
+      "build": 30,
+      "sha256": "5ea1ca5cc5cdaad90c822905d0dcd348ab0097d17993158e15acd16e4f0d200b",
+      "category": "apps",
+      "channel": "experimental",
+      "file_name": "UZETUBE.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "avr/src/coproc_uzenet.c",
+            "line": 1135
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UzenetTube"
+    },
+    {
+      "id": 69,
+      "title": "UzeNetWhiteBoard",
+      "room_rom_id": "UZWB0001",
+      "build": 6,
+      "sha256": "647c30b82fee23038d0f4e1b57f690f9ce056435171fc16b1ad51b05a1c2c1c0",
+      "category": "apps",
+      "channel": "official",
+      "file_name": "UzeNetWhiteBoard.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [
+        "client-programs/UzeNetWhiteBoard/default/UzeNetWhiteBoard.UZE"
+      ],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 1907
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [],
+      "status": "tracked-release-hash-found",
+      "deployment_verified": false,
+      "source_project": "UzeNetWhiteBoard"
+    },
+    {
+      "id": 70,
+      "title": "UzePrion 3D",
+      "room_rom_id": "UZPRION1",
+      "build": 6,
+      "sha256": "0aa027dd87919b3cba58924549ca5396a597f16c6efd30301f605b17f1b57d67",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "UZEPRION.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "src/coproc_link.c",
+            "line": 427
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UzePrion"
+    },
+    {
+      "id": 94,
+      "title": "UzeSonic16",
+      "room_rom_id": "UZSONIC1",
+      "build": 3,
+      "sha256": "8cb3616e19cbbe6aeafedb8d83d9eee11a09ae0e0b63ba915dd27ce94451d7dd",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "UZESONIC16.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "src/coproc_client.c",
+            "line": 502
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UzeSonic16"
+    },
+    {
+      "id": 51,
+      "title": "Uzesweeper",
+      "room_rom_id": "UZSWPR01",
+      "build": 5,
+      "sha256": "84468188b4aa318afdf81a33c823c05993d72c412333b56a1585f10ab4b5fd85",
+      "category": "games",
+      "channel": "official",
+      "file_name": "uzesweeper.uze",
+      "source_origin": "github",
+      "mapping": "official-rom.json",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "network/uzesweeper_net.inc",
+            "line": 325
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "network/uzesweeper_net.inc",
+            "line": 324
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "Uzesweeper"
+    },
+    {
+      "id": 71,
+      "title": "UzeSWOS",
+      "room_rom_id": "UZESWOS1",
+      "build": 2026122402,
+      "sha256": "637c99ecea1df2d6104384e58b374dbad4dc4e828c4128e109e7437b6ecd47a1",
+      "category": "games",
+      "channel": "experimental",
+      "file_name": "UZESWOS.UZE",
+      "source_origin": "local-only",
+      "mapping": "explicit local project",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "coproc/swos_coproc.c",
+            "line": 258
+          }
+        ],
+        "pa7_session": [
+          {
+            "path": "network/swos_net.c",
+            "line": 202
+          },
+          {
+            "path": "network/un_cancel.h",
+            "line": 8
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "network/swos_net.c",
+            "line": 187
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "network/swos_net.c",
+            "line": 153
+          },
+          {
+            "path": "network/un_cancel.h",
+            "line": 7
+          }
+        ]
+      },
+      "vendor_differences": [
+        {
+          "path": "network/un_minimal.c",
+          "canonical": "custom-firmware/client/un_minimal.c",
+          "sha256": "737e8db30ef566c63fa52925c9ee1193143e40afafede1a318f534f844ef78c6",
+          "canonical_sha256": "cedfbcc905f3e8452a4c57b0845e850a9dda5b2d2e0f81b54041c14e84cbfba1"
+        },
+        {
+          "path": "network/un_minimal.h",
+          "canonical": "custom-firmware/client/un_minimal.h",
+          "sha256": "bfbe463b73cb2a5dbf15d96639b69c393345906207d8b7858e077fa9428b9292",
+          "canonical_sha256": "77a46a125c8133029e1711780d4ef69e6b671f255966523ce4bc12ceb1a6ffe2"
+        },
+        {
+          "path": "network/un_wire.h",
+          "canonical": "custom-firmware/include/un_wire.h",
+          "sha256": "8d2f13ebe86b75c601e66936bf613e8f9939c3180036e84176888f3c141a4bea",
+          "canonical_sha256": "3a42ecc6a0e1ab0b2b3b530348afc84bafb8ab816765b7a45105244b67f19a99"
+        }
+      ],
+      "findings": [
+        "Published title has no matched project in pinned GitHub revision; local source needs reconciliation.",
+        "Vendored shared clients differ from the pinned canonical files; review differences and rebuild.",
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UzeSWOS"
+    },
+    {
+      "id": 99,
+      "title": "UZX81 - Sinclair ZX81 Emulator",
+      "room_rom_id": "UZX81001",
+      "build": 5,
+      "sha256": "aa8e96242ee0502af83aa72a0b4e7685157bdf774137f67a7052eb19fc128e15",
+      "category": "emulators",
+      "channel": "experimental",
+      "file_name": "UZX81.UZE",
+      "source_origin": "github",
+      "mapping": "normalized title",
+      "published_binary_matches": [],
+      "evidence": {
+        "coprocessor_binary_open": [
+          {
+            "path": "main.c",
+            "line": 919
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "UZX81"
+    },
+    {
+      "id": 10,
+      "title": "Wolfenduino EX",
+      "room_rom_id": "WOLF3DFX",
+      "build": 8,
+      "sha256": "cbcdda2fdf740e2503576fb52b6de327734a9c0cff2ccbb0dc4eaa11f31c9d43",
+      "category": "games",
+      "channel": "official",
+      "file_name": "WOLFEX.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "Game/UzeNet.c",
+            "line": 74
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "Game/UzeNet.c",
+            "line": 116
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "Game/UzeNet.c",
+            "line": 63
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "WolfenduinoEX"
+    },
+    {
+      "id": 18,
+      "title": "Zombienator Uzenet",
+      "room_rom_id": "ZOMBNET1",
+      "build": 15,
+      "sha256": "0b0e9f7a0c06b6bc0080cc6038cc6dda77e09b5b7ee7aeba389e461dc45d3529",
+      "category": "games",
+      "channel": "official",
+      "file_name": "ZOMBNET.UZE",
+      "source_origin": "github",
+      "mapping": "explicit catalog ID",
+      "published_binary_matches": [],
+      "evidence": {
+        "pa7_session": [
+          {
+            "path": "znetwork.c",
+            "line": 48
+          }
+        ],
+        "binary_baud": [
+          {
+            "path": "znetwork.c",
+            "line": 131
+          }
+        ],
+        "warm_cancel": [
+          {
+            "path": "znetwork.c",
+            "line": 188
+          }
+        ]
+      },
+      "vendor_differences": [],
+      "findings": [
+        "Published binary hash has no matching tracked ROM in pinned GitHub snapshot; source checks do not certify the live build."
+      ],
+      "status": "review-required",
+      "deployment_verified": false,
+      "source_project": "Zombienator"
+    }
+  ]
+}

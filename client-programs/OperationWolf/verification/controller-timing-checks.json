@@ -1,0 +1,455 @@
+{
+  "status": "passed",
+  "uze_sha256": "7f7fca451630aab34e5999d54757a70c6f57e7c9f5424a682371122f4d7e2061",
+  "scope": "Linked AVR poller, timed synthetic serial pins and C decoder comparison; no interrupts or physical hardware",
+  "hardware_tested": false,
+  "minimum_cycles": {
+    "latch": 652,
+    "first_clock": 234,
+    "sample_spacing": 248,
+    "motion_boundary": 468,
+    "sample_setup": 8
+  },
+  "minimum_microseconds": {
+    "latch": 22.76825685946119,
+    "first_clock": 8.171429609070426,
+    "sample_spacing": 8.660318560040452,
+    "motion_boundary": 16.342859218140852,
+    "sample_setup": 0.2793651148400146
+  },
+  "timing_reference": "https://snes.nesdev.org/wiki/Mouse#Hyperkin_Mouse",
+  "cases": [
+    {
+      "mouse_ports": 0,
+      "menu": false,
+      "profiles": [
+        1,
+        6
+      ],
+      "poll_cycles": 5531
+    },
+    {
+      "mouse_ports": 0,
+      "menu": false,
+      "profiles": [
+        2,
+        5
+      ],
+      "poll_cycles": 5476
+    },
+    {
+      "mouse_ports": 0,
+      "menu": false,
+      "profiles": [
+        3,
+        4
+      ],
+      "poll_cycles": 5529
+    },
+    {
+      "mouse_ports": 0,
+      "menu": false,
+      "profiles": [
+        4,
+        3
+      ],
+      "poll_cycles": 5526
+    },
+    {
+      "mouse_ports": 0,
+      "menu": false,
+      "profiles": [
+        5,
+        2
+      ],
+      "poll_cycles": 5463
+    },
+    {
+      "mouse_ports": 0,
+      "menu": false,
+      "profiles": [
+        6,
+        1
+      ],
+      "poll_cycles": 5527
+    },
+    {
+      "mouse_ports": 0,
+      "menu": true,
+      "profiles": [
+        1,
+        6
+      ],
+      "poll_cycles": 5534
+    },
+    {
+      "mouse_ports": 0,
+      "menu": true,
+      "profiles": [
+        2,
+        5
+      ],
+      "poll_cycles": 5490
+    },
+    {
+      "mouse_ports": 0,
+      "menu": true,
+      "profiles": [
+        3,
+        4
+      ],
+      "poll_cycles": 5541
+    },
+    {
+      "mouse_ports": 0,
+      "menu": true,
+      "profiles": [
+        4,
+        3
+      ],
+      "poll_cycles": 5519
+    },
+    {
+      "mouse_ports": 0,
+      "menu": true,
+      "profiles": [
+        5,
+        2
+      ],
+      "poll_cycles": 5475
+    },
+    {
+      "mouse_ports": 0,
+      "menu": true,
+      "profiles": [
+        6,
+        1
+      ],
+      "poll_cycles": 5536
+    },
+    {
+      "mouse_ports": 1,
+      "menu": false,
+      "profiles": [
+        1,
+        6
+      ],
+      "poll_cycles": 9657
+    },
+    {
+      "mouse_ports": 1,
+      "menu": false,
+      "profiles": [
+        2,
+        5
+      ],
+      "poll_cycles": 9617
+    },
+    {
+      "mouse_ports": 1,
+      "menu": false,
+      "profiles": [
+        3,
+        4
+      ],
+      "poll_cycles": 9672
+    },
+    {
+      "mouse_ports": 1,
+      "menu": false,
+      "profiles": [
+        4,
+        3
+      ],
+      "poll_cycles": 9676
+    },
+    {
+      "mouse_ports": 1,
+      "menu": false,
+      "profiles": [
+        5,
+        2
+      ],
+      "poll_cycles": 9538
+    },
+    {
+      "mouse_ports": 1,
+      "menu": false,
+      "profiles": [
+        6,
+        1
+      ],
+      "poll_cycles": 9585
+    },
+    {
+      "mouse_ports": 1,
+      "menu": true,
+      "profiles": [
+        1,
+        6
+      ],
+      "poll_cycles": 9676
+    },
+    {
+      "mouse_ports": 1,
+      "menu": true,
+      "profiles": [
+        2,
+        5
+      ],
+      "poll_cycles": 9550
+    },
+    {
+      "mouse_ports": 1,
+      "menu": true,
+      "profiles": [
+        3,
+        4
+      ],
+      "poll_cycles": 9675
+    },
+    {
+      "mouse_ports": 1,
+      "menu": true,
+      "profiles": [
+        4,
+        3
+      ],
+      "poll_cycles": 9681
+    },
+    {
+      "mouse_ports": 1,
+      "menu": true,
+      "profiles": [
+        5,
+        2
+      ],
+      "poll_cycles": 9637
+    },
+    {
+      "mouse_ports": 1,
+      "menu": true,
+      "profiles": [
+        6,
+        1
+      ],
+      "poll_cycles": 9685
+    },
+    {
+      "mouse_ports": 2,
+      "menu": false,
+      "profiles": [
+        1,
+        6
+      ],
+      "poll_cycles": 9664
+    },
+    {
+      "mouse_ports": 2,
+      "menu": false,
+      "profiles": [
+        2,
+        5
+      ],
+      "poll_cycles": 9630
+    },
+    {
+      "mouse_ports": 2,
+      "menu": false,
+      "profiles": [
+        3,
+        4
+      ],
+      "poll_cycles": 9663
+    },
+    {
+      "mouse_ports": 2,
+      "menu": false,
+      "profiles": [
+        4,
+        3
+      ],
+      "poll_cycles": 9653
+    },
+    {
+      "mouse_ports": 2,
+      "menu": false,
+      "profiles": [
+        5,
+        2
+      ],
+      "poll_cycles": 9630
+    },
+    {
+      "mouse_ports": 2,
+      "menu": false,
+      "profiles": [
+        6,
+        1
+      ],
+      "poll_cycles": 9666
+    },
+    {
+      "mouse_ports": 2,
+      "menu": true,
+      "profiles": [
+        1,
+        6
+      ],
+      "poll_cycles": 9676
+    },
+    {
+      "mouse_ports": 2,
+      "menu": true,
+      "profiles": [
+        2,
+        5
+      ],
+      "poll_cycles": 9637
+    },
+    {
+      "mouse_ports": 2,
+      "menu": true,
+      "profiles": [
+        3,
+        4
+      ],
+      "poll_cycles": 9676
+    },
+    {
+      "mouse_ports": 2,
+      "menu": true,
+      "profiles": [
+        4,
+        3
+      ],
+      "poll_cycles": 9588
+    },
+    {
+      "mouse_ports": 2,
+      "menu": true,
+      "profiles": [
+        5,
+        2
+      ],
+      "poll_cycles": 9635
+    },
+    {
+      "mouse_ports": 2,
+      "menu": true,
+      "profiles": [
+        6,
+        1
+      ],
+      "poll_cycles": 9681
+    },
+    {
+      "mouse_ports": 3,
+      "menu": false,
+      "profiles": [
+        1,
+        6
+      ],
+      "poll_cycles": 9648
+    },
+    {
+      "mouse_ports": 3,
+      "menu": false,
+      "profiles": [
+        2,
+        5
+      ],
+      "poll_cycles": 9601
+    },
+    {
+      "mouse_ports": 3,
+      "menu": false,
+      "profiles": [
+        3,
+        4
+      ],
+      "poll_cycles": 9640
+    },
+    {
+      "mouse_ports": 3,
+      "menu": false,
+      "profiles": [
+        4,
+        3
+      ],
+      "poll_cycles": 9642
+    },
+    {
+      "mouse_ports": 3,
+      "menu": false,
+      "profiles": [
+        5,
+        2
+      ],
+      "poll_cycles": 9596
+    },
+    {
+      "mouse_ports": 3,
+      "menu": false,
+      "profiles": [
+        6,
+        1
+      ],
+      "poll_cycles": 9645
+    },
+    {
+      "mouse_ports": 3,
+      "menu": true,
+      "profiles": [
+        1,
+        6
+      ],
+      "poll_cycles": 9652
+    },
+    {
+      "mouse_ports": 3,
+      "menu": true,
+      "profiles": [
+        2,
+        5
+      ],
+      "poll_cycles": 9610
+    },
+    {
+      "mouse_ports": 3,
+      "menu": true,
+      "profiles": [
+        3,
+        4
+      ],
+      "poll_cycles": 9655
+    },
+    {
+      "mouse_ports": 3,
+      "menu": true,
+      "profiles": [
+        4,
+        3
+      ],
+      "poll_cycles": 9647
+    },
+    {
+      "mouse_ports": 3,
+      "menu": true,
+      "profiles": [
+        5,
+        2
+      ],
+      "poll_cycles": 9607
+    },
+    {
+      "mouse_ports": 3,
+      "menu": true,
+      "profiles": [
+        6,
+        1
+      ],
+      "poll_cycles": 9657
+    }
+  ]
+}

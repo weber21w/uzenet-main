@@ -5,7 +5,7 @@
   "entry_baud": 9600,
   "saved_link_profile": "UNTool-held",
   "identity": "real private test database",
-  "uze_sha256": "77883d0dda8c5e45aeda6a4ed696769e642185c6193260c4b1ef6d344e3160d0",
+  "uze_sha256": "7f7fca451630aab34e5999d54757a70c6f57e7c9f5424a682371122f4d7e2061",
   "emulator_sha256": "02c6286b13147505e978c049d554db49fa3ec0f83bea1d5fe99fdf080f9e3be2",
   "room": "real loopback TLS/authenticated UDP",
   "lossless_aim_and_buttons": [
@@ -18,9 +18,9 @@
     3,
     6
   ],
-  "gameplay_compatibility_checked": "f1b22a97",
+  "gameplay_compatibility_checked": "24b226da",
   "network_frames": [
-    640,
+    641,
     640
   ],
   "seats": [
@@ -35,7 +35,7 @@
     0,
     0
   ],
-  "completed_gameplay_states_compared": 512,
+  "completed_gameplay_states_compared": 511,
   "bytes_compared_per_game_state": 1449,
   "server": {
     "source": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/audit/server-source",
@@ -44,13 +44,13 @@
   },
   "online_combat_render_windows": [
     {
-      "wolf_fields": 512,
-      "wolf_presented": 256,
+      "wolf_fields": 517,
+      "wolf_presented": 259,
       "wolf_late_draws": 0
     },
     {
-      "wolf_fields": 513,
-      "wolf_presented": 257,
+      "wolf_fields": 516,
+      "wolf_presented": 258,
       "wolf_late_draws": 0
     }
   ],
@@ -58,10 +58,11 @@
     "fields_per_console": 240,
     "picture_intervals_fields": 2,
     "pictures_per_console": [
-      120,
+      119,
       119
     ]
   },
+  "missing_remote_input_stalls_simulation": true,
   "confirmed_restart_fixture_state_matches": 24,
   "confirmed_retry_presentation": [
     [
@@ -225,7 +226,8 @@
     }
   ],
   "title_online_selection_and_speed_metadata": true,
-  "confirmed_options_profile_HUD_and_start": true,
+  "local_setup_before_matchmaking": true,
+  "network_profiles_agree_after_pairing": true,
   "options_settings_do_not_advance_world": true,
   "options_speed_metadata_before_play": [
     [
@@ -342,19 +344,12 @@
       ]
     }
   ],
-  "confirmed_attract_panel_transitions": [
-    8,
-    8,
-    8,
-    8
-  ],
-  "confirmed_attract_wake_and_held_fire": true,
-  "attract_preserves_world_and_pending_state": true,
-  "missing_remote_input_stalls_simulation": true,
   "leave_discards_pending_exchange": true,
   "cancel_reused_entered_session": [
     true,
     false
   ],
-  "clean_room_cancel_and_warm_rejoin": true
+  "clean_room_cancel_and_warm_rejoin": true,
+  "online_game_over_closes_room_and_returns_local_chooser": true,
+  "post_online_game_over_local_setup_usable": true
 }

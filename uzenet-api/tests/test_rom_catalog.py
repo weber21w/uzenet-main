@@ -15,7 +15,7 @@ PROJECT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT))
 
 from app import UzeNetApplication  # noqa: E402
-from account_store import ValidationError  # noqa: E402
+from account_store import GUEST_GRANTABLE_PERMISSIONS, ValidationError  # noqa: E402
 
 
 def request(application, method: str, target: str, body=None, cookie="", csrf=""):
@@ -188,7 +188,14 @@ def main() -> None:
         settings_path = "/api/admin/settings"
         assert json_request(app, "GET", settings_path)[0] == 401
         assert json_request(app, "GET", settings_path, cookie=user_cookie)[0] == 403
-        assert json_request(app, "GET", settings_path, cookie=founder_cookie)[2] == {"public_rom_downloads": False, "browser_guests": False, "browser_guests_registered": False, "browser_guest_hourly_limit": 30}
+        assert json_request(app, "GET", settings_path, cookie=founder_cookie)[2] == {
+            "public_rom_downloads": False,
+            "browser_guests": False,
+            "browser_guests_registered": False,
+            "browser_guest_hourly_limit": 30,
+            "guest_permissions": [],
+            "guest_grantable_permissions": list(GUEST_GRANTABLE_PERMISSIONS),
+        }
         assert json_request(app, "PUT", settings_path, {"public_rom_downloads": True}, founder_cookie, "wrong")[0] == 401
         assert json_request(app, "PUT", settings_path, {"public_rom_downloads": "false"}, founder_cookie, founder_csrf)[0] == 400
         public_paths = ["/api/roms", "/api/roms/latest.zip", "/api/roms/by-id/555A524144494F31", f"/api/roms/{rom_id}/download"]

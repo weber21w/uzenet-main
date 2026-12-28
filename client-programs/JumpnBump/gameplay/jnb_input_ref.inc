@@ -9,7 +9,7 @@ static void collect_input(void)
             continue;
         }
         if(bot_enabled & (1u<<i)) bot_input(i);
-        else player[i].pad=(u8)ReadJoypad(i);
+        else player[i].pad=(u8)ReadJoypad(i) & (u8)~BTN_UP;
     }
 }
 #endif
