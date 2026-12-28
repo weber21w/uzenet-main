@@ -217,8 +217,12 @@ def http_req(host: str, port: int, path: str, method: str = "GET",
     if headers:
         hdrs.update(headers)
     req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return resp.read()
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.read()
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"HTTP {e.code} {e.reason}: {body}") from None
 
 
 def main() -> int:
@@ -255,6 +259,10 @@ def main() -> int:
 
     p_wait = sub.add_parser("wait-ready", help="Poll /s until BL6 responds")
     p_wait.add_argument("--timeout", type=float, default=30.0)
+
+    p_buf = sub.add_parser("buf", help="Query or set runtime lwIP TCP_WND & OTA timeout (/buf)")
+    p_buf.add_argument("profile", nargs="?", default="", help="default|heap|fast or exact window bytes (1440..8640)")
+    p_buf.add_argument("--ota-ms", type=int, default=0, help="AT+USEROTA read timeout in ms (5000..60000)")
 
     args = ap.parse_args()
 
@@ -325,6 +333,22 @@ def main() -> int:
                 time.sleep(0.5)
         print("TIMEOUT waiting for BL6 :6060/s", file=sys.stderr)
         return 1
+    if args.cmd == "buf":
+        params: dict[str, object] = {}
+        prof = args.profile.strip().lower()
+        pmap = {"default": 0, "def": 0, "heap": 1, "heap_saver": 1, "fast": 2, "fast_dl": 2}
+        if prof:
+            if prof in pmap:
+                params["p"] = pmap[prof]
+            else:
+                params["p"] = 3
+                params["w"] = int(prof)
+        if args.ota_ms > 0:
+            params["t"] = args.ota_ms
+        path = "/buf?" + urllib.parse.urlencode(params) if params else "/buf"
+        raw = http_req(args.host, args.port, path)
+        print(json.dumps(json.loads(raw.decode("utf-8")), indent=2))
+        return 0
     return 1
 
 

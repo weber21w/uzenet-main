@@ -449,12 +449,17 @@ static void render_flash_modal(UnBoot6Host *h, const char *heading, const char *
     h->ui_ctrl[BL6_CTRL_HL_LINE] = BL6_CUR_HIDDEN;
     h->ui_ctrl[BL6_CTRL_CUR_Y] = BL6_CUR_HIDDEN;
     if (!keep_icon) h->ui_ctrl[BL6_CTRL_ICON_Y] = BL6_CUR_HIDDEN;
-    h->ui_ctrl[BL6_CTRL_VIDEO_FLAGS] = vflags;
     h->ui_ctrl[BL6_CTRL_PROGRESS_PX] = (uint8_t)(((uint16_t)filled_64 * 228u) / 64u);
+    uint8_t ctrl_tx[8];
+    memcpy(ctrl_tx, h->ui_ctrl, 8u);
+    ctrl_tx[BL6_CTRL_VIDEO_FLAGS] = vflags;
 
+    /* Keep h->ui_ctrl[BL6_CTRL_VIDEO_FLAGS] unchanged during TX so un_boot6_io_tx
+     * keeps Active-Video-safe 110 us/B pacing until AVR applies vflags at VSYNC. */
     (void)send_mem_auto(h, BL6_ADDR_VRAM, h->vram, (uint16_t)(BL6_VISIBLE_ROWS * BL6_COLS));
     send_mem_write(h, (uint16_t)(BL6_ADDR_LINECOL + 88u), bar_lcbuf, sizeof(bar_lcbuf));
-    send_mem_write(h, BL6_ADDR_UI_CTRL, h->ui_ctrl, sizeof(h->ui_ctrl));
+    send_mem_write(h, BL6_ADDR_UI_CTRL, ctrl_tx, 8u);
+    h->ui_ctrl[BL6_CTRL_VIDEO_FLAGS] = vflags;
     h->vram_dirty = 0u;
     h->vram_send_row = 0u;
     h->vram_row_valid = 0u;
@@ -463,14 +468,19 @@ static void render_flash_modal(UnBoot6Host *h, const char *heading, const char *
 static void enter_blank_prog_frame(UnBoot6Host *h)
 {
     /* Wait 1 VSYNC (OP_END_FRAME -> next TICK) so AVR mirrors ui_ctrl[4] bit 0 into
-     * GPIOR0.7 and turns off 192-line active video BEFORE streaming 260B/520B bursts. */
+     * GPIOR0.7 and turns off 192-line active video BEFORE streaming 260B/520B bursts.
+     * Keep h->ui_ctrl[BL6_CTRL_VIDEO_FLAGS] cleared during this TX so un_boot6_io_tx
+     * uses Active-Video-safe 110 us/B pacing instead of premature 52 us/B blank pacing. */
     h->ui_ctrl[BL6_CTRL_HL_LINE] = BL6_CUR_HIDDEN;
     h->ui_ctrl[BL6_CTRL_CUR_Y] = BL6_CUR_HIDDEN;
     h->ui_ctrl[BL6_CTRL_ICON_Y] = BL6_CUR_HIDDEN;
-    h->ui_ctrl[BL6_CTRL_VIDEO_FLAGS] = BL6_VFLAG_BLANK_PROG;
     h->ui_ctrl[BL6_CTRL_PROGRESS_PX] = 0u;
-    send_mem_write(h, BL6_ADDR_UI_CTRL, h->ui_ctrl, sizeof(h->ui_ctrl));
+    uint8_t ctrl_tx[8];
+    memcpy(ctrl_tx, h->ui_ctrl, 8u);
+    ctrl_tx[BL6_CTRL_VIDEO_FLAGS] = BL6_VFLAG_BLANK_PROG;
+    send_mem_write(h, BL6_ADDR_UI_CTRL, ctrl_tx, 8u);
     send_end_frame(h);
+    h->ui_ctrl[BL6_CTRL_VIDEO_FLAGS] = BL6_VFLAG_BLANK_PROG;
 }
 
 static void delta_cache_clear(UnBoot6Host *h)
@@ -505,13 +515,17 @@ static void send_boot_sd(UnBoot6Host *h, uint32_t cluster)
     h->ui_ctrl[BL6_CTRL_HL_LINE] = BL6_CUR_HIDDEN;
     h->ui_ctrl[BL6_CTRL_CUR_Y] = BL6_CUR_HIDDEN;
     h->ui_ctrl[BL6_CTRL_ICON_Y] = BL6_CUR_HIDDEN;
-    h->ui_ctrl[BL6_CTRL_VIDEO_FLAGS] = BL6_VFLAG_BLANK_PROG;
     h->ui_ctrl[BL6_CTRL_PROGRESS_PX] = 0u;
-    send_mem_write(h, BL6_ADDR_UI_CTRL, h->ui_ctrl, sizeof(h->ui_ctrl));
+    uint8_t ctrl_tx[8];
+    memcpy(ctrl_tx, h->ui_ctrl, 8u);
+    ctrl_tx[BL6_CTRL_VIDEO_FLAGS] = BL6_VFLAG_BLANK_PROG;
+    /* Keep Active-Video-safe 110 us/B pacing while AVR is still scanning active video. */
+    send_mem_write(h, BL6_ADDR_UI_CTRL, ctrl_tx, 8u);
     uint8_t cmd[5];
     cmd[0] = BL6_OP_BOOT_SD;
     wr_le32(cmd + 1, cluster);
     tx_bytes(h, cmd, sizeof(cmd));
+    h->ui_ctrl[BL6_CTRL_VIDEO_FLAGS] = BL6_VFLAG_BLANK_PROG;
     h->pending_boot_reason = BL6_RELEASE_BOOT_SD;
     h->phase = BL6_PHASE_BOOTING;
     h->state = BL6_STATE_WAIT_BOOT_ACK;

@@ -306,6 +306,58 @@ static void un_fast_sync_owned(void);
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST) && !defined(UN_NET_HOST_TEST)
 static uint32_t un_brk_false_cnt;
 #endif
+/* Runtime lwIP TCP receive window & AT+USEROTA timeout controller (zero Wi-Fi drop).
+ * Strong implementations override weak hooks in lwIP tcp.c & at_user_cmd.c. */
+#ifndef CONFIG_LWIP_TCP_WND_DEFAULT
+#define CONFIG_LWIP_TCP_WND_DEFAULT 4320u
+#endif
+#ifndef CONFIG_ESP8266_WIFI_RX_PKT_NUM
+#define CONFIG_ESP8266_WIFI_RX_PKT_NUM 6u
+#endif
+static volatile uint8_t  un_net_buf_profile;
+static volatile uint16_t un_net_buf_tcp_wnd = (uint16_t)CONFIG_LWIP_TCP_WND_DEFAULT;
+static volatile uint16_t un_net_buf_auto_wnd;
+static volatile uint16_t un_net_buf_ota_ms = 20000u;
+static volatile uint8_t  un_net_buf_ota_active;
+
+static uint16_t un_net_buf_clamp_wnd(uint16_t w) {
+    if (w < 1440u) return 1440u;
+    if (w > 8640u) return 8640u;
+    return w;
+}
+
+uint16_t un_lwip_tcp_wnd_override(void) {
+    if (un_net_buf_ota_active) return 2880u;
+    if (un_net_buf_profile == 0u && un_net_buf_auto_wnd) return un_net_buf_auto_wnd;
+    return un_net_buf_tcp_wnd;
+}
+
+uint16_t un_user_ota_timeout_ms(void) {
+    return un_net_buf_ota_ms ? un_net_buf_ota_ms : 20000u;
+}
+
+void un_user_ota_net_guard(int enter) {
+    un_net_buf_ota_active = enter ? 1u : 0u;
+}
+
+static __attribute__((unused)) bool un_net_buf_set(uint8_t profile, uint16_t custom_wnd, uint16_t ota_ms) {
+    if (profile > 3u) return false;
+    un_net_buf_profile = profile;
+    if (profile == 0u) un_net_buf_tcp_wnd = (uint16_t)CONFIG_LWIP_TCP_WND_DEFAULT;
+    else if (profile == 1u) un_net_buf_tcp_wnd = 2880u;
+    else if (profile == 2u) un_net_buf_tcp_wnd = 7200u;
+    else un_net_buf_tcp_wnd = un_net_buf_clamp_wnd(custom_wnd ? custom_wnd : (uint16_t)CONFIG_LWIP_TCP_WND_DEFAULT);
+    if (ota_ms != 0u) {
+        if (ota_ms < 5000u) ota_ms = 5000u;
+        if (ota_ms > 60000u) ota_ms = 60000u;
+        un_net_buf_ota_ms = ota_ms;
+    }
+    return true;
+}
+
+static __attribute__((unused)) void un_net_buf_set_auto(uint16_t wnd) {
+    un_net_buf_auto_wnd = wnd ? un_net_buf_clamp_wnd(wnd) : 0u;
+}
 #include "un_boot.inc"
 #include "un_lan.inc"
 #include "un_coproc.inc"
@@ -1016,6 +1068,9 @@ static void un_service(void) {
         uint32_t now;
         if(un_ready) {
             UN_RT_STAGE(UN_RT_WORKER,1);
+#ifdef CONFIG_UN_BOOT6_HOST
+            un_boot6_prelock_service();
+#endif
             if(un_pin_requested){
 #ifdef CONFIG_UN_DEFERRED_LINK
                 /* 500..900 ms no-TLS coproc/UMX pulse skips starting the deferred TLS link. */

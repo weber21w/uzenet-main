@@ -223,7 +223,8 @@ if args.coproc:
         'CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_', 'CONFIG_LOG_DEFAULT_LEVEL', 'CONFIG_LOG_COLORS',
         'CONFIG_LWIP_ESP_LWIP_ASSERT', 'CONFIG_LWIP_DNS_SUPPORT_MDNS_QUERIES',
         'CONFIG_LWIP_IPV6_AUTOCONFIG', 'CONFIG_LWIP_IPV6_MEMP_NUM_ND6_QUEUE', 'CONFIG_LWIP_IPV6_ND6_NUM_NEIGHBORS',
-        'CONFIG_LWIP_IP6_FRAG', 'CONFIG_LWIP_SO_LINGER', 'CONFIG_ENABLE_MDNS',
+        'CONFIG_LWIP_IP6_FRAG', 'CONFIG_LWIP_IP4_FRAG', 'CONFIG_LWIP_IP4_REASSEMBLY',
+        'CONFIG_LWIP_SO_LINGER', 'CONFIG_ENABLE_MDNS',
         'CONFIG_LWIP_MAX_ACTIVE_TCP', 'CONFIG_LWIP_MAX_LISTENING_TCP',
         'CONFIG_LWIP_MAX_RAW_PCBS', 'CONFIG_LWIP_MAX_UDP_PCBS', 'CONFIG_LWIP_MAX_SOCKETS',
         'CONFIG_ESP8266_WIFI_RX_BUFFER_NUM', 'CONFIG_ESP8266_WIFI_RX_PKT_NUM', 'CONFIG_ESP8266_WIFI_TX_PKT_NUM',
@@ -269,6 +270,8 @@ if args.coproc:
         'CONFIG_LWIP_IPV6_MEMP_NUM_ND6_QUEUE=1\n'
         'CONFIG_LWIP_IPV6_ND6_NUM_NEIGHBORS=1\n'
         '# CONFIG_LWIP_IP6_FRAG is not set\n'
+        '# CONFIG_LWIP_IP4_FRAG is not set\n'
+        '# CONFIG_LWIP_IP4_REASSEMBLY is not set\n'
         '# CONFIG_LWIP_SO_LINGER is not set\n'
         'CONFIG_LWIP_MAX_ACTIVE_TCP=8\n'
         'CONFIG_LWIP_MAX_LISTENING_TCP=4\n'
@@ -276,7 +279,7 @@ if args.coproc:
         'CONFIG_LWIP_MAX_UDP_PCBS=8\n'
         'CONFIG_LWIP_MAX_SOCKETS=8\n'
         'CONFIG_ESP8266_WIFI_RX_BUFFER_NUM=14\n'
-        'CONFIG_ESP8266_WIFI_RX_PKT_NUM=4\n'
+        'CONFIG_ESP8266_WIFI_RX_PKT_NUM=6\n'
         'CONFIG_ESP8266_WIFI_TX_PKT_NUM=4\n'
         'CONFIG_ESP_TIMER_TASK_STACK_SIZE=2048\n'
         '# CONFIG_AT_OTA_SSL_SUPPORT is not set\n'
@@ -299,7 +302,7 @@ if args.coproc:
         '# CONFIG_MBEDTLS_KEY_EXCHANGE_RSA is not set\n'
         '# CONFIG_MBEDTLS_KEY_EXCHANGE_ECDH_RSA is not set\n'
         '# CONFIG_MBEDTLS_KEY_EXCHANGE_ECDH_ECDSA is not set\n'
-        '# CONFIG_MBEDTLS_ECP_NIST_OPTIM is not set\n'
+        'CONFIG_MBEDTLS_ECP_NIST_OPTIM=y\n'
         '# CONFIG_MBEDTLS_ECP_FIXED_POINT_OPTIM is not set\n'
         '# CONFIG_MBEDTLS_ECDSA_DETERMINISTIC is not set\n'
         '# CONFIG_MBEDTLS_SSL_RENEGOTIATION is not set\n'
@@ -372,6 +375,7 @@ subprocess.check_call([sys.executable,str(ROOT/'tools/check_tls_buffers.py'),str
 # Exercise the actual patched TCP stack before producing an ESP8266 image.
 # This needs only the host C compiler already required by the build tools.
 subprocess.check_call([sys.executable,str(ROOT/'tools/check_tcp_recovery.py'),str(tree)])
+subprocess.check_call([sys.executable,str(ROOT/'tools/check_tcp_wnd.py'),str(tree)])
 subprocess.check_call([sys.executable,str(ROOT/'tools/check_rx_filter.py'),'--checkout',str(tree)])
 subprocess.check_call([sys.executable,str(ROOT/'tools/check_feature_policy.py')])
 subprocess.check_call([sys.executable,str(ROOT/'tools/check_nothrow_alloc.py')])
