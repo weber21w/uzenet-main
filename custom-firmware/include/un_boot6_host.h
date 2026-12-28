@@ -209,6 +209,7 @@ typedef enum {
     BL6_PHASE_REINIT_SD,
     BL6_PHASE_SD_POLL,
     BL6_PHASE_LOAD_ICON,
+    BL6_PHASE_LOAD_VIS_META,
     BL6_PHASE_SYNC_ONLINE,
     BL6_PHASE_UI,
     BL6_PHASE_FLASH_ROM,
@@ -227,11 +228,17 @@ typedef enum {
     BL6_PHASE_BOOTING
 } UnBoot6Phase;
 
-/* ESP8266 (__XTENSA__) has ~9-12 KiB free heap when SAVETRANSLINK TLS is active;
- * keep UnBoot6Host core < 4.5 KiB on Xtensa by allocating roms/online separately. */
+/* Compact 20-byte ROM index + 15-row lazy .UZE header cache + unlimited paging
+ * (auto-enabled on Xtensa ESP8266; testable on host via -DBL6_COMPACT_ROMS=1). */
+#if defined(__XTENSA__) && !defined(BL6_COMPACT_ROMS)
+#define BL6_COMPACT_ROMS       1
+#endif
+
+/* Keep UnBoot6Host core + roms[160] + online[48] <= 11.0 KiB so all three
+ * fit 100% inside ESP8266's ~11.8 KiB IRAM heap with zero DRAM spillover! */
 #ifndef BL6_MAX_ROMS
-#ifdef __XTENSA__
-#define BL6_MAX_ROMS           32u
+#ifdef BL6_COMPACT_ROMS
+#define BL6_MAX_ROMS           160u
 #else
 #define BL6_MAX_ROMS           128u
 #endif
@@ -441,6 +448,29 @@ enum {
     BL6_NET_SRC_TUNNEL5 = 2u
 };
 
+#define BL6_LOCAL_IDX_OTHER_PAGE 0xFEu
+
+#ifdef BL6_COMPACT_ROMS
+#define BL6_RF_DIR             (1u << 0)
+#define BL6_RF_FAV             (1u << 1)
+#define BL6_RF_UPD             (1u << 2)
+
+typedef struct {
+    uint32_t cluster;      /* First cluster on SD */
+    uint32_t file_size;    /* Directory entry size on SD */
+    uint8_t  fn83[11];     /* Raw FAT 8.3 name (11 space-padded uppercase bytes) */
+    uint8_t  flags;        /* BL6_RF_DIR | BL6_RF_FAV | BL6_RF_UPD */
+} UnBoot6RomEntry;         /* 20 B exact: 192 entries = 3,840 B */
+
+typedef struct {
+    uint32_t cluster;      /* 0 = empty slot */
+    uint8_t  prog_kb;      /* Rounded KiB from .UZE header (0 = estimate from file_size) */
+    uint8_t  has_icon;     /* 1 if 16x16 RGB332 icon at 0x4E is non-blank */
+    uint8_t  psupport;     /* .UZE header 0x152 supported peripherals bitmask */
+    uint8_t  pdefault;     /* .UZE header 0x193 recommended peripherals bitmask */
+    char     name[32];     /* Null-terminated .UZE title (40 B exact x 15 = 600 B) */
+} UnBoot6VisMeta;
+#else
 typedef struct {
     uint32_t cluster;      /* First cluster on SD */
     uint32_t prog_size;    /* Executable size in bytes from .uze header */
@@ -459,19 +489,26 @@ typedef struct {
     char     filename[13]; /* 8.3 filename on SD (e.g. "RADIO.UZE") */
     char     author[21];   /* Null-terminated author */
 } UnBoot6RomEntry;
+#endif
 
 typedef struct {
     uint32_t build;
     uint32_t crc32;
     uint32_t size;
+#ifndef __XTENSA__
     uint8_t  flags;
     uint8_t  source;       /* BL6_NET_SRC_RUCAT3 or BL6_NET_SRC_TUNNEL5 */
+#endif
     uint8_t  local_idx;    /* Index into roms[] or 0xFF if not installed on SD */
     uint8_t  update_avail; /* 1 if installed on SD but outdated */
     uint8_t  meta;         /* RUCAT3 r[21]: bit7=valid, bit0=WIP, bits1..2=cat */
     char     id[9];        /* 8-byte Room ROM ID + NUL */
     char     filename[13]; /* 8.3 destination filename + NUL */
+#ifdef __XTENSA__
+    char     title[27];    /* 26-char title + NUL (64 B exact -> slli 6 on Xtensa) */
+#else
     char     title[41];    /* Display title + NUL (auto-scrolls when >25 cols) */
+#endif
 } UnBoot6OnlineEntry;
 
 typedef struct {
@@ -604,6 +641,18 @@ typedef struct {
     uint8_t            icon_loaded_idx;
     char               sel_desc1[33];  /* 2-line .UZE description (0x153..0x172) */
     char               sel_desc2[33];  /* 2-line .UZE description (0x173..0x192) */
+#ifdef BL6_COMPACT_ROMS
+    uint16_t           sel_year;       /* Selected ROM .UZE year (loaded on demand) */
+    char               sel_author[21]; /* Selected ROM .UZE author (loaded on demand) */
+    uint16_t           sd_page_start;  /* Global index of roms[0] in current directory */
+    uint16_t           sd_total_roms;  /* Total dir + .UZE entries discovered in current dir */
+    uint16_t           sd_scan_seen;   /* Running entry counter during directory scan */
+    uint8_t            sd_page_select_end;    /* 1 = land on last row after page-up scan */
+    uint8_t            net_reconcile_pending; /* 1 = run FAT-only root sweep for [NET] OK/UPD */
+    uint8_t            net_reconcile_active;  /* 1 = BL6_PHASE_SCAN_ROOT/DIR_FAT in reconcile mode */
+    uint32_t           vis_load_clus;  /* Cluster currently being fetched by LOAD_VIS_META */
+    UnBoot6VisMeta     vis_meta[BL6_LIST_VISIBLE_ROWS];
+#endif
     uint8_t            sel_jamma;      /* .UZE header 0x194 JAMMA rotation/flip */
     uint8_t            sel_spiram_banks;/* .UZE header 0x199 SPI RAM 64K bank count */
     uint8_t            sel_uart;       /* .UZE header 0x19B UzeLink support/default */
@@ -685,9 +734,11 @@ typedef struct {
     uint32_t           sd_inst_dir_clus;     /* Current FAT32 root cluster while scanning dir */
     uint16_t           sd_inst_dir_sec_idx;  /* Sector index within FAT16 root or FAT32 cluster */
     uint32_t           sd_inst_dir_lba;
+    uint32_t           sd_inst_free_lba;     /* First deleted (0xE5) root dir sector seen */
     uint32_t           sd_inst_last_lba;     /* Last data LBA written (for CRC/SPI retry) */
     uint32_t           sd_inst_old_clus;     /* Replaced file's old cluster chain (freed after dir commit) */
     uint8_t            sd_inst_dir_slot;
+    uint8_t            sd_inst_free_slot;    /* First deleted (0xE5) slot in sd_inst_free_lba (0xFF=none) */
     uint8_t            sd_inst_sec_in_clus;
     uint8_t            sd_inst_fat_loaded;   /* 1 when fat_sec_buf holds sd_inst_fat_sec */
     uint8_t            sd_inst_fat_dirty;    /* 1 when fat_sec_buf has uncommitted writes */

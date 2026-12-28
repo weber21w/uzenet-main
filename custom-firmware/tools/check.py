@@ -154,6 +154,9 @@ print(run(OUT/'test_compact_crypto').strip())
 run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/un_boot6_host.c',
     'tests/test_boot6_host.c','-o',OUT/'test_boot6_host')
 print(run(OUT/'test_boot6_host').strip())
+run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-DBL6_COMPACT_ROMS=1','-Iinclude','src/un_boot6_host.c',
+    'tests/test_boot6_compact.c','-o',OUT/'test_boot6_compact')
+print(run(OUT/'test_boot6_compact').strip())
 run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','-Itests/stubs','-pthread',
     'src/un_wire.c','src/un_session.c','src/un_boot6_host.c','tests/test_boot6_bridge.c',
     '-o',OUT/'test_boot6_bridge')

@@ -526,7 +526,9 @@ static void __attribute__((noinline)) un_boot6_jp_commit_obj(un_boot6_api_json_t
     oe->build = p->build;
     oe->crc32 = 0u; /* /api/roms rom_crc is not full-file CRC32; UZEBOX hdr + size + CRC16 still verified */
     oe->size = p->file_size;
+#ifndef __XTENSA__
     oe->flags = 0u;
+#endif
     oe->meta = (uint8_t)(BL6_RUCAT_META_VALID |
                          (p->is_official ? 0u : BL6_RUCAT_META_EXP) |
                          ((p->cat & BL6_RUCAT_META_CAT_MSK) << BL6_RUCAT_META_CAT_SH));
@@ -536,7 +538,9 @@ static void __attribute__((noinline)) un_boot6_jp_commit_obj(un_boot6_api_json_t
     size_t ttl = strlen(p->title);
     if (ttl >= sizeof(oe->title)) ttl = sizeof(oe->title) - 1u;
     memcpy(oe->title, p->title, ttl);
+#ifndef __XTENSA__
     oe->source = BL6_NET_SRC_RUCAT3;
+#endif
     oe->local_idx = 0xFFu;
     un_boot6_api_ids[slot] = p->id;
 }
@@ -1298,10 +1302,16 @@ static void un_boot6_api_pack_rucat3(const UnBoot6OnlineEntry *oe, uint8_t rec[B
     memcpy(rec + 8u, &oe->build, 4u);
     memcpy(rec + 12u, &oe->crc32, 4u);
     memcpy(rec + 16u, &oe->size, 4u);
+#ifndef __XTENSA__
     rec[20] = oe->flags;
+#endif
     rec[21] = oe->meta;
     strncpy((char *)rec + 22u, oe->filename, 12u);
-    strncpy((char *)rec + 35u, oe->title, 28u);
+    {
+        size_t tl = strlen(oe->title);
+        if (tl > 28u) tl = 28u;
+        memcpy(rec + 35u, oe->title, tl);
+    }
 }
 
 static uint16_t un_boot6_api_find_id(const char *filename)
@@ -2661,9 +2671,9 @@ static void un_boot6_begin_locked(void)
         return;
     }
 #ifdef __XTENSA__
-    static const uint8_t k_rcaps[3] = { BL6_MAX_ROMS, 16u, 8u };
+    static const uint8_t k_rcaps[4] = { BL6_MAX_ROMS, 128u, 64u, 32u };
     uint8_t rom_cap = 0u;
-    for (uint8_t i = 0u; i < 3u && !un_boot6_roms; ++i) {
+    for (uint8_t i = 0u; i < 4u && !un_boot6_roms; ++i) {
         rom_cap = k_rcaps[i];
         un_boot6_roms = (UnBoot6RomEntry *)calloc(rom_cap, sizeof(UnBoot6RomEntry));
     }

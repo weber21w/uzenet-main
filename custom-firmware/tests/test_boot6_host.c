@@ -3143,6 +3143,130 @@ static void test_blank_prog_active_video_pacing_guard(void)
     }
 }
 
+typedef struct {
+    SimEnv  *env;
+    const uint8_t *file_data;
+    uint32_t file_size;
+} DedupHttpCtx;
+
+static void dedup_tx(void *ctx, const uint8_t *d, size_t n) { sim_tx(((DedupHttpCtx *)ctx)->env, d, n); }
+static void dedup_baud(void *ctx, uint32_t b) { sim_set_baud(((DedupHttpCtx *)ctx)->env, b); }
+static void dedup_rel(void *ctx, uint8_t r) { sim_on_release(((DedupHttpCtx *)ctx)->env, r); }
+static int dedup_http(void *ctx, const char *path, uint32_t offset,
+                      uint8_t *dst, size_t len, uint32_t *out_total)
+{
+    DedupHttpCtx *c = (DedupHttpCtx *)ctx;
+    (void)path;
+    if (out_total) *out_total = c->file_size;
+    if (offset >= c->file_size) return 0;
+    size_t n = c->file_size - offset;
+    if (n > len) n = len;
+    memcpy(dst, c->file_data + offset, n);
+    return (int)n;
+}
+
+static void test_fat_multisector_dedup(void)
+{
+    /* Verify that saving a ROM to SD when sector 0 has an earlier 0xE5 deleted slot
+     * and sector 1 already contains that 8.3 filename updates sector 1 in place
+     * without creating a duplicate FAT directory entry! */
+    SimEnv env;
+    DedupHttpCtx hc;
+    memset(&env, 0, sizeof(env));
+    memset(&hc, 0, sizeof(hc));
+    hc.env = &env;
+
+    /* Build a FAT16 image with 2-sector root dir (32 slots):
+     * LBA 0: VBR (rsvd=1, nfats=2, fat_sz=2, root_ents=32 -> root_lba=5, root_secs=2, data_lba=7) */
+    env.sd_sectors = 64u;
+    env.sd_img = (uint8_t *)calloc(env.sd_sectors, 512u);
+    assert(env.sd_img != NULL);
+    uint8_t *vbr = env.sd_img;
+    wr16(vbr + 11u, 512u);
+    vbr[13] = 2u; /* 2 sectors/cluster = 1 KiB */
+    wr16(vbr + 14u, 1u);
+    vbr[16] = 2u;
+    wr16(vbr + 17u, 32u); /* 2 root dir sectors: LBA 5 and LBA 6 */
+    wr16(vbr + 22u, 2u);
+    wr16(vbr + 510u, 0xAA55u);
+    /* FAT1 (LBA 1) + FAT2 (LBA 3): reserve clusters 0,1 and allocate cluster 2 for existing UZWB0001.UZE */
+    for (int f = 0; f < 2; ++f) {
+        uint8_t *fat = env.sd_img + (size_t)(1 + f * 2) * 512u;
+        wr16(fat + 0u, 0xFFF8u);
+        wr16(fat + 2u, 0xFFFFu);
+        wr16(fat + 4u, 0xFFFFu); /* cluster 2 = EOF */
+    }
+    /* Root sector 0 (LBA 5): slot 0 = deleted (0xE5), slots 1..15 = dummy non-UZE files */
+    uint8_t *rsec0 = env.sd_img + 5u * 512u;
+    rsec0[0] = 0xE5u;
+    for (uint8_t i = 1u; i < 16u; ++i) {
+        uint8_t *e = rsec0 + (size_t)i * 32u;
+        memset(e, ' ', 11u);
+        e[0] = 'D'; e[1] = (uint8_t)('A' + i); e[8] = 'T'; e[9] = 'X'; e[10] = 'T';
+        e[11] = 0x20u;
+    }
+    /* Root sector 1 (LBA 6): slot 0 = existing UZWB0001.UZE at cluster 2 (size 1024) */
+    uint8_t *rsec1 = env.sd_img + 6u * 512u;
+    memcpy(rsec1, "UZWB0001UZE", 11u);
+    rsec1[11] = 0x20u;
+    wr16(rsec1 + 26u, 2u);
+    wr32(rsec1 + 28u, 1024u);
+    uint8_t *c2 = env.sd_img + 7u * 512u;
+    memcpy(c2, "UZEBOX", 6u);
+    wr32(c2 + 8u, 512u);
+    memcpy(c2 + 14u, "UzeNetWhiteBoard", 16u);
+
+    uint8_t new_uze[1024];
+    memset(new_uze, 0x5Au, sizeof(new_uze));
+    memcpy(new_uze, "UZEBOX", 6u);
+    wr32(new_uze + 8u, 512u);
+    memcpy(new_uze + 14u, "UzeNetWhiteBoard", 16u);
+    hc.file_data = new_uze;
+    hc.file_size = sizeof(new_uze);
+
+    UnBoot6Io io;
+    memset(&io, 0, sizeof(io));
+    io.tx = dedup_tx; io.set_baud = dedup_baud; io.on_release = dedup_rel;
+    io.http_get_range = dedup_http;
+    io.ctx = &hc;
+    un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+
+    const uint8_t probe[4] = { BL6_PROBE_ESC, 'B', 'L', '6' };
+    un_boot6_feed(&env.host, probe, sizeof(probe));
+    env.tx_len = 0;
+    sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+    assert(env.host.rom_count == 1u);
+
+    /* Force full-root scan path (as on Xtensa/BL6_COMPACT_ROMS when existing entry wasn't pre-indexed):
+     * start online save of UZWB0001.UZE with local_idx forced to 0xFF */
+    uint8_t cat[BL6_RUCAT3_HEADER_LEN + BL6_RUCAT3_RECORD_LEN];
+    memset(cat, 0, sizeof(cat));
+    memcpy(cat, BL6_RUCAT3_MAGIC, 8u);
+    wr16(cat + 8u, 1u);
+    uint8_t *r0 = cat + BL6_RUCAT3_HEADER_LEN;
+    memcpy(r0, "UZWB0001", 8u);
+    wr32(r0 + 16u, sizeof(new_uze));
+    memcpy(r0 + 22u, "UZWB0001.UZE", 12u);
+    memcpy(r0 + 35u, "UzeNetWhiteBoard", 16u);
+    assert(un_boot6_parse_rucat3(&env.host, cat, sizeof(cat)) == 1);
+    env.host.online[0].local_idx = 0xFFu; /* Force full-root directory scan! */
+    assert(un_boot6_start_online_download(&env.host, 0u, true, false));
+    for (int t = 0; t < 8 && env.host.phase != BL6_PHASE_UI; ++t) {
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+    }
+    assert(env.host.net_dl_ok == 1u && env.host.net_dl_err == 0u);
+    /* Sector 0 slot 0 MUST still be 0xE5 (no duplicate created!), and sector 1 slot 0 updated to cluster 3! */
+    assert(rsec0[0] == 0xE5u);
+    assert(memcmp(rsec1, "UZWB0001UZE", 11u) == 0);
+    assert(rd16(rsec1 + 26u) == 3u);
+    /* Old cluster 2 freed in both FAT1 & FAT2! */
+    assert(rd16(env.sd_img + 1u * 512u + 4u) == 0u);
+    assert(rd16(env.sd_img + 3u * 512u + 4u) == 0u);
+    /* Exactly 1 ROM found on rescan! */
+    assert(env.host.rom_count == 1u);
+    free(env.sd_img);
+}
+
 int main(void)
 {
     test_crc16_and_rle();
@@ -3164,7 +3288,8 @@ int main(void)
     test_sd_hotplug_mouse_double_init_and_swap();
     test_pa7_60hz_cursor_inject_and_repeat();
     test_blank_prog_active_video_pacing_guard();
-    printf("PASS: un_boot6_host (BL6 v6.0+PA7+Telemetry+OnlineFilters+UZFC+Delta+Spectate+Periph+AsyncLive+SDHotPlug+60HzCur; sizeof=%zu B)\n",
+    test_fat_multisector_dedup();
+    printf("PASS: un_boot6_host (BL6 v6.0+PA7+Telemetry+OnlineFilters+UZFC+Delta+Spectate+Periph+AsyncLive+SDHotPlug+60HzCur+FatDedup; sizeof=%zu B)\n",
            sizeof(UnBoot6Host));
     return 0;
 }
