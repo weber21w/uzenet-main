@@ -135,6 +135,13 @@ static void wr_le32(uint8_t *p, uint32_t v)
     p[3] = (uint8_t)(v >> 24);
 }
 
+static void wr_le24(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)(v & 0xFFu);
+    p[1] = (uint8_t)((v >> 8) & 0xFFu);
+    p[2] = (uint8_t)((v >> 16) & 0xFFu);
+}
+
 uint32_t un_boot6_baud_rate(uint8_t baud_cfg)
 {
     if (baud_cfg == BL6_BAUD_CFG_1790K) {
@@ -376,6 +383,60 @@ static void __attribute__((noinline)) send_eeprom_rw(UnBoot6Host *h, uint8_t op,
     cmd[4] = val;
     tx_bytes(h, cmd, sizeof(cmd));
     await_rx(h, BL6_STATE_WAIT_EEPROM, 3u);
+}
+
+static void __attribute__((noinline)) send_spiram_write(
+    UnBoot6Host *h, uint32_t addr, const uint8_t *data, uint16_t len)
+{
+    uint8_t hdr[6];
+    hdr[0] = BL6_OP_SPIRAM_WRITE;
+    wr_le24(hdr + 1u, addr);
+    wr_le16(hdr + 4u, len);
+    uint8_t crc_le[2];
+    wr_le16(crc_le, un_boot6_crc16(0u, data, len));
+    tx_bytes(h, hdr, sizeof(hdr));
+    tx_bytes(h, data, len);
+    tx_bytes(h, crc_le, sizeof(crc_le));
+    await_rx(h, BL6_STATE_WAIT_SPIRAM_WR, 2u);
+}
+
+static void __attribute__((noinline)) send_spiram_read(
+    UnBoot6Host *h, uint32_t addr, uint16_t len)
+{
+    uint8_t cmd[6];
+    cmd[0] = BL6_OP_SPIRAM_READ;
+    wr_le24(cmd + 1u, addr);
+    wr_le16(cmd + 4u, len);
+    h->sp_rd_len = len;
+    tx_bytes(h, cmd, sizeof(cmd));
+    await_rx(h, BL6_STATE_WAIT_SPIRAM_RD, 2u);
+}
+
+static void __attribute__((noinline)) send_flash_spiram(
+    UnBoot6Host *h, uint32_t addr, uint8_t num_pages)
+{
+    uint8_t cmd[5];
+    cmd[0] = BL6_OP_FLASH_SPIRAM;
+    wr_le24(cmd + 1u, addr);
+    cmd[4] = num_pages;
+    tx_bytes(h, cmd, sizeof(cmd));
+    await_rx(h, BL6_STATE_WAIT_FLASH_SPIRAM, 2u);
+}
+
+static void __attribute__((noinline)) send_spiram_blit(
+    UnBoot6Host *h, uint32_t spi_addr, uint16_t sram_addr, uint16_t len)
+{
+    uint8_t cmd[8];
+    cmd[0] = BL6_OP_SPIRAM_BLIT;
+    wr_le24(cmd + 1u, spi_addr);
+    wr_le16(cmd + 4u, sram_addr);
+    wr_le16(cmd + 6u, len);
+    tx_bytes(h, cmd, sizeof(cmd));
+}
+
+static uint32_t spiram_cache_slot_addr(uint32_t cluster)
+{
+    return BL6_SPIRAM_CACHE_BASE + (cluster % BL6_SPIRAM_CACHE_SLOTS) * BL6_SPIRAM_CACHE_SLOT_SZ;
 }
 
 #ifndef __XTENSA__
@@ -2310,7 +2371,14 @@ static void flush_display_updates(UnBoot6Host *h)
         }
     }
     if (h->icon_dirty) {
-        if (!slow_link && h->icon_send_part == 0u) {
+        if (h->spiram_ok && h->sel_sp_icon_addr != 0u && !h->icon_cur_overlap &&
+            h->icon_send_part == 0u && budget >= 8u) {
+            send_spiram_blit(h, h->sel_sp_icon_addr, BL6_ADDR_ICON_BUF, 256u);
+            h->icon_dirty = 0u;
+            h->icon_send_part = 0u;
+            budget = (uint16_t)(budget - 8u);
+        }
+        if (h->icon_dirty && !slow_link && h->icon_send_part == 0u) {
             uint16_t w = send_mem_try_rle(h, BL6_ADDR_ICON_BUF, h->icon_u.icons.icon_buf, 256u, budget, 0u, true);
             if (w > 0u) {
                 h->icon_dirty = 0u;
@@ -2456,6 +2524,8 @@ static bool parse_fat_vbr(UnBoot6Host *h, const uint8_t *sec, uint32_t vbr_lba)
     h->data_lba = h->root_lba + root_secs;
     h->is_fat32 = (fsz16 == 0u && root_ents == 0u) ? 1u : 0u;
     h->root_clus = h->is_fat32 ? rd_le32(sec + 44) : 0u;
+    h->sd_vbr_fp16 = un_boot6_crc16(0xFFFFu, sec, 512u);
+    if (h->sd_vbr_fp16 == 0u) h->sd_vbr_fp16 = 1u;
     return true;
 }
 
@@ -2528,6 +2598,63 @@ static void sort_roms(UnBoot6Host *h)
     }
 }
 
+static bool spiram_cache_pack_slot(uint8_t out[BL6_SPIRAM_CACHE_SLOT_SZ],
+                                   uint32_t cluster, uint32_t file_size, uint16_t fp16,
+                                   const uint8_t sec[512])
+{
+    if (!sec || memcmp(sec, "UZEBOX", 6u) != 0) return false;
+    memset(out, 0, BL6_SPIRAM_CACHE_SLOT_SZ);
+    wr_le32(out + 0u, BL6_SPIRAM_CACHE_MAGIC);
+    wr_le32(out + 4u, cluster);
+    wr_le32(out + 8u, file_size);
+    wr_le16(out + 12u, fp16);
+    wr_le16(out + 14u, rd_le16(sec + 12u)); /* year */
+    uint32_t kb = (rd_le32(sec + 8u) + 1023u) >> 10;
+    out[16] = (kb > 255u) ? 255u : (uint8_t)kb;
+    uint8_t has_ico = 0u;
+    for (size_t i = 0u; i < 256u; ++i) {
+        if (sec[0x4Eu + i] != 0u) { has_ico = 1u; break; }
+    }
+    out[17] = has_ico;
+    out[18] = sec[0x152u]; /* psupport */
+    out[19] = sec[0x193u]; /* pdefault */
+    if (sec[14] >= 0x20u && sec[14] <= 0x7Eu) {
+        trim_copy((char *)(out + 20u), 28u, sec + 14u, 32u);
+    }
+    trim_copy((char *)(out + 48u), 12u, sec + 46u, 32u);
+    memcpy(out + 64u, sec + 0x4Eu, 256u);
+    trim_copy((char *)(out + 320u), 32u, sec + 0x153u, 32u);
+    trim_copy((char *)(out + 352u), 32u, sec + 0x173u, 32u);
+    wr_le16(out + 60u, un_boot6_crc16(0u, out + 64u, BL6_SPIRAM_CACHE_SLOT_SZ - 64u));
+    wr_le16(out + 62u, un_boot6_crc16(0u, out, 62u));
+    return true;
+}
+
+static bool spiram_cache_hdr_valid(const uint8_t *slot, uint32_t cluster,
+                                   uint32_t file_size, uint16_t fp16)
+{
+    return rd_le32(slot + 0u) == BL6_SPIRAM_CACHE_MAGIC &&
+           rd_le32(slot + 4u) == cluster &&
+           rd_le32(slot + 8u) == file_size &&
+           rd_le16(slot + 12u) == fp16 &&
+           rd_le16(slot + 62u) == un_boot6_crc16(0u, slot, 62u);
+}
+
+#ifdef BL6_COMPACT_ROMS
+static UnBoot6VisMeta *vis_meta_store_from_cache(UnBoot6Host *h, uint32_t cluster, const uint8_t *slot)
+{
+    UnBoot6VisMeta *vm = vis_meta_store(h, cluster, NULL);
+    if (!vm) return NULL;
+    vm->prog_kb = slot[16];
+    vm->has_icon = slot[17];
+    vm->psupport = slot[18];
+    vm->pdefault = slot[19];
+    memcpy(vm->name, slot + 20u, 28u);
+    vm->name[27] = '\0';
+    return vm;
+}
+#endif
+
 static bool maybe_start_icon_load(UnBoot6Host *h)
 {
     sd_ensure_valid_sel(h);
@@ -2536,9 +2663,17 @@ static bool maybe_start_icon_load(UnBoot6Host *h)
         if (rom_is_dir(e)) {
             h->sel_desc1[0] = '\0';
             h->sel_desc2[0] = '\0';
+            h->sel_sp_icon_addr = 0u;
             return false;
         }
         if (h->icon_loaded_idx != h->sel_idx) {
+            h->sel_sp_icon_addr = 0u;
+            if (h->spiram_ok && h->sd_vbr_fp16 != 0u && e->cluster >= 2u) {
+                h->sp_cache_op = 1u;
+                h->phase = BL6_PHASE_SPIRAM_CACHE_RD;
+                send_spiram_read(h, spiram_cache_slot_addr(e->cluster), BL6_SPIRAM_CACHE_SLOT_SZ);
+                return true;
+            }
             h->phase = BL6_PHASE_LOAD_ICON;
             send_sd_read(h, cluster_to_lba(h, e->cluster));
             return true;
@@ -2560,6 +2695,12 @@ static bool maybe_start_vis_meta_load(UnBoot6Host *h)
         if (rom_is_dir(re) || re->cluster < 2u) continue;
         if (!vis_meta_find(h, re->cluster)) {
             h->vis_load_clus = re->cluster;
+            if (h->spiram_ok && h->sd_vbr_fp16 != 0u) {
+                h->sp_cache_op = 0u;
+                h->phase = BL6_PHASE_SPIRAM_CACHE_RD;
+                send_spiram_read(h, spiram_cache_slot_addr(re->cluster), 64u);
+                return true;
+            }
             h->phase = BL6_PHASE_LOAD_VIS_META;
             send_sd_read(h, cluster_to_lba(h, re->cluster));
             return true;
@@ -3723,6 +3864,25 @@ static void net_flash_step_block(UnBoot6Host *h)
         }
 
         if (h->net_dl_offset >= h->net_dl_total) {
+            if (h->spiram_ok) {
+                uint32_t final_crc = h->net_dl_crc ^ 0xFFFFFFFFu;
+                uint32_t expect_crc = h->lan_dl_active ? h->lan_crc32 : h->online[h->net_dl_idx].crc32;
+                if (expect_crc != 0u && final_crc != expect_crc) {
+                    net_dl_abort(h, "CRC32 MISMATCH - ABORTED");
+                    return;
+                }
+                uint8_t pages = (uint8_t)((h->net_dl_prog_size + 255u) / 256u);
+                if (pages == 0u || pages > BL6_MAX_FLASH_PAGES) {
+                    net_dl_abort(h, "REMOTE ROM SIZE > 60K");
+                    return;
+                }
+                delta_cache_clear(h);
+                h->flash_written = pages;
+                h->flash_unchanged = 0u;
+                h->phase = BL6_PHASE_NET_FLASH_COMMIT;
+                send_flash_spiram(h, BL6_SPIRAM_ROM_BASE, pages);
+                return;
+            }
             net_flash_finish(h);
             return;
         }
@@ -3732,14 +3892,101 @@ static void net_flash_step_block(UnBoot6Host *h)
             net_dl_abort(h, "NET DOWNLOAD FAILED");
             return;
         }
+        uint32_t blk_start = h->net_dl_offset;
         h->net_dl_crc = un_boot6_crc32_update(h->net_dl_crc, h->sec_u.net_dl_buf, (size_t)got);
         h->net_dl_buf_fill = (uint16_t)got;
         h->net_dl_offset += (uint32_t)got;
+        if (h->spiram_ok) {
+            uint32_t prog_off = blk_start - 512u;
+            if (prog_off < h->net_dl_prog_size) {
+                uint32_t rem = h->net_dl_prog_size - prog_off;
+                uint16_t wlen = (rem < 512u) ? (uint16_t)((rem + 255u) & ~255u) : 512u;
+                update_prog_ui(h, prog_off, (h->net_dl_prog_size * 5u) / 4u);
+                h->sp_wr_addr = BL6_SPIRAM_ROM_BASE + prog_off;
+                h->sp_wr_len = wlen;
+                h->sp_wr_retries = 0u;
+                send_spiram_write(h, h->sp_wr_addr, h->sec_u.net_dl_buf, wlen);
+                return;
+            }
+            continue;
+        }
         h->net_dl_page_half = 0u;
         if (!net_flash_send_half(h)) {
             return;
         }
     }
+}
+
+static void bjmb_stage_step(UnBoot6Host *h)
+{
+    if (h->net_dl_offset < 4096u) {
+        int got = net_dl_fetch_block(h);
+        if (got != 512) {
+            net_dl_abort(h, "BL READ FAILED");
+            return;
+        }
+        if (h->net_dl_offset == 0u &&
+            (h->sec_u.net_dl_buf[2] != 0xB0u || h->sec_u.net_dl_buf[3] != 0x07u ||
+             h->sec_u.net_dl_buf[4] != 0x10u || h->sec_u.net_dl_buf[5] != 0xADu)) {
+            net_dl_abort(h, "INVALID BL SIGNATURE");
+            return;
+        }
+        uint32_t blk_off = h->net_dl_offset;
+        h->net_dl_crc = un_boot6_crc32_update(h->net_dl_crc, h->sec_u.net_dl_buf, 512u);
+        h->net_dl_offset += 512u;
+        update_prog_ui(h, h->net_dl_offset, 4096u);
+        h->sp_wr_addr = BL6_SPIRAM_BJMB_BASE + 32u + blk_off;
+        h->sp_wr_len = 512u;
+        h->sp_wr_retries = 0u;
+        send_spiram_write(h, h->sp_wr_addr, h->sec_u.net_dl_buf, 512u);
+        return;
+    }
+    if (h->net_dl_offset == 4096u) {
+        uint32_t pcrc = h->net_dl_crc ^ 0xFFFFFFFFu;
+        if (h->lan_crc32 != 0u && pcrc != h->lan_crc32) {
+            net_dl_abort(h, "BL CRC32 MISMATCH");
+            return;
+        }
+        uint8_t *hdr = h->sec_u.net_dl_buf;
+        memset(hdr, 0, 32u);
+        hdr[0] = 'B'; hdr[1] = 'J'; hdr[2] = 'M'; hdr[3] = 'B';
+        hdr[4] = 1u;    /* BJ_MB_VERSION */
+        hdr[5] = 0x05u; /* BJ_MB_FLAG_AUTO_WRITE | BJ_MB_FLAG_REBOOT_MENU */
+        wr_le16(hdr + 6u, 4096u);
+        wr_le32(hdr + 8u, pcrc);
+        wr_le32(hdr + 12u, ~pcrc);
+        wr_le32(hdr + 28u, un_boot6_crc32_update(0xFFFFFFFFu, hdr, 28u) ^ 0xFFFFFFFFu);
+        h->net_dl_offset = 4128u;
+        h->sp_wr_addr = BL6_SPIRAM_BJMB_BASE;
+        h->sp_wr_len = 32u;
+        h->sp_wr_retries = 0u;
+        send_spiram_write(h, h->sp_wr_addr, hdr, 32u);
+        return;
+    }
+    h->bjmb_status = 3u;
+    h->lan_dl_active = 0u;
+    if (h->io.lan_finish) {
+        h->io.lan_finish(h->io.ctx, true, 16u, 0u, NULL);
+    }
+    if (h->net_dl_auto_boot && h->sd_ok && h->roms) {
+        for (uint8_t i = 0u; i < h->rom_count; ++i) {
+            char ftmp[13];
+            if (!rom_is_dir(&h->roms[i]) &&
+                strcasecmp_ascii(rom_get_filename(&h->roms[i], ftmp), "BJTOV5.UZE") == 0 &&
+                h->roms[i].cluster >= 2u) {
+                send_boot_sd(h, h->roms[i].cluster);
+                return;
+            }
+        }
+    }
+    h->ui_ctrl[BL6_CTRL_VIDEO_FLAGS] = 0u;
+    h->ctrl_dirty = 1u;
+    h->theme_sent = 0u;
+    h->theme_send_step = 0u;
+    h->phase = BL6_PHASE_UI;
+    sfx_ok(h);
+    ui_statusf(h, "BL6 STAGED IN SPIRAM (BJMB)");
+    ui_commit_frame(h);
 }
 
 static void net_sd_send_one_sector(UnBoot6Host *h, uint32_t lba, const uint8_t *sec)
@@ -4150,6 +4397,27 @@ static bool start_lan_push(UnBoot6Host *h, const UnBoot6LanReq *req)
             h->io.lan_finish(h->io.ctx, false, 0u, 0u, "bad req");
         }
         return false;
+    }
+    if (req->is_bl_update) {
+        if (!h->spiram_ok || req->size != 4096u) {
+            if (h->io.lan_finish) {
+                h->io.lan_finish(h->io.ctx, false, 0u, 0u, !h->spiram_ok ? "no spiram" : "need 4096B");
+            }
+            return false;
+        }
+        h->lan_dl_active = 1u;
+        h->lan_crc32 = req->crc32;
+        h->lan_filename[0] = '\0';
+        h->net_dl_to_sd = 0u;
+        h->net_dl_auto_boot = req->no_boot ? 0u : 1u;
+        h->net_dl_offset = 0u;
+        h->net_dl_total = 4096u;
+        h->net_dl_crc = 0xFFFFFFFFu;
+        h->net_dl_ok = 0u;
+        h->net_dl_err = 0u;
+        h->phase = BL6_PHASE_BJMB_STAGE;
+        enter_blank_prog_frame(h);
+        return true;
     }
     bool to_sd = (req->save_name[0] != '\0');
     if (to_sd && (!h->sd_ok || h->sec_per_clus == 0u || h->fat_sz_sectors == 0u)) {
@@ -5667,6 +5935,14 @@ static void on_tick_received(UnBoot6Host *h)
         net_sd_need_next_cluster(h);
         return;
     }
+    if (h->phase == BL6_PHASE_BJMB_STAGE) {
+        if (!(h->ui_ctrl[BL6_CTRL_VIDEO_FLAGS] & BL6_VFLAG_BLANK_PROG)) {
+            enter_blank_prog_frame(h);
+            return;
+        }
+        bjmb_stage_step(h);
+        return;
+    }
 
 #ifndef __XTENSA__
     /* Pending direct ROM flash request */
@@ -5691,6 +5967,14 @@ static void on_tick_received(UnBoot6Host *h)
 #endif
 
     if (h->phase == BL6_PHASE_INIT) {
+        if (!h->spiram_probed && (h->avr_flags & BL6_FLAG_SPIRAM)) {
+            h->spiram_probed = 1u;
+            h->sp_probe_step = 0u;
+            h->sp_probe_pass = 0u;
+            h->phase = BL6_PHASE_SPIRAM_PROBE;
+            send_spiram_read(h, BL6_SPIRAM_PROBE_LO, 1u);
+            return;
+        }
         start_sd_init(h);
         return;
     }
@@ -6148,6 +6432,17 @@ sd_fat_missing:
                     h->icon_cur_overlap = 0u;
                 }
                 h->icon_loaded_idx = h->sel_idx;
+                if (h->spiram_ok && h->sd_vbr_fp16 != 0u &&
+                    h->roms[h->sel_idx].cluster >= 2u &&
+                    spiram_cache_pack_slot(h->sec_u.tx_scratch, h->roms[h->sel_idx].cluster,
+                                           h->roms[h->sel_idx].file_size, h->sd_vbr_fp16, sec)) {
+                    uint32_t saddr = spiram_cache_slot_addr(h->roms[h->sel_idx].cluster);
+                    if (has_ico) h->sel_sp_icon_addr = saddr + 64u;
+                    h->sp_cache_misses++;
+                    h->phase = BL6_PHASE_SPIRAM_CACHE_WR;
+                    send_spiram_write(h, saddr, h->sec_u.tx_scratch, BL6_SPIRAM_CACHE_SLOT_SZ);
+                    break;
+                }
             } else {
 #ifdef BL6_COMPACT_ROMS
                 (void)vis_meta_store(h, h->roms[h->sel_idx].cluster, NULL);
@@ -6162,6 +6457,22 @@ sd_fat_missing:
 #ifdef BL6_COMPACT_ROMS
         } else if (h->phase == BL6_PHASE_LOAD_VIS_META) {
             (void)vis_meta_store(h, h->vis_load_clus, sec);
+            if (h->spiram_ok && h->sd_vbr_fp16 != 0u && memcmp(sec, "UZEBOX", 6u) == 0u) {
+                uint32_t fsz = 0u;
+                for (uint8_t i = 0u; i < h->rom_count; ++i) {
+                    if (!rom_is_dir(&h->roms[i]) && h->roms[i].cluster == h->vis_load_clus) {
+                        fsz = h->roms[i].file_size;
+                        break;
+                    }
+                }
+                if (spiram_cache_pack_slot(h->sec_u.tx_scratch, h->vis_load_clus, fsz, h->sd_vbr_fp16, sec)) {
+                    h->sp_cache_misses++;
+                    h->phase = BL6_PHASE_SPIRAM_CACHE_WR;
+                    send_spiram_write(h, spiram_cache_slot_addr(h->vis_load_clus),
+                                      h->sec_u.tx_scratch, BL6_SPIRAM_CACHE_SLOT_SZ);
+                    break;
+                }
+            }
             h->phase = BL6_PHASE_UI;
             ui_commit_frame(h);
 #endif
@@ -6614,6 +6925,187 @@ sd_fat_missing:
         break;
     }
 
+    case BL6_STATE_WAIT_SPIRAM_RD: {
+        uint8_t rc = h->rx_buf[1];
+        const uint8_t *data = h->rx_buf + 2u;
+        uint16_t dlen = h->sp_rd_len;
+        bool bad = (rc != 0u) || (rd_le16(h->rx_buf + 2u + dlen) != un_boot6_crc16(0u, data, dlen));
+        if (h->phase == BL6_PHASE_SPIRAM_PROBE) {
+            if (h->sp_probe_step == 0u) {
+                if (bad) { start_sd_init(h); break; }
+                h->sp_probe_b0 = data[0];
+                h->sp_probe_step = 1u;
+                send_spiram_read(h, BL6_SPIRAM_PROBE_HI, 1u);
+            } else if (h->sp_probe_step == 1u) {
+                if (bad) { start_sd_init(h); break; }
+                h->sp_probe_b1 = data[0];
+                uint8_t v0 = 0xA5u;
+                h->sp_probe_step = 2u;
+                send_spiram_write(h, BL6_SPIRAM_PROBE_LO, &v0, 1u);
+            } else if (h->sp_probe_step == 4u) {
+                h->sp_probe_pass = (!bad && data[0] == 0xA5u) ? 1u : 0u;
+                h->sp_probe_step = 5u;
+                send_spiram_read(h, BL6_SPIRAM_PROBE_HI, 1u);
+            } else if (h->sp_probe_step == 5u) {
+                if (bad || data[0] != 0x5Au) h->sp_probe_pass = 0u;
+                h->sp_probe_step = 6u;
+                send_spiram_write(h, BL6_SPIRAM_PROBE_LO, &h->sp_probe_b0, 1u);
+            } else {
+                /* Step 8: inspect 16-byte BootJacker BJOK/BJER result @ 0x1A000 */
+                if (!bad && dlen == 16u &&
+                    rd_le32(data + 12u) == (un_boot6_crc32_update(0xFFFFFFFFu, data, 12u) ^ 0xFFFFFFFFu)) {
+                    if (memcmp(data, "BJOK", 4u) == 0) {
+                        h->bjmb_status = 1u;
+                        ui_statusf(h, "BL6 AVR UPDATED OK!");
+                    } else if (memcmp(data, "BJER", 4u) == 0) {
+                        h->bjmb_status = 2u;
+                        ui_statusf(h, "BL6 AVR UPDATE ERR %u", (unsigned)data[5]);
+                    }
+                }
+                start_sd_init(h);
+            }
+            break;
+        }
+        if (h->phase == BL6_PHASE_SPIRAM_CACHE_RD) {
+            if (h->sp_cache_op == 1u && h->sel_idx < h->rom_count) {
+                const UnBoot6RomEntry *e = &h->roms[h->sel_idx];
+                if (!bad && dlen == BL6_SPIRAM_CACHE_SLOT_SZ &&
+                    spiram_cache_hdr_valid(data, e->cluster, e->file_size, h->sd_vbr_fp16) &&
+                    rd_le16(data + 60u) == un_boot6_crc16(0u, data + 64u, BL6_SPIRAM_CACHE_SLOT_SZ - 64u)) {
+                    h->sp_cache_hits++;
+#ifdef BL6_COMPACT_ROMS
+                    (void)vis_meta_store_from_cache(h, e->cluster, data);
+                    h->sel_year = rd_le16(data + 14u);
+                    str_copy(h->sel_author, sizeof(h->sel_author), (const char *)(data + 48u));
+#else
+                    h->roms[h->sel_idx].psupport = data[18];
+                    h->roms[h->sel_idx].pdefault = data[19];
+                    h->roms[h->sel_idx].has_icon = data[17];
+#endif
+                    str_copy(h->sel_desc1, sizeof(h->sel_desc1), (const char *)(data + 320u));
+                    str_copy(h->sel_desc2, sizeof(h->sel_desc2), (const char *)(data + 352u));
+                    h->sel_jamma = 0u;
+                    h->sel_spiram_banks = 0u;
+                    h->sel_uart = 0u;
+                    h->sel_video = 0u;
+                    h->sel_dep_len = 0u;
+                    if (data[17] != 0u) {
+                        memcpy(h->icon_u.icons.icon_raw, data + 64u, 256u);
+                        memcpy(h->icon_u.icons.icon_buf, data + 64u, 256u);
+                        h->sel_sp_icon_addr = spiram_cache_slot_addr(e->cluster) + 64u;
+                        h->icon_dirty = 1u;
+                        h->icon_send_part = 0u;
+                        h->icon_cur_overlap = 0u;
+                    }
+                    h->icon_loaded_idx = h->sel_idx;
+                    h->phase = BL6_PHASE_UI;
+                    ui_commit_frame(h);
+                    poll_sys_info_post_frame(h);
+                    break;
+                }
+                /* Cache miss -> read 512 B .UZE header from SD */
+                h->phase = BL6_PHASE_LOAD_ICON;
+                send_sd_read(h, cluster_to_lba(h, e->cluster));
+                break;
+            }
+#ifdef BL6_COMPACT_ROMS
+            if (h->sp_cache_op == 0u) {
+                uint32_t fsz = 0u;
+                for (uint8_t i = 0u; i < h->rom_count; ++i) {
+                    if (!rom_is_dir(&h->roms[i]) && h->roms[i].cluster == h->vis_load_clus) {
+                        fsz = h->roms[i].file_size;
+                        break;
+                    }
+                }
+                if (!bad && dlen >= 64u &&
+                    spiram_cache_hdr_valid(data, h->vis_load_clus, fsz, h->sd_vbr_fp16)) {
+                    h->sp_cache_hits++;
+                    (void)vis_meta_store_from_cache(h, h->vis_load_clus, data);
+                    h->phase = BL6_PHASE_UI;
+                    ui_commit_frame(h);
+                    break;
+                }
+                h->phase = BL6_PHASE_LOAD_VIS_META;
+                send_sd_read(h, cluster_to_lba(h, h->vis_load_clus));
+                break;
+            }
+#endif
+        }
+        h->phase = BL6_PHASE_UI;
+        ui_commit_frame(h);
+        break;
+    }
+
+    case BL6_STATE_WAIT_SPIRAM_WR: {
+        uint8_t rc = h->rx_buf[1];
+        if (h->phase == BL6_PHASE_SPIRAM_PROBE) {
+            if (h->sp_probe_step == 2u) {
+                if (rc != 0u) { start_sd_init(h); break; }
+                uint8_t v1 = 0x5Au;
+                h->sp_probe_step = 3u;
+                send_spiram_write(h, BL6_SPIRAM_PROBE_HI, &v1, 1u);
+            } else if (h->sp_probe_step == 3u) {
+                if (rc != 0u) {
+                    h->sp_probe_pass = 0u;
+                    h->sp_probe_step = 6u;
+                    send_spiram_write(h, BL6_SPIRAM_PROBE_LO, &h->sp_probe_b0, 1u);
+                    break;
+                }
+                h->sp_probe_step = 4u;
+                send_spiram_read(h, BL6_SPIRAM_PROBE_LO, 1u);
+            } else if (h->sp_probe_step == 6u) {
+                h->sp_probe_step = 7u;
+                send_spiram_write(h, BL6_SPIRAM_PROBE_HI, &h->sp_probe_b1, 1u);
+            } else {
+                h->spiram_ok = (rc == 0u && h->sp_probe_pass) ? 1u : 0u;
+                if (h->spiram_ok) {
+                    h->sp_probe_step = 8u;
+                    send_spiram_read(h, BL6_SPIRAM_BJMB_BASE, 16u);
+                } else {
+                    start_sd_init(h);
+                }
+            }
+            break;
+        }
+        if (h->phase == BL6_PHASE_NET_FLASH || h->phase == BL6_PHASE_BJMB_STAGE) {
+            if (rc != 0u) {
+                if (h->sp_wr_retries < 3u) {
+                    h->sp_wr_retries++;
+                    send_spiram_write(h, h->sp_wr_addr, h->sec_u.net_dl_buf, h->sp_wr_len);
+                } else {
+                    net_dl_abort_rc(h, "SPIRAM WR ERR", rc);
+                }
+                break;
+            }
+            h->sp_wr_retries = 0u;
+            if (h->phase == BL6_PHASE_BJMB_STAGE) {
+                bjmb_stage_step(h);
+            } else {
+                net_flash_step_block(h);
+            }
+            break;
+        }
+        if (h->phase == BL6_PHASE_SPIRAM_CACHE_WR) {
+            h->phase = BL6_PHASE_UI;
+            ui_commit_frame(h);
+            poll_sys_info_post_frame(h);
+            break;
+        }
+        h->phase = BL6_PHASE_UI;
+        ui_commit_frame(h);
+        break;
+    }
+
+    case BL6_STATE_WAIT_FLASH_SPIRAM: {
+        uint8_t rc = h->rx_buf[1];
+        if (rc != 0u) {
+            net_dl_abort_rc(h, "SPIRAM FLASH ERR", rc);
+        } else {
+            net_flash_finish(h);
+        }
+        break;
+    }
+
     case BL6_STATE_WAIT_BOOT_ACK: {
         uint8_t reason = h->pending_boot_reason;
         h->state = BL6_STATE_RELEASED;
@@ -6797,6 +7289,8 @@ void un_boot6_feed(UnBoot6Host *h, const uint8_t *data, size_t len)
         /* OP_SD_READ expands from 2 bytes to 516 bytes when rc == 0 */
         if (h->state == BL6_STATE_WAIT_SD_READ && h->rx_len == 2u && h->rx_buf[1] == 0u) {
             h->rx_need = 516u;
+        } else if (h->state == BL6_STATE_WAIT_SPIRAM_RD && h->rx_len == 2u && h->rx_buf[1] == 0u) {
+            h->rx_need = (uint16_t)(2u + h->sp_rd_len + 2u);
         }
 
         if (h->rx_len >= h->rx_need) {

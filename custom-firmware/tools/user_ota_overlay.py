@@ -16,31 +16,47 @@ def patch_user_ota(source):
              'static int32_t s_user_ota_recv_size = 0;\n'
              'static bool s_user_ota_is_chunked = true;')
     registration='    {"+USEROTA", NULL, NULL, at_setup_cmd_userota, NULL},'
-    for fragment in (includes,globals,registration):
+    for fragment in (includes,globals):
         if source.count(fragment)!=1:raise ValueError('Unexpected pinned USEROTA source')
-        source=source.replace(fragment,'#ifdef CONFIG_AT_OTA_SUPPORT\n'+fragment+'\n#endif')
-    ota_call=('    esp_http_client_config_t config = {\n'
+        source=source.replace(fragment,'#if defined(CONFIG_AT_OTA_SUPPORT) && !defined(CONFIG_UN_COPROC)\n'+fragment+'\n#endif')
+    if source.count(registration)!=1:raise ValueError('Unexpected pinned USEROTA registration')
+    source=source.replace(registration,'#ifdef CONFIG_AT_OTA_SUPPORT\n'+registration+'\n#endif')
+    ota_call=('    s_user_ota_total_size = 0;\n'
+              '    s_user_ota_recv_size = 0;\n'
+              '    s_user_ota_is_chunked = true;\n\n'
+              '    esp_http_client_config_t config = {\n'
               '        .url = (const char*)url,\n'
               '        .event_handler = _http_event_handler,\n'
               '        .buffer_size = 2048,\n'
               '    };\n\n'
               '    esp_err_t ret = esp_https_ota(&config);')
-    ota_hardened=('    extern uint16_t un_user_ota_timeout_ms(void) __attribute__((weak));\n'
-                  '    extern void un_user_ota_net_guard(int enter) __attribute__((weak));\n'
+    ota_hardened=('    extern void un_user_ota_net_guard(int enter) __attribute__((weak));\n'
+                  '    if (un_user_ota_net_guard) un_user_ota_net_guard(1);\n'
+                  '#ifdef CONFIG_UN_COPROC\n'
+                  '    extern esp_err_t un_user_ota_exec(const char *url);\n'
+                  '    esp_err_t ret = un_user_ota_exec((const char *)url);\n'
+                  '#else\n'
+                  '    s_user_ota_total_size = 0;\n'
+                  '    s_user_ota_recv_size = 0;\n'
+                  '    s_user_ota_is_chunked = true;\n'
+                  '    extern uint16_t un_user_ota_timeout_ms(void) __attribute__((weak));\n'
                   '    esp_http_client_config_t config = {\n'
                   '        .url = (const char*)url,\n'
                   '        .event_handler = _http_event_handler,\n'
                   '        .buffer_size = 2048,\n'
                   '        .timeout_ms = un_user_ota_timeout_ms ? (int)un_user_ota_timeout_ms() : 20000,\n'
-                  '    };\n\n'
-                  '    if (un_user_ota_net_guard) un_user_ota_net_guard(1);\n'
+                  '    };\n'
                   '    esp_err_t ret = esp_https_ota(&config);\n'
+                  '#endif\n'
                   '    if (un_user_ota_net_guard) un_user_ota_net_guard(0);')
     if source.count(ota_call)!=1:raise ValueError('Unexpected pinned USEROTA esp_https_ota call')
     source=source.replace(ota_call,ota_hardened,1)
     start=source.index('static esp_err_t _http_event_handler(')
-    end=source.index('#ifdef CONFIG_AT_USERWKMCU_COMMAND_SUPPORT\nvoid at_set_mcu_state_if_sleep(',start)
-    source=source[:start]+'#ifdef CONFIG_AT_OTA_SUPPORT\n'+source[start:end]+'#endif\n\n'+source[end:]
+    ota_fn=source.index('static uint8_t at_setup_cmd_userota(',start)
+    end=source.index('#ifdef CONFIG_AT_USERWKMCU_COMMAND_SUPPORT\nvoid at_set_mcu_state_if_sleep(',ota_fn)
+    source=(source[:start]+
+            '#if defined(CONFIG_AT_OTA_SUPPORT) && !defined(CONFIG_UN_COPROC)\n'+source[start:ota_fn]+'#endif\n\n'+
+            '#ifdef CONFIG_AT_OTA_SUPPORT\n'+source[ota_fn:end]+'#endif\n\n'+source[end:])
     return source
 
 

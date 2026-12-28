@@ -79,6 +79,14 @@ class AvrSim:
         self.ram = {}
         self.eeprom = bytearray([0xFF] * 2048)
         self.app_flash = bytearray([0xFF] * 61440)
+        self.spiram = bytearray(131072)  # 128 KiB 23LC1024 SPI RAM device model
+        self.spcr = 0x51                 # Simulated prior SD SPCR (MSTR|SPE|SPR0 = 3.58MHz CRC ON)
+        self.spsr = 0x01
+        self.spdr_in = 0xFF
+        self.spiram_cs_low = False
+        self.spiram_state = 'IDLE'
+        self.spiram_addr = 0
+        self.spiram_seq = False
         self.stack = []
         self.Z = False
         self.C = False
@@ -137,13 +145,74 @@ class AvrSim:
             return self.eedr
         if io_addr == 0x1F:  # EECR
             return self.eecr
+        if io_addr == 0x2C:  # SPCR
+            return self.spcr
         if io_addr == 0x2D:  # SPSR (SPIF always ready in unit sim)
-            return 0x80
-        if io_addr == 0x2E:  # SPDR (floating MISO when no SPI RAM attached)
-            return 0xFF
+            return 0x80 | (self.spsr & 1)
+        if io_addr == 0x2E:  # SPDR
+            return self.spdr_in
         return self.ram.get(io_addr + 0x20, 0)
 
+    def _spiram_xfer(self, tx):
+        if not self.spiram_cs_low:
+            self.spdr_in = 0xFF
+            return
+        st = self.spiram_state
+        if st == 'CMD':
+            if tx == 0x01:
+                self.spiram_state = 'WRMR'
+            elif tx == 0x02:
+                self.spiram_state = 'WR_A2'
+            elif tx == 0x03:
+                self.spiram_state = 'RD_A2'
+            else:
+                self.spiram_state = 'IDLE'
+            self.spdr_in = 0xFF
+        elif st == 'WRMR':
+            self.spiram_seq = (tx == 0x40)
+            self.spiram_state = 'IDLE'
+            self.spdr_in = 0xFF
+        elif st in ('WR_A2', 'RD_A2'):
+            self.spiram_addr = (tx & 0x01) << 16
+            self.spiram_state = 'WR_A1' if st[0] == 'W' else 'RD_A1'
+            self.spdr_in = 0xFF
+        elif st in ('WR_A1', 'RD_A1'):
+            self.spiram_addr |= tx << 8
+            self.spiram_state = 'WR_A0' if st[0] == 'W' else 'RD_A0'
+            self.spdr_in = 0xFF
+        elif st in ('WR_A0', 'RD_A0'):
+            self.spiram_addr |= tx
+            self.spiram_state = 'WR_DATA' if st[0] == 'W' else 'RD_DATA'
+            self.spdr_in = 0xFF
+        elif st == 'WR_DATA':
+            self.spiram[self.spiram_addr] = tx
+            if self.spiram_seq:
+                self.spiram_addr = (self.spiram_addr + 1) & 0x1FFFF
+            self.spdr_in = 0xFF
+        elif st == 'RD_DATA':
+            self.spdr_in = self.spiram[self.spiram_addr]
+            if self.spiram_seq:
+                self.spiram_addr = (self.spiram_addr + 1) & 0x1FFFF
+        else:
+            self.spdr_in = 0xFF
+
     def _write_io(self, io_addr, val):
+        if io_addr == 0x2C:  # SPCR
+            self.spcr = val
+            return
+        if io_addr == 0x2D:  # SPSR
+            self.spsr = val
+            return
+        if io_addr == 0x2E:  # SPDR
+            self._spiram_xfer(val)
+            return
+        if io_addr == 0x02:  # PORTA (PA4 = SPI RAM CS, active low)
+            cs_low = (val & (1 << 4)) == 0
+            if cs_low and not self.spiram_cs_low:
+                self.spiram_state = 'CMD'
+            elif not cs_low:
+                self.spiram_state = 'IDLE'
+            self.spiram_cs_low = cs_low
         if io_addr == 0x1F:  # EECR
             if val & 0x01:  # EERE (self-clearing on AVR)
                 a = (self.eearh << 8) | self.eearl
@@ -643,8 +712,8 @@ def test_all_rpc_opcodes(sym, ops, rom):
     # Verify AVR TX replies byte-for-byte
     tx = bytes(sim.uart_tx)
     off = 0
-    # Frame 1 TICK (8 bytes): [B6][flags=0x32 mouse|pa7_flow|fast_prog][00][82][0A][85][audio_rd_pair=0x37][kb=0x00]
-    assert tx[off:off + 8] == bytes([0xB6, 0x32, 0x00, 0x82, 0x0A, 0x85, 0x37, 0x00]), f'bad TICK1: {tx[off:off+8]!r}'
+    # Frame 1 TICK (8 bytes): [B6][flags=0x72 mouse|pa7_flow|fast_prog|spiram][00][82][0A][85][audio_rd_pair=0x37][kb=0x00]
+    assert tx[off:off + 8] == bytes([0xB6, 0x72, 0x00, 0x82, 0x0A, 0x85, 0x37, 0x00]), f'bad TICK1: {tx[off:off+8]!r}'
     off += 8
     # SD_INIT reply: [B6][00][03]
     assert tx[off:off + 3] == bytes([0xB6, 0x00, 0x03])
@@ -669,8 +738,8 @@ def test_all_rpc_opcodes(sym, ops, rom):
     assert tx[off:off + 9] == bytes([0xB6, 0x00, 0x01, 0xB6, 0x00, 0x00, 0xB6, 0x01, 0x00])
     off += 9
     assert sim.eeprom[0x16] == 0x00
-    # Frame 2 TICK (8 bytes): flags has sd_init_ok (0) + last_op_err (2) + kbd (3) + pa7_flow (4) + fast_prog (5) = 0x3D!
-    assert tx[off:off + 8] == bytes([0xB6, 0x3D, 0x08, 0x00, 0x00, 0x00, 0x37, 0x5A]), f'bad TICK2: {tx[off:off+8]!r}'
+    # Frame 2 TICK (8 bytes): flags has sd_init_ok (0) + last_op_err (2) + kbd (3) + pa7_flow (4) + fast_prog (5) + spiram (6) = 0x7D!
+    assert tx[off:off + 8] == bytes([0xB6, 0x7D, 0x08, 0x00, 0x00, 0x00, 0x37, 0x5A]), f'bad TICK2: {tx[off:off+8]!r}'
     off += 8
     # BOOT_APP ACK: [B6][00]
     assert tx[off:off + 2] == bytes([0xB6, 0x00])
@@ -712,30 +781,109 @@ def test_offline_untool_fallback(sym, ops, rom):
     assert sim.ram.get(0x0970 + 4, 0) == 1, f'expected BL6_VFLAG_BLANK_PROG=1, got {sim.ram.get(0x0970 + 4, 0)}'
     assert sim.ram.get(0x0970 + 5, 0) == 255, f'expected progress_px=255, got {sim.ram.get(0x0970 + 5, 0)}'
 
-    # Case 2: No ESP8266 and NO SD card -> renders "NO SD" error text in VRAM
-    sim2 = AvrSim(sym, ops, rom)
-    sim2.sd_present = False
-    sim2.joy_queue = [(0, 0), (8, 0)]  # START released, then pressed
-    res = sim2.run('main_enter_loader', stop_symbols=('main_enter_loader',))  # Wait: check VRAM at WaitVsync!
-    # Run from main_enter_loader stopping right before Start-wait loop (ClearVram called inside Thin_Show_Error)
+    # Case 2: No ESP8266 and NO SD card -> sets RGB332 Red (0x07) full-width error bar
     sim2 = AvrSim(sym, ops, rom)
     sim2.sd_present = False
     sim2.joy_queue = [(0, 0), (0, 0)]
-    # Stop when thin_vsync_joy is called inside Thin_Show_Error
     res = sim2.run('main_enter_loader', stop_symbols=('thin_vsync_joy',))
     assert res == 'thin_vsync_joy'
-    vram_row11 = bytes(sim2.ram.get(0x0500 + 11 * 38 + 12 + i, 0) + 32 for i in range(5))
-    assert vram_row11 == b'NO SD', f'expected NO SD in VRAM, got {vram_row11!r}'
-    # Verify offline_mini_font unpacked 'N' (glyph 46) into ram_font!
-    assert sim2.ram.get(0x0100 + 46, 0) == 0x88, 'offline_mini_font did not unpack N into ram_font'
+    assert sim2.ram.get(0x0950 + 2, 0) == 0x07, f'expected Red (0x07) NO SD bar, got 0x{sim2.ram.get(0x0950+2,0):02X}'
+    assert sim2.ram.get(0x0970 + 4, 0) == 1 and sim2.ram.get(0x0970 + 5, 0) == 255
 
-    # Case 3: No ESP8266, SD present but NO UN_TOOL.UZE -> renders "NO UN_TOOL.UZE"
+    # Case 3: No ESP8266, SD present but NO UN_TOOL.UZE -> sets RGB332 Yellow (0x3F) error bar
     sim3 = AvrSim(sym, ops, rom)
     sim3.fat_sectors = [bytes(512)]  # Empty root dir
     res = sim3.run('main_enter_loader', stop_symbols=('thin_vsync_joy',))
     assert res == 'thin_vsync_joy'
-    vram_row11 = bytes(sim3.ram.get(0x0500 + 11 * 38 + 12 + i, 0) + 32 for i in range(14))
-    assert vram_row11 == b'NO UN_TOOL.UZE', f'expected NO UN_TOOL.UZE in VRAM, got {vram_row11!r}'
+    assert sim3.ram.get(0x0950 + 2, 0) == 0x3F, f'expected Yellow (0x3F) NO UN_TOOL bar, got 0x{sim3.ram.get(0x0950+2,0):02X}'
+    assert sim3.ram.get(0x0970 + 4, 0) == 1 and sim3.ram.get(0x0970 + 5, 0) == 255
+
+
+def test_spiram_opcodes(sym, ops, rom):
+    """Exercise 0x0B OP_SPIRAM_WRITE, 0x0C OP_SPIRAM_READ, 0x0D OP_FLASH_SPIRAM, 0x0E OP_SPIRAM_BLIT."""
+    sim = AvrSim(sym, ops, rom)
+    sim.ram[0x22] = 0x7B  # PORTA idle (PA4=1 CS high)
+    sim.spcr = 0x51       # Prior SD CRC ON (MSTR|SPE|SPR0) — must be preserved across SPI RAM ops!
+    sim.joy_queue = [(0, 0), (0, 0)]
+
+    rx = bytearray()
+    # 1. OP_SPIRAM_WRITE invalid len=0 and len=513 -> rc=0xFE
+    rx += bytes([0x0B, 0x00, 0x00, 0x00, 0x00, 0x00])
+    rx += bytes([0x0B, 0x00, 0x00, 0x00, 0x01, 0x02])
+    # 2. OP_SPIRAM_WRITE bad CRC at 0x11000 -> rc=0xFE (must NOT modify SPI RAM)
+    bad_blk = bytes([0xEE] * 16)
+    rx += bytes([0x0B, 0x00, 0x10, 0x01, 16, 0]) + bad_blk + (0x9999).to_bytes(2, 'little')
+    # 3. OP_SPIRAM_WRITE crossing 64 KiB bank boundary (0x0FFF8..0x10017, 32 bytes)
+    cross = bytes((0x30 + i) & 0xFF for i in range(32))
+    rx += bytes([0x0B, 0xF8, 0xFF, 0x00, 32, 0]) + cross + crc16_xmodem(cross).to_bytes(2, 'little')
+    # 4. OP_SPIRAM_READ back those 32 bytes across 64 KiB boundary
+    rx += bytes([0x0C, 0xF8, 0xFF, 0x00, 32, 0])
+    # 5. Stage 4 flash pages (1024 B) in SPI RAM at 0x00000 via two 512 B OP_SPIRAM_WRITEs
+    rom_img = bytes(((i * 37 + (i >> 8) * 19 + 11) & 0xFF) for i in range(1024))
+    rx += bytes([0x0B, 0x00, 0x00, 0x00, 0x00, 0x02]) + rom_img[:512] + crc16_xmodem(rom_img[:512]).to_bytes(2, 'little')
+    rx += bytes([0x0B, 0x00, 0x02, 0x00, 0x00, 0x02]) + rom_img[512:] + crc16_xmodem(rom_img[512:]).to_bytes(2, 'little')
+    # 6. OP_FLASH_SPIRAM invalid num_pages=0 and num_pages=241 -> rc=1 (bootloader 0xF000+ protected!)
+    rx += bytes([0x0D, 0x00, 0x00, 0x00, 0])
+    rx += bytes([0x0D, 0x00, 0x00, 0x00, 241])
+    # 7. OP_FLASH_SPIRAM valid 4 pages from 0x00000 -> rc=0, flashes app_flash[0..1023], progress_px=255
+    rx += bytes([0x0D, 0x00, 0x00, 0x00, 4])
+    # 8. Stage 256-byte RGB332 icon at SPI RAM 0x12000 and OP_SPIRAM_BLIT -> AVR SRAM icon_buf (0x0A00)
+    icon_img = bytes(((i ^ 0xA5) & 0xFF) for i in range(256))
+    rx += bytes([0x0B, 0x00, 0x20, 0x01, 0x00, 0x01]) + icon_img + crc16_xmodem(icon_img).to_bytes(2, 'little')
+    rx += bytes([0x0E, 0x00, 0x20, 0x01, 0x00, 0x0A, 0x00, 0x01])
+    # 9. OP_SPIRAM_BLIT out-of-bounds (0x0DFE len 4) -> must NOT touch 0x0DFE..0x0E01, sets OP_ERR!
+    rx += bytes([0x0E, 0x00, 0x20, 0x01, 0xFE, 0x0D, 0x04, 0x00])
+    # 10. END_FRAME -> Frame 2 TICK -> BOOT_APP
+    rx += bytes([0x00, 0x09])
+
+    sim.uart_rx.extend(rx)
+    res = sim.run('BL6_RPC_Loop', stop_symbols=('APP_0x0000',), max_steps=1200000)
+    assert res == 'APP_0x0000', f'expected APP_0x0000, got {res}'
+
+    # Verify SPCR preserved (SD CRC SPR0 still set!) and PA4 CS released high
+    assert sim.spcr == 0x51, f'SPCR clobbered by SPI RAM ops: got 0x{sim.spcr:02X}, expected 0x51'
+    assert not sim.spiram_cs_low, 'SPI RAM PA4 CS left asserted low'
+
+    # Verify bad CRC write did not modify SPI RAM
+    assert bytes(sim.spiram[0x11000:0x11010]) == bytes(16)
+    # Verify cross-bank write + ROM flash + icon blit + OOB protection
+    assert bytes(sim.spiram[0x0FFF8:0x10018]) == cross
+    assert bytes(sim.app_flash[:1024]) == rom_img
+    assert sim.ram.get(0x0970 + 4, 0) == 1 and sim.ram.get(0x0970 + 5, 0) == 255
+    assert bytes(sim.ram.get(0x0A00 + i, 0) for i in range(256)) == icon_img
+    assert sim.ram.get(0x0DFE, 0) == 0 and sim.ram.get(0x0E00, 0) != icon_img[2]
+
+    # Verify exact UART TX stream
+    tx = bytes(sim.uart_tx)
+    off = 0
+    assert tx[off:off + 8] == bytes([0xB6, 0x70, 0, 0, 0, 0, 0, 0])
+    off += 8
+    # 3 failed writes (len=0, len=513, bad CRC) -> [B6][FE] x 3
+    assert tx[off:off + 6] == bytes([0xB6, 0xFE] * 3)
+    off += 6
+    # cross write OK -> [B6][00]
+    assert tx[off:off + 2] == bytes([0xB6, 0x00])
+    off += 2
+    # cross read -> [B6][00][32B][crc16 LE]
+    assert tx[off:off + 2] == bytes([0xB6, 0x00])
+    assert tx[off + 2:off + 34] == cross
+    assert int.from_bytes(tx[off + 34:off + 36], 'little') == crc16_xmodem(cross)
+    off += 36
+    # 2x 512B writes -> [B6][00] x 2
+    assert tx[off:off + 4] == bytes([0xB6, 0x00] * 2)
+    off += 4
+    # 2 invalid OP_FLASH_SPIRAM (0, 241) -> [B6][01] x 2; valid 4 pages -> [B6][00]
+    assert tx[off:off + 6] == bytes([0xB6, 0x01, 0xB6, 0x01, 0xB6, 0x00])
+    off += 6
+    # icon write -> [B6][00] (OP_SPIRAM_BLIT is fire-and-forget: 0 reply bytes!)
+    assert tx[off:off + 2] == bytes([0xB6, 0x00])
+    off += 2
+    # Frame 2 TICK: OP_ERR (bit 2) set from OOB blit -> 0x74
+    assert tx[off:off + 8] == bytes([0xB6, 0x74, 0, 0, 0, 0, 0, 0]), f'bad TICK2: {tx[off:off+8]!r}'
+    off += 8
+    # BOOT_APP ACK
+    assert tx[off:off + 2] == bytes([0xB6, 0x00])
+    assert off + 2 == len(tx)
 
 
 def test_bootld_request_tflag(sym, ops, rom):
@@ -912,11 +1060,12 @@ def main():
     sym, ops, rom = load_elf(elf)
     test_probe_and_baud_switch(sym, ops, rom)
     test_all_rpc_opcodes(sym, ops, rom)
+    test_spiram_opcodes(sym, ops, rom)
     test_offline_untool_fallback(sym, ops, rom)
     test_bootld_request_tflag(sym, ops, rom)
     test_bar_match_vs_written(sym, ops, rom)
     test_joypad_p2_mouse_and_vsync(sym, ops, rom)
-    print('BL6 Thin-Client AVR tests OK: probe/baud switch, all 10 RPC opcodes, bounds/flash/CRC guards, UN_TOOL.UZE fallback, error screens, Bootld_Request, bar match/written, P1+P2 Hyperkin mouse & WaitVsync_One')
+    print('BL6 Thin-Client AVR tests OK: probe/baud switch, all 14 RPC opcodes (incl. SPI RAM write/read/flash/blit), bounds/flash/CRC/SPCR guards, UN_TOOL.UZE fallback, error screens, Bootld_Request, bar, P1+P2 Hyperkin mouse & WaitVsync_One')
 
 
 if __name__ == '__main__':

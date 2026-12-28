@@ -1844,14 +1844,15 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
             smsg[mo++] = ch;
         }
         smsg[mo] = '\0';
-        char body[312];
+        char body[352];
         snprintf(body, sizeof(body),
                  "{\"ok\":1,\"sd\":%u,\"ip\":\"%s\",\"lz4\":%u,\"fw\":\"%08lX\",\"h\":%lu,\"l\":%lu"
 #if defined(CONFIG_UN_UART0_FAST) && defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST) && !defined(UN_NET_HOST_TEST)
                  ",\"ovf\":%lu,\"ferr\":%lu,\"drp\":%lu,\"bf\":%lu"
 #endif
                  ",\"v\":%u,\"ph\":%u,\"st\":%u,\"sel\":%u,\"top\":%u,\"roms\":%u,\"net\":%u,"
-                 "\"mx\":%d,\"my\":%d,\"cat\":%u,\"ts\":%u,\"wnd\":%u,\"nbp\":%u,\"otams\":%u,\"msg\":\"%s\"}\n",
+                 "\"mx\":%d,\"my\":%d,\"cat\":%u,\"ts\":%u,\"wnd\":%u,\"nbp\":%u,\"otams\":%u,"
+                 "\"sp\":%u,\"sph\":%u,\"spm\":%u,\"bj\":%u,\"msg\":\"%s\"}\n",
                  bh->sd_ok ? 1u : 0u, bh->lan_ip,
 #ifdef CONFIG_UN_COPROC
                  1u,
@@ -1880,6 +1881,10 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
                  (unsigned)un_lwip_tcp_wnd_override(),
                  (unsigned)un_net_buf_profile,
                  (unsigned)un_user_ota_timeout_ms(),
+                 (unsigned)bh->spiram_ok,
+                 (unsigned)bh->sp_cache_hits,
+                 (unsigned)bh->sp_cache_misses,
+                 (unsigned)bh->bjmb_status,
                  smsg);
         un_boot6_lan_send_http(cli, "200 OK", body);
         un_boot6_lan_finish_cli(cli);
@@ -2006,23 +2011,28 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
     }
 
     /* Terse push endpoints:
-     *   POST /p                    -> direct flash <=60 KiB .UZE + auto-boot
+     *   POST /p                    -> direct flash <=60 KiB .UZE + auto-boot (atomic via SPI RAM if present)
      *   POST /p?f=NAME.EXT[&boot=0|1] -> write SD root (+ boot unless boot=0)
-     *   POST /sd?f=NAME.EXT[&boot=0|1] or POST /w?f=NAME.EXT -> write SD root (no boot by default) */
+     *   POST /sd?f=NAME.EXT[&boot=0|1] or POST /w?f=NAME.EXT -> write SD root (no boot by default)
+     *   POST /bl[?boot=0|1]        -> stage 4 KiB AVR bootloader into SPI RAM BJMB @ 0x1A000 */
     bool is_sd_ep = (strncmp(hdr, "POST /sd", 8u) == 0 && (hdr[8] == ' ' || hdr[8] == '?'));
     bool is_w_ep  = (strncmp(hdr, "POST /w", 7u) == 0 && (hdr[7] == ' ' || hdr[7] == '?'));
     bool is_p_ep  = (strncmp(hdr, "POST /p", 7u) == 0 && (hdr[7] == ' ' || hdr[7] == '?'));
-    if (!is_p_ep && !is_sd_ep && !is_w_ep) {
+    bool is_bl_ep = (strncmp(hdr, "POST /bl", 8u) == 0 && (hdr[8] == ' ' || hdr[8] == '?'));
+    if (!is_p_ep && !is_sd_ep && !is_w_ep && !is_bl_ep) {
         un_boot6_lan_reply_close(cli, "404 Not Found", NULL);
         return false;
     }
 
     memset(out_req, 0, sizeof(*out_req));
-    if (is_sd_ep || is_w_ep) {
+    if (is_sd_ep || is_w_ep || is_bl_ep) {
         out_req->no_boot = 1u;
     }
+    if (is_bl_ep) {
+        out_req->is_bl_update = 1u;
+    }
     /* Optional query params in any order: f=NAME.EXT, boot=0|1 */
-    size_t ep_end = is_sd_ep ? 8u : 7u;
+    size_t ep_end = (is_sd_ep || is_bl_ep) ? 8u : 7u;
     if (hdr[ep_end] == '?') {
         char *sp = strchr(hdr + ep_end + 1u, ' ');
         char *q = hdr + ep_end + 1u;
@@ -2200,9 +2210,13 @@ static void un_boot6_lan_finish(void *ctx, bool ok, uint16_t pages_written,
                      un_boot6_ctx->lan_filename,
                      (unsigned long)un_boot6_ctx->net_dl_total,
                      (unsigned)un_boot6_ctx->net_dl_auto_boot);
+        } else if (ok && un_boot6_ctx && un_boot6_ctx->phase == BL6_PHASE_BJMB_STAGE) {
+            snprintf(body, sizeof(body), "{\"ok\":1,\"bjmb\":1,\"boot\":%u}\n",
+                     (unsigned)un_boot6_ctx->net_dl_auto_boot);
         } else if (ok) {
-            snprintf(body, sizeof(body), "{\"ok\":1,\"w\":%u,\"u\":%u}\n",
-                     (unsigned)pages_written, (unsigned)pages_unchanged);
+            snprintf(body, sizeof(body), "{\"ok\":1,\"w\":%u,\"u\":%u,\"sp\":%u}\n",
+                     (unsigned)pages_written, (unsigned)pages_unchanged,
+                     un_boot6_ctx ? (unsigned)un_boot6_ctx->spiram_ok : 0u);
         } else {
             snprintf(body, sizeof(body), "{\"ok\":0,\"e\":\"%.40s\"}\n",
                      (err_msg && err_msg[0]) ? err_msg : "fail");

@@ -1,15 +1,18 @@
+#include <avr/io.h>
 #include <avr/pgmspace.h>
 #include <string.h>
+#include <spiram.h>
 #include "pff.h"
 #include "diskio.h"
 #include "bootjacker.h"
+#include "bj_mailbox.h"
 #include "source.h"
 #include "payload5_meta.h"
 #include "payload6_meta.h"
 
 extern const uint8_t bj_payload5[4096] PROGMEM, bj_payload6[4096] PROGMEM;
 static const uint8_t *bj_payload = bj_payload5;
-uint8_t bj_page[256], bj_from_sd;
+uint8_t bj_page[256], bj_from_sd, bj_source_kind, bj_mb_flags;
 uint16_t bj_target_version, bj_native_word = BJ5_NATIVE_BYTE / 2;
 uint32_t bj_target_crc = BJ5_PAYLOAD_CRC;
 void (*bj_source_progress)(uint8_t page);
@@ -33,6 +36,23 @@ static uint32_t page_checksum(void) {
 }
 static uint32_t le32(const uint8_t *p) {
     return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+static void wr_le32(uint8_t *p, uint32_t v) {
+    p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8);
+    p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24);
+}
+static uint32_t crc_buf(const uint8_t *p, uint16_t n) {
+    uint32_t crc = 0xffffffffUL;
+    uint16_t i;
+    for (i = 0; i < n; ++i) crc = crc_byte(crc, p[i]);
+    return ~crc;
+}
+static void spiram_bus_ready(void) {
+    PORTD |= _BV(PD6); DDRD |= _BV(PD6); /* Deselect SD card */
+    PORTA |= _BV(PA4); DDRA |= _BV(PA4); /* Deselect SPI RAM */
+    DDRB  |= _BV(PB7) | _BV(PB5);        /* SCK & MOSI outputs */
+    SPCR = _BV(SPE) | _BV(MSTR);
+    SPSR = _BV(SPI2X);
 }
 
 /* Resolve the exact long name to its checked short-name directory entry. */
@@ -205,6 +225,8 @@ uint16_t bj_helper_in_page(const uint8_t *page, uint8_t from_flash) {
 /* generation: 5 (Bootloader5) or 6 (UzeNet game loader). */
 void bj_source_builtin(uint8_t generation) {
     bj_from_sd = 0;
+    bj_source_kind = BJ_SRC_BUILTIN;
+    bj_mb_flags = 0;
     if (generation == 6) {
         bj_payload = bj_payload6;
         bj_target_crc = BJ6_PAYLOAD_CRC;
@@ -220,6 +242,8 @@ uint8_t bj_source_sd(void) {
     uint8_t p, result;
     uint32_t crc = 0xffffffffUL;
     bj_from_sd = 0;
+    bj_source_kind = BJ_SRC_BUILTIN;
+    bj_mb_flags = 0;
     if (pf_mount(&fs) != FR_OK) return BJ_SD;
     if (fs.fs_type != FS_FAT16 && fs.fs_type != FS_FAT32) return BJ_SD;
     result = open_hex(); if (result) return result;
@@ -239,16 +263,74 @@ uint8_t bj_source_sd(void) {
     }
     bj_native_word = bj_helper_in_page(bj_page, 0);
     if (!bj_native_word) return BJ_HEX;
-    bj_target_crc = ~crc; bj_from_sd = 1;
+    bj_target_crc = ~crc; bj_from_sd = 1; bj_source_kind = BJ_SRC_SD;
     if (bj_source_progress) bj_source_progress(16);
     return BJ_OK;
 }
+uint8_t bj_source_spiram(void) {
+    uint8_t hdr[BJ_MB_HDR_SIZE];
+    uint8_t p;
+    uint16_t len;
+    uint32_t want_crc, inv_crc, crc = 0xffffffffUL;
+    bj_from_sd = 0;
+    bj_source_kind = BJ_SRC_BUILTIN;
+    bj_mb_flags = 0;
+    spiram_bus_ready();
+    SpiRamReadInto(BJ_MB_BANK, BJ_MB_HDR_ADDR, hdr, sizeof(hdr));
+    if (memcmp_P(hdr, PSTR("BJMB"), 4) || hdr[4] != BJ_MB_VERSION) return BJ_NO_FILE;
+    len = (uint16_t)hdr[6] | ((uint16_t)hdr[7] << 8);
+    want_crc = le32(hdr + 8);
+    inv_crc = le32(hdr + 12);
+    if (len != BJ_MB_DATA_SIZE || (want_crc ^ inv_crc) != 0xffffffffUL) return BJ_NO_FILE;
+    if (crc_buf(hdr, 28) != le32(hdr + 28)) return BJ_NO_FILE;
+
+    /* Valid signed mailbox header: consume immediately so a reboot can never re-trigger. */
+    SpiRamWriteU8(BJ_MB_BANK, BJ_MB_HDR_ADDR, 0u);
+    bj_mb_flags = hdr[5];
+
+    for (p = 0; p < 16; ++p) {
+        uint16_t i;
+        if (bj_source_progress) bj_source_progress(p);
+        SpiRamReadInto(BJ_MB_BANK, (uint16_t)(BJ_MB_DATA_ADDR + (uint16_t)p * 256u), bj_page, 256u);
+        if (!p) {
+            if (memcmp_P(bj_page + 2, PSTR("\xb0\x07\x10\xad"), 4)) return BJ_HEX;
+            for (i = 6; i < 8; ++i) if ((bj_page[i] >> 4) > 9 || (bj_page[i] & 15) > 9) return BJ_HEX;
+            bj_target_version = (uint16_t)bj_page[6] << 8 | bj_page[7];
+        }
+        page_crc[p] = page_checksum();
+        for (i = 0; i < 256; ++i) crc = crc_byte(crc, bj_page[i]);
+    }
+    if (~crc != want_crc) return BJ_PAYLOAD;
+    bj_native_word = bj_helper_in_page(bj_page, 0);
+    if (!bj_native_word) return BJ_HEX;
+    bj_target_crc = want_crc;
+    bj_source_kind = BJ_SRC_SPIRAM;
+    if (bj_source_progress) bj_source_progress(16);
+    return BJ_OK;
+}
+void bj_mailbox_write_result(uint8_t code, uint32_t crc) {
+    uint8_t res[BJ_MB_RES_SIZE];
+    uint8_t ok = (code == BJ_OK || code == BJ_ALREADY);
+    memcpy_P(res, ok ? PSTR("BJOK") : PSTR("BJER"), 4);
+    res[4] = BJ_MB_VERSION;
+    res[5] = code;
+    res[6] = (uint8_t)(bj_target_version & 0xffu);
+    res[7] = (uint8_t)(bj_target_version >> 8);
+    wr_le32(res + 8, crc);
+    wr_le32(res + 12, crc_buf(res, 12));
+    spiram_bus_ready();
+    SpiRamWriteFrom(BJ_MB_BANK, BJ_MB_HDR_ADDR, res, sizeof(res));
+}
 uint8_t bj_source_page(uint8_t page) {
     if (page >= 16) return BJ_PAYLOAD;
-    if (bj_from_sd) {
+    if (bj_source_kind == BJ_SRC_SD) {
         uint8_t result = scan(page);
         if (result) return result;
         if (raw_crc != file_crc || page_checksum() != page_crc[page]) return BJ_CHANGED;
+    } else if (bj_source_kind == BJ_SRC_SPIRAM) {
+        spiram_bus_ready();
+        SpiRamReadInto(BJ_MB_BANK, (uint16_t)(BJ_MB_DATA_ADDR + (uint16_t)page * 256u), bj_page, 256u);
+        if (page_checksum() != page_crc[page]) return BJ_CHANGED;
     } else memcpy_P(bj_page, bj_payload + (uint16_t)page * 256, 256);
     return BJ_OK;
 }

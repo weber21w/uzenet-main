@@ -18,15 +18,31 @@ typedef struct {
     UnBoot6Host host;
     uint8_t sram[0x1100];
     uint8_t eeprom[64];
+    uint8_t spiram[131072];
+    uint8_t app_flash[61440];
     uint8_t *sd_img;
     size_t   sd_sectors;
     uint32_t sd_read_count;
     uint32_t sd_read_data_lba_min;
     uint32_t sd_data_reads;
+    uint32_t spiram_wr_count;
+    uint32_t spiram_rd_count;
+    uint32_t spiram_blit_count;
+    uint32_t flash_spiram_count;
+    uint8_t  avr_extra_flags;
+    uint8_t  spiram_alias_64k;
+    uint8_t  released;
+    uint8_t  release_reason;
     uint8_t  tx_q[65536];
     size_t   tx_len;
     const uint8_t *http_file;
     uint32_t http_file_size;
+    UnBoot6LanReq pending_lan;
+    uint8_t  has_lan_req;
+    const uint8_t *lan_data;
+    uint32_t lan_size;
+    uint8_t  lan_finished;
+    uint8_t  lan_ok;
 } CompactEnv;
 
 static uint16_t rd16(const uint8_t *p) { return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8)); }
@@ -49,7 +65,37 @@ static void c_tx(void *ctx, const uint8_t *d, size_t n)
     e->tx_len += n;
 }
 static void c_baud(void *ctx, uint32_t b) { (void)ctx; (void)b; }
-static void c_rel(void *ctx, uint8_t r) { (void)ctx; (void)r; }
+static void c_rel(void *ctx, uint8_t r)
+{
+    CompactEnv *e = (CompactEnv *)ctx;
+    e->released = 1u;
+    e->release_reason = r;
+}
+
+static bool c_lan_poll(void *ctx, UnBoot6LanReq *out)
+{
+    CompactEnv *e = (CompactEnv *)ctx;
+    if (!e->has_lan_req) return false;
+    *out = e->pending_lan;
+    e->has_lan_req = 0u;
+    return true;
+}
+
+static int c_lan_read(void *ctx, uint32_t offset, uint8_t *dst, size_t len)
+{
+    CompactEnv *e = (CompactEnv *)ctx;
+    if (!e->lan_data || offset + len > e->lan_size) return -1;
+    memcpy(dst, e->lan_data + offset, len);
+    return (int)len;
+}
+
+static void c_lan_finish(void *ctx, bool ok, uint16_t w, uint16_t u, const char *err)
+{
+    CompactEnv *e = (CompactEnv *)ctx;
+    (void)w; (void)u; (void)err;
+    e->lan_finished = 1u;
+    e->lan_ok = ok ? 1u : 0u;
+}
 
 static int c_http(void *ctx, const char *path, uint32_t offset,
                   uint8_t *dst, size_t len, uint32_t *out_total)
@@ -132,6 +178,55 @@ static void run_avr_burst(CompactEnv *e)
                 if (rw && addr < sizeof(e->eeprom)) e->eeprom[addr] = val;
                 uint8_t rsp[3] = { BL6_TICK_MAGIC, 0u, (addr < sizeof(e->eeprom)) ? e->eeprom[addr] : 0u };
                 un_boot6_feed(&e->host, rsp, sizeof(rsp));
+            } else if (op == BL6_OP_SPIRAM_WRITE) {
+                uint32_t a = (uint32_t)buf[pos] | ((uint32_t)buf[pos + 1] << 8) | ((uint32_t)buf[pos + 2] << 16);
+                pos += 3;
+                uint16_t n = rd16(buf + pos); pos += 2;
+                assert(n >= 1u && n <= 512u);
+                const uint8_t *p = buf + pos; pos += n;
+                uint16_t crc = rd16(buf + pos); pos += 2;
+                assert(crc == un_boot6_crc16(0u, p, n));
+                uint32_t mask = e->spiram_alias_64k ? 0xFFFFu : 0x1FFFFu;
+                for (uint16_t i = 0; i < n; ++i) e->spiram[(a + i) & mask] = p[i];
+                e->spiram_wr_count++;
+                uint8_t rsp[2] = { BL6_TICK_MAGIC, 0u };
+                un_boot6_feed(&e->host, rsp, sizeof(rsp));
+            } else if (op == BL6_OP_SPIRAM_READ) {
+                uint32_t a = (uint32_t)buf[pos] | ((uint32_t)buf[pos + 1] << 8) | ((uint32_t)buf[pos + 2] << 16);
+                pos += 3;
+                uint16_t n = rd16(buf + pos); pos += 2;
+                assert(n <= 512u);
+                uint8_t rsp[516];
+                rsp[0] = BL6_TICK_MAGIC;
+                rsp[1] = 0u;
+                uint32_t mask = e->spiram_alias_64k ? 0xFFFFu : 0x1FFFFu;
+                for (uint16_t i = 0; i < n; ++i) rsp[2u + i] = e->spiram[(a + i) & mask];
+                wr16(rsp + 2u + n, un_boot6_crc16(0u, rsp + 2u, n));
+                e->spiram_rd_count++;
+                un_boot6_feed(&e->host, rsp, (size_t)(2u + n + 2u));
+            } else if (op == BL6_OP_FLASH_SPIRAM) {
+                uint32_t a = (uint32_t)buf[pos] | ((uint32_t)buf[pos + 1] << 8) | ((uint32_t)buf[pos + 2] << 16);
+                pos += 3;
+                uint8_t np = buf[pos++];
+                assert(np >= 1u && np <= BL6_MAX_FLASH_PAGES);
+                for (uint32_t i = 0; i < (uint32_t)np * 256u; ++i) {
+                    e->app_flash[i] = e->spiram[(a + i) & 0x1FFFFu];
+                }
+                e->flash_spiram_count++;
+                uint8_t rsp[2] = { BL6_TICK_MAGIC, 0u };
+                un_boot6_feed(&e->host, rsp, sizeof(rsp));
+            } else if (op == BL6_OP_SPIRAM_BLIT) {
+                uint32_t a = (uint32_t)buf[pos] | ((uint32_t)buf[pos + 1] << 8) | ((uint32_t)buf[pos + 2] << 16);
+                pos += 3;
+                uint16_t dst = rd16(buf + pos); pos += 2;
+                uint16_t n = rd16(buf + pos); pos += 2;
+                assert(dst >= BL6_RAM_WRITE_LO && (uint32_t)dst + n <= BL6_RAM_WRITE_HI);
+                for (uint16_t i = 0; i < n; ++i) e->sram[dst + i] = e->spiram[(a + i) & 0x1FFFFu];
+                e->spiram_blit_count++;
+            } else if (op == BL6_OP_BOOT_APP) {
+                uint8_t rsp[2] = { BL6_TICK_MAGIC, 0u };
+                un_boot6_feed(&e->host, rsp, sizeof(rsp));
+                return;
             } else {
                 assert(0 && "unexpected opcode");
             }
@@ -141,7 +236,7 @@ static void run_avr_burst(CompactEnv *e)
 
 static void send_tick(CompactEnv *e, uint16_t joy)
 {
-    uint8_t tick[BL6_TICK_LEN] = { BL6_TICK_MAGIC, BL6_FLAG_SD_OK,
+    uint8_t tick[BL6_TICK_LEN] = { BL6_TICK_MAGIC, (uint8_t)(BL6_FLAG_SD_OK | e->avr_extra_flags),
                                    (uint8_t)(joy & 0xFFu), (uint8_t)(joy >> 8), 0, 0, 0, 0 };
     un_boot6_feed(&e->host, tick, sizeof(tick));
     run_avr_burst(e);
@@ -379,8 +474,148 @@ int main(void)
     /* Still reconciled as OK across all pages! */
     assert(env.host.online[0].local_idx == BL6_LOCAL_IDX_OTHER_PAGE && env.host.online[0].update_avail == 0u);
 
+    /* =====================================================================
+     * 6. SPI-RAM-Integral BL6 Verification:
+     *    (a) Non-destructive 128 KiB probe + 64 KiB alias reject + BJOK readback
+     *    (b) Warm-boot SPI RAM .UZE + icon cache (0 SD reads!) + OP_SPIRAM_BLIT
+     *    (c) Automatic cache invalidation on SD VBR swap
+     *    (d) Atomic Download -> SPI RAM -> CRC-32 abort (flash untouched!) & commit via OP_FLASH_SPIRAM
+     *    (e) Hands-free POST /bl -> BJMB v1 @ 0x1A000 (bit-exact with bj_mailbox.h)
+     * ===================================================================== */
+    io.lan_poll = c_lan_poll;
+    io.lan_read = c_lan_read;
+    io.lan_finish = c_lan_finish;
+
+    /* 6a. 64 KiB aliased chip must be rejected (spiram_ok == 0) */
+    env.avr_extra_flags = BL6_FLAG_SPIRAM;
+    env.spiram_alias_64k = 1u;
+    un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+    un_boot6_feed(&env.host, probe, sizeof(probe));
+    env.tx_len = 0;
+    send_tick(&env, 0u);
+    assert(env.host.spiram_probed == 1u && env.host.spiram_ok == 0u);
+
+    /* 6b. Real 128 KiB SPI RAM: non-destructive probe preserves probe bytes + reads BJOK @ 0x1A000 */
+    env.spiram_alias_64k = 0u;
+    memset(env.spiram, 0, sizeof(env.spiram));
+    env.spiram[BL6_SPIRAM_PROBE_LO] = 0x37u;
+    env.spiram[BL6_SPIRAM_PROBE_HI] = 0xC2u;
+    uint8_t bjok[16];
+    memset(bjok, 0, sizeof(bjok));
+    memcpy(bjok, "BJOK", 4u);
+    bjok[4] = 1u; bjok[5] = 0u;
+    wr16(bjok + 6u, 0x6000u);
+    wr32(bjok + 8u, 0xCAFEBABEu);
+    wr32(bjok + 12u, un_boot6_crc32_update(0xFFFFFFFFu, bjok, 12u) ^ 0xFFFFFFFFu);
+    memcpy(env.spiram + BL6_SPIRAM_BJMB_BASE, bjok, 16u);
+
+    env.sd_data_reads = 0u;
+    env.spiram_blit_count = 0u;
+    un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+    un_boot6_feed(&env.host, probe, sizeof(probe));
+    env.tx_len = 0;
+    send_tick(&env, 0u);
+    assert(env.host.spiram_ok == 1u);
+    assert(env.spiram[BL6_SPIRAM_PROBE_LO] == 0x37u && env.spiram[BL6_SPIRAM_PROBE_HI] == 0xC2u);
+    assert(env.host.bjmb_status == 1u);
+    assert(env.host.sp_cache_misses == 1u && env.host.sp_cache_hits == 0u);
+    /* Populate all 15 visible rows into SPI RAM cache (and verify OP_SPIRAM_BLIT for icon_buf!) */
+    for (int t = 0; t < 24; ++t) send_tick(&env, 0u);
+    assert(env.host.sp_cache_misses == 15u);
+    assert(env.sd_data_reads == 15u);
+    assert(env.spiram_blit_count >= 1u);
+    assert(env.sram[BL6_ADDR_ICON_BUF] == 0xFFu); /* Blitted straight from SPI RAM! */
+
+    /* 6c. Simulated AVR reset -> warm boot hits SPI RAM cache with ZERO SD .UZE header reads! */
+    env.sd_data_reads = 0u;
+    env.spiram_blit_count = 0u;
+    memset(env.sram, 0, sizeof(env.sram));
+    un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+    un_boot6_feed(&env.host, probe, sizeof(probe));
+    env.tx_len = 0;
+    send_tick(&env, 0u);
+    for (int t = 0; t < 24; ++t) send_tick(&env, 0u);
+    assert(env.host.spiram_ok == 1u);
+    assert(env.sd_data_reads == 0u); /* ZERO SD data reads on warm boot! */
+    assert(env.host.sp_cache_hits == 15u && env.host.sp_cache_misses == 0u);
+    assert(env.spiram_blit_count >= 1u);
+    assert(env.sram[BL6_ADDR_ICON_BUF] == 0xFFu);
+    vram_row_text(&env.host, 2u, row2);
+    vram_row_text(&env.host, 16u, row16);
+    assert(strstr(row2, "Game 000") != NULL && strstr(row16, "Game 014") != NULL);
+
+    /* 6d. Mutate SD VBR (card swap) -> O(1) vbr_fp16 invalidates warm-boot cache cleanly! */
+    env.sd_img[3] ^= 0x55u;
+    env.sd_data_reads = 0u;
+    un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+    un_boot6_feed(&env.host, probe, sizeof(probe));
+    env.tx_len = 0;
+    send_tick(&env, 0u);
+    assert(env.host.sp_cache_hits == 0u && env.host.sp_cache_misses == 1u && env.sd_data_reads == 1u);
+    env.sd_img[3] ^= 0x55u;
+
+    /* 6e. Hands-free POST /bl -> stages 4,096 B AVR bootloader + signed BJMB v1 @ 0x1A000 */
+    uint8_t fake_bl[4096];
+    for (size_t i = 0; i < sizeof(fake_bl); ++i) fake_bl[i] = (uint8_t)((i * 29u + 7u) & 0xFFu);
+    fake_bl[2] = 0xB0u; fake_bl[3] = 0x07u; fake_bl[4] = 0x10u; fake_bl[5] = 0xADu;
+    fake_bl[6] = 0x60u; fake_bl[7] = 0x00u;
+    uint32_t bl_crc = un_boot6_crc32_update(0xFFFFFFFFu, fake_bl, sizeof(fake_bl)) ^ 0xFFFFFFFFu;
+
+    env.host.lan_push = 1u;
+    memset(&env.pending_lan, 0, sizeof(env.pending_lan));
+    env.pending_lan.size = 4096u;
+    env.pending_lan.crc32 = bl_crc;
+    env.pending_lan.no_boot = 1u;
+    env.pending_lan.is_bl_update = 1u;
+    env.has_lan_req = 1u;
+    env.lan_data = fake_bl;
+    env.lan_size = sizeof(fake_bl);
+    env.lan_finished = 0u;
+    env.lan_ok = 0u;
+    for (int t = 0; t < 10 && !env.lan_finished; ++t) send_tick(&env, 0u);
+    assert(env.lan_finished == 1u && env.lan_ok == 1u);
+    assert(env.host.bjmb_status == 3u);
+    const uint8_t *mb = env.spiram + BL6_SPIRAM_BJMB_BASE;
+    assert(memcmp(mb, "BJMB", 4u) == 0 && mb[4] == 1u && mb[5] == 0x05u);
+    assert(rd16(mb + 6u) == 4096u);
+    assert(rd32(mb + 8u) == bl_crc && rd32(mb + 12u) == ~bl_crc);
+    assert(rd32(mb + 28u) == (un_boot6_crc32_update(0xFFFFFFFFu, mb, 28u) ^ 0xFFFFFFFFu));
+    assert(memcmp(mb + 32u, fake_bl, 4096u) == 0);
+
+    /* 6f. Atomic Download -> SPI RAM -> CRC-32 mismatch aborts WITHOUT touching app_flash! */
+    uint8_t atomic_uze[512u + 1024u];
+    memset(atomic_uze, 0, sizeof(atomic_uze));
+    memcpy(atomic_uze, "UZEBOX", 6u);
+    wr32(atomic_uze + 8u, 1024u);
+    for (size_t i = 0; i < 1024u; ++i) atomic_uze[512u + i] = (uint8_t)((i * 17u + 3u) & 0xFFu);
+    uint32_t uze_crc = un_boot6_crc32_update(0xFFFFFFFFu, atomic_uze, sizeof(atomic_uze)) ^ 0xFFFFFFFFu;
+
+    memset(env.app_flash, 0xCCu, sizeof(env.app_flash));
+    env.flash_spiram_count = 0u;
+    memset(&env.pending_lan, 0, sizeof(env.pending_lan));
+    env.pending_lan.size = sizeof(atomic_uze);
+    env.pending_lan.crc32 = uze_crc ^ 0x12345678u; /* Intentional bad CRC-32! */
+    env.has_lan_req = 1u;
+    env.lan_data = atomic_uze;
+    env.lan_size = sizeof(atomic_uze);
+    env.lan_finished = 0u; env.lan_ok = 0u;
+    for (int t = 0; t < 10 && !env.lan_finished; ++t) send_tick(&env, 0u);
+    assert(env.lan_finished == 1u && env.lan_ok == 0u);
+    assert(env.flash_spiram_count == 0u);
+    assert(env.app_flash[0] == 0xCCu && env.app_flash[1023] == 0xCCu); /* Flash 100% untouched! */
+
+    /* 6g. Atomic Download -> SPI RAM -> valid CRC-32 -> OP_FLASH_SPIRAM -> OP_BOOT_APP! */
+    env.pending_lan.crc32 = uze_crc;
+    env.has_lan_req = 1u;
+    env.lan_finished = 0u; env.lan_ok = 0u; env.released = 0u;
+    for (int t = 0; t < 10 && !env.released; ++t) send_tick(&env, 0u);
+    assert(env.lan_finished == 1u && env.lan_ok == 1u);
+    assert(env.flash_spiram_count == 1u);
+    assert(env.released == 1u && env.release_reason == BL6_RELEASE_BOOT_APP);
+    assert(memcmp(env.app_flash, atomic_uze + 512u, 1024u) == 0);
+
     free(env.sd_img);
-    printf("PASS: test_boot6_compact (300 ROMs, 20 B/ROM x 160/page, lazy 15-row cache, multi-page scroll, full-root [NET] OK/UPD, FAT32 dedup; sizeof=%zu B)\n",
+    printf("PASS: test_boot6_compact (300 ROMs, 20 B/ROM x 160/page, lazy 15-row cache, multi-page scroll, full-root [NET] OK/UPD, FAT32 dedup, SPI RAM probe/warm-cache/blit/atomic-flash/BJMB; sizeof=%zu B)\n",
            sizeof(UnBoot6Host));
     return 0;
 }

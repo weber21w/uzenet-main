@@ -31,14 +31,16 @@ with tempfile.TemporaryDirectory(prefix='un-user-ota-') as directory:
             '-DCONFIG_AT_USER_COMMAND_SUPPORT=1','-DCONFIG_AT_USERWKMCU_COMMAND_SUPPORT=1',
             *(['-DCONFIG_AT_OTA_SUPPORT=1'] if ota else []),
             *(['-DCONFIG_UN_COPROC=1'] if coproc else []),str(path)],text=True)
-    on=preprocess(updated,True);off=preprocess(updated,False)
+    on=preprocess(updated,True);off=preprocess(updated,False);cp=preprocess(updated,True,coproc=True)
     for token in ('at_setup_cmd_userota','esp_https_ota','_http_event_handler',
                   's_user_ota_total_size','"+USEROTA"','un_user_ota_timeout_ms',
                   'un_user_ota_net_guard','timeout_ms'):
         assert token in on and token not in off,token
+    assert 'at_setup_cmd_userota' in cp and 'un_user_ota_exec' in cp and 'un_user_ota_net_guard' in cp
+    assert 'esp_https_ota' not in cp and '_http_event_handler' not in cp
     for token in ('"+USERRAM"','"+USERWKMCUCFG"','"+USERMCUSLEEP"','at_setup_cmd_userram','at_setup_cmd_usermcusleep'):
         assert token in on and token in off,token
     ci_std=preprocess(ci_upd,True,coproc=False);ci_cp=preprocess(ci_upd,True,coproc=True)
     assert '"+CIUPDATE"' in ci_std and 'esp_at_ota_cmd_regist' in ci_std
     assert '"+CIUPDATE"' not in ci_cp and 'esp_at_ota_cmd_regist' in ci_cp and 'return true;' in ci_cp
-print('PASS: actual SDK USEROTA follows OTA switch with 20s timeout + TCP_WND guard hooks; AT+CIUPDATE elided on --coproc')
+print('PASS: actual SDK USEROTA follows OTA switch with 20s timeout + TCP_WND guard hooks (lean un_user_ota_exec on --coproc); AT+CIUPDATE elided on --coproc')

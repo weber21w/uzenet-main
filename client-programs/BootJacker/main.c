@@ -1,12 +1,14 @@
 #include <stdbool.h>
 #include <avr/io.h>
 #include <avr/pgmspace.h>
+#include <avr/wdt.h>
 #include <util/atomic.h>
 #include <string.h>
 #include <uzebox.h>
 #include <spiram.h>
 #include <bootlib.h>
 #include "bootjacker.h"
+#include "bj_mailbox.h"
 #include "source.h"
 #include "payload5_meta.h"
 #include "payload6_meta.h"
@@ -24,6 +26,8 @@ static uint8_t sector[512];
 static void check_untool(void) {
     uint8_t h[8];
     /* SpiRamInit's presence test writes across the chip: set up the bus only. */
+    PORTD |= _BV(PD6);
+    DDRD  |= _BV(PD6);
     SPCR = _BV(SPE) | _BV(MSTR);
     SPSR = _BV(SPI2X);
     DDRB |= _BV(PB7) | _BV(PB5);
@@ -33,6 +37,12 @@ static void check_untool(void) {
     from_untool = h[0] == 'E' && h[1] == 'S' && h[2] == 'P' && h[3] == 'T' &&
                   (h[4] & 15) == 2 && h[5] == UNTOOL_RETURN_ACTION &&
                   (uint8_t)(h[6] ^ h[7]) == 0xff;
+}
+
+static void wdt_reboot(void) {
+    cli();
+    wdt_enable(WDTO_15MS);
+    for (;;) {}
 }
 
 /* Loads UN_TOOL.UZE through the installed V5/V6 loader; returns only on error. */
@@ -167,11 +177,24 @@ static void choose_source(void) {
 }
 
 int main(void) {
-    uint8_t result;
+    uint8_t result, mb_res;
     SetTileTable(font);
     SetFontTilesIndex(0);
     check_untool();
-    choose_source();
+    compact_begin(PSTR("CHECKING SPI RAM MAILBOX"));
+    mb_res = bj_source_spiram();
+    compact_end();
+    if (mb_res == BJ_NO_FILE) {
+        choose_source();
+    } else if (mb_res != BJ_OK) {
+        bj_mailbox_write_result(mb_res, 0);
+        ClearVram();
+        Print(2, 2, PSTR("UZEBOX BOOTJACKER"));
+        Print(2, 5, PSTR("SOURCE: SPI RAM MAILBOX"));
+        Print(2, 8, PSTR("SPI RAM MAILBOX REJECTED"));
+        status(mb_res);
+        finish(1);
+    }
     compact_begin(PSTR("CHECKING SOURCE AND HARDWARE"));
     result = bj_preflight();
     compact_end();
@@ -179,7 +202,8 @@ int main(void) {
     Print(2, 2, PSTR("UZEBOX BOOTJACKER"));
     Print(2, 4, PSTR("TARGET VERSION:"));
     PrintHexInt(18, 4, bj_target_version);
-    Print(2, 5, bj_from_sd ? PSTR("SOURCE: SD BOOTLOADER.HEX") : PSTR("SOURCE: BUILT-IN"));
+    Print(2, 5, bj_source_kind == BJ_SRC_SPIRAM ? PSTR("SOURCE: SPI RAM MAILBOX")
+                : (bj_from_sd ? PSTR("SOURCE: SD BOOTLOADER.HEX") : PSTR("SOURCE: BUILT-IN")));
     if (bj_report.api_version) {
         Print(2, 6, PSTR("INSTALLED VERSION:"));
         PrintHexInt(21, 6, bj_report.api_version);
@@ -209,32 +233,66 @@ int main(void) {
         Print(2, 20, PSTR("BOOTJACKER KNOWS IN ITS LAST PAGE"));
         Print(2, 22, PSTR("USE ISP FOR THIS CUSTOM BUILD"));
     }
-    if (result != BJ_OK) finish(1);
+    if (result != BJ_OK) {
+        if (bj_source_kind == BJ_SRC_SPIRAM) {
+            bj_mailbox_write_result(result, bj_report.installed_crc);
+            if (result == BJ_ALREADY) {
+                if ((bj_mb_flags & BJ_MB_FLAG_RETURN_UNTOOL) && from_untool) return_to_untool();
+                if (bj_mb_flags & BJ_MB_FLAG_REBOOT_MENU) { WaitVsync(15); wdt_reboot(); }
+            }
+        }
+        finish(1);
+    }
     Print(2, 17, PSTR("POWER LOSS MAY REQUIRE ISP REPAIR"));
     Print(2, 18, PSTR("VIDEO WILL STOP DURING FLASHING"));
-    Print(2, 20, PSTR("RELEASE ALL BUTTONS, THEN HOLD"));
-    Print(2, 21, PSTR("START + A FOR 3 SECONDS TO WRITE"));
-    if (from_untool) Print(2, 23, PSTR("B: BACK TO UN_TOOL (NO CHANGES)"));
-    while (ReadJoypad(0)) WaitVsync(1);
-    {
-        uint16_t held = 0;
-        while (held < 180) {
-            uint16_t pad;
+    if (bj_source_kind == BJ_SRC_SPIRAM && (bj_mb_flags & BJ_MB_FLAG_AUTO_WRITE)) {
+        uint8_t wait;
+        Print(2, 20, PSTR("AUTO-WRITING FROM SPI RAM MAILBOX"));
+        Print(2, 21, PSTR("HOLD B NOW TO ABORT"));
+        for (wait = 0; wait < 30; ++wait) {
             WaitVsync(1);
-            pad = ReadJoypad(0);
-            if (pad == (BTN_START | BTN_A)) ++held;
-            else held = 0;
-            if (back_pressed(pad)) {
-                while (ReadJoypad(0)) WaitVsync(1);
-                return_to_untool();
+            if (ReadJoypad(0) & BTN_B) {
+                bj_mailbox_write_result(BJ_CHANGED, bj_report.installed_crc);
+                Print(2, 23, PSTR("ABORTED - NO CHANGES MADE"));
+                finish(1);
+            }
+        }
+    } else {
+        Print(2, 20, PSTR("RELEASE ALL BUTTONS, THEN HOLD"));
+        Print(2, 21, PSTR("START + A FOR 3 SECONDS TO WRITE"));
+        if (from_untool) Print(2, 23, PSTR("B: BACK TO UN_TOOL (NO CHANGES)"));
+        while (ReadJoypad(0)) WaitVsync(1);
+        {
+            uint16_t held = 0;
+            while (held < 180) {
+                uint16_t pad;
+                WaitVsync(1);
+                pad = ReadJoypad(0);
+                if (pad == (BTN_START | BTN_A)) ++held;
+                else held = 0;
+                if (back_pressed(pad)) {
+                    while (ReadJoypad(0)) WaitVsync(1);
+                    return_to_untool();
+                }
             }
         }
     }
     compact_begin(PSTR("VALIDATING BEFORE WRITE"));
     result = bj_install();
     compact_end();
+    if (bj_source_kind == BJ_SRC_SPIRAM) {
+        bj_mailbox_write_result(result, (result == BJ_OK || result == BJ_ALREADY) ? bj_target_crc : bj_report.installed_crc);
+    }
     if (result == BJ_OK || result == BJ_ALREADY) {
         Print(2, 8, PSTR("ALL 4096 BYTES VERIFIED"));
+        if (bj_source_kind == BJ_SRC_SPIRAM && (bj_mb_flags & BJ_MB_FLAG_RETURN_UNTOOL) && from_untool) {
+            return_to_untool();
+        }
+        if (bj_source_kind == BJ_SRC_SPIRAM && (bj_mb_flags & BJ_MB_FLAG_REBOOT_MENU)) {
+            Print(2, 10, PSTR("REBOOTING INTO NEW BOOTLOADER..."));
+            WaitVsync(15);
+            wdt_reboot();
+        }
         Print(2, 10, PSTR("SWITCH POWER OFF"));
         Print(2, 12, PSTR("HOLD A WHILE SWITCHING POWER ON"));
         Print(2, 14, PSTR("TO ENTER THE BOOTLOADER MENU"));

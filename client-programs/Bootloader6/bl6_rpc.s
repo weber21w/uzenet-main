@@ -29,13 +29,15 @@ BL6_RPC_Loop:
 	rcall thin_vsync_joy            ; WaitVsync + ReadJoypad32 + ReadKeyboard
 	movw  r16,     r24
 
-	; Update mouse_present (bit 1) from joy_hi bit 7 (P1 mouse); advertise PA7 flow-pause (bit 4)
+	; Update mouse_present (bit 1) from joy_hi bit 7 (P1 mouse); advertise PA7 flow, fast prog, SPI RAM RPC
 	sbrc  r17,     7
 	sbi   BL6_FLAGS_IO, 1
 	in    r24,     BL6_FLAGS_IO
 	andi  r24,     0x0F
 #if BL_UART == 0
-	ori   r24,     0x30             ; BL6_FLAG_PA7_FLOW | BL6_FLAG_FAST_PROG (<=37us blank_prog blind)
+	ori   r24,     0x70             ; BL6_FLAG_PA7_FLOW | BL6_FLAG_FAST_PROG | BL6_FLAG_SPIRAM
+#else
+	ori   r24,     0x40             ; BL6_FLAG_SPIRAM
 #endif
 
 	; Transmit 8-byte TICK: [0xB6][flags][joy_lo][joy_hi][ext_lo][ext_hi][audio_rd_pair][kb_scan]
@@ -55,7 +57,7 @@ rpc_cmd_loop:
 	rcall bl6_uart_rx
 	tst   r24
 	breq  BL6_RPC_Loop              ; 0x00: OP_END_FRAME
-	cpi   r24,     11
+	cpi   r24,     15
 	brsh  rpc_bad_op
 	ldi   ZL,      lo8(pm(rpc_jump_table - 2))
 	ldi   ZH,      hi8(pm(rpc_jump_table - 2))
@@ -79,6 +81,10 @@ rpc_jump_table:
 	rjmp  op_boot_sd                ; 0x08: OP_BOOT_SD
 	rjmp  op_boot_app               ; 0x09: OP_BOOT_APP
 	rjmp  op_set_baud               ; 0x0A: OP_SET_BAUD
+	rjmp  op_spiram_write           ; 0x0B: OP_SPIRAM_WRITE
+	rjmp  op_spiram_read            ; 0x0C: OP_SPIRAM_READ
+	rjmp  op_flash_spiram           ; 0x0D: OP_FLASH_SPIRAM
+	rjmp  op_spiram_blit            ; 0x0E: OP_SPIRAM_BLIT
 
 
 ; 0x01 OP_MEM_WRITE: addr:u16 LE, len:u16 LE, data[len]
@@ -153,17 +159,14 @@ op_sd_read:
 	tst   r24
 	brne  2f
 	rcall rpc_x_secbuf
-	clr   r24
-	clr   r25
+	clr   r18
+	clr   r19
 1:
-	ld    r22,     X+
-	movw  r18,     r24
-	mov   r24,     r22
-	rcall bl6_uart_tx
-	movw  r24,     r18
-	rcall SD_CRC16_Byte
+	ld    r24,     X+
+	rcall rpc_tx_crc_byte
 	cpi   XH,      hi8(res_sd_sector + 512)
 	brne  1b
+	movw  r24,     r18
 	rjmp  rpc_tx_pair               ; CRC16 LE (r24, r25)
 2:
 	ret
@@ -175,12 +178,10 @@ op_sd_write:
 	rcall bl6_uart_rx
 	mov   r17,     r24
 sd_write_batch:
-	ldi   r18,     hi8(res_sd_sector + 512)
-	rcall rpc_rx_buf_crc
-	brts  1f
-	ldi   r24,     0xFE
-	rjmp  rpc_tx_status
-1:
+	clr   YL
+	ldi   YH,      2                ; 512 bytes
+	rcall rpc_rx_buf_crc_y
+	brtc  rpc_tx_crc_err
 	rcall rpc_prep_sd_struct
 	rcall rpc_load_lba
 	rcall SD_Write_Sector
@@ -197,13 +198,18 @@ sd_write_batch:
 2:
 	ret
 
+rpc_tx_crc_err:
+	ldi   r24,     0xFE
+	rjmp  rpc_tx_status
+
 
 ; 0x06 OP_FLASH_PAGE: page:u8, data[256], crc16:u16 LE -> [0xB6][rc]
 op_flash_page:
 	rcall bl6_uart_rx
 	mov   r16,     r24
-	ldi   r18,     hi8(res_sd_sector + 256)
-	rcall rpc_rx_buf_crc
+	clr   YL
+	ldi   YH,      1                ; 256 bytes
+	rcall rpc_rx_buf_crc_y
 	clr   r24
 	brtc  1f
 	cpi   r16,     240
@@ -271,6 +277,112 @@ op_boot_app:
 op_set_baud:
 	rcall bl6_uart_rx
 	rjmp  bl6_set_baud
+
+
+; 0x0B OP_SPIRAM_WRITE: addr24 LE, len:u16 LE (1..512), data[len], crc16 LE -> [0xB6][rc]
+op_spiram_write:
+	rcall rpc_rx_addr24             ; r13:r11:r10 = addr24
+	rcall bl6_uart_rx16
+	movw  YL,      r24
+	sbiw  YL,      1
+	cpi   YH,      2                ; valid iff 1 <= len <= 512
+	brsh  rpc_tx_crc_err
+	adiw  YL,      1
+	rcall rpc_rx_buf_crc_y          ; reads Y bytes into res_sd_sector + checks CRC16 -> T
+	brtc  rpc_tx_crc_err
+	movw  YL,      XL               ; X == res_sd_sector + len
+	subi  YH,      hi8(res_sd_sector) ; Y = len (1..512)
+	rcall spiram_open_wr
+	rcall rpc_x_secbuf
+1:
+	ld    r24,     X+
+	rcall spiram_xfer
+	sbiw  YL,      1
+	brne  1b
+	rcall spiram_end
+	clr   r24
+	rjmp  rpc_tx_status
+
+
+; 0x0C OP_SPIRAM_READ: addr24 LE, len:u16 LE (0..65535) -> [0xB6][0][data[len]][crc16 LE]
+op_spiram_read:
+	rcall rpc_rx_addr24
+	rcall bl6_uart_rx16
+	movw  YL,      r24
+	clr   r24
+	rcall rpc_tx_status
+	rcall spiram_open_rd
+	clr   r18
+	clr   r19
+1:
+	sbiw  YL,      1
+	brcs  2f
+	rcall spiram_xfer_0
+	rcall rpc_tx_crc_byte
+	rjmp  1b
+2:
+	rcall spiram_end
+	movw  r24,     r18
+	rjmp  rpc_tx_pair
+
+
+; 0x0D OP_FLASH_SPIRAM: addr24 LE, num_pages:u8 (1..240) -> [0xB6][rc] (0=OK, 1=err)
+op_flash_spiram:
+	rcall rpc_rx_addr24
+	rcall bl6_uart_rx
+	mov   r12,     r24              ; Total pages (1..240)
+	tst   r24
+	breq  flash_sp_err
+	cpi   r24,     241              ; Strictly protect 0xF000..0xFFFF bootloader!
+	brsh  flash_sp_err
+	ldi   r24,     1
+	sts   ui_ctrl + 4, r24          ; Switch to fast 8-line blank progress bar
+	sts   ui_ctrl + 5, r1
+	rcall spiram_open_rd
+	clr   r16                       ; Current page = 0
+1:
+	rcall rpc_x_secbuf
+2:
+	rcall spiram_xfer_0
+	st    X+,      r24
+	tst   XL                        ; 256 bytes: 0x0E00 -> 0x0F00
+	brne  2b
+	ldi   r24,     lo8(res_sd_sector)
+	ldi   r25,     hi8(res_sd_sector)
+	mov   r22,     r16
+	rcall Prog_Page                 ; Hardware delta-compare + erase/write + verify
+	tst   r24
+	breq  3f
+	inc   r16
+	rcall prog_draw_bar             ; Updates ui_ctrl[5] (0..255 px)
+	cp    r16,     r12
+	brne  1b
+	rcall spiram_end
+	clr   r24
+	rjmp  rpc_tx_status
+3:
+	rcall spiram_end
+flash_sp_err:
+	ldi   r24,     1
+	rjmp  rpc_tx_status
+
+
+; 0x0E OP_SPIRAM_BLIT: spi_addr24 LE, sram_addr:u16 LE, len:u16 LE (fire-and-forget)
+op_spiram_blit:
+	rcall rpc_rx_addr24
+	rcall rpc_rx_addr_len           ; X = sram_addr, Y = len, T = bounds_ok
+	brtc  2f
+	rcall spiram_open_rd
+1:
+	sbiw  YL,      1
+	brcs  3f
+	rcall spiram_xfer_0
+	st    X+,      r24
+	rjmp  1b
+3:
+	rjmp  spiram_end
+2:
+	ret
 
 
 ; ==================================================================
@@ -376,6 +488,21 @@ rpc_prep_sd_struct:
 	std   Z + 2,   r18
 	ret
 
+rpc_tx_crc_byte:
+	mov   r22,     r24
+	rcall bl6_uart_tx
+	movw  r24,     r18
+	rcall SD_CRC16_Byte
+	movw  r18,     r24
+	ret
+
+rpc_rx_addr24:
+	rcall bl6_uart_rx16
+	movw  r10,     r24              ; r10 = lo, r11 = mid
+	rcall bl6_uart_rx
+	mov   r13,     r24              ; r13 = hi (bank)
+	ret
+
 rpc_rx_lba:
 	rcall bl6_uart_rx16
 	movw  r10,     r24
@@ -386,7 +513,7 @@ rpc_load_lba:
 	movw  r22,     r12
 	ret
 
-rpc_rx_buf_crc:
+rpc_rx_buf_crc_y:
 	rcall rpc_x_secbuf
 	clr   r20
 	clr   r21
@@ -397,7 +524,7 @@ rpc_rx_buf_crc:
 	movw  r24,     r20
 	rcall SD_CRC16_Byte
 	movw  r20,     r24
-	cp    XH,      r18
+	sbiw  YL,      1
 	brne  1b
 	rcall bl6_uart_rx16
 	clt

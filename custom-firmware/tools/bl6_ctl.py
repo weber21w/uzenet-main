@@ -225,6 +225,37 @@ def http_req(host: str, port: int, path: str, method: str = "GET",
         raise RuntimeError(f"HTTP {e.code} {e.reason}: {body}") from None
 
 
+def load_boot_image_4k(path: Path) -> bytes:
+    """Load a 4,096-byte ATmega644 boot-section image (0xF000..0xFFFF) from .bin or Intel .hex."""
+    raw = path.read_bytes()
+    if path.suffix.lower() != ".hex" and len(raw) == 4096:
+        img = raw
+    else:
+        buf = bytearray([0xFF] * 4096)
+        upper = 0
+        for line in raw.decode("ascii").splitlines():
+            line = line.strip()
+            if not line or not line.startswith(":"):
+                continue
+            b = bytes.fromhex(line[1:])
+            cnt, addr, rtype = b[0], (b[1] << 8) | b[2], b[3]
+            if rtype == 0x00:
+                for i in range(cnt):
+                    a = upper + addr + i
+                    if 0xF000 <= a < 0x10000:
+                        buf[a - 0xF000] = b[4 + i]
+            elif rtype == 0x02:
+                upper = ((b[4] << 8) | b[5]) << 4
+            elif rtype == 0x04:
+                upper = ((b[4] << 8) | b[5]) << 16
+            elif rtype == 0x01:
+                break
+        img = bytes(buf)
+    if len(img) != 4096 or img[2:6] != bytes.fromhex("b0 07 10 ad"):
+        raise RuntimeError(f"Invalid 4 KiB BL5/BL6 image in {path}")
+    return img
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="BL6 LAN remote control, screenshot, log, and test CLI")
     ap.add_argument("--host", default=os.environ.get("BL6_HOST", "192.168.0.11"))
@@ -263,6 +294,12 @@ def main() -> int:
     p_buf = sub.add_parser("buf", help="Query or set runtime lwIP TCP_WND & OTA timeout (/buf)")
     p_buf.add_argument("profile", nargs="?", default="", help="default|heap|fast or exact window bytes (1440..8640)")
     p_buf.add_argument("--ota-ms", type=int, default=0, help="AT+USEROTA read timeout in ms (5000..60000)")
+
+    p_bl = sub.add_parser("bl-update", help="Hands-free AVR bootloader OTA via SPI RAM BJMB (/bl)")
+    p_bl.add_argument("image", help="4 KiB raw .bin or Intel .hex (e.g. thin-fit.hex)")
+    p_bl.add_argument("--bootjacker", default="", help="Optional BJTOV5.UZE to push via /p immediately after staging")
+    p_bl.add_argument("--boot-sd", action="store_true", help="Auto-boot BJTOV5.UZE from SD after staging")
+    p_bl.add_argument("--wait-reboot", type=float, default=25.0, help="Seconds to wait for reboot into new BL6")
 
     args = ap.parse_args()
 
@@ -348,6 +385,36 @@ def main() -> int:
         path = "/buf?" + urllib.parse.urlencode(params) if params else "/buf"
         raw = http_req(args.host, args.port, path)
         print(json.dumps(json.loads(raw.decode("utf-8")), indent=2))
+        return 0
+    if args.cmd == "bl-update":
+        img = load_boot_image_4k(Path(args.image))
+        crc = f"{zlib.crc32(img) & 0xFFFFFFFF:08X}"
+        path = "/bl?boot=1" if args.boot_sd else "/bl"
+        raw = http_req(
+            args.host, args.port, path, method="POST", data=img,
+            headers={"Content-Type": "application/octet-stream", "C": crc}, timeout=30.0,
+        )
+        print("STAGE:", raw.decode("utf-8").strip())
+        if args.bootjacker:
+            bj_data = Path(args.bootjacker).read_bytes()
+            bj_crc = f"{zlib.crc32(bj_data) & 0xFFFFFFFF:08X}"
+            raw2 = http_req(
+                args.host, args.port, "/p", method="POST", data=bj_data,
+                headers={"Content-Type": "application/octet-stream", "C": bj_crc}, timeout=60.0,
+            )
+            print("LAUNCH BJ:", raw2.decode("utf-8").strip())
+        if args.bootjacker or args.boot_sd:
+            time.sleep(2.5)
+            deadline = time.monotonic() + args.wait_reboot
+            while time.monotonic() < deadline:
+                try:
+                    st = json.loads(http_req(args.host, args.port, "/s", timeout=2.0).decode("utf-8"))
+                    print("REBOOTED:", json.dumps(st))
+                    return 0 if st.get("bj") == 1 else 2
+                except Exception:
+                    time.sleep(0.5)
+            print("TIMEOUT waiting for BootJacker reboot into new BL6", file=sys.stderr)
+            return 1
         return 0
     return 1
 
