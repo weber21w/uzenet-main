@@ -387,6 +387,7 @@ static int ucp_voice_io(void *user, uint8_t opcode,
             *out_opcode = COPROC_RSP_VOICE_STATUS; *out_len = (uint16_t)sizeof(st);
             return 0;
         }
+#if !defined(__XTENSA__) || defined(CONFIG_UN_VOICE_PHONE)
         case COPROC_CMD_VOICE_DTMF: {
             coproc_cmd_voice_dtmf_t cmd;
             coproc_rsp_voice_status_t st;
@@ -400,6 +401,7 @@ static int ucp_voice_io(void *user, uint8_t opcode,
             *out_opcode = COPROC_RSP_VOICE_STATUS; *out_len = (uint16_t)sizeof(st);
             return 0;
         }
+#endif
         case COPROC_CMD_VOICE_STATUS: {
             coproc_rsp_voice_status_t st;
             if (out_cap < sizeof(st)) return -1;
@@ -411,6 +413,7 @@ static int ucp_voice_io(void *user, uint8_t opcode,
             *out_opcode = COPROC_RSP_VOICE_STATUS; *out_len = (uint16_t)sizeof(st);
             return 0;
         }
+#if !defined(__XTENSA__) || defined(CONFIG_UN_VOICE_PHONE)
         case COPROC_CMD_VOICE_DIAL: {
             coproc_rsp_voice_dial_t rsp;
             if (out_cap < sizeof(rsp)) return -1;
@@ -421,6 +424,7 @@ static int ucp_voice_io(void *user, uint8_t opcode,
             *out_opcode = COPROC_RSP_VOICE_DIAL; *out_len = (uint16_t)sizeof(rsp);
             return 0;
         }
+#endif
         case COPROC_CMD_VOICE_TICK: {
             coproc_cmd_voice_tick_t cmd;
             coproc_rsp_voice_tick_t rsp;
