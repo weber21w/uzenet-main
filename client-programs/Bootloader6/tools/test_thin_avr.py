@@ -109,6 +109,9 @@ class AvrSim:
         self.vsync_ticks = 0
         self.rx_polls_since_vsync = 0
         self.stopped_at = None
+        self.mock_joy_vsync = True
+        self.io_read_hook = None
+        self.io_write_hook = None
 
     def _pop_joy(self):
         if self.joy_queue:
@@ -116,6 +119,10 @@ class AvrSim:
         return self.cur_joy
 
     def _read_io(self, io_addr):
+        if self.io_read_hook is not None:
+            v = self.io_read_hook(io_addr)
+            if v is not None:
+                return v
         if io_addr == 0x1E:  # GPIOR0
             # Toggle VSYNC bit 6 periodically when polling probe
             val = self.ram.get(0x3E, 0)
@@ -162,6 +169,8 @@ class AvrSim:
             self.mcucr = val
             return
         self.ram[io_addr + 0x20] = val
+        if self.io_write_hook is not None:
+            self.io_write_hook(io_addr, val)
 
     def _read_mem(self, addr):
         if addr == 0xC0:  # UCSR0A
@@ -206,18 +215,18 @@ class AvrSim:
                 return self.stopped_at
 
             # Model hardware/boundary routines so we test all linked bl6_thin_boot & bl6_rpc code!
-            if self.pc == s['WaitVsync_One']:
+            if self.mock_joy_vsync and self.pc == s['WaitVsync_One']:
                 self.vsync_ticks += 1
                 self.pc = self.stack.pop()
                 continue
-            if self.pc == s['ReadJoypad32']:
+            if self.mock_joy_vsync and self.pc == s['ReadJoypad32']:
                 j, ext = self._pop_joy()
                 self.regs[24], self.regs[25] = j & 0xFF, (j >> 8) & 0xFF
                 self.regs[22], self.regs[23] = ext & 0xFF, (ext >> 8) & 0xFF
                 self.regs[21] = 0
                 self.pc = self.stack.pop()
                 continue
-            if self.pc == s.get('ReadKeyboard'):
+            if self.mock_joy_vsync and self.pc == s.get('ReadKeyboard'):
                 scan = self.kb_queue.pop(0) if getattr(self, 'kb_queue', None) else 0
                 if scan:
                     self.ram[0x3E] = self.ram.get(0x3E, 0) | (1 << 3)
@@ -226,7 +235,7 @@ class AvrSim:
                 self.regs[21] = scan & 0xFF
                 self.pc = self.stack.pop()
                 continue
-            if self.pc == s['ReadJoypad']:
+            if self.mock_joy_vsync and self.pc == s['ReadJoypad']:
                 j, _ = self._pop_joy()
                 self.regs[24], self.regs[25] = j & 0xFF, (j >> 8) & 0xFF
                 self.pc = self.stack.pop()
@@ -422,6 +431,17 @@ class AvrSim:
                 nc = bool(self.regs[r] & 0x80)
                 self.regs[r] = ((self.regs[r] << 1) | int(self.C)) & 0xFF
                 self.C = nc
+                self.Z = self.regs[r] == 0
+            elif op == 'ror':
+                r = reg_idx(args[0])
+                nc = bool(self.regs[r] & 1)
+                self.regs[r] = ((self.regs[r] >> 1) | (0x80 if self.C else 0)) & 0xFF
+                self.C = nc
+                self.Z = self.regs[r] == 0
+            elif op == 'com':
+                r = reg_idx(args[0])
+                self.regs[r] = (~self.regs[r]) & 0xFF
+                self.C = True
                 self.Z = self.regs[r] == 0
             elif op in ('andi', 'ori', 'or', 'and', 'eor'):
                 r = reg_idx(args[0])
@@ -623,8 +643,8 @@ def test_all_rpc_opcodes(sym, ops, rom):
     # Verify AVR TX replies byte-for-byte
     tx = bytes(sim.uart_tx)
     off = 0
-    # Frame 1 TICK (8 bytes): [B6][flags=0x12 mouse|pa7_flow][00][82][0A][85][audio_rd_pair=0x37][kb=0x00]
-    assert tx[off:off + 8] == bytes([0xB6, 0x12, 0x00, 0x82, 0x0A, 0x85, 0x37, 0x00]), f'bad TICK1: {tx[off:off+8]!r}'
+    # Frame 1 TICK (8 bytes): [B6][flags=0x32 mouse|pa7_flow|fast_prog][00][82][0A][85][audio_rd_pair=0x37][kb=0x00]
+    assert tx[off:off + 8] == bytes([0xB6, 0x32, 0x00, 0x82, 0x0A, 0x85, 0x37, 0x00]), f'bad TICK1: {tx[off:off+8]!r}'
     off += 8
     # SD_INIT reply: [B6][00][03]
     assert tx[off:off + 3] == bytes([0xB6, 0x00, 0x03])
@@ -649,8 +669,8 @@ def test_all_rpc_opcodes(sym, ops, rom):
     assert tx[off:off + 9] == bytes([0xB6, 0x00, 0x01, 0xB6, 0x00, 0x00, 0xB6, 0x01, 0x00])
     off += 9
     assert sim.eeprom[0x16] == 0x00
-    # Frame 2 TICK (8 bytes): flags has sd_init_ok (bit 0) + last_op_err (bit 2) + kbd (bit 3) + pa7_flow (bit 4) = 0x1D!
-    assert tx[off:off + 8] == bytes([0xB6, 0x1D, 0x08, 0x00, 0x00, 0x00, 0x37, 0x5A]), f'bad TICK2: {tx[off:off+8]!r}'
+    # Frame 2 TICK (8 bytes): flags has sd_init_ok (0) + last_op_err (2) + kbd (3) + pa7_flow (4) + fast_prog (5) = 0x3D!
+    assert tx[off:off + 8] == bytes([0xB6, 0x3D, 0x08, 0x00, 0x00, 0x00, 0x37, 0x5A]), f'bad TICK2: {tx[off:off+8]!r}'
     off += 8
     # BOOT_APP ACK: [B6][00]
     assert tx[off:off + 2] == bytes([0xB6, 0x00])
@@ -688,10 +708,9 @@ def test_offline_untool_fallback(sym, ops, rom):
     res2 = sim.run('Res_Prog_Uze_Nw', stop_symbols=('APP_0x0000', 'Thin_Show_Error'))
     assert res2 == 'APP_0x0000', f'expected APP_0x0000 after flashing UN_TOOL.UZE, got {res2}'
     assert bytes(sim.app_flash[:1024]) == sec0 + sec1
-    # Verify standalone progress bar populated glyphs 112..114 and painted 100% (32 x 112) on row 11!
-    bar_cells = [sim.ram.get(0x0500 + 11 * 38 + 3 + i, 0) for i in range(32)]
-    assert bar_cells == [112] * 32, f'expected 32 filled progress cells (112), got {bar_cells}'
-    assert sim.ram.get(0x0100 + 128 + 112, 0) == 0xFC, 'standalone bar glyph 112 row 1 missing'
+    # Verify fast 8-line blank progress bar (BL6_VFLAG_BLANK_PROG) reached 100% (255 px)!
+    assert sim.ram.get(0x0970 + 4, 0) == 1, f'expected BL6_VFLAG_BLANK_PROG=1, got {sim.ram.get(0x0970 + 4, 0)}'
+    assert sim.ram.get(0x0970 + 5, 0) == 255, f'expected progress_px=255, got {sim.ram.get(0x0970 + 5, 0)}'
 
     # Case 2: No ESP8266 and NO SD card -> renders "NO SD" error text in VRAM
     sim2 = AvrSim(sym, ops, rom)
@@ -733,8 +752,10 @@ def test_bootld_request_tflag(sym, ops, rom):
 
 
 def test_bar_match_vs_written(sym, ops, rom):
-    # Test 4-sector ROM (8 cells per sector): sectors 0 & 2 match flash, 1 & 3 differ.
+    # Test 4-sector ROM (8 cells per sector) in 38x24 VRAM bar mode (ui_ctrl[4] bit 1 set,
+    # as with a 'B','S' SPI RAM custom loading screen): sectors 0 & 2 match flash, 1 & 3 differ.
     sim = AvrSim(sym, ops, rom)
+    sim.ram[0x0970 + 4] = 2
     uze_hdr = bytearray(512)
     uze_hdr[0:6] = b'UZEBOX'
     uze_hdr[8:12] = (4 * 512).to_bytes(4, 'little')
@@ -748,7 +769,7 @@ def test_bar_match_vs_written(sym, ops, rom):
     res = sim.run('Res_Prog_Uze_Nw', stop_symbols=('APP_0x0000', 'Thin_Show_Error'))
     assert res == 'APP_0x0000', f'expected APP_0x0000, got {res}'
     bar = [sim.ram.get(0x0500 + 11 * 38 + 3 + i, 0) for i in range(32)]
-    has_match = (sim.ram.get(0x0100 + 256 + 111, 0) == 0xA8)
+    has_match = (bar[0] == 111)
     if has_match:
         expected = [111] * 8 + [112] * 8 + [111] * 8 + [112] * 8
         assert bar == expected, f'expected matched/written bar {expected}, got {bar}'
@@ -757,6 +778,7 @@ def test_bar_match_vs_written(sym, ops, rom):
         # Cell 1: sec 2 matched, sec 3 matched -> 111 (MATCH)
         # Cell 2: sec 4 matched, sec 5 written -> sticky 112 (FILL)
         sim2 = AvrSim(sym, ops, rom)
+        sim2.ram[0x0970 + 4] = 2
         hdr2 = bytearray(512)
         hdr2[0:6] = b'UZEBOX'
         hdr2[8:12] = (64 * 512).to_bytes(4, 'little')
@@ -776,6 +798,115 @@ def test_bar_match_vs_written(sym, ops, rom):
         assert bar == [112] * 32, f'BL_BAR_MATCH=0 should draw all 112, got {bar}'
 
 
+def test_joypad_p2_mouse_and_vsync(sym, ops, rom):
+    """Execute real linked ReadJoypad32, ReadKeyboard, and WaitVsync_One instructions."""
+    def run_ctrl(p1_bits, p2_bits, p1_kb_byte=None, p2_kb_byte=None):
+        sim = AvrSim(sym, ops, rom)
+        sim.mock_joy_vsync = False
+        sim.ram[0x22] = 0x7B  # PORTA idle: CLK(PA3)=1, LATCH(PA2)=0
+        sim.ram[0x3E] = 0x00  # GPIOR0 cleared (as BL6_RPC_Loop does)
+        state = {'clk': 1, 'latch': 0, 'idx': 0, 'uzebus_seen': False, 'kb_idx': 0, 'in_kb': False}
+
+        def on_write(io_a, val):
+            if io_a == 0x02:  # PORTA
+                new_latch = (val >> 2) & 1
+                new_clk = (val >> 3) & 1
+                if new_latch and not new_clk:
+                    state['uzebus_seen'] = True
+                    state['in_kb'] = True
+                    state['kb_idx'] = -1  # SEND_END rising edge brings kb_idx to 0
+                if new_latch and not state['latch'] and new_clk:
+                    state['idx'] = 0
+                    state['in_kb'] = False
+                if new_clk and not state['clk']:
+                    if state['in_kb']:
+                        state['kb_idx'] += 1
+                    else:
+                        state['idx'] += 1
+                state['latch'] = new_latch
+                state['clk'] = new_clk
+
+        def on_read(io_a):
+            if io_a == 0x00:  # PINA (active-low for SNES, active-high for Uzebus)
+                if state['in_kb']:
+                    b1 = ((p1_kb_byte >> (7 - state['kb_idx'])) & 1) if (p1_kb_byte is not None and state['kb_idx'] < 8) else 1
+                    b2 = ((p2_kb_byte >> (7 - state['kb_idx'])) & 1) if (p2_kb_byte is not None and state['kb_idx'] < 8) else 1
+                    return (b1 << 0) | (b2 << 1)
+                idx = state['idx']
+                b1 = 0 if (idx < len(p1_bits) and p1_bits[idx]) else 1
+                b2 = 0 if (idx < len(p2_bits) and p2_bits[idx]) else 1
+                return (b1 << 0) | (b2 << 1)
+            return None
+
+        sim.io_write_hook = on_write
+        sim.io_read_hook = on_read
+        res = sim.run('ReadJoypad32', max_steps=100000)
+        assert res == 'RET'
+        res2 = sim.run('ReadKeyboard', max_steps=100000)
+        assert res2 == 'RET'
+        joy = sim.regs[24] | (sim.regs[25] << 8)
+        ext = sim.regs[22] | (sim.regs[23] << 8)
+        kb = sim.regs[21]
+        gpior0 = sim.ram.get(0x3E, 0)
+        return joy, ext, kb, gpior0, state['uzebus_seen']
+
+    def make_snes_bits(lo16, hi16):
+        # Word 1 is shifted LSB-first (bit 0..15); Word 2 is shifted MSB-first (bit 15..0)
+        return [(lo16 >> i) & 1 for i in range(16)] + [(hi16 >> (15 - i)) & 1 for i in range(16)]
+
+    # 1a. P1 joypad idle + P2 Hyperkin mouse moving & left-clicking
+    p1_idle = make_snes_bits(0x0000, 0x0000)
+    p2_mouse = make_snes_bits(0x8200, 0x850A)
+    joy, ext, kb, g0, uz = run_ctrl(p1_idle, p2_mouse)
+    assert joy == 0x8200 and ext == 0x850A and kb == 0
+    assert (g0 & 0x0A) == 0x02, f'expected mouse flag (bit 1) set, kbd clear; g0=0x{g0:02X}'
+    assert not uz, 'Uzebus SEND_END must NOT fire when P2 has a Hyperkin mouse!'
+
+    # 1b. P1 joypad DOWN pressed + P2 Hyperkin mouse still attached
+    p1_down = make_snes_bits(0x0020, 0x0000)
+    joy, ext, kb, g0, uz = run_ctrl(p1_down, p2_mouse)
+    assert joy == 0x0020 and kb == 0
+    assert (g0 & 0x0A) == 0x02, f'P2 mouse flag should remain set during P1 press; g0=0x{g0:02X}'
+    assert not uz, 'Uzebus SEND_END must NOT fire on P2 Hyperkin mouse during P1 press!'
+
+    # 2. P1 SNES mouse + P2 unplugged
+    p1_mouse = make_snes_bits(0x8100, 0x0384)
+    joy, ext, kb, g0, uz = run_ctrl(p1_mouse, make_snes_bits(0, 0))
+    assert joy == 0x8100 and ext == 0x0384 and kb == 0 and not uz
+
+    # 3. P1 joypad + P2 PS/2 keyboard (idle-low = all 1s active-low -> 0xFFFF, scancode 0x5A)
+    p2_kbd = [1] * 32
+    joy, ext, kb, g0, uz = run_ctrl(p1_down, p2_kbd, p2_kb_byte=0x5A)
+    assert joy == 0x0020 and kb == 0x5A and (g0 & 0x08) == 0x08 and uz
+
+    # 4. WaitVsync_One MUST clear a stale GPIOR0.6 bit before waiting for a fresh VSYNC
+    sim_v = AvrSim(sym, ops, rom)
+    sim_v.mock_joy_vsync = False
+    sim_v.ram[0x3E] = 1 << 6  # Pre-set stale VSYNC flag!
+    cleared = [False]
+    polls = [0]
+
+    def on_v_write(io_a, val):
+        if io_a == 0x1E and (val & (1 << 6)) == 0:
+            cleared[0] = True
+
+    def on_v_read(io_a):
+        if io_a == 0x1E:
+            val = sim_v.ram.get(0x3E, 0)
+            if cleared[0]:
+                polls[0] += 1
+                if polls[0] >= 3:
+                    val |= (1 << 6)
+                    sim_v.ram[0x3E] = val
+            return val
+        return None
+
+    sim_v.io_write_hook = on_v_write
+    sim_v.io_read_hook = on_v_read
+    assert sim_v.run('WaitVsync_One', max_steps=1000) == 'RET'
+    assert cleared[0] and polls[0] >= 3, 'WaitVsync_One did not clear stale GPIOR0.6 before waiting!'
+
+
 def main():
     elf = pathlib.Path(sys.argv[1])
     sym, ops, rom = load_elf(elf)
@@ -784,7 +915,8 @@ def main():
     test_offline_untool_fallback(sym, ops, rom)
     test_bootld_request_tflag(sym, ops, rom)
     test_bar_match_vs_written(sym, ops, rom)
-    print('BL6 Thin-Client AVR tests OK: probe/baud switch, all 10 RPC opcodes, bounds/flash/CRC guards, UN_TOOL.UZE fallback, error screens, Bootld_Request, bar match/written')
+    test_joypad_p2_mouse_and_vsync(sym, ops, rom)
+    print('BL6 Thin-Client AVR tests OK: probe/baud switch, all 10 RPC opcodes, bounds/flash/CRC guards, UN_TOOL.UZE fallback, error screens, Bootld_Request, bar match/written, P1+P2 Hyperkin mouse & WaitVsync_One')
 
 
 if __name__ == '__main__':

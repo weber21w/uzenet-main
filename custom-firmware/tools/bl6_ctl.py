@@ -1,0 +1,332 @@
+#!/usr/bin/env python3
+"""Remote inspection, screenshot, debug log, and input-injection CLI for Bootloader 6 (:6060).
+
+Works over LAN with any ESP8266 running BL6 Build #39+ when LAN Push (:6060) is enabled.
+Zero third-party dependencies (uses Python stdlib only, including crisp PNG encoding).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import struct
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import zlib
+from pathlib import Path
+
+CUR_ORD = (0, 1, 2, 3, 4, 5, 17, 6, 12, 7, 13, 8, 14, 9, 15, 10, 16, 11)
+CUR_INV = [0] * 18
+for _i, _p in enumerate(CUR_ORD):
+    CUR_INV[_p] = _i
+
+
+def rgb332_to_rgb888(c: int) -> tuple[int, int, int]:
+    r = ((c & 0x07) * 255) // 7
+    g = (((c >> 3) & 0x07) * 255) // 7
+    b = (((c >> 6) & 0x03) * 255) // 3
+    return r, g, b
+
+
+def load_default_font() -> bytearray:
+    """Extract the exact 1024-byte 6x8 BL6 default font from custom-firmware/src/un_boot6_host.c."""
+    src_path = Path(__file__).resolve().parent.parent / "src" / "un_boot6_host.c"
+    text = src_path.read_text(encoding="utf-8", errors="replace")
+    m = re.search(r"k_bl6_font_128\s*\[\s*7u?\s*\*\s*128u?\s*\]\s*=\s*\{(.*?)\};", text, re.S)
+    if not m:
+        raise RuntimeError(f"Could not parse k_bl6_font_128 from {src_path}")
+    vals = [int(x, 0) for x in re.findall(r"0x[0-9A-Fa-f]+|\d+", m.group(1))]
+    if len(vals) < 7 * 128:
+        raise RuntimeError(f"Short k_bl6_font_128 ({len(vals)} bytes)")
+    font = bytearray(1024)
+    font[: 7 * 128] = bytes(vals[: 7 * 128])
+    m2 = re.search(r"k_box6x8\[\]\s*=\s*\{(.*?)\};", text, re.S)
+    if m2:
+        sym_map = {
+            "BL6_GLYPH_BOX_H": 95, "BL6_GLYPH_BOX_V": 96,
+            "BL6_GLYPH_BOX_TL": 97, "BL6_GLYPH_BOX_TR": 98,
+            "BL6_GLYPH_BOX_BL": 99, "BL6_GLYPH_BOX_BR": 100,
+            "BL6_GLYPH_BOX_LT": 101, "BL6_GLYPH_BOX_RT": 102,
+            "BL6_GLYPH_BOX_TT": 103, "BL6_GLYPH_BOX_BT": 104,
+            "BL6_GLYPH_BOX_X": 105, "BL6_GLYPH_BOX_DH": 106,
+            "BL6_GLYPH_ARROW_R": 107, "BL6_GLYPH_ARROW_L": 108,
+            "BL6_GLYPH_ARROW_U": 109, "BL6_GLYPH_ARROW_D": 110,
+            "BL6_GLYPH_PROG_MATCH": 111, "BL6_GLYPH_BLOCK_FULL": 111,
+            "BL6_GLYPH_PROG_FILL": 112, "BL6_GLYPH_PROG_EMPTY": 113,
+            "BL6_GLYPH_PROG_HALF": 114, "BL6_GLYPH_BLOCK_UP": 115,
+            "BL6_GLYPH_BLOCK_DN": 116,
+        }
+        for sym, rows_s in re.findall(r"\{\s*(BL6_GLYPH_\w+)\s*,\s*\{([^}]+)\}\s*\}", m2.group(1)):
+            g = sym_map.get(sym)
+            if g is not None:
+                rb = [int(x, 0) for x in re.findall(r"0x[0-9A-Fa-f]+|\d+", rows_s)]
+                for r in range(min(8, len(rb))):
+                    font[r * 128 + g] = rb[r] & 0xFF
+    return font
+
+
+def write_png(path: Path, width: int, height: int, rgb_bytes: bytes) -> None:
+    def chunk(tag: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    raw = bytearray()
+    stride = width * 3
+    for y in range(height):
+        raw.append(0)
+        raw.extend(rgb_bytes[y * stride : (y + 1) * stride])
+    png = bytearray(b"\x89PNG\r\n\x1a\n")
+    png.extend(chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)))
+    png.extend(chunk(b"IDAT", zlib.compress(bytes(raw), 6)))
+    png.extend(chunk(b"IEND", b""))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(png)
+
+
+def render_scr_to_png(blob: bytes, out_path: Path, scale: int = 2) -> dict:
+    if len(blob) < 16 or blob[:4] != b"BL6S":
+        raise RuntimeError(f"Invalid /scr header ({len(blob)} bytes)")
+    cols, rows, font_custom, view_mode = blob[4], blob[5], blob[6], blob[7]
+    mx, my = struct.unpack_from("<hh", blob, 8)
+    sel, roms, net, phase = blob[12], blob[13], blob[14], blob[15]
+    off = 16
+    vram_len = cols * rows
+    vram = blob[off : off + vram_len]; off += vram_len
+    pal_fg = blob[off : off + 16]; off += 16
+    pal_bg = blob[off : off + 16]; off += 16
+    lines = rows * 8
+    linecol = blob[off : off + lines]; off += lines
+    ui_ctrl = blob[off : off + 16]; off += 16
+    icon_buf = blob[off : off + 256]; off += 256
+    cur_buf = blob[off : off + 180]; off += 180
+    font = blob[off : off + 1024] if (font_custom and len(blob) >= off + 1024) else load_default_font()
+
+    w, h = cols * 6, lines
+    fb = bytearray(w * h)
+    hl_line = ui_ctrl[2]
+    hl_color = ui_ctrl[3]
+    icon_y = ui_ctrl[0]
+    cur_col = ui_ctrl[1] - 1 if ui_ctrl[1] > 0 else 0
+    cur_y = ui_ctrl[7]
+
+    for y in range(h):
+        lc = hl_color if (hl_line < 192 and hl_line <= y < hl_line + 8) else linecol[y]
+        bg = pal_bg[lc & 0x0F]
+        fg = pal_fg[(lc >> 4) & 0x0F]
+        trow = y >> 3
+        in_row = y & 7
+        base = y * w
+        for c in range(cols):
+            g = vram[trow * cols + c] & 0x7F
+            bits = font[in_row * 128 + g]
+            px = base + c * 6
+            for p in range(6):
+                fb[px + p] = fg if (bits & (0x80 >> p)) else bg
+
+    if icon_y < h:
+        for r in range(16):
+            yy = icon_y + r
+            if yy < h:
+                fb[yy * w + 6 : yy * w + 22] = icon_buf[r * 16 : (r + 1) * 16]
+
+    if cur_y < h:
+        x0 = cur_col * 6
+        for r in range(10):
+            yy = cur_y + r
+            if yy >= h:
+                break
+            row_raw = cur_buf[r * 18 : (r + 1) * 18]
+            for px in range(18):
+                xx = x0 + px
+                if xx < w:
+                    fb[yy * w + xx] = row_raw[CUR_INV[px]]
+
+    sw, sh = w * scale, h * scale
+    rgb = bytearray(sw * sh * 3)
+    pal_lut = [rgb332_to_rgb888(i) for i in range(256)]
+    for y in range(h):
+        row_rgb = bytearray(sw * 3)
+        for x in range(w):
+            r8, g8, b8 = pal_lut[fb[y * w + x]]
+            for sx in range(scale):
+                di = (x * scale + sx) * 3
+                row_rgb[di] = r8
+                row_rgb[di + 1] = g8
+                row_rgb[di + 2] = b8
+        for sy in range(scale):
+            start = (y * scale + sy) * sw * 3
+            rgb[start : start + sw * 3] = row_rgb
+
+    write_png(out_path, sw, sh, bytes(rgb))
+    return {
+        "cols": cols, "rows": rows, "view": view_mode, "phase": phase,
+        "sel": sel, "roms": roms, "net": net, "mouse": [mx, my],
+        "hl_line": hl_line, "cur_y": cur_y, "icon_y": icon_y, "png": str(out_path),
+    }
+
+
+BTN_BITS = {
+    "B": 1 << 0, "Y": 1 << 1, "SELECT": 1 << 2, "SEL": 1 << 2,
+    "START": 1 << 3, "ST": 1 << 3,
+    "UP": 1 << 4, "U": 1 << 4, "DOWN": 1 << 5, "DN": 1 << 5, "D": 1 << 5,
+    "LEFT": 1 << 6, "L": 1 << 6, "RIGHT": 1 << 7, "R": 1 << 7,
+    "A": 1 << 8, "X": 1 << 9,
+    "SL": 1 << 10, "L1": 1 << 10, "SR": 1 << 11, "R1": 1 << 11,
+}
+
+GLYPH_MAP = {
+    95: "-", 96: "|", 97: "+", 98: "+", 99: "+", 100: "+",
+    101: "+", 102: "+", 103: "+", 104: "+", 105: "+", 106: "=",
+    107: ">", 108: "<", 109: "^", 110: "v",
+    111: "#", 112: "#", 113: ".", 114: "=", 115: "^", 116: "v",
+    117: "*", 118: "v", 119: "*", 120: " ", 121: "x",
+    122: "/", 123: "S", 124: "W", 125: "W", 126: "W", 127: "M",
+}
+
+
+def decode_scr_to_txt(blob: bytes) -> str:
+    if len(blob) < 16 or blob[:4] != b"BL6S":
+        raise RuntimeError(f"Invalid /scr header ({len(blob)} bytes)")
+    cols, rows, view_mode = blob[4], blob[5], blob[7]
+    mx, my = struct.unpack_from("<hh", blob, 8)
+    sel, roms, net, phase = blob[12], blob[13], blob[14], blob[15]
+    vram = blob[16 : 16 + cols * rows]
+    ui_ctrl_off = 16 + cols * rows + 32 + rows * 8
+    ui_ctrl = blob[ui_ctrl_off : ui_ctrl_off + 16]
+    hl_row = (ui_ctrl[2] // 8) if ui_ctrl[2] < rows * 8 else -1
+    out = []
+    for r in range(rows):
+        mark = ">" if r == hl_row else " "
+        chars = []
+        for c in range(cols):
+            g = vram[r * cols + c] & 0x7F
+            chars.append(chr(g + 32) if g < 95 else GLYPH_MAP.get(g, "#"))
+        out.append(mark + "".join(chars))
+    out.append(f"--- v={view_mode} ph={phase} sel={sel} roms={roms} net={net} m=({mx},{my}) cy={ui_ctrl[7]} ---")
+    return "\n".join(out) + "\n"
+
+
+def http_req(host: str, port: int, path: str, method: str = "GET",
+             data: bytes | None = None, headers: dict[str, str] | None = None,
+             timeout: float = 5.0) -> bytes:
+    url = f"http://{host}:{port}{path}"
+    hdrs = {"Connection": "close"}
+    if headers:
+        hdrs.update(headers)
+    req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read()
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="BL6 LAN remote control, screenshot, log, and test CLI")
+    ap.add_argument("--host", default=os.environ.get("BL6_HOST", "192.168.0.11"))
+    ap.add_argument("--port", type=int, default=int(os.environ.get("BL6_PORT", "6060")))
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("status", help="Fetch extended BL6 status JSON (/s)")
+    sub.add_parser("txt", help="Print live 38x23 ASCII screen (/txt)")
+    p_log = sub.add_parser("log", help="Fetch live BL6 circular debug log (/log)")
+    p_log.add_argument("--clear", action="store_true")
+
+    p_shot = sub.add_parser("shot", help="Capture pixel-exact PNG screenshot (/scr)")
+    p_shot.add_argument("out", help="Output PNG path")
+    p_shot.add_argument("--scale", type=int, default=2)
+
+    p_press = sub.add_parser("press", help="Inject SNES joypad button(s) (/in)")
+    p_press.add_argument("buttons", help="e.g. UP, DOWN, A, B, X, Y, START, SELECT, L1, R1")
+    p_press.add_argument("--hold", type=int, default=2, help="Frames to hold (1..60)")
+    p_press.add_argument("--wait", type=float, default=0.12, help="Seconds to wait after press")
+
+    p_mouse = sub.add_parser("mouse", help="Move mouse cursor and optionally click (/in)")
+    p_mouse.add_argument("x", type=int)
+    p_mouse.add_argument("y", type=int)
+    p_mouse.add_argument("--click", choices=["L", "R", ""], default="")
+    p_mouse.add_argument("--hold", type=int, default=2)
+    p_mouse.add_argument("--wait", type=float, default=0.12)
+
+    p_push = sub.add_parser("push", help="Push .UZE or file over LAN (/p or /sd)")
+    p_push.add_argument("file")
+    p_push.add_argument("--sd", default="", help="8.3 destination filename on SD root")
+    p_push.add_argument("--no-boot", action="store_true")
+
+    p_wait = sub.add_parser("wait-ready", help="Poll /s until BL6 responds")
+    p_wait.add_argument("--timeout", type=float, default=30.0)
+
+    args = ap.parse_args()
+
+    if args.cmd == "status":
+        raw = http_req(args.host, args.port, "/s")
+        print(json.dumps(json.loads(raw.decode("utf-8")), indent=2))
+        return 0
+    if args.cmd == "txt":
+        blob = http_req(args.host, args.port, "/scr", timeout=8.0)
+        sys.stdout.write(decode_scr_to_txt(blob))
+        return 0
+    if args.cmd == "log":
+        path = "/log?clr=1" if args.clear else "/log"
+        sys.stdout.write(http_req(args.host, args.port, path).decode("utf-8", errors="replace"))
+        return 0
+    if args.cmd == "shot":
+        blob = http_req(args.host, args.port, "/scr", timeout=8.0)
+        info = render_scr_to_png(blob, Path(args.out), scale=args.scale)
+        print(json.dumps(info))
+        return 0
+    if args.cmd == "press":
+        mask = 0
+        for tok in re.split(r"[,+]", args.buttons.strip().upper()):
+            if tok:
+                if tok in BTN_BITS:
+                    mask |= BTN_BITS[tok]
+                else:
+                    mask |= int(tok, 16)
+        q = urllib.parse.urlencode({"m": f"{mask:X}", "n": args.hold})
+        raw = http_req(args.host, args.port, f"/in?{q}")
+        if args.wait > 0:
+            time.sleep(args.wait)
+        print(raw.decode("utf-8").strip())
+        return 0
+    if args.cmd == "mouse":
+        params: dict[str, object] = {"x": args.x, "y": args.y, "n": args.hold}
+        if args.click:
+            params["c"] = args.click
+        q = urllib.parse.urlencode(params)
+        raw = http_req(args.host, args.port, f"/in?{q}")
+        if args.wait > 0:
+            time.sleep(args.wait)
+        print(raw.decode("utf-8").strip())
+        return 0
+    if args.cmd == "push":
+        data = Path(args.file).read_bytes()
+        crc = f"{zlib.crc32(data) & 0xFFFFFFFF:08X}"
+        if args.sd:
+            ep = "/sd" if args.no_boot else "/p"
+            q = urllib.parse.urlencode({"f": args.sd, "boot": "0" if args.no_boot else "1"})
+            path = f"{ep}?{q}"
+        else:
+            path = "/p"
+        raw = http_req(
+            args.host, args.port, path, method="POST", data=data,
+            headers={"Content-Type": "application/octet-stream", "C": crc}, timeout=120.0,
+        )
+        print(raw.decode("utf-8").strip())
+        return 0
+    if args.cmd == "wait-ready":
+        deadline = time.monotonic() + args.timeout
+        while time.monotonic() < deadline:
+            try:
+                raw = http_req(args.host, args.port, "/s", timeout=2.0)
+                print(raw.decode("utf-8").strip())
+                return 0
+            except Exception:
+                time.sleep(0.5)
+        print("TIMEOUT waiting for BL6 :6060/s", file=sys.stderr)
+        return 1
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

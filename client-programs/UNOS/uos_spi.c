@@ -13,9 +13,6 @@ void UosSpiInit(void){
     uos_spi_video_request=0;
     uos_spi_video_active=0;
     uos_spi_busy=0;
-    uos_spi_faults=0;
-    uos_spi_transactions=0;
-    uos_spi_yields=0;
 }
 
 uint8_t UosSpiCanStart(void){
@@ -57,19 +54,18 @@ uint8_t UosSpiTryWrite(uint8_t bank,uint16_t addr,const void *src,uint16_t len){
     return try_write_atomic(bank,addr,src,len);
 }
 
+static void spi_rw(uint8_t wr, uint8_t bank, uint16_t addr, uint8_t *p, uint16_t len) __attribute__((noinline));
 static void spi_rw(uint8_t wr, uint8_t bank, uint16_t addr, uint8_t *p, uint16_t len){
     while(len){
         uint16_t n=len>UOS_SPI_CHUNK_BYTES?UOS_SPI_CHUNK_BYTES:len;
         UosSpiWaitSafe();
-        while(!UosSpiCanStart()) UosSpiWaitSafe();
         uos_spi_busy=1;
-        ++uos_spi_transactions;
         if(wr) SpiRamWriteFrom(bank,addr,p,n);
         else SpiRamReadInto(bank,addr,p,n);
         uos_spi_busy=0;
         { uint16_t next=(uint16_t)(addr+n); if(next<addr) ++bank; addr=next; }
         p+=n; len=(uint16_t)(len-n);
-        if(uos_spi_video_request){ ++uos_spi_yields; UosSpiWaitSafe(); }
+        if(uos_spi_video_request) UosSpiWaitSafe();
     }
 }
 

@@ -48,6 +48,7 @@ ap.add_argument('--coproc',action='store_true',help='Enable opt-in Uzenet coproc
 voice=ap.add_mutually_exclusive_group()
 voice.add_argument('--voice',dest='voice',action='store_true',default=None,help='Enable UzeNet Voice core (CONFIG_UN_VOICE=y; default on --coproc builds)')
 voice.add_argument('--no-voice',dest='voice',action='store_false',help='Disable UzeNet Voice core (CONFIG_UN_VOICE=n)')
+ap.add_argument('--with-68k',action='store_true',help='Include Motorola 68000 retro CPU core in coprocessor (~6.2 KiB flash; default off on ESP8266)')
 ap.add_argument('--lan-room',action='store_true',help='Enable opt-in SoftAP local LAN room (CONFIG_UN_LAN_ROOM=y)')
 ap.add_argument('--unmux',action='store_true',help='Enable opt-in UMX1 multiplexed UDP tunnel (CONFIG_UN_MUX=y)')
 ap.add_argument('--boot6',action='store_true',help='Enable opt-in Bootloader 6 thin-client host (CONFIG_UN_BOOT6_HOST=y)')
@@ -205,7 +206,7 @@ config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_MAC_BENCH=y' if args.mac_ben
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_SMALL_ALLOC' not in line]
 config.write_text('\n'.join(lines)+'\nCONFIG_UN_SMALL_ALLOC=y\n')
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_COPROC' not in line]
-config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_COPROC=y' if args.coproc else '# CONFIG_UN_COPROC is not set')+'\n')
+config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_COPROC=y' if args.coproc else '# CONFIG_UN_COPROC is not set')+'\n'+('CONFIG_UN_COPROC_CPU_68K=y' if (args.coproc and args.with_68k) else '# CONFIG_UN_COPROC_CPU_68K is not set')+'\n')
 voice_enabled=bool(args.coproc) and (args.voice if args.voice is not None else True)
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_VOICE' not in line]
 config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_VOICE=y' if voice_enabled else '# CONFIG_UN_VOICE is not set')+'\n')
@@ -221,7 +222,13 @@ if args.coproc:
     coproc_trim = (
         'CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_', 'CONFIG_LOG_DEFAULT_LEVEL', 'CONFIG_LOG_COLORS',
         'CONFIG_LWIP_ESP_LWIP_ASSERT', 'CONFIG_LWIP_DNS_SUPPORT_MDNS_QUERIES',
-        'CONFIG_LWIP_IP6_FRAG', 'CONFIG_LWIP_SO_LINGER',
+        'CONFIG_LWIP_IPV6_AUTOCONFIG', 'CONFIG_LWIP_IPV6_MEMP_NUM_ND6_QUEUE', 'CONFIG_LWIP_IPV6_ND6_NUM_NEIGHBORS',
+        'CONFIG_LWIP_IP6_FRAG', 'CONFIG_LWIP_SO_LINGER', 'CONFIG_ENABLE_MDNS',
+        'CONFIG_LWIP_MAX_ACTIVE_TCP', 'CONFIG_LWIP_MAX_LISTENING_TCP',
+        'CONFIG_LWIP_MAX_RAW_PCBS', 'CONFIG_LWIP_MAX_UDP_PCBS', 'CONFIG_LWIP_MAX_SOCKETS',
+        'CONFIG_ESP8266_WIFI_RX_BUFFER_NUM', 'CONFIG_ESP8266_WIFI_RX_PKT_NUM', 'CONFIG_ESP8266_WIFI_TX_PKT_NUM',
+        'CONFIG_ESP_TIMER_TASK_STACK_SIZE',
+        'CONFIG_AT_OTA_SSL_SUPPORT', 'CONFIG_AT_SIGNALING_COMMAND_SUPPORT', 'CONFIG_AT_USERWKMCU_COMMAND_SUPPORT',
         'CONFIG_ESP_TLS_PSK_VERIFICATION',
         'CONFIG_MBEDTLS_ERROR_STRINGS', 'CONFIG_MBEDTLS_PEM_WRITE_C',
         'CONFIG_MBEDTLS_X509_CRL_PARSE_C', 'CONFIG_MBEDTLS_X509_CSR_PARSE_C',
@@ -229,6 +236,7 @@ if args.coproc:
         'CONFIG_MBEDTLS_PSK_MODES', 'CONFIG_MBEDTLS_KEY_EXCHANGE_PSK',
         'CONFIG_MBEDTLS_KEY_EXCHANGE_DHE_PSK', 'CONFIG_MBEDTLS_KEY_EXCHANGE_ECDHE_PSK',
         'CONFIG_MBEDTLS_KEY_EXCHANGE_RSA_PSK', 'CONFIG_MBEDTLS_KEY_EXCHANGE_DHE_RSA',
+        'CONFIG_MBEDTLS_KEY_EXCHANGE_RSA',
         'CONFIG_MBEDTLS_KEY_EXCHANGE_ECDH_RSA', 'CONFIG_MBEDTLS_KEY_EXCHANGE_ECDH_ECDSA',
         'CONFIG_MBEDTLS_ECP_NIST_OPTIM', 'CONFIG_MBEDTLS_ECP_FIXED_POINT_OPTIM',
         'CONFIG_MBEDTLS_ECDSA_DETERMINISTIC',
@@ -240,7 +248,7 @@ if args.coproc:
         'CONFIG_MBEDTLS_ECP_DP_BP512R1_ENABLED', 'CONFIG_MBEDTLS_ECP_DP_SECP192K1_ENABLED',
         'CONFIG_MBEDTLS_ECP_DP_SECP192R1_ENABLED', 'CONFIG_MBEDTLS_ECP_DP_SECP224K1_ENABLED',
         'CONFIG_MBEDTLS_ECP_DP_SECP224R1_ENABLED', 'CONFIG_MBEDTLS_ECP_DP_SECP256K1_ENABLED',
-        'CONFIG_MBEDTLS_ECP_DP_SECP521R1_ENABLED',
+        'CONFIG_MBEDTLS_ECP_DP_SECP384R1_ENABLED', 'CONFIG_MBEDTLS_ECP_DP_SECP521R1_ENABLED',
         'CONFIG_LTM_FAST',
         'CONFIG_LWIP_SO_RCVBUF',
     )
@@ -256,8 +264,24 @@ if args.coproc:
         '# CONFIG_LOG_COLORS is not set\n'
         '# CONFIG_LWIP_ESP_LWIP_ASSERT is not set\n'
         '# CONFIG_LWIP_DNS_SUPPORT_MDNS_QUERIES is not set\n'
+        '# CONFIG_ENABLE_MDNS is not set\n'
+        '# CONFIG_LWIP_IPV6_AUTOCONFIG is not set\n'
+        'CONFIG_LWIP_IPV6_MEMP_NUM_ND6_QUEUE=1\n'
+        'CONFIG_LWIP_IPV6_ND6_NUM_NEIGHBORS=1\n'
         '# CONFIG_LWIP_IP6_FRAG is not set\n'
         '# CONFIG_LWIP_SO_LINGER is not set\n'
+        'CONFIG_LWIP_MAX_ACTIVE_TCP=8\n'
+        'CONFIG_LWIP_MAX_LISTENING_TCP=4\n'
+        'CONFIG_LWIP_MAX_RAW_PCBS=4\n'
+        'CONFIG_LWIP_MAX_UDP_PCBS=8\n'
+        'CONFIG_LWIP_MAX_SOCKETS=8\n'
+        'CONFIG_ESP8266_WIFI_RX_BUFFER_NUM=14\n'
+        'CONFIG_ESP8266_WIFI_RX_PKT_NUM=4\n'
+        'CONFIG_ESP8266_WIFI_TX_PKT_NUM=4\n'
+        'CONFIG_ESP_TIMER_TASK_STACK_SIZE=2048\n'
+        '# CONFIG_AT_OTA_SSL_SUPPORT is not set\n'
+        '# CONFIG_AT_SIGNALING_COMMAND_SUPPORT is not set\n'
+        '# CONFIG_AT_USERWKMCU_COMMAND_SUPPORT is not set\n'
         '# CONFIG_ESP_TLS_PSK_VERIFICATION is not set\n'
         '# CONFIG_MBEDTLS_ERROR_STRINGS is not set\n'
         '# CONFIG_MBEDTLS_PEM_WRITE_C is not set\n'
@@ -272,6 +296,7 @@ if args.coproc:
         '# CONFIG_MBEDTLS_KEY_EXCHANGE_ECDHE_PSK is not set\n'
         '# CONFIG_MBEDTLS_KEY_EXCHANGE_RSA_PSK is not set\n'
         '# CONFIG_MBEDTLS_KEY_EXCHANGE_DHE_RSA is not set\n'
+        '# CONFIG_MBEDTLS_KEY_EXCHANGE_RSA is not set\n'
         '# CONFIG_MBEDTLS_KEY_EXCHANGE_ECDH_RSA is not set\n'
         '# CONFIG_MBEDTLS_KEY_EXCHANGE_ECDH_ECDSA is not set\n'
         '# CONFIG_MBEDTLS_ECP_NIST_OPTIM is not set\n'
@@ -292,6 +317,7 @@ if args.coproc:
         '# CONFIG_MBEDTLS_ECP_DP_SECP224K1_ENABLED is not set\n'
         '# CONFIG_MBEDTLS_ECP_DP_SECP224R1_ENABLED is not set\n'
         '# CONFIG_MBEDTLS_ECP_DP_SECP256K1_ENABLED is not set\n'
+        'CONFIG_MBEDTLS_ECP_DP_SECP384R1_ENABLED=y\n'
         '# CONFIG_MBEDTLS_ECP_DP_SECP521R1_ENABLED is not set\n'
         '# CONFIG_LTM_FAST is not set\n'
         '# CONFIG_LWIP_SO_RCVBUF is not set\n'))
@@ -309,6 +335,7 @@ if slim_tls:
         'CONFIG_MBEDTLS_KEY_EXCHANGE_DHE_PSK',
         'CONFIG_MBEDTLS_KEY_EXCHANGE_ECDHE_PSK',
         'CONFIG_MBEDTLS_KEY_EXCHANGE_RSA_PSK',
+        'CONFIG_MBEDTLS_KEY_EXCHANGE_RSA',
         'CONFIG_MBEDTLS_KEY_EXCHANGE_DHE_RSA',
         'CONFIG_MBEDTLS_KEY_EXCHANGE_ECDH_ECDSA',
         'CONFIG_MBEDTLS_KEY_EXCHANGE_ECDH_RSA',
@@ -329,7 +356,7 @@ no_ipv6 = args.no_ipv6 if args.no_ipv6 is not None else bool(args.coproc)
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_NO_IPV6' not in line]
 config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_NO_IPV6=y' if no_ipv6 else '# CONFIG_UN_NO_IPV6 is not set')+'\n')
 if '# CONFIG_LWIP_IPV6 is not set' in config.read_text():
-    lines=[line for line in config.read_text().splitlines() if not (line.startswith('CONFIG_LWIP_IPV6') or line.startswith('# CONFIG_LWIP_IPV6'))]
+    lines=[line for line in config.read_text().splitlines() if not (line.startswith('CONFIG_LWIP_IPV6=') or line.startswith('# CONFIG_LWIP_IPV6 is'))]
     config.write_text('\n'.join(lines)+'\nCONFIG_LWIP_IPV6=y\n')
 if args.single_slot_1m:
     lines=[line for line in config.read_text().splitlines() if 'CONFIG_AT_OTA_SUPPORT' not in line]

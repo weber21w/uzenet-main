@@ -72,3 +72,16 @@ All five bugs were reproduced on real hardware (ATmega644 @ `28.636363 MHz` ↔ 
 | ESP `UFA1` RX Stats (`hw_max`, `ring_max`, `ovf`, `ferr`, `drops`) | Zeroed by panic reboot | **`hw=22/128`, `ring=99/2047`, `0` ovf/ferr/drops** | **`0` errors** |
 | Post-Exit CPU Clock (`DPORT_CTL` `0x3ff00014`) | Downclocked `80 MHz` on exit | **`0x00000001` (`160 MHz` preserved!)** | **`0x00000001` (`160 MHz` preserved!)** |
 | Post-Exit UART0 Baud (`UART0_CLKDIV`) | — | **`0x208d` (`9,600.4` baud)** | **`0x208d` (`9,600.4` baud)** |
+
+---
+
+## 4. Live-TV Hardware Qualification (Builds #6 – #27, `2026-12-26`)
+
+Extended live-TV testing on physical ATmega644 + 512 KiB SPI RAM + Hyperkin SNES mouse + ESP-12F uncovered and resolved six additional real-hardware issues (full cross-subsystem timing reference in [HARDWARE_TIMING_REFERENCE.md](HARDWARE_TIMING_REFERENCE.md)):
+
+1. **TLS Heap Fragmentation (`E=7F00`, `API -2`) During `[NET]` Catalog Sync**: Resolved by top-of-heap stack cushioning (`un_boot6_tls_req`), server-`FIN` drain before close, and persisting `CONFIG_LWIP_TCP_WND_DEFAULT=4320`, `CONFIG_ESP8266_WIFI_LEFT_CONTINUOUS_RX_BUFFER_NUM=0`, and `CONFIG_MBEDTLS_ECP_NIST_OPTIM=y` (replacing `ECP_FIXED_POINT_OPTIM`) in `custom-firmware/firmware/sdkconfig.un.defaults`.
+2. **Non-Blocking `[NET]` / `[LIVE]` UI & Music Removal**: Removed menu music (which stalled menu transitions and degraded mouse redraws below 60 Hz) and moved network catalog/live fetches off the input path so Hyperkin mouse movement stays 60 Hz smooth.
+3. **Hyperkin SNES Mouse Blocking SD Auto-Retry + BL5 Hot-Plug Parity (Build #26)**: `!(joy_cur & BL6_MOUSE_SIG_BIT)` stayed false whenever a mouse was plugged in; narrowed deferral to active mouse motion `(ext_cur & 0x7F7Fu) != 0u`, added BL5-style double `SD_Init` retry and ~2 s idle LBA 0 card-presence polling (`BL6_PHASE_SD_POLL`).
+4. **Zero-ISP Wi-Fi OTA Verified End-to-End**: Enabled `LAN PUSH: ON (:6060)` in `[SET]`, pushed a `10.5 KiB` TV-visible `AT+USEROTA` updater over `:6060`, flashed Build #26 (`917,408 / 917,504 B`) over Wi-Fi with zero ISP cable.
+5. **Fast 8-Line Blank Progress Bar for `[SD]` Flashing (Build #27)**: Switched `Res_Prog_Uze_Nw` (`bl6_thin_boot.s`) and `send_boot_sd` (`un_boot6_host.c`) to `BL6_VFLAG_BLANK_PROG` (`Thin_Progress_Bar`, `progress_px` `0..255`, ~2.5–3× faster SD flashing, saving AVR and ESP flash), while preserving `prog_check_spiram_bar` (`0x1FF00` `'B','S'` SPI RAM custom-loader mailbox) so games using `uzenet_bar.h` still display full 38×24 custom loading screens.
+6. **ATmega644 `F_CPU/2` SPI `WCOL` & `UNOS` `1.79M` Bring-Up**: See [HARDWARE_TIMING_REFERENCE.md](HARDWARE_TIMING_REFERENCE.md) for the exact `16`-gap `OUT→IN` vs `17`-gap `OUT→OUT` silicon proof (`-Wl,--relax` `SPIRAM_RELAX_GUARD`, `CUzeBoxEX` `CU_SPI_WCOL_TAIL` fix) and the `UNOS` `1.79M` baud-switch settle/fallback/VSYNC-gate fixes.

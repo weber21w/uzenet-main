@@ -20,8 +20,12 @@ typedef struct {
     uint16_t raw_pressed; /* edge-triggered raw SNES buttons */
 } UosPointerInput;
 
-/* Pass 29 deliberately uses joypad-only desktop input. Controller reads stay
- * in foreground code so no slow peripheral transaction ever runs on the video
- * interrupt stack. */
+/* Foreground-only Hyperkin-safe interleaved controller/mouse reader.
+ * Call UosInputBegin() at VBlank start, call UosInputStep() opportunistically
+ * during audio/UART waits to advance LATCH/CLK edges without burning cycles,
+ * and call UosInputPoll() to complete any remaining bits and decode input. */
 void UosInputInit(void);
+void UosInputBegin(void);
+void UosInputStep(void);
+uint8_t UosInputReady(void);
 void UosInputPoll(UosPointerInput *out);

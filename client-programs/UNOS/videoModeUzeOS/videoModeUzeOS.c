@@ -75,6 +75,8 @@ void InitializeVideoMode(void){
 }
 
 void VideoModeVsync(void){
+#if !UOS_COPROC
     /* Keep the stock DDRC fade machinery alive.  No sprites/tile work exists. */
     ProcessFading();
+#endif
 }

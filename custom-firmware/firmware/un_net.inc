@@ -20,7 +20,13 @@ typedef nvs_handle_t UnNvsHandle;
 #else
 typedef nvs_handle UnNvsHandle;
 #endif
-#ifdef CONFIG_UN_LAZY_CLIENT
+/* On ESP8266 BL6+HTTP builds, allocate the 7.6 KiB UDP relay UrClient lazily
+ * on PA7 entry (same lifetime as CONFIG_UN_LAZY_CLIENT) so Bootloader 6 retains
+ * >=27 KiB contiguous free heap for 16 KiB TLS 1.2 records on /api/roms. */
+#if defined(CONFIG_UN_LAZY_CLIENT) || (defined(CONFIG_UN_BOOT6_HOST) && defined(CONFIG_UN_BOOT6_HTTP) && defined(CONFIG_IDF_TARGET_ESP8266))
+#define UN_LAZY_CLIENT_ENABLED 1
+#endif
+#ifdef UN_LAZY_CLIENT_ENABLED
 #include <stdlib.h>
 #ifndef UN_CLIENT_CALLOC
 #define UN_CLIENT_CALLOC calloc
@@ -316,7 +322,7 @@ static uint8_t un_net_extension(uint8_t type,const uint8_t *p,uint8_t n) {
     if(type!=UE_REQUEST)return 0;
     ue_command(&un_endpoint,&un_game,&un_client,p,n,un_now());return 1;
 }
-#ifdef CONFIG_UN_LAZY_CLIENT
+#ifdef UN_LAZY_CLIENT_ENABLED
 /* EXIT may precede a partial authenticated ticket and its CLOSE fence. Keep
  * the client until that entire exchange and the UDP socket are retired.
  * uc_restart's retained failure contract survives deallocation. */
@@ -331,7 +337,7 @@ static void un_net_release_idle(void){
 }
 #endif
 static void un_net_poll(void) {
-#ifdef CONFIG_UN_LAZY_CLIENT
+#ifdef UN_LAZY_CLIENT_ENABLED
     un_net_release_idle();
 #endif
     if(!un_client_ready())return;

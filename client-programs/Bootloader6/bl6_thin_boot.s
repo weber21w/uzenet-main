@@ -23,6 +23,8 @@
 .global thin_vsync_joy
 
 main:
+	sbi   _SFR_IO_ADDR(PORTA), PA4  ; Deselect SPI RAM cleanly before any SD card SPI access
+	sbi   _SFR_IO_ADDR(DDRA),  PA4
 	rcall thin_disp_reset
 	rcall ReadEeprom_Head
 	mov   r17,     r24
@@ -194,21 +196,22 @@ main_bootld_req_bypass:
 	sts   ui_ctrl + 4, r24
 	rcall Res_FAT_Init
 	breq  Res_Prog_Uze_Nw
+9:
 	rjmp  Thin_Error_Flash
 
 Res_Prog_Uze_Nw:
 	rcall Res_FAT_Read_Sector
-	brne  Thin_Error_Flash
+	brne  9b
 	subi  ZH,      2
 	ldd   r24,     Z + 8
 	ldd   r25,     Z + 9
 	ldd   r22,     Z + 10
 	ldd   r23,     Z + 11
 	or    r22,     r23
-	brne  Thin_Error_Flash
+	brne  9b
 	sbiw  r24,     1
 	cpi   r25,     0xF0
-	brsh  Thin_Error_Flash
+	brsh  9b
 	lsr   r25
 	inc   r25
 	mov   r12,     r25
@@ -225,13 +228,17 @@ Res_Prog_Uze_Nw:
 	std   Z + 11,  r1               ; bar_flags = 0 (half-step)
 	std   Z + 12,  r1               ; hold_frames = 0 (instant boot)
 
-	; If ESP8266 did not pre-render the flashing modal (ui_ctrl[4] bit 1 == 0),
-	; initialize a clean black screen + progress bar glyphs 112/113/114 in ram_font.
-	; If Bootld_Request set bit 2, also check the SPI RAM custom bar mailbox @ 0x1FF00.
+	; Default to the fast 8-line blank progress bar (ui_ctrl[4] = 1 -> GPIOR0.7 = 1,
+	; ~97% CPU free for ~2.5-3x faster SD flashing), unless bit 1 marks a pre-rendered
+	; 38x24 VRAM screen. When Bootld_Request set bit 2, check the SPI RAM 'B','S'
+	; custom loader mailbox @ 0x1FF00; if present, prog_check_spiram_bar restores full
+	; 38x24 custom graphics (ui_ctrl[4] = 0).
 	ldd   r17,     Z + 4
-	std   Z + 4,   r1
-	sbrs  r17,     1
-	rcall prog_init_standalone
+	ldi   r24,     1
+	sbrc  r17,     1
+	clr   r24
+	std   Z + 4,   r24              ; video_flags = BL6_VFLAG_BLANK_PROG (or 0 if bit 1)
+	std   Z + 5,   r1               ; progress_px = 0
 	sbrc  r17,     2
 	rcall prog_check_spiram_bar
 
@@ -345,69 +352,13 @@ thin_disp_clear:
 	ldi   r25,     hi8(1024 + VRAM_SIZE + 192)
 	rjmp  ClearRAM                  ; Zero ram_font + vram + linecol
 
-; Standalone black-screen progress bar init (offline fallback / Bootld_Request)
-; Preserves r12 and r1 (=0).
-prog_init_standalone:
-	rcall thin_disp_clear
-#if BL_BAR_MATCH
-	; Build 6x8 bar glyphs 111 (MATCH), 112 (FILL), 113 (EMPTY), 114 (HALF) on rows 1..6
-	ldi   XL,      lo8(ram_font + 128 + 111)
-	ldi   XH,      hi8(ram_font + 128 + 111)
-	ldi   r18,     6
-	ldi   r23,     0xFC
-1:
-	mov   r22,     r23              ; Rows 1 & 6: top/bottom rail for all 4 glyphs
-	mov   r24,     r23
-	mov   r25,     r23
-	cpi   r18,     6
-	breq  2f
-	cpi   r18,     1
-	breq  2f
-	ldi   r22,     0xA8             ; Glyph 111 (MATCH): every-other-pixel stripes inside rails
-	clr   r25                       ; Glyph 113 (EMPTY): hollow middle = 0x00
-	ldi   r24,     0xE0             ; Glyph 114 (HALF): left 3px
-2:
-	st    X+,      r22              ; 111 MATCH
-	st    X+,      r23              ; 112 FILL (always 0xFC)
-	st    X+,      r25              ; 113 EMPTY
-	st    X,       r24              ; 114 HALF
-	subi  XL,      lo8(-(128 - 3))
-	sbci  XH,      hi8(-(128 - 3))
-	dec   r18
-	brne  1b
-	ret
-#else
-	; Build 6x8 bar glyphs 112 (FILL), 113 (EMPTY), 114 (HALF) on rows 1..6
-	ldi   XL,      lo8(ram_font + 128 + 112)
-	ldi   XH,      hi8(ram_font + 128 + 112)
-	ldi   r18,     6
-1:
-	ldi   r24,     0xFC             ; Glyph 112 (FILL): 6px solid on rows 1..6
-	st    X+,      r24
-	ldi   r25,     0xFC             ; Rows 1 & 6: top/bottom rail for all 3 glyphs
-	cpi   r18,     6
-	breq  2f
-	cpi   r18,     1
-	breq  2f
-	clr   r25                       ; Glyph 113 (EMPTY) middle rows = 0x00
-	ldi   r24,     0xE0             ; Glyph 114 (HALF) middle rows = left 3px
-2:
-	st    X+,      r25
-	st    X,       r24
-	subi  XL,      lo8(-(128 - 2))
-	sbci  XH,      hi8(-(128 - 2))
-	dec   r18
-	brne  1b
-	ret
-#endif
-
 ; Check 128 KiB SPI RAM 'B','S' custom loading screen mailbox @ 0x1FF00 (uzenet_bar.h).
 ; Header @ 0x1FF00 (5 B): 'B','S', bar_row(0..23), bar_col(0..37), bar_cells(1..38).
 ; Payload @ 0x1F400 (2560 B): direct image of AVR SRAM 0x0100..0x0AFF
 ;   (ram_font[1024] + vram[912] + linecol[192] + pal_fg[16] + pal_bg[16] + ui_ctrl[16] + pad[128] + icon_buf[256]).
 ; Preserves r12 and r1 (=0). Safe when no SPI RAM is present (MISO != 'B').
 prog_check_spiram_bar:
-	sbi   _SFR_IO_ADDR(PORTD), PD6  ; Deselect SD card
+	; SD CS (PD6) is already HIGH from Res_FAT_Read_Sector -> SD_Release above.
 	sbi   _SFR_IO_ADDR(PORTA), PA4
 	sbi   _SFR_IO_ADDR(DDRA),  PA4
 	; Ensure SPI RAM is in sequential mode (WRMR 0x01, 0x40)
@@ -459,11 +410,10 @@ prog_check_spiram_bar:
 	std   Z + 8,   r19              ; bar_row
 	std   Z + 9,   r20              ; bar_col
 	std   Z + 10,  r21              ; bar_cells
-	; Consume one-shot 'B','S' marker -> 0,0 at 0x1FF00
+	; Consume one-shot 'B','S' marker -> 0 at 0x1FF00
 	ldi   r24,     0x02
 	ldi   r25,     0xFF
 	rcall spiram_start_addr
-	rcall spiram_xfer_0
 	rcall spiram_xfer_0
 spiram_bar_end:
 	sbi   _SFR_IO_ADDR(PORTA), PA4
@@ -483,32 +433,22 @@ spiram_xfer_0:
 	clr   r24
 spiram_xfer:
 	out   _SFR_IO_ADDR(SPDR), r24
-1:
-	in    r24,     _SFR_IO_ADDR(SPSR)
-	sbrs  r24,     SPIF
-	rjmp  1b
+	rcall sdlib_wait_spi
 	in    r24,     _SFR_IO_ADDR(SPDR)
 	ret
 
-; Paint progress bar at vram[bar_row * 38 + bar_col] (1..38 cells, 2x smooth half-steps
-; or optional 4-frame animated leading tip glyphs 115..118). Preserves r12, r16, r1 (=0).
+; Paint progress bar: updates ui_ctrl[5] (0..255 px) in 8-line blank progress mode,
+; or paints vram[bar_row * 38 + bar_col] (1..38 cells, 2x smooth half-steps / animated tip)
+; when a 'B','S' SPI RAM custom loading screen is active. Preserves r12, r16, r1 (=0).
 prog_draw_bar:
 	ldi   ZL,      lo8(ui_ctrl)
 	ldi   ZH,      hi8(ui_ctrl)
 	ldd   r19,     Z + 10           ; bar_cells (1..38)
-	ldd   r24,     Z + 8            ; bar_row (0..23)
-	ldi   r18,     38
-	mul   r24,     r18
-	ldi   XL,      lo8(vram)
-	ldi   XH,      hi8(vram)
-	add   XL,      r0
-	adc   XH,      r1
-	clr   r1
-	ldd   r24,     Z + 9            ; bar_col (0..37)
-	add   XL,      r24
-	adc   XH,      r1
 	mov   r18,     r19
 	lsl   r18                       ; half_steps_max = bar_cells * 2 (2..76)
+	ldd   r23,     Z + 4            ; video_flags (bit 0 = BL6_VFLAG_BLANK_PROG)
+	sbrc  r23,     0
+	ldi   r18,     255              ; 8-line blank bar: 0..255 px (fills 100% of 128-step bar)
 	mul   r16,     r18
 	movw  r24,     r0
 	clr   r1
@@ -518,6 +458,20 @@ prog_draw_bar:
 	sub   r24,     r12
 	sbc   r25,     r1
 	brcc  1b
+	sbrs  r23,     0
+	rjmp  prog_draw_vram_bar
+	std   Z + 5,   r18              ; ui_ctrl[5] = progress_px (0..255)
+	ret
+prog_draw_vram_bar:
+	ldd   r24,     Z + 8            ; bar_row (0..23)
+	ldi   r25,     38
+	mul   r24,     r25
+	movw  XL,      r0
+	subi  XH,      -5               ; vram fixed at 0x0500 (verified by check_thin_layout.py)
+	clr   r1
+	ldd   r24,     Z + 9            ; bar_col (0..37)
+	add   XL,      r24
+	adc   XH,      r1
 	ldd   r25,     Z + 11           ; bar_flags (bit 0 = animated tip 115..118)
 	sbrs  r25,     0
 	rjmp  2f
@@ -572,6 +526,8 @@ prog_draw_bar:
 ; Returns Z=0 (brne) if input pressed, Z=1 (breq) if r16 frames elapsed cleanly.
 thin_wait_input:
 	rcall thin_vsync_joy
+	sbrc  r25,     7
+	andi  r25,     0x03             ; Mouse: only L/R buttons (ignore sig + DPI bits)
 	andi  r25,     0x0F
 	or    r24,     r25
 	or    r24,     r21
@@ -592,8 +548,8 @@ bl6_uart_tx:
 	ret
 
 bl6_uart_tx_flush:
-	lds   r25,     _SFR_MEM_ADDR(BL_UCSRA)
-	sbrs  r25,     BL_UDRE
+	lds   r0,      _SFR_MEM_ADDR(BL_UCSRA)
+	sbrs  r0,      BL_UDRE
 	rjmp  bl6_uart_tx_flush
 	ret
 

@@ -1908,7 +1908,7 @@ _BUILTIN_DOCS = [
         "## Build 22 Apps\n"
         "- SPRITE: 8x8/16x16 C export\n"
         "- TRACKER: 4-ch APU synth\n"
-        "- ZIP: 80MHz PKZIP + H:/\n"
+        "- ZIP: 160MHz PKZIP + H:/\n"
         "- DOCS: Markdown & PDF\n"
         "- NOTES: H:/ Notes+Contacts\n"
         "- RETROVM: Disks & Snaps\n"

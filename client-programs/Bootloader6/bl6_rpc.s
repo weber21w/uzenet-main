@@ -25,17 +25,17 @@ BL6_RPC_Loop:
 #if BL_UART == 0
 	cbi   _SFR_IO_ADDR(DDRA), PA7   ; PAUSE ESP TX (open-drain HIGH) during active video scanout
 #endif
+	cbi   BL6_FLAGS_IO, 1           ; Clear mouse_present before ReadJoypad32 (P2 mouse sets bit 1)
 	rcall thin_vsync_joy            ; WaitVsync + ReadJoypad32 + ReadKeyboard
 	movw  r16,     r24
 
-	; Update mouse_present (bit 1) from joy_hi bit 7; advertise PA7 flow-pause (bit 4)
-	cbi   BL6_FLAGS_IO, 1
+	; Update mouse_present (bit 1) from joy_hi bit 7 (P1 mouse); advertise PA7 flow-pause (bit 4)
 	sbrc  r17,     7
 	sbi   BL6_FLAGS_IO, 1
 	in    r24,     BL6_FLAGS_IO
 	andi  r24,     0x0F
 #if BL_UART == 0
-	ori   r24,     0x10             ; BL6_FLAG_PA7_FLOW: AVR supports VBlank PA7 flow-pause & OP_SET_BAUD
+	ori   r24,     0x30             ; BL6_FLAG_PA7_FLOW | BL6_FLAG_FAST_PROG (<=37us blank_prog blind)
 #endif
 
 	; Transmit 8-byte TICK: [0xB6][flags][joy_lo][joy_hi][ext_lo][ext_hi][audio_rd_pair][kb_scan]
@@ -290,9 +290,8 @@ rpc_tx_status:
 	mov   r25,     r24
 	ldi   r24,     BL6_SYNC_MAGIC
 rpc_tx_pair:
-	mov   r18,     r25
-	rcall bl6_uart_tx
-	mov   r24,     r18
+	rcall bl6_uart_tx               ; Preserves r25
+	mov   r24,     r25
 	rjmp  bl6_uart_tx
 
 rpc_x_secbuf:
@@ -368,6 +367,7 @@ rpc_set_err:
 	sbi   BL6_FLAGS_IO, 2
 	ret
 
+.global rpc_prep_sd_struct
 rpc_prep_sd_struct:
 	rcall Res_sd_struct_r25_r24
 	movw  ZL,      r24

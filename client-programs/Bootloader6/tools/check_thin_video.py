@@ -290,12 +290,12 @@ def verify_frame(symbols, ops, rom, icon_y, hl_line, cur_y=200, cur_col=0):
     else:
         raise AssertionError('sub_video_mode0 did not return')
 
-    # Must emit 193 HSYNC edges (192 active scanlines + 1 frame_end HSYNC)
-    assert len(hsync_starts) == 193, f'expected 193 HSYNC edges, got {len(hsync_starts)}'
+    # Must emit 185 HSYNC edges (184 active scanlines + 1 frame_end HSYNC)
+    assert len(hsync_starts) == 185, f'expected 185 HSYNC edges, got {len(hsync_starts)}'
     # First HSYNC falling edge must match stock BL5/BL6 (sub_video_mode0 entry + 1353 + 3(rcall) = 1356)
     assert hsync_starts[0] == 1356, f'first HSYNC edge at {hsync_starts[0]}, expected 1356'
 
-    for y in range(192):
+    for y in range(184):
         period = hsync_starts[y + 1] - hsync_starts[y]
         assert period == 1820, (
             f'scanline {y} (icon_y={icon_y}, hl_line={hl_line}, cur_y={cur_y}, cur_col={cur_col}): '
@@ -304,18 +304,18 @@ def verify_frame(symbols, ops, rom, icon_y, hl_line, cur_y=200, cur_col=0):
 
     # Verify pixel output on representative scanlines (full 6x8 text, icon, highlight, cursor!)
     font_base = addr('ram_font')
-    check_lines = {0, 7, 8, 15, 24, 144, 151, 159, 191}
-    if cur_y < 192:
+    check_lines = {0, 7, 8, 15, 24, 144, 151, 159, 183}
+    if cur_y < 184:
         for dy in (0, 1, 5, 9):
-            if cur_y + dy < 192:
+            if cur_y + dy < 184:
                 check_lines.add(cur_y + dy)
     for y in sorted(check_lines):
         line_start = hsync_starts[y]
         line_end = hsync_starts[y + 1]
         evs = [(c - line_start, v) for c, v in pixel_events if line_start <= c < line_end]
-        is_icon = (icon_y < 192) and (icon_y <= y < icon_y + 16)
-        is_cur = (cur_y < 192) and (cur_y <= y < cur_y + 10)
-        lc = ram[addr('ui_ctrl') + 3] if (hl_line < 192 and hl_line <= y < hl_line + 8) else ram[addr('linecol') + y]
+        is_icon = (icon_y < 184) and (icon_y <= y < icon_y + 16)
+        is_cur = (cur_y < 184) and (cur_y <= y < cur_y + 10)
+        lc = ram[addr('ui_ctrl') + 3] if (hl_line < 184 and hl_line <= y < hl_line + 8) else ram[addr('linecol') + y]
         bg = ram[addr('pal_bg') + (lc & 0x0F)]
         fg = ram[addr('pal_fg') + (lc >> 4)]
         tile_row = y // 8
@@ -512,11 +512,11 @@ def main():
     verify_frame(symbols, ops, rom, icon_y=144, hl_line=24, cur_y=50, cur_col=35)  # Cursor col 35 (right edge)
     verify_frame(symbols, ops, rom, icon_y=24, hl_line=24, cur_y=28, cur_col=8)    # Icon + cursor overlap col >= 4
     verify_frame(symbols, ops, rom, icon_y=24, hl_line=24, cur_y=34, cur_col=2)    # Icon + cursor partial overlap col < 4
-    verify_frame(symbols, ops, rom, icon_y=0, hl_line=184, cur_y=186, cur_col=18)  # Bottom-clipped cursor
+    verify_frame(symbols, ops, rom, icon_y=0, hl_line=176, cur_y=178, cur_col=18)  # Bottom-clipped cursor
     verify_vsync(symbols, ops, rom)
     verify_progress_bar(symbols, ops, rom)
     verify_audio_ring(symbols, ops, rom)
-    print('BL6 Thin-Client video & audio OK: 38x24 full 6x8 seamless RAM-font (6cy/px), 16x16 icon, 18x10 full-RGB332 cursor (all 18px/cols/overlaps), highlight, 15.7kHz PCM (0 jitter), 1820cy HSYNC & 910cy VSYNC exact')
+    print('BL6 Thin-Client video & audio OK: 38x23 (184-line) full 6x8 seamless RAM-font (6cy/px), 16x16 icon, 18x10 full-RGB332 cursor (all 18px/cols/overlaps), highlight, 15.7kHz PCM (0 jitter), 1820cy HSYNC & 910cy VSYNC exact')
 
 
 if __name__ == '__main__':
