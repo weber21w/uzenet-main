@@ -94,9 +94,13 @@ io_table:
 	.byte _SFR_MEM_ADDR(DDRD),   BL_DDRD ; Audio, SD CS, LED, selected UART TX
 	.byte _SFR_MEM_ADDR(PORTD),  BL_PORTD
 
-	; Setup port A for joypads
+	; Setup port A for joypads (THIN_CLIENT also drives PA4 SPI RAM CS high from reset)
+#ifdef THIN_CLIENT
+	.byte _SFR_MEM_ADDR(DDRA),   0x1C  ; CLK, Latch, and PA4 (SPI RAM CS) as outputs
+#else
 	.byte _SFR_MEM_ADDR(DDRA),   0x0C  ; Set only control lines (CLK, Latch) as outputs
-	.byte _SFR_MEM_ADDR(PORTA),  BL_PORTA ; Joypad pullups; release ESP GPIO0 on UART0
+#endif
+	.byte _SFR_MEM_ADDR(PORTA),  BL_PORTA ; Joypad pullups + PA4 high; release ESP GPIO0 on UART0
 
 	; Selected USART, 9600 baud at F_CPU=28636360, 8N1. Enable after RAM clearing.
 	.byte _SFR_MEM_ADDR(BL_UCSRB), 0

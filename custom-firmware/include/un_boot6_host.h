@@ -72,17 +72,21 @@ extern "C" {
 
 /* BL6-RPC v1 Opcodes (ESP -> AVR) */
 enum {
-    BL6_OP_END_FRAME  = 0x00u,
-    BL6_OP_MEM_WRITE  = 0x01u,
-    BL6_OP_MEM_RLE    = 0x02u,
-    BL6_OP_SD_INIT    = 0x03u,
-    BL6_OP_SD_READ    = 0x04u,
-    BL6_OP_SD_WRITE   = 0x05u,
-    BL6_OP_FLASH_PAGE = 0x06u,
-    BL6_OP_EEPROM_RW  = 0x07u,
-    BL6_OP_BOOT_SD    = 0x08u,
-    BL6_OP_BOOT_APP   = 0x09u,
-    BL6_OP_SET_BAUD   = 0x0Au
+    BL6_OP_END_FRAME    = 0x00u,
+    BL6_OP_MEM_WRITE    = 0x01u,
+    BL6_OP_MEM_RLE      = 0x02u,
+    BL6_OP_SD_INIT      = 0x03u,
+    BL6_OP_SD_READ      = 0x04u,
+    BL6_OP_SD_WRITE     = 0x05u,
+    BL6_OP_FLASH_PAGE   = 0x06u,
+    BL6_OP_EEPROM_RW    = 0x07u,
+    BL6_OP_BOOT_SD      = 0x08u,
+    BL6_OP_BOOT_APP     = 0x09u,
+    BL6_OP_SET_BAUD     = 0x0Au,
+    BL6_OP_SPIRAM_WRITE = 0x0Bu,
+    BL6_OP_SPIRAM_READ  = 0x0Cu,
+    BL6_OP_FLASH_SPIRAM = 0x0Du,
+    BL6_OP_SPIRAM_BLIT  = 0x0Eu
 };
 
 /* AVR TICK flag bits */
@@ -92,6 +96,17 @@ enum {
 #define BL6_FLAG_KBD           (1u << 3)
 #define BL6_FLAG_PA7_FLOW      (1u << 4) /* AVR supports open-drain PA7 VBlank flow-pause + OP_SET_BAUD */
 #define BL6_FLAG_FAST_PROG     (1u << 5) /* AVR blank_prog VSYNC/bar polls RX (<=37us max blind window) */
+#define BL6_FLAG_SPIRAM        (1u << 6) /* AVR supports SPI RAM RPC opcodes 0x0B..0x0E */
+
+/* 128 KiB SPI RAM non-overlapping BL6 memory map (0x00000..0x1FFFF) */
+#define BL6_SPIRAM_ROM_BASE    0x00000u  /* 60 KiB atomic ROM download staging (240 x 256 B pages) */
+#define BL6_SPIRAM_PROBE_LO    0x0FEFFu  /* Non-destructive Bank 0 probe byte */
+#define BL6_SPIRAM_CACHE_BASE  0x10000u  /* 40 KiB persistent warm-boot .UZE + icon cache */
+#define BL6_SPIRAM_CACHE_SLOTS 103u      /* 103 (prime) x 384 B = 39,552 B (0x10000..0x19A7F) */
+#define BL6_SPIRAM_CACHE_SLOT_SZ 384u    /* 64 B header + 256 B RGB332 icon + 64 B desc1/desc2 */
+#define BL6_SPIRAM_CACHE_MAGIC 0x43533642u /* "B6SC" */
+#define BL6_SPIRAM_BJMB_BASE   0x1A000u  /* BootJacker BJMB v1 auto-flash mailbox (4,128 B) */
+#define BL6_SPIRAM_PROBE_HI    0x1FEFFu  /* Non-destructive Bank 1 probe byte (before 0x1FF00 'B','S') */
 
 /* ui_ctrl[16] offsets & flags */
 #define BL6_CTRL_ICON_Y        0u      /* 0..176, or 200 (BL6_CUR_HIDDEN) */
@@ -187,6 +202,9 @@ typedef enum {
     BL6_STATE_WAIT_FLASH_PAGE,
     BL6_STATE_WAIT_EEPROM,
     BL6_STATE_WAIT_BOOT_ACK,
+    BL6_STATE_WAIT_SPIRAM_WR,
+    BL6_STATE_WAIT_SPIRAM_RD,
+    BL6_STATE_WAIT_FLASH_SPIRAM,
     BL6_STATE_RELEASED
 } UnBoot6State;
 
@@ -196,6 +214,7 @@ typedef enum {
 /* High-level host phase */
 typedef enum {
     BL6_PHASE_INIT = 0,
+    BL6_PHASE_SPIRAM_PROBE,
     BL6_PHASE_SCAN_MBR,
     BL6_PHASE_SCAN_VBR,
     BL6_PHASE_SCAN_ROOT,
@@ -210,11 +229,15 @@ typedef enum {
     BL6_PHASE_SD_POLL,
     BL6_PHASE_LOAD_ICON,
     BL6_PHASE_LOAD_VIS_META,
+    BL6_PHASE_SPIRAM_CACHE_RD,
+    BL6_PHASE_SPIRAM_CACHE_WR,
     BL6_PHASE_SYNC_ONLINE,
     BL6_PHASE_UI,
     BL6_PHASE_FLASH_ROM,
     BL6_PHASE_SD_WRITE_STREAM,
     BL6_PHASE_NET_FLASH,
+    BL6_PHASE_NET_FLASH_COMMIT,
+    BL6_PHASE_BJMB_STAGE,
     BL6_PHASE_NET_SD_FAT_READ,
     BL6_PHASE_NET_SD_WRITE_DATA,
     BL6_PHASE_NET_SD_WRITE_FAT,
@@ -431,8 +454,9 @@ typedef struct {
 typedef struct {
     uint32_t size;              /* Total bytes in incoming LAN push */
     uint32_t crc32;             /* Optional IEEE CRC32 (0 = skip check) */
-    uint8_t  no_boot;           /* 0 = auto-boot after save/flash; 1 = save to SD only & stay in BL6 */
-    char     save_name[13];     /* Empty = direct OP_FLASH_PAGE; non-empty = save to SD root */
+    uint8_t  no_boot;           /* 0 = auto-boot after save/flash; 1 = save/stage only & stay in BL6 */
+    uint8_t  is_bl_update;      /* 1 = POST /bl: 4 KiB AVR bootloader image -> SPI RAM BJMB @ 0x1A000 */
+    char     save_name[13];     /* Empty = direct flash; non-empty = save to SD root */
     char     title[29];         /* Optional display title */
 } UnBoot6LanReq;
 
@@ -859,6 +883,23 @@ typedef struct {
     uint8_t      lan_dl_active;
     char         lan_filename[13];
     uint32_t     lan_crc32;
+    /* 128 KiB SPI RAM RPC state (probe, atomic flash, warm-boot cache, BJMB) */
+    uint8_t      spiram_ok;        /* 1 after non-destructive 128 KiB SPI RAM probe passes */
+    uint8_t      spiram_probed;    /* 1 once startup probe ran */
+    uint8_t      sp_probe_step;    /* 0..8 startup probe + BJMB result read step */
+    uint8_t      sp_probe_b0;      /* Saved byte @ 0x0FEFF */
+    uint8_t      sp_probe_b1;      /* Saved byte @ 0x1FEFF */
+    uint8_t      sp_probe_pass;    /* 1 if Bank 0 + Bank 1 verified distinct */
+    uint8_t      sp_cache_op;      /* 0=vis_meta lookup, 1=sel_icon lookup */
+    uint8_t      sp_wr_retries;
+    uint8_t      bjmb_status;      /* 0=none, 1=BJOK, 2=BJER, 3=staged */
+    uint16_t     sp_rd_len;        /* Expected data bytes in BL6_STATE_WAIT_SPIRAM_RD (1..512) */
+    uint16_t     sd_vbr_fp16;      /* 16-bit SD VBR CRC16 for O(1) SPI RAM cache invalidation */
+    uint32_t     sel_sp_icon_addr; /* SPI RAM addr of selected ROM's 256 B icon (0 = none) */
+    uint32_t     sp_wr_addr;       /* Pending SPI RAM write address (retry/cache fill) */
+    uint16_t     sp_wr_len;        /* Pending SPI RAM write len */
+    uint16_t     sp_cache_hits;    /* Warm-boot SPI RAM cache hits */
+    uint16_t     sp_cache_misses;  /* SD .UZE header reads populated into SPI RAM cache */
     /* Opt-in LAN remote input injection (active only when lan_push=1) */
     uint16_t     inj_joy_mask;
     uint8_t      inj_mouse;

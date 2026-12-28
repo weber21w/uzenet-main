@@ -340,6 +340,88 @@ void un_user_ota_net_guard(int enter) {
     un_net_buf_ota_active = enter ? 1u : 0u;
 }
 
+#if defined(CONFIG_AT_OTA_SUPPORT) && defined(CONFIG_UN_COPROC) && defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
+#include "esp_ota_ops.h"
+/* Lean HTTP/HTTPS OTA streamer for AT+USEROTA on --coproc builds: reuses
+ * un_http_* + esp_tls_conn_new + esp_ota_* directly, dropping libhttp_parser,
+ * libesp_http_client, libtcp_transport, and libesp_https_ota (~23 KiB flash!). */
+esp_err_t un_user_ota_exec(const char *url) {
+    bool is_https = false;
+    char host[64], port[8];
+    const char *path = NULL;
+    if (!url || !un_http_parse_url(url, &is_https, host, port, &path)) return ESP_ERR_INVALID_ARG;
+    const esp_partition_t *part = esp_ota_get_next_update_partition(NULL);
+    if (!part) return ESP_FAIL;
+
+    uint16_t tms = un_user_ota_timeout_ms();
+    int timeout_s = (int)((tms + 999u) / 1000u);
+    if (timeout_s < 5) timeout_s = 5;
+    int fd = -1;
+    esp_tls_t *tls = NULL;
+    if (is_https) {
+        esp_tls_cfg_t tcfg;
+        memset(&tcfg, 0, sizeof(tcfg));
+        tcfg.timeout_ms = (int)tms;
+        tls = esp_tls_conn_new(host, (int)strlen(host), atoi(port), &tcfg);
+        if (!tls) return ESP_FAIL;
+    } else {
+        fd = un_http_tcp_connect(host, port, timeout_s);
+        if (fd < 0) return ESP_FAIL;
+    }
+
+    char req[256];
+    int rlen = snprintf(req, sizeof(req),
+                        "GET %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n",
+                        path, host);
+    int st = 0;
+    uint32_t clen = 0u;
+    bool have_clen = false;
+    mbedtls_ssl_context *ssl = tls ? &tls->ssl : NULL;
+    if (rlen <= 0 || (size_t)rlen >= sizeof(req) ||
+        !un_http_io_write_all(fd, ssl, req, (size_t)rlen) ||
+        !un_http_read_resp_hdrs(fd, ssl, &st, &clen, &have_clen) ||
+        st != 200 || (have_clen && (clen == 0u || clen > part->size))) {
+        if (tls) esp_tls_conn_delete(tls); else lwip_close(fd);
+        return ESP_FAIL;
+    }
+
+    esp_ota_handle_t hdl = 0;
+    esp_err_t err = esp_ota_begin(part, OTA_SIZE_UNKNOWN, &hdl);
+    if (err != ESP_OK) {
+        if (tls) esp_tls_conn_delete(tls); else lwip_close(fd);
+        return err;
+    }
+
+    uint8_t *buf = (uint8_t *)malloc(512u);
+    if (!buf) {
+        if (tls) esp_tls_conn_delete(tls); else lwip_close(fd);
+        (void)esp_ota_end(hdl);
+        return ESP_ERR_NO_MEM;
+    }
+
+    uint32_t total = 0u;
+    esp_err_t werr = ESP_OK;
+    while (!have_clen || total < clen) {
+        size_t want = 512u;
+        if (have_clen && (clen - total) < want) want = (size_t)(clen - total);
+        int r = un_http_io_read(fd, ssl, buf, want);
+        if (r < 0) { werr = ESP_FAIL; break; }
+        if (r == 0) break;
+        werr = esp_ota_write(hdl, buf, (size_t)r);
+        if (werr != ESP_OK) break;
+        total += (uint32_t)r;
+    }
+    free(buf);
+    if (tls) esp_tls_conn_delete(tls); else lwip_close(fd);
+
+    esp_err_t eerr = esp_ota_end(hdl);
+    if (werr != ESP_OK) return werr;
+    if (total < 4096u || (have_clen && total != clen)) return ESP_FAIL;
+    if (eerr != ESP_OK) return eerr;
+    return esp_ota_set_boot_partition(part);
+}
+#endif
+
 static __attribute__((unused)) bool un_net_buf_set(uint8_t profile, uint16_t custom_wnd, uint16_t ota_ms) {
     if (profile > 3u) return false;
     un_net_buf_profile = profile;

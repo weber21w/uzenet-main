@@ -872,12 +872,7 @@ joypad_bit:
 	lsr   r0
 	ror   XH
 	ror   XL
-	dec   r20
-	cpi   r20,     8
-	brne  1f
-	rcall joypad_delay              ; 27.1 us byte0->byte1 pause (Hyperkin-safe)
-1:
-	tst   r20
+	rcall jp_next_bit
 	brne  joypad_bit
 	rcall joypad_delay              ; 27.1 us inter-word pause (Hyperkin >= 15.6 us)
 	ldi   r20,     16
@@ -889,12 +884,7 @@ joypad32_bit:
 	lsr   r0
 	rol   r18
 	rol   r19
-	dec   r20
-	cpi   r20,     8
-	brne  1f
-	rcall joypad_delay              ; 27.1 us dy->dx inter-byte pause
-1:
-	tst   r20
+	rcall jp_next_bit
 	brne  joypad32_bit
 	; Detect P2 idle-low PS/2 keyboard (XH:XL == 0xFFFF -> r21 = 0xFF)
 	mov   r21,     XL
@@ -912,6 +902,14 @@ joypad32_bit:
 	movw  r24,     XL               ; Adopt P2 mouse word 1 (0x8000 + L/R + speed)
 	movw  r22,     r18              ; Adopt P2 mouse word 2 (dy:dx)
 jp_done:
+	ret
+jp_next_bit:
+	dec   r20
+	cpi   r20,     8
+	brne  1f
+	rcall joypad_delay              ; 27.1 us inter-byte pause (Hyperkin-safe)
+1:
+	tst   r20
 	ret
 joypad_clk_bit:
 	cbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_CLOCK_PIN

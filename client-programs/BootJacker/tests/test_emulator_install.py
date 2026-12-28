@@ -9,7 +9,7 @@
 The emulator's SPM model checks page order and helper addresses, not
 real-chip timing or power loss.
 """
-import argparse, os, shutil, socket, subprocess, sys, tempfile, time
+import argparse, os, shutil, socket, struct, subprocess, sys, tempfile, time, zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -168,11 +168,84 @@ def return_test():
         emu.close()
 
 
+def build_spiram_mailbox(payload: bytes, flags: int = 1, corrupt_payload: bool = False) -> bytes:
+    assert len(payload) == 4096
+    crc = zlib.crc32(payload) & 0xFFFFFFFF
+    inv = crc ^ 0xFFFFFFFF
+    hdr28 = b'BJMB' + struct.pack('<BBHII', 1, flags, 4096, crc, inv) + bytes(12)
+    hcrc = zlib.crc32(hdr28) & 0xFFFFFFFF
+    body = bytearray(payload)
+    if corrupt_payload:
+        body[1234] ^= 0x01
+    return hdr28 + struct.pack('<I', hcrc) + bytes(body)
+
+
+def write_spiram_blob(emu, base_addr: int, data: bytes):
+    off = 0
+    while off < len(data):
+        chunk = data[off:off + 256]
+        emu.command('WRITE_MEM SPIRAM ' + str(base_addr + off) + ' ' + ' '.join(map(str, chunk)))
+        off += len(chunk)
+
+
+def spiram_auto_install_test(resident_hex, target_bytes):
+    work = a.output / 'spiram-auto'
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+    shutil.copy(a.bootjacker, work / 'BJTOV5.UZE')
+    emu = Emulator(work, resident_hex)
+    try:
+        emu.command('LOAD_ROM WAIT ' + str((work / 'BJTOV5.UZE').resolve()))
+        assert emu.boot() == boot_image(resident_hex), 'resident bootloader not loaded'
+        blob = build_spiram_mailbox(target_bytes, flags=1)  # BJ_MB_FLAG_AUTO_WRITE
+        write_spiram_blob(emu, 0x1A000, blob)
+        # Zero button presses: BootJacker validates SPI RAM mailbox, runs preflight,
+        # auto-flashes all 16 pages, verifies byte-for-byte, and writes "BJOK" status!
+        emu.wait_text('ALL 4096 BYTES VERIFIED', 6000)
+        emu.shot('spiram-auto-done')
+        assert emu.boot() == target_bytes, 'SPI RAM auto-installed boot section differs from payload'
+        res = emu.memory('SPIRAM', 0x1A000, 16)
+        assert res[:4] == b'BJOK' and res[4] == 1 and res[5] == 0, f'unexpected BJOK status: {res.hex()}'
+        assert (zlib.crc32(res[:12]) & 0xFFFFFFFF) == struct.unpack('<I', res[12:16])[0]
+        # Verify one-shot consumption: rebooting BJTOV5.UZE must NOT re-trigger mailbox!
+        emu.command('LOAD_ROM WAIT ' + str((work / 'BJTOV5.UZE').resolve()))
+        emu.run(120)
+        emu.wait_text('SELECT BOOTLOADER TO INSTALL')
+    finally:
+        emu.close()
+
+
+def spiram_corrupt_reject_test(resident_hex, target_bytes):
+    work = a.output / 'spiram-corrupt'
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+    shutil.copy(a.bootjacker, work / 'BJTOV5.UZE')
+    emu = Emulator(work, resident_hex)
+    try:
+        emu.command('LOAD_ROM WAIT ' + str((work / 'BJTOV5.UZE').resolve()))
+        before = emu.boot()
+        blob = build_spiram_mailbox(target_bytes, flags=1, corrupt_payload=True)
+        write_spiram_blob(emu, 0x1A000, blob)
+        emu.wait_text('PAYLOAD CRC FAILED', 3000)
+        emu.shot('spiram-corrupt')
+        assert emu.boot() == before, 'corrupt SPI RAM mailbox modified bootloader flash!'
+        res = emu.memory('SPIRAM', 0x1A000, 16)
+        assert res[:4] == b'BJER' and res[4] == 1 and res[5] == 4, f'unexpected BJER status: {res.hex()}'
+        assert (zlib.crc32(res[:12]) & 0xFFFFFFFF) == struct.unpack('<I', res[12:16])[0]
+    finally:
+        emu.close()
+
+
 bl5, bl6 = boot_image(a.bl5), boot_image(a.bl6)
 assert bl5[0xF00:] != bl6[0xF00:], 'test needs differing last pages'
 install('v5-to-v6', a.bl5, 1, bl6)
 install('v6-to-v5', a.bl6, 0, bl5)
-results = ['V5->V6 and V6->V5 installs verified byte-for-byte (helper/temporary-page path)']
+spiram_auto_install_test(a.bl5, bl6)
+spiram_corrupt_reject_test(a.bl5, bl6)
+results = [
+    'V5->V6 and V6->V5 installs verified byte-for-byte (helper/temporary-page path)',
+    'SPI RAM BJMB auto-write (0 button presses, one-shot BJOK) + corrupt payload reject (BJER)'
+]
 if a.untool:
     return_test()
     results.append('return to UN_TOOL.UZE with the tool marker')
