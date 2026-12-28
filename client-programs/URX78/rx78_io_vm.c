@@ -141,6 +141,9 @@ static void psg_write(uint8_t v) {
 
 static void render_rx78(int force) {
     if (force) {
+        /* Invalidate every strip so the 5-strips-per-frame budget keeps redrawing them on
+         * later frames too (bypassing the compare only fixed the first 5). */
+        for (uint8_t i = 0u; i < 23u; i++) strip_hash[i] = 0x55555555u;
         cmd_buf[0] = FB_OP_RECT; cmd_buf[1] = (uint8_t)(border_col & 7u); cmd_buf[2] = 0u; cmd_buf[3] = 0u;
         wr16(cmd_buf + 4, 0u); wr16(cmd_buf + 6, 0u); wr16(cmd_buf + 8, 160u); wr16(cmd_buf + 10, 8u);
         __fb_draw(cmd_buf, 12);
@@ -162,10 +165,9 @@ static void render_rx78(int force) {
             h = (h ^ wg[i]) * 16777619u;
             h = (h ^ wb[i]) * 16777619u;
         }
-        if (!force && h == strip_hash[st]) continue;
+        if (h == strip_hash[st]) continue;
         if (drawn >= 5u) break;
         drawn++;
-        strip_hash[st] = h;
 
         for (uint8_t r = 0u; r < 8u; r++) {
             uint16_t ro = (uint16_t)(base + (uint16_t)r * 20u);
@@ -198,6 +200,7 @@ static void render_rx78(int force) {
         wr16(cmd_buf + 12, sbuf_off);
         wr16(cmd_buf + 14, 80u);
         __fb_draw(cmd_buf, 16);
+        strip_hash[st] = h; /* only once the strip draw was issued */
     }
 }
 
@@ -227,22 +230,31 @@ int main(void) {
 
     if (kind == KIND_TICK) {
         if (irq_phase == 0u) {
+            /* Schedule from the previous due time (not "now") so the frame rate can't drift;
+             * resync if a whole period late. IRQ + next event are set before the render so a
+             * fuel-exhausted render can't drop this frame's IRQ or re-fire the tick. */
+            uint32_t due = io_mbox[5] ? io_mbox[5] : cyc;
+            uint32_t nxt = due + 120u;
+            if ((int)(nxt - cyc) <= 0) nxt = cyc + 120u;
             vblank_flag = 1u;
+            irq_phase = 1u;
+            io_mbox[4] = 1u; /* Assert short 120 T-state IM1 IRQ pulse! */
+            io_mbox[5] = nxt;
             int force = (host_in[2] & 1u) ? 1 : 0;
-            if (force) host_in[2] &= (uint8_t)~1u;
             render_rx78(force);
+            if (force) host_in[2] &= (uint8_t)~1u; /* consumed only after the forced render */
             frame_cnt++;
             host_status[0] = frame_cnt;
             host_status[1] = border_col;
             host_status[2] = psg_vol[0];
             host_status[3] = vram_r[160];
-            irq_phase = 1u;
-            io_mbox[4] = 1u; /* Assert short 120 T-state IM1 IRQ pulse! */
-            io_mbox[5] = cyc + 120u;
         } else {
+            uint32_t due = io_mbox[5] ? io_mbox[5] : cyc;
+            uint32_t nxt = due + (RX78_FRAME_CYC - 120u);
+            if ((int)(nxt - cyc) <= 0) nxt = cyc + (RX78_FRAME_CYC - 120u);
             irq_phase = 0u;
             io_mbox[4] = 0u; /* Deassert IRQ cleanly! */
-            io_mbox[5] = cyc + (RX78_FRAME_CYC - 120u);
+            io_mbox[5] = nxt;
         }
     } else if (kind == KIND_READ) {
         uint8_t ret = 0xFFu;

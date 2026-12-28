@@ -626,7 +626,6 @@ static void ch8_present(int force) {
         uint32_t *w = (uint32_t *)(ch8_fb + y0 * 16);
         for (int i = 0; i < 32; i++) h = (h ^ w[i]) * 16777619u;
         if (!force && h == strip_hash[s]) continue;
-        strip_hash[s] = h;
 
         for (int r = 0; r < 8; r++) {
             uint8_t *src = ch8_fb + (y0 + r) * 16;
@@ -655,6 +654,7 @@ static void ch8_present(int force) {
         wr16(cmd_buf + 12, sbuf_off);
         wr16(cmd_buf + 14, 64u);
         __fb_draw(cmd_buf, 16);
+        strip_hash[s] = h; /* hash only once the strip draw was issued: a fuel abort above must not leave it marked clean */
     }
     ch8_dirty = 0u;
 }

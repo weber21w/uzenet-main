@@ -140,6 +140,8 @@ static uint8_t  g_seq = 0u;
 static uint8_t  g_cp_ready = 0u;
 static uint8_t  g_apu_ready = 0u;
 static uint8_t  g_emu_running = 0u;
+static uint8_t  g_machine_lost = 0u; /* a failed load tore down the old machine: no resume */
+static uint8_t  g_force_pending = 0u; /* sticky host_in[2] force-redraw until a CPU_STEP carries it */
 static uint8_t  g_init_err = 0u;
 static uint8_t  g_scan_y = 0u;
 static uint16_t g_prev_joy0 = 0u;
@@ -456,6 +458,7 @@ static uint8_t cp_reset_pv1000_cpu(uint32_t rom_size) {
     g_adpcm_state = 0u; g_adpcm_accum = 0x80u;
     uint8_t hi[16]; memset(hi, 0, sizeof(hi));
     hi[2] = 1u; /* force_redraw */
+    g_force_pending = 1u;
     if (!cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW, RX78_IO_VM_host_in,
                                RX78_IO_VM_DATA_BYTES, hi, 16u, 0u)) return 0u;
 
@@ -525,6 +528,8 @@ static uint8_t load_cart_from_spiram(uint32_t fsize, uint32_t fcrc, const char *
     uos_spi_video_request = 0u; uos_spi_video_active = 0u;
     uint8_t ok = 0u;
 
+    /* The cart flash below is what the running machine executes: once the first chunk is
+     * written the old machine is gone, so every failure path must make it non-resumable. */
     for (uint32_t o = 0ul; o < fsize; o += 256ul) {
         uint16_t n = (fsize - o > 256ul) ? 256u : (uint16_t)(fsize - o);
         UosSpiRead(1u, (uint16_t)o, g_io_buf, n);
@@ -536,9 +541,13 @@ static uint8_t load_cart_from_spiram(uint32_t fsize, uint32_t fcrc, const char *
 
     strncpy(g_prog_name, fname, 12); g_prog_name[12] = '\0';
     g_prog_size = fsize; g_prog_crc32 = fcrc;
-    g_cart_in_spiram = 1u; g_emu_running = 1u;
+    g_cart_in_spiram = 1u; g_emu_running = 1u; g_machine_lost = 0u;
     ok = 1u;
 done:
+    if (!ok) {
+        g_emu_running = 0u; g_machine_lost = 1u;
+        g_cart_in_spiram = 0u; g_prog_size = 0ul; g_prog_crc32 = 0ul;
+    }
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
 }
@@ -569,6 +578,7 @@ static uint8_t load_cart_from_sd(const char *fname) {
         fr = pf_read(g_io_buf, want, &br); spi_restore_fast();
         if (fr != FR_OK || br == 0u) { SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES); return 0u; }
         crc = crc32_update(crc, g_io_buf, (uint16_t)br);
+        g_cart_in_spiram = 0u; /* staged mirror is being overwritten */
         UosSpiWrite(1u, (uint16_t)done, g_io_buf, (uint16_t)br);
         done += br;
     }
@@ -706,12 +716,16 @@ static uint8_t emunet_download_public_rom(uint8_t idx) {
         if (!emunet_send(req, sizeof(req))) return 0u;
         const uint8_t *d = 0; uint16_t dl = 0u;
         if (!emunet_wait_msg(EN_S_ROM_DATA, 180u, &d, &dl) || dl < 6u || d[1] != idx) return 0u;
+        if (rd_le32(d + 2u) != off) return 0u; /* reply must answer the requested offset */
         uint16_t clen = (uint16_t)(dl - 6u); if (clen == 0u) break;
+        if (off + clen > sz) clen = (uint16_t)(sz - off);
         crc = crc32_update(crc, d + 6u, clen);
+        g_cart_in_spiram = 0u; /* staged mirror is being overwritten */
         UosSpiWrite(1u, (uint16_t)off, d + 6u, clen);
         off += clen;
     }
     if (off != sz) return 0u;
+    if ((crc ^ 0xFFFFFFFFul) != g_pub_crcs[idx]) return 0u; /* must match the catalog CRC */
     return load_cart_from_spiram(sz, crc ^ 0xFFFFFFFFul, g_pub_names[idx]);
 }
 static uint8_t emunet_fetch_rooms(void) {
@@ -750,9 +764,9 @@ static void net_reset_lockstep(void) {
 static void restore_live_video(void) {
     urx78_video_set_palette(URX78_PAL_RGB);
     fb_fill_rows(0u, COLECO_FB_H, 0u);
-    uint8_t cfg = 1u;
-    (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW, (uint16_t)(RX78_IO_VM_host_in + 4u),
-                                RX78_IO_VM_DATA_BYTES, &cfg, 1u, 1u);
+    /* VM reads force_redraw from host_in[2] (was written to +4); the per-frame host_in upload
+     * would clear it before the next CPU_STEP, so hand it to the main loop instead. */
+    g_force_pending = 1u;
     g_scan_y = 0u;
 }
 
@@ -798,7 +812,10 @@ static uint8_t ep_cb_boot_match(uint8_t seat, uint32_t sz, uint32_t crc, const c
     g_prev_joy0 = ReadJoypad(0); return 1u;
 }
 static void ep_cb_spi_rd(uint16_t off, uint8_t *dst, uint16_t len) { UosSpiRead(1u, off, dst, len); }
-static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) { UosSpiWrite(1u, off, src, len); }
+static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) {
+    g_cart_in_spiram = 0u; /* staged mirror is being overwritten by a peer transfer */
+    UosSpiWrite(1u, off, src, len);
+}
 
 static const emunet_party_ops_t g_ep_ops = {
     ep_cb_send, ep_cb_poll, emunet_connect, emunet_leave_room,
@@ -1006,7 +1023,7 @@ static void run_sd_browser(void) {
             }
         }
 
-        if ((pressed & BTN_B) && saved_running) {
+        if ((pressed & BTN_B) && saved_running && !g_machine_lost) {
             g_emu_running = 1u; g_in_browser = 0u;
             restore_live_video();
             g_prev_joy0 = ReadJoypad(0); return;
@@ -1189,6 +1206,7 @@ int main(void) {
 
         uint8_t hi[16];
         encode_pv1000_host_in(j0, j1, hi);
+        if (g_force_pending) { hi[2] |= 1u; g_force_pending = 0u; } /* the CPU_STEP below carries it */
         (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW, RX78_IO_VM_host_in,
                                     RX78_IO_VM_DATA_BYTES, hi, 16u, 1u);
 

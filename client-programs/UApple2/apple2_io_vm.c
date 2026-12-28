@@ -371,8 +371,8 @@ static void render_apple2_frame(void) {
             uint16_t h = hash_40(text_row_off(i, sw_page2));
             if (flash_toggled) h ^= 0x5555u;
             if (h != row_hash[i]) {
-                row_hash[i] = h;
                 render_text_row(i, sw_page2, fg_col);
+                row_hash[i] = h; /* after drawing: a fuel abort mid-row redraws it */
             }
         }
     } else if (!sw_hires) {
@@ -381,8 +381,8 @@ static void render_apple2_frame(void) {
         for (i = 0; i < gr_rows; i++) {
             uint16_t h = hash_40(text_row_off(i, sw_page2));
             if (h != row_hash[i]) {
-                row_hash[i] = h;
                 render_lores_row(i, sw_page2);
+                row_hash[i] = h; /* after drawing: a fuel abort mid-row redraws it */
             }
         }
         if (sw_mixed) {
@@ -390,8 +390,8 @@ static void render_apple2_frame(void) {
                 uint16_t h = hash_40(text_row_off(i, sw_page2));
                 if (flash_toggled) h ^= 0x5555u;
                 if (h != row_hash[i]) {
-                    row_hash[i] = h;
                     render_text_row(i, sw_page2, fg_col);
+                    row_hash[i] = h; /* after drawing: a fuel abort mid-row redraws it */
                 }
             }
         }
@@ -402,8 +402,8 @@ static void render_apple2_frame(void) {
         for (i = 0; i < gr_lines; i++) {
             uint16_t h = hash_40(hires_row_off(i));
             if (h != row_hash[i]) {
-                row_hash[i] = h;
                 render_hires_row(i, mono, fg_col);
+                row_hash[i] = h; /* after drawing: a fuel abort mid-row redraws it */
             }
         }
         if (sw_mixed) {
@@ -412,8 +412,8 @@ static void render_apple2_frame(void) {
                 uint16_t h = hash_40(text_row_off(i, sw_page2));
                 if (flash_toggled) h ^= 0x5555u;
                 if (h != row_hash[slot]) {
-                    row_hash[slot] = h;
                     render_text_row(i, sw_page2, fg_col);
+                    row_hash[slot] = h; /* after drawing: a fuel abort mid-row redraws it */
                 }
             }
         }
@@ -485,13 +485,15 @@ int main(void) {
                 emit_pin_edge(0, cyc);
             }
         }
-        render_apple2_frame();
+        /* Schedule the next frame before rendering: if the render runs out of fuel the VM is
+         * abandoned, and an unadvanced deadline would re-fire this tick on every instruction. */
         next_tick_cyc += A2_FRAME_CYC;
         if ((int32_t)(next_tick_cyc - cyc) < 1000) {
             next_tick_cyc = cyc + A2_FRAME_CYC;
         }
         mbox.next_event_cyc = next_tick_cyc;
         mbox.ctl_flags = 0;
+        render_apple2_frame();
         return 0;
     }
 

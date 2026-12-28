@@ -160,6 +160,7 @@ static uint8_t  g_seq = 0u;
 static uint8_t  g_cp_ready = 0u;
 static uint8_t  g_apu_ready = 0u;
 static uint8_t  g_emu_running = 0u;
+static uint8_t  g_force_redraw_pending = 0u; /* CPU steps that must still carry host_in[5] force */
 static uint8_t  g_init_err = 0u;
 static uint8_t  g_scan_y = 0u;
 static uint16_t g_prev_joy0 = 0u;
@@ -592,6 +593,7 @@ static uint8_t cp_reset_sms_cpu(uint8_t use_cart) {
     memset(hi, 0, sizeof(hi));
     hi[0] = 0xFFu; hi[1] = 0xFFu; hi[2] = 0xFFu;
     hi[3] = g_pause_seq; hi[4] = g_sys_mode; hi[5] = 1u;
+    g_force_redraw_pending = 2u; /* keep force set in the per-frame host_in uploads */
     if (!cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW, SMS_IO_VM_host_in,
                                SMS_IO_VM_DATA_BYTES, hi, 16u, 0u)) return 0u;
 
@@ -767,6 +769,8 @@ static uint8_t boot_bios_only(void) {
     if (ok) {
         strcpy_P(g_prog_name, g_bios_real ? PSTR("BIOS.SMS") : PSTR("OPEN BIOS"));
         g_emu_running = 1u;
+    } else {
+        g_emu_running = 0u; /* CPU/VM already torn down */
     }
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
@@ -803,6 +807,7 @@ static uint8_t load_cart_from_spiram(uint32_t fsize, uint32_t fcrc, const char *
     uint32_t skip = ((fsize & 1023ul) == 512ul) ? 512ul : 0ul;
     uint32_t raw_size = fsize - skip;
     uint8_t ok = 0u;
+    g_cart_in_spiram = 0u; /* re-set by finalize_loaded_cart once validated and running */
     for (uint32_t o = 0ul; o < raw_size; o += 256ul) {
         uint16_t n = (raw_size - o > 256ul) ? 256u : (uint16_t)(raw_size - o);
         UosSpiRead(1u, (uint16_t)(skip + o), g_io_buf, n);
@@ -810,6 +815,9 @@ static uint8_t load_cart_from_spiram(uint32_t fsize, uint32_t fcrc, const char *
     }
     ok = finalize_loaded_cart(raw_size, fcrc, fname, 1u);
 done:
+    if (!ok) { /* running cart flash already overwritten: never resume or host it */
+        g_emu_running = 0u; g_has_cart = 0u; g_cart_in_spiram = 0u; g_prog_size = 0ul; g_prog_crc32 = 0ul;
+    }
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
 }
@@ -829,7 +837,8 @@ static uint8_t load_cart_from_sd(const char *fname) {
     uint32_t raw_size = fsize - skip;
     uint8_t save_spi = (raw_size <= USMS_NET_ROM_MAX) ? 1u : 0u;
     uint32_t done = 0ul, crc = 0xFFFFFFFFul;
-    uint8_t ok = 0u;
+    uint8_t ok = 0u, touched = 0u;
+    if (save_spi) g_cart_in_spiram = 0u; /* staged mirror is being replaced */
     while (done < raw_size) {
         UINT br = 0u;
         uint16_t want = (raw_size - done > 256ul) ? 256u : (uint16_t)(raw_size - done);
@@ -837,11 +846,15 @@ static uint8_t load_cart_from_sd(const char *fname) {
         if (fr != FR_OK || br == 0u) goto fail;
         crc = crc32_update(crc, g_io_buf, (uint16_t)br);
         if (save_spi) UosSpiWrite(1u, (uint16_t)done, g_io_buf, (uint16_t)br);
+        touched = 1u; /* running cart flash is being overwritten */
         if (!cp_flash_write_chunk(USMS_FLASH_CART + done, g_io_buf, (uint16_t)br)) goto fail;
         done += br;
     }
     ok = finalize_loaded_cart(done, crc ^ 0xFFFFFFFFul, fname, save_spi);
 fail:
+    if (!ok && touched) { /* running cart flash already overwritten: never resume or host it */
+        g_emu_running = 0u; g_has_cart = 0u; g_cart_in_spiram = 0u; g_prog_size = 0ul; g_prog_crc32 = 0ul;
+    }
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
 }
@@ -1012,13 +1025,17 @@ static uint8_t emunet_download_public_rom(uint8_t idx) {
         wr_le32(req + 2u, off); wr_le16(req + 6u, 192u);
         if (!emunet_send(req, sizeof(req))) return 0u;
         const uint8_t *d = 0; uint16_t dl = 0u;
-        if (!emunet_wait_msg(EN_S_ROM_DATA, 180u, &d, &dl) || dl < 6u || d[1] != idx) return 0u;
+        if (!emunet_wait_msg(EN_S_ROM_DATA, 180u, &d, &dl) || dl < 6u || d[1] != idx ||
+            rd_le32(d + 2u) != off) return 0u; /* reply must be the chunk we asked for */
         uint16_t clen = (uint16_t)(dl - 6u); if (clen == 0u) break;
+        if ((uint32_t)clen > sz - off) clen = (uint16_t)(sz - off);
         crc = crc32_update(crc, d + 6u, clen);
+        g_cart_in_spiram = 0u; /* staged mirror is being replaced */
         UosSpiWrite(1u, (uint16_t)off, d + 6u, clen);
         off += clen;
     }
     if (off != sz) return 0u;
+    if (g_pub_crcs[idx] != 0ul && (crc ^ 0xFFFFFFFFul) != g_pub_crcs[idx]) return 0u; /* catalog CRC */
     return load_cart_from_spiram(sz, crc ^ 0xFFFFFFFFul, g_pub_names[idx]);
 }
 static uint8_t emunet_fetch_rooms(void) {
@@ -1096,7 +1113,7 @@ static uint8_t ep_cb_boot_match(uint8_t seat, uint32_t sz, uint32_t crc, const c
     g_prev_joy0 = ReadJoypad(0); return 1u;
 }
 static void ep_cb_spi_rd(uint16_t off, uint8_t *dst, uint16_t len) { UosSpiRead(1u, off, dst, len); }
-static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) { UosSpiWrite(1u, off, src, len); }
+static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) { g_cart_in_spiram = 0u; UosSpiWrite(1u, off, src, len); }
 
 static const emunet_party_ops_t g_ep_ops = {
     ep_cb_send, ep_cb_poll, emunet_connect, emunet_leave_room,
@@ -1253,6 +1270,7 @@ static void restore_live_palette_and_hud(void) {
     }
     fb_fill_rows(0u, COLECO_GAME_H, 0u);
     fb_draw_hud_bar();
+    g_force_redraw_pending = 2u; /* AVR rows blanked: VM must repaint every strip */
 }
 
 static void run_sd_browser(void) {
@@ -1327,12 +1345,9 @@ static void run_sd_browser(void) {
             }
         }
 
-        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running) {
+        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running && g_emu_running) { /* failed loads clear g_emu_running */
             g_emu_running = 1u; g_in_browser = 0u;
-            restore_live_palette_and_hud();
-            uint8_t cfg = 1u;
-            (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW, (uint16_t)(SMS_IO_VM_host_in + 5u),
-                                        SMS_IO_VM_DATA_BYTES, &cfg, 1u, 1u);
+            restore_live_palette_and_hud(); /* sets g_force_redraw_pending */
             g_scan_y = 0u; g_prev_joy0 = ReadJoypad(0); return;
         }
     }
@@ -1548,7 +1563,7 @@ int main(void) {
         }
 
         uint8_t hi[16];
-        encode_sms_host_in(j0, j1, pause_edge, hi, 0u);
+        encode_sms_host_in(j0, j1, pause_edge, hi, g_force_redraw_pending);
         (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW, SMS_IO_VM_host_in,
                                     SMS_IO_VM_DATA_BYTES, hi, 16u, 1u);
 
@@ -1556,6 +1571,7 @@ int main(void) {
 
         coproc_cmd_cpu_step_t cs = { USMS_FRAME_CYC, 0u, 0u };
         (void)cp_send_cmd_flags(COPROC_CMD_CPU_STEP, COPROC_FLAG_NO_ACK, &cs, sizeof(cs), 0u);
+        if (g_force_redraw_pending) g_force_redraw_pending--;
     next_frame:;
     }
 }

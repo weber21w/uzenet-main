@@ -53,6 +53,9 @@ extern volatile uint8_t sync_pulse;
 #define SLOT_BIOS             7u
 
 #define UCOCO_CART_MAX        16384ul
+/* SPI bank 1 [0, UCOCO_CART_MAX) is the staged cart (served to joiners, booted by netplay);
+ * every other bank-1 access stays below UCOCO_CART_MAX, so system ROMs are staged above it. */
+#define UCOCO_SYS_STAGE       ((uint16_t)UCOCO_CART_MAX)
 #define UCOCO_FLASH_BASIC     0x00000ul /* 8 KiB BASIC.ROM (or 4 KiB Clean-Room BIOS) */
 #define UCOCO_FLASH_EXTBAS    0x02000ul /* 8 KiB optional EXTBAS.ROM */
 #define UCOCO_FLASH_CART      0x04000ul /* 16 KiB Cartridge (.CCC / .ROM / .BIN) */
@@ -174,6 +177,7 @@ static uint8_t      g_has_sd_basic = 0u;
 static uint8_t      g_has_sd_extbas = 0u;
 static uint8_t      g_has_cart = 0u;
 static uint8_t      g_emu_running = 0u;
+static uint8_t      g_emu_lost = 0u;    /* load failed after the machine was reset: nothing to resume */
 static uint8_t      g_init_err = 0u;
 static uint8_t      g_scan_y = 0u;
 static char         g_cart_name[13];
@@ -1103,6 +1107,11 @@ static uint8_t load_basic_only(void) {
     if (ok) {
         strcpy_P(g_cart_name, PSTR("COLOR BASIC"));
         g_emu_running = 1u;
+        g_emu_lost = 0u;
+    } else {
+        g_emu_running = 0u;
+        g_emu_lost = 1u;
+        g_cart_name[0] = '\0';
     }
     g_video_off = 0u;
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
@@ -1152,10 +1161,20 @@ static uint8_t load_cartridge_from_spiram(uint32_t fsize, uint32_t fcrc, const c
         g_cart_size = fsize;
         g_cart_crc32 = fcrc;
         g_emu_running = 1u;
+        g_emu_lost = 0u;
         ok = 1u;
     }
 
 done:
+    if (!ok) {
+        /* every goto here is after ARENA_RESET: the old machine is gone */
+        g_emu_running = 0u;
+        g_emu_lost = 1u;
+        g_has_cart = 0u;
+        g_cart_size = 0ul;
+        g_cart_crc32 = 0ul;
+        g_cart_name[0] = '\0';
+    }
     g_video_off = 0u;
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
@@ -1172,11 +1191,12 @@ static uint8_t load_cartridge_from_sd(const char *fname) {
     while (total < UCOCO_CART_MAX) {
         if (sd_read_safe(g_io_buf, 256u, &br) != FR_OK || br == 0u) break;
         if (total + br > UCOCO_CART_MAX) br = (UINT)(UCOCO_CART_MAX - total);
+        if (total == 0ul) { g_cart_size = 0ul; g_cart_crc32 = 0ul; } /* SPI mirror overwritten */
         UosSpiWrite(1u, (uint16_t)total, g_io_buf, (uint16_t)br);
         crc = crc32_update(crc, g_io_buf, (uint16_t)br);
         total += br;
     }
-    if (total < 512ul) return 0u;
+    if (total < 512ul || total != g_fs.fsize) return 0u; /* SD read error: don't boot a truncated image */
     return load_cartridge_from_spiram(total, ~crc, fname);
 }
 
@@ -1326,7 +1346,7 @@ static uint8_t emunet_fetch_sys_to_spiram(const char *rname, uint32_t expect_sz)
                         uint16_t n = (uint16_t)(dl - 10u);
                         if (n == 0u) return 0u;
                         if (off + n > total) n = (uint16_t)(total - off);
-                        UosSpiWrite(1u, (uint16_t)off, d + 10u, n);
+                        UosSpiWrite(1u, (uint16_t)(UCOCO_SYS_STAGE + off), d + 10u, n);
                         off += n;
                         got = 1u;
                         retries = 0u;
@@ -1350,7 +1370,7 @@ static void emunet_sync_sys_roms(uint8_t sys_cnt) {
     uint8_t ok = 1u, bst = COPROC_FSLOT_ST_MISS;
     if (!cp_flash_slot_open(PSTR("UCOCOBAS"), 8192ul, 0x4E455431ul, UCOCO_FLASH_BASIC, &g_basic_flash_off, &bst)) ok = 0u;
     for (uint16_t off = 0u; off < 8192u && ok; off += 256u) {
-        UosSpiRead(1u, off, g_io_buf, 256u);
+        UosSpiRead(1u, (uint16_t)(UCOCO_SYS_STAGE + off), g_io_buf, 256u);
         if (bst == COPROC_FSLOT_ST_MISS) {
             if (!cp_flash_write_chunk(g_basic_flash_off + off, g_io_buf, 256u)) ok = 0u;
         }
@@ -1369,7 +1389,7 @@ static void emunet_sync_sys_roms(uint8_t sys_cnt) {
         uint8_t eok = 1u, est = COPROC_FSLOT_ST_MISS;
         if (!cp_flash_slot_open(PSTR("UCOCOEXT"), 8192ul, 0x4E455432ul, UCOCO_FLASH_EXTBAS, &g_extbas_flash_off, &est)) eok = 0u;
         for (uint16_t off = 0u; off < 8192u && eok; off += 256u) {
-            UosSpiRead(1u, off, g_io_buf, 256u);
+            UosSpiRead(1u, (uint16_t)(UCOCO_SYS_STAGE + off), g_io_buf, 256u);
             if (est == COPROC_FSLOT_ST_MISS) {
                 if (!cp_flash_write_chunk(g_extbas_flash_off + off, g_io_buf, 256u)) eok = 0u;
             }
@@ -1433,13 +1453,14 @@ static uint8_t emunet_fetch_roms(void) {
         (void)emunet_send(req, 2u);
         uint8_t got = 0u;
         uint8_t total = 0u;
+        uint8_t cnt = 0u;
         for (uint8_t f = 0u; f < 90u && !got; f++) {
             WaitVsync(1u); UosAudioService();
             coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
             while (emunet_poll(&rsp, &d, &dl) && rsp.ev_type) {
                 if (rsp.ev_type == 0x03u && dl >= 4u && d[0] == EN_S_ROM_LIST) {
                     total = d[1];
-                    uint8_t cnt = d[3];
+                    cnt = d[3];
                     uint16_t pos = 4u;
                     for (uint8_t i = 0u; i < cnt && g_pub_count < UCOCO_MAX_PUB && pos + 21u <= dl; i++) {
                         pub_rom_t *e = &g_pub_roms[g_pub_count++];
@@ -1456,7 +1477,7 @@ static uint8_t emunet_fetch_roms(void) {
                 }
             }
         }
-        if (!got || start >= total || start == 0u) break;
+        if (!got || cnt == 0u || start >= total || start == 0u) break; /* cnt==0: no progress */
     }
     if (g_pub_sel >= g_pub_count) g_pub_sel = 0u;
     return 1u;
@@ -1536,6 +1557,7 @@ static uint8_t emunet_download_public_rom(uint8_t list_pos) {
                     d[1] == rom->idx && rd_le32(d + 2u) == off) {
                     uint16_t n = (uint16_t)(dl - 6u);
                     if (off + n > rom->size) n = (uint16_t)(rom->size - off);
+                    if (off == 0ul) { g_cart_size = 0ul; g_cart_crc32 = 0ul; } /* SPI mirror overwritten */
                     UosSpiWrite(1u, (uint16_t)off, d + 6u, n);
                     crc = crc32_update(crc, d + 6u, n);
                     off += n;
@@ -1738,6 +1760,7 @@ static uint8_t emunet_join_room(uint8_t list_pos) {
                 if (d[0] == EN_S_ROM_CHUNK && dl > 5u && rd_le32(d + 1u) == off) {
                     uint16_t n = (uint16_t)(dl - 5u);
                     if (off + n > rsize) n = (uint16_t)(rsize - off);
+                    if (off == 0ul) { g_cart_size = 0ul; g_cart_crc32 = 0ul; } /* SPI mirror overwritten */
                     UosSpiWrite(1u, (uint16_t)off, d + 5u, n);
                     crc = crc32_update(crc, d + 5u, n);
                     off += n;
@@ -2061,17 +2084,15 @@ static void run_sd_browser(void) {
             }
         }
 
-        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running) {
+        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running && !g_emu_lost) {
             g_emu_running = 1u;
             ucoco_video_set_palette(UCOCO_PAL_COCO);
             fb_fill_rows(0u, 192u, 0u);
             fb_draw_hud_bar();
-            /* Force full VDG repaint on resume */
-            uint8_t cfg = (uint8_t)(1u | (g_rg6_mode == 1u ? 2u : (g_rg6_mode == 2u ? 4u : 0u)) |
-                                    (g_has_cart ? 8u : 0u));
-            (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW,
-                                        (uint16_t)(COCO_IO_VM_host_io + 13u),
-                                        COCO_IO_VM_DATA_BYTES, &cfg, 1u, 1u);
+            /* Force full VDG repaint on resume. A direct write to host_io[13] was
+             * overwritten by coco_fire_next_frame's 16-byte upload before any step ran;
+             * the flag must ride that upload. */
+            g_force_redraw = 1u;
             g_scan_y = 0u;
             g_prev_joy0 = ReadJoypad(0);
             return;

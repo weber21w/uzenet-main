@@ -464,8 +464,8 @@ static void a78_tick(void) {
                 if (sy0 < 192 && zone_idx < 32) {
                     h = 0x11110000u ^ (uint32_t)sy0;
                     if (zone_hash[zone_idx] != h) {
-                        zone_hash[zone_idx] = h;
                         fb_rect(sy0, 192 - sy0, 0);
+                        zone_hash[zone_idx] = h; /* after the draw: a fuel stop can't leave it stale */
                     }
                 }
                 cur_y = 243;
@@ -542,16 +542,16 @@ static void a78_tick(void) {
                     }
                     if (h == 0) h = 1;
                     if (ram_gfx || zone_idx >= 32 || zone_hash[zone_idx] != h) {
-                        if (zone_idx < 32) zone_hash[zone_idx] = ram_gfx ? 0u : h;
                         render_maria_zone(sy0, zh, hdr0 & 15, nobj, h16, h8);
+                        if (zone_idx < 32) zone_hash[zone_idx] = ram_gfx ? 0u : h; /* after the draw */
                     }
                 } else {
                     b0 = sy0 < 0 ? 0 : sy0;
                     b1 = sy1 > 192 ? 192 : sy1;
                     h = 0x22220000u ^ (uint32_t)(b0 | (b1 << 8) | (pal_gen << 16));
                     if (zone_idx >= 32 || zone_hash[zone_idx] != h) {
-                        if (zone_idx < 32) zone_hash[zone_idx] = h;
                         fb_rect(b0, b1 - b0, 0);
+                        if (zone_idx < 32) zone_hash[zone_idx] = h; /* after the draw */
                     }
                 }
                 if (zone_idx < 32) zone_idx++;

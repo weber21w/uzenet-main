@@ -321,7 +321,6 @@ static void render_uvi(int force) {
         if (!force && h == strip_hash[ty]) continue;
         if (drawn >= 2u) break;
         drawn++;
-        strip_hash[ty] = h;
 
         for (uint8_t r = 0u; r < 8u; r++) {
             uint8_t *dst = strip_buf + (uint16_t)r * 64u;
@@ -377,6 +376,7 @@ static void render_uvi(int force) {
         wr16(cmd_buf + 12, sbuf_off);
         wr16(cmd_buf + 14, 64u);
         __fb_draw(cmd_buf, 16);
+        strip_hash[ty] = h; /* hash only once the strip draw was issued: a fuel abort above must not leave it marked clean */
     }
 }
 

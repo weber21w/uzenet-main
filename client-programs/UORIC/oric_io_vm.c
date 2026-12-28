@@ -52,6 +52,8 @@ uint8_t  vram_hi[12288];
 /* 8-row packed 4bpp strip buffer (8 * 80 B = 640 B for 160 px!) */
 uint8_t  strip_buf[640];
 uint32_t strip_hash[25];
+uint32_t strip_force; /* bit st set = strip st must repaint regardless of its hash */
+uint32_t next_tick_cyc; /* deadline of the next frame tick */
 
 /* 6522 VIA + AY-3-8912 PSG State */
 uint8_t  via_ora, via_orb, via_ddra, via_ddrb, via_pcr, via_ifr, via_ier;
@@ -130,6 +132,10 @@ static void render_oric_ula(int force) {
     uint16_t sbuf_off = (uint16_t)(unsigned long)strip_buf;
     uint8_t drawn = 0u;
 
+    /* A forced redraw invalidates every strip, so the 5-strips-per-frame budget below still
+     * repaints all 25 over the next frames (bypassing the compare would stop after 5). */
+    if (force) strip_force = 0x01FFFFFFu; /* all 25 strips; idempotent, so back-to-back forces can't cancel */
+
     for (uint8_t st = 0u; st < 25u; st++) {
         uint16_t y0 = (uint16_t)st * 8u;
         uint16_t row_base = (uint16_t)(0x1000u + y0 * 40u); /* $A000 + y*40 */
@@ -141,10 +147,9 @@ static void render_oric_ula(int force) {
             const uint8_t *tp = vram_hi + 0x2B80u + (uint16_t)st * 40u;
             for (int i = 0; i < 40; i++) h = (h ^ tp[i]) * 16777619u;
         }
-        if (!force && h == strip_hash[st]) continue;
+        if (h == strip_hash[st] && !(strip_force & ((uint32_t)1u << st))) continue;
         if (drawn >= 5u) break;
         drawn++;
-        strip_hash[st] = h;
 
         for (uint8_t r = 0u; r < 8u; r++) {
             uint8_t *dst = strip_buf + (uint16_t)r * 80u;
@@ -208,6 +213,8 @@ static void render_oric_ula(int force) {
         wr16(cmd_buf + 12, sbuf_off);
         wr16(cmd_buf + 14, 80u);
         __fb_draw(cmd_buf, 16);
+        strip_hash[st] = h; /* only once the strip is drawn: a fuel abort mid-strip redraws it */
+        strip_force &= ~((uint32_t)1u << st);
     }
 }
 
@@ -215,6 +222,7 @@ static void hw_init(void) {
     ram_lo[0] = 0u; /* keep direct-mapped RAM & VRAM alive in vmcc */
     vram_hi[0] = 0u;
     for (int i = 0; i < 25; i++) strip_hash[i] = 0x5A5A5A5Au;
+    strip_force = 0x01FFFFFFu;
     for (int i = 0; i < 16; i++) ay_regs[i] = 0u;
     ay_regs[7] = 0x3Fu;
     for (int i = 0; i < 4; i++) ay_on[i] = 0u;
@@ -234,7 +242,8 @@ int main(void) {
     if (kind == KIND_INIT || !inited) {
         hw_init();
         io_mbox[4] = 0u;
-        io_mbox[5] = cyc + ORIC_FRAME_CYC;
+        next_tick_cyc = cyc + ORIC_FRAME_CYC;
+        io_mbox[5] = next_tick_cyc;
         if (kind == KIND_INIT || kind == KIND_TICK) return 0;
     }
 
@@ -242,14 +251,22 @@ int main(void) {
         via_ifr |= 0xC0u; /* Timer 1 IRQ flag */
         int force = (host_in[2] & 1u) ? 1 : 0;
         if (force) host_in[2] &= (uint8_t)~1u;
+        /* Raise the IRQ and schedule the next frame BEFORE rendering: if the render runs out of
+         * fuel the VM is abandoned and only the mailbox survives. Schedule from the previous
+         * deadline (no drift); resync if a whole frame behind or implausibly far ahead. */
+        io_mbox[4] = (via_ier & 0x40u) ? 1u : 0u;
+        next_tick_cyc += ORIC_FRAME_CYC;
+        {
+            uint32_t ahead = next_tick_cyc - cyc; /* wraps huge when the deadline is behind */
+            if (ahead == 0u || ahead > 2u * ORIC_FRAME_CYC) next_tick_cyc = cyc + ORIC_FRAME_CYC;
+        }
+        io_mbox[5] = next_tick_cyc;
         render_oric_ula(force);
         frame_cnt++;
         host_status[0] = frame_cnt;
         host_status[1] = ula_hires;
         host_status[2] = ay_regs[8];
         host_status[3] = vram_hi[0x1000u];
-        io_mbox[4] = (via_ier & 0x40u) ? 1u : 0u;
-        io_mbox[5] = cyc + ORIC_FRAME_CYC;
     } else if (kind == KIND_READ) {
         uint8_t ret = 0xFFu;
         uint8_t r = (uint8_t)(addr & 0x1Fu);

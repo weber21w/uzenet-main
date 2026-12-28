@@ -61,6 +61,7 @@ uint8_t  vdp_vram[16384];
  *   [5] next_event_cyc (out: next Z80 T-state for op=2 TICK)
  */
 uint32_t io_mbox[6];
+uint32_t next_tick;  /* absolute cycle of the next 60 Hz frame tick */
 
 /* Host -> VM input block (written by AVR once per frame via ARENA_LOAD):
  *   [0] joy_a   (active-low port $DC: b0=P1U, b1=P1D, b2=P1L, b3=P1R,
@@ -271,7 +272,8 @@ static void sg1000_init(uint32_t cyc) {
     apu_init_voices();
 
     io_mbox[4] = 0;
-    io_mbox[5] = cyc + SG1000_FRAME_CYC;
+    next_tick = cyc + SG1000_FRAME_CYC;
+    io_mbox[5] = next_tick;
 }
 
 static void vdp_write_data(uint8_t val) {
@@ -351,8 +353,11 @@ static void render_vblank(uint32_t cyc) {
     /* Assert level-sensitive Z80 INT when R1 bit 5 is set + optional PAUSE NMI */
     sync_irq(nmi);
 
-    /* Schedule next 60 Hz frame tick */
-    io_mbox[5] = cyc + SG1000_FRAME_CYC;
+    /* Schedule next 60 Hz frame tick from the previous one (no drift from handler
+     * latency); resync to now only when a whole frame late (reset, fuel loss). */
+    next_tick += SG1000_FRAME_CYC;
+    if ((int)(next_tick - cyc) <= 0) next_tick = cyc + SG1000_FRAME_CYC;
+    io_mbox[5] = next_tick;
 }
 
 int main(void) {

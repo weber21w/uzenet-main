@@ -374,6 +374,7 @@ static uint8_t load_adv_from_spiram(uint32_t fsize, uint32_t fcrc, const char *f
     WaitVsync(1u); SetRenderingParameters(FIRST_RENDER_LINE, 0u);
     uos_spi_video_request = 0u; uos_spi_video_active = 0u;
     uint8_t ok = 0u;
+    g_cart_in_spiram = 0u; /* re-set below once this SPI image is validated and running */
 
     for (uint32_t o = 0ul; o < ADV_ROM_MAX_BYTES; o += 256ul) {
         if (o < fsize) {
@@ -394,6 +395,9 @@ static uint8_t load_adv_from_spiram(uint32_t fsize, uint32_t fcrc, const char *f
     g_cart_in_spiram = 1u; g_emu_running = 1u;
     ok = 1u;
 done:
+    if (!ok) { /* running ROM image already overwritten: never resume or host it */
+        g_emu_running = 0u; g_prog_size = 0ul; g_prog_crc32 = 0ul;
+    }
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
 }
@@ -418,6 +422,7 @@ static uint8_t load_adv_from_sd(const char *fname) {
         SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES); return 0u;
     }
     uint32_t done = 0ul, crc = 0xFFFFFFFFul;
+    g_cart_in_spiram = 0u; /* staged mirror is being replaced */
     while (done < fsize) {
         UINT br = 0u;
         uint16_t want = (fsize - done > 256ul) ? 256u : (uint16_t)(fsize - done);
@@ -554,13 +559,17 @@ static uint8_t emunet_download_public_rom(uint8_t idx) {
         wr_le32(req + 2u, off); wr_le16(req + 6u, 192u);
         if (!emunet_send(req, sizeof(req))) return 0u;
         const uint8_t *d = 0; uint16_t dl = 0u;
-        if (!emunet_wait_msg(EN_S_ROM_DATA, 180u, &d, &dl) || dl < 6u || d[1] != idx) return 0u;
+        if (!emunet_wait_msg(EN_S_ROM_DATA, 180u, &d, &dl) || dl < 6u || d[1] != idx ||
+            rd_le32(d + 2u) != off) return 0u; /* reply must be the chunk we asked for */
         uint16_t clen = (uint16_t)(dl - 6u); if (clen == 0u) break;
+        if ((uint32_t)clen > sz - off) clen = (uint16_t)(sz - off);
         crc = crc32_update(crc, d + 6u, clen);
+        g_cart_in_spiram = 0u; /* staged mirror is being replaced */
         UosSpiWrite(1u, (uint16_t)off, d + 6u, clen);
         off += clen;
     }
     if (off != sz) return 0u;
+    if (g_pub_crcs[idx] != 0ul && (crc ^ 0xFFFFFFFFul) != g_pub_crcs[idx]) return 0u; /* catalog CRC */
     return load_adv_from_spiram(sz, crc ^ 0xFFFFFFFFul, g_pub_names[idx]);
 }
 static uint8_t emunet_fetch_rooms(void) {
@@ -635,7 +644,7 @@ static uint8_t ep_cb_boot_match(uint8_t seat, uint32_t sz, uint32_t crc, const c
     g_in_browser = 0u; restore_live_video(); g_prev_joy0 = ReadJoypad(0); return 1u;
 }
 static void ep_cb_spi_rd(uint16_t off, uint8_t *dst, uint16_t len) { UosSpiRead(1u, off, dst, len); }
-static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) { UosSpiWrite(1u, off, src, len); }
+static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) { g_cart_in_spiram = 0u; UosSpiWrite(1u, off, src, len); }
 
 static const emunet_party_ops_t g_ep_ops = {
     ep_cb_send, ep_cb_poll, emunet_connect, emunet_leave_room,
@@ -814,7 +823,7 @@ static void run_sd_browser(void) {
                 WaitVsync(45u); browser_enter_tab(TAB_NETPLAY);
             }
         }
-        if ((pressed & BTN_B) && saved_running) {
+        if ((pressed & BTN_B) && saved_running && g_emu_running) { /* failed loads clear g_emu_running */
             g_emu_running = 1u; g_in_browser = 0u; restore_live_video(); g_prev_joy0 = ReadJoypad(0); return;
         }
     }
@@ -986,6 +995,15 @@ int main(void) {
         hi[2] = (uint8_t)((g_need_redraw ? 1u : 0u) | (g_need_reset_pc ? 2u : 0u) |
                           (g_net_state == NET_PLAYING ? 4u : 0u));
         hi[3] = (uint8_t)((g_prog_size + 255ul) >> 8);
+        if (hi[2] & 3u) {
+            /* The VM answers a redraw/reset step with the bezel only and no guest frame.
+             * Give it its own step so the frame below still runs: otherwise the peer that
+             * redrew (pause/menu return) falls one guest frame behind in netplay. */
+            memcpy(buf, &st, sizeof(st)); memcpy(buf + sizeof(st), hi, 16u);
+            (void)cp_send_cmd(COPROC_CMD_VM_STEP, buf, sizeof(buf), COPROC_RSP_VM_RESULT);
+            st.reset_pc = 0u;
+            hi[2] = (uint8_t)(hi[2] & (uint8_t)~3u);
+        }
         g_need_reset_pc = 0u; g_need_redraw = 0u;
         memcpy(buf, &st, sizeof(st)); memcpy(buf + sizeof(st), hi, 16u);
         (void)cp_send_cmd_flags(COPROC_CMD_VM_STEP, COPROC_FLAG_NO_ACK, buf, sizeof(buf), 0u);

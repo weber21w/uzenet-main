@@ -543,7 +543,6 @@ static void render_vmu_lcd(int force) {
             h = (h ^ r3[i]) * 16777619u;
         }
         if (!force && h == strip_hash[st]) continue;
-        strip_hash[st] = h;
 
         const uint8_t *rows[4];
         rows[0] = r0; rows[1] = r1; rows[2] = r2; rows[3] = r3;
@@ -597,6 +596,7 @@ static void render_vmu_lcd(int force) {
         wr16(cmd_buf + 12, sbuf_off);
         wr16(cmd_buf + 14, 72u);
         __fb_draw(cmd_buf, 16);
+        strip_hash[st] = h; /* hash only once the strip draw was issued: a fuel abort above must not leave it marked clean */
     }
 }
 

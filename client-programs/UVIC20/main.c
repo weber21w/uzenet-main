@@ -50,6 +50,11 @@ extern volatile uint8_t sync_pulse;
 #define SLOT_RAM_HI           4u  /* Optional 16 KiB ($4000-$7FFF) for +16K/+24K on 64K hosts */
 
 #define UVIC20_PROG_MAX       32768ul
+/* Scratch area in SPI bank 1 for system ROMs (KERNAL/BASIC/CHAR, <= 8 KiB) on their way to
+ * flash/arena. It sits above the staged program (0..UVIC20_PROG_MAX-1), which must survive an
+ * emunet connect because it is what a host serves to joiners. */
+#define UVIC20_SPI_SYS_STAGE  ((uint16_t)UVIC20_PROG_MAX)
+typedef char uvic20_sys_stage_fits_bank1[(UVIC20_PROG_MAX + 8192ul <= 65536ul) ? 1 : -1];
 #define UVIC20_RAM_HI_BYTES   16384u
 #define UVIC20_FLASH_CHAR     0x00000ul /* 4 KiB CHAR.ROM   ($8000-$8FFF, page 0)     */
 #define UVIC20_FLASH_CART     0x01000ul /* 8 KiB Cart ROM   ($A000-$BFFF, pages 1..2) */
@@ -169,6 +174,8 @@ static uint8_t      g_init_err = 0u;
 static uint8_t      g_scan_y = 0u;
 static char         g_prog_name[13];
 static uint32_t     g_prog_size = 0ul;
+static uint8_t      g_machine_lost = 0u;   /* a failed load destroyed the running machine: no resume */
+static uint8_t      g_force_pending = 0u;  /* screen repainted outside the VM: force a redraw until a step carries it */
 static uint32_t     g_prog_crc32 = 0ul;
 
 /* PS/2 Set-2 Keyboard -> VIC-20 8x8 Matrix + Direct ASCII + Arrow Joy */
@@ -640,15 +647,15 @@ uint8_t UosCoprocAudioRender(uint8_t *dst, uint16_t samples) {
     return 1u;
 }
 
-/* Upload real 4 KiB VIC-20 CHAR.ROM from SPI RAM Bank 1 -> Flash + 7x8 SLOT_FONT */
+/* Upload real 4 KiB VIC-20 CHAR.ROM from SPI RAM Bank 1 @ UVIC20_SPI_SYS_STAGE -> Flash + 7x8 SLOT_FONT */
 static uint8_t upload_char_rom_from_spiram_bank1(void) {
     for (uint16_t off = 0u; off < 4096u; off += 256u) {
-        UosSpiRead(1u, off, g_io_buf, 256u);
+        UosSpiRead(1u, (uint16_t)(UVIC20_SPI_SYS_STAGE + off), g_io_buf, 256u);
         if (!cp_flash_write_chunk(UVIC20_FLASH_CHAR + off, g_io_buf, 256u)) return 0u;
     }
     /* Upper 128 glyphs at 0..1023, Lower 128 glyphs at 2048..3071 -> mask bit 0 for crisp 7px cell */
     for (uint8_t half = 0u; half < 2u; half++) {
-        uint16_t sb = half ? 2048u : 0u;
+        uint16_t sb = (uint16_t)(UVIC20_SPI_SYS_STAGE + (half ? 2048u : 0u));
         uint16_t db = half ? 1024u : 0u;
         for (uint16_t off = 0u; off < 1024u; off += 256u) {
             UosSpiRead(1u, (uint16_t)(sb + off), g_io_buf, 256u);
@@ -679,7 +686,7 @@ static uint8_t cp_upload_rom_and_luts(void) {
         for (uint16_t off = 0u; off < 4096u; off += 256u) {
             UINT br = 0u;
             if (sd_read_safe(g_io_buf, 256u, &br) != FR_OK || br != 256u) break;
-            UosSpiWrite(1u, off, g_io_buf, 256u);
+            UosSpiWrite(1u, (uint16_t)(UVIC20_SPI_SYS_STAGE + off), g_io_buf, 256u);
         }
         if (upload_char_rom_from_spiram_bank1()) g_has_char = 1u;
     }
@@ -898,6 +905,16 @@ static uint8_t ends_with_ci(const char *name, const char *ext_p) {
     return (dot && strcmp_P(dot, ext_p) == 0) ? 1u : 0u;
 }
 
+/* A load failed after the old machine (RAM, cart flash or the staged program in SPI bank 1)
+ * was already overwritten: nothing valid is left to resume or to serve to a joiner. */
+static void uvic20_machine_lost(void) {
+    g_emu_running = 0u;
+    g_prog_size = 0ul;
+    g_prog_crc32 = 0ul;
+    g_prog_name[0] = '\0';
+    g_machine_lost = 1u;
+}
+
 static uint8_t load_basic_only(void) {
     if (!g_cp_ready) return 0u;
     WaitVsync(1u); SetRenderingParameters(FIRST_RENDER_LINE, 0u);
@@ -952,6 +969,7 @@ static uint8_t load_program_from_spiram(uint32_t fsize, uint32_t fcrc, const cha
     WaitVsync(1u); SetRenderingParameters(FIRST_RENDER_LINE, 0u);
     uos_spi_video_request = 0u; uos_spi_video_active = 0u;
     uint8_t ok = 0u;
+    uint8_t clobbered = 0u; /* set once cart flash or VIC RAM has been overwritten */
 
     uint8_t hdr[64];
     UosSpiRead(1u, 0u, hdr, 64u);
@@ -970,6 +988,7 @@ static uint8_t load_program_from_spiram(uint32_t fsize, uint32_t fcrc, const cha
     if (is_cart_8k) {
         uint16_t clen = (uint16_t)(fsize - cart_off);
         if (clen > 8192u) clen = 8192u;
+        clobbered = 1u;
         for (uint16_t o = 0u; o < clen; o += 256u) {
             uint16_t n = (clen - o > 256u) ? 256u : (uint16_t)(clen - o);
             UosSpiRead(1u, (uint16_t)(cart_off + o), g_io_buf, n);
@@ -991,6 +1010,7 @@ static uint8_t load_program_from_spiram(uint32_t fsize, uint32_t fcrc, const cha
         g_ram_mode = g_has_24k ? RAM_24K : RAM_8K;
 
     uint32_t pay_len = fsize - 2ul;
+    clobbered = 1u;
     memset(g_io_buf, 0, 256u);
     for (uint16_t off = 0u; off < 16384u; off += 256u) {
         if (!cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW,
@@ -1022,6 +1042,8 @@ static uint8_t load_program_from_spiram(uint32_t fsize, uint32_t fcrc, const cha
 
 done:
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+    if (ok) g_machine_lost = 0u;
+    else if (clobbered) uvic20_machine_lost();
     return ok;
 }
 
@@ -1033,6 +1055,7 @@ static uint8_t load_program_from_sd(const char *fname) {
     while (total < UVIC20_PROG_MAX) {
         if (sd_read_safe(g_io_buf, 256u, &br) != FR_OK || br == 0u) break;
         if (total + br > UVIC20_PROG_MAX) br = (UINT)(UVIC20_PROG_MAX - total);
+        if (total == 0ul) { g_prog_size = 0ul; g_prog_crc32 = 0ul; } /* staged copy is being replaced */
         UosSpiWrite(1u, (uint16_t)total, g_io_buf, (uint16_t)br);
         crc = crc32_update(crc, g_io_buf, (uint16_t)br);
         total += br;
@@ -1145,7 +1168,7 @@ static uint8_t emunet_fetch_sys_to_spiram(const char *rname, uint32_t want_sz) {
                         uint16_t n = (uint16_t)(dl - 10u);
                         if (n == 0u) return 0u;
                         if (off + n > want_sz) n = (uint16_t)(want_sz - off);
-                        UosSpiWrite(1u, (uint16_t)off, d + 10u, n);
+                        UosSpiWrite(1u, (uint16_t)(UVIC20_SPI_SYS_STAGE + off), d + 10u, n);
                         off += n; got = 1u; retries = 0u; break;
                     }
                 }
@@ -1163,7 +1186,7 @@ static void emunet_sync_sys_roms(uint8_t sys_cnt) {
         uos_spi_video_request = 0u; uos_spi_video_active = 0u;
         uint8_t ok = 1u;
         for (uint16_t off = 0u; off < 8192u && ok; off += 256u) {
-            UosSpiRead(1u, off, g_io_buf, 256u);
+            UosSpiRead(1u, (uint16_t)(UVIC20_SPI_SYS_STAGE + off), g_io_buf, 256u);
             if (!cp_flash_write_chunk(UVIC20_FLASH_KERNAL + off, g_io_buf, 256u)) ok = 0u;
         }
         SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
@@ -1174,7 +1197,7 @@ static void emunet_sync_sys_roms(uint8_t sys_cnt) {
         uos_spi_video_request = 0u; uos_spi_video_active = 0u;
         uint8_t ok = 1u;
         for (uint16_t off = 0u; off < 8192u && ok; off += 256u) {
-            UosSpiRead(1u, off, g_io_buf, 256u);
+            UosSpiRead(1u, (uint16_t)(UVIC20_SPI_SYS_STAGE + off), g_io_buf, 256u);
             if (!cp_flash_write_chunk(UVIC20_FLASH_BASIC + off, g_io_buf, 256u)) ok = 0u;
         }
         SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
@@ -1231,7 +1254,7 @@ static uint8_t emunet_fetch_roms(void) {
     g_pub_count = 0u; uint8_t start = 0u;
     while (g_pub_count < UVIC20_MAX_PUB) {
         uint8_t req[2] = { EN_C_LIST_ROMS, start }; (void)emunet_send(req, 2u);
-        uint8_t got = 0u, total = 0u;
+        uint8_t got = 0u, total = 0u, page_cnt = 0u;
         for (uint8_t f = 0u; f < 90u && !got; f++) {
             WaitVsync(1u); UosAudioService();
             coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
@@ -1243,11 +1266,11 @@ static uint8_t emunet_fetch_roms(void) {
                         e->idx = d[pos]; e->size = rd_le32(d + pos + 1u); e->crc32 = rd_le32(d + pos + 5u);
                         memcpy(e->name, d + pos + 9u, 12u); e->name[12] = '\0'; pos = (uint16_t)(pos + 21u);
                     }
-                    start = (uint8_t)(start + cnt); got = 1u; break;
+                    start = (uint8_t)(start + cnt); page_cnt = cnt; got = 1u; break;
                 }
             }
         }
-        if (!got || start >= total || start == 0u) break;
+        if (!got || page_cnt == 0u || start >= total) break; /* empty page: no progress */
     }
     if (g_pub_sel >= g_pub_count) g_pub_sel = 0u;
     return 1u;
@@ -1295,6 +1318,7 @@ static uint8_t emunet_download_public_rom(uint8_t list_idx) {
                     uint16_t n = (uint16_t)(dl - 6u);
                     if (n == 0u) return 0u;
                     if (off + n > e->size) n = (uint16_t)(e->size - off);
+                    if (off == 0ul) { g_prog_size = 0ul; g_prog_crc32 = 0ul; } /* staged copy is being replaced */
                     UosSpiWrite(1u, (uint16_t)off, d + 6u, n);
                     crc = crc32_update(crc, d + 6u, n); off += n; got = 1u; retries = 0u; break;
                 }
@@ -1302,6 +1326,7 @@ static uint8_t emunet_download_public_rom(uint8_t list_idx) {
         }
         if (!got && ++retries >= 8u) return 0u;
     }
+    if ((~crc) != e->crc32) return 0u; /* corrupt or wrong transfer: don't boot it */
     return load_program_from_spiram(e->size, ~crc, e->name);
 }
 
@@ -1409,7 +1434,10 @@ static uint8_t ep_cb_boot_match(uint8_t seat, uint32_t sz, uint32_t crc, const c
     return 1u;
 }
 static void ep_cb_spi_rd(uint16_t off, uint8_t *dst, uint16_t len) { UosSpiRead(1u, off, dst, len); }
-static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) { UosSpiWrite(1u, off, src, len); }
+static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) {
+    g_prog_size = 0ul; g_prog_crc32 = 0ul; /* party transfer overwrites the staged mirror; boot_match reloads from sz/crc */
+    UosSpiWrite(1u, off, src, len);
+}
 
 static const emunet_party_ops_t g_ep_ops = {
     emunet_send, ep_cb_poll, emunet_connect, emunet_leave_room,
@@ -1506,6 +1534,8 @@ static void run_sd_browser(void) {
     emunet_leave_room();
     uint8_t saved_running = g_emu_running;
     g_emu_running = 0u; UosAudioService();
+    g_machine_lost = 0u;
+    g_force_pending = 1u; /* the browser repaints the screen; whatever runs next must redraw */
     uvic20_video_set_palette(UVIC20_PAL_MENU);
     sd_scan_roms(); draw_browser_ui();
 
@@ -1578,7 +1608,7 @@ static void run_sd_browser(void) {
             }
         }
 
-        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running) {
+        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running && !g_machine_lost) {
             g_emu_running = 1u; uvic20_video_set_palette(UVIC20_PAL_VIC);
             fb_fill_rows(0u, COLECO_GAME_H, 3u); fb_draw_hud_bar();
             uint8_t cfg = (uint8_t)(1u | ((g_ram_mode >= RAM_8K) ? 2u : 0u));
@@ -1707,7 +1737,7 @@ int main(void) {
             if (g_net_state == NET_PLAYING) {
                 uvic20_video_set_palette(UVIC20_PAL_MENU);
                 uint8_t act = emunet_party_pause_prompt(&g_ep_ops);
-                if (act == EP_PAUSE_RESUME) { uvic20_video_set_palette(UVIC20_PAL_VIC); fb_fill_rows(0u, 192u, COL_BLACK); fb_draw_hud_bar(); continue; }
+                if (act == EP_PAUSE_RESUME) { uvic20_video_set_palette(UVIC20_PAL_VIC); fb_fill_rows(0u, 192u, COL_BLACK); fb_draw_hud_bar(); g_force_pending = 1u; continue; }
                 if (act == EP_PAUSE_LOBBY) {
                     g_net_state = NET_OFF;
                     if (!emunet_party_resume(&g_ep_ops)) run_sd_browser();
@@ -1764,7 +1794,8 @@ int main(void) {
         }
 
         uint8_t hio[24];
-        encode_vic_host_io(j0, j1, hio, 0u);
+        uint8_t force_redraw = g_force_pending;
+        encode_vic_host_io(j0, j1, hio, force_redraw);
         (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW, VIC20_IO_VM_host_io,
                                     VIC20_IO_VM_DATA_BYTES, hio, 24u, 1u);
 
@@ -1772,6 +1803,7 @@ int main(void) {
 
         coproc_cmd_cpu_step_t cs = { UVIC20_FRAME_CYC, 0u, 0u };
         (void)cp_send_cmd_flags(COPROC_CMD_CPU_STEP, COPROC_FLAG_NO_ACK, &cs, sizeof(cs), 0u);
+        if (force_redraw) g_force_pending = 0u; /* a step has now carried it to the VM */
     next_frame:;
     }
 }

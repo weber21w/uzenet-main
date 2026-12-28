@@ -183,7 +183,6 @@ static void render_lcd_frame(void) {
         }
         if (h == 0u) h = 1u;
         if (strip_hash[s] != h) {
-            strip_hash[s] = h;
             dirty++;
             for (r = 0; r < 8; r++) {
                 int32_t ly = wide128 ? (y0 + r) : ((y0 + r + lcd_z) & 63);
@@ -213,6 +212,7 @@ static void render_lcd_frame(void) {
                 }
             }
             fb_blit_lcd_strip(s, wide128);
+            strip_hash[s] = h; /* only once the strip blit was issued */
         }
     }
     host_status[0]  = ++frame_cnt;

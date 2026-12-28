@@ -469,13 +469,13 @@ static void render_lcd_16x16(int force) {
         uint16_t cur = lcd_now[y];
         uint16_t diff = force ? 0xFFFFu : (uint16_t)(cur ^ lcd_prev[y]);
         if (!diff) continue;
-        lcd_prev[y] = cur;
         uint16_t py = (uint16_t)(15 + y * 8);
         for (int x = 0; x < 16; x++) {
             uint16_t bit = (uint16_t)(0x8000u >> x);
             if (!(diff & bit)) continue;
             draw_rect((uint16_t)(16 + x * 8), py, 7u, 7u, (cur & bit) ? C_LCD_ON : C_LCD_BG);
         }
+        lcd_prev[y] = cur; /* only after the row's rects were issued (fuel abort safety) */
     }
 }
 

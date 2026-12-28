@@ -317,7 +317,6 @@ static void vic_render_frame(void) {
             h = (uint16_t)(((h << 5) + h) ^ sc ^ ((uint16_t)cc << 8));
         }
         if (!force_redraw && row_hash[r] == h) continue;
-        row_hash[r] = h;
 
         if (use_rom_font && !has_mcm) {
             /* Ultra-fast batched 7x8 ROM text via FB_OP_GLYPH_RUN! */
@@ -397,6 +396,7 @@ static void vic_render_frame(void) {
                 }
             }
         }
+        row_hash[r] = h; /* only once the row is drawn: a fuel abort mid-row redraws it next frame */
     }
     force_redraw = 0;
 
@@ -592,8 +592,15 @@ static void vic20_io_write(uint16_t addr, uint8_t val) {
 static void vic20_frame_tick(void) {
     uint32_t nmi = 0;
     frame_cnt++;
-    frame_start_cyc = mbox.total_cycles;
-    next_frame_cyc  = mbox.total_cycles + VIC_FRAME_CYC;
+    /* Schedule from the previous deadline, not from "now", so frames don't drift; if we are a
+     * whole frame or more behind (reset, lost fuel), resync instead of bursting ticks. */
+    frame_start_cyc = next_frame_cyc;
+    next_frame_cyc += VIC_FRAME_CYC;
+    if ((int32_t)(mbox.total_cycles - next_frame_cyc) >= 0 ||
+        (int32_t)(next_frame_cyc - mbox.total_cycles) > (int32_t)(2ul * VIC_FRAME_CYC)) {
+        frame_start_cyc = mbox.total_cycles;
+        next_frame_cyc  = mbox.total_cycles + VIC_FRAME_CYC;
+    }
     mbox.next_event_cyc = next_frame_cyc;
 
     if (host_io[10] & 1) { force_redraw = 1; host_io[10] &= (uint8_t)~1u; }
@@ -611,6 +618,9 @@ static void vic20_frame_tick(void) {
         snd_dirty = 0;
         vic_sync_sound();
     }
+    /* Assert this frame's IRQ/NMI before rendering: if the render runs out of fuel the VM is
+     * abandoned and only what is already in the mailbox reaches the CPU. */
+    mbox.ctl_flags = compute_irq_flags() | nmi;
     vic_render_frame();
 
     {

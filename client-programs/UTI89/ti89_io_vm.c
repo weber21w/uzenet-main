@@ -147,7 +147,6 @@ static void render_lcd_frame(void) {
         }
         if (h == 0u) h = 1u;
         if (strip_hash[s] != h) {
-            strip_hash[s] = h;
             dirty++;
             for (r = 0; r < 10; r++) {
                 int32_t roff = (y0 + r) * 20;
@@ -170,6 +169,7 @@ static void render_lcd_frame(void) {
                 }
             }
             fb_blit_strip(s);
+            strip_hash[s] = h; /* only once drawn: a fuel-aborted strip is redrawn next present */
         }
     }
 

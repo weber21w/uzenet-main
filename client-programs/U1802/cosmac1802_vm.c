@@ -447,7 +447,6 @@ static void render_pixie(int force) {
         if (!force && h == strip_hash[py]) continue;
         if (drawn >= 6u) break;
         drawn++;
-        strip_hash[py] = h;
 
         /* Render top scanline (64 bytes = 128 px @ 2x horizontal!) then 32-bit copy 5x! */
         for (uint8_t bx = 0u; bx < 8u; bx++) {
@@ -485,6 +484,7 @@ static void render_pixie(int force) {
         wr16(cmd_buf + 12, sbuf_off);
         wr16(cmd_buf + 14, 64u);
         __fb_draw(cmd_buf, 16);
+        strip_hash[py] = h; /* hash only once the strip draw was issued: a fuel abort above must not leave it marked clean */
     }
 }
 

@@ -581,6 +581,8 @@ static uint8_t cp_boot_mode(uint8_t boot_prgm) {
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return 1u;
 fail:
+    /* prog_src already partly overwritten: the old program can't be resumed or hosted */
+    g_emu_running = 0u; g_prog_in_spiram = 0u; g_prog_size = 0ul; g_prog_crc32 = 0ul;
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return 0u;
 }
@@ -641,6 +643,7 @@ static uint8_t sd_load_file(const char *fname) {
     if (fsz < 4ul) { SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES); return 0u; }
     if (fsz > UCASIO_NET_ROM_MAX) fsz = UCASIO_NET_ROM_MAX;
     uint32_t done = 0ul, crc = 0xFFFFFFFFul;
+    g_prog_in_spiram = 0u; /* staged mirror is being replaced */
     while (done < fsz) {
         UINT br = 0u;
         uint16_t want = (fsz - done > 256ul) ? 256u : (uint16_t)(fsz - done);
@@ -755,13 +758,17 @@ static uint8_t emunet_download_public_rom(uint8_t idx) {
         wr_le32(req + 2u, off); wr_le16(req + 6u, 192u);
         if (!emunet_send(req, sizeof(req))) return 0u;
         const uint8_t *d = 0; uint16_t dl = 0u;
-        if (!emunet_wait_msg(EN_S_ROM_DATA, 180u, &d, &dl) || dl < 6u || d[1] != idx) return 0u;
+        if (!emunet_wait_msg(EN_S_ROM_DATA, 180u, &d, &dl) || dl < 6u || d[1] != idx ||
+            rd_le32(d + 2u) != off) return 0u; /* reply must be the chunk we asked for */
         uint16_t clen = (uint16_t)(dl - 6u); if (clen == 0u) break;
+        if ((uint32_t)clen > sz - off) clen = (uint16_t)(sz - off);
         crc = crc32_update(crc, d + 6u, clen);
+        g_prog_in_spiram = 0u; /* staged mirror is being replaced */
         UosSpiWrite(1u, (uint16_t)off, d + 6u, clen);
         off += clen;
     }
     if (off != sz) return 0u;
+    if (g_pub_crcs[idx] != 0ul && (crc ^ 0xFFFFFFFFul) != g_pub_crcs[idx]) return 0u; /* catalog CRC */
     return load_prog_from_spiram(sz, crc ^ 0xFFFFFFFFul, g_pub_names[idx]);
 }
 static uint8_t emunet_fetch_rooms(void) {
@@ -841,7 +848,7 @@ static uint8_t ep_cb_boot_match(uint8_t seat, uint32_t sz, uint32_t crc, const c
     g_in_browser = 0u; restore_live_faceplate(); g_prev_joy0 = ReadJoypad(0); return 1u;
 }
 static void ep_cb_spi_rd(uint16_t off, uint8_t *dst, uint16_t len) { UosSpiRead(1u, off, dst, len); }
-static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) { UosSpiWrite(1u, off, src, len); }
+static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) { g_prog_in_spiram = 0u; UosSpiWrite(1u, off, src, len); }
 
 static const emunet_party_ops_t g_ep_ops = {
     ep_cb_send, ep_cb_poll, emunet_connect, emunet_leave_room,
@@ -961,7 +968,7 @@ static void run_browser(void) {
                 fb_draw_text_row(148u, 8u, PSTR("JOIN FAILED!        "), COL_RED, COL_BLACK, 1u, 1u); WaitVsync(40u); browser_enter_tab(TAB_NETPLAY);
             }
         }
-        if ((pr & (BTN_B | BTN_START)) && saved_running) {
+        if ((pr & (BTN_B | BTN_START)) && saved_running && g_emu_running) { /* failed loads clear g_emu_running */
             g_emu_running = 1u; g_in_browser = 0u; restore_live_faceplate();
             g_pending_cmd_flags |= 4u; g_scan_y = 0u; g_prev_joy0 = ReadJoypad(0); return;
         }

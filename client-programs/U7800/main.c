@@ -148,6 +148,7 @@ static uint8_t  g_seq = 0u;
 static uint8_t  g_cp_ready = 0u;
 static uint8_t  g_apu_ready = 0u;
 static uint8_t  g_emu_running = 0u;
+static uint8_t  g_emu_lost = 0u; /* a load failed after overwriting cart flash: nothing to resume */
 static uint8_t  g_init_err = 0u;
 static uint8_t  g_scan_y = 0u;
 static uint16_t g_prev_joy0 = 0u;
@@ -713,6 +714,11 @@ static uint8_t ends_with_ci(const char *name, const char *ext_p) {
     return (dot && strcmp_P(dot, ext_p) == 0) ? 1u : 0u;
 }
 
+static void a7800_mark_lost(void) {
+    g_emu_running = 0u; g_emu_lost = 1u; g_has_cart = 0u;
+    g_prog_size = 0ul; g_prog_crc32 = 0ul; g_prog_name[0] = '\0';
+}
+
 static uint8_t boot_open_splash(void) {
     if (!g_cp_ready) return 0u;
     WaitVsync(1u); SetRenderingParameters(FIRST_RENDER_LINE, 0u);
@@ -725,7 +731,8 @@ static uint8_t boot_open_splash(void) {
                                      (uint16_t)(A7800_ROM_GFX_OFF + 0x3000u),
                                      g_vm_data_total, a7800_open_rom, A7800_OPEN_ROM_SIZE);
     if (ok) ok = cp_reset_a7800_cpu(0u);
-    if (ok) { strcpy_P(g_prog_name, PSTR("OPEN 7800")); g_emu_running = 1u; }
+    if (ok) { strcpy_P(g_prog_name, PSTR("OPEN 7800")); g_emu_running = 1u; g_emu_lost = 0u; }
+    else a7800_mark_lost();
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
 }
@@ -785,10 +792,11 @@ static uint8_t load_a78_from_spiram(uint32_t fsize, uint32_t fcrc, const char *f
     if (!g_cp_ready || fsize < 4096ul || fsize > U7800_NET_ROM_MAX) return 0u;
     WaitVsync(1u); SetRenderingParameters(FIRST_RENDER_LINE, 0u);
     uos_spi_video_request = 0u; uos_spi_video_active = 0u;
-    uint8_t hdr[128], sg = 0u, pk4 = 0u, r4 = 0u, ok = 0u;
+    uint8_t hdr[128], sg = 0u, pk4 = 0u, r4 = 0u, ok = 0u, touched = 0u;
     uint16_t skip = 0u; uint32_t rlen = 0ul;
     UosSpiRead(1u, 0u, hdr, (fsize >= 128ul) ? 128u : (uint16_t)fsize);
     if (!parse_a78_meta(hdr, fsize, &skip, &rlen, &sg, &pk4, &r4)) goto done;
+    touched = 1u; /* cart flash + MARIA gfx copy get overwritten from here on */
 
     uint32_t gfx_src = 0ul, gfx_len = 16384ul;
     uint8_t gbase = 0xC0u, gsize = 0x40u;
@@ -808,9 +816,10 @@ static uint8_t load_a78_from_spiram(uint32_t fsize, uint32_t fcrc, const char *f
     g_gfx_hi_base = gbase; g_gfx_size_hi = gsize; g_has_cart = 1u; g_cart_in_spiram = 1u;
     if (cp_reset_a7800_cpu(1u)) {
         strncpy(g_prog_name, fname, 12); g_prog_name[12] = '\0';
-        g_prog_size = fsize; g_prog_crc32 = fcrc; g_emu_running = 1u; ok = 1u;
+        g_prog_size = fsize; g_prog_crc32 = fcrc; g_emu_running = 1u; g_emu_lost = 0u; ok = 1u;
     }
 done:
+    if (!ok && touched) a7800_mark_lost();
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
 }
@@ -819,7 +828,7 @@ static uint8_t load_a78_from_sd(const char *fname) {
     if (!g_sd_ok || !g_cp_ready) return 0u;
     WaitVsync(1u); SetRenderingParameters(FIRST_RENDER_LINE, 0u);
     uos_spi_video_request = 0u; uos_spi_video_active = 0u;
-    uint8_t ok = 0u;
+    uint8_t ok = 0u, touched = 0u;
     FRESULT fr = pf_open(fname); spi_restore_fast();
     if (fr != FR_OK) goto done;
     uint32_t fsize = g_fs.fsize;
@@ -832,6 +841,7 @@ static uint8_t load_a78_from_sd(const char *fname) {
     if (fr != FR_OK || br != 128u || !parse_a78_meta(hdr, fsize, &skip, &rlen, &sg, &pk4, &r4)) goto done;
 
     uint8_t save_spi = (fsize <= U7800_NET_ROM_MAX) ? 1u : 0u;
+    touched = 1u; /* SPI mirror, cart flash and MARIA gfx copy get overwritten from here on */
     uint32_t crc = crc32_update(0xFFFFFFFFul, hdr, 128u);
     if (save_spi) UosSpiWrite(1u, 0u, hdr, 128u);
 
@@ -873,9 +883,10 @@ static uint8_t load_a78_from_sd(const char *fname) {
     g_gfx_hi_base = gbase; g_gfx_size_hi = gsize; g_has_cart = 1u; g_cart_in_spiram = save_spi;
     if (cp_reset_a7800_cpu(1u)) {
         strncpy(g_prog_name, fname, 12); g_prog_name[12] = '\0';
-        g_prog_size = fsize; g_prog_crc32 = crc ^ 0xFFFFFFFFul; g_emu_running = 1u; ok = 1u;
+        g_prog_size = fsize; g_prog_crc32 = crc ^ 0xFFFFFFFFul; g_emu_running = 1u; g_emu_lost = 0u; ok = 1u;
     }
 done:
+    if (!ok && touched) a7800_mark_lost();
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
 }
@@ -1011,12 +1022,15 @@ static uint8_t emunet_download_public_rom(uint8_t idx) {
         if (!emunet_send(req, sizeof(req))) return 0u;
         const uint8_t *d = 0; uint16_t dl = 0u;
         if (!emunet_wait_msg(EN_S_ROM_DATA, 180u, &d, &dl) || dl < 6u || d[1] != idx) return 0u;
+        if (rd_le32(d + 2u) != off) return 0u; /* reply must be for the offset we asked for */
         uint16_t clen = (uint16_t)(dl - 6u); if (clen == 0u) break;
+        if (off + clen > sz) clen = (uint16_t)(sz - off);
         crc = crc32_update(crc, d + 6u, clen);
+        if (off == 0ul) { g_prog_size = 0ul; g_prog_crc32 = 0ul; } /* SPI mirror overwritten */
         UosSpiWrite(1u, (uint16_t)off, d + 6u, clen);
         off += clen;
     }
-    if (off != sz) return 0u;
+    if (off != sz || (crc ^ 0xFFFFFFFFul) != g_pub_crcs[idx]) return 0u; /* catalog CRC */
     return load_a78_from_spiram(sz, crc ^ 0xFFFFFFFFul, g_pub_names[idx]);
 }
 static uint8_t emunet_fetch_rooms(void) {
@@ -1094,7 +1108,10 @@ static uint8_t ep_cb_boot_match(uint8_t seat, uint32_t sz, uint32_t crc, const c
     g_prev_joy0 = ReadJoypad(0); return 1u;
 }
 static void ep_cb_spi_rd(uint16_t off, uint8_t *dst, uint16_t len) { UosSpiRead(1u, off, dst, len); }
-static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) { UosSpiWrite(1u, off, src, len); }
+static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) {
+    if (off == 0u) { g_prog_size = 0ul; g_prog_crc32 = 0ul; } /* host ROM replaces the SPI mirror */
+    UosSpiWrite(1u, off, src, len);
+}
 
 static const emunet_party_ops_t g_ep_ops = {
     ep_cb_send, ep_cb_poll, emunet_connect, emunet_leave_room,
@@ -1311,7 +1328,7 @@ static void run_sd_browser(void) {
             }
         }
 
-        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running) {
+        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running && !g_emu_lost) {
             g_emu_running = 1u; g_in_browser = 0u;
             restore_live_palette_and_hud();
             uint8_t cfg = (uint8_t)(1u | (g_pokey_4000 ? 2u : 0u));
