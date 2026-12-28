@@ -26,6 +26,7 @@ typedef struct {
     uint16_t flash_calls;
     uint16_t sd_write_calls;
     uint8_t  sd_write_fail_once;
+    uint8_t  sd_init_fail_once;
     uint8_t  flash_fail_count;
     size_t   max_burst_bytes;
 
@@ -143,7 +144,12 @@ static void sim_run_avr_burst(SimEnv *e)
                     }
                 }
             } else if (op == BL6_OP_SD_INIT) {
-                uint8_t rsp[3] = { BL6_TICK_MAGIC, e->sd_img ? 0u : 1u, e->sd_img ? 3u : 0u };
+                uint8_t fail = (e->sd_img == NULL);
+                if (!fail && e->sd_init_fail_once) {
+                    e->sd_init_fail_once = 0u;
+                    fail = 1u;
+                }
+                uint8_t rsp[3] = { BL6_TICK_MAGIC, fail ? 1u : 0u, fail ? 0u : 3u };
                 un_boot6_feed(&e->host, rsp, sizeof(rsp));
             } else if (op == BL6_OP_SD_READ) {
                 uint32_t lba = rd32(buf + pos); pos += 4;
@@ -427,7 +433,7 @@ static void test_fat16_ui_navigation_and_boot_sd(void)
     /* Press SELECT -> opens Settings window, press A -> toggles Auto-Boot EEPROM[0x16] 1->0, press B -> closes Settings */
     sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_SELECT, 0u);
     assert(env.host.view_mode == BL6_VIEW_SETTINGS);
-    assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_HL_LINE] == 40u); /* row 5 * 8 */
+    assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_HL_LINE] == 24u); /* row 3 * 8 */
     sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
     sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_A, 0u);
     assert(env.eeprom[BL6_EEPROM_BOOT_ADDR] == 0u);
@@ -489,7 +495,15 @@ static void test_fat32_and_snes_mouse(void)
     assert(env.sram[BL6_ADDR_CUR_BUF + 2u * 18u + 3u] == 0xFFu);
     assert(env.sram[BL6_ADDR_CUR_BUF + 2u * 18u + 4u] == 0x00u);
 
-    /* Right-click boots currently flashed app via OP_BOOT_APP */
+    /* Right-click over ROM row 2 opens .UZE ROM INFO popup; second right-click closes it */
+    sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT | BL6_MOUSE_BTN_R, 0u);
+    assert(env.host.view_mode == BL6_VIEW_ROM_INFO && env.released == 0u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT, 0u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT | BL6_MOUSE_BTN_R, 0u);
+    assert(env.host.view_mode == BL6_VIEW_SD && env.released == 0u);
+
+    /* Move down to empty row 5 (dy = +24) and right-click -> boots currently flashed app via OP_BOOT_APP */
+    sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT, (uint16_t)(24u << 8));
     sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT | BL6_MOUSE_BTN_R, 0u);
     assert(env.boot_app_called == 1u);
     assert(env.released == 1u);
@@ -802,9 +816,10 @@ static void test_online_rucat3_and_tunnel5(void)
         sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
         assert(env.host.net_dl_ok == 1u);
         assert(env.released == 1u && env.release_reason == BL6_RELEASE_BOOT_SD);
-        assert(env.boot_sd_cluster == 3u);
-        /* Verify RADIO.UZE payload on SD was actually updated in-place! */
-        assert(memcmp(env.sd_img + 6u * 512u, nm.rom_b, 1024u) == 0);
+        assert(env.boot_sd_cluster >= 2u && env.boot_sd_cluster != 3u);
+        /* Verify RADIO.UZE was atomically updated to fresh clusters and old cluster 3 freed! */
+        assert(rd16(env.sd_img + 1u * 512u + 3u * 2u) == 0u);
+        assert(memcmp(env.sd_img + (4u + (env.boot_sd_cluster - 2u) * 2u) * 512u, nm.rom_b, 1024u) == 0);
         free(env.sd_img);
     }
 
@@ -940,15 +955,15 @@ static void test_uzenet_theme_and_settings_window(void)
     assert(memcmp(env.sram + BL6_ADDR_PAL_BG, theme + 776u, 16u) == 0);
     assert(memcmp(env.sram + BL6_ADDR_LINECOL, theme + 792u, 192u) == 0);
 
-    /* Open Settings window via mouse click on [SET] tab (col 26 = x=156, y=4) */
-    env.host.mouse_x = 156;
+    /* Open Settings window via mouse click on [SET] tab (col 27 = x=162, y=4) */
+    env.host.mouse_x = 162;
     env.host.mouse_y = 4;
     sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT | BL6_MOUSE_BTN_L, 0u);
     assert(env.host.view_mode == BL6_VIEW_SETTINGS);
-    /* Release mouse, click Theme row (row 7 -> y=58, x=60) -> switches UZENET.UZE -> UZENET BLUE -> CUEX BOOTLOADER! */
+    /* Release mouse, click Theme row (row 5 -> y=42, x=60) -> switches UZENET.UZE -> UZENET BLUE -> CUEX BOOTLOADER! */
     sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT, 0u);
     env.host.mouse_x = 60;
-    env.host.mouse_y = 58;
+    env.host.mouse_y = 42;
     sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT | BL6_MOUSE_BTN_L, 0u);
     assert(env.host.theme_preset == BL6_THEME_BLUE);
     sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT, 0u);
@@ -959,8 +974,8 @@ static void test_uzenet_theme_and_settings_window(void)
     }
     assert(env.sram[BL6_ADDR_PAL_FG + 0] == 0xBFu); /* CUEX Bootloader warm cream fg[0] */
 
-    /* Click UI Sound row (row 8 -> y=66) -> mutes SFX */
-    env.host.mouse_y = 66;
+    /* Click UI Sound row (row 6 -> y=50) -> mutes SFX */
+    env.host.mouse_y = 50;
     sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT | BL6_MOUSE_BTN_L, 0u);
     assert(env.host.sfx_enabled == 0u);
     un_boot6_play_sfx(&env.host, BL6_SFX_CONFIRM);
@@ -1104,7 +1119,7 @@ static void test_bl5_parity_and_advanced_features(void)
     sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_Y, 0u);
     assert(env.host.sd_filter == BL6_FILTER_FAV);
 
-    /* 5. Open Settings -> enable SFX+MUSIC (row 3: SFX -> OFF -> SFX+MUSIC) -> verify ambient music streams! */
+    /* 5. Open Settings -> toggle UI Audio (row 3: SFX ON -> OFF -> SFX ON) -> verify SFX streams! */
     sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
     sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_SELECT, 0u);
     for (int k = 0; k < 3; ++k) {
@@ -1113,14 +1128,12 @@ static void test_bl5_parity_and_advanced_features(void)
     }
     assert(env.host.settings_sel == 3u);
     sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
-    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_A, 0u); /* SFX -> OFF */
+    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_A, 0u); /* SFX ON -> OFF */
     assert(env.host.sfx_mode == BL6_SFX_MODE_OFF);
     sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
-    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_A, 0u); /* OFF -> SFX+MUSIC */
-    assert(env.host.sfx_mode == BL6_SFX_MODE_MUSIC);
-    env.host.audio_rem = 0u; /* Clear confirm SFX; ambient music must still advance audio_wr_pair! */
     uint8_t wr0 = env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_AUDIO_WR_PAIR];
-    sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_A, 0u); /* OFF -> SFX ON (plays confirm SFX!) */
+    assert(env.host.sfx_mode == BL6_SFX_MODE_SFX);
     sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
     assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_AUDIO_WR_PAIR] != wr0);
 
@@ -1135,14 +1148,15 @@ static void test_bl5_parity_and_advanced_features(void)
     sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_LEFT, 0u);
     assert(env.host.custom_fg != fg_before && pe.saved.custom_fg == env.host.custom_fg);
 
-    /* 7. Reboot host with saved prefs + auto_flash_single=1 -> verifies prefs load & BL5 single-ROM auto-flash! */
+    /* 7. Reboot host with saved prefs (also testing legacy sfx_mode=2 migration!) + auto_flash_single=1 */
+    pe.saved.sfx_mode = 2u;
     pe.saved.auto_flash_single = 1u;
     memset(&env, 0, sizeof(env));
     env.sd_img = img;
     env.sd_sectors = nsec;
     pe.env = &env;
     un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
-    assert(env.host.theme_preset == BL6_THEME_CUSTOM && env.host.sfx_mode == BL6_SFX_MODE_MUSIC);
+    assert(env.host.theme_preset == BL6_THEME_CUSTOM && env.host.sfx_mode == BL6_SFX_MODE_SFX);
     assert(env.host.auto_flash_single == 1u && env.host.fav_count == 1u);
     un_boot6_feed(&env.host, probe, sizeof(probe));
     env.tx_len = 0;
@@ -1762,7 +1776,10 @@ static void test_hw_99k_pacing_and_multifat32_sd_writer(void)
             assert(memcmp(img + (10u + (257u - 2u) * 2u) * 512u, rom + 2048u, 1024u) == 0);
         }
 
-        /* 2b. Overwrite & extend OLDHIGH.UZE (cluster 135 in FAT sector 1 -> extends to 258, 259 in FAT sec 2!) */
+        /* 2b. Crash-safe atomic overwrite of OLDHIGH.UZE (cluster 135):
+         *     - Allocates fresh clusters 258, 259, 260 in FAT sector 2
+         *     - Atomically updates rsec0[15] to cluster 258 + new size
+         *     - Frees old cluster 135 (fat1[135] == 0 == fat2[135])! */
         {
             SimEnv env;
             ReturnLanEnv rle;
@@ -1796,15 +1813,123 @@ static void test_hw_99k_pacing_and_multifat32_sd_writer(void)
             sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
             sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
             assert(rle.lan_finished == 1u && rle.lan_ok == 1u);
-            assert(env.released == 1u && env.boot_sd_cluster == 135u);
+            assert(env.released == 1u && env.boot_sd_cluster == 258u);
             assert(memcmp(fat1, fat2, 4u * 512u) == 0);
-            assert((rd32(fat1 + 135u * 4u) & 0x0FFFFFFFu) == 258u);
+            assert((rd32(fat1 + 135u * 4u) & 0x0FFFFFFFu) == 0u);
             assert((rd32(fat1 + 258u * 4u) & 0x0FFFFFFFu) == 259u);
-            assert((rd32(fat1 + 259u * 4u) & 0x0FFFFFFFu) >= 0x0FFFFFF8u);
+            assert((rd32(fat1 + 259u * 4u) & 0x0FFFFFFFu) == 260u);
+            assert((rd32(fat1 + 260u * 4u) & 0x0FFFFFFFu) >= 0x0FFFFFF8u);
             assert(rd32(rsec0 + 15u * 32u + 28u) == sizeof(rom));
-            assert(memcmp(img + (10u + (135u - 2u) * 2u) * 512u, rom, 1024u) == 0);
-            assert(memcmp(img + (10u + (258u - 2u) * 2u) * 512u, rom + 1024u, 1024u) == 0);
-            assert(memcmp(img + (10u + (259u - 2u) * 2u) * 512u, rom + 2048u, 1024u) == 0);
+            assert(rd16(rsec0 + 15u * 32u + 26u) == 258u);
+            assert(memcmp(img + (10u + (258u - 2u) * 2u) * 512u, rom, 1024u) == 0);
+            assert(memcmp(img + (10u + (259u - 2u) * 2u) * 512u, rom + 1024u, 1024u) == 0);
+            assert(memcmp(img + (10u + (260u - 2u) * 2u) * 512u, rom + 2048u, 1024u) == 0);
+        }
+
+        /* 2c. Save-only LAN SD write (no_boot = 1, e.g. POST /sd?f=DATA.BIN or /p?f=DATA.BIN&boot=0):
+         *     writes arbitrary non-.UZE file to SD, stays in BL6_PHASE_UI, clears BLANK_PROG, rescans SD! */
+        {
+            uint8_t blob[1300];
+            for (size_t i = 0; i < sizeof(blob); ++i) blob[i] = (uint8_t)((i * 19u + 5u) & 0xFFu);
+            uint32_t blob_crc = un_boot6_crc32_update(0xFFFFFFFFu, blob, sizeof(blob)) ^ 0xFFFFFFFFu;
+            SimEnv env;
+            ReturnLanEnv rle;
+            memset(&env, 0, sizeof(env));
+            memset(&rle, 0, sizeof(rle));
+            env.sd_img = img;
+            env.sd_sectors = nsec;
+            rle.env = &env;
+            rle.has_prefs = 1u;
+            rle.prefs.magic = BL6_PREFS_MAGIC;
+            rle.prefs.version = BL6_PREFS_VERSION;
+            rle.prefs.lan_push = 1u;
+            rle.lan_data = blob;
+            rle.lan_size = sizeof(blob);
+            rle.lan_pending = 1u;
+            rle.lan_req.size = sizeof(blob);
+            rle.lan_req.crc32 = blob_crc;
+            rle.lan_req.no_boot = 1u;
+            strcpy(rle.lan_req.save_name, "DATA.BIN");
+
+            UnBoot6Io io;
+            memset(&io, 0, sizeof(io));
+            io.tx = rlsim_tx; io.set_baud = rlsim_baud; io.on_release = rlsim_rel;
+            io.load_prefs = rlsim_load; io.save_prefs = rlsim_save;
+            io.lan_poll = rlsim_lan_poll; io.lan_read = rlsim_lan_read; io.lan_finish = rlsim_lan_finish;
+            io.ctx = &rle;
+
+            un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+            un_boot6_feed(&env.host, probe, sizeof(probe));
+            env.tx_len = 0;
+            sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+            assert(env.host.phase == BL6_PHASE_UI);
+            sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u); /* Accepts LAN push -> blank-prog */
+            assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_VIDEO_FLAGS] == BL6_VFLAG_BLANK_PROG);
+            sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u); /* Writes DATA.BIN -> rescans -> UI */
+            assert(rle.lan_finished == 1u && rle.lan_ok == 1u);
+            assert(env.released == 0u);
+            assert(env.host.phase == BL6_PHASE_UI);
+            assert(strstr(env.host.status_msg, "SAVED DATA.BIN TO SD") != NULL);
+            /* Next tick commits UI_CTRL with BLANK_PROG cleared */
+            sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+            assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_VIDEO_FLAGS] == 0u);
+            assert(memcmp(fat1, fat2, 4u * 512u) == 0);
+            /* Verify DATA.BIN directory entry in root sector 1 (slot 1, after NEWBIG.UZE) and contents */
+            const uint8_t *rsec1 = img + 11u * 512u;
+            assert(memcmp(rsec1 + 32u, "DATA    BIN", 11u) == 0);
+            assert(rd32(rsec1 + 32u + 28u) == sizeof(blob));
+            uint32_t c0 = ((uint32_t)rd16(rsec1 + 32u + 20u) << 16) | rd16(rsec1 + 32u + 26u);
+            uint32_t c1 = rd32(fat1 + c0 * 4u) & 0x0FFFFFFFu;
+            assert(c0 == 135u && c1 == 261u); /* Reclaimed freed cluster 135! */
+            assert(memcmp(img + (10u + (c0 - 2u) * 2u) * 512u, blob, 1024u) == 0);
+            assert(memcmp(img + (10u + (c1 - 2u) * 2u) * 512u, blob + 1024u, sizeof(blob) - 1024u) == 0);
+        }
+
+        /* 2d. Crash-safety check: mid-transfer CRC32 mismatch on overwriting OLDHIGH.UZE
+         *     must leave OLDHIGH.UZE's directory entry (cluster 258) and contents 100% intact! */
+        {
+            uint8_t bad[1024];
+            memset(bad, 0x5Au, sizeof(bad));
+            SimEnv env;
+            ReturnLanEnv rle;
+            memset(&env, 0, sizeof(env));
+            memset(&rle, 0, sizeof(rle));
+            env.sd_img = img;
+            env.sd_sectors = nsec;
+            rle.env = &env;
+            rle.has_prefs = 1u;
+            rle.prefs.magic = BL6_PREFS_MAGIC;
+            rle.prefs.version = BL6_PREFS_VERSION;
+            rle.prefs.lan_push = 1u;
+            rle.lan_data = bad;
+            rle.lan_size = sizeof(bad);
+            rle.lan_pending = 1u;
+            rle.lan_req.size = sizeof(bad);
+            rle.lan_req.crc32 = 0xDEADBEEFu; /* Deliberate CRC32 mismatch */
+            rle.lan_req.no_boot = 1u;
+            strcpy(rle.lan_req.save_name, "OLDHIGH.UZE");
+
+            UnBoot6Io io;
+            memset(&io, 0, sizeof(io));
+            io.tx = rlsim_tx; io.set_baud = rlsim_baud; io.on_release = rlsim_rel;
+            io.load_prefs = rlsim_load; io.save_prefs = rlsim_save;
+            io.lan_poll = rlsim_lan_poll; io.lan_read = rlsim_lan_read; io.lan_finish = rlsim_lan_finish;
+            io.ctx = &rle;
+
+            un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+            un_boot6_feed(&env.host, probe, sizeof(probe));
+            env.tx_len = 0;
+            sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+            sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+            sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+            assert(rle.lan_finished == 1u && rle.lan_ok == 0u);
+            assert(env.host.phase == BL6_PHASE_UI && env.released == 0u);
+            /* OLDHIGH.UZE dir entry & data at 258->259->260 must be 100% untouched! */
+            assert(rd16(rsec0 + 15u * 32u + 26u) == 258u);
+            assert(rd32(rsec0 + 15u * 32u + 28u) == sizeof(rom));
+            assert(memcmp(img + (10u + (258u - 2u) * 2u) * 512u, rom, 1024u) == 0);
+            assert(memcmp(img + (10u + (259u - 2u) * 2u) * 512u, rom + 1024u, 1024u) == 0);
+            assert(memcmp(img + (10u + (260u - 2u) * 2u) * 512u, rom + 2048u, 1024u) == 0);
         }
         free(img);
     }
@@ -1944,7 +2069,7 @@ static void test_live_players_tab_badges_and_join(void)
         /* Header bar has [SD], NET, LIVE, SET in 38 cols */
         char row[BL6_COLS + 1u];
         vram_row_text(&env.host, 0u, row);
-        assert(strstr(row, "UZENET BL6") != NULL);
+        assert(strstr(row, "BL6.0") != NULL);
         assert(strstr(row, "[SD]") != NULL);
         assert(strstr(row, "LIVE") != NULL);
         assert(strstr(row, "SET") != NULL);
@@ -1967,8 +2092,8 @@ static void test_live_players_tab_badges_and_join(void)
         assert(strstr(row, "ALICE") != NULL);
         assert(strstr(row, "Net Direct Game") != NULL);
         assert(strstr(row, "1/2") != NULL);
-        vram_row_text(&env.host, 23u, row);
-        assert(strstr(row, "ONLINE:3") != NULL);
+        vram_row_text(&env.host, 17u, row);
+        assert(strstr(row, "ON:3") != NULL);
 
         /* Select row 2 (DOOMBOTS on web) -> press A -> refuses cleanly with status_msg */
         sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
@@ -2033,6 +2158,9 @@ static void test_live_players_tab_badges_and_join(void)
         env.host.mouse_x = 60;
         env.host.mouse_y = 18; /* row 2 = list item 0 */
         sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT | BL6_MOUSE_BTN_L, 0u);
+        assert(env.host.phase == BL6_PHASE_NET_FLASH &&
+               (env.host.ui_ctrl[BL6_CTRL_VIDEO_FLAGS] & BL6_VFLAG_BLANK_PROG));
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT, 0u);
         assert(env.host.net_dl_ok == 1u && env.host.net_dl_err == 0u);
         assert(env.flash_calls == 6u);
         assert(memcmp(env.flash, nm.rom_a + 512u, 1536u) == 0);
@@ -2066,7 +2194,7 @@ static void test_live_players_tab_badges_and_join(void)
         sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT, 0u);
         assert(env.host.mouse_active == 1u);
         assert(env.host.ui_ctrl[BL6_CTRL_CUR_Y] < 192u);
-        assert(env.host.vram[36] == BL6_GLYPH_CURSOR);
+        assert(env.host.vram[37] == BL6_GLYPH_CURSOR);
 
         /* 2 frames without mouse sig (contact bounce) -> still active */
         sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
@@ -2077,7 +2205,7 @@ static void test_live_players_tab_badges_and_join(void)
         sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
         assert(env.host.mouse_active == 0u);
         assert(env.host.ui_ctrl[BL6_CTRL_CUR_Y] == BL6_CUR_HIDDEN);
-        assert(env.host.vram[36] != BL6_GLYPH_CURSOR);
+        assert(env.host.vram[37] != BL6_GLYPH_CURSOR);
         free(env.sd_img);
     }
 }
@@ -2144,7 +2272,7 @@ static void test_unos_integration(void)
             sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_DOWN, 0u);
         }
         assert(env.host.settings_sel == 10u);
-        assert(env.host.settings_scroll == 1u);
+        assert(env.host.settings_scroll == 0u); /* All 15 settings visible on 1 screen without scrolling */
         sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
         sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_A, 0u);
         assert(env.host.return_sticky == 1u);
@@ -2154,7 +2282,7 @@ static void test_unos_integration(void)
         /* Step down to item 11 (Presence) -> toggle SHOW -> HIDE and verify prefs v3 */
         sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
         sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_DOWN, 0u);
-        assert(env.host.settings_sel == 11u && env.host.settings_scroll == 2u);
+        assert(env.host.settings_sel == 11u && env.host.settings_scroll == 0u);
         sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
         sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_A, 0u);
         assert(env.host.hide_presence == 1u);
@@ -2217,6 +2345,9 @@ static void test_unos_integration(void)
 
         un_boot6_feed(&env.host, probe, sizeof(probe));
         env.tx_len = 0;
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        assert(env.host.phase == BL6_PHASE_NET_FLASH &&
+               (env.host.ui_ctrl[BL6_CTRL_VIDEO_FLAGS] & BL6_VFLAG_BLANK_PROG));
         sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
 
         assert(env.host.net_dl_ok == 1u && env.host.net_dl_err == 0u);
@@ -2463,7 +2594,7 @@ static void test_bl6_v2_pa7_telemetry_filters_uzfc_delta_spectate(void)
         assert(env.host.phase == BL6_PHASE_UI);
         sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u);
         assert(env.host.sys_info_valid == 1u && env.host.wifi_bars == 2u);
-        assert(vram_contains_ascii(&env, 0u, "BL6 14:35"));
+        assert(vram_contains_ascii(&env, 0u, "BL6.0 14:35"));
 
         /* Open Settings -> item 12 (LAN Room), item 13 (System Info), item 14 (Wi-Fi Setup) */
         sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, BL6_BTN_SELECT, 0u);
@@ -2532,9 +2663,12 @@ static void test_bl6_v2_pa7_telemetry_filters_uzfc_delta_spectate(void)
 
         assert(un_boot6_parse_rucat3(&env.host, cat, sizeof(cat)) == 3);
         assert(env.host.online_has_meta == 1u);
-        assert(env.host.online_tier_filter == BL6_TIER_OFFICIAL);
-        /* Back to ONLINE tab and check [OFF][ALL] shows 2 official items, SL -> WIP shows 1 */
+        assert(env.host.online_tier_filter == BL6_TIER_ALL);
+        /* Back to ONLINE tab: default [ALL][ALL] shows all 3 items; SL -> OFF (2), SL -> WIP (1), SL -> ALL */
         env.host.view_mode = BL6_VIEW_ONLINE;
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, BL6_BTN_SL, 0u);
+        assert(env.host.online_tier_filter == BL6_TIER_OFFICIAL);
         sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u);
         sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, BL6_BTN_SL, 0u);
         assert(env.host.online_tier_filter == BL6_TIER_WIP);
@@ -2649,6 +2783,262 @@ static void test_bl6_v2_pa7_telemetry_filters_uzfc_delta_spectate(void)
     }
 }
 
+typedef struct {
+    SimEnv  *env;
+    uint8_t  live_bin[BL6_RULIV1_HEADER_LEN + BL6_RULIV1_RECORD_LEN];
+    uint8_t  live_polls;
+} AsyncLiveMock;
+
+static void al_tx(void *ctx, const uint8_t *d, size_t n) { sim_tx(((AsyncLiveMock *)ctx)->env, d, n); }
+static void al_baud(void *ctx, uint32_t b) { sim_set_baud(((AsyncLiveMock *)ctx)->env, b); }
+static void al_rel(void *ctx, uint8_t r) { sim_on_release(((AsyncLiveMock *)ctx)->env, r); }
+
+static int al_http_get(void *ctx, const char *path, uint32_t offset,
+                       uint8_t *dst, size_t len, uint32_t *out_total)
+{
+    AsyncLiveMock *m = (AsyncLiveMock *)ctx;
+    if (strcmp(path, "live.bin") == 0) {
+        if (offset == 0u) {
+            if (++m->live_polls < 3u) return 0; /* Pending async! */
+        }
+        if (out_total) *out_total = (uint32_t)sizeof(m->live_bin);
+        if (offset >= sizeof(m->live_bin)) return -1;
+        size_t cp = sizeof(m->live_bin) - offset;
+        if (cp > len) cp = len;
+        memcpy(dst, m->live_bin + offset, cp);
+        return (int)cp;
+    }
+    return -1;
+}
+
+static void test_uze_peripherals_and_async_live(void)
+{
+    SimEnv env;
+    AsyncLiveMock am;
+    memset(&env, 0, sizeof(env));
+    memset(&am, 0, sizeof(am));
+    am.env = &env;
+    env.sd_img = build_fat16_image(&env.sd_sectors);
+
+    /* Patch 3D Billiards (cluster 5 -> LBA 10) .UZE header with peripheral flags */
+    uint8_t *hdr0 = env.sd_img + 10u * 512u;
+    hdr0[0x152u] = (uint8_t)(BL6_PERIPH_MOUSE | BL6_PERIPH_SPIRAM | BL6_PERIPH_ESP8266);
+    hdr0[0x193u] = (uint8_t)(BL6_PERIPH_SPIRAM | BL6_PERIPH_ESP8266);
+    hdr0[0x199u] = 2u; /* 128K SPI RAM */
+    hdr0[0x19Bu] = BL6_UART_UZELINK_SUP;
+
+    /* Build 1-player RULIV1 feed */
+    memcpy(am.live_bin, BL6_RULIV1_MAGIC, 8u);
+    am.live_bin[8] = 1u; am.live_bin[10] = 1u;
+    memcpy(am.live_bin + 12u, "Alice", 5u);
+    memcpy(am.live_bin + 28u, "DOOMBOTS", 8u);
+    am.live_bin[36u] = BL6_LIVE_STATE_PLAY; am.live_bin[37u] = 2u; am.live_bin[38u] = 4u;
+
+    UnBoot6Io io;
+    memset(&io, 0, sizeof(io));
+    io.tx = al_tx; io.set_baud = al_baud; io.on_release = al_rel;
+    io.http_get_range = al_http_get;
+    io.ctx = &am;
+    un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+
+    const uint8_t probe[4] = { 0x1B, 'B', 'L', '6' };
+    un_boot6_feed(&env.host, probe, sizeof(probe));
+    env.tx_len = 0;
+
+    /* Cold boot starts async live.bin (poll 1 returns 0 -> pending, zero stall!) */
+    sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+    assert(env.host.rom_count == 2u);
+    assert(env.host.http_live_pending == 1u);
+    assert(env.host.live_synced == 0u);
+    /* Verify scanned .UZE peripheral flags on ROM 0 */
+    uint8_t r0 = (env.host.roms[0].psupport != 0u) ? 0u : 1u;
+    assert(env.host.roms[r0].psupport == (BL6_PERIPH_MOUSE | BL6_PERIPH_SPIRAM | BL6_PERIPH_ESP8266));
+    assert(env.host.roms[r0].pdefault == (BL6_PERIPH_SPIRAM | BL6_PERIPH_ESP8266));
+
+    /* Switch to [LIVE] while still pending -> stays responsive showing SYNCING, then finishes on poll 3! */
+    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_LEFT, 0u);
+    assert(env.host.view_mode == BL6_VIEW_LIVE);
+    assert(env.host.http_live_pending == 1u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+    assert(env.host.http_live_pending == 0u);
+    assert(env.host.live_synced == 1u && env.host.live_count == 1u);
+
+    /* Switch back to [SD], open ROM INFO on ROM 0 via Right-Click, verify RAM128K + MOUSE + UZELINK! */
+    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_RIGHT, 0u);
+    assert(env.host.view_mode == BL6_VIEW_SD);
+    env.host.sel_idx = r0;
+    env.host.mouse_x = 40;
+    env.host.mouse_y = (int16_t)((2u + r0) * 8u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT | BL6_MOUSE_BTN_R, 0u);
+    assert(env.host.view_mode == BL6_VIEW_ROM_INFO);
+    char row9[39], row12[39];
+    for (int c = 0; c < 38; ++c) {
+        row9[c]  = (char)(env.host.vram[9u * 38u + c] + 32u);
+        row12[c] = (char)(env.host.vram[12u * 38u + c] + 32u);
+    }
+    row9[38] = row12[38] = '\0';
+    assert(strstr(row9, "RAM128K,UZENET") != NULL);
+    assert(strstr(row12, "MOUSE,RAM128K,UZENET,UZELINK") != NULL);
+
+    /* Close ROM INFO and cycle Y filter: ALL -> FAV -> UPD -> MSE -> RAM -> NET -> ALL (skips KBD/OTH!) */
+    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_B, 0u);
+    assert(env.host.view_mode == BL6_VIEW_SD);
+    const uint8_t expect_flt[6] = {
+        BL6_FILTER_FAV, BL6_FILTER_UPD, BL6_FILTER_MOUSE,
+        BL6_FILTER_RAM, BL6_FILTER_NET, BL6_FILTER_ALL
+    };
+    for (int k = 0; k < 6; ++k) {
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_Y, 0u);
+        assert(env.host.sd_filter == expect_flt[k]);
+    }
+    free(env.sd_img);
+}
+
+static void test_sd_hotplug_mouse_double_init_and_swap(void)
+{
+    SimEnv env;
+    memset(&env, 0, sizeof(env));
+    uint8_t *img = build_fat16_image(&env.sd_sectors);
+
+    UnBoot6Io io;
+    memset(&io, 0, sizeof(io));
+    io.tx = sim_tx; io.set_baud = sim_set_baud; io.on_release = sim_on_release;
+    io.ctx = &env;
+    un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+
+    const uint8_t probe[4] = { 0x1B, 'B', 'L', '6' };
+    un_boot6_feed(&env.host, probe, sizeof(probe));
+    env.tx_len = 0;
+
+    /* 1. Start with NO SD card and Hyperkin mouse plugged in (BL6_MOUSE_SIG_BIT always set) */
+    sim_send_tick(&env, BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT, 0u);
+    assert(env.host.sd_ok == 0u && env.host.rom_count == 0u);
+
+    /* 2. Hot-plug SD card with transient first-CMD0 failure (BL5 double SD_Init parity)
+     *    while mouse remains plugged in & stationary -> auto-retries after 60 ticks and mounts! */
+    env.sd_img = img;
+    env.sd_init_fail_once = 1u;
+    for (int t = 0; t < 61; ++t) {
+        sim_send_tick(&env, BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT, 0u);
+    }
+    assert(env.sd_init_fail_once == 0u);
+    assert(env.host.sd_ok == 1u && env.host.rom_count == 2u);
+
+    /* 3. Hot-remove SD card while idle on [SD] -> BL5-style 2s poll tolerates 1 transient
+     *    glitch, then confirms removal on the quick 5-tick re-check & drops sd_ok! */
+    env.sd_img = NULL;
+    for (int t = 0; t < 121; ++t) {
+        sim_send_tick(&env, BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT, 0u);
+    }
+    assert(env.host.sd_ok == 1u && env.host.rom_count == 2u);
+    for (int t = 0; t < 6; ++t) {
+        sim_send_tick(&env, BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT, 0u);
+    }
+    assert(env.host.sd_ok == 0u && env.host.rom_count == 0u);
+
+    /* 4. Switch to [LIVE], re-insert SD card, switch back to [SD] -> immediate auto-mount (1 tick)! */
+    sim_send_tick(&env, BL6_FLAG_MOUSE, BL6_BTN_LEFT, 0u);
+    assert(env.host.view_mode == BL6_VIEW_LIVE);
+    env.sd_img = img;
+    sim_send_tick(&env, BL6_FLAG_MOUSE, BL6_BTN_RIGHT, 0u);
+    assert(env.host.view_mode == BL6_VIEW_SD);
+    sim_send_tick(&env, BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT, 0u);
+    assert(env.host.sd_ok == 1u && env.host.rom_count == 2u);
+
+    free(img);
+}
+
+static void test_pa7_60hz_cursor_inject_and_repeat(void)
+{
+    SimEnv env;
+    V2Mock m;
+    memset(&env, 0, sizeof(env));
+    memset(&m, 0, sizeof(m));
+    env.sd_img = build_fat16_image(&env.sd_sectors);
+    m.env = &env;
+
+    UnBoot6Io io;
+    memset(&io, 0, sizeof(io));
+    io.tx = v2_tx;
+    io.set_baud = v2_baud;
+    io.on_release = v2_rel;
+    io.set_pa7_gate = v2_pa7;
+    io.ctx = &m;
+
+    un_boot6_init(&env.host, &io, BL6_BAUD_CFG_99K);
+    const uint8_t probe[4] = { BL6_PROBE_ESC, 'B', 'L', '6' };
+    un_boot6_feed(&env.host, probe, sizeof(probe));
+    env.tx_len = 0;
+
+    /* Upgrade to 1.79M PA7 paced mode (104 B/frame) and let initial VRAM settle */
+    for (int i = 0; i < 16; ++i) {
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT, 0u);
+    }
+    assert(env.host.pa7_flow_active == 1u);
+    assert(env.host.vram_dirty == 0u);
+    assert(env.host.mouse_active == 1u);
+
+    /* 1. 60 Hz zero-disappear cursor across ALL sub_x = 0..5 over dense text (row 2 = y=16)!
+     *    Every single frame moves +1 px horizontally -> AVR CUR_Y must NEVER become BL6_CUR_HIDDEN,
+     *    and CUR_COL_P1 / CUR_Y must commit atomically on EVERY frame! */
+    env.host.mouse_x = 18;
+    env.host.mouse_y = 16;
+    sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT, 0x0001u);
+    for (int step = 0; step < 12; ++step) {
+        /* dx = +1, dy = +1 -> tests every sub_x = 0..5 AND crosses highlight-bar boundary! */
+        uint16_t ext = (1u << 8) | 1u;
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT, ext);
+        assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_CUR_Y] == (uint8_t)env.host.mouse_y);
+        assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_CUR_Y] != BL6_CUR_HIDDEN);
+        assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_CUR_COL_P1] == (uint8_t)(env.host.mouse_x / 6 + 1));
+    }
+    /* Pause motion -> HQ in-place refine completes within 4 frames without EVER hiding CUR_Y */
+    for (int idle = 0; idle < 5; ++idle) {
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW | BL6_FLAG_MOUSE, BL6_MOUSE_SIG_BIT, 0u);
+        assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_CUR_Y] == (uint8_t)env.host.mouse_y);
+        assert(env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_CUR_Y] != BL6_CUR_HIDDEN);
+    }
+    assert(env.host.cur_dirty == 0u);
+
+    /* 2. Opt-in LAN input injection: ignored when lan_push=0, active when lan_push=1 */
+    assert(env.host.lan_push == 0u && env.host.sel_idx == 0u);
+    un_boot6_inject_input(&env.host, BL6_BTN_DOWN, false, 0u, 0u, 0u, 2u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u);
+    assert(env.host.sel_idx == 0u);
+
+    env.host.lan_push = 1u;
+    un_boot6_inject_input(&env.host, BL6_BTN_DOWN, false, 0u, 0u, 0u, 2u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u);
+    assert(env.host.sel_idx == 1u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u);
+    sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u);
+    assert(env.host.sel_idx == 1u);
+
+    /* 3. Auto-repeat delay: holding UP for 25 frames moves once (no premature repeat < 30 frames),
+     *    then holding past 30 frames while !vram_dirty cleanly repeats without remnants! */
+    for (int i = 0; i < 20; ++i) {
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u);
+    }
+    assert(env.host.vram_dirty == 0u);
+    /* Start from sel_idx=0 with 2 ROMs: hold DOWN 25 frames -> only 1 step (0 -> 1) */
+    sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, BL6_BTN_UP, 0u);
+    assert(env.host.sel_idx == 0u);
+    for (int i = 0; i < 8; ++i) {
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, 0u, 0u);
+    }
+    for (int f = 0; f < 25; ++f) {
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, BL6_BTN_DOWN, 0u);
+    }
+    assert(env.host.sel_idx == 1u); /* Initial tap only; <30 frames must NOT wrap/repeat */
+    for (int f = 0; f < 10; ++f) {
+        sim_send_tick(&env, BL6_FLAG_SD_OK | BL6_FLAG_PA7_FLOW, BL6_BTN_DOWN, 0u);
+    }
+    assert(env.host.sel_idx == 0u); /* Repeated cleanly once >=30 frames & !vram_dirty */
+
+    free(env.sd_img);
+}
+
 int main(void)
 {
     test_crc16_and_rle();
@@ -2666,7 +3056,10 @@ int main(void)
     test_live_players_tab_badges_and_join();
     test_unos_integration();
     test_bl6_v2_pa7_telemetry_filters_uzfc_delta_spectate();
-    printf("PASS: un_boot6_host (BL6 v6.0+PA7+Telemetry+OnlineFilters+UZFC+Delta+Spectate; sizeof=%zu B)\n",
+    test_uze_peripherals_and_async_live();
+    test_sd_hotplug_mouse_double_init_and_swap();
+    test_pa7_60hz_cursor_inject_and_repeat();
+    printf("PASS: un_boot6_host (BL6 v6.0+PA7+Telemetry+OnlineFilters+UZFC+Delta+Spectate+Periph+AsyncLive+SDHotPlug+60HzCur; sizeof=%zu B)\n",
            sizeof(UnBoot6Host));
     return 0;
 }

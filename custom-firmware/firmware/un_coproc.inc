@@ -33,7 +33,7 @@ extern uint32_t spi_flash_get_id(void);
 #define UN_COPROC_ARENA_BYTES 16384u
 #endif
 #ifndef UN_COPROC_ONLINE_ARENA_BYTES
-#define UN_COPROC_ONLINE_ARENA_BYTES 12288u
+#define UN_COPROC_ONLINE_ARENA_BYTES 10496u
 #endif
 
 /* 4 x 256 B (1 KiB) lazily allocated RAM block cache for upper-flash reads.
@@ -57,6 +57,7 @@ static int           ucp_pa7_prev = 1;
 static bool          ucp_pa7_driving_low;
 static bool          ucp_borrowed_client;
 static bool          ucp_turbo_active;
+static bool          ucp_ps_active;
 static bool          ucp_stopped_wifi;
 static ucp_fcache_t *ucp_fcache;
 static uint16_t      ucp_uart_rx_hwm;
@@ -454,6 +455,10 @@ static int ucp_voice_io(void *user, uint8_t opcode,
 }
 #endif /* CONFIG_UN_VOICE */
 
+#ifdef CONFIG_UN_MUX
+static void un_mux_stop(void);
+#endif
+
 static uint32_t ucp_us(void *user) {
     (void)user;
     return (uint32_t)esp_timer_get_time();
@@ -740,18 +745,20 @@ static void ucp_send_frame(void *user, uint8_t opcode, uint8_t seq,
 static esp_err_t un_uart_switch_baud(uint32_t target);
 static int ucp_set_baud(void *user, uint32_t baud) {
     (void)user;
-    if (baud == 0) {
-        if (ucp_saved_baud) {
-            (void)un_uart_switch_baud(ucp_saved_baud);
-            ucp_saved_baud = 0;
-        }
-        return 0;
-    }
-    if (!ucp_saved_baud) {
+    uint32_t target = baud;
+    if (target == 0) {
+        if (!ucp_saved_baud) return 0;
+        target = ucp_saved_baud;
+        ucp_saved_baud = 0;
+    } else if (!ucp_saved_baud) {
         uint32_t cur = 0;
         if (uart_get_baudrate(esp_at_uart_port, &cur) == ESP_OK) ucp_saved_baud = cur;
     }
-    return un_uart_switch_baud(baud) == ESP_OK ? 0 : -1;
+    if (un_uart_switch_baud(target) != ESP_OK) return -1;
+    if (un_session.active) {
+        un_session.tx_batch = UN_PA7_TX_BATCH_FOR_BAUD(target);
+    }
+    return 0;
 }
 
 #ifdef UN_COPROC_FLASH_CACHE_ESP8266
@@ -956,9 +963,10 @@ static int ucp_net_fetch(void *user, const void *cmd_fetch, const char *url,
     int st = 0;
     uint32_t clen = 0u;
     bool have_clen = false;
+    mbedtls_ssl_context *ssl = tls ? &tls->ssl : NULL;
     if (rlen <= 0 || (size_t)rlen >= sizeof(req) ||
-        !un_http_io_write_all(fd, tls, req, (size_t)rlen) ||
-        !un_http_read_resp_hdrs(fd, tls, &st, &clen, &have_clen)) {
+        !un_http_io_write_all(fd, ssl, req, (size_t)rlen) ||
+        !un_http_read_resp_hdrs(fd, ssl, &st, &clen, &have_clen)) {
         if (tls) esp_tls_conn_delete(tls); else lwip_close(fd);
         rsp->state = COPROC_NFETCH_ST_ERR;
         rsp->err_code = 2u;
@@ -985,7 +993,7 @@ static int ucp_net_fetch(void *user, const void *cmd_fetch, const char *url,
     while (!have_clen || done < clen) {
         size_t want = sizeof(buf);
         if (have_clen && clen - done < want) want = (size_t)(clen - done);
-        int r = un_http_io_read(fd, tls, buf, want);
+        int r = un_http_io_read(fd, ssl, buf, want);
         if (r < 0) { err = 2; break; }
         if (r == 0) break;
         if (done + (uint32_t)r > max_bytes) { err = 4; break; }
@@ -1104,6 +1112,10 @@ static int32_t ucp_vm_net(void *user, uint8_t op, uint32_t a, uint32_t b, uint32
 
 static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, uint8_t mem_mode) {
     if (ucp_ctx && ucp_rx) return true;
+#ifdef CONFIG_UN_BOOT6_HOST
+    /* Reclaim BL6 LAN delta cache (510 B) while coprocessor is active so full 288x216 FB fits */
+    un_boot6_free_delta_cache();
+#endif
 #ifdef CONFIG_IDF_TARGET_ESP8266
     /* mem_mode == 2: offline max-DRAM mode — stop Wi-Fi radio to halt libpp/libphy
      * interrupt lockouts and free STA/AP/supplicant dynamic buffers for larger arena. */
@@ -1115,7 +1127,7 @@ static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, uint8_t mem_mode)
     coproc_rx_t  *rx  = (coproc_rx_t *)calloc(1, sizeof(*rx));
     uint8_t *arena = NULL;
     uint8_t owns_arena = 1;
-#ifndef CONFIG_UN_LAZY_CLIENT
+#if defined(CONFIG_UN_RELAY) && !defined(UN_LAZY_CLIENT_ENABLED)
     if (mem_mode == 1u && !un_session.active) {
         memset(&un_client, 0, sizeof(un_client));
         arena = (uint8_t *)&un_client;
@@ -1141,7 +1153,7 @@ static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, uint8_t mem_mode)
     }
     if (!ctx || !rx || !arena) {
         if (ucp_borrowed_client) {
-#ifndef CONFIG_UN_LAZY_CLIENT
+#if defined(CONFIG_UN_RELAY) && !defined(UN_LAZY_CLIENT_ENABLED)
             uc_reset(&un_client);
 #endif
             ucp_borrowed_client = false;
@@ -1164,6 +1176,11 @@ static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, uint8_t mem_mode)
         un_turbo_acquire();
         ucp_turbo_active = true;
     }
+#ifdef CONFIG_UN_RELAY
+    if (!ucp_ps_active && un_power_begin()) {
+        ucp_ps_active = true;
+    }
+#endif
 #endif
     coproc_platform_t plat;
     memset(&plat, 0, sizeof(plat));
@@ -1248,13 +1265,16 @@ static void ucp_exit_locked(void) {
 #endif
     ucp_pa7_release();
     ucp_vm_net_close();
+#ifdef CONFIG_UN_MUX
+    un_mux_stop();
+#endif
     if (ucp_ctx) {
         coproc_ctx_free(ucp_ctx);
         free(ucp_ctx);
         ucp_ctx = NULL;
     }
     if (ucp_borrowed_client) {
-#ifndef CONFIG_UN_LAZY_CLIENT
+#if defined(CONFIG_UN_RELAY) && !defined(UN_LAZY_CLIENT_ENABLED)
         uc_reset(&un_client);
 #endif
         ucp_borrowed_client = false;
@@ -1275,6 +1295,12 @@ static void ucp_exit_locked(void) {
         ucp_saved_baud = 0;
     }
 #ifdef CONFIG_IDF_TARGET_ESP8266
+#ifdef CONFIG_UN_RELAY
+    if (ucp_ps_active) {
+        (void)un_power_end();
+        ucp_ps_active = false;
+    }
+#endif
     if (ucp_turbo_active) {
         un_turbo_release();
         ucp_turbo_active = false;

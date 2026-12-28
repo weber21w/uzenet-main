@@ -129,9 +129,13 @@ static uint8_t coproc_apu_fetch_radio(volatile uint8_t *dst, uint16_t samples);
 
 void UosCoprocAudioRender(volatile uint8_t *dst, uint16_t samples) {
     if (!music_playing || !coproc_apu_fetch_radio(dst, samples)) {
-        for (uint16_t i = 0; i < samples; i++) dst[i] = 128u;
+        for (uint16_t i = 0; i < samples; i++) {
+            dst[i] = 128u;
+            if ((i & 7u) == 7u) UosInputStep();
+        }
         music_vu[0] = music_vu[1] = music_vu[2] = 0;
     }
+    UosInputStep();
     if (sfx_frames) {
         uint16_t ph = sfx_phase, st = sfx_step;
         uint8_t v = sfx_vol, hi = (uint8_t)(255u - v);
@@ -140,6 +144,7 @@ void UosCoprocAudioRender(volatile uint8_t *dst, uint16_t samples) {
             if (ph & 0x8000u) dst[i] = (s > hi) ? 255u : (uint8_t)(s + v);
             else              dst[i] = (s > v)  ? (uint8_t)(s - v) : 0u;
             ph = (uint16_t)(ph + st);
+            if ((i & 7u) == 7u) UosInputStep();
         }
         sfx_phase = ph;
         sfx_step = (uint16_t)(st + (uint16_t)sfx_slide);

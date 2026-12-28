@@ -46,6 +46,11 @@
 .extern uos_audio_bank_ready
 .extern uos_audio_underruns
 .extern uos_audio_frame_counter
+#if UOS_COPROC && UZEOS_BPP == 2 && UZEOS_COLOR5
+.extern uzos_uart_rx_ring
+.extern uzos_uart_rx_wr
+.extern uzos_uart_drain_21
+#endif
 
 .equ SPIRAM_CS_IO,  _SFR_IO_ADDR(PORTA)
 .equ SPIRAM_CS_BIT, PA4
@@ -125,7 +130,8 @@ process_music:
     sts  uos_audio_frame_counter,r18
     ret
 
-/* Exact 24-cycle public buffered-sample helper. */
+/* Exact 24-cycle public buffered-sample helper (own section so --gc-sections drops if unused). */
+.section .text.update_sound_buffer,"ax",@progbits
 update_sound_buffer:
 update_sound_buffer_fast:
     lds ZL,mix_pos
@@ -144,6 +150,8 @@ update_sound_buffer_fast:
     sts mix_pos+1,ZH
     ret
 
+.section .text
+
 /* PRE-EQ/EQ/POST-EQ run at twice the line rate. Output the current PCM
  * sample on both half-lines and advance the buffer pointer on every second
  * call. The DAC therefore changes at the normal line rate and exactly nine
@@ -154,10 +162,29 @@ update_sound_buffer_fast:
  * ZL is intentionally scratch-compatible with the original helper; r16-r18
  * and ZH are preserved. */
 update_sound_buffer_2:
+#if UOS_COPROC && UZEOS_BPP == 2 && UZEOS_COLOR5
+    /* Ultra-early constant-time 14-clk UART0 RX drain BEFORE pushes using scratch ZL/r0:
+     * UDR0 read at TCNT1=116 (910 + 116 - 875 = 151 < 156 clks @ 3.636 Mbps -> 0 DOR0!). */
+    lds  ZL,_SFR_MEM_ADDR(UCSR0A)           /* 2 -> 2 */
+    sbrs ZL,RXC0                            /* 1 empty / 2 byte -> 3 / 4 */
+    rjmp .Lusb2_no_rx                       /* 2 empty -> 5 */
+    lds  r0,_SFR_MEM_ADDR(UDR0)             /* 2 -> 6 (TCNT1=116!) */
+    push ZH                                 /* 2 -> 8 */
+    lds  ZL,uzos_uart_rx_wr                 /* 2 -> 10 */
+    ldi  ZH,hi8(uzos_uart_rx_ring)          /* 1 -> 11 */
+    st   Z,r0                               /* 2 -> 13 */
+    inc  ZL                                 /* 1 -> 14 */
+    sts  uzos_uart_rx_wr,ZL                 /* 2 -> 16 */
+.Lusb2_go:
+    push r16                                /* 2 -> 18 */
+    push r17                                /* 2 -> 20 */
+    push r18                                /* 2 -> 22 (= 8 push + 14 drain exact!) */
+#else
+    push ZH                                 /* 2 */
     push r16                                /* 2 */
     push r17                                /* 2 */
-    push r18                                /* 2 */
-    push ZH                                 /* 2 = 8 */
+    push r18                                /* 2 = 8 */
+#endif
     lds  r18,uos_audio_half_phase           /* 2 */
     lds  ZL,mix_pos                         /* 2 */
     lds  ZH,mix_pos+1                       /* 2 */
@@ -178,14 +205,25 @@ update_sound_buffer_2:
     ldi  r16,1                              /* 1 */
     eor  r18,r16                            /* 1 */
     sts  uos_audio_half_phase,r18           /* 2 = 36 */
+#if !(UOS_COPROC && UZEOS_BPP == 2 && UZEOS_COLOR5)
     .rept 14                               /* 14 = 50 */
         nop
     .endr
-    pop  ZH                                 /* 2 */
+#endif
     pop  r18                                /* 2 */
     pop  r17                                /* 2 */
-    pop  r16                                /* 2 = 58 */
-    ret                                     /* 4 = 62 */
+    pop  r16                                /* 2 */
+    pop  ZH                                 /* 2 = 58 */
+    ret                                     /* 4 = 62 exact */
+#if UOS_COPROC && UZEOS_BPP == 2 && UZEOS_COLOR5
+.Lusb2_no_rx:                               /* arrived at 5 */
+    push ZH                                 /* 2 -> 7 */
+    ldi  ZL,2                               /* 1 -> 8 */
+1:  dec  ZL                                 /* 1 */
+    brne 1b                                 /* 2*3 - 1 = 5 -> 13 */
+    nop                                     /* 1 -> 14 */
+    rjmp .Lusb2_go                          /* 2 -> 16 exact */
+#endif
 
 .macro UOS_PAD CYCLES
     .if (\CYCLES) >= 3
@@ -242,7 +280,17 @@ update_sound_buffer_2:
     UOS_PAD 11                              /* +2 rjmp +2 sbi +2 sbrs = 18 clocks to dummy */
     rjmp 91f                                /* active total = 75 */
 90:
+#if UOS_COPROC && UZEOS_BPP == 2 && UZEOS_COLOR5
+    /* Drain #2 @ TCNT1=188 (+69), Drain #2b @ TCNT1=219 (+31), Drain #3 @ TCNT1=250 (+31)
+     * -> guarantees 2-byte HW FIFO is 0/2 empty at TCNT1=250 (+48 clks margin to not_vsync!). */
+    UOS_PAD 9                               /* 9 */
+    call uzos_uart_drain_21                 /* 22 (4 call + 14 body + 4 ret) */
+    UOS_PAD 9                               /* 9 */
+    call uzos_uart_drain_21                 /* 22 */
+    UOS_PAD 8                               /* 8 -> 70 exact */
+#else
     UOS_PAD 70                              /* blank total = 75 */
+#endif
 91:
 .endm
 
@@ -252,46 +300,46 @@ update_sound_buffer_2:
     pop r21
     pop r20
     pop r19
+#if UOS_COPROC && UZEOS_BPP == 2 && UZEOS_COLOR5
+    pop r16
+    pop r18
+    pop r17
+#else
     pop r18
     pop r17
     pop r16
+#endif
     ret
 .endm
 
-/* Normal HSync phase: 167 clocks from update_sound entry through RET.
- *
- * The phase table / dispatch remains so the entry timing relative to the
- * kernel hsync_pulse CBI stays identical to the validated pass-6 edge. */
-uzos_buffered_phase:
-    UOS_PCM_OUTPUT_20                       /* 20 */
-    UZEOS_FB_PREARM_HEAD_75                 /* 75 => 95 pre-edge */
-    sbi  SYNC_IO,SYNC_PIN                   /* 2, edge unchanged */
-
-    /* r16 bit0 distinguishes active pre-arm from blanking. Active path:
-     * selector 2 + OUT 1 + wait16 + IN 1 + OUT 1 = 21 clocks.
-     * Blanking: selector 3 + pad18 = 21 clocks. Duplicate the epilogue so
-     * neither side needs a joining branch. */
-    sbrs r16,0                              /* active 2 / blank 1 */
-    rjmp .Luzos_buffered_blank              /* blank +2 */
-    out  SPDR_IO,r26                        /* clock framebuffer byte 0 */
-    UOS_PAD 16
-    in   r25,SPDR_IO                        /* byte 0 */
-    out  SPDR_IO,r26                        /* launch byte 1 */
-    UOS_RETURN_17
-
-.Luzos_buffered_blank:
-    UOS_PAD 18
-    UOS_RETURN_17
-
-/* Each entry is 2 words (nop+rjmp = 3 clocks), matching jmp timing while
- * remaining immune to -Wl,--relax shrinking jmp into 1-word rjmp! */
-uzos_phase_table:
-    .rept 8
-    nop
-    rjmp uzos_buffered_phase
-    .endr
-
+/* Normal HSync phase: 167 clocks from update_sound entry through RET. */
 update_sound:
+#if UOS_COPROC && UZEOS_BPP == 2 && UZEOS_COLOR5
+    /* Ultra-early constant-time UART0 RX drain using scratch ZL/ZH BEFORE pushes:
+     * UDR0 is read at TCNT1=119 (31 + 119 = 150 < 158 clks @ 3.58 Mbps -> DOR0=0!).
+     * Total prologue through uzos_buffered_phase = 31 clocks exact on BOTH paths. */
+    lds  ZL,_SFR_MEM_ADDR(UCSR0A)           /* 2 -> 2 */
+    sbrs ZL,RXC0                            /* 1 empty / 2 byte -> 3 / 4 */
+    rjmp .Lupd_no_rx                        /* 2 empty -> 5 */
+    lds  ZH,_SFR_MEM_ADDR(UDR0)             /* 2 -> 6 (TCNT1=119!) */
+    push r17                                /* 2 -> 8 */
+    mov  r17,ZH                             /* 1 -> 9 */
+    lds  ZL,uzos_uart_rx_wr                 /* 2 -> 11 */
+    ldi  ZH,hi8(uzos_uart_rx_ring)          /* 1 -> 12 */
+    st   Z,r17                              /* 2 -> 14 */
+    inc  ZL                                 /* 1 -> 15 */
+    sts  uzos_uart_rx_wr,ZL                 /* 2 -> 17 */
+    push r18                                /* 2 -> 19 */
+    nop                                     /* 1 -> 20 */
+.Lupd_after_rx:
+    push r16                                /* 2 -> 22 */
+    push r19                                /* 2 -> 24 */
+    push r20                                /* 2 -> 26 */
+    push r21                                /* 2 -> 28 */
+    clr  r1                                 /* 1 -> 29 */
+    rjmp .                                  /* 2 -> 31 */
+    nop                                     /* 1 -> 32 clocks total (136 cbi->sbi, 167 update_sound exact!) */
+#else
     push r16
     push r17
     push r18
@@ -303,7 +351,6 @@ update_sound:
     rjmp .Lbuf_eq_path
     sbrs ZL,1
     rjmp .Lbuf_double_path
-
     in   r16,AUDIO_PHASE_IO
     inc  r16
     andi r16,15
@@ -322,7 +369,68 @@ update_sound:
     add  ZL,r16
     adc  ZH,r1
     ijmp
+uzos_phase_table:
+    .rept 8
+    nop
+    rjmp uzos_buffered_phase
+    .endr
+#endif
 
+uzos_buffered_phase:
+    UOS_PCM_OUTPUT_20                       /* 20 */
+    UZEOS_FB_PREARM_HEAD_75                 /* 75 => 95 pre-edge */
+    sbi  SYNC_IO,SYNC_PIN                   /* 2, edge unchanged */
+
+    /* r16 bit0 distinguishes active pre-arm from blanking. Active path:
+     * selector 2 + OUT 1 + wait16 + IN 1 + OUT 1 = 21 clocks.
+     * Blanking: selector 3 + pad18 = 21 clocks. Duplicate the epilogue so
+     * neither side needs a joining branch. */
+    sbrs r16,0                              /* active 2 / blank 1 */
+    rjmp .Luzos_buffered_blank              /* blank +2 */
+    out  SPDR_IO,r26                        /* clock framebuffer byte 0 */
+    UOS_PAD 16
+    in   r25,SPDR_IO                        /* byte 0 */
+    out  SPDR_IO,r26                        /* launch byte 1 */
+    UOS_RETURN_17
+
+.Luzos_buffered_blank:
+#if UOS_COPROC && UZEOS_BPP == 2 && UZEOS_COLOR5
+    /* Constant 16-clock post-SBI UART0 RX drain + 2 nop = 18 clocks exact! */
+    lds  r17,_SFR_MEM_ADDR(UCSR0A)          /* 2 */
+    sbrs r17,RXC0                           /* 1 (empty) / 2 (has byte) */
+    rjmp .Luzos_bb_no                       /* 2 (empty -> 5) */
+    lds  r18,_SFR_MEM_ADDR(UDR0)            /* 2 -> 6 */
+    lds  ZL,uzos_uart_rx_wr                 /* 2 -> 8 */
+    ldi  ZH,hi8(uzos_uart_rx_ring)          /* 1 -> 9 */
+    st   Z,r18                              /* 2 -> 11 */
+    inc  ZL                                 /* 1 -> 12 */
+    sts  uzos_uart_rx_wr,ZL                 /* 2 -> 14 */
+    rjmp .Luzos_bb_done                     /* 2 -> 16 exact */
+.Luzos_bb_no:
+    ldi  r19,3                              /* 1 -> 6 */
+1:  dec  r19                                /* 1 */
+    brne 1b                                 /* 2*2 + 1 = 5 -> 6+3+5 = 14 */
+    nop                                     /* 1 -> 15 */
+    nop                                     /* 1 -> 16 exact */
+.Luzos_bb_done:
+    nop                                     /* 1 -> 17 */
+    nop                                     /* 1 -> 18 exact */
+#else
+    UOS_PAD 18
+#endif
+    UOS_RETURN_17
+
+#if UOS_COPROC && UZEOS_BPP == 2 && UZEOS_COLOR5
+.Lupd_no_rx:                                /* arrived at 5 */
+    push r17                                /* 2 -> 7 */
+    push r18                                /* 2 -> 9 */
+    ldi  r17,3                              /* 1 -> 10 */
+1:  dec  r17                                /* 1 */
+    brne 1b                                 /* 3*3 - 1 = 8 -> 18 */
+    rjmp .Lupd_after_rx                     /* 2 -> 20 exact! */
+#endif
+
+#if !(UOS_COPROC && UZEOS_BPP == 2 && UZEOS_COLOR5)
 .Lbuf_eq_path:
 .Lbuf_double_path:
     clr r1
@@ -333,4 +441,5 @@ update_sound:
     pop r17
     pop r16
     ret
+#endif
 

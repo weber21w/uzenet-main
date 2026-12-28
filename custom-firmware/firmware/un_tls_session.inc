@@ -15,6 +15,19 @@ static uint32_t un_tls_ram_host_hash;
 static uint32_t un_tls_nvs_body_hash;
 static const void *un_tls_restored_owner;
 static uint8_t un_tls_attempted_resume;
+#if defined(CONFIG_UN_BOOT6_HOST) && defined(CONFIG_UN_BOOT6_HTTP)
+static mbedtls_ssl_session un_tls_aux_sess;
+static uint8_t un_tls_aux_valid;
+static uint8_t un_tls_aux_attempted;
+static const void *un_tls_aux_owner;
+static void un_tls_aux_clear(void) {
+    if (un_tls_aux_valid) {
+        mbedtls_ssl_session_free(&un_tls_aux_sess);
+        un_tls_aux_valid = 0u;
+    }
+    un_tls_aux_attempted = 0u;
+}
+#endif
 
 static uint32_t un_tls_current_host_hash(void) {
     return unts_endpoint_hash(un_link_rec.host, un_link_rec.port,
@@ -46,7 +59,22 @@ static void un_tls_session_clear(void) {
 
 void un_tls_session_restore(const void *owner, void *ssl_ptr) {
     mbedtls_ssl_context *ssl = (mbedtls_ssl_context *)ssl_ptr;
-    if (!owner || !ssl || !un_link_tls_active || !un_link_saved) return;
+    if (!owner || !ssl) return;
+#if defined(CONFIG_UN_BOOT6_HOST) && defined(CONFIG_UN_BOOT6_HTTP)
+    if (un_tls_aux_owner && owner == un_tls_aux_owner) {
+        if (ssl->MBEDTLS_PRIVATE(state) != MBEDTLS_SSL_HELLO_REQUEST) return;
+        un_tls_aux_attempted = 0u;
+        if (un_tls_aux_valid) {
+            if (mbedtls_ssl_set_session(ssl, &un_tls_aux_sess) == 0) {
+                un_tls_aux_attempted = 1u;
+            } else {
+                un_tls_aux_clear();
+            }
+        }
+        return;
+    }
+#endif
+    if (!un_link_tls_active || !un_link_saved) return;
     if (owner == un_tls_restored_owner) return;
     if (ssl->MBEDTLS_PRIVATE(state) != MBEDTLS_SSL_HELLO_REQUEST) return;
     un_tls_restored_owner = owner;
@@ -92,7 +120,23 @@ void un_tls_session_restore(const void *owner, void *ssl_ptr) {
 
 void un_tls_session_save(const void *owner, void *ssl_ptr) {
     mbedtls_ssl_context *ssl = (mbedtls_ssl_context *)ssl_ptr;
-    if (!owner || !ssl || !un_link_tls_active || !un_link_saved) return;
+    if (!owner || !ssl) return;
+#if defined(CONFIG_UN_BOOT6_HOST) && defined(CONFIG_UN_BOOT6_HTTP)
+    if (un_tls_aux_owner && owner == un_tls_aux_owner) {
+        un_tls_aux_attempted = 0u;
+        mbedtls_ssl_session next;
+        mbedtls_ssl_session_init(&next);
+        if (mbedtls_ssl_get_session(ssl, &next) == 0) {
+            un_tls_aux_clear();
+            un_tls_aux_sess = next;
+            un_tls_aux_valid = 1u;
+        } else {
+            mbedtls_ssl_session_free(&next);
+        }
+        return;
+    }
+#endif
+    if (!un_link_tls_active || !un_link_saved) return;
     if (owner != un_tls_restored_owner) return;
     un_tls_restored_owner = NULL;
     un_tls_attempted_resume = 0u;
@@ -145,7 +189,16 @@ void un_tls_session_save(const void *owner, void *ssl_ptr) {
 }
 
 void un_tls_session_fail(const void *owner) {
-    if (!owner || owner != un_tls_restored_owner) return;
+    if (!owner) return;
+#if defined(CONFIG_UN_BOOT6_HOST) && defined(CONFIG_UN_BOOT6_HTTP)
+    if (un_tls_aux_owner && owner == un_tls_aux_owner) {
+        if (un_tls_aux_attempted) {
+            un_tls_aux_clear();
+        }
+        return;
+    }
+#endif
+    if (owner != un_tls_restored_owner) return;
     un_tls_restored_owner = NULL;
     if (un_tls_attempted_resume) {
         un_tls_attempted_resume = 0u;

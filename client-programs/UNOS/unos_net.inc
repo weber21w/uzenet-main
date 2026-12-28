@@ -72,21 +72,35 @@ static uint8_t net_pkt_pop(uint8_t ch, uint8_t *dst, uint8_t max_n) {
     return out_n;
 }
 
-/* Forward decl for coproc_umx_io */
+/* Forward decls for coproc_umx_io / coproc_umx_pump */
 static uint8_t coproc_umx_io(uint8_t op, uint8_t sid, uint8_t arg0,
                              const void *data, uint16_t len,
                              coproc_rsp_umx_io_t *rsp_out,
                              const uint8_t **rx_data, uint16_t *rx_len);
+static void coproc_umx_pump(uint8_t max_iter, uint8_t radio_live);
+static void busy_cursor_pump(void);
+static uint8_t umx_pumping = 0u;
 
 static void net_open_stream(uint8_t *ok, uint8_t sid, uint8_t svc, PGM_P tgt_p, uint8_t len) __attribute__((noinline));
 static void net_open_stream(uint8_t *ok, uint8_t sid, uint8_t svc, PGM_P tgt_p, uint8_t len) {
-    if (*ok) return;
+    if (*ok >= 2u) return;
     if (!umx_started) (void)umx_connect_target(NULL);
-    coproc_rsp_umx_io_t rsp;
-    char tgt[6];
-    strcpy_P(tgt, tgt_p);
-    if (coproc_umx_io(COPROC_UMX_OP_OPEN, sid, svc, tgt, len, &rsp, NULL, NULL))
-        *ok = 1u;
+    if (!*ok) {
+        coproc_rsp_umx_io_t rsp;
+        char tgt[6];
+        strcpy_P(tgt, tgt_p);
+        if (coproc_umx_io(COPROC_UMX_OP_OPEN, sid, svc, tgt, len, &rsp, NULL, NULL))
+            *ok = 1u;
+    }
+    if (!umx_pumping && *ok == 1u) {
+        for (uint8_t w = 0u; *ok == 1u && w < 30u; w++) {
+            uint8_t fc = uos_audio_frame_counter;
+            while (uos_audio_frame_counter == fc) busy_cursor_pump();
+            UosAudioService();
+            coproc_umx_pump(4u, 0u);
+        }
+        if (*ok == 1u) *ok = 3u;
+    }
 }
 #define net_open_chat_stream()    net_open_stream(&chat_stream_ok, CHAT_STREAM_ID, UMX_SVC_CHAT, PSTR("chat"), 4u)
 #define net_ensure_web_stream()   net_open_stream(&web_stream_ok, WEB_STREAM_ID, UMX_SVC_WEB, PSTR("web"), 3u)
@@ -96,6 +110,7 @@ static uint8_t tnet_stream_ok = 0u;
 static uint8_t tnet_conn      = 0u;
 static uint8_t tnet_rx_rd     = 0u;
 static uint8_t tnet_rx_wr     = 0u;
+static uint8_t uapp_uses_tnet;
 
 static uint8_t tnet_rx_avail(void) { return (uint8_t)(tnet_rx_wr - tnet_rx_rd); }
 
@@ -111,7 +126,7 @@ static void net_send_op_pkt(uint8_t sid, uint8_t op, const void *data, uint8_t l
 
 static void tnet_on_packet(const uint8_t *p, uint16_t n) __attribute__((noinline));
 static void tnet_on_packet(const uint8_t *p, uint16_t n) {
-    if (!n) return;
+    if (!n || !uapp_uses_tnet) return;
     if (p[0] == 'O') { tnet_conn = 1u; }
     else if (p[0] == 'X') { tnet_conn = 0u; }
     else if (p[0] == 'D' && n > 1u) {
@@ -261,7 +276,7 @@ static void net_on_web_packet(const uint8_t *p, uint16_t n) {
     uint8_t op = p[0];
     switch (op) {
     case 'S':
-        web_line_cnt = 0u; web_loading = 1u;
+        web_line_cnt = 0u; web_loading = 1u; net_rx_ack_cnt = 0u;
         net_pkt_push(1u, p, (uint8_t)n);
         break;
     case 'L':

@@ -273,6 +273,16 @@ config UN_NO_IPV6
         Reclaims ~14.5 KiB flash and ~600 B DRAM so CONFIG_UN_VOICE fits
         inside the 917,504 B 2 MiB OTA slot alongside --coproc --boot6.
 
+config UN_COPROC_CPU_68K
+    bool "Include Motorola 68000 retro CPU core in coprocessor (~6.2 KiB flash)"
+    default y if IDF_TARGET_ESP32C3
+    default n
+    depends on UN_COPROC
+    help
+        Includes the cycle-budgeted Motorola 68000 interpreter (COPROC_CPU_68000).
+        Disabled by default on ESP8266 to save ~6.2 KiB of 1 MiB OTA flash space
+        since 68K workloads exceed ESP8266 DRAM. Returns UNSUPPORTED when off.
+
 config UN_LAN_ROOM
     bool "Opt-in SoftAP local LAN room host/join (AT+UNROOM)"
     default n

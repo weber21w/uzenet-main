@@ -88,7 +88,7 @@ int main(void) {
         dw_begin();
         dw_rect(6, 17, 174, 12, 3);
         ln[0] = 0;
-        scat(ln, (flg & 1) ? "1.79M " : "358k  ");
+        scat(ln, (flg & 16) ? "3.58M " : ((flg & 1) ? "1.79M " : "358k  "));
         scat(ln, (flg & 2) ? "PA7:OK " : "PA7:-- ");
         scat(ln, "DOR:"); scati(ln, dor0);
         dw_text(8, 19, ln, 1);

@@ -11,7 +11,7 @@
 typedef struct {
     uint32_t magic;            /* +0x00: UN_UART0_FAST_MAGIC ("UFA1") */
     uint32_t rx_bytes;         /* +0x04: total UART0 RX bytes stored into IRAM RX ring */
-    uint32_t rx_ring_max;      /* +0x08: peak RX ring occupancy (0..2047) */
+    uint32_t rx_ring_max;      /* +0x08: peak RX ring occupancy (0..1023) */
     uint32_t rx_ring_drops;    /* +0x0C: RX ring drops on consumer stall */
     uint32_t hw_rxfifo_max;    /* +0x10: peak UART0 HW RX FIFO count at ISR entry (0..128) */
     uint32_t hw_ovf_cnt;       /* +0x14: UART0 HW RXFIFO_OVF interrupt count */
@@ -29,8 +29,17 @@ extern volatile un_uart0_fast_stats_t un_uart0_fast_stats;
  * terminal) so the high-baud transparent bypass never hides the RX ring or
  * forwards custom binary frames to a SAVETRANSLINK TCP socket. */
 extern void un_uart0_fast_set_owned(uint32_t owned);
+/* Return hardware WDEV_COUNT_REG (1 MHz monotonic us) timestamp captured in
+ * IRAM ISR when the most recent UART0 RX byte(s) were drained (immune to
+ * ESP8266 1 kHz FreeRTOS SysTick CCOUNT resets). */
+extern uint32_t un_uart0_fast_last_rx_us(void);
+/* Register un_worker TaskHandle_t for direct ISR wakeup when custom_owned=1,
+ * bypassing prio-1 uTask so BL6 VBlank replies start in <100 us instead of ~3 ms. */
+extern void un_uart0_fast_set_wake_task(void *task_handle);
 #else
 static inline void un_uart0_fast_set_owned(uint32_t owned) { (void)owned; }
+static inline uint32_t un_uart0_fast_last_rx_us(void) { return 0u; }
+static inline void un_uart0_fast_set_wake_task(void *task_handle) { (void)task_handle; }
 #endif
 
 #endif /* UN_UART0_FAST_H */

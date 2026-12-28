@@ -119,6 +119,7 @@ void UosCursorInit(int16_t x,int16_t y){
     saved_first_byte=saved_count=0;
 }
 
+void UosCursorService(const UosPointerInput *input) __attribute__((noinline, noclone));
 void UosCursorService(const UosPointerInput *input){
     int16_t nx,ny;
     if(!input) return;

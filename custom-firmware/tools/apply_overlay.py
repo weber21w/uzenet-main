@@ -608,6 +608,10 @@ if not c3:
     install(ROOT,sdk,lwip,startup_patch)
     from user_ota_overlay import patch_user_ota
     startup_patch(tree,'components/at/src/at_user_cmd.c','components/at/src/at_user_cmd.c',patch_user_ota)
+    def patch_at_ota_ip4(text):
+        text=text.replace('ip_address.u_addr.ip4.addr','ip_2_ip4(&ip_address)->addr')
+        return text.replace('&ip_address.u_addr.ip4','ip_2_ip4(&ip_address)')
+    startup_patch(tree,'components/at/src/at_ota_cmd.c','components/at/src/at_ota_cmd.c',patch_at_ota_ip4)
     def patch_wpa_cmake(source):
         a='    CONFIG_WPA3_SAE\n'
         assert source.count(a)==1

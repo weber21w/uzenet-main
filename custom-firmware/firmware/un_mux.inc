@@ -4,8 +4,14 @@
  * Allocates umx_ctx_t (1,384 B) lazily on entry and frees it on AT+UNMUX=0. */
 #ifdef CONFIG_UN_MUX
 #include "un_mux_core.h"
+#ifdef UN_NET_HOST_TEST
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#else
 #include "lwip/sockets.h"
 #include "lwip/inet.h"
+#endif
 #include <errno.h>
 #include <fcntl.h>
 #include <stdlib.h>
