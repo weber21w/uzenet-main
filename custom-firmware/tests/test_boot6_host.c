@@ -3039,6 +3039,110 @@ static void test_pa7_60hz_cursor_inject_and_repeat(void)
     free(env.sd_img);
 }
 
+typedef struct {
+    SimEnv  *env;
+    uint32_t blank_seen_during_tx;
+    uint32_t tx_calls;
+} BlankPaceCheck;
+
+static void blank_pace_tx(void *ctx, const uint8_t *d, size_t n)
+{
+    BlankPaceCheck *c = (BlankPaceCheck *)ctx;
+    c->tx_calls++;
+    if (c->env->host.ui_ctrl[BL6_CTRL_VIDEO_FLAGS] & BL6_VFLAG_BLANK_PROG) {
+        c->blank_seen_during_tx++;
+    }
+    sim_tx(c->env, d, n);
+}
+
+static void blank_pace_baud(void *ctx, uint32_t b) { sim_set_baud(((BlankPaceCheck *)ctx)->env, b); }
+static void blank_pace_rel(void *ctx, uint8_t r) { sim_on_release(((BlankPaceCheck *)ctx)->env, r); }
+
+static void test_blank_prog_active_video_pacing_guard(void)
+{
+    /* Verify enter_blank_prog_frame() and send_boot_sd() keep host ui_ctrl[4] == 0
+     * throughout TX (so un_boot6_io_tx stays at Active-Video-safe 110 us/B instead of
+     * premature 52 us/B blank pacing), while still delivering BL6_VFLAG_BLANK_PROG to AVR! */
+    const uint8_t probe[4] = { BL6_PROBE_ESC, 'B', 'L', '6' };
+
+    /* 1. send_boot_sd() path (pressing A on SD ROM) */
+    {
+        SimEnv env;
+        BlankPaceCheck chk;
+        memset(&env, 0, sizeof(env));
+        memset(&chk, 0, sizeof(chk));
+        env.sd_img = build_fat16_image(&env.sd_sectors);
+        chk.env = &env;
+
+        UnBoot6Io io;
+        memset(&io, 0, sizeof(io));
+        io.tx = blank_pace_tx;
+        io.set_baud = blank_pace_baud;
+        io.on_release = blank_pace_rel;
+        io.ctx = &chk;
+
+        un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+        un_boot6_feed(&env.host, probe, sizeof(probe));
+        env.tx_len = 0;
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        assert(env.host.phase == BL6_PHASE_UI);
+
+        chk.blank_seen_during_tx = 0u;
+        chk.tx_calls = 0u;
+        sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_A, 0u);
+        assert(chk.tx_calls > 0u);
+        assert(chk.blank_seen_during_tx == 0u);
+        assert((env.host.ui_ctrl[BL6_CTRL_VIDEO_FLAGS] & BL6_VFLAG_BLANK_PROG) != 0u);
+        assert((env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_VIDEO_FLAGS] & BL6_VFLAG_BLANK_PROG) != 0u);
+        assert(env.released == 1u && env.release_reason == BL6_RELEASE_BOOT_SD);
+        free(env.sd_img);
+    }
+
+    /* 2. enter_blank_prog_frame() path (online download / LAN push entry) */
+    {
+        SimEnv env;
+        BlankPaceCheck chk;
+        memset(&env, 0, sizeof(env));
+        memset(&chk, 0, sizeof(chk));
+        env.sd_img = build_fat16_image(&env.sd_sectors);
+        chk.env = &env;
+
+        UnBoot6Io io;
+        memset(&io, 0, sizeof(io));
+        io.tx = blank_pace_tx;
+        io.set_baud = blank_pace_baud;
+        io.on_release = blank_pace_rel;
+        io.ctx = &chk;
+
+        un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+        un_boot6_feed(&env.host, probe, sizeof(probe));
+        env.tx_len = 0;
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        assert(env.host.phase == BL6_PHASE_UI);
+
+        uint8_t cat[BL6_RUCAT3_HEADER_LEN + BL6_RUCAT3_RECORD_LEN];
+        memset(cat, 0, sizeof(cat));
+        memcpy(cat, BL6_RUCAT3_MAGIC, 8u);
+        wr16(cat + 8u, 1u);
+        uint8_t *r0 = cat + BL6_RUCAT3_HEADER_LEN;
+        memcpy(r0, "GAME0001", 8u);
+        wr32(r0 + 16u, 1024u);
+        memcpy(r0 + 22u, "GAME1.UZE", 9u);
+        memcpy(r0 + 35u, "Test Game", 9u);
+        assert(un_boot6_parse_rucat3(&env.host, cat, sizeof(cat)) == 1);
+        assert(un_boot6_start_online_download(&env.host, 0u, false, true));
+
+        chk.blank_seen_during_tx = 0u;
+        chk.tx_calls = 0u;
+        sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+        assert(chk.tx_calls > 0u);
+        assert(chk.blank_seen_during_tx == 0u);
+        assert((env.host.ui_ctrl[BL6_CTRL_VIDEO_FLAGS] & BL6_VFLAG_BLANK_PROG) != 0u);
+        assert((env.sram[BL6_ADDR_UI_CTRL + BL6_CTRL_VIDEO_FLAGS] & BL6_VFLAG_BLANK_PROG) != 0u);
+        free(env.sd_img);
+    }
+}
+
 int main(void)
 {
     test_crc16_and_rle();
@@ -3059,6 +3163,7 @@ int main(void)
     test_uze_peripherals_and_async_live();
     test_sd_hotplug_mouse_double_init_and_swap();
     test_pa7_60hz_cursor_inject_and_repeat();
+    test_blank_prog_active_video_pacing_guard();
     printf("PASS: un_boot6_host (BL6 v6.0+PA7+Telemetry+OnlineFilters+UZFC+Delta+Spectate+Periph+AsyncLive+SDHotPlug+60HzCur; sizeof=%zu B)\n",
            sizeof(UnBoot6Host));
     return 0;

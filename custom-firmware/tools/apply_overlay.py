@@ -347,7 +347,8 @@ if not c3:
 
 again:''')
     from tcp_failure_overlay import patch_abort,patch_reset
-    tcp_changed=patch_abort(tcp_changed)
+    from tcp_wnd_overlay import patch_tcp_wnd,patch_tcp_wnd_input
+    tcp_changed=patch_tcp_wnd(patch_abort(tcp_changed))
     timer_anchor='tcp_tmr(void)\n{\n'
     assert tcp_changed.count(timer_anchor)==1
     tcp_changed=tcp_changed.replace(timer_anchor,timer_anchor+'''#ifdef CONFIG_UN_UART_PATH_TRACE
@@ -503,7 +504,7 @@ again:''')
         tcp_ack(pcb);
 ''',1)
     startup_patch(lwip,'src/core/tcp_in.c',
-                  'esp-idf/components/lwip/lwip/src/core/tcp_in.c',lambda s:patch_tcp_input(patch_tcp_gap_ack(patch_tcp_dupack(s))))
+                  'esp-idf/components/lwip/lwip/src/core/tcp_in.c',lambda s:patch_tcp_wnd_input(patch_tcp_input(patch_tcp_gap_ack(patch_tcp_dupack(s)))))
     def patch_mbedtls_tls(source):
         signature='int mbedtls_ssl_handshake_step(mbedtls_ssl_context *ssl)'
         assert source.count(signature)==1
@@ -606,12 +607,9 @@ extern volatile uint32_t un_mac_switches;
 if not c3:
     from feature_overlay import install
     install(ROOT,sdk,lwip,startup_patch)
-    from user_ota_overlay import patch_user_ota
+    from user_ota_overlay import patch_user_ota, patch_ciupdate_ota
     startup_patch(tree,'components/at/src/at_user_cmd.c','components/at/src/at_user_cmd.c',patch_user_ota)
-    def patch_at_ota_ip4(text):
-        text=text.replace('ip_address.u_addr.ip4.addr','ip_2_ip4(&ip_address)->addr')
-        return text.replace('&ip_address.u_addr.ip4','ip_2_ip4(&ip_address)')
-    startup_patch(tree,'components/at/src/at_ota_cmd.c','components/at/src/at_ota_cmd.c',patch_at_ota_ip4)
+    startup_patch(tree,'components/at/src/at_ota_cmd.c','components/at/src/at_ota_cmd.c',patch_ciupdate_ota)
     def patch_wpa_cmake(source):
         a='    CONFIG_WPA3_SAE\n'
         assert source.count(a)==1

@@ -22,6 +22,14 @@ static uint8_t un_boot6_pass[4];
 static uint8_t un_boot6_pass_len, un_boot6_pass_pos;
 static bool un_boot6_released;
 static bool un_boot6_pa7_gate;
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
+static volatile bool un_boot6_enter_pending;
+#ifndef CONFIG_UN_DEFERRED_LINK
+extern int at_get_transmission_mode(void);
+extern void esp_at_transmit_terminal(void);
+extern void at_socket_client_cleanup_all_task(void);
+#endif
+#endif
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
 static bool un_boot6_turbo_active;
 static bool un_boot6_need_pace_gap;
@@ -162,6 +170,7 @@ static void __attribute__((noinline)) un_b6_tls_close(un_b6_tls_t *t)
     }
     mbedtls_net_free(&t->fd);
     free(t);
+    un_net_buf_set_auto(0u);
 }
 
 static void un_boot6_esp_http_close(bool free_handle)
@@ -306,19 +315,54 @@ static int __attribute__((noinline)) un_boot6_tls_pin_rx(mbedtls_ssl_context *ss
 }
 #endif
 
+static volatile uint8_t un_b6_tls_step;
+
 static un_b6_tls_t * __attribute__((noinline)) un_boot6_tls_open_core(
     const char *host, uint16_t port, int timeout_ms, int *err_out)
 {
+    un_b6_tls_step = 1u;
+    un_net_buf_set_auto(2880u);
     char pbuf[8];
     snprintf(pbuf, sizeof(pbuf), "%u", (unsigned)port);
-    int fd = un_http_tcp_connect(host, pbuf, (timeout_ms + 999) / 1000);
-    if (fd < 0) {
+    struct addrinfo hints, *res = NULL;
+    memset(&hints, 0, sizeof(hints));
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_STREAM;
+    if (lwip_getaddrinfo(host, pbuf, &hints, &res) != 0 || !res) {
+        un_b6_tls_step = 11u;
+        un_net_buf_set_auto(0u);
         if (err_out) *err_out = -1;
         return NULL;
     }
+    un_b6_tls_step = 2u;
+    int fd = lwip_socket(res->ai_family, res->ai_socktype, res->ai_protocol);
+    if (fd < 0) {
+        lwip_freeaddrinfo(res);
+        un_b6_tls_step = 12u;
+        un_net_buf_set_auto(0u);
+        if (err_out) *err_out = -1;
+        return NULL;
+    }
+    struct timeval tv;
+    tv.tv_sec = (timeout_ms + 999) / 1000;
+    tv.tv_usec = 0;
+    (void)lwip_setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    (void)lwip_setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+    int cr = lwip_connect(fd, res->ai_addr, res->ai_addrlen);
+    lwip_freeaddrinfo(res);
+    if (cr != 0) {
+        lwip_close(fd);
+        un_b6_tls_step = 13u;
+        un_net_buf_set_auto(0u);
+        if (err_out) *err_out = -1;
+        return NULL;
+    }
+    un_b6_tls_step = 3u;
     un_b6_tls_t *t = (un_b6_tls_t *)calloc(1u, sizeof(*t));
     if (!t) {
         lwip_close(fd);
+        un_b6_tls_step = 14u;
+        un_net_buf_set_auto(0u);
         if (err_out) *err_out = -0x7F00;
         return NULL;
     }
@@ -342,10 +386,19 @@ static un_b6_tls_t * __attribute__((noinline)) un_boot6_tls_open_core(
         un_tls_aux_owner = t;
         un_tls_session_restore(t, &t->ssl);
 #endif
+        un_b6_tls_step = 4u;
+        TickType_t hs_t0 = xTaskGetTickCount();
+        TickType_t hs_lim = pdMS_TO_TICKS(timeout_ms);
+        if (hs_lim == 0u) hs_lim = 1200u;
         while ((rc = mbedtls_ssl_handshake(&t->ssl)) == MBEDTLS_ERR_SSL_WANT_READ ||
                rc == MBEDTLS_ERR_SSL_WANT_WRITE) {
+            if ((TickType_t)(xTaskGetTickCount() - hs_t0) >= hs_lim) {
+                rc = -0x6800; /* MBEDTLS_ERR_SSL_TIMEOUT */
+                break;
+            }
             vTaskDelay(1);
         }
+        un_b6_tls_step = (rc == 0) ? 5u : 15u;
 #if defined(CONFIG_UN_DEFERRED_LINK) && defined(CONFIG_IDF_TARGET_ESP8266)
         if (rc == 0) {
 #if defined(CONFIG_MBEDTLS_DYNAMIC_BUFFER)
@@ -365,6 +418,7 @@ static un_b6_tls_t * __attribute__((noinline)) un_boot6_tls_open_core(
 #endif
     }
     if (rc == 0) {
+        un_b6_tls_step = 6u;
         return t;
     }
     if (err_out) *err_out = rc;
@@ -407,7 +461,9 @@ static un_b6_tls_t *un_boot6_tls_connect(const char *host, uint16_t port, int ti
     job.host = host;
     job.port = port;
     job.timeout_ms = timeout_ms;
-    if (un_boot6_spawn_cushioned(un_boot6_tls_open_worker, "b6-tls", 4608, &job, 4) != pdPASS) {
+    /* Run at tskIDLE_PRIORITY (0) so CPU-heavy ECC math round-robins with FreeRTOS
+     * IDLE (zero ESP_TASK_WDT starvation) while un_worker (5) & tcpip (10) preempt cleanly. */
+    if (un_boot6_spawn_cushioned(un_boot6_tls_open_worker, "b6-tls", 4608, &job, tskIDLE_PRIORITY) != pdPASS) {
         if (err_out) *err_out = -3;
         return NULL;
     }
@@ -1038,8 +1094,9 @@ static int un_boot6_cat_start(const char *host)
     un_boot6_cat_cancel = 0u;
     un_boot6_cat_stage = UN_B6_CAT_CONNECTING;
     un_boot6_cat_task_alive = 1u;
-    /* Priority 3 < un_worker priority 5 so 60 Hz UI & mouse always preempts TLS! */
-    if (un_boot6_spawn_cushioned(un_boot6_cat_connect_task, "b6-cat", 4608, NULL, 3) != pdPASS) {
+    /* tskIDLE_PRIORITY (0) < un_worker (5) so 60 Hz UI & mouse always preempt TLS AND
+     * FreeRTOS IDLE always time-slices in (zero ESP_TASK_WDT panic during cold ECC!). */
+    if (un_boot6_spawn_cushioned(un_boot6_cat_connect_task, "b6-cat", 4608, NULL, tskIDLE_PRIORITY) != pdPASS) {
         un_boot6_cat_task_alive = 0u;
         un_boot6_cat_stage = UN_B6_CAT_IDLE;
         un_boot6_set_status("TASK OOM");
@@ -1606,6 +1663,7 @@ static void un_boot6_lan_refresh_ip(UnBoot6Host *h)
 
 static void un_boot6_lan_close_client(void)
 {
+    bool had_cli = (un_boot6_lan_cli >= 0);
     if (un_boot6_lan_cli >= 0) {
         close(un_boot6_lan_cli);
         un_boot6_lan_cli = -1;
@@ -1621,6 +1679,7 @@ static void un_boot6_lan_close_client(void)
     un_boot6_lan_lz4 = false;
     un_boot6_lan_pre_pos = 0u;
     un_boot6_lan_pre_len = 0u;
+    if (had_cli) un_net_buf_set_auto(0u);
 }
 
 static void un_boot6_lan_close_all(void)
@@ -1775,14 +1834,14 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
             smsg[mo++] = ch;
         }
         smsg[mo] = '\0';
-        char body[280];
+        char body[312];
         snprintf(body, sizeof(body),
                  "{\"ok\":1,\"sd\":%u,\"ip\":\"%s\",\"lz4\":%u,\"fw\":\"%08lX\",\"h\":%lu,\"l\":%lu"
 #if defined(CONFIG_UN_UART0_FAST) && defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST) && !defined(UN_NET_HOST_TEST)
                  ",\"ovf\":%lu,\"ferr\":%lu,\"drp\":%lu,\"bf\":%lu"
 #endif
                  ",\"v\":%u,\"ph\":%u,\"st\":%u,\"sel\":%u,\"top\":%u,\"roms\":%u,\"net\":%u,"
-                 "\"mx\":%d,\"my\":%d,\"cat\":%u,\"msg\":\"%s\"}\n",
+                 "\"mx\":%d,\"my\":%d,\"cat\":%u,\"ts\":%u,\"wnd\":%u,\"nbp\":%u,\"otams\":%u,\"msg\":\"%s\"}\n",
                  bh->sd_ok ? 1u : 0u, bh->lan_ip,
 #ifdef CONFIG_UN_COPROC
                  1u,
@@ -1804,9 +1863,13 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
                  (int)bh->mouse_x, (int)bh->mouse_y,
 #if defined(CONFIG_UN_BOOT6_HTTP)
                  (unsigned)un_boot6_cat_stage,
+                 (unsigned)un_b6_tls_step,
 #else
-                 0u,
+                 0u, 0u,
 #endif
+                 (unsigned)un_lwip_tcp_wnd_override(),
+                 (unsigned)un_net_buf_profile,
+                 (unsigned)un_user_ota_timeout_ms(),
                  smsg);
         un_boot6_lan_send_http(cli, "200 OK", body);
         un_boot6_lan_finish_cli(cli);
@@ -1857,6 +1920,40 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
         un_boot6_lan_send_hdr(cli, "200 OK", llen);
         if (llen > 0u) (void)un_http_io_write_all(cli, NULL, lbuf, llen);
         if (do_clr) un_boot6_log_len = 0u;
+        un_boot6_lan_finish_cli(cli);
+        return false;
+    }
+
+    /* Runtime TCP_WND & OTA timeout control: GET /buf[?p=0..3&w=1440..8640&t=5000..60000] */
+    if (strncmp(hdr, "GET /buf", 8u) == 0 && (hdr[8] == ' ' || hdr[8] == '?')) {
+        if (hdr[8] == '?') {
+            uint8_t prof = un_net_buf_profile;
+            uint16_t cw = 0u, om = 0u;
+            bool has_p = false;
+            char *sp = strchr(hdr + 9u, ' ');
+            char *q = hdr + 9u;
+            while (sp && q < sp) {
+                char *amp = q;
+                while (amp < sp && *amp != '&') amp++;
+                if ((size_t)(amp - q) > 2u && q[1] == '=') {
+                    unsigned long v = strtoul(q + 2u, NULL, 10);
+                    if (q[0] == 'p') { prof = (uint8_t)v; has_p = true; }
+                    else if (q[0] == 'w') { cw = (uint16_t)v; if (!has_p) prof = 3u; }
+                    else if (q[0] == 't') { om = (uint16_t)v; }
+                }
+                q = (amp < sp) ? (amp + 1u) : sp;
+            }
+            (void)un_net_buf_set(prof, cw, om);
+        }
+        char body[160];
+        snprintf(body, sizeof(body),
+                 "{\"ok\":1,\"p\":%u,\"wnd\":%u,\"def\":%u,\"rxcap\":%u,\"otams\":%u,\"h\":%lu,\"l\":%lu}\n",
+                 (unsigned)un_net_buf_profile, (unsigned)un_lwip_tcp_wnd_override(),
+                 (unsigned)CONFIG_LWIP_TCP_WND_DEFAULT, (unsigned)CONFIG_ESP8266_WIFI_RX_PKT_NUM,
+                 (unsigned)un_user_ota_timeout_ms(),
+                 (unsigned long)esp_get_free_heap_size(),
+                 (unsigned long)un_boot6_largest_free_block());
+        un_boot6_lan_send_http(cli, "200 OK", body);
         un_boot6_lan_finish_cli(cli);
         return false;
     }
@@ -2009,10 +2106,25 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
     tv.tv_sec = 5;
     (void)setsockopt(cli, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
 
+#if defined(CONFIG_UN_BOOT6_HTTP) && !defined(UN_NET_HOST_TEST)
+    if (un_boot6_cat_stage != UN_B6_CAT_IDLE) {
+        un_boot6_cat_abort();
+        if (un_boot6_ctx) un_boot6_ctx->http_cat_pending = 0u;
+    }
+#endif
     out_req->size = use_lz4 ? ulen : clen;
     un_boot6_lan_cli = cli;
     un_boot6_lan_pre_pos = (uint16_t)hdr_end;
     un_boot6_lan_pre_len = (uint16_t)got;
+#if defined(CONFIG_IDF_TARGET_ESP8266) && (CONFIG_ESP8266_WIFI_RX_PKT_NUM <= 6)
+    /* With 6 Wi-Fi RX buffers, 5-MSS (7200 B) bursts during slow SD writes starve
+     * WIFI_RX_PKT_NUM; cap SD pushes at 2 MSS (2880 B) and keep flash pushes at 3 MSS. */
+    if (out_req->save_name[0] != '\0') {
+        un_net_buf_set_auto(2880u);
+    }
+#else
+    un_net_buf_set_auto(7200u);
+#endif
     return true;
 }
 
@@ -2105,6 +2217,9 @@ static void un_boot6_lan_finish(void *ctx, bool ok, uint16_t pages_written,
 
 static bool un_boot6_owned(void)
 {
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
+    if (un_boot6_enter_pending) return true;
+#endif
     return un_boot6_ctx != NULL && un_boot6_ctx->state != BL6_STATE_RELEASED;
 }
 
@@ -2453,6 +2568,9 @@ static void un_boot6_io_set_baud(void *ctx, uint32_t baud)
 
 static void un_boot6_release_locked(void)
 {
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
+    un_boot6_enter_pending = false;
+#endif
     un_boot6_pa7_gate = false;
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
     un_boot6_need_pace_gap = false;
@@ -2530,11 +2648,217 @@ static void un_boot6_io_release(void *ctx, uint8_t reason)
     un_boot6_release_locked();
 }
 
+static const uint8_t un_boot6_k_probe[4] = { BL6_PROBE_ESC, 'B', 'L', '6' };
+
+/* Allocate BL6 host state and reply 1B 'U' 'N' <cfg>. Caller holds un_rx_lock + un_tx_lock. */
+static void un_boot6_begin_locked(void)
+{
+#ifdef CONFIG_UN_MUX
+    un_mux_stop();
+#endif
+    un_boot6_ctx = (UnBoot6Host *)calloc(1u, sizeof(UnBoot6Host));
+    if (!un_boot6_ctx) {
+        return;
+    }
+#ifdef __XTENSA__
+    static const uint8_t k_rcaps[3] = { BL6_MAX_ROMS, 16u, 8u };
+    uint8_t rom_cap = 0u;
+    for (uint8_t i = 0u; i < 3u && !un_boot6_roms; ++i) {
+        rom_cap = k_rcaps[i];
+        un_boot6_roms = (UnBoot6RomEntry *)calloc(rom_cap, sizeof(UnBoot6RomEntry));
+    }
+    if (!un_boot6_roms) {
+        free(un_boot6_ctx);
+        un_boot6_ctx = NULL;
+        return;
+    }
+    static const uint8_t k_ocaps[3] = { BL6_MAX_ONLINE, 32u, 16u };
+    uint8_t online_cap = 0u;
+    for (uint8_t i = 0u; i < 3u && !un_boot6_online; ++i) {
+        online_cap = k_ocaps[i];
+        un_boot6_online = (UnBoot6OnlineEntry *)calloc(online_cap, sizeof(UnBoot6OnlineEntry));
+    }
+    if (!un_boot6_online) online_cap = 0u;
+#endif
+    UnBoot6Io io;
+    memset(&io, 0, sizeof(io));
+    io.tx = un_boot6_io_tx;
+    io.set_baud = un_boot6_io_set_baud;
+    io.on_release = un_boot6_io_release;
+    io.http_get_range = un_boot6_http_hook;
+#if defined(CONFIG_UN_BOOT6_HTTP) && !defined(UN_NET_HOST_TEST)
+    if (!io.http_get_range) {
+        io.http_get_range = un_boot6_esp_http_range;
+    }
+#endif
+    io.tunnel5_send = un_boot6_t5_send_hook;
+    io.tunnel5_recv = un_boot6_t5_recv_hook;
+#if !defined(UN_NET_HOST_TEST)
+    io.load_prefs = un_boot6_nvs_load_prefs;
+    io.save_prefs = un_boot6_nvs_save_prefs;
+    io.lan_poll = un_boot6_lan_poll;
+    io.lan_read = un_boot6_lan_read;
+    io.lan_finish = un_boot6_lan_finish;
+    io.log_event = un_boot6_log_cb;
+#endif
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+    io.set_pa7_gate = un_boot6_io_set_pa7_gate;
+#ifdef CONFIG_UN_COPROC
+    io.get_sys_info = un_boot6_sys_info;
+    io.run_sys_action = un_boot6_sys_action;
+#endif
+#ifdef UN_COPROC_FLASH_CACHE_ESP8266
+    io.cache_lookup = un_boot6_cache_lookup;
+    io.cache_read   = un_boot6_cache_read;
+    io.cache_begin  = un_boot6_cache_begin;
+    io.cache_write  = un_boot6_cache_write;
+    io.cache_commit = un_boot6_cache_commit;
+#endif
+#endif
+    io.delta_cache = un_boot6_delta_cache;
+    io.ctx = un_boot6_net_ctx;
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+    un_boot6_init(un_boot6_ctx, &io, BL6_BAUD_CFG_99K);
+#else
+    un_boot6_init(un_boot6_ctx, &io, BL6_BAUD_CFG_1790K);
+#endif
+    /* Lazily allocate persistent 510 B delta-push cache only when LAN Push is enabled */
+    if (un_boot6_ctx->lan_push && !un_boot6_delta_cache) {
+        un_boot6_delta_cache = (UnBoot6DeltaCache *)calloc(1u, sizeof(*un_boot6_delta_cache));
+        un_boot6_ctx->io.delta_cache = un_boot6_delta_cache;
+    }
+#ifdef __XTENSA__
+    un_boot6_set_storage(un_boot6_ctx, un_boot6_roms, rom_cap, un_boot6_online, online_cap);
+#endif
+#if !defined(UN_NET_HOST_TEST)
+    if (un_boot6_ram_boot[0] != '\0') {
+        un_boot6_set_pending_boot(un_boot6_ctx, un_boot6_ram_boot);
+        un_boot6_ram_boot[0] = '\0';
+    } else if (un_boot6_ram_return[0] != '\0') {
+        un_boot6_set_ram_return(un_boot6_ctx, un_boot6_ram_return);
+        un_boot6_ram_return[0] = '\0';
+    }
+    un_boot6_lan_refresh_ip(un_boot6_ctx);
+#endif
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+    /* Refcounted 160 MHz CPU turbo while BL6 is active (halves RLE/CRC/HTTP latency) */
+    if (!un_boot6_turbo_active) {
+        un_turbo_acquire();
+        un_boot6_turbo_active = true;
+    }
+    /* Cut ESP8266 UART RX FIFO coalescing from 10 char times (~1.0 ms @ 99.4k) to 1 (~0.1 ms)
+     * and hold WIFI_PS_NONE so LAN Push / HTTP streams never stall on DTIM modem sleep. */
+    if (!un_boot6_rx_tout_active) {
+        un_boot6_rx_tout_saved = un_rx_timeout_swap(
+            UART_RX_TOUT_EN | (1UL << UART_RX_TOUT_THRHD_S));
+        un_boot6_rx_tout_active = true;
+    }
+#ifdef CONFIG_UN_RELAY
+    if (!un_boot6_ps_active && un_power_begin()) {
+        un_boot6_ps_active = true;
+    }
+#endif
+#endif
+    un_boot6_last_rx_ms = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+    un_fast_sync_owned();
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+    /* Drain any cold-boot AT banner (ready/WIFI CONNECTED) before 1B 'U' 'N' <cfg> */
+    (void)at_port_wait_write_complete(50);
+#endif
+    un_boot6_feed(un_boot6_ctx, un_boot6_k_probe, sizeof(un_boot6_k_probe));
+}
+
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
+static bool un_boot6_at_link_active(bool check_transparent)
+{
+    if ((at_get_transmission_mode() & 2) != 0) return true;
+#ifdef CONFIG_UN_DEFERRED_LINK
+    if (un_link_state == UNSL_STARTED || un_link_state == UNSL_STARTING) return true;
+#endif
+#if defined(CONFIG_UN_RELAY) || defined(CONFIG_UN_RUNTIME_TRACE) || defined(CONFIG_UN_COPROC)
+    if (check_transparent && un_transparent) return true;
+#else
+    (void)check_transparent;
+#endif
+    return false;
+}
+
+/* Close AT link 0 via registered +CIPCLOSE exe handler so SSL/SSLv6 links are
+ * closed too (at_socket_client_cleanup_all_task() only cleans up TCP class==1). */
+static void un_boot6_close_at_link0(void)
+{
+    typedef struct un_at_cmd_node {
+        const esp_at_cmd_struct *cmds;
+        uint32_t                 count;
+        struct un_at_cmd_node   *next;
+    } un_at_cmd_node_t;
+    extern const un_at_cmd_node_t *esp_at_get_cmd_list(void);
+    for (const un_at_cmd_node_t *n = esp_at_get_cmd_list(); n; n = n->next) {
+        if (!n->cmds) continue;
+        for (uint32_t i = 0u; i < n->count; ++i) {
+            if (n->cmds[i].at_cmdName && strcmp(n->cmds[i].at_cmdName, "+CIPCLOSE") == 0) {
+                if (n->cmds[i].at_exeCmd) {
+                    (void)n->cmds[i].at_exeCmd((uint8_t *)"+CIPCLOSE");
+                }
+                return;
+            }
+        }
+    }
+}
+
+/* Tear down any active ESP-AT transparent/TLS link (stock AT+SAVETRANSLINK
+ * or UzeNet deferred link) in RAM only (never touch NVS) so BL6 recovers the
+ * full ~11.7 KiB (2.9 KiB IRAM + 8.8 KiB DRAM) before allocating BL6 state.
+ * Must run on un_worker with NO un_rx_lock/un_tx_lock held! */
+static void __attribute__((noinline)) un_boot6_pause_at_link_unlocked(void)
+{
+    if ((at_get_transmission_mode() & 2) != 0) {
+        esp_at_transmit_terminal();
+    }
+#ifdef CONFIG_UN_DEFERRED_LINK
+    if (un_link_reconnect) {
+        (void)xTimerStop(un_link_reconnect, pdMS_TO_TICKS(100));
+    }
+    if (un_link_state == UNSL_STARTED || un_link_state == UNSL_STARTING) {
+        un_link_state = UNSL_HELD;
+        un_link_tls_active = 0u;
+        un_link_fast_backoff = 0u;
+    }
+    un_link_requested = false;
+#endif
+    un_boot6_close_at_link0();
+    at_socket_client_cleanup_all_task();
+    vTaskDelay(pdMS_TO_TICKS(20) ? pdMS_TO_TICKS(20) : 2);
+}
+
+/* Called at the top of un_service() on un_worker BEFORE acquiring un_rx_lock/un_tx_lock. */
+static void un_boot6_prelock_service(void)
+{
+    if (un_boot6_enter_pending) {
+        un_boot6_pause_at_link_unlocked();
+        xSemaphoreTake(un_rx_lock, portMAX_DELAY);
+        xSemaphoreTake(un_tx_lock, portMAX_DELAY);
+        if (un_boot6_enter_pending) {
+            un_boot6_enter_pending = false;
+            if (!un_boot6_ctx) {
+                un_boot6_begin_locked();
+            }
+        }
+        xSemaphoreGive(un_tx_lock);
+        xSemaphoreGive(un_rx_lock);
+        return;
+    }
+    if (un_boot6_ctx != NULL && un_boot6_at_link_active(false)) {
+        un_boot6_pause_at_link_unlocked();
+    }
+}
+#else
+static inline void un_boot6_prelock_service(void) {}
+#endif
+
 /* Intercept 1B 'B' 'L' '6' at 9600 baud without losing non-matching AT bytes. */
 static void un_boot6_probe_byte(uint8_t b)
 {
-    static const uint8_t k_probe[4] = { BL6_PROBE_ESC, 'B', 'L', '6' };
-
 #ifdef CONFIG_UN_COPROC
     if (un_boot6_probe_match == 0u && ucp_probe_pos > 0u) {
         if (!ucp_probe_byte(b)) {
@@ -2550,124 +2874,22 @@ static void un_boot6_probe_byte(uint8_t b)
     }
 #endif
 
-    if (b == k_probe[un_boot6_probe_match]) {
+    if (b == un_boot6_k_probe[un_boot6_probe_match]) {
         un_boot6_probe_match++;
         if (un_boot6_probe_match == 4u) {
             un_boot6_probe_match = 0u;
             un_boot6_pass_len = un_boot6_pass_pos = 0u;
-#ifdef CONFIG_UN_MUX
-            un_mux_stop();
-#endif
-            un_boot6_ctx = (UnBoot6Host *)calloc(1u, sizeof(UnBoot6Host));
-            if (!un_boot6_ctx) {
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
+            if (un_boot6_at_link_active(true)) {
+                /* Defer BL6 allocation to un_boot6_prelock_service() on un_worker so
+                 * esp_at_transmit_terminal() + at_socket_client_cleanup_all_task() run
+                 * unlocked (zero deadlock risk) and free ~11.7 KiB before calloc(). */
+                un_boot6_enter_pending = true;
+                if (un_task_handle) xTaskNotifyGive(un_task_handle);
                 return;
             }
-#ifdef __XTENSA__
-            static const uint8_t k_rcaps[3] = { BL6_MAX_ROMS, 16u, 8u };
-            uint8_t rom_cap = 0u;
-            for (uint8_t i = 0u; i < 3u && !un_boot6_roms; ++i) {
-                rom_cap = k_rcaps[i];
-                un_boot6_roms = (UnBoot6RomEntry *)calloc(rom_cap, sizeof(UnBoot6RomEntry));
-            }
-            if (!un_boot6_roms) {
-                free(un_boot6_ctx);
-                un_boot6_ctx = NULL;
-                return;
-            }
-            static const uint8_t k_ocaps[3] = { BL6_MAX_ONLINE, 32u, 16u };
-            uint8_t online_cap = 0u;
-            for (uint8_t i = 0u; i < 3u && !un_boot6_online; ++i) {
-                online_cap = k_ocaps[i];
-                un_boot6_online = (UnBoot6OnlineEntry *)calloc(online_cap, sizeof(UnBoot6OnlineEntry));
-            }
-            if (!un_boot6_online) online_cap = 0u;
 #endif
-            UnBoot6Io io;
-            memset(&io, 0, sizeof(io));
-            io.tx = un_boot6_io_tx;
-            io.set_baud = un_boot6_io_set_baud;
-            io.on_release = un_boot6_io_release;
-            io.http_get_range = un_boot6_http_hook;
-#if defined(CONFIG_UN_BOOT6_HTTP) && !defined(UN_NET_HOST_TEST)
-            if (!io.http_get_range) {
-                io.http_get_range = un_boot6_esp_http_range;
-            }
-#endif
-            io.tunnel5_send = un_boot6_t5_send_hook;
-            io.tunnel5_recv = un_boot6_t5_recv_hook;
-#if !defined(UN_NET_HOST_TEST)
-            io.load_prefs = un_boot6_nvs_load_prefs;
-            io.save_prefs = un_boot6_nvs_save_prefs;
-            io.lan_poll = un_boot6_lan_poll;
-            io.lan_read = un_boot6_lan_read;
-            io.lan_finish = un_boot6_lan_finish;
-            io.log_event = un_boot6_log_cb;
-#endif
-#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
-            io.set_pa7_gate = un_boot6_io_set_pa7_gate;
-#ifdef CONFIG_UN_COPROC
-            io.get_sys_info = un_boot6_sys_info;
-            io.run_sys_action = un_boot6_sys_action;
-#endif
-#ifdef UN_COPROC_FLASH_CACHE_ESP8266
-            io.cache_lookup = un_boot6_cache_lookup;
-            io.cache_read   = un_boot6_cache_read;
-            io.cache_begin  = un_boot6_cache_begin;
-            io.cache_write  = un_boot6_cache_write;
-            io.cache_commit = un_boot6_cache_commit;
-#endif
-#endif
-            io.delta_cache = un_boot6_delta_cache;
-            io.ctx = un_boot6_net_ctx;
-#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
-            un_boot6_init(un_boot6_ctx, &io, BL6_BAUD_CFG_99K);
-#else
-            un_boot6_init(un_boot6_ctx, &io, BL6_BAUD_CFG_1790K);
-#endif
-            /* Lazily allocate persistent 510 B delta-push cache only when LAN Push is enabled */
-            if (un_boot6_ctx->lan_push && !un_boot6_delta_cache) {
-                un_boot6_delta_cache = (UnBoot6DeltaCache *)calloc(1u, sizeof(*un_boot6_delta_cache));
-                un_boot6_ctx->io.delta_cache = un_boot6_delta_cache;
-            }
-#ifdef __XTENSA__
-            un_boot6_set_storage(un_boot6_ctx, un_boot6_roms, rom_cap, un_boot6_online, online_cap);
-#endif
-#if !defined(UN_NET_HOST_TEST)
-            if (un_boot6_ram_boot[0] != '\0') {
-                un_boot6_set_pending_boot(un_boot6_ctx, un_boot6_ram_boot);
-                un_boot6_ram_boot[0] = '\0';
-            } else if (un_boot6_ram_return[0] != '\0') {
-                un_boot6_set_ram_return(un_boot6_ctx, un_boot6_ram_return);
-                un_boot6_ram_return[0] = '\0';
-            }
-            un_boot6_lan_refresh_ip(un_boot6_ctx);
-#endif
-#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
-            /* Refcounted 160 MHz CPU turbo while BL6 is active (halves RLE/CRC/HTTP latency) */
-            if (!un_boot6_turbo_active) {
-                un_turbo_acquire();
-                un_boot6_turbo_active = true;
-            }
-            /* Cut ESP8266 UART RX FIFO coalescing from 10 char times (~1.0 ms @ 99.4k) to 1 (~0.1 ms)
-             * and hold WIFI_PS_NONE so LAN Push / HTTP streams never stall on DTIM modem sleep. */
-            if (!un_boot6_rx_tout_active) {
-                un_boot6_rx_tout_saved = un_rx_timeout_swap(
-                    UART_RX_TOUT_EN | (1UL << UART_RX_TOUT_THRHD_S));
-                un_boot6_rx_tout_active = true;
-            }
-#ifdef CONFIG_UN_RELAY
-            if (!un_boot6_ps_active && un_power_begin()) {
-                un_boot6_ps_active = true;
-            }
-#endif
-#endif
-            un_boot6_last_rx_ms = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
-            un_fast_sync_owned();
-#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
-            /* Drain any cold-boot AT banner (ready/WIFI CONNECTED) before 1B 'U' 'N' <cfg> */
-            (void)at_port_wait_write_complete(50);
-#endif
-            un_boot6_feed(un_boot6_ctx, k_probe, sizeof(k_probe));
+            un_boot6_begin_locked();
         }
         return;
     }
@@ -2675,7 +2897,7 @@ static void un_boot6_probe_byte(uint8_t b)
     /* Non-matching byte: preserve any buffered prefix bytes for AT / legacy boot passthrough */
 #ifdef CONFIG_UN_BOOT_STREAM
     for (uint8_t i = 0; i < un_boot6_probe_match; ++i) {
-        un_boot_browser_byte(k_probe[i]);
+        un_boot_browser_byte(un_boot6_k_probe[i]);
     }
     if (b == BL6_PROBE_ESC) {
         un_boot6_probe_match = 1u;
@@ -2690,7 +2912,7 @@ static void un_boot6_probe_byte(uint8_t b)
     un_boot6_pass_pos = 0u;
     un_boot6_pass_len = 0u;
     for (uint8_t i = 0; i < un_boot6_probe_match && un_boot6_pass_len < sizeof(un_boot6_pass); ++i) {
-        un_boot6_pass[un_boot6_pass_len++] = k_probe[i];
+        un_boot6_pass[un_boot6_pass_len++] = un_boot6_k_probe[i];
     }
     if (b == BL6_PROBE_ESC) {
         un_boot6_probe_match = 1u;
@@ -2738,6 +2960,11 @@ static int32_t un_boot6_at_read(uint8_t *buf, int32_t n)
 static void un_boot6_service(void)
 {
     uint8_t buf[128];
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
+    if (un_boot6_enter_pending) {
+        return;
+    }
+#endif
     if (un_boot6_owned()) {
         uint32_t now_ms = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
         bool got_any = false;
@@ -2765,6 +2992,7 @@ static void un_boot6_service(void)
             }
 #endif
             un_boot6_feed(un_boot6_ctx, buf, (size_t)got);
+            un_boot6_last_rx_ms = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
         }
         if (!un_boot6_owned()) {
             return;

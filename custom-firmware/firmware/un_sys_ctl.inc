@@ -780,6 +780,31 @@ static int ucp_sys_ctl(void *user, const coproc_cmd_sys_ctl_t *cmd,
     }
 #endif /* UN_SYS_CTL_HW */
 
+    case COPROC_SYS_NET_BUF_CTL: {
+        if (cmd->flags != 0xFFu) {
+            uint16_t cw = (data_len >= 2u) ? (uint16_t)((uint16_t)data[0] | ((uint16_t)data[1] << 8)) : 0u;
+            uint16_t om = (data_len >= 4u) ? (uint16_t)((uint16_t)data[2] | ((uint16_t)data[3] << 8)) : 0u;
+            if (!un_net_buf_set(cmd->flags, cw, om)) {
+                st = COPROC_SYS_ST_BAD_ARG;
+                break;
+            }
+        }
+        coproc_sys_net_buf_t nb;
+        memset(&nb, 0, sizeof(nb));
+        nb.profile = un_net_buf_profile;
+        nb.wifi_rx_pkt_cap = (uint8_t)CONFIG_ESP8266_WIFI_RX_PKT_NUM;
+        nb.tcp_wnd = un_lwip_tcp_wnd_override();
+        nb.ota_timeout_ms = un_user_ota_timeout_ms();
+        nb.tcp_wnd_default = (uint16_t)CONFIG_LWIP_TCP_WND_DEFAULT;
+#if defined(UN_SYS_CTL_HW)
+        nb.free_heap = esp_get_free_heap_size();
+#ifdef CONFIG_UN_BOOT6_HOST
+        nb.largest_free_block = un_boot6_largest_free_block();
+#endif
+#endif
+        return ucp_reply(out_status, out_buf, out_cap, out_len, &nb, sizeof(nb));
+    }
+
     default:
         st = COPROC_SYS_ST_UNSUPPORTED;
         break;
