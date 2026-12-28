@@ -1,0 +1,17 @@
+{
+  "room_rom_id": "UCHIP801",
+  "build": 1,
+  "title": "UChip8",
+  "version": "build 1 (CHIP-8 / Super-CHIP 1.1 / XO-CHIP 4-Color VM + 4 Built-In Games)",
+  "description": "Full-speed CHIP-8 (1977), Super-CHIP 1.1 (1991), and 4-color XO-CHIP (2014) emulator for Uzebox + UzeNet Coprocessor built 100% on generic primitives (~28.7 KiB Arena \u2014 fits 30 KiB ESP8266, ESP32-C3, and Web, zero flash wear). Features 16 KiB RAM, built-in 4x5 & 8x10 hex fonts, dual-bitplane 128x64 4-color hires display inside a retro COSMAC VIP / Octo bezel with 4 live-switchable CRT/Octo palettes (L/R), hardware scrolling (00CN/00DN/00FB/00FC), 16x16 sprites (DXY0), and classic buzzer + XO-CHIP 128-bit pattern pitch audio (F002/FX3A @ 15,734 Hz ADPCM4). Ships ready to play with 4 built-in games (CHIP-8 Invaders, BRIX Breakout, SCHIP Racer 128, XO-CHIP Dungeon), SD .CH8/.SC8/.XO8/.C8 loading, and [PUBLIC]/[NET2P] on platform chip8.",
+  "release_notes": "Build 1: Initial release with complete CHIP-8 + Super-CHIP 1.1 + XO-CHIP VM (16 KiB RAM, dual-bitplane 4-color 128x64 hires, 4 live palettes via L/R, 128-bit pattern audio F002/FX3A, ~28.7 KiB Arena with zero flash wear), 4 built-in games (CHIP-8 Invaders, BRIX Breakout, SCHIP Racer 128, XO-CHIP Dungeon), SD .CH8/.SC8/.XO8/.C8 support, and UzeNet [PUBLIC]/[NET2P] browser.",
+  "file_name": "UCHIP8.UZE",
+  "file_size": 35522,
+  "sha256": "281eddd54b3714a95f691728cddad3561f2fc2955c98979b31d10db11c1d975a",
+  "directory": "uchip8-build1",
+  "files": {
+    "README.txt": "be10d13b1ff223ade0cfc1822d8a9379096ef7872f4b40abf3ae54ed348389d4",
+    "SHA256SUMS.txt": "9aecd176be45052d09d4e30aa8be6dbc0eb387e44c00c6b22398fbb2fbd359b5",
+    "UCHIP8.UZE": "281eddd54b3714a95f691728cddad3561f2fc2955c98979b31d10db11c1d975a"
+  }
+}

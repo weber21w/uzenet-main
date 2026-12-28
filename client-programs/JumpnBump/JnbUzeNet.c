@@ -24,8 +24,8 @@ static inline void um_reconnect(UnMinimal *serial,u16 now,u8 tail,u8 hardware){
 #endif
 #define CHANNEL 0xcbu
 #define SNAPSHOT_BYTES 36u
-#define JNB_NET_FAST_BAUD 149148UL
-#define JNB_NET_FAST_UBRR 23u
+#define JNB_NET_FAST_BAUD 1789772UL
+#define JNB_NET_FAST_UBRR 1u
 #define JNB_NET_FALLBACK_BAUD 115200UL
 #define JNB_NET_FALLBACK_UBRR 30u
 #define JNB_NET_BATCH_CAP 12u
@@ -138,7 +138,15 @@ u16 JnbNetTime(void){
     return fields*17u;
 }
 s16 JnbNetRead(void){return UartReadChar();}
-u8 JnbNetFree(void){return UART_RX_BUFFER_SIZE-1u-UartUnreadCount();}
+u8 JnbNetFree(void){
+#if JNB_AUDIO && !defined(JNB_NET_TEST)
+    if(!GPIOR2){
+        if(!UartUnreadCount())JnbAudioCoproc(JNB_AUD_CP_BURST_RX,0u);
+        return 0u;
+    }
+#endif
+    return UART_RX_BUFFER_SIZE-1u-UartUnreadCount();
+}
 #if JNB_EARLY_INPUT && !JNB_ASM_GAME
 u8 JnbNetTxFree(void){
     extern volatile u8 uart_tx_head,uart_tx_tail;
@@ -150,8 +158,9 @@ void JnbNetSetBaud(u8 ubrr){
     UCSR0B=0;
     InitUartRxBuffer();InitUartTxBuffer();
     PORTD|=_BV(PD3);DDRD&=(u8)~_BV(PD3);
-    UCSR0A=_BV(U2X0);UBRR0H=ubrr?0u:1u;UBRR0L=ubrr?ubrr:116u; /* 149148/115200 fast, 9600 entry */
+    UCSR0A=_BV(U2X0);UBRR0H=ubrr?0u:1u;UBRR0L=ubrr?ubrr:116u; /* 1789772/115200 fast, 9600 entry */
     UCSR0C=_BV(UCSZ01)|_BV(UCSZ00);
+    GPIOR2=(ubrr==JNB_NET_FAST_UBRR)?0u:1u;
     if(ubrr)UCSR0B=_BV(RXEN0)|_BV(TXEN0);
 }
 void JnbNetBegin(void){JnbNetSetBaud(0);}
@@ -167,9 +176,9 @@ static void JnbNetSetBaud(u8 ubrr){(void)ubrr;JnbNetBegin();}
 static const u8 jnbStartCfg[21] PROGMEM={ /* "JNBBOT01" compat 76 JB/2 */
     'J','N','B','B','O','T','0','1',76,0,0,0,'J','B',2,0,1,4,33,0,0};
 static const u8 jnbZeroStats[12] PROGMEM="000 KPH00000";
-/* Precomputed CRC-8/ATM UN_SET_BAUD bodies: 0..6 fast (149148,cap=12), 7..12 slow (115200). */
+/* Precomputed CRC-8/ATM UN_SET_BAUD bodies: 0..6 fast (1789772,cap=12), 7..12 slow (115200). */
 static const u8 jnbBaud[13] PROGMEM={
-    UN_SET_BAUD,0x9cu,0x46u,0x02u,0x00u,JNB_NET_BATCH_CAP,0x48u,
+    UN_SET_BAUD,0x4cu,0x4fu,0x1bu,0x00u,JNB_NET_BATCH_CAP,0x1bu,
     UN_SET_BAUD,0x00u,0xc2u,0x01u,0x00u,0x35u};
 static __attribute__((noinline)) void flow_free(void){
     um_flow(&net.serial,JnbNetFree());
@@ -180,12 +189,10 @@ static __attribute__((noinline)) void poll_tx(u16 now){
 static void status_draw(u8 len){
 #if defined(__AVR__) && !defined(JNB_NET_TEST)
     extern void jnb_text_row_n(u16 sy,const void *text,u8 count);
-    extern u8 hud_net_cache;
     u8 saved=((u8 *)&rcproam_vm.spi_base)[2];
     ((u8 *)&rcproam_vm.spi_base)[2]=1u;
-    jnb_text_row_n(256u,net.world,(u8)(len|128u));
+    jnb_text_row_n(136u,net.world,(u8)(len|128u));
     ((u8 *)&rcproam_vm.spi_base)[2]=saved;
-    hud_net_cache=(u8)((jnb_un_stage<<4)|jnb_un_network_mask);
 #else
     if(len>28u)len=28u;
     memcpy(status_text,net.world,len);status_text[len]=0;
@@ -201,7 +208,7 @@ static __attribute__((noinline)) void leave_loaded(void){
     net_save();JnbUzeNet_Leave();
     if(!um_session_reusable)fast_ubrr=0;
 #if JNB_AUDIO && !defined(JNB_NET_TEST)
-    JnbAudioCoproc(um_session_reusable?JNB_AUD_CP_LEAVE_WARM:JNB_AUD_CP_LEAVE_COLD,0u);
+    JnbAudioCoproc(um_session_reusable?JNB_AUD_CP_LEAVE_WARM:JNB_AUD_CP_LEAVE_COLD,fast_ubrr);
 #endif
     jnb_un_active=0;run=0;
 }
@@ -234,7 +241,7 @@ static __attribute__((noinline)) void stats_write(u8 slot,const u8 *text){
 void JnbUzeNet_Init(void){
     u8 reuse=um_session_reusable?fast_ubrr:0u;um_session_reusable=0;
 #if JNB_AUDIO && !defined(JNB_NET_TEST)
-    JnbAudioCoproc(reuse?JNB_AUD_CP_ONLINE_RDY:JNB_AUD_CP_ENTER_COLD,0u);
+    JnbAudioCoproc(reuse?JNB_AUD_CP_ONLINE_RDY:JNB_AUD_CP_ENTER_COLD,reuse);
 #endif
     memset(&net,0,sizeof net);jnb_un_active=1;jnb_un_stage=JNB_NET_CONNECT;
     clear_common();
@@ -347,7 +354,7 @@ static __attribute__((noinline,noclone)) void accept_p(JnbMeta *m,u8 n){
             fast_ubrr=(m->tx==1u)?JNB_NET_FAST_UBRR:JNB_NET_FALLBACK_UBRR;
             JnbNetSetBaud(fast_ubrr);m->tx=4u;m->turn=0;
 #if JNB_AUDIO && !defined(JNB_NET_TEST)
-            JnbAudioCoproc(JNB_AUD_CP_ONLINE_RDY,0u);
+            JnbAudioCoproc(JNB_AUD_CP_ONLINE_RDY,fast_ubrr);
 #endif
             m->lobby_at=(u16)(JnbNetTime()-100u);
         }else if(v[0]==UN_ERROR){
@@ -425,16 +432,8 @@ static __attribute__((noinline,noclone)) void service_p(JnbMeta *m){
 #endif
     for(u8 budget=64;budget--;){
         s16 b=JnbNetRead();if(b<0)break;
-#if JNB_AUDIO && !defined(JNB_NET_TEST)
-        if(jnb_music_available &&
-           (jnb_audio_decode_state || ((u8)b==0xA6u && !net.serial.rx.count && !(net.serial.rx.flags&2u)))){
-            JnbAudioCoproc(JNB_AUD_CP_ONLINE_RX,(u8)b);
-        }else
-#endif
-        {
-            u8 n=um_byte(&net.serial,(u8)b);if(n)accept_p(m,n);
-            if(jnb_un_stage==JNB_NET_ERROR)return;
-        }
+        u8 n=um_byte(&net.serial,(u8)b);if(n)accept_p(m,n);
+        if(jnb_un_stage==JNB_NET_ERROR)return;
         if(!(budget&7u))flow_free();
     }
     flow_free();
@@ -571,9 +570,9 @@ u8 JnbUzeNet_Field(u8 pad,u8 out[4]){
     (void)out;
 #if JNB_EARLY_INPUT
 #if JNB_CONTROLLERS_8BIT
-    u8 compact=(u8)((pad>>6)|((pad&(BTN_UP|BTN_B))?4u:0u));
+    u8 compact=(u8)((pad>>6)|((pad&BTN_B)?4u:0u));
 #else
-    u8 compact=(u8)((!!(pad&BTN_LEFT))|((!!(pad&BTN_RIGHT))<<1)|((!!(pad&(BTN_UP|BTN_B)))<<2));
+    u8 compact=(u8)((!!(pad&BTN_LEFT))|((!!(pad&BTN_RIGHT))<<1)|((!!(pad&BTN_B))<<2));
 #endif
     if(send_input_now(compact))capture_pending&=(u8)~1u;
 #else
@@ -595,7 +594,8 @@ void JnbUzeNet_Pump(u16 pad){
         return;
     }
     if(jnb_un_stage!=JNB_NET_PLAY)return;
-    if(!(capture_pending&5u) && UartUnreadCount()<8u)return;
+    if(!GPIOR2)(void)JnbNetFree();
+    if(!(capture_pending&5u) && !UartUnreadCount())return;
     u8 gate=m18_loading_raster;m18_loading_raster=1;
     SpiRamWriteFrom(0,JNB_NET_TILE_BACKUP,rcproam_vm_ram_tiles,sizeof net);
     JnbUzeNet_Service(pad);

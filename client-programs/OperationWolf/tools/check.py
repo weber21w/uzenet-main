@@ -39,10 +39,30 @@ class Emulator:
         self.api.command(f'WRITE_MEM SRAM {self.sym[name]&4095} '+' '.join(map(str,data)))
     def close(self):
         self.api.close();self.proc.terminate();self.proc.wait(timeout=10);self.log.close()
+def choose_mode(e,mode=0,port=0,physical=False):
+    def press(button):
+        if physical:
+            e.api.command(f'PACKET_INPUT {port} {button} 16');e.api.frames(8)
+            e.api.command(f'PACKET_INPUT {port} OFF');e.api.frames(4)
+        else:
+            values=[120,72,0,0,160,72,0,0];values[port*4+2]=button
+            e.write('wolf_test_override',1);e.write('wolf_test_inputs',values);e.api.frames(8)
+            values[port*4+2]=0;e.write('wolf_test_inputs',values);e.api.frames(4)
+    for _ in range(mode):press(4 if physical else 8)
+    press(8 if physical else 4)
+    assert e.api.memory('SRAM',e.sym['old_dirty'],1)==bytes([36])
+    return press
+
+def start_local(e,players=1,physical=False):
+    press=choose_mode(e,1 if players==3 else 0,1 if players==2 else 0,physical)
+    press(8 if physical else 4)
+    assert e.api.memory('SRAM',e.sym['old_dirty'],1)==bytes([1])
+    assert e.read('wolf_players')==players
+
 def skip_presentation(e,physical=False):
     """Explicit debug X bypass, outside every gameplay measurement window."""
     a=e.api
-    if physical:a.command('SET_INPUT 0 512 2');a.frames(120);a.command('SET_INPUT 0 0 4');a.frames(4)
+    if physical:a.command('PACKET_INPUT 0 512 16');a.frames(120);a.command('PACKET_INPUT 0 OFF');a.frames(4)
     else:
         values=list(a.memory('SRAM',e.sym['wolf_test_inputs'],8));values[2]=16
         e.write('wolf_test_inputs',values);a.frames(120);values[2]=0;e.write('wolf_test_inputs',values);a.frames(4)
@@ -56,9 +76,9 @@ def main():
         payload=(OUT/'WOLF.DAT').read_bytes()
         title=b''.join(a.memory('SPIRAM',y*512,64) for y in range(112))
         assert title==payload[:7168],'Original title pixels differ'
-        a.command('SET_INPUT 0 8 4');a.frames(120);skip_presentation(e,True)
+        start_local(e,3,True);skip_presentation(e,True)
         assert e.read('wolf_scene')==1
-        a.command('SET_INPUT 1 8 4');a.frames(12)
+        a.frames(12)
         assert e.read('wolf_players')==3
         a.command('SET_INPUT 0 129 4');a.command('SET_INPUT 1 272 4');a.frames(2)
         physical=a.memory('SRAM',e.sym['wolf_inputs'],8)
@@ -93,7 +113,7 @@ def main():
         assert e.read('video_misses')==0 and e.read('wolf_lost_inputs')==0
         report={'status':'passed','scope':'Controller and frozen renderer fixtures; active gameplay checked separately',
                 'uze_sha256':hashlib.sha256((e.folder/'OPWOLF.UZE').read_bytes()).hexdigest(),
-                'physical_joypad_start_and_join':True,'both_physical_pad_ports_and_buttons':True,
+                'physical_joypad_explicit_coop_start':True,'both_physical_pad_ports_and_buttons':True,
                 'seam_and_background_restore_cases':cases,'source_playfield_pixels_checked_per_case':128*72,
                 'single_embedded_uze':True,'sd_chip_select_unchanged_during_fixtures':True}
         (OUT/'checks.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))

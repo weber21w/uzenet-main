@@ -1,3 +1,13 @@
+# Pass93 follow-up
+
+Current build2026122703 passes native CUzeBox-ex hint/chapter checks, all eleven
+source-exact information pages, five score reveal pages and terminal saves,
+resident menu tours and an injected cold-data decoding failure. The continuous
+route's329,216 appended bytes are identical across the final menu fallback fix;
+its original ROM hash is retained. See tests/results/polish93 and
+PRESENTATION_POLISH.md. No fresh browser surface or physical hardware was
+available. Accepted raft/hunt timing remains unchanged.
+
 # Current emulator and high-resolution hint
 
 Current verification uses a clean build of upstream CUzeBox-ex commit

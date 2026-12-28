@@ -272,20 +272,12 @@
     "text": "Total bill:"
   },
   {
-    "id": "OTSTR_1F7F477D9E",
-    "text": "Space Bar"
-  },
-  {
     "id": "OTSTR_1FD543337D",
     "text": "the next gameplay milestone."
   },
   {
     "id": "OTSTR_1FD64F8EEB",
     "text": "3. see the map"
-  },
-  {
-    "id": "OTSTR_202199AD7E",
-    "text": "(expert hunters)"
   },
   {
     "id": "OTSTR_20D17FE49E",
@@ -342,10 +334,6 @@
   {
     "id": "OTSTR_27D993619D",
     "text": "Adventurer"
-  },
-  {
-    "id": "OTSTR_2802C25E7B",
-    "text": "Joypad: START walk  D-pad aim  A fire"
   },
   {
     "id": "OTSTR_28AC52D8B1",
@@ -692,10 +680,6 @@
     "text": "Are you willing to trade?"
   },
   {
-    "id": "OTSTR_517908D938",
-    "text": "(novice hunters)"
-  },
-  {
     "id": "OTSTR_527B7C7717",
     "text": "you should buy equipment and"
   },
@@ -726,10 +710,6 @@
   {
     "id": "OTSTR_54802D21D7",
     "text": "for supplies and services than a"
-  },
-  {
-    "id": "OTSTR_54B261E4DC",
-    "text": "Return Key"
   },
   {
     "id": "OTSTR_54DE9AFCA2",
@@ -1188,10 +1168,6 @@
     "text": "least 200 pounds of food"
   },
   {
-    "id": "OTSTR_826410A0B6",
-    "text": "To fire the rifle"
-  },
-  {
     "id": "OTSTR_83B84C4E15",
     "text": "949"
   },
@@ -1326,10 +1302,6 @@
   {
     "id": "OTSTR_8F4BD1ABFF",
     "text": "stopping shortly before sunset.  You stop"
-  },
-  {
-    "id": "OTSTR_8F50D1626C",
-    "text": "To point the rifle"
   },
   {
     "id": "OTSTR_8FA82EC111",
@@ -1892,10 +1864,6 @@
     "text": "Oregon fever.\"  You're told:"
   },
   {
-    "id": "OTSTR_CD239F40F5",
-    "text": "Arrow Keys"
-  },
-  {
     "id": "OTSTR_CD72E9E3EA",
     "text": "You have accumulated "
   },
@@ -2050,10 +2018,6 @@
   {
     "id": "OTSTR_DCAE17C23F",
     "text": "strenuous - You travel about 12 hours a"
-  },
-  {
-    "id": "OTSTR_DCBA05B991",
-    "text": "To start or stop walking"
   },
   {
     "id": "OTSTR_DD7AB4D33B",
@@ -2620,10 +2584,6 @@
     "text": "Points for arriving in Oregon"
   },
   {
-    "id": "OTSTR_82DC36DFF2",
-    "text": "Occupation multiplier:"
-  },
-  {
     "id": "OTSTR_18E872BE23",
     "text": "Total:"
   },
@@ -2634,5 +2594,13 @@
   {
     "id": "OTSTR_ACED98EF1B",
     "text": "D-pad aim  A fire"
+  },
+  {
+    "id": "OTSTR_A140E76C4E",
+    "text": "For going as a carpenter, your points are doubled."
+  },
+  {
+    "id": "OTSTR_95D3349FCC",
+    "text": "For going as a farmer, your points are tripled."
   }
 ]

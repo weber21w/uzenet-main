@@ -1,65 +1,66 @@
 {
   "status": "PASS",
-  "build": 2026122702,
-  "rom_sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
-  "downloads": {
+  "build": 2026122703,
+  "rom_sha256": "cec7309ddf150c154451d735462ae70046a0e709f0446ba737846a1fd7b4deb1",
+  "rom_bytes": 391168,
+  "source_archive_sha256": "6590b99892bf2d2aadd170f62bd309fe449a40154ae413ac0a5b3f9a21491358",
+  "copies": {
     "website": {
       "status": "PASS",
-      "url": "https://uzenet.us/downloads/oregontrail-pass92-20261227/OREGON85.UZE",
-      "sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
-      "bytes": 359936
+      "url": "https://uzenet.us/downloads/oregontrail-pass93-20261227/OREGON85.UZE",
+      "bytes": 391168,
+      "sha256": "cec7309ddf150c154451d735462ae70046a0e709f0446ba737846a1fd7b4deb1"
     },
     "catalog": {
       "status": "PASS",
       "url": "https://uzenet.us/api/roms/54/download",
-      "sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
-      "bytes": 359936
+      "bytes": 391168,
+      "sha256": "cec7309ddf150c154451d735462ae70046a0e709f0446ba737846a1fd7b4deb1"
     },
     "github_release": {
       "status": "PASS",
       "url": "https://github.com/weber21w/uzenet-main/releases/download/oregontrail-latest/OREGON85.UZE",
-      "sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
-      "bytes": 359936
+      "bytes": 391168,
+      "sha256": "cec7309ddf150c154451d735462ae70046a0e709f0446ba737846a1fd7b4deb1"
     },
     "github_source": {
       "status": "PASS",
       "url": "https://raw.githubusercontent.com/weber21w/uzenet-main/main/client-programs/OregonTrail/release/OREGON85.UZE",
-      "sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
-      "bytes": 359936
+      "bytes": 391168,
+      "sha256": "cec7309ddf150c154451d735462ae70046a0e709f0446ba737846a1fd7b4deb1"
+    },
+    "website_source_archive": {
+      "status": "PASS",
+      "url": "https://uzenet.us/downloads/oregontrail-pass93-20261227/source.tar.gz",
+      "bytes": 23819611,
+      "sha256": "6590b99892bf2d2aadd170f62bd309fe449a40154ae413ac0a5b3f9a21491358"
+    },
+    "github_source_archive": {
+      "status": "PASS",
+      "url": "https://github.com/weber21w/uzenet-main/releases/download/oregontrail-latest/source.tar.gz",
+      "bytes": 23819611,
+      "sha256": "6590b99892bf2d2aadd170f62bd309fe449a40154ae413ac0a5b3f9a21491358"
     }
   },
-  "catalog": {
-    "id": 54,
-    "room_rom_id": "OREGON85",
-    "build": 2026122702,
-    "version": "Pass92",
-    "sha256": "2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156",
-    "channel": "experimental",
-    "category": "games"
-  },
-  "downloads_card": "PASS",
-  "web_emulator": {
-    "catalog_and_rom_delivery": "PASS",
-    "loader_uses_current_catalog": true,
-    "loader_checks_rom_sha256": true,
-    "interactive_browser_startup": "NOT RUN: no browser surface available in this session",
-    "native_same_rom_startup_and_hints": "PASS"
-  },
-  "published_on": "2026-12-27",
-  "source_code_commit": "70967a9c2f224517a43b96116f120cbfd57198b1",
+  "catalog_current_build": true,
+  "website_card_current": true,
+  "web_emulator_catalog_delivery": "PASS: selected catalog entry54 serves verified current ROM; loader uses no-store catalog and SHA-256 verification",
+  "web_emulator_interactive_startup": "NOT RUN: no browser surface available",
+  "source_archive_clean_build": "PASS: actual archive extracted, full preflight/build, byte-for-byte release match and make verify",
+  "native_menu_score_fallback_hint_checks": "PASS",
+  "scope": "Public artifact integrity, catalog metadata and loader delivery code. No interactive browser startup or physical-hardware claim.",
   "retained_catalog_builds": [
     2026121603,
     2026122701,
-    2026122702
+    2026122702,
+    2026122703
   ],
-  "catalog_backup_mode": "0600",
-  "online_service": {
-    "name": "uzenet-oregon.service",
-    "active": true,
-    "pid_before": 680768,
-    "pid_after": 680768,
-    "restarts": 0,
-    "restarted_for_release": false,
-    "trade_database_reset": false
-  }
+  "database_backup_mode": "0600",
+  "trade_service_pid": 680768,
+  "trade_service_restarts": 0,
+  "trade_service_restart_for_release": false,
+  "trade_database_reset": false,
+  "immutable_source_tag": "oregontrail-pass93-2026122703",
+  "immutable_source_commit": "b4620f63d1e6340fc8245408b4e573b1a0ef2cfa",
+  "source_snapshot": "Source archive preserves the immutable release source snapshot; post-publication metadata is recorded separately on main."
 }

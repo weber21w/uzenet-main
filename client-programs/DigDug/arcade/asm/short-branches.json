@@ -1,0 +1,2568 @@
+{
+  "baseline_elf_sha256": "fef6ea6ce6c0cf9d3c81624c15830c82bcb4404215255d9acc691f49ea047bcf",
+  "replacements": [
+    {
+      "source": "arcade/asm/runtime/boot.s",
+      "function": "ArcadeBoot",
+      "line": 68,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 60706,
+      "old_target_address": 61264
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadeAddScore",
+      "line": 5545,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 53562,
+      "old_target_address": 53484
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadeAddScore",
+      "line": 5587,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 53642,
+      "old_target_address": 56196
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadeRockAward",
+      "line": 5696,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 53778,
+      "old_target_address": 53652
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadeRockAward",
+      "line": 5697,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 53782,
+      "old_target_address": 53548
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadeCombatInit",
+      "line": 5733,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 53804,
+      "old_target_address": 53788
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadeHarpoonReset",
+      "line": 5787,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 53878,
+      "old_target_address": 53854
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadeHarpoonDirt",
+      "line": 5912,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 54042,
+      "old_target_address": 53882
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadeHarpoonDirt",
+      "line": 5916,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 54052,
+      "old_target_address": 53882
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadePumpAdvance",
+      "line": 6224,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 54510,
+      "old_target_address": 53462
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadePumpAdvance",
+      "line": 6300,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 54658,
+      "old_target_address": 53462
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadePumpAdvance",
+      "line": 6358,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 54764,
+      "old_target_address": 53652
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadePumpAdvance",
+      "line": 6366,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 54776,
+      "old_target_address": 53548
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadeCombatPlayer",
+      "line": 6422,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 54880,
+      "old_target_address": 53854
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadeHarpoonFrame",
+      "line": 6463,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 54940,
+      "old_target_address": 53866
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadeHarpoonFrame",
+      "line": 6503,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 55020,
+      "old_target_address": 54464
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadeHarpoonFrame",
+      "line": 6564,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 55154,
+      "old_target_address": 53882
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadeHarpoonFrame",
+      "line": 6568,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 55164,
+      "old_target_address": 54014
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadeHarpoonFrame",
+      "line": 6575,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 55184,
+      "old_target_address": 53998
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadeHarpoonFrame",
+      "line": 6578,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 55192,
+      "old_target_address": 53882
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadeHarpoonFrame",
+      "line": 6611,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 55248,
+      "old_target_address": 53882
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadeHarpoonFrame",
+      "line": 6623,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 55272,
+      "old_target_address": 54264
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadeHarpoonFrame",
+      "line": 6643,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 55324,
+      "old_target_address": 54464
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadeHarpoonFrame",
+      "line": 6647,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 55336,
+      "old_target_address": 53998
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadeHarpoonFrame",
+      "line": 6662,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 55358,
+      "old_target_address": 53998
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadeEnemyInflationSprite",
+      "line": 6783,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 55544,
+      "old_target_address": 53854
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadeEnemyDeflate",
+      "line": 6861,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 55694,
+      "old_target_address": 53462
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadeEnemyDeflate",
+      "line": 6889,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 55742,
+      "old_target_address": 53854
+    },
+    {
+      "source": "arcade/asm/runtime/combat_core.s",
+      "function": "ArcadeEnemyDeflate",
+      "line": 6916,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 55798,
+      "old_target_address": 53788
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemiesInit",
+      "line": 5673,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 49418,
+      "old_target_address": 47076
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemiesInit",
+      "line": 5732,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 49530,
+      "old_target_address": 49210
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "VerticalPassage",
+      "line": 5803,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 49616,
+      "old_target_address": 49534
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "HorizontalPassage",
+      "line": 5832,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 49656,
+      "old_target_address": 49534
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyWalkable",
+      "line": 5891,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 49746,
+      "old_target_address": 49616
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyWalkable",
+      "line": 5898,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 49762,
+      "old_target_address": 49616
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyWalkable",
+      "line": 5905,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 49778,
+      "old_target_address": 49616
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyWalkable",
+      "line": 5917,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 49802,
+      "old_target_address": 49656
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyWalkable",
+      "line": 5923,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 49816,
+      "old_target_address": 49656
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyWalkable",
+      "line": 5929,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 49830,
+      "old_target_address": 49656
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyWalkable",
+      "line": 5943,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 49860,
+      "old_target_address": 49616
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyWalkable",
+      "line": 5949,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 49874,
+      "old_target_address": 49616
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyWalkable",
+      "line": 5955,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 49888,
+      "old_target_address": 49616
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyWalkable",
+      "line": 5962,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 49902,
+      "old_target_address": 49616
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyWalkable",
+      "line": 5965,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 49908,
+      "old_target_address": 49656
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyWalkable",
+      "line": 5975,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 49926,
+      "old_target_address": 49656
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyWalkable",
+      "line": 5981,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 49940,
+      "old_target_address": 49656
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyWalkable",
+      "line": 5988,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 49954,
+      "old_target_address": 49656
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "Move",
+      "line": 6070,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 50070,
+      "old_target_address": 49974
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "Pursue",
+      "line": 6166,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 50216,
+      "old_target_address": 49694
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "GhostPassage",
+      "line": 6306,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 50410,
+      "old_target_address": 49534
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyStep",
+      "line": 6399,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 50570,
+      "old_target_address": 49182
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyStep",
+      "line": 6590,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 50878,
+      "old_target_address": 50410
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyStep",
+      "line": 6596,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 50892,
+      "old_target_address": 50410
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyStep",
+      "line": 6602,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 50906,
+      "old_target_address": 50410
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyStep",
+      "line": 6608,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 50920,
+      "old_target_address": 50410
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyStep",
+      "line": 6858,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 51338,
+      "old_target_address": 49534
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyStep",
+      "line": 6859,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 51342,
+      "old_target_address": 49574
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyStep",
+      "line": 6864,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 51354,
+      "old_target_address": 49534
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyStep",
+      "line": 6865,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 51358,
+      "old_target_address": 49574
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyStep",
+      "line": 6910,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 51420,
+      "old_target_address": 50232
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyStep",
+      "line": 6955,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 51490,
+      "old_target_address": 49182
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyStep",
+      "line": 6970,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 51518,
+      "old_target_address": 49182
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyStep",
+      "line": 6975,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 51530,
+      "old_target_address": 50088
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyStep",
+      "line": 6981,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 51544,
+      "old_target_address": 50088
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyStep",
+      "line": 6988,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 51560,
+      "old_target_address": 49694
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyStep",
+      "line": 6991,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 51568,
+      "old_target_address": 49182
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyStep",
+      "line": 7001,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 51590,
+      "old_target_address": 49694
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyStep",
+      "line": 7016,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 51620,
+      "old_target_address": 49694
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyStep",
+      "line": 7033,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 51652,
+      "old_target_address": 49694
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyStep",
+      "line": 7056,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 51688,
+      "old_target_address": 49974
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyStep",
+      "line": 7088,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 51740,
+      "old_target_address": 50012
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyUpdate",
+      "line": 7165,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 51860,
+      "old_target_address": 55392
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyUpdate",
+      "line": 7180,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 51892,
+      "old_target_address": 53866
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemyUpdate",
+      "line": 7266,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 52042,
+      "old_target_address": 50434
+    },
+    {
+      "source": "arcade/asm/runtime/enemy_core.s",
+      "function": "ArcadeEnemiesFrame",
+      "line": 7310,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 52106,
+      "old_target_address": 51770
+    },
+    {
+      "source": "arcade/asm/runtime/entrance_core.s",
+      "function": "ArcadeEntranceInit",
+      "line": 5657,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 60282,
+      "old_target_address": 60032
+    },
+    {
+      "source": "arcade/asm/runtime/entrance_core.s",
+      "function": "ArcadeEntranceStep",
+      "line": 5785,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 60470,
+      "old_target_address": 60032
+    },
+    {
+      "source": "arcade/asm/runtime/frontend_core.s",
+      "function": "ArcadeTitleInit",
+      "line": 5550,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 58974,
+      "old_target_address": 56024
+    },
+    {
+      "source": "arcade/asm/runtime/frontend_core.s",
+      "function": "ArcadeTitleInit",
+      "line": 5590,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 59032,
+      "old_target_address": 61304
+    },
+    {
+      "source": "arcade/asm/runtime/frontend_core.s",
+      "function": "ArcadeTitleInit",
+      "line": 5611,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 59060,
+      "old_target_address": 61304
+    },
+    {
+      "source": "arcade/asm/runtime/frontend_core.s",
+      "function": "ArcadeContinueInit",
+      "line": 5736,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 59222,
+      "old_target_address": 59122
+    },
+    {
+      "source": "arcade/asm/runtime/frontend_core.s",
+      "function": "ArcadeContinueInit",
+      "line": 5741,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 59234,
+      "old_target_address": 59122
+    },
+    {
+      "source": "arcade/asm/runtime/frontend_core.s",
+      "function": "ArcadeContinueInit",
+      "line": 5746,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 59246,
+      "old_target_address": 59122
+    },
+    {
+      "source": "arcade/asm/runtime/frontend_core.s",
+      "function": "ArcadeContinueInit",
+      "line": 5751,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 59258,
+      "old_target_address": 59122
+    },
+    {
+      "source": "arcade/asm/runtime/frontend_core.s",
+      "function": "ArcadeContinueInit",
+      "line": 5752,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 59262,
+      "old_target_address": 59154
+    },
+    {
+      "source": "arcade/asm/runtime/frontend_core.s",
+      "function": "ArcadeContinueTick",
+      "line": 5775,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 59298,
+      "old_target_address": 59154
+    },
+    {
+      "source": "arcade/asm/runtime/fruit_core.s",
+      "function": "ArcadeFruitValue",
+      "line": 5494,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 58482,
+      "old_target_address": 58458
+    },
+    {
+      "source": "arcade/asm/runtime/fruit_core.s",
+      "function": "ArcadeFruitScore",
+      "line": 5561,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 58572,
+      "old_target_address": 58482
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeWriteTile",
+      "line": 5482,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 46832,
+      "old_target_address": 45574
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeSpawn",
+      "line": 5649,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 47088,
+      "old_target_address": 47054
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "Stamp",
+      "line": 5703,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 47158,
+      "old_target_address": 46822
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "Stamp",
+      "line": 5720,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 47186,
+      "old_target_address": 46822
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "Stamp",
+      "line": 5734,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 47214,
+      "old_target_address": 46822
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "Stamp",
+      "line": 5741,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 47230,
+      "old_target_address": 46822
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "Stamp",
+      "line": 5750,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 47246,
+      "old_target_address": 46822
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "Stamp",
+      "line": 5766,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 47270,
+      "old_target_address": 46822
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "Stamp",
+      "line": 5770,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 47280,
+      "old_target_address": 46822
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "Stamp",
+      "line": 5788,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 47310,
+      "old_target_address": 46822
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "Stamp",
+      "line": 5792,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 47320,
+      "old_target_address": 46822
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "Stamp",
+      "line": 5808,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 47352,
+      "old_target_address": 46822
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "Stamp",
+      "line": 5825,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 47380,
+      "old_target_address": 46822
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeInitStage",
+      "line": 5905,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 47498,
+      "old_target_address": 43832
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeInitStage",
+      "line": 5915,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 47514,
+      "old_target_address": 46822
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeInitStage",
+      "line": 5942,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 47556,
+      "old_target_address": 46822
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeInitStage",
+      "line": 5953,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 47576,
+      "old_target_address": 46822
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeInitStage",
+      "line": 5957,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 47586,
+      "old_target_address": 46822
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeInitStage",
+      "line": 5961,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 47596,
+      "old_target_address": 46822
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeInitStage",
+      "line": 5963,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 47604,
+      "old_target_address": 47054
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeInitStage",
+      "line": 5998,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 47644,
+      "old_target_address": 47054
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeInitStage",
+      "line": 6011,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 47668,
+      "old_target_address": 47132
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeInitStage",
+      "line": 6025,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 47692,
+      "old_target_address": 47132
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeInitStage",
+      "line": 6042,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 47710,
+      "old_target_address": 46822
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeInitStage",
+      "line": 6056,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 47726,
+      "old_target_address": 46822
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadePlayerFrame",
+      "line": 6242,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 48040,
+      "old_target_address": 47804
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadePlayerFrame",
+      "line": 6343,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 48230,
+      "old_target_address": 47848
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeCarveFront",
+      "line": 6406,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 48324,
+      "old_target_address": 45652
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeCarveFront",
+      "line": 6433,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 48364,
+      "old_target_address": 45652
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeCarveFront",
+      "line": 6459,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 48408,
+      "old_target_address": 46822
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeCarveFront",
+      "line": 6511,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 48492,
+      "old_target_address": 46822
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeCarveBack",
+      "line": 6696,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 48778,
+      "old_target_address": 45652
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeCarveBack",
+      "line": 6698,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 48784,
+      "old_target_address": 48598
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeCarveBack",
+      "line": 6703,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 48796,
+      "old_target_address": 46822
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeCarveBack",
+      "line": 6706,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 48802,
+      "old_target_address": 45652
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeCarveBack",
+      "line": 6708,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 48808,
+      "old_target_address": 48598
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeCarveBack",
+      "line": 6721,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 48834,
+      "old_target_address": 46822
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadePlayerTerrain",
+      "line": 6761,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 48896,
+      "old_target_address": 47384
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadePlayerTerrain",
+      "line": 6778,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 48932,
+      "old_target_address": 45652
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadePlayerTerrain",
+      "line": 6804,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 48996,
+      "old_target_address": 48246
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadePlayerTerrain",
+      "line": 6808,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 49006,
+      "old_target_address": 48246
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadePlayerTerrain",
+      "line": 6821,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 49036,
+      "old_target_address": 47384
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadePlayerTerrain",
+      "line": 6833,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 49070,
+      "old_target_address": 48650
+    },
+    {
+      "source": "arcade/asm/runtime/life_core.s",
+      "function": "ArcadeHudInit",
+      "line": 5512,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 55886,
+      "old_target_address": 55846
+    },
+    {
+      "source": "arcade/asm/runtime/life_core.s",
+      "function": "HudDigits",
+      "line": 5544,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 55932,
+      "old_target_address": 55846
+    },
+    {
+      "source": "arcade/asm/runtime/life_core.s",
+      "function": "HudDigits",
+      "line": 5579,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 55994,
+      "old_target_address": 55846
+    },
+    {
+      "source": "arcade/asm/runtime/life_core.s",
+      "function": "ArcadeHudRound",
+      "line": 5653,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 56098,
+      "old_target_address": 55846
+    },
+    {
+      "source": "arcade/asm/runtime/life_core.s",
+      "function": "ArcadeHudRound",
+      "line": 5663,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 56124,
+      "old_target_address": 55846
+    },
+    {
+      "source": "arcade/asm/runtime/life_core.s",
+      "function": "ArcadeHudRound",
+      "line": 5669,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 56136,
+      "old_target_address": 55846
+    },
+    {
+      "source": "arcade/asm/runtime/life_core.s",
+      "function": "ArcadeLifeScoreChanged",
+      "line": 5712,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 56204,
+      "old_target_address": 53484
+    },
+    {
+      "source": "arcade/asm/runtime/life_core.s",
+      "function": "ArcadeLifeScoreChanged",
+      "line": 5748,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 56286,
+      "old_target_address": 55900
+    },
+    {
+      "source": "arcade/asm/runtime/life_core.s",
+      "function": "ArcadeLifeScoreChanged",
+      "line": 5752,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 56296,
+      "old_target_address": 55900
+    },
+    {
+      "source": "arcade/asm/runtime/life_core.s",
+      "function": "ArcadeLifeScoreChanged",
+      "line": 5790,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 56356,
+      "old_target_address": 56058
+    },
+    {
+      "source": "arcade/asm/runtime/life_core.s",
+      "function": "ArcadeLifeLivesChanged",
+      "line": 5825,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 56400,
+      "old_target_address": 55846
+    },
+    {
+      "source": "arcade/asm/runtime/life_core.s",
+      "function": "ArcadeLifeInit",
+      "line": 5842,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 56418,
+      "old_target_address": 56360
+    },
+    {
+      "source": "arcade/asm/runtime/life_core.s",
+      "function": "ArcadeLifeInit",
+      "line": 5843,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 56422,
+      "old_target_address": 56196
+    },
+    {
+      "source": "arcade/asm/runtime/life_core.s",
+      "function": "ArcadeLifeFrame",
+      "line": 6050,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 56796,
+      "old_target_address": 56360
+    },
+    {
+      "source": "arcade/asm/runtime/life_core.s",
+      "function": "ArcadeLifeFrame",
+      "line": 6053,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 56806,
+      "old_target_address": 57378
+    },
+    {
+      "source": "arcade/asm/runtime/life_core.s",
+      "function": "ArcadeLifeFrame",
+      "line": 6119,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 56960,
+      "old_target_address": 53788
+    },
+    {
+      "source": "arcade/asm/runtime/life_core.s",
+      "function": "ArcadeLifeFrame",
+      "line": 6152,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 57030,
+      "old_target_address": 53854
+    },
+    {
+      "source": "arcade/asm/runtime/life_core.s",
+      "function": "ArcadeLifeFrame",
+      "line": 6271,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 57252,
+      "old_target_address": 61036
+    },
+    {
+      "source": "arcade/asm/runtime/namco.s",
+      "function": "NamcoFillQueue",
+      "line": 85,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 36324,
+      "old_target_address": 37972
+    },
+    {
+      "source": "arcade/asm/runtime/namco.s",
+      "function": "NamcoFillQueue",
+      "line": 86,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 36328,
+      "old_target_address": 38492
+    },
+    {
+      "source": "arcade/asm/runtime/progress_core.s",
+      "function": "ArcadeProgressInit",
+      "line": 64,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 57408,
+      "old_target_address": 57378
+    },
+    {
+      "source": "arcade/asm/runtime/progress_core.s",
+      "function": "ArcadeBonusFrame",
+      "line": 76,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 57416,
+      "old_target_address": 57346
+    },
+    {
+      "source": "arcade/asm/runtime/progress_core.s",
+      "function": "ArcadeBonusFrame",
+      "line": 122,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 57512,
+      "old_target_address": 56360
+    },
+    {
+      "source": "arcade/asm/runtime/progress_core.s",
+      "function": "ArcadeDirtScore",
+      "line": 146,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 57542,
+      "old_target_address": 57346
+    },
+    {
+      "source": "arcade/asm/runtime/progress_core.s",
+      "function": "ArcadeRoundTimers",
+      "line": 187,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 57606,
+      "old_target_address": 57346
+    },
+    {
+      "source": "arcade/asm/runtime/progress_core.s",
+      "function": "ArcadeEscapeFrame",
+      "line": 301,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 57808,
+      "old_target_address": 57346
+    },
+    {
+      "source": "arcade/asm/runtime/progress_core.s",
+      "function": "ArcadeRoundClear",
+      "line": 402,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 58006,
+      "old_target_address": 57346
+    },
+    {
+      "source": "arcade/asm/runtime/progress_core.s",
+      "function": "ArcadeRoundWait",
+      "line": 495,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 58178,
+      "old_target_address": 57346
+    },
+    {
+      "source": "arcade/asm/runtime/progress_core.s",
+      "function": "ArcadeLoadNextRound",
+      "line": 575,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 58346,
+      "old_target_address": 58532
+    },
+    {
+      "source": "arcade/asm/runtime/progress_core.s",
+      "function": "ArcadeLoadNextRound",
+      "line": 606,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 58428,
+      "old_target_address": 57378
+    },
+    {
+      "source": "arcade/asm/runtime/progress_core.s",
+      "function": "ArcadeLoadNextRound",
+      "line": 607,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 58432,
+      "old_target_address": 56360
+    },
+    {
+      "source": "arcade/asm/runtime/progress_core.s",
+      "function": "ArcadeLoadNextRound",
+      "line": 618,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 58454,
+      "old_target_address": 56196
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "ArcadeLifeSound",
+      "line": 7164,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 38602,
+      "old_target_address": 36684
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "ArcadeLifeSound",
+      "line": 7169,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 38610,
+      "old_target_address": 36570
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "FillGameAudio",
+      "line": 7188,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 38644,
+      "old_target_address": 36292
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "DrawRock",
+      "line": 7315,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 38828,
+      "old_target_address": 38648
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "LargeActor",
+      "line": 7427,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 38994,
+      "old_target_address": 38648
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "Enemy",
+      "line": 7551,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 39196,
+      "old_target_address": 38866
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "Hose",
+      "line": 7786,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 39596,
+      "old_target_address": 38648
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "Hose",
+      "line": 7858,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 39722,
+      "old_target_address": 38648
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "DrawStatus",
+      "line": 8055,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 40036,
+      "old_target_address": 38648
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "DrawSceneBackground",
+      "line": 8270,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 40368,
+      "old_target_address": 39766
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "DrawSceneBackground",
+      "line": 8316,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 40456,
+      "old_target_address": 38648
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "DrawSceneBackground",
+      "line": 8370,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 40520,
+      "old_target_address": 38648
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "DrawSceneBackground",
+      "line": 8423,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 40608,
+      "old_target_address": 39766
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "DrawSceneBackground",
+      "line": 8537,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 40780,
+      "old_target_address": 38648
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "DrawRocksAndEnemies",
+      "line": 8616,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 40910,
+      "old_target_address": 38680
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "DrawForeground",
+      "line": 8647,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 40954,
+      "old_target_address": 39442
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "DrawForeground",
+      "line": 8670,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 40998,
+      "old_target_address": 39030
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "DrawForeground",
+      "line": 8675,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 41006,
+      "old_target_address": 40786
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "DrawScene",
+      "line": 8688,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 41014,
+      "old_target_address": 40072
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "DrawScene",
+      "line": 8689,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 41018,
+      "old_target_address": 40940
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "DrawTutorial",
+      "line": 8763,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 41134,
+      "old_target_address": 38648
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "DrawTutorial",
+      "line": 8781,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 41168,
+      "old_target_address": 38648
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "DrawTutorial",
+      "line": 8940,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 41450,
+      "old_target_address": 38866
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "DrawTutorial",
+      "line": 8990,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 41550,
+      "old_target_address": 38866
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "DrawTutorial",
+      "line": 9135,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 41736,
+      "old_target_address": 38648
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "ArcadeDrawActors",
+      "line": 9200,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 41820,
+      "old_target_address": 41014
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "ArcadeDrawActors",
+      "line": 9204,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 41828,
+      "old_target_address": 41022
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "ArcadeInputFrame",
+      "line": 9362,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 42124,
+      "old_target_address": 41786
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "ArcadeInputFrame",
+      "line": 9675,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 42790,
+      "old_target_address": 45880
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "ArcadeFrame",
+      "line": 9871,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 43190,
+      "old_target_address": 45998
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "ArcadeFrame",
+      "line": 9872,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 43194,
+      "old_target_address": 41834
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "ArcadePublishCamera",
+      "line": 9893,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 43226,
+      "old_target_address": 45470
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "ArcadePublishCamera",
+      "line": 9905,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 43254,
+      "old_target_address": 43064
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "main",
+      "line": 9920,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 43268,
+      "old_target_address": 43716
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "main",
+      "line": 9948,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 43360,
+      "old_target_address": 43064
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "main",
+      "line": 9999,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 43478,
+      "old_target_address": 45470
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "main",
+      "line": 10038,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 43568,
+      "old_target_address": 41786
+    },
+    {
+      "source": "arcade/asm/runtime/rock_core.s",
+      "function": "ArcadeRocksInit",
+      "line": 137,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 52266,
+      "old_target_address": 52122
+    },
+    {
+      "source": "arcade/asm/runtime/rock_core.s",
+      "function": "Shatter",
+      "line": 338,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 52594,
+      "old_target_address": 53762
+    },
+    {
+      "source": "arcade/asm/runtime/rock_core.s",
+      "function": "Shatter",
+      "line": 373,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 52648,
+      "old_target_address": 52122
+    },
+    {
+      "source": "arcade/asm/runtime/rock_core.s",
+      "function": "ArcadeRockStep",
+      "line": 487,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 52848,
+      "old_target_address": 52308
+    },
+    {
+      "source": "arcade/asm/runtime/rock_core.s",
+      "function": "ArcadeRockStep",
+      "line": 491,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 52858,
+      "old_target_address": 52308
+    },
+    {
+      "source": "arcade/asm/runtime/rock_core.s",
+      "function": "ArcadeRockStep",
+      "line": 564,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 52990,
+      "old_target_address": 52374
+    },
+    {
+      "source": "arcade/asm/runtime/rock_core.s",
+      "function": "ArcadeRockStep",
+      "line": 790,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 53372,
+      "old_target_address": 52122
+    },
+    {
+      "source": "arcade/asm/runtime/rock_core.s",
+      "function": "ArcadeRocksFrame",
+      "line": 831,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 53434,
+      "old_target_address": 52668
+    },
+    {
+      "source": "arcade/asm/runtime/rock_core.s",
+      "function": "ArcadeRocksFrame",
+      "line": 842,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 53452,
+      "old_target_address": 52668
+    },
+    {
+      "source": "arcade/asm/runtime/rock_core.s",
+      "function": "ArcadeRocksFrame",
+      "line": 845,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 53458,
+      "old_target_address": 52668
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "ArcadeSoundRequest",
+      "line": 2360,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 36580,
+      "old_target_address": 36494
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "ClearRange",
+      "line": 2422,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 36658,
+      "old_target_address": 36494
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "ArcadeSoundClearRequests",
+      "line": 2448,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 36690,
+      "old_target_address": 36640
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "ArcadeSoundPending",
+      "line": 2463,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 36704,
+      "old_target_address": 36494
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2522,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 36808,
+      "old_target_address": 36558
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2528,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 36824,
+      "old_target_address": 36558
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2534,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 36840,
+      "old_target_address": 36558
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2544,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 36864,
+      "old_target_address": 36494
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2556,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 36888,
+      "old_target_address": 36494
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2569,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 36920,
+      "old_target_address": 36640
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2575,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 36938,
+      "old_target_address": 36640
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2591,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 36964,
+      "old_target_address": 36494
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2611,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37002,
+      "old_target_address": 36558
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2616,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37014,
+      "old_target_address": 36558
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2624,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37028,
+      "old_target_address": 36494
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2636,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37058,
+      "old_target_address": 36558
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2653,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37094,
+      "old_target_address": 36494
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2666,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37122,
+      "old_target_address": 36558
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2692,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37166,
+      "old_target_address": 36558
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2696,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37176,
+      "old_target_address": 36558
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2715,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37208,
+      "old_target_address": 36494
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2725,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37230,
+      "old_target_address": 36494
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2736,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37254,
+      "old_target_address": 36494
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2746,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37276,
+      "old_target_address": 36494
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2778,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37332,
+      "old_target_address": 36558
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2801,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37370,
+      "old_target_address": 36494
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2811,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37392,
+      "old_target_address": 36494
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2816,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37404,
+      "old_target_address": 36558
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2835,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37442,
+      "old_target_address": 36558
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2842,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37452,
+      "old_target_address": 36558
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2880,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37538,
+      "old_target_address": 36494
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2897,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37572,
+      "old_target_address": 36494
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2907,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37592,
+      "old_target_address": 36494
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2972,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37728,
+      "old_target_address": 36640
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2981,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37746,
+      "old_target_address": 36640
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 2990,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37764,
+      "old_target_address": 36640
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Track",
+      "line": 3024,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 37822,
+      "old_target_address": 36640
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Music",
+      "line": 3072,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37898,
+      "old_target_address": 36494
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Music",
+      "line": 3088,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37930,
+      "old_target_address": 36494
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "Music",
+      "line": 3110,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 37960,
+      "old_target_address": 36724
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "ArcadeSoundTick",
+      "line": 3135,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 37986,
+      "old_target_address": 36640
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "ArcadeSoundTick",
+      "line": 3152,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 38024,
+      "old_target_address": 36640
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "ArcadeSoundTick",
+      "line": 3157,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 38034,
+      "old_target_address": 36640
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "ArcadeSoundTick",
+      "line": 3161,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 38044,
+      "old_target_address": 36640
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "ArcadeSoundTick",
+      "line": 3167,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 38062,
+      "old_target_address": 36640
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "ArcadeSoundTick",
+      "line": 3171,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 38072,
+      "old_target_address": 36640
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "ArcadeSoundTick",
+      "line": 3203,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 38124,
+      "old_target_address": 36494
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "ArcadeSoundTick",
+      "line": 3229,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 38174,
+      "old_target_address": 36724
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "ArcadeSoundTick",
+      "line": 3248,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 38216,
+      "old_target_address": 36724
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "ArcadeSoundTick",
+      "line": 3265,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 38248,
+      "old_target_address": 37876
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "ArcadeSoundTick",
+      "line": 3276,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 38276,
+      "old_target_address": 37876
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "ArcadeSoundTick",
+      "line": 3286,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 38292,
+      "old_target_address": 36494
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "ArcadeSoundTick",
+      "line": 3297,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 38316,
+      "old_target_address": 36724
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "ArcadeSoundTick",
+      "line": 3308,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 38334,
+      "old_target_address": 37876
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "ArcadeSoundTick",
+      "line": 3337,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 38402,
+      "old_target_address": 36724
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "ArcadeSoundTick",
+      "line": 3352,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 38432,
+      "old_target_address": 36724
+    },
+    {
+      "source": "arcade/asm/runtime/sound_driver.s",
+      "function": "ArcadeSoundTick",
+      "line": 3369,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 38468,
+      "old_target_address": 36724
+    },
+    {
+      "source": "arcade/asm/runtime/stage_cache.s",
+      "function": "ArcadeStageCacheInit",
+      "line": 41,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 43728,
+      "old_target_address": 44488
+    },
+    {
+      "source": "arcade/asm/runtime/stage_cache.s",
+      "function": "ArcadeStageCacheInit",
+      "line": 42,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 43732,
+      "old_target_address": 44000
+    },
+    {
+      "source": "arcade/asm/runtime/stage_cache.s",
+      "function": "ArcadeStageCacheInit",
+      "line": 51,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 43752,
+      "old_target_address": 44132
+    },
+    {
+      "source": "arcade/asm/runtime/stage_cache.s",
+      "function": "ArcadeStageCacheInit",
+      "line": 56,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 43764,
+      "old_target_address": 44132
+    },
+    {
+      "source": "arcade/asm/runtime/stage_cache.s",
+      "function": "ArcadeStageCacheInit",
+      "line": 62,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 43774,
+      "old_target_address": 44098
+    },
+    {
+      "source": "arcade/asm/runtime/stage_cache.s",
+      "function": "ArcadeStageCacheInit",
+      "line": 68,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 43788,
+      "old_target_address": 44098
+    },
+    {
+      "source": "arcade/asm/runtime/stage_cache.s",
+      "function": "ArcadeStageCacheInit",
+      "line": 79,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 43806,
+      "old_target_address": 44132
+    },
+    {
+      "source": "arcade/asm/runtime/stage_cache.s",
+      "function": "ArcadeStageCacheRead",
+      "line": 112,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 43852,
+      "old_target_address": 47054
+    },
+    {
+      "source": "arcade/asm/runtime/stage_cache.s",
+      "function": "ArcadeStageCacheRead",
+      "line": 125,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 43876,
+      "old_target_address": 44098
+    },
+    {
+      "source": "arcade/asm/runtime/stage_cache.s",
+      "function": "ArcadeStageCacheRead",
+      "line": 138,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 43904,
+      "old_target_address": 44164
+    },
+    {
+      "source": "arcade/asm/runtime/stage_cache.s",
+      "function": "ArcadeStageCacheWrite",
+      "line": 169,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 43944,
+      "old_target_address": 47054
+    },
+    {
+      "source": "arcade/asm/runtime/stage_cache.s",
+      "function": "ArcadeStageCacheWrite",
+      "line": 184,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 43972,
+      "old_target_address": 44224
+    },
+    {
+      "source": "arcade/asm/runtime/stage_cache.s",
+      "function": "ArcadeStageCacheWrite",
+      "line": 193,
+      "old": "jmp",
+      "new": "rjmp",
+      "old_instruction_address": 43990,
+      "old_target_address": 44132
+    },
+    {
+      "source": "arcade/asm/runtime/game_core.s",
+      "function": "ArcadeInitStage",
+      "line": 6064,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 47476,
+      "old_target_address": 43716
+    },
+    {
+      "source": "arcade/asm/runtime/life_core.s",
+      "function": "ArcadeLifeFrame",
+      "line": 6289,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 56778,
+      "old_target_address": 60572
+    },
+    {
+      "source": "arcade/asm/runtime/prototype.s",
+      "function": "main",
+      "line": 10066,
+      "old": "call",
+      "new": "rcall",
+      "old_instruction_address": 43434,
+      "old_target_address": 47220
+    }
+  ],
+  "excluded": [
+    "runtime/core.s",
+    "runtime/video.s",
+    "all hand-written timed video/audio/kernel assembly"
+  ],
+  "safety": "Only software routines within3800 bytes in the linked baseline. The assembler/linker reject future range overflow; do not use global --relax on timed kernel code.",
+  "passes": [
+    {
+      "baseline_elf_sha256": "fef6ea6ce6c0cf9d3c81624c15830c82bcb4404215255d9acc691f49ea047bcf",
+      "count": 280
+    },
+    {
+      "baseline_elf_sha256": "40727f73ec85044211d6165425a3ba2b0a1ac7130656320b07d404924de82630",
+      "count": 3
+    }
+  ]
+}

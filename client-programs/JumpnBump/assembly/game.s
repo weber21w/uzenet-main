@@ -52675,17 +52675,64 @@ ban_map:
 	.byte	17
 	.byte	17
 	.section	.text.sfx,"ax",@progbits
+.global	sfx
 	.type	sfx, @function
 sfx:
 .LFB8:
-.LVL0:
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 0 */
-.L__stack_usage = 0
-	call JnbAudioSfx
-.LVL1:
-/* epilogue start */
+/* r24=patch, r22=idx; scale remote/bot SFX volume by 4px Manhattan distance */
+	lds r25,jnb_un_local_mask
+	lsr r25
+	cpi r25,4
+	brne .Lsfx_cmp
+	ldi r25,3
+.Lsfx_cmp:
+	cp r22,r25
+	breq .Lsfx_play
+	rcall .Lsfx_pos
+	movw r20,r22
+	mov r22,r25
+	rcall .Lsfx_pos
+	sub r20,r22
+	brpl 1f
+	neg r20
+1:	sub r21,r23
+	brpl 2f
+	neg r21
+2:	add r20,r21
+	tst r24
+	brne .Lsfx_other
+	cpi r20,30
+	brsh .Lsfx_ret
+	ldi r22,30
+	sub r22,r20
+	lsl r22
+	andi r22,0xf8
+	breq .Lsfx_ret
+	rjmp .Lsfx_or
+.Lsfx_other:
+	ldi r22,96
+	sub r22,r20
+	cpi r22,16
+	brge 3f
+	ldi r22,16
+3:	cpi r22,92
+	brsh .Lsfx_play
+	andi r22,0xf8
+.Lsfx_or:
+	or r24,r22
+.Lsfx_play:
+	jmp JnbAudioSfx
+.Lsfx_ret:
+	ret
+.Lsfx_pos:
+	ldi r30,14
+	mul r22,r30
+	movw r30,r0
+	clr __zero_reg__
+	subi r30,lo8(-(player))
+	sbci r31,hi8(-(player))
+	ldd r22,Z+1
+	ldd r23,Z+3
 	ret
 .LFE8:
 	.size	sfx, .-sfx
@@ -52793,10 +52840,8 @@ choose_spawn:
 kill_player:
 .LFB15:
 .LVL4:
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 0 */
-.L__stack_usage = 0
+	push r17
+	mov r17,r22
 	mov r20,r22
 	ldi r25,lo8(14)
 	mul r22,r25
@@ -52819,12 +52864,14 @@ kill_player:
 .LBB9:
 .LBB10:
 	ldi r24,lo8(2)
-	call JnbAudioSfx
+	mov r22,r17
+	call sfx
 .LVL9:
 .L3:
 /* epilogue start */
 .LBE10:
 .LBE9:
+	pop r17
 	ret
 .LFE15:
 	.size	kill_player, .-kill_player
@@ -52878,38 +52925,24 @@ jnb_m18_sprites:
 	.type	hide_player_sprite_m18, @function
 hide_player_sprite_m18:
 .LFB19:
-.LVL10:
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 0 */
 .L__stack_usage = 0
-	ldi r25,lo8(16)
+	ldi r25,16
 	mul r24,r25
 	movw r30,r0
 	clr __zero_reg__
 	subi r30,lo8(-(jnb_m18_sprites))
 	sbci r31,hi8(-(jnb_m18_sprites))
-	std Z+1,__zero_reg__
-	st Z,__zero_reg__
-	std Z+3,__zero_reg__
-	std Z+2,__zero_reg__
-	std Z+4,__zero_reg__
-	std Z+5,__zero_reg__
-	ldi r24,lo8(16)
-.LVL11:
+	movw r26,r30
+	ldi r24,15
+1:	st X+,__zero_reg__
+	dec r24
+	brne 1b
+	ldi r24,1
+	st X,r24
+	ldi r24,16
 	std Z+6,r24
-	ldi r24,lo8(2)
+	ldi r24,2
 	std Z+7,r24
-	std Z+9,__zero_reg__
-	std Z+8,__zero_reg__
-	std Z+11,__zero_reg__
-	std Z+10,__zero_reg__
-	std Z+13,__zero_reg__
-	std Z+12,__zero_reg__
-	std Z+14,__zero_reg__
-	ldi r24,lo8(1)
-	std Z+15,r24
-/* epilogue start */
 	ret
 .LFE19:
 	.size	hide_player_sprite_m18, .-hide_player_sprite_m18
@@ -52927,141 +52960,57 @@ jnb_spring_edge:
 	.type	jnb_fill_edge_ptrs, @function
 jnb_fill_edge_ptrs:
 .LFB23:
-.LVL12:
-	ldi r27,0
-	ldi r26,0
-	ldi r30,lo8(gs(1f))
-	ldi r31,hi8(gs(1f))
-	jmp __prologue_saves__+((18 - 8) * 2)
-1:
-.LCFI0:
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 8 */
-.L__stack_usage = 8
+/* first=r24, last=r22, sy=r20:r21, tx=r18 */
+.L__stack_usage = 0
 	cp r24,r22
-	brlo .+2
-	rjmp .L9
-	movw r28,r20
-	mov r21,r24
-.LVL13:
-.LBB15:
-.LBB16:
-.LBB17:
-	lds r24,rcproam_vm
-	lds r25,rcproam_vm+1
-	lds r26,rcproam_vm+2
-	lds r27,rcproam_vm+3
-.LVL14:
-	mov r16,r18
-	ldi r17,0
-	mov r14,r21
-	mov r15,__zero_reg__
-	movw r30,r14
-	lsl r30
-	rol r31
-	add r30,r14
-	adc r31,r15
-	subi r30,lo8(-(m18_exact_edge_ptrs))
-	sbci r31,hi8(-(m18_exact_edge_ptrs))
-	sbiw r24,0
-	cpc r26,__zero_reg__
-	cpc r27,__zero_reg__
-	brne .L11
-	cpi r18,lo8(15)
-	brsh .L11
-	cpi r28,-1
-	cpc r29,__zero_reg__
-	breq .+2
-	brsh .L11
-	mov r18,r22
-.LVL15:
-	ldi r19,0
-	sub r18,r14
-	sbc r19,r15
-	movw r14,r28
-	add r14,r18
-	adc r15,r19
-	ldi r20,1
-	cp r14,r20
-	cpc r15,r20
-.LVL16:
-	brlo .L13
-.L11:
-	ldi r20,lo8(44)
-	mul r20,r28
-	movw r18,r0
-	mul r20,r29
-	add r19,r0
+	brsh .L9
+	mov r19,r22
+	sub r19,r24              /* count */
+	ldi r25,3
+	mul r24,r25
+	movw r26,r0
 	clr __zero_reg__
-	add r18,r16
-	adc r19,r17
+	subi r26,lo8(-(m18_exact_edge_ptrs))
+	sbci r27,hi8(-(m18_exact_edge_ptrs))
+	lds r22,rcproam_vm+2
+	tst r22
+	brne .L11
+	cpi r18,15
+	brsh .L11
+	tst r21
+	brne .L11
+	mov r24,r20
+	add r24,r19
+	brcc .L13
+	breq .L13
+.L11:
+	ldi r25,88
+	mul r20,r25
+	movw r24,r0
+	mul r21,r25
+	add r25,r0
+	clr __zero_reg__
 	lsl r18
-	rol r19
 	add r24,r18
-	adc r25,r19
-	adc r26,__zero_reg__
-	adc r27,__zero_reg__
-.LVL17:
-	mov r20,r22
-	sub r20,r21
-	movw r12,r26
-	clr r14
-	clr r15
-.LVL18:
-	movw r18,r30
-	mov r22,r12
-.LVL19:
-	call JnbRestoreEdgeRows
-.LVL20:
-.L9:
-/* epilogue start */
-.LBE17:
-.LBE16:
-.LBE15:
-	in r28,__SP_L__
-	in r29,__SP_H__
-	ldi r30, lo8(8)
-	jmp __epilogue_restores__ + ((18 - 8) * 2)
-.LVL21:
+	adc r25,__zero_reg__
+	mov r20,r19
+	movw r18,r26
+	jmp JnbRestoreEdgeRows
 .L13:
-.LBB21:
-.LBB20:
-.LBB19:
-.LBB18:
-	movw r24,r18
-	lsl r24
-	rol r25
-.LVL22:
-	add r18,r24
-	adc r19,r25
-	movw r22,r28
-	lsl r22
-	rol r23
-	add r22,r28
-	adc r23,r29
-	subi r23,46
-	ldi r24,0
-	ldi r25,lo8(3)
-	mul r16,r24
-	movw r28,r0
-	mul r16,r25
-	add r29,r0
-	mul r17,r24
-	add r29,r0
-	clr r1
-.LVL23:
-	add r22,r28
-	adc r23,r29
-	movw r20,r30
-	ldi r24,0
-	call SpiRamReadInto
-.LVL24:
-	rjmp .L9
-.LBE18:
-.LBE19:
-.LBE20:
-.LBE21:
+	ldi r25,3
+	mul r20,r25
+	movw r22,r0
+	mul r18,r25
+	add r23,r0
+	subi r23,46              /* +0xd200 (JNB_EDGE_CACHE_BASE) */
+	mul r19,r25
+	movw r18,r0
+	clr __zero_reg__
+	movw r20,r26
+	clr r24
+	jmp SpiRamReadInto
+.L9:
+	ret
 .LFE23:
 	.size	jnb_fill_edge_ptrs, .-jnb_fill_edge_ptrs
 	.section	.text.m18_fetch_bg_rows,"ax",@progbits
@@ -53069,88 +53018,31 @@ jnb_fill_edge_ptrs:
 	.type	m18_fetch_bg_rows, @function
 m18_fetch_bg_rows:
 .LFB24:
-.LVL25:
-	push r12
-.LCFI1:
-	push r13
-.LCFI2:
-	push r14
-.LCFI3:
-	push r15
-.LCFI4:
-	push r16
-.LCFI5:
-	push r17
-.LCFI6:
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 6 */
-.L__stack_usage = 6
-	mov r25,r20
-	mov r30,r18
-	mov r18,r24
-.LVL26:
-	ldi r19,0
-	lsl r18
-	rol r19
-.LVL27:
-	lds r12,rcproam_vm
-	lds r13,rcproam_vm+1
-	lds r14,rcproam_vm+2
-	lds r15,rcproam_vm+3
-	add r12,r18
-	adc r13,r19
-	adc r14,__zero_reg__
-	adc r15,__zero_reg__
-	mov r18,r22
-	ldi r19,0
-	ldi r21,0
-	ldi r20,0
-.LVL28:
-	lsl r18
-	rol r19
-	rol r20
-	rol r21
-	lsl r18
-	rol r19
-	rol r20
-	rol r21
-.LVL29:
-	lsl r18
-	rol r19
-	rol r20
-	rol r21
-	add r18,r25
-	adc r19,__zero_reg__
-	adc r20,__zero_reg__
-	adc r21,__zero_reg__
-	ldi r26,lo8(88)
-	ldi r27,0
-	call __muluhisi3
-	movw r26,r24
-	movw r24,r22
-	add r24,r12
-	adc r25,r13
-	adc r26,r14
-	adc r27,r15
-.LVL30:
-	movw r12,r26
-	clr r14
-	clr r15
+/* tx=r24, ty=r22, ry=r20, count=r18, dst=r16:r17 */
+.L__stack_usage = 0
+	clr r23
+	lsl r22
+	rol r23
+	lsl r22
+	rol r23
+	lsl r22
+	rol r23
+	add r22,r20
+	adc r23,__zero_reg__
+	ldi r21,88
+	mul r22,r21
+	movw r30,r0
+	mul r23,r21
+	add r31,r0
+	clr __zero_reg__
+	lsl r24
+	add r30,r24
+	adc r31,__zero_reg__
+	movw r24,r30
+	lds r22,rcproam_vm+2
+	mov r20,r18
 	movw r18,r16
-	mov r20,r30
-	mov r22,r12
-	call JnbFetchBackgroundRows
-.LVL31:
-/* epilogue start */
-	pop r17
-	pop r16
-.LVL32:
-	pop r15
-	pop r14
-	pop r13
-	pop r12
-	ret
+	jmp JnbFetchBackgroundRows
 .LFE24:
 	.size	m18_fetch_bg_rows, .-m18_fetch_bg_rows
 	.section	.data.edge_cache_tx,"aw",@progbits
@@ -53278,76 +53170,56 @@ jnb_network_hud:
 	rjmp .L37
 .LVL75:
 .L38:
+	sts hud_net_cache,r29
 	lds r24,rcproam_vm+2
 	cpi r24,1
 	brne .L41
-	ldi r22,lo8(__c.2291)
-	ldi r23,hi8(__c.2291)
-	cpi r28,lo8(5)
-	brlo .L42
-	ldi r22,lo8(__c.2289)
-	ldi r23,hi8(__c.2289)
-.L42:
-	ldi r24,lo8(-128)
+	/* Table-driven 3-line menu/status at y=88,104,120 below title logo. */
+	mov r24,r28
+	cpi r24,5
+	brlo 1f
+	ldi r24,3
+1:	cpi r24,2
+	brne 2f
+	ldi r24,1
+2:	cpi r24,4
+	brne 3f
+	ldi r24,2
+3:	ldi r25,6
+	mul r24,r25
+	movw r28,r0
+	clr __zero_reg__
+	subi r28,lo8(-(.Lnet_rows_tbl))
+	sbci r29,hi8(-(.Lnet_rows_tbl))
+	ldi r24,88
+.Lmenu_row_loop:
+	movw r30,r28
+	lpm r22,Z+
+	lpm r23,Z+
+	movw r28,r30
+	push r24
 	ldi r25,0
 	call jnb_text_row
-.LVL76:
-	ldi r22,lo8(__c.2291)
+	pop r24
+	subi r24,-16
+	cpi r24,136
+	brne .Lmenu_row_loop
+	lds r25,jnb_un_stage
+	tst r25
+	breq 4f
+	cpi r25,5
+	brlo .L41
+4:	ldi r22,lo8(__c.2291)
 	ldi r23,hi8(__c.2291)
-	cpi r28,lo8(5)
-	brlo .L43
-	ldi r22,lo8(__c.2293)
-	ldi r23,hi8(__c.2293)
-.L43:
-	ldi r24,lo8(-112)
 	ldi r25,0
 	call jnb_text_row
-.LVL77:
 .L41:
-	sts hud_net_cache,r29
-	cpi r28,lo8(5)
-	brlo .L54
-	ldi r28,lo8(__c.2291)
-	ldi r29,hi8(__c.2291)
-.LVL78:
-.L44:
 	lds r24,jnb_un_stage
-	cpi r24,lo8(1)
-	breq .L56
-	cpi r24,lo8(2)
-	breq .L56
-	cpi r24,lo8(4)
-	breq .L57
 	cpi r24,lo8(3)
 	brne .L49
 	ldi r24,lo8(1)
 	call JnbAudioMusic
-.LVL84:
-	rjmp .L49
-.LVL81:
-.L54:
-	ldi r28,lo8(__c.2298)
-	ldi r29,hi8(__c.2298)
-.LVL82:
-	rjmp .L44
-.LVL83:
-.L56:
-	ldi r28,lo8(__c.2306)
-	ldi r29,hi8(__c.2306)
-.LVL85:
 .L49:
-	lds r24,jnb_un_stage
-	cpi r24,lo8(3)
-	brne .L50
-	ldi r29,0
-.LVL86:
-	ldi r28,0
-.L50:
-	movw r22,r28
-	ldi r24,0
-	ldi r25,lo8(1)
-	call jnb_text_row
-.LVL87:
 .LBB38:
 	ldi r24,lo8(-1)
 	sts hud_score_cache,r24
@@ -53370,12 +53242,6 @@ jnb_network_hud:
 	pop r29
 	pop r28
 	ret
-.LVL93:
-.L57:
-	ldi r28,lo8(__c.2308)
-	ldi r29,hi8(__c.2308)
-.LVL94:
-	rjmp .L49
 .LFE29:
 	.size	jnb_network_hud, .-jnb_network_hud
 	.section	.text.jnb_update_hud,"ax",@progbits
@@ -53480,43 +53346,18 @@ jnb_update_hud:
 	.type	JnbInitGame, @function
 JnbInitGame:
 .LFB32:
-	push r10
-.LCFI11:
-	push r11
-.LCFI12:
-	push r12
-.LCFI13:
-	push r13
-.LCFI14:
-	push r14
-.LCFI15:
-	push r15
-.LCFI16:
 	push r17
-.LCFI17:
 	push r28
-.LCFI18:
 	push r29
-.LCFI19:
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 9 */
-.L__stack_usage = 9
+.L__stack_usage = 3
 	sts jnb_frame_counter,__zero_reg__
 	ldi r24,lo8(-1)
 	sts camera_py,r24
 	sts camera_px,r24
-.LVL122:
-.LBB48:
 	sts hud_score_cache,r24
-.LVL123:
 	sts hud_score_cache+1,r24
-.LVL124:
 	sts hud_score_cache+2,r24
-.LVL125:
 	sts hud_score_cache+3,r24
-.LVL126:
-.LBE48:
 	ldi r24,lo8(15)
 	sts player_enabled,r24
 	lds r25,jnb_un_active
@@ -53531,54 +53372,44 @@ JnbInitGame:
 	ldi r24,lo8(-28)
 	sts teams,r24
 	tst r25
-	brne .+2
-	rjmp .L73
+	breq .L73
 	lds r24,jnb_un_seed
 	tst r24
-	brne .+2
-	rjmp .L74
-	ldi r25,0
-	ori r25,165
+	breq .L74
+	ldi r25,165
 .L70:
 	sts lfsr_seed+1,r25
 	sts lfsr_seed,r24
-.LVL127:
 	ldi r28,lo8(player)
 	ldi r29,hi8(player)
-	ldi r24,lo8(jnb_bot_roam)
-	mov r10,r24
-	ldi r24,hi8(jnb_bot_roam)
-	mov r11,r24
-	ldi r25,lo8(jnb_bot_hold)
-	mov r12,r25
-	ldi r25,hi8(jnb_bot_hold)
-	mov r13,r25
-	ldi r18,lo8(jnb_bot_dist)
-	mov r14,r18
-	ldi r18,hi8(jnb_bot_dist)
-	mov r15,r18
-.LBB49:
 	ldi r17,0
-.LVL128:
 .L71:
-	std Y+3,__zero_reg__
-	std Y+2,__zero_reg__
-	std Y+1,__zero_reg__
-	st Y,__zero_reg__
-	std Y+7,__zero_reg__
-	std Y+6,__zero_reg__
-	std Y+5,__zero_reg__
-	std Y+4,__zero_reg__
-	std Y+8,__zero_reg__
-	std Y+9,__zero_reg__
-	std Y+10,__zero_reg__
-	std Y+11,__zero_reg__
-	movw r30,r10
-	st Z+,__zero_reg__
-	movw r10,r30
-	movw r30,r12
-	st Z+,__zero_reg__
-	movw r12,r30
+	ldi r24,12
+1:	st Y+,__zero_reg__
+	dec r24
+	brne 1b
+	adiw r28,2
+	ldi r30,lo8(jnb_bot_roam)
+	ldi r31,hi8(jnb_bot_roam)
+	add r30,r17
+	adc r31,__zero_reg__
+	st Z,__zero_reg__
+	ldi r30,lo8(jnb_bot_hold)
+	ldi r31,hi8(jnb_bot_hold)
+	add r30,r17
+	adc r31,__zero_reg__
+	st Z,__zero_reg__
+	ldi r30,lo8(jnb_bot_dist)
+	ldi r31,hi8(jnb_bot_dist)
+	add r30,r17
+	adc r31,__zero_reg__
+	ldi r24,lo8(-1)
+	st Z,r24
+	mov r24,r17
+	call choose_spawn
+	inc r17
+	cpi r17,4
+	brne .L71
 	lds r24,lfsr_seed
 	lds r25,lfsr_seed+1
 	ldi r31,61
@@ -53587,34 +53418,13 @@ JnbInitGame:
 	eor r25,r31
 	sts jnb_bot_seed+1,r25
 	sts jnb_bot_seed,r24
-	ldi r24,lo8(-1)
-	movw r30,r14
-	st Z+,r24
-	movw r14,r30
-	mov r24,r17
-	call choose_spawn
-.LVL129:
-	subi r17,lo8(-(1))
-.LVL130:
-	adiw r28,14
-	cpi r17,lo8(4)
-	brne .L71
-.LBE49:
 	ldi r24,lo8(5)
 	sts jnb_spring_frame,r24
 	sts jnb_spring_tick,__zero_reg__
 	call JnbButterflyReset
-/* epilogue start */
 	pop r29
 	pop r28
 	pop r17
-.LVL131:
-	pop r15
-	pop r14
-	pop r13
-	pop r12
-	pop r11
-	pop r10
 	ret
 .L73:
 	ldi r24,lo8(-31)
@@ -53640,33 +53450,16 @@ JnbStepGame:
     ret
 .Lui_step:
 .LFB33:
-	ldi r26,lo8(4)
-	ldi r27,0
-	ldi r30,lo8(gs(1f))
-	ldi r31,hi8(gs(1f))
-	jmp __prologue_saves__+((18 - 2) * 2)
-1:
-.LCFI20:
-/* prologue: function */
-/* frame size = 4 */
-/* stack size = 6 */
-.L__stack_usage = 6
+.L__stack_usage = 0
 	lds r24,jnb_un_stage
-	cpi r24,lo8(5)
-	brlo .+2
-	rjmp .L80
+	cpi r24,lo8(3)
+	brne .L80
 	lds r24,jnb_un_active
 	tst r24
 	breq .L77
-.LBB56:
 	ldi r24,0
 	call ReadJoypad
-.LVL132:
-	movw r22,r28
-	subi r22,-1
-	sbci r23,-1
 	call JnbUzeNet_Field
-.LVL133:
 	tst r24
 	breq .L80
 	rjmp .L83 /* Every online seat displays server state; local play retains bots. */
@@ -53702,12 +53495,7 @@ JnbStepGame:
 .L83:
 	ldi r24,lo8(1)
 .L75:
-/* epilogue start */
-.LBE58:
-.LBE57:
-	adiw r28,4
-	ldi r30, lo8(2)
-	jmp __epilogue_restores__ + ((18 - 2) * 2)
+	ret
 .L77:
 	ldi r24,lo8(14)
 	sts bot_enabled,r24
@@ -53769,18 +53557,18 @@ jnb_prepare_render_state_m18:
 	std Y+4,__zero_reg__
 	std Y+3,__zero_reg__
 .L85:
-	ldd r24,Y+3
-	sts camera_px,r24
-	ldd r24,Y+1
-	sts camera_py,r24
-.LVL144:
+	ldd r6,Y+1
+	ldd r7,Y+2
+	ldd r4,Y+3
+	ldd r5,Y+4
+	sts camera_px,r4
+	sts camera_py,r6
 	ldi r16,lo8(jnb_m18_sprites)
 	ldi r17,hi8(jnb_m18_sprites)
 	ldi r31,lo8(player)
 	mov r14,r31
 	ldi r31,hi8(player)
 	mov r15,r31
-	mov r13,__zero_reg__
 	mov r12,__zero_reg__
 .LVL145:
 .L101:
@@ -53798,10 +53586,7 @@ jnb_prepare_render_state_m18:
 	call hide_player_sprite_m18
 .LVL147:
 .L87:
-	ldi r31,-1
-	sub r12,r31
-	sbc r13,r31
-.LVL148:
+	inc r12
 	subi r16,-16
 	sbci r17,-1
 	ldi r18,14
@@ -53809,7 +53594,6 @@ jnb_prepare_render_state_m18:
 	adc r15,__zero_reg__
 	ldi r24,4
 	cp r12,r24
-	cpc r13,__zero_reg__
 	brne .L101
 /* epilogue start */
 .LBE78:
@@ -53817,98 +53601,54 @@ jnb_prepare_render_state_m18:
 	ldi r30, lo8(18)
 	jmp __epilogue_restores__ + ((18 - 18) * 2)
 .L86:
-.LBB87:
-	ldd r6,Y+1
-	ldd r7,Y+2
-	ldd r4,Y+3
-	ldd r5,Y+4
-.LVL149:
-.LBB79:
-.LBB80:
 	ldi r30,lo8(4)
 	cp r30,r3
 	brsh .L88
 	tst r12
 	breq .L89
-.LVL150:
 .L96:
 	mov r24,r2
 	call hide_player_sprite_m18
-.LVL151:
 	rjmp .L87
-.LVL152:
 .L88:
 	lds r24,player_enabled
-	ldi r25,0
 	mov r0,r12
 	rjmp 2f
-	1:
-	lsr r25
-	ror r24
-	2:
-	dec r0
+1:	lsr r24
+2:	dec r0
 	brpl 1b
 	sbrs r24,0
 	rjmp .L96
-.LVL153:
-.LBB81:
-.LBB82:
 	call GetVsyncCounter
-.LVL154:
-.LBB83:
-.LBB84:
 	movw r30,r14
 	ldd r25,Z+9
 	sbrs r25,2
 	rjmp .L116
-	ldi r18,lo8(1)
-	ldi r19,0
-	ldd r25,Z+13
-	cpi r25,lo8(-2)
-	breq .L92
-	ldi r19,0
-	ldi r18,0
-.L92:
-.LVL155:
-.LBE84:
-.LBE83:
-	or r18,r19
-	brne .L96
+	ldd r18,Z+13
+	cpi r18,lo8(-2)
+	breq .L96
 .L116:
-.LVL156:
-.LBB85:
-.LBB86:
-	movw r30,r14
-	ldd r25,Z+9
 	sbrs r25,7
 	rjmp .L95
-.LVL157:
-.LBE86:
-.LBE85:
-.LBE82:
-.LBE81:
 	sbrc r24,1
 	rjmp .L96
 .L95:
 	movw r30,r14
-	ld r18,Z
-	ldd r19,Z+1
-	ldi r24,6
-	1:
-	asr r19
-	ror r18
-	dec r24
-	brne 1b
-.LVL158:
+	ld r24,Z
+	ldd r25,Z+1
+	rcall .Lshr6
+	movw r18,r24
 	ldd r24,Z+2
 	ldd r25,Z+3
+	rcall .Lshr6
+	rjmp .L102
+.Lshr6:
 	ldi r20,6
-	1:
-	asr r25
+1:	asr r25
 	ror r24
 	dec r20
 	brne 1b
-	rjmp .L102
+	ret
 .LVL159:
 .L98:
 	movw r24,r14
@@ -53920,14 +53660,11 @@ jnb_prepare_render_state_m18:
 	ldi r31,lo8(5)
 	ldi r18,lo8(72)
 	ldi r19,0
-	ldi r24,lo8(-116)
+	ldi r24,lo8(100)
 	ldi r25,0
 	cpse r3,r31
 	rjmp .L102
-	ldi r18,lo8(72)
-	ldi r19,0
-	ldi r24,lo8(124)
-	ldi r25,0
+	ldi r24,lo8(84)
 .LVL162:
 .L102:
 	movw r8,r18
@@ -53955,14 +53692,10 @@ jnb_prepare_render_state_m18:
 	cp r31,r3
 	brsh .L98
 	call GetVsyncCounter
-.LVL165:
-	lsr r25
-	ror r24
-	lsr r25
-	ror r24
+	lsr r24
+	lsr r24
 	andi r24,lo8(3)
 .L99:
-.LVL166:
 	movw r30,r16
 	std Z+1,r9
 	st Z,r8
@@ -53974,23 +53707,18 @@ jnb_prepare_render_state_m18:
 	std Z+6,r25
 	ldi r25,lo8(2)
 	std Z+7,r25
-	ldi r25,0
 	mov r19,r24
 	clr r18
 	subi r18,lo8(-(jnb_m18_player_pixels))
 	sbci r19,hi8(-(jnb_m18_player_pixels))
-	/* Packed logical coordinates use twice the physical array base. */
 	subi r18,lo8(-(jnb_m18_player_pixels))
 	sbci r19,hi8(-(jnb_m18_player_pixels))
 	std Z+9,r19
 	std Z+8,r18
-	ldi r22,5
-	1:
-	lsl r24
-	rol r25
-	dec r22
-	brne 1b
-.LVL167:
+	ldi r22,32
+	mul r24,r22
+	movw r24,r0
+	clr __zero_reg__
 	subi r24,lo8(-(jnb_m18_player_masks))
 	sbci r25,hi8(-(jnb_m18_player_masks))
 	std Z+11,r25
@@ -54028,32 +53756,19 @@ jnb_prepare_render_state_m18:
 	.type	jnb_commit_render_state_m18, @function
 jnb_commit_render_state_m18:
 .LFB35:
-	push r16
-.LCFI22:
-	push r17
-.LCFI23:
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 2 */
-.L__stack_usage = 2
+.L__stack_usage = 0
 	lds r24,jnb_un_stage
 	cpi r24,lo8(3)
-	breq .+2
-	rjmp .L132
+	ldi r24,0
+	breq .L126
+	ldi r24,1
+.L126:
+	lds r25,rcproam_vm+2
+	cp r25,r24
+	breq .L127
 	ldi r22,0
 	ldi r23,0
-	movw r24,r22
-.L126:
-.LVL168:
-	lds r16,rcproam_vm
-	lds r17,rcproam_vm+1
-	lds r18,rcproam_vm+2
-	lds r19,rcproam_vm+3
-	cp r16,r22
-	cpc r17,r23
-	cpc r18,r24
-	cpc r19,r25
-	breq .L127
+	ldi r25,0
 	ldi r18,lo8(33)
 	ldi r19,0
 	ldi r20,lo8(44)
@@ -54069,18 +53784,11 @@ jnb_commit_render_state_m18:
 .LVL170:
 	ldi r24,lo8(-1)
 	sts edge_cache_tx,r24
-	ldi r24,lo8(-1)
-	ldi r25,lo8(-1)
-	sts edge_cache_y+1,r25
+	sts edge_cache_y+1,r24
 	sts edge_cache_y,r24
 .L127:
-	lds r24,rcproam_vm
-	lds r25,rcproam_vm+1
-	lds r26,rcproam_vm+2
-	lds r27,rcproam_vm+3
-	or r24,r25
-	or r24,r26
-	or r24,r27
+	lds r24,rcproam_vm+2
+	tst r24
 	brne .L128
 .LBB92:
 .LBB93:
@@ -54169,18 +53877,7 @@ jnb_commit_render_state_m18:
 	ldi r22,lo8(4)
 	ldi r24,lo8(jnb_m18_sprites)
 	ldi r25,hi8(jnb_m18_sprites)
-	call M18ProcessSprites
-.LVL181:
-/* epilogue start */
-	pop r17
-	pop r16
-	ret
-.L132:
-	ldi r22,0
-	ldi r23,0
-	ldi r24,lo8(1)
-	ldi r25,0
-	rjmp .L126
+	jmp M18ProcessSprites
 .LVL182:
 .L130:
 .LBB97:
@@ -54204,16 +53901,9 @@ jnb_commit_render_state_m18:
 	.type	JnbRenderGame, @function
 JnbRenderGame:
 .LFB36:
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 0 */
 .L__stack_usage = 0
 	call jnb_prepare_render_state_m18
-.LVL185:
-	call jnb_commit_render_state_m18
-.LVL186:
-/* epilogue start */
-	ret
+	jmp jnb_commit_render_state_m18
 .LFE36:
 	.size	JnbRenderGame, .-JnbRenderGame
 	.section	.text.startup.main,"ax",@progbits
@@ -54221,20 +53911,7 @@ JnbRenderGame:
 	.type	main, @function
 main:
 .LFB37:
-	ldi r26,lo8(1)
-	ldi r27,0
-	ldi r30,lo8(gs(1f))
-	ldi r31,hi8(gs(1f))
-	jmp __prologue_saves__+((18 - 3) * 2)
-1:
-.LCFI24:
-/* prologue: function */
-/* frame size = 1 */
-/* stack size = 4 */
-.L__stack_usage = 4
-.LVL187:
-.LBB106:
-.LBB107:
+.L__stack_usage = 0
 	ldi r30,lo8(jnb_release_metadata)
 	ldi r31,hi8(jnb_release_metadata)
 /* #APP */
@@ -54242,14 +53919,7 @@ main:
 	lpm r30, Z
 	
  ;  0 "" 2
-.LVL188:
 /* #NOAPP */
-.LBE107:
-	std Y+1,r30
-	ldd r24,Y+1
-.LBE106:
-.LBB108:
-.LBB109:
 	ldi r24,0
 	call RcProAmVmSetReady
 .LVL189:
@@ -54359,17 +54029,12 @@ main:
 	call M18SetDisplayList
 .LVL204:
 .LBB112:
-	ldi r24,0
+	ldi r24,3
+1:	push r24
 	call hide_player_sprite_m18
-.LVL205:
-	ldi r24,lo8(1)
-	call hide_player_sprite_m18
-.LVL206:
-	ldi r24,lo8(2)
-	call hide_player_sprite_m18
-.LVL207:
-	ldi r24,lo8(3)
-	call hide_player_sprite_m18
+	pop r24
+	dec r24
+	brpl 1b
 .LVL208:
 .LBE112:
 	ldi r22,lo8(4)
@@ -54466,18 +54131,20 @@ __c.2293:
 	.string	"          UZENET"
 	.section	.progmem.data.__c.2298,"a",@progbits
 	.type	__c.2298, @object
-	.size	__c.2298, 19
 __c.2298:
-	.string	" CONNECTING B MENU"
-	.section	.progmem.data.__c.2306,"a",@progbits
-	.type	__c.2306, @object
-	.size	__c.2306, 9
+	.string	"       CONNECTING"
 __c.2306:
-	.string	" JOINING"
-	.section	.progmem.data.__c.2308,"a",@progbits
-	.type	__c.2308, @object
-	.size	__c.2308, 31
+	.string	"        JOINING"
 __c.2308:
-	.string	" LINK ERROR START RETRY B MENU"
+	.string	"       LINK ERROR"
+__c.2309:
+	.string	"        B  MENU"
+__c.2310:
+	.string	"      START  RETRY"
+.Lnet_rows_tbl:
+	.word __c.2298, __c.2309, __c.2291
+	.word __c.2306, __c.2309, __c.2291
+	.word __c.2308, __c.2310, __c.2309
+	.word __c.2289, __c.2293, __c.2291
 	.text
 .Letext0:

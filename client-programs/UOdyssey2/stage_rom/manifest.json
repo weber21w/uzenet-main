@@ -1,0 +1,17 @@
+{
+  "room_rom_id": "UODYSS01",
+  "build": 1,
+  "title": "UOdyssey2",
+  "version": "build 1 (Magnavox Odyssey2 / Videopac G7000 1978 Intel 8048 + 8244 VDC + 3 Built-In Games)",
+  "description": "Full-speed Magnavox Odyssey2 / Philips Videopac G7000 (1978) emulator for Uzebox + UzeNet Coprocessor built 100% on generic primitives (complete Intel 8048 MCS-48 CPU @ 1.79 MHz in vmcc with 64 B IRAM, 128 B ERAM, 1 KiB BIOS, up to 8 KiB banked cartridges, authentic Intel 8244 VDC with 16-color NTSC palette, 9x8 hardware playfield grid + dots, 12 foreground characters + 4 quad characters, 4 custom 8x8/16x16 hardware sprites + $A2 collisions, and $A7-$AA 24-bit shift-register & noise audio @ 15,734 Hz ADPCM4). Ships ready to play with 3 built-in Odyssey2 Intel 8048 games (K.C. Munchkin!, UFO!, Pick Axe Pete!), Clean-Room Open 1978 SELECT GAME BIOS, SD .BIN/.O2/.ROM loading, and [PUBLIC]/[NET2P] on platform odyssey2.",
+  "release_notes": "Build 1: Initial release with complete Intel 8048 (MCS-48) CPU + Intel 8244 VDC (9x8 grid + dots, 12 single + 4 quad chars, 4 sprites + hardware collisions, 24-bit shift-register & noise audio), ~22.6 KiB Arena (zero flash wear, fits 30 KiB ESP8266/ESP32-C3/Web), 3 built-in Odyssey2 games (K.C. Munchkin!, UFO!, Pick Axe Pete!), Clean-Room 1978 SELECT GAME BIOS, SD .BIN/.O2/.ROM support, and UzeNet [PUBLIC]/[NET2P] browser.",
+  "file_name": "UODYSSEY2.UZE",
+  "file_size": 41160,
+  "sha256": "b090560a435c17212b48deca3599a6369bdb5b685038a90cbb3db3da9d6ccb6b",
+  "directory": "uodyssey2-build1",
+  "files": {
+    "README.txt": "028565d6e21126bf90efaa266cab7236da0dba91fb1985e7e43ccbd4a3dcd8d0",
+    "SHA256SUMS.txt": "c54f2533c8b15d4340e5266321200cb1fbff07a73a3723ab6ded1247cf211b91",
+    "UODYSSEY2.UZE": "b090560a435c17212b48deca3599a6369bdb5b685038a90cbb3db3da9d6ccb6b"
+  }
+}

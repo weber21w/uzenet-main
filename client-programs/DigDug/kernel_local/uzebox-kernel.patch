@@ -1,0 +1,93 @@
+--- a/kernel/uzeboxSoundEngineCore.s
++++ b/kernel/uzeboxSoundEngineCore.s
+@@ -65,6 +65,9 @@
+ .endm 
+ 
+ 
++#if CUSTOM_SOUND_MIXER
++	#include CUSTOM_MIXER_FILE
++#else
+ #if SOUND_MIXER == MIXER_TYPE_INLINE
+ 	#include "soundMixerInline.s"
+ #else
+@@ -287,3 +290,5 @@
+ 
+ 
+ 
++
++#endif /* !CUSTOM_SOUND_MIXER */
+--- a/kernel/defines.h
++++ b/kernel/defines.h
+@@ -467,7 +467,13 @@
+ 	#define PATCH_END		0xff
+ 
+ 
+-	#if SOUND_MIXER == MIXER_TYPE_INLINE
++	#if CUSTOM_SOUND_MIXER
++		#define CHANNELS 0
++		#define MIXER_CHAN4_TYPE 1
++		#if !defined(AUDIO_OUT_HSYNC_CYCLES) || !defined(AUDIO_OUT_VSYNC_CYCLES)
++			#error Custom mixers must specify their audio cycle budgets.
++		#endif
++	#elif SOUND_MIXER == MIXER_TYPE_INLINE
+ 		#define WAVE_CHANNELS		3
+ 		#define NOISE_CHANNELS		1
+ 		#define MIXER_CHAN4_TYPE	0
+--- a/kernel/uzeboxCore.c
++++ b/kernel/uzeboxCore.c
+@@ -212,7 +212,7 @@
+ 		mix_bank=0;
+ 	#endif
+ 
+-	#if MIXER_CHAN4_TYPE == 0
++	#if !CUSTOM_SOUND_MIXER && MIXER_CHAN4_TYPE == 0
+ 		//initialize LFSR		
+ 		tr4_barrel_lo=1;
+ 		tr4_barrel_hi=1;		
+@@ -229,9 +229,12 @@
+ 	#endif
+ 
+ 	//silence all sound channels
++	#if !CUSTOM_SOUND_MIXER
+ 	for(i=0;i<CHANNELS;i++){
+ 		mixer.channels.all[i].volume=0;
+ 	}
++
++	#endif
+ 
+ 	//set sync parameters. starts at odd field, in pre-eq pulses, line 1, vsync flag cleared
+ 	sync_phase=0;
+--- a/kernel/videoMode13/videoMode13.c
++++ b/kernel/videoMode13/videoMode13.c
+@@ -355,7 +355,7 @@
+ 
+ 							bt=vram[ramPtr];						
+ 
+-							if( (bt>=128)  && (free_tile_index < RAM_TILES_COUNT) ){
++							if( (bt>=128)  && (free_tile_index < SPRITE_RAM_TILES_COUNT) ){
+ 
+ 								//tile is mapped to flash. Copy it to next free RAM tile.
+ 								//if no ram free ignore tile
+@@ -369,7 +369,7 @@
+ 								free_tile_index++;										
+ 							}
+ 				
+-							if(bt<RAM_TILES_COUNT){				
++							if(bt<SPRITE_RAM_TILES_COUNT){				
+ 								#if EXTENDED_PALETTE == 1
+ 									BlitSpriteExtended(i,bt,(y<<8)+x,(dy<<8)+dx);						
+ 								#else
+--- a/kernel/videoMode13/videoMode13.def.h
++++ b/kernel/videoMode13/videoMode13.def.h
+@@ -149,3 +149,11 @@
+ //rendering phase prolog to restore the
+ //ramtiles indexes
+ #define MAX_RAMTILES 90
++
++// Keep persistent scratch tiles outside the sprite allocator.
++#ifndef SPRITE_RAM_TILES_COUNT
++#define SPRITE_RAM_TILES_COUNT RAM_TILES_COUNT
++#endif
++#if SPRITE_RAM_TILES_COUNT < 0 || SPRITE_RAM_TILES_COUNT > RAM_TILES_COUNT
++#error Invalid sprite RAM tile limit.
++#endif

@@ -33,7 +33,7 @@ void OregonOnlinePort(uint8_t enabled){
 #define NET_PREF 0x6f0u
 static const struct __attribute__((packed)) {
     char magic[8],rom[8];uint32_t build;
-} identity PROGMEM={"UZROMID1","OREGON85",2026122702UL};
+} identity PROGMEM={"UZROMID1","OREGON85",2026122703UL};
 void OregonOnlineStart(void){
     volatile uint8_t keep=pgm_read_byte(identity.magic);(void)keep;
     uint8_t off=ReadEeprom(NET_PREF)=='N' && ReadEeprom(NET_PREF+1)==0 && ReadEeprom(NET_PREF+2)==255;

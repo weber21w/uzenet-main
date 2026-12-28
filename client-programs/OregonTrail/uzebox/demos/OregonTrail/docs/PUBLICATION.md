@@ -1,5 +1,47 @@
 # Oregon Trail release publication
 
+Published2026-12-27: Pass93 build2026122703 is available at the existing destinations:
+
+- Website: https://uzenet.us/downloads/oregontrail-pass93-20261227/
+- Catalog: https://uzenet.us/api/roms/54/download
+- Browser: https://uzenet.us/try/?rom=OREGON85
+- GitHub source: https://github.com/weber21w/uzenet-main/tree/main/client-programs/OregonTrail
+- GitHub release: https://github.com/weber21w/uzenet-main/releases/tag/oregontrail-latest
+
+The391,168-byte single padded OREGON85.UZE has SHA256
+cec7309ddf150c154451d735462ae70046a0e709f0446ba737846a1fd7b4deb1.
+Only this file is required on SD; retain its name. All data/programs are appended
+through dependency=. Repeatable gameplay remains resident.
+
+All four public ROM copies match: website, catalog, GitHub release and GitHub
+source. Both23,819,611-byte source archive downloads have SHA256
+6590b99892bf2d2aadd170f62bd309fe449a40154ae413ac0a5b3f9a21491358.
+The actual distributable archive, extracted into a new directory without object
+files, runs full preflight and builds the exact ROM byte-for-byte. Its release
+checksums pass. It preserves the immutable source snapshot tagged
+oregontrail-pass93-2026122703 at b4620f63d1e6340fc8245408b4e573b1a0ef2cfa;
+post-publication verification metadata is recorded separately on main.
+
+Current checks cover all84,480 source bytes across eleven static information
+pages,1,313 original score cases, all five AVR score pages, both input devices,
+terminal saves/ratings, resident menus/Back and a deliberately corrupted-asset
+fallback. The continuous TAS route reaches Oregon with1,798 points and12
+landmark art/music checks. Its candidate precedes the four-byte menu fallback
+fix; all329,216 appended gameplay/data bytes equal the final release. Both ROM
+hashes and the precise evidence reuse are recorded. Native hint/chapter checks
+pass. Accepted raft/hunt timing is unchanged; physical hardware and exhaustive
+histories remain open.
+
+The web loader selects catalog entry54, fetches current metadata without cache
+and verifies the ROM SHA256. Fresh interactive browser startup is NOT RUN:
+this session has no browser surface. The online trade service retains PID680768
+and zero restarts; no trade database reset or service update occurred. All four
+catalog builds remain, with a mode0600 database backup. The user's existing
+uzenet-main working tree was untouched; publication used an isolated checkout
+and preserved concurrent main-branch changes.
+
+# Historical Pass92 publication
+
 Published2026-12-27: Pass92 build2026122702 is available at the existing three destinations:
 
 - Website: https://uzenet.us/downloads/oregontrail-pass92-20261227/

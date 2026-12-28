@@ -35,9 +35,15 @@ def main():
         assert data[off:off+length]==(ROOT/pck['source']).read_bytes()
         music=ROOT/f'reference/extracted/side{1 if lm<5 else 2}/MS{lm}.BIN'
         assert data[mo:mo+ml]==music.read_bytes(),lm
+    pages=json.loads((ROOT/'data/runtime/menu_pages/manifest.json').read_text())['pages']
+    for page in pages:
+        part=cold['UI_'+page['name'].upper()+'_PCK']
+        raw=colmajor_to_rowmajor(decode_pck(data[part['offset']:part['offset']+part['length']])[0])
+        assert raw==(ROOT/'data/runtime/menu_pages'/(page['name']+'.hgr')).read_bytes()
+        assert hashlib.sha256(raw).hexdigest()==page['hgr_sha256']
     checked=bytearray(data[:cache['preload_bytes']]);checked[12:16]=bytes(4)
     assert fnv1a32(checked)==int(cache['fnv1a32_zeroed_hash_field'],16)
     assert cache['preload_bytes']<=65536 and all(p['offset']+p['length']<=65536 for p in resident.values())
-    report=dict(status='PASS',compression_roundtrips=len(samples),original_hunting_hgr_sha256=hashlib.sha256(original).hexdigest(),original_hunting_hgr_bytes=7680,compressed_instruction_bytes=len(packed),landmark_picture_music_pairs=17,metadata_bytes=len(table),preload_bytes=cache['preload_bytes'],preload_unpadded_bytes=max(p['offset']+p['length']for p in resident.values()),scope='Original static instruction-page bytes, MECC PCK roundtrips and all source picture/music lookup offsets. Rendering, input and gameplay state require separate actual-AVR checks.')
+    report=dict(status='PASS',compression_roundtrips=len(samples),original_hunting_hgr_sha256=hashlib.sha256(original).hexdigest(),original_hunting_hgr_bytes=7680,compressed_instruction_bytes=len(packed),landmark_picture_music_pairs=17,exact_static_menu_pages=len(pages),exact_static_menu_bytes=len(pages)*7680,metadata_bytes=len(table),preload_bytes=cache['preload_bytes'],preload_unpadded_bytes=max(p['offset']+p['length']for p in resident.values()),scope='Original static instruction-page bytes, MECC PCK roundtrips and all source picture/music lookup offsets. Rendering, input and gameplay state require separate actual-AVR checks.')
     (ROOT/'tests/results/presentation_polish_native.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
 if __name__=='__main__':main()

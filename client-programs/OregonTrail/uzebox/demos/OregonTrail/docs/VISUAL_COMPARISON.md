@@ -1,3 +1,12 @@
+# Pass93 update
+
+The historical score comparison below is superseded for quantities, full labels
+and occupation reveal: Pass92 adds original resource/health/cash descriptions;
+Pass93 adds the base-then-multiplied sequence and separate acknowledgments.
+Pass93 also restores every HGR byte of all eleven static Learn/points/occupation
+explanation pages. Other dynamic geometry and progressive print timing remain
+adaptations. See [PRESENTATION_POLISH.md](PRESENTATION_POLISH.md) for scope.
+
 # Apple II / Uzebox visual comparison
 
 This is the historical Pass 90 comparison, before the

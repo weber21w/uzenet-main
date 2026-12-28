@@ -8,6 +8,15 @@ wolf_sprite_cache: .space 128
 wolf_sprite_tags: .space 16
 .section .text.wolf_asset_reads,"ax",@progbits
 .global WolfReadAtlas
+.global WolfAtlasReset
+WolfAtlasReset:
+    ldi r26,lo8(wolf_sprite_tags)
+    ldi r27,hi8(wolf_sprite_tags)
+    ldi r24,16
+1:  st X+,r1
+    dec r24
+    brne 1b
+    ret
 .Lasset_wait:
     lds r24,video_ready
     tst r24

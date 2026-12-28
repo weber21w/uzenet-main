@@ -36,6 +36,7 @@ static void web_endpoint_byte(unsigned b){assert(ne<sizeof(endpoint));endpoint[n
 static void web_unmux_open_js(const char *s){(void)s;}
 static void web_unmux_close_js(void){}
 static void web_ucp_byte(uint8_t v){(void)v;}
+static int web_ucp_probe_byte(uint8_t v){(void)v;return 0;}
 ''' + functions + r'''
 static auint cycle;
 static void send(unsigned b){cycle+=30000;cu_esp_uzebox_write(b,cycle);}

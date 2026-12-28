@@ -4,9 +4,9 @@
   "side": 1,
   "header_size": 512,
   "preload_bytes": 65536,
-  "total_bytes": 173506,
+  "total_bytes": 204536,
   "sectors": 128,
-  "fnv1a32_zeroed_hash_field": "572fa603",
+  "fnv1a32_zeroed_hash_field": "39ee813c",
   "entries": [
     {
       "name": "FIRSTTITLE",
@@ -40,24 +40,24 @@
       "id11": "UZEBLOB    ",
       "flags": 1,
       "offset": 2512,
-      "length": 29610,
+      "length": 29524,
       "source": "runtime/UZEBLOB.BIN",
-      "sha256": "1d6f1c7f8a1ec9c0b104432b2153b8191eed0a0764e97bc3fdb9ea3e139774c3"
+      "sha256": "3f3cc8d741e9ce916ad232f09263754250f59f7933f2a13d8aa526a5473406a0"
     },
     {
       "name": "LMMETA.BIN",
       "id11": "LMMETA.BIN ",
       "flags": 1,
-      "offset": 32122,
+      "offset": 32036,
       "length": 170,
       "source": "sd/LMMETA.BIN",
-      "sha256": "e2c3bf25deb03d0577b1c30315c8cc1903d94782294ce0bd590bde9a271d9c57"
+      "sha256": "56129c8e7eb64e6207382449f3a0d36ce8d5d1b2728bc64c99ad69338087a7e0"
     },
     {
       "name": "EVENTS.IMA",
       "id11": "EVENTS.IMA ",
       "flags": 0,
-      "offset": 32292,
+      "offset": 32206,
       "length": 1021,
       "source": "reference/extracted/side1/EVENTS.IMA",
       "sha256": "30408d05c9eec162b914334db61795e4fdd51e2aae8d60fc28f2ab1f49c61980"
@@ -66,7 +66,7 @@
       "name": "FIRST.IMA",
       "id11": "FIRST.IMA  ",
       "flags": 0,
-      "offset": 33314,
+      "offset": 33228,
       "length": 3597,
       "source": "reference/extracted/side1/FIRST.IMA",
       "sha256": "203a5eabbcd13675e772a4289747e8b077d0471e310efb7875cfe2f7f68f35e2"
@@ -75,7 +75,7 @@
       "name": "HISCORE.SEQ",
       "id11": "HISCORE.SEQ",
       "flags": 0,
-      "offset": 36912,
+      "offset": 36826,
       "length": 512,
       "source": "reference/extracted/side1/HISCORE.SEQ",
       "sha256": "653f5d52c43f82e3bd96cbdf616abbfcf0897250dc780f34ab2656c3d680bcf7"
@@ -84,7 +84,7 @@
       "name": "MECC$$DISK",
       "id11": "MECC$$DISK ",
       "flags": 0,
-      "offset": 37424,
+      "offset": 37338,
       "length": 40,
       "source": "reference/extracted/side1/MECC$$DISK",
       "sha256": "d68ba7e0db09f592e3bfcb2d22a6017c9023a7e2fcec9d902bcd5f65146c83c7"
@@ -93,7 +93,7 @@
       "name": "MS0.BIN",
       "id11": "MS0.BIN    ",
       "flags": 0,
-      "offset": 37464,
+      "offset": 37378,
       "length": 117,
       "source": "reference/extracted/side1/MS0.BIN",
       "sha256": "2cda2ec4328c8d43d4f5133b9ac910e812107711382231249f8bddfb1f7ff2b3"
@@ -102,7 +102,7 @@
       "name": "MS1.BIN",
       "id11": "MS1.BIN    ",
       "flags": 0,
-      "offset": 37582,
+      "offset": 37496,
       "length": 96,
       "source": "reference/extracted/side1/MS1.BIN",
       "sha256": "f68facd4786e43418f63d54bf79934dfa059e5407b14f953bc0551a0afdfaa2a"
@@ -111,7 +111,7 @@
       "name": "MS2.BIN",
       "id11": "MS2.BIN    ",
       "flags": 0,
-      "offset": 37678,
+      "offset": 37592,
       "length": 226,
       "source": "reference/extracted/side1/MS2.BIN",
       "sha256": "26d9b6ea84ef6049f4d5cb46019e9468a5ab3a8991b1b7d2bee5521cf9a7f74d"
@@ -120,7 +120,7 @@
       "name": "MS3.BIN",
       "id11": "MS3.BIN    ",
       "flags": 0,
-      "offset": 37904,
+      "offset": 37818,
       "length": 256,
       "source": "reference/extracted/side1/MS3.BIN",
       "sha256": "949bde27f03f6862a75e336f2c508b6037b71f3443749fe4cbc73995a4b9a265"
@@ -129,7 +129,7 @@
       "name": "MS4.BIN",
       "id11": "MS4.BIN    ",
       "flags": 0,
-      "offset": 38160,
+      "offset": 38074,
       "length": 118,
       "source": "reference/extracted/side1/MS4.BIN",
       "sha256": "8aa13a0d6d49cb4b5279c5e3f30318ef7e7bc11f9a781e09a2e6e86bd16ee758"
@@ -138,7 +138,7 @@
       "name": "OREGON.IMA",
       "id11": "OREGON.IMA ",
       "flags": 0,
-      "offset": 38278,
+      "offset": 38192,
       "length": 1752,
       "source": "reference/extracted/side1/OREGON.IMA",
       "sha256": "5f2cf196d8ab8a0fa16e293d639d6633ef342c79ef4c6c7f86fd6ff1f28f8d36"
@@ -147,7 +147,7 @@
       "name": "OREGON1.SEQ",
       "id11": "OREGON1.SEQ",
       "flags": 0,
-      "offset": 40030,
+      "offset": 39944,
       "length": 3840,
       "source": "reference/extracted/side1/OREGON1.SEQ",
       "sha256": "302997ad27e9685fe1377bdd07356d2dd668ad2cf2b1c6acc994caa1ddf5667a"
@@ -156,7 +156,7 @@
       "name": "PRAIRIE.IMA",
       "id11": "PRAIRIE.IMA",
       "flags": 0,
-      "offset": 43870,
+      "offset": 43784,
       "length": 1411,
       "source": "reference/extracted/side1/PRAIRIE.IMA",
       "sha256": "997547c293fdf0f4306f59c2d11f8cafd37ac4493c94650cf2e2650b3083eea6"
@@ -165,7 +165,7 @@
       "name": "PT.BIN",
       "id11": "PT.BIN     ",
       "flags": 0,
-      "offset": 45282,
+      "offset": 45196,
       "length": 12,
       "source": "reference/extracted/side1/PT.BIN",
       "sha256": "a42cb08c2e300401eb25839514fac5eb538408208e4f34d2225a8b3871e8f66f"
@@ -174,7 +174,7 @@
       "name": "RIVER.IMA",
       "id11": "RIVER.IMA  ",
       "flags": 0,
-      "offset": 45294,
+      "offset": 45208,
       "length": 1022,
       "source": "reference/extracted/side1/RIVER.IMA",
       "sha256": "2f9cd4e1f0e33efab8756656901b208710af53e2a9c6f6eb985674c6113012de"
@@ -183,7 +183,7 @@
       "name": "TOMB.SEQ",
       "id11": "TOMB.SEQ   ",
       "flags": 0,
-      "offset": 46316,
+      "offset": 46230,
       "length": 256,
       "source": "reference/extracted/side1/TOMB.SEQ",
       "sha256": "c5617c889dc26e9074cc573159ac4c8dcb25d2e722bc24bb98818ad5ae16053b"
@@ -192,7 +192,7 @@
       "name": "TS.BIN",
       "id11": "TS.BIN     ",
       "flags": 0,
-      "offset": 46572,
+      "offset": 46486,
       "length": 58,
       "source": "reference/extracted/side1/TS.BIN",
       "sha256": "860b7697ee885bbf314d31a46644eec93baed9348566499877ebec4186f563c5"
@@ -201,7 +201,7 @@
       "name": "TS.PCK",
       "id11": "TS.PCK     ",
       "flags": 0,
-      "offset": 46630,
+      "offset": 46544,
       "length": 3544,
       "source": "reference/extracted/side1/TS.PCK",
       "sha256": "0a6064e75d89ab11fb8f5b976b98dc8b2bc3201be4d4bde714df84da442ae1c9"
@@ -210,7 +210,7 @@
       "name": "VAR.BIN",
       "id11": "VAR.BIN    ",
       "flags": 0,
-      "offset": 50174,
+      "offset": 50088,
       "length": 4516,
       "source": "reference/extracted/side1/VAR.BIN",
       "sha256": "9499fefa1283f15d59ca99cfbb35305224a5a3486de08e2351e3cc815423908e"
@@ -219,7 +219,7 @@
       "name": "OREGON2.SEQ",
       "id11": "OREGON2.SEQ",
       "flags": 0,
-      "offset": 54690,
+      "offset": 54604,
       "length": 9216,
       "source": "reference/extracted/side2/OREGON2.SEQ",
       "sha256": "1fab63e9a8b09d63db13e403df01faed025c0066e366d22586da8fcb06207fce"
@@ -228,7 +228,7 @@
       "name": "MSLATE.BIN",
       "id11": "MSLATE.BIN ",
       "flags": 1,
-      "offset": 63906,
+      "offset": 63820,
       "length": 1600,
       "source": "sd/MSLATE.BIN",
       "sha256": "ddbf5286dbbc22f76aea0a801c86dc816d924b74077c39c355946911aa71acd7"
@@ -243,141 +243,218 @@
       "sha256": "d3b7bedde30922db0abda5504869382e4178b4219c2178a5df27309ac08cb020"
     },
     {
-      "name": "L0.PCK",
+      "name": "UI_LEARN_1_PCK",
       "offset": 73216,
+      "length": 3161,
+      "source": "data/generated/menu_pages/learn_1.pck",
+      "sha256": "c6be1315ee857f897ea0b1610aeb63686dc6ddaea9fda8307752599a0d54f4ed"
+    },
+    {
+      "name": "UI_LEARN_2_PCK",
+      "offset": 76378,
+      "length": 2874,
+      "source": "data/generated/menu_pages/learn_2.pck",
+      "sha256": "323e5207b85ed8344dfc2b2f7e23a774a057527ce351d79de1e328cb2fcefb33"
+    },
+    {
+      "name": "UI_LEARN_3_PCK",
+      "offset": 79252,
+      "length": 2558,
+      "source": "data/generated/menu_pages/learn_3.pck",
+      "sha256": "058db58be27b91087d90ead8e0726e6748b39203b62bf61d0bd3c134c1d5adf6"
+    },
+    {
+      "name": "UI_LEARN_4_PCK",
+      "offset": 81810,
+      "length": 2712,
+      "source": "data/generated/menu_pages/learn_4.pck",
+      "sha256": "10b4537d225afcdb5f425ae856f0cea2186237153a73ed2cc04e5ed551ef762d"
+    },
+    {
+      "name": "UI_LEARN_5_PCK",
+      "offset": 84522,
+      "length": 3257,
+      "source": "data/generated/menu_pages/learn_5.pck",
+      "sha256": "c3c2ae6ce2963d058fcd0d74f5647d800da7387bd3d9395e66f9a29c27f9da18"
+    },
+    {
+      "name": "UI_LEARN_6_PCK",
+      "offset": 87780,
+      "length": 2314,
+      "source": "data/generated/menu_pages/learn_6.pck",
+      "sha256": "75b435e7d781651d55ed241362e5e67c010ec44c70358e5e944a168aa97561ae"
+    },
+    {
+      "name": "UI_LEARN_7_PCK",
+      "offset": 90094,
+      "length": 2206,
+      "source": "data/generated/menu_pages/learn_7.pck",
+      "sha256": "e19463d0a9c3e9ce8c4667b7e55f9889981b604d4931e09891563a803907759e"
+    },
+    {
+      "name": "UI_POINTS_HEALTH_PCK",
+      "offset": 92300,
+      "length": 2670,
+      "source": "data/generated/menu_pages/points_health.pck",
+      "sha256": "a49bd8229cc9a549a12357de1232af9c94766795175659d21749bbeb916115f9"
+    },
+    {
+      "name": "UI_POINTS_RESOURCES_PCK",
+      "offset": 94970,
+      "length": 2878,
+      "source": "data/generated/menu_pages/points_resources.pck",
+      "sha256": "3819dc0039c08c60959ec9c0f118008b8b162c2edace16b9a4eb92b43906fe4a"
+    },
+    {
+      "name": "UI_POINTS_OCCUPATION_PCK",
+      "offset": 97848,
+      "length": 3065,
+      "source": "data/generated/menu_pages/points_occupation.pck",
+      "sha256": "9d555e54c573dba9815b4a3fe181ced783e89c32dfb73d7f8bedc3e03216ba77"
+    },
+    {
+      "name": "UI_OCCUPATION_INFO_PCK",
+      "offset": 100914,
+      "length": 3332,
+      "source": "data/generated/menu_pages/occupation_info.pck",
+      "sha256": "78ca65ed2a330e623d75982e14e7e1c4fa0949b4f610dae94b71e95ab9ebe596"
+    },
+    {
+      "name": "L0.PCK",
+      "offset": 104246,
       "length": 3846,
       "source": "reference/extracted/side1/L0.PCK",
       "sha256": "d316603b664c75154ad9e0a7073b3217c255567a6f94228f9420092e5dadd90c"
     },
     {
       "name": "L1.PCK",
-      "offset": 77062,
+      "offset": 108092,
       "length": 5322,
       "source": "reference/extracted/side1/L1.PCK",
       "sha256": "2af6227f9fec3ccbc2bd4f9e13d78c36c70ec9e1f6dca81d401bf32dcf5241a6"
     },
     {
       "name": "L2.PCK",
-      "offset": 82384,
+      "offset": 113414,
       "length": 3432,
       "source": "reference/extracted/side1/L2.PCK",
       "sha256": "b680e54aec5f1c9933becad7ccf4b5866217cb83fcfb21cc4df78eb257f2c771"
     },
     {
       "name": "L3.PCK",
-      "offset": 85816,
+      "offset": 116846,
       "length": 4301,
       "source": "reference/extracted/side1/L3.PCK",
       "sha256": "1f9ab09361d9c335d82e09fe1be3dc62f1c632edabaf8a364a1cd5f016893dc7"
     },
     {
       "name": "L4.PCK",
-      "offset": 90118,
+      "offset": 121148,
       "length": 3854,
       "source": "reference/extracted/side1/L4.PCK",
       "sha256": "7f628d025fffeabfd251604309d57233002a82f919b8f825c76fe0f73bc09591"
     },
     {
       "name": "M0.PCK",
-      "offset": 93972,
+      "offset": 125002,
       "length": 3140,
       "source": "reference/extracted/side1/M0.PCK",
       "sha256": "3da9f42b10307c2a965d28b1cf4c14e47ab9d54309e7adb85c198abb2ec25c53"
     },
     {
       "name": "L5.PCK",
-      "offset": 97112,
+      "offset": 128142,
       "length": 3255,
       "source": "reference/extracted/side2/L5.PCK",
       "sha256": "703c865bdc2f6be418d898421c781ef38f95e856445396c20ef9396179e28eaf"
     },
     {
       "name": "L6.PCK",
-      "offset": 100368,
+      "offset": 131398,
       "length": 4379,
       "source": "reference/extracted/side2/L6.PCK",
       "sha256": "4d08715e5f0e8e22fe8fb049599b2086804458ba9c8afd41a0e9a3098845885c"
     },
     {
       "name": "L7.PCK",
-      "offset": 104748,
+      "offset": 135778,
       "length": 4074,
       "source": "reference/extracted/side2/L7.PCK",
       "sha256": "d7a4341761d509230dc79a29eea340e6ab426b68a9664ef2cd9e54bc45099c32"
     },
     {
       "name": "L8.PCK",
-      "offset": 108822,
+      "offset": 139852,
       "length": 3579,
       "source": "reference/extracted/side2/L8.PCK",
       "sha256": "97102aa78bfdb5831c7fb2a5c41381936d72e749a87293a9f2be98a23e13a37d"
     },
     {
       "name": "L9.PCK",
-      "offset": 112402,
+      "offset": 143432,
       "length": 4135,
       "source": "reference/extracted/side2/L9.PCK",
       "sha256": "15cd733b93e46a218d087e7f77261d94bbfbe81c6c9e312be5a1ebe4a35d6de2"
     },
     {
       "name": "L10.PCK",
-      "offset": 116538,
+      "offset": 147568,
       "length": 4025,
       "source": "reference/extracted/side2/L10.PCK",
       "sha256": "21bbb87510782a54e8a7725efc843dd6a0a98750274ba8629908eb23a002f150"
     },
     {
       "name": "L11.PCK",
-      "offset": 120564,
+      "offset": 151594,
       "length": 2512,
       "source": "reference/extracted/side2/L11.PCK",
       "sha256": "912a74a167a15a8806545b4b67b4d64300b612bf2bb6e5ccd630a810f962c552"
     },
     {
       "name": "L12.PCK",
-      "offset": 123076,
+      "offset": 154106,
       "length": 4171,
       "source": "reference/extracted/side2/L12.PCK",
       "sha256": "0e0ccaa63b05db3920a63535e2b730fb3d9d608e876b8baafa5ac43d1c29aa1c"
     },
     {
       "name": "L13.PCK",
-      "offset": 127248,
+      "offset": 158278,
       "length": 3258,
       "source": "reference/extracted/side2/L13.PCK",
       "sha256": "84317286acecdcd906f3d04751171a3bdaff4be61757f2699eb7a0d03d1124d0"
     },
     {
       "name": "L14.PCK",
-      "offset": 130506,
+      "offset": 161536,
       "length": 5091,
       "source": "reference/extracted/side2/L14.PCK",
       "sha256": "508fd55a224c915bc3cb4c44f34b5f72d7511dfecca30e95d9e53e575015c275"
     },
     {
       "name": "L15.PCK",
-      "offset": 135598,
+      "offset": 166628,
       "length": 3909,
       "source": "reference/extracted/side2/L15.PCK",
       "sha256": "9b4ff75f9e9b8f29c1cf5b23646d80e2795aef4693b518c1dafa9d0a25bbafbb"
     },
     {
       "name": "L16.PCK",
-      "offset": 139508,
+      "offset": 170538,
       "length": 4746,
       "source": "reference/extracted/side2/L16.PCK",
       "sha256": "8079deaa783426dfab4905018988721f25c84f8a38b87758f30f410c7efa63a0"
     },
     {
       "name": "L17.PCK",
-      "offset": 144254,
+      "offset": 175284,
       "length": 5165,
       "source": "reference/extracted/side2/L17.PCK",
       "sha256": "3857e0d531d376734f5dc5a5bc9ef410859bcd9d2e476d7cf1307bb55beb1308"
     },
     {
       "name": "RAFT.BIN",
-      "offset": 149420,
+      "offset": 180450,
       "length": 24086,
       "source": "data/generated/raft/RAFT.BIN",
       "sha256": "5cc530f1577adee1d979d019bcef45faa29338deb193ab51840fdb8fb02b7571"

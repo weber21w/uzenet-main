@@ -35,7 +35,11 @@ JnbUiControl:                 /* pressed=24, held=22; caller owns loading gate *
 .Luc_selected:
     sbrc r24,4
     ldi r18,1
+    sbrc r24,6
+    ldi r18,1
     sbrc r24,5
+    ldi r18,2
+    sbrc r24,7
     ldi r18,2
     sbrc r24,3
     rjmp .Luc_close

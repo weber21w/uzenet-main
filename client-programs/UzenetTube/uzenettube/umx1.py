@@ -136,6 +136,13 @@ class UmxPeer:
         if not hmac.compare_digest(expected, wire[UMX_HDR_SIZE + plen :]):
             return None
 
+        # An authenticated UMX_HELLO starts a fresh session epoch (e.g. Uzebox reboot/reconnect).
+        if ptype == UMX_HELLO:
+            self.tx_seq = 0
+            self.rx_contig = 0
+            self.replay_high = 0
+            self.replay_bits = 0
+
         if not self._check_replay(seq):
             return None
 

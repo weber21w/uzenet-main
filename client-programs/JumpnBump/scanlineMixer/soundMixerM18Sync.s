@@ -78,68 +78,32 @@ update_sound:
 #if UART
 	lds   r16,      _SFR_MEM_ADDR(UCSR0A)	;2
 	sbrs  r16,      RXC0			;3/4 Rx Data in?
-	rjmp  .Ljnb_uart_tx_check			;5 No? See if we can Tx
-	rjmp  .Ljnb_uart_rx_in			;6 Yes? Skip Tx to keep up with Rx
+	rjmp  .Ljnb_uart_tx_check		;5 No? See if we can Tx
+	in    r16,      _SFR_IO_ADDR(GPIOR2)	;5 Bit0=1 -> HSync UART RX active
+	sbrs  r16,      0			;6/7
+	rjmp  .Ljnb_uart_rx_skip		;8 Direct high-baud mode owns UDR0
 
-.Ljnb_uart_rx_in:					;6
-	lds   r18,uart_rx_head
-	mov   ZL,r18
-	ldi   ZH,0
-	subi  ZL,lo8(-(uart_rx_buf))
-	sbci  ZH,hi8(-(uart_rx_buf))
-	inc   r18				;13
-	andi  r18,   (UART_RX_BUFFER_SIZE - 1)	;14 Wrap
+.Ljnb_uart_rx_in:				;7
+	lds   r18,uart_rx_head			;9
+	mov   ZL,r18				;10
+	ldi   ZH,0				;11
+	subi  ZL,lo8(-(uart_rx_buf))		;12
+	sbci  ZH,hi8(-(uart_rx_buf))		;13
+	inc   r18				;14
+	andi  r18,   (UART_RX_BUFFER_SIZE - 1)	;15 Wrap
 
-	lds   r16,    _SFR_MEM_ADDR(UDR0)	;16
-	st    Z,     r16				;18
-	sts   uart_rx_head, r18			;20
+	lds   r16,    _SFR_MEM_ADDR(UDR0)	;17
+	st    Z,     r16			;19
+	sts   uart_rx_head, r18			;21
     /* Stop the sender inside HSync, before foreground can run again. Leave
-     * fifteen free slots for the 12-byte PA7 batch cap (tail 13) + hardware 2.
-     * Both branches take ten cycles; foreground um_flow resumes reception. */
-    lds r16,uart_rx_tail
-    sub r16,r18
-    andi r16,(UART_RX_BUFFER_SIZE-1)
-    cpi r16,17
-    brsh .Ljnb_uart_rx_room
-    cbi _SFR_IO_ADDR(DDRA),7
-    rjmp .Ljnb_uart_end
-.Ljnb_uart_rx_room:
-    nop
-    rjmp .Ljnb_uart_end
-
-.Ljnb_uart_tx_check:					;5
-	; The audio multiply leaves r1 nonzero. Do not use it as a zero register.
-	; Same six-cycle pointer calculation as the vsync mixer, even across pages.
-	lds   r18,   uart_tx_tail		;7
-	mov   ZL,    r18			;8
-	ldi   ZH,    0			;9
-	subi  ZL,    lo8(-(uart_tx_buf))	;10
-	sbci  ZH,    hi8(-(uart_tx_buf))	;11
-
-	lds   r16,    _SFR_MEM_ADDR(UCSR0A)	;13
-
-	lds   r17,    uart_tx_head		;15
-	cp    r17,    r18     			;16 Is there any data in the buffer to send?
-	sbrs  r16,    UDRE0			;17/18 Data can be sent?
-	rjmp  .Ljnb_uart_tx_wt			;19
-	brne  .Ljnb_uart_tx_out			;20
-
-.Ljnb_uart_tx_wt:					;19
-	nop					;20
-	lpm   ZL,    Z				;23
-	lpm   ZL,    Z				;26
-	rjmp  .Ljnb_uart_tx_pad
-
-.Ljnb_uart_tx_out:					;20
-	ld    r16,    Z				;22
-	sts   _SFR_MEM_ADDR(UDR0), r16		;24
-	inc   r18				;25
-	andi  r18,   (UART_TX_BUFFER_SIZE - 1)	;26 Wrap
-	sts   uart_tx_tail, r18			;28
-
-.Ljnb_uart_tx_pad:
-    nop
-    nop
+     * fifteen free slots for the 12-byte PA7 batch cap (tail 13) + hardware 2. */
+    lds r16,uart_rx_tail			;23
+    sub r16,r18					;24
+    andi r16,(UART_RX_BUFFER_SIZE-1)		;25
+    cpi r16,17					;26
+    brsh .Ljnb_uart_rx_room			;27(lo)/28(sh)
+    cbi _SFR_IO_ADDR(DDRA),7			;29
+    nop						;30
 .Ljnb_uart_end:					;30
 #if !JNB_AUDIO
     ldi r17,3
@@ -182,12 +146,57 @@ update_sound:
     sbrc ZL,0
     sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
     sbrs ZL,0
-    rjmp .+2
+#if JNB_AUDIO
+    rjmp jnb_audio_tick
+#else
+    rjmp .Ljnb_no_audio_tick
+#endif
     ret
+
+#if UART
+.Ljnb_uart_rx_skip:				;8
+	ldi   r17,   6				;9
+1:	dec   r17				;9 + 6*3 - 1 = 26
+	brne  1b
+	nop					;27
+	nop					;28
+.Ljnb_uart_rx_room:				;28
+	rjmp  .Ljnb_uart_end			;30
+
+.Ljnb_uart_tx_check:				;5
+	lds   r18,   uart_tx_tail		;7
+	mov   ZL,    r18			;8
+	ldi   ZH,    0				;9
+	subi  ZL,    lo8(-(uart_tx_buf))	;10
+	sbci  ZH,    hi8(-(uart_tx_buf))	;11
+	lds   r16,   _SFR_MEM_ADDR(UCSR0A)	;13
+	lds   r17,   uart_tx_head		;15
+	cp    r17,   r18			;16
+	sbrs  r16,   UDRE0			;17/18
+	rjmp  .Ljnb_uart_tx_wt			;19
+	brne  .Ljnb_uart_tx_out			;20
+
+.Ljnb_uart_tx_wt:				;19
+	nop					;20
+	lpm   ZL,    Z				;23
+	lpm   ZL,    Z				;26
+	nop					;27
+	nop					;28
+	rjmp  .Ljnb_uart_end			;30
+
+.Ljnb_uart_tx_out:				;20
+	ld    r16,   Z				;22
+	sts   _SFR_MEM_ADDR(UDR0), r16		;24
+	inc   r18				;25
+	andi  r18,   (UART_TX_BUFFER_SIZE - 1)	;26
+	sts   uart_tx_tail, r18			;28
+	rjmp  .Ljnb_uart_end			;30
+#endif
 
 #if JNB_AUDIO
 #include "jnbAudioTick.inc"
 #else
+.Ljnb_no_audio_tick:
     ldi ZH,20
 2:  dec ZH
     brne 2b

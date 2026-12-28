@@ -46,11 +46,18 @@
 #define COPROC_FLAG_NO_ACK           (1u << 0)
 #define COPROC_FLAG_NO_CRC           (1u << 2)
 #define COPROC_CMD_PING              0x01u
-#define COPROC_CMD_SET_BAUD          0x14u
 #define COPROC_RSP_PONG              0x81u
+#endif
+#ifndef COPROC_RSP_ERROR
 #define COPROC_RSP_ERROR             0xFEu
+#endif
+#ifndef COPROC_ERR_ARENA_OOM
 #define COPROC_ERR_ARENA_OOM         0x04u
+#endif
+#ifndef COPROC_OPEN_FLAG_BORROW_NET
 #define COPROC_OPEN_FLAG_BORROW_NET  (1u << 0)
+#endif
+#ifndef COPROC_OPEN_FLAG_ARENA_RANGE
 #define COPROC_OPEN_FLAG_ARENA_RANGE (1u << 1)
 #define COPROC_OPEN_FLAG_AUTO_BORROW (1u << 2)
 #define COPROC_OPEN_FLAG_SHORT_ACK   (1u << 3)
@@ -209,68 +216,29 @@ static uint8_t ucp_boot_open_raw(uint32_t baud, uint16_t ubrr, uint8_t u2x,
     frame[14] = ucp_boot_crc8(frame, 14u);
 
     uint8_t rc = UCP_BOOT_NO_COPROC;
-    uint8_t used_long_pong = 0u;
     for (uint8_t attempt = 0u; attempt < 3u; attempt++) {
         while (UCSR0A & _BV(RXC0)) { (void)UDR0; }
         for (uint8_t i = 0u; i < 15u; i++) ucp_boot_tx_u8(frame[i]);
 
         uint8_t b = 0u;
-        uint8_t sync = 0u;
+        uint8_t synced = 0u;
         for (uint8_t scan = 0u; scan < 24u; scan++) {
             if (!ucp_boot_rx_u8(&b, 80u)) break;
-            if (b == COPROC_SYNC_SHORT || b == COPROC_SYNC_MAGIC) { sync = b; break; }
+            if (b == COPROC_SYNC_SHORT) { synced = 1u; break; }
         }
-        if (!sync) continue;
+        if (!synced) continue;
 
-        if (sync == COPROC_SYNC_SHORT) {
-            uint8_t op = 0u, len = 0u;
-            if (!ucp_boot_rx_u8(&op, 15u) || !ucp_boot_rx_u8(&len, 15u)) continue;
-            if (op == COPROC_RSP_PONG && len == 0u) {
-                rc = UCP_BOOT_OK;
-                break;
-            }
-            if (op == COPROC_RSP_ERROR && len == 1u) {
-                uint8_t err = 0u;
-                (void)ucp_boot_rx_u8(&err, 15u);
-                rc = (err == COPROC_ERR_ARENA_OOM) ? UCP_BOOT_ARENA_OOM : UCP_BOOT_NO_COPROC;
-                break;
-            }
-        } else {
-            /* Compatibility with v1 binary-open hosts (e.g. web emulator WASM)
-             * that reply with a full 0xA5 long PONG instead of 3B SHORT_ACK. */
-            uint8_t op = 0u, seq = 0u, fl = 0u, lo = 0u, hi = 0u;
-            if (!ucp_boot_rx_u8(&op, 15u) || !ucp_boot_rx_u8(&seq, 15u) ||
-                !ucp_boot_rx_u8(&fl, 15u) || !ucp_boot_rx_u8(&lo, 15u) ||
-                !ucp_boot_rx_u8(&hi, 15u)) continue;
-            uint16_t plen = (uint16_t)lo | ((uint16_t)hi << 8);
-            uint8_t first_b = 0u;
-            uint8_t raw[20];
-            uint8_t ok = 1u;
-            for (uint16_t i = 0u; i < plen; i++) {
-                uint8_t d = 0u;
-                if (!ucp_boot_rx_u8(&d, 15u)) { ok = 0u; break; }
-                if (i == 0u) first_b = d;
-                if (i < 20u) raw[i] = d;
-            }
-            if (!ok) continue;
-            if (!(fl & COPROC_FLAG_NO_CRC)) {
-                uint8_t crc = 0u;
-                (void)ucp_boot_rx_u8(&crc, 15u);
-            }
-            if (op == COPROC_RSP_PONG) {
-                if (pong_out && plen >= 20u) {
-                    uint8_t *dst = (uint8_t *)pong_out;
-                    for (uint8_t i = 0u; i < 20u; i++) dst[i] = raw[i];
-                }
-                used_long_pong = 1u;
-                rc = UCP_BOOT_OK;
-                break;
-            }
-            if (op == COPROC_RSP_ERROR) {
-                rc = (plen >= 1u && first_b == COPROC_ERR_ARENA_OOM)
-                         ? UCP_BOOT_ARENA_OOM : UCP_BOOT_NO_COPROC;
-                break;
-            }
+        uint8_t op = 0u, len = 0u;
+        if (!ucp_boot_rx_u8(&op, 15u) || !ucp_boot_rx_u8(&len, 15u)) continue;
+        if (op == COPROC_RSP_PONG && len == 0u) {
+            rc = UCP_BOOT_OK;
+            break;
+        }
+        if (op == COPROC_RSP_ERROR && len == 1u) {
+            uint8_t err = 0u;
+            (void)ucp_boot_rx_u8(&err, 15u);
+            rc = (err == COPROC_ERR_ARENA_OOM) ? UCP_BOOT_ARENA_OOM : UCP_BOOT_NO_COPROC;
+            break;
         }
     }
 
@@ -280,23 +248,6 @@ static uint8_t ucp_boot_open_raw(uint32_t baud, uint16_t ubrr, uint8_t u2x,
     }
 
     if (baud > 0UL) {
-        if (used_long_pong) {
-            /* v1 binary-open hosts do not switch baud inside PING; send SET_BAUD. */
-            uint8_t sb[8] = {
-                (uint8_t)(baud & 0xFFu), (uint8_t)((baud >> 8) & 0xFFu),
-                (uint8_t)((baud >> 16) & 0xFFu), (uint8_t)((baud >> 24) & 0xFFu),
-                0u, 0u, 0u, 0u
-            };
-            ucp_boot_tx_u8(COPROC_SYNC_MAGIC);
-            ucp_boot_tx_u8(COPROC_CMD_SET_BAUD);
-            ucp_boot_tx_u8(2u);
-            ucp_boot_tx_u8((uint8_t)(COPROC_FLAG_NO_ACK | COPROC_FLAG_NO_CRC));
-            ucp_boot_tx_u8(8u);
-            ucp_boot_tx_u8(0u);
-            for (uint8_t i = 0u; i < 8u; i++) ucp_boot_tx_u8(sb[i]);
-            while (!(UCSR0A & _BV(UDRE0))) {}
-            _delay_ms(6);
-        }
         ucp_boot_set_uart(ubrr, u2x);
         _delay_ms(3); /* clear ESP8266 2 ms shift-register drain + baud switch */
     }

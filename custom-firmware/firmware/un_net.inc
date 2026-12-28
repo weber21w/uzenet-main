@@ -253,8 +253,16 @@ static bool un_net_tap(uint8_t byte) {
     return true;
 }
 uint8_t ue_scores(const uint8_t *p,uint8_t n,uint32_t now,uint8_t out[22]){
-    if(n && (p[0]==USCORE_SUBMIT || p[0]==USCORE_TOP || (p[0]&USCORE_SUBMIT24)) && (!un_transparent || un_io_failed)){
-        out[0]=USCORE_ERROR;return 1;
+    if(n){
+        uint8_t op=(p[0]&USCORE_SUBMIT24)?p[0]:(uint8_t)(p[0]&(uint8_t)~USCORE_WAIT);
+        if((op==USCORE_SUBMIT || op==USCORE_TOP || (op&USCORE_SUBMIT24)) && (!un_transparent || un_io_failed)){
+#ifdef CONFIG_UN_DEFERRED_LINK
+            if(!un_io_failed && !(p[0]&USCORE_SUBMIT24) && (p[0]&USCORE_WAIT) && un_link_connecting()){
+                out[0]=USCORE_PENDING;return 1;
+            }
+#endif
+            out[0]=USCORE_ERROR;return 1;
+        }
     }
     if(un_cancelling==3)un_cancelling=0;
     return uscores_command(&un_scores,p,n,now,out);

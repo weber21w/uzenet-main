@@ -36,6 +36,7 @@ typedef struct OregonInputEvent{
 #define startup_sound_on (oregon_party.sound)
 static void enter_raft_stage(void);
 static void draw_ui_line_set(uint16_t rel);
+static uint8_t draw_cold_pck(uint32_t dependency_offset,uint16_t length);
 
 /* KeyboardPoll() runs once per field from the post-vsync callback.  This is
  * the timing model required by the stock Uzebox keyboard driver; consuming
@@ -306,65 +307,34 @@ static void show_options(uint8_t *sound_on){
     }
 }
 
-static void build_learn_page_1(void){
+static void build_menu_information(uint8_t page){
+    static const struct {uint32_t offset;uint16_t length,fallback;} pages[] PROGMEM={
+        {OTDEP_UI_LEARN_1_PCK_OFFSET,OTDEP_UI_LEARN_1_PCK_LENGTH,OTBLOB_UI_LINES_COMMANDS_49FDBC91F3_OFFSET},
+        {OTDEP_UI_LEARN_2_PCK_OFFSET,OTDEP_UI_LEARN_2_PCK_LENGTH,OTBLOB_UI_LINES_COMMANDS_52159EEBEA_OFFSET},
+        {OTDEP_UI_LEARN_3_PCK_OFFSET,OTDEP_UI_LEARN_3_PCK_LENGTH,OTBLOB_UI_LINES_COMMANDS_6ABFD8E9E0_OFFSET},
+        {OTDEP_UI_LEARN_4_PCK_OFFSET,OTDEP_UI_LEARN_4_PCK_LENGTH,OTBLOB_UI_LINES_COMMANDS_377FF953E6_OFFSET},
+        {OTDEP_UI_LEARN_5_PCK_OFFSET,OTDEP_UI_LEARN_5_PCK_LENGTH,OTBLOB_UI_LINES_COMMANDS_9F13A200F3_OFFSET},
+        {OTDEP_UI_LEARN_6_PCK_OFFSET,OTDEP_UI_LEARN_6_PCK_LENGTH,OTBLOB_UI_LINES_COMMANDS_65D872E6C5_OFFSET},
+        {OTDEP_UI_LEARN_7_PCK_OFFSET,OTDEP_UI_LEARN_7_PCK_LENGTH,OTBLOB_UI_LINES_COMMANDS_8CD7F57655_OFFSET},
+        {OTDEP_UI_POINTS_HEALTH_PCK_OFFSET,OTDEP_UI_POINTS_HEALTH_PCK_LENGTH,OTBLOB_UI_LINES_COMMANDS_952F9525E5_OFFSET},
+        {OTDEP_UI_POINTS_RESOURCES_PCK_OFFSET,OTDEP_UI_POINTS_RESOURCES_PCK_LENGTH,OTBLOB_UI_LINES_COMMANDS_1E139A8942_OFFSET},
+        {OTDEP_UI_POINTS_OCCUPATION_PCK_OFFSET,OTDEP_UI_POINTS_OCCUPATION_PCK_LENGTH,OTBLOB_UI_LINES_COMMANDS_49C665E590_OFFSET},
+        {OTDEP_UI_OCCUPATION_INFO_PCK_OFFSET,OTDEP_UI_OCCUPATION_INFO_PCK_LENGTH,OTBLOB_UI_LINES_OCC_DIFF_OFFSET},
+    };
     begin_rebuild();
-    draw_ui_line_set(OTBLOB_UI_LINES_COMMANDS_49FDBC91F3_OFFSET);
-    end_rebuild();
-}
-
-static void build_learn_page_2(void){
-    begin_rebuild();
-    draw_ui_line_set(OTBLOB_UI_LINES_COMMANDS_52159EEBEA_OFFSET);
-    /* MENU line 7015.  This page is laid out from the user's capture so the
-     * visible wrapping matches the original Apple-II presentation closely. */
-    OregonUiDrawFlourish(164);
-    page_footer();
-    end_rebuild();
-}
-
-static void build_learn_page_3(void){
-    begin_rebuild();
-    draw_ui_line_set(OTBLOB_UI_LINES_COMMANDS_6ABFD8E9E0_OFFSET);
-    end_rebuild();
-}
-
-static void build_learn_page_4(void){
-    begin_rebuild();
-    draw_ui_line_set(OTBLOB_UI_LINES_COMMANDS_377FF953E6_OFFSET);
-    end_rebuild();
-}
-
-static void build_learn_page_5(void){
-    begin_rebuild();
-    draw_ui_line_set(OTBLOB_UI_LINES_COMMANDS_9F13A200F3_OFFSET);
-    end_rebuild();
-}
-
-static void fill_color_box(uint8_t bx, uint8_t y, uint8_t phase, uint8_t odd_color){
-    /* MENU7410: HCOLOR5/1/6/2, without a white outline. Seven-bit
-     * HGR bytes alternate parity; bit7 selects orange/blue vs green/violet. */
-    for(uint8_t i=0;i<7u;i++){
-        uint8_t raw=((bx+i)&1u)^odd_color ? 0x2au:0x55u;
-        OregonUiFillByteRect(bx+i,y,1u,30u,raw|(phase?128u:0u));
+    if(!draw_cold_pck(pgm_read_dword(&pages[page].offset),pgm_read_word(&pages[page].length))){
+        OregonUiClear();
+        draw_ui_line_set(pgm_read_word(&pages[page].fallback));
     }
-}
-
-static void build_learn_page_6(void){
-    begin_rebuild();
-    draw_ui_line_set(OTBLOB_UI_LINES_COMMANDS_65D872E6C5_OFFSET);
-    fill_color_box(4,114,1,1);   /* orange-ish */
-    fill_color_box(13,114,0,1);  /* green */
-    fill_color_box(22,114,1,0);  /* blue */
-    fill_color_box(31,114,0,0);  /* violet */
-    page_footer();
     end_rebuild();
 }
-
-static void build_learn_page_7(void){
-    begin_rebuild();
-    draw_ui_line_set(OTBLOB_UI_LINES_COMMANDS_8CD7F57655_OFFSET);
-    end_rebuild();
-}
+static void build_learn_page_1(void){build_menu_information(0u);}
+static void build_learn_page_2(void){build_menu_information(1u);}
+static void build_learn_page_3(void){build_menu_information(2u);}
+static void build_learn_page_4(void){build_menu_information(3u);}
+static void build_learn_page_5(void){build_menu_information(4u);}
+static void build_learn_page_6(void){build_menu_information(5u);}
+static void build_learn_page_7(void){build_menu_information(6u);}
 
 static void show_learn(void){
     build_learn_page_1(); if(!page_continue_or_back()) return;
@@ -442,7 +412,6 @@ static uint8_t draw_cached_pck(uint16_t offset,uint16_t length){
     return 0;
 }
 
-static uint8_t draw_cold_pck(uint32_t dependency_offset,uint16_t length);
 
 static void draw_l0_background(void){
     if(!draw_cold_pck(OTDEP_L0_PCK_OFFSET,OTDEP_L0_PCK_LENGTH)) OregonUiClear();
@@ -739,37 +708,9 @@ static uint8_t top_ten_yesno_prompt(void){
     }
 }
 
-static void build_points_page_1(void){
-    begin_rebuild();
-    OregonUiClear();
-
-    /* MENU 2200-2210, matched to the captured Apple-II screen. */
-
-    /* MENU2207: white-filled inverse headings, not black dialog interiors. */
-    OregonUiFillByteRect(1,81,11,22,0x7f);
-    OregonUiFillByteRect(21,81,13,22,0x7f);
-    draw_ui_line_set(OTBLOB_UI_LINES_COMMANDS_952F9525E5_OFFSET);
-    end_rebuild();
-}
-
-static void build_points_page_2(void){
-    begin_rebuild();
-    OregonUiClear();
-
-    /* MENU 2220-2225.  The title remains conceptually the same section title
-     * while the text/table area is cleared for the resources page. */
-
-    OregonUiFillByteRect(1,65,15,22,0x7f);
-    OregonUiFillByteRect(23,65,13,22,0x7f);
-    draw_ui_line_set(OTBLOB_UI_LINES_COMMANDS_1E139A8942_OFFSET);
-    end_rebuild();
-}
-
-static void build_points_page_3(void){
-    begin_rebuild();
-    draw_ui_line_set(OTBLOB_UI_LINES_COMMANDS_49C665E590_OFFSET);
-    end_rebuild();
-}
+static void build_points_page_1(void){build_menu_information(7u);}
+static void build_points_page_2(void){build_menu_information(8u);}
+static void build_points_page_3(void){build_menu_information(9u);}
 
 static void show_points_earned(void){
     build_points_page_1(); if(!page_continue_or_back()) return;
@@ -789,11 +730,7 @@ static void show_top_ten(void){
 }
 
 static void show_occupation_difference(void){
-    begin_rebuild();
-    OregonUiClear();
-    draw_ui_line_set(OTBLOB_UI_LINES_OCC_DIFF_OFFSET);
-    end_rebuild();
-    wait_continue_or_back();
+    build_menu_information(10u);wait_continue_or_back();
 }
 
 static uint16_t occupation_choice_x(void){

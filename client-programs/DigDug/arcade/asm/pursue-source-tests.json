@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "cases": 32288,
+  "candidate_side_effects": true,
+  "reverse_rejection": true,
+  "ABI": true
+}

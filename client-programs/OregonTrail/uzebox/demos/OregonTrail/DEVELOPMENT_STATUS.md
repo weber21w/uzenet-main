@@ -1,4 +1,20 @@
-# Oregon Trail Uzebox port — Pass92
+# Oregon Trail Uzebox port — Pass93
+
+Published build2026122703 is [OREGON85.UZE](default/OREGON85.UZE),391,168 bytes,
+SHA256 `cec7309ddf150c154451d735462ae70046a0e709f0446ba737846a1fd7b4deb1`.
+The [presentation polish](docs/PRESENTATION_POLISH.md) restores all eleven
+static Learn/points/occupation-explanation layouts byte-for-byte and restores
+the original base-points → occupation-multiplier score reveal. Banker has one
+score acknowledgment; carpenter and farmer have two. Final scores and saves
+retain original arithmetic; no party or RNG mutation is used for the reveal.
+
+Menu45,700; journey61,348 (92 free); raft61,268 (172 free), each below61,440.
+Static SRAM2,560/2,816/3,072. All assets and programs remain in one padded UZE.
+Repeatable gameplay stays resident. Accepted raft/hunting timing is unchanged.
+Physical hardware and exhaustive histories remain open; see
+[publication status](docs/PUBLICATION.md) for the deployed build.
+
+# Previous release — Pass92
 
 Current build2026122702 is [OREGON85.UZE](default/OREGON85.UZE),359,936 bytes,
 SHA256 `2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156`.

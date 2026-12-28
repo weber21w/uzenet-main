@@ -1,4 +1,4 @@
-The Oregon Trail for Uzebox — Pass92, build2026122702
+The Oregon Trail for Uzebox — Pass93, build2026122703
 
 # The Oregon Trail for Uzebox
 
@@ -17,7 +17,7 @@ provide additional controls. Options controls sound and optional Uzenet (default
 on); without an already configured connected module the game stays playable.
 Online encounters and mutually confirmed trading use the separately installed
 Oregon sidecar in `uzebox/demos/OregonTrail/server/`. The production Oregon sidecar is active on uzenet.us, with durable trade
-storage. The browser game catalog also lists OREGON85 (entry54, build2026122702).
+storage. The browser game catalog also lists OREGON85 (entry54, build2026122703).
 
 ## Verification
 
@@ -30,11 +30,17 @@ physical hardware and every possible gameplay history are not certified.
 See [release validation](release/validation.json) and the source's
 [Pass90 notes](uzebox/demos/OregonTrail/PASS90_HUNTING.txt).
 
-Pass92 restores the original hunting instruction page and rifle, keeps crossing
+Pass92 added the original hunting instruction page and rifle, keeps crossing
 pictures behind wrapped river results, shows full score quantities/descriptions/
-cash, and fixes the store's last-row overlap. Current scoped reports cover the
+cash, and fixes the store's last-row overlap. Its scoped reports cover the
 menu tour, four river histories, all occupation score/save paths, repeated
 resident hunting and latest-emulator chapter/hint behavior.
+
+Pass93 restores all eleven static information pages byte-for-byte, including
+wrapping, spacing and color swatches. The final score now shows base points,
+then doubles/triples them after a separate acknowledgment for carpenters/farmers.
+Original arithmetic, final save/rating, resident operation and the single-file
+release are preserved. See the current release validation for scoped evidence.
 
 ## Build
 
@@ -55,4 +61,4 @@ Uzebox kernel and packrom retain their upstream copyright/license notices;
 GNU GPLv3 text is included with those components. Original MECC assets remain
 separately attributed; no new blanket license is assigned to them here.
 
-ROM SHA256: 2cb92943abaa45cdb58e89b767a0ca9909ffa209f623f9b89a80bd855c64a156
+ROM SHA256: cec7309ddf150c154451d735462ae70046a0e709f0446ba737846a1fd7b4deb1

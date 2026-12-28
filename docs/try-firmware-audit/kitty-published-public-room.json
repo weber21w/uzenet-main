@@ -1,0 +1,87 @@
+{
+  "passed": true,
+  "rom_sha256": "b7bc6a9d546aa621c630941b52bd5b4a392818a19a85a32e8d19ead4bbebfb73",
+  "scope": "Published KittyBros selected from the public Try library in two independent browser AVR clients, ordinary keyboard controls, read-only SRAM diagnostics; no physical hardware",
+  "states": [],
+  "errors": [],
+  "roster": [
+    {
+      "video": 665,
+      "ticks": 0,
+      "mode": 10,
+      "players": 4,
+      "transport": 4,
+      "dropPhase": 4,
+      "active": 3,
+      "roster": {
+        "base": 3,
+        "stage": 7,
+        "known": 3,
+        "ready": 0,
+        "all": 3,
+        "ready_mask": 0
+      },
+      "backend": 4,
+      "status": "Online - match connected. Keep this tab visible during play."
+    },
+    {
+      "video": 351,
+      "ticks": 0,
+      "mode": 10,
+      "players": 4,
+      "transport": 4,
+      "dropPhase": 4,
+      "active": 3,
+      "roster": {
+        "base": 3,
+        "stage": 7,
+        "known": 3,
+        "ready": 0,
+        "all": 3,
+        "ready_mask": 0
+      },
+      "backend": 4,
+      "status": "Online - match connected. Keep this tab visible during play."
+    }
+  ],
+  "play": [
+    {
+      "video": 1294,
+      "ticks": 416,
+      "mode": 1,
+      "players": 4,
+      "transport": 3,
+      "dropPhase": 6,
+      "active": 3,
+      "roster": {
+        "base": 171,
+        "stage": 171,
+        "known": 171,
+        "ready": 171,
+        "all": 171,
+        "ready_mask": 171
+      },
+      "backend": 4,
+      "status": "Online - match connected. Keep this tab visible during play."
+    },
+    {
+      "video": 977,
+      "ticks": 416,
+      "mode": 1,
+      "players": 4,
+      "transport": 3,
+      "dropPhase": 6,
+      "active": 3,
+      "roster": {
+        "base": 171,
+        "stage": 171,
+        "known": 171,
+        "ready": 171,
+        "all": 171,
+        "ready_mask": 171
+      },
+      "backend": 4,
+      "status": "Online - match connected. Keep this tab visible during play."
+    }
+  ]
+}

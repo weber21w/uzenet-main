@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 import zipfile
+import tempfile
 
 from PIL import Image, ImageDraw
 from emulator_session import Emulator, ReleasePrograms, symbol
@@ -99,6 +100,10 @@ def capture(executable,label,travel_only=False):
 
     with Emulator(executable,rom,config)as emu:
         emu.run(500);keys,shot=session(emu,programs.elf['menu']);shot('title')
+        main_flash=emu.read('FLASH',0,65536);main_eeprom=emu.read('EEPROM',0,2048)
+        main_guards={0xf030//2}|{i//2 for i in range(0xf000,0x10000,2)if main_flash[i:i+2]in(b'\xe8\x95',b'\xf8\x95')}
+        for address in main_guards:emu.command(f'BREAK SET {address}')
+        emu.flash_guard_addresses=main_guards
         keys('2\r')
         for i in range(1,8):shot(f'learn_{i}');emu.press(8)
         keys('3\r');emu.run(160);shot('top_ten');keys('Y')
@@ -110,6 +115,9 @@ def capture(executable,label,travel_only=False):
         keys('  ');shot('general_store')
         for name,entry in [('buy_oxen','1'),('buy_food','2'),('buy_clothing','3'),('buy_ammo','4')]:
             keys(entry);shot(name);keys('\x1b')
+        assert emu.read('FLASH',0,65536)==main_flash and emu.read('EEPROM',0,2048)==main_eeprom
+        report['startup_menu_flash_eeprom_unchanged']=True
+        report['startup_menu_programming_or_spm_hits']=0
 
     with zipfile.ZipFile(BUILD/'full/snapshots.zip')as z:original=state(variables(z.read('ram/09240.bin')))
     with Emulator(executable,rom,config)as emu:
@@ -170,10 +178,59 @@ def gallery(label):
     (dest/'index.html').write_text('<!doctype html><meta charset="utf-8"><title>Menu sections and colors</title><style>body{background:#171d25;color:white;font:16px system-ui;margin:24px}img{max-width:100%;image-rendering:pixelated}h2{margin-top:30px}</style><h1>Menu sections and colors</h1><p>Actual emulator output. Ignore fringes; compare normal/inverse panels and intended colors. Geometry is not asserted identical. Some captures use different seeded dates, quantities and names; game-state values are not compared here.</p>'+''.join(rows))
     print(dest/'index.html')
 
+
+def fallback_capture(executable):
+    """Labeled cold-data corruption: partial decode must clear before fallback."""
+    rom=ROOT/'default/OREGON85.UZE';raw=bytearray(rom.read_bytes())
+    cache=json.loads((ROOT/'data/generated/sd/manifest.json').read_text())
+    page=next(e for e in cache['cold_entries']if e['name']=='UI_OCCUPATION_INFO_PCK')
+    offset=61952+page['offset'];raw[offset:offset+page['length']]=bytes(page['length'])
+    with tempfile.TemporaryDirectory(prefix='oregon-menu-fallback-')as tmp:
+        fault=Path(tmp)/'OREGON85.UZE';fault.write_bytes(raw)
+        with Emulator(executable,fault)as emu:
+            elf=ReleasePrograms(ROOT).elf['menu'];key=symbol(elf,'bufferedKey');shift=symbol(elf,'bufferedKeyShifted')
+            def keys(text):
+                for ch in text:
+                    emu.wait(lambda:emu.read('SRAM',key,1)==b'\0',step=1,frames=300)
+                    emu.write('SRAM',shift,bytes((ord(ch),)));emu.write('SRAM',key,bytes((ord(ch),)))
+                    emu.wait(lambda:emu.read('SRAM',key,1)==b'\0',step=1,frames=300);emu.run(8)
+            emu.run(500);flash=emu.read('FLASH',0,65536);eeprom=emu.read('EEPROM',0,2048)
+            guards={0xf030//2}|{i//2 for i in range(0xf000,0x10000,2)if flash[i:i+2]in(b'\xe8\x95',b'\xf8\x95')}
+            for address in guards:emu.command(f'BREAK SET {address}')
+            emu.flash_guard_addresses=guards
+            # Both ordinary Back paths return to a menu that can reopen Learn.
+            source=ROOT/'data/runtime/menu_pages'
+            for back in ('keyboard_escape','joypad_b'):
+                keys('2\r');emu.run(60)
+                assert emu.read('SPIRAM',0,7680)==(source/'learn_1.hgr').read_bytes()
+                if back=='keyboard_escape':keys('\x1b')
+                else:emu.press(1)
+                emu.run(12)
+            keys('2\r');emu.run(60);keys(' ');emu.run(60)
+            assert emu.read('SPIRAM',0,7680)==(source/'learn_2.hgr').read_bytes()
+            emu.press(1);keys('1\r');keys('4')
+            # This bottom row is untouched by fallback text. The corrupt stream
+            # emits only a partial image, leaving its right side dirty unless
+            # the failure path explicitly clears the framebuffer.
+            emu.write('SPIRAM',191*40,bytes((0x55,))*40);keys('\r');emu.run(80)
+            hgr=emu.read('SPIRAM',0,7680);assert hgr[191*40:]==bytes(40)
+            assert hgr[18*40:36*40]!=bytes(18*40),'fallback text is missing'
+            emu.press(1);emu.run(20);keys('4\r');emu.run(80)
+            assert emu.read('SPIRAM',0,7680)==hgr,'fallback depends on previous page pixels'
+            keys('\x1b');emu.run(12)
+            assert emu.read('FLASH',0,65536)==flash and emu.read('EEPROM',0,2048)==eeprom
+    report=dict(status='PASS',rom_sha256=digest(rom),fault_rom_sha256=hashlib.sha256(raw).hexdigest(),
+        injected_fault=dict(asset=page['name'],offset=offset,length=page['length'],replacement='zero bytes, deliberately incomplete PCK'),
+        planted_stale_row=191,fallback_erases_stale_pixels=True,fallback_repeatable_identical=True,
+        keyboard_escape_joypad_b_and_keyboard_space_verified=True,programming_or_spm_hits=0,flash_eeprom_unchanged=True,
+        scope='Labeled cold asset corruption and one planted framebuffer row; no game/RNG/code patches. Valid information-page bytes and both Back paths are verified in the same resident session.')
+    (OUT/'fallback-verification.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
+
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--prepare',action='store_true')
-    p.add_argument('--capture',metavar='EMULATOR');p.add_argument('--travel-only',action='store_true');p.add_argument('--label',default='after');args=p.parse_args()
-    if args.prepare:prepare()
+    p.add_argument('--fallback',metavar='EMULATOR');p.add_argument('--capture',metavar='EMULATOR');p.add_argument('--travel-only',action='store_true');p.add_argument('--label',default='after');args=p.parse_args()
+    if args.fallback:fallback_capture(args.fallback)
+    elif args.prepare:prepare()
     elif args.capture:capture(args.capture,args.label,args.travel_only)
     else:gallery(args.label)
 

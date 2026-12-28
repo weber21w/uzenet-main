@@ -342,7 +342,13 @@ def generate():
     (OUT/'game_avr.s').write_text('\n'.join(text)+'\n')
     api=['extern void WolfNativeAsm(uint8_t);']+[f'static void n_{pc:04x}(void){{WolfNativeAsm({i});}}' for i,pc in enumerate(PUBLIC)]
     (OUT/'game_api.inc').write_text('\n'.join(api)+'\n')
-    data=['.section .progmem.wolf_rom,"a",@progbits']
+    # Put the unaligned 192-byte atlas index before the page-aligned ROM
+    # tables. It fills their alignment gap instead of forcing another HUD
+    # alignment page afterward. Runtime lookups and table contents are equal.
+    data=['.section .progmem.wolf_atlas_pages,"a",@progbits',
+          '.global wolf_atlas_pages','wolf_atlas_pages:',
+          '.word '+','.join(str(0xa140+(i//3)*512+(i%3)*64) for i in range(96)),
+          '.section .progmem.wolf_rom,"a",@progbits']
     regions=[('wolf_stage_tables',0x8000,0xaa00),('wolf_effect_tables',0x5200,0x5a00)]+[(f'wolf_rom_{p:04x}',p,p+256) for p in (0xb00,0xe00,0x1400,0x1800,0x1c00,0x2000,0x2300,0x2500,0x2b00)]
     for name,start,end in regions:
         data += [f'.global {name}',f'{name}:']
@@ -350,7 +356,6 @@ def generate():
     for name,values in (('wolf_keep_mask',bytes(255^((240 if v&240 else 0)|(15 if v&15 else 0)) for v in range(256))),):
         data += ['.balign 256',f'.global {name}',f'{name}:']
         for at in range(0,len(values),32):data.append('.byte '+','.join(map(str,values[at:at+32])))
-    data += ['.global wolf_atlas_pages','wolf_atlas_pages:','.word '+','.join(str(0xa140+(i//3)*512+(i%3)*64) for i in range(96))]
     (OUT/'game_avr_data.s').write_text('\n'.join(data)+'\n')
     print('AVR source instructions',len(instructions),'assembly lines',len(text),'fused conditions',len(fused))
 if __name__=='__main__':generate()

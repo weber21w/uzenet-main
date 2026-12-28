@@ -81,8 +81,11 @@ uint8_t um_byte(UnMinimal *s,uint8_t b){
         if(s->phase!=UM_ENTRY || n!=11 || p[1]!='U' || p[2]!='N' || p[3]!=UN_PROTOCOL_VERSION ||
            p[4]!=2 || (p[5]&0xe5)!=0xe5 || !p[9] || p[9]>54 || p[8]!=p[9]+1 || p[8]>s->tail || p[10]<40)um_abort(s);
         else s->phase=UM_READY;
+#if UN_MINIMAL_CANCEL_RX
     }else if(s->phase==UM_READY && s->pending==2 && n==2 && p[0]==UN_CANCEL_REPLY && p[1]<=2){
         if(p[1]==1){s->pending=0;s->tag=0;}return n;
+#endif
+#if UN_MINIMAL_BAUD_SWITCH
     }else if(s->phase==UM_READY && s->pending==3 && n==6 && p[0]==UN_SET_BAUD_REPLY){
         uint8_t nt=p[5]+1;
         if(!p[5] || p[5]>54 || (unsigned)nt+(s->reserve-s->tail)>253){um_abort(s);return 0;}
@@ -90,9 +93,12 @@ uint8_t um_byte(UnMinimal *s,uint8_t b){
         s->pending=0;return n;
     }else if(s->phase==UM_READY && s->pending==3 && n==3 && p[0]==UN_ERROR && p[1]==UN_SET_BAUD){
         s->pending=0;return n;
+#endif
     }else if(s->phase==UM_READY && p[0]==UN_FRAME && n>=5)return n;
+#if UN_MINIMAL_SNAPSHOT_RX
     else if(s->phase==UM_READY && p[0]==UN_SNAPSHOT_FRAME &&
             (n==3 || n==4 || n==14 || n==17 || n==25))return n;
+#endif
 #if UN_MINIMAL_STREAM_EXTENSIONS
     else if(s->phase==UM_READY && p[0]==UN_INPUT_FRAME && (n==3 || n>=11))return n;
     else if(s->phase==UM_READY && p[0]==UN_TIMED_FRAME && (n==3 || n==4 || n==20))return n;

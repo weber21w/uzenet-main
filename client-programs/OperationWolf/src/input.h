@@ -14,6 +14,8 @@ enum { OW_PAD_UP=16, OW_PAD_DOWN=32, OW_PAD_LEFT=64, OW_PAD_RIGHT=128,
 void WolfInputDecode(WolfAim *aim,uint16_t buttons,uint16_t motion,WolfInput *out);
 void WolfAimPad(WolfAim *aim,uint8_t directions);
 void WolfInputPoll(WolfInput out[2]);
+/* The cartridge's assembly poller also clears wolf_overlay during latch-high.
+ * Input-override callbacks must clear the overlay themselves. */
 void WolfInputReset(uint8_t players);
 void WolfInputProfile(WolfAim *aim,uint8_t setting);
 void WolfInputNextSpeed(uint8_t port);

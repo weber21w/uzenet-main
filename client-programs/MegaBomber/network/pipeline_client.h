@@ -395,7 +395,7 @@ bool UzeNetConnect(u8 local_count){
       mb_net_request[4]=(u8)epoch;mb_net_request[5]=(u8)(epoch>>8);
       u8 n=MbNetTransaction(mb_net_request,3);action=0;
       if(!n){MbNetFaultScreen();return false;}
-      if(n==10){
+      if(n==10 || (n==14 && mb_net.rx.data[5]==2)){
          u8 *r=mb_net.rx.data;
          if(!r[3] || r[3]>15 || r[4] || (r[5]!=0 && r[5]!=2) ||
             (r[6]&~r[3]) || !r[9] || (r[9]&(r[9]-1)) || !(r[9]&r[3])){

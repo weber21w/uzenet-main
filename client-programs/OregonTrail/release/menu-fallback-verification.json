@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "rom_sha256": "cec7309ddf150c154451d735462ae70046a0e709f0446ba737846a1fd7b4deb1",
+  "fault_rom_sha256": "cd7ef141a950a2c721b2664617591005b69581b4f819d1c27a07329a7087eabd",
+  "injected_fault": {
+    "asset": "UI_OCCUPATION_INFO_PCK",
+    "offset": 162866,
+    "length": 3332,
+    "replacement": "zero bytes, deliberately incomplete PCK"
+  },
+  "planted_stale_row": 191,
+  "fallback_erases_stale_pixels": true,
+  "fallback_repeatable_identical": true,
+  "keyboard_escape_joypad_b_and_keyboard_space_verified": true,
+  "programming_or_spm_hits": 0,
+  "flash_eeprom_unchanged": true,
+  "scope": "Labeled cold asset corruption and one planted framebuffer row; no game/RNG/code patches. Valid information-page bytes and both Back paths are verified in the same resident session."
+}
