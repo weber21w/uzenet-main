@@ -39,6 +39,9 @@ int main(void){
 	slen=0; for(u8 i=0;i<32;i++) spi[0x1200+i]=(u8)(0xa0+i);
 	corrupt_once=1;
 	assert(EspSysFlashWriteSpi("client_key",1,0x1200,32,0)==ESP_SYSFLASH_OK);
+	assert(esp_sysflash_last_err==ESP_SYSFLASH_OK);
+	assert(EspSysFlashWriteSd("", "/UZCA.BIN", 64, 0)==ESP_SYSFLASH_PROMPT_FAIL);
+	assert(esp_sysflash_last_err==ESP_SYSFLASH_PROMPT_FAIL);
 	assert(!strcmp(write_cmd,"AT+SYSFLASH=1,\"client_key\",0,32")); assert(slen==32 && !memcmp(sent,spi+0x1200,32));
-	puts("PASS: ESP-AT SYSFLASH named-partition writer streams, verifies via AT+SYSFLASH=2, and retries on mismatch"); return 0;
+	puts("PASS: ESP-AT SYSFLASH named-partition writer streams, verifies via AT+SYSFLASH=2, tracks last error, and retries on mismatch"); return 0;
 }

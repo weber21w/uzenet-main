@@ -31,7 +31,9 @@ u8 EspCoprocLinkStart(void){
 u8 EspCoprocLinkTest(const char *host, EspCoprocLinkTestRes *out){
     (void)host;
     if(!link_test_enabled) return 0;
-    link_tests++; memset(out,0,sizeof(*out)); out->stage=link_test_stage; return 1;
+    link_tests++; memset(out,0,sizeof(*out)); out->stage=link_test_stage;
+    if(link_test_stage==3u){ out->tls_err=-0x2700; out->cert_flags=0x0200; out->min_heap=22528; }
+    return 1;
 }
 u8 EspCoprocSysCtl(u8 op,u8 flags,const void *req,u8 req_len,void *rsp,u8 rsp_cap,u8 *rsp_len){
     (void)op;(void)flags;(void)req;(void)req_len;(void)rsp;(void)rsp_cap;if(rsp_len)*rsp_len=0;return 0;
@@ -126,9 +128,12 @@ int main(void){
     link_test_enabled=1; link_test_stage=0u;
     assert(UzenetConfigureAndVerifySavedLink("uzenet.us")==UZASSOC_OK);
     assert(link_tests==1 && resets==0 && !saw("AT+RST") && mode==ESP_MODE_AT);
-    link_test_stage=5u;
+    link_test_stage=3u; ncmd=0;
+    assert(UzenetConfigureAndVerifySavedLink("uzenet.us")==UZASSOC_LINK_PING_FAIL);
+    { EspCoprocLinkTestRes got; assert(UzenetAssocLastLinkTest(&got) && got.stage==3u && got.tls_err==-0x2700 && got.cert_flags==0x0200); }
+    link_test_stage=5u; ncmd=0;
     assert(UzenetConfigureAndVerifySavedLink("uzenet.us")==UZASSOC_CERT_LOGIN_FAIL);
-    assert(link_tests==2 && resets==0);
+    assert(link_tests==3 && resets==0);
     link_test_enabled=0;
     puts("PASS: binary SYS_LINK_TEST verifies saved mutual-TLS + Room RSVP with zero AT+RST reboots");
     puts("PASS: UNTool saves v2.3 mutual-TLS UNLINKSAVE (RAM-only SSL, stock SAVETRANSLINK untouched) and verifies raw ping + Room probe"); return 0;

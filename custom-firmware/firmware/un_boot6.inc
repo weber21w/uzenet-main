@@ -857,6 +857,7 @@ static void un_boot6_live_task(void *arg)
 
 static void __attribute__((noinline)) un_boot6_set_status(const char *s);
 #if !defined(UN_NET_HOST_TEST)
+static bool     un_app_dbg_enabled;
 static char    *un_boot6_log_buf;
 static uint16_t un_boot6_log_len;
 #define UN_BOOT6_LOG_CAP 512u
@@ -872,7 +873,7 @@ static void un_boot6_log_free(void)
 
 static void __attribute__((noinline)) un_boot6_log_append(const char *msg)
 {
-    if (!msg || !msg[0] || !un_boot6_ctx || !un_boot6_ctx->lan_push) return;
+    if (!msg || !msg[0] || (!un_app_dbg_enabled && (!un_boot6_ctx || !un_boot6_ctx->lan_push))) return;
     if (!un_boot6_log_buf) {
         un_boot6_log_buf = (char *)malloc(UN_BOOT6_LOG_CAP);
         if (!un_boot6_log_buf) return;
@@ -1682,7 +1683,6 @@ static uint8_t *un_boot6_lan_lz4_buf;
 /* Opt-in :6060 App Debug mode (reuses BL6's HTTP listener outside BL6 for UNTool/UNOS/apps).
  * Off by default; 0 B heap used until an app or LAN client explicitly enables it, and the
  * lazily allocated screen buffer auto-frees after 15 s of screenshot inactivity. */
-static bool     un_app_dbg_enabled;
 static uint8_t  un_app_dbg_cols = 86u;
 static uint8_t  un_app_dbg_rows = 24u;
 static uint8_t  un_app_dbg_scr_req;

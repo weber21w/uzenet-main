@@ -16,4 +16,12 @@
 #if UNTOOL_LAN_DEBUG != 0 && UNTOOL_LAN_DEBUG != 1
 #error UNTOOL_LAN_DEBUG must be 0 or 1
 #endif
+/* Rich cert-enrollment diagnostics (ESP SSL/WiFi/NTP/PKI snapshot on failure
+ * screens + Pairing/Cert lines in UN_DIAG.TXT). Enabled when SERIAL_DUMP=0. */
+#ifndef UNTOOL_CERT_DIAG
+#define UNTOOL_CERT_DIAG (!UNTOOL_SERIAL_DUMP)
+#endif
+#if UNTOOL_CERT_DIAG != 0 && UNTOOL_CERT_DIAG != 1
+#error UNTOOL_CERT_DIAG must be 0 or 1
+#endif
 #endif
