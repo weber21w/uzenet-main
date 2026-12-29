@@ -202,6 +202,8 @@ def main():
     required_symbols=('un_gpio_sample', 'un_worker', 'un_session_byte', 'esp_sleep_lock', 'esp_sleep_unlock',
                       'un_rx_filter_input','un_rx_filter_set_mask','un_rx_filter_get_stats',
                       'un_setup_rx_filter','un_query_rx_filter','__wrap_at_cmd_parse',
+                      '__wrap_at_cmd_process','__wrap_at_sys_store_mode_is_flash',
+                      '__wrap_at_nvm_sys_msg_set','__wrap_at_port_print','__wrap_esp_at_get_para_as_digit',
                       'un_feature_policy_apply','un_feature_disabled',
                       'un_lwip_feature_policy','un_mld6_feature_policy',
                       '__wrap_esp_wifi_set_mode','__wrap_esp_wifi_set_storage',

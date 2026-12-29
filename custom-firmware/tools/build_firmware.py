@@ -378,6 +378,7 @@ subprocess.check_call([sys.executable,str(ROOT/'tools/check_tcp_recovery.py'),st
 subprocess.check_call([sys.executable,str(ROOT/'tools/check_tcp_wnd.py'),str(tree)])
 subprocess.check_call([sys.executable,str(ROOT/'tools/check_rx_filter.py'),'--checkout',str(tree)])
 subprocess.check_call([sys.executable,str(ROOT/'tools/check_feature_policy.py')])
+subprocess.check_call([sys.executable,str(ROOT/'tools/check_at17.py')])
 subprocess.check_call([sys.executable,str(ROOT/'tools/check_nothrow_alloc.py')])
 subprocess.check_call([sys.executable,str(ROOT/'tools/check_user_ota.py'),str(tree)])
 subprocess.check_call([sys.executable,str(ROOT/'tests/test_nano_profile.py')])

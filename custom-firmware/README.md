@@ -12,6 +12,9 @@ Development-only networking comparisons are documented in [NETWORK_BENCH.md](NET
 
 Local multiplayer without the central server—covering **same-router STA LAN discovery** and **completely offline SoftAP direct play** (no Wi-Fi router needed)—is documented in [LAN_ROOM.md](LAN_ROOM.md).
 
+The AT 1.7 `_CUR`/`_DEF` command names are accepted alongside the 2.3 ones; see
+[AT17_COMPAT.md](AT17_COMPAT.md).
+
 ### Combined local baseline (2026-11-25)
 
 Build `03f3c94c` combines the current Radio, BL6 and game firmware work into one

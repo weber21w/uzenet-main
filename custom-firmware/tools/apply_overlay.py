@@ -79,6 +79,7 @@ copies={
  'src/un_rx_filter.c':'main/un/un_rx_filter.c',
  'src/un_rx_filter_at.c':'main/un/un_rx_filter_at.c',
  'src/un_feature_policy.c':'main/un/un_feature_policy.c',
+ 'src/un_at17.c':'main/un/un_at17.c',
  'include/un_network_bench.h':'main/un/un_network_bench.h',
  'firmware/un_network_bench.inc':'main/interface/uart/un_network_bench.inc',
  'firmware/un_beacon_trace.inc':'main/interface/uart/un_beacon_trace.inc',
@@ -218,6 +219,11 @@ if not c3:
     cchanged+='\nif(CONFIG_UN_ENABLE)\ntarget_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=at_cmd_parse" "-Wl,-u,__wrap_at_cmd_parse")\n'
     for name in ('esp_wifi_set_mode','esp_wifi_set_storage','esp_smartconfig_start','esp_smartconfig_stop','esp_wifi_wps_enable','esp_wifi_wps_disable','esp_wifi_wps_start','esp_wifi_scan_start'):
         cchanged+='target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap='+name+'" "-Wl,-u,__wrap_'+name+'")\n'
+    # un_at17.c (ESP8266 only): AT 1.7 _CUR/_DEF names over the stock handlers.
+    cchanged+='if(CONFIG_IDF_TARGET_ESP8266)\n'
+    for name in ('at_cmd_process','at_sys_store_mode_is_flash','at_nvm_sys_msg_set','at_port_print','esp_at_get_para_as_digit'):
+        cchanged+='target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap='+name+'" "-Wl,-u,__wrap_'+name+'")\n'
+    cchanged+='endif()\n'
     cchanged+='if(CONFIG_UN_DATA_LIVENESS)\ntarget_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=ieee80211_deliver_data" "-Wl,-u,__wrap_ieee80211_deliver_data")\nendif()\n'
     # un_saved_link.inc: the boot start of the saved link and the socket
     # task's "reconnect" timer, both in the hash-checked AT core above.

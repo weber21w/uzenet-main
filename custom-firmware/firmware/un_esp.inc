@@ -1551,6 +1551,9 @@ static void un_udp_wake_ensure(void) {
 }
 #endif
 static void un_platform_init(void) {
+#if defined(CONFIG_UN_DEFERRED_LINK) && defined(CONFIG_IDF_TARGET_ESP8266)
+    un_restore_baud();
+#endif
 #if defined(CONFIG_ESP_CONSOLE_UART_NUM) && CONFIG_ESP_CONSOLE_UART_NUM == CONFIG_AT_UART_PORT
     /* Console writes would bypass ownership and invalidate the tail bound. */
     return;
