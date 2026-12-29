@@ -652,6 +652,155 @@ static int ucp_clock_io(void *user, const coproc_cmd_clock_t *cmd, coproc_rsp_cl
     return 0;
 }
 
+#if defined(CONFIG_AT_OTA_SUPPORT) && defined(CONFIG_UN_COPROC) && defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
+static esp_ota_handle_t ucp_ota_hdl;
+static const esp_partition_t *ucp_ota_part;
+static uint32_t ucp_ota_total;
+static uint32_t ucp_ota_written;
+static uint32_t ucp_ota_crc;
+static bool ucp_ota_active;
+static bool ucp_ota_reboot_pending;
+
+static void ucp_ota_abort_state(void) {
+    if (ucp_ota_active) {
+        (void)esp_ota_end(ucp_ota_hdl);
+        ucp_ota_active = false;
+    }
+    ucp_ota_hdl = 0;
+    ucp_ota_part = NULL;
+    ucp_ota_total = 0u;
+    ucp_ota_written = 0u;
+    ucp_ota_crc = 0xFFFFFFFFu;
+}
+
+static int ucp_fw_ota(void *user, const coproc_cmd_fw_ota_t *oc,
+                      const uint8_t *data, uint16_t len,
+                      coproc_rsp_fw_ota_t *rsp) {
+    (void)user;
+    memset(rsp, 0, sizeof(*rsp));
+    rsp->written = ucp_ota_written;
+    rsp->crc32 = ~ucp_ota_crc;
+    switch (oc->op) {
+    case COPROC_OTA_OP_BEGIN: {
+        ucp_ota_abort_state();
+        const esp_partition_t *part = esp_ota_get_next_update_partition(NULL);
+        if (!part) { rsp->status = COPROC_OTA_ST_UNSUPPORTED; return -1; }
+        if (oc->arg1 < 4096u || oc->arg1 > part->size) {
+            rsp->status = COPROC_OTA_ST_BAD_SIZE;
+            return -1;
+        }
+        esp_ota_handle_t hdl = 0;
+        if (esp_ota_begin(part, oc->arg1, &hdl) != ESP_OK) {
+            rsp->status = COPROC_OTA_ST_WRITE_ERR;
+            return -1;
+        }
+        ucp_ota_hdl = hdl;
+        ucp_ota_part = part;
+        ucp_ota_total = oc->arg1;
+        ucp_ota_written = 0u;
+        ucp_ota_crc = 0xFFFFFFFFu;
+        ucp_ota_active = true;
+        rsp->status = COPROC_OTA_ST_OK;
+        rsp->written = 0u;
+        rsp->crc32 = 0u;
+        return 0;
+    }
+    case COPROC_OTA_OP_WRITE: {
+        if (!ucp_ota_active) { rsp->status = COPROC_OTA_ST_BAD_STATE; return -1; }
+        if (oc->arg0 != ucp_ota_written) { rsp->status = COPROC_OTA_ST_BAD_OFFSET; return -1; }
+        if (len == 0u || ucp_ota_written + (uint32_t)len > ucp_ota_total) {
+            rsp->status = COPROC_OTA_ST_BAD_SIZE;
+            return -1;
+        }
+        if (ucp_ota_written == 0u && data[0] != 0xE9u) {
+            rsp->status = COPROC_OTA_ST_BAD_MAGIC;
+            return -1;
+        }
+        if (esp_ota_write(ucp_ota_hdl, data, len) != ESP_OK) {
+            rsp->status = COPROC_OTA_ST_WRITE_ERR;
+            return -1;
+        }
+        ucp_ota_written += (uint32_t)len;
+        ucp_ota_crc = un_ota_crc32_update(ucp_ota_crc, data, len);
+        rsp->status = COPROC_OTA_ST_OK;
+        rsp->written = ucp_ota_written;
+        rsp->crc32 = ~ucp_ota_crc;
+        return 0;
+    }
+    case COPROC_OTA_OP_FINISH: {
+        if (!ucp_ota_active) { rsp->status = COPROC_OTA_ST_BAD_STATE; return -1; }
+        if (ucp_ota_written != ucp_ota_total) {
+            rsp->status = COPROC_OTA_ST_BAD_SIZE;
+            return -1;
+        }
+        uint32_t got_crc = ~ucp_ota_crc;
+        rsp->written = ucp_ota_written;
+        rsp->crc32 = got_crc;
+        if (oc->arg0 != 0u && oc->arg0 != got_crc) {
+            ucp_ota_abort_state();
+            rsp->status = COPROC_OTA_ST_CRC_MISMATCH;
+            return -1;
+        }
+        esp_ota_handle_t hdl = ucp_ota_hdl;
+        const esp_partition_t *part = ucp_ota_part;
+        ucp_ota_active = false;
+        ucp_ota_hdl = 0;
+        ucp_ota_part = NULL;
+        if (esp_ota_end(hdl) != ESP_OK || esp_ota_set_boot_partition(part) != ESP_OK) {
+            rsp->status = COPROC_OTA_ST_WRITE_ERR;
+            return -1;
+        }
+        rsp->status = COPROC_OTA_ST_OK;
+        if ((oc->flags & COPROC_OTA_FLAG_NO_REBOOT) == 0u) {
+            ucp_ota_reboot_pending = true;
+        }
+        return 0;
+    }
+    case COPROC_OTA_OP_ABORT:
+        ucp_ota_abort_state();
+        rsp->status = COPROC_OTA_ST_OK;
+        rsp->written = 0u;
+        rsp->crc32 = 0u;
+        return 0;
+    case COPROC_OTA_OP_FETCH_URL: {
+        ucp_ota_abort_state();
+        if (!data || len < 10u || len >= 240u) {
+            rsp->status = COPROC_OTA_ST_BAD_SIZE;
+            return -1;
+        }
+        char url[244];
+        memcpy(url, data, len);
+        url[len] = '\0';
+        un_user_ota_net_guard(1);
+        esp_err_t res = un_user_ota_exec(url);
+        un_user_ota_net_guard(0);
+        if (res != ESP_OK) {
+            rsp->status = COPROC_OTA_ST_NET_ERR;
+            return -1;
+        }
+        rsp->status = COPROC_OTA_ST_OK;
+        if ((oc->flags & COPROC_OTA_FLAG_NO_REBOOT) == 0u) {
+            ucp_ota_reboot_pending = true;
+        }
+        return 0;
+    }
+    default:
+        rsp->status = COPROC_OTA_ST_UNSUPPORTED;
+        return -1;
+    }
+}
+
+static void ucp_ota_maybe_reboot(void) {
+    if (!ucp_ota_reboot_pending) return;
+    ucp_ota_reboot_pending = false;
+    (void)at_port_wait_write_complete(250);
+    vTaskDelay(pdMS_TO_TICKS(150) ? pdMS_TO_TICKS(150) : 15);
+    esp_restart();
+}
+#else
+static inline void ucp_ota_maybe_reboot(void) {}
+#endif
+
 static int ucp_fw_info(void *user, coproc_rsp_fw_info_t *out) {
     (void)user;
     memset(out, 0, sizeof(*out));
@@ -659,6 +808,13 @@ static int ucp_fw_info(void *user, coproc_rsp_fw_info_t *out) {
 #ifdef CONFIG_IDF_TARGET_ESP8266
     out->flash_bytes = (uint32_t)spi_flash_get_chip_size();
     out->ota_capable = (out->flash_bytes >= 2u * 1024u * 1024u) ? 1u : 0u;
+#if defined(CONFIG_AT_OTA_SUPPORT) && defined(CONFIG_UN_COPROC) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
+    out->ota_active = ucp_ota_active ? 1u : 0u;
+    {
+        const esp_partition_t *run = esp_ota_get_running_partition();
+        if (run && run->subtype == ESP_PARTITION_SUBTYPE_APP_OTA_1) out->ota_slot = 1u;
+    }
+#endif
 #else
     out->flash_bytes = 4u * 1024u * 1024u;
     out->ota_capable = 1u;
@@ -1208,6 +1364,9 @@ static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, uint8_t mem_mode)
 #endif
     plat.clock_io_fn = ucp_clock_io;
     plat.fw_info_fn = ucp_fw_info;
+#if defined(CONFIG_AT_OTA_SUPPORT) && defined(CONFIG_UN_COPROC) && defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
+    plat.fw_ota_fn = ucp_fw_ota;
+#endif
     plat.diag_page_fn = ucp_diag_page;
     plat.sys_ctl_fn = ucp_sys_ctl;
     plat.vm_net_fn = ucp_vm_net;
@@ -1324,6 +1483,7 @@ static bool ucp_mux_byte(uint8_t byte) {
             ucp_reply_flags = ucp_rx->hdr.flags;
             coproc_handle_packet(ucp_ctx, &ucp_rx->hdr,
                                  ucp_rx->buf + COPROC_HDR_SIZE, ucp_send_frame);
+            ucp_ota_maybe_reboot();
             if (ucp_ctx && ucp_ctx->exit_requested) ucp_exit_locked();
         }
         return true;
@@ -1370,6 +1530,7 @@ static bool ucp_tick(void) {
                 ucp_reply_flags = ucp_rx->hdr.flags;
                 coproc_handle_packet(ucp_ctx, &ucp_rx->hdr,
                                      ucp_rx->buf + COPROC_HDR_SIZE, ucp_send_frame);
+                ucp_ota_maybe_reboot();
                 if (ucp_ctx->exit_requested) {
                     ucp_exit_locked();
                     break;

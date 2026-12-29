@@ -318,10 +318,15 @@ un_uart0_isr_shim:
     j       .L_u_chk_tx
 
 .L_u_send_evt:
-    /* When custom mode owns UART0, wake un_worker directly from ISR (<20 us)
-     * instead of routing through prio-1 uTask (which added ~1-3.5 ms latency). */
+    /* When custom mode owns UART0, or when UART_BRK_DET_INT_RAW (bit 7) fires,
+     * wake un_worker directly from ISR (<20 us) instead of waiting on a 10 ms tick
+     * or prio-1 uTask so BL6 VBlank replies and PD1 reset BREAKs never miss! */
     l32i    a5, a4, 100         /* custom_owned */
-    beqz.n  a5, .L_u_send_q
+    bnez.n  a5, .L_u_wake_direct
+    memw
+    l32i.n  a5, a15, 4          /* UART0_INT_RAW (+0x04) */
+    bbci    a5, 7, .L_u_send_q  /* bit 7 = UART_BRK_DET_INT_RAW */
+.L_u_wake_direct:
     l32i    a2, a4, 108         /* wake_task (un_task_handle) */
     beqz.n  a2, .L_u_send_q
     movi.n  a5, 0
@@ -329,9 +334,13 @@ un_uart0_isr_shim:
     addi.n  a3, a1, 8           /* &task_woken */
     call0   vTaskNotifyGiveFromISR
     l32i.n  a2, a1, 8
-    bnei    a2, 1, .L_u_chk_tx
+    bnei    a2, 1, .L_u_wake_after
     call0   portYIELD_FROM_ISR
-    j       .L_u_chk_tx
+.L_u_wake_after:
+    movi    a4, un_uart0_fast_state
+    l32i    a5, a4, 100         /* custom_owned? if 0 (AT mode + BRK_DET), still notify uTask */
+    bnez.n  a5, .L_u_chk_tx
+    l32i.n  a6, a1, 20          /* reload drained for .L_u_send_q */
 
 .L_u_send_q:
     l32i.n  a5, a4, 8           /* uart0_queue_ptr */

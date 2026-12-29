@@ -1231,6 +1231,29 @@ def test_sd_cmd25_spi_wire(sym, ops, rom):
     run_spi_case(fail_second_block=True)
 
 
+def test_reconnect_and_rx_watchdog(sym, ops, rom):
+    # 1. OP_RECONNECT (0x0F) jumps cleanly to bl6_reenter -> Initialize_entry with r16=1, T=0
+    sim = AvrSim(sym, ops, rom)
+    sim.uart_rx.append(0x0F)
+    res = sim.run('BL6_RPC_Loop', stop_symbols=('Initialize_entry',), max_steps=100000)
+    assert res == 'Initialize_entry', f'OP_RECONNECT stopped at {res}'
+    assert sim.regs[16] == 1 and not sim.T, f'OP_RECONNECT bad state: r16={sim.regs[16]} T={sim.T}'
+
+    # 2. Dead-link watchdog in bl6_uart_rx recovers after 1024..1279 VSYNC ticks with empty RX
+    sim = AvrSim(sym, ops, rom)
+    res = sim.run('BL6_RPC_Loop', stop_symbols=('Initialize_entry',), max_steps=400000)
+    assert res == 'Initialize_entry', f'bl6_uart_rx watchdog stopped at {res}'
+    assert sim.regs[16] == 1 and not sim.T, f'watchdog bad state: r16={sim.regs[16]} T={sim.T}'
+
+    # 3. main() with r16=1 bypasses Auto-Boot (EEPROM[0x16]=1) and enters main_enter_loader
+    sim = AvrSim(sym, ops, rom)
+    sim.eeprom[0x16] = 1
+    sim.regs[16] = 1
+    sim.T = False
+    res = sim.run('main', stop_symbols=('main_enter_loader', 'APP_0x0000'), max_steps=20000)
+    assert res == 'main_enter_loader', f'r16=1 reconnect unexpectedly went to {res}'
+
+
 def main():
     elf = pathlib.Path(sys.argv[1])
     sym, ops, rom = load_elf(elf)
@@ -1242,7 +1265,8 @@ def main():
     test_bar_match_vs_written(sym, ops, rom)
     test_joypad_p2_mouse_and_vsync(sym, ops, rom)
     test_sd_cmd25_spi_wire(sym, ops, rom)
-    print('BL6 Thin-Client AVR tests OK: probe/baud switch, all 14 RPC opcodes (incl. SPI RAM + CMD25 multi-block SD SPI wire), bounds/flash/CRC/SPCR guards, UN_TOOL.UZE fallback, error screens, Bootld_Request, bar, P1+P2 Hyperkin mouse & WaitVsync_One')
+    test_reconnect_and_rx_watchdog(sym, ops, rom)
+    print('BL6 Thin-Client AVR tests OK: probe/baud switch, all 15 RPC opcodes (incl. OP_RECONNECT + watchdog + SPI RAM + CMD25 multi-block SD SPI wire), bounds/flash/CRC/SPCR guards, UN_TOOL.UZE fallback, error screens, Bootld_Request, bar, P1+P2 Hyperkin mouse & WaitVsync_One')
 
 
 if __name__ == '__main__':

@@ -35,7 +35,10 @@ static bool un_boot6_turbo_active;
 static bool un_boot6_need_pace_gap;
 static uint32_t un_boot6_tick_us;
 static bool un_boot6_tick_valid;
+static uint32_t un_boot6_last_nudge_ms;
+static uint32_t un_boot6_nudge_cnt;
 
+static void un_boot6_io_tx(void *ctx, const uint8_t *data, size_t len);
 static uint32_t __attribute__((noinline)) un_boot6_largest_free_block(void)
 {
     uint32_t lo = 0u, hi = esp_get_free_heap_size() & ~63u;
@@ -1870,7 +1873,7 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
 #endif
                  ",\"v\":%u,\"ph\":%u,\"st\":%u,\"sel\":%u,\"top\":%u,\"roms\":%u,\"net\":%u,"
                  "\"mx\":%d,\"my\":%d,\"cat\":%u,\"ts\":%u,\"wnd\":%u,\"nbp\":%u,\"otams\":%u,"
-                 "\"sp\":%u,\"sph\":%u,\"spm\":%u,\"bj\":%u,\"af\":%u,\"msg\":\"%s\"}\n",
+                 "\"sp\":%u,\"sph\":%u,\"spm\":%u,\"bj\":%u,\"af\":%u,\"ndg\":%lu,\"msg\":\"%s\"}\n",
                  bh->sd_ok ? 1u : 0u, bh->lan_ip,
 #ifdef CONFIG_UN_COPROC
                  1u,
@@ -1904,6 +1907,11 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
                  (unsigned)bh->sp_cache_misses,
                  (unsigned)bh->bjmb_status,
                  (unsigned)bh->avr_flags,
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+                 (unsigned long)un_boot6_nudge_cnt,
+#else
+                 0UL,
+#endif
                  smsg);
         un_boot6_lan_send_http(cli, "200 OK", body);
         un_boot6_lan_finish_cli(cli);
@@ -2030,6 +2038,137 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
         un_boot6_lan_finish_cli(cli);
         return false;
     }
+
+    /* Direct ESP8266 firmware OTA over :6060 (replaces bl6_ota_b31 + AT+USEROTA + ota_srv.py!):
+     *   POST /fw with Content-Length, optional C:<CRC32>, optional Expect: 100-continue.
+     *   Erases inactive OTA slot BEFORE sending 100 Continue so zero body bytes are in flight
+     *   during flash erase, verifies CRC32 + image header, flips otadata, replies 200 OK, sends
+     *   OP_RECONNECT (0x0F) to AVR, and reboots ESP8266 cleanly into the new firmware! */
+#if defined(CONFIG_AT_OTA_SUPPORT) && defined(CONFIG_UN_COPROC) && defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
+    if (strncmp(hdr, "POST /fw", 8u) == 0 && (hdr[8] == ' ' || hdr[8] == '?')) {
+        un_boot6_notify_lan_ctl(un_boot6_ctx);
+        uint32_t fw_len = 0u, fw_want_crc = 0u;
+        bool has_expect = false;
+        char *ln = strstr(hdr, "\r\n");
+        while (ln && (size_t)(ln - hdr) + 2u < hdr_end) {
+            ln += 2u;
+            char *eol = strstr(ln, "\r\n");
+            if (!eol || eol == ln) break;
+            size_t llen = (size_t)(eol - ln);
+            if (llen > 15u && un_strncaseeq(ln, "Content-Length:", 15u)) {
+                fw_len = (uint32_t)strtoul(ln + 15u, NULL, 10);
+            } else if (llen > 2u && ln[1] == ':' && ((ln[0] | 0x20) == 'c')) {
+                const char *v = ln + 2u;
+                while (v < eol && *v == ' ') v++;
+                fw_want_crc = (uint32_t)strtoul(v, NULL, 16);
+            } else if (llen >= 7u && un_strncaseeq(ln, "Expect:", 7u)) {
+                has_expect = true;
+            }
+            ln = eol;
+        }
+        const esp_partition_t *part = esp_ota_get_next_update_partition(NULL);
+        if (!part || fw_len < 4096u || fw_len > part->size) {
+            un_boot6_lan_reply_close(cli, "400 Bad Request", "bad fw len");
+            return false;
+        }
+#if defined(CONFIG_UN_BOOT6_HTTP)
+        if (un_boot6_cat_stage != UN_B6_CAT_IDLE) {
+            un_boot6_cat_abort();
+            if (un_boot6_ctx) un_boot6_ctx->http_cat_pending = 0u;
+        }
+#endif
+        un_net_buf_set_auto(2880u);
+        /* Keep AVR's 17 s dead-link watchdog freshly reset before flash erase */
+        if (un_boot6_ctx) {
+            const uint8_t eof = BL6_OP_END_FRAME;
+            un_boot6_io_tx(NULL, &eof, 1u);
+        }
+        esp_ota_handle_t hdl = 0;
+        if (esp_ota_begin(part, fw_len, &hdl) != ESP_OK) {
+            un_net_buf_set_auto(0u);
+            un_boot6_lan_reply_close(cli, "500 Internal Server Error", "ota begin fail");
+            return false;
+        }
+        if (has_expect) {
+            (void)un_http_io_write_all(cli, NULL, "HTTP/1.1 100 Continue\r\n\r\n", 25u);
+        }
+        tv.tv_sec = 20; tv.tv_usec = 0;
+        (void)setsockopt(cli, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+        tv.tv_sec = 5; tv.tv_usec = 0;
+        (void)setsockopt(cli, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+
+        uint8_t *fbuf = (uint8_t *)malloc(512u);
+        if (!fbuf) {
+            (void)esp_ota_end(hdl);
+            un_net_buf_set_auto(0u);
+            un_boot6_lan_reply_close(cli, "503 Busy", "oom");
+            return false;
+        }
+        uint32_t written = 0u, crc = 0xFFFFFFFFu, next_ka = 65536u;
+        size_t pre_pos = hdr_end;
+        bool ok = true;
+        const char *ferr = "write fail";
+        while (written < fw_len) {
+            size_t want = fw_len - written;
+            if (want > 512u) want = 512u;
+            size_t have = 0u;
+            if (pre_pos < (size_t)got) {
+                size_t avail = (size_t)got - pre_pos;
+                size_t take = avail < want ? avail : want;
+                memcpy(fbuf, un_boot6_lan_pre + pre_pos, take);
+                pre_pos += take;
+                have = take;
+            }
+            while (have < want) {
+                int r = recv(cli, (char *)fbuf + have, want - have, 0);
+                if (r < 0 && errno == EINTR) continue;
+                if (r <= 0) { ok = false; ferr = "short read"; break; }
+                have += (size_t)r;
+            }
+            if (!ok) break;
+            if (written == 0u && fbuf[0] != 0xE9u) { ok = false; ferr = "bad magic"; break; }
+            if (esp_ota_write(hdl, fbuf, have) != ESP_OK) { ok = false; ferr = "ota write"; break; }
+            crc = un_ota_crc32_update(crc, fbuf, have);
+            written += (uint32_t)have;
+            if (written >= next_ka) {
+                if (un_boot6_ctx) {
+                    const uint8_t eof = BL6_OP_END_FRAME;
+                    un_boot6_io_tx(NULL, &eof, 1u);
+                }
+                next_ka += 65536u;
+            }
+        }
+        free(fbuf);
+        uint32_t got_crc = ~crc;
+        if (ok && fw_want_crc != 0u && got_crc != fw_want_crc) {
+            ok = false; ferr = "crc mismatch";
+        }
+        if (ok) {
+            if (esp_ota_end(hdl) != ESP_OK) { ok = false; ferr = "ota end"; }
+            else if (esp_ota_set_boot_partition(part) != ESP_OK) { ok = false; ferr = "set boot"; }
+        } else {
+            (void)esp_ota_end(hdl);
+        }
+        un_net_buf_set_auto(0u);
+        if (!ok) {
+            un_boot6_lan_reply_close(cli, "400 Bad Request", ferr);
+            return false;
+        }
+        char body[96];
+        snprintf(body, sizeof(body),
+                 "{\"ok\":1,\"bytes\":%lu,\"crc\":\"%08lX\",\"reboot\":1}\n",
+                 (unsigned long)written, (unsigned long)got_crc);
+        un_boot6_lan_send_http(cli, "200 OK", body);
+        un_boot6_lan_finish_cli(cli);
+        if (un_boot6_ctx) {
+            const uint8_t rec = BL6_OP_RECONNECT;
+            un_boot6_io_tx(NULL, &rec, 1u);
+        }
+        vTaskDelay(pdMS_TO_TICKS(250) ? pdMS_TO_TICKS(250) : 25);
+        esp_restart();
+        return false;
+    }
+#endif
 
     /* Terse push endpoints:
      *   POST /p                    -> direct flash <=60 KiB .UZE + auto-boot (atomic via SPI RAM if present)
@@ -2805,6 +2944,10 @@ static void un_boot6_begin_locked(void)
 #endif
 #endif
     un_boot6_last_rx_ms = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+    un_boot6_last_nudge_ms = un_boot6_last_rx_ms;
+    un_boot6_nudge_cnt = 0u;
+#endif
     un_fast_sync_owned();
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
     /* Drain any cold-boot AT banner (ready/WIFI CONNECTED) before 1B 'U' 'N' <cfg> */
@@ -3059,6 +3202,28 @@ static void un_boot6_service(void)
             un_boot6_release_locked();
             return;
         }
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
+        /* Self-healing anti-deadlock nudge: in normal idle UI (60 Hz AVR TICKs),
+         * if a single dropped UART byte ever leaves AVR waiting for OP_END_FRAME
+         * while ESP waits in BL6_STATE_WAIT_TICK (possibly with partial rx_len),
+         * discard partial TICK bytes and send a 1-byte OP_END_FRAME (0x00) after
+         * 250 ms of silence to immediately unblock AVR on the next frame! */
+        if (!got_any &&
+            un_boot6_ctx->phase == BL6_PHASE_UI &&
+            un_boot6_ctx->state == BL6_STATE_WAIT_TICK &&
+            !un_boot6_ctx->lan_dl_active &&
+            (uint32_t)(now_ms - un_boot6_last_rx_ms) >= 250u &&
+            (uint32_t)(now_ms - un_boot6_last_nudge_ms) >= 250u) {
+            un_boot6_ctx->rx_len = 0u;
+            const uint8_t eof = BL6_OP_END_FRAME;
+            un_boot6_io_tx(NULL, &eof, 1u);
+            un_boot6_last_nudge_ms = now_ms;
+            un_boot6_nudge_cnt++;
+            if (un_boot6_nudge_cnt <= 8u) {
+                un_boot6_log_append("BL6 NUDGE");
+            }
+        }
+#endif
 #if defined(CONFIG_UN_BOOT6_HTTP) && !defined(UN_NET_HOST_TEST)
         if (un_boot6_ctx && un_boot6_ctx->phase == BL6_PHASE_UI && un_boot6_http_tls != NULL) {
             /* Free ~24 KiB mbedTLS RAM immediately once a download finishes or aborts back to UI */
