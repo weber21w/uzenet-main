@@ -547,7 +547,7 @@ sdwrite_abort:
 	pop   r24
 	rjmp  sdlib_ret_fl_c
 #else
-.global sdwrite_finish
+.global sdwrite_finish, sdwrite_wait_ready, sdlib_ret_fl_c
 #endif
 sdwrite_finish:
 	rcall sdlib_wait_spi

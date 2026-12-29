@@ -33,11 +33,15 @@
 #define EX_CRC          508 /* u32 crc32 of bytes 0..507 */
 
 /* Second sector "UZXTRA02" at ESP_EXTRAS_OFFSET+512: MD5s of what Install and
- * Update write, for the flasher stub's SPI_FLASH_MD5. 0xFF when absent. */
+ * Update write, for the flasher stub's SPI_FLASH_MD5. 0xFF when absent.
+ * Bytes 72..507 hold overflow firmware-history build IDs beyond EX_OLD_MAX. */
 #define EX2_IMAGE_2M    8   /* the 2/4 MiB install image */
 #define EX2_IMAGE_1M    24
 #define EX2_APP_2M      40
 #define EX2_APP_1M      56
+#define EX2_OLD_COUNT   72  /* u8 (0xFF when absent), then overflow build IDs from 76 */
+#define EX2_OLD         76
+#define EX2_OLD_MAX     108 /* 76 + 4*108 = 508 (before EX_CRC) */
 
 static inline u32 ExU32(const u8* p){return (u32)p[0]|((u32)p[1]<<8)|((u32)p[2]<<16)|((u32)p[3]<<24);}
 /* Reads and checks the extras sector into buf (512 bytes). The caller owns

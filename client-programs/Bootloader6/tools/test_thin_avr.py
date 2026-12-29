@@ -110,6 +110,10 @@ class AvrSim:
         self.sd_flags = 3
         self.sd_sectors = {}
         self.sd_writes = []
+        self.sd_multi_open = False
+        self.sd_multi_lba = 0
+        self.sd_multi_stops = 0
+        self.sd_multi_aborts = 0
         self.prog_pages = []
         self.fat_sectors = []
         self.fat_idx = 0
@@ -197,6 +201,8 @@ class AvrSim:
             self.spdr_in = 0xFF
 
     def _write_io(self, io_addr, val):
+        if self.io_write_hook is not None:
+            self.io_write_hook(io_addr, val)
         if io_addr == 0x2C:  # SPCR
             self.spcr = val
             return
@@ -238,8 +244,6 @@ class AvrSim:
             self.mcucr = val
             return
         self.ram[io_addr + 0x20] = val
-        if self.io_write_hook is not None:
-            self.io_write_hook(io_addr, val)
 
     def _read_mem(self, addr):
         if addr == 0xC0:  # UCSR0A
@@ -367,16 +371,38 @@ class AvrSim:
                 self.Z = self.regs[24] == 0
                 self.pc = self.stack.pop()
                 continue
-            if self.pc == s['SD_Write_Sector']:
-                lba = (
-                    self.regs[20] | (self.regs[21] << 8) |
-                    (self.regs[22] << 16) | (self.regs[23] << 24)
-                )
+            if self.pc == s['SD_Write_Multi_Block']:
+                if self.regs[17] & 1:
+                    assert not self.sd_multi_open, 'CMD25 started while already open!'
+                    self.regs[17] = 0
+                    self.sd_multi_open = True
+                    self.sd_multi_lba = (
+                        self.regs[20] | (self.regs[21] << 8) |
+                        (self.regs[22] << 16) | (self.regs[23] << 24)
+                    )
+                else:
+                    assert self.sd_multi_open, 'CMD25 next block without Start!'
                 sec = bytes(self.ram.get(sd_sec + i, 0) for i in range(512))
-                self.sd_writes.append((lba, sec))
-                self.sd_sectors[lba] = sec
+                self.sd_writes.append((self.sd_multi_lba, sec))
+                self.sd_sectors[self.sd_multi_lba] = sec
+                self.sd_multi_lba += 1
                 self.regs[24] = 0
                 self.Z = True
+                self.pc = self.stack.pop()
+                continue
+            if self.pc == s['SD_Write_Multi_Stop']:
+                assert self.sd_multi_open, 'CMD25 Stop without open session!'
+                self.sd_multi_open = False
+                self.sd_multi_stops += 1
+                self.regs[24] = 0
+                self.Z = True
+                self.pc = self.stack.pop()
+                continue
+            if 'SD_Write_Multi_Abort' in s and self.pc == s['SD_Write_Multi_Abort']:
+                assert self.sd_multi_open, 'CMD12 Abort without open CMD25 session!'
+                self.sd_multi_open = False
+                self.sd_multi_aborts += 1
+                self.Z = self.regs[24] == 0
                 self.pc = self.stack.pop()
                 continue
             if self.pc == s['Prog_Page']:
@@ -666,12 +692,16 @@ def test_all_rpc_opcodes(sym, ops, rom):
     # 7. OP_SD_WRITE lba=50, count=1, BAD CRC (must reject with 0xFE and NOT write SD!)
     bad_sec = bytes([0xAA] * 512)
     rx += bytes([0x05]) + (50).to_bytes(4, 'little') + bytes([1]) + bad_sec + (0x1234).to_bytes(2, 'little')
-    # 8. OP_SD_WRITE lba=50, count=2, VALID CRCs
+    # 8. OP_SD_WRITE lba=50, count=2, VALID CRCs (CMD25 multi-block + Stop-Tran)
     w0 = bytes(((i ^ 0x33) & 0xFF) for i in range(512))
     w1 = bytes(((i ^ 0xCC) & 0xFF) for i in range(512))
     rx += bytes([0x05]) + (50).to_bytes(4, 'little') + bytes([2])
     rx += w0 + crc16_xmodem(w0).to_bytes(2, 'little')
     rx += w1 + crc16_xmodem(w1).to_bytes(2, 'little')
+    # 8b. OP_SD_WRITE lba=60, count=2, sector 0 valid + sector 1 BAD CRC -> must trigger CMD12 Abort!
+    rx += bytes([0x05]) + (60).to_bytes(4, 'little') + bytes([2])
+    rx += w0 + crc16_xmodem(w0).to_bytes(2, 'little')
+    rx += bad_sec + (0x1234).to_bytes(2, 'little')
     # 9. OP_FLASH_PAGE page=240 (0xF000 bootloader! MUST reject with rc=0!)
     p_bad = bytes([0x55] * 256)
     rx += bytes([0x06, 240]) + p_bad + crc16_xmodem(p_bad).to_bytes(2, 'little')
@@ -712,8 +742,8 @@ def test_all_rpc_opcodes(sym, ops, rom):
     # Verify AVR TX replies byte-for-byte
     tx = bytes(sim.uart_tx)
     off = 0
-    # Frame 1 TICK (8 bytes): [B6][flags=0x72 mouse|pa7_flow|fast_prog|spiram][00][82][0A][85][audio_rd_pair=0x37][kb=0x00]
-    assert tx[off:off + 8] == bytes([0xB6, 0x72, 0x00, 0x82, 0x0A, 0x85, 0x37, 0x00]), f'bad TICK1: {tx[off:off+8]!r}'
+    # Frame 1 TICK (8 bytes): [B6][flags=0xF2 mouse|pa7_flow|fast_prog|spiram|fast_sd][00][82][0A][85][audio_rd_pair=0x37][kb=0x00]
+    assert tx[off:off + 8] == bytes([0xB6, 0xF2, 0x00, 0x82, 0x0A, 0x85, 0x37, 0x00]), f'bad TICK1: {tx[off:off+8]!r}'
     off += 8
     # SD_INIT reply: [B6][00][03]
     assert tx[off:off + 3] == bytes([0xB6, 0x00, 0x03])
@@ -726,10 +756,14 @@ def test_all_rpc_opcodes(sym, ops, rom):
     # SD_WRITE bad CRC -> [B6][FE]
     assert tx[off:off + 2] == bytes([0xB6, 0xFE])
     off += 2
-    # SD_WRITE 2 valid sectors -> [B6][00][B6][00]
+    # SD_WRITE 2 valid sectors -> [B6][00][B6][00] (+ 1 CMD25 Stop)
     assert tx[off:off + 4] == bytes([0xB6, 0x00, 0xB6, 0x00])
     off += 4
-    assert len(sim.sd_writes) == 2 and sim.sd_writes[0] == (50, w0) and sim.sd_writes[1] == (51, w1)
+    # SD_WRITE mid-batch bad CRC -> [B6][00][B6][FE] (+ clean 0xFD Stop-Tran!)
+    assert tx[off:off + 4] == bytes([0xB6, 0x00, 0xB6, 0xFE])
+    off += 4
+    assert len(sim.sd_writes) == 3 and sim.sd_writes[0] == (50, w0) and sim.sd_writes[1] == (51, w1) and sim.sd_writes[2] == (60, w0)
+    assert not sim.sd_multi_open and sim.sd_multi_stops == 2 and sim.sd_multi_aborts == 0
     # FLASH_PAGE replies: page240=0, badcrc=0, valid=1, same=3
     assert tx[off:off + 8] == bytes([0xB6, 0x00, 0xB6, 0x00, 0xB6, 0x01, 0xB6, 0x03])
     off += 8
@@ -738,8 +772,8 @@ def test_all_rpc_opcodes(sym, ops, rom):
     assert tx[off:off + 9] == bytes([0xB6, 0x00, 0x01, 0xB6, 0x00, 0x00, 0xB6, 0x01, 0x00])
     off += 9
     assert sim.eeprom[0x16] == 0x00
-    # Frame 2 TICK (8 bytes): flags has sd_init_ok (0) + last_op_err (2) + kbd (3) + pa7_flow (4) + fast_prog (5) + spiram (6) = 0x7D!
-    assert tx[off:off + 8] == bytes([0xB6, 0x7D, 0x08, 0x00, 0x00, 0x00, 0x37, 0x5A]), f'bad TICK2: {tx[off:off+8]!r}'
+    # Frame 2 TICK (8 bytes): flags = sd_init(0)|err(2)|kbd(3)|pa7_flow(4)|fast_prog(5)|spiram(6)|fast_sd(7) = 0xFD!
+    assert tx[off:off + 8] == bytes([0xB6, 0xFD, 0x08, 0x00, 0x00, 0x00, 0x37, 0x5A]), f'bad TICK2: {tx[off:off+8]!r}'
     off += 8
     # BOOT_APP ACK: [B6][00]
     assert tx[off:off + 2] == bytes([0xB6, 0x00])
@@ -856,7 +890,7 @@ def test_spiram_opcodes(sym, ops, rom):
     # Verify exact UART TX stream
     tx = bytes(sim.uart_tx)
     off = 0
-    assert tx[off:off + 8] == bytes([0xB6, 0x70, 0, 0, 0, 0, 0, 0])
+    assert tx[off:off + 8] == bytes([0xB6, 0xF0, 0, 0, 0, 0, 0, 0])
     off += 8
     # 3 failed writes (len=0, len=513, bad CRC) -> [B6][FE] x 3
     assert tx[off:off + 6] == bytes([0xB6, 0xFE] * 3)
@@ -878,8 +912,8 @@ def test_spiram_opcodes(sym, ops, rom):
     # icon write -> [B6][00] (OP_SPIRAM_BLIT is fire-and-forget: 0 reply bytes!)
     assert tx[off:off + 2] == bytes([0xB6, 0x00])
     off += 2
-    # Frame 2 TICK: OP_ERR (bit 2) set from OOB blit -> 0x74
-    assert tx[off:off + 8] == bytes([0xB6, 0x74, 0, 0, 0, 0, 0, 0]), f'bad TICK2: {tx[off:off+8]!r}'
+    # Frame 2 TICK: OP_ERR (bit 2) set from OOB blit -> 0xF4
+    assert tx[off:off + 8] == bytes([0xB6, 0xF4, 0, 0, 0, 0, 0, 0]), f'bad TICK2: {tx[off:off+8]!r}'
     off += 8
     # BOOT_APP ACK
     assert tx[off:off + 2] == bytes([0xB6, 0x00])
@@ -1055,6 +1089,148 @@ def test_joypad_p2_mouse_and_vsync(sym, ops, rom):
     assert cleared[0] and polls[0] >= 3, 'WaitVsync_One did not clear stale GPIOR0.6 before waiting!'
 
 
+def test_sd_cmd25_spi_wire(sym, ops, rom):
+    """Execute real sdwrite.s + sdlib.s SPI wire protocol for CMD25 multi-block write, Stop-Tran & CMD12 abort."""
+    sd_struct = sym['res_sd_struct'] & 0xFFFF
+    sd_sec = sym['res_sd_sector'] & 0xFFFF
+
+    def run_spi_case(fail_second_block=False):
+        sim = AvrSim(sym, ops, rom)
+        sim.ram[0x2B] = 0x40  # PORTD: PD6 (SD_CS) high
+        sim.ram[sd_struct] = 0x03  # Initialized + SDHC
+        sim.ram[sd_struct + 1] = sd_sec & 0xFF
+        sim.ram[sd_struct + 2] = sd_sec >> 8
+
+        state = ['IDLE']
+        cmd_buf = []
+        blk_buf = []
+        miso = [0xFF]
+        written_blocks = []
+        events = []
+
+        def on_write(io_a, val):
+            if io_a == 0x2E:  # SPDR (full-duplex SPI byte exchange)
+                cs_low = (sim.ram.get(0x2B, 0x40) & 0x40) == 0
+                if not cs_low:
+                    miso[0] = 0xFF
+                    return
+                st = state[0]
+                if st == 'IDLE':
+                    if (val & 0xC0) == 0x40:
+                        cmd_buf.clear()
+                        cmd_buf.append(val)
+                        state[0] = 'CMD'
+                    miso[0] = 0xFF
+                elif st == 'CMD':
+                    cmd_buf.append(val)
+                    miso[0] = 0xFF
+                    if len(cmd_buf) == 6:
+                        cmd = cmd_buf[0] & 0x3F
+                        arg = int.from_bytes(bytes(cmd_buf[1:5]), 'big')
+                        events.append(('CMD', cmd, arg))
+                        state[0] = 'R1_25' if cmd == 25 else ('R1_12' if cmd == 12 else 'R1_IDLE')
+                elif st in ('R1_25', 'R1_12', 'R1_IDLE'):
+                    miso[0] = 0x00  # R1 = 0x00 OK on next 0xFF clock after CRC7
+                    state[0] = 'WAIT_TOK' if st == 'R1_25' else ('BUSY_ABORT' if st == 'R1_12' else 'IDLE')
+                elif st == 'WAIT_TOK':
+                    miso[0] = 0xFF
+                    if val == 0xFC:
+                        blk_buf.clear()
+                        state[0] = 'DATA'
+                    elif val == 0xFD:
+                        events.append(('STOP',))
+                        state[0] = 'STOP_NBR'
+                elif st == 'DATA':
+                    blk_buf.append(val)
+                    miso[0] = 0xFF
+                    if len(blk_buf) == 514:
+                        data = bytes(blk_buf[:512])
+                        got_crc = (blk_buf[512] << 8) | blk_buf[513]
+                        assert got_crc == crc16_xmodem(data), 'SD CRC16 mismatch on SPI wire!'
+                        if fail_second_block and len(written_blocks) == 1:
+                            events.append(('DATA_ERR',))
+                            state[0] = 'DRESP_ERR'
+                        else:
+                            written_blocks.append(data)
+                            state[0] = 'DRESP_OK'
+                elif st == 'DRESP_OK':
+                    miso[0] = 0x05  # Data accepted token on 0xFF clock after CRC16-lo
+                    state[0] = 'BUSY'
+                elif st == 'DRESP_ERR':
+                    miso[0] = 0x0B  # Data rejected (CRC error)
+                    state[0] = 'IDLE'
+                elif st == 'BUSY':
+                    miso[0] = 0x00  # 1 busy byte
+                    state[0] = 'BUSY_DONE'
+                elif st == 'BUSY_DONE':
+                    miso[0] = 0xFF
+                    state[0] = 'WAIT_TOK'
+                elif st == 'STOP_NBR':
+                    miso[0] = 0x00  # Nbr
+                    state[0] = 'STOP_BUSY'
+                elif st == 'STOP_BUSY':
+                    miso[0] = 0xFF
+                    state[0] = 'IDLE'
+                elif st == 'BUSY_ABORT':
+                    miso[0] = 0xFF
+                    state[0] = 'IDLE'
+
+        def on_read(io_a):
+            if io_a == 0x2D:  # SPSR: SPIF always set
+                return 0x80
+            if io_a == 0x2E:  # SPDR
+                return miso[0]
+            return None
+
+        sim.io_write_hook = on_write
+        sim.io_read_hook = on_read
+        # Avoid AvrSim's high-level mock of SD_Write_Multi_Block/Stop!
+        orig_sym = dict(sym)
+        raw_sym = {k: v for k, v in sym.items() if k not in ('SD_Write_Multi_Block', 'SD_Write_Multi_Stop', 'SD_Write_Multi_Abort')}
+        raw_sym['SD_Write_Multi_Block'] = -1
+        raw_sym['SD_Write_Multi_Stop'] = -1
+        raw_sym['SD_Write_Multi_Abort'] = -1
+        sim.sym = raw_sym
+
+        b0 = bytes((i * 13 + 7) & 0xFF for i in range(512))
+        b1 = bytes((i * 29 + 3) & 0xFF for i in range(512))
+        for i, b in enumerate(b0):
+            sim.ram[sd_sec + i] = b
+        sim.regs[17] = 1
+        sim.regs[24], sim.regs[25] = sd_struct & 0xFF, sd_struct >> 8
+        lba = 0x00012345
+        for k in range(4):
+            sim.regs[20 + k] = (lba >> (8 * k)) & 0xFF
+        sim.stack = []
+        assert sim.run(orig_sym['SD_Write_Multi_Block'], max_steps=150000) == 'RET'
+        assert sim.regs[24] == 0 and sim.regs[17] == 0
+        assert (sim.ram[0x2B] & 0x40) == 0x40  # CS released high
+
+        # Block 2 (r17 == 0)
+        for i, b in enumerate(b1):
+            sim.ram[sd_sec + i] = b
+        assert sim.run(orig_sym['SD_Write_Multi_Block'], max_steps=150000) == 'RET'
+        if fail_second_block:
+            assert sim.regs[24] == 4  # Data response error preserved after CMD12 abort!
+            assert events[0] == ('CMD', 25, lba) and events[1] == ('DATA_ERR',) and events[2][0] == 'CMD' and events[2][1] == 12, (
+                f'unexpected abort events: {events}'
+            )
+            assert written_blocks == [b0]
+            assert (sim.ram[0x2B] & 0x40) == 0x40
+            return
+
+        assert sim.regs[24] == 0
+        # Stop-Tran (0xFD)
+        assert sim.run(orig_sym['SD_Write_Multi_Stop'], max_steps=20000) == 'RET'
+        assert sim.regs[24] == 0
+        assert events == [('CMD', 25, lba), ('STOP',)]
+        assert written_blocks == [b0, b1]
+        assert (sim.ram[0x2B] & 0x40) == 0x40
+
+    run_spi_case(fail_second_block=False)
+    run_spi_case(fail_second_block=True)
+
+
 def main():
     elf = pathlib.Path(sys.argv[1])
     sym, ops, rom = load_elf(elf)
@@ -1065,7 +1241,8 @@ def main():
     test_bootld_request_tflag(sym, ops, rom)
     test_bar_match_vs_written(sym, ops, rom)
     test_joypad_p2_mouse_and_vsync(sym, ops, rom)
-    print('BL6 Thin-Client AVR tests OK: probe/baud switch, all 14 RPC opcodes (incl. SPI RAM write/read/flash/blit), bounds/flash/CRC/SPCR guards, UN_TOOL.UZE fallback, error screens, Bootld_Request, bar, P1+P2 Hyperkin mouse & WaitVsync_One')
+    test_sd_cmd25_spi_wire(sym, ops, rom)
+    print('BL6 Thin-Client AVR tests OK: probe/baud switch, all 14 RPC opcodes (incl. SPI RAM + CMD25 multi-block SD SPI wire), bounds/flash/CRC/SPCR guards, UN_TOOL.UZE fallback, error screens, Bootld_Request, bar, P1+P2 Hyperkin mouse & WaitVsync_One')
 
 
 if __name__ == '__main__':

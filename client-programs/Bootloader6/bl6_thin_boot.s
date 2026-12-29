@@ -73,34 +73,33 @@ main_enter_loader:
 probe_attempt:
 	ldi   ZL,      lo8(str_probe_tx)
 	ldi   ZH,      hi8(str_probe_tx)
-	ldi   r18,     4
 1:
 	lpm   r24,     Z+
 	rcall bl6_uart_tx
-	dec   r18
+	cpi   ZL,      lo8(str_probe_tx + 4)
 	brne  1b
 
-	ldi   ZL,      lo8(str_probe_rx)
+	ldi   r19,     lo8(str_probe_rx)
 	cbi   _SFR_IO_ADDR(GPIOR0), 6
 	ldi   r18,     4
 probe_rx_wait:
-	push  ZL
 	rcall bl6_uart_rx_try           ; Lock-free read from HSYNC-polled 128 B rx_ring
-	pop   ZL
-	ldi   ZH,      hi8(str_probe_rx)
 	brcc  probe_chk_vsync
 
-	cpi   ZL,      lo8(str_probe_rx + 3)
+	cpi   r19,     lo8(str_probe_rx + 3)
 	breq  probe_got_baud
-	lpm   r25,     Z+
+	mov   ZL,      r19
+	ldi   ZH,      hi8(str_probe_rx)
+	lpm   r25,     Z
+	inc   r19
 	cp    r24,     r25
 	breq  probe_rx_wait
 
 probe_mismatch:
-	ldi   ZL,      lo8(str_probe_rx)
+	ldi   r19,     lo8(str_probe_rx)
 	cpi   r24,     0x1B
 	brne  probe_rx_wait
-	inc   ZL
+	inc   r19
 	rjmp  probe_rx_wait
 
 probe_got_baud:
@@ -166,13 +165,12 @@ offline_entry_loop:
 	movw  XL,      YL
 	ldi   ZL,      lo8(str_untool_83)
 	ldi   ZH,      hi8(str_untool_83)
-	ldi   r18,     11
 1:
 	ld    r24,     X+
 	lpm   r25,     Z+
 	cp    r24,     r25
 	brne  offline_next_entry
-	dec   r18
+	cpi   ZL,      lo8(str_untool_83 + 11)
 	brne  1b
 
 	rcall Res_sd_struct_r25_r24
@@ -197,7 +195,7 @@ offline_err_jmp:
 ; ------------------------------------------------------------------
 main_bootld_req_bypass:
 	ldi   r24,     4                ; bit 2: check SPI RAM custom bar mailbox (0x1FF00)
-	sts   ui_ctrl + 4, r24
+	std   Z + 36,  r24              ; Z = pal_fg from thin_disp_reset -> ui_ctrl + 4
 	rcall Res_FAT_Init
 	breq  Res_Prog_Uze_Nw
 9:
@@ -240,12 +238,11 @@ Res_Prog_Uze_Nw:
 	sbrc  r17,     1
 	clr   r24
 	std   Z + 4,   r24              ; video_flags = BL6_VFLAG_BLANK_PROG (or 0 if bit 1)
-	std   Z + 5,   r1               ; progress_px = 0
 	sbrc  r17,     2
 	rcall prog_check_spiram_bar
 
 	clr   r16
-	rcall prog_draw_bar
+	rcall prog_draw_bar             ; Sets ui_ctrl[5] = 0 (or initial VRAM bar)
 	sbrc  r17,     2                ; Bootld_Request only: optional 4.25s safety delay
 	rcall prog_maybe_safe_delay
 #if BL_BAR_MATCH
@@ -309,21 +306,22 @@ thin_disp_reset:
 	std   Z + 34,  r24              ; ui_ctrl + 2: hl_line = 200 (hidden)
 	std   Z + 39,  r24              ; ui_ctrl + 7: cur_y = 200 (hidden)
 	std   Z + 36,  r1               ; ui_ctrl + 4: video_flags = 0 (text mode)
+	ldi   r24,     0x38
+	std   Z + 2,   r24              ; pal_fg[2] = default green progress bar fill
 	ldi   r24,     0xFF
 	st    Z,       r24              ; pal_fg[0] = white
 	ret
 
 ; Check 128 KiB SPI RAM 'B','S' custom loading screen mailbox @ 0x1FF00 (uzenet_bar.h).
 ; Header @ 0x1FF00 (5 B): 'B','S', bar_row(0..23), bar_col(0..37), bar_cells(1..38).
-; Payload @ 0x1F400 (2560 B): direct image of AVR SRAM 0x0100..0x0AFF
-;   (ram_font[1024] + vram[912] + linecol[192] + pal_fg[16] + pal_bg[16] + ui_ctrl[16] + pad[128] + icon_buf[256]).
+; Payload @ 0x1F400 (2560 B): direct image of AVR SRAM 0x0100..0x0AFF.
 ; Preserves r12, r17 and r1 (=0). Safe when no SPI RAM is present (MISO != 'B').
 prog_check_spiram_bar:
 	ldi   r24,     1
 	mov   r13,     r24              ; Bank 1 (0x1xxxx)
-	ldi   r24,     0xFF
-	mov   r11,     r24              ; 0x1FF00
 	mov   r10,     r1
+	ser   r24
+	mov   r11,     r24              ; 0x1FF00
 	rcall spiram_open_rd
 	rcall spiram_xfer_0
 	cpi   r24,     'B'
@@ -331,20 +329,18 @@ prog_check_spiram_bar:
 	rcall spiram_xfer_0
 	cpi   r24,     'S'
 	brne  spiram_end
-	; Validate bar_row (<24), bar_col (<38), bar_cells (1..38, col+cells<=38)
 	rcall spiram_xfer_0
-	cpi   r24,     24
+	mov   r19,     r24              ; bar_row
+	rcall spiram_xfer_0
+	mov   r20,     r24              ; bar_col
+	rcall spiram_xfer_0
+	mov   r21,     r24              ; bar_cells
+	cpi   r19,     24
 	brsh  spiram_end
-	mov   r19,     r24              ; r19 = bar_row
-	rcall spiram_xfer_0
-	mov   r20,     r24              ; r20 = bar_col
-	rcall spiram_xfer_0
-	tst   r24
-	breq  spiram_end
-	mov   r21,     r24              ; r21 = bar_cells
+	dec   r24                       ; 0 -> 0xFF (fails carry or >= 38)
 	add   r24,     r20
 	brcs  spiram_end
-	cpi   r24,     39
+	cpi   r24,     38
 	brsh  spiram_end
 	; Stream 2,560 B from SPI RAM 0x1F400 -> AVR SRAM 0x0100..0x0AFF
 	ldi   r24,     0xF4
@@ -353,14 +349,13 @@ prog_check_spiram_bar:
 	rcall spiram_cmd
 	ldi   XL,      lo8(ram_font)
 	ldi   XH,      hi8(ram_font)
-1:
+2:
 	rcall spiram_xfer_0
 	st    X+,      r24
 	cpi   XH,      hi8(icon_buf + 256)
-	brne  1b
+	brne  2b
 	; Enforce validated bar geometry + safe text-mode/cursor ui_ctrl invariants
-	ldi   ZL,      lo8(ui_ctrl)
-	ldi   ZH,      hi8(ui_ctrl)
+	; (Z is already ui_ctrl from Res_Prog_Uze_Nw; spiram_* preserves Z!)
 	std   Z + 4,   r1               ; video_flags = 0 (text mode)
 	ldi   r24,     200
 	std   Z + 7,   r24              ; cur_y = 200 (cursor hidden)
@@ -368,7 +363,7 @@ prog_check_spiram_bar:
 	std   Z + 9,   r20              ; bar_col
 	std   Z + 10,  r21              ; bar_cells
 	; Consume one-shot 'B','S' marker -> 0 at 0x1FF00
-	ldi   r24,     0xFF
+	ser   r24
 	mov   r11,     r24
 	ldi   r24,     0x02
 	rcall spiram_cmd
@@ -394,8 +389,6 @@ spiram_open:
 	out   _SFR_IO_ADDR(SPCR), r24   ; 14.3 MHz SPI master
 	ldi   r24,     (1 << SPI2X)     ; Note: (1 << SPI2X) == 0x01 == WRMR opcode!
 	out   _SFR_IO_ADDR(SPSR), r24
-	in    r0,      _SFR_IO_ADDR(SPSR)
-	in    r0,      _SFR_IO_ADDR(SPDR) ; Clear any stale SPIF
 	cbi   _SFR_IO_ADDR(PORTA), PA4
 	rcall spiram_xfer               ; WRMR (0x01)
 	ldi   r24,     0x40             ; Sequential mode
@@ -456,16 +449,14 @@ prog_draw_vram_bar:
 	adc   XH,      r1
 2:
 	ldi   r24,     113              ; BL6_GLYPH_PROG_EMPTY
-	cpi   r18,     2
-	brlo  3f
-	subi  r18,     2
-	ldi   r24,     112              ; BL6_GLYPH_PROG_FILL
-	rjmp  4f
-3:
-	tst   r18
-	breq  4f
+	cpi   r18,     1
+	brcs  4f
 	ldi   r24,     114              ; BL6_GLYPH_PROG_HALF
-	clr   r18
+	breq  3f
+	ldi   r24,     112              ; BL6_GLYPH_PROG_FILL
+	dec   r18
+3:
+	dec   r18
 4:
 	st    X+,      r24
 	dec   r19
@@ -520,8 +511,7 @@ prog_maybe_safe_delay:
 ; Clobbers: r24, r25
 bl6_read_ee_flags:
 	ldi   r24,     0x17
-	clr   r25
-	rcall ReadEeprom
+	rcall ReadEeprom_0
 	subi  r24,     0xA0
 	cpi   r24,     0x10
 	brlo  1f

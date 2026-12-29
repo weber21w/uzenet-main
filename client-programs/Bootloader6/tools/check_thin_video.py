@@ -436,7 +436,12 @@ def verify_vsync(symbols, ops, rom):
 
 
 def verify_progress_bar(symbols, ops, rom):
-    ram = {(symbols['ui_ctrl'] & 0xFFFF) + 5: 100}
+    pal_fg = symbols['pal_fg'] & 0xFFFF
+    ram = {
+        (symbols['ui_ctrl'] & 0xFFFF) + 5: 100,
+        pal_fg: 0xFF,       # initialized in thin_disp_reset
+        pal_fg + 2: 0x38,   # initialized in thin_disp_reset
+    }
     regs = [0] * 32
     stack = []
     flags = {'Z': False, 'C': False}
@@ -462,6 +467,26 @@ def verify_progress_bar(symbols, ops, rom):
     assert greens == 50 and whites == 78 and outs[-1][1] == 0, (
         f'unexpected progress bar colors: greens={greens}, whites={whites}, last={outs[-1]}'
     )
+
+    # Verify PA7 hardware blank_prog gating in Thin_Blank_Line (y=151 pause, y=160 resume iff GPIOR0.5=1)
+    # FIRST_RENDER_LINE = 20 + (224 - 184) // 2 = 40
+    for y_line, gpior0, init_ddra, exp_ddra in (
+        (151, 0x20, 0x9C, 0x1C),
+        (160, 0x20, 0x1C, 0x9C),
+        (160, 0x00, 0x1C, 0x1C),  # RPC window closed -> must NOT re-enable PA7!
+    ):
+        bram = {0x21: init_ddra, 0x3E: gpior0}
+        bregs = [0] * 32
+        bregs[30] = 252 - 40 - y_line  # ZL = SYNC_HSYNC_PULSES - 1 - FIRST_RENDER_LINE - y
+        bstack = []
+        bflags = {'Z': False, 'C': False}
+        bpc = symbols['Thin_Blank_Line']
+        for _ in range(100):
+            if bpc == symbols['sync_ret']:
+                break
+            bpc, _ = sim_step(bpc, bregs, bram, rom, ops, bstack, bflags, {})
+        assert bpc == symbols['sync_ret']
+        assert bram.get(0x21, 0) == exp_ddra, f'Thin_Blank_Line y={y_line}: DDRA=0x{bram.get(0x21,0):02X}, exp 0x{exp_ddra:02X}'
 
 
 def verify_audio_ring(symbols, ops, rom):

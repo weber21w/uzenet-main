@@ -1844,7 +1844,7 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
             smsg[mo++] = ch;
         }
         smsg[mo] = '\0';
-        char body[352];
+        char body[432];
         snprintf(body, sizeof(body),
                  "{\"ok\":1,\"sd\":%u,\"ip\":\"%s\",\"lz4\":%u,\"fw\":\"%08lX\",\"h\":%lu,\"l\":%lu"
 #if defined(CONFIG_UN_UART0_FAST) && defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST) && !defined(UN_NET_HOST_TEST)
@@ -1852,7 +1852,7 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
 #endif
                  ",\"v\":%u,\"ph\":%u,\"st\":%u,\"sel\":%u,\"top\":%u,\"roms\":%u,\"net\":%u,"
                  "\"mx\":%d,\"my\":%d,\"cat\":%u,\"ts\":%u,\"wnd\":%u,\"nbp\":%u,\"otams\":%u,"
-                 "\"sp\":%u,\"sph\":%u,\"spm\":%u,\"bj\":%u,\"msg\":\"%s\"}\n",
+                 "\"sp\":%u,\"sph\":%u,\"spm\":%u,\"bj\":%u,\"af\":%u,\"msg\":\"%s\"}\n",
                  bh->sd_ok ? 1u : 0u, bh->lan_ip,
 #ifdef CONFIG_UN_COPROC
                  1u,
@@ -1885,6 +1885,7 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
                  (unsigned)bh->sp_cache_hits,
                  (unsigned)bh->sp_cache_misses,
                  (unsigned)bh->bjmb_status,
+                 (unsigned)bh->avr_flags,
                  smsg);
         un_boot6_lan_send_http(cli, "200 OK", body);
         un_boot6_lan_finish_cli(cli);
@@ -1894,6 +1895,7 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
     /* Pixel-exact binary display snapshot: GET /scr (zero extra heap; decoded to text or PNG by bl6_ctl.py!) */
     if (strncmp(hdr, "GET /scr", 8u) == 0 && (hdr[8] == ' ' || hdr[8] == '?')) {
         UnBoot6Host *bh = un_boot6_ctx;
+        un_boot6_notify_lan_ctl(bh);
 #ifdef __XTENSA__
         const uint8_t *cfont = (bh->font_is_custom && bh->ram_font) ? bh->ram_font : NULL;
 #else
@@ -1941,6 +1943,7 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
 
     /* Runtime TCP_WND & OTA timeout control: GET /buf[?p=0..3&w=1440..8640&t=5000..60000] */
     if (strncmp(hdr, "GET /buf", 8u) == 0 && (hdr[8] == ' ' || hdr[8] == '?')) {
+        un_boot6_notify_lan_ctl(un_boot6_ctx);
         if (hdr[8] == '?') {
             uint8_t prof = un_net_buf_profile;
             uint16_t cw = 0u, om = 0u;
@@ -2023,6 +2026,7 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
         un_boot6_lan_reply_close(cli, "404 Not Found", NULL);
         return false;
     }
+    un_boot6_notify_lan_ctl(un_boot6_ctx);
 
     memset(out_req, 0, sizeof(*out_req));
     if (is_sd_ep || is_w_ep || is_bl_ep) {
@@ -2138,9 +2142,10 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
     un_boot6_lan_pre_len = (uint16_t)got;
 #if defined(CONFIG_IDF_TARGET_ESP8266) && (CONFIG_ESP8266_WIFI_RX_PKT_NUM <= 6)
     /* With 6 Wi-Fi RX buffers, 5-MSS (7200 B) bursts during slow SD writes starve
-     * WIFI_RX_PKT_NUM; cap SD pushes at 2 MSS (2880 B) and keep flash pushes at 3 MSS. */
+     * WIFI_RX_PKT_NUM; use 3 MSS (4320 B) when BL6_FLAG_FAST_SD is active, 2 MSS legacy. */
     if (out_req->save_name[0] != '\0') {
-        un_net_buf_set_auto(2880u);
+        un_net_buf_set_auto((un_boot6_ctx && (un_boot6_ctx->avr_flags & BL6_FLAG_FAST_SD))
+                                ? 4320u : 2880u);
     }
 #else
     un_net_buf_set_auto(7200u);
@@ -2326,19 +2331,17 @@ static void un_boot6_io_tx(void *ctx, const uint8_t *data, size_t len)
             }
             if (un_boot6_need_pace_gap) {
                 uint32_t pace_us;
-                if (blank_prog) {
-                    /* Phase-independent VSYNC-safe pacing: during 18-halfline VSYNC (572 us),
-                     * AVR's bl6_rx_poll drains 1 byte per 910-cy halfline (31.78 us).
-                     * 52 us/B (~54 us period) gives 1.70x VSYNC drain headroom & 2.9x
-                     * Thin_Progress_Bar headroom (0 DOR0); legacy BL6 stays at 80 us/B. */
+                if (un_boot6_ctx && (un_boot6_ctx->avr_flags & BL6_FLAG_FAST_SD)) {
+                    /* Universal hardware PA7 gating (VSYNC + Progress Bar + Active Video):
+                     * AVR hardware-pauses PA7 before every blind window, so foreground RX
+                     * only sees 7.25 us HSYNC ISRs (+ <=5.9 us for max_run=12 OP_MEM_RLE):
+                     *   - blank_prog (CMD25 SD / SPI RAM flash, no RLE): 11 us/B (22 us window)
+                     *   - normal UI  (max_run=12 RLE, <=13.2 us worst):  16 us/B (32 us window, >2.4x margin!) */
+                    pace_us = blank_prog ? 11u : 16u;
+                } else if (blank_prog) {
                     pace_us = (un_boot6_ctx && (un_boot6_ctx->avr_flags & BL6_FLAG_FAST_PROG))
                                   ? 52u : 80u;
                 } else {
-                    /* 100% phase-independent UI pacing (zero VSYNC/Active-Video guessing!):
-                     * Over all 184 Active Video scanlines (11.69 ms), 110 us/B (~112 us
-                     * period) delivers <= 104 bytes << 127-byte AVR HSYNC-polled RX ring,
-                     * is 3.5x slower than VSYNC (31.78 us), and 18x slower than VBlank
-                     * foreground (~6 us) -> mathematically impossible to drop/garble bytes! */
                     pace_us = 110u;
                 }
                 un_boot6_delay_us(pace_us);
