@@ -97,6 +97,31 @@ u32 __attribute__((noinline)) EspCoprocFwBuild(void) {
     return (u32)rsp[0] | ((u32)rsp[1] << 8) | ((u32)rsp[2] << 16) | ((u32)rsp[3] << 24);
 }
 
+u8 __attribute__((noinline)) EspCoprocClock(char utc_hhmm[6]) {
+    u8 rsp[12], rlen = 0;
+    utc_hhmm[0] = 0;
+    if (!coproc_xact(0x58u, 0u, 0u, 0u, 0, 0u, 0xD8u, rsp, sizeof(rsp), &rlen) || rlen < sizeof(rsp)) {
+        /* Firmware without the binary protocol leaves the request in its AT
+         * line buffer. End that line so the next AT command is not spoiled. */
+        EspUartPut('\r'); EspUartPut('\n');
+        WaitVsync(4);
+        EspUartFlushRx();
+        return 0u;
+    }
+    /* Seconds since 1970 UTC, not the reply's local hour and minute. */
+    u32 utc = (u32)rsp[0] | ((u32)rsp[1] << 8) | ((u32)rsp[2] << 16) | ((u32)rsp[3] << 24);
+    if (!(rsp[9] & 1u) || utc < 1577836800UL) return 1u; /* not synced, or before 2020 */
+    u16 minutes = (u16)((utc / 60u) % 1440u);
+    u8 hour = (u8)(minutes / 60u), minute = (u8)(minutes % 60u);
+    utc_hhmm[0] = (char)('0' + hour / 10u);
+    utc_hhmm[1] = (char)('0' + hour % 10u);
+    utc_hhmm[2] = ':';
+    utc_hhmm[3] = (char)('0' + minute / 10u);
+    utc_hhmm[4] = (char)('0' + minute % 10u);
+    utc_hhmm[5] = 0;
+    return 1u;
+}
+
 u8 __attribute__((noinline)) EspCoprocSysCtl(u8 op, u8 flags, const void *req, u8 req_len,
                                              void *rsp, u8 rsp_cap, u8 *rsp_len) {
     u8 buf[42], rlen = 0;

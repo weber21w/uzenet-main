@@ -581,11 +581,12 @@ electrical integrity. A failure still requires checking the real reset/strap,
 power and UART path; flash corruption alone does not remove the ROM loader.
 
 With compatible firmware detected, the firmware-detected screen and main menu
-show **NTP TIME (UTC)**. UNTool enables SNTP with pool.ntp.org and
-time.google.com and queries the module clock every ten idle seconds. Each AT
-wait is bounded to half a second; the ESP handles network synchronization.
-Only a plausible dated time followed by OK is displayed; unsynchronized 1970,
-malformed data and failed queries show waiting. The display is the last queried
+show **NTP TIME (UTC)**. UzeNet firmware synchronizes its own clock, so UNTool
+sends no SNTP setup; it asks for the time with the binary clock command (`0x58`)
+every ten idle seconds, with a bounded wait. Only a time the firmware marks as
+set is displayed; an unset clock and failed queries show waiting. After a restart
+the firmware reports its last saved time until the first network reply, so the
+display can be briefly behind. The display is the last queried
 HH:MM, not an independently running clock or proof of present internet access:
 the ESP can retain time after a connection drops. It is not an authenticated
 connectivity check. There is no polling during flashing, enrollment, terminal

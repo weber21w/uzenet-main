@@ -3,12 +3,31 @@
 #include <string.h>
 #include "esp_at_cmd.h"
 #include "platform_uart.h"
-static const char *reply,*rx;
+#include "esp_coproc_ctl.h"
+static const char *reply,*rx="";
+/* Binary clock: checks the exact request bytes, then answers like the firmware. */
+static u8 clock_tx[64],clock_reply[64];static unsigned clock_tx_len,clock_pos,clock_len,clock_polls;
+static u8 clock_silent,clock_mute,clock_flags=1,clock_op=0xD8;static u32 clock_utc=1792539721UL; /* 2026-10-20 23:42:01 */
+static const u8 kOpen[15]={0xA5,1,0,0,8,0,0,0,0,0,0,4,5,0,0x5E},kClock[6]={0xA5,0x58,1,4,0,0},kExit[6]={0xA5,0xFF,2,4,0,0};
+static void clock_send(u8 op,const u8* p,u8 n){
+ u8 h[6]={0xA5,op,0,0,n,0};clock_pos=0;memcpy(clock_reply,h,6);memcpy(clock_reply+6,p,n);clock_reply[6+n]=0;clock_len=7u+n;
+}
+void EspUartPut(u8 c){
+ assert(clock_tx_len<sizeof(clock_tx));clock_tx[clock_tx_len++]=c;
+ if(clock_tx_len==15){assert(!memcmp(clock_tx,kOpen,15));clock_polls++;if(!clock_silent){u8 z[4]={0};clock_send(0x81,z,4);}}
+ if(clock_tx_len==21&&!clock_silent){
+  assert(!memcmp(clock_tx+15,kClock,6));
+  /* Local time is deliberately different: UNTool must show UTC. */
+  u8 p[12]={(u8)clock_utc,(u8)(clock_utc>>8),(u8)(clock_utc>>16),(u8)(clock_utc>>24),0x98,0xFE,17,42,1,clock_flags,0,0};
+  if(!clock_mute)clock_send(clock_op,p,12);
+ }
+}
+static int clock_get(void){return clock_pos<clock_len?clock_reply[clock_pos++]:-1;}
 static char last_command[64];
-void EspUartFlushRx(void){rx="";}
+void EspUartFlushRx(void){rx="";clock_pos=clock_len=0;}
 void EspUartWrite_P(PGM_P text){if(!strcmp(text,"\r\n")) rx=reply;}
 void EspUartWrite(const char *text){assert(strlen(text)<sizeof(last_command));strcpy(last_command,text);}
-s16 EspUartGet(void){return *rx?(u8)*rx++:-1;}
+s16 EspUartGet(void){return *rx?(u8)*rx++:clock_get();}
 void WaitVsync(int frames){(void)frames;}
 int main(void){
  EspAtResult result;
@@ -53,23 +72,27 @@ int main(void){
  puts("PASS: WiFi requires a valid nonzero station IP and terminal OK");
  puts("PASS: exact firmware identity plus OK required; unknown/old/silent firmware rejected");
  esp_time_enabled=0;EspTimeIdle();assert(!esp_time_utc[0]);
- esp_time_enabled=1;reply="ERROR\r\n";EspTimeIdle();assert(esp_time_enabled==1);
- reply="OK\r\n";for(int i=0;i<601;i++)EspTimeIdle();assert(esp_time_enabled==2);
- reply="+CIPSNTPTIME:Tue Oct 20 23:42:01 2026\r\nOK\r\n";
- for(int i=0;i<601;i++)EspTimeIdle();
- assert(!strcmp(esp_time_utc,"23:42"));
- const char* invalid[]={
-  "+CIPSNTPTIME:Thu Jan  1 00:00:00 1970\r\nOK\r\n",
-  "+CIPSNTPTIME:Tue Oct 20 24:42:01 2026\r\nOK\r\n",
-  "+CIPSNTPTIME:Tue Oct 20 23:60:01 2026\r\nOK\r\n",
-  "+CIPSNTPTIME:Tue Oct 20 23:42:61 2026\r\nOK\r\n",
-  "+CIPSNTPTIME:Tue Oct 20 23:42:01 2026\r\nERROR\r\n",
-  "+CIPSNTPTIME:Tue Oct 20 23:42:01 2026\r\n",
-  "+CIPSNTPTIME:Tue Oct 20 23:42\r\nOK\r\n"};
- for(unsigned n=0;n<sizeof(invalid)/sizeof(invalid[0]);n++){
-  reply=invalid[n];for(int i=0;i<601;i++)EspTimeIdle();assert(!esp_time_utc[0]);
- }
- puts("PASS: idle NTP retries, UTC clock, uninitialized/malformed time and failed replies");
+ esp_time_enabled=1;reply="";last_command[0]=0;
+ EspTimeIdle();assert(!strcmp(esp_time_utc,"23:42")&&clock_polls==1);
+ assert(clock_tx_len==27&&!memcmp(clock_tx+21,kExit,6));   /* always leaves binary mode */
+ for(int i=0;i<600;i++)EspTimeIdle();
+ assert(clock_polls==1&&!strcmp(esp_time_utc,"23:42"));   /* ten idle seconds between polls */
+#define POLL() do{clock_tx_len=0;for(int i=0;i<601;i++)EspTimeIdle();}while(0)
+ clock_tx_len=0;EspTimeIdle();assert(clock_polls==2);
+ clock_utc=1792454400UL;POLL();assert(!strcmp(esp_time_utc,"00:00"));   /* midnight */
+ clock_utc=1792540799UL;POLL();assert(!strcmp(esp_time_utc,"23:59"));
+ clock_utc=0xFFFFFFFFUL;POLL();assert(!strcmp(esp_time_utc,"06:28"));
+ clock_utc=1792539721UL;clock_flags=0;POLL();assert(!esp_time_utc[0]);  /* not synced */
+ clock_flags=1;POLL();assert(!strcmp(esp_time_utc,"23:42"));
+ clock_utc=60;POLL();assert(!esp_time_utc[0]);clock_utc=1792539721UL;   /* 1970 */
+ clock_op=0xFE;POLL();assert(!esp_time_utc[0]);clock_op=0xD8;           /* error reply */
+ assert(!memcmp(clock_tx+21,kExit,6)&&clock_tx_len==29);
+ POLL();assert(!strcmp(esp_time_utc,"23:42"));
+ clock_mute=1;POLL();assert(!esp_time_utc[0]);clock_mute=0;             /* opened, then silent */
+ clock_silent=1;POLL();assert(!esp_time_utc[0]);                        /* no binary protocol */
+ assert(clock_tx_len==17&&clock_tx[15]=='\r'&&clock_tx[16]=='\n');     /* AT line is ended */
+ clock_silent=0;assert(!last_command[0]);
+ puts("PASS: binary UTC clock, ten-second idle polls, unsynced/1970/error/silent replies and AT line recovery");
  u16 ms=999;
  reply="+PING:23\r\nOK\r\n";assert(EspAtPing("uzenet.us",&ms)&&ms==23);
  assert(!strcmp(last_command,"AT+PING=\"uzenet.us\""));
