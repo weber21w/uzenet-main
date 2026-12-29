@@ -3267,6 +3267,79 @@ static void test_fat_multisector_dedup(void)
     free(env.sd_img);
 }
 
+static void test_net_local_boot_and_hdr_crc_match(void)
+{
+    SimEnv env;
+    memset(&env, 0, sizeof(env));
+    env.sd_sectors = 64u;
+    env.sd_img = (uint8_t *)calloc(env.sd_sectors, 512u);
+    assert(env.sd_img != NULL);
+
+    /* FAT16 image with two same-size .UZE files (different .UZE header CRC32 @ 0x14E) */
+    uint8_t *vbr = env.sd_img;
+    wr16(vbr + 11u, 512u);
+    vbr[13] = 2u; /* 2 sec/cluster */
+    wr16(vbr + 14u, 1u);
+    vbr[16] = 2u;
+    wr16(vbr + 17u, 16u);
+    wr16(vbr + 19u, (uint16_t)env.sd_sectors);
+    wr16(vbr + 22u, 1u);
+    wr16(vbr + 510u, 0xAA55u);
+    wr16(env.sd_img + 512u + 4u, 0xFFFFu); /* cluster 2 EOF */
+    wr16(env.sd_img + 512u + 6u, 0xFFFFu); /* cluster 3 EOF */
+    memcpy(env.sd_img + 1024u, env.sd_img + 512u, 512u);
+
+    uint8_t *rdir = env.sd_img + 3u * 512u;
+    memcpy(rdir + 0u, "UNOS    UZE", 11u); rdir[11] = 0x20u; wr16(rdir + 26u, 2u); wr32(rdir + 28u, 1024u);
+    memcpy(rdir + 32u, "GAME    UZE", 11u); rdir[32u + 11u] = 0x20u; wr16(rdir + 32u + 26u, 3u); wr32(rdir + 32u + 28u, 1024u);
+
+    uint8_t *h0 = env.sd_img + 4u * 512u; /* cluster 2 = LBA 4 */
+    memcpy(h0, "UZEBOX", 6u); wr32(h0 + 8u, 512u); memcpy(h0 + 14u, "UNOS", 4u); wr32(h0 + 0x14Eu, 0xBF2A1FBEu);
+    uint8_t *h1 = env.sd_img + 6u * 512u; /* cluster 3 = LBA 6 */
+    memcpy(h1, "UZEBOX", 6u); wr32(h1 + 8u, 512u); memcpy(h1 + 14u, "GAME", 4u); wr32(h1 + 0x14Eu, 0xA1B2C3D4u);
+
+    UnBoot6Io io;
+    memset(&io, 0, sizeof(io));
+    io.tx = sim_tx;
+    io.set_baud = sim_set_baud;
+    io.on_release = sim_on_release;
+    io.ctx = &env;
+    un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+    env.host.auto_flash_single = 0u;
+    const uint8_t probe[4] = { BL6_PROBE_ESC, 'B', 'L', '6' };
+    un_boot6_feed(&env.host, probe, sizeof(probe));
+    env.tx_len = 0;
+    sim_send_tick(&env, BL6_FLAG_SD_OK, 0u, 0u);
+    assert(env.host.rom_count == 2u);
+
+    uint8_t cat[BL6_RUCAT3_HEADER_LEN + 2u * BL6_RUCAT3_RECORD_LEN];
+    memset(cat, 0, sizeof(cat));
+    memcpy(cat, BL6_RUCAT3_MAGIC, 8u);
+    wr16(cat + 8u, 2u);
+    uint8_t *e0 = cat + BL6_RUCAT3_HEADER_LEN;
+    memcpy(e0, "UNOS0002", 8u); wr32(e0 + 8u, 25u); wr32(e0 + 12u, 0x41A865E2u); wr32(e0 + 16u, 1024u);
+    e0[21] = BL6_RUCAT_META_VALID | BL6_RUCAT_META_HDR_CRC;
+    memcpy(e0 + 22u, "UNOS.UZE", 8u); memcpy(e0 + 35u, "UNOS", 4u);
+    uint8_t *e1 = e0 + BL6_RUCAT3_RECORD_LEN;
+    memcpy(e1, "GAME0001", 8u); wr32(e1 + 8u, 1u); wr32(e1 + 12u, 0xA1B2C3D4u); wr32(e1 + 16u, 1024u);
+    e1[21] = BL6_RUCAT_META_VALID | BL6_RUCAT_META_HDR_CRC;
+    memcpy(e1 + 22u, "GAME.UZE", 8u); memcpy(e1 + 35u, "GAME", 4u);
+
+    assert(un_boot6_parse_rucat3(&env.host, cat, sizeof(cat)) == 2);
+    /* UNOS has same size (1024) but different header CRC -> UPD immediately! */
+    assert(env.host.online[0].local_idx < 2u && env.host.online[0].update_avail == 1u);
+    /* GAME has same size AND same header CRC -> OK! */
+    assert(env.host.online[1].local_idx < 2u && env.host.online[1].update_avail == 0u);
+
+    /* Pressing A on [NET] GAME (OK) must boot locally via OP_BOOT_SD with zero HTTP calls! */
+    env.host.view_mode = BL6_VIEW_ONLINE;
+    env.host.online_sel_idx = 1u;
+    sim_send_tick(&env, BL6_FLAG_SD_OK, BL6_BTN_A, 0u);
+    assert(env.released == 1u && env.release_reason == BL6_RELEASE_BOOT_SD);
+    assert(env.boot_sd_cluster == 3u);
+    free(env.sd_img);
+}
+
 int main(void)
 {
     test_crc16_and_rle();
@@ -3289,7 +3362,8 @@ int main(void)
     test_pa7_60hz_cursor_inject_and_repeat();
     test_blank_prog_active_video_pacing_guard();
     test_fat_multisector_dedup();
-    printf("PASS: un_boot6_host (BL6 v6.0+PA7+Telemetry+OnlineFilters+UZFC+Delta+Spectate+Periph+AsyncLive+SDHotPlug+60HzCur+FatDedup; sizeof=%zu B)\n",
+    test_net_local_boot_and_hdr_crc_match();
+    printf("PASS: un_boot6_host (BL6 v6.0+PA7+Telemetry+OnlineFilters+UZFC+Delta+Spectate+Periph+AsyncLive+SDHotPlug+60HzCur+FatDedup+NetLocalBootCrc; sizeof=%zu B)\n",
            sizeof(UnBoot6Host));
     return 0;
 }

@@ -41,6 +41,8 @@ typedef struct {
     uint8_t  spiram_alias_64k;
     uint8_t  released;
     uint8_t  release_reason;
+    uint32_t boot_sd_cluster;
+    uint32_t http_req_count;
     uint8_t  tx_q[65536];
     size_t   tx_len;
     const uint8_t *http_file;
@@ -111,6 +113,7 @@ static int c_http(void *ctx, const char *path, uint32_t offset,
 {
     CompactEnv *e = (CompactEnv *)ctx;
     (void)path;
+    e->http_req_count++;
     if (!e->http_file) return -1;
     if (out_total) *out_total = e->http_file_size;
     if (offset >= e->http_file_size) return 0;
@@ -260,6 +263,11 @@ static void run_avr_burst(CompactEnv *e)
                 assert(dst >= BL6_RAM_WRITE_LO && (uint32_t)dst + n <= BL6_RAM_WRITE_HI);
                 for (uint16_t i = 0; i < n; ++i) e->sram[dst + i] = e->spiram[(a + i) & 0x1FFFFu];
                 e->spiram_blit_count++;
+            } else if (op == BL6_OP_BOOT_SD) {
+                e->boot_sd_cluster = rd32(buf + pos); pos += 4;
+                uint8_t rsp[2] = { BL6_TICK_MAGIC, 0u };
+                un_boot6_feed(&e->host, rsp, sizeof(rsp));
+                return;
             } else if (op == BL6_OP_BOOT_APP) {
                 uint8_t rsp[2] = { BL6_TICK_MAGIC, 0u };
                 un_boot6_feed(&e->host, rsp, sizeof(rsp));
@@ -803,8 +811,99 @@ int main(void)
     send_tick(&env, BL6_MOUSE_SIG_BIT);
     assert(env.host.nav_hold_mask == 0u);
 
+    /* =====================================================================
+     * 9. [NET] Header CRC32 Reconciliation (BL6_RUCAT_META_HDR_CRC) &
+     *    Instant Local SD Boot on A:PLAY When OK (Zero HTTP Download):
+     *    - Same-size padded ROMs with differing .UZE header CRC32 (@0x14E)
+     *      flip from OK -> UPD via 1-sector/frame background verification.
+     *    - Matching header CRC32 stays OK and A:PLAY on [NET] boots straight
+     *      via BL6_OP_BOOT_SD with 0 HTTP requests (even if pressed before
+     *      background verification completes!).
+     * ===================================================================== */
+    {
+        /* Stamp distinct .UZE header CRC32s (@0x14E) into ROM 0 and ROM 1 on SD */
+        uint32_t c0 = env.host.roms[0].cluster;
+        uint32_t c1 = env.host.roms[1].cluster;
+        uint32_t sz0 = env.host.roms[0].file_size;
+        uint32_t sz1 = env.host.roms[1].file_size;
+        uint32_t lba0 = 9u + (c0 - 2u) * 4u;
+        uint32_t lba1 = 9u + (c1 - 2u) * 4u;
+        wr32(env.sd_img + (size_t)lba0 * 512u + 0x14Eu, 0xBF2A1FBEu);
+        wr32(env.sd_img + (size_t)lba1 * 512u + 0x14Eu, 0x11223344u);
+
+        char fn0[13], fn1[13];
+        /* Decode 8.3 names directly from roms[0..1].fn83 */
+        for (int which = 0; which < 2; ++which) {
+            const uint8_t *fn83 = env.host.roms[which].fn83;
+            char *dst = (which == 0) ? fn0 : fn1;
+            size_t o = 0;
+            for (int i = 0; i < 8 && fn83[i] != ' '; ++i) dst[o++] = (char)fn83[i];
+            dst[o++] = '.';
+            for (int i = 8; i < 11 && fn83[i] != ' '; ++i) dst[o++] = (char)fn83[i];
+            dst[o] = '\0';
+        }
+
+        uint8_t cat9[BL6_RUCAT3_HEADER_LEN + 2u * BL6_RUCAT3_RECORD_LEN];
+        memset(cat9, 0, sizeof(cat9));
+        memcpy(cat9, BL6_RUCAT3_MAGIC, 8u);
+        wr16(cat9 + 8u, 2u);
+        /* Entry 0: SAME file_size as SD roms[0], DIFFERENT header CRC -> must become UPD! */
+        uint8_t *r0 = cat9 + BL6_RUCAT3_HEADER_LEN;
+        memcpy(r0, "UNOS0002", 8u);
+        wr32(r0 + 8u, 25u);
+        wr32(r0 + 12u, 0x41A865E2u);
+        wr32(r0 + 16u, sz0);
+        r0[21] = BL6_RUCAT_META_VALID | BL6_RUCAT_META_HDR_CRC;
+        memcpy(r0 + 22u, fn0, strlen(fn0));
+        memcpy(r0 + 35u, "UzenetOS (UNOS)", 15u);
+        /* Entry 1: SAME file_size AND SAME header CRC -> must stay OK and boot locally! */
+        uint8_t *r1 = r0 + BL6_RUCAT3_RECORD_LEN;
+        memcpy(r1, "GAME0002", 8u);
+        wr32(r1 + 8u, 2u);
+        wr32(r1 + 12u, 0x11223344u);
+        wr32(r1 + 16u, sz1);
+        r1[21] = BL6_RUCAT_META_VALID | BL6_RUCAT_META_HDR_CRC;
+        memcpy(r1 + 22u, fn1, strlen(fn1));
+        memcpy(r1 + 35u, "UpToDateGame", 12u);
+
+        assert(un_boot6_parse_rucat3(&env.host, cat9, sizeof(cat9)) == 2);
+        assert(env.host.online[0].local_idx == 0u && env.host.online[0].update_avail == 0u);
+        assert(env.host.online[1].local_idx == 1u && env.host.online[1].update_avail == 0u);
+
+        /* Switch to [NET] and let background CRC verification finish (2 matched entries) */
+        env.host.view_mode = BL6_VIEW_ONLINE;
+        env.host.online_sel_idx = 0u;
+        for (int t = 0; t < 8; ++t) send_tick(&env, 0u);
+        assert(env.host.online[0].update_avail == 1u);
+        assert((env.host.roms[0].flags & BL6_RF_UPD) != 0u);
+        assert(env.host.online[1].update_avail == 0u);
+        assert((env.host.roms[1].flags & BL6_RF_UPD) == 0u);
+
+        /* X:SAVE on an OK entry (entry 1) MUST still force an HTTP download (not local boot) */
+        env.host.online_sel_idx = 1u;
+        env.http_file = NULL; /* Fail immediately once download begins so we stay in UI */
+        env.http_req_count = 0u;
+        env.released = 0u;
+        send_tick(&env, BL6_BTN_X);
+        send_tick(&env, 0u);
+        assert(env.http_req_count > 0u && env.released == 0u);
+        for (int t = 0; t < 4 && env.host.phase != BL6_PHASE_UI; ++t) send_tick(&env, 0u);
+
+        /* Press A on OK entry 1 BEFORE background CRC completes (reset net_crc_idx=0):
+         * MUST do 1-frame SD header verify -> match -> instant BL6_OP_BOOT_SD with 0 HTTP calls! */
+        env.host.net_crc_idx = 0u;
+        env.host.online_sel_idx = 1u;
+        env.http_req_count = 0u;
+        env.released = 0u;
+        env.boot_sd_cluster = 0u;
+        send_tick(&env, BL6_BTN_A);
+        assert(env.released == 1u && env.release_reason == BL6_RELEASE_BOOT_SD);
+        assert(env.boot_sd_cluster == c1);
+        assert(env.http_req_count == 0u);
+    }
+
     free(env.sd_img);
-    printf("PASS: test_boot6_compact (300 ROMs, 20 B/ROM x 160/page, lazy 15-row cache, multi-page scroll, full-root [NET] OK/UPD, FAT32 dedup, SPI RAM probe/warm-cache/blit/atomic-flash/BJMB, FAST_SD CMD25 multi-block + mid-burst retry + drop-abort, SPI RAM Name Table 1-shot wrap + LAN CONTROL; sizeof=%zu B)\n",
+    printf("PASS: test_boot6_compact (300 ROMs, 20 B/ROM x 160/page, lazy 15-row cache, multi-page scroll, full-root [NET] OK/UPD, FAT32 dedup, SPI RAM probe/warm-cache/blit/atomic-flash/BJMB, FAST_SD CMD25 multi-block + mid-burst retry + drop-abort, SPI RAM Name Table 1-shot wrap + LAN CONTROL + [NET] HDR_CRC & local A:PLAY boot; sizeof=%zu B)\n",
            sizeof(UnBoot6Host));
     return 0;
 }
