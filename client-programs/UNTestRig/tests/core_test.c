@@ -45,6 +45,16 @@ void RigProgress(const char *text,uint16_t current,uint16_t total){(void)text;(v
 void RigProgress_P(const char *text,uint16_t current,uint16_t total){RigProgress(text,current,total);}
 uint8_t RigSetWifi(const uint8_t *p,uint8_t n){return n==5&&p[0]==3&&p[1]==0&&!memcmp(p+2,"LAN",3);}
 uint8_t RigAt(const char *s,uint16_t timeout){(void)s;(void)timeout;return 0;}
+uint8_t RigReadDiagnostics(void);
+static uint8_t binary_ready,binary_open;static uint16_t diag_pages_ready,diag_lost;
+uint8_t RigBinaryOpen(void){assert(!binary_open);return binary_open=binary_ready;}
+void RigBinaryClose(void){assert(binary_open);binary_open=0;}
+uint8_t RigBinary(uint8_t opcode,const uint8_t *data,uint8_t n,uint8_t *r,uint8_t size){
+ static const uint8_t page6[24]={7,0,0,0,8,0,0,0,9,0,0,0,10,0,0,0,0x40,6,0,0,1};
+ assert(binary_open&&opcode==0x59&&n==1&&size==28);
+ uint16_t bit=(uint16_t)(1u<<*data);if(diag_lost&bit){diag_lost&=(uint16_t)~bit;return 0;}
+ memset(r,0,28);r[0]=*data;r[1]=11;r[2]=!!(diag_pages_ready&bit);if(*data==6)memcpy(r+4,page6,24);return 1;
+}
 static void put32(uint8_t *p,uint32_t n){for(uint8_t i=0;i<4;i++){p[i]=n;n>>=8;}}
 static uint32_t crc32(const uint8_t *p,uint32_t n){uint32_t c=~0u;while(n--){c^=*p++;for(uint8_t i=0;i<8;i++)c=(c>>1)^((c&1)?0xedb88320UL:0);}return ~c;}
 static void feed(const void *bytes,size_t n){
@@ -68,12 +78,13 @@ int main(int argc,char **argv){
  memset(image,255,sizeof(image));memcpy(image,"UZEBOX\1\0",8);put32(image+8,60000);put32(image+0x195,RIG_TOTAL-RIG_ACTIVE);
  for(uint32_t i=512;i<60512;i++)image[i]=(uint8_t)i;
  memcpy(image+1001,"UZROMID1UNTEST00",16);put32(image+0x14e,crc32(image+512,60000));
- char diag[512];RigDiagnosticLine("+UNDIAG:0,000000000000000000000000000000000000000000000000");
+ char diag[512];assert(!RigReadDiagnostics()); /* stock firmware: no binary mode */
+ binary_ready=1;diag_pages_ready=1;assert(!RigReadDiagnostics()&&!binary_open);
  assert(RigDiagnosticsJson(diag,sizeof diag)&&strstr(diag,"\"mask\":1"));
- RigDiagnosticLine("+UNDIAG:4,000000000000000000000000000000000000000000000000");
+ diag_pages_ready=17;assert(!RigReadDiagnostics());
  assert(RigDiagnosticsJson(diag,sizeof diag)&&strstr(diag,"\"mask\":17"));
- RigDiagnosticLine("+UNDIAG:5,010000000200000003000000040000000500000006000000");
- RigDiagnosticLine("+UNDIAG:6,0700000008000000090000000a0000004006000001000000");
+ diag_pages_ready=15;diag_lost=4;assert(RigReadDiagnostics()&&!diag_lost&&!binary_open); /* one lost reply is retried */
+ diag_pages_ready=113;assert(!RigReadDiagnostics());
 #ifdef RIG_BENCH_DIAG_STAGES
  assert(RigDiagnosticsJson(diag,sizeof diag)&&strstr(diag,"\"mask\":113")&&strstr(diag,"4006000001000000"));
 #else

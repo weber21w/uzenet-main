@@ -12,6 +12,10 @@ void RigNetwork(void);
 void RigStopServer(void);
 uint8_t RigReadDiagnostics(void);
 uint8_t RigAt(const char *cmd,uint16_t timeout);
+/* UzeNet firmware's binary commands, used between AT commands. */
+uint8_t RigBinaryOpen(void);
+uint8_t RigBinary(uint8_t opcode,const uint8_t *data,uint8_t n,uint8_t *out,uint8_t size);
+void RigBinaryClose(void);
 void RigRunTest(void);
 uint8_t RigFlashFirmware(void);
 uint8_t RigStreamStart(void);

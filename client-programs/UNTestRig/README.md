@@ -257,7 +257,7 @@ python tools/rigctl.py auto --output uart.json test uart
 python tools/rigctl.py auto --output esp-after.json diagnostics
 ```
 
-`diagnostics` queues an AT query and exports decoded reset reason, retained fault,
+`diagnostics` queues binary page queries and exports decoded reset reason, retained fault,
 UART error counters, microsecond worker/PA7 observations and Wi-Fi health. Missing
 support or incomplete pages fail the job. GET /v1/diagnostics returns cached raw
 pages; POST /v1/tests/diagnostics refreshes them. Unknown radio readings are null,
@@ -289,7 +289,7 @@ Mask 1=drop, 2=duplicate, 4=corrupt authentication tag, 8=delay. These affect ou
 custom UDP game traffic, not the LAN API or UART. Configure before launching a
 match; these jobs do not launch games themselves. Settings survive a game-mode
 exit but not an ESP reset. Diagnostic reports include fault counters when present.
-Production firmware does not register AT+UNFAULT and rejects configuration. See
+Production firmware leaves out fault injection and rejects configuration. See
 ../../custom-firmware/HARDWARE_DIAGNOSTICS.md for wire layouts and limits.
 
 ## Physical SPI comparison (build 4)
