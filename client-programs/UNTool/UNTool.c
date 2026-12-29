@@ -32,13 +32,14 @@
 #include "untool_version.h"
 #include "ram_probe.h"
 #include "serial_dump.h"
+#include "lan_debug.h"
 #include "../UzenetRadio/uzenet_boot_handoff.h"
 #ifdef UNTOOL_NETWORK_OTA_TEST
 #include "network_ota.h"
 #include "network_ota_test_config.h"
-#define TOOL_COUNT (33+UNTOOL_LAN_TERMINAL)
+#define TOOL_COUNT (33+UNTOOL_LAN_DEBUG)
 #else
-#define TOOL_COUNT (32+UNTOOL_LAN_TERMINAL)
+#define TOOL_COUNT (32+UNTOOL_LAN_DEBUG)
 #endif
 #include "tool_update_check.h"
 #include "bootloader.h"
@@ -129,7 +130,7 @@ static void pki_progress(const char* text,u16 current,u16 total){
 #else
 #define CAT_FW_COUNT 9
 #endif
-#define CAT_CON_COUNT (6+UNTOOL_LAN_TERMINAL)
+#define CAT_CON_COUNT (6+UNTOOL_LAN_DEBUG)
 #define CAT_COUNT 6
 static const u8 cat_bounds[CAT_COUNT] PROGMEM={
     1,
@@ -182,8 +183,8 @@ static const char menu_labels[] PROGMEM=
         "Boot Normal\0"
         "Test SPI RAM\0"
         "Display calibration\0"
-#if UNTOOL_LAN_TERMINAL
-        "LAN UART terminal\0"
+#if UNTOOL_LAN_DEBUG
+        "LAN Debug (:6060)\0"
 #endif
         "Device summary\0"
         "Config Status\0"
@@ -221,8 +222,8 @@ static const char menu_descriptions[] PROGMEM=
         "Reboot saved setup.\0"
         "Detect size; test saved samples.\0"
         "Adjust and save TV inset.\0"
-#if UNTOOL_LAN_TERMINAL
-        "Browser through real UART.\0"
+#if UNTOOL_LAN_DEBUG
+        "Reuse BL6 :6060 screen/input.\0"
 #endif
         "Review safe startup snapshot.\0"
         "Review pending settings.\0"
@@ -1023,7 +1024,14 @@ static u8 __attribute__((noinline)) firmware_older(u32 build){
 }
 static void dump_status(void){
     UiClearRow(19);
+#if UNTOOL_SERIAL_DUMP || defined(UNTOOL_SERIAL_DUMP_TEST)
     UiPrint_P(2,19,SerialDumpEnabled()?PSTR("Select / [5] SD Serial Dump: ON"):SerialDumpError()?PSTR("Select / [5] SD Serial Dump: ERROR (stopped)"):PSTR("Select / [5] SD Serial Dump: OFF"));
+#elif UNTOOL_LAN_DEBUG
+    char st[28],line[56];
+    LanDebugFormatStatus(st,sizeof(st));
+    snprintf_P(line,sizeof(line),PSTR("Select / [5] LAN Debug: %s"),st);
+    UiPrint(2,19,line);
+#endif
 }
 static u8 startup_stage;
 static u16 startup_ticks(void){return VsyncTicks();}
@@ -1079,6 +1087,9 @@ restart:
     DiagRecord(DIAG_START,0,0,0);
     UiClear(); UI_PRINT(2,1,UNTOOL_TITLE); UI_PRINT(2,2,"Resetting " ESP_TARGET_NAME " for startup checks");
     EspBootloaderStatus(diagnostic,sizeof(diagnostic));UiPrint(2,10,diagnostic);
+#if UNTOOL_LAN_DEBUG
+    if(!LanDebugActive()){EspUartReopen(baud);(void)LanDebugSyncStartup();}
+#endif
     EspHwResetNormal();
     EspUartResetRxCount();
     UiClear(); UI_PRINT(2,1,UNTOOL_TITLE); UI_PRINT(2,2,"Checking firmware");
@@ -1122,7 +1133,13 @@ other_firmware:
     UI_PRINT(4,14,"Install first; no network required");
     UI_PRINT(4,UI_FOOTER_Y,"(A)[1] Install UzeNet firmware  (B)[2] Tools / WiFi");
     u16 stock_choice=InputChooseABSelect();
-    if(stock_choice&BTN_SELECT){esp_time_enabled=0;EspToolLaunch(ESP_TOOL_DUMP);return;}
+    if(stock_choice&BTN_SELECT){
+#if UNTOOL_SERIAL_DUMP || defined(UNTOOL_SERIAL_DUMP_TEST)
+        esp_time_enabled=0;EspToolLaunch(ESP_TOOL_DUMP);return;
+#elif UNTOOL_LAN_DEBUG
+        (void)LanDebugToggle();dump_status();return;
+#endif
+    }
     if((stock_choice&BTN_A) && do_flash_only()) setup_wifi();
     return;
 current:
@@ -1136,6 +1153,10 @@ current:
     EspBootloaderStatus(diagnostic,sizeof(diagnostic));UiPrint(2,10,diagnostic);
     u32 build=EspFirmwareBuild();
     DiagRecord(DIAG_START,2,0,(u16)build);DiagRecord(DIAG_START,3,0,(u16)(build>>16));
+#if UNTOOL_LAN_DEBUG
+    LanDebugRestore();
+    dump_status();
+#endif
     if(build){sprintf_P(diagnostic,PSTR("Firmware ID: %08lx"),(unsigned long)build);UiPrint(2,7,diagnostic);}
     else UI_PRINT(2,7,"Firmware ID: unavailable");
     /* Offered once per UN_TOOL session; Later keeps the current firmware. */
@@ -1191,6 +1212,12 @@ refresh:
             g_cfg.at_baud=9600UL;
             probe=UzenetCheckSslAutoconnect();
         }
+#if UNTOOL_LAN_DEBUG
+        if(LanDebugActive() && !radio_return && EspAtEnsureCommandMode()){
+            LanDebugRestore();
+            dump_status();
+        }
+#endif
         esp_apply_progress=0;uzenet_ssl_progress=0;
         ConnectionClockChecked(&clock,2,startup_ticks());
         DiagRecord(DIAG_RESULT,probe,uzenet_ssl_failure,(u16)(startup_ticks()-startup_tick));
@@ -1279,7 +1306,13 @@ render_status:
         WaitVsync(1);
     }
     while(InputPad()&actions) WaitVsync(1);
-    if(choice&BTN_SELECT){esp_time_enabled=0;EspToolLaunch(ESP_TOOL_DUMP);return;}
+    if(choice&BTN_SELECT){
+#if UNTOOL_SERIAL_DUMP || defined(UNTOOL_SERIAL_DUMP_TEST)
+        esp_time_enabled=0;EspToolLaunch(ESP_TOOL_DUMP);return;
+#elif UNTOOL_LAN_DEBUG
+        (void)LanDebugToggle();dump_status();return;
+#endif
+    }
     /* Keep the proven tunnel: the Radio pings it before resetting the ESP. */
     if((choice&BTN_A) && probe==1 && radio_return){RadioReturnLaunch();return;}
     if(probe==1 && !(choice&BTN_X)){
@@ -1403,7 +1436,7 @@ int __attribute__((section(".text"))) main(void){
 #endif
                 0,18,1,28,32,
                 11,6,12,13,31,29,
-#if UNTOOL_LAN_TERMINAL
+#if UNTOOL_LAN_DEBUG
                 27,
 #endif
                 30,14,8,24,26
@@ -1449,8 +1482,8 @@ int __attribute__((section(".text"))) main(void){
                 case 32: EspToolLaunch(ESP_TOOL_SSL_IMPORT); break;
                 /* 142 Save, 143 Restore flash (SDLOG); 144 Espressif FW (INSTALL). */
                 case 33: case 34: case 35: EspToolLaunch(action+(ESP_TOOL_FLASH_SAVE-33)); break;
-#if UNTOOL_LAN_TERMINAL
-                case 27: EspToolLaunch(ESP_TOOL_LAN); break;
+#if UNTOOL_LAN_DEBUG
+                case 27: LanDebugScreenRun(); break;
 #endif
 #ifdef UNTOOL_NETWORK_OTA_TEST
                 case 25: do_network_ota(); break;

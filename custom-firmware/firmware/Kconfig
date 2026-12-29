@@ -233,13 +233,6 @@ config UN_MAC_BENCH
         page7 and a pinned scheduler switch counter. Package separately.
 endmenu
 
-config UN_LAN_TERMINAL
-    bool "Opt-in LAN physical UART terminal"
-    default n
-    depends on UN_ENABLE && IDF_TARGET_ESP8266
-    help
-        Small HTTP terminal, enabled explicitly by UNTool; local approval required.
-
 config UN_COPROC
     bool "Opt-in Uzenet coprocessor mode (binary PING open)"
     default n

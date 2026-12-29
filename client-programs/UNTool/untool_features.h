@@ -1,11 +1,19 @@
 #ifndef UNTOOL_FEATURES_H
 #define UNTOOL_FEATURES_H
-/* Optional LAN terminal is retained for explicit development builds.
- * ESP firmware independently requires CONFIG_UN_LAN_TERMINAL. */
-#ifndef UNTOOL_LAN_TERMINAL
-#define UNTOOL_LAN_TERMINAL 0
+/* Optional SD serial-capture logger (disabled by default to free ~2.2-4.5 KiB
+ * flash and ~550 B SRAM per overlay for :6060 App Debug & headroom). */
+#ifndef UNTOOL_SERIAL_DUMP
+#define UNTOOL_SERIAL_DUMP 0
 #endif
-#if UNTOOL_LAN_TERMINAL != 0 && UNTOOL_LAN_TERMINAL != 1
-#error UNTOOL_LAN_TERMINAL must be 0 or 1
+#if UNTOOL_SERIAL_DUMP != 0 && UNTOOL_SERIAL_DUMP != 1
+#error UNTOOL_SERIAL_DUMP must be 0 or 1
+#endif
+/* Opt-in :6060 App Debug bridge (reuses BL6's ESP8266 HTTP server outside BL6).
+ * Enabled by default whenever UNTOOL_SERIAL_DUMP=0. */
+#ifndef UNTOOL_LAN_DEBUG
+#define UNTOOL_LAN_DEBUG (!UNTOOL_SERIAL_DUMP)
+#endif
+#if UNTOOL_LAN_DEBUG != 0 && UNTOOL_LAN_DEBUG != 1
+#error UNTOOL_LAN_DEBUG must be 0 or 1
 #endif
 #endif

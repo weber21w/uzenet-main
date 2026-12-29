@@ -16,7 +16,7 @@ from build_firmware_dependency import build, validate
 
 MARKER = b"UZNETFW4"
 KEEP = {"bootloader", "partition_table", "otadata", "app", "at_customize", "factory_param"}
-PARITY_FIELDS=('command_families','uart_protocol_version','lan_terminal_enabled',
+PARITY_FIELDS=('command_families','uart_protocol_version',
     'bootloader_service_enabled','relay_enabled','small_nothrow_allocator',
     'startup_trace','network_low_latency','configured_beacon_inactive_seconds',
     'tls_configuration','source_sha256','runtime_trace','game_client_on_demand',
@@ -101,7 +101,6 @@ def compose(root, checkout=None, report_name="package-report.json"):
         dependency_sha256=sha(dependency), application_sha256=report["app_sha256"],
         application_bytes=report['app_bytes'], application_slot_bytes=report['app_slot_bytes'],
         firmware_ota_enabled=report['firmware_ota_enabled'],
-        lan_terminal_enabled=report['lan_terminal_enabled'],
         bootloader_service_enabled=report['bootloader_service_enabled'],
         small_nothrow_allocator=report['small_nothrow_allocator'],
         reduced_at_services=report['reduced_at_services'],
@@ -116,7 +115,6 @@ def main():
     parser.add_argument("--firmware-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--checkout", type=Path, help="Isolated primary 2 MiB checkout")
-    parser.add_argument("--lan-terminal", action="store_true", help="Primary image includes the LAN terminal")
     parser.add_argument("--full-at-services", action="store_true", help="Both builds retain the full general-purpose AT comparison profile")
     parser.add_argument("--one-m-checkout", type=Path, help="Include a verified single-slot 1 MiB build")
     parser.add_argument("--beacon-inactive-seconds", type=int, choices=range(3, 61), default=6,
@@ -133,7 +131,7 @@ def main():
     # slot sizes immediately before constructing a factory image.
     subprocess.run([sys.executable, str(root / "tools/package_firmware.py"),
                    '--checkout',str(primary),'--output',str(args.output/'primary-app'),
-                   '--report',str(primary_report),*(['--lan-terminal'] if args.lan_terminal else []),
+                   '--report',str(primary_report),
                    *(['--full-at-services'] if args.full_at_services else []),
                    '--beacon-inactive-seconds',str(args.beacon_inactive_seconds)],
                    cwd=root, env=env, check=True)
@@ -144,7 +142,6 @@ def main():
         subprocess.run([sys.executable,str(root/'tools/package_firmware.py'),
             '--checkout',str(args.one_m_checkout.resolve()),'--output',str(args.output/'one-m-app'),
             '--report',str(args.output/'one-m-report.json'),
-            *(['--lan-terminal'] if args.lan_terminal else []),
             *(['--full-at-services'] if args.full_at_services else []),
                    '--beacon-inactive-seconds',str(args.beacon_inactive_seconds)],cwd=root,env=env,check=True)
         small, _, small_manifest=compose(root,args.one_m_checkout,str(args.output/'one-m-report.json'))

@@ -43,6 +43,7 @@ Implemented in [`custom-firmware/firmware/un_boot6.inc`](../../custom-firmware/f
 | `POST /p?f=NAME.EXT[&boot=0\|1]` | Write 8.3 file to SD root (+ boot unless `boot=0`) | Uses fast `CMD25` multi-block SD writes when `BL6_FLAG_FAST_SD` is set; atomic overwrite with FAT dedup. |
 | `POST /sd?f=NAME.EXT[&boot=0\|1]` | Write 8.3 file to SD root (defaults to `boot=0`) | Alias `POST /w?f=NAME.EXT`. Uses a 15 s body receive timeout to survive TCP Zero-Window Probes on multi-hundred-KiB ROMs. |
 | `POST /bl[?boot=0\|1]` | Stage 4 KiB AVR bootloader into SPI RAM `BJMB` (`0x1A000`) | Validates `0xB007 0x10AD` signature and optional `C:<CRC32>`; `boot=1` auto-launches `BJTOV5.UZE` from SD. |
+| `GET /dbg[?on=0\|1&c=86&r=24]` | Toggle sticky `:6060` App Debug mode | Keeps `:6060` alive after BL6 boots an app (`UNTool`, `UNOS`, games); serves `/s`, `/log`, `/buf`, `/in`, `/fw`, plus AVR-polled `BL6A` `/scr` text snapshots via `COPROC_SYS_APP_DBG (23)`. |
 | `POST /fw` | Direct ESP8266 firmware OTA (`esp-at.bin`) | Supports `C:<CRC32>` and `Expect: 100-continue` (erases inactive OTA slot *before* replying `100 Continue`), streams at `~100 KiB/s`, flips `otadata`, sends `OP_RECONNECT (0x0F)`, and reboots hands-free into BL6 (~23 s total, zero AVR flash wear). |
 
 ### `GET /s` JSON Telemetry Fields
@@ -128,6 +129,10 @@ python3 "$CTL" --host "$BL6_HOST" press A+START --hold 4  # Combo press
 # Move SNES mouse cursor and click (x in 0..227, y in 0..183):
 python3 "$CTL" --host "$BL6_HOST" mouse 114 48 --click L
 python3 "$CTL" --host "$BL6_HOST" mouse 180 12 --click R
+
+# Toggle sticky :6060 App Debug (stays alive after booting UNTool / UNOS / games) & inject keys:
+python3 "$CTL" --host "$BL6_HOST" dbg on
+python3 "$CTL" --host "$BL6_HOST" key ENTER
 ```
 
 ### Fast ROM Iteration & Large SD File Uploads

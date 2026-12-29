@@ -189,6 +189,15 @@ GLYPH_MAP = {
 
 
 def decode_scr_to_txt(blob: bytes) -> str:
+    if len(blob) >= 8 and blob[:4] == b"BL6A":
+        cols, rows = blob[4], blob[5]
+        vram = blob[8 : 8 + cols * rows]
+        out = []
+        for r in range(rows):
+            row = vram[r * cols : (r + 1) * cols]
+            out.append("".join(chr(b) if 32 <= b < 127 else " " for b in row).rstrip())
+        out.append(f"--- app mode {cols}x{rows} ---")
+        return "\n".join(out) + "\n"
     if len(blob) < 16 or blob[:4] != b"BL6S":
         raise RuntimeError(f"Invalid /scr header ({len(blob)} bytes)")
     cols, rows, view_mode = blob[4], blob[5], blob[7]
@@ -210,9 +219,9 @@ def decode_scr_to_txt(blob: bytes) -> str:
     return "\n".join(out) + "\n"
 
 
-def http_req(host: str, port: int, path: str, method: str = "GET",
-             data: bytes | None = None, headers: dict[str, str] | None = None,
-             timeout: float = 5.0) -> bytes:
+def http_req_status(host: str, port: int, path: str, method: str = "GET",
+                    data: bytes | None = None, headers: dict[str, str] | None = None,
+                    timeout: float = 5.0) -> tuple[int, bytes]:
     url = f"http://{host}:{port}{path}"
     hdrs = {"Connection": "close"}
     if headers:
@@ -220,10 +229,29 @@ def http_req(host: str, port: int, path: str, method: str = "GET",
     req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return resp.read()
+            return resp.status, resp.read()
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", errors="replace").strip()
         raise RuntimeError(f"HTTP {e.code} {e.reason}: {body}") from None
+
+
+def http_req(host: str, port: int, path: str, method: str = "GET",
+             data: bytes | None = None, headers: dict[str, str] | None = None,
+             timeout: float = 5.0) -> bytes:
+    _, body = http_req_status(host, port, path, method=method, data=data, headers=headers, timeout=timeout)
+    return body
+
+
+def fetch_scr(host: str, port: int, timeout: float = 8.0) -> bytes:
+    """Fetch /scr; in App Debug mode retries on 202 Accepted while AVR uploads its screen."""
+    deadline = time.monotonic() + timeout
+    while True:
+        code, body = http_req_status(host, port, "/scr", timeout=min(5.0, max(1.0, deadline - time.monotonic())))
+        if code != 202:
+            return body
+        if time.monotonic() >= deadline:
+            raise RuntimeError("Timed out waiting for AVR screen upload (HTTP 202 pending)")
+        time.sleep(0.35)
 
 
 def load_boot_image_4k(path: Path) -> bytes:
@@ -277,6 +305,15 @@ def main() -> int:
     p_press.add_argument("--hold", type=int, default=2, help="Frames to hold (1..60)")
     p_press.add_argument("--wait", type=float, default=0.12, help="Seconds to wait after press")
 
+    p_key = sub.add_parser("key", help="Inject a keyboard ASCII byte (/in?k=<hex>)")
+    p_key.add_argument("char", help="Single ASCII character, ESC, ENTER, BS, or hex byte (e.g. 0x0D)")
+    p_key.add_argument("--wait", type=float, default=0.12)
+
+    p_dbg = sub.add_parser("dbg", help="Query or toggle sticky :6060 App Debug mode (/dbg)")
+    p_dbg.add_argument("state", nargs="?", choices=["on", "off", "status"], default="status")
+    p_dbg.add_argument("--cols", type=int, default=0)
+    p_dbg.add_argument("--rows", type=int, default=0)
+
     p_mouse = sub.add_parser("mouse", help="Move mouse cursor and optionally click (/in)")
     p_mouse.add_argument("x", type=int)
     p_mouse.add_argument("y", type=int)
@@ -313,7 +350,7 @@ def main() -> int:
         print(json.dumps(json.loads(raw.decode("utf-8")), indent=2))
         return 0
     if args.cmd == "txt":
-        blob = http_req(args.host, args.port, "/scr", timeout=8.0)
+        blob = fetch_scr(args.host, args.port, timeout=10.0)
         sys.stdout.write(decode_scr_to_txt(blob))
         return 0
     if args.cmd == "log":
@@ -321,9 +358,40 @@ def main() -> int:
         sys.stdout.write(http_req(args.host, args.port, path).decode("utf-8", errors="replace"))
         return 0
     if args.cmd == "shot":
-        blob = http_req(args.host, args.port, "/scr", timeout=8.0)
+        blob = fetch_scr(args.host, args.port, timeout=10.0)
+        if blob[:4] == b"BL6A":
+            txt = decode_scr_to_txt(blob)
+            Path(args.out).write_text(txt, encoding="utf-8")
+            print(json.dumps({"ok": 1, "mode": "app", "cols": blob[4], "rows": blob[5], "out": args.out}))
+            return 0
         info = render_scr_to_png(blob, Path(args.out), scale=args.scale)
         print(json.dumps(info))
+        return 0
+    if args.cmd == "key":
+        s = args.char
+        kmap = {"ENTER": 13, "CR": 13, "ESC": 27, "BS": 8, "TAB": 9, "SPACE": 32}
+        if s.upper() in kmap:
+            kb = kmap[s.upper()]
+        elif len(s) == 1:
+            kb = ord(s)
+        else:
+            kb = int(s, 0) & 0xFF
+        raw = http_req(args.host, args.port, f"/in?k={kb:02X}")
+        if args.wait > 0:
+            time.sleep(args.wait)
+        print(raw.decode("utf-8").strip())
+        return 0
+    if args.cmd == "dbg":
+        params = {}
+        if args.state in ("on", "off"):
+            params["on"] = 1 if args.state == "on" else 0
+        if args.cols > 0:
+            params["c"] = args.cols
+        if args.rows > 0:
+            params["r"] = args.rows
+        path = "/dbg?" + urllib.parse.urlencode(params) if params else "/dbg"
+        raw = http_req(args.host, args.port, path)
+        print(json.dumps(json.loads(raw.decode("utf-8")), indent=2))
         return 0
     if args.cmd == "press":
         mask = 0

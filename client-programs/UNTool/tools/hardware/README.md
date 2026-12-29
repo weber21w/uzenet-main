@@ -90,7 +90,7 @@ Build alongside `default/Makefile`:
 
 ```
 make -C default -f Makefile -f ../tools/hardware/hardware-bench.mk \
-  hardware-bench LAN_TERMINAL=1 UZEBOX_ROOT=../build/uzebox \
+  hardware-bench SERIAL_DUMP=0 UZEBOX_ROOT=../build/uzebox \
   CC=/path/to/avr-gcc BENCH_BUILD=/absolute/private/build/directory
 ```
 

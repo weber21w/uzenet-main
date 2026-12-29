@@ -2,6 +2,7 @@
 #define ESP_COPROC_CTL_H
 
 #include "uzebox.h"
+#include <avr/pgmspace.h>
 
 /* Compact binary Coprocessor System/Admin Control client (0xA5 protocol).
  * Replaces all legacy AT+UN* custom AT commands while keeping stock ESP-AT untouched. */
@@ -18,13 +19,35 @@
 #define ESP_COPROC_SYS_BL6_SET_PRESENCE 10u
 #define ESP_COPROC_SYS_BL6_SET_THEME    11u
 #define ESP_COPROC_SYS_BL6_SET_PUSH     12u
-#define ESP_COPROC_SYS_LAN_START        13u
 #define ESP_COPROC_SYS_PKI_INFO         16u
 #define ESP_COPROC_SYS_PKI_WRITE        17u
 #define ESP_COPROC_SYS_LINK_TEST        18u
 #define ESP_COPROC_SYS_ENROLL           19u
 #define ESP_COPROC_SYS_WIFI_INFO        20u
 #define ESP_COPROC_SYS_WIFI_JOIN        21u
+#define ESP_COPROC_SYS_NET_BUF_CTL      22u
+#define ESP_COPROC_SYS_APP_DBG          23u
+
+#define ESP_COPROC_APP_DBG_ENABLE       0u
+#define ESP_COPROC_APP_DBG_POLL         1u
+#define ESP_COPROC_APP_DBG_DISABLE      2u
+#define ESP_COPROC_APP_DBG_SCR          3u
+#define ESP_COPROC_APP_DBG_MSG          4u
+
+#define ESP_COPROC_OTA_OP_FETCH_URL     4u
+#define ESP_COPROC_OTA_ST_OK            0u
+#define ESP_COPROC_OTA_ST_UNSUPPORTED   1u
+#define ESP_COPROC_OTA_ST_NET_ERR       8u
+#define ESP_COPROC_OTA_ST_NO_COPROC     0xFEu
+#define ESP_COPROC_OTA_ST_TIMEOUT       0xFFu
+
+typedef struct {
+    u8  enabled;
+    u8  ip[4];
+    u8  scr_req;
+    u16 btn;
+    u8  key;
+} EspCoprocAppDbg;
 
 typedef struct {
     u8  reset_reason;
@@ -104,6 +127,10 @@ u8  EspCoprocEnroll(const char *host, const char *req_line,
 u8  EspCoprocBl6Get(u8 *presence, u8 *unos_shell);
 u8  EspCoprocBl6SetPresence(u8 show);
 u8  EspCoprocBl6SetBootShell(u8 unos);
-u8  EspCoprocLanStart(u16 port);
+u8  EspCoprocFwOtaUrl(PGM_P url, u8 url_len, u8 flags, u16 max_frames, void (*poll)(void));
+u8  EspCoprocAppDbgSet(u8 enable, u8 cols, u8 rows, EspCoprocAppDbg *out);
+u8  EspCoprocAppDbgPoll(EspCoprocAppDbg *out);
+u8  EspCoprocAppDbgPushScreen(const u8 *vram_buf, u16 total_bytes);
+u8  EspCoprocAppDbgMsg(const char *msg);
 
 #endif

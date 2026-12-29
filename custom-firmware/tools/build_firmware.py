@@ -58,13 +58,11 @@ ipv6.add_argument('--no-ipv6',dest='no_ipv6',action='store_true',default=None,he
 ipv6.add_argument('--ipv6',dest='no_ipv6',action='store_false',help='Retain full IPv6/ND6/MLD6 runtime even with --coproc')
 ap.add_argument('--slim-tls',action='store_true',default=None,help='Trim unused mbedTLS server/PSK/DHE/renegotiation suites while keeping full TLS 1.2 mutual-auth client (auto-enabled with --coproc)')
 ap.add_argument('--full-tls',dest='slim_tls',action='store_false',help='Retain all stock mbedTLS server/PSK/DHE ciphersuites')
-ap.add_argument('--lan-terminal',action='store_true',help='Isolated opt-in LAN UART terminal candidate; requires --output')
 services=ap.add_mutually_exclusive_group()
 services.add_argument('--nano',dest='nano',action='store_true',default=True,help='Shared reduced AT services (default); no TLS or UzeNet feature cuts')
 services.add_argument('--full-at-services',dest='nano',action='store_false',help='Comparison build retaining MQTT, mDNS, WPS and SmartConfig')
 args=ap.parse_args();tree=args.checkout.resolve()
 assert not args.nano or args.output, 'Reduced AT builds need a separate --output directory'
-assert not args.lan_terminal or args.output,'LAN terminal needs an isolated output; slot fit is checked after linking'
 assert not args.generator_matrix or(args.radio_generator and args.output),'Generator matrix requires isolated generator output'
 assert not args.packet_flight or(args.radio_generator and args.uart_path_trace and args.output),'Flight recorder requires isolated generator'
 assert not args.radio_generator or(args.uart_path_trace and args.output),'Generator requires isolated UART trace'
@@ -364,7 +362,6 @@ if '# CONFIG_LWIP_IPV6 is not set' in config.read_text():
 if args.single_slot_1m:
     lines=[line for line in config.read_text().splitlines() if 'CONFIG_AT_OTA_SUPPORT' not in line]
     config.write_text('\n'.join(lines)+'\n# CONFIG_AT_OTA_SUPPORT is not set\n')
-subprocess.check_call([sys.executable,str(ROOT/'tools/build_lan_page.py')])
 subprocess.check_call([sys.executable,str(ROOT/'tools/apply_overlay.py'),str(tree)])
 subprocess.check_call([sys.executable,str(ROOT/'tools/check_failure_hooks.py'),str(tree)])
 subprocess.check_call([sys.executable,str(ROOT/'tools/check_transport_hooks.py'),str(tree)])
@@ -419,7 +416,7 @@ if args.single_slot_1m:
         line.startswith(key+'=') or line.startswith('# '+key+' ') for key in overrides)]
     config.write_text('\n'.join(lines+[k+'='+v if v!='n' else '# '+k+' is not set' for k,v in overrides.items()])+'\n')
 lines=[line for line in config.read_text().splitlines() if 'CONFIG_UN_LAN_TERMINAL' not in line]
-config.write_text('\n'.join(lines)+'\n'+('CONFIG_UN_LAN_TERMINAL=y' if args.lan_terminal else '# CONFIG_UN_LAN_TERMINAL is not set')+'\n')
+config.write_text('\n'.join(lines)+'\n')
 version=sdk/'version.txt'
 version_text='v3.4-'+lock['sdk_commit'][:8]+'\n'
 if not version.exists():version.write_text(version_text)
@@ -516,7 +513,6 @@ subprocess.check_call(['cmake','--build',str(tree/'build'),'--','-j'+str(args.jo
 package=[sys.executable,str(ROOT/'tools/package_firmware.py'),
     '--checkout',str(tree),'--compiler-bin',str(args.compiler_bin)]
 if not args.nano:package+=['--full-at-services']
-if args.lan_terminal:package+=['--lan-terminal']
 if args.output:
     package+=['--output',str(args.output.resolve()),'--report',str(args.output.resolve()/'package-report.json')]
     if args.radio_baseline:package+=['--radio-baseline']

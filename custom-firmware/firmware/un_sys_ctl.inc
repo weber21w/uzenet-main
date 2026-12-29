@@ -1,7 +1,7 @@
 /* Binary System / Admin Control (COPROC_CMD_SYS_CTL = 0x5A -> 0xDA).
  * Replaces all legacy AT+UN* custom AT commands while keeping stock ESP-AT untouched.
  * Included in un_esp.inc after all subsystem .inc files (un_saved_link, un_crash,
- * un_boot6, un_lan, un_lan_room, un_diagnostics, un_fault). */
+ * un_boot6, un_lan_room, un_diagnostics, un_fault). */
 #ifdef CONFIG_UN_COPROC
 
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST) && !defined(UN_NET_HOST_TEST)
@@ -16,25 +16,16 @@
 
 enum {
     UCP_POST_NONE       = 0,
-    UCP_POST_LINK_START = 1,
-    UCP_POST_LAN_START  = 2
+    UCP_POST_LINK_START = 1
 };
 
 static uint8_t  ucp_post_action = UCP_POST_NONE;
-static uint16_t ucp_post_lan_port = 0u;
 
 static void ucp_run_post_exit_action(void) {
     uint8_t act = ucp_post_action;
-    uint16_t port = ucp_post_lan_port;
     ucp_post_action = UCP_POST_NONE;
-    ucp_post_lan_port = 0u;
 #ifdef CONFIG_UN_DEFERRED_LINK
     if (act == UCP_POST_LINK_START) { (void)un_link_spawn(); return; }
-#endif
-#ifdef CONFIG_UN_LAN_TERMINAL
-    if (act == UCP_POST_LAN_START) { (void)un_lan_start_port(port); return; }
-#else
-    (void)port;
 #endif
     (void)act;
 }
@@ -601,18 +592,38 @@ static int ucp_sys_ctl(void *user, const coproc_cmd_sys_ctl_t *cmd,
     }
 #endif
 
-#ifdef CONFIG_UN_LAN_TERMINAL
-    case COPROC_SYS_LAN_START: {
-        uint16_t port = data_len >= 2u ? ((uint16_t)data[0] | ((uint16_t)data[1] << 8)) : LT_PORT;
-        if (port != LT_PORT) { st = COPROC_SYS_ST_BAD_ARG; break; }
-        if (!un_ready || ul_fenced || ul_enabled || ul_task || un_session.active || un_boot_owned()) {
-            st = COPROC_SYS_ST_BUSY; break;
+    case COPROC_SYS_APP_DBG: {
+#if defined(CONFIG_UN_BOOT6_HOST) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
+        uint8_t sub = cmd->flags;
+        if (sub == COPROC_APP_DBG_ENABLE) {
+            uint8_t cols = data_len >= 1u ? data[0] : 0u;
+            uint8_t rows = data_len >= 2u ? data[1] : 0u;
+            un_app_dbg_set(true, cols, rows);
+            coproc_sys_app_dbg_t info;
+            un_app_dbg_fill_info(&info, false);
+            return ucp_reply(out_status, out_buf, out_cap, out_len, &info, sizeof(info));
+        } else if (sub == COPROC_APP_DBG_POLL) {
+            coproc_sys_app_dbg_t info;
+            un_app_dbg_fill_info(&info, true);
+            return ucp_reply(out_status, out_buf, out_cap, out_len, &info, sizeof(info));
+        } else if (sub == COPROC_APP_DBG_DISABLE) {
+            un_app_dbg_set(false, 0u, 0u);
+        } else if (sub == COPROC_APP_DBG_SCR) {
+            if (data_len < 3u) { st = COPROC_SYS_ST_BAD_ARG; break; }
+            uint16_t off = (uint16_t)data[0] | ((uint16_t)data[1] << 8);
+            if (!un_app_dbg_scr_chunk(off, data + 2u, (uint16_t)(data_len - 2u))) {
+                st = COPROC_SYS_ST_FAILED;
+            }
+        } else if (sub == COPROC_APP_DBG_MSG) {
+            un_app_dbg_set_msg((const char *)data, data_len);
+        } else {
+            st = COPROC_SYS_ST_BAD_ARG;
         }
-        ucp_post_lan_port = port;
-        ucp_post_action = UCP_POST_LAN_START;
+#else
+        st = COPROC_SYS_ST_UNSUPPORTED;
+#endif
         break;
     }
-#endif
 
 #ifdef CONFIG_UN_LAN_ROOM
     case COPROC_SYS_ROOM_CTL: {

@@ -1679,6 +1679,117 @@ static uint16_t un_boot6_lan_pre_len;
 static bool un_boot6_lan_lz4;
 static uint8_t *un_boot6_lan_lz4_buf;
 
+/* Opt-in :6060 App Debug mode (reuses BL6's HTTP listener outside BL6 for UNTool/UNOS/apps).
+ * Off by default; 0 B heap used until an app or LAN client explicitly enables it, and the
+ * lazily allocated screen buffer auto-frees after 15 s of screenshot inactivity. */
+static bool     un_app_dbg_enabled;
+static uint8_t  un_app_dbg_cols = 86u;
+static uint8_t  un_app_dbg_rows = 24u;
+static uint8_t  un_app_dbg_scr_req;
+static uint8_t  un_app_dbg_scr_ready;
+static uint16_t un_app_dbg_btn;
+static uint8_t  un_app_dbg_key;
+static uint8_t *un_app_dbg_scr;
+static uint16_t un_app_dbg_scr_cap;
+static uint32_t un_app_dbg_scr_ms;
+static uint32_t un_app_dbg_poll_ms;
+static char     un_app_dbg_msg[48];
+
+static bool un_boot6_lan_ensure_listen(void);
+
+static uint32_t un_app_dbg_now_ms(void)
+{
+    return (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+}
+
+static void un_app_dbg_free_scr(void)
+{
+    if (un_app_dbg_scr) {
+        free(un_app_dbg_scr);
+        un_app_dbg_scr = NULL;
+    }
+    un_app_dbg_scr_cap = 0u;
+    un_app_dbg_scr_ready = 0u;
+}
+
+static void un_app_dbg_set(bool on, uint8_t cols, uint8_t rows)
+{
+    if (on) {
+        un_app_dbg_enabled = true;
+        if (cols != 0u && rows != 0u && (uint16_t)cols * (uint16_t)rows <= 2400u) {
+            if (cols != un_app_dbg_cols || rows != un_app_dbg_rows) {
+                un_app_dbg_free_scr();
+                un_app_dbg_cols = cols;
+                un_app_dbg_rows = rows;
+            }
+        }
+        (void)un_boot6_lan_ensure_listen();
+    } else {
+        un_app_dbg_enabled = false;
+        un_app_dbg_scr_req = 0u;
+        un_app_dbg_btn = 0u;
+        un_app_dbg_key = 0u;
+        un_app_dbg_free_scr();
+        if (!un_boot6_ctx) {
+            un_boot6_lan_close_all();
+        }
+    }
+}
+
+#ifdef CONFIG_UN_COPROC
+static void un_app_dbg_fill_info(coproc_sys_app_dbg_t *out, bool consume)
+{
+    memset(out, 0, sizeof(*out));
+    out->enabled = un_app_dbg_enabled ? 1u : 0u;
+    uint32_t a = un_b6_sta_ip4();
+    out->ip[0] = (uint8_t)(a & 0xFFu);
+    out->ip[1] = (uint8_t)((a >> 8) & 0xFFu);
+    out->ip[2] = (uint8_t)((a >> 16) & 0xFFu);
+    out->ip[3] = (uint8_t)((a >> 24) & 0xFFu);
+    out->scr_req = un_app_dbg_scr_req;
+    out->btn = un_app_dbg_btn;
+    out->key = un_app_dbg_key;
+    if (consume) {
+        un_app_dbg_btn = 0u;
+        un_app_dbg_key = 0u;
+    }
+}
+#endif
+
+static bool un_app_dbg_scr_chunk(uint16_t off, const uint8_t *data, uint16_t len)
+{
+    uint16_t total = (uint16_t)un_app_dbg_cols * (uint16_t)un_app_dbg_rows;
+    if (!total || total > 2400u || off >= total || !len) return false;
+    if (!un_app_dbg_scr || un_app_dbg_scr_cap != total) {
+        un_app_dbg_free_scr();
+        un_app_dbg_scr = (uint8_t *)malloc(total);
+        if (!un_app_dbg_scr) return false;
+        memset(un_app_dbg_scr, ' ', total);
+        un_app_dbg_scr_cap = total;
+    }
+    uint16_t take = (uint16_t)(total - off);
+    if (len < take) take = len;
+    memcpy(un_app_dbg_scr + off, data, take);
+    un_app_dbg_scr_ms = un_app_dbg_now_ms();
+    if ((uint32_t)off + (uint32_t)take >= (uint32_t)total) {
+        un_app_dbg_scr_ready = 1u;
+        un_app_dbg_scr_req = 0u;
+    }
+    return true;
+}
+
+static void un_app_dbg_set_msg(const char *s, size_t len)
+{
+    size_t mo = 0u;
+    for (size_t i = 0u; i < len && s[i] && mo + 1u < sizeof(un_app_dbg_msg); ++i) {
+        char ch = s[i];
+        if (ch == '"' || ch == '\\') ch = '\'';
+        else if ((unsigned char)ch < 0x20u || (unsigned char)ch > 0x7Eu) ch = ' ';
+        un_app_dbg_msg[mo++] = ch;
+    }
+    un_app_dbg_msg[mo] = '\0';
+}
+
 static void un_boot6_lan_refresh_ip(UnBoot6Host *h)
 {
     if (!h) return;
@@ -1793,16 +1904,20 @@ static void __attribute__((noinline)) un_boot6_lan_reply_close(int cli, const ch
 static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
 {
     (void)ctx;
-    if (!out_req || !un_boot6_ctx || !un_boot6_ctx->lan_push) {
-        return false;
-    }
+    if (un_boot6_ctx) {
+        if (!out_req || (!un_boot6_ctx->lan_push && !un_app_dbg_enabled)) {
+            return false;
+        }
 #if defined(CONFIG_UN_BOOT6_HTTP) && !defined(UN_NET_HOST_TEST)
-    if (un_boot6_cat_stage != UN_B6_CAT_IDLE || un_boot6_http_tls != NULL) {
-        return false;
-    }
+        if (un_boot6_cat_stage != UN_B6_CAT_IDLE || un_boot6_http_tls != NULL) {
+            return false;
+        }
 #endif
-    if (!un_boot6_ctx->lan_ip[0]) {
-        un_boot6_lan_refresh_ip(un_boot6_ctx);
+        if (!un_boot6_ctx->lan_ip[0]) {
+            un_boot6_lan_refresh_ip(un_boot6_ctx);
+        }
+    } else if (!un_app_dbg_enabled) {
+        return false;
     }
     if (!un_boot6_lan_ensure_listen()) {
         return false;
@@ -1848,8 +1963,72 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
     }
 
     char *hdr = (char *)un_boot6_lan_pre;
-    /* Terse status endpoint: GET /s (rich BL6 state + telemetry JSON) */
+    /* Opt-in sticky :6060 App Debug toggle: GET /dbg[?on=0|1&c=86&r=24] */
+    if (strncmp(hdr, "GET /dbg", 8u) == 0 && (hdr[8] == ' ' || hdr[8] == '?')) {
+        if (hdr[8] == '?') {
+            bool on = un_app_dbg_enabled;
+            uint8_t cols = 0u, rows = 0u;
+            char *sp = strchr(hdr + 9u, ' ');
+            char *q = hdr + 9u;
+            while (sp && q < sp) {
+                char *amp = q;
+                while (amp < sp && *amp != '&') amp++;
+                if ((size_t)(amp - q) > 3u && q[0] == 'o' && q[1] == 'n' && q[2] == '=') {
+                    on = (q[3] != '0');
+                } else if ((size_t)(amp - q) > 2u && q[1] == '=') {
+                    unsigned long v = strtoul(q + 2u, NULL, 10);
+                    if (q[0] == 'c' && v > 0u && v <= 100u) cols = (uint8_t)v;
+                    else if (q[0] == 'r' && v > 0u && v <= 40u) rows = (uint8_t)v;
+                }
+                q = (amp < sp) ? (amp + 1u) : sp;
+            }
+            un_app_dbg_set(on, cols, rows);
+        }
+        char body[96];
+        snprintf(body, sizeof(body),
+                 "{\"ok\":1,\"dbg\":%u,\"cols\":%u,\"rows\":%u}\n",
+                 un_app_dbg_enabled ? 1u : 0u,
+                 (unsigned)un_app_dbg_cols, (unsigned)un_app_dbg_rows);
+        un_boot6_lan_send_http(cli, "200 OK", body);
+        un_boot6_lan_finish_cli(cli);
+        return false;
+    }
+
+    /* Terse status endpoint: GET /s (BL6 state or App Debug telemetry JSON) */
     if (strncmp(hdr, "GET /s", 6u) == 0 && (hdr[6] == ' ' || hdr[6] == '?')) {
+        if (!un_boot6_ctx) {
+            uint32_t a = un_b6_sta_ip4();
+            char ipbuf[16];
+            snprintf(ipbuf, sizeof(ipbuf), "%u.%u.%u.%u",
+                     (unsigned)(a & 0xFFu), (unsigned)((a >> 8) & 0xFFu),
+                     (unsigned)((a >> 16) & 0xFFu), (unsigned)((a >> 24) & 0xFFu));
+            char body[320];
+            snprintf(body, sizeof(body),
+                     "{\"ok\":1,\"mode\":\"app\",\"dbg\":1,\"ip\":\"%s\",\"fw\":\"%08lX\",\"h\":%lu,\"l\":%lu"
+#if defined(CONFIG_UN_UART0_FAST) && defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST) && !defined(UN_NET_HOST_TEST)
+                     ",\"ovf\":%lu,\"ferr\":%lu,\"drp\":%lu,\"bf\":%lu"
+#endif
+                     ",\"wnd\":%u,\"nbp\":%u,\"otams\":%u,\"cols\":%u,\"rows\":%u,\"scr\":%u,\"sreq\":%u,\"msg\":\"%s\"}\n",
+                     ipbuf, (unsigned long)UN_BUILD_ID,
+                     (unsigned long)esp_get_free_heap_size(),
+                     (unsigned long)un_boot6_largest_free_block(),
+#if defined(CONFIG_UN_UART0_FAST) && defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST) && !defined(UN_NET_HOST_TEST)
+                     (unsigned long)un_uart0_fast_stats.hw_ovf_cnt,
+                     (unsigned long)un_uart0_fast_stats.hw_ferr_cnt,
+                     (unsigned long)un_uart0_fast_stats.rx_ring_drops,
+                     (unsigned long)un_brk_false_cnt,
+#endif
+                     (unsigned)un_lwip_tcp_wnd_override(),
+                     (unsigned)un_net_buf_profile,
+                     (unsigned)un_user_ota_timeout_ms(),
+                     (unsigned)un_app_dbg_cols, (unsigned)un_app_dbg_rows,
+                     (un_app_dbg_scr_ready && un_app_dbg_scr) ? 1u : 0u,
+                     (unsigned)un_app_dbg_scr_req,
+                     un_app_dbg_msg);
+            un_boot6_lan_send_http(cli, "200 OK", body);
+            un_boot6_lan_finish_cli(cli);
+            return false;
+        }
         UnBoot6Host *bh = un_boot6_ctx;
         uint8_t cur_sel = (bh->view_mode == BL6_VIEW_ONLINE) ? bh->online_sel_idx
                           : (bh->view_mode == BL6_VIEW_SETTINGS ? bh->settings_sel
@@ -1873,7 +2052,7 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
 #endif
                  ",\"v\":%u,\"ph\":%u,\"st\":%u,\"sel\":%u,\"top\":%u,\"roms\":%u,\"net\":%u,"
                  "\"mx\":%d,\"my\":%d,\"cat\":%u,\"ts\":%u,\"wnd\":%u,\"nbp\":%u,\"otams\":%u,"
-                 "\"sp\":%u,\"sph\":%u,\"spm\":%u,\"bj\":%u,\"af\":%u,\"ndg\":%lu,\"msg\":\"%s\"}\n",
+                 "\"sp\":%u,\"sph\":%u,\"spm\":%u,\"bj\":%u,\"af\":%u,\"ndg\":%lu,\"dbg\":%u,\"msg\":\"%s\"}\n",
                  bh->sd_ok ? 1u : 0u, bh->lan_ip,
 #ifdef CONFIG_UN_COPROC
                  1u,
@@ -1912,14 +2091,37 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
 #else
                  0UL,
 #endif
+                 un_app_dbg_enabled ? 1u : 0u,
                  smsg);
         un_boot6_lan_send_http(cli, "200 OK", body);
         un_boot6_lan_finish_cli(cli);
         return false;
     }
 
-    /* Pixel-exact binary display snapshot: GET /scr (zero extra heap; decoded to text or PNG by bl6_ctl.py!) */
+    /* Pixel-exact binary display snapshot: GET /scr (BL6S in BL6 mode, BL6A text dump in App Debug mode) */
     if (strncmp(hdr, "GET /scr", 8u) == 0 && (hdr[8] == ' ' || hdr[8] == '?')) {
+        if (!un_boot6_ctx) {
+            bool want_fresh = (hdr[8] == '?' && strstr(hdr + 9, "fresh=1") != NULL);
+            if (want_fresh || !un_app_dbg_scr_ready || !un_app_dbg_scr) {
+                un_app_dbg_scr_req = 1u;
+                un_app_dbg_scr_ready = 0u;
+                un_app_dbg_scr_ms = un_app_dbg_now_ms();
+                un_boot6_lan_send_http(cli, "202 Accepted", "{\"ok\":0,\"pending\":1}\n");
+                un_boot6_lan_finish_cli(cli);
+                return false;
+            }
+            uint16_t total = (uint16_t)un_app_dbg_cols * (uint16_t)un_app_dbg_rows;
+            uint8_t ahdr[8] = { 'B', 'L', '6', 'A', un_app_dbg_cols, un_app_dbg_rows, 0u, 0u };
+            un_boot6_lan_send_hdr(cli, "200 OK", sizeof(ahdr) + total);
+            (void)un_http_io_write_all(cli, NULL, ahdr, sizeof(ahdr));
+            (void)un_http_io_write_all(cli, NULL, un_app_dbg_scr, total);
+            un_app_dbg_scr_ms = un_app_dbg_now_ms();
+            if (!(hdr[8] == '?' && strstr(hdr + 9, "cached=1") != NULL)) {
+                un_app_dbg_scr_ready = 0u;
+            }
+            un_boot6_lan_finish_cli(cli);
+            return false;
+        }
         UnBoot6Host *bh = un_boot6_ctx;
         un_boot6_notify_lan_ctl(bh);
 #ifdef __XTENSA__
@@ -1969,7 +2171,7 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
 
     /* Runtime TCP_WND & OTA timeout control: GET /buf[?p=0..3&w=1440..8640&t=5000..60000] */
     if (strncmp(hdr, "GET /buf", 8u) == 0 && (hdr[8] == ' ' || hdr[8] == '?')) {
-        un_boot6_notify_lan_ctl(un_boot6_ctx);
+        if (un_boot6_ctx) un_boot6_notify_lan_ctl(un_boot6_ctx);
         if (hdr[8] == '?') {
             uint8_t prof = un_net_buf_profile;
             uint16_t cw = 0u, om = 0u;
@@ -2006,8 +2208,8 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
     if (strncmp(hdr, "GET /in", 7u) == 0 && (hdr[7] == ' ' || hdr[7] == '?')) {
         uint16_t mask = 0u;
         bool is_mouse = false;
-        uint8_t mx = (uint8_t)(un_boot6_ctx->mouse_x < 0 ? 0 : (un_boot6_ctx->mouse_x > 227 ? 227 : un_boot6_ctx->mouse_x));
-        uint8_t my = (uint8_t)(un_boot6_ctx->mouse_y < 0 ? 0 : (un_boot6_ctx->mouse_y >= (int16_t)BL6_VISIBLE_LINES ? (BL6_VISIBLE_LINES - 1u) : un_boot6_ctx->mouse_y));
+        uint8_t mx = un_boot6_ctx ? (uint8_t)(un_boot6_ctx->mouse_x < 0 ? 0 : (un_boot6_ctx->mouse_x > 227 ? 227 : un_boot6_ctx->mouse_x)) : 0u;
+        uint8_t my = un_boot6_ctx ? (uint8_t)(un_boot6_ctx->mouse_y < 0 ? 0 : (un_boot6_ctx->mouse_y >= (int16_t)BL6_VISIBLE_LINES ? (BL6_VISIBLE_LINES - 1u) : un_boot6_ctx->mouse_y)) : 0u;
         uint8_t kb = 0u;
         uint8_t hold = 2u;
         if (hdr[7] == '?') {
@@ -2033,8 +2235,14 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
                 q = (amp < sp) ? (amp + 1u) : sp;
             }
         }
-        un_boot6_inject_input(un_boot6_ctx, mask, is_mouse, mx, my, kb, hold);
-        un_boot6_lan_send_http(cli, "200 OK", "{\"ok\":1}\n");
+        if (un_boot6_ctx) {
+            un_boot6_inject_input(un_boot6_ctx, mask, is_mouse, mx, my, kb, hold);
+            un_boot6_lan_send_http(cli, "200 OK", "{\"ok\":1}\n");
+        } else {
+            un_app_dbg_btn |= mask;
+            if (kb) un_app_dbg_key = kb;
+            un_boot6_lan_send_http(cli, "200 OK", "{\"ok\":1,\"mode\":\"app\"}\n");
+        }
         un_boot6_lan_finish_cli(cli);
         return false;
     }
@@ -2046,7 +2254,7 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
      *   OP_RECONNECT (0x0F) to AVR, and reboots ESP8266 cleanly into the new firmware! */
 #if defined(CONFIG_AT_OTA_SUPPORT) && defined(CONFIG_UN_COPROC) && defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
     if (strncmp(hdr, "POST /fw", 8u) == 0 && (hdr[8] == ' ' || hdr[8] == '?')) {
-        un_boot6_notify_lan_ctl(un_boot6_ctx);
+        if (un_boot6_ctx) un_boot6_notify_lan_ctl(un_boot6_ctx);
         uint32_t fw_len = 0u, fw_want_crc = 0u;
         bool has_expect = false;
         char *ln = strstr(hdr, "\r\n");
@@ -2181,6 +2389,10 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
     bool is_bl_ep = (strncmp(hdr, "POST /bl", 8u) == 0 && (hdr[8] == ' ' || hdr[8] == '?'));
     if (!is_p_ep && !is_sd_ep && !is_w_ep && !is_bl_ep) {
         un_boot6_lan_reply_close(cli, "404 Not Found", NULL);
+        return false;
+    }
+    if (!un_boot6_ctx) {
+        un_boot6_lan_reply_close(cli, "503 Service Unavailable", "app_mode");
         return false;
     }
     un_boot6_notify_lan_ctl(un_boot6_ctx);
@@ -2789,8 +3001,16 @@ static void un_boot6_release_locked(void)
 #endif
 #endif
 #if !defined(UN_NET_HOST_TEST)
-    un_boot6_lan_close_all();
-    un_boot6_log_free();
+    if (!un_app_dbg_enabled) {
+        un_boot6_lan_close_all();
+        un_boot6_log_free();
+    } else {
+        un_boot6_lan_close_client();
+        un_app_dbg_scr_ready = 0u;
+        un_app_dbg_scr_req = 0u;
+        un_app_dbg_btn = 0u;
+        un_app_dbg_key = 0u;
+    }
 #endif
 #ifdef __XTENSA__
     if (un_boot6_ctx) {
@@ -3240,7 +3460,7 @@ static void un_boot6_service(void)
                 un_boot6_delta_cache = (UnBoot6DeltaCache *)calloc(1u, sizeof(*un_boot6_delta_cache));
                 un_boot6_ctx->io.delta_cache = un_boot6_delta_cache;
             } else if (!un_boot6_ctx->lan_push) {
-                if (un_boot6_lan_srv >= 0) un_boot6_lan_close_all();
+                if (!un_app_dbg_enabled && un_boot6_lan_srv >= 0) un_boot6_lan_close_all();
                 un_boot6_free_delta_cache();
             }
         }
@@ -3268,5 +3488,19 @@ static void un_boot6_service(void)
         }
         un_boot6_probe_byte(b);
     }
+}
+
+static void un_boot6_app_dbg_tick(void)
+{
+#if !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
+    if (!un_app_dbg_enabled || un_boot6_ctx) return;
+    uint32_t now = un_app_dbg_now_ms();
+    if (un_app_dbg_scr && (uint32_t)(now - un_app_dbg_scr_ms) >= 15000u) {
+        un_app_dbg_free_scr();
+    }
+    if ((uint32_t)(now - un_app_dbg_poll_ms) < 25u) return;
+    un_app_dbg_poll_ms = now;
+    (void)un_boot6_lan_poll(NULL, NULL);
+#endif
 }
 #endif /* CONFIG_UN_BOOT6_HOST */
