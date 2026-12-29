@@ -10,6 +10,7 @@ import argparse
 import json
 import os
 import re
+import socket
 import struct
 import sys
 import time
@@ -301,6 +302,10 @@ def main() -> int:
     p_bl.add_argument("--boot-sd", action="store_true", help="Auto-boot BJTOV5.UZE from SD after staging")
     p_bl.add_argument("--wait-reboot", type=float, default=25.0, help="Seconds to wait for reboot into new BL6")
 
+    p_fw = sub.add_parser("fw-update", help="Direct ESP8266 firmware OTA over :6060 (POST /fw, zero AT+USEROTA)")
+    p_fw.add_argument("image", help="ESP8266 esp-at.bin firmware image")
+    p_fw.add_argument("--wait-reboot", type=float, default=35.0, help="Seconds to wait for BL6 after ESP reboot")
+
     args = ap.parse_args()
 
     if args.cmd == "status":
@@ -414,6 +419,89 @@ def main() -> int:
                 except Exception:
                     time.sleep(0.5)
             print("TIMEOUT waiting for BootJacker reboot into new BL6", file=sys.stderr)
+            return 1
+        return 0
+    if args.cmd == "fw-update":
+        data = Path(args.image).read_bytes()
+        if len(data) < 4096 or data[0] != 0xE9:
+            raise RuntimeError(f"Invalid ESP8266 image {args.image} ({len(data)} B, magic=0x{data[0]:02X})")
+        crc = f"{zlib.crc32(data) & 0xFFFFFFFF:08X}"
+        t0 = time.monotonic()
+        with socket.create_connection((args.host, args.port), timeout=10.0) as s:
+            try:
+                s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            except OSError:
+                pass
+            s.settimeout(30.0)
+            req = (
+                f"POST /fw HTTP/1.1\r\n"
+                f"Host: {args.host}:{args.port}\r\n"
+                f"Content-Length: {len(data)}\r\n"
+                f"C: {crc}\r\n"
+                f"Expect: 100-continue\r\n"
+                f"Connection: close\r\n\r\n"
+            ).encode("ascii")
+            s.sendall(req)
+            print(f"Erasing ESP8266 OTA partition ({len(data)} B, CRC {crc})...", flush=True)
+            pre = b""
+            while b"\r\n\r\n" not in pre:
+                chunk = s.recv(512)
+                if not chunk:
+                    raise RuntimeError(f"EOF waiting for 100 Continue ({pre!r})")
+                pre += chunk
+            hdr_part, rest = pre.split(b"\r\n\r\n", 1)
+            status_line = hdr_part.split(b"\r\n", 1)[0].decode("ascii", "replace")
+            if "100" not in status_line:
+                body_err = (rest + s.recv(512)).decode("utf-8", "replace").strip()
+                raise RuntimeError(f"POST /fw rejected ({status_line}): {body_err}")
+            print(f"Erase done in {time.monotonic() - t0:.1f}s — streaming firmware...", flush=True)
+            sent = 0
+            next_mark = 131072
+            tcp_info_opt = getattr(socket, "TCP_INFO", None)
+            while sent < len(data):
+                if tcp_info_opt is not None:
+                    tw = time.monotonic()
+                    while (time.monotonic() - tw) < 10.0:
+                        try:
+                            raw_ti = s.getsockopt(socket.IPPROTO_TCP, tcp_info_opt, 104)
+                            if struct.unpack_from("<I", raw_ti, 24)[0] < 2:
+                                break
+                        except OSError:
+                            break
+                        time.sleep(0.005)
+                piece = data[sent : sent + 1024]
+                s.sendall(piece)
+                sent += len(piece)
+                if sent >= next_mark:
+                    print(f"  {sent}/{len(data)} B ({time.monotonic() - t0:.1f}s)", flush=True)
+                    next_mark += 131072
+                time.sleep(0.008)
+            resp = rest
+            while True:
+                try:
+                    c = s.recv(1024)
+                except socket.timeout:
+                    break
+                if not c:
+                    break
+                resp += c
+        hdr_body = resp.split(b"\r\n\r\n", 1)
+        body = (hdr_body[1] if len(hdr_body) > 1 else resp).decode("utf-8", "replace").strip()
+        print(f"UPLOAD ({time.monotonic() - t0:.2f}s):", body, flush=True)
+        j = json.loads(body)
+        if not j.get("ok"):
+            return 2
+        if args.wait_reboot > 0:
+            time.sleep(2.5)
+            deadline = time.monotonic() + args.wait_reboot
+            while time.monotonic() < deadline:
+                try:
+                    st = json.loads(http_req(args.host, args.port, "/s", timeout=2.0).decode("utf-8"))
+                    print("REBOOTED:", json.dumps(st))
+                    return 0
+                except Exception:
+                    time.sleep(0.5)
+            print("TIMEOUT waiting for BL6 after ESP8266 reboot", file=sys.stderr)
             return 1
         return 0
     return 1

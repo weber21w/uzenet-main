@@ -13,6 +13,7 @@
 .section .text
 
 .global main
+.global bl6_reenter
 .global Res_Prog_Uze_Nw
 .global Prog_Uze_Boot_Game
 .global Thin_Error_Flash
@@ -35,10 +36,20 @@ main:
 	brtc  1f
 	rjmp  main_bootld_req_bypass
 1:
+	tst   r16                       ; Non-zero from bl6_reenter (OP_RECONNECT / watchdog)
+	brne  main_enter_loader
 	; 45-frame button/key check (~0.75 s); mask out bits 12..15 (SNES mouse signature)
 	ldi   r16,     45
-	rcall thin_wait_input
+2:
+	rcall thin_vsync_joy
+	sbrc  r25,     7
+	andi  r25,     0x03             ; Mouse: only L/R buttons (ignore sig + DPI bits)
+	andi  r25,     0x0F
+	or    r24,     r25
+	or    r24,     r21
 	brne  main_enter_loader
+	dec   r16
+	brne  2b
 
 	; Guard blank flash (0x00 or 0xFF)
 	clr   ZL
@@ -56,20 +67,21 @@ main:
 
 main_enter_loader:
 #if BL_UART == 0
-	; Universal ~16.7 ms PD1 (TXD0) UART BREAK soft-reset (>= 3 ms):
+	; Universal ~33.3 ms (2-frame) PD1 (TXD0) UART BREAK soft-reset (>= 3 ms):
 	; exits Coprocessor / PA7 / passthrough / stale BL6 -> 9600 baud idle
 	; while preserving Wi-Fi, saved TLS session, and DRAM boot/return handoffs.
-	sts   _SFR_MEM_ADDR(BL_UCSRB), r1
+	; (BL_UCSRB is already 0 from io_table via Initialize/bl6_reenter.)
 	cbi   _SFR_IO_ADDR(PORTD), PD1
+	rcall WaitVsync_One
 	rcall WaitVsync_One
 	sbi   _SFR_IO_ADDR(PORTD), PD1
 	ldi   r24,     (1 << BL_RXEN) | (1 << BL_TXEN)
 	sts   _SFR_MEM_ADDR(BL_UCSRB), r24
 #endif
-	; UART0 is configured @ 9600 baud 8N1 by io_table.
-	; Probe ESP8266 @ 9600 baud: 60 attempts x 4 frames (~4.0 s max for cold ESP boot; <1 frame if ready)
+	; UART0 is configured @ 9600 baud 8N1.
+	; Probe ESP8266 @ 9600 baud: 90 attempts x 4 frames (~6.0 s max for cold ESP boot; <1 frame if ready)
 	; TX: 1B 'B' 'L' '6'   RX: 1B 'U' 'N' <baud_cfg 0..20>
-	ldi   r16,     60
+	ldi   r16,     90
 probe_attempt:
 	ldi   ZL,      lo8(str_probe_tx)
 	ldi   ZH,      hi8(str_probe_tx)
@@ -197,23 +209,21 @@ main_bootld_req_bypass:
 	ldi   r24,     4                ; bit 2: check SPI RAM custom bar mailbox (0x1FF00)
 	std   Z + 36,  r24              ; Z = pal_fg from thin_disp_reset -> ui_ctrl + 4
 	rcall Res_FAT_Init
-	breq  Res_Prog_Uze_Nw
-9:
-	rjmp  Thin_Error_Flash
+	brne  Thin_Error_Flash
 
 Res_Prog_Uze_Nw:
 	rcall Res_FAT_Read_Sector
-	brne  9b
+	brne  Thin_Error_Flash
 	subi  ZH,      2
 	ldd   r24,     Z + 8
 	ldd   r25,     Z + 9
 	ldd   r22,     Z + 10
 	ldd   r23,     Z + 11
 	or    r22,     r23
-	brne  9b
+	brne  Thin_Error_Flash
 	sbiw  r24,     1
 	cpi   r25,     0xF0
-	brsh  9b
+	brsh  Thin_Error_Flash
 	lsr   r25
 	inc   r25
 	mov   r12,     r25
@@ -243,8 +253,16 @@ Res_Prog_Uze_Nw:
 
 	clr   r16
 	rcall prog_draw_bar             ; Sets ui_ctrl[5] = 0 (or initial VRAM bar)
-	sbrc  r17,     2                ; Bootld_Request only: optional 4.25s safety delay
-	rcall prog_maybe_safe_delay
+	sbrs  r17,     2                ; Bootld_Request only: optional 4.25s safety delay
+	rjmp  prog_uze_loop
+	rcall bl6_read_ee_flags
+	sbrs  r24,     0
+	rjmp  prog_uze_loop
+	ldi   r18,     255
+1:
+	rcall WaitVsync_One
+	dec   r18
+	brne  1b
 #if BL_BAR_MATCH
 	ldi   r17,     3                ; Sticky cell status: bit 1 stays 1 only if all sectors matched
 #endif
@@ -293,8 +311,10 @@ Thin_Show_Error:
 	rcall thin_vsync_joy
 	sbrs  r24,     3                ; Wait for START button to retry
 	rjmp  4b
-	rcall thin_disp_reset
-	rjmp  main_enter_loader
+bl6_reenter:
+	out   _SFR_IO_ADDR(SREG), r1    ; cli + T=0 (r1 is always 0)
+	ldi   r16,     1                ; Skip 45-frame wait & Auto-Boot
+	rjmp  Initialize_entry          ; Resets SP, PA7, 9600 baud, SRAM, sei!
 
 ; Reset display to text mode, hidden icon/highlight/cursor, white-on-black pal[0]
 ; Returns Z = pal_fg (0x0950).
@@ -305,7 +325,6 @@ thin_disp_reset:
 	std   Z + 32,  r24              ; ui_ctrl + 0: icon_y = 200 (hidden)
 	std   Z + 34,  r24              ; ui_ctrl + 2: hl_line = 200 (hidden)
 	std   Z + 39,  r24              ; ui_ctrl + 7: cur_y = 200 (hidden)
-	std   Z + 36,  r1               ; ui_ctrl + 4: video_flags = 0 (text mode)
 	ldi   r24,     0x38
 	std   Z + 2,   r24              ; pal_fg[2] = default green progress bar fill
 	ldi   r24,     0xFF
@@ -463,21 +482,6 @@ prog_draw_vram_bar:
 	brne  2b
 	ret
 
-; Wait up to r16 frames for any joypad button or keyboard key.
-; Returns Z=0 (brne) if input pressed, Z=1 (breq) if r16 frames elapsed cleanly.
-thin_wait_input:
-	rcall thin_vsync_joy
-	sbrc  r25,     7
-	andi  r25,     0x03             ; Mouse: only L/R buttons (ignore sig + DPI bits)
-	andi  r25,     0x0F
-	or    r24,     r25
-	or    r24,     r21
-	brne  1f
-	dec   r16
-	brne  thin_wait_input
-1:
-	ret
-
 thin_vsync_joy:
 	rcall WaitVsync_One
 	rcall ReadJoypad32
@@ -492,18 +496,6 @@ bl6_uart_tx_flush:
 	lds   r0,      _SFR_MEM_ADDR(BL_UCSRA)
 	sbrs  r0,      BL_UDRE
 	rjmp  bl6_uart_tx_flush
-	ret
-
-; Optional BL5 4.25s runaway-reflash delay on Bootld_Request (EEPROM[0x17] bit 0, default OFF).
-prog_maybe_safe_delay:
-	rcall bl6_read_ee_flags
-	sbrs  r24,     0
-	ret
-	ldi   r18,     255
-1:
-	rcall WaitVsync_One
-	dec   r18
-	brne  1b
 	ret
 
 ; Read BL6 option flags from EEPROM[0x17] (magic high nibble 0xA0; returns 0 if blank/unset).

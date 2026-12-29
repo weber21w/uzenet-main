@@ -956,7 +956,8 @@ ReadKeyboard:
 	cbi   _SFR_IO_ADDR(GPIOR0), 3
 	mov   ZL,      r24
 	and   ZL,      r25
-	cpi   ZL,      0xFF
+	inc   ZL
+	mov   r0,      ZL               ; r0 == 0 iff P1 is keyboard (0xFFFF)
 	breq  kb_poll
 	cpi   r21,     0xFF
 	breq  kb_poll
@@ -988,9 +989,7 @@ kb_bit_loop:
 	brne  kb_bit_loop
 	cbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_LATCH_PIN
 
-	mov   ZL,      r24
-	and   ZL,      r25
-	inc   ZL
+	tst   r0
 	brne  1f
 	clr   r24
 	clr   r25
