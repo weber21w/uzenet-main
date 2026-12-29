@@ -2,6 +2,7 @@
 #define UZENET_ASSOC_H
 
 #include "uzebox.h"
+#include "esp_coproc_ctl.h"
 #include <avr/pgmspace.h>
 
 typedef enum{
@@ -42,5 +43,7 @@ PGM_P UzenetAssocResultText_P(UzenetAssocResult result);
 /* Crisp 1-line diagnosis populated when UzenetConfigureAndVerifySavedLink fails
  * (crash/TLS error/Wi-Fi IP/SNTP time), or NULL if none. */
 PGM_P UzenetAssocDiagText_P(void);
+/* Returns 1 and copies the last COPROC_SYS_LINK_TEST result when available. */
+u8 UzenetAssocLastLinkTest(EspCoprocLinkTestRes* out);
 
 #endif

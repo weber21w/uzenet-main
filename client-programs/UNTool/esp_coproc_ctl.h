@@ -120,6 +120,8 @@ u8  EspCoprocLinkSave(const char *host, u16 port, u8 is_v6);
 u8  EspCoprocLinkStart(void);
 u8  EspCoprocLinkTest(const char *host, EspCoprocLinkTestRes *out);
 u8  EspCoprocPkiInfoGet(u8 slot, EspCoprocPkiInfo *out);
+u8  EspCoprocSslInfoGet(EspCoprocSslInfo *out);
+u8  EspCoprocWifiInfoGet(EspCoprocWifiInfo *out);
 u8  EspCoprocEnroll(const char *host, const char *req_line,
                     u8 *srv_status, u8 *pki_ok,
                     char *name_out, u8 name_cap,

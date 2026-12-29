@@ -103,7 +103,7 @@ u32 __attribute__((noinline)) EspCoprocFwBuild(void) {
 
 u8 __attribute__((noinline)) EspCoprocSysCtl(u8 op, u8 flags, const void *req, u8 req_len,
                                              void *rsp, u8 rsp_cap, u8 *rsp_len) {
-    u8 buf[42], rlen = 0;
+    u8 buf[56], rlen = 0;
     if (rsp_len) *rsp_len = 0;
     if (!coproc_xact(0x5Au, 1u, op, flags, req, req_len, 0xDAu, buf, sizeof(buf), &rlen))
         return 0u;
@@ -148,11 +148,22 @@ u8 EspCoprocLinkTest(const char *host, EspCoprocLinkTestRes *out) {
            len >= (u8)sizeof(*out);
 }
 
-u8 EspCoprocPkiInfoGet(u8 slot, EspCoprocPkiInfo *out) {
+static u8 __attribute__((noinline)) sys_get(u8 op, u8 flags, void *out, u8 sz) {
     u8 len = 0;
     if (!out) return 0u;
-    return EspCoprocSysCtl(ESP_COPROC_SYS_PKI_INFO, slot, 0, 0u, out, (u8)sizeof(*out), &len) &&
-           len >= (u8)sizeof(*out);
+    return EspCoprocSysCtl(op, flags, 0, 0u, out, sz, &len) && len >= sz;
+}
+
+u8 __attribute__((noinline)) EspCoprocPkiInfoGet(u8 slot, EspCoprocPkiInfo *out) {
+    return sys_get(ESP_COPROC_SYS_PKI_INFO, slot, out, (u8)sizeof(*out));
+}
+
+u8 __attribute__((noinline)) EspCoprocSslInfoGet(EspCoprocSslInfo *out) {
+    return sys_get(ESP_COPROC_SYS_SSL_INFO, 0u, out, (u8)sizeof(*out));
+}
+
+u8 __attribute__((noinline)) EspCoprocWifiInfoGet(EspCoprocWifiInfo *out) {
+    return sys_get(ESP_COPROC_SYS_WIFI_INFO, 0u, out, (u8)sizeof(*out));
 }
 
 static void copy_field(char *dst, u8 cap, const u8 *rsp, u8 off, u8 flen, u8 olen) {

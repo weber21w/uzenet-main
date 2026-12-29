@@ -182,7 +182,7 @@ static esp_tls_t *ucp_tls_open(const char *host, uint16_t port,
                                const uint8_t *ca, size_t ca_len,
                                const uint8_t *cert, size_t cert_len,
                                const uint8_t *key, size_t key_len,
-                               int16_t *te_out, int16_t *cf_out) {
+                               int16_t *ee_out, int16_t *te_out, int16_t *cf_out) {
     esp_tls_t *tls = esp_tls_init();
     if (!tls) return NULL;
     esp_tls_cfg_t cfg;
@@ -193,10 +193,11 @@ static esp_tls_t *ucp_tls_open(const char *host, uint16_t port,
     cfg.common_name = host;
     cfg.timeout_ms = 12000;
     if (esp_tls_conn_new_sync(host, (int)strlen(host), port, &cfg, tls) == 1) return tls;
-    if (te_out && tls->error_handle) {
+    if (tls->error_handle) {
         int te = 0, cf = 0;
-        (void)esp_tls_get_and_clear_last_error(tls->error_handle, &te, &cf);
-        *te_out = (int16_t)te;
+        esp_err_t ee = esp_tls_get_and_clear_last_error(tls->error_handle, &te, &cf);
+        if (ee_out) *ee_out = (int16_t)ee;
+        if (te_out) *te_out = (int16_t)te;
         if (cf_out) *cf_out = (int16_t)cf;
     }
     esp_tls_conn_delete(tls);
@@ -260,8 +261,9 @@ static void ucp_link_test_task(void *arg) {
         job->out.stage = COPROC_LINK_TEST_BAD_PKI;
         goto cleanup;
     }
+    int16_t ee = 0;
     tls = ucp_tls_open(job->host, job->port, ca, ca_len, cert, cert_len, key, key_len,
-                       &job->out.tls_err, &job->out.cert_flags);
+                       &ee, &job->out.tls_err, &job->out.cert_flags);
     if (!tls) { job->out.stage = COPROC_LINK_TEST_TLS_FAIL; goto cleanup; }
 
     /* 1. Raw link ping 0x37 -> expect 0x38 */
@@ -305,6 +307,18 @@ finish:
         uint32_t dt = ucp_now_ms() - t0;
         job->out.elapsed_ms = (uint16_t)(dt > 65535u ? 65535u : dt);
         job->out.min_heap = esp_get_free_heap_size();
+#if defined(CONFIG_UN_BOOT6_HOST)
+        if (job->out.stage != COPROC_LINK_TEST_OK) {
+            char lmsg[64];
+            int16_t t = job->out.tls_err;
+            snprintf(lmsg, sizeof(lmsg), "LT fail st=%u t=%s%04X cf=%04X h=%luK",
+                     (unsigned)job->out.stage, t < 0 ? "-" : "",
+                     (unsigned)(uint16_t)(t < 0 ? -t : t),
+                     (unsigned)((uint16_t)job->out.cert_flags),
+                     (unsigned long)(job->out.min_heap / 1024u));
+            un_boot6_log_append(lmsg);
+        }
+#endif
     }
     job->done = 1u;
     vTaskDelete(NULL);
@@ -319,6 +333,19 @@ typedef struct {
     volatile uint8_t done;
 } ucp_enroll_job_t;
 
+static void ucp_enroll_err(ucp_enroll_job_t *job, coproc_sys_enroll_rsp_t *hdr,
+                           uint8_t st, const char *msg) {
+    hdr->server_status = st;
+    if (!msg || !msg[0]) return;
+    size_t n = strlen(msg);
+    if (n > 64u) n = 64u;
+    hdr->name_len = (uint8_t)n;
+    memcpy(job->rsp + sizeof(*hdr), msg, n);
+#if defined(CONFIG_UN_BOOT6_HOST)
+    un_boot6_log_append(msg);
+#endif
+}
+
 static void ucp_enroll_task(void *arg) {
     ucp_enroll_job_t *job = (ucp_enroll_job_t *)arg;
     coproc_sys_enroll_rsp_t hdr;
@@ -328,24 +355,47 @@ static void ucp_enroll_task(void *arg) {
     uint8_t *ca = NULL, *buf = NULL;
     size_t ca_len = 0u, got = 0u, expected = 0u;
     esp_tls_t *tls = NULL;
+    char diag[68];
+    int16_t ee = 0, te = 0, cf = 0;
 
     (void)ucp_pki_inspect(0u, NULL, 0, &ca, &ca_len);
-    if (!ca) { hdr.server_status = 0xFFu; goto done; }
+    if (!ca) {
+        ucp_enroll_err(job, &hdr, 0xFFu, "CA missing in client_ca");
+        goto done;
+    }
 
     uint16_t p0 = (job->flags & 1u) ? 34569u : 34568u;
-    tls = ucp_tls_open(job->host, p0, ca, ca_len, NULL, 0u, NULL, 0u, NULL, NULL);
+    tls = ucp_tls_open(job->host, p0, ca, ca_len, NULL, 0u, NULL, 0u, &ee, &te, &cf);
     if (!tls && !(job->flags & 1u)) {
-        tls = ucp_tls_open(job->host, 34569u, ca, ca_len, NULL, 0u, NULL, 0u, NULL, NULL);
+        int16_t ee2 = 0, te2 = 0, cf2 = 0;
+        tls = ucp_tls_open(job->host, 34569u, ca, ca_len, NULL, 0u, NULL, 0u, &ee2, &te2, &cf2);
+        if (!tls && !te && te2) { ee = ee2; te = te2; cf = cf2; }
     }
     free(ca);
-    if (!tls) goto done;
+    if (!tls) {
+        snprintf(diag, sizeof(diag), "TLS :%u E=%04X T=%s%04X CF=%04X NTP=%u H=%luK",
+                 (unsigned)p0, (unsigned)((uint16_t)ee), te < 0 ? "-" : "",
+                 (unsigned)(uint16_t)(te < 0 ? -te : te),
+                 (unsigned)((uint16_t)cf), ucp_ntp_utc ? 1u : 0u,
+                 (unsigned long)(esp_get_free_heap_size() / 1024u));
+        ucp_enroll_err(job, &hdr, 0xFEu, diag);
+        goto done;
+    }
 
     uint8_t nl = '\n';
     if (ucp_tls_io(tls, (uint8_t *)job->req, strlen(job->req), 4000u, 1u) != 0 ||
-        ucp_tls_io(tls, &nl, 1u, 2000u, 1u) != 0) goto done;
+        ucp_tls_io(tls, &nl, 1u, 2000u, 1u) != 0) {
+        ucp_enroll_err(job, &hdr, 0xFEu, "Enroll request send failed");
+        goto done;
+    }
 
     buf = (uint8_t *)malloc(4608u);
-    if (!buf) goto done;
+    if (!buf) {
+        snprintf(diag, sizeof(diag), "Enroll OOM H=%luK",
+                 (unsigned long)(esp_get_free_heap_size() / 1024u));
+        ucp_enroll_err(job, &hdr, 0xFEu, diag);
+        goto done;
+    }
     uint32_t t0 = ucp_now_ms();
     while (got < 4608u && ucp_now_ms() - t0 < 12000u) {
         size_t want = expected ? (expected - got) : (4608u - got);
@@ -362,7 +412,11 @@ static void ucp_enroll_task(void *arg) {
     }
     esp_tls_conn_delete(tls);
     tls = NULL;
-    if (!expected || got < expected) goto done;
+    if (!expected || got < expected) {
+        snprintf(diag, sizeof(diag), "Enroll reply %u/%u", (unsigned)got, (unsigned)expected);
+        ucp_enroll_err(job, &hdr, 0xFEu, diag);
+        goto done;
+    }
 
     uint8_t st = buf[5], nlen = buf[6], reclen = buf[7];
     uint16_t clen = ucp_le16(buf + 8);
@@ -374,17 +428,29 @@ static void ucp_enroll_task(void *arg) {
     }
 
     const uint8_t *uzp = buf + 10u + nlen + reclen;
-    bool ok = false;
+    bool cert_ok = false, key_ok = false;
     if (clen >= 32u && memcmp(uzp, "UZP2", 4u) == 0) {
         uint16_t csz = ucp_le16(uzp + 4), ksz = ucp_le16(uzp + 6);
         if (csz && ksz && (uint32_t)8u + csz + ksz == clen) {
-            for (unsigned a = 0; a < 2u && !ok; a++) {
-                ok = ucp_pki_flash_verify(1u, uzp + 8u, csz) &&
-                     ucp_pki_flash_verify(2u, uzp + 8u + csz, ksz);
+            for (unsigned a = 0; a < 2u && !(cert_ok && key_ok); a++) {
+                cert_ok = ucp_pki_flash_verify(1u, uzp + 8u, csz);
+                key_ok = cert_ok && ucp_pki_flash_verify(2u, uzp + 8u + csz, ksz);
             }
+        } else {
+            snprintf(diag, sizeof(diag), "Bad UZP2 len=%u", (unsigned)clen);
+            ucp_enroll_err(job, &hdr, 0xFFu, diag);
+            goto done;
         }
+    } else {
+        snprintf(diag, sizeof(diag), "Bad UZP2 hdr=%u", (unsigned)clen);
+        ucp_enroll_err(job, &hdr, 0xFFu, diag);
+        goto done;
     }
-    if (!ok) { hdr.server_status = 0xFFu; goto done; }
+    if (!cert_ok || !key_ok) {
+        ucp_enroll_err(job, &hdr, 0xFFu, cert_ok ? "PKI flash/verify fail: key"
+                                                 : "PKI flash/verify fail: cert");
+        goto done;
+    }
     hdr.pki_verified = 1u;
     hdr.name_len = nlen > 24u ? 24u : nlen;
     hdr.recovery_len = reclen > 40u ? 40u : reclen;

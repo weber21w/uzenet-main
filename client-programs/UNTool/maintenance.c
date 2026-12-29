@@ -98,7 +98,18 @@ static void __attribute__((noinline)) repair_inner(void){
  esp_apply_progress=0;UiProgressEnd();
  DiagRecord(DIAG_START,12,result,0);
  UI_LOG_CLEAR("Saved SSL repair result");UiLogAdd_P(UzenetAssocResultText_P(result));
- if(result!=UZASSOC_OK && UzenetAssocDiagText_P()) UiLogAdd_P(UzenetAssocDiagText_P());
+ if(result!=UZASSOC_OK){
+  if(UzenetAssocDiagText_P()) UiLogAdd_P(UzenetAssocDiagText_P());
+  EspCoprocLinkTestRes lt;
+  if(UzenetAssocLastLinkTest(&lt)){
+   char dl[48];
+   snprintf_P(dl,sizeof(dl),PSTR("LT st=%u T=%c%04X CF=%04X H=%uK"),
+    (unsigned)lt.stage,lt.tls_err<0?'-':' ',
+    (unsigned)(u16)(lt.tls_err<0?-lt.tls_err:lt.tls_err),
+    (unsigned)(u16)lt.cert_flags,(unsigned)(lt.min_heap/1024UL));
+   UiLogAdd(dl);
+  }
+ }
  if(result==UZASSOC_OK){g_cfg.at_baud=9600UL;UI_LOG_ADD("Existing certificate worked; no guest created");}
  else{
   UI_LOG_ADD("DNS/TCP passed; SSL configuration/proof failed");

@@ -292,7 +292,7 @@ static void show_save_result(PGM_P title,u8 ok){
 }
 #endif
 
-static void __attribute__((noinline)) edit_uzenet_host(void){
+static void __attribute__((noinline)) AFTER_M80_TABLES edit_uzenet_host(void){
 	char edited[UZENET_HOST_BYTES];
 	memcpy(edited,uzenet_host,sizeof(edited));
 	if(!InputText(edited,sizeof(edited),0)) return;
@@ -468,7 +468,7 @@ static u8 account_input(char* text,u8 size,u8 hidden,PGM_P title){
 }
 
 /* Return 0 on cancellation; errors and successes use the common enrollment UI. */
-static u8 __attribute__((noinline)) account_enroll(u8 signup,UzenetEnrollInfo* info,
+static u8 __attribute__((noinline)) AFTER_M80_TABLES account_enroll(u8 signup,UzenetEnrollInfo* info,
     UzenetEnrollResult* result,char* recovery){
     struct {
         union { char email[255]; struct { char password[129],confirm[129]; } auth; } work;
@@ -540,6 +540,11 @@ static void do_enroll_uzenet(u8 pairing){
  * state that spans phases (invite, info, recovery) on the stack beneath it;
  * buffers used by one phase are gone before the next one connects.
  * tools/verify_stack.py checks the resulting worst-case depth. */
+#if UNTOOL_CERT_DIAG
+static void AFTER_M80_TABLES enroll_show_diag(u8 phase,u8 code);
+#else
+static inline void enroll_show_diag(u8 phase,u8 code){ (void)phase; (void)code; }
+#endif
 static u8 __attribute__((noinline)) enroll_prepare(u8 pairing,char invite[25]){
 	char b[48];
 	u32 ca_size=0;
@@ -580,11 +585,12 @@ static u8 __attribute__((noinline)) enroll_prepare(u8 pairing,char invite[25]){
 		UI_LOG_ADD("Need UzeNet FW: Install FW"); UiLogWait(); return 0;
 	}
 	(void)EspAtRun_P(PSTR("AT+CIPCLOSE"),90,&at);
+	esp_sysflash_last_err=0;
 	UiProgressBegin();
     enrollment_status(PSTR("Installing trust roots"));
 	ca=UzenetCaInstall(UZENET_CA_PATH,(u16)ca_size,pki_progress);
     UiProgressEnd();
-	if(ca!=UZCA_OK){ UiLogAdd_P(UzenetCaResultText_P(ca)); UiLogWait(); return 0; }
+	if(ca!=UZCA_OK){ UiLogAdd_P(UzenetCaResultText_P(ca)); enroll_show_diag(1u,ca); UiLogWait(); return 0; }
 	return 1;
 }
 
@@ -594,7 +600,7 @@ static u8 AFTER_M80_TABLES pair_cancel(void){ if(InputMenu()&BTN_B) pair_cancell
 static u16 frames_now(void){ return VsyncTicks(); }
 
 /* Guest (2) or phone/PC browser (1) pairing. Returns 0 if the user cancels. */
-static u8 __attribute__((noinline)) enroll_pair(u8 pairing,UzenetEnrollInfo* info,UzenetEnrollResult* result){
+static u8 __attribute__((noinline)) AFTER_M80_TABLES enroll_pair(u8 pairing,UzenetEnrollInfo* info,UzenetEnrollResult* result){
     char token[44],code[9];
     UzenetEnrollResult er=UzenetPairRequest(uzenet_host,pairing==2?"GUEST":"START",info);
     crumb(1,er);
@@ -645,8 +651,71 @@ static u8 __attribute__((noinline)) enroll_pair(u8 pairing,UzenetEnrollInfo* inf
     return 1;
 }
 
+#if UNTOOL_CERT_DIAG
+/* Capture ESP8266 SSL/WiFi/NTP/PKI state into SPI RAM (CERT_DIAG_BASE) and
+ * log a compact diagnostic summary + hint on every enrollment failure screen.
+ * Static struct + leaf union keeps AVR code & stack compact (verify_stack.py). */
+static void __attribute__((noinline)) AFTER_M80_TABLES enroll_show_diag(u8 phase,u8 code){
+    static CertDiagSnap s;
+    union {
+        EspCoprocSslInfo si;
+        EspCoprocWifiInfo wi;
+        EspCoprocPkiInfo pi;
+        EspCoprocLinkTestRes lt;
+    } u;
+    char line[56];
+    memset(&s,0,sizeof(s));
+    s.phase=phase; s.code=code; s.sysflash_err=esp_sysflash_last_err; s.lt_stage=0xFFu;
+    if(EspCoprocSslInfoGet(&u.si)){
+        s.wifi_flags|=4u; s.ssl_stage=u.si.stage; s.ssl_result=u.si.result;
+        s.esp_err=u.si.last_esp_err; s.sys_err=u.si.last_sys_err;
+        s.tls_err=u.si.last_tls_err; s.cert_flags=u.si.last_cert_flags;
+        s.heap_kb=(u16)(u.si.last_min_heap8>>10);
+    }
+    if(phase==4u && UzenetAssocLastLinkTest(&u.lt)){
+        s.lt_stage=u.lt.stage;
+        if(u.lt.tls_err) s.tls_err=u.lt.tls_err;
+        if(u.lt.cert_flags) s.cert_flags=u.lt.cert_flags;
+        s.heap_kb=(u16)(u.lt.min_heap>>10);
+    }
+    if(EspCoprocWifiInfoGet(&u.wi)){
+        s.wifi_flags|=(u8)(8u|(u.wi.connected?1u:0u)|(u.wi.ntp_synced?2u:0u));
+        s.rssi=u.wi.rssi;
+    }
+    for(u8 slot=0;slot<3u;slot++){
+        if(EspCoprocPkiInfoGet(slot,&u.pi) && u.pi.valid_pem)
+            s.wifi_flags|=(u8)(16u<<slot);
+    }
+    CertDiagSave(&s);
+    u16 te=(u16)(s.tls_err<0?-s.tls_err:s.tls_err);
+    sprintf_P(line,PSTR("D%u/%u S%u E%X T%c%X F%X W%02X"),
+        s.phase,s.code,s.ssl_stage,(u16)s.esp_err,
+        s.tls_err<0?'-':'+',te,(u16)s.cert_flags,s.wifi_flags);
+    UiLogAdd(line);
+    sprintf_P(line,PSTR("R%d H%uK SF%u LT%u"),
+        (int)s.rssi,s.heap_kb,s.sysflash_err,s.lt_stage==0xFFu?9u:s.lt_stage);
+    UiLogAdd(line);
+    u8 hint=s.sysflash_err?1u:
+        ((s.wifi_flags&10u)==8u)?2u:
+        (s.cert_flags&0x0201)?3u:
+        (s.cert_flags&0x0008)?4u:
+        (s.tls_err==(s16)-0x7F00)?5u:
+        ((s.wifi_flags&4u)&&(s.ssl_stage==1u||s.ssl_stage==2u))?6u:0u;
+    if(hint){
+        static const char hints[] PROGMEM=
+            "PKI flash fail\0"
+            "NTP unsynced\0"
+            "Cert date/clock\0"
+            "CA mismatch\0"
+            "ESP low RAM\0"
+            "DNS/port blocked";
+        UiLogAdd_P(FlashText(hints,(unsigned)(hint-1u),5u));
+    }
+}
+#endif
+
 /* Returns 1 for Try again (offered when retry is set: browser or guest pairing). */
-static u8 __attribute__((noinline)) enroll_failed(UzenetEnrollResult er,const UzenetEnrollInfo* info,u8 retry){
+static u8 __attribute__((noinline)) AFTER_M80_TABLES enroll_failed(UzenetEnrollResult er,const UzenetEnrollInfo* info,u8 retry){
 	char b[48];
     /* Error payloads carry the server's reason in the name field.
      * Keep disabled-guest and quota messages visible, and never interpret
@@ -670,6 +739,7 @@ static u8 __attribute__((noinline)) enroll_failed(UzenetEnrollResult er,const Uz
         UiLogAdd(b);
     }
 #endif
+    enroll_show_diag(2u,(u8)er);
     if(!retry){ UiLogWait(); return 0; }
     UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Try again"); UI_PRINT(20,UI_FOOTER_Y,"(B)[2] Cancel");
     return !(InputChooseAB()&BTN_B);
@@ -687,6 +757,7 @@ static void AFTER_M80_TABLES enroll_verify_finish(const char *account, const cha
 	if(verify!=UZASSOC_OK){
 		UiLogAdd_P(UzenetAssocResultText_P(verify));
 		if(UzenetAssocDiagText_P()) UiLogAdd_P(UzenetAssocDiagText_P());
+		enroll_show_diag(4u,(u8)verify);
 		UI_LOG_ADD("Credentials remain installed");
 		UI_LOG_ADD("Reset " ESP_TARGET_NAME "; check MAIN SCREEN"); UiLogWait(); return;
 	}
@@ -711,7 +782,7 @@ static void AFTER_M80_TABLES enroll_verify_finish(const char *account, const cha
 
 /* Autonomous on-ESP enrollment: returns 1 if handled (success or server error), 0 if unsupported. */
 static u8 AFTER_M80_TABLES enroll_on_esp(const char *invite, char recovery[33]){
-	char req[40], msg[48];
+	char req[40], msg[64];
 	u8 st=0, pki_ok=0;
 	strcpy_P(req,PSTR("UZENROLL2 ")); strcat(req,invite);
 	recovery[0]=0; msg[0]=0;
@@ -725,6 +796,7 @@ static u8 AFTER_M80_TABLES enroll_on_esp(const char *invite, char recovery[33]){
 	UI_LOG_CLEAR("Enroll failed");
 	if(msg[0]) UiLogAdd(msg);
 	else UI_LOG_ADD("ESP TLS/PKI error");
+	enroll_show_diag(5u,st);
 	UiLogWait();
 	return 1u;
 }
@@ -740,18 +812,19 @@ static void AFTER_M80_TABLES enroll_install(u8 pairing,UzenetEnrollInfo* info,ch
 	if(pairing<3) UzenetEnrollReadRecovery(info,recovery,33);
 	cr=UzenetCertValidateSpi(UZENET_ENROLL_STAGE_BANK,UzenetEnrollCertAddress(info),info->cert_len,&images);
 	crumb(5,cr);
-	if(cr!=UZCERT_OK){ UI_LOG_ADD("Invalid credential"); UiLogWait(); return; }
+	if(cr!=UZCERT_OK){ UI_LOG_ADD("Invalid credential"); enroll_show_diag(3u,(u8)cr); UiLogWait(); return; }
 	sprintf_P(b,PSTR("Account %s"),account); UiLogAdd(b);
 
 	/* Write complete ESP-AT v2.3 PKI images directly into the named partitions.
 	 * The private key never touches the SD card or AVR SRAM as a whole. */
+	esp_sysflash_last_err=0;
 	UiProgressBegin();
 	enrollment_status(PSTR("Installing credentials"));
 	crumb(6,0);
 	cr=UzenetCertInstallSpi(UZENET_ENROLL_STAGE_BANK,&images,pki_progress);
 	UiProgressEnd();
 	crumb(8,cr);
-	if(cr!=UZCERT_OK){ UiLogAdd_P(UzenetCertResultText_P(cr)); UiLogWait(); return; }
+	if(cr!=UZCERT_OK){ UiLogAdd_P(UzenetCertResultText_P(cr)); enroll_show_diag(3u,(u8)cr); UiLogWait(); return; }
 	enroll_verify_finish(account,recovery);
 }
 
