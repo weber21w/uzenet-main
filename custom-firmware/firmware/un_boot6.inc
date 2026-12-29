@@ -1432,12 +1432,12 @@ static bool __attribute__((noinline)) un_boot6_esp_http_open_at(const char *path
             return false;
         }
     }
-    /* Generous 30s body receive timeout once response headers arrive so multi-MB SD
-     * downloads survive Wi-Fi packet loss + TCP Zero-Window Probe exponential backoff. */
+    /* Keep body receive timeout at 12s (< AVR's 17.1s bl6_uart_rx watchdog) so a
+     * mid-burst stall triggers a clean ~0.5s HTTP 206 Range resume before AVR resets. */
     {
         int sfd = (tls != NULL) ? tls->fd.fd : fd;
         if (sfd >= 0) {
-            struct timeval rtv = { 30, 0 };
+            struct timeval rtv = { 12, 0 };
             (void)lwip_setsockopt(sfd, SOL_SOCKET, SO_RCVTIMEO, &rtv, sizeof(rtv));
         }
     }
@@ -2521,9 +2521,9 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
     }
 #endif
 
-    /* Use generous 30s body receive timeout once headers are accepted so
-     * slow multi-MiB SD writes survive Wi-Fi packet loss + Linux TCP Zero-Window Probes. */
-    tv.tv_sec = 30;
+    /* Keep body receive timeout at 14s (< AVR's 17.1s bl6_uart_rx watchdog) so
+     * slow multi-MiB SD writes survive Linux TCP Zero-Window Probes without AVR reset. */
+    tv.tv_sec = 14;
     tv.tv_usec = 0;
     (void)setsockopt(cli, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
     tv.tv_sec = 5;
