@@ -18,7 +18,7 @@ from app import UzeNetApplication  # noqa: E402
 from account_store import GUEST_GRANTABLE_PERMISSIONS, ValidationError  # noqa: E402
 
 
-def request(application, method: str, target: str, body=None, cookie="", csrf=""):
+def request(application, method: str, target: str, body=None, cookie="", csrf="", extra_headers=None, consume: bool = True):
     parsed = urlparse(target)
     encoded = json.dumps(body).encode() if body is not None else b""
     environ = {
@@ -32,13 +32,16 @@ def request(application, method: str, target: str, body=None, cookie="", csrf=""
         "HTTP_X_CSRF_TOKEN": csrf,
         "wsgi.input": io.BytesIO(encoded),
     }
+    if extra_headers:
+        environ.update(extra_headers)
     captured = {}
 
     def start_response(status, headers):
         captured["status"] = status
         captured["headers"] = {k.lower(): v for k, v in headers}
 
-    payload = b"".join(application(environ, start_response))
+    result_iter = application(environ, start_response)
+    payload = b"".join(result_iter) if consume else result_iter
     return int(captured["status"].split()[0]), captured["headers"], payload
 
 
@@ -276,7 +279,46 @@ def main() -> None:
             app, "GET", f"/api/roms/{rom_id}/download", cookie=user_cookie
         )
         assert status == 200 and downloaded == first_blob
+        assert headers["accept-ranges"] == "bytes"
         assert 'filename="UZRADIO.UZE"' in headers["content-disposition"]
+
+        # HEAD + HTTP Range (206 Partial Content / 416 Range Not Satisfiable)
+        status, h_head, b_head = request(
+            app, "HEAD", f"/api/roms/{rom_id}/download", cookie=user_cookie
+        )
+        assert status == 200 and b_head == b""
+        assert h_head["accept-ranges"] == "bytes"
+        assert int(h_head["content-length"]) == len(first_blob)
+
+        status, h_r1, b_r1 = request(
+            app, "GET", f"/api/roms/{rom_id}/download", cookie=user_cookie,
+            extra_headers={"HTTP_RANGE": "bytes=0-511"},
+        )
+        assert status == 206 and b_r1 == first_blob[:512]
+        assert h_r1["content-range"] == f"bytes 0-511/{len(first_blob)}"
+        assert int(h_r1["content-length"]) == 512
+
+        status, h_r2, b_r2 = request(
+            app, "GET", f"/api/roms/{rom_id}/download", cookie=user_cookie,
+            extra_headers={"HTTP_RANGE": "bytes=512-"},
+        )
+        assert status == 206 and b_r2 == first_blob[512:]
+        assert h_r2["content-range"] == f"bytes 512-{len(first_blob) - 1}/{len(first_blob)}"
+
+        status, h_r3, b_r3 = request(
+            app, "GET", f"/api/roms/{rom_id}/download", cookie=user_cookie,
+            extra_headers={"HTTP_RANGE": "bytes=-16"},
+        )
+        assert status == 206 and b_r3 == first_blob[-16:]
+        assert h_r3["content-range"] == f"bytes {len(first_blob) - 16}-{len(first_blob) - 1}/{len(first_blob)}"
+
+        for bad_rng in ("bytes=0-1,2-3", "bytes=-0", f"bytes={len(first_blob)}-", "bytes=20-10", "bytes=" + "9" * 30 + "-"):
+            st_bad, h_bad, b_bad = request(
+                app, "GET", f"/api/roms/{rom_id}/download", cookie=user_cookie,
+                extra_headers={"HTTP_RANGE": bad_rng},
+            )
+            assert st_bad == 416 and b_bad == b"", (bad_rng, st_bad)
+            assert h_bad["content-range"] == f"bytes */{len(first_blob)}"
 
         status, _, latest_zip = request(app, "GET", "/api/roms/latest.zip", cookie=user_cookie)
         assert status == 200
@@ -420,8 +462,44 @@ def main() -> None:
         }, founder_cookie, founder_csrf)
         assert status == 201, created
         large_id = created["rom"]["id"]
-        status, _, downloaded = request(app, "GET", f"/api/roms/{large_id}/download")
-        assert status == 200 and downloaded == large_blob
+        # Verify bounded 64 KiB chunk streaming and multi-drop mid-sector Range resume on a 65 MiB ROM.
+        status, h_lg, gen = request(app, "GET", f"/api/roms/{large_id}/download", consume=False)
+        assert status == 200 and h_lg["accept-ranges"] == "bytes"
+        first_chunk = next(gen)
+        assert len(first_chunk) == 65536 and first_chunk == large_blob[:65536]
+        gen.close()
+
+        # Simulate 3 mid-sector TCP drops across the 65 MiB ROM and verify 206 Range resume is bit-identical.
+        drop_points = [3 * 1024 * 1024 + 137, 25 * 1024 * 1024 + 291, 55 * 1024 * 1024 + 7]
+        reassembled = bytearray()
+        cursor = 0
+        for drop_at in drop_points + [len(large_blob)]:
+            hdrs = {"HTTP_RANGE": f"bytes={cursor}-"} if cursor > 0 else None
+            st_p, h_p, it = request(app, "GET", f"/api/roms/{large_id}/download", extra_headers=hdrs, consume=False)
+            assert st_p == (206 if cursor > 0 else 200), (cursor, st_p)
+            assert int(h_p["content-length"]) == len(large_blob) - cursor
+            try:
+                for chunk in it:
+                    need = drop_at - cursor
+                    if len(chunk) >= need:
+                        reassembled.extend(chunk[:need])
+                        cursor += need
+                        break
+                    reassembled.extend(chunk)
+                    cursor += len(chunk)
+            finally:
+                it.close()
+        assert cursor == len(large_blob) and bytes(reassembled) == large_blob
+
+        # Verify on-disk tampering invalidates the cached SHA-256 check (HTTP 503).
+        large_stored = app.store.get_official_rom(large_id)["stored_name"]
+        large_path = root / "roms" / large_stored
+        with large_path.open("r+b") as tf:
+            tf.seek(0)
+            tf.write(b"X")
+        st_tamper, _, _ = request(app, "GET", f"/api/roms/{large_id}/download", extra_headers={"HTTP_RANGE": "bytes=0-511"})
+        assert st_tamper == 503, st_tamper
+
         assert json_request(app, "POST", f"/api/admin/roms/{large_id}/publish", {"published": False}, founder_cookie, founder_csrf)[0] == 200
         assert request(app, "GET", f"/api/roms/{large_id}/download")[0] == 404
 
