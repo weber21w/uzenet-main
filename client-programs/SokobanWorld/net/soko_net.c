@@ -38,7 +38,7 @@ typedef struct {
     uint8_t phase;              /* +117: NP_* */
     uint8_t seat;               /* +118: 1=P1, 2=P2 */
     uint8_t pending_meta;       /* +119: latched retry/next/prev bits */
-    uint8_t tried_lan;          /* +120: 1 after AT+UNROOM=3,0 fallback */
+    uint8_t tried_lan;          /* +120: 1 after the LAN room fallback */
 } SokoNetState;
 
 typedef char soko_net_layout_check[(
@@ -131,10 +131,13 @@ static void __attribute__((noinline)) net_pump(SokoNetState *n) {
         if (d[0] != UM_REPLY) continue;
         if ((d[2] & (UM_OK | UM_REPAIR | UM_ERROR)) != UM_OK) {
             if (n->phase == NP_CONNECT && (d[2] & UM_ERROR) && rn >= 4u && d[3] == 3u && !n->tried_lan) {
-                /* No active online UzeNet link -> auto-enable SoftAP/LAN room (AUTO slot 0) */
+                /* No online link after the firmware's 30 s wait (UM_DEFER): select the
+                 * LAN room. Short binary frame inside this session, so no NUL bytes:
+                 * 0xA6, COPROC_CMD_SYS_CTL, length 2, COPROC_SYS_ROOM_CTL, AUTO (slot 0).
+                 * The exit that follows frees the memory it used. */
                 n->tried_lan = 1u;
+                net_tx_pgm(PSTR("\x7E\xA6\x5A\x02\x0E\x03"));
                 net_exit_bin(n);
-                net_tx_pgm(PSTR("AT+UNROOM=3,0\r\n"));
                 SokoWaitVsync(6u);
                 n->rx_tail = n->rx_head;
                 net_begin(n);

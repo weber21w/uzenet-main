@@ -26,7 +26,7 @@ Single-ROM Uzebox edition of **Sokoban World** (`SOKOWRLD.UZE`, `114,176 B`, Roo
      3. Color-Coded Crates (Red `P1`-only, Blue `P2`-only)
      4. Frictionless Ice Floor + Human Backstop (either player catches sliding crates)
      5. Heavy 2P Tandem Crates (`2P` steel crate requiring Line Brace or Flanking Assist)
-   - Online UzeNet matchmaking (`SOKOCOP1`, `UM_DEFER`, `UM_AUTO_DELAY | 2`, `1 B/seat × 2 seats`) with automatic SoftAP/LAN fallback (`AT+UNROOM=3,0`) when no WAN session is active
+   - Online UzeNet matchmaking (`SOKOCOP1`, `UM_DEFER`, `UM_AUTO_DELAY | 2`, `1 B/seat × 2 seats`) with automatic SoftAP/LAN fallback (binary `COPROC_SYS_ROOM_CTL`, AUTO) when no WAN session is active
 
 ## Controls
 
