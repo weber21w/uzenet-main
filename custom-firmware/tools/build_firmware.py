@@ -495,7 +495,18 @@ if args.coproc:
         '#undef MBEDTLS_SSL_CBC_RECORD_SPLITTING\n'
         '#undef MBEDTLS_PKCS12_C\n'
         '#undef MBEDTLS_PKCS5_C\n')
-    extra_flags=' -fmerge-all-constants -I'+str(tree/'build')+' -DMBEDTLS_USER_CONFIG_FILE=\\"un_mbedtls_trim.h\\"'
+    # In this SDK, CONFIG_..._ASSERTIONS_SILENT covers only ESP_ERROR_CHECK().
+    # Make assert() silent too, as later ESP-IDF versions do. The check and the
+    # restart stay; only the stored text, function and file names go. abort()
+    # still prints the address. The flag makes existing build folders recompile.
+    (tree/'build/assert.h').write_text(
+        '#include_next <assert.h>\n'
+        '#include <stdlib.h>\n'
+        '#ifndef NDEBUG\n'
+        '#undef assert\n'
+        '#define assert(e) ((e) ? (void)0 : abort())\n'
+        '#endif\n')
+    extra_flags=' -fmerge-all-constants -I'+str(tree/'build')+' -DMBEDTLS_USER_CONFIG_FILE=\\"un_mbedtls_trim.h\\" -DUN_SILENT_ASSERT=1'
 # Relative assertion paths keep firmware reproducible and save flash on 1/2 MiB.
 subprocess.check_call(['cmake','-S',str(tree),'-B',str(tree/'build'),'-G','Ninja',
     '-DCMAKE_MAKE_PROGRAM='+ninja,

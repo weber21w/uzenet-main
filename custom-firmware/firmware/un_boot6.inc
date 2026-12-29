@@ -1127,7 +1127,7 @@ static int un_boot6_cat_start(const char *host)
         un_boot6_set_status("TASK OOM");
         return -1;
     }
-    un_boot6_set_status("CONNECTING UZENET.US...");
+    un_boot6_set_status("CONNECTING...");
     return 0;
 }
 
@@ -2609,7 +2609,7 @@ static bool un_boot6_sys_action(void *ctx, uint8_t action, const char *arg1, con
     }
     if (action == BL6_SYS_ACT_CRASH_CLEAR) {
         (void)un_b6_sys_ctl(COPROC_SYS_CRASH_CLEAR, 0u, NULL, 0u, NULL, 0u);
-        snprintf(out_msg, cap, "CRASH RECORD CLEARED");
+        snprintf(out_msg, cap, "CRASH CLEARED");
         return true;
     }
     if (action == BL6_SYS_ACT_ROOM_TOGGLE) {
@@ -2627,7 +2627,7 @@ static bool un_boot6_sys_action(void *ctx, uint8_t action, const char *arg1, con
                      next == 0u ? "OFF" : (next == 1u ? "HOST" : (next == 2u ? "JOIN" : "AUTO")));
             return true;
         }
-        snprintf(out_msg, cap, "LAN ROOM UNSUPPORTED");
+        snprintf(out_msg, cap, "NO LAN ROOM");
         return false;
     }
     if (action == BL6_SYS_ACT_WIFI_JOIN) {
@@ -3220,7 +3220,7 @@ static void un_boot6_service(void)
             un_boot6_last_nudge_ms = now_ms;
             un_boot6_nudge_cnt++;
             if (un_boot6_nudge_cnt <= 8u) {
-                un_boot6_log_append("BL6 NUDGE");
+                un_boot6_log_append("NUDGE");
             }
         }
 #endif

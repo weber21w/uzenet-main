@@ -2471,7 +2471,7 @@ static bool v2_sys_act(void *ctx, uint8_t act, const char *a1, const char *a2, c
     }
     if (act == BL6_SYS_ACT_CRASH_CLEAR) {
         m->crash_present = 0u;
-        snprintf(msg, cap, "CRASH RECORD CLEARED");
+        snprintf(msg, cap, "CRASH CLEARED");
         return true;
     }
     if (act == BL6_SYS_ACT_ROOM_TOGGLE) {
