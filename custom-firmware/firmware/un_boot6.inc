@@ -1901,16 +1901,25 @@ static void un_boot6_lan_close_client(void)
  * frames into plain heap DRAM and release Wi-Fi hardware eb RX buffers in <10 us.
  * With CONFIG_ESP8266_WIFI_LEFT_CONTINUOUS_RX_BUFFER_NUM=0 and RX_PKT_NUM=6,
  * holding an eb pinned inside lwIP recvmbox during slow SD writes (760-1500 ms
- * on high-ratio LZ4 runs!) otherwise starves Wi-Fi RX and causes 24-42% frame
- * loss / DL LANRX B stalls. Zero DRAM overhead when idle or in TLS handshakes. */
+ * on high-ratio LZ4 runs, or 350+ ms per 16 KiB TLS record!) otherwise starves
+ * Wi-Fi RX and causes 24-53% frame loss / DL stalls. Zero DRAM overhead when
+ * idle or during TLS handshakes; once un_boot6_http_tls is set, mbedTLS's
+ * 16 KiB RX buffer is already pinned and TCP_WND=2880 B (<=2 MSS), so a 2560 B
+ * heap floor safely copies in-flight TLS segments without OOM risk. */
 int un_rx_eb_release_copy(void)
 {
-    return (un_boot6_ctx != NULL &&
-            (un_boot6_lan_cli >= 0 || un_boot6_lan_pre != NULL
+    if (!un_boot6_ctx) {
+        return 0;
+    }
 #if defined(CONFIG_UN_BOOT6_HTTP)
-             || un_boot6_http_fd >= 0 || un_boot6_http_tls != NULL
+    if (un_boot6_http_tls != NULL) {
+        return (esp_get_free_heap_size() >= 2560u) ? 1 : 0;
+    }
+    if (un_boot6_http_fd >= 0) {
+        return (esp_get_free_heap_size() >= 8192u) ? 1 : 0;
+    }
 #endif
-            ) &&
+    return ((un_boot6_lan_cli >= 0 || un_boot6_lan_pre != NULL) &&
             esp_get_free_heap_size() >= 8192u) ? 1 : 0;
 }
 #endif
