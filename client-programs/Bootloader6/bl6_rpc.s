@@ -34,10 +34,10 @@ BL6_RPC_Loop:
 	sbrc  r17,     7
 	sbi   BL6_FLAGS_IO, 1
 	in    r24,     BL6_FLAGS_IO
-	andi  r24,     0x0F
 #if BL_UART == 0
 	ori   r24,     0xF0             ; BL6_FLAG_PA7_FLOW | FAST_PROG | SPIRAM | FAST_SD
 #else
+	andi  r24,     0x0F
 	ori   r24,     0xC0             ; BL6_FLAG_SPIRAM | FAST_SD
 #endif
 
@@ -59,7 +59,7 @@ rpc_cmd_loop:
 	rcall bl6_uart_rx
 	tst   r24
 	breq  BL6_RPC_Loop              ; 0x00: OP_END_FRAME
-	cpi   r24,     15
+	cpi   r24,     16
 	brsh  rpc_bad_op
 	ldi   ZL,      lo8(pm(rpc_jump_table - 2))
 	ldi   ZH,      hi8(pm(rpc_jump_table - 2))
@@ -87,6 +87,7 @@ rpc_jump_table:
 	rjmp  op_spiram_read            ; 0x0C: OP_SPIRAM_READ
 	rjmp  op_flash_spiram           ; 0x0D: OP_FLASH_SPIRAM
 	rjmp  op_spiram_blit            ; 0x0E: OP_SPIRAM_BLIT
+	rjmp  bl6_reenter               ; 0x0F: OP_RECONNECT (clean SP/9600/PA7 + BREAK + re-probe)
 
 
 ; 0x01 OP_MEM_WRITE: addr:u16 LE, len:u16 LE, data[len]
@@ -331,14 +332,15 @@ op_flash_spiram:
 	rcall rpc_rx_addr24
 	rcall bl6_uart_rx
 	mov   r12,     r24              ; Total pages (1..240)
+	rcall spiram_open_rd
+	mov   r24,     r12
 	dec   r24
 	cpi   r24,     240              ; valid iff 1 <= pages <= 240 (protects 0xF000+!)
-	brsh  flash_sp_err
+	brsh  3f
 	ldi   r24,     1
 	sts   ui_ctrl + 4, r24          ; Switch to fast 8-line blank progress bar
 	clr   r16                       ; Current page = 0
 	rcall prog_draw_bar             ; Reset progress_px = 0
-	rcall spiram_open_rd
 1:
 	rcall rpc_x_secbuf
 2:
@@ -359,9 +361,6 @@ op_flash_spiram:
 	ldi   r24,     1
 4:
 	rcall spiram_end
-	rjmp  rpc_tx_status
-flash_sp_err:
-	ldi   r24,     1
 	rjmp  rpc_tx_status
 
 rpc_prog_page_r16:
@@ -437,8 +436,7 @@ bl6_uart_rx_try:
 	brne  rx_try_pop_sei
 	lds   r24,     _SFR_MEM_ADDR(BL_UDR)
 	sei
-	sec
-	ret
+	rjmp  rx_try_ok
 rx_try_pop_sei:
 	sei
 rx_try_pop:
@@ -448,12 +446,25 @@ rx_try_pop:
 	ld    r24,     Z+
 	andi  ZL,      0x7F
 	sts   cur_buf + 255, ZL
+rx_try_ok:
 	sec
 	ret
 
+; Blocking RX with ~17..21 s (1024..1279-VSYNC) dead-link watchdog.
+; If ESP8266 ever reboots or drops link while AVR is mid-frame, automatically
+; jumps to bl6_reenter (resets SP/9600/PA7 via Initialize_entry, sends BREAK, re-probes).
 bl6_uart_rx:
+	ldi   ZH,      5
+1:
 	rcall bl6_uart_rx_try
-	brcc  bl6_uart_rx
+	brcs  2f
+	sbis  _SFR_IO_ADDR(GPIOR0), 6
+	rjmp  1b
+	cbi   _SFR_IO_ADDR(GPIOR0), 6
+	sbiw  ZL,      1
+	brne  1b
+	rjmp  bl6_reenter
+2:
 	ret
 
 bl6_uart_rx16:

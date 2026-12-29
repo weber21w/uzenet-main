@@ -342,7 +342,16 @@ void un_user_ota_net_guard(int enter) {
 
 #if defined(CONFIG_AT_OTA_SUPPORT) && defined(CONFIG_UN_COPROC) && defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
 #include "esp_ota_ops.h"
-/* Lean HTTP/HTTPS OTA streamer for AT+USEROTA on --coproc builds: reuses
+static uint32_t un_ota_crc32_update(uint32_t crc, const uint8_t *buf, size_t len) {
+    for (size_t i = 0u; i < len; ++i) {
+        crc ^= (uint32_t)buf[i];
+        for (uint8_t b = 0u; b < 8u; ++b) {
+            crc = (crc >> 1) ^ (0xEDB88320u & (uint32_t)(-(int32_t)(crc & 1u)));
+        }
+    }
+    return crc;
+}
+/* Lean HTTP/HTTPS OTA streamer for AT+USEROTA & binary COPROC_OTA_OP_FETCH_URL: reuses
  * un_http_* + esp_tls_conn_new + esp_ota_* directly, dropping libhttp_parser,
  * libesp_http_client, libtcp_transport, and libesp_https_ota (~23 KiB flash!).
  * Runs on a dedicated 4 KiB worker task with heap-allocated scratch buffers so
@@ -1403,7 +1412,7 @@ static void un_check_uart_break(void) {
             break;
         }
         low_us = (uint32_t)(REG_READ(WDEV_COUNT_REG) - t0);
-        if (low_us >= 50000u) {
+        if (low_us >= 65000u) {
             WRITE_PERI_REG(UART_INT_CLR(esp_at_uart_port), UART_BRK_DET_INT_CLR);
             return;
         }

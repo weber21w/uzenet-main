@@ -198,11 +198,13 @@ io_table_end:
 ;
 ; Kernel initialization
 ;
+.global Initialize_entry
 Initialize:
 
-	; Clear r1 and SREG (interrupts disabled)
+	; Clear r1, r16 (0 = normal boot, 1 = bl6_reenter) and SREG (interrupts disabled)
 
 	clr   r1
+	clr   r16
 	out   _SFR_IO_ADDR(SREG), r1
 
 Initialize_entry:
