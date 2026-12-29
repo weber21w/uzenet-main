@@ -232,7 +232,7 @@ static int un_http_io_read(int fd, mbedtls_ssl_context *ssl, void *dst, size_t l
     if (!ssl) return lwip_recv(fd, dst, len, 0);
     /* Use wall-clock ticks (CONFIG_FREERTOS_HZ may be 1000 Hz -> 1 ms/tick!) */
     TickType_t t0 = xTaskGetTickCount();
-    const TickType_t limit = pdMS_TO_TICKS(15000) ? pdMS_TO_TICKS(15000) : 1500u;
+    const TickType_t limit = pdMS_TO_TICKS(12000) ? pdMS_TO_TICKS(12000) : 1200u;
     for (;;) {
         int r =
 #if defined(CONFIG_MBEDTLS_DYNAMIC_BUFFER)
@@ -254,7 +254,7 @@ static bool un_http_io_write_all(int fd, mbedtls_ssl_context *ssl, const void *s
     const uint8_t *p = (const uint8_t *)src;
     size_t sent = 0u;
     TickType_t t0 = xTaskGetTickCount();
-    const TickType_t limit = pdMS_TO_TICKS(15000) ? pdMS_TO_TICKS(15000) : 1500u;
+    const TickType_t limit = pdMS_TO_TICKS(12000) ? pdMS_TO_TICKS(12000) : 1200u;
     while (sent < len) {
         size_t chunk = len - sent;
         if (ssl && chunk > MBEDTLS_SSL_OUT_CONTENT_LEN) chunk = MBEDTLS_SSL_OUT_CONTENT_LEN;
