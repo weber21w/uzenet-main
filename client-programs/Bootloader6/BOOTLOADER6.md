@@ -100,10 +100,10 @@ The header displays real-time **Wi-Fi RSSI signal bars** (from `COPROC_SYS_WIFI_
 - **Smart Wear-Saving Flash**: Every 256-byte AVR flash page is compared before programming; identical pages are skipped without erasing/writing. With `BL_BAR_MATCH=1` (default), skipped/matching segments draw a distinct striped rail while newly written segments draw solid fill.
 
 ### `[ONLINE]` — UzeNet ROM Catalog, Filters & Upper-Flash Cache
-- Fetches the official UzeNet ROM catalog over Room Tunnel 5 (with automatic HTTPS `RUCAT3` fallback) and compares remote builds/CRCs against your SD card.
+- Fetches the official UzeNet ROM catalog over Room Tunnel 5 (with automatic HTTPS `RUCAT3` and `/api/roms` fallback) and compares remote builds and `.UZE` header CRC32 (`@0x14E` vs. `rom_crc`) against your SD card so same-size rebuilds are accurately marked `UPD`.
 - **Official / WIP & Category Filters**: Filter the catalog by release tier (**Official**, **WIP/Experimental**, or **All**) and category (**All**, **Games**, **Apps**, **Emulators**) using metadata stamped in both Tunnel 5 and `RUCAT3` (`r[21]`).
-- **2/4 MiB `UZFC` Upper-Flash Cache**: On 2 MiB and 4 MiB ESP8266 modules, launching an `[ONLINE]` ROM caches its verified image in upper SPI flash (`UZFC`). Subsequent launches of the same build boot instantly with **zero HTTP/Tunnel transfer and zero SD card writes**.
-- Press **`A`** to play directly (from `UZFC` cache or live stream), or **`X`** to save/update the `.UZE` file onto your SD card (with verified multi-sector `OP_SD_WRITE`).
+- **Instant Local SD Boot & 2/4 MiB `UZFC` Upper-Flash Cache**: When an `[ONLINE]` ROM matches your SD card (`OK`), pressing **`A`** boots directly from SD with zero download. Otherwise, on 2 MiB and 4 MiB ESP8266 modules, launching an `[ONLINE]` ROM caches its verified image in upper SPI flash (`UZFC`) so subsequent launches boot instantly with zero HTTP/Tunnel transfer.
+- Press **`A`** to play (local SD when `OK`, otherwise `UZFC` cache or live stream), or **`X`** to save/update the `.UZE` file onto your SD card (with verified `CMD25` multi-block `OP_SD_WRITE`).
 
 ### `[LIVE]` — Live Online UzeNet Players (Join & Spectate)
 - Fetches `RULIV1` live presence data (auto-refreshes every ~10 s while viewing the tab; press `Y` to refresh immediately) showing online users, active games, and room occupancy.
@@ -131,12 +131,12 @@ The header displays real-time **Wi-Fi RSSI signal bars** (from `COPROC_SYS_WIFI_
 
 ---
 
-## 5. LAN Dev Push (PC → Uzebox Hardware Over Wi-Fi)
+## 5. LAN Dev Push, Remote Control & Debugging (`:6060`)
 
-Developers can flash and run `.UZE` builds straight from a PC terminal or `Makefile` without swapping SD cards using [`bl6_push.py`](tools/bl6_push.py) (zero external dependencies — Python 3 stdlib only):
+Developers can flash ROMs, write SD files, capture pixel-exact screenshots, inspect live heap/UART telemetry, inject input, tune `TCP_WND`, and update the AVR bootloader over Wi-Fi without swapping SD cards or attaching an ISP programmer using [`bl6_push.py`](tools/bl6_push.py) and [`bl6_ctl.py`](../../custom-firmware/tools/bl6_ctl.py) (zero external dependencies — Python 3 stdlib only):
 
 1. Open Bootloader 6 **Settings** → set **LAN Push: `ON (:6060)`** and note the LAN IP shown at the bottom of the Settings window (e.g., `192.168.1.42`).
-2. Push from your PC:
+2. Push or inspect from your PC:
 
 ```bash
 # Fast direct flash (<= 60 KiB ROM, zero SD card writes, auto LZ4 + Delta skip):
@@ -147,11 +147,19 @@ python3 client-programs/Bootloader6/tools/bl6_push.py 192.168.1.42 build/game.uz
 
 # ROM with extra data / SD tail (> 60 KiB): save to SD + boot:
 python3 client-programs/Bootloader6/tools/bl6_push.py 192.168.1.42 build/UNOS.UZE --save UNOS.UZE
+
+# Live hardware telemetry, PNG screenshots, debug log, input injection, SD push & hands-free ESP/AVR OTA:
+python3 custom-firmware/tools/bl6_ctl.py --host 192.168.1.42 status
+python3 custom-firmware/tools/bl6_ctl.py --host 192.168.1.42 shot /tmp/bl6.png --scale 2
+python3 custom-firmware/tools/bl6_ctl.py --host 192.168.1.42 push build/UNOS.UZE --sd UNOS.UZE --no-boot
+python3 custom-firmware/tools/bl6_ctl.py --host 192.168.1.42 fw-update build/esp-at.bin
+python3 custom-firmware/tools/bl6_ctl.py --host 192.168.1.42 bl-update thin-fit.hex --bootjacker BJTOV5.UZE
 ```
 
 - **Persistent Delta Skip**: While `LAN Push` is enabled, the ESP8266 tracks CRC16 fingerprints of every 256-byte AVR flash page flashed via LAN Push and skips unchanged pages over UART on subsequent iterations, cutting incremental build–flash–run cycles to a fraction of a second.
 - **Chunked LZ4 Compression**: `bl6_push.py` auto-detects `"lz4":1` from `GET /s` (or can be forced with `--lz4`) and sends LZ4-compressed 512 B blocks (`Z:1` + `U:<raw_len>`) decompressed on-ESP by `coproc_lz4_decompress_block`, shrinking Wi-Fi payloads by ~40–60%.
-- The listener is **only active while the Uzebox is inside Bootloader 6 with LAN Push enabled** — never during gameplay.
+- **Full Remote Debugging & OTA Guide**: For the complete `:6060` HTTP API (`/s`, `/scr`, `/log`, `/in`, `/buf`, `/p`, `/sd`, `/bl`, `/fw`), live `TCP_WND` profiling, 23-second direct ESP8266 OTA (`POST /fw`) and binary `COPROC_CMD_FW_OTA`, SPI RAM `BJMB` hands-free bootloader updates, and automated hardware regression testing, see **[LAN_DEBUGGING.md](LAN_DEBUGGING.md)**.
+- The listener is **only active while the Uzebox is inside Bootloader 6 with LAN Push enabled** — never during gameplay (and draws a brief `LAN CONTROL` indicator on screen during remote control).
 
 ---
 
@@ -175,6 +183,7 @@ Bootloader 6 and UzeNet client programs control BL6 preferences, shell return, h
 | `COPROC_SYS_WIFI_INFO` / `JOIN` | ESP NVS | Queries live STA IP/SSID/RSSI or joins an access point. |
 | `COPROC_SYS_LINK_TEST` | Runtime | Runs zero-reboot mutual-TLS (`:34567`) + Room ping verification. |
 | `COPROC_SYS_ROOM_CTL` | Runtime | Toggles local SoftAP LAN Room host mode. |
+| `COPROC_SYS_NET_BUF_CTL` | Runtime | Queries (`flags=0xFF`) or sets runtime lwIP `TCP_WND` profile (`0`=`4320`, `1`=`2880`, `2`=`7200`, `3`=custom `1440..8640`) & `AT+USEROTA` timeout without Wi-Fi disconnect. |
 
 ### ATmega644 Flash, SRAM & EEPROM Map
 - **Bootloader Flash (`0xF000–0xFFFF`, 4,096 B)**:
