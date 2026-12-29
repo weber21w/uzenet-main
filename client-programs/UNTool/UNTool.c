@@ -1009,6 +1009,16 @@ static u8 __attribute__((noinline)) firmware_older(u32 build){
         if(EspSdRead(&old,4)!=4)return 0;
         if(old==build)return 1;
     }
+    if(EspSdSeek(ESP_EXTRAS_OFFSET+ESP_EXTRAS_BYTES) &&
+       EspSdRead(b,8)==8 && !memcmp_P(b,PSTR("UZXTRA02"),8) &&
+       EspSdSeek(ESP_EXTRAS_OFFSET+ESP_EXTRAS_BYTES+EX2_OLD_COUNT) &&
+       EspSdRead(b,4)==4 && b[0]<=EX2_OLD_MAX){
+        for(u8 i=0;i<b[0];i++){
+            u32 old;
+            if(EspSdRead(&old,4)!=4)return 0;
+            if(old==build)return 1;
+        }
+    }
     return 0;
 }
 static void dump_status(void){

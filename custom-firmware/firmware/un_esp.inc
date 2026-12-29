@@ -344,12 +344,25 @@ void un_user_ota_net_guard(int enter) {
 #include "esp_ota_ops.h"
 /* Lean HTTP/HTTPS OTA streamer for AT+USEROTA on --coproc builds: reuses
  * un_http_* + esp_tls_conn_new + esp_ota_* directly, dropping libhttp_parser,
- * libesp_http_client, libtcp_transport, and libesp_https_ota (~23 KiB flash!). */
-esp_err_t un_user_ota_exec(const char *url) {
+ * libesp_http_client, libtcp_transport, and libesp_https_ota (~23 KiB flash!).
+ * Runs on a dedicated 4 KiB worker task with heap-allocated scratch buffers so
+ * AT_PROCESS_TASK's 2 KiB stack never overflows during esp_ota_end(),
+ * esp_ota_set_boot_partition(), or mbedTLS HTTPS handshakes. */
+typedef struct {
+    const char *url;
+    SemaphoreHandle_t done;
+    esp_err_t result;
+    char host[64];
+    char port[8];
+    char req[256];
+    uint8_t buf[512];
+} un_ota_work_t;
+
+static esp_err_t __attribute__((noinline)) un_user_ota_run(un_ota_work_t *w) {
     bool is_https = false;
-    char host[64], port[8];
     const char *path = NULL;
-    if (!url || !un_http_parse_url(url, &is_https, host, port, &path)) return ESP_ERR_INVALID_ARG;
+    if (!w->url || !un_http_parse_url(w->url, &is_https, w->host, w->port, &path))
+        return ESP_ERR_INVALID_ARG;
     const esp_partition_t *part = esp_ota_get_next_update_partition(NULL);
     if (!part) return ESP_FAIL;
 
@@ -362,23 +375,22 @@ esp_err_t un_user_ota_exec(const char *url) {
         esp_tls_cfg_t tcfg;
         memset(&tcfg, 0, sizeof(tcfg));
         tcfg.timeout_ms = (int)tms;
-        tls = esp_tls_conn_new(host, (int)strlen(host), atoi(port), &tcfg);
+        tls = esp_tls_conn_new(w->host, (int)strlen(w->host), atoi(w->port), &tcfg);
         if (!tls) return ESP_FAIL;
     } else {
-        fd = un_http_tcp_connect(host, port, timeout_s);
+        fd = un_http_tcp_connect(w->host, w->port, timeout_s);
         if (fd < 0) return ESP_FAIL;
     }
 
-    char req[256];
-    int rlen = snprintf(req, sizeof(req),
+    int rlen = snprintf(w->req, sizeof(w->req),
                         "GET %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n",
-                        path, host);
+                        path, w->host);
     int st = 0;
     uint32_t clen = 0u;
     bool have_clen = false;
     mbedtls_ssl_context *ssl = tls ? &tls->ssl : NULL;
-    if (rlen <= 0 || (size_t)rlen >= sizeof(req) ||
-        !un_http_io_write_all(fd, ssl, req, (size_t)rlen) ||
+    if (rlen <= 0 || (size_t)rlen >= sizeof(w->req) ||
+        !un_http_io_write_all(fd, ssl, w->req, (size_t)rlen) ||
         !un_http_read_resp_hdrs(fd, ssl, &st, &clen, &have_clen) ||
         st != 200 || (have_clen && (clen == 0u || clen > part->size))) {
         if (tls) esp_tls_conn_delete(tls); else lwip_close(fd);
@@ -392,26 +404,18 @@ esp_err_t un_user_ota_exec(const char *url) {
         return err;
     }
 
-    uint8_t *buf = (uint8_t *)malloc(512u);
-    if (!buf) {
-        if (tls) esp_tls_conn_delete(tls); else lwip_close(fd);
-        (void)esp_ota_end(hdl);
-        return ESP_ERR_NO_MEM;
-    }
-
     uint32_t total = 0u;
     esp_err_t werr = ESP_OK;
     while (!have_clen || total < clen) {
-        size_t want = 512u;
+        size_t want = sizeof(w->buf);
         if (have_clen && (clen - total) < want) want = (size_t)(clen - total);
-        int r = un_http_io_read(fd, ssl, buf, want);
+        int r = un_http_io_read(fd, ssl, w->buf, want);
         if (r < 0) { werr = ESP_FAIL; break; }
         if (r == 0) break;
-        werr = esp_ota_write(hdl, buf, (size_t)r);
+        werr = esp_ota_write(hdl, w->buf, (size_t)r);
         if (werr != ESP_OK) break;
         total += (uint32_t)r;
     }
-    free(buf);
     if (tls) esp_tls_conn_delete(tls); else lwip_close(fd);
 
     esp_err_t eerr = esp_ota_end(hdl);
@@ -419,6 +423,32 @@ esp_err_t un_user_ota_exec(const char *url) {
     if (total < 4096u || (have_clen && total != clen)) return ESP_FAIL;
     if (eerr != ESP_OK) return eerr;
     return esp_ota_set_boot_partition(part);
+}
+
+static void un_user_ota_task(void *arg) {
+    un_ota_work_t *w = (un_ota_work_t *)arg;
+    SemaphoreHandle_t done = w->done;
+    w->result = un_user_ota_run(w);
+    xSemaphoreGive(done);
+    vTaskDelete(NULL);
+}
+
+esp_err_t un_user_ota_exec(const char *url) {
+    if (!url) return ESP_ERR_INVALID_ARG;
+    un_ota_work_t *w = (un_ota_work_t *)calloc(1u, sizeof(*w));
+    if (!w) return ESP_ERR_NO_MEM;
+    w->url = url;
+    w->result = ESP_FAIL;
+    w->done = xSemaphoreCreateBinary();
+    if (w->done && xTaskCreate(un_user_ota_task, "un_ota", 4096, w, 5, NULL) == pdPASS) {
+        xSemaphoreTake(w->done, portMAX_DELAY);
+    } else {
+        w->result = un_user_ota_run(w);
+    }
+    esp_err_t res = w->result;
+    if (w->done) vSemaphoreDelete(w->done);
+    free(w);
+    return res;
 }
 #endif
 

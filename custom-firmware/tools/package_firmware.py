@@ -163,11 +163,12 @@ def main():
         [str(nm), str(build / 'esp-at.elf')], text=True).splitlines() if line.split()}
     from nano_profile import validate as validate_services, DISABLED as OMITTED_AT_SERVICES
     validate_services(config,names,args.nano,require_game=not args.radio_baseline)
-    user_ota={'at_setup_cmd_userota','esp_https_ota'}
+    ota_engine='un_user_ota_exec' if config.get('CONFIG_UN_COPROC')=='y' else 'esp_https_ota'
+    user_ota={'at_setup_cmd_userota',ota_engine}
     if config.get('CONFIG_AT_OTA_SUPPORT')=='y':
         assert user_ota<=names, 'OTA-enabled firmware lost the USEROTA engine'
     else:
-        assert not user_ota&names, 'Single-slot firmware still links an unusable OTA engine'
+        assert not ({'at_setup_cmd_userota','esp_https_ota','un_user_ota_exec'}&names), 'Single-slot firmware still links an unusable OTA engine'
     small_alloc=config.get('CONFIG_UN_SMALL_ALLOC')=='y'
     assert small_alloc, 'Both ESP8266 profiles require the checked nothrow allocator'
     assert config.get('CONFIG_COMPILER_CXX_EXCEPTIONS')!='y'

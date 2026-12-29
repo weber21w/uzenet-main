@@ -27,11 +27,12 @@ def validate(config, names, reduced, *, require_game=True):
         raise ValueError('AT service profile requires the matching package flag')
     for key in REQUIRED:
         if key=='UN_RELAY' and not require_game:continue
+        if key=='AT_SIGNALING_COMMAND_SUPPORT' and config.get('CONFIG_UN_COPROC')=='y':continue
         if config.get('CONFIG_'+key)!='y':raise ValueError('UzeNet firmware must retain '+key)
     for key in DISABLED:
         if (config.get('CONFIG_'+key)=='y')==reduced:
             raise ValueError('Unexpected AT service selection: '+key)
-    if 'esp_at_fact_cmd_regist' not in names:
+    if config.get('CONFIG_UN_COPROC')!='y' and 'esp_at_fact_cmd_regist' not in names:
         raise ValueError('RF factory-test registration is missing')
     if reduced and set(REMOVED_REGISTRATIONS)&names:
         raise ValueError('Omitted AT service is still linked')

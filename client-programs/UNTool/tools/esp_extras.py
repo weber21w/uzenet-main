@@ -22,7 +22,7 @@ TAG = b'UZXTRA01'
 # install or app update with the flasher stub's SPI_FLASH_MD5.
 DIGEST_TAG = b'UZXTRA02'
 TAG_SLOT = 496                          # dependency header: tag, offset, size
-OLD_MAX, PATCH_MAX = 22, 69
+OLD_MAX, OLD2_MAX, PATCH_MAX = 22, 108, 69
 STUB_TAG = re.compile(r'#define ESP_STUB_(TEXT_START|DATA_START|ENTRY) 0x([0-9a-f]+)UL')
 
 
@@ -112,9 +112,10 @@ def history(path: Path):
     return ids
 
 
-def digests(dep: bytes, apps) -> bytes:
+def digests(dep: bytes, apps, older2=()) -> bytes:
     """UZXTRA02: MD5 of the 2/4 MiB install image (the bytes Install writes),
-    of the 1 MiB image (0xFF when absent), then of each bundled app."""
+    of the 1 MiB image (0xFF when absent), then of each bundled app, followed
+    by optional overflow firmware history build IDs beyond OLD_MAX (22)."""
     d = bytearray(b'\xff' * 512)
     d[:8] = DIGEST_TAG
     size = struct.unpack_from('<I', dep, 16)[0]
@@ -125,6 +126,10 @@ def digests(dep: bytes, apps) -> bytes:
     for i, (_build, offset, n, _crc) in enumerate(apps):
         if n:
             d[40 + 16 * i:56 + 16 * i] = hashlib.md5(dep[offset - UZE_BASE:offset - UZE_BASE + n]).digest()
+    if older2:
+        d[72] = len(older2)
+        for n, value in enumerate(older2):
+            struct.pack_into('<I', d, 76 + 4 * n, value)
     struct.pack_into('<I', d, 508, crc(bytes(d[:508])))
     return bytes(d)
 
@@ -145,10 +150,11 @@ def build(dep: bytes, stub_header: Path, stock_dir: Path, history_file: Path) ->
     struct.pack_into('<IIII', h, 12, apps[0][0], apps[0][1], apps[0][2], apps[0][3])
     struct.pack_into('<IIII', h, 28, apps[1][0], apps[1][1], apps[1][2], apps[1][3])
     older = [i for i in dict.fromkeys(history(history_file)) if i not in current]
-    if len(older) > OLD_MAX:
+    if len(older) > OLD_MAX + OLD2_MAX:
         raise ValueError('too many firmware history entries')
-    h[44] = len(older)
-    for n, value in enumerate(older):
+    older1, older2 = older[:OLD_MAX], older[OLD_MAX:]
+    h[44] = len(older1)
+    for n, value in enumerate(older1):
         struct.pack_into('<I', h, 48 + 4 * n, value)
     version, boot, user1, init, patches, small = stock(stock_dir)
     name = version.encode('ascii')
@@ -157,7 +163,7 @@ def build(dep: bytes, stub_header: Path, stock_dir: Path, history_file: Path) ->
     h[136:152] = name.ljust(16, b'\0')
     text, text_addr, data, data_addr, entry = stub(stub_header)
     payload = bytearray()
-    payload.extend(digests(dep, apps))
+    payload.extend(digests(dep, apps, older2))
 
     def place(blob: bytes) -> int:
         while len(payload) % 16:

@@ -97,6 +97,7 @@ enum {
 #define BL6_FLAG_PA7_FLOW      (1u << 4) /* AVR supports open-drain PA7 VBlank flow-pause + OP_SET_BAUD */
 #define BL6_FLAG_FAST_PROG     (1u << 5) /* AVR blank_prog VSYNC/bar polls RX (<=37us max blind window) */
 #define BL6_FLAG_SPIRAM        (1u << 6) /* AVR supports SPI RAM RPC opcodes 0x0B..0x0E */
+#define BL6_FLAG_FAST_SD       (1u << 7) /* AVR PA7-gated fast blank_prog + CMD25 multi-block OP_SD_WRITE */
 
 /* 128 KiB SPI RAM non-overlapping BL6 memory map (0x00000..0x1FFFF) */
 #define BL6_SPIRAM_ROM_BASE    0x00000u  /* 60 KiB atomic ROM download staging (240 x 256 B pages) */
@@ -106,6 +107,8 @@ enum {
 #define BL6_SPIRAM_CACHE_SLOT_SZ 384u    /* 64 B header + 256 B RGB332 icon + 64 B desc1/desc2 */
 #define BL6_SPIRAM_CACHE_MAGIC 0x43533642u /* "B6SC" */
 #define BL6_SPIRAM_BJMB_BASE   0x1A000u  /* BootJacker BJMB v1 auto-flash mailbox (4,128 B) */
+#define BL6_SPIRAM_NTBL_BASE   0x1B100u  /* 160 x 32 B = 5,120 B linear ROM name table (0x1B100..0x1C4FF) */
+#define BL6_SPIRAM_NTBL_SLOT   32u       /* [0..3] clus, [4..5] fp16, [6] kb, [7] fl, [8] ps, [9] pd, [10..31] name */
 #define BL6_SPIRAM_PROBE_HI    0x1FEFFu  /* Non-destructive Bank 1 probe byte (before 0x1FF00 'B','S') */
 
 /* ui_ctrl[16] offsets & flags */
@@ -761,6 +764,11 @@ typedef struct {
     uint32_t           sd_inst_free_lba;     /* First deleted (0xE5) root dir sector seen */
     uint32_t           sd_inst_last_lba;     /* Last data LBA written (for CRC/SPI retry) */
     uint32_t           sd_inst_old_clus;     /* Replaced file's old cluster chain (freed after dir commit) */
+    uint32_t           sd_inst_run_lba;      /* Next LBA in current contiguous allocated cluster run */
+    uint32_t           sd_inst_run_end_clus; /* Final cluster of current contiguous allocated run */
+    uint16_t           sd_inst_run_rem;      /* Remaining sectors in current contiguous allocated run */
+    uint8_t            sd_inst_burst_left;   /* Remaining ACKs in currently-open CMD25 OP_SD_WRITE burst */
+    uint8_t            sd_inst_burst_abort;  /* 1 = sent bad-CRC block to close open CMD25 before abort */
     uint8_t            sd_inst_dir_slot;
     uint8_t            sd_inst_free_slot;    /* First deleted (0xE5) slot in sd_inst_free_lba (0xFF=none) */
     uint8_t            sd_inst_sec_in_clus;
@@ -900,6 +908,17 @@ typedef struct {
     uint16_t     sp_wr_len;        /* Pending SPI RAM write len */
     uint16_t     sp_cache_hits;    /* Warm-boot SPI RAM cache hits */
     uint16_t     sp_cache_misses;  /* SD .UZE header reads populated into SPI RAM cache */
+#ifdef BL6_COMPACT_ROMS
+    uint8_t      ntbl_known[20];   /* 160-bit mask: ROM index verified present in SPI RAM Name Table */
+    uint8_t      ntbl_warm_idx;    /* Background Name Table scan/pre-warm cursor (0..rom_count) */
+    uint8_t      ntbl_scan_done;   /* 1 once initial SPI RAM Name Table scan completed */
+    uint8_t      ntbl_wr_idx;      /* Pending 32 B Name Table write index (0xFF = none) */
+    uint8_t      ntbl_rd_base;     /* Starting ROM index of in-flight batch Name Table read */
+    uint8_t      ntbl_rd_cnt;      /* Count (1..16) of in-flight batch Name Table read */
+    uint8_t      ntbl_idle_ticks;  /* Idle frame counter before background off-screen SD pre-warm */
+    uint8_t      ntbl_prewarm_active; /* 1 when current SD read is off-screen background pre-warm */
+#endif
+    uint8_t      lan_ctl_ticks;    /* >0 while remote LAN control overlay ("LAN CONTROL") is active */
     /* Opt-in LAN remote input injection (active only when lan_push=1) */
     uint16_t     inj_joy_mask;
     uint8_t      inj_mouse;
@@ -982,6 +1001,9 @@ void un_boot6_set_pending_boot(UnBoot6Host *h, const char *target);
 /* Inject synthetic joypad / mouse / keyboard input for N frames (requires lan_push=1) */
 void un_boot6_inject_input(UnBoot6Host *h, uint16_t joy_mask, bool is_mouse,
                            uint8_t mx, uint8_t my, uint8_t kb_scan, uint8_t frames);
+
+/* Show compact "LAN CONTROL" overlay badge for ~3 seconds when remote LAN control is active */
+void un_boot6_notify_lan_ctl(UnBoot6Host *h);
 
 #ifdef __cplusplus
 }

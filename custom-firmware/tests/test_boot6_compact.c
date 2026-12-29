@@ -29,6 +29,14 @@ typedef struct {
     uint32_t spiram_rd_count;
     uint32_t spiram_blit_count;
     uint32_t flash_spiram_count;
+    uint32_t sdw_cmd_count;
+    uint32_t sdw_max_burst;
+    uint32_t sdw_open_lba;
+    uint8_t  sdw_open_rem;
+    uint8_t  sdw_fail_once_at; /* If >0, inject rc=0xFE on this 1-based block index inside open burst */
+    uint8_t  sdw_blk_seen;
+    uint8_t  sdw_aborts_seen;
+    uint32_t lan_fail_after;   /* If >0, c_lan_read fails once offset >= lan_fail_after */
     uint8_t  avr_extra_flags;
     uint8_t  spiram_alias_64k;
     uint8_t  released;
@@ -85,6 +93,7 @@ static int c_lan_read(void *ctx, uint32_t offset, uint8_t *dst, size_t len)
 {
     CompactEnv *e = (CompactEnv *)ctx;
     if (!e->lan_data || offset + len > e->lan_size) return -1;
+    if (e->lan_fail_after > 0u && offset >= e->lan_fail_after) return -1;
     memcpy(dst, e->lan_data + offset, len);
     return (int)len;
 }
@@ -122,6 +131,36 @@ static void run_avr_burst(CompactEnv *e)
         e->tx_len = 0;
         size_t pos = 0;
         while (pos < len) {
+            if (e->sdw_open_rem > 0u) {
+                /* Inside open CMD25 OP_SD_WRITE: expect raw [512B][crc16 LE] (NO opcodes!) */
+                assert(len - pos >= 514u);
+                const uint8_t *sec = buf + pos; pos += 512u;
+                uint16_t crc = rd16(buf + pos); pos += 2;
+                e->sdw_blk_seen++;
+                if (crc != un_boot6_crc16(0u, sec, 512u)) {
+                    /* Host aborted mid-burst via bad-CRC -> AVR runs 0xFD Stop-Tran & returns 0xFE */
+                    e->sdw_open_rem = 0u;
+                    e->sdw_aborts_seen++;
+                    uint8_t rsp[2] = { BL6_TICK_MAGIC, 0xFEu };
+                    un_boot6_feed(&e->host, rsp, sizeof(rsp));
+                    continue;
+                }
+                if (e->sdw_fail_once_at > 0u && e->sdw_blk_seen == e->sdw_fail_once_at) {
+                    /* Simulate transient UART glitch mid-burst -> AVR exits CMD25 with 0xFE */
+                    e->sdw_fail_once_at = 0u;
+                    e->sdw_open_rem = 0u;
+                    uint8_t rsp[2] = { BL6_TICK_MAGIC, 0xFEu };
+                    un_boot6_feed(&e->host, rsp, sizeof(rsp));
+                    continue;
+                }
+                assert(e->sdw_open_lba < e->sd_sectors);
+                memcpy(e->sd_img + (size_t)e->sdw_open_lba * 512u, sec, 512u);
+                e->sdw_open_lba++;
+                e->sdw_open_rem--;
+                uint8_t rsp[2] = { BL6_TICK_MAGIC, 0u };
+                un_boot6_feed(&e->host, rsp, sizeof(rsp));
+                continue;
+            }
             uint8_t op = buf[pos++];
             if (op == BL6_OP_END_FRAME) return;
             if (op == BL6_OP_MEM_WRITE) {
@@ -162,15 +201,13 @@ static void run_avr_burst(CompactEnv *e)
             } else if (op == BL6_OP_SD_WRITE) {
                 uint32_t lba = rd32(buf + pos); pos += 4;
                 uint8_t cnt = buf[pos++];
-                for (uint8_t s = 0; s < cnt; ++s) {
-                    const uint8_t *sec = buf + pos; pos += 512u;
-                    uint16_t crc = rd16(buf + pos); pos += 2;
-                    assert(crc == un_boot6_crc16(0u, sec, 512u));
-                    assert(lba + s < e->sd_sectors);
-                    memcpy(e->sd_img + (size_t)(lba + s) * 512u, sec, 512u);
-                    uint8_t rsp[2] = { BL6_TICK_MAGIC, 0u };
-                    un_boot6_feed(&e->host, rsp, sizeof(rsp));
-                }
+                assert(cnt >= 1u);
+                e->sdw_cmd_count++;
+                if (cnt > e->sdw_max_burst) e->sdw_max_burst = cnt;
+                e->sdw_open_lba = lba;
+                e->sdw_open_rem = cnt;
+                /* Immediately process block 0 in the same buffer via top of loop */
+                continue;
             } else if (op == BL6_OP_EEPROM_RW) {
                 uint8_t rw = buf[pos++];
                 uint16_t addr = rd16(buf + pos); pos += 2;
@@ -266,7 +303,7 @@ static uint8_t *build_fat32_300_roms(size_t *out_sectors, uint32_t *out_first_ro
     const uint32_t fat_lba = 1u;
     const uint32_t fat_sz = 4u;
     const uint32_t data_lba = fat_lba + 2u * fat_sz; /* 9 */
-    const uint32_t total_clusters = 340u;
+    const uint32_t total_clusters = 420u;
     *out_sectors = (size_t)(data_lba + total_clusters * spc);
     *out_first_rom_lba = data_lba + (10u - 2u) * spc; /* cluster 10 = LBA 41 */
 
@@ -520,7 +557,7 @@ int main(void)
     assert(env.host.bjmb_status == 1u);
     assert(env.host.sp_cache_misses == 1u && env.host.sp_cache_hits == 0u);
     /* Populate all 15 visible rows into SPI RAM cache (and verify OP_SPIRAM_BLIT for icon_buf!) */
-    for (int t = 0; t < 24; ++t) send_tick(&env, 0u);
+    for (int t = 0; t < 40; ++t) send_tick(&env, 0u);
     assert(env.host.sp_cache_misses == 15u);
     assert(env.sd_data_reads == 15u);
     assert(env.spiram_blit_count >= 1u);
@@ -534,10 +571,10 @@ int main(void)
     un_boot6_feed(&env.host, probe, sizeof(probe));
     env.tx_len = 0;
     send_tick(&env, 0u);
-    for (int t = 0; t < 24; ++t) send_tick(&env, 0u);
+    for (int t = 0; t < 40; ++t) send_tick(&env, 0u);
     assert(env.host.spiram_ok == 1u);
     assert(env.sd_data_reads == 0u); /* ZERO SD data reads on warm boot! */
-    assert(env.host.sp_cache_hits == 15u && env.host.sp_cache_misses == 0u);
+    assert(env.host.sp_cache_hits >= 15u && env.host.sp_cache_misses == 0u);
     assert(env.spiram_blit_count >= 1u);
     assert(env.sram[BL6_ADDR_ICON_BUF] == 0xFFu);
     vram_row_text(&env.host, 2u, row2);
@@ -614,8 +651,160 @@ int main(void)
     assert(env.released == 1u && env.release_reason == BL6_RELEASE_BOOT_APP);
     assert(memcmp(env.app_flash, atomic_uze + 512u, 1024u) == 0);
 
+    /* =====================================================================
+     * 7. BL6_FLAG_FAST_SD Contiguous CMD25 Multi-Block SD Batching:
+     *    (a) 70-sector (35,840 B) write across fragmented gap + 2 FAT32 sectors
+     *        + mid-burst transient 0xFE retry -> exact FAT chain + byte match!
+     *    (b) Mid-burst network drop -> clean bad-CRC Stop-Tran abort (0 desync)
+     * ===================================================================== */
+    env.avr_extra_flags = BL6_FLAG_SPIRAM | BL6_FLAG_FAST_SD;
+    env.released = 0u;
+    /* Reserve cluster 316 as occupied inside FAT sector 2 so the 70-sector (18-cluster, spc=4)
+     * write MUST split across clusters 8..9 (FAT sec 0), 290 (FAT sec 2), 310..315 (24 secs!),
+     * jump over 316, and continue into 317..324 (32-sector CMD25 burst!)! */
+    wr32(env.sd_img + 1u * 512u + 316u * 4u, 0x0FFFFFFFu);
+    un_boot6_init(&env.host, &io, BL6_BAUD_CFG_1790K);
+    un_boot6_feed(&env.host, probe, sizeof(probe));
+    env.tx_len = 0;
+    send_tick(&env, 0u);
+    assert(env.host.phase == BL6_PHASE_UI);
+    assert((env.host.avr_flags & BL6_FLAG_FAST_SD) != 0u);
+
+    /* 7a. 70-sector LAN SD write (35,840 B, non-512-aligned 35,700 B tests partial tail too!) */
+    uint8_t big_rom[35700];
+    memset(big_rom, 0, sizeof(big_rom));
+    memcpy(big_rom, "UZEBOX", 6u);
+    wr32(big_rom + 8u, sizeof(big_rom) - 512u);
+    memcpy(big_rom + 14u, "FastCMD25Test", 13u);
+    for (size_t i = 512u; i < sizeof(big_rom); ++i) {
+        big_rom[i] = (uint8_t)((i * 41u + (i >> 8) * 17u + 5u) & 0xFFu);
+    }
+    uint32_t big_crc = un_boot6_crc32_update(0xFFFFFFFFu, big_rom, sizeof(big_rom)) ^ 0xFFFFFFFFu;
+
+    env.host.lan_push = 1u;
+    memset(&env.pending_lan, 0, sizeof(env.pending_lan));
+    env.pending_lan.size = sizeof(big_rom);
+    env.pending_lan.crc32 = big_crc;
+    env.pending_lan.no_boot = 1u;
+    strcpy(env.pending_lan.save_name, "FAST25.UZE");
+    env.has_lan_req = 1u;
+    env.lan_data = big_rom;
+    env.lan_size = sizeof(big_rom);
+    env.lan_fail_after = 0u;
+    env.lan_finished = 0u; env.lan_ok = 0u;
+    env.sdw_cmd_count = 0u; env.sdw_max_burst = 0u;
+    env.sdw_blk_seen = 0u; env.sdw_fail_once_at = 7u; /* Inject mid-burst 0xFE glitch at block 7! */
+    for (int t = 0; t < 16 && (!env.lan_finished || env.host.phase != BL6_PHASE_UI); ++t) {
+        send_tick(&env, 0u);
+    }
+    assert(env.lan_finished == 1u && env.lan_ok == 1u);
+    assert(env.sdw_open_rem == 0u);
+    assert(env.sdw_max_burst >= 16u); /* Proves multi-block CMD25 bursts actually fired! */
+    assert(env.sdw_cmd_count < 25u);  /* Far fewer OP_SD_WRITE cmds than 70 sectors + FAT + dir! */
+
+    /* Follow the committed FAT32 cluster chain for FAST25.UZE and verify every byte! */
+    uint32_t f25_clus = 0u;
+    uint32_t f25_size = 0u;
+    for (uint32_t s = 0u; s < 5u * 16u * 4u; ++s) {
+        const uint8_t *de = env.sd_img + 9u * 512u + s * 32u;
+        if (memcmp(de, "FAST25  UZE", 11u) == 0) {
+            f25_clus = (uint32_t)rd16(de + 26u) | ((uint32_t)rd16(de + 20u) << 16);
+            f25_size = rd32(de + 28u);
+            break;
+        }
+    }
+    assert(f25_clus >= 2u && f25_size == sizeof(big_rom));
+    uint32_t cur_c = f25_clus;
+    size_t verified = 0u;
+    uint32_t hops = 0u;
+    while (verified < sizeof(big_rom)) {
+        assert(cur_c >= 2u && cur_c < 0x0FFFFFF8u && cur_c != 316u && ++hops <= 100u);
+        uint32_t lba = 9u + (cur_c - 2u) * 4u; /* data_lba=9, spc=4 */
+        size_t chunk = sizeof(big_rom) - verified;
+        if (chunk > 2048u) chunk = 2048u;
+        assert(memcmp(env.sd_img + (size_t)lba * 512u, big_rom + verified, chunk) == 0);
+        verified += chunk;
+        cur_c = rd32(env.sd_img + 1u * 512u + cur_c * 4u) & 0x0FFFFFFFu;
+    }
+    assert(cur_c >= 0x0FFFFFF8u); /* Properly EOF-terminated! */
+
+    /* 7b. Mid-burst network drop: fail lan_read after 2,048 B (4 blocks into a 32-sector CMD25 burst!) */
+    memset(&env.pending_lan, 0, sizeof(env.pending_lan));
+    env.pending_lan.size = sizeof(big_rom);
+    env.pending_lan.crc32 = big_crc;
+    env.pending_lan.no_boot = 1u;
+    strcpy(env.pending_lan.save_name, "DROP25.UZE");
+    env.has_lan_req = 1u;
+    env.lan_fail_after = 2048u;
+    env.lan_finished = 0u; env.lan_ok = 0u;
+    env.sdw_aborts_seen = 0u;
+    for (int t = 0; t < 10 && (!env.lan_finished || env.host.phase != BL6_PHASE_UI); ++t) {
+        send_tick(&env, 0u);
+    }
+    assert(env.lan_finished == 1u && env.lan_ok == 0u);
+    assert(env.sdw_open_rem == 0u && env.sdw_aborts_seen == 1u);
+    assert(env.host.phase == BL6_PHASE_UI);
+    /* Verify AVR stays 100% synchronized on subsequent UI frames! */
+    send_tick(&env, 0u);
+    assert(env.host.phase == BL6_PHASE_UI);
+
+    /* =====================================================================
+     * 8. SPI RAM Linear Name Table (0x1B100) + Instant 1-Shot Wrap-Around +
+     *    "LAN CONTROL" Overlay:
+     *    - Idle pre-warm populates off-screen ROMs into SPI RAM Name Table
+     *    - Pressing UP at row 0 wraps to last ROM and loads ALL 15 rows in
+     *      ONE SINGLE OP_SPIRAM_READ with ZERO SD reads and full game names!
+     *    - LAN control notification draws boxed "LAN CONTROL" and auto-clears
+     * ===================================================================== */
+    /* Pump 90 idle ticks + 165 pre-warm ticks so entire 160-ROM page is in SPI RAM Name Table */
+    for (int t = 0; t < 280; ++t) send_tick(&env, 0u);
+    /* Verify last ROM on page (idx 159) is now known in SPI RAM Name Table! */
+    assert((env.host.ntbl_known[159u >> 3] & (1u << (159u & 7u))) != 0u);
+
+    /* Wrap around on a single-page 160-ROM SD card (row 0 -> UP -> row 159, scroll_top=145):
+     * MUST load ALL 15 rows in ONE SINGLE 480 B OP_SPIRAM_READ with ZERO SD reads! */
+    env.host.sd_total_roms = env.host.rom_count;
+    env.host.sel_idx = 0u;
+    env.host.scroll_top = 0u;
+    env.sd_data_reads = 0u;
+    uint32_t rd_before = env.spiram_rd_count;
+    send_tick(&env, BL6_BTN_UP);
+    assert(env.host.sel_idx == 159u && env.host.scroll_top == 145u);
+    assert(env.sd_data_reads == 0u); /* ZERO SD reads on wrap-around! */
+    assert(env.spiram_rd_count == rd_before + 1u); /* ONE single batch OP_SPIRAM_READ! */
+    vram_row_text(&env.host, 2u, row2);
+    vram_row_text(&env.host, 16u, row16);
+    assert(strstr(row2, "Game ") != NULL && strstr(row16, "Game ") != NULL);
+
+    /* Jump back to top via DOWN wrap (row 159 -> row 0): ALSO 0 SD reads + 1 batch read! */
+    rd_before = env.spiram_rd_count;
+    send_tick(&env, BL6_BTN_DOWN);
+    assert(env.host.sel_idx == 0u && env.host.scroll_top == 0u);
+    assert(env.sd_data_reads == 0u);
+    assert(env.spiram_rd_count == rd_before + 1u);
+    vram_row_text(&env.host, 2u, row2);
+    vram_row_text(&env.host, 16u, row16);
+    assert(strstr(row2, "FastCMD25Test") != NULL || strstr(row2, "Game ") != NULL);
+    assert(strstr(row16, "Game ") != NULL);
+
+    /* Verify "LAN CONTROL" boxed overlay appears on un_boot6_notify_lan_ctl and auto-clears */
+    un_boot6_notify_lan_ctl(&env.host);
+    send_tick(&env, 0u);
+    char row19[39];
+    vram_row_text(&env.host, 19u, row19);
+    assert(strstr(row19, "LAN CONTROL") != NULL);
+    for (int t = 0; t < 185; ++t) send_tick(&env, 0u);
+    vram_row_text(&env.host, 19u, row19);
+    assert(strstr(row19, "LAN CONTROL") == NULL);
+
+    /* Verify nav_hold_mask clears when a Hyperkin Mouse frame follows a D-pad press */
+    send_tick(&env, BL6_BTN_DOWN);
+    assert(env.host.nav_hold_mask == BL6_BTN_DOWN);
+    send_tick(&env, BL6_MOUSE_SIG_BIT);
+    assert(env.host.nav_hold_mask == 0u);
+
     free(env.sd_img);
-    printf("PASS: test_boot6_compact (300 ROMs, 20 B/ROM x 160/page, lazy 15-row cache, multi-page scroll, full-root [NET] OK/UPD, FAT32 dedup, SPI RAM probe/warm-cache/blit/atomic-flash/BJMB; sizeof=%zu B)\n",
+    printf("PASS: test_boot6_compact (300 ROMs, 20 B/ROM x 160/page, lazy 15-row cache, multi-page scroll, full-root [NET] OK/UPD, FAT32 dedup, SPI RAM probe/warm-cache/blit/atomic-flash/BJMB, FAST_SD CMD25 multi-block + mid-burst retry + drop-abort, SPI RAM Name Table 1-shot wrap + LAN CONTROL; sizeof=%zu B)\n",
            sizeof(UnBoot6Host));
     return 0;
 }
