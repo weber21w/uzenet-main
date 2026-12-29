@@ -7,6 +7,7 @@ Zero third-party dependencies (uses Python stdlib only, including crisp PNG enco
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import re
@@ -219,6 +220,74 @@ def decode_scr_to_txt(blob: bytes) -> str:
     return "\n".join(out) + "\n"
 
 
+def lz4_compress_block(src: bytes) -> bytes:
+    """Zero-dependency raw LZ4 block encoder compatible with coproc_lz4_decompress_block()."""
+    n = len(src)
+    if n == 0:
+        return b""
+    out = bytearray()
+    ht: dict[bytes, int] = {}
+    ip = 0
+    anchor = 0
+    match_end = n - 5
+    limit = n - 12
+    while ip <= limit:
+        k = src[ip : ip + 4]
+        ref = ht.get(k)
+        ht[k] = ip
+        if ref is not None and (ip - ref) <= 0xFFFF and src[ref : ref + 4] == k:
+            ml = 4
+            while (ip + ml) < match_end and src[ref + ml] == src[ip + ml]:
+                ml += 1
+            lit_len = ip - anchor
+            tok_lit = 15 if lit_len >= 15 else lit_len
+            tok_ml = 15 if (ml - 4) >= 15 else (ml - 4)
+            out.append((tok_lit << 4) | tok_ml)
+            if lit_len >= 15:
+                rem = lit_len - 15
+                while rem >= 255:
+                    out.append(255)
+                    rem -= 255
+                out.append(rem)
+            out.extend(src[anchor:ip])
+            off = ip - ref
+            out.append(off & 0xFF)
+            out.append((off >> 8) & 0xFF)
+            if (ml - 4) >= 15:
+                rem = (ml - 4) - 15
+                while rem >= 255:
+                    out.append(255)
+                    rem -= 255
+                out.append(rem)
+            ip += ml
+            anchor = ip
+        else:
+            ip += 1
+    lit_len = n - anchor
+    tok_lit = 15 if lit_len >= 15 else lit_len
+    out.append(tok_lit << 4)
+    if lit_len >= 15:
+        rem = lit_len - 15
+        while rem >= 255:
+            out.append(255)
+            rem -= 255
+        out.append(rem)
+    out.extend(src[anchor:n])
+    return bytes(out)
+
+
+def encode_bl6_lz4_stream(data: bytes) -> bytes:
+    """Frame data into 512-byte (or final tail) [uint16_le flen][raw LZ4 block] chunks for Z:1."""
+    out = bytearray()
+    for off in range(0, len(data), 512):
+        blk = lz4_compress_block(data[off : off + 512])
+        if len(blk) == 0 or len(blk) > 544:
+            raise RuntimeError(f"LZ4 block frame out of range ({len(blk)} B at offset {off})")
+        out.extend(struct.pack("<H", len(blk)))
+        out.extend(blk)
+    return bytes(out)
+
+
 def http_req_status(host: str, port: int, path: str, method: str = "GET",
                     data: bytes | None = None, headers: dict[str, str] | None = None,
                     timeout: float = 5.0) -> tuple[int, bytes]:
@@ -325,6 +394,9 @@ def main() -> int:
     p_push.add_argument("file")
     p_push.add_argument("--sd", default="", help="8.3 destination filename on SD root")
     p_push.add_argument("--no-boot", action="store_true")
+    p_push.add_argument("--lz4", action="store_true", help="Force Z:1 chunked LZ4 compression")
+    p_push.add_argument("--no-lz4", action="store_true", help="Disable automatic Z:1 chunked LZ4 compression")
+    p_push.add_argument("--timeout", type=float, default=0.0, help="Transfer timeout in seconds (0=auto)")
 
     p_wait = sub.add_parser("wait-ready", help="Poll /s until BL6 responds")
     p_wait.add_argument("--timeout", type=float, default=30.0)
@@ -419,6 +491,7 @@ def main() -> int:
         return 0
     if args.cmd == "push":
         data = Path(args.file).read_bytes()
+        raw_len = len(data)
         crc = f"{zlib.crc32(data) & 0xFFFFFFFF:08X}"
         if args.sd:
             ep = "/sd" if args.no_boot else "/p"
@@ -426,12 +499,74 @@ def main() -> int:
             path = f"{ep}?{q}"
         else:
             path = "/p"
-        raw = http_req(
-            args.host, args.port, path, method="POST", data=data,
-            headers={"Content-Type": "application/octet-stream", "C": crc}, timeout=120.0,
-        )
-        print(raw.decode("utf-8").strip())
-        return 0
+        use_lz4 = args.lz4 or (not args.no_lz4 and (bool(args.sd) or raw_len >= 65536))
+        payload = data
+        hdrs: dict[str, str] = {
+            "Content-Type": "application/octet-stream",
+            "C": crc,
+            "Connection": "close",
+        }
+        if use_lz4 and raw_len > 0:
+            lz4_data = encode_bl6_lz4_stream(data)
+            if args.lz4 or len(lz4_data) < raw_len:
+                payload = lz4_data
+                hdrs["Z"] = "1"
+                hdrs["U"] = str(raw_len)
+        timeout = args.timeout if args.timeout > 0 else (900.0 if args.sd else 120.0)
+        total = len(payload)
+        show_prog = total > 131072 or bool(args.sd)
+        if show_prog:
+            mode = f"LZ4 {total:,}/{raw_len:,} B ({100.0 * total / max(1, raw_len):.1f}%)" if "Z" in hdrs else f"raw {total:,} B"
+            print(f"Pushing {args.file} -> {path} ({mode}, CRC {crc})", file=sys.stderr, flush=True)
+        t0 = time.monotonic()
+        conn = http.client.HTTPConnection(args.host, args.port, timeout=timeout)
+        try:
+            conn.putrequest("POST", path)
+            conn.putheader("Content-Length", str(total))
+            for k, v in hdrs.items():
+                conn.putheader(k, v)
+            conn.endheaders()
+            sent = 0
+            next_log = 262144
+            send_err: Exception | None = None
+            while sent < total:
+                part = payload[sent : sent + 4096]
+                try:
+                    conn.send(part)
+                except OSError as e:
+                    send_err = e
+                    break
+                sent += len(part)
+                if show_prog and (sent >= next_log or sent == total):
+                    dt = max(0.001, time.monotonic() - t0)
+                    print(
+                        f"  sent {sent:,}/{total:,} B ({100.0 * sent / total:.1f}%) "
+                        f"wire {sent / 1024 / dt:.1f} KiB/s",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                    next_log += 262144
+            try:
+                resp = conn.getresponse()
+                body = resp.read().decode("utf-8", errors="replace").strip()
+            except Exception:
+                if send_err is not None:
+                    raise send_err
+                raise
+            dt = max(0.001, time.monotonic() - t0)
+            if show_prog:
+                print(
+                    f"HTTP {resp.status} {resp.reason} in {dt:.1f}s "
+                    f"(eff {raw_len / 1024 / dt:.1f} KiB/s)",
+                    file=sys.stderr,
+                    flush=True,
+                )
+            if resp.status != 200:
+                raise RuntimeError(f"HTTP {resp.status} {resp.reason}: {body}")
+            print(body)
+            return 0
+        finally:
+            conn.close()
     if args.cmd == "wait-ready":
         deadline = time.monotonic() + args.timeout
         while time.monotonic() < deadline:

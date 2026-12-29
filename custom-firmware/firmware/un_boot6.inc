@@ -1391,9 +1391,14 @@ static bool __attribute__((noinline)) un_boot6_esp_http_open_at(const char *path
             un_boot6_dl_err("TLS", te ? te : 1);
             return false;
         }
+        char rng[32];
+        rng[0] = '\0';
+        if (offset > 0u) {
+            snprintf(rng, sizeof(rng), "Range: bytes=%lu-\r\n", (unsigned long)offset);
+        }
         int rlen = snprintf(un_boot6_http_req, sizeof(un_boot6_http_req),
-                            "GET /api/roms/%u/download HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n",
-                            (unsigned)api_id, un_boot6_http_host);
+                            "GET /api/roms/%u/download HTTP/1.1\r\nHost: %s\r\n%sConnection: close\r\n\r\n",
+                            (unsigned)api_id, un_boot6_http_host, rng);
         if (rlen > 0 && (size_t)rlen < sizeof(un_boot6_http_req)) {
 #if defined(CONFIG_MBEDTLS_DYNAMIC_BUFFER)
             int prc = un_boot6_tls_pin_rx_reclaim(&tls->ssl);
@@ -1409,7 +1414,7 @@ static bool __attribute__((noinline)) un_boot6_esp_http_open_at(const char *path
                 un_boot6_tls_shrink_tx(&tls->ssl);
 #endif
                 if (un_http_read_resp_hdrs(-1, &tls->ssl, &st, &clen, &have_clen)) {
-                    ok_st = (st == 200);
+                    ok_st = (st == 200 || (offset > 0u && st == 206));
                 }
             }
         }
@@ -1427,10 +1432,22 @@ static bool __attribute__((noinline)) un_boot6_esp_http_open_at(const char *path
             return false;
         }
     }
-    /* If caller sought past 0 on non-Range /api/roms/<id>/download, discard prefix bytes
-     * using already-sent un_boot6_http_req as scratch (0 B stack). */
-    uint32_t cur_pos = (api_id > 0u) ? 0u : offset;
-    if (api_id > 0u && offset > 0u) {
+    /* Generous 30s body receive timeout once response headers arrive so multi-MB SD
+     * downloads survive Wi-Fi packet loss + TCP Zero-Window Probe exponential backoff. */
+    {
+        int sfd = (tls != NULL) ? tls->fd.fd : fd;
+        if (sfd >= 0) {
+            struct timeval rtv = { 30, 0 };
+            (void)lwip_setsockopt(sfd, SOL_SOCKET, SO_RCVTIMEO, &rtv, sizeof(rtv));
+        }
+    }
+    /* If server ignored Range: on /api/roms/<id>/download (returned 200), discard prefix
+     * bytes using already-sent un_boot6_http_req as scratch (0 B stack). If it returned
+     * 206 Partial Content, cur_pos jumps straight to offset with 0 discarded bytes! */
+    bool full_200 = (api_id > 0u && st != 206);
+    uint32_t cur_pos = full_200 ? 0u : offset;
+    if (full_200 && offset > 0u) {
+        uint32_t next_yield = 16384u;
         while (cur_pos < offset) {
             size_t skip = (offset - cur_pos > sizeof(un_boot6_http_req))
                               ? sizeof(un_boot6_http_req) : (size_t)(offset - cur_pos);
@@ -1440,10 +1457,14 @@ static bool __attribute__((noinline)) un_boot6_esp_http_open_at(const char *path
                 return false;
             }
             cur_pos += (uint32_t)r;
+            if (cur_pos >= next_yield) {
+                vTaskDelay(1);
+                next_yield = cur_pos + 16384u;
+            }
         }
     }
     uint32_t total_end = (have_clen && clen > 0u)
-                             ? ((api_id > 0u) ? clen : (offset + clen))
+                             ? (full_200 ? clen : (offset + clen))
                              : 0xFFFFFFFFu;
     if (out_total && total_end != 0xFFFFFFFFu) {
         *out_total = total_end;
@@ -1512,20 +1533,26 @@ static int un_boot6_esp_http_range(void *ctx, const char *path, uint32_t offset,
     un_boot6_tick_valid = false;
 #endif
 
-    for (uint8_t attempt = 0u; attempt < 2u; ++attempt) {
+    size_t have = 0u;
+    int last_r = 0;
+    for (uint8_t attempt = 0u; attempt < 3u; ++attempt) {
+        uint32_t cur_off = offset + (uint32_t)have;
         bool stream_match = un_boot6_http_open &&
                             (un_boot6_http_fd >= 0 || un_boot6_http_tls != NULL) &&
                             strcmp(un_boot6_http_path, path) == 0 &&
-                            un_boot6_http_pos == offset;
+                            un_boot6_http_pos == cur_off;
         if (!stream_match) {
-            if (!un_boot6_esp_http_open_at(path, offset, out_total)) {
-                return -1;
+            if (attempt > 0u) {
+                vTaskDelay(pdMS_TO_TICKS(300) ? pdMS_TO_TICKS(300) : 30);
+            }
+            if (!un_boot6_esp_http_open_at(path, cur_off, out_total)) {
+                continue;
             }
         } else if (out_total && un_boot6_http_end != 0xFFFFFFFFu) {
             *out_total = un_boot6_http_end;
         }
 
-        size_t have = 0u;
+        last_r = 0;
         while (have < len && un_boot6_http_pos < un_boot6_http_end) {
             size_t want = len - have;
             if (un_boot6_http_end != 0xFFFFFFFFu) {
@@ -1538,13 +1565,15 @@ static int un_boot6_esp_http_range(void *ctx, const char *path, uint32_t offset,
                                     un_boot6_http_tls ? &un_boot6_http_tls->ssl : NULL,
                                     dst + have, want);
             if (r <= 0) {
+                last_r = r;
                 break;
             }
             have += (size_t)r;
             un_boot6_http_pos += (uint32_t)r;
         }
 
-        if (have > 0u) {
+        if (have == len || (have > 0u && (un_boot6_http_pos >= un_boot6_http_end ||
+                                          (un_boot6_http_end == 0xFFFFFFFFu && last_r == 0)))) {
             if (un_boot6_http_end != 0xFFFFFFFFu && un_boot6_http_pos >= un_boot6_http_end) {
                 un_boot6_esp_http_close(true);
             }
@@ -1553,6 +1582,7 @@ static int un_boot6_esp_http_range(void *ctx, const char *path, uint32_t offset,
 
         un_boot6_esp_http_close(true);
     }
+    un_boot6_dl_err("RX", last_r ? last_r : 1);
     return -1;
 }
 #endif
@@ -2491,9 +2521,9 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
     }
 #endif
 
-    /* Use generous 15s body receive timeout once headers are accepted so
-     * slow multi-hundred-KiB SD writes survive Linux TCP Zero-Window Probes. */
-    tv.tv_sec = 15;
+    /* Use generous 30s body receive timeout once headers are accepted so
+     * slow multi-MiB SD writes survive Wi-Fi packet loss + Linux TCP Zero-Window Probes. */
+    tv.tv_sec = 30;
     tv.tv_usec = 0;
     (void)setsockopt(cli, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
     tv.tv_sec = 5;
@@ -2538,6 +2568,14 @@ static int un_boot6_lan_read_raw(uint8_t *dst, size_t len)
             continue;
         }
         if (r <= 0) {
+            int err = (r == 0) ? 0 : errno;
+#if defined(CONFIG_UN_BOOT6_HTTP) && !defined(UN_NET_HOST_TEST)
+            un_boot6_dl_err("LANRX", err);
+#else
+            char lmsg[32];
+            snprintf(lmsg, sizeof(lmsg), "DL LANRX %X", (unsigned)(err < 0 ? -err : err));
+            un_boot6_log_append(lmsg);
+#endif
             return -1;
         }
         have += (size_t)r;
@@ -2560,13 +2598,22 @@ static int un_boot6_lan_read(void *ctx, uint32_t offset, uint8_t *dst, size_t le
         }
         uint16_t flen = (uint16_t)hdr2[0] | ((uint16_t)hdr2[1] << 8);
         if (flen == 0u || flen > 544u) {
+#if defined(CONFIG_UN_BOOT6_HTTP) && !defined(UN_NET_HOST_TEST)
+            un_boot6_dl_err("LANLZ", (int)flen);
+#endif
             return -1;
         }
         if (un_boot6_lan_read_raw(un_boot6_lan_lz4_buf, flen) != (int)flen) {
             return -1;
         }
         int dec = coproc_lz4_decompress_block(un_boot6_lan_lz4_buf, flen, dst, (uint32_t)len);
-        return (dec == (int)len) ? dec : -1;
+        if (dec != (int)len) {
+#if defined(CONFIG_UN_BOOT6_HTTP) && !defined(UN_NET_HOST_TEST)
+            un_boot6_dl_err("LANLZ", dec < 0 ? 0xFF : dec);
+#endif
+            return -1;
+        }
+        return dec;
     }
 #endif
     return un_boot6_lan_read_raw(dst, len);
