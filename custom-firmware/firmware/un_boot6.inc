@@ -256,6 +256,7 @@ typedef struct {
     uint16_t id;
     uint32_t build;
     uint32_t file_size;
+    uint32_t rom_crc;
     uint8_t  published;
     uint8_t  is_official;
     uint8_t  cat;          /* 0=games, 1=apps, 2=emulators */
@@ -481,6 +482,7 @@ static void un_boot6_jp_reset_obj(un_boot6_api_json_t *p)
     p->id = 0u;
     p->build = 0u;
     p->file_size = 0u;
+    p->rom_crc = 0u;
     p->published = 1u;
     p->is_official = 0u;
     p->cat = 0u;
@@ -524,12 +526,13 @@ static void __attribute__((noinline)) un_boot6_jp_commit_obj(un_boot6_api_json_t
     if (idl >= sizeof(oe->id)) idl = sizeof(oe->id) - 1u;
     memcpy(oe->id, p->room_id, idl);
     oe->build = p->build;
-    oe->crc32 = 0u; /* /api/roms rom_crc is not full-file CRC32; UZEBOX hdr + size + CRC16 still verified */
+    oe->crc32 = p->rom_crc; /* .UZE header CRC32 (@0x14E) when BL6_RUCAT_META_HDR_CRC is set */
     oe->size = p->file_size;
 #ifndef __XTENSA__
     oe->flags = 0u;
 #endif
     oe->meta = (uint8_t)(BL6_RUCAT_META_VALID |
+                         (p->rom_crc != 0u ? BL6_RUCAT_META_HDR_CRC : 0u) |
                          (p->is_official ? 0u : BL6_RUCAT_META_EXP) |
                          ((p->cat & BL6_RUCAT_META_CAT_MSK) << BL6_RUCAT_META_CAT_SH));
     size_t fnl = strlen(fn83);
@@ -577,15 +580,15 @@ static void __attribute__((noinline)) un_boot6_jp_feed(un_boot6_api_json_t *p, c
                 p->in_str = 0u;
                 p->str_buf[p->str_len] = '\0';
                 if (p->str_mode == 0u) {
-                    static const char *const k_keys[9] = {
+                    static const char *const k_keys[10] = {
                         "id", "room_rom_id", "build", "title", "file_name",
-                        "file_size", "channel", "category", "published"
+                        "file_size", "channel", "category", "published", "rom_crc"
                     };
                     p->key_id = 0u;
                     if (p->depth == 1u) {
                         if (strcmp(p->str_buf, "roms") == 0) p->key_id = 99u;
                     } else if (p->depth == 2u && p->in_roms) {
-                        for (uint8_t k = 0u; k < 9u; ++k) {
+                        for (uint8_t k = 0u; k < 10u; ++k) {
                             if (strcmp(p->str_buf, k_keys[k]) == 0) {
                                 p->key_id = (uint8_t)(k + 1u);
                                 break;
@@ -608,6 +611,21 @@ static void __attribute__((noinline)) un_boot6_jp_feed(un_boot6_api_json_t *p, c
                         if (strcmp(p->str_buf, "apps") == 0) p->cat = 1u;
                         else if (strcmp(p->str_buf, "emulators") == 0) p->cat = 2u;
                         else p->cat = 0u;
+                    } else if (p->key_id == 10u) {
+                        uint32_t v = 0u;
+                        uint8_t digs = 0u;
+                        for (const char *s = p->str_buf; *s; ++s) {
+                            uint8_t nib;
+                            if (*s >= '0' && *s <= '9') nib = (uint8_t)(*s - '0');
+                            else if (*s >= 'A' && *s <= 'F') nib = (uint8_t)(*s - 'A' + 10);
+                            else if (*s >= 'a' && *s <= 'f') nib = (uint8_t)(*s - 'a' + 10);
+                            else { digs = 0u; break; }
+                            v = (v << 4) | nib;
+                            digs++;
+                        }
+                        if (digs >= 1u && digs <= 8u) {
+                            p->rom_crc = v;
+                        }
                     }
                 }
                 continue;
@@ -641,7 +659,7 @@ static void __attribute__((noinline)) un_boot6_jp_feed(un_boot6_api_json_t *p, c
                 p->str_mode = 0u;
             } else if (p->expect_val && p->depth == 2u && p->in_roms &&
                        (p->key_id == 2u || p->key_id == 4u || p->key_id == 5u ||
-                        p->key_id == 7u || p->key_id == 8u)) {
+                        p->key_id == 7u || p->key_id == 8u || p->key_id == 10u)) {
                 p->str_mode = 1u;
             } else {
                 p->str_mode = 2u; /* Stream-discard long description / release_notes */
