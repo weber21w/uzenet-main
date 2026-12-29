@@ -29,13 +29,18 @@ Local play needs neither network hardware nor SPI RAM.
 
 ## Build
 
-Build dependencies are included under `vendor/`. The tested AVR compiler is
-**AVR-GCC 5.4.0** (available in Debian 12/bookworm).
+Build dependencies are included under `vendor/`, except the compiler. Use
+**AVR-GCC 16.1.0** ([Linux and Windows downloads](https://github.com/ZakKemble/avr-gcc-build/releases/tag/v16.1.0-1))
+and put its `bin` directory first in `PATH`. The game nearly fills the ROM:
+16.1.0 leaves 18 bytes free, while the older versions tried (5.4, 7.3, 14.1 and
+15.1) exceed the 61,440-byte limit, including the one Debian and Ubuntu install.
+The Linux download needs glibc 2.36 or later, such as Debian 12 or Ubuntu 24.04.
 
 From this `client-programs/FrogFeast` directory:
 
 ```sh
-sudo apt-get install make gcc-avr avr-libc binutils-avr g++ python3
+sudo apt-get install make g++ python3
+export PATH="/path/to/avr-gcc-16.1.0-x64-linux/bin:$PATH"
 make -C default -j2
 ```
 

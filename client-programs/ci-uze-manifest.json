@@ -123,6 +123,7 @@
       "tag": "frogfeast-latest",
       "asset": "FRGFEAST.UZE",
       "cwd": "default",
+      "toolchain": "avr-gcc-16.1",
       "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" KERNEL_DIR=\"$CI_KERNEL_DIR\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\"",
       "output": "default/FRGFEAST.uze"
     },
