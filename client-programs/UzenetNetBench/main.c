@@ -6,6 +6,7 @@
 #include <avr/pgmspace.h>
 #include <avr/wdt.h>
 #include <util/delay.h>
+#include <util/crc16.h>
 #include <stdio.h>
 #include "protocol.h"
 #include "config.h"
@@ -15,7 +16,7 @@ static volatile uint16_t clock_high;
 static volatile uint8_t rx[256],rx_in,rx_out,rx_flags,rx_trace;
 static volatile uint16_t rx_fault_events;
 static volatile uint32_t rx_last,rx_max_gap;
-static uint8_t line[160],line_length,terminal,prompt,diag_enabled;
+static uint8_t line[160],line_length,terminal,prompt;
 static uint8_t diag_pages[11][24];
 static uint16_t diag_valid;
 #if NB_RADIO_GENERATOR
@@ -56,12 +57,14 @@ static int16_t uart_get(void){
     if(rx_in==rx_out)return -1;
     uint8_t b=rx[rx_out];++rx_out;return b;
 }
+#if NB_PACKET_TRACE||NB_RADIO_GENERATOR
 static int8_t hex_digit(uint8_t b){
     if(b>='0'&&b<='9')return b-'0';
     if(b>='a'&&b<='f')return b-'a'+10;
     if(b>='A'&&b<='F')return b-'A'+10;
     return -1;
 }
+#endif
 #if NB_PACKET_TRACE
 static void packet_line(void){
  if(!packet_enabled||line_length<59u||memcmp(line,"+UNPKT:",7))return;
@@ -77,35 +80,27 @@ static void packet_line(void){
  diag_valid|=(uint16_t)1u<<slot;
 }
 #endif
-static void diagnostic_line(void){
 #if NB_RADIO_GENERATOR
+static void generator_line(void){
     if(gen_enabled&&line_length==31u&&!memcmp(line,"+UNGEN:",7)){
         for(uint8_t n=0;n<12;n++){int8_t h=hex_digit(line[7+2*n]),l=hex_digit(line[8+2*n]);if(h<0||l<0)return;gen_reply[n]=(uint8_t)h<<4|(uint8_t)l;}
-        gen_valid=1;return;
+        gen_valid=1;
     }
-#endif
-    if(!diag_enabled||line_length<58u||memcmp(line,"+UNDIAG:",8))return;
-    uint8_t at=8,page=0;
-    while(at<10u&&line[at]>='0'&&line[at]<='9')page=page*10u+line[at++]-'0';
-    if(at==8u||page>=11u||line[at++]!=','||line_length!=at+48u)return;
-    for(uint8_t n=0;n<24;n++){
-        int8_t high=hex_digit(line[at++]),low=hex_digit(line[at++]);
-        if(high<0||low<0)return;
-        diag_pages[page][n]=(uint8_t)high<<4|(uint8_t)low;
-    }
-    diag_valid|=(uint16_t)1u<<page;
 }
+#endif
 static void at_receive(void){
     int16_t v=uart_get();if(v<0)return;uint8_t b=v;
     if(b=='>')prompt=1;
     if(b=='\r')return;
     if(b=='\n'){
-        diagnostic_line();
+#if NB_RADIO_GENERATOR
+        generator_line();
+#endif
 #if NB_PACKET_TRACE
         packet_line();
 #endif
         if(text_enabled&&line_length<sizeof(line)&&
-           ((line_length>=3u&&(!memcmp(line,"+UN",3)||!memcmp(line,"+F:",3)))||
+           ((line_length>=3u&&!memcmp(line,"+F:",3))||
             (line_length>=7u&&(!memcmp(line,"+CIFSR:",7)||!memcmp(line,"STATUS:",7)))||
             (line_length>=7u&&!memcmp(line,"+CWJAP:",7))||
             (line_length>=8u&&!memcmp(line,"+CWMODE:",8))||
@@ -144,6 +139,41 @@ static uint8_t at(PGM_P s,uint32_t timeout){
     idle_ms(30);line_length=terminal=prompt=0;text(s);uint32_t begin=now();
     while(!terminal&&now()-begin<ms_ticks(timeout))at_receive();
     return terminal;
+}
+/* UzeNet firmware's binary commands: A5, opcode, sequence, flags, 16-bit
+ * length, payload, CRC-8. A reply's opcode is the request's with bit 7 set. */
+static void frame_send(uint8_t opcode,const uint8_t *p,uint8_t n){
+    uint8_t head[6]={0xa5,opcode,1,0,n,0},crc=0;
+    UCSR0A=_BV(U2X0)|_BV(TXC0);
+    for(uint8_t i=0;i<n+7u;i++){
+        uint8_t b=i<6u?head[i]:i<n+6u?p[i-6u]:crc;crc=_crc_ibutton_update(crc,b);
+        while(!(UCSR0A&_BV(UDRE0)))now();
+        UDR0=b;
+    }
+    while(!(UCSR0A&_BV(TXC0)))now();
+}
+static uint8_t frame_reply(uint8_t opcode,uint8_t *out,uint8_t size,uint16_t timeout){
+    uint8_t head[6],at=0,crc=0;uint32_t begin=now();
+    while(now()-begin<ms_ticks(timeout)){
+        int16_t v=uart_get();if(v<0)continue;
+        uint8_t b=v;
+        if(!at&&b!=0xa5u)continue;
+        if(at<6u){
+            head[at++]=b;crc=_crc_ibutton_update(crc,b);
+            if(at==6u&&(head[5]||head[4]>128u||(head[3]&4u)))at=crc=0;
+        }else if(at<6u+head[4]){
+            if(at-6u<size)out[at-6u]=b;
+            ++at;crc=_crc_ibutton_update(crc,b);
+        }else{
+            if(b==crc&&head[1]==opcode)return head[4]>=size;
+            if(b==crc&&head[1]==0xfeu)return 0;
+            at=crc=0;
+        }
+    }
+    return 0;
+}
+static uint8_t frame(uint8_t opcode,const uint8_t *p,uint8_t n,uint8_t *out,uint8_t size){
+    frame_send(opcode,p,n);return frame_reply(opcode|0x80u,out,size,500);
 }
 /* Probe command mode before escaping: +++ sent in command mode can leave a
  * partial command. Stock saved passthrough also needs a quiet guard interval.
@@ -216,9 +246,44 @@ static void packet_diagnostics(uint8_t after){
  }
 }
 #endif
+/* Reads the numeric pages and the 42-byte TLS record in one binary session.
+ * Returns 1 when every page answered, 2 on a lost page, 0 without binary mode. */
+static uint8_t binary_diagnostics(uint8_t ssl[44]){
+    static const uint8_t setup[8]={0,0,0,0,0,4,5,0},ssl_info[2]={6,0};
+    uint8_t result=0;ssl[1]=255;
+    idle_ms(30);frame_send(1,setup,8);
+    if(frame_reply(0x81,0,0,1000)){
+        result=1;
+        for(uint8_t n=0;n<11;n++){
+            uint8_t r[28];
+            if(!frame(0x59,&n,1,r,sizeof(r))&&!frame(0x59,&n,1,r,sizeof(r)))result=2;
+            else if(r[0]==n&&r[2]){memcpy(diag_pages[n],r+4,24);diag_valid|=(uint16_t)1u<<n;}
+        }
+        if(!frame(0x5a,ssl_info,2,ssl,44))ssl[1]=255;
+    }
+    frame_send(0xff,0,0);
+    if(!frame_reply(0x82,0,0,500))(void)at(PSTR("\r\n"),1000); /* stock AT: clear the partial line */
+    return result;
+}
+/* Same fields as the former UNSSL text, then the newest failure if any. */
+static void ssl_text(const uint8_t *p){
+    if(p[0]!=6u||p[1])return;
+    p+=2;
+    int n=snprintf_P((char*)line,sizeof(line),PSTR("+UNSSL:%lu,%lu,%lu,%lu,%lu,%u,%u,%u,%d\n"),
+        nb_u32(p),nb_u32(p+4),nb_u32(p+8),nb_u32(p+12),nb_u32(p+16),
+        p[20]|(uint16_t)p[21]<<8,p[22]|(uint16_t)p[23]<<8,p[24],(int8_t)p[25]);
+    if(p[26])n+=snprintf_P((char*)line+n,sizeof(line)-n,PSTR("+UNSSLLAST:%u,%u,%u,%d,%d,%d,%d,%lu\n"),
+        p[26],p[27],p[28],(int16_t)(p[30]|(uint16_t)p[31]<<8),(int16_t)(p[32]|(uint16_t)p[33]<<8),
+        (int16_t)(p[34]|(uint16_t)p[35]<<8),(int16_t)(p[36]|(uint16_t)p[37]<<8),nb_u32(p+38));
+    if((unsigned)n<sizeof(line)&&diagnostic_text_length+n<=sizeof(diagnostic_text)){
+        memcpy(diagnostic_text+diagnostic_text_length,line,n);diagnostic_text_length+=n;
+    }else text_overflow=1;
+    line_length=0;
+}
 static void diagnostics(uint8_t after){
-    memset(diag_pages,0,sizeof(diag_pages));diag_valid=0;diag_enabled=1;
-    uint8_t result=at(PSTR("AT+UNDIAG?\r\n"),5000);diag_enabled=0;
+    uint8_t ssl[44];
+    memset(diag_pages,0,sizeof(diag_pages));diag_valid=0;
+    uint8_t result=binary_diagnostics(ssl);
     idle_ms(30);
     uint8_t summary[4]={after,result,diag_valid,diag_valid>>8};
     record(PSTR("UZNE01"),summary,sizeof(summary));
@@ -239,8 +304,7 @@ static void diagnostics(uint8_t after){
     (void)at(PSTR("AT+SLEEP?\r\n"),2000);
     (void)at(PSTR("AT+SYSRAM?\r\n"),2000);
     (void)at(PSTR("AT+F?\r\n"),2000);
-    (void)at(PSTR("AT+UNSSL?\r\n"),5000);
-    text_enabled=0;factory_metadata();idle_ms(30);
+    text_enabled=0;ssl_text(ssl);factory_metadata();idle_ms(30);
     uint8_t text_summary[4]={after,text_overflow,diagnostic_text_length,diagnostic_text_length>>8};
     record(PSTR("UZNS01"),text_summary,sizeof(text_summary));
     for(uint16_t offset=0;offset<diagnostic_text_length;offset+=61u){
