@@ -519,7 +519,6 @@ CONFIG_UN_STARTUP_TRACE=y
 # CONFIG_UN_CRYPTO_SPEED is not set
 # CONFIG_UN_FAULT_INJECTION is not set
 # CONFIG_UN_MAC_BENCH is not set
-CONFIG_UN_LAN_TERMINAL=y
 
 # Deprecated options for backward compatibility
 CONFIG_TARGET_PLATFORM="esp8266"

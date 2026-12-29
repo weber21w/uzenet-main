@@ -3,20 +3,25 @@ PROJECT = UN_TOOL
 PYTHON ?= python3
 PACKROM ?= $(UZEBIN_DIR)/packrom
 ESP_TARGET ?= esp8266
-# LAN terminal is opt-in on both AVR and ESP; no runtime SD sidecar files.
-LAN_TERMINAL ?= 0
+# SD serial capture is opt-in (0 frees ~2.2-4.5 KiB flash + 550 B SRAM per binary).
+SERIAL_DUMP ?= 0
+# Opt-in :6060 App Debug bridge (reuses BL6 HTTP server); enabled when SERIAL_DUMP=0.
+LAN_DEBUG ?= $(if $(filter 0,$(SERIAL_DUMP)),1,0)
 UI_TEXT_SHIFT ?= 3
-ifneq ($(LAN_TERMINAL),0)
-ifneq ($(LAN_TERMINAL),1)
-$(error LAN_TERMINAL must be 0 or 1)
+ifneq ($(SERIAL_DUMP),0)
+ifneq ($(SERIAL_DUMP),1)
+$(error SERIAL_DUMP must be 0 or 1)
 endif
 endif
-ifeq ($(LAN_TERMINAL),1)
-ifneq ($(ESP_TARGET),esp8266)
-$(error LAN_TERMINAL=1 currently requires ESP_TARGET=esp8266)
+ifneq ($(LAN_DEBUG),0)
+ifneq ($(LAN_DEBUG),1)
+$(error LAN_DEBUG must be 0 or 1)
 endif
-LAN_TERMINAL_OBJECTS = lan_terminal.o
 endif
+SERIAL_DUMP_OBJECTS = $(if $(filter 1,$(SERIAL_DUMP)),serial_dump.o)
+SERIAL_DUMP_RING_OBJECTS = $(if $(filter 1,$(SERIAL_DUMP)),serial_dump_ring.o)
+SERIAL_DUMP_FILE_OBJECTS = $(if $(filter 1,$(SERIAL_DUMP)),serial_dump_files.o)
+LAN_DEBUG_OBJECTS = $(if $(filter 1,$(LAN_DEBUG)),lan_debug.o)
 MCU = atmega644
 TARGET = $(PROJECT).elf
 # UNTool is qualified with AVR GCC 7.3 (VALIDATION.md). LTO objects from
@@ -65,7 +70,7 @@ CFLAGS += -Wall -gdwarf-2 -std=gnu99 -DF_CPU=28636363UL
 CFLAGS += -flto -maccumulate-args -fno-inline-small-functions -fmerge-all-constants -Os -fsigned-char -ffunction-sections -fdata-sections
 CFLAGS += -mcall-prologues -ffreestanding -fomit-frame-pointer
 CFLAGS += -MD -MP -MT $(*F).o -MF dep/$(@F).d
-CFLAGS += $(KERNEL_OPTIONS) -DUNTOOL_LAN_TERMINAL=$(LAN_TERMINAL) -DUI_TEXT_SHIFT=$(UI_TEXT_SHIFT)
+CFLAGS += $(KERNEL_OPTIONS) -DUNTOOL_SERIAL_DUMP=$(SERIAL_DUMP) -DUNTOOL_LAN_DEBUG=$(LAN_DEBUG) -DUI_TEXT_SHIFT=$(UI_TEXT_SHIFT)
 ifneq ($(NETWORK_OTA_TEST_DIR),)
 CFLAGS += -DUNTOOL_NETWORK_OTA_TEST -I$(abspath $(NETWORK_OTA_TEST_DIR))
 endif
@@ -109,7 +114,8 @@ OBJECTS = \
 	UNTool.o \
 	esp_tools.o \
 	platform_uart.o \
-	serial_dump.o \
+	$(SERIAL_DUMP_OBJECTS) \
+	$(LAN_DEBUG_OBJECTS) \
 	platform_sd.o \
 	ram_probe.o \
 	ram_tools.o \
@@ -374,7 +380,7 @@ firmware-dependency:
 ifeq ($(ESP_TARGET),esp32c3)
 	$(PYTHON) "$(UZENET_FIRMWARE_ROOT)/tools/package_c3_firmware.py"
 else
-	$(PYTHON) ../tools/build_uzenet_dependency.py --firmware-root "$(UZENET_FIRMWARE_ROOT)" --output ../build/firmware $(if $(UZENET_CHECKOUT),--checkout "$(UZENET_CHECKOUT)") $(if $(filter 1,$(LAN_TERMINAL)),--lan-terminal) $(if $(filter 1,$(FULL_AT_SERVICES)),--full-at-services) $(if $(UZENET_1M_CHECKOUT),--one-m-checkout "$(UZENET_1M_CHECKOUT)") --beacon-inactive-seconds $(BEACON_INACTIVE_SECONDS)
+	$(PYTHON) ../tools/build_uzenet_dependency.py --firmware-root "$(UZENET_FIRMWARE_ROOT)" --output ../build/firmware $(if $(UZENET_CHECKOUT),--checkout "$(UZENET_CHECKOUT)") $(if $(filter 1,$(FULL_AT_SERVICES)),--full-at-services) $(if $(UZENET_1M_CHECKOUT),--one-m-checkout "$(UZENET_1M_CHECKOUT)") --beacon-inactive-seconds $(BEACON_INACTIVE_SECONDS)
 endif
 
 .PHONY: sd-release
@@ -393,7 +399,7 @@ clean:
 	-rm -f ssl_import_main.o ssl_import.o ssl_import_ui.o SSLIMP.elf SSLIMP.hex SSLIMP.uze SSLIMP.map
 	-rm -f INSTALL.elf INSTALL.hex INSTALL.uze INSTALL.map installer_main.o installer.o esp_stock.o esp_flash_backup.o esp_backup_file.o md5.o
 	-rm -f $(PROJECT)-base.uze
-	-rm -rf $(OBJECTS) $(PROJECT).* esp_console_main.o esp_console.o update.o pff_write.o diskio_write.o uzenet_enroll_tools.o UARTCON.elf UARTCON.hex UARTCON.uze UARTCON.map dep/* TERMINAL.elf TERMINAL.hex TERMINAL.uze TERMINAL.map terminal_main.o console_history.o WIFI.elf WIFI.hex WIFI.uze WIFI.map wifi_main.o wifi_cfg_import.o diagnostics.o diagnostic_ui.o diagnostic_main.o remote_help.o DIAG.elf DIAG.hex DIAG.uze DIAG.map enroll_main.o serial_dump_ring.o esp_at_cmd_enroll.o ENROLL.elf ENROLL.hex ENROLL.uze ENROLL.map serial_dump_main.o serial_dump_files.o serial_dump_disk.o serial_dump_fatfs.o SDLOG.elf SDLOG.hex SDLOG.uze SDLOG.map diagnostic_export.o
+	-rm -rf $(OBJECTS) $(PROJECT).* serial_dump.o lan_debug.o esp_console_main.o esp_console.o update.o pff_write.o diskio_write.o uzenet_enroll_tools.o UARTCON.elf UARTCON.hex UARTCON.uze UARTCON.map dep/* TERMINAL.elf TERMINAL.hex TERMINAL.uze TERMINAL.map terminal_main.o console_history.o WIFI.elf WIFI.hex WIFI.uze WIFI.map wifi_main.o wifi_cfg_import.o diagnostics.o diagnostic_ui.o diagnostic_main.o remote_help.o DIAG.elf DIAG.hex DIAG.uze DIAG.map enroll_main.o serial_dump_ring.o esp_at_cmd_enroll.o ENROLL.elf ENROLL.hex ENROLL.uze ENROLL.map serial_dump_main.o serial_dump_files.o serial_dump_disk.o serial_dump_fatfs.o SDLOG.elf SDLOG.hex SDLOG.uze SDLOG.map diagnostic_export.o
 
 -include $(shell mkdir dep 2>/dev/null) $(wildcard dep/*)
 
@@ -434,7 +440,7 @@ terminal_main.o: ../terminal_main.c
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 console_history.o: ../console_history.c ../console_history.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
-TERMINAL.elf: $(filter-out UNTool.o pff.o diskio.o uzenet_enroll.o,$(OBJECTS)) terminal_main.o esp_console.o console_history.o $(LAN_TERMINAL_OBJECTS) pff_write.o diskio_write.o
+TERMINAL.elf: $(filter-out UNTool.o pff.o diskio.o uzenet_enroll.o,$(OBJECTS)) terminal_main.o esp_console.o console_history.o pff_write.o diskio_write.o
 	$(CC) $(LDFLAGS) $^ -o $@
 	$(PYTHON) ../tools/verify_flash.py $@
 	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
@@ -506,8 +512,8 @@ network_ota.o: ../network_ota.c ../network_ota.h
 
 .PHONY: FORCE_NETWORK_OTA_CONFIG
 network_ota_build.flags: FORCE_NETWORK_OTA_CONFIG ../tools/build_mode_stamp.py
-	$(PYTHON) ../tools/build_mode_stamp.py $@ "$(NETWORK_OTA_TEST_DIR)" "$(LAN_TERMINAL)" "$(UI_TEXT_SHIFT)"
-$(OBJECTS) esp_console_main.o wifi_main.o diagnostic_main.o terminal_main.o installer_main.o lan_terminal.o console_history.o esp_console.o diagnostics.o diagnostic_ui.o: network_ota_build.flags ../untool_features.h ../ui_layout.h
+	$(PYTHON) ../tools/build_mode_stamp.py $@ "$(NETWORK_OTA_TEST_DIR)" "$(SERIAL_DUMP)" "$(UI_TEXT_SHIFT)" "$(LAN_DEBUG)"
+$(OBJECTS) esp_console_main.o wifi_main.o diagnostic_main.o terminal_main.o installer_main.o enroll_main.o ssl_import_main.o ssl_import.o ssl_import_ui.o update.o uzenet_enroll_tools.o esp_at_cmd_enroll.o esp_flash_backup.o esp_backup_file.o diagnostic_export.o console_history.o esp_console.o diagnostics.o diagnostic_ui.o serial_dump_main.o serial_dump_disk.o: network_ota_build.flags ../untool_features.h ../ui_layout.h
 
 remote_help.o: ../remote_help.c ../remote_help.h ../../../uzenet-common/remote_help.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
@@ -517,7 +523,7 @@ remote_help_state.o: ../remote_help_state.c ../remote_help_state.h
 stack_guard.o: ../stack_guard.c ../stack_guard.h ../video_sync.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
-lan_terminal.o: ../lan_terminal.c ../lan_terminal.h ../../../uzenet-common/lan_terminal.h
+lan_debug.o: ../lan_debug.c ../lan_debug.h ../esp_coproc_ctl.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 
 ui_settings.o: ../ui_settings.c ../ui_layout.h
@@ -533,7 +539,7 @@ enroll_main.o: ../UNTool.c ../esp_tools.h ../untool_version.h network_ota_build.
 # ENROLL links ring-only serial capture: it records to SPI RAM without the
 # 512-byte SD sector buffer its network chain cannot spare; the next tool
 # flushes the ring to the card.
-ENROLL.elf: $(filter-out UNTool.o uzenet_enroll.o serial_dump.o esp_at_cmd.o,$(OBJECTS)) serial_dump_ring.o esp_at_cmd_enroll.o enroll_main.o uzenet_enroll_tools.o diagnostics.o
+ENROLL.elf: $(filter-out UNTool.o uzenet_enroll.o serial_dump.o esp_at_cmd.o,$(OBJECTS)) $(SERIAL_DUMP_RING_OBJECTS) esp_at_cmd_enroll.o enroll_main.o uzenet_enroll_tools.o diagnostics.o
 	$(CC) $(LDFLAGS) $^ -o $@
 	$(PYTHON) ../tools/verify_flash.py $@
 	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)
@@ -564,7 +570,7 @@ serial_dump_fatfs.o: ../third_party/fatfs/ff.c ../third_party/fatfs/ff.h ../thir
 	$(CC) $(INCLUDES) $(CFLAGS) $(FATFS_NAMES) -c $< -o $@
 diagnostic_export.o: ../diagnostic_export.c ../diagnostics.h ../third_party/fatfs/ff.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
-SDLOG.elf: $(filter-out UNTool.o,$(OBJECTS)) serial_dump_main.o serial_dump_files.o serial_dump_disk.o serial_dump_fatfs.o diagnostic_export.o diagnostic_ui.o diagnostics.o esp_flash_backup.o esp_backup_file.o md5.o
+SDLOG.elf: $(filter-out UNTool.o,$(OBJECTS)) serial_dump_main.o $(SERIAL_DUMP_FILE_OBJECTS) serial_dump_disk.o serial_dump_fatfs.o diagnostic_export.o diagnostic_ui.o diagnostics.o esp_flash_backup.o esp_backup_file.o md5.o
 	$(CC) $(LDFLAGS) -Werror=lto-type-mismatch $^ -o $@
 	$(PYTHON) ../tools/verify_flash.py $@
 	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)

@@ -125,19 +125,18 @@ def prepare(output, rom_path, notes):
     flags = (rom_path.parent/'network_ota_build.flags').read_text()
     if 'network-ota-disabled\n' not in flags:
         raise ValueError('Bench network OTA builds are not public releases')
-    if not re.search(r'^lan-terminal=[01]$', flags, re.M) or not re.search(r'^ui-text-shift=[0-6]$', flags, re.M):
+    if not re.search(r'^serial-dump=[01]$', flags, re.M) or not re.search(r'^ui-text-shift=[0-6]$', flags, re.M) or not re.search(r'^lan-debug=[01]$', flags, re.M):
         raise ValueError('Missing build feature selection')
     subprocess.run(['python3',str(TOOL/'tools/fetch_release_inputs.py'),'--check'],check=True)
     # Verify that the code being distributed embeds exactly the declared inputs.
     frozen = validate_dep(TOOL/'build/firmware/UZENET4.DEP')
     verify_firmware_inputs(dependency,frozen)
     profile_note=('Includes automatic 1 MiB and 2/4 MiB selection. ESP firmware OTA is disabled\n'
-        'on 1 MiB. Both firmware sizes keep all UzeNet services, including the LAN\n'
-        'terminal service and BL6;\n'
+        'on 1 MiB. Both firmware sizes keep all UzeNet services and BL6 (:6060);\n'
         'MQTT, mDNS, WPS and SmartConfig AT services are omitted on both sizes.' if frozen[208:216]==b'UZFW1M01'
         else 'Requires at least 2 MiB flash; there is no 1 MiB image in this release.')
-    if re.search(r'^lan-terminal=0$', flags, re.M):
-        profile_note+='\nThe LAN UART terminal menu is not included in this build.'
+    if re.search(r'^serial-dump=0$', flags, re.M):
+        profile_note+='\nSD serial capture is omitted; opt-in :6060 LAN Debug is included.'
     ca = (TOOL/'build/firmware/UZCA.BIN').read_bytes()
     validate_ca(TOOL/'build/firmware/UZCA.BIN')
     offset, size, _ = struct.unpack_from('<III',dependency,152)
@@ -165,11 +164,11 @@ Hardware validation is not implied by software checks.
     instructions = '''Source build from the archive root (AVR GCC 7.3, make, C++ and Python 3):
 mkdir -p uzebox/bin
 make -C uzebox/tools/packrom release DEST_DIR=../../bin
-make -C client-programs/UNTool/default LAN_TERMINAL={lan} UI_TEXT_SHIFT={shift} UZEBOX_ROOT=../../../uzebox
+make -C client-programs/UNTool/default SERIAL_DUMP={dump} LAN_DEBUG={dbg} UI_TEXT_SHIFT={shift} UZEBOX_ROOT=../../../uzebox
 Only client-programs/UNTool/default/UN_TOOL.UZE goes on the SD card.
 Frozen firmware inputs are included; firmware overlay source and SDK locks are
 under custom-firmware. No private credentials or SDK build tree is required.
-'''.format(lan=re.search(r'lan-terminal=(\d)',flags)[1],shift=re.search(r'ui-text-shift=(\d)',flags)[1])
+'''.format(dump=re.search(r'serial-dump=(\d)',flags)[1],dbg=re.search(r'lan-debug=(\d)',flags)[1],shift=re.search(r'ui-text-shift=(\d)',flags)[1])
     output.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.untool-release-',dir=output.parent) as temp:
         pending = Path(temp)/output.name
@@ -195,8 +194,8 @@ under custom-firmware. No private credentials or SDK build tree is required.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build',action='store_true',help='fetch inputs and build the release ROM first')
-    parser.add_argument('--lan-terminal',action='store_true',
-        help='include the LAN UART terminal menu (off by default: releases ship the configuration tested on hardware)')
+    parser.add_argument('--serial-dump',action='store_true',
+        help='include the SD serial capture logger instead of :6060 LAN Debug')
     parser.add_argument('--cc',default='avr-gcc',help='AVR GCC 7.3 compiler for --build')
     parser.add_argument('--rom',type=Path,default=TOOL/'default/UN_TOOL.UZE')
     parser.add_argument('--output',type=Path,required=True)
@@ -210,7 +209,7 @@ def main():
         subprocess.run(['python3',str(TOOL/'tools/fetch_release_inputs.py')],check=True)
         (TOOL/'build/uzebox/bin').mkdir(exist_ok=True)
         subprocess.run(['make','-C',str(TOOL/'build/uzebox/tools/packrom'),'release','DEST_DIR=../../bin'],check=True)
-        subprocess.run(['make','-C',str(TOOL/'default'),'-j2','LAN_TERMINAL='+('1' if args.lan_terminal else '0'),'UI_TEXT_SHIFT=3',
+        subprocess.run(['make','-C',str(TOOL/'default'),'-j2','SERIAL_DUMP='+('1' if args.serial_dump else '0'),'UI_TEXT_SHIFT=3',
             'UZEBOX_ROOT=../build/uzebox','CC='+args.cc],check=True)
     try:
         prepare(args.output.resolve(),args.rom.resolve(),args.notes.strip())

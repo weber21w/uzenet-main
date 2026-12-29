@@ -21,6 +21,7 @@
 #include "connection_status.h"
 #include "ram_probe.h"
 #include "serial_dump.h"
+#include "lan_debug.h"
 #include "../UzenetRadio/uzenet_boot_handoff.h"
 #include "esp_extras.h"
 

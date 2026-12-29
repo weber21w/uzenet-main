@@ -8,8 +8,11 @@
 int main(void){
     EspUartInit();EspHwInit();u8 action=EspToolResume();
     VideoSyncSetRendering(20,192);
+#if UNTOOL_SERIAL_DUMP
     if(action==ESP_TOOL_DUMP)SerialDumpToggleRun();
-    else if(action==ESP_TOOL_DIAG_EXPORT){DiagInit(0);DiagExportRun();}
+    else
+#endif
+    if(action==ESP_TOOL_DIAG_EXPORT){DiagInit(0);DiagExportRun();}
     else if(action==ESP_TOOL_FLASH_SAVE)EspFlashSaveRun();
     else if(action==ESP_TOOL_FLASH_RESTORE)EspFlashRestoreRun();
     for(;;)EspToolLaunch(action==ESP_TOOL_DIAG_EXPORT?ESP_TOOL_DIAG:ESP_TOOL_HOME);
