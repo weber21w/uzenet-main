@@ -401,9 +401,11 @@ def main() -> int:
     p_wait = sub.add_parser("wait-ready", help="Poll /s until BL6 responds")
     p_wait.add_argument("--timeout", type=float, default=30.0)
 
-    p_buf = sub.add_parser("buf", help="Query or set runtime lwIP TCP_WND & OTA timeout (/buf)")
+    p_buf = sub.add_parser("buf", help="Query or set runtime lwIP TCP_WND, OTA timeout & UART TXFIFO/pace (/buf)")
     p_buf.add_argument("profile", nargs="?", default="", help="default|heap|fast or exact window bytes (1440..8640)")
     p_buf.add_argument("--ota-ms", type=int, default=0, help="AT+USEROTA read timeout in ms (5000..60000)")
+    p_buf.add_argument("--txf", type=int, default=-1, help="BL6 blank_prog UART_TXFIFO_CNT cap (0..8)")
+    p_buf.add_argument("--txp", type=int, default=-1, help="BL6 blank_prog inter-byte pace in us (0..30)")
 
     p_bl = sub.add_parser("bl-update", help="Hands-free AVR bootloader OTA via SPI RAM BJMB (/bl)")
     p_bl.add_argument("image", help="4 KiB raw .bin or Intel .hex (e.g. thin-fit.hex)")
@@ -521,6 +523,13 @@ def main() -> int:
         t0 = time.monotonic()
         conn = http.client.HTTPConnection(args.host, args.port, timeout=timeout)
         try:
+            conn.connect()
+            sock = conn.sock
+            if sock is not None:
+                try:
+                    sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                except OSError:
+                    pass
             conn.putrequest("POST", path)
             conn.putheader("Content-Length", str(total))
             for k, v in hdrs.items():
@@ -590,6 +599,10 @@ def main() -> int:
                 params["w"] = int(prof)
         if args.ota_ms > 0:
             params["t"] = args.ota_ms
+        if args.txf >= 0:
+            params["f"] = args.txf
+        if args.txp >= 0:
+            params["g"] = args.txp
         path = "/buf?" + urllib.parse.urlencode(params) if params else "/buf"
         raw = http_req(args.host, args.port, path)
         print(json.dumps(json.loads(raw.decode("utf-8")), indent=2))
