@@ -387,7 +387,9 @@ again:''')
 '''+anchor,1)
         anchor='    p = os_malloc(sizeof(struct tcpip_adapter_pbuf));'
         assert source.count(anchor)==1
-        source=source.replace(anchor,'''#ifdef CONFIG_UN_NETWORK_BENCH
+        source=source.replace(anchor,'''    extern int un_rx_eb_release_copy(void) __attribute__((weak));
+    void *un_orig_eb = eb, *un_copy = NULL;
+#ifdef CONFIG_UN_NETWORK_BENCH
     extern int un_network_bench_copy(void) __attribute__((weak));
     extern uint32_t un_network_bench_rx(uint16_t, int) __attribute__((weak));
     extern void un_network_bench_alloc_fail(int) __attribute__((weak));
@@ -405,6 +407,14 @@ again:''')
         memcpy(owned_copy, buffer, len);buffer = owned_copy;eb = NULL;
     }
 #endif
+    if (netif == esp_netif[ESP_IF_WIFI_STA] && eb && un_rx_eb_release_copy && un_rx_eb_release_copy()) {
+        un_copy = os_malloc(len);
+        if (un_copy) {
+            memcpy(un_copy, buffer, len);
+            buffer = un_copy;
+            eb = NULL;
+        }
+    }
 '''+anchor,1)
         anchor='    ethernetif_input(netif, pbuf);'
         assert source.count(anchor)==1
@@ -416,8 +426,10 @@ again:''')
      * Failure still returns the untouched original buffer to the driver. */
     if (owned_copy) esp_wifi_internal_free_rx_buffer(original_eb);
 #endif
+    if (un_copy) esp_wifi_internal_free_rx_buffer(un_orig_eb);
 '''+anchor,1)
         source=source.replace('pbuf_err:\n    os_free(p);','''pbuf_err:
+    if (un_copy) os_free(un_copy);
 #ifdef CONFIG_UN_NETWORK_BENCH
     if (owned_copy) os_free(owned_copy);
 #endif
