@@ -148,15 +148,17 @@ python3 client-programs/Bootloader6/tools/bl6_push.py 192.168.1.42 build/game.uz
 # ROM with extra data / SD tail (> 60 KiB): save to SD + boot:
 python3 client-programs/Bootloader6/tools/bl6_push.py 192.168.1.42 build/UNOS.UZE --save UNOS.UZE
 
-# Live hardware telemetry, PNG screenshots, debug log, input injection & hands-free BL6 update:
+# Live hardware telemetry, PNG screenshots, debug log, input injection, SD push & hands-free ESP/AVR OTA:
 python3 custom-firmware/tools/bl6_ctl.py --host 192.168.1.42 status
 python3 custom-firmware/tools/bl6_ctl.py --host 192.168.1.42 shot /tmp/bl6.png --scale 2
 python3 custom-firmware/tools/bl6_ctl.py --host 192.168.1.42 push build/UNOS.UZE --sd UNOS.UZE --no-boot
+python3 custom-firmware/tools/bl6_ctl.py --host 192.168.1.42 fw-update build/esp-at.bin
+python3 custom-firmware/tools/bl6_ctl.py --host 192.168.1.42 bl-update thin-fit.hex --bootjacker BJTOV5.UZE
 ```
 
 - **Persistent Delta Skip**: While `LAN Push` is enabled, the ESP8266 tracks CRC16 fingerprints of every 256-byte AVR flash page flashed via LAN Push and skips unchanged pages over UART on subsequent iterations, cutting incremental build–flash–run cycles to a fraction of a second.
 - **Chunked LZ4 Compression**: `bl6_push.py` auto-detects `"lz4":1` from `GET /s` (or can be forced with `--lz4`) and sends LZ4-compressed 512 B blocks (`Z:1` + `U:<raw_len>`) decompressed on-ESP by `coproc_lz4_decompress_block`, shrinking Wi-Fi payloads by ~40–60%.
-- **Full Remote Debugging & OTA Guide**: For the complete `:6060` HTTP API (`/s`, `/scr`, `/log`, `/in`, `/buf`, `/p`, `/sd`, `/bl`), live `TCP_WND` profiling, zero-retransmit `AT+USEROTA` pacing, SPI RAM `BJMB` hands-free bootloader updates, and automated hardware regression testing, see **[LAN_DEBUGGING.md](LAN_DEBUGGING.md)**.
+- **Full Remote Debugging & OTA Guide**: For the complete `:6060` HTTP API (`/s`, `/scr`, `/log`, `/in`, `/buf`, `/p`, `/sd`, `/bl`, `/fw`), live `TCP_WND` profiling, 23-second direct ESP8266 OTA (`POST /fw`) and binary `COPROC_CMD_FW_OTA`, SPI RAM `BJMB` hands-free bootloader updates, and automated hardware regression testing, see **[LAN_DEBUGGING.md](LAN_DEBUGGING.md)**.
 - The listener is **only active while the Uzebox is inside Bootloader 6 with LAN Push enabled** — never during gameplay (and draws a brief `LAN CONTROL` indicator on screen during remote control).
 
 ---

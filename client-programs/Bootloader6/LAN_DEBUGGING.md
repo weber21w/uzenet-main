@@ -43,6 +43,7 @@ Implemented in [`custom-firmware/firmware/un_boot6.inc`](../../custom-firmware/f
 | `POST /p?f=NAME.EXT[&boot=0\|1]` | Write 8.3 file to SD root (+ boot unless `boot=0`) | Uses fast `CMD25` multi-block SD writes when `BL6_FLAG_FAST_SD` is set; atomic overwrite with FAT dedup. |
 | `POST /sd?f=NAME.EXT[&boot=0\|1]` | Write 8.3 file to SD root (defaults to `boot=0`) | Alias `POST /w?f=NAME.EXT`. Uses a 15 s body receive timeout to survive TCP Zero-Window Probes on multi-hundred-KiB ROMs. |
 | `POST /bl[?boot=0\|1]` | Stage 4 KiB AVR bootloader into SPI RAM `BJMB` (`0x1A000`) | Validates `0xB007 0x10AD` signature and optional `C:<CRC32>`; `boot=1` auto-launches `BJTOV5.UZE` from SD. |
+| `POST /fw` | Direct ESP8266 firmware OTA (`esp-at.bin`) | Supports `C:<CRC32>` and `Expect: 100-continue` (erases inactive OTA slot *before* replying `100 Continue`), streams at `~100 KiB/s`, flips `otadata`, sends `OP_RECONNECT (0x0F)`, and reboots hands-free into BL6 (~23 s total, zero AVR flash wear). |
 
 ### `GET /s` JSON Telemetry Fields
 
@@ -53,7 +54,7 @@ Implemented in [`custom-firmware/firmware/un_boot6.inc`](../../custom-firmware/f
   "v": 0, "ph": 20, "st": 2, "sel": 0, "top": 0, "roms": 29, "net": 48,
   "mx": 114, "my": 92, "cat": 0, "ts": 0,
   "wnd": 4320, "nbp": 0, "otams": 20000,
-  "sp": 1, "sph": 42, "spm": 2, "bj": 0, "af": 243,
+  "sp": 1, "sph": 42, "spm": 2, "bj": 0, "af": 243, "ndg": 0,
   "msg": ""
 }
 ```
@@ -72,6 +73,7 @@ Implemented in [`custom-firmware/firmware/un_boot6.inc`](../../custom-firmware/f
 | `sp` / `sph` / `spm` | 128 KiB SPI RAM detected (`1`/`0`), plus warm-boot SPI RAM cache hits and misses. |
 | `bj` | BootJacker `BJMB` post-reboot result: `0` = none, `1` = `BJOK` (`BL6 AVR UPDATED OK!`), `2` = `BJER` (error). |
 | `af` | AVR capability bitmask reported during `BL6-RPC` handshake: bit 0 `SD_OK`, bit 1 `MOUSE`, bit 2 `OP_ERR`, bit 3 `KBD`, bit 4 `PA7_FLOW`, bit 5 `FAST_PROG`, bit 6 `SPIRAM`, bit 7 `FAST_SD` (`243` = `0xF3` = all capabilities + SD + mouse). |
+| `ndg` | Count of self-healing `250 ms` `OP_END_FRAME` anti-deadlock nudges sent while idle in `BL6_STATE_WAIT_TICK` (healthy baseline: `0`; non-zero proves a transient UART glitch recovered automatically without freezing). |
 | `msg` | Current BL6 footer status banner (e.g., `SAVED TO SD`, `ONLINE SYNC OK`, `BL6 AVR UPDATED OK!`). |
 
 ### `GET /scr` Binary Framebuffer Format (`BL6S`)
@@ -186,16 +188,35 @@ def measure_wire_wnd(host: str, port: int = 6060) -> int:
 
 ---
 
-## 5. Zero-Retransmit ESP8266 Wi-Fi OTA (`AT+USEROTA`) Over LAN
+## 5. Hands-Free ESP8266 Wi-Fi Firmware OTA (`POST /fw`, Binary `FW_OTA`, & Legacy `AT+USEROTA`)
 
-When testing custom ESP8266 firmware builds (`esp-at.bin`) over Wi-Fi via `AT+USEROTA` (for example from `UN_TOOL.UZE` or a minimal LAN-pushed AVR OTA trigger ROM):
+### Recommended: Direct `:6060` Push via `bl6_ctl.py fw-update` (~23 s, Zero AVR Flash Wear)
+The fastest, cleanest way to deploy a new `esp-at.bin` to live hardware is directly over BL6 `:6060` using `POST /fw` — **no `AT+USEROTA`, no AVR trigger ROM, no separate HTTP server, and zero ATmega644 flash writes**:
 
-### Why a Naive HTTP Server Stalls or Aborts
-1. Inside `esp_https_ota()`, the ESP8266 reads the HTTP response headers, **then calls `esp_ota_begin()`**, which erases the full `917 KiB` OTA flash partition for **~8–12 seconds** *before* calling `esp_http_client_read()`.
+```bash
+python3 custom-firmware/tools/bl6_ctl.py --host "$BL6_HOST" fw-update /path/to/esp-at.bin --wait-reboot 35
+```
+
+How it stays 100% retransmit-free and hands-free:
+1. `bl6_ctl.py` sends `POST /fw` with `Content-Length`, `C:<IEEE_CRC32>`, and **`Expect: 100-continue`**, waiting before transmitting any body bytes.
+2. The ESP8266 sets `TCP_WND = 2880 B`, sends an `OP_END_FRAME` keepalive to the AVR, erases the inactive OTA partition (`esp_ota_begin`, ~10–11 s while **zero** body packets are in flight), and only then replies `HTTP/1.1 100 Continue`.
+3. `bl6_ctl.py` streams `esp-at.bin` in Linux `TCP_INFO`-paced 1 KiB chunks (`~100 KiB/s`, ~9 s for a 904 KiB image) while the ESP8266 writes flash, verifies the IEEE CRC32 and `0xE9` image header, flips `otadata`, replies `200 OK {"ok":1,"bytes":...,"crc":"...","reboot":1}`, sends **`OP_RECONNECT (0x0F)`** to the AVR, and calls `esp_restart()`.
+4. Bootloader 6 on the AVR immediately re-initializes to `9600` baud (`bl6_reenter`), sends a 2-frame `33.3 ms` `PD1` BREAK, probes `1B 'B' 'L' '6'` (6 s window), and pops straight back onto `:6060` running the new `fw` build in **~23 seconds end-to-end**.
+
+### Binary Coprocessor OTA (`COPROC_CMD_FW_OTA` `0x57`) for AVR Apps & Shells
+AVR programs (such as `UN_TOOL.UZE` or `UNOS`) can trigger ESP8266 firmware updates without dropping out of binary Coprocessor mode into text `AT+USEROTA`:
+- **`COPROC_OTA_OP_BEGIN (0)` / `WRITE (1)` / `FINISH (2)` / `ABORT (3)`**: Stream an `esp-at.bin` image from SD card over binary UART framing with IEEE CRC32 verification and automatic post-reply reboot (set `COPROC_OTA_FLAG_NO_REBOOT` bit 0 to defer reboot).
+- **`COPROC_OTA_OP_FETCH_URL (4)`**: Pass an HTTP/HTTPS URL string directly in the binary command payload (`10..239 B`). The ESP8266 runs the lean `un_user_ota_exec()` streamer under `un_user_ota_net_guard()`, replies `COPROC_RSP_FW_OTA` (`COPROC_OTA_ST_OK`), and reboots into the new slot cleanly.
+
+### Legacy Fallback: Zero-Retransmit `AT+USEROTA` HTTP Server
+When bootstrapping an older ESP8266 build that predates `POST /fw` (or testing stock `AT+USEROTA` in legacy `UN_TOOL.UZE` releases):
+
+#### Why a Naive HTTP Server Stalls or Aborts
+1. Inside `esp_https_ota()` / `un_user_ota_exec()`, the ESP8266 reads the HTTP response headers, **then calls `esp_ota_begin()`**, which erases the full `917 KiB` OTA flash partition for **~8–12 seconds** *before* reading the body.
 2. Meanwhile, the ESP8266 has only **`4..6` Wi-Fi RX packet buffers** (`CONFIG_ESP8266_WIFI_RX_PKT_NUM`) and a **`4,320 B` `TCP_WND`**.
-3. An unpaced HTTP server (such as `python3 -m http.server`) blasts full 16 KiB TCP bursts during flash erase, overflowing the Wi-Fi RX ring and driving Linux's TCP retransmission timeout (RTO) into multi-second exponential backoff — often exceeding `esp_http_client`'s read timeout and aborting in `CLOSE-WAIT`.
+3. An unpaced HTTP server (such as `python3 -m http.server`) blasts full 16 KiB TCP bursts during flash erase, overflowing the Wi-Fi RX ring and driving Linux's TCP retransmission timeout (RTO) into multi-second exponential backoff — often exceeding the read timeout and aborting in `CLOSE-WAIT`.
 
-### The `TCP_INFO`-Paced HTTP Server Technique (`~27 s`, 0 Retransmits)
+#### The `TCP_INFO`-Paced HTTP Server Technique (`~21 s`, 0 Retransmits)
 A tiny Linux Python HTTP server eliminates retransmits completely by pacing writes against kernel `TCP_INFO`:
 
 1. Set `TCP_NODELAY = 1` on the accepted socket and send standard `HTTP/1.1 200 OK` headers with exact `Content-Length` and `Connection: close`.
@@ -274,6 +295,7 @@ Because `/s`, `/scr`, `/log`, `/in`, `/buf`, and `/sd` are plain HTTP endpoints,
 | `ovf > 0`, `ferr > 0`, or `drp > 0` | `GET /s` UART counters + `af` flags | AVR/ESP link pacing violation or missing `BL6_FLAG_PA7_FLOW`. Verify `af` has bit 4 (`0x10`) set and check `un_boot6_io_tx()` VBlank pacing / `BL6_VFLAG_BLANK_PROG` latch timing. |
 | `API -2` / `TLS E=7F00` / `DL PIN` | `h` and `l` (largest contiguous block) | ESP8266 heap fragmentation (`l < 16,000 B`). Check for leaked sockets or background transparent link; test with `buf heap` (`2880 B`) and check `GET /log`. |
 | `POST /p` returns `400 Bad Request` | Response JSON `{"ok":0,"e":"..."}` | ROM exceeds `60 KiB` or has a `.DEP`/SD tail (use `--sd NAME.UZE` / `--save NAME.UZE`), invalid 8.3 filename, or CRC32 mismatch. |
+| BL6 menu freezes or misses Reset after high-baud app | `ndg` in `GET /s`, `bf` counter, and AVR BL6 version | Ensure both ESP8266 and AVR BL6 (`thin-fit.hex`) have the self-healing updates: ESP sends `250 ms` `OP_END_FRAME` nudges (`ndg`) + wakes `un_worker` from ISR on `UART_BRK_DET`; AVR sends a `33.3 ms` 2-frame BREAK, probes `6.0 s`, and runs a `17–21 s` `bl6_uart_rx` dead-link watchdog. |
 | App boots from `[ONLINE]` with blinking LED / missing SPI RAM | Compare `.UZE` header CRC32 (`@0x14E`) vs `/api/roms` `rom_crc` and test in `CUzeBoxEX` | Check for ATmega644 `SPSR.WCOL` 16-gap SPI tail collisions (e.g., AVR code linked with `-Wl,--relax` without `-DSPIRAM_RELAX_GUARD=1`) or stale published ROM builds. |
 
 ---
