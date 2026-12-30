@@ -35,7 +35,7 @@ typedef int            int32_t;
 #define APU_SRC_TRI       2
 #define APU_SRC_LFSR      3
 #define APU_GATE_ON       1
-#define APU_P_DUTY        0
+#define APU_P_DUTY        1   /* COPROC_APU_P_DUTY_SHAPE (0 is SRC_MODE) */
 #define APU_P_LFSR_WIDTH  6
 #define APU_P_LFSR_TAP_LO 7
 #define APU_P_LFSR_TAP_HI 8

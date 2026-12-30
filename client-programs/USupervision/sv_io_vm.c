@@ -26,7 +26,7 @@ typedef unsigned int   uint32_t;
 #define APU_SRC_PULSE     1
 #define APU_SRC_LFSR      3
 #define APU_GATE_ON       1
-#define APU_P_DUTY        2
+#define APU_P_DUTY        1   /* COPROC_APU_P_DUTY_SHAPE (2 is SAMPLE_ID) */
 #define APU_P_LFSR_WIDTH  6
 #define APU_P_LFSR_TAP_LO 7
 

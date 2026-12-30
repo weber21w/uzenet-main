@@ -38,7 +38,7 @@ typedef int            int32_t;
 #define APU_SRC_PULSE   1
 #define APU_SRC_LFSR    3
 #define APU_GATE_ON     0x01
-#define APU_P_LFSR_LO   4
+#define APU_P_LFSR_LO   7   /* COPROC_APU_P_LFSR_TAP_LO (4 is VOL) */
 #define APU_P_LFSR_W    6
 
 #define KIND_READ       0
@@ -160,7 +160,7 @@ static void apu_set_voice(uint8_t ch, uint8_t src, uint32_t hz, uint8_t amp) {
             cmd_buf[2] = APU_P_LFSR_W; cmd_buf[3] = 15u;
             __apu_write(cmd_buf, 4);
             cmd_buf[0] = APU_W_PARAM; cmd_buf[1] = 2u;
-            cmd_buf[2] = APU_P_LFSR_LO; cmd_buf[3] = 0x09u;
+            cmd_buf[2] = APU_P_LFSR_LO; cmd_buf[3] = 0x03u; /* 15-bit bit0^bit1, maximal length */
             __apu_write(cmd_buf, 4);
         }
     } else {

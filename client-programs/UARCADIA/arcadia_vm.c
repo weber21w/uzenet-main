@@ -117,7 +117,7 @@ static void uvi_update_sound(void) {
         }
         return;
     }
-    uint8_t wave = (uvi[0xFEu] & 0x10u) ? 4u : 1u; /* bit4 = noise */
+    uint8_t wave = (uvi[0xFEu] & 0x10u) ? 3u : 1u; /* bit4 = noise; 3 = COPROC_APU_SRC_LFSR */
     uint32_t hz = 15700u / ((uint32_t)pitch + 1u);
     if (hz < 60u) hz = 60u;
     if (hz > 4000u) hz = 4000u;

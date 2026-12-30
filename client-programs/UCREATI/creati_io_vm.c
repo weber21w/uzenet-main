@@ -105,7 +105,7 @@ static void psg_update_voice(uint8_t ch) {
     } else {
         uint32_t hz = (psg_noise & 3u) == 0u ? 3200u : ((psg_noise & 3u) == 1u ? 1600u : 800u);
         pinc = hz * 272973u;
-        wave = 4u; /* LFSR noise */
+        wave = 3u; /* COPROC_APU_SRC_LFSR (4 is WAVE) */
     }
     cmd_buf[0] = APU_W_TRIGGER;
     cmd_buf[1] = ch; cmd_buf[2] = wave; cmd_buf[3] = 128u;

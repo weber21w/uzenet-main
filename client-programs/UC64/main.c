@@ -748,7 +748,8 @@ static void kb_poll_ps2(void) {
 static uint8_t adpcm4_decode_nib(uint8_t nib) {
     uint8_t mag = (uint8_t)(nib & 0x07u);
     int16_t step = (int16_t)pgm_read_byte(&k_adpcm4_steps[g_adpcm_state]);
-    int16_t delta = (int16_t)(((uint16_t)step * (uint16_t)(mag * 2u + 1u)) >> 3);
+    int16_t delta = (int16_t)((((uint16_t)step * (uint16_t)(mag * 2u + 1u)) + 4u) >> 3); /* match firmware encoder rounding */
+    if (delta < 1) delta = 1; else if (delta > 127) delta = 127;
     if (nib & 0x08u) delta = -delta;
     int16_t acc = (int16_t)g_adpcm_accum + delta;
     if (acc < 0) acc = 0; else if (acc > 255) acc = 255;
