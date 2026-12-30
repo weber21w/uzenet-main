@@ -1,15 +1,16 @@
 /*
  * U5200 — Atari 5200 SuperSystem (1982) Emulator for Uzebox + UzeNet Coprocessor
  *
- * Architecture (100% generic coprocessor primitives — ZERO Atari 5200 firmware hardcoding!):
+ * Architecture (generic coprocessor primitives, no Atari 5200 code in the firmware):
  *   - MOS 6502C ("SALLY") @ 1.7897725 MHz (29,868 cycles/frame NTSC) via COPROC_CPU_6502 + CPU_MEM_MAP
- *   - Client-side vmcc IO_HOOK_VM (a5200_io_vm.c) trapping $C000-$EFFF:
- *       * GTIA  ($C000-$CFFF): 128->16 Atari NTSC palette, 4 Hardware Players (P0..3) + 4 Missiles (M0..3),
- *                              Hardware Collisions (M0PF..P3PL, HITCLR), Bottom Fire (TRIG0..3), CONSOL
- *       * ANTIC ($D400-$D7FF): Display List DMA (Modes 2/6/7/D/E/F + Blank/LMS/JMP/JVB)
- *                              + Real Display List Interrupts (DLI NMI) & VBI NMI!
- *       * POKEY ($E800-$EFFF): 4-channel audio (PULSE + LFSR @ 15,734 Hz ADPCM4), Analog Pots (POT0..7),
- *                              Top Fire (SKSTAT b3), 5200 Keypad (KBCODE + KBD IRQ), 17-bit LFSR RANDOM
+ *   - Client-side vmcc IO_HOOK_VM (a5200_io_vm.c) trapping $C000-$EFFF; see its header for
+ *     what is and isn't emulated:
+ *       * GTIA  ($C000-$CFFF): 16-colour palette, 4 players + 4 missiles, P/M-vs-P/M collisions,
+ *                              TRIG0..3, CONSOL
+ *       * ANTIC ($D400-$D7FF): display list modes 2-F (fetched through the 5200 memory map),
+ *                              CHBASE fonts, DLI/VBI NMIs, VCOUNT
+ *       * POKEY ($E800-$EFFF): 4-channel audio (pulse + LFSR @ 15,734 Hz ADPCM4), POT0..7,
+ *                              top fire (SKSTAT b3), keypad (KBCODE + IRQ), RANDOM
  *   - Zero-flash-wear Arena RO for BIOS + all 3 built-in games + 4K/8K SD carts!
  *   - Built-in 3 Atari 5200 classics (Super Breakout, Missile Cmd 5200, Space Dungeon)
  *     + Open Atari 5200 Rainbow BIOS + SD .A52/.BIN/.ROM loader + [PUBLIC]/[NET2P] on "a5200"
@@ -48,6 +49,12 @@ extern volatile uint8_t sync_pulse;
 #define SLOT_LUT_C3           6u
 #define SLOT_BIOS_ROM         7u  /* 4 KiB ($F000-$FFFF) Open 5200 BIOS or SD 5200.ROM */
 #define SLOT_CART_ROM         8u  /* 8 KiB Arena RO ($A000-$BFFF mirrored) — zero flash wear! */
+#define SLOT_M4_C1            9u  /* 1 KiB each: mode 4/5 colour-mask charsets, filled by the VM */
+#define SLOT_M4_C2            10u
+#define SLOT_M4_C3            11u
+#define SLOT_LUT_DS           12u /* 256 B: 8 px -> 4 px charset squeeze (mode 2/3) */
+#define SLOT_IDENT            13u /* 256 B: identity, 1bpp bytes as 8x1 glyphs (modes 9/B/C) */
+#define U5200_ARENA_KB        56u /* ~53 KiB of slots (VM data + code, fonts, LUTs, BIOS, cart) */
 
 #define U5200_FILE_MAX        32768ul
 #define U5200_FRAME_CYC       29868ul /* Exact 1.7897725 MHz 6502C @ 60 Hz NTSC */
@@ -147,8 +154,10 @@ static uint8_t      g_seq = 1u;
 static uint8_t      g_cp_ready = 0u;
 static uint8_t      g_apu_ready = 0u;
 static uint8_t      g_has_sd_bios = 0u;
-static uint8_t      g_cart_mode = 0u;  /* 0=BIOS, 1=4K Arena, 2=8K Arena, 3=16K Flash, 4=32K Flash */
+static uint8_t      g_cart_mode = 0u;  /* 0=BIOS, 1=4K Arena, 2=8K Arena, 3=16K Flash, 4=32K Flash,
+                                          5=16K two-chip Flash ($4000+$8000, each 8K mirrored) */
 static uint8_t      g_emu_running = 0u;
+static uint8_t      g_machine_lost = 0u; /* a failed load tore down the old machine: no resume */
 static uint8_t      g_init_err = 0u;
 static uint8_t      g_dirty_strips[6]; /* 48 strips of 4 rows = 192 lines */
 static uint8_t      g_scan_strip = 0u;
@@ -160,6 +169,7 @@ static uint8_t      g_kb_code = 0xFFu;
 static uint8_t      g_kb_seq = 0u;
 static uint8_t      g_kb_held = 0u;
 static uint8_t      g_prev_kpad = 0u;
+static uint8_t      g_force_redraw = 0u; /* carried in host_io[9] bit 0 by the next per-frame upload */
 static uint8_t      g_in_menu = 1u;
 
 typedef struct { uint8_t idx; uint32_t size; uint32_t crc32; char name[13]; } pub_rom_t;
@@ -499,13 +509,22 @@ void UosCoprocAudioRender(volatile uint8_t *dst, uint16_t samples) {
 /* =========================================================================
  * Generic Coprocessor Init & Atari 5200 Machine Wiring (Zero-Flash-Wear Arena!)
  * ========================================================================= */
+/* Copy the part of PROGMEM piece p (placed at BIOS offset 'at') that falls in g_io_buf's
+ * 256-byte window starting at 'off'. */
+static void bios_piece(uint16_t off, const uint8_t *p, uint16_t at, uint16_t len) {
+    uint16_t lo = (at > off) ? at : off;
+    uint16_t hi = (uint16_t)(at + len);
+    if (hi > (uint16_t)(off + 256u)) hi = (uint16_t)(off + 256u);
+    if (lo < hi) memcpy_P(g_io_buf + (lo - off), p + (lo - at), (size_t)(hi - lo));
+}
+
 static uint8_t cp_upload_vm_and_bios(void) {
-    /* 1. Allocate SLOT_VM_DATA (16 KiB Atari 5200 RAM + VM state = 18,124 B) */
+    /* 1. Allocate SLOT_VM_DATA (16 KiB Atari 5200 RAM + VM state) */
     memset(g_io_buf, 0, 16u);
     if (!cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW, 0u,
                                A5200_IO_VM_DATA_BYTES, g_io_buf, 4u, 0u)) return 0u;
 
-    /* 2. Upload SLOT_VM_CODE (a5200_io_vm.c = 11,282 B) */
+    /* 2. Upload SLOT_VM_CODE (a5200_io_vm.c) */
     for (uint16_t off = 0u; off < A5200_IO_VM_CODE_BYTES; off += 256u) {
         uint16_t n = (A5200_IO_VM_CODE_BYTES - off > 256u)
                    ? 256u : (uint16_t)(A5200_IO_VM_CODE_BYTES - off);
@@ -536,6 +555,21 @@ static uint8_t cp_upload_vm_and_bios(void) {
         if (!cp_arena_upload_chunk((uint8_t)(SLOT_LUT_C1 + (col - 1u)),
                                    COPROC_BUF_RAW, 0u, 256u, g_io_buf, 256u, 0u)) return 0u;
     }
+    /* 4b. Squeeze LUT (2 hi-res pixels -> 1) and identity LUT; mode 4/5 charset slots */
+    for (uint16_t i = 0u; i < 256u; i++) {
+        uint8_t m = 0u;
+        for (uint8_t k = 0u; k < 4u; k++) {
+            if ((i >> (6u - k * 2u)) & 3u) m |= (uint8_t)(0x80u >> k);
+        }
+        g_io_buf[i] = m;
+    }
+    if (!cp_arena_upload_chunk(SLOT_LUT_DS, COPROC_BUF_RAW, 0u, 256u, g_io_buf, 256u, 0u)) return 0u;
+    for (uint16_t i = 0u; i < 256u; i++) g_io_buf[i] = (uint8_t)i;
+    if (!cp_arena_upload_chunk(SLOT_IDENT, COPROC_BUF_RAW, 0u, 256u, g_io_buf, 256u, 0u)) return 0u;
+    memset(g_io_buf, 0, 4u);
+    for (uint8_t sl = SLOT_M4_C1; sl <= SLOT_M4_C3; sl++) {
+        if (!cp_arena_upload_chunk(sl, COPROC_BUF_RAW, 0u, 1024u, g_io_buf, 4u, 0u)) return 0u;
+    }
 
     /* 5. Upload SLOT_BIOS_ROM (4 KiB @ $F000-$FFFF: real SD 5200.ROM or Clean-Room Open BIOS!) */
     g_has_sd_bios = 0u;
@@ -552,13 +586,14 @@ static uint8_t cp_upload_vm_and_bios(void) {
         }
         g_has_sd_bios = 1u;
     } else {
+        /* Clean-room BIOS pieces, plus the character set at $F800 where the real BIOS keeps
+         * its font (CHBASE = $F8 after reset; the VM reads glyphs through CHBASE). */
         for (uint16_t off = 0u; off < 4096u; off += 256u) {
             memset(g_io_buf, 0xFF, 256u);
-            if (off < A5200_BIOS_BODY_LEN) {
-                uint16_t n = (A5200_BIOS_BODY_LEN - off > 256u) ? 256u : (uint16_t)(A5200_BIOS_BODY_LEN - off);
-                memcpy_P(g_io_buf, a5200_bios_body + off, n);
-            }
-            if (off == 3840u) memcpy_P(g_io_buf + 250u, a5200_bios_tail, 6u);
+            bios_piece(off, a5200_bios_body, 0u, A5200_BIOS_BODY_LEN);
+            bios_piece(off, a5200_font8, 0x800u, 1024u);
+            bios_piece(off, a5200_bios_sys, A5200_BIOS_SYS_OFF, A5200_BIOS_SYS_LEN);
+            bios_piece(off, a5200_bios_tail, 4090u, 6u);
             if (!cp_arena_upload_chunk(SLOT_BIOS_ROM, COPROC_BUF_RAW, off, 4096u, g_io_buf, 256u, 0u)) return 0u;
         }
     }
@@ -570,6 +605,9 @@ static uint8_t cp_upload_vm_and_bios(void) {
 }
 
 static uint8_t cp_reset_5200_cpu(void) {
+    /* The VM restarts with last_kb_seq = 0: restart the keypad sequence too, so a
+     * key pressed before a load or a netplay match isn't replayed on frame 1. */
+    g_kb_seq = 0u; g_prev_kpad = 0u; g_kb_code = 0xFFu; g_kb_held = 0u;
     /* 1. Map full 64 KiB Atari 5200 memory map (16 x 4 KiB pages) */
     {
         struct { coproc_cmd_cpu_mem_map_t h; coproc_mem_region_t r[16]; } mm;
@@ -606,6 +644,12 @@ static uint8_t cp_reset_5200_cpu(void) {
         } else if (g_cart_mode == 4u) {
             for (uint8_t p = 0u; p < 8u; p++) {
                 mm.r[4u + p].kind = COPROC_MAP_FLASH_RO; mm.r[4u + p].slot_off = p;
+            }
+        } else if (g_cart_mode == 5u) {
+            /* two-chip 16K: chip 1 at $4000-$5FFF (+ mirror $6000), chip 2 at $8000-$9FFF (+ $A000) */
+            for (uint8_t p = 0u; p < 8u; p++) {
+                mm.r[4u + p].kind = COPROC_MAP_FLASH_RO;
+                mm.r[4u + p].slot_off = (uint16_t)(((p >> 2) << 1) | (p & 1u));
             }
         }
         /* $F000-$FFFF: 4 KiB Atari 5200 BIOS ROM in SLOT_BIOS_ROM */
@@ -657,10 +701,10 @@ static uint8_t cp_reset_5200_cpu(void) {
 static uint8_t u5200_coproc_init(void) {
     /* The shared v2 open resets UART protocol state without dropping Wi-Fi. */
     ucp_boot_pong_t pong;
-    uint8_t opened=ucp_boot_open(UCP_BAUD_895K, 48u, 48u,
+    uint8_t opened=ucp_boot_open(UCP_BAUD_895K, U5200_ARENA_KB, U5200_ARENA_KB,
         COPROC_OPEN_FLAG_AUTO_BORROW,&pong);
     if(opened!=UCP_BOOT_OK) {g_init_err=opened;return 0u;}
-    if(pong.arena_cap<48UL*1024UL) {g_init_err=UCP_BOOT_ARENA_OOM;return 0u;}
+    if(pong.arena_cap<(uint32_t)U5200_ARENA_KB*1024UL) {g_init_err=UCP_BOOT_ARENA_OOM;return 0u;}
     ucp_avr_rx_init(&g_rx,g_rx_buf,U5200_RX_CAP);
 
     SetRenderingParameters(FIRST_RENDER_LINE, 0u);
@@ -708,6 +752,19 @@ static uint32_t rd_le32(const uint8_t *p) { return (uint32_t)rd_le16(p) | ((uint
 static void wr_le16(uint8_t *p, uint16_t v) { p[0] = (uint8_t)(v & 0xFFu); p[1] = (uint8_t)(v >> 8); }
 static void wr_le32(uint8_t *p, uint32_t v) { wr_le16(p, (uint16_t)(v & 0xFFFFu)); wr_le16(p + 2, (uint16_t)(v >> 16)); }
 
+/* A load failed after it started overwriting the running machine (cart slot,
+ * flash, RAM, arena): the old machine must not be resumed, and the SPI mirror
+ * no longer holds the cart that g_cart_size/g_cart_crc32 describe. */
+static void load_failed_cleanup(void) {
+    g_emu_running = 0u;
+    g_machine_lost = 1u;
+    g_cart_size = 0ul;
+    g_cart_crc32 = 0ul;
+}
+
+/* Called before the SPI bank-1 cart mirror is overwritten: stop hosting the old cart. */
+static void cart_mirror_invalidate(void) { g_cart_size = 0ul; g_cart_crc32 = 0ul; }
+
 static uint8_t load_bios_only(void) {
     if (!g_cp_ready) return 0u;
     WaitVsync(1u);
@@ -715,7 +772,8 @@ static uint8_t load_bios_only(void) {
     uos_spi_video_request = 0u; uos_spi_video_active = 0u;
     g_cart_mode = 0u; g_cart_size = 0ul; g_cart_crc32 = 0ul;
     uint8_t ok = cp_reset_5200_cpu();
-    if (ok) { strcpy_P(g_cart_name, PSTR("5200 BIOS")); g_emu_running = 1u; }
+    if (ok) { strcpy_P(g_cart_name, PSTR("5200 BIOS")); g_emu_running = 1u; g_machine_lost = 0u; }
+    else load_failed_cleanup();
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
 }
@@ -742,26 +800,45 @@ static uint8_t load_file_from_spiram(uint32_t fsize, uint32_t fcrc, const char *
         g_cart_mode = (fsize <= 4096ul) ? 1u : 2u;
     } else {
         uint32_t target = (fsize <= 16384ul) ? 16384ul : 32768ul;
+        /* 16K carts are one-chip (16K at $4000, mirrored at $8000) or two-chip (8K at $4000
+         * and 8K at $8000). .A52 files don't say which, so guess from where the JSR/JMP
+         * operands point: two-chip code calls into $4000-$5FFF and $8000-$BFFF but hardly
+         * ever $6000-$7FFF. Anything unclear stays one-chip. */
+        uint16_t n_lo = 0u, n_mid = 0u, n_hi = 0u;
         for (uint32_t off = 0ul; off < target; off += 256ul) {
             if (off < fsize) {
                 uint16_t avail = (fsize - off > 256ul) ? 256u : (uint16_t)(fsize - off);
                 UosSpiRead(1u, (uint16_t)off, g_io_buf, avail);
                 if (avail < 256u) memset(g_io_buf + avail, 0xFF, (size_t)(256u - avail));
+                if (target == 16384ul) {
+                    for (uint8_t i = 0u; i < 253u; i++) {
+                        uint8_t op = g_io_buf[i];
+                        if (op != 0x20u && op != 0x4Cu) continue;
+                        uint8_t hi = g_io_buf[i + 2u];
+                        if (hi >= 0x40u && hi < 0x60u) n_lo++;
+                        else if (hi >= 0x60u && hi < 0x80u) n_mid++;
+                        else if (hi >= 0x80u && hi < 0xC0u) n_hi++;
+                    }
+                }
             } else {
                 memset(g_io_buf, 0xFF, 256u);
             }
             if (!cp_flash_write_chunk(off, g_io_buf, 256u)) goto done;
         }
-        g_cart_mode = (target <= 16384ul) ? 3u : 4u;
+        if (target > 16384ul) g_cart_mode = 4u;
+        else if (n_lo >= 16u && n_hi >= 16u && (uint16_t)(n_mid * 4u) < n_lo && (uint16_t)(n_mid * 4u) < n_hi)
+            g_cart_mode = 5u;
+        else g_cart_mode = 3u;
     }
 
     if (cp_reset_5200_cpu()) {
         strncpy(g_cart_name, fname, 12); g_cart_name[12] = '\0';
         g_cart_size = fsize; g_cart_crc32 = fcrc;
-        g_emu_running = 1u; ok = 1u;
+        g_emu_running = 1u; g_machine_lost = 0u; ok = 1u;
     }
 
 done:
+    if (!ok) load_failed_cleanup(); /* the cart slot / flash is rewritten from the first chunk */
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
 }
@@ -780,6 +857,7 @@ static uint8_t load_builtin_cart(uint8_t which) {
     }
 
     uint32_t crc = 0xFFFFFFFFul;
+    cart_mirror_invalidate();
     for (uint16_t off = 0u; off < 4096u; off += 256u) {
         memset(g_io_buf, 0xFF, 256u);
         if (off < blen) {
@@ -798,14 +876,16 @@ static uint8_t load_file_from_sd(const char *fname) {
     if (sd_open_safe(fname) != FR_OK) return 0u;
     if (g_fs.fsize < 32ul || g_fs.fsize > U5200_FILE_MAX) return 0u;
     UINT br = 0u; uint32_t total = 0ul, crc = 0xFFFFFFFFul;
-    while (total < U5200_FILE_MAX) {
+    uint32_t fsize = g_fs.fsize;
+    cart_mirror_invalidate();
+    while (total < fsize) {
         if (sd_read_safe(g_io_buf, 256u, &br) != FR_OK || br == 0u) break;
-        if (total + br > U5200_FILE_MAX) br = (UINT)(U5200_FILE_MAX - total);
+        if (total + br > fsize) br = (UINT)(fsize - total);
         UosSpiWrite(1u, (uint16_t)total, g_io_buf, (uint16_t)br);
         crc = crc32_update(crc, g_io_buf, (uint16_t)br);
         total += br;
     }
-    if (total < 32ul) return 0u;
+    if (total != fsize) return 0u; /* short read: don't boot a truncated image */
     return load_file_from_spiram(total, ~crc, fname);
 }
 
@@ -943,7 +1023,7 @@ static uint8_t emunet_fetch_roms(void) {
     g_pub_count = 0u; uint8_t start = 0u;
     while (g_pub_count < U5200_MAX_PUB) {
         uint8_t req[2] = { EN_C_LIST_ROMS, start }; (void)emunet_send(req, 2u);
-        uint8_t got = 0u, total = 0u;
+        uint8_t got = 0u, total = 0u, page_cnt = 0u;
         for (uint8_t f = 0u; f < 90u && !got; f++) {
             WaitVsync(1u); UosAudioService();
             coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
@@ -956,11 +1036,11 @@ static uint8_t emunet_fetch_roms(void) {
                         memcpy(e->name, d + pos + 9u, 12u); e->name[12] = '\0';
                         pos = (uint16_t)(pos + 21u);
                     }
-                    start = (uint8_t)(start + cnt); got = 1u; break;
+                    start = (uint8_t)(start + cnt); got = 1u; page_cnt = cnt; break;
                 }
             }
         }
-        if (!got || start >= total || start == 0u) break;
+        if (!got || page_cnt == 0u || start >= total) break; /* cnt==0 page: no progress, stop */
     }
     if (g_pub_sel >= g_pub_count) g_pub_sel = 0u;
     return 1u;
@@ -1024,6 +1104,7 @@ static uint8_t emunet_download_public_rom(uint8_t list_pos) {
                     d[1] == rom->idx && rd_le32(d + 2u) == off) {
                     uint16_t n = (uint16_t)(dl - 6u);
                     if (off + n > rom->size) n = (uint16_t)(rom->size - off);
+                    cart_mirror_invalidate(); /* staged mirror is being overwritten */
                     UosSpiWrite(1u, (uint16_t)off, d + 6u, n);
                     crc = crc32_update(crc, d + 6u, n);
                     off += n; got = 1u; retries = 0u; break;
@@ -1036,6 +1117,19 @@ static uint8_t emunet_download_public_rom(uint8_t list_pos) {
     return load_file_from_spiram(rom->size, rom->crc32, rom->name);
 }
 
+/* Lead step 0 carries each peer's machine config instead of a pad state; both
+ * peers compare the pair at step 0 and leave on a mismatch (no server change). */
+#define NET_CFG_MARK 0xA000u
+static uint16_t net_cfg_tag(void) { return (uint16_t)(NET_CFG_MARK | (g_has_sd_bios ? 1u : 0u)); }
+
+static void net_cfg_mismatch(void) {
+    emunet_leave_room();
+    fb_fill_rows(0u, 192u, 0u);
+    fb_draw_text_row(80u, 8u, PSTR("PEER HAS OTHER BIOS"), COL_RED, COL_BLACK, 1u, 1u);
+    fb_draw_text_row(98u, 8u, PSTR("(5200.ROM ON SD?)"), COL_LGRAY, COL_BLACK, 1u, 1u);
+    WaitVsync(120u);
+}
+
 static void net_begin_match(uint8_t seat) {
     g_net_seat = seat; g_net_state = NET_PLAYING;
     g_net_exec_step = 0u; g_net_send_step = 0u; g_net_subframe = 0u;
@@ -1044,7 +1138,7 @@ static void net_begin_match(uint8_t seat) {
     (void)cp_reset_5200_cpu();
     for (uint8_t i = 0u; i < NET_LEAD_STEPS; i++) {
         uint8_t pkt[5] = { EN_C_INPUT };
-        wr_le16(pkt + 1u, g_net_send_step++); wr_le16(pkt + 3u, 0u);
+        wr_le16(pkt + 1u, g_net_send_step++); wr_le16(pkt + 3u, (i == 0u) ? net_cfg_tag() : 0u);
         (void)emunet_send(pkt, sizeof(pkt));
     }
     g_emu_running = 1u;
@@ -1143,6 +1237,7 @@ static uint8_t emunet_join_room(uint8_t list_pos) {
                 if (d[0] == EN_S_ROM_CHUNK && dl > 5u && rd_le32(d + 1u) == off) {
                     uint16_t n = (uint16_t)(dl - 5u);
                     if (off + n > rsize) n = (uint16_t)(rsize - off);
+                    cart_mirror_invalidate(); /* staged mirror is being overwritten */
                     UosSpiWrite(1u, (uint16_t)off, d + 5u, n);
                     crc = crc32_update(crc, d + 5u, n); off += n;
                     draw_progress_bar(98u, off, rsize);
@@ -1373,15 +1468,12 @@ static void run_sd_browser(void) {
             }
         }
 
-        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running) {
+        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running && !g_machine_lost) {
             g_emu_running = 1u;
             g_in_menu = 0u;
             u5200_video_set_palette(U5200_PAL_ATARI);
             fb_fill_rows(0u, 192u, 0u); fb_draw_hud_bar();
-            uint8_t cfg = (uint8_t)(1u | (g_cart_mode ? 2u : 0u));
-            (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW,
-                                        (uint16_t)(A5200_IO_VM_host_io + 9u),
-                                        A5200_IO_VM_DATA_BYTES, &cfg, 1u, 1u);
+            g_force_redraw = 1u; /* sent with the next host_io upload, right before a CPU step */
             memset(g_dirty_strips, 0xFF, sizeof(g_dirty_strips));
             g_prev_joy0 = ReadJoypad(0); return;
         }
@@ -1426,7 +1518,8 @@ static void encode_5200_host_io(uint16_t j0, uint16_t j1, uint8_t out[16]) {
     out[6] = g_kb_code;
     out[7] = g_kb_seq;
     out[8] = g_kb_held;
-    out[9] = g_cart_mode ? 2u : 0u;
+    out[9] = (uint8_t)((g_cart_mode ? 2u : 0u) | (g_force_redraw ? 1u : 0u));
+    out[10] = g_cart_mode; /* the VM's ANTIC fetches cart ROM through the same map */
 }
 
 /* =========================================================================
@@ -1563,13 +1656,20 @@ int main(void) {
                     if (++resend_cnt >= 15u) {
                         resend_cnt = 0u;
                         uint8_t rp[5] = { EN_C_INPUT };
-                        wr_le16(rp + 1u, g_net_exec_step); wr_le16(rp + 3u, g_net_accum_j);
+                        wr_le16(rp + 1u, g_net_exec_step);
+                        wr_le16(rp + 3u, (g_net_exec_step == 0u) ? net_cfg_tag() : g_net_accum_j);
                         (void)emunet_send(rp, 5u);
                     }
                     if (++wait_frames >= 600u) { emunet_leave_room(); run_sd_browser(); goto next_frame; }
                 }
                 g_net_p1_j = g_net_ring[slot].p1; g_net_p2_j = g_net_ring[slot].p2;
-                g_net_ring[slot].valid = 0u; g_net_exec_step++;
+                g_net_ring[slot].valid = 0u;
+                if (g_net_exec_step == 0u) { /* config handshake step, not a pad state */
+                    uint8_t same = (g_net_p1_j == g_net_p2_j) ? 1u : 0u;
+                    g_net_p1_j = 0u; g_net_p2_j = 0u;
+                    if (!same) { net_cfg_mismatch(); run_sd_browser(); goto next_frame; }
+                }
+                g_net_exec_step++;
                 uint8_t pkt[5] = { EN_C_INPUT };
                 wr_le16(pkt + 1u, g_net_send_step++); wr_le16(pkt + 3u, g_net_accum_j);
                 (void)emunet_send(pkt, 5u); g_net_accum_j = 0u;
@@ -1581,7 +1681,8 @@ int main(void) {
         uint8_t hio[16];
         encode_5200_host_io(j0, j1, hio);
         (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW, A5200_IO_VM_host_io,
-                                    A5200_IO_VM_DATA_BYTES, hio, 10u, 1u);
+                                    A5200_IO_VM_DATA_BYTES, hio, 11u, 1u);
+        g_force_redraw = 0u; /* the CPU step below consumes it */
 
         memset(g_dirty_strips, 0xFF, sizeof(g_dirty_strips));
         a5200_pull_video_strips();

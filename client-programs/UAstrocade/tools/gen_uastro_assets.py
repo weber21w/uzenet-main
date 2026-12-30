@@ -655,7 +655,7 @@ def build_open_bios():
     a.out_n_a(0x10)
     a.ld_r_n("A", 204)
     a.out_n_a(0x0A)
-    a.ld_r_n("A", 0xA0)
+    a.ld_r_n("A", 0x28)   # HORCB: boundary at column 40 (all Left colours), background 0
     a.out_n_a(0x09)
 
     # Check Cartridge slot at $2000
@@ -679,7 +679,7 @@ def build_open_bios():
     a.jp(0x2000)
 
     # ---- Built-in Bally Astrocade 1978 Welcome & Scribbling Studio! ----
-    # Uses Horizontal Color Boundary ($09 = $50 -> 8 simultaneous colors!)
+    # Uses Horizontal Color Boundary ($09 = $14 -> 8 simultaneous colors!)
     # and authentic Astrocade 256-color palette cycling via L/R twist knob!
     V_CX   = 0x5000
     V_CY   = 0x5001
@@ -690,8 +690,8 @@ def build_open_bios():
     V_COL  = 0x50F1
 
     a.label("bios_studio")
-    # Power-on 8-color split at X=80 ($50)
-    a.ld_r_n("A", 0x50)
+    # Power-on 8-color split at X=80 (HORCB $14: byte column 20, background colour 0)
+    a.ld_r_n("A", 0x14)
     a.out_n_a(0x09)
     # Left palette: L0=Deep Navy($80), L1=Bright Gold($17), L2=Cyan($A5), L3=White($07)
     # Right palette: R0=Deep Navy($80), R1=Bright Red($3C), R2=Emerald($D5), R3=Magenta($66)
@@ -814,16 +814,17 @@ def build_open_bios():
     a.label("bm_no_cyc")
     a.ld_r_r("A", "E"); a.ld_mem_a(V_PREV)
 
-    # Live Analog Knob ($1C) shifts Right Color 1 hue across all 256 NTSC colors!
+    # Live Analog Knob ($1C) shifts Right Color 1 (COL1R, port $01) hue across all 256 NTSC colors!
     a.in_a_n(0x1C)
     a.and_n(0xF8)
     a.or_n(0x05)
-    a.out_n_a(0x02)
+    a.out_n_a(0x01)
 
     a.jp("bios_loop")
 
     a.label("bios_pal_tbl")
-    a.db(0x66, 0xD5, 0x3C, 0x80, 0x07, 0xA5, 0x17, 0x80)
+    # Port order: $00..$03 = COL0R..COL3R, $04..$07 = COL0L..COL3L (OTDR from +7 with B=8 writes $07..$00)
+    a.db(0x80, 0x3C, 0xD5, 0x66, 0x80, 0x17, 0xA5, 0x07)
     a.label("bios_pal_end")
     a.db(0x80) # OTDR starts at bios_pal_tbl+7! Wait: adjust label!
 
@@ -841,7 +842,7 @@ def build_open_bios():
 
 # =============================================================================
 # 2. GUNFIGHT.BIN — Gun Fight '78 (Authentic Bally Astrocade 1978 Pack-In!)
-#    - Authentic 8-color Horizontal Split at X=80 ($09 = $50):
+#    - Authentic 8-color Horizontal Split at X=80 ($09 = $14: boundary at byte column 20):
 #        Left side : Sunset Tan BG, Crimson/Gold P1 Cowboy, Green Cactus
 #        Right side: Sunset Tan BG, Royal Blue/Cyan P2 Cowboy, Olive Cactus
 #    - Moving Stagecoach down the center divide + 2 destructible Cacti
@@ -890,12 +891,12 @@ def build_gunfight():
     a.label("gf_start")
     a.di()
     a.ld_sp_nn(0x5FFE)
-    # Configure 8-color split right at center X=80 ($50)!
-    a.ld_r_n("A", 0x50); a.out_n_a(0x09)
+    # Configure 8-color split right at center X=80 (HORCB $14 = byte column 20)!
+    a.ld_r_n("A", 0x14); a.out_n_a(0x09)
     a.ld_r_n("A", 204);  a.out_n_a(0x0A)
     # Load 8-color Western palette via OTDR ($0B):
-    #   Left ($07..$04):  L0=Desert Tan($13), L1=Crimson Red($43), L2=Gold/White($1F), L3=Cactus Green($D3)
-    #   Right ($03..$00): R0=Desert Tan($13), R1=Royal Blue($84),  R2=Bright Cyan($A6), R3=Cactus Green($D3)
+    #   Left ($04..$07):  L0=Desert Tan($13), L1=Crimson Red($43), L2=Gold/White($1F), L3=Cactus Green($D3)
+    #   Right ($00..$03): R0=Desert Tan($13), R1=Royal Blue($84),  R2=Bright Cyan($A6), R3=Cactus Green($D3)
     a.ld_hl_nn("gf_pal_end")
     a.ld_bc_nn(0x080B)
     a.otdr()
@@ -1259,8 +1260,8 @@ def build_gunfight():
 
     # Data & Sprites
     a.label("gf_pal_tbl")
-    # $00..$03 Right (R3..R0), $04..$07 Left (L3..L0)
-    a.db(0xD3, 0xA6, 0x84, 0x13, 0xD3, 0x1F, 0x43, 0x13)
+    # $00..$03 Right (COL0R..COL3R), $04..$07 Left (COL0L..COL3L)
+    a.db(0x13, 0x84, 0xA6, 0xD3, 0x13, 0x43, 0x1F, 0xD3)
     a.label("gf_pal_end")
     a.label("gf_bass_tbl")
     a.db(189, 142, 168, 142, 189, 126, 142, 159)
@@ -1286,7 +1287,7 @@ def build_gunfight():
 
 # =============================================================================
 # 3. SPACEFRT.BIN — Space Fortress (Iconic Bally Astrocade Space Arcade Shooter!)
-#    - Deep-space starfield with 8-color Horizontal Split at X=80 ($09 = $50)
+#    - Deep-space starfield with 8-color Horizontal Split at X=80 ($09 = $14: boundary at byte column 20)
 #    - Central Shielded Space Fortress pulsing in center of arena
 #    - Player Starfighter flies freely, fires plasma bolts, dodges homing mines!
 #    - Blast fortress core to clear waves + authentic Astrocade Vibrato & SFX!
@@ -1325,11 +1326,11 @@ def build_spacefort():
     a.label("sf_start")
     a.di()
     a.ld_sp_nn(0x5FFE)
-    a.ld_r_n("A", 0x50); a.out_n_a(0x09)
+    a.ld_r_n("A", 0x14); a.out_n_a(0x09)   # HORCB: split at X=80 (byte column 20)
     a.ld_r_n("A", 204);  a.out_n_a(0x0A)
     # 8-Color Deep Space Palette:
-    #   Left ($07..$04):  L0=Space Black($00), L1=Cyan($A6), L2=Gold($1F), L3=Red/Orange($36)
-    #   Right ($03..$00): R0=Space Black($00), R1=Lime($E6), R2=Magenta($66), R3=Bright White($07)
+    #   Left ($04..$07):  L0=Space Black($00), L1=Cyan($A6), L2=Gold($1F), L3=Red/Orange($36)
+    #   Right ($00..$03): R0=Space Black($00), R1=Lime($E6), R2=Magenta($66), R3=Bright White($07)
     a.ld_hl_nn("sf_pal_end")
     a.ld_bc_nn(0x080B)
     a.otdr()
@@ -1581,7 +1582,8 @@ def build_spacefort():
     a.ret()
 
     a.label("sf_pal_tbl")
-    a.db(0x07, 0x66, 0xE6, 0x00, 0x36, 0x1F, 0xA6, 0x00)
+    # $00..$03 Right (COL0R..COL3R), $04..$07 Left (COL0L..COL3L)
+    a.db(0x00, 0xE6, 0x66, 0x07, 0x00, 0xA6, 0x1F, 0x36)
     a.label("sf_pal_end")
     a.label("str_sc"); a.db(*encode_str("SC:"))
     a.label("str_sf"); a.db(*encode_str("SPACE FORT"))
@@ -1600,7 +1602,7 @@ def build_spacefort():
 # =============================================================================
 # 4. CHECKMAT.BIN — Checkmate '78 (Authentic Bally Astrocade 1978 Pack-In!)
 #    - 4-Cycle Tron Light-Cycle Wall-Builder (P1 + P2/AI + CPU3 + CPU4)
-#    - 8-color Horizontal Split at X=80 ($09 = $50):
+#    - 8-color Horizontal Split at X=80 ($09 = $14: boundary at byte column 20):
 #        Left:  Deep Midnight Blue, Bright Gold P1, Magenta CPU3, White Wall
 #        Right: Deep Midnight Blue, Electric Cyan P2, Emerald CPU4, Yellow Wall
 #    - Real pixel-level collision via get_pix on Astrocade VRAM!
@@ -1630,11 +1632,11 @@ def build_checkmate():
     a.label("cm_start")
     a.di()
     a.ld_sp_nn(0x5FFE)
-    a.ld_r_n("A", 0x50); a.out_n_a(0x09)
+    a.ld_r_n("A", 0x14); a.out_n_a(0x09)   # HORCB: split at X=80 (byte column 20)
     a.ld_r_n("A", 204);  a.out_n_a(0x0A)
     # 8-Color Neon Checkmate Palette:
-    #   Left ($07..$04):  L0=Midnight($80), L1=Gold($1F), L2=Magenta($66), L3=White($07)
-    #   Right ($03..$00): R0=Midnight($80), R1=Cyan($A6), R2=Emerald($D6), R3=Bright Gold($1F)
+    #   Left ($04..$07):  L0=Midnight($80), L1=Gold($1F), L2=Magenta($66), L3=White($07)
+    #   Right ($00..$03): R0=Midnight($80), R1=Cyan($A6), R2=Emerald($D6), R3=Bright Gold($1F)
     a.ld_hl_nn("cm_pal_end")
     a.ld_bc_nn(0x080B)
     a.otdr()
@@ -1851,7 +1853,8 @@ def build_checkmate():
     a.ret()
 
     a.label("cm_pal_tbl")
-    a.db(0x1F, 0xD6, 0xA6, 0x80, 0x07, 0x66, 0x1F, 0x80)
+    # $00..$03 Right (COL0R..COL3R), $04..$07 Left (COL0L..COL3L)
+    a.db(0x80, 0xA6, 0xD6, 0x1F, 0x80, 0x1F, 0x66, 0x07)
     a.label("cm_pal_end")
     a.label("cm_arp_tbl")
     a.db(106, 84, 70, 52, 70, 84, 94, 126)

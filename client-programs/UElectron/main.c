@@ -2,18 +2,20 @@
  * UElectron — Acorn Electron (1983) Emulator for Uzebox + UzeNet Coprocessor
  *
  * Architecture (100% generic coprocessor primitives — ZERO Electron firmware hardcoding!):
- *   - MOS 6502A @ 2.00 MHz (COPROC_CPU_6502, 40,000 cycles/frame @ 50 Hz PAL)
+ *   - 6502 @ 2.00 MHz (COPROC_CPU_6502): 33,333 cycles per 60 Hz Uzebox frame; the IO VM
+ *     keeps the PAL frame (display end + RTC IRQ) at 40,000 guest cycles = 50 Hz guest time
  *   - Full 32 KiB Acorn Electron RAM (zero-flash-wear Arena mapping):
  *       * $0000-$2FFF (12 KiB) in SLOT_RAM_LO
  *       * $3000-$7FFF (20 KiB) in SLOT_VM_DATA (elk_vram — all Electron modes 0..6!)
- *   - Authentic Acorn Electron Custom ULA ($FE00-$FE0F) trapped by COPROC_IO_HOOK_VM:
- *       * $FE00: Interrupt Status (50 Hz Display End, 100 Hz RTC, POR) / Enable
- *       * $FE02-$FE03: Hardware Screen Start Address (authentic hardware scroll)
- *       * $FE05: Interrupt Clear & Sideways ROM Paging
- *       * $FE06-$FE07: ULA Sound Counter (62,500/(N+1) Hz) & Video Mode 0..6 Control
- *       * $FE08-$FE0F: Exact Acorn Electron 8-byte inverted-RGB ULA Palette (16-col Mode 2 w/ 1Hz flash!)
- *       * $FE10-$FE15: Optional Electron Plus-Sound 3-voice expansion -> 4 generic APU voices
- *   - Clean-Room Open Acorn Electron MOS 1.00 + Interactive MODE 2 BASIC (or SD ELKOS.ROM)
+ *   - Electron ULA ($FE00-$FE0F) trapped by COPROC_IO_HOOK_VM (elk_io_vm.c):
+ *       * $FE00: Interrupt status (display end, RTC: each once per 50 Hz frame; POR) / enable
+ *       * $FE02-$FE03: Screen start address (hardware scroll, wrap at $8000)
+ *       * $FE05: Interrupt clear & ROM select ($8000-$BFFF: keyboard for ROM 8/9,
+ *                BASIC.ROM for 10/11 if on SD, else $FF), remapped by the IO VM
+ *       * $FE06-$FE07: ULA sound counter (31,250/(N+1) Hz) & video mode 0..6
+ *       * $FE08-$FE0F: ULA palette (no hardware flash; the MOS flashes)
+ *       * $FE10-$FE15: non-Electron 3-voice sound expansion (built-ins) -> APU voices 1..3
+ *   - Clean-room Open MOS (banner + PS/2 echo, no BASIC) or SD ELKOS.ROM (+ BASIC.ROM)
  *   - Ships with 3 built-in MODE 2 8-color 6502 classics (Chuckie Elk, Elk Hopper, Zalaga Elk)
  *     + SD .ELK/.SSD/.BIN loader + [PUBLIC] & [NET2P] on UzeNet platform "electron"
  */
@@ -46,9 +48,20 @@ extern volatile uint8_t sync_pulse;
 #define SLOT_VM_CODE          1u
 #define SLOT_RAM_LO           2u  /* 12 KiB Low Electron RAM ($0000-$2FFF) */
 #define SLOT_OS_ROM           3u  /* 4 KiB Open Electron MOS (or 16 KiB SD ELKOS.ROM) */
+#define SLOT_KBD              4u  /* ROM 8/9 keyboard bytes + language stub (elk_io_vm.c) */
+#define SLOT_BASIC            5u  /* 16 KiB BASIC.ROM for ROM 10/11 (optional, from SD) */
+#define UELK_KBD_BYTES        4099u
+#define UELK_ARENA_BASE       (ELK_IO_VM_DATA_BYTES + ELK_IO_VM_CODE_BYTES + 12288ul + 4100ul)
+
+/* host_io[16] cfg bits (must match elk_io_vm.c) */
+#define CFG_HAS_BASIC         0x08u
+#define CFG_FULL_VIEW         0x10u
+#define CFG_LANG_STUB         0x20u
+#define CFG_HAS_KBD           0x40u
 
 #define UELK_FILE_MAX         32768ul /* Bank 1 SPI-RAM capacity for .ELK/.SSD/.BIN */
-#define UELK_FRAME_CYC        40000ul /* Exact 2.00 MHz 6502A / 50 Hz PAL */
+#define UELK_STEP_CYC         33333ul /* 2.00 MHz / 60 Uzebox frames; the PAL frame is 40,000 in the VM */
+#define UELK_BOOT_STEPS       180u    /* max 3 s of guest time for a real MOS to reach the stub */
 #define UELK_BUILTIN_N        4u      /* 0:Chuckie, 1:Hopper, 2:Zalaga, 3:Electron BASIC */
 #define UELK_MAX_SD           12u
 #define UELK_MAX_PUB          8u
@@ -146,11 +159,14 @@ static uint8_t      g_seq = 1u;
 static uint8_t      g_cp_ready = 0u;
 static uint8_t      g_apu_ready = 0u;
 static uint8_t      g_has_sd_os = 0u;
+static uint8_t      g_has_basic = 0u;
+static uint8_t      g_cfg_bits = 0u;     /* host_io[16] bits 3..6, sent every frame */
+static uint32_t     g_arena_cap = 0ul;
 static uint8_t      g_emu_running = 0u;
+static uint8_t      g_machine_lost = 0u; /* a failed load tore down the old machine: no resume */
 static uint8_t      g_init_err = 0u;
 static uint8_t      g_dirty_strips[6];  /* 48 strips of 4 rows = 192 lines */
 static uint8_t      g_scan_strip = 0u;
-static uint16_t     g_start_pc = 0xF000u;
 static char         g_game_name[13];
 static uint32_t     g_game_size = 0ul;
 static uint32_t     g_game_crc32 = 0ul;
@@ -164,6 +180,7 @@ static uint8_t      g_kb_is_ext = 0u;
 static uint8_t      g_kb_menu_req = 0u;
 static uint8_t      g_kb_nav_press = 0u;
 static uint8_t      g_kb_ascii = 0u;
+static uint8_t      g_force_redraw = 0u; /* carried in host_io[16] by the next per-frame upload */
 static uint8_t      g_kb_ascii_seq = 0u;
 
 /* Menu + UzeNet Public Catalog + 2P Netplay State */
@@ -426,6 +443,31 @@ static uint8_t ps2_to_ascii(uint8_t sc) {
     }
 }
 
+/* PS/2 set-2 scancode -> Electron matrix (MAME electron.cpp LINE.0..13): {code, ext<<7 | column<<2 | row}.
+ * Arrows/END(COPY)/right CTRL are E0-prefixed; FUNC/CAPS LK = left ALT or Caps Lock
+ * (TAB and F12 open the menu). Read by a real MOS through ROM 8/9. */
+static const uint8_t k_elk_keys[57][2] PROGMEM = {
+    {0x74u, 0x80u}, {0x69u, 0x81u}, {0x29u, 0x03u}, {0x6Bu, 0x84u}, {0x72u, 0x85u}, {0x5Au, 0x06u},
+    {0x66u, 0x07u}, {0x4Eu, 0x08u}, {0x75u, 0x89u}, {0x52u, 0x0Au}, {0x45u, 0x0Cu}, {0x4Du, 0x0Du},
+    {0x4Cu, 0x0Eu}, {0x4Au, 0x0Fu}, {0x46u, 0x10u}, {0x44u, 0x11u}, {0x4Bu, 0x12u}, {0x49u, 0x13u},
+    {0x3Eu, 0x14u}, {0x43u, 0x15u}, {0x42u, 0x16u}, {0x41u, 0x17u}, {0x3Du, 0x18u}, {0x3Cu, 0x19u},
+    {0x3Bu, 0x1Au}, {0x3Au, 0x1Bu}, {0x36u, 0x1Cu}, {0x35u, 0x1Du}, {0x33u, 0x1Eu}, {0x31u, 0x1Fu},
+    {0x2Eu, 0x20u}, {0x2Cu, 0x21u}, {0x34u, 0x22u}, {0x32u, 0x23u}, {0x25u, 0x24u}, {0x2Du, 0x25u},
+    {0x2Bu, 0x26u}, {0x2Au, 0x27u}, {0x26u, 0x28u}, {0x24u, 0x29u}, {0x23u, 0x2Au}, {0x21u, 0x2Bu},
+    {0x1Eu, 0x2Cu}, {0x1Du, 0x2Du}, {0x1Bu, 0x2Eu}, {0x22u, 0x2Fu}, {0x16u, 0x30u}, {0x15u, 0x31u},
+    {0x1Cu, 0x32u}, {0x1Au, 0x33u}, {0x76u, 0x34u}, {0x11u, 0x35u}, {0x58u, 0x35u}, {0x14u, 0x36u},
+    {0x14u, 0xB6u}, {0x12u, 0x37u}, {0x59u, 0x37u},
+};
+
+static void kb_matrix_key(uint8_t sc, uint8_t ext, uint8_t down) {
+    for (uint8_t i = 0u; i < (uint8_t)(sizeof(k_elk_keys) / 2u); i++) {
+        uint8_t c = pgm_read_byte(&k_elk_keys[i][1]);
+        if (pgm_read_byte(&k_elk_keys[i][0]) != sc || (uint8_t)(c >> 7) != ext) continue;
+        uint8_t col = (uint8_t)((c >> 2) & 15u), m = (uint8_t)(1u << (c & 3u));
+        if (down) g_kb_cols[col] |= m; else g_kb_cols[col] &= (uint8_t)~m;
+    }
+}
+
 static void kb_poll_ps2(void) {
     if (!g_kb_ps2_present) return;
     for (uint8_t limit = 0u; limit < 12u; limit++) {
@@ -441,6 +483,7 @@ static void kb_poll_ps2(void) {
         uint8_t ext = g_kb_is_ext;
         g_kb_is_up = 0u;
         g_kb_is_ext = 0u;
+        kb_matrix_key(sc, ext, down);
 
         if (!ext && (sc == 0x07u || sc == 0x0Du)) {
             if (down) g_kb_menu_req = 1u;
@@ -662,9 +705,28 @@ static uint8_t cp_upload_vm_and_os(void) {
     memset(g_io_buf, 0, 4u);
     if (!cp_arena_upload_chunk(SLOT_RAM_LO, COPROC_BUF_RAW, 0u, 12288u, g_io_buf, 4u, 0u)) return 0u;
 
-    /* 4. Load real 16 KiB ELKOS.ROM / OS100.ROM from SD if present, else 4 KiB Open Electron MOS */
+    /* 4. SLOT_KBD: keyboard bytes (written by the VM) + 64-byte language ROM stub at
+     *    0x100, entered by a real MOS while an SD program is booted (see elk_boot_mos). */
+    {
+        static const uint8_t k_lang_stub[19] PROGMEM = {
+            0x4Cu, 0x10u, 0x80u,       /* $8000 language entry: JMP $8010 */
+            0x60u, 0x00u, 0x00u,       /* $8003 service entry (unused, type has no b7) */
+            0x40u, 0x0Bu, 0x00u,       /* type: language; (C) offset; version */
+            'L', 'D', 0x00u, '(', 'C', ')', 0x00u,
+            0x4Cu, 0x10u, 0x80u        /* $8010: JMP $8010 (AVR waits for this PC) */
+        };
+        memset(g_io_buf, 0, 4u);
+        if (!cp_arena_upload_chunk(SLOT_KBD, COPROC_BUF_RAW, 0u, UELK_KBD_BYTES, g_io_buf, 4u, 0u)) return 0u;
+        memcpy_P(g_io_buf, k_lang_stub, sizeof(k_lang_stub));
+        if (!cp_arena_upload_chunk(SLOT_KBD, COPROC_BUF_RAW, 0x100u, UELK_KBD_BYTES,
+                                   g_io_buf, sizeof(k_lang_stub), 0u)) return 0u;
+    }
+
+    /* 5. Load real 16 KiB ELKOS.ROM / OS100.ROM from SD if present and the arena has
+     *    room, else the 4 KiB Open Electron MOS */
     g_has_sd_os = 0u;
-    if (g_sd_ok &&
+    g_has_basic = 0u;
+    if (g_sd_ok && g_arena_cap >= UELK_ARENA_BASE + 16384ul &&
         ((sd_open_safe("ELKOS.ROM") == FR_OK && g_fs.fsize == 16384ul) ||
          (sd_open_safe("OS100.ROM") == FR_OK && g_fs.fsize == 16384ul))) {
         for (uint16_t off = 0u; off < 16384u; off += 256u) {
@@ -679,10 +741,38 @@ static uint8_t cp_upload_vm_and_os(void) {
             if (!cp_arena_upload_chunk(SLOT_OS_ROM, COPROC_BUF_RAW, off, 4096u, g_io_buf, 256u, 0u)) return 0u;
         }
     }
+
+    /* 6. BASIC for ROM 10/11 (real MOS only; the clean-room MOS has no language ROMs) */
+    if (g_has_sd_os && g_arena_cap >= UELK_ARENA_BASE + 32768ul &&
+        ((sd_open_safe("BASIC.ROM") == FR_OK && g_fs.fsize == 16384ul) ||
+         (sd_open_safe("BASIC2.ROM") == FR_OK && g_fs.fsize == 16384ul))) {
+        uint8_t ok = 1u;
+        for (uint16_t off = 0u; off < 16384u; off += 256u) {
+            UINT br = 0u;
+            if (sd_read_safe(g_io_buf, 256u, &br) != FR_OK || br != 256u ||
+                !cp_arena_upload_chunk(SLOT_BASIC, COPROC_BUF_RAW, off, 16384u, g_io_buf, 256u, 0u)) {
+                ok = 0u; break;
+            }
+        }
+        g_has_basic = ok;
+    }
+    g_cfg_bits = (uint8_t)(CFG_HAS_KBD | (g_has_basic ? CFG_HAS_BASIC : 0u) |
+                           (g_has_sd_os ? CFG_FULL_VIEW : 0u));
     return 1u;
 }
 
-static uint8_t cp_reset_elk_cpu(uint16_t start_pc) {
+/* host_io as the VM must see it when its IO hook is (re)installed: no keys, no pads,
+ * current cfg bits, ASCII queue sequence unchanged (so no stale key is queued). */
+static uint8_t cp_upload_idle_host_io(uint8_t extra_cfg) {
+    uint8_t hio[19];
+    memset(hio, 0, sizeof(hio));
+    hio[16] = (uint8_t)(g_cfg_bits | extra_cfg);
+    hio[18] = g_kb_ascii_seq;
+    return cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW, ELK_IO_VM_host_io,
+                                 ELK_IO_VM_DATA_BYTES, hio, sizeof(hio), 0u);
+}
+
+static uint8_t cp_reset_elk_cpu(uint16_t start_pc, uint8_t extra_cfg) {
     /* 1. Map full 64 KiB Acorn Electron memory map (16 x 4 KiB pages, zero flash wear!) */
     {
         struct { coproc_cmd_cpu_mem_map_t h; coproc_mem_region_t r[16]; } mm;
@@ -700,10 +790,9 @@ static uint8_t cp_reset_elk_cpu(uint16_t start_pc) {
                 mm.r[p].slot_id  = SLOT_VM_DATA;
                 mm.r[p].slot_off = (uint16_t)(ELK_IO_VM_elk_vram + (uint16_t)(p - 3u) * 4096u);
             } else if (p < 12u) {
-                /* $8000-$BFFF: Sideways ROM slot */
-                mm.r[p].kind     = COPROC_MAP_ARENA_RO;
-                mm.r[p].slot_id  = SLOT_OS_ROM;
-                mm.r[p].slot_off = 0u;
+                /* $8000-$BFFF: paged ROM; the IO VM maps it on INIT and on $FE05 writes */
+                mm.r[p].kind      = COPROC_MAP_UNMAPPED;
+                mm.r[p].fill_byte = 0xFFu;
             } else {
                 /* $C000-$FFFF: 16 KiB MOS 1.00 (or 4 KiB Open Electron MOS mirrored) */
                 mm.r[p].kind     = COPROC_MAP_ARENA_RO;
@@ -725,7 +814,9 @@ static uint8_t cp_reset_elk_cpu(uint16_t start_pc) {
         if (!cp_send_cmd(COPROC_CMD_CPU_CONFIG, &cc, sizeof(cc), COPROC_RSP_ACK)) return 0u;
     }
 
-    /* 3. Install Acorn Electron ULA ($FE00-$FEFF) IO_HOOK_VM AFTER CPU_CONFIG */
+    /* 3. Install Acorn Electron ULA ($FE00-$FEFF) IO_HOOK_VM AFTER CPU_CONFIG;
+     *    its INIT reads the cfg bits (ROM 8..11 mapping) from host_io[16]. */
+    if (!cp_upload_idle_host_io(extra_cfg)) return 0u;
     {
         coproc_cmd_cpu_io_hook_t ih;
         memset(&ih, 0, sizeof(ih));
@@ -745,7 +836,6 @@ static uint8_t cp_reset_elk_cpu(uint16_t start_pc) {
     coproc_fb_op_clear_t cl = { COPROC_FB_OP_CLEAR, 0u };
     (void)cp_send_cmd(COPROC_CMD_FB_DRAW, &cl, sizeof(cl), COPROC_RSP_ACK);
 
-    g_start_pc = start_pc;
     memset(g_dirty_strips, 0xFF, sizeof(g_dirty_strips));
     g_scan_strip = 0u;
     g_adpcm_state = 0u;
@@ -756,10 +846,16 @@ static uint8_t cp_reset_elk_cpu(uint16_t start_pc) {
 static uint8_t uelk_coproc_init(void) {
     /* The shared v2 open resets UART protocol state without dropping Wi-Fi. */
     ucp_boot_pong_t pong;
-    uint8_t opened=ucp_boot_open(UCP_BAUD_895K, 60u, 64u,
+    /* 60 KiB covers the clean-room MOS; ask for more only when ELKOS.ROM (+16 KiB)
+     * and BASIC.ROM (+16 KiB) are on the SD card. */
+    uint8_t max_kb = 64u;
+    if (g_sd_ok && (sd_open_safe("ELKOS.ROM") == FR_OK || sd_open_safe("OS100.ROM") == FR_OK) &&
+        (sd_open_safe("BASIC.ROM") == FR_OK || sd_open_safe("BASIC2.ROM") == FR_OK)) max_kb = 80u;
+    uint8_t opened=ucp_boot_open(UCP_BAUD_895K, 60u, max_kb,
         COPROC_OPEN_FLAG_AUTO_BORROW,&pong);
     if(opened!=UCP_BOOT_OK) {g_init_err=opened;return 0u;}
     if(pong.arena_cap<60UL*1024UL) {g_init_err=UCP_BOOT_ARENA_OOM;return 0u;}
+    g_arena_cap = pong.arena_cap;
     ucp_avr_rx_init(&g_rx,g_rx_buf,UELK_RX_CAP);
 
     SetRenderingParameters(FIRST_RENDER_LINE, 0u);
@@ -820,6 +916,19 @@ static uint32_t rd_le32(const uint8_t *p) { return (uint32_t)rd_le16(p) | ((uint
 static void wr_le16(uint8_t *p, uint16_t v) { p[0] = (uint8_t)(v & 0xFFu); p[1] = (uint8_t)(v >> 8); }
 static void wr_le32(uint8_t *p, uint32_t v) { wr_le16(p, (uint16_t)(v & 0xFFFFu)); wr_le16(p + 2, (uint16_t)(v >> 16)); }
 
+/* A load failed after it started overwriting the running machine (cart slot,
+ * flash, RAM, arena): the old machine must not be resumed, and the SPI mirror
+ * no longer holds the program that g_game_size/g_game_crc32 describe. */
+static void load_failed_cleanup(void) {
+    g_emu_running = 0u;
+    g_machine_lost = 1u;
+    g_game_size = 0ul;
+    g_game_crc32 = 0ul;
+}
+
+/* Called before the SPI bank-1 cart mirror is overwritten: stop hosting the old cart. */
+static void cart_mirror_invalidate(void) { g_game_size = 0ul; g_game_crc32 = 0ul; }
+
 static uint8_t load_basic_only(void) {
     if (!g_cp_ready) return 0u;
     WaitVsync(1u);
@@ -828,11 +937,14 @@ static uint8_t load_basic_only(void) {
     uos_spi_video_active  = 0u;
     g_game_size = 0ul;
     g_game_crc32 = 0ul;
-    uint16_t reset_pc = g_has_sd_os ? 0xC000u : 0xF000u;
-    uint8_t ok = cp_reset_elk_cpu(reset_pc);
+    /* Both MOSes start at their reset vector ($FFFC) */
+    uint8_t ok = cp_reset_elk_cpu(0xFFFFu, 0u);
     if (ok) {
         strcpy_P(g_game_name, PSTR("ELK BASIC"));
         g_emu_running = 1u;
+        g_machine_lost = 0u;
+    } else {
+        load_failed_cleanup();
     }
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
@@ -860,6 +972,43 @@ static uint8_t upload_spiram_to_elk_ram(uint16_t spi_off, uint16_t elk_addr, uin
     return 1u;
 }
 
+/* Real MOS + SD program: boot the MOS from its reset vector with a language stub in
+ * ROM 10/11 (SLOT_KBD+0x100), and run it until it has set up its vectors and workspace
+ * and entered the stub's JMP $8010 loop. The caller then copies the program in and
+ * jumps to it, so IRQ1V, WRCHV etc. are the MOS's own.
+ * Returns 0 on a link error, 1 when the stub was reached, 2 on timeout (the MOS has
+ * then still run for 3 s, which covers its reset code). */
+static uint8_t elk_boot_mos(void) {
+    if (!cp_reset_elk_cpu(0xFFFFu, CFG_LANG_STUB)) return 0u;
+    for (uint8_t i = 0u; i < UELK_BOOT_STEPS; i++) {
+        coproc_cmd_cpu_step_t cs;
+        cs.cycle_budget = UELK_STEP_CYC;
+        cs.out_offset   = 0u;
+        cs.out_bytes    = 0u;
+        if (!cp_send_cmd(COPROC_CMD_CPU_STEP, &cs, sizeof(cs), COPROC_RSP_CPU_RESULT)) return 0u;
+        if (g_rx.hdr.length < sizeof(coproc_rsp_cpu_result_t)) return 0u;
+        coproc_rsp_cpu_result_t rr;
+        memcpy(&rr, ucp_avr_rx_payload(&g_rx), sizeof(rr));
+        if (rr.pc >= 0x8010u && rr.pc <= 0x8012u) return 1u;
+    }
+    return 2u;
+}
+
+/* Jump the (booted) CPU to pc with a fresh stack, keeping the MOS's flags */
+static uint8_t elk_set_pc(uint16_t pc) {
+    struct { coproc_cmd_cpu_ctl_t c; coproc_cpu_regs_6502_t r; } sr;
+    memset(&sr, 0, sizeof(sr));
+    sr.c.op = COPROC_CPU_CTL_GET_REGS;
+    if (!cp_send_cmd(COPROC_CMD_CPU_CTL, &sr.c, sizeof(sr.c), COPROC_RSP_CPU_REGS)) return 0u;
+    if (g_rx.hdr.length < sizeof(coproc_cpu_regs_6502_t)) return 0u;
+    memcpy(&sr.r, ucp_avr_rx_payload(&g_rx), sizeof(sr.r));
+    sr.c.op  = COPROC_CPU_CTL_SET_REGS;
+    sr.r.pc  = pc;
+    sr.r.sp  = 0xFFu;
+    sr.r.p   = (uint8_t)(sr.r.p & (uint8_t)~0x08u); /* binary mode */
+    return cp_send_cmd(COPROC_CMD_CPU_CTL, &sr, sizeof(sr), COPROC_RSP_ACK);
+}
+
 static uint8_t load_file_from_spiram(uint32_t fsize, uint32_t fcrc, const char *fname) {
     if (!g_cp_ready || fsize < 32ul || fsize > UELK_FILE_MAX) return 0u;
     WaitVsync(1u);
@@ -885,24 +1034,35 @@ static uint8_t load_file_from_spiram(uint32_t fsize, uint32_t fcrc, const char *
     if (load_addr < 0x0400u || load_addr >= 0x7F00u) load_addr = 0x1900u;
     if ((uint32_t)load_addr + pay_len > 0x8000ul) pay_len = (uint16_t)(0x8000u - load_addr);
 
-    /* Clear zero page & workspace ($0000-$07FF) before uploading program */
-    memset(g_io_buf, 0, 256u);
-    for (uint16_t z = 0u; z < 0x0800u; z += 256u) {
-        if (!cp_arena_upload_chunk(SLOT_RAM_LO, COPROC_BUF_RAW, z, 12288u, g_io_buf, 256u, 0u)) goto done;
+    if (g_has_sd_os) {
+        /* Real MOS: boot it first, then load the program over its RAM and jump */
+        if (elk_boot_mos() == 0u) goto done;
+        if (!upload_spiram_to_elk_ram(src_off, load_addr, pay_len)) goto done;
+        if (!cp_upload_idle_host_io(0u)) goto done; /* stub off: ROM 10/11 = BASIC or $FF */
+        if (!elk_set_pc(exec_addr)) goto done;
+    } else {
+        /* Clean-room MOS needs no workspace: reset first (the VM INIT clears $3000-$7FFF),
+         * clear zero page & workspace ($0000-$07FF), upload, start at exec. */
+        if (!cp_reset_elk_cpu(exec_addr, 0u)) goto done;
+        memset(g_io_buf, 0, 256u);
+        for (uint16_t z = 0u; z < 0x0800u; z += 256u) {
+            if (!cp_arena_upload_chunk(SLOT_RAM_LO, COPROC_BUF_RAW, z, 12288u, g_io_buf, 256u, 0u)) goto done;
+        }
+        if (!upload_spiram_to_elk_ram(src_off, load_addr, pay_len)) goto done;
     }
 
-    if (!upload_spiram_to_elk_ram(src_off, load_addr, pay_len)) goto done;
-
-    if (cp_reset_elk_cpu(exec_addr)) {
+    {
         strncpy(g_game_name, fname, 12);
         g_game_name[12] = '\0';
         g_game_size = fsize;
         g_game_crc32 = fcrc;
         g_emu_running = 1u;
+        g_machine_lost = 0u;
         ok = 1u;
     }
 
 done:
+    if (!ok) load_failed_cleanup(); /* the CPU/IO VM were reset by the first step */
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
 }
@@ -929,6 +1089,7 @@ static uint8_t load_builtin_game(uint8_t which) {
     wr_le16(hdr + 6u, 0x1900u);
     wr_le16(hdr + 8u, slen);
 
+    cart_mirror_invalidate();
     UosSpiWrite(1u, 0u, hdr, 16u);
     uint32_t crc = crc32_update(0xFFFFFFFFul, hdr, 16u);
     for (uint16_t off = 0u; off < slen; off += 256u) {
@@ -948,14 +1109,16 @@ static uint8_t load_file_from_sd(const char *fname) {
     UINT br = 0u;
     uint32_t total = 0ul;
     uint32_t crc = 0xFFFFFFFFul;
-    while (total < UELK_FILE_MAX) {
+    uint32_t fsize = g_fs.fsize;
+    cart_mirror_invalidate();
+    while (total < fsize) {
         if (sd_read_safe(g_io_buf, 256u, &br) != FR_OK || br == 0u) break;
-        if (total + br > UELK_FILE_MAX) br = (UINT)(UELK_FILE_MAX - total);
+        if (total + br > fsize) br = (UINT)(fsize - total);
         UosSpiWrite(1u, (uint16_t)total, g_io_buf, (uint16_t)br);
         crc = crc32_update(crc, g_io_buf, (uint16_t)br);
         total += br;
     }
-    if (total < 32ul) return 0u;
+    if (total != fsize) return 0u; /* short read: don't boot a truncated image */
     return load_file_from_spiram(total, ~crc, fname);
 }
 
@@ -1123,7 +1286,7 @@ static uint8_t emunet_fetch_roms(void) {
     while (g_pub_count < UELK_MAX_PUB) {
         uint8_t req[2] = { EN_C_LIST_ROMS, start };
         (void)emunet_send(req, 2u);
-        uint8_t got = 0u, total = 0u;
+        uint8_t got = 0u, total = 0u, page_cnt = 0u;
         for (uint8_t f = 0u; f < 90u && !got; f++) {
             WaitVsync(1u); UosAudioService();
             coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
@@ -1142,12 +1305,13 @@ static uint8_t emunet_fetch_roms(void) {
                         pos = (uint16_t)(pos + 21u);
                     }
                     start = (uint8_t)(start + cnt);
+                    page_cnt = cnt;
                     got = 1u;
                     break;
                 }
             }
         }
-        if (!got || start >= total || start == 0u) break;
+        if (!got || page_cnt == 0u || start >= total) break; /* cnt==0 page: no progress, stop */
     }
     if (g_pub_sel >= g_pub_count) g_pub_sel = 0u;
     return 1u;
@@ -1223,6 +1387,7 @@ static uint8_t emunet_download_public_rom(uint8_t list_pos) {
                     d[1] == rom->idx && rd_le32(d + 2u) == off) {
                     uint16_t n = (uint16_t)(dl - 6u);
                     if (off + n > rom->size) n = (uint16_t)(rom->size - off);
+                    cart_mirror_invalidate(); /* staged mirror is being overwritten */
                     UosSpiWrite(1u, (uint16_t)off, d + 6u, n);
                     crc = crc32_update(crc, d + 6u, n);
                     off += n; got = 1u; retries = 0u;
@@ -1236,6 +1401,21 @@ static uint8_t emunet_download_public_rom(uint8_t list_pos) {
     return load_file_from_spiram(rom->size, rom->crc32, rom->name);
 }
 
+/* Lead step 0 carries each peer's machine config instead of a pad state; both
+ * peers compare the pair at step 0 and leave on a mismatch (no server change). */
+#define NET_CFG_MARK 0xA000u
+static uint16_t net_cfg_tag(void) {
+    return (uint16_t)(NET_CFG_MARK | (g_has_sd_os ? 1u : 0u) | (g_has_basic ? 2u : 0u));
+}
+
+static void net_cfg_mismatch(void) {
+    emunet_leave_room();
+    fb_fill_rows(0u, 192u, 0u);
+    fb_draw_text_row(80u, 8u, PSTR("PEER HAS OTHER OS"), COL_RED, COL_BLACK, 1u, 1u);
+    fb_draw_text_row(98u, 8u, PSTR("(ELKOS.ROM ON SD?)"), COL_SILVER, COL_BLACK, 1u, 1u);
+    WaitVsync(120u);
+}
+
 static void net_begin_match(uint8_t seat) {
     g_net_seat = seat;
     g_net_state = NET_PLAYING;
@@ -1247,12 +1427,20 @@ static void net_begin_match(uint8_t seat) {
     g_net_accum_j = 0u;
     memset(g_net_ring, 0, sizeof(g_net_ring));
     kb_clear_matrix();
-    (void)cp_reset_elk_cpu(g_start_pc);
+    /* Restart from the program image in SPI bank 1 on both sides (RAM and, with a real
+     * MOS, the MOS boot are then identical); a built-in BASIC session just resets. */
+    if (g_game_size) {
+        char nm[13];
+        memcpy(nm, g_game_name, sizeof(nm));
+        if (!load_file_from_spiram(g_game_size, g_game_crc32, nm)) (void)cp_reset_elk_cpu(0xFFFFu, 0u);
+    } else {
+        (void)cp_reset_elk_cpu(0xFFFFu, 0u);
+    }
     for (uint8_t i = 0u; i < NET_LEAD_STEPS; i++) {
         uint8_t pkt[5];
         pkt[0] = EN_C_INPUT;
         wr_le16(pkt + 1u, g_net_send_step++);
-        wr_le16(pkt + 3u, 0u);
+        wr_le16(pkt + 3u, (i == 0u) ? net_cfg_tag() : 0u);
         (void)emunet_send(pkt, sizeof(pkt));
     }
     g_emu_running = 1u;
@@ -1381,6 +1569,7 @@ static uint8_t emunet_join_room(uint8_t list_pos) {
                 if (d[0] == EN_S_ROM_CHUNK && dl > 5u && rd_le32(d + 1u) == off) {
                     uint16_t n = (uint16_t)(dl - 5u);
                     if (off + n > rsize) n = (uint16_t)(rsize - off);
+                    cart_mirror_invalidate(); /* staged mirror is being overwritten */
                     UosSpiWrite(1u, (uint16_t)off, d + 5u, n);
                     crc = crc32_update(crc, d + 5u, n);
                     off += n;
@@ -1684,14 +1873,11 @@ static void run_sd_browser(void) {
             }
         }
 
-        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running) {
+        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running && !g_machine_lost) {
             g_emu_running = 1u;
             fb_fill_rows(0u, 192u, 0u);
             fb_draw_hud_bar();
-            uint8_t cfg = 1u;
-            (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW,
-                                        (uint16_t)(ELK_IO_VM_host_io + 16u),
-                                        ELK_IO_VM_DATA_BYTES, &cfg, 1u, 1u);
+            g_force_redraw = 1u; /* sent with the next host_io upload, right before a CPU step */
             memset(g_dirty_strips, 0xFF, sizeof(g_dirty_strips));
             g_prev_joy0 = ReadJoypad(0);
             return;
@@ -1724,7 +1910,8 @@ static void encode_elk_host_io(uint16_t j0, uint16_t j1, uint8_t out[24]) {
     if ((j1 & 0x0FFFu) != 0x0FFFu) {
         out[15] = encode_elk_pad(j1);
     }
-    out[17] = g_kb_ascii;
+    out[16] = (uint8_t)((g_force_redraw ? 1u : 0u) | g_cfg_bits);
+    out[17] = (g_net_state == NET_PLAYING) ? 0u : g_kb_ascii; /* PS/2 typing is local-only in netplay */
     out[18] = g_kb_ascii_seq;
 }
 
@@ -1899,7 +2086,7 @@ int main(void) {
                         uint8_t rp[5];
                         rp[0] = EN_C_INPUT;
                         wr_le16(rp + 1u, g_net_exec_step);
-                        wr_le16(rp + 3u, g_net_accum_j);
+                        wr_le16(rp + 3u, (g_net_exec_step == 0u) ? net_cfg_tag() : g_net_accum_j);
                         (void)emunet_send(rp, sizeof(rp));
                     }
                     if (++wait_frames >= 600u) {
@@ -1911,6 +2098,11 @@ int main(void) {
                 g_net_p1_j = g_net_ring[slot].p1;
                 g_net_p2_j = g_net_ring[slot].p2;
                 g_net_ring[slot].valid = 0u;
+                if (g_net_exec_step == 0u) { /* config handshake step, not a pad state */
+                    uint8_t same = (g_net_p1_j == g_net_p2_j) ? 1u : 0u;
+                    g_net_p1_j = 0u; g_net_p2_j = 0u;
+                    if (!same) { net_cfg_mismatch(); run_sd_browser(); goto next_frame; }
+                }
                 g_net_exec_step++;
                 uint8_t pkt[5];
                 pkt[0] = EN_C_INPUT;
@@ -1929,14 +2121,15 @@ int main(void) {
         encode_elk_host_io(j0, j1, hio);
         (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW, ELK_IO_VM_host_io,
                                     ELK_IO_VM_DATA_BYTES, hio, 19u, 1u);
+        g_force_redraw = 0u; /* the CPU step below consumes it */
 
         /* 2. Pull dirty 160x192 MODE 2/5/1/4/6/0 strips in VBlank */
         memset(g_dirty_strips, 0xFF, sizeof(g_dirty_strips));
         elk_pull_video_strips();
 
-        /* 3. Fire pipelined NO_ACK generic MOS 6502A + Acorn Electron ULA VM step (40,000 cycles!) */
+        /* 3. Fire pipelined NO_ACK 6502 + ULA VM step: 33,333 cycles per 60 Hz frame = 2 MHz */
         coproc_cmd_cpu_step_t cs;
-        cs.cycle_budget = UELK_FRAME_CYC;
+        cs.cycle_budget = UELK_STEP_CYC;
         cs.out_offset   = 0u;
         cs.out_bytes    = 0u;
         (void)cp_send_cmd_flags(COPROC_CMD_CPU_STEP, COPROC_FLAG_NO_ACK,

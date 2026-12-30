@@ -3,14 +3,15 @@
  *
  * Architecture (100% generic coprocessor primitives — ZERO Aquarius firmware hardcoding!):
  *   - Zilog Z80A @ 3.579545 MHz (COPROC_CPU_Z80, 59,659 T-states/frame @ 60 Hz NTSC)
- *   - Full 4 KiB Internal RAM ($3000-$3FFF) + 16 KiB Mini-Expander RAM ($4000-$7FFF)
- *     + 8 KiB System OS ($0000-$1FFF) + 8 KiB Cartridge ($E000-$FFFF), 100% zero-flash-wear Arena!
+ *   - 4 KiB Internal RAM ($3000-$3FFF) + 16 KiB RAM cart ($4000-$7FFF)
+ *     + 8 KiB System OS ($0000-$1FFF) + 4K/8K ($E000) or 16K ($C000) Cartridge, zero-flash-wear Arena
+ *     ($FF scrambler: the IO VM XORs the cart image when the key changes)
  *   - 16-bit Z80 I/O Port Hooks (COPROC_IO_HOOK_FLAG_Z80_IO, 0x0000..0xFFFF) in aq_io_vm.c:
  *       * $F6/$F7: Mini-Expander AY-3-8910 PSG @ 1.789772 MHz (3x PULSE + 1x LFSR + Env)
  *                  + Dual Hand Controllers on AY Port A (reg 14) & Port B (reg 15)
  *       * $FC:     1-Bit Internal Speaker
- *       * $FD:     Vertical Sync Status (bit 0)
- *       * $FF:     8x6 Aquarius Keyboard Matrix (column mask in high byte B = A8..A15)
+ *       * $FD:     Vertical Sync Status (bit 0 = 0 during vertical blank)
+ *       * $FF:     8x6 Aquarius Keyboard Matrix (column mask in high byte B = A8..A15); write = scrambler
  *   - Authentic 16-Color TEA1002 40x24 Character & 2x3 Block-Mosaic Video -> 160x192 4bpp!
  *   - Ships with 3 built-in Z80 Aquarius classics (Astrosmash '83, Night Stalker, Aqua Snafu)
  *     + Open Aquarius S2 BASIC + SD .BIN/.ROM loader + [PUBLIC] & [NET2P] on platform "aquarius"
@@ -42,9 +43,9 @@ extern volatile uint8_t sync_pulse;
 /* Arena slot assignments (must match aq_io_vm.c!) */
 #define SLOT_VM_DATA          0u
 #define SLOT_VM_CODE          1u
-#define SLOT_RAM_EXP          2u  /* 16 KiB ($4000-$7FFF) on 48K arena, or 4 KiB on 30K ESP8266 */
+#define SLOT_RAM_EXP          2u  /* 16 KiB RAM cart ($4000-$7FFF) on 48K arena, or 4 KiB on 30K ESP8266 */
 #define SLOT_OS_ROM           3u  /* 8 KiB ($0000-$1FFF) on 48K arena, or 4 KiB Open OS on 30K */
-#define SLOT_CART_ROM         4u  /* 8 KiB ($E000-$FFFF) Aquarius Cartridge ROM */
+#define SLOT_CART_ROM         4u  /* g_cart_cap: 16 KiB ($C000-$FFFF) if the arena has room, else 8 KiB ($E000-$FFFF) */
 
 #define UAQ_FILE_MAX          16384ul
 #define UAQ_FRAME_CYC         59659ul /* Exact 3.579545 MHz Z80A @ 60 Hz NTSC */
@@ -145,9 +146,12 @@ static uint8_t      g_seq = 1u;
 static uint8_t      g_cp_ready = 0u;
 static uint8_t      g_apu_ready = 0u;
 static uint8_t      g_big_arena = 1u;
+static uint16_t     g_cart_cap = 8192u;  /* SLOT_CART_ROM size: 16384 when the arena fits 16K carts */
+static uint16_t     g_cart_len = 0u;     /* image in SLOT_CART_ROM: 4096 / 8192 / 16384 */
 static uint8_t      g_has_sd_os = 0u;
 static uint8_t      g_has_cart = 0u;
 static uint8_t      g_emu_running = 0u;
+static uint8_t      g_machine_lost = 0u; /* a failed load tore down the old machine: no resume */
 static uint8_t      g_init_err = 0u;
 static uint8_t      g_dirty_strips[6];  /* 48 strips of 4 rows = 192 lines */
 static uint8_t      g_scan_strip = 0u;
@@ -165,6 +169,7 @@ static uint8_t      g_kb_menu_req = 0u;
 static uint8_t      g_kb_nav_press = 0u;
 static uint8_t      g_kb_ascii = 0u;
 static uint8_t      g_kb_ascii_seq = 0u;
+static uint8_t      g_force_redraw = 0u; /* carried in host_io[10] by the next per-frame upload */
 
 typedef struct { uint8_t idx; uint32_t size; uint32_t crc32; char name[13]; } pub_rom_t;
 typedef struct { uint8_t id; uint8_t players; uint32_t size; uint32_t crc32; char name[13]; } net_room_t;
@@ -584,7 +589,7 @@ void UosCoprocAudioRender(volatile uint8_t *dst, uint16_t samples) {
  * Generic Coprocessor Init & Mattel Aquarius Machine Wiring
  * ========================================================================= */
 static uint8_t cp_upload_vm_and_os(void) {
-    /* 1. Allocate SLOT_VM_DATA (4 KiB Aquarius VRAM/WorkRAM + 1 KiB CharROM + VM = 6,616 B) */
+    /* 1. Allocate SLOT_VM_DATA (4 KiB Aquarius VRAM/WorkRAM + 1 KiB CharROM + VM state + stack) */
     memset(g_io_buf, 0, 16u);
     if (!cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW, 0u,
                                AQ_IO_VM_DATA_BYTES, g_io_buf, 4u, 0u)) return 0u;
@@ -636,9 +641,9 @@ static uint8_t cp_upload_vm_and_os(void) {
         }
     }
 
-    /* 5. Allocate SLOT_CART_ROM (8 KiB Arena RO @ $E000-$FFFF — zero flash wear!) */
+    /* 5. Allocate SLOT_CART_ROM (8 or 16 KiB Arena RO — zero flash wear!) */
     memset(g_io_buf, 0xFF, 4u);
-    if (!cp_arena_upload_chunk(SLOT_CART_ROM, COPROC_BUF_RAW, 0u, 8192u, g_io_buf, 4u, 0u)) return 0u;
+    if (!cp_arena_upload_chunk(SLOT_CART_ROM, COPROC_BUF_RAW, 0u, g_cart_cap, g_io_buf, 4u, 0u)) return 0u;
     return 1u;
 }
 
@@ -670,12 +675,14 @@ static uint8_t cp_reset_aq_cpu(void) {
             mm.r[4u + p].slot_id  = SLOT_RAM_EXP;
             mm.r[4u + p].slot_off = (uint16_t)p * 4096u;
         }
-        /* $E000-$FFFF: 8 KiB Cartridge ROM (when inserted) */
+        /* Cartridge ROM (when inserted): 16K at $C000-$FFFF, 8K at $E000-$FFFF,
+         * 4K at $E000-$EFFF mirrored at $F000-$FFFF (A12 isn't decoded) */
         if (g_has_cart) {
-            for (uint8_t p = 0u; p < 2u; p++) {
-                mm.r[14u + p].kind     = COPROC_MAP_ARENA_RO;
-                mm.r[14u + p].slot_id  = SLOT_CART_ROM;
-                mm.r[14u + p].slot_off = (uint16_t)p * 4096u;
+            uint8_t first = (g_cart_len > 8192u) ? 12u : 14u;
+            for (uint8_t p = first; p < 16u; p++) {
+                mm.r[p].kind     = COPROC_MAP_ARENA_RO;
+                mm.r[p].slot_id  = SLOT_CART_ROM;
+                mm.r[p].slot_off = (g_cart_len <= 4096u) ? 0u : (uint16_t)(p - first) * 4096u;
             }
         }
         if (!cp_send_cmd(COPROC_CMD_CPU_MEM_MAP, &mm, sizeof(mm), COPROC_RSP_ACK)) return 0u;
@@ -722,10 +729,13 @@ static uint8_t cp_reset_aq_cpu(void) {
 static uint8_t uaq_coproc_init(void) {
     /* The shared v2 open resets UART protocol state without dropping Wi-Fi. */
     ucp_boot_pong_t pong;
-    uint8_t opened=ucp_boot_open(UCP_BAUD_895K, 48u, 48u,
+    uint8_t opened=ucp_boot_open(UCP_BAUD_895K, 48u, 64u,
         COPROC_OPEN_FLAG_AUTO_BORROW,&pong);
     if(opened!=UCP_BOOT_OK) {g_init_err=opened;return 0u;}
     if(pong.arena_cap<48UL*1024UL) {g_init_err=UCP_BOOT_ARENA_OOM;return 0u;}
+    /* 16K carts need a 16 KiB cart slot on top of VM data + code + 16K RAM + 8K OS */
+    g_cart_cap = (pong.arena_cap >= (uint32_t)AQ_IO_VM_DATA_BYTES + AQ_IO_VM_CODE_BYTES
+                                    + 16384ul + 8192ul + 16384ul + 64ul) ? 16384u : 8192u;
     ucp_avr_rx_init(&g_rx,g_rx_buf,UAQ_RX_CAP);
 
     SetRenderingParameters(FIRST_RENDER_LINE, 0u);
@@ -773,6 +783,19 @@ static uint32_t rd_le32(const uint8_t *p) { return (uint32_t)rd_le16(p) | ((uint
 static void wr_le16(uint8_t *p, uint16_t v) { p[0] = (uint8_t)(v & 0xFFu); p[1] = (uint8_t)(v >> 8); }
 static void wr_le32(uint8_t *p, uint32_t v) { wr_le16(p, (uint16_t)(v & 0xFFFFu)); wr_le16(p + 2, (uint16_t)(v >> 16)); }
 
+/* A load failed after it started overwriting the running machine (cart slot,
+ * flash, RAM, arena): the old machine must not be resumed, and the SPI mirror
+ * no longer holds the cart that g_cart_size/g_cart_crc32 describe. */
+static void load_failed_cleanup(void) {
+    g_emu_running = 0u;
+    g_machine_lost = 1u;
+    g_cart_size = 0ul;
+    g_cart_crc32 = 0ul;
+}
+
+/* Called before the SPI bank-1 cart mirror is overwritten: stop hosting the old cart. */
+static void cart_mirror_invalidate(void) { g_cart_size = 0ul; g_cart_crc32 = 0ul; }
+
 static uint8_t load_basic_only(void) {
     if (!g_cp_ready) return 0u;
     WaitVsync(1u);
@@ -780,7 +803,8 @@ static uint8_t load_basic_only(void) {
     uos_spi_video_request = 0u; uos_spi_video_active = 0u;
     g_has_cart = 0u; g_cart_size = 0ul; g_cart_crc32 = 0ul;
     uint8_t ok = cp_reset_aq_cpu();
-    if (ok) { strcpy_P(g_cart_name, PSTR("AQ2 BASIC")); g_emu_running = 1u; }
+    if (ok) { strcpy_P(g_cart_name, PSTR("AQ2 BASIC")); g_emu_running = 1u; g_machine_lost = 0u; }
+    else load_failed_cleanup();
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
 }
@@ -792,26 +816,37 @@ static uint8_t load_file_from_spiram(uint32_t fsize, uint32_t fcrc, const char *
     uos_spi_video_request = 0u; uos_spi_video_active = 0u;
     uint8_t ok = 0u;
 
-    uint32_t lim = (fsize > 8192ul) ? 8192ul : fsize;
-    for (uint32_t off = 0ul; off < 8192ul; off += 256ul) {
-        if (off < lim) {
-            uint16_t avail = (lim - off > 256ul) ? 256u : (uint16_t)(lim - off);
+    /* Image layout: over 8K = a 16K cart (file offset 0 at $C000, header at $2000 = $E000),
+     * else 8K at $E000 (a 4K image is mirrored by the memory map). Pad with $FF. */
+    uint16_t img = (fsize > 8192ul) ? 16384u : ((fsize > 4096ul) ? 8192u : 4096u);
+    if (img > g_cart_cap) goto done; /* arena too small for a 16K cart */
+    for (uint32_t off = 0ul; off < (uint32_t)img; off += 256ul) {
+        if (off < fsize) {
+            uint16_t avail = (fsize - off > 256ul) ? 256u : (uint16_t)(fsize - off);
             UosSpiRead(1u, (uint16_t)off, g_io_buf, avail);
             if (avail < 256u) memset(g_io_buf + avail, 0xFF, (size_t)(256u - avail));
         } else {
             memset(g_io_buf, 0xFF, 256u);
         }
-        if (!cp_arena_upload_chunk(SLOT_CART_ROM, COPROC_BUF_RAW, (uint16_t)off, 8192u, g_io_buf, 256u, 0u)) goto done;
+        if (!cp_arena_upload_chunk(SLOT_CART_ROM, COPROC_BUF_RAW, (uint16_t)off, g_cart_cap, g_io_buf, 256u, 0u)) goto done;
+    }
+    /* Fresh, unscrambled image: tell the VM (key 0, image length) before the reset */
+    {
+        uint8_t cfg[4] = { 0u, (uint8_t)(img & 0xFFu), (uint8_t)(img >> 8), 0u };
+        if (!cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW, (uint16_t)AQ_IO_VM_cart_cfg,
+                                   AQ_IO_VM_DATA_BYTES, cfg, 4u, 0u)) goto done;
     }
 
+    g_cart_len = img;
     g_has_cart = 1u;
     if (cp_reset_aq_cpu()) {
         strncpy(g_cart_name, fname, 12); g_cart_name[12] = '\0';
         g_cart_size = fsize; g_cart_crc32 = fcrc;
-        g_emu_running = 1u; ok = 1u;
+        g_emu_running = 1u; g_machine_lost = 0u; ok = 1u;
     }
 
 done:
+    if (!ok) load_failed_cleanup(); /* the cart slot is rewritten from the first chunk */
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
 }
@@ -823,6 +858,7 @@ static uint8_t load_builtin_cart(uint8_t which) {
     else                  { src = aq_rom_snafu;   slen = AQ_SNAFU_LEN;   strcpy_P(name, PSTR("SNAFU.BIN")); }
 
     uint32_t crc = 0xFFFFFFFFul;
+    cart_mirror_invalidate();
     for (uint16_t off = 0u; off < 4096u; off += 256u) {
         if (off < slen) {
             uint16_t avail = (slen - off > 256u) ? 256u : (uint16_t)(slen - off);
@@ -842,14 +878,16 @@ static uint8_t load_file_from_sd(const char *fname) {
     if (sd_open_safe(fname) != FR_OK) return 0u;
     if (g_fs.fsize < 32ul || g_fs.fsize > UAQ_FILE_MAX) return 0u;
     UINT br = 0u; uint32_t total = 0ul, crc = 0xFFFFFFFFul;
-    while (total < UAQ_FILE_MAX) {
+    uint32_t fsize = g_fs.fsize;
+    cart_mirror_invalidate();
+    while (total < fsize) {
         if (sd_read_safe(g_io_buf, 256u, &br) != FR_OK || br == 0u) break;
-        if (total + br > UAQ_FILE_MAX) br = (UINT)(UAQ_FILE_MAX - total);
+        if (total + br > fsize) br = (UINT)(fsize - total);
         UosSpiWrite(1u, (uint16_t)total, g_io_buf, (uint16_t)br);
         crc = crc32_update(crc, g_io_buf, (uint16_t)br);
         total += br;
     }
-    if (total < 32ul) return 0u;
+    if (total != fsize) return 0u; /* short read: don't boot a truncated image */
     return load_file_from_spiram(total, ~crc, fname);
 }
 
@@ -984,7 +1022,7 @@ static uint8_t emunet_fetch_roms(void) {
     g_pub_count = 0u; uint8_t start = 0u;
     while (g_pub_count < UAQ_MAX_PUB) {
         uint8_t req[2] = { EN_C_LIST_ROMS, start }; (void)emunet_send(req, 2u);
-        uint8_t got = 0u, total = 0u;
+        uint8_t got = 0u, total = 0u, page_cnt = 0u;
         for (uint8_t f = 0u; f < 90u && !got; f++) {
             WaitVsync(1u); UosAudioService();
             coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
@@ -997,11 +1035,11 @@ static uint8_t emunet_fetch_roms(void) {
                         memcpy(e->name, d + pos + 9u, 12u); e->name[12] = '\0';
                         pos = (uint16_t)(pos + 21u);
                     }
-                    start = (uint8_t)(start + cnt); got = 1u; break;
+                    start = (uint8_t)(start + cnt); got = 1u; page_cnt = cnt; break;
                 }
             }
         }
-        if (!got || start >= total || start == 0u) break;
+        if (!got || page_cnt == 0u || start >= total) break; /* cnt==0 page: no progress, stop */
     }
     if (g_pub_sel >= g_pub_count) g_pub_sel = 0u;
     return 1u;
@@ -1065,6 +1103,7 @@ static uint8_t emunet_download_public_rom(uint8_t list_pos) {
                     d[1] == rom->idx && rd_le32(d + 2u) == off) {
                     uint16_t n = (uint16_t)(dl - 6u);
                     if (off + n > rom->size) n = (uint16_t)(rom->size - off);
+                    cart_mirror_invalidate(); /* staged mirror is being overwritten */
                     UosSpiWrite(1u, (uint16_t)off, d + 6u, n);
                     crc = crc32_update(crc, d + 6u, n);
                     off += n; got = 1u; retries = 0u; break;
@@ -1077,6 +1116,19 @@ static uint8_t emunet_download_public_rom(uint8_t list_pos) {
     return load_file_from_spiram(rom->size, rom->crc32, rom->name);
 }
 
+/* Lead step 0 carries each peer's machine config instead of a pad state; both
+ * peers compare the pair at step 0 and leave on a mismatch (no server change). */
+#define NET_CFG_MARK 0xA000u
+static uint16_t net_cfg_tag(void) { return (uint16_t)(NET_CFG_MARK | (g_has_sd_os ? 1u : 0u)); }
+
+static void net_cfg_mismatch(void) {
+    emunet_leave_room();
+    fb_fill_rows(0u, 192u, 0u);
+    fb_draw_text_row(80u, 8u, PSTR("PEER HAS OTHER OS"), COL_RED, COL_BLACK, 1u, 1u);
+    fb_draw_text_row(98u, 8u, PSTR("(AQ2.ROM ON SD?)"), COL_LGREY, COL_BLACK, 1u, 1u);
+    WaitVsync(120u);
+}
+
 static void net_begin_match(uint8_t seat) {
     g_net_seat = seat; g_net_state = NET_PLAYING;
     g_net_exec_step = 0u; g_net_send_step = 0u; g_net_subframe = 0u;
@@ -1086,7 +1138,7 @@ static void net_begin_match(uint8_t seat) {
     (void)cp_reset_aq_cpu();
     for (uint8_t i = 0u; i < NET_LEAD_STEPS; i++) {
         uint8_t pkt[5] = { EN_C_INPUT };
-        wr_le16(pkt + 1u, g_net_send_step++); wr_le16(pkt + 3u, 0u);
+        wr_le16(pkt + 1u, g_net_send_step++); wr_le16(pkt + 3u, (i == 0u) ? net_cfg_tag() : 0u);
         (void)emunet_send(pkt, sizeof(pkt));
     }
     g_emu_running = 1u;
@@ -1183,6 +1235,7 @@ static uint8_t emunet_join_room(uint8_t list_pos) {
                 if (d[0] == EN_S_ROM_CHUNK && dl > 5u && rd_le32(d + 1u) == off) {
                     uint16_t n = (uint16_t)(dl - 5u);
                     if (off + n > rsize) n = (uint16_t)(rsize - off);
+                    cart_mirror_invalidate(); /* staged mirror is being overwritten */
                     UosSpiWrite(1u, (uint16_t)off, d + 5u, n);
                     crc = crc32_update(crc, d + 5u, n); off += n;
                     draw_progress_bar(98u, off, rsize);
@@ -1416,13 +1469,10 @@ static void run_sd_browser(void) {
             }
         }
 
-        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running) {
+        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running && !g_machine_lost) {
             g_emu_running = 1u;
             fb_fill_rows(0u, 192u, 0u); fb_draw_hud_bar();
-            uint8_t cfg = 1u;
-            (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW,
-                                        (uint16_t)(AQ_IO_VM_host_io + 10u),
-                                        AQ_IO_VM_DATA_BYTES, &cfg, 1u, 1u);
+            g_force_redraw = 1u; /* sent with the next host_io upload, right before a CPU step */
             memset(g_dirty_strips, 0xFF, sizeof(g_dirty_strips));
             g_prev_joy0 = ReadJoypad(0); return;
         }
@@ -1446,7 +1496,8 @@ static uint8_t encode_aq_pad(uint16_t j) {
 
 static void encode_aq_host_io(uint16_t j0, uint16_t j1, uint8_t out[16]) {
     memset(out, 0xFF, 10u);
-    out[10] = 0u; out[11] = g_kb_ascii; out[12] = g_kb_ascii_seq;
+    out[10] = g_force_redraw ? 1u : 0u; out[11] = g_kb_ascii; out[12] = g_kb_ascii_seq;
+    if (g_net_state == NET_PLAYING) out[11] = 0u; /* PS/2 typing is local-only: never feed it to a netplay guest */
     out[13] = 0u; out[14] = 0u; out[15] = 0u;
     if (g_net_state != NET_PLAYING) memcpy(out, g_kb_cols, 8u);
     out[8] = encode_aq_pad(j0);
@@ -1587,13 +1638,20 @@ int main(void) {
                     if (++resend_cnt >= 15u) {
                         resend_cnt = 0u;
                         uint8_t rp[5] = { EN_C_INPUT };
-                        wr_le16(rp + 1u, g_net_exec_step); wr_le16(rp + 3u, g_net_accum_j);
+                        wr_le16(rp + 1u, g_net_exec_step);
+                        wr_le16(rp + 3u, (g_net_exec_step == 0u) ? net_cfg_tag() : g_net_accum_j);
                         (void)emunet_send(rp, 5u);
                     }
                     if (++wait_frames >= 600u) { emunet_leave_room(); run_sd_browser(); goto next_frame; }
                 }
                 g_net_p1_j = g_net_ring[slot].p1; g_net_p2_j = g_net_ring[slot].p2;
-                g_net_ring[slot].valid = 0u; g_net_exec_step++;
+                g_net_ring[slot].valid = 0u;
+                if (g_net_exec_step == 0u) { /* config handshake step, not a pad state */
+                    uint8_t same = (g_net_p1_j == g_net_p2_j) ? 1u : 0u;
+                    g_net_p1_j = 0u; g_net_p2_j = 0u;
+                    if (!same) { net_cfg_mismatch(); run_sd_browser(); goto next_frame; }
+                }
+                g_net_exec_step++;
                 uint8_t pkt[5] = { EN_C_INPUT };
                 wr_le16(pkt + 1u, g_net_send_step++); wr_le16(pkt + 3u, g_net_accum_j);
                 (void)emunet_send(pkt, 5u); g_net_accum_j = 0u;
@@ -1606,6 +1664,7 @@ int main(void) {
         encode_aq_host_io(j0, j1, hio);
         (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW, AQ_IO_VM_host_io,
                                     AQ_IO_VM_DATA_BYTES, hio, 13u, 1u);
+        g_force_redraw = 0u; /* the CPU step below consumes it */
 
         memset(g_dirty_strips, 0xFF, sizeof(g_dirty_strips));
         aq_pull_video_strips();

@@ -1,17 +1,20 @@
 /*
- * pce_io_vm.c — NEC PC Engine / TurboGrafx-16 (1987) HuC6270 VDC + HuC6260 VCE + HuC6280 PSG VM
+ * pce_io_vm.c — PC Engine-style HuC6270 VDC + HuC6260 VCE + PSG subset, as an IO-hook VM
  *
- * 100% client-side on generic UzeNet Coprocessor primitives (ZERO firmware or WASM changes!):
- *   - COPROC_CPU_6502 (HuC6280-compatible 6502 core, 8 KiB Work RAM @ $0000-$1FFF, 16 KiB ROM @ $C000-$FFFF)
+ * Client-side on generic UzeNet Coprocessor primitives (no firmware changes):
+ *   - COPROC_CPU_6502: the firmware's NMOS 6502 core, NOT a HuC6280 (no MPR banking, no
+ *     HuC6280/65C02 opcodes, 6502 vector layout), 8 KiB Work RAM @ $0000-$1FFF, ROM @ $C000-$FFFF
+ *     (or $8000-$FFFF for 32K images). Only programs written for this map run (the built-ins).
  *   - COPROC_CMD_CPU_IO_HOOK (COPROC_IO_HOOK_VM trapping $2000-$3FFF):
- *       * $2000-$2003: HuC6270 VDC (MAWR/MARR/VWR 4-bitplane BG tiles & 16x16 sprites,
- *                      32x32 BAT tilemap, 64-sprite SATB with H-flip & priority, BXR/BYR smooth scroll,
- *                      RCR split-screen HUD scrolling, VBlank IRQ1)
- *       * $2400-$2405: HuC6260 VCE (9-bit GRB333 512-color palette -> vivid 16-color TG-16 master palette)
- *       * $2800-$2809: HuC6280 6-channel 5-bit Wavetable & Noise PSG -> 4 generic APU voices @ 15,734 Hz
- *       * $2C00-$2C01: HuC6280 Programmable Timer
- *       * $3000      : TurboPad I/O Port (authentic 4-bit CLR/SEL muxed D-Pad + I/II/SELECT/RUN)
- *       * $3402-$3403: HuC6280 IRQ Mask & Status
+ *       * $2000-$2003: HuC6270 VDC subset: 32x32 BAT, 64 BG tiles decoded from VRAM $1000-$13FF,
+ *                      20 16x16 sprite patterns from VRAM $2000-$24FF, 64 SATB sprites from VRAM
+ *                      $3E00 (palette, H/V flip, CGX/CGY sizes; no SPBG priority), BAT palettes,
+ *                      BXR/BYR scroll, static RCR split, VBlank IRQ1, SATB DMA status/IRQ
+ *       * $2400-$2405: HuC6260 VCE (9-bit GRB333 512-entry palette -> nearest of 16 master colours)
+ *       * $2800-$2809: 6-channel PSG -> 4 generic APU voices @ 15,734 Hz (no DDA)
+ *       * $2C00-$2C01: Timer, clocked from the CPU cycle count
+ *       * $3000      : 4-bit CLR/SEL muxed pad port (TurboTap pads 1-2)
+ *       * $3402-$3403: IRQ mask & status
  */
 #include "vmcc.h"
 
@@ -30,6 +33,17 @@ typedef int            int32_t;
 #define FB_OP_CLEAR    0x01
 #define FB_OP_RECT     0x02
 #define FB_OP_SPRITE   0x05
+#define FB_OP_BILLBOARD 0x12  /* used for sprites: per-draw palette via LIGHT tables, H/V flip */
+#define FB_OP_PAL_REMAP 0x13  /* used for BG palettes: remap raw 0..15 tile pixels per run */
+#define FB_OP_LIGHT_TABLE 0x19
+#define BB_FLAG_KEY    0x01
+#define BB_FLAG_FLIPX  0x02
+#define BB_FLAG_FLIPY  0x04
+#define BB_FLAG_LIGHT  0x40
+
+/* Arena slot holding 16 x 256 B light tables, one per sprite palette (only bytes 0..15 of
+ * each are used). main.c allocates it; the VM fills it from spr_lut[] with __slot_copy. */
+#define SLOT_SPR_LUT   3
 
 /* Generic APU opcodes */
 #define APU_W_TRIGGER  0x01
@@ -40,7 +54,7 @@ typedef int            int32_t;
 #define APU_SRC_LFSR   3
 #define APU_GATE_ON    1
 #define APU_P_DUTY     1
-#define APU_P_LFSR_LO  4
+#define APU_P_LFSR_LO  7  /* COPROC_APU_P_LFSR_TAP_LO (4 is P_VOL) */
 #define APU_P_LFSR_W   6
 
 /* IO_HOOK_VM op kinds */
@@ -49,8 +63,14 @@ typedef int            int32_t;
 #define KIND_TICK      2
 #define KIND_INIT      3
 
-/* 60 Hz NTSC frame budget (~32,000 cycles/frame = smooth 60 FPS on AVR + Web!) */
+/* 32,000 6502 cycles per 60 Hz frame (about 1.92 MHz; a real PC Engine runs 7.16 MHz) */
 #define PCE_FRAME_CYC  32000u
+
+/* Timer: one count per 1024 cycles of the 7,159,090 Hz HuC6280 clock (6.99 kHz). A real
+ * frame is 7,159,090 / 60 = 119,318 cycles and this core's frame is PCE_FRAME_CYC = 32,000,
+ * so one count is 1024 * 32000 / 119318 = 274.6 core cycles: 275 is used (0.15% slow).
+ * The period is (reload + 1) counts, about 116 counts per frame. */
+#define PCE_TMR_CYC    275u
 
 /* MUST be first global (offset 4 in SLOT_VM_DATA): 8 KiB PCE Work RAM ($0000-$1FFF) */
 uint8_t pce_wram[8192];
@@ -86,10 +106,15 @@ uint16_t satb[256];        /* 64 x 4-word SATB OAM  (VRAM $3E00-$3EFF) */
 uint32_t cmd_words[90];
 #define cmd_buf ((uint8_t *)cmd_words)
 
+/* One BG row's command lists, with the constant fields filled in once at INIT:
+ * 21 FB_OP_SPRITE records (8 words) and 21 FB_OP_PAL_REMAP records (7 words). */
+uint16_t bg_cmd[168];
+uint16_t rm_cmd[147];
+
 /* HuC6270 VDC state */
 uint8_t  vdc_ar;
 uint8_t  vdc_lo;
-uint8_t  vdc_status;       /* b5=VBlank, b4=DMA, b2=RCR */
+uint8_t  vdc_status;       /* b5=VD vblank, b3=DS SATB DMA end (RR/DV/CR/OR never set) */
 uint16_t vdc_mawr;
 uint16_t vdc_marr;
 uint16_t vdc_cr;
@@ -98,12 +123,16 @@ uint16_t vdc_bxr;
 uint16_t vdc_byr;
 uint16_t vdc_mwr;
 uint8_t  vdc_polls;
+uint8_t  vdc_dcr;          /* R$0F DMA control: b0 = SATB-DMA-end IRQ, b4 = SATB DMA every vblank */
+uint8_t  satb_dma_pend;    /* DVSSR written: the SATB transfer ends at the next vblank */
 
 /* HuC6260 VCE state (9-bit GRB333 -> 16-color TG-16 master palette) */
 uint16_t vce_cta;
 uint8_t  vce_lo;
 uint8_t  vce_bg_col;       /* Mapped backdrop color (VCE entry 0) */
-uint8_t  vce_pal[32];      /* Entry 0..15 BG, 16..31 SPR (defaults to identity 0..15) */
+uint8_t  bg_lut[256];      /* VCE $000-$0FF -> master colour; [p*16+0] always = backdrop (PAL_REMAP LUTs) */
+uint8_t  spr_lut[256];     /* VCE $100-$1FF -> master colour, copied to SLOT_SPR_LUT when dirty */
+uint16_t spr_dirty;        /* b<p> = sprite palette p changed since the last copy */
 
 /* HuC6280 6-channel PSG state */
 uint8_t  psg_sel;
@@ -122,7 +151,10 @@ uint8_t  apu_is_lfsr;
 uint8_t  tmr_reload;
 uint8_t  tmr_cnt;
 uint8_t  tmr_en;
+uint32_t tmr_irq_cyc;      /* core cycle of the next underflow while tmr_en */
 uint8_t  joy_latch;        /* b0=SEL (1=dirs, 0=btns), b1=CLR */
+uint8_t  tap_idx;          /* TurboTap pad 0..4 (0 = P1 host_io[0..1], 1 = P2 host_io[2..3]) */
+uint8_t  tap_armed;        /* set by a CLR write: only then does SEL 0->1 step to the next pad */
 uint8_t  irq_mask;         /* b2=TIQ, b1=IRQ1(VDC), b0=IRQ2 (1=disabled!) */
 uint8_t  irq_pend;         /* b2=TIQ, b1=IRQ1, b0=IRQ2 (1=pending) */
 uint32_t next_tick_cyc;
@@ -178,15 +210,21 @@ static void psg_sync_voice(uint8_t v) {
     }
     uint8_t ctrl = psg_ctrl[ch];
     uint8_t vol5 = (uint8_t)(ctrl & 0x1Fu);
-    if ((ctrl & 0x80u) == 0u || vol5 == 0u) {
+    /* Mono output: a channel's level is the louder side of its balance (and of the global one) */
+    uint8_t cb = (uint8_t)(psg_bal[ch] >> 4), cbr = (uint8_t)(psg_bal[ch] & 15u);
+    uint8_t gb = (uint8_t)(psg_gbal >> 4),    gbr = (uint8_t)(psg_gbal & 15u);
+    if (cbr > cb) cb = cbr;
+    if (gbr > gb) gb = gbr;
+    if ((ctrl & 0x80u) == 0u || vol5 == 0u || cb == 0u || gb == 0u) {
         cmd_buf[0] = APU_W_VOL_PAN; cmd_buf[1] = v; cmd_buf[2] = 0u; cmd_buf[3] = 0u;
         __apu_write(cmd_buf, 4);
         return;
     }
 
     uint8_t is_noise = (uint8_t)((ch >= 4u) && ((psg_noise[ch] & 0x80u) != 0u));
-    uint8_t v8 = (uint8_t)(vol5 * 7u);
-    if (v8 > 220u) v8 = 220u;
+    uint16_t v16 = (uint16_t)(((uint16_t)vol5 * 7u * (uint16_t)cb * (uint16_t)gb) / 225u);
+    uint8_t v8 = (uint8_t)((v16 > 220u) ? 220u : v16);
+    if (v8 == 0u) v8 = 1u;
     uint32_t hz;
     if (is_noise) {
         uint8_t nf = (uint8_t)(psg_noise[ch] & 0x1Fu);
@@ -194,7 +232,7 @@ static void psg_sync_voice(uint8_t v) {
         hz = 55000u / (div + 4u);
     } else {
         uint16_t per = (uint16_t)(psg_freq[ch] & 0x0FFFu);
-        if (per == 0u) per = 1u;
+        if (per == 0u) per = 4096u; /* a period of 0 counts as 4096 */
         hz = 111860u / (uint32_t)per;
     }
     if (hz < 40u) hz = 40u;
@@ -288,17 +326,67 @@ static void vdc_vram_write(uint16_t addr, uint16_t w) {
 }
 
 /* =========================================================================
- * Blazing-Fast Batched HuC6270 Frame Renderer (160x192 16-Color + RCR Split!)
- *   - Uses batched FB_OP_SPRITE rows (~10-16K VM fuel total, < 25% of 65K cap!)
- *   - Supports smooth pixel BXR/BYR hardware scrolling + optional fixed RCR HUD!
+ * HuC6270 Frame Renderer (160x192, 16 master colours, static RCR split)
+ *   BG: tiles are drawn as raw 0..15 pixels with batched FB_OP_SPRITE, then each row
+ *   is remapped through its BAT palette with one FB_OP_PAL_REMAP per run of equal
+ *   palettes (BG pixel 0 maps to the backdrop in every palette).
+ *   Sprites: FB_OP_BILLBOARD_Z at 1:1 with a LIGHT table per sprite palette.
+ *   Cost: a full BG with 64 sprites is about 125K VM steps (the hook allows 4 x 65,535).
  * ========================================================================= */
+
+/* Draw one BG row: ncols BAT entries of map row row_off from column tx0 (wrapping at 32)
+ * at screen x = px0 + 8 * tx, y = py. Tiles go down as raw 0..15 pixels, then each run of
+ * columns sharing a BAT palette is remapped through bg_lut (undrawn columns join a run).
+ *   Tile numbers: 256..319 are VRAM $1000-$13FF, the only tile area decoded. The built-ins
+ *   number those same tiles 1..63 (on hardware that would point into the BAT itself), so
+ *   1..63 are aliases and tile 0 is their blank tile. Other tiles aren't drawn. */
+static void bg_row(uint16_t row_off, int tx0, int ncols, int px0, int py) {
+    uint16_t tbase = (uint16_t)((uint32_t)&tile_gfx[0]);
+    uint16_t lbase = (uint16_t)((uint32_t)&bg_lut[0]);
+    uint16_t *rp = bg_cmd;
+    uint16_t *mp = rm_cmd;
+    uint16_t cnt = 0u, nrun = 0u;
+    uint8_t cur = 0xFFu;
+    int run0 = 0;
+    int tx;
+    for (tx = 0; tx < ncols; tx++) {
+        uint16_t ent = bat[row_off | (uint16_t)((tx0 + tx) & 31)];
+        uint16_t n = (uint16_t)(ent & 0x0FFFu);
+        if (n >= 256u) { n = (uint16_t)(n - 256u); if (n >= 64u) continue; }
+        else if (n == 0u || n >= 64u) continue;
+        uint8_t pal = (uint8_t)(ent >> 12);
+        if (pal != cur) {
+            if (cur != 0xFFu) {
+                mp[1] = (uint16_t)(lbase + ((uint16_t)cur << 4));
+                mp[3] = (uint16_t)(px0 + (run0 << 3));
+                mp[4] = (uint16_t)py;
+                mp[5] = (uint16_t)((tx - run0) << 3);
+                mp += 7; nrun++;
+                run0 = tx;
+            }
+            cur = pal;
+        }
+        rp[2] = (uint16_t)(px0 + (tx << 3));
+        rp[3] = (uint16_t)py;
+        rp[6] = (uint16_t)(tbase + (n << 6));
+        rp += 8; cnt++;
+    }
+    if (cur == 0xFFu) cur = 0u;
+    mp[1] = (uint16_t)(lbase + ((uint16_t)cur << 4));
+    mp[3] = (uint16_t)(px0 + (run0 << 3));
+    mp[4] = (uint16_t)py;
+    mp[5] = (uint16_t)((ncols - run0) << 3);
+    nrun++;
+    if (cnt > 0u) __fb_draw(bg_cmd, (uint16_t)(cnt << 4));
+    __fb_draw(rm_cmd, (uint16_t)(nrun * 14u));
+}
+
 static void render_vdc_frame(void) {
-    /* 1. Clear framebuffer to VCE backdrop color (entry 0) */
+    /* 1. Clear: raw 0 under the BG (remapped to the backdrop), else the backdrop itself */
     cmd_buf[0] = FB_OP_CLEAR;
-    cmd_buf[1] = vce_bg_col;
+    cmd_buf[1] = (vdc_cr & 0x0080u) ? 0u : vce_bg_col;
     __fb_draw(cmd_buf, 2);
 
-    uint16_t tile_base_off = (uint16_t)((uint32_t)&tile_gfx[0]);
     uint16_t spr_base_off  = (uint16_t)((uint32_t)&spr_gfx[0]);
 
     /* 2. Background 32x32 BAT Tilemap ($0000-$03FF) with RCR split + smooth BXR/BYR! */
@@ -322,101 +410,95 @@ static void render_vdc_frame(void) {
         for (ty = split_rows; ty < nrows; ty++) {
             int map_y = ((ty * 8 + byr) >> 3) & 31;
             if (split_rows > 0 && map_y < split_rows) map_y += 16; /* Never scroll fixed HUD rows into playfield! */
-            int py = ty * 8 - sy0;
-            uint16_t row_off = (uint16_t)(map_y << 5);
-            uint8_t *cp = cmd_buf;
-            uint16_t cnt = 0u;
-            int tx;
-            for (tx = 0; tx < ncols; tx++) {
-                uint16_t ent = bat[row_off | (uint16_t)((tx_start + tx) & 31)];
-                uint8_t tid = (uint8_t)(ent & 63u);
-                if (tid == 0u) continue;
-                int px = tx * 8 - sx0;
-                cp[0] = FB_OP_SPRITE;
-                cp[1] = SLOT_VM_DATA;
-                cp[2] = 0x01u;
-                cp[3] = 0u;
-                wr16(&cp[4],  (uint16_t)px);
-                wr16(&cp[6],  (uint16_t)py);
-                wr16(&cp[8],  8u);
-                wr16(&cp[10], 8u);
-                wr16(&cp[12], (uint16_t)(tile_base_off + ((uint16_t)tid << 6)));
-                wr16(&cp[14], 8u);
-                cp += 16;
-                cnt++;
-            }
-            if (cnt > 0u) __fb_draw(cmd_buf, (uint16_t)(cnt << 4));
+            bg_row((uint16_t)(map_y << 5), tx_start, ncols, -sx0, ty * 8 - sy0);
         }
 
         /* 2b. Fixed RCR HUD rows (0 .. split_rows-1) drawn on top with opaque backdrop bar! */
         if (split_rows > 0) {
             cmd_buf[0] = FB_OP_RECT;
-            cmd_buf[1] = vce_bg_col;
+            cmd_buf[1] = 0u; /* raw 0: remapped to the backdrop by bg_row */
             wr16(&cmd_buf[2], 0u); wr16(&cmd_buf[4], 0u);
             wr16(&cmd_buf[6], 160u); wr16(&cmd_buf[8], (uint16_t)(split_rows * 8));
             __fb_draw(cmd_buf, 10);
-            for (ty = 0; ty < split_rows; ty++) {
-                uint16_t row_off = (uint16_t)(ty << 5);
-                uint8_t *cp = cmd_buf;
-                uint16_t cnt = 0u;
-                int tx;
-                for (tx = 0; tx < 20; tx++) {
-                    uint16_t ent = bat[row_off | (uint16_t)tx];
-                    uint8_t tid = (uint8_t)(ent & 63u);
-                    if (tid == 0u) continue;
-                    cp[0] = FB_OP_SPRITE;
-                    cp[1] = SLOT_VM_DATA;
-                    cp[2] = 0x01u;
-                    cp[3] = 0u;
-                    wr16(&cp[4],  (uint16_t)(tx * 8));
-                    wr16(&cp[6],  (uint16_t)(ty * 8));
-                    wr16(&cp[8],  8u);
-                    wr16(&cp[10], 8u);
-                    wr16(&cp[12], (uint16_t)(tile_base_off + ((uint16_t)tid << 6)));
-                    wr16(&cp[14], 8u);
-                    cp += 16;
-                    cnt++;
-                }
-                if (cnt > 0u) __fb_draw(cmd_buf, (uint16_t)(cnt << 4));
-            }
+            for (ty = 0; ty < split_rows; ty++) bg_row((uint16_t)(ty << 5), 0, 20, 0, ty * 8);
         }
     }
 
-    /* 3. Hardware 16x16 4bpp Sprites from HuC6270 SATB (up to 64 sprites, back-to-front!) */
+    /* 3. SATB sprites, entry 63 first so entry 0 ends on top. Each entry is 1x1..2x4
+     *    16x16 cells (CGX/CGY); SPBG (behind-BG) priority is not emulated. */
     if (vdc_cr & 0x0040u) {
+        uint16_t lut_base = (uint16_t)((uint32_t)&spr_lut[0]);
+        uint8_t p;
+        for (p = 0u; p < 16u; p++) {
+            if (spr_dirty & (uint16_t)(1u << p))
+                __slot_copy(SLOT_SPR_LUT, (uint16_t)p << 8, 0xFF, lut_base + ((uint16_t)p << 4), 16);
+        }
+        spr_dirty = 0u;
+        cmd_buf[0] = FB_OP_LIGHT_TABLE; cmd_buf[1] = SLOT_SPR_LUT; cmd_buf[2] = 16u; cmd_buf[3] = 0u;
+        __fb_draw(cmd_buf, 4);
+
         uint8_t *cp = cmd_buf;
         uint16_t cnt = 0u;
         int s;
-        for (s = 31; s >= 0; s--) {
+        for (s = 63; s >= 0; s--) {
             uint16_t base = (uint16_t)(s << 2);
+            uint16_t flg_w = satb[base + 3u];
+            int wc = (flg_w & 0x0100u) ? 2 : 1;
+            uint8_t cgy = (uint8_t)((flg_w >> 12) & 3u);
+            int hc = (cgy == 0u) ? 1 : ((cgy == 1u) ? 2 : 4);
             int sy = (int)(satb[base] & 0x03FFu) - 64;
             int sx = (int)(satb[base + 1u] & 0x03FFu) - 32;
-            if (sy <= -16 || sy >= 192 || sx <= -16 || sx >= 160) continue;
-            uint16_t pat_w = satb[base + 2u];
-            uint16_t flg_w = satb[base + 3u];
-            uint8_t  sid   = (uint8_t)((pat_w >> 1) & 31u);
-            if (sid >= 20u) continue;
-            uint8_t sflags = (uint8_t)(0x01u | ((flg_w & 0x0800u) ? 0x02u : 0x00u)); /* Trans + H-flip */
-            cp[0] = FB_OP_SPRITE;
-            cp[1] = SLOT_VM_DATA;
-            cp[2] = sflags;
-            cp[3] = 0u;
-            wr16(&cp[4],  (uint16_t)sx);
-            wr16(&cp[6],  (uint16_t)sy);
-            wr16(&cp[8],  16u);
-            wr16(&cp[10], 16u);
-            wr16(&cp[12], (uint16_t)(spr_base_off + ((uint16_t)sid << 8)));
-            wr16(&cp[14], 16u);
-            cp += 16;
-            cnt++;
-            if (cnt == 20u) {
-                __fb_draw(cmd_buf, (uint16_t)(cnt << 4));
-                cp = cmd_buf;
-                cnt = 0u;
+            if (sy <= -(hc << 4) || sy >= 192 || sx <= -(wc << 4) || sx >= 160) continue;
+            /* VRAM $2000 is pattern 128; the built-ins number their patterns from 0 */
+            uint16_t pat = (uint16_t)((satb[base + 2u] >> 1) & 0x03FFu);
+            if (pat >= 128u) pat = (uint16_t)(pat - 128u);
+            pat &= (uint16_t)~((uint16_t)(wc - 1) | ((uint16_t)(hc - 1) << 1));
+            uint8_t hf = (flg_w & 0x0800u) ? 1u : 0u;
+            uint8_t vf = (flg_w & 0x8000u) ? 1u : 0u;
+            uint8_t fl = (uint8_t)(BB_FLAG_KEY | BB_FLAG_LIGHT | (hf ? BB_FLAG_FLIPX : 0u) | (vf ? BB_FLAG_FLIPY : 0u));
+            uint8_t pal = (uint8_t)(flg_w & 15u);
+            int cy, cx;
+            for (cy = 0; cy < hc; cy++) {
+                for (cx = 0; cx < wc; cx++) {
+                    uint16_t sid = (uint16_t)(pat | (uint16_t)cx | ((uint16_t)cy << 1));
+                    if (sid >= 20u) continue;
+                    uint16_t *wp = (uint16_t *)cp;
+                    wp[0]  = (uint16_t)(FB_OP_BILLBOARD | (SLOT_VM_DATA << 8));
+                    wp[1]  = (uint16_t)(spr_base_off + (sid << 8)); /* src_offset */
+                    wp[2]  = 16u; wp[3] = 16u; wp[4] = 16u;         /* src_w, src_h, stride */
+                    wp[5]  = (uint16_t)(sx + ((hf ? (wc - 1 - cx) : cx) << 4));
+                    wp[6]  = (uint16_t)(sy + ((vf ? (hc - 1 - cy) : cy) << 4));
+                    wp[7]  = 16u; wp[8] = 16u;                      /* dst_w, dst_h (1:1) */
+                    wp[9]  = 0u;                                    /* depth 0, key colour 0 */
+                    wp[10] = (uint16_t)(fl | ((uint16_t)pal << 8)); /* flags, light table = palette */
+                    cp += 22;
+                    cnt++;
+                    if (cnt == 16u) {
+                        __fb_draw(cmd_buf, (uint16_t)(cnt * 22u));
+                        cp = cmd_buf;
+                        cnt = 0u;
+                    }
+                }
             }
         }
-        if (cnt > 0u) __fb_draw(cmd_buf, (uint16_t)(cnt << 4));
+        if (cnt > 0u) __fb_draw(cmd_buf, (uint16_t)(cnt * 22u));
+        cmd_buf[0] = FB_OP_LIGHT_TABLE; cmd_buf[1] = 0xFFu; cmd_buf[2] = 0u; cmd_buf[3] = 0u;
+        __fb_draw(cmd_buf, 4);
     }
+}
+
+/* Timer: raise TIQ for every underflow up to `now` and schedule the next one */
+static void tmr_update(uint32_t now) {
+    if (!tmr_en || (int32_t)(now - tmr_irq_cyc) < 0) return;
+    uint32_t per = ((uint32_t)tmr_reload + 1u) * PCE_TMR_CYC;
+    irq_pend |= 0x04u; /* TIQ */
+    tmr_irq_cyc += per * ((now - tmr_irq_cyc) / per + 1u);
+}
+
+/* Next VM event: the frame tick, or the timer underflow if that comes first */
+static uint32_t next_event(void) {
+    if (tmr_en && (int32_t)(tmr_irq_cyc - next_tick_cyc) < 0) return tmr_irq_cyc;
+    return next_tick_cyc;
 }
 
 static uint8_t irq_ctl_flag(void) {
@@ -433,11 +515,26 @@ int main(void) {
 
     if (kind == KIND_INIT) {
         uint16_t i;
-        for (i = 0u; i < 1024u; i++) bat[i] = 0u;
-        for (i = 0u; i < 256u; i++)  satb[i] = 0u;
-        for (i = 0u; i < 4096u; i++) tile_gfx[i] = 0u;
-        for (i = 0u; i < 5120u; i++) spr_gfx[i] = 0u;
-        for (i = 0u; i < 32u; i++)   vce_pal[i] = (uint8_t)(i & 15u);
+        memset(pce_wram, 0, sizeof(pce_wram)); /* power-on: also keeps pce_wram at data offset 4 */
+        memset(bat, 0, sizeof(bat));
+        memset(satb, 0, sizeof(satb));
+        memset(tile_gfx, 0, sizeof(tile_gfx));
+        memset(spr_gfx, 0, sizeof(spr_gfx));
+        for (i = 0u; i < 256u; i++) {   /* identity palettes until the program writes the VCE */
+            bg_lut[i] = (uint8_t)(i & 15u);
+            spr_lut[i] = (uint8_t)(i & 15u);
+        }
+        spr_dirty = 0xFFFFu;
+        memset(bg_cmd, 0, sizeof(bg_cmd));
+        memset(rm_cmd, 0, sizeof(rm_cmd));
+        for (i = 0u; i < 21u; i++) {
+            uint16_t *r = &bg_cmd[i << 3];
+            uint16_t *m = &rm_cmd[i * 7u];
+            r[0] = (uint16_t)(FB_OP_SPRITE | (SLOT_VM_DATA << 8)); r[1] = 0x0001u; /* transparent */
+            r[4] = 8u; r[5] = 8u; r[7] = 8u;                        /* 8x8, stride 8 */
+            m[0] = (uint16_t)(FB_OP_PAL_REMAP | (SLOT_VM_DATA << 8));
+            m[2] = 16u; m[6] = 8u;                                  /* 16-entry LUT, 8 rows */
+        }
         for (i = 0u; i < 6u; i++) {
             psg_freq[i] = 0u; psg_ctrl[i] = 0u; psg_bal[i] = 0xFFu;
             psg_noise[i] = 0u; psg_widx[i] = 0u; psg_duty[i] = 128u;
@@ -445,12 +542,12 @@ int main(void) {
         vdc_ar = 0u; vdc_lo = 0u; vdc_status = 0u;
         vdc_mawr = 0u; vdc_marr = 0u; vdc_cr = 0u;
         vdc_rcr = 0u; vdc_bxr = 0u; vdc_byr = 0u; vdc_mwr = 0u;
-        vdc_polls = 0u;
+        vdc_polls = 0u; vdc_dcr = 0u; satb_dma_pend = 0u;
         vce_cta = 0u; vce_lo = 0u; vce_bg_col = 0u;
         psg_sel = 0u; psg_gbal = 0xFFu;
         apu_init_mask = 0u; apu_is_lfsr = 0u;
-        tmr_reload = 0u; tmr_cnt = 0u; tmr_en = 0u;
-        joy_latch = 0x01u;
+        tmr_reload = 0u; tmr_cnt = 0u; tmr_en = 0u; tmr_irq_cyc = 0u;
+        joy_latch = 0x01u; tap_idx = 0u; tap_armed = 0u;
         irq_mask = 0x00u; irq_pend = 0u;
         frame_cnt = 0u;
         next_tick_cyc = PCE_FRAME_CYC;
@@ -465,30 +562,33 @@ int main(void) {
         return 0;
     }
 
-    if (kind == KIND_TICK) {
-        /* 60 Hz VBlank Event: render frame, latch VDC VBlank status, fire IRQ1 if enabled! */
-        render_vdc_frame();
-        vdc_status |= 0x20u; /* VBlank flag */
-        vdc_polls = 0u;
-        if (vdc_cr & 0x0008u) {
-            irq_pend |= 0x02u; /* IRQ1 = HuC6270 VDC */
-        }
-        if (tmr_en) {
-            if (tmr_cnt == 0u) {
-                tmr_cnt = tmr_reload;
-                irq_pend |= 0x04u; /* TIQ */
-            } else {
-                tmr_cnt--;
-            }
-        }
-        frame_cnt++;
-        vm_status[0] = (uint8_t)(frame_cnt & 0xFFu);
-        vm_status[1] = (uint8_t)((frame_cnt >> 8) & 0xFFu);
-        vm_status[2] = vdc_status;
-        vm_status[3] = vce_bg_col;
+    tmr_update(mbox.total_cycles);
 
-        next_tick_cyc = mbox.total_cycles + PCE_FRAME_CYC;
-        mbox.next_event_cyc = next_tick_cyc;
+    if (kind == KIND_TICK) {
+        if ((int32_t)(mbox.total_cycles - next_tick_cyc) >= 0) {
+            /* 60 Hz VBlank Event: render frame, latch VDC VBlank status, fire IRQ1 if enabled! */
+            render_vdc_frame();
+            vdc_status |= 0x20u; /* VD: vblank */
+            vdc_polls = 0u;
+            if (vdc_cr & 0x0008u) {
+                irq_pend |= 0x02u; /* IRQ1 = HuC6270 VDC */
+            }
+            /* SATB DMA (requested by a DVSSR write, or every vblank with DCR b4) ends in vblank */
+            if (satb_dma_pend || (vdc_dcr & 0x10u)) {
+                satb_dma_pend = 0u;
+                vdc_status |= 0x08u; /* DS: SATB DMA end */
+                if (vdc_dcr & 0x01u) irq_pend |= 0x02u;
+            }
+            frame_cnt++;
+            vm_status[0] = (uint8_t)(frame_cnt & 0xFFu);
+            vm_status[1] = (uint8_t)((frame_cnt >> 8) & 0xFFu);
+            vm_status[2] = vdc_status;
+            vm_status[3] = vce_bg_col;
+
+            next_tick_cyc += PCE_FRAME_CYC; /* fixed cadence; resync only when a whole frame late */
+            if ((int32_t)(mbox.total_cycles - next_tick_cyc) >= 0) next_tick_cyc = mbox.total_cycles + PCE_FRAME_CYC;
+        }
+        mbox.next_event_cyc = next_event();
         mbox.ctl_flags = irq_ctl_flag();
         return 0;
     }
@@ -538,20 +638,16 @@ int main(void) {
                     uint16_t inc = (inc_sel == 0u) ? 1u : ((inc_sel == 1u) ? 32u : ((inc_sel == 2u) ? 64u : 128u));
                     vdc_mawr = (uint16_t)((vdc_mawr + inc) & 0x3FFFu);
                 } else if (vdc_ar == 0x05u) vdc_cr = w;
+                else if (vdc_ar == 0x0Fu)   vdc_dcr = (uint8_t)(w & 0xFFu);
                 else if (vdc_ar == 0x06u)   vdc_rcr = w;
                 else if (vdc_ar == 0x07u)   vdc_bxr = w;
                 else if (vdc_ar == 0x08u)   vdc_byr = w;
                 else if (vdc_ar == 0x09u)   vdc_mwr = w;
                 else if (vdc_ar == 0x13u) {
-                    /* SATB DMA: if source < $2000 copy 256 words from WRAM; else already in SATB! */
-                    if (w < 0x1E00u) {
-                        uint16_t k;
-                        for (k = 0u; k < 256u; k++) {
-                            uint16_t ba = (uint16_t)((w + (k << 1)) & 0x1FFEu);
-                            satb[k] = (uint16_t)pce_wram[ba] | ((uint16_t)pce_wram[ba + 1u] << 8);
-                        }
-                    }
-                    vdc_status |= 0x10u; /* DMA complete */
+                    /* DVSSR: SATB DMA from VRAM. Only the $3E00-$3EFF window is kept (satb[],
+                     * updated on VRAM writes), so that is the table drawn whatever the source;
+                     * the DS status bit and IRQ come at the next vblank. */
+                    satb_dma_pend = 1u;
                 }
             }
         }
@@ -567,10 +663,20 @@ int main(void) {
             else if (r == 5u) {
                 uint16_t grb = (uint16_t)vce_lo | ((uint16_t)(v & 1u) << 8);
                 uint8_t idx = vce_rgb333_to_idx(grb);
-                if (vce_cta == 0u || vce_cta == 256u) vce_bg_col = idx;
-                if (vce_cta < 16u) vce_pal[vce_cta] = idx;
-                else if (vce_cta >= 256u && vce_cta < 272u) vce_pal[16u + (vce_cta - 256u)] = idx;
-                vce_cta = (uint16_t)((vce_cta + 1u) & 0x01FFu);
+                uint16_t c = vce_cta;
+                if (c == 0u) {
+                    /* $000 is the backdrop, which BG pixel 0 shows in every BG palette */
+                    uint8_t k;
+                    vce_bg_col = idx;
+                    for (k = 0u; k < 16u; k++) bg_lut[(uint16_t)k << 4] = idx;
+                } else if (c < 256u) {
+                    if (c & 15u) bg_lut[c] = idx; /* colour 0 of BG palettes 1-15 is never shown */
+                } else {
+                    /* $100-$1FF: sprite palettes ($100 is sprite colour 0, transparent) */
+                    spr_lut[c - 256u] = idx;
+                    spr_dirty |= (uint16_t)(1u << ((c - 256u) >> 4));
+                }
+                vce_cta = (uint16_t)((c + 1u) & 0x01FFu);
             }
         }
     } else if (blk == 2u) {
@@ -581,7 +687,11 @@ int main(void) {
         } else {
             uint8_t ch = psg_sel;
             if (r == 0u)      psg_sel = (uint8_t)(v & 7u);
-            else if (r == 1u) psg_gbal = v;
+            else if (r == 1u) {
+                psg_gbal = v;
+                uint8_t vv;
+                for (vv = 0u; vv < 4u; vv++) psg_sync_voice(vv);
+            }
             else if (ch < 6u) {
                 if (r == 2u)      psg_freq[ch] = (uint16_t)((psg_freq[ch] & 0x0F00u) | v);
                 else if (r == 3u) psg_freq[ch] = (uint16_t)((psg_freq[ch] & 0x00FFu) | ((uint16_t)(v & 0x0Fu) << 8));
@@ -607,24 +717,47 @@ int main(void) {
     } else if (blk == 3u) {
         /* $2C00-$2FFF: HuC6280 Programmable Timer */
         uint8_t r = (uint8_t)(addr & 1u);
+        uint32_t now = mbox.total_cycles;
         if (kind == KIND_READ) {
-            mbox.val = (uint8_t)(tmr_cnt & 0x7Fu);
+            if (tmr_en) {
+                uint32_t c = (tmr_irq_cyc - now - 1u) / PCE_TMR_CYC;
+                mbox.val = (uint8_t)((c > (uint32_t)tmr_reload) ? tmr_reload : c);
+            } else {
+                mbox.val = (uint8_t)(tmr_cnt & 0x7Fu);
+            }
         } else {
             if (r == 0u) tmr_reload = (uint8_t)(v & 0x7Fu);
-            else {
-                if ((v & 1u) && !tmr_en) tmr_cnt = tmr_reload;
-                tmr_en = (uint8_t)(v & 1u);
+            else if ((v & 1u) && !tmr_en) {
+                /* start: the count reloads now and underflows after reload + 1 counts */
+                tmr_en = 1u;
+                tmr_cnt = tmr_reload;
+                tmr_irq_cyc = now + ((uint32_t)tmr_reload + 1u) * PCE_TMR_CYC;
+            } else if (!(v & 1u) && tmr_en) {
+                /* stop: hold the current count */
+                uint32_t c = (tmr_irq_cyc - now - 1u) / PCE_TMR_CYC;
+                tmr_cnt = (uint8_t)((c > (uint32_t)tmr_reload) ? tmr_reload : c);
+                tmr_en = 0u;
             }
         }
     } else if (blk == 4u) {
         /* $3000-$33FF: Authentic TurboPad 4-bit Muxed I/O Port!
          *   SEL=1 -> low nibble = Up/Right/Down/Left (active-LOW)
          *   SEL=0 -> low nibble = I/II/SELECT/RUN    (active-LOW) */
+        /* TurboTap: a CLR write selects pad 1, and each SEL 0->1 after it steps to
+         * the next pad (2..5 read as nothing pressed past P2). Code that never writes
+         * CLR (the built-ins) always reads pad 1. */
         if (kind == KIND_READ) {
-            uint8_t nib = (joy_latch & 1u) ? (host_io[0] & 0x0Fu) : (host_io[1] & 0x0Fu);
+            uint8_t nib = 0x0Fu;
+            if (tap_idx < 2u) {
+                uint8_t base = (uint8_t)(tap_idx << 1);
+                nib = (joy_latch & 1u) ? (host_io[base] & 0x0Fu) : (host_io[base + 1u] & 0x0Fu);
+            }
             mbox.val = (uint8_t)(0xB0u | nib); /* b6=0 (USA/JPN), b7=1 */
         } else {
-            joy_latch = (uint8_t)(v & 3u);
+            uint8_t nl = (uint8_t)(v & 3u);
+            if (nl & 2u) { tap_idx = 0u; tap_armed = 1u; }
+            else if (tap_armed && !(joy_latch & 1u) && (nl & 1u) && tap_idx < 5u) tap_idx++;
+            joy_latch = nl;
         }
     } else if (blk == 5u) {
         /* $3400-$37FF: HuC6280 IRQ Control ($3402=Mask, $3403=Status/TIQ Ack) */
@@ -642,7 +775,7 @@ int main(void) {
         mbox.val = 0xFFu;
     }
 
-    mbox.next_event_cyc = next_tick_cyc;
+    mbox.next_event_cyc = next_event();
     mbox.ctl_flags = ctl;
     return 0;
 }
