@@ -1,6 +1,6 @@
 # UzeNet Coprocessor — 2D/3D Graphics, Tilemaps & 2.5D Portal Renderer
 
-The Coprocessor includes a lazy-allocated internal framebuffer, a rich 34-opcode 2D/3D display-list rasterizer (`COPROC_CMD_FB_DRAW`), a hardware-accelerated **2.5D Doom/BSP portal engine** (`COPROC_CMD_PORTAL_RENDER`), planar tile/scanline compositors, and bandwidth-saving delta/RLE/BTC4 scanline streaming back to the ATmega644.
+The Coprocessor includes a lazy-allocated internal framebuffer, a rich 35-opcode 2D/3D display-list rasterizer (`COPROC_CMD_FB_DRAW`), a hardware-accelerated **2.5D Doom/BSP portal engine** (`COPROC_CMD_PORTAL_RENDER`), planar tile/scanline compositors, and bandwidth-saving delta/RLE/BTC4 scanline streaming back to the ATmega644.
 
 > [!NOTE]
 > **Convergent, Reusable Primitives**: Every graphics opcode was chosen by comparing the shared drawing needs of 2D/3D Uzebox games, desktop GUIs (like UNOS), and retro video chips to distill a single flexible core. For example, `FB_TILE_BLIT` covers planar 2bpp/4bpp tile+OAM architectures generically, `RASTER_LAYERS` covers scanline bit-layer machines + hardware collision masks without hardcoding a specific console, and `PORTAL_RENDER` serves wireframe, solid, textured, and AVR span-based 2.5D engines through one unified scene format.
@@ -93,7 +93,53 @@ Pack any sequence of `COPROC_FB_OP_*` records into a single `FB_DRAW` payload (o
 | `0x18` | `TEX_SPANS` | Batched horizontal textured floor/ceiling spans |
 | `0x19` | `LIGHT_TABLE` | Select `count × 256 B` light-level color remap table bank |
 | `0x1A` | `POLY_FLAT` | Flat-shaded convex polygon |
+| `0x26` | `MESH` | Whole 3D object: transform, cull, light, depth-sort and fill (see below) |
 | `0x1D` | `SPHERE_Z` | 3D lit/rolling/striped/spotted/specular sphere + soft `ALPHA50` contact shadow (used by 3D Billiards) |
+
+#### Flat-shaded 3D objects (`MESH = 0x26`)
+
+One 44-byte record (`coproc_fb_op_mesh_t`) draws a lit, depth-sorted mesh of triangles and quads into the
+framebuffer. Nothing comes back to the 644 between transform and fill, unlike
+`XFORM_PROJECT` + `SORT_INDEX` + `TRI_FLAT`. Load the model once, then send one record per
+object per frame; the same slots can be drawn many times in different places.
+
+- **Slots**: `vert_slot` holds `coproc_vert3d_t[]`, `prim_slot` holds `coproc_prim3d_t[]`, and
+  `norm_slot` holds three `int8_t` per face (unit normal x 127). `norm_slot = 0xFF` draws unlit.
+  With `CULL`, the visible side is the one that `(v1 - v0) x (v2 - v0)` points out of; use that as the normal.
+- **Quads**: `{ COPROC_QUAD3D(a, b, c, d, color) }` is a flat four-sided face in one 8-byte
+  `coproc_prim3d_t`, corners in order round the outline. Mix quads and triangles freely. A quad
+  has one colour and one normal, sorts as one face, and fills exactly the pixels of triangles
+  `a b c` and `a c d`. It takes 11 bytes with its normal; two triangles take 22. Keep bent surfaces
+  as triangles. Corner numbers go up to 4095. `XFORM_PROJECT` does not take quads.
+- **Placement**: the model turns by `roll`, `pitch`, then `yaw` (65536 = one turn), moves to
+  `x, y, z`, and is seen from `cam_*`. Model and camera angles turn the scene the same way.
+- **Pixel shape**: `aspect` is pixel width / height in 1/16ths, 0 for square pixels. `focal` counts
+  rows; columns use `focal * 16 / aspect`. A 160-pixel line with 9-cycle pixels has `aspect` 30.
+- **Light**: `lx, ly, lz` points towards the light in world space, times 127. The level is
+  `0..shades-1`. It picks a `LIGHT_TABLE` bank when one is bound; otherwise it is added to the
+  face's colour, so lay the palette out as ramps from dark to light.
+- **Flags**: `CULL` skips back faces, with the same winding as `XFORM_PROJECT`. `NO_SORT` keeps list
+  order. Sorting is per object, in up to 128 depth steps; order the objects themselves far to near.
+- **Memory while drawing**: 8 bytes per vertex + 2 per face + 256, from the free heap.
+- **Errors**: `BAD_SLOT`, or `ARENA_OOM` when that memory is not available. Older firmware and
+  the 1 MiB build answer `BAD_OPCODE`, which also serves as the way to test for the command.
+
+`MESH`, `TRI_FLAT`, `POLY_FLAT` and `TRI_Z` treat vertices as pixel corners and fill the pixels
+whose centres are inside, so shapes that share an edge meet without gaps or overlap (`XOR` is
+safe across a strip). A triangle with corners (0,0), (8,0), (0,8) covers columns and rows 0..7;
+one thinner than a pixel may draw nothing. `TRI_Z` only touches Z inside the clip window.
+
+Cost of one lit sphere at 160x100, 8bpp, 160 MHz, including the clear (cycle count of the
+compiled ESP8266 code; leaves out Wi-Fi interrupts and flash cache misses, not a hardware measurement):
+
+| Triangles | Drawn | `MESH` | Drawn per second | Same ball in quads | Previous `XFORM_PROJECT` + `TRI_FLAT` |
+|---:|---:|---:|---:|---:|---:|
+| 80 | 51 | 1.1 ms | 46,000 | 0.9 ms | 9.3 ms |
+| 168 | 120 | 1.8 ms | 67,000 | 1.4 ms | 12.8 ms |
+| 352 | 244 | 3.1 ms | 78,000 | 2.4 ms | 18.5 ms |
+| 720 | 489 | 5.5 ms | 89,000 | 4.1 ms | 30.1 ms |
+
+The last column has no lighting, sorting or serial time in it. 4bpp takes about 10% longer than 8bpp.
 
 ---
 
@@ -122,7 +168,7 @@ Renders an entire Doom/Duke-style 2.5D BSP portal scene from a `COPROC_BUF_PORTA
 - **`COPROC_CMD_FB_READ_LINES (0x22)`**: Reads `[y_start, y_start + count)` rows → `COPROC_RSP_FB_LINES (0xA0)`.
 - **`COPROC_CMD_FB_READ_RECT (0x26)`**: Reads a sub-rectangle `(x, y, w, h)` for dirty window updates.
 - **`COPROC_CMD_FB_READ_STREAM (0x27)`**: Streams the entire frame in `chunk_rows` packets (`1..16` rows/packet) with zero per-chunk request latency.
-- **`COPROC_CMD_FB_READ_DIRTY_BATCH (0x28)`**: Packs as many dirty strips (`RAW`/`RLE`/`DIRTY_RLE`) as fit inside `max_bytes` into a single `COPROC_RSP_FB_BATCH (0xA2)` reply with atomic `sent_mask[8]` and optional `COPROC_FB_BATCH_AUTO_DIRTY` (see [COPROC_EMULATOR_OPTIMIZATION.md](COPROC_EMULATOR_OPTIMIZATION.md)).
+- **`COPROC_CMD_FB_READ_DIRTY_BATCH (0x28)`**: Packs as many dirty strips (`RAW`/`RLE`/`DIRTY_RLE`/`SPAN_RLE`/`RUN4`/`DIRTY_RUN4`) as fit inside `max_bytes` into a single `COPROC_RSP_FB_BATCH (0xA2)` reply with atomic `sent_mask[8]` and optional `COPROC_FB_BATCH_AUTO_DIRTY` (see [COPROC_EMULATOR_OPTIMIZATION.md](COPROC_EMULATOR_OPTIMIZATION.md)).
 - **`COPROC_CMD_FB_SAMPLE (0x23)`**: Samples individual `(x, y)` pixel coordinates → `COPROC_RSP_FB_SAMPLES (0xA1)`.
 
 | Pack Mode | Value | Best For |
@@ -135,5 +181,30 @@ Renders an entire Doom/Duke-style 2.5D BSP portal scene from a `COPROC_BUF_PORTA
 | `COPROC_FB_PACK_DIRTY_RLE` | `0x05` | Row-dirty bitmask + RLE (**0 B shadow FB** — used by UNOS!) |
 | `COPROC_FB_PACK_CCC` | `0x06` | `4×4` 2-color UzenetTube CCC row layout |
 | `COPROC_FB_PACK_SPAN_RLE` | `0x07` | Row-dirty bitmask + per-row `[x0_byte, len, RLE]` |
+| `COPROC_FB_PACK_RUN4` | `0x08` | 16-color pixel runs, about half the size of RLE on flat-shaded pictures |
+| `COPROC_FB_PACK_DIRTY_RUN4` | `0x09` | Row-dirty bitmask + RUN4 changed rows |
+
+#### RUN4
+
+One byte per run of equal pixels, `(color << 4) | n`, left pixel first; a line ends after `raw_stride * 2` pixels and has no end marker.
+
+| `n` | Meaning |
+|---:|---|
+| 1..14 | the next `n` pixels are `color` |
+| 0 | the rest of the line is `color` |
+| 15 | a length byte follows (15..255 pixels); length 0 at the start of a line means `raw_stride` unpacked bytes follow |
+
+The firmware sends a line unpacked when runs would not make it smaller, so no line exceeds raw + 2 bytes. Average bytes per 160x112 frame over 60 frames of a moving camera or object:
+
+| Scene | Raw | RLE | RUN4 |
+|---|---:|---:|---:|
+| Lit ball, 168 faces | 8,960 | 1,622 | 878 |
+| Lit ball, 352 faces | 8,960 | 1,802 | 975 |
+| Checkered landscape, 392 faces | 8,960 | 2,723 | 1,338 |
+
+- Use it for 4bpp pictures with flat areas. Dithered or textured pictures gain nothing over `RAW`; other pixel formats are coded as if their packed bytes were 4bpp.
+- `READ_LINES`, `READ_RECT`, `READ_STREAM`, `READ_DIRTY_BATCH` and `FRAME_SYNC` accept both modes. Firmware without them answers `COPROC_ERR_UNSUPPORTED`; fall back to `RLE` / `DIRTY_RLE`.
+- If a `DIRTY_RUN4` reply is cut short by its size limit, its mask covers the returned `line_count` (the older dirty modes keep a mask for the requested count).
+- On the ATmega644, `ucp_avr_decode_fb_lines` in `client/un_coproc_avr.h` decodes to SRAM when `UCP_AVR_RUN4=1` is defined before the include. `client/un_run4_avr.h` writes lines straight into SPI RAM at 18 cycles per byte inside a run, about 32 cycles per one-pixel run (160 flash bytes, no static RAM).
 
 Read flags: `EVEN`/`ODD` interlace, `DELTA` (BTC4/CCC changed blocks only), `HALF_X` (2× horizontal downsample), and `CAP256(n)` (caps reply payload to `n × 256 B` so bursts never overrun AVR VBlank buffers).

@@ -12,6 +12,9 @@
 #endif
 
 /* Set to 1 to use a 256-byte PROGMEM CRC-8/MAXIM lookup table (~9 cyc/byte, 0 B SRAM). */
+#ifndef UCP_AVR_RUN4
+#define UCP_AVR_RUN4 0 /* 1: ucp_avr_decode_fb_lines also decodes RUN4 / DIRTY_RUN4 */
+#endif
 #ifndef UCP_AVR_CRC8_FAST
 #define UCP_AVR_CRC8_FAST 0
 #endif
@@ -295,7 +298,7 @@ static inline void ucp_avr_apply_mmio_log_compact(const uint8_t *rsp_data, uint1
 }
 
 /* =========================================================================
- * Bitmap Decoders (DIRTY_XOR / XOR_RLE / RLE and 4x4 BTC4 + Delta)
+ * Bitmap Decoders (DIRTY_XOR / XOR_RLE / RLE / RUN4 and 4x4 BTC4 + Delta)
  * ========================================================================= */
 /* Decode one RLE-encoded scanline (ctrl 0x81..0xFF = run, 0x01..0x7F = lit, 0x80 = EOL).
  * When xor_mode != 0, XORs decoded bytes into dst[0..stride-1]. Returns src bytes consumed. */
@@ -328,7 +331,36 @@ static inline uint16_t ucp_avr_decode_rle_line(const uint8_t *src, uint16_t src_
     return ip;
 }
 
+/* Decode one COPROC_FB_PACK_RUN4 scanline (format in uzenet_coproc.h) into packed 4bpp
+ * dst[0..stride-1]. Returns src bytes consumed. un_run4_avr.h writes to SPI RAM instead. */
+static inline uint16_t ucp_avr_decode_run4_line(const uint8_t *src, uint16_t src_len,
+                                                uint8_t *dst, uint16_t stride) {
+    uint16_t ip = 0, x = 0, w = (uint16_t)(stride * 2u);
+    while (x < w && ip < src_len) {
+        uint8_t v = src[ip++];
+        uint16_t n = v & 0x0Fu;
+        v = (uint8_t)((v & 0xF0u) | (v >> 4));
+        if (n == COPROC_RUN4_LONG) {
+            if (ip >= src_len) break;
+            n = src[ip++];
+            if (n == 0u && x == 0u) {
+                while (x < stride && ip < src_len) dst[x++] = src[ip++];
+                break;
+            }
+        }
+        if (n == 0u || n > (uint16_t)(w - x)) n = (uint16_t)(w - x);
+        if (x & 1u) {
+            dst[x >> 1] = (uint8_t)((dst[x >> 1] & 0xF0u) | (v & 0x0Fu));
+            x++; n--;
+        }
+        for (; n >= 2u; n = (uint16_t)(n - 2u), x = (uint16_t)(x + 2u)) dst[x >> 1] = v;
+        if (n) { dst[x >> 1] = v; x++; }
+    }
+    return ip;
+}
+
 /* Decode COPROC_RSP_FB_LINES payload (RAW / RLE / XOR_RLE / DIRTY_XOR) into dst.
+ * Define UCP_AVR_RUN4=1 before including this header to add RUN4 / DIRTY_RUN4.
  * dst must hold at least fb_h * raw_stride bytes. Returns lines updated. */
 static inline uint16_t ucp_avr_decode_fb_lines(const coproc_rsp_fb_lines_t *rsp,
                                                const uint8_t *src, uint16_t src_len,
@@ -337,6 +369,21 @@ static inline uint16_t ucp_avr_decode_fb_lines(const coproc_rsp_fb_lines_t *rsp,
     uint16_t lines = rsp->line_count;
     uint16_t pos = 0, updated = 0;
     if (y_step == 0u) y_step = 1u;
+
+#if UCP_AVR_RUN4
+    if (rsp->pack_mode == COPROC_FB_PACK_RUN4 || rsp->pack_mode == COPROC_FB_PACK_DIRTY_RUN4) {
+        const uint8_t *mask = (rsp->pack_mode == COPROC_FB_PACK_DIRTY_RUN4) ? src : NULL;
+        if (mask) pos = (uint16_t)((lines + 7u) / 8u);
+        for (uint16_t i = 0; i < lines && pos <= src_len; i++) {
+            if (mask && !(mask[i >> 3] & (uint8_t)(1u << (i & 7u)))) continue;
+            uint16_t y = (uint16_t)(rsp->start_line + i * y_step);
+            pos = (uint16_t)(pos + ucp_avr_decode_run4_line(
+                src + pos, (uint16_t)(src_len - pos), dst + (uint32_t)y * stride, stride));
+            updated++;
+        }
+        return updated;
+    }
+#endif
 
     if (rsp->pack_mode == COPROC_FB_PACK_DIRTY_XOR) {
         uint16_t mask_bytes = (uint16_t)((lines + 7u) / 8u);
