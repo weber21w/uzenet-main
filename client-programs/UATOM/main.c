@@ -124,6 +124,7 @@ static uint8_t      g_last_vdg_css  = 0xFFu;
 typedef struct {
     uint8_t  idx;
     uint32_t size;
+    uint32_t crc32;
     char     name[13];
 } pub_rom_t;
 
@@ -1328,6 +1329,16 @@ static uint32_t rd_le32(const uint8_t *p) {
     return (uint32_t)rd_le16(p) | ((uint32_t)rd_le16(p + 2) << 16);
 }
 
+static uint32_t crc32_update(uint32_t crc, const uint8_t *p, uint16_t n) {
+    for (uint16_t i = 0u; i < n; i++) {
+        crc ^= p[i];
+        for (uint8_t b = 0u; b < 8u; b++) {
+            crc = (crc & 1ul) ? ((crc >> 1) ^ 0xEDB88320ul) : (crc >> 1);
+        }
+    }
+    return crc;
+}
+
 static void wr_le16(uint8_t *p, uint16_t v) {
     p[0] = (uint8_t)(v & 0xFFu);
     p[1] = (uint8_t)(v >> 8);
@@ -1527,18 +1538,20 @@ static uint8_t emunet_fetch_roms(void) {
         (void)emunet_send(req, 2u);
         uint8_t got = 0u;
         uint8_t total = 0u;
+        uint8_t cnt = 0u;
         for (uint8_t f = 0u; f < 90u && !got; f++) {
             UosAudioWaitFrame(); UosAudioService();
             coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
             while (emunet_poll(&rsp, &d, &dl) && rsp.ev_type) {
                 if (rsp.ev_type == 0x03u && dl >= 4u && d[0] == EN_S_ROM_LIST) {
                     total = d[1];
-                    uint8_t cnt = d[3];
+                    cnt = d[3];
                     uint16_t pos = 4u;
                     for (uint8_t i = 0u; i < cnt && g_pub_count < ATOM_MAX_PUB && pos + 21u <= dl; i++) {
                         pub_rom_t *e = &g_pub_roms[g_pub_count++];
                         e->idx  = d[pos];
                         e->size = rd_le32(d + pos + 1u);
+                        e->crc32 = rd_le32(d + pos + 5u);
                         memcpy(e->name, d + pos + 9u, 12u);
                         e->name[12] = '\0';
                         pos = (uint16_t)(pos + 21u);
@@ -1549,7 +1562,7 @@ static uint8_t emunet_fetch_roms(void) {
                 }
             }
         }
-        if (!got || start >= total || start == 0u) break;
+        if (!got || cnt == 0u || start >= total || start == 0u) break; /* cnt==0: no progress */
     }
     if (g_pub_sel >= g_pub_count) g_pub_sel = 0u;
     return 1u;
@@ -1604,7 +1617,7 @@ static uint8_t emunet_download_and_run_atm(uint8_t sel) {
     if (sel >= g_pub_count) return 0u;
     const pub_rom_t *e = &g_pub_roms[sel];
     if (e->size < 23ul || e->size > 32768ul) return 0u;
-    uint32_t off = 0ul;
+    uint32_t off = 0ul, crc = 0xFFFFFFFFul;
     uint8_t retries = 0u;
     while (off < e->size) {
         uint8_t req[8];
@@ -1625,6 +1638,7 @@ static uint8_t emunet_download_and_run_atm(uint8_t sel) {
                         uint16_t n = (uint16_t)(dl - 6u);
                         if (off + n > e->size) n = (uint16_t)(e->size - off);
                         UosSpiWrite(1u, (uint16_t)off, d + 6u, n);
+                        crc = crc32_update(crc, d + 6u, n);
                         off += n;
                         got = 1u;
                         retries = 0u;
@@ -1635,6 +1649,7 @@ static uint8_t emunet_download_and_run_atm(uint8_t sel) {
         }
         if (!got && ++retries >= 5u) return 0u;
     }
+    if ((~crc) != e->crc32) return 0u; /* catalog CRC */
     return spiram_load_and_run_atm(e->size);
 }
 

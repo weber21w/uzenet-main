@@ -126,6 +126,7 @@ static uint8_t      g_use_flash_cart = 0u;
 static uint16_t     g_cart_flash_page = 0u;
 static uint8_t      g_has_sd_bios = 0u; /* 0=clean-room, 1=SD, 2=NET */
 static uint8_t      g_cart_loaded = 0u;
+static uint8_t      g_cart_lost = 0u;   /* load failed after the cart slot/flash was overwritten */
 static uint8_t      g_init_err = 0u;
 static uint8_t      g_dirty_strips[6];
 static uint8_t      g_scan_strip = 0u;
@@ -134,6 +135,7 @@ static char         g_cart_name[13];
 typedef struct {
     uint8_t  idx;
     uint32_t size;
+    uint32_t crc32;
     char     name[13];
 } pub_rom_t;
 
@@ -774,20 +776,22 @@ static uint8_t sd_read_file_to_spiram(const char *path, uint32_t *out_size, uint
     }
 
     uint32_t off = 0ul, crc = 0xFFFFFFFFul;
+    uint8_t rd_err = 0u;
     while (off < 32768ul) {
         UINT br = 0u;
         uint16_t want = (32768ul - off > 256ul) ? 256u : (uint16_t)(32768ul - off);
         PORTA |= _BV(PA4);
         fr = pf_read(g_rx_buf, want, &br);
         spi_restore_fast();
-        if (fr != FR_OK || br == 0u) break;
+        if (fr != FR_OK) { rd_err = 1u; break; }
+        if (br == 0u) break;
         UosSpiWrite(1u, (uint16_t)off, g_rx_buf, br);
         crc = crc32_update(crc, g_rx_buf, (uint16_t)br);
         off += br;
     }
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     g_video_off = 0u;
-    if (off == 0ul) return 0u;
+    if (off == 0ul || rd_err) return 0u; /* SD read error: don't boot a truncated image */
     *out_size = off;
     *out_crc = ~crc;
     return 1u;
@@ -1373,18 +1377,20 @@ static uint8_t emunet_fetch_roms(void) {
         (void)emunet_send(req, 2u);
         uint8_t got = 0u;
         uint8_t total = 0u;
+        uint8_t cnt = 0u;
         for (uint8_t f = 0u; f < 90u && !got; f++) {
             WaitVsync(1u); UosAudioService();
             coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
             while (emunet_poll(&rsp, &d, &dl) && rsp.ev_type) {
                 if (rsp.ev_type == 0x03u && dl >= 4u && d[0] == EN_S_ROM_LIST) {
                     total = d[1];
-                    uint8_t cnt = d[3];
+                    cnt = d[3];
                     uint16_t pos = 4u;
                     for (uint8_t i = 0u; i < cnt && g_pub_count < COLECO_MAX_PUB && pos + 21u <= dl; i++) {
                         pub_rom_t *e = &g_pub_roms[g_pub_count++];
                         e->idx  = d[pos];
                         e->size = rd_le32(d + pos + 1u);
+                        e->crc32 = rd_le32(d + pos + 5u);
                         memcpy(e->name, d + pos + 9u, 12u);
                         e->name[12] = '\0';
                         pos = (uint16_t)(pos + 21u);
@@ -1395,7 +1401,7 @@ static uint8_t emunet_fetch_roms(void) {
                 }
             }
         }
-        if (!got || start >= total || start == 0u) break;
+        if (!got || cnt == 0u || start >= total || start == 0u) break; /* cnt==0: no progress */
     }
     if (g_pub_sel >= g_pub_count) g_pub_sel = 0u;
     return 1u;
@@ -1411,12 +1417,14 @@ static uint8_t coleco_load_cart_from_spiram(uint32_t fsize, uint32_t fcrc, const
 
     uint8_t ok = 1u;
     uint8_t want_flash = (fsize > (uint32_t)g_arena_cart_cap) ? 1u : 0u;
+    uint8_t touched = 0u; /* set once the running cart's slot/flash/mem map is overwritten */
     if (want_flash) {
         uint32_t fbase = COLECO_CART_FLASH_OFF;
         uint8_t fst = COPROC_FSLOT_ST_MISS;
         if (!cp_flash_slot_open(32768ul, fcrc, &fbase, &fst)) {
             ok = 0u;
         } else if (fst == COPROC_FSLOT_ST_MISS) {
+            touched = 1u;
             for (uint32_t off = 0ul; off < 32768ul; off += 256ul) {
                 if (off < fsize) {
                     uint16_t avail = (fsize - off > 256ul) ? 256u : (uint16_t)(fsize - off);
@@ -1440,6 +1448,7 @@ static uint8_t coleco_load_cart_from_spiram(uint32_t fsize, uint32_t fcrc, const
          * 4K RAM + VM data/code + 8K BIOS + 16K cart still leaves >12K for SLOT_SNAP on the
          * >=60K arenas that enable this path. Bytes past fsize are 0xFF filled. */
         uint16_t pad_end = g_arena_cart_cap;
+        touched = 1u;
         for (uint32_t off = 0ul; off < (uint32_t)pad_end; off += 256ul) {
             if (off < fsize) {
                 uint16_t avail = (fsize - off > 256ul) ? 256u : (uint16_t)(fsize - off);
@@ -1454,15 +1463,21 @@ static uint8_t coleco_load_cart_from_spiram(uint32_t fsize, uint32_t fcrc, const
         }
         if (ok) g_use_flash_cart = 0u;
     }
-    if (ok) ok = coleco_install_mem_map();
+    if (ok) { touched = 1u; ok = coleco_install_mem_map(); }
     if (ok) ok = coleco_reset_machine();
 
     g_cp_ready = prev_ready;
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     g_video_off = 0u;
 
+    if (!ok && touched) {
+        g_cart_loaded = 0u;
+        g_cart_lost = 1u;
+        g_cart_name[0] = 0;
+    }
     if (ok) {
         g_cart_loaded = 1u;
+        g_cart_lost = 0u;
         strncpy(g_cart_name, filename, 12u);
         g_cart_name[12] = 0;
         fb_clear_region(0u, COLECO_GAME_H, COL_BLACK);
@@ -1507,6 +1522,7 @@ static uint8_t emunet_download_pub_rom(uint8_t sel) {
         }
         if (!got && ++retries >= 5u) return 0u;
     }
+    if ((~crc) != e->crc32) return 0u; /* catalog CRC */
     return coleco_load_cart_from_spiram(e->size, ~crc, e->name);
 }
 
@@ -1684,7 +1700,7 @@ static void run_sd_browser(void) {
         }
 
         if ((edge & (BTN_B | BTN_SELECT)) || (nav & 0x08u)) {
-            if (saved_loaded) {
+            if (saved_loaded && !g_cart_lost) {
                 g_cart_loaded = 1u;
                 g_host_in[4] |= 1u; /* force full TMS9918A redraw on resume */
                 memset(g_dirty_strips, 0xFFu, sizeof(g_dirty_strips));

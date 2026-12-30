@@ -205,6 +205,8 @@ static uint8_t  g_seq = 0u;
 static uint8_t  g_cp_ready = 0u;
 static uint8_t  g_apu_ready = 0u;
 static uint8_t  g_emu_running = 0u;
+static uint8_t  g_machine_lost = 0u; /* a failed load tore down the old machine: no resume */
+static uint8_t  g_force_pending = 0u; /* sticky host_in[7] bit0 force-redraw until a CPU_STEP carries it */
 static uint8_t  g_init_err = 0u;
 static uint8_t  g_scan_y = 0u;
 static uint16_t g_prev_joy0 = 0u;
@@ -599,6 +601,7 @@ static uint8_t cp_upload_vm_and_os(void) {
 }
 
 static void restore_live_faceplate(void) {
+    g_force_pending = 1u; /* AVR faceplate was repainted: VM must resend every LCD strip */
     ug850_video_set_palette(UG850_PAL_CALC);
     calc_draw_faceplate();
     calc_draw_keypad();
@@ -681,10 +684,13 @@ static uint8_t cp_reset_g850_cpu(uint8_t load_prog) {
 
     g_adpcm_state = 0u; g_adpcm_accum = 0x80u;
     g_keypad_mode = load_prog ? 0u : 1u;
-    g_scan_y = 0u; g_emu_running = 1u;
+    g_scan_y = 0u; g_emu_running = 1u; g_machine_lost = 0u; g_force_pending = 1u;
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return 1u;
 fail:
+    /* RAM was wiped first: the old machine is gone, so it must not be resumed or hosted */
+    g_emu_running = 0u; g_machine_lost = 1u;
+    g_prog_in_spiram = 0u; g_prog_size = 0ul; g_prog_crc32 = 0ul;
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return 0u;
 }
@@ -745,7 +751,7 @@ static void sd_scan_files(void) {
 
 static uint8_t load_prog_from_spiram(uint32_t fsize, uint32_t fcrc, const char *fname) {
     if (!g_cp_ready || fsize < 4ul || fsize > UG850_NET_ROM_MAX) return 0u;
-    if (g_real_rom && !cp_upload_open_os_flash()) return 0u;
+    if (g_real_rom && !cp_upload_open_os_flash()) { g_emu_running = 0u; g_machine_lost = 1u; return 0u; } /* OS flash half-written */
     g_prog_size = fsize; g_prog_crc32 = fcrc; g_prog_in_spiram = 1u;
     strncpy(g_prog_name, fname, 12u); g_prog_name[12] = 0;
     return cp_reset_g850_cpu(1u);
@@ -768,6 +774,8 @@ static uint8_t sd_load_file(const char *fname) {
             UINT br = 0u; fr = pf_read(g_io_buf, 256u, &br); spi_restore_fast();
             if (fr != FR_OK || br == 0u) break;
             if (!cp_flash_write_chunk(UG850_FLASH_OS + done, g_io_buf, (uint16_t)br)) {
+                /* the OS flash the running machine executes is half-written */
+                g_emu_running = 0u; g_machine_lost = 1u;
                 SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES); return 0u;
             }
             done += br;
@@ -786,6 +794,7 @@ static uint8_t sd_load_file(const char *fname) {
         UINT br = 0u; uint16_t want = (fsz - done > 256ul) ? 256u : (uint16_t)(fsz - done);
         fr = pf_read(g_io_buf, want, &br); spi_restore_fast();
         if (fr != FR_OK || br == 0u) break;
+        g_prog_in_spiram = 0u; /* staged mirror is being overwritten */
         UosSpiWrite(1u, (uint16_t)done, g_io_buf, (uint16_t)br);
         crc = crc32_update(crc, g_io_buf, (uint16_t)br);
         done += br;
@@ -886,10 +895,14 @@ static uint8_t emunet_download_public_rom(uint8_t idx) {
         if (!emunet_send(req, sizeof(req))) return 0u;
         const uint8_t *d = 0; uint16_t dl = 0u;
         if (!emunet_wait_msg(EN_S_ROM_DATA, 180u, &d, &dl) || dl < 6u || d[1] != idx) return 0u;
+        if (rd_le32(d + 2u) != off) return 0u; /* reply must answer the requested offset */
         uint16_t clen = (uint16_t)(dl - 6u); if (clen == 0u) break;
+        if (off + clen > sz) clen = (uint16_t)(sz - off);
+        g_prog_in_spiram = 0u; /* staged mirror is being overwritten */
         crc = crc32_update(crc, d + 6u, clen); UosSpiWrite(1u, (uint16_t)off, d + 6u, clen); off += clen;
     }
     if (off != sz) return 0u;
+    if ((crc ^ 0xFFFFFFFFul) != g_pub_crcs[idx]) return 0u; /* must match the catalog CRC */
     return load_prog_from_spiram(sz, crc ^ 0xFFFFFFFFul, g_pub_names[idx]);
 }
 static uint8_t emunet_fetch_rooms(void) {
@@ -954,7 +967,10 @@ static uint8_t ep_cb_boot_match(uint8_t seat, uint32_t sz, uint32_t crc, const c
     g_in_browser = 0u; restore_live_faceplate(); g_prev_joy0 = ReadJoypad(0); return 1u;
 }
 static void ep_cb_spi_rd(uint16_t off, uint8_t *dst, uint16_t len) { UosSpiRead(1u, off, dst, len); }
-static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) { UosSpiWrite(1u, off, src, len); }
+static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) {
+    g_prog_in_spiram = 0u; /* staged mirror is being overwritten by a peer transfer */
+    UosSpiWrite(1u, off, src, len);
+}
 
 static const emunet_party_ops_t g_ep_ops = {
     ep_cb_send, ep_cb_poll, emunet_connect, emunet_leave_room,
@@ -1080,7 +1096,7 @@ static void run_browser(void) {
                 fb_draw_text_row(148u, 8u, PSTR("JOIN FAILED!        "), COL_RED, COL_BLACK, 1u, 1u); WaitVsync(40u); browser_enter_tab(TAB_NETPLAY);
             }
         }
-        if ((pr & (BTN_B | BTN_START)) && saved_running) {
+        if ((pr & (BTN_B | BTN_START)) && saved_running && !g_machine_lost) {
             g_emu_running = 1u; g_in_browser = 0u; restore_live_faceplate();
             uint8_t f = (uint8_t)(1u | (g_real_rom ? 4u : 0u));
             (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW, (uint16_t)(G850_IO_VM_host_in + 7u),
@@ -1121,7 +1137,8 @@ static void build_host_in(uint16_t p1_j, uint16_t p2_j, uint8_t p2_en, uint8_t h
         if (p1_j & BTN_Y)     p1 &= (uint8_t)~(1u << 7);
     }
 
-    hi[7] = g_real_rom ? 4u : 0u;
+    hi[7] = (uint8_t)((g_real_rom ? 4u : 0u) | (g_force_pending ? 1u : 0u));
+    g_force_pending = 0u; /* the upload below is followed by this frame's CPU_STEP */
     hi[8] = p1;
     if (p2_en) {
         uint8_t p2 = 0x7Fu;

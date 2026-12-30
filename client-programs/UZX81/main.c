@@ -143,6 +143,7 @@ static uint8_t      g_snap_saved = 0u;
 static uint8_t      g_hud_toast = 0u;
 static uint8_t      g_hud_toast_tmr = 0u;
 static uint8_t      g_emu_running = 0u;
+static uint8_t      g_machine_lost = 0u; /* a failed load tore down the old machine: no resume */
 static uint8_t      g_init_err = 0u;
 static uint8_t      g_has_sd_rom = 0u;
 static uint8_t      g_pal_mode = 0u; /* 0=WHT, 1=DRK, 2=GRN, 3=AMB */
@@ -1036,7 +1037,14 @@ static uint8_t load_p_from_spiram(uint32_t fsize, uint32_t fcrc, const char *fna
         g_prog_size  = fsize;
         g_prog_crc32 = fcrc;
         g_emu_running = 1u;
+        g_machine_lost = 0u;
         ok = 1u;
+    } else {
+        /* zx_ram was already wiped: the old program is gone, never resume or host it */
+        g_emu_running = 0u;
+        g_machine_lost = 1u;
+        g_prog_size  = 0ul;
+        g_prog_crc32 = 0ul;
     }
 
     g_video_off = 0u;
@@ -1071,7 +1079,10 @@ static uint8_t load_p_from_sd(const char *fname) {
 
     g_video_off = 0u;
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
-    if (total != fsize) return 0u;
+    if (total != fsize) {
+        if (total) { g_prog_size = 0ul; g_prog_crc32 = 0ul; } /* staged mirror overwritten */
+        return 0u;
+    }
     return load_p_from_spiram(total, ~crc, fname);
 }
 
@@ -1212,7 +1223,7 @@ static uint8_t emunet_fetch_roms(void) {
     while (g_pub_count < UZX81_MAX_PUB) {
         uint8_t req[2] = { EN_C_LIST_ROMS, start };
         (void)emunet_send(req, 2u);
-        uint8_t got = 0u, total = 0u;
+        uint8_t got = 0u, total = 0u, page_cnt = 0u;
         for (uint8_t f = 0u; f < 90u && !got; f++) {
             WaitVsync(1u); UosAudioService();
             coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
@@ -1230,13 +1241,14 @@ static uint8_t emunet_fetch_roms(void) {
                         e->name[12] = '\0';
                         pos = (uint16_t)(pos + 21u);
                     }
+                    page_cnt = cnt;
                     start = (uint8_t)(start + cnt);
                     got = 1u;
                     break;
                 }
             }
         }
-        if (!got || start >= total) break;
+        if (!got || page_cnt == 0u || start >= total) break; /* cnt==0 page: no progress, stop */
     }
     if (g_pub_sel >= g_pub_count) g_pub_sel = 0u;
     return 1u;
@@ -1317,6 +1329,7 @@ static uint8_t emunet_download_public_rom(uint8_t sel) {
                     d[1] == rom->idx && rd_le32(d + 2u) == off) {
                     uint16_t n = (uint16_t)(dl - 6u);
                     if (off + n > rom->size) n = (uint16_t)(rom->size - off);
+                    g_prog_size = 0ul; g_prog_crc32 = 0ul; /* staged mirror is being overwritten */
                     UosSpiWrite(1u, (uint16_t)off, d + 6u, n);
                     crc = crc32_update(crc, d + 6u, n);
                     off += n;
@@ -1340,13 +1353,13 @@ static void enter_game_display(void) {
     g_prev_joy0 = ReadJoypad(0);
 }
 
-static void net_begin_match(uint8_t seat) {
+static uint8_t net_begin_match(uint8_t seat) {
     g_net_seat = seat;
     g_net_state = NET_PLAYING;
     g_net_exec_step = 0u;
     g_net_send_step = 0u;
     memset(g_net_ring, 0, sizeof(g_net_ring));
-    (void)load_p_from_spiram(g_prog_size, g_prog_crc32, g_prog_name);
+    if (!load_p_from_spiram(g_prog_size, g_prog_crc32, g_prog_name)) { emunet_leave_room(); return 0u; }
     for (uint8_t i = 0u; i < NET_LEAD_STEPS; i++) {
         uint8_t pkt[5];
         pkt[0] = EN_C_INPUT;
@@ -1356,17 +1369,19 @@ static void net_begin_match(uint8_t seat) {
     }
     g_emu_running = 1u;
     enter_game_display();
+    return 1u;
 }
 
-static void net_begin_spectate(void) {
+static uint8_t net_begin_spectate(void) {
     g_net_seat = 0xFEu;
     g_net_state = NET_SPECTATING;
     g_net_exec_step = 0u;
     g_net_send_step = 0u;
     memset(g_net_ring, 0, sizeof(g_net_ring));
-    (void)load_p_from_spiram(g_prog_size, g_prog_crc32, g_prog_name);
+    if (!load_p_from_spiram(g_prog_size, g_prog_crc32, g_prog_name)) { emunet_leave_room(); return 0u; }
     g_emu_running = 1u;
     enter_game_display();
+    return 1u;
 }
 
 static uint8_t emunet_host_room(void) {
@@ -1426,8 +1441,7 @@ static uint8_t emunet_host_room(void) {
                     draw_progress_bar(108u, roff + rlen, g_prog_size);
                 }
             } else if (d[0] == EN_S_MATCH_START && dl >= 6u) {
-                net_begin_match(d[1]);
-                return 1u;
+                return net_begin_match(d[1]);
             } else if (d[0] == EN_S_PEER_LEFT) {
                 fb_draw_text_row(90u, 8u, PSTR("WAITING FOR P2..."), COL_GOLD, COL_BLACK, 1u, 1u);
             }
@@ -1503,6 +1517,7 @@ static uint8_t emunet_join_room(uint8_t list_pos) {
                 if (d[0] == EN_S_ROM_CHUNK && dl > 5u && rd_le32(d + 1u) == off) {
                     uint16_t n = (uint16_t)(dl - 5u);
                     if (off + n > rsize) n = (uint16_t)(rsize - off);
+                    g_prog_size = 0ul; g_prog_crc32 = 0ul; /* staged mirror is being overwritten */
                     UosSpiWrite(1u, (uint16_t)off, d + 5u, n);
                     crc = crc32_update(crc, d + 5u, n);
                     off += n;
@@ -1537,12 +1552,10 @@ static uint8_t emunet_join_room(uint8_t list_pos) {
         coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
         while (emunet_poll(&rsp, &d, &dl) && rsp.ev_type) {
             if (rsp.ev_type == 0x03u && dl >= 6u && d[0] == EN_S_MATCH_START) {
-                net_begin_match(d[1]);
-                return 1u;
+                return net_begin_match(d[1]);
             }
             if (rsp.ev_type == 0x03u && dl >= 6u && d[0] == EN_S_SPEC_START) {
-                net_begin_spectate();
-                return 1u;
+                return net_begin_spectate();
             }
             if (rsp.ev_type == 0x03u && dl >= 1u && d[0] == EN_S_PEER_LEFT) {
                 emunet_leave_room(); return 0u;
@@ -1828,7 +1841,7 @@ static void run_sd_browser(void) {
             }
         }
 
-        if ((pressed & BTN_B) && saved_running) {
+        if ((pressed & BTN_B) && saved_running && !g_machine_lost) {
             g_emu_running = 1u;
             enter_game_display();
             return;

@@ -45,6 +45,11 @@ extern volatile uint8_t sync_pulse;
 #define SLOT_RAM_HI           4u  /* Optional 32 KiB ($4000-$BFFF) on 64K hosts */
 
 #define UAPPLE2_PROG_MAX      32768ul
+/* Scratch area in SPI bank 1 for a downloaded APPLE2.ROM (<= 16 KiB) on its way to flash. It
+ * sits above the staged program (0..UAPPLE2_PROG_MAX-1), which must survive an emunet connect
+ * because it is what a host serves to joiners. */
+#define UAPPLE2_SPI_SYS_STAGE ((uint16_t)UAPPLE2_PROG_MAX)
+typedef char uapple2_sys_stage_fits_bank1[(UAPPLE2_PROG_MAX + 16384ul <= 65536ul) ? 1 : -1];
 #define UAPPLE2_FLASH_ROM     0x00000ul /* 12 KiB APPLE2.ROM ($D000-$FFFF, pages 0..2) */
 #define UAPPLE2_FLASH_ROM_4K  0x02000ul /* 4 KiB Clean-Room ROM at page 2 ($F000-$FFFF) */
 
@@ -164,6 +169,7 @@ static uint8_t      g_dirty_strips[6];
 static uint8_t      g_scan_strip = 0u;
 static char         g_prog_name[13];
 static uint32_t     g_prog_size = 0ul;
+static uint8_t      g_machine_lost = 0u;   /* a failed load destroyed the running machine: no resume */
 static uint32_t     g_prog_crc32 = 0ul;
 static uint8_t      g_crt_mode = 0u;   /* 0=Green, 1=White, 2=Amber, 3=Green Hi-Res Mono */
 
@@ -1065,6 +1071,16 @@ static uint8_t load_basic_only(void) {
     return ok;
 }
 
+/* A load failed after the old machine (Apple RAM or the staged program in SPI bank 1) was
+ * already overwritten: nothing valid is left to resume or to serve to a joiner. */
+static void uapple2_machine_lost(void) {
+    g_emu_running = 0u;
+    g_prog_size = 0ul;
+    g_prog_crc32 = 0ul;
+    g_prog_name[0] = '\0';
+    g_machine_lost = 1u;
+}
+
 static uint8_t ends_with_ci(const char *name, const char *ext_p) {
     const char *dot = strrchr(name, '.');
     if (!dot) return 0u;
@@ -1092,7 +1108,7 @@ static uint8_t load_program_from_spiram(uint32_t fsize, uint32_t fcrc, const cha
     }
     uint32_t pay_len = fsize - src_off;
 
-    /* Zero base 16 KiB RAM (and high 32 KiB RAM if 48K) */
+    /* Zero base 16 KiB RAM (and high 32 KiB RAM if 48K): from here a failure leaves no machine */
     memset(g_io_buf, 0, 256u);
     for (uint16_t off = 0u; off < 16384u; off += 256u) {
         if (!cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW,
@@ -1143,6 +1159,8 @@ static uint8_t load_program_from_spiram(uint32_t fsize, uint32_t fcrc, const cha
 done:
     g_video_off = 0u;
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+    if (ok) g_machine_lost = 0u;
+    else uapple2_machine_lost(); /* every path to here has already wiped Apple RAM */
     return ok;
 }
 
@@ -1157,6 +1175,7 @@ static uint8_t load_program_from_sd(const char *fname) {
     while (total < UAPPLE2_PROG_MAX) {
         if (sd_read_safe(g_io_buf, 256u, &br) != FR_OK || br == 0u) break;
         if (total + br > UAPPLE2_PROG_MAX) br = (UINT)(UAPPLE2_PROG_MAX - total);
+        if (total == 0ul) { g_prog_size = 0ul; g_prog_crc32 = 0ul; } /* staged copy is being replaced */
         UosSpiWrite(1u, (uint16_t)total, g_io_buf, (uint16_t)br);
         crc = crc32_update(crc, g_io_buf, (uint16_t)br);
         total += br;
@@ -1313,7 +1332,7 @@ static uint8_t emunet_fetch_sys_to_spiram(const char *rname, uint32_t *out_sz) {
                         uint16_t n = (uint16_t)(dl - 10u);
                         if (n == 0u) return 0u;
                         if (off + n > total) n = (uint16_t)(total - off);
-                        UosSpiWrite(1u, (uint16_t)off, d + 10u, n);
+                        UosSpiWrite(1u, (uint16_t)(UAPPLE2_SPI_SYS_STAGE + off), d + 10u, n);
                         off += n;
                         got = 1u;
                         retries = 0u;
@@ -1332,7 +1351,7 @@ static void emunet_sync_sys_rom(uint8_t sys_cnt) {
     if (g_has_rom != 0u || sys_cnt == 0u) return;
     uint32_t fsz = 0ul;
     if (!emunet_fetch_sys_to_spiram("APPLE2.ROM", &fsz)) return;
-    uint16_t base = (fsz == 16384ul) ? 4096u : 0u;
+    uint16_t base = (uint16_t)(UAPPLE2_SPI_SYS_STAGE + ((fsz == 16384ul) ? 4096u : 0u));
     WaitVsync(1u);
     g_video_off = 1u;
     SetRenderingParameters(FIRST_RENDER_LINE, 0u);
@@ -1409,6 +1428,7 @@ static uint8_t emunet_fetch_roms(void) {
         (void)emunet_send(req, 2u);
         uint8_t got = 0u;
         uint8_t total = 0u;
+        uint8_t page_cnt = 0u;
         for (uint8_t f = 0u; f < 90u && !got; f++) {
             WaitVsync(1u); UosAudioService();
             coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
@@ -1427,12 +1447,13 @@ static uint8_t emunet_fetch_roms(void) {
                         pos = (uint16_t)(pos + 21u);
                     }
                     start = (uint8_t)(start + cnt);
+                    page_cnt = cnt;
                     got = 1u;
                     break;
                 }
             }
         }
-        if (!got || start >= total || start == 0u) break;
+        if (!got || page_cnt == 0u || start >= total) break; /* empty page: no progress */
     }
     if (g_pub_sel >= g_pub_count) g_pub_sel = 0u;
     return 1u;
@@ -1490,6 +1511,7 @@ static uint8_t emunet_download_public_rom(uint8_t sel) {
     fb_draw_text_row(68u, 10u, e->name, COL_WHITE, COL_BLACK, 0u, 1u);
 
     uint32_t off = 0ul;
+    uint32_t crc = 0xFFFFFFFFul;
     uint8_t retries = 0u;
     while (off < e->size) {
         uint8_t req[8];
@@ -1510,7 +1532,10 @@ static uint8_t emunet_download_public_rom(uint8_t sel) {
                     if (roff == off) {
                         uint16_t n = (uint16_t)(dl - 6u);
                         if (off + n > e->size) n = (uint16_t)(e->size - off);
+                        if (n == 0u) return 0u;
+                        if (off == 0ul) { g_prog_size = 0ul; g_prog_crc32 = 0ul; } /* staged copy is being replaced */
                         UosSpiWrite(1u, (uint16_t)off, d + 6u, n);
+                        crc = crc32_update(crc, d + 6u, n);
                         off += n;
                         got = 1u;
                         retries = 0u;
@@ -1522,6 +1547,7 @@ static uint8_t emunet_download_public_rom(uint8_t sel) {
         }
         if (!got && ++retries >= 5u) return 0u;
     }
+    if ((~crc) != e->crc32) return 0u; /* corrupt or wrong transfer: don't boot it */
     return load_program_from_spiram(e->size, e->crc32, e->name);
 }
 
@@ -1689,7 +1715,9 @@ static uint8_t emunet_join_room(uint8_t sel) {
         (void)emunet_send(need, 2u);
 
         uint32_t off = 0ul;
+        uint32_t rx_crc = 0xFFFFFFFFul;
         uint8_t stall = 0u;
+        g_prog_size = 0ul; g_prog_crc32 = 0ul; /* the staged copy in SPI bank 1 is being replaced */
         while (off < want_sz) {
             WaitVsync(1u); UosAudioService();
             ReadControllers();
@@ -1709,6 +1737,7 @@ static uint8_t emunet_join_room(uint8_t sel) {
                         uint16_t n = (uint16_t)(dl - 5u);
                         if (off + n > want_sz) n = (uint16_t)(want_sz - off);
                         UosSpiWrite(1u, (uint16_t)off, d + 5u, n);
+                        rx_crc = crc32_update(rx_crc, d + 5u, n);
                         off += n;
                         got = 1u;
                         stall = 0u;
@@ -1730,7 +1759,7 @@ static uint8_t emunet_join_room(uint8_t sel) {
                 (void)emunet_send(ack, sizeof(ack));
             }
         }
-        if (!load_program_from_spiram(want_sz, want_crc, want_name)) {
+        if ((~rx_crc) != want_crc || !load_program_from_spiram(want_sz, want_crc, want_name)) {
             emunet_leave_room(); return 0u;
         }
     }
@@ -1911,6 +1940,7 @@ static void run_sd_browser(void) {
     emunet_leave_room();
     uint8_t saved_running = g_emu_running;
     g_emu_running = 0u;
+    g_machine_lost = 0u;
     UosAudioService();
     uapple2_video_set_palette(UAPPLE2_PAL_MENU);
     sd_scan_roms();
@@ -2029,7 +2059,7 @@ static void run_sd_browser(void) {
             }
         }
 
-        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running) {
+        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running && !g_machine_lost) {
             g_emu_running = 1u;
             uapple2_video_set_palette(UAPPLE2_PAL_A2);
             fb_fill_rows(0u, 192u, 0u);

@@ -369,8 +369,8 @@ static void render_vdg_frame(void) {
             if (h != row_hash[i]) {
                 int y0 = i * 12;
                 int y1 = y0 + 11;
-                row_hash[i] = h;
                 render_alpha_row(i, fb_base, css);
+                row_hash[i] = h; /* after the draw: a fuel stop can't leave it stale */
                 if (y0 < dmin) dmin = y0;
                 if (y1 > dmax) dmax = y1;
                 strips |= (uint8_t)(1u << (y0 >> 5));
@@ -579,14 +579,15 @@ int main(void) {
             }
         }
 
-        render_vdg_frame();
-
         next_tick_cyc += COCO_FRAME_CYC;
         if ((int32_t)(next_tick_cyc - cyc) < 1000) {
             next_tick_cyc = cyc + COCO_FRAME_CYC;
         }
         mbox.next_event_cyc = next_tick_cyc;
         mbox.ctl_flags = current_irq_flag();
+
+        /* Render last: the schedule and IRQ above must not depend on the draw finishing */
+        render_vdg_frame();
         return 0;
     }
 

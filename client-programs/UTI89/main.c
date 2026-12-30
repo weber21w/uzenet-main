@@ -218,6 +218,7 @@ static uint8_t  g_seq = 0u;
 static uint8_t  g_cp_ready = 0u;
 static uint8_t  g_apu_ready = 0u;
 static uint8_t  g_emu_running = 0u;
+static uint8_t  g_force_redraw_pending = 0u; /* CPU steps that must still carry host_in[7] force */
 static uint8_t  g_init_err = 0u;
 static uint8_t  g_scan_y = 0u;
 static uint8_t  g_host_frame = 0u;
@@ -704,6 +705,7 @@ static void restore_live_faceplate(void) {
     uti89_video_set_palette(UTI89_PAL_CALC);
     calc_draw_faceplate();
     calc_draw_keypad();
+    g_force_redraw_pending = 2u; /* LCD area repainted by the AVR: VM must resend every strip */
 }
 
 static uint8_t cp_reset_ti89_cpu(uint8_t load_prog) {
@@ -729,6 +731,7 @@ static uint8_t cp_reset_ti89_cpu(uint8_t load_prog) {
     memset(hi, 0, sizeof(hi));
     for (uint8_t i = 0u; i < 7u; i++) hi[i] = 0xFFu;
     hi[7]  = 1u; /* force initial LCD redraw */
+    g_force_redraw_pending = 2u; /* keep it set in the per-frame host_in uploads */
     hi[8]  = 0xFFu;
     hi[9]  = g_calc_model;
     hi[10] = g_host_frame;
@@ -795,6 +798,8 @@ static uint8_t cp_reset_ti89_cpu(uint8_t load_prog) {
     return 1u;
 
 fail:
+    /* RAM/VRAM already wiped: the old machine can't be resumed or hosted */
+    g_emu_running = 0u; g_prog_in_spiram = 0u; g_prog_size = 0ul; g_prog_crc32 = 0ul;
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return 0u;
 }
@@ -864,6 +869,7 @@ static uint8_t sd_load_file(const char *fname) {
     if (fsz > UTI89_NET_ROM_MAX) fsz = UTI89_NET_ROM_MAX;
 
     uint32_t done = 0ul, crc = 0xFFFFFFFFul;
+    g_prog_in_spiram = 0u; /* staged mirror is being replaced */
     while (done < fsz) {
         UINT br = 0u;
         uint16_t want = (fsz - done > 256ul) ? 256u : (uint16_t)(fsz - done);
@@ -990,13 +996,17 @@ static uint8_t emunet_download_public_rom(uint8_t idx) {
         wr_le32(req + 2u, off); wr_le16(req + 6u, 192u);
         if (!emunet_send(req, sizeof(req))) return 0u;
         const uint8_t *d = 0; uint16_t dl = 0u;
-        if (!emunet_wait_msg(EN_S_ROM_DATA, 180u, &d, &dl) || dl < 6u || d[1] != idx) return 0u;
+        if (!emunet_wait_msg(EN_S_ROM_DATA, 180u, &d, &dl) || dl < 6u || d[1] != idx ||
+            rd_le32(d + 2u) != off) return 0u; /* reply must be the chunk we asked for */
         uint16_t clen = (uint16_t)(dl - 6u); if (clen == 0u) break;
+        if ((uint32_t)clen > sz - off) clen = (uint16_t)(sz - off);
         crc = crc32_update(crc, d + 6u, clen);
+        g_prog_in_spiram = 0u; /* staged mirror is being replaced */
         UosSpiWrite(1u, (uint16_t)off, d + 6u, clen);
         off += clen;
     }
     if (off != sz) return 0u;
+    if (g_pub_crcs[idx] != 0ul && (crc ^ 0xFFFFFFFFul) != g_pub_crcs[idx]) return 0u; /* catalog CRC */
     return load_prog_from_spiram(sz, crc ^ 0xFFFFFFFFul, g_pub_names[idx]);
 }
 
@@ -1085,7 +1095,7 @@ static uint8_t ep_cb_boot_match(uint8_t seat, uint32_t sz, uint32_t crc, const c
     g_prev_joy0 = ReadJoypad(0); return 1u;
 }
 static void ep_cb_spi_rd(uint16_t off, uint8_t *dst, uint16_t len) { UosSpiRead(1u, off, dst, len); }
-static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) { UosSpiWrite(1u, off, src, len); }
+static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) { g_prog_in_spiram = 0u; UosSpiWrite(1u, off, src, len); }
 
 static const emunet_party_ops_t g_ep_ops = {
     ep_cb_send, ep_cb_poll, emunet_connect, emunet_leave_room,
@@ -1256,13 +1266,9 @@ static void run_browser(void) {
             }
         }
 
-        if ((pr & (BTN_B | BTN_START)) && saved_running) {
+        if ((pr & (BTN_B | BTN_START)) && saved_running && g_emu_running) { /* failed loads clear g_emu_running */
             g_emu_running = 1u; g_in_browser = 0u;
-            restore_live_faceplate();
-            /* Force full 10-strip LCD redraw after returning from browser */
-            uint8_t f = 1u;
-            (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW, (uint16_t)(TI89_IO_VM_host_in + 7u),
-                                        TI89_IO_VM_DATA_BYTES, &f, 1u, 1u);
+            restore_live_faceplate(); /* sets g_force_redraw_pending: full 10-strip LCD redraw */
             g_scan_y = 0u; g_prev_joy0 = ReadJoypad(0); return;
         }
     }
@@ -1302,7 +1308,7 @@ static void build_host_in(uint16_t p1_j, uint16_t p2_j, uint8_t p2_en, uint8_t h
         if (p1_j & BTN_SR)    hi[6] &= (uint8_t)~(1u << 2); /* F3 */
     }
 
-    hi[7] = 0u;
+    hi[7] = g_force_redraw_pending ? 1u : 0u; /* was always 0: wiped the resume/reset force */
     if (p2_en) {
         uint8_t p2 = 0x7Fu;
         if (p2_j & BTN_DOWN)  p2 &= (uint8_t)~(1u << 0);
@@ -1548,6 +1554,7 @@ int main(void) {
 
         coproc_cmd_cpu_step_t st = { UTI89_FRAME_CYC, 0u, 0u };
         (void)cp_send_cmd(COPROC_CMD_CPU_STEP, &st, sizeof(st), COPROC_RSP_CPU_RESULT);
+        if (g_force_redraw_pending) g_force_redraw_pending--;
 
         ti89_pull_lcd_strips();
         if (g_vk_dirty) calc_draw_keypad();

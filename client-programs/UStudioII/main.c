@@ -167,6 +167,7 @@ static uint8_t      g_pal_mode = 0u; /* 0=B&W TV, 1=P31 Green, 2=Amber, 3=Cobalt
 static char         g_rom_name[13];
 static uint32_t     g_rom_size = 0ul;
 static uint32_t     g_rom_crc32 = 0ul;
+static uint8_t      g_spi_rom_ok = 0u; /* SPI bank 1 holds exactly g_rom_size/g_rom_crc32 */
 static uint16_t     g_prev_joy0 = 0u;
 
 /* Browser & Netplay State */
@@ -728,7 +729,7 @@ static uint32_t crc32_update(uint32_t crc, const uint8_t *p, uint16_t n) {
     return crc;
 }
 
-static uint8_t load_rom_from_spiram(uint32_t fsize, uint32_t fcrc, const char *fname) {
+static uint8_t load_rom_from_spiram_raw(uint32_t fsize, uint32_t fcrc, const char *fname) {
     if (fsize < ST2_ROM_MIN || fsize > ST2_ROM_MAX) return 0u;
 
     /* 1. Restore clean-room BIOS ($0000-$03FF) & fill cart banks ($0400-$07FF, $0A00-$0FFF) with NOP */
@@ -783,6 +784,14 @@ static uint8_t load_rom_from_spiram(uint32_t fsize, uint32_t fcrc, const char *f
     return 1u;
 }
 
+static uint8_t load_rom_from_spiram(uint32_t fsize, uint32_t fcrc, const char *fname) {
+    if (load_rom_from_spiram_raw(fsize, fcrc, fname)) { g_spi_rom_ok = 1u; return 1u; }
+    /* A failed load may already have rewritten guest memory (BIOS/cart pages): the previous
+     * cart can no longer be resumed (B) or hosted. */
+    g_emu_running = 0u; g_rom_size = 0ul; g_rom_crc32 = 0ul; g_spi_rom_ok = 0u;
+    return 0u;
+}
+
 static uint8_t load_rom_from_sd(const char *fname) {
     SetRenderingParameters(FIRST_RENDER_LINE, 0u);
     g_video_off = 1u;
@@ -801,6 +810,7 @@ static uint8_t load_rom_from_sd(const char *fname) {
     }
     uint32_t off = 0ul, crc = 0xFFFFFFFFul;
     uint8_t ok = 1u;
+    g_spi_rom_ok = 0u; /* SPI bank 1 is being overwritten */
     while (off < fsize) {
         UINT br = 0u;
         if (pf_read(g_io_buf, 256u, &br) != FR_OK || br == 0u) { ok = 0u; break; }
@@ -942,7 +952,7 @@ static uint8_t emunet_fetch_public_roms(void) {
     while (g_pub_count < UST2_MAX_PUB) {
         uint8_t req[2] = { EN_C_LIST_ROMS, start };
         (void)emunet_send(req, 2u);
-        uint8_t got = 0u, total = 0u;
+        uint8_t got = 0u, total = 0u, prev_start = start;
         for (uint8_t f = 0u; f < 90u && !got; f++) {
             WaitVsync(1u); UosAudioService();
             coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
@@ -959,7 +969,7 @@ static uint8_t emunet_fetch_public_roms(void) {
                 }
             }
         }
-        if (!got || start >= total) break;
+        if (!got || start >= total || start == prev_start) break; /* cnt == 0: no progress */
     }
     if (g_pub_sel >= g_pub_count) g_pub_sel = 0u;
     return 1u;
@@ -1019,6 +1029,7 @@ static uint8_t emunet_download_public_rom(uint8_t sel) {
     uint32_t off = 0ul, crc = 0xFFFFFFFFul;
     uint8_t retries = 0u, bar_div = 0u;
     draw_progress_bar(98u, 0ul, rom->size);
+    g_spi_rom_ok = 0u; /* SPI bank 1 is being overwritten */
     while (off < rom->size) {
         if (++bar_div >= 2u) { bar_div = 0u; draw_progress_bar(98u, off, rom->size); }
         uint16_t want = (rom->size - off > UST2_NET_CHUNK) ? UST2_NET_CHUNK : (uint16_t)(rom->size - off);
@@ -1061,12 +1072,15 @@ static void enter_game_display(void) {
     g_prev_joy0 = ReadJoypad(0);
 }
 
-static void net_begin_match(uint8_t seat) {
+static uint8_t net_begin_match(uint8_t seat) {
     g_net_seat = seat;
     g_net_state = (seat == 0xFFu) ? NET_SPECTATING : NET_PLAYING;
     g_net_exec_step = 0u; g_net_send_step = 0u;
     memset(g_net_ring, 0, sizeof(g_net_ring));
-    (void)load_rom_from_spiram(g_rom_size, g_rom_crc32, g_rom_name);
+    if (!load_rom_from_spiram(g_rom_size, g_rom_crc32, g_rom_name)) {
+        emunet_leave_room();
+        return 0u;
+    }
     if (g_net_state == NET_PLAYING) {
         for (uint8_t i = 0u; i < NET_LEAD_STEPS; i++) {
             uint8_t pkt[5];
@@ -1078,10 +1092,11 @@ static void net_begin_match(uint8_t seat) {
     }
     g_emu_running = 1u;
     enter_game_display();
+    return 1u;
 }
 
 static uint8_t emunet_host_room(void) {
-    if (!g_rom_size || g_rom_size > ST2_ROM_MAX || !emunet_connect()) return 0u;
+    if (!g_rom_size || !g_spi_rom_ok || g_rom_size > ST2_ROM_MAX || !emunet_connect()) return 0u;
     fb_fill_rows(46u, 114u, COL_BLACK);
     fb_draw_text_row(58u, 8u, PSTR("CREATING 2P ROOM.."), COL_YELLOW, COL_BLACK, 1u, 1u);
 
@@ -1137,8 +1152,7 @@ static uint8_t emunet_host_room(void) {
                     draw_progress_bar(108u, roff + rlen, g_rom_size);
                 }
             } else if (d[0] == EN_S_MATCH_START && dl >= 6u) {
-                net_begin_match(d[1]);
-                return 1u;
+                return net_begin_match(d[1]);
             } else if (d[0] == EN_S_PEER_LEFT) {
                 fb_draw_text_row(90u, 8u, PSTR("WAITING FOR P2..."), COL_YELLOW, COL_BLACK, 1u, 1u);
             }
@@ -1177,7 +1191,7 @@ static uint8_t emunet_join_room(uint8_t list_pos) {
     if (!joined || rsize < ST2_ROM_MIN || rsize > ST2_ROM_MAX) return 0u;
 
     uint8_t have_rom = 0u;
-    if (g_rom_size == rsize && g_rom_crc32 == rcrc) {
+    if (g_spi_rom_ok && g_rom_size == rsize && g_rom_crc32 == rcrc) {
         have_rom = 1u;
     } else {
         char match_fn[13];
@@ -1195,8 +1209,7 @@ static uint8_t emunet_join_room(uint8_t list_pos) {
     }
     if (g_net_seat == 0xFFu) {
         if (!have_rom) { emunet_leave_room(); return 0u; }
-        net_begin_match(0xFFu);
-        return 1u;
+        return net_begin_match(0xFFu);
     }
 
     uint8_t st_pkt[2] = { EN_C_ROM_STATUS, have_rom };
@@ -1208,6 +1221,7 @@ static uint8_t emunet_join_room(uint8_t list_pos) {
                      COL_CYAN, COL_BLACK, 1u, 1u);
 
     uint32_t recv_off = 0ul, crc = 0xFFFFFFFFul;
+    if (!have_rom) g_spi_rom_ok = 0u; /* the P1 transfer overwrites SPI bank 1 */
     uint8_t ack_timer = 0u;
     for (;;) {
         WaitVsync(1u); UosAudioService(); ReadControllers();
@@ -1230,7 +1244,7 @@ static uint8_t emunet_join_room(uint8_t list_pos) {
                     (void)emunet_send(ack, sizeof(ack));
                     if (recv_off >= rsize) {
                         if ((~crc) == rcrc) {
-                            g_rom_size = rsize; g_rom_crc32 = rcrc;
+                            g_rom_size = rsize; g_rom_crc32 = rcrc; g_spi_rom_ok = 1u;
                             memcpy(g_rom_name, rname, 13u);
                             have_rom = 1u;
                             uint8_t okp[2] = { EN_C_ROM_STATUS, 1u };
@@ -1241,8 +1255,7 @@ static uint8_t emunet_join_room(uint8_t list_pos) {
                     }
                 }
             } else if (d[0] == EN_S_MATCH_START && dl >= 6u) {
-                net_begin_match(d[1]);
-                return 1u;
+                return net_begin_match(d[1]);
             }
         }
         if (!have_rom && ++ack_timer >= 30u) {

@@ -362,7 +362,6 @@ static void vic_render_rom_text(uint8_t mode, uint16_t scr_base, uint8_t lower_o
             h = (uint16_t)(((h << 5) + h) ^ sc ^ ((uint16_t)cc << 8));
         }
         if (!force_redraw && spr_en == 0 && prev_spr_en == 0 && row_hash[row] == h) continue;
-        row_hash[row] = h;
 
         col = 0;
         while (col < 40) {
@@ -400,6 +399,7 @@ static void vic_render_rom_text(uint8_t mode, uint16_t scr_base, uint8_t lower_o
             fb_glyph_run(SLOT_FONT, fg, bg, 4, 8, 4, 8, GLYPH_OPAQUE,
                          (int16_t)(run_col << 2), (int16_t)(row << 3), run_buf, n);
         }
+        row_hash[row] = h; /* only once the row is drawn: a fuel abort mid-row redraws it next frame */
     }
 }
 
@@ -425,7 +425,6 @@ static void vic_render_pixels(uint8_t mode, uint16_t scr_base, uint16_t chr_base
             }
         }
         if (!force_redraw && spr_en == 0 && prev_spr_en == 0 && row_hash[row] == h) continue;
-        row_hash[row] = h;
 
         fb_rect(0, (int16_t)(row << 3), 160, 8, bg0);
         for (sl = 0; sl < 8; sl++) {
@@ -469,6 +468,7 @@ static void vic_render_pixels(uint8_t mode, uint16_t scr_base, uint16_t chr_base
                 if (any) fb_blit_1bpp_row((int16_t)((row << 3) + sl), c_idx);
             }
         }
+        row_hash[row] = h; /* only once the row is drawn: a fuel abort mid-row redraws it next frame */
     }
 }
 
@@ -809,8 +809,15 @@ static void c64_io_write(uint16_t addr, uint8_t val) {
 static void c64_frame_tick(void) {
     uint32_t nmi = 0;
     frame_cnt++;
-    frame_start_cyc = mbox.total_cycles;
-    next_frame_cyc  = mbox.total_cycles + C64_FRAME_CYC;
+    /* Schedule from the previous deadline, not from "now", so frames don't drift; if we are a
+     * whole frame or more behind (reset, lost fuel), resync instead of bursting ticks. */
+    frame_start_cyc = next_frame_cyc;
+    next_frame_cyc += C64_FRAME_CYC;
+    if ((int32_t)(mbox.total_cycles - next_frame_cyc) >= 0 ||
+        (int32_t)(next_frame_cyc - mbox.total_cycles) > (int32_t)(2ul * C64_FRAME_CYC)) {
+        frame_start_cyc = mbox.total_cycles;
+        next_frame_cyc  = mbox.total_cycles + C64_FRAME_CYC;
+    }
     mbox.next_event_cyc = next_frame_cyc;
 
     if (host_io[10] & 1) { force_redraw = 1; host_io[10] &= (uint8_t)~1u; }
@@ -823,6 +830,9 @@ static void c64_frame_tick(void) {
     if (vic_irq_mask & 0x01) vic_irq_flag |= 0x01;
 
     sid_flush_dirty();
+    /* Assert this frame's IRQ/NMI before rendering: if the render runs out of fuel the VM is
+     * abandoned and only what is already in the mailbox reaches the CPU. */
+    mbox.ctl_flags = compute_irq_flags() | nmi;
     vic_render_frame();
 
     {

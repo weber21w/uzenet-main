@@ -93,6 +93,7 @@ uint8_t  vdp_first;
 uint8_t  vdp_read_buf;
 uint8_t  vdp_status;
 uint8_t  ctrl_keypad_mode;
+uint32_t next_tick_cyc; /* drift-free 60 Hz frame schedule */
 
 /* SN76489 PSG internal state */
 uint16_t psg_div[3];
@@ -268,7 +269,8 @@ static void coleco_init(uint32_t cyc) {
     apu_init_voices();
 
     io_mbox[4] = 0;
-    io_mbox[5] = cyc + COLECO_FRAME_CYC;
+    next_tick_cyc = cyc + COLECO_FRAME_CYC;
+    io_mbox[5] = next_tick_cyc;
 }
 
 static void vdp_write_data(uint8_t val) {
@@ -329,6 +331,18 @@ static void render_vblank(uint32_t cyc) {
     uint16_t vram_off   = (uint16_t)(uint32_t)&vdp_vram[0];
     uint16_t status_off = (uint16_t)(uint32_t)&host_status[4];
 
+    /* Assert VBlank, pulse NMI and schedule the next tick before the draw, so a
+     * fuel stop inside the render can't drop them. Pulse Z80 NMI ($0066) when the
+     * TMS9918A VBlank interrupt is enabled (R1 bit 5). The schedule is drift-free
+     * (+= period); resync only if a whole period was missed. */
+    vdp_status = (uint8_t)(vdp_status | 0x80);
+    if (vdp_regs[1] & 0x20) {
+        io_mbox[4] = io_mbox[4] | 2u;
+    }
+    next_tick_cyc += COLECO_FRAME_CYC;
+    if ((int)(next_tick_cyc - cyc) <= 0) next_tick_cyc = cyc + COLECO_FRAME_CYC;
+    io_mbox[5] = next_tick_cyc;
+
     /* 16-byte COPROC_FB_OP_TMS9918 command */
     cmd_buf[0] = FB_OP_TMS9918;
     cmd_buf[1] = SLOT_VM_DATA;
@@ -347,14 +361,6 @@ static void render_vblank(uint32_t cyc) {
     host_status[1] = vdp_regs[1];
     host_status[2] = vdp_regs[7];
     host_status[3] = vdp_status;
-
-    /* Pulse Z80 NMI ($0066) when TMS9918A VBlank interrupt is enabled (R1 bit 5) */
-    if (vdp_regs[1] & 0x20) {
-        io_mbox[4] = io_mbox[4] | 2u;
-    }
-
-    /* Schedule next 60 Hz frame tick */
-    io_mbox[5] = cyc + COLECO_FRAME_CYC;
 }
 
 int main(void) {

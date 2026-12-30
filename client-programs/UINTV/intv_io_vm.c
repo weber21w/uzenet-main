@@ -87,6 +87,7 @@ uint8_t  env_level;     /* 0..15 */
 uint8_t  env_dir;       /* 0=down, 1=up */
 uint8_t  env_holding;
 uint32_t env_accum;
+uint32_t next_tick_cyc; /* drift-free 60 Hz VBlank schedule */
 
 /* Scratch buffer for __fb_draw() and __apu_write() */
 uint8_t  cmd_buf[32];
@@ -295,7 +296,8 @@ static void intv_init(uint32_t cyc) {
     host_io[6] = 0;
     host_io[7] = 0;
     apu_init_voices();
-    mbox.next_event_cyc = cyc + INTV_FRAME_CYCLES;
+    next_tick_cyc = cyc + INTV_FRAME_CYCLES;
+    mbox.next_event_cyc = next_tick_cyc;
     mbox.ctl_flags = 0;
 }
 
@@ -394,11 +396,16 @@ void main(void) {
             intv_write((uint16_t)mbox.addr, (uint16_t)mbox.val);
             mbox.ctl_flags = 0;
         } else if (op == KIND_TICK) {
+            /* Pulse CP1610 INTRM ($1004) and schedule next 60 Hz VBlank first, so a
+             * fuel stop inside the render can't drop the interrupt. The schedule is
+             * drift-free (+= period); resync only if a whole period was missed. */
+            mbox.ctl_flags = 2u;
+            next_tick_cyc += INTV_FRAME_CYCLES;
+            if ((int)(next_tick_cyc - mbox.total_cycles) <= 0)
+                next_tick_cyc = mbox.total_cycles + INTV_FRAME_CYCLES;
+            mbox.next_event_cyc = next_tick_cyc;
             intv_render_vblank();
             psg_env_tick_frame();
-            /* Pulse CP1610 INTRM ($1004) and schedule next 60 Hz VBlank */
-            mbox.ctl_flags = 2u;
-            mbox.next_event_cyc = mbox.total_cycles + INTV_FRAME_CYCLES;
         } else if (op == KIND_INIT) {
             intv_init(mbox.total_cycles);
         }

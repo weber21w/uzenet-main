@@ -136,7 +136,6 @@ static void render_lcd(void) {
         uint32_t *w = (uint32_t *)src;
         for (int i = 0; i < 36; i++) h = (h ^ w[i]) * 16777619u;
         if (!force && h == strip_hash[p]) continue;
-        strip_hash[p] = h;
 
         /* Unpack 144 vertical columns (bit0=top row .. bit7=bottom row) into 8x72 packed 4bpp */
         for (int row = 0; row < 8; row++) {
@@ -166,6 +165,7 @@ static void render_lcd(void) {
         wr16(cmd_buf + 12, sbuf_off);
         wr16(cmd_buf + 14, 72u);
         __fb_draw(cmd_buf, 16);
+        strip_hash[p] = h; /* only once the strip draw was issued */
     }
     host_status[0] = frame_cnt;
     host_status[1] = lcd_on;
@@ -273,11 +273,16 @@ int main(void) {
         g850_io_wr(addr, (uint8_t)(val & 0xFFu), cyc);
         io_mbox[4] |= irq_pend;
     } else if (kind == KIND_TICK) {
+        /* Next tick from the previous due time (resync if a whole frame late); IRQ and next
+         * event are set before the render so a fuel-exhausted render can't drop them. */
+        uint32_t due = io_mbox[5] ? io_mbox[5] : cyc;
+        uint32_t nxt = due + 133333u;
+        if ((int32_t)(nxt - cyc) <= 0) nxt = cyc + 133333u;
         frame_cnt++;
-        render_lcd();
         irq_pend = 1u;
         io_mbox[4] = 1u; /* bit0 = Z80 maskable IRQ level (IM 1 -> $0038!) */
-        io_mbox[5] = cyc + 133333u;
+        io_mbox[5] = nxt;
+        render_lcd();
     }
     return 0;
 }
