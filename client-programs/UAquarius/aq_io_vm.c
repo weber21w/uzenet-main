@@ -12,8 +12,9 @@
  *                    & Dual Hand Controllers on AY Port A (reg 14) / Port B (reg 15)
  *       * $F7 (W):   Mini-Expander AY-3-8910 Register Select (0..15)
  *       * $FC (W):   1-Bit Speaker / Cassette Out
- *       * $FD (R):   Vertical Sync Status (bit 0 = 1 during VBlank)
+ *       * $FD (R):   Vertical Sync Status (bit 0 = 0 during the 62 blank lines, 1 in the 200 visible)
  *       * $FF (R):   8x6 Aquarius Keyboard Matrix (column mask in high byte B = A8..A15, active-LOW!)
+ *       * $FF (W):   Scrambler: cartridge reads are XORed with the value (done by XORing the image)
  *       * $F0-$F1:   Fast PS/2 ASCII Key Queue (for interactive Open Aquarius BASIC)
  *   - Video: 40x24 16-color TEA1002 -> 160x192 4bpp via dirty-hashed 160x4 FB_OP_SPRITE strips!
  */
@@ -28,6 +29,7 @@ typedef int            int32_t;
 
 #define SLOT_VM_DATA    0
 #define SLOT_VM_CODE    1
+#define SLOT_CART_ROM   4   /* must match main.c */
 
 /* Generic GPU opcodes */
 #define FB_OP_SPRITE    0x05
@@ -41,7 +43,7 @@ typedef int            int32_t;
 #define APU_SRC_LFSR    3
 #define APU_GATE_ON     0x01
 #define APU_P_DUTY      1
-#define APU_P_LFSR_LO   4
+#define APU_P_LFSR_LO   7  /* COPROC_APU_P_LFSR_TAP_LO (4 is P_VOL) */
 #define APU_P_LFSR_W    6
 
 /* IO_HOOK_VM mailbox kinds */
@@ -50,11 +52,14 @@ typedef int            int32_t;
 #define KIND_TICK       2
 #define KIND_INIT       3
 
-/* Authentic Mattel Aquarius NTSC timing: 3.579545 MHz / 60 Hz = 59,659 T-states/frame
- * 4 render bands x 14,915 T-states = 12 strips/band (48 strips = 192 lines = 24 rows x 8 lines). */
+/* Mattel Aquarius NTSC timing: 3.579545 MHz / 60 Hz = 59,659 T-states/frame
+ * 4 render bands of 12 strips (48 strips = 192 lines = 24 rows x 8 lines): three of
+ * 14,915 T-states and one of 14,914, so the bands add up to exactly one frame.
+ * $FD bit 0 is 0 for the 62 non-display lines of the 262-line frame (as MAME's vsync_r:
+ * 0 outside lines 16..215): 62 * 59,659 / 262 = 14,117 T-states, starting at band 0. */
 #define AQ_FRAME_CYC    59659u
 #define AQ_BAND_CYC     14915u
-#define AQ_VSYNC_LEN    3200u
+#define AQ_VSYNC_LEN    14117u
 
 /* MUST be first global (offset 4 in SLOT_VM_DATA): 4 KiB Aquarius RAM ($3000-$3FFF) */
 uint8_t aq_vram[4096];
@@ -115,6 +120,13 @@ static uint32_t next_band_cyc;
 static uint32_t vsync_end_cyc;
 static uint8_t  band_idx;
 static uint8_t  in_vsync;
+
+/* $FF scrambler. Cart ROM is mapped straight into the Z80 bus, so the VM can't XOR the
+ * reads; it XORs the SLOT_CART_ROM image instead whenever the key changes.
+ *   cart_cfg[0] = key currently applied to the image, [1..2] = image length (LE).
+ *   main.c writes {0, len} after uploading a fresh image; INIT un-applies a held key. */
+uint8_t cart_cfg[4];
+uint8_t xor_lut[256];
 
 /* Fast PS/2 ASCII key ring ($F0/$F1) */
 static uint8_t  key_ring[16];
@@ -330,12 +342,30 @@ static void aq_render_band(uint8_t s0, uint8_t s1) {
     }
 }
 
+/* XOR the whole cart image with k, 512 B at a time through strip_buf (native LUT remap) */
+static void cart_xor_image(uint8_t k) {
+    uint16_t len = (uint16_t)cart_cfg[1] | ((uint16_t)cart_cfg[2] << 8);
+    uint16_t i, off;
+    if (k == 0u || len == 0u) return;
+    for (i = 0u; i < 256u; i++) xor_lut[i] = (uint8_t)(i ^ k);
+    uint16_t sb = (uint16_t)((uint32_t)strip_buf);
+    for (off = 0u; off < len; off += 512u) {
+        uint16_t n = (uint16_t)((len - off > 512u) ? 512u : (len - off));
+        __slot_copy(0xFF, sb, SLOT_CART_ROM, off, n);
+        __memop(5, strip_buf, xor_lut, n);
+        __slot_copy(SLOT_CART_ROM, off, 0xFF, sb, n);
+    }
+}
+
 static void aq_init(void) {
     uint16_t i;
+    /* A reset clears the scrambler: put back the unscrambled cart image */
+    cart_xor_image(cart_cfg[0]);
+    cart_cfg[0] = 0u;
     /* Clear character matrix to spaces ($20), color matrix to White-on-Black ($70), work RAM to 0 */
-    for (i = 0u; i < 1024u; i++) aq_vram[i] = 0x20u;
-    for (i = 1024u; i < 2048u; i++) aq_vram[i] = 0x70u;
-    for (i = 2048u; i < 4096u; i++) aq_vram[i] = 0x00u;
+    memset(&aq_vram[0], 0x20, 1024u);
+    memset(&aq_vram[1024], 0x70, 1024u);
+    memset(&aq_vram[2048], 0x00, 2048u);
 
     for (i = 0u; i < 16u; i++) ay_reg[i] = 0u;
     ay_reg[7] = 0x3Fu;
@@ -385,6 +415,12 @@ static void aq_io_write(uint16_t port, uint8_t val) {
                 ay_sync_noise();
             }
         }
+    } else if (p == 0xFFu) {
+        /* Scrambler key: re-XOR the cart image from the old key to the new one */
+        if (val != cart_cfg[0]) {
+            cart_xor_image((uint8_t)(val ^ cart_cfg[0]));
+            cart_cfg[0] = val;
+        }
     } else if (p == 0xFCu) {
         /* 1-bit internal Aquarius speaker ($FC bit 0) */
         uint8_t b = val & 1u;
@@ -398,8 +434,8 @@ static void aq_io_write(uint16_t port, uint8_t val) {
 static uint8_t aq_io_read(uint16_t port) {
     uint8_t p = (uint8_t)(port & 0xFFu);
     if (p == 0xFDu) {
-        /* Vertical Sync status: bit 0 = 1 during VBlank */
-        return in_vsync ? 0x01u : 0x00u;
+        /* Vertical Sync status: bit 0 = 0 during vertical blank, 1 during the display */
+        return (in_vsync && (int32_t)(mbox.total_cycles - vsync_end_cyc) < 0) ? 0x00u : 0x01u;
     }
     if (p == 0xFFu) {
         /* Authentic 8x6 Aquarius Keyboard Matrix: high byte B selects columns active-LOW */
@@ -490,7 +526,7 @@ static void aq_tick(void) {
             }
         }
 
-        next_band_cyc += AQ_BAND_CYC;
+        next_band_cyc += (band_idx == 0u) ? (AQ_BAND_CYC - 1u) : AQ_BAND_CYC; /* 3 x 14,915 + 14,914 */
         if ((int32_t)(next_band_cyc - now) <= 0) next_band_cyc = now + AQ_BAND_CYC;
     }
 

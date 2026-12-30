@@ -1,23 +1,29 @@
 /*
- * UElectron — Acorn Electron (1983) Custom ULA Hardware I/O, Video & Sound VM
+ * UElectron — Acorn Electron (1983) ULA I/O, video, sound and ROM-paging VM
  *
- * 100% client-side on generic UzeNet Coprocessor primitives (ZERO Electron firmware hardcoding!):
- *   - COPROC_CPU_6502 @ 2.00 MHz (40,000 cycles/frame @ 50 Hz PAL)
- *   - 32 KiB Acorn Electron RAM:
- *       * $0000-$2FFF (12 KiB) in SLOT_RAM_LO
- *       * $3000-$7FFF (20 KiB) in SLOT_VM_DATA (elk_vram — all Electron modes 0..6!)
- *   - Authentic Acorn Electron ULA ($FE00-$FE0F) trapped by COPROC_IO_HOOK_VM ($FE00-$FEFF):
- *       * $FE00: Interrupt Status (R: Master, POR, 50Hz Display End, 100Hz RTC) / Enable (W)
- *       * $FE02-$FE03: Hardware Screen Start Address (authentic Electron hardware scroll!)
- *       * $FE04: Cassette Data Shift Register
- *       * $FE05: Interrupt Clear (b4=DispEnd, b5=RTC, b6=HighTone) & Sideways ROM Bank (b3..0)
- *       * $FE06: ULA Programmable Sound Counter (f = 1,000,000 / (16 * (N+1)) = 62,500 / (N+1) Hz)
- *       * $FE07: Mode Control (b5..3 = MODE 0..6, b2..1 = 01 Sound Gen ON, b7 = Caps Lock)
- *       * $FE08-$FE0F: Authentic 8-register Acorn Electron ULA Palette (exact inverted-bit RGB
- *                      mapping for 16-col MODE 2 w/ 1Hz flashing, 4-col MODE 1/5, 2-col MODE 0/3/4/6!)
- *       * $FE10-$FE15: Optional Acorn Electron Plus-Sound 3-voice expansion (bass, chord, LFSR noise)
- *       * $FE20-$FE2F / $FEFC-$FEFD: 14x4 Electron keyboard + P1/P2 Plus-1 joystick + fast ASCII queue
- *   - Video: 160x192 4bpp packed FB via dirty-hashed 160x4 FB_OP_SPRITE strips (48 strips/frame)
+ * Runs on generic UzeNet Coprocessor primitives:
+ *   - COPROC_CPU_6502, 2.00 MHz guest clock; one PAL frame = 40,000 guest cycles
+ *     (the AVR steps 33,333 cycles per 60 Hz Uzebox frame, so guest time runs at 2 MHz)
+ *   - 32 KiB RAM: $0000-$2FFF in SLOT_RAM_LO, $3000-$7FFF in SLOT_VM_DATA (elk_vram)
+ *   - ULA ($FE00-$FE0F) trapped by COPROC_IO_HOOK_VM ($FE00-$FEFF):
+ *       * $FE00: interrupt status (R: master, POR, display end, RTC) / enable (W)
+ *       * $FE02-$FE03: screen start address, wrapped at $8000 per byte like the ULA
+ *       * $FE04: cassette data register (no tape)
+ *       * $FE05: interrupt clear (b4 display end, b5 RTC, b6 high tone) and ROM select;
+ *                pages $8000-$BFFF are remapped at run time (CPU_MEM_MAP via SYS DISPATCH):
+ *                ROM 8/9 = keyboard (SLOT_KBD table), 10/11 = BASIC (SLOT_BASIC, if loaded),
+ *                others read $FF
+ *       * $FE06: sound counter, f = 31,250 / (N+1) Hz (as MAME's electron_ula)
+ *       * $FE07: b5..3 = MODE 0..6, b2..1 = 01 sound on, b7 = caps lock LED
+ *       * $FE08-$FE0F: palette, bit layout as MAME electron_ula update_palette(); no
+ *                      hardware flash (the MOS flashes colours by rewriting the palette)
+ *       * $FE10-$FE15: (non-Electron) 3-voice sound expansion used by the built-ins
+ *       * $FE20-$FE2F / $FEFC-$FEFD: (non-Electron) keyboard columns, pads, ASCII queue
+ *         for the clean-room MOS and built-ins. The ULA registers are not mirrored here.
+ *   - Video: 160x192 4bpp FB, 48 strips of 4 lines; each strip is gathered from the
+ *     cell-ordered screen RAM, de-interleaved by a native LUT remap and drawn with
+ *     FB_OP_BITMAP_SCALE. host_io[16] b4 selects the whole 256-line screen squeezed
+ *     into 192 lines (6 of every 8 lines kept) instead of the top 192 lines 1:1.
  */
 #include "vmcc.h"
 
@@ -30,9 +36,30 @@ typedef int            int32_t;
 
 #define SLOT_VM_DATA    0
 #define SLOT_VM_CODE    1
+#define SLOT_KBD        4   /* keyboard read table for ROM 8/9 + language stub (main.c) */
+#define SLOT_BASIC      5   /* 16 KiB BASIC ROM for ROM 10/11 (main.c, optional) */
 
 /* Generic GPU opcodes */
-#define FB_OP_SPRITE    0x05
+#define FB_OP_BITMAP_SCALE 0x23
+#define BM_FMT_2BPP     1   /* COPROC_BMSCALE_FMT_2BPP_CHUNKY */
+#define BM_FMT_4BPP     3   /* COPROC_BMSCALE_FMT_4BPP_PACKED */
+
+/* Coprocessor commands / memory map kinds used through __dispatch */
+#define CMD_CPU_MEM_MAP 0x48
+#define MAP_UNMAPPED    0
+#define MAP_ARENA_RO    2
+
+/* host_io[16] cfg bits (main.c) */
+#define CFG_FORCE       0x01u
+#define CFG_HAS_BASIC   0x08u
+#define CFG_FULL_VIEW   0x10u
+#define CFG_LANG_STUB   0x20u
+#define CFG_HAS_KBD     0x40u
+#define CFG_ROM_MASK    (CFG_HAS_BASIC | CFG_LANG_STUB | CFG_HAS_KBD)
+
+/* native VM memops */
+#define MEMOP_CRC32     4
+#define MEMOP_LUT_REMAP 5
 
 /* Generic APU opcodes */
 #define APU_W_TRIGGER   0x01
@@ -43,7 +70,7 @@ typedef int            int32_t;
 #define APU_SRC_LFSR    3
 #define APU_GATE_ON     0x01
 #define APU_P_DUTY      1
-#define APU_P_LFSR_LO   4
+#define APU_P_LFSR_LO   7  /* COPROC_APU_P_LFSR_TAP_LO (4 is P_VOL) */
 #define APU_P_LFSR_W    6
 
 /* IO_HOOK_VM mailbox kinds */
@@ -52,9 +79,10 @@ typedef int            int32_t;
 #define KIND_TICK       2
 #define KIND_INIT       3
 
-/* Authentic Acorn Electron PAL timing: 2.00 MHz / 50 Hz = 40,000 cycles/frame
- * 4 render bands x 10,000 cycles = 12 strips/band (48 strips = 192 lines).
- * 100 Hz RTC IRQ fires on bands 1 & 3; 50 Hz Display End IRQ fires on band 3. */
+/* Electron PAL timing: 2.00 MHz / 50 Hz = 40,000 guest cycles per frame.
+ * 4 render bands x 10,000 cycles = 12 strips/band (48 strips = 192 FB lines).
+ * The RTC IRQ fires once per frame (band 1, ~line 156; the ULA uses line 99) and
+ * display end once per frame (band 3). */
 #define ELK_FRAME_CYC   40000u
 #define ELK_BAND_CYC    10000u
 
@@ -77,7 +105,8 @@ io_mbox_t mbox;
  *   [0..13] 14 Acorn Electron keyboard columns (bits 3..0 active-HIGH)
  *   [14]    P1 gamepad active-HIGH: b0=R b1=L b2=U b3=D b4=Fire1 b5=Fire2 b6=Sel b7=Start
  *   [15]    P2 gamepad active-HIGH: b0=R b1=L b2=U b3=D b4=Fire1 b5=Fire2 b6=Sel b7=Start
- *   [16]    cfg_flags: b0=force_redraw, b1=net2p_active, b2=net2p_seat
+ *   [16]    cfg_flags: b0=force_redraw, b1=net2p_active, b2=net2p_seat, b3=BASIC in
+ *           SLOT_BASIC, b4=256-line view, b5=language stub in ROM 10/11, b6=SLOT_KBD
  *   [17]    kbd_ascii_char (latest PS/2 ASCII key for Electron MOS fast-key queue; 0=none)
  *   [18]    kbd_ascii_seq  (incremented by AVR on each new key press)
  *   [19..23] reserved */
@@ -94,29 +123,37 @@ uint8_t host_io[24];
  *   [12..15] reserved */
 uint8_t elk_status[16];
 
-/* 160x4 opaque strip scratch for COPROC_FB_OP_SPRITE (640 B) */
+/* Strip scratch (640 B): [0..319] 4 gathered lines (or the keyboard table while
+ * the keyboard is rebuilt), [384..639] the 256-byte de-interleave LUT. */
 uint8_t strip_buf[640];
+#define PX_LUT (strip_buf + 384)
 
 /* Dirty-strip hash cache (48 strips of 160x4 = 192 lines) */
 static uint32_t strip_hash[48];
 static uint8_t  acc_dirty[6];
 static uint8_t  acc_cnt;
 
-/* 4-byte-aligned GPU / APU command buffer */
+/* 4-byte-aligned APU command buffer, BITMAP_SCALE record, MEM_MAP request */
 static uint32_t cmd_words[8];
 #define cmd_buf ((uint8_t *)cmd_words)
+static uint32_t bm_words[11];
+#define bm_cmd ((uint8_t *)bm_words)
+static uint32_t map_words[9];
+static uint32_t map_rsp[4];
 
-/* Authentic Acorn Electron ULA ($FE00-$FE0F) state */
+/* ULA ($FE00-$FE0F) state */
 static uint8_t  ula_isr;         /* $FE00 read: b0=Master, b1=POR, b2=DispEnd, b3=RTC, b4=Rx, b5=Tx, b6=HT */
 static uint8_t  ula_ier;         /* $FE00 write: interrupt enable mask */
 static uint8_t  ula_scr_lo;      /* $FE02: screen start low */
 static uint8_t  ula_scr_hi;      /* $FE03: screen start high */
 static uint8_t  ula_cass_data;   /* $FE04: cassette shift reg */
 static uint8_t  ula_rom_bank;    /* $FE05 low nibble: active sideways ROM bank */
-static uint8_t  ula_snd_div;     /* $FE06: ULA tone counter (f = 62,500 / (N+1) Hz) */
+static uint8_t  rom_class_cur;   /* mapping now on $8000-$BFFF: 0 kbd, 1 BASIC, 2 stub, 3 empty */
+static uint8_t  rom_cfg_last;    /* host_io[16] & CFG_ROM_MASK when it was mapped */
+static uint8_t  ula_snd_div;     /* $FE06: ULA tone counter (f = 31,250 / (N+1) Hz) */
 static uint8_t  ula_misc;        /* $FE07: b5..3=MODE(0..6), b2..1=sound/cass, b7=caps */
 static uint8_t  ula_pal_raw[8];  /* $FE08-$FE0F raw inverted ULA palette registers */
-static uint8_t  ula_pal[16];     /* decoded physical RGB 0..7 for logical colors 0..15 */
+static uint8_t  ula_pal[20];     /* [0..15] RGB 0..7 per pen; [16] mode, [17] view (strip signature) */
 
 /* Optional Electron Sound Expansion ($FE10-$FE15) for rich 4-voice arcade sound */
 static uint8_t  exp_div[3];      /* ch1 bass, ch2 chord, ch3 noise divider */
@@ -127,8 +164,14 @@ static uint8_t  apu_active_mask;
 /* Timing & frame scheduler */
 static uint32_t next_band_cyc;
 static uint8_t  band_idx;
-static uint8_t  frame_cnt;
-static uint8_t  flash_phase;     /* toggles every 25 frames (1 Hz Acorn Mode 2 flash!) */
+
+/* Renderer setup for the current band */
+static uint16_t r_scr, r_base, r_span, r_stride, r_cells;
+static uint8_t  r_rows, r_pitch10, r_full, lut_mode;
+
+/* Last keyboard columns written to SLOT_KBD */
+static uint8_t  kb_last[14];
+static uint8_t  kb_valid;
 
 /* Fast ASCII key ring (fed by host_io[17..18]) */
 static uint8_t  key_ring[16];
@@ -142,51 +185,40 @@ static void wr32(uint8_t *p, uint32_t v) {
 }
 
 /* =========================================================================
- * Authentic Acorn Electron ULA Palette Decoder ($FE08-$FE0F -> ula_pal[0..15])
- * Exact Acorn Electron silicon inverted-bit RGB layout!
+ * ULA palette ($FE08-$FE0F -> ula_pal[0..15]), as MAME electron_ula update_palette():
+ * registers are active low; for each even/odd pair e/o (inverted):
+ *   pen+0:  R=o.0 G=o.4 B=e.4      pen+2:  R=o.1 G=o.5 B=e.5
+ *   pen+8:  R=o.2 G=e.2 B=e.6      pen+10: R=o.3 G=e.3 B=e.7
+ * with pen = 0, 4, 5, 1 for the pairs at $FE08, $FE0A, $FE0C, $FE0E.
+ * ula_pal: R=bit0, G=bit1, B=bit2.
  * ========================================================================= */
-static void ula_decode_pair(uint8_t rg_lo, uint8_t r_hi,
-                            uint8_t c0, uint8_t c1, uint8_t c2, uint8_t c3) {
-    /* Active-LOW inputs -> invert to active-HIGH RGB bits (R=bit0, G=bit1, B=bit2) */
-    uint8_t a = (uint8_t)(rg_lo ^ 0xFFu);
-    uint8_t b = (uint8_t)(r_hi ^ 0xFFu);
-    ula_pal[c0] = (uint8_t)(((b & 0x01u) ? 1u : 0u) | ((a & 0x01u) ? 2u : 0u) | ((a & 0x04u) ? 4u : 0u));
-    ula_pal[c1] = (uint8_t)(((b & 0x02u) ? 1u : 0u) | ((a & 0x02u) ? 2u : 0u) | ((a & 0x08u) ? 4u : 0u));
-    ula_pal[c2] = (uint8_t)(((b & 0x10u) ? 1u : 0u) | ((a & 0x10u) ? 2u : 0u) | ((a & 0x40u) ? 4u : 0u));
-    ula_pal[c3] = (uint8_t)(((b & 0x20u) ? 1u : 0u) | ((a & 0x20u) ? 2u : 0u) | ((a & 0x80u) ? 4u : 0u));
+static void ula_decode_pair(uint8_t ev, uint8_t od, uint8_t pen) {
+    uint8_t e = (uint8_t)(ev ^ 0xFFu);
+    uint8_t o = (uint8_t)(od ^ 0xFFu);
+    ula_pal[pen]       = (uint8_t)((o & 1u)        | ((o >> 3) & 2u) | ((e >> 2) & 4u));
+    ula_pal[pen + 2u]  = (uint8_t)(((o >> 1) & 1u) | ((o >> 4) & 2u) | ((e >> 3) & 4u));
+    ula_pal[pen + 8u]  = (uint8_t)(((o >> 2) & 1u) | ((e >> 1) & 2u) | ((e >> 4) & 4u));
+    ula_pal[pen + 10u] = (uint8_t)(((o >> 3) & 1u) | ((e >> 2) & 2u) | ((e >> 5) & 4u));
 }
 
 static void ula_rebuild_palette(void) {
-    /* Pair 0 ($FE08/$FE09): logical colors 0, 2, 8, 10 */
-    ula_decode_pair(ula_pal_raw[0], ula_pal_raw[1], 0u, 2u, 8u, 10u);
-    /* Pair 1 ($FE0A/$FE0B): logical colors 4, 6, 12, 14 */
-    ula_decode_pair(ula_pal_raw[2], ula_pal_raw[3], 4u, 6u, 12u, 14u);
-    /* Pair 2 ($FE0C/$FE0D): logical colors 5, 7, 13, 15 */
-    ula_decode_pair(ula_pal_raw[4], ula_pal_raw[5], 5u, 7u, 13u, 15u);
-    /* Pair 3 ($FE0E/$FE0F): logical colors 1, 3, 9, 11 */
-    ula_decode_pair(ula_pal_raw[6], ula_pal_raw[7], 1u, 3u, 9u, 11u);
+    ula_decode_pair(ula_pal_raw[0], ula_pal_raw[1], 0u);
+    ula_decode_pair(ula_pal_raw[2], ula_pal_raw[3], 4u);
+    ula_decode_pair(ula_pal_raw[4], ula_pal_raw[5], 5u);
+    ula_decode_pair(ula_pal_raw[6], ula_pal_raw[7], 1u);
 }
 
 static void ula_set_default_palette(void) {
-    /* Standard Acorn MOS default: logical c -> RGB (c & 7):
-     *   0=Black, 1=Red, 2=Green, 3=Yellow, 4=Blue, 5=Magenta, 6=Cyan, 7=White,
-     *   8..15=Flashing counterparts (initialized to c & 7, inverted on flash_phase=1) */
-    uint8_t c;
-    for (c = 0u; c < 16u; c++) ula_pal[c] = (uint8_t)(c & 7u);
-    /* Also keep raw registers consistent (inverted bits) */
-    ula_pal_raw[0] = 0xDDu; /* c0=0, c2=G(2), c8=0, c10=G(2) -> G bits 1,5 active -> ~0x22=0xDD */
-    ula_pal_raw[1] = 0xFFu;
-    ula_pal_raw[2] = 0x11u; /* c4=B(4), c6=G+B(6), c12=B(4), c14=G+B(6) -> ~0xEE=0x11 */
-    ula_pal_raw[3] = 0xFFu;
-    ula_pal_raw[4] = 0x11u; /* c5=R+B, c7=R+G+B, c13=R+B, c15=R+G+B */
-    ula_pal_raw[5] = 0xCCu;
-    ula_pal_raw[6] = 0xDDu; /* c1=R, c3=R+G, c9=R, c11=R+G */
-    ula_pal_raw[7] = 0xCCu;
+    /* Power-on palette: pen c -> RGB (c & 7). Raw values checked against MAME's decoder. */
+    ula_pal_raw[0] = 0xF7u; ula_pal_raw[1] = 0xDFu;
+    ula_pal_raw[2] = 0x07u; ula_pal_raw[3] = 0xDFu;
+    ula_pal_raw[4] = 0x07u; ula_pal_raw[5] = 0xD0u;
+    ula_pal_raw[6] = 0xF7u; ula_pal_raw[7] = 0xD0u;
     ula_rebuild_palette();
 }
 
 /* =========================================================================
- * Authentic Acorn Electron ULA Sound ($FE06/$FE07) + Expansion ($FE10-$FE15)
+ * ULA sound ($FE06/$FE07) + non-Electron expansion ($FE10-$FE15)
  * ========================================================================= */
 static void apu_set_pulse(uint8_t ch, uint32_t hz, uint8_t vol8) {
     if (vol8 == 0u) {
@@ -253,10 +285,11 @@ static void apu_set_noise(uint32_t hz, uint8_t vol8) {
 }
 
 static void ula_sync_sound(void) {
-    /* Voice 0: Pure authentic Acorn Electron ULA sound ($FE06 divider, $FE07 bits 2..1 == 01) */
+    /* Voice 0: ULA sound ($FE06 divider, $FE07 bits 2..1 == 01). MAME electron_ula:
+     * f = (16 MHz / 16) / (32 * (N+1)) = 31,250 / (N+1) Hz. */
     uint8_t snd_on = ((ula_misc & 0x06u) == 0x02u);
     if (snd_on) {
-        uint32_t hz = 62500u / ((uint32_t)ula_snd_div + 1u);
+        uint32_t hz = 31250u / ((uint32_t)ula_snd_div + 1u);
         apu_set_pulse(0u, hz, 165u);
     } else {
         apu_set_pulse(0u, 440u, 0u);
@@ -284,149 +317,222 @@ static void ula_update_irq(void) {
 }
 
 /* =========================================================================
- * Acorn Electron Multi-Mode Video Renderer (MODE 0..6 -> 160x192 4bpp)
+ * Sideways ROM paging: remap $8000-$BFFF (pages 8..11) when the ROM class changes
  * ========================================================================= */
-static uint8_t map_m2_col(uint8_t logical) {
-    uint8_t phys = ula_pal[logical & 15u] & 7u;
-    if ((logical & 8u) && flash_phase) phys ^= 7u;
-    return phys;
+static void rom_apply(void) {
+    uint8_t cfg = (uint8_t)(host_io[16] & CFG_ROM_MASK);
+    uint8_t bank = ula_rom_bank;
+    uint8_t cls = 3u;
+    if ((bank & 0x0Eu) == 0x08u) {
+        if (cfg & CFG_HAS_KBD) cls = 0u;
+    } else if ((bank & 0x0Eu) == 0x0Au) {
+        if (cfg & CFG_LANG_STUB)      cls = 2u;
+        else if (cfg & CFG_HAS_BASIC) cls = 1u;
+    }
+    if (cls == rom_class_cur && cfg == rom_cfg_last) return;
+    rom_class_cur = cls;
+    rom_cfg_last = cfg;
+
+    uint8_t *q = (uint8_t *)map_words;
+    q[0] = 1u; q[1] = 8u; q[2] = 4u; q[3] = 0u;
+    uint8_t pg;
+    for (pg = 0u; pg < 4u; pg++) {
+        uint8_t *r = q + 4u + (pg << 3);
+        r[0] = MAP_UNMAPPED; r[1] = 0u; r[2] = 0u; r[3] = 0u;
+        r[4] = 0u; r[5] = 0u; r[6] = 0xFFu; r[7] = 0u;
+        if (cls == 0u) {
+            /* Keyboard: a read ORs the columns whose address line A0..A13 is low.
+             * SLOT_KBD holds the bytes the MOS reads (see kb_update); page p maps at
+             * slot offset 3-p so the A12/A13 variants land on separate bytes. */
+            r[0] = MAP_ARENA_RO; r[1] = SLOT_KBD; r[2] = (uint8_t)(3u - pg); r[6] = 0u;
+        } else if (cls == 1u) {
+            r[0] = MAP_ARENA_RO; r[1] = SLOT_BASIC; r[3] = (uint8_t)(pg << 4);
+        } else if (cls == 2u && pg == 0u) {
+            /* 64-byte language ROM stub at SLOT_KBD+0x100 (written by main.c) */
+            r[0] = MAP_ARENA_RO; r[1] = SLOT_KBD; r[3] = 0x01u; r[4] = 64u;
+        }
+    }
+    __dispatch(CMD_CPU_MEM_MAP, q, 36, map_rsp, 16);
+}
+
+/* Rebuild the keyboard bytes in SLOT_KBD when host_io[0..13] changes.
+ * Bytes read by Electron MOS 1.00: $8000 (all columns), $A000 (all but 13),
+ * $9FFF (13), $AFFF (12), $B7FF/$BBFF/$BDFF/$BEFF (11..8), $BF00+Y (0..7, any Y). */
+static void kb_update(void) {
+    if (!(host_io[16] & CFG_HAS_KBD)) return;
+    if (kb_valid && memcmp(kb_last, host_io, 14) == 0) return;
+    memcpy(kb_last, host_io, 14);
+    kb_valid = 1u;
+    uint8_t *t = strip_buf;
+    uint16_t m, j;
+    uint8_t k;
+    t[255] = 0u;
+    for (k = 0u, m = 1u; k < 8u; k++, m = (uint16_t)(m << 1)) {
+        uint8_t col = (uint8_t)(host_io[k] & 15u);
+        for (j = 0u; j < m; j++) t[255u - j - m] = (uint8_t)(t[255u - j] | col);
+    }
+    uint8_t c12 = (uint8_t)(host_io[12] & 15u), c13 = (uint8_t)(host_io[13] & 15u);
+    uint8_t lo = (uint8_t)(t[0] | host_io[8] | host_io[9] | host_io[10] | host_io[11]);
+    lo &= 15u;
+    t[256] = (uint8_t)(lo | c12);        /* slot 1      = $A000 */
+    t[257] = (uint8_t)(lo | c13);        /* slot 2      = $9000 */
+    t[258] = (uint8_t)(lo | c12 | c13);  /* slot 3      = $8000 */
+    t[259] = c12;                        /* slot 0x1000 = $AFFF */
+    t[260] = c13;                        /* slot 0x1001 = $9FFF */
+    t[261] = (uint8_t)(c12 | c13);       /* slot 0x1002 = $8FFF */
+    t[262] = (uint8_t)(host_io[11] & 15u);
+    t[263] = (uint8_t)(host_io[10] & 15u);
+    t[264] = (uint8_t)(host_io[9] & 15u);
+    t[265] = (uint8_t)(host_io[8] & 15u);
+    __slot_copy(SLOT_KBD, 0xF00, 0xFF, t, 256);
+    __slot_copy(SLOT_KBD, 1, 0xFF, t + 256, 3);
+    __slot_copy(SLOT_KBD, 0x1000, 0xFF, t + 259, 3);
+    __slot_copy(SLOT_KBD, 0x7FF, 0xFF, t + 262, 1);
+    __slot_copy(SLOT_KBD, 0xBFF, 0xFF, t + 263, 1);
+    __slot_copy(SLOT_KBD, 0xDFF, 0xFF, t + 264, 1);
+    __slot_copy(SLOT_KBD, 0xEFF, 0xFF, t + 265, 1);
+}
+
+/* =========================================================================
+ * Video: MODE 0..6 -> 160x192 4bpp. Pixel bits as MAME electron_ula:
+ * pen = bitswap(byte, 7,5,3,1) & {8 (2 col), 0xA (4 col), 0xF (16 col)}, then <<1.
+ * ========================================================================= */
+static void build_lut(uint8_t mode) {
+    uint8_t *lut = PX_LUT;
+    uint16_t b;
+    for (b = 0u; b < 256u; b++) {
+        uint8_t v;
+        if (mode == 2u) {
+            /* 2 px/byte -> packed 4bpp pens */
+            v = (uint8_t)((b & 0x80u) | ((b & 0x20u) << 1) | ((b & 0x08u) << 2) | ((b & 0x02u) << 3) |
+                          ((b & 0x40u) >> 3) | ((b & 0x10u) >> 2) | ((b & 0x04u) >> 1) | (b & 0x01u));
+        } else if (mode == 1u || mode == 5u) {
+            /* 4 px/byte, 2bpp index i -> pen 0,2,8,10 */
+            uint8_t q0 = (uint8_t)(((b >> 6) & 2u) | ((b >> 3) & 1u));
+            uint8_t q1 = (uint8_t)(((b >> 5) & 2u) | ((b >> 2) & 1u));
+            uint8_t q2 = (uint8_t)(((b >> 4) & 2u) | ((b >> 1) & 1u));
+            uint8_t q3 = (uint8_t)(((b >> 3) & 2u) | (b & 1u));
+            if (mode == 5u) v = (uint8_t)((q0 << 6) | (q1 << 4) | (q2 << 2) | q3);
+            else            v = (uint8_t)(((q0 ? q0 : q1) << 6) | ((q2 ? q2 : q3) << 2)); /* 320->160 */
+        } else if (mode == 0u || mode == 3u) {
+            /* 8 px/byte at 640 -> 2 px (any set = foreground) */
+            v = (uint8_t)(((b & 0xF0u) ? 0x40u : 0u) | ((b & 0x0Fu) ? 0x04u : 0u));
+        } else {
+            /* MODE 4/6: 8 px/byte at 320 -> 4 px */
+            v = (uint8_t)(((b & 0xC0u) ? 0x40u : 0u) | ((b & 0x30u) ? 0x10u : 0u) |
+                          ((b & 0x0Cu) ? 0x04u : 0u) | ((b & 0x03u) ? 0x01u : 0u));
+        }
+        lut[b] = v;
+    }
+    lut_mode = mode;
+}
+
+/* Copy n cells (stride 8 in screen RAM) to d */
+static void copy_cells(uint8_t *d, uint8_t *p, uint16_t n) {
+    uint8_t *e = d + (n & 0xFFFCu);
+    while (d < e) {
+        d[0] = p[0]; d[1] = p[8]; d[2] = p[16]; d[3] = p[24];
+        d += 4; p += 32;
+    }
+    e = e + (n & 3u);
+    while (d < e) { *d = *p; d++; p += 8; }
+}
+
+/* Gather FB line y (0..191) of the current mode into d (r_cells bytes) */
+static void gather_line(uint8_t *d, uint16_t y) {
+    uint16_t row, sub;
+    if (r_full) {
+        /* whole screen in 192 lines: keep character lines 0,1,3,4,5,6 of each row
+         * (MODE 3/6: 25 rows of those 6 lines + 1 blank) */
+        if (r_pitch10) { row = y / 7u; sub = (uint16_t)(y - row * 7u); if (sub == 6u) sub = 8u; }
+        else           { row = y / 6u; sub = (uint16_t)(y - row * 6u); }
+        if (sub >= 2u && sub < 8u) sub++;
+    } else if (r_pitch10) {
+        row = y / 10u; sub = (uint16_t)(y - row * 10u);   /* lines 8,9 blank */
+    } else {
+        row = (uint16_t)(y >> 3); sub = (uint16_t)(y & 7u);
+    }
+    if (sub >= 8u || row >= r_rows) { memset(d, 0, r_cells); return; }
+    uint16_t ra = (uint16_t)(r_scr + row * r_stride);
+    while (ra >= 0x8000u) ra = (uint16_t)(ra - r_span);
+    /* The ULA wraps every byte address >= $8000 back by the mode size */
+    uint16_t n1 = (uint16_t)((0x8000u - ra) >> 3);
+    if (n1 > r_cells) n1 = r_cells;
+    copy_cells(d, &elk_vram[(uint16_t)(ra - 0x3000u + sub)], n1);
+    if (n1 < r_cells)
+        copy_cells(d + n1, &elk_vram[(uint16_t)(r_base - 0x3000u + sub)], (uint16_t)(r_cells - n1));
 }
 
 static void elk_render_band(uint8_t s0, uint8_t s1) {
-    if (host_io[16] & 1u) {
+    if (host_io[16] & CFG_FORCE) {
         uint8_t i;
         for (i = 0u; i < 48u; i++) strip_hash[i] = 0x5A5A5A5Au;
-        host_io[16] &= (uint8_t)~1u;
+        host_io[16] &= (uint8_t)~CFG_FORCE;
     }
 
     uint8_t mode = (uint8_t)((ula_misc >> 3) & 7u);
     if (mode > 6u) mode = 6u;
+    if (mode != lut_mode) build_lut(mode);
 
-    /* Base VRAM offset & wrap span for authentic Electron hardware scroll ($FE02/$FE03) */
-    uint16_t mode_base, mode_span, row_stride;
-    if (mode <= 2u) {
-        mode_base = 0x3000u; mode_span = 0x5000u; row_stride = 640u;
-    } else if (mode == 3u) {
-        mode_base = 0x4000u; mode_span = 0x4000u; row_stride = 640u;
-    } else if (mode == 6u) {
-        mode_base = 0x6000u; mode_span = 0x2000u; row_stride = 320u;
+    /* Mode RAM base, wrap size (MAME mode_size) and bytes per character row */
+    if (mode <= 2u)      { r_base = 0x3000u; r_span = 0x5000u; r_stride = 640u; }
+    else if (mode == 3u) { r_base = 0x4000u; r_span = 0x4000u; r_stride = 640u; }
+    else if (mode == 6u) { r_base = 0x6000u; r_span = 0x2000u; r_stride = 320u; }
+    else                 { r_base = 0x5800u; r_span = 0x2800u; r_stride = 320u; }
+    r_cells = (uint16_t)(r_stride >> 3);
+    r_pitch10 = (uint8_t)((mode == 3u || mode == 6u) ? 1u : 0u);
+    r_rows = (uint8_t)(r_pitch10 ? 25u : 32u);
+    r_full = (uint8_t)((host_io[16] & CFG_FULL_VIEW) ? 1u : 0u);
+
+    r_scr = (uint16_t)((((uint16_t)ula_scr_hi & 0x3Fu) << 9) |
+                       (((uint16_t)ula_scr_lo & 0xE0u) << 1));
+    if (r_scr < 0x3000u) r_scr = r_base; /* $0000-$2FFF is not in elk_vram */
+
+    /* BITMAP_SCALE record (dst_y per strip) */
+    uint8_t i;
+    for (i = 0u; i < 44u; i++) bm_cmd[i] = 0u;
+    bm_cmd[0] = FB_OP_BITMAP_SCALE;
+    bm_cmd[1] = SLOT_VM_DATA;
+    uint16_t so = (uint16_t)((uint32_t)strip_buf);
+    bm_cmd[4] = (uint8_t)(so & 0xFFu); bm_cmd[5] = (uint8_t)(so >> 8);
+    bm_cmd[6] = (uint8_t)r_cells;
+    uint16_t sw;
+    if (mode == 2u) {
+        bm_cmd[2] = BM_FMT_4BPP; sw = 160u;
+        for (i = 0u; i < 16u; i++) bm_cmd[28u + i] = ula_pal[i];
     } else {
-        mode_base = 0x5800u; mode_span = 0x2800u; row_stride = 320u;
+        bm_cmd[2] = BM_FMT_2BPP;
+        sw = (uint16_t)((r_cells == 80u) ? 320u : 160u);
+        if (mode == 1u || mode == 5u) {
+            bm_cmd[28] = ula_pal[0]; bm_cmd[29] = ula_pal[2];
+            bm_cmd[30] = ula_pal[8]; bm_cmd[31] = ula_pal[10];
+        } else {
+            bm_cmd[28] = ula_pal[0]; bm_cmd[29] = ula_pal[8];
+        }
     }
+    bm_cmd[8] = (uint8_t)(sw & 0xFFu); bm_cmd[9] = (uint8_t)(sw >> 8);
+    bm_cmd[10] = 4u;
+    bm_cmd[16] = 160u;
+    bm_cmd[18] = 4u;
 
-    uint16_t scr_start = (uint16_t)((((uint16_t)ula_scr_hi & 0x3Fu) << 9) |
-                                    (((uint16_t)ula_scr_lo & 0xE0u) << 1));
-    if (scr_start < mode_base || scr_start >= 0x8000u) scr_start = mode_base;
+    /* Strip signature: CRC of the gathered bytes ^ CRC of pens + mode + view */
+    ula_pal[16] = mode; ula_pal[17] = r_full; ula_pal[18] = 0u; ula_pal[19] = 0u;
+    uint32_t psig = (uint32_t)__memop(MEMOP_CRC32, ula_pal, 20, 0);
+    uint16_t nbytes = (uint16_t)(r_cells << 2);
 
-    /* Palette fingerprint so palette/flash updates invalidate affected strips */
-    uint32_t pal_sig = ((uint32_t)mode << 24) | ((uint32_t)flash_phase << 20) |
-                       ((uint32_t)ula_pal_raw[0] << 8) | (uint32_t)ula_pal_raw[1];
-    pal_sig ^= ((uint32_t)ula_pal_raw[2] << 16) ^ ((uint32_t)ula_pal_raw[4] << 4) ^ (uint32_t)ula_pal_raw[6];
-
-    uint16_t strip_off = (uint16_t)((uint32_t)strip_buf);
     uint8_t s;
     for (s = s0; s < s1; s++) {
-        uint8_t y0 = (uint8_t)(s << 2);
-        uint8_t crow = (uint8_t)(y0 >> 3);  /* character row 0..23 */
-        uint8_t sub0 = (uint8_t)(y0 & 7u);  /* 0 or 4 */
-
-        /* Character row start address wrapped inside mode_base..$7FFF */
-        uint16_t r_off = (uint16_t)((scr_start - mode_base) + (uint16_t)crow * row_stride);
-        while (r_off >= mode_span) r_off = (uint16_t)(r_off - mode_span);
-        uint16_t v_row = (uint16_t)((mode_base - 0x3000u) + r_off);
-
-        /* Fast 32-bit FNV hash over this strip's 4 scanlines */
-        uint32_t h = 2166136261u ^ pal_sig;
-        uint16_t cells = (row_stride == 640u) ? 80u : 40u;
-        uint16_t c;
-        for (c = 0u; c < cells; c++) {
-            uint16_t cell_off = (uint16_t)(v_row + (c << 3) + sub0);
-            uint32_t w = *(uint32_t *)&elk_vram[cell_off];
-            h = (h ^ w) * 16777619u;
-        }
+        uint16_t y0 = (uint16_t)s << 2;
+        gather_line(strip_buf, y0);
+        gather_line(strip_buf + r_cells, (uint16_t)(y0 + 1u));
+        gather_line(strip_buf + (r_cells << 1), (uint16_t)(y0 + 2u));
+        gather_line(strip_buf + r_cells * 3u, (uint16_t)(y0 + 3u));
+        uint32_t h = (uint32_t)__memop(MEMOP_CRC32, strip_buf, nbytes, 0) ^ psig;
         if (h == strip_hash[s]) continue;
 
-        /* Decode 4 scanlines into strip_buf[640] (160 px/row) */
-        uint8_t sl;
-        for (sl = 0u; sl < 4u; sl++) {
-            uint16_t dst = (uint16_t)sl * 160u;
-            uint8_t sr = (uint8_t)(sub0 + sl);
-            if (mode == 2u) {
-                /* MODE 2: 160x256 16-color (8 RGB + 8 flash) — 1:1 PIXEL-PERFECT! */
-                for (c = 0u; c < 80u; c++) {
-                    uint8_t b = elk_vram[v_row + (c << 3) + sr];
-                    uint8_t p0 = (uint8_t)(((b & 0x80u) >> 4) | ((b & 0x20u) >> 3) |
-                                           ((b & 0x08u) >> 2) | ((b & 0x02u) >> 1));
-                    uint8_t p1 = (uint8_t)(((b & 0x40u) >> 3) | ((b & 0x10u) >> 2) |
-                                           ((b & 0x04u) >> 1) | (b & 0x01u));
-                    strip_buf[dst]      = map_m2_col(p0);
-                    strip_buf[dst + 1u] = map_m2_col(p1);
-                    dst += 2u;
-                }
-            } else if (mode == 5u) {
-                /* MODE 5: 160x256 4-color — 1:1 PIXEL-PERFECT! */
-                uint8_t p4[4];
-                p4[0] = ula_pal[0]; p4[1] = ula_pal[2];
-                p4[2] = ula_pal[8]; p4[3] = ula_pal[10];
-                for (c = 0u; c < 40u; c++) {
-                    uint8_t b = elk_vram[v_row + (c << 3) + sr];
-                    strip_buf[dst]      = p4[((b >> 6) & 2u) | ((b >> 3) & 1u)];
-                    strip_buf[dst + 1u] = p4[((b >> 5) & 2u) | ((b >> 2) & 1u)];
-                    strip_buf[dst + 2u] = p4[((b >> 4) & 2u) | ((b >> 1) & 1u)];
-                    strip_buf[dst + 3u] = p4[((b >> 3) & 2u) | (b & 1u)];
-                    dst += 4u;
-                }
-            } else if (mode == 1u) {
-                /* MODE 1: 320x256 4-color -> bold-preserving 2:1 to 160 px */
-                uint8_t p4[4];
-                p4[0] = ula_pal[0]; p4[1] = ula_pal[2];
-                p4[2] = ula_pal[8]; p4[3] = ula_pal[10];
-                for (c = 0u; c < 80u; c++) {
-                    uint8_t b = elk_vram[v_row + (c << 3) + sr];
-                    uint8_t a0 = (uint8_t)(((b >> 6) & 2u) | ((b >> 3) & 1u));
-                    uint8_t a1 = (uint8_t)(((b >> 5) & 2u) | ((b >> 2) & 1u));
-                    uint8_t a2 = (uint8_t)(((b >> 4) & 2u) | ((b >> 1) & 1u));
-                    uint8_t a3 = (uint8_t)(((b >> 3) & 2u) | (b & 1u));
-                    strip_buf[dst]      = p4[a0 ? a0 : a1];
-                    strip_buf[dst + 1u] = p4[a2 ? a2 : a3];
-                    dst += 2u;
-                }
-            } else if (mode == 4u || mode == 6u) {
-                /* MODE 4/6: 320x256/200 2-color -> 4 px/byte at 160 px */
-                uint8_t bg = ula_pal[0], fg = ula_pal[8];
-                for (c = 0u; c < 40u; c++) {
-                    uint8_t b = elk_vram[v_row + (c << 3) + sr];
-                    strip_buf[dst]      = (b & 0xC0u) ? fg : bg;
-                    strip_buf[dst + 1u] = (b & 0x30u) ? fg : bg;
-                    strip_buf[dst + 2u] = (b & 0x0Cu) ? fg : bg;
-                    strip_buf[dst + 3u] = (b & 0x03u) ? fg : bg;
-                    dst += 4u;
-                }
-            } else {
-                /* MODE 0/3: 640x256/200 2-color -> 2 px/byte at 160 px */
-                uint8_t bg = ula_pal[0], fg = ula_pal[8];
-                for (c = 0u; c < 80u; c++) {
-                    uint8_t b = elk_vram[v_row + (c << 3) + sr];
-                    strip_buf[dst]      = (b & 0xF0u) ? fg : bg;
-                    strip_buf[dst + 1u] = (b & 0x0Fu) ? fg : bg;
-                    dst += 2u;
-                }
-            }
-        }
-
-        /* Blit 160x4 opaque strip to GPU framebuffer via FB_OP_SPRITE */
-        cmd_buf[0]  = FB_OP_SPRITE;
-        cmd_buf[1]  = SLOT_VM_DATA;
-        cmd_buf[2]  = 0u;
-        cmd_buf[3]  = 0u;
-        cmd_buf[4]  = 0u; cmd_buf[5]  = 0u;
-        cmd_buf[6]  = y0; cmd_buf[7]  = 0u;
-        cmd_buf[8]  = 160u; cmd_buf[9]  = 0u;
-        cmd_buf[10] = 4u;   cmd_buf[11] = 0u;
-        cmd_buf[12] = (uint8_t)(strip_off & 0xFFu);
-        cmd_buf[13] = (uint8_t)((strip_off >> 8) & 0xFFu);
-        cmd_buf[14] = 160u; cmd_buf[15] = 0u;
-        __fb_draw(cmd_buf, 16);
+        __memop(MEMOP_LUT_REMAP, strip_buf, PX_LUT, nbytes);
+        bm_cmd[14] = (uint8_t)y0;
+        __fb_draw(bm_cmd, 44);
 
         strip_hash[s] = h;
         acc_dirty[s >> 3] |= (uint8_t)(1u << (s & 7u));
@@ -449,7 +555,11 @@ static void elk_init(void) {
     ula_scr_lo = 0x00u;
     ula_scr_hi = 0x18u; /* $3000 start */
     ula_cass_data = 0u;
-    ula_rom_bank = 10u; /* Acorn BASIC ROM bank */
+    ula_rom_bank = 10u; /* BASIC slot; the MOS selects its own */
+    rom_class_cur = 0xFFu;
+    rom_apply();
+    kb_valid = 0u;
+    lut_mode = 0xFFu;
     ula_snd_div = 141u;
     ula_misc = 0x10u;   /* Default MODE 2 (bits 5..3 = 2), sound off */
     ula_set_default_palette();
@@ -469,8 +579,6 @@ static void elk_init(void) {
 
     key_head = 0u; key_tail = 0u; last_key_seq = host_io[18];
     band_idx = 0u;
-    frame_cnt = 0u;
-    flash_phase = 0u;
     next_band_cyc = mbox.total_cycles + ELK_BAND_CYC;
     mbox.ctl_flags = 0u;
     mbox.next_event_cyc = next_band_cyc;
@@ -494,7 +602,10 @@ static void elk_io_write(uint16_t addr, uint8_t val) {
                 ula_cass_data = val;
                 break;
             case 0x05u:
-                ula_rom_bank = (uint8_t)(val & 0x0Fu);
+                /* MAME: with ROM 8..11 selected only ROMs 8..15 can be selected */
+                if ((ula_rom_bank & 0x0Cu) != 0x08u || (val & 0x08u))
+                    ula_rom_bank = (uint8_t)(val & 0x0Fu);
+                rom_apply();
                 if (val & 0x10u) ula_isr &= (uint8_t)~0x04u; /* Clear Display End IRQ */
                 if (val & 0x20u) ula_isr &= (uint8_t)~0x08u; /* Clear 100 Hz RTC IRQ */
                 if (val & 0x40u) ula_isr &= (uint8_t)~0x40u; /* Clear High Tone IRQ */
@@ -509,7 +620,7 @@ static void elk_io_write(uint16_t addr, uint8_t val) {
                 ula_sync_sound();
                 break;
             default:
-                /* $FE08-$FE0F: Authentic Acorn Electron ULA 8-byte Palette */
+                /* $FE08-$FE0F: palette */
                 ula_pal_raw[reg - 0x08u] = val;
                 ula_rebuild_palette();
                 break;
@@ -531,10 +642,7 @@ static uint8_t elk_io_read(uint16_t addr) {
         return r;
     }
     if (reg == 0x04u) return ula_cass_data;
-    if (reg == 0x05u) return ula_rom_bank;
-    if (reg == 0x06u) return ula_snd_div;
-    if (reg == 0x07u) return ula_misc;
-    if (reg >= 0x08u && reg <= 0x0Fu) return ula_pal_raw[reg - 0x08u];
+    /* $FE01-$FE03 and $FE05-$FE0F are write-only (read $FF, as MAME) */
 
     /* $FE20-$FE2D: Acorn Electron 14x4 Keyboard Columns (for Open MOS OSBYTE $79!) */
     if (reg >= 0x20u && reg <= 0x2Du) return host_io[reg - 0x20u];
@@ -569,25 +677,28 @@ static void elk_tick(void) {
         }
     }
 
+    /* ROM 8..11 mapping follows cfg (BASIC / stub / keyboard slot) */
+    if ((uint8_t)(host_io[16] & CFG_ROM_MASK) != rom_cfg_last) rom_apply();
+    kb_update();
+
     if ((int32_t)(now - next_band_cyc) >= 0) {
+        /* Raise the IRQ before rendering so a fuel restart cannot delay it */
+        if (band_idx == 1u) {
+            /* RTC IRQ, once per frame (50 Hz) */
+            ula_isr |= 0x08u;
+            ula_update_irq();
+        } else if (band_idx == 3u) {
+            /* Display end IRQ, once per frame */
+            ula_isr |= 0x04u;
+            ula_update_irq();
+        }
+
         uint8_t s0 = (uint8_t)(band_idx * 12u);
         uint8_t s1 = (uint8_t)(s0 + 12u);
         elk_render_band(s0, s1);
 
-        if (band_idx == 1u) {
-            /* 100 Hz RTC IRQ */
-            ula_isr |= 0x08u;
-            ula_update_irq();
-        } else if (band_idx == 3u) {
-            /* 50 Hz Display End IRQ + 100 Hz RTC IRQ + publish dirty strip mask */
-            ula_isr |= 0x0Cu;
-            ula_update_irq();
-
-            frame_cnt++;
-            if (frame_cnt >= 25u) {
-                frame_cnt = 0u;
-                flash_phase ^= 1u;
-            }
+        if (band_idx == 3u) {
+            /* publish dirty strip mask */
             elk_status[0]++;
             elk_status[1] = (uint8_t)((ula_misc >> 3) & 7u);
             elk_status[2] = ula_misc;

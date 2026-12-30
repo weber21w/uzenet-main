@@ -298,17 +298,23 @@ def build_o2_bios():
 
     a.org_pad(0x010)
     a.label("irq_dispatch")
-    # Check IRAM $3F (1 = cart mode, 0 = BIOS mode)
+    # Check IRAM $3F (1 = cart mode, 0 = BIOS mode). A and RB1 R0 are saved in
+    # RB1 R7/R6 (reserved for the BIOS ISR) and restored before the cart's
+    # handler or RETR, so the interrupted code never sees them change; RB0 is
+    # not touched (RETR restores the bank select and the flags).
     a.sel_rb1()
+    a.mov_r_a(7)
+    a.mov_a_r(0); a.mov_r_a(6)
     a.mov_r_n(0, 0x3F)
     a.mov_a_ir(0)
     a.jz("irq_bios")
+    a.mov_a_r(6); a.mov_r_a(0); a.mov_a_r(7)
     a.sel_rb0()
     a.jmp(0x404)
     a.label("irq_bios")
-    a.sel_rb0()
     a.mov_r_n(0, 0x3E)
     a.inc_ir(0)  # Frame tick in IRAM $3E
+    a.mov_a_r(6); a.mov_r_a(0); a.mov_a_r(7)
     a.retr()
 
     a.label("bios_reset")

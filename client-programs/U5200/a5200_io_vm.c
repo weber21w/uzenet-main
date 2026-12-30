@@ -1,18 +1,22 @@
 /*
  * U5200 — Atari 5200 SuperSystem (1982) ANTIC + GTIA + POKEY VM (vmcc)
  *
- * 100% client-side on generic UzeNet Coprocessor primitives (ZERO Atari 5200 firmware hardcoding!):
- *   - COPROC_CPU_6502 (MOS 6502C SALLY @ 1.7897725 MHz = 29,868 cyc/frame NTSC)
+ * Client-side on generic UzeNet Coprocessor primitives (no Atari 5200 code in the firmware):
+ *   - COPROC_CPU_6502 (6502C SALLY @ 1.7897725 MHz = 29,868 cyc/frame NTSC, 262 lines x 114)
  *   - COPROC_CMD_CPU_IO_HOOK (COPROC_IO_HOOK_VM trapping $C000-$EFFF):
- *       * GTIA  ($C000-$CFFF): 128->16 Atari NTSC palette, 4 Hardware Players (P0..3),
- *                              4 Hardware Missiles (M0..3), Hardware Collisions (M0PF..P3PL),
- *                              Bottom Fire Buttons (TRIG0..3), Controller Mux (CONSOL)
- *       * ANTIC ($D400-$D7FF): Display List DMA (Modes 2/6/7/D/E/F + Blank/LMS/JMP/JVB)
- *                              + Real Display List Interrupts (DLI NMI) & VBI NMI!
- *       * POKEY ($E800-$EFFF): 4-channel audio -> 4 generic APU voices (PULSE + LFSR),
- *                              Analog Joystick Pots (POT0..POT7, $10..$D4 center $72),
- *                              Top Fire Button (SKSTAT bit 3), 5200 Keypad (KBCODE + KBD IRQ),
- *                              17-bit LFSR RANDOM
+ *       * GTIA  ($C000-$CFFF): 128->16 colour palette, 4 players + 4 missiles (whole-frame
+ *                              registers, no per-DLI P/M changes), P/M-vs-P/M collisions only
+ *                              (one bounding box per object per frame; no playfield collisions),
+ *                              TRIG0..3, CONSOL
+ *       * ANTIC ($D400-$D7FF): display list modes 2-F + blank/LMS/JMP/JVB, fetched through the
+ *                              5200 address map (RAM, cart ROM, BIOS ROM), CHBASE character sets,
+ *                              DLI colour zones + DLI/VBI NMIs at their scanlines, VCOUNT.
+ *                              Not emulated: HSCROL/VSCROL, WSYNC (the 6502 core can't stall),
+ *                              the 4K wrap of the memory scan counter, mode 3 descenders.
+ *       * POKEY ($E800-$EFFF): 4 voices -> generic APU (pulse / LFSR 4, 5, 9, 17 bit), AUDCTL
+ *                              clocks and 16-bit joins (no high-pass filters, no volume-only
+ *                              mode), POT0..7, SKSTAT top fire, keypad KBCODE + IRQ, RANDOM
+ *                              (xorshift, not POKEY's LFSR), no timer IRQs
  */
 #include "vmcc.h"
 
@@ -26,11 +30,18 @@ typedef int            int32_t;
 /* Arena slot assignments (must match main.c!) */
 #define SLOT_VM_DATA   0
 #define SLOT_VM_CODE   1
-#define SLOT_FONT4     2
-#define SLOT_FONT8     3
+#define SLOT_FONT4     2   /* CHBASE charset squeezed to 4 px wide (mode 2/3), VM-written */
+#define SLOT_FONT8     3   /* CHBASE charset as is (mode 6/7), VM-written */
 #define SLOT_LUT_C1    4
 #define SLOT_LUT_C2    5
 #define SLOT_LUT_C3    6
+#define SLOT_BIOS_ROM  7   /* $F000-$FFFF */
+#define SLOT_CART_ROM  8   /* 4K/8K carts */
+#define SLOT_M4_C1     9   /* mode 4/5 charset: mask of colour-1 pixels (VM-written) */
+#define SLOT_M4_C2     10
+#define SLOT_M4_C3     11
+#define SLOT_LUT_DS    12  /* 8 px -> 4 px squeeze LUT */
+#define SLOT_IDENT     13  /* identity LUT: 1bpp bytes as 8x1 glyphs */
 
 /* Generic GPU opcodes */
 #define FB_OP_RECT      0x02
@@ -47,7 +58,7 @@ typedef int            int32_t;
 #define APU_SRC_LFSR    3
 #define APU_GATE_ON     0x01
 #define APU_P_DUTY      1
-#define APU_P_LFSR_LO   4
+#define APU_P_LFSR_LO   7  /* COPROC_APU_P_LFSR_TAP_LO (4 is P_VOL) */
 #define APU_P_LFSR_W    6
 
 /* IO_HOOK_VM mailbox op kinds */
@@ -58,7 +69,15 @@ typedef int            int32_t;
 
 /* Atari 5200 NTSC: 1.7897725 MHz / 60 Hz = 29,868 cycles/frame (262 * 114) */
 #define A5200_FRAME_CYC 29868u
+#define LINE_CYC        114u
+#define VBI_LINE        248u   /* VBI NMI scanline (VCOUNT 124) */
 #define MAX_DLI_ZONES   12
+
+/* Native SYS_MEMOP helpers */
+#define MEMCPY(d, s, n)  __memop(0, (d), (s), (n))
+#define MEMSET(d, v, n)  __memop(1, (d), (v), (n))
+#define CRC32(p, n)      ((uint32_t)__memop(4, (p), (n), 0))
+#define LUTMAP(d, l, n)  __memop(5, (d), (l), (n))
 
 /* MUST be first global (offset 4 in SLOT_VM_DATA): 16 KiB Atari 5200 RAM ($0000-$3FFF) */
 uint8_t atari_ram[16384];
@@ -75,7 +94,7 @@ typedef struct {
 
 io_mbox_t mbox;
 
-/* Host-written Atari 5200 inputs (16 bytes, uploaded once per frame by AVR):
+/* Host-written Atari 5200 inputs (uploaded once per frame by AVR, 11 bytes):
  *   [0] pot0:      P1 Analog X ($10=Left, $72=Center, $D4=Right)
  *   [1] pot1:      P1 Analog Y ($10=Up,   $72=Center, $D4=Down)
  *   [2] pot2:      P2 Analog X ($10..$D4, $72=Center)
@@ -86,13 +105,14 @@ io_mbox_t mbox;
  *   [7] kb_seq:    increments on each new keypad press
  *   [8] kb_held:   bit 0 = keypad key held
  *   [9] cfg_flags: bit 0 = force_redraw, bit 1 = has_cart
- *   [10..15] reserved */
+ *   [10] cart_mode: main.c g_cart_mode (0 none, 1 4K, 2 8K, 3 16K one-chip, 4 32K, 5 16K two-chip)
+ *   [11..15] reserved */
 uint8_t host_io[16];
 
 /* VM status read back by AVR (8 bytes) */
 uint8_t vm_status[8];
 
-/* Per-row dirty hash (for Mode D/E/F & Mode 2/6/7) */
+/* Per-line dirty hash, kept on the first screen line of each mode line */
 uint16_t row_hash[192];
 
 /* Scratch command buffer (4-byte aligned; cb = &cmd_buf[1] aligns cb[15] to 4 B!) */
@@ -129,6 +149,7 @@ uint8_t  kbcode;
 uint8_t  last_kb_seq;
 uint8_t  skctl;
 uint8_t  pokey_src[4];
+uint8_t  pokey_w[4];
 uint32_t prng_state;
 
 /* ANTIC registers ($D400-$D40F) */
@@ -149,11 +170,32 @@ uint8_t  dli_vy[MAX_DLI_ZONES];
 uint8_t  zone_col[(MAX_DLI_ZONES + 1) * 5]; /* 5 bytes/zone: bk, pf0, pf1, pf2, pf3 */
 
 /* Timing & render tracking */
-uint32_t frame_start_cyc;
+uint32_t vbi_cyc;      /* cycle of the last VBI (scanline 248) */
+uint32_t line0_cyc;    /* cycle of scanline 0 of the frame that VBI belongs to */
+uint32_t vbi_due;      /* cycle of the next VBI */
 uint32_t next_tick_cyc;
 uint8_t  frame_seq;
-uint8_t  vcount_polls;
 uint8_t  force_redraw;
+uint8_t  cart_mode;
+
+/* ANTIC fetch staging */
+uint32_t line_words[12];   /* one playfield line (up to 48 B), 4-byte aligned */
+#define line_buf ((uint8_t *)line_words)
+uint32_t font_words[256];  /* 1 KiB character set staging */
+#define font_buf ((uint8_t *)font_words)
+uint8_t  lut_buf[256];
+uint8_t  dl_cache[32];     /* display list bytes outside RAM */
+uint16_t dl_cache_tag;
+uint8_t  row_top[192];     /* first screen line of the mode line covering each line */
+uint8_t  nib_dbl[16];      /* 4 x 1bpp pixels -> 4 x 2-wide pixels (1bpp) */
+uint8_t  nib_dbl2[16];     /* 2 x 2bpp pixels -> 2 x 2-wide pixels (2bpp) */
+uint8_t  m_lines[16];      /* scanlines per mode line */
+uint8_t  m_bpl[16];        /* bytes per line at normal width */
+uint8_t  m_nact[16];       /* bytes fetched at the current DMACTL width */
+uint32_t font_sig;
+uint16_t font_base;
+uint8_t  font_valid;
+uint8_t  font_synced;
 
 /* Bounding boxes of PMG sprites for fast hardware collision checks */
 uint8_t  pm_x0[4], pm_x1[4], pm_y0[4], pm_y1[4];
@@ -171,7 +213,7 @@ static void wr32(uint8_t *p, uint32_t v) {
     p[3] = (uint8_t)((v >> 24) & 0xFFu);
 }
 
-/* Map authentic Atari GTIA 8-bit color (HHHHLLL0) -> 16-color Atari 5200 NTSC palette */
+/* Map Atari GTIA 8-bit color (HHHHLLL0) -> 16-color Atari 5200 NTSC palette */
 static uint8_t gtia_col(uint8_t v) {
     uint8_t lum = (uint8_t)((v >> 1) & 7u);
     uint8_t hue = (uint8_t)(v >> 4);
@@ -197,30 +239,48 @@ static uint8_t gtia_col(uint8_t v) {
     return (lum >= 4u) ? 7u : 14u;                 /* Hue 15: Orange / Brown */
 }
 
+static void pokey_voice_off(int ch) {
+    cmd_buf[0] = APU_W_VOL_PAN;
+    cmd_buf[1] = (uint8_t)ch;
+    cmd_buf[2] = 0;
+    cmd_buf[3] = 0;
+    __apu_write(cmd_buf, 4);
+}
+
 /* Update one POKEY audio voice (0..3) -> generic Coprocessor APU (15,734 Hz) */
 static void pokey_update_voice(int ch) {
     uint8_t c = audc[ch];
     uint8_t vol = (uint8_t)(c & 0x0Fu);
-    uint8_t vol_only = (uint8_t)((c >> 4) & 1u);
     uint8_t dist = (uint8_t)((c >> 5) & 7u);
-    if (vol == 0u || vol_only != 0u) {
-        cmd_buf[0] = APU_W_VOL_PAN;
-        cmd_buf[1] = (uint8_t)ch;
-        cmd_buf[2] = 0;
-        cmd_buf[3] = 0;
-        __apu_write(cmd_buf, 4);
+    /* Low half of a joined 16-bit pair is silent; volume-only mode (bit 4) is a DC level
+     * that would need sub-frame APU timing to be audible, so it stays muted. */
+    if ((ch == 0 && (audctl & 0x10u) != 0u) || (ch == 2 && (audctl & 0x08u) != 0u) ||
+        vol == 0u || (c & 0x10u) != 0u) {
+        pokey_voice_off(ch);
         return;
     }
 
-    uint32_t base_clk = (audctl & 1u) ? 15700u : 63921u;
-    uint32_t div = (uint32_t)audf[ch] + 1u;
-    uint32_t hz = base_clk / (div * 2u);
+    uint32_t clk = (audctl & 1u) ? 15700u : 63921u;
+    uint32_t div;
+    if ((ch == 1 && (audctl & 0x10u) != 0u) || (ch == 3 && (audctl & 0x08u) != 0u)) {
+        uint8_t fast = (ch == 1) ? (uint8_t)(audctl & 0x40u) : (uint8_t)(audctl & 0x20u);
+        div = ((uint32_t)audf[ch] << 8) | (uint32_t)audf[ch - 1];
+        if (fast) { clk = 1789790u; div += 7u; } else div += 1u;
+    } else {
+        uint8_t fast = (ch == 0) ? (uint8_t)(audctl & 0x40u) : ((ch == 2) ? (uint8_t)(audctl & 0x20u) : 0u);
+        div = (uint32_t)audf[ch];
+        if (fast) { clk = 1789790u; div += 4u; } else div += 1u;
+    }
+    uint32_t hz = clk / (div * 2u);
     uint8_t want_src = (dist == 5u || dist == 7u) ? APU_SRC_PULSE : APU_SRC_LFSR;
+    /* AUDC bits 7-5: bit 5 pure (5-bit poly gate only), bit 6 4-bit poly, else 17-bit (9 with AUDCTL bit 7) */
+    uint8_t want_w = (dist & 1u) ? 5u : ((dist & 2u) ? 4u : ((audctl & 0x80u) ? 9u : 17u));
     if (want_src == APU_SRC_LFSR) {
         hz = hz * 4u;
         if (hz < 60u) hz = 60u;
         if (hz > 7500u) hz = 7500u;
     } else {
+        want_w = 0u;
         if (hz < 30u) hz = 30u;
         if (hz > 4200u) hz = 4200u;
     }
@@ -229,6 +289,7 @@ static void pokey_update_voice(int ch) {
 
     if (pokey_src[ch] != want_src) {
         pokey_src[ch] = want_src;
+        pokey_w[ch] = 0u;
         cmd_buf[0] = APU_W_TRIGGER;
         cmd_buf[1] = (uint8_t)ch;
         cmd_buf[2] = want_src;
@@ -245,23 +306,21 @@ static void pokey_update_voice(int ch) {
             cmd_buf[0] = APU_W_PARAM; cmd_buf[1] = (uint8_t)ch;
             cmd_buf[2] = APU_P_DUTY;  cmd_buf[3] = 128;
             __apu_write(cmd_buf, 4);
-        } else {
-            cmd_buf[0] = APU_W_PARAM; cmd_buf[1] = (uint8_t)ch;
-            cmd_buf[2] = APU_P_LFSR_LO; cmd_buf[3] = 0x09;
-            cmd_buf[4] = APU_W_PARAM; cmd_buf[5] = (uint8_t)ch;
-            cmd_buf[6] = APU_P_LFSR_W; cmd_buf[7] = (dist == 4u) ? 7u : 17u;
-            __apu_write(cmd_buf, 8);
         }
-        cmd_buf[0] = APU_W_VOL_PAN; cmd_buf[1] = (uint8_t)ch;
-        cmd_buf[2] = v8; cmd_buf[3] = 0;
-        __apu_write(cmd_buf, 4);
-    } else {
-        cmd_buf[0] = APU_W_PITCH; cmd_buf[1] = (uint8_t)ch; cmd_buf[2] = 0; cmd_buf[3] = 0;
-        wr32(&cmd_buf[4], pinc);
-        cmd_buf[8] = APU_W_VOL_PAN; cmd_buf[9] = (uint8_t)ch;
-        cmd_buf[10] = v8; cmd_buf[11] = 0;
-        __apu_write(cmd_buf, 12);
     }
+    if (want_w != 0u && pokey_w[ch] != want_w) {
+        pokey_w[ch] = want_w;
+        cmd_buf[0] = APU_W_PARAM; cmd_buf[1] = (uint8_t)ch;
+        cmd_buf[2] = APU_P_LFSR_LO; cmd_buf[3] = 0x09; /* taps 0/3: maximal for 4, 5, 9 and 17 bits */
+        cmd_buf[4] = APU_W_PARAM; cmd_buf[5] = (uint8_t)ch;
+        cmd_buf[6] = APU_P_LFSR_W; cmd_buf[7] = want_w;
+        __apu_write(cmd_buf, 8);
+    }
+    cmd_buf[0] = APU_W_PITCH; cmd_buf[1] = (uint8_t)ch; cmd_buf[2] = 0; cmd_buf[3] = 0;
+    wr32(&cmd_buf[4], pinc);
+    cmd_buf[8] = APU_W_VOL_PAN; cmd_buf[9] = (uint8_t)ch;
+    cmd_buf[10] = v8; cmd_buf[11] = 0;
+    __apu_write(cmd_buf, 12);
 }
 
 static void draw_rect(int x, int y, int w, int h, int col) {
@@ -269,6 +328,8 @@ static void draw_rect(int x, int y, int w, int h, int col) {
     if (x < 0) { w += x; x = 0; }
     if (x + w > 160) w = 160 - x;
     if (w <= 0) return;
+    if (y + h > 192) h = 192 - y;
+    if (h <= 0) return;
     cmd_buf[0] = FB_OP_RECT;
     cmd_buf[1] = (uint8_t)col;
     wr16(&cmd_buf[2], (uint16_t)x);
@@ -279,6 +340,7 @@ static void draw_rect(int x, int y, int w, int h, int col) {
 }
 
 static void draw_blit_row(int sy, int dy) {
+    if (dy >= 192) return;
     cmd_buf[0] = FB_OP_BLIT_COPY;
     cmd_buf[1] = 0;
     wr16(&cmd_buf[2], 0);
@@ -290,37 +352,141 @@ static void draw_blit_row(int sy, int dy) {
     __fb_draw(cmd_buf, 14);
 }
 
-static uint16_t hash_bytes(int ram_off, int n, uint32_t salt) {
-    uint32_t h = 0x5A3C91E7u ^ salt;
-    uint32_t *wp = (uint32_t *)&atari_ram[ram_off & 0x3FFCu];
-    int nw = n >> 2;
-    int i;
-    for (i = 0; i + 1 < nw; i += 2) {
-        h = (h * 33u) ^ wp[i];
-        h = (h * 33u) ^ wp[i + 1];
-    }
-    if (i < nw) h = (h * 33u) ^ wp[i];
-    h ^= (h >> 16);
-    return (uint16_t)(h & 0xFFFFu);
+/* Copy row y onto the next lh-1 lines */
+static void repeat_rows(int y, int lh) {
+    int k;
+    for (k = 1; k < lh; k++) draw_blit_row(y, y + k);
 }
 
-/* ANTIC Mode D / E 4-color 2bpp row (40 bytes = 160 px exact!) */
-static void draw_c4_row_160(int y, int ram_off, int c0, int c1, int c2, int c3) {
+/* Stretch rows y..y+7 to y..y+15 (mode 5 / 7 double-height lines) */
+static void double_rows(int y) {
+    int k;
+    for (k = 7; k >= 0; k--) {
+        draw_blit_row(y + k, y + k * 2 + 1);
+        draw_blit_row(y + k, y + k * 2);
+    }
+}
+
+/* ---- ANTIC memory access through the 5200 address map ----
+ * $0000-$3FFF RAM, $4000-$BFFF cart (as main.c maps it), $C000-$EFFF I/O (reads $FF),
+ * $F000-$FFFF BIOS. 'a' never crosses a 4 KiB page here. */
+static void fetch_region(uint32_t a, uint8_t *dst, int n) {
+    uint32_t pg = a >> 12;
+    if (pg < 4u) { MEMCPY(dst, &atari_ram[a], n); return; }
+    if (pg == 15u) { __slot_copy(0xFF, dst, SLOT_BIOS_ROM, a & 0x0FFFu, n); return; }
+    if (pg < 12u) {
+        if (cart_mode == 1u) { __slot_copy(0xFF, dst, SLOT_CART_ROM, a & 0x0FFFu, n); return; }
+        if (cart_mode == 2u) { __slot_copy(0xFF, dst, SLOT_CART_ROM, a & 0x1FFFu, n); return; }
+        if (cart_mode == 3u) { if (__flash_read((a - 0x4000u) & 0x3FFFu, dst, n) == 0) return; }
+        else if (cart_mode == 4u) { if (__flash_read(a - 0x4000u, dst, n) == 0) return; }
+        else if (cart_mode == 5u) { if (__flash_read(((a >> 2) & 0x2000u) | (a & 0x1FFFu), dst, n) == 0) return; }
+    }
+    MEMSET(dst, 0xFF, n);
+}
+
+static void antic_fetch(uint32_t a, uint8_t *dst, int n) {
+    while (n > 0) {
+        int ch = (int)(0x1000u - (a & 0x0FFFu));
+        if (ch > n) ch = n;
+        fetch_region(a, dst, ch);
+        dst += ch;
+        n -= ch;
+        a = (a + (uint32_t)ch) & 0xFFFFu;
+    }
+}
+
+static uint8_t dl_rd(uint16_t a) {
+    if (a < 0x4000u) return atari_ram[a];
+    if ((uint16_t)(a & 0xFFE0u) != dl_cache_tag) {
+        fetch_region((uint32_t)(a & 0xFFE0u), dl_cache, 32);
+        dl_cache_tag = (uint16_t)(a & 0xFFE0u);
+    }
+    return dl_cache[a & 31u];
+}
+
+/* Display list counter: 10-bit increment, the upper 6 bits stay put */
+static uint16_t dl_next(uint16_t dl) {
+    return (uint16_t)((dl & 0xFC00u) | ((dl + 1u) & 0x03FFu));
+}
+
+/* Scanlines per mode line, and bytes per line at normal playfield width */
+static int mode_lines(int mode) {
+    if (mode == 3) return 10;
+    if (mode == 5 || mode == 7) return 16;
+    if (mode <= 8) return 8;
+    if (mode <= 10) return 4;
+    if (mode == 11 || mode == 13) return 2;
+    return 1;
+}
+
+static int mode_bpl(int mode) {
+    if (mode == 6 || mode == 7 || mode == 10 || mode == 11 || mode == 12) return 20;
+    if (mode == 8 || mode == 9) return 10;
+    return 40;
+}
+
+/* Bytes actually fetched for the DMACTL playfield width (1 narrow, 2 normal, 3 wide) */
+static int width_bytes(int bpl) {
+    int w = (int)(dmactl & 3u);
+    if (w == 1) return bpl - bpl / 5;
+    if (w == 3) return bpl + bpl / 5;
+    return bpl;
+}
+
+/* line_buf[0..bpl) = the bytes shown across the 160 px window */
+static void fetch_line(uint16_t lms, int bpl, int nact) {
+    if (nact == bpl) {
+        antic_fetch(lms, line_buf, bpl);
+    } else if (nact < bpl) {
+        int pad = (bpl - nact) >> 1;
+        MEMSET(line_buf, 0, bpl);
+        antic_fetch(lms, line_buf + pad, nact);
+    } else {
+        antic_fetch((uint32_t)((lms + (uint32_t)((nact - bpl) >> 1)) & 0xFFFFu), line_buf, bpl);
+    }
+}
+
+/* Load the CHBASE character set (1 KiB at (CHBASE & $FC) << 8) into the glyph slots:
+ * FONT8 as is (modes 6/7), FONT4 squeezed to 4 px (modes 2/3), M4_C1..C3 colour masks (4/5). */
+static void font_sync(void) {
+    uint16_t base = (uint16_t)((uint16_t)(chbase & 0xFCu) << 8);
+    uint32_t sig;
+    int c;
+    font_synced = 1;
+    if (base < 0x4000u) {
+        sig = CRC32(&atari_ram[base], 1024);
+    } else {
+        if (font_valid && font_base == base) return; /* ROM: content can't change */
+        sig = 0x5200u;
+    }
+    sig ^= (uint32_t)base << 16;
+    if (font_valid && font_base == base && font_sig == sig) return;
+    font_sig = sig;
+    font_base = base;
+    font_valid = 1;
+    antic_fetch(base, font_buf, 1024);
+    __slot_copy(SLOT_FONT8, 0, 0xFF, font_buf, 1024);
+    __slot_copy(0xFF, lut_buf, SLOT_LUT_DS, 0, 256);
+    LUTMAP(font_buf, lut_buf, 1024);
+    __slot_copy(SLOT_FONT4, 0, 0xFF, font_buf, 1024);
+    for (c = 0; c < 3; c++) {
+        __slot_copy(0xFF, font_buf, SLOT_FONT8, 0, 1024);
+        __slot_copy(0xFF, lut_buf, SLOT_LUT_C1 + c, 0, 256);
+        LUTMAP(font_buf, lut_buf, 1024);
+        __slot_copy(SLOT_M4_C1 + c, 0, 0xFF, font_buf, 1024);
+    }
+}
+
+/* 2bpp 40-byte line in line_buf -> 160 px (modes 8, A, D, E, F) */
+static void draw_c4_row_160(int y, int c0, int c1, int c2, int c3) {
     uint8_t *cb = &cmd_buf[1];
     uint32_t *d32 = &cmd_words[4]; /* == cb + 15, 4-byte aligned! */
     uint32_t any = 0;
     int i;
-    if ((ram_off & 3) == 0) {
-        uint32_t *s32 = (uint32_t *)&atari_ram[ram_off & 0x3FFCu];
-        for (i = 0; i < 10; i++) {
-            uint32_t w = s32[i];
-            d32[i] = w;
-            any |= w;
-        }
-    } else {
-        uint8_t *src = &atari_ram[ram_off & 0x3FFF];
-        uint8_t *dst = &cb[15];
-        for (i = 0; i < 40; i++) { dst[i] = src[i]; any |= src[i]; }
+    for (i = 0; i < 10; i++) {
+        uint32_t w = line_words[i];
+        d32[i] = w;
+        any |= w;
     }
     if (any == 0u) {
         draw_rect(0, y, 160, 1, c0);
@@ -351,71 +517,145 @@ static void draw_c4_row_160(int y, int ram_off, int c0, int c1, int c2, int c3) 
     __fb_draw(cb, 55);
 }
 
-/* ANTIC Mode 2: 40 chars x 4x8 px = 160x8 exact! */
-static void draw_mode2_row(int y, int ram_off, int fg, int bg) {
-    int base = ram_off & 0x3FFF;
+/* 1bpp 20-byte line in line_buf -> 160 px (modes 9, B, C) */
+static void draw_1bpp_row(int y, int fg, int bg) {
+    int i;
+    for (i = 0; i < 20; i++) cmd_buf[15 + i] = line_buf[i];
+    cmd_buf[0] = FB_OP_GLYPH_RUN;
+    cmd_buf[1] = SLOT_IDENT;
+    cmd_buf[2] = (uint8_t)fg;
+    cmd_buf[3] = (uint8_t)bg;
+    cmd_buf[4] = 8;
+    cmd_buf[5] = 1;
+    cmd_buf[6] = 8;
+    cmd_buf[7] = 0;
+    cmd_buf[8] = 1;
+    cmd_buf[9] = GLYPH_OPAQUE;
+    wr16(&cmd_buf[10], 0);
+    wr16(&cmd_buf[12], (uint16_t)y);
+    cmd_buf[14] = 20;
+    __fb_draw(cmd_buf, 35);
+}
+
+static void glyph_hdr(int slot, int fg, int bg, int w, int x, int y, int cnt, int flags) {
+    cmd_buf[0] = FB_OP_GLYPH_RUN;
+    cmd_buf[1] = (uint8_t)slot;
+    cmd_buf[2] = (uint8_t)fg;
+    cmd_buf[3] = (uint8_t)bg;
+    cmd_buf[4] = (uint8_t)w;
+    cmd_buf[5] = 8;
+    cmd_buf[6] = (uint8_t)w;
+    cmd_buf[7] = 0;
+    cmd_buf[8] = 8;
+    cmd_buf[9] = (uint8_t)flags;
+    wr16(&cmd_buf[10], (uint16_t)x);
+    wr16(&cmd_buf[12], (uint16_t)y);
+    cmd_buf[14] = (uint8_t)cnt;
+}
+
+/* ANTIC Mode 2/3: 40 chars x 4x8 px (hi-res glyphs squeezed to 4 px) */
+static void draw_mode2_row(int y, int fg, int bg) {
     int c = 0;
     while (c < 40) {
-        uint8_t b = atari_ram[(base + c) & 0x3FFF];
-        uint8_t inv = (uint8_t)(b & 0x80u);
+        uint8_t inv = (uint8_t)(line_buf[c] & 0x80u);
         int start = c;
         int cnt = 0;
         while (c < 40) {
-            uint8_t ch = atari_ram[(base + c) & 0x3FFF];
+            uint8_t ch = line_buf[c];
             if ((ch & 0x80u) != inv) break;
             cmd_buf[15 + cnt] = (uint8_t)(ch & 0x7Fu);
             cnt++;
             c++;
         }
-        cmd_buf[0] = FB_OP_GLYPH_RUN;
-        cmd_buf[1] = SLOT_FONT4;
-        cmd_buf[2] = (uint8_t)(inv ? bg : fg);
-        cmd_buf[3] = (uint8_t)(inv ? fg : bg);
-        cmd_buf[4] = 4;
-        cmd_buf[5] = 8;
-        cmd_buf[6] = 4;
-        cmd_buf[7] = 0;
-        cmd_buf[8] = 8;
-        cmd_buf[9] = GLYPH_OPAQUE;
-        wr16(&cmd_buf[10], (uint16_t)(start * 4));
-        wr16(&cmd_buf[12], (uint16_t)y);
-        cmd_buf[14] = (uint8_t)cnt;
+        int f = fg, b = bg;
+        if (inv) {
+            if (chactl & 1u) { f = (chactl & 2u) ? fg : bg; b = f; } /* blanked */
+            else if (chactl & 2u) { f = bg; b = fg; }               /* inverse video */
+        }
+        glyph_hdr(SLOT_FONT4, f, b, 4, start * 4, y, cnt, GLYPH_OPAQUE);
         __fb_draw(cmd_buf, (unsigned)(15 + cnt));
     }
 }
 
-/* ANTIC Mode 6 / 7: 20 chars x 8x8 px = 160x8 (or 160x16) 5-color text! */
-static void draw_mode6_row(int y, int ram_off, int bg, int c0, int c1, int c2, int c3) {
-    int base = ram_off & 0x3FFF;
-    int pal[4];
-    pal[0] = c0; pal[1] = c1; pal[2] = c2; pal[3] = c3;
-    int c = 0;
-    while (c < 20) {
-        uint8_t b = atari_ram[(base + c) & 0x3FFF];
-        uint8_t ci = (uint8_t)((b >> 6) & 3u);
+/* ANTIC Mode 4/5: 40 chars x 4x8 px, 2bpp glyphs; bit 7 picks PF3 for '11' pixels */
+static void draw_mode4_row(int y, int bk, int p0, int p1, int p2, int p3) {
+    int c;
+    uint8_t anyinv = 0;
+    for (c = 0; c < 40; c++) {
+        uint8_t ch = line_buf[c];
+        anyinv |= ch;
+        cmd_buf[15 + c] = (uint8_t)(ch & 0x7Fu);
+    }
+    glyph_hdr(SLOT_M4_C1, p0, bk, 4, 0, y, 40, GLYPH_OPAQUE);
+    __fb_draw(cmd_buf, 55);
+    glyph_hdr(SLOT_M4_C2, p1, bk, 4, 0, y, 40, 0);
+    __fb_draw(cmd_buf, 55);
+    if ((anyinv & 0x80u) == 0u) {
+        glyph_hdr(SLOT_M4_C3, p2, bk, 4, 0, y, 40, 0);
+        __fb_draw(cmd_buf, 55);
+        return;
+    }
+    c = 0;
+    while (c < 40) {
+        uint8_t inv = (uint8_t)(line_buf[c] & 0x80u);
         int start = c;
         int cnt = 0;
-        while (c < 20) {
-            uint8_t ch = atari_ram[(base + c) & 0x3FFF];
-            if (((ch >> 6) & 3u) != ci) break;
-            cmd_buf[15 + cnt] = (uint8_t)(ch & 0x3Fu);
+        while (c < 40 && (uint8_t)(line_buf[c] & 0x80u) == inv) {
+            cmd_buf[15 + cnt] = (uint8_t)(line_buf[c] & 0x7Fu);
             cnt++;
             c++;
         }
-        cmd_buf[0] = FB_OP_GLYPH_RUN;
-        cmd_buf[1] = SLOT_FONT8;
-        cmd_buf[2] = (uint8_t)pal[ci];
-        cmd_buf[3] = (uint8_t)bg;
-        cmd_buf[4] = 8;
-        cmd_buf[5] = 8;
-        cmd_buf[6] = 8;
-        cmd_buf[7] = 0;
-        cmd_buf[8] = 8;
-        cmd_buf[9] = GLYPH_OPAQUE;
-        wr16(&cmd_buf[10], (uint16_t)(start * 8));
-        wr16(&cmd_buf[12], (uint16_t)y);
-        cmd_buf[14] = (uint8_t)cnt;
+        glyph_hdr(SLOT_M4_C3, inv ? p3 : p2, bk, 4, start * 4, y, cnt, 0);
         __fb_draw(cmd_buf, (unsigned)(15 + cnt));
+    }
+}
+
+/* ANTIC Mode 6 / 7: 20 chars x 8x8 px, 64-char set, bits 7-6 pick PF0..PF3 */
+static void draw_mode6_row(int y, int bg, int c0, int c1, int c2, int c3) {
+    int pal[4];
+    uint8_t half = (uint8_t)((chbase & 2u) ? 64u : 0u);
+    pal[0] = c0; pal[1] = c1; pal[2] = c2; pal[3] = c3;
+    int c = 0;
+    while (c < 20) {
+        uint8_t ci = (uint8_t)((line_buf[c] >> 6) & 3u);
+        int start = c;
+        int cnt = 0;
+        while (c < 20) {
+            uint8_t ch = line_buf[c];
+            if (((ch >> 6) & 3u) != ci) break;
+            cmd_buf[15 + cnt] = (uint8_t)((ch & 0x3Fu) + half);
+            cnt++;
+            c++;
+        }
+        glyph_hdr(SLOT_FONT8, pal[ci], bg, 8, start * 8, y, cnt, GLYPH_OPAQUE);
+        __fb_draw(cmd_buf, (unsigned)(15 + cnt));
+    }
+}
+
+/* Widen line_buf in place: mode 8 (10 B, 4 px/pixel), A (20 B, 2 px/pixel) -> 40 B 2bpp;
+ * mode 9 (10 B 1bpp, 2 px/pixel) -> 20 B 1bpp. Runs backwards so nothing unread is overwritten. */
+static void expand_line(int mode) {
+    int i;
+    if (mode == 8) {
+        for (i = 9; i >= 0; i--) {
+            uint8_t b = line_buf[i];
+            line_buf[i * 4 + 3] = (uint8_t)((b & 3u) * 0x55u);
+            line_buf[i * 4 + 2] = (uint8_t)(((b >> 2) & 3u) * 0x55u);
+            line_buf[i * 4 + 1] = (uint8_t)(((b >> 4) & 3u) * 0x55u);
+            line_buf[i * 4 + 0] = (uint8_t)((b >> 6) * 0x55u);
+        }
+    } else if (mode == 10) {
+        for (i = 19; i >= 0; i--) {
+            uint8_t b = line_buf[i];
+            line_buf[i * 2 + 1] = nib_dbl2[b & 15u];
+            line_buf[i * 2 + 0] = nib_dbl2[b >> 4];
+        }
+    } else {
+        for (i = 9; i >= 0; i--) {
+            uint8_t b = line_buf[i];
+            line_buf[i * 2 + 1] = nib_dbl[b & 15u];
+            line_buf[i * 2 + 0] = nib_dbl[b >> 4];
+        }
     }
 }
 
@@ -430,42 +670,43 @@ static void capture_zone(uint8_t z) {
     zone_col[off + 4] = colpf[3];
 }
 
-/* Pre-scan Display List to find active DLI trigger scanlines for this frame */
+/* Pre-scan Display List to find the DLI scanlines for this frame (same walk as the renderer) */
 static void scan_dli_schedule(void) {
     dli_cnt = 0;
     dli_idx = 0;
-    if ((dmactl & 0x20u) == 0u || (nmien & 0x80u) == 0u || dlist >= 0x4000u) return;
+    if ((dmactl & 0x20u) == 0u || (nmien & 0x80u) == 0u) return;
 
     uint16_t dl = dlist;
     int vy = 0;
     int steps = 0;
-    while (vy < 216 && steps < 220 && dli_cnt < MAX_DLI_ZONES) {
-        uint8_t op = atari_ram[dl & 0x3FFF];
+    while (vy < 240 && steps < 240 && dli_cnt < MAX_DLI_ZONES) {
+        uint8_t op = dl_rd(dl);
         uint8_t mode = (uint8_t)(op & 0x0Fu);
-        dl = (uint16_t)((dl + 1u) & 0x3FFF);
+        dl = dl_next(dl);
         steps++;
-        int lh = 0;
+        int lh;
         if (mode == 0u) {
             lh = ((op >> 4) & 7) + 1;
         } else if (mode == 1u) {
-            uint16_t lo = atari_ram[dl & 0x3FFF];
-            uint16_t hi = atari_ram[(dl + 1u) & 0x3FFF];
+            uint16_t lo = dl_rd(dl);
+            uint16_t hi = dl_rd(dl_next(dl));
             dl = (uint16_t)(lo | (hi << 8));
             if (op & 0x40u) break;
-            continue;
+            lh = 1; /* JMP takes one blank scanline */
         } else {
-            if (op & 0x40u) dl = (uint16_t)((dl + 2u) & 0x3FFF);
-            if (mode == 2u || mode == 6u) lh = 8;
-            else if (mode == 7u) lh = 16;
-            else if (mode == 0x0Du) lh = 2;
-            else if (mode == 0x0Eu || mode == 0x0Fu) lh = 1;
-            else lh = 8;
+            if (op & 0x40u) dl = dl_next(dl_next(dl));
+            lh = (int)m_lines[mode];
         }
         vy += lh;
-        if ((op & 0x80u) != 0u && vy > 0 && vy < 248) {
+        if ((op & 0x80u) != 0u && vy <= 240) {
             dli_vy[dli_cnt++] = (uint8_t)vy;
         }
     }
+}
+
+/* Mark the mode line that covers screen line y for redraw next frame (P/M erase) */
+static void mark_row(int y) {
+    if (y >= 0 && y < 192) row_hash[row_top[y]] = 0xDEADu;
 }
 
 /* Render GTIA Player/Missile Graphics on top of playfield + compute collisions */
@@ -507,9 +748,8 @@ static void render_gtia_pmg(void) {
                 uint8_t b3 = (uint8_t)(w3 & 0xFFu); w3 >>= 8;
                 if ((b0 | b1 | b2 | b3) == 0u) continue;
                 y = (wi * 4 + sub) * step;
-                row_hash[y] = 0xDEADu;
-                row_hash[y & 0xF8] = 0xDEADu;
-                if (step == 2 && y + 1 < 192) row_hash[y + 1] = 0xDEADu;
+                mark_row(y);
+                if (step == 2) mark_row(y + 1);
                 for (p = 0; p < 4; p++) {
                     uint8_t bits = (p == 0) ? b0 : ((p == 1) ? b1 : ((p == 2) ? b2 : b3));
                     if (!bits) continue;
@@ -553,9 +793,8 @@ static void render_gtia_pmg(void) {
                 uint8_t mb = (uint8_t)(wm & 0xFFu); wm >>= 8;
                 if (!mb) continue;
                 y = (wi * 4 + sub) * step;
-                row_hash[y] = 0xDEADu;
-                row_hash[y & 0xF8] = 0xDEADu;
-                if (step == 2 && y + 1 < 192) row_hash[y + 1] = 0xDEADu;
+                mark_row(y);
+                if (step == 2) mark_row(y + 1);
                 for (p = 0; p < 4; p++) {
                     uint8_t bits = (uint8_t)((mb >> (p * 2)) & 3u);
                     if (!bits) continue;
@@ -604,7 +843,18 @@ static void render_gtia_pmg(void) {
     }
 }
 
-/* Walk real Atari 5200 ANTIC Display List (with DLI zone colors!) & render dirty lines */
+/* One background-colour scanline (blank DL lines, DMA off, below JVB) */
+static void blank_line(int y, int c_bk) {
+    if (y < 0 || y >= 192) return;
+    uint16_t h = (uint16_t)(0xB000u | (uint16_t)c_bk);
+    row_top[y] = (uint8_t)y;
+    if (h != row_hash[y]) {
+        draw_rect(0, y, 160, 1, c_bk);
+        row_hash[y] = h;
+    }
+}
+
+/* Walk the ANTIC display list (with DLI zone colors) & render dirty mode lines */
 static void render_antic_frame(void) {
     if ((host_io[9] & 1u) != 0u) {
         force_redraw = 1;
@@ -613,8 +863,11 @@ static void render_antic_frame(void) {
     if (force_redraw) {
         int i;
         for (i = 0; i < 192; i++) row_hash[i] = (uint16_t)(row_hash[i] ^ 0xFFFFu);
+        font_valid = 0;
+        dl_cache_tag = 1u;
         force_redraw = 0;
     }
+    font_synced = 0;
 
     int z = 0;
     int c_bk = gtia_col(zone_col[0]);
@@ -622,124 +875,112 @@ static void render_antic_frame(void) {
     int c_p1 = gtia_col(zone_col[2]);
     int c_p2 = gtia_col(zone_col[3]);
     int c_p3 = gtia_col(zone_col[4]);
-
-    if ((dmactl & 0x20u) == 0u || dlist >= 0x4000u) {
-        draw_rect(0, 0, 160, 192, c_bk);
-        return;
-    }
-
-    uint16_t dl = dlist;
-    uint16_t lms = 0;
     int vy = 0;
-    int steps = 0;
     int dirty = 0;
 
-    while (vy < 216 && steps < 220) {
-        uint8_t op = atari_ram[dl & 0x3FFF];
-        uint8_t mode = (uint8_t)(op & 0x0Fu);
-        dl = (uint16_t)((dl + 1u) & 0x3FFF);
-        steps++;
-
+    /* DL DMA on and a playfield width set: walk the list. Otherwise every line is
+     * background (hashed like blank lines, so rows redraw when DMA comes back). */
+    if ((dmactl & 0x20u) != 0u && (dmactl & 0x03u) != 0u) {
+        uint16_t dl = dlist;
+        uint16_t lms = 0;
+        int steps = 0;
+        int m;
         uint32_t csalt = (uint32_t)c_bk | ((uint32_t)c_p0 << 4) | ((uint32_t)c_p1 << 8) |
                          ((uint32_t)c_p2 << 12) | ((uint32_t)c_p3 << 16);
+        for (m = 2; m < 16; m++) m_nact[m] = (uint8_t)width_bytes((int)m_bpl[m]);
 
-        if (mode == 0u) {
-            int cnt = ((op >> 4) & 7) + 1;
-            int k;
-            for (k = 0; k < cnt && vy < 216; k++, vy++) {
+        while (vy < 216 && steps < 240) {
+            uint8_t op = (dl < 0x4000u) ? atari_ram[dl] : dl_rd(dl);
+            int mode = (int)(op & 0x0Fu);
+            dl = (uint16_t)((dl & 0xFC00u) | ((dl + 1u) & 0x03FFu));
+            steps++;
+
+            if (mode == 0) {
+                int cnt = ((op >> 4) & 7) + 1;
+                int k;
+                for (k = 0; k < cnt && vy < 216; k++, vy++) blank_line(vy - 24, c_bk);
+            } else if (mode == 1) {
+                uint16_t lo = dl_rd(dl);
+                uint16_t hi = dl_rd(dl_next(dl));
+                dl = (uint16_t)(lo | (hi << 8));
+                if (op & 0x40u) break; /* JVB: rest of the frame is blank */
+                blank_line(vy - 24, c_bk); /* JMP takes one blank scanline */
+                vy++;
+            } else {
+                if (op & 0x40u) {
+                    uint16_t lo = dl_rd(dl);
+                    uint16_t hi = dl_rd(dl_next(dl));
+                    lms = (uint16_t)(lo | (hi << 8));
+                    dl = dl_next(dl_next(dl));
+                }
+                int lh = (int)m_lines[mode];
+                int bpl = (int)m_bpl[mode];
+                int nact = (int)m_nact[mode];
                 int y = vy - 24;
                 if (y >= 0 && y < 192) {
-                    uint16_t h = (uint16_t)(0xB000u | (uint16_t)c_bk);
-                    if (h != row_hash[y]) {
-                        draw_rect(0, y, 160, 1, c_bk);
-                        row_hash[y] = h;
-                    }
-                }
-            }
-        } else if (mode == 1u) {
-            uint16_t lo = atari_ram[dl & 0x3FFF];
-            uint16_t hi = atari_ram[(dl + 1u) & 0x3FFF];
-            dl = (uint16_t)(lo | (hi << 8));
-            if (op & 0x40u) break;
-            continue;
-        } else {
-            if (op & 0x40u) {
-                uint16_t lo = atari_ram[dl & 0x3FFF];
-                uint16_t hi = atari_ram[(dl + 1u) & 0x3FFF];
-                lms = (uint16_t)(lo | (hi << 8));
-                dl = (uint16_t)((dl + 2u) & 0x3FFF);
-            }
-
-            int y = vy - 24;
-            if (mode == 2u) {
-                if (y >= 0 && y + 8 <= 192) {
-                    uint16_t h = hash_bytes(lms, 40, 0x200000u ^ csalt);
-                    if (h != row_hash[y]) {
-                        draw_mode2_row(y, lms, c_p1, c_p2);
-                        row_hash[y] = h;
-                        dirty++;
-                    }
-                }
-                lms = (uint16_t)((lms + 40u) & 0x3FFF);
-                vy += 8;
-            } else if (mode == 6u || mode == 7u) {
-                int lh = (mode == 7u) ? 16 : 8;
-                if (y >= 0 && y + 8 <= 192) {
-                    uint16_t h = hash_bytes(lms, 20, 0x600000u ^ csalt);
-                    if (h != row_hash[y]) {
-                        draw_mode6_row(y, lms, c_bk, c_p0, c_p1, c_p2, c_p3);
-                        if (lh == 16 && y + 16 <= 192) {
-                            int k;
-                            for (k = 7; k >= 0; k--) {
-                                draw_blit_row(y + k, y + k * 2 + 1);
-                                draw_blit_row(y + k, y + k * 2);
-                            }
+                    int k;
+                    row_top[y] = (uint8_t)y;
+                    for (k = 1; k < lh && y + k < 192; k++) row_top[y + k] = (uint8_t)y;
+                    if (lh > 2 || dirty < 64) {
+                        uint32_t salt = ((uint32_t)mode << 24) ^ csalt;
+                        if (mode <= 7) {
+                            if (!font_synced) font_sync();
+                            salt ^= font_sig ^ ((uint32_t)(chactl & 3u) << 20) ^ ((uint32_t)(chbase & 2u) << 21);
                         }
-                        row_hash[y] = h;
-                        dirty++;
+                        if (nact == bpl && (uint32_t)lms + (uint32_t)bpl <= 0x4000u)
+                            MEMCPY(line_buf, &atari_ram[lms], bpl);
+                        else
+                            fetch_line(lms, bpl, nact);
+                        uint32_t hc = CRC32(line_buf, bpl) ^ salt;
+                        uint16_t h = (uint16_t)((hc ^ (hc >> 16)) & 0xFFFFu);
+                        if (h != row_hash[y]) {
+                            if (mode == 2 || mode == 3) {
+                                draw_mode2_row(y, c_p1, c_p2);
+                                if (mode == 3) draw_rect(0, y + 8, 160, 2, c_p2);
+                            } else if (mode == 4 || mode == 5) {
+                                draw_mode4_row(y, c_bk, c_p0, c_p1, c_p2, c_p3);
+                                if (mode == 5) double_rows(y);
+                            } else if (mode == 6 || mode == 7) {
+                                draw_mode6_row(y, c_bk, c_p0, c_p1, c_p2, c_p3);
+                                if (mode == 7) double_rows(y);
+                            } else if (mode == 9 || mode == 11 || mode == 12) {
+                                if (mode == 9) expand_line(9);
+                                draw_1bpp_row(y, c_p0, c_bk);
+                                repeat_rows(y, lh);
+                            } else if (mode == 15) {
+                                draw_c4_row_160(y, c_p2, c_p1, c_p1, c_p1);
+                            } else {
+                                if (mode == 8 || mode == 10) expand_line(mode);
+                                draw_c4_row_160(y, c_bk, c_p0, c_p1, c_p2);
+                                repeat_rows(y, lh);
+                            }
+                            row_hash[y] = h;
+                            for (k = 1; k < lh && y + k < 192; k++) row_hash[y + k] = 0xDEADu;
+                            dirty++;
+                        }
                     }
                 }
-                lms = (uint16_t)((lms + 20u) & 0x3FFF);
+                lms = (uint16_t)(lms + (uint16_t)nact);
                 vy += lh;
-            } else if (mode == 0x0Du) {
-                if (y >= 0 && y + 1 < 192 && dirty < 40) {
-                    uint16_t h = hash_bytes(lms, 40, 0xD00000u ^ csalt);
-                    if (h != row_hash[y]) {
-                        draw_c4_row_160(y, lms, c_bk, c_p0, c_p1, c_p2);
-                        draw_blit_row(y, y + 1);
-                        row_hash[y] = h;
-                        dirty++;
-                    }
-                }
-                lms = (uint16_t)((lms + 40u) & 0x3FFF);
-                vy += 2;
-            } else if (mode == 0x0Eu || mode == 0x0Fu) {
-                if (y >= 0 && y < 192 && dirty < 64) {
-                    uint16_t h = hash_bytes(lms, 40, 0xE00000u ^ csalt);
-                    if (h != row_hash[y]) {
-                        if (mode == 0x0Eu) draw_c4_row_160(y, lms, c_bk, c_p0, c_p1, c_p2);
-                        else               draw_c4_row_160(y, lms, c_p2, c_p1, c_p1, c_p1);
-                        row_hash[y] = h;
-                        dirty++;
-                    }
-                }
-                lms = (uint16_t)((lms + 40u) & 0x3FFF);
-                vy += 1;
-            } else {
-                vy += 8;
+            }
+
+            /* Advance DLI color zone if this DL instruction had DLI bit 7 set! */
+            if ((op & 0x80u) != 0u && z < (int)dli_cnt) {
+                z++;
+                int off = z * 5;
+                c_bk = gtia_col(zone_col[off + 0]);
+                c_p0 = gtia_col(zone_col[off + 1]);
+                c_p1 = gtia_col(zone_col[off + 2]);
+                c_p2 = gtia_col(zone_col[off + 3]);
+                c_p3 = gtia_col(zone_col[off + 4]);
+                csalt = (uint32_t)c_bk | ((uint32_t)c_p0 << 4) | ((uint32_t)c_p1 << 8) |
+                        ((uint32_t)c_p2 << 12) | ((uint32_t)c_p3 << 16);
             }
         }
-
-        /* Advance DLI color zone if this DL instruction had DLI bit 7 set! */
-        if ((op & 0x80u) != 0u && z < (int)dli_cnt) {
-            z++;
-            int off = z * 5;
-            c_bk = gtia_col(zone_col[off + 0]);
-            c_p0 = gtia_col(zone_col[off + 1]);
-            c_p1 = gtia_col(zone_col[off + 2]);
-            c_p2 = gtia_col(zone_col[off + 3]);
-            c_p3 = gtia_col(zone_col[off + 4]);
-        }
+    }
+    while (vy < 216) {
+        blank_line(vy - 24, c_bk);
+        vy++;
     }
 
     render_gtia_pmg();
@@ -751,6 +992,12 @@ static void render_antic_frame(void) {
     vm_status[3] = colbk;
 }
 
+/* Cycle of the DLI at the end of a mode line that ends at DL-relative line vy_end:
+ * ANTIC starts the list at scanline 8 and raises the NMI on the line's last scanline. */
+static uint32_t dli_time(uint8_t vy_end) {
+    return vbi_cyc + ((262u - VBI_LINE) + 8u + (uint32_t)vy_end - 1u) * LINE_CYC + 10u;
+}
+
 static void a5200_init(uint32_t cyc) {
     int i;
     uint32_t *wp = (uint32_t *)atari_ram;
@@ -760,9 +1007,21 @@ static void a5200_init(uint32_t cyc) {
         hposp[i] = 0; hposm[i] = 0; sizep[i] = 0; grafp[i] = 0;
         colpm[i] = 0; colpf[i] = 0;
         m2pf[i] = 0; p2pf[i] = 0; m2pl[i] = 0; p2pl[i] = 0;
-        audf[i] = 0; audc[i] = 0; pokey_src[i] = 0;
-        cmd_buf[0] = APU_W_VOL_PAN; cmd_buf[1] = (uint8_t)i; cmd_buf[2] = 0; cmd_buf[3] = 0;
-        __apu_write(cmd_buf, 4);
+        audf[i] = 0; audc[i] = 0; pokey_src[i] = 0; pokey_w[i] = 0;
+        pokey_voice_off(i);
+    }
+    for (i = 0; i < 16; i++) {
+        uint8_t d = 0, d2 = 0;
+        if (i & 8) d |= 0xC0u;
+        if (i & 4) d |= 0x30u;
+        if (i & 2) d |= 0x0Cu;
+        if (i & 1) d |= 0x03u;
+        d2 = (uint8_t)((((i >> 2) & 3) * 0x50) | ((i & 3) * 0x05));
+        nib_dbl[i] = d;
+        nib_dbl2[i] = d2;
+        m_lines[i] = (uint8_t)mode_lines(i);
+        m_bpl[i] = (uint8_t)mode_bpl(i);
+        m_nact[i] = m_bpl[i];
     }
     sizem = 0; grafm = 0; colbk = 0; prior = 0; vdelay = 0; gractl = 0; consol_out = 0;
     audctl = 0; irqen = 0; irqst = 0xFF; kbcode = 0xFF; last_kb_seq = 0; skctl = 0;
@@ -770,18 +1029,22 @@ static void a5200_init(uint32_t cyc) {
     dmactl = 0; chactl = 0; dlist = 0; hscrol = 0; vscrol = 0;
     pmbase = 0; chbase = 0xF8; nmien = 0; nmist = 0;
     dli_cnt = 0; dli_idx = 0;
+    cart_mode = 0; font_valid = 0; font_synced = 0; font_sig = 0; font_base = 0;
+    dl_cache_tag = 1u;
 
     host_io[0] = 0x72; host_io[1] = 0x72; host_io[2] = 0x72; host_io[3] = 0x72;
     host_io[4] = 0xFF; host_io[5] = 0xFF; host_io[6] = 0xFF; host_io[7] = 0;
-    host_io[8] = 0;    host_io[9] = 1;
+    host_io[8] = 0;    host_io[9] = 1;   host_io[10] = 0;
     for (i = 0; i < 8; i++) vm_status[i] = 0;
-    for (i = 0; i < 192; i++) row_hash[i] = 0xBEEFu;
+    for (i = 0; i < 192; i++) { row_hash[i] = 0xBEEFu; row_top[i] = (uint8_t)i; }
 
     frame_seq = 0;
-    vcount_polls = 0;
     force_redraw = 1;
-    frame_start_cyc = cyc;
-    next_tick_cyc = cyc + A5200_FRAME_CYC;
+    /* The CPU starts at a VBI boundary: VCOUNT reads 124 at reset */
+    vbi_cyc = cyc;
+    line0_cyc = cyc - VBI_LINE * LINE_CYC;
+    vbi_due = cyc + A5200_FRAME_CYC;
+    next_tick_cyc = vbi_due;
     mbox.next_event_cyc = next_tick_cyc;
     mbox.ctl_flags = 0;
 }
@@ -789,6 +1052,18 @@ static void a5200_init(uint32_t cyc) {
 int main(void) {
     uint32_t kind = mbox.op;
     uint32_t cyc  = mbox.total_cycles;
+
+    /* Fast path for VCOUNT ($D40B and mirrors), the register wait loops hammer:
+     * VCOUNT = scanline / 2, advancing with the cycle count. */
+    if (kind == KIND_READ && (mbox.addr & 0xFC0Fu) == 0xD40Bu) {
+        uint32_t line = (cyc - line0_cyc) / LINE_CYC;
+        if (line >= 262u) line -= 262u;
+        if (line >= 262u) line = 261u;
+        mbox.val = line >> 1;
+        mbox.next_event_cyc = next_tick_cyc;
+        mbox.ctl_flags = (((uint8_t)(~irqst) & irqen) != 0u) ? 1u : 0u;
+        return 0;
+    }
 
     if (kind == KIND_INIT) {
         a5200_init(cyc);
@@ -800,11 +1075,7 @@ int main(void) {
         if (dli_idx < dli_cnt) {
             capture_zone(dli_idx);
             dli_idx++;
-            if (dli_idx < dli_cnt) {
-                next_tick_cyc = frame_start_cyc + (uint32_t)dli_vy[dli_idx] * 114u;
-            } else {
-                next_tick_cyc = frame_start_cyc + A5200_FRAME_CYC;
-            }
+            next_tick_cyc = (dli_idx < dli_cnt) ? dli_time(dli_vy[dli_idx]) : vbi_due;
             if ((int32_t)(next_tick_cyc - cyc) < 120) {
                 next_tick_cyc = cyc + 120u;
             }
@@ -818,16 +1089,22 @@ int main(void) {
             return 0;
         }
 
-        /* End-of-frame VBI! */
+        /* End-of-frame VBI (scanline 248). Keep the schedule unless the tick is far off. */
         capture_zone(dli_cnt);
-        frame_start_cyc = cyc;
-        vcount_polls = 0;
+        {
+            uint32_t t = vbi_due;
+            if ((int32_t)(cyc - t) < 0 || (cyc - t) > 2000u) t = cyc;
+            vbi_cyc = t;
+            line0_cyc = t - VBI_LINE * LINE_CYC;
+            vbi_due = t + A5200_FRAME_CYC;
+        }
+        cart_mode = host_io[10];
 
-        /* Latch new 5200 keypad press from host_io */
+        /* Latch new 5200 keypad press from host_io (IRQ only while IRQEN bit 6 is set) */
         if (host_io[7] != last_kb_seq) {
             last_kb_seq = host_io[7];
             kbcode = host_io[6];
-            irqst = (uint8_t)(irqst & (uint8_t)~0x40u); /* bit 6 = KBD IRQ */
+            if ((irqen & 0x40u) != 0u) irqst = (uint8_t)(irqst & (uint8_t)~0x40u);
         }
 
         /* Render frame with captured DLI zone colors! */
@@ -836,10 +1113,10 @@ int main(void) {
         /* Scan DLI schedule for upcoming frame */
         scan_dli_schedule();
         if (dli_cnt > 0u) {
-            next_tick_cyc = frame_start_cyc + (uint32_t)dli_vy[0] * 114u;
+            next_tick_cyc = dli_time(dli_vy[0]);
             if ((int32_t)(next_tick_cyc - cyc) < 200) next_tick_cyc = cyc + 200u;
         } else {
-            next_tick_cyc = frame_start_cyc + A5200_FRAME_CYC;
+            next_tick_cyc = vbi_due;
         }
         mbox.next_event_cyc = next_tick_cyc;
 
@@ -896,23 +1173,13 @@ int main(void) {
         else if ((page & 0xFCu) == 0xD4u) {
             uint8_t r = (uint8_t)(addr & 0x0Fu);
             if (kind == KIND_READ) {
-                if (r == 0x0Bu) {
-                    uint32_t el = cyc - frame_start_cyc;
-                    uint32_t vc = el / 228u;
-                    if (vc > 130u) vc = 130u;
-                    mbox.val = (uint8_t)vc;
-                    vcount_polls++;
-                    if (vcount_polls >= 8u && (int32_t)(next_tick_cyc - cyc) > 300) {
-                        ctl |= 8u; /* Idle-poll fast-forward */
-                    }
-                } else if (r == 0x0Fu) {
+                if (r == 0x0Fu) {
                     mbox.val = nmist;
                 } else {
                     mbox.val = 0xFFu;
                 }
             } else {
                 uint8_t v = (uint8_t)(mbox.val & 0xFFu);
-                vcount_polls = 0;
                 if (r == 0x00u)      dmactl = v;
                 else if (r == 0x01u) chactl = v;
                 else if (r == 0x02u) dlist = (uint16_t)((dlist & 0xFF00u) | v);
@@ -921,7 +1188,7 @@ int main(void) {
                 else if (r == 0x05u) vscrol = v;
                 else if (r == 0x07u) pmbase = v;
                 else if (r == 0x09u) chbase = v;
-                else if (r == 0x0Au) { /* WSYNC */ }
+                else if (r == 0x0Au) { /* WSYNC: needs a CPU stall the 6502 core doesn't offer */ }
                 else if (r == 0x0Eu) nmien = v;
                 else if (r == 0x0Fu) nmist = (uint8_t)(nmist & 0x3Fu); /* NMIRES */
             }
@@ -931,7 +1198,7 @@ int main(void) {
             uint8_t r = (uint8_t)(addr & 0x0Fu);
             if (kind == KIND_READ) {
                 if (r < 4u) {
-                    /* POT0..POT3: Authentic Atari 5200 Analog Joysticks! */
+                    /* POT0..POT3: Atari 5200 analog joysticks */
                     mbox.val = host_io[r];
                 } else if (r < 8u) {
                     mbox.val = 0x72u; /* POT4..POT7 centered */
@@ -940,7 +1207,7 @@ int main(void) {
                 } else if (r == 0x09u) {
                     mbox.val = kbcode; /* 5200 Keypad KBCODE */
                 } else if (r == 0x0Au) {
-                    /* Hardware 17-bit LFSR RANDOM register */
+                    /* RANDOM (xorshift stand-in for POKEY's 17-bit poly) */
                     uint32_t s = prng_state ^ (cyc & 0xFFu);
                     s ^= s << 7;
                     s ^= s >> 9;
@@ -966,7 +1233,12 @@ int main(void) {
                     int ch = (int)(r >> 1);
                     if ((r & 1u) == 0u) audf[ch] = v;
                     else                audc[ch] = v;
-                    pokey_update_voice(ch);
+                    if ((ch < 2 && (audctl & 0x10u) != 0u) || (ch >= 2 && (audctl & 0x08u) != 0u)) {
+                        pokey_update_voice(ch & 2);       /* joined pair: both halves */
+                        pokey_update_voice((ch & 2) + 1);
+                    } else {
+                        pokey_update_voice(ch);
+                    }
                 } else if (r == 0x08u) {
                     audctl = v;
                     pokey_update_voice(0); pokey_update_voice(1);

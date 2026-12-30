@@ -3,7 +3,7 @@
  *
  * Architecture (100% generic coprocessor primitives — ZERO firmware or WASM hardcoding!):
  *   - Complete CHIP-8 + Super-CHIP 1.1 + XO-CHIP VM running in generic COPROC_CMD_VM_STEP
- *     (chip8_vm.c: ~28.7 KiB total Arena — fits 30 KiB ESP8266, ESP32-C3, AND Web, zero flash wear!)
+ *     (chip8_vm.c: ~29.3 KiB total Arena — fits 30 KiB ESP8266, ESP32-C3, AND Web, zero flash wear!)
  *   - 16 KiB RAM ($0000-$3FFF), built-in 4x5 & 8x10 hex fonts, dual-bitplane 128x64 4-color display
  *     scaled crisply to 128x128 inside a retro COSMAC VIP / Octo bezel with 4 live palettes (L/R)
  *   - Classic 440 Hz buzzer + XO-CHIP 128-bit pattern pitch synth (F002/FX3A) -> 15,734 Hz ADPCM4
@@ -135,6 +135,7 @@ static uint8_t      g_seq = 1u;
 static uint8_t      g_cp_ready = 0u;
 static uint8_t      g_apu_ready = 0u;
 static uint8_t      g_emu_running = 0u;
+static uint8_t      g_machine_lost = 0u; /* a failed load tore down the old machine: no resume */
 static uint8_t      g_init_err = 0u;
 static uint8_t      g_dirty_strips[6];
 static uint8_t      g_scan_strip = 0u;
@@ -145,6 +146,10 @@ static uint16_t     g_prev_joy0 = 0u;
 static uint8_t      g_pal_idx = 0u; /* 0=Octo Vivid, 1=Green CRT, 2=Amber CRT, 3=Ice Neon */
 static uint8_t      g_spd_idx = 1u; /* 0=14, 1=24, 2=36, 3=52 ops/frame */
 static uint8_t      g_force_redraw = 0u;
+static uint8_t      g_c8_mode = 0u;     /* quirk set: 0=CHIP-8 (.CH8/.C8), 1=SCHIP 1.1 (.SC8), 2=XO-CHIP (.XO8) */
+static uint8_t      g_mode_apply = 0u;  /* netplay: VM takes g_c8_mode on the next fresh step */
+static uint16_t     g_rom_bytes = 0u;   /* bytes written at $0200 by the last load (VM clears the rest) */
+static uint8_t      g_vm_resume = 0u;   /* last VM_STEP ran out of fuel mid-frame: continue it */
 
 typedef struct { uint8_t idx; uint32_t size; uint32_t crc32; char name[13]; } pub_rom_t;
 typedef struct { uint8_t id; uint8_t players; uint32_t size; uint32_t crc32; char name[13]; } net_room_t;
@@ -296,24 +301,33 @@ static uint8_t cp_arena_upload_chunk(uint8_t slot, uint8_t buf_type, uint16_t of
     return no_ack ? 1u : cp_wait_rsp(COPROC_RSP_ACK, seq);
 }
 
-static uint8_t c8_vm_step(uint16_t keys, uint8_t pal, uint8_t ctl) {
+/* One VM frame. If the previous step ran out of fuel, this one continues it where it stopped
+ * (reset_pc=0) and the VM ignores the new ctl/keys until main() runs again; `fresh` forces a
+ * restart at main() (reset / new ROM). Returns 1 if the step started at main(). */
+static uint8_t c8_vm_step(uint16_t keys, uint8_t pal, uint8_t ctl, uint8_t fresh) {
     struct {
         coproc_cmd_vm_step_t st;
         uint8_t              hin[8];
     } pkt;
+    uint8_t started = (uint8_t)(fresh || !g_vm_resume);
     pkt.st.fuel_limit = 65535u;
     pkt.st.in_offset  = C8_VM_host_in;
     pkt.st.in_bytes   = 8u;
     pkt.st.out_offset = C8_VM_host_status;
     pkt.st.out_bytes  = 8u;
-    pkt.st.reset_pc   = 1u;
+    pkt.st.reset_pc   = started;
     pkt.st.reserved   = 0u;
     pkt.hin[0] = (uint8_t)(keys & 0xFFu);
     pkt.hin[1] = (uint8_t)(keys >> 8);
     pkt.hin[2] = (uint8_t)(pal & 3u);
     pkt.hin[3] = ctl;
-    pkt.hin[4] = 0u; pkt.hin[5] = 0u; pkt.hin[6] = 0u; pkt.hin[7] = 0u;
-    return cp_send_cmd(COPROC_CMD_VM_STEP, &pkt, sizeof(pkt), COPROC_RSP_VM_RESULT);
+    pkt.hin[4] = g_c8_mode;
+    pkt.hin[5] = (uint8_t)(g_rom_bytes & 0xFFu); pkt.hin[6] = (uint8_t)(g_rom_bytes >> 8);
+    pkt.hin[7] = 0u;
+    g_vm_resume = 0u;
+    if (!cp_send_cmd(COPROC_CMD_VM_STEP, &pkt, sizeof(pkt), COPROC_RSP_VM_RESULT)) return 0u;
+    g_vm_resume = (uint8_t)(ucp_avr_rx_payload(&g_rx)[0] == COPROC_VM_STATUS_NO_FUEL);
+    return started;
 }
 
 /* =========================================================================
@@ -471,10 +485,10 @@ void UosCoprocAudioRender(volatile uint8_t *dst, uint16_t samples) {
 }
 
 /* =========================================================================
- * Generic Coprocessor Init & CHIP-8/SCHIP/XO-CHIP VM Upload (~28.7 KiB Arena!)
+ * Generic Coprocessor Init & CHIP-8/SCHIP/XO-CHIP VM Upload (~29.3 KiB Arena)
  * ========================================================================= */
 static uint8_t cp_upload_c8_vm(void) {
-    /* 1. Upload SLOT_VM_CODE (chip8_vm.c = 9,600 B) */
+    /* 1. Upload SLOT_VM_CODE (chip8_vm.c, C8_VM_CODE_BYTES) */
     for (uint16_t off = 0u; off < C8_VM_CODE_BYTES; off += 256u) {
         uint16_t n = (C8_VM_CODE_BYTES - off > 256u) ? 256u : (uint16_t)(C8_VM_CODE_BYTES - off);
         memcpy_P(g_io_buf, chip8_vm_code + off, n);
@@ -482,7 +496,7 @@ static uint8_t cp_upload_c8_vm(void) {
                                    C8_VM_CODE_BYTES, g_io_buf, n, 0u)) return 0u;
     }
 
-    /* 2. Allocate & zero SLOT_VM_DATA (19,824 B: 16 KiB RAM + dual-plane FB + stack) */
+    /* 2. Allocate & zero SLOT_VM_DATA (C8_VM_DATA_BYTES: 16 KiB RAM + dual-plane FB + stack) */
     memset(g_io_buf, 0, 16u);
     if (!cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_VM_DATA, 0u,
                                C8_VM_DATA_BYTES, g_io_buf, 4u, 0u)) return 0u;
@@ -506,7 +520,7 @@ static uint8_t cp_upload_c8_vm(void) {
 
 static uint8_t cp_reset_c8_vm(void) {
     uint8_t ctl = (uint8_t)(0x01u | ((g_spd_idx & 3u) << 2));
-    if (!c8_vm_step(0u, g_pal_idx, ctl)) return 0u;
+    if (!c8_vm_step(0u, g_pal_idx, ctl, 1u)) return 0u;
 
     memset(g_dirty_strips, 0xFF, sizeof(g_dirty_strips));
     g_scan_strip = 0u;
@@ -570,16 +584,45 @@ static uint32_t rd_le32(const uint8_t *p) { return (uint32_t)rd_le16(p) | ((uint
 static void wr_le16(uint8_t *p, uint16_t v) { p[0] = (uint8_t)(v & 0xFFu); p[1] = (uint8_t)(v >> 8); }
 static void wr_le32(uint8_t *p, uint32_t v) { wr_le16(p, (uint16_t)(v & 0xFFFFu)); wr_le16(p + 2, (uint16_t)(v >> 16)); }
 
+/* A load failed after it started overwriting the running machine (cart slot,
+ * flash, RAM, arena): the old machine must not be resumed, and the SPI mirror
+ * no longer holds the cart that g_cart_size/g_cart_crc32 describe. */
+static void load_failed_cleanup(void) {
+    g_emu_running = 0u;
+    g_machine_lost = 1u;
+    g_cart_size = 0ul;
+    g_cart_crc32 = 0ul;
+}
+
+/* Called before the SPI bank-1 cart mirror is overwritten: stop hosting the old cart. */
+static void cart_mirror_invalidate(void) { g_cart_size = 0ul; g_cart_crc32 = 0ul; }
+
 static uint8_t load_file_from_spiram(uint32_t fsize, uint32_t fcrc, const char *fname) {
     if (!g_cp_ready || fsize < 4ul || fsize > C8_FILE_MAX) return 0u;
     WaitVsync(1u);
     SetRenderingParameters(FIRST_RENDER_LINE, 0u);
     uos_spi_video_request = 0u; uos_spi_video_active = 0u;
     uint8_t ok = 0u;
+    g_spd_idx = 1u; /* default preset for SD/downloaded ROMs; built-ins set theirs after loading */
 
-    /* Zero $0200..$11FF (4 KiB clear) or up to aligned ROM size so stale bytes never persist */
-    uint16_t clear_lim = (fsize > 3584ul) ? (uint16_t)((fsize + 255ul) & ~255ul) : 3584u;
+    /* $0200..: the ROM padded to 256 B; the VM's reset clears the rest of RAM ($0200+clear_lim..$3FFF) */
+    uint16_t clear_lim = (uint16_t)((fsize + 255ul) & ~255ul);
     if (clear_lim > C8_FILE_MAX) clear_lim = (uint16_t)C8_FILE_MAX;
+
+    /* Quirk set from the extension (the VM also promotes a ROM that runs a SCHIP/XO-CHIP opcode) */
+    const char *dot = strrchr(fname, '.');
+    g_c8_mode = 0u;
+    if (dot && strcmp_P(dot, PSTR(".SC8")) == 0) g_c8_mode = 1u;
+    if (dot && strcmp_P(dot, PSTR(".XO8")) == 0) g_c8_mode = 2u;
+
+    /* $0000-$01FF: fresh fonts + zeros (a previous ROM may have written there) */
+    for (uint16_t off = 0u; off < 0x0200u; off += 256u) {
+        memset(g_io_buf, 0x00, 256u);
+        if (off == 0u) memcpy_P(g_io_buf, c8_fonts_rom, C8_FONTS_LEN);
+        if (!cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_VM_DATA, (uint16_t)(C8_VM_mem + off),
+                                   C8_VM_DATA_BYTES, g_io_buf, 256u, 0u)) goto done;
+    }
+    g_rom_bytes = clear_lim;
     for (uint16_t off = 0u; off < clear_lim; off += 256u) {
         if (off < fsize) {
             uint16_t avail = (fsize - off > 256ul) ? 256u : (uint16_t)(fsize - off);
@@ -596,42 +639,46 @@ static uint8_t load_file_from_spiram(uint32_t fsize, uint32_t fcrc, const char *
     if (cp_reset_c8_vm()) {
         strncpy(g_cart_name, fname, 12); g_cart_name[12] = '\0';
         g_cart_size = fsize; g_cart_crc32 = fcrc;
-        g_emu_running = 1u; ok = 1u;
+        g_emu_running = 1u; g_machine_lost = 0u; ok = 1u;
     }
 
 done:
+    if (!ok) load_failed_cleanup(); /* the program area is rewritten from the first chunk */
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
 }
 
 static uint8_t load_builtin_rom(uint8_t which) {
-    const uint8_t *src; uint16_t slen; char name[13];
+    const uint8_t *src; uint16_t slen; char name[13]; uint8_t spd;
     if (which == 0u) {
         src = c8_rom_invaders; slen = C8_ROM_INVADERS_LEN; strcpy_P(name, PSTR("INVADERS.CH8"));
         g_pal_idx = 1u; /* Classic Green CRT */
-        g_spd_idx = 1u;
+        spd = 1u;
     } else if (which == 1u) {
         src = c8_rom_brix; slen = C8_ROM_BRIX_LEN; strcpy_P(name, PSTR("BRIX.CH8"));
         g_pal_idx = 2u; /* Amber Phosphor CRT */
-        g_spd_idx = 1u;
+        spd = 1u;
     } else if (which == 2u) {
         src = c8_rom_racer; slen = C8_ROM_RACER_LEN; strcpy_P(name, PSTR("RACER.SC8"));
         g_pal_idx = 3u; /* Ice Neon Arcade */
-        g_spd_idx = 2u;
+        spd = 2u;
     } else {
         src = c8_rom_dungeon; slen = C8_ROM_DUNGEON_LEN; strcpy_P(name, PSTR("DUNGEON.XO8"));
         g_pal_idx = 0u; /* Octo Vivid 4-Color XO-CHIP */
-        g_spd_idx = 2u;
+        spd = 2u;
     }
 
     uint32_t crc = 0xFFFFFFFFul;
+    cart_mirror_invalidate();
     for (uint16_t off = 0u; off < slen; off += 256u) {
         uint16_t n = (slen - off > 256u) ? 256u : (uint16_t)(slen - off);
         memcpy_P(g_io_buf, src + off, n);
         UosSpiWrite(1u, off, g_io_buf, n);
         crc = crc32_update(crc, g_io_buf, n);
     }
-    return load_file_from_spiram((uint32_t)slen, ~crc, name);
+    if (!load_file_from_spiram((uint32_t)slen, ~crc, name)) return 0u;
+    g_spd_idx = spd;
+    return 1u;
 }
 
 static uint8_t load_file_from_sd(const char *fname) {
@@ -639,14 +686,16 @@ static uint8_t load_file_from_sd(const char *fname) {
     if (sd_open_safe(fname) != FR_OK) return 0u;
     if (g_fs.fsize < 4ul || g_fs.fsize > C8_FILE_MAX) return 0u;
     UINT br = 0u; uint32_t total = 0ul, crc = 0xFFFFFFFFul;
-    while (total < C8_FILE_MAX) {
+    uint32_t fsize = g_fs.fsize;
+    cart_mirror_invalidate();
+    while (total < fsize) {
         if (sd_read_safe(g_io_buf, 256u, &br) != FR_OK || br == 0u) break;
-        if (total + br > C8_FILE_MAX) br = (UINT)(C8_FILE_MAX - total);
+        if (total + br > fsize) br = (UINT)(fsize - total);
         UosSpiWrite(1u, (uint16_t)total, g_io_buf, (uint16_t)br);
         crc = crc32_update(crc, g_io_buf, (uint16_t)br);
         total += br;
     }
-    if (total < 4ul) return 0u;
+    if (total != fsize) return 0u; /* short read: don't boot a truncated image */
     return load_file_from_spiram(total, ~crc, fname);
 }
 
@@ -783,7 +832,7 @@ static uint8_t emunet_fetch_roms(void) {
     g_pub_count = 0u; uint8_t start = 0u;
     while (g_pub_count < C8_MAX_PUB) {
         uint8_t req[2] = { EN_C_LIST_ROMS, start }; (void)emunet_send(req, 2u);
-        uint8_t got = 0u, total = 0u;
+        uint8_t got = 0u, total = 0u, page_cnt = 0u;
         for (uint8_t f = 0u; f < 90u && !got; f++) {
             WaitVsync(1u); UosAudioService();
             coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
@@ -796,11 +845,11 @@ static uint8_t emunet_fetch_roms(void) {
                         memcpy(e->name, d + pos + 9u, 12u); e->name[12] = '\0';
                         pos = (uint16_t)(pos + 21u);
                     }
-                    start = (uint8_t)(start + cnt); got = 1u; break;
+                    start = (uint8_t)(start + cnt); got = 1u; page_cnt = cnt; break;
                 }
             }
         }
-        if (!got || start >= total || start == 0u) break;
+        if (!got || page_cnt == 0u || start >= total) break; /* cnt==0 page: no progress, stop */
     }
     if (g_pub_sel >= g_pub_count) g_pub_sel = 0u;
     return 1u;
@@ -864,6 +913,7 @@ static uint8_t emunet_download_public_rom(uint8_t list_pos) {
                     d[1] == rom->idx && rd_le32(d + 2u) == off) {
                     uint16_t n = (uint16_t)(dl - 6u);
                     if (off + n > rom->size) n = (uint16_t)(rom->size - off);
+                    cart_mirror_invalidate(); /* staged mirror is being overwritten */
                     UosSpiWrite(1u, (uint16_t)off, d + 6u, n);
                     crc = crc32_update(crc, d + 6u, n);
                     off += n; got = 1u; retries = 0u; break;
@@ -876,15 +926,36 @@ static uint8_t emunet_download_public_rom(uint8_t list_pos) {
     return load_file_from_spiram(rom->size, rom->crc32, rom->name);
 }
 
+/* Lead step 0 carries each peer's machine config instead of a pad state (the
+ * CHIP-8 speed preset in bits 0-1, the quirk mode in bits 2-3); both peers adopt
+ * P1's at step 0 (no server change), before the VM runs its first CHIP-8 op. */
+#define NET_CFG_MARK 0xA000u
+static uint16_t net_cfg_tag(void) { return (uint16_t)(NET_CFG_MARK | (g_spd_idx & 3u) | ((g_c8_mode & 3u) << 2)); }
+
+static void net_cfg_mismatch(void) {
+    emunet_leave_room();
+    fb_fill_rows(0u, 192u, 0u);
+    fb_draw_text_row(80u, 8u, PSTR("PEER BUILD DIFFERS"), COL_CRIMSON, COL_BLACK, 1u, 1u);
+    WaitVsync(120u);
+}
+
 static void net_begin_match(uint8_t seat) {
     g_net_seat = seat; g_net_state = NET_PLAYING;
     g_net_exec_step = 0u; g_net_send_step = 0u; g_net_subframe = 0u;
     g_net_p1_j = 0u; g_net_p2_j = 0u; g_net_accum_j = 0u;
     memset(g_net_ring, 0, sizeof(g_net_ring));
-    (void)cp_reset_c8_vm();
+    /* Both peers start from the pristine ROM: the host's copy in RAM may have been written to
+     * while it ran (BCD/FX55 scratch inside the program area). The SPI mirror holds the cart. */
+    {
+        uint8_t spd = g_spd_idx;
+        char nm[13];
+        strncpy(nm, g_cart_name, 12); nm[12] = '\0';
+        if (!g_cart_size || !load_file_from_spiram(g_cart_size, g_cart_crc32, nm)) (void)cp_reset_c8_vm();
+        g_spd_idx = spd;
+    }
     for (uint8_t i = 0u; i < NET_LEAD_STEPS; i++) {
         uint8_t pkt[5] = { EN_C_INPUT };
-        wr_le16(pkt + 1u, g_net_send_step++); wr_le16(pkt + 3u, 0u);
+        wr_le16(pkt + 1u, g_net_send_step++); wr_le16(pkt + 3u, (i == 0u) ? net_cfg_tag() : 0u);
         (void)emunet_send(pkt, sizeof(pkt));
     }
     g_emu_running = 1u;
@@ -981,6 +1052,7 @@ static uint8_t emunet_join_room(uint8_t list_pos) {
                 if (d[0] == EN_S_ROM_CHUNK && dl > 5u && rd_le32(d + 1u) == off) {
                     uint16_t n = (uint16_t)(dl - 5u);
                     if (off + n > rsize) n = (uint16_t)(rsize - off);
+                    cart_mirror_invalidate(); /* staged mirror is being overwritten */
                     UosSpiWrite(1u, (uint16_t)off, d + 5u, n);
                     crc = crc32_update(crc, d + 5u, n); off += n;
                     draw_progress_bar(98u, off, rsize);
@@ -1197,7 +1269,7 @@ static void run_sd_browser(void) {
             }
         }
 
-        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running) {
+        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running && !g_machine_lost) {
             g_emu_running = 1u;
             g_force_redraw = 1u;
             fb_fill_rows(0u, 192u, 0u); fb_draw_hud_bar();
@@ -1367,13 +1439,27 @@ int main(void) {
                     if (++resend_cnt >= 15u) {
                         resend_cnt = 0u;
                         uint8_t rp[5] = { EN_C_INPUT };
-                        wr_le16(rp + 1u, g_net_exec_step); wr_le16(rp + 3u, g_net_accum_j);
+                        wr_le16(rp + 1u, g_net_exec_step);
+                        wr_le16(rp + 3u, (g_net_exec_step == 0u) ? net_cfg_tag() : g_net_accum_j);
                         (void)emunet_send(rp, 5u);
                     }
                     if (++wait_frames >= 600u) { emunet_leave_room(); run_sd_browser(); goto next_frame; }
                 }
                 g_net_p1_j = g_net_ring[slot].p1; g_net_p2_j = g_net_ring[slot].p2;
-                g_net_ring[slot].valid = 0u; g_net_exec_step++;
+                g_net_ring[slot].valid = 0u;
+                if (g_net_exec_step == 0u) { /* config handshake step, not a pad state */
+                    uint8_t same = ((g_net_p1_j & 0xF000u) == NET_CFG_MARK &&
+                                    (g_net_p2_j & 0xF000u) == NET_CFG_MARK) ? 1u : 0u;
+                    if (same) { /* both run P1's speed preset and quirk mode */
+                        g_spd_idx = (uint8_t)(g_net_p1_j & 3u);
+                        g_c8_mode = (uint8_t)((g_net_p1_j >> 2) & 3u);
+                        if (g_c8_mode > 2u) g_c8_mode = 0u;
+                        g_mode_apply = 1u;
+                    }
+                    g_net_p1_j = 0u; g_net_p2_j = 0u;
+                    if (!same) { net_cfg_mismatch(); run_sd_browser(); goto next_frame; }
+                }
+                g_net_exec_step++;
                 uint8_t pkt[5] = { EN_C_INPUT };
                 wr_le16(pkt + 1u, g_net_send_step++); wr_le16(pkt + 3u, g_net_accum_j);
                 (void)emunet_send(pkt, 5u); g_net_accum_j = 0u;
@@ -1383,10 +1469,10 @@ int main(void) {
         }
 
         uint16_t keys = encode_c8_keys(j0, j1);
-        uint8_t ctl = (uint8_t)(((g_spd_idx & 3u) << 2) | (g_force_redraw ? 2u : 0u));
-        g_force_redraw = 0u;
-
-        (void)c8_vm_step(keys, g_pal_idx, ctl);
+        uint8_t ctl = (uint8_t)(((g_spd_idx & 3u) << 2) | (g_force_redraw ? 2u : 0u) |
+                                (g_mode_apply ? 0x10u : 0u));
+        /* the flags are seen only by a step that starts at main(), not by a continued one */
+        if (c8_vm_step(keys, g_pal_idx, ctl, 0u)) { g_force_redraw = 0u; g_mode_apply = 0u; }
         memset(g_dirty_strips, 0xFF, sizeof(g_dirty_strips));
         c8_pull_video_strips();
     next_frame:;

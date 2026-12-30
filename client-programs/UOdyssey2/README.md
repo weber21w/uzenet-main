@@ -1,9 +1,11 @@
 # UOdyssey2 — Magnavox Odyssey² / Philips Videopac G7000 (1978) Emulator
 
-Full-speed **Magnavox Odyssey² / Philips Videopac G7000 (1978)** emulator for Uzebox + UzeNet Coprocessor built 100% on generic primitives (zero firmware or WASM changes, zero flash wear, ~21.3 KiB Arena!):
+**Magnavox Odyssey² / Philips Videopac G7000 (1978)** emulator for Uzebox + UzeNet Coprocessor built on generic primitives (no firmware or WASM changes, no flash wear; VM code + data + font need ~26 KiB of arena, 30 KiB is requested):
 
-- **CPU:** Complete **Intel 8048 (MCS-48)** microcontroller (`1.79 MHz`, ~1,988 cycles/frame NTSC, 64 B internal RAM, 128 B external RAM, 1 KiB BIOS ROM, up to 8 KiB banked cartridge ROM, 8-level hardware stack, VBlank & Timer interrupts) running inside generic `COPROC_CMD_VM_STEP` (`o2_vm.c`).
-- **Video & Sound:** Authentic **Intel 8244 VDC**:
+- **CPU:** **Intel 8048 (MCS-48)** interpreter (5,966 instruction cycles per 60 Hz frame as on NTSC hardware, 64 B internal RAM, 128 B external RAM, 1 KiB BIOS ROM, up to 8 KiB banked cartridge ROM, 8-level stack, VBlank interrupt, timer/counter with TF and the timer interrupt) running inside generic `COPROC_CMD_VM_STEP` (`o2_vm.c`).
+  - **Speed:** games that wait for VBlank or the timer in a loop (all built-ins) run at 60 fps: the wait loop is detected and skipped. Code that keeps the CPU busy all frame runs at roughly 55-70 % of real speed, because one VM_STEP (65,535 steps of fuel) covers only part of a frame; the frame then continues in the next step. A busy frame costs about 10-19 VM steps per 8048 cycle.
+  - Not emulated: the 8243 port expander, the T0 clock output, and pixel-exact collisions (bounding boxes are used).
+- **Video & Sound:** **Intel 8244 VDC** (high-level, drawn once per frame):
   - 16-color Intel 8244 NTSC palette (8 hues × 2 luminance levels)
   - 9×8 Hardware Playfield Grid (`$C0–$E9`: horizontal/vertical bars, solid fill, dots)
   - 12 Single Characters (`$10–$3F`) + 4 Quad Characters (`$40–$7F`) via built-in 64-glyph 8244 Character ROM
@@ -19,5 +21,5 @@ Full-speed **Magnavox Odyssey² / Philips Videopac G7000 (1978)** emulator for U
 ## Controls
 - **D-Pad / Arrow Keys:** Odyssey² 8-Way Joystick (`P1` / `P2`)
 - **A / B (`S` / `A`):** Action / Fire / Jump / Chime
-- **Start (`Enter`):** Membrane Key `1` (starts commercial carts from `SELECT GAME`)
+- **Start (`Enter`):** Membrane Key `1` (commercial carts that ask for a key; the built-in clean-room BIOS does not scan the keyboard and starts a cart by itself)
 - **Select (`Tab`):** Open / Close UOdyssey2 Browser (`[GAMES]` / `[PUBLIC]` / `[NET2P]` on platform `odyssey2`)

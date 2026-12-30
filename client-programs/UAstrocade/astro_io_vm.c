@@ -4,12 +4,16 @@
  * 100% client-side on generic UzeNet Coprocessor primitives (ZERO Astrocade firmware hardcoding!):
  *   - COPROC_CPU_Z80 @ 1.789772 MHz (29,829 T-states/frame @ 60 Hz NTSC)
  *   - 16-bit Z80 I/O port hooks (COPROC_IO_HOOK_FLAG_Z80_IO, 0x0000..0xFFFF):
- *       * Video Colors ($00-$07) + Color Block Transfer ($0B, OTDR with B reg)
- *         from authentic 256-color Bally Astrocade NTSC palette (31 hues x 8 lum + 8 gray)
- *       * Horizontal Color Boundary ($09): splits screen at x = val & 0xFC into
- *         Left Palette (colors 0..3) and Right Palette (colors 4..7) = 8 simultaneous colors!
+ *       * Video Colors $00-$03 = COL0R-COL3R, $04-$07 = COL0L-COL3L, plus Color Block
+ *         Transfer ($0B: register = A15..A8 & 7, i.e. B for OTIR/OTDR, A for OUT (n),A)
+ *         from the 256-color Bally Astrocade NTSC palette (31 hues x 8 lum + 8 gray)
+ *       * Horizontal Color Boundary ($09): bits 0-5 = byte column (4 px) of the boundary,
+ *         bits 6-7 = background colour; columns left of it use COLxL, the rest COLxR
  *       * Vertical Blank Line ($0A), Mode ($08), Magic Register ($0C), Expand ($19),
- *         Screen Interrupt ($0D-$0F) + Live Vertical Beam Counter (read $0E)
+ *         Screen Interrupt ($0D INFBK vector, $0E INMOD, $0F INLIN line) + Vertical
+ *         Beam Counter (read $0E)
+ *       * NOT emulated: the magic register / expand (writes to $0000-$3FFF never reach
+ *         this VM, see README), intercept ($08 read), hi-res mode, the IM 2 vector
  *       * Custom Astrocade Sound Chip ($10-$17) + Sound Block Transfer ($18, OTDR):
  *         Master Oscillator + 3 Tone Generators + Vibrato + Noise -> 4 generic APU voices
  *       * 4 Hand Controllers ($10-$13), 24-Key Keypad ($14-$17), 4 Analog Twist Knobs ($1C-$1F)
@@ -42,7 +46,7 @@ typedef int            int32_t;
 #define APU_SRC_LFSR    3
 #define APU_GATE_ON     0x01
 #define APU_P_DUTY      1
-#define APU_P_LFSR_LO   4
+#define APU_P_LFSR_LO   7  /* COPROC_APU_P_LFSR_TAP_LO (4 is P_VOL) */
 #define APU_P_LFSR_W    6
 
 /* IO_HOOK_VM mailbox kinds */
@@ -51,11 +55,17 @@ typedef int            int32_t;
 #define KIND_TICK       2
 #define KIND_INIT       3
 
-/* Authentic Bally Astrocade NTSC timing: 1.789772 MHz / 60 Hz = 29,829 T-states/frame
- * 5 render bands per frame (~5,966 T-states each = 10 strips/band = 20 Astrocade rows). */
+/* Bally Astrocade NTSC timing: 1.789772 MHz / 60 Hz = 29,829 T-states/frame, 262 lines.
+ * 5 render bands per frame at frame + k*29829/5 (10 strips/band = 20 Astrocade rows). */
 #define ASTRO_FRAME_CYC 29829u
-#define ASTRO_BAND_STEP 5966u
-#define ASTRO_INT_PULSE 16u
+#define ASTRO_LINES     262u
+/* Screen interrupt length. INMOD bit 2 = 1: asserted for one instruction (a 1-cycle
+ * level is sampled at exactly one instruction boundary). INMOD bit 2 = 0: real hardware
+ * holds it until the Z80 acknowledges, but the IO hook is never told when the Z80 takes
+ * the IRQ, so the level is held for one scanline instead: a DI window shorter than that
+ * still gets it, and a handler that re-enables interrupts sooner sees it again. */
+#define ASTRO_INT_PULSE 1u
+#define ASTRO_INT_HOLD  114u
 
 /* MUST be first global (offset 4 in SLOT_VM_DATA): 4 KiB Astrocade VRAM ($4000-$4FFF) */
 uint8_t astro_vram[4096];
@@ -81,26 +91,26 @@ io_mbox_t mbox;
 uint8_t host_io[16];
 
 /* Host-readable palette & video status block (20 bytes, read by AVR when needed):
- *   [0..3]  Left Colors  0..3 (ports $07, $06, $05, $04) in Uzebox BBGGGRRR
- *   [4..7]  Right Colors 0..3 (ports $03, $02, $01, $00) in Uzebox BBGGGRRR
+ *   [0..3]  Left Colors  0..3 (ports $04..$07 COL0L-COL3L) in Uzebox BBGGGRRR
+ *   [4..7]  Right Colors 0..3 (ports $00..$03 COL0R-COL3R) in Uzebox BBGGGRRR
  *   [8..15] Fixed HUD/overlay palette entries
- *   [16]    x_split (0..160 horizontal color boundary)
+ *   [16]    boundary x in pixels (0..160)
  *   [17]    vblank_rows (0..100 active Astrocade rows)
  *   [18]    pal_seq (incremented on any color register change)
  *   [19]    frame_seq (incremented every 60 Hz frame) */
 uint8_t astro_status[20];
 
-/* Authentic Bally Astrocade Video / Interrupt / Magic / Sound registers */
-uint8_t col_reg[8];      /* $00=R3, $01=R2, $02=R1, $03=R0, $04=L3, $05=L2, $06=L1, $07=L0 */
-uint8_t vid_mode;        /* $08: bit0=hi-res */
-uint8_t x_split;         /* $09: horizontal color boundary (0..160, 4-px steps) */
+/* Bally Astrocade Video / Interrupt / Magic / Sound registers */
+uint8_t col_reg[8];      /* $00=COL0R .. $03=COL3R, $04=COL0L .. $07=COL3L */
+uint8_t vid_mode;        /* $08: bit0=hi-res (ignored) */
+uint8_t horcb;           /* $09: bits0-5 boundary byte column, bits6-7 background colour */
 uint8_t vblank_line;     /* $0A: vertical blank scanline (default 204 -> 102 rows) */
 uint8_t magic_reg;       /* $0C: magic shift/rotate/expand/OR/XOR/flop */
 uint8_t magic_expand;    /* $19: expand foreground/background 2-bit colors */
 uint8_t intercept_reg;   /* $08 read: collision/intercept feedback */
-uint8_t int_line;        /* $0D: screen interrupt line */
-uint8_t int_vec;         /* $0E: IM 2 interrupt vector */
-uint8_t int_en;          /* $0F: bit3=screen INT enable */
+uint8_t int_fbk;         /* $0D INFBK: IM 2 vector byte (the firmware Z80 can't take it) */
+uint8_t int_mode;        /* $0E INMOD: bit3=screen INT enable, bit2=screen INT mode */
+uint8_t int_line;        /* $0F INLIN: scanline of the screen interrupt */
 
 /* Custom Sound Chip ($10-$17):
  *   [0]=$10 Master Osc Period, [1..3]=$11-$13 Tone A/B/C Periods,
@@ -117,14 +127,16 @@ int8_t  vib_delta;
 uint32_t frame_start_cyc;
 uint32_t next_band_cyc;
 uint32_t irq_end_cyc;
+uint32_t irq_fire_cyc;   /* frame_start_cyc + INLIN line */
 uint8_t  band_phase;
 uint8_t  irq_active;
+uint8_t  irq_done;       /* screen IRQ already raised (or its line passed) this frame */
 
 /* Dirty-strip video cache (50 strips of 160x4 = 200 lines) */
 uint32_t strip_hash[50];
 
-/* 160x4 opaque 1-byte-per-pixel strip scratch for FB_OP_SPRITE (640 bytes) */
-uint8_t  strip_px[640];
+/* 160x4 opaque 1-byte-per-pixel strip scratch for FB_OP_SPRITE (640 bytes, word-aligned) */
+uint32_t strip_w[160];
 
 /* 4-byte-aligned GPU / APU command buffer */
 uint32_t cmd_words[12];
@@ -137,7 +149,7 @@ static void wr32(uint8_t *p, uint32_t v) {
     p[3] = (uint8_t)((v >> 24) & 0xFFu);
 }
 
-/* Authentic 256-entry Bally Astrocade NTSC Palette (31 hues x 8 lum + 8 gray) -> Uzebox BBGGGRRR */
+/* 256-entry Bally Astrocade NTSC Palette (31 hues x 8 lum + 8 gray) -> Uzebox BBGGGRRR */
 static const uint8_t astro_pal_lut[256] = {
     0x00u, 0x09u, 0x52u, 0x5Bu, 0xA4u, 0xADu, 0xF6u, 0xFFu, 0x09u, 0x12u, 0x1Bu, 0x24u, 0x2Du, 0x36u, 0x36u, 0x7Fu,
     0x0Au, 0x13u, 0x1Cu, 0x1Du, 0x25u, 0x2Eu, 0x37u, 0x7Fu, 0x02u, 0x0Bu, 0x14u, 0x1Du, 0x26u, 0x2Fu, 0x37u, 0x77u,
@@ -157,12 +169,18 @@ static const uint8_t astro_pal_lut[256] = {
     0x10u, 0x19u, 0x21u, 0x2Au, 0x33u, 0x34u, 0x3Du, 0x7Eu, 0x08u, 0x19u, 0x1Au, 0x23u, 0x2Cu, 0x35u, 0x3Eu, 0x7Eu,
 };
 
-/* Default power-on Bally Astrocade colors:
- *   Left:  L0=Deep Blue($80), L1=Bright Yellow($17), L2=Cyan($A5), L3=White($07)
- *   Right: R0=Deep Blue($80), R1=Bright Red($3C),    R2=Green($D5), R3=White($07) */
+/* Default power-on colors (port order $00..$07 = COL0R..COL3R, COL0L..COL3L):
+ *   Right: R0=Deep Blue($80), R1=Bright Red($3C),    R2=Green($D5), R3=White($07)
+ *   Left:  L0=Deep Blue($80), L1=Bright Yellow($17), L2=Cyan($A5), L3=White($07) */
 static const uint8_t def_col_reg[8] = {
-    0x07u, 0xD5u, 0x3Cu, 0x80u,
-    0x07u, 0xA5u, 0x17u, 0x80u
+    0x80u, 0x3Cu, 0xD5u, 0x07u,
+    0x80u, 0x17u, 0xA5u, 0x07u
+};
+
+/* 2 pixels per nibble: byte 0 = bits 3-2, byte 1 = bits 1-0 (pixel 0 is the byte's top bits) */
+static const uint16_t nib_px[16] = {
+    0x0000u, 0x0100u, 0x0200u, 0x0300u, 0x0001u, 0x0101u, 0x0201u, 0x0301u,
+    0x0002u, 0x0102u, 0x0202u, 0x0302u, 0x0003u, 0x0103u, 0x0203u, 0x0303u
 };
 
 static const uint8_t hud_fixed_pal[8] = {
@@ -170,15 +188,15 @@ static const uint8_t hud_fixed_pal[8] = {
 };
 
 static void astro_update_palette_status(void) {
-    /* Left palette 0..3 = col_reg[7..4], Right palette 4..7 = col_reg[3..0] */
-    astro_status[0] = astro_pal_lut[col_reg[7]];
-    astro_status[1] = astro_pal_lut[col_reg[6]];
-    astro_status[2] = astro_pal_lut[col_reg[5]];
-    astro_status[3] = astro_pal_lut[col_reg[4]];
-    astro_status[4] = astro_pal_lut[col_reg[3]];
-    astro_status[5] = astro_pal_lut[col_reg[2]];
-    astro_status[6] = astro_pal_lut[col_reg[1]];
-    astro_status[7] = astro_pal_lut[col_reg[0]];
+    /* FB pens 0..3 = left (COL0L-COL3L, $04-$07), pens 4..7 = right (COL0R-COL3R, $00-$03) */
+    astro_status[0] = astro_pal_lut[col_reg[4]];
+    astro_status[1] = astro_pal_lut[col_reg[5]];
+    astro_status[2] = astro_pal_lut[col_reg[6]];
+    astro_status[3] = astro_pal_lut[col_reg[7]];
+    astro_status[4] = astro_pal_lut[col_reg[0]];
+    astro_status[5] = astro_pal_lut[col_reg[1]];
+    astro_status[6] = astro_pal_lut[col_reg[2]];
+    astro_status[7] = astro_pal_lut[col_reg[3]];
     astro_status[18]++;
 }
 
@@ -303,6 +321,11 @@ static void snd_step_vibrato_60hz(void) {
 /* =========================================================================
  * 160x100 2bpp -> 160x200 4bpp Dirty-Strip Video Renderer (8-color split!)
  * ========================================================================= */
+static uint8_t astro_split_col(void) {
+    uint8_t c = (uint8_t)(horcb & 0x3Fu);
+    return (c > 40u) ? 40u : c;
+}
+
 static void astro_render_band(uint8_t s0, uint8_t s1) {
     if (host_io[12] & 1u) {
         uint8_t i;
@@ -310,20 +333,21 @@ static void astro_render_band(uint8_t s0, uint8_t s1) {
         host_io[12] &= (uint8_t)~1u;
     }
 
-    uint8_t split_col = (uint8_t)(x_split >> 2);
-    if (split_col > 40u) split_col = 40u;
+    uint8_t split_col = astro_split_col();
     uint8_t vrows = (uint8_t)(vblank_line >> 1);
     if (vrows > 100u) vrows = 100u;
+    /* Below VBLANK the beam shows the background colour (HORCB bits 6-7) */
+    uint32_t bg_w = (uint32_t)(horcb >> 6) * 0x01010101u;
 
-    uint16_t strip_off = (uint16_t)((uint32_t)strip_px);
+    uint16_t strip_off = (uint16_t)((uint32_t)strip_w);
     uint8_t budget = 10u;
     uint8_t s;
     for (s = s0; s < s1; s++) {
         uint8_t r0 = (uint8_t)(s << 1);
         uint16_t voff = (uint16_t)r0 * 40u;
 
-        /* Fast 32-bit FNV hash over the 2 Astrocade rows (80 bytes) + split/vblank */
-        uint32_t h = 2166136261u ^ ((uint32_t)split_col << 16) ^ ((uint32_t)vrows << 24);
+        /* Fast 32-bit FNV hash over the 2 Astrocade rows (80 bytes) + boundary/bg/vblank */
+        uint32_t h = 2166136261u ^ ((uint32_t)horcb << 16) ^ ((uint32_t)vrows << 24);
         uint8_t k;
         for (k = 0u; k < 80u; k += 4u) {
             uint32_t w = *(uint32_t *)&astro_vram[voff + k];
@@ -333,37 +357,29 @@ static void astro_render_band(uint8_t s0, uint8_t s1) {
         if (budget == 0u) continue;
         budget--;
 
-        /* Decode 2 Astrocade rows into 4 scanline-doubled display rows (160x4) */
+        /* Decode 2 Astrocade rows into 4 scanline-doubled display rows (160x4): one 32-bit
+         * word = 4 pixels = 1 VRAM byte; pens 0..3 left of the boundary, 4..7 right of it. */
         uint8_t row;
         for (row = 0u; row < 2u; row++) {
             uint8_t ar = (uint8_t)(r0 + row);
-            uint16_t d0 = (uint16_t)row * 320u;
-            uint16_t d1 = (uint16_t)(d0 + 160u);
+            uint32_t *d0 = &strip_w[(uint16_t)row * 80u];
+            uint32_t *d1 = d0 + 40;
+            uint8_t bx;
             if (ar >= vrows) {
-                uint8_t x;
-                for (x = 0u; x < 160u; x++) {
-                    strip_px[d0 + x] = 0u;
-                    strip_px[d1 + x] = 0u;
+                for (bx = 0u; bx < 40u; bx++) {
+                    uint32_t w = bg_w | ((bx < split_col) ? 0u : 0x04040404u);
+                    d0[bx] = w;
+                    d1[bx] = w;
                 }
             } else {
-                uint16_t src = (uint16_t)ar * 40u;
-                uint8_t bx;
+                const uint8_t *src = &astro_vram[(uint16_t)ar * 40u];
+                uint32_t base = 0u;
                 for (bx = 0u; bx < 40u; bx++) {
-                    uint8_t b = astro_vram[src + bx];
-                    uint8_t base = (bx < split_col) ? 0u : 4u;
-                    uint8_t p0 = (uint8_t)(base | ((b >> 6) & 3u));
-                    uint8_t p1 = (uint8_t)(base | ((b >> 4) & 3u));
-                    uint8_t p2 = (uint8_t)(base | ((b >> 2) & 3u));
-                    uint8_t p3 = (uint8_t)(base | (b & 3u));
-                    uint16_t px = (uint16_t)(bx << 2);
-                    strip_px[d0 + px]      = p0;
-                    strip_px[d0 + px + 1u] = p1;
-                    strip_px[d0 + px + 2u] = p2;
-                    strip_px[d0 + px + 3u] = p3;
-                    strip_px[d1 + px]      = p0;
-                    strip_px[d1 + px + 1u] = p1;
-                    strip_px[d1 + px + 2u] = p2;
-                    strip_px[d1 + px + 3u] = p3;
+                    if (bx == split_col) base = 0x04040404u;
+                    uint8_t b = src[bx];
+                    uint32_t w = (uint32_t)nib_px[b >> 4] | ((uint32_t)nib_px[b & 15u] << 16) | base;
+                    d0[bx] = w;
+                    d1[bx] = w;
                 }
             }
         }
@@ -386,7 +402,7 @@ static void astro_render_band(uint8_t s0, uint8_t s1) {
     }
 
     if (s1 >= 50u) {
-        astro_status[16] = x_split;
+        astro_status[16] = (uint8_t)(split_col << 2);
         astro_status[17] = vrows;
         astro_status[19]++;
     }
@@ -395,8 +411,24 @@ static void astro_render_band(uint8_t s0, uint8_t s1) {
 static void schedule_next_event(uint32_t now) {
     uint32_t nxt = next_band_cyc;
     if (irq_active && (int32_t)(irq_end_cyc - nxt) < 0) nxt = irq_end_cyc;
-    if ((int32_t)(nxt - now) <= 0) nxt = now + 8u;
+    if ((int_mode & 0x08u) && !irq_done && (int32_t)(irq_fire_cyc - nxt) < 0) nxt = irq_fire_cyc;
+    if ((int32_t)(nxt - now) <= 0) nxt = now + 1u;
     mbox.next_event_cyc = nxt;
+}
+
+/* Beam position of INLIN in this frame; a line the beam has already passed waits for the next frame */
+static void irq_rearm(uint32_t now) {
+    irq_fire_cyc = frame_start_cyc + ((uint32_t)int_line * ASTRO_FRAME_CYC + (ASTRO_LINES - 1u)) / ASTRO_LINES;
+    irq_done = ((int32_t)(now - irq_fire_cyc) > 0) ? 1u : 0u;
+}
+
+static void irq_check(uint32_t now) {
+    if (irq_done || (int_mode & 0x08u) == 0u) return;
+    if ((int32_t)(now - irq_fire_cyc) < 0) return;
+    irq_done = 1u;
+    irq_active = 1u;
+    mbox.ctl_flags |= 1u;
+    irq_end_cyc = now + ((int_mode & 0x04u) ? ASTRO_INT_PULSE : ASTRO_INT_HOLD);
 }
 
 static void astro_init(void) {
@@ -412,14 +444,14 @@ static void astro_init(void) {
     for (i = 0u; i < 8u; i++) col_reg[i] = def_col_reg[i];
     for (i = 0u; i < 8u; i++) astro_status[8u + i] = hud_fixed_pal[i];
     vid_mode = 0u;
-    x_split = 160u;      /* Default full-width Left palette */
+    horcb = 40u;         /* Boundary at column 40: full-width Left palette, background 0 */
     vblank_line = 204u;  /* 102 visible rows */
     magic_reg = 0u;
     magic_expand = 0u;
     intercept_reg = 0u;
-    int_line = 204u;
-    int_vec = 0u;
-    int_en = 0u;
+    int_fbk = 0u;
+    int_mode = 0u;
+    int_line = 200u;
 
     for (i = 0u; i < 8u; i++) snd_reg[i] = 0u;
     snd_reg[0] = 15u;
@@ -427,7 +459,7 @@ static void astro_init(void) {
     vib_phase = 0u;
     vib_delta = 0;
 
-    astro_status[16] = x_split;
+    astro_status[16] = 160u;
     astro_status[17] = 100u;
     astro_status[18] = 0u;
     astro_status[19] = 0u;
@@ -442,11 +474,12 @@ static void astro_init(void) {
 
     uint32_t now = mbox.total_cycles;
     frame_start_cyc = now;
-    next_band_cyc   = now + ASTRO_BAND_STEP;
+    next_band_cyc   = now + ASTRO_FRAME_CYC / 5u;
     irq_end_cyc     = now;
     band_phase      = 0u;
     irq_active      = 0u;
     mbox.ctl_flags  = 0u;
+    irq_rearm(now);
     schedule_next_event(now);
 }
 
@@ -483,32 +516,32 @@ static void astro_io_write(uint16_t port, uint8_t val) {
     } else if (p == 0x08u) {
         vid_mode = val;
     } else if (p == 0x09u) {
-        uint8_t ns = (uint8_t)(val & 0xFCu);
-        if (ns > 160u) ns = 160u;
-        x_split = ns;
-        astro_status[16] = ns;
+        horcb = val;
+        astro_status[16] = (uint8_t)(astro_split_col() << 2);
     } else if (p == 0x0Au) {
         vblank_line = val;
     } else if (p == 0x0Bu) {
-        /* Color Block Transfer (Z80 OTDR puts pre-decrement B = 8..1 on A8..A15 -> 7..0!) */
-        astro_write_color((uint8_t)(((port >> 8) - 1u) & 7u), val);
+        /* Color Block Transfer: register = A15..A8 & 7 (OTIR/OTDR put the decremented B
+         * there, so B = 8 writes 7..0; OUT ($0B),A uses A) */
+        astro_write_color((uint8_t)((port >> 8) & 7u), val);
     } else if (p == 0x0Cu) {
         magic_reg = val;
     } else if (p == 0x0Du) {
-        int_line = val;
+        int_fbk = val;
     } else if (p == 0x0Eu) {
-        int_vec = val;
-    } else if (p == 0x0Fu) {
-        int_en = val;
-        if ((int_en & 0x08u) == 0u) {
+        int_mode = val;
+        if ((int_mode & 0x08u) == 0u) {
             irq_active = 0u;
-            mbox.ctl_flags &= ~1u;
         }
+        irq_rearm(mbox.total_cycles);
+    } else if (p == 0x0Fu) {
+        int_line = val;
+        irq_rearm(mbox.total_cycles);
     } else if (p >= 0x10u && p <= 0x17u) {
         astro_write_sound((uint8_t)(p - 0x10u), val);
     } else if (p == 0x18u) {
-        /* Sound Block Transfer (Z80 OTDR puts pre-decrement B = 8..1 on A8..A15 -> 7..0!) */
-        astro_write_sound((uint8_t)(((port >> 8) - 1u) & 7u), val);
+        /* Sound Block Transfer: register = A15..A8 & 7, as for $0B */
+        astro_write_sound((uint8_t)((port >> 8) & 7u), val);
     } else if (p == 0x19u) {
         magic_expand = val;
     }
@@ -522,11 +555,10 @@ static uint8_t astro_io_read(uint16_t port) {
         return r;
     }
     if (p == 0x0Eu) {
-        /* Authentic Vertical Beam Position Counter (0..261, ~114 T-states/line) */
+        /* Vertical beam position (0..261, 29,829/262 T-states per line) */
         uint32_t dt = mbox.total_cycles - frame_start_cyc;
-        uint32_t line = dt / 114u;
-        if (line > 255u) line = 255u;
-        return (uint8_t)line;
+        if (dt >= ASTRO_FRAME_CYC) return (uint8_t)(ASTRO_LINES - 1u);
+        return (uint8_t)((dt * ASTRO_LINES) / ASTRO_FRAME_CYC);
     }
     if (p >= 0x10u && p <= 0x17u) {
         /* $10-$13: P1..P4 Hand Controllers, $14-$17: 24-Key Keypad Columns 0..3 */
@@ -548,24 +580,22 @@ static void astro_tick(void) {
     }
 
     if ((int32_t)(now - next_band_cyc) >= 0) {
+        /* Advance the schedule (and raise the IRQ) before rendering: a render that runs out
+         * of fuel then restarts without re-rendering or delaying the interrupt. */
         uint8_t b0 = (uint8_t)(band_phase * 10u);
-        uint8_t b1 = (uint8_t)(b0 + 10u);
-        astro_render_band(b0, b1);
-
         band_phase++;
         if (band_phase >= 5u) {
             band_phase = 0u;
-            frame_start_cyc = now;
+            frame_start_cyc += ASTRO_FRAME_CYC;
+            if ((uint32_t)(now - frame_start_cyc) >= ASTRO_FRAME_CYC) frame_start_cyc = now;
+            irq_rearm(frame_start_cyc);
             snd_step_vibrato_60hz();
-            if (int_en & 0x08u) {
-                irq_active = 1u;
-                mbox.ctl_flags |= 1u;
-                irq_end_cyc = now + ASTRO_INT_PULSE;
-            }
         }
-
-        next_band_cyc += ASTRO_BAND_STEP;
-        if ((int32_t)(next_band_cyc - now) <= 0) next_band_cyc = now + ASTRO_BAND_STEP;
+        next_band_cyc = frame_start_cyc + ((uint32_t)band_phase + 1u) * ASTRO_FRAME_CYC / 5u;
+        irq_check(now);
+        astro_render_band(b0, (uint8_t)(b0 + 10u));
+    } else {
+        irq_check(now);
     }
 
     schedule_next_event(now);

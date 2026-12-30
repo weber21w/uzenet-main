@@ -5,8 +5,11 @@ Clean-room 6502C macro assembler & asset generator for U5200 (Atari 5200 SuperSy
                      + 4 KiB Clean-Room Open Atari 5200 BIOS ($F000-$FFFF):
                        * Authentic Atari 5200 hardware map:
                            GTIA  $C000-$C01F, ANTIC $D400-$D40F, POKEY $E800-$E80F
-                       * Real 5200 RAM vectors ($0200 VIMIRQ, $0202 VVBLKI, $0206 VDSLST, $0208 VKYBDI)
-                       * Auto-boots standard Atari 5200 cartridges via $BFFE/$BFFF vector
+                       * Real 5200 RAM vectors ($0200 VIMIRQ, $0202 VVBLKI, $0204 VVBLKD, $0206 VDSLST,
+                         $0208 VKYBDI), zero-page shadows + default shadow-copy VBI, XITVBL at $FCB2,
+                         keypad IRQ acknowledge; $F800-$FBFF left for the font (main.c uploads it)
+                       * Starts carts through the $BFFE/$BFFF vector (carts that call other real-BIOS
+                         routines need the real 5200.ROM)
                        * Iconic 1982 Rainbow Atari 5200 BIOS & Live Analog POT0/POT1 + POKEY Console!
   2. default/SBREAK.A52  - Super Breakout 5200 (1982 pack-in! 6-row DLI rainbow bricks + analog POT0 paddle)
   3. default/MISSILE.A52 - Missile Cmd 5200 (2D analog POT0/POT1 crosshair, 6 cities, ICBMs & chain fireballs)
@@ -57,6 +60,12 @@ VVBLKI = 0x0202
 VVBLKD = 0x0204
 VDSLST = 0x0206
 VKYBDI = 0x0208
+
+# Atari 5200 BIOS zero-page shadows (same layout as the real BIOS)
+POKMSK = 0x00; RTCLOKH = 0x01; RTCLOKL = 0x02; CRITIC = 0x03; ATRACT = 0x04
+SDLSTL = 0x05; SDLSTH = 0x06; SDMCTL = 0x07
+PCOLR0 = 0x08; COLOR0 = 0x0C; COLOR4 = 0x10; PADDL0 = 0x11
+XITVBL = 0xFCB2  # where the real BIOS has its "restore A/X/Y + RTI" VBI exit
 
 
 # =========================================================================
@@ -424,24 +433,27 @@ def build_a5200_bios():
     # Initialize default Atari 5200 RAM vectors ($0200-$0209)
     a.lda_i(("lo", "def_irq")); a.sta_a(VIMIRQ)
     a.lda_i(("hi", "def_irq")); a.sta_a(VIMIRQ + 1)
-    a.lda_i(("lo", "def_vbi")); a.sta_a(VVBLKI)
-    a.lda_i(("hi", "def_vbi")); a.sta_a(VVBLKI + 1)
-    a.lda_i(("lo", "def_vbi")); a.sta_a(VVBLKD)
-    a.lda_i(("hi", "def_vbi")); a.sta_a(VVBLKD + 1)
+    a.lda_i(("lo", "sys_vbi")); a.sta_a(VVBLKI)
+    a.lda_i(("hi", "sys_vbi")); a.sta_a(VVBLKI + 1)
+    a.lda_i(("lo", "xitvbl")); a.sta_a(VVBLKD)
+    a.lda_i(("hi", "xitvbl")); a.sta_a(VVBLKD + 1)
     a.lda_i(("lo", "def_dli")); a.sta_a(VDSLST)
     a.lda_i(("hi", "def_dli")); a.sta_a(VDSLST + 1)
-    a.lda_i(("lo", "def_irq")); a.sta_a(VKYBDI)
-    a.lda_i(("hi", "def_irq")); a.sta_a(VKYBDI + 1)
+    a.lda_i(("lo", "xitvbl")); a.sta_a(VKYBDI)   # default keypad handler: just return
+    a.lda_i(("hi", "xitvbl")); a.sta_a(VKYBDI + 1)
 
-    # Silence POKEY & disable ANTIC DMA
-    a.lda_i(0); a.sta_a(DMACTL); a.sta_a(NMIEN); a.sta_a(AUDCTL)
+    # Silence POKEY, keypad IRQ off (POKMSK = 0 from the clear), ANTIC DMA off
+    a.lda_i(0); a.sta_a(DMACTL); a.sta_a(NMIEN); a.sta_a(AUDCTL); a.sta_a(IRQEN)
     a.sta_a(AUDC1); a.sta_a(AUDC2); a.sta_a(AUDC3); a.sta_a(AUDC4)
     a.lda_i(0x04); a.sta_a(CONSOL)  # Select controller port 0 + enable mux
+    a.lda_i(0x02); a.sta_a(SKCTL); a.sta_a(CHACTL)  # keypad scan on; inverse video for bit-7 chars
+    a.lda_i(0xF8); a.sta_a(CHBASE)  # BIOS character set at $F800
 
-    # Authentic Atari 5200 Cartridge Autodetect ($BFFE/$BFFF in $4000..$BFFF)
+    # Atari 5200 Cartridge Autodetect ($BFFE/$BFFF in $4000..$BFFF); VBI on (shadow copy) first
     a.lda_a(0xBFFF)
     a.cmp_i(0x40); a.bcc("bios_screen")
     a.cmp_i(0xC0); a.bcs("bios_screen")
+    a.lda_i(0x40); a.sta_a(NMIEN)
     a.jmp_ind(0xBFFE)
 
     # ---- Iconic 1982 Atari 5200 SuperSystem Rainbow BIOS & Live Analog Console ----
@@ -567,29 +579,12 @@ def build_a5200_bios():
     a.inx(); a.stx_z(Z_DLI)
     a.pla(); a.tax(); a.pla(); a.rti()
 
+    # VVBLKI handlers are entered with A/X/Y already pushed and leave through VVBLKD
     a.label("bios_vbi")
-    a.pha()
     a.inc_z(Z_RTCLOK)
     a.lda_i(0); a.sta_z(Z_DLI)
     a.lda_i(0x46); a.sta_a(COLPF0)
-    a.pla(); a.rti()
-
-    # ---- Standard Atari 5200 NMI / IRQ Dispatchers ----
-    a.label("nmi_vec")
-    a.bit_a(NMIST); a.bpl("nmi_vbi")
-    a.jmp_ind(VDSLST)
-    a.label("nmi_vbi")
-    a.jmp_ind(VVBLKI)
-
-    a.label("irq_vec")
-    a.jmp_ind(VIMIRQ)
-
-    a.label("def_vbi")
-    a.inc_z(Z_RTCLOK); a.rti()
-    a.label("def_dli")
-    a.rti()
-    a.label("def_irq")
-    a.rti()
+    a.jmp_ind(VVBLKD)
 
     a.label("bios_rb_col")
     a.db(0x38, 0x1E, 0xC8, 0x8A, 0x6A, 0x88)  # Orange, Gold, Green, Sky, Purple, Blue
@@ -606,6 +601,62 @@ def build_a5200_bios():
     a.db(0x86)              # Row 6: Mode 6 + DLI #5 -> Blue
     a.db(0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06)  # Rows 7..16
     a.db(0x41, 0x00, 0x03)  # JVB $0300
+
+    a.label("bios_body_end")
+
+    # ---- System part at the real BIOS's addresses: $F800-$FBFF is left for the
+    # character set (main.c uploads a5200_font8 there), XITVBL sits at $FCB2. ----
+    a.pad_to(XITVBL)
+    a.label("xitvbl")
+    a.pla(); a.tay(); a.pla(); a.tax(); a.pla(); a.rti()
+
+    # NMI: DLI -> (VDSLST) with nothing saved; VBI -> save A/X/Y, NMIRES, (VVBLKI)
+    a.label("nmi_vec")
+    a.bit_a(NMIST); a.bpl("nmi_vbi")
+    a.jmp_ind(VDSLST)
+    a.label("nmi_vbi")
+    a.pha(); a.txa(); a.pha(); a.tya(); a.pha()
+    a.sta_a(NMIRES)
+    a.jmp_ind(VVBLKI)
+
+    # Default immediate VBI: clock, shadow registers -> hardware, pots -> PADDL0-7,
+    # then the deferred vector (default XITVBL). CRITIC != 0 skips everything but the clock.
+    a.label("sys_vbi")
+    a.inc_z(RTCLOKL); a.bne("sv_clk")
+    a.inc_z(RTCLOKH)
+    a.label("sv_clk")
+    a.lda_z(CRITIC); a.bne("xitvbl")
+    a.lda_z(SDLSTL); a.sta_a(DLISTL)
+    a.lda_z(SDLSTH); a.sta_a(DLISTH)
+    a.lda_z(SDMCTL); a.sta_a(DMACTL)
+    a.ldx_i(3)
+    a.label("sv_pm")
+    a.lda_zx(PCOLR0); a.sta_ax(COLPM0); a.dex(); a.bpl("sv_pm")
+    a.ldx_i(4)
+    a.label("sv_pf")
+    a.lda_zx(COLOR0); a.sta_ax(COLPF0); a.dex(); a.bpl("sv_pf")
+    a.ldx_i(7)
+    a.label("sv_pot")
+    a.lda_ax(POT0); a.sta_zx(PADDL0); a.dex(); a.bpl("sv_pot")
+    a.sta_a(POTGO)
+    a.jmp_ind(VVBLKD)
+
+    # IRQ: (VIMIRQ). Default handler saves A/X/Y, acknowledges the pending POKEY IRQ by
+    # clearing its IRQEN bit and restoring POKMSK, and runs (VKYBDI) for the keypad.
+    a.label("irq_vec")
+    a.jmp_ind(VIMIRQ)
+    a.label("def_irq")
+    a.pha(); a.txa(); a.pha(); a.tya(); a.pha()
+    a.lda_a(IRQST); a.and_i(0x40); a.bne("di_other")
+    a.lda_z(POKMSK); a.and_i(0xBF); a.sta_a(IRQEN)
+    a.lda_z(POKMSK); a.sta_a(IRQEN)
+    a.jmp_ind(VKYBDI)
+    a.label("di_other")
+    a.lda_i(0); a.sta_a(IRQEN)
+    a.lda_z(POKMSK); a.sta_a(IRQEN)
+    a.jmp("xitvbl")
+    a.label("def_dli")
+    a.rti()
 
     a.label("bios_scr")
     # 20 chars/row (pal 0=COLPF0 DLI rainbow!, pal 1=Gold, pal 2=Sky Blue, pal 3=Green)
@@ -626,10 +677,17 @@ def build_a5200_bios():
     a.db(sc_bytes("                    ", 0))  # Row 14
     a.db(sc_bytes("A:POKEY  SEL:GAMES  ", 3))  # Row 15
     a.db(sc_bytes("                    ", 0))  # Row 16
+    a.label("bios_sys_end")
 
     a.pad_to(0xFFFA, fill=0xFF)
     a.dw("nmi_vec", "reset", "irq_vec")
-    return a.link(size=4096)
+    img = a.link(size=4096)
+    # Pieces main.c uploads: body ($F000..), system part (XITVBL..), 6-byte vector tail
+    body_end = a.labels["bios_body_end"] - 0xF000
+    sys_off = a.labels["xitvbl"] - 0xF000
+    sys_end = a.labels["bios_sys_end"] - 0xF000
+    assert body_end <= 0x800 and all(b == 0xFF for b in img[body_end:sys_off])
+    return img, body_end, sys_off, sys_end
 
 
 # =========================================================================
@@ -959,12 +1017,12 @@ def build_super_breakout():
     a.inx(); a.stx_z(Z_DLI)
     a.pla(); a.tax(); a.pla(); a.rti()
 
+    # VVBLKI is entered with A/X/Y saved by the BIOS and exits through VVBLKD
     a.label("sb_vbi")
-    a.pha()
     a.inc_z(Z_VBI)
     a.lda_i(0); a.sta_z(Z_DLI)
     a.lda_i(0x1E); a.sta_a(COLPF0)  # HUD Gold
-    a.pla(); a.rti()
+    a.jmp_ind(VVBLKD)
 
     # Tables
     a.label("sb_rb_cols")
@@ -1082,6 +1140,8 @@ def build_missile_cmd():
     a.lda_i(0x03); a.sta_a(GRACTL)
     a.lda_i(0x00); a.sta_a(DLISTL); a.lda_i(0x03); a.sta_a(DLISTH)
     a.lda_i(0x3E); a.sta_a(DMACTL)
+    a.lda_i(("lo", "mc_vbi")); a.sta_a(VVBLKI)  # own VBI: the BIOS one copies shadows
+    a.lda_i(("hi", "mc_vbi")); a.sta_a(VVBLKI + 1)
     a.lda_i(0x40); a.sta_a(NMIEN)   # VBI!
 
     a.jsr("mc_upd_hud")
@@ -1270,6 +1330,9 @@ def build_missile_cmd():
     a.db(sc_bytes("SCR:00 MISSILE CTY:6", 1))
     a.db(sc_bytes(" ATARI 5200 COMMAND ", 2))
 
+    a.label("mc_vbi")
+    a.inc_z(Z_VBI); a.jmp_ind(VVBLKD)
+
     emit_common_6502_helpers(a, z_vbi=Z_VBI, z_ptr=Z_PTR, z_tmp=Z_TMP)
     emit_5200_header(a, "MISSILE CMD 5200", "82", "start")
     return a.link(size=4096)
@@ -1360,6 +1423,8 @@ def build_space_dungeon():
     a.lda_i(0x03); a.sta_a(GRACTL)
     a.lda_i(0x00); a.sta_a(DLISTL); a.lda_i(0x03); a.sta_a(DLISTH)
     a.lda_i(0x3E); a.sta_a(DMACTL)
+    a.lda_i(("lo", "sd_vbi")); a.sta_a(VVBLKI)  # own VBI: the BIOS one copies shadows
+    a.lda_i(("hi", "sd_vbi")); a.sta_a(VVBLKI + 1)
     a.lda_i(0x40); a.sta_a(NMIEN)
 
     a.jsr("sd_upd_hud")
@@ -1562,6 +1627,9 @@ def build_space_dungeon():
     a.db(sc_bytes("SCR:00 DUNGEON LIV:3", 2))
     a.db(sc_bytes(" SPACE DUNGEON 5200 ", 0))
 
+    a.label("sd_vbi")
+    a.inc_z(Z_VBI); a.jmp_ind(VVBLKD)
+
     emit_common_6502_helpers(a, z_vbi=Z_VBI, z_ptr=Z_PTR, z_tmp=Z_TMP)
     emit_5200_header(a, "SPACE DUNGEON", "82", "start")
     return a.link(size=4096)
@@ -1577,7 +1645,7 @@ def fmt_c_array(name, data):
 
 def main():
     font4, font8 = build_atari_fonts()
-    bios = build_a5200_bios()
+    bios, bios_body_end, bios_sys_off, bios_sys_end = build_a5200_bios()
     sbreak = build_super_breakout()
     missile = build_missile_cmd()
     dungeon = build_space_dungeon()
@@ -1602,12 +1670,13 @@ def main():
             end -= 1
         return body[:end], rom[-tail_len:]
 
-    bios_b, bios_t = split_rom_tail(bios, 6)
+    bios_b, bios_t = bios[:bios_body_end], bios[-6:]
+    bios_s = bios[bios_sys_off:bios_sys_end]
     sb_b, sb_t = split_rom_tail(sbreak, 24)
     mc_b, mc_t = split_rom_tail(missile, 24)
     sd_b, sd_t = split_rom_tail(dungeon, 24)
 
-    total_pm = len(font4) + len(font8) + len(bios_b) + 6 + len(sb_b) + 24 + len(mc_b) + 24 + len(sd_b) + 24
+    total_pm = len(font4) + len(font8) + len(bios_b) + len(bios_s) + 6 + len(sb_b) + 24 + len(mc_b) + 24 + len(sd_b) + 24
     hdr = [
         "/* Auto-generated by tools/gen_u5200_assets.py -- do not edit. */",
         "#pragma once",
@@ -1615,6 +1684,8 @@ def main():
         "#include <stdint.h>",
         "",
         f"#define A5200_BIOS_BODY_LEN    {len(bios_b)}u",
+        f"#define A5200_BIOS_SYS_OFF     {bios_sys_off}u  /* $F000 + this = XITVBL */",
+        f"#define A5200_BIOS_SYS_LEN     {len(bios_s)}u",
         f"#define A5200_SBREAK_BODY_LEN  {len(sb_b)}u",
         f"#define A5200_MISSILE_BODY_LEN {len(mc_b)}u",
         f"#define A5200_DUNGEON_BODY_LEN {len(sd_b)}u",
@@ -1624,6 +1695,7 @@ def main():
         fmt_c_array("a5200_font8", font8),
         "",
         fmt_c_array("a5200_bios_body", bios_b),
+        fmt_c_array("a5200_bios_sys", bios_s),
         fmt_c_array("a5200_bios_tail", bios_t),
         "",
         fmt_c_array("a5200_sbreak_body", sb_b),
@@ -1638,7 +1710,7 @@ def main():
     ]
     out_h = ROOT / "a5200_os_gen.h"
     out_h.write_text("\n".join(hdr))
-    print(f"Wrote {out_h}: fonts=2048 + BIOS={len(bios_b)+6} + 3 carts={len(sb_b)+len(mc_b)+len(sd_b)+72} = {total_pm} B total PROGMEM!")
+    print(f"Wrote {out_h}: fonts=2048 + BIOS={len(bios_b)+len(bios_s)+6} + 3 carts={len(sb_b)+len(mc_b)+len(sd_b)+72} = {total_pm} B total PROGMEM!")
 
 
 if __name__ == "__main__":

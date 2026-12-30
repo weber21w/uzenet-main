@@ -4,19 +4,19 @@
  * Architecture (100% generic coprocessor primitives — ZERO Astrocade firmware hardcoding!):
  *   - Zilog Z80 @ 1.789772 MHz (29,829 T-states/frame @ 60 Hz NTSC)
  *   - Full 16-bit Z80 I/O port hooks (COPROC_IO_HOOK_FLAG_Z80_IO, 0x0000..0xFFFF) in astro_io_vm.c:
- *       * Video Colors ($00-$07) + Color Block Transfer ($0B, Z80 OTDR) from authentic 256-color
- *         Bally Astrocade NTSC palette (31 hues x 8 luminances + 8 grayscale)
- *       * Horizontal Color Boundary ($09): splits screen at x = val & 0xFC into Left (0..3) and
- *         Right (4..7) palettes -> 8 simultaneous colors per scanline!
- *       * Vertical Blank Line ($0A), Mode ($08), Magic ($0C/$19), Screen Interrupt ($0D-$0F),
- *         and live Vertical Beam Counter (read $0E)
+ *       * Video Colors ($00-$03 COL0R-COL3R, $04-$07 COL0L-COL3L) + Color Block Transfer ($0B)
+ *         from the 256-color Bally Astrocade NTSC palette (31 hues x 8 luminances + 8 grayscale)
+ *       * Horizontal Color Boundary ($09): bits 0-5 = byte column, bits 6-7 = background colour
+ *       * Vertical Blank Line ($0A), Screen Interrupt ($0D INFBK, $0E INMOD, $0F INLIN) and the
+ *         Vertical Beam Counter (read $0E). The magic register/expand ($0C/$19) are stored but
+ *         NOT applied: magic writes to $0000-$3FFF never reach the IO VM (see README).
  *       * Custom Astrocade Sound Chip ($10-$17 + $18 OTDR): Master Oscillator + 3 Tone Generators
  *         + Vibrato LFO + Noise -> 4 generic coprocessor APU voices (15,734 Hz FAST16 ADPCM4)
  *       * 4 Hand Controllers ($10-$13), 24-Key Keypad ($14-$17), 4 Analog Twist Knobs ($1C-$1F)
- *   - 4 KiB Astrocade VRAM ($4000-$4FFF, 160x100 2bpp) scanline-doubled 1:1 to 160x200 4bpp!
- *   - 12 KiB Blue RAM / Expansion RAM ($5000-$7FFF) on BOTH Web/CUzeBox and real ESP8266!
+ *   - 4 KiB Astrocade VRAM ($4000-$4FFF, 160x102 2bpp; rows 0-99 shown) scanline-doubled to 160x200 4bpp
+ *   - 12 KiB Blue RAM / Expansion RAM ($5000-$7FFF); needs a 48 KiB coprocessor arena (not ESP8266)
  *   - Auto-detects real 8 KiB ASTRO.ROM / BALLY.ROM on SD, else Clean-Room Open Astrocade BIOS
- *   - Includes 3 built-in authentic Z80 Astrocade cartridges (Gun Fight '78, Space Fortress,
+ *   - Includes 3 built-in clean-room Z80 Astrocade programs (Gun Fight '78, Space Fortress,
  *     Checkmate '78) + Scribbling Studio + SD .BIN/.ROM loader + [PUBLIC] & [NET2P] on "astrocade"
  */
 #include <avr/io.h>
@@ -50,7 +50,7 @@ extern volatile uint8_t sync_pulse;
 #define SLOT_BIOS_ROM         3u  /* 8 KiB ($0000-$1FFF) on 48K arena, or 4 KiB Open BIOS on 30K */
 #define SLOT_CART_ROM         4u  /* 8 KiB ($2000-$3FFF) Bally Astrocade Cartridge ROM */
 
-#define UASTRO_FILE_MAX       16384ul /* Up to 16 KiB cart image in SPI-RAM Bank 1 */
+#define UASTRO_FILE_MAX       8192ul  /* SLOT_CART_ROM is $2000-$3FFF: larger images are refused, not truncated */
 
 /* Browser Menu UI palette indices (UCPC_PAL_MENU) */
 #define COL_BLACK     0u
@@ -153,6 +153,7 @@ static uint8_t      g_big_arena = 1u;   /* 1 = 48 KiB arena (8K BIOS + 12K Exp),
 static uint8_t      g_has_sd_bios = 0u;
 static uint8_t      g_has_cart = 0u;
 static uint8_t      g_emu_running = 0u;
+static uint8_t      g_machine_lost = 0u; /* a failed load tore down the old machine: no resume */
 static uint8_t      g_init_err = 0u;
 static uint8_t      g_dirty_strips[7];
 static uint8_t      g_scan_strip = 0u;
@@ -896,6 +897,19 @@ static void wr_le32(uint8_t *p, uint32_t v) {
     wr_le16(p + 2, (uint16_t)(v >> 16));
 }
 
+/* A load failed after it started overwriting the running machine (cart slot,
+ * flash, RAM, arena): the old machine must not be resumed, and the SPI mirror
+ * no longer holds the cart that g_cart_size/g_cart_crc32 describe. */
+static void load_failed_cleanup(void) {
+    g_emu_running = 0u;
+    g_machine_lost = 1u;
+    g_cart_size = 0ul;
+    g_cart_crc32 = 0ul;
+}
+
+/* Called before the SPI bank-1 cart mirror is overwritten: stop hosting the old cart. */
+static void cart_mirror_invalidate(void) { g_cart_size = 0ul; g_cart_crc32 = 0ul; }
+
 static uint8_t load_bios_only(void) {
     if (!g_cp_ready) return 0u;
     WaitVsync(1u);
@@ -910,6 +924,9 @@ static uint8_t load_bios_only(void) {
     if (ok) {
         strcpy_P(g_cart_name, PSTR("ASTRO BIOS"));
         g_emu_running = 1u;
+        g_machine_lost = 0u;
+    } else {
+        load_failed_cleanup();
     }
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
@@ -923,11 +940,13 @@ static uint8_t load_file_from_spiram(uint32_t fsize, uint32_t fcrc, const char *
     uos_spi_video_active  = 0u;
     uint8_t ok = 0u;
 
+    /* ARENA_RESET + BIOS/VM re-upload: from here on the old machine is gone, so any
+     * failure below ends in load_failed_cleanup() (no B-resume of an empty arena). */
     if (!cp_send_cmd(COPROC_CMD_ARENA_RESET, 0, 0u, COPROC_RSP_ACK)) goto done;
     if (!cp_upload_bios_and_vm()) goto done;
 
     /* Upload up to 8 KiB cart to SLOT_CART_ROM ($2000-$3FFF), zero flash wear! */
-    uint32_t lim = (fsize > 8192ul) ? 8192ul : fsize;
+    uint32_t lim = fsize; /* <= UASTRO_FILE_MAX = 8 KiB */
     for (uint32_t off = 0ul; off < 8192ul; off += 256ul) {
         uint16_t n = 256u;
         if (off < lim) {
@@ -947,10 +966,12 @@ static uint8_t load_file_from_spiram(uint32_t fsize, uint32_t fcrc, const char *
         g_cart_size = fsize;
         g_cart_crc32 = fcrc;
         g_emu_running = 1u;
+        g_machine_lost = 0u;
         ok = 1u;
     }
 
 done:
+    if (!ok) { g_has_cart = 0u; load_failed_cleanup(); }
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
 }
@@ -971,6 +992,7 @@ static uint8_t load_builtin_cart(uint8_t which) {
     }
 
     uint32_t crc = 0xFFFFFFFFul;
+    cart_mirror_invalidate();
     for (uint16_t off = 0u; off < 4096u; off += 256u) {
         if (off < slen) {
             uint16_t avail = (slen - off > 256u) ? 256u : (uint16_t)(slen - off);
@@ -993,14 +1015,16 @@ static uint8_t load_file_from_sd(const char *fname) {
     UINT br = 0u;
     uint32_t total = 0ul;
     uint32_t crc = 0xFFFFFFFFul;
-    while (total < UASTRO_FILE_MAX) {
+    uint32_t fsize = g_fs.fsize;
+    cart_mirror_invalidate();
+    while (total < fsize) {
         if (sd_read_safe(g_io_buf, 256u, &br) != FR_OK || br == 0u) break;
-        if (total + br > UASTRO_FILE_MAX) br = (UINT)(UASTRO_FILE_MAX - total);
+        if (total + br > fsize) br = (UINT)(fsize - total);
         UosSpiWrite(1u, (uint16_t)total, g_io_buf, (uint16_t)br);
         crc = crc32_update(crc, g_io_buf, (uint16_t)br);
         total += br;
     }
-    if (total < 32ul) return 0u;
+    if (total != fsize) return 0u; /* short read: don't boot a truncated image */
     return load_file_from_spiram(total, ~crc, fname);
 }
 
@@ -1172,7 +1196,7 @@ static uint8_t emunet_fetch_roms(void) {
         uint8_t req[2] = { EN_C_LIST_ROMS, start };
         (void)emunet_send(req, 2u);
         uint8_t got = 0u;
-        uint8_t total = 0u;
+        uint8_t total = 0u, page_cnt = 0u;
         for (uint8_t f = 0u; f < 90u && !got; f++) {
             WaitVsync(1u); UosAudioService();
             coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
@@ -1191,12 +1215,13 @@ static uint8_t emunet_fetch_roms(void) {
                         pos = (uint16_t)(pos + 21u);
                     }
                     start = (uint8_t)(start + cnt);
+                    page_cnt = cnt;
                     got = 1u;
                     break;
                 }
             }
         }
-        if (!got || start >= total || start == 0u) break;
+        if (!got || page_cnt == 0u || start >= total) break; /* cnt==0 page: no progress, stop */
     }
     if (g_pub_sel >= g_pub_count) g_pub_sel = 0u;
     return 1u;
@@ -1275,6 +1300,7 @@ static uint8_t emunet_download_public_rom(uint8_t list_pos) {
                     d[1] == rom->idx && rd_le32(d + 2u) == off) {
                     uint16_t n = (uint16_t)(dl - 6u);
                     if (off + n > rom->size) n = (uint16_t)(rom->size - off);
+                    cart_mirror_invalidate(); /* staged mirror is being overwritten */
                     UosSpiWrite(1u, (uint16_t)off, d + 6u, n);
                     crc = crc32_update(crc, d + 6u, n);
                     off += n;
@@ -1288,6 +1314,19 @@ static uint8_t emunet_download_public_rom(uint8_t list_pos) {
     }
     if ((~crc) != rom->crc32) return 0u;
     return load_file_from_spiram(rom->size, rom->crc32, rom->name);
+}
+
+/* Lead step 0 carries each peer's machine config instead of a pad state; both
+ * peers compare the pair at step 0 and leave on a mismatch (no server change). */
+#define NET_CFG_MARK 0xA000u
+static uint16_t net_cfg_tag(void) { return (uint16_t)(NET_CFG_MARK | (g_has_sd_bios ? 1u : 0u)); }
+
+static void net_cfg_mismatch(void) {
+    emunet_leave_room();
+    fb_fill_rows(0u, 192u, 0u);
+    fb_draw_text_row(80u, 8u, PSTR("PEER HAS OTHER BIOS"), COL_RED, COL_BLACK, 1u, 1u);
+    fb_draw_text_row(98u, 8u, PSTR("(ASTRO.ROM ON SD?)"), COL_LGRAY, COL_BLACK, 1u, 1u);
+    WaitVsync(120u);
 }
 
 static void net_begin_match(uint8_t seat) {
@@ -1306,7 +1345,7 @@ static void net_begin_match(uint8_t seat) {
         uint8_t pkt[5];
         pkt[0] = EN_C_INPUT;
         wr_le16(pkt + 1u, g_net_send_step++);
-        wr_le16(pkt + 3u, 0u);
+        wr_le16(pkt + 3u, (i == 0u) ? net_cfg_tag() : 0u);
         (void)emunet_send(pkt, sizeof(pkt));
     }
     g_emu_running = 1u;
@@ -1446,6 +1485,7 @@ static uint8_t emunet_join_room(uint8_t list_pos) {
                 if (d[0] == EN_S_ROM_CHUNK && dl > 5u && rd_le32(d + 1u) == off) {
                     uint16_t n = (uint16_t)(dl - 5u);
                     if (off + n > rsize) n = (uint16_t)(rsize - off);
+                    cart_mirror_invalidate(); /* staged mirror is being overwritten */
                     UosSpiWrite(1u, (uint16_t)off, d + 5u, n);
                     crc = crc32_update(crc, d + 5u, n);
                     off += n;
@@ -1760,7 +1800,7 @@ static void run_sd_browser(void) {
             }
         }
 
-        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running) {
+        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running && !g_machine_lost) {
             g_emu_running = 1u;
             ucpc_video_set_custom_palette(g_cur_pal);
             fb_fill_rows(0u, 200u, 0u);
@@ -2012,7 +2052,7 @@ int main(void) {
                         uint8_t rp[5];
                         rp[0] = EN_C_INPUT;
                         wr_le16(rp + 1u, g_net_exec_step);
-                        wr_le16(rp + 3u, g_net_accum_j);
+                        wr_le16(rp + 3u, (g_net_exec_step == 0u) ? net_cfg_tag() : g_net_accum_j);
                         (void)emunet_send(rp, sizeof(rp));
                     }
                     if (++wait_frames >= 600u) {
@@ -2024,6 +2064,11 @@ int main(void) {
                 g_net_p1_j = g_net_ring[slot].p1;
                 g_net_p2_j = g_net_ring[slot].p2;
                 g_net_ring[slot].valid = 0u;
+                if (g_net_exec_step == 0u) { /* config handshake step, not a pad state */
+                    uint8_t same = (g_net_p1_j == g_net_p2_j) ? 1u : 0u;
+                    g_net_p1_j = 0u; g_net_p2_j = 0u;
+                    if (!same) { net_cfg_mismatch(); run_sd_browser(); goto next_frame; }
+                }
                 g_net_exec_step++;
                 uint8_t pkt[5];
                 pkt[0] = EN_C_INPUT;
