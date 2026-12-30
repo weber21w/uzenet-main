@@ -18,6 +18,23 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if defined(CONFIG_IDF_TARGET_ESP8266) && defined(__XTENSA__) && !defined(UN_COMPACT_CRYPTO_HOST_TEST) && !defined(UN_COMPACT_CRYPTO_REF)
+#define UN_COMPACT_CRYPTO_XTENSA_ASM 1
+#endif
+#if defined(UN_COMPACT_CRYPTO_XTENSA_ASM) || defined(UN_COMPACT_CRYPTO_REF)
+#define UN_CRYPTO_TBL_LINK
+#else
+#define UN_CRYPTO_TBL_LINK static
+#endif
+
+#ifdef UN_COMPACT_CRYPTO_XTENSA_ASM
+void un_compact_sha1_block(uint32_t state[5], const unsigned char data[64]);
+void un_compact_md5_block(uint32_t state[4], const unsigned char data[64]);
+void un_compact_aes_encrypt_block(const uint8_t rk[240], int nr,
+                                  const uint8_t input[16], uint8_t output[16]);
+void un_compact_aes_decrypt_block(const uint8_t rk[240], int nr,
+                                  const uint8_t input[16], uint8_t output[16]);
+#else
 static inline uint32_t un_rol32(uint32_t x, unsigned n) {
     return (x << n) | (x >> (32u - n));
 }
@@ -71,6 +88,7 @@ void un_compact_sha1_block(uint32_t state[5], const unsigned char data[64]) {
     state[3] += d;
     state[4] += e;
 }
+#endif /* !UN_COMPACT_CRYPTO_XTENSA_ASM */
 
 typedef struct {
     uint32_t state[5];
@@ -130,7 +148,7 @@ void un_compact_sha1_final(unsigned char digest[20], void *vctx) {
     memset(ctx, 0, sizeof(*ctx));
 }
 
-static const uint32_t k_md5_t[64] = {
+UN_CRYPTO_TBL_LINK const uint32_t un_k_md5_t[64] = {
     0xd76aa478u, 0xe8c7b756u, 0x242070dbu, 0xc1bdceeeu,
     0xf57c0fafu, 0x4787c62au, 0xa8304613u, 0xfd469501u,
     0x698098d8u, 0x8b44f7afu, 0xffff5bb1u, 0x895cd7beu,
@@ -149,13 +167,14 @@ static const uint32_t k_md5_t[64] = {
     0xf7537e82u, 0xbd3af235u, 0x2ad7d2bbu, 0xeb86d391u
 };
 
-static const uint8_t k_md5_s[16] = {
+UN_CRYPTO_TBL_LINK const uint8_t un_k_md5_s[16] __attribute__((aligned(4))) = {
     7u, 12u, 17u, 22u,
     5u,  9u, 14u, 20u,
     4u, 11u, 16u, 23u,
     6u, 10u, 15u, 21u
 };
 
+#ifndef UN_COMPACT_CRYPTO_XTENSA_ASM
 void un_compact_md5_block(uint32_t state[4], const unsigned char data[64]) {
     uint32_t m[16];
     for (unsigned i = 0; i < 16u; i++) {
@@ -185,11 +204,11 @@ void un_compact_md5_block(uint32_t state[4], const unsigned char data[64]) {
             f = c ^ (b | ~d);
             g = (7u * i) & 15u;
         }
-        unsigned s = k_md5_s[((i >> 4) << 2) | (i & 3u)];
+        unsigned s = un_k_md5_s[((i >> 4) << 2) | (i & 3u)];
         uint32_t t = d;
         d = c;
         c = b;
-        b = b + un_rol32(a + f + k_md5_t[i] + m[g], s);
+        b = b + un_rol32(a + f + un_k_md5_t[i] + m[g], s);
         a = t;
     }
 
@@ -198,6 +217,7 @@ void un_compact_md5_block(uint32_t state[4], const unsigned char data[64]) {
     state[2] += c;
     state[3] += d;
 }
+#endif /* !UN_COMPACT_CRYPTO_XTENSA_ASM */
 
 typedef struct {
     uint32_t buf[4];
@@ -279,7 +299,7 @@ void un_compact_md5_final(unsigned char digest[16], void *vctx) {
 #endif /* !UN_COMPACT_CRYPTO_HOST_TEST */
 
 /* Compact rolled FIPS 197 AES-128 / AES-192 / AES-256 (no 2 KiB FT0/RT0 tables). */
-static const uint8_t k_aes_sbox[256] = {
+UN_CRYPTO_TBL_LINK const uint8_t un_k_aes_sbox[256] __attribute__((aligned(4))) = {
     0x63u,0x7cu,0x77u,0x7bu,0xf2u,0x6bu,0x6fu,0xc5u,0x30u,0x01u,0x67u,0x2bu,0xfeu,0xd7u,0xabu,0x76u,
     0xcau,0x82u,0xc9u,0x7du,0xfau,0x59u,0x47u,0xf0u,0xadu,0xd4u,0xa2u,0xafu,0x9cu,0xa4u,0x72u,0xc0u,
     0xb7u,0xfdu,0x93u,0x26u,0x36u,0x3fu,0xf7u,0xccu,0x34u,0xa5u,0xe5u,0xf1u,0x71u,0xd8u,0x31u,0x15u,
@@ -298,7 +318,7 @@ static const uint8_t k_aes_sbox[256] = {
     0x8cu,0xa1u,0x89u,0x0du,0xbfu,0xe6u,0x42u,0x68u,0x41u,0x99u,0x2du,0x0fu,0xb0u,0x54u,0xbbu,0x16u
 };
 
-static const uint8_t k_aes_rsbox[256] = {
+UN_CRYPTO_TBL_LINK const uint8_t un_k_aes_rsbox[256] __attribute__((aligned(4))) = {
     0x52u,0x09u,0x6au,0xd5u,0x30u,0x36u,0xa5u,0x38u,0xbfu,0x40u,0xa3u,0x9eu,0x81u,0xf3u,0xd7u,0xfbu,
     0x7cu,0xe3u,0x39u,0x82u,0x9bu,0x2fu,0xffu,0x87u,0x34u,0x8eu,0x43u,0x44u,0xc4u,0xdeu,0xe9u,0xcbu,
     0x54u,0x7bu,0x94u,0x32u,0xa6u,0xc2u,0x23u,0x3du,0xeeu,0x4cu,0x95u,0x0bu,0x42u,0xfau,0xc3u,0x4eu,
@@ -321,6 +341,7 @@ static inline uint8_t un_aes_xtime(uint8_t x) {
     return (uint8_t)((x << 1) ^ ((x & 0x80u) ? 0x1Bu : 0u));
 }
 
+#ifndef UN_COMPACT_CRYPTO_XTENSA_ASM
 static void un_aes_add_rk(uint8_t s[16], const uint8_t *rk) {
     for (unsigned i = 0; i < 16u; i++) s[i] ^= rk[i];
 }
@@ -335,6 +356,7 @@ static void un_aes_mix_columns(uint8_t s[16]) {
         s[c + 3u] = (uint8_t)(a3 ^ t ^ un_aes_xtime((uint8_t)(a3 ^ a0)));
     }
 }
+#endif
 
 int un_compact_aes_expand(uint8_t rk[240], const uint8_t *key, unsigned keybits) {
     if (keybits != 128u && keybits != 192u && keybits != 256u) return -1;
@@ -347,13 +369,13 @@ int un_compact_aes_expand(uint8_t rk[240], const uint8_t *key, unsigned keybits)
         memcpy(t, rk + (i - 1u) * 4u, 4u);
         if ((i % nk) == 0u) {
             uint8_t tmp = t[0];
-            t[0] = k_aes_sbox[t[1]] ^ rcon;
-            t[1] = k_aes_sbox[t[2]];
-            t[2] = k_aes_sbox[t[3]];
-            t[3] = k_aes_sbox[tmp];
+            t[0] = un_k_aes_sbox[t[1]] ^ rcon;
+            t[1] = un_k_aes_sbox[t[2]];
+            t[2] = un_k_aes_sbox[t[3]];
+            t[3] = un_k_aes_sbox[tmp];
             rcon = un_aes_xtime(rcon);
         } else if (nk > 6u && (i % nk) == 4u) {
-            for (unsigned k = 0; k < 4u; k++) t[k] = k_aes_sbox[t[k]];
+            for (unsigned k = 0; k < 4u; k++) t[k] = un_k_aes_sbox[t[k]];
         }
         for (unsigned k = 0; k < 4u; k++) {
             rk[i * 4u + k] = (uint8_t)(rk[(i - nk) * 4u + k] ^ t[k]);
@@ -362,13 +384,14 @@ int un_compact_aes_expand(uint8_t rk[240], const uint8_t *key, unsigned keybits)
     return (int)nr;
 }
 
+#ifndef UN_COMPACT_CRYPTO_XTENSA_ASM
 void un_compact_aes_encrypt_block(const uint8_t rk[240], int nr,
                                   const uint8_t input[16], uint8_t output[16]) {
     uint8_t s[16];
     memcpy(s, input, 16u);
     un_aes_add_rk(s, rk);
     for (int round = 1; round <= nr; round++) {
-        for (unsigned i = 0; i < 16u; i++) s[i] = k_aes_sbox[s[i]];
+        for (unsigned i = 0; i < 16u; i++) s[i] = un_k_aes_sbox[s[i]];
         uint8_t t;
         t = s[1]; s[1] = s[5]; s[5] = s[9]; s[9] = s[13]; s[13] = t;
         t = s[2]; s[2] = s[10]; s[10] = t; t = s[6]; s[6] = s[14]; s[14] = t;
@@ -389,7 +412,7 @@ void un_compact_aes_decrypt_block(const uint8_t rk[240], int nr,
         t = s[13]; s[13] = s[9]; s[9] = s[5]; s[5] = s[1]; s[1] = t;
         t = s[2]; s[2] = s[10]; s[10] = t; t = s[6]; s[6] = s[14]; s[14] = t;
         t = s[3]; s[3] = s[7]; s[7] = s[11]; s[11] = s[15]; s[15] = t;
-        for (unsigned i = 0; i < 16u; i++) s[i] = k_aes_rsbox[s[i]];
+        for (unsigned i = 0; i < 16u; i++) s[i] = un_k_aes_rsbox[s[i]];
         un_aes_add_rk(s, rk + (size_t)round * 16u);
         if (round > 0) {
             /* InvMixColumns(x) == MixColumns(x ^ {u, v, u, v}) where
@@ -407,6 +430,7 @@ void un_compact_aes_decrypt_block(const uint8_t rk[240], int nr,
     }
     memcpy(output, s, 16u);
 }
+#endif /* !UN_COMPACT_CRYPTO_XTENSA_ASM */
 
 int un_compact_aes_cbc(const uint8_t rk[240], int nr, int encrypt,
                        size_t length, uint8_t iv[16],

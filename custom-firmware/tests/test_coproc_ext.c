@@ -753,7 +753,7 @@ static void test_huc6280(void) {
     memset(&ext, 0, sizeof(ext));
     ext.slot_ptr_cb = hk_slot; ext.vm_step_cb = hk_vm;
     ext.io_mode = COPROC_IO_HOOK_VM; ext.io_lo = 0u; ext.io_hi = 0x1FFFu;
-    coproc_cpu_bus_t bus = { mem, 65535u, &pg, NULL, NULL, NULL, NULL, &ext };
+    coproc_cpu_bus_t bus = { mem, 65535u, &pg, NULL, NULL, NULL, NULL, &ext, 0u, 0u };
     for (size_t i = 0; i <= sizeof(t) / sizeof(t[0]); i++) {
         memset(mem, 0, sizeof(mem));
         mem[0x2010] = 0xC3; mem[0x2011] = 0x30; mem[0x3010] = 0x0F; mem[0x30C3] = 0x77;

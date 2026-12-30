@@ -25,7 +25,7 @@ for folder in ('src','include'):
         rel=str(f.relative_to(source))
         if f.suffix in ('.c','.h') and rel not in esp_only and rel in snapshot['files']:
             snapshot['files'][rel]=''
-for extra in ('include/uzenet_coproc.h','src/uzenet_coproc.c','src/uzenet_coproc_cpu.c',
+for extra in ('include/uzenet_coproc.h','include/uzenet_coproc_timing.h','src/uzenet_coproc.c','src/uzenet_coproc_cpu.c',
               'include/un_room_core.h','src/un_room_core.c',
               'include/un_mux_core.h','src/un_mux_core.c',
               'include/un_voice_core.h','src/un_voice_core.c',
