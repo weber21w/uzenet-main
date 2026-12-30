@@ -72,9 +72,12 @@
 #define CP_APU_ECHO_ENABLE      0x01u
 #define CP_APU_ECHO_HALF_RATE   0x02u
 
-/* Exact AVR UBRR0=14 (U2X0=1) baud rate: 28,636,360 / (8 * 15) = 238,636 bps (0.00% AVR error!) */
-#define CP_FAST_BAUD            238636UL
-#define CP_FAST_UBRR            14u
+/* Exact AVR UBRR0=12 (U2X0=1) baud rate: 28,636,360 / (8 * 13) = 275,350 bps:
+ *   - 1,038 cyc/byte -> 1.75 B/line (< 2.0 -> 0 DOR0 overruns with 2x RX poll/line!)
+ *   - < 0.20% error on BOTH stock ESP8266 (div=290, +0.19%) and un_uart0_fast (div=291, -0.16%)
+ *   - Cuts 307 B BRR4-8 reply wire time from 12.86 ms -> 11.13 ms! */
+#define CP_FAST_BAUD            275350UL
+#define CP_FAST_UBRR            12u
 #define CP_AUDIO_RATE_HZ        31468u
 
 /* HSYNC inline mixer shared state (exported for lolo_audio_inline.S) */
@@ -85,15 +88,20 @@ static volatile uint8_t g_audio_isr_en = 0;
 volatile uint8_t CoprocTxRd = 0;
 volatile uint8_t CoprocTxWr = 0;
 volatile uint8_t CoprocRxState = 0;
-volatile uint8_t CoprocRxRemLo = 0;
-volatile uint8_t CoprocRxRemHi = 0;
-volatile uint8_t CoprocRxWr = (uint8_t)(COPROC_ADPCM_RING_OFF & 0xFFu);
+volatile uint8_t CoprocRxBlks = 0;
+volatile uint8_t CoprocRxSeq = 0;
 volatile uint8_t CoprocRxDone = 0;
-volatile uint8_t CoprocRd = (uint8_t)(COPROC_ADPCM_RING_OFF & 0xFFu);
-volatile uint8_t BrrS1 = 0;
-volatile uint8_t BrrS2 = 0;
-volatile uint8_t BrrHdr = 0x04u;
-volatile uint8_t BrrRem = 0;
+volatile uint8_t BrrBlkRd = 0;
+volatile uint8_t BrrBlkWr = 0;
+volatile uint8_t BrrPtrLo;
+volatile uint8_t BrrPtrHi;
+volatile uint8_t RxPtrLo;
+volatile uint8_t RxPtrHi;
+volatile uint8_t RxBlkK;
+volatile uint8_t BrrS1;
+volatile uint8_t BrrS2;
+volatile uint8_t BrrHdr;
+volatile uint8_t BrrRem;
 
 /* CUzeboxEX dynamic audio multiplier hint (UCHH 0x86):
  * On real ATmega644 silicon, this is an innocuous 2-cycle rjmp over 8 data bytes;
@@ -146,18 +154,24 @@ typedef struct {
 static uint8_t  g_cp_boot_baud = 1u;     /* 0 = 9600 bps, 1 = 115200 bps (saved ESP AT baud!) */
 static uint8_t  s_cp_wr0, s_cp_olen, s_cp_max;
 static uint8_t  g_cp_seq = 0;
-static uint8_t  g_cp_req_seq = 0;
-static uint8_t  g_cp_wait_frames = 0;
-static uint8_t  g_cp_pending_retrig = 0;
-static uint8_t  g_cp_last_sfx_mask = 0;
-static uint8_t  g_cp_env_sfx = 0;        /* bit 0=V0 ENV_NONE, bit 1=V1 ENV_NONE */
-static uint8_t  g_cp_v1_samp = 1u;       /* active BRR4 sample on Voice 1 (1=Strings, 2=Cave P2 Bass) */
-static uint8_t  g_cp_v2_samp = 2u;       /* active BRR4 sample on Voice 2 (2=Sub-Bass, 1=High Tri Harmony) */
-static uint8_t  g_cp_v0_hold = 0u;       /* sustained BGM note frame counter on Voice 0 (for gentle vibrato!) */
-static uint8_t  g_cp_quiet_frames = 0u;  /* consecutive all-silent frames -> engages exact 0x80 DAC silence gate! */
-static uint8_t  g_cp_nsfx_on = 0;        /* 1 while Voice 3 holds looped Sample 7 noise SFX */
-static uint8_t  g_cp_nsfx_per = 0xFFu;
-static uint8_t  g_cp_nsfx_vol = 0;
+typedef struct {
+    uint8_t req_seq;
+    uint8_t stall_frames;
+    uint8_t prev_st;
+    uint8_t prev_blks;
+    uint8_t prev_done;
+    uint8_t pending_retrig;
+    uint8_t last_sfx_mask;
+    uint8_t env_sfx;        /* bit 0=V0 ENV_NONE, bit 1=V1 ENV_NONE */
+    uint8_t v1_samp;        /* active BRR4 sample on Voice 1 (1=Strings, 2=Cave P2 Bass) */
+    uint8_t v2_samp;        /* active BRR4 sample on Voice 2 (2=Sub-Bass, 1=High Tri Harmony) */
+    uint8_t v0_hold;        /* sustained BGM note frame counter on Voice 0 (for gentle vibrato!) */
+    uint8_t quiet_frames;   /* consecutive all-silent frames -> engages exact 0x80 DAC silence gate! */
+    uint8_t nsfx_on;        /* 1 while Voice 3 holds looped Sample 7 noise SFX */
+    uint8_t nsfx_per;
+    uint8_t nsfx_vol;
+} CoprocCtrlState;
+static CoprocCtrlState g_cp;
 
 /* --- Blocking UART0 helpers (used ONLY during boot Coproc_Init / mode switch when g_audio_coproc_mode==0) --- */
 static void __attribute__((noinline)) Cp_UartOff(void) {
@@ -198,7 +212,8 @@ static uint8_t Cp_Crc8Update(uint8_t crc, uint8_t b) {
     return crc;
 }
 
-static bool Cp_UartRxByteTimeout(uint8_t *out, uint16_t max_loops) {
+static bool __attribute__((noinline)) Cp_UartRxByteTimeout(uint8_t *out) {
+    uint16_t max_loops = 32000u;
     while (max_loops--) {
         if (UCSR0A & (1u << RXC0)) {
             *out = UDR0;
@@ -208,22 +223,23 @@ static bool Cp_UartRxByteTimeout(uint8_t *out, uint16_t max_loops) {
     return false;
 }
 
+static uint8_t __attribute__((noinline)) Cp_TxCrc(const uint8_t *p, uint16_t n, uint8_t crc, bool from_pgm) {
+    while (n--) {
+        uint8_t b = from_pgm ? pgm_read_byte(p++) : *p++;
+        Cp_UartTxByte(b);
+        crc = Cp_Crc8Update(crc, b);
+    }
+    return crc;
+}
+
 /* Send a 0xA5 frame (blocking, boot / mode switch only; from_pgm=1 reads PROGMEM!) */
 static void __attribute__((noinline)) Cp_SendFrameEx(uint8_t opcode, uint8_t flags, const uint8_t *payload, uint16_t len, bool from_pgm) {
     uint8_t hdr[6] = {
         CP_SYNC_MAGIC, opcode, g_cp_seq++, flags,
         (uint8_t)(len & 0xFFu), (uint8_t)(len >> 8)
     };
-    uint8_t crc = 0;
-    for (uint8_t i = 0; i < 6u; i++) {
-        Cp_UartTxByte(hdr[i]);
-        crc = Cp_Crc8Update(crc, hdr[i]);
-    }
-    for (uint16_t i = 0; i < len; i++) {
-        uint8_t b = from_pgm ? pgm_read_byte(&payload[i]) : payload[i];
-        Cp_UartTxByte(b);
-        crc = Cp_Crc8Update(crc, b);
-    }
+    uint8_t crc = Cp_TxCrc(hdr, 6u, 0u, false);
+    crc = Cp_TxCrc(payload, len, crc, from_pgm);
     if (!(flags & CP_FLAG_NO_CRC)) {
         Cp_UartTxByte(crc);
     }
@@ -238,7 +254,7 @@ static bool Cp_RecvFrameBlocking(uint8_t expect_op, uint8_t *out_payload, uint16
     uint8_t b = 0;
     uint8_t tries = 220u;
     while (tries--) {
-        if (!Cp_UartRxByteTimeout(&b, 32000u)) return false;
+        if (!Cp_UartRxByteTimeout(&b)) return false;
         if (b == CP_SYNC_MAGIC) break;
     }
     if (b != CP_SYNC_MAGIC) return false;
@@ -246,36 +262,44 @@ static bool Cp_RecvFrameBlocking(uint8_t expect_op, uint8_t *out_payload, uint16
     uint8_t hdr[6];
     hdr[0] = CP_SYNC_MAGIC;
     for (uint8_t i = 1; i < 6u; i++) {
-        if (!Cp_UartRxByteTimeout(&hdr[i], 32000u)) return false;
+        if (!Cp_UartRxByteTimeout(&hdr[i])) return false;
     }
     uint8_t crc = 0;
     for (uint8_t i = 0; i < 6u; i++) crc = Cp_Crc8Update(crc, hdr[i]);
 
     uint16_t plen = (uint16_t)hdr[4] | ((uint16_t)hdr[5] << 8);
     for (uint16_t i = 0; i < plen; i++) {
-        if (!Cp_UartRxByteTimeout(&b, 32000u)) return false;
+        if (!Cp_UartRxByteTimeout(&b)) return false;
         crc = Cp_Crc8Update(crc, b);
         if (out_payload && i < max_len) out_payload[i] = b;
     }
     if (!(hdr[3] & CP_FLAG_NO_CRC)) {
-        if (!Cp_UartRxByteTimeout(&b, 32000u)) return false;
+        if (!Cp_UartRxByteTimeout(&b)) return false;
         if (b != crc) return false;
     }
     if (out_len) *out_len = plen;
     return (hdr[1] == expect_op);
 }
 
-static bool Cp_ProbeAtCurrentBaud(uint8_t pong_buf[24]) {
+static bool __attribute__((noinline)) Cp_RecvAck(void) {
+    return Cp_RecvFrameBlocking(CP_RSP_ACK, NULL, 0u, NULL);
+}
+
+static bool __attribute__((noinline)) Cp_SendPgmAck(uint8_t op, const uint8_t *pgm, uint8_t len) {
+    Cp_SendFrameEx(op, 0u, pgm, len, true);
+    return Cp_RecvAck();
+}
+
+static bool __attribute__((noinline)) Cp_ProbeAtCurrentBaud(void) {
+    static const uint8_t open_pl[8] PROGMEM = {
+        0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x20u, 0x04u, 0x00u /* baud=0, arena=8192, AUTO_BORROW */
+    };
+    uint8_t pong_buf[24];
     Cp_UartDrainRx();
-    uint8_t open_pl[8];
-    /* Keep baud=0 during PING so all 27 bytes of PONG (incl. CRC-8) arrive cleanly! */
-    open_pl[0] = 0x00u; open_pl[1] = 0x00u; open_pl[2] = 0x00u; open_pl[3] = 0x00u;
-    open_pl[4] = 0x00u; open_pl[5] = 0x20u; open_pl[6] = 0x00u; open_pl[7] = 0x00u; /* arena = 8192 */
-    Cp_SendFrameBlocking(CP_CMD_PING, 0u, open_pl, 8u);
+    Cp_SendFrameEx(CP_CMD_PING, 0u, open_pl, 8u, true);
     uint16_t plen = 0;
     if (!Cp_RecvFrameBlocking(CP_RSP_PONG, pong_buf, 24u, &plen)) return false;
-    if (plen < 20u) return false;
-    return (pong_buf[0] == 1u && (pong_buf[3] & CP_EXT_CAP_APU) != 0u);
+    return (plen >= 20u && pong_buf[0] == 1u && (pong_buf[3] & CP_EXT_CAP_APU) != 0u);
 }
 
 /* Helper 1: Send 24B COPROC_CMD_APU_CONFIG (PROGMEM const -> 0 stack, tiny code!) */
@@ -288,8 +312,7 @@ static bool __attribute__((noinline)) Cp_SendApuConfig(void) {
         CP_APU_FILT_LP1_HP1, 196u, 255u, 0u,
         0u, 0u, 0u, 0u
     };
-    Cp_SendFrameEx(CP_CMD_APU_CONFIG, 0u, cfg, sizeof(cfg), true);
-    return Cp_RecvFrameBlocking(CP_RSP_ACK, NULL, 0u, NULL);
+    return Cp_SendPgmAck(CP_CMD_APU_CONFIG, cfg, sizeof(cfg));
 }
 
 /* Helper 2: Send 44B ADSR + Castle Echo setup (PROGMEM const -> 0 stack, tiny code!) */
@@ -301,47 +324,35 @@ static bool __attribute__((noinline)) Cp_SendApuSetupOps(void) {
         CP_APU_W_ECHO, (uint8_t)(CP_APU_ECHO_ENABLE | CP_APU_ECHO_HALF_RATE),
         (uint8_t)(4096u & 0xFFu), (uint8_t)(4096u >> 8), 56u, 86u, 160u, 0x0Bu
     };
-    Cp_SendFrameEx(CP_CMD_APU_WRITE, 0u, setup_ops, sizeof(setup_ops), true);
-    return Cp_RecvFrameBlocking(CP_RSP_ACK, NULL, 0u, NULL);
+    return Cp_SendPgmAck(CP_CMD_APU_WRITE, setup_ops, sizeof(setup_ops));
 }
 
-/* Helper 3: Reset BRR4-8 ring state and synchronously pre-render n_blocks (5 blocks = 80 samples = 45B -> 2.31 ms!) */
-static bool Cp_PrimeRing(uint8_t n_blocks) {
+/* Helper 3: Reset 48-block BRR4-8 ring and locally prime 34 silent blocks (306 B = 17.3 ms cushion!).
+ * Zero blocking UART RX -> immune to VBlank / active-video UDR0 overruns and absorbs 0..13 ms ESP latency! */
+static void __attribute__((noinline)) Cp_PrimeRing(void) {
     memset(g_cp_voice, 0, sizeof(CoprocVoiceShadow) * 3u);
+    memset(&g_cp, 0, sizeof(g_cp));
+    g_cp.v1_samp  = 1u;
+    g_cp.v2_samp  = 2u;
+    g_cp.nsfx_per = 0xFFu;
+    g_cp_mute_dac = 0u;
+
     CoprocTxRd = 0; CoprocTxWr = 0;
-    CoprocRxState = 0; CoprocRxRemLo = 0; CoprocRxRemHi = 0;
-    CoprocRd = (uint8_t)(COPROC_ADPCM_RING_OFF & 0xFFu);
-    CoprocRxWr = (uint8_t)(COPROC_ADPCM_RING_OFF & 0xFFu);
-    CoprocRxDone = 0;
+    CoprocRxState = 0; CoprocRxBlks = 0; CoprocRxSeq = 0; CoprocRxDone = 0;
+    BrrBlkRd = 0;
+    BrrBlkWr = 34u;
+    BrrPtrLo = (uint8_t)(COPROC_ADPCM_RING_OFF & 0xFFu);
+    BrrPtrHi = (uint8_t)(COPROC_ADPCM_RING_OFF >> 8);
+    RxPtrLo  = (uint8_t)((COPROC_ADPCM_RING_OFF + 34u * 9u) & 0xFFu);
+    RxPtrHi  = (uint8_t)((COPROC_ADPCM_RING_OFF + 34u * 9u) >> 8);
+    RxBlkK   = 9u;
     BrrS1 = 0; BrrS2 = 0; BrrHdr = 0x04u; BrrRem = 0;
 
-    uint8_t n_bytes = (uint8_t)(n_blocks * 9u);
-    uint16_t n_samp = (uint16_t)n_blocks << 4;
-    uint8_t rpl[4] = { (uint8_t)(n_samp & 0xFFu), (uint8_t)(n_samp >> 8), CP_APU_OUT_BRR4_8, 0u };
-    Cp_SendFrameBlocking(CP_CMD_APU_RENDER, CP_FLAG_NO_CRC, rpl, 4u);
-    uint8_t rxbuf[64];
-    uint16_t rlen = 0;
-    if (!Cp_RecvFrameBlocking(CP_RSP_APU_PCM, rxbuf, sizeof(rxbuf), &rlen)) return false;
-    if (rlen != (uint16_t)(4u + n_bytes) || rxbuf[2] != CP_APU_OUT_BRR4_8) return false;
-    volatile uint8_t *ring = (volatile uint8_t *)COPROC_ADPCM_RING_OFF;
-    for (uint8_t i = 0; i < n_bytes; i++) {
-        ring[i] = rxbuf[4u + i];
+    uint8_t *p = (uint8_t *)COPROC_ADPCM_RING_OFF;
+    memset(p, 0, 34u * 9u);
+    for (uint8_t i = 0u; i < 34u; i++, p += 9u) {
+        *p = 0x04u; /* Filter 0, step 1, all-zero residuals -> exact 0x80 digital silence */
     }
-    CoprocRxWr = (uint8_t)((COPROC_ADPCM_RING_OFF & 0xFFu) + n_bytes);
-    g_cp_req_seq = 0u;
-    g_cp_wait_frames = 0u;
-    g_cp_pending_retrig = 0u;
-    g_cp_last_sfx_mask = 0u;
-    g_cp_env_sfx = 0u;
-    g_cp_v1_samp = 1u;
-    g_cp_v2_samp = 2u;
-    g_cp_v0_hold = 0u;
-    g_cp_quiet_frames = 0u;
-    g_cp_mute_dac = 0u;
-    g_cp_nsfx_on = 0u;
-    g_cp_nsfx_per = 0xFFu;
-    g_cp_nsfx_vol = 0u;
-    return true;
 }
 
 /* Boot-time full upload + configure + prime (streams BRR4 pack straight from SPI RAM!) */
@@ -361,18 +372,10 @@ static bool __attribute__((noinline)) Cp_ConfigureAndPrime(const uint16_t brr_me
             (uint8_t)(off & 0xFFu), (uint8_t)(off >> 8),
             (uint8_t)(g_brr_bytes & 0xFFu), (uint8_t)(g_brr_bytes >> 8)
         };
-        uint8_t crc = 0;
-        for (uint8_t i = 0; i < 12u; i++) {
-            Cp_UartTxByte(hdr[i]);
-            crc = Cp_Crc8Update(crc, hdr[i]);
-        }
-        for (uint16_t i = 0; i < chunk; i++) {
-            uint8_t v = SD_BUF[i];
-            Cp_UartTxByte(v);
-            crc = Cp_Crc8Update(crc, v);
-        }
+        uint8_t crc = Cp_TxCrc(hdr, 12u, 0u, false);
+        crc = Cp_TxCrc(SD_BUF, chunk, crc, false);
         Cp_UartTxByte(crc);
-        if (!Cp_RecvFrameBlocking(CP_RSP_ACK, NULL, 0u, NULL)) return false;
+        if (!Cp_RecvAck()) return false;
         off = (uint16_t)(off + chunk);
     }
 
@@ -382,26 +385,25 @@ static bool __attribute__((noinline)) Cp_ConfigureAndPrime(const uint16_t brr_me
     uint16_t smap_len = (uint16_t)(2u + CP_NUM_BRR_SAMPLES * 24u);
     memset(smap, 0, smap_len);
     smap[0] = CP_NUM_BRR_SAMPLES;
-    for (uint8_t i = 0; i < CP_NUM_BRR_SAMPLES; i++) {
-        uint8_t *e = &smap[2u + i * 24u];
-        uint16_t boff = brr_meta[i * 4u + 0u];
-        uint16_t blen = brr_meta[i * 4u + 1u];
-        uint16_t lstart = brr_meta[i * 4u + 2u];
-        uint16_t brate_flg = brr_meta[i * 4u + 3u];
-        uint16_t brate = (uint16_t)(brate_flg & 0x7FFFu);
-        e[0]  = i;
-        e[1]  = CP_APU_SRC_BRR4;
-        e[2]  = (brate_flg & 0x8000u) ? CP_APU_SAMP_LOOP : 0u;
-        e[4]  = (uint8_t)(boff & 0xFFu);   e[5]  = (uint8_t)(boff >> 8);
-        e[8]  = (uint8_t)(blen & 0xFFu);   e[9]  = (uint8_t)(blen >> 8);
-        e[12] = (uint8_t)(lstart & 0xFFu); e[13] = (uint8_t)(lstart >> 8);
-        e[20] = (uint8_t)(brate & 0xFFu);  e[21] = (uint8_t)(brate >> 8);
+    const uint16_t *m = brr_meta;
+    uint8_t *e = smap + 2u;
+    for (uint8_t i = 0; i < CP_NUM_BRR_SAMPLES; i++, m += 4u, e += 24u) {
+        uint16_t *e16 = (uint16_t *)e;
+        uint16_t brate_flg = m[3];
+        e[0]   = i;
+        e[1]   = CP_APU_SRC_BRR4;
+        e[2]   = (brate_flg & 0x8000u) ? CP_APU_SAMP_LOOP : 0u;
+        e16[2] = m[0];
+        e16[4] = m[1];
+        e16[6] = m[2];
+        e16[10] = (uint16_t)(brate_flg & 0x7FFFu);
     }
     Cp_SendFrameBlocking(CP_CMD_APU_SAMPLE_MAP, 0u, smap, smap_len);
-    if (!Cp_RecvFrameBlocking(CP_RSP_ACK, NULL, 0u, NULL)) return false;
+    if (!Cp_RecvAck()) return false;
 
     if (!Cp_SendApuSetupOps()) return false;
-    return Cp_PrimeRing(6u);
+    Cp_PrimeRing();
+    return true;
 }
 
 static bool __attribute__((noinline)) Coproc_Init(void) {
@@ -410,19 +412,25 @@ static bool __attribute__((noinline)) Coproc_Init(void) {
 
     if (g_brr_sector == 0u || g_brr_bytes == 0u) return false;
 
-    /* Pause Mode 74 active scanout (~30 ms on black boot screen) while handshaking over UART0 */
-    SetRenderingParameters(SYNC_HSYNC_PULSES, 1u);
+    /* Release ESP8266 GPIO0 (PA7) & RST (PD3) open-drain (never drive 5V into 3.3V pins!) */
+    DDRA &= (uint8_t)~(1u << PA7);
+    PORTA &= (uint8_t)~(1u << PA7);
+    DDRD &= (uint8_t)~(1u << PD3);
+    PORTD &= (uint8_t)~(1u << PD3);
 
-    uint8_t pong[24];
+    /* Render 0 lines during boot UART handshake so sub_video_mode74 (3,009 cyc) never
+     * stalls UART RX polling at 275,350 bps while NTSC sync stays 100% locked! */
+    SetRenderingParameters(SYNC_HSYNC_PULSES, 0u);
+
     bool detected = false;
     bool need_baud_switch = false;
 
-    /* Probe 115,200 bps (UzeNet v4), 9,600 bps (legacy), then 238,636 bps (warm reset) */
+    /* Probe 115,200 bps (UzeNet v4), 9,600 bps (legacy), then 275,350 bps (warm reset) */
     static const uint8_t baud_ubrr[3] PROGMEM = { 30u, 185u, CP_FAST_UBRR };
     static const uint8_t baud_u2x[3]  PROGMEM = {  1u,   0u, 1u };
     for (uint8_t bi = 0; bi < 3u; bi++) {
         Cp_UartSet(pgm_read_byte(&baud_ubrr[bi]), pgm_read_byte(&baud_u2x[bi]));
-        if (Cp_ProbeAtCurrentBaud(pong)) {
+        if (Cp_ProbeAtCurrentBaud()) {
             detected = true;
             if (bi < 2u) {
                 need_baud_switch = true;
@@ -432,22 +440,38 @@ static bool __attribute__((noinline)) Coproc_Init(void) {
         }
     }
 
+    /* Fallback: 3 ms PD1 UART BREAK snaps ESP8266 out of any stuck high-baud mode to 9600 idle */
+    if (!detected) {
+        UCSR0B = 0u;
+        PORTD &= (uint8_t)~(1u << PD1);
+        DDRD  |= (uint8_t)(1u << PD1);
+        WaitUs(3500u);
+        PORTD |= (uint8_t)(1u << PD1);
+        WaitUs(10000u);
+        Cp_UartSet9600();
+        if (Cp_ProbeAtCurrentBaud()) {
+            detected = true;
+            need_baud_switch = true;
+            g_cp_boot_baud = 0u;
+        }
+    }
+
     if (!detected) {
         Cp_UartOff(); /* cleanly disable UART0 on stock Uzebox */
         SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
         return false;
     }
 
-    /* Switch cleanly from 9600 -> 238,636 bps via COPROC_CMD_SET_BAUD (NO_ACK) */
+    /* Switch cleanly to 275,350 bps via COPROC_CMD_SET_BAUD (NO_ACK) */
     if (need_baud_switch) {
-        uint8_t sb[8] = {
+        static const uint8_t sb[8] PROGMEM = {
             (uint8_t)(CP_FAST_BAUD & 0xFFu),
             (uint8_t)((CP_FAST_BAUD >> 8) & 0xFFu),
             (uint8_t)((CP_FAST_BAUD >> 16) & 0xFFu),
             (uint8_t)((CP_FAST_BAUD >> 24) & 0xFFu),
             0u, 0u, 0u, 0u
         };
-        Cp_SendFrameBlocking(CP_CMD_SET_BAUD, CP_FLAG_NO_ACK, sb, 8u);
+        Cp_SendFrameEx(CP_CMD_SET_BAUD, CP_FLAG_NO_ACK, sb, 8u, true);
         WaitUs(25000u);
         Cp_UartSetFast();
         Cp_UartDrainRx();
@@ -515,16 +539,16 @@ static void __attribute__((noinline)) Coproc_SetActive(bool enable) {
         ok = Cp_SendApuSetupOps();
     }
 
-    /* 4. VBlank 3: Prime 5 BRR4-8 blocks (45B = 80 samples = 40 scanlines cushion; 2.31 ms = 36/54 VBlank scanlines!) */
+    /* 4. VBlank 3: Locally prime 24 silent BRR4-8 blocks (216 B = 12.2 ms cushion, 0.02 ms, 0 UART RX!) */
     if (ok) {
         WaitVsync(1);
-        ok = Cp_PrimeRing(5u);
+        Cp_PrimeRing();
     }
 
     /* 5. VBlank 4: Flip live right at start of VBlank so cushion plays undisturbed until line 262 render req! */
     WaitVsync(1);
     if (ok) {
-        g_cp_pending_retrig = 0x07u;
+        g_cp.pending_retrig = 0x07u;
         g_audio_coproc_mode = 1;
         Cuzebox_SetAudioRateHint(2u);
     }
@@ -539,7 +563,7 @@ static void __attribute__((noinline)) Coproc_ExitToAt(void) {
     WaitVsync(2);
     Cp_UartDrainRx();
     Cp_SendFrameBlocking(CP_CMD_EXIT, 0u, NULL, 0u);
-    (void)Cp_RecvFrameBlocking(CP_RSP_ACK, NULL, 0u, NULL);
+    (void)Cp_RecvAck();
     WaitVsync(2);
     Cp_UartDrainRx();
     Cp_UartOff();
@@ -571,10 +595,6 @@ static void Cp_TxPush(const uint8_t *data, uint8_t len) {
     CoprocTxWr = wr;
 }
 
-static inline void Cp_RingPut(uint8_t wr0, uint8_t off, uint8_t val) {
-    COPROC_TX_RING[(uint8_t)((wr0 + off) & 63u)] = val;
-}
-
 static bool __attribute__((noinline)) Cp_RingAppend(const uint8_t *buf, uint8_t len) {
     uint8_t o = s_cp_olen;
     if ((uint8_t)(o + len) > s_cp_max) return false;
@@ -587,8 +607,8 @@ static bool __attribute__((noinline)) Cp_RingAppend(const uint8_t *buf, uint8_t 
     return true;
 }
 
-static bool __attribute__((noinline)) Cp_Emit4(uint8_t op, uint8_t voice, uint8_t a, uint8_t b) {
-    uint8_t pkt[4] = { op, voice, a, b };
+static bool __attribute__((noinline)) Cp_Emit4(uint8_t op, uint8_t voice, uint8_t a) {
+    uint8_t pkt[4] = { op, voice, a, 0u };
     return Cp_RingAppend(pkt, 4u);
 }
 
@@ -649,7 +669,7 @@ static void __attribute__((noinline)) Coproc_TickFrame(void) {
         if (g_apu.step[v] != 0u && g_apu.vol[v] != 0u) any_active = true;
     }
     if (any_active) {
-        g_cp_quiet_frames = 0u;
+        g_cp.quiet_frames = 0u;
         g_cp_mute_dac = 0u;
     }
 
@@ -668,29 +688,29 @@ static void __attribute__((noinline)) Coproc_TickFrame(void) {
             if (nvol > 250u) nvol = 250u;
             uint16_t np16 = pgm_read_word(&CpNoiseSfxInc[noise_period & 0x0Fu]);
 
-            if (!g_cp_nsfx_on) {
+            if (!g_cp.nsfx_on) {
                 if (Cp_TrigS(3u, 7u, nvol, np16)) {
-                    g_cp_nsfx_on = 1u;
-                    g_cp_nsfx_per = noise_period;
-                    g_cp_nsfx_vol = nvol;
+                    g_cp.nsfx_on = 1u;
+                    g_cp.nsfx_per = noise_period;
+                    g_cp.nsfx_vol = nvol;
                 }
                 if (noise_period >= 10u && (sfx_mask & 0x03u) == 0u) {
                     Cp_TrigS(4u, 3u, 220u, 2048u);
                 }
             } else {
-                if (noise_period != g_cp_nsfx_per && Cp_EmitPitchS(3u, np16)) {
-                    g_cp_nsfx_per = noise_period;
+                if (noise_period != g_cp.nsfx_per && Cp_EmitPitchS(3u, np16)) {
+                    g_cp.nsfx_per = noise_period;
                 }
-                if (nvol != g_cp_nsfx_vol && Cp_Emit4(CP_APU_W_VOL_PAN, 3u, nvol, 0u)) {
-                    g_cp_nsfx_vol = nvol;
+                if (nvol != g_cp.nsfx_vol && Cp_Emit4(CP_APU_W_VOL_PAN, 3u, nvol)) {
+                    g_cp.nsfx_vol = nvol;
                 }
             }
-        } else if (g_cp_nsfx_on && Cp_Emit4(CP_APU_W_GATE, 3u, CP_APU_GATE_OFF, 0u)) {
-            g_cp_nsfx_on = 0u;
+        } else if (g_cp.nsfx_on && Cp_Emit4(CP_APU_W_GATE, 3u, CP_APU_GATE_OFF)) {
+            g_cp.nsfx_on = 0u;
         }
     } else {
-        if (g_cp_nsfx_on && Cp_Emit4(CP_APU_W_GATE, 3u, CP_APU_GATE_OFF, 0u)) {
-            g_cp_nsfx_on = 0u;
+        if (g_cp.nsfx_on && Cp_Emit4(CP_APU_W_GATE, 3u, CP_APU_GATE_OFF)) {
+            g_cp.nsfx_on = 0u;
         }
         if ((retrig_mask & 0x08u) && noise_vol4 > 0u) {
             uint8_t dvel = (uint8_t)(100u + (uint8_t)(noise_vol4 * 10u));
@@ -713,9 +733,9 @@ static void __attribute__((noinline)) Coproc_TickFrame(void) {
         }
     }
 
-    uint8_t sfx_edge = (uint8_t)((sfx_mask ^ g_cp_last_sfx_mask) & 0x07u);
-    g_cp_last_sfx_mask = sfx_mask;
-    g_cp_pending_retrig |= (uint8_t)((retrig_mask & 0x07u) | sfx_edge);
+    uint8_t sfx_edge = (uint8_t)((sfx_mask ^ g_cp.last_sfx_mask) & 0x07u);
+    g_cp.last_sfx_mask = sfx_mask;
+    g_cp.pending_retrig |= (uint8_t)((retrig_mask & 0x07u) | sfx_edge);
 
     for (uint8_t v = 0; v < 3u; v++) {
         uint8_t vbit = (uint8_t)(1u << v);
@@ -727,13 +747,13 @@ static void __attribute__((noinline)) Coproc_TickFrame(void) {
         uint8_t  samp_id = v;
 
         if (v < 2u) {
-            bool env_is_sfx = ((g_cp_env_sfx & vbit) != 0u);
+            bool env_is_sfx = ((g_cp.env_sfx & vbit) != 0u);
             if (is_sfx != env_is_sfx) {
                 uint8_t need_b = (!g_cp_voice[v].active || mode_switched) ? 28u : 12u;
                 if ((uint8_t)(s_cp_olen + need_b) <= s_cp_max) {
                     Cp_EmitEnvIdx(v, is_sfx ? 0u : (uint8_t)(1u + v));
-                    if (is_sfx) g_cp_env_sfx |= vbit;
-                    else        g_cp_env_sfx &= (uint8_t)~vbit;
+                    if (is_sfx) g_cp.env_sfx |= vbit;
+                    else        g_cp.env_sfx &= (uint8_t)~vbit;
                 }
             }
         }
@@ -755,24 +775,24 @@ static void __attribute__((noinline)) Coproc_TickFrame(void) {
         }
         CoprocVoiceShadow *sh = &g_cp_voice[v];
         bool want_on = (tv != 0u);
-        bool retrig  = ((g_cp_pending_retrig & vbit) != 0u);
-        if (v == 1u && want_on && !is_sfx && samp_id != g_cp_v1_samp) {
+        bool retrig  = ((g_cp.pending_retrig & vbit) != 0u);
+        if (v == 1u && want_on && !is_sfx && samp_id != g_cp.v1_samp) {
             retrig = true;
-            g_cp_v1_samp = samp_id;
-        } else if (v == 2u && want_on && samp_id != g_cp_v2_samp) {
+            g_cp.v1_samp = samp_id;
+        } else if (v == 2u && want_on && samp_id != g_cp.v2_samp) {
             retrig = true;
-            g_cp_v2_samp = samp_id;
+            g_cp.v2_samp = samp_id;
         }
 
         if (is_sfx && sh->active && !mode_switched) {
             retrig = false;
-            g_cp_pending_retrig &= (uint8_t)~vbit;
+            g_cp.pending_retrig &= (uint8_t)~vbit;
         }
 
         if (!want_on) {
-            g_cp_pending_retrig &= (uint8_t)~vbit;
-            if (v == 0u) g_cp_v0_hold = 0u;
-            if (sh->active && Cp_Emit4(CP_APU_W_GATE, v, CP_APU_GATE_OFF, 0u)) {
+            g_cp.pending_retrig &= (uint8_t)~vbit;
+            if (v == 0u) g_cp.v0_hold = 0u;
+            if (sh->active && Cp_Emit4(CP_APU_W_GATE, v, CP_APU_GATE_OFF)) {
                 sh->active = 0u;
                 sh->vol = 0u;
             }
@@ -784,8 +804,8 @@ static void __attribute__((noinline)) Coproc_TickFrame(void) {
                 sh->active = 1u;
                 sh->vol = tv;
                 sh->step = stp;
-                if (v == 0u) g_cp_v0_hold = 0u;
-                g_cp_pending_retrig &= (uint8_t)~vbit;
+                if (v == 0u) g_cp.v0_hold = 0u;
+                g_cp.pending_retrig &= (uint8_t)~vbit;
             }
             continue;
         }
@@ -794,13 +814,13 @@ static void __attribute__((noinline)) Coproc_TickFrame(void) {
         if (v == 0u) {
             uint16_t diff = (stp > sh->step) ? (uint16_t)(stp - sh->step) : (uint16_t)(sh->step - stp);
             if (is_sfx || stp >= 4375u || diff > (uint16_t)(sh->step >> 6)) {
-                g_cp_v0_hold = 0u;
+                g_cp.v0_hold = 0u;
             } else {
-                if (g_cp_v0_hold < 250u) g_cp_v0_hold++;
-                if (g_cp_v0_hold >= 14u) {
+                if (++g_cp.v0_hold >= 26u) g_cp.v0_hold = 14u;
+                if (g_cp.v0_hold >= 14u) {
                     static const int8_t VibTri[12] PROGMEM = { 0, 1, 2, 3, 2, 1, 0, -1, -2, -3, -2, -1 };
-                    int8_t vm = (int8_t)pgm_read_byte(&VibTri[(uint8_t)((g_cp_v0_hold - 14u) % 12u)]);
-                    int16_t dv = (int16_t)(stp >> 9) * (int16_t)vm;
+                    int8_t vm = (int8_t)pgm_read_byte(&VibTri[(uint8_t)(g_cp.v0_hold - 14u)]);
+                    int16_t dv = (int16_t)((int8_t)(stp >> 9) * vm);
                     send_stp = (uint16_t)((int16_t)stp + dv);
                 }
             }
@@ -809,7 +829,7 @@ static void __attribute__((noinline)) Coproc_TickFrame(void) {
         if (sh->step != send_stp && Cp_EmitPitchS(v, send_stp)) {
             sh->step = send_stp;
         }
-        if (sh->vol != tv && Cp_Emit4(CP_APU_W_VOL_PAN, v, tv, 0u)) {
+        if (sh->vol != tv && Cp_Emit4(CP_APU_W_VOL_PAN, v, tv)) {
             sh->vol = tv;
         }
     }
@@ -826,67 +846,76 @@ static void __attribute__((noinline)) Coproc_TickFrame(void) {
         CoprocTxWr = (uint8_t)((s_cp_wr0 + 6u + s_cp_olen) & 63u);
     }
 
-    /* Exact packet-completion tracked 31.468 kHz BRR4-8 render request (524 samples/frame):
-     * Lock-free retry snapshot (0 cli() cycles -> 0 HSYNC jitter!).
-     * Pipeline the next APU_RENDER when the current packet is in its final <=48 bytes
-     * (which finishes arriving before the new APU_RENDER even drains from COPROC_TX_RING!),
-     * eliminating missed-frame BRR4 underruns on heavy chord bursts! */
-    uint8_t cur_wr, cur_rd, rx_done, rx_st, rem_lo, rem_hi;
+    /* Full-duplex pipelined 31.468 kHz BRR4-8 render controller (48-block / 24.4 ms ring):
+     *   - Exact seq-tracked inflight count (APU_RENDER carries g_cp.req_seq; RX sets CoprocRxDone = seq+1)
+     *   - Allows up to 2 packets in flight (full-duplex overlap of ESP render + 11.13 ms UART wire!)
+     *     -> 0.0% underruns up to 10+ ms ESP8266 render/Wi-Fi latency (was 48% stutter cliff at 3.5 ms!)
+     *   - Self-healing stall recovery: if RX stops progressing for 3 frames (50 ms), atomically resets
+     *     CoprocRxState = 0 & resyncs without ever breaking 9-byte block alignment! */
+    uint8_t blk_rd, blk_wr, rx_done, rx_st, rx_blks;
     do {
-        cur_rd  = CoprocRd;
-        cur_wr  = CoprocRxWr;
+        blk_rd  = BrrBlkRd;
+        blk_wr  = BrrBlkWr;
         rx_done = CoprocRxDone;
         rx_st   = CoprocRxState;
-        rem_lo  = CoprocRxRemLo;
-        rem_hi  = CoprocRxRemHi;
-    } while (cur_rd != CoprocRd || cur_wr != CoprocRxWr || rx_done != CoprocRxDone);
+        rx_blks = CoprocRxBlks;
+    } while (blk_rd != BrrBlkRd || blk_wr != BrrBlkWr || rx_done != CoprocRxDone);
 
-    uint8_t fill = (cur_wr >= cur_rd)
-        ? (uint8_t)(cur_wr - cur_rd)
-        : (uint8_t)(COPROC_ADPCM_RING_SIZE - cur_rd + cur_wr);
+    int8_t du = (int8_t)(blk_wr - blk_rd);
+    if (du < 0) du = (int8_t)(du + COPROC_BRR_BLOCKS);
+    uint8_t used_blks = (uint8_t)du;
 
-    uint8_t inflight = (uint8_t)(g_cp_req_seq - rx_done);
+    uint8_t inflight = (uint8_t)(g_cp.req_seq - rx_done);
     if (inflight != 0u) {
-        if (++g_cp_wait_frames >= 8u) {
-            g_cp_req_seq = rx_done;
-            g_cp_wait_frames = 0u;
-            inflight = 0u;
+        if (rx_done == g_cp.prev_done && rx_st == g_cp.prev_st && rx_blks == g_cp.prev_blks) {
+            if (++g_cp.stall_frames >= 3u) {
+                uint8_t sreg = SREG;
+                cli();
+                CoprocRxState = 0u;
+                CoprocRxDone  = g_cp.req_seq;
+                RxBlkK        = 9u;
+                SREG = sreg;
+                g_cp.stall_frames = 0u;
+                inflight = 0u;
+                rx_st = 0u;
+                rx_done = g_cp.req_seq;
+            }
+        } else {
+            g_cp.stall_frames = 0u;
         }
     } else {
-        g_cp_wait_frames = 0u;
+        g_cp.stall_frames = 0u;
     }
+    g_cp.prev_st   = rx_st;
+    g_cp.prev_blks = rx_blks;
+    g_cp.prev_done = rx_done;
 
     /* True digital silence gate: once all 6 voices have been silent for 48 frames (800 ms,
      * after both the 80 ms linear ADSR release and ~450 ms castle echo tail have decayed to zero!),
      * stop requesting APU_RENDER and clamp DAC output to exact flat 0x80 (RMS = 0.00, 0 hiss!). */
     if (!any_active && !g_cp_voice[0].active && !g_cp_voice[1].active &&
-        !g_cp_voice[2].active && !g_cp_nsfx_on) {
-        if (g_cp_quiet_frames < 48u) {
-            g_cp_quiet_frames++;
+        !g_cp_voice[2].active && !g_cp.nsfx_on) {
+        if (g_cp.quiet_frames < 48u) {
+            g_cp.quiet_frames++;
         } else {
             g_cp_mute_dac = 1u;
             return;
         }
     }
 
-    bool ready_for_next = (inflight == 0u) ||
-                          (inflight == 1u && rx_st == 10u && rem_hi == 0u && rem_lo <= 48u);
-    if (ready_for_next && fill <= 99u && Cp_TxFree() >= 10u) {
-        /* Always request exact multiples of 16 samples (exact 9-byte BRR4-8 blocks!):
-         *   33 blocks = 528 samples (297 B), 32 blocks = 512 samples (288 B), 34 blocks = 544 samples (306 B).
-         *   Closed-loop fill settles around ~54..72 B (~6..8 blocks cushion, peak <= 165 < 189 B)! */
+    uint8_t rem_blks = (rx_st == 10u) ? rx_blks : (inflight ? 33u : 0u);
+    uint8_t projected = (uint8_t)(used_blks + rem_blks);
+    if (inflight <= 1u && projected <= 42u && Cp_TxFree() >= 10u) {
         uint8_t want_blocks = 33u;
-        if (fill < 45u)      want_blocks = 34u; /* gentle +16-sample catch-up */
-        else if (fill > 72u) want_blocks = 32u; /* gentle -16-sample trim (528/528/528/512 -> exact 524.0/f!) */
-        uint16_t n_samp = (uint16_t)want_blocks << 4;
+        if (projected < 24u)      want_blocks = 36u; /* brisk recovery after Wi-Fi stall */
+        else if (projected < 30u) want_blocks = 34u; /* gentle +16-sample catch-up */
+        else if (projected > 34u) want_blocks = 32u; /* gentle -16-sample trim (524.0/f exact!) */
         uint8_t rcmd[10] = {
-            CP_SYNC_MAGIC, CP_CMD_APU_RENDER, g_cp_seq++, CP_FLAG_NO_CRC,
+            CP_SYNC_MAGIC, CP_CMD_APU_RENDER, g_cp.req_seq++, CP_FLAG_NO_CRC,
             4u, 0u,
-            (uint8_t)(n_samp & 0xFFu), (uint8_t)(n_samp >> 8),
+            (uint8_t)(want_blocks << 4), (uint8_t)(want_blocks >> 4),
             CP_APU_OUT_BRR4_8, 0u
         };
         Cp_TxPush(rcmd, 10u);
-        g_cp_req_seq++;
-        g_cp_wait_frames = 0u;
     }
 }

@@ -13,6 +13,12 @@
 // ---------------------------------------------------------------------------
 static void StartStageMusic(void);
 static void KillPlayer(uint8_t pi, uint8_t reason);
+static void UpdatePlatesAndGates(bool redraw);
+static void ToggleRoomSwitch(void);
+
+static inline bool IsClosedGate(uint8_t t) {
+    return (t == T_GATE && !room.plates_active);
+}
 
 static uint8_t __attribute__((noinline)) AbsDiffU8(uint8_t a, uint8_t b) {
     return (a >= b) ? (uint8_t)(a - b) : (uint8_t)(b - a);
@@ -22,12 +28,20 @@ static uint8_t __attribute__((noinline)) GridAtHalf(uint8_t hx, uint8_t hy) {
     return room.grid[(uint8_t)((hy >> 1) * 11u + (hx >> 1))];
 }
 
-static inline bool BoxesOverlap16Fast(uint8_t ax, uint8_t ay, uint8_t bx, uint8_t by, uint8_t lim) {
+static bool __attribute__((noinline)) BoxesOverlap16Fast(uint8_t ax, uint8_t ay, uint8_t bx, uint8_t by, uint8_t lim) {
     return (AbsDiffU8(ax, bx) < lim) && (AbsDiffU8(ay, by) < lim);
 }
 
 static inline bool BoxesOverlap(uint8_t ax, uint8_t ay, uint8_t bx, uint8_t by, uint8_t margin) {
     return BoxesOverlap16Fast(ax, ay, bx, by, (uint8_t)(16u - margin));
+}
+
+static uint8_t __attribute__((noinline)) PadToDir(uint16_t pad) {
+    if (pad & BTN_UP)    return DIR_UP;
+    if (pad & BTN_DOWN)  return DIR_DOWN;
+    if (pad & BTN_LEFT)  return DIR_LEFT;
+    if (pad & BTN_RIGHT) return DIR_RIGHT;
+    return 0xFFu;
 }
 
 static void PlayerTargetXY(uint8_t pi, uint8_t *tx, uint8_t *ty) {
@@ -36,7 +50,7 @@ static void PlayerTargetXY(uint8_t pi, uint8_t *tx, uint8_t *ty) {
     *ty = (uint8_t)(pl->y + DirDy(pl->dir) * (int8_t)pl->step_rem);
 }
 
-static bool AnyPblockOverlaps(uint8_t px, uint8_t py, uint8_t lim) {
+static bool __attribute__((noinline)) AnyPblockOverlaps(uint8_t px, uint8_t py, uint8_t lim) {
     for (uint8_t b = 0; b < 2u; b++) {
         if (pblocks[b].active && BoxesOverlap16Fast(px, py, pblocks[b].x, pblocks[b].y, lim)) {
             return true;
@@ -45,7 +59,7 @@ static bool AnyPblockOverlaps(uint8_t px, uint8_t py, uint8_t lim) {
     return false;
 }
 
-static bool OtherPlayerBlocksBox(uint8_t skip_pi, uint8_t px, uint8_t py) {
+static bool __attribute__((noinline)) OtherPlayerBlocksBox(uint8_t skip_pi, uint8_t px, uint8_t py) {
     for (uint8_t pi = 0; pi < 2u; pi++) {
         if (pi == skip_pi || !IsPlayerActive(pi)) continue;
         const Player *pl = &players[pi];
@@ -83,7 +97,7 @@ static inline bool ArrowBlocksDir(uint8_t t, uint8_t dir) {
     return false;
 }
 
-static bool HasEfAtHalf(uint8_t hx, uint8_t hy) {
+static bool __attribute__((noinline)) HasEfAtHalf(uint8_t hx, uint8_t hy) {
     for (uint8_t dy = 0; dy <= 1; dy++) {
         if (hy < dy) continue;
         uint8_t ey = (uint8_t)(hy - dy);
@@ -132,7 +146,7 @@ static uint8_t FindAlignedWaterEggAt(uint8_t px, uint8_t py, uint8_t skip_egg) {
 }
 
 // Find solid enemy overlapping half-tile (hx, hy), excluding index 'skip'
-static uint8_t FindEnemyAtHalf(uint8_t hx, uint8_t hy, uint8_t skip) {
+static uint8_t __attribute__((noinline)) FindEnemyAtHalf(uint8_t hx, uint8_t hy, uint8_t skip) {
     uint8_t px = hx << 3;
     uint8_t py = hy << 3;
     uint8_t cnt = room.num_enemies;
@@ -154,13 +168,23 @@ static uint8_t FindEnemyAtHalf(uint8_t hx, uint8_t hy, uint8_t skip) {
 //   - Medusa / Don Medusa ($CF22..$CF5A): shoots THROUGH Trees! Blocked by Rocks, Hearts, EFs, Enemies!
 //   - Gol ($CAFF): shoots THROUGH Trees AND Hearts! Blocked by Rocks, EFs, Enemies!
 //   - Moby: blocked by Trees, Rocks, Hearts, EFs, Enemies!
-static bool HalfBlocksSight(uint8_t hx, uint8_t hy, uint8_t skip_enemy, bool pass_trees, bool pass_hearts) {
+static bool __attribute__((noinline)) HalfBlocksSight(uint8_t hx, uint8_t hy, uint8_t skip_enemy, bool pass_trees, bool pass_hearts) {
     if (hx >= HALF_W || hy >= HALF_H) return true;
     uint8_t t = GridAtHalf(hx, hy);
-    if (t == T_ROCK) return true;
+    if (t == T_ROCK || IsClosedGate(t)) return true;
     if (!pass_trees && t == T_TREE) return true;
     if (!pass_hearts && (t == T_HEART || t == T_HEARTSHOT)) return true;
     if (HasEfAtHalf(hx, hy)) return true;
+    // Partner-Eggs shield the other player from Medusa / Don Medusa / Gol / Moby!
+    for (uint8_t pi = 0; pi < 2u; pi++) {
+        if (IsPlayerActive(pi) && players[pi].egg_state != PEGG_NONE) {
+            uint8_t px = hx << 3, py = hy << 3;
+            if (px < (uint8_t)(players[pi].x + 16u) && (uint8_t)(px + 8u) > players[pi].x &&
+                py < (uint8_t)(players[pi].y + 16u) && (uint8_t)(py + 8u) > players[pi].y) {
+                return true;
+            }
+        }
+    }
     // Active pushed blocks also shield!
     for (uint8_t b = 0; b < 2u; b++) {
         if (pblocks[b].active) {
@@ -180,7 +204,7 @@ static bool HalfBlocksSight(uint8_t hx, uint8_t hy, uint8_t skip_enemy, bool pas
 }
 
 // Check if a 16x16 box at half-tile (hx, hy) is clear for pushing an Emerald Framer
-static bool CanPushBlockTo(uint8_t pi, uint8_t hx, uint8_t hy, uint8_t dir) {
+static bool __attribute__((noinline)) CanPushBlockTo(uint8_t pi, uint8_t hx, uint8_t hy, uint8_t dir) {
     if (hx > 20 || hy > 20) return false;
     uint8_t px = hx << 3;
     uint8_t py = hy << 3;
@@ -191,7 +215,7 @@ static bool CanPushBlockTo(uint8_t pi, uint8_t hx, uint8_t hy, uint8_t dir) {
             uint8_t tx = (uint8_t)(hx + dx);
             uint8_t ty = (uint8_t)(hy + dy);
             uint8_t t = GridAtHalf(tx, ty);
-            if (t == T_TREE || t == T_ROCK || t == T_LAVA || IsWaterTile(t) ||
+            if (t == T_TREE || t == T_ROCK || IsClosedGate(t) || t == T_LAVA || IsWaterTile(t) ||
                 t == T_CHEST || t == T_CHEST_OPEN || t == T_HEART || t == T_HEARTSHOT) {
                 return false;
             }
@@ -205,7 +229,7 @@ static bool CanPushBlockTo(uint8_t pi, uint8_t hx, uint8_t hy, uint8_t dir) {
 }
 
 // Check if an Egg can be pushed to half-tile (hx, hy); returns 1=land, 2=water, 3=lava, 0=blocked
-static uint8_t CanPushEggTo(uint8_t pi, uint8_t hx, uint8_t hy, uint8_t dir, uint8_t egg_idx) {
+static uint8_t __attribute__((noinline)) CanPushEggTo(uint8_t pi, uint8_t hx, uint8_t hy, uint8_t dir, uint8_t egg_idx) {
     if (hx > 20 || hy > 20) return 0;
     uint8_t px = hx << 3;
     uint8_t py = hy << 3;
@@ -218,7 +242,7 @@ static uint8_t CanPushEggTo(uint8_t pi, uint8_t hx, uint8_t hy, uint8_t dir, uin
             uint8_t tx = (uint8_t)(hx + dx);
             uint8_t ty = (uint8_t)(hy + dy);
             uint8_t t = GridAtHalf(tx, ty);
-            if (t == T_TREE || t == T_ROCK || t == T_CHEST || t == T_CHEST_OPEN ||
+            if (t == T_TREE || t == T_ROCK || IsClosedGate(t) || t == T_CHEST || t == T_CHEST_OPEN ||
                 t == T_HEART || t == T_HEARTSHOT) {
                 return 0;
             }
@@ -237,7 +261,7 @@ static uint8_t CanPushEggTo(uint8_t pi, uint8_t hx, uint8_t hy, uint8_t dir, uin
 
 // Check if player pi can step to half-tile (hx, hy) (assuming push checks already ran).
 // Solid P1 <-> P2 collision: cannot step onto the partner's current or target tile!
-static bool CanPlayerStepTo(uint8_t pi, uint8_t hx, uint8_t hy, uint8_t dir, uint8_t skip_egg) {
+static bool __attribute__((noinline)) CanPlayerStepTo(uint8_t pi, uint8_t hx, uint8_t hy, uint8_t dir, uint8_t skip_egg) {
     if (hx > 20 || hy > 20) return false;
     uint8_t px = hx << 3;
     uint8_t py = hy << 3;
@@ -251,7 +275,7 @@ static bool CanPlayerStepTo(uint8_t pi, uint8_t hx, uint8_t hy, uint8_t dir, uin
             uint8_t ty = (uint8_t)(hy + dy);
             uint8_t t = GridAtHalf(tx, ty);
             /* Authentic Lolo / Eggerland rule: Lolo CAN walk freely over a closed chest (T_CHEST)! */
-            if (t == T_TREE || t == T_ROCK || t == T_LAVA) return false;
+            if (t == T_TREE || t == T_ROCK || IsClosedGate(t) || t == T_LAVA) return false;
             if (IsWaterTile(t)) {
                 if (wegg == 0xFF) return false;
             }
@@ -277,7 +301,7 @@ static bool CanPlayerStepTo(uint8_t pi, uint8_t hx, uint8_t hy, uint8_t dir, uin
 }
 
 // Fast 16x16 box vs Emerald Framer bitmask test (incremental row_bit, 0 inner multiplies!)
-static bool HasEfInBox16(uint8_t hx, uint8_t hy) {
+static bool __attribute__((noinline)) HasEfInBox16(uint8_t hx, uint8_t hy) {
     uint8_t y0 = (hy > 0u) ? (uint8_t)(hy - 1u) : 0u;
     uint8_t y1 = (hy < 20u) ? (uint8_t)(hy + 1u) : 20u;
     uint8_t x0 = (hx > 0u) ? (uint8_t)(hx - 1u) : 0u;
@@ -295,7 +319,7 @@ static bool HasEfInBox16(uint8_t hx, uint8_t hy) {
 }
 
 static inline bool TerrainBlocksEnemy(uint8_t t) {
-    return (t == T_TREE || t == T_ROCK || t == T_LAVA || IsWaterTile(t) ||
+    return (t == T_TREE || t == T_ROCK || IsClosedGate(t) || t == T_LAVA || IsWaterTile(t) ||
             t == T_GRASS || t == T_HEART || t == T_HEARTSHOT ||
             t == T_CHEST || t == T_CHEST_OPEN);
 }
@@ -318,9 +342,16 @@ static bool CanEnemyWalkTo(uint8_t hx, uint8_t hy, uint8_t self_idx, bool ignore
     uint8_t px = hx << 3;
     uint8_t py = hy << 3;
 
-    // 2. Check active players & pushed blocks (strict 16px box so Leeper NEVER overlaps a player!)
-    if (!ignore_lolo && OtherPlayerBlocksBox(0xFFu, px, py)) {
-        return false;
+    // 2. Check active players (Partner-Eggs always block enemies; normal players block when !ignore_lolo)
+    if (!ignore_lolo) {
+        if (OtherPlayerBlocksBox(0xFFu, px, py)) return false;
+    } else {
+        for (uint8_t pi = 0; pi < 2u; pi++) {
+            if (IsPlayerActive(pi) && players[pi].egg_state != PEGG_NONE &&
+                BoxesOverlap16Fast(px, py, players[pi].x, players[pi].y, 16u)) {
+                return false;
+            }
+        }
     }
     if (AnyPblockOverlaps(px, py, 16u)) {
         return false;
@@ -401,7 +432,7 @@ static uint8_t LoadRoom(uint16_t room_idx) {
             uint8_t v = rec[i];
             room.grid[i] = T_FLOOR;
 
-            if (v < T_EMERALD) {
+            if (v < T_EMERALD || v >= T_ICE) {
                 room.grid[i] = v;
                 if (v == T_HEART || v == T_HEARTSHOT) {
                     room.hearts_left++;
@@ -463,6 +494,7 @@ static uint8_t LoadRoom(uint16_t room_idx) {
         }
     }
 
+    UpdatePlatesAndGates(false);
     DrawFullRoom();
     return 0;
 }
@@ -547,6 +579,12 @@ static void CaptureJewel(uint8_t cx, uint8_t cy) {
         }
     }
     for (uint8_t i = 0; i < MAX_PROJ; i++) projs[i].type = PROJ_NONE;
+    for (uint8_t pi = 0; pi < 2u; pi++) {
+        if (players[pi].egg_state == PEGG_LAND) {
+            players[pi].egg_state = PEGG_NONE;
+            players[pi].egg_timer = 0u;
+        }
+    }
 
     TriggerFx(SFX_DOOR_OPEN, 255, true);
 
@@ -781,11 +819,156 @@ static inline uint8_t PlayerCurStepSpd(uint8_t pi) {
     return (ss == 0u) ? (((g_frame & 1u) == 0u) ? 1u : 0u) : ss;
 }
 
+static bool __attribute__((noinline)) CellHasWeight(uint8_t cx, uint8_t cy, bool prop_mode) {
+    uint8_t px = (uint8_t)(cx << 4);
+    uint8_t py = (uint8_t)(cy << 4);
+    if (OtherPlayerBlocksBox(0xFFu, px, py) ||
+        HasEfInBox16((uint8_t)(cx << 1), (uint8_t)(cy << 1)) ||
+        AnyPblockOverlaps(px, py, 16u)) {
+        return true;
+    }
+    uint8_t cnt = room.num_enemies;
+    for (uint8_t i = 0; i < cnt; i++) {
+        const Enemy *e = &enemies[i];
+        if (e->type == EN_NONE || e->type == EN_EXPLODE) continue;
+        bool ok = prop_mode
+            ? (e->state != EST_RESPAWN && e->state != EST_SPAWN_BOX && e->state != EST_EGG_FLY)
+            : (e->state == EST_EGG || e->state == EST_EGG_CRACK || e->state == EST_SLEEP);
+        if (ok && BoxesOverlap16Fast(px, py, e->x, e->y, 16u)) return true;
+    }
+    return false;
+}
+
+static void __attribute__((noinline)) UpdatePlatesAndGates(bool redraw) {
+    uint8_t pressed = 0u;
+    bool has_gate = false;
+    uint8_t idx = 0u;
+    for (uint8_t cy = 0; cy < PLAYFIELD_H; cy++) {
+        for (uint8_t cx = 0; cx < PLAYFIELD_W; cx++, idx++) {
+            uint8_t t = room.grid[idx];
+            if (t == T_GATE) has_gate = true;
+            else if (t == T_PLATE && !pressed && CellHasWeight(cx, cy, false)) pressed = 1u;
+        }
+    }
+    if (!has_gate) {
+        room.plates_active = pressed;
+        return;
+    }
+    if (!pressed && room.plates_active) {
+        idx = 0u;
+        for (uint8_t cy = 0; cy < PLAYFIELD_H && !pressed; cy++) {
+            for (uint8_t cx = 0; cx < PLAYFIELD_W; cx++, idx++) {
+                if (room.grid[idx] == T_GATE && CellHasWeight(cx, cy, true)) {
+                    pressed = 1u;
+                    break;
+                }
+            }
+        }
+    }
+    if (pressed != room.plates_active) {
+        room.plates_active = pressed;
+        if (redraw) {
+            idx = 0u;
+            for (uint8_t cy = 0; cy < PLAYFIELD_H; cy++) {
+                for (uint8_t cx = 0; cx < PLAYFIELD_W; cx++, idx++) {
+                    if (room.grid[idx] == T_GATE) DrawCell11(cx, cy);
+                }
+            }
+            TriggerFx(pressed ? SFX_MENU_OK : SFX_MENU_MOVE, 200, false);
+        }
+    }
+}
+
+/* Shared 1-pixel water current drift step for both Enemy Water Eggs and Partner-Eggs.
+ * Returns true if drifted 1px downstream, false if blocked/still-water (caller enters SINK). */
+static bool __attribute__((noinline)) StepWaterDrift(uint8_t *px, uint8_t *py, uint8_t *pdir, uint8_t skip_en, uint8_t skip_pi) {
+    uint8_t x = *px, y = *py, dir = *pdir;
+    if (((x | y) & 7u) == 0u) {
+        uint8_t sx = (uint8_t)(x + ((dir == DIR_LEFT) ? 8u : 0u));
+        uint8_t sy = (uint8_t)(y + ((dir == DIR_UP)   ? 8u : 0u));
+        uint8_t wt = room.grid[(uint8_t)((sy >> 4) * 11u + (sx >> 4))];
+        uint8_t cdir = 0xFFu;
+        if (wt == T_WATER_UP)         cdir = DIR_UP;
+        else if (wt == T_WATER_RIGHT) cdir = DIR_RIGHT;
+        else if (wt == T_WATER_DOWN)  cdir = DIR_DOWN;
+        else if (wt == T_WATER_LEFT)  cdir = DIR_LEFT;
+        if (cdir == 0xFFu) return false;
+        dir = cdir;
+        *pdir = dir;
+
+        static const int8_t AHEAD_DX[4] PROGMEM = {  0, 16,  0, -8 };
+        static const int8_t AHEAD_DY[4] PROGMEM = { -8,  0, 16,  0 };
+        int16_t ax = (int16_t)x + (int8_t)pgm_read_byte(&AHEAD_DX[cdir]);
+        int16_t ay = (int16_t)y + (int8_t)pgm_read_byte(&AHEAD_DY[cdir]);
+        if (ax < 0 || ax >= 176 || ay < 0 || ay >= 176) return false;
+        if (!IsWaterTile(room.grid[(uint8_t)(((uint8_t)ay >> 4) * 11u + ((uint8_t)ax >> 4))])) return false;
+
+        int16_t nx = (int16_t)x + DirDx(cdir);
+        int16_t ny = (int16_t)y + DirDy(cdir);
+        if (nx < 0 || nx > 160 || ny < 0 || ny > 160) return false;
+        if (skip_pi < 2u && OtherPlayerBlocksBox(skip_pi, (uint8_t)nx, (uint8_t)ny)) return false;
+        uint8_t cnt = room.num_enemies;
+        for (uint8_t j = 0; j < cnt; j++) {
+            if (j == skip_en || enemies[j].type == EN_NONE) continue;
+            if ((enemies[j].state == EST_EGG_WATER || enemies[j].state == EST_EGG_SINK) &&
+                BoxesOverlap16Fast((uint8_t)nx, (uint8_t)ny, enemies[j].x, enemies[j].y, 16u)) {
+                return false;
+            }
+        }
+    }
+    *px = (uint8_t)(x + DirDx(dir));
+    *py = (uint8_t)(y + DirDy(dir));
+    return true;
+}
+
+/* Shared egg push/slide probe: checks 1 half-tile ahead (land/water/lava) or 2 ahead (water/lava).
+ * Returns 0=blocked, 1=land, 2=water (writes splash pixel *px,*py), 3=lava. */
+static uint8_t __attribute__((noinline)) ProbeEggPush(int8_t hx, int8_t hy, uint8_t dir, uint8_t skip_pi, uint8_t skip_en, uint8_t *px, uint8_t *py) {
+    int8_t dx = DirDx(dir), dy = DirDy(dir);
+    int8_t d1x = hx + dx, d1y = hy + dy;
+    int8_t d2x = hx + dx * 2, d2y = hy + dy * 2;
+    uint8_t r1 = InHalfBox(d1x, d1y) ? CanPushEggTo(skip_pi, (uint8_t)d1x, (uint8_t)d1y, dir, skip_en) : 0u;
+    uint8_t r2 = (r1 == 0u && InHalfBox(d2x, d2y)) ? CanPushEggTo(skip_pi, (uint8_t)d2x, (uint8_t)d2y, dir, skip_en) : 0u;
+    if (r1 == 1u) return 1u;
+    if (r1 == 2u || r2 == 2u) {
+        *px = (uint8_t)((r1 == 2u ? d1x : d2x) << 3);
+        *py = (uint8_t)((r1 == 2u ? d1y : d2y) << 3);
+        return 2u;
+    }
+    return (r1 == 3u || r2 == 3u) ? 3u : 0u;
+}
+
+static uint8_t __attribute__((noinline)) TryEggIceSlide(uint8_t *px, uint8_t *py, uint8_t dir, bool was_sliding, uint8_t skip_pi, uint8_t skip_en) {
+    uint8_t x = *px, y = *py;
+    uint8_t hx = x >> 3, hy = y >> 3;
+    bool aligned = (((x | y) & 15u) == 0u);
+    if (!((was_sliding && !aligned) || (aligned && GridAtHalf(hx, hy) == T_ICE))) return 0u;
+    return ProbeEggPush((int8_t)hx, (int8_t)hy, dir, skip_pi, skip_en, px, py);
+}
+
+static void __attribute__((noinline)) ToggleRoomSwitch(void) {
+    room.switch_state ^= 1u;
+    uint8_t idx = 0u;
+    for (uint8_t cy = 0; cy < PLAYFIELD_H; cy++) {
+        for (uint8_t cx = 0; cx < PLAYFIELD_W; cx++, idx++) {
+            uint8_t t = room.grid[idx];
+            uint8_t nt = t;
+            if (t >= T_WATER_UP && t <= T_WATER_RIGHT)      nt = (uint8_t)(t ^ 1u);
+            else if (t >= T_ARROW_UP && t <= T_ARROW_RIGHT) nt = (uint8_t)(((t - T_ARROW_UP) ^ 1u) + T_ARROW_UP);
+            if (nt != t || t == T_SWITCH) {
+                room.grid[idx] = nt;
+                DrawCell11(cx, cy);
+            }
+        }
+    }
+    TriggerFx(SFX_POWER, 240, true);
+}
+
 static void __attribute__((noinline)) UpdatePushedBlocks(void) {
     for (uint8_t pi = 0; pi < 2u; pi++) {
         PushedBlock *pb = &pblocks[pi];
         if (!pb->active) continue;
-        uint8_t spd = PlayerCurStepSpd(pi);
+        uint8_t spd = (pb->active == 2u) ? 2u : PlayerCurStepSpd(pi);
         if (spd == 0u) continue;
         int8_t dx = DirDx(pb->dir);
         int8_t dy = DirDy(pb->dir);
@@ -794,18 +977,115 @@ static void __attribute__((noinline)) UpdatePushedBlocks(void) {
         pb->y = (uint8_t)(pb->y + dy * spd);
         pb->rem = (uint8_t)(pb->rem - spd);
         if (pb->rem == 0) {
-            pb->active = 0;
             uint8_t hx = pb->x >> 3;
             uint8_t hy = pb->y >> 3;
+            uint8_t was_act = pb->active;
+            bool aligned = (((pb->x | pb->y) & 15u) == 0u);
+            pb->active = 0;
+            if ((was_act == 2u && !aligned) || (aligned && GridAtHalf(hx, hy) == T_ICE)) {
+                int8_t nhx = (int8_t)hx + dx;
+                int8_t nhy = (int8_t)hy + dy;
+                if (InHalfBox(nhx, nhy) && CanPushBlockTo(0xFFu, (uint8_t)nhx, (uint8_t)nhy, pb->dir)) {
+                    pb->active = 2u;
+                    pb->rem = 8u;
+                    continue;
+                }
+            }
             EfSet(hx, hy);
             DrawEF2x2(hx, hy);
         }
     }
 }
 
+/* Partner-Egg physics: land/ice sliding, early B/X hatch, water current ferry, and shore disembark! */
+static void __attribute__((noinline)) UpdatePartnerEgg(uint8_t pi) {
+    Player *pl = &players[pi];
+    uint16_t pad = g_pad[pi];
+    uint16_t np  = g_new_pad[pi];
+
+    if (pl->egg_state == PEGG_LAND) {
+        if (pl->step_rem > 0u) {
+            uint8_t spd = PlayerCurStepSpd(pi);
+            if (spd > 0u) {
+                int8_t dx = DirDx(pl->dir);
+                int8_t dy = DirDy(pl->dir);
+                if (spd > pl->step_rem) spd = pl->step_rem;
+                pl->x = (uint8_t)(pl->x + dx * spd);
+                pl->y = (uint8_t)(pl->y + dy * spd);
+                pl->step_rem = (uint8_t)(pl->step_rem - spd);
+            }
+            if (pl->step_rem == 0u) {
+                uint8_t sr = TryEggIceSlide(&pl->x, &pl->y, pl->dir, pl->step_speed == 2u, pi, 0xFFu);
+                if (sr == 1u) { pl->step_rem = 8u; pl->step_speed = 2u; return; }
+                if (sr == 2u) {
+                    pl->egg_state = PEGG_WATER; pl->dir = DIR_UP;
+                    pl->step_speed = 1u; pl->egg_timer = 4u;
+                    TriggerFx(SFX_SPLASH, 240, true);
+                    return;
+                }
+                if (sr == 3u) { KillPlayer(pi, 2u); return; }
+                pl->step_speed = 1u;
+                if (((pl->x | pl->y) & 15u) == 0u) pl->prev_cell = (uint8_t)((pl->y >> 4) * 11u + (pl->x >> 4));
+            }
+            return;
+        }
+        /* Stationary Partner-Egg on land: partner can tap B/X to hatch immediately, or wait out 6s timer */
+        if ((np & (BTN_B | BTN_X)) != 0u) {
+            pl->egg_state = PEGG_NONE;
+            pl->egg_timer = 0u;
+            TriggerFx(SFX_MENU_MOVE, 180, false);
+            return;
+        }
+        if ((g_frame & 1u) == 0u) {
+            if (pl->egg_timer > 0u) pl->egg_timer--;
+            else pl->egg_state = PEGG_NONE;
+        }
+        return;
+    }
+
+    /* PEGG_WATER / PEGG_SINK: press D-pad toward adjacent walkable non-water bank to hatch & hop out! */
+    if (((pl->x | pl->y) & 7u) == 0u) {
+        uint8_t want_dir = PadToDir(pad);
+        if (want_dir != 0xFFu) {
+            int8_t dhx = (int8_t)(pl->x >> 3) + DirDx(want_dir) * 2;
+            int8_t dhy = (int8_t)(pl->y >> 3) + DirDy(want_dir) * 2;
+            if (InHalfBox(dhx, dhy) && !IsWaterTile(GridAtHalf((uint8_t)dhx, (uint8_t)dhy)) &&
+                CanPlayerStepTo(pi, (uint8_t)dhx, (uint8_t)dhy, want_dir, 0xFFu)) {
+                pl->egg_state = PEGG_NONE;
+                pl->egg_timer = 0u;
+                pl->dir = want_dir;
+                pl->step_rem = 16u;
+                pl->step_speed = 1u;
+                TriggerFx(SFX_MENU_OK, 200, false);
+                return;
+            }
+        }
+    }
+
+    if (pl->egg_state == PEGG_WATER) {
+        if (pl->egg_timer > 1u) { pl->egg_timer--; return; }
+        pl->egg_timer = 4u;
+        if (!StepWaterDrift(&pl->x, &pl->y, &pl->dir, 0xFFu, pi)) {
+            pl->egg_state = PEGG_SINK;
+            pl->egg_timer = 90u;
+        }
+        return;
+    }
+
+    /* PEGG_SINK: 3.0s countdown (every 2 frames) before splashing if partner did not disembark */
+    if ((g_frame & 1u) == 0u) {
+        if (pl->egg_timer > 0u) pl->egg_timer--;
+        else KillPlayer(pi, 2u);
+    }
+}
+
 static void __attribute__((noinline)) UpdatePlayer(uint8_t pi) {
     Player *pl = &players[pi];
     if (!IsPlayerActive(pi) || AnyPlayerDead() || room.room_cleared) return;
+    if (pl->egg_state != PEGG_NONE) {
+        UpdatePartnerEgg(pi);
+        return;
+    }
 
     uint16_t pad = g_pad[pi];
     uint16_t np  = g_new_pad[pi];
@@ -822,14 +1102,36 @@ static void __attribute__((noinline)) UpdatePlayer(uint8_t pi) {
         TryUsePower(pi);
     }
 
+    // 1b. Continue active Ice glide (step_speed == 2u) until aligned off T_ICE or hitting an obstacle/partner!
+    if (pl->step_rem == 0u && pl->step_speed == 2u && pl->riding_egg == 0xFFu) {
+        uint8_t hx = (uint8_t)((pl->x + 4u) >> 3);
+        uint8_t hy = (uint8_t)((pl->y + 4u) >> 3);
+        bool aligned = (((pl->x | pl->y) & 15u) == 0u);
+        if (!aligned || GridAtHalf(hx, hy) == T_ICE) {
+            if (pl->dir == DIR_UP && hy == 0u && room.door_open && room.door_pos <= 10u &&
+                hx == (uint8_t)(room.door_pos << 1)) {
+                HandlePlayerExit(pi, 1u);
+                return;
+            }
+            int8_t nhx = (int8_t)hx + DirDx(pl->dir);
+            int8_t nhy = (int8_t)hy + DirDy(pl->dir);
+            if (InHalfBox(nhx, nhy) && CanPlayerStepTo(pi, (uint8_t)nhx, (uint8_t)nhy, pl->dir, 0xFFu)) {
+                pl->x = (uint8_t)(hx << 3);
+                pl->y = (uint8_t)(hy << 3);
+                pl->step_rem = 8u;
+            } else {
+                pl->step_speed = 1u;
+                return;
+            }
+        } else {
+            pl->step_speed = 1u;
+        }
+    }
+
     // 2. If aligned (no step in progress), initiate a new 8px half-tile step immediately
     //    so held movement has zero 1-frame hitch and instant response!
     if (pl->step_rem == 0) {
-        uint8_t want_dir = 0xFF;
-        if (pad & BTN_UP)         want_dir = DIR_UP;
-        else if (pad & BTN_DOWN)  want_dir = DIR_DOWN;
-        else if (pad & BTN_LEFT)  want_dir = DIR_LEFT;
-        else if (pad & BTN_RIGHT) want_dir = DIR_RIGHT;
+        uint8_t want_dir = PadToDir(pad);
 
         if (want_dir == 0xFF) return;
         pl->dir = want_dir;
@@ -878,7 +1180,7 @@ static void __attribute__((noinline)) UpdatePlayer(uint8_t pi) {
 
         // Authentic NES Lolo speed: 1 px/frame normal (16f/tile), 0.5 px/frame on Sand (0 = 1px every 2f)
         uint8_t cur_tile = GridAtHalf(hx, hy);
-        uint8_t spd = (cur_tile == T_SAND) ? 0u : 1u;
+        uint8_t spd = (cur_tile == T_SAND) ? 0u : ((cur_tile == T_ICE) ? 2u : 1u);
 
         uint8_t new_rem = 0u;
         // Check if pushing a stationary Emerald Framer directly aligned in front of player!
@@ -899,6 +1201,7 @@ static void __attribute__((noinline)) UpdatePlayer(uint8_t pi) {
                 pb->y = (uint8_t)((uint8_t)ef_y << 3);
                 pb->dir = want_dir;
                 pb->rem = 8;
+                if (spd == 2u) spd = 1u;
                 new_rem = 8u;
             } else {
                 EfSet((uint8_t)ef_x, (uint8_t)ef_y);
@@ -921,30 +1224,23 @@ static void __attribute__((noinline)) UpdatePlayer(uint8_t pi) {
             }
             if (egg_idx != 0xFF) {
                 Enemy *e = &enemies[egg_idx];
-                int8_t dst1x = ef_x + dx, dst1y = ef_y + dy;
-                int8_t dst2x = ef_x + dx * 2, dst2y = ef_y + dy * 2;
-                uint8_t res1 = InHalfBox(dst1x, dst1y) ? CanPushEggTo(pi, (uint8_t)dst1x, (uint8_t)dst1y, want_dir, egg_idx) : 0;
-                uint8_t res2 = (res1 == 0 && InHalfBox(dst2x, dst2y)) ? CanPushEggTo(pi, (uint8_t)dst2x, (uint8_t)dst2y, want_dir, egg_idx) : 0;
-                if (res1 == 1) {
-                    // Smooth half-tile egg slide on land (e->anim stores pusher player index!)
+                uint8_t res = ProbeEggPush(ef_x, ef_y, want_dir, pi, egg_idx, &e->x, &e->y);
+                if (res == 1u) {
                     RestoreArea2x2((uint8_t)ef_x, (uint8_t)ef_y);
                     e->dir = want_dir;
                     e->anim = pi;
                     e->step_rem = 8;
+                    if (spd == 2u) spd = 1u;
                     new_rem = 8u;
-                } else if (res1 == 2 || res2 == 2) {
-                    // Push egg into water -> becomes floating Water Egg (exact NES $C151 init!)
+                } else if (res == 2u) {
                     RestoreArea2x2((uint8_t)ef_x, (uint8_t)ef_y);
-                    e->x = (uint8_t)((res1 == 2 ? dst1x : dst2x) << 3);
-                    e->y = (uint8_t)((res1 == 2 ? dst1y : dst2y) << 3);
                     e->state = EST_EGG_WATER;
                     e->dir = DIR_UP;
                     e->step_rem = 0;
                     e->timer = 4u;
                     TriggerFx(SFX_SPLASH, 240, true);
                     return;
-                } else if (res1 == 3 || res2 == 3) {
-                    // Push egg into lava -> burns & enters respawn queue
+                } else if (res == 3u) {
                     RestoreArea2x2((uint8_t)ef_x, (uint8_t)ef_y);
                     e->state = EST_RESPAWN;
                     e->step_rem = 0;
@@ -955,19 +1251,47 @@ static void __attribute__((noinline)) UpdatePlayer(uint8_t pi) {
                     return;
                 }
             } else {
-                uint8_t wegg = (InHalfBox(ef_x, ef_y) &&
-                                !ArrowBlocksDir(cur_tile, want_dir) &&
-                                !OtherPlayerBlocksBox(pi, (uint8_t)(ef_x << 3), (uint8_t)(ef_y << 3)))
-                    ? FindAlignedWaterEggAt((uint8_t)(ef_x << 3), (uint8_t)(ef_y << 3), 0xFFu)
-                    : 0xFFu;
-                if (wegg != 0xFFu) {
-                    pl->riding_egg = wegg;
-                    new_rem = 16u;
-                    spd = 1u;
-                } else if (CanPlayerStepTo(pi, (uint8_t)nhx, (uint8_t)nhy, want_dir, 0xFFu)) {
-                    new_rem = 8u;
+                // Check if pushing a stationary Partner-Egg directly ahead of player (2P Co-op)!
+                uint8_t other = (uint8_t)(pi ^ 1u);
+                Player *op = &players[other];
+                if (IsCoopRoom() && IsPlayerActive(other) && op->egg_state == PEGG_LAND && op->step_rem == 0u &&
+                    InHalfBox(ef_x, ef_y) && (op->x >> 3) == (uint8_t)ef_x && (op->y >> 3) == (uint8_t)ef_y) {
+                    uint8_t res = ProbeEggPush(ef_x, ef_y, want_dir, other, 0xFFu, &op->x, &op->y);
+                    if (res == 1u) {
+                        op->dir = want_dir;
+                        op->step_rem = 8u;
+                        op->step_speed = (spd == 2u) ? 1u : spd;
+                        spd = op->step_speed;
+                        new_rem = 8u;
+                    } else if (res == 2u) {
+                        op->egg_state = PEGG_WATER;
+                        op->dir = DIR_UP;
+                        op->step_rem = 0u;
+                        op->step_speed = 1u;
+                        op->egg_timer = 4u;
+                        TriggerFx(SFX_SPLASH, 240, true);
+                        return;
+                    } else if (res == 3u) {
+                        KillPlayer(other, 2u);
+                        return;
+                    } else {
+                        return;
+                    }
                 } else {
-                    return;
+                    uint8_t wegg = (InHalfBox(ef_x, ef_y) &&
+                                    !ArrowBlocksDir(cur_tile, want_dir) &&
+                                    !OtherPlayerBlocksBox(pi, (uint8_t)(ef_x << 3), (uint8_t)(ef_y << 3)))
+                        ? FindAlignedWaterEggAt((uint8_t)(ef_x << 3), (uint8_t)(ef_y << 3), 0xFFu)
+                        : 0xFFu;
+                    if (wegg != 0xFFu) {
+                        pl->riding_egg = wegg;
+                        new_rem = 16u;
+                        spd = 1u;
+                    } else if (CanPlayerStepTo(pi, (uint8_t)nhx, (uint8_t)nhy, want_dir, 0xFFu)) {
+                        new_rem = 8u;
+                    } else {
+                        return;
+                    }
                 }
             }
         }
@@ -996,8 +1320,16 @@ static void __attribute__((noinline)) UpdatePlayer(uint8_t pi) {
                 uint8_t cur_cell = (uint8_t)((pl->y >> 4) * 11u + (pl->x >> 4));
                 if (pl->prev_cell != 0xFF && pl->prev_cell != cur_cell) {
                     HandleCrumbleLeave(pl->prev_cell);
+                    if (room.grid[cur_cell] == T_SWITCH) {
+                        ToggleRoomSwitch();
+                    }
                 }
                 pl->prev_cell = cur_cell;
+                if (room.grid[cur_cell] == T_ICE && pl->riding_egg == 0xFFu) {
+                    pl->step_speed = 2u;
+                } else if (pl->step_speed == 2u) {
+                    pl->step_speed = 1u;
+                }
             }
             CheckCellCollect(pi);
         }
@@ -1057,7 +1389,7 @@ static void __attribute__((noinline)) UpdateProjectiles(void) {
         for (uint8_t hy = cy0; hy <= cy1 && !hit_obs; hy++) {
             for (uint8_t hx = cx0; hx <= cx1; hx++) {
                 uint8_t t = GridAtHalf(hx, hy);
-                if (t == T_ROCK || HasEfAtHalf(hx, hy)) {
+                if (t == T_ROCK || IsClosedGate(t) || HasEfAtHalf(hx, hy)) {
                     hit_obs = true;
                     break;
                 }
@@ -1080,7 +1412,26 @@ static void __attribute__((noinline)) UpdateProjectiles(void) {
         }
 
         if (p->type == PROJ_LOLO) {
-            // Check hit against enemies (passes cleanly through partner in 2P Co-op!)
+            // 2P Co-op Partner-Egging: shooting your partner turns them into a pushable/floatable Heart-Egg!
+            if (IsCoopRoom() && p->owner < 2u) {
+                uint8_t other = (uint8_t)(p->owner ^ 1u);
+                Player *op = &players[other];
+                if (IsPlayerActive(other) && op->riding_egg == 0xFFu && op->egg_state < PEGG_WATER &&
+                    BoxesOverlap(p->x, p->y, op->x, op->y, 3)) {
+                    p->type = PROJ_NONE;
+                    if (op->egg_state == PEGG_NONE) {
+                        op->x = (uint8_t)((op->x + 4u) & 0xF8u);
+                        op->y = (uint8_t)((op->y + 4u) & 0xF8u);
+                        op->step_rem = 0u;
+                        op->step_speed = 1u;
+                        op->egg_state = PEGG_LAND;
+                        TriggerFx(SFX_EGGED, 230, true);
+                    }
+                    op->egg_timer = 180u; /* 6.0s solid+crack (2f ticks) */
+                    continue;
+                }
+            }
+            // Check hit against enemies
             for (uint8_t ei = 0; ei < MAX_ENEMIES; ei++) {
                 Enemy *e = &enemies[ei];
                 if (e->type == EN_NONE || e->type == EN_EXPLODE ||
@@ -1114,14 +1465,20 @@ static void __attribute__((noinline)) UpdateProjectiles(void) {
                 break;
             }
         } else {
-            // Enemy projectile (Gol fireball or Medusa beam): hits whichever active player is in front!
+            // Enemy projectile (Gol fireball or Medusa beam): blocked harmlessly by Partner-Eggs!
+            bool blocked_pegg = false;
             for (uint8_t pi = 0; pi < 2u; pi++) {
                 if (IsPlayerActive(pi) && BoxesOverlap(p->x, p->y, players[pi].x, players[pi].y, 4)) {
                     p->type = PROJ_NONE;
+                    if (players[pi].egg_state != PEGG_NONE) {
+                        blocked_pegg = true;
+                        break;
+                    }
                     KillPlayer(pi, 1);
                     return;
                 }
             }
+            if (blocked_pegg) continue;
             // Also blocked by other enemies/eggs
             for (uint8_t ei = 0; ei < MAX_ENEMIES; ei++) {
                 if (ei == p->owner) continue;
@@ -1148,7 +1505,7 @@ static void __attribute__((noinline)) UpdateProjectiles(void) {
 // Check line-of-sight from enemy (ex, ey) to players[pi] along axis. Returns DIR_* if clear hit, else 0xFF.
 // When strict_grid16 is true (Medusa / Don Medusa), ONLY triggers when aligned on a 16x16 tile boundary!
 static uint8_t __attribute__((noinline)) CheckLineOfSightToPlayer(uint8_t ei, uint8_t pi, bool only_facing_dir, bool strict_grid16, bool pass_trees, bool pass_hearts) {
-    if (!IsPlayerActive(pi)) return 0xFFu;
+    if (!IsPlayerActive(pi) || players[pi].egg_state != PEGG_NONE) return 0xFFu;
     Enemy *e = &enemies[ei];
     const Player *pl = &players[pi];
     uint8_t ehx = (uint8_t)((e->x + 4u) >> 3);
@@ -1229,56 +1586,11 @@ static void __attribute__((noinline)) UpdateWaterEgg(uint8_t idx) {
             return;
         }
         e->timer = 4u; /* Exact NES 0.25 px/frame (1 pixel every 4 frames!) */
-
-        if ((e->x & 7u) == 0u && (e->y & 7u) == 0u) {
-            uint8_t sx = (uint8_t)(e->x + ((e->dir == DIR_LEFT) ? 8u : 0u));
-            uint8_t sy = (uint8_t)(e->y + ((e->dir == DIR_UP)   ? 8u : 0u));
-            uint8_t wt = room.grid[(uint8_t)((sy >> 4) * 11u + (sx >> 4))];
-            uint8_t cdir = 0xFFu;
-            if (wt == T_WATER_UP)         cdir = DIR_UP;
-            else if (wt == T_WATER_RIGHT) cdir = DIR_RIGHT;
-            else if (wt == T_WATER_DOWN)  cdir = DIR_DOWN;
-            else if (wt == T_WATER_LEFT)  cdir = DIR_LEFT;
-
-            if (cdir == 0xFFu) {
-                e->state = EST_EGG_SINK;
-                e->timer = 90u;
-                return;
-            }
-            e->dir = cdir;
-
-            static const int8_t AHEAD_DX[4] PROGMEM = {  0, 16,  0, -8 };
-            static const int8_t AHEAD_DY[4] PROGMEM = { -8,  0, 16,  0 };
-            int16_t ax = (int16_t)e->x + (int8_t)pgm_read_byte(&AHEAD_DX[cdir]);
-            int16_t ay = (int16_t)e->y + (int8_t)pgm_read_byte(&AHEAD_DY[cdir]);
-            bool blocked = (ax < 0 || ax >= 176 || ay < 0 || ay >= 176);
-            if (!blocked) {
-                uint8_t nt = room.grid[(uint8_t)(((uint8_t)ay >> 4) * 11u + ((uint8_t)ax >> 4))];
-                if (!IsWaterTile(nt)) blocked = true;
-            }
-            int16_t nx = (int16_t)e->x + DirDx(cdir);
-            int16_t ny = (int16_t)e->y + DirDy(cdir);
-            if (nx < 0 || nx > 160 || ny < 0 || ny > 160) blocked = true;
-            for (uint8_t j = 0; !blocked && j < room.num_enemies; j++) {
-                if (j == idx || enemies[j].type == EN_NONE) continue;
-                if (enemies[j].state == EST_EGG_WATER || enemies[j].state == EST_EGG_SINK) {
-                    if (BoxesOverlap16Fast((uint8_t)nx, (uint8_t)ny, enemies[j].x, enemies[j].y, 16u)) {
-                        blocked = true;
-                    }
-                }
-            }
-            if (blocked) {
-                e->state = EST_EGG_SINK;
-                e->timer = 90u;
-                return;
-            }
+        if (!StepWaterDrift(&e->x, &e->y, &e->dir, idx, 0xFFu)) {
+            e->state = EST_EGG_SINK;
+            e->timer = 90u;
+            return;
         }
-
-        /* Step 1 pixel downstream ($C248) and carry whichever player is riding */
-        int8_t dx = DirDx(e->dir);
-        int8_t dy = DirDy(e->dir);
-        e->x = (uint8_t)(e->x + dx);
-        e->y = (uint8_t)(e->y + dy);
         for (uint8_t pi = 0; pi < 2u; pi++) {
             if (IsPlayerActive(pi) && players[pi].riding_egg == idx && players[pi].step_rem == 0u) {
                 players[pi].x = e->x;
@@ -1446,7 +1758,8 @@ static bool __attribute__((noinline)) EnemyTickBackoff(Enemy *e) {
 
 static bool EnemyTouchKillAny(const Enemy *e, uint8_t lim) {
     for (uint8_t pi = 0; pi < 2u; pi++) {
-        if (IsPlayerActive(pi) && BoxesOverlap16Fast(e->x, e->y, players[pi].x, players[pi].y, lim)) {
+        if (IsPlayerActive(pi) && players[pi].egg_state == PEGG_NONE &&
+            BoxesOverlap16Fast(e->x, e->y, players[pi].x, players[pi].y, lim)) {
             KillPlayer(pi, 1);
             return true;
         }
@@ -1541,7 +1854,7 @@ static void __attribute__((noinline)) UpdateEnemies(void) {
 
         if (e->state == EST_EGG || e->state == EST_EGG_CRACK) {
             if (e->step_rem > 0) {
-                uint8_t spd = PlayerCurStepSpd(e->anim);
+                uint8_t spd = (e->anim & 0x80u) ? 2u : PlayerCurStepSpd(e->anim);
                 if (spd > 0u) {
                     int8_t dx = DirDx(e->dir);
                     int8_t dy = DirDy(e->dir);
@@ -1551,6 +1864,20 @@ static void __attribute__((noinline)) UpdateEnemies(void) {
                     e->step_rem = (uint8_t)(e->step_rem - spd);
                 }
                 if (e->step_rem == 0) {
+                    uint8_t sr = TryEggIceSlide(&e->x, &e->y, e->dir, (e->anim & 0x80u) != 0u, 0xFFu, i);
+                    if (sr == 1u) { e->anim |= 0x80u; e->step_rem = 8u; continue; }
+                    if (sr == 2u) {
+                        e->state = EST_EGG_WATER; e->dir = DIR_UP;
+                        e->anim = 0u; e->timer = 4u;
+                        TriggerFx(SFX_SPLASH, 240, true);
+                        continue;
+                    }
+                    if (sr == 3u) {
+                        e->state = EST_RESPAWN; e->anim = 0u; e->timer = 180u;
+                        TriggerFx(SFX_SPLASH, 240, true);
+                        continue;
+                    }
+                    e->anim &= 0x7Fu;
                     DrawBgEnemy(e);
                 }
                 continue;
@@ -1612,7 +1939,7 @@ static void __attribute__((noinline)) UpdateEnemies(void) {
             case EN_MEDUSA: {
                 uint8_t alarmed = 0u;
                 for (uint8_t pi = 0; pi < 2u; pi++) {
-                    if (!IsPlayerActive(pi)) continue;
+                    if (!IsPlayerActive(pi) || players[pi].egg_state != PEGG_NONE) continue;
                     int16_t dx = (int16_t)players[pi].x - (int16_t)e->x;
                     int16_t dy = (int16_t)players[pi].y - (int16_t)e->y;
                     if ((dx > -16 && dx < 16) || (dy > -16 && dy < 16)) alarmed = 1u;

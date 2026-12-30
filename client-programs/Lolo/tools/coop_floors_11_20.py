@@ -72,31 +72,34 @@ def get_floors_11_20() -> List[dict]:
             "###########",
         ]),
 
-        # C11-4: WARP DAM (Warp Delivery + Northbound Current Rescue!)
+        # C11-4: WARP DAM (REMIXED: Polarity Switch Reversible Current + Warp Delivery!)
+        # River starts pointing DOWN (kk)! South flips *(7,8) to reverse kk->ii so South rides K(5,6) North!
         _mk(11, 4, "WARP DAM", door_pos=5, powers=[], rows=[
             "###.....###",
             "#1..#C...$#",
             "#.B.#....$#",
             "#.K.#.....#",
-            "~~~~~i~~~~~",
-            "~~~~~i~~~~~",
+            "~~~~~k~~~~~",
+            "~~~~~k~~~~~",
             "####.K.####",
             "#....0....#",
-            "#H...2...H#",
+            "#H...2.*H.#",
             "###########",
             "###########",
         ]),
 
-        # C11-5: HYDRO WORKS (Floor 11 Boss - Stairs! Meet-in-the-Middle Egg Bridge + Hammer!)
-        _mk(11, 5, "HYDRO WORKS", door_pos=0xFF, powers=[(PWR_HAMMER, 3)], rows=[
+        # C11-5: HYDRO WORKS (Floor 11 Boss - Stairs! 2-Egg Dam + Pressure Plate & Iron Gate Vault!)
+        # Meet-in-the-middle 2-Egg Dam at (4..5,5)! Push B(8,4) onto Plate O(7,7) (after shielding/exploding M)
+        # to permanently hold Gate +(6,1) open so BOTH walk into Stairs Z(5,1)!
+        _mk(11, 5, "HYDRO WORKS", door_pos=0xFF, powers=[], rows=[
             "#####.#####",
-            "#1..#Z#..2#",
-            "#H..#.#.C.#",
+            "#1..#Z+..2#",
+            "#H..###.C.#",
             "###.~~~.$.#",
             "##..~~~.B.#",
             "#..K~~K...#",
             "##..~~~...M",
-            "#...~~~.H.#",
+            "#...~~~OH.#",
             "###.~~~.###",
             "###########",
             "###########",
@@ -159,11 +162,12 @@ def get_floors_11_20() -> List[dict]:
             "###########",
         ]),
 
-        # C12-4: HORIZONTAL SMUGGLE
+        # C12-4: HORIZONTAL SMUGGLE (REMIXED: Warp Delivery + Ice-Egg Slide into Pond!)
+        # South warps Snakey K onto 0(5,2); North eggs & slides it across Ice II(6..7,2) into ~(8,2) -> H(9,2)!
         _mk(12, 4, "HORIZONTAL SMUGGLE", door_pos=3, powers=[(PWR_HAMMER, 3)], rows=[
             "##..#######",
             "#1..C..###.",
-            "#......0~H#",
+            "#....0II~H#",
             "#.......<.#",
             "#####.#####",
             "###########",
@@ -174,7 +178,8 @@ def get_floors_11_20() -> List[dict]:
             "###########",
         ]),
 
-        # C12-5: PORTAL FOUNDRY (Floor 12 Boss - Stairs!)
+        # C12-5: PORTAL FOUNDRY (Floor 12 Boss - Stairs! Warp Delivery + Plate/Gate Hold + Bridge & Hammer!)
+        # Lolo holds Plate O(3,7) opening East Gate +(8,6) so Lala reaches B(8,7) & H(7,8), AND warps K to 0(7,4)!
         _mk(12, 5, "PORTAL FOUNDRY", door_pos=0xFF, powers=[(PWR_BRIDGE, 3), (PWR_HAMMER, 4)], rows=[
             "#####.#####",
             "#1...#...2#",
@@ -182,8 +187,8 @@ def get_floors_11_20() -> List[dict]:
             "#.B..#..###",
             "#..K.#.0~H#",
             "#...~Z#.<.#",
-            "#.$..#...##",
-            "###..#..B.#",
+            "#.$..#..+##",
+            "###O.#..B.#",
             "###H.#.H..M",
             "###########",
             "###########",
@@ -238,7 +243,8 @@ def get_floors_11_20() -> List[dict]:
             "###########",
         ]),
 
-        # C13-4: SCORCHED SNIPE
+        # C13-4: SCORCHED SNIPE (REMIXED: Lava Snipe + Pressure Plate & Iron Gate Vault!)
+        # Lolo holds Plate O(2,7) (shielded from M by B!) opening Gate +(8,6) so Lala grabs H(8,7)!
         _mk(13, 4, "SCORCHED SNIPE", door_pos=7, powers=[(PWR_BRIDGE, 3)], rows=[
             "###.LLL...#",
             "#1...L...2#",
@@ -246,22 +252,23 @@ def get_floors_11_20() -> List[dict]:
             "#...LLL.K.#",
             "#.B.LLL..C#",
             "#...LLL...#",
-            "M...LLL...#",
-            "#.H.LLL.H.#",
+            "M...LLL#+#.",
+            "#.HOLLL#H.#",
             "###.LLL.###",
             "###########",
             "###########",
         ]),
 
-        # C13-5: MAGMA CITADEL (Floor 13 Boss - Stairs!)
+        # C13-5: MAGMA CITADEL (Floor 13 Boss - Stairs! Lava + Polarity Switch Rescue + Twin Bridges!)
+        # Lala drops down v(8,4) into SE lava vault for H(8,5) & H(8,8); Lolo flips *(1,6) -> ^(8,4) rescues Lala!
         _mk(13, 5, "MAGMA CITADEL", door_pos=0xFF, powers=[(PWR_BRIDGE, 3), (PWR_BRIDGE, 4)], rows=[
             "#G##LLL####",
             "#.B1LLL..2#",
             "#H..LLL.C.#",
             "#.$..LL...#",
-            "#...LLL...#",
+            "#...LLL#v##",
             "#...LZL.H.#",
-            "#...LLL...#",
+            "#*..LLL...#",
             "#...LLL.K.#",
             "#...LLL#H##",
             "####LLLB#u#",
@@ -320,31 +327,31 @@ def get_floors_11_20() -> List[dict]:
             "###########",
         ]),
 
-        # C14-4: SLEEPING WHALE
-        # Leeper + Moby Mixture! No Framers on North — Lolo lures Leeper F onto col 2 so Leeper
-        # falls asleep right in Moby W(2,0)'s suction beam, freeing Lala to grab SW Heart!
+        # C14-4: SLEEPING WHALE (REMIXED: Leeper Sleeps on Plate O(2,2) INSIDE Moby's Suction Beam!)
+        # Plate O(2,2) is LETHAL from W(2,0)! Lolo lures Leeper F asleep onto O(2,2), simultaneously
+        # shielding Moby W(2,0) AND holding Iron Gate +(5,6) permanently open!
         _mk(14, 4, "SLEEPING WHALE", door_pos=5, powers=[(PWR_BRIDGE, 3)], rows=[
             "##W#...####",
             "#...1C...H#",
-            "#,F,......#",
+            "#,O,F.....#",
             "#####.#####",
             "~~~~~.~~~~~",
             "~~~~~~~~~~~",
-            "#####.#####",
+            "#####+#####",
             "#H........#",
             "#....2.,H.#",
             "###########",
             "###########",
         ]),
 
-        # C14-5: EMERALD MAZE (Floor 14 Boss - Stairs!)
-        _mk(14, 5, "EMERALD MAZE", door_pos=0xFF, powers=[(PWR_BRIDGE, 3), (PWR_HAMMER, 4)], rows=[
+        # C14-5: EMERALD MAZE (Floor 14 Boss - Stairs! Leeper Sleeps on Medusa-Beam Plate -> Gate +(6,5)!)
+        _mk(14, 5, "EMERALD MAZE", door_pos=0xFF, powers=[(PWR_BRIDGE, 3)], rows=[
             "##M#.~~~###",
             "#,.1.~~~.2#",
-            "#,F,.~~~CH#",
+            "#,O,F~~~CH#",
             "#,H,.~~~A.#",
             "#::::~~~::#",
-            "#:::~Z#:::#",
+            "#:::~Z+:::#",
             "#::::~~~.B#",
             "#,H,.~~~..M",
             "#,,,.~~~H.#",
@@ -406,7 +413,8 @@ def get_floors_11_20() -> List[dict]:
             "###########",
         ]),
 
-        # C15-4: DON & WHALE
+        # C15-4: DON & WHALE (REMIXED: Don Patrol + Moby + Polarity Switch Rescue!)
+        # Lala pushes B(8,3) to (8,5) shielding Don, drops down v(9,6) for H(8,7); Lolo flips *(1,7) -> ^(9,6) rescues Lala!
         _mk(15, 4, "DON & WHALE", door_pos=7, powers=[(PWR_BRIDGE, 3)], rows=[
             "#W##~~~...#",
             "#.B1.~...2#",
@@ -414,19 +422,19 @@ def get_floors_11_20() -> List[dict]:
             "#.B.~~~.B.#",
             "#...~~~...#",
             "#..T.D.T..#",
-            "#...~~~...#",
-            "#.H.~~~.H.#",
+            "#...~~~##v#",
+            "#*H.~~~.H.#",
             "###########",
             "###########",
             "###########",
         ]),
 
-        # C15-5: IRON BASTION (Floor 15 Boss - Stairs!)
-        # Tree-bounded Don Medusa patrol + Rocky + Medusa + Hammer (@3) & Bridge (@4) -> Z(5,5)!
-        _mk(15, 5, "IRON BASTION", door_pos=0xFF, powers=[(PWR_HAMMER, 3), (PWR_BRIDGE, 4)], rows=[
+        # C15-5: IRON BASTION (Floor 15 Boss - Stairs! Don Patrol + Rocky + Plate/Gate Vault + Bridge!)
+        # Gate +(4,1) replaces Hammer! Push B(8,3) onto Plate O(7,2) after C explodes Don/Rocky -> +(4,1) opens!
+        _mk(15, 5, "IRON BASTION", door_pos=0xFF, powers=[(PWR_BRIDGE, 4)], rows=[
             "#####.#####",
-            "#1..#Z~..2#",
-            "#.$..#..C.#",
+            "#1..+Z~..2#",
+            "#.$..#.OC.#",
             "#.B.~~~.B.#",
             "#...~~~...#",
             "#..T.D.T..#",
@@ -462,18 +470,16 @@ def get_floors_11_20() -> List[dict]:
             "###########",
         ]),
 
-        # C16-2: SOUTHBOUND WAIT
-        # Horizontal river, ZERO bridge/hammer powers!
-        # North (Lala) holds $, C, Door & shields M(2,0); South (Lolo) has H & Snakey K below iii!
-        # North MUST wait to grab open Chest C until South spends the shared shot to raft UP iii!
+        # C16-2: SOUTHBOUND WAIT (REMIXED: Polarity Switch Reverses kkk->iii BEFORE Chest Shot-Wipe!)
+        # River starts pointing DOWN (kkk)! North must flip *(9,2) AND wait to touch C(5,1) until South rafts UP iii!
         _mk(16, 2, "SOUTHBOUND WAIT", door_pos=5, powers=[], rows=[
             "##M#...####",
             "#..B2C...$#",
-            "#H........#",
+            "#H.......*#",
             "#####.#####",
-            "~~~~~i~~~~~",
-            "~~~~~i~~~~~",
-            "~~~~~i~~~~~",
+            "~~~~~k~~~~~",
+            "~~~~~k~~~~~",
+            "~~~~~k~~~~~",
             "#....K....#",
             "#H...1....#",
             "###########",
@@ -510,19 +516,19 @@ def get_floors_11_20() -> List[dict]:
             "###########",
         ]),
 
-        # C16-5: PATIENT CROWN (Floor 16 Boss - Stairs, ZERO Bridge/Hammer!)
-        # Stairs Z(8,1) on East! Lolo MUST shield West, wait for shared shot, ferry across lll,
-        # and ONLY THEN may either player capture C(8,5) to reveal Stairs Z(8,1)!
+        # C16-5: PATIENT CROWN (Floor 16 Boss - Stairs, ZERO Powers! Polarity Switch Rescue + Shot-Wipe Trap!)
+        # Lala grabs $, drops down v(8,6) for H(8,7) (trapped!). Lolo flips *(2,6) -> BOTH rescues Lala (v->^)
+        # AND flips jjj->lll! Lala MUST NOT touch open C(8,5) until Lolo rafts East across lll!
         _mk(16, 5, "PATIENT CROWN", door_pos=0xFF, powers=[], rows=[
             "###.~~~####",
             "#1..~~~#Z##",
             "#.B.~~~.2.#",
             "M...~~~.$.#",
-            "#...~~~...#",
-            "#..Klll.C.#",
-            "#...~~~.B.#",
-            "#.H.~~~...M",
-            "#...~~~.H.#",
+            "##..~~~#..#",
+            "##.Kjjj.C.#",
+            "##*.~~~#v##",
+            "##H.~~~#H##",
+            "###########",
             "###########",
             "###########",
         ]),
@@ -531,17 +537,16 @@ def get_floors_11_20() -> List[dict]:
         # FLOOR 17: Four-Quadrant Clockworks (True + 4-Chamber Crosses!)
         # =====================================================================
 
-        # C17-1: FOUR CORNERS
-        # True + Cross! Vertical river (col 5) & Horizontal rock wall (row 5)!
-        # NW(Lolo) rides lll -> NE($, C, Door); SE(Lala) breaks rock (8,5) via Hammer (@3) -> NE!
-        # Wait: make NW->NE via lll, NE->SE via v(8,5), SE->SW via jjj, SW->NW via Hammer (@4)!
-        _mk(17, 1, "FOUR CORNERS", door_pos=8, powers=[(PWR_HAMMER, 4)], rows=[
+        # C17-1: FOUR CORNERS (REMIXED: 4-Quadrant Partner-Egg Clockwork!)
+        # ZERO Snakeys in NW! Lolo shoots Lala -> ferries Lala-Egg across lll(5..7,3) -> NE -> SE ->
+        # Lala rides K(7,7) across jjj(4..6,7) -> SW -> climbs ^(2,4) -> Bridge @ 4 spans ~(6,1) -> NE!
+        _mk(17, 1, "FOUR CORNERS", door_pos=8, powers=[(PWR_BRIDGE, 4)], rows=[
             "#####~~~..#",
-            "#1.H.~~~C2#",
-            "#....~~~$.#",
-            "#...Klll..#",
-            "#####~~~..#",
-            "#####~~~#.#",
+            "#1.H..~.C.#",
+            "#2$..~~~..#",
+            "#....lll..#",
+            "##^##~~~..#",
+            "##.##~~~#.#",
             "#....~~~..#",
             "#...jjjK..#",
             "#H...#...H#",
@@ -549,19 +554,19 @@ def get_floors_11_20() -> List[dict]:
             "###########",
         ]),
 
-        # C17-2: CROSSROADS
-        # + Cross of 4 Chambers linked by 4 One-Way Arrows (> / v / < / ^) + Twin Medusas!
-        # Lolo starts NW, Lala starts SE -> coordinated Arrow Rotates (@2, @4) unlock clockwise cycle!
-        _mk(17, 2, "CROSSROADS", door_pos=5, powers=[(PWR_ARROW, 2), (PWR_ARROW, 4)], rows=[
+        # C17-2: CROSSROADS (REMIXED: Zero Powers — 4-Quadrant Plate/Gate + Polarity Switch Clockwork!)
+        # Lala shields M(10,6), flips *(8,8) (v(7,4)->^(7,4), v(5,0)->^(5,0)), climbs to NE and holds Plate O(8,2)
+        # opening Gate +(3,5) so Lolo enters SW for H(3,7) -> BOTH meet at C(7,2) & Door (5,0)!
+        _mk(17, 2, "CROSSROADS", door_pos=5, powers=[], rows=[
             "####.v.####",
             "#1..#...H.#",
-            "#H..>..C..#",
+            "#H..>..CO.#",
             "##B.#.....#",
             "M...###v###",
-            "###^###.###",
+            "###+###.###",
             "#.....#...M",
-            "#..H..<..B#",
-            "#.....#..2#",
+            "#..H..+..B#",
+            "#.....#.*2#",
             "###########",
             "###########",
         ]),
@@ -581,8 +586,8 @@ def get_floors_11_20() -> List[dict]:
             "###########",
         ]),
 
-        # C17-4: FOUR WINDS (True 4-Quadrant Winds: lll -> v -> jjj -> Bridge + Arrow!)
-        _mk(17, 4, "FOUR WINDS", door_pos=8, powers=[(PWR_BRIDGE, 4), (PWR_ARROW, 4)], rows=[
+        # C17-4: FOUR WINDS (REMIXED: Polarity Four Winds — Switch Flips All 4 Currents & Arrows!)
+        _mk(17, 4, "FOUR WINDS", door_pos=8, powers=[(PWR_BRIDGE, 4)], rows=[
             "##W#.~~~..#",
             "#..B1~~~C2#",
             "#H..Klll$.#",
@@ -591,22 +596,22 @@ def get_floors_11_20() -> List[dict]:
             "~~~k~~~~.~~",
             "#....~~~..#",
             "#...jjjK..#",
-            "#H...~...H#",
+            "#H...~..*H#",
             "###########",
             "###########",
         ]),
 
-        # C17-5: CLOCKWORK KEEP (Floor 17 Boss - Stairs!)
-        _mk(17, 5, "CLOCKWORK KEEP", door_pos=0xFF, powers=[(PWR_BRIDGE, 3), (PWR_ARROW, 4)], rows=[
+        # C17-5: CLOCKWORK KEEP (Floor 17 Boss - Stairs! Dual Plates & Central Portcullis Gate!)
+        _mk(17, 5, "CLOCKWORK KEEP", door_pos=0xFF, powers=[(PWR_BRIDGE, 3)], rows=[
             "#####.#####",
             "#1.H.#.C2H#",
             "#....#....#",
             "#.B.#...B.#",
             "M...#~#...M",
             "###.#Z#.#.#",
-            "#...#v#...#",
+            "#...#+#...#",
             "#.H...#.H.#",
-            "#....#....#",
+            "#..O.#.O..#",
             "###########",
             "###########",
         ]),
@@ -630,19 +635,18 @@ def get_floors_11_20() -> List[dict]:
             "###########",
         ]),
 
-        # C18-2: PORTAL LEEPER
-        # Horizontal Split + Leeper Sleeping Shield + Warp Delivery + Hammer (@4)!
-        # North (Lolo) lures Leeper F onto M(2,0)'s col 2 AND warps Snakey K into South's 0(7,7)!
+        # C18-2: PORTAL LEEPER (REMIXED: Leeper Sleeps on Medusa-Beam Plate O(2,2) -> South Gate +(3,7) + Warp!)
+        # Leeper F sleeps on O(2,2) shielding M(2,0) AND opening South Gate +(3,7) for H(1,7); North warps K -> South 0(6,7)!
         _mk(18, 2, "PORTAL LEEPER", door_pos=5, powers=[(PWR_HAMMER, 4)], rows=[
             "##M#...####",
             "#,F,1C..#.#",
-            "#.$..B..#.#",
+            "#.O$.B..#.#",
             "#.$..K..#.#",
             "#####.#####",
             "###########",
             "#####.#####",
-            "#H....0~H.#",
-            "#....2.<..#",
+            "#H.+..0~H.#",
+            "###.#2.<..#",
             "###########",
             "###########",
         ]),
@@ -663,11 +667,11 @@ def get_floors_11_20() -> List[dict]:
             "###########",
         ]),
 
-        # C18-4: TURNSTILE DRAGON
-        _mk(18, 4, "TURNSTILE DRAGON", door_pos=8, powers=[(PWR_ARROW, 3)], rows=[
+        # C18-4: TURNSTILE DRAGON (REMIXED: Polarity Switch Replaces Arrow Power!)
+        _mk(18, 4, "TURNSTILE DRAGON", door_pos=8, powers=[], rows=[
             "#######.v##",
             "#Hx1#....2#",
-            "#...#....H#",
+            "#...#...*H#",
             "#..B>.#...#",
             "#####v#.#.#",
             "#...#.....#",
@@ -678,18 +682,20 @@ def get_floors_11_20() -> List[dict]:
             "###########",
         ]),
 
-        # C18-5: TEMPEST VAULT (Floor 18 Boss - Stairs!)
-        _mk(18, 5, "TEMPEST VAULT", door_pos=0xFF, powers=[(PWR_BRIDGE, 3), (PWR_HAMMER, 4)], rows=[
+        # C18-5: TEMPEST VAULT (Floor 18 Boss - Stairs! Moby + River Ferry + Framer Plate/Gate Vault!)
+        # Gate +(5,6) replaces Hammer! Push B(8,8)->(8,9) shielding H(7,9) from M(10,9); after C explodes M,
+        # push B(8,9) LEFT onto Plate O(6,9) -> opens +(5,6) permanently into Stairs Z(5,5)!
+        _mk(18, 5, "TEMPEST VAULT", door_pos=0xFF, powers=[(PWR_BRIDGE, 3)], rows=[
             "##W#...####",
             "#..B1C...$#",
             "#H........#",
             "#####.#####",
             "~~i~~~~~~~~",
             "~~i~~Z~~~~~",
-            "~~i~~#~~~~~",
+            "~~i~~+~~~~~",
             "#..K.....2#",
-            "#H.....B..#",
-            "#.......H.M",
+            "#H......B.#",
+            "#.....OH..M",
             "###########",
         ]),
 
@@ -712,17 +718,16 @@ def get_floors_11_20() -> List[dict]:
             "###########",
         ]),
 
-        # C19-2: OPEN GAUNTLET
-        # Zero Rivers! Open Framer Handoff + Alma + Arrow Lock + Hammer Escape!
-        _mk(19, 2, "OPEN GAUNTLET", door_pos=8, powers=[(PWR_ARROW, 2), (PWR_HAMMER, 3)], rows=[
+        # C19-2: OPEN GAUNTLET (REMIXED: Zero Powers — Polarity Switch + Plate/Gate!)
+        _mk(19, 2, "OPEN GAUNTLET", door_pos=8, powers=[], rows=[
             "#######.v##",
-            "#1..#....2#",
+            "#1..#...*2#",
             "#H.B>.#..H#",
             "#####v#v###",
             "#...#..A..#",
             "M........C#",
-            "###.#.##.##",
-            "#...#...H.#",
+            "###+#.##.##",
+            "#...#..OH.#",
             "#####.#####",
             "###########",
             "###########",
@@ -743,28 +748,28 @@ def get_floors_11_20() -> List[dict]:
             "###########",
         ]),
 
-        # C19-4: CRIMSON GUARD
-        _mk(19, 4, "CRIMSON GUARD", door_pos=8, powers=[(PWR_ARROW, 2), (PWR_HAMMER, 4)], rows=[
+        # C19-4: CRIMSON GUARD (REMIXED: Don Patrol + Rocky + Polarity Switch + Plate/Gate Vault!)
+        _mk(19, 4, "CRIMSON GUARD", door_pos=8, powers=[], rows=[
             "#####.##v##",
-            "#1...#...2#",
+            "#1...+..*2#",
             "#.$..#..C.#",
             "#.B.~~~.B.#",
-            "#...~~~.R.#",
+            "#...~~~R..#",
             "#..T.D.T..#",
-            "#...~~~.B.#",
-            "#.H.~~~..H#",
-            "#...~~~..Hq",
+            "#.O.~~~...#",
+            "#H..~~~..H#",
+            "####~~~..Hq",
             "###########",
             "###########",
         ]),
 
-        # C19-5: OBSIDIAN CROWN (Floor 19 Boss - Stairs!)
-        _mk(19, 5, "OBSIDIAN CROWN", door_pos=0xFF, powers=[(PWR_BRIDGE, 4), (PWR_HAMMER, 4)], rows=[
+        # C19-5: OBSIDIAN CROWN (Floor 19 Boss - Stairs! Caldera + Inner Framer Plate/Gate + Bridge!)
+        _mk(19, 5, "OBSIDIAN CROWN", door_pos=0xFF, powers=[(PWR_BRIDGE, 4)], rows=[
             "###########",
             "#2...C...H#",
             "#.LLL.LLL.#",
-            "#.L#1###L.#",
-            "#.L#B..#L.#",
+            "#.L#1#+#L.#",
+            "#.L#B.O#L.#",
             "M.T..Z.#T.#",
             "#.L#H.A#L.#",
             "#.LLLLLLL.#",
@@ -777,8 +782,8 @@ def get_floors_11_20() -> List[dict]:
         # FLOOR 20: Grand Finale — The Eggerland Summit!
         # =====================================================================
 
-        # C20-1: SKY BRIDGE
-        _mk(20, 1, "SKY BRIDGE", door_pos=5, powers=[(PWR_BRIDGE, 2), (PWR_BRIDGE, 3), (PWR_ARROW, 4)], rows=[
+        # C20-1: SKY BRIDGE (REMIXED: Moby + Patrolling Don + Polarity Switch!)
+        _mk(20, 1, "SKY BRIDGE", door_pos=5, powers=[(PWR_BRIDGE, 2), (PWR_BRIDGE, 3)], rows=[
             "##W#.v.####",
             "#..B1..,.C#",
             "#H...H....#",
@@ -788,7 +793,7 @@ def get_floors_11_20() -> List[dict]:
             "~~~~~~~~~~~",
             "#####.#####",
             "#H...B....#",
-            "#....2...H#",
+            "#....2..*H#",
             "###########",
         ]),
 
@@ -824,33 +829,39 @@ def get_floors_11_20() -> List[dict]:
             "########w##",
         ]),
 
-        # C20-4: TWIN CITADEL
-        _mk(20, 4, "TWIN CITADEL", door_pos=8, powers=[(PWR_BRIDGE, 3), (PWR_ARROW, 4), (PWR_HAMMER, 4)], rows=[
+        # C20-4: TWIN CITADEL (REMIXED: Leeper Sleeps on Moby-Beam Plate + Lava + Polarity Switch!)
+        # Leeper F sleeps on O(2,2) inside W(2,0)'s beam -> shields W AND opens Gate +(5,5)!
+        # Switch *(7,8) flips v(8,0)->^(8,0); Bridge @ 3 spans Lava/Water!
+        _mk(20, 4, "TWIN CITADEL", door_pos=8, powers=[(PWR_BRIDGE, 3)], rows=[
             "##W#.L.#v##",
             "#,F,1L..C2#",
-            "#H...L...H#",
+            "#HO..L...H#",
             "####.L.####",
             "LLLL.L.~~~~",
-            "####.#.####",
+            "####.+.####",
             "#....~.B..#",
             "#....~....M",
-            "#.H..~..H.#",
+            "#.H..~.*H.#",
             "###########",
             "###########",
         ]),
 
-        # C20-5: LOLO & LALA FOREVER (100th Room Grand Finale — Mandatory 3-Layer Royal Gate!)
-        _mk(20, 5, "LOLO & LALA FOREVER", door_pos=0xFF, powers=[(PWR_BRIDGE, 3), (PWR_ARROW, 4), (PWR_HAMMER, 5)], rows=[
+        # C20-5: LOLO & LALA FOREVER (100th Room GRAND FINALE — Ice + Plate/Gate + Switch + Bridge + Moby + Medusa + Gol!)
+        # Mandatory 3-Layer Royal Gate to Z(5,5):
+        #   1) Lolo glides Ice I(3..7,8), flips *(8,8) turning ^(5,3)->v(5,3), pushes B(7,9) onto O(5,9) opening Gate +(6,4)!
+        #   2) Lala passes open +(6,4) to grab inner 5th heart H(4,6) -> unlocks PWR_BRIDGE @ 5 & opens C(7,1)!
+        #   3) Lolo grabs C(7,1), bridges ~(5,2), enters v(5,3)->open +(6,4)->Z(5,5) to meet Lala!
+        _mk(20, 5, "LOLO & LALA FOREVER", door_pos=0xFF, powers=[(PWR_BRIDGE, 5)], rows=[
             "##W#...####",
             "#..B1..C.H#",
             "#H..#~###.#",
             "#.~#2^.#~.#",
-            "#.~#B#.#~.#",
+            "#.~#B#+#~.#",
             "M.T..Z.#T.#",
             "#.~#H..#~.#",
             "#.~#####~.#",
-            "#H.......H#",
-            "#####..B..#",
+            "#H.IIIII*H#",
+            "#####O.B..#",
             "########u##",
         ]),
     ]

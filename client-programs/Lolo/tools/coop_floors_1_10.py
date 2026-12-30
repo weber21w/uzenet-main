@@ -7,11 +7,11 @@ Floors 1..10 (C1-1 .. C10-5, 50 Rooms) of the 100-Room 2-Player Co-op Campaign.
   Floor 3: Relays, Locks & Lava (H-Medusa Island, River Relay, Seal Warp, Arrow Lock, Boss Stairs)
   Floor 4: Active Enemies (Leeper, True Patrolling Don Medusa, H-Lava Skulls, Rocky, Boss Stairs)
   Floor 5: First Summit (Warp Factory, H-Current Relay, Medusa Labyrinth, H-Lava Leeper, Boss Stairs)
-  Floor 6: Horizontal Channels (N/S currents, vertical sniping, lava causeways, Tide Gate)
-  Floor 7: Open-Room Choreography (0 dividing rivers! Framer handoffs, turnstiles, passing bays)
-  Floor 8: Point of No Return (One-way arrow drop-ins, crumble traps, dual vault rescues)
-  Floor 9: Concentric Fortresses (Inner keep / outer ring, ring of fire, moat express)
-  Floor 10: Enter Moby (Whale suction shielding, cross-beams, Moby sniping, Leviathan Keep)
+  Floor 6: Frozen Backstops (Ice tiles, human backstops, sliding Framers & Egg launches)
+  Floor 7: Castle Portcullis (Pressure plates, iron gates, airlock relays & sniper windows)
+  Floor 8: Polarity Switches (Flip all arrows & water currents 180 degrees in-place)
+  Floor 9: Partner-Egg Express (Shoot partner to ferry rivers & act as a living beam shield!)
+  Floor 10: Moby Meets Mechanics (Whale suction + Iron Gates, Ice, Partner-Egging & Switches)
 """
 from __future__ import annotations
 from typing import List
@@ -430,418 +430,425 @@ def get_floors_1_10() -> List[dict]:
         ]),
 
         # =====================================================================
-        # FLOOR 6: Horizontal Channels (Pure N/S Rivers, Sniping & Lava Causeways!)
+        # FLOOR 6: Frozen Backstops (Pure Ice Tiles 'I' — Human Backstops!)
         # =====================================================================
 
-        # C6-1: CANAL EXCHANGE
-        # North (Lolo) has K1 above kkk(2,4..6) + H1; South (Lala) has $ + K2 below iii(8,4..6) + H2!
-        # Lala grabs $ -> Lolo rides kkk to South while Lala (or Lolo) rides iii back to North!
-        # Wait: make North have C & Door so BOTH ride iii North OR bridge (5,5) at 3 hearts!
-        _mk(6, 1, "CANAL EXCHANGE", door_pos=5, powers=[(PWR_BRIDGE, 3)], rows=[
-            "###.....###",
-            "#1...C...H#",
-            "#.,.......#",
-            "#.K.......#",
-            "~~k~~~~~~~#",
-            "~~k~~.~~~~#",
-            "~~k~~~~~~~#",
-            "#.......K.#",
-            "#H..2..$..#",
+        # C6-1: HUMAN BACKSTOP (Pure 2P Ice Backstop Intro!)
+        # North H(5,2) reachable ONLY by stopping at (5,3) against partner parked at (6,3) on y=3 Ice!
+        # South H(3,8) reachable ONLY by stopping at (3,7) against partner parked at (2,7) on y=7 Ice!
+        _mk(6, 1, "HUMAN BACKSTOP", door_pos=1, powers=[], rows=[
+            "#.#########",
+            "#.#.......#",
+            "#.#..H#####",
+            "#.IIIIIII.#",
+            "#.####.##.#",
+            "#1...C...2#",
+            "#..######.#",
+            "#.IIIIIII.#",
+            "###H#######",
             "###########",
             "###########",
         ]),
 
-        # C6-2: SOUTHERN SNIPER
-        _mk(6, 2, "SOUTHERN SNIPER", door_pos=5, powers=[(PWR_HAMMER, 3)], rows=[
-            "##M#...####",
-            "#..B1C....#",
-            "#H.....#H##",
-            "#.......K.#",
-            "~~~~~.~~~~~",
-            "~~~~~#~~~~~",
-            "~~~~~.~~~~~",
-            "#.......2.#",
-            "#H.....$..#",
-            "###########",
-            "###########",
-        ]),
-
-        # C6-3: LAVA CAUSEWAY
-        _mk(6, 3, "LAVA CAUSEWAY", door_pos=2, powers=[(PWR_BRIDGE, 2), (PWR_BRIDGE, 3)], rows=[
-            "##.##G#####",
-            "#1..B....C#",
-            "#H.......H#",
-            "##.#####.##",
-            "LL.LLLLL.LL",
-            "LLLLLLLLLLL",
-            "##.#####.##",
-            "#.2...B...#",
-            "#.........M",
-            "##......H##",
-            "###########",
-        ]),
-
-        # C6-4: TWIN LOCKS
-        _mk(6, 4, "TWIN LOCKS", door_pos=5, powers=[(PWR_ARROW, 2), (PWR_HAMMER, 3)], rows=[
-            "###.....###",
-            "#1...C....#",
-            "#.$.......#",
-            "#.........#",
-            "##.#####.##",
-            "##^##~##v##",
-            "##.##~##.##",
-            "#..K....2.#",
-            "#.H#...H..#",
-            "###########",
-            "###########",
-        ]),
-
-        # C6-5: TIDE GATE (Floor 6 Boss - Stairs!)
-        _mk(6, 5, "TIDE GATE", door_pos=0xFF, powers=[(PWR_BRIDGE, 3), (PWR_BRIDGE, 4)], rows=[
-            "##M#...####",
-            "#..B1C....#",
-            "#H.......H#",
-            "#####.#####",
-            "~~~~~~~~~~~",
-            "~~~~~Z~~~~~",
-            "~~~~~~~~~~~",
-            "#####.#####",
-            "#.H..K...2#",
-            "#$.....B#u#",
-            "###########",
-        ]),
-
-        # =====================================================================
-        # FLOOR 7: Open-Room Choreography (ZERO Dividing Rivers!)
-        #   Pure solid P1<->P2 collision, perpendicular Framer handoffs & turnstiles!
-        # =====================================================================
-
-        # C7-1: CORNER HANDOFF
-        _mk(7, 1, "CORNER HANDOFF", door_pos=8, powers=[(PWR_ARROW, 2)], rows=[
-            "#######.v##",
-            "#H..#.....#",
-            "#1..#....2#",
-            "#..B>.#...#",
-            "#####v#.#.#",
-            "#...#.....#",
-            "M........C#",
-            "#.#.##.##.#",
-            "#.#...H...#",
-            "###...,...#",
-            "###########",
-        ]),
-
-        # C7-2: TURNSTILE HALL
-        _mk(7, 2, "TURNSTILE HALL", door_pos=5, powers=[(PWR_ARROW, 2)], rows=[
-            "####.v.####",
-            "#...#.....#",
-            "#1.B>.#..2#",
-            "#####v#.#.#",
-            "#..H#.....#",
-            "###.#.#..##",
-            "M......C..#",
-            "#..#....H.#",
-            "#.........#",
-            "##..,.,..##",
-            "###########",
-        ]),
-
-        # C7-3: DOUBLE HANDOFF (Open-Room Handoff + One-Way Chute + Hammer Escape!)
-        _mk(7, 3, "DOUBLE HANDOFF", door_pos=8, powers=[(PWR_HAMMER, 3)], rows=[
-            "########.##",
-            "#1..#....2#",
-            "#H.B>.#..H#",
-            "#####v#v###",
-            "#...#.....#",
-            "M........C#",
-            "###.#.##.##",
-            "#...#...H.#",
-            "#####.#####",
-            "###########",
-            "###########",
-        ]),
-
-        # C7-4: PASSING ALCOVE
-        # Single-tile horizontal tunnel with only ONE passing alcove (5,4) and a waking Gol q(10,5)!
-        # Lolo starts West of Lala; Lala holds the East side with Snakey K blocking H(9,2);
-        # Lolo grabs SW Shot Heart ($) -> Lala uses shared shot -> swap in alcove -> shield Gol!
-        _mk(7, 4, "PASSING ALCOVE", door_pos=5, powers=[], rows=[
-            "####...####",
-            "#H..#.#.CH#",
-            "###.#.#.K##",
-            "#...#.#...#",
-            "#.###.###.#",
-            "#1..B....2q",
-            "#.$##.###.#",
-            "#.........#",
-            "###.###.###",
-            "###########",
-            "###########",
-        ]),
-
-        # C7-5: GRAND TURNSTILE (Floor 7 Boss - Stairs, ZERO Rivers!)
-        # Open stone fortress with central Stairs Z(5,5) locked behind rocks & arrows!
-        # Twin perpendicular handoffs through one-way chutes feed Framers to shield Medusas on
-        # rows 3 and 7 -> Arrow Rotate (@2) + Hammer (@4) open central Stairs Z!
-        _mk(7, 5, "GRAND TURNSTILE", door_pos=0xFF, powers=[(PWR_ARROW, 2), (PWR_HAMMER, 4)], rows=[
-            "###########",
-            "#1..#.#..2#",
-            "#..B>.#H..#",
-            "M.....#...#",
-            "###.#.#.###",
-            "#H..#Z#..C#",
-            "###.#v#.###",
-            "#...#.....M",
-            "#..H#.<B..#",
-            "#...#.#...#",
-            "###########",
-        ]),
-
-        # =====================================================================
-        # FLOOR 8: Point of No Return (One-Way Vault & Crumble Rescues!)
-        # =====================================================================
-
-        # C8-1: ONE-WAY DROP
-        _mk(8, 1, "ONE-WAY DROP", door_pos=2, powers=[(PWR_HAMMER, 3)], rows=[
+        # C6-2: GLACIAL FRAMER (Human Backstop for a Sliding Emerald Framer to Shield Medusa!)
+        # M(5,1) shoots straight DOWN col 5! Lala steps UP from (6,6) onto Ice (6,5) stopping against #(6,4);
+        # Lolo pushes B(3,5) RIGHT across Ice -> B slams dead at (5,5) against Lala, shielding (5,7) -> H(1,7)!
+        _mk(6, 2, "GLACIAL FRAMER", door_pos=2, powers=[], rows=[
             "##.########",
-            "#1C.#....2#",
-            "#...#.....#",
-            "##K##.....#",
-            "#H..###v###",
-            "#...#.....#",
-            "#...#..B..#",
-            "#...#.....M",
-            "#...#.$H..#",
-            "###########",
-            "###########",
-        ]),
-
-        # C8-2: CRUMBLE RESCUE
-        _mk(8, 2, "CRUMBLE RESCUE", door_pos=7, powers=[(PWR_BRIDGE, 3)], rows=[
-            "#######.###",
-            "#1..#....2#",
-            "#...#..C..#",
-            "##y##.....#",
-            "#H..#~~~.##",
-            "#...#~~~.H#",
-            "#..H..~...#",
-            "#...#~~~..#",
-            "#...#~~~..#",
-            "###########",
-            "###########",
-        ]),
-
-        # C8-3: ARROW PRISON
-        _mk(8, 3, "ARROW PRISON", door_pos=5, powers=[(PWR_ARROW, 2), (PWR_ARROW, 2)], rows=[
-            "####...####",
-            "#1...C...2#",
-            "#.........#",
-            "##v#####v##",
-            "#...#.#...#",
-            "#.H.#.#.H.#",
-            "#...#.#...#",
-            "###########",
-            "###########",
-            "###########",
-            "###########",
-        ]),
-
-        # C8-4: FERRY RESCUE
-        _mk(8, 4, "FERRY RESCUE", door_pos=5, powers=[], rows=[
-            "####...####",
-            "#1...C...2#",
-            "#.B.#.....#",
-            "#.K.#..#.##",
-            "~~~~~i##v##",
-            "~~~~~i~#.##",
-            "~~~~~i~#.##",
-            "#....0....#",
-            "#.$..$..H.#",
-            "###########",
-            "###########",
-        ]),
-
-        # C8-5: DUAL VAULT (Floor 8 Boss - Stairs!)
-        _mk(8, 5, "DUAL VAULT", door_pos=0xFF, powers=[(PWR_HAMMER, 3), (PWR_BRIDGE, 4)], rows=[
-            "###########",
-            "#1.......2#",
-            "#..H...H..#",
-            "##v#####v##",
-            "#...~~~...#",
-            "#.B.~~~.B.#",
-            "M...~~~...M",
-            "#.H.#Z~.H.#",
-            "#..C###...#",
-            "###########",
-            "###########",
-        ]),
-
-        # =====================================================================
-        # FLOOR 9: Concentric Fortresses (Inner Keep vs Outer Ring!)
-        # =====================================================================
-
-        # C9-1: INNER KEEP
-        # Lala starts inside the central 3x3 island surrounded by a square water moat!
-        # Lolo patrols the outer ring collecting $ and H1, sniping inner Snakey K(6,5) across
-        # the moat so Lala pushes egg aside and grabs inner H2 -> Bridge (@2) spans (5,2)!
-        _mk(9, 1, "INNER KEEP", door_pos=5, powers=[(PWR_BRIDGE, 2)], rows=[
-            "###.....###",
-            "#1...C...$#",
-            "#.~~~.~~~.#",
-            "#.~~~~~~~.#",
-            "#.~#H#..~.#",
-            "#.~.2K..~.#",
-            "#.~.....~.#",
-            "#.~~~~~~~.#",
-            "#....H....#",
-            "###########",
-            "###########",
-        ]),
-
-        # C9-2: OUTER WATCH
-        _mk(9, 2, "OUTER WATCH", door_pos=5, powers=[(PWR_HAMMER, 3)], rows=[
-            "###.....###",
-            "#....2....#",
-            "#.###.###.#",
-            "#.#.1#..#.#",
-            "#.#.B...#.#",
-            "M.T..$..T.#",
-            "#.#.....#.#",
-            "#.#######.#",
-            "#H...C...H#",
-            "###########",
-            "###########",
-        ]),
-
-        # C9-3: RING OF FIRE
-        # Central island ringed by LAVA (L) with a 1-tile pinch at (5,2) & waking Gols outside!
-        # Lala (inside lava ring) has $ + H1 + Leeper F (or Framer); Lolo (outside) shields waking
-        # Gol q(10,8) & grabs H2 -> Burning Bridge (@3) spans lava (5,2)!
-        _mk(9, 3, "RING OF FIRE", door_pos=5, powers=[(PWR_BRIDGE, 3)], rows=[
-            "###.....###",
-            "#1...C....#",
-            "#.LLL.LLL.#",
-            "#.LLLLLLL.#",
-            "#.L..2..L.#",
-            "#.L.$H..L.#",
-            "#.L.....L.#",
-            "#.LLLLLLL.#",
-            "#.H..B...q#",
-            "###########",
-            "###########",
-        ]),
-
-        # C9-4: MOAT EXPRESS
-        # Concentric river moat with directional currents flowing around the central island!
-        # Inner island (Lolo) has Snakey K beside northbound exit current iii(5,3..1)? Even cleaner:
-        # Inner island has Snakey K(7,5) beside eastbound current ll(8..9,5) -> outer ring has $!
-        # Lala (outer ring) grabs $ & H1 -> Lolo grabs inner H2, eggs K, rides current ll to outer ring!
-        _mk(9, 4, "MOAT EXPRESS", door_pos=5, powers=[], rows=[
-            "###.....###",
-            "#2...C...$#",
-            "#.~~~~~~~.#",
-            "#.~.....~.#",
-            "#.~.1H..~.#",
-            "#.~...Kll.#",
-            "#.~.....~.#",
-            "#.~~~~~~~.#",
-            "#....H....#",
-            "###########",
-            "###########",
-        ]),
-
-        # C9-5: CITADEL CORE (Floor 9 Boss - Stairs!)
-        _mk(9, 5, "CITADEL CORE", door_pos=0xFF, powers=[(PWR_BRIDGE, 3), (PWR_HAMMER, 4)], rows=[
-            "###########",
-            "#2...C...H#",
-            "#.~~~.~~~.#",
-            "#.~#1#.#~.#",
-            "#.~#B..#~.#",
-            "M.T..Z.#T.#",
-            "#.~#H..#~.#",
-            "#.~#####~.#",
-            "#.H......H#",
-            "###########",
-            "###########",
-        ]),
-
-        # =====================================================================
-        # FLOOR 10: Enter Moby! (Whale Suction Interception & Cross-Beams!)
-        #   W=Moby DOWN, w=Moby UP, [=Moby LEFT, ]=Moby RIGHT
-        # =====================================================================
-
-        # C10-1: WHALE WATCH
-        _mk(10, 1, "WHALE WATCH", door_pos=5, powers=[(PWR_BRIDGE, 2)], rows=[
-            "##W#...####",
-            "#...1C....#",
-            "#..B.....H#",
-            "#####.#####",
-            "~~~~~.~~~~~",
-            "~~~~~~~~~~~",
-            "#####.#####",
-            "#.........#",
+            "#1..#M#..C#",
+            "#H..#.#...#",
+            "#...#.#.#.#",
+            "#...#.#.#.#",
+            "#..BIIIII.#",
+            "#####..##.#",
             "#H.......2#",
             "###########",
             "###########",
+            "###########",
         ]),
 
-        # C10-2: SUCTION CROSS
-        _mk(10, 2, "SUCTION CROSS", door_pos=7, powers=[(PWR_HAMMER, 3)], rows=[
-            "#####.#...#",
-            "#1...#...2#",
-            "#.B.~~~.H.#",
-            "]...~~~...#",
+        # C6-3: ICEBERG EXPRESS (Slide Enemy Egg across Ice into Horizontal Water Current!)
+        # West Lolo grabs $, eggs K(3,5) and slides it across Ice (4..5,5) -> splashes into lll(6..8,5)->~(9,5)!
+        # East Lala boards floating egg at (9,5) to cross North onto (9,4) -> H(9,2) unlocks Bridge @ 4!
+        _mk(6, 3, "ICEBERG EXPRESS", door_pos=9, powers=[(PWR_BRIDGE, 4)], rows=[
+            "#########.T",
+            "#1..$.~~~CT",
+            "#H....~~~H#",
+            "#....~~~~.#",
+            "#....~~~..#",
+            "#..KIIlll~#",
+            "#....~~~~.#",
+            "#.....~~~.#",
+            "#.....~2.H#",
+            "###########",
+            "###########",
+        ]),
+
+        # C6-4: FROZEN TURNSTILE (Dual Human-Backstop Rink + Sliding Medusa Shield!)
+        _mk(6, 4, "FROZEN TURNSTILE", door_pos=5, powers=[(PWR_HAMMER, 3)], rows=[
+            "#####.#####",
+            "###M#.#C###",
+            "#1....#..H#",
+            "#.IIIIIII.#",
+            "#.##.#.##.#",
+            "#..B...2..#",
+            "#.###.###.#",
+            "#.IIIIIII.#",
+            "####H#H####",
+            "###########",
+            "###########",
+        ]),
+
+        # C6-5: GLACIER SUMMIT (Floor 6 Boss - Stairs! Ice-Egg Launch + Human Backstop + Sliding Framer + Bridge!)
+        # Lolo Ice-launches K(3,5) across I(4..5,5)->lll(6..8,5)->~(9,5) -> Lala rides egg North to NE -> H(9,2)!
+        # Lala steps DOWN from (7,2) onto I(7,3) stopping against #(7,4) -> Lolo slides B(3,3) dead at (6,3) shielding M(6,1)!
+        # Lolo grabs H(6,8) -> C(8,1) opens -> Bridge @ 3 spans ~(9,5) -> BOTH exit Stairs Z(6,7)!
+        _mk(6, 5, "GLACIER SUMMIT", door_pos=0xFF, powers=[(PWR_BRIDGE, 3)], rows=[
+            "###########",
+            "#1.$.#M#CT#",
+            "#H...#...H#",
+            "#..BIIIII.#",
+            "#.####.##.#",
+            "#..KIIlll~#",
+            "#.####.##.#",
+            "#....#Z#..#",
+            "#.....H..2#",
+            "###########",
+            "###########",
+        ]),
+
+        # =====================================================================
+        # FLOOR 7: Castle Portcullis (Pressure Plates 'O' & Iron Gates '+')
+        # =====================================================================
+
+        # C7-1: HOLD THE GATE (Pure 2-Plate Airlock Relay + Vault Hold!)
+        _mk(7, 1, "HOLD THE GATE", door_pos=8, powers=[], rows=[
+            "########.##",
+            "#H...#..C.#",
+            "#....#....#",
+            "#1...#....#",
+            "###.##.####",
+            "#.O..+..O.#",
+            "###.##.##+#",
+            "#2...#..#H#",
+            "#....#..###",
+            "###########",
+            "###########",
+        ]),
+
+        # C7-2: SNIPER PORTCULLIS (Closed Gate shields Medusa; Open Gate lets Lolo snipe Snakey!)
+        _mk(7, 2, "SNIPER PORTCULLIS", door_pos=8, powers=[], rows=[
+            "########.##",
+            "#H..#....M#",
+            "#...+.###.#",
+            "#1..#...C.#",
+            "#.$##.##.##",
+            "#.O..+..O.#",
+            "####.#.##.#",
+            "#....+..KH#",
+            "#....#..2.#",
+            "###########",
+            "###########",
+        ]),
+
+        # C7-3: WEIGHT RELIEF (Hold Plate -> Partner Pushes Framer onto Plate -> Both Escape!)
+        _mk(7, 3, "WEIGHT RELIEF", door_pos=8, powers=[], rows=[
+            "########.##",
+            "#H..#..O.C#",
+            "#...#.....#",
+            "#1..#..2..#",
+            "###.#.##+##",
+            "#.O.+.#...#",
+            "###.#.#.B.#",
+            "#####.#H..#",
+            "###########",
+            "###########",
+            "###########",
+        ]),
+
+        # C7-4: LEEPER PAPERWEIGHT (Hold Plate -> Lure Leeper Asleep on Plate!)
+        _mk(7, 4, "LEEPER PAPERWEIGHT", door_pos=8, powers=[], rows=[
+            "########.##",
+            "#H..#....C#",
+            "#1..+.....#",
+            "#..F#..2..#",
+            "###.#..####",
+            "#.O.#..O..#",
+            "###.#..####",
+            "#...#.....#",
+            "#...###+###",
+            "#......H..#",
+            "###########",
+        ]),
+
+        # C7-5: IRON CITADEL (Floor 7 Boss - Stairs! Airlock + Gate Shield + Sniper + Weight!)
+        _mk(7, 5, "IRON CITADEL", door_pos=0xFF, powers=[], rows=[
+            "#####M#####",
+            "#H..#+#..C#",
+            "#1..#.#..O#",
+            "#.$##+###.#",
+            "#.O..+..2.#",
+            "###.#Z#.#+#",
+            "#...#.#.#B#",
+            "#....+..KH#",
+            "#....#....#",
+            "###########",
+            "###########",
+        ]),
+
+        # =====================================================================
+        # FLOOR 8: Polarity Switches ('*' — Flip All Arrows & Water Currents!)
+        # =====================================================================
+
+        # C8-1: ONE-WAY RETURN (Pure Vertical Arrow-Flip Rescue!)
+        _mk(8, 1, "ONE-WAY RETURN", door_pos=2, powers=[], rows=[
+            "##.########",
+            "#1...C...2#",
+            "#.*..#..*.#",
+            "##v##.##^##",
+            "##.##.##.##",
+            "##H##.##H##",
+            "###########",
+            "###########",
+            "###########",
+            "###########",
+            "###########",
+        ]),
+
+        # C8-2: TWO-WAY TIDE (Reversible Water Current River Ferry!)
+        _mk(8, 2, "TWO-WAY TIDE", door_pos=2, powers=[], rows=[
+            "##.########",
+            "#1..C#...2#",
+            "#.$..#...H#",
             "#...~~~...#",
-            "#.,.~~~.,.#",
-            "#...~~~.B.#",
-            "#...~~~...[",
-            "#.H.~~~.H.#",
-            "###.~~~.C##",
-            "###########",
-        ]),
-
-        # C10-3: MOBY SNIPE
-        _mk(10, 3, "MOBY SNIPE", door_pos=7, powers=[(PWR_BRIDGE, 3)], rows=[
-            "###.~~~...#",
-            "#1...~...2#",
-            "#.$..~~.C.#",
             "#...~~~...#",
-            "#...~~~.#.#",
-            "#...~~~..[.",
-            "#...~~~.#.#",
-            "#.H.~~~.H.#",
-            "###.~~~.###",
+            "#..KlllK..#",
+            "#...~~~...#",
+            "#...~~~...#",
+            "#H..~~~..*#",
             "###########",
             "###########",
         ]),
 
-        # C10-4: WHALE & GORGON
-        _mk(10, 4, "WHALE & GORGON", door_pos=5, powers=[(PWR_BRIDGE, 3)], rows=[
-            "###W..#####",
-            "#...B1.C.H#",
-            "#H........#",
+        # C8-3: CROSS-CURRENT LOCK (Flip Reversible N/S River + One-Way Return Arrow!)
+        # Lala drops down v(9,3) -> H(9,6) (trapped); Lolo rides K(3,3) down kkk -> (3,7) -> H(1,7) -> flips *(4,8)!
+        # Switch turns v(9,3)->^(9,3) (Lala escapes!) AND kkk->iii (Lolo rides K(2,7) UP iii back to North)!
+        _mk(8, 3, "CROSS-CURRENT LOCK", door_pos=5, powers=[], rows=[
             "#####.#####",
-            "~~~~~.~~~~~",
-            "~~~~~~~~~~~",
-            "#####.#####",
-            "#...2.....#",
-            "#......B..#",
-            "#H........M",
+            "#1...C...2#",
+            "#.$..#....#",
+            "#..K.#.##v#",
+            "~~~k~~~~~.#",
+            "~~~k~~~~~.#",
+            "~~~k~~~~~H#",
+            "#HK..######",
+            "#...*######",
+            "###########",
             "###########",
         ]),
 
-        # C10-5: LEVIATHAN KEEP (Floor 10 Halfway Boss - Stairs!)
-        _mk(10, 5, "LEVIATHAN KEEP", door_pos=0xFF, powers=[(PWR_BRIDGE, 3), (PWR_HAMMER, 4)], rows=[
-            "##W#...####",
-            "#..B1C...$#",
-            "#H........#",
+        # C8-4: CHAMELEON LABYRINTH (Alternating Polarity Arrow Relay + Medusa Framer Shield!)
+        # Lolo drops down v(2,3) -> H(1,4) -> pushes B(3,5) through >(4,6) onto (5,6) shielding M(5,8)!
+        # Lala flips *(9,2) -> Lolo climbs ^(2,3), Lala drops v(8,3) -> H(9,4); Lolo flips *(1,2) -> Lala climbs ^(8,3) & >C< opens!
+        _mk(8, 4, "CHAMELEON LABYRINTH", door_pos=5, powers=[], rows=[
             "#####.#####",
-            "~~~~~~~~~~~",
-            "~~~~~Z~~~~~",
-            "~~~~~#~~~~~",
-            "#..K......#",
-            "#H....2..H#",
-            "####...B#w#",
+            "#1..>C<..2#",
+            "#*..#.#..*#",
+            "##v##.##^##",
+            "#H..#.#..H#",
+            "#..B#.#...#",
+            "#...>.#...#",
+            "####.#.####",
+            "####.M.####",
+            "###########",
+            "###########",
+        ]),
+
+        # C8-5: POLARITY KEEP (Floor 8 Boss - Stairs! Arrow Rescue + Reversible Ferry + Bridge!)
+        # Lolo drops down v(2,5) -> H(1,6) (trapped!); Lala flips *(8,2) so Lolo escapes UP ^(2,5), then flips back!
+        # Lolo rides K(3,4) across lll to East BEFORE Chest C(9,2) wipes shots -> Bridge @ 3 spans ~(6,8) -> BOTH exit Z(5,8)!
+        _mk(8, 5, "POLARITY KEEP", door_pos=0xFF, powers=[(PWR_BRIDGE, 3)], rows=[
+            "###########",
+            "#1.$###..2#",
+            "#...###.*C#",
+            "#...~~~...#",
+            "#..Klll...#",
+            "##v#~~~..H#",
+            "#H.#~~~...#",
+            "#..#~~~...#",
+            "#..##Z~...#",
+            "###########",
+            "###########",
+        ]),
+
+        # =====================================================================
+        # FLOOR 9: Partner-Egg Express (Shoot Partner -> River Ferry & Shield!)
+        # =====================================================================
+
+        # C9-1: FERRY ME OVER (ZERO ENEMIES! Shoot Partner & Push Across Current!)
+        _mk(9, 1, "FERRY ME OVER", door_pos=8, powers=[(PWR_BRIDGE, 2)], rows=[
+            "########.##",
+            "#....~~~C.#",
+            "#1..$~~~..#",
+            "#....~~~..#",
+            "#....~~~..#",
+            "#..2.lllH.#",
+            "#....~~~..#",
+            "#....~~~..#",
+            "#.....~...#",
+            "###########",
+            "###########",
+        ]),
+
+        # C9-2: LIVING SHIELD (ZERO FRAMERS! Push Egged Partner Into Medusa Lane!)
+        # M(5,1) fires straight DOWN col 5! Lolo shoots Lala@(4,5) and pushes Lala-Egg onto (5,5)
+        # inside Medusa's gaze -> Lala-Egg shields (5,6..7) so Lolo walks under to H(8,2) & C(9,1)!
+        _mk(9, 2, "LIVING SHIELD", door_pos=2, powers=[], rows=[
+            "##.########",
+            "#1..#M#..C#",
+            "#.$##.#.H.#",
+            "#.##...##.#",
+            "#..2...#..#",
+            "#.........#",
+            "####...####",
+            "#.........#",
+            "###########",
+            "###########",
+            "###########",
+        ]),
+
+        # C9-3: DOUBLE FERRY (Northbound iii Partner-Egg Ferry -> Bridge Rescue!)
+        _mk(9, 3, "DOUBLE FERRY", door_pos=5, powers=[(PWR_BRIDGE, 3)], rows=[
+            "#####.#####",
+            "#H...C...H#",
+            "#.........#",
+            "~~~~~i~~~.#",
+            "~~~~~i~~~~#",
+            "~~~~~i~~~.#",
+            "#..1.2....#",
+            "#.$..H....#",
+            "###########",
+            "###########",
+            "###########",
+        ]),
+
+        # C9-4: ISLAND HOPPER (Ferry Partner-Egg East -> Bridge Mid-Stream Island -> Dual Bridge Rescue!)
+        _mk(9, 4, "ISLAND HOPPER", door_pos=9, powers=[(PWR_BRIDGE, 2), (PWR_BRIDGE, 3)], rows=[
+            "#########.T",
+            "#1..~~~~C.T",
+            "#.$..~~~..#",
+            "#...#H#~~.#",
+            "#...#.~...#",
+            "#..2lllll.#",
+            "#...###~~.#",
+            "#.....~~~.#",
+            "#....~...H#",
+            "###########",
+            "###########",
+        ]),
+
+        # C9-5: HEART-EGG SANCTUM (Floor 9 Boss - Stairs! Partner-Egg Ferry + M-Shield Crossing!)
+        _mk(9, 5, "HEART-EGG SANCTUM", door_pos=0xFF, powers=[(PWR_BRIDGE, 3)], rows=[
+            "###########",
+            "#1..#M#..C#",
+            "#.$##.#..H#",
+            "#.##...#Z##",
+            "#..2.lll..#",
+            "#....~~~..#",
+            "#....~~~..#",
+            "#H....~...#",
+            "#.........#",
+            "###########",
+            "###########",
+        ]),
+
+        # =====================================================================
+        # FLOOR 10: Moby Meets the New Mechanics!
+        # =====================================================================
+
+        # C10-1: WHALE PORTCULLIS (Closed Iron Gate Blocks Moby Suction!)
+        _mk(10, 1, "WHALE PORTCULLIS", door_pos=8, powers=[], rows=[
+            "########.##",
+            "#1..#....C#",
+            "#...#.....#",
+            "#W..+..H..#",
+            "###.#..####",
+            "#.O.+..O..#",
+            "###.#..####",
+            "#2..#..H..#",
+            "###########",
+            "###########",
+            "###########",
+        ]),
+
+        # C10-2: FROZEN UNDERTOW (Horizontal Moby '[' + Vertical Ice Human-Backstop Framer!)
+        # Lala grabs H(8,7), walks from (5,6) onto Ice I(4,6) stopping at (4,6) against #(3,6)!
+        # Lolo pushes B(4,2) DOWN Ice chute -> B slams dead against Lala at (4,5) plugging Moby [(9,5)!
+        # Lolo crosses safe (1..3,5) to grab H(1,7) + H(3,1) -> C(9,1) opens & explodes Moby -> BOTH exit!
+        _mk(10, 2, "FROZEN UNDERTOW", door_pos=2, powers=[], rows=[
+            "##.########",
+            "#1.H.....C#",
+            "#..#B######",
+            "#..#I######",
+            "#..#I######",
+            "#...I....[#",
+            "#..#I.....#",
+            "#H.#I..#H.#",
+            "#..####2..#",
+            "###########",
+            "###########",
+        ]),
+
+        # C10-3: EGG ANCHOR (Push Partner-Egg into Horizontal Moby's Suction Beam to Plug It!)
+        # Moby [(9,5) is walled above/below so it CANNOT be shot! Lolo shoots Lala@(5,4) and pushes
+        # Lala-Egg DOWN onto (5,5) -> plugs Moby's suction to the left -> Lolo crosses to H(1,7) & C(9,7)!
+        _mk(10, 3, "EGG ANCHOR", door_pos=2, powers=[], rows=[
+            "##.########",
+            "#1.$......#",
+            "#....2....#",
+            "#...###..##",
+            "#........##",
+            "#........[#",
+            "#........##",
+            "#H.......C#",
+            "###########",
+            "###########",
+            "###########",
+        ]),
+
+        # C10-4: TIDAL WHALE (Moby Suction + Polarity Switch Arrow & Flipped Current Rescue!)
+        # Lolo grabs $, drops down v(2,3), pushes B(2,6) LEFT to (1,6) shielding W(1,4), grabs H(1,7)!
+        # Lala flips *(8,2) -> v(2,3)->^(2,3) (Lolo escapes!), ^(8,3)->v(8,3) (Lala drops to H(9,7)!), lll->jjj!
+        # Lala shoots K(7,5) with shared shot and rides flipped jjj WEST -> climbs ^(2,3) to C(3,1) & Door!
+        _mk(10, 4, "TIDAL WHALE", door_pos=2, powers=[], rows=[
+            "##.########",
+            "#1.C###..2#",
+            "#.$##.##*.#",
+            "##v##.##^##",
+            "#W..~~~...#",
+            "#...lllK..#",
+            "#.B.~~~...#",
+            "#H..~~~..H#",
+            "###########",
+            "###########",
+            "###########",
+        ]),
+
+        # C10-5: LEVIATHAN CITADEL (Floor 10 Halfway Boss - Stairs! Moby + Gates + Partner-Egg!)
+        # W(5,1) fires straight DOWN col 5! Lolo ferries Lala-Egg across lll(5..7,5) right through W's gaze!
+        # Lolo holds Plate O(2,4) opening Gate +(9,3) so Lala grabs H(9,2) & C(9,1) (exploding W!), then exits
+        # back through +(9,3); Lolo bridges ~(6,8) -> BOTH meet at Stairs Z(8,4)!
+        _mk(10, 5, "LEVIATHAN CITADEL", door_pos=0xFF, powers=[(PWR_BRIDGE, 3)], rows=[
+            "###########",
+            "#1..#W#..C#",
+            "#.$##.#..H#",
+            "#.##...##+#",
+            "#.O....#Z.#",
+            "#..2.lll..#",
+            "#....~~~..#",
+            "#H...~~~..#",
+            "#.....~...#",
+            "###########",
             "###########",
         ]),
     ]

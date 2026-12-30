@@ -1,4 +1,4 @@
-/* Dual-Mode Mode 74 Custom Inline Audio Mixer (SOUND_MIXER=3, LOLO_AUDIO_HSYNC_CYCLES=249)
+/* Dual-Mode Mode 74 Custom Inline Audio Mixer (SOUND_MIXER=3, LOLO_AUDIO_HSYNC_CYCLES=254)
  *
  *   Mode 0 (g_audio_coproc_mode == 0) — 15.734 kHz Authentic NES 2A03 Inline Simulator:
  *     - Bipolar Pulse 1 & Pulse 2 (-amp..+amp, 12.5/25/50/75% duty)
@@ -7,9 +7,10 @@
  *     - Exact zero-bias 1-pole LPF y[n] = (3*x[n] + y[n-1] + 2) >> 2 (fc ~ 5.2 kHz)
  *
  *   Mode 1 (g_audio_coproc_mode != 0) — 31.468 kHz UzeNet Coprocessor Native BRR4-8 Streaming:
- *     - 2x inlined UART0 RX drain per scanline (238,636 bps / 1,200 cyc/byte -> 100% overrun-free on
- *       ATmega644 2-byte UDR0 FIFO!) parsing 0xA5 NO_CRC COPROC_RSP_APU_PCM -> COPROC_ADPCM_RING (189B = 21x9B)
- *     - 1x UART0 TX pump from COPROC_TX_RING (0x0E00..0x0E3F)
+ *     - Block-atomic 48-block (432 B = 24.4 ms = 1.46 NTSC frames) ring @ 0x0D40..0x0EEF
+ *     - 2x UART0 RX drain/line @ 275,350 bps (1,038 cyc/byte -> 1.75 B/line, 0 overruns!) with
+ *       DOR0/FE0 error guard, strict header/out_fmt/nblk validation, seq tracking & overflow guard
+ *     - 1x UART0 TX pump from COPROC_TX_RING (0x0D00..0x0D3F)
  *     - Dual-sample Native 8-bit Q6 SNES SPC700 BRR4 decoder (exact hardware 8x8 muls!):
  *         High nibble -> ApuMidSample  (output @ mid-line cy ~913 via Mode 74 cmid / VBlank OCR1B / VSync)
  *         Low nibble  -> ApuLastSample (output @ next HSYNC start cy ~12)
@@ -17,7 +18,7 @@
  * Timing Contracts (mathematically verified across ALL branches):
  *   - ZL == 1 (pre/post-EQ): sbi SYNC_PORT at exact cycle 60, then run mixer
  *   - ZL == 4 (serration):   do not raise SYNC, run mixer
- *   - ZL == 2 (normal HSYNC): sbi SYNC_PORT at exact cycle 127, exact total 249 cycles (incl. ret)
+ *   - ZL == 2 (normal HSYNC): sbi SYNC_PORT at exact cycle 127, exact total 254 cycles (incl. ret)
  *   - Clobbers ONLY r0, ZL, ZH, T, SREG (restores r1 = 0 and all callee-saved regs before ret).
  */
 #include <avr/io.h>
@@ -29,8 +30,7 @@
 #endif
 
 #define RING_LO_BASE   (COPROC_ADPCM_RING_OFF & 0xFF)
-#define RING_LO_END    (RING_LO_BASE + COPROC_ADPCM_RING_SIZE)
-#define RING_HI_PAGE   (COPROC_ADPCM_RING_OFF >> 8)
+#define RING_HI_BASE   (COPROC_ADPCM_RING_OFF >> 8)
 
 .macro WAIT_CYCLES count
 	.rept \count
@@ -107,11 +107,16 @@
 .extern CoprocTxRd
 .extern CoprocTxWr
 .extern CoprocRxState
-.extern CoprocRxRemLo
-.extern CoprocRxRemHi
-.extern CoprocRxWr
+.extern CoprocRxBlks
+.extern CoprocRxSeq
 .extern CoprocRxDone
-.extern CoprocRd
+.extern BrrBlkRd
+.extern BrrBlkWr
+.extern BrrPtrLo
+.extern BrrPtrHi
+.extern RxPtrLo
+.extern RxPtrHi
+.extern RxBlkK
 .extern BrrS1
 .extern BrrS2
 .extern BrrHdr
@@ -154,11 +159,18 @@ InitSound:
 	sts  BrrS1, r1
 	sts  BrrS2, r1
 	sts  BrrRem, r1
+	sts  BrrBlkRd, r1
+	sts  BrrBlkWr, r1
 	ldi  r24, 0x04
 	sts  BrrHdr, r24
+	ldi  r24, 9
+	sts  RxBlkK, r24
 	ldi  r24, RING_LO_BASE
-	sts  CoprocRd, r24
-	sts  CoprocRxWr, r24
+	sts  BrrPtrLo, r24
+	sts  RxPtrLo, r24
+	ldi  r24, RING_HI_BASE
+	sts  BrrPtrHi, r24
+	sts  RxPtrHi, r24
 	ret
 
 .section .text.update_sound_buffer,"ax",@progbits
@@ -172,150 +184,196 @@ update_sound_buffer_fast:
 .section .text
 
 /* =========================================================================
- * .Lrx_hdr_sub: Exact 25-cycle shared header parser (states 0..9, 28 cyc incl. rcall)
- * Entry: r0 = received UDR0 byte, ZL = CoprocRxState (0..9).
- * Clobbers: r0, ZL, ZH (preserves r1, T, and all r16..r29).
+ * .Lrx_ctl: Exact 26-cycle (22 + ret) strict 0xA5 0xF0 header parser (States 0..9)
+ *   - Captures hdr.seq -> CoprocRxSeq (State 2)
+ *   - Rejects len_hi >= 2 (State 5)
+ *   - Extracts nblk = sample_count >> 4 in [1..36] & checks (lo & 0x0F)==0 (States 6..7)
+ *   - Validates out_fmt == 7 (COPROC_APU_OUT_MONO_BRR4_8) (State 8)
+ *   - On State 9: snaps RxPtr = RING + BrrBlkWr * 9, RxBlkK = 9 -> enters State 10!
+ * Entry: r0 = received UDR0 byte, r17 = CoprocRxState (0..9).
+ * Exit:  r17 = new CoprocRxState (0..10, already stored). Clobbers: r0, r1, r16, r17, r18, Z.
  * ========================================================================= */
-.Lhs_skip:                              ; States 6..9: skip 4B coproc_rsp_apu_pcm_t (@ 5)
-	inc  ZL                             ; 1 (6)
-	sts  CoprocRxState, ZL              ; 2 (8)
-	WAIT_LOOP 13                        ; 13 (21)
-	ret                                 ; 4 (25)
+.Lct_w10: nop
+.Lct_w9:  nop
+.Lct_w8:  nop
+.Lct_w7:  nop
+.Lct_w6:  nop
+.Lct_w5:  nop
+.Lct_w4:  nop
+.Lct_w3:  nop
+.Lct_w2:  nop
+.Lct_w1:  nop
+.Lct_w0:  ret
 
-.Lhs_lenlo:                             ; State 4: len_lo; store (len_lo - 4) & borrow (@ 7)
-	mov  ZL, r0                         ; 1 (8)
-	subi ZL, 4                          ; 1 (9)
-	sts  CoprocRxRemLo, ZL              ; 2 (11)
-	ldi  ZL, 0                          ; 1 (12)
-	sbci ZL, 0                          ; 1 (13)
-	sts  CoprocRxRemHi, ZL              ; 2 (15)
-	ldi  ZL, 5                          ; 1 (16)
-	sts  CoprocRxState, ZL              ; 2 (18)
-	WAIT_CYCLES 3                       ; 3 (21)
-	ret                                 ; 4 (25)
+.Lct_s9:                                ; State 9 (active_mask) -> snap RxPtr & enter State 10 (@ 3)
+	lds  r16, BrrBlkWr                  ; 2 (5)
+	ldi  r17, 9                         ; 1 (6)
+	mul  r16, r17                       ; 2 (8)  r1:r0 = BrrBlkWr * 9 (0..423)
+	ldi  ZL, RING_LO_BASE               ; 1 (9)
+	ldi  ZH, RING_HI_BASE               ; 1 (10)
+	add  ZL, r0                         ; 1 (11)
+	adc  ZH, r1                         ; 1 (12)
+	sts  RxPtrLo, ZL                    ; 2 (14)
+	sts  RxPtrHi, ZH                    ; 2 (16)
+	sts  RxBlkK, r17                    ; 2 (18) RxBlkK = 9
+	ldi  r17, 10                        ; 1 (19)
+	sts  CoprocRxState, r17             ; 2 (21)
+	nop                                 ; 1 (22)
+	ret                                 ; 4 (26!)
 
-.Lhs_skip23:                            ; States 2..3: skip seq & flags (@ 9)
-	inc  ZL                             ; 1 (10)
-	sts  CoprocRxState, ZL              ; 2 (12)
-	WAIT_LOOP 9                         ; 9 (21)
-	ret                                 ; 4 (25)
+.Lct_s7:                                ; State 7: sample_count_hi -> nblk in [1..36] (@ 5)
+	mov  r16, r0                        ; 1 (6)
+	cpi  r16, 4                         ; 1 (7)
+	brsh .Lct_bad9                      ; 1 (8: ok) / 2 (9: bad)
+	swap r16                            ; 1 (9)
+	lds  r18, CoprocRxBlks              ; 2 (11)
+	or   r16, r18                       ; 1 (12)
+	breq .Lct_bad14                     ; 1 (13: nz) / 2 (14: zero)
+	cpi  r16, 37                        ; 1 (14)
+	brsh .Lct_bad16                     ; 1 (15: <=36) / 2 (16: >36)
+	sts  CoprocRxBlks, r16              ; 2 (17)
+	ldi  r17, 8                         ; 1 (18)
+	sts  CoprocRxState, r17             ; 2 (20)
+	rjmp .Lct_w0                        ; 2+0 (22) + ret (26!)
 
-.Lhs_s0:                                ; State 0: expect COPROC_SYNC_MAGIC (0xA5) (@ 11)
-	ldi  ZH, 0xA5                       ; 1 (12)
-	cp   r0, ZH                         ; 1 (13)
-	brne .Lhs_s0no                      ; 1 (14) / 2 (15)
-	ldi  ZL, 1                          ; 1 (15)
-	sts  CoprocRxState, ZL              ; 2 (17)
-	WAIT_CYCLES 4                       ; 4 (21)
-	ret                                 ; 4 (25)
-.Lhs_s0no:                              ; (15)
-	WAIT_LOOP 6                         ; 6 (21)
-	ret                                 ; 4 (25)
-
-.Lrx_hdr_sub:                           ; Entry @ 0 (after 3-cyc rcall; ret @ 25)
-	cpi  ZL, 5                          ; 1 (1)
-	breq .Lhs_lenhi                     ; 1 (2) / 2 (3: State 5)
-	cpi  ZL, 6                          ; 1 (3)
-	brsh .Lhs_skip                      ; 1 (4) / 2 (5: States 6..9)
-	cpi  ZL, 4                          ; 1 (5)
-	breq .Lhs_lenlo                     ; 1 (6) / 2 (7: State 4)
-	cpi  ZL, 2                          ; 1 (7)
-	brsh .Lhs_skip23                    ; 1 (8) / 2 (9: States 2..3)
-	cpi  ZL, 0                          ; 1 (9)
-	breq .Lhs_s0                        ; 1 (10: State 1) / 2 (11: State 0)
+.Lrx_ctl:                               ; Entry @ 0 (after 3-cyc rcall; ret @ 26)
+	cpi  r17, 9                         ; 1 (1)
+	breq .Lct_s9                        ; 1 (2) / 2 (3: State 9)
+	cpi  r17, 7                         ; 1 (3)
+	breq .Lct_s7                        ; 1 (4) / 2 (5: State 7)
+	cpi  r17, 6                         ; 1 (5)
+	brsh .Lct_68                        ; 1 (6: 0..5) / 2 (7: 6 or 8)
+	cpi  r17, 2                         ; 1 (7)
+	brsh .Lct_25                        ; 1 (8: 0..1) / 2 (9: 2..5)
+	tst  r17                            ; 1 (9)
+	breq .Lct_s0                        ; 1 (10: State 1) / 2 (11: State 0)
 	; State 1: expect COPROC_RSP_APU_PCM (0xF0) (@ 10)
-	ldi  ZH, 0xF0                       ; 1 (11)
-	cp   r0, ZH                         ; 1 (12)
-	brne .Lhs_opbad                     ; 1 (13: match) / 2 (14: mismatch)
-	ldi  ZL, 2                          ; 1 (14)
-	sts  CoprocRxState, ZL              ; 2 (16)
-	WAIT_CYCLES 5                       ; 5 (21)
-	ret                                 ; 4 (25)
-.Lhs_opbad:                             ; (14)
-	ldi  ZL, 0                          ; 1 (15)
-	ldi  ZH, 0xA5                       ; 1 (16)
-	cp   r0, ZH                         ; 1 (17)
-	brne .+2                            ; exact 2 both ways! (19)
-	ldi  ZL, 1
-	sts  CoprocRxState, ZL              ; 2 (21)
-	ret                                 ; 4 (25)
+	ldi  r18, 0xF0                      ; 1 (11)
+	cp   r0, r18                        ; 1 (12)
+	brne .Lct_s1bad                     ; 1 (13: ok) / 2 (14: mismatch)
+	ldi  r17, 2                         ; 1 (14)
+	sts  CoprocRxState, r17             ; 2 (16)
+	rjmp .Lct_w4                        ; 2+4 (22) + ret (26!)
+.Lct_s1bad:                             ; (14)
+	ldi  r17, 0                         ; 1 (15)
+	ldi  r18, 0xA5                      ; 1 (16)
+	cp   r0, r18                        ; 1 (17)
+	brne .+2                            ; exact 2 (19)
+	ldi  r17, 1
+	sts  CoprocRxState, r17             ; 2 (21)
+	nop                                 ; 1 (22)
+	ret                                 ; 4 (26!)
 
-.Lhs_lenhi:                             ; State 5: len_hi + borrow (@ 3)
-	lds  ZL, CoprocRxRemHi              ; 2 (5)
-	add  ZL, r0                         ; 1 (6)
-	brmi .Lhs_bad                       ; 1 (7) / 2 (8: len < 4)
-	lds  r0, CoprocRxRemLo              ; 2 (9)
-	tst  r0                             ; 1 (10)
-	brne .Lhs_hist                      ; 1 (11) / 2 (12)
-	tst  ZL                             ; 1 (12)
-	breq .Lhs_bad2                      ; 1 (13) / 2 (14: len == 4, 0 data)
-	dec  ZL                             ; 1 (14)
-	rjmp .Lhs_hist2                     ; 2 (16)
-.Lhs_hist:                              ; (12)
-	WAIT_CYCLES 4                       ; 4 (16)
-.Lhs_hist2:                             ; (16)
-	sts  CoprocRxRemHi, ZL              ; 2 (18)
-	ldi  ZL, 6                          ; 1 (19)
-	sts  CoprocRxState, ZL              ; 2 (21)
-	ret                                 ; 4 (25)
-.Lhs_bad:                               ; (8)
-	ldi  ZL, 0                          ; 1 (9)
-	sts  CoprocRxState, ZL              ; 2 (11)
-	WAIT_LOOP 10                        ; 10 (21)
-	ret                                 ; 4 (25)
-.Lhs_bad2:                              ; (14) ZL == 0
-	sts  CoprocRxState, ZL              ; 2 (16)
-	WAIT_CYCLES 5                       ; 5 (21)
-	ret                                 ; 4 (25)
+.Lct_bad9:  nop                         ; (9 -> 10) placed centrally: < 40 words from all callers!
+.Lct_bad10: nop                         ; (10 -> 11)
+.Lct_bad11: nop                         ; (11 -> 12)
+.Lct_bad12: nop                         ; (12 -> 13)
+.Lct_bad13: nop                         ; (13 -> 14)
+.Lct_bad14: nop                         ; (14 -> 15)
+.Lct_bad15: nop                         ; (15 -> 16)
+.Lct_bad16: nop                         ; (16 -> 17)
+.Lct_bad17: nop                         ; (17 -> 18)
+.Lct_bad18: nop                         ; (18 -> 19)
+	ldi  r17, 0                         ; 1 (20)
+	sts  CoprocRxState, r17             ; 2 (22)
+	ret                                 ; 4 (26!)
+
+.Lct_s0:                                ; State 0: expect 0xA5 (@ 11)
+	ldi  r18, 0xA5                      ; 1 (12)
+	cp   r0, r18                        ; 1 (13)
+	brne .Lct_s0no                      ; 1 (14: match) / 2 (15: no)
+	ldi  r17, 1                         ; 1 (15)
+	sts  CoprocRxState, r17             ; 2 (17)
+	rjmp .Lct_w3                        ; 2+3 (22) + ret (26!)
+.Lct_s0no:                              ; (15) r17 is already 0
+	rjmp .Lct_w5                        ; 2+5 (22) + ret (26!)
+
+.Lct_25:                                ; States 2..5 (@ 9)
+	cpi  r17, 2                         ; 1 (10)
+	breq .Lct_s2                        ; 1 (11: 3..5) / 2 (12: State 2)
+	cpi  r17, 5                         ; 1 (12)
+	breq .Lct_s5                        ; 1 (13: 3..4) / 2 (14: State 5)
+	; States 3..4: skip flags & len_lo (@ 13)
+	inc  r17                            ; 1 (14)
+	sts  CoprocRxState, r17             ; 2 (16)
+	rjmp .Lct_w4                        ; 2+4 (22) + ret (26!)
+.Lct_s2:                                ; State 2: capture hdr.seq (@ 12)
+	sts  CoprocRxSeq, r0                ; 2 (14)
+	ldi  r17, 3                         ; 1 (15)
+	sts  CoprocRxState, r17             ; 2 (17)
+	rjmp .Lct_w3                        ; 2+3 (22) + ret (26!)
+.Lct_s5:                                ; State 5: validate len_hi <= 1 (@ 14)
+	mov  r16, r0                        ; 1 (15)
+	cpi  r16, 2                         ; 1 (16)
+	brsh .Lct_bad18                     ; 1 (17: ok) / 2 (18: bad)
+	ldi  r17, 6                         ; 1 (18)
+	sts  CoprocRxState, r17             ; 2 (20)
+	rjmp .Lct_w0                        ; 2+0 (22) + ret (26!)
+
+.Lct_68:                                ; States 6 & 8 (@ 7)
+	cpi  r17, 8                         ; 1 (8)
+	breq .Lct_s8                        ; 1 (9: State 6) / 2 (10: State 8)
+	; State 6: sample_count_lo -> check low nibble == 0, save hi nibble (@ 9)
+	mov  r16, r0                        ; 1 (10)
+	andi r16, 0x0F                      ; 1 (11)
+	brne .Lct_bad13                     ; 1 (12: ok) / 2 (13: bad)
+	swap r0                             ; 1 (13)
+	sts  CoprocRxBlks, r0               ; 2 (15)
+	ldi  r17, 7                         ; 1 (16)
+	sts  CoprocRxState, r17             ; 2 (18)
+	rjmp .Lct_w2                        ; 2+2 (22) + ret (26!)
+.Lct_s8:                                ; State 8: validate out_fmt == 7 (BRR4-8) (@ 10)
+	ldi  r18, 7                         ; 1 (11)
+	cp   r0, r18                        ; 1 (12)
+	brne .Lct_bad14                     ; 1 (13: ok) / 2 (14: bad)
+	ldi  r17, 9                         ; 1 (14)
+	sts  CoprocRxState, r17             ; 2 (16)
+	rjmp .Lct_w4                        ; 2+4 (22) + ret (26!)
 
 /* =========================================================================
- * RX_POLL_INLINE: Exact 40-cycle inlined UART0 RX poll + packet parser
- * Stores payload directly into COPROC_ADPCM_RING (0x0E40..0x0EFC, 189 B = 21x9B).
+ * .Lrx_commit: Exact 35-cycle (31 + ret) block-atomic 9-byte commit helper
+ * Entry: Z = post-incremented RxPtr (end of 9-byte block).
+ * Exit:  Z = next RxPtr (wrapped to RING or rewound -9 on full),
+ *        r18 = remaining blocks (0 => packet done & CoprocRxState=0, CoprocRxDone=seq+1!).
+ * Note: Caller stores RxPtrLo/Hi and RxBlkK (8 or 9). Clobbers: r17, r18, Z.
  * ========================================================================= */
-.macro RX_POLL_INLINE id
-	lds  r0, _SFR_MEM_ADDR(UCSR0A)      ; 2 (2)
-	sbrs r0, RXC0                       ; 2 (4: ready) / 1+2 (5: none)
-	rjmp .Lrp_none_\id
-	lds  r0, _SFR_MEM_ADDR(UDR0)        ; 2 (6)
-	lds  ZL, CoprocRxState              ; 2 (8)
-	cpi  ZL, 10                         ; 1 (9)
-	brne .Lrp_hdr_\id                   ; 1 (10: DATA) / 2 (11: hdr)
-	; --- State 10: store BRR4-8 byte (@ 10) ---
-	lds  ZL, CoprocRxWr                 ; 2 (12)
-	ldi  ZH, RING_HI_PAGE               ; 1 (13)
-	st   Z+, r0                         ; 2 (15)
-	cpi  ZL, RING_LO_END                ; 1 (16)
-	brlo .+2                            ; exact 2 both ways! (18)
-	ldi  ZL, RING_LO_BASE
-	sts  CoprocRxWr, ZL                 ; 2 (20)
-	lds  ZL, CoprocRxRemLo              ; 2 (22)
-	dec  ZL                             ; 1 (23)
-	sts  CoprocRxRemLo, ZL              ; 2 (25)
-	brne .Lrp_more_\id                  ; 1 (26) / 2 (27)
-	lds  ZL, CoprocRxRemHi              ; 2 (28)
-	tst  ZL                             ; 1 (29)
-	breq .Lrp_done_\id                  ; 1 (30) / 2 (31)
-	dec  ZL                             ; 1 (31)
-	sts  CoprocRxRemHi, ZL              ; 2 (33)
-	WAIT_CYCLES 5                       ; 5 (38)
-	rjmp .Lrp_end_\id                   ; 2 (40)
-.Lrp_done_\id:                          ; (31) ZL == 0
-	sts  CoprocRxState, ZL              ; 2 (33)
-	lds  ZH, CoprocRxDone               ; 2 (35)
-	inc  ZH                             ; 1 (36)
-	sts  CoprocRxDone, ZH               ; 2 (38)
-	rjmp .Lrp_end_\id                   ; 2 (40)
-.Lrp_more_\id:                          ; (27)
-	WAIT_LOOP 11                        ; 11 (38)
-	rjmp .Lrp_end_\id                   ; 2 (40)
-.Lrp_none_\id:                          ; (5)
-	WAIT_LOOP 33                        ; 33 (38)
-	rjmp .Lrp_end_\id                   ; 2 (40)
-.Lrp_hdr_\id:                           ; (11)
-	rcall .Lrx_hdr_sub                  ; 28 (39)
-	nop                                 ; 1 (40)
-.Lrp_end_\id:                           ; EXACT 40 CYCLES!
-.endm
+.Lrx_commit:                            ; Entry @ 0 (after 3-cyc rcall; ret @ 35)
+	lds  r17, BrrBlkWr                  ; 2 (2)
+	inc  r17                            ; 1 (3)
+	cpi  r17, COPROC_BRR_BLOCKS         ; 1 (4)
+	brlo .+2                            ; exact 2 both ways! (6)
+	clr  r17
+	lds  r18, BrrBlkRd                  ; 2 (8)
+	cp   r17, r18                       ; 1 (9) ring full guard!
+	breq .Lcm_ovf                       ; 1 (10: space) / 2 (11: full)
+	sts  BrrBlkWr, r17                  ; 2 (12) atomic block commit!
+	tst  r17                            ; 1 (13)
+	brne .Lcm_nw                        ; 1 (14: wrapped to 0) / 2 (15: no wrap)
+	ldi  ZL, RING_LO_BASE               ; 1 (15)
+	ldi  ZH, RING_HI_BASE               ; 1 (16)
+	rjmp .Lcm_cnt                       ; 2 (18)
+.Lcm_nw:                                ; (15)
+	nop                                 ; 1 (16)
+	rjmp .Lcm_cnt                       ; 2 (18)
+.Lcm_ovf:                               ; (11) ring full -> rewind Z -= 9, never overwrite live data!
+	sbiw ZL, 9                          ; 2 (13)
+	WAIT_CYCLES 3                       ; 3 (16)
+	rjmp .Lcm_cnt                       ; 2 (18)
+.Lcm_cnt:                               ; EXACT cycle 18!
+	lds  r18, CoprocRxBlks              ; 2 (20)
+	dec  r18                            ; 1 (21)
+	sts  CoprocRxBlks, r18              ; 2 (23)
+	brne .Lcm_more                      ; 1 (24: done!) / 2 (25: more)
+	sts  CoprocRxState, r18             ; 2 (26) r18 == 0!
+	lds  r17, CoprocRxSeq               ; 2 (28)
+	inc  r17                            ; 1 (29)
+	sts  CoprocRxDone, r17              ; 2 (31)
+	ret                                 ; 4 (35!)
+.Lcm_more:                              ; (25) preserve Z (next RxPtr)!
+	rjmp .+0                            ; 2 (27)
+	rjmp .+0                            ; 2 (29)
+	rjmp .+0                            ; 2 (31)
+	ret                                 ; 4 (35!)
 
 /* =========================================================================
  * update_sound: exact 249-cycle dual-mode HSYNC / VSYNC audio engine
@@ -576,9 +634,10 @@ update_sound:
 	sbrs r0, RXC0                       ; 2 (205: ready) / 1+2 (206: none)
 	rjmp .Lnrx_none
 	lds  r0, _SFR_MEM_ADDR(UDR0)        ; 2 (207)
-	rcall .Lnrx_dispatch                ; 3 + 40 = 43 (250!)
+	rcall .Lnrx_dispatch                ; 3 + 39 = 42 (249!)
+	nop                                 ; 1 (250: prevents --relax tail-call!)
 .Lnrx_done:                             ; EXACT cycle 250!
-	ret                                 ; 4  (254!)
+	ret                                 ; 4 (254!)
 
 ; --- Out-of-line constant-time helpers for Path A (Voice Mix & RX Demux) ---
 .Lvm_plain:                             ; (179)
@@ -592,8 +651,7 @@ update_sound:
 	WAIT_LOOP 42                        ; 42 (248)
 	rjmp .Lnrx_done                     ; 2 (250)
 
-; --- Shared constant-time NOP+RET ladder for .Lnrx_dispatch (saves ~180 B Flash, 0 cycle drift!) ---
-; Each branch does `rjmp .Lnd_w(N-2)` where N was the remaining cycles before `ret`!
+; --- Shared constant-time NOP+RET ladder for .Lnrx_dispatch (exact 39 cyc incl. ret!) ---
 .Lnd_w15: nop
 .Lnd_w14: nop
 .Lnd_w13: nop
@@ -611,7 +669,7 @@ update_sound:
 .Lnd_w1:  nop
 .Lnd_w0:  ret
 
-; --- .Lnrx_dispatch: exact 40-cycle (36 + ret) 0xA6 VOICE_TICK / 0x7E UzeNet RX demux ---
+; --- .Lnrx_dispatch: exact 39-cycle (35 + ret) 0xA6 VOICE_TICK / 0x7E UzeNet RX demux ---
 .Lnd_s5:                                ; State 5: push signed PCM8 into VOICE_PCM_RING (@ 5)
 	lds  ZL, VoiceWr                    ; 2 (7)
 	ldi  ZH, (VOICE_PCM_RING_OFF >> 8)  ; 1 (8)
@@ -631,9 +689,9 @@ update_sound:
 	sts  VoiceRxRem, ZL                 ; 2 (25)
 	brne .Lnd_s5m                       ; 1 (26: done) / 2 (27: more)
 	sts  VoiceRxSt, ZL                  ; 2 (28) ZL == 0 (never assume r1 == 0 in ISR!)
-	rjmp .Lnd_w6                        ; 2+6 (36) + ret (40)
+	rjmp .Lnd_w5                        ; 2+5 (35) + ret (39)
 .Lnd_s5m:                               ; (27)
-	rjmp .Lnd_w7                        ; 2+7 (36) + ret (40)
+	rjmp .Lnd_w6                        ; 2+6 (35) + ret (39)
 
 .Lnrx_dispatch:                         ; Entry @ 0, r0 = received UDR0 byte
 	lds  ZL, VoiceRxSt                  ; 2 (2)
@@ -666,7 +724,7 @@ update_sound:
 	WAIT_CYCLES 5                       ; 5 (26)
 .Lnd_s2s:                               ; (26)
 	sts  VoiceRxSt, ZL                  ; 2 (28)
-	rjmp .Lnd_w6                        ; 2+6 (36) + ret (40)
+	rjmp .Lnd_w5                        ; 2+5 (35) + ret (39)
 .Lnd_s1:                                ; State 1: opcode (0xE2 = VOICE_TICK) (@ 15)
 	ldi  ZH, 0xE2                       ; 1 (16)
 	ldi  ZL, 2                          ; 1 (17)
@@ -674,7 +732,7 @@ update_sound:
 	breq .+2                            ; exact 2 (20)
 	ldi  ZL, 7
 	sts  VoiceRxSt, ZL                  ; 2 (22)
-	rjmp .Lnd_w12                       ; 2+12 (36) + ret (40)
+	rjmp .Lnd_w11                       ; 2+11 (35) + ret (39)
 .Lnd_s67:                               ; States 6 & 7 (@ 10)
 	cpi  ZL, 6                          ; 1 (11)
 	brne .Lnd_s7                        ; 1 (12: State 6) / 2 (13: State 7)
@@ -683,9 +741,9 @@ update_sound:
 	sts  VoiceRxRem, ZL                 ; 2 (17)
 	brne .Lnd_s6m                       ; 1 (18: done) / 2 (19: more)
 	sts  VoiceRxSt, ZL                  ; 2 (20) ZL == 0 (never assume r1 == 0 in ISR!)
-	rjmp .Lnd_w14                       ; 2+14 (36) + ret (40)
+	rjmp .Lnd_w13                       ; 2+13 (35) + ret (39)
 .Lnd_s6m:                               ; (19)
-	rjmp .Lnd_w15                       ; 2+15 (36) + ret (40)
+	rjmp .Lnd_w14                       ; 2+14 (35) + ret (39)
 .Lnd_s7:                                ; State 7: non-voice length (@ 13)
 	sts  VoiceRxRem, r0                 ; 2 (15)
 	ldi  ZL, 6                          ; 1 (16)
@@ -693,7 +751,7 @@ update_sound:
 	brne .+2                            ; exact 2 (19)
 	ldi  ZL, 0
 	sts  VoiceRxSt, ZL                  ; 2 (21)
-	rjmp .Lnd_w13                       ; 2+13 (36) + ret (40)
+	rjmp .Lnd_w12                       ; 2+12 (35) + ret (39)
 .Lnd_s34:                               ; States 3 & 4 (@ 13)
 	cpi  ZL, 3                          ; 1 (14)
 	brne .Lnd_s4                        ; 1 (15: State 3) / 2 (16: State 4)
@@ -703,7 +761,7 @@ update_sound:
 	sts  VoiceRxRem, ZL                 ; 2 (22)
 	ldi  ZL, 4                          ; 1 (23)
 	sts  VoiceRxSt, ZL                  ; 2 (25)
-	rjmp .Lnd_w9                        ; 2+9 (36) + ret (40)
+	rjmp .Lnd_w8                        ; 2+8 (35) + ret (39)
 .Lnd_s4:                                ; State 4: talkers (@ 16)
 	sts  VoiceTalkers, r0               ; 2 (18)
 	lds  ZL, VoiceRxRem                 ; 2 (20)
@@ -714,7 +772,7 @@ update_sound:
 	brne .+2                            ; exact 2 (27)
 	ldi  ZH, 0
 	sts  VoiceRxSt, ZH                  ; 2 (29)
-	rjmp .Lnd_w5                        ; 2+5 (36) + ret (40)
+	rjmp .Lnd_w4                        ; 2+4 (35) + ret (39)
 
 .Lnd_s0:                                ; State 0: detect 0xA6 ONLY when g_voice_on != 0 && NetIn7e == 0 (@ 8)
 	lds  ZH, NetIn7e                    ; 2 (10)
@@ -728,7 +786,7 @@ update_sound:
 	breq .Lnd_s0_a6net2                 ; 1 (19) / 2 (20: voice off)
 	ldi  ZL, 1                          ; 1 (20)
 	sts  VoiceRxSt, ZL                  ; 2 (22)
-	rjmp .Lnd_w12                       ; 2+12 (36) + ret (40)
+	rjmp .Lnd_w11                       ; 2+11 (35) + ret (39)
 .Lnd_s0_a6net:                          ; (16)
 	WAIT_CYCLES 2                       ; 2 (18)
 	rjmp .Lnd_s0_a6net2                 ; 2 (20)
@@ -743,8 +801,7 @@ update_sound:
 	brne .+2                            ; exact 2 (33)
 	ldi  ZL, 2
 	sts  NetIn7e, ZL                    ; 2 (35)
-	nop                                 ; 1 (36)
-	ret                                 ; 4 (40)
+	ret                                 ; 4 (39)
 .Lnd_s0_net:                            ; (14) r0 != 0xA6 -> push NET_RX_RING + update 3-state NetIn7e
 	lds  ZL, NetRxWr                    ; 2 (16)
 	ldi  ZH, (NET_RX_RING_OFF >> 8)     ; 1 (17)
@@ -759,79 +816,228 @@ update_sound:
 	brne .+2                            ; exact 2 (30)
 	ldi  ZL, 2
 	sts  NetIn7e, ZL                    ; 2 (32)
-	rjmp .Lnd_w2                        ; 2+2 (36) + ret (40)
+	rjmp .Lnd_w1                        ; 2+1 (35) + ret (39)
 .Lnd_s0_7e:                             ; (28) 0->1, 1->1, 2->0
 	cpi  ZL, 2                          ; 1 (29)
 	ldi  ZL, 1                          ; 1 (30)
 	brne .+2                            ; exact 2 (32)
 	ldi  ZL, 0
 	sts  NetIn7e, ZL                    ; 2 (34)
-	rjmp .Lnd_w0                        ; 2+0 (36) + ret (40)
+	nop                                 ; 1 (35)
+	ret                                 ; 4 (39)
 
 /* =========================================================================
- * PATH B: 31.468 kHz Native BRR4-8 Streaming (238,636 bps, starts cy 16, ret @ 254)
+ * PATH B: 31.468 kHz Native BRR4-8 Streaming (275,350 bps, starts cy 16, ret @ 254)
+ *   48-block (432 B = 24.4 ms) block-atomic ring @ 0x0D40..0x0EEF
  * ========================================================================= */
+; --- Nearby branch targets for Block 1 RX (first half: < 45 words from lines 891..905!) ---
+.Lrx_err1:                              ; (9 -> 82) DOR0/FE0 -> reset parser!
+	clr  r17                            ; 1 (10)
+	sts  CoprocRxState, r17             ; 2 (12)
+	WAIT_LOOP 68                        ; 68 (80)
+	rjmp .Lrx_end                       ; 2 (82)
+.Lrx_err2:                              ; (50 -> 82)
+	clr  r17                            ; 1 (51)
+	sts  CoprocRxState, r17             ; 2 (53)
+	WAIT_LOOP 27                        ; 27 (80)
+	rjmp .Lrx_end                       ; 2 (82)
+.Lrx_b2_firstpay:                       ; (52 -> 82) first payload byte after State 9
+	lds  ZL, RxPtrLo                    ; 2 (54)
+	lds  ZH, RxPtrHi                    ; 2 (56)
+	st   Z+, r0                         ; 2 (58)
+	sts  RxPtrLo, ZL                    ; 2 (60)
+	sts  RxPtrHi, ZH                    ; 2 (62)
+	ldi  r16, 8                         ; 1 (63)
+	sts  RxBlkK, r16                    ; 2 (65)
+	WAIT_LOOP 15                        ; 15 (80)
+	rjmp .Lrx_end                       ; 2 (82)
+
 .Lcoproc_path:                          ; (cy 16 for ZL=2)
-	; --- Block 1: 2x Inlined UART0 RX drain (exact 2 * 40 = 80 cycles: 16 -> 96!) ---
-	RX_POLL_INLINE 1                    ; 40 (56)
-	RX_POLL_INLINE 2                    ; 40 (96)
+	; --- Save 5 scratch/decoder regs upfront so RX & TX have r16..r20 free (16 -> 26) ---
+	push r16                            ; 2 (18)
+	push r17                            ; 2 (20)
+	push r18                            ; 2 (22)
+	push r19                            ; 2 (24)
+	push r20                            ; 2 (26)
 
-	; --- Block 2: UART0 TX pump from COPROC_TX_RING (exact 19 cycles: 96 -> 115!) ---
-	lds  r0, _SFR_MEM_ADDR(UCSR0A)      ; 2 (98)
-	sbrs r0, UDRE0                      ; 1+2 (101: skip1) / 2 (100: ready)
+	; --- Block 1: Exact 82-cycle 2-byte block-atomic UART0 RX drain (26 -> 108!) ---
+	; Relative cycle 0 = cy 26, relative cycle 82 = cy 108 (.Lrx_end)!
+	lds  r16, _SFR_MEM_ADDR(UCSR0A)     ; 2 (2)
+	sbrs r16, RXC0                      ; 2 (4: ready) / 1+2 (5: none)
+	rjmp .Lrx_none
+	lds  r0, _SFR_MEM_ADDR(UDR0)        ; 2 (6)
+	andi r16, (1<<DOR0)|(1<<FE0)        ; 1 (7) hardware overrun/framing guard!
+	brne .Lrx_err1                      ; 1 (8: ok) / 2 (9: err)
+	lds  r17, CoprocRxState             ; 2 (10)
+	cpi  r17, 10                        ; 1 (11)
+	breq .Lrx_b1_pay                    ; 1 (12: header 0..9) / 2 (13: payload 10)
+
+	; --- Byte 1 is header (States 0..9, @ 12) ---
+	rcall .Lrx_ctl                      ; 3 + 26 = 29 (41, r17 = new state)
+	lds  r16, _SFR_MEM_ADDR(UCSR0A)     ; 2 (43)
+	sbrs r16, RXC0                      ; 2 (45: b2) / 1+2 (46: none)
+	rjmp .Lrx_pad46
+	lds  r0, _SFR_MEM_ADDR(UDR0)        ; 2 (47)
+	andi r16, (1<<DOR0)|(1<<FE0)        ; 1 (48)
+	brne .Lrx_err2                      ; 1 (49: ok) / 2 (50: err)
+	cpi  r17, 10                        ; 1 (50)
+	breq .Lrx_b2_firstpay               ; 1 (51: b2 hdr) / 2 (52: b2 first payload byte!)
+	rcall .Lrx_ctl                      ; 3 + 26 = 29 (80)
+	rjmp .Lrx_end                       ; 2 (82!)
+
+.Lrx_b1_pay:                            ; Byte 1 is payload (State 10, @ 13)
+	lds  ZL, RxPtrLo                    ; 2 (15)
+	lds  ZH, RxPtrHi                    ; 2 (17)
+	st   Z+, r0                         ; 2 (19)
+	lds  r16, RxBlkK                    ; 2 (21)
+	dec  r16                            ; 1 (22)
+	breq .Lrx_b1_commit                 ; 1 (23: mid-block) / 2 (24: commit 9th byte!)
+
+	; Byte 1 mid-block (@ 23: Z & r16 live in regs) -> check Byte 2
+	lds  r18, _SFR_MEM_ADDR(UCSR0A)     ; 2 (25)
+	sbrs r18, RXC0                      ; 2 (27: b2) / 1+2 (28: none)
+	rjmp .Lrx_b1_only
+	lds  r0, _SFR_MEM_ADDR(UDR0)        ; 2 (29)
+	andi r18, (1<<DOR0)|(1<<FE0)        ; 1 (30)
+	brne .Lrx_b2_err                    ; 1 (31: ok) / 2 (32: err)
+	st   Z+, r0                         ; 2 (33)
+	dec  r16                            ; 1 (34)
+	brne .Lrx_b2_mid                    ; 1 (35: commit!) / 2 (36: mid-block!)
+	; Byte 2 commits 9th byte (@ 35)
+	rcall .Lrx_commit                   ; 3 + 35 = 38 (73)
+	sts  RxPtrLo, ZL                    ; 2 (75)
+	sts  RxPtrHi, ZH                    ; 2 (77)
+	ldi  r16, 9                         ; 1 (78)
+	sts  RxBlkK, r16                    ; 2 (80)
+	rjmp .Lrx_end                       ; 2 (82!)
+
+; --- Nearby branch targets for Block 1 RX (second half: < 30 words from callers!) ---
+.Lrx_b2_mid:                            ; (36 -> 82) both b1 & b2 mid-block
+	sts  RxPtrLo, ZL                    ; 2 (38)
+	sts  RxPtrHi, ZH                    ; 2 (40)
+	sts  RxBlkK, r16                    ; 2 (42)
+	WAIT_LOOP 38                        ; 38 (80)
+	rjmp .Lrx_end                       ; 2 (82)
+.Lrx_b2_err:                            ; (32 -> 82)
+	clr  r17                            ; 1 (33)
+	sts  CoprocRxState, r17             ; 2 (35)
+	WAIT_LOOP 45                        ; 45 (80)
+	rjmp .Lrx_end                       ; 2 (82)
+.Lrx_c1_done:                           ; (65 -> 82) packet finished on b1 commit!
+	sts  RxPtrLo, ZL                    ; 2 (67)
+	sts  RxPtrHi, ZH                    ; 2 (69)
+	ldi  r16, 9                         ; 1 (70)
+	sts  RxBlkK, r16                    ; 2 (72)
+	WAIT_LOOP 8                         ; 8 (80)
+	rjmp .Lrx_end                       ; 2 (82)
+.Lrx_c1_err:                            ; (73 -> 82)
+	clr  r17                            ; 1 (74)
+	sts  CoprocRxState, r17             ; 2 (76)
+	WAIT_CYCLES 4                       ; 4 (80)
+	rjmp .Lrx_end                       ; 2 (82)
+
+.Lrx_b1_commit:                         ; Byte 1 commits 9th byte (@ 24)
+	rcall .Lrx_commit                   ; 3 + 35 = 38 (62: Z=next RxPtr, r18=rem_blks)
+	tst  r18                            ; 1 (63)
+	breq .Lrx_c1_done                   ; 1 (64: more blocks) / 2 (65: pkt done!)
+	lds  r16, _SFR_MEM_ADDR(UCSR0A)     ; 2 (66)
+	sbrs r16, RXC0                      ; 2 (68: b2) / 1+2 (69: none)
+	rjmp .Lrx_c1_nob2
+	lds  r0, _SFR_MEM_ADDR(UDR0)        ; 2 (70)
+	andi r16, (1<<DOR0)|(1<<FE0)        ; 1 (71)
+	brne .Lrx_c1_err                    ; 1 (72: ok) / 2 (73: err)
+	st   Z+, r0                         ; 2 (74)
+	sts  RxPtrLo, ZL                    ; 2 (76)
+	sts  RxPtrHi, ZH                    ; 2 (78)
+	ldi  r16, 8                         ; 1 (79)
+	sts  RxBlkK, r16                    ; 2 (81)
+	nop                                 ; 1 (82!)
+
+.Lrx_end:                               ; EXACT cycle 108 (= 26 + 82)!
+
+	; --- Block 2: UART0 TX pump from COPROC_TX_RING @ 0x0D00..0x0D3F (exact 18 cyc: 108 -> 126!) ---
+	lds  r0, _SFR_MEM_ADDR(UCSR0A)      ; 2 (110)
+	sbrs r0, UDRE0                      ; 1+2 (113: skip1) / 2 (112: ready)
 	rjmp .Ltx_skip1
-	lds  ZL, CoprocTxRd                 ; 2 (102)
-	lds  r0, CoprocTxWr                 ; 2 (104)
-	cp   ZL, r0                         ; 1 (105)
-	brne .+2                            ; 2 (107: has data) / 1+2 (108: empty)
-	rjmp .Ltx_skip2
-	ldi  ZH, (COPROC_TX_RING_OFF >> 8)  ; 1 (108)
-	ld   r0, Z+                         ; 2 (110)
-	andi ZL, 63                         ; 1 (111)
-	sts  CoprocTxRd, ZL                 ; 2 (113)
-	sts  _SFR_MEM_ADDR(UDR0), r0        ; 2 (115)
-.Ltx_done:                              ; EXACT cycle 115 on ALL paths!
+	lds  ZL, CoprocTxRd                 ; 2 (114)
+	lds  r0, CoprocTxWr                 ; 2 (116)
+	cp   ZL, r0                         ; 1 (117)
+	breq .Ltx_skip2                     ; 1 (118: has data) / 2 (119: empty)
+	ldi  ZH, (COPROC_TX_RING_OFF >> 8)  ; 1 (119)
+	ld   r0, Z+                         ; 2 (121)
+	andi ZL, 63                         ; 1 (122)
+	sts  CoprocTxRd, ZL                 ; 2 (124)
+	sts  _SFR_MEM_ADDR(UDR0), r0        ; 2 (126)
+.Ltx_done:                              ; EXACT cycle 126 on ALL paths!
 
-	; --- Save 5 regs right before exact cycle-127 SYNC edge (115 -> 129) ---
-	push r16                            ; 2 (117)
-	push r17                            ; 2 (119)
-	push r18                            ; 2 (121)
-	push r19                            ; 2 (123)
-	push r20                            ; 2 (125)
-	nop                                 ; 1 (126)
 	brts .Lcp_nosync                    ; 1 when T=0 (127)
 	sbi  _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN ; 2 (129)
 .Lcp_nosync:
 
-	; --- Block 3: Native 8-bit Q6 SPC700 BRR4 Decoder (129 -> 254, exact 125 cyc!) ---
+	; --- Block 3: Block-Atomic 48-Block Native 8-bit Q6 SPC700 BRR4 Decoder (129 -> 254!) ---
 	push r22                            ; 2 (131)
-	lds  r18, BrrS1                     ; 2 (133) s[n-1]
-	lds  r19, BrrS2                     ; 2 (135) s[n-2]
-	lds  ZL, CoprocRd                   ; 2 (137)
-	lds  r0, CoprocRxWr                 ; 2 (139)
-	cp   ZL, r0                         ; 1 (140)
-	brne .+2                            ; 2 (142: data) / 1+2 (143: uf1)
-	rjmp .Lbrr_uf1
-	ldi  ZH, RING_HI_PAGE               ; 1 (143)
-	lds  r16, BrrRem                    ; 2 (145) data bytes remaining in current block (0..8)
-	tst  r16                            ; 1 (146)
-	breq .+2                            ; 2 (148: read hdr) / 1+2 (149: cached hdr)
-	rjmp .Lbrr_have_hdr
-	; --- Read 1-byte block header (never wraps mid-block: 189 = 21*9!) ---
-	ld   r17, Z+                        ; 2 (150) r17 = hdr = step4 | filt
-	sts  BrrHdr, r17                    ; 2 (152)
-	ldi  r16, 8                         ; 1 (153)
-	cp   ZL, r0                         ; 1 (154) verify data[0] is also present
-	brne .+2                            ; 2 (156: ready) / 1+2 (157: uf_hdr)
-	rjmp .Lbrr_uf_hdr
-.Lbrr_read_data:                        ; EXACT cycle 156!
-	ld   r22, Z+                        ; 2 (158) r22 = [hi_nib (even/mid) | lo_nib (odd/last)]
-	cpi  ZL, RING_LO_END                ; 1 (159)
-	brlo .+2                            ; exact 2 both ways! (161)
-	ldi  ZL, RING_LO_BASE
-	sts  CoprocRd, ZL                   ; 2 (163)
-	dec  r16                            ; 1 (164)
-	sts  BrrRem, r16                    ; 2 (166)
+	lds  r16, BrrRem                    ; 2 (133) remaining bytes in current block (0..7)
+	tst  r16                            ; 1 (134)
+	brne .Lbrr_mid                      ; 1 (135: start new block!) / 2 (136: mid-block 1..7)
+
+	; --- Start new committed 9-byte block (135 -> 166) ---
+	lds  r16, BrrBlkRd                  ; 2 (137)
+	lds  r17, BrrBlkWr                  ; 2 (139)
+	cp   r16, r17                       ; 1 (140)
+	brne .+2                            ; 2 (142: have block!) / 1+2 (143: empty!)
+	rjmp .Lbrr_uf
+	lds  ZL, BrrPtrLo                   ; 2 (144)
+	lds  ZH, BrrPtrHi                   ; 2 (146)
+	ld   r17, Z+                        ; 2 (148) header byte
+	sts  BrrHdr, r17                    ; 2 (150)
+	ld   r22, Z+                        ; 2 (152) data[0] (2 samples)
+	sts  BrrPtrLo, ZL                   ; 2 (154)
+	sts  BrrPtrHi, ZH                   ; 2 (156)
+	ldi  r16, 7                         ; 1 (157) 7 data bytes remaining in block
+	sts  BrrRem, r16                    ; 2 (159)
+	lds  r18, BrrS1                     ; 2 (161)
+	lds  r19, BrrS2                     ; 2 (163)
+	nop                                 ; 1 (164)
+	rjmp .Lbrr_decode                   ; 2 (166!)
+
+.Ltx_skip2:                             ; (119 -> 126, placed within +25 words of breq!)
+	WAIT_LOOP 5                         ; 5 (124)
+	rjmp .Ltx_done                      ; 2 (126)
+
+.Lbrr_mid_store:                        ; (147 -> 166) more bytes remain in current block
+	sts  BrrPtrLo, ZL                   ; 2 (149)
+	sts  BrrPtrHi, ZH                   ; 2 (151)
+	lds  r17, BrrHdr                    ; 2 (153)
+	lds  r18, BrrS1                     ; 2 (155)
+	lds  r19, BrrS2                     ; 2 (157)
+	WAIT_LOOP 7                         ; 7 (164)
+	rjmp .Lbrr_decode                   ; 2 (166!)
+
+.Lbrr_ret_nw:                           ; (152 -> 154)
+	rjmp .Lbrr_ret_st                   ; 2 (154)
+
+.Lbrr_mid:                              ; --- Mid-block (136 -> 166): read next data byte, retire on 0 ---
+	dec  r16                            ; 1 (137) sets Z flag (preserved across sts/lds/ld!)
+	sts  BrrRem, r16                    ; 2 (139)
+	lds  ZL, BrrPtrLo                   ; 2 (141)
+	lds  ZH, BrrPtrHi                   ; 2 (143)
+	ld   r22, Z+                        ; 2 (145)
+	brne .Lbrr_mid_store                ; 1 (146: retire block!) / 2 (147: more bytes in block)
+	lds  r18, BrrBlkRd                  ; 2 (148)
+	inc  r18                            ; 1 (149)
+	cpi  r18, COPROC_BRR_BLOCKS         ; 1 (150)
+	brlo .Lbrr_ret_nw                   ; 1 (151: wrap 48->0) / 2 (152: no wrap)
+	clr  r18                            ; 1 (152)
+	ldi  ZL, RING_LO_BASE               ; 1 (153)
+	ldi  ZH, RING_HI_BASE               ; 1 (154)
+.Lbrr_ret_st:                           ; (154)
+	sts  BrrBlkRd, r18                  ; 2 (156)
+	sts  BrrPtrLo, ZL                   ; 2 (158)
+	sts  BrrPtrHi, ZH                   ; 2 (160)
+	lds  r17, BrrHdr                    ; 2 (162)
+	lds  r18, BrrS1                     ; 2 (164)
+	lds  r19, BrrS2                     ; 2 (166!)
+.Lbrr_decode:                           ; EXACT cycle 166 on ALL active paths!
 
 	; --- Decode hdr (r17) -> r20=step4 (4..64), r16=a1, r17=a2 (166 -> 179) ---
 	mov  r20, r17                       ; 1 (167)
@@ -918,37 +1124,43 @@ update_sound:
 	clr  r1                             ; 1 (250) preserve C ABI r1 == 0
 	ret                                 ; 4 (254)
 
-; --- Out-of-line constant-time helpers for TX pump & BRR4 cached-hdr / underflow ---
-.Ltx_skip1:                             ; (101)
-	WAIT_LOOP 12                        ; 12 (113)
-	rjmp .Ltx_done                      ; 2 (115)
-.Ltx_skip2:                             ; (108)
-	WAIT_LOOP 5                         ; 5 (113)
-	rjmp .Ltx_done                      ; 2 (115)
+; --- Far rjmp-only padding targets for Path B RX & TX (±2048 words!) ---
+.Lrx_none:                              ; (5 -> 82)
+	WAIT_LOOP 75                        ; 75 (80)
+	rjmp .Lrx_end                       ; 2 (82)
+.Lrx_pad46:                             ; (46 -> 82)
+	WAIT_LOOP 34                        ; 34 (80)
+	rjmp .Lrx_end                       ; 2 (82)
+.Lrx_b1_only:                           ; (28 -> 82)
+	sts  RxPtrLo, ZL                    ; 2 (30)
+	sts  RxPtrHi, ZH                    ; 2 (32)
+	sts  RxBlkK, r16                    ; 2 (34)
+	WAIT_LOOP 46                        ; 46 (80)
+	rjmp .Lrx_end                       ; 2 (82)
+.Lrx_c1_nob2:                           ; (69 -> 82)
+	sts  RxPtrLo, ZL                    ; 2 (71)
+	sts  RxPtrHi, ZH                    ; 2 (73)
+	ldi  r16, 9                         ; 1 (74)
+	sts  RxBlkK, r16                    ; 2 (76)
+	WAIT_CYCLES 4                       ; 4 (80)
+	rjmp .Lrx_end                       ; 2 (82)
+.Ltx_skip1:                             ; (113 -> 126)
+	WAIT_LOOP 11                        ; 11 (124)
+	rjmp .Ltx_done                      ; 2 (126)
 
-.Lbrr_have_hdr:                         ; (149)
-	lds  r17, BrrHdr                    ; 2 (151)
-	WAIT_CYCLES 3                       ; 3 (154)
-	rjmp .Lbrr_read_data                ; 2 (156)
-
-.Lbrr_uf_hdr:                           ; (157) header read into BrrHdr; save rd & BrrRem=8
-	sts  CoprocRd, ZL                   ; 2 (159)
-	sts  BrrRem, r16                    ; 2 (161)
-	rjmp .Lbrr_uf_common                ; 2 (163)
-.Lbrr_uf1:                              ; (143)
-	WAIT_LOOP 18                        ; 18 (161)
-	rjmp .Lbrr_uf_common                ; 2 (163)
-.Lbrr_uf_common:                        ; (163) hold last sample smoothly (or exact 0x80 when muted!)
-	lds  r0, g_cp_mute_dac              ; 2 (165)
-	tst  r0                             ; 1 (166)
-	breq .Luf_hold                      ; 1 (167: mute) / 2 (168: hold)
-	ldi  ZH, 0x80                       ; 1 (168)
-	rjmp .Luf_out                       ; 2 (170)
-.Luf_hold:                              ; (168)
-	mov  ZH, r18                        ; 1 (169)
-	subi ZH, 0x80                       ; 1 (170)
-.Luf_out:                               ; (170)
-	sts  ApuMidSample, ZH               ; 2 (172)
-	sts  ApuLastSample, ZH              ; 2 (174)
-	WAIT_LOOP 61                        ; 61 (235)
+.Lbrr_uf:                               ; (143 -> 237) hold last sample smoothly (or exact 0x80 when muted!)
+	lds  r0, g_cp_mute_dac              ; 2 (145)
+	tst  r0                             ; 1 (146)
+	breq .Luf_hold                      ; 1 (147: mute) / 2 (148: hold)
+	ldi  ZH, 0x80                       ; 1 (148)
+	WAIT_CYCLES 2                       ; 2 (150)
+	rjmp .Luf_out                       ; 2 (152)
+.Luf_hold:                              ; (148)
+	lds  ZH, BrrS1                      ; 2 (150)
+	subi ZH, 0x80                       ; 1 (151)
+	nop                                 ; 1 (152)
+.Luf_out:                               ; (152)
+	sts  ApuMidSample, ZH               ; 2 (154)
+	sts  ApuLastSample, ZH              ; 2 (156)
+	WAIT_LOOP 79                        ; 79 (235)
 	rjmp .Lbrr_epilog                   ; 2 (237)

@@ -51,6 +51,12 @@
 #define EST_SPAWN_BOX   8
 #define EST_EGG_FLY     9
 
+// Partner-Egg states (2P Co-op: shoot partner to ferry across water / slide on ice / block beams!)
+#define PEGG_NONE       0u
+#define PEGG_LAND       1u
+#define PEGG_WATER      2u
+#define PEGG_SINK       3u
+
 // Projectile types
 #define PROJ_NONE       0
 #define PROJ_LOLO       1
@@ -115,8 +121,10 @@ typedef struct {
     uint8_t anim;       // walk frame counter
     uint8_t exited;     // 0=active in room, 1=exited (always 1 for P2 on 1P rooms)
     uint8_t riding_egg; // enemy index of water egg being ridden, or 0xFF
-    uint8_t prev_cell;  // last full 11x11 cell occupied (for crumbling bridges)
+    uint8_t prev_cell;  // last full 11x11 cell occupied (for crumbling bridges & switches)
     uint8_t dead;       // 0=alive, 1=killed, 2=drowned, 3=medusa zap in-flight, 4=shock, 5=flail, 6=dizzy, 7=popped
+    uint8_t egg_state;  // PEGG_* (0=normal, 1=land egg, 2=water egg, 3=sinking egg)
+    uint8_t egg_timer;  // 2-frame tick timer (land/sink) or 1-frame drift sub-timer (water)
 } Player;
 
 // Current room metadata & playfield state
@@ -149,6 +157,8 @@ typedef struct {
     uint8_t room_cleared;   // 1 = level exit triggered, 2 = stairs victory
     uint8_t warp_flash_timer; // >0: flashes respawn square framer on warp holes at room start
     uint8_t started;        // 0 until player's first input (NES $64/$65: enemies freeze until first move!)
+    uint8_t plates_active;  // 0=iron gates closed, 1=any pressure plate held (or gate propped open)
+    uint8_t switch_state;   // 0/1 visual rocker polarity for T_SWITCH
 } RoomState;
 
 // Shared Alter Ego EEPROM block (AE_EEPROM_ID = 0x45):

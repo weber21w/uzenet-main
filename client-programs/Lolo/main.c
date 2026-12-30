@@ -92,6 +92,7 @@ static void __attribute__((noinline)) RunGameplayFrame(void) {
     UpdateBurnBridges();
     UpdateProjectiles();
     UpdateEnemies();
+    UpdatePlatesAndGates(true);
 
     AnimateWaterAndLava();
     DrawPowerPanel();

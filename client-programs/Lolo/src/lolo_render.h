@@ -271,10 +271,14 @@ static uint8_t TerrainSubTile(uint8_t hx, uint8_t hy) {
     }
     switch (t) {
         case T_FLOOR:
-            if (g_app_state == APP_LEVELSEL && room.num_warps && IsWarpCell(cx, cy)) {
-                return (uint8_t)(BG_WARP_FLOOR + q);
+            if (g_app_state == APP_LEVELSEL && room.num_warps && q == 0u && IsWarpCell(cx, cy)) {
+                return BG_WARP_FLOOR;
             }
             return (uint8_t)(BG_BRICK + shad);
+        case T_ICE:    return (uint8_t)(BG_ICE + shad);
+        case T_PLATE:  return (uint8_t)(BG_PLATE + q);
+        case T_GATE:   return room.plates_active ? BG_GATE_OPEN : BG_GATE_CLOSED;
+        case T_SWITCH: return (uint8_t)(BG_SWITCH + (q ^ (room.switch_state ? 2u : 0u)));
         case T_TREE:
             if (qy == 0) return (uint8_t)(BG_TREE + qx);
             return (uint8_t)(BG_TREE + (qx ? 3u : (shad ? 4u : 2u)));
@@ -549,11 +553,11 @@ static void DrawFullRoom(void) {
 }
 
 static void AnimateWaterAndLava(void) {
-    static const uint8_t wtimes[5] PROGMEM = {40, 14, 14, 14, 14};
+    static const uint8_t wtimes[4] PROGMEM = {40, 14, 14, 14};
     bool update_w = false, update_f = false, update_l = false;
 
     if (room.water_timer == 0) {
-        if (++room.water_frame >= 5) room.water_frame = 0;
+        if (++room.water_frame >= 4) room.water_frame = 0;
         room.water_timer = pgm_read_byte(&wtimes[room.water_frame]);
         update_w = true;
     } else {
@@ -828,6 +832,19 @@ static void RenderPlayerSprite(uint8_t pi) {
         else                     sp = SP_LOLO_SHOCK;
         if (is_lala) g_blit_remap = 0xC5u; /* Blue (12) -> Pink (5), saves 512 B Flash! */
         Blit16Asym(sp, sx, sy, false);
+        g_blit_remap = 0u;
+        return;
+    }
+
+    if (pl->egg_state != PEGG_NONE) {
+        /* Partner-Egg (0 extra sprite tiles!): Lolo-Egg = Blue shell (5->12), Lala-Egg = Pink shell */
+        if (!is_lala) g_blit_remap = 0x5Cu;
+        if (pl->egg_state == PEGG_SINK && pl->egg_timer <= 60u) {
+            Blit16Sym((pl->egg_timer > 30u) ? SP_EGG_SINK1_H : SP_EGG_SINK2_H, sx, sy);
+        } else {
+            uint8_t sp = (pl->egg_state == PEGG_LAND && pl->egg_timer <= 45u) ? SP_EGG_CRACK : SP_EGG;
+            Blit16Asym(sp, sx, sy, false);
+        }
         g_blit_remap = 0u;
         return;
     }

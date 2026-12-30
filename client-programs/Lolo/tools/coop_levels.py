@@ -14,7 +14,8 @@ Design rules:
       3) Free of turn-1 spawn kills or unintended solo cheese
 
 ASCII Map Legend (11x11):
-  .  Floor         ,  Grass         :  Sand
+  .  Floor         ,  Grass         :  Sand          I  Ice (Slide)
+  O  Pressure Plate   +  Iron Gate  *  Switch (Flip Arrows & Currents)
   T  Tree          #  Rock          ~  Still Water   L  Lava
   i  Water UP      k  Water DOWN    j  Water LEFT    l  Water RIGHT
   ^  Arrow UP      v  Arrow DOWN    <  Arrow LEFT    >  Arrow RIGHT
@@ -72,6 +73,10 @@ T_SKULL_U       = 56
 T_ROCKY_U       = 60
 T_MOBY_U        = 64
 T_LALA          = 68
+T_ICE           = 69
+T_PLATE         = 70
+T_GATE          = 71
+T_SWITCH        = 72
 
 PWR_NONE   = 0
 PWR_ARROW  = 1
@@ -88,6 +93,10 @@ CHAR_MAP: Dict[str, int] = {
     ".": T_FLOOR,
     ",": T_GRASS,
     ":": T_SAND,
+    "I": T_ICE,
+    "O": T_PLATE,
+    "+": T_GATE,
+    "*": T_SWITCH,
     "T": T_TREE,
     "#": T_ROCK,
     "~": T_WATER,

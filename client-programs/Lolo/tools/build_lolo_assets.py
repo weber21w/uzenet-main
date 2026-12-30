@@ -87,6 +87,11 @@ T_SKULL_U       = 56  # 56..59: U, R, D, L
 T_ROCKY_U       = 60  # 60..63: U, R, D, L
 T_MOBY_U        = 64  # 64..67: U, R, D, L
 T_LALA          = 68  # Player 2 (Lala) spawn in 2P Co-op rooms
+# New 2P Co-op mechanics terrain tiles (>= 69: stored directly in room.grid[i])
+T_ICE           = 69  # Sliding ice floor (human backstop & sliding Framers/Eggs)
+T_PLATE         = 70  # Golden pressure plate (opens linked T_GATE while pressed)
+T_GATE          = 71  # Retractable iron portcullis gate (closed when no plate pressed)
+T_SWITCH        = 72  # Crystal polarity switch (flips all Arrows & Water Currents 180 deg)
 
 PWR_NONE   = 0
 PWR_ARROW  = 1
@@ -1913,18 +1918,16 @@ def build_bg_tiles(chr1: bytes, chr2: bytes, chr3: bytes) -> Tuple[List[List[int
     add_a("BG_ROCK", [t_nes(chr1, 1, x, p_rock) for x in (0x2E, 0x3E, 0x2F, 0x3F, 0x18, 0x19)])
     # Playfield side-wall stones (cols 0 & 23 on rows 3..24; top/bottom border & doors live in Bank E!)
     add_a("BG_SIDE_WALL", [t_nes(chr1, 1, x, p_rock) for x in (0xA1, 0xB1)])
-    # Authentic NES Lolo 1 sparkling pond water (chr1 b1 0x58 & shaded 0x1A palette cycle)
+    # Authentic NES Lolo 1 sparkling pond water (4-frame sparkle cycle, freeing 2 Bank A slots for Co-op tiles)
     add_a("BG_WATER", [
         t_nes(chr1, 1, 0x58, [0, 12, 13, 12]),
         t_nes(chr1, 1, 0x58, [0, 13, 13, 12]),
-        t_nes(chr1, 1, 0x58, [0, 13, 12, 12]),
         t_nes(chr1, 1, 0x58, [0,  2, 12, 12]),
         t_nes(chr1, 1, 0x58, [0,  2, 13, 12]),
     ])
     add_a("BG_WATER_SHAD", [
         t_nes(chr1, 1, 0x1A, [0, 12, 12, 13]),
         t_nes(chr1, 1, 0x1A, [0, 13, 12, 13]),
-        t_nes(chr1, 1, 0x1A, [0, 13, 12, 12]),
         t_nes(chr1, 1, 0x1A, [0,  2, 12, 12]),
         t_nes(chr1, 1, 0x1A, [0,  2, 12, 13]),
     ])
@@ -1950,29 +1953,71 @@ def build_bg_tiles(chr1: bytes, chr2: bytes, chr3: bytes) -> Tuple[List[List[int
     ])
     # Authentic NES Lolo 1 Stairs ($BEE2[0x70] = BG Pal 0: Black, White Marble, Dark Brown, Red accents!)
     add_a("BG_STAIRS", [t_nes(chr1, 1, x, [0, 2, 3, 4]) for x in (0xC4, 0xD4, 0xC5, 0xD5)])
-    # Subtle mostly-brick 16x16 respawn marker (shown ONLY on Level Select!)
-    warp_floor = art16_to_4m74([
-        "................",
-        "................",
-        "................",
-        "................",
-        "................",
-        "................",
-        "......KKKK......",
-        "......KCCK......",
-        "......KCCK......",
-        "......KKKK......",
-        "................",
-        "................",
-        "................",
-        "................",
-        "................",
-        "................",
-    ], {".": 0, "K": 1, "C": 6}, brick_bg)
-    add_a("BG_WARP_FLOOR", warp_floor)
+    # Subtle mostly-brick respawn marker (1 tile in quadrant 0 on Level Select, freeing 3 Bank A slots!)
+    warp_tile = list(brick_bg)
+    for y in range(2, 6):
+        for x in range(2, 6):
+            warp_tile[y * 8 + x] = 6 if (2 < x < 5 and 2 < y < 5) else 1
+    add_a("BG_WARP_FLOOR", [warp_tile])
     # Playfield-only crumbling bridge tiles (moved to Bank A to make room for Directional Moby + Currents in Bank B)
     add_a("BG_BRIDGE_WEAK", [t_nes(chr3, 17, 0xAD, p_bridge)])
     add_a("BG_BRIDGE_CRACK", [t_nes(chr3, 17, 0xAF, p_bridge), t_nes(chr3, 17, 0xBF, p_bridge)])
+    # New 2P Co-op Terrain Tiles (0 extra Flash bytes — fills exact remaining Bank A 56..63!)
+    ice_m = {"C": 13, "W": 2, "B": 12, "N": 11}
+    ice_tile = [ice_m[row[x]] for row in [
+        "CCCCCCCW",
+        "CWCCCCCB",
+        "WWCCCCCB",
+        "WCCCCWCB",
+        "CCCCWWCB",
+        "CCCWCCCB",
+        "CCCCCCCB",
+        "BBBBBBBB",
+    ] for x in range(8)]
+    ice_sh = list(ice_tile)
+    for y in range(8):
+        ice_sh[y * 8 + 0] = 11
+        ice_sh[y * 8 + 1] = 12
+    add_a("BG_ICE", [ice_tile, ice_sh])
+
+    gate_m = {".": 0, "S": 14, "W": 2, "G": 8, "O": 7}
+    gate_closed = [gate_m[row[x]] for row in [
+        ".WS..WS.",
+        ".WS..WS.",
+        "OOOOOOOO",
+        "GGOGGOGG",
+        "OOOOOOOO",
+        ".WS..WS.",
+        ".WS..WS.",
+        ".WS..WS.",
+    ] for x in range(8)]
+    gate_open = list(brick_bg)
+    for x in range(8):
+        gate_open[0 * 8 + x] = 14 if (x in (1, 2, 5, 6)) else 0
+        gate_open[7 * 8 + x] = 14 if (x in (1, 2, 5, 6)) else 0
+    add_a("BG_GATE_CLOSED", [gate_closed])
+    add_a("BG_GATE_OPEN",   [gate_open])
+
+    # Symmetrical twin-pill 16x16 Polarity Switch (rows swap cleanly via q ^ 2 when toggled!)
+    switch_tiles = art16_to_4m74([
+        ".KKKKKKKKKKKKKK.",
+        "KSSWWWWWWWWWWSSK",
+        "KSWCCCCCCCCCCWSK",
+        "KSWCCCWWWWCCCWSK",
+        "KSWCCWWWWWWCCWSK",
+        "KSWCCCCCCCCCCWSK",
+        "KSSCCCCCCCCCCSSK",
+        ".KKKKKKKKKKKKKK.",
+        ".KKKKKKKKKKKKKK.",
+        "KSSPPPPPPPPPPSSK",
+        "KSPNNNNNNNNNNPSK",
+        "KSPNNNPPPPNNNPSK",
+        "KSPNNNPPPPNNNPSK",
+        "KSPNNNNNNNNNNPSK",
+        "KSSNNNNNNNNNNSSK",
+        ".KKKKKKKKKKKKKK.",
+    ], {".": 0, "K": 1, "S": 14, "W": 2, "C": 13, "P": 15, "N": 11}, brick_bg)
+    add_a("BG_SWITCH", switch_tiles)
     assert len(bank_a) <= 64, f"Bank A overflow: {len(bank_a)}"
     while len(bank_a) < 64:
         bank_a.append([0] * 64)
@@ -2058,6 +2103,27 @@ def build_bg_tiles(chr1: bytes, chr2: bytes, chr3: bytes) -> Tuple[List[List[int
     add_b("BG_FLOW_D", [shift_tile_y(flow_base_d, +d) for d in (0, 3, 5)])
     add_b("BG_FLOW_L", [shift_tile_x(flow_base_l, -d) for d in (0, 3, 5)])
     add_b("BG_FLOW_R", [shift_tile_x(flow_base_r, +d) for d in (0, 3, 5)])
+
+    # Full 16x16 Golden Pressure Plate (fills exact remaining Bank B 124..127!)
+    plate_tiles = art16_to_4m74([
+        ".KKKKKKKKKKKKKK.",
+        "KWWWWWWWWWWWWWOK",
+        "KWGGGGGGGGGGGGOK",
+        "KWGOKKKKKKKKOGOK",
+        "KWGOKGGGGGGKOGOK",
+        "KWGOKGGWWGGKOGOK",
+        "KWGOKGWRRWGKOGOK",
+        "KWGOKWRRRRWKOGOK",
+        "KWGOKWRRRRWKOGOK",
+        "KWGOKGWRRWGKOGOK",
+        "KWGOKGGWWGGKOGOK",
+        "KWGOKGGGGGGKOGOK",
+        "KWGOKKKKKKKKOGOK",
+        "KWGGGGGGGGGGGGOK",
+        "KOOOOOOOOOOOOOOK",
+        ".KKKKKKKKKKKKKK.",
+    ], {".": 0, "K": 1, "W": 6, "G": 8, "O": 7, "R": 4}, brick_bg)
+    add_b("BG_PLATE", plate_tiles)
 
     assert len(bank_b) <= 64, f"Bank B overflow: {len(bank_b)}"
     while len(bank_b) < 64:
@@ -2801,6 +2867,7 @@ def write_assets_header(
         ("T_DON_U", T_DON_U), ("T_GOL_U", T_GOL_U), ("T_ALMA_U", T_ALMA_U),
         ("T_LEEPER_U", T_LEEPER_U), ("T_SKULL_U", T_SKULL_U),
         ("T_ROCKY_U", T_ROCKY_U), ("T_MOBY_U", T_MOBY_U), ("T_LALA", T_LALA),
+        ("T_ICE", T_ICE), ("T_PLATE", T_PLATE), ("T_GATE", T_GATE), ("T_SWITCH", T_SWITCH),
         ("PWR_NONE", PWR_NONE), ("PWR_ARROW", PWR_ARROW),
         ("PWR_BRIDGE", PWR_BRIDGE), ("PWR_HAMMER", PWR_HAMMER),
         ("FLAG_UNDERWORLD", FLAG_UNDERWORLD), ("FLAG_LALA", FLAG_LALA),

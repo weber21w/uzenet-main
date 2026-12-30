@@ -140,18 +140,17 @@ static uint8_t __attribute__((noinline)) SD_InitPack(void) {
     if (g_dat_sectors == 0u || g_dat_sectors > 256u) return 13u;
 
     /* 5. Stream EVERY sector of ADV_LOLO.DAT linearly into 128 KB SPI RAM (0x00000..0x1FFFF).
+     *    FS_Next_Sector/FS_Read_Sector manage SPI_Set_SD() on entry and SPI_Set_Max() on return.
      *    After this loop finishes, the SD card is NEVER touched again! */
     for (uint16_t s = 0; s < g_dat_sectors; s++) {
         if (s > 0u) {
             if (FS_Next_Sector(&sds) != 0u || FS_Read_Sector(&sds) != 0u) return 14u;
         }
         uint32_t dst = (uint32_t)s << 9;
-        SPI_Set_Max();
         SpiRamSeqWriteStart((uint8_t)(dst >> 16), (uint16_t)dst);
         SpiRamSeqWriteFrom(SD_BUF, 512u);
         SpiRamSeqWriteEnd();
     }
-    SPI_Set_Max();
     return 0u;
 }
 
