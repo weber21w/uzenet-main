@@ -1,0 +1,11 @@
+{
+  "fields": 15201,
+  "horizontal_pulses": 3845854,
+  "horizontal_period_clocks": 1820,
+  "horizontal_low_clocks": 136,
+  "vertical_period_clocks": 910,
+  "vertical_low_clocks": [
+    68,
+    774
+  ]
+}

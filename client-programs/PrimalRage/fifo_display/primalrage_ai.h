@@ -82,7 +82,7 @@ static uint16_t PrimalCpu(uint16_t player){
 static uint16_t PrimalCpuRecovery(uint16_t input){
     Fighter *cpu=&game.fighter[1];
     if(!(game_mode|cpu->lift|game.special_contacts[1])&&game.fighter[0].state==G_SUPER&&
-       (cpu->state==G_BLOCK||cpu->state==G_CROUCH_BLOCK)){
+       (cpu->state==G_BLOCK||cpu->state==G_CROUCH_BLOCK)&&cpu->age<32){
         uint8_t move=PrimalNativeMove(0);
         if(move<64){
             /* Guard eligibility occupies the same two low bits in both

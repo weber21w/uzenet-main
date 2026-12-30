@@ -80,7 +80,7 @@ SelectedFighter selected_fighters[2];
 /* Only contact attributes stay live; startup cost/gain/voice are consumed once. */
 static struct {uint8_t level,shot,contacts;} sequence_action[2];
 static uint8_t sequence_move[2];
-static uint8_t PrimalJumpMove(uint8_t move){return (move<=5)|(move==24);}
+static __attribute__((noinline,noclone)) uint8_t PrimalJumpMove(uint8_t move){return (move<=5)|(move==24);}
 typedef char PrimalReadyStateValues[(G_IDLE==0&&G_WALK==1&&G_CROUCH==10)?1:-1];
 #ifdef PRIMAL_RAGE
 static uint8_t PrimalAirborne(uint8_t i);
@@ -93,6 +93,8 @@ static uint8_t PrimalGuard(uint8_t i,uint16_t input,uint8_t flags);
 #endif
 static uint16_t PrimalCpuRecovery(uint16_t input);
 static int16_t PrimalFrameDX(uint8_t i,SuperFrame frame,uint8_t move);
+static void PrimalRecenter(uint8_t i,uint16_t before);
+static uint16_t PrimalCurrentCenter(uint8_t i);
 static int16_t PrimalDelta(uint8_t i,int16_t dx);
 static uint16_t PrimalCombatIndex(SuperFrame frame,uint8_t move){return frame.combat+((move<73||move>81)?((uint16_t)(frame.flags&32)<<3):0);}
 static void PrimalResetMotion(void);
@@ -233,6 +235,7 @@ static __attribute__((noinline,noclone,pure)) uint16_t PrimalPoseIndex(uint8_t i
 static void SuperAdvance(uint8_t i){
     uint8_t move=sequence_move[i],age=++GAME_SLOT(game.fighter,i).age;
     if(!age)sequence_age_high[i]++;
+    if(PrimalJumpMove(move)&&age>1)walk_cache[158]=(uint8_t)PrimalCurrentCenter(i);
     SuperFrame next=Sequenced(i)?SequenceFrameAt(i,move,SequenceAge(i)):SuperFrameAt(FighterStyle(i),game.special_strength[i],GAME_SLOT(game.fighter,i).age);
 #ifdef PRIMAL_RAGE
     if(PrimalJumpMove(move)){
@@ -294,6 +297,7 @@ static void SuperAdvance(uint8_t i){
     }
 #endif
     GAME_SLOT(super_frame,i)=next;
+    if(PrimalJumpMove(move))PrimalRecenter(i,walk_cache[158]);
 #ifndef PRIMAL_RAGE
     if(GAME_SLOT(sequence_action,i).level&SEQUENCE_VOICE_CUE)SequenceVoice(i);
 #endif
@@ -347,7 +351,8 @@ static uint8_t roll_buffer[2]; /* Strength in bits 6..7, remaining input window 
 /* Explicit simulation ranges: no pointers, row caches, UART, local audio
  * cursors or wall-clock/CPU scheduling. Reset the same ranges at session start
  * so dormant state from previous offline matches cannot cause false desyncs. */
-const struct {uint8_t *p;uint8_t n;} net_state[] FLASH __attribute__((used,externally_visible))={
+#ifdef __AVR__
+const struct {uint8_t *p;uint8_t n;} primal_net_roots[] __attribute__((used,section(".primal_net_roots")))={
 #define NET_STATE(v) {(uint8_t *)&(v),sizeof(v)}
     NET_STATE(game),NET_STATE(game_player),NET_STATE(game_opponent),
     NET_STATE(game_menu),NET_STATE(game_mode),NET_STATE(game_difficulty),
@@ -377,6 +382,87 @@ const struct {uint8_t *p;uint8_t n;} net_state[] FLASH __attribute__((used,exter
 #endif
 #undef NET_STATE
 };
+const struct {uint8_t *p;uint8_t n;} net_state[] FLASH __attribute__((used,externally_visible))={
+    {(uint8_t *)&game_voice,sizeof(game_voice)+sizeof(round_subsecond)+sizeof(game_difficulty)},
+    {(uint8_t *)&primal_damage_status,sizeof(primal_damage_status)+sizeof(primal_commands)+sizeof(primal_eat_target)+sizeof(primal_tribes)+sizeof(primal_cpu)+sizeof(primal_adaptive)+sizeof(primal_finish)+sizeof(primal_combo)+sizeof(primal_normals)},
+    {(uint8_t *)&command_victim_pose,sizeof(command_victim_pose)+sizeof(command_throw_profile)},
+    {(uint8_t *)&presentation_pose,sizeof(presentation_pose)+sizeof(presentation_wait)+sizeof(shot_super)+sizeof(game_meter_event)+sizeof(ko_divider)+sizeof(command_motion)+sizeof(presentation_cursor)+sizeof(sequence_age_high)+sizeof(teleport_step)+sizeof(game_seconds)+sizeof(ko_slow)+sizeof(game_meter_flash)+sizeof(game_super_ko)+sizeof(super_motion)+sizeof(game_display_wins)+sizeof(presentation_mask)+sizeof(round_timeout)+sizeof(primal_replay)+sizeof(game_opponent)+sizeof(select_first)+sizeof(game_player)+sizeof(game_select_slot)+sizeof(game_title_choice)+sizeof(presentation_mode)+sizeof(game_prefight)+sizeof(game_gui_sound)+sizeof(pause_owner)+sizeof(game_menu)+sizeof(game_campaign)+sizeof(game_pause)+sizeof(sequence_air_bias)+sizeof(hurt_voice_next)},
+    {(uint8_t *)&game_mode,sizeof(game_mode)+sizeof(super_frame)},
+    {(uint8_t *)&primal_contact_pause,sizeof(primal_contact_pause)+sizeof(sequence_action)+sizeof(super_combat)+sizeof(game_sfx)},
+    {(uint8_t *)&sequence_move,sizeof(sequence_move)},
+    {(uint8_t *)&shot_y,sizeof(shot_y)+sizeof(shot_wait)+sizeof(shot_released)},
+    {(uint8_t *)&game,sizeof(game)},
+};
+typedef char PrimalStateRangeFits0[(sizeof(game_voice)+sizeof(round_subsecond)+sizeof(game_difficulty))<=255?1:-1];
+typedef char PrimalStateRangeFits1[(sizeof(primal_damage_status)+sizeof(primal_commands)+sizeof(primal_eat_target)+sizeof(primal_tribes)+sizeof(primal_cpu)+sizeof(primal_adaptive)+sizeof(primal_finish)+sizeof(primal_combo)+sizeof(primal_normals))<=255?1:-1];
+typedef char PrimalStateRangeFits2[(sizeof(command_victim_pose)+sizeof(command_throw_profile))<=255?1:-1];
+typedef char PrimalStateRangeFits3[(sizeof(presentation_pose)+sizeof(presentation_wait)+sizeof(shot_super)+sizeof(game_meter_event)+sizeof(ko_divider)+sizeof(command_motion)+sizeof(presentation_cursor)+sizeof(sequence_age_high)+sizeof(teleport_step)+sizeof(game_seconds)+sizeof(ko_slow)+sizeof(game_meter_flash)+sizeof(game_super_ko)+sizeof(super_motion)+sizeof(game_display_wins)+sizeof(presentation_mask)+sizeof(round_timeout)+sizeof(primal_replay)+sizeof(game_opponent)+sizeof(select_first)+sizeof(game_player)+sizeof(game_select_slot)+sizeof(game_title_choice)+sizeof(presentation_mode)+sizeof(game_prefight)+sizeof(game_gui_sound)+sizeof(pause_owner)+sizeof(game_menu)+sizeof(game_campaign)+sizeof(game_pause)+sizeof(sequence_air_bias)+sizeof(hurt_voice_next))<=255?1:-1];
+typedef char PrimalStateRangeFits4[(sizeof(game_mode)+sizeof(super_frame))<=255?1:-1];
+typedef char PrimalStateRangeFits5[(sizeof(primal_contact_pause)+sizeof(sequence_action)+sizeof(super_combat)+sizeof(game_sfx))<=255?1:-1];
+typedef char PrimalStateRangeFits6[(sizeof(sequence_move))<=255?1:-1];
+typedef char PrimalStateRangeFits7[(sizeof(shot_y)+sizeof(shot_wait)+sizeof(shot_released))<=255?1:-1];
+typedef char PrimalStateRangeFits8[(sizeof(game))<=255?1:-1];
+#else
+const struct {uint8_t *p;uint8_t n;} net_state[] FLASH __attribute__((used,externally_visible))={
+    {(uint8_t *)&game_voice,sizeof(game_voice)},
+    {(uint8_t *)&round_subsecond,sizeof(round_subsecond)},
+    {(uint8_t *)&game_difficulty,sizeof(game_difficulty)},
+    {(uint8_t *)&primal_damage_status,sizeof(primal_damage_status)},
+    {(uint8_t *)&primal_commands,sizeof(primal_commands)},
+    {(uint8_t *)&primal_eat_target,sizeof(primal_eat_target)},
+    {(uint8_t *)&primal_tribes,sizeof(primal_tribes)},
+    {(uint8_t *)&primal_cpu,sizeof(primal_cpu)},
+    {(uint8_t *)&primal_adaptive,sizeof(primal_adaptive)},
+    {(uint8_t *)&primal_finish,sizeof(primal_finish)},
+    {(uint8_t *)&primal_combo,sizeof(primal_combo)},
+    {(uint8_t *)&primal_normals,sizeof(primal_normals)},
+    {(uint8_t *)&command_victim_pose,sizeof(command_victim_pose)},
+    {(uint8_t *)&command_throw_profile,sizeof(command_throw_profile)},
+    {(uint8_t *)&presentation_pose,sizeof(presentation_pose)},
+    {(uint8_t *)&presentation_wait,sizeof(presentation_wait)},
+    {(uint8_t *)&shot_super,sizeof(shot_super)},
+    {(uint8_t *)&game_meter_event,sizeof(game_meter_event)},
+    {(uint8_t *)&ko_divider,sizeof(ko_divider)},
+    {(uint8_t *)&command_motion,sizeof(command_motion)},
+    {(uint8_t *)&presentation_cursor,sizeof(presentation_cursor)},
+    {(uint8_t *)&sequence_age_high,sizeof(sequence_age_high)},
+    {(uint8_t *)&teleport_step,sizeof(teleport_step)},
+    {(uint8_t *)&game_seconds,sizeof(game_seconds)},
+    {(uint8_t *)&ko_slow,sizeof(ko_slow)},
+    {(uint8_t *)&game_meter_flash,sizeof(game_meter_flash)},
+    {(uint8_t *)&game_super_ko,sizeof(game_super_ko)},
+    {(uint8_t *)&super_motion,sizeof(super_motion)},
+    {(uint8_t *)&game_display_wins,sizeof(game_display_wins)},
+    {(uint8_t *)&presentation_mask,sizeof(presentation_mask)},
+    {(uint8_t *)&round_timeout,sizeof(round_timeout)},
+    {(uint8_t *)&primal_replay,sizeof(primal_replay)},
+    {(uint8_t *)&game_opponent,sizeof(game_opponent)},
+    {(uint8_t *)&select_first,sizeof(select_first)},
+    {(uint8_t *)&game_player,sizeof(game_player)},
+    {(uint8_t *)&game_select_slot,sizeof(game_select_slot)},
+    {(uint8_t *)&game_title_choice,sizeof(game_title_choice)},
+    {(uint8_t *)&presentation_mode,sizeof(presentation_mode)},
+    {(uint8_t *)&game_prefight,sizeof(game_prefight)},
+    {(uint8_t *)&game_gui_sound,sizeof(game_gui_sound)},
+    {(uint8_t *)&pause_owner,sizeof(pause_owner)},
+    {(uint8_t *)&game_menu,sizeof(game_menu)},
+    {(uint8_t *)&game_campaign,sizeof(game_campaign)},
+    {(uint8_t *)&game_pause,sizeof(game_pause)},
+    {(uint8_t *)&sequence_air_bias,sizeof(sequence_air_bias)},
+    {(uint8_t *)&hurt_voice_next,sizeof(hurt_voice_next)},
+    {(uint8_t *)&game_mode,sizeof(game_mode)},
+    {(uint8_t *)&super_frame,sizeof(super_frame)},
+    {(uint8_t *)&primal_contact_pause,sizeof(primal_contact_pause)},
+    {(uint8_t *)&sequence_action,sizeof(sequence_action)},
+    {(uint8_t *)&super_combat,sizeof(super_combat)},
+    {(uint8_t *)&game_sfx,sizeof(game_sfx)},
+    {(uint8_t *)&sequence_move,sizeof(sequence_move)},
+    {(uint8_t *)&shot_y,sizeof(shot_y)},
+    {(uint8_t *)&shot_wait,sizeof(shot_wait)},
+    {(uint8_t *)&shot_released,sizeof(shot_released)},
+    {(uint8_t *)&game,sizeof(game)},
+};
+#endif
 const uint8_t net_state_count FLASH __attribute__((used,externally_visible))=sizeof(net_state)/sizeof(net_state[0]);
 #ifndef __AVR__
 uint32_t GameNetworkState(uint8_t reset){
@@ -664,7 +750,8 @@ static uint8_t Kind(Fighter *f){return 0;}
 static uint8_t Kind(Fighter *f){return f->state==G_CROUCH_PUNCH?4:f->state==G_CROUCH_KICK?5:f->state==G_KICK?1:f->state==G_JUMP?2:f->state==G_UPPERCUT?3:0;}
 #endif
 static uint8_t Crouched(Fighter *f){return f->state>=G_CROUCH&&f->state<=G_CROUCH_BLOCK;}
-static uint8_t Ready(Fighter *f){uint8_t state=f->state;return (state<2)|(state==G_CROUCH);}
+static __attribute__((noinline,noclone)) uint8_t PrimalGuardState(Fighter *f){return f->state==G_BLOCK||f->state==G_CROUCH_BLOCK;}
+static __attribute__((noinline,noclone)) uint8_t Ready(Fighter *f){uint8_t state=f->state;return (state<2)|(state==G_CROUCH);}
 static uint8_t ProfileId(uint8_t i){
     Fighter *f=&GAME_SLOT(game.fighter,i);
     if(f->state==G_JUMP)return 6+(!game.jump_dx[i]?0:((game.jump_dx[i]>0)!=f->face)?1:2);
@@ -1505,7 +1592,7 @@ static uint8_t PrimalBasicProfile(uint8_t native){
 }
 static __attribute__((noinline)) PRIMAL_PHASE_OPT void PrimalControl(uint8_t i,uint16_t input,uint16_t sample){
     Fighter *f=&GAME_SLOT(game.fighter,i);
-    uint8_t ready=Ready(f),move=255;
+    uint8_t guard=PrimalGuardState(f),ready=Ready(f)|(guard&(f->age>=63)),move=255;
     uint8_t jumping=f->state==G_SUPER&&PrimalJumpMove(sequence_move[i])&&f->lift;
     uint8_t stamp=jumping?(f->air_attack!=255?GAME_SLOT(game.reaction,i).script:0):sequence_move[i]>=6?game.normal_move[i]:0;
     uint8_t gate=PrimalNormalOwned(i)?GAME_SLOT(primal_normals,i).clock.window&&GAME_SLOT(primal_normals,i).clock.window<10:f->state==G_SUPER&&stamp&&f->age>=stamp&&f->age-stamp<9;
@@ -1544,13 +1631,23 @@ static __attribute__((noinline)) PRIMAL_PHASE_OPT void PrimalControl(uint8_t i,u
         move=!(input&(G_LEFT|G_RIGHT))?4:game.jump_dx[i]<0?24:5;
     }
     if(move==255){
+        if(guard){
+            if(f->age!=63){
+                if(f->age>=130&&f->age!=160&&
+                   (f->age==130||!(sample&0x1000)||(sample&15)))
+                    f->age=69+(f->state==G_BLOCK&&FighterIdentity(i)==1?3:0);
+                return;
+            }
+            input&=G_DOWN;
+            walk_cache[158]=(uint8_t)PrimalCurrentCenter(i);
+        }
         if(PrimalSpecialChord(input))return;
         uint8_t state=input&G_DOWN?G_CROUCH:input&(G_LEFT|G_RIGHT)?G_WALK:G_IDLE;
         uint8_t walk=input&(f->face?G_RIGHT:G_LEFT)?2:1;
         if(f->state!=state||(state==G_WALK&&sequence_move[i]!=walk)){
             State(f,state);
             if(state==G_WALK)sequence_move[i]=walk;
-            else PrimalRecenter(i,walk_cache[158]);
+            else{if(guard&&state==G_CROUCH)f->age=6;PrimalRecenter(i,walk_cache[158]);}
         }
         return;
     }
@@ -1675,7 +1772,10 @@ static __attribute__((noinline)) void SequenceFinish(uint8_t i){
     }else{
         f->lift=0;
 #ifdef PRIMAL_RAGE
+        uint8_t jump=PrimalJumpMove(sequence_move[i]);
+        uint8_t center=0;if(jump)center=PrimalCurrentCenter(i);
         State(f,sequence_move[i]>=12&&sequence_move[i]<=17?G_CROUCH:G_IDLE);
+        if(jump)PrimalRecenter(i,center);
 #else
         State(f,G_IDLE);
 #endif
@@ -2125,9 +2225,11 @@ static __attribute__((noinline)) void StepProjectiles(const uint16_t *input,uint
             --p->active;shot_wait[i]=5;
             if(p->active)v->launch=0;
         }else p->active=0;
+#ifndef PRIMAL_RAGE
         if(FighterIdentity(i)==12&&game.shot_strength[i]>=3&&game.shot_strength[i]<6){
             sequence_move[i]=79+game.shot_strength[i];State(&GAME_SLOT(game.fighter,i),G_SUPER);
         }
+#endif
 #ifdef PRIMAL_RAGE
         if(FighterIdentity(i)==3&&game.shot_strength[i]==10){
             PrimalInfoRead(i,42);
@@ -2156,8 +2258,13 @@ static __attribute__((noinline)) PRIMAL_PHASE_OPT void StepFighter(uint8_t i,uin
     if(PrimalNormalOwned(i))PrimalNormalClock(i);
     else if(primal_contact_pause[i]){primal_contact_pause[i]--;return;}
     if(f->state==G_FALL||f->state==G_DOWNED||f->state==G_RISE||f->state==G_KO){PrimalReaction(i);return;}
+    uint8_t guard=PrimalGuardState(f);
     if(Ready(f))PrimalTurn(i);
     if(!ending)PrimalControl(i,input[i],events[i]);
+    if(guard&&!PrimalGuardState(f)){
+        int8_t push=game.special_push[i];game.special_push[i]=0;
+        PrimalShift(i,(int16_t)push*10);
+    }
     int8_t dx=0;
     if(PrimalNormalOwned(i)){PrimalNormalAdvance(i);return;}
     if(f->state==G_SUPER){
@@ -2590,7 +2697,7 @@ PRIMAL_PHASE_OPT static __attribute__((noinline)) uint8_t StepPrepare(uint16_t p
         }
 #endif
 #ifdef PRIMAL_RAGE
-        if((f->state==G_HIT||f->state==G_BLOCK||f->state==G_CROUCH_BLOCK)&&f->age){uint16_t center=PrimalCurrentCenter(i);if(f->state==G_HIT)game.hit_age[i]++; /* Every PR hurt countdown is at most 47. */if(!--f->age)State(f,G_IDLE);PrimalRecenter(i,center);}
+        if((f->state==G_HIT||PrimalGuardState(f))&&f->age){uint16_t center=PrimalCurrentCenter(i);if(f->state==G_HIT)game.hit_age[i]++;if(!--f->age){if(f->state==G_HIT)State(f,G_IDLE);else f->age=160;}PrimalRecenter(i,center);}
 #else
         if((f->state==G_HIT||f->state==G_BLOCK||f->state==G_CROUCH_BLOCK)&&f->age&&!--f->age)State(f,G_IDLE);
 #endif

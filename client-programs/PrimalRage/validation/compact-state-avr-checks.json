@@ -1,0 +1,16 @@
+{
+  "passed": true,
+  "cases": 60,
+  "logical_objects": 57,
+  "compact_ranges": 9,
+  "simulation_bytes": 503,
+  "outside_state_bytes_preserved": true,
+  "c_avr_checksum_and_reset_agree": true,
+  "standard_checksum_reference": true,
+  "firmware_sha256": "c7d15f2552d79fa94f1a42243b626d2bd90e3ac81d899e6a3f7b1ff9e1d117c2",
+  "c_reference_sha256": "f348ab045cd8eda1cbc9c8f08a652ee02286c467d17346004f738edd4535852e",
+  "full_host_struct_abi_interoperability_tested": false,
+  "packaged": false,
+  "hardware_tested": false,
+  "scope": "Compare linked compact state checksums/reset with the portable C walker.\n\nThe host uses byte objects of the linked AVR sizes. Its table and walker are\nthe actual generated portable C source. Full host Game-struct ABI, live peer\ntransport, GPIO and hardware behavior are separate gates.\n"
+}

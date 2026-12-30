@@ -1,0 +1,20 @@
+{
+  "passed": true,
+  "native_jump_profiles": 21,
+  "native_jump_fields": 1230,
+  "non_jump_profiles": 1099,
+  "non_jump_fields": 61297,
+  "bank_tail_bytes_preserved": 56834,
+  "unrelated_archive_bytes_compared": 93613364,
+  "highest_spi_address_exclusive": 4192965,
+  "remaining_spi_upper_bytes": 1339,
+  "payload_sha256": "3605ef124863588f3aa6502d90cdf827f074d839c92483224dcf39aef3427948",
+  "reference_sha256": "f9b62bf222c8565aba5fc5e97642880b3ee3842ca3f98a1f86b8fc269dc6f200",
+  "source_payload_sha256": "ceedfe90e9f3dc3ab5bb01e890cefca1d5981a21210c66b327803ded8e18b86b",
+  "source_build": "build/primalrage-guard-handoff-v7-work",
+  "avr_validated": false,
+  "packaged": false,
+  "hardware_tested": false,
+  "full_gameplay_parity": false,
+  "scope": "Independently verify native jump records and retained archive preservation.\n\nDecode the boot-mapped payload, not converter journals. All non-jump profile\nfields, bank tails and unrelated archive bytes must retain their contents.\nThis is an asset check; actual AVR execution and IRQ timing are separate.\n"
+}

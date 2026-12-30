@@ -614,10 +614,18 @@ static void Poses(void){
         flip=left[i];actions[i]=GAME_SLOT(game.fighter,i).state;
 #endif
         a->width=d->width;a->height=d->height;
+#ifdef PRIMAL_RAGE
+        /* Native menu artwork is in the supplied background. Keep actor
+         * geometry empty across cached-descriptor transitions as well. */
+        if(game_menu)a->width=a->height=0;
+#endif
         a->address=(u32)d->graphics[0]|((u32)d->graphics[1]<<8)|((u32)d->graphics[2]<<16);
         if(flip)a->address+=(u16)(a->width/2)*a->height;
-        /* Slot 1 holds normal colors, or alternate colors for a mirror match. */
+#ifndef PRIMAL_RAGE
+        /* Slot 1 holds normal colors, or alternate colors for a mirror match.
+         * PR resolves its packed sprite domain in PrimalSpriteCache. */
         if(i&&game_menu!=1&&!(d->flags&128))a->address+=ALTERNATE_GRAPHICS_DELTA;
+#endif
         u16 bounds_index=d->bounds_index+(flip?((a->height+7)>>3):0);
 #ifdef PRIMAL_RAGE
         walk_vertical_flip[i]=0;
@@ -636,7 +644,13 @@ static void Poses(void){
         u16 graphics_id=(GAME_SLOT(frame_ids,i)<<1)|flip|(walk_first_actor?0x4000:0)|(walk_vertical_flip[i]?0x8000:0);
 #endif
         if(GAME_SLOT(bounds_ids,i)!=graphics_id){
-            if(a->height)Read((game_menu==1?MENU_IDLE_BOUNDS:WALK_BOUNDS_OFFSET)+(u32)bounds_index*16,bounds[2][i],(u16)a->height*2);
+            if(a->height)Read(
+#ifdef PRIMAL_RAGE
+                WALK_BOUNDS_OFFSET
+#else
+                (game_menu==1?MENU_IDLE_BOUNDS:WALK_BOUNDS_OFFSET)
+#endif
+                +(u32)bounds_index*16,bounds[2][i],(u16)a->height*2);
 #ifndef PRIMAL_RAGE
             if(walk_vertical_flip[i])for(u8 y=0;y<a->height/2;y++)for(u8 edge=0;edge<2;edge++){
                 u8 swap=bounds[2][i][y][edge];bounds[2][i][y][edge]=bounds[2][i][a->height-1-y][edge];bounds[2][i][a->height-1-y][edge]=swap;
@@ -672,7 +686,7 @@ static void Poses(void){
         if(top+(s16)a->height<=0||top>=WALK_BOTTOM){a->height=0;top=0;}
 #endif
         a->y=top;
-#if SFA2_PLAYABLE
+#if SFA2_PLAYABLE && !defined(PRIMAL_RAGE)
         #ifndef PRIMAL_RAGE
         a->y-=GAME_SLOT(game.fighter,i).lift;
 #endif

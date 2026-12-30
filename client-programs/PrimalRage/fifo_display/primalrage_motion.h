@@ -29,12 +29,12 @@ static void PrimalMotionRead(uint8_t i,SuperFrame frame,uint8_t move){
 static int16_t PrimalFrameDX(uint8_t i,SuperFrame frame,uint8_t move){
     PrimalMotionRead(i,frame,move);return primal_motion->dx;
 }
-static int16_t PrimalDelta(uint8_t i,int16_t dx){
+static __attribute__((noinline,noclone,section(".primal_pre_lut_code"))) int16_t PrimalDelta(uint8_t i,int16_t dx){
     int16_t value=GAME_SLOT(game.air,i).fraction+dx,whole=value/160,remainder=value%160;
     if(remainder<0){remainder+=160;whole--;}
     GAME_SLOT(game.air,i).fraction=remainder;return whole;
 }
-PRIMAL_PHASE_OPT static int16_t PrimalRounded(int32_t n){
+PRIMAL_PHASE_OPT static __attribute__((noinline,noclone,section(".primal_pre_lut_code"))) int16_t PrimalRounded(int32_t n){
     uint8_t negative=n<0;uint32_t magnitude=n;
     if(negative)magnitude=0UL-magnitude;
     uint16_t q=magnitude/160,r=magnitude%160;if(r>80||(r==80&&(q&1)))q++;

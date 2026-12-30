@@ -2,8 +2,8 @@
   "passed": true,
   "component_only": true,
   "packaged": false,
-  "firmware_sha256": "5a2dda92fd0b383752e34d6bb9dc3aed7ce5bc847e5bf7f6167234412edeeb3c",
-  "flash_bytes": 61408,
+  "firmware_sha256": "c7d15f2552d79fa94f1a42243b626d2bd90e3ac81d899e6a3f7b1ff9e1d117c2",
+  "flash_bytes": 61422,
   "fits_flash": true,
   "static_sram_bytes": 3841,
   "rollback_bytes": 503,
@@ -15,7 +15,7 @@
     "__EEPROM_REGION_LENGTH__",
     "__eeprom_end"
   ],
-  "word_aligned_function_symbols": 221,
+  "word_aligned_function_symbols": 224,
   "all_functions_within_16_bit_flash_addresses": true,
   "uart_conservative_cycles": 121,
   "halfline_compare_margin": 258,
@@ -23,6 +23,6 @@
   "nested_callback_exit_safe": true,
   "hardware_tested": false,
   "live_gpio_tested": false,
-  "checker_sha256": "298ba4e15a8f1268cdb033b2469d4a3b6888c32a1d0f3486acdd51bcdd38bc5f",
+  "checker_sha256": "22c085e70dcf3f9925aab687f73c6782ae515f59ed1552563c0a3fc0efc2afe5",
   "scope": "Check an unpackaged timeout controller's rollback and interrupt invariants.\n\nThis deliberately binds only the ELF/binary. An over-limit application must\nnot be packaged merely to run these checks. Live GPIO, full stack high-water,\nrenderer timing, audio and hardware remain independent release gates.\n"
 }

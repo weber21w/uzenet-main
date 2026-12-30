@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "room_rom_id": "PRAGE001",
+  "build": 5,
+  "url": "https://uzenet.us/try/?rom=PRAGE001&channel=experimental&category=games",
+  "library_selected": "Primal Rage \u2014 Development build 5 (89.7 MiB)",
+  "loaded_status": "Loaded Primal Rage \u2014 press Enter to start. Connect online for UzeNet matches.",
+  "title_menu_observed": true,
+  "browser_console_errors_or_warnings_observed": false,
+  "hardware_tested": false,
+  "scope": "Browser library selection, successful ROM download and rendered Primal Rage title/menu. Full browser gameplay and online peers were not tested here."
+}

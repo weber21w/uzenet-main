@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "source_build": "build/primalrage-native-render-domain-source-work",
+  "firmware_sha256": "c7d15f2552d79fa94f1a42243b626d2bd90e3ac81d899e6a3f7b1ff9e1d117c2",
+  "payload_sha256": "3605ef124863588f3aa6502d90cdf827f074d839c92483224dcf39aef3427948",
+  "independent_compiler_run_identical": true,
+  "runtime_source_retained": true
+}

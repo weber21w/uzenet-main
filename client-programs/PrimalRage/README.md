@@ -1,12 +1,14 @@
-Primal Rage - Development build 4
+Primal Rage - Development build 5
 
-Continuous 15,734.264 Hz scanline audio, including VSYNC. Converted existing music, effects and all 98 seekable finisher audio banks to preserve duration. Includes six distinct close Power Kicks and the walking body-position fix.
+Fresh arcade standing-jump trajectories and landing timelines for all seven fighters. Corrected jump picture/body origins and interruptible guard handoff. Preserves continuous 15,734.264 Hz audio, full supplied sprite scale, scrolling stages, finishers and embedded assets. Compact rollback covers the same 503 simulation bytes; UART ring ownership and interrupt timing are retained.
 
-Copy only PRAGE.UZE to SD. All assets are embedded using PackRom dependency=. Requires 4 MiB SPI RAM. Flash 61,408 bytes; SRAM 3,841 bytes; highest SPI address 4,192,965.
+Copy only PRAGE.UZE to SD. PackRom dependency= embeds all required data. Requires 4 MiB SPI RAM. Flash 61,422 / 61,440 bytes; static SRAM 3,841 bytes; highest SPI allocation ends at 4,192,965 / 4,194,304.
 
-Emulator: 14,720 complete fields with 262 samples each, including nine VSYNC samples; exact sync in gameplay, finisher and paired UART tests. Forced pause/resume/cancel/disconnect pass. Portable C/AVR mixer comparison covers 2,592 paths. Independent source rebuild is byte-identical.
+Emulator: 84 linked standing-jump controls match fresh native observations across 5,088 checked fields. Actual GPIO traces cover 15,201 endgame fields, 12,056 finisher fields, and two UART peers (7,911 and 8,406 fields). PWM trace checks 3,158,410 mixer samples across 12,055 complete fields: 262 samples each, including nine over VSYNC. Exact HSYNC period 1,820 AVR clocks and low pulse 136 clocks; standard VSYNC half-lines retained. Forced pause/resume/cancel/disconnect, rollback and C/AVR mixer checks pass. Independent source compilation reproduces the firmware and payload exactly.
 
-Full arcade gameplay parity remains unfinished. Guard recovery/poses, idle/RNG and other adaptations remain open. Hardware/television and physical online peers are untested.
+Experimental/WIP: full arcade gameplay parity remains unfinished. Crouch-origin jump selection is still under development, alongside the remaining post-guard movement, artwork and other fidelity gaps. Hardware/television and physical online-peer tests have not been performed.
+
+[Download](https://uzenet.us/api/roms/139/download) | [Play in the web emulator](https://uzenet.us/try/?rom=PRAGE001&channel=experimental&category=games)
 
 Build the retained runtime source with AVR GCC 7.3.0 on a POSIX host:
 

@@ -279,4 +279,5 @@ SECTIONS
   .debug_ranges   0 : { *(.debug_ranges) }
   /* DWARF Extension.  */
   .debug_macro    0 : { *(.debug_macro) }
+  /DISCARD/ : { *(.primal_net_roots) }
 }

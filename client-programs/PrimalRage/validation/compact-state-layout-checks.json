@@ -1,0 +1,131 @@
+{
+  "passed": true,
+  "original_ranges": 57,
+  "compact_ranges": 9,
+  "simulation_bytes": 503,
+  "descriptor_bytes_saved": 144,
+  "checked_groups": [
+    [
+      "game_voice",
+      "round_subsecond",
+      "game_difficulty"
+    ],
+    [
+      "primal_damage_status",
+      "primal_commands",
+      "primal_eat_target",
+      "primal_tribes",
+      "primal_cpu",
+      "primal_adaptive",
+      "primal_finish",
+      "primal_combo",
+      "primal_normals"
+    ],
+    [
+      "command_victim_pose",
+      "command_throw_profile"
+    ],
+    [
+      "presentation_pose",
+      "presentation_wait",
+      "shot_super",
+      "game_meter_event",
+      "ko_divider",
+      "command_motion",
+      "presentation_cursor",
+      "sequence_age_high",
+      "teleport_step",
+      "game_seconds",
+      "ko_slow",
+      "game_meter_flash",
+      "game_super_ko",
+      "super_motion",
+      "game_display_wins",
+      "presentation_mask",
+      "round_timeout",
+      "primal_replay",
+      "game_opponent",
+      "select_first",
+      "game_player",
+      "game_select_slot",
+      "game_title_choice",
+      "presentation_mode",
+      "game_prefight",
+      "game_gui_sound",
+      "pause_owner",
+      "game_menu",
+      "game_campaign",
+      "game_pause",
+      "sequence_air_bias",
+      "hurt_voice_next"
+    ],
+    [
+      "game_mode",
+      "super_frame"
+    ],
+    [
+      "primal_contact_pause",
+      "sequence_action",
+      "super_combat",
+      "game_sfx"
+    ],
+    [
+      "sequence_move"
+    ],
+    [
+      "shot_y",
+      "shot_wait",
+      "shot_released"
+    ],
+    [
+      "game"
+    ]
+  ],
+  "ranges": [
+    [
+      303,
+      4
+    ],
+    [
+      316,
+      191
+    ],
+    [
+      1025,
+      4
+    ],
+    [
+      1620,
+      67
+    ],
+    [
+      1689,
+      11
+    ],
+    [
+      1702,
+      72
+    ],
+    [
+      1687,
+      2
+    ],
+    [
+      1774,
+      7
+    ],
+    [
+      1799,
+      145
+    ]
+  ],
+  "layout_verified_after_link": true,
+  "discarded_retention_table": true,
+  "host_logical_object_order_emitted": true,
+  "full_host_struct_abi_interoperability_tested": false,
+  "firmware_sha256": "c7d15f2552d79fa94f1a42243b626d2bd90e3ac81d899e6a3f7b1ff9e1d117c2",
+  "runtime_roundtrip_validated": false,
+  "irq_validated": false,
+  "hardware_tested": false,
+  "scope": "Coalesce adjacent simulation ranges without adding/removing state bytes.\n\nThe AVR layout is checked after linking, including every original object.\nHost C keeps the same logical byte order using individual portable objects.\nNo UART rings, interrupt code, gameplay state, or snapshot size is changed.\n"
+}
