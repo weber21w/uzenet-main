@@ -86,10 +86,13 @@ Short 3-byte header (`0xA6`, implicitly `NO_CRC`, `seq=0`, replies mirror `0xA6`
 - **`UMX1` Bridge (callback-backed, `COPROC_CAP_UMX_BRIDGE`)**: `UMX_IO` (`0x60`) → `RSP_UMX_IO` (`0xE0`) — `POLL`/`OPEN`/`CLOSE`/`RESET`/`SEND`/`START`/`STOP` (`START` takes 42 B `coproc_umx_start_t`) with raw binary payloads up to `256 B` while standalone `AT+COPROC` fences AT text writes (backed by a lazy 4-slot event FIFO, `0 B` idle; verified live in headless `cuzebox-ex` ↔ `server/umx_helper.py` → `PASS 0x7F` at frame 91, incl. `borrow_net` and binary `0x00` byte echo).
 
 ## AVR Client & Verification
-- Header-only zero-heap ATmega644 helper: `client/un_coproc_avr.h` (streaming `0xA5`/`0xA6` TX/RX, `NO_CRC`, optional `UCP_AVR_CRC8_FAST=1` 256 B `PROGMEM` CRC-8 LUT, `RLE`/`DIRTY_XOR`/`BTC4` decoders, `895k`/`1.79M`/`3.58M` baud helpers, open-drain `PA7` pulse, constant-cycle `RXC0` poll, `MMIO_LOG` + compact `{off, val}` mixer dispatchers).
+- Header-only zero-heap ATmega644 helper: `client/un_coproc_avr.h` (streaming `0xA5`/`0xA6` TX/RX, `NO_CRC`, optional `UCP_AVR_CRC8_FAST=1` 256 B `PROGMEM` CRC-8 LUT, `RLE`/`RUN4`/`DIRTY_XOR`/`BTC4` decoders, `895k`/`1.79M`/`3.58M` baud helpers, open-drain `PA7` pulse, constant-cycle `RXC0` poll, `MMIO_LOG` + compact `{off, val}` mixer dispatchers).
 - Tests:
   - `tests/test_coproc.c` (21 suites: core, `0xA6` short frames, VM/fibers, 6502/Z80/68000/SM83/`DAA`, pager, bank mapper, `MMIO_LOG` + compact drain, planar tile blit, `DIRTY_XOR`/`BTC4`, Deflate stored/fixed/dynamic Huffman, RGB332 blend/rotozoom, extended Z80 `IX`/`IY+d`/`DDCB`/`ED` opcodes, packed 2bpp GUI FB, and `COPROC_CMD_UMX_IO` bridge).
   - `tests/test_coproc_client.c` (7 end-to-end `un_coproc_avr.h` ↔ `uzenet_coproc.c` loopback tests, incl. `0xA6`, compact `MMIO_LOG`, and `UCP_AVR_CRC8_FAST=1` LUT equivalence).
+  - `tests/test_coproc_mesh.c` (flat and Z triangles against a per-pixel reference in every FB format, `COPROC_FB_OP_MESH` against `XFORM_PROJECT`, and its quads against triangle pairs).
+  - `tests/test_coproc_run4.c` (`RUN4`/`DIRTY_RUN4` through every readback command, decoded with the AVR client code, against `RAW`).
+  - `tests/avr_run4_smoke.c` (`cuzebox-ex --headless` ROM: 400 random lines through `client/un_run4_avr.h` into SPI RAM and back, `PASS` at SRAM `0x0500`).
   - `tests/avr_coproc_probe.c` (`2,420 B` default / `2,750 B` w/ `PROGMEM` CRC-8 LUT, `768 B` BSS).
   - `tests/avr_coproc_smoke.c` (`6,512 B` text / `100 B` data / `399 B` bss, 14-stage live `cuzebox-ex --headless` ROM verifying `AT+COPROC`, `PING`, `DIRTY_XOR`, `1.79M`/`3.58M` `UBRR0=0` UART, `PA7` `TX_ARM` + `IRQ_OUT`, `SM83` + `MMIO_LOG`, `FB_TILE_BLIT` + `BTC4`, simulated latency via `Timer1`, `0xA6` short frames + compact 2 B `MMIO_LOG`, and clean `EXIT` → `PASS 0xFF 0x3F`).
 

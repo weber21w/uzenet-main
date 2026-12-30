@@ -127,6 +127,12 @@ print(run(OUT/'test_scores').strip())
 run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/uzenet_coproc.c','src/uzenet_coproc_cpu.c',
     'tests/test_coproc.c','-o',OUT/'test_coproc')
 print(run(OUT/'test_coproc').strip())
+run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/uzenet_coproc.c','src/uzenet_coproc_cpu.c',
+    'tests/test_coproc_mesh.c','-o',OUT/'test_coproc_mesh')
+print(run(OUT/'test_coproc_mesh').strip())
+run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/uzenet_coproc.c','src/uzenet_coproc_cpu.c',
+    'tests/test_coproc_run4.c','-o',OUT/'test_coproc_run4')
+print(run(OUT/'test_coproc_run4').strip())
 print('vmcc: ' + run(sys.executable, ROOT/'tools/vmcc/tests/run_tests.py').strip().splitlines()[-1])
 run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/uzenet_coproc.c','src/uzenet_coproc_cpu.c',
     'tests/test_coproc_client.c','-o',OUT/'test_coproc_client')
@@ -137,6 +143,9 @@ print(run('avr-size',OUT/'avr_coproc_probe.elf').strip())
 run('avr-gcc','-std=c99','-mmcu=atmega644','-Os','-Wall','-Wextra','-Werror','-flto','-ffunction-sections','-fdata-sections',
     '-Wl,--gc-sections','tests/avr_coproc_smoke.c','-o',OUT/'avr_coproc_smoke.elf')
 print(run('avr-size',OUT/'avr_coproc_smoke.elf').strip())
+run('avr-gcc','-std=c99','-mmcu=atmega644','-Os','-Wall','-Wextra','-Werror','-flto','-ffunction-sections','-fdata-sections',
+    '-Wl,--gc-sections','tests/avr_run4_smoke.c','-o',OUT/'avr_run4_smoke.elf')
+print(run('avr-size',OUT/'avr_run4_smoke.elf').strip())
 print('PASS: coprocessor AVR client helpers & smoke ROM compile for ATmega644')
 
 run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/un_relay.c','src/un_client.c',

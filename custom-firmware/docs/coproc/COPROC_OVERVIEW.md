@@ -17,7 +17,7 @@ The **UzeNet Coprocessor (`CONFIG_UN_COPROC`)** turns the UzeNet ESP8266 (or ESP
 | Guide | Topics Covered |
 |---|---|
 | **[Overview & Transport](COPROC_OVERVIEW.md)** *(this page)* | Entry/exit, baud rates, `0xA5`/`0xA6` framing, PA7 mux, Arena slots, `EXEC_CHAIN`, `un_coproc_avr.h` client |
-| **[2D/3D Graphics & 2.5D Portal Renderer](COPROC_GRAPHICS.md)** | `FB_CONFIG` (`1bpp`/`2bpp`/`4bpp`/`8bpp`/`HAM4`), 34 `FB_OP_*` primitives, Tilemaps, TMS9918A/STIC, `PORTAL_RENDER`, readback packing |
+| **[2D/3D Graphics & 2.5D Portal Renderer](COPROC_GRAPHICS.md)** | `FB_CONFIG` (`1bpp`/`2bpp`/`4bpp`/`8bpp`/`HAM4`), 35 `FB_OP_*` primitives, Tilemaps, TMS9918A/STIC, `PORTAL_RENDER`, readback packing |
 | **[3D Math, Physics, AI & Compression](COPROC_COMPUTE.md)** | `WALK_TREE`, `XFORM_PROJECT`, `SORT_INDEX`, `RAY_BATCH`, `COLLIDE_BATCH`, `MATH_BATCH`, `PHYS_BATCH`, A*, Flow Field, FOV, ProcGen, Lightmap, Hash/TRNG, LZ4/Inflate/RLE |
 | **[32-Voice APU, Spatial SFX & Voice Chat](COPROC_AUDIO.md)** | 32-voice APU (12 sources incl. SNES BRR4, SID, OPL2, ADPCM), ADSR/Filter/Echo, Pin/DAC, UMX1 Radio, UZMOD, MMIO Bind, Voice Chat & Phone GW |
 | **[16-Bit VM, Fibers & `vmcc` C Compiler](COPROC_VM.md)** | `VM_CONFIG`/`VM_STEP`, cooperative fibers, v1 ISA & syscalls, `vmcc.py` Tiny-C compiler, UNOS `.UAP` apps |
