@@ -1,7 +1,6 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-void RigDiagnosticLine(const char *line){(void)line;}
 #include "../network.c"
 RigResult rig_result;
 #ifdef RIG_BENCH_GAME
@@ -58,7 +57,30 @@ int16_t EspUartGet(void){
  }
  frames++;return -1;
 }
+/* UzeNet binary mode: frames in, frames out, with AT events in between. */
+static uint8_t binary_on,binary_mode,binary_frame[32],binary_used,binary_bad_crc;
+static void queue_bytes(const uint8_t *p,unsigned n){assert(rx_len+n<sizeof rx_data);memcpy(rx_data+rx_len,p,n);rx_len+=n;}
+static uint8_t slow_crc(const uint8_t *p,unsigned n){uint8_t c=0;while(n--)for(uint8_t i=0,b=*p++;i<8;i++,b>>=1)c=(uint8_t)((c>>1)^(((c^b)&1)?0x8c:0));return c;}
+static void frame_reply(uint8_t opcode,const uint8_t *p,uint8_t n){
+ uint8_t f[40]={0xa5,opcode,1,0,n,0};memcpy(f+6,p,n);f[6+n]=slow_crc(f,6u+n)^binary_bad_crc;binary_bad_crc=0;queue_bytes(f,7u+n);
+}
+static uint8_t binary_byte(uint8_t c){
+ if(!binary_on||payload||host_baud!=esp_baud||(!binary_used&&c!=0xa5))return 0;
+ assert(binary_used<sizeof binary_frame);binary_frame[binary_used++]=c;
+ if(binary_used<7||binary_used<7u+binary_frame[4])return 1;
+ uint8_t *f=binary_frame,n=f[4];binary_used=0;assert(!f[3]&&!f[5]&&c==slow_crc(f,6u+n));
+ if(f[1]==1){assert(!binary_mode&&n==8);binary_mode=1;uint8_t pong[20]={0xa5,0xa5};frame_reply(0x81,pong,20);}
+ else if(f[1]==0xff){assert(!n);if(binary_mode){binary_mode=0;frame_reply(0x82,f,0);}}
+ else{
+  assert(binary_mode);
+  if(f[1]==0x59){uint8_t r[28]={f[6],11,1};for(uint8_t i=4;i<28;i++)r[i]=(uint8_t)(0xa5+i);queue("0,CON");frame_reply(0xd9,r,28);queue("NECT\r\n");}
+  else if(f[1]==0x5a){uint8_t r[2]={f[6],0};frame_reply(0xda,r,2);}
+  else frame_reply(0xfe,f,4);
+ }
+ return 1;
+}
 static void out(uint8_t c){
+ if(binary_byte(c))return;
  if(payload){assert(wire_len<sizeof(wire));wire[wire_len++]=(char)c;if(!--payload){if(reuse_on_send==2){queue("0,CLOSED\r\n0,CONNECT\r\n");reuse_on_send=0;}else if(reuse_on_send)reuse_on_send++;queue("\r\nSEND OK\r\n");}return;}
  if(c=='\r')return;
  if(c!='\n'){assert(command_len<sizeof(command)-1);command[command_len++]=(char)c;return;}
@@ -145,6 +167,19 @@ int main(void){
  reject_baud=quiet_baud=0;
  uint16_t before_failures=rig_net_poll_failures;fail_poll=1;assert(RigOnline());RigNetwork();assert(RigOnline());RigNetwork();assert(RigOnline());RigNetwork();assert(!RigOnline()&&!rig_ip[0]);assert(rig_net_poll_failures==before_failures+3);
  fail_poll=0;assert(RigConnect());strcpy(response,"WIFI DISCONNECT");line_received();assert(!RigOnline()&&!rig_ip[0]);
+ /* Stock firmware: the open frame fails and AT still works afterwards. */
+ assert(RigConnect());assert(!RigBinaryOpen());verify_attempts=3;assert(at_P(PSTR("AT"),60));
+ /* UzeNet firmware: page read keeps a CONNECT split around the frame. */
+ binary_on=1;assert(RigBinaryOpen()&&binary_mode);
+ uint8_t page=3,r28[28],generation=link_generation[0];
+ assert(RigBinary(0x59,&page,1,r28,28)&&r28[0]==3&&r28[2]==1&&r28[4]==0xa9&&r28[27]==0xc0);
+ binary_bad_crc=1;assert(!RigBinary(0x59,&page,1,r28,28));
+ assert(RigBinary(0x59,&page,1,r28,28));
+ uint8_t set[12]={15,0,23,0,0,0,10,0,9,0,20,0};assert(RigBinary(0x5a,set,12,r28,2)&&r28[0]==15&&!r28[1]);
+ assert(!RigBinary(0x33,set,4,r28,2));
+ RigBinaryClose();assert(!binary_mode);assert(at_P(PSTR("AT"),60));
+ assert(link_generation[0]==(uint8_t)(generation+3)&&!response_used);binary_on=0;
+ puts("PASS: binary commands, CRC, error replies, stock-firmware fallback and split AT events");
  wire_len=0;client=0;rig_result.running=1;rig_result.job=RIG_TEST_BULK;
  unsigned old_closed=closed;RigReply(202,"queued");assert(client==-1&&bulk_link==0&&closed==old_closed);
  rig_result.running=0;

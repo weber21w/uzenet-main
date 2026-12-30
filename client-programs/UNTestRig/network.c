@@ -45,7 +45,6 @@ uint8_t RigSetWifi(const uint8_t *data,uint8_t length){
  SpiRamWriteFrom(1,0xc000,(void*)data,length);wifi_saved=1;return 1;
 }
 static void line_received(void){
- RigDiagnosticLine(response);
  if(response[0]>='0'&&response[0]<='4'&&response[1]==','){
   uint8_t id=response[0]-'0',bit=(uint8_t)(1u<<id);
   if(!strcmp_P(response+2,PSTR("CONNECT"))){link_generation[id]++;closed_links&=(uint8_t)~bit;}
@@ -107,6 +106,52 @@ static uint8_t at_P(PGM_P command,uint16_t timeout){
  drain_events();EspUartWrite_P(command);EspUartWrite_P(PSTR("\r\n"));return reply(timeout,0);
 }
 uint8_t RigAtFlash(const char *command,uint16_t timeout){return at_P(command,timeout);}
+/* Binary command frames: A5, opcode, sequence, flags, 16-bit length, payload,
+ * CRC-8 (reflected 0x8C). A reply's opcode is the request's with bit 7 set. */
+static uint8_t crc8(uint8_t crc,uint8_t b){
+ crc^=b;for(uint8_t i=0;i<8;i++)crc=crc&1?(crc>>1)^0x8c:crc>>1;return crc;
+}
+static void binary_send(uint8_t opcode,const uint8_t *data,uint8_t n){
+ const uint8_t head[6]={0xa5,opcode,1,0,n,0};uint8_t crc=0;
+ for(uint8_t i=0;i<6;i++){EspUartPut(head[i]);crc=crc8(crc,head[i]);}
+ while(n--){EspUartPut(*data);crc=crc8(crc,*data++);}
+ EspUartPut(crc);
+}
+/* AT events may still arrive between frames; keep feeding them to the parser. */
+static uint8_t binary_reply(uint8_t opcode,uint8_t *out,uint8_t size,uint16_t frames){
+ uint8_t head[6],at=0,crc=0;uint16_t start=RigFrames();
+ while((uint16_t)(RigFrames()-start)<frames){
+  int16_t c=EspUartGet();if(c<0)continue;
+  uint8_t b=(uint8_t)c;
+  if(!at&&b!=0xa5){(void)line_byte(b);continue;}
+  if(at<6){
+   head[at++]=b;crc=crc8(crc,b);
+   if(at==6&&(head[5]||head[4]>128||(head[3]&4)))at=crc=0;
+   continue;
+  }
+  if(at<6+head[4]){if(at-6<size)out[at-6]=b;at++;crc=crc8(crc,b);continue;}
+  if(b==crc){
+   if(head[1]==opcode)return head[4]>=size;
+   if(head[1]==0xfe)return 0;
+  }
+  at=crc=0;
+ }
+ return 0;
+}
+void RigBinaryClose(void){
+ binary_send(0xff,0,0);(void)binary_reply(0x82,0,0,15);
+}
+uint8_t RigBinaryOpen(void){
+ /* Default speed, 1 KiB working memory, borrowing network memory if idle. */
+ static const uint8_t setup[8]={0,0,0,0,0,4,5,0};
+ drain_events();binary_send(1,setup,8);
+ if(binary_reply(0x81,0,0,30))return 1;
+ /* Stock firmware took the frame as text, or the reply was lost: leave AT usable. */
+ RigBinaryClose();EspUartWrite_P(PSTR("\r\n"));(void)reply(15,0);return 0;
+}
+uint8_t RigBinary(uint8_t opcode,const uint8_t *data,uint8_t n,uint8_t *out,uint8_t size){
+ binary_send(opcode,data,n);return binary_reply(opcode|0x80,out,size,30);
+}
 static void quoted(char **out,const uint8_t *s,uint8_t length){
  *(*out)++='"';
  while(length--){uint8_t c=*s++;if(c=='"'||c=='\\'||c==',')*(*out)++='\\';*(*out)++=(char)c;}

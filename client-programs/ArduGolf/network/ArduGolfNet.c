@@ -1,5 +1,5 @@
 /* Uzenet UART-v4 reliable OOB adapter for ArduGolf:
- * - Binary PA7 entry (9600 bps with cold-boot retries and 115200 fallback)
+ * - Binary PA7 entry (always 9600 bps, with cold-boot retries)
  * - Live UN_SET_BAUD(149148, max_batch=12) with 5-byte 115200 bps fallback
  * - PD1 idle-high TX guard before disabling USART0
  * - Warm UM_CANCEL session reuse across matches
@@ -51,7 +51,6 @@ enum {
 };
 
 #define AG_F_UART_ON      0x01u
-#define AG_F_ENTRY_115200 0x02u
 #define AG_F_NO_STATUS    0x04u
 #define AG_F_WANT_STATUS  0x08u
 #define AG_F_HAS_STATUS   0x10u
@@ -416,11 +415,8 @@ static void accept(uint8_t n) {
 }
 static void retry_cold_entry(uint16_t time, uint8_t baud_mismatch) {
     net.entry_tries++;
-    if(baud_mismatch) {
-        net.flags ^= AG_F_ENTRY_115200;
-        esp_reset();
-    }
-    net.ubrr=(net.flags & AG_F_ENTRY_115200) ? AG_UBRR_115200 : AG_UBRR_9600;
+    if(baud_mismatch) esp_reset(); /* The module always boots at 9600. */
+    net.ubrr=AG_UBRR_9600;
     uart_cfg(net.ubrr,0u);
     um_start(&net.serial,time,13u,3u);
     net.last_sphase=net.serial.phase;
@@ -441,7 +437,7 @@ void ag_net_poll(void) {
     flow(); um_poll(&net.serial,time,16);
     if(net.phase==AG_NET_ENTER && !(net.flags & AG_F_UART_ON) &&
        net.serial.phase>=UM_LOW_ACK && net.serial.phase<=UM_READY) {
-        uart_cfg((net.flags & AG_F_ENTRY_115200) ? AG_UBRR_115200 : AG_UBRR_9600,1u);
+        uart_cfg(AG_UBRR_9600,1u);
     }
 #ifdef AG_COPROC_BUILD
     /* At 894,886 bps (11.2 us/byte), poll UCSR0A directly while PA7 is LOW

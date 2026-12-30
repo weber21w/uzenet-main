@@ -169,7 +169,7 @@ cc -std=gnu99 -Wall -Wextra -Werror \
 rm -f tests/uzenet_assoc_host_test
 
 cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -Itests/fake -I. -ffunction-sections -Wl,--gc-sections input_pad.c \
- tests/firmware_identity_test.c esp_at_cmd.c ip_address.c uzenet_config.c -Wl,--gc-sections -o tests/firmware_identity_test
+ tests/firmware_identity_test.c esp_at_cmd.c esp_coproc_ctl.c ip_address.c uzenet_config.c -Wl,--gc-sections -o tests/firmware_identity_test
 ./tests/firmware_identity_test
 rm -f tests/firmware_identity_test
 

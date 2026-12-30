@@ -177,8 +177,28 @@ static void test_v4_baud_status_and_reuse(void){
     assert(ag_net_status_text()!=0 && strcmp(ag_net_status_text(),"PEER LEFT")==0);
     um_session_reusable=0; net_saved_ubrr=0; rx_reset();
 }
+/* Every cold entry attempt uses 9600, whatever made the last one fail. */
+static void test_entry_only_9600(void){
+    for(uint8_t cause=0;cause<3;++cause){
+        um_session_reusable=0; net_saved_ubrr=0; rx_reset(); uart_rx_faults=0;
+        ag_net_begin(0xabcdef01);
+        for(uint8_t tries=0;tries<=5;++tries){
+            assert(ag_net_phase()==AG_NET_ENTER && net.entry_tries==tries);
+            assert(net.ubrr==AG_UBRR_9600 && UBRR0H==1 && UBRR0L==116 && UCSR0B==0);
+            net.serial.phase=UM_LOW_ACK; net.serial.since=now(); ag_net_poll();
+            assert(UBRR0H==1 && UBRR0L==116);
+            if(cause==0) uart_rx_faults=1;
+            else { net.last_sphase=cause==1?UM_ENTRY:UM_LOW_ACK; net.serial.phase=UM_FAULT; }
+            ag_net_poll();
+        }
+        assert(ag_net_phase()==AG_NET_ERROR && ag_net_error()==21);
+        uart_rx_faults=0;
+    }
+    um_session_reusable=0; net_saved_ubrr=0; rx_reset();
+}
 int main(void){
     test_v4_baud_status_and_reuse();
+    test_entry_only_9600();
     uint8_t packet[17]={1,2,2,0,4};
     const uint8_t ok[]={UM_REPLY,1,UM_OK};
     for(uint8_t seat=0;seat<2;++seat){
@@ -253,7 +273,7 @@ int main(void){
             for(uint8_t i=0;i<2;++i)ag_match_next(&players[i]);
         }
     }
-    puts("PASS Uzenet v4: 9600->149148 baud, 115200 fallback, PD1 guard, UM_STATUS_TEXT v2, UE_NOT_READY retry, warm UM_CANCEL reuse");
+    puts("PASS Uzenet v4: 9600-only entry and retries, 9600->149148 baud with 115200 step-down, PD1 guard, UM_STATUS_TEXT v2, UE_NOT_READY retry, warm UM_CANCEL reuse");
     puts("PASS Uzenet transport: both seats, delivery ACK, chunk bounds, wrong tags, retry ownership, timeout and UART faults");
     puts("PASS alternating shots on 18/2/18 holes, canonical settlement, ACK turn handoff, rotated starters and result fences");
 }

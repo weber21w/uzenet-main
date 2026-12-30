@@ -143,9 +143,12 @@ TimerHandle_t __wrap_xTimerCreate(const char *const name,const TickType_t period
 void __real_at_nvm_restore(void);
 /* Preserve UzeNet's separate "uzenet"/"link" record across AT+RESTORE.
  * Stock Wi-Fi, baud, SAVETRANSLINK, and all other NVS keys are wiped as
- * stock ESP-AT expects. Static storage avoids growing the AT task stack. */
+ * stock ESP-AT expects. Static storage avoids growing the AT task stack.
+ * un_restoring makes the restart that follows come up at 115200 (un_crash.inc). */
 static UnLinkRecord un_link_restore_buf;
+static uint8_t un_restoring;
 void __wrap_at_nvm_restore(void){
+    un_restoring=1u;
     bool had=un_link_nvs_load(&un_link_restore_buf);
     __real_at_nvm_restore();
     if(!had)return;

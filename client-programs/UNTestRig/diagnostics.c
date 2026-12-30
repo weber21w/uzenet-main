@@ -10,23 +10,18 @@
 #define RIG_DIAG_PAGES 5
 #endif
 static uint8_t pages[24*RIG_DIAG_PAGES],valid;
-static int8_t hex(uint8_t c){
- if(c>='0'&&c<='9')return c-'0';
- if(c>='a'&&c<='f')return c-'a'+10;
- return -1;
-}
-void RigDiagnosticLine(const char *line){
- if(strncmp_P(line,PSTR("+UNDIAG:"),8)||line[8]<'0'||line[8]>='0'+RIG_DIAG_PAGES||line[9]!=','||strlen(line)!=58)return;
- uint8_t page=line[8]-'0',decoded[24];
- for(uint8_t i=0;i<24;i++){
-  int8_t a=hex(line[10+2*i]),b=hex(line[11+2*i]);if(a<0||b<0)return;
-  decoded[i]=(uint8_t)(a*16+b);
- }
- memcpy(pages+24*page,decoded,24);valid|=1<<page;
-}
+/* COPROC_CMD_DIAG returns page, page count, valid, 0, then 24 data bytes. */
 uint8_t RigReadDiagnostics(void){
  valid=0;memset(pages,0,sizeof pages);
- return RigAt("AT+UNDIAG?",60)&&(valid&15)==15;
+ if(!RigBinaryOpen())return 0;
+ for(uint8_t page=0;page<RIG_DIAG_PAGES;page++)for(uint8_t attempt=0;attempt<2;attempt++){
+  uint8_t r[28];
+  if(!RigBinary(0x59,&page,1,r,sizeof r)||r[0]!=page)continue;
+  if(r[2]){memcpy(pages+24*page,r+4,24);valid|=1<<page;}
+  break;
+ }
+ RigBinaryClose();
+ return (valid&15)==15;
 }
 uint16_t RigDiagnosticsJson(char *out,uint16_t capacity){
  static const char digits[] PROGMEM="0123456789abcdef";

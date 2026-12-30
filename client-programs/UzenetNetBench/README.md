@@ -93,10 +93,10 @@ with `--build ABSOLUTE_BUILD_DIRECTORY` verifies the current image, EEPROM and
 fuses before writing only the new diagnostic with the pinned original
 bootloader. The original Radio recovery session remains intact.
 
-The installed trace ROM relays numeric UNDIAG pages before/after each test.
+The installed trace ROM relays numeric diagnostic pages before/after each test.
 Those pages can describe a **previous boot**: identify their magic, build and
 boot counter before attributing values to the current transfer. The installed
-loss-counting revision also relays read-only UNSSL/network and CIFSR address
+loss-counting revision also relays read-only TLS timing and CIFSR address
 output, with chunk CRCs and completeness/truncation checks. It retries startup
 connection errors while DHCP finishes. Exact installed sources remain archived.
 The close-snapshot revision labels diagnostics by `sample`:0 before transfer,

@@ -7,7 +7,7 @@
 They are retained unmodified. GPL-3.0-or-later is included as `COPYING`.
 
 `ArduGolfNet.c` implements the current Uzenet UART-v4 reliable OOB carrier:
-- Binary PA7 entry at 9600 bps (with cold-boot retries and 115200 fallback)
+- Binary PA7 entry at 9600 bps only (with cold-boot retries)
 - Live `UN_SET_BAUD(149148, max_batch=12)` with automatic 5-byte 115200 fallback
 - `PD1` idle-high TX guard before disabling USART0
 - Warm `UM_CANCEL` session reuse across matches

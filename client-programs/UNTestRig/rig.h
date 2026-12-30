@@ -225,7 +225,6 @@ uint8_t RigSetWifi(const uint8_t *data,uint8_t length);
 uint8_t *RigWorkspace(void);
 uint16_t RigStatus(char *out,uint16_t capacity);
 uint16_t RigDiagnosticsJson(char *out,uint16_t capacity);
-void RigDiagnosticLine(const char *line);
 uint32_t RigCrc(uint32_t crc,const uint8_t *data,uint16_t count);
 /* Hardware adapter: offsets always refer to the existing fixed-size file. */
 uint16_t RigFrames(void);

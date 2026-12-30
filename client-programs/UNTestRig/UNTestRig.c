@@ -122,10 +122,12 @@ void __attribute__((noinline)) RigRunTest(void){
  }else if(job==RIG_TEST_DIAGNOSTICS){
   if(!RigReadDiagnostics())rig_result.errors++;
  }else if(job==RIG_SET_FAULTS){
-  char command[80];uint8_t *p=rig_fault_settings;
-  uint32_t seed=(uint32_t)p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24);
-  snprintf_P(command,sizeof command,PSTR("AT+UNFAULT=%lu,%u,%u,%u"),(unsigned long)seed,(uint16_t)p[4]|((uint16_t)p[5]<<8),p[6],(uint16_t)p[7]|((uint16_t)p[8]<<8));
-  if(!RigAt(command,60))rig_result.errors++;
+  /* COPROC_CMD_SYS_CTL, COPROC_SYS_FAULT_SET: seed, every, mask, 0, delay. */
+  const uint8_t *p=rig_fault_settings;
+  const uint8_t set[12]={15,0,p[0],p[1],p[2],p[3],p[4],p[5],p[6],0,p[7],p[8]};
+  uint8_t r[2];
+  if(!RigBinaryOpen())rig_result.errors++;
+  else{if(!RigBinary(0x5a,set,sizeof set,r,2)||r[0]!=15||r[1])rig_result.errors++;RigBinaryClose();}
  }else if(RIG_UART_JOB(job)){
   /* Stop accepting HTTP while binary mode owns the UART. Otherwise PC polling
    * can fill the firmware's deferred AT-event queue during a long test. */

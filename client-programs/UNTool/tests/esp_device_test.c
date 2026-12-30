@@ -29,13 +29,13 @@ u8 UzenetConfigHostValid(const char* host){return host && !strcmp(host,"uzenet.u
 u8 EspAtEnsureCommandMode(void){return at_ok;}
 u8 EspAtFirmwareCurrent(void){return firmware_ok;}
 u8 EspAtWifiConnected(void){return wifi_ok;}
+u8 EspCoprocClock(char t[6]){t[0]=0;if(clock_ok==1)strcpy(t,"12:34");return clock_ok<2;}
 u8 EspAtRunRaw(const char* cmd,u16 timeout,EspAtResult* r){
     (void)timeout;commands++;memset(r,0,sizeof(*r));
     assert(!strstr(cmd,"SYSFLASH") && !strstr(cmd,"UART_DEF") && !strstr(cmd,"SAVETRANSLINK"));
     if(!strcmp(cmd,"AT+SYSSTORE=0")){store_mode=0;writes++;return 1;}
     if(!strcmp(cmd,"AT+SYSSTORE=1")){if(!restore_ok)return 0;store_mode=1;return 1;}
     if(!strcmp(cmd,"AT+CIPCLOSE")){sending=0;return 1;}
-    if(!strcmp(cmd,"AT+CIPSNTPTIME?")){if(clock_ok)strcpy(r->ntp_time,"12:34");return 1;}
     if(strstr(cmd,"AT+CIPDOMAIN=")){r->dns_valid=dns_ok&&!dns_empty;return dns_ok;}
     if(!strcmp(cmd,"AT+CIPSTATUS")){r->tcp_connected=2;r->ssl_link=mode==3;return 1;}
     assert(store_mode==0); /* No SSL or socket configuration may be persisted. */
@@ -109,6 +109,7 @@ int main(void){
     reset();tcp_empty=1;EspDeviceDiagnostics("uzenet.us");assert(shown("runtime TCP 34567 not verified")&&!tls_attempts);
     reset();tls_empty=1;assert(probe()==ESP_DEVICE_TLS);
     reset();clock_ok=0;EspDeviceDiagnostics("uzenet.us");assert(shown("not synchronized"));
+    reset();clock_ok=2;EspDeviceDiagnostics("uzenet.us");assert(shown("Clock: query failed"));
     reset();tcp_ok=0;EspDeviceDiagnostics("uzenet.us");assert(shown("runtime TCP 34567 not verified") && !tls_attempts);
     reset();enroll_ok=0;EspDeviceDiagnostics("uzenet.us");assert(shown("certificate accepted") && tls_attempts==1);
     reset();tls_ok=0;EspDeviceDiagnostics("uzenet.us");assert(shown("TCP passed; runtime TLS not established"));

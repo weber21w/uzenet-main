@@ -72,7 +72,8 @@ jobs:
   build-and-publish:
     needs: detect
     if: needs.detect.outputs.has_targets == 'true'
-    runs-on: ubuntu-22.04
+    # The AVR-GCC 16.1 build needs glibc 2.36; Ubuntu 22.04 has 2.35.
+    runs-on: ${{ matrix.program == 'FrogFeast' && 'ubuntu-24.04' || 'ubuntu-22.04' }}
     timeout-minutes: 20
     permissions:
       contents: write
@@ -86,23 +87,34 @@ jobs:
         with:
           persist-credentials: false
       - name: Install AVR and host build tools
+        env:
+          PIP_BREAK_SYSTEM_PACKAGES: '1' # Ubuntu 24.04 otherwise refuses pip installs.
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends build-essential gcc-avr binutils-avr avr-libc python3 python3-pip curl
           python3 -m pip install --quiet 'pillow>=9.1'
-      - name: Install pinned AVR-GCC 7.3 when required by manifest
+      - name: Install pinned AVR-GCC when required by manifest
         run: |
           set -euo pipefail
           tc=$(python3 client-programs/ci_build_uze.py toolchain --name "${{ matrix.program }}")
-          if [[ "$tc" == "avr-gcc-7.3" ]]; then
-            curl --fail --location --retry 3 \
-              https://downloads.arduino.cc/tools/avr-gcc-7.3.0-atmel3.6.1-arduino7-x86_64-pc-linux-gnu.tar.bz2 \
-              -o "$RUNNER_TEMP/avr.tar.bz2"
-            echo "bd8c37f6952a2130ac9ee32c53f6a660feb79bee8353c8e289eb60fdcefed91e  $RUNNER_TEMP/avr.tar.bz2" | sha256sum --check
-            mkdir -p "$RUNNER_TEMP/avr"
-            tar -xjf "$RUNNER_TEMP/avr.tar.bz2" --strip-components=1 -C "$RUNNER_TEMP/avr"
-            echo "$RUNNER_TEMP/avr/bin" >> "$GITHUB_PATH"
-          fi
+          case "$tc" in
+            system)
+              exit 0 ;;
+            avr-gcc-7.3)
+              url=https://downloads.arduino.cc/tools/avr-gcc-7.3.0-atmel3.6.1-arduino7-x86_64-pc-linux-gnu.tar.bz2
+              sha=bd8c37f6952a2130ac9ee32c53f6a660feb79bee8353c8e289eb60fdcefed91e ;;
+            avr-gcc-16.1)
+              url=https://github.com/ZakKemble/avr-gcc-build/releases/download/v16.1.0-1/avr-gcc-16.1.0-x64-linux.tar.bz2
+              sha=8621ecc6514df50202b58b23b0f8f72f0e535ec35ee40426194e9a15c57692f6 ;;
+            *)
+              echo "Unknown toolchain in manifest: $tc" >&2
+              exit 1 ;;
+          esac
+          curl --fail --location --retry 3 "$url" -o "$RUNNER_TEMP/avr.tar.bz2"
+          echo "$sha  $RUNNER_TEMP/avr.tar.bz2" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/avr"
+          tar -xjf "$RUNNER_TEMP/avr.tar.bz2" --strip-components=1 -C "$RUNNER_TEMP/avr"
+          echo "$RUNNER_TEMP/avr/bin" >> "$GITHUB_PATH"
       - name: Fetch verified Uzebox kernel and build tools
         run: |
           set -euo pipefail

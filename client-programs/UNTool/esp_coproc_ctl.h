@@ -112,6 +112,8 @@ typedef struct {
 } EspCoprocWifiInfo;
 
 u32 EspCoprocFwBuild(void);
+/* UTC as "HH:MM", or empty while the ESP clock is not set. 0 = no reply. */
+u8  EspCoprocClock(char utc_hhmm[6]);
 u8  EspCoprocSysCtl(u8 op, u8 flags, const void *req, u8 req_len,
                     void *rsp, u8 rsp_cap, u8 *rsp_len);
 

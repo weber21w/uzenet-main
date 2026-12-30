@@ -1,5 +1,6 @@
 #include "esp_device.h"
 #include "esp_at_cmd.h"
+#include "esp_coproc_ctl.h"
 #include "platform_uart.h"
 #include "uzenet_config.h"
 #include "ui_log.h"
@@ -191,9 +192,10 @@ static u8 __attribute__((noinline)) diagnostics_checks(const char* host){
         UI_PRINT(2,9,"Use WiFi setup; check AP and password."); return 0;
     }
     UI_PRINT(2,6,"WiFi: station IP acquired");
-    if(!EspAtRun_P(PSTR("AT+CIPSNTPTIME?"),120,&r))
+    char utc[6];
+    if(!EspCoprocClock(utc))
         UI_PRINT(2,7,"Clock: query failed");
-    else if(!r.ntp_time[0]) UI_PRINT(2,7,"Clock: not synchronized - wait for NTP");
+    else if(!utc[0]) UI_PRINT(2,7,"Clock: not synchronized - wait for NTP");
     else UI_PRINT(2,7,"Clock: plausible UTC");
     if(!UzenetConfigHostValid(host)){
         UI_PRINT(2,9,"Invalid host: Preferred server"); return 0;

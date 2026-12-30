@@ -91,7 +91,7 @@ See `PATCH26_COPROC_NOTES.txt` and `VALIDATION_PATCH26.json` for details.
 
 Patch 25 brings ArduGolf up to current Uzenet UART-v4 networking standards
 (`ARDUGLF1`, build `2026122201`, embedded `UZROMID1` marker):
-- Binary PA7 entry at 9600 bps (with cold-boot retries and 115200 fallback)
+- Binary PA7 entry at 9600 bps only (with cold-boot retries)
 - Live `UN_SET_BAUD(149148, max_batch=12)` negotiation with automatic 5-byte
   115200 bps fallback and dynamic mixer `uart_rx_pause_level`
 - `PD1` (AVR TX) idle-high guard before disabling USART0
@@ -234,7 +234,7 @@ retain their bytes and tags through UART retries; malformed or out-of-turn
 messages end the session. No rollback or deterministic network lockstep is used.
 
 Online play requires an ESP with compatible **custom Uzenet UART-v4 firmware**,
-saved 115200-baud Wi-Fi/Room mutual-TLS configuration and device identity. The ROM
+the standard saved 9600 baud, a Wi-Fi/Room mutual-TLS configuration and device identity. The ROM
 uses normal PA7/GPIO0 flow control and PD3/reset wiring. It resets and allows the
 module to boot before cold binary entry; successful cancellation permits direct
 re-entry. The ROM does not provision accounts or change saved Wi-Fi credentials.

@@ -28,23 +28,6 @@ char esp_time_utc[6];
 char esp_wifi_ip[16],esp_wifi_ip6[40],esp_wifi_mac[18];
 u8 esp_wifi_families,esp_tls_family;
 
-#ifndef ESP_AT_ENROLL
-static void parse_time(const char* line,char* time){
-    /* ESP-AT asctime: +CIPSNTPTIME:Tue Oct 20 23:42:01 2026.
-     * Reject the unsynchronized 1970 clock, malformed and truncated replies. */
-    if(strlen(line)!=37 || strncmp_P(line,PSTR("+CIPSNTPTIME:"),13)) return;
-    const char* t=line+24;
-    for(u8 i=0;i<13;i++){
-        if(i==2||i==5){if(t[i]!=':') return;}
-        else if(i==8){if(t[i]!=' ') return;}
-        else if(t[i]<'0'||t[i]>'9') return;
-    }
-    if(t[0]>'2'||(t[0]=='2'&&t[1]>'3')||t[3]>'5'||t[6]>'5'||
-       t[9]!='2'||t[10]!='0'||t[11]<'2') return;
-    memcpy(time,t,5); time[5]=0;
-}
-#endif
-
 /* ENROLL builds this file with ESP_AT_ENROLL (esp_at_cmd_enroll.o): it
  * never pings or reads the saved-link mode, and its flash is full. */
 #ifndef ESP_AT_ENROLL
@@ -144,7 +127,6 @@ static u8 run_raw(const char* cmd,u8 cmd_in_flash,u16 frames,EspAtResult* r){
                 if(!strcmp_P(line,PSTR("CONNECT")))r->tcp_connected|=1;
                 if(!strncmp_P(line,PSTR("+CIPSTATUS:0,\"TCP\","),19))r->tcp_connected|=2;
 #ifndef ESP_AT_ENROLL
-                parse_time(line,r->ntp_time);
                 if(capture_version && !strncmp_P(line,PSTR("AT version:"),11)){
                     strncpy(esp_at_version,line+11,sizeof(esp_at_version)-1);
                     esp_at_version[sizeof(esp_at_version)-1]=0;
@@ -250,18 +232,12 @@ u8 __attribute__((noinline)) EspAtReadVersion(void){
 
 void EspTimeIdle(void){
     static u16 delay;
-    EspAtResult r;
     if(!esp_time_enabled){delay=0;esp_time_utc[0]=0;return;}
     if(EspModeGet && EspModeGet()!=ESP_MODE_AT){delay=0;return;}
     if(delay){delay--;return;}
     delay=600; /* Retry/poll every ten idle seconds, bounded UART wait. */
-    if(esp_time_enabled==1){
-        if(run_raw(PSTR("AT+CIPSNTPCFG=1,0,\"pool.ntp.org\",\"time.google.com\""),1,30,&r))
-            esp_time_enabled=2;
-    }else{
-        esp_time_utc[0]=0;
-        if(run_raw(PSTR("AT+CIPSNTPTIME?"),1,30,&r)) memcpy(esp_time_utc,r.ntp_time,6);
-    }
+    /* UzeNet firmware syncs its own clock; there is no SNTP setup to send. */
+    (void)EspCoprocClock(esp_time_utc);
 }
 
 u8 __attribute__((noinline,section(".text"))) EspAtWifiConnected(void){
