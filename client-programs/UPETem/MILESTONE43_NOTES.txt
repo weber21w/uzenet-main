@@ -1,0 +1,56 @@
+UPETem Milestone 43 - D64-backed PET ROM-2 runtime LOAD trap
+============================================================
+
+Problem reproduced from hardware/CUzeBox report
+-----------------------------------------------
+PETROBOTS itself was loading and RUNning correctly.  The visible sequence in a
+host ROM-2 run was:
+
+  BASIC V2 DETECTED!
+  LOADING TILES...
+  ?DEVICE NOT PRESENT ERROR IN 1
+  READY.
+
+The bundled D64 existing in the expected location was therefore not the issue.
+PETROBOTS performs additional disk loads after its initial PRG starts.  Its
+ROM-2 path sets up:
+
+  $D1     filename length
+  $DA/DB  filename pointer
+  $D4     device number (8)
+  $9D     load/verify state
+
+and calls the PET ROM-2 LOAD subroutine at $F322.  UPETem had no IEEE-488 disk
+device behind that ROM routine, so the real ROM correctly reported device not
+present.
+
+Milestone 43
+------------
+* Adds PET_RUNTIME_D64_TRAP when Petit FatFs/D64 support is enabled.
+* Intercepts ROM-2 $F322 at the emulator instruction boundary.
+* The Uzebox platform hook reads the PET filename setup from zero page, finds
+  that PRG in the D64 already mounted by the launcher, and loads it from SD.
+* Runtime overlays use basic_aware=0 so TILESET/LEVEL files cannot disturb
+  TXTTAB/VARTAB.
+* On a successful trap, the core performs the pending RTS itself and clears
+  carry instead of entering the real IEEE-488 transfer code.
+* A failed/not-applicable request falls through to the original PET ROM, so
+  unsupported devices/names still receive the PET's normal error behavior.
+* The AVR assembly JSR handler stops its burst specifically when the target is
+  $F322.  This places the CPU back in the C event loop before any real IEEE
+  loader instructions execute, without adding a trap comparison to every ROM
+  opcode.
+
+Host validation
+---------------
+The regression boots ROM-2, installs PETROBOTS, types RUN through the real PET
+keyboard scanner and observes the runtime LOAD.  It verifies:
+
+  PETROBOTS runtime D64 LOAD: TILESET.PET -> $5000 PASS
+
+After the trap, PETROBOTS reaches the actual shareware/title screen containing
+"ATTACK OF THE PETSCII ROBOTS" instead of returning to BASIC with device-not-
+present.
+
+The existing D64, cache, timing, keyboard, 1024-byte screen-RAM and deferred
+initial-load regressions continue to pass.

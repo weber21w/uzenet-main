@@ -1,0 +1,12 @@
+Pass 23 validation
+==================
+
+- DoomWireframe.c strict host syntax compile: E1M1/E1M3/MAP01/MAP07, SFX=0 and SFX=1.
+- DoomSounds.c strict host syntax compile with the Uzebox patch API stub.
+- Pass 19, 20, 21 and 22 regression checks pass.
+- Pass 23 structural check passes.
+- SFX remain normal patch-engine effects only: no PCM data, channel 5 or music.
+- Existing puff storage is reused for four visual effect kinds; no per-effect SRAM array added.
+- Hit marker adds one byte of presentation state.
+
+Authoritative avr-gcc link/size and real audio/timing remain to be tested in the user's Uzebox toolchain.

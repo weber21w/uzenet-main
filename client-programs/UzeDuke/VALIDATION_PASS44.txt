@@ -1,0 +1,15 @@
+UzeDuke Pass 44 validation
+==========================
+
+- E1L1 lotag-17 sectors 55 and 302 are generated as two simple floor elevators.
+  * sector 55: floor -4 <-> 12, starts at 12
+  * sector 302: floor -4 <-> 16, starts at -4
+- USE toggles an elevator from inside it or from its nearby generated use point.
+- Remaining SE11 leaves are fixed-XY vertical up doors.
+- E1L1 bathroom stall swing hitags 193/194 (sectors 79/80) are removed and their
+  flat floor/ceiling are normalized to the surrounding bathroom sector.
+- Masked tile-560 two-sided vent/grate walls stay portals instead of permanent blockers.
+- Build low-clearance movement can auto-crouch to a 4-unit capsule; airborne tuck remains 5.
+- Deterministic E1L1 regeneration from the user-supplied DUKE3D.GRP passes.
+- Strict host syntax matrix passes BOTS=0/BOTS=1 for Duke plus six retained Doom maps.
+- Pass 42 normal avr-size Program/Data output remains in the Makefile.

@@ -1,0 +1,19 @@
+Milestone 2
+===========
+
+Changes in this drop:
+- Replaced default/Makefile with the exact single-object version requested.
+- Switched the build to a single translation unit by including Emulation.c from UPETem.c.
+  That keeps the requested Makefile valid even though the emulator core is still in a
+  separate source file in the tree.
+- Exported SpiRamInitGetSize() in Emulation.h so UPETem.c has a proper prototype.
+- Preserved the earlier SPI RAM state fixes from milestone 1.
+
+Why this fixes the reported error:
+- The compile failure on g_pet_spiram_ready / g_pet_spiram_banks was from an older
+  UPETem.c revision that reached into Emulation.c private statics. This drop uses the
+  storage-state accessors instead, so that direct-private-global bug is gone.
+
+Likely next milestone:
+- Add an on-screen boot/status panel and a minimal D64 browser / autoload path so the
+  PET can show whether SPI RAM, disk mount, and program load are succeeding.

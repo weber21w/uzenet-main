@@ -1,0 +1,19 @@
+Milestone 32
+============
+
+Changes in this milestone:
+- Fixed PET ASCII letter injection so modern uppercase and lowercase PC keyboard letters both press the same unshifted PET alpha key.
+- Changed the D64 launcher RUN autotype string from "RUN\r" to "run\r" so the autoload path does not depend on host-keyboard Shift/Caps Lock semantics.
+- Left explicit PET shifted matrix combinations intact for cursor-left, cursor-up, and insert.
+
+Why:
+- On the PET 2001 graphics/chiclet keyboard model used by this matrix table, normal BASIC uppercase entry comes from the unshifted alpha keys.
+- Milestone 27/29 allowed queued real keyboard events and special keys, but PetKeyboardInjectAscii() still treated host uppercase letters as PET Shift+letter.
+- That made autotyped "RUN" and user-typed shifted letters risk becoming PET shifted/lowercase/graphics input instead of ordinary BASIC command letters.
+
+Sanity check:
+- Host-side syntax-only check passed with local Uzebox/AVR stubs.
+- Host-side keyboard matrix test passed:
+  * 'r' and 'R' now produce identical PET keyrows
+  * neither sets key_pending_shift
+  * cursor-left still uses the PET shifted cursor matrix combination

@@ -1,0 +1,14 @@
+UzeDuke Pass 41 validation
+==========================
+
+- Default renderer restored to BSP=0 (Pass 38 fast sector/portal renderer).
+- Optional BSP=1 path still passes strict host syntax with BOTS=0/1.
+- E1L1 APLAYER clipdist is 32; Build collision radius is now 8 world units after scale.
+- Build collision/player height is 7 compact Z units; Doom maps remain height 8/radius 16.
+- Theater SE11 leaves 145/146 remain paired (hitag 221), opening from floor -4 to ceiling +4.
+- Build jump velocity 704 reaches ~21.5 compact Z units with current gravity.
+- Theater window path sector 301 -> sector 243 rises 20 units and has an 8-unit opening;
+  the 7-unit player capsule has valid movement ticks through that opening.
+- Pass 38 portal-walk hitscan regression remains: 448 test rays average 3.248 sectors /
+  33.44 wall tests, max 10 sectors / 81 walls.
+- Pass 37/38 deterministic geometry and strict host compile matrix pass.

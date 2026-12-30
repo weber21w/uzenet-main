@@ -1,0 +1,16 @@
+Pass 25 validation
+==================
+
+PASS: DoomSounds.c host syntax compile with SFX enabled and NULL defined via <stddef.h>.
+PASS: DoomWireframe.c strict host syntax compile (-Wall -Wextra -Werror) for E1M1/E1M2/E1M3/MAP01/MAP07/MAP32 with SFX disabled.
+PASS: DoomWireframe.c strict host syntax compile for the same six maps with SFX enabled.
+PASS: Pass 19 through Pass 25 regression scripts.
+PASS: E1M2/E1M3/MAP01/MAP07/MAP32 native-IWAD headers regenerate byte-identically.
+PASS: all modeled doors/lifts in E1M2/MAP01/MAP32 have a bot-visible USE/walk/shoot trigger.
+PASS: E1M2 special 46 emitted as shoot-open-stay group.
+PASS: MAP32 special 109 emitted as walk-open-stay group.
+PASS: E3M8 Makefile target has an explicit external-IWAD prerequisite and does not bundle DOOM.WAD.
+
+Not performed here: final avr-gcc compile/link, packed ROM size, CUzeBox timing, real-hardware link testing.
+PASS: runtime-style host test: 4-player spawn selection maximizes nearest-opponent distance.
+PASS: runtime-style host trigger classification: E1M2 gun door=SHOOT, MAP01 tagged door/floor=USE, MAP32 type-109 door=WALK.

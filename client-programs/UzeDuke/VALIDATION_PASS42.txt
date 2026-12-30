@@ -1,0 +1,21 @@
+UzeDuke Pass 42 validation
+==========================
+
+- Pass29 strict host syntax matrix: BOTS=0/1, Duke + six Doom targets: PASS
+- Pass37 compact Build geometry/hot-path regression: PASS
+- Pass38 fast portal-walk hitscan + intra-bin order regression: PASS
+- Pass39 optional BSP syntax A/B, BOTS=0/1: PASS
+- Pass41 Duke collision / theater-window jump regression: PASS
+- Signed 12+12 Build view-cache pack/unpack test over -1200..1200: PASS
+- Default non-BSP renderer queue reduced 32 -> 24 entries.
+- Default botless player storage reduced 4 -> 2 slots.
+- Build puff pool reduced 10 -> 6.
+- Redundant projectile-sector cache removed.
+- Link input ring defaults 8 -> 4; NetworkWorkspace 134 -> 94 bytes.
+- Kernel UART RX buffer defaults 64 -> 32 bytes.
+- Conservative permanent SRAM reduction estimate vs Pass41 default: 323 bytes.
+- Successful ELF link now prints avr-size -C --mcu=atmega644 Program/Data before .uze size guard.
+- Static Data >3584 bytes prints a stack-headroom warning.
+
+avr-gcc is not installed in this environment, so the actual Program/Data byte totals
+must be measured on the Uzebox AVR toolchain. The Makefile now prints them automatically.

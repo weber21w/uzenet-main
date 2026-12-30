@@ -1,0 +1,10 @@
+Milestone 19
+===========
+
+Fixed the custom mode44 integration so it can actually link:
+- Replaced the truncated videoMode44core.s with a full mode41-derived renderer.
+- Renamed the renderer entry symbol to sub_video_mode44.
+- Switched the renderer/helpers to use an external vram pointer instead of a mode-local VRAM array.
+- UPETem.c now defines vram as a global pointer initialized to g_pet_video_ram before init8 code runs.
+
+This specifically addresses the undefined references for vram, ClearVram, SetTileTable, SetBackgroundPerLine, aram, SetFontTilesIndex, and sub_video_mode44.

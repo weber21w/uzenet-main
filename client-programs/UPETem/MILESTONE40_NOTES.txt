@@ -1,0 +1,94 @@
+UPETem Milestone 40 - ROM-2 cold-start fast-forward
+===================================================
+
+Why Milestone 39 booted much more slowly
+-----------------------------------------
+Milestone 39 corrected the PET configuration from 8K to 32K because the
+bundled PETROBOTS PRG extends through $45E0 and cannot fit in an 8K PET.
+That correctness fix exposed the full ROM-2 power-on RAM test.
+
+A traced 32K cold start reaches BASIC READY after about 1,400,028 emulated
+6502 cycles / 84 PET frames.  The ROM-2 $55/$AA RAM probe at $E165-$E172
+alone consumes about 1.24 million of those cycles.  It performs, for every
+byte from $0401 up to the first non-RAM address:
+
+    write $55, read/verify, write $AA, read/verify
+
+The emulator already defines the RAM decode and therefore already knows where
+that probe must stop.  Executing the entire probe is useful on physical PET
+RAM but provides no information inside the emulator.
+
+The 32-byte Milestone-39 cache also increases the number of SPI transaction
+starts during this purely sequential probe versus the older 256-byte cache.
+A focused host transaction count for the 32K probe showed approximately
+993 cache reads / 977 cache writebacks with 32-byte lines, versus roughly
+125 / 123 with the former 256-byte pages.  The transferred bytes are similar;
+the extra command/setup overhead is the problem.  This is a cold-start access
+pattern and should not determine the runtime cache geometry.
+
+Fast cold start
+---------------
+PET_FAST_COLD_START now defaults to 1.
+
+For ROM-2, external RAM is initialized directly into exactly the state left by
+the successful hardware probe:
+
+    $0400       = $44   (not tested by ROM-2)
+    $0401-top   = $AA   (final successful test value)
+
+The SPI initialization is contiguous, so kernels exposing the sequential SPI
+RAM API can keep one write transaction open for the whole external-RAM image.
+
+When the ROM reaches $E165, UPETem then:
+
+- writes the configured RAM top into the ROM's $11/$12 test pointer,
+- moves PC to the ROM's normal probe-exit path at $E174,
+- lets the real ROM continue normally from there.
+
+No BASIC initialization is bypassed.  Only the redundant physical-RAM probe
+is skipped.  The skipped probe's elapsed time is intentionally not simulated;
+this is a cold-start acceleration feature.
+
+Results
+-------
+With the default 32K PET configuration, the host regression reaches the same
+ROM-2 BASIC READY loop at about frame 2 instead of frame 84.
+
+At BASIC READY, compared with the full slow probe:
+
+- CPU A/X/Y/P/SP and PC match,
+- BASIC top-of-memory is still $8000,
+- the entire external SPI-RAM image matches,
+- the PET screen image matches,
+- low-memory time/housekeeping bytes can differ because 1.24M cycles of
+  intentionally skipped startup time did not elapse.
+
+The keyboard, video-RAM-window, cache, VIA timing, D64 loading, pre-boot
+clobber detection, BASIC-ready, and deferred PETROBOTS tests all continue to
+pass.
+
+Disabling fast boot
+-------------------
+To run the original ROM RAM probe for diagnostics:
+
+    make clean && make PET_FAST_COLD_START=0
+
+The Makefile includes this setting in its build-config stamp, so switching the
+option forces the relevant objects to rebuild.
+
+Next performance work
+---------------------
+Do not change the runtime cache back to large pages solely to improve power-on
+RAM testing.  Milestone 40 removes that one-time sequential workload from the
+runtime-cache decision.
+
+The next step remains the AVR assembly 6502 core with memory-path specialization:
+
+    $0000-$03FF  direct AVR SRAM
+    $0400-$7FFF  SPI-RAM cached path
+    $8000-$83FF  direct Mode-44 screen RAM
+    ROM           direct LPM path
+    $E800-$EFFF  synchronized I/O slow path
+
+Cache geometry should then be measured against actual BASIC/PETROBOTS runtime
+traffic, with a separate sequential/prefetch path if the traces justify it.

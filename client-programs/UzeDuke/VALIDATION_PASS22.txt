@@ -1,0 +1,22 @@
+Pass 22 validation
+==================
+
+Implemented:
+- TELEPORTS=0 default build flag; TELEPORTS=1 retains Pass21 classic teleport runtime
+- frag limits 5/10/20/NONE selected on title
+- P1 link seed piggybacks selected frag-limit index so link peers share one setting
+- signed P1-P4 scoreboard; suicide/environment deaths subtract a frag
+- winner/final-score screen; A rematch; SELECT title
+- one-second spawn protection, canceled immediately by firing
+- environmental damage bypasses spawn protection
+- protected opponent uses opposite enemy-flicker phase
+- successful local pickup notice for ~0.5 s
+
+Validation performed here:
+- tools/check_pass22.py PASS
+- Pass21/20/19 regression checks PASS
+- strict host syntax compile with -Wall -Wextra -Werror for E1M1/E1M3/MAP01/MAP07 PASS with TELEPORTS=0
+- same four strict host builds PASS with TELEPORTS=1
+- default TELEPORTS=0 preprocessing contains no teleport_used_mask runtime state
+
+No avr-gcc is installed in this environment. Final AVR link/flash/SRAM size and CUzeBox/hardware behavior remain authoritative.

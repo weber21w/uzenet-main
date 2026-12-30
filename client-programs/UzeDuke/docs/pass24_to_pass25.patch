@@ -1,0 +1,574 @@
+--- DoomWireframe.pass24.c	2026-08-08 03:47:13.498514415 +0000
++++ DoomWireframe.c	2026-08-08 03:55:58.892701630 +0000
+@@ -1,6 +1,8 @@
+ /*
+  * DoomWireframe - Uzebox Mode 23 live-render pass
+  *
++ * Pass 25 adds mechanism-aware bots, farthest DM spawns, E1M2/MAP32 map builds
++ * and an external-IWAD E3M8 target, plus the Pass-23 DoomSounds NULL build fix.
+  * Pass 24 restores MAP01's classic one-shot/permanent door and floor actions.
+  * Pass 23's distinct weapon/impact feedback and compact synthesized SFX remain while
+  * keeping music disabled. Pass 22's frag-limit matches, four-player scoreboard,
+@@ -112,6 +114,9 @@
+ #ifndef DOOM_DOOR_WALK_GROUP_COUNT
+ #define DOOM_DOOR_WALK_GROUP_COUNT 0u
+ #endif
++#ifndef DOOM_DOOR_SHOOT_GROUP_COUNT
++#define DOOM_DOOR_SHOOT_GROUP_COUNT 0u
++#endif
+ #ifndef DOOM_DOOR_STAY_MASK
+ #define DOOM_DOOR_STAY_MASK 0u
+ #endif
+@@ -179,6 +184,10 @@
+ #define DOOM_BOT_SKILL_NORMAL 1u
+ #define DOOM_BOT_SKILL_HARD   2u
+ #define DOOM_BOT_SKILL_COUNT  3u
++#define DOOM_BOT_MECH_NONE  0u
++#define DOOM_BOT_MECH_USE   1u
++#define DOOM_BOT_MECH_WALK  2u
++#define DOOM_BOT_MECH_SHOOT 3u
+ #define DOOM_START_SHELLS 12u
+ #define DOOM_START_ROCKETS 0u
+ #define DOOM_START_CELLS 0u
+@@ -2067,23 +2076,37 @@
+ static void doom_spawn_player(uint8_t slot)
+ {
+     DoomPlayer *p=&players[slot];
+-    uint8_t idx=(uint8_t)((link_seed + (uint16_t)slot*2u +
++    const uint8_t base=(uint8_t)((link_seed + (uint16_t)slot*2u +
+                            (uint16_t)spawn_serial[slot]*3u) % DOOM_DM_START_COUNT);
++    uint8_t idx=base;
++    uint8_t have_other=0u;
++    uint16_t best_min_dist=0u;
+     int16_t x=0,y=0;
+-    for(uint8_t tries=0u;tries<DOOM_DM_START_COUNT;++tries){
+-        uint8_t clear=1u;
+-        x=(int16_t)pgm_read_word(&doom_dm_starts[idx].x);
+-        y=(int16_t)pgm_read_word(&doom_dm_starts[idx].y);
+-        for(uint8_t other=0u;other<DOOM_MAX_PLAYERS;++other){
+-            int16_t dx,dy;
+-            if(other==slot || !players[other].active || players[other].respawn_ticks) continue;
+-            dx=(int16_t)(x-doom_pos_full_x(players[other].x88));
+-            dy=(int16_t)(y-doom_pos_full_y(players[other].y88));
+-            if((int32_t)dx*dx+(int32_t)dy*dy < 64L*64L){clear=0u;break;}
++
++    /* Deathmatch respawns choose the start whose nearest live opponent is
++     * farthest away.  The seed-derived base only breaks ties, keeping startup
++     * and link play deterministic without leaning on spawn protection. */
++    for(uint8_t other=0u;other<DOOM_MAX_PLAYERS;++other)
++        if(other!=slot && players[other].active && !players[other].respawn_ticks)
++            { have_other=1u; break; }
++    if(have_other){
++        for(uint8_t off=0u;off<DOOM_DM_START_COUNT;++off){
++            const uint8_t cand=(uint8_t)((base+off)%DOOM_DM_START_COUNT);
++            const int16_t cx=(int16_t)pgm_read_word(&doom_dm_starts[cand].x);
++            const int16_t cy=(int16_t)pgm_read_word(&doom_dm_starts[cand].y);
++            uint16_t min_dist=0xffffu;
++            for(uint8_t other=0u;other<DOOM_MAX_PLAYERS;++other){
++                uint16_t d;
++                if(other==slot || !players[other].active || players[other].respawn_ticks) continue;
++                d=doom_dist_approx((int16_t)(cx-doom_pos_full_x(players[other].x88)),
++                                   (int16_t)(cy-doom_pos_full_y(players[other].y88)));
++                if(d<min_dist) min_dist=d;
++            }
++            if(min_dist>best_min_dist){ best_min_dist=min_dist; idx=cand; }
+         }
+-        if(clear) break;
+-        idx=(uint8_t)((idx+1u)%DOOM_DM_START_COUNT);
+     }
++    x=(int16_t)pgm_read_word(&doom_dm_starts[idx].x);
++    y=(int16_t)pgm_read_word(&doom_dm_starts[idx].y);
+     {
+         const uint16_t ss=doom_find_subsector_xy(x,y);
+         p->x88=((int32_t)(x-DOOM_MAP_CENTER_X)*256)/DOOM_RUNTIME_PRESCALE;
+@@ -2271,6 +2294,21 @@
+ { (void)ax;(void)ay;(void)bx;(void)by; }
+ #endif
+ 
++#if DOOM_DOOR_SHOOT_GROUP_COUNT > 0
++static void doom_check_shoot_doors(int16_t ax,int16_t ay,int16_t bx,int16_t by)
++{
++    for(uint8_t i=0u;i<DOOM_DOOR_SHOOT_GROUP_COUNT;++i){
++        const uint16_t v1=pgm_read_word(&doom_door_shoot_groups[i].v1);
++        const uint16_t v2=pgm_read_word(&doom_door_shoot_groups[i].v2);
++        if(doom_path_crosses_trigger(ax,ay,bx,by,v1,v2))
++            doom_open_doors_mask(pgm_read_word(&doom_door_shoot_groups[i].mask));
++    }
++}
++#else
++static void doom_check_shoot_doors(int16_t ax,int16_t ay,int16_t bx,int16_t by)
++{ (void)ax;(void)ay;(void)bx;(void)by; }
++#endif
++
+ #if DOOM_ENABLE_TELEPORTS && DOOM_TELEPORT_COUNT > 0
+ static int32_t doom_teleport_line_side(int16_t px,int16_t py,uint16_t v1,uint16_t v2)
+ {
+@@ -2595,6 +2633,15 @@
+         uint8_t target=0xffu;
+         uint16_t tw=doom_trace_shot_3d_t10(ax,ay,bx,by,z0,z1,&hx,&hy,&hz);
+         uint16_t tp=doom_trace_any_player_t10(slot,ax,ay,bx,by,z0,z1,&target);
++        {
++            int16_t sx,sy;
++            if(tp<tw){
++                sx=(int16_t)(ax+((int32_t)(bx-ax)*tp>>10));
++                sy=(int16_t)(ay+((int32_t)(by-ay)*tp>>10));
++            }else if(tw<=1024u){ sx=hx;sy=hy; }
++            else{ sx=bx;sy=by; }
++            doom_check_shoot_doors(ax,ay,sx,sy);
++        }
+         if(tp<tw && target<DOOM_MAX_PLAYERS) hits[target]++;
+         else if(tw<=1024u) doom_spawn_puff_full(hx,hy,hz,12u);
+     }
+@@ -2627,6 +2674,15 @@
+     uint8_t target=0xffu;
+     const uint16_t tw=doom_trace_shot_3d_t10(ax,ay,bx,by,z0,z1,&hx,&hy,&hz);
+     const uint16_t tp=doom_trace_any_player_t10(slot,ax,ay,bx,by,z0,z1,&target);
++    {
++        int16_t sx,sy;
++        if(tp<tw){
++            sx=(int16_t)(ax+((int32_t)(bx-ax)*tp>>10));
++            sy=(int16_t)(ay+((int32_t)(by-ay)*tp>>10));
++        }else if(tw<=1024u){ sx=hx;sy=hy; }
++        else{ sx=bx;sy=by; }
++        doom_check_shoot_doors(ax,ay,sx,sy);
++    }
+     if(tp<tw && target<DOOM_MAX_PLAYERS){
+         const int16_t ix=(int16_t)(ax+((int32_t)(bx-ax)*tp>>10));
+         const int16_t iy=(int16_t)(ay+((int32_t)(by-ay)*tp>>10));
+@@ -3066,6 +3122,103 @@
+     *y=(int16_t)(DOOM_MAP_CENTER_Y + doom_nav_sign10((uint16_t)(p>>10))*DOOM_RUNTIME_PRESCALE);
+ }
+ 
++static void doom_bot_line_midpoint(uint16_t v1,uint16_t v2,int16_t *x,int16_t *y)
++{
++    int16_t x1,y1,x2,y2;
++    doom_load_vertex_full(v1,&x1,&y1);doom_load_vertex_full(v2,&x2,&y2);
++    *x=(int16_t)(((int32_t)x1+x2)/2);*y=(int16_t)(((int32_t)y1+y2)/2);
++}
++
++static uint8_t doom_bot_door_for_sector(uint8_t sector)
++{
++#if DOOM_DOOR_COUNT > 0
++    for(uint8_t i=0u;i<DOOM_DOOR_COUNT;++i)
++        if(pgm_read_byte(&doom_doors[i].sector)==sector) return i;
++#else
++    (void)sector;
++#endif
++    return 0xffu;
++}
++
++static uint8_t doom_bot_lift_for_sector(uint8_t sector)
++{
++#if DOOM_LIFT_COUNT > 0
++    for(uint8_t i=0u;i<DOOM_LIFT_COUNT;++i)
++        if(pgm_read_byte(&doom_lifts[i].sector)==sector) return i;
++#else
++    (void)sector;
++#endif
++    return 0xffu;
++}
++
++static void doom_bot_consider_trigger(uint16_t v1,uint16_t v2,uint8_t action,
++                                      int16_t bx,int16_t by,uint16_t *best,
++                                      uint8_t *best_action,int16_t *tx,int16_t *ty,uint8_t *tsec)
++{
++    int16_t x,y;uint16_t d;
++    doom_bot_line_midpoint(v1,v2,&x,&y);
++    d=doom_dist_approx((int16_t)(x-bx),(int16_t)(y-by));
++    if(d>=*best) return;
++    *best=d;*best_action=action;*tx=x;*ty=y;
++    /* A trigger midpoint can lie exactly on a BSP boundary. Nudge the sector
++     * probe a few WAD units toward the bot so a manual door switch routes to
++     * the usable/front side instead of into the closed door sector. */
++    *tsec=doom_nav_sector_for_xy((int16_t)(x+(bx>x?4:(bx<x?-4:0))),
++                                 (int16_t)(y+(by>y?4:(by<y?-4:0))));
++}
++
++static uint8_t doom_bot_find_door_trigger(uint8_t door,int16_t bx,int16_t by,
++                                          int16_t *tx,int16_t *ty,uint8_t *tsec)
++{
++    uint16_t best=0xffffu;uint8_t action=DOOM_BOT_MECH_NONE;
++#if DOOM_DOOR_TRIGGER_COUNT > 0
++    for(uint8_t i=0u;i<DOOM_DOOR_TRIGGER_COUNT;++i) if(pgm_read_byte(&doom_door_triggers[i].door)==door)
++        doom_bot_consider_trigger(pgm_read_word(&doom_door_triggers[i].v1),
++                                  pgm_read_word(&doom_door_triggers[i].v2),DOOM_BOT_MECH_USE,
++                                  bx,by,&best,&action,tx,ty,tsec);
++#endif
++#if DOOM_DOOR_USE_GROUP_COUNT > 0
++    for(uint8_t i=0u;i<DOOM_DOOR_USE_GROUP_COUNT;++i) if(pgm_read_word(&doom_door_use_groups[i].mask)&((uint16_t)1u<<door))
++        doom_bot_consider_trigger(pgm_read_word(&doom_door_use_groups[i].v1),
++                                  pgm_read_word(&doom_door_use_groups[i].v2),DOOM_BOT_MECH_USE,
++                                  bx,by,&best,&action,tx,ty,tsec);
++#endif
++#if DOOM_DOOR_WALK_GROUP_COUNT > 0
++    for(uint8_t i=0u;i<DOOM_DOOR_WALK_GROUP_COUNT;++i) if(pgm_read_word(&doom_door_walk_groups[i].mask)&((uint16_t)1u<<door))
++        doom_bot_consider_trigger(pgm_read_word(&doom_door_walk_groups[i].v1),
++                                  pgm_read_word(&doom_door_walk_groups[i].v2),DOOM_BOT_MECH_WALK,
++                                  bx,by,&best,&action,tx,ty,tsec);
++#endif
++#if DOOM_DOOR_SHOOT_GROUP_COUNT > 0
++    for(uint8_t i=0u;i<DOOM_DOOR_SHOOT_GROUP_COUNT;++i) if(pgm_read_word(&doom_door_shoot_groups[i].mask)&((uint16_t)1u<<door))
++        doom_bot_consider_trigger(pgm_read_word(&doom_door_shoot_groups[i].v1),
++                                  pgm_read_word(&doom_door_shoot_groups[i].v2),DOOM_BOT_MECH_SHOOT,
++                                  bx,by,&best,&action,tx,ty,tsec);
++#endif
++    return action;
++}
++
++static uint8_t doom_bot_find_lift_trigger(uint8_t lift,int16_t bx,int16_t by,
++                                          int16_t *tx,int16_t *ty,uint8_t *tsec)
++{
++#if DOOM_LIFT_TRIGGER_COUNT > 0
++    uint16_t best=0xffffu;uint8_t action=DOOM_BOT_MECH_NONE;
++    const uint8_t bit=(uint8_t)(1u<<lift);
++    for(uint8_t i=0u;i<DOOM_LIFT_TRIGGER_COUNT;++i){
++        const uint8_t fl=pgm_read_byte(&doom_lift_triggers[i].flags);
++        if(!(fl&bit)) continue;
++        doom_bot_consider_trigger(pgm_read_word(&doom_lift_triggers[i].v1),
++                                  pgm_read_word(&doom_lift_triggers[i].v2),
++                                  (fl&DOOM_LIFT_TRIGGER_USE)?DOOM_BOT_MECH_USE:DOOM_BOT_MECH_WALK,
++                                  bx,by,&best,&action,tx,ty,tsec);
++    }
++    return action;
++#else
++    (void)lift;(void)bx;(void)by;(void)tx;(void)ty;(void)tsec;
++    return DOOM_BOT_MECH_NONE;
++#endif
++}
++
+ /* Breadth-first search from the goal sector back toward the bot. Parent and
+  * queue arrays borrow sBuffer before ArduboyClear(), avoiding permanent SRAM. */
+ static uint8_t doom_bot_nav_next_sector(uint8_t from,uint8_t goal)
+@@ -3108,6 +3261,53 @@
+     return found;
+ }
+ 
++/* Route toward a normal goal, but if the next graph sector is currently
++ * blocked by a dynamic door or a too-high lift/floor, temporarily route to
++ * the existing WAD trigger that operates it. No additional bot path state is
++ * needed: once the mechanism changes, the original chase/pickup goal resumes. */
++static uint8_t doom_bot_route_goal(uint8_t cur_sector,int8_t source_floor,
++                                   int16_t bx,int16_t by,int16_t gx,int16_t gy,uint8_t goal_sector,
++                                   int16_t *dx,int16_t *dy)
++{
++    uint8_t next;int16_t wx,wy;
++    if(cur_sector==goal_sector){*dx=(int16_t)(gx-bx);*dy=(int16_t)(gy-by);return DOOM_BOT_MECH_NONE;}
++    next=doom_bot_nav_next_sector(cur_sector,goal_sector);
++    if(next>=DOOM_SECTOR_COUNT || !doom_bot_nav_portal(cur_sector,next,bx,by,&wx,&wy)){
++        *dx=(int16_t)(gx-bx);*dy=(int16_t)(gy-by);return DOOM_BOT_MECH_NONE;
++    }
++    {
++        uint8_t action=DOOM_BOT_MECH_NONE,tsec=0xffu;int16_t tx=0,ty=0;
++#if DOOM_DOOR_COUNT > 0
++        {
++            const uint8_t door=doom_bot_door_for_sector(next);
++            if(door<DOOM_DOOR_COUNT && !doom_door_passable(door))
++                action=doom_bot_find_door_trigger(door,bx,by,&tx,&ty,&tsec);
++        }
++#endif
++#if DOOM_LIFT_COUNT > 0
++        if(action==DOOM_BOT_MECH_NONE){
++            const uint8_t lift=doom_bot_lift_for_sector(next);
++            if(lift<DOOM_LIFT_COUNT && doom_lift_floor_ps(lift)>(int8_t)(source_floor+DOOM_MAX_STEP_PS))
++                action=doom_bot_find_lift_trigger(lift,bx,by,&tx,&ty,&tsec);
++        }
++#else
++        (void)source_floor;
++#endif
++        if(action!=DOOM_BOT_MECH_NONE){
++            if(tsec==cur_sector){
++                *dx=(int16_t)(tx-bx);*dy=(int16_t)(ty-by);return action;
++            }
++            if(tsec<DOOM_SECTOR_COUNT){
++                const uint8_t tnext=doom_bot_nav_next_sector(cur_sector,tsec);
++                if(tnext<DOOM_SECTOR_COUNT && doom_bot_nav_portal(cur_sector,tnext,bx,by,&wx,&wy)){
++                    *dx=(int16_t)(wx-bx);*dy=(int16_t)(wy-by);return DOOM_BOT_MECH_NONE;
++                }
++            }
++        }
++    }
++    *dx=(int16_t)(wx-bx);*dy=(int16_t)(wy-by);return DOOM_BOT_MECH_NONE;
++}
++
+ static uint8_t doom_bot_pickup_priority(const DoomPlayer *b,uint8_t kind)
+ {
+     switch(kind){
+@@ -3179,7 +3379,7 @@
+     int16_t bx,by,dx=0,dy=0,aim_dx=0,aim_dy=0,sn,cs;
+     int32_t cross,dot;
+     uint16_t dist=0xffffu;
+-    uint8_t los=0u,weapon=DOOM_WEAPON_SSG,in=0u,aux=0u;
++    uint8_t los=0u,weapon=DOOM_WEAPON_SSG,in=0u,aux=0u,mech_action=DOOM_BOT_MECH_NONE;
+     int16_t goal_x=0,goal_y=0;uint8_t goal_sector=0xffu;
+     if(slot>=DOOM_MAX_PLAYERS || !b->active){bot_input[bi]=0u;bot_aux[bi]=b->weapon;bot_pitch_q4[bi]=0;return;}
+     if(b->respawn_ticks){
+@@ -3234,14 +3434,10 @@
+                 bot_waypoint[bi]=(uint8_t)((bot_waypoint[bi]+1u)%DOOM_DM_START_COUNT);
+         }
+         {
+-            const uint8_t cur_sector=doom_nav_sector_for_xy(bx,by);
+-            if(cur_sector!=goal_sector){
+-                const uint8_t next=doom_bot_nav_next_sector(cur_sector,goal_sector);
+-                int16_t wx,wy;
+-                if(next<DOOM_SECTOR_COUNT && doom_bot_nav_portal(cur_sector,next,bx,by,&wx,&wy)){
+-                    dx=(int16_t)(wx-bx);dy=(int16_t)(wy-by);
+-                }else{dx=(int16_t)(goal_x-bx);dy=(int16_t)(goal_y-by);}
+-            }else{dx=(int16_t)(goal_x-bx);dy=(int16_t)(goal_y-by);}
++            const uint16_t cur_ss=doom_find_subsector_xy(bx,by);
++            const uint8_t cur_sector=pgm_read_byte(&doom_ss_sector[cur_ss]);
++            mech_action=doom_bot_route_goal(cur_sector,doom_subsector_floor(cur_ss),
++                                             bx,by,goal_x,goal_y,goal_sector,&dx,&dy);
+         }
+         dist=doom_dist_approx(dx,dy);weapon=b->weapon;aim_dx=dx;aim_dy=dy;
+     }
+@@ -3266,7 +3462,22 @@
+         }
+     }else{
+         if(dot>0) in|=DI_FWD;
+-        if(bot_stuck[bi]>1u){
++        if(mech_action==DOOM_BOT_MECH_USE){
++            if(dist<=DOOM_DOOR_USE_RANGE && dot>0 &&
++               (cross<0?-cross:cross)<(int32_t)dist*36){
++                in|=DI_USE;
++                if(dist<48u) in&=(uint8_t)~DI_FWD;
++            }
++        }else if(mech_action==DOOM_BOT_MECH_SHOOT){
++            if((b->owned&DOOM_WEAPON_BIT(DOOM_WEAPON_CHAINGUN)) && b->ammo[DOOM_WEAPON_CHAINGUN])
++                weapon=DOOM_WEAPON_CHAINGUN;
++            else weapon=DOOM_WEAPON_SSG;
++            if(dot>0 && (cross<0?-cross:cross)<(int32_t)dist*28 && dist<768u){
++                in|=DI_FIRE;
++                if(dist<160u) in&=(uint8_t)~DI_FWD;
++            }
++        }
++        if(bot_stuck[bi]>1u && mech_action==DOOM_BOT_MECH_NONE){
+             in|=DI_USE;aux|=DA_JUMP;
+             if(bot_stuck[bi]>3u){
+                 bot_goal_ttl[bi]=0u;
+--- DoomSounds.pass24.c	2026-08-08 03:47:13.501873139 +0000
++++ DoomSounds.c	2026-08-08 03:47:48.292219447 +0000
+@@ -1,5 +1,6 @@
+ #include <avr/pgmspace.h>
+ #include <stdint.h>
++#include <stddef.h>
+ #include <uzebox.h>
+ #include "DoomSounds.h"
+ 
+--- tools/gen_iwad_map.pass24.py	2026-08-08 03:47:13.499386583 +0000
++++ tools/gen_iwad_map.py	2026-08-08 03:56:17.027797118 +0000
+@@ -1,8 +1,7 @@
+ #!/usr/bin/env python3
+ """Generate one compact Uzebox DoomWireframe map header from a Doom-format IWAD.
+ 
+-Pass 21 keeps the compact moving-platform subset, including one-shot
+-lowering floors, and imports selected deathmatch pickups. The native BSP is unchanged.
++Pass 25 keeps the compact moving-platform/pickup subset, adds the gun/walk door actions needed by E1M2/MAP32, and emits the native BSP unchanged.
+ """
+ from __future__ import annotations
+ import argparse, math, struct
+@@ -17,17 +16,19 @@
+ MANUAL_DOOR_WAIT_SPECIALS = {1, 26, 27, 28}
+ MANUAL_DOOR_STAY_SPECIALS = {31, 32, 33, 34}
+ # Tagged specials target every sector carrying the linedef tag.
+-TAG_DOOR_STAY_WALK_SPECIALS = {2, 86}
++TAG_DOOR_STAY_WALK_SPECIALS = {2, 86, 109}
+ TAG_DOOR_WAIT_WALK_SPECIALS = {4, 90}
+ TAG_DOOR_STAY_USE_SPECIALS = {61, 103}
++TAG_DOOR_STAY_SHOOT_SPECIALS = {46}
+ TAG_DOOR_WAIT_USE_SPECIALS = {63}
+ MANUAL_DOOR_SPECIALS = MANUAL_DOOR_WAIT_SPECIALS | MANUAL_DOOR_STAY_SPECIALS
+ TAG_DOOR_SPECIALS = (TAG_DOOR_STAY_WALK_SPECIALS | TAG_DOOR_WAIT_WALK_SPECIALS |
+-                     TAG_DOOR_STAY_USE_SPECIALS | TAG_DOOR_WAIT_USE_SPECIALS)
++                     TAG_DOOR_STAY_USE_SPECIALS | TAG_DOOR_WAIT_USE_SPECIALS |
++                     TAG_DOOR_STAY_SHOOT_SPECIALS)
+ DOOR_SPECIALS = MANUAL_DOOR_SPECIALS | TAG_DOOR_SPECIALS
+ # Pass-23 adjacent-sector fallback retained only for maps whose exact dynamic
+ # door set cannot fit the compact 4-bit per-side door role (currently E1M3).
+-LEGACY_DOOR_SPECIALS = {1, 26, 27, 28, 31, 46, 61, 63, 86, 90, 103, 117, 118}
++LEGACY_DOOR_SPECIALS = {1, 26, 27, 28, 31, 46, 61, 63, 86, 90, 103, 109, 117, 118}
+ 
+ # Classic platform/lift family: lower to lowest neighboring floor, wait, return.
+ LIFT_WALK_SPECIALS = {10, 88, 120, 121}
+@@ -195,7 +196,7 @@
+         elif spec in TAG_DOOR_SPECIALS and tag:
+             tagged={si for si,sec in enumerate(sectors) if sec[6]==tag}
+             exact_door_secs.update(tagged)
+-            if spec in (TAG_DOOR_STAY_WALK_SPECIALS|TAG_DOOR_STAY_USE_SPECIALS):
++            if spec in (TAG_DOOR_STAY_WALK_SPECIALS|TAG_DOOR_STAY_USE_SPECIALS|TAG_DOOR_STAY_SHOOT_SPECIALS):
+                 exact_door_stay_secs.update(tagged)
+ 
+     exact_tagged_doors=(len(exact_door_secs)<=15)
+@@ -322,6 +323,7 @@
+     door_triggers=[]
+     door_use_groups=[]
+     door_walk_groups=[]
++    door_shoot_groups=[]
+     for ld in linedefs:
+         spec,tag=ld[3],ld[4]
+         if exact_tagged_doors:
+@@ -337,6 +339,8 @@
+                     row=(ld[0],ld[1],mask)
+                     if spec in (TAG_DOOR_STAY_USE_SPECIALS|TAG_DOOR_WAIT_USE_SPECIALS):
+                         door_use_groups.append(row)
++                    elif spec in TAG_DOOR_STAY_SHOOT_SPECIALS:
++                        door_shoot_groups.append(row)
+                     else:
+                         door_walk_groups.append(row)
+         elif spec in LEGACY_DOOR_SPECIALS and ld[6]!=0xffff:
+@@ -468,6 +472,7 @@
+     door_trigger_text='\n'.join(f'    {{{v1}u,{v2}u,{door}u}},' for v1,v2,door in door_triggers) or '    {0u,0u,0u},'
+     door_use_group_text='\n'.join(f'    {{{v1}u,{v2}u,0x{mask:04x}u}},' for v1,v2,mask in door_use_groups) or '    {0u,0u,0u},'
+     door_walk_group_text='\n'.join(f'    {{{v1}u,{v2}u,0x{mask:04x}u}},' for v1,v2,mask in door_walk_groups) or '    {0u,0u,0u},'
++    door_shoot_group_text='\n'.join(f'    {{{v1}u,{v2}u,0x{mask:04x}u}},' for v1,v2,mask in door_shoot_groups) or '    {0u,0u,0u},'
+     lift_text='\n'.join(f'    {{{sec}u,{top},{bottom},0x{cfg:02x}u}},' for sec,top,bottom,cfg in lifts) or '    {0u,0,0,0u},'
+     lift_trigger_text='\n'.join(f'    {{{v1}u,{v2}u,0x{fl:02x}u}},' for v1,v2,fl in lift_triggers) or '    {0u,0u,0u},'
+     node_text='\n'.join(f'    {{{x},{y},{dx},{dy},{a}u,{b}u,{c}u}},'
+@@ -483,7 +488,7 @@
+     teleport_text='\n'.join(f'    {{{v1}u,{v2}u,{x},{y},{ang}u,{fl}u}},' for v1,v2,x,y,ang,fl in teleports) or '    {0u,0u,0,0,0u,0u},'
+ 
+     coll_store=max(1,len(collision)); door_store=max(1,len(doors)); door_trig_store=max(1,len(door_triggers))
+-    door_use_group_store=max(1,len(door_use_groups)); door_walk_group_store=max(1,len(door_walk_groups))
++    door_use_group_store=max(1,len(door_use_groups)); door_walk_group_store=max(1,len(door_walk_groups)); door_shoot_group_store=max(1,len(door_shoot_groups))
+     lift_store=max(1,len(lifts)); lift_trig_store=max(1,len(lift_triggers)); pickup_store=max(1,len(pickups)); tele_store=max(1,len(teleports)); nav_store=max(1,len(nav_edges))
+     node_dir_decl='int8_t dx,dy;' if dir8 else 'int16_t dx,dy;'
+     out=f'''/* AUTO-GENERATED compact map by tools/gen_iwad_map.py from {args.wad.name}:{args.mapname}. */
+@@ -506,6 +511,7 @@
+ #define DOOM_DOOR_TRIGGER_COUNT {len(door_triggers)}u
+ #define DOOM_DOOR_USE_GROUP_COUNT {len(door_use_groups)}u
+ #define DOOM_DOOR_WALK_GROUP_COUNT {len(door_walk_groups)}u
++#define DOOM_DOOR_SHOOT_GROUP_COUNT {len(door_shoot_groups)}u
+ #define DOOM_DOOR_STAY_MASK 0x{sum(1<<door_id_by_sec[sec] for sec in door_stay_secs if sec in door_id_by_sec):04x}u
+ #define DOOM_LIFT_COUNT {len(lifts)}u
+ #define DOOM_LIFT_TRIGGER_COUNT {len(lift_triggers)}u
+@@ -608,6 +614,9 @@
+ static const DoomDoorGroupTrigger doom_door_walk_groups[{door_walk_group_store}u] PROGMEM = {{
+ {door_walk_group_text}
+ }};
++static const DoomDoorGroupTrigger doom_door_shoot_groups[{door_shoot_group_store}u] PROGMEM = {{
++{door_shoot_group_text}
++}};
+ static const DoomLiftConfig doom_lifts[{lift_store}u] PROGMEM = {{
+ {lift_text}
+ }};
+@@ -640,12 +649,12 @@
+     args.output.parent.mkdir(parents=True,exist_ok=True); args.output.write_text(out)
+     node_bytes=len(node_rows)*(9 if dir8 else 11)
+     est=(len(verts)*3+len(segs)*9+len(ssecs)*3+node_bytes+len(collision)*3+
+-         len(doors)*4+len(door_triggers)*5+(len(door_use_groups)+len(door_walk_groups))*6+
++         len(doors)*4+len(door_triggers)*5+(len(door_use_groups)+len(door_walk_groups)+len(door_shoot_groups))*6+
+          len(lifts)*4+len(lift_triggers)*5+
+          len(pickups)*7+len(teleports)*10+len(ss_sector)+len(nav_offsets)*2+len(nav_edges)*4+len(dmstarts)*5+130+704)
+     print(f'{args.mapname}: center=({center_x},{center_y}) bbox=({minx},{maxx},{miny},{maxy})')
+     print(f'vertices {len(verts)} segs {len(segs)} subsectors {len(ssecs)} nodes {len(node_rows)} merges {merge_count}')
+-    print(f'collision {len(collision)} doors {len(doors)} door_use_groups {len(door_use_groups)} door_walk_groups {len(door_walk_groups)} lifts {len(lifts)} teleports {len(teleports)} pickups {len(pickups)} nav_edges {len(nav_edges)} dmstarts {len(dmstarts)} node_dir8={dir8} exact_tagged_doors={exact_tagged_doors}')
++    print(f'collision {len(collision)} doors {len(doors)} door_use_groups {len(door_use_groups)} door_walk_groups {len(door_walk_groups)} door_shoot_groups {len(door_shoot_groups)} lifts {len(lifts)} teleports {len(teleports)} pickups {len(pickups)} nav_edges {len(nav_edges)} dmstarts {len(dmstarts)} node_dir8={dir8} exact_tagged_doors={exact_tagged_doors}')
+     print('estimated compact map/table bytes',est)
+     print('wrote',args.output)
+ 
+--- doom_runtime_map.pass24.h	2026-08-08 03:47:13.501113849 +0000
++++ doom_runtime_map.h	2026-08-08 03:50:03.898303058 +0000
+@@ -6,6 +6,9 @@
+ #define DOOM_MAP_E1M3  2
+ #define DOOM_MAP_MAP01 3
+ #define DOOM_MAP_MAP07 4
++#define DOOM_MAP_E1M2  5
++#define DOOM_MAP_E3M8  6
++#define DOOM_MAP_MAP32 7
+ 
+ #ifndef DOOM_MAP
+ #define DOOM_MAP DOOM_MAP_E1M1
+@@ -19,6 +22,12 @@
+ #include "maps/doom_map_map01.h"
+ #elif DOOM_MAP == DOOM_MAP_MAP07
+ #include "maps/doom_map_map07.h"
++#elif DOOM_MAP == DOOM_MAP_E1M2
++#include "maps/doom_map_e1m2.h"
++#elif DOOM_MAP == DOOM_MAP_E3M8
++#include "maps/doom_map_e3m8.h"
++#elif DOOM_MAP == DOOM_MAP_MAP32
++#include "maps/doom_map_map32.h"
+ #else
+ #error Invalid DOOM_MAP selection
+ #endif
+--- default/Makefile.pass24	2026-08-08 03:47:13.500346006 +0000
++++ default/Makefile	2026-08-08 03:56:39.761896204 +0000
+@@ -5,22 +5,32 @@
+ ## General flags
+ PROJECT = Doom Wireframe Mode23
+ 
+-# Build one map at a time. Valid: E1M1, E1M3, MAP01, MAP07.
++# Build one map at a time. Valid: E1M1, E1M2, E1M3, E3M8, MAP01, MAP07, MAP32.
++E3M8_WAD ?= ../iwads/DOOM.WAD
+ MAP ?= E1M1
+ ifeq ($(MAP),E1M1)
+ MAP_ID = 1
+ MAP_HEADER = ../maps/doom_map_e1m1.h
++else ifeq ($(MAP),E1M2)
++MAP_ID = 5
++MAP_HEADER = ../maps/doom_map_e1m2.h
+ else ifeq ($(MAP),E1M3)
+ MAP_ID = 2
+ MAP_HEADER = ../maps/doom_map_e1m3.h
++else ifeq ($(MAP),E3M8)
++MAP_ID = 6
++MAP_HEADER = ../maps/doom_map_e3m8.h
+ else ifeq ($(MAP),MAP01)
+ MAP_ID = 3
+ MAP_HEADER = ../maps/doom_map_map01.h
+ else ifeq ($(MAP),MAP07)
+ MAP_ID = 4
+ MAP_HEADER = ../maps/doom_map_map07.h
++else ifeq ($(MAP),MAP32)
++MAP_ID = 7
++MAP_HEADER = ../maps/doom_map_map32.h
+ else
+-$(error Unknown MAP='$(MAP)'; use E1M1, E1M3, MAP01, or MAP07)
++$(error Unknown MAP='$(MAP)'; use E1M1, E1M2, E1M3, E3M8, MAP01, MAP07, or MAP32)
+ endif
+ 
+ GAME = DoomWireframe_$(MAP)
+@@ -118,28 +128,41 @@
+ LIBDIRS =
+ LIBS =
+ 
+-.PHONY: all clean size runtime-data reference-data e1m1 e1m3 map01 map07 maps
+-all: $(TARGET) $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze size
++.PHONY: all clean size runtime-data reference-data e1m1 e1m2 e1m3 e3m8 map01 map07 map32 maps
++all: $(MAP_HEADER) $(TARGET) $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze size
+ 
+ 
+ runtime-data:
+ 	@echo "Runtime map headers are pre-generated under ../maps/."
+ 	@echo "Use tools/gen_runtime_map.py for optimized E1M1 or tools/gen_iwad_map.py for other IWAD maps."
+ 
+-maps: e1m1 e1m3 map01 map07
++maps: e1m1 e1m2 e1m3 map01 map07 map32
+ 
+ e1m1:
+ 	$(MAKE) MAP=E1M1 all
+ 
++e1m2:
++	$(MAKE) MAP=E1M2 all
++
+ e1m3:
+ 	$(MAKE) MAP=E1M3 all
+ 
++e3m8:
++	$(MAKE) MAP=E3M8 all
++
+ map01:
+ 	$(MAKE) MAP=MAP01 all
+ 
+ map07:
+ 	$(MAKE) MAP=MAP07 all
+ 
++map32:
++	$(MAKE) MAP=MAP32 all
++
++../maps/doom_map_e3m8.h: ../tools/gen_iwad_map.py
++	@test -f "$(E3M8_WAD)" || (echo "E3M8 requires a registered/Ultimate Doom IWAD. Put DOOM.WAD at ../iwads/DOOM.WAD or set E3M8_WAD=/path/to/DOOM.WAD"; exit 1)
++	python3 ../tools/gen_iwad_map.py --wad "$(E3M8_WAD)" --map E3M8 --output $@
++
+ reference-data:
+ 	python3 ../tools/gen_reference_frames.py --source ../../doom-master --output ../doom_reference_frames.h
+ 

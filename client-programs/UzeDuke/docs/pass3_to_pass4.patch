@@ -1,0 +1,3424 @@
+diff -ruN /mnt/data/doom_pass3_work/DoomWireframe.c /mnt/data/doom_pass4_work/DoomWireframe.c
+--- /mnt/data/doom_pass3_work/DoomWireframe.c	2026-08-07 11:09:35.866280551 +0000
++++ /mnt/data/doom_pass4_work/DoomWireframe.c	2026-08-07 11:20:34.417203168 +0000
+@@ -1,7 +1,7 @@
+ /*
+  * DoomWireframe - Uzebox Mode 23 live-render pass
+  *
+- * Pass 3 adds strafing and a compact 128-column portal aperture clipper.
++ * Pass 4 adds manually operated E1M1 doors and VSYNC-based frame pacing.
+  * BSP traversal remains front-to-back.  Each column stores the currently
+  * visible top/bottom Y aperture; solid walls close it and two-sided portals
+  * tighten it.  This provides hidden-line removal without a pixel Z-buffer.
+@@ -29,6 +29,25 @@
+ #define DOOM_NEAR 1
+ #define DOOM_BSP_STACK 24u
+ 
++/* Present at most 30 rendered frames/sec by default. Physics still uses the
++ * actual 60 Hz VSYNC delta, so movement speed does not depend on render cost.
++ * Set to 1 for uncapped rendering or 3 for a very steady 20 Hz target. */
++#ifndef DOOM_FRAME_TICKS
++#define DOOM_FRAME_TICKS 2u
++#endif
++#ifndef DOOM_MAX_SIM_TICKS
++#define DOOM_MAX_SIM_TICKS 6u
++#endif
++
++#define DOOM_DOOR_CLOSED  0u
++#define DOOM_DOOR_OPENING 1u
++#define DOOM_DOOR_OPEN    2u
++#define DOOM_DOOR_CLOSING 3u
++#define DOOM_DOOR_SPEED88 96
++#define DOOM_DOOR_WAIT_TICKS 120u
++#define DOOM_DOOR_USE_RANGE 96
++#define DOOM_PLAYER_HEIGHT_PS 8
++
+ #ifndef DOOM_PORTAL_HLR
+ #define DOOM_PORTAL_HLR 1
+ #endif
+@@ -40,6 +59,9 @@
+ static uint8_t player_angle;
+ static uint16_t old_pad;
+ static uint8_t auto_spin;
++static int16_t door_ceil88[DOOM_DOOR_COUNT];
++static uint8_t door_state[DOOM_DOOR_COUNT];
++static uint8_t door_timer[DOOM_DOOR_COUNT];
+ /* Current visible vertical aperture for each screen column.  Open when
+  * clip_top[x] <= clip_bottom[x], closed otherwise. */
+ static uint8_t clip_top[DOOM_SCREEN_W];
+@@ -70,12 +92,87 @@
+     return doom_round_shift8((int32_t)a * (int32_t)b);
+ }
+ 
++static int8_t doom_door_ceil_ps(uint8_t door)
++{
++    return (int8_t)doom_round_shift8(door_ceil88[door]);
++}
++
++static uint8_t doom_door_passable(uint8_t door)
++{
++    const int8_t floor=(int8_t)pgm_read_byte(&doom_doors[door].floor);
++    return (int16_t)doom_door_ceil_ps(door) - floor >= DOOM_PLAYER_HEIGHT_PS;
++}
++
++static void doom_reset_doors(void)
++{
++    for(uint8_t i=0u;i<DOOM_DOOR_COUNT;++i){
++        const int8_t closed=(int8_t)pgm_read_byte(&doom_doors[i].closed);
++        door_ceil88[i]=(int16_t)closed << 8;
++        door_state[i]=DOOM_DOOR_CLOSED;
++        door_timer[i]=0u;
++    }
++}
++
++static void doom_open_door(uint8_t door)
++{
++    if(door>=DOOM_DOOR_COUNT) return;
++    if(door_state[door]==DOOM_DOOR_OPEN){
++        door_timer[door]=DOOM_DOOR_WAIT_TICKS;
++    }else{
++        door_state[door]=DOOM_DOOR_OPENING;
++        door_timer[door]=0u;
++    }
++}
++
++static void doom_update_doors(uint8_t ticks)
++{
++    if(ticks==0u) return;
++    for(uint8_t i=0u;i<DOOM_DOOR_COUNT;++i){
++        const int16_t closed=(int16_t)(int8_t)pgm_read_byte(&doom_doors[i].closed) << 8;
++        const int16_t opened=(int16_t)(int8_t)pgm_read_byte(&doom_doors[i].opened) << 8;
++        const int16_t step=(int16_t)(DOOM_DOOR_SPEED88 * ticks);
++        switch(door_state[i]){
++        case DOOM_DOOR_OPENING:
++            door_ceil88[i]=(int16_t)(door_ceil88[i]+step);
++            if(door_ceil88[i]>=opened){
++                door_ceil88[i]=opened;
++                door_state[i]=DOOM_DOOR_OPEN;
++                door_timer[i]=DOOM_DOOR_WAIT_TICKS;
++            }
++            break;
++        case DOOM_DOOR_OPEN:
++            if(ticks>=door_timer[i]){
++                door_timer[i]=0u;
++                door_state[i]=DOOM_DOOR_CLOSING;
++            }else door_timer[i]=(uint8_t)(door_timer[i]-ticks);
++            break;
++        case DOOM_DOOR_CLOSING:
++            door_ceil88[i]=(int16_t)(door_ceil88[i]-step);
++            if(door_ceil88[i]<=closed){
++                door_ceil88[i]=closed;
++                door_state[i]=DOOM_DOOR_CLOSED;
++            }
++            break;
++        default:
++            door_ceil88[i]=closed;
++            break;
++        }
++    }
++}
++
+ static void doom_load_vertex(uint16_t index, int16_t *x, int16_t *y)
+ {
+     *x = (int16_t)pgm_read_word(&doom_vertices[index].x);
+     *y = (int16_t)pgm_read_word(&doom_vertices[index].y);
+ }
+ 
++static void doom_load_vertex_full(uint16_t index, int16_t *x, int16_t *y)
++{
++    doom_load_vertex(index,x,y);
++    *x=(int16_t)(DOOM_MAP_CENTER_X + (*x)*DOOM_RUNTIME_PRESCALE);
++    *y=(int16_t)(DOOM_MAP_CENTER_Y + (*y)*DOOM_RUNTIME_PRESCALE);
++}
++
+ static void doom_load_seg(uint16_t index, DoomSeg *s)
+ {
+     s->v1 = pgm_read_word(&doom_segs[index].v1);
+@@ -85,6 +182,15 @@
+     s->bf = (int8_t)pgm_read_byte(&doom_segs[index].bf);
+     s->bc = (int8_t)pgm_read_byte(&doom_segs[index].bc);
+     s->flags = pgm_read_byte(&doom_segs[index].flags);
++    s->door_roles = pgm_read_byte(&doom_segs[index].door_roles);
++}
++
++static void doom_apply_dynamic_seg(DoomSeg *s)
++{
++    const uint8_t fd=(uint8_t)(s->door_roles & 0x0fu);
++    const uint8_t bd=(uint8_t)(s->door_roles >> 4);
++    if(fd) s->fc=doom_door_ceil_ps((uint8_t)(fd-1u));
++    if(bd) s->bc=doom_door_ceil_ps((uint8_t)(bd-1u));
+ }
+ 
+ static void doom_load_node(uint16_t index, DoomNode *n)
+@@ -440,6 +546,7 @@
+     int16_t ft1,ft2,fb1,fb2;
+ 
+     doom_load_seg(si,&s);
++    doom_apply_dynamic_seg(&s);
+     doom_load_vertex(s.v1,&wx1,&wy1);
+     doom_load_vertex(s.v2,&wx2,&wy2);
+     if(!doom_front_facing(wx1,wy1,wx2,wy2)) return;
+@@ -460,13 +567,18 @@
+     ft1=doom_project_y(s.fc,sc1); ft2=doom_project_y(s.fc,sc2);
+     fb1=doom_project_y(s.ff,sc1); fb2=doom_project_y(s.ff,sc2);
+ 
+-    if(s.flags & DOOM_SEG_SOLID){
++    {
++        uint8_t solid=(uint8_t)(s.flags & DOOM_SEG_SOLID);
++        if((s.flags & DOOM_SEG_TWOSIDED) && s.door_roles)
++            solid=(uint8_t)(s.bc <= s.ff || s.bf >= s.fc);
++        if(solid){
+         doom_draw_visible_line(sx1,ft1,sx2,ft2);
+         doom_draw_visible_line(sx1,fb1,sx2,fb2);
+         if(!(s.flags & DOOM_SEG_NOVT1)) doom_draw_visible_line(sx1,ft1,sx1,fb1);
+         if(!(s.flags & DOOM_SEG_NOVT2)) doom_draw_visible_line(sx2,ft2,sx2,fb2);
+-        doom_mark_solid(sx1,sx2);
+-        return;
++            doom_mark_solid(sx1,sx2);
++            return;
++        }
+     }
+ 
+     {
+@@ -568,8 +680,10 @@
+     if(ax==bx && ay==by) return 0u;
+ 
+     for(uint16_t i=0;i<DOOM_COLLISION_EDGE_COUNT;++i){
++        const uint8_t door=pgm_read_byte(&doom_collision_edges[i].door);
+         const uint16_t v1=pgm_read_word(&doom_collision_edges[i].v1);
+         const uint16_t v2=pgm_read_word(&doom_collision_edges[i].v2);
++        if(door!=0xffu && doom_door_passable(door)) continue;
+         int16_t x1,y1,x2,y2;
+         int32_t old_side,new_side,m1,m2;
+         doom_load_vertex(v1,&x1,&y1); doom_load_vertex(v2,&x2,&y2);
+@@ -580,8 +694,10 @@
+ 
+         old_side=doom_cross_full(x1,y1,x2,y2,ax,ay);
+         new_side=doom_cross_full(x1,y1,x2,y2,bx,by);
+-        /* Moving away from a quantized wall we already touch is allowed. */
+-        if(old_side==0 && new_side!=0) continue;
++        /* A quantized point already on a wall may move away or along it.
++         * Treating collinear motion as an intersection makes distant walls on
++         * the same infinite line falsely block the player. */
++        if(old_side==0) continue;
+         if(!(((old_side<0 && new_side>0) || (old_side>0 && new_side<0)) ||
+              new_side==0)) continue;
+ 
+@@ -610,20 +726,50 @@
+     player_y88 = ((int32_t)(DOOM_SPAWN_Y - DOOM_MAP_CENTER_Y) * 256) / DOOM_RUNTIME_PRESCALE;
+     player_angle=DOOM_SPAWN_ANGLE;
+     auto_spin=0u;
++    doom_reset_doors();
+ }
+ 
+-static void doom_update_input(void)
++static void doom_use_door(void)
++{
++    const int16_t px=doom_player_full_x();
++    const int16_t py=doom_player_full_y();
++    const int16_t s=(int16_t)pgm_read_word(&doom_sin256[player_angle]);
++    const int16_t c=(int16_t)pgm_read_word(&doom_sin256[(uint8_t)(player_angle+64u)]);
++    int32_t best=(int32_t)DOOM_DOOR_USE_RANGE*DOOM_DOOR_USE_RANGE+1;
++    uint8_t best_door=0xffu;
++    for(uint8_t i=0u;i<DOOM_DOOR_TRIGGER_COUNT;++i){
++        const uint16_t v1=pgm_read_word(&doom_door_triggers[i].v1);
++        const uint16_t v2=pgm_read_word(&doom_door_triggers[i].v2);
++        const uint8_t door=pgm_read_byte(&doom_door_triggers[i].door);
++        int16_t x1,y1,x2,y2,mx,my,dx,dy;
++        int32_t d2,facing;
++        doom_load_vertex_full(v1,&x1,&y1);
++        doom_load_vertex_full(v2,&x2,&y2);
++        mx=(int16_t)(((int32_t)x1+x2)/2);
++        my=(int16_t)(((int32_t)y1+y2)/2);
++        dx=(int16_t)(mx-px); dy=(int16_t)(my-py);
++        d2=(int32_t)dx*dx + (int32_t)dy*dy;
++        if(d2>best) continue;
++        facing=(int32_t)c*dx + (int32_t)s*dy;
++        if(facing<=0) continue;
++        best=d2; best_door=door;
++    }
++    if(best_door!=0xffu) doom_open_door(best_door);
++}
++
++static void doom_update_input(uint8_t ticks)
+ {
+     const uint16_t pad=ReadJoypad(0);
+     const uint16_t pressed=(uint16_t)(pad & (uint16_t)~old_pad);
+ 
+     /* Source angle convention is counter-clockwise. Increasing angle from the
+      * spawn direction (+Y) turns toward -X, i.e. LEFT on screen. */
+-    if((pad & BTN_LEFT) && !(pad & BTN_RIGHT)) player_angle=(uint8_t)(player_angle+2u);
+-    if((pad & BTN_RIGHT) && !(pad & BTN_LEFT)) player_angle=(uint8_t)(player_angle-2u);
++    if((pad & BTN_LEFT) && !(pad & BTN_RIGHT)) player_angle=(uint8_t)(player_angle+(uint8_t)(2u*ticks));
++    if((pad & BTN_RIGHT) && !(pad & BTN_LEFT)) player_angle=(uint8_t)(player_angle-(uint8_t)(2u*ticks));
+ 
+     if(pressed & BTN_START) auto_spin^=1u;
+     if(pressed & BTN_SELECT) doom_reset_player();
++    if(pressed & BTN_A) doom_use_door();
+ 
+     {
+         const int16_t s=(int16_t)pgm_read_word(&doom_sin256[player_angle]);
+@@ -631,8 +777,8 @@
+         /* ~5 WAD units per rendered frame at cardinal headings. Forward is
+          * (cos,sin); a 90-degree left strafe is (-sin,cos). Combine both
+          * axes before collision so diagonal input is not artificially faster. */
+-        const int16_t fdx=(int16_t)(((int32_t)c*5)/8);
+-        const int16_t fdy=(int16_t)(((int32_t)s*5)/8);
++        const int16_t fdx=(int16_t)(((int32_t)c*5*ticks)/8);
++        const int16_t fdy=(int16_t)(((int32_t)s*5*ticks)/8);
+         const int16_t ldx=(int16_t)-fdy;
+         const int16_t ldy=fdx;
+         const uint8_t forward_axis=(uint8_t)(((pad & BTN_UP)!=0u) ^ ((pad & BTN_DOWN)!=0u));
+@@ -650,17 +796,36 @@
+         }
+         if(dx || dy) doom_try_move(dx,dy);
+     }
+-    if(auto_spin) player_angle=(uint8_t)(player_angle+1u);
++    if(auto_spin) player_angle=(uint8_t)(player_angle+ticks);
+     old_pad=pad;
+ }
+ 
+ int main(void)
+ {
++    uint16_t last_start;
+     doom_reset_player();
+     SetPalette(DOOM_COLOR_WHITE,DOOM_COLOR_BLACK);
++    last_start=GetVsyncCounter();
+     for(;;){
++        uint16_t now,elapsed;
++        uint8_t ticks;
++
++        /* Pointer-flip Mode 23 requires at least one VSYNC after Display()
++         * before the returned draw buffer is touched again. Then wait to the
++         * absolute presentation cadence if the renderer finished early. */
+         WaitVsync(1);
+-        doom_update_input();
++        now=GetVsyncCounter();
++        while((uint16_t)(now-last_start) < DOOM_FRAME_TICKS){
++            WaitVsync(1);
++            now=GetVsyncCounter();
++        }
++        elapsed=(uint16_t)(now-last_start);
++        last_start=now;
++        ticks=(elapsed>DOOM_MAX_SIM_TICKS)?DOOM_MAX_SIM_TICKS:(uint8_t)elapsed;
++        if(ticks==0u) ticks=1u;
++
++        doom_update_input(ticks);
++        doom_update_doors(ticks);
+         ArduboyClear();
+         doom_render_world();
+         ArduboyDisplay();
+diff -ruN /mnt/data/doom_pass3_work/README.md /mnt/data/doom_pass4_work/README.md
+--- /mnt/data/doom_pass3_work/README.md	2026-08-07 11:14:32.577098549 +0000
++++ /mnt/data/doom_pass4_work/README.md	2026-08-07 11:22:04.522257026 +0000
+@@ -1,7 +1,7 @@
+-# DoomWireframe — Uzebox Mode 23, live-render pass 3
++# DoomWireframe — Uzebox Mode 23, live-render pass 4
+ 
+-Pass 3 adds SNES-shoulder strafing and hidden-line removal to the live E1M1
+-renderer.
++Pass 4 adds manually operated E1M1 doors and stabilizes apparent movement speed
++when renderer cost changes sharply from one viewpoint to another.
+ 
+ ## Controls
+ 
+@@ -11,72 +11,92 @@
+ - `DOWN`: walk backward.
+ - `L / SL`: strafe left.
+ - `R / SR`: strafe right.
++- `A`: use/open a door in front of the player.
+ - `START`: toggle slow automatic left rotation.
+-- `SELECT`: reset to the original E1M1 spawn `(1056,-3616)`, angle byte 64.
++- `SELECT`: reset to the E1M1 spawn and close/reset doors.
+ 
+-A/B/X/Y remain free for later use/fire controls. Combined forward+strafe input
+-is normalized by about `1/sqrt(2)` so diagonal movement is not artificially
+-faster.
++Forward+strafe remains normalized by about `1/sqrt(2)`.
++
++## Frame pacing / consistent movement
++
++Pass 3 advanced the player once per rendered frame. That makes movement speed
++change with scene complexity: if one view renders at 60 Hz and another at 30 Hz,
++the player also moves at half speed in the expensive view.
++
++Pass 4 uses the kernel `GetVsyncCounter()` as the simulation clock. Movement,
++turning, auto-spin, and door animation are scaled by the actual number of 60 Hz
++VSYNC ticks between rendered frames.
++
++The default build also caps presentation to a two-VSYNC cadence (about 30 Hz):
++
++```sh
++make                 # FRAME_TICKS=2, ~30 Hz target
++make FRAME_TICKS=1   # uncapped / 60 Hz target
++make FRAME_TICKS=3   # conservative ~20 Hz target
++```
++
++The 30 Hz default is intentional. Fast viewpoints wait instead of bouncing up
++to 60 Hz, while a renderer miss still advances simulation by elapsed VSYNCs.
++This should make transitions between cheap and expensive BSP views much less
++jarring. The mandatory post-`Display()` VSYNC required by the Mode 23 pointer
++flip is preserved.
++
++Simulation catch-up is capped at six ticks to avoid a very large movement jump
++after an abnormal stall.
++
++## Doors
++
++E1M1 contains four ceiling-door sectors. The runtime-data generator now marks
++the two-sided segs belonging to those doors and emits eight actual DOOM door
++linedefs as use triggers.
++
++Press `A` while facing a door from within roughly 96 WAD units. The door:
++
++1. raises from its sector floor;
++2. opens to four WAD units below the lowest neighboring ceiling;
++3. stays open for about two seconds;
++4. closes again.
++
++Pressing `A` again while it is closing makes it reopen. Collision remains solid
++until the opening has enough vertical clearance; once passable, only the two
++door-face collision edges are disabled. The jamb/side walls remain solid.
++
++Door heights feed directly into the existing portal/hidden-line renderer, so an
++opening door gradually reveals geometry behind it rather than simply removing a
++wall line.
+ 
+ ## Hidden-line removal
+ 
+-The renderer still walks the BSP front-to-back, but the old 128-byte solid-only
+-column mask has been replaced by two 128-byte arrays:
++The Pass 3 128-column analytical aperture clipper remains enabled. Each column
++stores a top and bottom visible Y bound (256 bytes total). Front-to-back BSP
++traversal closes columns behind solid walls and tightens them through open
++portals. This avoids a pixel Z-buffer and substantially reduces see-through
++wireframe lines.
++
++At the original spawn with all doors closed, the Pass 4 host renderer still
++produces the same 67 Mode-23 line calls as Pass 3.
++
++## Collision
++
++Collision is still zero-radius, but Pass 4 fixes a pre-existing edge case:
++movement exactly collinear with a distant wall could be misclassified as an
++intersection because both cross products were zero. Collinear motion from an
++already-on-line position is now allowed, matching the intended wall-slide
++behavior.
+ 
+-- `clip_top[x]`: highest currently visible screen Y for column x;
+-- `clip_bottom[x]`: lowest currently visible screen Y for column x.
++## Current generated E1M1 data
+ 
+-A solid wall closes its X range. A two-sided portal intersects the current
+-aperture with the lower ceiling and higher floor of the two sectors. Lines are
+-drawn only through the remaining aperture.
+-
+-This is deliberately not a pixel Z-buffer and does not touch the 1024-byte Mode
+-23 framebuffer for depth testing. The visibility state costs 256 bytes total.
+-It is a lower-resolution AVR-oriented form of the original renderer's analytical
+-portal-span idea.
+-
+-At the E1M1 spawn view:
+-
+-- Pass 2 live renderer: 95 Mode-23 line calls;
+-- Pass 3 aperture renderer: 67 line calls;
+-- exact source reference: 71 clipped fragments.
+-
+-A host raster comparison against the exact reference improves from 819 differing
+-pixels in Pass 2 to 346 in Pass 3. Excess/see-through pixels fall from 631 to
+-168; missing pixels slightly improve from 188 to 178.
+-
+-The remaining difference comes from integer projection differences and the fact
+-that this pass stores one top/bottom aperture pair per screen column rather than
+-the source engine's full trapezoid endpoint-span representation.
+-
+-## What is live now
+-
+-- Runtime player X/Y and angle.
+-- Forward/back movement and shoulder-button strafing.
+-- Basic zero-radius collision against 321 unique solid/closed wall edges.
+-- E1M1 vertices, segs, subsectors and BSP nodes in AVR `PROGMEM`.
+-- Runtime front-to-back BSP traversal.
+-- Runtime fixed-point transform and 128x64 perspective projection.
+-- Player eye Z follows the current subsector floor.
+-- Solid walls and two-sided ceiling/floor steps.
+-- Per-column portal hidden-line removal and early fully-occluded exit.
+-- Stock inline mixer, channel 5 disabled.
+-
+-## RAM strategy
+-
+-Mode 23 uses two 1024-byte framebuffers. Pass 3 visibility state is 256 bytes,
+-plus a 48-byte 24-entry BSP stack and small camera/local state. There is still
+-no full per-pixel depth buffer and no per-vertex RAM cache.
+-
+-## Deliberate limitations
+-
+-- Collision is still zero-radius and does not implement full DOOM step/player
+-  radius rules.
+-- Doors/lifts remain at their initial static heights.
+-- BSP child bounding boxes are not yet used for frustum rejection.
+-- Geometry remains in flash; the intended final layout is SPI RAM.
+-- The 128-column aperture clipper is simpler than the source trapezoid span
+-  pool, so a few edge fragments can still differ around portal boundaries.
++- 454 vertices
++- 649 renderable/merged segs
++- 221 subsectors
++- 220 BSP nodes
++- 321 unique collision edges
++- 4 door configurations
++- 8 door use-trigger linedefs
++- 256-entry signed trig table
++- 1024-entry projection reciprocal table
++
++The geometry is still in AVR `PROGMEM`; SPI-RAM repacking remains a later step.
+ 
+ ## Build
+ 
+@@ -87,40 +107,24 @@
+ make clean && make
+ ```
+ 
+-The Makefile uses:
++The kernel configuration remains Mode 23 + stock inline mixer:
+ 
+ ```make
+ -DVIDEO_MODE=23 -DVM23_ENABLE_TEXT=0 \
+ -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0
+ ```
+ 
+-A clean rebuild is required after changing mixer/video options.
+-
+-## Regenerating runtime data
+-
+-```sh
+-python3 tools/gen_runtime_map.py \
+-    --source /path/to/doom-master \
+-    --output doom_runtime_map.h
+-```
+-
+-Current generated level data contains:
+-
+-- 454 vertices
+-- 649 renderable/merged segs
+-- 221 subsectors
+-- 220 BSP nodes
+-- 256-entry signed trig table
+-- 1024-entry projection reciprocal table
+-- 321 unique solid collision edges
++A clean rebuild is required after changing kernel/video/mixer options.
+ 
+-The 64 prerecorded spawn-angle frames remain only as a regression oracle and
+-are not linked into the ROM.
++## Host validation in this pass
+ 
+-## Next work
++- strict `gcc -Wall -Wextra -Werror` compilation;
++- closed spawn remains 67 line calls;
++- all four use-trigger viewpoints activate the intended door;
++- each door reaches its generated open height and becomes passable;
++- closed door collision blocks crossing;
++- fully opened door collision permits crossing;
++- dynamic open-door views render without traversal/clipper failures.
+ 
+-If Pass 3 remains fast on hardware, the next useful steps are BSP bounding-box
+-rejection and then doors/lifts/use interaction. If portal clipping costs more
+-than expected, it can be converted from the current 128-column arrays to the
+-source engine's sparse trapezoid span list, or the hot column walkers can move to
+-AVR assembly.
++The container does not have `avr-gcc`, so the actual ATmega644 link/size still
++needs to be checked with the Uzebox toolchain.
+diff -ruN /mnt/data/doom_pass3_work/default/Makefile /mnt/data/doom_pass4_work/default/Makefile
+--- /mnt/data/doom_pass3_work/default/Makefile	2026-08-07 11:09:05.212604186 +0000
++++ /mnt/data/doom_pass4_work/default/Makefile	2026-08-07 11:22:04.522139461 +0000
+@@ -1,5 +1,5 @@
+ ###############################################################################
+-# DoomWireframe - Uzebox Mode 23 live renderer pass 3
++# DoomWireframe - Uzebox Mode 23 live renderer pass 4
+ ###############################################################################
+ 
+ ## General flags
+@@ -16,6 +16,9 @@
+ KERNEL_OPTIONS = -DVIDEO_MODE=23 -DINTRO_LOGO=0 -DVM23_ENABLE_TEXT=0 \
+                  -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0
+ 
++## Game pacing: 2 = 30 Hz cap, 1 = uncapped/60 Hz target, 3 = 20 Hz.
++FRAME_TICKS ?= 2
++
+ ## Compile/link options
+ COMMON = -mmcu=$(MCU)
+ INCLUDES = -I"$(KERNEL_DIR)" -I".."
+@@ -24,7 +27,7 @@
+ CFLAGS += -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os
+ CFLAGS += -fsigned-char -ffunction-sections -fdata-sections
+ CFLAGS += -MD -MP -MT $(*F).o -MF dep/$(@F).d
+-CFLAGS += $(KERNEL_OPTIONS)
++CFLAGS += $(KERNEL_OPTIONS) -DDOOM_FRAME_TICKS=$(FRAME_TICKS)
+ 
+ ASMFLAGS = $(CFLAGS)
+ ASMFLAGS += -x assembler-with-cpp -Wa,-gdwarf2
+diff -ruN /mnt/data/doom_pass3_work/docs/PASS4_NOTES.md /mnt/data/doom_pass4_work/docs/PASS4_NOTES.md
+--- /mnt/data/doom_pass3_work/docs/PASS4_NOTES.md	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/doom_pass4_work/docs/PASS4_NOTES.md	2026-08-07 11:22:04.522314601 +0000
+@@ -0,0 +1,63 @@
++# Pass 4 engineering notes — paced simulation and usable doors
++
++## Why speed varied
++
++Pass 3 updated movement once per completed render. Its renderer has intentionally
++variable cost: BSP depth, number of visible portal columns, and the number of
++Mode 23 line runs all change with viewpoint. Therefore rendered FPS also changed
++player speed.
++
++Pass 4 uses `GetVsyncCounter()` as a 60 Hz time source. A rendered frame receives
++`ticks = current_vsync - previous_frame_start`, capped at six. Turning and
++movement multiply their old one-tick step by `ticks`.
++
++`DOOM_FRAME_TICKS` provides an absolute presentation floor. Default 2 targets
++30 Hz. The loop always performs at least one `WaitVsync(1)` after `Display()` to
++honor the Mode 23 pointer-flip lifetime, then waits additional VSYNCs only when
++needed to reach the target cadence.
++
++## Door data
++
++The generator discovers the four E1M1 ceiling movers:
++
++| door id | sector | floor/closed PS | open PS |
++|---:|---:|---:|---:|
++| 0 | 4  | 0  | 10 |
++| 1 | 68 | -4 | 6  |
++| 2 | 76 | -4 | 6  |
++| 3 | 81 | -4 | 6  |
++
++The open height is the lowest neighboring ceiling minus four WAD units, then
++converted with the same source prescale as the static renderer.
++
++Each `DoomSeg` gets one `door_roles` byte: low nibble = front door id + 1, high
++nibble = back door id + 1. Zero means no door. This costs 649 bytes of flash but
++makes the hot render lookup constant-time.
++
++Two-sided door segs re-derive SOLID at runtime from the current heights. One-sided
++jambs remain permanently solid.
++
++`DoomCollisionEdge` gained one byte containing the door id or `0xff`. Exactly
++eight of the 321 collision edges are dynamic door faces. They remain blocking
++until door clearance reaches `DOOM_PLAYER_HEIGHT_PS`.
++
++## Door state
++
++RAM cost is small: four signed 8.8 ceiling positions plus four state bytes and
++four timers (16 bytes total).
++
++States are CLOSED, OPENING, OPEN, CLOSING. Speed is 96/256 prescaled-height units
++per VSYNC tick. Open dwell is 120 ticks (~2 seconds).
++
++Use detection scans only the eight real E1M1 door-special linedefs on an `A`
++button edge. It checks the trigger midpoint against a 96-WAD radius and rejects
++triggers behind the player's forward vector. This work is not in the per-frame
++render hot path.
++
++## Collision fix
++
++The previous segment intersection test considered a movement segment collinear
++with a wall to be a hit even if the actual finite wall segment was far away.
++When `old_side == 0`, movement is now allowed; this preserves the original
++intent of permitting movement away from a quantized wall and fixes the
++collinear false positive.
+diff -ruN /mnt/data/doom_pass3_work/docs/pass3_to_pass4.patch /mnt/data/doom_pass4_work/docs/pass3_to_pass4.patch
+--- /mnt/data/doom_pass3_work/docs/pass3_to_pass4.patch	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/doom_pass4_work/docs/pass3_to_pass4.patch	2026-08-07 11:22:04.652259875 +0000
+@@ -0,0 +1,625 @@
++diff -ruN /mnt/data/doom_pass3_work/DoomWireframe.c /mnt/data/doom_pass4_work/DoomWireframe.c
++--- /mnt/data/doom_pass3_work/DoomWireframe.c	2026-08-07 11:09:35.866280551 +0000
+++++ /mnt/data/doom_pass4_work/DoomWireframe.c	2026-08-07 11:20:34.417203168 +0000
++@@ -1,7 +1,7 @@
++ /*
++  * DoomWireframe - Uzebox Mode 23 live-render pass
++  *
++- * Pass 3 adds strafing and a compact 128-column portal aperture clipper.
+++ * Pass 4 adds manually operated E1M1 doors and VSYNC-based frame pacing.
++  * BSP traversal remains front-to-back.  Each column stores the currently
++  * visible top/bottom Y aperture; solid walls close it and two-sided portals
++  * tighten it.  This provides hidden-line removal without a pixel Z-buffer.
++@@ -29,6 +29,25 @@
++ #define DOOM_NEAR 1
++ #define DOOM_BSP_STACK 24u
++ 
+++/* Present at most 30 rendered frames/sec by default. Physics still uses the
+++ * actual 60 Hz VSYNC delta, so movement speed does not depend on render cost.
+++ * Set to 1 for uncapped rendering or 3 for a very steady 20 Hz target. */
+++#ifndef DOOM_FRAME_TICKS
+++#define DOOM_FRAME_TICKS 2u
+++#endif
+++#ifndef DOOM_MAX_SIM_TICKS
+++#define DOOM_MAX_SIM_TICKS 6u
+++#endif
+++
+++#define DOOM_DOOR_CLOSED  0u
+++#define DOOM_DOOR_OPENING 1u
+++#define DOOM_DOOR_OPEN    2u
+++#define DOOM_DOOR_CLOSING 3u
+++#define DOOM_DOOR_SPEED88 96
+++#define DOOM_DOOR_WAIT_TICKS 120u
+++#define DOOM_DOOR_USE_RANGE 96
+++#define DOOM_PLAYER_HEIGHT_PS 8
+++
++ #ifndef DOOM_PORTAL_HLR
++ #define DOOM_PORTAL_HLR 1
++ #endif
++@@ -40,6 +59,9 @@
++ static uint8_t player_angle;
++ static uint16_t old_pad;
++ static uint8_t auto_spin;
+++static int16_t door_ceil88[DOOM_DOOR_COUNT];
+++static uint8_t door_state[DOOM_DOOR_COUNT];
+++static uint8_t door_timer[DOOM_DOOR_COUNT];
++ /* Current visible vertical aperture for each screen column.  Open when
++  * clip_top[x] <= clip_bottom[x], closed otherwise. */
++ static uint8_t clip_top[DOOM_SCREEN_W];
++@@ -70,12 +92,87 @@
++     return doom_round_shift8((int32_t)a * (int32_t)b);
++ }
++ 
+++static int8_t doom_door_ceil_ps(uint8_t door)
+++{
+++    return (int8_t)doom_round_shift8(door_ceil88[door]);
+++}
+++
+++static uint8_t doom_door_passable(uint8_t door)
+++{
+++    const int8_t floor=(int8_t)pgm_read_byte(&doom_doors[door].floor);
+++    return (int16_t)doom_door_ceil_ps(door) - floor >= DOOM_PLAYER_HEIGHT_PS;
+++}
+++
+++static void doom_reset_doors(void)
+++{
+++    for(uint8_t i=0u;i<DOOM_DOOR_COUNT;++i){
+++        const int8_t closed=(int8_t)pgm_read_byte(&doom_doors[i].closed);
+++        door_ceil88[i]=(int16_t)closed << 8;
+++        door_state[i]=DOOM_DOOR_CLOSED;
+++        door_timer[i]=0u;
+++    }
+++}
+++
+++static void doom_open_door(uint8_t door)
+++{
+++    if(door>=DOOM_DOOR_COUNT) return;
+++    if(door_state[door]==DOOM_DOOR_OPEN){
+++        door_timer[door]=DOOM_DOOR_WAIT_TICKS;
+++    }else{
+++        door_state[door]=DOOM_DOOR_OPENING;
+++        door_timer[door]=0u;
+++    }
+++}
+++
+++static void doom_update_doors(uint8_t ticks)
+++{
+++    if(ticks==0u) return;
+++    for(uint8_t i=0u;i<DOOM_DOOR_COUNT;++i){
+++        const int16_t closed=(int16_t)(int8_t)pgm_read_byte(&doom_doors[i].closed) << 8;
+++        const int16_t opened=(int16_t)(int8_t)pgm_read_byte(&doom_doors[i].opened) << 8;
+++        const int16_t step=(int16_t)(DOOM_DOOR_SPEED88 * ticks);
+++        switch(door_state[i]){
+++        case DOOM_DOOR_OPENING:
+++            door_ceil88[i]=(int16_t)(door_ceil88[i]+step);
+++            if(door_ceil88[i]>=opened){
+++                door_ceil88[i]=opened;
+++                door_state[i]=DOOM_DOOR_OPEN;
+++                door_timer[i]=DOOM_DOOR_WAIT_TICKS;
+++            }
+++            break;
+++        case DOOM_DOOR_OPEN:
+++            if(ticks>=door_timer[i]){
+++                door_timer[i]=0u;
+++                door_state[i]=DOOM_DOOR_CLOSING;
+++            }else door_timer[i]=(uint8_t)(door_timer[i]-ticks);
+++            break;
+++        case DOOM_DOOR_CLOSING:
+++            door_ceil88[i]=(int16_t)(door_ceil88[i]-step);
+++            if(door_ceil88[i]<=closed){
+++                door_ceil88[i]=closed;
+++                door_state[i]=DOOM_DOOR_CLOSED;
+++            }
+++            break;
+++        default:
+++            door_ceil88[i]=closed;
+++            break;
+++        }
+++    }
+++}
+++
++ static void doom_load_vertex(uint16_t index, int16_t *x, int16_t *y)
++ {
++     *x = (int16_t)pgm_read_word(&doom_vertices[index].x);
++     *y = (int16_t)pgm_read_word(&doom_vertices[index].y);
++ }
++ 
+++static void doom_load_vertex_full(uint16_t index, int16_t *x, int16_t *y)
+++{
+++    doom_load_vertex(index,x,y);
+++    *x=(int16_t)(DOOM_MAP_CENTER_X + (*x)*DOOM_RUNTIME_PRESCALE);
+++    *y=(int16_t)(DOOM_MAP_CENTER_Y + (*y)*DOOM_RUNTIME_PRESCALE);
+++}
+++
++ static void doom_load_seg(uint16_t index, DoomSeg *s)
++ {
++     s->v1 = pgm_read_word(&doom_segs[index].v1);
++@@ -85,6 +182,15 @@
++     s->bf = (int8_t)pgm_read_byte(&doom_segs[index].bf);
++     s->bc = (int8_t)pgm_read_byte(&doom_segs[index].bc);
++     s->flags = pgm_read_byte(&doom_segs[index].flags);
+++    s->door_roles = pgm_read_byte(&doom_segs[index].door_roles);
+++}
+++
+++static void doom_apply_dynamic_seg(DoomSeg *s)
+++{
+++    const uint8_t fd=(uint8_t)(s->door_roles & 0x0fu);
+++    const uint8_t bd=(uint8_t)(s->door_roles >> 4);
+++    if(fd) s->fc=doom_door_ceil_ps((uint8_t)(fd-1u));
+++    if(bd) s->bc=doom_door_ceil_ps((uint8_t)(bd-1u));
++ }
++ 
++ static void doom_load_node(uint16_t index, DoomNode *n)
++@@ -440,6 +546,7 @@
++     int16_t ft1,ft2,fb1,fb2;
++ 
++     doom_load_seg(si,&s);
+++    doom_apply_dynamic_seg(&s);
++     doom_load_vertex(s.v1,&wx1,&wy1);
++     doom_load_vertex(s.v2,&wx2,&wy2);
++     if(!doom_front_facing(wx1,wy1,wx2,wy2)) return;
++@@ -460,13 +567,18 @@
++     ft1=doom_project_y(s.fc,sc1); ft2=doom_project_y(s.fc,sc2);
++     fb1=doom_project_y(s.ff,sc1); fb2=doom_project_y(s.ff,sc2);
++ 
++-    if(s.flags & DOOM_SEG_SOLID){
+++    {
+++        uint8_t solid=(uint8_t)(s.flags & DOOM_SEG_SOLID);
+++        if((s.flags & DOOM_SEG_TWOSIDED) && s.door_roles)
+++            solid=(uint8_t)(s.bc <= s.ff || s.bf >= s.fc);
+++        if(solid){
++         doom_draw_visible_line(sx1,ft1,sx2,ft2);
++         doom_draw_visible_line(sx1,fb1,sx2,fb2);
++         if(!(s.flags & DOOM_SEG_NOVT1)) doom_draw_visible_line(sx1,ft1,sx1,fb1);
++         if(!(s.flags & DOOM_SEG_NOVT2)) doom_draw_visible_line(sx2,ft2,sx2,fb2);
++-        doom_mark_solid(sx1,sx2);
++-        return;
+++            doom_mark_solid(sx1,sx2);
+++            return;
+++        }
++     }
++ 
++     {
++@@ -568,8 +680,10 @@
++     if(ax==bx && ay==by) return 0u;
++ 
++     for(uint16_t i=0;i<DOOM_COLLISION_EDGE_COUNT;++i){
+++        const uint8_t door=pgm_read_byte(&doom_collision_edges[i].door);
++         const uint16_t v1=pgm_read_word(&doom_collision_edges[i].v1);
++         const uint16_t v2=pgm_read_word(&doom_collision_edges[i].v2);
+++        if(door!=0xffu && doom_door_passable(door)) continue;
++         int16_t x1,y1,x2,y2;
++         int32_t old_side,new_side,m1,m2;
++         doom_load_vertex(v1,&x1,&y1); doom_load_vertex(v2,&x2,&y2);
++@@ -580,8 +694,10 @@
++ 
++         old_side=doom_cross_full(x1,y1,x2,y2,ax,ay);
++         new_side=doom_cross_full(x1,y1,x2,y2,bx,by);
++-        /* Moving away from a quantized wall we already touch is allowed. */
++-        if(old_side==0 && new_side!=0) continue;
+++        /* A quantized point already on a wall may move away or along it.
+++         * Treating collinear motion as an intersection makes distant walls on
+++         * the same infinite line falsely block the player. */
+++        if(old_side==0) continue;
++         if(!(((old_side<0 && new_side>0) || (old_side>0 && new_side<0)) ||
++              new_side==0)) continue;
++ 
++@@ -610,20 +726,50 @@
++     player_y88 = ((int32_t)(DOOM_SPAWN_Y - DOOM_MAP_CENTER_Y) * 256) / DOOM_RUNTIME_PRESCALE;
++     player_angle=DOOM_SPAWN_ANGLE;
++     auto_spin=0u;
+++    doom_reset_doors();
++ }
++ 
++-static void doom_update_input(void)
+++static void doom_use_door(void)
+++{
+++    const int16_t px=doom_player_full_x();
+++    const int16_t py=doom_player_full_y();
+++    const int16_t s=(int16_t)pgm_read_word(&doom_sin256[player_angle]);
+++    const int16_t c=(int16_t)pgm_read_word(&doom_sin256[(uint8_t)(player_angle+64u)]);
+++    int32_t best=(int32_t)DOOM_DOOR_USE_RANGE*DOOM_DOOR_USE_RANGE+1;
+++    uint8_t best_door=0xffu;
+++    for(uint8_t i=0u;i<DOOM_DOOR_TRIGGER_COUNT;++i){
+++        const uint16_t v1=pgm_read_word(&doom_door_triggers[i].v1);
+++        const uint16_t v2=pgm_read_word(&doom_door_triggers[i].v2);
+++        const uint8_t door=pgm_read_byte(&doom_door_triggers[i].door);
+++        int16_t x1,y1,x2,y2,mx,my,dx,dy;
+++        int32_t d2,facing;
+++        doom_load_vertex_full(v1,&x1,&y1);
+++        doom_load_vertex_full(v2,&x2,&y2);
+++        mx=(int16_t)(((int32_t)x1+x2)/2);
+++        my=(int16_t)(((int32_t)y1+y2)/2);
+++        dx=(int16_t)(mx-px); dy=(int16_t)(my-py);
+++        d2=(int32_t)dx*dx + (int32_t)dy*dy;
+++        if(d2>best) continue;
+++        facing=(int32_t)c*dx + (int32_t)s*dy;
+++        if(facing<=0) continue;
+++        best=d2; best_door=door;
+++    }
+++    if(best_door!=0xffu) doom_open_door(best_door);
+++}
+++
+++static void doom_update_input(uint8_t ticks)
++ {
++     const uint16_t pad=ReadJoypad(0);
++     const uint16_t pressed=(uint16_t)(pad & (uint16_t)~old_pad);
++ 
++     /* Source angle convention is counter-clockwise. Increasing angle from the
++      * spawn direction (+Y) turns toward -X, i.e. LEFT on screen. */
++-    if((pad & BTN_LEFT) && !(pad & BTN_RIGHT)) player_angle=(uint8_t)(player_angle+2u);
++-    if((pad & BTN_RIGHT) && !(pad & BTN_LEFT)) player_angle=(uint8_t)(player_angle-2u);
+++    if((pad & BTN_LEFT) && !(pad & BTN_RIGHT)) player_angle=(uint8_t)(player_angle+(uint8_t)(2u*ticks));
+++    if((pad & BTN_RIGHT) && !(pad & BTN_LEFT)) player_angle=(uint8_t)(player_angle-(uint8_t)(2u*ticks));
++ 
++     if(pressed & BTN_START) auto_spin^=1u;
++     if(pressed & BTN_SELECT) doom_reset_player();
+++    if(pressed & BTN_A) doom_use_door();
++ 
++     {
++         const int16_t s=(int16_t)pgm_read_word(&doom_sin256[player_angle]);
++@@ -631,8 +777,8 @@
++         /* ~5 WAD units per rendered frame at cardinal headings. Forward is
++          * (cos,sin); a 90-degree left strafe is (-sin,cos). Combine both
++          * axes before collision so diagonal input is not artificially faster. */
++-        const int16_t fdx=(int16_t)(((int32_t)c*5)/8);
++-        const int16_t fdy=(int16_t)(((int32_t)s*5)/8);
+++        const int16_t fdx=(int16_t)(((int32_t)c*5*ticks)/8);
+++        const int16_t fdy=(int16_t)(((int32_t)s*5*ticks)/8);
++         const int16_t ldx=(int16_t)-fdy;
++         const int16_t ldy=fdx;
++         const uint8_t forward_axis=(uint8_t)(((pad & BTN_UP)!=0u) ^ ((pad & BTN_DOWN)!=0u));
++@@ -650,17 +796,36 @@
++         }
++         if(dx || dy) doom_try_move(dx,dy);
++     }
++-    if(auto_spin) player_angle=(uint8_t)(player_angle+1u);
+++    if(auto_spin) player_angle=(uint8_t)(player_angle+ticks);
++     old_pad=pad;
++ }
++ 
++ int main(void)
++ {
+++    uint16_t last_start;
++     doom_reset_player();
++     SetPalette(DOOM_COLOR_WHITE,DOOM_COLOR_BLACK);
+++    last_start=GetVsyncCounter();
++     for(;;){
+++        uint16_t now,elapsed;
+++        uint8_t ticks;
+++
+++        /* Pointer-flip Mode 23 requires at least one VSYNC after Display()
+++         * before the returned draw buffer is touched again. Then wait to the
+++         * absolute presentation cadence if the renderer finished early. */
++         WaitVsync(1);
++-        doom_update_input();
+++        now=GetVsyncCounter();
+++        while((uint16_t)(now-last_start) < DOOM_FRAME_TICKS){
+++            WaitVsync(1);
+++            now=GetVsyncCounter();
+++        }
+++        elapsed=(uint16_t)(now-last_start);
+++        last_start=now;
+++        ticks=(elapsed>DOOM_MAX_SIM_TICKS)?DOOM_MAX_SIM_TICKS:(uint8_t)elapsed;
+++        if(ticks==0u) ticks=1u;
+++
+++        doom_update_input(ticks);
+++        doom_update_doors(ticks);
++         ArduboyClear();
++         doom_render_world();
++         ArduboyDisplay();
++diff -ruN /mnt/data/doom_pass3_work/README.md /mnt/data/doom_pass4_work/README.md
++--- /mnt/data/doom_pass3_work/README.md	2026-08-07 11:14:32.577098549 +0000
+++++ /mnt/data/doom_pass4_work/README.md	2026-08-07 11:22:04.522257026 +0000
++@@ -1,7 +1,7 @@
++-# DoomWireframe — Uzebox Mode 23, live-render pass 3
+++# DoomWireframe — Uzebox Mode 23, live-render pass 4
++ 
++-Pass 3 adds SNES-shoulder strafing and hidden-line removal to the live E1M1
++-renderer.
+++Pass 4 adds manually operated E1M1 doors and stabilizes apparent movement speed
+++when renderer cost changes sharply from one viewpoint to another.
++ 
++ ## Controls
++ 
++@@ -11,72 +11,92 @@
++ - `DOWN`: walk backward.
++ - `L / SL`: strafe left.
++ - `R / SR`: strafe right.
+++- `A`: use/open a door in front of the player.
++ - `START`: toggle slow automatic left rotation.
++-- `SELECT`: reset to the original E1M1 spawn `(1056,-3616)`, angle byte 64.
+++- `SELECT`: reset to the E1M1 spawn and close/reset doors.
++ 
++-A/B/X/Y remain free for later use/fire controls. Combined forward+strafe input
++-is normalized by about `1/sqrt(2)` so diagonal movement is not artificially
++-faster.
+++Forward+strafe remains normalized by about `1/sqrt(2)`.
+++
+++## Frame pacing / consistent movement
+++
+++Pass 3 advanced the player once per rendered frame. That makes movement speed
+++change with scene complexity: if one view renders at 60 Hz and another at 30 Hz,
+++the player also moves at half speed in the expensive view.
+++
+++Pass 4 uses the kernel `GetVsyncCounter()` as the simulation clock. Movement,
+++turning, auto-spin, and door animation are scaled by the actual number of 60 Hz
+++VSYNC ticks between rendered frames.
+++
+++The default build also caps presentation to a two-VSYNC cadence (about 30 Hz):
+++
+++```sh
+++make                 # FRAME_TICKS=2, ~30 Hz target
+++make FRAME_TICKS=1   # uncapped / 60 Hz target
+++make FRAME_TICKS=3   # conservative ~20 Hz target
+++```
+++
+++The 30 Hz default is intentional. Fast viewpoints wait instead of bouncing up
+++to 60 Hz, while a renderer miss still advances simulation by elapsed VSYNCs.
+++This should make transitions between cheap and expensive BSP views much less
+++jarring. The mandatory post-`Display()` VSYNC required by the Mode 23 pointer
+++flip is preserved.
+++
+++Simulation catch-up is capped at six ticks to avoid a very large movement jump
+++after an abnormal stall.
+++
+++## Doors
+++
+++E1M1 contains four ceiling-door sectors. The runtime-data generator now marks
+++the two-sided segs belonging to those doors and emits eight actual DOOM door
+++linedefs as use triggers.
+++
+++Press `A` while facing a door from within roughly 96 WAD units. The door:
+++
+++1. raises from its sector floor;
+++2. opens to four WAD units below the lowest neighboring ceiling;
+++3. stays open for about two seconds;
+++4. closes again.
+++
+++Pressing `A` again while it is closing makes it reopen. Collision remains solid
+++until the opening has enough vertical clearance; once passable, only the two
+++door-face collision edges are disabled. The jamb/side walls remain solid.
+++
+++Door heights feed directly into the existing portal/hidden-line renderer, so an
+++opening door gradually reveals geometry behind it rather than simply removing a
+++wall line.
++ 
++ ## Hidden-line removal
++ 
++-The renderer still walks the BSP front-to-back, but the old 128-byte solid-only
++-column mask has been replaced by two 128-byte arrays:
+++The Pass 3 128-column analytical aperture clipper remains enabled. Each column
+++stores a top and bottom visible Y bound (256 bytes total). Front-to-back BSP
+++traversal closes columns behind solid walls and tightens them through open
+++portals. This avoids a pixel Z-buffer and substantially reduces see-through
+++wireframe lines.
+++
+++At the original spawn with all doors closed, the Pass 4 host renderer still
+++produces the same 67 Mode-23 line calls as Pass 3.
+++
+++## Collision
+++
+++Collision is still zero-radius, but Pass 4 fixes a pre-existing edge case:
+++movement exactly collinear with a distant wall could be misclassified as an
+++intersection because both cross products were zero. Collinear motion from an
+++already-on-line position is now allowed, matching the intended wall-slide
+++behavior.
++ 
++-- `clip_top[x]`: highest currently visible screen Y for column x;
++-- `clip_bottom[x]`: lowest currently visible screen Y for column x.
+++## Current generated E1M1 data
++ 
++-A solid wall closes its X range. A two-sided portal intersects the current
++-aperture with the lower ceiling and higher floor of the two sectors. Lines are
++-drawn only through the remaining aperture.
++-
++-This is deliberately not a pixel Z-buffer and does not touch the 1024-byte Mode
++-23 framebuffer for depth testing. The visibility state costs 256 bytes total.
++-It is a lower-resolution AVR-oriented form of the original renderer's analytical
++-portal-span idea.
++-
++-At the E1M1 spawn view:
++-
++-- Pass 2 live renderer: 95 Mode-23 line calls;
++-- Pass 3 aperture renderer: 67 line calls;
++-- exact source reference: 71 clipped fragments.
++-
++-A host raster comparison against the exact reference improves from 819 differing
++-pixels in Pass 2 to 346 in Pass 3. Excess/see-through pixels fall from 631 to
++-168; missing pixels slightly improve from 188 to 178.
++-
++-The remaining difference comes from integer projection differences and the fact
++-that this pass stores one top/bottom aperture pair per screen column rather than
++-the source engine's full trapezoid endpoint-span representation.
++-
++-## What is live now
++-
++-- Runtime player X/Y and angle.
++-- Forward/back movement and shoulder-button strafing.
++-- Basic zero-radius collision against 321 unique solid/closed wall edges.
++-- E1M1 vertices, segs, subsectors and BSP nodes in AVR `PROGMEM`.
++-- Runtime front-to-back BSP traversal.
++-- Runtime fixed-point transform and 128x64 perspective projection.
++-- Player eye Z follows the current subsector floor.
++-- Solid walls and two-sided ceiling/floor steps.
++-- Per-column portal hidden-line removal and early fully-occluded exit.
++-- Stock inline mixer, channel 5 disabled.
++-
++-## RAM strategy
++-
++-Mode 23 uses two 1024-byte framebuffers. Pass 3 visibility state is 256 bytes,
++-plus a 48-byte 24-entry BSP stack and small camera/local state. There is still
++-no full per-pixel depth buffer and no per-vertex RAM cache.
++-
++-## Deliberate limitations
++-
++-- Collision is still zero-radius and does not implement full DOOM step/player
++-  radius rules.
++-- Doors/lifts remain at their initial static heights.
++-- BSP child bounding boxes are not yet used for frustum rejection.
++-- Geometry remains in flash; the intended final layout is SPI RAM.
++-- The 128-column aperture clipper is simpler than the source trapezoid span
++-  pool, so a few edge fragments can still differ around portal boundaries.
+++- 454 vertices
+++- 649 renderable/merged segs
+++- 221 subsectors
+++- 220 BSP nodes
+++- 321 unique collision edges
+++- 4 door configurations
+++- 8 door use-trigger linedefs
+++- 256-entry signed trig table
+++- 1024-entry projection reciprocal table
+++
+++The geometry is still in AVR `PROGMEM`; SPI-RAM repacking remains a later step.
++ 
++ ## Build
++ 
++@@ -87,40 +107,24 @@
++ make clean && make
++ ```
++ 
++-The Makefile uses:
+++The kernel configuration remains Mode 23 + stock inline mixer:
++ 
++ ```make
++ -DVIDEO_MODE=23 -DVM23_ENABLE_TEXT=0 \
++ -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0
++ ```
++ 
++-A clean rebuild is required after changing mixer/video options.
++-
++-## Regenerating runtime data
++-
++-```sh
++-python3 tools/gen_runtime_map.py \
++-    --source /path/to/doom-master \
++-    --output doom_runtime_map.h
++-```
++-
++-Current generated level data contains:
++-
++-- 454 vertices
++-- 649 renderable/merged segs
++-- 221 subsectors
++-- 220 BSP nodes
++-- 256-entry signed trig table
++-- 1024-entry projection reciprocal table
++-- 321 unique solid collision edges
+++A clean rebuild is required after changing kernel/video/mixer options.
++ 
++-The 64 prerecorded spawn-angle frames remain only as a regression oracle and
++-are not linked into the ROM.
+++## Host validation in this pass
++ 
++-## Next work
+++- strict `gcc -Wall -Wextra -Werror` compilation;
+++- closed spawn remains 67 line calls;
+++- all four use-trigger viewpoints activate the intended door;
+++- each door reaches its generated open height and becomes passable;
+++- closed door collision blocks crossing;
+++- fully opened door collision permits crossing;
+++- dynamic open-door views render without traversal/clipper failures.
++ 
++-If Pass 3 remains fast on hardware, the next useful steps are BSP bounding-box
++-rejection and then doors/lifts/use interaction. If portal clipping costs more
++-than expected, it can be converted from the current 128-column arrays to the
++-source engine's sparse trapezoid span list, or the hot column walkers can move to
++-AVR assembly.
+++The container does not have `avr-gcc`, so the actual ATmega644 link/size still
+++needs to be checked with the Uzebox toolchain.
++diff -ruN /mnt/data/doom_pass3_work/default/Makefile /mnt/data/doom_pass4_work/default/Makefile
++--- /mnt/data/doom_pass3_work/default/Makefile	2026-08-07 11:09:05.212604186 +0000
+++++ /mnt/data/doom_pass4_work/default/Makefile	2026-08-07 11:22:04.522139461 +0000
++@@ -1,5 +1,5 @@
++ ###############################################################################
++-# DoomWireframe - Uzebox Mode 23 live renderer pass 3
+++# DoomWireframe - Uzebox Mode 23 live renderer pass 4
++ ###############################################################################
++ 
++ ## General flags
++@@ -16,6 +16,9 @@
++ KERNEL_OPTIONS = -DVIDEO_MODE=23 -DINTRO_LOGO=0 -DVM23_ENABLE_TEXT=0 \
++                  -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0
++ 
+++## Game pacing: 2 = 30 Hz cap, 1 = uncapped/60 Hz target, 3 = 20 Hz.
+++FRAME_TICKS ?= 2
+++
++ ## Compile/link options
++ COMMON = -mmcu=$(MCU)
++ INCLUDES = -I"$(KERNEL_DIR)" -I".."
++@@ -24,7 +27,7 @@
++ CFLAGS += -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os
++ CFLAGS += -fsigned-char -ffunction-sections -fdata-sections
++ CFLAGS += -MD -MP -MT $(*F).o -MF dep/$(@F).d
++-CFLAGS += $(KERNEL_OPTIONS)
+++CFLAGS += $(KERNEL_OPTIONS) -DDOOM_FRAME_TICKS=$(FRAME_TICKS)
++ 
++ ASMFLAGS = $(CFLAGS)
++ ASMFLAGS += -x assembler-with-cpp -Wa,-gdwarf2
++diff -ruN /mnt/data/doom_pass3_work/docs/PASS4_NOTES.md /mnt/data/doom_pass4_work/docs/PASS4_NOTES.md
++--- /mnt/data/doom_pass3_work/docs/PASS4_NOTES.md	1970-01-01 00:00:00.000000000 +0000
+++++ /mnt/data/doom_pass4_work/docs/PASS4_NOTES.md	2026-08-07 11:22:04.522314601 +0000
++@@ -0,0 +1,63 @@
+++# Pass 4 engineering notes — paced simulation and usable doors
+++
+++## Why speed varied
+++
+++Pass 3 updated movement once per completed render. Its renderer has intentionally
+++variable cost: BSP depth, number of visible portal columns, and the number of
+++Mode 23 line runs all change with viewpoint. Therefore rendered FPS also changed
+++player speed.
+++
+++Pass 4 uses `GetVsyncCounter()` as a 60 Hz time source. A rendered frame receives
+++`ticks = current_vsync - previous_frame_start`, capped at six. Turning and
+++movement multiply their old one-tick step by `ticks`.
+++
+++`DOOM_FRAME_TICKS` provides an absolute presentation floor. Default 2 targets
+++30 Hz. The loop always performs at least one `WaitVsync(1)` after `Display()` to
+++honor the Mode 23 pointer-flip lifetime, then waits additional VSYNCs only when
+++needed to reach the target cadence.
+++
+++## Door data
+++
+++The generator discovers the four E1M1 ceiling movers:
+++
+++| door id | sector | floor/closed PS | open PS |
+++|---:|---:|---:|---:|
+++| 0 | 4  | 0  | 10 |
+++| 1 | 68 | -4 | 6  |
+++| 2 | 76 | -4 | 6  |
+++| 3 | 81 | -4 | 6  |
+++
+++The open height is the lowest neighboring ceiling minus four WAD units, then
+++converted with the same source prescale as the static renderer.
+++
+++Each `DoomSeg` gets one `door_roles` byte: low nibble = front door id + 1, high
+++nibble = back door id + 1. Zero means no door. This costs 649 bytes of flash but
+++makes the hot render lookup constant-time.
+++
+++Two-sided door segs re-derive SOLID at runtime from the current heights. One-sided
+++jambs remain permanently solid.
+++
+++`DoomCollisionEdge` gained one byte containing the door id or `0xff`. Exactly
+++eight of the 321 collision edges are dynamic door faces. They remain blocking
+++until door clearance reaches `DOOM_PLAYER_HEIGHT_PS`.
+++
+++## Door state
+++
+++RAM cost is small: four signed 8.8 ceiling positions plus four state bytes and
+++four timers (16 bytes total).
+++
+++States are CLOSED, OPENING, OPEN, CLOSING. Speed is 96/256 prescaled-height units
+++per VSYNC tick. Open dwell is 120 ticks (~2 seconds).
+++
+++Use detection scans only the eight real E1M1 door-special linedefs on an `A`
+++button edge. It checks the trigger midpoint against a 96-WAD radius and rejects
+++triggers behind the player's forward vector. This work is not in the per-frame
+++render hot path.
+++
+++## Collision fix
+++
+++The previous segment intersection test considered a movement segment collinear
+++with a wall to be a hit even if the actual finite wall segment was far away.
+++When `old_side == 0`, movement is now allowed; this preserves the original
+++intent of permitting movement away from a quantized wall and fixes the
+++collinear false positive.
+diff -ruN /mnt/data/doom_pass3_work/doom_runtime_map.h /mnt/data/doom_pass4_work/doom_runtime_map.h
+--- /mnt/data/doom_pass3_work/doom_runtime_map.h	2026-08-07 10:51:59.000000000 +0000
++++ /mnt/data/doom_pass4_work/doom_runtime_map.h	2026-08-07 11:18:10.620815290 +0000
+@@ -12,11 +12,14 @@
+ #define DOOM_SSECTOR_COUNT 221u
+ #define DOOM_NODE_COUNT 220u
+ #define DOOM_COLLISION_EDGE_COUNT 321u
++#define DOOM_DOOR_COUNT 4u
++#define DOOM_DOOR_TRIGGER_COUNT 8u
+ #define DOOM_BSP_ROOT 219u
+ #define DOOM_NF_SUBSECTOR 0x8000u
+ #define DOOM_SEG_SOLID 0x01u
+ #define DOOM_SEG_NOVT1 0x02u
+ #define DOOM_SEG_NOVT2 0x04u
++#define DOOM_SEG_TWOSIDED 0x08u
+ #define DOOM_EYE_HEIGHT_PS 6
+ #define DOOM_SPAWN_X 1056
+ #define DOOM_SPAWN_Y -3616
+@@ -24,10 +27,12 @@
+ 
+ typedef struct __attribute__((packed)) { int16_t x,y; } DoomVertex;
+ typedef struct __attribute__((packed)) {
+-    uint16_t v1,v2; int8_t ff,fc,bf,bc; uint8_t flags;
++    uint16_t v1,v2; int8_t ff,fc,bf,bc; uint8_t flags,door_roles;
+ } DoomSeg;
+ typedef struct __attribute__((packed)) { uint8_t count; uint16_t first; } DoomSubsector;
+-typedef struct __attribute__((packed)) { uint16_t v1,v2; } DoomCollisionEdge;
++typedef struct __attribute__((packed)) { uint16_t v1,v2; uint8_t door; } DoomCollisionEdge;
++typedef struct __attribute__((packed)) { uint8_t sector; int8_t floor,closed,opened; } DoomDoorConfig;
++typedef struct __attribute__((packed)) { uint16_t v1,v2; uint8_t door; } DoomDoorTrigger;
+ typedef struct __attribute__((packed)) {
+     int16_t x,y,dx,dy; uint16_t child0,child1;
+ } DoomNode;
+@@ -489,655 +494,655 @@
+     {-230, -12},
+ };
+ static const DoomSeg doom_segs[DOOM_SEG_COUNT] PROGMEM = {
+-    {133u, 134u, -12, 32, -9, 32, 0u},
+-    {134u, 135u, -12, 32, -9, 32, 2u},
+-    {135u, 136u, -12, 32, -9, 32, 2u},
+-    {136u, 137u, -12, 32, -9, 32, 2u},
+-    {137u, 138u, -12, 32, -9, 32, 2u},
+-    {138u, 139u, -12, 32, -9, 32, 2u},
+-    {139u, 140u, -12, 32, -9, 32, 2u},
+-    {140u, 133u, -12, 32, -9, 32, 6u},
+-    {16u, 17u, -3, 30, 0, 0, 5u},
+-    {17u, 12u, -3, 30, -2, 18, 2u},
+-    {12u, 20u, -3, 30, -2, 18, 2u},
+-    {20u, 24u, -3, 30, -2, 18, 6u},
+-    {24u, 25u, -3, 30, 0, 0, 3u},
+-    {30u, 28u, -3, 30, 1, 28, 4u},
+-    {28u, 27u, -3, 30, 0, 0, 7u},
+-    {27u, 26u, -3, 30, 1, 28, 2u},
+-    {283u, 282u, 19, 39, 15, 39, 0u},
+-    {282u, 289u, 19, 39, 15, 39, 2u},
+-    {289u, 288u, 19, 39, 15, 39, 2u},
+-    {288u, 287u, 19, 39, 15, 39, 2u},
+-    {287u, 286u, 19, 39, 15, 39, 2u},
+-    {286u, 285u, 19, 39, 15, 39, 2u},
+-    {285u, 284u, 19, 39, 15, 39, 2u},
+-    {284u, 283u, 19, 39, 15, 39, 6u},
+-    {49u, 50u, -2, 18, 0, 0, 1u},
+-    {50u, 51u, -2, 18, 0, 0, 3u},
+-    {51u, 46u, -2, 18, 0, 0, 3u},
+-    {46u, 45u, -2, 18, 0, 10, 2u},
+-    {45u, 52u, -2, 18, 0, 0, 1u},
+-    {52u, 47u, -2, 18, 0, 0, 3u},
+-    {47u, 48u, -2, 18, 0, 0, 3u},
+-    {388u, 165u, -4, 26, 0, 0, 3u},
+-    {385u, 253u, -4, 7, 0, 0, 3u},
+-    {253u, 226u, -4, 7, 0, 0, 3u},
+-    {226u, 227u, -4, 7, 0, 0, 3u},
+-    {227u, 228u, -4, 7, 0, 0, 3u},
+-    {228u, 238u, -4, 7, -4, 15, 6u},
+-    {238u, 239u, -4, 7, 0, 0, 1u},
+-    {236u, 237u, -4, 7, 0, 0, 1u},
+-    {237u, 233u, -4, 7, -4, 15, 2u},
+-    {233u, 224u, -4, 7, 0, 0, 1u},
+-    {224u, 225u, -4, 7, 0, 0, 3u},
+-    {225u, 250u, -4, 7, 0, 0, 3u},
+-    {250u, 387u, -4, 7, 0, 0, 7u},
+-    {242u, 229u, -4, 15, 0, 0, 7u},
+-    {229u, 232u, -4, 15, -4, 7, 6u},
+-    {234u, 241u, -4, 15, -4, 7, 6u},
+-    {241u, 245u, -4, 15, 0, 0, 7u},
+-    {401u, 355u, -8, 15, 0, 0, 3u},
+-    {355u, 365u, -8, 15, 0, 0, 1u},
+-    {365u, 348u, -8, 15, 15, 27, 1u},
+-    {348u, 349u, -8, 15, 0, 0, 1u},
+-    {349u, 352u, -8, 15, -8, 4, 2u},
+-    {352u, 353u, -8, 15, 0, 0, 1u},
+-    {133u, 140u, -9, 32, -12, 32, 0u},
+-    {412u, 35u, -9, 32, -9, 3, 2u},
+-    {35u, 33u, -9, 32, 0, 0, 5u},
+-    {33u, 34u, -9, 32, 1, 28, 6u},
+-    {34u, 31u, -9, 32, 0, 0, 7u},
+-    {31u, 32u, -9, 32, 1, 28, 6u},
+-    {239u, 240u, -4, 7, 0, 0, 1u},
+-    {386u, 251u, -4, 7, 0, 0, 3u},
+-    {251u, 252u, -4, 7, -4, 10, 6u},
+-    {252u, 385u, -4, 7, 0, 0, 5u},
+-    {439u, 265u, -4, 13, 0, 0, 3u},
+-    {265u, 262u, -4, 13, 0, 0, 7u},
+-    {262u, 261u, -4, 13, -4, 7, 6u},
+-    {261u, 264u, -4, 13, 0, 0, 3u},
+-    {264u, 438u, -4, 13, 0, 0, 7u},
+-    {278u, 279u, -4, 13, -4, 10, 0u},
+-    {442u, 254u, -4, 10, 0, 0, 3u},
+-    {254u, 256u, -4, 10, 0, 0, 7u},
+-    {256u, 257u, -4, 10, -4, 7, 6u},
+-    {257u, 255u, -4, 10, 0, 0, 3u},
+-    {255u, 443u, -4, 10, 0, 0, 7u},
+-    {276u, 277u, -4, 10, -4, 8, 0u},
+-    {172u, 169u, -8, 26, 14, 26, 0u},
+-    {169u, 163u, -8, 26, 0, 0, 1u},
+-    {163u, 168u, -8, 26, -4, 26, 2u},
+-    {168u, 389u, -8, 26, -4, 26, 6u},
+-    {160u, 161u, -8, 26, -4, 26, 0u},
+-    {161u, 156u, -8, 26, -4, 26, 2u},
+-    {156u, 155u, -8, 26, -4, 26, 2u},
+-    {155u, 218u, -8, 26, 15, 27, 0u},
+-    {218u, 391u, -8, 26, 0, 0, 5u},
+-    {164u, 166u, -4, 26, 0, 0, 1u},
+-    {166u, 209u, -4, 26, -4, 7, 2u},
+-    {209u, 208u, -4, 26, 0, 0, 1u},
+-    {208u, 167u, -4, 26, -4, -4, 1u},
+-    {167u, 388u, -4, 26, 0, 0, 1u},
+-    {411u, 188u, -21, -6, 0, 0, 3u},
+-    {188u, 215u, -21, -6, 0, 0, 3u},
+-    {215u, 184u, -21, -6, 0, 0, 7u},
+-    {184u, 186u, -21, -6, -18, 2, 0u},
+-    {186u, 214u, -21, -6, 0, 0, 3u},
+-    {391u, 390u, -8, 26, 0, 0, 7u},
+-    {32u, 36u, -9, 32, 0, 0, 3u},
+-    {36u, 41u, -9, 32, 0, 0, 3u},
+-    {41u, 42u, -9, 32, 0, 0, 3u},
+-    {42u, 131u, -9, 32, 0, 0, 3u},
+-    {135u, 134u, -9, 32, -12, 32, 0u},
+-    {38u, 39u, 0, 10, 0, 0, 1u},
+-    {39u, 40u, 0, 10, 0, 0, 3u},
+-    {40u, 29u, 0, 10, 0, 21, 2u},
+-    {29u, 30u, 0, 10, 0, 0, 1u},
+-    {30u, 22u, 0, 10, -3, 30, 2u},
+-    {304u, 290u, 4, 13, 0, 33, 0u},
+-    {290u, 291u, 4, 13, 0, 0, 1u},
+-    {291u, 292u, 4, 13, 0, 0, 7u},
+-    {292u, 300u, 4, 13, 0, 0, 3u},
+-    {300u, 301u, 4, 13, 0, 0, 7u},
+-    {171u, 172u, -8, 26, 14, 26, 0u},
+-    {147u, 216u, -4, 26, 0, 0, 1u},
+-    {216u, 141u, -4, 26, 0, 0, 3u},
+-    {141u, 145u, -4, 26, -3, 10, 2u},
+-    {145u, 217u, -4, 26, 0, 0, 1u},
+-    {217u, 148u, -4, 26, 0, 0, 3u},
+-    {302u, 303u, 4, 13, 0, 0, 3u},
+-    {303u, 295u, 4, 13, 0, 0, 7u},
+-    {295u, 296u, 4, 13, 0, 0, 3u},
+-    {296u, 297u, 4, 13, 0, 0, 3u},
+-    {297u, 305u, 4, 13, 0, 33, 2u},
+-    {436u, 313u, -2, 10, 0, 33, 2u},
+-    {313u, 143u, -2, 10, 0, 0, 5u},
+-    {143u, 144u, -2, 10, 0, 0, 3u},
+-    {144u, 142u, -2, 10, -3, 10, 2u},
+-    {142u, 312u, -2, 10, 0, 0, 1u},
+-    {148u, 149u, -4, 26, 0, 0, 1u},
+-    {169u, 172u, 14, 26, -8, 26, 0u},
+-    {172u, 171u, 14, 26, -8, 26, 0u},
+-    {171u, 170u, 14, 26, -8, 26, 0u},
+-    {170u, 392u, 14, 26, 0, 0, 1u},
+-    {394u, 223u, -8, 26, 0, 20, 6u},
+-    {223u, 150u, -8, 26, 0, 0, 7u},
+-    {150u, 162u, -8, 26, -4, 26, 0u},
+-    {162u, 159u, -8, 26, -4, 26, 2u},
+-    {157u, 159u, -4, 26, -8, 26, 0u},
+-    {159u, 398u, -4, 26, -8, 26, 6u},
+-    {161u, 160u, -4, 26, -8, 26, 0u},
+-    {160u, 395u, -4, 26, -8, 26, 6u},
+-    {198u, 199u, -14, 7, -11, 7, 0u},
+-    {199u, 201u, -14, 7, 0, 0, 3u},
+-    {201u, 200u, -14, 7, -16, 7, 2u},
+-    {200u, 198u, -14, 7, 0, 0, 5u},
+-    {196u, 197u, -11, 7, -9, 7, 0u},
+-    {197u, 199u, -11, 7, 0, 0, 3u},
+-    {199u, 198u, -11, 7, -14, 7, 2u},
+-    {198u, 196u, -11, 7, 0, 0, 5u},
+-    {194u, 195u, -9, 7, -6, 7, 0u},
+-    {195u, 197u, -9, 7, 0, 0, 3u},
+-    {197u, 196u, -9, 7, -11, 7, 2u},
+-    {196u, 194u, -9, 7, 0, 0, 5u},
+-    {193u, 192u, -4, 7, -6, 7, 0u},
+-    {192u, 206u, -4, 7, 0, 0, 1u},
+-    {206u, 207u, -4, 7, -4, -4, 1u},
+-    {207u, 193u, -4, 7, 0, 0, 1u},
+-    {192u, 193u, -6, 7, -4, 7, 0u},
+-    {193u, 195u, -6, 7, 0, 0, 3u},
+-    {195u, 194u, -6, 7, -9, 7, 2u},
+-    {194u, 192u, -6, 7, 0, 0, 5u},
+-    {208u, 207u, -4, -4, 0, 0, 1u},
+-    {207u, 206u, -4, -4, -4, 7, 1u},
+-    {206u, 167u, -4, -4, 0, 0, 1u},
+-    {167u, 208u, -4, -4, -4, 26, 1u},
+-    {350u, 351u, -8, 4, 0, 0, 1u},
+-    {351u, 352u, -8, 4, 0, 0, 3u},
+-    {352u, 349u, -8, 4, -8, 15, 2u},
+-    {349u, 350u, -8, 4, 0, 0, 5u},
+-    {381u, 403u, 15, 27, 0, 0, 5u},
+-    {379u, 382u, 15, 27, 0, 0, 1u},
+-    {382u, 218u, 15, 27, 0, 0, 3u},
+-    {218u, 404u, 15, 27, -8, 26, 6u},
+-    {373u, 405u, 15, 27, 0, 0, 5u},
+-    {402u, 378u, 15, 27, 0, 0, 3u},
+-    {378u, 376u, 15, 27, 0, 0, 3u},
+-    {376u, 406u, 15, 27, 0, 0, 7u},
+-    {366u, 408u, 15, 27, 0, 0, 5u},
+-    {370u, 371u, 15, 27, 0, 0, 1u},
+-    {371u, 407u, 15, 27, 0, 0, 7u},
+-    {375u, 374u, 15, 27, 0, 0, 1u},
+-    {348u, 365u, 15, 27, -8, 15, 1u},
+-    {365u, 369u, 15, 27, 0, 0, 1u},
+-    {369u, 367u, 15, 27, 15, 27, 0u},
+-    {367u, 348u, 15, 27, 0, 0, 1u},
+-    {209u, 166u, -4, 7, -4, 26, 0u},
+-    {166u, 271u, -4, 7, 0, 0, 1u},
+-    {271u, 270u, -4, 7, -4, -4, 1u},
+-    {270u, 209u, -4, 7, 0, 0, 1u},
+-    {272u, 270u, -4, -4, 0, 0, 1u},
+-    {270u, 271u, -4, -4, -4, 7, 1u},
+-    {271u, 273u, -4, -4, 0, 0, 1u},
+-    {273u, 272u, -4, -4, -4, 7, 1u},
+-    {221u, 222u, -9, 32, 0, 0, 1u},
+-    {222u, 154u, -9, 32, 0, 20, 6u},
+-    {154u, 127u, -9, 32, 0, 0, 3u},
+-    {127u, 210u, -9, 32, -9, 3, 2u},
+-    {127u, 128u, -9, 3, 0, 0, 1u},
+-    {128u, 129u, -9, 3, 0, 0, 3u},
+-    {129u, 210u, -9, 3, -9, 9, 2u},
+-    {210u, 127u, -9, 3, -9, 32, 4u},
+-    {153u, 154u, 0, 20, 0, 0, 1u},
+-    {154u, 222u, 0, 20, -9, 32, 2u},
+-    {222u, 223u, 0, 20, 0, 0, 1u},
+-    {223u, 153u, 0, 20, -8, 26, 6u},
+-    {187u, 189u, -21, -4, -21, -6, 0u},
+-    {189u, 190u, -21, -4, 0, 0, 1u},
+-    {190u, 191u, -21, -4, -21, -6, 2u},
+-    {191u, 187u, -21, -4, 0, 0, 1u},
+-    {410u, 213u, -21, -6, 0, 0, 3u},
+-    {213u, 204u, -21, -6, 0, 0, 3u},
+-    {204u, 205u, -21, -6, -18, 7, 2u},
+-    {205u, 212u, -21, -6, 0, 0, 1u},
+-    {202u, 203u, -18, 7, -16, 7, 0u},
+-    {203u, 205u, -18, 7, 0, 0, 1u},
+-    {205u, 204u, -18, 7, -21, -6, 2u},
+-    {204u, 202u, -18, 7, 0, 0, 1u},
+-    {200u, 201u, -16, 7, -14, 7, 0u},
+-    {201u, 203u, -16, 7, 0, 0, 3u},
+-    {203u, 202u, -16, 7, -18, 7, 2u},
+-    {202u, 200u, -16, 7, 0, 0, 5u},
+-    {184u, 183u, -18, 2, 0, 0, 5u},
+-    {183u, 185u, -18, 2, -16, 2, 0u},
+-    {185u, 186u, -18, 2, 0, 0, 3u},
+-    {186u, 184u, -18, 2, -21, -6, 6u},
+-    {183u, 182u, -16, 2, 0, 0, 5u},
+-    {182u, 179u, -16, 2, -14, 2, 0u},
+-    {179u, 185u, -16, 2, 0, 0, 3u},
+-    {185u, 183u, -16, 2, -18, 2, 6u},
+-    {178u, 179u, -14, 2, 0, 0, 3u},
+-    {179u, 182u, -14, 2, -16, 2, 2u},
+-    {182u, 180u, -14, 2, 0, 0, 5u},
+-    {180u, 178u, -14, 2, -11, 2, 0u},
+-    {177u, 178u, -11, 2, 0, 0, 3u},
+-    {178u, 180u, -11, 2, -14, 2, 2u},
+-    {180u, 181u, -11, 2, 0, 0, 5u},
+-    {181u, 177u, -11, 2, -9, 2, 0u},
+-    {174u, 176u, -9, 9, -9, 2, 6u},
+-    {176u, 175u, -9, 9, 0, 0, 3u},
+-    {414u, 211u, -9, 9, -9, 3, 2u},
+-    {211u, 413u, -9, 9, -9, 32, 4u},
+-    {176u, 174u, -9, 2, -9, 9, 0u},
+-    {174u, 177u, -9, 2, 0, 0, 1u},
+-    {177u, 181u, -9, 2, -11, 2, 2u},
+-    {181u, 176u, -9, 2, 0, 0, 1u},
+-    {12u, 13u, -2, 18, 0, 0, 1u},
+-    {13u, 19u, -2, 18, 0, 10, 2u},
+-    {19u, 20u, -2, 18, 0, 0, 1u},
+-    {20u, 12u, -2, 18, -3, 30, 6u},
+-    {20u, 21u, -2, 18, 0, 0, 1u},
+-    {21u, 23u, -2, 18, 0, 10, 2u},
+-    {23u, 24u, -2, 18, 0, 0, 1u},
+-    {24u, 20u, -2, 18, -3, 30, 6u},
+-    {11u, 12u, -2, 18, 0, 0, 1u},
+-    {12u, 17u, -2, 18, -3, 30, 2u},
+-    {17u, 14u, -2, 18, 0, 0, 1u},
+-    {14u, 11u, -2, 18, 0, 10, 6u},
+-    {2u, 5u, 0, 10, 0, 0, 1u},
+-    {5u, 7u, 0, 10, 0, 0, 3u},
+-    {6u, 4u, 0, 10, 0, 0, 1u},
+-    {4u, 3u, 0, 10, 0, 0, 3u},
+-    {26u, 27u, 1, 28, -3, 30, 0u},
+-    {27u, 34u, 1, 28, 0, 0, 1u},
+-    {34u, 33u, 1, 28, -9, 32, 2u},
+-    {33u, 26u, 1, 28, 0, 0, 1u},
+-    {28u, 30u, 1, 28, -3, 30, 0u},
+-    {30u, 32u, 1, 28, 0, 0, 1u},
+-    {32u, 31u, 1, 28, -9, 32, 2u},
+-    {31u, 28u, 1, 28, 0, 0, 1u},
+-    {416u, 305u, 0, 33, 4, 13, 2u},
+-    {305u, 297u, 0, 33, 4, 13, 6u},
+-    {297u, 313u, 0, 33, 0, 0, 7u},
+-    {417u, 324u, 0, 33, 0, 0, 3u},
+-    {327u, 328u, 1, 22, 0, 0, 5u},
+-    {328u, 333u, 1, 22, 2, 22, 0u},
+-    {333u, 334u, 1, 22, 0, 0, 3u},
+-    {334u, 327u, 1, 22, 0, 33, 6u},
+-    {328u, 329u, 2, 22, 0, 0, 5u},
+-    {329u, 332u, 2, 22, 3, 22, 0u},
+-    {332u, 333u, 2, 22, 0, 0, 3u},
+-    {333u, 328u, 2, 22, 1, 22, 6u},
+-    {329u, 330u, 3, 22, 0, 0, 1u},
+-    {330u, 331u, 3, 22, 0, 0, 3u},
+-    {331u, 332u, 3, 22, 0, 0, 3u},
+-    {332u, 329u, 3, 22, 2, 22, 6u},
+-    {313u, 310u, 0, 33, -2, 10, 6u},
+-    {310u, 311u, 0, 33, 0, 0, 3u},
+-    {311u, 421u, 0, 33, 0, 0, 7u},
+-    {323u, 417u, 0, 33, 0, 0, 5u},
+-    {315u, 314u, 0, 14, 0, 33, 0u},
+-    {314u, 317u, 0, 14, 0, 33, 2u},
+-    {317u, 316u, 0, 14, 0, 33, 2u},
+-    {316u, 315u, 0, 14, 0, 33, 6u},
+-    {431u, 309u, 0, 33, 4, 13, 2u},
+-    {309u, 294u, 0, 33, 4, 13, 6u},
+-    {294u, 125u, 0, 33, 0, 0, 7u},
+-    {125u, 425u, 0, 33, 0, 10, 6u},
+-    {337u, 336u, 0, 14, 0, 33, 0u},
+-    {336u, 339u, 0, 14, 0, 33, 2u},
+-    {339u, 338u, 0, 14, 0, 33, 2u},
+-    {338u, 337u, 0, 14, 0, 33, 6u},
+-    {123u, 124u, 0, 10, 0, 0, 1u},
+-    {124u, 126u, 0, 10, 0, 0, 1u},
+-    {126u, 125u, 0, 10, 0, 33, 2u},
+-    {125u, 123u, 0, 10, 0, 0, 1u},
+-    {306u, 307u, 4, 13, 0, 0, 3u},
+-    {307u, 293u, 4, 13, 0, 0, 3u},
+-    {293u, 294u, 4, 13, 0, 0, 3u},
+-    {294u, 309u, 4, 13, 0, 33, 2u},
+-    {141u, 142u, -3, 10, 0, 0, 1u},
+-    {142u, 144u, -3, 10, -2, 10, 2u},
+-    {144u, 145u, -3, 10, 0, 0, 1u},
+-    {145u, 141u, -3, 10, -4, 26, 6u},
+-    {118u, 29u, 0, 21, 0, 0, 1u},
+-    {29u, 40u, 0, 21, 0, 10, 2u},
+-    {40u, 117u, 0, 21, 0, 0, 1u},
+-    {117u, 437u, 0, 21, 0, 0, 7u},
+-    {119u, 120u, 0, 13, 0, 21, 0u},
+-    {120u, 121u, 0, 13, 0, 0, 1u},
+-    {121u, 122u, 0, 13, 0, 0, 1u},
+-    {122u, 119u, 0, 13, 0, 0, 1u},
+-    {122u, 121u, 0, 0, 0, 13, 1u},
+-    {121u, 124u, 0, 0, 0, 0, 1u},
+-    {124u, 123u, 0, 0, 0, 10, 1u},
+-    {123u, 122u, 0, 0, 0, 0, 1u},
+-    {279u, 278u, -4, 10, -4, 13, 0u},
+-    {278u, 281u, -4, 10, -4, 13, 2u},
+-    {281u, 280u, -4, 10, -4, 13, 2u},
+-    {280u, 279u, -4, 10, -4, 13, 6u},
+-    {260u, 261u, -4, 7, 0, 0, 1u},
+-    {261u, 262u, -4, 7, -4, 13, 2u},
+-    {262u, 263u, -4, 7, 0, 0, 1u},
+-    {263u, 260u, -4, 7, -4, -4, 1u},
+-    {275u, 274u, -4, 8, -4, 10, 0u},
+-    {274u, 277u, -4, 8, -4, 10, 2u},
+-    {277u, 276u, -4, 8, -4, 10, 2u},
+-    {276u, 275u, -4, 8, -4, 10, 6u},
+-    {258u, 257u, -4, 7, 0, 0, 1u},
+-    {257u, 256u, -4, 7, -4, 10, 2u},
+-    {256u, 259u, -4, 7, 0, 0, 1u},
+-    {259u, 258u, -4, 7, -4, -4, 1u},
+-    {259u, 260u, -4, -4, 0, 0, 1u},
+-    {260u, 263u, -4, -4, -4, 7, 1u},
+-    {263u, 258u, -4, -4, 0, 0, 1u},
+-    {258u, 259u, -4, -4, -4, 7, 1u},
+-    {60u, 53u, -2, 33, 0, 0, 5u},
+-    {53u, 54u, -2, 33, -2, 18, 6u},
+-    {54u, 55u, -2, 33, 0, 0, 3u},
+-    {67u, 68u, -2, 33, 1, 33, 0u},
+-    {67u, 66u, 1, 33, -2, 33, 0u},
+-    {66u, 69u, 1, 33, 3, 33, 0u},
+-    {69u, 68u, 1, 33, -2, 33, 0u},
+-    {68u, 67u, 1, 33, -2, 33, 6u},
+-    {66u, 65u, 3, 33, -2, 33, 0u},
+-    {65u, 70u, 3, 33, 6, 33, 0u},
+-    {70u, 69u, 3, 33, -2, 33, 0u},
+-    {69u, 66u, 3, 33, 1, 33, 0u},
+-    {65u, 64u, 6, 33, -2, 33, 0u},
+-    {64u, 71u, 6, 33, 8, 33, 0u},
+-    {71u, 70u, 6, 33, -2, 33, 0u},
+-    {70u, 65u, 6, 33, 3, 33, 0u},
+-    {64u, 63u, 8, 33, -2, 33, 0u},
+-    {63u, 72u, 8, 33, 10, 33, 0u},
+-    {72u, 71u, 8, 33, -2, 33, 0u},
+-    {71u, 64u, 8, 33, 6, 33, 0u},
+-    {63u, 62u, 10, 33, -2, 33, 0u},
+-    {62u, 73u, 10, 33, 13, 33, 0u},
+-    {73u, 72u, 10, 33, -2, 33, 0u},
+-    {72u, 63u, 10, 33, 8, 33, 0u},
+-    {62u, 61u, 13, 33, -2, 33, 0u},
+-    {61u, 74u, 13, 33, 15, 28, 0u},
+-    {74u, 73u, 13, 33, -2, 33, 0u},
+-    {73u, 62u, 13, 33, 10, 33, 0u},
+-    {114u, 113u, 6, 27, -2, 33, 0u},
+-    {113u, 116u, 6, 27, -2, 33, 2u},
+-    {116u, 115u, 6, 27, -2, 33, 2u},
+-    {115u, 114u, 6, 27, -2, 33, 6u},
+-    {110u, 109u, 6, 27, -2, 33, 0u},
+-    {109u, 112u, 6, 27, -2, 33, 2u},
+-    {112u, 111u, 6, 27, -2, 33, 2u},
+-    {111u, 110u, 6, 27, -2, 33, 6u},
+-    {85u, 86u, 20, 36, 0, 0, 1u},
+-    {86u, 84u, 20, 36, 15, 39, 2u},
+-    {84u, 87u, 20, 36, 0, 0, 1u},
+-    {87u, 85u, 20, 36, 0, 39, 6u},
+-    {93u, 92u, 0, 39, 0, 0, 5u},
+-    {92u, 91u, 0, 39, 20, 36, 6u},
+-    {450u, 106u, 0, 39, 0, 19, 2u},
+-    {106u, 451u, 0, 39, 0, 19, 6u},
+-    {82u, 91u, 20, 36, 0, 0, 1u},
+-    {91u, 92u, 20, 36, 0, 39, 2u},
+-    {92u, 83u, 20, 36, 0, 0, 1u},
+-    {83u, 82u, 20, 36, 15, 39, 6u},
+-    {94u, 88u, 0, 39, 0, 0, 5u},
+-    {88u, 90u, 0, 39, 20, 36, 6u},
+-    {452u, 105u, 0, 39, 0, 19, 2u},
+-    {105u, 453u, 0, 39, 0, 19, 6u},
+-    {88u, 81u, 20, 36, 0, 0, 1u},
+-    {81u, 89u, 20, 36, 15, 39, 2u},
+-    {89u, 90u, 20, 36, 0, 0, 1u},
+-    {90u, 88u, 20, 36, 0, 39, 6u},
+-    {90u, 95u, 0, 39, 0, 0, 3u},
+-    {95u, 96u, 0, 39, 0, 0, 3u},
+-    {96u, 100u, 0, 39, 0, 0, 3u},
+-    {100u, 452u, 0, 39, 0, 19, 6u},
+-    {449u, 99u, 0, 39, 0, 19, 2u},
+-    {99u, 98u, 0, 39, 0, 0, 1u},
+-    {98u, 97u, 0, 39, 0, 0, 3u},
+-    {97u, 85u, 0, 39, 0, 0, 7u},
+-    {101u, 102u, 0, 19, 0, 0, 1u},
+-    {102u, 103u, 0, 19, 0, 0, 3u},
+-    {103u, 104u, 0, 19, 0, 0, 3u},
+-    {106u, 105u, 0, 19, 0, 39, 0u},
+-    {231u, 232u, -4, 7, 0, 0, 1u},
+-    {232u, 229u, -4, 7, -4, 15, 2u},
+-    {229u, 230u, -4, 7, 0, 0, 1u},
+-    {353u, 400u, -8, 15, 0, 0, 5u},
+-    {245u, 238u, -4, 15, 0, 0, 3u},
+-    {238u, 228u, -4, 15, -4, 7, 2u},
+-    {228u, 242u, -4, 15, 0, 0, 5u},
+-    {240u, 241u, -4, 7, 0, 0, 1u},
+-    {241u, 234u, -4, 7, -4, 15, 2u},
+-    {234u, 235u, -4, 7, 0, 0, 1u},
+-    {244u, 233u, -4, 15, 0, 0, 3u},
+-    {233u, 237u, -4, 15, -4, 7, 2u},
+-    {237u, 243u, -4, 15, 0, 0, 5u},
+-    {389u, 160u, -8, 26, -4, 26, 2u},
+-    {390u, 170u, -8, 26, 0, 0, 1u},
+-    {170u, 171u, -8, 26, 14, 26, 0u},
+-    {159u, 157u, -8, 26, -4, 26, 0u},
+-    {157u, 158u, -8, 26, -4, 26, 2u},
+-    {153u, 394u, -8, 26, 0, 20, 4u},
+-    {405u, 377u, 15, 27, 0, 0, 3u},
+-    {396u, 155u, -4, 26, 0, 0, 3u},
+-    {155u, 156u, -4, 26, -8, 26, 2u},
+-    {399u, 162u, -4, 26, -8, 26, 2u},
+-    {377u, 379u, 15, 27, 0, 0, 1u},
+-    {403u, 380u, 15, 27, 0, 0, 3u},
+-    {380u, 402u, 15, 27, 0, 0, 7u},
+-    {407u, 372u, 15, 27, 0, 0, 3u},
+-    {372u, 373u, 15, 27, 0, 0, 3u},
+-    {406u, 375u, 15, 27, 0, 0, 3u},
+-    {408u, 367u, 15, 27, 0, 0, 1u},
+-    {367u, 369u, 15, 27, 15, 27, 0u},
+-    {369u, 370u, 15, 27, 0, 0, 1u},
+-    {230u, 272u, -4, 7, 0, 0, 1u},
+-    {272u, 273u, -4, 7, -4, -4, 1u},
+-    {273u, 231u, -4, 7, 0, 0, 1u},
+-    {146u, 147u, -4, 26, 0, 0, 1u},
+-    {212u, 191u, -21, -6, 0, 0, 1u},
+-    {191u, 190u, -21, -6, -21, -4, 2u},
+-    {190u, 410u, -21, -6, 0, 0, 5u},
+-    {214u, 189u, -21, -6, 0, 0, 1u},
+-    {189u, 187u, -21, -6, -21, -4, 2u},
+-    {187u, 411u, -21, -6, 0, 0, 5u},
+-    {139u, 138u, -9, 32, -12, 32, 0u},
+-    {210u, 211u, -9, 32, -9, 9, 0u},
+-    {211u, 412u, -9, 32, -9, 3, 4u},
+-    {43u, 35u, -9, 3, 0, 0, 1u},
+-    {35u, 211u, -9, 3, -9, 32, 2u},
+-    {211u, 130u, -9, 3, -9, 9, 0u},
+-    {415u, 210u, -9, 9, -9, 32, 2u},
+-    {210u, 129u, -9, 9, -9, 3, 0u},
+-    {129u, 173u, -9, 9, 0, 0, 1u},
+-    {132u, 220u, -9, 32, 0, 0, 1u},
+-    {7u, 9u, 0, 10, 0, 0, 1u},
+-    {9u, 45u, 0, 10, 0, 0, 3u},
+-    {13u, 10u, 0, 10, 0, 0, 1u},
+-    {15u, 26u, 0, 10, -3, 30, 0u},
+-    {26u, 8u, 0, 10, 0, 0, 1u},
+-    {8u, 6u, 0, 10, 0, 0, 3u},
+-    {3u, 0u, 0, 10, 0, 0, 1u},
+-    {0u, 1u, 0, 10, 0, 0, 3u},
+-    {1u, 2u, 0, 10, 0, 0, 3u},
+-    {326u, 327u, 0, 33, 0, 0, 1u},
+-    {327u, 334u, 0, 33, 1, 22, 2u},
+-    {334u, 335u, 0, 33, 0, 0, 1u},
+-    {421u, 298u, 0, 33, 0, 0, 7u},
+-    {298u, 422u, 0, 33, 4, 13, 6u},
+-    {322u, 323u, 0, 33, 0, 0, 1u},
+-    {220u, 221u, -9, 32, 0, 0, 1u},
+-    {425u, 126u, 0, 33, 0, 10, 6u},
+-    {126u, 290u, 0, 33, 0, 0, 7u},
+-    {290u, 424u, 0, 33, 4, 13, 6u},
+-    {309u, 298u, 4, 13, 0, 33, 0u},
+-    {298u, 299u, 4, 13, 0, 0, 1u},
+-    {299u, 306u, 4, 13, 0, 0, 7u},
+-    {437u, 120u, 0, 21, 0, 0, 3u},
+-    {120u, 119u, 0, 21, 0, 13, 2u},
+-    {119u, 118u, 0, 21, 0, 0, 1u},
+-    {438u, 266u, -4, 13, 0, 0, 3u},
+-    {266u, 440u, -4, 13, 0, 0, 7u},
+-    {281u, 278u, -4, 13, -4, 10, 0u},
+-    {440u, 267u, -4, 13, 0, 0, 3u},
+-    {267u, 441u, -4, 13, 0, 0, 7u},
+-    {280u, 281u, -4, 13, -4, 10, 0u},
+-    {140u, 139u, -9, 32, -12, 32, 0u},
+-    {444u, 251u, -4, 10, -4, 7, 2u},
+-    {251u, 442u, -4, 10, 0, 0, 5u},
+-    {277u, 274u, -4, 10, -4, 8, 0u},
+-    {445u, 252u, -4, 10, 0, 0, 3u},
+-    {252u, 444u, -4, 10, -4, 7, 6u},
+-    {274u, 275u, -4, 10, -4, 8, 0u},
+-    {65u, 66u, -2, 33, 3, 33, 0u},
+-    {66u, 67u, -2, 33, 1, 33, 0u},
+-    {115u, 116u, -2, 33, 6, 27, 0u},
+-    {68u, 69u, -2, 33, 1, 33, 0u},
+-    {69u, 70u, -2, 33, 3, 33, 0u},
+-    {109u, 110u, -2, 33, 6, 27, 0u},
+-    {446u, 56u, -2, 33, 0, 0, 3u},
+-    {56u, 57u, -2, 33, 0, 0, 3u},
+-    {113u, 114u, -2, 33, 6, 27, 0u},
+-    {138u, 137u, -9, 32, -12, 32, 0u},
+-    {447u, 59u, -2, 33, 0, 0, 3u},
+-    {59u, 60u, -2, 33, 0, 0, 3u},
+-    {110u, 111u, -2, 33, 6, 27, 0u},
+-    {48u, 54u, -2, 18, 0, 0, 1u},
+-    {54u, 53u, -2, 18, -2, 33, 2u},
+-    {53u, 49u, -2, 18, 0, 0, 1u},
+-    {82u, 83u, 15, 39, 20, 36, 0u},
+-    {83u, 84u, 15, 39, 0, 0, 1u},
+-    {288u, 289u, 15, 39, 19, 39, 0u},
+-    {86u, 79u, 15, 39, 0, 0, 3u},
+-    {79u, 78u, 15, 39, 15, 28, 2u},
+-    {78u, 89u, 15, 39, 0, 0, 5u},
+-    {75u, 74u, 15, 28, -2, 33, 0u},
+-    {74u, 61u, 15, 28, 13, 33, 0u},
+-    {61u, 76u, 15, 28, -2, 33, 0u},
+-    {134u, 133u, -9, 32, -12, 32, 0u},
+-    {243u, 234u, -4, 15, 0, 0, 7u},
+-    {232u, 244u, -4, 15, 0, 0, 7u},
+-    {235u, 236u, -4, 7, 0, 0, 1u},
+-    {387u, 386u, -4, 7, 0, 0, 7u},
+-    {152u, 153u, -8, 26, 0, 0, 1u},
+-    {158u, 152u, -8, 26, -4, 26, 4u},
+-    {165u, 152u, -4, 26, 0, 0, 1u},
+-    {152u, 158u, -4, 26, -8, 26, 2u},
+-    {163u, 164u, -4, 26, 0, 0, 1u},
+-    {168u, 163u, -4, 26, -8, 26, 4u},
+-    {158u, 157u, -4, 26, -8, 26, 0u},
+-    {395u, 168u, -4, 26, -8, 26, 2u},
+-    {149u, 396u, -4, 26, 0, 0, 5u},
+-    {162u, 150u, -4, 26, -8, 26, 0u},
+-    {398u, 399u, -4, 26, -8, 26, 6u},
+-    {156u, 161u, -4, 26, -8, 26, 0u},
+-    {392u, 219u, 14, 26, 0, 0, 1u},
+-    {219u, 169u, 14, 26, -8, 15, 0u},
+-    {169u, 219u, -8, 15, 14, 26, 0u},
+-    {400u, 169u, -8, 15, 0, 0, 1u},
+-    {219u, 354u, -8, 15, 0, 0, 1u},
+-    {354u, 401u, -8, 15, 0, 0, 7u},
+-    {404u, 155u, 15, 27, -8, 26, 2u},
+-    {155u, 381u, 15, 27, 0, 0, 1u},
+-    {368u, 366u, 15, 27, 0, 0, 1u},
+-    {374u, 368u, 15, 27, 0, 0, 5u},
+-    {150u, 151u, -4, 26, 0, 0, 1u},
+-    {151u, 146u, -4, 26, 0, 0, 3u},
+-    {44u, 43u, -9, 3, 0, 0, 1u},
+-    {130u, 44u, -9, 3, 0, 0, 5u},
+-    {175u, 130u, -9, 9, 0, 0, 1u},
+-    {130u, 414u, -9, 9, -9, 3, 6u},
+-    {173u, 174u, -9, 9, 0, 0, 5u},
+-    {413u, 415u, -9, 9, -9, 32, 6u},
+-    {19u, 13u, 0, 10, -2, 18, 6u},
+-    {45u, 46u, 0, 10, -2, 18, 6u},
+-    {18u, 19u, 0, 10, 0, 0, 1u},
+-    {46u, 37u, 0, 10, 0, 0, 1u},
+-    {25u, 22u, -3, 30, 0, 0, 1u},
+-    {22u, 30u, -3, 30, 0, 10, 2u},
+-    {15u, 16u, -3, 30, 0, 0, 1u},
+-    {26u, 15u, -3, 30, 0, 10, 4u},
+-    {418u, 419u, 0, 33, 4, 13, 6u},
+-    {325u, 326u, 0, 33, 0, 0, 1u},
+-    {419u, 416u, 0, 33, 4, 13, 6u},
+-    {324u, 325u, 0, 33, 0, 0, 1u},
+-    {422u, 423u, 0, 33, 4, 13, 6u},
+-    {335u, 322u, 0, 33, 0, 0, 1u},
+-    {426u, 304u, 0, 33, 4, 13, 2u},
+-    {304u, 418u, 0, 33, 4, 13, 6u},
+-    {301u, 302u, 4, 13, 0, 0, 7u},
+-    {305u, 304u, 4, 13, 0, 33, 0u},
+-    {312u, 310u, -2, 10, 0, 0, 1u},
+-    {310u, 436u, -2, 10, 0, 33, 6u},
+-    {441u, 439u, -4, 13, 0, 0, 7u},
+-    {279u, 280u, -4, 13, -4, 10, 0u},
+-    {443u, 445u, -4, 10, 0, 0, 7u},
+-    {275u, 276u, -4, 10, -4, 8, 0u},
+-    {55u, 446u, -2, 33, 0, 0, 5u},
+-    {114u, 115u, -2, 33, 6, 27, 0u},
+-    {58u, 447u, -2, 33, 0, 0, 5u},
+-    {111u, 112u, -2, 33, 6, 27, 0u},
+-    {84u, 86u, 15, 39, 20, 36, 4u},
+-    {285u, 286u, 15, 39, 19, 39, 0u},
+-    {85u, 87u, 0, 39, 20, 36, 6u},
+-    {448u, 449u, 0, 39, 0, 19, 6u},
+-    {87u, 93u, 0, 39, 0, 0, 3u},
+-    {451u, 448u, 0, 39, 0, 19, 6u},
+-    {91u, 94u, 0, 39, 0, 0, 3u},
+-    {453u, 450u, 0, 39, 0, 19, 6u},
+-    {81u, 82u, 15, 39, 0, 0, 1u},
+-    {89u, 81u, 15, 39, 20, 36, 6u},
+-    {76u, 77u, 15, 28, 0, 0, 1u},
+-    {77u, 78u, 15, 28, 0, 0, 3u},
+-    {79u, 80u, 15, 28, 0, 0, 1u},
+-    {80u, 75u, 15, 28, 0, 0, 3u},
+-    {104u, 99u, 0, 19, 0, 0, 1u},
+-    {99u, 106u, 0, 19, 0, 39, 2u},
+-    {100u, 101u, 0, 19, 0, 0, 1u},
+-    {105u, 100u, 0, 19, 0, 39, 4u},
+-    {74u, 75u, -2, 33, 15, 28, 0u},
+-    {75u, 58u, -2, 33, 0, 0, 1u},
+-    {57u, 76u, -2, 33, 0, 0, 1u},
+-    {76u, 61u, -2, 33, 15, 28, 2u},
+-    {137u, 136u, -9, 32, -12, 32, 0u},
+-    {136u, 135u, -9, 32, -12, 32, 0u},
+-    {131u, 132u, -9, 32, 0, 0, 1u},
+-    {23u, 21u, 0, 10, -2, 18, 6u},
+-    {21u, 18u, 0, 10, 0, 0, 1u},
+-    {22u, 23u, 0, 10, 0, 0, 1u},
+-    {37u, 38u, 0, 10, 0, 0, 1u},
+-    {11u, 14u, 0, 10, -2, 18, 6u},
+-    {10u, 11u, 0, 10, 0, 0, 1u},
+-    {14u, 15u, 0, 10, 0, 0, 1u},
+-    {424u, 426u, 0, 33, 4, 13, 6u},
+-    {315u, 316u, 0, 33, 0, 14, 0u},
+-    {316u, 317u, 0, 33, 0, 14, 0u},
+-    {317u, 314u, 0, 33, 0, 14, 0u},
+-    {314u, 315u, 0, 33, 0, 14, 0u},
+-    {423u, 431u, 0, 33, 4, 13, 6u},
+-    {337u, 338u, 0, 33, 0, 14, 0u},
+-    {338u, 339u, 0, 33, 0, 14, 0u},
+-    {339u, 336u, 0, 33, 0, 14, 0u},
+-    {336u, 337u, 0, 33, 0, 14, 0u},
+-    {64u, 65u, -2, 33, 6, 33, 0u},
+-    {70u, 71u, -2, 33, 6, 33, 0u},
+-    {63u, 64u, -2, 33, 8, 33, 0u},
+-    {71u, 72u, -2, 33, 8, 33, 0u},
+-    {62u, 63u, -2, 33, 10, 33, 0u},
+-    {72u, 73u, -2, 33, 10, 33, 0u},
+-    {61u, 62u, -2, 33, 13, 33, 0u},
+-    {73u, 74u, -2, 33, 13, 33, 0u},
+-    {116u, 113u, -2, 33, 6, 27, 0u},
+-    {112u, 109u, -2, 33, 6, 27, 0u},
+-    {283u, 284u, 15, 39, 19, 39, 0u},
+-    {282u, 283u, 15, 39, 19, 39, 0u},
+-    {284u, 285u, 15, 39, 19, 39, 0u},
+-    {286u, 287u, 15, 39, 19, 39, 0u},
+-    {287u, 288u, 15, 39, 19, 39, 0u},
+-    {289u, 282u, 15, 39, 19, 39, 0u},
+-    {78u, 79u, 15, 28, 15, 39, 0u},
++    {133u, 134u, -12, 32, -9, 32, 8u, 0x00u},
++    {134u, 135u, -12, 32, -9, 32, 10u, 0x00u},
++    {135u, 136u, -12, 32, -9, 32, 10u, 0x00u},
++    {136u, 137u, -12, 32, -9, 32, 10u, 0x00u},
++    {137u, 138u, -12, 32, -9, 32, 10u, 0x00u},
++    {138u, 139u, -12, 32, -9, 32, 10u, 0x00u},
++    {139u, 140u, -12, 32, -9, 32, 10u, 0x00u},
++    {140u, 133u, -12, 32, -9, 32, 14u, 0x00u},
++    {16u, 17u, -3, 30, 0, 0, 5u, 0x00u},
++    {17u, 12u, -3, 30, -2, 18, 10u, 0x00u},
++    {12u, 20u, -3, 30, -2, 18, 10u, 0x00u},
++    {20u, 24u, -3, 30, -2, 18, 14u, 0x00u},
++    {24u, 25u, -3, 30, 0, 0, 3u, 0x00u},
++    {30u, 28u, -3, 30, 1, 28, 12u, 0x00u},
++    {28u, 27u, -3, 30, 0, 0, 7u, 0x00u},
++    {27u, 26u, -3, 30, 1, 28, 10u, 0x00u},
++    {283u, 282u, 19, 39, 15, 39, 8u, 0x00u},
++    {282u, 289u, 19, 39, 15, 39, 10u, 0x00u},
++    {289u, 288u, 19, 39, 15, 39, 10u, 0x00u},
++    {288u, 287u, 19, 39, 15, 39, 10u, 0x00u},
++    {287u, 286u, 19, 39, 15, 39, 10u, 0x00u},
++    {286u, 285u, 19, 39, 15, 39, 10u, 0x00u},
++    {285u, 284u, 19, 39, 15, 39, 10u, 0x00u},
++    {284u, 283u, 19, 39, 15, 39, 14u, 0x00u},
++    {49u, 50u, -2, 18, 0, 0, 1u, 0x00u},
++    {50u, 51u, -2, 18, 0, 0, 3u, 0x00u},
++    {51u, 46u, -2, 18, 0, 0, 3u, 0x00u},
++    {46u, 45u, -2, 18, 0, 10, 10u, 0x00u},
++    {45u, 52u, -2, 18, 0, 0, 1u, 0x00u},
++    {52u, 47u, -2, 18, 0, 0, 3u, 0x00u},
++    {47u, 48u, -2, 18, 0, 0, 3u, 0x00u},
++    {388u, 165u, -4, 26, 0, 0, 3u, 0x00u},
++    {385u, 253u, -4, 7, 0, 0, 3u, 0x00u},
++    {253u, 226u, -4, 7, 0, 0, 3u, 0x00u},
++    {226u, 227u, -4, 7, 0, 0, 3u, 0x00u},
++    {227u, 228u, -4, 7, 0, 0, 3u, 0x00u},
++    {228u, 238u, -4, 7, -4, 15, 14u, 0x00u},
++    {238u, 239u, -4, 7, 0, 0, 1u, 0x00u},
++    {236u, 237u, -4, 7, 0, 0, 1u, 0x00u},
++    {237u, 233u, -4, 7, -4, 15, 10u, 0x00u},
++    {233u, 224u, -4, 7, 0, 0, 1u, 0x00u},
++    {224u, 225u, -4, 7, 0, 0, 3u, 0x00u},
++    {225u, 250u, -4, 7, 0, 0, 3u, 0x00u},
++    {250u, 387u, -4, 7, 0, 0, 7u, 0x00u},
++    {242u, 229u, -4, 15, 0, 0, 7u, 0x00u},
++    {229u, 232u, -4, 15, -4, 7, 14u, 0x00u},
++    {234u, 241u, -4, 15, -4, 7, 14u, 0x00u},
++    {241u, 245u, -4, 15, 0, 0, 7u, 0x00u},
++    {401u, 355u, -8, 15, 0, 0, 3u, 0x00u},
++    {355u, 365u, -8, 15, 0, 0, 1u, 0x00u},
++    {365u, 348u, -8, 15, 15, 27, 9u, 0x00u},
++    {348u, 349u, -8, 15, 0, 0, 1u, 0x00u},
++    {349u, 352u, -8, 15, -8, 4, 10u, 0x00u},
++    {352u, 353u, -8, 15, 0, 0, 1u, 0x00u},
++    {133u, 140u, -9, 32, -12, 32, 8u, 0x00u},
++    {412u, 35u, -9, 32, -9, 3, 10u, 0x00u},
++    {35u, 33u, -9, 32, 0, 0, 5u, 0x00u},
++    {33u, 34u, -9, 32, 1, 28, 14u, 0x00u},
++    {34u, 31u, -9, 32, 0, 0, 7u, 0x00u},
++    {31u, 32u, -9, 32, 1, 28, 14u, 0x00u},
++    {239u, 240u, -4, 7, 0, 0, 1u, 0x00u},
++    {386u, 251u, -4, 7, 0, 0, 3u, 0x00u},
++    {251u, 252u, -4, 7, -4, 10, 14u, 0x00u},
++    {252u, 385u, -4, 7, 0, 0, 5u, 0x00u},
++    {439u, 265u, -4, 13, 0, 0, 3u, 0x00u},
++    {265u, 262u, -4, 13, 0, 0, 7u, 0x00u},
++    {262u, 261u, -4, 13, -4, 7, 14u, 0x00u},
++    {261u, 264u, -4, 13, 0, 0, 3u, 0x00u},
++    {264u, 438u, -4, 13, 0, 0, 7u, 0x00u},
++    {278u, 279u, -4, 13, -4, 10, 8u, 0x00u},
++    {442u, 254u, -4, 10, 0, 0, 3u, 0x00u},
++    {254u, 256u, -4, 10, 0, 0, 7u, 0x00u},
++    {256u, 257u, -4, 10, -4, 7, 14u, 0x00u},
++    {257u, 255u, -4, 10, 0, 0, 3u, 0x00u},
++    {255u, 443u, -4, 10, 0, 0, 7u, 0x00u},
++    {276u, 277u, -4, 10, -4, 8, 8u, 0x00u},
++    {172u, 169u, -8, 26, 14, 26, 8u, 0x00u},
++    {169u, 163u, -8, 26, 0, 0, 1u, 0x00u},
++    {163u, 168u, -8, 26, -4, 26, 10u, 0x00u},
++    {168u, 389u, -8, 26, -4, 26, 14u, 0x00u},
++    {160u, 161u, -8, 26, -4, 26, 8u, 0x00u},
++    {161u, 156u, -8, 26, -4, 26, 10u, 0x00u},
++    {156u, 155u, -8, 26, -4, 26, 10u, 0x00u},
++    {155u, 218u, -8, 26, 15, 27, 8u, 0x00u},
++    {218u, 391u, -8, 26, 0, 0, 5u, 0x00u},
++    {164u, 166u, -4, 26, 0, 0, 1u, 0x00u},
++    {166u, 209u, -4, 26, -4, 7, 10u, 0x00u},
++    {209u, 208u, -4, 26, 0, 0, 1u, 0x00u},
++    {208u, 167u, -4, 26, -4, -4, 9u, 0x20u},
++    {167u, 388u, -4, 26, 0, 0, 1u, 0x00u},
++    {411u, 188u, -21, -6, 0, 0, 3u, 0x00u},
++    {188u, 215u, -21, -6, 0, 0, 3u, 0x00u},
++    {215u, 184u, -21, -6, 0, 0, 7u, 0x00u},
++    {184u, 186u, -21, -6, -18, 2, 8u, 0x00u},
++    {186u, 214u, -21, -6, 0, 0, 3u, 0x00u},
++    {391u, 390u, -8, 26, 0, 0, 7u, 0x00u},
++    {32u, 36u, -9, 32, 0, 0, 3u, 0x00u},
++    {36u, 41u, -9, 32, 0, 0, 3u, 0x00u},
++    {41u, 42u, -9, 32, 0, 0, 3u, 0x00u},
++    {42u, 131u, -9, 32, 0, 0, 3u, 0x00u},
++    {135u, 134u, -9, 32, -12, 32, 8u, 0x00u},
++    {38u, 39u, 0, 10, 0, 0, 1u, 0x00u},
++    {39u, 40u, 0, 10, 0, 0, 3u, 0x00u},
++    {40u, 29u, 0, 10, 0, 21, 10u, 0x00u},
++    {29u, 30u, 0, 10, 0, 0, 1u, 0x00u},
++    {30u, 22u, 0, 10, -3, 30, 10u, 0x00u},
++    {304u, 290u, 4, 13, 0, 33, 8u, 0x00u},
++    {290u, 291u, 4, 13, 0, 0, 1u, 0x00u},
++    {291u, 292u, 4, 13, 0, 0, 7u, 0x00u},
++    {292u, 300u, 4, 13, 0, 0, 3u, 0x00u},
++    {300u, 301u, 4, 13, 0, 0, 7u, 0x00u},
++    {171u, 172u, -8, 26, 14, 26, 8u, 0x00u},
++    {147u, 216u, -4, 26, 0, 0, 1u, 0x00u},
++    {216u, 141u, -4, 26, 0, 0, 3u, 0x00u},
++    {141u, 145u, -4, 26, -3, 10, 10u, 0x00u},
++    {145u, 217u, -4, 26, 0, 0, 1u, 0x00u},
++    {217u, 148u, -4, 26, 0, 0, 3u, 0x00u},
++    {302u, 303u, 4, 13, 0, 0, 3u, 0x00u},
++    {303u, 295u, 4, 13, 0, 0, 7u, 0x00u},
++    {295u, 296u, 4, 13, 0, 0, 3u, 0x00u},
++    {296u, 297u, 4, 13, 0, 0, 3u, 0x00u},
++    {297u, 305u, 4, 13, 0, 33, 10u, 0x00u},
++    {436u, 313u, -2, 10, 0, 33, 10u, 0x00u},
++    {313u, 143u, -2, 10, 0, 0, 5u, 0x00u},
++    {143u, 144u, -2, 10, 0, 0, 3u, 0x00u},
++    {144u, 142u, -2, 10, -3, 10, 10u, 0x00u},
++    {142u, 312u, -2, 10, 0, 0, 1u, 0x00u},
++    {148u, 149u, -4, 26, 0, 0, 1u, 0x00u},
++    {169u, 172u, 14, 26, -8, 26, 8u, 0x00u},
++    {172u, 171u, 14, 26, -8, 26, 8u, 0x00u},
++    {171u, 170u, 14, 26, -8, 26, 8u, 0x00u},
++    {170u, 392u, 14, 26, 0, 0, 1u, 0x00u},
++    {394u, 223u, -8, 26, 0, 20, 14u, 0x00u},
++    {223u, 150u, -8, 26, 0, 0, 7u, 0x00u},
++    {150u, 162u, -8, 26, -4, 26, 8u, 0x00u},
++    {162u, 159u, -8, 26, -4, 26, 10u, 0x00u},
++    {157u, 159u, -4, 26, -8, 26, 8u, 0x00u},
++    {159u, 398u, -4, 26, -8, 26, 14u, 0x00u},
++    {161u, 160u, -4, 26, -8, 26, 8u, 0x00u},
++    {160u, 395u, -4, 26, -8, 26, 14u, 0x00u},
++    {198u, 199u, -14, 7, -11, 7, 8u, 0x00u},
++    {199u, 201u, -14, 7, 0, 0, 3u, 0x00u},
++    {201u, 200u, -14, 7, -16, 7, 10u, 0x00u},
++    {200u, 198u, -14, 7, 0, 0, 5u, 0x00u},
++    {196u, 197u, -11, 7, -9, 7, 8u, 0x00u},
++    {197u, 199u, -11, 7, 0, 0, 3u, 0x00u},
++    {199u, 198u, -11, 7, -14, 7, 10u, 0x00u},
++    {198u, 196u, -11, 7, 0, 0, 5u, 0x00u},
++    {194u, 195u, -9, 7, -6, 7, 8u, 0x00u},
++    {195u, 197u, -9, 7, 0, 0, 3u, 0x00u},
++    {197u, 196u, -9, 7, -11, 7, 10u, 0x00u},
++    {196u, 194u, -9, 7, 0, 0, 5u, 0x00u},
++    {193u, 192u, -4, 7, -6, 7, 8u, 0x00u},
++    {192u, 206u, -4, 7, 0, 0, 1u, 0x00u},
++    {206u, 207u, -4, 7, -4, -4, 9u, 0x20u},
++    {207u, 193u, -4, 7, 0, 0, 1u, 0x00u},
++    {192u, 193u, -6, 7, -4, 7, 8u, 0x00u},
++    {193u, 195u, -6, 7, 0, 0, 3u, 0x00u},
++    {195u, 194u, -6, 7, -9, 7, 10u, 0x00u},
++    {194u, 192u, -6, 7, 0, 0, 5u, 0x00u},
++    {208u, 207u, -4, -4, 0, 0, 1u, 0x02u},
++    {207u, 206u, -4, -4, -4, 7, 9u, 0x02u},
++    {206u, 167u, -4, -4, 0, 0, 1u, 0x02u},
++    {167u, 208u, -4, -4, -4, 26, 9u, 0x02u},
++    {350u, 351u, -8, 4, 0, 0, 1u, 0x00u},
++    {351u, 352u, -8, 4, 0, 0, 3u, 0x00u},
++    {352u, 349u, -8, 4, -8, 15, 10u, 0x00u},
++    {349u, 350u, -8, 4, 0, 0, 5u, 0x00u},
++    {381u, 403u, 15, 27, 0, 0, 5u, 0x00u},
++    {379u, 382u, 15, 27, 0, 0, 1u, 0x00u},
++    {382u, 218u, 15, 27, 0, 0, 3u, 0x00u},
++    {218u, 404u, 15, 27, -8, 26, 14u, 0x00u},
++    {373u, 405u, 15, 27, 0, 0, 5u, 0x00u},
++    {402u, 378u, 15, 27, 0, 0, 3u, 0x00u},
++    {378u, 376u, 15, 27, 0, 0, 3u, 0x00u},
++    {376u, 406u, 15, 27, 0, 0, 7u, 0x00u},
++    {366u, 408u, 15, 27, 0, 0, 5u, 0x00u},
++    {370u, 371u, 15, 27, 0, 0, 1u, 0x00u},
++    {371u, 407u, 15, 27, 0, 0, 7u, 0x00u},
++    {375u, 374u, 15, 27, 0, 0, 1u, 0x00u},
++    {348u, 365u, 15, 27, -8, 15, 9u, 0x00u},
++    {365u, 369u, 15, 27, 0, 0, 1u, 0x00u},
++    {369u, 367u, 15, 27, 15, 27, 8u, 0x00u},
++    {367u, 348u, 15, 27, 0, 0, 1u, 0x00u},
++    {209u, 166u, -4, 7, -4, 26, 8u, 0x00u},
++    {166u, 271u, -4, 7, 0, 0, 1u, 0x00u},
++    {271u, 270u, -4, 7, -4, -4, 9u, 0x30u},
++    {270u, 209u, -4, 7, 0, 0, 1u, 0x00u},
++    {272u, 270u, -4, -4, 0, 0, 1u, 0x03u},
++    {270u, 271u, -4, -4, -4, 7, 9u, 0x03u},
++    {271u, 273u, -4, -4, 0, 0, 1u, 0x03u},
++    {273u, 272u, -4, -4, -4, 7, 9u, 0x03u},
++    {221u, 222u, -9, 32, 0, 0, 1u, 0x00u},
++    {222u, 154u, -9, 32, 0, 20, 14u, 0x00u},
++    {154u, 127u, -9, 32, 0, 0, 3u, 0x00u},
++    {127u, 210u, -9, 32, -9, 3, 10u, 0x00u},
++    {127u, 128u, -9, 3, 0, 0, 1u, 0x00u},
++    {128u, 129u, -9, 3, 0, 0, 3u, 0x00u},
++    {129u, 210u, -9, 3, -9, 9, 10u, 0x00u},
++    {210u, 127u, -9, 3, -9, 32, 12u, 0x00u},
++    {153u, 154u, 0, 20, 0, 0, 1u, 0x00u},
++    {154u, 222u, 0, 20, -9, 32, 10u, 0x00u},
++    {222u, 223u, 0, 20, 0, 0, 1u, 0x00u},
++    {223u, 153u, 0, 20, -8, 26, 14u, 0x00u},
++    {187u, 189u, -21, -4, -21, -6, 8u, 0x00u},
++    {189u, 190u, -21, -4, 0, 0, 1u, 0x00u},
++    {190u, 191u, -21, -4, -21, -6, 10u, 0x00u},
++    {191u, 187u, -21, -4, 0, 0, 1u, 0x00u},
++    {410u, 213u, -21, -6, 0, 0, 3u, 0x00u},
++    {213u, 204u, -21, -6, 0, 0, 3u, 0x00u},
++    {204u, 205u, -21, -6, -18, 7, 10u, 0x00u},
++    {205u, 212u, -21, -6, 0, 0, 1u, 0x00u},
++    {202u, 203u, -18, 7, -16, 7, 8u, 0x00u},
++    {203u, 205u, -18, 7, 0, 0, 1u, 0x00u},
++    {205u, 204u, -18, 7, -21, -6, 10u, 0x00u},
++    {204u, 202u, -18, 7, 0, 0, 1u, 0x00u},
++    {200u, 201u, -16, 7, -14, 7, 8u, 0x00u},
++    {201u, 203u, -16, 7, 0, 0, 3u, 0x00u},
++    {203u, 202u, -16, 7, -18, 7, 10u, 0x00u},
++    {202u, 200u, -16, 7, 0, 0, 5u, 0x00u},
++    {184u, 183u, -18, 2, 0, 0, 5u, 0x00u},
++    {183u, 185u, -18, 2, -16, 2, 8u, 0x00u},
++    {185u, 186u, -18, 2, 0, 0, 3u, 0x00u},
++    {186u, 184u, -18, 2, -21, -6, 14u, 0x00u},
++    {183u, 182u, -16, 2, 0, 0, 5u, 0x00u},
++    {182u, 179u, -16, 2, -14, 2, 8u, 0x00u},
++    {179u, 185u, -16, 2, 0, 0, 3u, 0x00u},
++    {185u, 183u, -16, 2, -18, 2, 14u, 0x00u},
++    {178u, 179u, -14, 2, 0, 0, 3u, 0x00u},
++    {179u, 182u, -14, 2, -16, 2, 10u, 0x00u},
++    {182u, 180u, -14, 2, 0, 0, 5u, 0x00u},
++    {180u, 178u, -14, 2, -11, 2, 8u, 0x00u},
++    {177u, 178u, -11, 2, 0, 0, 3u, 0x00u},
++    {178u, 180u, -11, 2, -14, 2, 10u, 0x00u},
++    {180u, 181u, -11, 2, 0, 0, 5u, 0x00u},
++    {181u, 177u, -11, 2, -9, 2, 8u, 0x00u},
++    {174u, 176u, -9, 9, -9, 2, 14u, 0x00u},
++    {176u, 175u, -9, 9, 0, 0, 3u, 0x00u},
++    {414u, 211u, -9, 9, -9, 3, 10u, 0x00u},
++    {211u, 413u, -9, 9, -9, 32, 12u, 0x00u},
++    {176u, 174u, -9, 2, -9, 9, 8u, 0x00u},
++    {174u, 177u, -9, 2, 0, 0, 1u, 0x00u},
++    {177u, 181u, -9, 2, -11, 2, 10u, 0x00u},
++    {181u, 176u, -9, 2, 0, 0, 1u, 0x00u},
++    {12u, 13u, -2, 18, 0, 0, 1u, 0x00u},
++    {13u, 19u, -2, 18, 0, 10, 10u, 0x00u},
++    {19u, 20u, -2, 18, 0, 0, 1u, 0x00u},
++    {20u, 12u, -2, 18, -3, 30, 14u, 0x00u},
++    {20u, 21u, -2, 18, 0, 0, 1u, 0x00u},
++    {21u, 23u, -2, 18, 0, 10, 10u, 0x00u},
++    {23u, 24u, -2, 18, 0, 0, 1u, 0x00u},
++    {24u, 20u, -2, 18, -3, 30, 14u, 0x00u},
++    {11u, 12u, -2, 18, 0, 0, 1u, 0x00u},
++    {12u, 17u, -2, 18, -3, 30, 10u, 0x00u},
++    {17u, 14u, -2, 18, 0, 0, 1u, 0x00u},
++    {14u, 11u, -2, 18, 0, 10, 14u, 0x00u},
++    {2u, 5u, 0, 10, 0, 0, 1u, 0x00u},
++    {5u, 7u, 0, 10, 0, 0, 3u, 0x00u},
++    {6u, 4u, 0, 10, 0, 0, 1u, 0x00u},
++    {4u, 3u, 0, 10, 0, 0, 3u, 0x00u},
++    {26u, 27u, 1, 28, -3, 30, 8u, 0x00u},
++    {27u, 34u, 1, 28, 0, 0, 1u, 0x00u},
++    {34u, 33u, 1, 28, -9, 32, 10u, 0x00u},
++    {33u, 26u, 1, 28, 0, 0, 1u, 0x00u},
++    {28u, 30u, 1, 28, -3, 30, 8u, 0x00u},
++    {30u, 32u, 1, 28, 0, 0, 1u, 0x00u},
++    {32u, 31u, 1, 28, -9, 32, 10u, 0x00u},
++    {31u, 28u, 1, 28, 0, 0, 1u, 0x00u},
++    {416u, 305u, 0, 33, 4, 13, 10u, 0x00u},
++    {305u, 297u, 0, 33, 4, 13, 14u, 0x00u},
++    {297u, 313u, 0, 33, 0, 0, 7u, 0x00u},
++    {417u, 324u, 0, 33, 0, 0, 3u, 0x00u},
++    {327u, 328u, 1, 22, 0, 0, 5u, 0x00u},
++    {328u, 333u, 1, 22, 2, 22, 8u, 0x00u},
++    {333u, 334u, 1, 22, 0, 0, 3u, 0x00u},
++    {334u, 327u, 1, 22, 0, 33, 14u, 0x00u},
++    {328u, 329u, 2, 22, 0, 0, 5u, 0x00u},
++    {329u, 332u, 2, 22, 3, 22, 8u, 0x00u},
++    {332u, 333u, 2, 22, 0, 0, 3u, 0x00u},
++    {333u, 328u, 2, 22, 1, 22, 14u, 0x00u},
++    {329u, 330u, 3, 22, 0, 0, 1u, 0x00u},
++    {330u, 331u, 3, 22, 0, 0, 3u, 0x00u},
++    {331u, 332u, 3, 22, 0, 0, 3u, 0x00u},
++    {332u, 329u, 3, 22, 2, 22, 14u, 0x00u},
++    {313u, 310u, 0, 33, -2, 10, 14u, 0x00u},
++    {310u, 311u, 0, 33, 0, 0, 3u, 0x00u},
++    {311u, 421u, 0, 33, 0, 0, 7u, 0x00u},
++    {323u, 417u, 0, 33, 0, 0, 5u, 0x00u},
++    {315u, 314u, 0, 14, 0, 33, 8u, 0x00u},
++    {314u, 317u, 0, 14, 0, 33, 10u, 0x00u},
++    {317u, 316u, 0, 14, 0, 33, 10u, 0x00u},
++    {316u, 315u, 0, 14, 0, 33, 14u, 0x00u},
++    {431u, 309u, 0, 33, 4, 13, 10u, 0x00u},
++    {309u, 294u, 0, 33, 4, 13, 14u, 0x00u},
++    {294u, 125u, 0, 33, 0, 0, 7u, 0x00u},
++    {125u, 425u, 0, 33, 0, 10, 14u, 0x00u},
++    {337u, 336u, 0, 14, 0, 33, 8u, 0x00u},
++    {336u, 339u, 0, 14, 0, 33, 10u, 0x00u},
++    {339u, 338u, 0, 14, 0, 33, 10u, 0x00u},
++    {338u, 337u, 0, 14, 0, 33, 14u, 0x00u},
++    {123u, 124u, 0, 10, 0, 0, 9u, 0x10u},
++    {124u, 126u, 0, 10, 0, 0, 1u, 0x00u},
++    {126u, 125u, 0, 10, 0, 33, 10u, 0x00u},
++    {125u, 123u, 0, 10, 0, 0, 1u, 0x00u},
++    {306u, 307u, 4, 13, 0, 0, 3u, 0x00u},
++    {307u, 293u, 4, 13, 0, 0, 3u, 0x00u},
++    {293u, 294u, 4, 13, 0, 0, 3u, 0x00u},
++    {294u, 309u, 4, 13, 0, 33, 10u, 0x00u},
++    {141u, 142u, -3, 10, 0, 0, 1u, 0x00u},
++    {142u, 144u, -3, 10, -2, 10, 10u, 0x00u},
++    {144u, 145u, -3, 10, 0, 0, 1u, 0x00u},
++    {145u, 141u, -3, 10, -4, 26, 14u, 0x00u},
++    {118u, 29u, 0, 21, 0, 0, 1u, 0x00u},
++    {29u, 40u, 0, 21, 0, 10, 10u, 0x00u},
++    {40u, 117u, 0, 21, 0, 0, 1u, 0x00u},
++    {117u, 437u, 0, 21, 0, 0, 7u, 0x00u},
++    {119u, 120u, 0, 13, 0, 21, 8u, 0x00u},
++    {120u, 121u, 0, 13, 0, 0, 1u, 0x00u},
++    {121u, 122u, 0, 13, 0, 0, 9u, 0x10u},
++    {122u, 119u, 0, 13, 0, 0, 1u, 0x00u},
++    {122u, 121u, 0, 0, 0, 13, 9u, 0x01u},
++    {121u, 124u, 0, 0, 0, 0, 1u, 0x01u},
++    {124u, 123u, 0, 0, 0, 10, 9u, 0x01u},
++    {123u, 122u, 0, 0, 0, 0, 1u, 0x01u},
++    {279u, 278u, -4, 10, -4, 13, 8u, 0x00u},
++    {278u, 281u, -4, 10, -4, 13, 10u, 0x00u},
++    {281u, 280u, -4, 10, -4, 13, 10u, 0x00u},
++    {280u, 279u, -4, 10, -4, 13, 14u, 0x00u},
++    {260u, 261u, -4, 7, 0, 0, 1u, 0x00u},
++    {261u, 262u, -4, 7, -4, 13, 10u, 0x00u},
++    {262u, 263u, -4, 7, 0, 0, 1u, 0x00u},
++    {263u, 260u, -4, 7, -4, -4, 9u, 0x40u},
++    {275u, 274u, -4, 8, -4, 10, 8u, 0x00u},
++    {274u, 277u, -4, 8, -4, 10, 10u, 0x00u},
++    {277u, 276u, -4, 8, -4, 10, 10u, 0x00u},
++    {276u, 275u, -4, 8, -4, 10, 14u, 0x00u},
++    {258u, 257u, -4, 7, 0, 0, 1u, 0x00u},
++    {257u, 256u, -4, 7, -4, 10, 10u, 0x00u},
++    {256u, 259u, -4, 7, 0, 0, 1u, 0x00u},
++    {259u, 258u, -4, 7, -4, -4, 9u, 0x40u},
++    {259u, 260u, -4, -4, 0, 0, 1u, 0x04u},
++    {260u, 263u, -4, -4, -4, 7, 9u, 0x04u},
++    {263u, 258u, -4, -4, 0, 0, 1u, 0x04u},
++    {258u, 259u, -4, -4, -4, 7, 9u, 0x04u},
++    {60u, 53u, -2, 33, 0, 0, 5u, 0x00u},
++    {53u, 54u, -2, 33, -2, 18, 14u, 0x00u},
++    {54u, 55u, -2, 33, 0, 0, 3u, 0x00u},
++    {67u, 68u, -2, 33, 1, 33, 8u, 0x00u},
++    {67u, 66u, 1, 33, -2, 33, 8u, 0x00u},
++    {66u, 69u, 1, 33, 3, 33, 8u, 0x00u},
++    {69u, 68u, 1, 33, -2, 33, 8u, 0x00u},
++    {68u, 67u, 1, 33, -2, 33, 14u, 0x00u},
++    {66u, 65u, 3, 33, -2, 33, 8u, 0x00u},
++    {65u, 70u, 3, 33, 6, 33, 8u, 0x00u},
++    {70u, 69u, 3, 33, -2, 33, 8u, 0x00u},
++    {69u, 66u, 3, 33, 1, 33, 8u, 0x00u},
++    {65u, 64u, 6, 33, -2, 33, 8u, 0x00u},
++    {64u, 71u, 6, 33, 8, 33, 8u, 0x00u},
++    {71u, 70u, 6, 33, -2, 33, 8u, 0x00u},
++    {70u, 65u, 6, 33, 3, 33, 8u, 0x00u},
++    {64u, 63u, 8, 33, -2, 33, 8u, 0x00u},
++    {63u, 72u, 8, 33, 10, 33, 8u, 0x00u},
++    {72u, 71u, 8, 33, -2, 33, 8u, 0x00u},
++    {71u, 64u, 8, 33, 6, 33, 8u, 0x00u},
++    {63u, 62u, 10, 33, -2, 33, 8u, 0x00u},
++    {62u, 73u, 10, 33, 13, 33, 8u, 0x00u},
++    {73u, 72u, 10, 33, -2, 33, 8u, 0x00u},
++    {72u, 63u, 10, 33, 8, 33, 8u, 0x00u},
++    {62u, 61u, 13, 33, -2, 33, 8u, 0x00u},
++    {61u, 74u, 13, 33, 15, 28, 8u, 0x00u},
++    {74u, 73u, 13, 33, -2, 33, 8u, 0x00u},
++    {73u, 62u, 13, 33, 10, 33, 8u, 0x00u},
++    {114u, 113u, 6, 27, -2, 33, 8u, 0x00u},
++    {113u, 116u, 6, 27, -2, 33, 10u, 0x00u},
++    {116u, 115u, 6, 27, -2, 33, 10u, 0x00u},
++    {115u, 114u, 6, 27, -2, 33, 14u, 0x00u},
++    {110u, 109u, 6, 27, -2, 33, 8u, 0x00u},
++    {109u, 112u, 6, 27, -2, 33, 10u, 0x00u},
++    {112u, 111u, 6, 27, -2, 33, 10u, 0x00u},
++    {111u, 110u, 6, 27, -2, 33, 14u, 0x00u},
++    {85u, 86u, 20, 36, 0, 0, 1u, 0x00u},
++    {86u, 84u, 20, 36, 15, 39, 10u, 0x00u},
++    {84u, 87u, 20, 36, 0, 0, 1u, 0x00u},
++    {87u, 85u, 20, 36, 0, 39, 14u, 0x00u},
++    {93u, 92u, 0, 39, 0, 0, 5u, 0x00u},
++    {92u, 91u, 0, 39, 20, 36, 14u, 0x00u},
++    {450u, 106u, 0, 39, 0, 19, 10u, 0x00u},
++    {106u, 451u, 0, 39, 0, 19, 14u, 0x00u},
++    {82u, 91u, 20, 36, 0, 0, 1u, 0x00u},
++    {91u, 92u, 20, 36, 0, 39, 10u, 0x00u},
++    {92u, 83u, 20, 36, 0, 0, 1u, 0x00u},
++    {83u, 82u, 20, 36, 15, 39, 14u, 0x00u},
++    {94u, 88u, 0, 39, 0, 0, 5u, 0x00u},
++    {88u, 90u, 0, 39, 20, 36, 14u, 0x00u},
++    {452u, 105u, 0, 39, 0, 19, 10u, 0x00u},
++    {105u, 453u, 0, 39, 0, 19, 14u, 0x00u},
++    {88u, 81u, 20, 36, 0, 0, 1u, 0x00u},
++    {81u, 89u, 20, 36, 15, 39, 10u, 0x00u},
++    {89u, 90u, 20, 36, 0, 0, 1u, 0x00u},
++    {90u, 88u, 20, 36, 0, 39, 14u, 0x00u},
++    {90u, 95u, 0, 39, 0, 0, 3u, 0x00u},
++    {95u, 96u, 0, 39, 0, 0, 3u, 0x00u},
++    {96u, 100u, 0, 39, 0, 0, 3u, 0x00u},
++    {100u, 452u, 0, 39, 0, 19, 14u, 0x00u},
++    {449u, 99u, 0, 39, 0, 19, 10u, 0x00u},
++    {99u, 98u, 0, 39, 0, 0, 1u, 0x00u},
++    {98u, 97u, 0, 39, 0, 0, 3u, 0x00u},
++    {97u, 85u, 0, 39, 0, 0, 7u, 0x00u},
++    {101u, 102u, 0, 19, 0, 0, 1u, 0x00u},
++    {102u, 103u, 0, 19, 0, 0, 3u, 0x00u},
++    {103u, 104u, 0, 19, 0, 0, 3u, 0x00u},
++    {106u, 105u, 0, 19, 0, 39, 8u, 0x00u},
++    {231u, 232u, -4, 7, 0, 0, 1u, 0x00u},
++    {232u, 229u, -4, 7, -4, 15, 10u, 0x00u},
++    {229u, 230u, -4, 7, 0, 0, 1u, 0x00u},
++    {353u, 400u, -8, 15, 0, 0, 5u, 0x00u},
++    {245u, 238u, -4, 15, 0, 0, 3u, 0x00u},
++    {238u, 228u, -4, 15, -4, 7, 10u, 0x00u},
++    {228u, 242u, -4, 15, 0, 0, 5u, 0x00u},
++    {240u, 241u, -4, 7, 0, 0, 1u, 0x00u},
++    {241u, 234u, -4, 7, -4, 15, 10u, 0x00u},
++    {234u, 235u, -4, 7, 0, 0, 1u, 0x00u},
++    {244u, 233u, -4, 15, 0, 0, 3u, 0x00u},
++    {233u, 237u, -4, 15, -4, 7, 10u, 0x00u},
++    {237u, 243u, -4, 15, 0, 0, 5u, 0x00u},
++    {389u, 160u, -8, 26, -4, 26, 10u, 0x00u},
++    {390u, 170u, -8, 26, 0, 0, 1u, 0x00u},
++    {170u, 171u, -8, 26, 14, 26, 8u, 0x00u},
++    {159u, 157u, -8, 26, -4, 26, 8u, 0x00u},
++    {157u, 158u, -8, 26, -4, 26, 10u, 0x00u},
++    {153u, 394u, -8, 26, 0, 20, 12u, 0x00u},
++    {405u, 377u, 15, 27, 0, 0, 3u, 0x00u},
++    {396u, 155u, -4, 26, 0, 0, 3u, 0x00u},
++    {155u, 156u, -4, 26, -8, 26, 10u, 0x00u},
++    {399u, 162u, -4, 26, -8, 26, 10u, 0x00u},
++    {377u, 379u, 15, 27, 0, 0, 1u, 0x00u},
++    {403u, 380u, 15, 27, 0, 0, 3u, 0x00u},
++    {380u, 402u, 15, 27, 0, 0, 7u, 0x00u},
++    {407u, 372u, 15, 27, 0, 0, 3u, 0x00u},
++    {372u, 373u, 15, 27, 0, 0, 3u, 0x00u},
++    {406u, 375u, 15, 27, 0, 0, 3u, 0x00u},
++    {408u, 367u, 15, 27, 0, 0, 1u, 0x00u},
++    {367u, 369u, 15, 27, 15, 27, 8u, 0x00u},
++    {369u, 370u, 15, 27, 0, 0, 1u, 0x00u},
++    {230u, 272u, -4, 7, 0, 0, 1u, 0x00u},
++    {272u, 273u, -4, 7, -4, -4, 9u, 0x30u},
++    {273u, 231u, -4, 7, 0, 0, 1u, 0x00u},
++    {146u, 147u, -4, 26, 0, 0, 1u, 0x00u},
++    {212u, 191u, -21, -6, 0, 0, 1u, 0x00u},
++    {191u, 190u, -21, -6, -21, -4, 10u, 0x00u},
++    {190u, 410u, -21, -6, 0, 0, 5u, 0x00u},
++    {214u, 189u, -21, -6, 0, 0, 1u, 0x00u},
++    {189u, 187u, -21, -6, -21, -4, 10u, 0x00u},
++    {187u, 411u, -21, -6, 0, 0, 5u, 0x00u},
++    {139u, 138u, -9, 32, -12, 32, 8u, 0x00u},
++    {210u, 211u, -9, 32, -9, 9, 8u, 0x00u},
++    {211u, 412u, -9, 32, -9, 3, 12u, 0x00u},
++    {43u, 35u, -9, 3, 0, 0, 1u, 0x00u},
++    {35u, 211u, -9, 3, -9, 32, 10u, 0x00u},
++    {211u, 130u, -9, 3, -9, 9, 8u, 0x00u},
++    {415u, 210u, -9, 9, -9, 32, 10u, 0x00u},
++    {210u, 129u, -9, 9, -9, 3, 8u, 0x00u},
++    {129u, 173u, -9, 9, 0, 0, 1u, 0x00u},
++    {132u, 220u, -9, 32, 0, 0, 1u, 0x00u},
++    {7u, 9u, 0, 10, 0, 0, 1u, 0x00u},
++    {9u, 45u, 0, 10, 0, 0, 3u, 0x00u},
++    {13u, 10u, 0, 10, 0, 0, 1u, 0x00u},
++    {15u, 26u, 0, 10, -3, 30, 8u, 0x00u},
++    {26u, 8u, 0, 10, 0, 0, 1u, 0x00u},
++    {8u, 6u, 0, 10, 0, 0, 3u, 0x00u},
++    {3u, 0u, 0, 10, 0, 0, 1u, 0x00u},
++    {0u, 1u, 0, 10, 0, 0, 3u, 0x00u},
++    {1u, 2u, 0, 10, 0, 0, 3u, 0x00u},
++    {326u, 327u, 0, 33, 0, 0, 1u, 0x00u},
++    {327u, 334u, 0, 33, 1, 22, 10u, 0x00u},
++    {334u, 335u, 0, 33, 0, 0, 1u, 0x00u},
++    {421u, 298u, 0, 33, 0, 0, 7u, 0x00u},
++    {298u, 422u, 0, 33, 4, 13, 14u, 0x00u},
++    {322u, 323u, 0, 33, 0, 0, 1u, 0x00u},
++    {220u, 221u, -9, 32, 0, 0, 1u, 0x00u},
++    {425u, 126u, 0, 33, 0, 10, 14u, 0x00u},
++    {126u, 290u, 0, 33, 0, 0, 7u, 0x00u},
++    {290u, 424u, 0, 33, 4, 13, 14u, 0x00u},
++    {309u, 298u, 4, 13, 0, 33, 8u, 0x00u},
++    {298u, 299u, 4, 13, 0, 0, 1u, 0x00u},
++    {299u, 306u, 4, 13, 0, 0, 7u, 0x00u},
++    {437u, 120u, 0, 21, 0, 0, 3u, 0x00u},
++    {120u, 119u, 0, 21, 0, 13, 10u, 0x00u},
++    {119u, 118u, 0, 21, 0, 0, 1u, 0x00u},
++    {438u, 266u, -4, 13, 0, 0, 3u, 0x00u},
++    {266u, 440u, -4, 13, 0, 0, 7u, 0x00u},
++    {281u, 278u, -4, 13, -4, 10, 8u, 0x00u},
++    {440u, 267u, -4, 13, 0, 0, 3u, 0x00u},
++    {267u, 441u, -4, 13, 0, 0, 7u, 0x00u},
++    {280u, 281u, -4, 13, -4, 10, 8u, 0x00u},
++    {140u, 139u, -9, 32, -12, 32, 8u, 0x00u},
++    {444u, 251u, -4, 10, -4, 7, 10u, 0x00u},
++    {251u, 442u, -4, 10, 0, 0, 5u, 0x00u},
++    {277u, 274u, -4, 10, -4, 8, 8u, 0x00u},
++    {445u, 252u, -4, 10, 0, 0, 3u, 0x00u},
++    {252u, 444u, -4, 10, -4, 7, 14u, 0x00u},
++    {274u, 275u, -4, 10, -4, 8, 8u, 0x00u},
++    {65u, 66u, -2, 33, 3, 33, 8u, 0x00u},
++    {66u, 67u, -2, 33, 1, 33, 8u, 0x00u},
++    {115u, 116u, -2, 33, 6, 27, 8u, 0x00u},
++    {68u, 69u, -2, 33, 1, 33, 8u, 0x00u},
++    {69u, 70u, -2, 33, 3, 33, 8u, 0x00u},
++    {109u, 110u, -2, 33, 6, 27, 8u, 0x00u},
++    {446u, 56u, -2, 33, 0, 0, 3u, 0x00u},
++    {56u, 57u, -2, 33, 0, 0, 3u, 0x00u},
++    {113u, 114u, -2, 33, 6, 27, 8u, 0x00u},
++    {138u, 137u, -9, 32, -12, 32, 8u, 0x00u},
++    {447u, 59u, -2, 33, 0, 0, 3u, 0x00u},
++    {59u, 60u, -2, 33, 0, 0, 3u, 0x00u},
++    {110u, 111u, -2, 33, 6, 27, 8u, 0x00u},
++    {48u, 54u, -2, 18, 0, 0, 1u, 0x00u},
++    {54u, 53u, -2, 18, -2, 33, 10u, 0x00u},
++    {53u, 49u, -2, 18, 0, 0, 1u, 0x00u},
++    {82u, 83u, 15, 39, 20, 36, 8u, 0x00u},
++    {83u, 84u, 15, 39, 0, 0, 1u, 0x00u},
++    {288u, 289u, 15, 39, 19, 39, 8u, 0x00u},
++    {86u, 79u, 15, 39, 0, 0, 3u, 0x00u},
++    {79u, 78u, 15, 39, 15, 28, 10u, 0x00u},
++    {78u, 89u, 15, 39, 0, 0, 5u, 0x00u},
++    {75u, 74u, 15, 28, -2, 33, 8u, 0x00u},
++    {74u, 61u, 15, 28, 13, 33, 8u, 0x00u},
++    {61u, 76u, 15, 28, -2, 33, 8u, 0x00u},
++    {134u, 133u, -9, 32, -12, 32, 8u, 0x00u},
++    {243u, 234u, -4, 15, 0, 0, 7u, 0x00u},
++    {232u, 244u, -4, 15, 0, 0, 7u, 0x00u},
++    {235u, 236u, -4, 7, 0, 0, 1u, 0x00u},
++    {387u, 386u, -4, 7, 0, 0, 7u, 0x00u},
++    {152u, 153u, -8, 26, 0, 0, 1u, 0x00u},
++    {158u, 152u, -8, 26, -4, 26, 12u, 0x00u},
++    {165u, 152u, -4, 26, 0, 0, 1u, 0x00u},
++    {152u, 158u, -4, 26, -8, 26, 10u, 0x00u},
++    {163u, 164u, -4, 26, 0, 0, 1u, 0x00u},
++    {168u, 163u, -4, 26, -8, 26, 12u, 0x00u},
++    {158u, 157u, -4, 26, -8, 26, 8u, 0x00u},
++    {395u, 168u, -4, 26, -8, 26, 10u, 0x00u},
++    {149u, 396u, -4, 26, 0, 0, 5u, 0x00u},
++    {162u, 150u, -4, 26, -8, 26, 8u, 0x00u},
++    {398u, 399u, -4, 26, -8, 26, 14u, 0x00u},
++    {156u, 161u, -4, 26, -8, 26, 8u, 0x00u},
++    {392u, 219u, 14, 26, 0, 0, 1u, 0x00u},
++    {219u, 169u, 14, 26, -8, 15, 8u, 0x00u},
++    {169u, 219u, -8, 15, 14, 26, 8u, 0x00u},
++    {400u, 169u, -8, 15, 0, 0, 1u, 0x00u},
++    {219u, 354u, -8, 15, 0, 0, 1u, 0x00u},
++    {354u, 401u, -8, 15, 0, 0, 7u, 0x00u},
++    {404u, 155u, 15, 27, -8, 26, 10u, 0x00u},
++    {155u, 381u, 15, 27, 0, 0, 1u, 0x00u},
++    {368u, 366u, 15, 27, 0, 0, 1u, 0x00u},
++    {374u, 368u, 15, 27, 0, 0, 5u, 0x00u},
++    {150u, 151u, -4, 26, 0, 0, 1u, 0x00u},
++    {151u, 146u, -4, 26, 0, 0, 3u, 0x00u},
++    {44u, 43u, -9, 3, 0, 0, 1u, 0x00u},
++    {130u, 44u, -9, 3, 0, 0, 5u, 0x00u},
++    {175u, 130u, -9, 9, 0, 0, 1u, 0x00u},
++    {130u, 414u, -9, 9, -9, 3, 14u, 0x00u},
++    {173u, 174u, -9, 9, 0, 0, 5u, 0x00u},
++    {413u, 415u, -9, 9, -9, 32, 14u, 0x00u},
++    {19u, 13u, 0, 10, -2, 18, 14u, 0x00u},
++    {45u, 46u, 0, 10, -2, 18, 14u, 0x00u},
++    {18u, 19u, 0, 10, 0, 0, 1u, 0x00u},
++    {46u, 37u, 0, 10, 0, 0, 1u, 0x00u},
++    {25u, 22u, -3, 30, 0, 0, 1u, 0x00u},
++    {22u, 30u, -3, 30, 0, 10, 10u, 0x00u},
++    {15u, 16u, -3, 30, 0, 0, 1u, 0x00u},
++    {26u, 15u, -3, 30, 0, 10, 12u, 0x00u},
++    {418u, 419u, 0, 33, 4, 13, 14u, 0x00u},
++    {325u, 326u, 0, 33, 0, 0, 1u, 0x00u},
++    {419u, 416u, 0, 33, 4, 13, 14u, 0x00u},
++    {324u, 325u, 0, 33, 0, 0, 1u, 0x00u},
++    {422u, 423u, 0, 33, 4, 13, 14u, 0x00u},
++    {335u, 322u, 0, 33, 0, 0, 1u, 0x00u},
++    {426u, 304u, 0, 33, 4, 13, 10u, 0x00u},
++    {304u, 418u, 0, 33, 4, 13, 14u, 0x00u},
++    {301u, 302u, 4, 13, 0, 0, 7u, 0x00u},
++    {305u, 304u, 4, 13, 0, 33, 8u, 0x00u},
++    {312u, 310u, -2, 10, 0, 0, 1u, 0x00u},
++    {310u, 436u, -2, 10, 0, 33, 14u, 0x00u},
++    {441u, 439u, -4, 13, 0, 0, 7u, 0x00u},
++    {279u, 280u, -4, 13, -4, 10, 8u, 0x00u},
++    {443u, 445u, -4, 10, 0, 0, 7u, 0x00u},
++    {275u, 276u, -4, 10, -4, 8, 8u, 0x00u},
++    {55u, 446u, -2, 33, 0, 0, 5u, 0x00u},
++    {114u, 115u, -2, 33, 6, 27, 8u, 0x00u},
++    {58u, 447u, -2, 33, 0, 0, 5u, 0x00u},
++    {111u, 112u, -2, 33, 6, 27, 8u, 0x00u},
++    {84u, 86u, 15, 39, 20, 36, 12u, 0x00u},
++    {285u, 286u, 15, 39, 19, 39, 8u, 0x00u},
++    {85u, 87u, 0, 39, 20, 36, 14u, 0x00u},
++    {448u, 449u, 0, 39, 0, 19, 14u, 0x00u},
++    {87u, 93u, 0, 39, 0, 0, 3u, 0x00u},
++    {451u, 448u, 0, 39, 0, 19, 14u, 0x00u},
++    {91u, 94u, 0, 39, 0, 0, 3u, 0x00u},
++    {453u, 450u, 0, 39, 0, 19, 14u, 0x00u},
++    {81u, 82u, 15, 39, 0, 0, 1u, 0x00u},
++    {89u, 81u, 15, 39, 20, 36, 14u, 0x00u},
++    {76u, 77u, 15, 28, 0, 0, 1u, 0x00u},
++    {77u, 78u, 15, 28, 0, 0, 3u, 0x00u},
++    {79u, 80u, 15, 28, 0, 0, 1u, 0x00u},
++    {80u, 75u, 15, 28, 0, 0, 3u, 0x00u},
++    {104u, 99u, 0, 19, 0, 0, 1u, 0x00u},
++    {99u, 106u, 0, 19, 0, 39, 10u, 0x00u},
++    {100u, 101u, 0, 19, 0, 0, 1u, 0x00u},
++    {105u, 100u, 0, 19, 0, 39, 12u, 0x00u},
++    {74u, 75u, -2, 33, 15, 28, 8u, 0x00u},
++    {75u, 58u, -2, 33, 0, 0, 1u, 0x00u},
++    {57u, 76u, -2, 33, 0, 0, 1u, 0x00u},
++    {76u, 61u, -2, 33, 15, 28, 10u, 0x00u},
++    {137u, 136u, -9, 32, -12, 32, 8u, 0x00u},
++    {136u, 135u, -9, 32, -12, 32, 8u, 0x00u},
++    {131u, 132u, -9, 32, 0, 0, 1u, 0x00u},
++    {23u, 21u, 0, 10, -2, 18, 14u, 0x00u},
++    {21u, 18u, 0, 10, 0, 0, 1u, 0x00u},
++    {22u, 23u, 0, 10, 0, 0, 1u, 0x00u},
++    {37u, 38u, 0, 10, 0, 0, 1u, 0x00u},
++    {11u, 14u, 0, 10, -2, 18, 14u, 0x00u},
++    {10u, 11u, 0, 10, 0, 0, 1u, 0x00u},
++    {14u, 15u, 0, 10, 0, 0, 1u, 0x00u},
++    {424u, 426u, 0, 33, 4, 13, 14u, 0x00u},
++    {315u, 316u, 0, 33, 0, 14, 8u, 0x00u},
++    {316u, 317u, 0, 33, 0, 14, 8u, 0x00u},
++    {317u, 314u, 0, 33, 0, 14, 8u, 0x00u},
++    {314u, 315u, 0, 33, 0, 14, 8u, 0x00u},
++    {423u, 431u, 0, 33, 4, 13, 14u, 0x00u},
++    {337u, 338u, 0, 33, 0, 14, 8u, 0x00u},
++    {338u, 339u, 0, 33, 0, 14, 8u, 0x00u},
++    {339u, 336u, 0, 33, 0, 14, 8u, 0x00u},
++    {336u, 337u, 0, 33, 0, 14, 8u, 0x00u},
++    {64u, 65u, -2, 33, 6, 33, 8u, 0x00u},
++    {70u, 71u, -2, 33, 6, 33, 8u, 0x00u},
++    {63u, 64u, -2, 33, 8, 33, 8u, 0x00u},
++    {71u, 72u, -2, 33, 8, 33, 8u, 0x00u},
++    {62u, 63u, -2, 33, 10, 33, 8u, 0x00u},
++    {72u, 73u, -2, 33, 10, 33, 8u, 0x00u},
++    {61u, 62u, -2, 33, 13, 33, 8u, 0x00u},
++    {73u, 74u, -2, 33, 13, 33, 8u, 0x00u},
++    {116u, 113u, -2, 33, 6, 27, 8u, 0x00u},
++    {112u, 109u, -2, 33, 6, 27, 8u, 0x00u},
++    {283u, 284u, 15, 39, 19, 39, 8u, 0x00u},
++    {282u, 283u, 15, 39, 19, 39, 8u, 0x00u},
++    {284u, 285u, 15, 39, 19, 39, 8u, 0x00u},
++    {286u, 287u, 15, 39, 19, 39, 8u, 0x00u},
++    {287u, 288u, 15, 39, 19, 39, 8u, 0x00u},
++    {289u, 282u, 15, 39, 19, 39, 8u, 0x00u},
++    {78u, 79u, 15, 28, 15, 39, 8u, 0x00u},
+ };
+ static const DoomSubsector doom_ssectors[DOOM_SSECTOR_COUNT] PROGMEM = {
+     {6u, 32u},
+@@ -1377,327 +1382,343 @@
+     15,
+ };
+ static const DoomCollisionEdge doom_collision_edges[DOOM_COLLISION_EDGE_COUNT] PROGMEM = {
+-    {16u, 17u},
+-    {24u, 25u},
+-    {28u, 27u},
+-    {49u, 50u},
+-    {50u, 51u},
+-    {51u, 46u},
+-    {45u, 52u},
+-    {52u, 47u},
+-    {47u, 48u},
+-    {388u, 165u},
+-    {385u, 253u},
+-    {253u, 226u},
+-    {226u, 227u},
+-    {227u, 228u},
+-    {238u, 239u},
+-    {236u, 237u},
+-    {233u, 224u},
+-    {224u, 225u},
+-    {225u, 250u},
+-    {250u, 387u},
+-    {242u, 229u},
+-    {241u, 245u},
+-    {401u, 355u},
+-    {355u, 365u},
+-    {365u, 348u},
+-    {348u, 349u},
+-    {352u, 353u},
+-    {35u, 33u},
+-    {34u, 31u},
+-    {239u, 240u},
+-    {386u, 251u},
+-    {252u, 385u},
+-    {439u, 265u},
+-    {265u, 262u},
+-    {261u, 264u},
+-    {264u, 438u},
+-    {442u, 254u},
+-    {254u, 256u},
+-    {257u, 255u},
+-    {255u, 443u},
+-    {169u, 163u},
+-    {218u, 391u},
+-    {164u, 166u},
+-    {209u, 208u},
+-    {208u, 167u},
+-    {167u, 388u},
+-    {411u, 188u},
+-    {188u, 215u},
+-    {215u, 184u},
+-    {186u, 214u},
+-    {391u, 390u},
+-    {32u, 36u},
+-    {36u, 41u},
+-    {41u, 42u},
+-    {42u, 131u},
+-    {38u, 39u},
+-    {39u, 40u},
+-    {29u, 30u},
+-    {290u, 291u},
+-    {291u, 292u},
+-    {292u, 300u},
+-    {300u, 301u},
+-    {147u, 216u},
+-    {216u, 141u},
+-    {145u, 217u},
+-    {217u, 148u},
+-    {302u, 303u},
+-    {303u, 295u},
+-    {295u, 296u},
+-    {296u, 297u},
+-    {313u, 143u},
+-    {143u, 144u},
+-    {142u, 312u},
+-    {148u, 149u},
+-    {170u, 392u},
+-    {223u, 150u},
+-    {199u, 201u},
+-    {200u, 198u},
+-    {197u, 199u},
+-    {198u, 196u},
+-    {195u, 197u},
+-    {196u, 194u},
+-    {192u, 206u},
+-    {206u, 207u},
+-    {207u, 193u},
+-    {193u, 195u},
+-    {194u, 192u},
+-    {208u, 207u},
+-    {206u, 167u},
+-    {350u, 351u},
+-    {351u, 352u},
+-    {349u, 350u},
+-    {381u, 403u},
+-    {379u, 382u},
+-    {382u, 218u},
+-    {373u, 405u},
+-    {402u, 378u},
+-    {378u, 376u},
+-    {376u, 406u},
+-    {366u, 408u},
+-    {370u, 371u},
+-    {371u, 407u},
+-    {375u, 374u},
+-    {365u, 369u},
+-    {367u, 348u},
+-    {166u, 271u},
+-    {271u, 270u},
+-    {270u, 209u},
+-    {272u, 270u},
+-    {271u, 273u},
+-    {273u, 272u},
+-    {221u, 222u},
+-    {154u, 127u},
+-    {127u, 128u},
+-    {128u, 129u},
+-    {153u, 154u},
+-    {222u, 223u},
+-    {189u, 190u},
+-    {191u, 187u},
+-    {410u, 213u},
+-    {213u, 204u},
+-    {205u, 212u},
+-    {203u, 205u},
+-    {204u, 202u},
+-    {201u, 203u},
+-    {202u, 200u},
+-    {184u, 183u},
+-    {185u, 186u},
+-    {183u, 182u},
+-    {179u, 185u},
+-    {178u, 179u},
+-    {182u, 180u},
+-    {177u, 178u},
+-    {180u, 181u},
+-    {176u, 175u},
+-    {174u, 177u},
+-    {181u, 176u},
+-    {12u, 13u},
+-    {19u, 20u},
+-    {20u, 21u},
+-    {23u, 24u},
+-    {11u, 12u},
+-    {17u, 14u},
+-    {2u, 5u},
+-    {5u, 7u},
+-    {6u, 4u},
+-    {4u, 3u},
+-    {27u, 34u},
+-    {33u, 26u},
+-    {30u, 32u},
+-    {31u, 28u},
+-    {297u, 313u},
+-    {417u, 324u},
+-    {327u, 328u},
+-    {333u, 334u},
+-    {328u, 329u},
+-    {332u, 333u},
+-    {329u, 330u},
+-    {330u, 331u},
+-    {331u, 332u},
+-    {310u, 311u},
+-    {311u, 421u},
+-    {323u, 417u},
+-    {294u, 125u},
+-    {123u, 124u},
+-    {124u, 126u},
+-    {125u, 123u},
+-    {306u, 307u},
+-    {307u, 293u},
+-    {293u, 294u},
+-    {141u, 142u},
+-    {144u, 145u},
+-    {118u, 29u},
+-    {40u, 117u},
+-    {117u, 437u},
+-    {120u, 121u},
+-    {121u, 122u},
+-    {122u, 119u},
+-    {121u, 124u},
+-    {123u, 122u},
+-    {260u, 261u},
+-    {262u, 263u},
+-    {263u, 260u},
+-    {258u, 257u},
+-    {256u, 259u},
+-    {259u, 258u},
+-    {259u, 260u},
+-    {263u, 258u},
+-    {60u, 53u},
+-    {54u, 55u},
+-    {85u, 86u},
+-    {84u, 87u},
+-    {93u, 92u},
+-    {82u, 91u},
+-    {92u, 83u},
+-    {94u, 88u},
+-    {88u, 81u},
+-    {89u, 90u},
+-    {90u, 95u},
+-    {95u, 96u},
+-    {96u, 100u},
+-    {99u, 98u},
+-    {98u, 97u},
+-    {97u, 85u},
+-    {101u, 102u},
+-    {102u, 103u},
+-    {103u, 104u},
+-    {231u, 232u},
+-    {229u, 230u},
+-    {353u, 400u},
+-    {245u, 238u},
+-    {228u, 242u},
+-    {240u, 241u},
+-    {234u, 235u},
+-    {244u, 233u},
+-    {237u, 243u},
+-    {390u, 170u},
+-    {405u, 377u},
+-    {396u, 155u},
+-    {377u, 379u},
+-    {403u, 380u},
+-    {380u, 402u},
+-    {407u, 372u},
+-    {372u, 373u},
+-    {406u, 375u},
+-    {408u, 367u},
+-    {369u, 370u},
+-    {230u, 272u},
+-    {273u, 231u},
+-    {146u, 147u},
+-    {212u, 191u},
+-    {190u, 410u},
+-    {214u, 189u},
+-    {187u, 411u},
+-    {43u, 35u},
+-    {129u, 173u},
+-    {132u, 220u},
+-    {7u, 9u},
+-    {9u, 45u},
+-    {13u, 10u},
+-    {26u, 8u},
+-    {8u, 6u},
+-    {3u, 0u},
+-    {0u, 1u},
+-    {1u, 2u},
+-    {326u, 327u},
+-    {334u, 335u},
+-    {421u, 298u},
+-    {322u, 323u},
+-    {220u, 221u},
+-    {126u, 290u},
+-    {298u, 299u},
+-    {299u, 306u},
+-    {437u, 120u},
+-    {119u, 118u},
+-    {438u, 266u},
+-    {266u, 440u},
+-    {440u, 267u},
+-    {267u, 441u},
+-    {251u, 442u},
+-    {445u, 252u},
+-    {446u, 56u},
+-    {56u, 57u},
+-    {447u, 59u},
+-    {59u, 60u},
+-    {48u, 54u},
+-    {53u, 49u},
+-    {83u, 84u},
+-    {86u, 79u},
+-    {78u, 89u},
+-    {243u, 234u},
+-    {232u, 244u},
+-    {235u, 236u},
+-    {387u, 386u},
+-    {152u, 153u},
+-    {165u, 152u},
+-    {163u, 164u},
+-    {149u, 396u},
+-    {392u, 219u},
+-    {400u, 169u},
+-    {219u, 354u},
+-    {354u, 401u},
+-    {155u, 381u},
+-    {368u, 366u},
+-    {374u, 368u},
+-    {150u, 151u},
+-    {151u, 146u},
+-    {44u, 43u},
+-    {130u, 44u},
+-    {175u, 130u},
+-    {173u, 174u},
+-    {18u, 19u},
+-    {46u, 37u},
+-    {25u, 22u},
+-    {15u, 16u},
+-    {325u, 326u},
+-    {324u, 325u},
+-    {335u, 322u},
+-    {301u, 302u},
+-    {312u, 310u},
+-    {441u, 439u},
+-    {443u, 445u},
+-    {55u, 446u},
+-    {58u, 447u},
+-    {87u, 93u},
+-    {91u, 94u},
+-    {81u, 82u},
+-    {76u, 77u},
+-    {77u, 78u},
+-    {79u, 80u},
+-    {80u, 75u},
+-    {104u, 99u},
+-    {100u, 101u},
+-    {75u, 58u},
+-    {57u, 76u},
+-    {131u, 132u},
+-    {21u, 18u},
+-    {22u, 23u},
+-    {37u, 38u},
+-    {10u, 11u},
+-    {14u, 15u},
++    {0u, 1u, 255u},
++    {0u, 3u, 255u},
++    {1u, 2u, 255u},
++    {2u, 5u, 255u},
++    {3u, 4u, 255u},
++    {4u, 6u, 255u},
++    {5u, 7u, 255u},
++    {6u, 8u, 255u},
++    {7u, 9u, 255u},
++    {8u, 26u, 255u},
++    {9u, 45u, 255u},
++    {10u, 11u, 255u},
++    {10u, 13u, 255u},
++    {11u, 12u, 255u},
++    {12u, 13u, 255u},
++    {14u, 15u, 255u},
++    {14u, 17u, 255u},
++    {15u, 16u, 255u},
++    {16u, 17u, 255u},
++    {18u, 19u, 255u},
++    {18u, 21u, 255u},
++    {19u, 20u, 255u},
++    {20u, 21u, 255u},
++    {22u, 23u, 255u},
++    {22u, 25u, 255u},
++    {23u, 24u, 255u},
++    {24u, 25u, 255u},
++    {26u, 33u, 255u},
++    {27u, 28u, 255u},
++    {27u, 34u, 255u},
++    {28u, 31u, 255u},
++    {29u, 30u, 255u},
++    {29u, 118u, 255u},
++    {30u, 32u, 255u},
++    {31u, 34u, 255u},
++    {32u, 36u, 255u},
++    {33u, 35u, 255u},
++    {35u, 43u, 255u},
++    {36u, 41u, 255u},
++    {37u, 38u, 255u},
++    {37u, 46u, 255u},
++    {38u, 39u, 255u},
++    {39u, 40u, 255u},
++    {40u, 117u, 255u},
++    {41u, 42u, 255u},
++    {42u, 131u, 255u},
++    {43u, 44u, 255u},
++    {44u, 130u, 255u},
++    {45u, 52u, 255u},
++    {46u, 51u, 255u},
++    {47u, 48u, 255u},
++    {47u, 52u, 255u},
++    {48u, 54u, 255u},
++    {49u, 50u, 255u},
++    {49u, 53u, 255u},
++    {50u, 51u, 255u},
++    {53u, 60u, 255u},
++    {54u, 55u, 255u},
++    {55u, 446u, 255u},
++    {56u, 57u, 255u},
++    {56u, 446u, 255u},
++    {57u, 76u, 255u},
++    {58u, 75u, 255u},
++    {58u, 447u, 255u},
++    {59u, 60u, 255u},
++    {59u, 447u, 255u},
++    {75u, 80u, 255u},
++    {76u, 77u, 255u},
++    {77u, 78u, 255u},
++    {78u, 89u, 255u},
++    {79u, 80u, 255u},
++    {79u, 86u, 255u},
++    {81u, 82u, 255u},
++    {81u, 88u, 255u},
++    {82u, 91u, 255u},
++    {83u, 84u, 255u},
++    {83u, 92u, 255u},
++    {84u, 87u, 255u},
++    {85u, 86u, 255u},
++    {85u, 97u, 255u},
++    {87u, 93u, 255u},
++    {88u, 94u, 255u},
++    {89u, 90u, 255u},
++    {90u, 95u, 255u},
++    {91u, 94u, 255u},
++    {92u, 93u, 255u},
++    {95u, 96u, 255u},
++    {96u, 100u, 255u},
++    {97u, 98u, 255u},
++    {98u, 99u, 255u},
++    {99u, 104u, 255u},
++    {100u, 101u, 255u},
++    {101u, 102u, 255u},
++    {102u, 103u, 255u},
++    {103u, 104u, 255u},
++    {117u, 437u, 255u},
++    {118u, 119u, 255u},
++    {119u, 122u, 255u},
++    {120u, 121u, 255u},
++    {120u, 437u, 255u},
++    {121u, 122u, 0u},
++    {121u, 124u, 255u},
++    {122u, 123u, 255u},
++    {123u, 124u, 0u},
++    {123u, 125u, 255u},
++    {124u, 126u, 255u},
++    {125u, 294u, 255u},
++    {126u, 290u, 255u},
++    {127u, 128u, 255u},
++    {127u, 154u, 255u},
++    {128u, 129u, 255u},
++    {129u, 173u, 255u},
++    {130u, 175u, 255u},
++    {131u, 132u, 255u},
++    {132u, 220u, 255u},
++    {141u, 142u, 255u},
++    {141u, 216u, 255u},
++    {142u, 312u, 255u},
++    {143u, 144u, 255u},
++    {143u, 313u, 255u},
++    {144u, 145u, 255u},
++    {145u, 217u, 255u},
++    {146u, 147u, 255u},
++    {146u, 151u, 255u},
++    {147u, 216u, 255u},
++    {148u, 149u, 255u},
++    {148u, 217u, 255u},
++    {149u, 396u, 255u},
++    {150u, 151u, 255u},
++    {150u, 223u, 255u},
++    {152u, 153u, 255u},
++    {152u, 165u, 255u},
++    {153u, 154u, 255u},
++    {155u, 381u, 255u},
++    {155u, 396u, 255u},
++    {163u, 164u, 255u},
++    {163u, 169u, 255u},
++    {164u, 166u, 255u},
++    {165u, 388u, 255u},
++    {166u, 271u, 255u},
++    {167u, 206u, 255u},
++    {167u, 208u, 1u},
++    {167u, 388u, 255u},
++    {169u, 400u, 255u},
++    {170u, 390u, 255u},
++    {170u, 392u, 255u},
++    {173u, 174u, 255u},
++    {174u, 177u, 255u},
++    {175u, 176u, 255u},
++    {176u, 181u, 255u},
++    {177u, 178u, 255u},
++    {178u, 179u, 255u},
++    {179u, 185u, 255u},
++    {180u, 181u, 255u},
++    {180u, 182u, 255u},
++    {182u, 183u, 255u},
++    {183u, 184u, 255u},
++    {184u, 215u, 255u},
++    {185u, 186u, 255u},
++    {186u, 214u, 255u},
++    {187u, 191u, 255u},
++    {187u, 411u, 255u},
++    {188u, 215u, 255u},
++    {188u, 411u, 255u},
++    {189u, 190u, 255u},
++    {189u, 214u, 255u},
++    {190u, 410u, 255u},
++    {191u, 212u, 255u},
++    {192u, 194u, 255u},
++    {192u, 206u, 255u},
++    {193u, 195u, 255u},
++    {193u, 207u, 255u},
++    {194u, 196u, 255u},
++    {195u, 197u, 255u},
++    {196u, 198u, 255u},
++    {197u, 199u, 255u},
++    {198u, 200u, 255u},
++    {199u, 201u, 255u},
++    {200u, 202u, 255u},
++    {201u, 203u, 255u},
++    {202u, 204u, 255u},
++    {203u, 205u, 255u},
++    {204u, 213u, 255u},
++    {205u, 212u, 255u},
++    {206u, 207u, 1u},
++    {207u, 208u, 255u},
++    {208u, 209u, 255u},
++    {209u, 270u, 255u},
++    {213u, 410u, 255u},
++    {218u, 382u, 255u},
++    {218u, 391u, 255u},
++    {219u, 354u, 255u},
++    {219u, 392u, 255u},
++    {220u, 221u, 255u},
++    {221u, 222u, 255u},
++    {222u, 223u, 255u},
++    {224u, 225u, 255u},
++    {224u, 233u, 255u},
++    {225u, 250u, 255u},
++    {226u, 227u, 255u},
++    {226u, 253u, 255u},
++    {227u, 228u, 255u},
++    {228u, 242u, 255u},
++    {229u, 230u, 255u},
++    {229u, 242u, 255u},
++    {230u, 272u, 255u},
++    {231u, 232u, 255u},
++    {231u, 273u, 255u},
++    {232u, 244u, 255u},
++    {233u, 244u, 255u},
++    {234u, 235u, 255u},
++    {234u, 243u, 255u},
++    {235u, 236u, 255u},
++    {236u, 237u, 255u},
++    {237u, 243u, 255u},
++    {238u, 239u, 255u},
++    {238u, 245u, 255u},
++    {239u, 240u, 255u},
++    {240u, 241u, 255u},
++    {241u, 245u, 255u},
++    {250u, 387u, 255u},
++    {251u, 386u, 255u},
++    {251u, 442u, 255u},
++    {252u, 385u, 255u},
++    {252u, 445u, 255u},
++    {253u, 385u, 255u},
++    {254u, 256u, 255u},
++    {254u, 442u, 255u},
++    {255u, 257u, 255u},
++    {255u, 443u, 255u},
++    {256u, 259u, 255u},
++    {257u, 258u, 255u},
++    {258u, 259u, 3u},
++    {258u, 263u, 255u},
++    {259u, 260u, 255u},
++    {260u, 261u, 255u},
++    {260u, 263u, 3u},
++    {261u, 264u, 255u},
++    {262u, 263u, 255u},
++    {262u, 265u, 255u},
++    {264u, 438u, 255u},
++    {265u, 439u, 255u},
++    {266u, 438u, 255u},
++    {266u, 440u, 255u},
++    {267u, 440u, 255u},
++    {267u, 441u, 255u},
++    {270u, 271u, 2u},
++    {270u, 272u, 255u},
++    {271u, 273u, 255u},
++    {272u, 273u, 2u},
++    {290u, 291u, 255u},
++    {291u, 292u, 255u},
++    {292u, 300u, 255u},
++    {293u, 294u, 255u},
++    {293u, 307u, 255u},
++    {295u, 296u, 255u},
++    {295u, 303u, 255u},
++    {296u, 297u, 255u},
++    {297u, 313u, 255u},
++    {298u, 299u, 255u},
++    {298u, 421u, 255u},
++    {299u, 306u, 255u},
++    {300u, 301u, 255u},
++    {301u, 302u, 255u},
++    {302u, 303u, 255u},
++    {306u, 307u, 255u},
++    {310u, 311u, 255u},
++    {310u, 312u, 255u},
++    {311u, 421u, 255u},
++    {322u, 323u, 255u},
++    {322u, 335u, 255u},
++    {323u, 417u, 255u},
++    {324u, 325u, 255u},
++    {324u, 417u, 255u},
++    {325u, 326u, 255u},
++    {326u, 327u, 255u},
++    {327u, 328u, 255u},
++    {328u, 329u, 255u},
++    {329u, 330u, 255u},
++    {330u, 331u, 255u},
++    {331u, 332u, 255u},
++    {332u, 333u, 255u},
++    {333u, 334u, 255u},
++    {334u, 335u, 255u},
++    {348u, 349u, 255u},
++    {348u, 365u, 255u},
++    {348u, 367u, 255u},
++    {349u, 350u, 255u},
++    {350u, 351u, 255u},
++    {351u, 352u, 255u},
++    {352u, 353u, 255u},
++    {353u, 400u, 255u},
++    {354u, 401u, 255u},
++    {355u, 365u, 255u},
++    {355u, 401u, 255u},
++    {365u, 369u, 255u},
++    {366u, 368u, 255u},
++    {366u, 408u, 255u},
++    {367u, 408u, 255u},
++    {368u, 374u, 255u},
++    {369u, 370u, 255u},
++    {370u, 371u, 255u},
++    {371u, 407u, 255u},
++    {372u, 373u, 255u},
++    {372u, 407u, 255u},
++    {373u, 405u, 255u},
++    {374u, 375u, 255u},
++    {375u, 406u, 255u},
++    {376u, 378u, 255u},
++    {376u, 406u, 255u},
++    {377u, 379u, 255u},
++    {377u, 405u, 255u},
++    {378u, 402u, 255u},
++    {379u, 382u, 255u},
++    {380u, 402u, 255u},
++    {380u, 403u, 255u},
++    {381u, 403u, 255u},
++    {386u, 387u, 255u},
++    {390u, 391u, 255u},
++    {439u, 441u, 255u},
++    {443u, 445u, 255u},
++};
++static const DoomDoorConfig doom_doors[DOOM_DOOR_COUNT] PROGMEM = {
++    {4u, 0, 0, 10},
++    {68u, -4, -4, 6},
++    {76u, -4, -4, 6},
++    {81u, -4, -4, 6},
++};
++static const DoomDoorTrigger doom_door_triggers[DOOM_DOOR_TRIGGER_COUNT] PROGMEM = {
++    {121u, 122u, 0u},
++    {123u, 124u, 0u},
++    {208u, 167u, 1u},
++    {206u, 207u, 1u},
++    {263u, 260u, 3u},
++    {259u, 258u, 3u},
++    {271u, 270u, 2u},
++    {272u, 273u, 2u},
+ };
+ static const DoomNode doom_nodes[DOOM_NODE_COUNT] PROGMEM = {
+     {2888, -4162, -24, 0, 32770u, 32769u},
+diff -ruN /mnt/data/doom_pass3_work/gameinfo.properties /mnt/data/doom_pass4_work/gameinfo.properties
+--- /mnt/data/doom_pass3_work/gameinfo.properties	2026-08-07 07:24:57.000000000 +0000
++++ /mnt/data/doom_pass4_work/gameinfo.properties	2026-08-07 11:22:04.522354280 +0000
+@@ -1,5 +1,5 @@
+ name=Doom Wireframe
+-desc=E1M1 wireframe renderer Mode 23 bring-up
++desc=E1M1 wireframe renderer with live doors
+ author=Port in progress
+ year=2026
+ genre=0
+Binary files /mnt/data/doom_pass3_work/tools/__pycache__/gen_runtime_map.cpython-313.pyc and /mnt/data/doom_pass4_work/tools/__pycache__/gen_runtime_map.cpython-313.pyc differ
+diff -ruN /mnt/data/doom_pass3_work/tools/gen_runtime_map.py /mnt/data/doom_pass4_work/tools/gen_runtime_map.py
+--- /mnt/data/doom_pass3_work/tools/gen_runtime_map.py	2026-08-07 10:51:59.000000000 +0000
++++ /mnt/data/doom_pass4_work/tools/gen_runtime_map.py	2026-08-07 11:18:10.043678384 +0000
+@@ -42,14 +42,36 @@
+ 
+     # Runtime uses the source engine's /8 centered XY and aspect-corrected Z.
+     verts=list(d.fp_vertexes)
++    # Door sectors are ceiling movers. E1M1 has four manually operated doors.
++    door_secs = sorted(sec for sec, kind in d.ANIM_SECTORS.items() if kind == 'ceil')
++    door_id_by_sec = {sec: i for i, sec in enumerate(door_secs)}
++
++    def neighbours(sec):
++        out=set()
++        for ld in d.linedefs:
++            sides=[sd for sd in (ld[5],ld[6]) if sd != 0xFFFF]
++            secs=[d.sidedefs[sd][5] for sd in sides]
++            if sec in secs:
++                out.update(x for x in secs if x != sec)
++        return out
++
++    doors=[]
++    for sec in door_secs:
++        floor_ps, closed_ps = d.fp_sectors[sec][0], d.fp_sectors[sec][1]
++        nb=neighbours(sec)
++        open_world=min(d.sectors[n][1] for n in nb)-4
++        open_ps=d._prescale_height(open_world)
++        doors.append((sec,floor_ps,closed_ps,open_ps))
++
+     segs=[]
+-    SF_SOLID=1; SF_NOVT1=2; SF_NOVT2=4
++    SF_SOLID=1; SF_NOVT1=2; SF_NOVT2=4; SF_TWOSIDED=8
+     for i,sv in enumerate(d.fp_segs_vwh):
+         s,fi,bi,fh,ch=sv[0],sv[1],sv[2],sv[3],sv[4]
+         flags=0
+         if bi is None:
+             flags|=SF_SOLID; bfh=bch=0
+         else:
++            flags|=SF_TWOSIDED
+             bfh,bch=d.fp_sectors[bi][0],d.fp_sectors[bi][1]
+             if bch <= fh or bfh >= ch: flags|=SF_SOLID
+         nv=d._seg_novt_flags[i]
+@@ -57,18 +79,40 @@
+         if nv & d._SF_NOVT2: flags|=SF_NOVT2
+         for z in (fh,ch,bfh,bch):
+             if not -128 <= z <= 127: raise SystemExit(('height range',i,z))
+-        segs.append((s[0],s[1],fh,ch,bfh,bch,flags))
++        # One nibble per side: 0 = no door, otherwise door id + 1.
++        fd=(door_id_by_sec.get(fi, -1)+1) if fi in door_id_by_sec else 0
++        bd=(door_id_by_sec.get(bi, -1)+1) if bi in door_id_by_sec else 0
++        door_roles=(fd & 0x0F) | ((bd & 0x0F)<<4)
++        segs.append((s[0],s[1],fh,ch,bfh,bch,flags,door_roles,fi,bi))
+ 
+     # Unique solid wall edges for cheap zero-radius movement collision.
++    # Two-sided door faces carry a door id so collision disappears once the
++    # opening has enough headroom; one-sided jamb/side walls remain permanent.
+     collision=[]
+-    seen=set()
+-    for v1,v2,fh,ch,bfh,bch,flags in segs:
++    collision_by_key={}
++    for v1,v2,fh,ch,bfh,bch,flags,door_roles,fi,bi in segs:
+         if not (flags & SF_SOLID):
+             continue
+         key=tuple(sorted((v1,v2)))
+-        if key in seen:
++        door=0xFF
++        if flags & SF_TWOSIDED:
++            if fi in door_id_by_sec: door=door_id_by_sec[fi]
++            elif bi in door_id_by_sec: door=door_id_by_sec[bi]
++        prev=collision_by_key.get(key)
++        if prev is None or (prev == 0xFF and door != 0xFF):
++            collision_by_key[key]=door
++    for (v1,v2),door in sorted(collision_by_key.items()):
++        collision.append((v1,v2,door))
++
++    # Use triggers are the actual linedefs carrying DOOM door specials.
++    # Store vertex indexes, not coordinates, so the same vertex table is reused.
++    triggers=[]
++    for ld in d.linedefs:
++        if ld[3] not in d._DOOR_SPECIALS or ld[6] == 0xFFFF:
+             continue
+-        seen.add(key); collision.append((v1,v2))
++        sec=d.sidedefs[ld[6]][5]
++        if sec in door_id_by_sec:
++            triggers.append((ld[0],ld[1],door_id_by_sec[sec]))
+ 
+     ssecs=[]; ssfloor=[]
+     for count,first in d.fp_ssectors:
+@@ -95,10 +139,13 @@
+ 
+     # Flatten using explicit initializer structs. Avoid padding assumptions in data.
+     vert_text='\n'.join(f'    {{{x}, {y}}},' for x,y in verts)
+-    seg_text='\n'.join(f'    {{{v1}u, {v2}u, {fh}, {ch}, {bfh}, {bch}, {fl}u}},'
+-                       for v1,v2,fh,ch,bfh,bch,fl in segs)
++    seg_text='\n'.join(f'    {{{v1}u, {v2}u, {fh}, {ch}, {bfh}, {bch}, {fl}u, 0x{dr:02x}u}},'
++                       for v1,v2,fh,ch,bfh,bch,fl,dr,fi,bi in segs)
+     ss_text='\n'.join(f'    {{{c}u, {f}u}},' for c,f in ssecs)
+-    collision_text='\n'.join(f'    {{{v1}u, {v2}u}},' for v1,v2 in collision)
++    collision_text='\n'.join(f'    {{{v1}u, {v2}u, {door}u}},' for v1,v2,door in collision)
++    door_text='\n'.join(f'    {{{sec}u, {floor}, {closed}, {opened}}},'
++                          for sec,floor,closed,opened in doors)
++    trigger_text='\n'.join(f'    {{{v1}u, {v2}u, {door}u}},' for v1,v2,door in triggers)
+     node_text='\n'.join(f'    {{{x}, {y}, {dx}, {dy}, {c0}u, {c1}u}},'
+                          for x,y,dx,dy,c0,c1 in nodes)
+     out=f'''/* AUTO-GENERATED by tools/gen_runtime_map.py. */
+@@ -115,11 +162,14 @@
+ #define DOOM_SSECTOR_COUNT {len(ssecs)}u
+ #define DOOM_NODE_COUNT {len(nodes)}u
+ #define DOOM_COLLISION_EDGE_COUNT {len(collision)}u
++#define DOOM_DOOR_COUNT {len(doors)}u
++#define DOOM_DOOR_TRIGGER_COUNT {len(triggers)}u
+ #define DOOM_BSP_ROOT {len(nodes)-1}u
+ #define DOOM_NF_SUBSECTOR 0x8000u
+ #define DOOM_SEG_SOLID 0x01u
+ #define DOOM_SEG_NOVT1 0x02u
+ #define DOOM_SEG_NOVT2 0x04u
++#define DOOM_SEG_TWOSIDED 0x08u
+ #define DOOM_EYE_HEIGHT_PS 6
+ #define DOOM_SPAWN_X 1056
+ #define DOOM_SPAWN_Y -3616
+@@ -127,10 +177,12 @@
+ 
+ typedef struct __attribute__((packed)) {{ int16_t x,y; }} DoomVertex;
+ typedef struct __attribute__((packed)) {{
+-    uint16_t v1,v2; int8_t ff,fc,bf,bc; uint8_t flags;
++    uint16_t v1,v2; int8_t ff,fc,bf,bc; uint8_t flags,door_roles;
+ }} DoomSeg;
+ typedef struct __attribute__((packed)) {{ uint8_t count; uint16_t first; }} DoomSubsector;
+-typedef struct __attribute__((packed)) {{ uint16_t v1,v2; }} DoomCollisionEdge;
++typedef struct __attribute__((packed)) {{ uint16_t v1,v2; uint8_t door; }} DoomCollisionEdge;
++typedef struct __attribute__((packed)) {{ uint8_t sector; int8_t floor,closed,opened; }} DoomDoorConfig;
++typedef struct __attribute__((packed)) {{ uint16_t v1,v2; uint8_t door; }} DoomDoorTrigger;
+ typedef struct __attribute__((packed)) {{
+     int16_t x,y,dx,dy; uint16_t child0,child1;
+ }} DoomNode;
+@@ -150,6 +202,12 @@
+ static const DoomCollisionEdge doom_collision_edges[DOOM_COLLISION_EDGE_COUNT] PROGMEM = {{
+ {collision_text}
+ }};
++static const DoomDoorConfig doom_doors[DOOM_DOOR_COUNT] PROGMEM = {{
++{door_text}
++}};
++static const DoomDoorTrigger doom_door_triggers[DOOM_DOOR_TRIGGER_COUNT] PROGMEM = {{
++{trigger_text}
++}};
+ static const DoomNode doom_nodes[DOOM_NODE_COUNT] PROGMEM = {{
+ {node_text}
+ }};
+@@ -164,6 +222,7 @@
+     args.output.parent.mkdir(parents=True,exist_ok=True); args.output.write_text(out)
+     print('wrote',args.output)
+     print('vertices',len(verts),'segs',len(segs),'subsectors',len(ssecs),'nodes',len(nodes),'collision',len(collision))
+-    print('estimated packed data bytes', len(verts)*4+len(segs)*9+len(ssecs)*3+len(ssfloor)+len(nodes)*12+len(collision)*4+512+2048)
++    print('doors', doors, 'triggers', triggers)
++    print('estimated packed data bytes', len(verts)*4+len(segs)*10+len(ssecs)*3+len(ssfloor)+len(nodes)*12+len(collision)*5+len(doors)*4+len(triggers)*5+512+2048)
+ 
+ if __name__=='__main__': main()

@@ -1,0 +1,40 @@
+UPETem Milestone 35
+====================
+
+Clean-build / minimal-mixer ABI repair following Milestone 34.
+
+Observed clean-link failure
+---------------------------
+uzeboxCore.Initialize() referenced tr4_barrel_lo, tr4_barrel_hi, and
+tr4_params.  Those symbols normally come from uzeboxSoundEngineCore.o, which
+UPETem intentionally does not link because it uses a tiny timing-placeholder
+audio shim.  Older project archives contained stale sound-engine objects,
+which hid this inconsistency until a true clean build.
+
+Fix 1: correct mixer ABI object
+-------------------------------
+soundMixerCustom.s now supplies a 24-byte mixer object, matching the stock
+VSYNC mixer layout (4 channels * 6 bytes).  The channel-4 compatibility labels
+are exported at their normal offsets inside that object:
+
+  tr4_params     mixer + 19
+  tr4_barrel_lo  mixer + 20
+  tr4_barrel_hi  mixer + 21
+
+This fixes the undefined references and also keeps the kernel startup loop
+which zeroes mixer.channels.all[i].volume from writing beyond a one-byte fake
+mixer object.
+
+Fix 2: prevent bogus 524-byte mix-buffer clear
+-----------------------------------------------
+The kernel interprets SOUND_MIXER=0 as MIXER_TYPE_VSYNC and normally clears
+MIX_BANK_SIZE*2 (524) bytes from mix_buf during Initialize().  UPETem does not
+use that stock buffer and had reserved only one byte, so the clear could run
+through unrelated SRAM and the stack.
+
+The local Mode 44 definition now sets MIX_BANK_SIZE=0 when ENABLE_MIXER=0.
+This removes only that unused startup clear while keeping SOUND_MIXER at the
+VSYNC value, therefore preserving the established AUDIO_OUT_HSYNC_CYCLES=135
+and AUDIO_OUT_VSYNC_CYCLES=68 timing used by the proven scanline path.
+
+No Mode 44 scanline instructions were changed in this milestone.

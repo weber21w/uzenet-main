@@ -1,0 +1,20 @@
+Milestone 29
+============
+
+Changes in this milestone:
+- Added local Uzebox keyboard special-key constants matching kernel/keyboard.h single-byte return codes.
+- Updated PetKeyboardInjectUzeboxKey() so real keyboard navigation keys now reach the PET keyboard matrix:
+  * Backspace and Delete -> PET Delete
+  * Insert -> PET shifted Delete / Insert
+  * Home -> PET Home
+  * Left/Right/Up/Down -> PET cursor-key matrix combinations
+  * Tab, Enter, and Escape keep their existing PET matrix mappings
+- Kept the older PET_KEY_FLAG_EXT path intact for any future or alternate input source that passes explicit extended flags.
+
+Why:
+- Milestone 27 added a safe input queue, but the kernel KeyboardGetKey(true) API returns special keys as 8-bit KB_* control-range values.
+- The previous PET injector only handled PET_KEY_FLAG_EXT cursor codes, so arrow/home/insert/delete from the real Uzebox keyboard were ignored or treated as unmapped ASCII controls.
+- This improves practical BASIC editing without touching the timing-sensitive mode44 renderer or the non-destructive blanking fix from milestone 28.
+
+Sanity check:
+- Host-side syntax-only check passed with local Uzebox/AVR stubs.

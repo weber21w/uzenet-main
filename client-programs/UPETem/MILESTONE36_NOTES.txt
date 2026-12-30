@@ -1,0 +1,61 @@
+UPETem Milestone 36
+====================
+
+Mode 44 screen-RAM corruption repair + selectable video diagnostic.
+
+Root cause of Milestone 35 garbage/green display
+-------------------------------------------------
+The emulated PET decodes a full 1 KiB video-RAM window at $8000-$83FF, while
+its visible display is only 40x25 = 1000 characters.  Emulation.c correctly
+accepted reads/writes to all 1024 PET bytes, but local Mode 44 reserved only
+1000 bytes for vram[].
+
+Before the Milestone 34 SRAM reduction, writes to PET offsets 1000..1023
+spilled into the beginning of the old 1000-byte ARAM array.  That was already
+an aliasing bug, but usually affected only unused/off-screen attributes.
+After ARAM was reduced to one byte, the same legitimate PET writes overwrote:
+
+  * aram[0] (the fixed text foreground color),
+  * v_tbase[] (the flash character-table page selectors), and
+  * subsequent Mode 44 state.
+
+This exactly accounts for the green foreground and garbage/repeating glyphs.
+
+Fixes
+-----
+1. Mode 44 now reserves 1024 bytes for vram[].  The renderer still displays
+   only the first 1000 bytes, so scanline geometry and timing are unchanged.
+2. PetScreenClear() initializes all 1024 emulated PET screen bytes.
+3. Emulation.h contains a compile-time guard preventing a future video mode
+   from exposing less backing RAM than PET_VIDRAM_SIZE.
+4. The Mode 44 fixed foreground pointer now points to palette[1], not aram[0].
+   The two LDI instructions and every 2-cycle LD in the scanline remain the
+   same size/cycle count.  This also makes the existing PET video-blank logic
+   (palette[1] -> black) work as intended.
+5. aram[0] remains only as an ABI compatibility symbol; the text hot path no
+   longer depends on it.
+
+Diagnostic build
+----------------
+Build with:
+
+  make clean && make PET_VIDEO_DIAG=1
+
+The diagnostic appears immediately after PET emulator initialization.  It
+shows ASCII/PET text, a raw 00-FF character-code matrix, and deliberately
+writes the 24 decoded-but-not-visible PET screen bytes (offsets 1000..1023).
+That last write reproduces the exact old corruption trigger while the test
+screen is displayed.
+
+Controls:
+  B       toggle PET charset 1 / 2
+  A/START continue to the normal D64 launcher
+
+Normal builds keep PET_VIDEO_DIAG=0 and incur no diagnostic runtime cost.
+
+Regression tests
+----------------
+The host suite now also verifies:
+  * all 1024 PET screen bytes initialize to screen-code space,
+  * offsets 1000..1023 read/write correctly through PetRead/PetWrite,
+  * those hidden-byte writes leave a video-state canary untouched.

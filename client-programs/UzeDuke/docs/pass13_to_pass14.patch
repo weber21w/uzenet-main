@@ -1,0 +1,399 @@
+--- DoomWireframe.pass13.c	2026-08-07 16:00:19.916812060 +0000
++++ DoomWireframe.c	2026-08-07 16:01:38.740685466 +0000
+@@ -51,15 +51,18 @@
+ #define DOOM_PAD_TURN_MED_TICKS  8u
+ #define DOOM_PAD_TURN_FAST_TICKS 12u
+ #define DOOM_PAD_TURN_MAX10 8u
+-#define DOOM_DEATH_TURN_STEP10 8u
++#define DOOM_DEATH_TURN_STEP10 16u
+ #define DOOM_LOOK_LIMIT_PX 16
+ #define DOOM_LOOK_MOUSE_QUARTERS 4
+ #define DOOM_CHAT_CHARS 28u
+ #define DOOM_CHAT_TTL 240u
+ 
+-/* Present at most 30 rendered frames/sec by default. Physics still uses the
+- * actual 60 Hz VSYNC delta, so movement speed does not depend on render cost.
+- * Set to 1 for uncapped rendering or 3 for a very steady 20 Hz target. */
++/* Gameplay is deliberately fixed at 30 Hz.  The renderer targets the same
++ * cadence, while the outer loop still polls controllers/mouse/keyboard at
++ * every 60 Hz VSYNC so short taps and relative mouse motion are accumulated.
++ * Expensive frames may be skipped while simulation catches up, but gameplay
++ * time is never defined by the renderer's frame count. */
++#define DOOM_GAME_VSYNC_TICKS 2u
+ #ifndef DOOM_FRAME_TICKS
+ #define DOOM_FRAME_TICKS 2u
+ #endif
+@@ -193,13 +196,11 @@
+ static int8_t link_sample_pitch;
+ static uint16_t link_seed;
+ static uint16_t sim_frame;
+-/* Direct-link packets run at 30 Hz while deterministic physics remains 60 Hz.
+- * One received link frame is consumed across two simulation ticks. */
++/* Direct-link transport and deterministic gameplay now share one 30 Hz tick.
++ * The 60 Hz outer loop only samples/latches controls and services presentation. */
+ static uint16_t link_frame;
+-static uint8_t link_subtick;
+-static uint8_t link_cached_in0,link_cached_in1;
+-static uint8_t link_cached_aux0,link_cached_aux1;
+-static int8_t link_cached_pitch0,link_cached_pitch1;
++static uint8_t bot_pending_input_actions,bot_pending_aux_actions;
++static int16_t bot_mouse_turn_pending;
+ static uint16_t doom_dist_approx(int16_t dx,int16_t dy);
+ static uint16_t old_pad;
+ static int16_t view_shear_q4;
+@@ -1546,8 +1547,10 @@
+     const int16_t ceil88=(int16_t)((int16_t)doom_subsector_ceil(ss)*256);
+ 
+     if(!p->on_ground){
+-        p->z88=(int16_t)(p->z88+p->vz88);
+-        p->vz88=(int16_t)(p->vz88-DOOM_GRAVITY88);
++        /* One 30 Hz vertical update is the closed-form equivalent of two of
++         * the old 60 Hz Euler steps: z += v + (v-g), v -= 2g. */
++        p->z88=(int16_t)(p->z88 + (int16_t)(p->vz88*2) - DOOM_GRAVITY88);
++        p->vz88=(int16_t)(p->vz88-(DOOM_GRAVITY88*2));
+     }
+ 
+     /* Hit the ceiling with the head, then begin falling. */
+@@ -1610,7 +1613,7 @@
+     for(uint8_t i=0;i<DOOM_MAX_PUFFS;++i) puffs[i].active=0u;
+     doom_reset_doors();
+     sim_frame=0u;
+-    link_frame=0u;link_subtick=0u;
++    link_frame=0u;
+ }
+ 
+ 
+@@ -1915,13 +1918,16 @@
+         int16_t sn,cs,ax,ay,bx,by,hx=0,hy=0,hz=0,z0,z1;
+         uint8_t speed;
+         if(!pr->active) continue;
+-        if(pr->ttl==0u){pr->active=0u;continue;} pr->ttl--;
++        if(pr->ttl==0u){pr->active=0u;continue;}
++        pr->ttl=(pr->ttl>2u)?(uint8_t)(pr->ttl-2u):0u;
+         sn=doom_sin10(pr->angle);
+         cs=doom_sin10(doom_angle_add(pr->angle,DOOM_ANGLE_QUARTER));
+         speed=(pr->type==DOOM_PROJECTILE_ROCKET)?12u:15u;
+         ax=doom_pos_full_x(pr->x88);ay=doom_pos_full_y(pr->y88);z0=pr->z88;
+-        pr->x88+=((int32_t)cs*speed/8);pr->y88+=((int32_t)sn*speed/8);
+-        z1=(int16_t)(z0+doom_pitch_dz88(speed,pr->pitch_q4));
++        /* Sweep one segment spanning exactly two former 60 Hz projectile
++         * advances. This halves trace count without changing open-space speed. */
++        pr->x88+=((int32_t)cs*speed/8)*2;pr->y88+=((int32_t)sn*speed/8)*2;
++        z1=(int16_t)(z0+(int16_t)(doom_pitch_dz88(speed,pr->pitch_q4)*2));
+         pr->z88=z1;
+         bx=doom_pos_full_x(pr->x88);by=doom_pos_full_y(pr->y88);
+         {
+@@ -1966,7 +1972,7 @@
+ static void doom_update_puffs(void)
+ {
+     for(uint8_t i=0;i<DOOM_MAX_PUFFS;++i) if(puffs[i].active){
+-        if(puffs[i].ttl) puffs[i].ttl--;
++        if(puffs[i].ttl) puffs[i].ttl=(puffs[i].ttl>2u)?(uint8_t)(puffs[i].ttl-2u):0u;
+         if(!puffs[i].ttl) puffs[i].active=0u;
+     }
+ }
+@@ -1988,7 +1994,8 @@
+             doom_spawn_player(slot);
+             prev_input[slot]=input;prev_aux[slot]=aux;return;
+         }
+-        if(p->respawn_ticks<255u) p->respawn_ticks++;
++        if(p->respawn_ticks<254u) p->respawn_ticks=(uint8_t)(p->respawn_ticks+2u);
++        else p->respawn_ticks=255u;
+         /* Original-Doom-like death camera: remain at the corpse and turn
+          * toward the killer instead of switching to the killer's viewpoint. */
+         if(p->killer<2u && p->killer!=slot && players[p->killer].active &&
+@@ -2007,19 +2014,25 @@
+         prev_input[slot]=input;prev_aux[slot]=aux;return;
+     }
+     if(weapon<DOOM_WEAPON_COUNT) p->weapon=weapon;
+-    if(p->cooldown) p->cooldown--;
+-    if(p->muzzle_ticks) p->muzzle_ticks--;
++    if(p->cooldown) p->cooldown=(p->cooldown>2u)?(uint8_t)(p->cooldown-2u):0u;
++    if(p->muzzle_ticks) p->muzzle_ticks=(p->muzzle_ticks>2u)?(uint8_t)(p->muzzle_ticks-2u):0u;
+     {
+         const uint8_t turning=(uint8_t)(((input&DI_TURN_L)!=0u)^((input&DI_TURN_R)!=0u));
+         int16_t step=0;
+         if(turning){
+             uint8_t held=turn_hold[slot];
+-            if(held<255u) ++held;
++            /* Sum two virtual 60 Hz turn steps. This preserves the fine-tap
++             * acceleration curve while gameplay itself only runs at 30 Hz. */
++            for(uint8_t sub=0u;sub<2u;++sub){
++                int16_t one;
++                if(held<255u) ++held;
++                if(held<=DOOM_PAD_TURN_FINE_TICKS) one=1;
++                else if(held<=DOOM_PAD_TURN_MED_TICKS) one=2;
++                else if(held<=DOOM_PAD_TURN_FAST_TICKS) one=4;
++                else one=DOOM_PAD_TURN_MAX10;
++                step=(int16_t)(step+one);
++            }
+             turn_hold[slot]=held;
+-            if(held<=DOOM_PAD_TURN_FINE_TICKS) step=1;
+-            else if(held<=DOOM_PAD_TURN_MED_TICKS) step=2;
+-            else if(held<=DOOM_PAD_TURN_FAST_TICKS) step=4;
+-            else step=DOOM_PAD_TURN_MAX10;
+             if(input&DI_TURN_R) step=-step;
+             p->angle=doom_angle_add(p->angle,step);
+         }else turn_hold[slot]=0u;
+@@ -2039,8 +2052,10 @@
+     {
+         const int16_t sn=doom_sin10(p->angle);
+         const int16_t cs=doom_sin10(doom_angle_add(p->angle,DOOM_ANGLE_QUARTER));
+-        const int16_t fdx=(int16_t)(((int32_t)cs*5)/8);
+-        const int16_t fdy=(int16_t)(((int32_t)sn*5)/8);
++        /* One swept move replaces two old 60 Hz collision passes while
++         * preserving the exact open-space displacement after integer rounding. */
++        const int16_t fdx=(int16_t)((((int32_t)cs*5)/8)*2);
++        const int16_t fdy=(int16_t)((((int32_t)sn*5)/8)*2);
+         const int16_t ldx=(int16_t)-fdy,ldy=fdx;
+         const uint8_t fa=(uint8_t)(((input&DI_FWD)!=0u)^((input&DI_BACK)!=0u));
+         const uint8_t sa=(uint8_t)(((input&DI_STRAFE_L)!=0u)^((input&DI_STRAFE_R)!=0u));
+@@ -2057,10 +2072,11 @@
+         const uint16_t ss=doom_find_subsector_xy(doom_pos_full_x(p->x88),doom_pos_full_y(p->y88));
+         const int16_t floor88=(int16_t)((int16_t)doom_subsector_floor(ss)*256);
+         if(p->on_ground && p->z88==floor88 && doom_subsector_hurt(ss)){
+-            if(++p->hurt_ticks>=DOOM_HURT_PERIOD){
++            uint8_t ht=(uint8_t)(p->hurt_ticks+2u);
++            if(ht>=DOOM_HURT_PERIOD){
+                 p->hurt_ticks=0u;
+                 doom_damage_player(slot,DOOM_HURT_DAMAGE,0xffu);
+-            }
++            }else p->hurt_ticks=ht;
+         }else p->hurt_ticks=0u;
+     }
+     if(input&DI_FIRE) doom_fire_weapon(slot,shot_pitch_q4);
+@@ -2072,10 +2088,10 @@
+ {
+     doom_apply_player_input(0u,in0,aux0,pitch0);
+     doom_apply_player_input(1u,in1,aux1,pitch1);
+-    doom_update_doors(1u);
++    doom_update_doors(2u);
+     doom_update_projectiles();
+     doom_update_puffs();
+-    if(chat_remote_ttl) chat_remote_ttl--;
++    if(chat_remote_ttl) chat_remote_ttl=(chat_remote_ttl>2u)?(uint8_t)(chat_remote_ttl-2u):0u;
+ }
+ 
+ static int8_t doom_clamp_turn_code(int16_t v)
+@@ -2085,20 +2101,6 @@
+     return (int8_t)v;
+ }
+ 
+-/* Split one 30 Hz link sample over two 60 Hz simulation ticks. Continuous
+- * buttons/state are held for both ticks. The signed four-bit mouse yaw delta
+- * is divided between them so mouse rotation does not double in link play. */
+-static uint8_t doom_link_aux_subtick(uint8_t aux,uint8_t second)
+-{
+-    int8_t fine=(int8_t)(aux>>DA_TURN_SHIFT);
+-    int8_t first;
+-    if(fine&0x08) fine=(int8_t)(fine-16);
+-    first=(int8_t)(fine/2);
+-    fine=second?(int8_t)(fine-first):first;
+-    return (uint8_t)((aux&DA_STATE_MASK) |
+-                     (((uint8_t)fine&0x0fu)<<DA_TURN_SHIFT));
+-}
+-
+ static uint8_t doom_encode_input(uint16_t pad,uint16_t kb)
+ {
+     uint8_t v=0u;
+@@ -2136,6 +2138,7 @@
+ 
+ static void doom_bot_reset(void)
+ {
++    bot_pending_input_actions=bot_pending_aux_actions=0u;bot_mouse_turn_pending=0;
+     bot_input=0u;bot_aux=DOOM_WEAPON_SSG;bot_pitch_q4=0;
+     bot_waypoint=(DOOM_DM_START_COUNT>1u)?1u:0u;
+     bot_stuck=0u;bot_decision_ticks=0u;
+@@ -2144,8 +2147,8 @@
+ }
+ 
+ /* Lightweight deathmatch bot. Expensive LOS/steering decisions run at 15 Hz;
+- * the selected controls are then consumed by the same 60 Hz deterministic
+- * player/weapon simulation as a link opponent. */
++ * the selected controls are consumed by the same 30 Hz deterministic game
++ * tick as a link opponent. */
+ static void doom_bot_decide(void)
+ {
+     DoomPlayer *b=&players[1],*t=&players[0];
+@@ -2199,7 +2202,7 @@
+ 
+     if(los){
+         /* Keep some lateral motion so the bot is not a stationary turret. */
+-        if((sim_frame>>6)&1u) in|=DI_STRAFE_L; else in|=DI_STRAFE_R;
++        if((sim_frame>>5)&1u) in|=DI_STRAFE_L; else in|=DI_STRAFE_R;
+         if(dist>220u && dot>0) in|=DI_FWD;
+         if(dist<120u) in|=DI_BACK;
+         if(dot>0 && (cross<0?-cross:cross)<(int32_t)dist*44) in|=DI_FIRE;
+@@ -2225,7 +2228,7 @@
+ 
+ static void doom_bot_tick(void)
+ {
+-    if(bot_decision_ticks==0u){doom_bot_decide();bot_decision_ticks=3u;}
++    if(bot_decision_ticks==0u){doom_bot_decide();bot_decision_ticks=1u;}
+     else bot_decision_ticks--;
+ }
+ 
+@@ -2242,7 +2245,7 @@
+     link_mouse_turn_pending=0;link_mouse_turn_target=0xffffu;link_mouse_turn_code=0;
+     link_pending_input_actions=link_pending_aux_actions=0u;
+     link_sample_target=0xffffu;link_sample_raw=link_sample_aux=0u;link_sample_pitch=0;
+-    link_frame=0u;link_subtick=0u;
++    link_frame=0u;
+     link_seed=GetTrueRandomSeed();
+     link_local_token=doom_make_link_token((uint16_t)(link_seed^old_pad));
+     link_remote_token=0u;link_clash_counter=0u;link_wait_ticks=0u;link_phase=0u;
+@@ -2255,7 +2258,7 @@
+     link_mouse_turn_pending=0;link_mouse_turn_target=0xffffu;link_mouse_turn_code=0;
+     link_pending_input_actions=link_pending_aux_actions=0u;
+     link_sample_target=0xffffu;link_sample_raw=link_sample_aux=0u;link_sample_pitch=0;
+-    link_frame=0u;link_subtick=0u;
++    link_frame=0u;
+     SerialLink_Stop();game_mode=DOOM_MODE_TITLE;local_slot=0u;link_seed=DOOM_PRACTICE_SEED;
+     players[0].frags=players[1].frags=0u;
+     doom_reset_match();players[1].active=1u;desired_weapon=DOOM_WEAPON_SSG;
+@@ -2591,19 +2594,31 @@
+                 game_mode=DOOM_MODE_TITLE;pending_ticks=0u;render_ticks=DOOM_FRAME_TICKS;
+             }
+ 
+-            /* Simulation and UzeLink are serviced at VSYNC rate. Only presentation
+-             * is capped, so FRAME_TICKS=2 retains 60 Hz controls/networking. */
++            /* The outer loop samples controls at 60 Hz, but gameplay itself is
++             * one deterministic 30 Hz tick per two VSYNCs. This is the cadence
++             * the renderer and Catacombs-derived direct link can realistically
++             * sustain. Short actions and mouse motion are accumulated between
++             * game ticks so input responsiveness is not quantized to polling. */
+             if(game_mode==DOOM_MODE_CONNECT){
+                 while(pending_ticks){doom_connect_tick();pending_ticks--;}
+             }else if(game_mode==DOOM_MODE_BOT){
+-                uint8_t in=doom_encode_input(pad,kbstate);
+-                uint8_t aux=doom_encode_aux(pad,pressed,kbstate,key_event,fine_turn);
+-                uint8_t first=1u;
+-                while(pending_ticks){
+-                    uint8_t tick_aux=first?aux:(uint8_t)(aux&DA_STATE_MASK);
++                uint8_t raw=doom_encode_input(pad,kbstate);
++                uint8_t state_aux=doom_encode_aux(pad,pressed,kbstate,key_event,0);
++                int16_t mp=(int16_t)(bot_mouse_turn_pending+fine_turn);
++                if(mp>127) mp=127; else if(mp<-128) mp=-128;
++                bot_mouse_turn_pending=mp;
++                bot_pending_input_actions |= (uint8_t)(raw&(DI_USE|DI_FIRE));
++                bot_pending_aux_actions |= (uint8_t)(state_aux&(DA_JUMP|DA_RESPAWN));
++                while(pending_ticks>=DOOM_GAME_VSYNC_TICKS){
++                    int8_t mt=doom_clamp_turn_code(bot_mouse_turn_pending);
++                    uint8_t in=(uint8_t)(raw|bot_pending_input_actions);
++                    uint8_t aux=(uint8_t)((state_aux&DA_STATE_MASK)|bot_pending_aux_actions|
++                                (((uint8_t)mt&0x0fu)<<DA_TURN_SHIFT));
++                    bot_mouse_turn_pending=(int16_t)(bot_mouse_turn_pending-mt);
++                    bot_pending_input_actions=bot_pending_aux_actions=0u;
+                     doom_bot_tick();
+-                    doom_sim_tick(in,tick_aux,doom_clamp_pitch_q4(view_shear_q4),bot_input,bot_aux,bot_pitch_q4);
+-                    first=0u;pending_ticks--;sim_frame++;
++                    doom_sim_tick(in,aux,doom_clamp_pitch_q4(view_shear_q4),bot_input,bot_aux,bot_pitch_q4);
++                    pending_ticks=(uint8_t)(pending_ticks-DOOM_GAME_VSYNC_TICKS);sim_frame++;
+                 }
+             }else if(game_mode==DOOM_MODE_LINK){
+                 uint8_t raw=doom_encode_input(pad,kbstate);
+@@ -2611,72 +2626,48 @@
+                 int16_t mp=(int16_t)(link_mouse_turn_pending+fine_turn);
+                 if(mp>127) mp=127; else if(mp<-128) mp=-128;
+                 link_mouse_turn_pending=mp;
+-
+-                /* We still poll controls every 60 Hz VSYNC even though link
+-                 * samples are 30 Hz. Preserve short USE/FIRE/JUMP/RESPAWN
+-                 * taps that happen during the in-between subtick. */
+                 link_pending_input_actions |= (uint8_t)(raw&(DI_USE|DI_FIRE));
+                 link_pending_aux_actions |= (uint8_t)(state_aux&(DA_JUMP|DA_RESPAWN));
+ 
+-                while(pending_ticks){
+-                    /* A link input sample intentionally spans two 60 Hz physics
+-                     * ticks. This leaves the 8-byte/9600-baud packet a full 33 ms
+-                     * to arrive instead of making every 16.7 ms physics boundary
+-                     * a hard network deadline. */
+-                    if(link_subtick==0u){
+-                        uint8_t li,ri;int8_t lw,rw,lp,rp;
+-                        const uint16_t target=(uint16_t)(link_frame+1u);
+-
+-                        /* Freeze exactly one local sample for this network
+-                         * frame. If the peer is late we retry the same sample;
+-                         * new 60 Hz taps accumulate for the following frame. */
+-                        if(target!=link_sample_target){
+-                            if(target!=link_mouse_turn_target){
+-                                link_mouse_turn_code=doom_clamp_turn_code(link_mouse_turn_pending);
+-                                link_mouse_turn_pending=(int16_t)(link_mouse_turn_pending-link_mouse_turn_code);
+-                                link_mouse_turn_target=target;
+-                            }
+-                            link_sample_raw=(uint8_t)(raw|link_pending_input_actions);
+-                            link_sample_aux=(uint8_t)((state_aux&DA_STATE_MASK) |
+-                                 link_pending_aux_actions |
+-                                 (((uint8_t)link_mouse_turn_code&0x0fu)<<DA_TURN_SHIFT));
+-                            link_sample_pitch=doom_clamp_pitch_q4(view_shear_q4);
+-                            link_pending_input_actions=0u;
+-                            link_pending_aux_actions=0u;
+-                            link_sample_target=target;
+-                        }
+-                        if(!SerialLink_ExchangeInputs(link_frame,link_sample_raw,(int8_t)link_sample_aux,
+-                                                      link_sample_pitch,
+-                                                      &li,&lw,&lp,&ri,&rw,&rp)){
+-                            if(link_wait_ticks<255u) link_wait_ticks++;
+-                            if(link_wait_ticks>=DOOM_LINK_TIMEOUT_TICKS) doom_cancel_link();
+-                            break;
++                while(pending_ticks>=DOOM_GAME_VSYNC_TICKS){
++                    uint8_t li,ri;int8_t lw,rw,lp,rp;
++                    const uint16_t target=(uint16_t)(link_frame+1u);
++                    if(target!=link_sample_target){
++                        if(target!=link_mouse_turn_target){
++                            link_mouse_turn_code=doom_clamp_turn_code(link_mouse_turn_pending);
++                            link_mouse_turn_pending=(int16_t)(link_mouse_turn_pending-link_mouse_turn_code);
++                            link_mouse_turn_target=target;
+                         }
+-                        link_wait_ticks=0u;
+-                        if(local_slot==0u){
+-                            link_cached_in0=li;link_cached_aux0=(uint8_t)lw;link_cached_pitch0=lp;
+-                            link_cached_in1=ri;link_cached_aux1=(uint8_t)rw;link_cached_pitch1=rp;
+-                        }else{
+-                            link_cached_in0=ri;link_cached_aux0=(uint8_t)rw;link_cached_pitch0=rp;
+-                            link_cached_in1=li;link_cached_aux1=(uint8_t)lw;link_cached_pitch1=lp;
+-                        }
+-                        doom_sim_tick(link_cached_in0,doom_link_aux_subtick(link_cached_aux0,0u),link_cached_pitch0,
+-                                      link_cached_in1,doom_link_aux_subtick(link_cached_aux1,0u),link_cached_pitch1);
+-                        link_subtick=1u;sim_frame++;pending_ticks--;
+-                    }else{
+-                        doom_sim_tick(link_cached_in0,doom_link_aux_subtick(link_cached_aux0,1u),link_cached_pitch0,
+-                                      link_cached_in1,doom_link_aux_subtick(link_cached_aux1,1u),link_cached_pitch1);
+-                        link_subtick=0u;link_frame++;sim_frame++;pending_ticks--;
+-                        /* Do not immediately start the next network frame in this
+-                         * same outer iteration. Its peer packet is allowed to use
+-                         * the next VSYNC interval, which is what creates the 30 Hz
+-                         * transport cadence and eliminates the run/stall pattern. */
++                        link_sample_raw=(uint8_t)(raw|link_pending_input_actions);
++                        link_sample_aux=(uint8_t)((state_aux&DA_STATE_MASK)|link_pending_aux_actions|
++                             (((uint8_t)link_mouse_turn_code&0x0fu)<<DA_TURN_SHIFT));
++                        link_sample_pitch=doom_clamp_pitch_q4(view_shear_q4);
++                        link_pending_input_actions=0u;link_pending_aux_actions=0u;
++                        link_sample_target=target;
++                    }
++                    if(!SerialLink_ExchangeInputs(link_frame,link_sample_raw,(int8_t)link_sample_aux,
++                                                  link_sample_pitch,
++                                                  &li,&lw,&lp,&ri,&rw,&rp)){
++                        if(link_wait_ticks<255u) link_wait_ticks++;
++                        if(link_wait_ticks>=DOOM_LINK_TIMEOUT_TICKS) doom_cancel_link();
+                         break;
+                     }
++                    link_wait_ticks=0u;
++                    if(local_slot==0u)
++                        doom_sim_tick(li,(uint8_t)lw,lp,ri,(uint8_t)rw,rp);
++                    else
++                        doom_sim_tick(ri,(uint8_t)rw,rp,li,(uint8_t)lw,lp);
++                    link_frame++;sim_frame++;
++                    pending_ticks=(uint8_t)(pending_ticks-DOOM_GAME_VSYNC_TICKS);
+                 }
+             }
+         }
+ 
++        /* If an expensive render left a complete 30 Hz game tick in backlog,
++         * skip presentation until simulation catches up. This trades visual FPS
++         * for constant world speed instead of turning complex views into slow motion. */
++        if(game_mode!=DOOM_MODE_TITLE && game_mode!=DOOM_MODE_CONNECT &&
++           pending_ticks>=DOOM_GAME_VSYNC_TICKS) continue;
+         if(render_ticks<DOOM_FRAME_TICKS) continue;
+         render_ticks=0u;
+         ArduboyClear();

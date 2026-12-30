@@ -1,0 +1,17 @@
+UzeDuke Pass 31 validation
+==========================
+
+- E1L1 source: 317 sectors, 1,937 walls, 639 sprites.
+- Build source Y coordinates are reflected at pack time; Build clockwise APLAYER angles are negated into UzeDuke's counter-clockwise convention.
+- Map center changes from Y +1913 to Y -1913; all seven APLAYER starts and both SE7 transporter endpoints are transformed consistently.
+- Example first APLAYER start: (-1826,+448,30) -> (-1826,-448,226).
+- SE7 endpoints: sector 259 (575,-2599,Z35) <-> sector 272 (-1616,-923,Z18).
+- Build front-face winding test switches sign under BUILD_COORD_Y_FLIPPED.
+- Build renderer carries a 16-bit near depth in each pending portal item and selects the nearest pending item before consuming the global column aperture.
+- 24-entry pending queue costs 48 additional SRAM bytes versus Pass 30 (6-byte items vs 4-byte items).
+- E1L1 static geometry/start/transporter payload remains 10,349 bytes; projection/trig tables remain 547 bytes.
+- E1L1 defaults to TEST_LOADOUT=1: all 4 implemented weapons owned, with ammo 50 shells / 20 rockets / 100 cells / 200 bullets.
+- TEST_LOADOUT=0 restores normal spawn ammo; non-E1L1 regression targets default it off.
+- check_pass31 regenerates maps/build_map_e1l1.h byte-for-byte from the supplied DUKE3D.GRP and verifies all transformed APLAYER starts.
+- check_pass30/check_pass29/check_pass28/check_pass27 regressions pass; strict host syntax passes BOTS=0 and BOTS=1 across Duke plus six retained Doom targets.
+- avr-gcc is not installed in this environment; final AVR flash/SRAM figures remain to be measured on the Uzebox toolchain.

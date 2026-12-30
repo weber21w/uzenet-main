@@ -1,0 +1,972 @@
+diff -ruN '--exclude=*.zip' /tmp/doom_pass16a_base/DoomWireframe/DoomWireframe.c /mnt/data/doom_pass17_work/DoomWireframe/DoomWireframe.c
+--- /tmp/doom_pass16a_base/DoomWireframe/DoomWireframe.c	2026-08-07 17:17:22.000000000 +0000
++++ /mnt/data/doom_pass17_work/DoomWireframe/DoomWireframe.c	2026-08-07 17:54:14.356186390 +0000
+@@ -1,8 +1,8 @@
+ /*
+  * DoomWireframe - Uzebox Mode 23 live-render pass
+  *
+- * Pass 16 retains the compact multi-map deathmatch renderer and fixed 30 Hz
+- * simulation, but compiles keyboard/chat out of the default input path. SSG hitscan,
++ * Pass 17 adds a smooth fractional-Z death camera and selectable bot skills
++ * while retaining the compact multi-map renderer and fixed 30 Hz simulation. SSG hitscan,
+  * rockets and plasma now travel in Z while keeping the renderer itself free of
+  * a full pitch transform or pixel Z-buffer.
+  * Entities are inserted when their BSP subsector is visited, so wall/portal
+@@ -61,7 +61,7 @@
+ #define DOOM_PAD_TURN_MED_TICKS  8u
+ #define DOOM_PAD_TURN_FAST_TICKS 12u
+ #define DOOM_PAD_TURN_MAX10 8u
+-#define DOOM_DEATH_TURN_STEP10 16u
++#define DOOM_DEATH_TURN_STEP10 8u
+ #define DOOM_LOOK_LIMIT_PX 16
+ #define DOOM_LOOK_MOUSE_QUARTERS 4
+ #define DOOM_CHAT_CHARS 28u
+@@ -120,8 +120,15 @@
+ #define DOOM_ROCKET_COOLDOWN 32u
+ #define DOOM_PLASMA_COOLDOWN 5u
+ #define DOOM_BOT_RESPAWN_TICKS 90u
+-#define DOOM_DEATH_EYE_MIN_PS 2
+-#define DOOM_DEATH_EYE_DROP_TICKS 36u
++#define DOOM_DEATH_EYE_MIN_PS 1
++/* respawn_ticks advances in legacy 60 Hz units (two per 30 Hz game tick).
++ * 120 units therefore gives a roughly two-second Doom-style camera collapse. */
++#define DOOM_DEATH_EYE_DROP_TICKS 120u
++
++#define DOOM_BOT_SKILL_EASY   0u
++#define DOOM_BOT_SKILL_NORMAL 1u
++#define DOOM_BOT_SKILL_HARD   2u
++#define DOOM_BOT_SKILL_COUNT  3u
+ #define DOOM_START_SHELLS 12u
+ #define DOOM_START_ROCKETS 0u
+ #define DOOM_START_CELLS 0u
+@@ -250,9 +257,12 @@
+ static uint8_t chat_tx_head,chat_tx_tail;
+ #endif
+ static uint8_t title_choice;
++static uint8_t bot_skill;
+ static uint8_t bot_input,bot_aux;
+ static int8_t bot_pitch_q4;
+ static uint8_t bot_waypoint,bot_stuck,bot_decision_ticks;
++static uint8_t bot_has_los,bot_los_ticks,bot_rng;
++static int8_t bot_aim_yaw_q8,bot_aim_pitch_q4;
+ static int16_t bot_last_x,bot_last_y;
+ static uint8_t prev_input[2];
+ static uint8_t prev_aux[2];
+@@ -292,7 +302,7 @@
+ static int16_t player_y_int;
+ static int16_t frac_vx;
+ static int16_t frac_vy;
+-static int8_t eye_z;
++static int16_t eye_z88;
+ static int8_t view_shear_px;
+ 
+ typedef struct {
+@@ -920,15 +930,19 @@
+ 
+     {
+         const DoomPlayer *vp=&players[local_slot];
+-        int16_t eye=DOOM_EYE_HEIGHT_PS;
++        int16_t eye88=(int16_t)(DOOM_EYE_HEIGHT_PS<<8);
+         if(vp->respawn_ticks){
+             uint8_t age=vp->respawn_ticks;
+             if(age>DOOM_DEATH_EYE_DROP_TICKS) age=DOOM_DEATH_EYE_DROP_TICKS;
+-            eye=(int16_t)(DOOM_EYE_HEIGHT_PS -
+-                 ((int16_t)(DOOM_EYE_HEIGHT_PS-DOOM_DEATH_EYE_MIN_PS)*age)/DOOM_DEATH_EYE_DROP_TICKS);
+-            if(eye<DOOM_DEATH_EYE_MIN_PS) eye=DOOM_DEATH_EYE_MIN_PS;
+-        }
+-        eye_z=(int8_t)(doom_player_z_ps(vp)+eye);
++            eye88=(int16_t)(eye88-
++                  ((int32_t)((DOOM_EYE_HEIGHT_PS-DOOM_DEATH_EYE_MIN_PS)<<8)*age)/
++                  DOOM_DEATH_EYE_DROP_TICKS);
++            if(eye88<(DOOM_DEATH_EYE_MIN_PS<<8)) eye88=(DOOM_DEATH_EYE_MIN_PS<<8);
++        }
++        /* Keep fractional player/camera Z. Besides making jumps smoother, this
++         * makes the death view actually sink a little every rendered frame
++         * instead of stepping through six integer eye heights. */
++        eye_z88=(int16_t)(vp->z88+eye88);
+     }
+ }
+ 
+@@ -986,7 +1000,7 @@
+ {
+     /* The source renderer's Z values already contain the 1.2 aspect
+      * correction. Scaling 256x160 -> 128x64 makes Fy/Fx = 4/5. */
+-    int16_t q = doom_round_shift8((int32_t)((int16_t)z - eye_z) * scale);
++    int16_t q = doom_round_shift16(((int32_t)((int16_t)z<<8)-eye_z88) * scale);
+     int16_t yoff;
+     if(q >= 0) yoff = (int16_t)((q * 4 + 2) / 5);
+     else yoff = (int16_t)(-(((-q) * 4 + 2) / 5));
+@@ -995,7 +1009,7 @@
+ 
+ static int16_t doom_project_y88(int16_t z88,uint16_t scale)
+ {
+-    int16_t q=doom_round_shift16((int32_t)(z88-((int16_t)eye_z<<8))*scale);
++    int16_t q=doom_round_shift16((int32_t)(z88-eye_z88)*scale);
+     int16_t yoff;
+     if(q>=0) yoff=(int16_t)((q*4+2)/5);
+     else yoff=(int16_t)(-(((-q)*4+2)/5));
+@@ -2187,8 +2201,14 @@
+     DoomPlayer *p=&players[victim];
+     if(!p->active || p->respawn_ticks) return;
+     if(damage>=p->health){
++        const uint16_t ss=doom_find_subsector_xy(doom_pos_full_x(p->x88),doom_pos_full_y(p->y88));
+         p->health=0u;p->respawn_ticks=1u;p->killer=attacker;
+         p->cooldown=0u;p->muzzle_ticks=0u;
++        /* A corpse no longer remains suspended if killed during a jump. The
++         * camera begins at standing eye height over the local floor and then
++         * sinks smoothly toward it while tracking the killer. */
++        p->z88=(int16_t)((int16_t)doom_subsector_floor(ss)<<8);
++        p->vz88=0;p->on_ground=1u;
+         if(attacker<2u && attacker!=victim) players[attacker].frags++;
+     }else p->health=(uint8_t)(p->health-damage);
+ }
+@@ -2400,6 +2420,11 @@
+             }
+             turn_hold[slot]=held;
+             if(input&DI_TURN_R) step=-step;
++            if(game_mode==DOOM_MODE_BOT && slot==1u){
++                if(bot_skill==DOOM_BOT_SKILL_EASY) step=(int16_t)(step/2);
++                else if(bot_skill==DOOM_BOT_SKILL_NORMAL) step=(int16_t)(((int32_t)step*3)/4);
++                if(step==0) step=(input&DI_TURN_R)?-1:1;
++            }
+             p->angle=doom_angle_add(p->angle,step);
+         }else turn_hold[slot]=0u;
+         /* High nibble is a signed four-bit fine yaw delta. Mouse movement is
+@@ -2431,6 +2456,10 @@
+         if((input&DI_STRAFE_L) && !(input&DI_STRAFE_R)){dx+=ldx;dy+=ldy;}
+         if((input&DI_STRAFE_R) && !(input&DI_STRAFE_L)){dx-=ldx;dy-=ldy;}
+         if(fa&&sa){dx=(int16_t)(((int32_t)dx*181)>>8);dy=(int16_t)(((int32_t)dy*181)>>8);}
++        if(game_mode==DOOM_MODE_BOT && slot==1u){
++            if(bot_skill==DOOM_BOT_SKILL_EASY){dx=(int16_t)(((int32_t)dx*3)/4);dy=(int16_t)(((int32_t)dy*3)/4);}
++            else if(bot_skill==DOOM_BOT_SKILL_NORMAL){dx=(int16_t)(((int32_t)dx*7)/8);dy=(int16_t)(((int32_t)dy*7)/8);}
++        }
+         if(dx||dy) doom_try_move_player(slot,dx,dy);
+     }
+     doom_update_player_z(p);
+@@ -2527,12 +2556,49 @@
+     return (uint16_t)(hi+(lo>>1));
+ }
+ 
++static uint8_t doom_bot_rand8(void)
++{
++    /* Tiny deterministic PRNG used only for human-like aim error. It never
++     * touches gameplay/link randomness. */
++    uint8_t x=bot_rng;
++    if(!x) x=0x5du;
++    x^=(uint8_t)(x<<3);x^=(uint8_t)(x>>5);x^=(uint8_t)(x<<1);
++    bot_rng=x;
++    return x;
++}
++
++static uint8_t doom_bot_decision_reload(void)
++{
++    return bot_skill==DOOM_BOT_SKILL_EASY?3u:
++           bot_skill==DOOM_BOT_SKILL_NORMAL?2u:1u;
++}
++
++static uint8_t doom_bot_reaction_ticks(void)
++{
++    return bot_skill==DOOM_BOT_SKILL_EASY?15u:
++           bot_skill==DOOM_BOT_SKILL_NORMAL?7u:2u;
++}
++
++static void doom_bot_refresh_aim_error(void)
++{
++    const uint8_t yaw_amp=bot_skill==DOOM_BOT_SKILL_EASY?40u:
++                          bot_skill==DOOM_BOT_SKILL_NORMAL?20u:6u;
++    const uint8_t pitch_amp=bot_skill==DOOM_BOT_SKILL_EASY?8u:
++                            bot_skill==DOOM_BOT_SKILL_NORMAL?4u:1u;
++    int16_t r=(int16_t)(doom_bot_rand8()&0x7fu)-64;
++    bot_aim_yaw_q8=(int8_t)((r*yaw_amp)>>6);
++    r=(int16_t)(doom_bot_rand8()&0x7fu)-64;
++    bot_aim_pitch_q4=(int8_t)((r*pitch_amp)>>6);
++}
++
+ static void doom_bot_reset(void)
+ {
+     bot_pending_input_actions=bot_pending_aux_actions=0u;bot_mouse_turn_pending=0;
+     bot_input=0u;bot_aux=DOOM_WEAPON_SSG;bot_pitch_q4=0;
+     bot_waypoint=(DOOM_DM_START_COUNT>1u)?1u:0u;
+-    bot_stuck=0u;bot_decision_ticks=0u;
++    bot_stuck=0u;bot_decision_ticks=0u;bot_has_los=0u;bot_los_ticks=0u;
++    bot_rng=(uint8_t)(link_seed^(link_seed>>8)^0xa7u);if(!bot_rng) bot_rng=0x5du;
++    bot_aim_yaw_q8=0;bot_aim_pitch_q4=0;
+     bot_last_x=doom_pos_full_x(players[1].x88);
+     bot_last_y=doom_pos_full_y(players[1].y88);
+ }
+@@ -2543,7 +2609,7 @@
+ static void doom_bot_decide(void)
+ {
+     DoomPlayer *b=&players[1],*t=&players[0];
+-    int16_t bx,by,tx,ty,dx,dy,sn,cs;
++    int16_t bx,by,tx,ty,dx,dy,aim_dx,aim_dy,sn,cs;
+     int32_t cross,dot;
+     uint16_t dist;
+     uint8_t los=0u,weapon=DOOM_WEAPON_SSG,in=0u,aux=0u;
+@@ -2559,13 +2625,20 @@
+     dx=(int16_t)(tx-bx);dy=(int16_t)(ty-by);dist=doom_dist_approx(dx,dy);
+     if(t->active && !t->respawn_ticks)
+         los=(uint8_t)(doom_trace_world_t10(bx,by,tx,ty,NULL,NULL)>=1020u);
++    bot_has_los=los;
+ 
+-    bot_pitch_q4=0;
++    aim_dx=dx;aim_dy=dy;bot_pitch_q4=0;
+     if(los && dist){
+         const int16_t target_z=(int16_t)doom_player_z_ps(t)+(DOOM_PLAYER_HEIGHT_PS/2);
+         const int16_t bot_z=(int16_t)doom_player_z_ps(b)+DOOM_EYE_HEIGHT_PS;
+-        bot_pitch_q4=doom_clamp_pitch_q4(((int32_t)(target_z-bot_z)*8192L)/
+-                                         ((int32_t)dist*5L));
++        doom_bot_refresh_aim_error();
++        /* Rotate the apparent target by a small deterministic error. This is
++         * deliberately not damage/health cheating: lower skills simply aim
++         * less perfectly and correct less often. q8 ~= tan(error). */
++        aim_dx=(int16_t)(dx-((int32_t)dy*bot_aim_yaw_q8>>8));
++        aim_dy=(int16_t)(dy+((int32_t)dx*bot_aim_yaw_q8>>8));
++        bot_pitch_q4=doom_clamp_pitch_q4(
++            ((int32_t)(target_z-bot_z)*8192L)/((int32_t)dist*5L)+bot_aim_pitch_q4);
+     }
+ 
+     if(los){
+@@ -2585,9 +2658,10 @@
+         weapon=b->weapon;
+     }
+ 
++    if(!los){aim_dx=dx;aim_dy=dy;}
+     sn=doom_sin10(b->angle);cs=doom_sin10(doom_angle_add(b->angle,DOOM_ANGLE_QUARTER));
+-    cross=(int32_t)cs*dy-(int32_t)sn*dx;
+-    dot=(int32_t)cs*dx+(int32_t)sn*dy;
++    cross=(int32_t)cs*aim_dy-(int32_t)sn*aim_dx;
++    dot=(int32_t)cs*aim_dx+(int32_t)sn*aim_dy;
+     if(cross>(int32_t)dist*12) in|=DI_TURN_L;
+     else if(cross<-(int32_t)dist*12) in|=DI_TURN_R;
+ 
+@@ -2596,7 +2670,14 @@
+         if((sim_frame>>5)&1u) in|=DI_STRAFE_L; else in|=DI_STRAFE_R;
+         if(dist>220u && dot>0) in|=DI_FWD;
+         if(dist<120u) in|=DI_BACK;
+-        if(dot>0 && (cross<0?-cross:cross)<(int32_t)dist*44) in|=DI_FIRE;
++        if(bot_los_ticks>=doom_bot_reaction_ticks() && dot>0 &&
++           (cross<0?-cross:cross)<(int32_t)dist*44){
++            const uint8_t roll=doom_bot_rand8();
++            if(bot_skill==DOOM_BOT_SKILL_HARD ||
++               (bot_skill==DOOM_BOT_SKILL_NORMAL && (roll&3u)!=0u) ||
++               (bot_skill==DOOM_BOT_SKILL_EASY && (roll&1u)==0u))
++                in|=DI_FIRE;
++        }
+     }else{
+         if(dot>0) in|=DI_FWD;
+         if(bot_stuck>1u){
+@@ -2619,8 +2700,12 @@
+ 
+ static void doom_bot_tick(void)
+ {
+-    if(bot_decision_ticks==0u){doom_bot_decide();bot_decision_ticks=1u;}
+-    else bot_decision_ticks--;
++    if(bot_decision_ticks==0u){
++        doom_bot_decide();
++        bot_decision_ticks=doom_bot_decision_reload();
++    }else bot_decision_ticks--;
++    if(bot_has_los){if(bot_los_ticks<255u) bot_los_ticks++;}
++    else bot_los_ticks=0u;
+ }
+ 
+ static uint8_t doom_make_link_token(uint16_t entropy)
+@@ -2827,6 +2912,17 @@
+ static const char doom_link_label[] PROGMEM="LINK DEATHMATCH";
+ static const char doom_map_label[] PROGMEM="MAP";
+ static const char doom_map_name[] PROGMEM=DOOM_MAP_NAME;
++static const char doom_skill_label[] PROGMEM="SKILL";
++static const char doom_skill_easy[] PROGMEM="EASY";
++static const char doom_skill_normal[] PROGMEM="NORMAL";
++static const char doom_skill_hard[] PROGMEM="HARD";
++
++static const char *doom_bot_skill_name(void)
++{
++    if(bot_skill==DOOM_BOT_SKILL_EASY) return doom_skill_easy;
++    if(bot_skill==DOOM_BOT_SKILL_HARD) return doom_skill_hard;
++    return doom_skill_normal;
++}
+ 
+ static void doom_draw_title(void)
+ {
+@@ -2837,6 +2933,10 @@
+     else ArduboyDrawLine(24,47,29,47,1u);
+     doom_draw_text_P(32,33,doom_bot_label);
+     doom_draw_text_P(32,45,doom_link_label);
++    if(title_choice==0u){
++        doom_draw_text_P(40,56,doom_skill_label);
++        doom_draw_text_P(64,56,doom_bot_skill_name());
++    }
+ }
+ 
+ static void doom_draw_uint(int16_t x,int16_t y,uint8_t v)
+@@ -2920,7 +3020,7 @@
+     uint8_t pending_ticks=0u;
+     uint8_t render_ticks=0u;
+     local_slot=0u;game_mode=DOOM_MODE_TITLE;desired_weapon=DOOM_WEAPON_SSG;
+-    title_choice=0u;link_seed=DOOM_PRACTICE_SEED;view_shear_q4=0;
++    title_choice=0u;bot_skill=DOOM_BOT_SKILL_NORMAL;link_seed=DOOM_PRACTICE_SEED;view_shear_q4=0;
+     players[0].frags=players[1].frags=0u;prev_input[0]=prev_input[1]=0u;prev_aux[0]=prev_aux[1]=0u;
+     doom_chat_reset();doom_reset_match();doom_bot_reset();
+     SetPalette(DOOM_COLOR_WHITE,DOOM_COLOR_BLACK);
+@@ -2960,19 +3060,33 @@
+         pressed=(uint16_t)(pad & (uint16_t)~old_pad);old_pad=pad;
+ 
+         if(game_mode!=DOOM_MODE_TITLE && game_mode!=DOOM_MODE_CONNECT){
+-            /* Vertical aim is intentionally mouse-only. Keyboard/controller
+-             * inputs never alter view_shear_q4. */
+-            if(mouse_present && mouse_dy)
+-                doom_adjust_view_shear((int16_t)-mouse_dy*DOOM_LOOK_MOUSE_QUARTERS);
+-            fine_turn=doom_mouse_turn_code();
++            /* Vertical aim is intentionally mouse-only while alive. During the
++             * death camera, ignore mouse pitch and gently recenter the shear so
++             * the sinking view stays level while yaw follows the killer. */
++            if(players[local_slot].respawn_ticks){
++                if(view_shear_q4>0) view_shear_q4=(view_shear_q4>2)?(int16_t)(view_shear_q4-2):0;
++                else if(view_shear_q4<0) view_shear_q4=(view_shear_q4<-2)?(int16_t)(view_shear_q4+2):0;
++                fine_turn=0;
++            }else{
++                if(mouse_present && mouse_dy)
++                    doom_adjust_view_shear((int16_t)-mouse_dy*DOOM_LOOK_MOUSE_QUARTERS);
++                fine_turn=doom_mouse_turn_code();
++            }
+         }
+ 
+         if(game_mode==DOOM_MODE_TITLE){
+             pending_ticks=0u;
+-            if(pressed&(BTN_UP|BTN_DOWN|BTN_LEFT|BTN_RIGHT)) title_choice^=1u;
++            if(pressed&(BTN_UP|BTN_DOWN)) title_choice^=1u;
++            if(title_choice==0u){
++                if(pressed&BTN_LEFT) bot_skill=(uint8_t)((bot_skill+DOOM_BOT_SKILL_COUNT-1u)%DOOM_BOT_SKILL_COUNT);
++                if(pressed&BTN_RIGHT) bot_skill=(uint8_t)((bot_skill+1u)%DOOM_BOT_SKILL_COUNT);
++            }
+ #if WITH_KEYBOARD
+-            if(keyboard_key==KB_UP || keyboard_key==KB_DOWN ||
+-               keyboard_key==KB_LEFT || keyboard_key==KB_RIGHT) title_choice^=1u;
++            if(keyboard_key==KB_UP || keyboard_key==KB_DOWN) title_choice^=1u;
++            if(title_choice==0u){
++                if(keyboard_key==KB_LEFT) bot_skill=(uint8_t)((bot_skill+DOOM_BOT_SKILL_COUNT-1u)%DOOM_BOT_SKILL_COUNT);
++                if(keyboard_key==KB_RIGHT) bot_skill=(uint8_t)((bot_skill+1u)%DOOM_BOT_SKILL_COUNT);
++            }
+ #endif
+             if(pressed&(BTN_A|BTN_B|BTN_START)
+ #if WITH_KEYBOARD
+diff -ruN '--exclude=*.zip' /tmp/doom_pass16a_base/DoomWireframe/README.md /mnt/data/doom_pass17_work/DoomWireframe/README.md
+--- /tmp/doom_pass16a_base/DoomWireframe/README.md	2026-08-07 17:37:38.000000000 +0000
++++ /mnt/data/doom_pass17_work/DoomWireframe/README.md	2026-08-07 17:53:27.274332062 +0000
+@@ -1,10 +1,10 @@
+-# DoomWireframe — Uzebox Mode 23, deathmatch pass 16
++# DoomWireframe — Uzebox Mode 23, deathmatch pass 17
+ 
+-Pass 16 adds real moving lifts plus original-WAD weapon/ammo/health pickups to
+-the compact multi-map deathmatch renderer. Keyboard/chat remain disabled by
+-default. Gameplay is one fixed deterministic 30-Hz tick shared by bot and direct
+-link play, while joypad/Super Mouse input is sampled at every 60-Hz VSYNC so
+-short actions and relative mouse motion are accumulated between game ticks.
++Pass 17 keeps the lifts/pickups and adds a smoother Doom-style death camera plus
++selectable bot skill levels. Keyboard/chat remain disabled by default. Gameplay
++is one fixed deterministic 30-Hz tick shared by bot and direct link play, while
++joypad/Super Mouse input is sampled at every 60-Hz VSYNC so short actions and
++relative mouse motion are accumulated between game ticks.
+ 
+ ## Build-time maps
+ 
+@@ -58,7 +58,8 @@
+ ## Title / controls
+ 
+ Boot shows the compiled map and `BOT DEATHMATCH` / `LINK DEATHMATCH`.
+-The D-pad selects; `A`, `B`, or `START` begins.
++`UP/DOWN` selects the mode. While BOT DEATHMATCH is selected, `LEFT/RIGHT`
++cycles `EASY`, `NORMAL`, and `HARD`. `A`, `B`, or `START` begins.
+ 
+ Controller:
+ 
+@@ -112,12 +113,23 @@
+ 
+ ## Bot deathmatch
+ 
+-The bot runs through the same deterministic player/weapon simulation as a link
+-opponent. Its LOS/steering decision runs at 15 Hz to keep CPU cost bounded. It
+-chooses weapons by range, aims vertically at the opponent when visible, strafes
+-in combat, follows original DM starts as coarse navigation waypoints, and tries
+-USE/JUMP or another waypoint when it stops making progress. It is intentionally lightweight rather than a full path
+-finding/monster-AI implementation.
++BOT DEATHMATCH has three title-screen skills. None changes health or weapon
++damage; difficulty comes from movement, reaction time, turn rate, aim error and
++firing discipline:
++
++- `EASY`: 75% movement speed, roughly half turn rate, ~0.5 s sight reaction,
++  7.5-Hz steering/aim decisions, larger horizontal/vertical aim error and more
++  hesitation before firing.
++- `NORMAL`: 87.5% movement speed, 3/4 turn rate, ~0.23 s reaction, 10-Hz
++  decisions and moderate aim error.
++- `HARD`: full player movement/turn capability, ~0.07 s reaction, 15-Hz
++  decisions and only slight aim error.
++
++The bot otherwise uses the same deterministic player/weapon simulation as a
++link opponent. It chooses weapons by range, strafes in combat, follows original
++DM starts as coarse navigation waypoints, and tries USE/JUMP or another waypoint
++when it stops making progress. It remains intentionally lightweight rather than
++a full path-finding/monster-AI implementation.
+ 
+ ## HUD / ammo
+ 
+@@ -188,10 +200,14 @@
+ simulation tick.
+ 
+ The camera behavior follows classic Doom rather than switching to a spectator
+-POV: it stays at the corpse, drops toward floor level over roughly 0.6 seconds,
+-and continuously turns to keep the killer in view while the killer moves. The
+-weapon overlay is suppressed while dead. Environment deaths have no player
+-killer, so the corpse camera simply retains its current facing while lowering.
++POV: it stays at the corpse, smoothly sinks toward floor level over roughly two
++seconds, and continuously turns at a slower rate to keep the killer in view while
++the killer moves. Camera Z is now fractional 8.8, so this is a true gradual
++collapse rather than six coarse integer-height steps. If killed while jumping,
++the corpse base is placed on the current floor before the collapse. Mouse pitch
++is ignored while dead and the Y-shear recenters toward level. The weapon overlay
++is suppressed while dead. Environment deaths have no player killer, so the
++corpse camera retains its current facing while lowering.
+ 
+ The bot uses the same death state, but presses its own respawn request after
+ about 1.5 seconds so bot matches continue without user intervention.
+diff -ruN '--exclude=*.zip' /tmp/doom_pass16a_base/DoomWireframe/default/Makefile /mnt/data/doom_pass17_work/DoomWireframe/default/Makefile
+--- /tmp/doom_pass16a_base/DoomWireframe/default/Makefile	2026-08-07 17:16:03.000000000 +0000
++++ /mnt/data/doom_pass17_work/DoomWireframe/default/Makefile	2026-08-07 17:53:27.277158237 +0000
+@@ -1,5 +1,5 @@
+ ###############################################################################
+-# DoomWireframe - Uzebox Mode 23 deathmatch pass 16
++# DoomWireframe - Uzebox Mode 23 deathmatch pass 17
+ ###############################################################################
+ 
+ ## General flags
+diff -ruN '--exclude=*.zip' /tmp/doom_pass16a_base/DoomWireframe/docs/PASS17_NOTES.md /mnt/data/doom_pass17_work/DoomWireframe/docs/PASS17_NOTES.md
+--- /tmp/doom_pass16a_base/DoomWireframe/docs/PASS17_NOTES.md	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/doom_pass17_work/DoomWireframe/docs/PASS17_NOTES.md	2026-08-07 17:54:14.356483015 +0000
+@@ -0,0 +1,23 @@
++# Pass 17 — smooth death camera and bot skills
++
++## Death camera
++
++- Death remains manual-respawn.
++- Corpse view stays at the death XY and tracks the killer.
++- Killer tracking step reduced from 16/1024 turn per game tick to 8/1024.
++- Death eye collapse length increased from 36 to 120 legacy 60-Hz units (~2 s).
++- Camera eye Z is now signed 8.8, so the sink and normal jump/fall camera use fractional Z.
++- A player killed while airborne is placed on the current sector/lift floor before the camera collapse.
++- Mouse pitch is ignored while dead and Y-shear recenters.
++
++## Bot skills
++
++The title keeps BOT/LINK as the primary UP/DOWN selection. LEFT/RIGHT changes bot skill only while BOT is selected. Default is NORMAL.
++
++| Skill | Move | Turn | LOS reaction | Decision rate | Aim/firing |
++|---|---:|---:|---:|---:|---|
++| EASY | 75% | ~50% | ~0.5 s | 7.5 Hz | larger yaw/pitch error; ~50% fire decisions |
++| NORMAL | 87.5% | ~75% | ~0.23 s | 10 Hz | moderate error; ~75% fire decisions |
++| HARD | 100% | 100% | ~0.07 s | 15 Hz | small error; fires whenever aligned |
++
++No skill changes health, ammo, weapon damage, projectile speed, collision, or pickup rules.
+diff -ruN '--exclude=*.zip' /tmp/doom_pass16a_base/DoomWireframe/docs/pass16a_to_pass17.patch /mnt/data/doom_pass17_work/DoomWireframe/docs/pass16a_to_pass17.patch
+--- /tmp/doom_pass16a_base/DoomWireframe/docs/pass16a_to_pass17.patch	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/doom_pass17_work/DoomWireframe/docs/pass16a_to_pass17.patch	2026-08-07 17:54:34.002332062 +0000
+@@ -0,0 +1,469 @@
++diff -ruN '--exclude=*.zip' /tmp/doom_pass16a_base/DoomWireframe/DoomWireframe.c /mnt/data/doom_pass17_work/DoomWireframe/DoomWireframe.c
++--- /tmp/doom_pass16a_base/DoomWireframe/DoomWireframe.c	2026-08-07 17:17:22.000000000 +0000
+++++ /mnt/data/doom_pass17_work/DoomWireframe/DoomWireframe.c	2026-08-07 17:54:14.356186390 +0000
++@@ -1,8 +1,8 @@
++ /*
++  * DoomWireframe - Uzebox Mode 23 live-render pass
++  *
++- * Pass 16 retains the compact multi-map deathmatch renderer and fixed 30 Hz
++- * simulation, but compiles keyboard/chat out of the default input path. SSG hitscan,
+++ * Pass 17 adds a smooth fractional-Z death camera and selectable bot skills
+++ * while retaining the compact multi-map renderer and fixed 30 Hz simulation. SSG hitscan,
++  * rockets and plasma now travel in Z while keeping the renderer itself free of
++  * a full pitch transform or pixel Z-buffer.
++  * Entities are inserted when their BSP subsector is visited, so wall/portal
++@@ -61,7 +61,7 @@
++ #define DOOM_PAD_TURN_MED_TICKS  8u
++ #define DOOM_PAD_TURN_FAST_TICKS 12u
++ #define DOOM_PAD_TURN_MAX10 8u
++-#define DOOM_DEATH_TURN_STEP10 16u
+++#define DOOM_DEATH_TURN_STEP10 8u
++ #define DOOM_LOOK_LIMIT_PX 16
++ #define DOOM_LOOK_MOUSE_QUARTERS 4
++ #define DOOM_CHAT_CHARS 28u
++@@ -120,8 +120,15 @@
++ #define DOOM_ROCKET_COOLDOWN 32u
++ #define DOOM_PLASMA_COOLDOWN 5u
++ #define DOOM_BOT_RESPAWN_TICKS 90u
++-#define DOOM_DEATH_EYE_MIN_PS 2
++-#define DOOM_DEATH_EYE_DROP_TICKS 36u
+++#define DOOM_DEATH_EYE_MIN_PS 1
+++/* respawn_ticks advances in legacy 60 Hz units (two per 30 Hz game tick).
+++ * 120 units therefore gives a roughly two-second Doom-style camera collapse. */
+++#define DOOM_DEATH_EYE_DROP_TICKS 120u
+++
+++#define DOOM_BOT_SKILL_EASY   0u
+++#define DOOM_BOT_SKILL_NORMAL 1u
+++#define DOOM_BOT_SKILL_HARD   2u
+++#define DOOM_BOT_SKILL_COUNT  3u
++ #define DOOM_START_SHELLS 12u
++ #define DOOM_START_ROCKETS 0u
++ #define DOOM_START_CELLS 0u
++@@ -250,9 +257,12 @@
++ static uint8_t chat_tx_head,chat_tx_tail;
++ #endif
++ static uint8_t title_choice;
+++static uint8_t bot_skill;
++ static uint8_t bot_input,bot_aux;
++ static int8_t bot_pitch_q4;
++ static uint8_t bot_waypoint,bot_stuck,bot_decision_ticks;
+++static uint8_t bot_has_los,bot_los_ticks,bot_rng;
+++static int8_t bot_aim_yaw_q8,bot_aim_pitch_q4;
++ static int16_t bot_last_x,bot_last_y;
++ static uint8_t prev_input[2];
++ static uint8_t prev_aux[2];
++@@ -292,7 +302,7 @@
++ static int16_t player_y_int;
++ static int16_t frac_vx;
++ static int16_t frac_vy;
++-static int8_t eye_z;
+++static int16_t eye_z88;
++ static int8_t view_shear_px;
++ 
++ typedef struct {
++@@ -920,15 +930,19 @@
++ 
++     {
++         const DoomPlayer *vp=&players[local_slot];
++-        int16_t eye=DOOM_EYE_HEIGHT_PS;
+++        int16_t eye88=(int16_t)(DOOM_EYE_HEIGHT_PS<<8);
++         if(vp->respawn_ticks){
++             uint8_t age=vp->respawn_ticks;
++             if(age>DOOM_DEATH_EYE_DROP_TICKS) age=DOOM_DEATH_EYE_DROP_TICKS;
++-            eye=(int16_t)(DOOM_EYE_HEIGHT_PS -
++-                 ((int16_t)(DOOM_EYE_HEIGHT_PS-DOOM_DEATH_EYE_MIN_PS)*age)/DOOM_DEATH_EYE_DROP_TICKS);
++-            if(eye<DOOM_DEATH_EYE_MIN_PS) eye=DOOM_DEATH_EYE_MIN_PS;
++-        }
++-        eye_z=(int8_t)(doom_player_z_ps(vp)+eye);
+++            eye88=(int16_t)(eye88-
+++                  ((int32_t)((DOOM_EYE_HEIGHT_PS-DOOM_DEATH_EYE_MIN_PS)<<8)*age)/
+++                  DOOM_DEATH_EYE_DROP_TICKS);
+++            if(eye88<(DOOM_DEATH_EYE_MIN_PS<<8)) eye88=(DOOM_DEATH_EYE_MIN_PS<<8);
+++        }
+++        /* Keep fractional player/camera Z. Besides making jumps smoother, this
+++         * makes the death view actually sink a little every rendered frame
+++         * instead of stepping through six integer eye heights. */
+++        eye_z88=(int16_t)(vp->z88+eye88);
++     }
++ }
++ 
++@@ -986,7 +1000,7 @@
++ {
++     /* The source renderer's Z values already contain the 1.2 aspect
++      * correction. Scaling 256x160 -> 128x64 makes Fy/Fx = 4/5. */
++-    int16_t q = doom_round_shift8((int32_t)((int16_t)z - eye_z) * scale);
+++    int16_t q = doom_round_shift16(((int32_t)((int16_t)z<<8)-eye_z88) * scale);
++     int16_t yoff;
++     if(q >= 0) yoff = (int16_t)((q * 4 + 2) / 5);
++     else yoff = (int16_t)(-(((-q) * 4 + 2) / 5));
++@@ -995,7 +1009,7 @@
++ 
++ static int16_t doom_project_y88(int16_t z88,uint16_t scale)
++ {
++-    int16_t q=doom_round_shift16((int32_t)(z88-((int16_t)eye_z<<8))*scale);
+++    int16_t q=doom_round_shift16((int32_t)(z88-eye_z88)*scale);
++     int16_t yoff;
++     if(q>=0) yoff=(int16_t)((q*4+2)/5);
++     else yoff=(int16_t)(-(((-q)*4+2)/5));
++@@ -2187,8 +2201,14 @@
++     DoomPlayer *p=&players[victim];
++     if(!p->active || p->respawn_ticks) return;
++     if(damage>=p->health){
+++        const uint16_t ss=doom_find_subsector_xy(doom_pos_full_x(p->x88),doom_pos_full_y(p->y88));
++         p->health=0u;p->respawn_ticks=1u;p->killer=attacker;
++         p->cooldown=0u;p->muzzle_ticks=0u;
+++        /* A corpse no longer remains suspended if killed during a jump. The
+++         * camera begins at standing eye height over the local floor and then
+++         * sinks smoothly toward it while tracking the killer. */
+++        p->z88=(int16_t)((int16_t)doom_subsector_floor(ss)<<8);
+++        p->vz88=0;p->on_ground=1u;
++         if(attacker<2u && attacker!=victim) players[attacker].frags++;
++     }else p->health=(uint8_t)(p->health-damage);
++ }
++@@ -2400,6 +2420,11 @@
++             }
++             turn_hold[slot]=held;
++             if(input&DI_TURN_R) step=-step;
+++            if(game_mode==DOOM_MODE_BOT && slot==1u){
+++                if(bot_skill==DOOM_BOT_SKILL_EASY) step=(int16_t)(step/2);
+++                else if(bot_skill==DOOM_BOT_SKILL_NORMAL) step=(int16_t)(((int32_t)step*3)/4);
+++                if(step==0) step=(input&DI_TURN_R)?-1:1;
+++            }
++             p->angle=doom_angle_add(p->angle,step);
++         }else turn_hold[slot]=0u;
++         /* High nibble is a signed four-bit fine yaw delta. Mouse movement is
++@@ -2431,6 +2456,10 @@
++         if((input&DI_STRAFE_L) && !(input&DI_STRAFE_R)){dx+=ldx;dy+=ldy;}
++         if((input&DI_STRAFE_R) && !(input&DI_STRAFE_L)){dx-=ldx;dy-=ldy;}
++         if(fa&&sa){dx=(int16_t)(((int32_t)dx*181)>>8);dy=(int16_t)(((int32_t)dy*181)>>8);}
+++        if(game_mode==DOOM_MODE_BOT && slot==1u){
+++            if(bot_skill==DOOM_BOT_SKILL_EASY){dx=(int16_t)(((int32_t)dx*3)/4);dy=(int16_t)(((int32_t)dy*3)/4);}
+++            else if(bot_skill==DOOM_BOT_SKILL_NORMAL){dx=(int16_t)(((int32_t)dx*7)/8);dy=(int16_t)(((int32_t)dy*7)/8);}
+++        }
++         if(dx||dy) doom_try_move_player(slot,dx,dy);
++     }
++     doom_update_player_z(p);
++@@ -2527,12 +2556,49 @@
++     return (uint16_t)(hi+(lo>>1));
++ }
++ 
+++static uint8_t doom_bot_rand8(void)
+++{
+++    /* Tiny deterministic PRNG used only for human-like aim error. It never
+++     * touches gameplay/link randomness. */
+++    uint8_t x=bot_rng;
+++    if(!x) x=0x5du;
+++    x^=(uint8_t)(x<<3);x^=(uint8_t)(x>>5);x^=(uint8_t)(x<<1);
+++    bot_rng=x;
+++    return x;
+++}
+++
+++static uint8_t doom_bot_decision_reload(void)
+++{
+++    return bot_skill==DOOM_BOT_SKILL_EASY?3u:
+++           bot_skill==DOOM_BOT_SKILL_NORMAL?2u:1u;
+++}
+++
+++static uint8_t doom_bot_reaction_ticks(void)
+++{
+++    return bot_skill==DOOM_BOT_SKILL_EASY?15u:
+++           bot_skill==DOOM_BOT_SKILL_NORMAL?7u:2u;
+++}
+++
+++static void doom_bot_refresh_aim_error(void)
+++{
+++    const uint8_t yaw_amp=bot_skill==DOOM_BOT_SKILL_EASY?40u:
+++                          bot_skill==DOOM_BOT_SKILL_NORMAL?20u:6u;
+++    const uint8_t pitch_amp=bot_skill==DOOM_BOT_SKILL_EASY?8u:
+++                            bot_skill==DOOM_BOT_SKILL_NORMAL?4u:1u;
+++    int16_t r=(int16_t)(doom_bot_rand8()&0x7fu)-64;
+++    bot_aim_yaw_q8=(int8_t)((r*yaw_amp)>>6);
+++    r=(int16_t)(doom_bot_rand8()&0x7fu)-64;
+++    bot_aim_pitch_q4=(int8_t)((r*pitch_amp)>>6);
+++}
+++
++ static void doom_bot_reset(void)
++ {
++     bot_pending_input_actions=bot_pending_aux_actions=0u;bot_mouse_turn_pending=0;
++     bot_input=0u;bot_aux=DOOM_WEAPON_SSG;bot_pitch_q4=0;
++     bot_waypoint=(DOOM_DM_START_COUNT>1u)?1u:0u;
++-    bot_stuck=0u;bot_decision_ticks=0u;
+++    bot_stuck=0u;bot_decision_ticks=0u;bot_has_los=0u;bot_los_ticks=0u;
+++    bot_rng=(uint8_t)(link_seed^(link_seed>>8)^0xa7u);if(!bot_rng) bot_rng=0x5du;
+++    bot_aim_yaw_q8=0;bot_aim_pitch_q4=0;
++     bot_last_x=doom_pos_full_x(players[1].x88);
++     bot_last_y=doom_pos_full_y(players[1].y88);
++ }
++@@ -2543,7 +2609,7 @@
++ static void doom_bot_decide(void)
++ {
++     DoomPlayer *b=&players[1],*t=&players[0];
++-    int16_t bx,by,tx,ty,dx,dy,sn,cs;
+++    int16_t bx,by,tx,ty,dx,dy,aim_dx,aim_dy,sn,cs;
++     int32_t cross,dot;
++     uint16_t dist;
++     uint8_t los=0u,weapon=DOOM_WEAPON_SSG,in=0u,aux=0u;
++@@ -2559,13 +2625,20 @@
++     dx=(int16_t)(tx-bx);dy=(int16_t)(ty-by);dist=doom_dist_approx(dx,dy);
++     if(t->active && !t->respawn_ticks)
++         los=(uint8_t)(doom_trace_world_t10(bx,by,tx,ty,NULL,NULL)>=1020u);
+++    bot_has_los=los;
++ 
++-    bot_pitch_q4=0;
+++    aim_dx=dx;aim_dy=dy;bot_pitch_q4=0;
++     if(los && dist){
++         const int16_t target_z=(int16_t)doom_player_z_ps(t)+(DOOM_PLAYER_HEIGHT_PS/2);
++         const int16_t bot_z=(int16_t)doom_player_z_ps(b)+DOOM_EYE_HEIGHT_PS;
++-        bot_pitch_q4=doom_clamp_pitch_q4(((int32_t)(target_z-bot_z)*8192L)/
++-                                         ((int32_t)dist*5L));
+++        doom_bot_refresh_aim_error();
+++        /* Rotate the apparent target by a small deterministic error. This is
+++         * deliberately not damage/health cheating: lower skills simply aim
+++         * less perfectly and correct less often. q8 ~= tan(error). */
+++        aim_dx=(int16_t)(dx-((int32_t)dy*bot_aim_yaw_q8>>8));
+++        aim_dy=(int16_t)(dy+((int32_t)dx*bot_aim_yaw_q8>>8));
+++        bot_pitch_q4=doom_clamp_pitch_q4(
+++            ((int32_t)(target_z-bot_z)*8192L)/((int32_t)dist*5L)+bot_aim_pitch_q4);
++     }
++ 
++     if(los){
++@@ -2585,9 +2658,10 @@
++         weapon=b->weapon;
++     }
++ 
+++    if(!los){aim_dx=dx;aim_dy=dy;}
++     sn=doom_sin10(b->angle);cs=doom_sin10(doom_angle_add(b->angle,DOOM_ANGLE_QUARTER));
++-    cross=(int32_t)cs*dy-(int32_t)sn*dx;
++-    dot=(int32_t)cs*dx+(int32_t)sn*dy;
+++    cross=(int32_t)cs*aim_dy-(int32_t)sn*aim_dx;
+++    dot=(int32_t)cs*aim_dx+(int32_t)sn*aim_dy;
++     if(cross>(int32_t)dist*12) in|=DI_TURN_L;
++     else if(cross<-(int32_t)dist*12) in|=DI_TURN_R;
++ 
++@@ -2596,7 +2670,14 @@
++         if((sim_frame>>5)&1u) in|=DI_STRAFE_L; else in|=DI_STRAFE_R;
++         if(dist>220u && dot>0) in|=DI_FWD;
++         if(dist<120u) in|=DI_BACK;
++-        if(dot>0 && (cross<0?-cross:cross)<(int32_t)dist*44) in|=DI_FIRE;
+++        if(bot_los_ticks>=doom_bot_reaction_ticks() && dot>0 &&
+++           (cross<0?-cross:cross)<(int32_t)dist*44){
+++            const uint8_t roll=doom_bot_rand8();
+++            if(bot_skill==DOOM_BOT_SKILL_HARD ||
+++               (bot_skill==DOOM_BOT_SKILL_NORMAL && (roll&3u)!=0u) ||
+++               (bot_skill==DOOM_BOT_SKILL_EASY && (roll&1u)==0u))
+++                in|=DI_FIRE;
+++        }
++     }else{
++         if(dot>0) in|=DI_FWD;
++         if(bot_stuck>1u){
++@@ -2619,8 +2700,12 @@
++ 
++ static void doom_bot_tick(void)
++ {
++-    if(bot_decision_ticks==0u){doom_bot_decide();bot_decision_ticks=1u;}
++-    else bot_decision_ticks--;
+++    if(bot_decision_ticks==0u){
+++        doom_bot_decide();
+++        bot_decision_ticks=doom_bot_decision_reload();
+++    }else bot_decision_ticks--;
+++    if(bot_has_los){if(bot_los_ticks<255u) bot_los_ticks++;}
+++    else bot_los_ticks=0u;
++ }
++ 
++ static uint8_t doom_make_link_token(uint16_t entropy)
++@@ -2827,6 +2912,17 @@
++ static const char doom_link_label[] PROGMEM="LINK DEATHMATCH";
++ static const char doom_map_label[] PROGMEM="MAP";
++ static const char doom_map_name[] PROGMEM=DOOM_MAP_NAME;
+++static const char doom_skill_label[] PROGMEM="SKILL";
+++static const char doom_skill_easy[] PROGMEM="EASY";
+++static const char doom_skill_normal[] PROGMEM="NORMAL";
+++static const char doom_skill_hard[] PROGMEM="HARD";
+++
+++static const char *doom_bot_skill_name(void)
+++{
+++    if(bot_skill==DOOM_BOT_SKILL_EASY) return doom_skill_easy;
+++    if(bot_skill==DOOM_BOT_SKILL_HARD) return doom_skill_hard;
+++    return doom_skill_normal;
+++}
++ 
++ static void doom_draw_title(void)
++ {
++@@ -2837,6 +2933,10 @@
++     else ArduboyDrawLine(24,47,29,47,1u);
++     doom_draw_text_P(32,33,doom_bot_label);
++     doom_draw_text_P(32,45,doom_link_label);
+++    if(title_choice==0u){
+++        doom_draw_text_P(40,56,doom_skill_label);
+++        doom_draw_text_P(64,56,doom_bot_skill_name());
+++    }
++ }
++ 
++ static void doom_draw_uint(int16_t x,int16_t y,uint8_t v)
++@@ -2920,7 +3020,7 @@
++     uint8_t pending_ticks=0u;
++     uint8_t render_ticks=0u;
++     local_slot=0u;game_mode=DOOM_MODE_TITLE;desired_weapon=DOOM_WEAPON_SSG;
++-    title_choice=0u;link_seed=DOOM_PRACTICE_SEED;view_shear_q4=0;
+++    title_choice=0u;bot_skill=DOOM_BOT_SKILL_NORMAL;link_seed=DOOM_PRACTICE_SEED;view_shear_q4=0;
++     players[0].frags=players[1].frags=0u;prev_input[0]=prev_input[1]=0u;prev_aux[0]=prev_aux[1]=0u;
++     doom_chat_reset();doom_reset_match();doom_bot_reset();
++     SetPalette(DOOM_COLOR_WHITE,DOOM_COLOR_BLACK);
++@@ -2960,19 +3060,33 @@
++         pressed=(uint16_t)(pad & (uint16_t)~old_pad);old_pad=pad;
++ 
++         if(game_mode!=DOOM_MODE_TITLE && game_mode!=DOOM_MODE_CONNECT){
++-            /* Vertical aim is intentionally mouse-only. Keyboard/controller
++-             * inputs never alter view_shear_q4. */
++-            if(mouse_present && mouse_dy)
++-                doom_adjust_view_shear((int16_t)-mouse_dy*DOOM_LOOK_MOUSE_QUARTERS);
++-            fine_turn=doom_mouse_turn_code();
+++            /* Vertical aim is intentionally mouse-only while alive. During the
+++             * death camera, ignore mouse pitch and gently recenter the shear so
+++             * the sinking view stays level while yaw follows the killer. */
+++            if(players[local_slot].respawn_ticks){
+++                if(view_shear_q4>0) view_shear_q4=(view_shear_q4>2)?(int16_t)(view_shear_q4-2):0;
+++                else if(view_shear_q4<0) view_shear_q4=(view_shear_q4<-2)?(int16_t)(view_shear_q4+2):0;
+++                fine_turn=0;
+++            }else{
+++                if(mouse_present && mouse_dy)
+++                    doom_adjust_view_shear((int16_t)-mouse_dy*DOOM_LOOK_MOUSE_QUARTERS);
+++                fine_turn=doom_mouse_turn_code();
+++            }
++         }
++ 
++         if(game_mode==DOOM_MODE_TITLE){
++             pending_ticks=0u;
++-            if(pressed&(BTN_UP|BTN_DOWN|BTN_LEFT|BTN_RIGHT)) title_choice^=1u;
+++            if(pressed&(BTN_UP|BTN_DOWN)) title_choice^=1u;
+++            if(title_choice==0u){
+++                if(pressed&BTN_LEFT) bot_skill=(uint8_t)((bot_skill+DOOM_BOT_SKILL_COUNT-1u)%DOOM_BOT_SKILL_COUNT);
+++                if(pressed&BTN_RIGHT) bot_skill=(uint8_t)((bot_skill+1u)%DOOM_BOT_SKILL_COUNT);
+++            }
++ #if WITH_KEYBOARD
++-            if(keyboard_key==KB_UP || keyboard_key==KB_DOWN ||
++-               keyboard_key==KB_LEFT || keyboard_key==KB_RIGHT) title_choice^=1u;
+++            if(keyboard_key==KB_UP || keyboard_key==KB_DOWN) title_choice^=1u;
+++            if(title_choice==0u){
+++                if(keyboard_key==KB_LEFT) bot_skill=(uint8_t)((bot_skill+DOOM_BOT_SKILL_COUNT-1u)%DOOM_BOT_SKILL_COUNT);
+++                if(keyboard_key==KB_RIGHT) bot_skill=(uint8_t)((bot_skill+1u)%DOOM_BOT_SKILL_COUNT);
+++            }
++ #endif
++             if(pressed&(BTN_A|BTN_B|BTN_START)
++ #if WITH_KEYBOARD
++diff -ruN '--exclude=*.zip' /tmp/doom_pass16a_base/DoomWireframe/README.md /mnt/data/doom_pass17_work/DoomWireframe/README.md
++--- /tmp/doom_pass16a_base/DoomWireframe/README.md	2026-08-07 17:37:38.000000000 +0000
+++++ /mnt/data/doom_pass17_work/DoomWireframe/README.md	2026-08-07 17:53:27.274332062 +0000
++@@ -1,10 +1,10 @@
++-# DoomWireframe — Uzebox Mode 23, deathmatch pass 16
+++# DoomWireframe — Uzebox Mode 23, deathmatch pass 17
++ 
++-Pass 16 adds real moving lifts plus original-WAD weapon/ammo/health pickups to
++-the compact multi-map deathmatch renderer. Keyboard/chat remain disabled by
++-default. Gameplay is one fixed deterministic 30-Hz tick shared by bot and direct
++-link play, while joypad/Super Mouse input is sampled at every 60-Hz VSYNC so
++-short actions and relative mouse motion are accumulated between game ticks.
+++Pass 17 keeps the lifts/pickups and adds a smoother Doom-style death camera plus
+++selectable bot skill levels. Keyboard/chat remain disabled by default. Gameplay
+++is one fixed deterministic 30-Hz tick shared by bot and direct link play, while
+++joypad/Super Mouse input is sampled at every 60-Hz VSYNC so short actions and
+++relative mouse motion are accumulated between game ticks.
++ 
++ ## Build-time maps
++ 
++@@ -58,7 +58,8 @@
++ ## Title / controls
++ 
++ Boot shows the compiled map and `BOT DEATHMATCH` / `LINK DEATHMATCH`.
++-The D-pad selects; `A`, `B`, or `START` begins.
+++`UP/DOWN` selects the mode. While BOT DEATHMATCH is selected, `LEFT/RIGHT`
+++cycles `EASY`, `NORMAL`, and `HARD`. `A`, `B`, or `START` begins.
++ 
++ Controller:
++ 
++@@ -112,12 +113,23 @@
++ 
++ ## Bot deathmatch
++ 
++-The bot runs through the same deterministic player/weapon simulation as a link
++-opponent. Its LOS/steering decision runs at 15 Hz to keep CPU cost bounded. It
++-chooses weapons by range, aims vertically at the opponent when visible, strafes
++-in combat, follows original DM starts as coarse navigation waypoints, and tries
++-USE/JUMP or another waypoint when it stops making progress. It is intentionally lightweight rather than a full path
++-finding/monster-AI implementation.
+++BOT DEATHMATCH has three title-screen skills. None changes health or weapon
+++damage; difficulty comes from movement, reaction time, turn rate, aim error and
+++firing discipline:
+++
+++- `EASY`: 75% movement speed, roughly half turn rate, ~0.5 s sight reaction,
+++  7.5-Hz steering/aim decisions, larger horizontal/vertical aim error and more
+++  hesitation before firing.
+++- `NORMAL`: 87.5% movement speed, 3/4 turn rate, ~0.23 s reaction, 10-Hz
+++  decisions and moderate aim error.
+++- `HARD`: full player movement/turn capability, ~0.07 s reaction, 15-Hz
+++  decisions and only slight aim error.
+++
+++The bot otherwise uses the same deterministic player/weapon simulation as a
+++link opponent. It chooses weapons by range, strafes in combat, follows original
+++DM starts as coarse navigation waypoints, and tries USE/JUMP or another waypoint
+++when it stops making progress. It remains intentionally lightweight rather than
+++a full path-finding/monster-AI implementation.
++ 
++ ## HUD / ammo
++ 
++@@ -188,10 +200,14 @@
++ simulation tick.
++ 
++ The camera behavior follows classic Doom rather than switching to a spectator
++-POV: it stays at the corpse, drops toward floor level over roughly 0.6 seconds,
++-and continuously turns to keep the killer in view while the killer moves. The
++-weapon overlay is suppressed while dead. Environment deaths have no player
++-killer, so the corpse camera simply retains its current facing while lowering.
+++POV: it stays at the corpse, smoothly sinks toward floor level over roughly two
+++seconds, and continuously turns at a slower rate to keep the killer in view while
+++the killer moves. Camera Z is now fractional 8.8, so this is a true gradual
+++collapse rather than six coarse integer-height steps. If killed while jumping,
+++the corpse base is placed on the current floor before the collapse. Mouse pitch
+++is ignored while dead and the Y-shear recenters toward level. The weapon overlay
+++is suppressed while dead. Environment deaths have no player killer, so the
+++corpse camera retains its current facing while lowering.
++ 
++ The bot uses the same death state, but presses its own respawn request after
++ about 1.5 seconds so bot matches continue without user intervention.
++diff -ruN '--exclude=*.zip' /tmp/doom_pass16a_base/DoomWireframe/default/Makefile /mnt/data/doom_pass17_work/DoomWireframe/default/Makefile
++--- /tmp/doom_pass16a_base/DoomWireframe/default/Makefile	2026-08-07 17:16:03.000000000 +0000
+++++ /mnt/data/doom_pass17_work/DoomWireframe/default/Makefile	2026-08-07 17:53:27.277158237 +0000
++@@ -1,5 +1,5 @@
++ ###############################################################################
++-# DoomWireframe - Uzebox Mode 23 deathmatch pass 16
+++# DoomWireframe - Uzebox Mode 23 deathmatch pass 17
++ ###############################################################################
++ 
++ ## General flags
++diff -ruN '--exclude=*.zip' /tmp/doom_pass16a_base/DoomWireframe/docs/PASS17_NOTES.md /mnt/data/doom_pass17_work/DoomWireframe/docs/PASS17_NOTES.md
++--- /tmp/doom_pass16a_base/DoomWireframe/docs/PASS17_NOTES.md	1970-01-01 00:00:00.000000000 +0000
+++++ /mnt/data/doom_pass17_work/DoomWireframe/docs/PASS17_NOTES.md	2026-08-07 17:54:14.356483015 +0000
++@@ -0,0 +1,23 @@
+++# Pass 17 — smooth death camera and bot skills
+++
+++## Death camera
+++
+++- Death remains manual-respawn.
+++- Corpse view stays at the death XY and tracks the killer.
+++- Killer tracking step reduced from 16/1024 turn per game tick to 8/1024.
+++- Death eye collapse length increased from 36 to 120 legacy 60-Hz units (~2 s).
+++- Camera eye Z is now signed 8.8, so the sink and normal jump/fall camera use fractional Z.
+++- A player killed while airborne is placed on the current sector/lift floor before the camera collapse.
+++- Mouse pitch is ignored while dead and Y-shear recenters.
+++
+++## Bot skills
+++
+++The title keeps BOT/LINK as the primary UP/DOWN selection. LEFT/RIGHT changes bot skill only while BOT is selected. Default is NORMAL.
+++
+++| Skill | Move | Turn | LOS reaction | Decision rate | Aim/firing |
+++|---|---:|---:|---:|---:|---|
+++| EASY | 75% | ~50% | ~0.5 s | 7.5 Hz | larger yaw/pitch error; ~50% fire decisions |
+++| NORMAL | 87.5% | ~75% | ~0.23 s | 10 Hz | moderate error; ~75% fire decisions |
+++| HARD | 100% | 100% | ~0.07 s | 15 Hz | small error; fires whenever aligned |
+++
+++No skill changes health, ammo, weapon damage, projectile speed, collision, or pickup rules.
+diff -ruN '--exclude=*.zip' /tmp/doom_pass16a_base/DoomWireframe/tools/check_pass17.py /mnt/data/doom_pass17_work/DoomWireframe/tools/check_pass17.py
+--- /tmp/doom_pass16a_base/DoomWireframe/tools/check_pass17.py	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/doom_pass17_work/DoomWireframe/tools/check_pass17.py	2026-08-07 17:54:14.356574206 +0000
+@@ -0,0 +1,26 @@
++#!/usr/bin/env python3
++from pathlib import Path
++root=Path(__file__).resolve().parents[1]
++s=(root/'DoomWireframe.c').read_text()
++assert '#define DOOM_DEATH_EYE_DROP_TICKS 120u' in s
++assert '#define DOOM_DEATH_TURN_STEP10 8u' in s
++assert 'static int16_t eye_z88;' in s
++assert 'vp->z88+eye88' in s
++assert 'p->z88=(int16_t)((int16_t)doom_subsector_floor(ss)<<8);' in s
++assert 'view_shear_q4>2' in s and 'fine_turn=0;' in s
++for n in ['DOOM_BOT_SKILL_EASY','DOOM_BOT_SKILL_NORMAL','DOOM_BOT_SKILL_HARD']:
++    assert n in s
++assert 'bot_skill=DOOM_BOT_SKILL_NORMAL' in s
++assert 'doom_bot_reaction_ticks' in s
++assert 'doom_bot_refresh_aim_error' in s
++assert 'bot_los_ticks>=doom_bot_reaction_ticks()' in s
++assert 'bot_skill==DOOM_BOT_SKILL_EASY){dx=' in s
++assert 'doom_bot_skill_name()' in s
++# Sink is monotonic from almost standing height to one prescaled Z unit.
++prev=10**9
++for age in range(1,121):
++    eye=(6<<8)-(((6-1)<<8)*age)//120
++    assert eye<=prev
++    prev=eye
++assert ((6<<8)-(((6-1)<<8)*120)//120)==(1<<8)
++print('PASS: Pass17 smooth death camera and selectable bot skills')

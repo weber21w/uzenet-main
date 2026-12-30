@@ -1,0 +1,11 @@
+Milestone 21
+===========
+
+Changes in this milestone:
+- Reverted the custom mode44 renderer away from the vram pointer experiment.
+- Restored the original mode41 scanline core logic and local vram[] storage, renamed as mode44.
+- UPETem now uses the mode44/video buffer vram[] directly as the emulator screen RAM, so there is still only one screen buffer and no sync copy path.
+- Restored the original mode41 VRAM type/size macros in videoMode44.def.h.
+
+Reason:
+- The vram pointer experiment kept breaking sync. Using the mode's native vram[] preserves exact renderer timing while still letting the emulator write directly into the displayed screen RAM.

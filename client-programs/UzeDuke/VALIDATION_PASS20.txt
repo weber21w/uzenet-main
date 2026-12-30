@@ -1,0 +1,13 @@
+Pass 20 validation
+==================
+
+- Four strict host C syntax builds pass: E1M1, E1M3, MAP01, MAP07.
+- SerialLink/NetworkWorkspace pass -O2 -fstrict-aliasing -Wstrict-aliasing=2 -Werror host syntax checks with AVR register stubs.
+- Pointer-flip static audit verifies two 1024-byte framebuffer bodies, pointer variables, atomic Display swap, pointer-based scanout/drawing, 1343-cycle opening wait, and absence of the old Display copy loop/fixed sBuffer addresses.
+- Shadow-kernel preparation test changes a stock-style `extern u8 sBuffer[VM23_BUFFER_SIZE]` header to `extern u8 *sBuffer` and defines VM23_POINTER_FLIP.
+- E1M1/E1M3/MAP01/MAP07 generated headers regenerate byte-identically from the attached source WADs.
+- Current pickup totals: 29 / 77 / 20 / 51, including chaingun, clips, and ammo boxes.
+- 600-tick four-player local BOT simulation passes on each of the four maps; chaingun pickup/ownership/ammo consumption is exercised in the same harness.
+- Pass13/14/15/19/20 current regression checks pass.
+
+Authoritative avr-gcc link, flash/SRAM size, CUzeBox timing, and real-hardware behavior remain to be tested by the user toolchain.

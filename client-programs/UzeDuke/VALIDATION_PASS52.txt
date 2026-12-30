@@ -1,0 +1,10 @@
+Pass 52 validation:
+- retains Pass 37/38 transform-once + 16-bin renderer hot path
+- exact projected screen-overlap ordering is considered only for pairs where both walls are true inner-loop walls
+- exact refinement runs only after the pair already lands in the same coarse depth bin
+- requires at least two pixels of actual horizontal screen overlap
+- compares perspective-correct inverse depth at the midpoint of the shared projected span
+- shared-corner-only edges fall back to stable Pass 51 midpoint/source ordering
+- no new persistent SRAM arrays are introduced
+- E1L1 generator remains deterministic against user-supplied DUKE3D.GRP
+- strict host compile matrix passes: Duke BOTS=0/1 + six retained Doom targets

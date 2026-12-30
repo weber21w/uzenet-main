@@ -1,0 +1,11 @@
+Milestone 15
+===========
+
+Flash-reduction pass:
+- Omitted the second PET charset from the build for now.
+- UPETem.c now includes only data/pet_charset1.inc.
+- PetGetCharsetImage() now aliases all charset requests to pet_charset1_tiles.
+- Makefile now builds only ../data/pet_charset1.inc as a graphics resource.
+
+This is a temporary simplification to save flash and get the project linking again.
+PET charset switching in the emulator still updates charset_id, but the video side now points both cases at charset 1.

@@ -1,0 +1,983 @@
+diff -ruN '--exclude=__pycache__' /mnt/data/doom_pass14_baseline/DoomWireframe/DoomWireframe.c ./DoomWireframe.c
+--- /mnt/data/doom_pass14_baseline/DoomWireframe/DoomWireframe.c	2026-08-07 16:01:38.000000000 +0000
++++ ./DoomWireframe.c	2026-08-07 16:20:08.097474199 +0000
+@@ -1,8 +1,8 @@
+ /*
+  * DoomWireframe - Uzebox Mode 23 live-render pass
+  *
+- * Pass 11 retains the compact multi-map deathmatch renderer and makes the
+- * inexpensive screen-space Y shear drive weapon pitch as well. SSG hitscan,
++ * Pass 15 retains the compact multi-map deathmatch renderer and fixed 30 Hz
++ * simulation, but compiles keyboard/chat out of the default input path. SSG hitscan,
+  * rockets and plasma now travel in Z while keeping the renderer itself free of
+  * a full pitch transform or pixel Z-buffer.
+  * Entities are inserted when their BSP subsector is visited, so wall/portal
+@@ -14,12 +14,22 @@
+ #include <stdint.h>
+ #include <stddef.h>
+ #include <uzebox.h>
++
++#ifndef WITH_KEYBOARD
++#define WITH_KEYBOARD 0
++#endif
++#if WITH_KEYBOARD
+ #include "keyboard.h"
++#endif
+ 
+ #include "doom_runtime_map.h"
+ #ifndef WITH_LINK_CHAT
+ #define WITH_LINK_CHAT 0
+ #endif
++#if !WITH_KEYBOARD && WITH_LINK_CHAT
++#undef WITH_LINK_CHAT
++#define WITH_LINK_CHAT 0
++#endif
+ #ifndef DOOM_COMPACT_MAP
+ #define DOOM_COMPACT_MAP 0
+ #endif
+@@ -58,8 +68,8 @@
+ #define DOOM_CHAT_TTL 240u
+ 
+ /* Gameplay is deliberately fixed at 30 Hz.  The renderer targets the same
+- * cadence, while the outer loop still polls controllers/mouse/keyboard at
+- * every 60 Hz VSYNC so short taps and relative mouse motion are accumulated.
++ * cadence, while the outer loop still polls the joypad/Super Mouse at every
++ * 60 Hz VSYNC so short taps and relative mouse motion are accumulated.
+  * Expensive frames may be skipped while simulation catches up, but gameplay
+  * time is never defined by the renderer's frame count. */
+ #define DOOM_GAME_VSYNC_TICKS 2u
+@@ -207,7 +217,7 @@
+ static uint8_t desired_weapon;
+ static uint8_t mouse_present;
+ static int8_t mouse_dx,mouse_dy;
+-static uint8_t keyboard_key;
++#if WITH_LINK_CHAT
+ static uint8_t chat_active;
+ static uint8_t chat_local_len,chat_remote_len;
+ static uint8_t chat_remote_ttl;
+@@ -216,6 +226,7 @@
+ static char chat_remote[DOOM_CHAT_CHARS+1u];
+ static uint8_t chat_tx[8];
+ static uint8_t chat_tx_head,chat_tx_tail;
++#endif
+ static uint8_t title_choice;
+ static uint8_t bot_input,bot_aux;
+ static int8_t bot_pitch_q4;
+@@ -277,9 +288,10 @@
+ #endif
+ 
+ /* Port 1 is read locally so a 32-clock Super Mouse report can be captured as
+- * one transaction. Port 2 is reserved for the Uzebox keyboard and is polled
+- * immediately afterward by KeyboardPoll(). The kernel SNES_MOUSE path remains
+- * disabled, preserving the user's extended sign/magnitude protocol. */
++ * one transaction. Keyboard/UzeBus polling is disabled in the default Pass 15
++ * build, so no second input-bus transaction occurs each frame. The kernel
++ * SNES_MOUSE path remains disabled, preserving the extended sign/magnitude
++ * protocol. */
+ static uint16_t doom_poll_controller(void)
+ {
+     uint16_t keys;
+@@ -344,6 +356,7 @@
+     return doom_clamp_turn_code((int16_t)-mouse_dx);
+ }
+ 
++#if WITH_LINK_CHAT
+ static void doom_chat_reset(void)
+ {
+     chat_active=0u;chat_local_len=chat_remote_len=0u;
+@@ -353,16 +366,11 @@
+ 
+ static void doom_chat_queue(uint8_t ch)
+ {
+-#if WITH_LINK_CHAT
+     const uint8_t next=(uint8_t)((chat_tx_head+1u)&7u);
+     if(next==chat_tx_tail) return;
+     chat_tx[chat_tx_head]=ch;chat_tx_head=next;
+-#else
+-    (void)ch;
+-#endif
+ }
+ 
+-#if WITH_LINK_CHAT
+ uint8_t LinkChat_TakeOutgoingByte(void)
+ {
+     uint8_t ch;
+@@ -395,10 +403,6 @@
+         chat_remote_ttl=DOOM_CHAT_TTL;
+     }
+ }
+-#else
+-uint8_t LinkChat_TakeOutgoingByte(void){ return 0u; }
+-void LinkChat_ReceiveByte(uint8_t ch){ (void)ch; }
+-#endif
+ 
+ static uint8_t doom_chat_sanitize(uint8_t key)
+ {
+@@ -408,12 +412,8 @@
+     return '?';
+ }
+ 
+-/* Returns non-zero when the key belongs to chat and must not also trigger a
+- * gameplay/menu command. The 7-bit link slot carries one typed character per
+- * gameplay packet without increasing the Catacombs-derived 8-byte frame. */
+ static uint8_t doom_chat_handle_key(uint8_t key)
+ {
+-#if WITH_LINK_CHAT
+     if(!chat_active){
+         if(game_mode==DOOM_MODE_LINK && (key=='t' || key=='T')){
+             chat_active=1u;chat_local_len=0u;chat_local[0]='\0';
+@@ -440,10 +440,10 @@
+         doom_chat_queue(key);
+     }
+     return 1u;
++}
+ #else
+-    (void)key;return 0u;
++static void doom_chat_reset(void) {}
+ #endif
+-}
+ 
+ static int16_t doom_round_shift8(int32_t v)
+ {
+@@ -2091,7 +2091,9 @@
+     doom_update_doors(2u);
+     doom_update_projectiles();
+     doom_update_puffs();
++#if WITH_LINK_CHAT
+     if(chat_remote_ttl) chat_remote_ttl=(chat_remote_ttl>2u)?(uint8_t)(chat_remote_ttl-2u):0u;
++#endif
+ }
+ 
+ static int8_t doom_clamp_turn_code(int16_t v)
+@@ -2104,14 +2106,26 @@
+ static uint8_t doom_encode_input(uint16_t pad,uint16_t kb)
+ {
+     uint8_t v=0u;
+-    if((pad&BTN_UP) || (kb&DOOM_KB_FWD)) v|=DI_FWD;
+-    if((pad&BTN_DOWN) || (kb&DOOM_KB_BACK)) v|=DI_BACK;
+-    if((pad&BTN_LEFT) || (kb&DOOM_KB_TURN_L)) v|=DI_TURN_L;
+-    if((pad&BTN_RIGHT) || (kb&DOOM_KB_TURN_R)) v|=DI_TURN_R;
+-    if((pad&BTN_SL) || (kb&DOOM_KB_STRAFE_L)) v|=DI_STRAFE_L;
+-    if((pad&BTN_SR) || (kb&DOOM_KB_STRAFE_R)) v|=DI_STRAFE_R;
+-    if((pad&BTN_A) || (kb&DOOM_KB_USE)) v|=DI_USE;
+-    if((pad&BTN_B) || (kb&DOOM_KB_FIRE)) v|=DI_FIRE;
++    if(pad&BTN_UP) v|=DI_FWD;
++    if(pad&BTN_DOWN) v|=DI_BACK;
++    if(pad&BTN_LEFT) v|=DI_TURN_L;
++    if(pad&BTN_RIGHT) v|=DI_TURN_R;
++    if(pad&BTN_SL) v|=DI_STRAFE_L;
++    if(pad&BTN_SR) v|=DI_STRAFE_R;
++    if(pad&BTN_A) v|=DI_USE;
++    if(pad&BTN_B) v|=DI_FIRE;
++#if WITH_KEYBOARD
++    if(kb&DOOM_KB_FWD) v|=DI_FWD;
++    if(kb&DOOM_KB_BACK) v|=DI_BACK;
++    if(kb&DOOM_KB_TURN_L) v|=DI_TURN_L;
++    if(kb&DOOM_KB_TURN_R) v|=DI_TURN_R;
++    if(kb&DOOM_KB_STRAFE_L) v|=DI_STRAFE_L;
++    if(kb&DOOM_KB_STRAFE_R) v|=DI_STRAFE_R;
++    if(kb&DOOM_KB_USE) v|=DI_USE;
++    if(kb&DOOM_KB_FIRE) v|=DI_FIRE;
++#else
++    (void)kb;
++#endif
+     return v;
+ }
+ 
+@@ -2120,9 +2134,15 @@
+ {
+     const uint16_t respawn_buttons=(uint16_t)(BTN_UP|BTN_DOWN|BTN_LEFT|BTN_RIGHT|
+                                               BTN_SL|BTN_SR|BTN_A|BTN_B|BTN_X|BTN_Y|BTN_START|BTN_SELECT);
+-    const uint8_t jump=(uint8_t)(((pad&BTN_X)!=0u) || ((kb&DOOM_KB_JUMP)!=0u));
+-    const uint8_t respawn=(uint8_t)(((pressed&respawn_buttons)!=0u) || key_event!=0u);
++    uint8_t jump=(uint8_t)((pad&BTN_X)!=0u);
++    uint8_t respawn=(uint8_t)((pressed&respawn_buttons)!=0u);
+     const uint8_t turn_nibble=(uint8_t)((uint8_t)fine_turn&0x0fu);
++#if WITH_KEYBOARD
++    if(kb&DOOM_KB_JUMP) jump=1u;
++    if(key_event!=0u) respawn=1u;
++#else
++    (void)kb;(void)key_event;
++#endif
+     return (uint8_t)((desired_weapon&DA_WEAPON_MASK) |
+                      (jump?DA_JUMP:0u) |
+                      (respawn?DA_RESPAWN:0u) |
+@@ -2491,6 +2511,7 @@
+     }
+ }
+ 
++#if WITH_LINK_CHAT
+ static void doom_draw_text_ram(int16_t x,int16_t y,const char *s,uint8_t maxchars)
+ {
+     uint8_t n=0u;
+@@ -2499,6 +2520,7 @@
+         x=(int16_t)(x+4);++s;++n;
+     }
+ }
++#endif
+ 
+ static void doom_draw_chat_overlay(void)
+ {
+@@ -2533,8 +2555,12 @@
+     SetPalette(DOOM_COLOR_WHITE,DOOM_COLOR_BLACK);
+     last_tick=GetVsyncCounter();
+     for(;;){
+-        uint16_t now,elapsed,pad,pressed,kbstate;
+-        uint8_t key_consumed=0u,key_event=0u;
++        uint16_t now,elapsed,pad,pressed;
++        uint16_t kbstate=0u;
++        uint8_t key_event=0u;
++#if WITH_KEYBOARD
++        uint8_t keyboard_key=0u,key_consumed=0u;
++#endif
+         int8_t fine_turn=0;
+         WaitVsync(1); /* also protects the Mode 23 buffer returned by Display() */
+         now=GetVsyncCounter();
+@@ -2545,17 +2571,22 @@
+         if(pending_ticks>DOOM_MAX_SIM_TICKS) pending_ticks=DOOM_MAX_SIM_TICKS;
+         render_ticks=(uint8_t)(render_ticks+(uint8_t)elapsed);
+ 
+-        /* Complete the P1 joypad/Super Mouse transaction before polling the
+-         * P2 keyboard, since latch/clock are shared by both controller ports. */
++        /* Default Pass 15 input path: one P1 joypad/Super Mouse transaction.
++         * Keyboard/UzeBus polling is compiled out unless WITH_KEYBOARD=1. */
+         pad=doom_poll_controller();
++#if WITH_KEYBOARD
+         KeyboardPoll();
+         keyboard_key=KeyboardHasKey()?KeyboardGetKey(true):0u;
+         kbstate=DoomKeyboardGetState();
+-        pressed=(uint16_t)(pad & (uint16_t)~old_pad);old_pad=pad;
+-
++#if WITH_LINK_CHAT
+         key_consumed=doom_chat_handle_key(keyboard_key);
+         if(!key_consumed) key_event=keyboard_key;
+         if(chat_active) kbstate=0u;
++#else
++        key_event=keyboard_key;
++#endif
++#endif
++        pressed=(uint16_t)(pad & (uint16_t)~old_pad);old_pad=pad;
+ 
+         if(game_mode!=DOOM_MODE_TITLE && game_mode!=DOOM_MODE_CONNECT){
+             /* Vertical aim is intentionally mouse-only. Keyboard/controller
+@@ -2567,10 +2598,16 @@
+ 
+         if(game_mode==DOOM_MODE_TITLE){
+             pending_ticks=0u;
+-            if((pressed&(BTN_UP|BTN_DOWN|BTN_LEFT|BTN_RIGHT)) ||
+-               keyboard_key==KB_UP || keyboard_key==KB_DOWN ||
++            if(pressed&(BTN_UP|BTN_DOWN|BTN_LEFT|BTN_RIGHT)) title_choice^=1u;
++#if WITH_KEYBOARD
++            if(keyboard_key==KB_UP || keyboard_key==KB_DOWN ||
+                keyboard_key==KB_LEFT || keyboard_key==KB_RIGHT) title_choice^=1u;
+-            if((pressed&(BTN_A|BTN_B|BTN_START)) || keyboard_key==KB_ENTER){
++#endif
++            if(pressed&(BTN_A|BTN_B|BTN_START)
++#if WITH_KEYBOARD
++               || keyboard_key==KB_ENTER
++#endif
++              ){
+                 players[0].frags=players[1].frags=0u;
+                 desired_weapon=DOOM_WEAPON_SSG;view_shear_q4=0;
+                 local_slot=0u;
+@@ -2582,15 +2619,28 @@
+                 pending_ticks=0u;render_ticks=DOOM_FRAME_TICKS;
+             }
+         }else{
++            if(pressed&BTN_Y) desired_weapon=(uint8_t)((desired_weapon+1u)%DOOM_WEAPON_COUNT);
++#if WITH_KEYBOARD
++#if WITH_LINK_CHAT
+             if(!chat_active && !key_consumed){
+-                if(pressed&BTN_Y) desired_weapon=(uint8_t)((desired_weapon+1u)%DOOM_WEAPON_COUNT);
++#endif
+                 if(keyboard_key=='1') desired_weapon=DOOM_WEAPON_SSG;
+                 else if(keyboard_key=='2') desired_weapon=DOOM_WEAPON_ROCKET;
+                 else if(keyboard_key=='3') desired_weapon=DOOM_WEAPON_PLASMA;
++#if WITH_LINK_CHAT
+             }
+-            if(game_mode==DOOM_MODE_CONNECT && ((pressed&BTN_SELECT) || keyboard_key==KB_ESC)) doom_cancel_link();
+-            if(game_mode==DOOM_MODE_BOT && (((pressed&BTN_SELECT)!=0u) || keyboard_key==KB_ESC) &&
+-               !players[local_slot].respawn_ticks){
++#endif
++#endif
++            if(game_mode==DOOM_MODE_CONNECT && (pressed&BTN_SELECT
++#if WITH_KEYBOARD
++               || keyboard_key==KB_ESC
++#endif
++              )) doom_cancel_link();
++            if(game_mode==DOOM_MODE_BOT && ((pressed&BTN_SELECT)
++#if WITH_KEYBOARD
++               || keyboard_key==KB_ESC
++#endif
++              ) && !players[local_slot].respawn_ticks){
+                 game_mode=DOOM_MODE_TITLE;pending_ticks=0u;render_ticks=DOOM_FRAME_TICKS;
+             }
+ 
+diff -ruN '--exclude=__pycache__' /mnt/data/doom_pass14_baseline/DoomWireframe/README.md ./README.md
+--- /mnt/data/doom_pass14_baseline/DoomWireframe/README.md	2026-08-07 16:03:06.000000000 +0000
++++ ./README.md	2026-08-07 16:21:02.475913284 +0000
+@@ -1,9 +1,10 @@
+-# DoomWireframe — Uzebox Mode 23, deathmatch pass 14
++# DoomWireframe — Uzebox Mode 23, deathmatch pass 15
+ 
+-Pass 14 keeps the compact multi-map deathmatch renderer, bot/link play, fine
+-yaw, Super Mouse, keyboard/chat, pitched weapons and manual-respawn death camera.
+-It replaces the unrealistic 60-Hz physics target with one fixed deterministic
+-30-Hz game tick shared by bot and direct-link play. Controls are still sampled
++Pass 15 keeps the compact multi-map deathmatch renderer, bot/link play, fine
++yaw, Super Mouse, pitched weapons and manual-respawn death camera. Keyboard and
++link chat are disabled in the default build so the frame loop performs no
++keyboard/UzeBus polling. Gameplay remains one fixed deterministic 30-Hz game
++tick shared by bot and direct-link play. Joypad/Super Mouse controls are sampled
+ at every 60-Hz VSYNC, so short actions and relative mouse motion are accumulated
+ between game ticks rather than lost.
+ 
+@@ -58,8 +59,8 @@
+ 
+ ## Title / controls
+ 
+-Boot shows the compiled map and `BOT DEATHMATCH` / `LINK DEATHMATCH`. D-pad or
+-keyboard arrows select; `A`, `START`, mouse button, or keyboard Enter begins.
++Boot shows the compiled map and `BOT DEATHMATCH` / `LINK DEATHMATCH`.
++The D-pad selects; `A`, `B`, or `START` begins.
+ 
+ Controller:
+ 
+@@ -79,18 +80,13 @@
+ - left button: fire
+ - right button: use
+ 
+-Physical Uzebox keyboard on port 2:
+-
+-- `W/S`: forward/back, `A/D`: strafe
+-- Left/Right: turn
+-- Up/Down: alternate forward/back controls
+-- `E`: use, Ctrl: fire, Space: jump
+-- `1/2/3`: SSG / rocket / plasma
+-- `T`: chat in link deathmatch; Enter sends/finishes, Esc cancels
+-
+-The kernel controller reader and kernel SNES mouse mode are disabled for this
+-ROM so the port-1 16/32-clock transaction and port-2 keyboard poll happen in a
+-known order. Normal SNES joypads remain compatible.
++Physical keyboard support is **disabled by default in Pass 15**. The default
++ROM does not link `keyboard.o`, does not call `KeyboardPoll()`, and compiles link
++chat out. The dormant keyboard source is retained only for later development.
++
++The kernel controller reader and kernel SNES mouse mode remain disabled so the
++game can perform the port-1 16/32-clock joypad/Super Mouse transaction directly.
++Normal SNES joypads remain compatible.
+ 
+ ### 1024-step turning
+ 
+@@ -104,17 +100,17 @@
+ 
+ Vertical look is **mouse-only** and remains a screen-space shear rather than a
+ full camera-pitch transform, so it still costs no Z-buffer or extra bitmap.
+-Keyboard and joypad inputs never modify the vertical view. The same mouse shear
++Joypad input never modifies the vertical view. The same mouse shear
+ derives the firing slope: SSG pellets, rockets and plasma follow the screen-center
+ aim point, including floor/ceiling and portal-height collision. Current range is
+ +/-16 screen pixels; first-person weapon and HUD remain fixed.
+ 
+-### Link chat
++### Link sideband / chat status
+ 
+-The Catacombs-derived gameplay packet remains 8 bytes at 9600 baud. Its existing
+-seven-bit sideband carries chat on ordinary frames and signed vertical shot pitch
+-on FIRE frames, so aimed projectiles/hitscan remain deterministic without packet
+-growth. A 28-character local/remote line is drawn with the tiny 3x5 font.
++The Catacombs-derived gameplay packet remains 8 bytes at 9600 baud. On FIRE
++frames its existing seven-bit sideband still carries signed vertical shot pitch,
++so aimed projectiles/hitscan remain deterministic without packet growth. Link
++chat is compiled out while keyboard support is disabled.
+ 
+ ## Bot deathmatch
+ 
+@@ -380,3 +376,13 @@
+ wrapper: player collision/sliding uses one doubled swept move and each projectile
+ performs one doubled swept 3D trace. If rendering falls behind, the main loop
+ skips presentation until game-time backlog is serviced.
++
++## Pass 15: keyboard disabled by default
++
++`KEYBOARD=0` is now the normal build. This removes `keyboard.o`, the per-frame
++keyboard/UzeBus transaction, keyboard-held-state processing, and link-chat state
++from the active ROM. Joypad and custom Super Mouse input are unchanged. The
++network workspace also returns to its non-chat size.
++
++For later development only, `make KEYBOARD=1` restores the dormant keyboard/chat
++compile path.
+diff -ruN '--exclude=__pycache__' /mnt/data/doom_pass14_baseline/DoomWireframe/default/Makefile ./default/Makefile
+--- /mnt/data/doom_pass14_baseline/DoomWireframe/default/Makefile	2026-08-07 16:03:06.000000000 +0000
++++ ./default/Makefile	2026-08-07 16:20:08.097811859 +0000
+@@ -1,5 +1,5 @@
+ ###############################################################################
+-# DoomWireframe - Uzebox Mode 23 deathmatch pass 14
++# DoomWireframe - Uzebox Mode 23 deathmatch pass 15
+ ###############################################################################
+ 
+ ## General flags
+@@ -36,7 +36,21 @@
+ KERNEL_OPTIONS = -DVIDEO_MODE=23 -DINTRO_LOGO=0 -DVM23_ENABLE_TEXT=0 \
+                  -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 \
+                  -DUART=2 -DUART_RX_BUFFER_SIZE=64 -DUART_TX_BUFFER_SIZE=16 \
+-                 -DTRUE_RANDOM_GEN=1 -DCONTROLLERS_VSYNC_READ=0 -DWITH_LINK_CHAT=1
++                 -DTRUE_RANDOM_GEN=1 -DCONTROLLERS_VSYNC_READ=0
++
++## Keyboard is disabled by default. This removes keyboard.o, KeyboardPoll() and
++## link chat from the active build/input path. Set KEYBOARD=1 only when testing
++## keyboard support again.
++KEYBOARD ?= 0
++ifeq ($(KEYBOARD),1)
++KERNEL_OPTIONS += -DWITH_KEYBOARD=1 -DWITH_LINK_CHAT=1
++KEYBOARD_OBJECT = keyboard.o
++KEYBOARD_DEP = ../keyboard.h
++else
++KERNEL_OPTIONS += -DWITH_KEYBOARD=0 -DWITH_LINK_CHAT=0
++KEYBOARD_OBJECT =
++KEYBOARD_DEP =
++endif
+ 
+ ## Presentation pacing only. Gameplay itself is fixed at 30 Hz.
+ ## 2 = recommended 30 Hz presentation; 3 = ~20 Hz presentation.
+@@ -71,7 +85,7 @@
+ 
+ OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngine.o \
+           uzeboxSoundEngineCore.o uzeboxVideoEngine.o $(GAMEOBJ) \
+-          SerialLink.o NetworkWorkspace.o keyboard.o
++          SerialLink.o NetworkWorkspace.o $(KEYBOARD_OBJECT)
+ LINKONLYOBJECTS =
+ LIBDIRS =
+ LIBS =
+@@ -118,7 +132,7 @@
+ 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+ 
+ ## Game
+-$(GAMEOBJ): ../DoomWireframe.c ../doom_runtime_map.h $(MAP_HEADER) ../SerialLink.h ../keyboard.h
++$(GAMEOBJ): ../DoomWireframe.c ../doom_runtime_map.h $(MAP_HEADER) ../SerialLink.h $(KEYBOARD_DEP)
+ 	$(CC) $(INCLUDES) $(CFLAGS) -c ../DoomWireframe.c -o $@
+ 
+ SerialLink.o: ../SerialLink.c ../SerialLink.h ../NetworkWorkspace.h
+diff -ruN '--exclude=__pycache__' /mnt/data/doom_pass14_baseline/DoomWireframe/docs/PASS15_NOTES.md ./docs/PASS15_NOTES.md
+--- /mnt/data/doom_pass14_baseline/DoomWireframe/docs/PASS15_NOTES.md	1970-01-01 00:00:00.000000000 +0000
++++ ./docs/PASS15_NOTES.md	2026-08-07 16:20:08.098205272 +0000
+@@ -0,0 +1,15 @@
++# Pass 15 - keyboard disabled by default
++
++The default build removes the physical keyboard from the active input path while retaining joypad and custom Super Mouse support.
++
++## Default behavior
++
++- `KEYBOARD=0` is the default.
++- `keyboard.o` is not linked.
++- `KeyboardPoll()` and `DoomKeyboardGetState()` are not called.
++- `WITH_LINK_CHAT=0`, so link chat and its AVR/network-workspace state are compiled out.
++- The game still samples the joypad/Super Mouse at 60 Hz and simulates at 30 Hz.
++- Mouse X = fine yaw; mouse Y = Y-shear/weapon pitch; mouse buttons retain fire/use.
++- Joypad controls are unchanged.
++
++The dormant keyboard source remains in the project so the feature can be revisited later. `make KEYBOARD=1` restores the previous keyboard/chat compile path for development comparisons.
+diff -ruN '--exclude=__pycache__' /mnt/data/doom_pass14_baseline/DoomWireframe/docs/pass14_to_pass15.patch ./docs/pass14_to_pass15.patch
+--- /mnt/data/doom_pass14_baseline/DoomWireframe/docs/pass14_to_pass15.patch	1970-01-01 00:00:00.000000000 +0000
++++ ./docs/pass14_to_pass15.patch	2026-08-07 16:21:21.105012322 +0000
+@@ -0,0 +1,479 @@
++diff -ruN '--exclude=__pycache__' /mnt/data/doom_pass14_baseline/DoomWireframe/DoomWireframe.c ./DoomWireframe.c
++--- /mnt/data/doom_pass14_baseline/DoomWireframe/DoomWireframe.c	2026-08-07 16:01:38.000000000 +0000
+++++ ./DoomWireframe.c	2026-08-07 16:20:08.097474199 +0000
++@@ -1,8 +1,8 @@
++ /*
++  * DoomWireframe - Uzebox Mode 23 live-render pass
++  *
++- * Pass 11 retains the compact multi-map deathmatch renderer and makes the
++- * inexpensive screen-space Y shear drive weapon pitch as well. SSG hitscan,
+++ * Pass 15 retains the compact multi-map deathmatch renderer and fixed 30 Hz
+++ * simulation, but compiles keyboard/chat out of the default input path. SSG hitscan,
++  * rockets and plasma now travel in Z while keeping the renderer itself free of
++  * a full pitch transform or pixel Z-buffer.
++  * Entities are inserted when their BSP subsector is visited, so wall/portal
++@@ -14,12 +14,22 @@
++ #include <stdint.h>
++ #include <stddef.h>
++ #include <uzebox.h>
+++
+++#ifndef WITH_KEYBOARD
+++#define WITH_KEYBOARD 0
+++#endif
+++#if WITH_KEYBOARD
++ #include "keyboard.h"
+++#endif
++ 
++ #include "doom_runtime_map.h"
++ #ifndef WITH_LINK_CHAT
++ #define WITH_LINK_CHAT 0
++ #endif
+++#if !WITH_KEYBOARD && WITH_LINK_CHAT
+++#undef WITH_LINK_CHAT
+++#define WITH_LINK_CHAT 0
+++#endif
++ #ifndef DOOM_COMPACT_MAP
++ #define DOOM_COMPACT_MAP 0
++ #endif
++@@ -58,8 +68,8 @@
++ #define DOOM_CHAT_TTL 240u
++ 
++ /* Gameplay is deliberately fixed at 30 Hz.  The renderer targets the same
++- * cadence, while the outer loop still polls controllers/mouse/keyboard at
++- * every 60 Hz VSYNC so short taps and relative mouse motion are accumulated.
+++ * cadence, while the outer loop still polls the joypad/Super Mouse at every
+++ * 60 Hz VSYNC so short taps and relative mouse motion are accumulated.
++  * Expensive frames may be skipped while simulation catches up, but gameplay
++  * time is never defined by the renderer's frame count. */
++ #define DOOM_GAME_VSYNC_TICKS 2u
++@@ -207,7 +217,7 @@
++ static uint8_t desired_weapon;
++ static uint8_t mouse_present;
++ static int8_t mouse_dx,mouse_dy;
++-static uint8_t keyboard_key;
+++#if WITH_LINK_CHAT
++ static uint8_t chat_active;
++ static uint8_t chat_local_len,chat_remote_len;
++ static uint8_t chat_remote_ttl;
++@@ -216,6 +226,7 @@
++ static char chat_remote[DOOM_CHAT_CHARS+1u];
++ static uint8_t chat_tx[8];
++ static uint8_t chat_tx_head,chat_tx_tail;
+++#endif
++ static uint8_t title_choice;
++ static uint8_t bot_input,bot_aux;
++ static int8_t bot_pitch_q4;
++@@ -277,9 +288,10 @@
++ #endif
++ 
++ /* Port 1 is read locally so a 32-clock Super Mouse report can be captured as
++- * one transaction. Port 2 is reserved for the Uzebox keyboard and is polled
++- * immediately afterward by KeyboardPoll(). The kernel SNES_MOUSE path remains
++- * disabled, preserving the user's extended sign/magnitude protocol. */
+++ * one transaction. Keyboard/UzeBus polling is disabled in the default Pass 15
+++ * build, so no second input-bus transaction occurs each frame. The kernel
+++ * SNES_MOUSE path remains disabled, preserving the extended sign/magnitude
+++ * protocol. */
++ static uint16_t doom_poll_controller(void)
++ {
++     uint16_t keys;
++@@ -344,6 +356,7 @@
++     return doom_clamp_turn_code((int16_t)-mouse_dx);
++ }
++ 
+++#if WITH_LINK_CHAT
++ static void doom_chat_reset(void)
++ {
++     chat_active=0u;chat_local_len=chat_remote_len=0u;
++@@ -353,16 +366,11 @@
++ 
++ static void doom_chat_queue(uint8_t ch)
++ {
++-#if WITH_LINK_CHAT
++     const uint8_t next=(uint8_t)((chat_tx_head+1u)&7u);
++     if(next==chat_tx_tail) return;
++     chat_tx[chat_tx_head]=ch;chat_tx_head=next;
++-#else
++-    (void)ch;
++-#endif
++ }
++ 
++-#if WITH_LINK_CHAT
++ uint8_t LinkChat_TakeOutgoingByte(void)
++ {
++     uint8_t ch;
++@@ -395,10 +403,6 @@
++         chat_remote_ttl=DOOM_CHAT_TTL;
++     }
++ }
++-#else
++-uint8_t LinkChat_TakeOutgoingByte(void){ return 0u; }
++-void LinkChat_ReceiveByte(uint8_t ch){ (void)ch; }
++-#endif
++ 
++ static uint8_t doom_chat_sanitize(uint8_t key)
++ {
++@@ -408,12 +412,8 @@
++     return '?';
++ }
++ 
++-/* Returns non-zero when the key belongs to chat and must not also trigger a
++- * gameplay/menu command. The 7-bit link slot carries one typed character per
++- * gameplay packet without increasing the Catacombs-derived 8-byte frame. */
++ static uint8_t doom_chat_handle_key(uint8_t key)
++ {
++-#if WITH_LINK_CHAT
++     if(!chat_active){
++         if(game_mode==DOOM_MODE_LINK && (key=='t' || key=='T')){
++             chat_active=1u;chat_local_len=0u;chat_local[0]='\0';
++@@ -440,10 +440,10 @@
++         doom_chat_queue(key);
++     }
++     return 1u;
+++}
++ #else
++-    (void)key;return 0u;
+++static void doom_chat_reset(void) {}
++ #endif
++-}
++ 
++ static int16_t doom_round_shift8(int32_t v)
++ {
++@@ -2091,7 +2091,9 @@
++     doom_update_doors(2u);
++     doom_update_projectiles();
++     doom_update_puffs();
+++#if WITH_LINK_CHAT
++     if(chat_remote_ttl) chat_remote_ttl=(chat_remote_ttl>2u)?(uint8_t)(chat_remote_ttl-2u):0u;
+++#endif
++ }
++ 
++ static int8_t doom_clamp_turn_code(int16_t v)
++@@ -2104,14 +2106,26 @@
++ static uint8_t doom_encode_input(uint16_t pad,uint16_t kb)
++ {
++     uint8_t v=0u;
++-    if((pad&BTN_UP) || (kb&DOOM_KB_FWD)) v|=DI_FWD;
++-    if((pad&BTN_DOWN) || (kb&DOOM_KB_BACK)) v|=DI_BACK;
++-    if((pad&BTN_LEFT) || (kb&DOOM_KB_TURN_L)) v|=DI_TURN_L;
++-    if((pad&BTN_RIGHT) || (kb&DOOM_KB_TURN_R)) v|=DI_TURN_R;
++-    if((pad&BTN_SL) || (kb&DOOM_KB_STRAFE_L)) v|=DI_STRAFE_L;
++-    if((pad&BTN_SR) || (kb&DOOM_KB_STRAFE_R)) v|=DI_STRAFE_R;
++-    if((pad&BTN_A) || (kb&DOOM_KB_USE)) v|=DI_USE;
++-    if((pad&BTN_B) || (kb&DOOM_KB_FIRE)) v|=DI_FIRE;
+++    if(pad&BTN_UP) v|=DI_FWD;
+++    if(pad&BTN_DOWN) v|=DI_BACK;
+++    if(pad&BTN_LEFT) v|=DI_TURN_L;
+++    if(pad&BTN_RIGHT) v|=DI_TURN_R;
+++    if(pad&BTN_SL) v|=DI_STRAFE_L;
+++    if(pad&BTN_SR) v|=DI_STRAFE_R;
+++    if(pad&BTN_A) v|=DI_USE;
+++    if(pad&BTN_B) v|=DI_FIRE;
+++#if WITH_KEYBOARD
+++    if(kb&DOOM_KB_FWD) v|=DI_FWD;
+++    if(kb&DOOM_KB_BACK) v|=DI_BACK;
+++    if(kb&DOOM_KB_TURN_L) v|=DI_TURN_L;
+++    if(kb&DOOM_KB_TURN_R) v|=DI_TURN_R;
+++    if(kb&DOOM_KB_STRAFE_L) v|=DI_STRAFE_L;
+++    if(kb&DOOM_KB_STRAFE_R) v|=DI_STRAFE_R;
+++    if(kb&DOOM_KB_USE) v|=DI_USE;
+++    if(kb&DOOM_KB_FIRE) v|=DI_FIRE;
+++#else
+++    (void)kb;
+++#endif
++     return v;
++ }
++ 
++@@ -2120,9 +2134,15 @@
++ {
++     const uint16_t respawn_buttons=(uint16_t)(BTN_UP|BTN_DOWN|BTN_LEFT|BTN_RIGHT|
++                                               BTN_SL|BTN_SR|BTN_A|BTN_B|BTN_X|BTN_Y|BTN_START|BTN_SELECT);
++-    const uint8_t jump=(uint8_t)(((pad&BTN_X)!=0u) || ((kb&DOOM_KB_JUMP)!=0u));
++-    const uint8_t respawn=(uint8_t)(((pressed&respawn_buttons)!=0u) || key_event!=0u);
+++    uint8_t jump=(uint8_t)((pad&BTN_X)!=0u);
+++    uint8_t respawn=(uint8_t)((pressed&respawn_buttons)!=0u);
++     const uint8_t turn_nibble=(uint8_t)((uint8_t)fine_turn&0x0fu);
+++#if WITH_KEYBOARD
+++    if(kb&DOOM_KB_JUMP) jump=1u;
+++    if(key_event!=0u) respawn=1u;
+++#else
+++    (void)kb;(void)key_event;
+++#endif
++     return (uint8_t)((desired_weapon&DA_WEAPON_MASK) |
++                      (jump?DA_JUMP:0u) |
++                      (respawn?DA_RESPAWN:0u) |
++@@ -2491,6 +2511,7 @@
++     }
++ }
++ 
+++#if WITH_LINK_CHAT
++ static void doom_draw_text_ram(int16_t x,int16_t y,const char *s,uint8_t maxchars)
++ {
++     uint8_t n=0u;
++@@ -2499,6 +2520,7 @@
++         x=(int16_t)(x+4);++s;++n;
++     }
++ }
+++#endif
++ 
++ static void doom_draw_chat_overlay(void)
++ {
++@@ -2533,8 +2555,12 @@
++     SetPalette(DOOM_COLOR_WHITE,DOOM_COLOR_BLACK);
++     last_tick=GetVsyncCounter();
++     for(;;){
++-        uint16_t now,elapsed,pad,pressed,kbstate;
++-        uint8_t key_consumed=0u,key_event=0u;
+++        uint16_t now,elapsed,pad,pressed;
+++        uint16_t kbstate=0u;
+++        uint8_t key_event=0u;
+++#if WITH_KEYBOARD
+++        uint8_t keyboard_key=0u,key_consumed=0u;
+++#endif
++         int8_t fine_turn=0;
++         WaitVsync(1); /* also protects the Mode 23 buffer returned by Display() */
++         now=GetVsyncCounter();
++@@ -2545,17 +2571,22 @@
++         if(pending_ticks>DOOM_MAX_SIM_TICKS) pending_ticks=DOOM_MAX_SIM_TICKS;
++         render_ticks=(uint8_t)(render_ticks+(uint8_t)elapsed);
++ 
++-        /* Complete the P1 joypad/Super Mouse transaction before polling the
++-         * P2 keyboard, since latch/clock are shared by both controller ports. */
+++        /* Default Pass 15 input path: one P1 joypad/Super Mouse transaction.
+++         * Keyboard/UzeBus polling is compiled out unless WITH_KEYBOARD=1. */
++         pad=doom_poll_controller();
+++#if WITH_KEYBOARD
++         KeyboardPoll();
++         keyboard_key=KeyboardHasKey()?KeyboardGetKey(true):0u;
++         kbstate=DoomKeyboardGetState();
++-        pressed=(uint16_t)(pad & (uint16_t)~old_pad);old_pad=pad;
++-
+++#if WITH_LINK_CHAT
++         key_consumed=doom_chat_handle_key(keyboard_key);
++         if(!key_consumed) key_event=keyboard_key;
++         if(chat_active) kbstate=0u;
+++#else
+++        key_event=keyboard_key;
+++#endif
+++#endif
+++        pressed=(uint16_t)(pad & (uint16_t)~old_pad);old_pad=pad;
++ 
++         if(game_mode!=DOOM_MODE_TITLE && game_mode!=DOOM_MODE_CONNECT){
++             /* Vertical aim is intentionally mouse-only. Keyboard/controller
++@@ -2567,10 +2598,16 @@
++ 
++         if(game_mode==DOOM_MODE_TITLE){
++             pending_ticks=0u;
++-            if((pressed&(BTN_UP|BTN_DOWN|BTN_LEFT|BTN_RIGHT)) ||
++-               keyboard_key==KB_UP || keyboard_key==KB_DOWN ||
+++            if(pressed&(BTN_UP|BTN_DOWN|BTN_LEFT|BTN_RIGHT)) title_choice^=1u;
+++#if WITH_KEYBOARD
+++            if(keyboard_key==KB_UP || keyboard_key==KB_DOWN ||
++                keyboard_key==KB_LEFT || keyboard_key==KB_RIGHT) title_choice^=1u;
++-            if((pressed&(BTN_A|BTN_B|BTN_START)) || keyboard_key==KB_ENTER){
+++#endif
+++            if(pressed&(BTN_A|BTN_B|BTN_START)
+++#if WITH_KEYBOARD
+++               || keyboard_key==KB_ENTER
+++#endif
+++              ){
++                 players[0].frags=players[1].frags=0u;
++                 desired_weapon=DOOM_WEAPON_SSG;view_shear_q4=0;
++                 local_slot=0u;
++@@ -2582,15 +2619,28 @@
++                 pending_ticks=0u;render_ticks=DOOM_FRAME_TICKS;
++             }
++         }else{
+++            if(pressed&BTN_Y) desired_weapon=(uint8_t)((desired_weapon+1u)%DOOM_WEAPON_COUNT);
+++#if WITH_KEYBOARD
+++#if WITH_LINK_CHAT
++             if(!chat_active && !key_consumed){
++-                if(pressed&BTN_Y) desired_weapon=(uint8_t)((desired_weapon+1u)%DOOM_WEAPON_COUNT);
+++#endif
++                 if(keyboard_key=='1') desired_weapon=DOOM_WEAPON_SSG;
++                 else if(keyboard_key=='2') desired_weapon=DOOM_WEAPON_ROCKET;
++                 else if(keyboard_key=='3') desired_weapon=DOOM_WEAPON_PLASMA;
+++#if WITH_LINK_CHAT
++             }
++-            if(game_mode==DOOM_MODE_CONNECT && ((pressed&BTN_SELECT) || keyboard_key==KB_ESC)) doom_cancel_link();
++-            if(game_mode==DOOM_MODE_BOT && (((pressed&BTN_SELECT)!=0u) || keyboard_key==KB_ESC) &&
++-               !players[local_slot].respawn_ticks){
+++#endif
+++#endif
+++            if(game_mode==DOOM_MODE_CONNECT && (pressed&BTN_SELECT
+++#if WITH_KEYBOARD
+++               || keyboard_key==KB_ESC
+++#endif
+++              )) doom_cancel_link();
+++            if(game_mode==DOOM_MODE_BOT && ((pressed&BTN_SELECT)
+++#if WITH_KEYBOARD
+++               || keyboard_key==KB_ESC
+++#endif
+++              ) && !players[local_slot].respawn_ticks){
++                 game_mode=DOOM_MODE_TITLE;pending_ticks=0u;render_ticks=DOOM_FRAME_TICKS;
++             }
++ 
++diff -ruN '--exclude=__pycache__' /mnt/data/doom_pass14_baseline/DoomWireframe/README.md ./README.md
++--- /mnt/data/doom_pass14_baseline/DoomWireframe/README.md	2026-08-07 16:03:06.000000000 +0000
+++++ ./README.md	2026-08-07 16:21:02.475913284 +0000
++@@ -1,9 +1,10 @@
++-# DoomWireframe — Uzebox Mode 23, deathmatch pass 14
+++# DoomWireframe — Uzebox Mode 23, deathmatch pass 15
++ 
++-Pass 14 keeps the compact multi-map deathmatch renderer, bot/link play, fine
++-yaw, Super Mouse, keyboard/chat, pitched weapons and manual-respawn death camera.
++-It replaces the unrealistic 60-Hz physics target with one fixed deterministic
++-30-Hz game tick shared by bot and direct-link play. Controls are still sampled
+++Pass 15 keeps the compact multi-map deathmatch renderer, bot/link play, fine
+++yaw, Super Mouse, pitched weapons and manual-respawn death camera. Keyboard and
+++link chat are disabled in the default build so the frame loop performs no
+++keyboard/UzeBus polling. Gameplay remains one fixed deterministic 30-Hz game
+++tick shared by bot and direct-link play. Joypad/Super Mouse controls are sampled
++ at every 60-Hz VSYNC, so short actions and relative mouse motion are accumulated
++ between game ticks rather than lost.
++ 
++@@ -58,8 +59,8 @@
++ 
++ ## Title / controls
++ 
++-Boot shows the compiled map and `BOT DEATHMATCH` / `LINK DEATHMATCH`. D-pad or
++-keyboard arrows select; `A`, `START`, mouse button, or keyboard Enter begins.
+++Boot shows the compiled map and `BOT DEATHMATCH` / `LINK DEATHMATCH`.
+++The D-pad selects; `A`, `B`, or `START` begins.
++ 
++ Controller:
++ 
++@@ -79,18 +80,13 @@
++ - left button: fire
++ - right button: use
++ 
++-Physical Uzebox keyboard on port 2:
++-
++-- `W/S`: forward/back, `A/D`: strafe
++-- Left/Right: turn
++-- Up/Down: alternate forward/back controls
++-- `E`: use, Ctrl: fire, Space: jump
++-- `1/2/3`: SSG / rocket / plasma
++-- `T`: chat in link deathmatch; Enter sends/finishes, Esc cancels
++-
++-The kernel controller reader and kernel SNES mouse mode are disabled for this
++-ROM so the port-1 16/32-clock transaction and port-2 keyboard poll happen in a
++-known order. Normal SNES joypads remain compatible.
+++Physical keyboard support is **disabled by default in Pass 15**. The default
+++ROM does not link `keyboard.o`, does not call `KeyboardPoll()`, and compiles link
+++chat out. The dormant keyboard source is retained only for later development.
+++
+++The kernel controller reader and kernel SNES mouse mode remain disabled so the
+++game can perform the port-1 16/32-clock joypad/Super Mouse transaction directly.
+++Normal SNES joypads remain compatible.
++ 
++ ### 1024-step turning
++ 
++@@ -104,17 +100,17 @@
++ 
++ Vertical look is **mouse-only** and remains a screen-space shear rather than a
++ full camera-pitch transform, so it still costs no Z-buffer or extra bitmap.
++-Keyboard and joypad inputs never modify the vertical view. The same mouse shear
+++Joypad input never modifies the vertical view. The same mouse shear
++ derives the firing slope: SSG pellets, rockets and plasma follow the screen-center
++ aim point, including floor/ceiling and portal-height collision. Current range is
++ +/-16 screen pixels; first-person weapon and HUD remain fixed.
++ 
++-### Link chat
+++### Link sideband / chat status
++ 
++-The Catacombs-derived gameplay packet remains 8 bytes at 9600 baud. Its existing
++-seven-bit sideband carries chat on ordinary frames and signed vertical shot pitch
++-on FIRE frames, so aimed projectiles/hitscan remain deterministic without packet
++-growth. A 28-character local/remote line is drawn with the tiny 3x5 font.
+++The Catacombs-derived gameplay packet remains 8 bytes at 9600 baud. On FIRE
+++frames its existing seven-bit sideband still carries signed vertical shot pitch,
+++so aimed projectiles/hitscan remain deterministic without packet growth. Link
+++chat is compiled out while keyboard support is disabled.
++ 
++ ## Bot deathmatch
++ 
++@@ -380,3 +376,13 @@
++ wrapper: player collision/sliding uses one doubled swept move and each projectile
++ performs one doubled swept 3D trace. If rendering falls behind, the main loop
++ skips presentation until game-time backlog is serviced.
+++
+++## Pass 15: keyboard disabled by default
+++
+++`KEYBOARD=0` is now the normal build. This removes `keyboard.o`, the per-frame
+++keyboard/UzeBus transaction, keyboard-held-state processing, and link-chat state
+++from the active ROM. Joypad and custom Super Mouse input are unchanged. The
+++network workspace also returns to its non-chat size.
+++
+++For later development only, `make KEYBOARD=1` restores the dormant keyboard/chat
+++compile path.
++diff -ruN '--exclude=__pycache__' /mnt/data/doom_pass14_baseline/DoomWireframe/default/Makefile ./default/Makefile
++--- /mnt/data/doom_pass14_baseline/DoomWireframe/default/Makefile	2026-08-07 16:03:06.000000000 +0000
+++++ ./default/Makefile	2026-08-07 16:20:08.097811859 +0000
++@@ -1,5 +1,5 @@
++ ###############################################################################
++-# DoomWireframe - Uzebox Mode 23 deathmatch pass 14
+++# DoomWireframe - Uzebox Mode 23 deathmatch pass 15
++ ###############################################################################
++ 
++ ## General flags
++@@ -36,7 +36,21 @@
++ KERNEL_OPTIONS = -DVIDEO_MODE=23 -DINTRO_LOGO=0 -DVM23_ENABLE_TEXT=0 \
++                  -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 \
++                  -DUART=2 -DUART_RX_BUFFER_SIZE=64 -DUART_TX_BUFFER_SIZE=16 \
++-                 -DTRUE_RANDOM_GEN=1 -DCONTROLLERS_VSYNC_READ=0 -DWITH_LINK_CHAT=1
+++                 -DTRUE_RANDOM_GEN=1 -DCONTROLLERS_VSYNC_READ=0
+++
+++## Keyboard is disabled by default. This removes keyboard.o, KeyboardPoll() and
+++## link chat from the active build/input path. Set KEYBOARD=1 only when testing
+++## keyboard support again.
+++KEYBOARD ?= 0
+++ifeq ($(KEYBOARD),1)
+++KERNEL_OPTIONS += -DWITH_KEYBOARD=1 -DWITH_LINK_CHAT=1
+++KEYBOARD_OBJECT = keyboard.o
+++KEYBOARD_DEP = ../keyboard.h
+++else
+++KERNEL_OPTIONS += -DWITH_KEYBOARD=0 -DWITH_LINK_CHAT=0
+++KEYBOARD_OBJECT =
+++KEYBOARD_DEP =
+++endif
++ 
++ ## Presentation pacing only. Gameplay itself is fixed at 30 Hz.
++ ## 2 = recommended 30 Hz presentation; 3 = ~20 Hz presentation.
++@@ -71,7 +85,7 @@
++ 
++ OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngine.o \
++           uzeboxSoundEngineCore.o uzeboxVideoEngine.o $(GAMEOBJ) \
++-          SerialLink.o NetworkWorkspace.o keyboard.o
+++          SerialLink.o NetworkWorkspace.o $(KEYBOARD_OBJECT)
++ LINKONLYOBJECTS =
++ LIBDIRS =
++ LIBS =
++@@ -118,7 +132,7 @@
++ 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
++ 
++ ## Game
++-$(GAMEOBJ): ../DoomWireframe.c ../doom_runtime_map.h $(MAP_HEADER) ../SerialLink.h ../keyboard.h
+++$(GAMEOBJ): ../DoomWireframe.c ../doom_runtime_map.h $(MAP_HEADER) ../SerialLink.h $(KEYBOARD_DEP)
++ 	$(CC) $(INCLUDES) $(CFLAGS) -c ../DoomWireframe.c -o $@
++ 
++ SerialLink.o: ../SerialLink.c ../SerialLink.h ../NetworkWorkspace.h
++diff -ruN '--exclude=__pycache__' /mnt/data/doom_pass14_baseline/DoomWireframe/docs/PASS15_NOTES.md ./docs/PASS15_NOTES.md
++--- /mnt/data/doom_pass14_baseline/DoomWireframe/docs/PASS15_NOTES.md	1970-01-01 00:00:00.000000000 +0000
+++++ ./docs/PASS15_NOTES.md	2026-08-07 16:20:08.098205272 +0000
++@@ -0,0 +1,15 @@
+++# Pass 15 - keyboard disabled by default
+++
+++The default build removes the physical keyboard from the active input path while retaining joypad and custom Super Mouse support.
+++
+++## Default behavior
+++
+++- `KEYBOARD=0` is the default.
+++- `keyboard.o` is not linked.
+++- `KeyboardPoll()` and `DoomKeyboardGetState()` are not called.
+++- `WITH_LINK_CHAT=0`, so link chat and its AVR/network-workspace state are compiled out.
+++- The game still samples the joypad/Super Mouse at 60 Hz and simulates at 30 Hz.
+++- Mouse X = fine yaw; mouse Y = Y-shear/weapon pitch; mouse buttons retain fire/use.
+++- Joypad controls are unchanged.
+++
+++The dormant keyboard source remains in the project so the feature can be revisited later. `make KEYBOARD=1` restores the previous keyboard/chat compile path for development comparisons.
+diff -ruN '--exclude=__pycache__' /mnt/data/doom_pass14_baseline/DoomWireframe/tools/check_pass15.py ./tools/check_pass15.py
+--- /mnt/data/doom_pass14_baseline/DoomWireframe/tools/check_pass15.py	1970-01-01 00:00:00.000000000 +0000
++++ ./tools/check_pass15.py	2026-08-07 16:20:08.098254405 +0000
+@@ -0,0 +1,17 @@
++#!/usr/bin/env python3
++from pathlib import Path
++root=Path(__file__).resolve().parents[1]
++s=(root/'DoomWireframe.c').read_text()
++m=(root/'default'/'Makefile').read_text()
++assert 'KEYBOARD ?= 0' in m
++assert '-DWITH_KEYBOARD=0 -DWITH_LINK_CHAT=0' in m
++assert 'SerialLink.o NetworkWorkspace.o $(KEYBOARD_OBJECT)' in m
++assert 'KeyboardPoll();' in s and '#if WITH_KEYBOARD' in s
++# Default build must not add keyboard.o directly to OBJECTS.
++objects=m[m.index('OBJECTS ='):m.index('LINKONLYOBJECTS =')]
++assert 'keyboard.o' not in objects
++# Mouse path remains active and vertical aim remains mouse-only.
++assert 'pad=doom_poll_controller();' in s
++assert 'doom_adjust_view_shear((int16_t)-mouse_dy*DOOM_LOOK_MOUSE_QUARTERS);' in s
++assert '#define DOOM_GAME_VSYNC_TICKS 2u' in s
++print('PASS: keyboard/chat default-off build path, joypad/Super Mouse retained')

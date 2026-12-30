@@ -1,0 +1,14 @@
+Milestone 13
+============
+
+This pass is aimed at flash reduction.
+
+Changes:
+- Removed the boot status screen, boot smoke test, and fatal diagnostics from the default non-PFF boot path.
+- Replaced runtime fatal-screen handling with a minimal halt loop.
+- Kept the PET launcher path available for PET_USE_PFF builds.
+- Enabled -flto and linker relaxation in the Makefile to reduce code size.
+
+Intent:
+- recover several KB of flash without changing the mode44 renderer direction
+- keep the custom mode44 + direct VRAM pointer work intact

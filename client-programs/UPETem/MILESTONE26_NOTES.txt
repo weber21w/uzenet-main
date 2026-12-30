@@ -1,0 +1,8 @@
+Milestone 26
+===========
+
+Changes in this milestone:
+- Added kernel keyboard.c to the Makefile and link objects.
+- Switched the emulator keyboard input path from the local GetKeyboardChar() stub to the kernel keyboard API.
+- UPETem now uses KeyboardPoll(), KeyboardHasKey(), and KeyboardGetKey(true).
+- This should enable real Uzebox keyboard input without relying on the previous weak stub that always returned 0.

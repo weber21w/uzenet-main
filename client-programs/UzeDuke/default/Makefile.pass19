@@ -1,0 +1,187 @@
+###############################################################################
+# DoomWireframe - Uzebox Mode 23 deathmatch pass 19
+###############################################################################
+
+## General flags
+PROJECT = Doom Wireframe Mode23
+
+# Build one map at a time. Valid: E1M1, E1M3, MAP01, MAP07.
+MAP ?= E1M1
+ifeq ($(MAP),E1M1)
+MAP_ID = 1
+MAP_HEADER = ../maps/doom_map_e1m1.h
+else ifeq ($(MAP),E1M3)
+MAP_ID = 2
+MAP_HEADER = ../maps/doom_map_e1m3.h
+else ifeq ($(MAP),MAP01)
+MAP_ID = 3
+MAP_HEADER = ../maps/doom_map_map01.h
+else ifeq ($(MAP),MAP07)
+MAP_ID = 4
+MAP_HEADER = ../maps/doom_map_map07.h
+else
+$(error Unknown MAP='$(MAP)'; use E1M1, E1M3, MAP01, or MAP07)
+endif
+
+GAME = DoomWireframe_$(MAP)
+GAMEOBJ = DoomWireframe_$(MAP).o
+MCU = atmega644
+TARGET = $(GAME).elf
+CC = avr-gcc
+INFO = ../gameinfo.properties
+UZEBIN_DIR = ../../../bin/
+
+## Kernel settings
+KERNEL_DIR = ../../../kernel
+KERNEL_OPTIONS = -DVIDEO_MODE=23 -DINTRO_LOGO=0 -DVM23_ENABLE_TEXT=0 \
+                 -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 \
+                 -DUART=2 -DUART_RX_BUFFER_SIZE=64 -DUART_TX_BUFFER_SIZE=16 \
+                 -DTRUE_RANDOM_GEN=1 -DCONTROLLERS_VSYNC_READ=0
+
+## Keyboard is disabled by default. This removes keyboard.o, KeyboardPoll() and
+## link chat from the active build/input path. Set KEYBOARD=1 only when testing
+## keyboard support again.
+KEYBOARD ?= 0
+ifeq ($(KEYBOARD),1)
+KERNEL_OPTIONS += -DWITH_KEYBOARD=1 -DWITH_LINK_CHAT=1
+KEYBOARD_OBJECT = keyboard.o
+KEYBOARD_DEP = ../keyboard.h
+else
+KERNEL_OPTIONS += -DWITH_KEYBOARD=0 -DWITH_LINK_CHAT=0
+KEYBOARD_OBJECT =
+KEYBOARD_DEP =
+endif
+
+## Presentation pacing only. Gameplay itself is fixed at 30 Hz.
+## 2 = recommended 30 Hz presentation; 3 = ~20 Hz presentation.
+## FRAME_TICKS=1 only redraws 30 Hz simulation states more often and wastes CPU.
+FRAME_TICKS ?= 2
+
+## Direct-link baud. 9600 remains the conservative default used by Catacombs.
+## Both consoles must use the same value. LINK_BAUD=19200 is available for
+## hardware comparison, but Pass 14 no longer depends on raising the baud rate.
+LINK_BAUD ?= 9600
+
+## Visibility helpers. Both are cheap and can be disabled for comparison.
+CROSSHAIR ?= 1
+ENEMY_FLICKER ?= 1
+SURFACE_STIPPLE ?= 1
+
+## Compile/link options
+COMMON = -mmcu=$(MCU)
+INCLUDES = -I"$(KERNEL_DIR)" -I".."
+
+CFLAGS = $(COMMON)
+CFLAGS += -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os
+CFLAGS += -fsigned-char -ffunction-sections -fdata-sections
+CFLAGS += -MD -MP -MT $(*F).o -MF dep/$(@F).d
+CFLAGS += $(KERNEL_OPTIONS) -DDOOM_FRAME_TICKS=$(FRAME_TICKS) -DDOOM_MAP=$(MAP_ID) -DSERIAL_LINK_BAUD=$(LINK_BAUD)UL \
+          -DDOOM_BLINK_CROSSHAIR=$(CROSSHAIR) -DDOOM_ENEMY_FLICKER=$(ENEMY_FLICKER) \
+          -DDOOM_SURFACE_STIPPLE=$(SURFACE_STIPPLE)
+
+ASMFLAGS = $(CFLAGS)
+ASMFLAGS += -x assembler-with-cpp -Wa,-gdwarf2
+
+LDFLAGS = $(COMMON)
+LDFLAGS += -Wl,-Map=$(GAME).map -Wl,-gc-sections
+
+HEX_FLASH_FLAGS = -R .eeprom
+HEX_EEPROM_FLAGS = -j .eeprom
+HEX_EEPROM_FLAGS += --set-section-flags=.eeprom="alloc,load"
+HEX_EEPROM_FLAGS += --change-section-lma .eeprom=0 --no-change-warnings
+
+OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngine.o \
+          uzeboxSoundEngineCore.o uzeboxVideoEngine.o $(GAMEOBJ) \
+          SerialLink.o NetworkWorkspace.o $(KEYBOARD_OBJECT)
+LINKONLYOBJECTS =
+LIBDIRS =
+LIBS =
+
+.PHONY: all clean size runtime-data reference-data e1m1 e1m3 map01 map07 maps
+all: $(TARGET) $(GAME).hex $(GAME).eep $(GAME).lss $(GAME).uze size
+
+
+runtime-data:
+	@echo "Runtime map headers are pre-generated under ../maps/."
+	@echo "Use tools/gen_runtime_map.py for optimized E1M1 or tools/gen_iwad_map.py for other IWAD maps."
+
+maps: e1m1 e1m3 map01 map07
+
+e1m1:
+	$(MAKE) MAP=E1M1 all
+
+e1m3:
+	$(MAKE) MAP=E1M3 all
+
+map01:
+	$(MAKE) MAP=MAP01 all
+
+map07:
+	$(MAKE) MAP=MAP07 all
+
+reference-data:
+	python3 ../tools/gen_reference_frames.py --source ../../doom-master --output ../doom_reference_frames.h
+
+## Kernel
+uzeboxVideoEngineCore.o: $(KERNEL_DIR)/uzeboxVideoEngineCore.s
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+
+uzeboxSoundEngineCore.o: $(KERNEL_DIR)/uzeboxSoundEngineCore.s
+	$(CC) $(INCLUDES) $(ASMFLAGS) -c $< -o $@
+
+uzeboxCore.o: $(KERNEL_DIR)/uzeboxCore.c
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+uzeboxSoundEngine.o: $(KERNEL_DIR)/uzeboxSoundEngine.c
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+uzeboxVideoEngine.o: $(KERNEL_DIR)/uzeboxVideoEngine.c
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+
+## Game
+$(GAMEOBJ): ../DoomWireframe.c ../doom_runtime_map.h $(MAP_HEADER) ../SerialLink.h $(KEYBOARD_DEP)
+	$(CC) $(INCLUDES) $(CFLAGS) -c ../DoomWireframe.c -o $@
+
+SerialLink.o: ../SerialLink.c ../SerialLink.h ../NetworkWorkspace.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c ../SerialLink.c -o $@
+
+NetworkWorkspace.o: ../NetworkWorkspace.c ../NetworkWorkspace.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c ../NetworkWorkspace.c -o $@
+
+keyboard.o: ../keyboard.c ../keyboard.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c ../keyboard.c -o $@
+
+## Link / output
+$(TARGET): $(OBJECTS)
+	$(CC) $(LDFLAGS) $(OBJECTS) $(LINKONLYOBJECTS) $(LIBDIRS) $(LIBS) -o $(TARGET)
+
+%.hex: $(TARGET)
+	avr-objcopy -O ihex $(HEX_FLASH_FLAGS) $< $@
+
+%.eep: $(TARGET)
+	-avr-objcopy $(HEX_EEPROM_FLAGS) -O ihex $< $@ || exit 0
+
+%.lss: $(TARGET)
+	avr-objdump -h -S $< > $@
+
+%.uze: $(TARGET)
+	-$(UZEBIN_DIR)packrom $(GAME).hex $@ $(INFO)
+
+UNAME := $(shell sh -c 'uname -s 2>/dev/null || echo not')
+AVRSIZEFLAGS := -A $(TARGET)
+ifneq (,$(findstring MINGW,$(UNAME)))
+AVRSIZEFLAGS := -C --mcu=$(MCU) $(TARGET)
+endif
+
+size: $(TARGET)
+	@echo
+	@avr-size $(AVRSIZEFLAGS)
+
+clean:
+	-rm -rf uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngine.o \
+	        uzeboxSoundEngineCore.o uzeboxVideoEngine.o SerialLink.o NetworkWorkspace.o keyboard.o \
+	        DoomWireframe_*.o DoomWireframe_*.elf DoomWireframe_*.hex \
+	        DoomWireframe_*.eep DoomWireframe_*.lss DoomWireframe_*.map \
+	        DoomWireframe_*.uze dep/*
+
+-include $(shell mkdir -p dep 2>/dev/null) $(wildcard dep/*)

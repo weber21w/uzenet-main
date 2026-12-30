@@ -1,0 +1,12 @@
+Milestone 9
+===========
+
+Changes in this milestone:
+- Replaced data/pet_charset1.png and data/pet_charset2.png with the user-provided indexed PNGs.
+- These PNGs are already in the Uzebox palette format expected by gconvert.
+- Updated the 2x preview sheets: data/pet_charset1_256.png and data/pet_charset2_256.png.
+- Kept the gconvert XML and Makefile resource rules from milestone 8 unchanged, so the build continues to generate the charset .inc files from the PNG assets.
+
+Mapping used:
+- pet_charset1.png = uppercase/graphics PET charset
+- pet_charset2.png = upper/lowercase PET charset

@@ -1,0 +1,13 @@
+UzeDuke Pass 53 validation
+
+- E1L1 deterministic regeneration from the supplied DUKE3D.GRP passes.
+- Strict host syntax matrix passes with BOTS=0 and BOTS=1 for Duke plus six retained Doom targets.
+- Inner-loop hints: 178 walls represented by 22 contiguous runs.
+- Pass 52 inner hint storage: 233 bytes. Pass 53 run storage: 66 bytes; run offsets are folded into complex-sector words.
+- Generated gameplay/projection estimate: 11,626 bytes (Pass 52) -> 11,459 bytes (Pass 53), saving 167 bytes.
+- No additional permanent SRAM arrays were added.
+- Stationary puff/effect sectors are assigned at spawn rather than recomputed each rendered frame.
+- Fast Build wall path uses direct b2/b3 height loads, one mover-nibble lookup, and reuses current wall metadata for point2.
+
+Run:
+  python3 tools/check_pass53.py --grp /path/to/DUKE3D.GRP

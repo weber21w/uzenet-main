@@ -1,0 +1,157 @@
+UPETem Milestone 42 - L0 data cache / direct AVR memory paths / exact idle folding
+===============================================================================
+
+Purpose
+-------
+Build on the useful Milestone 41 AVR burst-core speedup by reducing two costs
+that remain disproportionately expensive on ATmega644:
+
+  1. returning to the C interpreter for ordinary absolute/indexed memory ops;
+  2. spending real AVR time executing ROM-2's keyboard wait loop even though
+     the loop has no useful work until the next emulated hardware event.
+
+This milestone keeps exact PET elapsed-cycle accounting. It does not remove or
+approximate VIA/IRQ/keyboard timing.
+
+ROM-2 idle-loop folding
+-----------------------
+ROM-2's BASIC input wait at $E29D is exactly:
+
+    LDA $9E
+    STA $A7
+    BEQ $E29D
+
+while $9E is zero. One complete iteration is 9 PET cycles. Milestone 42 detects
+only this exact ROM-2 state and folds as many whole iterations as fit before the
+next PET I/O event or frame deadline. It applies the same final A/P/$A7/PC state
+and charges every skipped PET cycle to the normal pending/event counters.
+
+The optimization is disabled immediately if a key is pending, IRQ/NMI can be
+serviced, the PC is elsewhere, or the ROM is not ROM-2. The reference full-loop
+and folded-loop states are regression tested.
+
+Build comparison:
+
+    make clean && make PET_CPU_IDLE_SKIP=0
+
+restores literal execution of the wait loop.
+
+AVR L0 data cache
+-----------------
+The assembly core now has a second register-resident L0 cache in addition to
+Milestone 41's instruction-line L0:
+
+  * r2:r3 = current data-line SRAM pointer
+  * r4:r5 = PET base address of that 32-byte line
+  * r6     = shared-cache line identity plus deferred dirty flag
+
+It sits on top of the existing 16x32-byte, 2-way/8-set shared SPI-RAM cache.
+Repeated accesses to the same 32-byte data line therefore need no tag-array
+probe at all. On a different external-RAM line, assembly probes both shared
+cache ways. A resident line is used directly. A genuine miss exits without
+consuming the opcode; the complete C path performs the SPI fill/writeback and
+the next burst can hit it.
+
+Assembly still performs no SPI transaction itself in this stage. This keeps the
+first implementation small and preserves the proven C SPI transaction code
+while eliminating C exits for cache hits.
+
+Dirty writes are accumulated in the L0 state and committed to the shared
+16-bit dirty mask only when the data L0 switches or the burst exits.
+
+Direct assembly data paths
+--------------------------
+Supported data accesses now bypass PetRead()/PetWrite() entirely when safe:
+
+  $0000-$03FF   direct AVR SRAM (zero page, stack, BASIC workspace)
+  $0400-$7FFF   L0/shared SPI-RAM cache hit
+  $8000-$83FF   direct Mode-44 vram[]
+  $C000-$E7FF   direct ROM-2 LPM
+  $E800-$EFFF   always falls back to synchronized C PET-I/O path
+  $F000-$FFFF   direct ROM-2 LPM
+
+The assembly fast core is now explicitly restricted to ROM-2 + full 32K PET
+RAM; other configurations remain on the complete C decoder.
+
+New assembly opcode families
+----------------------------
+Milestone 42 adds common data-heavy operations to the burst core, including:
+
+  * ORA/AND/EOR abs,abs-X,abs-Y
+  * BIT abs
+  * STY/STA/STX abs
+  * STA abs-X,abs-Y and (zp),Y
+  * STY/STA/STX indexed zero-page stores
+  * LDY/LDA/LDX abs
+  * LDA (zp),Y
+  * LDY/LDA/LDX indexed zero-page loads
+  * LDY/LDA/LDX absolute indexed loads
+  * CMP zp,zp-X,abs,abs-X,abs-Y
+  * CPY/CPX abs
+  * DEC/INC abs
+
+6502 page-cross cycle penalties are retained for the indexed read forms.
+Unsupported opcodes, true SPI misses, and PET I/O still rewind to the original
+opcode and execute through the complete C core.
+
+Event-boundary correction
+-------------------------
+A latent Milestone 41 boundary case was fixed: if an assembly burst consumes
+exactly the remaining cycles to a PET device event, pending device time is now
+flushed immediately before another opcode can execute.
+
+Profiling
+---------
+The BASIC-prompt reference profile showed about 90.9% of executed instructions
+were only three already-assembled opcodes:
+
+  BEQ      ~31.2%
+  LDA zp   ~29.8%
+  STA zp   ~29.8%
+
+They form ROM-2's $E29D keyboard polling loop. This is why simply translating
+more opcode handlers cannot by itself solve prompt-idle performance. The exact
+idle fold removes that wasted host work, while the new data path targets BASIC
+and game code that actually computes and accesses RAM.
+
+Source-only profiling helpers are retained in tests/profile_runtime.c and
+profile_hotpc.c. They explicitly disable PET_CPU_IDLE_SKIP so the literal
+instruction stream remains visible to the profiler.
+
+Validation
+----------
+The host regression suite passes:
+
+  deferred absolute CPU-cycle commit: PASS
+  16x32-byte two-way SPI-RAM cache: PASS
+  batched VIA/video cycle advance equivalence: PASS
+  ROM-2 exact 9-cycle idle-loop folding: PASS
+  ROM-2 BASIC keyboard hold/injection: PASS
+  ROM-2 BASIC number/punctuation matrix: PASS
+  full 1024-byte PET screen-RAM window: PASS
+  all four bundled D64 PRG size checks: PASS
+  fast ROM-2 BASIC cold start: PASS
+  deferred PETROBOTS load stability: PASS
+
+pet6502_fast.s also syntax-assembles for ATmega644 with LLVM's AVR assembler.
+Its current assembly .text is 4084 bytes before the final GNU avr-gcc link.
+The local environment still does not have avr-gcc, so final flash/SRAM size and
+real/CUzeBox execution remain hardware-side validation items.
+
+Recommended test
+----------------
+1. make clean && make
+2. Verify BASIC cursor/input still behaves normally.
+3. Compare a compute-bound BASIC loop (rather than cursor blink alone), e.g.:
+
+       FOR I=1 TO 1000:NEXT
+
+   This separates actual 6502 execution speed from the optimized ROM idle loop.
+4. Then run/load PETROBOTS and watch for any cache/memory correctness issue.
+
+Next
+----
+If Milestone 42 is stable, profile real program execution and use that data to
+choose the next assembly work. Likely targets are ADC/SBC and indirect/indexed
+families, followed by either an assembly SPI miss/fill path or a second cache
+geometry optimized for sequential versus random data traffic.

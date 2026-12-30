@@ -1,0 +1,15 @@
+UzeDuke Pass 30 validation
+==========================
+
+- E1L1 source: 317 sectors, 1,937 walls, 639 sprites.
+- Floor slopes remain runtime-flat; host packer now flattens them at the midpoint of the original Build plane range.
+- E1L1 start courtyard slope sectors 234 and 235 pack to floor Z 76; surrounding sector 309 remains Z 73.
+- Former-floor-slope marker uses wall metadata bit 30; Build blocking walls are encoded with the solid-neighbour sentinel.
+- Parallax sky remains wall metadata bit 31.
+- Static E1L1 geometry/start/transport payload remains 10,349 bytes; shared projection tables remain 547 bytes.
+- Silent SE7 transporter pair 259 <-> 272 remains present.
+- check_pass29: strict host syntax passes with BOTS=0 and BOTS=1 over Duke E1L1 and all six retained Doom map targets.
+- check_pass28 passes.
+- check_pass27 compatibility check passes after accepting the newer slope metadata encoding.
+- check_pass30 regenerates maps/build_map_e1l1.h byte-for-byte from the supplied DUKE3D.GRP and validates blocking/portal equivalence.
+- avr-gcc is not installed in this environment; final AVR flash/SRAM figures remain to be measured on the Uzebox toolchain.

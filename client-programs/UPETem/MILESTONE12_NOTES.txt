@@ -1,0 +1,25 @@
+Milestone 12
+============
+
+This milestone adds a custom videoMode44 derived from videoMode41.
+
+Changes:
+- Added local videoMode44/ with videoMode44.def.h, videoMode44.h,
+  videoMode44.c and videoMode44core.s.
+- Switched the Makefile back to VIDEO_MODE=44 and added -I".." so the kernel
+  can pick up the local videoMode44 definitions.
+- Mode 44 is a text-only derivative of Mode 41:
+  * bitmap row modes removed
+  * attribute RAM removed
+  * background-per-line RAM removed
+- Mode 44 keeps the same general Uzebox video mode naming and structure as
+  Mode 41.
+- vram is now treated as a pointer in the PET project, and UPETem assigns it
+  to g_pet_video_ram so the video mode renders directly from the emulator's
+  video RAM buffer.
+- Emulation.c and UPETem.c were updated to use extern u8* vram.
+
+Notes:
+- This is intended as the first custom Mode 44 cut to match the PET use case.
+- SetTileTableRow(), SetBackgroundPerLine(), PutPixel() and GetPixel() are
+  kept as compatibility entry points, but Mode 44 only uses the text path.

@@ -1,0 +1,12 @@
+Milestone 18
+===========
+
+This drop backs mode44 up to a timing-faithful mode41-derived renderer to fix the broken HSYNC/blank screen issue.
+
+Changes:
+- Rebased videoMode44.c/.h/.def.h/.core.s directly on the original mode41 sources.
+- Kept vram as a pointer so the scanline core reads directly from emulated PET video RAM.
+- Restored mode41 timing structures, including aram/bgcolor/v_tbase state, to avoid changing scanline timing.
+- Removed the stripped scanline rewrite which was shortening the hot path and breaking sync.
+
+This is a stabilization step. Once display is correct, bitmap/attribute support can be removed carefully with cycle-matched padding.

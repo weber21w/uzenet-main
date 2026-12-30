@@ -1,0 +1,11 @@
+UzeDuke Pass 46 validation
+==========================
+
+- E1L1 deterministic generation from user-supplied DUKE3D.GRP: PASS
+- strict host compile BOTS=0 / BOTS=1 across Duke + retained Doom targets: PASS
+- theater-window predictive ascent/ledge assist present: PASS
+- airborne collision radius = 3: PASS
+- real bathroom duct low-clearance slope repair: sector 266 = floor 7 / ceiling 13, sector 174 floor = 7: PASS
+- stale overpic-962 special-open rule removed: PASS
+- E1L1 wall switches retained: 9, including 1 exit/nuke button: PASS
+- E1L1 viewscreens/cameras identified: 5 / 7: PASS

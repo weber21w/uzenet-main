@@ -1,0 +1,9 @@
+Milestone 22
+===========
+
+Fixes in this milestone:
+- Fixed the remaining vram declaration mismatch after reverting away from the pointer experiment.
+- Emulation.c now declares video RAM as `extern u8 vram[];` to match videoMode44.h.
+
+Why:
+- The build was failing because Emulation.c still expected `u8* vram` while the custom mode44 now provides the original mode41-style `vram[]` array.

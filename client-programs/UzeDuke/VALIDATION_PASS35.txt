@@ -1,0 +1,8 @@
+pass29: strict host syntax passed with BOTS=0 and BOTS=1 across Duke + six Doom targets
+pass29: static E1L1 payload 10349 bytes; transporter adds 16 bytes and sky markers consume spare wall bit31
+pass29: default solo test build compiles bot AI out; BOTS=1 restores it
+pass35: global column HLR + 16-bucket continuation traversal validated
+pass35: Pass-34 per-wall 128-column aperture rebuild removed
+pass35: crate sector182->261 and dumpster sector185->184 inner loops retained
+pass35: 32 x 8-byte continuation frames = 256 bytes (8 bytes less than Pass 34 stack)
+pass35: static E1L1 payload remains 10481 bytes

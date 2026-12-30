@@ -1,0 +1,1765 @@
+diff -ruN '--exclude=*.pyc' '--exclude=__pycache__' /tmp/doom9cmp/DoomWireframe/DoomWireframe.c ./DoomWireframe.c
+--- /tmp/doom9cmp/DoomWireframe/DoomWireframe.c	2026-08-07 14:36:13.000000000 +0000
++++ ./DoomWireframe.c	2026-08-07 15:01:59.613132323 +0000
+@@ -1,19 +1,24 @@
+ /*
+  * DoomWireframe - Uzebox Mode 23 live-render pass
+  *
+- * Pass 9 retains the compact multi-map deathmatch renderer and adds a persistent
+- * death/spectator state: players respawn only after a fresh button press, while
+- * the corpse-height camera lowers and turns to track the killer.
++ * Pass 10 retains the compact multi-map deathmatch renderer and adds 10-bit
++ * fine-angle turning, custom Super Mouse + physical keyboard input, inexpensive
++ * vertical look by screen-space Y shear, and link-cable keyboard chat.
+  * Entities are inserted when their BSP subsector is visited, so wall/portal
+  * occlusion is inherited from the existing front-to-back aperture clipper
+  * without a pixel Z-buffer.
+  */
+ #include <avr/pgmspace.h>
++#include <avr/io.h>
+ #include <stdint.h>
+ #include <stddef.h>
+ #include <uzebox.h>
++#include "keyboard.h"
+ 
+ #include "doom_runtime_map.h"
++#ifndef WITH_LINK_CHAT
++#define WITH_LINK_CHAT 0
++#endif
+ #ifndef DOOM_COMPACT_MAP
+ #define DOOM_COMPACT_MAP 0
+ #endif
+@@ -39,6 +44,18 @@
+ #define DOOM_HALF_H 32
+ #define DOOM_NEAR 1
+ #define DOOM_BSP_STACK 24u
++#define DOOM_ANGLE_MASK 1023u
++#define DOOM_ANGLE_QUARTER 256u
++#define DOOM_PAD_TURN_FINE_TICKS 4u
++#define DOOM_PAD_TURN_MED_TICKS  8u
++#define DOOM_PAD_TURN_FAST_TICKS 12u
++#define DOOM_PAD_TURN_MAX10 8u
++#define DOOM_DEATH_TURN_STEP10 8u
++#define DOOM_LOOK_LIMIT_PX 16
++#define DOOM_LOOK_MOUSE_QUARTERS 4
++#define DOOM_LOOK_KEY_QUARTERS 4
++#define DOOM_CHAT_CHARS 28u
++#define DOOM_CHAT_TTL 240u
+ 
+ /* Present at most 30 rendered frames/sec by default. Physics still uses the
+  * actual 60 Hz VSYNC delta, so movement speed does not depend on render cost.
+@@ -99,11 +116,14 @@
+ #define DI_USE    0x40u
+ #define DI_FIRE   0x80u
+ 
+-/* The link packet remains two bytes. Byte 0 is the eight movement/action bits
+- * above; byte 1 packs weapon selection plus jump. */
++/* The link packet remains two gameplay bytes. Byte 0 carries movement/actions.
++ * Byte 1 keeps weapon/jump/respawn in the low nibble and a signed 4-bit
++ * fine-yaw delta in the high nibble. */
+ #define DA_WEAPON_MASK 0x03u
+ #define DA_JUMP        0x04u
+ #define DA_RESPAWN     0x08u
++#define DA_STATE_MASK  0x0fu
++#define DA_TURN_SHIFT  4u
+ 
+ #define DOOM_MODE_TITLE   0u
+ #define DOOM_MODE_BOT     1u
+@@ -119,7 +139,7 @@
+ typedef struct {
+     int32_t x88,y88;
+     int16_t z88,vz88;
+-    uint8_t angle;
++    uint16_t angle;
+     uint8_t health;
+     uint8_t weapon;
+     uint8_t ammo[DOOM_WEAPON_COUNT];
+@@ -135,7 +155,7 @@
+ 
+ typedef struct {
+     int32_t x88,y88;
+-    uint8_t angle;
++    uint16_t angle;
+     int8_t z;
+     uint8_t type;
+     uint8_t owner;
+@@ -159,17 +179,33 @@
+ static uint8_t link_phase;
+ static uint8_t link_local_token,link_remote_token;
+ static uint8_t link_clash_counter,link_wait_ticks;
++static int16_t link_mouse_turn_pending;
++static uint16_t link_mouse_turn_target;
++static int8_t link_mouse_turn_code;
+ static uint16_t link_seed;
+ static uint16_t sim_frame;
+ static uint16_t doom_dist_approx(int16_t dx,int16_t dy);
+ static uint16_t old_pad;
++static int16_t view_shear_q4;
+ static uint8_t desired_weapon;
++static uint8_t mouse_present;
++static int8_t mouse_dx,mouse_dy;
++static uint8_t keyboard_key;
++static uint8_t chat_active;
++static uint8_t chat_local_len,chat_remote_len;
++static uint8_t chat_remote_ttl;
++static uint8_t chat_remote_open;
++static char chat_local[DOOM_CHAT_CHARS+1u];
++static char chat_remote[DOOM_CHAT_CHARS+1u];
++static uint8_t chat_tx[8];
++static uint8_t chat_tx_head,chat_tx_tail;
+ static uint8_t title_choice;
+ static uint8_t bot_input,bot_aux;
+ static uint8_t bot_waypoint,bot_stuck,bot_decision_ticks;
+ static int16_t bot_last_x,bot_last_y;
+ static uint8_t prev_input[2];
+ static uint8_t prev_aux[2];
++static uint8_t turn_hold[2];
+ static uint8_t spawn_serial[2];
+ static uint16_t player_ss[2];
+ static uint16_t projectile_ss[DOOM_MAX_PROJECTILES];
+@@ -197,12 +233,200 @@
+ static int16_t frac_vx;
+ static int16_t frac_vy;
+ static int8_t eye_z;
++static int8_t view_shear_px;
+ 
+ typedef struct {
+     int16_t vx;
+     int16_t vy;
+ } ViewPoint;
+ 
++#ifndef MOUSE_SIGNATURE
++#define MOUSE_SIGNATURE 0x8000u
++#endif
++#ifndef BTN_MOUSE_LEFT
++#define BTN_MOUSE_LEFT 0x0200u
++#endif
++#ifndef BTN_MOUSE_RIGHT
++#define BTN_MOUSE_RIGHT 0x0100u
++#endif
++
++#ifdef __AVR__
++static int8_t doom_mouse_axis(uint8_t raw)
++{
++    int8_t amount=(int8_t)(raw&0x7fu);
++    return (raw&0x80u)?(int8_t)-amount:amount;
++}
++#endif
++
++/* Port 1 is read locally so a 32-clock Super Mouse report can be captured as
++ * one transaction. Port 2 is reserved for the Uzebox keyboard and is polled
++ * immediately afterward by KeyboardPoll(). The kernel SNES_MOUSE path remains
++ * disabled, preserving the user's extended sign/magnitude protocol. */
++static uint16_t doom_poll_controller(void)
++{
++    uint16_t keys;
++    mouse_present=0u;mouse_dx=0;mouse_dy=0;
++#ifdef __AVR__
++    uint16_t lo=0u,hi=0u;
++    uint8_t i,j;
++#define DOOM_WAIT200NS() asm volatile("lpm\n\tlpm\n\t")
++    JOYPAD_OUT_PORT |= _BV(JOYPAD_LATCH_PIN);
++    for(i=0u;i<9u;++i) DOOM_WAIT200NS();
++    JOYPAD_OUT_PORT &= (uint8_t)~_BV(JOYPAD_LATCH_PIN);
++    for(i=0u;i<16u;++i){
++        lo>>=1;
++        JOYPAD_OUT_PORT &= (uint8_t)~_BV(JOYPAD_CLOCK_PIN);
++        if((JOYPAD_IN_PORT&_BV(JOYPAD_DATA1_PIN))==0u) lo|=0x8000u;
++        JOYPAD_OUT_PORT |= _BV(JOYPAD_CLOCK_PIN);
++        for(j=0u;j<34u;++j) DOOM_WAIT200NS();
++    }
++    if(lo&MOUSE_SIGNATURE){
++        for(i=0u;i<9u;++i) DOOM_WAIT200NS();
++        for(i=0u;i<16u;++i){
++            hi<<=1;
++            JOYPAD_OUT_PORT &= (uint8_t)~_BV(JOYPAD_CLOCK_PIN);
++            if((JOYPAD_IN_PORT&_BV(JOYPAD_DATA1_PIN))==0u) hi|=1u;
++            JOYPAD_OUT_PORT |= _BV(JOYPAD_CLOCK_PIN);
++            for(j=0u;j<34u;++j) DOOM_WAIT200NS();
++        }
++    }
++#undef DOOM_WAIT200NS
++    keys=(uint16_t)(lo&~MOUSE_SIGNATURE);
++    if(lo&MOUSE_SIGNATURE){
++        mouse_present=1u;
++        mouse_dx=doom_mouse_axis((uint8_t)hi);
++        mouse_dy=doom_mouse_axis((uint8_t)(hi>>8));
++        keys&=(uint16_t)~(BTN_MOUSE_LEFT|BTN_MOUSE_RIGHT);
++        if(lo&BTN_MOUSE_LEFT) keys|=BTN_B;   /* fire */
++        if(lo&BTN_MOUSE_RIGHT) keys|=BTN_A; /* use */
++    }
++#else
++    keys=ReadJoypad(0);
++#endif
++    return keys;
++}
++
++static void doom_adjust_view_shear(int16_t dq4)
++{
++    const int16_t lim=(int16_t)(DOOM_LOOK_LIMIT_PX*4);
++    int16_t v=(int16_t)(view_shear_q4+dq4);
++    if(v>lim) v=lim;
++    if(v<-lim) v=-lim;
++    view_shear_q4=v;
++}
++
++static int8_t doom_clamp_turn_code(int16_t v);
++
++static int8_t doom_mouse_turn_code(void)
++{
++    /* Positive world angle is left/counter-clockwise; positive mouse X is
++     * rightward, hence the sign inversion. One encoded count is one 10-bit
++     * angle unit (0.3515625 degrees), with the signed nibble saturating only
++     * on fast flicks. */
++    return doom_clamp_turn_code((int16_t)-mouse_dx);
++}
++
++static void doom_chat_reset(void)
++{
++    chat_active=0u;chat_local_len=chat_remote_len=0u;
++    chat_remote_ttl=0u;chat_remote_open=0u;chat_tx_head=chat_tx_tail=0u;
++    chat_local[0]=chat_remote[0]='\0';
++}
++
++static void doom_chat_queue(uint8_t ch)
++{
++#if WITH_LINK_CHAT
++    const uint8_t next=(uint8_t)((chat_tx_head+1u)&7u);
++    if(next==chat_tx_tail) return;
++    chat_tx[chat_tx_head]=ch;chat_tx_head=next;
++#else
++    (void)ch;
++#endif
++}
++
++#if WITH_LINK_CHAT
++uint8_t LinkChat_TakeOutgoingByte(void)
++{
++    uint8_t ch;
++    if(chat_tx_tail==chat_tx_head) return 0u;
++    ch=chat_tx[chat_tx_tail];chat_tx_tail=(uint8_t)((chat_tx_tail+1u)&7u);
++    return (uint8_t)(ch&0x7fu);
++}
++
++void LinkChat_ReceiveByte(uint8_t ch)
++{
++    ch&=0x7fu;
++    if(ch==KB_ESC){
++        chat_remote_len=0u;chat_remote[0]='\0';chat_remote_open=0u;chat_remote_ttl=0u;
++        return;
++    }
++    if(ch==KB_ENTER){
++        chat_remote_open=0u;chat_remote_ttl=DOOM_CHAT_TTL;
++        return;
++    }
++    if(ch==KB_BCKSP){
++        if(chat_remote_len) chat_remote[--chat_remote_len]='\0';
++        chat_remote_open=1u;chat_remote_ttl=DOOM_CHAT_TTL;
++        return;
++    }
++    if(ch>=32u && ch<127u){
++        if(!chat_remote_open){chat_remote_len=0u;chat_remote[0]='\0';chat_remote_open=1u;}
++        if(chat_remote_len<DOOM_CHAT_CHARS){
++            chat_remote[chat_remote_len++]=(char)ch;chat_remote[chat_remote_len]='\0';
++        }
++        chat_remote_ttl=DOOM_CHAT_TTL;
++    }
++}
++#else
++uint8_t LinkChat_TakeOutgoingByte(void){ return 0u; }
++void LinkChat_ReceiveByte(uint8_t ch){ (void)ch; }
++#endif
++
++static uint8_t doom_chat_sanitize(uint8_t key)
++{
++    if((key>='A'&&key<='Z') || (key>='a'&&key<='z') ||
++       (key>='0'&&key<='9') || key==' ' || key=='.' || key==',' || key=='!' ||
++       key=='?' || key==':' || key=='/' || key=='-' || key=='<' || key=='>') return key;
++    return '?';
++}
++
++/* Returns non-zero when the key belongs to chat and must not also trigger a
++ * gameplay/menu command. The 7-bit link slot carries one typed character per
++ * gameplay packet without increasing the Catacombs-derived 8-byte frame. */
++static uint8_t doom_chat_handle_key(uint8_t key)
++{
++#if WITH_LINK_CHAT
++    if(!chat_active){
++        if(game_mode==DOOM_MODE_LINK && (key=='t' || key=='T')){
++            chat_active=1u;chat_local_len=0u;chat_local[0]='\0';
++            return 1u;
++        }
++        return 0u;
++    }
++    if(!key) return 1u;
++    if(key==KB_ESC){
++        doom_chat_queue(KB_ESC);chat_active=0u;chat_local_len=0u;chat_local[0]='\0';
++        return 1u;
++    }
++    if(key==KB_ENTER){
++        doom_chat_queue(KB_ENTER);chat_active=0u;
++        return 1u;
++    }
++    if(key==KB_BCKSP){
++        if(chat_local_len){chat_local[--chat_local_len]='\0';doom_chat_queue(KB_BCKSP);}
++        return 1u;
++    }
++    if(key>=32u && key<127u && chat_local_len<DOOM_CHAT_CHARS){
++        key=doom_chat_sanitize(key);
++        chat_local[chat_local_len++]=(char)key;chat_local[chat_local_len]='\0';
++        doom_chat_queue(key);
++    }
++    return 1u;
++#else
++    (void)key;return 0u;
++#endif
++}
++
+ static int16_t doom_round_shift8(int32_t v)
+ {
+     if(v >= 0) return (int16_t)((v + 128) >> 8);
+@@ -515,12 +739,36 @@
+ #endif
+ }
+ 
++/* 10-bit angle lookup (1024 steps/turn) interpolated from the compact 256-step
++ * sine source. This costs two table reads only when the low two angle bits are
++ * non-zero; exact quarter-byte angles retain the old path. */
++static int16_t doom_sin10(uint16_t a)
++{
++    const uint8_t base=(uint8_t)((a>>2)&0xffu);
++    const uint8_t frac=(uint8_t)(a&3u);
++    int16_t v0;
++    if(!frac) return doom_sin8(base);
++    v0=doom_sin8(base);
++    {
++        const int16_t v1=doom_sin8((uint8_t)(base+1u));
++        const int16_t d=(int16_t)(v1-v0);
++        if(d>=0) return (int16_t)(v0+(int16_t)((d*frac+2)/4));
++        return (int16_t)(v0-(int16_t)(((-d)*frac+2)/4));
++    }
++}
++
++static uint16_t doom_angle_add(uint16_t a,int16_t delta)
++{
++    return (uint16_t)((a+(uint16_t)delta)&DOOM_ANGLE_MASK);
++}
++
+ static void doom_prepare_view(void)
+ {
+-    view_sin = doom_sin8(player_angle);
+-    view_cos = doom_sin8((uint8_t)(player_angle+64u));
++    view_sin = doom_sin10(player_angle);
++    view_cos = doom_sin10(doom_angle_add(player_angle,DOOM_ANGLE_QUARTER));
+     player_x_int = (int16_t)(player_x88 >> 8);
+     player_y_int = (int16_t)(player_y88 >> 8);
++    view_shear_px=(int8_t)(view_shear_q4/4);
+ 
+     /* Vertex fractions are zero, so relative fractional XY is simply the
+      * negative player fraction. Fold that into two constants once per frame. */
+@@ -605,7 +853,7 @@
+     int16_t yoff;
+     if(q >= 0) yoff = (int16_t)((q * 4 + 2) / 5);
+     else yoff = (int16_t)(-(((-q) * 4 + 2) / 5));
+-    return (int16_t)(DOOM_HALF_H - yoff);
++    return (int16_t)(DOOM_HALF_H + view_shear_px - yoff);
+ }
+ 
+ static int16_t doom_lerp_y(int16_t x0, int16_t y0,
+@@ -1293,7 +1541,7 @@
+         p->z88=(int16_t)((int16_t)doom_subsector_floor(ss)*256);p->vz88=0;p->on_ground=1u;
+     }
+     spawn_serial[slot]++;
+-    p->angle=(uint8_t)pgm_read_byte(&doom_dm_starts[idx].angle);
++    p->angle=(uint16_t)((uint16_t)pgm_read_byte(&doom_dm_starts[idx].angle)<<2);
+     p->health=100u;p->weapon=DOOM_WEAPON_SSG;p->cooldown=0u;
+     p->ammo[DOOM_WEAPON_SSG]=DOOM_START_SHELLS;
+     p->ammo[DOOM_WEAPON_ROCKET]=DOOM_START_ROCKETS;
+@@ -1307,7 +1555,7 @@
+     uint8_t f0=players[0].frags,f1=players[1].frags;
+     spawn_serial[0]=spawn_serial[1]=0u;
+     players[0].active=players[1].active=0u;
+-    prev_input[0]=prev_input[1]=0u;prev_aux[0]=prev_aux[1]=0u;
++    prev_input[0]=prev_input[1]=0u;prev_aux[0]=prev_aux[1]=0u;turn_hold[0]=turn_hold[1]=0u;
+     doom_spawn_player(0u);doom_spawn_player(1u);
+     players[0].frags=f0;players[1].frags=f1;
+     for(uint8_t i=0;i<DOOM_MAX_PROJECTILES;++i) projectiles[i].active=0u;
+@@ -1320,8 +1568,8 @@
+ {
+ #if DOOM_DOOR_TRIGGER_COUNT > 0
+     const int16_t px=doom_pos_full_x(p->x88),py=doom_pos_full_y(p->y88);
+-    const int16_t ss=doom_sin8(p->angle);
+-    const int16_t cc=doom_sin8((uint8_t)(p->angle+64u));
++    const int16_t ss=doom_sin10(p->angle);
++    const int16_t cc=doom_sin10(doom_angle_add(p->angle,DOOM_ANGLE_QUARTER));
+     int32_t best=(int32_t)DOOM_DOOR_USE_RANGE*DOOM_DOOR_USE_RANGE+1;
+     uint8_t best_door=0xffu;
+     for(uint8_t i=0u;i<DOOM_DOOR_TRIGGER_COUNT;++i){
+@@ -1471,16 +1719,18 @@
+ 
+ static void doom_fire_ssg(uint8_t slot)
+ {
+-    static const int8_t spread[9]={-8,-6,-4,-2,0,2,4,6,8};
++    /* Same +/-11.25 degree spread as the 8-bit renderer, expressed in 10-bit
++     * angle units. */
++    static const int8_t spread[9]={-32,-24,-16,-8,0,8,16,24,32};
+     DoomPlayer *p=&players[slot];
+     const uint8_t target=(uint8_t)(slot^1u);
+     const int16_t ax=doom_pos_full_x(p->x88),ay=doom_pos_full_y(p->y88);
+     const int8_t z=(int8_t)(doom_player_z_ps(p)+DOOM_EYE_HEIGHT_PS);
+     uint8_t hits=0u;
+     for(uint8_t i=0;i<9u;++i){
+-        uint8_t a=(uint8_t)(p->angle+(uint8_t)spread[i]);
+-        int16_t sn=doom_sin8(a);
+-        int16_t cs=doom_sin8((uint8_t)(a+64u));
++        uint16_t a=doom_angle_add(p->angle,spread[i]);
++        int16_t sn=doom_sin10(a);
++        int16_t cs=doom_sin10(doom_angle_add(a,DOOM_ANGLE_QUARTER));
+         int16_t bx=(int16_t)(ax+((int32_t)cs*2048>>8));
+         int16_t by=(int16_t)(ay+((int32_t)sn*2048>>8));
+         int16_t hx=bx,hy=by;
+@@ -1496,8 +1746,8 @@
+ static void doom_spawn_projectile(uint8_t slot,uint8_t type)
+ {
+     DoomPlayer *p=&players[slot];
+-    int16_t sn=doom_sin8(p->angle);
+-    int16_t cs=doom_sin8((uint8_t)(p->angle+64u));
++    int16_t sn=doom_sin10(p->angle);
++    int16_t cs=doom_sin10(doom_angle_add(p->angle,DOOM_ANGLE_QUARTER));
+     for(uint8_t i=0;i<DOOM_MAX_PROJECTILES;++i) if(!projectiles[i].active){
+         projectiles[i].x88=p->x88+((int32_t)cs*24/8);
+         projectiles[i].y88=p->y88+((int32_t)sn*24/8);
+@@ -1541,8 +1791,8 @@
+         uint8_t speed;
+         if(!pr->active) continue;
+         if(pr->ttl==0u){pr->active=0u;continue;} pr->ttl--;
+-        sn=doom_sin8(pr->angle);
+-        cs=doom_sin8((uint8_t)(pr->angle+64u));
++        sn=doom_sin10(pr->angle);
++        cs=doom_sin10(doom_angle_add(pr->angle,DOOM_ANGLE_QUARTER));
+         speed=(pr->type==DOOM_PROJECTILE_ROCKET)?12u:15u;
+         ax=doom_pos_full_x(pr->x88);ay=doom_pos_full_y(pr->y88);
+         pr->x88+=((int32_t)cs*speed/8);pr->y88+=((int32_t)sn*speed/8);
+@@ -1598,6 +1848,7 @@
+     const uint8_t pressed=(uint8_t)(input & (uint8_t)~prev_input[slot]);
+     const uint8_t jump_pressed=(uint8_t)(jump && !(prev_aux[slot]&DA_JUMP));
+     if(p->respawn_ticks){
++        turn_hold[slot]=0u;
+         /* Death is a persistent state.  The counter is only the death-camera
+          * age; it never reaches zero on its own.  A fresh respawn request is
+          * carried in the deterministic aux byte, so link peers respawn on the
+@@ -1615,28 +1866,48 @@
+             const int16_t kx=doom_pos_full_x(players[p->killer].x88);
+             const int16_t ky=doom_pos_full_y(players[p->killer].y88);
+             const int16_t dx=(int16_t)(kx-px),dy=(int16_t)(ky-py);
+-            const int16_t sn=doom_sin8(p->angle);
+-            const int16_t cs=doom_sin8((uint8_t)(p->angle+64u));
++            const int16_t sn=doom_sin10(p->angle);
++            const int16_t cs=doom_sin10(doom_angle_add(p->angle,DOOM_ANGLE_QUARTER));
+             const int32_t cross=(int32_t)cs*dy-(int32_t)sn*dx;
+             const uint16_t dist=doom_dist_approx(dx,dy);
+-            if(cross>(int32_t)dist*4) p->angle=(uint8_t)(p->angle+2u);
+-            else if(cross<-(int32_t)dist*4) p->angle=(uint8_t)(p->angle-2u);
++            if(cross>(int32_t)dist*4) p->angle=doom_angle_add(p->angle,DOOM_DEATH_TURN_STEP10);
++            else if(cross<-(int32_t)dist*4) p->angle=doom_angle_add(p->angle,-(int16_t)DOOM_DEATH_TURN_STEP10);
+         }
+         prev_input[slot]=input;prev_aux[slot]=aux;return;
+     }
+     if(weapon<DOOM_WEAPON_COUNT) p->weapon=weapon;
+     if(p->cooldown) p->cooldown--;
+     if(p->muzzle_ticks) p->muzzle_ticks--;
+-    if((input&DI_TURN_L) && !(input&DI_TURN_R)) p->angle=(uint8_t)(p->angle+2u);
+-    if((input&DI_TURN_R) && !(input&DI_TURN_L)) p->angle=(uint8_t)(p->angle-2u);
++    {
++        const uint8_t turning=(uint8_t)(((input&DI_TURN_L)!=0u)^((input&DI_TURN_R)!=0u));
++        int16_t step=0;
++        if(turning){
++            uint8_t held=turn_hold[slot];
++            if(held<255u) ++held;
++            turn_hold[slot]=held;
++            if(held<=DOOM_PAD_TURN_FINE_TICKS) step=1;
++            else if(held<=DOOM_PAD_TURN_MED_TICKS) step=2;
++            else if(held<=DOOM_PAD_TURN_FAST_TICKS) step=4;
++            else step=DOOM_PAD_TURN_MAX10;
++            if(input&DI_TURN_R) step=-step;
++            p->angle=doom_angle_add(p->angle,step);
++        }else turn_hold[slot]=0u;
++        /* High nibble is a signed four-bit fine yaw delta. Mouse movement is
++         * sampled once per VSYNC and therefore remains deterministic in link play. */
++        {
++            int8_t fine=(int8_t)(aux>>DA_TURN_SHIFT);
++            if(fine&0x08) fine=(int8_t)(fine-16);
++            if(fine) p->angle=doom_angle_add(p->angle,fine);
++        }
++    }
+     if(pressed&DI_USE) doom_use_door_player(p);
+     if(jump_pressed && p->on_ground){
+         p->vz88=DOOM_JUMP_VEL88;
+         p->on_ground=0u;
+     }
+     {
+-        const int16_t sn=doom_sin8(p->angle);
+-        const int16_t cs=doom_sin8((uint8_t)(p->angle+64u));
++        const int16_t sn=doom_sin10(p->angle);
++        const int16_t cs=doom_sin10(doom_angle_add(p->angle,DOOM_ANGLE_QUARTER));
+         const int16_t fdx=(int16_t)(((int32_t)cs*5)/8);
+         const int16_t fdy=(int16_t)(((int32_t)sn*5)/8);
+         const int16_t ldx=(int16_t)-fdy,ldy=fdx;
+@@ -1672,29 +1943,42 @@
+     doom_update_doors(1u);
+     doom_update_projectiles();
+     doom_update_puffs();
++    if(chat_remote_ttl) chat_remote_ttl--;
++}
++
++static int8_t doom_clamp_turn_code(int16_t v)
++{
++    if(v>7) return 7;
++    if(v<-8) return -8;
++    return (int8_t)v;
+ }
+ 
+-static uint8_t doom_encode_input(uint16_t pad)
++static uint8_t doom_encode_input(uint16_t pad,uint16_t kb)
+ {
+     uint8_t v=0u;
+-    if(pad&BTN_UP) v|=DI_FWD;
+-    if(pad&BTN_DOWN) v|=DI_BACK;
+-    if(pad&BTN_LEFT) v|=DI_TURN_L;
+-    if(pad&BTN_RIGHT) v|=DI_TURN_R;
+-    if(pad&BTN_SL) v|=DI_STRAFE_L;
+-    if(pad&BTN_SR) v|=DI_STRAFE_R;
+-    if(pad&BTN_A) v|=DI_USE;
+-    if(pad&BTN_B) v|=DI_FIRE;
++    if((pad&BTN_UP) || (kb&DOOM_KB_FWD)) v|=DI_FWD;
++    if((pad&BTN_DOWN) || (kb&DOOM_KB_BACK)) v|=DI_BACK;
++    if((pad&BTN_LEFT) || (kb&DOOM_KB_TURN_L)) v|=DI_TURN_L;
++    if((pad&BTN_RIGHT) || (kb&DOOM_KB_TURN_R)) v|=DI_TURN_R;
++    if((pad&BTN_SL) || (kb&DOOM_KB_STRAFE_L)) v|=DI_STRAFE_L;
++    if((pad&BTN_SR) || (kb&DOOM_KB_STRAFE_R)) v|=DI_STRAFE_R;
++    if((pad&BTN_A) || (kb&DOOM_KB_USE)) v|=DI_USE;
++    if((pad&BTN_B) || (kb&DOOM_KB_FIRE)) v|=DI_FIRE;
+     return v;
+ }
+ 
+-static uint8_t doom_encode_aux(uint16_t pad,uint16_t pressed)
++static uint8_t doom_encode_aux(uint16_t pad,uint16_t pressed,uint16_t kb,
++                               uint8_t key_event,int8_t fine_turn)
+ {
+     const uint16_t respawn_buttons=(uint16_t)(BTN_UP|BTN_DOWN|BTN_LEFT|BTN_RIGHT|
+                                               BTN_SL|BTN_SR|BTN_A|BTN_B|BTN_X|BTN_Y|BTN_START|BTN_SELECT);
++    const uint8_t jump=(uint8_t)(((pad&BTN_X)!=0u) || ((kb&DOOM_KB_JUMP)!=0u));
++    const uint8_t respawn=(uint8_t)(((pressed&respawn_buttons)!=0u) || key_event!=0u);
++    const uint8_t turn_nibble=(uint8_t)((uint8_t)fine_turn&0x0fu);
+     return (uint8_t)((desired_weapon&DA_WEAPON_MASK) |
+-                     ((pad&BTN_X)?DA_JUMP:0u) |
+-                     ((pressed&respawn_buttons)?DA_RESPAWN:0u));
++                     (jump?DA_JUMP:0u) |
++                     (respawn?DA_RESPAWN:0u) |
++                     (uint8_t)(turn_nibble<<DA_TURN_SHIFT));
+ }
+ 
+ static uint16_t doom_dist_approx(int16_t dx,int16_t dy)
+@@ -1752,7 +2036,7 @@
+         weapon=b->weapon;
+     }
+ 
+-    sn=doom_sin8(b->angle);cs=doom_sin8((uint8_t)(b->angle+64u));
++    sn=doom_sin10(b->angle);cs=doom_sin10(doom_angle_add(b->angle,DOOM_ANGLE_QUARTER));
+     cross=(int32_t)cs*dy-(int32_t)sn*dx;
+     dot=(int32_t)cs*dx+(int32_t)sn*dy;
+     if(cross>(int32_t)dist*12) in|=DI_TURN_L;
+@@ -1799,14 +2083,18 @@
+ 
+ static void doom_begin_link(void)
+ {
++    doom_chat_reset();
++    link_mouse_turn_pending=0;link_mouse_turn_target=0xffffu;link_mouse_turn_code=0;
+     link_seed=GetTrueRandomSeed();
+-    link_local_token=doom_make_link_token((uint16_t)(link_seed^ReadJoypad(0)));
++    link_local_token=doom_make_link_token((uint16_t)(link_seed^old_pad));
+     link_remote_token=0u;link_clash_counter=0u;link_wait_ticks=0u;link_phase=0u;
+     SerialLink_Init();game_mode=DOOM_MODE_CONNECT;
+ }
+ 
+ static void doom_cancel_link(void)
+ {
++    doom_chat_reset();
++    link_mouse_turn_pending=0;link_mouse_turn_target=0xffffu;link_mouse_turn_code=0;
+     SerialLink_Stop();game_mode=DOOM_MODE_TITLE;local_slot=0u;link_seed=DOOM_PRACTICE_SEED;
+     players[0].frags=players[1].frags=0u;
+     doom_reset_match();players[1].active=1u;desired_weapon=DOOM_WEAPON_SSG;
+@@ -1937,9 +2225,18 @@
+ 
+ static void doom_draw_char(int16_t x,int16_t y,char ch)
+ {
++    if(ch>='a' && ch<='z') ch=(char)(ch-'a'+'A');
+     if(ch>='A' && ch<='Z') doom_draw_glyph_rows(x,y,&doom_letter_rows[(uint8_t)(ch-'A')][0]);
+     else if(ch>='0' && ch<='9') doom_draw_digit(x,y,(uint8_t)(ch-'0'));
+     else if(ch=='-') ArduboyDrawLine(x,(int16_t)(y+2),(int16_t)(x+2),(int16_t)(y+2),1u);
++    else if(ch=='.') ArduboyDrawPixel((int16_t)(x+1),(int16_t)(y+4),1u);
++    else if(ch==','){ArduboyDrawPixel((int16_t)(x+1),(int16_t)(y+3),1u);ArduboyDrawPixel(x,(int16_t)(y+4),1u);}
++    else if(ch=='!'){ArduboyDrawLine((int16_t)(x+1),y,(int16_t)(x+1),(int16_t)(y+2),1u);ArduboyDrawPixel((int16_t)(x+1),(int16_t)(y+4),1u);}
++    else if(ch=='?'){ArduboyDrawLine(x,y,(int16_t)(x+2),y,1u);ArduboyDrawPixel((int16_t)(x+2),(int16_t)(y+1),1u);ArduboyDrawPixel((int16_t)(x+1),(int16_t)(y+2),1u);ArduboyDrawPixel((int16_t)(x+1),(int16_t)(y+4),1u);}
++    else if(ch==':'){ArduboyDrawPixel((int16_t)(x+1),(int16_t)(y+1),1u);ArduboyDrawPixel((int16_t)(x+1),(int16_t)(y+3),1u);}
++    else if(ch=='>'){ArduboyDrawPixel(x,y,1u);ArduboyDrawPixel((int16_t)(x+1),(int16_t)(y+1),1u);ArduboyDrawPixel((int16_t)(x+2),(int16_t)(y+2),1u);ArduboyDrawPixel((int16_t)(x+1),(int16_t)(y+3),1u);ArduboyDrawPixel(x,(int16_t)(y+4),1u);}
++    else if(ch=='<'){ArduboyDrawPixel((int16_t)(x+2),y,1u);ArduboyDrawPixel((int16_t)(x+1),(int16_t)(y+1),1u);ArduboyDrawPixel(x,(int16_t)(y+2),1u);ArduboyDrawPixel((int16_t)(x+1),(int16_t)(y+3),1u);ArduboyDrawPixel((int16_t)(x+2),(int16_t)(y+4),1u);}
++    else if(ch=='/') ArduboyDrawLine(x,(int16_t)(y+4),(int16_t)(x+2),y,1u);
+ }
+ 
+ static void doom_draw_text_P(int16_t x,int16_t y,const char *s)
+@@ -2030,19 +2327,51 @@
+     }
+ }
+ 
++static void doom_draw_text_ram(int16_t x,int16_t y,const char *s,uint8_t maxchars)
++{
++    uint8_t n=0u;
++    while(*s && n<maxchars){
++        if(*s!=' ') doom_draw_char(x,y,*s);
++        x=(int16_t)(x+4);++s;++n;
++    }
++}
++
++static void doom_draw_chat_overlay(void)
++{
++#if WITH_LINK_CHAT
++    if(!chat_active && !chat_remote_ttl) return;
++    {
++        const int16_t first=chat_active?51:57;
++        for(int16_t y=first;y<64;++y) ArduboyDrawLine(0,y,127,y,0u);
++    }
++    if(chat_active){
++        doom_draw_char(0,52,'>');
++        doom_draw_text_ram(4,52,chat_local,DOOM_CHAT_CHARS);
++    }
++    if(chat_remote_ttl){
++        doom_draw_char(0,58,'P');
++        doom_draw_digit(4,58,(uint8_t)((local_slot^1u)+1u));
++        doom_draw_char(8,58,'>');
++        doom_draw_text_ram(12,58,chat_remote,(uint8_t)(DOOM_CHAT_CHARS-2u));
++    }
++#endif
++}
++
+ int main(void)
+ {
+     uint16_t last_tick;
+     uint8_t pending_ticks=0u;
+     uint8_t render_ticks=0u;
+     local_slot=0u;game_mode=DOOM_MODE_TITLE;desired_weapon=DOOM_WEAPON_SSG;
+-    title_choice=0u;link_seed=DOOM_PRACTICE_SEED;
++    title_choice=0u;link_seed=DOOM_PRACTICE_SEED;view_shear_q4=0;
+     players[0].frags=players[1].frags=0u;prev_input[0]=prev_input[1]=0u;prev_aux[0]=prev_aux[1]=0u;
+-    doom_reset_match();doom_bot_reset();
++    doom_chat_reset();doom_reset_match();doom_bot_reset();
+     SetPalette(DOOM_COLOR_WHITE,DOOM_COLOR_BLACK);
+     last_tick=GetVsyncCounter();
+     for(;;){
+-        uint16_t now,elapsed,pad,pressed;
++        uint16_t now,elapsed,pad,pressed,kbstate;
++        uint8_t key_consumed=0u,key_event=0u;
++        int8_t fine_turn=0;
+         WaitVsync(1); /* also protects the Mode 23 buffer returned by Display() */
+         now=GetVsyncCounter();
+         elapsed=(uint16_t)(now-last_tick);last_tick=now;
+@@ -2052,28 +2381,57 @@
+         if(pending_ticks>DOOM_MAX_SIM_TICKS) pending_ticks=DOOM_MAX_SIM_TICKS;
+         render_ticks=(uint8_t)(render_ticks+(uint8_t)elapsed);
+ 
+-        pad=ReadJoypad(0);pressed=(uint16_t)(pad & (uint16_t)~old_pad);old_pad=pad;
++        /* Complete the P1 joypad/Super Mouse transaction before polling the
++         * P2 keyboard, since latch/clock are shared by both controller ports. */
++        pad=doom_poll_controller();
++        KeyboardPoll();
++        keyboard_key=KeyboardHasKey()?KeyboardGetKey(true):0u;
++        kbstate=DoomKeyboardGetState();
++        pressed=(uint16_t)(pad & (uint16_t)~old_pad);old_pad=pad;
++
++        key_consumed=doom_chat_handle_key(keyboard_key);
++        if(!key_consumed) key_event=keyboard_key;
++        if(chat_active) kbstate=0u;
++
++        if(game_mode!=DOOM_MODE_TITLE && game_mode!=DOOM_MODE_CONNECT){
++            if(mouse_present && mouse_dy)
++                doom_adjust_view_shear((int16_t)-mouse_dy*DOOM_LOOK_MOUSE_QUARTERS);
++            if(!chat_active){
++                if((kbstate&DOOM_KB_LOOK_UP) && !(kbstate&DOOM_KB_LOOK_DOWN))
++                    doom_adjust_view_shear(DOOM_LOOK_KEY_QUARTERS);
++                else if((kbstate&DOOM_KB_LOOK_DOWN) && !(kbstate&DOOM_KB_LOOK_UP))
++                    doom_adjust_view_shear(-DOOM_LOOK_KEY_QUARTERS);
++                if(keyboard_key=='c' || keyboard_key=='C') view_shear_q4=0;
++            }
++            fine_turn=doom_mouse_turn_code();
++        }
+ 
+         if(game_mode==DOOM_MODE_TITLE){
+             pending_ticks=0u;
+-            if(pressed&(BTN_UP|BTN_DOWN|BTN_LEFT|BTN_RIGHT)) title_choice^=1u;
+-            if(pressed&(BTN_A|BTN_START)){
++            if((pressed&(BTN_UP|BTN_DOWN|BTN_LEFT|BTN_RIGHT)) ||
++               keyboard_key==KB_UP || keyboard_key==KB_DOWN ||
++               keyboard_key==KB_LEFT || keyboard_key==KB_RIGHT) title_choice^=1u;
++            if((pressed&(BTN_A|BTN_B|BTN_START)) || keyboard_key==KB_ENTER){
+                 players[0].frags=players[1].frags=0u;
+-                desired_weapon=DOOM_WEAPON_SSG;
++                desired_weapon=DOOM_WEAPON_SSG;view_shear_q4=0;
+                 local_slot=0u;
+                 if(title_choice==0u){
+                     game_mode=DOOM_MODE_BOT;
+                     link_seed=(uint16_t)(GetTrueRandomSeed()^0xb07u);
+                     doom_reset_match();doom_bot_reset();
+-                }else{
+-                    doom_begin_link();
+-                }
++                }else doom_begin_link();
+                 pending_ticks=0u;render_ticks=DOOM_FRAME_TICKS;
+             }
+         }else{
+-            if(pressed&BTN_Y) desired_weapon=(uint8_t)((desired_weapon+1u)%DOOM_WEAPON_COUNT);
+-            if(game_mode==DOOM_MODE_CONNECT && (pressed&BTN_SELECT)) doom_cancel_link();
+-            if(game_mode==DOOM_MODE_BOT && (pressed&BTN_SELECT) && !players[local_slot].respawn_ticks){
++            if(!chat_active && !key_consumed){
++                if(pressed&BTN_Y) desired_weapon=(uint8_t)((desired_weapon+1u)%DOOM_WEAPON_COUNT);
++                if(keyboard_key=='1') desired_weapon=DOOM_WEAPON_SSG;
++                else if(keyboard_key=='2') desired_weapon=DOOM_WEAPON_ROCKET;
++                else if(keyboard_key=='3') desired_weapon=DOOM_WEAPON_PLASMA;
++            }
++            if(game_mode==DOOM_MODE_CONNECT && ((pressed&BTN_SELECT) || keyboard_key==KB_ESC)) doom_cancel_link();
++            if(game_mode==DOOM_MODE_BOT && (((pressed&BTN_SELECT)!=0u) || keyboard_key==KB_ESC) &&
++               !players[local_slot].respawn_ticks){
+                 game_mode=DOOM_MODE_TITLE;pending_ticks=0u;render_ticks=DOOM_FRAME_TICKS;
+             }
+ 
+@@ -2082,19 +2440,32 @@
+             if(game_mode==DOOM_MODE_CONNECT){
+                 while(pending_ticks){doom_connect_tick();pending_ticks--;}
+             }else if(game_mode==DOOM_MODE_BOT){
+-                uint8_t in=doom_encode_input(pad);
+-                uint8_t aux=doom_encode_aux(pad,pressed);
++                uint8_t in=doom_encode_input(pad,kbstate);
++                uint8_t aux=doom_encode_aux(pad,pressed,kbstate,key_event,fine_turn);
++                uint8_t first=1u;
+                 while(pending_ticks){
++                    uint8_t tick_aux=first?aux:(uint8_t)(aux&DA_STATE_MASK);
+                     doom_bot_tick();
+-                    doom_sim_tick(in,aux,bot_input,bot_aux);
+-                    pending_ticks--;sim_frame++;
++                    doom_sim_tick(in,tick_aux,bot_input,bot_aux);
++                    first=0u;pending_ticks--;sim_frame++;
+                 }
+             }else if(game_mode==DOOM_MODE_LINK){
+-                uint8_t raw=doom_encode_input(pad);
+-                uint8_t aux=doom_encode_aux(pad,pressed);
++                uint8_t raw=doom_encode_input(pad,kbstate);
++                uint8_t state_aux=doom_encode_aux(pad,pressed,kbstate,key_event,0);
++                int16_t mp=(int16_t)(link_mouse_turn_pending+fine_turn);
++                if(mp>127) mp=127; else if(mp<-128) mp=-128;
++                link_mouse_turn_pending=mp;
+                 while(pending_ticks){
+-                    uint8_t li,ri;int8_t lw,rw;
+-                    if(!SerialLink_ExchangeInputs(sim_frame,raw,(int8_t)aux,&li,&lw,&ri,&rw)){
++                    uint8_t li,ri,tick_aux;int8_t lw,rw;
++                    const uint16_t target=(uint16_t)(sim_frame+1u);
++                    if(target!=link_mouse_turn_target){
++                        link_mouse_turn_code=doom_clamp_turn_code(link_mouse_turn_pending);
++                        link_mouse_turn_pending=(int16_t)(link_mouse_turn_pending-link_mouse_turn_code);
++                        link_mouse_turn_target=target;
++                    }
++                    tick_aux=(uint8_t)((state_aux&DA_STATE_MASK) |
++                             ((uint8_t)link_mouse_turn_code&0x0fu)<<DA_TURN_SHIFT);
++                    if(!SerialLink_ExchangeInputs(sim_frame,raw,(int8_t)tick_aux,&li,&lw,&ri,&rw)){
+                         if(link_wait_ticks<255u) link_wait_ticks++;
+                         if(link_wait_ticks>=DOOM_LINK_TIMEOUT_TICKS) doom_cancel_link();
+                         break;
+@@ -2119,6 +2490,7 @@
+             doom_render_world();
+             doom_draw_status_overlay();
+             doom_draw_weapon_overlay();
++            doom_draw_chat_overlay();
+         }
+         ArduboyDisplay();
+     }
+diff -ruN '--exclude=*.pyc' '--exclude=__pycache__' /tmp/doom9cmp/DoomWireframe/README.md ./README.md
+--- /tmp/doom9cmp/DoomWireframe/README.md	2026-08-07 14:36:13.000000000 +0000
++++ ./README.md	2026-08-07 15:02:50.220842851 +0000
+@@ -1,8 +1,8 @@
+-# DoomWireframe — Uzebox Mode 23, deathmatch pass 9
++# DoomWireframe — Uzebox Mode 23, deathmatch pass 10
+ 
+-Pass 9 keeps the title/menu, BOT DEATHMATCH and LINK DEATHMATCH modes, compact
+-multi-map geometry and deterministic combat, and replaces timer-driven respawn
+-with an original-Doom-style death camera and explicit button-to-respawn state.
++Pass 10 keeps the compact multi-map deathmatch renderer, bot/link play and
++manual-respawn death camera, and adds 1024-step fine yaw, custom Super Mouse,
++physical keyboard controls/chat, and very cheap screen-space Y-shear look.
+ 
+ ## Build-time maps
+ 
+@@ -55,27 +55,61 @@
+ 
+ ## Title / controls
+ 
+-Boot opens a title screen showing the compiled map and two choices:
++Boot shows the compiled map and `BOT DEATHMATCH` / `LINK DEATHMATCH`. D-pad or
++keyboard arrows select; `A`, `START`, mouse button, or keyboard Enter begins.
+ 
+-- `BOT DEATHMATCH`
+-- `LINK DEATHMATCH`
+-
+-Use `UP/DOWN` (or `LEFT/RIGHT`) to select and `A` or `START` to begin. In bot
+-mode, `SELECT` returns to the title. While link negotiation is in progress,
+-`SELECT` cancels and returns to the title.
+-
+-Gameplay controls:
++Controller:
+ 
+ - `UP / DOWN`: forward / backward
+-- `LEFT / RIGHT`: turn
+-- `L / SL`, `R / SR`: strafe left / right
++- `LEFT / RIGHT`: turn; taps are now 0.3515625-degree fine steps, holding accelerates
++- `L / R`: strafe
+ - `A`: use / open door
+ - `B`: fire
+ - `X`: jump
+ - `Y`: cycle weapon
+-- while dead: press any controller button to respawn
++- while dead: press a fresh button to respawn
++
++Super Mouse on port 1:
++
++- X: fine yaw
++- Y: vertical look by Y-shear
++- left button: fire
++- right button: use
++
++Physical Uzebox keyboard on port 2:
++
++- `W/S`: forward/back, `A/D`: strafe
++- Left/Right: turn
++- Up/Down: look up/down; `C`: center view
++- `E`: use, Ctrl: fire, Space: jump
++- `1/2/3`: SSG / rocket / plasma
++- `T`: chat in link deathmatch; Enter sends/finishes, Esc cancels
++
++The kernel controller reader and kernel SNES mouse mode are disabled for this
++ROM so the port-1 16/32-clock transaction and port-2 keyboard poll happen in a
++known order. Normal SNES joypads remain compatible.
+ 
+-Weapons cycle: super shotgun -> rocket launcher -> plasma gun.
++### 1024-step turning
++
++Yaw is internally 10-bit (`0..1023`). A digital tap moves one step; holding
++accelerates through 1/2/4/8 steps and reaches the previous sustained turn speed.
++The renderer interpolates the existing 256-step sine source, avoiding a large new
++trig table. Mouse X uses the same deterministic angle state and is carried in
++the spare high nibble of the existing auxiliary input byte.
++
++### Y-shear look
++
++Vertical look is a screen-space shear rather than true camera pitch. It adds a
++signed offset in `doom_project_y()`, costs no Z-buffer or extra bitmap, and keeps
++weapon/projectile aim on the classic horizontal combat plane. Current range is
+++/-16 screen pixels; first-person weapon and HUD remain fixed.
++
++### Link chat
++
++The Catacombs-derived 8-byte gameplay packet already reserved seven bits next to
++the ACK flag. Pass 10 enables that field for one 7-bit chat character per packet,
++so packet size and 9600-baud rate do not increase. A 28-character local/remote
++line is drawn with the existing tiny 3x5 font.
+ 
+ ## Bot deathmatch
+ 
+@@ -285,3 +319,7 @@
+ - E1M3 still needs a real AVR link/packed size check;
+ - complex BSP views can still miss the 30 Hz presentation target even though
+   simulation speed remains stable.
++
++## Pass 10 implementation notes
++
++See `docs/PASS10_NOTES.md` for input protocol, chat packing, Y-shear cost, and validation details.
+diff -ruN '--exclude=*.pyc' '--exclude=__pycache__' /tmp/doom9cmp/DoomWireframe/SerialLink.h ./SerialLink.h
+--- /tmp/doom9cmp/DoomWireframe/SerialLink.h	2026-08-07 11:37:20.000000000 +0000
++++ ./SerialLink.h	2026-08-07 14:56:35.002724175 +0000
+@@ -34,4 +34,11 @@
+ 		uint8_t *remoteInput, int8_t *remoteTurn);
+ uint8_t SerialLink_GetApproxPingFrames(void);
+ 
++#if WITH_LINK_CHAT
++/* Implemented by the game. One 7-bit character is piggybacked in byte 6 of
++ * the existing eight-byte gameplay packet; packet size and baud rate do not change. */
++uint8_t LinkChat_TakeOutgoingByte(void);
++void LinkChat_ReceiveByte(uint8_t value);
++#endif
++
+ #endif
+diff -ruN '--exclude=*.pyc' '--exclude=__pycache__' /tmp/doom9cmp/DoomWireframe/default/Makefile ./default/Makefile
+--- /tmp/doom9cmp/DoomWireframe/default/Makefile	2026-08-07 14:36:13.000000000 +0000
++++ ./default/Makefile	2026-08-07 15:01:10.710093604 +0000
+@@ -1,5 +1,5 @@
+ ###############################################################################
+-# DoomWireframe - Uzebox Mode 23 deathmatch pass 9
++# DoomWireframe - Uzebox Mode 23 deathmatch pass 10
+ ###############################################################################
+ 
+ ## General flags
+@@ -36,7 +36,7 @@
+ KERNEL_OPTIONS = -DVIDEO_MODE=23 -DINTRO_LOGO=0 -DVM23_ENABLE_TEXT=0 \
+                  -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 \
+                  -DUART=2 -DUART_RX_BUFFER_SIZE=64 -DUART_TX_BUFFER_SIZE=16 \
+-                 -DTRUE_RANDOM_GEN=1
++                 -DTRUE_RANDOM_GEN=1 -DCONTROLLERS_VSYNC_READ=0 -DWITH_LINK_CHAT=1
+ 
+ ## Game pacing: 2 = 30 Hz cap, 1 = uncapped/60 Hz target, 3 = 20 Hz.
+ FRAME_TICKS ?= 2
+@@ -64,7 +64,7 @@
+ 
+ OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngine.o \
+           uzeboxSoundEngineCore.o uzeboxVideoEngine.o $(GAMEOBJ) \
+-          SerialLink.o NetworkWorkspace.o
++          SerialLink.o NetworkWorkspace.o keyboard.o
+ LINKONLYOBJECTS =
+ LIBDIRS =
+ LIBS =
+@@ -111,14 +111,17 @@
+ 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+ 
+ ## Game
+-$(GAMEOBJ): ../DoomWireframe.c ../doom_runtime_map.h $(MAP_HEADER) ../SerialLink.h
++$(GAMEOBJ): ../DoomWireframe.c ../doom_runtime_map.h $(MAP_HEADER) ../SerialLink.h ../keyboard.h
+ 	$(CC) $(INCLUDES) $(CFLAGS) -c ../DoomWireframe.c -o $@
+ 
+ SerialLink.o: ../SerialLink.c ../SerialLink.h ../NetworkWorkspace.h
+-	$(CC) $(INCLUDES) $(CFLAGS) -DWITH_LINK_CHAT=0 -c ../SerialLink.c -o $@
++	$(CC) $(INCLUDES) $(CFLAGS) -c ../SerialLink.c -o $@
+ 
+ NetworkWorkspace.o: ../NetworkWorkspace.c ../NetworkWorkspace.h
+-	$(CC) $(INCLUDES) $(CFLAGS) -DWITH_LINK_CHAT=0 -c ../NetworkWorkspace.c -o $@
++	$(CC) $(INCLUDES) $(CFLAGS) -c ../NetworkWorkspace.c -o $@
++
++keyboard.o: ../keyboard.c ../keyboard.h
++	$(CC) $(INCLUDES) $(CFLAGS) -c ../keyboard.c -o $@
+ 
+ ## Link / output
+ $(TARGET): $(OBJECTS)
+@@ -148,7 +151,7 @@
+ 
+ clean:
+ 	-rm -rf uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngine.o \
+-	        uzeboxSoundEngineCore.o uzeboxVideoEngine.o SerialLink.o NetworkWorkspace.o \
++	        uzeboxSoundEngineCore.o uzeboxVideoEngine.o SerialLink.o NetworkWorkspace.o keyboard.o \
+ 	        DoomWireframe_*.o DoomWireframe_*.elf DoomWireframe_*.hex \
+ 	        DoomWireframe_*.eep DoomWireframe_*.lss DoomWireframe_*.map \
+ 	        DoomWireframe_*.uze dep/*
+diff -ruN '--exclude=*.pyc' '--exclude=__pycache__' /tmp/doom9cmp/DoomWireframe/docs/PASS10_NOTES.md ./docs/PASS10_NOTES.md
+--- /tmp/doom9cmp/DoomWireframe/docs/PASS10_NOTES.md	1970-01-01 00:00:00.000000000 +0000
++++ ./docs/PASS10_NOTES.md	2026-08-07 15:02:49.800062913 +0000
+@@ -0,0 +1,110 @@
++# Pass 10 — fine turning, Super Mouse, keyboard/chat and Y-shear
++
++## Fine yaw
++
++Player/projectile yaw is now a 10-bit phase (`0..1023`) instead of an 8-bit
++phase (`0..255`). The existing 256-step sine source is linearly interpolated,
++so no 1024-entry trig table is added.
++
++Digital turning is deliberately accelerated rather than simply slowed down:
++
++- first 4 held ticks: 1/1024 turn per tick (0.3515625 deg)
++- ticks 5..8: 2/1024
++- ticks 9..12: 4/1024
++- after that: 8/1024 (the old sustained 2.8125 deg/tick rate)
++
++Thus a tap can stop on any of 1024 angles while a held turn still rotates at the
++old maximum speed. The death camera uses the fast 8/1024 step.
++
++The 10-bit sine interpolation was compared with an ideal 1024-step 8.8 sine:
++maximum error was 1 sine-table unit, average absolute error about 0.18.
++
++## Super Mouse
++
++`CONTROLLERS_VSYNC_READ=0` is used. Port 1 is read by a local controller
++transaction derived from the existing Super Mouse implementation:
++
++- first 16 clocks remain SNES-compatible;
++- bit 15 is the mouse signature;
++- when present, the next 16 clocks are captured immediately;
++- extension is Y then X, sign/magnitude;
++- no kernel `SNES_MOUSE=1` path is used;
++- left mouse = FIRE;
++- right mouse = USE;
++- X motion supplies a signed four-bit deterministic fine-yaw code.
++
++The high nibble of the existing auxiliary gameplay byte carries the mouse yaw;
++the low nibble remains weapon/jump/respawn. The direct-link packet stays 8
++bytes. A small pending-turn accumulator prevents relative mouse movement from
++being discarded merely because link simulation briefly stalls waiting for a
++peer frame.
++
++## Physical keyboard
++
++A local copy of the Uzebox keyboard library is linked because it now tracks
++make/break state for held gameplay keys in addition to its normal decoded-key
++buffer. Port 2 is polled after the Port-1 controller/mouse transaction.
++
++Gameplay:
++
++- W / S: forward / back
++- A / D: strafe left / right
++- Left / Right: turn
++- Up / Down: look up / down (Y-shear)
++- E: use/open
++- Ctrl: fire
++- Space: jump
++- 1 / 2 / 3: SSG / rocket / plasma
++- C: center vertical view
++- Esc: cancel link negotiation / leave bot match
++
++Title screen: arrow keys select; Enter starts.
++
++## Y-shear vertical look
++
++Vertical look is intentionally screen-space shear, not true pitch. The renderer
++keeps the same horizontal combat plane and adds one signed offset to every
++projected Y coordinate. The first-person weapon and HUD remain screen-fixed.
++
++Cost is approximately:
++
++- 2-byte quarter-pixel look accumulator + 1 cached pixel offset;
++- one addition in `doom_project_y()`;
++- no Z-buffer, additional bitmap, or per-pixel depth work.
++
++Look range is currently +/-16 Mode-23 pixels. Mouse Y changes look continuously;
++keyboard Up/Down changes it by one pixel per 60-Hz input frame. C recenters.
++Weapon hitscan and projectile Z remain horizontal/classic-Doom-style for now.
++
++## Link chat
++
++`WITH_LINK_CHAT=1` enables the chat field already present in the
++Catacombs-derived transport. The packet is still 8 bytes: byte 6 uses its low 7
++bits for one chat character and high bit for ACK validity.
++
++- T: start chat in LINK DEATHMATCH
++- type printable text (28 displayed characters)
++- Backspace: edit
++- Enter: finish/send the line
++- Esc: cancel the local line
++
++Gameplay keyboard movement is suppressed while typing, but controller/mouse
++input can continue. The outgoing queue is 8 characters; the remote line remains
++visible for roughly four seconds after activity. Unsupported punctuation is
++sent/displayed as `?` so it cannot silently disappear in the tiny 3x5 font.
++
++Enabling chat grows the shared network workspace from 118 to 134 bytes. Pass 10
++also adds the local chat/mouse/keyboard state, so the real AVR SRAM report should
++be checked even though the host object remains modest.
++
++## Validation completed here
++
++- strict host compile of `DoomWireframe.c` for E1M1, E1M3, MAP01 and MAP07;
++- strict host syntax compile of `SerialLink.c` with `WITH_LINK_CHAT=1`;
++- strict host syntax compile of the modified `keyboard.c`;
++- strict host syntax compile of `NetworkWorkspace.c` with chat enabled;
++- 10-bit sine interpolation error check;
++- old 8-bit player/projectile angle casts searched out of the gameplay path.
++
++No `avr-gcc` is installed in this environment, so target flash/SRAM size and
++real mouse/keyboard/link timing still require the normal Uzebox build/hardware.
+diff -ruN '--exclude=*.pyc' '--exclude=__pycache__' /tmp/doom9cmp/DoomWireframe/keyboard.c ./keyboard.c
+--- /tmp/doom9cmp/DoomWireframe/keyboard.c	1970-01-01 00:00:00.000000000 +0000
++++ ./keyboard.c	2026-08-07 14:51:51.108390231 +0000
+@@ -0,0 +1,531 @@
++/*
++ * Keyboard handler. Responsible to poll for keys
++ * on a Uzebox keyboard and translate them to ascii.
++ *
++ * Created on: Avril 11, 2022
++ * Author: Uze
++ */
++
++#include <stdbool.h>
++#include <avr/io.h>
++#include <util/atomic.h>
++#include <stdlib.h>
++#include <avr/pgmspace.h>
++#include <uzebox.h>
++#include "keyboard.h"
++
++#define KB_SEND_KEY 0x00
++#define KB_SEND_END 0x01
++#define KB_SEND_DEVICE_ID 0x02
++#define KB_SEND_FIRMWARE_REV 0x03
++#define KB_RESET 0x7f
++
++#define KB_MAX_SCANCODE 0x83
++
++#define Wait200ns() asm volatile("lpm\n\tlpm\n\t");
++#define Wait100ns() asm volatile("lpm\n\t");
++
++u8	 _ReadKey(u8 command);				//private function to read a key from the  keyboard
++void _Decode(u8 sc);					//private function to decode scan codes to ascii caracters
++
++const char *debugString;				//Holds the simulated keystrokes
++u8 bufferedKey=0,bufferedKeyShifted=0; 	//Last key read by KeyboardPoll()
++u8 modifiers=0; 						//Current state of modifier keys
++u8 pause_byte_count=0;					//Pause key make lenght counter. Pause has a special 7 bytes scan code.
++
++/* Separate, tiny make/break tracker used by DoomWireframe gameplay.  Keep it
++ * independent of the legacy decoder state so simultaneous WASD + arrows are
++ * reliable even though KeyboardGetKey() is intentionally a one-key buffer. */
++static uint16_t doomKeyboardState;
++static uint8_t doomKeyboardExtended;
++static uint8_t doomKeyboardBreak;
++
++static void DoomKeyboardTrackScancode(u8 sc){
++	uint16_t bit=0u;
++	if(sc==0xe0u){ doomKeyboardExtended=1u; return; }
++	if(sc==0xf0u){ doomKeyboardBreak=1u; return; }
++	if(sc==0xe1u){ doomKeyboardExtended=doomKeyboardBreak=0u; return; }
++	if(doomKeyboardExtended){
++		switch(sc){
++		case 0x6bu: bit=DOOM_KB_TURN_L; break;
++		case 0x74u: bit=DOOM_KB_TURN_R; break;
++		case 0x75u: bit=DOOM_KB_LOOK_UP; break;
++		case 0x72u: bit=DOOM_KB_LOOK_DOWN; break;
++		default: break;
++		}
++	}else{
++		switch(sc){
++		case 0x1du: bit=DOOM_KB_FWD; break;       /* W */
++		case 0x1bu: bit=DOOM_KB_BACK; break;      /* S */
++		case 0x1cu: bit=DOOM_KB_STRAFE_L; break;  /* A */
++		case 0x23u: bit=DOOM_KB_STRAFE_R; break;  /* D */
++		case 0x24u: bit=DOOM_KB_USE; break;       /* E */
++		case 0x14u: bit=DOOM_KB_FIRE; break;      /* Ctrl */
++		case 0x29u: bit=DOOM_KB_JUMP; break;      /* Space */
++		default: break;
++		}
++	}
++	if(bit){
++		if(doomKeyboardBreak) doomKeyboardState &= (uint16_t)~bit;
++		else doomKeyboardState |= bit;
++	}
++	doomKeyboardExtended=0u;
++	doomKeyboardBreak=0u;
++}
++
++uint16_t DoomKeyboardGetState(void){ return doomKeyboardState; }
++/*
++** Keyboard scan code to ascii mapping for scancodes set 2.
++**
++** Array index corresponds to keyboard key codes.
++** First value is unshifted key, second value is shifted key.
++**
++** See: http://www.quadibloc.com/comp/scan.htm
++**      https://webdocs.cs.ualberta.ca/~amaral/courses/329/labs/scancodes.html
++*/
++const unsigned char keymap[][2] PROGMEM = { //80 keys mapped
++
++	{0,0},				//0x00
++	{KB_F9,KB_F9}, 		//0x01 - F9
++	{0,0},				//0x02
++	{KB_F5,KB_F5}, 		//0x03 - F5
++	{KB_F3,KB_F3},		//0x04 - F3
++	{KB_F1,KB_F1},		//0x05 - F1
++	{KB_F2,KB_F2},		//0x06 - F2
++	{KB_F12,KB_F12},	//0x07 - F12
++	{0,0},				//0x08
++	{KB_F10,KB_F10},	//0x09 - F10
++	{KB_F8,KB_F8}, 		//0x0a - F8
++	{KB_F6,KB_F6}, 		//0x0b - F6
++	{KB_F4,KB_F4}, 		//0x0c - F4
++	{KB_TAB,KB_TAB},	//0x0d - TAB
++	{'`','~'}, 			//0x0e - Back Quote
++	{0,0},				//0x0f
++	{0,0},				//0x10
++	{0,0},				//0x11
++	{0,0},				//0x12
++	{0,0},				//0x13
++	{0,0},				//0x14
++	{'q','Q'}, 			//0x15 - q
++	{'1','!'},			//0x16 - 1
++	{0,0},				//0x17
++	{0,0},				//0x18
++	{0.0},				//0x19
++	{'z','Z'},			//0x1a - z
++	{'s','S'}, 			//0x1b - s
++	{'a','A'},			//0x1c - a
++	{'w','W'},			//0x1d - w
++	{'2','@'},			//0x1e - 2
++	{0,0},				//0x1f
++	{0,0},				//0x20
++	{'c','C'},			//0x21 - c
++	{'x','X'},			//0x22 - x
++	{'d','D'},			//0x23 - d
++	{'e','E'},			//0x24 - e
++	{'4','$'},			//0x25 - 4
++	{'3','#'},			//0x26 - 3
++	{0,0},				//0x27
++	{0,0},				//0x28
++	{KB_SPACE,KB_SPACE},//0x29 - Spacebar
++	{'v','V'},			//0x2a - v
++	{'f','F'},			//0x2b - f
++	{'t','T'},			//0x2c - t
++	{'r','R'},			//0x2d - r
++	{'5','%'},			//0x2e - 5
++	{0,0},				//0x2f
++	{0,0},				//0x30
++	{'n','N'},			//0x31 - n
++	{'b','B'},			//0x32 - b
++	{'h','H'},			//0x33 - h
++	{'g','G'},			//0x34 - g
++	{'y','Y'},			//0x35 - y
++	{'6','^'},			//0x36 - 6
++	{0,0},				//0x37
++	{0,0},				//0x38
++	{0,0},				//0x39
++	{'m','M'},			//0x3a - m
++	{'j','J'},			//0x3b - j
++	{'u','U'},			//0x3c - u
++	{'7','&'},			//0x3d - 7
++	{'8','*'},			//0x3e - 8
++	{0,0},				//0x3f
++	{0,0},				//0x40
++	{',','<'},			//0x41 - ,
++	{'k','K'},			//0x42 - k
++	{'i','I'},			//0x43 - i
++	{'o','O'},			//0x44 - o
++	{'0',')'},			//0x45 - 0
++	{'9','('},			//0x46 - 9
++	{0,0},				//0x47
++	{0,0},				//0x48
++	{'.','>'},			//0x49 - .
++	{'/','?'},			//0x4a - /
++	{'l','L'},			//0x4b - l
++	{';',':'},			//0x4c - ;
++	{'p','P'},			//0x4d - p
++	{'-','_'},			//0x4e - -
++	{0,0},				//0x4f
++	{0,0},				//0x50
++	{0,0},				//0x51
++	{'\'','\"'},		//0x52 - '
++	{0,0},				//0x53
++	{'[','{'},			//0x54 - [
++	{'=','+'},			//0x55 - =
++	{0,0},				//0x56
++	{0,0},				//0x57
++	{0,0},				//0x58
++	{0,0},				//0x59
++	{KB_ENTER,KB_ENTER},//0x5a - Enter
++	{']','}'},			//0x5b - ]
++	{0,0},				//0x5c
++	{'\\','|'},			//0x5d - Baskslash
++	{0,0},				//0x5e
++	{0,0},				//0x5f
++	{0,0},				//0x60
++	{0,0},				//0x61
++	{0,0},				//0x62
++	{0,0},				//0x63
++	{0,0},				//0x64
++	{0,0},				//0x65
++	{KB_BCKSP,KB_BCKSP},//0x66 - Backspace
++	{0,0},				//0x67
++	{0,0},				//0x68
++	{'1','1'}, 			//0x69 - keypad 1
++	{0,0},				//0x6a
++	{'4','4'},			//0x6b - keypad 4
++	{'7','7'},			//0x6c - keypad 7
++	{0,0},				//0x6d
++	{0,0},				//0x6e
++	{0,0},				//0x6f
++	{'0','0'},			//0x70 - keypad 0
++	{'.','>'},			//0x71 - .
++	{'2','2'},			//0x72 - keypad 2
++	{'5','5'},			//0x73 - keypad 5
++	{'6','6'},			//0x74 - keypad 6
++	{'8','8'},			//0x75 - keypad 8
++	{KB_ESC,KB_ESC},	//0x76 - ESC
++	{0,0},				//0x77
++	{KB_F11,KB_F11},	//0x78 - F11
++	{'+','+'},			//0x79 - keypad +
++	{'3','3'},			//0x7a - keypad 3
++	{'-','-'},			//0x7b - keypad -
++	{'*','*'},			//0x7c - keypad *
++	{'9','9'},			//0x7d - keypad 9
++	{KB_SCRLK,KB_SCRLK},//0x7e - Scroll Lock
++	{0,0},				//0x7f
++	{0,0},				//0x80
++	{0,0},				//0x81
++	{0,0},				//0x82
++	{KB_F7,KB_F7}		//0x83 - F7
++};
++
++/*
++*  Poll the keyboard for an available keystroke and buffers it.
++*  The function will not poll the keyboard until the buffered key is read.
++*/
++void KeyboardPoll(void){
++	if(bufferedKey==0){
++		u8 key=_ReadKey(KB_SEND_END);
++		if(key!=0){
++			_Decode(key);
++		}
++	}
++
++	if(bufferedKey==0 && debugString!=NULL){
++		u8 key=pgm_read_byte(debugString);
++		if(key!=0){
++			bufferedKey=key;
++			bufferedKeyShifted=key;
++			debugString++;
++		}else{
++			debugString=NULL;
++		}
++	}
++
++}
++
++/*
++** Returns true if a normal key was fetched by the last keyboard poll.
++** Normal keys are all ones except the modifier keys SHIFT, ALT, CTRL and WINKEY.
++*/
++bool KeyboardHasKey(void){
++	return (bufferedKey!=0);
++}
++
++/*
++** Return the last key fetched from the last keyboard polling. If no new key is available, it returns 0.
++**
++** If the parameter == true, the function will decode considereing the state of the shift key.
++ * Ex.: If Shift is pressed and key is 'a' then it will return 'A'. Otherwise 'a' is always
++ * returned regardless of the state if the Shift key.
++*/
++u8 KeyboardGetKey(bool shifted){
++	if(bufferedKey!=0){
++		u8 temp;
++		if(shifted && (modifiers & KB_FLAG_SHIFT)){
++			temp=bufferedKeyShifted;
++		}else{
++			temp=bufferedKey;
++		}
++		bufferedKey=0;
++		return temp;
++	}else{
++		return 0;
++	}
++}
++
++/**
++ * Return the state of key modifiers SHIFT, ALT, CTRL and WINKEY.
++ *
++ * Use the KB_FLAG_* constants to check for the desired modifiers.
++ * Ex: if(KeyboardGetModifiers() & KB_FLAG_ALT) DoSomething();
++ */
++
++u8 KeyboardGetModifiers(){
++	return modifiers;
++}
++
++/**
++ * Reads the keyboard using the Uzebus protocol
++ * command: KB_SEND_END == reads a single key
++ * For garanteed stability this function should not
++ * be interrupted, i.e: it should be called through
++ * a vsync handler by the KeyboardPoll() funciton.
++ */
++u8 _ReadKey(u8 command){
++	static u8 state=0;
++	u8 data=0;
++
++	unsigned char i;
++
++	if(state==0){
++
++		//ready to transmit condition
++		JOYPAD_OUT_PORT&=~(_BV(JOYPAD_CLOCK_PIN));
++		JOYPAD_OUT_PORT|=_BV(JOYPAD_LATCH_PIN);
++		Wait200ns();
++		Wait200ns();
++		Wait200ns();
++		Wait200ns();
++		Wait200ns();
++		JOYPAD_OUT_PORT&=~(_BV(JOYPAD_LATCH_PIN));
++		JOYPAD_OUT_PORT|=_BV(JOYPAD_CLOCK_PIN);
++		Wait200ns();
++		Wait200ns();
++		Wait200ns();
++		Wait200ns();
++		Wait200ns();
++
++		if(command==KB_SEND_END){
++			state=0;
++		}else{
++			state=1;
++		}
++	}
++
++	//read bits serially
++	for(i=0;i<8;i++){
++
++		data<<=1;
++
++		//data out
++		if(command&0x80){
++			JOYPAD_OUT_PORT|=_BV(JOYPAD_LATCH_PIN);
++		}else{
++			JOYPAD_OUT_PORT&=~(_BV(JOYPAD_LATCH_PIN));
++		}
++
++		//pulse clock pin
++		JOYPAD_OUT_PORT&=~(_BV(JOYPAD_CLOCK_PIN));
++
++		command<<=1;
++		Wait100ns();
++
++		if((JOYPAD_IN_PORT&(1<<JOYPAD_DATA2_PIN))!=0) data|=1;
++
++		JOYPAD_OUT_PORT|=_BV(JOYPAD_CLOCK_PIN);
++
++	}
++
++	JOYPAD_OUT_PORT&=~(_BV(JOYPAD_LATCH_PIN));
++
++	return data;
++
++}
++
++
++
++u8 is_up=0, mode = 0;
++bool is_extended=false;
++/*
++ * Decodes a keyboard scancode to an ASCII character.
++ *
++ * Key down ("make" codes) are mostly single bytes.
++ * Key up ("break" codes) is two bytes: 0xF0 then the make keycode.
++ *
++ * return value is 16 bit:
++ * LSB: Decoded key with printable caracters in ASCII
++ * MSB: bit 0: Shift key is pressed
++ * 		bit 1: Control key is pressed
++ * 		bit 2: Alt key is pressed
++ */
++void _Decode(u8 sc)
++{
++	DoomKeyboardTrackScancode(sc);
++	if(pause_byte_count){
++		pause_byte_count--;
++		if(pause_byte_count==0){
++			bufferedKey=KB_PAUSE;
++			bufferedKeyShifted=KB_PAUSE;
++		}else{
++			bufferedKey=0;
++		}
++		return;
++	}
++
++	if(sc==0xe0){
++		is_extended=true;
++		bufferedKey=0;
++		return;
++	}else if(sc==0xe1){
++		pause_byte_count=7;// 7 more remaining bytes to ignore. Pause key has no break code.
++		bufferedKey=0;
++		return;
++	}else{
++		unsigned char c=0;
++		if (!is_up)// Last data received was the up-key identifier
++		{
++			switch (sc)
++			{
++				case 0xF0 :// The up-key identifier
++					is_up = 1;
++					break;
++
++				case 0x12 :// Left SHIFT
++				case 0x59 :// Right SHIFT
++					modifiers |= KB_FLAG_SHIFT;
++					break;
++
++				case 0x14 :// Left Control (right ctrl is extended 0x0e+0x14)
++					modifiers |= KB_FLAG_CTRL;
++					break;
++
++				case 0x11 :// Left Alt (right Alt is extended 0x0e+0x11)
++					modifiers |= KB_FLAG_ALT;
++					break;
++
++				default:
++
++					if(is_extended){
++						//is_extended=false;
++
++						//map/process extended keys
++						switch(sc){
++							case 0x7c:	//Print screen
++								c=KB_PRTSC;
++								break;
++							case 0x1f:
++							case 0x27:		//Windows modifier key (L+R)
++								modifiers |= KB_FLAG_WIN;
++								bufferedKey=0;
++								return;
++								break;
++							case 0x2f:			 //Applications modifier key
++								modifiers |= KB_FLAG_APPS;
++								bufferedKey=0;
++								return;
++								break;
++							case 0x69:	//end
++								c=KB_END;
++								break;
++							case 0x6b:	//left arrow
++								c=KB_LEFT;
++								break;
++							case 0x6c:	//home
++								c=KB_HOME;
++								break;
++							case 0x70:	//insert
++								c=KB_INS;
++								break;
++							case 0x71:	//delete
++								c=KB_DEL;
++								break;
++							case 0x72:	//down arrow
++								c=KB_DOWN;
++								break;
++							case 0x74:	//right arrow
++								c=KB_RIGHT;
++								break;
++							case 0x75:	//up arrow
++								c=KB_UP;
++								break;
++							case 0x7A:	//page down
++								c=KB_DOWN;
++								break;
++							case 0x7d:	//page up
++								c=KB_PGUP;
++								break;
++							case 0x7e:	//ctrl+break
++								c=KB_BREAK;
++								break;
++						}
++						bufferedKey=c;
++						bufferedKeyShifted=c;
++					}else{
++						if(sc<=KB_MAX_SCANCODE){
++							bufferedKey=pgm_read_byte(&(keymap[sc][0]));
++							bufferedKeyShifted=pgm_read_byte(&(keymap[sc][1]));
++						}
++					}
++					return;
++					break;
++			}
++
++		} else {
++			is_up = 0;// Two 0xF0 in a row not allowed
++			switch (sc)
++			{
++				case 0x12 :// Left SHIFT
++				case 0x59 :// Right SHIFT
++					modifiers &=(~KB_FLAG_SHIFT);
++					break;
++
++				case 0x14 :// Left control (right ctrl is extended 0x0e+0x14)
++					modifiers &=(~KB_FLAG_CTRL);
++					break;
++
++				case 0x11 :// Left Alt (right Alt is extended 0x0e+0x11)
++					modifiers &=(~KB_FLAG_ALT);
++					break;
++
++				default:
++
++					if(is_extended){
++						//map/process extended keys
++						switch(sc){
++							case 0x1f:
++							case 0x27: //Windows key
++								modifiers &=(~KB_FLAG_WIN);
++								break;
++							case 0x2f:
++								modifiers &=(~KB_FLAG_APPS); //Applications modifier key
++								break;
++						}
++					}
++					break;
++			}
++			is_extended=false;
++		}
++	}
++
++	bufferedKey=0;
++}
++
++
++/**
++ * Simulates a series of keystrokes from the keyboard.
++ */
++void KeyboardDebugSend(const char *string){
++	debugString=string;
++}
++
+diff -ruN '--exclude=*.pyc' '--exclude=__pycache__' /tmp/doom9cmp/DoomWireframe/keyboard.h ./keyboard.h
+--- /tmp/doom9cmp/DoomWireframe/keyboard.h	1970-01-01 00:00:00.000000000 +0000
++++ ./keyboard.h	2026-08-07 14:57:15.884735514 +0000
+@@ -0,0 +1,114 @@
++/*
++ * keyboard.h
++ *
++ * Library to interact with the Uzebox keyboard interface via the Uzebus protocol.
++ *
++ *  Created on: Oct 13, 2015
++ *      Author: admin
++ */
++
++#ifndef KEYBOARD_H_
++#define KEYBOARD_H_
++
++#include <avr/pgmspace.h>
++#include <stdbool.h>
++#include <stdint.h>
++
++//Modifiers keys
++#define KB_FLAG_SHIFT	0x01
++#define KB_FLAG_CTRL 	0x02
++#define KB_FLAG_ALT 	0x04
++#define KB_FLAG_WIN		0x08
++#define KB_FLAG_APPS	0x10
++
++//Extended keys
++#define KB_NULL		0x00	//NULL
++#define KB_PAUSE	0x01	//ctrl-A
++#define KB_BREAK 	0x02	//ctrl-B
++#define KB_SCRLK	0x03	//ctrl-C
++#define KB_PRTSC	0x04	//ctrl-D
++#define KB_INS		0x05	//ctrl-E
++#define KB_DEL 		0x06	//ctrl-F
++#define KB_HOME		0x07	//ctrl-G
++#define KB_BCKSP	0x08	//ctrl-H
++#define KB_TAB		0x09	//ctrl-I
++#define KB_END		0x0a	//ctrl-J
++#define KB_PGUP 	0x0b	//ctrl-K
++#define KB_PGDN		0x0c	//ctrl-L
++#define KB_ENTER	0x0d	//ctrl-M
++#define KB_F1		0x0e	//ctrl-N
++#define KB_F2		0x0f	//ctrl-O
++#define KB_F3		0x10	//ctrl-P
++#define KB_F4		0x11	//ctrl-Q
++#define KB_F5		0x12	//ctrl-R
++#define KB_F6		0x13	//ctrl-S
++#define KB_F7		0x14	//ctrl-T
++#define KB_F8		0x15	//ctrl-U
++#define KB_F9		0x16	//ctrl-V
++#define KB_F10		0x17	//ctrl-W
++#define KB_F11		0x18	//ctrl-X
++#define KB_F12		0x19	//ctrl-Y
++#define KB_UP		0x1a	//ctrl-Z
++#define KB_ESC		0x1b
++#define KB_DOWN		0x1c
++#define KB_LEFT		0x1d
++#define KB_RIGHT	0x1e
++#define KB_SPACE	0x20
++
++/*
++** Poll the keyboard for available keystrokes. The function will
++** not poll the keyboard if the last key was not read by the host.
++** Note that polling faster than once a frame (60hz) could result
++** in loosing key strokes.
++**
++** Normally called in a user vsync callback function.
++*/
++extern void	KeyboardPoll();
++
++/*
++** Returns true if a normal key was fetched by the last keyboard poll.
++** Normal keys are all ones except the modifier keys SHIFT, ALT, CTRL and WINKEY.
++*/
++extern bool	KeyboardHasKey();
++
++/*
++** Return the last key fetched from the last keyboard polling. If no new key is available, it returns 0.
++**
++** If the parameter == true, the function will decode considereing the state of the shift key.
++ * Ex.: If Shift is pressed and key is 'a' then it will return 'A'. Otherwise 'a' is always
++ * returned regardless of the state if the Shift key.
++*/
++extern u8 KeyboardGetKey(bool shifted);
++
++/**
++ * Return the state of key modifiers SHIFT, ALT, CTRL and WINKEY.
++ *
++ * Use the KB_FLAG_* constants to check for the desired modifiers.
++ * Ex: if(KeyboardGetModifiers() & KB_FLAG_ALT) DoSomething();
++ */
++extern u8 KeyboardGetModifiers();
++
++/* DoomWireframe held-key state.  The stock keyboard API reports decoded key
++ * presses, which is ideal for chat but not for 60 Hz movement.  These bits are
++ * maintained directly from PS/2 make/break scan codes by the local keyboard.c. */
++#define DOOM_KB_FWD       0x0001u
++#define DOOM_KB_BACK      0x0002u
++#define DOOM_KB_STRAFE_L  0x0004u
++#define DOOM_KB_STRAFE_R  0x0008u
++#define DOOM_KB_TURN_L    0x0010u
++#define DOOM_KB_TURN_R    0x0020u
++#define DOOM_KB_LOOK_UP   0x0040u
++#define DOOM_KB_LOOK_DOWN 0x0080u
++#define DOOM_KB_USE       0x0100u
++#define DOOM_KB_FIRE      0x0200u
++#define DOOM_KB_JUMP      0x0400u
++
++extern uint16_t DoomKeyboardGetState(void);
++
++/*
++** Programatically simulates a series of keystrokes from the keyboard.
++*/
++extern void KeyboardDebugSend(const char *string);
++
++
++#endif /* KEYBOARD_H_ */
+diff -ruN '--exclude=*.pyc' '--exclude=__pycache__' /tmp/doom9cmp/DoomWireframe/tools/check_pass10.py ./tools/check_pass10.py
+--- /tmp/doom9cmp/DoomWireframe/tools/check_pass10.py	1970-01-01 00:00:00.000000000 +0000
++++ ./tools/check_pass10.py	2026-08-07 15:03:20.772739571 +0000
+@@ -0,0 +1,40 @@
++#!/usr/bin/env python3
++from pathlib import Path
++import re, math
++root=Path(__file__).resolve().parents[1]
++src=(root/'DoomWireframe.c').read_text()
++mk=(root/'default'/'Makefile').read_text()
++sl=(root/'SerialLink.c').read_text()
++kh=(root/'keyboard.h').read_text()
++kc=(root/'keyboard.c').read_text()
++
++assert '#define DOOM_ANGLE_MASK 1023u' in src
++assert 'uint16_t angle;' in src
++assert '(uint8_t)(p->angle+2u)' not in src
++assert 'view_shear_px - yoff' in src
++assert 'doom_poll_controller' in src and 'MOUSE_SIGNATURE' in src
++assert 'DoomKeyboardGetState' in src and 'DoomKeyboardGetState' in kc
++assert 'LinkChat_TakeOutgoingByte' in src and 'LinkChat_ReceiveByte' in src
++assert '#define SERIAL_TX_PACKET_MAX 8' in sl
++assert 'packet[6] = ackAndChat' in sl
++assert '-DCONTROLLERS_VSYNC_READ=0' in mk
++assert '-DWITH_LINK_CHAT=1' in mk
++assert 'keyboard.o' in mk
++assert 'DOOM_KB_FWD' in kh and 'DOOM_KB_LOOK_UP' in kh
++for name in ('doom_map_e1m1.h','doom_map_e1m3.h','doom_map_map01.h','doom_map_map07.h'):
++    assert (root/'maps'/name).is_file(), name
++
++# The implementation interpolates the 256-step 8.8 source.  An idealized
++# quantized source gives a conservative sanity check on the added phase bits.
++tab=[round(math.sin(2*math.pi*i/256)*256) for i in range(256)]
++maxerr=0
++for a in range(1024):
++    b=a>>2; f=a&3; v0=tab[b]
++    if f:
++        v1=tab[(b+1)&255]; d=v1-v0
++        v=v0+((d*f+2)//4 if d>=0 else -(((-d)*f+2)//4))
++    else: v=v0
++    ideal=round(math.sin(2*math.pi*a/1024)*256)
++    maxerr=max(maxerr,abs(v-ideal))
++assert maxerr<=1, maxerr
++print('PASS: pass10 structure; 1024-step sine max error',maxerr)

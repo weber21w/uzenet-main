@@ -1,0 +1,34 @@
+UzeDuke pass 40 validation
+==========================
+
+Goal: retain Pass 39 render-only BSP while fixing ATmega644 SRAM overflow.
+
+Permanent SRAM changes in BSP=1 build:
+- remove BuildRenderItem build_sector_stack[64] from .bss: 320 bytes
+- remove BuildViewPoint build_view_cache[61] from .bss: 244 bytes
+- shrink uint16_t build_bsp_stack[64] -> [24]: 80 bytes
+- total permanent .bss reduction versus Pass 39: 644 bytes
+
+PVS temporary scratch now borrows sBuffer before ArduboyClear():
+- 64 packed BuildRenderItem states: 320 bytes
+- 64-byte state queue: 64 bytes
+- 61 BuildViewPoint cache: 244 bytes
+- total: 628 / 1024 Mode 23 draw-buffer bytes
+A compile-time typedef checks that this scratch fits VM23_BUFFER_SIZE.
+
+The generated E1L1 BSP's conservative worst-case iterative traversal stack is 22 entries; 24 entries leave two spare.
+
+Host object comparison (gcc, BSP=1/BOTS=0, same source configuration):
+- Pass 39 UzeDuke.o BSS: 1613 bytes
+- Pass 40 UzeDuke.o BSS:  969 bytes
+- delta:                 -644 bytes
+(Host absolute BSS is not the AVR final Data figure; the delta comes from fixed-width arrays and is directly representative.)
+
+Reported Pass 39 AVR linker end was 0x801120; ATmega644 data region ends at 0x801100, so the original overflow was 0x20 = 32 bytes. Saving 644 bytes should leave about 612 bytes more static headroom than the failed build, subject to final AVR linking.
+
+Regression checks run:
+- check_pass39.py --grp DUKE3D.GRP
+- check_pass38.py --grp DUKE3D.GRP
+- check_pass37.py --grp DUKE3D.GRP
+- strict host syntax matrix includes BSP=0/1 and BOTS=0/1
+- E1L1 generation remains deterministic from the user's DUKE3D.GRP

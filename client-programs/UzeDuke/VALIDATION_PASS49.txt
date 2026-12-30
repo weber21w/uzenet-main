@@ -1,0 +1,19 @@
+UzeDuke Pass 49 validation
+==========================
+
+- VIEWSCREEN markers are no longer fixed-size screen-space icons.
+- The generator stores each E1L1 VIEWSCREEN wall-normal angle (5 bytes total added vs Pass 48).
+- Runtime draws a fixed-size world-space wall panel, approximately square after projection,
+  so it naturally scales and foreshortens with geometry.
+- Animated static is clipped inside the projected monitor quadrilateral.
+- CAMERA1 sprites remain intentionally invisible.
+- Lighting-only switches remain omitted (BUILD_SWITCH_COUNT=4).
+- Camera view still uses one world render and blinks *REC in the lower-left.
+- Added compact procedural SFX: camera/UI chirp, jetpack hiss, dry-fire click.
+- Existing procedural weapon, impact, pickup, hurt/death and mover sounds remain.
+- Camera enter/cycle/exit, switch use, jetpack toggle/thrust, medipack use and dry fire now have cues.
+- No sampled Duke VOC/WAV data is embedded.
+- check_pass49.py verified all 5 viewscreen orientations against DUKE3D.GRP.
+- Deterministic E1L1 regeneration passed.
+- Strict host -Werror syntax matrix passed for BOTS=0/1 across Duke and retained Doom maps,
+  including UzeDukeSounds.c.

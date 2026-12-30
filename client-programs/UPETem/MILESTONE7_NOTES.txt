@@ -1,0 +1,17 @@
+UPETem milestone 7
+
+What changed:
+- Added a joypad-driven D64 launcher for PET_USE_PFF builds.
+- Launcher opens the configured D64 image at PET_AUTOLOAD_D64_PATH.
+- Directory entries are read on demand instead of caching the whole list in SRAM.
+- Controls:
+  - UP/DOWN: move selection
+  - LEFT/RIGHT: page up/page down
+  - A or START: load selected PRG and queue RUN
+  - B: skip loading and boot to BASIC
+- Boot flow now enters the launcher instead of the old first-PRG autoload path.
+- If SD mount or D64 open fails, boot falls back to BASIC after a status screen.
+
+Notes:
+- This is a launcher inside one D64, not a full FAT file picker yet.
+- It keeps RAM usage low by avoiding a buffered directory list.

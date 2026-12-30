@@ -1,0 +1,106 @@
+UPETem Milestone 39 - assembly-ready CPU/memory foundation
+===========================================================
+
+Why this pass comes before the AVR assembly 6502 core
+------------------------------------------------------
+The Milestone 38 CPU path had two architectural costs that an assembly opcode
+loop alone would not fix:
+
+1. External PET RAM used only two 256-byte direct-mapped cache lines.
+2. PetIoAdvance() executed a full C device/timer body once for every emulated
+   6502 cycle, even though CPU-visible timing was already instruction-granular.
+
+Milestone 39 fixes those first so the next CPU core can keep 6502 state in AVR
+registers and spend most of its time in straight-line opcode execution.
+
+SPI-RAM cache redesign
+----------------------
+- Cache data remains exactly 512 bytes.
+- Geometry is now 16 x 32-byte lines, 8 sets, 2 ways.
+- The two ways of a set can coexist instead of aliasing as they did in the old
+  two-page direct-mapped cache.
+- Dirty lines are written back in 32-byte bursts, avoiding a 256-byte writeback
+  when only a few bytes of a large page changed.
+- Tags are intentionally assembly-friendly: PET cached RAM pages are below
+  $80, so bit 7 of each one-byte tag is the valid bit and bits 0..6 are the
+  PET address high byte. A cache hit therefore needs no separate valid-mask
+  bit extraction.
+- A one-bit-per-set victim mask supplies two-way LRU-like replacement.
+- The first $0400 bytes remain permanently resident in AVR SRAM; this covers
+  zero page, the 6502 hardware stack, and PET ROM/BASIC low-memory workspace.
+- PET screen RAM remains direct AVR SRAM through Mode 44.
+- PET ROM remains AVR flash/PROGMEM.
+
+Batched PET device timing
+-------------------------
+- PetIoAdvance() no longer loops once per emulated 6502 cycle.
+- VIA T1/T2 and PET video timing are advanced arithmetically.
+- Continuous T1 reloads are folded with modulo arithmetic, including very
+  short timer periods.
+- The CPU accumulates completed instruction cycles until the next event that
+  can matter to CPU execution:
+    * PET sync edge,
+    * enabled VIA timer interrupt edge,
+    * keyboard release,
+    * PET frame boundary.
+- A PET I/O read/write first flushes all accumulated cycles so timer-register
+  reads and I/O side effects see the same instruction-boundary state as the
+  old implementation.
+- This event-countdown model is also the intended timing interface for the
+  AVR assembly CPU: straight-line RAM/ROM instructions will not need a C timer
+  callback after every opcode.
+
+32K PET RAM correction
+----------------------
+The Uzebox front end previously selected an 8K PET whenever SPI RAM was
+available. This was not sufficient for the bundled PETROBOTS program:
+
+    load start: $0401
+    load end:   $45E0
+
+With only 8K ($0000-$1FFF), PetWrite() silently ignored the upper part of the
+program. The old D64 regression checked the stream length but did not verify
+that the load range fit the configured PET RAM, so it failed to catch this.
+
+Milestone 39 selects PET_MAX_RAM_SIZE ($8000 / 32K) when SPI RAM is present.
+The no-SPI fallback remains PET_FAST_RAM_SIZE ($0400 / 1K). The default can be
+overridden at compile time with PET_UZEBOX_DEFAULT_RAM_SIZE if a smaller PET is
+specifically desired later.
+
+Regression additions
+--------------------
+- 16x32-byte two-way conflict/dirty-writeback/refill test.
+- Differential batched-I/O test against the old per-cycle algorithm over 2000
+  deterministic randomized VIA/video states and instruction lengths 1..8.
+- D64 loads now fail the regression if a PRG's end address exceeds configured
+  PET RAM, preventing another silent truncated-load bug.
+- Existing keyboard, full 1024-byte PET screen window, D64, cold-start,
+  BASIC-ready, and deferred-load regressions still pass.
+- With a 32K PET, ROM-2 BASIC reaches its ready loop at about emulated frame 84
+  in the host regression rather than frame 21 for the former 8K configuration;
+  this is expected because ROM startup tests substantially more RAM.
+
+Host performance observation
+----------------------------
+A local PETROBOTS/BASIC host profile executing about 2.62 million emulated
+6502 cycles changed from roughly 1.9 seconds before event batching to roughly
+0.03 seconds after it. This is not an AVR performance claim: host memory/SPI
+mocks have completely different costs. It does show that the per-emulated-cycle
+C loop was overwhelmingly expensive and validates removing it before assembly
+CPU work.
+
+Next CPU-core architecture
+--------------------------
+The intended AVR assembly core can now use this map directly:
+
+    $0000-$03FF  direct AVR SRAM fast path
+    $0400-$7FFF  16x32 two-way SPI-RAM cache
+    $8000-$83FF  direct Mode-44 PET screen RAM
+    $C000-$E7FF  direct AVR flash ROM fetch (LPM)
+    $E800-$EFFF  synchronized C/assembly PET I/O slow path
+    $F000-$FFFF  direct AVR flash ROM fetch (LPM)
+
+The 6502 A/X/Y/P/SP/PC state should remain in AVR registers for an entire run
+slice. Cache misses and PET I/O are the exceptional slow paths. The event
+countdown added here lets the assembly loop run many ordinary opcodes without
+returning to C between instructions.

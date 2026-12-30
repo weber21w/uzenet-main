@@ -1,0 +1,475 @@
+--- /tmp/doom_p5/DoomWireframe/DoomWireframe.c	2026-08-07 11:52:01.000000000 +0000
++++ /mnt/data/doom_pass6_work/DoomWireframe/DoomWireframe.c	2026-08-07 13:37:38.262914631 +0000
+@@ -1,9 +1,9 @@
+ /*
+  * DoomWireframe - Uzebox Mode 23 live-render pass
+  *
+- * Pass 5 adds radius collision / tangent wall sliding and the first 1v1
+- * deathmatch sandbox: wireframe remote player, SSG hitscan + wall puffs,
+- * rocket/plasma projectiles, and optional direct UzeLink deterministic input.
++ * Pass 6 adds Doom-style vertical movement: bounded stair stepping, jumping,
++ * gravity/falling, portal headroom collision, and the original E1M1 type-11
++ * deathmatch starts. It retains the Pass 5 1v1 weapons/link sandbox.
+  * Entities are inserted when their BSP subsector is visited, so wall/portal
+  * occlusion is inherited from the existing front-to-back aperture clipper
+  * without a pixel Z-buffer.
+@@ -51,6 +51,12 @@
+ #define DOOM_DOOR_WAIT_TICKS 120u
+ #define DOOM_DOOR_USE_RANGE 96
+ #define DOOM_PLAYER_HEIGHT_PS 8
++/* Original Doom permits a 24-unit step. In the renderer's aspect-corrected
++ * prescaled Z this quantizes to 3 units. A 64-ish WAD-unit ledge therefore
++ * cannot be walked, but the jump below can just clear it. */
++#define DOOM_MAX_STEP_PS 3
++#define DOOM_JUMP_VEL88 512
++#define DOOM_GRAVITY88 48
+ #define DOOM_PLAYER_RADIUS_WAD 16
+ #define DOOM_PLAYER_DIAMETER_WAD (DOOM_PLAYER_RADIUS_WAD*2)
+ 
+@@ -68,6 +74,7 @@
+ #define DOOM_RESPAWN_TICKS 90u
+ #define DOOM_LINK_SETTLE_TICKS 8u
+ #define DOOM_LINK_TIMEOUT_TICKS 240u
++#define DOOM_PRACTICE_SEED 1u
+ 
+ #define DI_FWD    0x01u
+ #define DI_BACK   0x02u
+@@ -78,6 +85,11 @@
+ #define DI_USE    0x40u
+ #define DI_FIRE   0x80u
+ 
++/* The link packet remains two bytes. Byte 0 is the eight movement/action bits
++ * above; byte 1 packs weapon selection plus jump. */
++#define DA_WEAPON_MASK 0x03u
++#define DA_JUMP        0x04u
++
+ #define DOOM_MODE_PRACTICE 0u
+ #define DOOM_MODE_CONNECT  1u
+ #define DOOM_MODE_LINK     2u
+@@ -90,6 +102,7 @@
+  * is 8 WAD units. 32-bit storage is intentional: E1M1 exceeds s16 in 8.8. */
+ typedef struct {
+     int32_t x88,y88;
++    int16_t z88,vz88;
+     uint8_t angle;
+     uint8_t health;
+     uint8_t weapon;
+@@ -98,6 +111,7 @@
+     uint8_t respawn_ticks;
+     uint8_t frags;
+     uint8_t active;
++    uint8_t on_ground;
+ } DoomPlayer;
+ 
+ typedef struct {
+@@ -131,6 +145,8 @@
+ static uint16_t old_pad;
+ static uint8_t desired_weapon;
+ static uint8_t prev_input[2];
++static uint8_t prev_aux[2];
++static uint8_t spawn_serial[2];
+ static uint16_t player_ss[2];
+ static uint16_t projectile_ss[DOOM_MAX_PROJECTILES];
+ static uint16_t puff_ss[DOOM_MAX_PUFFS];
+@@ -187,7 +203,7 @@
+ {
+     for(uint8_t i=0u;i<DOOM_DOOR_COUNT;++i){
+         const int8_t closed=(int8_t)pgm_read_byte(&doom_doors[i].closed);
+-        door_ceil88[i]=(int16_t)closed << 8;
++        door_ceil88[i]=(int16_t)((int16_t)closed * 256);
+         door_state[i]=DOOM_DOOR_CLOSED;
+         door_timer[i]=0u;
+     }
+@@ -208,8 +224,8 @@
+ {
+     if(ticks==0u) return;
+     for(uint8_t i=0u;i<DOOM_DOOR_COUNT;++i){
+-        const int16_t closed=(int16_t)(int8_t)pgm_read_byte(&doom_doors[i].closed) << 8;
+-        const int16_t opened=(int16_t)(int8_t)pgm_read_byte(&doom_doors[i].opened) << 8;
++        const int16_t closed=(int16_t)((int16_t)(int8_t)pgm_read_byte(&doom_doors[i].closed) * 256);
++        const int16_t opened=(int16_t)((int16_t)(int8_t)pgm_read_byte(&doom_doors[i].opened) * 256);
+         const int16_t step=(int16_t)(DOOM_DOOR_SPEED88 * ticks);
+         switch(door_state[i]){
+         case DOOM_DOOR_OPENING:
+@@ -281,6 +297,34 @@
+     return solid!=0u;
+ }
+ 
++/* Movement collision is vertical-aware. Two-sided linedef flags are not used
++ * as an artificial blocker: the actual floor/ceiling opening decides whether
++ * the player's vertical capsule can pass. This intentionally makes jumpable
++ * windows/ledges possible even if the original linedef was flagged blocking. */
++static uint8_t doom_seg_blocks_player(const DoomSeg *s,const DoomPlayer *p,
++                                      int8_t source_floor)
++{
++    int8_t high_floor,low_ceil;
++    int16_t fit_z88=p->z88;
++    if(!(s->flags & DOOM_SEG_TWOSIDED)) return 1u;
++    high_floor=(s->ff>s->bf)?s->ff:s->bf;
++    low_ceil=(s->fc<s->bc)?s->fc:s->bc;
++    if(high_floor>=low_ceil) return 1u;
++
++    if(high_floor>source_floor){
++        const int8_t rise=(int8_t)(high_floor-source_floor);
++        if(p->z88<((int16_t)high_floor*256)){
++            if(p->on_ground && rise<=DOOM_MAX_STEP_PS)
++                fit_z88=(int16_t)((int16_t)high_floor*256);
++            else
++                return 1u;
++        }
++    }
++    if((int32_t)fit_z88+((int16_t)DOOM_PLAYER_HEIGHT_PS<<8) >
++       ((int16_t)low_ceil*256)) return 1u;
++    return 0u;
++}
++
+ static void doom_load_node(uint16_t index, DoomNode *n)
+ {
+     n->x = (int16_t)pgm_read_word(&doom_nodes[index].x);
+@@ -329,9 +373,21 @@
+     return (uint16_t)(nid & 0x7fffu);
+ }
+ 
+-static uint16_t doom_find_subsector(void)
++static int8_t doom_subsector_floor(uint16_t ss)
++{
++    return (int8_t)pgm_read_byte(&doom_ss_floor[ss]);
++}
++
++static int8_t doom_subsector_ceil(uint16_t ss)
++{
++    const uint8_t d=(uint8_t)pgm_read_byte(&doom_ss_door[ss]);
++    if(d) return doom_door_ceil_ps((uint8_t)(d-1u));
++    return (int8_t)pgm_read_byte(&doom_ss_ceil[ss]);
++}
++
++static int8_t doom_player_z_ps(const DoomPlayer *p)
+ {
+-    return doom_find_subsector_xy(doom_player_full_x(),doom_player_full_y());
++    return (int8_t)doom_round_shift8(p->z88);
+ }
+ 
+ static void doom_prepare_view(void)
+@@ -352,10 +408,7 @@
+                             - doom_frac_mul(pyf, view_sin));
+     }
+ 
+-    {
+-        uint16_t ss = doom_find_subsector();
+-        eye_z = (int8_t)(pgm_read_byte(&doom_ss_floor[ss]) + DOOM_EYE_HEIGHT_PS);
+-    }
++    eye_z = (int8_t)(doom_player_z_ps(&players[local_slot]) + DOOM_EYE_HEIGHT_PS);
+ }
+ 
+ static ViewPoint doom_to_view(int16_t wx, int16_t wy)
+@@ -730,7 +783,8 @@
+     sc=doom_depth_scale(v.vy);
+     sx=doom_project_x(v.vx,sc);
+     if(sx < -16 || sx >= DOOM_SCREEN_W+16) return;
+-    floor=(int8_t)pgm_read_byte(&doom_ss_floor[ssid]);
++    (void)ssid;
++    floor=doom_player_z_ps(p);
+     feet=doom_project_y(floor,sc);
+     head=doom_project_y((int8_t)(floor+DOOM_PLAYER_HEIGHT_PS),sc);
+     if(feet<head){ int16_t t=feet;feet=head;head=t; }
+@@ -901,6 +955,7 @@
+ }
+ 
+ static uint8_t doom_circle_hits_subsector(uint16_t ssid,int16_t px,int16_t py,
++                                           const DoomPlayer *p,int8_t source_floor,
+                                            uint16_t *seg_out)
+ {
+     const uint8_t count=pgm_read_byte(&doom_ssectors[ssid].count);
+@@ -910,7 +965,7 @@
+         DoomSeg s;
+         int16_t x1,y1,x2,y2,minx,maxx,miny,maxy;
+         doom_load_seg(si,&s);doom_apply_dynamic_seg(&s);
+-        if(!doom_seg_blocking(&s)) continue;
++        if(!doom_seg_blocks_player(&s,p,source_floor)) continue;
+         doom_load_vertex_full(s.v1,&x1,&y1);doom_load_vertex_full(s.v2,&x2,&y2);
+         minx=x1<x2?x1:x2;maxx=x1>x2?x1:x2;
+         miny=y1<y2?y1:y2;maxy=y1>y2?y1:y2;
+@@ -930,8 +985,9 @@
+     const int16_t px=doom_pos_full_x(nx88),py=doom_pos_full_y(ny88);
+     const uint16_t oldss=doom_find_subsector_xy(doom_pos_full_x(p->x88),doom_pos_full_y(p->y88));
+     const uint16_t newss=doom_find_subsector_xy(px,py);
+-    if(doom_circle_hits_subsector(oldss,px,py,seg_out)) return 1u;
+-    if(newss!=oldss && doom_circle_hits_subsector(newss,px,py,seg_out)) return 1u;
++    const int8_t source_floor=doom_subsector_floor(oldss);
++    if(doom_circle_hits_subsector(oldss,px,py,p,source_floor,seg_out)) return 1u;
++    if(newss!=oldss && doom_circle_hits_subsector(newss,px,py,p,source_floor,seg_out)) return 1u;
+     return 0u;
+ }
+ 
+@@ -940,6 +996,10 @@
+     const uint8_t other=(uint8_t)(slot^1u);
+     int16_t dx,dy;
+     if(!players[other].active || players[other].respawn_ticks) return 0u;
++    /* Players only block one another when their vertical spans overlap. */
++    if((int32_t)players[slot].z88+((int16_t)DOOM_PLAYER_HEIGHT_PS<<8) <= players[other].z88 ||
++       (int32_t)players[other].z88+((int16_t)DOOM_PLAYER_HEIGHT_PS<<8) <= players[slot].z88)
++        return 0u;
+     dx=(int16_t)(doom_pos_full_x(nx88)-doom_pos_full_x(players[other].x88));
+     dy=(int16_t)(doom_pos_full_y(ny88)-doom_pos_full_y(players[other].y88));
+     return (int32_t)dx*dx+(int32_t)dy*dy <
+@@ -953,15 +1013,36 @@
+     return 0u;
+ }
+ 
++static void doom_accept_player_xy(DoomPlayer *p,int32_t nx,int32_t ny)
++{
++    const uint16_t oldss=doom_find_subsector_xy(doom_pos_full_x(p->x88),doom_pos_full_y(p->y88));
++    const int8_t oldfloor=doom_subsector_floor(oldss);
++    const uint8_t was_grounded=p->on_ground;
++    p->x88=nx;p->y88=ny;
++    if(was_grounded){
++        const uint16_t newss=doom_find_subsector_xy(doom_pos_full_x(nx),doom_pos_full_y(ny));
++        const int8_t newfloor=doom_subsector_floor(newss);
++        const int8_t delta=(int8_t)(newfloor-oldfloor);
++        if(delta>=-DOOM_MAX_STEP_PS && delta<=DOOM_MAX_STEP_PS){
++            p->z88=(int16_t)((int16_t)newfloor*256);
++            p->vz88=0;
++            p->on_ground=1u;
++        }else if(delta<0){
++            /* Walked off a real drop: retain the old feet height and fall. */
++            p->on_ground=0u;
++        }
++    }
++}
++
+ static void doom_try_move_player(uint8_t slot,int16_t dx88,int16_t dy88)
+ {
+     DoomPlayer *p=&players[slot];
+     int16_t mx=dx88,my=dy88;
+-    for(uint8_t iter=0u;iter<2u;++iter){
++    for(uint8_t iter=0u;iter<3u;++iter){
+         int32_t nx=p->x88+mx,ny=p->y88+my;
+         uint16_t seg=0xffffu;
+         if(!doom_position_blocked(slot,nx,ny,&seg)){
+-            p->x88=nx;p->y88=ny;return;
++            doom_accept_player_xy(p,nx,ny);return;
+         }
+         if(seg>=DOOM_SEG_COUNT) return;
+         {
+@@ -981,14 +1062,57 @@
+     }
+ }
+ 
++static void doom_update_player_z(DoomPlayer *p)
++{
++    uint16_t ss=doom_find_subsector_xy(doom_pos_full_x(p->x88),doom_pos_full_y(p->y88));
++    const int16_t floor88=(int16_t)((int16_t)doom_subsector_floor(ss)*256);
++    const int16_t ceil88=(int16_t)((int16_t)doom_subsector_ceil(ss)*256);
++
++    if(!p->on_ground){
++        p->z88=(int16_t)(p->z88+p->vz88);
++        p->vz88=(int16_t)(p->vz88-DOOM_GRAVITY88);
++    }
++
++    /* Hit the ceiling with the head, then begin falling. */
++    if((int32_t)p->z88+((int16_t)DOOM_PLAYER_HEIGHT_PS<<8)>ceil88){
++        p->z88=(int16_t)(ceil88-((int16_t)DOOM_PLAYER_HEIGHT_PS<<8));
++        if(p->vz88>0) p->vz88=0;
++        p->on_ground=0u;
++    }
++
++    if(p->z88<=floor88){
++        p->z88=floor88;p->vz88=0;p->on_ground=1u;
++    }else if(p->on_ground){
++        p->on_ground=0u;
++    }
++}
++
+ static void doom_spawn_player(uint8_t slot)
+ {
+-    static const int16_t sx[2]={1056,1008};
+-    static const int16_t sy[2]={-3616,-3600};
+     DoomPlayer *p=&players[slot];
+-    p->x88=((int32_t)(sx[slot]-DOOM_MAP_CENTER_X)*256)/DOOM_RUNTIME_PRESCALE;
+-    p->y88=((int32_t)(sy[slot]-DOOM_MAP_CENTER_Y)*256)/DOOM_RUNTIME_PRESCALE;
+-    p->angle=DOOM_SPAWN_ANGLE;
++    const uint8_t other=(uint8_t)(slot^1u);
++    uint8_t idx=(uint8_t)((link_seed + (uint16_t)slot*2u +
++                           (uint16_t)spawn_serial[slot]*3u) % DOOM_DM_START_COUNT);
++    int16_t x=0,y=0;
++    for(uint8_t tries=0u;tries<DOOM_DM_START_COUNT;++tries){
++        x=(int16_t)pgm_read_word(&doom_dm_starts[idx].x);
++        y=(int16_t)pgm_read_word(&doom_dm_starts[idx].y);
++        if(!players[other].active || players[other].respawn_ticks) break;
++        {
++            const int16_t dx=(int16_t)(x-doom_pos_full_x(players[other].x88));
++            const int16_t dy=(int16_t)(y-doom_pos_full_y(players[other].y88));
++            if((int32_t)dx*dx+(int32_t)dy*dy >= 64L*64L) break;
++        }
++        idx=(uint8_t)((idx+1u)%DOOM_DM_START_COUNT);
++    }
++    {
++        const uint16_t ss=doom_find_subsector_xy(x,y);
++        p->x88=((int32_t)(x-DOOM_MAP_CENTER_X)*256)/DOOM_RUNTIME_PRESCALE;
++        p->y88=((int32_t)(y-DOOM_MAP_CENTER_Y)*256)/DOOM_RUNTIME_PRESCALE;
++        p->z88=(int16_t)((int16_t)doom_subsector_floor(ss)*256);p->vz88=0;p->on_ground=1u;
++    }
++    spawn_serial[slot]++;
++    p->angle=(uint8_t)pgm_read_byte(&doom_dm_starts[idx].angle);
+     p->health=100u;p->weapon=DOOM_WEAPON_SSG;p->cooldown=0u;
+     p->muzzle_ticks=0u;p->respawn_ticks=0u;p->active=1u;
+ }
+@@ -996,6 +1120,9 @@
+ static void doom_reset_match(void)
+ {
+     uint8_t f0=players[0].frags,f1=players[1].frags;
++    spawn_serial[0]=spawn_serial[1]=0u;
++    players[0].active=players[1].active=0u;
++    prev_input[0]=prev_input[1]=0u;prev_aux[0]=prev_aux[1]=0u;
+     doom_spawn_player(0u);doom_spawn_player(1u);
+     players[0].frags=f0;players[1].frags=f1;
+     for(uint8_t i=0;i<DOOM_MAX_PROJECTILES;++i) projectiles[i].active=0u;
+@@ -1004,12 +1131,6 @@
+     sim_frame=0u;
+ }
+ 
+-static int8_t doom_player_floor(const DoomPlayer *p)
+-{
+-    uint16_t ss=doom_find_subsector_xy(doom_pos_full_x(p->x88),doom_pos_full_y(p->y88));
+-    return (int8_t)pgm_read_byte(&doom_ss_floor[ss]);
+-}
+-
+ static void doom_use_door_player(const DoomPlayer *p)
+ {
+     const int16_t px=doom_pos_full_x(p->x88),py=doom_pos_full_y(p->y88);
+@@ -1149,7 +1270,7 @@
+     DoomPlayer *p=&players[slot];
+     const uint8_t target=(uint8_t)(slot^1u);
+     const int16_t ax=doom_pos_full_x(p->x88),ay=doom_pos_full_y(p->y88);
+-    const int8_t z=(int8_t)(doom_player_floor(p)+DOOM_EYE_HEIGHT_PS);
++    const int8_t z=(int8_t)(doom_player_z_ps(p)+DOOM_EYE_HEIGHT_PS);
+     uint8_t hits=0u;
+     for(uint8_t i=0;i<9u;++i){
+         uint8_t a=(uint8_t)(p->angle+(uint8_t)spread[i]);
+@@ -1176,7 +1297,7 @@
+         projectiles[i].x88=p->x88+((int32_t)cs*24/8);
+         projectiles[i].y88=p->y88+((int32_t)sn*24/8);
+         projectiles[i].angle=p->angle;
+-        projectiles[i].z=(int8_t)(doom_player_floor(p)+DOOM_EYE_HEIGHT_PS-1);
++        projectiles[i].z=(int8_t)(doom_player_z_ps(p)+DOOM_EYE_HEIGHT_PS-1);
+         projectiles[i].type=type;projectiles[i].owner=slot;
+         projectiles[i].ttl=(type==DOOM_PROJECTILE_ROCKET)?120u:90u;
+         projectiles[i].ss=doom_find_subsector_xy(doom_pos_full_x(projectiles[i].x88),
+@@ -1252,14 +1373,17 @@
+     }
+ }
+ 
+-static void doom_apply_player_input(uint8_t slot,uint8_t input,uint8_t weapon)
++static void doom_apply_player_input(uint8_t slot,uint8_t input,uint8_t aux)
+ {
+     DoomPlayer *p=&players[slot];
+-    uint8_t pressed=(uint8_t)(input & (uint8_t)~prev_input[slot]);
++    const uint8_t weapon=(uint8_t)(aux&DA_WEAPON_MASK);
++    const uint8_t jump=(uint8_t)(aux&DA_JUMP);
++    const uint8_t pressed=(uint8_t)(input & (uint8_t)~prev_input[slot]);
++    const uint8_t jump_pressed=(uint8_t)(jump && !(prev_aux[slot]&DA_JUMP));
+     if(p->respawn_ticks){
+         p->respawn_ticks--;
+         if(!p->respawn_ticks) doom_spawn_player(slot);
+-        prev_input[slot]=input;return;
++        prev_input[slot]=input;prev_aux[slot]=aux;return;
+     }
+     if(weapon<DOOM_WEAPON_COUNT) p->weapon=weapon;
+     if(p->cooldown) p->cooldown--;
+@@ -1267,6 +1391,10 @@
+     if((input&DI_TURN_L) && !(input&DI_TURN_R)) p->angle=(uint8_t)(p->angle+2u);
+     if((input&DI_TURN_R) && !(input&DI_TURN_L)) p->angle=(uint8_t)(p->angle-2u);
+     if(pressed&DI_USE) doom_use_door_player(p);
++    if(jump_pressed && p->on_ground){
++        p->vz88=DOOM_JUMP_VEL88;
++        p->on_ground=0u;
++    }
+     {
+         const int16_t sn=(int16_t)pgm_read_word(&doom_sin256[p->angle]);
+         const int16_t cs=(int16_t)pgm_read_word(&doom_sin256[(uint8_t)(p->angle+64u)]);
+@@ -1283,14 +1411,15 @@
+         if(fa&&sa){dx=(int16_t)(((int32_t)dx*181)>>8);dy=(int16_t)(((int32_t)dy*181)>>8);}
+         if(dx||dy) doom_try_move_player(slot,dx,dy);
+     }
++    doom_update_player_z(p);
+     if(input&DI_FIRE) doom_fire_weapon(slot);
+-    prev_input[slot]=input;
++    prev_input[slot]=input;prev_aux[slot]=aux;
+ }
+ 
+-static void doom_sim_tick(uint8_t in0,uint8_t w0,uint8_t in1,uint8_t w1)
++static void doom_sim_tick(uint8_t in0,uint8_t aux0,uint8_t in1,uint8_t aux1)
+ {
+-    doom_apply_player_input(0u,in0,w0);
+-    doom_apply_player_input(1u,in1,w1);
++    doom_apply_player_input(0u,in0,aux0);
++    doom_apply_player_input(1u,in1,aux1);
+     doom_update_doors(1u);
+     doom_update_projectiles();
+     doom_update_puffs();
+@@ -1310,6 +1439,11 @@
+     return v;
+ }
+ 
++static uint8_t doom_encode_aux(uint16_t pad)
++{
++    return (uint8_t)((desired_weapon&DA_WEAPON_MASK) | ((pad&BTN_X)?DA_JUMP:0u));
++}
++
+ static uint8_t doom_make_link_token(uint16_t entropy)
+ {
+     uint8_t t=(uint8_t)(entropy^(entropy>>8)^GetVsyncCounter())|1u;
+@@ -1327,7 +1461,7 @@
+ 
+ static void doom_cancel_link(void)
+ {
+-    SerialLink_Stop();game_mode=DOOM_MODE_PRACTICE;local_slot=0u;
++    SerialLink_Stop();game_mode=DOOM_MODE_PRACTICE;local_slot=0u;link_seed=DOOM_PRACTICE_SEED;
+     players[0].frags=players[1].frags=0u;
+     doom_reset_match();players[1].active=1u;desired_weapon=DOOM_WEAPON_SSG;
+ }
+@@ -1358,7 +1492,7 @@
+         (void)SerialLink_Sync();
+         if(link_wait_ticks) link_wait_ticks--;
+         else{
+-            for(uint8_t i=0;i<2u;++i){players[i].frags=0u;prev_input[i]=0u;}
++            for(uint8_t i=0;i<2u;++i){players[i].frags=0u;prev_input[i]=0u;prev_aux[i]=0u;}
+             doom_reset_match();desired_weapon=DOOM_WEAPON_SSG;
+             SerialLink_BeginGameplay((uint16_t)(link_seed^0xd00du));
+             game_mode=DOOM_MODE_LINK;link_wait_ticks=0u;
+@@ -1442,8 +1576,8 @@
+     uint16_t last_tick;
+     uint8_t pending_ticks=0u;
+     uint8_t render_ticks=0u;
+-    local_slot=0u;game_mode=DOOM_MODE_PRACTICE;desired_weapon=DOOM_WEAPON_SSG;
+-    players[0].frags=players[1].frags=0u;prev_input[0]=prev_input[1]=0u;
++    local_slot=0u;game_mode=DOOM_MODE_PRACTICE;desired_weapon=DOOM_WEAPON_SSG;link_seed=DOOM_PRACTICE_SEED;
++    players[0].frags=players[1].frags=0u;prev_input[0]=prev_input[1]=0u;prev_aux[0]=prev_aux[1]=0u;
+     doom_reset_match();
+     SetPalette(DOOM_COLOR_WHITE,DOOM_COLOR_BLACK);
+     last_tick=GetVsyncCounter();
+@@ -1459,7 +1593,6 @@
+         render_ticks=(uint8_t)(render_ticks+(uint8_t)elapsed);
+ 
+         pad=ReadJoypad(0);pressed=(uint16_t)(pad & (uint16_t)~old_pad);old_pad=pad;
+-        if(pressed&BTN_X){desired_weapon=(uint8_t)((desired_weapon+DOOM_WEAPON_COUNT-1u)%DOOM_WEAPON_COUNT);}
+         if(pressed&BTN_Y){desired_weapon=(uint8_t)((desired_weapon+1u)%DOOM_WEAPON_COUNT);}
+         if(game_mode==DOOM_MODE_PRACTICE && (pressed&BTN_START)) doom_begin_link();
+         if(game_mode==DOOM_MODE_CONNECT && (pressed&BTN_SELECT)) doom_cancel_link();
+@@ -1474,12 +1607,14 @@
+             while(pending_ticks){doom_connect_tick();pending_ticks--;}
+         }else if(game_mode==DOOM_MODE_PRACTICE){
+             uint8_t in=doom_encode_input(pad);
+-            while(pending_ticks){doom_sim_tick(in,desired_weapon,0u,players[1].weapon);pending_ticks--;sim_frame++;}
++            uint8_t aux=doom_encode_aux(pad);
++            while(pending_ticks){doom_sim_tick(in,aux,0u,(uint8_t)(players[1].weapon&DA_WEAPON_MASK));pending_ticks--;sim_frame++;}
+         }else{
+             uint8_t raw=doom_encode_input(pad);
++            uint8_t aux=doom_encode_aux(pad);
+             while(pending_ticks){
+                 uint8_t li,ri;int8_t lw,rw;
+-                if(!SerialLink_ExchangeInputs(sim_frame,raw,(int8_t)desired_weapon,&li,&lw,&ri,&rw)){
++                if(!SerialLink_ExchangeInputs(sim_frame,raw,(int8_t)aux,&li,&lw,&ri,&rw)){
+                     if(link_wait_ticks<255u) link_wait_ticks++;
+                     if(link_wait_ticks>=DOOM_LINK_TIMEOUT_TICKS) doom_cancel_link();
+                     break;

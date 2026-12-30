@@ -1,0 +1,38 @@
+DoomWireframe Pass 24 validation
+================================
+
+Implemented MAP01 classic action subset:
+- type 1: manual open/wait/close door (existing behavior retained)
+- type 31: manual door open/stay
+- type 2: tagged W1 door open/stay
+- type 103: tagged S1 door open/stay
+- type 102: tagged S1 floor lower to highest surrounding floor/stay
+- type 62: reusable lower/wait/return platform (existing behavior retained)
+
+MAP01 generated state:
+- 7 dynamic door sectors
+- 6 direct/manual door USE trigger lines
+- 2 tagged switch-door trigger lines
+- 1 tagged walk-over permanent-door trigger line
+- stay-open door mask 0x0075
+- 5 moving floor sectors: one reusable lift plus four type-102 permanent lowers
+- 2 floor trigger lines
+
+MAP01 type-102 sectors 46/47/50/51 generate top=17, bottom=7 in
+prescaled Z (112 WAD -> 48 WAD), stay-bottom configuration.
+
+Validation performed:
+- tools/check_pass19.py through tools/check_pass24.py PASS
+- deterministic regeneration/byte compare PASS for E1M3, MAP01 and MAP07 headers
+- strict host syntax compile (-O2 -Wall -Wextra -Werror -fstrict-aliasing
+  -Wstrict-aliasing=2) PASS for E1M1, E1M3, MAP01 and MAP07
+- MAP01 strict host compile PASS for SFX=0/1 and TELEPORTS=0/1
+- gen_iwad_map.py and check_pass24.py Python byte-compile PASS
+
+E1M3 note:
+Its exact classic tagged/manual door set requires 20 dynamic door sectors, while
+current seg metadata has four bits per front/back door role (15 dynamic IDs).
+Pass 24 deliberately retains the Pass-23 adjacent-sector fallback for E1M3 rather
+than widening every E1M3 seg by another byte. MAP01 and MAP07 use exact door tags.
+
+The final AVR-GCC link/size and CUzeBox/real-hardware behavior remain authoritative.

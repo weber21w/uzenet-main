@@ -1,0 +1,21 @@
+UzeDuke Pass 32 validation
+==========================
+
+Command:
+  python3 tools/check_pass32.py --grp /path/to/DUKE3D.GRP
+
+Validated against the supplied E1L1:
+- 317 Build sectors / 1,937 walls remain deterministic after regeneration.
+- Sector 182 has opposite-winding outer/inner loops.
+- Sector 182's inner loop portals exclusively to sector 261.
+- Sector 261 contains the LIZTROOP used to identify the raised crate after the shaft transfer.
+- Build renderer/portal discovery no longer uses Doom polygon-winding backface rejection.
+- Duplicate pending portals to one sector are merged before rendering.
+- 11 SE11 swing leaves are converted to seven vertical-door groups.
+- Theater entrance is the paired sectors 145/146 on channel 221.
+- Simplified doors use the existing dynamic ceiling/door state and remain open once used.
+- Generated static E1L1 payload is 10,481 bytes.
+- Generated header reproduces byte-for-byte from the user-supplied GRP.
+- Strict host syntax/regression builds still pass for the Duke target and retained Doom targets, with BOTS=0 and BOTS=1 paths covered by prior checks.
+
+This environment does not provide avr-gcc, so final AVR flash/SRAM usage remains to be measured on the normal Uzebox toolchain.

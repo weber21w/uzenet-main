@@ -1,0 +1,13 @@
+Milestone 28
+============
+
+Changes in this milestone:
+- Fixed PET video blanking so it no longer clears vram[].
+- PetEmuSyncVideo() now blanks by changing the foreground palette entry to black.
+- When the PET display is enabled again, the foreground palette entry is restored to white.
+- Preserved the direct-vram mode44 rendering path from the earlier timing-stable milestones.
+
+Why:
+- In the current mode44 integration, vram[] is both the live Uzebox tile map and the PET $8000 screen RAM backing store.
+- The old blanking path called PetScreenClear(), which modified vram[] and therefore destroyed the emulated PET screen contents whenever the PET ROM blanked the display.
+- Palette blanking hides the display without corrupting PET video RAM and costs no extra screen shadow buffer.
