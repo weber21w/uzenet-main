@@ -1,6 +1,6 @@
 /*
  * UNOS Coprocessor Zip/Unzip v2 (ZIP.UAP, kind=5, compiled w/ vmcc)
- * - 80 MHz ESP8266 Coprocessor PKZIP + IEEE CRC-32 + RFC-1951 DEFLATE/Store
+ * - 160 MHz ESP8266 Coprocessor PKZIP + IEEE CRC-32 + RFC-1951 DEFLATE/Store
  * - [Vw] Archive Contents Inspector (lists files, method, sizes inside .ZIP)
  * - [H:] 1-click jump to File Manager H:/ Cloud Zip/Unzip!
  */
@@ -238,7 +238,7 @@ static void do_zip(void) {
 }
 
 void main(void) {
-    scpy(st, "80MHz PKZIP + Inspector", 23);
+    scpy(st, "160MHz PKZIP + Inspector", 24);
     scan_u();
     for (;;) {
         unsigned char k = input.key;

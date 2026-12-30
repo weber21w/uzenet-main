@@ -58,7 +58,13 @@
 
 #define SPRITES_ENABLED     0
 
+#ifdef THIN_CLIENT
+/* 23 visible rows (184 active scanlines; VRAM_SIZE stays 38x24=912 B for fixed SRAM ABI).
+ * Recovers 8 active scanlines (+508 us / ~+50 B/frame VBlank headroom) symmetrically. */
+#define FRAME_LINES         (23 * TILE_HEIGHT)
+#else
 #define FRAME_LINES         (SCREEN_TILES_V * TILE_HEIGHT)
+#endif
 
 #define FIRST_RENDER_LINE   (20 + ((224 - FRAME_LINES) / 2))
 

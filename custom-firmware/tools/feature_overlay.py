@@ -178,4 +178,7 @@ int un_mdns_feature_policy(int off) {
 }
 '''
         return s
+    def dns_ip4(s):
+        return s.replace('  dnsserver.type = IPADDR_TYPE_V4;', '  IP_SET_TYPE_VAL(dnsserver, IPADDR_TYPE_V4);')
+    startup_patch(lwip,'src/core/dns.c','esp-idf/components/lwip/lwip/src/core/dns.c',dns_ip4)
     startup_patch(sdk,'components/mdns/mdns.c','esp-idf/components/mdns/mdns.c',mdns)

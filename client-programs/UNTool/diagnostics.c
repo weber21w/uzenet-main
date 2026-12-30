@@ -61,3 +61,24 @@ void DiagWifiSnapshot(const char* ip){
  DiagRecord(DIAG_START,7,0,(u16)octets[0]|(u16)octets[1]<<8);
  DiagRecord(DIAG_START,8,0,(u16)octets[2]|(u16)octets[3]<<8);
 }
+
+static u8 cert_diag_xor(const u8* p){
+ u8 c=0;
+ for(u8 i=0;i<sizeof(CertDiagSnap)-1u;i++) c^=p[i];
+ return c;
+}
+void __attribute__((noinline)) CertDiagSave(const CertDiagSnap* snap){
+ if(!snap||!SerialDumpRamInit())return;
+ CertDiagSnap copy=*snap;
+ copy.magic=CERT_DIAG_MAGIC;
+ copy.chk=cert_diag_xor((const u8*)&copy);
+ SpiRamWriteFrom(1,CERT_DIAG_BASE,&copy,sizeof(copy));
+}
+u8 __attribute__((noinline)) CertDiagLoad(CertDiagSnap* snap){
+ if(!snap)return 0;
+ CertDiagSnap copy;
+ SpiRamReadInto(1,CERT_DIAG_BASE,&copy,sizeof(copy));
+ if(copy.magic!=CERT_DIAG_MAGIC||copy.chk!=cert_diag_xor((const u8*)&copy))return 0;
+ *snap=copy;
+ return 1;
+}

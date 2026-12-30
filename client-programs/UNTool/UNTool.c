@@ -32,13 +32,14 @@
 #include "untool_version.h"
 #include "ram_probe.h"
 #include "serial_dump.h"
+#include "lan_debug.h"
 #include "../UzenetRadio/uzenet_boot_handoff.h"
 #ifdef UNTOOL_NETWORK_OTA_TEST
 #include "network_ota.h"
 #include "network_ota_test_config.h"
-#define TOOL_COUNT (33+UNTOOL_LAN_TERMINAL)
+#define TOOL_COUNT (33+UNTOOL_LAN_DEBUG)
 #else
-#define TOOL_COUNT (32+UNTOOL_LAN_TERMINAL)
+#define TOOL_COUNT (32+UNTOOL_LAN_DEBUG)
 #endif
 #include "tool_update_check.h"
 #include "bootloader.h"
@@ -129,7 +130,7 @@ static void pki_progress(const char* text,u16 current,u16 total){
 #else
 #define CAT_FW_COUNT 9
 #endif
-#define CAT_CON_COUNT (6+UNTOOL_LAN_TERMINAL)
+#define CAT_CON_COUNT (6+UNTOOL_LAN_DEBUG)
 #define CAT_COUNT 6
 static const u8 cat_bounds[CAT_COUNT] PROGMEM={
     1,
@@ -182,8 +183,8 @@ static const char menu_labels[] PROGMEM=
         "Boot Normal\0"
         "Test SPI RAM\0"
         "Display calibration\0"
-#if UNTOOL_LAN_TERMINAL
-        "LAN UART terminal\0"
+#if UNTOOL_LAN_DEBUG
+        "LAN Debug (:6060)\0"
 #endif
         "Device summary\0"
         "Config Status\0"
@@ -221,8 +222,8 @@ static const char menu_descriptions[] PROGMEM=
         "Reboot saved setup.\0"
         "Detect size; test saved samples.\0"
         "Adjust and save TV inset.\0"
-#if UNTOOL_LAN_TERMINAL
-        "Browser through real UART.\0"
+#if UNTOOL_LAN_DEBUG
+        "Reuse BL6 :6060 screen/input.\0"
 #endif
         "Review safe startup snapshot.\0"
         "Review pending settings.\0"
@@ -291,7 +292,7 @@ static void show_save_result(PGM_P title,u8 ok){
 }
 #endif
 
-static void __attribute__((noinline)) edit_uzenet_host(void){
+static void __attribute__((noinline)) AFTER_M80_TABLES edit_uzenet_host(void){
 	char edited[UZENET_HOST_BYTES];
 	memcpy(edited,uzenet_host,sizeof(edited));
 	if(!InputText(edited,sizeof(edited),0)) return;
@@ -467,7 +468,7 @@ static u8 account_input(char* text,u8 size,u8 hidden,PGM_P title){
 }
 
 /* Return 0 on cancellation; errors and successes use the common enrollment UI. */
-static u8 __attribute__((noinline)) account_enroll(u8 signup,UzenetEnrollInfo* info,
+static u8 __attribute__((noinline)) AFTER_M80_TABLES account_enroll(u8 signup,UzenetEnrollInfo* info,
     UzenetEnrollResult* result,char* recovery){
     struct {
         union { char email[255]; struct { char password[129],confirm[129]; } auth; } work;
@@ -539,6 +540,11 @@ static void do_enroll_uzenet(u8 pairing){
  * state that spans phases (invite, info, recovery) on the stack beneath it;
  * buffers used by one phase are gone before the next one connects.
  * tools/verify_stack.py checks the resulting worst-case depth. */
+#if UNTOOL_CERT_DIAG
+static void AFTER_M80_TABLES enroll_show_diag(u8 phase,u8 code);
+#else
+static inline void enroll_show_diag(u8 phase,u8 code){ (void)phase; (void)code; }
+#endif
 static u8 __attribute__((noinline)) enroll_prepare(u8 pairing,char invite[25]){
 	char b[48];
 	u32 ca_size=0;
@@ -579,11 +585,12 @@ static u8 __attribute__((noinline)) enroll_prepare(u8 pairing,char invite[25]){
 		UI_LOG_ADD("Need UzeNet FW: Install FW"); UiLogWait(); return 0;
 	}
 	(void)EspAtRun_P(PSTR("AT+CIPCLOSE"),90,&at);
+	esp_sysflash_last_err=0;
 	UiProgressBegin();
     enrollment_status(PSTR("Installing trust roots"));
 	ca=UzenetCaInstall(UZENET_CA_PATH,(u16)ca_size,pki_progress);
     UiProgressEnd();
-	if(ca!=UZCA_OK){ UiLogAdd_P(UzenetCaResultText_P(ca)); UiLogWait(); return 0; }
+	if(ca!=UZCA_OK){ UiLogAdd_P(UzenetCaResultText_P(ca)); enroll_show_diag(1u,ca); UiLogWait(); return 0; }
 	return 1;
 }
 
@@ -593,7 +600,7 @@ static u8 AFTER_M80_TABLES pair_cancel(void){ if(InputMenu()&BTN_B) pair_cancell
 static u16 frames_now(void){ return VsyncTicks(); }
 
 /* Guest (2) or phone/PC browser (1) pairing. Returns 0 if the user cancels. */
-static u8 __attribute__((noinline)) enroll_pair(u8 pairing,UzenetEnrollInfo* info,UzenetEnrollResult* result){
+static u8 __attribute__((noinline)) AFTER_M80_TABLES enroll_pair(u8 pairing,UzenetEnrollInfo* info,UzenetEnrollResult* result){
     char token[44],code[9];
     UzenetEnrollResult er=UzenetPairRequest(uzenet_host,pairing==2?"GUEST":"START",info);
     crumb(1,er);
@@ -644,8 +651,71 @@ static u8 __attribute__((noinline)) enroll_pair(u8 pairing,UzenetEnrollInfo* inf
     return 1;
 }
 
+#if UNTOOL_CERT_DIAG
+/* Capture ESP8266 SSL/WiFi/NTP/PKI state into SPI RAM (CERT_DIAG_BASE) and
+ * log a compact diagnostic summary + hint on every enrollment failure screen.
+ * Static struct + leaf union keeps AVR code & stack compact (verify_stack.py). */
+static void __attribute__((noinline)) AFTER_M80_TABLES enroll_show_diag(u8 phase,u8 code){
+    static CertDiagSnap s;
+    union {
+        EspCoprocSslInfo si;
+        EspCoprocWifiInfo wi;
+        EspCoprocPkiInfo pi;
+        EspCoprocLinkTestRes lt;
+    } u;
+    char line[56];
+    memset(&s,0,sizeof(s));
+    s.phase=phase; s.code=code; s.sysflash_err=esp_sysflash_last_err; s.lt_stage=0xFFu;
+    if(EspCoprocSslInfoGet(&u.si)){
+        s.wifi_flags|=4u; s.ssl_stage=u.si.stage; s.ssl_result=u.si.result;
+        s.esp_err=u.si.last_esp_err; s.sys_err=u.si.last_sys_err;
+        s.tls_err=u.si.last_tls_err; s.cert_flags=u.si.last_cert_flags;
+        s.heap_kb=(u16)(u.si.last_min_heap8>>10);
+    }
+    if(phase==4u && UzenetAssocLastLinkTest(&u.lt)){
+        s.lt_stage=u.lt.stage;
+        if(u.lt.tls_err) s.tls_err=u.lt.tls_err;
+        if(u.lt.cert_flags) s.cert_flags=u.lt.cert_flags;
+        s.heap_kb=(u16)(u.lt.min_heap>>10);
+    }
+    if(EspCoprocWifiInfoGet(&u.wi)){
+        s.wifi_flags|=(u8)(8u|(u.wi.connected?1u:0u)|(u.wi.ntp_synced?2u:0u));
+        s.rssi=u.wi.rssi;
+    }
+    for(u8 slot=0;slot<3u;slot++){
+        if(EspCoprocPkiInfoGet(slot,&u.pi) && u.pi.valid_pem)
+            s.wifi_flags|=(u8)(16u<<slot);
+    }
+    CertDiagSave(&s);
+    u16 te=(u16)(s.tls_err<0?-s.tls_err:s.tls_err);
+    sprintf_P(line,PSTR("D%u/%u S%u E%X T%c%X F%X W%02X"),
+        s.phase,s.code,s.ssl_stage,(u16)s.esp_err,
+        s.tls_err<0?'-':'+',te,(u16)s.cert_flags,s.wifi_flags);
+    UiLogAdd(line);
+    sprintf_P(line,PSTR("R%d H%uK SF%u LT%u"),
+        (int)s.rssi,s.heap_kb,s.sysflash_err,s.lt_stage==0xFFu?9u:s.lt_stage);
+    UiLogAdd(line);
+    u8 hint=s.sysflash_err?1u:
+        ((s.wifi_flags&10u)==8u)?2u:
+        (s.cert_flags&0x0201)?3u:
+        (s.cert_flags&0x0008)?4u:
+        (s.tls_err==(s16)-0x7F00)?5u:
+        ((s.wifi_flags&4u)&&(s.ssl_stage==1u||s.ssl_stage==2u))?6u:0u;
+    if(hint){
+        static const char hints[] PROGMEM=
+            "PKI flash fail\0"
+            "NTP unsynced\0"
+            "Cert date/clock\0"
+            "CA mismatch\0"
+            "ESP low RAM\0"
+            "DNS/port blocked";
+        UiLogAdd_P(FlashText(hints,(unsigned)(hint-1u),5u));
+    }
+}
+#endif
+
 /* Returns 1 for Try again (offered when retry is set: browser or guest pairing). */
-static u8 __attribute__((noinline)) enroll_failed(UzenetEnrollResult er,const UzenetEnrollInfo* info,u8 retry){
+static u8 __attribute__((noinline)) AFTER_M80_TABLES enroll_failed(UzenetEnrollResult er,const UzenetEnrollInfo* info,u8 retry){
 	char b[48];
     /* Error payloads carry the server's reason in the name field.
      * Keep disabled-guest and quota messages visible, and never interpret
@@ -669,6 +739,7 @@ static u8 __attribute__((noinline)) enroll_failed(UzenetEnrollResult er,const Uz
         UiLogAdd(b);
     }
 #endif
+    enroll_show_diag(2u,(u8)er);
     if(!retry){ UiLogWait(); return 0; }
     UI_PRINT(2,UI_FOOTER_Y,"(A)[1] Try again"); UI_PRINT(20,UI_FOOTER_Y,"(B)[2] Cancel");
     return !(InputChooseAB()&BTN_B);
@@ -686,6 +757,7 @@ static void AFTER_M80_TABLES enroll_verify_finish(const char *account, const cha
 	if(verify!=UZASSOC_OK){
 		UiLogAdd_P(UzenetAssocResultText_P(verify));
 		if(UzenetAssocDiagText_P()) UiLogAdd_P(UzenetAssocDiagText_P());
+		enroll_show_diag(4u,(u8)verify);
 		UI_LOG_ADD("Credentials remain installed");
 		UI_LOG_ADD("Reset " ESP_TARGET_NAME "; check MAIN SCREEN"); UiLogWait(); return;
 	}
@@ -710,7 +782,7 @@ static void AFTER_M80_TABLES enroll_verify_finish(const char *account, const cha
 
 /* Autonomous on-ESP enrollment: returns 1 if handled (success or server error), 0 if unsupported. */
 static u8 AFTER_M80_TABLES enroll_on_esp(const char *invite, char recovery[33]){
-	char req[40], msg[48];
+	char req[40], msg[64];
 	u8 st=0, pki_ok=0;
 	strcpy_P(req,PSTR("UZENROLL2 ")); strcat(req,invite);
 	recovery[0]=0; msg[0]=0;
@@ -724,6 +796,7 @@ static u8 AFTER_M80_TABLES enroll_on_esp(const char *invite, char recovery[33]){
 	UI_LOG_CLEAR("Enroll failed");
 	if(msg[0]) UiLogAdd(msg);
 	else UI_LOG_ADD("ESP TLS/PKI error");
+	enroll_show_diag(5u,st);
 	UiLogWait();
 	return 1u;
 }
@@ -739,18 +812,19 @@ static void AFTER_M80_TABLES enroll_install(u8 pairing,UzenetEnrollInfo* info,ch
 	if(pairing<3) UzenetEnrollReadRecovery(info,recovery,33);
 	cr=UzenetCertValidateSpi(UZENET_ENROLL_STAGE_BANK,UzenetEnrollCertAddress(info),info->cert_len,&images);
 	crumb(5,cr);
-	if(cr!=UZCERT_OK){ UI_LOG_ADD("Invalid credential"); UiLogWait(); return; }
+	if(cr!=UZCERT_OK){ UI_LOG_ADD("Invalid credential"); enroll_show_diag(3u,(u8)cr); UiLogWait(); return; }
 	sprintf_P(b,PSTR("Account %s"),account); UiLogAdd(b);
 
 	/* Write complete ESP-AT v2.3 PKI images directly into the named partitions.
 	 * The private key never touches the SD card or AVR SRAM as a whole. */
+	esp_sysflash_last_err=0;
 	UiProgressBegin();
 	enrollment_status(PSTR("Installing credentials"));
 	crumb(6,0);
 	cr=UzenetCertInstallSpi(UZENET_ENROLL_STAGE_BANK,&images,pki_progress);
 	UiProgressEnd();
 	crumb(8,cr);
-	if(cr!=UZCERT_OK){ UiLogAdd_P(UzenetCertResultText_P(cr)); UiLogWait(); return; }
+	if(cr!=UZCERT_OK){ UiLogAdd_P(UzenetCertResultText_P(cr)); enroll_show_diag(3u,(u8)cr); UiLogWait(); return; }
 	enroll_verify_finish(account,recovery);
 }
 
@@ -1009,11 +1083,28 @@ static u8 __attribute__((noinline)) firmware_older(u32 build){
         if(EspSdRead(&old,4)!=4)return 0;
         if(old==build)return 1;
     }
+    if(EspSdSeek(ESP_EXTRAS_OFFSET+ESP_EXTRAS_BYTES) &&
+       EspSdRead(b,8)==8 && !memcmp_P(b,PSTR("UZXTRA02"),8) &&
+       EspSdSeek(ESP_EXTRAS_OFFSET+ESP_EXTRAS_BYTES+EX2_OLD_COUNT) &&
+       EspSdRead(b,4)==4 && b[0]<=EX2_OLD_MAX){
+        for(u8 i=0;i<b[0];i++){
+            u32 old;
+            if(EspSdRead(&old,4)!=4)return 0;
+            if(old==build)return 1;
+        }
+    }
     return 0;
 }
 static void dump_status(void){
     UiClearRow(19);
+#if UNTOOL_SERIAL_DUMP || defined(UNTOOL_SERIAL_DUMP_TEST)
     UiPrint_P(2,19,SerialDumpEnabled()?PSTR("Select / [5] SD Serial Dump: ON"):SerialDumpError()?PSTR("Select / [5] SD Serial Dump: ERROR (stopped)"):PSTR("Select / [5] SD Serial Dump: OFF"));
+#elif UNTOOL_LAN_DEBUG
+    char st[28],line[56];
+    LanDebugFormatStatus(st,sizeof(st));
+    snprintf_P(line,sizeof(line),PSTR("Select / [5] LAN Debug: %s"),st);
+    UiPrint(2,19,line);
+#endif
 }
 static u8 startup_stage;
 static u16 startup_ticks(void){return VsyncTicks();}
@@ -1069,6 +1160,9 @@ restart:
     DiagRecord(DIAG_START,0,0,0);
     UiClear(); UI_PRINT(2,1,UNTOOL_TITLE); UI_PRINT(2,2,"Resetting " ESP_TARGET_NAME " for startup checks");
     EspBootloaderStatus(diagnostic,sizeof(diagnostic));UiPrint(2,10,diagnostic);
+#if UNTOOL_LAN_DEBUG
+    if(!LanDebugActive()){EspUartReopen(baud);(void)LanDebugSyncStartup();}
+#endif
     EspHwResetNormal();
     EspUartResetRxCount();
     UiClear(); UI_PRINT(2,1,UNTOOL_TITLE); UI_PRINT(2,2,"Checking firmware");
@@ -1112,7 +1206,13 @@ other_firmware:
     UI_PRINT(4,14,"Install first; no network required");
     UI_PRINT(4,UI_FOOTER_Y,"(A)[1] Install UzeNet firmware  (B)[2] Tools / WiFi");
     u16 stock_choice=InputChooseABSelect();
-    if(stock_choice&BTN_SELECT){esp_time_enabled=0;EspToolLaunch(ESP_TOOL_DUMP);return;}
+    if(stock_choice&BTN_SELECT){
+#if UNTOOL_SERIAL_DUMP || defined(UNTOOL_SERIAL_DUMP_TEST)
+        esp_time_enabled=0;EspToolLaunch(ESP_TOOL_DUMP);return;
+#elif UNTOOL_LAN_DEBUG
+        (void)LanDebugToggle();dump_status();return;
+#endif
+    }
     if((stock_choice&BTN_A) && do_flash_only()) setup_wifi();
     return;
 current:
@@ -1126,6 +1226,10 @@ current:
     EspBootloaderStatus(diagnostic,sizeof(diagnostic));UiPrint(2,10,diagnostic);
     u32 build=EspFirmwareBuild();
     DiagRecord(DIAG_START,2,0,(u16)build);DiagRecord(DIAG_START,3,0,(u16)(build>>16));
+#if UNTOOL_LAN_DEBUG
+    LanDebugRestore();
+    dump_status();
+#endif
     if(build){sprintf_P(diagnostic,PSTR("Firmware ID: %08lx"),(unsigned long)build);UiPrint(2,7,diagnostic);}
     else UI_PRINT(2,7,"Firmware ID: unavailable");
     /* Offered once per UN_TOOL session; Later keeps the current firmware. */
@@ -1181,6 +1285,12 @@ refresh:
             g_cfg.at_baud=9600UL;
             probe=UzenetCheckSslAutoconnect();
         }
+#if UNTOOL_LAN_DEBUG
+        if(LanDebugActive() && !radio_return && EspAtEnsureCommandMode()){
+            LanDebugRestore();
+            dump_status();
+        }
+#endif
         esp_apply_progress=0;uzenet_ssl_progress=0;
         ConnectionClockChecked(&clock,2,startup_ticks());
         DiagRecord(DIAG_RESULT,probe,uzenet_ssl_failure,(u16)(startup_ticks()-startup_tick));
@@ -1269,7 +1379,13 @@ render_status:
         WaitVsync(1);
     }
     while(InputPad()&actions) WaitVsync(1);
-    if(choice&BTN_SELECT){esp_time_enabled=0;EspToolLaunch(ESP_TOOL_DUMP);return;}
+    if(choice&BTN_SELECT){
+#if UNTOOL_SERIAL_DUMP || defined(UNTOOL_SERIAL_DUMP_TEST)
+        esp_time_enabled=0;EspToolLaunch(ESP_TOOL_DUMP);return;
+#elif UNTOOL_LAN_DEBUG
+        (void)LanDebugToggle();dump_status();return;
+#endif
+    }
     /* Keep the proven tunnel: the Radio pings it before resetting the ESP. */
     if((choice&BTN_A) && probe==1 && radio_return){RadioReturnLaunch();return;}
     if(probe==1 && !(choice&BTN_X)){
@@ -1393,7 +1509,7 @@ int __attribute__((section(".text"))) main(void){
 #endif
                 0,18,1,28,32,
                 11,6,12,13,31,29,
-#if UNTOOL_LAN_TERMINAL
+#if UNTOOL_LAN_DEBUG
                 27,
 #endif
                 30,14,8,24,26
@@ -1439,8 +1555,8 @@ int __attribute__((section(".text"))) main(void){
                 case 32: EspToolLaunch(ESP_TOOL_SSL_IMPORT); break;
                 /* 142 Save, 143 Restore flash (SDLOG); 144 Espressif FW (INSTALL). */
                 case 33: case 34: case 35: EspToolLaunch(action+(ESP_TOOL_FLASH_SAVE-33)); break;
-#if UNTOOL_LAN_TERMINAL
-                case 27: EspToolLaunch(ESP_TOOL_LAN); break;
+#if UNTOOL_LAN_DEBUG
+                case 27: LanDebugScreenRun(); break;
 #endif
 #ifdef UNTOOL_NETWORK_OTA_TEST
                 case 25: do_network_ota(); break;

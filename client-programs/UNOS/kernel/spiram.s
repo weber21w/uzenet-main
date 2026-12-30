@@ -916,6 +916,12 @@ SpiRamSeqWriteEnd:
 .section .text.spiram_address
 spiram_address:
 
+#ifdef SPIRAM_RELAX_GUARD
+	; --relax may shorten the caller's CALL/JMP by one cycle. Preserve the
+	; minimum command-to-address delay even when that instruction is relaxed.
+	nop
+#endif
+
 	ldi   r25,     2       ; ( 5)
 	rcall spiram_address_wxx
 	out   SR_DR,   r24     ; Address bits 16 - 23

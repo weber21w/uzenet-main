@@ -3,6 +3,7 @@
  */
 #include "input_keyboard.h"
 #include "serial_dump.h"
+#include "lan_debug.h"
 #include <avr/pgmspace.h>
 #include <string.h>
 #ifdef __AVR__
@@ -239,13 +240,16 @@ u8 InputKeyboardGet(u8 port){
     if(key) pending[port]=0;
     return key;
 }
+void InputKeyboardInject(u8 key){
+    if(key && !pending[0]) pending[0]=key;
+}
 
 
 /* Number keys are shortcuts only outside text entry and the raw console. */
 u16 InputMenu(void){
     SerialDumpPoll();
     if(!enabled) InputKeyboardBegin();
-    u16 buttons=InputPad();
+    u16 buttons=InputPad()|LanDebugPoll();
     /* '1'..'5' are A B X Y SELECT; 128..131 the arrow keys. */
     static const u16 keys[] PROGMEM={BTN_A,BTN_B,BTN_X,BTN_Y,BTN_SELECT,BTN_UP,BTN_DOWN,BTN_LEFT,BTN_RIGHT};
     for(u8 p=0;p<2;p++){

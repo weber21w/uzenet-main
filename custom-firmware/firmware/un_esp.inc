@@ -14,7 +14,8 @@
 #define UN_WORKER_STACK 4096
 #else
 #define UN_ENTRY_GPIO GPIO_NUM_0
-/* BL6 HTTP/lwIP + snprintf + ISR frames exceed 3072 B watchpoint on ESP8266. */
+/* BL6/Coproc HTTP/lwIP + snprintf + ISR frames fit cleanly in 4096 B on ESP8266;
+ * BL6 HTTPS TLS handshakes run on a dedicated ephemeral 3840 B b6-tls task. */
 #if defined(CONFIG_UN_BOOT6_HOST) || defined(CONFIG_UN_COPROC)
 #define UN_WORKER_STACK 4096
 #else
@@ -79,6 +80,9 @@ static bool un_link_connecting(void);
 #if defined(CONFIG_UN_COPROC) && defined(CONFIG_UN_VOICE)
 static void ucp_voice_reset(void);
 #endif
+#if defined(CONFIG_UN_RELAY) && !defined(UN_NET_HOST_TEST)
+static void un_udp_wake_ensure(void);
+#endif
 #ifdef CONFIG_UN_RX_PATH_TRACE
 #include "un_rx_path.inc"
 #endif
@@ -88,6 +92,9 @@ static void ucp_voice_reset(void);
 static bool un_boot6_owned(void);
 static bool un_boot6_eligible(void);
 static void un_boot6_service(void);
+#ifdef CONFIG_UN_COPROC
+static void un_boot6_free_delta_cache(void);
+#endif
 #endif
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
 #include "esp_clk.h"
@@ -118,7 +125,7 @@ static inline void un_turbo_release(void) {}
 #endif
 /* Shared UART TX helper with optional hardware PA7 VBlank flow-pause gating
  * (active-LOW READY, open-drain HIGH = PAUSE). Used by both coprocessor and BL6. */
-static void un_uart_tx_bytes(const uint8_t *bytes, size_t len, bool pa7_gate) {
+static void __attribute__((unused)) un_uart_tx_bytes(const uint8_t *bytes, size_t len, bool pa7_gate) {
     if (!pa7_gate) {
         while (len) {
             int32_t n = at_port_write_data((uint8_t *)bytes, (int32_t)len);
@@ -133,9 +140,9 @@ static void un_uart_tx_bytes(const uint8_t *bytes, size_t len, bool pa7_gate) {
         bool yielded = false;
         while (gpio_get_level(UN_ENTRY_GPIO) && wait_us < 40000u) {
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST)
-            ets_delay_us(16u);
+            ets_delay_us(8u);
 #endif
-            wait_us += 16u;
+            wait_us += 8u;
             /* Yield once if AVR stays paused beyond a full 16.7 ms NTSC frame so
              * normal 12.2 ms active video never sleeps a 10 ms tick past VBlank. */
             if (!yielded && wait_us >= 20000u) {
@@ -147,9 +154,10 @@ static void un_uart_tx_bytes(const uint8_t *bytes, size_t len, bool pa7_gate) {
         uint32_t fwait = 0u;
         while (((READ_PERI_REG(UART_STATUS(esp_at_uart_port)) >> UART_TXFIFO_CNT_S) & UART_TXFIFO_CNT) > 4u &&
                fwait < 20000u) {
-            ets_delay_us(5u);
-            fwait += 5u;
+            ets_delay_us(2u);
+            fwait += 2u;
         }
+        if (gpio_get_level(UN_ENTRY_GPIO)) continue;
 #endif
         size_t chunk = (len > 8u) ? 8u : len;
         int32_t n = uart_tx_chars(esp_at_uart_port, (const char *)bytes, (uint32_t)chunk);
@@ -216,32 +224,57 @@ static int un_http_tcp_connect(const char *host, const char *port, int timeout_s
     if (cr != 0) { lwip_close(fd); return -1; }
     return fd;
 }
-static int un_http_io_read(int fd, esp_tls_t *tls, void *dst, size_t len) {
-    if (!tls) return lwip_recv(fd, dst, len, 0);
-    for (unsigned tries = 0; tries < 200u; ++tries) {
-        ssize_t r = esp_tls_conn_read(tls, (char *)dst, len);
-        if (r == ESP_TLS_ERR_SSL_WANT_READ || r == ESP_TLS_ERR_SSL_WANT_WRITE) { vTaskDelay(1); continue; }
-        return (int)r;
+#if defined(CONFIG_MBEDTLS_DYNAMIC_BUFFER)
+extern int __real_mbedtls_ssl_read(mbedtls_ssl_context *ssl, unsigned char *buf, size_t len);
+static const mbedtls_ssl_context *un_http_pinned_ssl;
+#endif
+static int un_http_io_read(int fd, mbedtls_ssl_context *ssl, void *dst, size_t len) {
+    if (!ssl) return lwip_recv(fd, dst, len, 0);
+    /* Use wall-clock ticks (CONFIG_FREERTOS_HZ may be 1000 Hz -> 1 ms/tick!) */
+    TickType_t t0 = xTaskGetTickCount();
+    const TickType_t limit = pdMS_TO_TICKS(12000) ? pdMS_TO_TICKS(12000) : 1200u;
+    for (;;) {
+        int r =
+#if defined(CONFIG_MBEDTLS_DYNAMIC_BUFFER)
+            (un_http_pinned_ssl && ssl == un_http_pinned_ssl)
+                ? __real_mbedtls_ssl_read(ssl, (unsigned char *)dst, len)
+                :
+#endif
+            mbedtls_ssl_read(ssl, (unsigned char *)dst, len);
+        if (r == MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY) return 0;
+        if (r == MBEDTLS_ERR_SSL_WANT_READ || r == MBEDTLS_ERR_SSL_WANT_WRITE) {
+            if ((TickType_t)(xTaskGetTickCount() - t0) >= limit) return -1;
+            vTaskDelay(1);
+            continue;
+        }
+        return r;
     }
-    return -1;
 }
-static bool un_http_io_write_all(int fd, esp_tls_t *tls, const void *src, size_t len) {
+static bool un_http_io_write_all(int fd, mbedtls_ssl_context *ssl, const void *src, size_t len) {
     const uint8_t *p = (const uint8_t *)src;
     size_t sent = 0u;
+    TickType_t t0 = xTaskGetTickCount();
+    const TickType_t limit = pdMS_TO_TICKS(12000) ? pdMS_TO_TICKS(12000) : 1200u;
     while (sent < len) {
-        ssize_t w = tls ? esp_tls_conn_write(tls, p + sent, len - sent)
-                        : lwip_send(fd, p + sent, len - sent, 0);
-        if (tls && (w == ESP_TLS_ERR_SSL_WANT_READ || w == ESP_TLS_ERR_SSL_WANT_WRITE)) { vTaskDelay(1); continue; }
+        size_t chunk = len - sent;
+        if (ssl && chunk > MBEDTLS_SSL_OUT_CONTENT_LEN) chunk = MBEDTLS_SSL_OUT_CONTENT_LEN;
+        int w = ssl ? mbedtls_ssl_write(ssl, p + sent, chunk)
+                    : (int)lwip_send(fd, p + sent, chunk, 0);
+        if (ssl && (w == MBEDTLS_ERR_SSL_WANT_READ || w == MBEDTLS_ERR_SSL_WANT_WRITE)) {
+            if ((TickType_t)(xTaskGetTickCount() - t0) >= limit) return false;
+            vTaskDelay(1);
+            continue;
+        }
         if (w <= 0) return false;
         sent += (size_t)w;
     }
     return true;
 }
-static bool un_http_read_line(int fd, esp_tls_t *tls, char *buf, size_t cap) {
+static bool un_http_read_line(int fd, mbedtls_ssl_context *ssl, char *buf, size_t cap) {
     size_t n = 0u;
     while (1) {
         char c = 0;
-        if (un_http_io_read(fd, tls, &c, 1u) <= 0) return false;
+        if (un_http_io_read(fd, ssl, &c, 1u) <= 0) return false;
         if (c == '\n') {
             if (n > 0u && buf[n - 1u] == '\r') --n;
             buf[n] = '\0';
@@ -250,14 +283,14 @@ static bool un_http_read_line(int fd, esp_tls_t *tls, char *buf, size_t cap) {
         if (n + 1u < cap) buf[n++] = c;
     }
 }
-static bool un_http_read_resp_hdrs(int fd, esp_tls_t *tls, int *status_out, uint32_t *clen_out, bool *have_clen_out) {
+static bool un_http_read_resp_hdrs(int fd, mbedtls_ssl_context *ssl, int *status_out, uint32_t *clen_out, bool *have_clen_out) {
     char line[128];
-    if (!un_http_read_line(fd, tls, line, sizeof(line))) return false;
+    if (!un_http_read_line(fd, ssl, line, sizeof(line))) return false;
     const char *sp = strchr(line, ' ');
     *status_out = sp ? atoi(sp + 1) : 0;
     *clen_out = 0u;
     *have_clen_out = false;
-    while (un_http_read_line(fd, tls, line, sizeof(line))) {
+    while (un_http_read_line(fd, ssl, line, sizeof(line))) {
         if (line[0] == '\0') return true;
         if (un_strncaseeq(line, "content-length:", 15u)) {
             const char *v = line + 15;
@@ -270,8 +303,183 @@ static bool un_http_read_resp_hdrs(int fd, esp_tls_t *tls, int *status_out, uint
 }
 #endif
 static void un_fast_sync_owned(void);
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST) && !defined(UN_NET_HOST_TEST)
+static uint32_t un_brk_false_cnt;
+#endif
+/* Runtime lwIP TCP receive window & AT+USEROTA timeout controller (zero Wi-Fi drop).
+ * Strong implementations override weak hooks in lwIP tcp.c & at_user_cmd.c. */
+#ifndef CONFIG_LWIP_TCP_WND_DEFAULT
+#define CONFIG_LWIP_TCP_WND_DEFAULT 4320u
+#endif
+#ifndef CONFIG_ESP8266_WIFI_RX_PKT_NUM
+#define CONFIG_ESP8266_WIFI_RX_PKT_NUM 6u
+#endif
+static volatile uint8_t  un_net_buf_profile;
+static volatile uint16_t un_net_buf_tcp_wnd = (uint16_t)CONFIG_LWIP_TCP_WND_DEFAULT;
+static volatile uint16_t un_net_buf_auto_wnd;
+static volatile uint16_t un_net_buf_ota_ms = 20000u;
+static volatile uint8_t  un_net_buf_ota_active;
+
+static uint16_t un_net_buf_clamp_wnd(uint16_t w) {
+    if (w < 1440u) return 1440u;
+    if (w > 8640u) return 8640u;
+    return w;
+}
+
+uint16_t un_lwip_tcp_wnd_override(void) {
+    if (un_net_buf_ota_active) return 2880u;
+    if (un_net_buf_profile == 0u && un_net_buf_auto_wnd) return un_net_buf_auto_wnd;
+    return un_net_buf_tcp_wnd;
+}
+
+uint16_t un_user_ota_timeout_ms(void) {
+    return un_net_buf_ota_ms ? un_net_buf_ota_ms : 20000u;
+}
+
+void un_user_ota_net_guard(int enter) {
+    un_net_buf_ota_active = enter ? 1u : 0u;
+}
+
+#if defined(CONFIG_AT_OTA_SUPPORT) && defined(CONFIG_UN_COPROC) && defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
+#include "esp_ota_ops.h"
+static uint32_t un_ota_crc32_update(uint32_t crc, const uint8_t *buf, size_t len) {
+    for (size_t i = 0u; i < len; ++i) {
+        crc ^= (uint32_t)buf[i];
+        for (uint8_t b = 0u; b < 8u; ++b) {
+            crc = (crc >> 1) ^ (0xEDB88320u & (uint32_t)(-(int32_t)(crc & 1u)));
+        }
+    }
+    return crc;
+}
+/* Lean HTTP/HTTPS OTA streamer for AT+USEROTA & binary COPROC_OTA_OP_FETCH_URL: reuses
+ * un_http_* + esp_tls_conn_new + esp_ota_* directly, dropping libhttp_parser,
+ * libesp_http_client, libtcp_transport, and libesp_https_ota (~23 KiB flash!).
+ * Runs on a dedicated 4 KiB worker task with heap-allocated scratch buffers so
+ * AT_PROCESS_TASK's 2 KiB stack never overflows during esp_ota_end(),
+ * esp_ota_set_boot_partition(), or mbedTLS HTTPS handshakes. */
+typedef struct {
+    const char *url;
+    SemaphoreHandle_t done;
+    esp_err_t result;
+    char host[64];
+    char port[8];
+    char req[256];
+    uint8_t buf[512];
+} un_ota_work_t;
+
+static esp_err_t __attribute__((noinline)) un_user_ota_run(un_ota_work_t *w) {
+    bool is_https = false;
+    const char *path = NULL;
+    if (!w->url || !un_http_parse_url(w->url, &is_https, w->host, w->port, &path))
+        return ESP_ERR_INVALID_ARG;
+    const esp_partition_t *part = esp_ota_get_next_update_partition(NULL);
+    if (!part) return ESP_FAIL;
+
+    uint16_t tms = un_user_ota_timeout_ms();
+    int timeout_s = (int)((tms + 999u) / 1000u);
+    if (timeout_s < 5) timeout_s = 5;
+    int fd = -1;
+    esp_tls_t *tls = NULL;
+    if (is_https) {
+        esp_tls_cfg_t tcfg;
+        memset(&tcfg, 0, sizeof(tcfg));
+        tcfg.timeout_ms = (int)tms;
+        tls = esp_tls_conn_new(w->host, (int)strlen(w->host), atoi(w->port), &tcfg);
+        if (!tls) return ESP_FAIL;
+    } else {
+        fd = un_http_tcp_connect(w->host, w->port, timeout_s);
+        if (fd < 0) return ESP_FAIL;
+    }
+
+    int rlen = snprintf(w->req, sizeof(w->req),
+                        "GET %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n",
+                        path, w->host);
+    int st = 0;
+    uint32_t clen = 0u;
+    bool have_clen = false;
+    mbedtls_ssl_context *ssl = tls ? &tls->ssl : NULL;
+    if (rlen <= 0 || (size_t)rlen >= sizeof(w->req) ||
+        !un_http_io_write_all(fd, ssl, w->req, (size_t)rlen) ||
+        !un_http_read_resp_hdrs(fd, ssl, &st, &clen, &have_clen) ||
+        st != 200 || (have_clen && (clen == 0u || clen > part->size))) {
+        if (tls) esp_tls_conn_delete(tls); else lwip_close(fd);
+        return ESP_FAIL;
+    }
+
+    esp_ota_handle_t hdl = 0;
+    esp_err_t err = esp_ota_begin(part, OTA_SIZE_UNKNOWN, &hdl);
+    if (err != ESP_OK) {
+        if (tls) esp_tls_conn_delete(tls); else lwip_close(fd);
+        return err;
+    }
+
+    uint32_t total = 0u;
+    esp_err_t werr = ESP_OK;
+    while (!have_clen || total < clen) {
+        size_t want = sizeof(w->buf);
+        if (have_clen && (clen - total) < want) want = (size_t)(clen - total);
+        int r = un_http_io_read(fd, ssl, w->buf, want);
+        if (r < 0) { werr = ESP_FAIL; break; }
+        if (r == 0) break;
+        werr = esp_ota_write(hdl, w->buf, (size_t)r);
+        if (werr != ESP_OK) break;
+        total += (uint32_t)r;
+    }
+    if (tls) esp_tls_conn_delete(tls); else lwip_close(fd);
+
+    esp_err_t eerr = esp_ota_end(hdl);
+    if (werr != ESP_OK) return werr;
+    if (total < 4096u || (have_clen && total != clen)) return ESP_FAIL;
+    if (eerr != ESP_OK) return eerr;
+    return esp_ota_set_boot_partition(part);
+}
+
+static void un_user_ota_task(void *arg) {
+    un_ota_work_t *w = (un_ota_work_t *)arg;
+    SemaphoreHandle_t done = w->done;
+    w->result = un_user_ota_run(w);
+    xSemaphoreGive(done);
+    vTaskDelete(NULL);
+}
+
+esp_err_t un_user_ota_exec(const char *url) {
+    if (!url) return ESP_ERR_INVALID_ARG;
+    un_ota_work_t *w = (un_ota_work_t *)calloc(1u, sizeof(*w));
+    if (!w) return ESP_ERR_NO_MEM;
+    w->url = url;
+    w->result = ESP_FAIL;
+    w->done = xSemaphoreCreateBinary();
+    if (w->done && xTaskCreate(un_user_ota_task, "un_ota", 4096, w, 5, NULL) == pdPASS) {
+        xSemaphoreTake(w->done, portMAX_DELAY);
+    } else {
+        w->result = un_user_ota_run(w);
+    }
+    esp_err_t res = w->result;
+    if (w->done) vSemaphoreDelete(w->done);
+    free(w);
+    return res;
+}
+#endif
+
+static __attribute__((unused)) bool un_net_buf_set(uint8_t profile, uint16_t custom_wnd, uint16_t ota_ms) {
+    if (profile > 3u) return false;
+    un_net_buf_profile = profile;
+    if (profile == 0u) un_net_buf_tcp_wnd = (uint16_t)CONFIG_LWIP_TCP_WND_DEFAULT;
+    else if (profile == 1u) un_net_buf_tcp_wnd = 2880u;
+    else if (profile == 2u) un_net_buf_tcp_wnd = 7200u;
+    else un_net_buf_tcp_wnd = un_net_buf_clamp_wnd(custom_wnd ? custom_wnd : (uint16_t)CONFIG_LWIP_TCP_WND_DEFAULT);
+    if (ota_ms != 0u) {
+        if (ota_ms < 5000u) ota_ms = 5000u;
+        if (ota_ms > 60000u) ota_ms = 60000u;
+        un_net_buf_ota_ms = ota_ms;
+    }
+    return true;
+}
+
+static __attribute__((unused)) void un_net_buf_set_auto(uint16_t wnd) {
+    un_net_buf_auto_wnd = wnd ? un_net_buf_clamp_wnd(wnd) : 0u;
+}
 #include "un_boot.inc"
-#include "un_lan.inc"
 #include "un_coproc.inc"
 #include "un_lan_room.inc"
 #include "un_mux.inc"
@@ -293,10 +501,13 @@ static void un_fast_sync_owned(void) {
 #ifdef CONFIG_UN_COPROC
     if (ucp_active) owned = true;
 #endif
-#ifdef CONFIG_UN_LAN_TERMINAL
-    if (ul_active || ul_fenced) owned = true;
-#endif
-    un_uart0_fast_set_owned(owned ? 1u : 0u);
+    if (owned) {
+        un_uart0_fast_set_wake_task(un_task_handle);
+        un_uart0_fast_set_owned(1u);
+    } else {
+        un_uart0_fast_set_owned(0u);
+        un_uart0_fast_set_wake_task(NULL);
+    }
 #endif
 }
 /* Keep the idle worker/backend linked for a useful callback comparison.
@@ -335,7 +546,11 @@ static esp_err_t un_uart_switch_baud(uint32_t target){
      * still in the hardware shift register (~1.04 ms @ 9600, ~100 us @ 115200). */
     ets_delay_us((prev<=19200u)?2000u:250u);
 #endif
-    return uart_set_baudrate(esp_at_uart_port,target);
+    esp_err_t err = uart_set_baudrate(esp_at_uart_port,target);
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST) && !defined(UN_NET_HOST_TEST)
+    WRITE_PERI_REG(UART_INT_CLR(esp_at_uart_port), UART_BRK_DET_INT_CLR | UART_FRM_ERR_INT_CLR);
+#endif
+    return err;
 }
 uint8_t un_session_set_baud(uint32_t baud,uint32_t *actual){
     uint32_t target=baud?baud:un_saved_baud;
@@ -463,10 +678,6 @@ static void un_receive_byte(uint8_t byte){
     else un_exiting=un_session_dispatch(&un_session,n)!=0;
 }
 static int32_t un_at_read(uint8_t *buf,int32_t n) {
-#ifdef CONFIG_UN_LAN_TERMINAL
-    if(ul_fenced)return 0;
-    if(ul_active)return ul_read(buf,n);
-#endif
 #ifdef CONFIG_UN_COPROC
     if(ucp_active)return 0;
 #endif
@@ -534,10 +745,6 @@ static int32_t un_at_read(uint8_t *buf,int32_t n) {
     return result;
 }
 static int32_t un_at_available(void) {
-#ifdef CONFIG_UN_LAN_TERMINAL
-    if(ul_fenced)return 0;
-    if(ul_active)return ul_available();
-#endif
 #ifdef CONFIG_UN_COPROC
     if(ucp_active)return 0;
 #endif
@@ -605,10 +812,6 @@ static int32_t un_at_available(void) {
     return result;
 }
 static int32_t un_at_write(uint8_t *data,int32_t n) {
-#ifdef CONFIG_UN_LAN_TERMINAL
-    if(ul_fenced)return -1;
-    if(ul_active)return ul_write(data,n);
-#endif
 #ifdef CONFIG_UN_COPROC
     if(ucp_active)return -1;
 #endif
@@ -787,9 +990,6 @@ static bool un_at_wait(int32_t timeout) {
     return result;
 }
 static bool un_uart_notify(int32_t n,uint32_t timeout) {
-#ifdef CONFIG_UN_LAN_TERMINAL
-    if(ul_active||ul_fenced){xTaskNotifyGive(un_task_handle);return true;}
-#endif
 #ifdef CONFIG_UN_COPROC
     if(ucp_active){xTaskNotifyGive(un_task_handle);return true;}
 #endif
@@ -889,9 +1089,6 @@ static bool un_enter(void) {
 }
 static void un_gpio_sample(TimerHandle_t timer) {
     (void)timer;
-#ifdef CONFIG_UN_LAN_TERMINAL
-    if(ul_enabled||ul_fenced)return;
-#endif
 #ifdef CONFIG_UN_BOOT6_HOST
     if(un_boot6_owned())return;
 #endif
@@ -919,7 +1116,7 @@ static void un_gpio_sample(TimerHandle_t timer) {
 static void un_exit_locked(void) {
     uint8_t chunk[32],n;
     un_net_close();
-#ifdef CONFIG_UN_MUX
+#if defined(CONFIG_UN_MUX) && !defined(CONFIG_UN_COPROC)
     un_mux_stop();
 #endif
 #ifdef CONFIG_UN_COPROC
@@ -951,6 +1148,7 @@ static void un_exit_locked(void) {
 #ifdef CONFIG_IDF_TARGET_ESP8266
     (void)un_rx_timeout_swap(un_rx_timeout_saved);
 #endif
+    if(un_ack_low)(void)gpio_set_direction(UN_ENTRY_GPIO,GPIO_MODE_INPUT);
     un_session.active=0;un_session_rx_reset(&un_session);
     un_fast_sync_owned();
     un_exiting=un_ack_low=false;un_tx_pos=un_tx_used=un_rx_pending_n=0;
@@ -969,6 +1167,9 @@ static void un_service(void) {
         uint32_t now;
         if(un_ready) {
             UN_RT_STAGE(UN_RT_WORKER,1);
+#ifdef CONFIG_UN_BOOT6_HOST
+            un_boot6_prelock_service();
+#endif
             if(un_pin_requested){
 #ifdef CONFIG_UN_DEFERRED_LINK
                 /* 500..900 ms no-TLS coproc/UMX pulse skips starting the deferred TLS link. */
@@ -1030,7 +1231,7 @@ static void un_service(void) {
 #endif
             profile_at=un_profile_start();
             if(un_session.active) {
-                uint8_t byte;unsigned budget=64;
+                uint8_t byte;unsigned budget=512;
                 if(un_ack_low && now-un_ack_at>=UN_PA7_ACK_MS+portTICK_PERIOD_MS) {
                     if(gpio_set_direction(UN_ENTRY_GPIO,GPIO_MODE_INPUT)==ESP_OK) {
                         un_ack_low=false;un_ack_at=now;
@@ -1053,8 +1254,28 @@ static void un_service(void) {
                 if(ucp_rx && ucp_rx->pos>0 && now-un_last_rx>60) coproc_rx_reset(ucp_rx);
 #endif
                 while(!un_ack_low && (!un_tx_used || un_full_duplex()) && !un_rx_pending_n && !un_exiting && !un_io_failed &&
-                      budget-- && at_port_get_data_length()>0) {
+                      budget && at_port_get_data_length()>0) {
+#ifdef CONFIG_UN_COPROC
+                    if(ucp_rx && ucp_rx->pos>0u && ucp_rx->expected>ucp_rx->pos) {
+                        uint16_t rem=(uint16_t)(ucp_rx->expected-ucp_rx->pos);
+                        int32_t avail=at_port_get_data_length();
+                        if(avail>(int32_t)rem) avail=(int32_t)rem;
+                        if(avail>(int32_t)budget) avail=(int32_t)budget;
+                        if(avail>64) avail=64;
+                        if(avail>1) {
+                            uint8_t rbuf[64];
+                            int32_t got=at_port_read_data(rbuf,avail);
+                            if(got<=0) break;
+                            un_last_rx=now;
+                            for(int32_t ri=0;ri<got;++ri) un_receive_byte(rbuf[ri]);
+                            un_flush_reply();
+                            budget-=(unsigned)got;
+                            continue;
+                        }
+                    }
+#endif
                     if(at_port_read_data(&byte,1)!=1) break;
+                    budget--;
                     un_last_rx=now;
                     un_receive_byte(byte);
                     un_flush_reply();
@@ -1103,6 +1324,9 @@ static void un_service(void) {
             }
 #endif
             UN_RT_STAGE(UN_RT_WORKER,5);un_net_poll();
+#if defined(CONFIG_UN_RELAY) && !defined(UN_NET_HOST_TEST)
+            un_udp_wake_ensure();
+#endif
 #ifdef CONFIG_UN_COPROC
             if(un_session.active && ucp_ctx && ucp_ctx->pa7_mode!=COPROC_PA7_FLOW)ucp_pa7_poll_locked();
 #endif
@@ -1154,12 +1378,25 @@ static void un_check_uart_break(void) {
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST) && !defined(UN_NET_HOST_TEST)
     if (!un_ready || !un_rx_lock || !un_tx_lock) return;
     if (!(READ_PERI_REG(UART_INT_RAW(esp_at_uart_port)) & UART_BRK_DET_INT_RAW)) return;
-    /* Wait for AVR to release TXD (PD1 HIGH), bounded to 25 ms so a grounded wire cannot hang us. */
-    for (unsigned i = 0; i < 250u; ++i) {
-        if (READ_PERI_REG(UART_STATUS(esp_at_uart_port)) & UART_RXD) break;
-        ets_delay_us(100);
+    /* Qualify a genuine >=15 ms AVR soft-reset BREAK vs a 2.8-100 us high-baud
+     * 0x00/framing-error BRK_DET glitch: RXD must stay continuously LOW for
+     * >= 1,200 us (monotonic 1 MHz WDEV_COUNT_REG), then release HIGH within
+     * 50 ms so a grounded wire cannot hang us and a 1-byte glitch NEVER kills
+     * an active BL6 or 3.58M UNOS session! */
+    uint32_t t0 = REG_READ(WDEV_COUNT_REG);
+    uint32_t low_us = 0u;
+    for (;;) {
+        if (READ_PERI_REG(UART_STATUS(esp_at_uart_port)) & UART_RXD) {
+            break;
+        }
+        low_us = (uint32_t)(REG_READ(WDEV_COUNT_REG) - t0);
+        if (low_us >= 65000u) {
+            WRITE_PERI_REG(UART_INT_CLR(esp_at_uart_port), UART_BRK_DET_INT_CLR);
+            return;
+        }
     }
-    if (!(READ_PERI_REG(UART_STATUS(esp_at_uart_port)) & UART_RXD)) {
+    if (low_us < 1200u) {
+        un_brk_false_cnt++;
         WRITE_PERI_REG(UART_INT_CLR(esp_at_uart_port), UART_BRK_DET_INT_CLR);
         return;
     }
@@ -1203,6 +1440,27 @@ static void un_worker(void *unused) {
     (void)unused;
     for(;;) {
         un_check_uart_break();
+#ifdef CONFIG_UN_BOOT6_HOST
+        /* Fast path when BL6 owns UART0: go straight into un_service() with zero
+         * unrelated coproc/mux overhead so TICK replies start in <100 us! */
+        if (un_boot6_owned()) {
+            un_service();
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(UN_PA7_SERVICE_MS) ? pdMS_TO_TICKS(UN_PA7_SERVICE_MS) : 1);
+            continue;
+        }
+#endif
+#ifdef CONFIG_UN_COPROC
+        /* Fast path when PA7 coprocessor (e.g. UNOS) owns UART0: skip unrelated
+         * BL6/LAN-room/probe work while still pumping UMX1 sockets. */
+        if (un_session.active && ucp_ctx) {
+#ifdef CONFIG_UN_MUX
+            un_mux_tick();
+#endif
+            un_service();
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(UN_PA7_SERVICE_MS) ? pdMS_TO_TICKS(UN_PA7_SERVICE_MS) : 1);
+            continue;
+        }
+#endif
 #ifdef CONFIG_UN_RX_PATH_TRACE
         un_rx_path_tick();
 #endif
@@ -1212,12 +1470,12 @@ static void un_worker(void *unused) {
 #ifdef CONFIG_UN_LOW_LATENCY
         un_network_beacon_service();
 #endif
-#ifdef CONFIG_UN_LAN_TERMINAL
-        if(ul_tick()){vTaskDelay(1);continue;}
-#endif
 #ifdef CONFIG_UN_COPROC
         ucp_ntp_tick();
         if(ucp_tick()){
+#ifdef CONFIG_UN_BOOT6_HOST
+            un_boot6_app_dbg_tick();
+#endif
 #ifdef CONFIG_UN_MUX
             un_mux_tick();
 #endif
@@ -1226,6 +1484,9 @@ static void un_worker(void *unused) {
 #endif
             ulTaskNotifyTake(pdTRUE,1);continue;
         }
+#endif
+#ifdef CONFIG_UN_BOOT6_HOST
+        un_boot6_app_dbg_tick();
 #endif
 #ifdef CONFIG_UN_LAN_ROOM
         un_lan_room_tick();
@@ -1251,24 +1512,30 @@ static void un_worker(void *unused) {
     }
 }
 #if defined(CONFIG_UN_RELAY) && !defined(UN_NET_HOST_TEST)
-/* Wakes un_worker immediately when a UDP datagram arrives on un_socket instead
- * of sleeping up to 1 FreeRTOS tick (10 ms on ESP8266 100 Hz tick). */
+/* Lazily spawned only while a relay game session has an open un_socket so idle/BL6/UNOS
+ * keep +1,184 B contiguous DRAM free for mbedTLS 16 KiB RX records! */
+static volatile uint8_t un_udp_wake_running;
 static void un_udp_wake_task(void *unused) {
     (void)unused;
-    for(;;) {
+    while (un_session.active && un_socket >= 0 && un_socket < FD_SETSIZE && un_task_handle) {
         int fd = un_socket;
-        if(fd >= 0 && fd < FD_SETSIZE && un_session.active && un_task_handle) {
-            fd_set rfds;
-            struct timeval tv = { 0, 20000 }; /* 20 ms re-check if socket closes */
-            FD_ZERO(&rfds);
-            FD_SET(fd, &rfds);
-            if(select(fd + 1, &rfds, NULL, NULL, &tv) > 0 && un_task_handle) {
-                xTaskNotifyGive(un_task_handle);
-                /* Yield briefly so un_worker drains recvfrom() before re-arming select(). */
-                taskYIELD();
-            }
-        } else {
-            vTaskDelay(pdMS_TO_TICKS(20) ? pdMS_TO_TICKS(20) : 1);
+        fd_set rfds;
+        struct timeval tv = { 0, 20000 }; /* 20 ms re-check if socket closes */
+        FD_ZERO(&rfds);
+        FD_SET(fd, &rfds);
+        if (select(fd + 1, &rfds, NULL, NULL, &tv) > 0 && un_task_handle) {
+            xTaskNotifyGive(un_task_handle);
+            taskYIELD();
+        }
+    }
+    un_udp_wake_running = 0u;
+    vTaskDelete(NULL);
+}
+static void un_udp_wake_ensure(void) {
+    if (!un_udp_wake_running && un_session.active && un_socket >= 0 && un_task_handle) {
+        un_udp_wake_running = 1u;
+        if (xTaskCreate(un_udp_wake_task, "un-udp", 1024, NULL, 5, NULL) != pdPASS) {
+            un_udp_wake_running = 0u;
         }
     }
 }
@@ -1305,10 +1572,6 @@ static void un_platform_init(void) {
     if(!un_gpio_timer) return;
     if(xTaskCreate(un_worker,"uzenet",UN_WORKER_STACK,NULL,5,&un_task_handle)!=pdPASS)
         un_task_handle=NULL;
-#if defined(CONFIG_UN_RELAY) && !defined(UN_NET_HOST_TEST)
-    if(un_task_handle)
-        (void)xTaskCreate(un_udp_wake_task,"un-udp",1024,NULL,5,NULL);
-#endif
 }
 /* Read-only installer identity. This does not enter the binary UART mode. */
 static uint8_t un_query_firmware(uint8_t *cmd_name) {

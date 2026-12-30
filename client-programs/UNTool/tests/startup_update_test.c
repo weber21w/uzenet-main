@@ -21,6 +21,7 @@
 #include "connection_status.h"
 #include "ram_probe.h"
 #include "serial_dump.h"
+#include "lan_debug.h"
 #include "../UzenetRadio/uzenet_boot_handoff.h"
 #include "esp_extras.h"
 
@@ -101,10 +102,10 @@ void RadioReturnLaunch(void){assert(raw);radio_launches++;} /* tunnel kept for t
 void EspToolLaunch(u8 action){assert((action==ESP_TOOL_UPDATE||action==ESP_TOOL_HELP||action==ESP_TOOL_DIAG||action==ESP_TOOL_DUMP||action==ESP_TOOL_APP_UPDATE||action==ESP_TOOL_REPAIR)&&!esp_time_enabled);launched++;last_tool=action;}
 u16 InputPad(void){return cancel_wifi?BTN_B:0;}
 u16 InputMenu(void){if(live_test){assert(++inputs<1500);if(live_test==1){wifi=1;return checks?BTN_B:0;}if(live_test==2)return live_pings>=3?BTN_B:0;unknown_mode=1;return inputs>400?BTN_B:0;}if(!inputs++)return choice;assert(inputs<3);return BTN_B;}
-/* Bundle extras sector as read through Petit FatFs: magic, current builds, older list. */
-static u8 extras[EX_OLD+4*EX_OLD_MAX],sd_extras;static u16 extras_pos;static u16 update_choice;static unsigned prompts;
+/* Bundle extras sectors (UZXTRA01 + UZXTRA02) as read through Petit FatFs. */
+static u8 extras[ESP_EXTRAS_BYTES*2],sd_extras;static u16 extras_pos;static u16 update_choice;static unsigned prompts;
 u8 EspSdOpen(const char* path){assert(!strcmp(path,ESP_FW_UZE_PATH));return sd_extras;}
-u8 EspSdSeek(u32 pos){assert(pos==ESP_EXTRAS_OFFSET);extras_pos=0;return 1;}
+u8 EspSdSeek(u32 pos){assert(pos>=ESP_EXTRAS_OFFSET && pos<ESP_EXTRAS_OFFSET+sizeof(extras));extras_pos=(u16)(pos-ESP_EXTRAS_OFFSET);return 1;}
 u16 EspSdRead(void* out,u16 n){assert(extras_pos+n<=sizeof(extras));memcpy(out,extras+extras_pos,n);extras_pos+=n;return n;}
 static void put32(u8* p,u32 v){for(u8 i=0;i<4;i++){p[i]=(u8)v;v>>=8;}}
 u16 InputChooseAB(void){
@@ -218,7 +219,15 @@ int main(void){
     run(1,1,BTN_B,0);assert(prompts==2);              /* Later: not asked again this session */
     update_offered=0;put32(extras+EX_FW2M_BUILD,firmware_build);run(1,1,BTN_B,0);assert(prompts==2); /* current */
     update_offered=0;put32(extras+EX_FW2M_BUILD,0xeb7f0860UL);extras[EX_OLD_COUNT]=1;run(1,1,BTN_B,0);assert(prompts==2); /* unknown build */
-    update_offered=0;extras[0]='X';extras[EX_OLD_COUNT]=2;run(1,1,BTN_B,0);assert(prompts==2);   /* damaged extras */
+    /* Overflow history entry in UZXTRA02 (beyond EX_OLD_MAX=22) also triggers update! */
+    memset(extras+ESP_EXTRAS_BYTES,0xff,ESP_EXTRAS_BYTES);
+    memcpy(extras+ESP_EXTRAS_BYTES,"UZXTRA02",8);
+    extras[ESP_EXTRAS_BYTES+EX2_OLD_COUNT]=2;
+    put32(extras+ESP_EXTRAS_BYTES+EX2_OLD,0x11223344UL);
+    put32(extras+ESP_EXTRAS_BYTES+EX2_OLD+4,firmware_build);
+    update_offered=0;update_choice=BTN_B;run(1,1,BTN_B,0);assert(prompts==3);
+    memset(extras+ESP_EXTRAS_BYTES,0xff,ESP_EXTRAS_BYTES);
+    update_offered=0;extras[0]='X';extras[EX_OLD_COUNT]=2;run(1,1,BTN_B,0);assert(prompts==3);   /* damaged extras */
     sd_extras=0;
     /* Active saved tunnel: server reports a newer UN_TOOL build without closing the link. */
     remote_tool_build=UNTOOL_BUILD+1;tool_update_avail=0;

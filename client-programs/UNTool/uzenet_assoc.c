@@ -11,6 +11,13 @@
 u8 uzenet_ssl_failure;
 void (*uzenet_ssl_progress)(u8 stage,u8 attempt);
 static u8 assoc_diag_code;
+static u8 assoc_lt_valid;
+static EspCoprocLinkTestRes assoc_lt;
+u8 UzenetAssocLastLinkTest(EspCoprocLinkTestRes* out){
+	if(!assoc_lt_valid) return 0u;
+	if(out) *out=assoc_lt;
+	return 1u;
+}
 PGM_P UzenetAssocDiagText_P(void){
 	if(!assoc_diag_code) return 0;
 	static const char texts[] PROGMEM=
@@ -270,6 +277,7 @@ static void __attribute__((noinline)) diagnose_saved_link_failure(void){
 
 UzenetAssocResult __attribute__((noinline)) UzenetConfigureAndVerifySavedLink(const char* host){
 	assoc_diag_code=0;
+	assoc_lt_valid=0;
 	if(!host || !host[0]) return UZASSOC_SSL_CONFIG_FAIL;
 	if(!EspAtEnsureCommandMode()) return UZASSOC_AT_FAIL;
 	if(!esp_tls_family)detect_tls_family();
@@ -278,6 +286,7 @@ UzenetAssocResult __attribute__((noinline)) UzenetConfigureAndVerifySavedLink(co
 	 * Wi-Fi/DHCP/NTP live and leaves saved link clean for the next game). */
 	EspCoprocLinkTestRes lt;
 	if(EspCoprocLinkTest(host,&lt)){
+		assoc_lt=lt; assoc_lt_valid=1u;
 		if(lt.stage==0u) return UZASSOC_OK;
 		if(lt.stage==1u){ assoc_diag_code=4; return UZASSOC_LINK_PING_FAIL; }
 		if(lt.stage==2u || lt.stage==3u){ assoc_diag_code=2; return UZASSOC_LINK_PING_FAIL; }

@@ -1,3 +1,4 @@
+#include "untool_features.h"
 #include "diagnostics.h"
 #include "ui_log.h"
 #include "input_keyboard.h"
@@ -31,19 +32,41 @@ static void format_record(char* out,u16 index){
         snprintf_P(out,64,PSTR("%5u %s (%us)"),tick,reason,value/60);
     }else snprintf_P(out,64,PSTR("%5u kind=%u stage=%u result=%u value=%u"),tick,r[2],r[3],r[4],value);
 }
+static u8 format_pair_crumbs(char line[64]){
+    if(SpiRamReadU8(1,PAIR_CRUMB_BASE)!=0xA5)return 0;
+    char* p=line+snprintf_P(line,64,PSTR("Pairing:"));
+    for(u8 i=1;i<PAIR_CRUMBS;i++)p+=snprintf_P(p,4,PSTR(" %02X"),SpiRamReadU8(1,PAIR_CRUMB_BASE+i));
+    return 1;
+}
+static u8 format_cert_diag(char line[64]){
+    CertDiagSnap s;
+    if(!CertDiagLoad(&s))return 0;
+    snprintf_P(line,64,PSTR("Cert P%u C%u ST%u E%04X T%c%04X CF%04X W%02X SF%u LT%u"),
+        (unsigned)s.phase,(unsigned)s.code,(unsigned)s.ssl_stage,
+        (unsigned)(u16)s.esp_err,s.tls_err<0?'-':' ',
+        (unsigned)(u16)(s.tls_err<0?-s.tls_err:s.tls_err),
+        (unsigned)(u16)s.cert_flags,(unsigned)s.wifi_flags,
+        (unsigned)s.sysflash_err,(unsigned)(s.lt_stage==0xFFu?9u:s.lt_stage));
+    return 1;
+}
 /* Pure, bounded report formatting, shared with the SD file-creation helper.
  * Only allowlisted metadata is emitted; never UART payloads or arguments. */
 void __attribute__((noinline)) DiagFormatLine(u16 index,char line[64]){
+    u16 count=DiagCount();
     line[0]=0;
     if(!index)strcpy_P(line,PSTR("UzeNet diagnostics"));
-    else if(index==1)snprintf_P(line,64,PSTR("Tool %s build %lu; records %u"),UNTOOL_VERSION,(unsigned long)UNTOOL_BUILD,DiagCount());
+    else if(index==1)snprintf_P(line,64,PSTR("Tool %s build %lu; records %u"),UNTOOL_VERSION,(unsigned long)UNTOOL_BUILD,count);
     else if(index==2)EspBootloaderStatus(line,64);
     else if(index==3)strcpy_P(line,PSTR("Tick: Vsync modulo 65536 (60 ticks/sec); oldest first"));
     else if(index==4)strcpy_P(line,PSTR("kind 1=start 2=AT 3=SSL 4=result; stage is numeric ID"));
     else if(index==5)strcpy_P(line,PSTR("SSL stages: 0=wait 1=escape 2=status 3=resume 4=reply 5=OK"));
     else if(index==6)strcpy_P(line,PSTR("No command arguments, passwords, certificate or RX text"));
     else if(index==7)strcpy_P(line,PSTR("Start: 0=reset 1=IP 2/3=FW 4/5=WiFi error/RX 6=mode"));
-    else if(index-8<DiagCount())format_record(line,index-8);
+    else if(index-8<count)format_record(line,index-8);
+#if UNTOOL_CERT_DIAG
+    else if(index==8u+count)(void)format_pair_crumbs(line);
+    else if(index==9u+count)(void)format_cert_diag(line);
+#endif
 }
 
 void __attribute__((noinline)) DiagRun(void){
@@ -53,14 +76,11 @@ void __attribute__((noinline)) DiagRun(void){
             UiClear();UI_PRINT(2,1,"Startup diagnostics");
             UI_PRINT(2,2,"[Up/Down] Scroll  (X)[3] Save to SD  (B)[2] Tools");
             char line[64];snprintf_P(line,sizeof(line),PSTR("%u records; Vsync ticks wrap at 65536"),count);UiPrint(2,3,line);
-            for(u8 row=0;row<16&&top+row<count;row++){format_record(line,top+row);UiPrint(2,5+row,line);WaitVsync(1);}
-            if(!count)UI_PRINT(2,5,"No trace: SPI RAM unavailable or no startup check yet");
-            if(SpiRamReadU8(1,PAIR_CRUMB_BASE)==0xA5){
-                /* Last pairing's steps (diagnostics.h), shown after any restart. */
-                char* p=line+snprintf_P(line,sizeof(line),PSTR("Pairing:"));
-                for(u8 i=1;i<PAIR_CRUMBS;i++)p+=snprintf_P(p,4,PSTR(" %02X"),SpiRamReadU8(1,PAIR_CRUMB_BASE+i));
-                UiPrint(2,4,line);
-            }
+            u8 first_row=5;
+            if(format_pair_crumbs(line))UiPrint(2,4,line);
+            if(format_cert_diag(line)){UiPrint(2,5,line);first_row=6;}
+            for(u8 row=0;row<16&&first_row+row<22&&top+row<count;row++){format_record(line,top+row);UiPrint(2,first_row+row,line);WaitVsync(1);}
+            if(!count)UI_PRINT(2,first_row,"No trace: SPI RAM unavailable or no startup check yet");
             dirty=0;
         }
         u16 key=InputMenu();

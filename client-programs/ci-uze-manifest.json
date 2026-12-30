@@ -440,7 +440,7 @@
       "asset": "UN_TOOL.UZE",
       "cwd": ".",
       "toolchain": "avr-gcc-7.3",
-      "cmd": "python3 tools/fetch_release_inputs.py && mkdir -p build/uzebox/bin && make -C build/uzebox/tools/packrom release DEST_DIR=../../bin && make -C default -j2 LAN_TERMINAL=0 UI_TEXT_SHIFT=3 UZEBOX_ROOT=../build/uzebox",
+      "cmd": "python3 tools/fetch_release_inputs.py && mkdir -p build/uzebox/bin && make -C build/uzebox/tools/packrom release DEST_DIR=../../bin && make -C default -j2 SERIAL_DUMP=0 UI_TEXT_SHIFT=3 UZEBOX_ROOT=../build/uzebox",
       "output": "default/UN_TOOL.UZE"
     },
     {

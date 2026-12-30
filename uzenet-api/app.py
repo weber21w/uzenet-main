@@ -104,6 +104,7 @@ class UzeNetApplication:
         )
         self.rom_dir = Path(get("UZENET_ROM_DIR", "/var/lib/uzenet/roms"))
         self._rom_crc_cache: dict[str, str] = {}
+        self._rom_sha_cache: dict[str, tuple[int, int, int, int, str]] = {}
         self.rom_updater_dir = Path(get("UZENET_ROM_UPDATER_DIR", "/var/lib/uzenet/rom-updater"))
         self.room_status_path = Path(get("UZENET_ROOM_STATUS_PATH", "/run/uzenet/room-status.json"))
         self.radio_status_path = Path(get("UZENET_RADIO_STATUS_PATH", "/run/uzenet/radio-status.json"))
@@ -245,6 +246,121 @@ class UzeNetApplication:
         if environ.get("REQUEST_METHOD") == "HEAD":
             return []
         return [body]
+
+    def _stream_rom_download(
+        self,
+        environ: dict,
+        start_response,
+        stored_name: str,
+        filename: str,
+        expected_size: int,
+        expected_sha256: str,
+        integrity_error: str = "Stored ROM failed integrity check",
+    ):
+        rom_path = self._rom_path(stored_name)
+        st = rom_path.stat()
+        size = int(st.st_size)
+        if size != expected_size or size < 1:
+            raise OSError(integrity_error)
+        cache_key = (st.st_ino, size, st.st_mtime_ns, st.st_ctime_ns, expected_sha256)
+        if self._rom_sha_cache.get(stored_name) != cache_key:
+            digest = hashlib.sha256()
+            hashed = 0
+            with rom_path.open("rb") as verify_f:
+                while True:
+                    chunk = verify_f.read(65536)
+                    if not chunk:
+                        break
+                    hashed += len(chunk)
+                    digest.update(chunk)
+            if hashed != expected_size or digest.hexdigest() != expected_sha256:
+                raise OSError(integrity_error)
+            self._rom_sha_cache[stored_name] = cache_key
+
+        begin, end, status = 0, size - 1, "200 OK"
+        requested = environ.get("HTTP_RANGE", "")
+        if requested:
+            match = re.fullmatch(r"bytes=([0-9]{0,20})-([0-9]{0,20})", requested)
+            if not match or not any(match.groups()):
+                start_response(
+                    "416 Range Not Satisfiable",
+                    [
+                        ("Content-Length", "0"),
+                        ("Content-Range", f"bytes */{size}"),
+                        ("Accept-Ranges", "bytes"),
+                        ("Cache-Control", "no-store"),
+                    ],
+                )
+                return []
+            left, right = match.groups()
+            if left:
+                begin = int(left)
+                end = min(int(right), size - 1) if right else size - 1
+            else:
+                suffix = int(right)
+                if suffix <= 0:
+                    start_response(
+                        "416 Range Not Satisfiable",
+                        [
+                            ("Content-Length", "0"),
+                            ("Content-Range", f"bytes */{size}"),
+                            ("Accept-Ranges", "bytes"),
+                            ("Cache-Control", "no-store"),
+                        ],
+                    )
+                    return []
+                begin = max(0, size - suffix)
+                end = size - 1
+            if begin > end or begin >= size:
+                start_response(
+                    "416 Range Not Satisfiable",
+                    [
+                        ("Content-Length", "0"),
+                        ("Content-Range", f"bytes */{size}"),
+                        ("Accept-Ranges", "bytes"),
+                        ("Cache-Control", "no-store"),
+                    ],
+                )
+                return []
+            status = "206 Partial Content"
+
+        length = end - begin + 1
+        headers = [
+            ("Content-Type", "application/octet-stream"),
+            ("Content-Length", str(length)),
+            ("Accept-Ranges", "bytes"),
+            ("Content-Disposition", f'attachment; filename="{filename}"'),
+            ("Cache-Control", "no-store"),
+            ("Pragma", "no-cache"),
+            ("X-Content-Type-Options", "nosniff"),
+        ]
+        if requested:
+            headers.append(("Content-Range", f"bytes {begin}-{end}/{size}"))
+        if environ.get("REQUEST_METHOD") == "HEAD":
+            start_response(status, headers)
+            return []
+
+        handle = rom_path.open("rb")
+        try:
+            handle.seek(begin)
+        except Exception:
+            handle.close()
+            raise
+        start_response(status, headers)
+
+        def chunks():
+            remaining = length
+            try:
+                while remaining:
+                    block = handle.read(min(65536, remaining))
+                    if not block:
+                        raise OSError("Stored ROM changed during download")
+                    remaining -= len(block)
+                    yield block
+            finally:
+                handle.close()
+
+        return chunks()
 
     @staticmethod
     def _runtime_status(path: Path, service: str) -> dict:
@@ -1817,11 +1933,16 @@ class UzeNetApplication:
                             for item in self.store.list_official_rom_releases(rom_id)
                         ]
                     }})
-                if len(parts) == 7 and parts[6] == "download" and method == "GET":
-                    blob = self._rom_path(str(release["stored_name"])).read_bytes()
-                    if len(blob) != int(release["file_size"]) or hashlib.sha256(blob).hexdigest() != release["sha256"]:
-                        raise OSError("Stored ROM release failed integrity check")
-                    return self._binary_download(start_response, blob, str(release["file_name"]))
+                if len(parts) == 7 and parts[6] == "download" and method in {"GET", "HEAD"}:
+                    return self._stream_rom_download(
+                        environ,
+                        start_response,
+                        str(release["stored_name"]),
+                        str(release["file_name"]),
+                        int(release["file_size"]),
+                        str(release["sha256"]),
+                        integrity_error="Stored ROM release failed integrity check",
+                    )
                 if len(parts) == 7 and parts[6] == "select" and method == "POST":
                     rom = self.store.select_official_rom_release(
                         int(session["uid"]), rom_id, release_id, remote_ip
@@ -1905,7 +2026,7 @@ class UzeNetApplication:
                     return self._json(start_response, 404, {"error": "Official ROM not found."})
                 return self._json(start_response, 200, {"rom": self._public_rom(rom)})
 
-            if path.startswith("/api/roms/") and path.endswith("/download") and method == "GET":
+            if path.startswith("/api/roms/") and path.endswith("/download") and method in {"GET", "HEAD"}:
                 self._require_rom_access(environ)
                 parts = path.strip("/").split("/")
                 if len(parts) != 4 or parts[:2] != ["api", "roms"] or parts[3] != "download":
@@ -1917,10 +2038,14 @@ class UzeNetApplication:
                 rom = self.store.get_official_rom(rom_id, include_unpublished=False)
                 if not rom:
                     return self._json(start_response, 404, {"error": "Official ROM not found."})
-                blob = self._rom_path(str(rom["stored_name"])).read_bytes()
-                if len(blob) != int(rom["file_size"]) or hashlib.sha256(blob).hexdigest() != rom["sha256"]:
-                    raise OSError("Stored ROM failed integrity check")
-                return self._binary_download(start_response, blob, str(rom["file_name"]))
+                return self._stream_rom_download(
+                    environ,
+                    start_response,
+                    str(rom["stored_name"]),
+                    str(rom["file_name"]),
+                    int(rom["file_size"]),
+                    str(rom["sha256"]),
+                )
 
             if path == "/api/lichess" and method == "GET":
                 session, _ = self._require_active_user(environ)

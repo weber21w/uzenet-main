@@ -64,8 +64,8 @@ static uint16_t unos_save_sec   = 0u; /* Starting 512B sector inside UNOS.UZE (1
 static uint16_t unos_save_secs  = 0u; /* Total 512B sectors in concatenated save region (544) */
 static uint32_t unfs_sd_clus    = 0ul;
 static uint16_t unfs_sd_max_blks = 0u;
-static uint32_t coproc_arena_cap = 20480ul;
-static uint32_t coproc_arena_used = 0ul;
+static uint16_t coproc_arena_cap = 20480u;
+static uint16_t coproc_arena_used = 0u;
 
 /* Persistent custom 4+4 RGB332 palette & wallpaper */
 #define NUM_WALLPAPERS 6u
@@ -156,7 +156,6 @@ static void fs_add_P(PGM_P name_p, uint16_t size, uint8_t type, uint8_t target, 
  * Implemented in unos_fs.inc using FAT-chain sector seek + CMD24 writes.
  * ========================================================================= */
 static uint8_t coproc_send_and_ack(uint8_t op, const void *payload, uint16_t len);
-static uint8_t coproc_recv_reply(uint8_t expect_op, uint16_t max_k);
 
 static void sd_save_probe(void) __attribute__((noinline));
 static uint8_t coproc_flash_io(uint8_t is_wr, uint32_t off, void *ram_buf, uint16_t spi_addr, uint16_t len) __attribute__((noinline));

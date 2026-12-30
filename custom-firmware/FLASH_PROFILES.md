@@ -15,8 +15,8 @@ Actual ESP-01/ESP-12F hardware still needs acceptance tests.
 ## Feature parity
 
 The 1 MiB and 2/4 MiB profiles retain the same UzeNet UART-v4 game and Radio
-interfaces, BL6 bootloader service, optional LAN terminal, startup diagnostics,
-WiFi, networking and provisioning. The same reduced AT service profile is used
+interfaces, BL6 bootloader service (`:6060`, including opt-in App Debug mode),
+startup diagnostics, WiFi, networking and provisioning. The same reduced AT service profile is used
 on both sizes: MQTT, mDNS, WPS and SmartConfig are omitted. They use the same mbedTLS configuration and verified-peer-chain release policy, and the same
 checked NVS nothrow allocator. Base, user, WiFi, socket, ping and RF factory-test
 AT commands remain included. No TLS algorithms or verification options are cut.
@@ -64,9 +64,9 @@ SDK submodules, Python dependencies and the recorded per-profile sdkconfig in
 
 ```sh
 python3 tools/build_firmware.py --checkout /path/to/1m/esp-at \
-  --single-slot-1m --lan-terminal --output /path/to/1m-package
+  --single-slot-1m --output /path/to/1m-package
 python3 tools/build_firmware.py --checkout /path/to/2m/esp-at \
-  --lan-terminal --output /path/to/2m-package
+  --output /path/to/2m-package
 ```
 
 Both defaults select the reduced AT services and enable BL6, startup tracing
@@ -78,7 +78,7 @@ same hard size checks. No installed device or approved build input is modified.
 From client-programs/UNTool/default, package both verified builds:
 
 ```sh
-make firmware-dependency LAN_TERMINAL=1 UZENET_CHECKOUT=/path/to/2m/esp-at UZENET_1M_CHECKOUT=/path/to/1m/esp-at
+make firmware-dependency UZENET_CHECKOUT=/path/to/2m/esp-at UZENET_1M_CHECKOUT=/path/to/1m/esp-at
 make sd-release UZCA=/path/to/trusted/UZCA.BIN
 ```
 

@@ -2,13 +2,14 @@
 #define UNTOOL_SERIAL_DUMP_H
 #include "uzebox.h"
 #include "spiram.h"
+#include "untool_features.h"
 #define DUMP_STATE_BANK 1u
 #define DUMP_STATE_ADDR 0xD200u
 #define DUMP_RING_SECTORS 96u /* bank 1, 0000-BFFF; C000+ is tool state */
 #define DUMP_FILE_SECTORS 16384UL /* fixed 8 MiB allocation */
 enum {DUMP_RX=1,DUMP_TX,DUMP_BAUD,DUMP_UART_FAULT,DUMP_GAP,DUMP_HANDOFF,DUMP_START,DUMP_END,DUMP_SD_DELAY,DUMP_RESET};
 enum {DUMP_ERROR_NONE,DUMP_ERROR_IO,DUMP_ERROR_FULL,DUMP_ERROR_STATE};
-#if defined(__AVR__) || defined(UNTOOL_SERIAL_DUMP_TEST)
+#if (defined(__AVR__) && UNTOOL_SERIAL_DUMP) || defined(UNTOOL_SERIAL_DUMP_TEST)
 u8 SerialDumpEnabled(void);
 u8 SerialDumpError(void);
 u16 SerialDumpFile(void);
@@ -53,5 +54,9 @@ u8 SerialDumpStreamEnd(void);
 /* The last Begin opened a stream (it may have ended since). */
 u8 SerialDumpStreamUsed(void);
 u8 SerialDumpUartIdle(void);
+#if (defined(__AVR__) && UNTOOL_SERIAL_DUMP) || defined(UNTOOL_SERIAL_DUMP_TEST)
 void SerialDumpToggleRun(void);
+#else
+static inline void SerialDumpToggleRun(void){}
+#endif
 #endif

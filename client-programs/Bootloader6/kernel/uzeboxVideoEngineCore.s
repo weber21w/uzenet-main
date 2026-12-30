@@ -288,6 +288,12 @@ TIMER1_COMPA_vect:
 #endif
 	sub   ZL,      ZH
 	breq  sync_vmode
+#if defined(THIN_CLIENT) && (BL_UART == 0)
+	cpi   ZL,      1                ; y = -1 (63.5 us before Active Video): PAUSE PA7!
+	brne  1f
+	cbi   _SFR_IO_ADDR(DDRA), PA7
+1:
+#endif
 #if !defined(FAST_RX) && !defined(THIN_CLIENT)
 	brcc  sync_ctrl
 #endif
@@ -334,6 +340,10 @@ sync_vmode_pop:
 	pop   r0
 	st    Z,       r0
 	brne  sync_vmode_pop
+#if defined(THIN_CLIENT) && (BL_UART == 0)
+	sbic  _SFR_IO_ADDR(GPIOR0), 5
+	sbi   _SFR_IO_ADDR(DDRA), PA7   ; Resume ESP TX immediately after Active Video if RPC open
+#endif
 	rjmp  sync_vmode_ret
 
 
@@ -394,10 +404,19 @@ sync_vsync_next:
 	; Saves ~100 bytes over sync_vsync_mix_* with exact 910-cycle half-lines.
 	push  r18
 	push  r19
+#if BL_UART == 0
+	cbi   _SFR_IO_ADDR(DDRA), PA7   ; 2 cy: PAUSE ESP TX 58.5 us before VSYNC halflines!
+#endif
 	ldi   r19,     18
 	rcall joypad_delay              ; 775 cycles (including rcall)
-	rcall joypad_delay              ; 775 cycles (1550 total)
-	WAIT_ZL 120                     ; 1670 + 5 push/ldi = 1675 -> exact 1820 cy from prev edge
+	rcall bl6_rx_poll               ; 26 cy exact (drains any in-flight byte before VSYNC)
+	rcall joypad_delay              ; 775 cycles (1576 total)
+#if BL_UART == 0
+	WAIT_ZL 92                      ; 1576 + 92 + 7 = 1675 -> exact 1820 cy from prev edge
+#else
+	rcall bl6_rx_poll               ; 26 cy exact (1602 total)
+	WAIT_ZL 68                      ; 1670 + 5 push/ldi = 1675 -> exact 1820 cy from prev edge
+#endif
 thin_vsync_halfline:
 	cbi   _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN ; T = 0 (done T = 2)
 	; Continuous 15.734 kHz audio through VSYNC: output 1 sample every 2 half-lines (1820 cy).
@@ -431,6 +450,10 @@ thin_vsync_next:
 	rcall bl6_audio_step            ; 28 cy exact (10th VSYNC audio sample -> 262/frame!)
 	WAIT_ZL 106                     ; 136 cy normal HSYNC pulse exact (28 + 106 + 2)
 	sbi   _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN
+#if BL_UART == 0
+	sbic  _SFR_IO_ADDR(GPIOR0), 5
+	sbi   _SFR_IO_ADDR(DDRA), PA7   ; Resume ESP TX immediately after VSYNC if RPC window open
+#endif
 	pop   r19
 	pop   r18
 #else
@@ -643,28 +666,34 @@ Thin_Blank_Line:
 	subi  ZH,      SYNC_HSYNC_PULSES - 1 - FIRST_RENDER_LINE - 159
 	cpi   ZH,      8
 	brlo  Thin_Progress_Bar
+#if BL_UART == 0
+	breq  sync_pa7_pause            ; y=151 (63.5 us before bar): pause PA7!
+	inc   ZH
+	brne  3f
+	sbic  _SFR_IO_ADDR(GPIOR0), 5
+	sbi   _SFR_IO_ADDR(DDRA), PA7   ; y=160 (immediately after bar): resume PA7 if RPC open!
+3:
+#endif
 	cpi   ZL,      SYNC_HSYNC_PULSES - 1 - FIRST_RENDER_LINE - FRAME_LINES
 	brne  1f
 	sbi   _SFR_IO_ADDR(GPIOR0), 6
 1:
 	rjmp  sync_ret
+#if BL_UART == 0
+sync_pa7_pause:
+	cbi   _SFR_IO_ADDR(DDRA), PA7
+	rjmp  sync_ret
+#endif
 
 Thin_Progress_Bar:
 	push  r24
 	push  r25
-	WAIT_ZL 202
+	rcall bl6_rx_poll               ; 26 cy exact
+	WAIT_ZL 184                     ; 26 + 184 = 210 cy exact
 	ldi   ZL,      lo8(pal_fg)
 	ldi   ZH,      hi8(pal_fg)
-	ldd   r24,     Z + 2            ; Active theme accent fill (fallback 0x38 green)
-	tst   r24
-	brne  1f
-	ldi   r24,     0x38
-1:
-	ld    r25,     Z                ; Active theme track color (fallback 0xFF white)
-	tst   r25
-	brne  2f
-	ldi   r25,     0xFF
-2:
+	ldd   r24,     Z + 2            ; Active theme accent fill (init 0x38 in thin_disp_reset)
+	ld    r25,     Z                ; Active theme track color (init 0xFF in thin_disp_reset)
 	ldd   r0,      Z + 37           ; ui_ctrl + 5 = progress_px (0..255)
 	clr   ZH
 3:
@@ -778,9 +807,10 @@ ClearVsyncFlag:
 .section .text.WaitVsync
 WaitVsync_One:
 #ifdef THIN_CLIENT
-	sbis  _SFR_IO_ADDR(GPIOR0), 6
-	rjmp  WaitVsync_One
 	cbi   _SFR_IO_ADDR(GPIOR0), 6
+1:
+	sbis  _SFR_IO_ADDR(GPIOR0), 6
+	rjmp  1b
 	ret
 #else
 	ldi   r24, 1
@@ -847,121 +877,141 @@ ReadJoypad32:
 #if defined(FAST_RX) || defined(THIN_CLIENT)
 	; Foreground-only polling replaces the sixteen interrupt-side shifts.
 	; Interrupts stay enabled; a video interrupt can only lengthen a pulse.
-	; One common ~27 us delay exceeds both latch and clock setup times.
-	sbi _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_LATCH_PIN
-	rcall joypad_delay
-	cbi _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_LATCH_PIN
-	ldi r18, 16
 #ifdef THIN_CLIENT
-	ldi r21, 0xFF
-#endif
+	; Simultaneous P1 + P2 32-bit SNES joypad & Hyperkin/OEM SNES mouse read:
+	;   - 27.1 us LATCH, 27.1 us LATCH->CLK, 16.8 us/bit (> 7.9 us Hyperkin min),
+	;     27.1 us pause between bits 16 & 17 (> 15.6 us Hyperkin min) AND
+	;     27.1 us pause between dy (bit 24) & dx (bit 25).
+	;   - Reads PA0 (P1) into r25:r24 / r23:r22 and PA1 (P2) into XH:XL / r20:r19.
+	;   - If P2 has a SNES/Hyperkin mouse ((XH & 0xF0) == 0x80), sets GPIOR0.1 and
+	;     adopts P2 mouse whenever P1 has no active buttons/mouse/kbd.
+	sbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_LATCH_PIN
+	rcall joypad_delay              ; 27.1 us LATCH pulse
+	cbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_LATCH_PIN
+	rcall joypad_delay              ; 27.1 us LATCH->CLK setup (Hyperkin >= 12 us)
+	ldi   r20,     16
 joypad_bit:
-#ifdef THIN_CLIENT
-	rcall joypad_clk_bit
-	ror r25
-	ror r24
-	dec r18
-	brne joypad_bit
-	; Always clock 16-bit extended word into r23:r22 (mouse dy:dx; 0x0000 on joypad/unplugged).
-	ldi   r18,     16
+	rcall joypad_clk_bit            ; r0 = ~PINA (bit0 = P1, bit1 = P2)
+	lsr   r0
+	ror   r25
+	ror   r24
+	lsr   r0
+	ror   XH
+	ror   XL
+	rcall jp_next_bit
+	brne  joypad_bit
+	rcall joypad_delay              ; 27.1 us inter-word pause (Hyperkin >= 15.6 us)
+	ldi   r20,     16
 joypad32_bit:
-	rcall joypad_clk_bit            ; Carry = active-low data bit
+	rcall joypad_clk_bit            ; r0 = ~PINA (bit0 = P1, bit1 = P2)
+	lsr   r0
 	rol   r22
 	rol   r23
-	dec   r18
+	lsr   r0
+	rol   r18
+	rol   r19
+	rcall jp_next_bit
 	brne  joypad32_bit
+	; Detect P2 idle-low PS/2 keyboard (XH:XL == 0xFFFF -> r21 = 0xFF)
+	mov   r21,     XL
+	and   r21,     XH
+	; Detect P2 SNES/Hyperkin mouse ((XH & 0xF0) == 0x80)
+	mov   ZL,      XH
+	andi  ZL,      0xF0
+	cpi   ZL,      0x80
+	brne  jp_done
+	sbi   _SFR_IO_ADDR(GPIOR0), 1   ; Mouse present on P2 (stays set even during P1 presses)
+	mov   ZL,      r25
+	andi  ZL,      0x8F             ; P1 buttons bits 8..11 or P1 mouse/kbd bit 15
+	or    ZL,      r24              ; P1 buttons bits 0..7
+	brne  jp_done                   ; P1 active -> deliver P1 input this frame
+	movw  r24,     XL               ; Adopt P2 mouse word 1 (0x8000 + L/R + speed)
+	movw  r22,     r18              ; Adopt P2 mouse word 2 (dy:dx)
+jp_done:
+	ret
+jp_next_bit:
+	dec   r20
+	cpi   r20,     8
+	brne  1f
+	rcall joypad_delay              ; 27.1 us inter-byte pause (Hyperkin-safe)
+1:
+	tst   r20
 	ret
 joypad_clk_bit:
 	cbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_CLOCK_PIN
-	rcall joypad_delay
-	sec
-	sbic  _SFR_IO_ADDR(JOYPAD_IN_PORT), JOYPAD_DATA1_PIN
-	clc
-	sbic  _SFR_IO_ADDR(JOYPAD_IN_PORT), JOYPAD_DATA2_PIN
-	clr   r21                       ; P2 DATA high -> not idle-low keyboard
+	rcall joypad_fast_delay         ; 8.1 us CLK LOW
+	in    r0,      _SFR_IO_ADDR(JOYPAD_IN_PORT)
+	com   r0                        ; Active-low -> active-high (bit0=P1, bit1=P2)
 	sbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_CLOCK_PIN
-	rjmp  joypad_delay
+joypad_fast_delay:
+	ldi   ZL,      112              ; 343 cy = 12.0 us (24.5 us/bit, >3x Hyperkin min)
+	rjmp  joypad_wait_loop
 
 ; Poll Uzebox PS/2 keyboard on Port 1 & Port 2 (Uzebus SEND_END 0x01).
-; Input:  r25:r24 = P1 joypad word, r21 = 0xFF if P2 idle-low else 0.
+; Only sends Uzebus SEND_END when P1 (0xFFFF) or P2 (r21==0xFF) is an idle-low keyboard,
+; so a SNES/Hyperkin mouse on P1 or P2 NEVER sees CLOCK pulsed while LATCH=1.
 ; Output: r25:r24 = cleared if P1 is keyboard (0xFFFF), r21 = PS/2 scancode (0 if none),
 ;         GPIOR0 bit 3 (BL6_FLAG_KBD) updated. Preserves r23:r22.
 ReadKeyboard:
 	cbi   _SFR_IO_ADDR(GPIOR0), 3
-	; Skip Uzebus SEND_END if P1 is a SNES mouse and P2 is not a keyboard
-	; (avoids pulsing CLOCK while LATCH=1 on a standalone mouse).
-	sbrs  r25,     7
-	rjmp  kb_poll
 	mov   ZL,      r24
 	and   ZL,      r25
-	cpi   ZL,      0xFF
+	inc   ZL
+	mov   r0,      ZL               ; r0 == 0 iff P1 is keyboard (0xFFFF)
 	breq  kb_poll
-	tst   r21
-	breq  kb_done
+	cpi   r21,     0xFF
+	breq  kb_poll
+	clr   r21
+	ret
 kb_poll:
+	sbi   _SFR_IO_ADDR(GPIOR0), 3
 	cbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_CLOCK_PIN
 	sbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_LATCH_PIN
-	rcall kb_delay_1us
+	rcall joypad_fast_delay
 	cbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_LATCH_PIN
 	sbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_CLOCK_PIN
-	rcall kb_delay_1us
+	rcall joypad_fast_delay
 	ldi   r18,     8
-	clr   r20
-	clr   r19
 kb_bit_loop:
 	cpi   r18,     1
 	brne  1f
 	sbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_LATCH_PIN
 1:
 	cbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_CLOCK_PIN
-	nop
-	nop
-	nop
+	lpm   ZL,      Z                ; 3 cy delay (2 B vs rjmp .+nop 4 B)
 	in    ZL,      _SFR_IO_ADDR(JOYPAD_IN_PORT)
-	lsl   r20
-	sbrc  ZL,      JOYPAD_DATA1_PIN
-	ori   r20,     1
-	lsl   r19
-	sbrc  ZL,      JOYPAD_DATA2_PIN
-	ori   r19,     1
+	lsr   ZL
+	rol   r20
+	lsr   ZL
+	rol   r19
 	sbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_CLOCK_PIN
 	dec   r18
 	brne  kb_bit_loop
 	cbi   _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_LATCH_PIN
 
-	mov   ZL,      r24
-	and   ZL,      r25
-	cpi   ZL,      0xFF
-	brne  kb_no_p1
-	sbi   _SFR_IO_ADDR(GPIOR0), 3
+	tst   r0
+	brne  1f
 	clr   r24
 	clr   r25
 	cpi   r20,     0xFF
-	brne  kb_chk_p2
-kb_no_p1:
-	clr   r20
-kb_chk_p2:
-	cpi   r21,     0xFF
-	brne  kb_no_p2
-	sbi   _SFR_IO_ADDR(GPIOR0), 3
-	cpi   r19,     0xFF
-	brne  kb_merge
-kb_no_p2:
-	clr   r19
-kb_merge:
-	mov   r21,     r20
-	tst   r21
-	brne  kb_done
-	mov   r21,     r19
-kb_done:
-	ret
-kb_delay_1us:
-	ldi   ZL,      12
+	brne  2f
 1:
-	dec   ZL
-	brne  1b
+	clr   r20
+	inc   r21
+	brne  2f
+	cpi   r19,     0xFF
+	breq  2f
+	mov   r20,     r19
+2:
+	mov   r21,     r20
 	ret
 #else
+	; One common ~27 us delay exceeds both latch and clock setup times.
+	sbi _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_LATCH_PIN
+	rcall joypad_delay
+	cbi _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_LATCH_PIN
+	ldi r18, 16
+joypad_bit:
 	cbi _SFR_IO_ADDR(JOYPAD_OUT_PORT), JOYPAD_CLOCK_PIN
 	rcall joypad_delay
 	sec
@@ -1038,6 +1088,8 @@ WaitUs:
 ReadEeprom_Head:
 	ldi   r24, 0x16
 #ifdef THIN_CLIENT
+.global ReadEeprom_0
+ReadEeprom_0:
 	clr   r25
 #endif
 ReadEeprom:

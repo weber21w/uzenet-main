@@ -96,6 +96,13 @@ int main(void)
     feed_avr(sd_fail, sizeof(sd_fail));
     un_service();
     drain_host_tx();
+    /* BL5 parity: first SD_Init failure retries OP_SD_INIT once before reporting absent */
+    assert(out_count == 1u && uart_out[0] == BL6_OP_SD_INIT);
+    out_count = 0;
+
+    feed_avr(sd_fail, sizeof(sd_fail));
+    un_service();
+    drain_host_tx();
     assert(out_count == 5u && uart_out[0] == BL6_OP_EEPROM_RW);
     out_count = 0;
 

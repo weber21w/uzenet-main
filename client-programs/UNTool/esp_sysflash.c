@@ -11,6 +11,8 @@
 #define SYSFLASH_VERIFY_CHUNK 64u
 #define SYSFLASH_MAX_ATTEMPTS 3u
 
+u8 esp_sysflash_last_err;
+
 static u8 wait_prompt(void){
 	PGM_P err=PSTR("ERROR"); PGM_P fail=PSTR("FAIL"); u8 em=0,fm=0;
 	for(u16 frame=0;frame<240u;frame++){
@@ -128,23 +130,27 @@ static u8 __attribute__((noinline)) stream_verify_pass(
 static EspSysFlashResult __attribute__((noinline)) write_and_verify(
 	const char* partition,u8 is_spi,u8 bank,u16 spi_addr,const char* path,u32 sd_off,
 	u16 size,EspSysFlashProgressFn fn){
-	if(!partition || !partition[0] || !size || (size&3u) || strlen(partition)>20u) return ESP_SYSFLASH_PROMPT_FAIL;
+	EspSysFlashResult res=ESP_SYSFLASH_VERIFY_FAIL;
+	if(!partition || !partition[0] || !size || (size&3u) || strlen(partition)>20u){
+		esp_sysflash_last_err=ESP_SYSFLASH_PROMPT_FAIL; return ESP_SYSFLASH_PROMPT_FAIL;
+	}
 	for(u8 attempt=0;attempt<SYSFLASH_MAX_ATTEMPTS;attempt++){
-		if(!is_spi && (!EspSdOpen(path) || !EspSdSeek(sd_off))) return ESP_SYSFLASH_SOURCE_FAIL;
-		if(!erase_partition(partition)) return ESP_SYSFLASH_PROMPT_FAIL;
+		if(!is_spi && (!EspSdOpen(path) || !EspSdSeek(sd_off))){ res=ESP_SYSFLASH_SOURCE_FAIL; break; }
+		if(!erase_partition(partition)){ res=ESP_SYSFLASH_PROMPT_FAIL; break; }
 		ESP_MODE(ESP_MODE_UNKNOWN);
 		send_sysflash_rw(1u,partition,0u,size);
-		if(!wait_prompt()) return ESP_SYSFLASH_PROMPT_FAIL;
-		if(!stream_write_pass(is_spi,bank,spi_addr,size,fn)) return ESP_SYSFLASH_SOURCE_FAIL;
+		if(!wait_prompt()){ res=ESP_SYSFLASH_PROMPT_FAIL; break; }
+		if(!stream_write_pass(is_spi,bank,spi_addr,size,fn)){ res=ESP_SYSFLASH_SOURCE_FAIL; break; }
 		if(!EspUartDrain(300) || !wait_ok()){
 			if(attempt+1u<SYSFLASH_MAX_ATTEMPTS){ WaitVsync(15); continue; }
-			return ESP_SYSFLASH_WRITE_FAIL;
+			res=ESP_SYSFLASH_WRITE_FAIL; break;
 		}
 		if((is_spi || (EspSdOpen(path) && EspSdSeek(sd_off))) &&
-		   stream_verify_pass(partition,is_spi,bank,spi_addr,size,fn)) return ESP_SYSFLASH_OK;
+		   stream_verify_pass(partition,is_spi,bank,spi_addr,size,fn)){ res=ESP_SYSFLASH_OK; break; }
 		WaitVsync(15);
 	}
-	return ESP_SYSFLASH_VERIFY_FAIL;
+	esp_sysflash_last_err=(u8)res;
+	return res;
 }
 
 EspSysFlashResult EspSysFlashWriteSd(const char* partition,const char* path,u16 size,EspSysFlashProgressFn fn){

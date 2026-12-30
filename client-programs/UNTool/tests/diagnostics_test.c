@@ -24,6 +24,14 @@ int main(void){
  assert(!memmem(ram,sizeof(ram),"password-secret",15));
  DiagModeChanged(2);assert(DiagRead(DiagCount()-1,r)&&r[2]==DIAG_START&&r[3]==6&&r[4]==2);
  ram[DIAG_BASE+10]^=1;DiagInit(0);assert(!DiagCount());
+ /* CertDiagSnap save/load, checksum validation, and no-SPI-RAM guard */
+ CertDiagSnap cd,got;memset(&cd,0,sizeof(cd));
+ cd.phase=2;cd.code=4;cd.ssl_stage=3;cd.tls_err=-0x2700;cd.cert_flags=0x0200;cd.wifi_flags=0x1D;cd.heap_kb=22;cd.lt_stage=3;
+ assert(!CertDiagLoad(&got));
+ CertDiagSave(&cd);assert(CertDiagLoad(&got));
+ assert(got.phase==2&&got.code==4&&got.tls_err==-0x2700&&got.cert_flags==0x0200&&got.wifi_flags==0x1D&&got.heap_kb==22);
+ ram[CERT_DIAG_BASE+5]^=1;assert(!CertDiagLoad(&got));
  present=0;DiagInit(1);DiagRecord(1,1,1,1);assert(!DiagCount());
- puts("PASS: SPI trace ring wrap, persistent handoff, bounds, damaged metadata and secret argument exclusion");
+ CertDiagSave(&cd);assert(!CertDiagLoad(&got));
+ puts("PASS: SPI trace ring wrap, persistent handoff, bounds, damaged metadata, cert diag snap and secret argument exclusion");
 }

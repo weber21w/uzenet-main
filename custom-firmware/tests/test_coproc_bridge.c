@@ -372,10 +372,78 @@ int main(void) {
             assert(out_op == COPROC_RSP_VOICE_STATUS && ucp_voice_ctx == NULL);
         }
 #endif
+        /* 5c. Exercise COPROC_SYS_NET_BUF_CTL (query, profiles, clamps, auto vs manual, OTA guard) */
+        assert(ucp_ctx && ucp_ctx->plat.sys_ctl_fn != NULL);
+        {
+            coproc_cmd_sys_ctl_t sc;
+            uint8_t st = 0xFFu;
+            uint8_t buf[64];
+            uint16_t len = 0u;
+            coproc_sys_net_buf_t nb;
+
+            /* Query default */
+            memset(&sc, 0, sizeof(sc));
+            sc.op = COPROC_SYS_NET_BUF_CTL;
+            sc.flags = 0xFFu;
+            assert(ucp_ctx->plat.sys_ctl_fn(NULL, &sc, NULL, 0u, &st, buf, sizeof(buf), &len) == 0);
+            assert(st == COPROC_SYS_ST_OK && len == sizeof(nb));
+            memcpy(&nb, buf, sizeof(nb));
+            assert(nb.profile == COPROC_NET_BUF_DEFAULT && nb.tcp_wnd == 4320u && nb.ota_timeout_ms == 20000u);
+
+            /* Automatic TLS/LAN hints apply under DEFAULT */
+            un_net_buf_set_auto(2880u);
+            assert(un_lwip_tcp_wnd_override() == 2880u);
+            un_net_buf_set_auto(7200u);
+            assert(un_lwip_tcp_wnd_override() == 7200u);
+            un_net_buf_set_auto(0u);
+            assert(un_lwip_tcp_wnd_override() == 4320u);
+
+            /* HEAP_SAVER (1) pins 2880 and ignores auto hints */
+            sc.flags = COPROC_NET_BUF_HEAP_SAVER;
+            assert(ucp_ctx->plat.sys_ctl_fn(NULL, &sc, NULL, 0u, &st, buf, sizeof(buf), &len) == 0);
+            memcpy(&nb, buf, sizeof(nb));
+            assert(st == COPROC_SYS_ST_OK && nb.profile == 1u && nb.tcp_wnd == 2880u);
+            un_net_buf_set_auto(7200u);
+            assert(un_lwip_tcp_wnd_override() == 2880u);
+
+            /* FAST_DL (2) pins 7200, but OTA guard still forces 2880 while active */
+            sc.flags = COPROC_NET_BUF_FAST_DL;
+            assert(ucp_ctx->plat.sys_ctl_fn(NULL, &sc, NULL, 0u, &st, buf, sizeof(buf), &len) == 0);
+            memcpy(&nb, buf, sizeof(nb));
+            assert(st == COPROC_SYS_ST_OK && nb.profile == 2u && nb.tcp_wnd == 7200u);
+            un_user_ota_net_guard(1);
+            assert(un_lwip_tcp_wnd_override() == 2880u);
+            un_user_ota_net_guard(0);
+            assert(un_lwip_tcp_wnd_override() == 7200u);
+
+            /* CUSTOM (3) with explicit window + OTA timeout and clamp bounds */
+            uint8_t args[4] = { 0xA0u, 0x05u, 0xA8u, 0x61u }; /* 1440 B, 25000 ms */
+            sc.flags = COPROC_NET_BUF_CUSTOM;
+            assert(ucp_ctx->plat.sys_ctl_fn(NULL, &sc, args, 4u, &st, buf, sizeof(buf), &len) == 0);
+            memcpy(&nb, buf, sizeof(nb));
+            assert(st == COPROC_SYS_ST_OK && nb.profile == 3u && nb.tcp_wnd == 1440u && nb.ota_timeout_ms == 25000u);
+
+            uint8_t clamp_args[4] = { 0x50u, 0xC3u, 0xE7u, 0x03u }; /* 50000 -> 8640, 999 -> 5000 */
+            assert(ucp_ctx->plat.sys_ctl_fn(NULL, &sc, clamp_args, 4u, &st, buf, sizeof(buf), &len) == 0);
+            memcpy(&nb, buf, sizeof(nb));
+            assert(st == COPROC_SYS_ST_OK && nb.tcp_wnd == 8640u && nb.ota_timeout_ms == 5000u);
+
+            /* Invalid profile returns BAD_ARG */
+            sc.flags = 4u;
+            assert(ucp_ctx->plat.sys_ctl_fn(NULL, &sc, NULL, 0u, &st, buf, sizeof(buf), &len) == -1);
+            assert(st == COPROC_SYS_ST_BAD_ARG);
+
+            /* Restore DEFAULT + 20000 ms */
+            uint8_t rst_args[4] = { 0x00u, 0x00u, 0x20u, 0x4Eu }; /* 20000 ms */
+            sc.flags = COPROC_NET_BUF_DEFAULT;
+            assert(ucp_ctx->plat.sys_ctl_fn(NULL, &sc, rst_args, 4u, &st, buf, sizeof(buf), &len) == 0);
+            un_net_buf_set_auto(0u);
+            assert(un_lwip_tcp_wnd_override() == 4320u && un_user_ota_timeout_ms() == 20000u);
+        }
         ucp_exit_locked();
         assert(!ucp_active);
     }
 
-    puts("PASS: coproc/boot6 UART bridge (9600 notify, FIFO order, transparent bypass, 64B burst headroom, ping open)");
+    puts("PASS: coproc/boot6 UART bridge (9600 notify, FIFO order, transparent bypass, 64B burst headroom, ping open, NET_BUF_CTL)");
     return 0;
 }

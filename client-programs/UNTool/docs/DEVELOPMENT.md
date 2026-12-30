@@ -8,7 +8,7 @@ installs the Arduino toolchain from its official URL with a pinned SHA-256.
 python3 tools/fetch_release_inputs.py
 mkdir -p build/uzebox/bin
 make -C build/uzebox/tools/packrom release DEST_DIR=../../bin
-make -C default -j2 LAN_TERMINAL=0 UI_TEXT_SHIFT=3 UZEBOX_ROOT=../build/uzebox
+make -C default -j2 SERIAL_DUMP=0 UI_TEXT_SHIFT=3 UZEBOX_ROOT=../build/uzebox
 sh tests/run_host_tests.sh
 ```
 
@@ -17,30 +17,22 @@ trust roots, the firmware dependency and a frozen Uzebox kernel/tools snapshot.
 It preserves existing different files. No ESP SDK checkout is needed to rebuild
 the ROM; ESP overlay sources and SDK revision locks live in `custom-firmware`.
 
-Releases build with `LAN_TERMINAL=0`, the configuration tested on hardware;
-`prepare_release.py --lan-terminal` builds with it on. `LAN_TERMINAL=0` omits the AVR menu/helper code; enabling it also requires matching
-ESP firmware, which the frozen published dependency includes. The ESP switch is
-independent. `UI_TEXT_SHIFT` supports 0 through 6; both flags trigger rebuilds
-without cleaning. ESP32-C3 uses `default-c3/` and separate firmware inputs.
+Releases build with `SERIAL_DUMP=0` (omitting the SD serial-capture logger to
+free ~2.2–4.5 KiB flash and ~550 B SRAM per overlay and enabling opt-in `:6060`
+App Debug via Bootloader 6's ESP8266 HTTP server); `prepare_release.py
+--serial-dump` builds with `SERIAL_DUMP=1` instead. `UI_TEXT_SHIFT` supports 0
+through 6; all flags trigger rebuilds without cleaning. ESP32-C3 uses
+`default-c3/` and separate firmware inputs.
 
 ## Automated checks
 
-`.github/workflows/untool.yml` runs the host suite, full AVR builds with LAN on
-and off, release-package validation, and the LAN browser/UART tests. Builds
-reject flash/SRAM overflows and fail HSYNC/interrupt-window timing gates.
-The host suite covers UI insets 0/3/6, helper handoffs and OTA/menu combinations.
-Artifacts are test builds and do not automatically replace the public release.
-
-For the browser/UART test locally:
-
-```sh
-npm install --prefix build/browser-test --no-save playwright@1.65.2
-build/browser-test/node_modules/.bin/playwright install chromium
-NODE_PATH="$(pwd)/build/browser-test/node_modules" python3 ../../custom-firmware/tests/test_lan_terminal.py
-```
-
-An existing Chromium executable can be selected with
-`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`.
+`.github/workflows/untool.yml` runs the host suite, full AVR builds with
+`SERIAL_DUMP=0` and `SERIAL_DUMP=1`, release-package validation, and the
+support UI regressions. Builds reject flash/SRAM overflows and fail
+HSYNC/interrupt-window timing gates. The host suite covers UI insets 0/3/6,
+helper handoffs, `:6060` App Debug, and binary `COPROC_CMD_FW_OTA` / menu
+combinations. Artifacts are test builds and do not automatically replace the
+public release.
 
 ## Prepare a release with one command
 

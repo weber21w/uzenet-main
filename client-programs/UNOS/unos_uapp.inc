@@ -75,7 +75,7 @@ static void uapp_init_z80_shell(void) {
 static uint8_t coproc_upload_slot_ram(uint8_t slot, uint8_t btype, uint16_t off, const void *src, uint16_t n, uint16_t alloc_len) {
     coproc_cmd_arena_load_t ah = { slot, btype, off, alloc_len };
     memcpy(tx_buf, &ah, sizeof(ah));
-    memcpy(tx_buf + sizeof(ah), src, n);
+    if (src) memcpy(tx_buf + sizeof(ah), src, n);
     return coproc_send_and_ack(COPROC_CMD_ARENA_LOAD, tx_buf, (uint16_t)(sizeof(ah) + n));
 }
 
@@ -95,8 +95,8 @@ static const uint8_t *z80_exec_io(uint16_t entry_pc, uint16_t out_off, uint8_t o
     coproc_cmd_cpu_config_t cfg = { COPROC_CPU_Z80, SLOT_CPU_MEM, entry_pc, 0x03F0u, COPROC_CPU_CFG_RESET };
     if (!coproc_send_and_ack(COPROC_CMD_CPU_CONFIG, &cfg, sizeof(cfg))) return NULL;
     coproc_cmd_cpu_step_t st = { 50000ul, out_off, out_len };
-    coproc_tx_frame(COPROC_CMD_CPU_STEP, &st, sizeof(st));
-    if (!coproc_recv_reply(COPROC_RSP_CPU_RESULT, 1200u) || ucp_rx.hdr.length < sizeof(coproc_rsp_cpu_result_t)) return NULL;
+    if (!coproc_rpc(COPROC_CMD_CPU_STEP, &st, sizeof(st), COPROC_RSP_CPU_RESULT, 1200u) ||
+        ucp_rx.hdr.length < sizeof(coproc_rsp_cpu_result_t)) return NULL;
     coproc_rsp_cpu_result_t res;
     memcpy(&res, ucp_avr_rx_payload(&ucp_rx), sizeof(res));
     uapp_last_pc = res.pc;
@@ -105,28 +105,15 @@ static const uint8_t *z80_exec_io(uint16_t entry_pc, uint16_t out_off, uint8_t o
     return ucp_avr_rx_payload(&ucp_rx) + sizeof(res);
 }
 
-/* Shared COPROC_CMD_VM_STEP TX helper (supports synchronous & Tier 3 COPROC_FLAG_DEFER_RSP) */
-static void uapp_vm_step_tx(uint16_t fuel, uint16_t in_off, uint8_t in_b,
-                            uint16_t out_off, uint8_t out_b, uint8_t reset,
-                            const void *in_ptr) __attribute__((noinline));
-static void uapp_vm_step_tx(uint16_t fuel, uint16_t in_off, uint8_t in_b,
-                            uint16_t out_off, uint8_t out_b, uint8_t reset,
-                            const void *in_ptr) {
-    coproc_cmd_vm_step_t vs = { fuel, in_off, in_b, out_off, out_b, reset, 0u };
-    memcpy(tx_buf, &vs, sizeof(vs));
-    if (in_b && in_ptr) memcpy(tx_buf + sizeof(vs), in_ptr, in_b);
-    coproc_tx_frame(COPROC_CMD_VM_STEP, tx_buf, (uint16_t)(sizeof(vs) + in_b));
-}
-
-/* Shared COPROC_CMD_VM_STEP helper (returns pointer to output bytes in ucp_rx, or NULL) */
+/* Shared COPROC_CMD_VM_STEP helper (zero-turnaround TX+RX via coproc_rpc_2buf) */
 static const uint8_t *uapp_vm_step_io(uint16_t fuel, uint16_t in_off, uint8_t in_b,
                                       uint16_t out_off, uint8_t out_b, uint8_t reset,
                                       const void *in_ptr) __attribute__((noinline));
 static const uint8_t *uapp_vm_step_io(uint16_t fuel, uint16_t in_off, uint8_t in_b,
                                       uint16_t out_off, uint8_t out_b, uint8_t reset,
                                       const void *in_ptr) {
-    uapp_vm_step_tx(fuel, in_off, in_b, out_off, out_b, reset, in_ptr);
-    if (!coproc_recv_reply(COPROC_RSP_VM_RESULT, 1400u)) return NULL;
+    coproc_cmd_vm_step_t vs = { fuel, in_off, in_b, out_off, out_b, reset, 0u };
+    if (!coproc_rpc_2buf(COPROC_CMD_VM_STEP, &vs, sizeof(vs), in_ptr, in_b, COPROC_RSP_VM_RESULT, 1400u)) return NULL;
     if (ucp_rx.hdr.length < (uint16_t)(sizeof(coproc_rsp_vm_result_t) + out_b)) return NULL;
     coproc_rsp_vm_result_t vr;
     memcpy(&vr, ucp_avr_rx_payload(&ucp_rx), sizeof(vr));
@@ -139,19 +126,20 @@ static uint8_t uapp_upload_spi_slot(uint8_t slot, uint8_t btype, uint16_t spi_sr
 static uint8_t uapp_upload_spi_slot(uint8_t slot, uint8_t btype, uint16_t spi_src, uint16_t len, uint16_t alloc_len) {
     uint16_t lim = (btype == COPROC_BUF_VM_DATA) ? alloc_len : len;
     for (uint16_t off = 0u; off < lim; ) {
-        uint16_t n = (lim - off > 48u) ? 48u : (uint16_t)(lim - off);
-        uint8_t tmp[48];
-        if (off >= len) memset(tmp, 0, n);
-        else {
-            uint16_t cp = (len - off < n) ? (uint16_t)(len - off) : n;
-            UosSpiRead(DOC_SPI_BANK, (uint16_t)(spi_src + off), tmp, cp);
-            if (cp < n) memset(tmp + cp, 0, (size_t)(n - cp));
-        }
-        if (!coproc_upload_slot_ram(slot, btype, off, tmp, n, alloc_len)) {
-            if (ucp_last_rx_err == 4u) return 0u; /* COPROC_RSP_ERROR (OOM / bad len) */
+        uint8_t n = (lim - off > 240u) ? 240u : (uint8_t)(lim - off);
+        uint8_t tr = 2u;
+        while (tr--) {
+            uint8_t *dst = tx_buf + sizeof(coproc_cmd_arena_load_t);
+            memset(dst, 0, n);
+            if (off < len) {
+                uint8_t cp = (len - off < (uint16_t)n) ? (uint8_t)(len - off) : n;
+                UosSpiRead(DOC_SPI_BANK, (uint16_t)(spi_src + off), dst, cp);
+            }
+            if (coproc_upload_slot_ram(slot, btype, off, NULL, n, alloc_len)) goto next_chk;
+            if (ucp_last_rx_err == 4u || !tr) return 0u;
             uart_drain_quiet();
-            if (!coproc_upload_slot_ram(slot, btype, off, tmp, n, alloc_len)) return 0u;
         }
+next_chk:
         off = (uint16_t)(off + n);
     }
     return 1u;
@@ -176,8 +164,9 @@ static void uapp_vm_write_in16(const void *src, uint16_t n) {
     (void)coproc_upload_slot_ram(SLOT_VM_DATA, COPROC_BUF_VM_DATA,
                                  (uint16_t)(uapp_gui_in_off + 16u), src, n, uapp_vm_data_sz);
 }
+static uint8_t  uapp_uses_tnet = 0u;
 static void uapp_tnet_reset(void) __attribute__((noinline));
-static void uapp_tnet_reset(void) { tnet_rx_rd = tnet_rx_wr = tnet_conn = 0u; }
+static void uapp_tnet_reset(void) { tnet_rx_rd = tnet_rx_wr = tnet_conn = uapp_uses_tnet = 0u; }
 
 static void doc_spi_io(uint8_t wr, uint16_t addr, void *buf, uint16_t n) __attribute__((noinline));
 static void doc_spi_io(uint8_t wr, uint16_t addr, void *buf, uint16_t n) {
@@ -199,19 +188,12 @@ static uint8_t uapp_step_vm_gui(int16_t wx, int16_t wy, uint8_t key, uint8_t pad
         uapp_gui_mx, uapp_gui_my, uapp_gui_mbtn, uos_audio_frame_counter
     };
     uapp_gui_mbtn = 0u;
-    if (redraw_only == 3u) {
-        ucp_next_flags = (uint8_t)(COPROC_FLAG_NO_CRC | COPROC_FLAG_DEFER_RSP);
-        uapp_vm_step_tx(32000u, uapp_gui_in_off,
-            (uint8_t)(uapp_gui_kind == UAPP_KIND_VM_APP ? 12u : 8u),
-            uapp_gui_in_off, 8u, 0u, inb);
-        return 1u;
-    }
     uint8_t rst = uapp_gui_reset; uapp_gui_reset = 0u;
     uint8_t flushed = 0u, no_in = 0u;
     for (uint16_t iter = 0u; iter < 240u; iter++) {
         uint8_t in_b = no_in ? 0u : ((iter == 0u && uapp_gui_kind == UAPP_KIND_VM_APP) ? 12u : 8u);
         no_in = 0u;
-        const uint8_t *out = uapp_vm_step_io(8000u, uapp_gui_in_off, in_b, uapp_gui_in_off, 8u, rst, inb);
+        const uint8_t *out = uapp_vm_step_io(32000u, uapp_gui_in_off, in_b, uapp_gui_in_off, 8u, rst, inb);
         if (!out) {
             if (ucp_last_rx_err == 4u) return 0u;
             /* Reply missed VBlank (DOR0): read VM mailbox status without advancing PC */
@@ -249,6 +231,7 @@ static uint8_t uapp_step_vm_gui(int16_t wx, int16_t wy, uint8_t key, uint8_t pad
             switch (cmd) {
             case 1u: case 4u:
                 uapp_tnet_reset();
+                if (cmd == 1u) uapp_uses_tnet = 1u;
                 tnet_send_pkt((cmd == 1u) ? 'O' : 'C', buf, (cmd == 1u) ? rl : 0u);
                 break;
             case 2u: tnet_send_pkt('D', buf, rl); break;
@@ -288,9 +271,10 @@ static uint8_t uapp_step_vm_gui(int16_t wx, int16_t wy, uint8_t key, uint8_t pad
                 for (uint8_t i = 0u; i < fs_count; i++) {
                     FsEntry e; fs_read_entry(i, &e);
                     if (e.type == FS_TYPE_UZE && ci_eq_ram((const char *)buf, e.name)) {
-                        term80_exit(); uapp_mode = UAPP_MODE_Z80_SHELL;
-                        uapp_reset_small_arena();
-                        request_launch_uze(i); return 1u;
+                        term80_exit();
+                        request_launch_uze(i);
+                        res = 1u;
+                        break;
                     }
                 }
                 break;
@@ -300,8 +284,9 @@ static uint8_t uapp_step_vm_gui(int16_t wx, int16_t wy, uint8_t key, uint8_t pad
                 break;
             case 9u: {
                 (void)coproc_ping_try(1u, 800u);
-                uint8_t fl = (uint8_t)((uos_coproc_fast & 1u) | ((uos_coproc_fsync & 1u) << 1) |
-                                       ((music_playing & 1u) << 2) | ((sfx_en & 1u) << 3));
+                uint8_t fl = (uint8_t)((uos_coproc_fast ? 1u : 0u) | ((uos_coproc_fsync & 1u) << 1) |
+                                       ((music_playing & 1u) << 2) | ((sfx_en & 1u) << 3) |
+                                       ((uos_coproc_fast >= 2u) ? 16u : 0u));
                 uint16_t st9[9] = { avr_free_ram(), (uint16_t)(unfs_total_blks * 4u), uos_coproc_frames,
                                     radio_pkts, (uint16_t)(radio_connected | ((uint16_t)radio_underruns << 8)),
                                     (uint16_t)coproc_arena_used, uos_coproc_dirty_rows, uos_coproc_dor0,
@@ -428,8 +413,8 @@ static uint8_t uapp_run_from_spi(uint16_t spi_addr, const char *name, int32_t *o
         uint16_t dlen  = is_gui ? ((uint16_t)hdr[10] | ((uint16_t)hdr[11] << 8)) : 0u;
         if (dlen > 1792u) goto fail;
         uint16_t vmem = 2048u;
-        if (coproc_arena_cap < 14000ul) {
-            uint16_t used = (uint16_t)(1152u + clen);
+        if (coproc_arena_cap < 14000u) {
+            uint16_t used = (uint16_t)(704u + clen);
             uint16_t avail = (coproc_arena_cap > used) ? (uint16_t)((coproc_arena_cap - used) & ~63u) : 1024u;
             if (avail < vmem) vmem = avail;
             uint16_t min_v = (uint16_t)((dlen + 767u) & ~63u);
@@ -442,6 +427,7 @@ static uint8_t uapp_run_from_spi(uint16_t spi_addr, const char *name, int32_t *o
         coproc_cmd_vm_config_t vc = { SLOT_CPU_MEM, SLOT_VM_DATA, entry, is_gui ? vmem : 240u, 0u };
         if (!coproc_send_and_ack(COPROC_CMD_VM_CONFIG, &vc, sizeof(vc))) goto fail;
         if (is_gui) {
+            uapp_tnet_reset();
             uapp_gui_kind = kind;
             uapp_gui_in_off = (uint16_t)hdr[5] * 4u;
             uapp_gui_reset = 1u; uapp_gui_key = 0u; uapp_gui_pad = 0u;
@@ -470,11 +456,13 @@ static uint8_t uapp_run_from_spi(uint16_t spi_addr, const char *name, int32_t *o
             return 1u;
         }
     }
-fail:
+fail: {
+    uint8_t err = ucp_last_rx_err;
     uapp_reset_small_arena();
     uapp_init_z80_shell();
-    z80_push_line_P(ucp_last_rx_err == 4u ? PSTR("Arena OOM") : PSTR("VM fail"));
+    z80_push_line_P(err == 4u ? PSTR("Arena OOM") : PSTR("VM fail"));
     return 0u;
+}
 }
 
 /* Shared SD cluster seek+read helper (reused by standalone SD .UAP & UNPK embedded pack).

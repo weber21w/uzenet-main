@@ -65,7 +65,6 @@ copies={
  'firmware/un_compact_crypto.c':'main/un/un_compact_crypto.c',
  'firmware/un_uart0_fast.S':'main/un/un_uart0_fast.S',
  'include/un_uart0_fast.h':'main/un/un_uart0_fast.h',
- '../uzenet-common/lan_terminal.h':'main/un/lan_terminal.h',
  'include/un_uart_handoff.h':'main/un/un_uart_handoff.h',
  'firmware/un_uart_handoff.c':'main/un/un_uart_handoff.c',
  'include/un_uart_path.h':'main/un/un_uart_path.h',
@@ -110,8 +109,6 @@ copies={
  'firmware/un_lan_room.inc':'main/interface/uart/un_lan_room.inc',
  'firmware/un_mux.inc':'main/interface/uart/un_mux.inc',
  'firmware/un_boot6.inc':'main/interface/uart/un_boot6.inc',
- 'firmware/un_lan.inc':'main/interface/uart/un_lan.inc',
- 'firmware/un_lan_page.h':'main/interface/uart/un_lan_page.h',
  'firmware/un_net.inc':'main/interface/uart/un_net.inc',
  'firmware/un_diagnostics.inc':'main/interface/uart/un_diagnostics.inc',
  'firmware/un_fault.inc':'main/interface/uart/un_fault.inc',
@@ -347,7 +344,8 @@ if not c3:
 
 again:''')
     from tcp_failure_overlay import patch_abort,patch_reset
-    tcp_changed=patch_abort(tcp_changed)
+    from tcp_wnd_overlay import patch_tcp_wnd,patch_tcp_wnd_input
+    tcp_changed=patch_tcp_wnd(patch_abort(tcp_changed))
     timer_anchor='tcp_tmr(void)\n{\n'
     assert tcp_changed.count(timer_anchor)==1
     tcp_changed=tcp_changed.replace(timer_anchor,timer_anchor+'''#ifdef CONFIG_UN_UART_PATH_TRACE
@@ -389,7 +387,9 @@ again:''')
 '''+anchor,1)
         anchor='    p = os_malloc(sizeof(struct tcpip_adapter_pbuf));'
         assert source.count(anchor)==1
-        source=source.replace(anchor,'''#ifdef CONFIG_UN_NETWORK_BENCH
+        source=source.replace(anchor,'''    extern int un_rx_eb_release_copy(void) __attribute__((weak));
+    void *un_orig_eb = eb, *un_copy = NULL;
+#ifdef CONFIG_UN_NETWORK_BENCH
     extern int un_network_bench_copy(void) __attribute__((weak));
     extern uint32_t un_network_bench_rx(uint16_t, int) __attribute__((weak));
     extern void un_network_bench_alloc_fail(int) __attribute__((weak));
@@ -407,6 +407,14 @@ again:''')
         memcpy(owned_copy, buffer, len);buffer = owned_copy;eb = NULL;
     }
 #endif
+    if (netif == esp_netif[ESP_IF_WIFI_STA] && eb && un_rx_eb_release_copy && un_rx_eb_release_copy()) {
+        un_copy = os_malloc(len);
+        if (un_copy) {
+            memcpy(un_copy, buffer, len);
+            buffer = un_copy;
+            eb = NULL;
+        }
+    }
 '''+anchor,1)
         anchor='    ethernetif_input(netif, pbuf);'
         assert source.count(anchor)==1
@@ -418,8 +426,10 @@ again:''')
      * Failure still returns the untouched original buffer to the driver. */
     if (owned_copy) esp_wifi_internal_free_rx_buffer(original_eb);
 #endif
+    if (un_copy) esp_wifi_internal_free_rx_buffer(un_orig_eb);
 '''+anchor,1)
         source=source.replace('pbuf_err:\n    os_free(p);','''pbuf_err:
+    if (un_copy) os_free(un_copy);
 #ifdef CONFIG_UN_NETWORK_BENCH
     if (owned_copy) os_free(owned_copy);
 #endif
@@ -503,7 +513,7 @@ again:''')
         tcp_ack(pcb);
 ''',1)
     startup_patch(lwip,'src/core/tcp_in.c',
-                  'esp-idf/components/lwip/lwip/src/core/tcp_in.c',lambda s:patch_tcp_input(patch_tcp_gap_ack(patch_tcp_dupack(s))))
+                  'esp-idf/components/lwip/lwip/src/core/tcp_in.c',lambda s:patch_tcp_wnd_input(patch_tcp_input(patch_tcp_gap_ack(patch_tcp_dupack(s)))))
     def patch_mbedtls_tls(source):
         signature='int mbedtls_ssl_handshake_step(mbedtls_ssl_context *ssl)'
         assert source.count(signature)==1
@@ -606,8 +616,9 @@ extern volatile uint32_t un_mac_switches;
 if not c3:
     from feature_overlay import install
     install(ROOT,sdk,lwip,startup_patch)
-    from user_ota_overlay import patch_user_ota
+    from user_ota_overlay import patch_user_ota, patch_ciupdate_ota
     startup_patch(tree,'components/at/src/at_user_cmd.c','components/at/src/at_user_cmd.c',patch_user_ota)
+    startup_patch(tree,'components/at/src/at_ota_cmd.c','components/at/src/at_ota_cmd.c',patch_ciupdate_ota)
     def patch_wpa_cmake(source):
         a='    CONFIG_WPA3_SAE\n'
         assert source.count(a)==1

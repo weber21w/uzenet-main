@@ -7,40 +7,64 @@
 #include <avr/io.h>
 
 .section .text.sdwrite,"ax",@progbits
-.global SD_Write_Sector
-; r25:r24: existing 23-byte SD structure; r23:r20: logical sector address.
-; Writes 512 bytes from the structure's buffer, with SD command/data CRCs.
-; Returns r25:r24 = 0 success, 1 uninitialized, 2 command rejected,
-; 3 busy timeout, 4 data rejected. One attempt; caller may retry.
-; Preserves r1:r19, X and Y. Clobbers r0, r20:r25, Z and arithmetic flags.
-; Caller sets SD-compatible SPI speed and deselects other SPI devices.
-SD_Write_Sector:
+.global SD_Write_Multi_Block, SD_Write_Multi_Stop
+; Unified CMD25 multi-block SD writer (works for count=1 single-sector writes AND
+; count=2..255 bursts!). Always reads from page-aligned res_sd_sector (0x0E00..0x0FFF)
+; and computes SD CRC16 on every 512 B block.
+; Input: r17 bit 0 = 1 (start CMD25 with LBA in r23:r20, clears r17) or 0 (next block).
+; Preserves r1:r16, r18:r19, X and Y. Clobbers r0, r17, r20:r25, Z and arithmetic flags.
+SD_Write_Multi_Block:
+	sbrs  r17, 0
+	rjmp  sdwrite_next
+	clr   r17
 	rcall sdlib_prep_lba
 	sbrs  r25, 0
 	rjmp  sdlib_ret_fl_01
-sdwrite_command:
-	ldi   r24, 24
+	ldi   r24, 25
 	rcall SD_Command
-	breq  1f
+	breq  sdwrite_blk
 	rjmp  sdlib_ret_fl_02r
-1:
+
+sdwrite_next:
+	ldi   ZL, lo8(res_sd_sector)
+	ldi   ZH, hi8(res_sd_sector)
+	cbi   _SFR_IO_ADDR(PORTD), PD6
+sdwrite_blk:
 	rcall sdlib_wait_spi_with_FF
-	ldi   r24, 0xFE
+	ldi   r24, 0xFC
 	out   _SFR_IO_ADDR(SPDR), r24
 	clr   r24
 	clr   r25
-	movw  r20, ZL
-	subi  r21, 0xFE
 sdwrite_data:
 	ld    r22, Z+
 	rcall sdlib_wait_spi
 	out   _SFR_IO_ADDR(SPDR), r22
 	rcall SD_CRC16_Byte
-	cp    ZL, r20
-	cpc   ZH, r21
-	brcs  sdwrite_data
+	cpi   ZH, hi8(res_sd_sector + 512)
+	brne  sdwrite_data
 	rcall sdlib_wait_spi
 	out   _SFR_IO_ADDR(SPDR), r25
 	rcall sdlib_wait_spi
 	out   _SFR_IO_ADDR(SPDR), r24
-	rjmp  sdwrite_finish
+	rcall sdwrite_finish
+	breq  1f
+SD_Write_Multi_Abort:
+	; Multi-block error: send CMD12 stop-transmission and preserve error code in r24.
+	push  r24
+	ldi   r24, 12
+	rcall SD_Command
+	rcall sdwrite_wait_ready
+	pop   r24
+	rjmp  sdlib_ret_fl_c
+1:
+	ret
+
+; Cleanly close an open CMD25 multi-block write run with 0xFD Stop-Tran token.
+SD_Write_Multi_Stop:
+	cbi   _SFR_IO_ADDR(PORTD), PD6
+	rcall sdlib_wait_spi_with_FF
+	ldi   r24, 0xFD
+	out   _SFR_IO_ADDR(SPDR), r24
+	rcall sdlib_wait_spi
+	rcall sdlib_wait_spi_with_FF
+	rjmp  sdwrite_wait_ready

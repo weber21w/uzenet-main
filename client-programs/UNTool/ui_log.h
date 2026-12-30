@@ -43,5 +43,9 @@ u8* UiProgressWorkspace(void);
  * small functions there can keep the code before the tables under a 512-byte
  * boundary, saving the padding. Use only in code one tool links (ENROLL):
  * in a tool whose tables do not move, it costs the function's size. */
+#ifdef __AVR__
 #define AFTER_M80_TABLES __attribute__((noinline,section(".text.after_m80")))
+#else
+#define AFTER_M80_TABLES __attribute__((noinline))
+#endif
 #endif

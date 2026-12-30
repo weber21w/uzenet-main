@@ -31,7 +31,6 @@ def main():
                         default=Path.home() / 'esp/xtensa-lx106-elf/bin')
     parser.add_argument('--output', type=Path, default=ROOT / 'build/dist/uzebox-pa7')
     parser.add_argument('--report', type=Path, default=ROOT / 'build/package-report.json')
-    parser.add_argument('--lan-terminal',action='store_true',help='Explicit matching flag for an isolated LAN terminal candidate')
     services=parser.add_mutually_exclusive_group()
     services.add_argument('--nano',dest='nano',action='store_true',default=True,help='Shared reduced AT services (default)')
     services.add_argument('--full-at-services',dest='nano',action='store_false',help='Require the full general-purpose AT comparison profile')
@@ -64,10 +63,6 @@ def main():
     config = config_values(tree / 'sdkconfig')
     if args.nano:
         assert args.output.resolve()!=ROOT/'build/dist/uzebox-pa7' and args.report.resolve()!=ROOT/'build/package-report.json', 'Reduced AT packages need separate output paths'
-    lan=config.get('CONFIG_UN_LAN_TERMINAL')=='y'
-    assert lan==args.lan_terminal,'LAN terminal requires an explicit matching candidate package flag'
-    if lan:
-        assert args.output.resolve()!=ROOT/'build/dist/uzebox-pa7' and args.report.resolve()!=ROOT/'build/package-report.json','LAN terminal must not replace approved firmware packages'
     handoff_fix=config.get('CONFIG_UN_UART_HANDOFF_FIX')=='y'
     assert handoff_fix==args.uart_handoff_fix,'Handoff guard requires matching packaging flag'
     assert not handoff_fix or args.uart_path_trace,'Handoff guard must retain the trace for qualification'
@@ -163,11 +158,12 @@ def main():
         [str(nm), str(build / 'esp-at.elf')], text=True).splitlines() if line.split()}
     from nano_profile import validate as validate_services, DISABLED as OMITTED_AT_SERVICES
     validate_services(config,names,args.nano,require_game=not args.radio_baseline)
-    user_ota={'at_setup_cmd_userota','esp_https_ota'}
+    ota_engine='un_user_ota_exec' if config.get('CONFIG_UN_COPROC')=='y' else 'esp_https_ota'
+    user_ota={'at_setup_cmd_userota',ota_engine}
     if config.get('CONFIG_AT_OTA_SUPPORT')=='y':
         assert user_ota<=names, 'OTA-enabled firmware lost the USEROTA engine'
     else:
-        assert not user_ota&names, 'Single-slot firmware still links an unusable OTA engine'
+        assert not ({'at_setup_cmd_userota','esp_https_ota','un_user_ota_exec'}&names), 'Single-slot firmware still links an unusable OTA engine'
     small_alloc=config.get('CONFIG_UN_SMALL_ALLOC')=='y'
     assert small_alloc, 'Both ESP8266 profiles require the checked nothrow allocator'
     assert config.get('CONFIG_COMPILER_CXX_EXCEPTIONS')!='y'
@@ -175,11 +171,7 @@ def main():
         assert config.get('CONFIG_AT_OTA_SUPPORT')!='y'
     assert 'un_small_alloc' in names, 'Nothrow allocator was not linked'
     assert not any(n.startswith(('_Unwind_', '__cxa_throw', '_ZSt15get_new_handler', '_ZSt15set_new_handler')) for n in names), 'ESP8266 profile acquired exception/new-handler runtime'
-    lan_symbols={'un_setup_lan','ul_enabled','ul_active','ul_buffers','ul_task','un_lan_page'}
-    if lan:
-        assert lan_symbols<=names,'LAN terminal enabled but linked components are missing'
-    else:
-        assert not lan_symbols&names,'Disabled LAN terminal still consumes linked code/data'
+    assert not ({'un_setup_lan','ul_enabled','ul_active','ul_buffers','ul_task','un_lan_page'} & names),'Retired :8077 LAN terminal symbols still linked'
     if handoff_fix:
         assert {'__wrap_at_transparent_transmit_preprocess','un_uart_handoff_send','un_uart_handoff_stats'}<=names,'Linked handoff guard incomplete'
     if uart_trace:
@@ -248,12 +240,11 @@ def main():
         assert not voice_symbols & names, 'Disabled voice core still consumes linked code/data'
     installed = {p: tree/'main/un'/p.name for folder in ('include','src')
                  for p in (ROOT/folder).glob('*') if p.is_file() and p.name not in prototypes}
-    installed.update({ROOT/'firmware'/name: tree/'main/interface/uart'/name for name in ('un_esp.inc','un_coproc.inc','un_sys_ctl.inc','un_lan_room.inc','un_lan.inc','un_lan_page.h','un_net.inc','un_boot.inc','un_boot_browser.inc','un_boot6.inc','un_rx_filter.inc','un_network_bench.inc','un_beacon_trace.inc','un_link_liveness.inc','un_saved_link.inc','un_tls_session.inc','un_crash.inc')})
+    installed.update({ROOT/'firmware'/name: tree/'main/interface/uart'/name for name in ('un_esp.inc','un_coproc.inc','un_sys_ctl.inc','un_lan_room.inc','un_net.inc','un_boot.inc','un_boot_browser.inc','un_boot6.inc','un_rx_filter.inc','un_network_bench.inc','un_beacon_trace.inc','un_link_liveness.inc','un_saved_link.inc','un_tls_session.inc','un_crash.inc')})
     installed[ROOT/'firmware/un_uart_handoff.c']=tree/'main/un/un_uart_handoff.c'
     installed[ROOT/'firmware/un_uart_path_trace.c']=tree/'main/un/un_uart_path_trace.c'
     installed[ROOT/'firmware/un_radio_generator.c']=tree/'main/un/un_radio_generator.c'
     installed[ROOT/'firmware/un_compact_crypto.c']=tree/'main/un/un_compact_crypto.c'
-    installed[ROOT.parent/'uzenet-common/lan_terminal.h']=tree/'main/un/lan_terminal.h'
     installed[ROOT/'firmware/un_esp.h'] = tree/'main/include/un_esp.h'
     for source, destination in installed.items():
         if not destination.exists() or source.read_bytes() != destination.read_bytes():
@@ -291,9 +282,6 @@ def main():
                   reduced_at_services=args.nano,
                   omitted_at_services=list(OMITTED_AT_SERVICES) if args.nano else [],
                   sdkconfig_sha256=sha(tree / 'sdkconfig'),
-                  lan_terminal_enabled=config.get('CONFIG_UN_LAN_TERMINAL')=='y',
-                  lan_terminal_page_gzip=True if config.get('CONFIG_UN_LAN_TERMINAL')=='y' else False,
-                  lan_terminal_page_bytes=(ROOT/'web/lan-terminal.html').stat().st_size if config.get('CONFIG_UN_LAN_TERMINAL')=='y' else 0,
                   mac_benchmark_enabled=bench,
                   mac_backend='paired-reference-wire' if bench else 'heap-free-sha256',
                   experimental_boot_grants=config.get('CONFIG_UN_BOOT_STREAM')=='y',

@@ -13,6 +13,7 @@
 .section .text
 
 .global main
+.global bl6_reenter
 .global Res_Prog_Uze_Nw
 .global Prog_Uze_Boot_Game
 .global Thin_Error_Flash
@@ -21,6 +22,12 @@
 .global bl6_read_ee_flags
 .global bl6_set_baud
 .global thin_vsync_joy
+.global spiram_open_wr
+.global spiram_open_rd
+.global spiram_xfer
+.global spiram_xfer_0
+.global spiram_end
+.global prog_draw_bar
 
 main:
 	rcall thin_disp_reset
@@ -29,10 +36,20 @@ main:
 	brtc  1f
 	rjmp  main_bootld_req_bypass
 1:
+	tst   r16                       ; Non-zero from bl6_reenter (OP_RECONNECT / watchdog)
+	brne  main_enter_loader
 	; 45-frame button/key check (~0.75 s); mask out bits 12..15 (SNES mouse signature)
 	ldi   r16,     45
-	rcall thin_wait_input
+2:
+	rcall thin_vsync_joy
+	sbrc  r25,     7
+	andi  r25,     0x03             ; Mouse: only L/R buttons (ignore sig + DPI bits)
+	andi  r25,     0x0F
+	or    r24,     r25
+	or    r24,     r21
 	brne  main_enter_loader
+	dec   r16
+	brne  2b
 
 	; Guard blank flash (0x00 or 0xFF)
 	clr   ZL
@@ -50,51 +67,51 @@ main:
 
 main_enter_loader:
 #if BL_UART == 0
-	; Universal ~16.7 ms PD1 (TXD0) UART BREAK soft-reset (>= 3 ms):
+	; Universal ~33.3 ms (2-frame) PD1 (TXD0) UART BREAK soft-reset (>= 3 ms):
 	; exits Coprocessor / PA7 / passthrough / stale BL6 -> 9600 baud idle
 	; while preserving Wi-Fi, saved TLS session, and DRAM boot/return handoffs.
-	sts   _SFR_MEM_ADDR(BL_UCSRB), r1
+	; (BL_UCSRB is already 0 from io_table via Initialize/bl6_reenter.)
 	cbi   _SFR_IO_ADDR(PORTD), PD1
+	rcall WaitVsync_One
 	rcall WaitVsync_One
 	sbi   _SFR_IO_ADDR(PORTD), PD1
 	ldi   r24,     (1 << BL_RXEN) | (1 << BL_TXEN)
 	sts   _SFR_MEM_ADDR(BL_UCSRB), r24
 #endif
-	; UART0 is configured @ 9600 baud 8N1 by io_table.
-	; Probe ESP8266 @ 9600 baud: 60 attempts x 4 frames (~4.0 s max for cold ESP boot; <1 frame if ready)
+	; UART0 is configured @ 9600 baud 8N1.
+	; Probe ESP8266 @ 9600 baud: 90 attempts x 4 frames (~6.0 s max for cold ESP boot; <1 frame if ready)
 	; TX: 1B 'B' 'L' '6'   RX: 1B 'U' 'N' <baud_cfg 0..20>
-	ldi   r16,     60
+	ldi   r16,     90
 probe_attempt:
 	ldi   ZL,      lo8(str_probe_tx)
 	ldi   ZH,      hi8(str_probe_tx)
-	ldi   r18,     4
 1:
 	lpm   r24,     Z+
 	rcall bl6_uart_tx
-	dec   r18
+	cpi   ZL,      lo8(str_probe_tx + 4)
 	brne  1b
 
-	ldi   ZL,      lo8(str_probe_rx)
+	ldi   r19,     lo8(str_probe_rx)
 	cbi   _SFR_IO_ADDR(GPIOR0), 6
 	ldi   r18,     4
 probe_rx_wait:
-	push  ZL
 	rcall bl6_uart_rx_try           ; Lock-free read from HSYNC-polled 128 B rx_ring
-	pop   ZL
-	ldi   ZH,      hi8(str_probe_rx)
 	brcc  probe_chk_vsync
 
-	cpi   ZL,      lo8(str_probe_rx + 3)
+	cpi   r19,     lo8(str_probe_rx + 3)
 	breq  probe_got_baud
-	lpm   r25,     Z+
+	mov   ZL,      r19
+	ldi   ZH,      hi8(str_probe_rx)
+	lpm   r25,     Z
+	inc   r19
 	cp    r24,     r25
 	breq  probe_rx_wait
 
 probe_mismatch:
-	ldi   ZL,      lo8(str_probe_rx)
+	ldi   r19,     lo8(str_probe_rx)
 	cpi   r24,     0x1B
 	brne  probe_rx_wait
-	inc   ZL
+	inc   r19
 	rjmp  probe_rx_wait
 
 probe_got_baud:
@@ -137,10 +154,10 @@ probe_chk_vsync:
 	; ------------------------------------------------------------------
 	; Offline Fallback: strictly locate and flash UN_TOOL.UZE from SD root
 	; ------------------------------------------------------------------
-	clr   r16                       ; err offset 0 = "NO SD" (callee-saved across FAT calls!)
+	ldi   r16,     0x07             ; RGB332 Red = NO SD (callee-saved across FAT calls!)
 	rcall Res_FAT_Init
 	brne  offline_err_jmp
-	ldi   r16,     6                ; err offset 6 = "NO UN_TOOL.UZE"
+	ldi   r16,     0x3F             ; RGB332 Yellow = NO UN_TOOL.UZE
 	rcall Res_sd_struct_r25_r24
 	rcall FAT_Select_Root
 
@@ -160,13 +177,12 @@ offline_entry_loop:
 	movw  XL,      YL
 	ldi   ZL,      lo8(str_untool_83)
 	ldi   ZH,      hi8(str_untool_83)
-	ldi   r18,     11
 1:
 	ld    r24,     X+
 	lpm   r25,     Z+
 	cp    r24,     r25
 	brne  offline_next_entry
-	dec   r18
+	cpi   ZL,      lo8(str_untool_83 + 11)
 	brne  1b
 
 	rcall Res_sd_struct_r25_r24
@@ -191,10 +207,9 @@ offline_err_jmp:
 ; ------------------------------------------------------------------
 main_bootld_req_bypass:
 	ldi   r24,     4                ; bit 2: check SPI RAM custom bar mailbox (0x1FF00)
-	sts   ui_ctrl + 4, r24
+	std   Z + 36,  r24              ; Z = pal_fg from thin_disp_reset -> ui_ctrl + 4
 	rcall Res_FAT_Init
-	breq  Res_Prog_Uze_Nw
-	rjmp  Thin_Error_Flash
+	brne  Thin_Error_Flash
 
 Res_Prog_Uze_Nw:
 	rcall Res_FAT_Read_Sector
@@ -213,7 +228,7 @@ Res_Prog_Uze_Nw:
 	inc   r25
 	mov   r12,     r25
 
-	; Default bar geometry: row 11, col 3, 32 cells (64 half-steps), no anim/hold
+	; Default bar geometry: row 11, col 3, 32 cells (64 half-steps)
 	ldi   ZL,      lo8(ui_ctrl)
 	ldi   ZH,      hi8(ui_ctrl)
 	ldi   r24,     11
@@ -222,23 +237,32 @@ Res_Prog_Uze_Nw:
 	std   Z + 9,   r24
 	ldi   r24,     32
 	std   Z + 10,  r24
-	std   Z + 11,  r1               ; bar_flags = 0 (half-step)
-	std   Z + 12,  r1               ; hold_frames = 0 (instant boot)
 
-	; If ESP8266 did not pre-render the flashing modal (ui_ctrl[4] bit 1 == 0),
-	; initialize a clean black screen + progress bar glyphs 112/113/114 in ram_font.
-	; If Bootld_Request set bit 2, also check the SPI RAM custom bar mailbox @ 0x1FF00.
+	; Default to the fast 8-line blank progress bar (ui_ctrl[4] = 1 -> GPIOR0.7 = 1,
+	; ~97% CPU free for ~2.5-3x faster SD flashing), unless bit 1 marks a pre-rendered
+	; 38x24 VRAM screen. When Bootld_Request set bit 2, check the SPI RAM 'B','S'
+	; custom loader mailbox @ 0x1FF00; if present, prog_check_spiram_bar restores full
+	; 38x24 custom graphics (ui_ctrl[4] = 0).
 	ldd   r17,     Z + 4
-	std   Z + 4,   r1
-	sbrs  r17,     1
-	rcall prog_init_standalone
+	ldi   r24,     1
+	sbrc  r17,     1
+	clr   r24
+	std   Z + 4,   r24              ; video_flags = BL6_VFLAG_BLANK_PROG (or 0 if bit 1)
 	sbrc  r17,     2
 	rcall prog_check_spiram_bar
 
 	clr   r16
-	rcall prog_draw_bar
-	sbrc  r17,     2                ; Bootld_Request only: optional 4.25s safety delay
-	rcall prog_maybe_safe_delay
+	rcall prog_draw_bar             ; Sets ui_ctrl[5] = 0 (or initial VRAM bar)
+	sbrs  r17,     2                ; Bootld_Request only: optional 4.25s safety delay
+	rjmp  prog_uze_loop
+	rcall bl6_read_ee_flags
+	sbrs  r24,     0
+	rjmp  prog_uze_loop
+	ldi   r18,     255
+1:
+	rcall WaitVsync_One
+	dec   r18
+	brne  1b
 #if BL_BAR_MATCH
 	ldi   r17,     3                ; Sticky cell status: bit 1 stays 1 only if all sectors matched
 #endif
@@ -259,12 +283,6 @@ prog_uze_loop:
 	cp    r16,     r12
 	brne  prog_uze_loop
 
-	; Optional skippable post-flash hold (ui_ctrl[12] = hold_frames from 'B','S' mailbox)
-	lds   r16,     ui_ctrl + 12
-	tst   r16
-	breq  Prog_Uze_Boot_Game
-	rcall thin_wait_input
-
 Prog_Uze_Boot_Game:
 	cli
 	ldi   r24,     (1 << IVCE)
@@ -274,51 +292,29 @@ Prog_Uze_Boot_Game:
 	sts   _SFR_MEM_ADDR(TCCR2A), r1
 	jmp   0x0000
 
+; ------------------------------------------------------------------
+; Compact Color-Coded Error Screen (when ESP8266 unreachable / SD fault)
+;   r16 = RGB332 error bar color:
+;     0x07 (Red)     = NO SD
+;     0x3F (Yellow)  = NO UN_TOOL.UZE
+;     0xC7 (Magenta) = FLASH ERR
+; ------------------------------------------------------------------
 Thin_Error_Flash:
-	ldi   r16,     21               ; err offset 21 = "ERR"
-
-	; ------------------------------------------------------------------
-	; Compact Flash-font Error Screen (r16 = byte offset in str_err_table)
-	; ------------------------------------------------------------------
+	ldi   r16,     0xC7             ; RGB332 Magenta = Flash error
 Thin_Show_Error:
-	rcall thin_disp_clear
-
-	; Unpack tiny 11-glyph offline mini-font into ram_font (0x0100..0x04FF)
-	ldi   ZL,      lo8(offline_mini_font)
-	ldi   ZH,      hi8(offline_mini_font)
-	ldi   r18,     11
-0:
-	lpm   XL,      Z+               ; glyph index (0..94)
-	ldi   XH,      hi8(ram_font)
-	ldi   r19,     7
-1:
-	lpm   r24,     Z+
-	st    X,       r24
-	subi  XL,      lo8(-128)
-	sbci  XH,      hi8(-128)        ; +128 bytes -> next row of ram_font
-	dec   r19
-	brne  1b
-	dec   r18
-	brne  0b
-
-	ldi   XL,      lo8(vram + 11 * 38 + 12)
-	ldi   XH,      hi8(vram + 11 * 38 + 12)
-	ldi   ZL,      lo8(str_err_table)
-	ldi   ZH,      hi8(str_err_table)
-	add   ZL,      r16
-	adc   ZH,      r1
-2:
-	lpm   r24,     Z+
-	tst   r24
-	breq  4f
-	subi  r24,     32
-	st    X+,      r24
-	rjmp  2b
+	rcall thin_disp_reset           ; Returns Z = pal_fg (0x0950), r24 = 0xFF
+	std   Z + 2,   r16              ; pal_fg[2] = error color
+	std   Z + 37,  r24              ; ui_ctrl[5] = 255 (full-width error bar)
+	ldi   r24,     1
+	std   Z + 36,  r24              ; ui_ctrl[4] = BL6_VFLAG_BLANK_PROG
 4:
 	rcall thin_vsync_joy
-	sbrs  r24,     3
+	sbrs  r24,     3                ; Wait for START button to retry
 	rjmp  4b
-	rjmp  main_enter_loader
+bl6_reenter:
+	out   _SFR_IO_ADDR(SREG), r1    ; cli + T=0 (r1 is always 0)
+	ldi   r16,     1                ; Skip 45-frame wait & Auto-Boot
+	rjmp  Initialize_entry          ; Resets SP, PA7, 9600 baud, SRAM, sei!
 
 ; Reset display to text mode, hidden icon/highlight/cursor, white-on-black pal[0]
 ; Returns Z = pal_fg (0x0950).
@@ -329,186 +325,124 @@ thin_disp_reset:
 	std   Z + 32,  r24              ; ui_ctrl + 0: icon_y = 200 (hidden)
 	std   Z + 34,  r24              ; ui_ctrl + 2: hl_line = 200 (hidden)
 	std   Z + 39,  r24              ; ui_ctrl + 7: cur_y = 200 (hidden)
-	std   Z + 36,  r1               ; ui_ctrl + 4: video_flags = 0 (text mode)
+	ldi   r24,     0x38
+	std   Z + 2,   r24              ; pal_fg[2] = default green progress bar fill
 	ldi   r24,     0xFF
 	st    Z,       r24              ; pal_fg[0] = white
 	ret
 
-; Reset display + clear ram_font, vram, linecol, and black background.
-; Preserves r12, r16, r17, r1 (=0).
-thin_disp_clear:
-	rcall thin_disp_reset
-	std   Z + 16,  r1               ; pal_bg[0] = black
-	ldi   XL,      lo8(ram_font)
-	ldi   XH,      hi8(ram_font)
-	ldi   r24,     lo8(1024 + VRAM_SIZE + 192)
-	ldi   r25,     hi8(1024 + VRAM_SIZE + 192)
-	rjmp  ClearRAM                  ; Zero ram_font + vram + linecol
-
-; Standalone black-screen progress bar init (offline fallback / Bootld_Request)
-; Preserves r12 and r1 (=0).
-prog_init_standalone:
-	rcall thin_disp_clear
-#if BL_BAR_MATCH
-	; Build 6x8 bar glyphs 111 (MATCH), 112 (FILL), 113 (EMPTY), 114 (HALF) on rows 1..6
-	ldi   XL,      lo8(ram_font + 128 + 111)
-	ldi   XH,      hi8(ram_font + 128 + 111)
-	ldi   r18,     6
-	ldi   r23,     0xFC
-1:
-	mov   r22,     r23              ; Rows 1 & 6: top/bottom rail for all 4 glyphs
-	mov   r24,     r23
-	mov   r25,     r23
-	cpi   r18,     6
-	breq  2f
-	cpi   r18,     1
-	breq  2f
-	ldi   r22,     0xA8             ; Glyph 111 (MATCH): every-other-pixel stripes inside rails
-	clr   r25                       ; Glyph 113 (EMPTY): hollow middle = 0x00
-	ldi   r24,     0xE0             ; Glyph 114 (HALF): left 3px
-2:
-	st    X+,      r22              ; 111 MATCH
-	st    X+,      r23              ; 112 FILL (always 0xFC)
-	st    X+,      r25              ; 113 EMPTY
-	st    X,       r24              ; 114 HALF
-	subi  XL,      lo8(-(128 - 3))
-	sbci  XH,      hi8(-(128 - 3))
-	dec   r18
-	brne  1b
-	ret
-#else
-	; Build 6x8 bar glyphs 112 (FILL), 113 (EMPTY), 114 (HALF) on rows 1..6
-	ldi   XL,      lo8(ram_font + 128 + 112)
-	ldi   XH,      hi8(ram_font + 128 + 112)
-	ldi   r18,     6
-1:
-	ldi   r24,     0xFC             ; Glyph 112 (FILL): 6px solid on rows 1..6
-	st    X+,      r24
-	ldi   r25,     0xFC             ; Rows 1 & 6: top/bottom rail for all 3 glyphs
-	cpi   r18,     6
-	breq  2f
-	cpi   r18,     1
-	breq  2f
-	clr   r25                       ; Glyph 113 (EMPTY) middle rows = 0x00
-	ldi   r24,     0xE0             ; Glyph 114 (HALF) middle rows = left 3px
-2:
-	st    X+,      r25
-	st    X,       r24
-	subi  XL,      lo8(-(128 - 2))
-	sbci  XH,      hi8(-(128 - 2))
-	dec   r18
-	brne  1b
-	ret
-#endif
-
 ; Check 128 KiB SPI RAM 'B','S' custom loading screen mailbox @ 0x1FF00 (uzenet_bar.h).
 ; Header @ 0x1FF00 (5 B): 'B','S', bar_row(0..23), bar_col(0..37), bar_cells(1..38).
-; Payload @ 0x1F400 (2560 B): direct image of AVR SRAM 0x0100..0x0AFF
-;   (ram_font[1024] + vram[912] + linecol[192] + pal_fg[16] + pal_bg[16] + ui_ctrl[16] + pad[128] + icon_buf[256]).
-; Preserves r12 and r1 (=0). Safe when no SPI RAM is present (MISO != 'B').
+; Payload @ 0x1F400 (2560 B): direct image of AVR SRAM 0x0100..0x0AFF.
+; Preserves r12, r17 and r1 (=0). Safe when no SPI RAM is present (MISO != 'B').
 prog_check_spiram_bar:
-	sbi   _SFR_IO_ADDR(PORTD), PD6  ; Deselect SD card
-	sbi   _SFR_IO_ADDR(PORTA), PA4
-	sbi   _SFR_IO_ADDR(DDRA),  PA4
-	; Ensure SPI RAM is in sequential mode (WRMR 0x01, 0x40)
-	cbi   _SFR_IO_ADDR(PORTA), PA4
-	ldi   r24,     0x01
-	rcall spiram_xfer
-	ldi   r24,     0x40
-	rcall spiram_xfer
-	; Begin READ @ 0x1FF00
-	ldi   r25,     0xFF
-	rcall spiram_read_addr
-	rcall spiram_xfer
+	ldi   r24,     1
+	mov   r13,     r24              ; Bank 1 (0x1xxxx)
+	mov   r10,     r1
+	ser   r24
+	mov   r11,     r24              ; 0x1FF00
+	rcall spiram_open_rd
+	rcall spiram_xfer_0
 	cpi   r24,     'B'
-	brne  spiram_bar_end
-	rcall spiram_xfer
+	brne  spiram_end
+	rcall spiram_xfer_0
 	cpi   r24,     'S'
-	brne  spiram_bar_end
-	; Validate bar_row (<24), bar_col (<38), bar_cells (1..38, col+cells<=38)
-	rcall spiram_xfer
-	cpi   r24,     24
-	brsh  spiram_bar_end
-	mov   r19,     r24              ; r19 = bar_row
-	rcall spiram_xfer
-	mov   r20,     r24              ; r20 = bar_col
-	rcall spiram_xfer
-	tst   r24
-	breq  spiram_bar_end
-	mov   r21,     r24              ; r21 = bar_cells
+	brne  spiram_end
+	rcall spiram_xfer_0
+	mov   r19,     r24              ; bar_row
+	rcall spiram_xfer_0
+	mov   r20,     r24              ; bar_col
+	rcall spiram_xfer_0
+	mov   r21,     r24              ; bar_cells
+	cpi   r19,     24
+	brsh  spiram_end
+	dec   r24                       ; 0 -> 0xFF (fails carry or >= 38)
 	add   r24,     r20
-	brcs  spiram_bar_end
-	cpi   r24,     39
-	brsh  spiram_bar_end
+	brcs  spiram_end
+	cpi   r24,     38
+	brsh  spiram_end
 	; Stream 2,560 B from SPI RAM 0x1F400 -> AVR SRAM 0x0100..0x0AFF
-	ldi   r25,     0xF4
-	rcall spiram_read_addr
+	ldi   r24,     0xF4
+	mov   r11,     r24
+	ldi   r24,     0x03
+	rcall spiram_cmd
 	ldi   XL,      lo8(ram_font)
 	ldi   XH,      hi8(ram_font)
-1:
-	rcall spiram_xfer
+2:
+	rcall spiram_xfer_0
 	st    X+,      r24
 	cpi   XH,      hi8(icon_buf + 256)
-	brne  1b
+	brne  2b
 	; Enforce validated bar geometry + safe text-mode/cursor ui_ctrl invariants
-	ldi   ZL,      lo8(ui_ctrl)
-	ldi   ZH,      hi8(ui_ctrl)
+	; (Z is already ui_ctrl from Res_Prog_Uze_Nw; spiram_* preserves Z!)
 	std   Z + 4,   r1               ; video_flags = 0 (text mode)
 	ldi   r24,     200
 	std   Z + 7,   r24              ; cur_y = 200 (cursor hidden)
 	std   Z + 8,   r19              ; bar_row
 	std   Z + 9,   r20              ; bar_col
 	std   Z + 10,  r21              ; bar_cells
-	; Consume one-shot 'B','S' marker -> 0,0 at 0x1FF00
+	; Consume one-shot 'B','S' marker -> 0 at 0x1FF00
+	ser   r24
+	mov   r11,     r24
 	ldi   r24,     0x02
-	ldi   r25,     0xFF
-	rcall spiram_start_addr
+	rcall spiram_cmd
 	rcall spiram_xfer_0
-	rcall spiram_xfer_0
-spiram_bar_end:
+spiram_end:
 	sbi   _SFR_IO_ADDR(PORTA), PA4
+	out   _SFR_IO_ADDR(SPCR), r14   ; Restore prior SD SPCR
 	ret
 
-spiram_read_addr:
+; Open 14.3 MHz SPI RAM sequential session at 24-bit address r13:r11:r10.
+; Saves prior SPCR in r14 (preserving SD SPR0 CRC mode) and deselects SD CS (PD6).
+; Preserves r10..r13, r16, r17, X, Y, Z.
+spiram_open_wr:
+	ldi   r24,     0x02
+	rjmp  spiram_open
+spiram_open_rd:
 	ldi   r24,     0x03
-spiram_start_addr:
+spiram_open:
+	sbi   _SFR_IO_ADDR(PORTD), PD6  ; Ensure SD card is deselected
+	in    r14,     _SFR_IO_ADDR(SPCR) ; Save SD SPCR (including SPR0 CRC flag)
+	mov   r15,     r24              ; Save command (0x02 WRITE or 0x03 READ)
+	ldi   r24,     (1 << MSTR) | (1 << SPE)
+	out   _SFR_IO_ADDR(SPCR), r24   ; 14.3 MHz SPI master
+	ldi   r24,     (1 << SPI2X)     ; Note: (1 << SPI2X) == 0x01 == WRMR opcode!
+	out   _SFR_IO_ADDR(SPSR), r24
+	cbi   _SFR_IO_ADDR(PORTA), PA4
+	rcall spiram_xfer               ; WRMR (0x01)
+	ldi   r24,     0x40             ; Sequential mode
+	rcall spiram_xfer
+	mov   r24,     r15
+spiram_cmd:
 	sbi   _SFR_IO_ADDR(PORTA), PA4
 	cbi   _SFR_IO_ADDR(PORTA), PA4
-	rcall spiram_xfer               ; cmd (0x03 READ or 0x02 WRITE)
-	ldi   r24,     0x01
+	rcall spiram_xfer               ; cmd (0x02 or 0x03)
+	mov   r24,     r13              ; addr[23:16]
 	rcall spiram_xfer
-	mov   r24,     r25              ; mid address byte (0xFF or 0xF4)
+	mov   r24,     r11              ; addr[15:8]
 	rcall spiram_xfer
+	mov   r24,     r10              ; addr[7:0]
+	rjmp  spiram_xfer
 spiram_xfer_0:
 	clr   r24
 spiram_xfer:
 	out   _SFR_IO_ADDR(SPDR), r24
-1:
-	in    r24,     _SFR_IO_ADDR(SPSR)
-	sbrs  r24,     SPIF
-	rjmp  1b
+	rcall sdlib_wait_spi
 	in    r24,     _SFR_IO_ADDR(SPDR)
 	ret
 
-; Paint progress bar at vram[bar_row * 38 + bar_col] (1..38 cells, 2x smooth half-steps
-; or optional 4-frame animated leading tip glyphs 115..118). Preserves r12, r16, r1 (=0).
+; Paint progress bar: updates ui_ctrl[5] (0..255 px) in 8-line blank progress mode,
+; or paints vram[bar_row * 38 + bar_col] (1..38 cells, 2x smooth half-steps / animated tip)
+; when a 'B','S' SPI RAM custom loading screen is active. Preserves r12, r16, r1 (=0).
 prog_draw_bar:
 	ldi   ZL,      lo8(ui_ctrl)
 	ldi   ZH,      hi8(ui_ctrl)
 	ldd   r19,     Z + 10           ; bar_cells (1..38)
-	ldd   r24,     Z + 8            ; bar_row (0..23)
-	ldi   r18,     38
-	mul   r24,     r18
-	ldi   XL,      lo8(vram)
-	ldi   XH,      hi8(vram)
-	add   XL,      r0
-	adc   XH,      r1
-	clr   r1
-	ldd   r24,     Z + 9            ; bar_col (0..37)
-	add   XL,      r24
-	adc   XH,      r1
 	mov   r18,     r19
 	lsl   r18                       ; half_steps_max = bar_cells * 2 (2..76)
+	ldd   r23,     Z + 4            ; video_flags (bit 0 = BL6_VFLAG_BLANK_PROG)
+	sbrc  r23,     0
+	ldi   r18,     255              ; 8-line blank bar: 0..255 px (fills 100% of 128-step bar)
 	mul   r16,     r18
 	movw  r24,     r0
 	clr   r1
@@ -518,67 +452,34 @@ prog_draw_bar:
 	sub   r24,     r12
 	sbc   r25,     r1
 	brcc  1b
-	ldd   r25,     Z + 11           ; bar_flags (bit 0 = animated tip 115..118)
-	sbrs  r25,     0
-	rjmp  2f
-	cp    r16,     r12
-	brsh  2f
-	ori   r18,     1                ; Keep animated tip visible at head while r16 < r12
+	sbrs  r23,     0
+	rjmp  prog_draw_vram_bar
+	std   Z + 5,   r18              ; ui_ctrl[5] = progress_px (0..255)
+	ret
+prog_draw_vram_bar:
+	ldd   r24,     Z + 8            ; bar_row (0..23)
+	ldi   r25,     38
+	mul   r24,     r25
+	movw  XL,      r0
+	subi  XH,      -5               ; vram fixed at 0x0500 (verified by check_thin_layout.py)
+	clr   r1
+	ldd   r24,     Z + 9            ; bar_col (0..37)
+	add   XL,      r24
+	adc   XH,      r1
 2:
-#if BL_BAR_MATCH
-	clr   r20                       ; r20 = 1 if any cell just transitioned to completed
-20:
-#endif
 	ldi   r24,     113              ; BL6_GLYPH_PROG_EMPTY
-	cpi   r18,     2
-	brlo  3f
-	subi  r18,     2
-#if BL_BAR_MATCH
-	ld    r24,     X                ; Preserve already-completed cells (111 MATCH / 112 FILL)
-	cpi   r24,     113
-	brlo  4f
-	ldi   r20,     1
-	ldi   r24,     112              ; BL6_GLYPH_PROG_FILL (written)
-	sbrc  r17,     1
-	ldi   r24,     111              ; BL6_GLYPH_PROG_MATCH (all sectors in cell matched)
-#else
-	ldi   r24,     112              ; BL6_GLYPH_PROG_FILL
-#endif
-	rjmp  4f
-3:
-	tst   r18
-	breq  4f
+	cpi   r18,     1
+	brcs  4f
 	ldi   r24,     114              ; BL6_GLYPH_PROG_HALF
-	sbrs  r25,     0
-	rjmp  5f
-	mov   r24,     r16
-	andi  r24,     3
-	subi  r24,     lo8(-115)        ; Animated tip glyphs 115..118
-5:
-	clr   r18
+	breq  3f
+	ldi   r24,     112              ; BL6_GLYPH_PROG_FILL
+	dec   r18
+3:
+	dec   r18
 4:
 	st    X+,      r24
 	dec   r19
-#if BL_BAR_MATCH
-	brne  20b
-	sbrc  r20,     0
-	ldi   r17,     3                ; Reset sticky accumulator for the next cell
-#else
 	brne  2b
-#endif
-	ret
-
-; Wait up to r16 frames for any joypad button or keyboard key.
-; Returns Z=0 (brne) if input pressed, Z=1 (breq) if r16 frames elapsed cleanly.
-thin_wait_input:
-	rcall thin_vsync_joy
-	andi  r25,     0x0F
-	or    r24,     r25
-	or    r24,     r21
-	brne  1f
-	dec   r16
-	brne  thin_wait_input
-1:
 	ret
 
 thin_vsync_joy:
@@ -592,21 +493,9 @@ bl6_uart_tx:
 	ret
 
 bl6_uart_tx_flush:
-	lds   r25,     _SFR_MEM_ADDR(BL_UCSRA)
-	sbrs  r25,     BL_UDRE
+	lds   r0,      _SFR_MEM_ADDR(BL_UCSRA)
+	sbrs  r0,      BL_UDRE
 	rjmp  bl6_uart_tx_flush
-	ret
-
-; Optional BL5 4.25s runaway-reflash delay on Bootld_Request (EEPROM[0x17] bit 0, default OFF).
-prog_maybe_safe_delay:
-	rcall bl6_read_ee_flags
-	sbrs  r24,     0
-	ret
-	ldi   r18,     255
-1:
-	rcall WaitVsync_One
-	dec   r18
-	brne  1b
 	ret
 
 ; Read BL6 option flags from EEPROM[0x17] (magic high nibble 0xA0; returns 0 if blank/unset).
@@ -614,8 +503,7 @@ prog_maybe_safe_delay:
 ; Clobbers: r24, r25
 bl6_read_ee_flags:
 	ldi   r24,     0x17
-	clr   r25
-	rcall ReadEeprom
+	rcall ReadEeprom_0
 	subi  r24,     0xA0
 	cpi   r24,     0x10
 	brlo  1f
@@ -634,21 +522,4 @@ str_untool_83:
 .balign 2
 str_probe_rx:
 	.byte 0x1B, 'U', 'N'
-str_err_table:
-	.asciz "NO SD"          ; offset 0 (6 bytes)
-	.asciz "NO UN_TOOL.UZE" ; offset 6 (15 bytes)
-	.asciz "ERR"            ; offset 21 (4 bytes)
-; 11 glyphs x 8 bytes ([glyph_idx, 7 rows]) for offline fallback error text
-offline_mini_font:
-	.byte '.' - 32, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x60
-	.byte 'D' - 32, 0xF0, 0x88, 0x88, 0x88, 0x88, 0x88, 0xF0
-	.byte 'E' - 32, 0xF8, 0x80, 0x80, 0xF0, 0x80, 0x80, 0xF8
-	.byte 'L' - 32, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0xF8
-	.byte 'N' - 32, 0x88, 0xC8, 0xE8, 0xB8, 0x98, 0x88, 0x88
-	.byte 'O' - 32, 0x70, 0x88, 0x88, 0x88, 0x88, 0x88, 0x70
-	.byte 'R' - 32, 0xF0, 0x88, 0x88, 0xF0, 0xE0, 0xB0, 0x98
-	.byte 'S' - 32, 0x70, 0x88, 0xC0, 0x70, 0x18, 0x88, 0x70
-	.byte 'T' - 32, 0xF8, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20
-	.byte 'U' - 32, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x70
-	.byte '_' - 32, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF8
 	.balign 2

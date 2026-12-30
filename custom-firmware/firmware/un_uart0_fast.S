@@ -41,6 +41,7 @@
 
     /* Public ESP8266 hardware MMIO register addresses */
     .equ DPORT_NMI_GATE,     0x3ff00000
+    .equ WDEV_COUNT_REG,     0x3ff20c00
     .equ WDEV_INT_ENA_REG,   0x3ff20c18
     .equ WDEV_NMI_MASK_VAL,  0x08000000
 
@@ -49,10 +50,10 @@
     .equ UART_RX_ERR_MASK,   0x11d      /* RXFIFO_FULL|PARITY|FRM|OVF|TOUT */
     .equ UART_TX_EMPTY_BIT,  0x02
 
-    .equ RX_RING_SIZE,       2048
-    .equ RX_RING_MASK,       0x7ff
-    .equ TX_RING_SIZE,       2048
-    .equ TX_RING_MASK,       0x7ff
+    .equ RX_RING_SIZE,       1024
+    .equ RX_RING_MASK,       0x3ff
+    .equ TX_RING_SIZE,       512
+    .equ TX_RING_MASK,       0x1ff
     .equ GET_LEN_CAP,        512
     .equ RX_THRESH_FAST,     32
     .equ RX_TOUT_FAST,       4
@@ -112,13 +113,15 @@ un_uart0_fast_stats:
  *   +0x5C (92)  uart_real_fn     (fn ptr from _xt_isr_attach IRQ 5)
  *   +0x60 (96)  uart_real_arg    (arg ptr from _xt_isr_attach IRQ 5)
  *   +0x64 (100) custom_owned     (u32, 1 when BL6/Coproc/PA7/LAN owns UART0)
+ *   +0x68 (104) last_rx_us       (u32, WDEV_COUNT_REG 1 MHz us of last RX byte)
+ *   +0x6C (108) wake_task        (TaskHandle_t, direct ISR notify when custom_owned)
  * ---------------------------------------------------------------------------- */
     .section .bss.un_uart0_fast_state,"aw",@nobits
     .align 4
     .global un_uart0_fast_state
     .type un_uart0_fast_state, @object
 un_uart0_fast_state:
-    .space 104
+    .space 112
     .size un_uart0_fast_state, . - un_uart0_fast_state
 
     .section .bss.un_uart0_rx_ring,"aw",@nobits
@@ -190,6 +193,12 @@ un_drain_uart0_fifo_iram:
 
 .L_dr_commit:
     s32i.n  a5, a4, 0           /* commit rx_head */
+    beqz.n  a8, .L_dr_stats
+    movi    a10, WDEV_COUNT_REG
+    memw
+    l32i.n  a10, a10, 0         /* hardware 1 MHz monotonic us (immune to 1 kHz SysTick CCOUNT=0) */
+    s32i    a10, a4, 104        /* last_rx_us */
+.L_dr_stats:
     movi    a11, un_uart0_fast_stats
     l32i.n  a10, a11, 4         /* rx_bytes += stored */
     add.n   a10, a10, a8
@@ -309,6 +318,31 @@ un_uart0_isr_shim:
     j       .L_u_chk_tx
 
 .L_u_send_evt:
+    /* When custom mode owns UART0, or when UART_BRK_DET_INT_RAW (bit 7) fires,
+     * wake un_worker directly from ISR (<20 us) instead of waiting on a 10 ms tick
+     * or prio-1 uTask so BL6 VBlank replies and PD1 reset BREAKs never miss! */
+    l32i    a5, a4, 100         /* custom_owned */
+    bnez.n  a5, .L_u_wake_direct
+    memw
+    l32i.n  a5, a15, 4          /* UART0_INT_RAW (+0x04) */
+    bbci    a5, 7, .L_u_send_q  /* bit 7 = UART_BRK_DET_INT_RAW */
+.L_u_wake_direct:
+    l32i    a2, a4, 108         /* wake_task (un_task_handle) */
+    beqz.n  a2, .L_u_send_q
+    movi.n  a5, 0
+    s32i.n  a5, a1, 8           /* task_woken = 0 */
+    addi.n  a3, a1, 8           /* &task_woken */
+    call0   vTaskNotifyGiveFromISR
+    l32i.n  a2, a1, 8
+    bnei    a2, 1, .L_u_wake_after
+    call0   portYIELD_FROM_ISR
+.L_u_wake_after:
+    movi    a4, un_uart0_fast_state
+    l32i    a5, a4, 100         /* custom_owned? if 0 (AT mode + BRK_DET), still notify uTask */
+    bnez.n  a5, .L_u_chk_tx
+    l32i.n  a6, a1, 20          /* reload drained for .L_u_send_q */
+
+.L_u_send_q:
     l32i.n  a5, a4, 8           /* uart0_queue_ptr */
     beqz.n  a5, .L_u_chk_tx
     l32i.n  a2, a5, 0           /* QueueHandle_t q */
@@ -597,6 +631,17 @@ un_phy_nmi_unlock_keep_uart0:
 
     beqz.n  a12, .L_pu_done
     movi    a5, un_uart0_fast_state
+    l32i    a4, a5, 100         /* custom_owned */
+    beqz.n  a4, .L_pu_send_q
+    l32i    a2, a5, 108         /* wake_task */
+    beqz.n  a2, .L_pu_send_q
+    movi.n  a3, 0               /* ulValue = 0 */
+    movi.n  a4, 2               /* eIncrement = 2 */
+    movi.n  a5, 0               /* pulPrevious = NULL */
+    call0   xTaskGenericNotify
+    j       .L_pu_done
+
+.L_pu_send_q:
     l32i.n  a4, a5, 8           /* uart0_queue_ptr */
     beqz.n  a4, .L_pu_done
     l32i.n  a2, a4, 0           /* q */
@@ -1364,6 +1409,24 @@ un_uart0_fast_set_owned:
     s32i    a2, a3, 100         /* custom_owned */
     ret.n
     .size un_uart0_fast_set_owned, . - un_uart0_fast_set_owned
+
+    .align 4
+    .global un_uart0_fast_last_rx_us
+    .type un_uart0_fast_last_rx_us, @function
+un_uart0_fast_last_rx_us:
+    movi    a3, un_uart0_fast_state
+    l32i    a2, a3, 104         /* last_rx_us */
+    ret.n
+    .size un_uart0_fast_last_rx_us, . - un_uart0_fast_last_rx_us
+
+    .align 4
+    .global un_uart0_fast_set_wake_task
+    .type un_uart0_fast_set_wake_task, @function
+un_uart0_fast_set_wake_task:
+    movi    a3, un_uart0_fast_state
+    s32i    a2, a3, 108         /* wake_task */
+    ret.n
+    .size un_uart0_fast_set_wake_task, . - un_uart0_fast_set_wake_task
 
 /* ----------------------------------------------------------------------------
  * High-Baud Transparent Direct Path (`__wrap_esp_at_custom_ops_regist` &

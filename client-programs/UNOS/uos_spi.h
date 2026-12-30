@@ -4,7 +4,7 @@
 /* UNOS owns the physical SPI bus. Applications and the VM never call spiram.s
  * directly. The ISR raises video_request three normal scanlines before active
  * framebuffer scanout; foreground transfers must close/yield before then. */
-#define UOS_SPI_CHUNK_BYTES 64u
+#define UOS_SPI_CHUNK_BYTES 72u
 #define UOS_SPI_ATOMIC_MAX  144u
 
 typedef struct {

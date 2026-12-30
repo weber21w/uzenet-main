@@ -55,6 +55,7 @@ static const uint8_t ps2_keymap[PS2_MAX_SCANCODE + 1u] PROGMEM = {
 static const char ps2_shift_pairs[] PROGMEM =
     "1!2@3#4$5%6^7&8*9(0)-_=+[{]}\\|;:'\",<.>/?`~";
 
+static void ps2_start_cond(void) __attribute__((noinline));
 static void ps2_start_cond(void) {
     /* Uzebus start condition: CLOCK=0, LATCH=1 -> LATCH=0, CLOCK=1 */
     JOYPAD_OUT_PORT &= (uint8_t)~_BV(JOYPAD_CLOCK_PIN);
@@ -65,6 +66,7 @@ static void ps2_start_cond(void) {
     for (uint8_t i = 0; i < 5u; i++) PS2_WAIT_200NS();
 }
 
+static uint8_t ps2_xfer_byte(uint8_t cmd) __attribute__((noinline));
 static uint8_t ps2_xfer_byte(uint8_t cmd) {
     uint8_t data = 0;
     for (uint8_t i = 0; i < 8u; i++) {
@@ -82,12 +84,6 @@ static uint8_t ps2_xfer_byte(uint8_t cmd) {
 }
 
 uint8_t UosPs2Init(void) {
-    ps2_present = 0;
-    ps2_mods = 0;
-    ps2_is_up = 0;
-    ps2_is_ext = 0;
-    ps2_pause = 0;
-
     /* Ensure controller clock starts idle-high */
     JOYPAD_OUT_PORT |= _BV(JOYPAD_CLOCK_PIN);
     JOYPAD_OUT_PORT &= (uint8_t)~_BV(JOYPAD_LATCH_PIN);

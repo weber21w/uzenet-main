@@ -540,9 +540,6 @@ uzos_color_scanline_end:
     sts  uzos_video_prearm_enable,r1
     sts  uos_spi_video_active,r1
     sts  uos_spi_video_request,r1
-#if UOS_COPROC && UZEOS_BPP == 2 && UZEOS_COLOR5
-    sbi  _SFR_IO_ADDR(DDRA),PA7            /* Pull PA7 LOW -> READY for VBlank burst */
-#endif
     sbi  UZEOS_CS_IO,UZEOS_CS_BIT
     clr  r18
     out  UZEOS_PIXOUT,r18

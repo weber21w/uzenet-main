@@ -547,7 +547,7 @@ sdwrite_abort:
 	pop   r24
 	rjmp  sdlib_ret_fl_c
 #else
-.global sdwrite_finish
+.global sdwrite_finish, sdwrite_wait_ready, sdlib_ret_fl_c
 #endif
 sdwrite_finish:
 	rcall sdlib_wait_spi
@@ -885,12 +885,15 @@ FAT_Init_ret_7:
 ; Private loader entry restores its header buffer before initialization.
 .global Res_FAT_Init
 Res_FAT_Init:
-
+#ifdef THIN_CLIENT
+	rcall rpc_prep_sd_struct
+#else
 	rcall Res_sd_struct_r25_r24
 	movw  ZL, r24
 	std   Z + 1, r1
 	ldi   r18, hi8(res_sd_sector)
 	std   Z + 2, r18       ; Also restore after a failed SD flash
+#endif
 	; Fall through to FAT_Init.
 
 .global FAT_Init
@@ -1443,8 +1446,8 @@ FAT_Get_File_Cluster_XZ:
 	ldd   r24,     Z + 0x14
 	ldd   r25,     Z + 0x15  ; File start cluster (FAT32)
 	ld    r0,      X
-	sbrs  r0,      2       ; FAT16 (0): Only 16 bit start cluster
-	ldi   r24,     0x00
-	sbrs  r0,      2
+	sbrc  r0,      2       ; FAT32 (1): Keep 32 bit start cluster
+	ret
+	ldi   r24,     0x00    ; FAT16 (0): Only 16 bit start cluster
 	ldi   r25,     0x00
 	ret

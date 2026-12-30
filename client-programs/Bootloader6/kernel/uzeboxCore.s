@@ -94,9 +94,13 @@ io_table:
 	.byte _SFR_MEM_ADDR(DDRD),   BL_DDRD ; Audio, SD CS, LED, selected UART TX
 	.byte _SFR_MEM_ADDR(PORTD),  BL_PORTD
 
-	; Setup port A for joypads
+	; Setup port A for joypads (THIN_CLIENT also drives PA4 SPI RAM CS high from reset)
+#ifdef THIN_CLIENT
+	.byte _SFR_MEM_ADDR(DDRA),   0x1C  ; CLK, Latch, and PA4 (SPI RAM CS) as outputs
+#else
 	.byte _SFR_MEM_ADDR(DDRA),   0x0C  ; Set only control lines (CLK, Latch) as outputs
-	.byte _SFR_MEM_ADDR(PORTA),  BL_PORTA ; Joypad pullups; release ESP GPIO0 on UART0
+#endif
+	.byte _SFR_MEM_ADDR(PORTA),  BL_PORTA ; Joypad pullups + PA4 high; release ESP GPIO0 on UART0
 
 	; Selected USART, 9600 baud at F_CPU=28636360, 8N1. Enable after RAM clearing.
 	.byte _SFR_MEM_ADDR(BL_UCSRB), 0
@@ -127,6 +131,8 @@ io_table:
 	.byte _SFR_MEM_ADDR(TCCR2A), (1 << COM2A1) | (1 << WGM21) | (1 << WGM20)
 	.byte _SFR_MEM_ADDR(TCCR2B), (1 << CS20)
 	.byte _SFR_MEM_ADDR(OCR0B),  0   ; Audio ring read pair index
+	.byte _SFR_MEM_ADDR(GPIOR1), 0   ; UART RX ring head index (0..127)
+	.byte _SFR_MEM_ADDR(GPIOR2), 6   ; Keep video disabled until init finishes
 #else
 	; No sound mixer: detach PWM and stop Timer2; PORTD already holds audio low.
 	.byte _SFR_MEM_ADDR(TCCR2A), 0
@@ -192,11 +198,13 @@ io_table_end:
 ;
 ; Kernel initialization
 ;
+.global Initialize_entry
 Initialize:
 
-	; Clear r1 and SREG (interrupts disabled)
+	; Clear r1, r16 (0 = normal boot, 1 = bl6_reenter) and SREG (interrupts disabled)
 
 	clr   r1
+	clr   r16
 	out   _SFR_IO_ADDR(SREG), r1
 
 Initialize_entry:
@@ -220,28 +228,35 @@ Initialize_ioloop:
 Initialize_ioloop_end:
 
 	; Keep video disabled until RAM and USART initialization are complete.
-
+#ifndef THIN_CLIENT
 	ldi   r24, 6
-#if defined(FAST_RX) || defined(THIN_CLIENT)
+#if defined(FAST_RX)
 	out   _SFR_IO_ADDR(GPIOR2), r24
 #else
 	sts   sync_pulse, r24
 #endif
+#endif
 
-	; Clear the RAM below stack
-
+	; Clear the RAM below stack (0x0100..0x0FFF)
+#ifdef THIN_CLIENT
+	ldi   XL,      0x00
+	ldi   XH,      0x01
+1:
+	st    X+,      r1
+	cpi   XH,      0x10
+	brne  1b
+#else
 	ldi   XL,      0x00
 	ldi   XH,      0x01    ; Begin: 0x0100
 	ldi   r24,     0x00
 	ldi   r25,     0x0F    ; Length: 0x0F00 (omit top 256 bytes)
 	rcall ClearRAM
-#ifndef THIN_CLIENT
 	out   _SFR_IO_ADDR(OCR0B), r1 ; UART errors use the otherwise idle compare B register
-#else
-	out   _SFR_IO_ADDR(GPIOR1), r1 ; UART RX ring head index (0..127)
 #endif
+#if !defined(THIN_CLIENT) || (BL_UART != 0)
 	ldi   r24,     (1 << BL_RXEN) | (1 << BL_TXEN)
 	sts   _SFR_MEM_ADDR(BL_UCSRB), r24
+#endif
 
 	; Games initialize EEPROM; this loader only reads the boot preference.
 

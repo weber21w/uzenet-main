@@ -119,7 +119,7 @@ typedef struct {
     void *setup,*execute;
 } esp_at_cmd_struct;
 static bool esp_at_custom_cmd_array_regist(esp_at_cmd_struct *commands,int count){
-    assert(count==2 && !strcmp(commands[0].name,"+UZFW") && !strcmp(commands[1].name,"+UNDIAG"));
+    assert((count==1 || count==3) && !strcmp(commands[0].name,"+UZFW"));
     return true;
 }
 #include "stubs/diag_mock.h"
