@@ -1,0 +1,8 @@
+Milestone 17
+============
+
+Changes in this milestone:
+- Added explicit forward declarations for pet_charset1_tiles and pet_charset2_tiles in UPETem.c.
+- This avoids compile-time undeclared identifier errors if the compiler sees PetGetCharsetImage() before the generated charset declarations.
+- Kept both packed m40 charsets enabled in the build.
+- No old 8bpp font data path was reintroduced.

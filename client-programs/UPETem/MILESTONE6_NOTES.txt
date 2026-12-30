@@ -1,0 +1,11 @@
+Milestone 6
+
+Changes:
+- Added optional PET_USE_PFF SD-card autoload path for the first PRG in PET_AUTOLOAD_D64_PATH.
+- If autoload succeeds, the boot screen now shows mount/load state and queues RUN<CR>.
+- Added a small autotype queue used for auto-RUN and future scripted bring-up.
+- Moved D64 loader sector/seen work buffers out of the stack into shared static workspace to reduce stack pressure during directory and PRG loads.
+
+Default build impact:
+- No Makefile changes were made.
+- When PET_USE_PFF is not enabled, behavior stays close to the previous milestone.

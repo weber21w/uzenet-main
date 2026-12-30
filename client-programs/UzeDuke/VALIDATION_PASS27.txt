@@ -1,0 +1,26 @@
+Pass 27 validation — static Duke E1L1 / Build portal target
+
+Map conversion (user-supplied DUKE3D.GRP):
+- Build v7 E1L1 parsed: 317 sectors, 1937 walls, 639 sprites.
+- 35 sloped ceilings + 34 sloped floors flattened at generation time.
+- 7 APLAYER lotag-1 deathmatch starts retained.
+- Packed static wall/sector/bbox/start estimate: 13,215 bytes before shared trig tables.
+- check_pass27.py regenerated E1L1 to a temporary header and byte-compared it with maps/build_map_e1l1.h: PASS.
+- DUKE3D.GRP is not included in this project.
+
+Compile / source compatibility:
+- Strict host syntax compile (-Wall -Wextra -Werror) passed for map IDs:
+  E1M1, E1M3, MAP01, MAP07, E1M2, MAP32, and Duke E1L1.
+- Existing Doom BSP path remains compile-time separate from the Build sector/portal path.
+
+Build renderer smoke tests (host harness):
+- All 7 E1L1 deathmatch starts rendered at four cardinal view quadrants without crash.
+- Portal traversal visited 2..12 sectors in those test views.
+- Build wall back-face culling reduced projected line work while preserving the reference E1L1 start view.
+- Child sectors are restricted to the screen-X span of the admitting portal.
+- 400 synthetic movement/collision steps completed without crash; point-sector lookup remained valid.
+
+Not validated here:
+- avr-gcc is not installed in this environment, so authoritative ATmega644 flash/SRAM size and packed .uze size were not measured.
+- Real Uzebox/CUzeBox frame timing and visual inspection are still required.
+- Duke movers/sector effectors, slopes, sprites, textures, tags, and Duke gameplay are intentionally not implemented in this pass.

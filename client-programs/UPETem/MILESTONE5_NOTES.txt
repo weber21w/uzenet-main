@@ -1,0 +1,19 @@
+Milestone 5
+
+Goal:
+- Cut flash usage enough to get back under the packaged ROM size ceiling.
+
+Changes:
+- Removed the PET ROM v1 image from UPETem.inc.
+- PetGetRomImage() now always returns pet_rom2.
+- Both character ROMs were kept, because the emulator can switch charset at runtime via VIA PCR.
+
+Expected flash savings:
+- About 14,336 bytes of program memory, plus a small amount of symbol/dispatch overhead.
+
+Behavior impact:
+- This build is effectively a PET ROM v2-only build.
+- Any code path that asks for ROM v1 now gets ROM v2 instead.
+
+If flicker remains after this:
+- Then the problem is probably not just image size. Next suspects would be video mode bring-up, tile/font setup, or a very early boot/runtime jam before the status screen is stable.

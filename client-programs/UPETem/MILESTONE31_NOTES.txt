@@ -1,0 +1,19 @@
+Milestone 31
+============
+
+Changes in this milestone:
+- Added shared D64 visited-sector helpers for track/sector chain traversal.
+- PetD64ReadDirectoryEntry() now rejects invalid directory track/sector links and stops on directory-chain loops instead of risking an infinite scan.
+- PetD64LoadPrgToEmu() now uses the same visited-sector helper for PRG file chains, replacing its local duplicate loop-detection code.
+- Added null-argument guards for the low-level D64 read path, directory entry reads, and PRG loading.
+- Fixed BASIC-aware D64 loading so BASIC pointer updates use the internally decoded PRG load address even when the caller passes load_addr_out == 0.
+
+Why:
+- Milestone 30 made normal directory parsing correct. This milestone makes the same loader path more robust against corrupt D64 images and safer for launcher/autoload use.
+- A damaged directory chain that points back to itself should fail cleanly instead of trapping the launcher in an endless entry count/search loop.
+- BASIC-aware loading should not depend on whether the caller requested the load address as an output value.
+
+Sanity check:
+- Host-side syntax-only check passed with local Uzebox/AVR stubs.
+- Host-side D64 test passed against the bundled petrobots-shareware v1.1.d64 image.
+- The D64 test also verifies that a deliberately corrupted self-looping directory chain fails cleanly and that BASIC pointers are updated when load_addr_out is NULL.

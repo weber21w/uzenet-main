@@ -1,0 +1,16 @@
+Milestone 14
+============
+
+This pass fixes the broken UPETem.c from milestone 13.
+
+Changes:
+- Rewrote UPETem.c into a clean, balanced form so the PET_USE_PFF conditionals are properly matched.
+- Kept the direct video RAM pointer model: main() assigns vram = g_pet_video_ram.
+- Kept custom mode 44 charset switching through SetTileTable().
+- Kept the weak fallback symbols needed for linking against the current kernel tree.
+- Trimmed the non-PFF build path down to the essentials so unused launcher/UI code is not compiled when PET_USE_PFF is not defined.
+- Kept the D64 launcher/browser code behind PET_USE_PFF for later builds.
+
+Important:
+- This is mainly a compile-fix and dead-code-trim pass.
+- I did not verify the resulting flash size against your local toolchain here.

@@ -1,0 +1,22 @@
+Pass 26 validation
+==================
+
+PASS: tools/gen_iwad_map.py decodes the supplied Atari Jaguar Doom WAD: big-endian WAD header/directory plus Jaguar LZSS compressed lumps.
+PASS: E1M1 regenerated from Jaguar MAP01 byte-identically to maps/doom_map_e1m1.h.
+PASS: E1M2 regenerated from Jaguar MAP02 byte-identically to maps/doom_map_e1m2.h.
+PASS: E1M3 regenerated from Jaguar MAP03 byte-identically to maps/doom_map_e1m3.h.
+PASS: Jaguar Doom deathmatch starts retained: E1M1=5, E1M2=10, E1M3=9.
+PASS: E1M1's five Jaguar DM starts are identical to the PC E1M1 positions/angles; E1M2/E1M3 retain their counts with small console-layout adjustments.
+PASS: compact map/table estimates from the same Pass-26 packer:
+      E1M1 PC 14,010 bytes -> Jaguar 12,472 bytes (1,538 bytes saved)
+      E1M2 PC 28,537 bytes -> Jaguar 26,027 bytes (2,510 bytes saved)
+      E1M3 PC 27,106 bytes -> Jaguar 23,570 bytes (3,536 bytes saved)
+PASS: the Pass-25 immediate zero-copy Mode23 pointer flip is unchanged; no speculative latched-flip code remains.
+PASS: Jaguar IWAD is not bundled; `make jaguar-doom1-maps` regenerates the three headers from a user-supplied WAD.
+PASS: DoomSounds NULL fix and TELEPORTS=0 default remain present.
+PASS: .uze generation now has a hard 61,440-byte check and no longer ignores packrom failures.
+PASS: DoomWireframe.c strict host syntax compile (-Wall -Wextra -Werror) for E1M1/E1M2/E1M3/MAP01/MAP07/MAP32 using AVR/Uzebox API stubs.
+PASS: Doom II MAP01/MAP07/MAP32 headers regenerate byte-identically with the updated dual-format generator.
+PASS: tools/check_pass26.py.
+
+Not performed here: authoritative avr-gcc link, packed .uze size, CUzeBox execution, real-hardware timing/link testing.

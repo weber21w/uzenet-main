@@ -1,0 +1,3 @@
+UzeDuke contains compact geometry/data generated from game assets supplied by the user for this porting task.
+
+The original DOOM WADs and DUKE3D.GRP are not included. The checked-in E1L1 header contains only the compact static geometry, portal connectivity, flattened floor/ceiling heights, and start data required by this wireframe prototype.

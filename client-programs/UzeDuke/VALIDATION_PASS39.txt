@@ -1,0 +1,34 @@
+UzeDuke pass 39 validation
+==========================
+
+Renderer architecture
+- Build sectors remain the gameplay/collision/door/transporter/hitscan representation.
+- Offline render-only BSP is enabled by default for E1L1; BSP=0 retains Pass 38.
+- E1L1 simplified gameplay walls: 1789 from 1937 source wall sides.
+- Unique physical render edges: 1166.
+- Render BSP: 96 nodes, 92 leaves, 1248 segment refs, 158 split fragments.
+- PVS-addressable BSP ranges: 188; sector->range memberships: 756.
+- Artificial BSP split endpoints suppress vertical wire seams.
+
+PVS / speed design
+- Portal PVS propagates horizontal screen windows only; it does not draw or touch the hidden-line aperture.
+- Multiple paths to a sector union their windows and requeue the sector only when the union expands.
+- 64 sector states are available; overflow falls back to all BSP ranges rather than dropping geometry.
+- Sector->range memberships activate only relevant BSP ranges.
+- Range parent links activate ancestors, so inactive BSP subtrees skip their splitter tests.
+- Representative host geometry sampling around sectors 308/182/261/185/145 selected roughly 118-171 BSP refs and 19-24 splitter nodes on average.
+
+Generated data
+- Gameplay/projection constants before render BSP: ~10925 bytes.
+- Render BSP + source-owner/PVS metadata: ~5786 bytes.
+- No DUKE3D.GRP content is included other than the generated compact map metadata/geometry required by this project.
+
+Checks performed
+- tools/check_pass39.py --grp /mnt/data/DUKE3D.GRP
+- Deterministic E1L1 header regeneration from the supplied GRP.
+- BSP=0 and BSP=1 strict host syntax checks.
+- BOTS=0 and BOTS=1 strict host syntax checks.
+- BSP parent ancestry checked for cycles.
+- Pass 38 regressions continue to pass, including fast portal-walk hitscan.
+
+avr-gcc is not installed in the build environment, so final ATmega644 flash/SRAM usage and frame timing must be measured with the user's normal Uzebox toolchain.

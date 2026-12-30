@@ -1,0 +1,10 @@
+Milestone 24
+===========
+
+Changes in this milestone:
+- Rebased on the known-good milestone 22 build that boots and displays.
+- Added optional sequential SPI RAM streaming helpers in Emulation.c.
+- Read and write transactions now stay open when the next access continues at the next address with the same direction.
+- Falls back automatically to SpiRamReadInto/SpiRamWriteFrom if the sequential helpers are not exported by the kernel.
+- Increased PET_CACHE_LINES from 1 to 2 to reduce ping-pong cache misses between two SPI pages.
+- Kept PET_FAST_RAM_SIZE at 0x0400 to avoid the SRAM overflow from milestone 23.

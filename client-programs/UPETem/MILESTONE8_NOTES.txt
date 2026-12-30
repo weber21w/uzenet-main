@@ -1,0 +1,13 @@
+Milestone 8
+===========
+
+Changes in this milestone:
+- Switched the build from video mode 44 to video mode 5.
+- Replaced runtime charset row uploads with full tile-table pointer swaps via SetTileTable().
+- Generated two Uzebox-ready PET tilesets:
+  * data/pet_charset1.inc / pet_charset1.png / pet_charset1.xml
+  * data/pet_charset2.inc / pet_charset2.png / pet_charset2.xml
+- Each active tileset is 256 tiles arranged as normal 0..127 and inverse 128..255.
+- Added 2x preview sheets at 256x256: data/pet_charset1_256.png and data/pet_charset2_256.png.
+- Makefile now builds the charset resources through gconvert and depends on them.
+- Removed the old compiled-in 128-glyph charrom arrays from UPETem.inc to avoid duplicate flash use.

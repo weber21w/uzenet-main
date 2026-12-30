@@ -1,0 +1,20 @@
+UPETem milestone 1
+
+Changes in this drop:
+- Fixed the SPI RAM init order so the emulator probes SPI RAM before PetEmuInit().
+- Prevented phantom RAM when SPI RAM is missing by clamping to PET_FAST_RAM_SIZE.
+- Added a small storage-state API in Emulation.c/h so UPETem.c no longer relies on private static globals.
+- Made PetUzeboxSpiRamInit() re-apply storage state and reset the emulator if it is called after init.
+- Changed the local GetKeyboardChar() stub to a weak symbol so a real keyboard implementation can override it.
+- Removed the broken graphics resource dependency from default/Makefile.
+
+Why this matters:
+- In the original code, main() called PetUzeboxInit() first, which created an 8K PET even if SPI RAM had not been initialized yet.
+- Without SPI RAM, addresses above $03FF were effectively backed only by the tiny 2-line cache, so RAM above 1K aliased badly and program state would corrupt quickly.
+
+Suggested next milestone:
+- Add a simple on-screen boot/status panel that shows SPI RAM detected, RAM size selected, and whether keyboard input is live.
+- Then wire a minimal D64 browser / autoload path so a known image can be loaded without external tooling.
+
+Sanity check:
+- The updated C sources pass a host-side syntax-only compile with local stub headers.

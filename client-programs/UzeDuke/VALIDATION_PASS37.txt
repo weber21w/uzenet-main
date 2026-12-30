@@ -1,0 +1,37 @@
+UzeDuke Pass 37 validation
+==========================
+
+Renderer CPU hot path
+- Build current-sector wall vertices are transformed to view coordinates once per sector visit.
+- O(n^2) insertion sorting is removed.  Walls are linked into 16 coarse depth lists in O(n).
+- The renderer uses the cached transformed endpoints; no repeated front-sector lookup or shared-endpoint transform is required.
+- Back-sector sky/slope flags use a 2-bit/sector direct lookup table.
+- Dynamic Build door roles use a packed nibble/sector direct lookup table.
+- Fully transparent coplanar Build portals bypass height projection and per-column portal tightening.
+- A 128-bit open-column summary makes span visibility checks byte-granular and full-screen closure O(1).
+- 16-bit line-step division for screen spans uses a precomputed reciprocal table plus at most one exact correction.
+
+Offline geometry simplification
+- Source E1L1: 1,937 walls / 317 sectors.
+- Compact renderer E1L1: 1,789 walls / 317 sectors.
+- Removed 101 zero-length quantized edges and 47 safe collinear same-neighbor edges.
+- No sector IDs are renumbered; theater doors 145/146, transporter sectors 272/259, crate 261/182 and dumpster 184/185 topology remain stable.
+- Maximum compact sector size drops 62 -> 61 walls; large-count overflow entries drop 3 -> 2.
+
+Generated-data accounting
+- Pass 37 packed Build geometry/start/hot-lookup estimate: 10,378 bytes.
+- Shared trig/projection tables: 547 bytes.
+- Combined generated constants: 10,925 bytes.
+- New speed lookup tables total 491 bytes (sector flags, door roles, screen-span reciprocal table).
+- Wall simplification offsets those tables, leaving the generated constant total slightly smaller than Pass 36.
+
+Validation
+- tools/check_pass37.py regenerates E1L1 deterministically from the supplied DUKE3D.GRP.
+- Randomized point-in-sector comparisons verify compact simplification preserves polygon classification.
+- The crate/dumpster nested-sector links and theater SE11 pair are explicitly checked.
+- Reciprocal division is checked against exact quotient/remainder for every dx 2..127 over sampled full-range 16-bit numerators.
+- Strict host gcc -Werror syntax passes BOTS=0 and BOTS=1 for E1L1 plus all retained Doom regression targets.
+
+LIMITATION
+- avr-gcc is not installed in this environment, so authoritative ATmega644 flash/SRAM and CUzeBox/hardware timing must be measured on the normal Uzebox toolchain.
+- SPI RAM is intentionally not used by this pass: current geometry access is hot/random enough that SPI command/address overhead would likely lose.  A later PVS/order database should use one seek followed by sequential reads.

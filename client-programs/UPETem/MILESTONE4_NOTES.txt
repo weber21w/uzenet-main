@@ -1,0 +1,19 @@
+Milestone 4: SRAM reduction pass
+
+Changes:
+- Reduced PET_CACHE_LINES from 2 to 1.
+- Reduced the SPI RAM clear/fill scratch buffer from 256 bytes to 32 bytes.
+- Updated PETMainRamClear() to clear SPI RAM in 32-byte chunks.
+
+Why:
+- The build was at 4063 bytes of SRAM on ATmega644, which is effectively out of headroom.
+- This pass is intended to recover SRAM without changing the overall memory map or ROM behavior.
+
+Expected SRAM savings:
+- One less 256-byte cache line (+ metadata): about 259 bytes.
+- Smaller fill buffer: 224 bytes.
+- Total recovered SRAM: about 483 bytes.
+
+Tradeoff:
+- SPI RAM-backed RAM accesses above the fast 1 KB region may run a bit slower because there is now only one cache line instead of two.
+- This is a reasonable trade for fitting safely in SRAM and should still be much better than removing the cache entirely.

@@ -1,0 +1,14 @@
+Milestone 27
+============
+
+Changes in this milestone:
+- Added a small ring buffer between the Uzebox kernel keyboard driver and the PET keyboard matrix injector.
+- PetUzeboxPumpKeyboard() now drains all currently available kernel key events each frame instead of reading only one.
+- PET key injection now waits until the previous PET matrix key has been released before pressing the next queued key.
+- If the queue fills, the oldest entry is dropped so keyboard polling never stalls the emulator frame.
+- The key queue is reset on emulator initialization and after SPI RAM driven emulator reset/reconfiguration.
+
+Why:
+- The PET keyboard matrix emulation holds each key for PET_KEY_HOLD_CYCLES so the PET ROM can scan it.
+- Without a queue, fast typing or multi-byte PS/2/kernel bursts could overwrite/drop characters while a previous key was still being held.
+- This keeps the Milestone 26 real keyboard path but makes it safer for practical typing and autoload/RUN workflows.

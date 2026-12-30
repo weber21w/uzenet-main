@@ -1,0 +1,17 @@
+UzeDuke Pass 36 validation
+==========================
+
+Validated with tools/check_pass36.py against the supplied DUKE3D.GRP.
+
+- E1L1 regenerates byte-for-byte from DUKE3D.GRP.
+- Static E1L1 payload remains 10,481 bytes.
+- Pass 35 BUILD_DEPTH_BUCKETS / build_wall_depth_bucket / build_portal_span paths are absent.
+- Build walls receive one cheap local distance key and one normal render projection.
+- Visible portal data is reused from doom_render_seg() rather than reprojected.
+- Theater SE11 leaves remain sectors 145/146, hitag 221.
+- Theater door configs remain floor=-4, closed=-4, opened=4 (8 compact units clearance).
+- Dynamic two-sided Build solidity is recomputed after door ceiling changes.
+- DOOM_JUMP_VEL88 is 576 (was 512).
+- Strict host syntax passes BOTS=0 and BOTS=1 for E1L1 plus retained Doom map targets.
+
+This environment does not contain avr-gcc, so hardware/CUzeBox timing and final AVR size must be measured on the normal Uzebox toolchain.

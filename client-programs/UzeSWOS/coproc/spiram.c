@@ -1,0 +1,129 @@
+/*
+ * spiram.c - 23LC1024 128 KiB SPI RAM driver (scanline-safe for video_4bpp.S).
+ */
+#include "spiram.h"
+#include "swos_config.h"
+
+#ifdef __AVR__
+#include <avr/io.h>
+#include <avr/interrupt.h>
+
+extern volatile uint16_t g_scanline;
+extern volatile uint8_t  g_video_spi_enable;
+
+static inline void spi_wait(void) {
+    while (!(SPSR & (1 << SPIF))) { }
+}
+
+static inline uint8_t spi_xfer(uint8_t v) {
+    SPDR = v;
+    spi_wait();
+    return SPDR;
+}
+
+static inline void spiram_cs_low(void) {
+    PORTD |= (1 << SD_CS_BIT);
+    SPIRAM_CS_PORT &= (uint8_t)~(1 << SPIRAM_CS_BIT);
+}
+
+static inline void spiram_cs_high(void) {
+    SPIRAM_CS_PORT |= (1 << SPIRAM_CS_BIT);
+}
+
+void spiram_init(void) {
+    SPIRAM_CS_DDR  |= (1 << SPIRAM_CS_BIT);
+    SPIRAM_CS_PORT |= (1 << SPIRAM_CS_BIT);
+    SD_CS_DDR      |= (1 << SD_CS_BIT);
+    SD_CS_PORT     |= (1 << SD_CS_BIT);
+
+    DDRB  |= (1 << PB5) | (1 << PB7) | (1 << PB4);
+    DDRB  &= (uint8_t)~(1 << PB6);
+    PORTB |= (1 << PB4);
+
+    SPCR = (1 << SPE) | (1 << MSTR);
+    SPSR = (1 << SPI2X);
+
+    spiram_cs_low();
+    spi_xfer(SPIRAM_CMD_WRMR);
+    spi_xfer(SPIRAM_MODE_SEQ);
+    spiram_cs_high();
+}
+
+void spiram_wait_main_safe(void) {
+    if (!g_video_spi_enable) return;
+    for (;;) {
+        uint16_t a, b;
+        do { a = g_scanline; b = g_scanline; } while (a != b);
+        if ((a >= 10u && a <= 57u) || (a >= VBLANK_LINE && a <= 257u)) return;
+    }
+}
+
+void spiram_seq_read_begin(uint32_t addr) {
+    addr &= SPIRAM_RAW_MASK;
+    spiram_cs_low();
+    spi_xfer(SPIRAM_CMD_READ);
+    spi_xfer((uint8_t)(addr >> 16));
+    spi_xfer((uint8_t)(addr >> 8));
+    spi_xfer((uint8_t)addr);
+}
+
+void spiram_seq_write_begin(uint32_t addr) {
+    addr &= SPIRAM_RAW_MASK;
+    spiram_cs_low();
+    spi_xfer(SPIRAM_CMD_WRITE);
+    spi_xfer((uint8_t)(addr >> 16));
+    spi_xfer((uint8_t)(addr >> 8));
+    spi_xfer((uint8_t)addr);
+}
+
+void spiram_seq_end(void) {
+    spiram_cs_high();
+}
+
+uint8_t spiram_read_byte_fast(void) {
+    SPDR = 0xFFu;
+    while (!(SPSR & (1 << SPIF))) { }
+    return SPDR;
+}
+
+void spiram_write_byte_fast(uint8_t v) {
+    SPDR = v;
+    while (!(SPSR & (1 << SPIF))) { }
+}
+
+void spiram_read_block(uint32_t addr, uint8_t *dst, uint16_t len) {
+    while (len > 0u) {
+        spiram_wait_main_safe();
+        uint16_t chunk = (len > 128u) ? 128u : len;
+        spiram_seq_read_begin(addr);
+        for (uint16_t i = 0; i < chunk; i++) dst[i] = spiram_read_byte_fast();
+        spiram_seq_end();
+        addr += chunk;
+        dst  += chunk;
+        len  -= chunk;
+    }
+}
+
+void spiram_write_block(uint32_t addr, const uint8_t *src, uint16_t len) {
+    while (len > 0u) {
+        spiram_wait_main_safe();
+        uint16_t chunk = (len > 128u) ? 128u : len;
+        spiram_seq_write_begin(addr);
+        for (uint16_t i = 0; i < chunk; i++) spiram_write_byte_fast(src[i]);
+        spiram_seq_end();
+        addr += chunk;
+        src  += chunk;
+        len  -= chunk;
+    }
+}
+
+void spiram_fill_4bpp(uint32_t fb_base, uint8_t y0, uint8_t line_count, uint8_t color_idx) {
+    uint8_t packed = (uint8_t)(((color_idx & 0x0Fu) << 4) | (color_idx & 0x0Fu));
+    for (uint8_t i = 0u; i < line_count; i++) {
+        spiram_wait_main_safe();
+        spiram_seq_write_begin(fb_base + (uint32_t)(y0 + i) * ROW_BYTES);
+        for (uint8_t x = 0u; x < ROW_BYTES; x++) spiram_write_byte_fast(packed);
+        spiram_seq_end();
+    }
+}
+#endif

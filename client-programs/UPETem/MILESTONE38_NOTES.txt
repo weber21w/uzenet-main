@@ -1,0 +1,43 @@
+UPETem Milestone 38 - PET keyboard matrix correction
+====================================================
+
+Observed on CUzeBox after Milestone 37:
+- alphabetic input worked (for example PRINT HACKS), proving key hold timing and
+  the physical Uzebox-keyboard path were functioning;
+- PC keys 1, 2, 3 appeared on the PET as 0, ., -.
+
+Root cause
+----------
+The old pet_ascii_to_row[] / pet_ascii_to_col[] tables had the correct alpha
+section but much of the numeric/punctuation section was based on an incorrect
+QWERTY-style matrix assumption.  The failure is exact: the old entries sent
+1/2/3 to PET matrix row 4 columns 12/13/14; ROM-2 decodes those positions as
+0/./-.
+
+Changes
+-------
+- Re-derived printable PET 2001 graphics-keyboard positions by exercising every
+  matrix position against the bundled ROM-2 keyboard scanner.
+- Corrected 0-9 and the full directly representable punctuation set.
+- Added mappings for modern '^' and '_' to the PET up-arrow / left-arrow keys.
+- Kept normal PC upper/lowercase letters mapped to the PET's unshifted alpha
+  keys, matching Commodore BASIC uppercase entry behavior.
+- Replaced the two 128-byte row/column lookup tables with one packed 128-byte
+  PROGMEM table.  Encoding is (row << 4) | column, 0xFF for unmapped.  This
+  saves 128 bytes of flash table data and requires only one lookup per key.
+- No video-mode or scanline code changed.
+
+Regression coverage
+-------------------
+The host suite now boots the real bundled ROM-2 BASIC and verifies:
+- A survives the keyboard scanner hold interval;
+- the complete number sequence 1234567890 appears as itself;
+- !\"#$%&'()*+,-./:;<=>? appears with the expected PET screen codes;
+- the existing 1024-byte video-RAM, D64 parsing, cold-start clobber detection,
+  BASIC-ready detection, and deferred PRG load tests still pass.
+
+Note about the earlier "injected A"
+------------------------------------
+The A injection mentioned in Milestone 37 is a host regression test; normal
+UPETem startup does not intentionally type an A on the real/emulated PET.
+D64 autoload queues "run<RETURN>" after a selected PRG has been loaded.

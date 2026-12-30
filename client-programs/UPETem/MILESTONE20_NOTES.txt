@@ -1,0 +1,12 @@
+Milestone 20
+===========
+
+Fixes the mode44 scanline entry timing regression introduced by replacing the original mode41 fixed VRAM base load with a runtime vram pointer load.
+
+Details:
+- The original mode41 core used two 1-cycle LDI instructions to load the VRAM base.
+- The pointer-based mode44 uses two 2-cycle LDS instructions instead.
+- That added 2 cycles before the first WAIT, shifting the whole render path and breaking sync.
+- Adjusted the initial WAIT from 1331 to 1329 cycles to restore the original scanline timing.
+
+No logic changes beyond that timing fix.

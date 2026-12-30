@@ -1,0 +1,18 @@
+UzeDuke Pass 43 validation
+==========================
+
+- E1L1: 317 sectors, 1937 source walls -> 1857 compact X11/Y11 walls.
+- Gameplay geometry prescale: 4 world units; renderer prescale remains 8.
+- All 11 SE11 swing leaves form 7 shared vertical-door groups.
+- Theater leaves 145/146 share hitag 221 and one dynamic ceiling state.
+- 25 terminal island sectors are marked for redundant render-traversal suppression.
+- Crate 261, dumpster center 184, and swing leaves 145/146 are terminal islands.
+- Theater route point samples resolve 301 -> 243 -> 244 at full world precision.
+- Theater sill rise/opening: +20 / 8 units; airborne height 5 has four tested fit ticks.
+- Sector 244 floor is 16; sector 245 is a normal +3 step after landing.
+- Render-BSP is disabled for E1L1; fast sector renderer remains active.
+- Standard Uzebox avr-size Program/Data output from Pass 42 is retained.
+- Strict host syntax matrix passes BOTS=0/1 across E1L1 plus six Doom regression maps.
+
+Reproduce with:
+    python3 tools/check_pass43.py --grp /path/to/DUKE3D.GRP

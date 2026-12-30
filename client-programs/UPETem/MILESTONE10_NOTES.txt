@@ -1,0 +1,15 @@
+Milestone 10
+============
+
+Changes in this milestone:
+- Reworked the Makefile to use a custom sound mixer object instead of the default sound engine objects.
+- Added UART settings requested by the user: UART=2, RX buffer=8, TX buffer=2.
+- Added a minimal placeholder custom mixer in soundMixerCustom.s.
+- The custom mixer keeps the expected kernel entry points and sync path, but outputs a constant sample for now.
+- Added weak fallback definitions in UPETem.c for palette, SetBorderColor(), SpiRamInitGetSize(), and ProcessMusic().
+- The fallback SpiRamInitGetSize() currently returns 1 bank so the build links even when the kernel does not export that helper.
+
+Intent:
+- Fix the current linker errors.
+- Save flash by dropping uzeboxSoundEngine.o and uzeboxSoundEngineCore.o.
+- Keep the project on video mode 5 and the gconvert-driven PET charset assets from milestones 8/9.

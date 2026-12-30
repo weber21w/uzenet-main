@@ -1,0 +1,1378 @@
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' /tmp/doom_pass23_base/DoomWireframe/DoomWireframe.c /mnt/data/doom_pass24_work/DoomWireframe/DoomWireframe.c
+--- /tmp/doom_pass23_base/DoomWireframe/DoomWireframe.c	2026-08-07 23:30:04.000000000 +0000
++++ /mnt/data/doom_pass24_work/DoomWireframe/DoomWireframe.c	2026-08-07 23:45:28.772175344 +0000
+@@ -1,7 +1,8 @@
+ /*
+  * DoomWireframe - Uzebox Mode 23 live-render pass
+  *
+- * Pass 23 adds distinct weapon/impact feedback and compact synthesized SFX while
++ * Pass 24 restores MAP01's classic one-shot/permanent door and floor actions.
++ * Pass 23's distinct weapon/impact feedback and compact synthesized SFX remain while
+  * keeping music disabled. Pass 22's frag-limit matches, four-player scoreboard,
+  * spawn protection, Pass 21's sector portal bot navigation and Pass 20's
+  * pointer-flip Mode 23, chaingun and one-through-three-bot FFA remain. E1M1's
+@@ -104,6 +105,16 @@
+ #ifndef DOOM_ENABLE_TELEPORTS
+ #define DOOM_ENABLE_TELEPORTS 0
+ #endif
++/* Older/generated maps that do not use tagged door groups compile them out. */
++#ifndef DOOM_DOOR_USE_GROUP_COUNT
++#define DOOM_DOOR_USE_GROUP_COUNT 0u
++#endif
++#ifndef DOOM_DOOR_WALK_GROUP_COUNT
++#define DOOM_DOOR_WALK_GROUP_COUNT 0u
++#endif
++#ifndef DOOM_DOOR_STAY_MASK
++#define DOOM_DOOR_STAY_MASK 0u
++#endif
+ 
+ #define DOOM_DOOR_CLOSED  0u
+ #define DOOM_DOOR_OPENING 1u
+@@ -288,6 +299,7 @@
+ static uint16_t doom_dist_approx(int16_t dx,int16_t dy);
+ static uint8_t doom_pickup_cooldown_get(uint8_t id);
+ static void doom_check_walk_lifts(int16_t ax,int16_t ay,int16_t bx,int16_t by);
++static void doom_check_walk_doors(int16_t ax,int16_t ay,int16_t bx,int16_t by);
+ static uint8_t doom_path_crosses_trigger(int16_t ax,int16_t ay,int16_t bx,int16_t by,uint16_t v1,uint16_t v2);
+ static void doom_check_walk_teleports(uint8_t slot,int16_t ax,int16_t ay,int16_t bx,int16_t by);
+ static void doom_damage_player(uint8_t victim,uint8_t damage,uint8_t attacker);
+@@ -594,6 +606,7 @@
+ {
+     if(door>=DOOM_DOOR_COUNT) return;
+     if(door_state[door]==DOOM_DOOR_OPEN){
++        if(DOOM_DOOR_STAY_MASK & ((uint16_t)1u<<door)) return;
+         door_timer[door]=DOOM_DOOR_WAIT_TICKS;
+     }else{
+         door_state[door]=DOOM_DOOR_OPENING;
+@@ -601,6 +614,12 @@
+     }
+ }
+ 
++static void doom_open_doors_mask(uint16_t mask)
++{
++    for(uint8_t i=0u;i<DOOM_DOOR_COUNT;++i)
++        if(mask&((uint16_t)1u<<i)) doom_open_door(i);
++}
++
+ static void doom_update_doors(uint8_t ticks)
+ {
+     if(ticks==0u) return;
+@@ -614,10 +633,14 @@
+             if(door_ceil88[i]>=opened){
+                 door_ceil88[i]=opened;
+                 door_state[i]=DOOM_DOOR_OPEN;
+-                door_timer[i]=DOOM_DOOR_WAIT_TICKS;
++                door_timer[i]=(DOOM_DOOR_STAY_MASK&((uint16_t)1u<<i))?0u:DOOM_DOOR_WAIT_TICKS;
+             }
+             break;
+         case DOOM_DOOR_OPEN:
++            if(DOOM_DOOR_STAY_MASK&((uint16_t)1u<<i)){
++                door_ceil88[i]=opened;
++                break;
++            }
+             if(ticks>=door_timer[i]){
+                 door_timer[i]=0u;
+                 door_state[i]=DOOM_DOOR_CLOSING;
+@@ -639,6 +662,7 @@
+ #else
+ static void doom_reset_doors(void) { door_ceil88[0]=0; }
+ static void doom_update_doors(uint8_t ticks) { (void)ticks; }
++static void doom_open_doors_mask(uint16_t mask) { (void)mask; }
+ #endif
+ 
+ static int8_t doom_lift_floor_ps(uint8_t lift)
+@@ -1817,6 +1841,7 @@
+     const int8_t oldfloor=doom_subsector_floor(oldss);
+     const uint8_t was_grounded=p->on_ground;
+     doom_check_walk_lifts(oldx,oldy,newx,newy);
++    doom_check_walk_doors(oldx,oldy,newx,newy);
+     p->x88=nx;p->y88=ny;
+     if(was_grounded){
+         const uint16_t newss=doom_find_subsector_xy(doom_pos_full_x(nx),doom_pos_full_y(ny));
+@@ -2127,6 +2152,7 @@
+     const int16_t cc=doom_sin10(doom_angle_add(p->angle,DOOM_ANGLE_QUARTER));
+     int32_t best=(int32_t)DOOM_DOOR_USE_RANGE*DOOM_DOOR_USE_RANGE+1;
+     uint8_t best_kind=0u,best_value=0u;
++    uint16_t best_mask=0u;
+ #if DOOM_DOOR_TRIGGER_COUNT > 0
+     for(uint8_t i=0u;i<DOOM_DOOR_TRIGGER_COUNT;++i){
+         const uint16_t v1=pgm_read_word(&doom_door_triggers[i].v1);
+@@ -2144,6 +2170,23 @@
+         best=d2;best_kind=1u;best_value=door;
+     }
+ #endif
++#if DOOM_DOOR_USE_GROUP_COUNT > 0
++    for(uint8_t i=0u;i<DOOM_DOOR_USE_GROUP_COUNT;++i){
++        const uint16_t v1=pgm_read_word(&doom_door_use_groups[i].v1);
++        const uint16_t v2=pgm_read_word(&doom_door_use_groups[i].v2);
++        int16_t x1,y1,x2,y2,mx,my,dx,dy;
++        int32_t d2,facing;
++        doom_load_vertex_full(v1,&x1,&y1);doom_load_vertex_full(v2,&x2,&y2);
++        mx=(int16_t)(((int32_t)x1+x2)/2);my=(int16_t)(((int32_t)y1+y2)/2);
++        dx=(int16_t)(mx-px);dy=(int16_t)(my-py);
++        d2=(int32_t)dx*dx+(int32_t)dy*dy;
++        if(d2>best) continue;
++        facing=(int32_t)cc*dx+(int32_t)ss*dy;
++        if(facing<=0) continue;
++        best=d2;best_kind=3u;
++        best_mask=pgm_read_word(&doom_door_use_groups[i].mask);
++    }
++#endif
+ #if DOOM_LIFT_TRIGGER_COUNT > 0
+     for(uint8_t i=0u;i<DOOM_LIFT_TRIGGER_COUNT;++i){
+         const uint8_t fl=pgm_read_byte(&doom_lift_triggers[i].flags);
+@@ -2169,6 +2212,9 @@
+     }else if(best_kind==2u){
+         doom_activate_lifts(best_value);
+         if(p==&players[local_slot]) DoomSound_Play(DOOM_SFX_MOVER,210u);
++    }else if(best_kind==3u){
++        doom_open_doors_mask(best_mask);
++        if(p==&players[local_slot]) DoomSound_Play(DOOM_SFX_MOVER,210u);
+     }
+ }
+ 
+@@ -2210,6 +2256,21 @@
+ { (void)ax;(void)ay;(void)bx;(void)by; }
+ #endif
+ 
++#if DOOM_DOOR_WALK_GROUP_COUNT > 0
++static void doom_check_walk_doors(int16_t ax,int16_t ay,int16_t bx,int16_t by)
++{
++    for(uint8_t i=0u;i<DOOM_DOOR_WALK_GROUP_COUNT;++i){
++        const uint16_t v1=pgm_read_word(&doom_door_walk_groups[i].v1);
++        const uint16_t v2=pgm_read_word(&doom_door_walk_groups[i].v2);
++        if(doom_path_crosses_trigger(ax,ay,bx,by,v1,v2))
++            doom_open_doors_mask(pgm_read_word(&doom_door_walk_groups[i].mask));
++    }
++}
++#else
++static void doom_check_walk_doors(int16_t ax,int16_t ay,int16_t bx,int16_t by)
++{ (void)ax;(void)ay;(void)bx;(void)by; }
++#endif
++
+ #if DOOM_ENABLE_TELEPORTS && DOOM_TELEPORT_COUNT > 0
+ static int32_t doom_teleport_line_side(int16_t px,int16_t py,uint16_t v1,uint16_t v2)
+ {
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' /tmp/doom_pass23_base/DoomWireframe/README.md /mnt/data/doom_pass24_work/DoomWireframe/README.md
+--- /tmp/doom_pass23_base/DoomWireframe/README.md	2026-08-07 23:30:28.000000000 +0000
++++ /mnt/data/doom_pass24_work/DoomWireframe/README.md	2026-08-07 23:47:19.613157826 +0000
+@@ -1,6 +1,6 @@
+-# DoomWireframe — Uzebox Mode 23, deathmatch pass 23
++# DoomWireframe — Uzebox Mode 23, deathmatch pass 24
+ 
+-Pass 23 adds distinct monochrome weapon/impact feedback, a confirmed-hit marker and
++Pass 24 restores MAP01's permanent doors and switch-lowered floors. Pass 23 adds distinct monochrome weapon/impact feedback, a confirmed-hit marker and
+ compact synthesized gameplay SFX without PCM or music. Pass 22 keeps classic teleport
+ runtime support default-off for the current maps, configurable frag-limit matches, a
+ four-player score HUD/end screen, one-second spawn protection and short local pickup
+@@ -223,7 +223,7 @@
+ 
+ - E1M1: 2 (one reusable lift + one fast one-shot lowering floor)
+ - E1M3: 6 reusable lifts
+-- MAP01: 1 reusable lift
++- MAP01: 5 movers (one reusable lift + four permanent switch-lowered floor sectors)
+ - MAP07: 0 (the arena's monster-triggered sectors remain baked open)
+ 
+ ## Weapon / ammo / health / armor pickups
+@@ -659,3 +659,32 @@
+ queue/parent scratch before the frame is cleared, avoiding another SRAM array.
+ Current graphs are fully connected: E1M1 85 sectors/200 directed edges, E1M3
+ 177/384, MAP01 59/128 and MAP07 29/74.
++
++
++## Pass 24: MAP01 permanent door/floor actions
++
++MAP01's remaining deathmatch-relevant classic linedef actions are now represented
++directly from the WAD rather than approximated as adjacent manual doors:
++
++- type 1: manual open / wait / close;
++- type 31: manual door open and stay open;
++- type 2: W1 tagged door open and stay open;
++- type 103: S1 tagged door open and stay open;
++- type 102: S1 tagged floor lower to the highest neighboring floor and stay down;
++- type 62: reusable lower / wait / return platform.
++
++For MAP01 this produces seven dynamic door sectors. Two wall switches target
++permanent doors by tag, the corridor crossing opens one tagged door permanently,
++and the type-102 switch lowers four tagged floor sectors from 112 WAD to 48 WAD.
++The existing type-62 platform remains a separate reusable mover.
++
++Permanent doors share the existing dynamic-ceiling storage; a generated
++`DOOM_DOOR_STAY_MASK` changes only their terminal state, so no additional
++per-door SRAM state is needed. Tagged door triggers carry compact door masks,
++while permanent floor lowering reuses the lift state machine with its existing
++`stay-bottom` flag.
++
++The exact E1M3 door target set would contain 20 dynamic door sectors, exceeding
++the current four-bit-per-side compact door role. E1M3 therefore intentionally
++retains the previous adjacent-sector fallback for now rather than widening every
++seg record by another byte.
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' /tmp/doom_pass23_base/DoomWireframe/VALIDATION_PASS24.txt /mnt/data/doom_pass24_work/DoomWireframe/VALIDATION_PASS24.txt
+--- /tmp/doom_pass23_base/DoomWireframe/VALIDATION_PASS24.txt	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/doom_pass24_work/DoomWireframe/VALIDATION_PASS24.txt	2026-08-07 23:48:23.218851892 +0000
+@@ -0,0 +1,38 @@
++DoomWireframe Pass 24 validation
++================================
++
++Implemented MAP01 classic action subset:
++- type 1: manual open/wait/close door (existing behavior retained)
++- type 31: manual door open/stay
++- type 2: tagged W1 door open/stay
++- type 103: tagged S1 door open/stay
++- type 102: tagged S1 floor lower to highest surrounding floor/stay
++- type 62: reusable lower/wait/return platform (existing behavior retained)
++
++MAP01 generated state:
++- 7 dynamic door sectors
++- 6 direct/manual door USE trigger lines
++- 2 tagged switch-door trigger lines
++- 1 tagged walk-over permanent-door trigger line
++- stay-open door mask 0x0075
++- 5 moving floor sectors: one reusable lift plus four type-102 permanent lowers
++- 2 floor trigger lines
++
++MAP01 type-102 sectors 46/47/50/51 generate top=17, bottom=7 in
++prescaled Z (112 WAD -> 48 WAD), stay-bottom configuration.
++
++Validation performed:
++- tools/check_pass19.py through tools/check_pass24.py PASS
++- deterministic regeneration/byte compare PASS for E1M3, MAP01 and MAP07 headers
++- strict host syntax compile (-O2 -Wall -Wextra -Werror -fstrict-aliasing
++  -Wstrict-aliasing=2) PASS for E1M1, E1M3, MAP01 and MAP07
++- MAP01 strict host compile PASS for SFX=0/1 and TELEPORTS=0/1
++- gen_iwad_map.py and check_pass24.py Python byte-compile PASS
++
++E1M3 note:
++Its exact classic tagged/manual door set requires 20 dynamic door sectors, while
++current seg metadata has four bits per front/back door role (15 dynamic IDs).
++Pass 24 deliberately retains the Pass-23 adjacent-sector fallback for E1M3 rather
++than widening every E1M3 seg by another byte. MAP01 and MAP07 use exact door tags.
++
++The final AVR-GCC link/size and CUzeBox/real-hardware behavior remain authoritative.
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' /tmp/doom_pass23_base/DoomWireframe/default/Makefile /mnt/data/doom_pass24_work/DoomWireframe/default/Makefile
+--- /tmp/doom_pass23_base/DoomWireframe/default/Makefile	2026-08-07 23:27:29.000000000 +0000
++++ /mnt/data/doom_pass24_work/DoomWireframe/default/Makefile	2026-08-07 23:47:19.613751418 +0000
+@@ -1,5 +1,5 @@
+ ###############################################################################
+-# DoomWireframe - Uzebox Mode 23 deathmatch pass 23
++# DoomWireframe - Uzebox Mode 23 deathmatch pass 24
+ ###############################################################################
+ 
+ ## General flags
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' /tmp/doom_pass23_base/DoomWireframe/docs/PASS24_NOTES.md /mnt/data/doom_pass24_work/DoomWireframe/docs/PASS24_NOTES.md
+--- /tmp/doom_pass23_base/DoomWireframe/docs/PASS24_NOTES.md	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/doom_pass24_work/DoomWireframe/docs/PASS24_NOTES.md	2026-08-07 23:48:23.220593711 +0000
+@@ -0,0 +1,27 @@
++# Pass 24 — MAP01 permanent doors and switch floors
++
++MAP01 uses several classic actions that were previously interpreted as if every
++special door were simply the sector behind its trigger line. That works for
++manual doors but is wrong for tagged walk/switch actions.
++
++Pass 24 separates manual and tagged door triggers in the IWAD generator. Tagged
++USE and WALK lines carry a compact 16-bit target-door mask. Doors opened by
++specials 2, 31 and 103 are marked in `DOOM_DOOR_STAY_MASK`; the normal door
++state machine then stops at the open height instead of entering its wait/close
++phase.
++
++Special 102 reuses the lift/moving-floor machinery. Its tagged sectors lower at
++normal floor speed to the highest neighboring floor and enter the existing
++stay-bottom state. In MAP01 sectors 46, 47, 50 and 51 lower from 112 WAD to
++48 WAD permanently.
++
++The resulting MAP01 dynamic actions are:
++
++- type 1: four normal manual open/wait/close door linedefs;
++- type 31: two manual open/stay doors;
++- type 103: two switch lines opening tagged doors permanently;
++- type 2: one walk-over line opening a tagged door permanently;
++- type 102: one switch lowering four tagged sectors permanently;
++- type 62: one reusable lower/wait/return platform.
++
++No new permanent door or floor SRAM arrays were added.
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' /tmp/doom_pass23_base/DoomWireframe/docs/pass23_to_pass24.patch /mnt/data/doom_pass24_work/DoomWireframe/docs/pass23_to_pass24.patch
+--- /tmp/doom_pass23_base/DoomWireframe/docs/pass23_to_pass24.patch	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/doom_pass24_work/DoomWireframe/docs/pass23_to_pass24.patch	2026-08-07 23:48:23.237424402 +0000
+@@ -0,0 +1,292 @@
++diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' /tmp/doom_pass23_base/DoomWireframe/DoomWireframe.c /mnt/data/doom_pass24_work/DoomWireframe/DoomWireframe.c
++--- /tmp/doom_pass23_base/DoomWireframe/DoomWireframe.c	2026-08-07 23:30:04.000000000 +0000
+++++ /mnt/data/doom_pass24_work/DoomWireframe/DoomWireframe.c	2026-08-07 23:45:28.772175344 +0000
++@@ -1,7 +1,8 @@
++ /*
++  * DoomWireframe - Uzebox Mode 23 live-render pass
++  *
++- * Pass 23 adds distinct weapon/impact feedback and compact synthesized SFX while
+++ * Pass 24 restores MAP01's classic one-shot/permanent door and floor actions.
+++ * Pass 23's distinct weapon/impact feedback and compact synthesized SFX remain while
++  * keeping music disabled. Pass 22's frag-limit matches, four-player scoreboard,
++  * spawn protection, Pass 21's sector portal bot navigation and Pass 20's
++  * pointer-flip Mode 23, chaingun and one-through-three-bot FFA remain. E1M1's
++@@ -104,6 +105,16 @@
++ #ifndef DOOM_ENABLE_TELEPORTS
++ #define DOOM_ENABLE_TELEPORTS 0
++ #endif
+++/* Older/generated maps that do not use tagged door groups compile them out. */
+++#ifndef DOOM_DOOR_USE_GROUP_COUNT
+++#define DOOM_DOOR_USE_GROUP_COUNT 0u
+++#endif
+++#ifndef DOOM_DOOR_WALK_GROUP_COUNT
+++#define DOOM_DOOR_WALK_GROUP_COUNT 0u
+++#endif
+++#ifndef DOOM_DOOR_STAY_MASK
+++#define DOOM_DOOR_STAY_MASK 0u
+++#endif
++ 
++ #define DOOM_DOOR_CLOSED  0u
++ #define DOOM_DOOR_OPENING 1u
++@@ -288,6 +299,7 @@
++ static uint16_t doom_dist_approx(int16_t dx,int16_t dy);
++ static uint8_t doom_pickup_cooldown_get(uint8_t id);
++ static void doom_check_walk_lifts(int16_t ax,int16_t ay,int16_t bx,int16_t by);
+++static void doom_check_walk_doors(int16_t ax,int16_t ay,int16_t bx,int16_t by);
++ static uint8_t doom_path_crosses_trigger(int16_t ax,int16_t ay,int16_t bx,int16_t by,uint16_t v1,uint16_t v2);
++ static void doom_check_walk_teleports(uint8_t slot,int16_t ax,int16_t ay,int16_t bx,int16_t by);
++ static void doom_damage_player(uint8_t victim,uint8_t damage,uint8_t attacker);
++@@ -594,6 +606,7 @@
++ {
++     if(door>=DOOM_DOOR_COUNT) return;
++     if(door_state[door]==DOOM_DOOR_OPEN){
+++        if(DOOM_DOOR_STAY_MASK & ((uint16_t)1u<<door)) return;
++         door_timer[door]=DOOM_DOOR_WAIT_TICKS;
++     }else{
++         door_state[door]=DOOM_DOOR_OPENING;
++@@ -601,6 +614,12 @@
++     }
++ }
++ 
+++static void doom_open_doors_mask(uint16_t mask)
+++{
+++    for(uint8_t i=0u;i<DOOM_DOOR_COUNT;++i)
+++        if(mask&((uint16_t)1u<<i)) doom_open_door(i);
+++}
+++
++ static void doom_update_doors(uint8_t ticks)
++ {
++     if(ticks==0u) return;
++@@ -614,10 +633,14 @@
++             if(door_ceil88[i]>=opened){
++                 door_ceil88[i]=opened;
++                 door_state[i]=DOOM_DOOR_OPEN;
++-                door_timer[i]=DOOM_DOOR_WAIT_TICKS;
+++                door_timer[i]=(DOOM_DOOR_STAY_MASK&((uint16_t)1u<<i))?0u:DOOM_DOOR_WAIT_TICKS;
++             }
++             break;
++         case DOOM_DOOR_OPEN:
+++            if(DOOM_DOOR_STAY_MASK&((uint16_t)1u<<i)){
+++                door_ceil88[i]=opened;
+++                break;
+++            }
++             if(ticks>=door_timer[i]){
++                 door_timer[i]=0u;
++                 door_state[i]=DOOM_DOOR_CLOSING;
++@@ -639,6 +662,7 @@
++ #else
++ static void doom_reset_doors(void) { door_ceil88[0]=0; }
++ static void doom_update_doors(uint8_t ticks) { (void)ticks; }
+++static void doom_open_doors_mask(uint16_t mask) { (void)mask; }
++ #endif
++ 
++ static int8_t doom_lift_floor_ps(uint8_t lift)
++@@ -1817,6 +1841,7 @@
++     const int8_t oldfloor=doom_subsector_floor(oldss);
++     const uint8_t was_grounded=p->on_ground;
++     doom_check_walk_lifts(oldx,oldy,newx,newy);
+++    doom_check_walk_doors(oldx,oldy,newx,newy);
++     p->x88=nx;p->y88=ny;
++     if(was_grounded){
++         const uint16_t newss=doom_find_subsector_xy(doom_pos_full_x(nx),doom_pos_full_y(ny));
++@@ -2127,6 +2152,7 @@
++     const int16_t cc=doom_sin10(doom_angle_add(p->angle,DOOM_ANGLE_QUARTER));
++     int32_t best=(int32_t)DOOM_DOOR_USE_RANGE*DOOM_DOOR_USE_RANGE+1;
++     uint8_t best_kind=0u,best_value=0u;
+++    uint16_t best_mask=0u;
++ #if DOOM_DOOR_TRIGGER_COUNT > 0
++     for(uint8_t i=0u;i<DOOM_DOOR_TRIGGER_COUNT;++i){
++         const uint16_t v1=pgm_read_word(&doom_door_triggers[i].v1);
++@@ -2144,6 +2170,23 @@
++         best=d2;best_kind=1u;best_value=door;
++     }
++ #endif
+++#if DOOM_DOOR_USE_GROUP_COUNT > 0
+++    for(uint8_t i=0u;i<DOOM_DOOR_USE_GROUP_COUNT;++i){
+++        const uint16_t v1=pgm_read_word(&doom_door_use_groups[i].v1);
+++        const uint16_t v2=pgm_read_word(&doom_door_use_groups[i].v2);
+++        int16_t x1,y1,x2,y2,mx,my,dx,dy;
+++        int32_t d2,facing;
+++        doom_load_vertex_full(v1,&x1,&y1);doom_load_vertex_full(v2,&x2,&y2);
+++        mx=(int16_t)(((int32_t)x1+x2)/2);my=(int16_t)(((int32_t)y1+y2)/2);
+++        dx=(int16_t)(mx-px);dy=(int16_t)(my-py);
+++        d2=(int32_t)dx*dx+(int32_t)dy*dy;
+++        if(d2>best) continue;
+++        facing=(int32_t)cc*dx+(int32_t)ss*dy;
+++        if(facing<=0) continue;
+++        best=d2;best_kind=3u;
+++        best_mask=pgm_read_word(&doom_door_use_groups[i].mask);
+++    }
+++#endif
++ #if DOOM_LIFT_TRIGGER_COUNT > 0
++     for(uint8_t i=0u;i<DOOM_LIFT_TRIGGER_COUNT;++i){
++         const uint8_t fl=pgm_read_byte(&doom_lift_triggers[i].flags);
++@@ -2169,6 +2212,9 @@
++     }else if(best_kind==2u){
++         doom_activate_lifts(best_value);
++         if(p==&players[local_slot]) DoomSound_Play(DOOM_SFX_MOVER,210u);
+++    }else if(best_kind==3u){
+++        doom_open_doors_mask(best_mask);
+++        if(p==&players[local_slot]) DoomSound_Play(DOOM_SFX_MOVER,210u);
++     }
++ }
++ 
++@@ -2210,6 +2256,21 @@
++ { (void)ax;(void)ay;(void)bx;(void)by; }
++ #endif
++ 
+++#if DOOM_DOOR_WALK_GROUP_COUNT > 0
+++static void doom_check_walk_doors(int16_t ax,int16_t ay,int16_t bx,int16_t by)
+++{
+++    for(uint8_t i=0u;i<DOOM_DOOR_WALK_GROUP_COUNT;++i){
+++        const uint16_t v1=pgm_read_word(&doom_door_walk_groups[i].v1);
+++        const uint16_t v2=pgm_read_word(&doom_door_walk_groups[i].v2);
+++        if(doom_path_crosses_trigger(ax,ay,bx,by,v1,v2))
+++            doom_open_doors_mask(pgm_read_word(&doom_door_walk_groups[i].mask));
+++    }
+++}
+++#else
+++static void doom_check_walk_doors(int16_t ax,int16_t ay,int16_t bx,int16_t by)
+++{ (void)ax;(void)ay;(void)bx;(void)by; }
+++#endif
+++
++ #if DOOM_ENABLE_TELEPORTS && DOOM_TELEPORT_COUNT > 0
++ static int32_t doom_teleport_line_side(int16_t px,int16_t py,uint16_t v1,uint16_t v2)
++ {
++diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' /tmp/doom_pass23_base/DoomWireframe/README.md /mnt/data/doom_pass24_work/DoomWireframe/README.md
++--- /tmp/doom_pass23_base/DoomWireframe/README.md	2026-08-07 23:30:28.000000000 +0000
+++++ /mnt/data/doom_pass24_work/DoomWireframe/README.md	2026-08-07 23:47:19.613157826 +0000
++@@ -1,6 +1,6 @@
++-# DoomWireframe — Uzebox Mode 23, deathmatch pass 23
+++# DoomWireframe — Uzebox Mode 23, deathmatch pass 24
++ 
++-Pass 23 adds distinct monochrome weapon/impact feedback, a confirmed-hit marker and
+++Pass 24 restores MAP01's permanent doors and switch-lowered floors. Pass 23 adds distinct monochrome weapon/impact feedback, a confirmed-hit marker and
++ compact synthesized gameplay SFX without PCM or music. Pass 22 keeps classic teleport
++ runtime support default-off for the current maps, configurable frag-limit matches, a
++ four-player score HUD/end screen, one-second spawn protection and short local pickup
++@@ -223,7 +223,7 @@
++ 
++ - E1M1: 2 (one reusable lift + one fast one-shot lowering floor)
++ - E1M3: 6 reusable lifts
++-- MAP01: 1 reusable lift
+++- MAP01: 5 movers (one reusable lift + four permanent switch-lowered floor sectors)
++ - MAP07: 0 (the arena's monster-triggered sectors remain baked open)
++ 
++ ## Weapon / ammo / health / armor pickups
++@@ -659,3 +659,32 @@
++ queue/parent scratch before the frame is cleared, avoiding another SRAM array.
++ Current graphs are fully connected: E1M1 85 sectors/200 directed edges, E1M3
++ 177/384, MAP01 59/128 and MAP07 29/74.
+++
+++
+++## Pass 24: MAP01 permanent door/floor actions
+++
+++MAP01's remaining deathmatch-relevant classic linedef actions are now represented
+++directly from the WAD rather than approximated as adjacent manual doors:
+++
+++- type 1: manual open / wait / close;
+++- type 31: manual door open and stay open;
+++- type 2: W1 tagged door open and stay open;
+++- type 103: S1 tagged door open and stay open;
+++- type 102: S1 tagged floor lower to the highest neighboring floor and stay down;
+++- type 62: reusable lower / wait / return platform.
+++
+++For MAP01 this produces seven dynamic door sectors. Two wall switches target
+++permanent doors by tag, the corridor crossing opens one tagged door permanently,
+++and the type-102 switch lowers four tagged floor sectors from 112 WAD to 48 WAD.
+++The existing type-62 platform remains a separate reusable mover.
+++
+++Permanent doors share the existing dynamic-ceiling storage; a generated
+++`DOOM_DOOR_STAY_MASK` changes only their terminal state, so no additional
+++per-door SRAM state is needed. Tagged door triggers carry compact door masks,
+++while permanent floor lowering reuses the lift state machine with its existing
+++`stay-bottom` flag.
+++
+++The exact E1M3 door target set would contain 20 dynamic door sectors, exceeding
+++the current four-bit-per-side compact door role. E1M3 therefore intentionally
+++retains the previous adjacent-sector fallback for now rather than widening every
+++seg record by another byte.
++diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' /tmp/doom_pass23_base/DoomWireframe/VALIDATION_PASS24.txt /mnt/data/doom_pass24_work/DoomWireframe/VALIDATION_PASS24.txt
++--- /tmp/doom_pass23_base/DoomWireframe/VALIDATION_PASS24.txt	1970-01-01 00:00:00.000000000 +0000
+++++ /mnt/data/doom_pass24_work/DoomWireframe/VALIDATION_PASS24.txt	2026-08-07 23:48:23.218851892 +0000
++@@ -0,0 +1,38 @@
+++DoomWireframe Pass 24 validation
+++================================
+++
+++Implemented MAP01 classic action subset:
+++- type 1: manual open/wait/close door (existing behavior retained)
+++- type 31: manual door open/stay
+++- type 2: tagged W1 door open/stay
+++- type 103: tagged S1 door open/stay
+++- type 102: tagged S1 floor lower to highest surrounding floor/stay
+++- type 62: reusable lower/wait/return platform (existing behavior retained)
+++
+++MAP01 generated state:
+++- 7 dynamic door sectors
+++- 6 direct/manual door USE trigger lines
+++- 2 tagged switch-door trigger lines
+++- 1 tagged walk-over permanent-door trigger line
+++- stay-open door mask 0x0075
+++- 5 moving floor sectors: one reusable lift plus four type-102 permanent lowers
+++- 2 floor trigger lines
+++
+++MAP01 type-102 sectors 46/47/50/51 generate top=17, bottom=7 in
+++prescaled Z (112 WAD -> 48 WAD), stay-bottom configuration.
+++
+++Validation performed:
+++- tools/check_pass19.py through tools/check_pass24.py PASS
+++- deterministic regeneration/byte compare PASS for E1M3, MAP01 and MAP07 headers
+++- strict host syntax compile (-O2 -Wall -Wextra -Werror -fstrict-aliasing
+++  -Wstrict-aliasing=2) PASS for E1M1, E1M3, MAP01 and MAP07
+++- MAP01 strict host compile PASS for SFX=0/1 and TELEPORTS=0/1
+++- gen_iwad_map.py and check_pass24.py Python byte-compile PASS
+++
+++E1M3 note:
+++Its exact classic tagged/manual door set requires 20 dynamic door sectors, while
+++current seg metadata has four bits per front/back door role (15 dynamic IDs).
+++Pass 24 deliberately retains the Pass-23 adjacent-sector fallback for E1M3 rather
+++than widening every E1M3 seg by another byte. MAP01 and MAP07 use exact door tags.
+++
+++The final AVR-GCC link/size and CUzeBox/real-hardware behavior remain authoritative.
++diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' /tmp/doom_pass23_base/DoomWireframe/default/Makefile /mnt/data/doom_pass24_work/DoomWireframe/default/Makefile
++--- /tmp/doom_pass23_base/DoomWireframe/default/Makefile	2026-08-07 23:27:29.000000000 +0000
+++++ /mnt/data/doom_pass24_work/DoomWireframe/default/Makefile	2026-08-07 23:47:19.613751418 +0000
++@@ -1,5 +1,5 @@
++ ###############################################################################
++-# DoomWireframe - Uzebox Mode 23 deathmatch pass 23
+++# DoomWireframe - Uzebox Mode 23 deathmatch pass 24
++ ###############################################################################
++ 
++ ## General flags
++diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' /tmp/doom_pass23_base/DoomWireframe/docs/PASS24_NOTES.md /mnt/data/doom_pass24_work/DoomWireframe/docs/PASS24_NOTES.md
++--- /tmp/doom_pass23_base/DoomWireframe/docs/PASS24_NOTES.md	1970-01-01 00:00:00.000000000 +0000
+++++ /mnt/data/doom_pass24_work/DoomWireframe/docs/PASS24_NOTES.md	2026-08-07 23:48:23.220593711 +0000
++@@ -0,0 +1,27 @@
+++# Pass 24 — MAP01 permanent doors and switch floors
+++
+++MAP01 uses several classic actions that were previously interpreted as if every
+++special door were simply the sector behind its trigger line. That works for
+++manual doors but is wrong for tagged walk/switch actions.
+++
+++Pass 24 separates manual and tagged door triggers in the IWAD generator. Tagged
+++USE and WALK lines carry a compact 16-bit target-door mask. Doors opened by
+++specials 2, 31 and 103 are marked in `DOOM_DOOR_STAY_MASK`; the normal door
+++state machine then stops at the open height instead of entering its wait/close
+++phase.
+++
+++Special 102 reuses the lift/moving-floor machinery. Its tagged sectors lower at
+++normal floor speed to the highest neighboring floor and enter the existing
+++stay-bottom state. In MAP01 sectors 46, 47, 50 and 51 lower from 112 WAD to
+++48 WAD permanently.
+++
+++The resulting MAP01 dynamic actions are:
+++
+++- type 1: four normal manual open/wait/close door linedefs;
+++- type 31: two manual open/stay doors;
+++- type 103: two switch lines opening tagged doors permanently;
+++- type 2: one walk-over line opening a tagged door permanently;
+++- type 102: one switch lowering four tagged sectors permanently;
+++- type 62: one reusable lower/wait/return platform.
+++
+++No new permanent door or floor SRAM arrays were added.
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' /tmp/doom_pass23_base/DoomWireframe/maps/doom_map_e1m3.h /mnt/data/doom_pass24_work/DoomWireframe/maps/doom_map_e1m3.h
+--- /tmp/doom_pass23_base/DoomWireframe/maps/doom_map_e1m3.h	2026-08-07 22:14:19.000000000 +0000
++++ /mnt/data/doom_pass24_work/DoomWireframe/maps/doom_map_e1m3.h	2026-08-07 23:45:52.657154440 +0000
+@@ -16,6 +16,9 @@
+ #define DOOM_COLLISION_EDGE_COUNT 834u
+ #define DOOM_DOOR_COUNT 14u
+ #define DOOM_DOOR_TRIGGER_COUNT 23u
++#define DOOM_DOOR_USE_GROUP_COUNT 0u
++#define DOOM_DOOR_WALK_GROUP_COUNT 0u
++#define DOOM_DOOR_STAY_MASK 0x0310u
+ #define DOOM_LIFT_COUNT 6u
+ #define DOOM_LIFT_TRIGGER_COUNT 11u
+ #define DOOM_PICKUP_COUNT 77u
+@@ -67,6 +70,7 @@
+ typedef struct __attribute__((packed)) { uint8_t b0,b1,b2; } DoomCollisionEdge;
+ typedef struct __attribute__((packed)) { uint8_t sector; int8_t floor,closed,opened; } DoomDoorConfig;
+ typedef struct __attribute__((packed)) { uint16_t v1,v2; uint8_t door; } DoomDoorTrigger;
++typedef struct __attribute__((packed)) { uint16_t v1,v2,mask; } DoomDoorGroupTrigger;
+ typedef struct __attribute__((packed)) { uint8_t sector; int8_t top,bottom; uint8_t flags; } DoomLiftConfig;
+ typedef struct __attribute__((packed)) { uint16_t v1,v2; uint8_t flags; } DoomLiftTrigger;
+ typedef struct __attribute__((packed)) { int16_t x,y; uint16_t ss; uint8_t kind; } DoomPickup;
+@@ -4226,6 +4230,12 @@
+     {814u,815u,4u},
+     {31u,28u,4u},
+ };
++static const DoomDoorGroupTrigger doom_door_use_groups[1u] PROGMEM = {
++    {0u,0u,0u},
++};
++static const DoomDoorGroupTrigger doom_door_walk_groups[1u] PROGMEM = {
++    {0u,0u,0u},
++};
+ static const DoomLiftConfig doom_lifts[6u] PROGMEM = {
+     {40u,29,10,0x00u},
+     {129u,13,-5,0x00u},
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' /tmp/doom_pass23_base/DoomWireframe/maps/doom_map_map01.h /mnt/data/doom_pass24_work/DoomWireframe/maps/doom_map_map01.h
+--- /tmp/doom_pass23_base/DoomWireframe/maps/doom_map_map01.h	2026-08-07 22:14:20.000000000 +0000
++++ /mnt/data/doom_pass24_work/DoomWireframe/maps/doom_map_map01.h	2026-08-07 23:45:53.209157266 +0000
+@@ -14,10 +14,13 @@
+ #define DOOM_SSECTOR_COUNT 194u
+ #define DOOM_NODE_COUNT 193u
+ #define DOOM_COLLISION_EDGE_COUNT 246u
+-#define DOOM_DOOR_COUNT 5u
+-#define DOOM_DOOR_TRIGGER_COUNT 7u
+-#define DOOM_LIFT_COUNT 1u
+-#define DOOM_LIFT_TRIGGER_COUNT 1u
++#define DOOM_DOOR_COUNT 7u
++#define DOOM_DOOR_TRIGGER_COUNT 6u
++#define DOOM_DOOR_USE_GROUP_COUNT 2u
++#define DOOM_DOOR_WALK_GROUP_COUNT 1u
++#define DOOM_DOOR_STAY_MASK 0x0075u
++#define DOOM_LIFT_COUNT 5u
++#define DOOM_LIFT_TRIGGER_COUNT 2u
+ #define DOOM_PICKUP_COUNT 20u
+ #define DOOM_TELEPORT_COUNT 0u
+ #define DOOM_SECTOR_COUNT 59u
+@@ -52,10 +55,10 @@
+ #define DOOM_PICKUP_ARMOR 14u
+ #define DOOM_PICKUP_MEGA_ARMOR 15u
+ #ifndef DOOM_DOOR_STORAGE_COUNT
+-#define DOOM_DOOR_STORAGE_COUNT 5u
++#define DOOM_DOOR_STORAGE_COUNT 7u
+ #endif
+ #ifndef DOOM_LIFT_STORAGE_COUNT
+-#define DOOM_LIFT_STORAGE_COUNT 1u
++#define DOOM_LIFT_STORAGE_COUNT 5u
+ #endif
+ #ifndef DOOM_PICKUP_STORAGE_COUNT
+ #define DOOM_PICKUP_STORAGE_COUNT 20u
+@@ -67,6 +70,7 @@
+ typedef struct __attribute__((packed)) { uint8_t b0,b1,b2; } DoomCollisionEdge;
+ typedef struct __attribute__((packed)) { uint8_t sector; int8_t floor,closed,opened; } DoomDoorConfig;
+ typedef struct __attribute__((packed)) { uint16_t v1,v2; uint8_t door; } DoomDoorTrigger;
++typedef struct __attribute__((packed)) { uint16_t v1,v2,mask; } DoomDoorGroupTrigger;
+ typedef struct __attribute__((packed)) { uint8_t sector; int8_t top,bottom; uint8_t flags; } DoomLiftConfig;
+ typedef struct __attribute__((packed)) { uint16_t v1,v2; uint8_t flags; } DoomLiftTrigger;
+ typedef struct __attribute__((packed)) { int16_t x,y; uint16_t ss; uint8_t kind; } DoomPickup;
+@@ -717,7 +721,7 @@
+     {136u, 36u, 2u, 6, 35, 0, 0, 0x01u, 0x00u},
+     {138u, 44u, 2u, 6, 35, 0, 0, 0x01u, 0x00u},
+     {139u, 48u, 2u, 6, 35, 0, 0, 0x01u, 0x00u},
+-    {137u, 40u, 2u, 6, 35, 6, 6, 0x09u, 0x00u},
++    {137u, 40u, 2u, 6, 35, 6, 6, 0x09u, 0x30u},
+     {135u, 136u, 5u, 6, 35, 0, 0, 0x05u, 0x00u},
+     {140u, 52u, 2u, 6, 35, 0, 0, 0x01u, 0x00u},
+     {129u, 28u, 2u, 6, 35, 6, 6, 0x09u, 0x20u},
+@@ -745,14 +749,14 @@
+     {202u, 52u, 3u, 2, 38, -1, 38, 0x08u, 0x00u},
+     {206u, 176u, 2u, 2, 38, 2, 19, 0x08u, 0x00u},
+     {171u, 56u, 3u, 2, 38, 2, 19, 0x08u, 0x00u},
+-    {171u, 176u, 2u, 2, 19, 6, 6, 0x08u, 0x00u},
++    {171u, 176u, 2u, 2, 19, 6, 6, 0x08u, 0x30u},
+     {206u, 172u, 2u, 2, 19, 2, 38, 0x08u, 0x00u},
+     {172u, 56u, 3u, 2, 19, 2, 38, 0x08u, 0x00u},
+     {170u, 172u, 2u, 2, 38, 0, 0, 0x01u, 0x00u},
+-    {172u, 172u, 2u, 6, 6, 2, 19, 0x08u, 0x00u},
+-    {171u, 40u, 2u, 6, 6, 0, 0, 0x01u, 0x00u},
+-    {137u, 176u, 2u, 6, 6, 0, 0, 0x01u, 0x00u},
+-    {138u, 36u, 2u, 6, 6, 6, 35, 0x09u, 0x00u},
++    {172u, 172u, 2u, 6, 6, 2, 19, 0x08u, 0x03u},
++    {171u, 40u, 2u, 6, 6, 0, 0, 0x01u, 0x03u},
++    {137u, 176u, 2u, 6, 6, 0, 0, 0x01u, 0x03u},
++    {138u, 36u, 2u, 6, 6, 6, 35, 0x09u, 0x03u},
+     {116u, 224u, 1u, 6, 35, 6, 17, 0x08u, 0x00u},
+     {116u, 212u, 1u, 6, 17, 0, 0, 0x01u, 0x00u},
+     {120u, 208u, 1u, 6, 17, 6, 35, 0x08u, 0x00u},
+@@ -762,10 +766,10 @@
+     {101u, 237u, 1u, 6, 17, 0, 0, 0x03u, 0x00u},
+     {163u, 144u, 2u, 6, 17, 6, 14, 0x08u, 0x00u},
+     {122u, 148u, 5u, 6, 17, 0, 0, 0x05u, 0x00u},
+-    {102u, 233u, 1u, 6, 17, 6, 6, 0x0bu, 0x30u},
++    {102u, 233u, 1u, 6, 17, 6, 6, 0x0bu, 0x40u},
+     {164u, 148u, 2u, 6, 17, 6, 14, 0x08u, 0x00u},
+     {103u, 217u, 1u, 6, 17, 0, 0, 0x03u, 0x00u},
+-    {118u, 152u, 5u, 6, 17, 6, 6, 0x0du, 0x30u},
++    {118u, 152u, 5u, 6, 17, 6, 6, 0x0du, 0x40u},
+     {165u, 152u, 2u, 6, 17, 6, 14, 0x08u, 0x00u},
+     {100u, 157u, 5u, 6, 17, 0, 0, 0x07u, 0x00u},
+     {166u, 140u, 2u, 6, 17, 6, 14, 0x08u, 0x00u},
+@@ -774,11 +778,11 @@
+     {166u, 148u, 2u, 6, 14, 6, 17, 0x08u, 0x00u},
+     {163u, 152u, 2u, 6, 14, 6, 17, 0x08u, 0x00u},
+     {155u, 112u, 2u, 6, 17, 0, 0, 0x01u, 0x00u},
+-    {121u, 220u, 1u, 6, 17, 6, 6, 0x09u, 0x30u},
+-    {118u, 220u, 1u, 6, 6, 0, 0, 0x01u, 0x03u},
+-    {121u, 232u, 1u, 6, 6, 0, 0, 0x01u, 0x03u},
+-    {122u, 216u, 1u, 6, 6, 6, 17, 0x09u, 0x03u},
+-    {119u, 228u, 1u, 6, 6, 6, 17, 0x09u, 0x03u},
++    {121u, 220u, 1u, 6, 17, 6, 6, 0x09u, 0x40u},
++    {118u, 220u, 1u, 6, 6, 0, 0, 0x01u, 0x04u},
++    {121u, 232u, 1u, 6, 6, 0, 0, 0x01u, 0x04u},
++    {122u, 216u, 1u, 6, 6, 6, 17, 0x09u, 0x04u},
++    {119u, 228u, 1u, 6, 6, 6, 17, 0x09u, 0x04u},
+     {120u, 240u, 1u, 6, 35, 0, 0, 0x01u, 0x00u},
+     {128u, 4u, 2u, 6, 35, 0, 0, 0x01u, 0x00u},
+     {124u, 0u, 2u, 6, 35, 6, 16, 0x08u, 0x00u},
+@@ -819,51 +823,51 @@
+     {221u, 112u, 3u, 11, 32, 6, 35, 0x08u, 0x00u},
+     {222u, 116u, 3u, 11, 32, 6, 35, 0x08u, 0x00u},
+     {219u, 120u, 3u, 11, 32, 6, 35, 0x08u, 0x00u},
+-    {108u, 172u, 1u, 7, 26, 7, 7, 0x09u, 0x00u},
++    {108u, 172u, 1u, 7, 26, 7, 7, 0x09u, 0x50u},
+     {107u, 180u, 1u, 7, 26, 0, 0, 0x01u, 0x00u},
+     {109u, 184u, 1u, 7, 26, 0, 0, 0x01u, 0x00u},
+     {110u, 188u, 1u, 7, 26, 0, 0, 0x01u, 0x00u},
+     {111u, 176u, 1u, 7, 26, 0, 0, 0x01u, 0x00u},
+-    {63u, 248u, 0u, 7, 7, 7, 36, 0x09u, 0x00u},
+-    {62u, 172u, 1u, 7, 7, 0, 0, 0x01u, 0x00u},
+-    {108u, 252u, 0u, 7, 7, 0, 0, 0x01u, 0x00u},
+-    {107u, 176u, 1u, 7, 7, 7, 26, 0x09u, 0x00u},
++    {63u, 248u, 0u, 7, 7, 7, 36, 0x09u, 0x05u},
++    {62u, 172u, 1u, 7, 7, 0, 0, 0x01u, 0x05u},
++    {108u, 252u, 0u, 7, 7, 0, 0, 0x01u, 0x05u},
++    {107u, 176u, 1u, 7, 7, 7, 26, 0x09u, 0x05u},
+     {106u, 249u, 0u, 7, 36, 0, 0, 0x03u, 0x00u},
+-    {62u, 172u, 5u, 7, 36, 7, 7, 0x0du, 0x00u},
+-    {69u, 24u, 1u, 7, 36, 17, 26, 0x08u, 0x00u},
++    {62u, 172u, 5u, 7, 36, 7, 7, 0x0du, 0x50u},
++    {69u, 24u, 1u, 7, 36, 17, 26, 0xb8u, 0x00u},
+     {70u, 36u, 1u, 7, 36, 0, 0, 0x01u, 0x00u},
+-    {73u, 40u, 1u, 7, 36, 17, 26, 0x08u, 0x40u},
++    {73u, 40u, 1u, 7, 36, 17, 26, 0xa8u, 0x00u},
+     {74u, 112u, 1u, 7, 36, 7, 26, 0x08u, 0x00u},
+     {95u, 20u, 1u, 7, 36, 7, 26, 0x08u, 0x00u},
+     {92u, 116u, 1u, 7, 36, 7, 26, 0x08u, 0x00u},
+     {93u, 120u, 1u, 7, 36, 7, 26, 0x08u, 0x00u},
+-    {74u, 44u, 1u, 7, 26, 17, 26, 0x08u, 0x40u},
++    {74u, 44u, 1u, 7, 26, 17, 26, 0xa8u, 0x00u},
+     {92u, 40u, 1u, 7, 26, 7, 36, 0x08u, 0x00u},
+     {93u, 112u, 1u, 7, 26, 7, 36, 0x08u, 0x00u},
+     {112u, 117u, 1u, 7, 26, 7, 36, 0x0au, 0x00u},
+-    {75u, 48u, 1u, 7, 26, 17, 26, 0x08u, 0x40u},
++    {75u, 48u, 1u, 7, 26, 17, 26, 0xa8u, 0x00u},
+     {113u, 193u, 5u, 7, 26, 7, 36, 0x0eu, 0x00u},
+-    {71u, 32u, 1u, 7, 26, 17, 26, 0x08u, 0x00u},
+-    {76u, 52u, 1u, 7, 26, 17, 26, 0x08u, 0x40u},
++    {71u, 32u, 1u, 7, 26, 17, 26, 0xb8u, 0x00u},
++    {76u, 52u, 1u, 7, 26, 17, 26, 0xa8u, 0x00u},
+     {77u, 28u, 1u, 7, 26, 0, 0, 0x01u, 0x00u},
+-    {74u, 36u, 1u, 17, 26, 7, 36, 0x08u, 0x04u},
+-    {75u, 40u, 1u, 17, 26, 7, 26, 0x08u, 0x04u},
+-    {76u, 44u, 1u, 17, 26, 7, 26, 0x08u, 0x04u},
+-    {77u, 48u, 1u, 17, 26, 7, 26, 0x08u, 0x04u},
+-    {73u, 52u, 1u, 17, 26, 0, 0, 0x01u, 0x04u},
++    {74u, 36u, 1u, 17, 26, 7, 36, 0x28u, 0x00u},
++    {75u, 40u, 1u, 17, 26, 7, 26, 0x28u, 0x00u},
++    {76u, 44u, 1u, 17, 26, 7, 26, 0x28u, 0x00u},
++    {77u, 48u, 1u, 17, 26, 7, 26, 0x28u, 0x00u},
++    {73u, 52u, 1u, 17, 26, 0, 0, 0x21u, 0x00u},
+     {94u, 124u, 1u, 7, 36, 7, 26, 0x08u, 0x00u},
+-    {68u, 20u, 1u, 7, 26, 17, 26, 0x08u, 0x00u},
++    {68u, 20u, 1u, 7, 26, 17, 26, 0xb8u, 0x00u},
+     {94u, 200u, 5u, 7, 26, 7, 36, 0x0cu, 0x00u},
+     {95u, 120u, 1u, 7, 26, 7, 36, 0x08u, 0x00u},
+     {69u, 124u, 1u, 7, 26, 7, 36, 0x08u, 0x00u},
+-    {72u, 16u, 1u, 7, 26, 17, 26, 0x08u, 0x00u},
++    {72u, 16u, 1u, 7, 26, 17, 26, 0xb8u, 0x00u},
+     {114u, 197u, 5u, 7, 26, 7, 36, 0x0eu, 0x00u},
+-    {69u, 16u, 1u, 17, 26, 7, 26, 0x08u, 0x00u},
+-    {70u, 20u, 1u, 17, 26, 7, 36, 0x08u, 0x00u},
+-    {72u, 28u, 1u, 17, 26, 7, 26, 0x08u, 0x00u},
+-    {68u, 32u, 1u, 17, 26, 7, 26, 0x08u, 0x00u},
+-    {71u, 24u, 1u, 17, 26, 0, 0, 0x01u, 0x00u},
+-    {107u, 253u, 0u, 7, 36, 7, 7, 0x0bu, 0x00u},
++    {69u, 16u, 1u, 17, 26, 7, 26, 0x38u, 0x00u},
++    {70u, 20u, 1u, 17, 26, 7, 36, 0x38u, 0x00u},
++    {72u, 28u, 1u, 17, 26, 7, 26, 0x38u, 0x00u},
++    {68u, 32u, 1u, 17, 26, 7, 26, 0x38u, 0x00u},
++    {71u, 24u, 1u, 17, 26, 0, 0, 0x31u, 0x00u},
++    {107u, 253u, 0u, 7, 36, 7, 7, 0x0bu, 0x50u},
+     {63u, 204u, 5u, 7, 36, 0, 0, 0x05u, 0x00u},
+     {115u, 1u, 1u, 7, 36, 0, 0, 0x03u, 0x00u},
+     {64u, 4u, 1u, 7, 36, 0, 0, 0x01u, 0x00u},
+@@ -877,40 +881,40 @@
+     {61u, 168u, 5u, 7, 36, 0, 0, 0x05u, 0x00u},
+     {117u, 241u, 0u, 7, 36, 0, 0, 0x03u, 0x00u},
+     {60u, 216u, 5u, 7, 36, 0, 0, 0x05u, 0x00u},
+-    {81u, 72u, 1u, 7, 36, 17, 26, 0x08u, 0x00u},
+-    {86u, 92u, 1u, 7, 36, 17, 26, 0x08u, 0x00u},
++    {81u, 72u, 1u, 7, 36, 17, 26, 0xc8u, 0x00u},
++    {86u, 92u, 1u, 7, 36, 17, 26, 0xd8u, 0x00u},
+     {87u, 68u, 1u, 7, 36, 0, 0, 0x01u, 0x00u},
+     {82u, 96u, 1u, 7, 36, 7, 26, 0x08u, 0x00u},
+     {91u, 88u, 1u, 7, 36, 7, 26, 0x08u, 0x00u},
+     {88u, 100u, 1u, 7, 36, 7, 26, 0x08u, 0x00u},
+     {89u, 104u, 1u, 7, 36, 7, 26, 0x08u, 0x00u},
+-    {79u, 64u, 1u, 7, 26, 17, 26, 0x08u, 0x00u},
++    {79u, 64u, 1u, 7, 26, 17, 26, 0xc8u, 0x00u},
+     {80u, 76u, 1u, 7, 26, 0, 0, 0x01u, 0x00u},
+-    {83u, 80u, 1u, 7, 26, 17, 26, 0x08u, 0x00u},
++    {83u, 80u, 1u, 7, 26, 17, 26, 0xd8u, 0x00u},
+     {123u, 241u, 5u, 7, 26, 7, 36, 0x0eu, 0x00u},
+-    {82u, 56u, 1u, 7, 26, 17, 26, 0x08u, 0x00u},
++    {82u, 56u, 1u, 7, 26, 17, 26, 0xc8u, 0x00u},
+     {88u, 72u, 1u, 7, 26, 7, 36, 0x08u, 0x00u},
+     {89u, 96u, 1u, 7, 26, 7, 36, 0x08u, 0x00u},
+     {125u, 101u, 1u, 7, 26, 7, 36, 0x0au, 0x00u},
+-    {78u, 60u, 1u, 7, 26, 17, 26, 0x08u, 0x00u},
++    {78u, 60u, 1u, 7, 26, 17, 26, 0xc8u, 0x00u},
+     {124u, 245u, 5u, 7, 26, 7, 36, 0x0eu, 0x00u},
+-    {79u, 56u, 1u, 17, 26, 7, 26, 0x08u, 0x00u},
+-    {80u, 60u, 1u, 17, 26, 7, 26, 0x08u, 0x00u},
+-    {82u, 68u, 1u, 17, 26, 7, 36, 0x08u, 0x00u},
+-    {78u, 72u, 1u, 17, 26, 7, 26, 0x08u, 0x00u},
+-    {81u, 64u, 1u, 17, 26, 0, 0, 0x01u, 0x00u},
++    {79u, 56u, 1u, 17, 26, 7, 26, 0x48u, 0x00u},
++    {80u, 60u, 1u, 17, 26, 7, 26, 0x48u, 0x00u},
++    {82u, 68u, 1u, 17, 26, 7, 36, 0x48u, 0x00u},
++    {78u, 72u, 1u, 17, 26, 7, 26, 0x48u, 0x00u},
++    {81u, 64u, 1u, 17, 26, 0, 0, 0x41u, 0x00u},
+     {90u, 108u, 1u, 7, 36, 7, 26, 0x08u, 0x00u},
+-    {85u, 88u, 1u, 7, 26, 17, 26, 0x08u, 0x00u},
++    {85u, 88u, 1u, 7, 26, 17, 26, 0xd8u, 0x00u},
+     {90u, 248u, 5u, 7, 26, 7, 36, 0x0cu, 0x00u},
+     {91u, 104u, 1u, 7, 26, 7, 36, 0x08u, 0x00u},
+     {86u, 108u, 1u, 7, 26, 7, 36, 0x08u, 0x00u},
+-    {84u, 84u, 1u, 7, 26, 17, 26, 0x08u, 0x00u},
++    {84u, 84u, 1u, 7, 26, 17, 26, 0xd8u, 0x00u},
+     {126u, 237u, 5u, 7, 26, 7, 36, 0x0eu, 0x00u},
+-    {84u, 76u, 1u, 17, 26, 7, 26, 0x08u, 0x00u},
+-    {85u, 80u, 1u, 17, 26, 7, 26, 0x08u, 0x00u},
+-    {86u, 84u, 1u, 17, 26, 7, 26, 0x08u, 0x00u},
+-    {87u, 88u, 1u, 17, 26, 7, 36, 0x08u, 0x00u},
+-    {83u, 92u, 1u, 17, 26, 0, 0, 0x01u, 0x00u},
++    {84u, 76u, 1u, 17, 26, 7, 26, 0x58u, 0x00u},
++    {85u, 80u, 1u, 17, 26, 7, 26, 0x58u, 0x00u},
++    {86u, 84u, 1u, 17, 26, 7, 26, 0x58u, 0x00u},
++    {87u, 88u, 1u, 17, 26, 7, 36, 0x58u, 0x00u},
++    {83u, 92u, 1u, 17, 26, 0, 0, 0x51u, 0x00u},
+     {41u, 53u, 5u, 10, 40, 0, 0, 0x05u, 0x00u},
+     {53u, 165u, 4u, 10, 40, 10, 10, 0x09u, 0x00u},
+     {40u, 165u, 4u, 10, 10, 0, 0, 0x01u, 0x00u},
+@@ -927,17 +931,17 @@
+     {253u, 248u, 3u, 8, 19, 0, 0, 0x01u, 0x00u},
+     {9u, 129u, 0u, 8, 19, 0, 0, 0x01u, 0x00u},
+     {43u, 244u, 3u, 8, 19, 0, 0, 0x01u, 0x00u},
+-    {44u, 180u, 0u, 8, 19, 8, 8, 0x09u, 0x50u},
++    {44u, 180u, 0u, 8, 19, 8, 8, 0x09u, 0x60u},
+     {33u, 176u, 0u, 8, 19, 0, 0, 0x01u, 0x00u},
+     {45u, 136u, 1u, 8, 19, 0, 0, 0x01u, 0x00u},
+     {56u, 228u, 0u, 8, 23, 0, 0, 0x01u, 0x00u},
+     {66u, 12u, 1u, 8, 23, 0, 0, 0x01u, 0x00u},
+-    {67u, 224u, 0u, 8, 23, 8, 8, 0x09u, 0x50u},
++    {67u, 224u, 0u, 8, 23, 8, 8, 0x09u, 0x60u},
+     {57u, 8u, 1u, 8, 23, 7, 36, 0x08u, 0x00u},
+-    {45u, 176u, 0u, 8, 8, 8, 19, 0x09u, 0x05u},
+-    {44u, 224u, 0u, 8, 8, 0, 0, 0x01u, 0x05u},
+-    {67u, 180u, 0u, 8, 8, 0, 0, 0x01u, 0x05u},
+-    {56u, 12u, 1u, 8, 8, 8, 23, 0x09u, 0x05u},
++    {45u, 176u, 0u, 8, 8, 8, 19, 0x09u, 0x06u},
++    {44u, 224u, 0u, 8, 8, 0, 0, 0x01u, 0x06u},
++    {67u, 180u, 0u, 8, 8, 0, 0, 0x01u, 0x06u},
++    {56u, 12u, 1u, 8, 8, 8, 23, 0x09u, 0x06u},
+     {42u, 172u, 0u, 8, 19, 0, 0, 0x01u, 0x00u},
+     {46u, 188u, 0u, 8, 19, 0, 0, 0x01u, 0x00u},
+     {54u, 220u, 0u, 8, 19, 0, 0, 0x01u, 0x00u},
+@@ -949,7 +953,7 @@
+     {167u, 168u, 0u, 8, 19, 0, 0, 0x01u, 0x00u},
+     {48u, 196u, 0u, 8, 28, 0, 0, 0x01u, 0x00u},
+     {49u, 200u, 0u, 8, 28, 0, 0, 0x01u, 0x00u},
+-    {50u, 204u, 0u, 8, 28, 8, 8, 0x09u, 0x00u},
++    {50u, 204u, 0u, 8, 28, 8, 8, 0x09u, 0x70u},
+     {51u, 208u, 0u, 8, 28, 0, 0, 0x01u, 0x00u},
+     {52u, 212u, 0u, 8, 28, 0, 0, 0x01u, 0x00u},
+     {54u, 188u, 0u, 8, 28, 8, 19, 0x08u, 0x00u},
+@@ -964,11 +968,11 @@
+     {234u, 172u, 3u, 8, 28, 0, 0, 0x01u, 0x00u},
+     {235u, 176u, 3u, 8, 28, 0, 0, 0x01u, 0x00u},
+     {236u, 180u, 3u, 8, 28, 0, 0, 0x01u, 0x00u},
+-    {237u, 156u, 3u, 8, 28, 8, 8, 0x09u, 0x00u},
+-    {51u, 200u, 0u, 8, 8, 8, 28, 0x09u, 0x00u},
+-    {50u, 156u, 3u, 8, 8, 0, 0, 0x01u, 0x00u},
+-    {237u, 204u, 0u, 8, 8, 0, 0, 0x01u, 0x00u},
+-    {231u, 180u, 3u, 8, 8, 8, 28, 0x09u, 0x00u},
++    {237u, 156u, 3u, 8, 28, 8, 8, 0x09u, 0x70u},
++    {51u, 200u, 0u, 8, 8, 8, 28, 0x09u, 0x07u},
++    {50u, 156u, 3u, 8, 8, 0, 0, 0x01u, 0x07u},
++    {237u, 204u, 0u, 8, 8, 0, 0, 0x01u, 0x07u},
++    {231u, 180u, 3u, 8, 8, 8, 28, 0x09u, 0x07u},
+ };
+ static const DoomSubsector doom_ssectors[DOOM_SSECTOR_COUNT] PROGMEM = {
+     8192u,
+@@ -1196,11 +1200,11 @@
+     0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 16u, 1u, 0u, 0u, 0u,
+     0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u,
+     0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u,
+-    0u, 0u, 0u, 0u, 0u, 0u, 0u, 2u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u,
+-    0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 3u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u,
+-    0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 4u,
+-    0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u,
+-    0u, 0u, 0u, 0u, 0u, 0u, 0u, 5u, 0u, 0u, 0u, 0u, 0u, 0u,
++    0u, 0u, 0u, 0u, 0u, 0u, 0u, 2u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 3u, 0u, 0u, 0u,
++    0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 4u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u,
++    0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 5u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 32u,
++    0u, 0u, 0u, 48u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 64u, 0u, 0u, 0u, 80u,
++    0u, 0u, 0u, 0u, 0u, 0u, 0u, 6u, 0u, 0u, 0u, 0u, 0u, 7u,
+ };
+ static const uint8_t doom_ss_sector[DOOM_SSECTOR_COUNT] PROGMEM = {
+     0u, 0u, 0u, 0u, 1u, 0u, 0u, 0u, 0u, 2u, 2u, 3u, 3u, 4u, 4u, 5u, 5u, 6u, 7u, 8u,
+@@ -1398,7 +1402,7 @@
+     {42u, 172u, 0u},
+     {42u, 156u, 2u},
+     {43u, 244u, 3u},
+-    {44u, 180u, 80u},
++    {44u, 180u, 96u},
+     {44u, 224u, 0u},
+     {45u, 12u, 1u},
+     {45u, 136u, 1u},
+@@ -1407,7 +1411,7 @@
+     {47u, 192u, 0u},
+     {48u, 196u, 0u},
+     {49u, 200u, 0u},
+-    {50u, 204u, 0u},
++    {50u, 204u, 112u},
+     {50u, 156u, 3u},
+     {51u, 208u, 0u},
+     {51u, 180u, 3u},
+@@ -1416,7 +1420,7 @@
+     {54u, 220u, 0u},
+     {55u, 160u, 2u},
+     {56u, 228u, 0u},
+-    {56u, 12u, 81u},
++    {56u, 12u, 97u},
+     {57u, 232u, 0u},
+     {58u, 236u, 0u},
+     {59u, 212u, 5u},
+@@ -1424,12 +1428,12 @@
+     {60u, 216u, 5u},
+     {61u, 168u, 5u},
+     {61u, 216u, 5u},
+-    {62u, 252u, 0u},
++    {62u, 252u, 80u},
+     {62u, 172u, 1u},
+     {62u, 168u, 5u},
+-    {62u, 172u, 5u},
++    {62u, 172u, 85u},
+     {63u, 176u, 1u},
+-    {63u, 172u, 5u},
++    {63u, 172u, 85u},
+     {63u, 204u, 5u},
+     {64u, 4u, 1u},
+     {64u, 204u, 5u},
+@@ -1447,7 +1451,7 @@
+     {96u, 192u, 1u},
+     {97u, 104u, 4u},
+     {98u, 44u, 4u},
+-    {107u, 176u, 1u},
++    {107u, 176u, 81u},
+     {107u, 180u, 1u},
+     {108u, 188u, 1u},
+     {109u, 184u, 1u},
+@@ -1461,17 +1465,17 @@
+     {116u, 88u, 5u},
+     {117u, 144u, 5u},
+     {118u, 220u, 1u},
+-    {118u, 232u, 49u},
+-    {118u, 152u, 53u},
++    {118u, 232u, 65u},
++    {118u, 152u, 69u},
+     {118u, 156u, 5u},
+-    {119u, 228u, 49u},
++    {119u, 228u, 65u},
+     {119u, 100u, 2u},
+     {120u, 236u, 1u},
+     {120u, 240u, 1u},
+     {121u, 232u, 1u},
+     {121u, 120u, 2u},
+     {122u, 148u, 5u},
+-    {122u, 152u, 53u},
++    {122u, 152u, 69u},
+     {123u, 148u, 5u},
+     {124u, 244u, 1u},
+     {125u, 248u, 1u},
+@@ -1489,7 +1493,7 @@
+     {135u, 136u, 5u},
+     {136u, 36u, 2u},
+     {136u, 136u, 5u},
+-    {137u, 40u, 2u},
++    {137u, 40u, 50u},
+     {137u, 176u, 2u},
+     {138u, 44u, 2u},
+     {138u, 172u, 2u},
+@@ -1547,7 +1551,7 @@
+     {190u, 252u, 2u},
+     {191u, 56u, 4u},
+     {231u, 160u, 3u},
+-    {231u, 180u, 3u},
++    {231u, 180u, 115u},
+     {232u, 164u, 3u},
+     {233u, 168u, 3u},
+     {234u, 172u, 3u},
+@@ -1598,26 +1602,39 @@
+     {95u, 161u, 5u},
+     {100u, 157u, 5u},
+ };
+-static const DoomDoorConfig doom_doors[5u] PROGMEM = {
++static const DoomDoorConfig doom_doors[7u] PROGMEM = {
+     {22u,23,23,34},
+     {29u,6,6,15},
++    {31u,6,6,19},
+     {37u,6,6,16},
+-    {46u,17,26,26},
++    {42u,7,7,26},
+     {55u,8,8,19},
++    {58u,8,8,27},
+ };
+-static const DoomDoorTrigger doom_door_triggers[7u] PROGMEM = {
+-    {44u,45u,4u},
+-    {73u,74u,3u},
++static const DoomDoorTrigger doom_door_triggers[6u] PROGMEM = {
++    {44u,45u,5u},
+     {113u,112u,0u},
+-    {118u,122u,2u},
+-    {121u,119u,2u},
++    {118u,122u,3u},
++    {121u,119u,3u},
+     {129u,135u,1u},
+     {134u,130u,1u},
+ };
+-static const DoomLiftConfig doom_lifts[1u] PROGMEM = {
++static const DoomDoorGroupTrigger doom_door_use_groups[2u] PROGMEM = {
++    {5u,6u,0x0004u},
++    {73u,74u,0x0010u},
++};
++static const DoomDoorGroupTrigger doom_door_walk_groups[1u] PROGMEM = {
++    {210u,207u,0x0040u},
++};
++static const DoomLiftConfig doom_lifts[5u] PROGMEM = {
+     {21u,23,6,0x00u},
++    {46u,17,7,0x01u},
++    {47u,17,7,0x01u},
++    {50u,17,7,0x01u},
++    {51u,17,7,0x01u},
+ };
+-static const DoomLiftTrigger doom_lift_triggers[1u] PROGMEM = {
++static const DoomLiftTrigger doom_lift_triggers[2u] PROGMEM = {
++    {81u,82u,0x9eu},
+     {114u,96u,0x81u},
+ };
+ static const DoomPickup doom_pickups[20u] PROGMEM = {
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' /tmp/doom_pass23_base/DoomWireframe/maps/doom_map_map07.h /mnt/data/doom_pass24_work/DoomWireframe/maps/doom_map_map07.h
+--- /tmp/doom_pass23_base/DoomWireframe/maps/doom_map_map07.h	2026-08-07 22:14:22.000000000 +0000
++++ /mnt/data/doom_pass24_work/DoomWireframe/maps/doom_map_map07.h	2026-08-07 23:45:53.825913040 +0000
+@@ -16,6 +16,9 @@
+ #define DOOM_COLLISION_EDGE_COUNT 132u
+ #define DOOM_DOOR_COUNT 1u
+ #define DOOM_DOOR_TRIGGER_COUNT 1u
++#define DOOM_DOOR_USE_GROUP_COUNT 0u
++#define DOOM_DOOR_WALK_GROUP_COUNT 0u
++#define DOOM_DOOR_STAY_MASK 0x0001u
+ #define DOOM_LIFT_COUNT 0u
+ #define DOOM_LIFT_TRIGGER_COUNT 0u
+ #define DOOM_PICKUP_COUNT 51u
+@@ -67,6 +70,7 @@
+ typedef struct __attribute__((packed)) { uint8_t b0,b1,b2; } DoomCollisionEdge;
+ typedef struct __attribute__((packed)) { uint8_t sector; int8_t floor,closed,opened; } DoomDoorConfig;
+ typedef struct __attribute__((packed)) { uint16_t v1,v2; uint8_t door; } DoomDoorTrigger;
++typedef struct __attribute__((packed)) { uint16_t v1,v2,mask; } DoomDoorGroupTrigger;
+ typedef struct __attribute__((packed)) { uint8_t sector; int8_t top,bottom; uint8_t flags; } DoomLiftConfig;
+ typedef struct __attribute__((packed)) { uint16_t v1,v2; uint8_t flags; } DoomLiftTrigger;
+ typedef struct __attribute__((packed)) { int16_t x,y; uint16_t ss; uint8_t kind; } DoomPickup;
+@@ -923,6 +927,12 @@
+ static const DoomDoorTrigger doom_door_triggers[1u] PROGMEM = {
+     {138u,135u,0u},
+ };
++static const DoomDoorGroupTrigger doom_door_use_groups[1u] PROGMEM = {
++    {0u,0u,0u},
++};
++static const DoomDoorGroupTrigger doom_door_walk_groups[1u] PROGMEM = {
++    {0u,0u,0u},
++};
+ static const DoomLiftConfig doom_lifts[1u] PROGMEM = {
+     {0u,0,0,0u},
+ };
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' /tmp/doom_pass23_base/DoomWireframe/tools/check_pass24.py /mnt/data/doom_pass24_work/DoomWireframe/tools/check_pass24.py
+--- /tmp/doom_pass23_base/DoomWireframe/tools/check_pass24.py	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/doom_pass24_work/DoomWireframe/tools/check_pass24.py	2026-08-07 23:47:41.286246130 +0000
+@@ -0,0 +1,54 @@
++#!/usr/bin/env python3
++from pathlib import Path
++import re
++root=Path(__file__).resolve().parents[1]
++s=(root/'DoomWireframe.c').read_text()
++g=(root/'tools/gen_iwad_map.py').read_text()
++h=(root/'maps/doom_map_map01.h').read_text()
++
++# Runtime: permanent doors stop at the open ceiling and tagged groups can be
++# activated by USE or line crossing without a new SRAM thinker array.
++for needle in [
++    '#ifndef DOOM_DOOR_STAY_MASK',
++    'static void doom_open_doors_mask(uint16_t mask)',
++    'DOOM_DOOR_STAY_MASK&((uint16_t)1u<<i)',
++    'doom_door_use_groups[i].mask',
++    'doom_door_walk_groups[i].mask',
++    'doom_check_walk_doors(oldx,oldy,newx,newy);',
++]:
++    assert needle in s,needle
++
++# Generator knows the exact MAP01 classic subset.
++for needle in [
++    'TAG_DOOR_STAY_WALK_SPECIALS = {2, 86}',
++    'TAG_DOOR_STAY_USE_SPECIALS = {61, 103}',
++    'LOWER_STAY_USE_SPECIALS = {102}',
++    'Vanilla type 102: S1 lower floor to highest surrounding floor.',
++    'exact_tagged_doors=(len(exact_door_secs)<=15)',
++]:
++    assert needle in g,needle
++
++# MAP01 WAD-derived compact result. Door IDs: 0=sec22, 1=29, 2=31,
++# 3=37, 4=42, 5=55, 6=58. Stay-open bits are 0,2,4,5,6.
++assert '#define DOOM_DOOR_COUNT 7u' in h
++assert '#define DOOM_DOOR_TRIGGER_COUNT 6u' in h
++assert '#define DOOM_DOOR_USE_GROUP_COUNT 2u' in h
++assert '#define DOOM_DOOR_WALK_GROUP_COUNT 1u' in h
++assert '#define DOOM_DOOR_STAY_MASK 0x0075u' in h
++assert '#define DOOM_LIFT_COUNT 5u' in h
++assert '#define DOOM_LIFT_TRIGGER_COUNT 2u' in h
++# Type 103 tag 2 -> door sector 31 (bit 2), tag 4 -> sector 42 (bit 4).
++assert '{5u,6u,0x0004u}' in h
++assert '{73u,74u,0x0010u}' in h
++# Type 2 tag 6 -> sector 58 (bit 6), walk-over and stay open.
++assert '{210u,207u,0x0040u}' in h
++# Type 102 tag 3 lowers four floor sectors (lift bits 1..4), USE-triggered.
++assert '{81u,82u,0x9eu}' in h
++for row in ['{46u,17,7,0x01u}', '{47u,17,7,0x01u}',
++            '{50u,17,7,0x01u}', '{51u,17,7,0x01u}']:
++    assert row in h,row
++# Existing type-62 lift remains reusable (bit 0, USE-triggered, no stay flag).
++assert '{21u,23,6,0x00u}' in h
++assert '{114u,96u,0x81u}' in h
++
++print('PASS: Pass24 MAP01 permanent doors, tagged switch/walk actions and permanent floor drops')
+diff -ruN '--exclude=__pycache__' '--exclude=*.pyc' /tmp/doom_pass23_base/DoomWireframe/tools/gen_iwad_map.py /mnt/data/doom_pass24_work/DoomWireframe/tools/gen_iwad_map.py
+--- /tmp/doom_pass23_base/DoomWireframe/tools/gen_iwad_map.py	2026-08-07 22:15:22.000000000 +0000
++++ /mnt/data/doom_pass24_work/DoomWireframe/tools/gen_iwad_map.py	2026-08-07 23:47:29.714963217 +0000
+@@ -12,13 +12,31 @@
+ ASPECT_NUM = 6
+ ASPECT_DEN = 5
+ DAMAGE_SPECIALS = {4, 5, 7, 16}
+-DOOR_SPECIALS = {1, 26, 27, 28, 31, 46, 61, 63, 86, 90, 103, 117, 118}
++# Door action subset used by the selected classic maps.
++# Manual specials target the sector immediately behind the used linedef.
++MANUAL_DOOR_WAIT_SPECIALS = {1, 26, 27, 28}
++MANUAL_DOOR_STAY_SPECIALS = {31, 32, 33, 34}
++# Tagged specials target every sector carrying the linedef tag.
++TAG_DOOR_STAY_WALK_SPECIALS = {2, 86}
++TAG_DOOR_WAIT_WALK_SPECIALS = {4, 90}
++TAG_DOOR_STAY_USE_SPECIALS = {61, 103}
++TAG_DOOR_WAIT_USE_SPECIALS = {63}
++MANUAL_DOOR_SPECIALS = MANUAL_DOOR_WAIT_SPECIALS | MANUAL_DOOR_STAY_SPECIALS
++TAG_DOOR_SPECIALS = (TAG_DOOR_STAY_WALK_SPECIALS | TAG_DOOR_WAIT_WALK_SPECIALS |
++                     TAG_DOOR_STAY_USE_SPECIALS | TAG_DOOR_WAIT_USE_SPECIALS)
++DOOR_SPECIALS = MANUAL_DOOR_SPECIALS | TAG_DOOR_SPECIALS
++# Pass-23 adjacent-sector fallback retained only for maps whose exact dynamic
++# door set cannot fit the compact 4-bit per-side door role (currently E1M3).
++LEGACY_DOOR_SPECIALS = {1, 26, 27, 28, 31, 46, 61, 63, 86, 90, 103, 117, 118}
++
+ # Classic platform/lift family: lower to lowest neighboring floor, wait, return.
+ LIFT_WALK_SPECIALS = {10, 88, 120, 121}
+ LIFT_USE_SPECIALS = {21, 62, 122, 123}
++# One-shot permanent floor lowers.
+ LOWER_STAY_WALK_SPECIALS = {36}
++LOWER_STAY_USE_SPECIALS = {102}
+ LIFT_SPECIALS = LIFT_WALK_SPECIALS | LIFT_USE_SPECIALS
+-MOVER_FLOOR_SPECIALS = LIFT_SPECIALS | LOWER_STAY_WALK_SPECIALS
++MOVER_FLOOR_SPECIALS = LIFT_SPECIALS | LOWER_STAY_WALK_SPECIALS | LOWER_STAY_USE_SPECIALS
+ # Standard player teleports used by classic Doom-format maps. 39 is W1, 97 is WR.
+ TELEPORT_SPECIALS = {39, 97}
+ 
+@@ -163,17 +181,51 @@
+             if sec in secs: out.update(x for x in secs if x!=sec)
+         return out
+ 
+-    door_secs=set(); lift_secs=set(); stay_bottom_secs=set()
++    # Build the exact Doom door target set first.  The compact per-seg metadata
++    # currently has four bits per door role, so maps needing >15 simultaneous
++    # dynamic door sectors retain the older adjacent-sector fallback until the
++    # role field is widened. MAP01/MAP07 fit the exact representation.
++    exact_door_secs=set(); exact_door_stay_secs=set()
++    for ld in linedefs:
++        spec,tag=ld[3],ld[4]
++        if spec in MANUAL_DOOR_SPECIALS and ld[6]!=0xffff:
++            sec=sidedefs[ld[6]][5]
++            exact_door_secs.add(sec)
++            if spec in MANUAL_DOOR_STAY_SPECIALS: exact_door_stay_secs.add(sec)
++        elif spec in TAG_DOOR_SPECIALS and tag:
++            tagged={si for si,sec in enumerate(sectors) if sec[6]==tag}
++            exact_door_secs.update(tagged)
++            if spec in (TAG_DOOR_STAY_WALK_SPECIALS|TAG_DOOR_STAY_USE_SPECIALS):
++                exact_door_stay_secs.update(tagged)
++
++    exact_tagged_doors=(len(exact_door_secs)<=15)
++    if exact_tagged_doors:
++        door_secs=set(exact_door_secs)
++        door_stay_secs=set(exact_door_stay_secs)
++    else:
++        # Legacy compact fallback used by E1M3 (20 exact dynamic door sectors).
++        door_secs=set(); door_stay_secs=set()
++        for ld in linedefs:
++            if ld[3] in LEGACY_DOOR_SPECIALS and ld[6]!=0xffff:
++                sec=sidedefs[ld[6]][5]
++                door_secs.add(sec)
++                if ld[3] in (MANUAL_DOOR_STAY_SPECIALS|
++                             TAG_DOOR_STAY_WALK_SPECIALS|TAG_DOOR_STAY_USE_SPECIALS):
++                    door_stay_secs.add(sec)
++
++    lift_secs=set(); stay_bottom_secs=set(); lower_highest_secs=set()
+     for ld in linedefs:
+         spec,tag=ld[3],ld[4]
+-        if spec in DOOR_SPECIALS and ld[6]!=0xffff:
+-            door_secs.add(sidedefs[ld[6]][5])
+-        elif spec in MOVER_FLOOR_SPECIALS and tag:
+-            tagged={si for si,s in enumerate(sectors) if s[6]==tag}
++        if spec in MOVER_FLOOR_SPECIALS and tag:
++            tagged={si for si,sec in enumerate(sectors) if sec[6]==tag}
+             lift_secs.update(tagged)
+-            if spec in LOWER_STAY_WALK_SPECIALS: stay_bottom_secs.update(tagged)
++            if spec in LOWER_STAY_WALK_SPECIALS:
++                stay_bottom_secs.update(tagged)
++            elif spec in LOWER_STAY_USE_SPECIALS:
++                stay_bottom_secs.update(tagged)
++                lower_highest_secs.update(tagged)
+     door_secs=sorted(door_secs); lift_secs=sorted(lift_secs)
+-    if len(door_secs)>15: raise SystemExit(f'{args.mapname}: too many doors ({len(door_secs)})')
++    if len(door_secs)>15: raise SystemExit(f'{args.mapname}: too many compact doors ({len(door_secs)})')
+     if len(lift_secs)>7: raise SystemExit(f'{args.mapname}: too many lifts ({len(lift_secs)})')
+     if set(door_secs)&set(lift_secs): raise SystemExit('sector cannot be door and lift in compact metadata')
+     door_id_by_sec={sec:i for i,sec in enumerate(door_secs)}
+@@ -189,8 +241,12 @@
+     lifts=[]
+     for sec in lift_secs:
+         top_ps=fp_sectors[sec][0]; nb=neighbours(sec)
+-        if sec in stay_bottom_secs:
+-            # Vanilla type 36: W1 fast lower to 8 above highest neighboring floor.
++        if sec in lower_highest_secs:
++            # Vanilla type 102: S1 lower floor to highest surrounding floor.
++            bottom_world=max(sectors[n][0] for n in nb) if nb else sectors[sec][0]
++            cfg=0x01  # stay at bottom
++        elif sec in stay_bottom_secs:
++            # Vanilla type 36: W1 turbo lower to 8 above highest neighboring floor.
+             bottom_world=(max(sectors[n][0] for n in nb)+8) if nb else sectors[sec][0]
+             cfg=0x03  # stay at bottom + fast
+         else:
+@@ -261,11 +317,32 @@
+             if prev is None or (prev==0xff and door!=0xff): collision_by_key[key]=door
+     collision=[(v1,v2,d) for (v1,v2),d in sorted(collision_by_key.items())]
+ 
++    # Manual doors remain direct one-door USE triggers. Tagged door actions are
++    # emitted as masks so one switch/walk line can operate every sector with its tag.
+     door_triggers=[]
++    door_use_groups=[]
++    door_walk_groups=[]
+     for ld in linedefs:
+-        if ld[3] not in DOOR_SPECIALS or ld[6]==0xffff: continue
+-        sec=sidedefs[ld[6]][5]
+-        if sec in door_id_by_sec: door_triggers.append((ld[0],ld[1],door_id_by_sec[sec]))
++        spec,tag=ld[3],ld[4]
++        if exact_tagged_doors:
++            if spec in MANUAL_DOOR_SPECIALS and ld[6]!=0xffff:
++                sec=sidedefs[ld[6]][5]
++                if sec in door_id_by_sec:
++                    door_triggers.append((ld[0],ld[1],door_id_by_sec[sec]))
++            elif spec in TAG_DOOR_SPECIALS and tag:
++                mask=0
++                for sec in door_secs:
++                    if sectors[sec][6]==tag: mask|=1<<door_id_by_sec[sec]
++                if mask:
++                    row=(ld[0],ld[1],mask)
++                    if spec in (TAG_DOOR_STAY_USE_SPECIALS|TAG_DOOR_WAIT_USE_SPECIALS):
++                        door_use_groups.append(row)
++                    else:
++                        door_walk_groups.append(row)
++        elif spec in LEGACY_DOOR_SPECIALS and ld[6]!=0xffff:
++            sec=sidedefs[ld[6]][5]
++            if sec in door_id_by_sec:
++                door_triggers.append((ld[0],ld[1],door_id_by_sec[sec]))
+ 
+     lift_triggers=[]
+     for ld in linedefs:
+@@ -274,7 +351,7 @@
+         for sec in lift_secs:
+             if sectors[sec][6]==ld[4]: mask|=1<<lift_id_by_sec[sec]
+         if mask:
+-            flags=mask | (0x80 if ld[3] in LIFT_USE_SPECIALS else 0)
++            flags=mask | (0x80 if ld[3] in (LIFT_USE_SPECIALS|LOWER_STAY_USE_SPECIALS) else 0)
+             lift_triggers.append((ld[0],ld[1],flags))
+ 
+     ssfloor=[fp_sectors[s][0] for s in ss_sector]
+@@ -389,6 +466,8 @@
+     collision_text='\n'.join('    {%du, %du, %du},'%pack_vpair_door(v1,v2,door) for v1,v2,door in collision) or '    {0u,0u,0u},'
+     door_text='\n'.join(f'    {{{sec}u,{floor},{closed},{opened}}},' for sec,floor,closed,opened in doors) or '    {0u,0,0,0},'
+     door_trigger_text='\n'.join(f'    {{{v1}u,{v2}u,{door}u}},' for v1,v2,door in door_triggers) or '    {0u,0u,0u},'
++    door_use_group_text='\n'.join(f'    {{{v1}u,{v2}u,0x{mask:04x}u}},' for v1,v2,mask in door_use_groups) or '    {0u,0u,0u},'
++    door_walk_group_text='\n'.join(f'    {{{v1}u,{v2}u,0x{mask:04x}u}},' for v1,v2,mask in door_walk_groups) or '    {0u,0u,0u},'
+     lift_text='\n'.join(f'    {{{sec}u,{top},{bottom},0x{cfg:02x}u}},' for sec,top,bottom,cfg in lifts) or '    {0u,0,0,0u},'
+     lift_trigger_text='\n'.join(f'    {{{v1}u,{v2}u,0x{fl:02x}u}},' for v1,v2,fl in lift_triggers) or '    {0u,0u,0u},'
+     node_text='\n'.join(f'    {{{x},{y},{dx},{dy},{a}u,{b}u,{c}u}},'
+@@ -404,6 +483,7 @@
+     teleport_text='\n'.join(f'    {{{v1}u,{v2}u,{x},{y},{ang}u,{fl}u}},' for v1,v2,x,y,ang,fl in teleports) or '    {0u,0u,0,0,0u,0u},'
+ 
+     coll_store=max(1,len(collision)); door_store=max(1,len(doors)); door_trig_store=max(1,len(door_triggers))
++    door_use_group_store=max(1,len(door_use_groups)); door_walk_group_store=max(1,len(door_walk_groups))
+     lift_store=max(1,len(lifts)); lift_trig_store=max(1,len(lift_triggers)); pickup_store=max(1,len(pickups)); tele_store=max(1,len(teleports)); nav_store=max(1,len(nav_edges))
+     node_dir_decl='int8_t dx,dy;' if dir8 else 'int16_t dx,dy;'
+     out=f'''/* AUTO-GENERATED compact map by tools/gen_iwad_map.py from {args.wad.name}:{args.mapname}. */
+@@ -424,6 +504,9 @@
+ #define DOOM_COLLISION_EDGE_COUNT {len(collision)}u
+ #define DOOM_DOOR_COUNT {len(doors)}u
+ #define DOOM_DOOR_TRIGGER_COUNT {len(door_triggers)}u
++#define DOOM_DOOR_USE_GROUP_COUNT {len(door_use_groups)}u
++#define DOOM_DOOR_WALK_GROUP_COUNT {len(door_walk_groups)}u
++#define DOOM_DOOR_STAY_MASK 0x{sum(1<<door_id_by_sec[sec] for sec in door_stay_secs if sec in door_id_by_sec):04x}u
+ #define DOOM_LIFT_COUNT {len(lifts)}u
+ #define DOOM_LIFT_TRIGGER_COUNT {len(lift_triggers)}u
+ #define DOOM_PICKUP_COUNT {len(pickups)}u
+@@ -475,6 +558,7 @@
+ typedef struct __attribute__((packed)) {{ uint8_t b0,b1,b2; }} DoomCollisionEdge;
+ typedef struct __attribute__((packed)) {{ uint8_t sector; int8_t floor,closed,opened; }} DoomDoorConfig;
+ typedef struct __attribute__((packed)) {{ uint16_t v1,v2; uint8_t door; }} DoomDoorTrigger;
++typedef struct __attribute__((packed)) {{ uint16_t v1,v2,mask; }} DoomDoorGroupTrigger;
+ typedef struct __attribute__((packed)) {{ uint8_t sector; int8_t top,bottom; uint8_t flags; }} DoomLiftConfig;
+ typedef struct __attribute__((packed)) {{ uint16_t v1,v2; uint8_t flags; }} DoomLiftTrigger;
+ typedef struct __attribute__((packed)) {{ int16_t x,y; uint16_t ss; uint8_t kind; }} DoomPickup;
+@@ -518,6 +602,12 @@
+ static const DoomDoorTrigger doom_door_triggers[{door_trig_store}u] PROGMEM = {{
+ {door_trigger_text}
+ }};
++static const DoomDoorGroupTrigger doom_door_use_groups[{door_use_group_store}u] PROGMEM = {{
++{door_use_group_text}
++}};
++static const DoomDoorGroupTrigger doom_door_walk_groups[{door_walk_group_store}u] PROGMEM = {{
++{door_walk_group_text}
++}};
+ static const DoomLiftConfig doom_lifts[{lift_store}u] PROGMEM = {{
+ {lift_text}
+ }};
+@@ -550,11 +640,12 @@
+     args.output.parent.mkdir(parents=True,exist_ok=True); args.output.write_text(out)
+     node_bytes=len(node_rows)*(9 if dir8 else 11)
+     est=(len(verts)*3+len(segs)*9+len(ssecs)*3+node_bytes+len(collision)*3+
+-         len(doors)*4+len(door_triggers)*5+len(lifts)*3+len(lift_triggers)*5+
++         len(doors)*4+len(door_triggers)*5+(len(door_use_groups)+len(door_walk_groups))*6+
++         len(lifts)*4+len(lift_triggers)*5+
+          len(pickups)*7+len(teleports)*10+len(ss_sector)+len(nav_offsets)*2+len(nav_edges)*4+len(dmstarts)*5+130+704)
+     print(f'{args.mapname}: center=({center_x},{center_y}) bbox=({minx},{maxx},{miny},{maxy})')
+     print(f'vertices {len(verts)} segs {len(segs)} subsectors {len(ssecs)} nodes {len(node_rows)} merges {merge_count}')
+-    print(f'collision {len(collision)} doors {len(doors)} lifts {len(lifts)} teleports {len(teleports)} pickups {len(pickups)} nav_edges {len(nav_edges)} dmstarts {len(dmstarts)} node_dir8={dir8}')
++    print(f'collision {len(collision)} doors {len(doors)} door_use_groups {len(door_use_groups)} door_walk_groups {len(door_walk_groups)} lifts {len(lifts)} teleports {len(teleports)} pickups {len(pickups)} nav_edges {len(nav_edges)} dmstarts {len(dmstarts)} node_dir8={dir8} exact_tagged_doors={exact_tagged_doors}')
+     print('estimated compact map/table bytes',est)
+     print('wrote',args.output)
+ 

@@ -1,0 +1,20 @@
+UzeDuke Pass 28 validation
+==========================
+
+PASS: Active project renamed to UzeDuke; E1L1 is the default MAP and ROM basename.
+PASS: UzeDuke.c and UzeDukeSounds.c/.h are the active source names.
+PASS: E1L1 source = 317 sectors, 1937 walls, 639 sprites, 7 generated DM starts.
+PASS: 35 sloped ceilings and 34 sloped floors flattened at conversion time.
+PASS: Build wall record reduced from 5 to 4 bytes.
+PASS: Build sector record reduced from 5 to 4 bytes, with 3 rare count-overflow entries.
+PASS: Sector bbox reduced from 6 to 4 bytes with conservative BUILD_BBOX_SHIFT=2 scaling.
+PASS: Static E1L1 geometry/start estimate 13215 -> 10333 bytes (-2882, -21.8%).
+PASS: Lossless Build projection tables 834 -> 547 bytes (-287).
+PASS: Combined generated map/projection data 14049 -> 10880 bytes (-3169).
+PASS: Point-location checks current sector and direct portal neighbors before full fallback.
+PASS: LOS uses conservative sector-bbox rejection before sector-local wall scans; no unconditional 1937-wall scan remains.
+PASS: 5000 deterministic ray-AABB candidate checks found no bbox false-negative wall candidate.
+PASS: 21 DM-start ray AABBs retain 43..72 walls, average 54, versus 1937 total walls.
+PASS: E1L1 header regenerates byte-identically from supplied DUKE3D.GRP.
+PASS: strict host gcc syntax check passes map IDs 1,2,3,4,5,7,8 and UzeDukeSounds.c.
+LIMITATION: avr-gcc is unavailable in this environment, so final AVR program/SRAM/packed .uze sizes were not measured here.

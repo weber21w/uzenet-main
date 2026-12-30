@@ -1,0 +1,12 @@
+Milestone 11
+============
+
+Changes in this milestone:
+- Switched the build from video mode 5 to video mode 41.
+- Kept the custom mixer / reduced-kernel Makefile setup from milestone 10.
+- Kept the PET charset asset flow from milestones 8/9/10.
+
+Rationale:
+- Mode 5 does not provide the resolution needed for this PET build.
+- Mode 41 is the correct interim target.
+- A later follow-up can strip attributes from mode 41 to recover RAM, since the PET renderer does not need them.

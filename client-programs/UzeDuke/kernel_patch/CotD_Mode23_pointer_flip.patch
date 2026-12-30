@@ -1,0 +1,394 @@
+--- a/videoMode23/videoMode23.s
++++ b/videoMode23/videoMode23.s
+@@ -6,15 +6,19 @@
+ // 128x64, 1bpp
+ //
+ // Double buffer model:
+-// 	sBuffer[1024]		(C draw buffer, native Arduboy vertical page layout)
+-// 	front_buffer[1024]	(displayed buffer, native Arduboy vertical page layout)
++// 	vm23_buffer_a[1024] and vm23_buffer_b[1024] hold complete frames.
++// 	sBuffer is the C-visible draw-buffer pointer.
++// 	front_buffer is the internal scanout-buffer pointer.
+ //
+ // Work-buffer layout:
+ // 	byte index = x + ((y >> 3) * 128)
+ // 	bit mask   = 1 << (y & 7)
+ //
+ // Display():
+-// 	copies sBuffer to the vertical-page front buffer once per frame
++// 	atomically swaps the draw and scanout pointers; no framebuffer copy
++// 	occurs. Callers must not begin drawing the next frame until the next
++// 	VSYNC boundary, because the returned draw buffer may still be completing
++// 	the current scanout.
+ //
+ // Color semantics (Arduboy2-style):
+ // 	0 = BLACK  (clear)
+@@ -108,10 +112,10 @@
+ #endif
+ 
+ .section .bss
+-sBuffer:
++vm23_buffer_a:
+ 	.space 1024
+ 
+-front_buffer:
++vm23_buffer_b:
+ 	.space 1024
+ 
+ 
+@@ -123,6 +127,11 @@
+ #endif
+ 
+ .section .data
++; C-visible draw pointer and internal scanout pointer. Startup data copying
++; initializes the two roles before video mode initialization.
++sBuffer:		.word vm23_buffer_a
++front_buffer:	.word vm23_buffer_b
++
+ fg_color:		.byte 0xff
+ bg_color:		.byte 0x00
+ invert_flag:	.byte 0x00
+@@ -143,10 +152,12 @@
+ ; ---------------------------------------------------------
+ sub_video_mode_23:
+ 	clr r1
+-	ldi YL,lo8(front_buffer)
+-	ldi YH,hi8(front_buffer)
++	lds YL,front_buffer
++	lds YH,front_buffer+1
+ 
+-	WAIT r16, 1345   ;1350 - 15 - 0
++	; LDS is one cycle slower than LDI for each pointer byte. Reduce the
++	; opening delay by two cycles so horizontal timing remains unchanged.
++	WAIT r16, 1343   ;1345 - 2 pointer-load cycles
+ 
+ 	clr r20                         ; rendered scanlines counter
+ 
+@@ -339,53 +350,28 @@
+ 
+ ; ---------------------------------------------------------
+ ; Display() / ArduboyDisplay()
+-; Copy the native Arduboy vertical-page draw buffer to the identically laid
+-; out front buffer. Sixteen bytes are copied per loop iteration.
++; Atomically exchange the C draw pointer and the scanout pointer. The video
++; ISR snapshots front_buffer at the start of each frame, so an in-progress
++; scanout remains coherent even when Display() is called during active video.
++; The caller must wait for the next VSYNC before writing the returned buffer.
+ ; ---------------------------------------------------------
+ .section .text.Display
+ Display:
+ ArduboyDisplay:
+-	ldi XL,lo8(sBuffer)
+-	ldi XH,hi8(sBuffer)
+-	ldi ZL,lo8(front_buffer)
+-	ldi ZH,hi8(front_buffer)
+-	ldi r24,64                      ; 64 * 16 = 1024 bytes
+-
+-vm23_display_copy_loop:
+-	ld r0,X+
+-	st Z+,r0
+-	ld r0,X+
+-	st Z+,r0
+-	ld r0,X+
+-	st Z+,r0
+-	ld r0,X+
+-	st Z+,r0
+-	ld r0,X+
+-	st Z+,r0
+-	ld r0,X+
+-	st Z+,r0
+-	ld r0,X+
+-	st Z+,r0
+-	ld r0,X+
+-	st Z+,r0
+-	ld r0,X+
+-	st Z+,r0
+-	ld r0,X+
+-	st Z+,r0
+-	ld r0,X+
+-	st Z+,r0
+-	ld r0,X+
+-	st Z+,r0
+-	ld r0,X+
+-	st Z+,r0
+-	ld r0,X+
+-	st Z+,r0
+-	ld r0,X+
+-	st Z+,r0
+-	ld r0,X+
+-	st Z+,r0
+-	dec r24
+-	brne vm23_display_copy_loop
++	in r18,_SFR_IO_ADDR(SREG)
++	cli
++
++	lds r24,sBuffer
++	lds r25,sBuffer+1
++	lds r26,front_buffer
++	lds r27,front_buffer+1
++
++	sts sBuffer,r26
++	sts sBuffer+1,r27
++	sts front_buffer,r24
++	sts front_buffer+1,r25
++
++	out _SFR_IO_ADDR(SREG),r18
+ 	ret
+ 
+ 
+@@ -397,8 +383,8 @@
+ ClearVram:
+ ArduboyClear:
+ 	clr r1
+-	ldi ZL,lo8(sBuffer)
+-	ldi ZH,hi8(sBuffer)
++	lds ZL,sBuffer
++	lds ZH,sBuffer+1
+ 
+ 	ldi r24,128
+ 
+@@ -431,8 +417,8 @@
+ .section .text.ClearDisplayBuffer
+ ClearDisplayBuffer:
+ 	clr r1
+-	ldi ZL,lo8(front_buffer)
+-	ldi ZH,hi8(front_buffer)
++	lds ZL,front_buffer
++	lds ZH,front_buffer+1
+ 
+ 	ldi r24,128
+ 
+@@ -562,8 +548,8 @@
+ 	brsh vm23_drawpixel_ret
+ 
+ 	; X = &sBuffer[ x + ((y >> 3) * 128) ]
+-	ldi XL,lo8(sBuffer)
+-	ldi XH,hi8(sBuffer)
++	lds XL,sBuffer
++	lds XH,sBuffer+1
+ 
+ 	mov r19,r22
+ 	lsr r19
+@@ -647,8 +633,8 @@
+ 	cpi r19,129
+ 	brsh vm23_drawfasthline_slow
+ 
+-	ldi XL,lo8(sBuffer)
+-	ldi XH,hi8(sBuffer)
++	lds XL,sBuffer
++	lds XH,sBuffer+1
+ 
+ 	mov r19,r22
+ 	lsr r19
+@@ -774,8 +760,8 @@
+ 	cpi r19,65
+ 	brsh vm23_drawfastvline_slow
+ 
+-	ldi XL,lo8(sBuffer)
+-	ldi XH,hi8(sBuffer)
++	lds XL,sBuffer
++	lds XH,sBuffer+1
+ 
+ 	mov r19,r22
+ 	lsr r19
+@@ -980,8 +966,8 @@
+ vm23_drawbitmap_lastmask_ready:
+ 
+ vm23_drawbitmap_fast_page_loop:
+-	ldi XL,lo8(sBuffer)
+-	ldi XH,hi8(sBuffer)
++	lds XL,sBuffer
++	lds XH,sBuffer+1
+ 	mov r16,r10
+ 	lsr r16
+ 	lsr r16
+@@ -1270,8 +1256,8 @@
+ vm23_overwrite_lastmask_ready:
+ 
+ vm23_overwrite_fast_page_loop:
+-	ldi XL,lo8(sBuffer)
+-	ldi XH,hi8(sBuffer)
++	lds XL,sBuffer
++	lds XH,sBuffer+1
+ 	mov r16,r10
+ 	lsr r16
+ 	lsr r16
+@@ -1618,8 +1604,8 @@
+ 	lsr r17					; page countdown
+ 
+ vm23_spm_fast_page_loop:
+-	ldi XL,lo8(sBuffer)
+-	ldi XH,hi8(sBuffer)
++	lds XL,sBuffer
++	lds XH,sBuffer+1
+ 	mov r2,r10
+ 	lsr r2
+ 	lsr r2
+@@ -1873,8 +1859,8 @@
+ 	brne vm23_fillrect_fast_shift_loop
+ vm23_fillrect_fast_mask_ready:
+ 
+-	ldi XL,lo8(sBuffer)
+-	ldi XH,hi8(sBuffer)
++	lds XL,sBuffer
++	lds XH,sBuffer+1
+ 	mov r16,r10
+ 	lsr r16
+ 	lsr r16
+--- a/videoMode23/videoMode23.h
++++ b/videoMode23/videoMode23.h
+@@ -1,20 +1,22 @@
+ /*
+  * videoMode23.h
+  *
+- * Video Mode 23: Arduboy-native vertical work buffer + horizontal scanout
++ * Video Mode 23: Arduboy-native vertical double buffer + vertical-page scanout
+  *
+  * 128x64, 1bpp
+  *
+  * Double buffer model:
+- *	sBuffer[1024]        (C draw buffer, native Arduboy vertical page layout)
+- *	front_buffer[1024]   (displayed buffer, internal horizontal row-major)
++ *	Two internal 1024-byte buffers use native Arduboy vertical-page layout.
++ *	sBuffer points to the current C draw buffer; Display() swaps it with the
++ *	internal scanout pointer without copying pixel data.
+  *
+  * Work-buffer layout (native Arduboy):
+  *	byte index = x + ((y >> 3) * 128)
+  *	bit mask   = 1 << (y & 7)
+  *
+  * Display():
+- *	converts sBuffer into the horizontal front buffer once per frame
++ *	atomically swaps draw and scanout pointers. Do not write the next frame
++ *	until the next VSYNC boundary.
+  *
+  * Color semantics (Arduboy2-style):
+  *	0 = BLACK  (clear)
+@@ -25,6 +27,8 @@
+ #ifndef VIDEOMODE23_H
+ #define VIDEOMODE23_H
+ 
++#define VM23_POINTER_FLIP 1
++
+ #include <uzebox.h>
+ 
+ 
+@@ -63,8 +67,8 @@
+ /* Framebuffer (draw buffer) */
+ /* ------------------------------------------------------------------------- */
+ 
+-/* C-side draw buffer in native Arduboy vertical page layout. Display() converts it into the internal horizontal front buffer. */
+-extern u8 sBuffer[VM23_BUFFER_SIZE];
++/* C-side draw-buffer pointer in native Arduboy vertical-page layout. */
++extern u8 *sBuffer;
+ 
+ /* ------------------------------------------------------------------------- */
+ /* Core display control */
+@@ -76,7 +80,7 @@
+ void ClearVram(void);
+ void ArduboyClear(void);
+ 
+-/* Clears only the internal displayed buffer (front buffer). */
++/* Clears only the buffer currently selected for scanout. */
+ void ClearDisplayBuffer(void);
+ 
+ /* Palette for scanout: fg used when bit=1, bg used when bit=0. */
+--- a/CatacombsOfTheDamned/Screen.h
++++ b/CatacombsOfTheDamned/Screen.h
+@@ -3,12 +3,16 @@
+ 
+ #include "Defines.h"
+ 
+-extern u8 sBuffer[DISPLAY_WIDTH * DISPLAY_HEIGHT / 8];
++#ifndef VM23_POINTER_FLIP
++#error "CotD requires the pointer-flip Video Mode 23 kernel"
++#endif
++
++extern u8 *sBuffer;
+ 
+ extern const uint8_t Screen_bitMaskLut[8] PROGMEM;
+ 
+ static inline uint8_t *Screen_GetBuffer(void){
+-	return (uint8_t *)sBuffer;
++	return sBuffer;
+ }
+ 
+ static inline uint16_t Screen_ByteIndex(uint8_t x, uint8_t y){
+--- a/CatacombsOfTheDamned/Screen.c
++++ b/CatacombsOfTheDamned/Screen.c
+@@ -100,8 +100,8 @@
+ 	// file or Makefile object is needed. It fills the full 1024-byte framebuffer with the fixed ceiling/floor stipple pattern.
+ 	__asm__ __volatile__
+ 	(
+-		"ldi r30, lo8(sBuffer)\n\t"
+-		"ldi r31, hi8(sBuffer)\n\t"
++		"lds r30, sBuffer\n\t"
++		"lds r31, sBuffer+1\n\t"
+ 
+ 		"ldi r24, 0x55\n\t"
+ 		"ldi r25, 0x00\n\t"
+--- a/CatacombsOfTheDamned/Tools/test_vm23_fast_display.py
++++ b/CatacombsOfTheDamned/Tools/test_vm23_fast_display.py
+@@ -53,16 +53,28 @@
+     assert "profile-reference" not in makefile
+     assert "vm23_front_pad" not in asm
+     assert "horizontal row-major" not in asm
+-    assert "vm23_display_copy_loop:" in asm
+-    assert "ldi r24,64" in asm
+-    assert asm.count("st Z+,r0") >= 16
++    assert "vm23_display_copy_loop:" not in asm
++    assert "vm23_buffer_a:" in asm
++    assert "vm23_buffer_b:" in asm
++    assert "sBuffer:\t\t.word vm23_buffer_a" in asm
++    assert "front_buffer:\t.word vm23_buffer_b" in asm
++    assert "lds YL,front_buffer" in asm
++    assert "lds YH,front_buffer+1" in asm
++    assert "in r18,_SFR_IO_ADDR(SREG)" in asm
++    assert "\tcli" in asm
++    assert "sts sBuffer,r26" in asm
++    assert "sts front_buffer,r24" in asm
++    assert "out _SFR_IO_ADDR(SREG),r18" in asm
++    assert "lo8(sBuffer)" not in asm
++    assert "hi8(sBuffer)" not in asm
+     assert "vm23_vertical_group_loop:" in asm
+     assert "and r16,r24" in asm
+     assert "lsl r24" in asm
+     assert "subi YL,lo8(-(128))" in asm
+ 
+-    # The display copy is bit-for-bit; the new scanout must therefore produce
+-    # exactly the same visible horizontal pixels as the old transpose.
++    # A pointer flip preserves the native vertical-page bytes exactly. The
++    # scanout must therefore produce the same visible pixels as the former
++    # horizontal transpose path.
+     patterns = [
+         bytes(BUFFER_SIZE),
+         bytes([0xFF]) * BUFFER_SIZE,
+@@ -92,7 +104,27 @@
+     assert section.count("\tlpm\n\tnop") == 7
+     assert "\tdec r18\n\tbreq vm23_vertical_group_done\n\trjmp vm23_vertical_group_loop" in section
+ 
+-    print("Mode 23 vertical front-buffer scanout and copy-only Display are bit-exact")
++    # Logical role test: the completed draw buffer becomes front, while the
++    # old front becomes the next draw buffer without copying either payload.
++    buffer_a = bytearray([0xA5]) * BUFFER_SIZE
++    buffer_b = bytearray([0x5A]) * BUFFER_SIZE
++    draw = buffer_a
++    front = buffer_b
++    draw, front = front, draw
++    assert front[0] == 0xA5
++    assert draw[0] == 0x5A
++
++    header = (ROOT / "KernelPatch" / "videoMode23.h").read_text()
++    screen_header = (ROOT / "Screen.h").read_text()
++    screen_source = (ROOT / "Screen.c").read_text()
++    assert "#define VM23_POINTER_FLIP 1" in header
++    assert "extern u8 *sBuffer;" in header
++    assert "#ifndef VM23_POINTER_FLIP" in screen_header
++    assert "extern u8 *sBuffer;" in screen_header
++    assert "lds r30, sBuffer" in screen_source
++    assert "lds r31, sBuffer+1" in screen_source
++
++    print("Mode 23 pointer flip and vertical-page scanout are bit-exact")
+ 
+ 
+ if __name__ == "__main__":

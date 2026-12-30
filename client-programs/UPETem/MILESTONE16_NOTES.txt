@@ -1,0 +1,13 @@
+Milestone 16
+===========
+
+Changes in this milestone:
+- Restored both PET charsets in the build and in runtime charset selection.
+- Updated pet_charset1.xml and pet_charset2.xml to use gconvert output type "m40".
+- Replaced pet_charset1.inc and pet_charset2.inc with Mode 40/41/42 packed 1bpp data (2048 bytes each).
+- Confirmed old embedded pet_charrom arrays are not present in UPETem.inc.
+- Removed the 2x preview PNG sheets, which were not needed by the build.
+
+Result:
+- Both PET charsets are included again.
+- No old 8bpp charset asset path remains in the project build configuration.

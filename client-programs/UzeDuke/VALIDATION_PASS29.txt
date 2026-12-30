@@ -1,0 +1,19 @@
+UzeDuke Pass 29 validation
+==========================
+
+Automated check:
+  python3 tools/check_pass29.py --grp /path/to/DUKE3D.GRP
+
+Verified against the supplied legal DUKE3D.GRP during development:
+- E1L1 has exactly two SE7 transporter effectors used here.
+- Transport pair is sector 272 <-> sector 259, hitag 252.
+- E1L1 has 38 parallax-ceiling sectors covering 236 wall sides.
+- Generated map header reproduces byte-for-byte from the GRP.
+- Static Build payload is 10,349 bytes (16-byte increase from Pass 28).
+- Sky markers consume spare packed-wall bit 31, with no record growth.
+- Strict host syntax succeeds for BOTS=0 and BOTS=1 on E1L1 plus retained Doom map targets.
+- Pass 26 and Pass 27 regression checks continue to pass.
+
+Not measured in this environment:
+- Final avr-gcc flash/SRAM usage.
+- Real-hardware/CUzeBox play-through of the start-shaft transition.

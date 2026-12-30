@@ -1,0 +1,29 @@
+Pass 21 validation
+==================
+
+Implemented:
+- standard Doom player teleport generator/runtime support (linedefs 39 W1 and 97 WR, THING 14 destinations)
+- teleport tag resolution, destination yaw/floor, telefrag, source/destination puff, W1 used bit
+- current four maps verified to contain zero such teleporters, so teleport runtime compiles out
+- offline WAD sector portal graph
+- subsector -> sector lookup table
+- BFS routing that borrows Mode-23 draw buffer as temporary parent/queue storage
+- bot last-seen pursuit (about 3 seconds)
+- bot weapon/ammo/health/armor pickup goals
+- low-health damaging-floor pickup avoidance
+- DM-start waypoint behavior retained only as fallback
+
+Current graph data:
+E1M1:  85 sectors, 200 directed edges, 0 teleports
+E1M3: 177 sectors, 384 directed edges, 0 teleports
+MAP01: 59 sectors, 128 directed edges, 0 teleports
+MAP07: 29 sectors, 74 directed edges, 0 teleports
+
+Validation performed here:
+- tools/check_pass21.py PASS
+- Pass20 and Pass19 regression checks PASS
+- deterministic regeneration/cmp of all four map headers PASS
+- strict host syntax compile (-O2 -Wall -Wextra -Werror -fstrict-aliasing -Wstrict-aliasing=2) for all four map selections PASS
+- all four sector graphs verified connected
+
+No avr-gcc is installed in this environment. Final AVR link/size and CUzeBox/hardware behavior remain authoritative.

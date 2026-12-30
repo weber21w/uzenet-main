@@ -1,0 +1,19 @@
+Milestone 37
+============
+
+Changes in this milestone:
+- Increased PET_KEY_HOLD_CYCLES from 4,000 to 20,000 PET cycles.
+- Added a ROM-2 BASIC regression that boots to READY, injects an A through the PET matrix path, and verifies that BASIC actually echoes the character.
+
+Why:
+- The Uzebox keyboard driver could successfully deliver a key to UPETem, but the emulator only held the corresponding PET matrix contact for 4 ms of emulated time.
+- PET ROM-2 keyboard scanning is periodic; a 4 ms contact can be asserted and released entirely between scans. The host ROM test reproduced exactly that failure: 4,000 cycles produced no character.
+- Holding for 20,000 cycles spans more than one 60 Hz PET frame (16,667 cycles), guaranteeing that the ROM keyboard scanner has an opportunity to observe the key.
+- This changes only emulated key-contact duration. It does not alter Mode 44 scanline timing or Uzebox keyboard-bus timing.
+
+Regression status:
+- ROM-2 BASIC keyboard hold/injection: PASS
+- Full 1024-byte PET screen-RAM window: PASS
+- All four D64 PRG size tests: PASS
+- Pre-boot load clobber detection: PASS
+- Deferred PETROBOTS load after BASIC startup: PASS

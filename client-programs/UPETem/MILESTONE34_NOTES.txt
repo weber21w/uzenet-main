@@ -1,0 +1,132 @@
+UPETem Milestone 34
+====================
+
+Goal
+----
+Make the existing D64 launcher path an actual buildable part of the ROM, fix the
+loader's boot ordering, and recover enough ATmega644 SRAM to use Petit FatFs
+without disturbing the known-good Mode 44 scanline timing.
+
+Changes
+-------
+
+1. The packaged local Mode 44 is now really used.
+
+   The old generated dependency files showed that the previous ROM was compiling
+   ../../../kernel/videoMode44 rather than this project's ../videoMode44 copy.
+   The old -I".." arrangement was not sufficient to select a custom video mode.
+
+   The project now builds as VIDEO_MODE=0 with VIDEO_MODE_PATH set to the local
+   ../videoMode44 directory.  videoMode44/videoMode.def.h is the custom-mode entry
+   header, and videoMode44.def.h resolves its C/ASM/prototype sources through
+   VIDEO_MODE_PATH.
+
+2. Recovered 1198 bytes of static SRAM from unused Mode 41 compatibility state.
+
+   The PET renderer only needs the 40x25 character VRAM.  It does not use the
+   old full-size per-cell attribute RAM or per-scanline background-color RAM.
+
+       bgcolor: 200 bytes -> 1 byte
+       aram:    1000 bytes -> 1 byte
+       savings:             1198 bytes
+
+   The normal text scanline now repeatedly reads the single fixed attribute
+   byte with non-advancing 2-cycle LD Y operations.  The original LD Y+
+   operations were also 2 cycles.  The old Y-pointer row rewind/advance slots
+   remain in place as same-size, same-cycle pointer no-ops (SUBI/SBCI by zero
+   and ADIW by zero).  This keeps the attribute renderer's instruction schedule
+   intact while preventing any access beyond aram[0].
+
+   Bitmap row selectors that would require the removed full-size ARAM are
+   rejected, and per-line background mode is forced disabled.  UPETem does not
+   use those features.
+
+3. Petit FatFs / D64 launcher is enabled by default.
+
+   default/Makefile now defaults PET_USE_PFF=1 and compiles the kernel's pff.c
+   and diskio.c with PF_USE_LSEEK=1.  To make a launcher-free comparison build:
+
+       make clean && make PET_USE_PFF=0
+
+   A build-config stamp forces affected objects to rebuild when PET_USE_PFF is
+   switched.
+
+4. Fixed manual controller polling in the launcher.
+
+   The project intentionally builds with CONTROLLERS_VSYNC_READ=0.  The launcher
+   now calls ReadControllers() once per VSync before ReadJoypad(), so menu input
+   does not depend on automatic kernel polling.
+
+5. Fixed PET screen-code conversion in the launcher UI.
+
+   Launcher strings are ASCII in AVR flash, but PET screen RAM uses PET screen
+   codes.  PetUiToScreenCode() now converts the printable ASCII range before
+   writing to $8000 screen RAM.  This prevents ordinary ASCII letters from being
+   displayed as the wrong glyphs.
+
+6. D64 PRG loading is now deferred until BASIC has completed cold start.
+
+   Previously the selected PRG was copied into emulated PET RAM immediately
+   after reset.  The PET ROM's BASIC cold-start initialization then overwrote
+   BASIC RAM/pointers, corrupting the just-loaded program.
+
+   The launcher now remembers the selected directory entry, exits the launcher,
+   emulates the PET until the ROM-2 BASIC input loop is reached with the expected
+   empty-program pointers, and only then copies the PRG into PET RAM, updates
+   BASIC pointers, synchronizes video, and queues "run\r".
+
+   The ready test is deterministic rather than an arbitrary frame delay.  A
+   120-frame timeout leaves the machine at BASIC if the expected ROM-2 state is
+   not reached.
+
+Host regressions
+----------------
+
+Run from this directory with:
+
+    tests/run_host_tests.sh
+
+The included tests currently verify:
+
+* all four PRGs in petrobots-shareware v1.1.d64 load to their exact directory
+  byte sizes, including the final partial sector;
+* loading PETROBOTS before BASIC cold start is demonstrably clobbered;
+* ROM-2 reaches the expected BASIC-ready loop at frame 21 in the host harness;
+* deferred PETROBOTS loading preserves the complete 16865-byte program at
+  $0401-$45E0 and sets the BASIC end pointer to $45E0.
+
+The patched UPETem.c also passes a host C syntax check with PET_USE_PFF enabled.
+
+Build status / next hardware check
+----------------------------------
+
+This environment does not contain avr-gcc, so Milestone 34 deliberately does
+NOT include a newly-built .elf/.hex/.uze.  Old build products were removed so
+none can be mistaken for this source revision.
+
+First verification in a full Uzebox source tree should be:
+
+    cd default
+    make clean && make
+    avr-size -C --mcu=atmega644 UPETem.elf
+
+The pre-change ELF used 3954 bytes of BSS.  The local Mode 44 change removes
+1198 bytes before adding the Petit FatFs/launcher state, so SRAM should have
+substantially more room than the previous 142-byte margin, but the final AVR
+link/map is authoritative.
+
+Then verify on real hardware/emulator:
+
+1. Mode 44 remains vertically/horizontally locked and visually identical.
+2. The D64 launcher displays readable PET text and responds to the joypad.
+3. PETROBOTS, TILESET.PET, LEVEL-A, and LEVEL-B load from SD/D64.
+4. Selected programs reach BASIC and execute the queued RUN without RAM damage.
+
+Files added for regression testing
+----------------------------------
+
+tests/include/uzebox.h
+tests/include/avr/pgmspace.h
+tests/d64_boot_regression.c
+tests/run_host_tests.sh
+tests/include/pff.h

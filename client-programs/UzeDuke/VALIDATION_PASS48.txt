@@ -1,0 +1,24 @@
+UzeDuke Pass 48 validation
+==========================
+
+Source-map checks against the user's DUKE3D.GRP / E1L1.MAP:
+- native sector lotag-20 doors: 4 (sectors 85, 101, 242, 286)
+- retained SE11 vertical-door groups: 5
+- total vertical-door groups: 9
+- door use points: 13
+- viewscreens: 5
+- CAMERA1 viewpoints: 7 (not drawn as world entities)
+- lighting-only tile-712 switches omitted
+- multi-loop sectors eligible for a second portal window: 19
+
+Runtime changes:
+- mover nibble 1..12 = vertical door, 13..14 = simple elevator
+- viewscreen marker fixed at 9x9 screen pixels with animated 1-bit static
+- camera mode blinks *REC at bottom-left
+- multi-loop second-visit state: 5 bytes permanent SRAM
+- fast Pass 37/38 render and Pass 38 hitscan paths retained
+
+Validation performed:
+- deterministic E1L1 header regeneration from DUKE3D.GRP
+- strict host -Wall -Wextra -Werror syntax compilation with BOTS=0 and BOTS=1
+- Duke target plus six retained Doom map targets

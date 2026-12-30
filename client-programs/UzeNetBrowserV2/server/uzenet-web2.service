@@ -1,0 +1,37 @@
+[Unit]
+Description=UzeNetBrowser v2 Visual + Reader + Video Hybrid Bridge (UMX1 UDP :8452 + WS :8453)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=uzenet
+Group=uzenet
+WorkingDirectory=/opt/uzenet/uzenet-web2
+Environment=PYTHONUNBUFFERED=1
+Environment=PATH=/opt/uzenet/runtimes/node-v24.24.0/bin:/usr/local/bin:/usr/bin:/bin
+Environment=NODE_PATH=/opt/uzenet/UzenetBrowser/server/node_modules
+Environment=PLAYWRIGHT_BROWSERS_PATH=/opt/uzenet/runtimes/playwright-1.64.1/browsers
+Environment=XDG_CACHE_HOME=/var/lib/uzenet-web2/cache
+Environment=HOME=/var/lib/uzenet-web2
+ExecStart=/usr/bin/python3 /opt/uzenet/uzenet-web2/web2_server.py --host 0.0.0.0 --port 8452 --ws-host 127.0.0.1 --ws-port 8453 --demo-dir /var/lib/uzenet-tube/demos --cookies /etc/uzenet/tube-cookies.txt --udp-s0-chunk 32 --udp-s1-chunk 32
+StateDirectory=uzenet-web2
+StateDirectoryMode=0750
+CacheDirectory=uzenet-web2
+CacheDirectoryMode=0750
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/uzenet-web2 /var/cache/uzenet-web2
+RestrictSUIDSGID=true
+MemoryHigh=768M
+MemoryMax=1024M
+TasksMax=512
+Restart=on-failure
+RestartSec=3
+SyslogIdentifier=uzenet-web2
+
+[Install]
+WantedBy=multi-user.target

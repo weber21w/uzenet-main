@@ -1,0 +1,8 @@
+Pass 51 validation:
+- E1L1 generator deterministic against user-supplied DUKE3D.GRP
+- 178 compact walls marked as true inner-loop ordering candidates
+- iconic crate loop (sector 182) and dumpster loop (sector 185) explicitly marked
+- midpoint depth used only for marked walls in multi-loop sectors
+- all normal sector walls retain Pass 37/38 hot ordering path
+- Build door USE permits close-range (<=48 world units) activation independent of facing
+- strict host compile matrix passes: Duke BOTS=0/1 + six retained Doom targets

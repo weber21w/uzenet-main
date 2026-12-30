@@ -1,0 +1,1328 @@
+diff -ruN '--exclude=*.png' /tmp/doom_p3/DoomWireframe/DoomWireframe.c /mnt/data/doom_pass3_work/DoomWireframe.c
+--- /tmp/doom_p3/DoomWireframe/DoomWireframe.c	2026-08-07 10:52:31.000000000 +0000
++++ /mnt/data/doom_pass3_work/DoomWireframe.c	2026-08-07 11:09:35.866280551 +0000
+@@ -1,10 +1,10 @@
+ /*
+  * DoomWireframe - Uzebox Mode 23 live-render pass
+  *
+- * Pass 2 replaces the fixed spawn-view fixture with runtime camera position,
+- * angle, BSP front-to-back ordering and a compact E1M1 seg renderer.  The
+- * analytical endpoint span clipper is still to come; this pass uses a cheap
+- * 128-column solid-wall mask so movement can be tested on hardware now.
++ * Pass 3 adds strafing and a compact 128-column portal aperture clipper.
++ * BSP traversal remains front-to-back.  Each column stores the currently
++ * visible top/bottom Y aperture; solid walls close it and two-sided portals
++ * tighten it.  This provides hidden-line removal without a pixel Z-buffer.
+  */
+ #include <avr/pgmspace.h>
+ #include <stdint.h>
+@@ -29,6 +29,10 @@
+ #define DOOM_NEAR 1
+ #define DOOM_BSP_STACK 24u
+ 
++#ifndef DOOM_PORTAL_HLR
++#define DOOM_PORTAL_HLR 1
++#endif
++
+ /* Position is centered/prescaled world space in signed 8.8. One integer unit
+  * is 8 WAD units. 32-bit storage is intentional: E1M1 exceeds s16 in 8.8. */
+ static int32_t player_x88;
+@@ -36,7 +40,10 @@
+ static uint8_t player_angle;
+ static uint16_t old_pad;
+ static uint8_t auto_spin;
+-static uint8_t column_blocked[DOOM_SCREEN_W];
++/* Current visible vertical aperture for each screen column.  Open when
++ * clip_top[x] <= clip_bottom[x], closed otherwise. */
++static uint8_t clip_top[DOOM_SCREEN_W];
++static uint8_t clip_bottom[DOOM_SCREEN_W];
+ 
+ /* Per-frame view constants. sin/cos are signed 8.8 (-256..+256). */
+ static int16_t view_sin;
+@@ -218,46 +225,200 @@
+     return (int16_t)(y0 + ((int32_t)(y1 - y0) * (x - x0)) / dx);
+ }
+ 
+-/* Draw only through columns not already covered by a nearer solid wall. */
+-static void doom_draw_visible_line(int16_t x0, int16_t y0,
+-                                   int16_t x1, int16_t y1)
+-{
+-    int16_t lo, hi;
+-    if(x0 == x1){
+-        if(x0 >= 0 && x0 < DOOM_SCREEN_W && !column_blocked[(uint8_t)x0])
+-            ArduboyDrawLine(x0,y0,x1,y1,DOOM_LINE_WHITE);
++typedef struct {
++    int16_t y;
++    uint16_t den;
++    uint16_t rem;
++    uint16_t err;
++    uint16_t whole;
++    int8_t sign;
++} DoomYStep;
++
++/* Set up a linearly interpolated integer Y walk over `dx` X intervals.
++ * The expensive divide is 16-bit and happens once; stepping is add/compare. */
++static void doom_ystep_init(DoomYStep *st, int16_t y0, int16_t y1, uint16_t dx)
++{
++    int16_t dy = (int16_t)(y1 - y0);
++    uint16_t ady;
++    st->y = y0;
++    st->den = dx;
++    st->err = (uint16_t)(dx >> 1);
++    if(dy < 0){
++        st->sign = -1;
++        ady = (uint16_t)(-dy);
++    }else{
++        st->sign = 1;
++        ady = (uint16_t)dy;
++    }
++    if(dx == 0u){
++        st->whole = 0u;
++        st->rem = 0u;
++    }else{
++        st->whole = (uint16_t)(ady / dx);
++        st->rem = (uint16_t)(ady % dx);
++    }
++}
++
++static void doom_ystep_next(DoomYStep *st)
++{
++    if(st->den == 0u) return;
++    if(st->whole){
++        if(st->sign > 0) st->y = (int16_t)(st->y + st->whole);
++        else st->y = (int16_t)(st->y - st->whole);
++    }
++    st->err = (uint16_t)(st->err + st->rem);
++    if(st->err >= st->den){
++        st->err = (uint16_t)(st->err - st->den);
++        st->y = (int16_t)(st->y + st->sign);
++    }
++}
++
++static void doom_clip_reset(void)
++{
++    for(uint8_t x=0u;x<DOOM_SCREEN_W;++x){
++        clip_top[x]=0u;
++        clip_bottom[x]=(uint8_t)(DOOM_SCREEN_H-1);
++    }
++}
++
++static uint8_t doom_range_has_gap(int16_t x0,int16_t x1)
++{
++    int16_t lo=x0<x1?x0:x1;
++    int16_t hi=x0<x1?x1:x0;
++    if(lo<0) lo=0;
++    if(hi>=DOOM_SCREEN_W) hi=DOOM_SCREEN_W-1;
++    if(lo>hi) return 0u;
++    for(;lo<=hi;++lo)
++        if(clip_top[(uint8_t)lo] <= clip_bottom[(uint8_t)lo]) return 1u;
++    return 0u;
++}
++
++/* Draw a projected line only where it falls inside the current portal
++ * aperture.  X is sampled once per screen column; vertical lines are clipped
++ * exactly.  Runs are handed to Mode 23's assembly Bresenham line routine. */
++static void doom_draw_visible_line(int16_t x0,int16_t y0,
++                                   int16_t x1,int16_t y1)
++{
++    int16_t lo,hi,ylo,yhi;
++    DoomYStep ys;
++
++    if(x0==x1){
++        int16_t t,b,a,c;
++        if(x0<0 || x0>=DOOM_SCREEN_W) return;
++        t=clip_top[(uint8_t)x0];
++        b=clip_bottom[(uint8_t)x0];
++        if(t>b) return;
++        a=y0<y1?y0:y1;
++        c=y0<y1?y1:y0;
++        if(a<t) a=t;
++        if(c>b) c=b;
++        if(a<=c) ArduboyDrawLine(x0,a,x0,c,DOOM_LINE_WHITE);
+         return;
+     }
+-    if(x0 > x1){
++
++    if(x0>x1){
+         int16_t t;
+-        t=x0; x0=x1; x1=t;
+-        t=y0; y0=y1; y1=t;
++        t=x0;x0=x1;x1=t;
++        t=y0;y0=y1;y1=t;
+     }
+-    lo = x0 < 0 ? 0 : x0;
+-    hi = x1 >= DOOM_SCREEN_W ? DOOM_SCREEN_W-1 : x1;
+-    if(lo > hi) return;
+-
+-    while(lo <= hi){
+-        int16_t run0, run1;
+-        while(lo <= hi && column_blocked[(uint8_t)lo]) ++lo;
+-        if(lo > hi) break;
+-        run0 = lo;
+-        while(lo <= hi && !column_blocked[(uint8_t)lo]) ++lo;
+-        run1 = (int16_t)(lo - 1);
+-        ArduboyDrawLine(run0, doom_lerp_y(x0,y0,x1,y1,run0),
+-                        run1, doom_lerp_y(x0,y0,x1,y1,run1),
+-                        DOOM_LINE_WHITE);
++    lo=x0<0?0:x0;
++    hi=x1>=DOOM_SCREEN_W?DOOM_SCREEN_W-1:x1;
++    if(lo>hi) return;
++    ylo=(lo==x0)?y0:doom_lerp_y(x0,y0,x1,y1,lo);
++    yhi=(hi==x1)?y1:doom_lerp_y(x0,y0,x1,y1,hi);
++    doom_ystep_init(&ys,ylo,yhi,(uint16_t)(hi-lo));
++
++    {
++        uint8_t in_run=0u;
++        int16_t run_x=0,run_y=0,prev_x=0,prev_y=0;
++        for(int16_t x=lo;x<=hi;++x){
++            const int16_t y=ys.y;
++            const uint8_t ux=(uint8_t)x;
++            const uint8_t visible=(clip_top[ux]<=clip_bottom[ux] &&
++                                   y>=(int16_t)clip_top[ux] &&
++                                   y<=(int16_t)clip_bottom[ux]);
++            if(visible){
++                if(!in_run){ run_x=x; run_y=y; in_run=1u; }
++                prev_x=x; prev_y=y;
++            }else if(in_run){
++                ArduboyDrawLine(run_x,run_y,prev_x,prev_y,DOOM_LINE_WHITE);
++                in_run=0u;
++            }
++            doom_ystep_next(&ys);
++        }
++        if(in_run) ArduboyDrawLine(run_x,run_y,prev_x,prev_y,DOOM_LINE_WHITE);
++    }
++}
++
++static void doom_mark_solid(int16_t x0,int16_t x1)
++{
++    int16_t lo=x0<x1?x0:x1;
++    int16_t hi=x0<x1?x1:x0;
++    if(lo<0) lo=0;
++    if(hi>=DOOM_SCREEN_W) hi=DOOM_SCREEN_W-1;
++    for(;lo<=hi;++lo){
++        clip_top[(uint8_t)lo]=DOOM_SCREEN_H;
++        clip_bottom[(uint8_t)lo]=0u;
+     }
+ }
+ 
+-static void doom_mark_solid(int16_t x0, int16_t x1)
+-{
+-    int16_t lo = x0 < x1 ? x0 : x1;
+-    int16_t hi = x0 < x1 ? x1 : x0;
+-    if(lo < 0) lo = 0;
+-    if(hi >= DOOM_SCREEN_W) hi = DOOM_SCREEN_W-1;
+-    for(; lo <= hi; ++lo) column_blocked[(uint8_t)lo] = 1u;
++#if DOOM_PORTAL_HLR
++/* Intersect the current aperture with a projected two-sided portal opening.
++ * top0/top1 are the lower of the two ceilings in screen Y (larger Y wins),
++ * bottom0/bottom1 are the higher of the two floors (smaller Y wins). */
++static void doom_tighten_portal(int16_t x0,int16_t x1,
++                                int16_t top0,int16_t top1,
++                                int16_t bottom0,int16_t bottom1)
++{
++    int16_t lo,hi,tlo,thi,blo,bhi;
++    DoomYStep ts,bs;
++    if(x0>x1){
++        int16_t t;
++        t=x0;x0=x1;x1=t;
++        t=top0;top0=top1;top1=t;
++        t=bottom0;bottom0=bottom1;bottom1=t;
++    }
++    if(x0==x1){
++        lo=hi=x0;
++        tlo=thi=top0;
++        blo=bhi=bottom0;
++    }else{
++        lo=x0<0?0:x0;
++        hi=x1>=DOOM_SCREEN_W?DOOM_SCREEN_W-1:x1;
++        if(lo>hi) return;
++        tlo=(lo==x0)?top0:doom_lerp_y(x0,top0,x1,top1,lo);
++        thi=(hi==x1)?top1:doom_lerp_y(x0,top0,x1,top1,hi);
++        blo=(lo==x0)?bottom0:doom_lerp_y(x0,bottom0,x1,bottom1,lo);
++        bhi=(hi==x1)?bottom1:doom_lerp_y(x0,bottom0,x1,bottom1,hi);
++    }
++    if(lo<0 || lo>=DOOM_SCREEN_W || hi<0) return;
++    if(hi>=DOOM_SCREEN_W) hi=DOOM_SCREEN_W-1;
++    doom_ystep_init(&ts,tlo,thi,(uint16_t)(hi-lo));
++    doom_ystep_init(&bs,blo,bhi,(uint16_t)(hi-lo));
++    for(int16_t x=lo;x<=hi;++x){
++        const uint8_t ux=(uint8_t)x;
++        int16_t nt=ts.y;
++        int16_t nb=bs.y;
++        if(clip_top[ux] <= clip_bottom[ux]){
++            if(nt<0) nt=0;
++            if(nb>=DOOM_SCREEN_H) nb=DOOM_SCREEN_H-1;
++            if(nt>=DOOM_SCREEN_H || nb<0 || nt>nb){
++                clip_top[ux]=DOOM_SCREEN_H;
++                clip_bottom[ux]=0u;
++            }else{
++                if(nt>(int16_t)clip_top[ux]) clip_top[ux]=(uint8_t)nt;
++                if(nb<(int16_t)clip_bottom[ux]) clip_bottom[ux]=(uint8_t)nb;
++                if(clip_top[ux]>clip_bottom[ux]){
++                    clip_top[ux]=DOOM_SCREEN_H;
++                    clip_bottom[ux]=0u;
++                }
++            }
++        }
++        doom_ystep_next(&ts);
++        doom_ystep_next(&bs);
++    }
+ }
++#endif
+ 
+ static uint8_t doom_front_facing(int16_t x1, int16_t y1,
+                                  int16_t x2, int16_t y2)
+@@ -294,6 +455,7 @@
+     sx1=doom_project_x(a.vx,sc1); sx2=doom_project_x(b.vx,sc2);
+     if((sx1 < 0 && sx2 < 0) ||
+        (sx1 >= DOOM_SCREEN_W && sx2 >= DOOM_SCREEN_W)) return;
++    if(!doom_range_has_gap(sx1,sx2)) return;
+ 
+     ft1=doom_project_y(s.fc,sc1); ft2=doom_project_y(s.fc,sc2);
+     fb1=doom_project_y(s.ff,sc1); fb2=doom_project_y(s.ff,sc2);
+@@ -307,28 +469,42 @@
+         return;
+     }
+ 
+-    /* Portal/step walls. This mirrors the source edge-selection rules but does
+-     * not yet perform its analytical top/bottom span tightening. */
+-    if(s.bc < s.fc){
++    {
+         const int16_t bt1=doom_project_y(s.bc,sc1);
+         const int16_t bt2=doom_project_y(s.bc,sc2);
+-        doom_draw_visible_line(sx1,ft1,sx2,ft2);
+-        doom_draw_visible_line(sx1,bt1,sx2,bt2);
+-        if(!(s.flags & DOOM_SEG_NOVT1)) doom_draw_visible_line(sx1,ft1,sx1,bt1);
+-        if(!(s.flags & DOOM_SEG_NOVT2)) doom_draw_visible_line(sx2,ft2,sx2,bt2);
+-    }else if(s.bc > s.fc){
+-        doom_draw_visible_line(sx1,ft1,sx2,ft2);
+-    }
+-
+-    if(s.bf > s.ff){
+         const int16_t bb1=doom_project_y(s.bf,sc1);
+         const int16_t bb2=doom_project_y(s.bf,sc2);
+-        doom_draw_visible_line(sx1,bb1,sx2,bb2);
+-        doom_draw_visible_line(sx1,fb1,sx2,fb2);
+-        if(!(s.flags & DOOM_SEG_NOVT1)) doom_draw_visible_line(sx1,bb1,sx1,fb1);
+-        if(!(s.flags & DOOM_SEG_NOVT2)) doom_draw_visible_line(sx2,bb2,sx2,fb2);
+-    }else if(s.bf < s.ff){
+-        doom_draw_visible_line(sx1,fb1,sx2,fb2);
++
++        /* Draw wall portions introduced by ceiling/floor height changes while
++         * the old aperture is still active. */
++        if(s.bc < s.fc){
++            doom_draw_visible_line(sx1,ft1,sx2,ft2);
++            doom_draw_visible_line(sx1,bt1,sx2,bt2);
++            if(!(s.flags & DOOM_SEG_NOVT1)) doom_draw_visible_line(sx1,ft1,sx1,bt1);
++            if(!(s.flags & DOOM_SEG_NOVT2)) doom_draw_visible_line(sx2,ft2,sx2,bt2);
++        }else if(s.bc > s.fc){
++            doom_draw_visible_line(sx1,ft1,sx2,ft2);
++        }
++
++        if(s.bf > s.ff){
++            doom_draw_visible_line(sx1,bb1,sx2,bb2);
++            doom_draw_visible_line(sx1,fb1,sx2,fb2);
++            if(!(s.flags & DOOM_SEG_NOVT1)) doom_draw_visible_line(sx1,bb1,sx1,fb1);
++            if(!(s.flags & DOOM_SEG_NOVT2)) doom_draw_visible_line(sx2,bb2,sx2,fb2);
++        }else if(s.bf < s.ff){
++            doom_draw_visible_line(sx1,fb1,sx2,fb2);
++        }
++
++        /* The opening beyond this seg is bounded by the lower ceiling and
++         * higher floor.  In screen coordinates that is max(ceiling Y) and
++         * min(floor Y), respectively. */
++#if DOOM_PORTAL_HLR
++        doom_tighten_portal(sx1,sx2,
++                            ft1>bt1?ft1:bt1,
++                            ft2>bt2?ft2:bt2,
++                            fb1<bb1?fb1:bb1,
++                            fb2<bb2?fb2:bb2);
++#endif
+     }
+ }
+ 
+@@ -342,7 +518,7 @@
+ static uint8_t doom_columns_full(void)
+ {
+     for(uint8_t i=0;i<DOOM_SCREEN_W;++i)
+-        if(!column_blocked[i]) return 0u;
++        if(clip_top[i] <= clip_bottom[i]) return 0u;
+     return 1u;
+ }
+ 
+@@ -354,7 +530,7 @@
+     const int16_t px=doom_player_full_x();
+     const int16_t py=doom_player_full_y();
+ 
+-    for(uint8_t i=0;i<DOOM_SCREEN_W;++i) column_blocked[i]=0u;
++    doom_clip_reset();
+     doom_prepare_view();
+ 
+     for(;;){
+@@ -452,12 +628,27 @@
+     {
+         const int16_t s=(int16_t)pgm_read_word(&doom_sin256[player_angle]);
+         const int16_t c=(int16_t)pgm_read_word(&doom_sin256[(uint8_t)(player_angle+64u)]);
+-        /* ~5 WAD units per rendered frame at cardinal headings, close to the
+-         * supplied viewer's 300 units/s at 60 Hz. */
+-        const int16_t mx=(int16_t)(((int32_t)c*5)/8);
+-        const int16_t my=(int16_t)(((int32_t)s*5)/8);
+-        if((pad & BTN_UP) && !(pad & BTN_DOWN)) doom_try_move(mx,my);
+-        if((pad & BTN_DOWN) && !(pad & BTN_UP)) doom_try_move((int16_t)-mx,(int16_t)-my);
++        /* ~5 WAD units per rendered frame at cardinal headings. Forward is
++         * (cos,sin); a 90-degree left strafe is (-sin,cos). Combine both
++         * axes before collision so diagonal input is not artificially faster. */
++        const int16_t fdx=(int16_t)(((int32_t)c*5)/8);
++        const int16_t fdy=(int16_t)(((int32_t)s*5)/8);
++        const int16_t ldx=(int16_t)-fdy;
++        const int16_t ldy=fdx;
++        const uint8_t forward_axis=(uint8_t)(((pad & BTN_UP)!=0u) ^ ((pad & BTN_DOWN)!=0u));
++        const uint8_t strafe_axis=(uint8_t)(((pad & BTN_SL)!=0u) ^ ((pad & BTN_SR)!=0u));
++        int16_t dx=0,dy=0;
++        if((pad & BTN_UP) && !(pad & BTN_DOWN)){ dx=(int16_t)(dx+fdx); dy=(int16_t)(dy+fdy); }
++        if((pad & BTN_DOWN) && !(pad & BTN_UP)){ dx=(int16_t)(dx-fdx); dy=(int16_t)(dy-fdy); }
++        if((pad & BTN_SL) && !(pad & BTN_SR)){ dx=(int16_t)(dx+ldx); dy=(int16_t)(dy+ldy); }
++        if((pad & BTN_SR) && !(pad & BTN_SL)){ dx=(int16_t)(dx-ldx); dy=(int16_t)(dy-ldy); }
++        if(forward_axis && strafe_axis){
++            /* 181/256 ~= 1/sqrt(2), keeping combined forward+strafe speed
++             * close to one-axis movement without reducing diagonal headings. */
++            dx=(int16_t)(((int32_t)dx*181)/256);
++            dy=(int16_t)(((int32_t)dy*181)/256);
++        }
++        if(dx || dy) doom_try_move(dx,dy);
+     }
+     if(auto_spin) player_angle=(uint8_t)(player_angle+1u);
+     old_pad=pad;
+diff -ruN '--exclude=*.png' /tmp/doom_p3/DoomWireframe/README.md /mnt/data/doom_pass3_work/README.md
+--- /tmp/doom_p3/DoomWireframe/README.md	2026-08-07 10:52:40.000000000 +0000
++++ /mnt/data/doom_pass3_work/README.md	2026-08-07 11:09:23.613418958 +0000
+@@ -1,7 +1,7 @@
+-# DoomWireframe — Uzebox Mode 23, live-render pass 2
++# DoomWireframe — Uzebox Mode 23, live-render pass 3
+ 
+-This checkpoint replaces the fixed-position angle fixture with a live E1M1
+-camera/render path on the AVR.
++Pass 3 adds SNES-shoulder strafing and hidden-line removal to the live E1M1
++renderer.
+ 
+ ## Controls
+ 
+@@ -9,46 +9,74 @@
+ - `RIGHT`: turn right.
+ - `UP`: walk forward.
+ - `DOWN`: walk backward.
++- `L / SL`: strafe left.
++- `R / SR`: strafe right.
+ - `START`: toggle slow automatic left rotation.
+ - `SELECT`: reset to the original E1M1 spawn `(1056,-3616)`, angle byte 64.
+ 
+-The source renderer's angle convention is counter-clockwise. Therefore LEFT
+-**increments** the angle byte and RIGHT decrements it. This corrects the reversed
+-turn direction in Pass 1.
++A/B/X/Y remain free for later use/fire controls. Combined forward+strafe input
++is normalized by about `1/sqrt(2)` so diagonal movement is not artificially
++faster.
++
++## Hidden-line removal
++
++The renderer still walks the BSP front-to-back, but the old 128-byte solid-only
++column mask has been replaced by two 128-byte arrays:
++
++- `clip_top[x]`: highest currently visible screen Y for column x;
++- `clip_bottom[x]`: lowest currently visible screen Y for column x.
++
++A solid wall closes its X range. A two-sided portal intersects the current
++aperture with the lower ceiling and higher floor of the two sectors. Lines are
++drawn only through the remaining aperture.
++
++This is deliberately not a pixel Z-buffer and does not touch the 1024-byte Mode
++23 framebuffer for depth testing. The visibility state costs 256 bytes total.
++It is a lower-resolution AVR-oriented form of the original renderer's analytical
++portal-span idea.
++
++At the E1M1 spawn view:
++
++- Pass 2 live renderer: 95 Mode-23 line calls;
++- Pass 3 aperture renderer: 67 line calls;
++- exact source reference: 71 clipped fragments.
++
++A host raster comparison against the exact reference improves from 819 differing
++pixels in Pass 2 to 346 in Pass 3. Excess/see-through pixels fall from 631 to
++168; missing pixels slightly improve from 188 to 178.
++
++The remaining difference comes from integer projection differences and the fact
++that this pass stores one top/bottom aperture pair per screen column rather than
++the source engine's full trapezoid endpoint-span representation.
+ 
+ ## What is live now
+ 
+-- Player X/Y and angle are runtime state; position is no longer baked into frames.
+-- E1M1 vertices, segs, subsectors and BSP nodes are stored in AVR `PROGMEM`.
+-- BSP traversal is front-to-back at runtime.
+-- Seg endpoints are transformed and perspective-projected directly to Mode 23's
+-  128x64 framebuffer.
+-- The player's eye Z follows the floor of the current BSP subsector.
+-- One-sided/closed walls, upper steps and lower steps are generated dynamically.
+-- A 128-byte solid-column mask suppresses geometry behind already-rendered solid
+-  walls and permits early-out when the screen is fully occluded.
+-- The stock inline mixer is explicitly selected; no VSYNC `mix_buf` is required.
+-
+-The 64 prerecorded spawn-angle frames remain in the tree only as a regression
+-oracle and are no longer linked by the Makefile.
+-
+-## Deliberate limitations of Pass 2
+-
+-This is the first movement-capable renderer, not the finished analytical clipper.
+-
+-- Basic zero-radius collision is enabled against 321 unique solid/closed wall edges.
+-  Open two-sided portals remain passable. Full DOOM step/radius/collision behavior is
+-  still to come.
+-- Portal walls do not yet tighten top/bottom visibility spans. As a result a few
+-  additional edges can be visible compared with the exact 71-fragment spawn
+-  reference.
+-- Doors/lifts are still at their initial static heights.
++- Runtime player X/Y and angle.
++- Forward/back movement and shoulder-button strafing.
++- Basic zero-radius collision against 321 unique solid/closed wall edges.
++- E1M1 vertices, segs, subsectors and BSP nodes in AVR `PROGMEM`.
++- Runtime front-to-back BSP traversal.
++- Runtime fixed-point transform and 128x64 perspective projection.
++- Player eye Z follows the current subsector floor.
++- Solid walls and two-sided ceiling/floor steps.
++- Per-column portal hidden-line removal and early fully-occluded exit.
++- Stock inline mixer, channel 5 disabled.
++
++## RAM strategy
++
++Mode 23 uses two 1024-byte framebuffers. Pass 3 visibility state is 256 bytes,
++plus a 48-byte 24-entry BSP stack and small camera/local state. There is still
++no full per-pixel depth buffer and no per-vertex RAM cache.
++
++## Deliberate limitations
++
++- Collision is still zero-radius and does not implement full DOOM step/player
++  radius rules.
++- Doors/lifts remain at their initial static heights.
+ - BSP child bounding boxes are not yet used for frustum rejection.
+-- Geometry is still in flash. The final layout will move level data to SPI RAM.
+-
+-At the spawn view the live host model emits 95 line fragments versus the exact
+-reference's 71. The overall E1M1 view is already recognizable; the difference is
+-primarily the missing portal span-tightening stage.
++- Geometry remains in flash; the intended final layout is SPI RAM.
++- The 128-column aperture clipper is simpler than the source trapezoid span
++  pool, so a few edge fragments can still differ around portal boundaries.
+ 
+ ## Build
+ 
+@@ -59,19 +87,20 @@
+ make clean && make
+ ```
+ 
+-The Makefile explicitly uses:
++The Makefile uses:
+ 
+ ```make
+ -DVIDEO_MODE=23 -DVM23_ENABLE_TEXT=0 \
+ -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0
+ ```
+ 
+-A clean rebuild is required when changing mixer/video options because every
+-kernel object must receive the same defines.
++A clean rebuild is required after changing mixer/video options.
+ 
+-## Regenerating runtime map data
++Portal hidden-line removal defaults on. For a direct hardware speed comparison
++with solid-wall-only clipping, build with `-DDOOM_PORTAL_HLR=0` added to
++`KERNEL_OPTIONS`/compile options.
+ 
+-From the project root:
++## Regenerating runtime data
+ 
+ ```sh
+ python3 tools/gen_runtime_map.py \
+@@ -79,8 +108,7 @@
+     --output doom_runtime_map.h
+ ```
+ 
+-Current compact runtime data represented by the generated header is about
+-15.0 KiB before linker/layout effects:
++Current generated level data contains:
+ 
+ - 454 vertices
+ - 649 renderable/merged segs
+@@ -90,13 +118,13 @@
+ - 1024-entry projection reciprocal table
+ - 321 unique solid collision edges
+ 
+-The original fixed-point regression fixture can still be regenerated with
+-`tools/gen_reference_frames.py`.
++The 64 prerecorded spawn-angle frames remain only as a regression oracle and
++are not linked into the ROM.
+ 
+-## Next renderer work
++## Next work
+ 
+-The immediate next step is to replace the coarse 128-column solid mask with the
+-source renderer's top/bottom endpoint span tightening. That should remove the
+-extra portal-through geometry while keeping the new live camera. After that,
+-BSP bbox culling and AVR assembly transform/projection can be profiled before
+-moving the map records to SPI RAM.
++If Pass 3 remains fast on hardware, the next useful steps are BSP bounding-box
++rejection and then doors/lifts/use interaction. If portal clipping costs more
++than expected, it can be converted from the current 128-column arrays to the
++source engine's sparse trapezoid span list, or the hot column walkers can move to
++AVR assembly.
+diff -ruN '--exclude=*.png' /tmp/doom_p3/DoomWireframe/default/Makefile /mnt/data/doom_pass3_work/default/Makefile
+--- /tmp/doom_p3/DoomWireframe/default/Makefile	2026-08-07 10:50:54.000000000 +0000
++++ /mnt/data/doom_pass3_work/default/Makefile	2026-08-07 11:09:05.212604186 +0000
+@@ -1,5 +1,5 @@
+ ###############################################################################
+-# DoomWireframe - Uzebox Mode 23 live renderer
++# DoomWireframe - Uzebox Mode 23 live renderer pass 3
+ ###############################################################################
+ 
+ ## General flags
+diff -ruN '--exclude=*.png' /tmp/doom_p3/DoomWireframe/docs/PASS3_NOTES.md /mnt/data/doom_pass3_work/docs/PASS3_NOTES.md
+--- /tmp/doom_p3/DoomWireframe/docs/PASS3_NOTES.md	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/doom_pass3_work/docs/PASS3_NOTES.md	2026-08-07 11:09:04.787327480 +0000
+@@ -0,0 +1,73 @@
++# Pass 3 engineering notes — strafing and portal hidden-line removal
++
++## Controls
++
++`BTN_SL` strafes left and `BTN_SR` strafes right. The strafe vector is the
++forward vector rotated 90 degrees: `(-sin(angle), cos(angle))`. Movement still
++uses the same solid-edge collision/sliding path. Forward+strafe is scaled by
++181/256 to avoid the usual sqrt(2) diagonal speed boost.
++
++At the E1M1 spawn heading (+Y), host checks produce:
++
++- left strafe: X 1056 -> 1051, Y unchanged;
++- right strafe: X 1056 -> 1061, Y unchanged.
++
++## Visibility representation
++
++Pass 2 stored only `column_blocked[128]`. Pass 3 stores:
++
++- `clip_top[128]`
++- `clip_bottom[128]`
++
++A column is open while top <= bottom. Solid geometry closes the entire column.
++A portal tightens the aperture with:
++
++- top = max(front-ceiling screen Y, back-ceiling screen Y)
++- bottom = min(front-floor screen Y, back-floor screen Y)
++
++Because screen Y increases downward, these select the lower ceiling and higher
++floor respectively.
++
++The BSP remains front-to-back, so when a seg is processed the aperture already
++contains all nearer occluders. Wall-edge lines are clipped/drawn first; then the
++portal aperture is tightened for geometry behind it.
++
++## Cost
++
++Visibility RAM rises by only 128 bytes versus Pass 2 (256 bytes total instead of
++128). There is no depth framebuffer. The column walkers use a one-time integer
++slope setup and then additions/comparisons across at most 128 columns.
++
++The hidden-line stage also reduces work handed to Mode 23's Bresenham routine:
++spawn line calls fall from 95 to 67.
++
++A 336-view host sweep completed without renderer failures. Line-call statistics:
++
++- minimum: 0 (some sweep points intentionally lie outside useful map views)
++- maximum: 207
++- average: 55.6
++
++Pass 2 on the same sweep averaged 78.9 line calls and peaked at 250.
++
++## Reference comparison
++
++At spawn the exact source fixture contains 71 clipped line fragments and 814
++lit raster pixels.
++
++Pass 2:
++
++- 1257 lit pixels
++- 819 pixel disagreements
++- 631 excess pixels
++- 188 missing pixels
++
++Pass 3:
++
++- 804 lit pixels
++- 346 pixel disagreements
++- 168 excess pixels
++- 178 missing pixels
++
++The large reduction in excess pixels is the intended hidden-line improvement.
++The remaining mismatch is mainly projection/rounding plus the simplified
++per-column aperture representation versus the source trapezoid span pool.
+diff -ruN '--exclude=*.png' /tmp/doom_p3/DoomWireframe/docs/pass2_to_pass3.patch /mnt/data/doom_pass3_work/docs/pass2_to_pass3.patch
+--- /tmp/doom_p3/DoomWireframe/docs/pass2_to_pass3.patch	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/doom_pass3_work/docs/pass2_to_pass3.patch	2026-08-07 11:09:48.180588179 +0000
+@@ -0,0 +1,662 @@
++diff -ruN '--exclude=*.png' /tmp/doom_p3/DoomWireframe/DoomWireframe.c /mnt/data/doom_pass3_work/DoomWireframe.c
++--- /tmp/doom_p3/DoomWireframe/DoomWireframe.c	2026-08-07 10:52:31.000000000 +0000
+++++ /mnt/data/doom_pass3_work/DoomWireframe.c	2026-08-07 11:09:35.866280551 +0000
++@@ -1,10 +1,10 @@
++ /*
++  * DoomWireframe - Uzebox Mode 23 live-render pass
++  *
++- * Pass 2 replaces the fixed spawn-view fixture with runtime camera position,
++- * angle, BSP front-to-back ordering and a compact E1M1 seg renderer.  The
++- * analytical endpoint span clipper is still to come; this pass uses a cheap
++- * 128-column solid-wall mask so movement can be tested on hardware now.
+++ * Pass 3 adds strafing and a compact 128-column portal aperture clipper.
+++ * BSP traversal remains front-to-back.  Each column stores the currently
+++ * visible top/bottom Y aperture; solid walls close it and two-sided portals
+++ * tighten it.  This provides hidden-line removal without a pixel Z-buffer.
++  */
++ #include <avr/pgmspace.h>
++ #include <stdint.h>
++@@ -29,6 +29,10 @@
++ #define DOOM_NEAR 1
++ #define DOOM_BSP_STACK 24u
++ 
+++#ifndef DOOM_PORTAL_HLR
+++#define DOOM_PORTAL_HLR 1
+++#endif
+++
++ /* Position is centered/prescaled world space in signed 8.8. One integer unit
++  * is 8 WAD units. 32-bit storage is intentional: E1M1 exceeds s16 in 8.8. */
++ static int32_t player_x88;
++@@ -36,7 +40,10 @@
++ static uint8_t player_angle;
++ static uint16_t old_pad;
++ static uint8_t auto_spin;
++-static uint8_t column_blocked[DOOM_SCREEN_W];
+++/* Current visible vertical aperture for each screen column.  Open when
+++ * clip_top[x] <= clip_bottom[x], closed otherwise. */
+++static uint8_t clip_top[DOOM_SCREEN_W];
+++static uint8_t clip_bottom[DOOM_SCREEN_W];
++ 
++ /* Per-frame view constants. sin/cos are signed 8.8 (-256..+256). */
++ static int16_t view_sin;
++@@ -218,46 +225,200 @@
++     return (int16_t)(y0 + ((int32_t)(y1 - y0) * (x - x0)) / dx);
++ }
++ 
++-/* Draw only through columns not already covered by a nearer solid wall. */
++-static void doom_draw_visible_line(int16_t x0, int16_t y0,
++-                                   int16_t x1, int16_t y1)
++-{
++-    int16_t lo, hi;
++-    if(x0 == x1){
++-        if(x0 >= 0 && x0 < DOOM_SCREEN_W && !column_blocked[(uint8_t)x0])
++-            ArduboyDrawLine(x0,y0,x1,y1,DOOM_LINE_WHITE);
+++typedef struct {
+++    int16_t y;
+++    uint16_t den;
+++    uint16_t rem;
+++    uint16_t err;
+++    uint16_t whole;
+++    int8_t sign;
+++} DoomYStep;
+++
+++/* Set up a linearly interpolated integer Y walk over `dx` X intervals.
+++ * The expensive divide is 16-bit and happens once; stepping is add/compare. */
+++static void doom_ystep_init(DoomYStep *st, int16_t y0, int16_t y1, uint16_t dx)
+++{
+++    int16_t dy = (int16_t)(y1 - y0);
+++    uint16_t ady;
+++    st->y = y0;
+++    st->den = dx;
+++    st->err = (uint16_t)(dx >> 1);
+++    if(dy < 0){
+++        st->sign = -1;
+++        ady = (uint16_t)(-dy);
+++    }else{
+++        st->sign = 1;
+++        ady = (uint16_t)dy;
+++    }
+++    if(dx == 0u){
+++        st->whole = 0u;
+++        st->rem = 0u;
+++    }else{
+++        st->whole = (uint16_t)(ady / dx);
+++        st->rem = (uint16_t)(ady % dx);
+++    }
+++}
+++
+++static void doom_ystep_next(DoomYStep *st)
+++{
+++    if(st->den == 0u) return;
+++    if(st->whole){
+++        if(st->sign > 0) st->y = (int16_t)(st->y + st->whole);
+++        else st->y = (int16_t)(st->y - st->whole);
+++    }
+++    st->err = (uint16_t)(st->err + st->rem);
+++    if(st->err >= st->den){
+++        st->err = (uint16_t)(st->err - st->den);
+++        st->y = (int16_t)(st->y + st->sign);
+++    }
+++}
+++
+++static void doom_clip_reset(void)
+++{
+++    for(uint8_t x=0u;x<DOOM_SCREEN_W;++x){
+++        clip_top[x]=0u;
+++        clip_bottom[x]=(uint8_t)(DOOM_SCREEN_H-1);
+++    }
+++}
+++
+++static uint8_t doom_range_has_gap(int16_t x0,int16_t x1)
+++{
+++    int16_t lo=x0<x1?x0:x1;
+++    int16_t hi=x0<x1?x1:x0;
+++    if(lo<0) lo=0;
+++    if(hi>=DOOM_SCREEN_W) hi=DOOM_SCREEN_W-1;
+++    if(lo>hi) return 0u;
+++    for(;lo<=hi;++lo)
+++        if(clip_top[(uint8_t)lo] <= clip_bottom[(uint8_t)lo]) return 1u;
+++    return 0u;
+++}
+++
+++/* Draw a projected line only where it falls inside the current portal
+++ * aperture.  X is sampled once per screen column; vertical lines are clipped
+++ * exactly.  Runs are handed to Mode 23's assembly Bresenham line routine. */
+++static void doom_draw_visible_line(int16_t x0,int16_t y0,
+++                                   int16_t x1,int16_t y1)
+++{
+++    int16_t lo,hi,ylo,yhi;
+++    DoomYStep ys;
+++
+++    if(x0==x1){
+++        int16_t t,b,a,c;
+++        if(x0<0 || x0>=DOOM_SCREEN_W) return;
+++        t=clip_top[(uint8_t)x0];
+++        b=clip_bottom[(uint8_t)x0];
+++        if(t>b) return;
+++        a=y0<y1?y0:y1;
+++        c=y0<y1?y1:y0;
+++        if(a<t) a=t;
+++        if(c>b) c=b;
+++        if(a<=c) ArduboyDrawLine(x0,a,x0,c,DOOM_LINE_WHITE);
++         return;
++     }
++-    if(x0 > x1){
+++
+++    if(x0>x1){
++         int16_t t;
++-        t=x0; x0=x1; x1=t;
++-        t=y0; y0=y1; y1=t;
+++        t=x0;x0=x1;x1=t;
+++        t=y0;y0=y1;y1=t;
++     }
++-    lo = x0 < 0 ? 0 : x0;
++-    hi = x1 >= DOOM_SCREEN_W ? DOOM_SCREEN_W-1 : x1;
++-    if(lo > hi) return;
++-
++-    while(lo <= hi){
++-        int16_t run0, run1;
++-        while(lo <= hi && column_blocked[(uint8_t)lo]) ++lo;
++-        if(lo > hi) break;
++-        run0 = lo;
++-        while(lo <= hi && !column_blocked[(uint8_t)lo]) ++lo;
++-        run1 = (int16_t)(lo - 1);
++-        ArduboyDrawLine(run0, doom_lerp_y(x0,y0,x1,y1,run0),
++-                        run1, doom_lerp_y(x0,y0,x1,y1,run1),
++-                        DOOM_LINE_WHITE);
+++    lo=x0<0?0:x0;
+++    hi=x1>=DOOM_SCREEN_W?DOOM_SCREEN_W-1:x1;
+++    if(lo>hi) return;
+++    ylo=(lo==x0)?y0:doom_lerp_y(x0,y0,x1,y1,lo);
+++    yhi=(hi==x1)?y1:doom_lerp_y(x0,y0,x1,y1,hi);
+++    doom_ystep_init(&ys,ylo,yhi,(uint16_t)(hi-lo));
+++
+++    {
+++        uint8_t in_run=0u;
+++        int16_t run_x=0,run_y=0,prev_x=0,prev_y=0;
+++        for(int16_t x=lo;x<=hi;++x){
+++            const int16_t y=ys.y;
+++            const uint8_t ux=(uint8_t)x;
+++            const uint8_t visible=(clip_top[ux]<=clip_bottom[ux] &&
+++                                   y>=(int16_t)clip_top[ux] &&
+++                                   y<=(int16_t)clip_bottom[ux]);
+++            if(visible){
+++                if(!in_run){ run_x=x; run_y=y; in_run=1u; }
+++                prev_x=x; prev_y=y;
+++            }else if(in_run){
+++                ArduboyDrawLine(run_x,run_y,prev_x,prev_y,DOOM_LINE_WHITE);
+++                in_run=0u;
+++            }
+++            doom_ystep_next(&ys);
+++        }
+++        if(in_run) ArduboyDrawLine(run_x,run_y,prev_x,prev_y,DOOM_LINE_WHITE);
+++    }
+++}
+++
+++static void doom_mark_solid(int16_t x0,int16_t x1)
+++{
+++    int16_t lo=x0<x1?x0:x1;
+++    int16_t hi=x0<x1?x1:x0;
+++    if(lo<0) lo=0;
+++    if(hi>=DOOM_SCREEN_W) hi=DOOM_SCREEN_W-1;
+++    for(;lo<=hi;++lo){
+++        clip_top[(uint8_t)lo]=DOOM_SCREEN_H;
+++        clip_bottom[(uint8_t)lo]=0u;
++     }
++ }
++ 
++-static void doom_mark_solid(int16_t x0, int16_t x1)
++-{
++-    int16_t lo = x0 < x1 ? x0 : x1;
++-    int16_t hi = x0 < x1 ? x1 : x0;
++-    if(lo < 0) lo = 0;
++-    if(hi >= DOOM_SCREEN_W) hi = DOOM_SCREEN_W-1;
++-    for(; lo <= hi; ++lo) column_blocked[(uint8_t)lo] = 1u;
+++#if DOOM_PORTAL_HLR
+++/* Intersect the current aperture with a projected two-sided portal opening.
+++ * top0/top1 are the lower of the two ceilings in screen Y (larger Y wins),
+++ * bottom0/bottom1 are the higher of the two floors (smaller Y wins). */
+++static void doom_tighten_portal(int16_t x0,int16_t x1,
+++                                int16_t top0,int16_t top1,
+++                                int16_t bottom0,int16_t bottom1)
+++{
+++    int16_t lo,hi,tlo,thi,blo,bhi;
+++    DoomYStep ts,bs;
+++    if(x0>x1){
+++        int16_t t;
+++        t=x0;x0=x1;x1=t;
+++        t=top0;top0=top1;top1=t;
+++        t=bottom0;bottom0=bottom1;bottom1=t;
+++    }
+++    if(x0==x1){
+++        lo=hi=x0;
+++        tlo=thi=top0;
+++        blo=bhi=bottom0;
+++    }else{
+++        lo=x0<0?0:x0;
+++        hi=x1>=DOOM_SCREEN_W?DOOM_SCREEN_W-1:x1;
+++        if(lo>hi) return;
+++        tlo=(lo==x0)?top0:doom_lerp_y(x0,top0,x1,top1,lo);
+++        thi=(hi==x1)?top1:doom_lerp_y(x0,top0,x1,top1,hi);
+++        blo=(lo==x0)?bottom0:doom_lerp_y(x0,bottom0,x1,bottom1,lo);
+++        bhi=(hi==x1)?bottom1:doom_lerp_y(x0,bottom0,x1,bottom1,hi);
+++    }
+++    if(lo<0 || lo>=DOOM_SCREEN_W || hi<0) return;
+++    if(hi>=DOOM_SCREEN_W) hi=DOOM_SCREEN_W-1;
+++    doom_ystep_init(&ts,tlo,thi,(uint16_t)(hi-lo));
+++    doom_ystep_init(&bs,blo,bhi,(uint16_t)(hi-lo));
+++    for(int16_t x=lo;x<=hi;++x){
+++        const uint8_t ux=(uint8_t)x;
+++        int16_t nt=ts.y;
+++        int16_t nb=bs.y;
+++        if(clip_top[ux] <= clip_bottom[ux]){
+++            if(nt<0) nt=0;
+++            if(nb>=DOOM_SCREEN_H) nb=DOOM_SCREEN_H-1;
+++            if(nt>=DOOM_SCREEN_H || nb<0 || nt>nb){
+++                clip_top[ux]=DOOM_SCREEN_H;
+++                clip_bottom[ux]=0u;
+++            }else{
+++                if(nt>(int16_t)clip_top[ux]) clip_top[ux]=(uint8_t)nt;
+++                if(nb<(int16_t)clip_bottom[ux]) clip_bottom[ux]=(uint8_t)nb;
+++                if(clip_top[ux]>clip_bottom[ux]){
+++                    clip_top[ux]=DOOM_SCREEN_H;
+++                    clip_bottom[ux]=0u;
+++                }
+++            }
+++        }
+++        doom_ystep_next(&ts);
+++        doom_ystep_next(&bs);
+++    }
++ }
+++#endif
++ 
++ static uint8_t doom_front_facing(int16_t x1, int16_t y1,
++                                  int16_t x2, int16_t y2)
++@@ -294,6 +455,7 @@
++     sx1=doom_project_x(a.vx,sc1); sx2=doom_project_x(b.vx,sc2);
++     if((sx1 < 0 && sx2 < 0) ||
++        (sx1 >= DOOM_SCREEN_W && sx2 >= DOOM_SCREEN_W)) return;
+++    if(!doom_range_has_gap(sx1,sx2)) return;
++ 
++     ft1=doom_project_y(s.fc,sc1); ft2=doom_project_y(s.fc,sc2);
++     fb1=doom_project_y(s.ff,sc1); fb2=doom_project_y(s.ff,sc2);
++@@ -307,28 +469,42 @@
++         return;
++     }
++ 
++-    /* Portal/step walls. This mirrors the source edge-selection rules but does
++-     * not yet perform its analytical top/bottom span tightening. */
++-    if(s.bc < s.fc){
+++    {
++         const int16_t bt1=doom_project_y(s.bc,sc1);
++         const int16_t bt2=doom_project_y(s.bc,sc2);
++-        doom_draw_visible_line(sx1,ft1,sx2,ft2);
++-        doom_draw_visible_line(sx1,bt1,sx2,bt2);
++-        if(!(s.flags & DOOM_SEG_NOVT1)) doom_draw_visible_line(sx1,ft1,sx1,bt1);
++-        if(!(s.flags & DOOM_SEG_NOVT2)) doom_draw_visible_line(sx2,ft2,sx2,bt2);
++-    }else if(s.bc > s.fc){
++-        doom_draw_visible_line(sx1,ft1,sx2,ft2);
++-    }
++-
++-    if(s.bf > s.ff){
++         const int16_t bb1=doom_project_y(s.bf,sc1);
++         const int16_t bb2=doom_project_y(s.bf,sc2);
++-        doom_draw_visible_line(sx1,bb1,sx2,bb2);
++-        doom_draw_visible_line(sx1,fb1,sx2,fb2);
++-        if(!(s.flags & DOOM_SEG_NOVT1)) doom_draw_visible_line(sx1,bb1,sx1,fb1);
++-        if(!(s.flags & DOOM_SEG_NOVT2)) doom_draw_visible_line(sx2,bb2,sx2,fb2);
++-    }else if(s.bf < s.ff){
++-        doom_draw_visible_line(sx1,fb1,sx2,fb2);
+++
+++        /* Draw wall portions introduced by ceiling/floor height changes while
+++         * the old aperture is still active. */
+++        if(s.bc < s.fc){
+++            doom_draw_visible_line(sx1,ft1,sx2,ft2);
+++            doom_draw_visible_line(sx1,bt1,sx2,bt2);
+++            if(!(s.flags & DOOM_SEG_NOVT1)) doom_draw_visible_line(sx1,ft1,sx1,bt1);
+++            if(!(s.flags & DOOM_SEG_NOVT2)) doom_draw_visible_line(sx2,ft2,sx2,bt2);
+++        }else if(s.bc > s.fc){
+++            doom_draw_visible_line(sx1,ft1,sx2,ft2);
+++        }
+++
+++        if(s.bf > s.ff){
+++            doom_draw_visible_line(sx1,bb1,sx2,bb2);
+++            doom_draw_visible_line(sx1,fb1,sx2,fb2);
+++            if(!(s.flags & DOOM_SEG_NOVT1)) doom_draw_visible_line(sx1,bb1,sx1,fb1);
+++            if(!(s.flags & DOOM_SEG_NOVT2)) doom_draw_visible_line(sx2,bb2,sx2,fb2);
+++        }else if(s.bf < s.ff){
+++            doom_draw_visible_line(sx1,fb1,sx2,fb2);
+++        }
+++
+++        /* The opening beyond this seg is bounded by the lower ceiling and
+++         * higher floor.  In screen coordinates that is max(ceiling Y) and
+++         * min(floor Y), respectively. */
+++#if DOOM_PORTAL_HLR
+++        doom_tighten_portal(sx1,sx2,
+++                            ft1>bt1?ft1:bt1,
+++                            ft2>bt2?ft2:bt2,
+++                            fb1<bb1?fb1:bb1,
+++                            fb2<bb2?fb2:bb2);
+++#endif
++     }
++ }
++ 
++@@ -342,7 +518,7 @@
++ static uint8_t doom_columns_full(void)
++ {
++     for(uint8_t i=0;i<DOOM_SCREEN_W;++i)
++-        if(!column_blocked[i]) return 0u;
+++        if(clip_top[i] <= clip_bottom[i]) return 0u;
++     return 1u;
++ }
++ 
++@@ -354,7 +530,7 @@
++     const int16_t px=doom_player_full_x();
++     const int16_t py=doom_player_full_y();
++ 
++-    for(uint8_t i=0;i<DOOM_SCREEN_W;++i) column_blocked[i]=0u;
+++    doom_clip_reset();
++     doom_prepare_view();
++ 
++     for(;;){
++@@ -452,12 +628,27 @@
++     {
++         const int16_t s=(int16_t)pgm_read_word(&doom_sin256[player_angle]);
++         const int16_t c=(int16_t)pgm_read_word(&doom_sin256[(uint8_t)(player_angle+64u)]);
++-        /* ~5 WAD units per rendered frame at cardinal headings, close to the
++-         * supplied viewer's 300 units/s at 60 Hz. */
++-        const int16_t mx=(int16_t)(((int32_t)c*5)/8);
++-        const int16_t my=(int16_t)(((int32_t)s*5)/8);
++-        if((pad & BTN_UP) && !(pad & BTN_DOWN)) doom_try_move(mx,my);
++-        if((pad & BTN_DOWN) && !(pad & BTN_UP)) doom_try_move((int16_t)-mx,(int16_t)-my);
+++        /* ~5 WAD units per rendered frame at cardinal headings. Forward is
+++         * (cos,sin); a 90-degree left strafe is (-sin,cos). Combine both
+++         * axes before collision so diagonal input is not artificially faster. */
+++        const int16_t fdx=(int16_t)(((int32_t)c*5)/8);
+++        const int16_t fdy=(int16_t)(((int32_t)s*5)/8);
+++        const int16_t ldx=(int16_t)-fdy;
+++        const int16_t ldy=fdx;
+++        const uint8_t forward_axis=(uint8_t)(((pad & BTN_UP)!=0u) ^ ((pad & BTN_DOWN)!=0u));
+++        const uint8_t strafe_axis=(uint8_t)(((pad & BTN_SL)!=0u) ^ ((pad & BTN_SR)!=0u));
+++        int16_t dx=0,dy=0;
+++        if((pad & BTN_UP) && !(pad & BTN_DOWN)){ dx=(int16_t)(dx+fdx); dy=(int16_t)(dy+fdy); }
+++        if((pad & BTN_DOWN) && !(pad & BTN_UP)){ dx=(int16_t)(dx-fdx); dy=(int16_t)(dy-fdy); }
+++        if((pad & BTN_SL) && !(pad & BTN_SR)){ dx=(int16_t)(dx+ldx); dy=(int16_t)(dy+ldy); }
+++        if((pad & BTN_SR) && !(pad & BTN_SL)){ dx=(int16_t)(dx-ldx); dy=(int16_t)(dy-ldy); }
+++        if(forward_axis && strafe_axis){
+++            /* 181/256 ~= 1/sqrt(2), keeping combined forward+strafe speed
+++             * close to one-axis movement without reducing diagonal headings. */
+++            dx=(int16_t)(((int32_t)dx*181)/256);
+++            dy=(int16_t)(((int32_t)dy*181)/256);
+++        }
+++        if(dx || dy) doom_try_move(dx,dy);
++     }
++     if(auto_spin) player_angle=(uint8_t)(player_angle+1u);
++     old_pad=pad;
++diff -ruN '--exclude=*.png' /tmp/doom_p3/DoomWireframe/README.md /mnt/data/doom_pass3_work/README.md
++--- /tmp/doom_p3/DoomWireframe/README.md	2026-08-07 10:52:40.000000000 +0000
+++++ /mnt/data/doom_pass3_work/README.md	2026-08-07 11:09:23.613418958 +0000
++@@ -1,7 +1,7 @@
++-# DoomWireframe — Uzebox Mode 23, live-render pass 2
+++# DoomWireframe — Uzebox Mode 23, live-render pass 3
++ 
++-This checkpoint replaces the fixed-position angle fixture with a live E1M1
++-camera/render path on the AVR.
+++Pass 3 adds SNES-shoulder strafing and hidden-line removal to the live E1M1
+++renderer.
++ 
++ ## Controls
++ 
++@@ -9,46 +9,74 @@
++ - `RIGHT`: turn right.
++ - `UP`: walk forward.
++ - `DOWN`: walk backward.
+++- `L / SL`: strafe left.
+++- `R / SR`: strafe right.
++ - `START`: toggle slow automatic left rotation.
++ - `SELECT`: reset to the original E1M1 spawn `(1056,-3616)`, angle byte 64.
++ 
++-The source renderer's angle convention is counter-clockwise. Therefore LEFT
++-**increments** the angle byte and RIGHT decrements it. This corrects the reversed
++-turn direction in Pass 1.
+++A/B/X/Y remain free for later use/fire controls. Combined forward+strafe input
+++is normalized by about `1/sqrt(2)` so diagonal movement is not artificially
+++faster.
+++
+++## Hidden-line removal
+++
+++The renderer still walks the BSP front-to-back, but the old 128-byte solid-only
+++column mask has been replaced by two 128-byte arrays:
+++
+++- `clip_top[x]`: highest currently visible screen Y for column x;
+++- `clip_bottom[x]`: lowest currently visible screen Y for column x.
+++
+++A solid wall closes its X range. A two-sided portal intersects the current
+++aperture with the lower ceiling and higher floor of the two sectors. Lines are
+++drawn only through the remaining aperture.
+++
+++This is deliberately not a pixel Z-buffer and does not touch the 1024-byte Mode
+++23 framebuffer for depth testing. The visibility state costs 256 bytes total.
+++It is a lower-resolution AVR-oriented form of the original renderer's analytical
+++portal-span idea.
+++
+++At the E1M1 spawn view:
+++
+++- Pass 2 live renderer: 95 Mode-23 line calls;
+++- Pass 3 aperture renderer: 67 line calls;
+++- exact source reference: 71 clipped fragments.
+++
+++A host raster comparison against the exact reference improves from 819 differing
+++pixels in Pass 2 to 346 in Pass 3. Excess/see-through pixels fall from 631 to
+++168; missing pixels slightly improve from 188 to 178.
+++
+++The remaining difference comes from integer projection differences and the fact
+++that this pass stores one top/bottom aperture pair per screen column rather than
+++the source engine's full trapezoid endpoint-span representation.
++ 
++ ## What is live now
++ 
++-- Player X/Y and angle are runtime state; position is no longer baked into frames.
++-- E1M1 vertices, segs, subsectors and BSP nodes are stored in AVR `PROGMEM`.
++-- BSP traversal is front-to-back at runtime.
++-- Seg endpoints are transformed and perspective-projected directly to Mode 23's
++-  128x64 framebuffer.
++-- The player's eye Z follows the floor of the current BSP subsector.
++-- One-sided/closed walls, upper steps and lower steps are generated dynamically.
++-- A 128-byte solid-column mask suppresses geometry behind already-rendered solid
++-  walls and permits early-out when the screen is fully occluded.
++-- The stock inline mixer is explicitly selected; no VSYNC `mix_buf` is required.
++-
++-The 64 prerecorded spawn-angle frames remain in the tree only as a regression
++-oracle and are no longer linked by the Makefile.
++-
++-## Deliberate limitations of Pass 2
++-
++-This is the first movement-capable renderer, not the finished analytical clipper.
++-
++-- Basic zero-radius collision is enabled against 321 unique solid/closed wall edges.
++-  Open two-sided portals remain passable. Full DOOM step/radius/collision behavior is
++-  still to come.
++-- Portal walls do not yet tighten top/bottom visibility spans. As a result a few
++-  additional edges can be visible compared with the exact 71-fragment spawn
++-  reference.
++-- Doors/lifts are still at their initial static heights.
+++- Runtime player X/Y and angle.
+++- Forward/back movement and shoulder-button strafing.
+++- Basic zero-radius collision against 321 unique solid/closed wall edges.
+++- E1M1 vertices, segs, subsectors and BSP nodes in AVR `PROGMEM`.
+++- Runtime front-to-back BSP traversal.
+++- Runtime fixed-point transform and 128x64 perspective projection.
+++- Player eye Z follows the current subsector floor.
+++- Solid walls and two-sided ceiling/floor steps.
+++- Per-column portal hidden-line removal and early fully-occluded exit.
+++- Stock inline mixer, channel 5 disabled.
+++
+++## RAM strategy
+++
+++Mode 23 uses two 1024-byte framebuffers. Pass 3 visibility state is 256 bytes,
+++plus a 48-byte 24-entry BSP stack and small camera/local state. There is still
+++no full per-pixel depth buffer and no per-vertex RAM cache.
+++
+++## Deliberate limitations
+++
+++- Collision is still zero-radius and does not implement full DOOM step/player
+++  radius rules.
+++- Doors/lifts remain at their initial static heights.
++ - BSP child bounding boxes are not yet used for frustum rejection.
++-- Geometry is still in flash. The final layout will move level data to SPI RAM.
++-
++-At the spawn view the live host model emits 95 line fragments versus the exact
++-reference's 71. The overall E1M1 view is already recognizable; the difference is
++-primarily the missing portal span-tightening stage.
+++- Geometry remains in flash; the intended final layout is SPI RAM.
+++- The 128-column aperture clipper is simpler than the source trapezoid span
+++  pool, so a few edge fragments can still differ around portal boundaries.
++ 
++ ## Build
++ 
++@@ -59,19 +87,20 @@
++ make clean && make
++ ```
++ 
++-The Makefile explicitly uses:
+++The Makefile uses:
++ 
++ ```make
++ -DVIDEO_MODE=23 -DVM23_ENABLE_TEXT=0 \
++ -DSOUND_MIXER=1 -DSOUND_CHANNEL_5_ENABLE=0 -DUART=0
++ ```
++ 
++-A clean rebuild is required when changing mixer/video options because every
++-kernel object must receive the same defines.
+++A clean rebuild is required after changing mixer/video options.
++ 
++-## Regenerating runtime map data
+++Portal hidden-line removal defaults on. For a direct hardware speed comparison
+++with solid-wall-only clipping, build with `-DDOOM_PORTAL_HLR=0` added to
+++`KERNEL_OPTIONS`/compile options.
++ 
++-From the project root:
+++## Regenerating runtime data
++ 
++ ```sh
++ python3 tools/gen_runtime_map.py \
++@@ -79,8 +108,7 @@
++     --output doom_runtime_map.h
++ ```
++ 
++-Current compact runtime data represented by the generated header is about
++-15.0 KiB before linker/layout effects:
+++Current generated level data contains:
++ 
++ - 454 vertices
++ - 649 renderable/merged segs
++@@ -90,13 +118,13 @@
++ - 1024-entry projection reciprocal table
++ - 321 unique solid collision edges
++ 
++-The original fixed-point regression fixture can still be regenerated with
++-`tools/gen_reference_frames.py`.
+++The 64 prerecorded spawn-angle frames remain only as a regression oracle and
+++are not linked into the ROM.
++ 
++-## Next renderer work
+++## Next work
++ 
++-The immediate next step is to replace the coarse 128-column solid mask with the
++-source renderer's top/bottom endpoint span tightening. That should remove the
++-extra portal-through geometry while keeping the new live camera. After that,
++-BSP bbox culling and AVR assembly transform/projection can be profiled before
++-moving the map records to SPI RAM.
+++If Pass 3 remains fast on hardware, the next useful steps are BSP bounding-box
+++rejection and then doors/lifts/use interaction. If portal clipping costs more
+++than expected, it can be converted from the current 128-column arrays to the
+++source engine's sparse trapezoid span list, or the hot column walkers can move to
+++AVR assembly.
++diff -ruN '--exclude=*.png' /tmp/doom_p3/DoomWireframe/default/Makefile /mnt/data/doom_pass3_work/default/Makefile
++--- /tmp/doom_p3/DoomWireframe/default/Makefile	2026-08-07 10:50:54.000000000 +0000
+++++ /mnt/data/doom_pass3_work/default/Makefile	2026-08-07 11:09:05.212604186 +0000
++@@ -1,5 +1,5 @@
++ ###############################################################################
++-# DoomWireframe - Uzebox Mode 23 live renderer
+++# DoomWireframe - Uzebox Mode 23 live renderer pass 3
++ ###############################################################################
++ 
++ ## General flags
++diff -ruN '--exclude=*.png' /tmp/doom_p3/DoomWireframe/docs/PASS3_NOTES.md /mnt/data/doom_pass3_work/docs/PASS3_NOTES.md
++--- /tmp/doom_p3/DoomWireframe/docs/PASS3_NOTES.md	1970-01-01 00:00:00.000000000 +0000
+++++ /mnt/data/doom_pass3_work/docs/PASS3_NOTES.md	2026-08-07 11:09:04.787327480 +0000
++@@ -0,0 +1,73 @@
+++# Pass 3 engineering notes — strafing and portal hidden-line removal
+++
+++## Controls
+++
+++`BTN_SL` strafes left and `BTN_SR` strafes right. The strafe vector is the
+++forward vector rotated 90 degrees: `(-sin(angle), cos(angle))`. Movement still
+++uses the same solid-edge collision/sliding path. Forward+strafe is scaled by
+++181/256 to avoid the usual sqrt(2) diagonal speed boost.
+++
+++At the E1M1 spawn heading (+Y), host checks produce:
+++
+++- left strafe: X 1056 -> 1051, Y unchanged;
+++- right strafe: X 1056 -> 1061, Y unchanged.
+++
+++## Visibility representation
+++
+++Pass 2 stored only `column_blocked[128]`. Pass 3 stores:
+++
+++- `clip_top[128]`
+++- `clip_bottom[128]`
+++
+++A column is open while top <= bottom. Solid geometry closes the entire column.
+++A portal tightens the aperture with:
+++
+++- top = max(front-ceiling screen Y, back-ceiling screen Y)
+++- bottom = min(front-floor screen Y, back-floor screen Y)
+++
+++Because screen Y increases downward, these select the lower ceiling and higher
+++floor respectively.
+++
+++The BSP remains front-to-back, so when a seg is processed the aperture already
+++contains all nearer occluders. Wall-edge lines are clipped/drawn first; then the
+++portal aperture is tightened for geometry behind it.
+++
+++## Cost
+++
+++Visibility RAM rises by only 128 bytes versus Pass 2 (256 bytes total instead of
+++128). There is no depth framebuffer. The column walkers use a one-time integer
+++slope setup and then additions/comparisons across at most 128 columns.
+++
+++The hidden-line stage also reduces work handed to Mode 23's Bresenham routine:
+++spawn line calls fall from 95 to 67.
+++
+++A 336-view host sweep completed without renderer failures. Line-call statistics:
+++
+++- minimum: 0 (some sweep points intentionally lie outside useful map views)
+++- maximum: 207
+++- average: 55.6
+++
+++Pass 2 on the same sweep averaged 78.9 line calls and peaked at 250.
+++
+++## Reference comparison
+++
+++At spawn the exact source fixture contains 71 clipped line fragments and 814
+++lit raster pixels.
+++
+++Pass 2:
+++
+++- 1257 lit pixels
+++- 819 pixel disagreements
+++- 631 excess pixels
+++- 188 missing pixels
+++
+++Pass 3:
+++
+++- 804 lit pixels
+++- 346 pixel disagreements
+++- 168 excess pixels
+++- 178 missing pixels
+++
+++The large reduction in excess pixels is the intended hidden-line improvement.
+++The remaining mismatch is mainly projection/rounding plus the simplified
+++per-column aperture representation versus the source trapezoid span pool.

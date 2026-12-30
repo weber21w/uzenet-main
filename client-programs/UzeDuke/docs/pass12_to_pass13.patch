@@ -1,0 +1,588 @@
+diff -ruN '--exclude=*.zip' '--exclude=*.o' '--exclude=__pycache__' /mnt/data/doom_pass12_fix/DoomWireframe/DoomWireframe.c /mnt/data/doom_pass13_work/DoomWireframe.c
+--- /mnt/data/doom_pass12_fix/DoomWireframe/DoomWireframe.c	2026-08-07 15:32:29.000000000 +0000
++++ /mnt/data/doom_pass13_work/DoomWireframe.c	2026-08-07 15:43:13.878425312 +0000
+@@ -54,7 +54,6 @@
+ #define DOOM_DEATH_TURN_STEP10 8u
+ #define DOOM_LOOK_LIMIT_PX 16
+ #define DOOM_LOOK_MOUSE_QUARTERS 4
+-#define DOOM_LOOK_KEY_QUARTERS 4
+ #define DOOM_CHAT_CHARS 28u
+ #define DOOM_CHAT_TTL 240u
+ 
+@@ -185,6 +184,13 @@
+ static int16_t link_mouse_turn_pending;
+ static uint16_t link_mouse_turn_target;
+ static int8_t link_mouse_turn_code;
++/* 30 Hz transport must not lose 60 Hz taps. Edge-like gameplay actions are
++ * latched until they are assigned to the next link sample. The complete
++ * sample is then frozen while that frame is waiting for its peer. */
++static uint8_t link_pending_input_actions,link_pending_aux_actions;
++static uint16_t link_sample_target;
++static uint8_t link_sample_raw,link_sample_aux;
++static int8_t link_sample_pitch;
+ static uint16_t link_seed;
+ static uint16_t sim_frame;
+ /* Direct-link packets run at 30 Hz while deterministic physics remains 60 Hz.
+@@ -2234,6 +2240,8 @@
+ {
+     doom_chat_reset();
+     link_mouse_turn_pending=0;link_mouse_turn_target=0xffffu;link_mouse_turn_code=0;
++    link_pending_input_actions=link_pending_aux_actions=0u;
++    link_sample_target=0xffffu;link_sample_raw=link_sample_aux=0u;link_sample_pitch=0;
+     link_frame=0u;link_subtick=0u;
+     link_seed=GetTrueRandomSeed();
+     link_local_token=doom_make_link_token((uint16_t)(link_seed^old_pad));
+@@ -2245,6 +2253,8 @@
+ {
+     doom_chat_reset();
+     link_mouse_turn_pending=0;link_mouse_turn_target=0xffffu;link_mouse_turn_code=0;
++    link_pending_input_actions=link_pending_aux_actions=0u;
++    link_sample_target=0xffffu;link_sample_raw=link_sample_aux=0u;link_sample_pitch=0;
+     link_frame=0u;link_subtick=0u;
+     SerialLink_Stop();game_mode=DOOM_MODE_TITLE;local_slot=0u;link_seed=DOOM_PRACTICE_SEED;
+     players[0].frags=players[1].frags=0u;
+@@ -2545,15 +2555,10 @@
+         if(chat_active) kbstate=0u;
+ 
+         if(game_mode!=DOOM_MODE_TITLE && game_mode!=DOOM_MODE_CONNECT){
++            /* Vertical aim is intentionally mouse-only. Keyboard/controller
++             * inputs never alter view_shear_q4. */
+             if(mouse_present && mouse_dy)
+                 doom_adjust_view_shear((int16_t)-mouse_dy*DOOM_LOOK_MOUSE_QUARTERS);
+-            if(!chat_active){
+-                if((kbstate&DOOM_KB_LOOK_UP) && !(kbstate&DOOM_KB_LOOK_DOWN))
+-                    doom_adjust_view_shear(DOOM_LOOK_KEY_QUARTERS);
+-                else if((kbstate&DOOM_KB_LOOK_DOWN) && !(kbstate&DOOM_KB_LOOK_UP))
+-                    doom_adjust_view_shear(-DOOM_LOOK_KEY_QUARTERS);
+-                if(keyboard_key=='c' || keyboard_key=='C') view_shear_q4=0;
+-            }
+             fine_turn=doom_mouse_turn_code();
+         }
+ 
+@@ -2607,23 +2612,41 @@
+                 if(mp>127) mp=127; else if(mp<-128) mp=-128;
+                 link_mouse_turn_pending=mp;
+ 
++                /* We still poll controls every 60 Hz VSYNC even though link
++                 * samples are 30 Hz. Preserve short USE/FIRE/JUMP/RESPAWN
++                 * taps that happen during the in-between subtick. */
++                link_pending_input_actions |= (uint8_t)(raw&(DI_USE|DI_FIRE));
++                link_pending_aux_actions |= (uint8_t)(state_aux&(DA_JUMP|DA_RESPAWN));
++
+                 while(pending_ticks){
+                     /* A link input sample intentionally spans two 60 Hz physics
+                      * ticks. This leaves the 8-byte/9600-baud packet a full 33 ms
+                      * to arrive instead of making every 16.7 ms physics boundary
+                      * a hard network deadline. */
+                     if(link_subtick==0u){
+-                        uint8_t li,ri,tick_aux;int8_t lw,rw,lp,rp;
++                        uint8_t li,ri;int8_t lw,rw,lp,rp;
+                         const uint16_t target=(uint16_t)(link_frame+1u);
+-                        if(target!=link_mouse_turn_target){
+-                            link_mouse_turn_code=doom_clamp_turn_code(link_mouse_turn_pending);
+-                            link_mouse_turn_pending=(int16_t)(link_mouse_turn_pending-link_mouse_turn_code);
+-                            link_mouse_turn_target=target;
++
++                        /* Freeze exactly one local sample for this network
++                         * frame. If the peer is late we retry the same sample;
++                         * new 60 Hz taps accumulate for the following frame. */
++                        if(target!=link_sample_target){
++                            if(target!=link_mouse_turn_target){
++                                link_mouse_turn_code=doom_clamp_turn_code(link_mouse_turn_pending);
++                                link_mouse_turn_pending=(int16_t)(link_mouse_turn_pending-link_mouse_turn_code);
++                                link_mouse_turn_target=target;
++                            }
++                            link_sample_raw=(uint8_t)(raw|link_pending_input_actions);
++                            link_sample_aux=(uint8_t)((state_aux&DA_STATE_MASK) |
++                                 link_pending_aux_actions |
++                                 (((uint8_t)link_mouse_turn_code&0x0fu)<<DA_TURN_SHIFT));
++                            link_sample_pitch=doom_clamp_pitch_q4(view_shear_q4);
++                            link_pending_input_actions=0u;
++                            link_pending_aux_actions=0u;
++                            link_sample_target=target;
+                         }
+-                        tick_aux=(uint8_t)((state_aux&DA_STATE_MASK) |
+-                                 ((uint8_t)link_mouse_turn_code&0x0fu)<<DA_TURN_SHIFT);
+-                        if(!SerialLink_ExchangeInputs(link_frame,raw,(int8_t)tick_aux,
+-                                                      doom_clamp_pitch_q4(view_shear_q4),
++                        if(!SerialLink_ExchangeInputs(link_frame,link_sample_raw,(int8_t)link_sample_aux,
++                                                      link_sample_pitch,
+                                                       &li,&lw,&lp,&ri,&rw,&rp)){
+                             if(link_wait_ticks<255u) link_wait_ticks++;
+                             if(link_wait_ticks>=DOOM_LINK_TIMEOUT_TICKS) doom_cancel_link();
+diff -ruN '--exclude=*.zip' '--exclude=*.o' '--exclude=__pycache__' /mnt/data/doom_pass12_fix/DoomWireframe/README.md /mnt/data/doom_pass13_work/README.md
+--- /mnt/data/doom_pass12_fix/DoomWireframe/README.md	2026-08-07 15:33:55.000000000 +0000
++++ /mnt/data/doom_pass13_work/README.md	2026-08-07 15:45:22.964121119 +0000
+@@ -1,8 +1,10 @@
+-# DoomWireframe — Uzebox Mode 23, deathmatch pass 11
++# DoomWireframe — Uzebox Mode 23, deathmatch pass 13
+ 
+-Pass 11 keeps the compact multi-map deathmatch renderer, bot/link play, fine
+-yaw, Super Mouse, keyboard/chat and manual-respawn death camera, and now makes
+-the inexpensive Y-shear look control actual SSG/rocket/plasma shot height.
++Pass 13 keeps the compact multi-map deathmatch renderer, bot/link play, fine
++yaw, Super Mouse, keyboard/chat, pitched weapons and manual-respawn death camera.
++It corrects the Pass 12 30-Hz link input sampling: vertical look is mouse-only,
++and short action taps are latched at the 60-Hz controller poll until the next
++network sample instead of being lost between link frames.
+ 
+ ## Build-time maps
+ 
+@@ -80,7 +82,7 @@
+ 
+ - `W/S`: forward/back, `A/D`: strafe
+ - Left/Right: turn
+-- Up/Down: look up/down; `C`: center view
++- Up/Down: alternate forward/back controls
+ - `E`: use, Ctrl: fire, Space: jump
+ - `1/2/3`: SSG / rocket / plasma
+ - `T`: chat in link deathmatch; Enter sends/finishes, Esc cancels
+@@ -99,11 +101,12 @@
+ 
+ ### Y-shear look
+ 
+-Vertical look remains a screen-space shear rather than a full camera-pitch
+-transform, so it still costs no Z-buffer or extra bitmap. The same shear now
+-derives a vertical firing slope: SSG pellets, rockets and plasma follow the
+-screen-center aim point, including floor/ceiling and portal-height collision.
+-Current range is +/-16 screen pixels; first-person weapon and HUD remain fixed.
++Vertical look is **mouse-only** and remains a screen-space shear rather than a
++full camera-pitch transform, so it still costs no Z-buffer or extra bitmap.
++Keyboard and joypad inputs never modify the vertical view. The same mouse shear
++derives the firing slope: SSG pellets, rockets and plasma follow the screen-center
++aim point, including floor/ceiling and portal-height collision. Current range is
+++/-16 screen pixels; first-person weapon and HUD remain fixed.
+ 
+ ### Link chat
+ 
+@@ -266,8 +269,9 @@
+ 
+ ## Frame pacing
+ 
+-Simulation/link service runs at 60 Hz. Rendering defaults to a separate 30 Hz
+-presentation cadence:
++Physics and controller/mouse/keyboard polling run at 60 Hz. Direct-link packets
++run at 30 Hz, with each synchronized sample driving two 60-Hz physics ticks.
++Rendering defaults to a separate 30 Hz presentation cadence:
+ 
+ ```sh
+ make clean && make MAP=E1M1                  # 30 Hz target
+@@ -337,8 +341,9 @@
+ 
+ The signed four-bit mouse yaw carried by a link sample is split between the two
+ physics ticks, so mouse rotation is not doubled. Held controller/keyboard input
+-is applied on both ticks; edge-triggered USE/JUMP/RESPAWN remains edge-triggered
+-through the existing previous-input state.
++is applied on both ticks. Pass 13 additionally latches USE/FIRE/JUMP/RESPAWN at
++the 60-Hz poll, so a quick tap on the in-between tick survives until the next
++30-Hz packet instead of disappearing.
+ 
+ At 9600 baud, an eight-byte 8N1 packet occupies about 8.33 ms. Sending 30 per
+ second is 25% of the serial capacity per direction instead of 50%, leaving much
+@@ -346,3 +351,17 @@
+ 
+ 9600 remains the default. For diagnostics only, both consoles can be built at a
+ higher direct-link rate, for example `make MAP=E1M1 LINK_BAUD=19200`.
++
++## Pass 13: control sampling fix
++
++Vertical look/weapon pitch is now controlled only by Super Mouse Y. Keyboard
++Up/Down no longer change Y-shear; they are alternate forward/back keys, while
++Left/Right continue to turn. The old keyboard `C` recenter shortcut is removed
++so keyboard input cannot alter pitch at all.
++
++Pass 12's 30-Hz link sampling could miss a button that was pressed and released
++entirely during the intervening 60-Hz physics tick. Pass 13 polls controls every
++VSYNC and latches USE, FIRE, JUMP and RESPAWN until they are assigned to a frozen
++network sample. If the peer is late, retries keep that exact sample while new
++taps accumulate for the following link frame. This keeps the lower 30-Hz wire
++rate without making short actions intermittent.
+diff -ruN '--exclude=*.zip' '--exclude=*.o' '--exclude=__pycache__' /mnt/data/doom_pass12_fix/DoomWireframe/default/Makefile /mnt/data/doom_pass13_work/default/Makefile
+--- /mnt/data/doom_pass12_fix/DoomWireframe/default/Makefile	2026-08-07 15:33:55.000000000 +0000
++++ /mnt/data/doom_pass13_work/default/Makefile	2026-08-07 15:45:22.964257481 +0000
+@@ -1,5 +1,5 @@
+ ###############################################################################
+-# DoomWireframe - Uzebox Mode 23 deathmatch pass 12
++# DoomWireframe - Uzebox Mode 23 deathmatch pass 13
+ ###############################################################################
+ 
+ ## General flags
+diff -ruN '--exclude=*.zip' '--exclude=*.o' '--exclude=__pycache__' /mnt/data/doom_pass12_fix/DoomWireframe/docs/PASS13_NOTES.md /mnt/data/doom_pass13_work/docs/PASS13_NOTES.md
+--- /mnt/data/doom_pass12_fix/DoomWireframe/docs/PASS13_NOTES.md	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/doom_pass13_work/docs/PASS13_NOTES.md	2026-08-07 15:45:22.964313153 +0000
+@@ -0,0 +1,39 @@
++# Pass 13 — mouse-only pitch and 60 Hz action latching
++
++Pass 12 fixed slow-motion link play by exchanging deterministic inputs at 30 Hz
++and applying each accepted sample over two 60 Hz physics ticks. Two input issues
++remained.
++
++## Mouse-only vertical aim
++
++Vertical view shear and the derived weapon pitch are now changed only by Super
++Mouse Y. The physical keyboard no longer has look-up/look-down state, and the
++keyboard `C` recenter shortcut is removed. Arrow Up/Down are alternate
++forward/back controls; W/S remain the primary forward/back keys. Joypad controls
++never alter vertical pitch.
++
++## Link action latching
++
++A 30 Hz packet is created only every other 60 Hz controller poll. Previously a
++short USE/FIRE/JUMP/RESPAWN press that existed only during the intervening poll
++could vanish before the next packet was sampled.
++
++Pass 13 adds two small pending-action masks. Every 60 Hz poll ORs edge-like
++actions into those masks. When the next 30 Hz link frame is created, the pending
++actions are merged into a frozen local sample and removed from the pending masks.
++If the peer packet is late, retries use that same frozen sample; newly arriving
++actions accumulate independently for the following frame. Mouse yaw already had
++a pending accumulator and retains that behavior.
++
++The serial packet remains 8 bytes at 9600 baud and physics remains 60 Hz.
++
++## Validation
++
++- strict host syntax compile of DoomWireframe for E1M1, E1M3, MAP01 and MAP07;
++- strict host syntax compile of keyboard.c, SerialLink.c and NetworkWorkspace.c;
++- Pass 11 pitched-weapon geometry test;
++- Pass 12 30-Hz-link/60-Hz-physics split test;
++- Pass 13 structural/action-latch regression.
++
++No avr-gcc is available in this environment; target flash/SRAM and physical
++mouse/keyboard/link timing remain hardware-toolchain checks.
+diff -ruN '--exclude=*.zip' '--exclude=*.o' '--exclude=__pycache__' /mnt/data/doom_pass12_fix/DoomWireframe/docs/pass12_to_pass13.patch /mnt/data/doom_pass13_work/docs/pass12_to_pass13.patch
+--- /mnt/data/doom_pass12_fix/DoomWireframe/docs/pass12_to_pass13.patch	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/doom_pass13_work/docs/pass12_to_pass13.patch	2026-08-07 15:45:23.086322246 +0000
+@@ -0,0 +1,252 @@
++diff -ruN '--exclude=*.zip' '--exclude=*.o' '--exclude=__pycache__' /mnt/data/doom_pass12_fix/DoomWireframe/DoomWireframe.c /mnt/data/doom_pass13_work/DoomWireframe.c
++--- /mnt/data/doom_pass12_fix/DoomWireframe/DoomWireframe.c	2026-08-07 15:32:29.000000000 +0000
+++++ /mnt/data/doom_pass13_work/DoomWireframe.c	2026-08-07 15:43:13.878425312 +0000
++@@ -54,7 +54,6 @@
++ #define DOOM_DEATH_TURN_STEP10 8u
++ #define DOOM_LOOK_LIMIT_PX 16
++ #define DOOM_LOOK_MOUSE_QUARTERS 4
++-#define DOOM_LOOK_KEY_QUARTERS 4
++ #define DOOM_CHAT_CHARS 28u
++ #define DOOM_CHAT_TTL 240u
++ 
++@@ -185,6 +184,13 @@
++ static int16_t link_mouse_turn_pending;
++ static uint16_t link_mouse_turn_target;
++ static int8_t link_mouse_turn_code;
+++/* 30 Hz transport must not lose 60 Hz taps. Edge-like gameplay actions are
+++ * latched until they are assigned to the next link sample. The complete
+++ * sample is then frozen while that frame is waiting for its peer. */
+++static uint8_t link_pending_input_actions,link_pending_aux_actions;
+++static uint16_t link_sample_target;
+++static uint8_t link_sample_raw,link_sample_aux;
+++static int8_t link_sample_pitch;
++ static uint16_t link_seed;
++ static uint16_t sim_frame;
++ /* Direct-link packets run at 30 Hz while deterministic physics remains 60 Hz.
++@@ -2234,6 +2240,8 @@
++ {
++     doom_chat_reset();
++     link_mouse_turn_pending=0;link_mouse_turn_target=0xffffu;link_mouse_turn_code=0;
+++    link_pending_input_actions=link_pending_aux_actions=0u;
+++    link_sample_target=0xffffu;link_sample_raw=link_sample_aux=0u;link_sample_pitch=0;
++     link_frame=0u;link_subtick=0u;
++     link_seed=GetTrueRandomSeed();
++     link_local_token=doom_make_link_token((uint16_t)(link_seed^old_pad));
++@@ -2245,6 +2253,8 @@
++ {
++     doom_chat_reset();
++     link_mouse_turn_pending=0;link_mouse_turn_target=0xffffu;link_mouse_turn_code=0;
+++    link_pending_input_actions=link_pending_aux_actions=0u;
+++    link_sample_target=0xffffu;link_sample_raw=link_sample_aux=0u;link_sample_pitch=0;
++     link_frame=0u;link_subtick=0u;
++     SerialLink_Stop();game_mode=DOOM_MODE_TITLE;local_slot=0u;link_seed=DOOM_PRACTICE_SEED;
++     players[0].frags=players[1].frags=0u;
++@@ -2545,15 +2555,10 @@
++         if(chat_active) kbstate=0u;
++ 
++         if(game_mode!=DOOM_MODE_TITLE && game_mode!=DOOM_MODE_CONNECT){
+++            /* Vertical aim is intentionally mouse-only. Keyboard/controller
+++             * inputs never alter view_shear_q4. */
++             if(mouse_present && mouse_dy)
++                 doom_adjust_view_shear((int16_t)-mouse_dy*DOOM_LOOK_MOUSE_QUARTERS);
++-            if(!chat_active){
++-                if((kbstate&DOOM_KB_LOOK_UP) && !(kbstate&DOOM_KB_LOOK_DOWN))
++-                    doom_adjust_view_shear(DOOM_LOOK_KEY_QUARTERS);
++-                else if((kbstate&DOOM_KB_LOOK_DOWN) && !(kbstate&DOOM_KB_LOOK_UP))
++-                    doom_adjust_view_shear(-DOOM_LOOK_KEY_QUARTERS);
++-                if(keyboard_key=='c' || keyboard_key=='C') view_shear_q4=0;
++-            }
++             fine_turn=doom_mouse_turn_code();
++         }
++ 
++@@ -2607,23 +2612,41 @@
++                 if(mp>127) mp=127; else if(mp<-128) mp=-128;
++                 link_mouse_turn_pending=mp;
++ 
+++                /* We still poll controls every 60 Hz VSYNC even though link
+++                 * samples are 30 Hz. Preserve short USE/FIRE/JUMP/RESPAWN
+++                 * taps that happen during the in-between subtick. */
+++                link_pending_input_actions |= (uint8_t)(raw&(DI_USE|DI_FIRE));
+++                link_pending_aux_actions |= (uint8_t)(state_aux&(DA_JUMP|DA_RESPAWN));
+++
++                 while(pending_ticks){
++                     /* A link input sample intentionally spans two 60 Hz physics
++                      * ticks. This leaves the 8-byte/9600-baud packet a full 33 ms
++                      * to arrive instead of making every 16.7 ms physics boundary
++                      * a hard network deadline. */
++                     if(link_subtick==0u){
++-                        uint8_t li,ri,tick_aux;int8_t lw,rw,lp,rp;
+++                        uint8_t li,ri;int8_t lw,rw,lp,rp;
++                         const uint16_t target=(uint16_t)(link_frame+1u);
++-                        if(target!=link_mouse_turn_target){
++-                            link_mouse_turn_code=doom_clamp_turn_code(link_mouse_turn_pending);
++-                            link_mouse_turn_pending=(int16_t)(link_mouse_turn_pending-link_mouse_turn_code);
++-                            link_mouse_turn_target=target;
+++
+++                        /* Freeze exactly one local sample for this network
+++                         * frame. If the peer is late we retry the same sample;
+++                         * new 60 Hz taps accumulate for the following frame. */
+++                        if(target!=link_sample_target){
+++                            if(target!=link_mouse_turn_target){
+++                                link_mouse_turn_code=doom_clamp_turn_code(link_mouse_turn_pending);
+++                                link_mouse_turn_pending=(int16_t)(link_mouse_turn_pending-link_mouse_turn_code);
+++                                link_mouse_turn_target=target;
+++                            }
+++                            link_sample_raw=(uint8_t)(raw|link_pending_input_actions);
+++                            link_sample_aux=(uint8_t)((state_aux&DA_STATE_MASK) |
+++                                 link_pending_aux_actions |
+++                                 (((uint8_t)link_mouse_turn_code&0x0fu)<<DA_TURN_SHIFT));
+++                            link_sample_pitch=doom_clamp_pitch_q4(view_shear_q4);
+++                            link_pending_input_actions=0u;
+++                            link_pending_aux_actions=0u;
+++                            link_sample_target=target;
++                         }
++-                        tick_aux=(uint8_t)((state_aux&DA_STATE_MASK) |
++-                                 ((uint8_t)link_mouse_turn_code&0x0fu)<<DA_TURN_SHIFT);
++-                        if(!SerialLink_ExchangeInputs(link_frame,raw,(int8_t)tick_aux,
++-                                                      doom_clamp_pitch_q4(view_shear_q4),
+++                        if(!SerialLink_ExchangeInputs(link_frame,link_sample_raw,(int8_t)link_sample_aux,
+++                                                      link_sample_pitch,
++                                                       &li,&lw,&lp,&ri,&rw,&rp)){
++                             if(link_wait_ticks<255u) link_wait_ticks++;
++                             if(link_wait_ticks>=DOOM_LINK_TIMEOUT_TICKS) doom_cancel_link();
++diff -ruN '--exclude=*.zip' '--exclude=*.o' '--exclude=__pycache__' /mnt/data/doom_pass12_fix/DoomWireframe/README.md /mnt/data/doom_pass13_work/README.md
++--- /mnt/data/doom_pass12_fix/DoomWireframe/README.md	2026-08-07 15:33:55.000000000 +0000
+++++ /mnt/data/doom_pass13_work/README.md	2026-08-07 15:45:22.964121119 +0000
++@@ -1,8 +1,10 @@
++-# DoomWireframe — Uzebox Mode 23, deathmatch pass 11
+++# DoomWireframe — Uzebox Mode 23, deathmatch pass 13
++ 
++-Pass 11 keeps the compact multi-map deathmatch renderer, bot/link play, fine
++-yaw, Super Mouse, keyboard/chat and manual-respawn death camera, and now makes
++-the inexpensive Y-shear look control actual SSG/rocket/plasma shot height.
+++Pass 13 keeps the compact multi-map deathmatch renderer, bot/link play, fine
+++yaw, Super Mouse, keyboard/chat, pitched weapons and manual-respawn death camera.
+++It corrects the Pass 12 30-Hz link input sampling: vertical look is mouse-only,
+++and short action taps are latched at the 60-Hz controller poll until the next
+++network sample instead of being lost between link frames.
++ 
++ ## Build-time maps
++ 
++@@ -80,7 +82,7 @@
++ 
++ - `W/S`: forward/back, `A/D`: strafe
++ - Left/Right: turn
++-- Up/Down: look up/down; `C`: center view
+++- Up/Down: alternate forward/back controls
++ - `E`: use, Ctrl: fire, Space: jump
++ - `1/2/3`: SSG / rocket / plasma
++ - `T`: chat in link deathmatch; Enter sends/finishes, Esc cancels
++@@ -99,11 +101,12 @@
++ 
++ ### Y-shear look
++ 
++-Vertical look remains a screen-space shear rather than a full camera-pitch
++-transform, so it still costs no Z-buffer or extra bitmap. The same shear now
++-derives a vertical firing slope: SSG pellets, rockets and plasma follow the
++-screen-center aim point, including floor/ceiling and portal-height collision.
++-Current range is +/-16 screen pixels; first-person weapon and HUD remain fixed.
+++Vertical look is **mouse-only** and remains a screen-space shear rather than a
+++full camera-pitch transform, so it still costs no Z-buffer or extra bitmap.
+++Keyboard and joypad inputs never modify the vertical view. The same mouse shear
+++derives the firing slope: SSG pellets, rockets and plasma follow the screen-center
+++aim point, including floor/ceiling and portal-height collision. Current range is
++++/-16 screen pixels; first-person weapon and HUD remain fixed.
++ 
++ ### Link chat
++ 
++@@ -266,8 +269,9 @@
++ 
++ ## Frame pacing
++ 
++-Simulation/link service runs at 60 Hz. Rendering defaults to a separate 30 Hz
++-presentation cadence:
+++Physics and controller/mouse/keyboard polling run at 60 Hz. Direct-link packets
+++run at 30 Hz, with each synchronized sample driving two 60-Hz physics ticks.
+++Rendering defaults to a separate 30 Hz presentation cadence:
++ 
++ ```sh
++ make clean && make MAP=E1M1                  # 30 Hz target
++@@ -337,8 +341,9 @@
++ 
++ The signed four-bit mouse yaw carried by a link sample is split between the two
++ physics ticks, so mouse rotation is not doubled. Held controller/keyboard input
++-is applied on both ticks; edge-triggered USE/JUMP/RESPAWN remains edge-triggered
++-through the existing previous-input state.
+++is applied on both ticks. Pass 13 additionally latches USE/FIRE/JUMP/RESPAWN at
+++the 60-Hz poll, so a quick tap on the in-between tick survives until the next
+++30-Hz packet instead of disappearing.
++ 
++ At 9600 baud, an eight-byte 8N1 packet occupies about 8.33 ms. Sending 30 per
++ second is 25% of the serial capacity per direction instead of 50%, leaving much
++@@ -346,3 +351,17 @@
++ 
++ 9600 remains the default. For diagnostics only, both consoles can be built at a
++ higher direct-link rate, for example `make MAP=E1M1 LINK_BAUD=19200`.
+++
+++## Pass 13: control sampling fix
+++
+++Vertical look/weapon pitch is now controlled only by Super Mouse Y. Keyboard
+++Up/Down no longer change Y-shear; they are alternate forward/back keys, while
+++Left/Right continue to turn. The old keyboard `C` recenter shortcut is removed
+++so keyboard input cannot alter pitch at all.
+++
+++Pass 12's 30-Hz link sampling could miss a button that was pressed and released
+++entirely during the intervening 60-Hz physics tick. Pass 13 polls controls every
+++VSYNC and latches USE, FIRE, JUMP and RESPAWN until they are assigned to a frozen
+++network sample. If the peer is late, retries keep that exact sample while new
+++taps accumulate for the following link frame. This keeps the lower 30-Hz wire
+++rate without making short actions intermittent.
++diff -ruN '--exclude=*.zip' '--exclude=*.o' '--exclude=__pycache__' /mnt/data/doom_pass12_fix/DoomWireframe/default/Makefile /mnt/data/doom_pass13_work/default/Makefile
++--- /mnt/data/doom_pass12_fix/DoomWireframe/default/Makefile	2026-08-07 15:33:55.000000000 +0000
+++++ /mnt/data/doom_pass13_work/default/Makefile	2026-08-07 15:45:22.964257481 +0000
++@@ -1,5 +1,5 @@
++ ###############################################################################
++-# DoomWireframe - Uzebox Mode 23 deathmatch pass 12
+++# DoomWireframe - Uzebox Mode 23 deathmatch pass 13
++ ###############################################################################
++ 
++ ## General flags
++diff -ruN '--exclude=*.zip' '--exclude=*.o' '--exclude=__pycache__' /mnt/data/doom_pass12_fix/DoomWireframe/docs/PASS13_NOTES.md /mnt/data/doom_pass13_work/docs/PASS13_NOTES.md
++--- /mnt/data/doom_pass12_fix/DoomWireframe/docs/PASS13_NOTES.md	1970-01-01 00:00:00.000000000 +0000
+++++ /mnt/data/doom_pass13_work/docs/PASS13_NOTES.md	2026-08-07 15:45:22.964313153 +0000
++@@ -0,0 +1,39 @@
+++# Pass 13 — mouse-only pitch and 60 Hz action latching
+++
+++Pass 12 fixed slow-motion link play by exchanging deterministic inputs at 30 Hz
+++and applying each accepted sample over two 60 Hz physics ticks. Two input issues
+++remained.
+++
+++## Mouse-only vertical aim
+++
+++Vertical view shear and the derived weapon pitch are now changed only by Super
+++Mouse Y. The physical keyboard no longer has look-up/look-down state, and the
+++keyboard `C` recenter shortcut is removed. Arrow Up/Down are alternate
+++forward/back controls; W/S remain the primary forward/back keys. Joypad controls
+++never alter vertical pitch.
+++
+++## Link action latching
+++
+++A 30 Hz packet is created only every other 60 Hz controller poll. Previously a
+++short USE/FIRE/JUMP/RESPAWN press that existed only during the intervening poll
+++could vanish before the next packet was sampled.
+++
+++Pass 13 adds two small pending-action masks. Every 60 Hz poll ORs edge-like
+++actions into those masks. When the next 30 Hz link frame is created, the pending
+++actions are merged into a frozen local sample and removed from the pending masks.
+++If the peer packet is late, retries use that same frozen sample; newly arriving
+++actions accumulate independently for the following frame. Mouse yaw already had
+++a pending accumulator and retains that behavior.
+++
+++The serial packet remains 8 bytes at 9600 baud and physics remains 60 Hz.
+++
+++## Validation
+++
+++- strict host syntax compile of DoomWireframe for E1M1, E1M3, MAP01 and MAP07;
+++- strict host syntax compile of keyboard.c, SerialLink.c and NetworkWorkspace.c;
+++- Pass 11 pitched-weapon geometry test;
+++- Pass 12 30-Hz-link/60-Hz-physics split test;
+++- Pass 13 structural/action-latch regression.
+++
+++No avr-gcc is available in this environment; target flash/SRAM and physical
+++mouse/keyboard/link timing remain hardware-toolchain checks.
+diff -ruN '--exclude=*.zip' '--exclude=*.o' '--exclude=__pycache__' /mnt/data/doom_pass12_fix/DoomWireframe/keyboard.c /mnt/data/doom_pass13_work/keyboard.c
+--- /mnt/data/doom_pass12_fix/DoomWireframe/keyboard.c	2026-08-07 14:51:51.000000000 +0000
++++ /mnt/data/doom_pass13_work/keyboard.c	2026-08-07 15:43:13.878583105 +0000
+@@ -49,8 +49,8 @@
+ 		switch(sc){
+ 		case 0x6bu: bit=DOOM_KB_TURN_L; break;
+ 		case 0x74u: bit=DOOM_KB_TURN_R; break;
+-		case 0x75u: bit=DOOM_KB_LOOK_UP; break;
+-		case 0x72u: bit=DOOM_KB_LOOK_DOWN; break;
++		case 0x75u: bit=DOOM_KB_FWD; break;      /* Up arrow */
++		case 0x72u: bit=DOOM_KB_BACK; break;     /* Down arrow */
+ 		default: break;
+ 		}
+ 	}else{
+diff -ruN '--exclude=*.zip' '--exclude=*.o' '--exclude=__pycache__' /mnt/data/doom_pass12_fix/DoomWireframe/keyboard.h /mnt/data/doom_pass13_work/keyboard.h
+--- /mnt/data/doom_pass12_fix/DoomWireframe/keyboard.h	2026-08-07 14:57:15.000000000 +0000
++++ /mnt/data/doom_pass13_work/keyboard.h	2026-08-07 15:43:13.878638167 +0000
+@@ -97,11 +97,9 @@
+ #define DOOM_KB_STRAFE_R  0x0008u
+ #define DOOM_KB_TURN_L    0x0010u
+ #define DOOM_KB_TURN_R    0x0020u
+-#define DOOM_KB_LOOK_UP   0x0040u
+-#define DOOM_KB_LOOK_DOWN 0x0080u
+-#define DOOM_KB_USE       0x0100u
+-#define DOOM_KB_FIRE      0x0200u
+-#define DOOM_KB_JUMP      0x0400u
++#define DOOM_KB_USE       0x0040u
++#define DOOM_KB_FIRE      0x0080u
++#define DOOM_KB_JUMP      0x0100u
+ 
+ extern uint16_t DoomKeyboardGetState(void);
+ 
+diff -ruN '--exclude=*.zip' '--exclude=*.o' '--exclude=__pycache__' /mnt/data/doom_pass12_fix/DoomWireframe/tools/check_pass13.py /mnt/data/doom_pass13_work/tools/check_pass13.py
+--- /mnt/data/doom_pass12_fix/DoomWireframe/tools/check_pass13.py	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/doom_pass13_work/tools/check_pass13.py	2026-08-07 15:44:17.479916010 +0000
+@@ -0,0 +1,44 @@
++#!/usr/bin/env python3
++from pathlib import Path
++root=Path(__file__).resolve().parents[1]
++src=(root/'DoomWireframe.c').read_text()
++kc=(root/'keyboard.c').read_text()
++kh=(root/'keyboard.h').read_text()
++
++# Vertical aim is mouse-only in gameplay.
++assert 'DOOM_LOOK_KEY_QUARTERS' not in src
++assert 'DOOM_KB_LOOK_UP' not in src
++assert 'DOOM_KB_LOOK_DOWN' not in src
++assert "keyboard_key=='c'" not in src and "keyboard_key=='C'" not in src
++assert 'mouse_present && mouse_dy' in src
++assert 'doom_adjust_view_shear((int16_t)-mouse_dy*DOOM_LOOK_MOUSE_QUARTERS)' in src
++assert 'case 0x75u: bit=DOOM_KB_FWD' in kc
++assert 'case 0x72u: bit=DOOM_KB_BACK' in kc
++assert 'DOOM_KB_LOOK_UP' not in kh and 'DOOM_KB_LOOK_DOWN' not in kh
++
++# The 30 Hz transport must latch one-VSYNC action taps and freeze a sample
++# while waiting for its peer, rather than resampling/replacing it.
++for token in (
++    'link_pending_input_actions','link_pending_aux_actions','link_sample_target',
++    'link_sample_raw','link_sample_aux','link_sample_pitch'):
++    assert token in src, token
++assert 'link_pending_input_actions |= (uint8_t)(raw&(DI_USE|DI_FIRE));' in src
++assert 'link_pending_aux_actions |= (uint8_t)(state_aux&(DA_JUMP|DA_RESPAWN));' in src
++assert 'link_sample_raw=(uint8_t)(raw|link_pending_input_actions);' in src
++assert 'link_pending_input_actions=0u;' in src
++assert 'SerialLink_ExchangeInputs(link_frame,link_sample_raw,(int8_t)link_sample_aux,' in src
++
++# Behavioral sanity for an action pressed only on the in-between 60 Hz tick.
++pending=0
++# network sample tick: no fire
++sample0=0 | pending
++pending=0
++assert sample0==0
++# in-between tick: a one-tick fire tap
++pending |= 0x80
++# next network sample sees it even though the physical button is already up
++sample1=0 | pending
++pending=0
++assert sample1 & 0x80
++
++print('PASS: pass13 mouse-only vertical aim and 60 Hz action latching')

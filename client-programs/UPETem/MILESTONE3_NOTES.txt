@@ -1,0 +1,25 @@
+Milestone 3 changes:
+
+- Added a visible boot/status screen before the emulator starts running.
+- The boot screen reports:
+  - SPI RAM ready state
+  - detected SPI RAM bank count
+  - selected RAM size
+  - reset vector
+  - first two opcode bytes at the reset vector
+  - one boot smoke-test result (PC/SP/P/cycles after initial run)
+- Added fatal-screen handling for:
+  - bad reset vector
+  - CPU jam during boot smoke test
+  - CPU jam during runtime
+- Runtime jams no longer fail silently; they halt on a diagnostic screen.
+- Boot smoke test is followed by a clean emulator reset before normal execution,
+  so the visible status pass does not consume the real boot.
+- PFF status is shown on the boot screen as enabled/disabled.
+
+Notes:
+- I kept the legacy cache path untouched in this milestone so the boot/debug
+  changes stay isolated.
+- The next milestone should be either:
+  1) strip the old cache code and force one clear RAM path, or
+  2) add a minimal D64 autoload/browser path with explicit on-screen status.

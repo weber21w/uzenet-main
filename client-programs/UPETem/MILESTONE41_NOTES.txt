@@ -1,0 +1,93 @@
+UPETem Milestone 41 - hybrid AVR 6502 burst core / deadline timing
+==================================================================
+
+Purpose
+-------
+Start replacing the generic C 6502 interpreter with an AVR core designed for
+UPETem's actual memory hierarchy, while removing unnecessary per-instruction
+cycle-accounting overhead.
+
+Cycle accounting
+----------------
+Exact PET time still matters for VIA timers/IRQs, keyboard hold/release timing,
+video blank/sync timing, and 1 MHz pacing.  What is not required is a 32-bit
+absolute-cycle SRAM update after every 6502 opcode.
+
+Milestone 41 therefore changes PetCpuStep() to return instruction cycles without
+updating cpu->cycles.  PetEmuRunUntilEvent() carries short deadlines in 16-bit
+local/pending counters and commits cpu->cycles only when device state is
+synchronized or a PET frame ends.
+
+The AVR assembly hot path goes further: it receives at most a 240-cycle slice
+and keeps an 8-bit cycles-to-event budget in r23.  Each supported instruction
+only subtracts its exact 6502 cycle cost from that register.  It stops with
+fewer than 8 cycles remaining, leaving the final instruction/event boundary to
+the complete C core.  Branch-taken and branch-page-cross penalties are retained.
+
+A deterministic ROM-2/PETROBOTS host state comparison between Milestone 40 and
+the deferred-cycle implementation matched CPU registers, absolute cycles,
+fast RAM, SPI RAM, screen RAM, and PET I/O state exactly after 3.3M PET cycles.
+
+Assembly core
+-------------
+New file: pet6502_fast.s
+Default build option: PET_CPU_ASM=1
+Reference C-only comparison build: make clean && make PET_CPU_ASM=0
+
+The first hybrid assembly burst core:
+  * keeps A/X/Y/P/SP/PC in AVR registers for the whole burst;
+  * keeps the PET event deadline as an 8-bit register budget;
+  * fetches ROM-2 instructions directly from flash with LPM;
+  * executes zero-page and 6502-stack accesses directly in AVR SRAM;
+  * can execute external-RAM code from a register-resident L0 instruction line;
+  * that L0 line points into the existing 16x32-byte, 2-way SPI-RAM cache;
+  * probes both cache ways on burst entry and preserves the cache LRU policy;
+  * falls back without consuming the opcode on a cache miss or unsupported op;
+  * lets the C core perform the miss/fill or complex opcode, then resumes ASM.
+
+The SPI instruction L0 deliberately stops before the final two bytes of a
+32-byte line, so a maximum-length 3-byte supported instruction can never fault
+halfway through execution.
+
+Hot opcode selection
+--------------------
+A host ROM-2 profile after loading/running the bundled PETROBOTS BASIC loader
+showed that BEQ, LDA zp, and STA zp dominate the current execution stream.
+The implemented assembly hot set covers about 99.1% of the opcodes observed in
+that workload.  Complex absolute/indexed memory operations, ADC/SBC (including
+NMOS decimal behavior), BRK/interrupt entry, undocumented opcodes, and other
+less-common operations continue through the complete C core for now.
+
+Interrupt safety
+----------------
+An assembly burst is not entered while IRQ or NMI is already asserted.  Device
+events cannot newly assert an interrupt inside the supplied burst deadline.
+This also prevents an existing masked IRQ from being accidentally delayed by a
+CLI/PLP/RTI executed inside a long burst.
+
+Validation
+----------
+The normal host regression suite passes, including:
+  * deferred absolute CPU-cycle commit;
+  * 16x32-byte 2-way SPI-RAM cache;
+  * batched VIA/video timing equivalence;
+  * ROM-2 keyboard injection/matrix tests;
+  * full 1024-byte PET screen RAM window;
+  * all four bundled D64 PRG stream sizes;
+  * fast ROM-2 BASIC cold start;
+  * deferred PETROBOTS load stability.
+
+pet6502_fast.s also assembles successfully for atmega644 with LLVM's AVR
+integrated assembler.  The assembly .text is about 2.0 KiB before final link
+relaxation/garbage collection.  Final avr-gcc link/size must still be checked in
+the user's Uzebox tree.
+
+Next
+----
+1. Measure CUzeBox speed with PET_CPU_ASM=1 versus PET_CPU_ASM=0.
+2. Extend the assembly core with the highest-value absolute/indexed opcodes.
+3. Add a separate register-resident L0 data-line cache for external-RAM data
+   accesses so common RAM code/data paths can remain in assembly across cache
+   hits.
+4. Once PETROBOTS secondary PRG loading is emulated, profile real game code and
+   retune instruction/data cache allocation from actual gameplay locality.

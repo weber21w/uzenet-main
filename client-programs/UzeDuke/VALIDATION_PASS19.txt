@@ -1,0 +1,12 @@
+Pass 19 validation summary
+==========================
+- E1M1 special 36/tag 1 imported as fast one-shot lowering floor: PASS
+- E1M1 mover count: 2 (type 88 reusable + type 36 one-shot): PASS
+- Type 36 destination: 8 above highest neighboring floor: PASS
+- Type 36 stay-bottom and fast flags: PASS
+- Sparse floor/ceiling stipple direct to Mode-23 draw pointer: PASS
+- SURFACE_STIPPLE=0 compile path: PASS
+- Host strict compile DoomWireframe, E1M1/E1M3/MAP01/MAP07: PASS
+- SerialLink strict-alias compile: PASS
+- Deterministic map regeneration, all four maps: PASS
+- AVR-GCC final link/size: NOT AVAILABLE IN THIS ENVIRONMENT

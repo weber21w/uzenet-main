@@ -1,0 +1,6 @@
+Pass 38 validation
+- Pass 37 deterministic E1L1 regeneration and strict host compile matrix pass.
+- Build renderer retains cached per-sector vertex transforms and 16 coarse depth bins.
+- Walls within each coarse bin are ordered by exact clamped near depth.
+- Build hitscan uses portal-by-portal sector traversal; Doom maps retain sampled BSP/subsector tracing.
+- Deterministic E1L1 ray workload: 448 rays, average 3.248 sectors / 33.44 walls, max 10 sectors / 81 walls.

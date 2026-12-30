@@ -1,0 +1,15 @@
+Milestone 23
+===========
+
+Changes in this milestone:
+- Increased PET_FAST_RAM_SIZE from 0x0400 to 0x0800 to keep the hottest 2KB of PET RAM in internal SRAM.
+- Increased PET_CACHE_LINES from 1 to 2 so two 256-byte SPI RAM pages can stay resident.
+- Added optional sequential SPI RAM streaming helpers in Emulation.c.
+- When the kernel provides SpiRamSeqReadStart/SpiRamSeqReadU8/SpiRamSeqWriteStart/SpiRamSeqWriteU8/SpiRamSeqEnd, the emulator now keeps read or write transactions open and only restarts when the next access changes type or address.
+- Falls back automatically to SpiRamReadInto/SpiRamWriteFrom if the sequential helpers are not available.
+- Switched cache page load/flush and RAM clear paths to use the new burst wrappers.
+
+Intent:
+- reduce SPI transaction churn
+- reduce full-page miss frequency
+- keep more hot PET RAM off SPI RAM entirely

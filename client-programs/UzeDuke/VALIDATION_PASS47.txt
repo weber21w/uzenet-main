@@ -1,0 +1,16 @@
+UzeDuke Pass 47 validation
+==========================
+
+PASS: E1L1 source contains 5 tile-712 lighting-only switches; generated map omits all five.
+PASS: Generated E1L1 retains 4 gameplay-relevant wall controls.
+PASS: 5 VIEWSCREEN locations retained and rendered with alternating 1bpp static.
+PASS: 7 CAMERA1 viewpoints packed as 8-byte descriptors (56 bytes total).
+PASS: E1L1 CAMERA1 lotag and VIEWSCREEN hitag both resolve to channel 317.
+PASS: USE activates full-screen camera mode; LEFT/RIGHT cycle cameras; USE/B/START/SELECT exit.
+PASS: Camera mode reuses the single normal world renderer; no camera sprite rendering or second scene pass.
+PASS: Local player can be rendered as an entity in the camera view.
+PASS: deterministic E1L1 header regeneration from the user's DUKE3D.GRP.
+PASS: strict host syntax compile with BOTS=0 and BOTS=1 across Duke + retained Doom maps.
+
+Validation command:
+  python3 tools/check_pass47.py --grp /path/to/DUKE3D.GRP

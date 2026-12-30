@@ -1,0 +1,520 @@
+diff -ruN '--exclude=*.o' '--exclude=*.zip' /mnt/data/doom_linkslow/DoomWireframe/DoomWireframe.c /mnt/data/doom_pass12_work/DoomWireframe.c
+--- /mnt/data/doom_linkslow/DoomWireframe/DoomWireframe.c	2026-08-07 15:19:42.000000000 +0000
++++ /mnt/data/doom_pass12_work/DoomWireframe.c	2026-08-07 15:32:29.107836638 +0000
+@@ -187,6 +187,13 @@
+ static int8_t link_mouse_turn_code;
+ static uint16_t link_seed;
+ static uint16_t sim_frame;
++/* Direct-link packets run at 30 Hz while deterministic physics remains 60 Hz.
++ * One received link frame is consumed across two simulation ticks. */
++static uint16_t link_frame;
++static uint8_t link_subtick;
++static uint8_t link_cached_in0,link_cached_in1;
++static uint8_t link_cached_aux0,link_cached_aux1;
++static int8_t link_cached_pitch0,link_cached_pitch1;
+ static uint16_t doom_dist_approx(int16_t dx,int16_t dy);
+ static uint16_t old_pad;
+ static int16_t view_shear_q4;
+@@ -1597,8 +1604,10 @@
+     for(uint8_t i=0;i<DOOM_MAX_PUFFS;++i) puffs[i].active=0u;
+     doom_reset_doors();
+     sim_frame=0u;
++    link_frame=0u;link_subtick=0u;
+ }
+ 
++
+ static void doom_use_door_player(const DoomPlayer *p)
+ {
+ #if DOOM_DOOR_TRIGGER_COUNT > 0
+@@ -2070,6 +2079,20 @@
+     return (int8_t)v;
+ }
+ 
++/* Split one 30 Hz link sample over two 60 Hz simulation ticks. Continuous
++ * buttons/state are held for both ticks. The signed four-bit mouse yaw delta
++ * is divided between them so mouse rotation does not double in link play. */
++static uint8_t doom_link_aux_subtick(uint8_t aux,uint8_t second)
++{
++    int8_t fine=(int8_t)(aux>>DA_TURN_SHIFT);
++    int8_t first;
++    if(fine&0x08) fine=(int8_t)(fine-16);
++    first=(int8_t)(fine/2);
++    fine=second?(int8_t)(fine-first):first;
++    return (uint8_t)((aux&DA_STATE_MASK) |
++                     (((uint8_t)fine&0x0fu)<<DA_TURN_SHIFT));
++}
++
+ static uint8_t doom_encode_input(uint16_t pad,uint16_t kb)
+ {
+     uint8_t v=0u;
+@@ -2211,6 +2234,7 @@
+ {
+     doom_chat_reset();
+     link_mouse_turn_pending=0;link_mouse_turn_target=0xffffu;link_mouse_turn_code=0;
++    link_frame=0u;link_subtick=0u;
+     link_seed=GetTrueRandomSeed();
+     link_local_token=doom_make_link_token((uint16_t)(link_seed^old_pad));
+     link_remote_token=0u;link_clash_counter=0u;link_wait_ticks=0u;link_phase=0u;
+@@ -2221,6 +2245,7 @@
+ {
+     doom_chat_reset();
+     link_mouse_turn_pending=0;link_mouse_turn_target=0xffffu;link_mouse_turn_code=0;
++    link_frame=0u;link_subtick=0u;
+     SerialLink_Stop();game_mode=DOOM_MODE_TITLE;local_slot=0u;link_seed=DOOM_PRACTICE_SEED;
+     players[0].frags=players[1].frags=0u;
+     doom_reset_match();players[1].active=1u;desired_weapon=DOOM_WEAPON_SSG;
+@@ -2581,27 +2606,50 @@
+                 int16_t mp=(int16_t)(link_mouse_turn_pending+fine_turn);
+                 if(mp>127) mp=127; else if(mp<-128) mp=-128;
+                 link_mouse_turn_pending=mp;
++
+                 while(pending_ticks){
+-                    uint8_t li,ri,tick_aux;int8_t lw,rw,lp,rp;
+-                    const uint16_t target=(uint16_t)(sim_frame+1u);
+-                    if(target!=link_mouse_turn_target){
+-                        link_mouse_turn_code=doom_clamp_turn_code(link_mouse_turn_pending);
+-                        link_mouse_turn_pending=(int16_t)(link_mouse_turn_pending-link_mouse_turn_code);
+-                        link_mouse_turn_target=target;
+-                    }
+-                    tick_aux=(uint8_t)((state_aux&DA_STATE_MASK) |
+-                             ((uint8_t)link_mouse_turn_code&0x0fu)<<DA_TURN_SHIFT);
+-                    if(!SerialLink_ExchangeInputs(sim_frame,raw,(int8_t)tick_aux,
+-                                                  doom_clamp_pitch_q4(view_shear_q4),
+-                                                  &li,&lw,&lp,&ri,&rw,&rp)){
+-                        if(link_wait_ticks<255u) link_wait_ticks++;
+-                        if(link_wait_ticks>=DOOM_LINK_TIMEOUT_TICKS) doom_cancel_link();
++                    /* A link input sample intentionally spans two 60 Hz physics
++                     * ticks. This leaves the 8-byte/9600-baud packet a full 33 ms
++                     * to arrive instead of making every 16.7 ms physics boundary
++                     * a hard network deadline. */
++                    if(link_subtick==0u){
++                        uint8_t li,ri,tick_aux;int8_t lw,rw,lp,rp;
++                        const uint16_t target=(uint16_t)(link_frame+1u);
++                        if(target!=link_mouse_turn_target){
++                            link_mouse_turn_code=doom_clamp_turn_code(link_mouse_turn_pending);
++                            link_mouse_turn_pending=(int16_t)(link_mouse_turn_pending-link_mouse_turn_code);
++                            link_mouse_turn_target=target;
++                        }
++                        tick_aux=(uint8_t)((state_aux&DA_STATE_MASK) |
++                                 ((uint8_t)link_mouse_turn_code&0x0fu)<<DA_TURN_SHIFT);
++                        if(!SerialLink_ExchangeInputs(link_frame,raw,(int8_t)tick_aux,
++                                                      doom_clamp_pitch_q4(view_shear_q4),
++                                                      &li,&lw,&lp,&ri,&rw,&rp)){
++                            if(link_wait_ticks<255u) link_wait_ticks++;
++                            if(link_wait_ticks>=DOOM_LINK_TIMEOUT_TICKS) doom_cancel_link();
++                            break;
++                        }
++                        link_wait_ticks=0u;
++                        if(local_slot==0u){
++                            link_cached_in0=li;link_cached_aux0=(uint8_t)lw;link_cached_pitch0=lp;
++                            link_cached_in1=ri;link_cached_aux1=(uint8_t)rw;link_cached_pitch1=rp;
++                        }else{
++                            link_cached_in0=ri;link_cached_aux0=(uint8_t)rw;link_cached_pitch0=rp;
++                            link_cached_in1=li;link_cached_aux1=(uint8_t)lw;link_cached_pitch1=lp;
++                        }
++                        doom_sim_tick(link_cached_in0,doom_link_aux_subtick(link_cached_aux0,0u),link_cached_pitch0,
++                                      link_cached_in1,doom_link_aux_subtick(link_cached_aux1,0u),link_cached_pitch1);
++                        link_subtick=1u;sim_frame++;pending_ticks--;
++                    }else{
++                        doom_sim_tick(link_cached_in0,doom_link_aux_subtick(link_cached_aux0,1u),link_cached_pitch0,
++                                      link_cached_in1,doom_link_aux_subtick(link_cached_aux1,1u),link_cached_pitch1);
++                        link_subtick=0u;link_frame++;sim_frame++;pending_ticks--;
++                        /* Do not immediately start the next network frame in this
++                         * same outer iteration. Its peer packet is allowed to use
++                         * the next VSYNC interval, which is what creates the 30 Hz
++                         * transport cadence and eliminates the run/stall pattern. */
+                         break;
+                     }
+-                    link_wait_ticks=0u;
+-                    if(local_slot==0u) doom_sim_tick(li,(uint8_t)lw,lp,ri,(uint8_t)rw,rp);
+-                    else doom_sim_tick(ri,(uint8_t)rw,rp,li,(uint8_t)lw,lp);
+-                    sim_frame++;pending_ticks--;
+                 }
+             }
+         }
+diff -ruN '--exclude=*.o' '--exclude=*.zip' /mnt/data/doom_linkslow/DoomWireframe/README.md /mnt/data/doom_pass12_work/README.md
+--- /mnt/data/doom_linkslow/DoomWireframe/README.md	2026-08-07 15:20:58.000000000 +0000
++++ /mnt/data/doom_pass12_work/README.md	2026-08-07 15:33:55.709090468 +0000
+@@ -325,3 +325,24 @@
+ See `docs/PASS11_NOTES.md` for pitched hitscan/projectiles, portal/floor/ceiling
+ collision, link-sideband packing, and validation details. `PASS10_NOTES.md`
+ remains the input/mouse/keyboard history for the preceding pass.
++
++## Pass 12: link pacing fix
++
++Direct-link gameplay no longer makes every 60 Hz physics tick wait on a fresh
++9600-baud packet. The Catacombs transport is now used at a 30 Hz input cadence:
++one deterministic link sample is consumed by two consecutive 60 Hz physics
++ticks. Movement, gravity, doors, weapon cooldowns, rockets, plasma and puffs
++therefore keep the same 60 Hz simulation speed as bot play, while the eight-byte
++link stream drops from 60 to 30 packets/second.
++
++The signed four-bit mouse yaw carried by a link sample is split between the two
++physics ticks, so mouse rotation is not doubled. Held controller/keyboard input
++is applied on both ticks; edge-triggered USE/JUMP/RESPAWN remains edge-triggered
++through the existing previous-input state.
++
++At 9600 baud, an eight-byte 8N1 packet occupies about 8.33 ms. Sending 30 per
++second is 25% of the serial capacity per direction instead of 50%, leaving much
++more margin for packet phase, retries, rendering jitter and UART service timing.
++
++9600 remains the default. For diagnostics only, both consoles can be built at a
++higher direct-link rate, for example `make MAP=E1M1 LINK_BAUD=19200`.
+diff -ruN '--exclude=*.o' '--exclude=*.zip' /mnt/data/doom_linkslow/DoomWireframe/SerialLink.h /mnt/data/doom_pass12_work/SerialLink.h
+--- /mnt/data/doom_linkslow/DoomWireframe/SerialLink.h	2026-08-07 15:14:56.000000000 +0000
++++ /mnt/data/doom_pass12_work/SerialLink.h	2026-08-07 15:33:55.558747286 +0000
+@@ -4,7 +4,9 @@
+ #include <stdbool.h>
+ #include <stdint.h>
+ 
++#ifndef SERIAL_LINK_BAUD
+ #define SERIAL_LINK_BAUD 9600UL
++#endif
+ // Gameplay packet framing marker. The checksum detects corruption, while this
+ // byte restores packet boundaries after a dropped byte and separates gameplay
+ // packets from READY/control packets.
+diff -ruN '--exclude=*.o' '--exclude=*.zip' /mnt/data/doom_linkslow/DoomWireframe/default/Makefile /mnt/data/doom_pass12_work/default/Makefile
+--- /mnt/data/doom_linkslow/DoomWireframe/default/Makefile	2026-08-07 15:01:10.000000000 +0000
++++ /mnt/data/doom_pass12_work/default/Makefile	2026-08-07 15:33:55.558900203 +0000
+@@ -1,5 +1,5 @@
+ ###############################################################################
+-# DoomWireframe - Uzebox Mode 23 deathmatch pass 10
++# DoomWireframe - Uzebox Mode 23 deathmatch pass 12
+ ###############################################################################
+ 
+ ## General flags
+@@ -41,6 +41,11 @@
+ ## Game pacing: 2 = 30 Hz cap, 1 = uncapped/60 Hz target, 3 = 20 Hz.
+ FRAME_TICKS ?= 2
+ 
++## Direct-link baud. 9600 remains the conservative default used by Catacombs.
++## Both consoles must use the same value. LINK_BAUD=19200 is available for
++## hardware comparison, but Pass 12 no longer depends on raising the baud rate.
++LINK_BAUD ?= 9600
++
+ ## Compile/link options
+ COMMON = -mmcu=$(MCU)
+ INCLUDES = -I"$(KERNEL_DIR)" -I".."
+@@ -49,7 +54,7 @@
+ CFLAGS += -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os
+ CFLAGS += -fsigned-char -ffunction-sections -fdata-sections
+ CFLAGS += -MD -MP -MT $(*F).o -MF dep/$(@F).d
+-CFLAGS += $(KERNEL_OPTIONS) -DDOOM_FRAME_TICKS=$(FRAME_TICKS) -DDOOM_MAP=$(MAP_ID)
++CFLAGS += $(KERNEL_OPTIONS) -DDOOM_FRAME_TICKS=$(FRAME_TICKS) -DDOOM_MAP=$(MAP_ID) -DSERIAL_LINK_BAUD=$(LINK_BAUD)UL
+ 
+ ASMFLAGS = $(CFLAGS)
+ ASMFLAGS += -x assembler-with-cpp -Wa,-gdwarf2
+diff -ruN '--exclude=*.o' '--exclude=*.zip' /mnt/data/doom_linkslow/DoomWireframe/docs/PASS12_NOTES.md /mnt/data/doom_pass12_work/docs/PASS12_NOTES.md
+--- /mnt/data/doom_linkslow/DoomWireframe/docs/PASS12_NOTES.md	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/doom_pass12_work/docs/PASS12_NOTES.md	2026-08-07 15:33:55.710498573 +0000
+@@ -0,0 +1,24 @@
++# Pass 12 - direct-link pacing
++
++The previous Doom link loop synchronized one 8-byte packet per 60 Hz simulation
++tick. Although 9600 baud can carry that nominal load, 60 packets/sec consumes
++50% of the raw 8N1 serial capacity before retries and gives each input packet
++only one 16.7 ms simulation interval to arrive. A missed deadline stalls the
++lockstep simulation, producing visible slow motion even when rendering itself is
++fast.
++
++Pass 12 separates network sampling from physics:
++
++- direct-link input packet cadence: 30 Hz
++- deterministic game physics: 60 Hz
++- rendering: unchanged, normally capped at 30 Hz
++- link packet: unchanged at 8 bytes
++- default baud: unchanged at 9600
++
++Each accepted link frame is cached. Its input/state is applied for two 60 Hz
++simulation ticks. The signed four-bit fine yaw delta is divided between those
++ticks; all other button/state bits are held. Then the link frame counter advances
++and the next packet is requested on a later VSYNC rather than immediately.
++
++This changes input sampling latency, not game speed. Projectiles, gravity,
++doors, hurt floors and cooldowns still update twice per 30 Hz link frame.
+diff -ruN '--exclude=*.o' '--exclude=*.zip' /mnt/data/doom_linkslow/DoomWireframe/docs/pass11_to_pass12.patch /mnt/data/doom_pass12_work/docs/pass11_to_pass12.patch
+--- /mnt/data/doom_linkslow/DoomWireframe/docs/pass11_to_pass12.patch	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/doom_pass12_work/docs/pass11_to_pass12.patch	2026-08-07 15:34:43.985416153 +0000
+@@ -0,0 +1,234 @@
++diff -ruN '--exclude=*.o' '--exclude=*.zip' /mnt/data/doom_linkslow/DoomWireframe/DoomWireframe.c /mnt/data/doom_pass12_work/DoomWireframe.c
++--- /mnt/data/doom_linkslow/DoomWireframe/DoomWireframe.c	2026-08-07 15:19:42.000000000 +0000
+++++ /mnt/data/doom_pass12_work/DoomWireframe.c	2026-08-07 15:32:29.107836638 +0000
++@@ -187,6 +187,13 @@
++ static int8_t link_mouse_turn_code;
++ static uint16_t link_seed;
++ static uint16_t sim_frame;
+++/* Direct-link packets run at 30 Hz while deterministic physics remains 60 Hz.
+++ * One received link frame is consumed across two simulation ticks. */
+++static uint16_t link_frame;
+++static uint8_t link_subtick;
+++static uint8_t link_cached_in0,link_cached_in1;
+++static uint8_t link_cached_aux0,link_cached_aux1;
+++static int8_t link_cached_pitch0,link_cached_pitch1;
++ static uint16_t doom_dist_approx(int16_t dx,int16_t dy);
++ static uint16_t old_pad;
++ static int16_t view_shear_q4;
++@@ -1597,8 +1604,10 @@
++     for(uint8_t i=0;i<DOOM_MAX_PUFFS;++i) puffs[i].active=0u;
++     doom_reset_doors();
++     sim_frame=0u;
+++    link_frame=0u;link_subtick=0u;
++ }
++ 
+++
++ static void doom_use_door_player(const DoomPlayer *p)
++ {
++ #if DOOM_DOOR_TRIGGER_COUNT > 0
++@@ -2070,6 +2079,20 @@
++     return (int8_t)v;
++ }
++ 
+++/* Split one 30 Hz link sample over two 60 Hz simulation ticks. Continuous
+++ * buttons/state are held for both ticks. The signed four-bit mouse yaw delta
+++ * is divided between them so mouse rotation does not double in link play. */
+++static uint8_t doom_link_aux_subtick(uint8_t aux,uint8_t second)
+++{
+++    int8_t fine=(int8_t)(aux>>DA_TURN_SHIFT);
+++    int8_t first;
+++    if(fine&0x08) fine=(int8_t)(fine-16);
+++    first=(int8_t)(fine/2);
+++    fine=second?(int8_t)(fine-first):first;
+++    return (uint8_t)((aux&DA_STATE_MASK) |
+++                     (((uint8_t)fine&0x0fu)<<DA_TURN_SHIFT));
+++}
+++
++ static uint8_t doom_encode_input(uint16_t pad,uint16_t kb)
++ {
++     uint8_t v=0u;
++@@ -2211,6 +2234,7 @@
++ {
++     doom_chat_reset();
++     link_mouse_turn_pending=0;link_mouse_turn_target=0xffffu;link_mouse_turn_code=0;
+++    link_frame=0u;link_subtick=0u;
++     link_seed=GetTrueRandomSeed();
++     link_local_token=doom_make_link_token((uint16_t)(link_seed^old_pad));
++     link_remote_token=0u;link_clash_counter=0u;link_wait_ticks=0u;link_phase=0u;
++@@ -2221,6 +2245,7 @@
++ {
++     doom_chat_reset();
++     link_mouse_turn_pending=0;link_mouse_turn_target=0xffffu;link_mouse_turn_code=0;
+++    link_frame=0u;link_subtick=0u;
++     SerialLink_Stop();game_mode=DOOM_MODE_TITLE;local_slot=0u;link_seed=DOOM_PRACTICE_SEED;
++     players[0].frags=players[1].frags=0u;
++     doom_reset_match();players[1].active=1u;desired_weapon=DOOM_WEAPON_SSG;
++@@ -2581,27 +2606,50 @@
++                 int16_t mp=(int16_t)(link_mouse_turn_pending+fine_turn);
++                 if(mp>127) mp=127; else if(mp<-128) mp=-128;
++                 link_mouse_turn_pending=mp;
+++
++                 while(pending_ticks){
++-                    uint8_t li,ri,tick_aux;int8_t lw,rw,lp,rp;
++-                    const uint16_t target=(uint16_t)(sim_frame+1u);
++-                    if(target!=link_mouse_turn_target){
++-                        link_mouse_turn_code=doom_clamp_turn_code(link_mouse_turn_pending);
++-                        link_mouse_turn_pending=(int16_t)(link_mouse_turn_pending-link_mouse_turn_code);
++-                        link_mouse_turn_target=target;
++-                    }
++-                    tick_aux=(uint8_t)((state_aux&DA_STATE_MASK) |
++-                             ((uint8_t)link_mouse_turn_code&0x0fu)<<DA_TURN_SHIFT);
++-                    if(!SerialLink_ExchangeInputs(sim_frame,raw,(int8_t)tick_aux,
++-                                                  doom_clamp_pitch_q4(view_shear_q4),
++-                                                  &li,&lw,&lp,&ri,&rw,&rp)){
++-                        if(link_wait_ticks<255u) link_wait_ticks++;
++-                        if(link_wait_ticks>=DOOM_LINK_TIMEOUT_TICKS) doom_cancel_link();
+++                    /* A link input sample intentionally spans two 60 Hz physics
+++                     * ticks. This leaves the 8-byte/9600-baud packet a full 33 ms
+++                     * to arrive instead of making every 16.7 ms physics boundary
+++                     * a hard network deadline. */
+++                    if(link_subtick==0u){
+++                        uint8_t li,ri,tick_aux;int8_t lw,rw,lp,rp;
+++                        const uint16_t target=(uint16_t)(link_frame+1u);
+++                        if(target!=link_mouse_turn_target){
+++                            link_mouse_turn_code=doom_clamp_turn_code(link_mouse_turn_pending);
+++                            link_mouse_turn_pending=(int16_t)(link_mouse_turn_pending-link_mouse_turn_code);
+++                            link_mouse_turn_target=target;
+++                        }
+++                        tick_aux=(uint8_t)((state_aux&DA_STATE_MASK) |
+++                                 ((uint8_t)link_mouse_turn_code&0x0fu)<<DA_TURN_SHIFT);
+++                        if(!SerialLink_ExchangeInputs(link_frame,raw,(int8_t)tick_aux,
+++                                                      doom_clamp_pitch_q4(view_shear_q4),
+++                                                      &li,&lw,&lp,&ri,&rw,&rp)){
+++                            if(link_wait_ticks<255u) link_wait_ticks++;
+++                            if(link_wait_ticks>=DOOM_LINK_TIMEOUT_TICKS) doom_cancel_link();
+++                            break;
+++                        }
+++                        link_wait_ticks=0u;
+++                        if(local_slot==0u){
+++                            link_cached_in0=li;link_cached_aux0=(uint8_t)lw;link_cached_pitch0=lp;
+++                            link_cached_in1=ri;link_cached_aux1=(uint8_t)rw;link_cached_pitch1=rp;
+++                        }else{
+++                            link_cached_in0=ri;link_cached_aux0=(uint8_t)rw;link_cached_pitch0=rp;
+++                            link_cached_in1=li;link_cached_aux1=(uint8_t)lw;link_cached_pitch1=lp;
+++                        }
+++                        doom_sim_tick(link_cached_in0,doom_link_aux_subtick(link_cached_aux0,0u),link_cached_pitch0,
+++                                      link_cached_in1,doom_link_aux_subtick(link_cached_aux1,0u),link_cached_pitch1);
+++                        link_subtick=1u;sim_frame++;pending_ticks--;
+++                    }else{
+++                        doom_sim_tick(link_cached_in0,doom_link_aux_subtick(link_cached_aux0,1u),link_cached_pitch0,
+++                                      link_cached_in1,doom_link_aux_subtick(link_cached_aux1,1u),link_cached_pitch1);
+++                        link_subtick=0u;link_frame++;sim_frame++;pending_ticks--;
+++                        /* Do not immediately start the next network frame in this
+++                         * same outer iteration. Its peer packet is allowed to use
+++                         * the next VSYNC interval, which is what creates the 30 Hz
+++                         * transport cadence and eliminates the run/stall pattern. */
++                         break;
++                     }
++-                    link_wait_ticks=0u;
++-                    if(local_slot==0u) doom_sim_tick(li,(uint8_t)lw,lp,ri,(uint8_t)rw,rp);
++-                    else doom_sim_tick(ri,(uint8_t)rw,rp,li,(uint8_t)lw,lp);
++-                    sim_frame++;pending_ticks--;
++                 }
++             }
++         }
++diff -ruN '--exclude=*.o' '--exclude=*.zip' /mnt/data/doom_linkslow/DoomWireframe/README.md /mnt/data/doom_pass12_work/README.md
++--- /mnt/data/doom_linkslow/DoomWireframe/README.md	2026-08-07 15:20:58.000000000 +0000
+++++ /mnt/data/doom_pass12_work/README.md	2026-08-07 15:33:55.709090468 +0000
++@@ -325,3 +325,24 @@
++ See `docs/PASS11_NOTES.md` for pitched hitscan/projectiles, portal/floor/ceiling
++ collision, link-sideband packing, and validation details. `PASS10_NOTES.md`
++ remains the input/mouse/keyboard history for the preceding pass.
+++
+++## Pass 12: link pacing fix
+++
+++Direct-link gameplay no longer makes every 60 Hz physics tick wait on a fresh
+++9600-baud packet. The Catacombs transport is now used at a 30 Hz input cadence:
+++one deterministic link sample is consumed by two consecutive 60 Hz physics
+++ticks. Movement, gravity, doors, weapon cooldowns, rockets, plasma and puffs
+++therefore keep the same 60 Hz simulation speed as bot play, while the eight-byte
+++link stream drops from 60 to 30 packets/second.
+++
+++The signed four-bit mouse yaw carried by a link sample is split between the two
+++physics ticks, so mouse rotation is not doubled. Held controller/keyboard input
+++is applied on both ticks; edge-triggered USE/JUMP/RESPAWN remains edge-triggered
+++through the existing previous-input state.
+++
+++At 9600 baud, an eight-byte 8N1 packet occupies about 8.33 ms. Sending 30 per
+++second is 25% of the serial capacity per direction instead of 50%, leaving much
+++more margin for packet phase, retries, rendering jitter and UART service timing.
+++
+++9600 remains the default. For diagnostics only, both consoles can be built at a
+++higher direct-link rate, for example `make MAP=E1M1 LINK_BAUD=19200`.
++diff -ruN '--exclude=*.o' '--exclude=*.zip' /mnt/data/doom_linkslow/DoomWireframe/SerialLink.h /mnt/data/doom_pass12_work/SerialLink.h
++--- /mnt/data/doom_linkslow/DoomWireframe/SerialLink.h	2026-08-07 15:14:56.000000000 +0000
+++++ /mnt/data/doom_pass12_work/SerialLink.h	2026-08-07 15:33:55.558747286 +0000
++@@ -4,7 +4,9 @@
++ #include <stdbool.h>
++ #include <stdint.h>
++ 
+++#ifndef SERIAL_LINK_BAUD
++ #define SERIAL_LINK_BAUD 9600UL
+++#endif
++ // Gameplay packet framing marker. The checksum detects corruption, while this
++ // byte restores packet boundaries after a dropped byte and separates gameplay
++ // packets from READY/control packets.
++diff -ruN '--exclude=*.o' '--exclude=*.zip' /mnt/data/doom_linkslow/DoomWireframe/default/Makefile /mnt/data/doom_pass12_work/default/Makefile
++--- /mnt/data/doom_linkslow/DoomWireframe/default/Makefile	2026-08-07 15:01:10.000000000 +0000
+++++ /mnt/data/doom_pass12_work/default/Makefile	2026-08-07 15:33:55.558900203 +0000
++@@ -1,5 +1,5 @@
++ ###############################################################################
++-# DoomWireframe - Uzebox Mode 23 deathmatch pass 10
+++# DoomWireframe - Uzebox Mode 23 deathmatch pass 12
++ ###############################################################################
++ 
++ ## General flags
++@@ -41,6 +41,11 @@
++ ## Game pacing: 2 = 30 Hz cap, 1 = uncapped/60 Hz target, 3 = 20 Hz.
++ FRAME_TICKS ?= 2
++ 
+++## Direct-link baud. 9600 remains the conservative default used by Catacombs.
+++## Both consoles must use the same value. LINK_BAUD=19200 is available for
+++## hardware comparison, but Pass 12 no longer depends on raising the baud rate.
+++LINK_BAUD ?= 9600
+++
++ ## Compile/link options
++ COMMON = -mmcu=$(MCU)
++ INCLUDES = -I"$(KERNEL_DIR)" -I".."
++@@ -49,7 +54,7 @@
++ CFLAGS += -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os
++ CFLAGS += -fsigned-char -ffunction-sections -fdata-sections
++ CFLAGS += -MD -MP -MT $(*F).o -MF dep/$(@F).d
++-CFLAGS += $(KERNEL_OPTIONS) -DDOOM_FRAME_TICKS=$(FRAME_TICKS) -DDOOM_MAP=$(MAP_ID)
+++CFLAGS += $(KERNEL_OPTIONS) -DDOOM_FRAME_TICKS=$(FRAME_TICKS) -DDOOM_MAP=$(MAP_ID) -DSERIAL_LINK_BAUD=$(LINK_BAUD)UL
++ 
++ ASMFLAGS = $(CFLAGS)
++ ASMFLAGS += -x assembler-with-cpp -Wa,-gdwarf2
++diff -ruN '--exclude=*.o' '--exclude=*.zip' /mnt/data/doom_linkslow/DoomWireframe/docs/PASS12_NOTES.md /mnt/data/doom_pass12_work/docs/PASS12_NOTES.md
++--- /mnt/data/doom_linkslow/DoomWireframe/docs/PASS12_NOTES.md	1970-01-01 00:00:00.000000000 +0000
+++++ /mnt/data/doom_pass12_work/docs/PASS12_NOTES.md	2026-08-07 15:33:55.710498573 +0000
++@@ -0,0 +1,24 @@
+++# Pass 12 - direct-link pacing
+++
+++The previous Doom link loop synchronized one 8-byte packet per 60 Hz simulation
+++tick. Although 9600 baud can carry that nominal load, 60 packets/sec consumes
+++50% of the raw 8N1 serial capacity before retries and gives each input packet
+++only one 16.7 ms simulation interval to arrive. A missed deadline stalls the
+++lockstep simulation, producing visible slow motion even when rendering itself is
+++fast.
+++
+++Pass 12 separates network sampling from physics:
+++
+++- direct-link input packet cadence: 30 Hz
+++- deterministic game physics: 60 Hz
+++- rendering: unchanged, normally capped at 30 Hz
+++- link packet: unchanged at 8 bytes
+++- default baud: unchanged at 9600
+++
+++Each accepted link frame is cached. Its input/state is applied for two 60 Hz
+++simulation ticks. The signed four-bit fine yaw delta is divided between those
+++ticks; all other button/state bits are held. Then the link frame counter advances
+++and the next packet is requested on a later VSYNC rather than immediately.
+++
+++This changes input sampling latency, not game speed. Projectiles, gravity,
+++doors, hurt floors and cooldowns still update twice per 30 Hz link frame.
+diff -ruN '--exclude=*.o' '--exclude=*.zip' /mnt/data/doom_linkslow/DoomWireframe/tools/check_pass12.py /mnt/data/doom_pass12_work/tools/check_pass12.py
+--- /mnt/data/doom_linkslow/DoomWireframe/tools/check_pass12.py	1970-01-01 00:00:00.000000000 +0000
++++ /mnt/data/doom_pass12_work/tools/check_pass12.py	2026-08-07 15:33:55.708291756 +0000
+@@ -0,0 +1,44 @@
++#!/usr/bin/env python3
++from pathlib import Path
++root=Path(__file__).resolve().parents[1]
++src=(root/'DoomWireframe.c').read_text()
++slh=(root/'SerialLink.h').read_text()
++mk=(root/'default'/'Makefile').read_text()
++
++assert 'static uint16_t link_frame;' in src
++assert 'static uint8_t link_subtick;' in src
++assert 'doom_link_aux_subtick' in src
++assert 'SerialLink_ExchangeInputs(link_frame' in src
++assert 'link_subtick=0u;link_frame++;sim_frame++;pending_ticks--;' in src
++assert 'a full 33 ms' in src
++assert '#ifndef SERIAL_LINK_BAUD' in slh
++assert 'LINK_BAUD ?= 9600' in mk
++assert '-DSERIAL_LINK_BAUD=$(LINK_BAUD)UL' in mk
++
++# The 30 Hz packet's signed 4-bit fine yaw is split across two 60 Hz ticks.
++# State bits must be identical on both ticks and total yaw must be unchanged.
++def split(aux, second):
++    fine=(aux>>4)&0xf
++    if fine&8: fine-=16
++    first=int(fine/2)  # C99 truncates signed integer division toward zero
++    f=(fine-first) if second else first
++    return (aux&0xf) | ((f&0xf)<<4)
++
++def signed_nib(aux):
++    f=(aux>>4)&0xf
++    return f-16 if f&8 else f
++
++for state in range(16):
++    for fine in range(-8,8):
++        aux=state|((fine&0xf)<<4)
++        a=split(aux,False); b=split(aux,True)
++        assert (a&0xf)==state and (b&0xf)==state
++        assert signed_nib(a)+signed_nib(b)==fine,(state,fine,a,b)
++
++# At 9600 8N1 an eight-byte packet occupies ~8.33 ms. At 30 packets/sec it
++# consumes only 25% of the wire in each direction, versus 50% at 60 packets/sec.
++packet_ms=8*10/9600*1000
++assert 8.0 < packet_ms < 8.6
++assert (8*10*30)/9600 == 0.25
++assert (8*10*60)/9600 == 0.5
++print('PASS: pass12 30 Hz link cadence / 60 Hz physics split')

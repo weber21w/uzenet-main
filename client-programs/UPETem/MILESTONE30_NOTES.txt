@@ -1,0 +1,26 @@
+Milestone 30
+============
+
+Changes in this milestone:
+- Fixed D64 directory entry parsing in PetD64ReadDirectoryEntry().
+- Added named byte-offset constants for D64 directory entry fields.
+- Corrected PRG type, first track/sector, filename, and block-count reads to use offsets relative to the start of each 32-byte directory entry.
+- Simplified the empty-entry guard to skip entries whose first track is zero.
+
+Why:
+- D64 directory sectors store each 32-byte entry starting at byte 2 of the sector. Within each entry:
+  * byte 0 is file type
+  * byte 1 is first file track
+  * byte 2 is first file sector
+  * bytes 3-18 are the PETSCII filename
+  * bytes 28-29 are the block count
+- The previous code read those fields two bytes too late. That made the launcher fail to see normal PRG entries and produced incorrect track/sector/name/block metadata.
+- With the included petrobots-shareware v1.1.d64 image, the parser now sees:
+  * PETROBOTS at 17/0, 67 blocks
+  * TILESET.PET at 19/0, 12 blocks
+  * LEVEL-A at 19/6, 36 blocks
+  * LEVEL-B at 21/5, 36 blocks
+
+Sanity check:
+- Host-side syntax-only check passed with local Uzebox/AVR stubs.
+- A host-side D64 directory parse check passed against the bundled petrobots-shareware v1.1.d64 image.

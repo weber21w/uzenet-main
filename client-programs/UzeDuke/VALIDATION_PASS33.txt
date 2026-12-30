@@ -1,0 +1,6 @@
+pass29: strict host syntax passed with BOTS=0 and BOTS=1 across Duke + six Doom targets
+pass29: static E1L1 payload 10349 bytes; transporter adds 16 bytes and sky markers consume spare wall bit31
+pass29: default solo test build compiles bot AI out; BOTS=1 restores it
+pass33: branch-local portal aperture + per-sector near wall sorting validated
+pass33: crate sector182->261 and nested dumpster sector185->184 topology verified from DUKE3D.GRP
+pass33: E1L1 static map data remains 10481 bytes; renderer fix is runtime state/code only

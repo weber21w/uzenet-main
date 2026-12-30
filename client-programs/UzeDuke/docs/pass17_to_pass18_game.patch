@@ -1,0 +1,289 @@
+--- DoomWireframe.c.pass17	2026-08-07 19:20:52.482994406 +0000
++++ DoomWireframe.c	2026-08-07 19:24:57.958226850 +0000
+@@ -1,8 +1,9 @@
+ /*
+  * DoomWireframe - Uzebox Mode 23 live-render pass
+  *
+- * Pass 17 adds a smooth fractional-Z death camera and selectable bot skills
+- * while retaining the compact multi-map renderer and fixed 30 Hz simulation. SSG hitscan,
++ * Pass 18 adds classic green/blue armor, a blinking crosshair/opponent outline,
++ * and correct 24-WAD stair handling while retaining the compact multi-map
++ * renderer and fixed 30 Hz simulation. SSG hitscan,
+  * rockets and plasma now travel in Z while keeping the renderer itself free of
+  * a full pitch transform or pixel Z-buffer.
+  * Entities are inserted when their BSP subsector is visited, so wall/portal
+@@ -79,6 +80,12 @@
+ #ifndef DOOM_MAX_SIM_TICKS
+ #define DOOM_MAX_SIM_TICKS 6u
+ #endif
++#ifndef DOOM_BLINK_CROSSHAIR
++#define DOOM_BLINK_CROSSHAIR 1
++#endif
++#ifndef DOOM_ENEMY_FLICKER
++#define DOOM_ENEMY_FLICKER 1
++#endif
+ 
+ #define DOOM_DOOR_CLOSED  0u
+ #define DOOM_DOOR_OPENING 1u
+@@ -99,10 +106,11 @@
+ #define DOOM_LIFT_TRIGGER_USE 0x80u
+ 
+ #define DOOM_PLAYER_HEIGHT_PS 8
+-/* Original Doom permits a 24-unit step. In the renderer's aspect-corrected
+- * prescaled Z this quantizes to 3 units. A 64-ish WAD-unit ledge therefore
+- * cannot be walked, but the jump below can just clear it. */
+-#define DOOM_MAX_STEP_PS 3
++/* Original Doom permits a 24-WAD-unit step. Height projection uses a 0.15
++ * scale, so 24 WAD -> 3.6 prescaled units and must round to 4, not 3. The old
++ * value incorrectly made legitimate 24-unit rises (notably E1M1's zig-zag
++ * walkway from the nukage) require a jump. Taller window ledges still block. */
++#define DOOM_MAX_STEP_PS 4
+ #define DOOM_JUMP_VEL88 512
+ #define DOOM_GRAVITY88 48
+ #define DOOM_PLAYER_RADIUS_WAD 16
+@@ -181,6 +189,8 @@
+     int16_t z88,vz88;
+     uint16_t angle;
+     uint8_t health;
++    uint8_t armor;
++    uint8_t armor_type; /* 0 none, 1 green (1/3), 2 blue (1/2) */
+     uint8_t weapon;
+     uint8_t owned;
+     uint8_t ammo[DOOM_WEAPON_COUNT];
+@@ -233,6 +243,7 @@
+ static int8_t link_sample_pitch;
+ static uint16_t link_seed;
+ static uint16_t sim_frame;
++static uint8_t render_phase;
+ /* Direct-link transport and deterministic gameplay now share one 30 Hz tick.
+  * The 60 Hz outer loop only samples/latches controls and services presentation. */
+ static uint16_t link_frame;
+@@ -1316,6 +1327,9 @@
+ static void doom_render_player_outline(const DoomPlayer *p,uint16_t ssid)
+ {
+     ViewPoint v;
++#if DOOM_ENEMY_FLICKER
++    if(render_phase & 1u) return;
++#endif
+     uint16_t sc;
+     int16_t sx,feet,head,neck,chest,hip,half,hh;
+     int8_t floor;
+@@ -1414,7 +1428,19 @@
+     sx=doom_project_x(v.vx,sc);
+     sy=doom_project_y((int8_t)(doom_subsector_floor(ss)+1),sc);
+     r=doom_round_shift8((int32_t)2*sc);if(r<1) r=1;if(r>4) r=4;
+-    if(kind==DOOM_PICKUP_STIM || kind==DOOM_PICKUP_MEDI){
++    if(kind==DOOM_PICKUP_ARMOR || kind==DOOM_PICKUP_MEGA_ARMOR){
++        /* Monochrome shield. Megaarmor adds an inner cross so the two classic
++         * armor classes remain distinguishable without color. */
++        doom_draw_visible_line((int16_t)(sx-r),(int16_t)(sy-r),(int16_t)(sx+r),(int16_t)(sy-r));
++        doom_draw_visible_line((int16_t)(sx-r),(int16_t)(sy-r),(int16_t)(sx-r),(int16_t)(sy+1));
++        doom_draw_visible_line((int16_t)(sx+r),(int16_t)(sy-r),(int16_t)(sx+r),(int16_t)(sy+1));
++        doom_draw_visible_line((int16_t)(sx-r),(int16_t)(sy+1),sx,(int16_t)(sy+r));
++        doom_draw_visible_line((int16_t)(sx+r),(int16_t)(sy+1),sx,(int16_t)(sy+r));
++        if(kind==DOOM_PICKUP_MEGA_ARMOR){
++            doom_draw_visible_line((int16_t)(sx-r+1),sy,(int16_t)(sx+r-1),sy);
++            doom_draw_visible_line(sx,(int16_t)(sy-r+1),sx,(int16_t)(sy+r-1));
++        }
++    }else if(kind==DOOM_PICKUP_STIM || kind==DOOM_PICKUP_MEDI){
+         doom_draw_visible_line((int16_t)(sx-r),sy,(int16_t)(sx+r),sy);
+         doom_draw_visible_line(sx,(int16_t)(sy-r),sx,(int16_t)(sy+r));
+     }else if(kind==DOOM_PICKUP_ROCKET_WEAPON || kind==DOOM_PICKUP_ROCKET || kind==DOOM_PICKUP_ROCKET_BOX){
+@@ -1849,6 +1875,12 @@
+     case DOOM_PICKUP_MEDI:
+         if(p->health<100u){p->health=(uint8_t)((p->health>75u)?100u:p->health+25u);changed=1u;}
+         break;
++    case DOOM_PICKUP_ARMOR:
++        if(p->armor<100u){p->armor=100u;p->armor_type=1u;changed=1u;}
++        break;
++    case DOOM_PICKUP_MEGA_ARMOR:
++        if(p->armor<200u){p->armor=200u;p->armor_type=2u;changed=1u;}
++        break;
+     default: break;
+     }
+     if(new_weapon<DOOM_WEAPON_COUNT){
+@@ -1914,7 +1946,8 @@
+     }
+     spawn_serial[slot]++;
+     p->angle=(uint16_t)((uint16_t)pgm_read_byte(&doom_dm_starts[idx].angle)<<2);
+-    p->health=100u;p->weapon=DOOM_WEAPON_SSG;p->owned=DOOM_WEAPON_BIT(DOOM_WEAPON_SSG);p->cooldown=0u;
++    p->health=100u;p->armor=0u;p->armor_type=0u;
++    p->weapon=DOOM_WEAPON_SSG;p->owned=DOOM_WEAPON_BIT(DOOM_WEAPON_SSG);p->cooldown=0u;
+     p->ammo[DOOM_WEAPON_SSG]=DOOM_START_SHELLS;
+     p->ammo[DOOM_WEAPON_ROCKET]=DOOM_START_ROCKETS;
+     p->ammo[DOOM_WEAPON_PLASMA]=DOOM_START_CELLS;
+@@ -2200,9 +2233,18 @@
+ {
+     DoomPlayer *p=&players[victim];
+     if(!p->active || p->respawn_ticks) return;
++    /* Classic Doom armor: green absorbs floor(damage/3), blue absorbs
++     * floor(damage/2), capped by remaining armor points. */
++    if(p->armor && p->armor_type){
++        uint8_t saved=(p->armor_type>=2u)?(uint8_t)(damage>>1):(uint8_t)(damage/3u);
++        if(saved>p->armor) saved=p->armor;
++        p->armor=(uint8_t)(p->armor-saved);
++        damage=(uint8_t)(damage-saved);
++        if(!p->armor) p->armor_type=0u;
++    }
+     if(damage>=p->health){
+         const uint16_t ss=doom_find_subsector_xy(doom_pos_full_x(p->x88),doom_pos_full_y(p->y88));
+-        p->health=0u;p->respawn_ticks=1u;p->killer=attacker;
++        p->health=0u;p->armor=0u;p->armor_type=0u;p->respawn_ticks=1u;p->killer=attacker;
+         p->cooldown=0u;p->muzzle_ticks=0u;
+         /* A corpse no longer remains suspended if killed during a jump. The
+          * camera begins at standing eye height over the local floor and then
+@@ -2973,6 +3015,7 @@
+     DoomPlayer *p=&players[local_slot];
+     doom_draw_plus(2,2);doom_draw_uint(6,2,p->health);
+     doom_draw_x(2,9);doom_draw_uint(6,9,p->ammo[p->weapon]);
++    doom_draw_char(2,16,'A');doom_draw_uint(6,16,p->armor);
+     for(uint8_t i=0;i<(p->frags<8u?p->frags:8u);++i)
+         ArduboyDrawLine((int16_t)(118+i),2,(int16_t)(118+i),5,1);
+     if(game_mode==DOOM_MODE_CONNECT){
+@@ -2982,6 +3025,22 @@
+     }
+ }
+ 
++
++static void doom_draw_crosshair_overlay(void)
++{
++#if DOOM_BLINK_CROSSHAIR
++    if(render_phase & 1u) return;
++#endif
++    if(players[local_slot].respawn_ticks) return;
++    /* Five-pixel center cross. It remains screen-centered while Y-shear moves
++     * the world, matching the pitched weapon trajectory. */
++    ArduboyDrawPixel(DOOM_HALF_W,DOOM_HALF_H,1u);
++    ArduboyDrawPixel((int16_t)(DOOM_HALF_W-2),DOOM_HALF_H,1u);
++    ArduboyDrawPixel((int16_t)(DOOM_HALF_W+2),DOOM_HALF_H,1u);
++    ArduboyDrawPixel(DOOM_HALF_W,(int16_t)(DOOM_HALF_H-2),1u);
++    ArduboyDrawPixel(DOOM_HALF_W,(int16_t)(DOOM_HALF_H+2),1u);
++}
++
+ #if WITH_LINK_CHAT
+ static void doom_draw_text_ram(int16_t x,int16_t y,const char *s,uint8_t maxchars)
+ {
+@@ -3020,7 +3079,7 @@
+     uint8_t pending_ticks=0u;
+     uint8_t render_ticks=0u;
+     local_slot=0u;game_mode=DOOM_MODE_TITLE;desired_weapon=DOOM_WEAPON_SSG;
+-    title_choice=0u;bot_skill=DOOM_BOT_SKILL_NORMAL;link_seed=DOOM_PRACTICE_SEED;view_shear_q4=0;
++    title_choice=0u;bot_skill=DOOM_BOT_SKILL_NORMAL;link_seed=DOOM_PRACTICE_SEED;view_shear_q4=0;render_phase=0u;
+     players[0].frags=players[1].frags=0u;prev_input[0]=prev_input[1]=0u;prev_aux[0]=prev_aux[1]=0u;
+     doom_chat_reset();doom_reset_match();doom_bot_reset();
+     SetPalette(DOOM_COLOR_WHITE,DOOM_COLOR_BLACK);
+@@ -3215,8 +3274,10 @@
+             doom_render_world();
+             doom_draw_status_overlay();
+             doom_draw_weapon_overlay();
++            doom_draw_crosshair_overlay();
+             doom_draw_chat_overlay();
+         }
+         ArduboyDisplay();
++        render_phase++;
+     }
+ }
+--- tools/gen_runtime_map.py.pass17	2026-08-07 19:20:52.483897300 +0000
++++ tools/gen_runtime_map.py	2026-08-07 19:26:02.493648590 +0000
+@@ -1,8 +1,8 @@
+ #!/usr/bin/env python3
+ """Generate compact optimized E1M1 runtime geometry for DoomWireframe.
+ 
+-Pass 16 keeps the BBC-reference BSP/seg layout while adding the actual E1M1
+-platform lift and a filtered set of original Doom weapon/ammo/health THINGS.
++Pass 18 keeps the BBC-reference BSP/seg layout, the E1M1 lift, and the
++filtered deathmatch THINGS set, now including classic green/blue armor.
+ """
+ from __future__ import annotations
+ import argparse, os, sys, types, math
+@@ -14,9 +14,11 @@
+ DAMAGE_SPECIALS={4,5,7,16}
+ PK_SSG=0; PK_ROCKET_WEAPON=1; PK_PLASMA_WEAPON=2; PK_SHELLS=3; PK_SHELL_BOX=4
+ PK_ROCKET=5; PK_ROCKET_BOX=6; PK_CELL=7; PK_CELL_PACK=8; PK_STIM=9; PK_MEDI=10
++PK_ARMOR=11; PK_MEGA_ARMOR=12
+ PICKUP_KIND_BY_THING={82:PK_SSG,2001:PK_SSG,2003:PK_ROCKET_WEAPON,2004:PK_PLASMA_WEAPON,
+                       2008:PK_SHELLS,2049:PK_SHELL_BOX,2010:PK_ROCKET,2046:PK_ROCKET_BOX,
+-                      2047:PK_CELL,17:PK_CELL_PACK,2011:PK_STIM,2012:PK_MEDI}
++                      2047:PK_CELL,17:PK_CELL_PACK,2011:PK_STIM,2012:PK_MEDI,
++                      2018:PK_ARMOR,2019:PK_MEGA_ARMOR}
+ 
+ def install_stubs():
+     pg=types.ModuleType('pygame')
+@@ -196,6 +198,8 @@
+ #define DOOM_PICKUP_CELL_PACK {PK_CELL_PACK}u
+ #define DOOM_PICKUP_STIM {PK_STIM}u
+ #define DOOM_PICKUP_MEDI {PK_MEDI}u
++#define DOOM_PICKUP_ARMOR {PK_ARMOR}u
++#define DOOM_PICKUP_MEGA_ARMOR {PK_MEGA_ARMOR}u
+ #ifndef DOOM_DOOR_STORAGE_COUNT
+ #define DOOM_DOOR_STORAGE_COUNT {door_store}u
+ #endif
+--- tools/gen_iwad_map.py.pass17	2026-08-07 19:20:52.484803003 +0000
++++ tools/gen_iwad_map.py	2026-08-07 19:24:58.514487922 +0000
+@@ -1,8 +1,8 @@
+ #!/usr/bin/env python3
+ """Generate one compact Uzebox DoomWireframe map header from a Doom-format IWAD.
+ 
+-Pass 16 adds the small subset of moving platforms and pickups used by the
+-selected deathmatch maps.  The native Doom BSP remains unchanged.
++Pass 18 keeps the small moving-platform subset and imports the selected
++deathmatch pickups, including classic green/blue armor.  The native Doom BSP remains unchanged.
+ """
+ from __future__ import annotations
+ import argparse, math, struct
+@@ -30,6 +30,8 @@
+ PK_CELL_PACK=8
+ PK_STIM=9
+ PK_MEDI=10
++PK_ARMOR=11
++PK_MEGA_ARMOR=12
+ PICKUP_KIND_BY_THING={
+     82:PK_SSG, 2001:PK_SSG,
+     2003:PK_ROCKET_WEAPON, 2004:PK_PLASMA_WEAPON,
+@@ -37,6 +39,7 @@
+     2010:PK_ROCKET, 2046:PK_ROCKET_BOX,
+     2047:PK_CELL, 17:PK_CELL_PACK,
+     2011:PK_STIM, 2012:PK_MEDI,
++    2018:PK_ARMOR, 2019:PK_MEGA_ARMOR,
+ }
+ 
+ SF_SOLID=1
+@@ -387,6 +390,8 @@
+ #define DOOM_PICKUP_CELL_PACK {PK_CELL_PACK}u
+ #define DOOM_PICKUP_STIM {PK_STIM}u
+ #define DOOM_PICKUP_MEDI {PK_MEDI}u
++#define DOOM_PICKUP_ARMOR {PK_ARMOR}u
++#define DOOM_PICKUP_MEGA_ARMOR {PK_MEGA_ARMOR}u
+ #ifndef DOOM_DOOR_STORAGE_COUNT
+ #define DOOM_DOOR_STORAGE_COUNT {door_store}u
+ #endif
+--- default/Makefile.pass17	2026-08-07 19:20:52.485735187 +0000
++++ default/Makefile	2026-08-07 19:21:47.245370678 +0000
+@@ -1,5 +1,5 @@
+ ###############################################################################
+-# DoomWireframe - Uzebox Mode 23 deathmatch pass 17
++# DoomWireframe - Uzebox Mode 23 deathmatch pass 18
+ ###############################################################################
+ 
+ ## General flags
+@@ -62,6 +62,10 @@
+ ## hardware comparison, but Pass 14 no longer depends on raising the baud rate.
+ LINK_BAUD ?= 9600
+ 
++## Visibility helpers. Both are cheap and can be disabled for comparison.
++CROSSHAIR ?= 1
++ENEMY_FLICKER ?= 1
++
+ ## Compile/link options
+ COMMON = -mmcu=$(MCU)
+ INCLUDES = -I"$(KERNEL_DIR)" -I".."
+@@ -70,7 +74,8 @@
+ CFLAGS += -Wall -Wextra -gdwarf-2 -std=gnu99 -DF_CPU=28636360UL -Os
+ CFLAGS += -fsigned-char -ffunction-sections -fdata-sections
+ CFLAGS += -MD -MP -MT $(*F).o -MF dep/$(@F).d
+-CFLAGS += $(KERNEL_OPTIONS) -DDOOM_FRAME_TICKS=$(FRAME_TICKS) -DDOOM_MAP=$(MAP_ID) -DSERIAL_LINK_BAUD=$(LINK_BAUD)UL
++CFLAGS += $(KERNEL_OPTIONS) -DDOOM_FRAME_TICKS=$(FRAME_TICKS) -DDOOM_MAP=$(MAP_ID) -DSERIAL_LINK_BAUD=$(LINK_BAUD)UL \
++          -DDOOM_BLINK_CROSSHAIR=$(CROSSHAIR) -DDOOM_ENEMY_FLICKER=$(ENEMY_FLICKER)
+ 
+ ASMFLAGS = $(CFLAGS)
+ ASMFLAGS += -x assembler-with-cpp -Wa,-gdwarf2

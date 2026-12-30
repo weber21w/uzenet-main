@@ -1,0 +1,21 @@
+Milestone 33
+============
+
+Changes in this milestone:
+- Fixed the D64 PRG loader's terminal-sector length handling.
+- The second link byte in a final CBM DOS sector is treated as the offset of the last data byte, so the loader now converts it to an end-exclusive index before copying.
+- Rejects a malformed terminal sector whose final-byte offset is zero.
+
+Why:
+- The previous loop used the terminal sector value directly as an exclusive limit. That omitted the final byte of every PRG loaded from a D64 image.
+- The bundled disk demonstrates the issue on all four PRG entries; each extracted file was one byte short before this fix.
+
+Sanity checks:
+- Host-side syntax-only compilation passed with local Uzebox/AVR stubs.
+- Host-side D64 chain test passed against the bundled petrobots-shareware v1.1.d64 image.
+- Verified exact PRG stream sizes after the fix:
+  * PETROBOTS: 16,865 bytes including the two-byte load address
+  * TILESET.PET: 2,818 bytes including the two-byte load address
+  * LEVEL-A: 8,962 bytes including the two-byte load address
+  * LEVEL-B: 8,962 bytes including the two-byte load address
+- A deliberately malformed final sector with a zero final-byte offset now fails cleanly.

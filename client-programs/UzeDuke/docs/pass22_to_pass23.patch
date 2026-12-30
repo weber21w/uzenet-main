@@ -1,0 +1,643 @@
+diff -ruN '--exclude=__pycache__' '--exclude=pass22_to_pass23.patch' /tmp/doom_pass22_base/DoomWireframe/DoomSounds.c ./DoomSounds.c
+--- /tmp/doom_pass22_base/DoomWireframe/DoomSounds.c	1970-01-01 00:00:00.000000000 +0000
++++ ./DoomSounds.c	2026-08-07 23:29:26.129415575 +0000
+@@ -0,0 +1,82 @@
++#include <avr/pgmspace.h>
++#include <stdint.h>
++#include <uzebox.h>
++#include "DoomSounds.h"
++
++#if DOOM_ENABLE_SFX
++/* Tiny procedural command streams. Wave 3 is the stock noise waveform used for
++ * impact/noise effects; the other stock waves give weapon/pickup events a
++ * different tonal identity without PCM data or a fifth mixer channel. */
++static const char sfx_ssg[] PROGMEM={
++    0,PC_WAVE,3, 0,PC_ENV_SPEED,-10, 0,PC_ENV_VOL,0, 1,PC_ENV_VOL,0xa0,
++    0,PC_PITCH,0x50, 1,PC_PITCH,0x3d, 2,PC_PITCH,0x31,
++    2,PC_PITCH,0x2d, 2,PC_NOTE_CUT,0, 0,PATCH_END
++};
++static const char sfx_chaingun[] PROGMEM={
++    0,PC_WAVE,3, 0,PC_ENV_SPEED,-12, 0,PC_ENV_VOL,0, 1,PC_ENV_VOL,0xa0,
++    0,PC_PITCH,0x48, 1,PC_PITCH,0x35, 1,PC_NOTE_CUT,0, 0,PATCH_END
++};
++static const char sfx_rocket[] PROGMEM={
++    0,PC_WAVE,2, 0,PC_ENV_SPEED,-10, 0,PC_ENV_VOL,0, 1,PC_ENV_VOL,0xa0,
++    0,PC_PITCH,0x43, 1,PC_PITCH,0x3e, 2,PC_PITCH,0x38,
++    2,PC_NOTE_CUT,0, 0,PATCH_END
++};
++static const char sfx_explode[] PROGMEM={
++    0,PC_WAVE,3, 0,PC_ENV_SPEED,-8, 0,PC_ENV_VOL,0, 1,PC_ENV_VOL,0xa0,
++    0,PC_PITCH,0x42, 1,PC_PITCH,0x37, 2,PC_PITCH,0x31,
++    2,PC_PITCH,0x2c, 3,PC_NOTE_CUT,0, 0,PATCH_END
++};
++static const char sfx_plasma[] PROGMEM={
++    0,PC_WAVE,1, 0,PC_ENV_SPEED,-12, 0,PC_ENV_VOL,0, 1,PC_ENV_VOL,0xa0,
++    0,PC_PITCH,0x5a, 1,PC_PITCH,0x54, 1,PC_PITCH,0x50,
++    1,PC_NOTE_CUT,0, 0,PATCH_END
++};
++static const char sfx_plasma_hit[] PROGMEM={
++    0,PC_WAVE,1, 0,PC_ENV_SPEED,-12, 0,PC_ENV_VOL,0, 1,PC_ENV_VOL,0xa0,
++    0,PC_PITCH,0x4a, 1,PC_PITCH,0x58, 1,PC_NOTE_CUT,0, 0,PATCH_END
++};
++static const char sfx_pickup[] PROGMEM={
++    0,PC_WAVE,0, 0,PC_ENV_SPEED,-10, 0,PC_ENV_VOL,0, 1,PC_ENV_VOL,0xa0,
++    0,PC_PITCH,0x40, 1,PC_PITCH,0x48, 1,PC_PITCH,0x50,
++    2,PC_NOTE_CUT,0, 0,PATCH_END
++};
++static const char sfx_mover[] PROGMEM={
++    0,PC_WAVE,2, 0,PC_ENV_SPEED,-12, 0,PC_ENV_VOL,0, 1,PC_ENV_VOL,0xa0,
++    0,PC_PITCH,0x34, 2,PC_PITCH,0x31, 2,PC_PITCH,0x2e,
++    1,PC_NOTE_CUT,0, 0,PATCH_END
++};
++static const char sfx_hurt[] PROGMEM={
++    0,PC_WAVE,3, 0,PC_ENV_SPEED,-10, 0,PC_ENV_VOL,0, 1,PC_ENV_VOL,0xa0,
++    0,PC_PITCH,0x4e, 1,PC_PITCH,0x3b, 2,PC_PITCH,0x32,
++    1,PC_NOTE_CUT,0, 0,PATCH_END
++};
++static const char sfx_death[] PROGMEM={
++    0,PC_WAVE,3, 0,PC_ENV_SPEED,-8, 0,PC_ENV_VOL,0, 1,PC_ENV_VOL,0xa0,
++    0,PC_PITCH,0x50, 1,PC_PITCH,0x48, 1,PC_PITCH,0x40,
++    2,PC_PITCH,0x37, 2,PC_PITCH,0x30, 3,PC_NOTE_CUT,0, 0,PATCH_END
++};
++
++static const struct PatchStruct DoomSfxPatches[DOOM_SFX_COUNT] PROGMEM={
++    {0,NULL,sfx_ssg,0,0},
++    {0,NULL,sfx_chaingun,0,0},
++    {0,NULL,sfx_rocket,0,0},
++    {0,NULL,sfx_explode,0,0},
++    {0,NULL,sfx_plasma,0,0},
++    {0,NULL,sfx_plasma_hit,0,0},
++    {0,NULL,sfx_pickup,0,0},
++    {0,NULL,sfx_mover,0,0},
++    {0,NULL,sfx_hurt,0,0},
++    {0,NULL,sfx_death,0,0}
++};
++
++void DoomSound_Init(void)
++{
++    InitMusicPlayer(DoomSfxPatches);
++    SetMasterVolume(0xff);
++}
++
++void DoomSound_Play(uint8_t id,uint8_t volume)
++{
++    if(id<DOOM_SFX_COUNT && volume) TriggerFx(id,volume,true);
++}
++#endif
+diff -ruN '--exclude=__pycache__' '--exclude=pass22_to_pass23.patch' /tmp/doom_pass22_base/DoomWireframe/DoomSounds.h ./DoomSounds.h
+--- /tmp/doom_pass22_base/DoomWireframe/DoomSounds.h	1970-01-01 00:00:00.000000000 +0000
++++ ./DoomSounds.h	2026-08-07 23:27:29.112929940 +0000
+@@ -0,0 +1,32 @@
++#ifndef DOOM_SOUNDS_H
++#define DOOM_SOUNDS_H
++
++#include <stdint.h>
++
++#ifndef DOOM_ENABLE_SFX
++#define DOOM_ENABLE_SFX 1
++#endif
++
++enum {
++    DOOM_SFX_SSG=0,
++    DOOM_SFX_CHAINGUN,
++    DOOM_SFX_ROCKET,
++    DOOM_SFX_EXPLODE,
++    DOOM_SFX_PLASMA,
++    DOOM_SFX_PLASMA_HIT,
++    DOOM_SFX_PICKUP,
++    DOOM_SFX_MOVER,
++    DOOM_SFX_HURT,
++    DOOM_SFX_DEATH,
++    DOOM_SFX_COUNT
++};
++
++#if DOOM_ENABLE_SFX
++void DoomSound_Init(void);
++void DoomSound_Play(uint8_t id,uint8_t volume);
++#else
++#define DoomSound_Init() ((void)0)
++#define DoomSound_Play(id,volume) ((void)(id),(void)(volume))
++#endif
++
++#endif
+diff -ruN '--exclude=__pycache__' '--exclude=pass22_to_pass23.patch' /tmp/doom_pass22_base/DoomWireframe/DoomWireframe.c ./DoomWireframe.c
+--- /tmp/doom_pass22_base/DoomWireframe/DoomWireframe.c	2026-08-07 22:32:17.000000000 +0000
++++ ./DoomWireframe.c	2026-08-07 23:30:04.039644937 +0000
+@@ -1,9 +1,9 @@
+ /*
+  * DoomWireframe - Uzebox Mode 23 live-render pass
+  *
+- * Pass 22 makes teleport runtime support an optional build feature, adds configurable
+- * frag-limit matches, a four-player scoreboard/end screen and one-second spawn
+- * protection. Pass 21's sector portal bot navigation and Pass 20's
++ * Pass 23 adds distinct weapon/impact feedback and compact synthesized SFX while
++ * keeping music disabled. Pass 22's frag-limit matches, four-player scoreboard,
++ * spawn protection, Pass 21's sector portal bot navigation and Pass 20's
+  * pointer-flip Mode 23, chaingun and one-through-three-bot FFA remain. E1M1's
+  * one-shot lowering floor, sparse ceiling/floor stipple, armor, visibility
+  * helpers, correct 24-WAD stair handling, compact maps and fixed 30 Hz
+@@ -42,6 +42,7 @@
+ #define DOOM_NODE_DIR8 0
+ #endif
+ #include "SerialLink.h"
++#include "DoomSounds.h"
+ 
+ extern void ArduboyClear(void);
+ extern void ArduboyDisplay(void);
+@@ -146,6 +147,10 @@
+ #define DOOM_MAX_BOTS 3u
+ #define DOOM_MAX_PROJECTILES 8u
+ #define DOOM_MAX_PUFFS 10u
++#define DOOM_FX_PUFF 1u
++#define DOOM_FX_ROCKET 2u
++#define DOOM_FX_PLASMA 3u
++#define DOOM_FX_PLAYER_HIT 4u
+ #define DOOM_PROJECTILE_ROCKET 1u
+ #define DOOM_PROJECTILE_PLASMA 2u
+ #define DOOM_SSG_COOLDOWN 38u
+@@ -287,6 +292,7 @@
+ static void doom_check_walk_teleports(uint8_t slot,int16_t ax,int16_t ay,int16_t bx,int16_t by);
+ static void doom_damage_player(uint8_t victim,uint8_t damage,uint8_t attacker);
+ static void doom_spawn_puff_full(int16_t x,int16_t y,int16_t z88,uint8_t ttl);
++static void doom_spawn_effect_full(int16_t x,int16_t y,int16_t z88,uint8_t ttl,uint8_t kind);
+ static uint16_t old_pad;
+ static int16_t view_shear_q4;
+ static uint8_t desired_weapon;
+@@ -328,6 +334,7 @@
+ static uint8_t pickup_second_ticks;
+ static uint8_t pickup_notice_kind;
+ static uint8_t pickup_notice_ticks;
++static uint8_t hitmarker_ticks;
+ 
+ #define player_x88 (players[local_slot].x88)
+ #define player_y88 (players[local_slot].y88)
+@@ -1464,13 +1471,40 @@
+     ViewPoint v;
+     uint16_t sc;
+     int16_t sx,sy;
++    const uint8_t kind=pf->active;
+     v=doom_to_view((int16_t)(pf->x88>>8),(int16_t)(pf->y88>>8));
+     if(v.vy<DOOM_NEAR || v.vx < -v.vy || v.vx > v.vy) return;
+     sc=doom_depth_scale(v.vy);
+     sx=doom_project_x(v.vx,sc);
+     sy=doom_project_y88(pf->z88,sc);
+-    doom_draw_visible_line((int16_t)(sx-1),(int16_t)(sy-1),(int16_t)(sx+1),(int16_t)(sy+1));
+-    doom_draw_visible_line((int16_t)(sx-1),(int16_t)(sy+1),(int16_t)(sx+1),(int16_t)(sy-1));
++    if(kind==DOOM_FX_ROCKET){
++        /* Expanding diamond: radius grows as the 20-tick explosion expires. */
++        int16_t r=(int16_t)(1u+((20u-(pf->ttl>20u?20u:pf->ttl))>>2));
++        if(r>5) r=5;
++        doom_draw_visible_line((int16_t)(sx-r),sy,sx,(int16_t)(sy-r));
++        doom_draw_visible_line(sx,(int16_t)(sy-r),(int16_t)(sx+r),sy);
++        doom_draw_visible_line((int16_t)(sx+r),sy,sx,(int16_t)(sy+r));
++        doom_draw_visible_line(sx,(int16_t)(sy+r),(int16_t)(sx-r),sy);
++        if((pf->ttl&4u)==0u){
++            doom_draw_visible_line((int16_t)(sx-r),sy,(int16_t)(sx+r),sy);
++            doom_draw_visible_line(sx,(int16_t)(sy-r),sx,(int16_t)(sy+r));
++        }
++    }else if(kind==DOOM_FX_PLASMA){
++        /* Plasma impact alternates orthogonal/diagonal sparks. */
++        if(render_phase&1u){
++            doom_draw_visible_line((int16_t)(sx-2),sy,(int16_t)(sx+2),sy);
++            doom_draw_visible_line(sx,(int16_t)(sy-2),sx,(int16_t)(sy+2));
++        }else{
++            doom_draw_visible_line((int16_t)(sx-2),(int16_t)(sy-2),(int16_t)(sx+2),(int16_t)(sy+2));
++            doom_draw_visible_line((int16_t)(sx-2),(int16_t)(sy+2),(int16_t)(sx+2),(int16_t)(sy-2));
++        }
++    }else if(kind==DOOM_FX_PLAYER_HIT){
++        doom_draw_visible_line((int16_t)(sx-2),sy,(int16_t)(sx+2),sy);
++        doom_draw_visible_line(sx,(int16_t)(sy-2),sx,(int16_t)(sy+2));
++    }else{
++        doom_draw_visible_line((int16_t)(sx-1),(int16_t)(sy-1),(int16_t)(sx+1),(int16_t)(sy+1));
++        doom_draw_visible_line((int16_t)(sx-1),(int16_t)(sy+1),(int16_t)(sx+1),(int16_t)(sy-1));
++    }
+ }
+ 
+ static void doom_render_pickup_outline(uint8_t id)
+@@ -1887,7 +1921,7 @@
+ {
+     for(uint8_t i=0u;i<(uint8_t)((DOOM_PICKUP_STORAGE_COUNT+1u)/2u);++i)
+         pickup_cooldown[i]=0u;
+-    pickup_second_ticks=0u;pickup_notice_kind=0u;pickup_notice_ticks=0u;
++    pickup_second_ticks=0u;pickup_notice_kind=0u;pickup_notice_ticks=0u;hitmarker_ticks=0u;
+ }
+ 
+ static void doom_update_pickups(void)
+@@ -1994,7 +2028,10 @@
+         kind=pgm_read_byte(&doom_pickups[i].kind);
+         if(doom_take_pickup(slot,kind)){
+             doom_pickup_cooldown_set(i,DOOM_PICKUP_RESPAWN_SECONDS);
+-            if(slot==local_slot){pickup_notice_kind=kind;pickup_notice_ticks=15u;}
++            if(slot==local_slot){
++                pickup_notice_kind=kind;pickup_notice_ticks=15u;
++                DoomSound_Play(DOOM_SFX_PICKUP,255u);
++            }
+         }
+     }
+ #else
+@@ -2126,8 +2163,13 @@
+         best=d2;best_kind=2u;best_value=(uint8_t)(fl&0x7fu);
+     }
+ #endif
+-    if(best_kind==1u) doom_open_door(best_value);
+-    else if(best_kind==2u) doom_activate_lifts(best_value);
++    if(best_kind==1u){
++        doom_open_door(best_value);
++        if(p==&players[local_slot]) DoomSound_Play(DOOM_SFX_MOVER,210u);
++    }else if(best_kind==2u){
++        doom_activate_lifts(best_value);
++        if(p==&players[local_slot]) DoomSound_Play(DOOM_SFX_MOVER,210u);
++    }
+ }
+ 
+ static uint8_t doom_path_crosses_trigger(int16_t ax,int16_t ay,int16_t bx,int16_t by,
+@@ -2395,15 +2437,42 @@
+     return best;
+ }
+ 
+-static void doom_spawn_puff_full(int16_t x,int16_t y,int16_t z88,uint8_t ttl)
++static void doom_spawn_effect_full(int16_t x,int16_t y,int16_t z88,uint8_t ttl,uint8_t kind)
+ {
+     for(uint8_t i=0;i<DOOM_MAX_PUFFS;++i) if(!puffs[i].active){
+         puffs[i].x88=((int32_t)(x-DOOM_MAP_CENTER_X)*256)/DOOM_RUNTIME_PRESCALE;
+         puffs[i].y88=((int32_t)(y-DOOM_MAP_CENTER_Y)*256)/DOOM_RUNTIME_PRESCALE;
+-        puffs[i].z88=z88;puffs[i].ttl=ttl;puffs[i].active=1u;return;
++        puffs[i].z88=z88;puffs[i].ttl=ttl;puffs[i].active=kind;return;
+     }
+ }
+ 
++static void doom_spawn_puff_full(int16_t x,int16_t y,int16_t z88,uint8_t ttl)
++{
++    doom_spawn_effect_full(x,y,z88,ttl,DOOM_FX_PUFF);
++}
++
++static uint8_t doom_sfx_world_volume(int16_t x,int16_t y)
++{
++    const DoomPlayer *lp=&players[local_slot];
++    const int16_t lx=doom_pos_full_x(lp->x88),ly=doom_pos_full_y(lp->y88);
++    uint16_t d=doom_dist_approx((int16_t)(x-lx),(int16_t)(y-ly));
++    if(d>=1024u) return 0u;
++    return (uint8_t)(255u-(d>>2));
++}
++
++static void doom_sfx_at(uint8_t id,int16_t x,int16_t y)
++{
++    const uint8_t v=doom_sfx_world_volume(x,y);
++    if(v) DoomSound_Play(id,v);
++}
++
++static void doom_sfx_player(uint8_t id,uint8_t slot)
++{
++    DoomPlayer *p=&players[slot];
++    if(slot==local_slot) DoomSound_Play(id,255u);
++    else doom_sfx_at(id,doom_pos_full_x(p->x88),doom_pos_full_y(p->y88));
++}
++
+ static void doom_damage_player(uint8_t victim,uint8_t damage,uint8_t attacker)
+ {
+     DoomPlayer *p=&players[victim];
+@@ -2430,6 +2499,7 @@
+         p->z88=(int16_t)((int16_t)doom_subsector_floor(ss)<<8);
+         p->vz88=0;p->on_ground=1u;
+         p->spawn_protect=0u;
++        doom_sfx_player(DOOM_SFX_DEATH,victim);
+         if(attacker<DOOM_MAX_PLAYERS && attacker!=victim){
+             if(players[attacker].frags<99) players[attacker].frags++;
+             doom_check_frag_limit(attacker);
+@@ -2438,7 +2508,10 @@
+              * deaths count against the victim rather than rewarding anyone. */
+             if(players[victim].frags>-99) players[victim].frags--;
+         }
+-    }else p->health=(uint8_t)(p->health-damage);
++    }else{
++        p->health=(uint8_t)(p->health-damage);
++        if(victim==local_slot && (damage>=10u || attacker==0xffu)) DoomSound_Play(DOOM_SFX_HURT,255u);
++    }
+ }
+ 
+ static void doom_fire_ssg(uint8_t slot,int8_t shot_pitch_q4)
+@@ -2464,8 +2537,14 @@
+         if(tp<tw && target<DOOM_MAX_PLAYERS) hits[target]++;
+         else if(tw<=1024u) doom_spawn_puff_full(hx,hy,hz,12u);
+     }
+-    for(uint8_t target=0u;target<DOOM_MAX_PLAYERS;++target)
+-        if(hits[target]) doom_damage_player(target,(uint8_t)(hits[target]*12u),slot);
++    for(uint8_t target=0u;target<DOOM_MAX_PLAYERS;++target) if(hits[target]){
++        DoomPlayer *t=&players[target];
++        doom_spawn_effect_full(doom_pos_full_x(t->x88),doom_pos_full_y(t->y88),
++            (int16_t)((doom_player_z_ps(t)+(DOOM_PLAYER_HEIGHT_PS/2))<<8),8u,DOOM_FX_PLAYER_HIT);
++        if(slot==local_slot && !players[target].spawn_protect) hitmarker_ticks=3u;
++        doom_damage_player(target,(uint8_t)(hits[target]*12u),slot);
++    }
++    doom_sfx_player(DOOM_SFX_SSG,slot);
+     p->cooldown=DOOM_SSG_COOLDOWN;p->muzzle_ticks=5u;
+ }
+ 
+@@ -2487,8 +2566,15 @@
+     uint8_t target=0xffu;
+     const uint16_t tw=doom_trace_shot_3d_t10(ax,ay,bx,by,z0,z1,&hx,&hy,&hz);
+     const uint16_t tp=doom_trace_any_player_t10(slot,ax,ay,bx,by,z0,z1,&target);
+-    if(tp<tw && target<DOOM_MAX_PLAYERS) doom_damage_player(target,8u,slot);
+-    else if(tw<=1024u) doom_spawn_puff_full(hx,hy,hz,6u);
++    if(tp<tw && target<DOOM_MAX_PLAYERS){
++        const int16_t ix=(int16_t)(ax+((int32_t)(bx-ax)*tp>>10));
++        const int16_t iy=(int16_t)(ay+((int32_t)(by-ay)*tp>>10));
++        const int16_t iz=doom_lerp_z88_t10(z0,z1,tp);
++        doom_spawn_effect_full(ix,iy,iz,6u,DOOM_FX_PLAYER_HIT);
++        if(slot==local_slot && !players[target].spawn_protect) hitmarker_ticks=3u;
++        doom_damage_player(target,8u,slot);
++    }else if(tw<=1024u) doom_spawn_puff_full(hx,hy,hz,6u);
++    doom_sfx_player(DOOM_SFX_CHAINGUN,slot);
+     p->cooldown=DOOM_CHAINGUN_COOLDOWN;p->muzzle_ticks=2u;
+ }
+ 
+@@ -2509,6 +2595,7 @@
+                                                 doom_pos_full_y(projectiles[i].y88));
+         projectiles[i].active=1u;break;
+     }
++    doom_sfx_player((type==DOOM_PROJECTILE_ROCKET)?DOOM_SFX_ROCKET:DOOM_SFX_PLASMA,slot);
+     p->cooldown=(type==DOOM_PROJECTILE_ROCKET)?DOOM_ROCKET_COOLDOWN:DOOM_PLASMA_COOLDOWN;
+     p->muzzle_ticks=(type==DOOM_PROJECTILE_ROCKET)?5u:3u;
+ }
+@@ -2538,15 +2625,19 @@
+ 
+ static void doom_projectile_impact(DoomProjectile *pr,int16_t hx,int16_t hy,int16_t hz88)
+ {
+-    doom_spawn_puff_full(hx,hy,hz88,
+-                         (pr->type==DOOM_PROJECTILE_ROCKET)?20u:8u);
++    doom_spawn_effect_full(hx,hy,hz88,
++                           (pr->type==DOOM_PROJECTILE_ROCKET)?20u:8u,
++                           (pr->type==DOOM_PROJECTILE_ROCKET)?DOOM_FX_ROCKET:DOOM_FX_PLASMA);
++    doom_sfx_at((pr->type==DOOM_PROJECTILE_ROCKET)?DOOM_SFX_EXPLODE:DOOM_SFX_PLASMA_HIT,hx,hy);
+     if(pr->type==DOOM_PROJECTILE_ROCKET){
+         for(uint8_t p=0;p<DOOM_MAX_PLAYERS;++p){
+             int16_t dx=(int16_t)(doom_pos_full_x(players[p].x88)-hx);
+             int16_t dy=(int16_t)(doom_pos_full_y(players[p].y88)-hy);
+             if(players[p].active && !players[p].respawn_ticks &&
+-               (int32_t)dx*dx+(int32_t)dy*dy <= 64L*64L)
++               (int32_t)dx*dx+(int32_t)dy*dy <= 64L*64L){
++                if(pr->owner==local_slot && p!=local_slot && !players[p].spawn_protect) hitmarker_ticks=3u;
+                 doom_damage_player(p,70u,pr->owner);
++            }
+         }
+     }
+     pr->active=0u;
+@@ -2598,12 +2689,17 @@
+             const uint16_t tp=doom_trace_any_player_t10(pr->owner,ax,ay,bx,by,z0,z1,&target);
+             if(tp<=1024u && target<DOOM_MAX_PLAYERS){
+                 const int16_t iz=doom_lerp_z88_t10(z0,z1,tp);
++                if(pr->owner==local_slot && !players[target].spawn_protect) hitmarker_ticks=3u;
+                 if(pr->type==DOOM_PROJECTILE_ROCKET) doom_damage_player(target,100u,pr->owner);
+                 else doom_damage_player(target,20u,pr->owner);
+-                doom_spawn_puff_full((int16_t)(ax+((int32_t)(bx-ax)*tp>>10)),
+-                                     (int16_t)(ay+((int32_t)(by-ay)*tp>>10)),
+-                                     iz,
+-                                     (pr->type==DOOM_PROJECTILE_ROCKET)?20u:8u);
++                {
++                    const int16_t ix=(int16_t)(ax+((int32_t)(bx-ax)*tp>>10));
++                    const int16_t iy=(int16_t)(ay+((int32_t)(by-ay)*tp>>10));
++                    doom_spawn_effect_full(ix,iy,iz,
++                        (pr->type==DOOM_PROJECTILE_ROCKET)?20u:8u,
++                        (pr->type==DOOM_PROJECTILE_ROCKET)?DOOM_FX_ROCKET:DOOM_FX_PLASMA);
++                    doom_sfx_at((pr->type==DOOM_PROJECTILE_ROCKET)?DOOM_SFX_EXPLODE:DOOM_SFX_PLASMA_HIT,ix,iy);
++                }
+                 pr->active=0u;
+             }
+         }
+@@ -2612,6 +2708,7 @@
+ 
+ static void doom_update_puffs(void)
+ {
++    if(hitmarker_ticks) --hitmarker_ticks;
+     for(uint8_t i=0;i<DOOM_MAX_PUFFS;++i) if(puffs[i].active){
+         if(puffs[i].ttl) puffs[i].ttl=(puffs[i].ttl>2u)?(uint8_t)(puffs[i].ttl-2u):0u;
+         if(!puffs[i].ttl) puffs[i].active=0u;
+@@ -3283,9 +3380,25 @@
+     }
+     if(p->muzzle_ticks){
+         const int16_t my=(int16_t)(38+kick);
+-        ArduboyDrawLine(64,my,60,(int16_t)(my-4),1);
+-        ArduboyDrawLine(64,my,68,(int16_t)(my-4),1);
+-        ArduboyDrawLine(64,my,64,(int16_t)(my-7),1);
++        if(p->weapon==DOOM_WEAPON_CHAINGUN){
++            const int16_t mx=(sim_frame&1u)?61:67;
++            ArduboyDrawLine(mx,my,(int16_t)(mx-2),(int16_t)(my-4),1);
++            ArduboyDrawLine(mx,my,(int16_t)(mx+2),(int16_t)(my-4),1);
++            ArduboyDrawPixel(mx,(int16_t)(my-6),1);
++        }else if(p->weapon==DOOM_WEAPON_ROCKET){
++            ArduboyDrawLine(64,my,60,(int16_t)(my-4),1);
++            ArduboyDrawLine(60,(int16_t)(my-4),64,(int16_t)(my-7),1);
++            ArduboyDrawLine(64,(int16_t)(my-7),68,(int16_t)(my-4),1);
++            ArduboyDrawLine(68,(int16_t)(my-4),64,my,1);
++        }else if(p->weapon==DOOM_WEAPON_PLASMA){
++            ArduboyDrawLine(59,my,69,my,1);
++            ArduboyDrawLine(64,(int16_t)(my-5),64,(int16_t)(my+2),1);
++        }else{
++            ArduboyDrawLine(64,my,59,(int16_t)(my-5),1);
++            ArduboyDrawLine(64,my,69,(int16_t)(my-5),1);
++            ArduboyDrawLine(64,my,64,(int16_t)(my-8),1);
++            ArduboyDrawLine(61,(int16_t)(my-3),67,(int16_t)(my-3),1);
++        }
+     }
+ }
+ 
+@@ -3582,10 +3695,22 @@
+ 
+ static void doom_draw_crosshair_overlay(void)
+ {
++    if(players[local_slot].respawn_ticks) return;
++    if(hitmarker_ticks){
++        /* Confirmed local damage overrides the normal blink phase briefly. */
++        ArduboyDrawLine((int16_t)(DOOM_HALF_W-3),(int16_t)(DOOM_HALF_H-3),
++                        (int16_t)(DOOM_HALF_W-1),(int16_t)(DOOM_HALF_H-1),1u);
++        ArduboyDrawLine((int16_t)(DOOM_HALF_W+1),(int16_t)(DOOM_HALF_H+1),
++                        (int16_t)(DOOM_HALF_W+3),(int16_t)(DOOM_HALF_H+3),1u);
++        ArduboyDrawLine((int16_t)(DOOM_HALF_W+3),(int16_t)(DOOM_HALF_H-3),
++                        (int16_t)(DOOM_HALF_W+1),(int16_t)(DOOM_HALF_H-1),1u);
++        ArduboyDrawLine((int16_t)(DOOM_HALF_W-1),(int16_t)(DOOM_HALF_H+1),
++                        (int16_t)(DOOM_HALF_W-3),(int16_t)(DOOM_HALF_H+3),1u);
++        return;
++    }
+ #if DOOM_BLINK_CROSSHAIR
+     if(render_phase & 1u) return;
+ #endif
+-    if(players[local_slot].respawn_ticks) return;
+     /* Five-pixel center cross. It remains screen-centered while Y-shear moves
+      * the world, matching the pitched weapon trajectory. */
+     ArduboyDrawPixel(DOOM_HALF_W,DOOM_HALF_H,1u);
+@@ -3637,6 +3762,7 @@
+     for(uint8_t i=0u;i<DOOM_MAX_PLAYERS;++i){players[i].frags=0u;prev_input[i]=0u;prev_aux[i]=0u;}
+     doom_chat_reset();doom_reset_match();doom_bot_reset();
+     SetPalette(DOOM_COLOR_WHITE,DOOM_COLOR_BLACK);
++    DoomSound_Init();
+     last_tick=GetVsyncCounter();
+     for(;;){
+         uint16_t now,elapsed,pad,pressed;
+diff -ruN '--exclude=__pycache__' '--exclude=pass22_to_pass23.patch' /tmp/doom_pass22_base/DoomWireframe/README.md ./README.md
+--- /tmp/doom_pass22_base/DoomWireframe/README.md	2026-08-07 22:33:21.000000000 +0000
++++ ./README.md	2026-08-07 23:30:28.275132638 +0000
+@@ -1,8 +1,10 @@
+-# DoomWireframe — Uzebox Mode 23, deathmatch pass 22
++# DoomWireframe — Uzebox Mode 23, deathmatch pass 23
+ 
+-Pass 22 makes classic teleport runtime support default-off for the current maps,
+-adds configurable frag-limit matches, a four-player score HUD/end screen, one-second
+-spawn protection and short local pickup notices. Pass 21's WAD-derived portal routing
++Pass 23 adds distinct monochrome weapon/impact feedback, a confirmed-hit marker and
++compact synthesized gameplay SFX without PCM or music. Pass 22 keeps classic teleport
++runtime support default-off for the current maps, configurable frag-limit matches, a
++four-player score HUD/end screen, one-second spawn protection and short local pickup
++notices. Pass 21's WAD-derived portal routing
+ remains: bots remember lost opponents and seek useful original map pickups instead
+ of relying mainly on DM-start wandering. Pass 20's pointer flip, chaingun and
+ one-through-three-bot free-for-all remain. E1M1's type-36 secret floor, sparse
+@@ -174,6 +176,33 @@
+ to it immediately. Ammo caps are 50 shells, 20 rockets, 100 cells and 200 bullets.
+ 
+ 
++
++## Weapon / impact feedback and SFX
++
++Pass 23 keeps the existing line-art weapon silhouettes and adds event-specific feedback
++without adding sprite graphics or a Z-buffer:
++
++- SSG has a larger muzzle star and keeps its break-open/reload frame;
++- chaingun alternates the visible muzzle between its two barrels;
++- rocket muzzle flash is diamond-shaped;
++- plasma muzzle flash is a compact orthogonal burst;
++- rocket impacts expand as a short-lived diamond/explosion;
++- plasma impacts alternate orthogonal and diagonal sparks;
++- hits on a player produce a small cross burst at the actual 3-D hit point;
++- confirmed local damage replaces the blinking crosshair with a brief X hit marker.
++
++Gameplay SFX use the normal Uzebox patch engine and stock waveforms. There are no PCM
++samples, no channel-5 dependency and no background music. The compact patch set covers
++SSG, chaingun, rocket launch/explosion, plasma fire/impact, pickup, door/lift use, hurt
++and death. Remote/bot weapon and impact sounds use simple distance attenuation; local
++weapon/pickup/hurt/death sounds play at full volume.
++
++SFX are enabled by default and can be compiled out completely for timing/size A/B tests:
++
++```sh
++make clean && make MAP=E1M1 SFX=0
++```
++
+ ## Lifts
+ 
+ The classic lower/wait/return platform family used by these maps is active.
+diff -ruN '--exclude=__pycache__' '--exclude=pass22_to_pass23.patch' /tmp/doom_pass22_base/DoomWireframe/VALIDATION_PASS23.txt ./VALIDATION_PASS23.txt
+--- /tmp/doom_pass22_base/DoomWireframe/VALIDATION_PASS23.txt	1970-01-01 00:00:00.000000000 +0000
++++ ./VALIDATION_PASS23.txt	2026-08-07 23:30:28.402452115 +0000
+@@ -0,0 +1,12 @@
++Pass 23 validation
++==================
++
++- DoomWireframe.c strict host syntax compile: E1M1/E1M3/MAP01/MAP07, SFX=0 and SFX=1.
++- DoomSounds.c strict host syntax compile with the Uzebox patch API stub.
++- Pass 19, 20, 21 and 22 regression checks pass.
++- Pass 23 structural check passes.
++- SFX remain normal patch-engine effects only: no PCM data, channel 5 or music.
++- Existing puff storage is reused for four visual effect kinds; no per-effect SRAM array added.
++- Hit marker adds one byte of presentation state.
++
++Authoritative avr-gcc link/size and real audio/timing remain to be tested in the user's Uzebox toolchain.
+diff -ruN '--exclude=__pycache__' '--exclude=pass22_to_pass23.patch' /tmp/doom_pass22_base/DoomWireframe/default/Makefile ./default/Makefile
+--- /tmp/doom_pass22_base/DoomWireframe/default/Makefile	2026-08-07 22:29:14.000000000 +0000
++++ ./default/Makefile	2026-08-07 23:27:29.521229033 +0000
+@@ -1,5 +1,5 @@
+ ###############################################################################
+-# DoomWireframe - Uzebox Mode 23 deathmatch pass 22
++# DoomWireframe - Uzebox Mode 23 deathmatch pass 23
+ ###############################################################################
+ 
+ ## General flags
+@@ -77,6 +77,17 @@
+ ## by default so these ROMs pay no runtime/flash cost for the feature.
+ TELEPORTS ?= 0
+ 
++## Compact synthesized gameplay SFX. Music remains intentionally absent.
++## SFX=0 compiles the SFX patch table and all TriggerFx calls out for timing/size A/B tests.
++SFX ?= 1
++ifeq ($(SFX),1)
++KERNEL_OPTIONS += -DDOOM_ENABLE_SFX=1
++SFX_OBJECT = DoomSounds.o
++else
++KERNEL_OPTIONS += -DDOOM_ENABLE_SFX=0
++SFX_OBJECT =
++endif
++
+ ## Compile/link options
+ COMMON = -mmcu=$(MCU)
+ INCLUDES = -I"$(ACTIVE_KERNEL_DIR)" -I"$(KERNEL_DIR)" -I".."
+@@ -102,7 +113,7 @@
+ 
+ OBJECTS = uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngine.o \
+           uzeboxSoundEngineCore.o uzeboxVideoEngine.o $(GAMEOBJ) \
+-          SerialLink.o NetworkWorkspace.o $(KEYBOARD_OBJECT)
++          SerialLink.o NetworkWorkspace.o $(KEYBOARD_OBJECT) $(SFX_OBJECT)
+ LINKONLYOBJECTS =
+ LIBDIRS =
+ LIBS =
+@@ -156,7 +167,7 @@
+ 	$(CC) $(INCLUDES) $(CFLAGS) -c $(ACTIVE_KERNEL_DIR)/uzeboxVideoEngine.c -o $@
+ 
+ ## Game
+-$(GAMEOBJ): $(KERNEL_SHADOW_STAMP) ../DoomWireframe.c ../doom_runtime_map.h $(MAP_HEADER) ../SerialLink.h $(KEYBOARD_DEP)
++$(GAMEOBJ): $(KERNEL_SHADOW_STAMP) ../DoomWireframe.c ../DoomSounds.h ../doom_runtime_map.h $(MAP_HEADER) ../SerialLink.h $(KEYBOARD_DEP)
+ 	$(CC) $(INCLUDES) $(CFLAGS) -c ../DoomWireframe.c -o $@
+ 
+ SerialLink.o: $(KERNEL_SHADOW_STAMP) ../SerialLink.c ../SerialLink.h ../NetworkWorkspace.h
+@@ -165,6 +176,9 @@
+ NetworkWorkspace.o: $(KERNEL_SHADOW_STAMP) ../NetworkWorkspace.c ../NetworkWorkspace.h
+ 	$(CC) $(INCLUDES) $(CFLAGS) -c ../NetworkWorkspace.c -o $@
+ 
++DoomSounds.o: $(KERNEL_SHADOW_STAMP) ../DoomSounds.c ../DoomSounds.h
++	$(CC) $(INCLUDES) $(CFLAGS) -c ../DoomSounds.c -o $@
++
+ keyboard.o: $(KERNEL_SHADOW_STAMP) ../keyboard.c ../keyboard.h
+ 	$(CC) $(INCLUDES) $(CFLAGS) -c ../keyboard.c -o $@
+ 
+@@ -196,7 +210,7 @@
+ 
+ clean:
+ 	-rm -rf obj uzeboxVideoEngineCore.o uzeboxCore.o uzeboxSoundEngine.o \
+-	        uzeboxSoundEngineCore.o uzeboxVideoEngine.o SerialLink.o NetworkWorkspace.o keyboard.o \
++	        uzeboxSoundEngineCore.o uzeboxVideoEngine.o SerialLink.o NetworkWorkspace.o keyboard.o DoomSounds.o \
+ 	        DoomWireframe_*.o DoomWireframe_*.elf DoomWireframe_*.hex \
+ 	        DoomWireframe_*.eep DoomWireframe_*.lss DoomWireframe_*.map \
+ 	        DoomWireframe_*.uze dep/*
+diff -ruN '--exclude=__pycache__' '--exclude=pass22_to_pass23.patch' /tmp/doom_pass22_base/DoomWireframe/tools/check_pass23.py ./tools/check_pass23.py
+--- /tmp/doom_pass22_base/DoomWireframe/tools/check_pass23.py	1970-01-01 00:00:00.000000000 +0000
++++ ./tools/check_pass23.py	2026-08-07 23:30:28.400780020 +0000
+@@ -0,0 +1,31 @@
++#!/usr/bin/env python3
++from pathlib import Path
++root=Path(__file__).resolve().parents[1]
++s=(root/'DoomWireframe.c').read_text()
++m=(root/'default'/'Makefile').read_text()
++a=(root/'DoomSounds.c').read_text()
++h=(root/'DoomSounds.h').read_text()
++
++assert 'SFX ?= 1' in m
++assert '-DDOOM_ENABLE_SFX=1' in m and '-DDOOM_ENABLE_SFX=0' in m
++assert 'SFX_OBJECT = DoomSounds.o' in m
++assert 'DoomSounds.o:' in m
++assert '#include "DoomSounds.h"' in s
++assert 'DoomSound_Init();' in s
++for name in ['DOOM_SFX_SSG','DOOM_SFX_CHAINGUN','DOOM_SFX_ROCKET','DOOM_SFX_EXPLODE',
++             'DOOM_SFX_PLASMA','DOOM_SFX_PLASMA_HIT','DOOM_SFX_PICKUP','DOOM_SFX_MOVER',
++             'DOOM_SFX_HURT','DOOM_SFX_DEATH']:
++    assert name in h and name in s,name
++assert 'InitMusicPlayer(DoomSfxPatches);' in a
++assert 'TriggerFx(id,volume,true);' in a
++assert a.count('PC_ENV_VOL,0xa0')==10
++
++for kind in ['DOOM_FX_PUFF','DOOM_FX_ROCKET','DOOM_FX_PLASMA','DOOM_FX_PLAYER_HIT']:
++    assert kind in s,kind
++assert 'static uint8_t hitmarker_ticks;' in s
++assert 'if(hitmarker_ticks)' in s
++assert 'if(slot==local_slot && !players[target].spawn_protect) hitmarker_ticks=3u;' in s
++assert 'const int16_t mx=(sim_frame&1u)?61:67;' in s
++assert 'Expanding diamond' in s and 'Plasma impact alternates' in s
++
++print('PASS: Pass23 distinct impact/muzzle feedback, hit marker and compact synthesized SFX')
