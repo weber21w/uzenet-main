@@ -1,0 +1,1 @@
+#define SFA2_NET_COMPAT_BYTES 4,0,0,0

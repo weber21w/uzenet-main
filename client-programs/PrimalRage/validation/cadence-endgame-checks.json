@@ -1,0 +1,51 @@
+{
+  "experimental": true,
+  "production_integrated": false,
+  "hardware_tested": false,
+  "passed": true,
+  "cases": [
+    [
+      "natural final-KO window",
+      "win marker",
+      "idle",
+      "crouch",
+      "timeout victory"
+    ],
+    [
+      "physical Sauron finisher",
+      53
+    ],
+    [
+      "real deferred-field audio",
+      [
+        {
+          "phase": 454,
+          "native_age": 203,
+          "audio_frame": 203
+        },
+        {
+          "phase": 455,
+          "native_age": 203,
+          "audio_frame": 204
+        }
+      ],
+      "sound bank/seed/pause/resume"
+    ],
+    [
+      "CPU finisher",
+      "owner 1",
+      "facing left",
+      37
+    ],
+    [
+      "same-pair rematch",
+      "both graphics banks",
+      "versus page",
+      "arena music",
+      37
+    ]
+  ],
+  "finishers": [],
+  "minimum_stack_guard": 37,
+  "rom_sha256": "4f7b6e8e5f75ef72c823fed68db87a185b1e7989eb0a64858f8d10f5ec05c40e"
+}

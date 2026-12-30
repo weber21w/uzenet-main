@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "payload_sha256": "ceedfe90e9f3dc3ab5bb01e890cefca1d5981a21210c66b327803ded8e18b86b",
+  "source_payload_sha256": "80e8509446422c6f7dd457f69656e1db623ada1cc65a53c44a5f85d98fea7830",
+  "non_audio_bytes_compared": 43789650,
+  "finisher_bundles": 98,
+  "seekable_finisher_packets": 88396,
+  "sfx_descriptors": 128,
+  "music_tracks": 22,
+  "all_supplied_artwork_scripts_centers_preserved": true,
+  "highest_spi_address_exclusive": 4192965,
+  "checker_sha256": "fd2838325fd5059d44dd6c115c571eeab7c34809c50e5bdba75f358e1f365000",
+  "hardware_tested": false,
+  "scope": "Independently check converted archive addressing and non-audio preservation.\n\nCompare actual boot-mapped bytes and every finisher's native scripts/graphics,\nnot converter intent. Runtime audio descriptors must stay in their allocations.\n"
+}

@@ -1,0 +1,26 @@
+{
+  "passed": true,
+  "rom_sha256": "4f7b6e8e5f75ef72c823fed68db87a185b1e7989eb0a64858f8d10f5ec05c40e",
+  "committed_cadence_wraps": [
+    [
+      [
+        6060,
+        455,
+        0,
+        171
+      ]
+    ],
+    [
+      [
+        6060,
+        455,
+        0,
+        171
+      ]
+    ]
+  ],
+  "forced_pause_resume": true,
+  "cancel_disconnect": true,
+  "hardware_tested": false,
+  "scope": "Real paired emulator online commits cross native cadence boundaries; flow pin/request/cancel assertions are retained."
+}

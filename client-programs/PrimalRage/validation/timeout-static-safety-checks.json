@@ -1,0 +1,28 @@
+{
+  "passed": true,
+  "component_only": true,
+  "packaged": false,
+  "firmware_sha256": "5a2dda92fd0b383752e34d6bb9dc3aed7ce5bc847e5bf7f6167234412edeeb3c",
+  "flash_bytes": 61408,
+  "fits_flash": true,
+  "static_sram_bytes": 3841,
+  "rollback_bytes": 503,
+  "rollback_cases": 27,
+  "status_words_covered": true,
+  "foreground_cli_instructions": 0,
+  "no_linked_eeprom_routines_or_data": true,
+  "eeprom_linker_metadata_only": [
+    "__EEPROM_REGION_LENGTH__",
+    "__eeprom_end"
+  ],
+  "word_aligned_function_symbols": 221,
+  "all_functions_within_16_bit_flash_addresses": true,
+  "uart_conservative_cycles": 121,
+  "halfline_compare_margin": 258,
+  "compare_b_margin": 406,
+  "nested_callback_exit_safe": true,
+  "hardware_tested": false,
+  "live_gpio_tested": false,
+  "checker_sha256": "298ba4e15a8f1268cdb033b2469d4a3b6888c32a1d0f3486acdd51bcdd38bc5f",
+  "scope": "Check an unpackaged timeout controller's rollback and interrupt invariants.\n\nThis deliberately binds only the ELF/binary. An over-limit application must\nnot be packaged merely to run these checks. Live GPIO, full stack high-water,\nrenderer timing, audio and hardware remain independent release gates.\n"
+}

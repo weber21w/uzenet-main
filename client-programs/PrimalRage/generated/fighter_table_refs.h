@@ -1,0 +1,41 @@
+#ifndef FIGHTER_TABLE_REFS_H
+#define FIGHTER_TABLE_REFS_H
+#define FT_air_profiles 32U
+#define FT_air_frames 56U
+#define FT_air_shapes 536U
+#define FT_normal_special_window 672U
+#define FT_idle_frames 684U
+#define FT_normal_impacts 700U
+#define FT_impact_entry_ids 1015U
+#define FT_impact_variance 1274U
+#define FT_impact_combo_defense 1402U
+#define FT_impact_low_health 1434U
+#define FT_impact_recovery 1466U
+#define FT_impact_damage 1469U
+#define FT_normal_juggle 2261U
+#define FT_normal_contact_limits 2331U
+#define FT_motion_timeouts 2401U
+#define FT_motion_profiles 2433U
+#define FT_motion_frames 2505U
+#define FT_motion_shapes 8885U
+#define FT_normal_moves 9310U
+#define FT_normal_entries 9502U
+#define FT_normal_shapes 10538U
+#define FT_normal_neutral 11728U
+#define FT_reaction_profiles 11734U
+#define FT_reaction_frames 11818U
+#define FT_reaction_shapes 12196U
+#define FT_special_impacts 12502U
+#define FT_projectile_profiles 13243U
+#define FT_projectile_frames 13261U
+#define FT_super_shot_impacts 13411U
+#define FT_special_hurt_frames 13414U
+#define FT_special_push_steps 13462U
+#define FT_special_frame_impacts 13602U
+#define FT_special_variance 14878U
+#define FT_special_combo_defense 15358U
+#define FT_special_recovery 15486U
+#define FT_special_damage 15493U
+#define FT_special_hurt_shapes 16450U
+#define FT_super_profiles 16501U
+#endif

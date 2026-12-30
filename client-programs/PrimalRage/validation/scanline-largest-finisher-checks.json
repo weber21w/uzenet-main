@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "eating": [],
+  "finishers": [
+    [
+      "talon",
+      50,
+      900
+    ],
+    [
+      "talon",
+      51,
+      900
+    ]
+  ],
+  "minimum_stack_guard": 37,
+  "rom_sha256": "4f7b6e8e5f75ef72c823fed68db87a185b1e7989eb0a64858f8d10f5ec05c40e"
+}

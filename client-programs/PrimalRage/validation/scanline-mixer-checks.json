@@ -1,0 +1,65 @@
+{
+  "passed": true,
+  "cases": 2592,
+  "modes": [
+    {
+      "mode": 1,
+      "passed": true,
+      "firmware_sha256": "5a2dda92fd0b383752e34d6bb9dc3aed7ce5bc847e5bf7f6167234412edeeb3c",
+      "cases": 864,
+      "channels": 3,
+      "hsync_body_cycles": 240,
+      "all_90_aux_states": true,
+      "saturated_mix": true,
+      "spi_accesses": 0,
+      "seeded_starts": true,
+      "sync_edges_from_entry": [
+        [
+          60
+        ]
+      ]
+    },
+    {
+      "mode": 2,
+      "passed": true,
+      "firmware_sha256": "5a2dda92fd0b383752e34d6bb9dc3aed7ce5bc847e5bf7f6167234412edeeb3c",
+      "cases": 864,
+      "channels": 3,
+      "hsync_body_cycles": 240,
+      "hsync_edge_from_entry": 127,
+      "all_90_aux_states": true,
+      "saturated_mix": true,
+      "spi_accesses": 0,
+      "seeded_starts": true,
+      "sync_edges_from_entry": [
+        [
+          127
+        ]
+      ]
+    },
+    {
+      "mode": 4,
+      "passed": true,
+      "firmware_sha256": "5a2dda92fd0b383752e34d6bb9dc3aed7ce5bc847e5bf7f6167234412edeeb3c",
+      "cases": 864,
+      "channels": 3,
+      "hsync_body_cycles": 240,
+      "all_90_aux_states": true,
+      "saturated_mix": true,
+      "spi_accesses": 0,
+      "seeded_starts": true,
+      "sync_edges_from_entry": [
+        []
+      ]
+    }
+  ],
+  "body_cycles": 240,
+  "samples_per_field": 262,
+  "sample_rate_hz": 15734.263736263736,
+  "all_90_aux_states": true,
+  "c_reference_sha256": "70b0ccbc720a4ccaf06c2b0fc7a011bec13f94c47c496ad8b9b2427b49575515",
+  "firmware_sha256": "5a2dda92fd0b383752e34d6bb9dc3aed7ce5bc847e5bf7f6167234412edeeb3c",
+  "checker_sha256": "b515ff2941abc3fc575999491f1152cd2621d8fbcf2877b91cee4b3f914c8344",
+  "hardware_tested": false,
+  "scope": "Cross-check actual AVR decode/mix paths against the portable C reference.\n\nReuse the retained ring/reset/EOF/wrap fixture matrix. All three video modes\nmust advance the same three decoders and emit the same reference sample with\nthe same 240-cycle body. Sync edges remain mode-specific. No IRQ/SPI stubs\nreplace the actual mixer instructions; full-emulator GPIO is a separate gate.\n"
+}

@@ -1,0 +1,3 @@
+#define SPECIAL_TABLE_special_damage 2880739UL
+#define SPECIAL_TABLE_special_variance 2880124UL
+#define SPECIAL_TABLE_special_combo_defense 2880604UL

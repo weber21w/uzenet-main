@@ -1,0 +1,29 @@
+{
+  "passed": true,
+  "peers": [
+    {
+      "fields": 7444,
+      "horizontal_pulses": 1883333,
+      "horizontal_period_clocks": 1820,
+      "horizontal_low_clocks": 136,
+      "vertical_period_clocks": 910,
+      "vertical_low_clocks": [
+        68,
+        774
+      ]
+    },
+    {
+      "fields": 7938,
+      "horizontal_pulses": 2008315,
+      "horizontal_period_clocks": 1820,
+      "horizontal_low_clocks": 136,
+      "vertical_period_clocks": 910,
+      "vertical_low_clocks": [
+        68,
+        774
+      ]
+    }
+  ],
+  "rom_sha256": "4f7b6e8e5f75ef72c823fed68db87a185b1e7989eb0a64858f8d10f5ec05c40e",
+  "hardware_tested": false
+}
