@@ -5,6 +5,7 @@ Items:
   ('ldi16', rd, value)            ('ldsym', rd, label, addend)
   ('br', cond, label)             ('call', label)
   ('extsym', sub, reg, label, addend)   EXT load/store at r0 + symbol address
+  ('extidx', sub, reg, label, addend, base)   the same, plus a register
 
 Short branches and calls reach -128..+127 words from the next instruction;
 out-of-range ones become BR16 / CALL16 (2 words, +-32K words).
@@ -23,7 +24,7 @@ def item_size(it, long_set, idx):
         return len(it[1])
     if k == 'jt':
         return len(it[1])
-    if k in ('ldi16', 'ldsym', 'extsym'):
+    if k in ('ldi16', 'ldsym', 'extsym', 'extidx'):
         return 2
     if k in ('br', 'call'):
         return 2 if idx in long_set else 1
@@ -108,6 +109,11 @@ def assemble(items, data_syms, max_words=32767):
             if not 0 <= v <= 32767:
                 raise CompileError('address of %r (%d) is not reachable from r0' % (it[3], v))
             words += [I.enc(I.CALL, it[1], it[2], 0), v]
+        elif k == 'extidx':
+            v = value(it[3], it[4])
+            if not -32768 <= v <= 32767:
+                raise CompileError('address of %r (%d) out of range' % (it[3], v))
+            words += [I.enc(I.CALL, it[1], it[2], it[5]), v & 0xFFFF]
         elif k == 'ldi16':
             v = it[2]
             assert -32768 <= v <= 32767, v
@@ -138,7 +144,7 @@ def assemble(items, data_syms, max_words=32767):
             tag = '  ; -> %s' % (it[2] if k == 'br' else it[1])
         elif k == 'ldsym':
             tag = '  ; &%s%s' % (it[2], '+%d' % it[3] if it[3] else '')
-        elif k == 'extsym':
+        elif k in ('extsym', 'extidx'):
             tag = '  ; %s%s' % (it[3], '+%d' % it[4] if it[4] else '')
         lines.append((start, len(words) - start, tag))
     return words, labels, lines

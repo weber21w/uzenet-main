@@ -16,13 +16,21 @@ Rather than hardcoding complete console or arcade emulators into the ESP8266 fir
 
 | Core Constant | ID | Architecture | Notes / Example Targets |
 |---|---:|---|---|
-| `COPROC_CPU_6502` | `1` | MOS 6502 (8-bit) | Atari 2600, NES, C64, Apple II, Vectrex/arcade |
+| `COPROC_CPU_6502` | `1` | MOS 6502 / HuC6280 (8-bit) | Atari 2600, NES, C64, Apple II, Vectrex/arcade; PC Engine (`COPROC_CPU_CFG_HUC6280` flag) |
 | `COPROC_CPU_Z80` (`COPROC_CPU_LR35902`) | `2` | Zilog Z80 / SM83 (8-bit) | Game Boy (`COPROC_CPU_CFG_SM83` flag), SMS, ColecoVision, MSX, UNOS Z80 shell |
 | `COPROC_CPU_68000` | `3` | Motorola 68000 (16/32-bit) | Classic arcade / 16-bit compute offload |
 | `COPROC_CPU_CP1610` | `4` | GI CP1610 (16-bit word-addressed) | Intellivision (pairs with `COPROC_FB_OP_STIC`) |
 | `COPROC_CPU_6809` | `5` | Motorola 6809 (8/16-bit) | Vectrex, CoCo, Dragon, classic Williams/Konami arcade |
 
-Flags in `CPU_CONFIG`: `COPROC_CPU_CFG_RESET` (bit `0`, reset registers/PC/SP), `COPROC_CPU_CFG_SM83` (bit `1`, enables Game Boy SM83 opcodes & flags on the Z80 core).
+Flags in `CPU_CONFIG`: `COPROC_CPU_CFG_RESET` (bit `0`, reset registers/PC/SP), `COPROC_CPU_CFG_SM83` (bit `1`, enables Game Boy SM83 opcodes & flags on the Z80 core), `COPROC_CPU_CFG_HUC6280` (bit `2`, the PC Engine's instructions on the 6502 core; 2 MB build, feature level 1).
+
+### HuC6280 mode
+
+- Give `entry_pc` yourself: the reset vector is not read. The zero page and stack are at `$2000` and `$2100`.
+- **Banks belong to the I/O hook program** (`CPU_IO_HOOK` in VM mode). `TAM` calls it with `op = 5`, `addr` = the page mask and `val` = A; `TMA` calls it with `op = 6` and takes `val` back. The program maps pages with `CPU_MEM_MAP`.
+- `ST0`, `ST1`, `ST2` are writes to addresses `0`, `2` and `3`, so the hook range must include them for a VDC.
+- Interrupts, through the hook's `ctl_flags`: bit `0` is IRQ1 (`$FFF8`), bit `4` the timer (`$FFFA`). Set the flags on every call; bit `4` is not handed back. `BRK` goes through `$FFF6`, NMI through `$FFFC`.
+- **Waiting loops are skipped.** A loop shorter than 16 bytes that only reads and comes round with the same registers jumps ahead to `next_event_cyc`, or to the end of the budget. The hook program must therefore announce its next event. A loop that waits for one particular value of a running counter can miss it.
 
 ---
 

@@ -8,7 +8,7 @@ The Coprocessor includes a fast, sandboxed **32-bit register / 16-bit instructio
 
 | Opcode | Command | Reply | Description |
 |---:|---|---|---|
-| `0x30` | `VM_CONFIG` | `ACK` | Bind `code_slot` (`COPROC_BUF_VM_CODE`), `data_slot` (`COPROC_BUF_VM_DATA`), `entry_pc`, and `stack_top` |
+| `0x30` | `VM_CONFIG` | `ACK` | Bind `code_slot` (`COPROC_BUF_VM_CODE`), `data_slot` (`COPROC_BUF_VM_DATA`), `entry_pc`, and `stack_top`. Two more bytes (`coproc_vm_config_tail_t`) set the step budget of the audio tick, 8192 if absent or 0; older firmware ignores them |
 | `0x31` | `VM_STEP` | `VM_RESULT (0xB0)` | Copy `in_bytes` into `data_slot[in_offset]`, execute up to `fuel_limit` (`0..65535`) instructions (optionally resetting PC), and return `status`, `pc`, `steps`, + `out_bytes` from `data_slot[out_offset]` |
 | `0x32` | `VM_FIBER_CTL` | `ACK` | Spawn, pause, resume, or kill independent cooperative fibers sharing the same code/data arena |
 | `0x33` | `VM_FIBER_STEP` | `VM_RESULT (0xB0)` | Round-robin step active fibers with a fuel budget |

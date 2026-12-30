@@ -28,7 +28,7 @@ DATA_LIMIT = 32768     # data addresses must fit a positive 16-bit immediate
 
 
 def compile_files(files, include_dirs=(), defines=None, entries=('main',), stack=1024,
-                  data_size=None, runtime=True):
+                  data_size=None, runtime=True, optimize=None):
     prog = Program()
     defs = {'__VMCC__': '1'}
     defs.update(defines or {})
@@ -40,7 +40,9 @@ def compile_files(files, include_dirs=(), defines=None, entries=('main',), stack
         toks = pp.run_file(path)
         Parser(toks, prog, tu, weak=(runtime and tu == len(srcs) - 1)).parse()
 
-    cg = CodeGen()
+    if optimize is None:
+        optimize = not os.environ.get('VMCC_O0')
+    cg = CodeGen(optimize)
     code = {}
     for label, f in prog.funcs.items():
         if f.body is not None:

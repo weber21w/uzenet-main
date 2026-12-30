@@ -445,6 +445,7 @@ if args.coproc:
         '#define MBEDTLS_AES_FEWER_TABLES\n'
         '#define MBEDTLS_SHA256_SMALLER\n'
         '#define MBEDTLS_SHA512_SMALLER\n'
+        '#define MBEDTLS_X509_REMOVE_INFO\n'
         '#undef MBEDTLS_ECP_WINDOW_SIZE\n'
         '#define MBEDTLS_ECP_WINDOW_SIZE 2\n'
         '#undef MBEDTLS_MPI_WINDOW_SIZE\n'

@@ -51,7 +51,12 @@ void IRAM_ATTR __wrap_panicHandler(void *frame,int wdt){
 
 void __real_esp_restart(void);
 void __wrap_esp_restart(void){
-    un_crash_save(3u,un_restoring,(uint32_t)(uintptr_t)__builtin_return_address(0),0u);
+#ifdef UN_BARE
+    uint32_t kind=un_bare?5u:3u;
+#else
+    uint32_t kind=3u;
+#endif
+    un_crash_save(kind,un_restoring,(uint32_t)(uintptr_t)__builtin_return_address(0),0u);
     __real_esp_restart();
 }
 
@@ -61,5 +66,29 @@ static void un_restore_baud(void){
     un_crash_save(3u,0u,un_crash[1],0u);
     (void)uart_set_baudrate(esp_at_uart_port,115200u);
 }
+
+#ifdef UN_BARE
+/* Kind 4 asks the next start for the no-Wi-Fi mode (__wrap_app_main). */
+static void un_restart_bare(void){
+    un_crash_save(4u,0u,0u,0u);
+    __real_esp_restart();
+}
+static bool un_crash_take_bare(void){
+    if(!un_crash_valid() || ((un_crash[0]>>16)&15u)!=4u)return false;
+    un_crash[0]=0u; /* once: any other restart is a normal one */
+    /* Not ==ESP_RST_SW: esp_restart jumps to the boot ROM, so after a start by
+     * the reset pin the hardware still says external reset. */
+    return esp_reset_reason()!=ESP_RST_POWERON;
+}
+/* Kind 5 is a restart out of that mode. The start after it leaves a stock saved
+ * link (AT+SAVETRANSLINK) down, as BL6 does before it starts a program: in
+ * passthrough the UART would never see the program's next PING. Asked once;
+ * the record becomes an ordinary restart, so a later reset starts the link. */
+static bool un_crash_take_return(void){
+    if(!un_crash_valid() || ((un_crash[0]>>16)&15u)!=5u)return false;
+    un_crash_save(3u,0u,un_crash[1],un_crash[2]);
+    return esp_reset_reason()!=ESP_RST_POWERON;
+}
+#endif
 
 /* Crash record queries/clears are served via binary COPROC_CMD_SYS_CTL (un_sys_ctl.inc). */

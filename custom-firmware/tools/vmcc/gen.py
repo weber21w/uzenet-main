@@ -16,6 +16,7 @@ return address. The callee saves r12 and the register variables it uses.
 from lex import CompileError
 from front import LVar, GVar, Func, T_INT, T_UINT, T_SHORT, T_CHAR, is_int
 import isa as I
+from opt import optimize
 
 TEMPS = (1, 2, 3, 4, 5, 6, 7)
 RVARS = (8, 9, 10, 11)
@@ -1115,8 +1116,9 @@ class _Reg:
 
 
 class CodeGen:
-    def __init__(self):
+    def __init__(self, opt=True):
         self.n = 0
+        self.opt = opt
 
     def label(self, hint):
         self.n += 1
@@ -1125,4 +1127,6 @@ class CodeGen:
     def func(self, f):
         fg = FuncGen(self, f)
         items = fg.run()
+        if self.opt:
+            items = optimize(items)
         return items, fg.refs

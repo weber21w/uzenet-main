@@ -157,6 +157,11 @@ sending `COPROC_CMD_FB_DRAW` to a `coproc_ctx_t`). `vmrun --fb WxH --fb-out
 FILE` configures an 8bpp framebuffer and saves it afterwards.
 `client-programs/Marquee/` uses this for a whole 2.5D renderer.
 
+`opt.py` then goes over each function: it computes results where they are wanted,
+reuses constants and loaded values, and drops needless compares, jumps and dead
+code. Programs get 7-9 % smaller and take 6-16 % fewer steps. `VMCC_O0=1` in the
+environment leaves it out. `tests/run_tests.py` checks both.
+
 Performance note: only 4 locals per function live in registers (r8–r11);
 the rest are loaded and stored around every use. Hot loops with many live
 values pay for this; a register allocator would be the next big gain.

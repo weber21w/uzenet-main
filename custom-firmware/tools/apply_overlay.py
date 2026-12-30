@@ -197,6 +197,10 @@ anchor='INCLUDE_DIRS ${includes}' if c3 else 'INCLUDE_DIRS "include"'
 assert coriginal.count(anchor)==1
 cchanged=coriginal.replace(anchor,anchor+' "un"')+'\nif(CONFIG_UN_ENABLE)\nset_source_files_properties(un/un_wire.c PROPERTIES COMPILE_DEFINITIONS UN_WIRE_DIAGNOSTICS=1)\nendif()\n'
 if not c3:
+    # Fewer registers spilled in loops: about 1 KiB smaller, and faster
+    cchanged+='set_source_files_properties(un/uzenet_coproc.c PROPERTIES COMPILE_OPTIONS "-fira-loop-pressure;-mtext-section-literals")\n'
+    cchanged+='set_source_files_properties(un/uzenet_coproc_cpu.c PROPERTIES COMPILE_OPTIONS -mtext-section-literals)\n'
+    cchanged+='if(CONFIG_ESPTOOLPY_FLASHSIZE_1MB)\nset_source_files_properties(un/uzenet_coproc.c PROPERTIES COMPILE_OPTIONS "-fira-loop-pressure;-fno-tree-loop-im;-mtext-section-literals")\nendif()\n'
     cchanged=cchanged.replace('idf_component_register(SRCS ${srcs}',
         'if(CONFIG_UN_SMALL_ALLOC)\nlist(APPEND srcs un/un_small_alloc.cpp)\nendif()\nif(CONFIG_UN_UART0_FAST)\nlist(APPEND srcs un/un_uart0_fast.S)\nendif()\n\nidf_component_register(SRCS ${srcs}')
     cchanged+='\nif(CONFIG_UN_SMALL_ALLOC)\ntarget_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,-u,un_small_alloc")\nendif()\n'
@@ -230,7 +234,7 @@ if not c3:
     # un_crash.inc (ESP8266 only): the SDK panic handler and esp_restart.
     # un_saved_link.inc (ESP8266 only): preserve uzenet/link across AT+RESTORE.
     cchanged+='if(CONFIG_IDF_TARGET_ESP8266)\n'
-    for name in ('panicHandler','esp_restart','at_nvm_restore'):
+    for name in ('panicHandler','esp_restart','at_nvm_restore','app_main'):
         cchanged+='target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap='+name+'" "-Wl,-u,__wrap_'+name+'")\n'
     cchanged+='endif()\nendif()\n'
     cchanged+='if(CONFIG_UN_BEACON_TRACE)\n'
@@ -373,6 +377,16 @@ again:''')
     from stream_overlay import patch_heap,patch_uart
     startup_patch(sdk,'components/heap/src/esp_heap_caps.c',
                   'esp-idf/components/heap/src/esp_heap_caps.c',patch_heap)
+    # The flash cache is direct-mapped (16 KB): the coprocessor's inner loops go
+    # first in flash, in an order in which those that run together do not share
+    # cache lines. Names without a match do nothing.
+    def order_text(text):
+        names=[l for l in (ROOT/'firmware/un_text_order.txt').read_text().split('\n') if l and l[0]!='#']
+        anchor='    mapping[flash_text]\n'
+        assert text.count(anchor)==1
+        return text.replace(anchor,''.join('    *(.literal.%s .text.%s)\n'%(n,n) for n in names)+'\n'+anchor)
+    startup_patch(sdk,'components/esp8266/ld/esp8266.project.ld.in',
+                  'esp-idf/components/esp8266/ld/esp8266.project.ld.in',order_text)
     startup_patch(sdk,'components/esp8266/driver/uart.c',
                   'esp-idf/components/esp8266/driver/uart.c',patch_uart)
     from rx_path_overlay import patch_adapter,patch_tcp_input,patch_socket_rx,patch_wlan
@@ -549,6 +563,27 @@ int mbedtls_ssl_handshake_step(mbedtls_ssl_context *ssl)
     assert subprocess.check_output(['git','-C',str(mbed),'rev-parse','HEAD'],text=True).strip()==expected
     startup_patch(mbed,'library/ssl_tls.c','esp-idf/components/mbedtls/mbedtls_v3/mbedtls/library/ssl_tls.c',patch_mbedtls_tls)
     def patch_sdk_mbedtls(source):
+        vanchor='''    int flags;
+    char buf[100];
+    if ((flags = mbedtls_ssl_get_verify_result(&tls->ssl)) != 0) {
+        ESP_LOGI(TAG, "Failed to verify peer certificate!");
+        ESP_INT_EVENT_TRACKER_CAPTURE(tls->error_handle, ERR_TYPE_MBEDTLS_CERT_FLAGS, flags);
+        bzero(buf, sizeof(buf));
+        mbedtls_x509_crt_verify_info(buf, sizeof(buf), "  ! ", flags);
+        ESP_LOGI(TAG, "verification info: %s", buf);'''
+        assert source.count(vanchor)==1
+        source=source.replace(vanchor,'''    int flags;
+#ifndef MBEDTLS_X509_REMOVE_INFO
+    char buf[100];
+#endif
+    if ((flags = mbedtls_ssl_get_verify_result(&tls->ssl)) != 0) {
+        ESP_LOGI(TAG, "Failed to verify peer certificate!");
+        ESP_INT_EVENT_TRACKER_CAPTURE(tls->error_handle, ERR_TYPE_MBEDTLS_CERT_FLAGS, flags);
+#ifndef MBEDTLS_X509_REMOVE_INFO
+        bzero(buf, sizeof(buf));
+        mbedtls_x509_crt_verify_info(buf, sizeof(buf), "  ! ", flags);
+        ESP_LOGI(TAG, "verification info: %s", buf);
+#endif''',1)
         anchor='    ret = mbedtls_ssl_handshake(&tls->ssl);'
         assert source.count(anchor)==1
         return patch_mbedtls_delete(patch_mbedtls(source.replace(anchor,'''#ifdef CONFIG_UN_STARTUP_TRACE
@@ -635,6 +670,16 @@ if not c3:
         assert source.count(a)==1
         return source.replace(a,a+'\nstatic inline void esp_wpa3_free_sae_data(void) {}')
     startup_patch(sdk,'components/wpa_supplicant/src/esp_supplicant/esp_wpa3_i.h','esp-idf/components/wpa_supplicant/src/esp_supplicant/esp_wpa3_i.h',patch_wpa3_hdr)
+    def patch_wpa_x509_info(source):
+        a='\tchar dump_buffer[1024];\n\n\tmbedtls_x509_crt_verify_info(dump_buffer, 1024, "  ! ", flags );\n\twpa_printf(MSG_ERROR, "%s", dump_buffer);'
+        assert source.count(a)==1
+        return source.replace(a,'#ifndef MBEDTLS_X509_REMOVE_INFO\n'+a+'\n#else\n\t(void)flags;\n#endif',1)
+    startup_patch(sdk,'components/wpa_supplicant/src/crypto/crypto_mbedtls-rsa.c','esp-idf/components/wpa_supplicant/src/crypto/crypto_mbedtls-rsa.c',patch_wpa_x509_info)
+    def patch_openssl_x509_info(source):
+        a='    ret = mbedtls_x509_crt_info(buf, X509_INFO_STRING_LENGTH - 1, "", x509_crt);'
+        assert source.count(a)==1
+        return source.replace(a,'#ifndef MBEDTLS_X509_REMOVE_INFO\n'+a+'\n#else\n    ret = -1;\n#endif',1)
+    startup_patch(sdk,'components/openssl/platform/ssl_pm.c','esp-idf/components/openssl/platform/ssl_pm.c',patch_openssl_x509_info)
 write_changed(target,normalize(changed));write_changed(kpath,normalize(kchanged));write_changed(cpath,normalize(cchanged))
 for source,destination in copies.items():
     path=tree/destination;path.parent.mkdir(parents=True,exist_ok=True)

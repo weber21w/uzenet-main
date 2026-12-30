@@ -991,7 +991,7 @@ static bool un_at_wait(int32_t timeout) {
 }
 static bool un_uart_notify(int32_t n,uint32_t timeout) {
 #ifdef CONFIG_UN_COPROC
-    if(ucp_active){xTaskNotifyGive(un_task_handle);return true;}
+    if(ucp_active || un_bare){if(un_task_handle)xTaskNotifyGive(un_task_handle);return true;}
 #endif
 #ifdef CONFIG_UN_BOOT6_HOST
     if(un_ready && un_task_handle && (un_boot6_owned() || un_boot6_eligible())){
@@ -1374,6 +1374,15 @@ static void un_service(void) {
             UN_RT_STAGE(UN_RT_WORKER,0);
         }
 }
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST) && !defined(UN_NET_HOST_TEST)
+/* The Wi-Fi hardware's counter; it need not run in the no-Wi-Fi mode. */
+static uint32_t un_brk_us(void) {
+#ifdef UN_BARE
+    if (un_bare) return (uint32_t)esp_timer_get_time();
+#endif
+    return REG_READ(WDEV_COUNT_REG);
+}
+#endif
 static void un_check_uart_break(void) {
 #if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST) && !defined(UN_NET_HOST_TEST)
     if (!un_ready || !un_rx_lock || !un_tx_lock) return;
@@ -1383,13 +1392,13 @@ static void un_check_uart_break(void) {
      * >= 1,200 us (monotonic 1 MHz WDEV_COUNT_REG), then release HIGH within
      * 50 ms so a grounded wire cannot hang us and a 1-byte glitch NEVER kills
      * an active BL6 or 3.58M UNOS session! */
-    uint32_t t0 = REG_READ(WDEV_COUNT_REG);
+    uint32_t t0 = un_brk_us();
     uint32_t low_us = 0u;
     for (;;) {
         if (READ_PERI_REG(UART_STATUS(esp_at_uart_port)) & UART_RXD) {
             break;
         }
-        low_us = (uint32_t)(REG_READ(WDEV_COUNT_REG) - t0);
+        low_us = un_brk_us() - t0;
         if (low_us >= 65000u) {
             WRITE_PERI_REG(UART_INT_CLR(esp_at_uart_port), UART_BRK_DET_INT_CLR);
             return;
@@ -1436,8 +1445,34 @@ static void un_check_uart_break(void) {
     xSemaphoreGive(un_rx_lock);
 #endif
 }
+#ifdef UN_BARE
+static void un_bare_worker(void) {
+    TickType_t last=xTaskGetTickCount();
+    for(;;) {
+        un_check_uart_break();
+        if(ucp_tick())last=xTaskGetTickCount();
+        else {
+            uint8_t b;
+            xSemaphoreTake(un_rx_lock,portMAX_DELAY);
+            xSemaphoreTake(un_tx_lock,portMAX_DELAY);
+            while(!ucp_active && at_port_get_data_length()>0 && at_port_read_data(&b,1)==1) {
+                if(b==0x1Bu && !ucp_probe_pos)esp_restart(); /* BL6 */
+                ucp_probe_byte(b);
+            }
+            ucp_pass_pos=ucp_pass_len=0u;
+            xSemaphoreGive(un_tx_lock);
+            xSemaphoreGive(un_rx_lock);
+            if(xTaskGetTickCount()-last>pdMS_TO_TICKS(2500))esp_restart();
+        }
+        ulTaskNotifyTake(pdTRUE,1);
+    }
+}
+#endif
 static void un_worker(void *unused) {
     (void)unused;
+#ifdef UN_BARE
+    if(un_bare)un_bare_worker();
+#endif
     for(;;) {
         un_check_uart_break();
 #ifdef CONFIG_UN_BOOT6_HOST
@@ -1576,6 +1611,22 @@ static void un_platform_init(void) {
     if(xTaskCreate(un_worker,"uzenet",UN_WORKER_STACK,NULL,5,&un_task_handle)!=pdPASS)
         un_task_handle=NULL;
 }
+#ifdef UN_BARE
+void __real_app_main(void);
+void __wrap_app_main(void) {
+    if(!un_crash_take_bare()){__real_app_main();return;}
+    un_bare=true;
+    nvs_flash_init(); /* the UART's settings */
+    at_uart_init();
+    (void)uart_set_baudrate(esp_at_uart_port,9600u);
+    un_platform_init();
+    un_ready=un_task_handle!=NULL;
+    if(!un_ready)esp_restart();
+}
+#elif defined(CONFIG_IDF_TARGET_ESP8266) && defined(CONFIG_UN_DEFERRED_LINK) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
+void __real_app_main(void);
+void __wrap_app_main(void) { __real_app_main(); }
+#endif
 /* Read-only installer identity. This does not enter the binary UART mode. */
 static uint8_t un_query_firmware(uint8_t *cmd_name) {
 #ifdef CONFIG_IDF_TARGET_ESP32C3
