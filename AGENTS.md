@@ -28,3 +28,11 @@
   `{{resolve:secretsmanager:secret-id:SecretString:json-key}}` with
   `asm-exec` so the secret resolves at runtime without entering context.
 <!-- END AWS Agent Toolkit rules -->
+
+# UzeNet Firmware & Emulator Architecture Rules
+
+## C Reference + Optimized Hardware Assembly
+
+- **Always keep a portable C reference implementation** for the emulator (`cuzebox-ex`) and host unit tests / sanitizers.
+- **Convert actual hardware firmware routines** (ESP8266 Xtensa LX106 and ATmega644 AVR) to **optimized assembly** where it improves speed or flash/RAM footprint, keeping the assembly bit-exact with and verified against the C reference.
+- Whenever protocol, DSP/APU, CPU core, or driver behavior changes, update the C reference and host tests first, then update and cross-verify the optimized hardware assembly.

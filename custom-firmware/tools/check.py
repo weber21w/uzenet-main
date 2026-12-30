@@ -133,6 +133,9 @@ print(run(OUT/'test_coproc_mesh').strip())
 run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/uzenet_coproc.c','src/uzenet_coproc_cpu.c',
     'tests/test_coproc_run4.c','-o',OUT/'test_coproc_run4')
 print(run(OUT/'test_coproc_run4').strip())
+run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/uzenet_coproc.c','src/uzenet_coproc_cpu.c',
+    'tests/test_coproc_ext.c','-lm','-o',OUT/'test_coproc_ext')
+print(run(OUT/'test_coproc_ext').strip())
 print('vmcc: ' + run(sys.executable, ROOT/'tools/vmcc/tests/run_tests.py').strip().splitlines()[-1])
 run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/uzenet_coproc.c','src/uzenet_coproc_cpu.c',
     'tests/test_coproc_client.c','-o',OUT/'test_coproc_client')

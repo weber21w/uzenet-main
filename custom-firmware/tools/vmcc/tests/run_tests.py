@@ -2,7 +2,7 @@
 """Differential tests for vmcc.
 
 Each tests/t_*.c is built twice: natively with the host C compiler, and with
-vmcc, run on the firmware's own VM (uzenet_coproc.c) through tools/vmcc/vmrun.c.
+vmcc (without and with opt.py), run on the firmware's own VM (uzenet_coproc.c) through tools/vmcc/vmrun.c.
 Both write results into out[]; the two lists must be identical.
 
 usage: run_tests.py [-k NAME] [--keep DIR]
@@ -105,7 +105,7 @@ def main():
         t = os.path.basename(t)
         try:
             want = host_result(src, work, cc)
-            for label, opts in (('', {}),):
+            for label, opts in ((' -O0', {'optimize': False}), ('', {'optimize': True})):
                 got, steps, code = vm_result(src, work, vmrun, opts)
                 if got != want:
                     fails += 1

@@ -128,8 +128,15 @@ static void un_link_init(void){
 
 /* Boot (app_main -> esp_at_module_init -> at_nvm_init):
  * Stock AT+SAVETRANSLINK belongs to user/non-UzeNet programs and always runs
- * as on stock ESP-AT. The UzeNet link never starts at power-on. */
+ * as on stock ESP-AT, except once after a no-Wi-Fi session (un_crash.inc).
+ * The UzeNet link never starts at power-on. */
+#ifdef UN_BARE
+static bool un_crash_take_return(void); /* un_crash.inc */
+#endif
 void __wrap_at_trans_client_init(uint8_t *record){
+#ifdef UN_BARE
+    if(un_crash_take_return())return;
+#endif
     __real_at_trans_client_init(record);
 }
 TimerHandle_t __wrap_xTimerCreate(const char *const name,const TickType_t period,

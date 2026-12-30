@@ -24,6 +24,7 @@
 #include "esp_wifi.h"
 #if !defined(CONFIG_ESPTOOLPY_FLASHSIZE_1MB)
 #include "esp_spi_flash.h"
+#include "esp8266/rom_functions.h" /* g_rom_flashchip */
 extern uint32_t spi_flash_get_id(void);
 #define UN_COPROC_FLASH_CACHE_ESP8266 1
 #endif
@@ -921,6 +922,33 @@ static int ucp_set_baud(void *user, uint32_t baud) {
     return 0;
 }
 
+/* The no-Wi-Fi mode: started by COPROC_OPEN_FLAG_OFFLINE_RESTART, without Wi-Fi,
+ * TCP/IP and the AT core. */
+#if defined(CONFIG_IDF_TARGET_ESP8266) && defined(CONFIG_UN_DEFERRED_LINK) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
+#define UN_BARE 1
+static bool un_bare;
+static void un_restart_bare(void);
+#else
+#define un_bare false
+#endif
+
+/* malloc() may return the instruction RAM left over (it is searched first), where
+ * the CPU traps on every 8- and 16-bit access, about 170 cycles each: that made the
+ * sound mixer, the VM and the CPU cores 6 to 25 times slower. So what they work on
+ * comes from byte-addressable RAM while there is enough, 8 KB being left to Wi-Fi. */
+static void *ucp_alloc(void *user, size_t n) {
+#ifdef CONFIG_IDF_TARGET_ESP8266
+    if (heap_caps_get_free_size(MALLOC_CAP_8BIT) >= n + (ucp_stopped_wifi || un_bare ? 1024u : 8192u)) {
+        void *p = heap_caps_malloc(n, MALLOC_CAP_8BIT);
+        if (p) return p;
+    }
+#endif
+    (void)user;
+    return malloc(n);
+}
+
+static void *ucp_alloc32(void *user, size_t n) { (void)user; return malloc(n); }
+
 #ifdef UN_COPROC_FLASH_CACHE_ESP8266
 /* Reusable upper-flash asset cache on 4 MiB+ ESP8266 modules.
  * Strictly isolated to [0x200000, eff_chip_size - 0x10000):
@@ -933,12 +961,17 @@ static int ucp_set_baud(void *user, uint32_t baud) {
 
 extern uint32_t spi_flash_get_id(void);
 
+/* The SDK starts chip_size at CONFIG_SPI_FLASH_SIZE (2 MiB here, whatever is
+ * fitted) and refuses erases and writes above it, so raise it to the size the
+ * chip's JEDEC ID reports. Never lowered; an unknown ID keeps the build value. */
+
 static uint32_t ucp_flash_region_bytes(void) {
-    size_t cfg_sz = spi_flash_get_chip_size();
-    uint32_t id = spi_flash_get_id();
-    uint8_t cap = (uint8_t)((id >> 16) & 0xFFu);
-    uint32_t phys_sz = (cap >= 0x14u && cap <= 0x18u) ? (1u << cap) : (uint32_t)cfg_sz;
-    uint32_t eff_sz = ((uint32_t)cfg_sz < phys_sz) ? (uint32_t)cfg_sz : phys_sz;
+    uint8_t cap = (uint8_t)(spi_flash_get_id() >> 16);
+    uint32_t eff_sz = g_rom_flashchip.chip_size;
+    if (cap >= 0x14u && cap <= 0x18u) {
+        eff_sz = 1u << cap;
+        if (eff_sz > g_rom_flashchip.chip_size) g_rom_flashchip.chip_size = eff_sz;
+    }
     if (eff_sz < UCP_FLASH_BASE_ADDR + UCP_FLASH_TOP_MARGIN + UCP_FLASH_SECTOR_SZ * 3u)
         return 0u;
     return (eff_sz - UCP_FLASH_BASE_ADDR - UCP_FLASH_TOP_MARGIN) & ~(UCP_FLASH_SECTOR_SZ - 1u);
@@ -1279,11 +1312,11 @@ static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, uint8_t mem_mode)
 #ifdef CONFIG_IDF_TARGET_ESP8266
     /* mem_mode == 2: offline max-DRAM mode — stop Wi-Fi radio to halt libpp/libphy
      * interrupt lockouts and free STA/AP/supplicant dynamic buffers for larger arena. */
-    if (mem_mode == 2u && !ucp_stopped_wifi && !un_session.active) {
+    if (mem_mode == 2u && !ucp_stopped_wifi && !un_bare && !un_session.active) {
         if (esp_wifi_stop() == ESP_OK) ucp_stopped_wifi = true;
     }
 #endif
-    coproc_ctx_t *ctx = (coproc_ctx_t *)calloc(1, sizeof(*ctx));
+    coproc_ctx_t *ctx = (coproc_ctx_t *)ucp_alloc(NULL, sizeof(*ctx)); /* coproc_ctx_init clears it */
     coproc_rx_t  *rx  = (coproc_rx_t *)calloc(1, sizeof(*rx));
     uint8_t *arena = NULL;
     uint8_t owns_arena = 1;
@@ -1297,15 +1330,15 @@ static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, uint8_t mem_mode)
     } else
 #endif
     {
-        uint32_t max_arena = ucp_stopped_wifi ? 49152u : 32768u;
+        uint32_t max_arena = (ucp_stopped_wifi || un_bare) ? 49152u : 32768u;
         if (arena_bytes < 1024u) arena_bytes = 1024u;
         if (arena_bytes > max_arena) arena_bytes = max_arena;
-        arena = (uint8_t *)malloc(arena_bytes);
-        if (!arena && ucp_stopped_wifi) {
+        arena = (uint8_t *)ucp_alloc(NULL, arena_bytes);
+        if (!arena && (ucp_stopped_wifi || un_bare)) {
             static const uint32_t ladder[] = { 32768u, 24576u, 16384u, 8192u };
             for (size_t i = 0; i < sizeof(ladder) / sizeof(ladder[0]); i++) {
                 if (ladder[i] < arena_bytes) {
-                    arena = (uint8_t *)malloc(ladder[i]);
+                    arena = (uint8_t *)ucp_alloc(NULL, ladder[i]);
                     if (arena) { arena_bytes = ladder[i]; break; }
                 }
             }
@@ -1337,7 +1370,7 @@ static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, uint8_t mem_mode)
         ucp_turbo_active = true;
     }
 #ifdef CONFIG_UN_RELAY
-    if (!ucp_ps_active && un_power_begin()) {
+    if (!ucp_ps_active && !un_bare && un_power_begin()) {
         ucp_ps_active = true;
     }
 #endif
@@ -1345,6 +1378,8 @@ static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, uint8_t mem_mode)
     coproc_platform_t plat;
     memset(&plat, 0, sizeof(plat));
     plat.trng_fn = ucp_trng;
+    plat.alloc_fn = ucp_alloc;
+    plat.alloc32_fn = ucp_alloc32;
     plat.set_baud_fn = ucp_set_baud;
     plat.us_fn = ucp_us;
     plat.perf_fn = ucp_perf;
@@ -1353,14 +1388,14 @@ static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, uint8_t mem_mode)
         plat.flash_info_fn = ucp_flash_info;
         plat.flash_read_fn = ucp_flash_read;
         plat.flash_write_fn = ucp_flash_write;
-        plat.net_fetch_fn = ucp_net_fetch;
+        if (!un_bare) plat.net_fetch_fn = ucp_net_fetch;
     }
 #endif
 #ifdef CONFIG_UN_MUX
-    plat.umx_io_fn = ucp_umx_io;
+    if (!un_bare) plat.umx_io_fn = ucp_umx_io;
 #endif
 #ifdef CONFIG_UN_VOICE
-    plat.voice_io_fn = ucp_voice_io;
+    if (!un_bare) plat.voice_io_fn = ucp_voice_io;
 #endif
     plat.clock_io_fn = ucp_clock_io;
     plat.fw_info_fn = ucp_fw_info;
@@ -1369,7 +1404,7 @@ static bool ucp_ensure_ctx(uint32_t arena_bytes, uint8_t mode, uint8_t mem_mode)
 #endif
     plat.diag_page_fn = ucp_diag_page;
     plat.sys_ctl_fn = ucp_sys_ctl;
-    plat.vm_net_fn = ucp_vm_net;
+    if (!un_bare) plat.vm_net_fn = ucp_vm_net;
 #ifdef CONFIG_IDF_TARGET_ESP8266
     plat.cpu_mhz = (uint16_t)(esp_clk_cpu_freq() / 1000000);
 #elif defined(CONFIG_ESP8266_DEFAULT_CPU_FREQ_MHZ)
@@ -1544,7 +1579,7 @@ static bool ucp_tick(void) {
     if (!still_active) {
         ucp_run_post_exit_action();
         int32_t pending = at_port_get_data_length();
-        if (pending > 0) esp_at_port_recv_data_notify(pending, portMAX_DELAY);
+        if (pending > 0 && !un_bare) esp_at_port_recv_data_notify(pending, portMAX_DELAY);
     }
     return still_active;
 }
@@ -1629,6 +1664,11 @@ static void ucp_try_binary_open_locked(const uint8_t *frame) {
     bool auto_borrow = (oflags & COPROC_OPEN_FLAG_AUTO_BORROW) != 0u;
     bool short_ack   = (oflags & COPROC_OPEN_FLAG_SHORT_ACK) != 0u;
     uint8_t mem_req  = offline_max ? 2u : (borrow_net ? 1u : 0u);
+#ifdef UN_BARE
+    bool bare = offline_max && (oflags & COPROC_OPEN_FLAG_OFFLINE_RESTART) != 0u;
+    if (bare && !un_bare) un_restart_bare();
+    if (!bare && un_bare) esp_restart();
+#endif
     bool ok = false;
 
     if (oflags & COPROC_OPEN_FLAG_ARENA_RANGE) {

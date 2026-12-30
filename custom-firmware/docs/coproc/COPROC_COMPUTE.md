@@ -64,7 +64,25 @@ Ideal for lockstep netplay desync detection (hash your game state in 1 packet) a
 |---:|---|---|---|
 | `0x0E` | `DECOMPRESS` | **LZ4** raw block | Arena `dst_slot`, or `0xFF` → `COPROC_RSP_DATA_BLOB (0x8B)` |
 | `0x17` | `INFLATE` | **Deflate / zlib** | Arena `dst_slot`, or `0xFF` → `COPROC_RSP_DATA_BLOB (0x8B)` |
+| `0x5B` | `INFLATE_STREAM` | **Deflate / zlib / gzip**, any length, a packet at a time | The replies (`COPROC_RSP_INFLATE 0x97`), or an arena slot |
 | `0x1B` | `RLE_DECODE` | **PackBits** byte-RLE | Arena `dst_slot`, `0xFF` → `DATA_BLOB`, or `0xFE` → directly into Framebuffer |
 
 > [!TIP]
 > Combining `COPROC_CMD_FLASH_SLOT` + `DECOMPRESS` lets a 60 KiB AVR ROM unpack compressed level packs, audio banks, or tile sheets at ESP8266 speed without linking any decompressor into AVR flash.
+
+#### Streaming inflate (`0x5B`)
+
+`BEGIN` once, then `FEED` compressed bytes. Each reply says how many it `consumed` and how much output there is `total_out`:
+
+- `NEED`: send the next piece.
+- `MORE`: the output is full. `FEED` again from the first byte not consumed.
+- `DONE`: finished, with the length and checksum checked (`FLAG_CHECKED`).
+- `0x80` and up: an error, and the stream is over.
+
+| Sink | Where the output goes | Arena |
+|---|---|---|
+| `HOST` | Into the replies, ready to use | A window slot of `2^window_bits`, 32 KiB for any file |
+| `SLOT` | Into an arena slot, which is also the window | The output's size |
+| `OPS` | Into the replies, as literals and "copy n bytes from d back" | None: the host applies the copies to what it already holds, for example in SPI RAM. It must check the checksum itself. |
+
+The decoder takes about 1.7 KiB of heap until `END`. It needs feature level 1; older firmware and the 1 MiB build answer `COPROC_ERR_BAD_OPCODE` to `BEGIN`. `INFLATE (0x17)` uses the same decoder on every build.
