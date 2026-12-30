@@ -35,7 +35,7 @@ typedef int            int32_t;
 #define APU_SRC_TRI       2
 #define APU_SRC_LFSR      3
 #define APU_GATE_ON       1
-#define APU_P_DUTY        0
+#define APU_P_DUTY        1   /* COPROC_APU_P_DUTY_SHAPE (0 is SRC_MODE) */
 #define APU_P_LFSR_WIDTH  6
 #define APU_P_LFSR_TAP_LO 7
 #define APU_P_LFSR_TAP_HI 8
@@ -434,10 +434,12 @@ static void render_nes_strip(int32_t strip) {
         if ((cur_spr_mask | prev_spr_mask) & (1u << strip)) h ^= (uint16_t)(0x5A5Au ^ host_status[0]);
     }
     if (!force_all && strip_hash[strip] == h) return;
-    strip_hash[strip] = h;
 
-    if (!(ppu_mask & 0x18)) { fb_rect(y0, NES_STRIP_LINES, 0); return; }
+    /* Store the hash only once the strip is drawn: a fuel-aborted strip keeps its old
+     * hash and is redrawn next frame instead of staying stale. */
+    if (!(ppu_mask & 0x18)) { fb_rect(y0, NES_STRIP_LINES, 0); strip_hash[strip] = h; return; }
     for (y = y0; y < y0 + 8; y++) render_nes_line(y);
+    strip_hash[strip] = h;
 }
 
 /* -------------------------------------------------------------------------

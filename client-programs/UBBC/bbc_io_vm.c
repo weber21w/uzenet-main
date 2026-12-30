@@ -41,7 +41,7 @@ typedef int            int32_t;
 #define APU_SRC_PULSE   1
 #define APU_SRC_LFSR    3
 #define APU_GATE_ON     0x01
-#define APU_P_LFSR_LO   4
+#define APU_P_LFSR_LO   7   /* COPROC_APU_P_LFSR_TAP_LO (4 is VOL) */
 #define APU_P_LFSR_W    6
 
 /* IO_HOOK_VM mailbox kinds */
@@ -241,7 +241,7 @@ static void sn_sync_voice(uint8_t ch) {
             cmd_buf[2] = APU_P_LFSR_W; cmd_buf[3] = 15u;
             __apu_write(cmd_buf, 4);
             cmd_buf[0] = APU_W_PARAM; cmd_buf[1] = 3u;
-            cmd_buf[2] = APU_P_LFSR_LO; cmd_buf[3] = 0x09u;
+            cmd_buf[2] = APU_P_LFSR_LO; cmd_buf[3] = 0x03u; /* 15-bit bit0^bit1, maximal length */
             __apu_write(cmd_buf, 4);
         }
     } else {
@@ -539,7 +539,6 @@ static void render_bbc_band(uint8_t band) {
     for (s = s0; s < s1; s++) {
         uint16_t h = hash_raw_strip(mode, s, psig);
         if (h == strip_hash[s]) continue;
-        strip_hash[s] = h;
         acc_cnt++;
         acc_dirty[s >> 3] |= (uint8_t)(1u << (s & 7u));
 
@@ -564,6 +563,7 @@ static void render_bbc_band(uint8_t band) {
         cmd_buf[13] = (uint8_t)((strip_off >> 8) & 0xFFu);
         cmd_buf[14] = 160u; cmd_buf[15] = 0u;
         __fb_draw(cmd_buf, 16);
+        strip_hash[s] = h; /* only once the strip is drawn: a fuel abort mid-strip redraws it */
     }
 
     if (band == 3u) {
@@ -872,7 +872,8 @@ int main(void) {
     } else if (op == KIND_TICK) {
         pump_host_keys();
         uint8_t band = tick_phase & 3u;
-        render_bbc_band(band);
+        /* Raise IRQs, advance the phase and schedule the next band BEFORE rendering: if the
+         * render runs out of fuel the VM is abandoned and only the mailbox survives. */
         if (band == 1u || band == 3u) {
             /* 100 Hz System VIA Timer 1 IRQ */
             sys_ifr |= 0x40u;
@@ -883,8 +884,13 @@ int main(void) {
         }
         tick_phase = (uint8_t)((band + 1u) & 3u);
         update_irq_line();
-        next_tick_cyc = now + BBC_BAND_CYC;
+        /* From the previous deadline, not "now" (no drift); resync if a whole band behind */
+        next_tick_cyc += BBC_BAND_CYC;
+        if ((int32_t)(now - next_tick_cyc) >= 0 ||
+            (int32_t)(next_tick_cyc - now) > (int32_t)(2ul * BBC_BAND_CYC))
+            next_tick_cyc = now + BBC_BAND_CYC;
         mbox.next_event_cyc = next_tick_cyc;
+        render_bbc_band(band);
     }
     return 0;
 }

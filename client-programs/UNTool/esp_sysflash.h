@@ -15,6 +15,7 @@ typedef enum{
 	ESP_SYSFLASH_VERIFY_FAIL
 } EspSysFlashResult;
 
+extern u8 esp_sysflash_last_err;
 EspSysFlashResult EspSysFlashWriteSd(const char* partition,const char* path,u16 size,
 	EspSysFlashProgressFn progress);
 EspSysFlashResult EspSysFlashWriteSdAt(const char* partition,const char* path,u32 offset,u16 size,

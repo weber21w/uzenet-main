@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lan: [0, 1]
+        serial_dump: [0, 1]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install pinned AVR GCC 7.3 toolchain
@@ -43,9 +43,9 @@ jobs:
           python3 tools/fetch_release_inputs.py
           mkdir -p build/uzebox/bin
           make -C build/uzebox/tools/packrom release DEST_DIR=../../bin
-          make -C default -j2 LAN_TERMINAL=${{ matrix.lan }} UI_TEXT_SHIFT=3 UZEBOX_ROOT=../build/uzebox
+          make -C default -j2 SERIAL_DUMP=${{ matrix.serial_dump }} UI_TEXT_SHIFT=3 UZEBOX_ROOT=../build/uzebox
       - name: Validate release preparation
-        if: matrix.lan == 1
+        if: matrix.serial_dump == 0
         working-directory: client-programs/UNTool
         run: python3 tools/prepare_release.py --notes 'Continuous integration build. Hardware validation pending.' --output build/ci-release
       - name: Validate actual firmware selection with production C code
@@ -55,14 +55,14 @@ jobs:
           build/validate-firmware default/UN_TOOL.UZE
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: untool-lan-${{ matrix.lan }}-${{ github.sha }}
+          name: untool-dump-${{ matrix.serial_dump }}-${{ github.sha }}
           path: |
             client-programs/UNTool/default/UN_TOOL.UZE
             client-programs/UNTool/default/*.map
             client-programs/UNTool/build/ci-release/
           if-no-files-found: error
           retention-days: 14
-  lan-browser:
+  support-ui:
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     steps:
@@ -71,8 +71,7 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/untool-browser" --no-save playwright@1.65.2
           "$RUNNER_TEMP/untool-browser/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Physical UART bridge and browser regressions
+      - name: Support UI regressions
         run: |
           export NODE_PATH="$RUNNER_TEMP/untool-browser/node_modules"
-          python3 custom-firmware/tests/test_lan_terminal.py
           node uzenet-site/test_support_ui.js

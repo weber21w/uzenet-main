@@ -117,7 +117,7 @@ static void uvi_update_sound(void) {
         }
         return;
     }
-    uint8_t wave = (uvi[0xFEu] & 0x10u) ? 4u : 1u; /* bit4 = noise */
+    uint8_t wave = (uvi[0xFEu] & 0x10u) ? 3u : 1u; /* bit4 = noise; 3 = COPROC_APU_SRC_LFSR */
     uint32_t hz = 15700u / ((uint32_t)pitch + 1u);
     if (hz < 60u) hz = 60u;
     if (hz > 4000u) hz = 4000u;
@@ -321,7 +321,6 @@ static void render_uvi(int force) {
         if (!force && h == strip_hash[ty]) continue;
         if (drawn >= 2u) break;
         drawn++;
-        strip_hash[ty] = h;
 
         for (uint8_t r = 0u; r < 8u; r++) {
             uint8_t *dst = strip_buf + (uint16_t)r * 64u;
@@ -377,6 +376,7 @@ static void render_uvi(int force) {
         wr16(cmd_buf + 12, sbuf_off);
         wr16(cmd_buf + 14, 64u);
         __fb_draw(cmd_buf, 16);
+        strip_hash[ty] = h; /* hash only once the strip draw was issued: a fuel abort above must not leave it marked clean */
     }
 }
 

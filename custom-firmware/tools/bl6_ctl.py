@@ -7,6 +7,7 @@ Zero third-party dependencies (uses Python stdlib only, including crisp PNG enco
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import re
@@ -189,6 +190,15 @@ GLYPH_MAP = {
 
 
 def decode_scr_to_txt(blob: bytes) -> str:
+    if len(blob) >= 8 and blob[:4] == b"BL6A":
+        cols, rows = blob[4], blob[5]
+        vram = blob[8 : 8 + cols * rows]
+        out = []
+        for r in range(rows):
+            row = vram[r * cols : (r + 1) * cols]
+            out.append("".join(chr(b) if 32 <= b < 127 else " " for b in row).rstrip())
+        out.append(f"--- app mode {cols}x{rows} ---")
+        return "\n".join(out) + "\n"
     if len(blob) < 16 or blob[:4] != b"BL6S":
         raise RuntimeError(f"Invalid /scr header ({len(blob)} bytes)")
     cols, rows, view_mode = blob[4], blob[5], blob[7]
@@ -210,9 +220,77 @@ def decode_scr_to_txt(blob: bytes) -> str:
     return "\n".join(out) + "\n"
 
 
-def http_req(host: str, port: int, path: str, method: str = "GET",
-             data: bytes | None = None, headers: dict[str, str] | None = None,
-             timeout: float = 5.0) -> bytes:
+def lz4_compress_block(src: bytes) -> bytes:
+    """Zero-dependency raw LZ4 block encoder compatible with coproc_lz4_decompress_block()."""
+    n = len(src)
+    if n == 0:
+        return b""
+    out = bytearray()
+    ht: dict[bytes, int] = {}
+    ip = 0
+    anchor = 0
+    match_end = n - 5
+    limit = n - 12
+    while ip <= limit:
+        k = src[ip : ip + 4]
+        ref = ht.get(k)
+        ht[k] = ip
+        if ref is not None and (ip - ref) <= 0xFFFF and src[ref : ref + 4] == k:
+            ml = 4
+            while (ip + ml) < match_end and src[ref + ml] == src[ip + ml]:
+                ml += 1
+            lit_len = ip - anchor
+            tok_lit = 15 if lit_len >= 15 else lit_len
+            tok_ml = 15 if (ml - 4) >= 15 else (ml - 4)
+            out.append((tok_lit << 4) | tok_ml)
+            if lit_len >= 15:
+                rem = lit_len - 15
+                while rem >= 255:
+                    out.append(255)
+                    rem -= 255
+                out.append(rem)
+            out.extend(src[anchor:ip])
+            off = ip - ref
+            out.append(off & 0xFF)
+            out.append((off >> 8) & 0xFF)
+            if (ml - 4) >= 15:
+                rem = (ml - 4) - 15
+                while rem >= 255:
+                    out.append(255)
+                    rem -= 255
+                out.append(rem)
+            ip += ml
+            anchor = ip
+        else:
+            ip += 1
+    lit_len = n - anchor
+    tok_lit = 15 if lit_len >= 15 else lit_len
+    out.append(tok_lit << 4)
+    if lit_len >= 15:
+        rem = lit_len - 15
+        while rem >= 255:
+            out.append(255)
+            rem -= 255
+        out.append(rem)
+    out.extend(src[anchor:n])
+    return bytes(out)
+
+
+def encode_bl6_lz4_stream(data: bytes) -> bytes:
+    """Frame data into 512-byte (or final tail) [uint16_le flen][raw LZ4 block] chunks for Z:1."""
+    out = bytearray()
+    for off in range(0, len(data), 512):
+        blk = lz4_compress_block(data[off : off + 512])
+        if len(blk) == 0 or len(blk) > 544:
+            raise RuntimeError(f"LZ4 block frame out of range ({len(blk)} B at offset {off})")
+        out.extend(struct.pack("<H", len(blk)))
+        out.extend(blk)
+    return bytes(out)
+
+
+def http_req_status(host: str, port: int, path: str, method: str = "GET",
+                    data: bytes | None = None, headers: dict[str, str] | None = None,
+                    timeout: float = 5.0) -> tuple[int, bytes]:
     url = f"http://{host}:{port}{path}"
     hdrs = {"Connection": "close"}
     if headers:
@@ -220,10 +298,29 @@ def http_req(host: str, port: int, path: str, method: str = "GET",
     req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return resp.read()
+            return resp.status, resp.read()
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", errors="replace").strip()
         raise RuntimeError(f"HTTP {e.code} {e.reason}: {body}") from None
+
+
+def http_req(host: str, port: int, path: str, method: str = "GET",
+             data: bytes | None = None, headers: dict[str, str] | None = None,
+             timeout: float = 5.0) -> bytes:
+    _, body = http_req_status(host, port, path, method=method, data=data, headers=headers, timeout=timeout)
+    return body
+
+
+def fetch_scr(host: str, port: int, timeout: float = 8.0) -> bytes:
+    """Fetch /scr; in App Debug mode retries on 202 Accepted while AVR uploads its screen."""
+    deadline = time.monotonic() + timeout
+    while True:
+        code, body = http_req_status(host, port, "/scr", timeout=min(5.0, max(1.0, deadline - time.monotonic())))
+        if code != 202:
+            return body
+        if time.monotonic() >= deadline:
+            raise RuntimeError("Timed out waiting for AVR screen upload (HTTP 202 pending)")
+        time.sleep(0.35)
 
 
 def load_boot_image_4k(path: Path) -> bytes:
@@ -277,6 +374,15 @@ def main() -> int:
     p_press.add_argument("--hold", type=int, default=2, help="Frames to hold (1..60)")
     p_press.add_argument("--wait", type=float, default=0.12, help="Seconds to wait after press")
 
+    p_key = sub.add_parser("key", help="Inject a keyboard ASCII byte (/in?k=<hex>)")
+    p_key.add_argument("char", help="Single ASCII character, ESC, ENTER, BS, or hex byte (e.g. 0x0D)")
+    p_key.add_argument("--wait", type=float, default=0.12)
+
+    p_dbg = sub.add_parser("dbg", help="Query or toggle sticky :6060 App Debug mode (/dbg)")
+    p_dbg.add_argument("state", nargs="?", choices=["on", "off", "status"], default="status")
+    p_dbg.add_argument("--cols", type=int, default=0)
+    p_dbg.add_argument("--rows", type=int, default=0)
+
     p_mouse = sub.add_parser("mouse", help="Move mouse cursor and optionally click (/in)")
     p_mouse.add_argument("x", type=int)
     p_mouse.add_argument("y", type=int)
@@ -288,13 +394,18 @@ def main() -> int:
     p_push.add_argument("file")
     p_push.add_argument("--sd", default="", help="8.3 destination filename on SD root")
     p_push.add_argument("--no-boot", action="store_true")
+    p_push.add_argument("--lz4", action="store_true", help="Force Z:1 chunked LZ4 compression")
+    p_push.add_argument("--no-lz4", action="store_true", help="Disable automatic Z:1 chunked LZ4 compression")
+    p_push.add_argument("--timeout", type=float, default=0.0, help="Transfer timeout in seconds (0=auto)")
 
     p_wait = sub.add_parser("wait-ready", help="Poll /s until BL6 responds")
     p_wait.add_argument("--timeout", type=float, default=30.0)
 
-    p_buf = sub.add_parser("buf", help="Query or set runtime lwIP TCP_WND & OTA timeout (/buf)")
+    p_buf = sub.add_parser("buf", help="Query or set runtime lwIP TCP_WND, OTA timeout & UART TXFIFO/pace (/buf)")
     p_buf.add_argument("profile", nargs="?", default="", help="default|heap|fast or exact window bytes (1440..8640)")
     p_buf.add_argument("--ota-ms", type=int, default=0, help="AT+USEROTA read timeout in ms (5000..60000)")
+    p_buf.add_argument("--txf", type=int, default=-1, help="BL6 blank_prog UART_TXFIFO_CNT cap (0..8)")
+    p_buf.add_argument("--txp", type=int, default=-1, help="BL6 blank_prog inter-byte pace in us (0..30)")
 
     p_bl = sub.add_parser("bl-update", help="Hands-free AVR bootloader OTA via SPI RAM BJMB (/bl)")
     p_bl.add_argument("image", help="4 KiB raw .bin or Intel .hex (e.g. thin-fit.hex)")
@@ -313,7 +424,7 @@ def main() -> int:
         print(json.dumps(json.loads(raw.decode("utf-8")), indent=2))
         return 0
     if args.cmd == "txt":
-        blob = http_req(args.host, args.port, "/scr", timeout=8.0)
+        blob = fetch_scr(args.host, args.port, timeout=10.0)
         sys.stdout.write(decode_scr_to_txt(blob))
         return 0
     if args.cmd == "log":
@@ -321,9 +432,40 @@ def main() -> int:
         sys.stdout.write(http_req(args.host, args.port, path).decode("utf-8", errors="replace"))
         return 0
     if args.cmd == "shot":
-        blob = http_req(args.host, args.port, "/scr", timeout=8.0)
+        blob = fetch_scr(args.host, args.port, timeout=10.0)
+        if blob[:4] == b"BL6A":
+            txt = decode_scr_to_txt(blob)
+            Path(args.out).write_text(txt, encoding="utf-8")
+            print(json.dumps({"ok": 1, "mode": "app", "cols": blob[4], "rows": blob[5], "out": args.out}))
+            return 0
         info = render_scr_to_png(blob, Path(args.out), scale=args.scale)
         print(json.dumps(info))
+        return 0
+    if args.cmd == "key":
+        s = args.char
+        kmap = {"ENTER": 13, "CR": 13, "ESC": 27, "BS": 8, "TAB": 9, "SPACE": 32}
+        if s.upper() in kmap:
+            kb = kmap[s.upper()]
+        elif len(s) == 1:
+            kb = ord(s)
+        else:
+            kb = int(s, 0) & 0xFF
+        raw = http_req(args.host, args.port, f"/in?k={kb:02X}")
+        if args.wait > 0:
+            time.sleep(args.wait)
+        print(raw.decode("utf-8").strip())
+        return 0
+    if args.cmd == "dbg":
+        params = {}
+        if args.state in ("on", "off"):
+            params["on"] = 1 if args.state == "on" else 0
+        if args.cols > 0:
+            params["c"] = args.cols
+        if args.rows > 0:
+            params["r"] = args.rows
+        path = "/dbg?" + urllib.parse.urlencode(params) if params else "/dbg"
+        raw = http_req(args.host, args.port, path)
+        print(json.dumps(json.loads(raw.decode("utf-8")), indent=2))
         return 0
     if args.cmd == "press":
         mask = 0
@@ -351,6 +493,7 @@ def main() -> int:
         return 0
     if args.cmd == "push":
         data = Path(args.file).read_bytes()
+        raw_len = len(data)
         crc = f"{zlib.crc32(data) & 0xFFFFFFFF:08X}"
         if args.sd:
             ep = "/sd" if args.no_boot else "/p"
@@ -358,12 +501,81 @@ def main() -> int:
             path = f"{ep}?{q}"
         else:
             path = "/p"
-        raw = http_req(
-            args.host, args.port, path, method="POST", data=data,
-            headers={"Content-Type": "application/octet-stream", "C": crc}, timeout=120.0,
-        )
-        print(raw.decode("utf-8").strip())
-        return 0
+        use_lz4 = args.lz4 or (not args.no_lz4 and (bool(args.sd) or raw_len >= 65536))
+        payload = data
+        hdrs: dict[str, str] = {
+            "Content-Type": "application/octet-stream",
+            "C": crc,
+            "Connection": "close",
+        }
+        if use_lz4 and raw_len > 0:
+            lz4_data = encode_bl6_lz4_stream(data)
+            if args.lz4 or len(lz4_data) < raw_len:
+                payload = lz4_data
+                hdrs["Z"] = "1"
+                hdrs["U"] = str(raw_len)
+        timeout = args.timeout if args.timeout > 0 else (900.0 if args.sd else 120.0)
+        total = len(payload)
+        show_prog = total > 131072 or bool(args.sd)
+        if show_prog:
+            mode = f"LZ4 {total:,}/{raw_len:,} B ({100.0 * total / max(1, raw_len):.1f}%)" if "Z" in hdrs else f"raw {total:,} B"
+            print(f"Pushing {args.file} -> {path} ({mode}, CRC {crc})", file=sys.stderr, flush=True)
+        t0 = time.monotonic()
+        conn = http.client.HTTPConnection(args.host, args.port, timeout=timeout)
+        try:
+            conn.connect()
+            sock = conn.sock
+            if sock is not None:
+                try:
+                    sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                except OSError:
+                    pass
+            conn.putrequest("POST", path)
+            conn.putheader("Content-Length", str(total))
+            for k, v in hdrs.items():
+                conn.putheader(k, v)
+            conn.endheaders()
+            sent = 0
+            next_log = 262144
+            send_err: Exception | None = None
+            while sent < total:
+                part = payload[sent : sent + 4096]
+                try:
+                    conn.send(part)
+                except OSError as e:
+                    send_err = e
+                    break
+                sent += len(part)
+                if show_prog and (sent >= next_log or sent == total):
+                    dt = max(0.001, time.monotonic() - t0)
+                    print(
+                        f"  sent {sent:,}/{total:,} B ({100.0 * sent / total:.1f}%) "
+                        f"wire {sent / 1024 / dt:.1f} KiB/s",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                    next_log += 262144
+            try:
+                resp = conn.getresponse()
+                body = resp.read().decode("utf-8", errors="replace").strip()
+            except Exception:
+                if send_err is not None:
+                    raise send_err
+                raise
+            dt = max(0.001, time.monotonic() - t0)
+            if show_prog:
+                print(
+                    f"HTTP {resp.status} {resp.reason} in {dt:.1f}s "
+                    f"(eff {raw_len / 1024 / dt:.1f} KiB/s)",
+                    file=sys.stderr,
+                    flush=True,
+                )
+            if resp.status != 200:
+                raise RuntimeError(f"HTTP {resp.status} {resp.reason}: {body}")
+            print(body)
+            return 0
+        finally:
+            conn.close()
     if args.cmd == "wait-ready":
         deadline = time.monotonic() + args.timeout
         while time.monotonic() < deadline:
@@ -387,6 +599,10 @@ def main() -> int:
                 params["w"] = int(prof)
         if args.ota_ms > 0:
             params["t"] = args.ota_ms
+        if args.txf >= 0:
+            params["f"] = args.txf
+        if args.txp >= 0:
+            params["g"] = args.txp
         path = "/buf?" + urllib.parse.urlencode(params) if params else "/buf"
         raw = http_req(args.host, args.port, path)
         print(json.dumps(json.loads(raw.decode("utf-8")), indent=2))

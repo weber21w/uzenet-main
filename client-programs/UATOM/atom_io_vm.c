@@ -91,6 +91,7 @@ uint8_t  spk_level;
 uint8_t  spk_quiet_frames;
 uint32_t last_cyc;
 uint32_t frame_start_cyc;
+uint32_t next_tick_cyc; /* drift-free 60 Hz frame schedule */
 
 /* Minimal 6522 VIA at $B800-$B80F */
 uint8_t  via_orb;
@@ -400,8 +401,8 @@ static void render_vdg_frame(void) {
             if (h != row_hash[i]) {
                 int y0 = i * 12;
                 int y1 = y0 + 11;
-                row_hash[i] = h;
                 render_mode0_row(i);
+                row_hash[i] = h; /* after the draw */
                 if (y0 < dmin) dmin = y0;
                 if (y1 > dmax) dmax = y1;
                 dirty++;
@@ -416,9 +417,9 @@ static void render_vdg_frame(void) {
             for (i = 0; i < 192 && dirty < 64; i++) {
                 uint16_t h = hash_row(i * 32, 32);
                 if (h != row_hash[i]) {
-                    row_hash[i] = h;
                     draw_glyph_run_vram(SLOT_LUT_1X, 1, 0, 8, 1, 8, 1,
                                         GLYPH_OPAQUE, 0, i, i * 32, 32);
+                    row_hash[i] = h; /* after the draw */
                     if (i < dmin) dmin = i;
                     if (i > dmax) dmax = i;
                     dirty++;
@@ -429,8 +430,8 @@ static void render_vdg_frame(void) {
             for (i = 0; i < 192 && dirty < 32; i++) {
                 uint16_t h = hash_row(i * 32, 32);
                 if (h != row_hash[i]) {
-                    row_hash[i] = h;
                     draw_c4_row_vram(i, i * 32);
+                    row_hash[i] = h; /* after the draw */
                     if (i < dmin) dmin = i;
                     if (i > dmax) dmax = i;
                     dirty++;
@@ -441,9 +442,9 @@ static void render_vdg_frame(void) {
             for (i = 0; i < 192 && dirty < 48; i++) {
                 uint16_t h = hash_row(i * 16, 16);
                 if (h != row_hash[i]) {
-                    row_hash[i] = h;
                     draw_glyph_run_vram(SLOT_LUT_2X, 1, 0, 16, 1, 16, 2,
                                         GLYPH_OPAQUE, 0, i, i * 16, 16);
+                    row_hash[i] = h; /* after the draw */
                     if (i < dmin) dmin = i;
                     if (i > dmax) dmax = i;
                     dirty++;
@@ -455,9 +456,9 @@ static void render_vdg_frame(void) {
                 uint16_t h = hash_row(i * 32, 32);
                 if (h != row_hash[i]) {
                     int y = i * 2;
-                    row_hash[i] = h;
                     draw_c4_row_vram(y, i * 32);
                     draw_blit_row(y, y + 1);
+                    row_hash[i] = h; /* after the draw */
                     if (y < dmin) dmin = y;
                     if (y + 1 > dmax) dmax = y + 1;
                     dirty++;
@@ -469,10 +470,10 @@ static void render_vdg_frame(void) {
                 uint16_t h = hash_row(i * 16, 16);
                 if (h != row_hash[i]) {
                     int y = i * 2;
-                    row_hash[i] = h;
                     draw_glyph_run_vram(SLOT_LUT_2X, 1, 0, 16, 1, 16, 2,
                                         GLYPH_OPAQUE, 0, y, i * 16, 16);
                     draw_blit_row(y, y + 1);
+                    row_hash[i] = h; /* after the draw */
                     if (y < dmin) dmin = y;
                     if (y + 1 > dmax) dmax = y + 1;
                     dirty++;
@@ -484,10 +485,10 @@ static void render_vdg_frame(void) {
                 uint16_t h = hash_row(i * 32, 32);
                 if (h != row_hash[i]) {
                     int y = i * 3;
-                    row_hash[i] = h;
                     draw_c4_row_vram(y, i * 32);
                     draw_blit_row(y, y + 1);
                     draw_blit_row(y, y + 2);
+                    row_hash[i] = h; /* after the draw */
                     if (y < dmin) dmin = y;
                     if (y + 2 > dmax) dmax = y + 2;
                     dirty++;
@@ -499,11 +500,11 @@ static void render_vdg_frame(void) {
                 uint16_t h = hash_row(i * 16, 16);
                 if (h != row_hash[i]) {
                     int y = i * 3;
-                    row_hash[i] = h;
                     draw_glyph_run_vram(SLOT_LUT_2X, 1, 0, 16, 1, 16, 2,
                                         GLYPH_OPAQUE, 0, y, i * 16, 16);
                     draw_blit_row(y, y + 1);
                     draw_blit_row(y, y + 2);
+                    row_hash[i] = h; /* after the draw */
                     if (y < dmin) dmin = y;
                     if (y + 2 > dmax) dmax = y + 2;
                     dirty++;
@@ -515,8 +516,8 @@ static void render_vdg_frame(void) {
                 uint16_t h = hash_row(i * 16, 16);
                 if (h != row_hash[i]) {
                     int y = i * 3;
-                    row_hash[i] = h;
                     render_cg1_row(i);
+                    row_hash[i] = h; /* after the draw */
                     if (y < dmin) dmin = y;
                     if (y + 2 > dmax) dmax = y + 2;
                     dirty++;
@@ -540,7 +541,8 @@ int main(void) {
     if (kind == KIND_INIT) {
         atom_init(cyc);
         io_mbox[4] = 0;
-        io_mbox[5] = cyc + 16667;
+        next_tick_cyc = cyc + 16667;
+        io_mbox[5] = next_tick_cyc;
         return 0;
     }
 
@@ -548,7 +550,10 @@ int main(void) {
 
     if (kind == KIND_TICK) {
         frame_start_cyc = cyc;
-        io_mbox[5] = cyc + 16667;
+        /* Drift-free 60 Hz schedule (+= period); resync only if a whole period was missed */
+        next_tick_cyc += 16667;
+        if ((int32_t)(next_tick_cyc - cyc) <= 0) next_tick_cyc = cyc + 16667;
+        io_mbox[5] = next_tick_cyc;
         host_status[3] = (uint8_t)(host_status[3] + 1);
         /* Quiet speaker auto-center after 3 silent frames */
         if (spk_quiet_frames < 4) {

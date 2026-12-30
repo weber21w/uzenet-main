@@ -182,6 +182,8 @@ static uint8_t      g_cart_banks = 0u;
 static uint8_t      g_has_cart = 0u;
 static uint8_t      g_is_xex = 0u;
 static uint8_t      g_emu_running = 0u;
+static uint8_t      g_emu_lost = 0u;      /* a load failed after ARENA_RESET: nothing to resume */
+static uint8_t      g_force_pending = 0u; /* CFG_FORCE_REDRAW kept in host_io[6] until a CPU step carries it */
 static uint8_t      g_init_err = 0u;
 static uint8_t      g_dirty_strips[6];
 static uint8_t      g_scan_strip = 0u;
@@ -1092,6 +1094,14 @@ static void wr_le32(uint8_t *p, uint32_t v) {
     wr_le16(p + 2, (uint16_t)(v >> 16));
 }
 
+static void u800_mark_lost(void) {
+    g_emu_running = 0u;
+    g_emu_lost = 1u;
+    g_cart_size = 0ul;
+    g_cart_crc32 = 0ul;
+    g_cart_name[0] = '\0';
+}
+
 static uint8_t load_basic_only(void) {
     if (!g_cp_ready) return 0u;
     WaitVsync(1u);
@@ -1110,6 +1120,9 @@ static uint8_t load_basic_only(void) {
     if (ok) {
         strcpy_P(g_cart_name, PSTR("ATARI BASIC"));
         g_emu_running = 1u;
+        g_emu_lost = 0u;
+    } else {
+        u800_mark_lost();
     }
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
@@ -1302,10 +1315,12 @@ static uint8_t load_cartridge_from_spiram(uint32_t fsize, uint32_t fcrc, const c
         g_cart_size = fsize;
         g_cart_crc32 = fcrc;
         g_emu_running = 1u;
+        g_emu_lost = 0u;
         ok = 1u;
     }
 
 done:
+    if (!ok) u800_mark_lost(); /* every goto here is after ARENA_RESET */
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
 }
@@ -1324,11 +1339,12 @@ static uint8_t load_cartridge_from_sd(const char *fname) {
         while (total < fsize) {
             if (sd_read_safe(g_io_buf, 256u, &br) != FR_OK || br == 0u) break;
             if (total + br > fsize) br = (UINT)(fsize - total);
+            if (total == 0ul) { g_cart_size = 0ul; g_cart_crc32 = 0ul; } /* SPI mirror overwritten */
             UosSpiWrite(1u, (uint16_t)total, g_io_buf, (uint16_t)br);
             crc = crc32_update(crc, g_io_buf, (uint16_t)br);
             total += br;
         }
-        if (total < 32ul) return 0u;
+        if (total < 32ul || total != fsize) return 0u; /* SD read error: don't boot a truncated image */
         return load_cartridge_from_spiram(total, ~crc, fname);
     }
 
@@ -1338,6 +1354,7 @@ static uint8_t load_cartridge_from_sd(const char *fname) {
     uos_spi_video_request = 0u;
     uos_spi_video_active  = 0u;
     uint8_t ok = 0u;
+    uint8_t reset_done = 0u;
 
     uint8_t hdr16[16];
     UINT br = 0u;
@@ -1347,6 +1364,7 @@ static uint8_t load_cartridge_from_sd(const char *fname) {
     classify_atari_rom(hdr16, fsize, fname, &src_off, &pay_sz, &is_xex, &is_5200, &mapper, &banks);
     if (is_xex) goto done128;
 
+    reset_done = 1u; /* from here on the old machine is gone */
     if (!cp_send_cmd(COPROC_CMD_ARENA_RESET, 0, 0u, COPROC_RSP_ACK)) goto done128;
     if (!cp_upload_os_and_luts()) goto done128;
 
@@ -1384,10 +1402,12 @@ static uint8_t load_cartridge_from_sd(const char *fname) {
         g_cart_size = fsize;
         g_cart_crc32 = ~crc;
         g_emu_running = 1u;
+        g_emu_lost = 0u;
         ok = 1u;
     }
 
 done128:
+    if (!ok && reset_done) u800_mark_lost();
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
 }
@@ -1512,7 +1532,22 @@ static void emunet_leave_room(void) {
     g_net_seat  = 0u;
 }
 
-static uint8_t emunet_fetch_sys_to_spiram(const char *rname, uint32_t expect_sz) {
+/* SPI bank 1 [0, g_cart_size) holds the staged cart that joiners are served from and that
+ * netplay boots from (load_cartridge_from_spiram); nothing else lives in bank 1. Stage a
+ * downloaded system ROM at the top of the bank when it fits above the cart, otherwise at 0
+ * and drop the (now overwritten) cart mirror so it is never advertised or booted. */
+static uint8_t g_sys_stage_clobbers = 0u; /* the next system-ROM fetch overwrites the cart mirror */
+
+/* Stage system ROMs above the cart mirror when they fit. Otherwise they go to offset 0 over the
+ * mirror; the mirror is only invalidated once the first chunk is really written there. */
+static uint16_t u800_sys_stage_base(uint32_t sz) {
+    g_sys_stage_clobbers = 0u;
+    if (g_cart_size <= U800_SPIRAM_MAX - sz) return (uint16_t)(U800_SPIRAM_MAX - sz);
+    if (g_cart_size <= U800_SPIRAM_MAX) g_sys_stage_clobbers = 1u;
+    return 0u;
+}
+
+static uint8_t emunet_fetch_sys_to_spiram(const char *rname, uint32_t expect_sz, uint16_t base) {
     uint8_t nlen = (uint8_t)strlen(rname);
     if (nlen == 0u || nlen > 16u) return 0u;
     uint32_t off = 0ul;
@@ -1542,7 +1577,8 @@ static uint8_t emunet_fetch_sys_to_spiram(const char *rname, uint32_t expect_sz)
                         uint16_t n = (uint16_t)(dl - 10u);
                         if (n == 0u) return 0u;
                         if (off + n > total) n = (uint16_t)(total - off);
-                        UosSpiWrite(1u, (uint16_t)off, d + 10u, n);
+                        if (g_sys_stage_clobbers) { g_cart_size = 0ul; g_cart_crc32 = 0ul; g_sys_stage_clobbers = 0u; }
+                        UosSpiWrite(1u, (uint16_t)(base + off), d + 10u, n);
                         off += n;
                         got = 1u;
                         retries = 0u;
@@ -1558,37 +1594,38 @@ static uint8_t emunet_fetch_sys_to_spiram(const char *rname, uint32_t expect_sz)
 
 static void emunet_sync_sys_os(uint8_t sys_cnt) {
     if (sys_cnt == 0u) return;
-    if (g_has_sd_os == 0u && emunet_fetch_sys_to_spiram("ATARIXL.ROM", 16384ul)) {
+    uint16_t sb = 0u;
+    if (g_has_sd_os == 0u && emunet_fetch_sys_to_spiram("ATARIXL.ROM", 16384ul, (sb = u800_sys_stage_base(16384ul)))) {
         WaitVsync(1u);
         SetRenderingParameters(FIRST_RENDER_LINE, 0u);
         uos_spi_video_request = 0u; uos_spi_video_active = 0u;
         uint8_t ok = 1u;
         for (uint16_t off = 0u; off < 16384u && ok; off += 256u) {
-            UosSpiRead(1u, off, g_io_buf, 256u);
+            UosSpiRead(1u, (uint16_t)(sb + off), g_io_buf, 256u);
             if (!cp_flash_write_chunk(U800_FLASH_OS + off, g_io_buf, 256u)) ok = 0u;
         }
         SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
         if (ok) g_has_sd_os = 2u;
     }
-    if (g_has_basic_rom == 0u && emunet_fetch_sys_to_spiram("ATARIBAS.ROM", 8192ul)) {
+    if (g_has_basic_rom == 0u && emunet_fetch_sys_to_spiram("ATARIBAS.ROM", 8192ul, (sb = u800_sys_stage_base(8192ul)))) {
         WaitVsync(1u);
         SetRenderingParameters(FIRST_RENDER_LINE, 0u);
         uos_spi_video_request = 0u; uos_spi_video_active = 0u;
         uint8_t ok = 1u;
         for (uint16_t off = 0u; off < 8192u && ok; off += 256u) {
-            UosSpiRead(1u, off, g_io_buf, 256u);
+            UosSpiRead(1u, (uint16_t)(sb + off), g_io_buf, 256u);
             if (!cp_flash_write_chunk(U800_FLASH_BASIC + off, g_io_buf, 256u)) ok = 0u;
         }
         SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
         if (ok) g_has_basic_rom = 2u;
     }
-    if (g_has_5200_bios == 0u && emunet_fetch_sys_to_spiram("5200.ROM", 2048ul)) {
+    if (g_has_5200_bios == 0u && emunet_fetch_sys_to_spiram("5200.ROM", 2048ul, (sb = u800_sys_stage_base(2048ul)))) {
         WaitVsync(1u);
         SetRenderingParameters(FIRST_RENDER_LINE, 0u);
         uos_spi_video_request = 0u; uos_spi_video_active = 0u;
         uint8_t ok = 1u;
         for (uint16_t off = 0u; off < 2048u && ok; off += 256u) {
-            UosSpiRead(1u, off, g_io_buf, 256u);
+            UosSpiRead(1u, (uint16_t)(sb + off), g_io_buf, 256u);
             if (!cp_flash_write_chunk(U800_FLASH_5200_BIOS + off, g_io_buf, 256u) ||
                 !cp_flash_write_chunk(U800_FLASH_5200_BIOS + 2048ul + off, g_io_buf, 256u)) ok = 0u;
         }
@@ -1649,13 +1686,14 @@ static uint8_t emunet_fetch_roms(void) {
         (void)emunet_send(req, 2u);
         uint8_t got = 0u;
         uint8_t total = 0u;
+        uint8_t cnt = 0u;
         for (uint8_t f = 0u; f < 90u && !got; f++) {
             WaitVsync(1u); UosAudioService();
             coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
             while (emunet_poll(&rsp, &d, &dl) && rsp.ev_type) {
                 if (rsp.ev_type == 0x03u && dl >= 4u && d[0] == EN_S_ROM_LIST) {
                     total = d[1];
-                    uint8_t cnt = d[3];
+                    cnt = d[3];
                     uint16_t pos = 4u;
                     for (uint8_t i = 0u; i < cnt && g_pub_count < U800_MAX_PUB && pos + 21u <= dl; i++) {
                         pub_rom_t *e = &g_pub_roms[g_pub_count++];
@@ -1672,7 +1710,7 @@ static uint8_t emunet_fetch_roms(void) {
                 }
             }
         }
-        if (!got || start >= total || start == 0u) break;
+        if (!got || cnt == 0u || start >= total || start == 0u) break; /* cnt==0: no progress */
     }
     if (g_pub_sel >= g_pub_count) g_pub_sel = 0u;
     return 1u;
@@ -1751,6 +1789,7 @@ static uint8_t emunet_download_public_rom(uint8_t list_pos) {
                     d[1] == rom->idx && rd_le32(d + 2u) == off) {
                     uint16_t n = (uint16_t)(dl - 6u);
                     if (off + n > rom->size) n = (uint16_t)(rom->size - off);
+                    if (off == 0ul) { g_cart_size = 0ul; g_cart_crc32 = 0ul; } /* SPI mirror overwritten */
                     UosSpiWrite(1u, (uint16_t)off, d + 6u, n);
                     crc = crc32_update(crc, d + 6u, n);
                     off += n;
@@ -1794,6 +1833,7 @@ static void net_begin_match(uint8_t seat) {
 
 static uint8_t emunet_host_room(void) {
     if (!g_cart_size || !emunet_connect()) return 0u;
+    if (!g_cart_size) return 0u; /* first connect's system-ROM sync overwrote the cart mirror */
     fb_fill_rows(46u, 108u, COL_BLACK);
     fb_draw_text_row(58u, 8u, PSTR("CREATING 2P ROOM..."), COL_YELLOW, COL_BLACK, 1u, 1u);
 
@@ -1905,7 +1945,10 @@ static uint8_t ep_cb_boot_match(uint8_t seat, uint32_t sz, uint32_t crc, const c
     return 1u;
 }
 static void ep_cb_spi_rd(uint16_t off, uint8_t *dst, uint16_t len) { UosSpiRead(1u, off, dst, len); }
-static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) { UosSpiWrite(1u, off, src, len); }
+static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) {
+    if (off == 0u) { g_cart_size = 0ul; g_cart_crc32 = 0ul; } /* host ROM replaces the SPI mirror */
+    UosSpiWrite(1u, off, src, len);
+}
 
 static const emunet_party_ops_t g_ep_ops = {
     emunet_send, ep_cb_poll, emunet_connect, emunet_leave_room,
@@ -2181,8 +2224,9 @@ static void run_sd_browser(void) {
             }
         }
 
-        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running) {
+        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running && !g_emu_lost) {
             g_emu_running = 1u;
+            g_force_pending = 1u;
             u800_video_set_palette(U800_PAL_ATARI);
             fb_fill_rows(0u, 192u, 0u);
             fb_draw_hud_bar();
@@ -2501,7 +2545,7 @@ int main(void) {
 
         /* 1. Upload PIA P1/P2 joysticks + GTIA TRIG/CONSOL + POKEY keyboard (NO_ACK) */
         uint8_t hio[16];
-        encode_u800_host_io(j0, j1, hio, 0u);
+        encode_u800_host_io(j0, j1, hio, g_force_pending);
         (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW, A800_IO_VM_host_io,
                                     A800_IO_VM_DATA_BYTES, hio, 16u, 1u);
 
@@ -2515,6 +2559,7 @@ int main(void) {
         cs.out_bytes    = 0u;
         (void)cp_send_cmd_flags(COPROC_CMD_CPU_STEP, COPROC_FLAG_NO_ACK,
                                 &cs, sizeof(cs), 0u);
+        g_force_pending = 0u; /* this step carried CFG_FORCE_REDRAW */
     next_frame:;
     }
 }

@@ -431,6 +431,7 @@
       "tag": "unos-latest",
       "asset": "UNOS.UZE",
       "cwd": "default",
+      "toolchain": "avr-gcc-7.3",
       "cmd": "make UZEBOX_ROOT=\"$CI_UZEBOX_ROOT\" UZEBIN_DIR=\"$CI_UZEBIN_DIR\" PACKROM=\"$CI_PACKROM\" && python3 ../tools/check_color5_video.py",
       "output": "default/UNOS.UZE"
     },
@@ -441,7 +442,7 @@
       "asset": "UN_TOOL.UZE",
       "cwd": ".",
       "toolchain": "avr-gcc-7.3",
-      "cmd": "python3 tools/fetch_release_inputs.py && mkdir -p build/uzebox/bin && make -C build/uzebox/tools/packrom release DEST_DIR=../../bin && make -C default -j2 LAN_TERMINAL=0 UI_TEXT_SHIFT=3 UZEBOX_ROOT=../build/uzebox",
+      "cmd": "python3 tools/fetch_release_inputs.py && mkdir -p build/uzebox/bin && make -C build/uzebox/tools/packrom release DEST_DIR=../../bin && make -C default -j2 SERIAL_DUMP=0 UI_TEXT_SHIFT=3 UZEBOX_ROOT=../build/uzebox",
       "output": "default/UN_TOOL.UZE"
     },
     {

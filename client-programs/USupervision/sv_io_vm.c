@@ -26,7 +26,7 @@ typedef unsigned int   uint32_t;
 #define APU_SRC_PULSE     1
 #define APU_SRC_LFSR      3
 #define APU_GATE_ON       1
-#define APU_P_DUTY        2
+#define APU_P_DUTY        1   /* COPROC_APU_P_DUTY_SHAPE (2 is SAMPLE_ID) */
 #define APU_P_LFSR_WIDTH  6
 #define APU_P_LFSR_TAP_LO 7
 
@@ -69,6 +69,8 @@ uint8_t  timer_val;
 uint8_t  timer_cnt;
 uint8_t  link_dir;
 uint8_t  cur_band;
+uint8_t  force_bands;  /* bands still to repaint for a latched force-redraw request */
+uint32_t next_tick;    /* absolute cycle of the next band tick */
 uint8_t  acc_dirty[6];
 
 /* Audio state (Ch0, Ch1 = Pulse; Ch2 = Noise) */
@@ -162,6 +164,7 @@ static void sv_init(uint32_t cyc) {
     timer_cnt   = 0u;
     link_dir    = 0u;
     cur_band    = 0u;
+    force_bands = 4u;
     memset(acc_dirty, 0, sizeof(acc_dirty));
 
     ch_per[0] = 0u; ch_per[1] = 0u;
@@ -177,7 +180,8 @@ static void sv_init(uint32_t cyc) {
 
     apu_init_voices();
     io_mbox[4] = 0u;
-    io_mbox[5] = cyc + SV_BAND_CYC;
+    next_tick = cyc + SV_BAND_CYC;
+    io_mbox[5] = next_tick;
 }
 
 static void blit_2bpp_strip(uint16_t src_off, uint16_t src_stride, uint8_t dst_y, uint8_t h) {
@@ -202,8 +206,17 @@ static void blit_2bpp_strip(uint16_t src_off, uint16_t src_stride, uint8_t dst_y
 
 static void render_lcd_band(uint32_t cyc) {
     uint8_t band = cur_band;
-    uint8_t force = (uint8_t)(host_in[2] & 1u);
     uint8_t i;
+    /* Schedule first, from the previous tick (no drift; resync only when a whole band late):
+     * if the strip render below runs out of fuel the band is retried at the next band tick
+     * instead of the tick re-firing after every guest instruction. */
+    next_tick += SV_BAND_CYC;
+    if ((int)(next_tick - cyc) <= 0) next_tick = cyc + SV_BAND_CYC;
+    io_mbox[5] = next_tick;
+    /* Latch force for a full 4-band pass: it used to be cleared at band 3, so a
+     * request arriving mid-frame only repainted the remaining bands. */
+    if (host_in[2] & 1u) { host_in[2] = (uint8_t)(host_in[2] & ~1u); force_bands = 4u; }
+    uint8_t force = force_bands ? 1u : 0u;
 
     if (band == 0u) memset(acc_dirty, 0, sizeof(acc_dirty));
 
@@ -237,7 +250,6 @@ static void render_lcd_band(uint32_t cyc) {
             }
         }
         if (!force && h == strip_hash[s]) continue;
-        strip_hash[s] = h;
 
         uint8_t fb_strip = (uint8_t)(s + 4u);
         uint8_t y0 = (uint8_t)(fb_strip << 2);
@@ -275,12 +287,13 @@ static void render_lcd_band(uint32_t cyc) {
         }
 
         acc_dirty[fb_strip >> 3] |= (uint8_t)(1u << (fb_strip & 7u));
+        strip_hash[s] = h; /* only once drawn: a fuel-aborted strip is redrawn on retry */
     }
+    if (force_bands) force_bands--;
 
     uint32_t nmi = 0u;
     if (band == 3u) {
         cur_band = 0u;
-        host_in[2] = (uint8_t)(host_in[2] & ~1u);
         memcpy(host_status + 4u, acc_dirty, 6u);
 
         for (i = 0u; i < 2u; i++) {
@@ -320,7 +333,6 @@ static void render_lcd_band(uint32_t cyc) {
     }
 
     sync_irq(nmi);
-    io_mbox[5] = cyc + SV_BAND_CYC;
 }
 
 int main(void) {

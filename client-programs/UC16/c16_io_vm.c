@@ -38,7 +38,7 @@ typedef int            int32_t;
 #define APU_SRC_PULSE   1
 #define APU_SRC_LFSR    3
 #define APU_GATE_ON     0x01
-#define APU_P_LFSR_LO   4
+#define APU_P_LFSR_LO   7   /* COPROC_APU_P_LFSR_TAP_LO (4 is VOL) */
 #define APU_P_LFSR_W    6
 
 #define KIND_READ       0
@@ -110,6 +110,7 @@ static uint8_t  vsync_latch;
 static uint8_t  last_ascii_seq;
 static uint8_t  pending_ascii;
 static uint8_t  apu_init_mask;
+static uint32_t next_band_cyc;
 
 static void wr32(uint8_t *p, uint32_t v) {
     p[0] = (uint8_t)(v & 0xFFu);
@@ -160,7 +161,7 @@ static void apu_set_voice(uint8_t ch, uint8_t src, uint32_t hz, uint8_t amp) {
             cmd_buf[2] = APU_P_LFSR_W; cmd_buf[3] = 15u;
             __apu_write(cmd_buf, 4);
             cmd_buf[0] = APU_W_PARAM; cmd_buf[1] = 2u;
-            cmd_buf[2] = APU_P_LFSR_LO; cmd_buf[3] = 0x09u;
+            cmd_buf[2] = APU_P_LFSR_LO; cmd_buf[3] = 0x03u; /* 15-bit bit0^bit1, maximal length */
             __apu_write(cmd_buf, 4);
         }
     } else {
@@ -271,7 +272,6 @@ static void render_strip(uint8_t strip_idx, uint8_t mode, uint8_t force_all) {
     }
 
     if (!force_all && h == strip_hash[strip_idx]) return;
-    strip_hash[strip_idx] = h;
 
     /* Decode 160x4 pixels into strip_buf[640] */
     if (mode == 3u) {
@@ -357,6 +357,7 @@ static void render_strip(uint8_t strip_idx, uint8_t mode, uint8_t force_all) {
     cmd_buf[13] = (uint8_t)((strip_off >> 8) & 0xFFu);
     cmd_buf[14] = 160u; cmd_buf[15] = 0u;
     __fb_draw(cmd_buf, 16);
+    strip_hash[strip_idx] = h; /* only once the strip is drawn: a fuel abort mid-strip redraws it */
 
     acc_dirty[strip_idx >> 3] |= (uint8_t)(1u << (strip_idx & 7u));
     acc_cnt++;
@@ -403,8 +404,7 @@ static void render_band(uint8_t band) {
             pending_ascii = host_io[11];
         }
 
-        /* Trigger TED Raster IRQ flag ($FF09 bit 1) + sync 2-voice TED audio */
-        ted_reg[0x09] |= 0x02u;
+        /* TED Raster IRQ flag ($FF09 bit 1) is raised by the tick before rendering */
         ted_sync_audio();
     }
 }
@@ -536,7 +536,8 @@ static void c16_init(uint32_t now) {
     pending_ascii = 0u;
     apu_init_mask = 0u;
     mbox.ctl_flags = 0u;
-    mbox.next_event_cyc = now + C16_BAND_CYC;
+    next_band_cyc = now + C16_BAND_CYC;
+    mbox.next_event_cyc = next_band_cyc;
 }
 
 int main(void) {
@@ -552,10 +553,19 @@ int main(void) {
     } else if (op == KIND_WRITE) {
         ted_write((uint8_t)(mbox.addr & 0x3Fu), (uint8_t)(mbox.val & 0xFFu));
     } else if (op == KIND_TICK) {
-        render_band(band_idx);
-        band_idx = (uint8_t)((band_idx + 1u) & 7u);
+        uint8_t band = band_idx;
+        /* Advance, raise the raster IRQ and schedule BEFORE rendering: if the render runs out
+         * of fuel the VM is abandoned and only the mailbox survives. */
+        band_idx = (uint8_t)((band + 1u) & 7u);
+        if (band == 7u) ted_reg[0x09] |= 0x02u; /* TED Raster IRQ flag ($FF09 bit 1) */
         update_irq();
-        mbox.next_event_cyc = now + C16_BAND_CYC;
+        /* From the previous deadline, not "now" (no drift); resync if a whole band behind */
+        next_band_cyc += C16_BAND_CYC;
+        if ((int32_t)(now - next_band_cyc) >= 0 ||
+            (int32_t)(next_band_cyc - now) > (int32_t)(2u * C16_BAND_CYC))
+            next_band_cyc = now + C16_BAND_CYC;
+        mbox.next_event_cyc = next_band_cyc;
+        render_band(band);
     }
     return 0;
 }

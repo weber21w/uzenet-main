@@ -110,7 +110,7 @@ static void apf_beep(uint8_t code) {
         beep_tmr = 0u;
         return;
     }
-    uint8_t wave = (code & 0x80u) ? 4u : 1u;
+    uint8_t wave = (code & 0x80u) ? 3u : 1u; /* 3 = COPROC_APU_SRC_LFSR (4 is WAVE) */
     uint16_t hz = (uint16_t)(180u + (uint16_t)(code & 0x7Fu) * 20u);
     uint32_t pinc = (uint32_t)hz * 272973u;
     cmd_buf[0] = APU_W_TRIGGER;
@@ -295,7 +295,6 @@ static void render_mc6847(int force) {
         if (!force && h == strip_hash[ty]) continue;
         if (drawn >= 2u) break;
         drawn++;
-        strip_hash[ty] = h;
 
         /* Render top scanline (row 0) & bottom scanline (row 6), then 32-bit copy 5x each! */
         for (uint8_t tx = 0u; tx < 32u; tx++) {
@@ -344,6 +343,7 @@ static void render_mc6847(int force) {
         wr16(cmd_buf + 12, sbuf_off);
         wr16(cmd_buf + 14, 64u);
         __fb_draw(cmd_buf, 16);
+        strip_hash[ty] = h; /* only once drawn: a fuel-aborted row is redrawn next frame */
     }
 }
 

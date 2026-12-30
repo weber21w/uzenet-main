@@ -235,6 +235,8 @@ static uint8_t  g_seq = 0u;
 static uint8_t  g_cp_ready = 0u;
 static uint8_t  g_apu_ready = 0u;
 static uint8_t  g_emu_running = 0u;
+static uint8_t  g_machine_lost = 0u; /* a failed load tore down the old machine: no resume */
+static uint8_t  g_force_pending = 0u; /* sticky host_in[7] bit0 force-redraw until a CPU_STEP carries it */
 static uint8_t  g_init_err = 0u;
 static uint8_t  g_scan_y = 0u;
 static uint16_t g_prev_joy0 = 0u;
@@ -598,7 +600,8 @@ static uint8_t cp_arena_upload_pgm(uint8_t slot, uint8_t buf_type, uint16_t dst_
 static uint8_t adpcm4_decode_nib(uint8_t nib) {
     uint8_t mag = (uint8_t)(nib & 0x07u);
     int16_t step = (int16_t)pgm_read_byte(&k_adpcm4_steps[g_adpcm_state]);
-    int16_t delta = (int16_t)(((uint16_t)step * (uint16_t)(mag * 2u + 1u)) >> 3);
+    int16_t delta = (int16_t)((((uint16_t)step * (uint16_t)(mag * 2u + 1u)) + 4u) >> 3); /* match firmware encoder rounding */
+    if (delta < 1) delta = 1; else if (delta > 127) delta = 127;
     if (nib & 0x08u) delta = -delta;
     int16_t acc = (int16_t)g_adpcm_accum + delta;
     if (acc < 0) acc = 0; else if (acc > 255) acc = 255;
@@ -778,6 +781,7 @@ static uint8_t cp_stage_spiram_program_to_ram(void) {
  * Z80 Memory Map + Multi-TI Reset
  * ========================================================================= */
 static void restore_live_faceplate(void) {
+    g_force_pending = 1u; /* AVR faceplate was repainted: VM must resend every LCD strip */
     uti86_video_set_palette(UTI86_PAL_CALC);
     calc_draw_faceplate();
     calc_draw_keypad();
@@ -860,10 +864,16 @@ static uint8_t cp_reset_ti_cpu(uint8_t load_prog) {
     g_keypad_mode = load_prog ? 0u : 1u;
     g_scan_y = 0u;
     g_emu_running = 1u;
+    g_machine_lost = 0u;
+    g_force_pending = 1u;
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return 1u;
 
 fail:
+    /* RAM was wiped first: the old machine is gone, so it must not be resumed or hosted */
+    g_emu_running = 0u;
+    g_machine_lost = 1u;
+    g_prog_in_spiram = 0u; g_prog_size = 0ul; g_prog_crc32 = 0ul;
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return 0u;
 }
@@ -950,7 +960,7 @@ static void sd_scan_files(void) {
 
 static uint8_t load_prog_from_spiram(uint32_t fsize, uint32_t fcrc, const char *fname) {
     if (!g_cp_ready || fsize < 16ul || fsize > UTI86_NET_ROM_MAX) return 0u;
-    if (g_real_rom && !cp_upload_open_os_flash()) return 0u;
+    if (g_real_rom && !cp_upload_open_os_flash()) { g_emu_running = 0u; g_machine_lost = 1u; return 0u; } /* OS flash half-written */
     g_prog_size = fsize;
     g_prog_crc32 = fcrc;
     g_prog_in_spiram = 1u;
@@ -979,6 +989,8 @@ static uint8_t sd_load_file(const char *fname) {
             fr = pf_read(g_io_buf, 256u, &br); spi_restore_fast();
             if (fr != FR_OK || br == 0u) break;
             if (!cp_flash_write_chunk(UTI86_FLASH_OS + done, g_io_buf, (uint16_t)br)) {
+                /* the OS flash the running machine executes is half-written */
+                g_emu_running = 0u; g_machine_lost = 1u;
                 SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
                 return 0u;
             }
@@ -1001,6 +1013,7 @@ static uint8_t sd_load_file(const char *fname) {
         uint16_t want = (fsz - done > 256ul) ? 256u : (uint16_t)(fsz - done);
         fr = pf_read(g_io_buf, want, &br); spi_restore_fast();
         if (fr != FR_OK || br == 0u) break;
+        g_prog_in_spiram = 0u; /* staged mirror is being overwritten */
         UosSpiWrite(1u, (uint16_t)done, g_io_buf, (uint16_t)br);
         crc = crc32_update(crc, g_io_buf, (uint16_t)br);
         done += br;
@@ -1123,12 +1136,16 @@ static uint8_t emunet_download_public_rom(uint8_t idx) {
         if (!emunet_send(req, sizeof(req))) return 0u;
         const uint8_t *d = 0; uint16_t dl = 0u;
         if (!emunet_wait_msg(EN_S_ROM_DATA, 180u, &d, &dl) || dl < 6u || d[1] != idx) return 0u;
+        if (rd_le32(d + 2u) != off) return 0u; /* reply must answer the requested offset */
         uint16_t clen = (uint16_t)(dl - 6u); if (clen == 0u) break;
+        if (off + clen > sz) clen = (uint16_t)(sz - off);
         crc = crc32_update(crc, d + 6u, clen);
+        g_prog_in_spiram = 0u; /* staged mirror is being overwritten */
         UosSpiWrite(1u, (uint16_t)off, d + 6u, clen);
         off += clen;
     }
     if (off != sz) return 0u;
+    if ((crc ^ 0xFFFFFFFFul) != g_pub_crcs[idx]) return 0u; /* must match the catalog CRC */
     return load_prog_from_spiram(sz, crc ^ 0xFFFFFFFFul, g_pub_names[idx]);
 }
 
@@ -1217,7 +1234,10 @@ static uint8_t ep_cb_boot_match(uint8_t seat, uint32_t sz, uint32_t crc, const c
     g_prev_joy0 = ReadJoypad(0); return 1u;
 }
 static void ep_cb_spi_rd(uint16_t off, uint8_t *dst, uint16_t len) { UosSpiRead(1u, off, dst, len); }
-static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) { UosSpiWrite(1u, off, src, len); }
+static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) {
+    g_prog_in_spiram = 0u; /* staged mirror is being overwritten by a peer transfer */
+    UosSpiWrite(1u, off, src, len);
+}
 
 static const emunet_party_ops_t g_ep_ops = {
     ep_cb_send, ep_cb_poll, emunet_connect, emunet_leave_room,
@@ -1389,7 +1409,7 @@ static void run_browser(void) {
             }
         }
 
-        if ((pr & (BTN_B | BTN_START)) && saved_running) {
+        if ((pr & (BTN_B | BTN_START)) && saved_running && !g_machine_lost) {
             g_emu_running = 1u; g_in_browser = 0u;
             restore_live_faceplate();
             /* Force full LCD strip redraw after returning from browser */
@@ -1433,7 +1453,8 @@ static void build_host_in(uint16_t p1_j, uint16_t p2_j, uint8_t p2_en, uint8_t h
         if (p1_j & BTN_SR)    hi[6] &= (uint8_t)~(1u << 6);       /* MODE */
     }
 
-    hi[7] = g_real_rom ? 4u : 0u;
+    hi[7] = (uint8_t)((g_real_rom ? 4u : 0u) | (g_force_pending ? 1u : 0u));
+    g_force_pending = 0u; /* the upload after build_host_in is followed by this frame's CPU_STEP */
     if (p2_en) {
         uint8_t p2 = 0x7Fu;
         if (p2_j & BTN_DOWN)  p2 &= (uint8_t)~(1u << 0);

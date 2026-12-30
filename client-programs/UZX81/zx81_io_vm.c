@@ -45,7 +45,7 @@ typedef int            int32_t;
 #define APU_SRC_PULSE   1
 #define APU_SRC_LFSR    3
 #define APU_GATE_ON     0x01
-#define APU_P_LFSR_LO   4
+#define APU_P_LFSR_LO   7   /* COPROC_APU_P_LFSR_TAP_LO (4 is VOL) */
 #define APU_P_LFSR_W    6
 
 /* IO_HOOK_VM mailbox kinds (with COPROC_IO_HOOK_FLAG_Z80_IO) */
@@ -189,7 +189,7 @@ static void apu_set_voice(uint8_t ch, uint8_t src, uint32_t hz, uint8_t amp) {
             cmd_buf[2] = APU_P_LFSR_W; cmd_buf[3] = 15u;
             __apu_write(cmd_buf, 4);
             cmd_buf[0] = APU_W_PARAM; cmd_buf[1] = 3u;
-            cmd_buf[2] = APU_P_LFSR_LO; cmd_buf[3] = 0x09u;
+            cmd_buf[2] = APU_P_LFSR_LO; cmd_buf[3] = 0x03u; /* 15-bit bit0^bit1, maximal length */
             __apu_write(cmd_buf, 4);
         }
     } else {
@@ -313,7 +313,6 @@ static void render_strip(uint8_t strip_idx, uint8_t paper, uint8_t ink,
         h = (uint16_t)(((h << 5) - h) ^ (uint16_t)ch);
     }
     if (!force_all && h == strip_hash[strip_idx]) return;
-    strip_hash[strip_idx] = h;
 
     /* Render 4 scanlines x 32 chars x 5 px = 160x4 = 640 bytes into strip_buf[] */
     for (c = 0u; c < 32u; c++) {
@@ -393,6 +392,7 @@ static void render_strip(uint8_t strip_idx, uint8_t paper, uint8_t ink,
     cmd_buf[13] = (uint8_t)((strip_off >> 8) & 0xFFu);
     cmd_buf[14] = 160u; cmd_buf[15] = 0u;
     __fb_draw(cmd_buf, 16);
+    strip_hash[strip_idx] = h; /* only once the strip draw was issued */
 
     acc_dirty[strip_idx >> 3] |= (uint8_t)(1u << (strip_idx & 7u));
     acc_cnt++;
@@ -553,13 +553,17 @@ int main(void) {
     } else if (op == KIND_WRITE) {
         port_write((uint16_t)(mbox.addr & 0xFFFFu), (uint8_t)(mbox.val & 0xFFu));
     } else if (op == KIND_TICK) {
-        render_band(band_idx);
+        /* NMI + next event are set before the render so a fuel-exhausted render can't drop
+         * them; next band from the previous due time (resync if a whole band late). */
+        uint8_t band = band_idx;
         band_idx = (uint8_t)((band_idx + 1u) & 3u);
         mbox.ctl_flags = 0u;
         if (band_idx == 0u && nmi_on && (host_io[10] & 0x08u)) {
             mbox.ctl_flags = 2u; /* 50 Hz VSync NMI when real ZX81.ROM is loaded */
         }
-        mbox.next_event_cyc = now + ZX81_BAND_CYC;
+        mbox.next_event_cyc += ZX81_BAND_CYC;
+        if ((int32_t)(mbox.next_event_cyc - now) <= 0) mbox.next_event_cyc = now + ZX81_BAND_CYC;
+        render_band(band);
     }
     return 0;
 }

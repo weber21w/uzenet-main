@@ -147,6 +147,8 @@ static uint8_t  g_in_browser = 0u;
 static uint8_t  g_cart_in_spiram = 0u;
 static uint32_t g_prog_size = 0ul;
 static uint32_t g_prog_crc32 = 0ul;
+static uint8_t  g_machine_lost = 0u;  /* a failed load destroyed the running machine: no resume */
+static uint8_t  g_force_pending = 0u; /* full redraw wanted: sent in host_in[2] b0 until a CPU step carries it */
 static uint16_t g_tap_entry = 0x0500u;
 static char     g_prog_name[13] = "";
 
@@ -356,7 +358,8 @@ static uint8_t cp_arena_upload_pgm(uint8_t slot, uint8_t buf_type, uint16_t dst_
 static uint8_t adpcm4_decode_nib(uint8_t nib) {
     uint8_t mag = (uint8_t)(nib & 0x07u);
     int16_t step = (int16_t)pgm_read_byte(&k_adpcm4_steps[g_adpcm_state]);
-    int16_t delta = (int16_t)(((uint16_t)step * (uint16_t)(mag * 2u + 1u)) >> 3);
+    int16_t delta = (int16_t)((((uint16_t)step * (uint16_t)(mag * 2u + 1u)) + 4u) >> 3); /* match firmware encoder rounding */
+    if (delta < 1) delta = 1; else if (delta > 127) delta = 127;
     if (nib & 0x08u) delta = -delta;
     int16_t acc = (int16_t)g_adpcm_accum + delta;
     if (acc < 0) acc = 0; else if (acc > 255) acc = 255;
@@ -461,6 +464,7 @@ static uint8_t cp_reset_pv1000_cpu(uint32_t rom_size) {
     g_adpcm_state = 0u; g_adpcm_accum = 0x80u;
     uint8_t hi[16]; memset(hi, 0, sizeof(hi));
     hi[2] = 3u; /* force_redraw + hires */
+    g_force_pending = 1u; /* the next per-frame host_in upload rewrites [2]: keep asking until stepped */
     hi[3] = (uint8_t)(g_tap_entry & 0xFFu);
     hi[4] = (uint8_t)(g_tap_entry >> 8);
     if (!cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW, ORIC_IO_VM_host_in,
@@ -533,6 +537,17 @@ static uint8_t ends_with_ci(const char *name, const char *ext_p) {
     return (dot && strcmp_P(dot, ext_p) == 0) ? 1u : 0u;
 }
 
+/* A load failed after Oric RAM (or the staged program in SPI bank 1) was already overwritten:
+ * nothing valid is left to resume or to serve to a joiner. */
+static void uoric_machine_lost(void) {
+    g_emu_running = 0u;
+    g_cart_in_spiram = 0u;
+    g_prog_size = 0ul;
+    g_prog_crc32 = 0ul;
+    g_prog_name[0] = '\0';
+    g_machine_lost = 1u;
+}
+
 static uint8_t load_cart_from_spiram(uint32_t fsize, uint32_t fcrc, const char *fname) {
     if (!g_cp_ready || fsize < 16ul || fsize > PV_CART_MAX_BYTES) return 0u;
     WaitVsync(1u); SetRenderingParameters(FIRST_RENDER_LINE, 0u);
@@ -576,6 +591,8 @@ static uint8_t load_cart_from_spiram(uint32_t fsize, uint32_t fcrc, const char *
     ok = 1u;
 done:
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+    if (ok) g_machine_lost = 0u;
+    else uoric_machine_lost(); /* every failure here comes after Oric RAM started being rewritten */
     return ok;
 }
 
@@ -605,6 +622,7 @@ static uint8_t load_cart_from_sd(const char *fname) {
         fr = pf_read(g_io_buf, want, &br); spi_restore_fast();
         if (fr != FR_OK || br == 0u) { SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES); return 0u; }
         crc = crc32_update(crc, g_io_buf, (uint16_t)br);
+        if (done == 0ul) { g_cart_in_spiram = 0u; g_prog_size = 0ul; g_prog_crc32 = 0ul; } /* staged copy is being replaced */
         UosSpiWrite(1u, (uint16_t)done, g_io_buf, (uint16_t)br);
         done += br;
     }
@@ -736,19 +754,27 @@ static uint8_t emunet_download_public_rom(uint8_t idx) {
     if (sz < 256ul || sz > PV_CART_MAX_BYTES) return 0u;
     uint32_t off = 0ul, crc = 0xFFFFFFFFul;
     uint8_t req[8]; req[0] = EN_C_GET_ROM; req[1] = idx;
+    uint8_t stale = 0u;
     fb_draw_text_row(136u, 8u, PSTR("DOWNLOADING ROM...  "), COL_CYAN, COL_BLACK, 1u, 1u);
     while (off < sz) {
         wr_le32(req + 2u, off); wr_le16(req + 6u, 192u);
         if (!emunet_send(req, sizeof(req))) return 0u;
         const uint8_t *d = 0; uint16_t dl = 0u;
         if (!emunet_wait_msg(EN_S_ROM_DATA, 180u, &d, &dl) || dl < 6u || d[1] != idx) return 0u;
+        /* A late reply to an earlier request carries another offset: re-ask, never splice it in */
+        if (rd_le32(d + 2u) != off) { if (++stale >= 5u) return 0u; continue; }
+        stale = 0u;
         uint16_t clen = (uint16_t)(dl - 6u); if (clen == 0u) break;
+        if (off + clen > sz) clen = (uint16_t)(sz - off);
         crc = crc32_update(crc, d + 6u, clen);
+        if (off == 0ul) { g_cart_in_spiram = 0u; g_prog_size = 0ul; g_prog_crc32 = 0ul; } /* staged copy is being replaced */
         UosSpiWrite(1u, (uint16_t)off, d + 6u, clen);
         off += clen;
     }
     if (off != sz) return 0u;
-    return load_cart_from_spiram(sz, crc ^ 0xFFFFFFFFul, g_pub_names[idx]);
+    crc ^= 0xFFFFFFFFul;
+    if (crc != g_pub_crcs[idx]) return 0u; /* corrupt or wrong transfer: don't boot it */
+    return load_cart_from_spiram(sz, crc, g_pub_names[idx]);
 }
 static uint8_t emunet_fetch_rooms(void) {
     g_room_count = 0u;
@@ -786,9 +812,9 @@ static void net_reset_lockstep(void) {
 static void restore_live_video(void) {
     uoric_video_set_palette(UORIC_PAL_ULA);
     fb_fill_rows(0u, COLECO_FB_H, 0u);
-    uint8_t cfg = 1u;
-    (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW, (uint16_t)(ORIC_IO_VM_host_in + 4u),
-                                ORIC_IO_VM_DATA_BYTES, &cfg, 1u, 1u);
+    /* Force flag is host_in[2] b0 (host_in[4] is the .TAP entry hi byte). The per-frame
+     * host_in upload carries it until a CPU step has been sent with it. */
+    g_force_pending = 1u;
     g_scan_y = 0u;
 }
 
@@ -834,7 +860,10 @@ static uint8_t ep_cb_boot_match(uint8_t seat, uint32_t sz, uint32_t crc, const c
     g_prev_joy0 = ReadJoypad(0); return 1u;
 }
 static void ep_cb_spi_rd(uint16_t off, uint8_t *dst, uint16_t len) { UosSpiRead(1u, off, dst, len); }
-static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) { UosSpiWrite(1u, off, src, len); }
+static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) {
+    if (off == 0u) { g_cart_in_spiram = 0u; g_prog_size = 0ul; g_prog_crc32 = 0ul; } /* staged copy is being replaced */
+    UosSpiWrite(1u, off, src, len);
+}
 
 static const emunet_party_ops_t g_ep_ops = {
     ep_cb_send, ep_cb_poll, emunet_connect, emunet_leave_room,
@@ -974,6 +1003,7 @@ static void browser_enter_tab(uint8_t tab) {
 
 static void run_sd_browser(void) {
     uint8_t saved_running = g_emu_running;
+    g_machine_lost = 0u;
     g_in_browser = 1u;
     if (g_net_state == NET_PLAYING) emunet_leave_room();
     sd_scan_roms();
@@ -1042,7 +1072,7 @@ static void run_sd_browser(void) {
             }
         }
 
-        if ((pressed & BTN_B) && saved_running) {
+        if ((pressed & BTN_B) && saved_running && !g_machine_lost) {
             g_emu_running = 1u; g_in_browser = 0u;
             restore_live_video();
             g_prev_joy0 = ReadJoypad(0); return;
@@ -1073,6 +1103,7 @@ static void encode_pv1000_host_in(uint16_t j0, uint16_t j1, uint8_t out[16]) {
     memset(out, 0, 16u);
     out[0] = encode_creati_pad(j0);
     out[1] = encode_creati_pad(j1);
+    out[2] = g_force_pending ? 1u : 0u; /* cfg_flags b0 = force_redraw */
     out[3] = (uint8_t)(g_tap_entry & 0xFFu);
     out[4] = (uint8_t)(g_tap_entry >> 8);
 }
@@ -1234,6 +1265,7 @@ int main(void) {
 
         coproc_cmd_cpu_step_t cs = { PV_FRAME_CYC, 0u, 0u };
         (void)cp_send_cmd_flags(COPROC_CMD_CPU_STEP, COPROC_FLAG_NO_ACK, &cs, sizeof(cs), 0u);
+        g_force_pending = 0u; /* this step carried the force flag uploaded above */
     next_frame:;
     }
 }

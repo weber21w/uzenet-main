@@ -232,7 +232,7 @@ static int un_http_io_read(int fd, mbedtls_ssl_context *ssl, void *dst, size_t l
     if (!ssl) return lwip_recv(fd, dst, len, 0);
     /* Use wall-clock ticks (CONFIG_FREERTOS_HZ may be 1000 Hz -> 1 ms/tick!) */
     TickType_t t0 = xTaskGetTickCount();
-    const TickType_t limit = pdMS_TO_TICKS(5000) ? pdMS_TO_TICKS(5000) : 500u;
+    const TickType_t limit = pdMS_TO_TICKS(12000) ? pdMS_TO_TICKS(12000) : 1200u;
     for (;;) {
         int r =
 #if defined(CONFIG_MBEDTLS_DYNAMIC_BUFFER)
@@ -254,7 +254,7 @@ static bool un_http_io_write_all(int fd, mbedtls_ssl_context *ssl, const void *s
     const uint8_t *p = (const uint8_t *)src;
     size_t sent = 0u;
     TickType_t t0 = xTaskGetTickCount();
-    const TickType_t limit = pdMS_TO_TICKS(5000) ? pdMS_TO_TICKS(5000) : 500u;
+    const TickType_t limit = pdMS_TO_TICKS(12000) ? pdMS_TO_TICKS(12000) : 1200u;
     while (sent < len) {
         size_t chunk = len - sent;
         if (ssl && chunk > MBEDTLS_SSL_OUT_CONTENT_LEN) chunk = MBEDTLS_SSL_OUT_CONTENT_LEN;
@@ -480,7 +480,6 @@ static __attribute__((unused)) void un_net_buf_set_auto(uint16_t wnd) {
     un_net_buf_auto_wnd = wnd ? un_net_buf_clamp_wnd(wnd) : 0u;
 }
 #include "un_boot.inc"
-#include "un_lan.inc"
 #include "un_coproc.inc"
 #include "un_lan_room.inc"
 #include "un_mux.inc"
@@ -501,9 +500,6 @@ static void un_fast_sync_owned(void) {
 #endif
 #ifdef CONFIG_UN_COPROC
     if (ucp_active) owned = true;
-#endif
-#ifdef CONFIG_UN_LAN_TERMINAL
-    if (ul_active || ul_fenced) owned = true;
 #endif
     if (owned) {
         un_uart0_fast_set_wake_task(un_task_handle);
@@ -682,10 +678,6 @@ static void un_receive_byte(uint8_t byte){
     else un_exiting=un_session_dispatch(&un_session,n)!=0;
 }
 static int32_t un_at_read(uint8_t *buf,int32_t n) {
-#ifdef CONFIG_UN_LAN_TERMINAL
-    if(ul_fenced)return 0;
-    if(ul_active)return ul_read(buf,n);
-#endif
 #ifdef CONFIG_UN_COPROC
     if(ucp_active)return 0;
 #endif
@@ -753,10 +745,6 @@ static int32_t un_at_read(uint8_t *buf,int32_t n) {
     return result;
 }
 static int32_t un_at_available(void) {
-#ifdef CONFIG_UN_LAN_TERMINAL
-    if(ul_fenced)return 0;
-    if(ul_active)return ul_available();
-#endif
 #ifdef CONFIG_UN_COPROC
     if(ucp_active)return 0;
 #endif
@@ -824,10 +812,6 @@ static int32_t un_at_available(void) {
     return result;
 }
 static int32_t un_at_write(uint8_t *data,int32_t n) {
-#ifdef CONFIG_UN_LAN_TERMINAL
-    if(ul_fenced)return -1;
-    if(ul_active)return ul_write(data,n);
-#endif
 #ifdef CONFIG_UN_COPROC
     if(ucp_active)return -1;
 #endif
@@ -1006,9 +990,6 @@ static bool un_at_wait(int32_t timeout) {
     return result;
 }
 static bool un_uart_notify(int32_t n,uint32_t timeout) {
-#ifdef CONFIG_UN_LAN_TERMINAL
-    if(ul_active||ul_fenced){xTaskNotifyGive(un_task_handle);return true;}
-#endif
 #ifdef CONFIG_UN_COPROC
     if(ucp_active){xTaskNotifyGive(un_task_handle);return true;}
 #endif
@@ -1108,9 +1089,6 @@ static bool un_enter(void) {
 }
 static void un_gpio_sample(TimerHandle_t timer) {
     (void)timer;
-#ifdef CONFIG_UN_LAN_TERMINAL
-    if(ul_enabled||ul_fenced)return;
-#endif
 #ifdef CONFIG_UN_BOOT6_HOST
     if(un_boot6_owned())return;
 #endif
@@ -1492,12 +1470,12 @@ static void un_worker(void *unused) {
 #ifdef CONFIG_UN_LOW_LATENCY
         un_network_beacon_service();
 #endif
-#ifdef CONFIG_UN_LAN_TERMINAL
-        if(ul_tick()){vTaskDelay(1);continue;}
-#endif
 #ifdef CONFIG_UN_COPROC
         ucp_ntp_tick();
         if(ucp_tick()){
+#ifdef CONFIG_UN_BOOT6_HOST
+            un_boot6_app_dbg_tick();
+#endif
 #ifdef CONFIG_UN_MUX
             un_mux_tick();
 #endif
@@ -1506,6 +1484,9 @@ static void un_worker(void *unused) {
 #endif
             ulTaskNotifyTake(pdTRUE,1);continue;
         }
+#endif
+#ifdef CONFIG_UN_BOOT6_HOST
+        un_boot6_app_dbg_tick();
 #endif
 #ifdef CONFIG_UN_LAN_ROOM
         un_lan_room_tick();

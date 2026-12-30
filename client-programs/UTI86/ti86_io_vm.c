@@ -45,7 +45,7 @@ typedef int            int32_t;
 #define APU_W_PIN_CFG     0x0C
 #define APU_W_PIN_EDGE    0x0D
 #define APU_PIN_ENABLE    0x01
-#define APU_PIN_KEEP_LVL  0x02
+#define APU_PIN_KEEP_LVL  0x01  /* COPROC_APU_PIN_EDGE_KEEP_LVL (0x02 is STOP_PAT) */
 
 #define KIND_READ         0
 #define KIND_WRITE        1
@@ -183,7 +183,6 @@ static void render_lcd_frame(void) {
         }
         if (h == 0u) h = 1u;
         if (strip_hash[s] != h) {
-            strip_hash[s] = h;
             dirty++;
             for (r = 0; r < 8; r++) {
                 int32_t ly = wide128 ? (y0 + r) : ((y0 + r + lcd_z) & 63);
@@ -213,6 +212,7 @@ static void render_lcd_frame(void) {
                 }
             }
             fb_blit_lcd_strip(s, wide128);
+            strip_hash[s] = h; /* only once the strip blit was issued */
         }
     }
     host_status[0]  = ++frame_cnt;

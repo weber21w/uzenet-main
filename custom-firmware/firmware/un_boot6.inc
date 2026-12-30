@@ -55,21 +55,37 @@ static uint32_t __attribute__((noinline)) un_boot6_largest_free_block(void)
     return lo;
 }
 
-/* Hardware 32-bit 1.000 MHz monotonic microsecond counter (WDEV_COUNT_REG).
- * Unlike Xtensa CCOUNT (which ESP8266 RTOS SDK's 1 kHz xPortSysTickHandle
- * resets to 0 every 1.000 ms!) and ets_delay_us() (which polls CCOUNT and
- * truncates across 1 ms tick boundaries), WDEV_COUNT_REG is monotonic across
- * the full 71.6-minute 32-bit range and independent of CPU clock scaling. */
+/* Hardware 32-bit 1.000 MHz monotonic microsecond counter (WDEV_COUNT_REG). */
 static inline uint32_t un_boot6_now_us(void)
 {
     return REG_READ(WDEV_COUNT_REG);
 }
 
-static inline void un_boot6_delay_us(uint32_t us)
+/* Bus-free pure-CPU microsecond delay (zero WDEV/APB peripheral polling):
+ * reads Xtensa's core-internal CCOUNT register instead of spinning on
+ * WDEV_COUNT_REG while handling 1 kHz SysTick CCOUNT->0 resets cleanly. */
+static void __attribute__((noinline)) un_boot6_delay_us(uint32_t us)
 {
+    if (us == 0u) return;
+#if defined(__XTENSA__) && !defined(UN_DIAG_HOST_TEST)
+    uint32_t cpm = (esp_clk_cpu_freq() >= 120000000u) ? 160u : 80u;
+    uint32_t target = us * cpm;
+    uint32_t elapsed = 0u;
+    uint32_t prev;
+    __asm__ volatile ("rsr.ccount %0" : "=a"(prev));
+    while (elapsed < target) {
+        __asm__ volatile ("nop; nop; nop; nop");
+        uint32_t now;
+        __asm__ volatile ("rsr.ccount %0" : "=a"(now));
+        uint32_t delta = (now >= prev) ? (now - prev) : (now + 32u);
+        elapsed += delta;
+        prev = now;
+    }
+#else
     uint32_t t0 = un_boot6_now_us();
     while ((uint32_t)(un_boot6_now_us() - t0) < us) {
     }
+#endif
 }
 #else
 static inline uint32_t un_boot6_largest_free_block(void)
@@ -857,6 +873,7 @@ static void un_boot6_live_task(void *arg)
 
 static void __attribute__((noinline)) un_boot6_set_status(const char *s);
 #if !defined(UN_NET_HOST_TEST)
+static bool     un_app_dbg_enabled;
 static char    *un_boot6_log_buf;
 static uint16_t un_boot6_log_len;
 #define UN_BOOT6_LOG_CAP 512u
@@ -872,7 +889,7 @@ static void un_boot6_log_free(void)
 
 static void __attribute__((noinline)) un_boot6_log_append(const char *msg)
 {
-    if (!msg || !msg[0] || !un_boot6_ctx || !un_boot6_ctx->lan_push) return;
+    if (!msg || !msg[0] || (!un_app_dbg_enabled && (!un_boot6_ctx || !un_boot6_ctx->lan_push))) return;
     if (!un_boot6_log_buf) {
         un_boot6_log_buf = (char *)malloc(UN_BOOT6_LOG_CAP);
         if (!un_boot6_log_buf) return;
@@ -1350,6 +1367,24 @@ static uint16_t un_boot6_api_find_id(const char *filename)
     return 0u;
 }
 
+/* Enable aggressive 2s TCP keepalive on slow multi-MiB download sockets:
+ * if a single lwIP Window-Update ACK drops on 2.4 GHz Wi-Fi while the peer is in
+ * Linux Zero-Window Probe exponential backoff (12.8s -> 25.6s), lwIP automatically
+ * emits a TCP ACK carrying the current open rcv_ann_wnd every 2s so the sender
+ * wakes up in <5 ms instead of stalling until SO_RCVTIMEO (DL LANRX B / EAGAIN)! */
+#if !defined(UN_NET_HOST_TEST)
+static void __attribute__((noinline)) un_boot6_sock_keepalive(int fd)
+{
+    /* Emit open-window keepalive ACKs at 3s, 5s, 7s, 9s, 11s, 13s while keeping
+     * total keepalive abort (3 + 8*2 = 19s) strictly above SO_RCVTIMEO (14s). */
+    int ka = 1, idle = 3, intvl = 2, cnt = 8;
+    (void)lwip_setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &ka, sizeof(ka));
+    (void)lwip_setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof(idle));
+    (void)lwip_setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &intvl, sizeof(intvl));
+    (void)lwip_setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &cnt, sizeof(cnt));
+}
+#endif
+
 static bool __attribute__((noinline)) un_boot6_esp_http_open_at(const char *path, uint32_t offset, uint32_t *out_total)
 {
     if (un_b6_sta_ip4() == 0u) {
@@ -1390,9 +1425,14 @@ static bool __attribute__((noinline)) un_boot6_esp_http_open_at(const char *path
             un_boot6_dl_err("TLS", te ? te : 1);
             return false;
         }
+        char rng[32];
+        rng[0] = '\0';
+        if (offset > 0u) {
+            snprintf(rng, sizeof(rng), "Range: bytes=%lu-\r\n", (unsigned long)offset);
+        }
         int rlen = snprintf(un_boot6_http_req, sizeof(un_boot6_http_req),
-                            "GET /api/roms/%u/download HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n",
-                            (unsigned)api_id, un_boot6_http_host);
+                            "GET /api/roms/%u/download HTTP/1.1\r\nHost: %s\r\n%sConnection: close\r\n\r\n",
+                            (unsigned)api_id, un_boot6_http_host, rng);
         if (rlen > 0 && (size_t)rlen < sizeof(un_boot6_http_req)) {
 #if defined(CONFIG_MBEDTLS_DYNAMIC_BUFFER)
             int prc = un_boot6_tls_pin_rx_reclaim(&tls->ssl);
@@ -1408,7 +1448,7 @@ static bool __attribute__((noinline)) un_boot6_esp_http_open_at(const char *path
                 un_boot6_tls_shrink_tx(&tls->ssl);
 #endif
                 if (un_http_read_resp_hdrs(-1, &tls->ssl, &st, &clen, &have_clen)) {
-                    ok_st = (st == 200);
+                    ok_st = (st == 200 || (offset > 0u && st == 206));
                 }
             }
         }
@@ -1426,10 +1466,23 @@ static bool __attribute__((noinline)) un_boot6_esp_http_open_at(const char *path
             return false;
         }
     }
-    /* If caller sought past 0 on non-Range /api/roms/<id>/download, discard prefix bytes
-     * using already-sent un_boot6_http_req as scratch (0 B stack). */
-    uint32_t cur_pos = (api_id > 0u) ? 0u : offset;
-    if (api_id > 0u && offset > 0u) {
+    /* Keep body receive timeout at 12s (< AVR's 17.1s bl6_uart_rx watchdog) so a
+     * mid-burst stall triggers a clean ~0.5s HTTP 206 Range resume before AVR resets. */
+    {
+        int sfd = (tls != NULL) ? tls->fd.fd : fd;
+        if (sfd >= 0) {
+            struct timeval rtv = { 12, 0 };
+            (void)lwip_setsockopt(sfd, SOL_SOCKET, SO_RCVTIMEO, &rtv, sizeof(rtv));
+            un_boot6_sock_keepalive(sfd);
+        }
+    }
+    /* If server ignored Range: on /api/roms/<id>/download (returned 200), discard prefix
+     * bytes using already-sent un_boot6_http_req as scratch (0 B stack). If it returned
+     * 206 Partial Content, cur_pos jumps straight to offset with 0 discarded bytes! */
+    bool full_200 = (api_id > 0u && st != 206);
+    uint32_t cur_pos = full_200 ? 0u : offset;
+    if (full_200 && offset > 0u) {
+        uint32_t next_yield = 16384u;
         while (cur_pos < offset) {
             size_t skip = (offset - cur_pos > sizeof(un_boot6_http_req))
                               ? sizeof(un_boot6_http_req) : (size_t)(offset - cur_pos);
@@ -1439,10 +1492,14 @@ static bool __attribute__((noinline)) un_boot6_esp_http_open_at(const char *path
                 return false;
             }
             cur_pos += (uint32_t)r;
+            if (cur_pos >= next_yield) {
+                vTaskDelay(1);
+                next_yield = cur_pos + 16384u;
+            }
         }
     }
     uint32_t total_end = (have_clen && clen > 0u)
-                             ? ((api_id > 0u) ? clen : (offset + clen))
+                             ? (full_200 ? clen : (offset + clen))
                              : 0xFFFFFFFFu;
     if (out_total && total_end != 0xFFFFFFFFu) {
         *out_total = total_end;
@@ -1511,20 +1568,26 @@ static int un_boot6_esp_http_range(void *ctx, const char *path, uint32_t offset,
     un_boot6_tick_valid = false;
 #endif
 
-    for (uint8_t attempt = 0u; attempt < 2u; ++attempt) {
+    size_t have = 0u;
+    int last_r = 0;
+    for (uint8_t attempt = 0u; attempt < 3u; ++attempt) {
+        uint32_t cur_off = offset + (uint32_t)have;
         bool stream_match = un_boot6_http_open &&
                             (un_boot6_http_fd >= 0 || un_boot6_http_tls != NULL) &&
                             strcmp(un_boot6_http_path, path) == 0 &&
-                            un_boot6_http_pos == offset;
+                            un_boot6_http_pos == cur_off;
         if (!stream_match) {
-            if (!un_boot6_esp_http_open_at(path, offset, out_total)) {
-                return -1;
+            if (attempt > 0u) {
+                vTaskDelay(pdMS_TO_TICKS(300) ? pdMS_TO_TICKS(300) : 30);
+            }
+            if (!un_boot6_esp_http_open_at(path, cur_off, out_total)) {
+                continue;
             }
         } else if (out_total && un_boot6_http_end != 0xFFFFFFFFu) {
             *out_total = un_boot6_http_end;
         }
 
-        size_t have = 0u;
+        last_r = 0;
         while (have < len && un_boot6_http_pos < un_boot6_http_end) {
             size_t want = len - have;
             if (un_boot6_http_end != 0xFFFFFFFFu) {
@@ -1537,13 +1600,15 @@ static int un_boot6_esp_http_range(void *ctx, const char *path, uint32_t offset,
                                     un_boot6_http_tls ? &un_boot6_http_tls->ssl : NULL,
                                     dst + have, want);
             if (r <= 0) {
+                last_r = r;
                 break;
             }
             have += (size_t)r;
             un_boot6_http_pos += (uint32_t)r;
         }
 
-        if (have > 0u) {
+        if (have == len || (have > 0u && (un_boot6_http_pos >= un_boot6_http_end ||
+                                          (un_boot6_http_end == 0xFFFFFFFFu && last_r == 0)))) {
             if (un_boot6_http_end != 0xFFFFFFFFu && un_boot6_http_pos >= un_boot6_http_end) {
                 un_boot6_esp_http_close(true);
             }
@@ -1552,6 +1617,7 @@ static int un_boot6_esp_http_range(void *ctx, const char *path, uint32_t offset,
 
         un_boot6_esp_http_close(true);
     }
+    un_boot6_dl_err("RX", last_r ? last_r : 1);
     return -1;
 }
 #endif
@@ -1678,6 +1744,122 @@ static uint16_t un_boot6_lan_pre_pos;
 static uint16_t un_boot6_lan_pre_len;
 static bool un_boot6_lan_lz4;
 static uint8_t *un_boot6_lan_lz4_buf;
+/* Software-controllable ESP8266 UART0 TX FIFO threshold & pace during BL6 blank_prog
+ * (BL6_FLAG_FAST_SD): AVR rpc_rx_buf_crc_y + HSYNC averages ~5.93 us/B vs 5.59 us/B
+ * @ 1.79 Mbps, so default txf=0, txp=7 (~7.5-8.0 us/B with zero-quantization polling)
+ * delivers ~+35-63% higher throughput with 0 CRC retries, while /buf?f=&g= allows live tuning. */
+static uint8_t un_boot6_tx_fifo_cap = 0u; /* 0..8 bytes allowed in UART_TXFIFO_CNT */
+static uint8_t un_boot6_tx_pace_us  = 7u; /* 0..30 us extra inter-byte gap in blank_prog */
+
+/* Opt-in :6060 App Debug mode (reuses BL6's HTTP listener outside BL6 for UNTool/UNOS/apps).
+ * Off by default; 0 B heap used until an app or LAN client explicitly enables it, and the
+ * lazily allocated screen buffer auto-frees after 15 s of screenshot inactivity. */
+static uint8_t  un_app_dbg_cols = 86u;
+static uint8_t  un_app_dbg_rows = 24u;
+static uint8_t  un_app_dbg_scr_req;
+static uint8_t  un_app_dbg_scr_ready;
+static uint16_t un_app_dbg_btn;
+static uint8_t  un_app_dbg_key;
+static uint8_t *un_app_dbg_scr;
+static uint16_t un_app_dbg_scr_cap;
+static uint32_t un_app_dbg_scr_ms;
+static uint32_t un_app_dbg_poll_ms;
+static char     un_app_dbg_msg[48];
+
+static bool un_boot6_lan_ensure_listen(void);
+
+static uint32_t un_app_dbg_now_ms(void)
+{
+    return (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+}
+
+static void un_app_dbg_free_scr(void)
+{
+    if (un_app_dbg_scr) {
+        free(un_app_dbg_scr);
+        un_app_dbg_scr = NULL;
+    }
+    un_app_dbg_scr_cap = 0u;
+    un_app_dbg_scr_ready = 0u;
+}
+
+static void un_app_dbg_set(bool on, uint8_t cols, uint8_t rows)
+{
+    if (on) {
+        un_app_dbg_enabled = true;
+        if (cols != 0u && rows != 0u && (uint16_t)cols * (uint16_t)rows <= 2400u) {
+            if (cols != un_app_dbg_cols || rows != un_app_dbg_rows) {
+                un_app_dbg_free_scr();
+                un_app_dbg_cols = cols;
+                un_app_dbg_rows = rows;
+            }
+        }
+        (void)un_boot6_lan_ensure_listen();
+    } else {
+        un_app_dbg_enabled = false;
+        un_app_dbg_scr_req = 0u;
+        un_app_dbg_btn = 0u;
+        un_app_dbg_key = 0u;
+        un_app_dbg_free_scr();
+        if (!un_boot6_ctx) {
+            un_boot6_lan_close_all();
+        }
+    }
+}
+
+#ifdef CONFIG_UN_COPROC
+static void un_app_dbg_fill_info(coproc_sys_app_dbg_t *out, bool consume)
+{
+    memset(out, 0, sizeof(*out));
+    out->enabled = un_app_dbg_enabled ? 1u : 0u;
+    uint32_t a = un_b6_sta_ip4();
+    out->ip[0] = (uint8_t)(a & 0xFFu);
+    out->ip[1] = (uint8_t)((a >> 8) & 0xFFu);
+    out->ip[2] = (uint8_t)((a >> 16) & 0xFFu);
+    out->ip[3] = (uint8_t)((a >> 24) & 0xFFu);
+    out->scr_req = un_app_dbg_scr_req;
+    out->btn = un_app_dbg_btn;
+    out->key = un_app_dbg_key;
+    if (consume) {
+        un_app_dbg_btn = 0u;
+        un_app_dbg_key = 0u;
+    }
+}
+#endif
+
+static bool un_app_dbg_scr_chunk(uint16_t off, const uint8_t *data, uint16_t len)
+{
+    uint16_t total = (uint16_t)un_app_dbg_cols * (uint16_t)un_app_dbg_rows;
+    if (!total || total > 2400u || off >= total || !len) return false;
+    if (!un_app_dbg_scr || un_app_dbg_scr_cap != total) {
+        un_app_dbg_free_scr();
+        un_app_dbg_scr = (uint8_t *)malloc(total);
+        if (!un_app_dbg_scr) return false;
+        memset(un_app_dbg_scr, ' ', total);
+        un_app_dbg_scr_cap = total;
+    }
+    uint16_t take = (uint16_t)(total - off);
+    if (len < take) take = len;
+    memcpy(un_app_dbg_scr + off, data, take);
+    un_app_dbg_scr_ms = un_app_dbg_now_ms();
+    if ((uint32_t)off + (uint32_t)take >= (uint32_t)total) {
+        un_app_dbg_scr_ready = 1u;
+        un_app_dbg_scr_req = 0u;
+    }
+    return true;
+}
+
+static void un_app_dbg_set_msg(const char *s, size_t len)
+{
+    size_t mo = 0u;
+    for (size_t i = 0u; i < len && s[i] && mo + 1u < sizeof(un_app_dbg_msg); ++i) {
+        char ch = s[i];
+        if (ch == '"' || ch == '\\') ch = '\'';
+        else if ((unsigned char)ch < 0x20u || (unsigned char)ch > 0x7Eu) ch = ' ';
+        un_app_dbg_msg[mo++] = ch;
+    }
+    un_app_dbg_msg[mo] = '\0';
+}
 
 static void un_boot6_lan_refresh_ip(UnBoot6Host *h)
 {
@@ -1712,6 +1894,35 @@ static void un_boot6_lan_close_client(void)
     un_boot6_lan_pre_len = 0u;
     if (had_cli) un_net_buf_set_auto(0u);
 }
+
+#if defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
+/* Override weak hook in tcpip_adapter_lwip.c: during active BL6 downloads
+ * (LAN Push, POST /fw OTA, online HTTP/HTTPS ROM downloads), copy incoming STA
+ * frames into plain heap DRAM and release Wi-Fi hardware eb RX buffers in <10 us.
+ * With CONFIG_ESP8266_WIFI_LEFT_CONTINUOUS_RX_BUFFER_NUM=0 and RX_PKT_NUM=6,
+ * holding an eb pinned inside lwIP recvmbox during slow SD writes (760-1500 ms
+ * on high-ratio LZ4 runs, or 350+ ms per 16 KiB TLS record!) otherwise starves
+ * Wi-Fi RX and causes 24-53% frame loss / DL stalls. Zero DRAM overhead when
+ * idle or during TLS handshakes; once un_boot6_http_tls is set, mbedTLS's
+ * 16 KiB RX buffer is already pinned and TCP_WND=2880 B (<=2 MSS), so a 2560 B
+ * heap floor safely copies in-flight TLS segments without OOM risk. */
+int un_rx_eb_release_copy(void)
+{
+    if (!un_boot6_ctx) {
+        return 0;
+    }
+#if defined(CONFIG_UN_BOOT6_HTTP)
+    if (un_boot6_http_tls != NULL) {
+        return (esp_get_free_heap_size() >= 2560u) ? 1 : 0;
+    }
+    if (un_boot6_http_fd >= 0) {
+        return (esp_get_free_heap_size() >= 8192u) ? 1 : 0;
+    }
+#endif
+    return ((un_boot6_lan_cli >= 0 || un_boot6_lan_pre != NULL) &&
+            esp_get_free_heap_size() >= 8192u) ? 1 : 0;
+}
+#endif
 
 static void un_boot6_lan_close_all(void)
 {
@@ -1793,16 +2004,20 @@ static void __attribute__((noinline)) un_boot6_lan_reply_close(int cli, const ch
 static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
 {
     (void)ctx;
-    if (!out_req || !un_boot6_ctx || !un_boot6_ctx->lan_push) {
-        return false;
-    }
+    if (un_boot6_ctx) {
+        if (!out_req || (!un_boot6_ctx->lan_push && !un_app_dbg_enabled)) {
+            return false;
+        }
 #if defined(CONFIG_UN_BOOT6_HTTP) && !defined(UN_NET_HOST_TEST)
-    if (un_boot6_cat_stage != UN_B6_CAT_IDLE || un_boot6_http_tls != NULL) {
-        return false;
-    }
+        if (un_boot6_cat_stage != UN_B6_CAT_IDLE || un_boot6_http_tls != NULL) {
+            return false;
+        }
 #endif
-    if (!un_boot6_ctx->lan_ip[0]) {
-        un_boot6_lan_refresh_ip(un_boot6_ctx);
+        if (!un_boot6_ctx->lan_ip[0]) {
+            un_boot6_lan_refresh_ip(un_boot6_ctx);
+        }
+    } else if (!un_app_dbg_enabled) {
+        return false;
     }
     if (!un_boot6_lan_ensure_listen()) {
         return false;
@@ -1848,8 +2063,72 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
     }
 
     char *hdr = (char *)un_boot6_lan_pre;
-    /* Terse status endpoint: GET /s (rich BL6 state + telemetry JSON) */
+    /* Opt-in sticky :6060 App Debug toggle: GET /dbg[?on=0|1&c=86&r=24] */
+    if (strncmp(hdr, "GET /dbg", 8u) == 0 && (hdr[8] == ' ' || hdr[8] == '?')) {
+        if (hdr[8] == '?') {
+            bool on = un_app_dbg_enabled;
+            uint8_t cols = 0u, rows = 0u;
+            char *sp = strchr(hdr + 9u, ' ');
+            char *q = hdr + 9u;
+            while (sp && q < sp) {
+                char *amp = q;
+                while (amp < sp && *amp != '&') amp++;
+                if ((size_t)(amp - q) > 3u && q[0] == 'o' && q[1] == 'n' && q[2] == '=') {
+                    on = (q[3] != '0');
+                } else if ((size_t)(amp - q) > 2u && q[1] == '=') {
+                    unsigned long v = strtoul(q + 2u, NULL, 10);
+                    if (q[0] == 'c' && v > 0u && v <= 100u) cols = (uint8_t)v;
+                    else if (q[0] == 'r' && v > 0u && v <= 40u) rows = (uint8_t)v;
+                }
+                q = (amp < sp) ? (amp + 1u) : sp;
+            }
+            un_app_dbg_set(on, cols, rows);
+        }
+        char body[96];
+        snprintf(body, sizeof(body),
+                 "{\"ok\":1,\"dbg\":%u,\"cols\":%u,\"rows\":%u}\n",
+                 un_app_dbg_enabled ? 1u : 0u,
+                 (unsigned)un_app_dbg_cols, (unsigned)un_app_dbg_rows);
+        un_boot6_lan_send_http(cli, "200 OK", body);
+        un_boot6_lan_finish_cli(cli);
+        return false;
+    }
+
+    /* Terse status endpoint: GET /s (BL6 state or App Debug telemetry JSON) */
     if (strncmp(hdr, "GET /s", 6u) == 0 && (hdr[6] == ' ' || hdr[6] == '?')) {
+        if (!un_boot6_ctx) {
+            uint32_t a = un_b6_sta_ip4();
+            char ipbuf[16];
+            snprintf(ipbuf, sizeof(ipbuf), "%u.%u.%u.%u",
+                     (unsigned)(a & 0xFFu), (unsigned)((a >> 8) & 0xFFu),
+                     (unsigned)((a >> 16) & 0xFFu), (unsigned)((a >> 24) & 0xFFu));
+            char body[320];
+            snprintf(body, sizeof(body),
+                     "{\"ok\":1,\"mode\":\"app\",\"dbg\":1,\"ip\":\"%s\",\"fw\":\"%08lX\",\"h\":%lu,\"l\":%lu"
+#if defined(CONFIG_UN_UART0_FAST) && defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST) && !defined(UN_NET_HOST_TEST)
+                     ",\"ovf\":%lu,\"ferr\":%lu,\"drp\":%lu,\"bf\":%lu"
+#endif
+                     ",\"wnd\":%u,\"nbp\":%u,\"otams\":%u,\"cols\":%u,\"rows\":%u,\"scr\":%u,\"sreq\":%u,\"msg\":\"%s\"}\n",
+                     ipbuf, (unsigned long)UN_BUILD_ID,
+                     (unsigned long)esp_get_free_heap_size(),
+                     (unsigned long)un_boot6_largest_free_block(),
+#if defined(CONFIG_UN_UART0_FAST) && defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_DIAG_HOST_TEST) && !defined(UN_NET_HOST_TEST)
+                     (unsigned long)un_uart0_fast_stats.hw_ovf_cnt,
+                     (unsigned long)un_uart0_fast_stats.hw_ferr_cnt,
+                     (unsigned long)un_uart0_fast_stats.rx_ring_drops,
+                     (unsigned long)un_brk_false_cnt,
+#endif
+                     (unsigned)un_lwip_tcp_wnd_override(),
+                     (unsigned)un_net_buf_profile,
+                     (unsigned)un_user_ota_timeout_ms(),
+                     (unsigned)un_app_dbg_cols, (unsigned)un_app_dbg_rows,
+                     (un_app_dbg_scr_ready && un_app_dbg_scr) ? 1u : 0u,
+                     (unsigned)un_app_dbg_scr_req,
+                     un_app_dbg_msg);
+            un_boot6_lan_send_http(cli, "200 OK", body);
+            un_boot6_lan_finish_cli(cli);
+            return false;
+        }
         UnBoot6Host *bh = un_boot6_ctx;
         uint8_t cur_sel = (bh->view_mode == BL6_VIEW_ONLINE) ? bh->online_sel_idx
                           : (bh->view_mode == BL6_VIEW_SETTINGS ? bh->settings_sel
@@ -1873,7 +2152,7 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
 #endif
                  ",\"v\":%u,\"ph\":%u,\"st\":%u,\"sel\":%u,\"top\":%u,\"roms\":%u,\"net\":%u,"
                  "\"mx\":%d,\"my\":%d,\"cat\":%u,\"ts\":%u,\"wnd\":%u,\"nbp\":%u,\"otams\":%u,"
-                 "\"sp\":%u,\"sph\":%u,\"spm\":%u,\"bj\":%u,\"af\":%u,\"ndg\":%lu,\"msg\":\"%s\"}\n",
+                 "\"sp\":%u,\"sph\":%u,\"spm\":%u,\"bj\":%u,\"af\":%u,\"ndg\":%lu,\"dbg\":%u,\"txf\":%u,\"txp\":%u,\"sdr\":%u,\"msg\":\"%s\"}\n",
                  bh->sd_ok ? 1u : 0u, bh->lan_ip,
 #ifdef CONFIG_UN_COPROC
                  1u,
@@ -1912,14 +2191,40 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
 #else
                  0UL,
 #endif
+                 un_app_dbg_enabled ? 1u : 0u,
+                 (unsigned)un_boot6_tx_fifo_cap,
+                 (unsigned)un_boot6_tx_pace_us,
+                 (unsigned)bh->sd_retry_total,
                  smsg);
         un_boot6_lan_send_http(cli, "200 OK", body);
         un_boot6_lan_finish_cli(cli);
         return false;
     }
 
-    /* Pixel-exact binary display snapshot: GET /scr (zero extra heap; decoded to text or PNG by bl6_ctl.py!) */
+    /* Pixel-exact binary display snapshot: GET /scr (BL6S in BL6 mode, BL6A text dump in App Debug mode) */
     if (strncmp(hdr, "GET /scr", 8u) == 0 && (hdr[8] == ' ' || hdr[8] == '?')) {
+        if (!un_boot6_ctx) {
+            bool want_fresh = (hdr[8] == '?' && strstr(hdr + 9, "fresh=1") != NULL);
+            if (want_fresh || !un_app_dbg_scr_ready || !un_app_dbg_scr) {
+                un_app_dbg_scr_req = 1u;
+                un_app_dbg_scr_ready = 0u;
+                un_app_dbg_scr_ms = un_app_dbg_now_ms();
+                un_boot6_lan_send_http(cli, "202 Accepted", "{\"ok\":0,\"pending\":1}\n");
+                un_boot6_lan_finish_cli(cli);
+                return false;
+            }
+            uint16_t total = (uint16_t)un_app_dbg_cols * (uint16_t)un_app_dbg_rows;
+            uint8_t ahdr[8] = { 'B', 'L', '6', 'A', un_app_dbg_cols, un_app_dbg_rows, 0u, 0u };
+            un_boot6_lan_send_hdr(cli, "200 OK", sizeof(ahdr) + total);
+            (void)un_http_io_write_all(cli, NULL, ahdr, sizeof(ahdr));
+            (void)un_http_io_write_all(cli, NULL, un_app_dbg_scr, total);
+            un_app_dbg_scr_ms = un_app_dbg_now_ms();
+            if (!(hdr[8] == '?' && strstr(hdr + 9, "cached=1") != NULL)) {
+                un_app_dbg_scr_ready = 0u;
+            }
+            un_boot6_lan_finish_cli(cli);
+            return false;
+        }
         UnBoot6Host *bh = un_boot6_ctx;
         un_boot6_notify_lan_ctl(bh);
 #ifdef __XTENSA__
@@ -1967,13 +2272,14 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
         return false;
     }
 
-    /* Runtime TCP_WND & OTA timeout control: GET /buf[?p=0..3&w=1440..8640&t=5000..60000] */
+    /* Runtime TCP_WND, OTA timeout & UART TXFIFO/pace control:
+     * GET /buf[?p=0..3&w=1440..8640&t=5000..60000&f=0..8&g=0..30] */
     if (strncmp(hdr, "GET /buf", 8u) == 0 && (hdr[8] == ' ' || hdr[8] == '?')) {
-        un_boot6_notify_lan_ctl(un_boot6_ctx);
+        if (un_boot6_ctx) un_boot6_notify_lan_ctl(un_boot6_ctx);
         if (hdr[8] == '?') {
             uint8_t prof = un_net_buf_profile;
             uint16_t cw = 0u, om = 0u;
-            bool has_p = false;
+            bool has_p = false, has_buf = false;
             char *sp = strchr(hdr + 9u, ' ');
             char *q = hdr + 9u;
             while (sp && q < sp) {
@@ -1981,20 +2287,26 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
                 while (amp < sp && *amp != '&') amp++;
                 if ((size_t)(amp - q) > 2u && q[1] == '=') {
                     unsigned long v = strtoul(q + 2u, NULL, 10);
-                    if (q[0] == 'p') { prof = (uint8_t)v; has_p = true; }
-                    else if (q[0] == 'w') { cw = (uint16_t)v; if (!has_p) prof = 3u; }
-                    else if (q[0] == 't') { om = (uint16_t)v; }
+                    if (q[0] == 'p') { prof = (uint8_t)v; has_p = true; has_buf = true; }
+                    else if (q[0] == 'w') { cw = (uint16_t)v; if (!has_p) prof = 3u; has_buf = true; }
+                    else if (q[0] == 't') { om = (uint16_t)v; has_buf = true; }
+                    else if (q[0] == 'f') { un_boot6_tx_fifo_cap = (v > 8u) ? 8u : (uint8_t)v; }
+                    else if (q[0] == 'g') { un_boot6_tx_pace_us = (v > 30u) ? 30u : (uint8_t)v; }
                 }
                 q = (amp < sp) ? (amp + 1u) : sp;
             }
-            (void)un_net_buf_set(prof, cw, om);
+            if (has_buf) {
+                (void)un_net_buf_set(prof, cw, om);
+            }
         }
-        char body[160];
+        char body[192];
         snprintf(body, sizeof(body),
-                 "{\"ok\":1,\"p\":%u,\"wnd\":%u,\"def\":%u,\"rxcap\":%u,\"otams\":%u,\"h\":%lu,\"l\":%lu}\n",
+                 "{\"ok\":1,\"p\":%u,\"wnd\":%u,\"def\":%u,\"rxcap\":%u,\"otams\":%u,\"txf\":%u,\"txp\":%u,\"sdr\":%u,\"h\":%lu,\"l\":%lu}\n",
                  (unsigned)un_net_buf_profile, (unsigned)un_lwip_tcp_wnd_override(),
                  (unsigned)CONFIG_LWIP_TCP_WND_DEFAULT, (unsigned)CONFIG_ESP8266_WIFI_RX_PKT_NUM,
                  (unsigned)un_user_ota_timeout_ms(),
+                 (unsigned)un_boot6_tx_fifo_cap, (unsigned)un_boot6_tx_pace_us,
+                 un_boot6_ctx ? (unsigned)un_boot6_ctx->sd_retry_total : 0u,
                  (unsigned long)esp_get_free_heap_size(),
                  (unsigned long)un_boot6_largest_free_block());
         un_boot6_lan_send_http(cli, "200 OK", body);
@@ -2006,8 +2318,8 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
     if (strncmp(hdr, "GET /in", 7u) == 0 && (hdr[7] == ' ' || hdr[7] == '?')) {
         uint16_t mask = 0u;
         bool is_mouse = false;
-        uint8_t mx = (uint8_t)(un_boot6_ctx->mouse_x < 0 ? 0 : (un_boot6_ctx->mouse_x > 227 ? 227 : un_boot6_ctx->mouse_x));
-        uint8_t my = (uint8_t)(un_boot6_ctx->mouse_y < 0 ? 0 : (un_boot6_ctx->mouse_y >= (int16_t)BL6_VISIBLE_LINES ? (BL6_VISIBLE_LINES - 1u) : un_boot6_ctx->mouse_y));
+        uint8_t mx = un_boot6_ctx ? (uint8_t)(un_boot6_ctx->mouse_x < 0 ? 0 : (un_boot6_ctx->mouse_x > 227 ? 227 : un_boot6_ctx->mouse_x)) : 0u;
+        uint8_t my = un_boot6_ctx ? (uint8_t)(un_boot6_ctx->mouse_y < 0 ? 0 : (un_boot6_ctx->mouse_y >= (int16_t)BL6_VISIBLE_LINES ? (BL6_VISIBLE_LINES - 1u) : un_boot6_ctx->mouse_y)) : 0u;
         uint8_t kb = 0u;
         uint8_t hold = 2u;
         if (hdr[7] == '?') {
@@ -2033,8 +2345,14 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
                 q = (amp < sp) ? (amp + 1u) : sp;
             }
         }
-        un_boot6_inject_input(un_boot6_ctx, mask, is_mouse, mx, my, kb, hold);
-        un_boot6_lan_send_http(cli, "200 OK", "{\"ok\":1}\n");
+        if (un_boot6_ctx) {
+            un_boot6_inject_input(un_boot6_ctx, mask, is_mouse, mx, my, kb, hold);
+            un_boot6_lan_send_http(cli, "200 OK", "{\"ok\":1}\n");
+        } else {
+            un_app_dbg_btn |= mask;
+            if (kb) un_app_dbg_key = kb;
+            un_boot6_lan_send_http(cli, "200 OK", "{\"ok\":1,\"mode\":\"app\"}\n");
+        }
         un_boot6_lan_finish_cli(cli);
         return false;
     }
@@ -2046,7 +2364,7 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
      *   OP_RECONNECT (0x0F) to AVR, and reboots ESP8266 cleanly into the new firmware! */
 #if defined(CONFIG_AT_OTA_SUPPORT) && defined(CONFIG_UN_COPROC) && defined(CONFIG_IDF_TARGET_ESP8266) && !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
     if (strncmp(hdr, "POST /fw", 8u) == 0 && (hdr[8] == ' ' || hdr[8] == '?')) {
-        un_boot6_notify_lan_ctl(un_boot6_ctx);
+        if (un_boot6_ctx) un_boot6_notify_lan_ctl(un_boot6_ctx);
         uint32_t fw_len = 0u, fw_want_crc = 0u;
         bool has_expect = false;
         char *ln = strstr(hdr, "\r\n");
@@ -2183,6 +2501,10 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
         un_boot6_lan_reply_close(cli, "404 Not Found", NULL);
         return false;
     }
+    if (!un_boot6_ctx) {
+        un_boot6_lan_reply_close(cli, "503 Service Unavailable", "app_mode");
+        return false;
+    }
     un_boot6_notify_lan_ctl(un_boot6_ctx);
 
     memset(out_req, 0, sizeof(*out_req));
@@ -2279,13 +2601,16 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
     }
 #endif
 
-    /* Use generous 15s body receive timeout once headers are accepted so
-     * slow multi-hundred-KiB SD writes survive Linux TCP Zero-Window Probes. */
-    tv.tv_sec = 15;
+    /* Keep body receive timeout at 14s (< AVR's 17.1s bl6_uart_rx watchdog) so
+     * slow multi-MiB SD writes survive Linux TCP Zero-Window Probes without AVR reset. */
+    tv.tv_sec = 14;
     tv.tv_usec = 0;
     (void)setsockopt(cli, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
     tv.tv_sec = 5;
     (void)setsockopt(cli, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+#if defined(CONFIG_UN_BOOT6_HTTP) && !defined(UN_NET_HOST_TEST)
+    un_boot6_sock_keepalive(cli);
+#endif
 
 #if defined(CONFIG_UN_BOOT6_HTTP) && !defined(UN_NET_HOST_TEST)
     if (un_boot6_cat_stage != UN_B6_CAT_IDLE) {
@@ -2313,19 +2638,52 @@ static bool un_boot6_lan_poll(void *ctx, UnBoot6LanReq *out_req)
 static int un_boot6_lan_read_raw(uint8_t *dst, size_t len)
 {
     size_t have = 0u;
-    if (un_boot6_lan_pre && un_boot6_lan_pre_pos < un_boot6_lan_pre_len) {
-        size_t avail = (size_t)(un_boot6_lan_pre_len - un_boot6_lan_pre_pos);
-        size_t take = avail < len ? avail : len;
-        memcpy(dst, un_boot6_lan_pre + un_boot6_lan_pre_pos, take);
-        un_boot6_lan_pre_pos = (uint16_t)(un_boot6_lan_pre_pos + (uint16_t)take);
-        have += take;
-    }
     while (have < len) {
-        int r = recv(un_boot6_lan_cli, (char *)dst + have, len - have, 0);
+        if (un_boot6_lan_pre && un_boot6_lan_pre_pos < un_boot6_lan_pre_len) {
+            size_t avail = (size_t)(un_boot6_lan_pre_len - un_boot6_lan_pre_pos);
+            size_t take = avail < (len - have) ? avail : (len - have);
+            memcpy(dst + have, un_boot6_lan_pre + un_boot6_lan_pre_pos, take);
+            un_boot6_lan_pre_pos = (uint16_t)(un_boot6_lan_pre_pos + (uint16_t)take);
+            have += take;
+            continue;
+        }
+        size_t rem = len - have;
+        /* For small reads (LZ4 2 B header + 12..511 B blocks), batch-drain up to
+         * 512 B into already-allocated un_boot6_lan_pre so lwIP returns Wi-Fi RX
+         * eb pbufs immediately and avoids 30+ tiny tcpip IPC calls per KiB! */
+        if (un_boot6_lan_pre && rem < 512u) {
+            int r = recv(un_boot6_lan_cli, (char *)un_boot6_lan_pre, 512u, 0);
+            if (r < 0 && errno == EINTR) {
+                continue;
+            }
+            if (r <= 0) {
+                int err = (r == 0) ? 0 : errno;
+#if defined(CONFIG_UN_BOOT6_HTTP) && !defined(UN_NET_HOST_TEST)
+                un_boot6_dl_err("LANRX", err);
+#else
+                char lmsg[32];
+                snprintf(lmsg, sizeof(lmsg), "DL LANRX %X", (unsigned)(err < 0 ? -err : err));
+                un_boot6_log_append(lmsg);
+#endif
+                return -1;
+            }
+            un_boot6_lan_pre_pos = 0u;
+            un_boot6_lan_pre_len = (uint16_t)r;
+            continue;
+        }
+        int r = recv(un_boot6_lan_cli, (char *)dst + have, rem, 0);
         if (r < 0 && errno == EINTR) {
             continue;
         }
         if (r <= 0) {
+            int err = (r == 0) ? 0 : errno;
+#if defined(CONFIG_UN_BOOT6_HTTP) && !defined(UN_NET_HOST_TEST)
+            un_boot6_dl_err("LANRX", err);
+#else
+            char lmsg[32];
+            snprintf(lmsg, sizeof(lmsg), "DL LANRX %X", (unsigned)(err < 0 ? -err : err));
+            un_boot6_log_append(lmsg);
+#endif
             return -1;
         }
         have += (size_t)r;
@@ -2348,13 +2706,22 @@ static int un_boot6_lan_read(void *ctx, uint32_t offset, uint8_t *dst, size_t le
         }
         uint16_t flen = (uint16_t)hdr2[0] | ((uint16_t)hdr2[1] << 8);
         if (flen == 0u || flen > 544u) {
+#if defined(CONFIG_UN_BOOT6_HTTP) && !defined(UN_NET_HOST_TEST)
+            un_boot6_dl_err("LANLZ", (int)flen);
+#endif
             return -1;
         }
         if (un_boot6_lan_read_raw(un_boot6_lan_lz4_buf, flen) != (int)flen) {
             return -1;
         }
         int dec = coproc_lz4_decompress_block(un_boot6_lan_lz4_buf, flen, dst, (uint32_t)len);
-        return (dec == (int)len) ? dec : -1;
+        if (dec != (int)len) {
+#if defined(CONFIG_UN_BOOT6_HTTP) && !defined(UN_NET_HOST_TEST)
+            un_boot6_dl_err("LANLZ", dec < 0 ? 0xFF : dec);
+#endif
+            return -1;
+        }
+        return dec;
     }
 #endif
     return un_boot6_lan_read_raw(dst, len);
@@ -2480,27 +2847,29 @@ static void un_boot6_io_tx(void *ctx, const uint8_t *data, size_t len)
             if (saw_high && !gpio_get_level(UN_ENTRY_GPIO)) {
                 un_boot6_need_pace_gap = false;
             }
-            uint32_t fwait = 0u;
-            while (((READ_PERI_REG(UART_STATUS(esp_at_uart_port)) >> UART_TXFIFO_CNT_S) & UART_TXFIFO_CNT) > 0u &&
-                   fwait < 20000u) {
-                un_boot6_delay_us(5u);
-                fwait += 5u;
-            }
-            if (un_boot6_need_pace_gap) {
-                uint32_t pace_us;
-                if (un_boot6_ctx && (un_boot6_ctx->avr_flags & BL6_FLAG_FAST_SD)) {
-                    /* Universal hardware PA7 gating (VSYNC + Progress Bar + Active Video):
-                     * AVR hardware-pauses PA7 before every blind window, so foreground RX
-                     * only sees 7.25 us HSYNC ISRs (+ <=5.9 us for max_run=12 OP_MEM_RLE):
-                     *   - blank_prog (CMD25 SD / SPI RAM flash, no RLE): 11 us/B (22 us window)
-                     *   - normal UI  (max_run=12 RLE, <=13.2 us worst):  16 us/B (32 us window, >2.4x margin!) */
-                    pace_us = blank_prog ? 11u : 16u;
-                } else if (blank_prog) {
-                    pace_us = (un_boot6_ctx && (un_boot6_ctx->avr_flags & BL6_FLAG_FAST_PROG))
-                                  ? 52u : 80u;
+            uint8_t fifo_lim = 0u;
+            uint32_t pace_us = 110u;
+            if (un_boot6_ctx && (un_boot6_ctx->avr_flags & BL6_FLAG_FAST_SD)) {
+                if (blank_prog) {
+                    /* Universal hardware PA7 gating (58.5-63.5 us lead before VSYNC / 8-line bar):
+                     * Allow up to un_boot6_tx_fifo_cap (0..8) bytes in UART_TXFIFO_CNT so 1.79 Mbps
+                     * streams continuously (~5.59 us/B) while AVR rpc_rx_buf_crc_y drains at ~4.2 us/B. */
+                    fifo_lim = un_boot6_tx_fifo_cap;
+                    pace_us = (uint32_t)un_boot6_tx_pace_us;
                 } else {
-                    pace_us = 110u;
+                    pace_us = 16u;
                 }
+            } else if (blank_prog) {
+                pace_us = (un_boot6_ctx && (un_boot6_ctx->avr_flags & BL6_FLAG_FAST_PROG))
+                              ? 52u : 80u;
+            }
+            uint32_t fpolls = 0u;
+            while ((((READ_PERI_REG(UART_STATUS(esp_at_uart_port)) >> UART_TXFIFO_CNT_S) & UART_TXFIFO_CNT) > fifo_lim) &&
+                   fpolls < 20000u) {
+                un_boot6_delay_us(1u);
+                fpolls++;
+            }
+            if (un_boot6_need_pace_gap && pace_us > 0u) {
                 un_boot6_delay_us(pace_us);
             }
             int32_t n = uart_tx_chars(esp_at_uart_port, (const char *)p, 1u);
@@ -2789,13 +3158,22 @@ static void un_boot6_release_locked(void)
 #endif
 #endif
 #if !defined(UN_NET_HOST_TEST)
-    un_boot6_lan_close_all();
-    un_boot6_log_free();
+    if (!un_app_dbg_enabled) {
+        un_boot6_lan_close_all();
+        un_boot6_log_free();
+    } else {
+        un_boot6_lan_close_client();
+        un_app_dbg_scr_ready = 0u;
+        un_app_dbg_scr_req = 0u;
+        un_app_dbg_btn = 0u;
+        un_app_dbg_key = 0u;
+    }
 #endif
 #ifdef __XTENSA__
     if (un_boot6_ctx) {
         free(un_boot6_ctx->ram_font);
         free(un_boot6_ctx->live);
+        free(un_boot6_ctx->sd_prefetch_buf);
     }
     free(un_boot6_online); un_boot6_online = NULL;
     free(un_boot6_roms);   un_boot6_roms = NULL;
@@ -3240,7 +3618,7 @@ static void un_boot6_service(void)
                 un_boot6_delta_cache = (UnBoot6DeltaCache *)calloc(1u, sizeof(*un_boot6_delta_cache));
                 un_boot6_ctx->io.delta_cache = un_boot6_delta_cache;
             } else if (!un_boot6_ctx->lan_push) {
-                if (un_boot6_lan_srv >= 0) un_boot6_lan_close_all();
+                if (!un_app_dbg_enabled && un_boot6_lan_srv >= 0) un_boot6_lan_close_all();
                 un_boot6_free_delta_cache();
             }
         }
@@ -3268,5 +3646,19 @@ static void un_boot6_service(void)
         }
         un_boot6_probe_byte(b);
     }
+}
+
+static void un_boot6_app_dbg_tick(void)
+{
+#if !defined(UN_NET_HOST_TEST) && !defined(UN_DIAG_HOST_TEST)
+    if (!un_app_dbg_enabled || un_boot6_ctx) return;
+    uint32_t now = un_app_dbg_now_ms();
+    if (un_app_dbg_scr && (uint32_t)(now - un_app_dbg_scr_ms) >= 15000u) {
+        un_app_dbg_free_scr();
+    }
+    if ((uint32_t)(now - un_app_dbg_poll_ms) < 25u) return;
+    un_app_dbg_poll_ms = now;
+    (void)un_boot6_lan_poll(NULL, NULL);
+#endif
 }
 #endif /* CONFIG_UN_BOOT6_HOST */

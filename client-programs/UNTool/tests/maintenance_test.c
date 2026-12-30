@@ -17,6 +17,7 @@ u8 EspAtRunRaw(const char* cmd,u16 frames,EspAtResult* r){(void)frames;calls++;m
 char esp_unlink[2];static char defer;static unsigned homes;
 u8 EspCoprocLinkStatus(u8 *saved,u8 *state){if(!defer)return 0;if(saved)*saved=(defer=='1');if(state)*state=0;return 1;}
 PGM_P UzenetAssocDiagText_P(void){return 0;}
+u8 UzenetAssocLastLinkTest(EspCoprocLinkTestRes* out){if(mode!=3)return 0;memset(out,0,sizeof(*out));out->stage=3;out->tls_err=-0x2700;out->cert_flags=0x0200;out->min_heap=22528;return 1;}
 u8 EspAtRun_P(PGM_P cmd,u16 frames,EspAtResult* r){(void)frames;if(strstr(cmd,"CIPSTATUS"))r->tcp_connected=2;calls++;
 assert(!strstr(cmd,"AT+UN"));assert(!strstr(cmd,"SYSFLASH")&&!strstr(cmd,"CWJAP"));return 1;}
 UzenetAssocResult UzenetConfigureAndVerifySavedLink(const char* host){assert(!strcmp(host,"uzenet.us"));repairs++;return mode==3?UZASSOC_LINK_PING_FAIL:UZASSOC_OK;}

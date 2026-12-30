@@ -79,6 +79,7 @@ uint32_t strip_hash[24];
 
 /* Hardware state */
 uint8_t  inited;
+uint32_t next_tick;  /* absolute cycle of the next scheduled pulse event */
 uint8_t  vdp_fe;
 uint8_t  vdp_ff;
 uint8_t  snd_ctrl;
@@ -191,7 +192,6 @@ static void render_pv1000(int is_start) {
         if (has_pcg && !force_rom) h ^= pcg_hash;
         if (h == strip_hash[ty]) continue;
         if (dirty_cnt >= 3u) { more_dirty = 1u; break; }
-        strip_hash[ty] = h;
         dirty_cnt++;
 
         /* 10 groups of 3 tiles (24 source px -> 16 output px = 8 packed 4bpp bytes) */
@@ -234,6 +234,7 @@ static void render_pv1000(int is_start) {
         wr16(cmd_buf + 12, sbuf_off);
         wr16(cmd_buf + 14, 80u);
         __fb_draw(cmd_buf, 16);
+        strip_hash[ty] = h; /* only once drawn: a fuel-aborted row is redrawn on a later pulse */
     }
 
     host_status[0] = frame_cnt;
@@ -294,6 +295,14 @@ static void pv_io_wr(uint32_t port, uint8_t val) {
     }
 }
 
+/* Schedule the next pulse event relative to the previous one (no drift from handler
+ * latency); resync to now only when a whole interval late. */
+static void sched_tick(uint32_t cyc, uint32_t delta) {
+    next_tick += delta;
+    if ((int32_t)(next_tick - cyc) <= 0) next_tick = cyc + delta;
+    io_mbox[5] = next_tick;
+}
+
 int main(void) {
     uint32_t addr = io_mbox[0];
     uint32_t val  = io_mbox[1];
@@ -310,7 +319,8 @@ int main(void) {
         tick_phase = 0u; frame_cnt = 0u; pcg_hash = 0u;
         for (int i = 0; i < 24; i++) strip_hash[i] = 0x55555555u;
         draw_rect(0u, 0u, 160u, 200u, 0u);
-        io_mbox[5] = cyc + PV_ACTIVE_CYC;
+        next_tick = cyc + PV_ACTIVE_CYC;
+        io_mbox[5] = next_tick;
         if (kind == KIND_TICK || kind == KIND_INIT) return 0;
     }
 
@@ -322,29 +332,32 @@ int main(void) {
         io_mbox[4] = irq_level;
     } else if (kind == KIND_TICK) {
         if ((tick_phase & 1u) == 0u) {
-            /* Assert short /INT pulse (16 pulses during VBlank, pulse 0 = line 196 VBlank!) */
-            if (tick_phase == 0u) {
-                frame_cnt++;
-                render_pv1000(1);
-                status_fc = 0x02u; /* bit 1 = VBlank (line 196) */
-            } else {
-                if (more_dirty) render_pv1000(0);
-                status_fc |= 0x01u; /* bit 0 = matrix scan interrupt */
-            }
+            /* Assert short /INT pulse (16 pulses during VBlank, pulse 0 = line 196 VBlank!).
+             * IRQ, status and the next event are set before rendering so a fuel-aborted
+             * render can't drop the pulse or stall the scheduler. */
+            uint8_t ph = tick_phase;
+            if (ph == 0u) status_fc = 0x02u; /* bit 1 = VBlank (line 196) */
+            else          status_fc |= 0x01u; /* bit 0 = matrix scan interrupt */
             irq_level = 1u;
             io_mbox[4] = 1u;
-            io_mbox[5] = cyc + PV_PULSE_WIDTH;
+            sched_tick(cyc, PV_PULSE_WIDTH);
             tick_phase++;
+            if (ph == 0u) {
+                frame_cnt++;
+                render_pv1000(1);
+            } else if (more_dirty) {
+                render_pv1000(0);
+            }
         } else {
             /* Auto-deassert /INT pulse (exact NEC D65010G031 pulse behavior!) */
             irq_level = 0u;
             io_mbox[4] = 0u;
             if (tick_phase >= 31u) {
                 tick_phase = 0u;
-                io_mbox[5] = cyc + PV_TAIL_CYC + PV_ACTIVE_CYC;
+                sched_tick(cyc, PV_TAIL_CYC + PV_ACTIVE_CYC);
             } else {
                 tick_phase++;
-                io_mbox[5] = cyc + PV_PULSE_GAP;
+                sched_tick(cyc, PV_PULSE_GAP);
             }
         }
     }

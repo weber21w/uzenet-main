@@ -42,7 +42,7 @@ typedef int            int32_t;
 #define APU_SRC_LFSR    3
 #define APU_GATE_ON     0x01
 #define APU_P_DUTY      1
-#define APU_P_LFSR_LO   4
+#define APU_P_LFSR_LO   7   /* COPROC_APU_P_LFSR_TAP_LO (4 is VOL) */
 #define APU_P_LFSR_W    6
 
 /* IO_HOOK_VM mailbox kinds */
@@ -361,7 +361,9 @@ int main(void) {
         if (irq_pulse == 0u) {
             /* Start of 50 Hz VBlank: assert Z80 /INT for 48 T-states, then render ULA! */
             frame_start_cyc = cyc;
-            next_frame_cyc = cyc + SPEC_FRAME_CYC;
+            /* from the previous due time so the 50 Hz frame can't drift; resync if a whole frame late */
+            next_frame_cyc += SPEC_FRAME_CYC;
+            if ((int32_t)(next_frame_cyc - cyc) <= 0) next_frame_cyc = cyc + SPEC_FRAME_CYC;
             irq_pulse = 1;
             mbox.ctl_flags = 1u; /* /INT active! */
             mbox.next_event_cyc = cyc + SPEC_INT_PULSE;

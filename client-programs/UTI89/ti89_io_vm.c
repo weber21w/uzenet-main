@@ -43,7 +43,7 @@ typedef int            int32_t;
 #define APU_W_PIN_CFG     0x0C
 #define APU_W_PIN_EDGE    0x0D
 #define APU_PIN_ENABLE    0x01
-#define APU_PIN_KEEP_LVL  0x02
+#define APU_PIN_KEEP_LVL  0x01  /* COPROC_APU_PIN_EDGE_KEEP_LVL (0x02 is STOP_PAT) */
 
 #define KIND_READ         0
 #define KIND_WRITE        1
@@ -147,7 +147,6 @@ static void render_lcd_frame(void) {
         }
         if (h == 0u) h = 1u;
         if (strip_hash[s] != h) {
-            strip_hash[s] = h;
             dirty++;
             for (r = 0; r < 10; r++) {
                 int32_t roff = (y0 + r) * 20;
@@ -170,6 +169,7 @@ static void render_lcd_frame(void) {
                 }
             }
             fb_blit_strip(s);
+            strip_hash[s] = h; /* only once drawn: a fuel-aborted strip is redrawn next present */
         }
     }
 

@@ -72,12 +72,12 @@ Updating GitHub source does not replace the public download on uzenet.us.
 - [Historical implementation and validation notes](docs/DEVELOPMENT_NOTES.md)
 
 Copy only **UN_TOOL.UZE** to the SD card root, keeping its filename.
-Firmware, trust roots, helper programs and the LAN terminal page are embedded
+Firmware, trust roots and helper programs are embedded
 using packrom's `dependency=` support. No runtime data sidecars are required.
 
 The bundle selects a **1 MiB** or **2/4 MiB** factory image automatically from
 the flash ID. The final confirmation identifies the selected profile. Only ESP
-firmware OTA is disabled in the 1 MiB image. LAN terminal, BL6,
+firmware OTA is disabled in the 1 MiB image. BL6 (`:6060`),
 diagnostics, modern TLS and games are retained on both sizes. Both firmware
 profiles omit the unused MQTT, mDNS, WPS and SmartConfig AT services. Other AT
 services, including RF factory-test commands, remain available. UNTool ROM
@@ -101,7 +101,9 @@ The `--rom` option downloads the last published v1.2 ROM to
 `build/release/UN_TOOL.UZE`. The pinned build inputs include both matching
 firmware profiles. Use the development guide to rebuild the release from source.
 
-LAN terminal builds remain optional (`LAN_TERMINAL=0` by default).
+SD serial-dump builds remain optional (`SERIAL_DUMP=0` by default, enabling
+opt-in `:6060` LAN Debug via Bootloader 6's ESP8266 HTTP server; build with
+`SERIAL_DUMP=1` to include SD serial capture instead).
 The shared display inset defaults to three extra columns (`UI_TEXT_SHIFT=3`,
 range 0-6). The ESP32-C3 build is separate; see
 [its support notes](../../custom-firmware/ESP32-C3.md). Hardware validation of

@@ -147,6 +147,7 @@ static uint8_t  g_seq = 0u;
 static uint8_t  g_cp_ready = 0u;
 static uint8_t  g_apu_ready = 0u;
 static uint8_t  g_emu_running = 0u;
+static uint8_t  g_force_redraw_pending = 0u; /* CPU steps that must still carry host_in[4] force */
 static uint8_t  g_init_err = 0u;
 static uint8_t  g_scan_y = 0u;
 static uint16_t g_prev_joy0 = 0u;
@@ -424,7 +425,8 @@ static uint8_t cp_arena_upload_pgm(uint8_t slot, uint8_t buf_type, uint16_t dst_
 static uint8_t adpcm4_decode_nib(uint8_t nib) {
     uint8_t mag = (uint8_t)(nib & 0x07u);
     int16_t step = (int16_t)pgm_read_byte(&k_adpcm4_steps[g_adpcm_state]);
-    int16_t delta = (int16_t)(((uint16_t)step * (uint16_t)(mag * 2u + 1u)) >> 3);
+    int16_t delta = (int16_t)((((uint16_t)step * (uint16_t)(mag * 2u + 1u)) + 4u) >> 3); /* match firmware encoder rounding */
+    if (delta < 1) delta = 1; else if (delta > 127) delta = 127;
     if (nib & 0x08u) delta = -delta;
     int16_t acc = (int16_t)g_adpcm_accum + delta;
     if (acc < 0) acc = 0; else if (acc > 255) acc = 255;
@@ -718,6 +720,7 @@ static uint8_t boot_open_test_cart(void) {
                                      NES_IO_VM_DATA_BYTES, nes_open_chr, NES_OPEN_CHR_SIZE);
     if (ok) ok = cp_reset_nes_cpu(0u);
     if (ok) { strcpy_P(g_prog_name, PSTR("NES TEST")); g_emu_running = 1u; }
+    else g_emu_running = 0u; /* CHR/CPU already torn down */
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
 }
@@ -741,13 +744,14 @@ static uint8_t load_nes_from_spiram(uint32_t fsize, uint32_t fcrc, const char *f
     if (!g_cp_ready || fsize < 16400ul || fsize > UNES_NET_ROM_MAX) return 0u;
     WaitVsync(1u); SetRenderingParameters(FIRST_RENDER_LINE, 0u);
     uos_spi_video_request = 0u; uos_spi_video_active = 0u;
-    uint8_t hdr[16], prg = 0u, chr = 0u, map = 0u, mir = 0u, ok = 0u;
+    uint8_t hdr[16], prg = 0u, chr = 0u, map = 0u, mir = 0u, ok = 0u, touched = 0u;
     uint16_t skip = 16u;
     UosSpiRead(1u, 0u, hdr, 16u);
     if (!parse_ines_header(hdr, &prg, &chr, &map, &mir, &skip)) goto done;
 
     uint32_t prg_bytes = (uint32_t)prg << 14;
     if ((uint32_t)skip + prg_bytes > fsize) goto done;
+    touched = 1u; /* from here on the running cart's PRG flash / CHR are overwritten */
     for (uint32_t o = 0ul; o < prg_bytes; o += 256ul) {
         UosSpiRead(1u, (uint16_t)(skip + o), g_io_buf, 256u);
         if (!cp_flash_write_chunk(g_flash_prg_off + o, g_io_buf, 256u)) goto done;
@@ -774,6 +778,9 @@ static uint8_t load_nes_from_spiram(uint32_t fsize, uint32_t fcrc, const char *f
         g_prog_size = fsize; g_prog_crc32 = fcrc; g_emu_running = 1u; ok = 1u;
     }
 done:
+    if (!ok && touched) { /* old machine destroyed: never resume or host it */
+        g_emu_running = 0u; g_has_cart = 0u; g_cart_in_spiram = 0u; g_prog_size = 0ul; g_prog_crc32 = 0ul;
+    }
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
 }
@@ -782,7 +789,7 @@ static uint8_t load_nes_from_sd(const char *fname) {
     if (!g_sd_ok || !g_cp_ready) return 0u;
     WaitVsync(1u); SetRenderingParameters(FIRST_RENDER_LINE, 0u);
     uos_spi_video_request = 0u; uos_spi_video_active = 0u;
-    uint8_t ok = 0u;
+    uint8_t ok = 0u, touched = 0u;
     FRESULT fr = pf_open(fname); spi_restore_fast();
     if (fr != FR_OK) goto done;
     uint32_t fsize = g_fs.fsize;
@@ -796,7 +803,7 @@ static uint8_t load_nes_from_sd(const char *fname) {
 
     uint8_t save_spi = (fsize <= UNES_NET_ROM_MAX) ? 1u : 0u;
     uint32_t crc = crc32_update(0xFFFFFFFFul, hdr, 16u);
-    if (save_spi) UosSpiWrite(1u, 0u, hdr, 16u);
+    if (save_spi) { g_cart_in_spiram = 0u; UosSpiWrite(1u, 0u, hdr, 16u); } /* staged mirror replaced */
     if (skip > 16u) {
         for (uint16_t o = 16u; o < skip; o += 256u) {
             fr = pf_read(g_io_buf, 256u, &br); spi_restore_fast();
@@ -807,6 +814,7 @@ static uint8_t load_nes_from_sd(const char *fname) {
     }
 
     uint32_t prg_bytes = (uint32_t)prg << 14;
+    touched = 1u; /* from here on the running cart's PRG flash / CHR are overwritten */
     for (uint32_t o = 0ul; o < prg_bytes; o += 256ul) {
         fr = pf_read(g_io_buf, 256u, &br); spi_restore_fast();
         if (fr != FR_OK || br != 256u) goto done;
@@ -841,6 +849,9 @@ static uint8_t load_nes_from_sd(const char *fname) {
         g_prog_size = fsize; g_prog_crc32 = crc ^ 0xFFFFFFFFul; g_emu_running = 1u; ok = 1u;
     }
 done:
+    if (!ok && touched) { /* old machine destroyed: never resume or host it */
+        g_emu_running = 0u; g_has_cart = 0u; g_cart_in_spiram = 0u; g_prog_size = 0ul; g_prog_crc32 = 0ul;
+    }
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
 }
@@ -973,13 +984,17 @@ static uint8_t emunet_download_public_rom(uint8_t idx) {
         wr_le32(req + 2u, off); wr_le16(req + 6u, 192u);
         if (!emunet_send(req, sizeof(req))) return 0u;
         const uint8_t *d = 0; uint16_t dl = 0u;
-        if (!emunet_wait_msg(EN_S_ROM_DATA, 180u, &d, &dl) || dl < 6u || d[1] != idx) return 0u;
+        if (!emunet_wait_msg(EN_S_ROM_DATA, 180u, &d, &dl) || dl < 6u || d[1] != idx ||
+            rd_le32(d + 2u) != off) return 0u; /* reply must be the chunk we asked for */
         uint16_t clen = (uint16_t)(dl - 6u); if (clen == 0u) break;
+        if ((uint32_t)clen > sz - off) clen = (uint16_t)(sz - off);
         crc = crc32_update(crc, d + 6u, clen);
+        g_cart_in_spiram = 0u; /* staged mirror is being replaced */
         UosSpiWrite(1u, (uint16_t)off, d + 6u, clen);
         off += clen;
     }
     if (off != sz) return 0u;
+    if (g_pub_crcs[idx] != 0ul && (crc ^ 0xFFFFFFFFul) != g_pub_crcs[idx]) return 0u; /* catalog CRC */
     return load_nes_from_spiram(sz, crc ^ 0xFFFFFFFFul, g_pub_names[idx]);
 }
 static uint8_t emunet_fetch_rooms(void) {
@@ -1057,7 +1072,7 @@ static uint8_t ep_cb_boot_match(uint8_t seat, uint32_t sz, uint32_t crc, const c
     g_prev_joy0 = ReadJoypad(0); return 1u;
 }
 static void ep_cb_spi_rd(uint16_t off, uint8_t *dst, uint16_t len) { UosSpiRead(1u, off, dst, len); }
-static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) { UosSpiWrite(1u, off, src, len); }
+static void ep_cb_spi_wr(uint16_t off, const uint8_t *src, uint16_t len) { g_cart_in_spiram = 0u; UosSpiWrite(1u, off, src, len); }
 
 static const emunet_party_ops_t g_ep_ops = {
     ep_cb_send, ep_cb_poll, emunet_connect, emunet_leave_room,
@@ -1196,6 +1211,7 @@ static void browser_enter_tab(uint8_t tab) {
     }
 }
 static void restore_live_palette_and_hud(void) {
+    g_force_redraw_pending = 2u; /* AVR rows are blanked below: VM must repaint every strip */
     if (g_last_pal_gen != 0xFFu) unes_video_set_custom_palette(g_live_pal);
     else                         unes_video_set_palette(UNES_PAL_DEFAULT);
     fb_fill_rows(0u, COLECO_GAME_H, 0u);
@@ -1272,12 +1288,9 @@ static void run_sd_browser(void) {
             }
         }
 
-        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running) {
+        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running && g_emu_running) { /* failed loads clear g_emu_running */
             g_emu_running = 1u; g_in_browser = 0u;
-            restore_live_palette_and_hud();
-            uint8_t cfg = 1u;
-            (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW, (uint16_t)(NES_IO_VM_host_in + 4u),
-                                        NES_IO_VM_DATA_BYTES, &cfg, 1u, 1u);
+            restore_live_palette_and_hud(); /* sets g_force_redraw_pending */
             g_scan_y = 0u; g_prev_joy0 = ReadJoypad(0); return;
         }
     }
@@ -1462,7 +1475,7 @@ int main(void) {
         hi[1] = snes_to_nes(j1, 0u);
         hi[2] = g_mirror;
         hi[3] = g_chr_rw;
-        hi[4] = 0u;
+        hi[4] = g_force_redraw_pending ? 1u : 0u;
         (void)cp_arena_upload_chunk(SLOT_VM_DATA, COPROC_BUF_RAW, NES_IO_VM_host_in,
                                     NES_IO_VM_DATA_BYTES, hi, 16u, 1u);
 
@@ -1470,6 +1483,7 @@ int main(void) {
 
         coproc_cmd_cpu_step_t cs = { UNES_FRAME_CYC, 0u, 0u };
         (void)cp_send_cmd_flags(COPROC_CMD_CPU_STEP, COPROC_FLAG_NO_ACK, &cs, sizeof(cs), 0u);
+        if (g_force_redraw_pending) g_force_redraw_pending--;
     next_frame:;
     }
 }

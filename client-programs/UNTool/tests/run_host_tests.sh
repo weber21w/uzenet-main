@@ -207,8 +207,8 @@ cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -fsanitize=address,undef
 ./tests/progress_ui_test
 rm -f tests/progress_ui_test
 
-for lan in 0 1; do
- cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -DUNTOOL_LAN_TERMINAL=$lan -Itests/fake -I. tests/tool_handoff_test.c esp_tools.c -Wl,--gc-sections -o /tmp/untool-tool-handoff-test
+for dump in 0 1; do
+ cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -DUNTOOL_SERIAL_DUMP=$dump -Itests/fake -I. tests/tool_handoff_test.c esp_tools.c -Wl,--gc-sections -o /tmp/untool-tool-handoff-test
  /tmp/untool-tool-handoff-test
 done
 
@@ -272,10 +272,8 @@ cc -std=gnu99 -Wall -Wextra -Werror -ffunction-sections -Itests/fake -I. \
     tests/app_update_test.c esp_app_update.c esp_stub.c esp_validate.c -Wl,--gc-sections -o /tmp/untool-app-update-test
 python3 tests/test_app_update.py /tmp/untool-app-update-test
 
-cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined -Itests/fake -I. tests/lan_frame_test.c -o /tmp/untool-lan-frame-test
-/tmp/untool-lan-frame-test
-cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined -DUNTOOL_LAN_TERMINAL=1 -Itests/fake -I. tests/lan_terminal_tool_test.c lan_terminal.c -o /tmp/untool-lan-tool-test
-/tmp/untool-lan-tool-test
+cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined -DUNTOOL_LAN_DEBUG_TEST -DSCREEN_TILES_H=86 -DSCREEN_TILES_V=24 -Itests/fake -I. tests/lan_debug_test.c lan_debug.c -o /tmp/untool-lan-debug-test
+/tmp/untool-lan-debug-test
 
 python3 tests/test_lan_build_modes.py
 

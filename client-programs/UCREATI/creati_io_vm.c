@@ -70,6 +70,7 @@ uint8_t  psg_noise;
 uint8_t  psg_on[4];
 
 uint8_t  inited;
+uint32_t next_tick;
 uint8_t  frame_cnt;
 uint8_t  cmd_buf[20];
 
@@ -105,7 +106,7 @@ static void psg_update_voice(uint8_t ch) {
     } else {
         uint32_t hz = (psg_noise & 3u) == 0u ? 3200u : ((psg_noise & 3u) == 1u ? 1600u : 800u);
         pinc = hz * 272973u;
-        wave = 4u; /* LFSR noise */
+        wave = 3u; /* COPROC_APU_SRC_LFSR (4 is WAVE) */
     }
     cmd_buf[0] = APU_W_TRIGGER;
     cmd_buf[1] = ch; cmd_buf[2] = wave; cmd_buf[3] = 128u;
@@ -226,7 +227,6 @@ static void render_tms9918a(int force) {
             h = (h ^ (uint32_t)vram[sa] ^ ((uint32_t)vram[sa + 1u] << 8) ^ ((uint32_t)vram[sa + 2u] << 16) ^ ((uint32_t)vram[sa + 3u] << 24)) * 16777619u;
         }
         if (!force && h == strip_hash[ty]) continue;
-        strip_hash[ty] = h;
 
         uint16_t third = mode2 ? (uint16_t)((ty >> 3) * 2048u) : 0u;
         /* Tile row: 32 tiles * 5 output pixels = 160 pixels (80 bytes/row)!
@@ -309,6 +309,7 @@ static void render_tms9918a(int force) {
         wr16(cmd_buf + 12, sbuf_off);
         wr16(cmd_buf + 14, 80u);
         __fb_draw(cmd_buf, 16);
+        strip_hash[ty] = h; /* only once drawn: a fuel-aborted row is redrawn next frame */
     }
 }
 
@@ -334,22 +335,28 @@ int main(void) {
     if (kind == KIND_INIT || !inited) {
         hw_init();
         io_mbox[4] = 0u;
-        io_mbox[5] = cyc + CREATI_FRAME_CYC;
+        next_tick = cyc + CREATI_FRAME_CYC;
+        io_mbox[5] = next_tick;
         if (kind == KIND_INIT || kind == KIND_TICK) return 0;
     }
 
     if (kind == KIND_TICK) {
+        /* Schedule the next frame from the last one (no drift); resync only when a whole
+         * frame late. Set the schedule, VBlank and IRQ before rendering so a fuel-aborted
+         * render can't drop them. */
+        next_tick += CREATI_FRAME_CYC;
+        if ((int)(next_tick - cyc) <= 0) next_tick = cyc + CREATI_FRAME_CYC;
+        io_mbox[5] = next_tick;
         vdp_status |= 0x80u;
-        int force = (host_in[2] & 1u) ? 1 : 0;
-        if (force) host_in[2] &= (uint8_t)~1u;
-        render_tms9918a(force);
+        io_mbox[4] = ((vdp_reg[1] & 0x20u) != 0u) ? 1u : 0u;
         frame_cnt++;
         host_status[0] = frame_cnt;
         host_status[1] = vdp_reg[1];
         host_status[2] = vdp_status;
         host_status[3] = psg_vol[0];
-        io_mbox[4] = ((vdp_reg[1] & 0x20u) != 0u) ? 1u : 0u;
-        io_mbox[5] = cyc + CREATI_FRAME_CYC;
+        int force = (host_in[2] & 1u) ? 1 : 0;
+        render_tms9918a(force);
+        if (force) host_in[2] &= (uint8_t)~1u; /* consumed only after a complete render */
     } else if (kind == KIND_READ) {
         uint8_t ret = 0xFFu;
         if (addr >= 0x2000u && addr <= 0x2FFFu) {

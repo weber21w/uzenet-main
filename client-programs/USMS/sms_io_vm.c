@@ -360,13 +360,16 @@ static void render_mode4_strip(int32_t strip, int32_t is_gg) {
         if ((cur_spr_mask | prev_spr_mask) & (1u << strip)) h ^= (uint16_t)(0x5A5Au ^ host_status[0]);
     }
     if (!force_all && strip_hash[strip] == h) return;
-    strip_hash[strip] = h;
 
+    /* Store the hash only once the strip is drawn: a fuel-aborted strip keeps its old
+     * hash and is redrawn next frame instead of staying stale. */
     if (!(vdp_regs[1] & 0x40) || (is_gg && (strip < 3 || strip >= 21))) {
         fb_rect(y0, SMS_STRIP_LINES, 0);
+        strip_hash[strip] = h;
         return;
     }
     for (y = y0; y < y0 + 8; y++) render_mode4_line(y, is_gg);
+    strip_hash[strip] = h;
 }
 
 /* -------------------------------------------------------------------------
@@ -398,8 +401,7 @@ static void sms_tick(void) {
             if ((host_in[5] & 1) || mode != prev_mode) { force_all = 1; prev_mode = mode; }
             if (mode < 2) compute_spr_strip_mask();
         }
-        if (mode < 2) render_mode4_strip(s, mode == 1);
-
+        /* Line IRQ before the (fuel-heavy) strip render so an aborted render can't drop it */
         if (vdp_regs[0] & 0x10) {
             if (vdp_line_cnt < SMS_STRIP_LINES) {
                 vdp_line_irq = 1;
@@ -409,6 +411,7 @@ static void sms_tick(void) {
                 vdp_line_cnt -= SMS_STRIP_LINES;
             }
         }
+        if (mode < 2) render_mode4_strip(s, mode == 1);
         return;
     }
 

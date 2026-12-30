@@ -165,6 +165,7 @@ static uint8_t      g_init_mode = 1u;   /* 0=Mode 0 (16col), 1=Mode 1 (BASIC) */
 static uint16_t     g_init_pc = 0x0000u;
 static uint16_t     g_init_sp = 0x47FFu;
 static uint8_t      g_emu_running = 0u;
+static uint8_t      g_machine_lost = 0u; /* a failed load tore down the old machine: no resume */
 static uint8_t      g_init_err = 0u;
 static uint8_t      g_dirty_strips[7];  /* 50 strips of 4 rows = 200 lines! */
 static uint8_t      g_scan_strip = 0u;
@@ -1072,6 +1073,15 @@ static void wr_le32(uint8_t *p, uint32_t v) {
     wr_le16(p + 2, (uint16_t)(v >> 16));
 }
 
+/* A load failed after ARENA_RESET / SPI overwrite: the old machine and its staged
+ * cart mirror are gone, so it must not be resumed or hosted. */
+static void load_failed_cleanup(void) {
+    g_emu_running = 0u;
+    g_machine_lost = 1u;
+    g_cart_size = 0ul;
+    g_cart_crc32 = 0ul;
+}
+
 static uint8_t load_basic_only(void) {
     if (!g_cp_ready) return 0u;
     cpc_drain_async();
@@ -1092,6 +1102,9 @@ static uint8_t load_basic_only(void) {
     if (ok) {
         strcpy_P(g_cart_name, PSTR("CPC BASIC"));
         g_emu_running = 1u;
+        g_machine_lost = 0u;
+    } else {
+        load_failed_cleanup();
     }
     g_video_off = 0u;
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
@@ -1110,13 +1123,14 @@ static uint8_t load_cpc_sna_from_sd(const char *fname) {
     g_video_off = 1u;
     uos_spi_video_request = 0u;
     uos_spi_video_active  = 0u;
-    uint8_t ok = 0u;
+    uint8_t ok = 0u, torn = 0u;
 
     UINT br = 0u;
     uint8_t hdr[256];
     if (sd_read_safe(hdr, 256u, &br) != FR_OK || br != 256u) goto done;
     if (memcmp_P(hdr, PSTR("MV - SNA"), 8u) != 0) goto done;
 
+    torn = 1u;
     if (!cp_send_cmd(COPROC_CMD_ARENA_RESET, 0, 0u, COPROC_RSP_ACK)) goto done;
     if (!cp_upload_os_and_luts()) goto done;
 
@@ -1174,10 +1188,12 @@ static uint8_t load_cpc_sna_from_sd(const char *fname) {
         g_cart_size = 0ul;
         g_cart_crc32 = 0ul;
         g_emu_running = 1u;
+        g_machine_lost = 0u;
         ok = 1u;
     }
 
 done:
+    if (!ok && torn) load_failed_cleanup();
     g_video_off = 0u;
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
@@ -1235,10 +1251,12 @@ static uint8_t load_file_from_spiram(uint32_t fsize, uint32_t fcrc, const char *
         g_cart_size = fsize;
         g_cart_crc32 = fcrc;
         g_emu_running = 1u;
+        g_machine_lost = 0u;
         ok = 1u;
     }
 
 done:
+    if (!ok) load_failed_cleanup(); /* ARENA_RESET is the first step: any failure tears it down */
     g_video_off = 0u;
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
     return ok;
@@ -1263,7 +1281,7 @@ static uint8_t load_file_from_sd(const char *fname) {
         crc = crc32_update(crc, g_io_buf, (uint16_t)br);
         total += br;
     }
-    if (total < 32ul) return 0u;
+    if (total < 32ul) { if (total) { g_cart_size = 0ul; g_cart_crc32 = 0ul; } return 0u; } /* mirror overwritten */
     return load_file_from_spiram(total, ~crc, fname);
 }
 
@@ -1435,7 +1453,7 @@ static uint8_t emunet_fetch_roms(void) {
         uint8_t req[2] = { EN_C_LIST_ROMS, start };
         (void)emunet_send(req, 2u);
         uint8_t got = 0u;
-        uint8_t total = 0u;
+        uint8_t total = 0u, page_cnt = 0u;
         for (uint8_t f = 0u; f < 90u && !got; f++) {
             WaitVsync(1u); UosAudioService();
             coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
@@ -1453,13 +1471,14 @@ static uint8_t emunet_fetch_roms(void) {
                         e->name[12] = '\0';
                         pos = (uint16_t)(pos + 21u);
                     }
+                    page_cnt = cnt;
                     start = (uint8_t)(start + cnt);
                     got = 1u;
                     break;
                 }
             }
         }
-        if (!got || start >= total || start == 0u) break;
+        if (!got || page_cnt == 0u || start >= total) break; /* cnt==0 page: no progress, stop */
     }
     if (g_pub_sel >= g_pub_count) g_pub_sel = 0u;
     return 1u;
@@ -1540,6 +1559,7 @@ static uint8_t emunet_download_public_rom(uint8_t list_pos) {
                     d[1] == rom->idx && rd_le32(d + 2u) == off) {
                     uint16_t n = (uint16_t)(dl - 6u);
                     if (off + n > rom->size) n = (uint16_t)(rom->size - off);
+                    g_cart_size = 0ul; g_cart_crc32 = 0ul; /* staged mirror is being overwritten */
                     UosSpiWrite(1u, (uint16_t)off, d + 6u, n);
                     crc = crc32_update(crc, d + 6u, n);
                     off += n;
@@ -1743,6 +1763,7 @@ static uint8_t emunet_join_room(uint8_t list_pos) {
                 if (d[0] == EN_S_ROM_CHUNK && dl > 5u && rd_le32(d + 1u) == off) {
                     uint16_t n = (uint16_t)(dl - 5u);
                     if (off + n > rsize) n = (uint16_t)(rsize - off);
+                    g_cart_size = 0ul; g_cart_crc32 = 0ul; /* staged mirror is being overwritten */
                     UosSpiWrite(1u, (uint16_t)off, d + 5u, n);
                     crc = crc32_update(crc, d + 5u, n);
                     off += n;
@@ -2061,7 +2082,7 @@ static void run_sd_browser(void) {
             }
         }
 
-        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running) {
+        if ((pressed & (BTN_B | BTN_SELECT)) && saved_running && !g_machine_lost) {
             g_emu_running = 1u;
             ucpc_video_set_custom_palette(g_cur_pal);
             fb_fill_rows(0u, 200u, 0u);

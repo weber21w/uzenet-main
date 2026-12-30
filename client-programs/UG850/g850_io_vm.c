@@ -37,7 +37,7 @@ typedef int            int32_t;
 #define APU_W_PIN_CFG     0x0Cu
 #define APU_W_PIN_EDGE    0x0Du
 #define APU_PIN_ENABLE    0x01u
-#define APU_PIN_KEEP_LVL  0x02u
+#define APU_PIN_KEEP_LVL  0x01u  /* COPROC_APU_PIN_EDGE_KEEP_LVL */
 
 #define KIND_READ         0
 #define KIND_WRITE        1
@@ -89,14 +89,16 @@ static void wr32(uint8_t *p, uint32_t v) {
     p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24);
 }
 
-static void init_pin_audio(void) {
+static void init_pin_audio(uint32_t cyc) {
+    /* coproc_apu_op_pin_cfg_t: op, flags, vol, pan, cpu_hz, init_cycle (12 B) */
     memset(cmd_buf, 0, 12);
     cmd_buf[0] = APU_W_PIN_CFG;
-    cmd_buf[1] = 1u; /* voice 1 = 1-bit piezo buzzer */
-    cmd_buf[2] = APU_PIN_ENABLE | APU_PIN_KEEP_LVL;
-    cmd_buf[3] = 120u;
+    cmd_buf[1] = APU_PIN_ENABLE;
+    cmd_buf[2] = 120u;  /* gain */
+    cmd_buf[3] = 0u;    /* pan centre */
     wr32(cmd_buf + 4, 8000000u); /* 8.0 MHz Z80 clock */
-    __apu_write(cmd_buf, 8);
+    wr32(cmd_buf + 8, cyc);
+    __apu_write(cmd_buf, 12);
 }
 
 static void trigger_beep(uint8_t pitch) {
@@ -134,7 +136,6 @@ static void render_lcd(void) {
         uint32_t *w = (uint32_t *)src;
         for (int i = 0; i < 36; i++) h = (h ^ w[i]) * 16777619u;
         if (!force && h == strip_hash[p]) continue;
-        strip_hash[p] = h;
 
         /* Unpack 144 vertical columns (bit0=top row .. bit7=bottom row) into 8x72 packed 4bpp */
         for (int row = 0; row < 8; row++) {
@@ -164,6 +165,7 @@ static void render_lcd(void) {
         wr16(cmd_buf + 12, sbuf_off);
         wr16(cmd_buf + 14, 72u);
         __fb_draw(cmd_buf, 16);
+        strip_hash[p] = h; /* only once the strip draw was issued */
     }
     host_status[0] = frame_cnt;
     host_status[1] = lcd_on;
@@ -207,9 +209,10 @@ static void g850_io_wr(uint32_t port, uint8_t val, uint32_t cyc) {
         uint8_t lvl = (val & 0x30u) ? 1u : 0u;
         if (lvl != spk_lvl) {
             spk_lvl = lvl;
+            /* coproc_apu_op_pin_edge_t: op, level (int8), flags, reserved, cycle */
             cmd_buf[0] = APU_W_PIN_EDGE;
-            cmd_buf[1] = 1u;
-            cmd_buf[2] = lvl;
+            cmd_buf[1] = lvl ? 96u : 0u;
+            cmd_buf[2] = 0u;
             cmd_buf[3] = 0u;
             wr32(cmd_buf + 4, cyc);
             __apu_write(cmd_buf, 8);
@@ -258,7 +261,7 @@ int main(void) {
         key_strobe = 0u; rom_bank = 0u; spk_lvl = 0u; frame_cnt = 0u;
         rng_state = 0x850Fu;
         for (int i = 0; i < 6; i++) strip_hash[i] = 0x55555555u;
-        init_pin_audio();
+        init_pin_audio(cyc);
         render_lcd();
         io_mbox[5] = cyc + 133333u; /* Schedule 60 Hz Z80 frame tick @ 8.0 MHz */
         if (kind == KIND_TICK || kind == KIND_INIT) return 0;
@@ -270,11 +273,16 @@ int main(void) {
         g850_io_wr(addr, (uint8_t)(val & 0xFFu), cyc);
         io_mbox[4] |= irq_pend;
     } else if (kind == KIND_TICK) {
+        /* Next tick from the previous due time (resync if a whole frame late); IRQ and next
+         * event are set before the render so a fuel-exhausted render can't drop them. */
+        uint32_t due = io_mbox[5] ? io_mbox[5] : cyc;
+        uint32_t nxt = due + 133333u;
+        if ((int32_t)(nxt - cyc) <= 0) nxt = cyc + 133333u;
         frame_cnt++;
-        render_lcd();
         irq_pend = 1u;
         io_mbox[4] = 1u; /* bit0 = Z80 maskable IRQ level (IM 1 -> $0038!) */
-        io_mbox[5] = cyc + 133333u;
+        io_mbox[5] = nxt;
+        render_lcd();
     }
     return 0;
 }

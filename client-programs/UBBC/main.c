@@ -166,6 +166,7 @@ static uint16_t     g_entry_pc = 0xF000u;
 static char         g_disc_name[13];
 static uint32_t     g_disc_size = 0ul;
 static uint32_t     g_disc_crc32 = 0ul;
+static uint8_t      g_machine_lost = 0u;   /* a failed load destroyed the running machine: no resume */
 static uint16_t     g_prev_joy0 = 0u;
 
 /* PS/2 Keyboard -> BBC 8x10 Matrix + Fast ASCII Queue + Menu Nav */
@@ -1110,6 +1111,16 @@ static uint8_t parse_dfs_sec1(const uint8_t *sec1, uint8_t pick,
     return (uint8_t)(*out_ssec >= 2u && *out_len > 0u);
 }
 
+/* A load failed after BBC RAM (or the MOS slot, or the staged disc in SPI bank 1) was already
+ * overwritten: nothing valid is left to resume or to serve to a joiner. */
+static void ubbc_machine_lost(void) {
+    g_emu_running = 0u;
+    g_disc_size = 0ul;
+    g_disc_crc32 = 0ul;
+    g_disc_name[0] = '\0';
+    g_machine_lost = 1u;
+}
+
 static uint8_t load_bbc_from_spiram(uint32_t fsize, uint32_t fcrc, const char *fname) {
     if (fsize < 16ul || fsize > UBBC_NET_FILE_MAX) return 0u;
     uint8_t kind = bbc_ext_kind(fname);
@@ -1179,6 +1190,8 @@ static uint8_t load_bbc_from_spiram(uint32_t fsize, uint32_t fcrc, const char *f
 done:
     g_video_off = 0u;
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+    if (ok) g_machine_lost = 0u;
+    else ubbc_machine_lost(); /* RAM was cleared before anything could fail */
     return ok;
 }
 
@@ -1204,6 +1217,7 @@ static uint8_t load_bbc_from_sd(const char *fname) {
             spi_restore_fast();
             if (r != FR_OK || br == 0u) break;
             if (total + br > fsize) br = (UINT)(fsize - total);
+            if (total == 0ul) { g_disc_size = 0ul; g_disc_crc32 = 0ul; } /* staged copy is being replaced */
             UosSpiWrite(1u, (uint16_t)total, g_io_buf, (uint16_t)br);
             crc = crc32_update(crc, g_io_buf, (uint16_t)br);
             total += br;
@@ -1251,6 +1265,8 @@ static uint8_t load_bbc_from_sd(const char *fname) {
 done_lg:
     g_video_off = 0u;
     SetRenderingParameters(FIRST_RENDER_LINE, FRAME_LINES);
+    if (ok) g_machine_lost = 0u;
+    else ubbc_machine_lost(); /* RAM was cleared before the read could fail */
     return ok;
 }
 
@@ -1391,7 +1407,7 @@ static uint8_t emunet_fetch_roms(void) {
     while (g_pub_count < UBBC_MAX_PUB) {
         uint8_t req[2] = { EN_C_LIST_ROMS, start };
         (void)emunet_send(req, 2u);
-        uint8_t got = 0u, total = 0u;
+        uint8_t got = 0u, total = 0u, page_cnt = 0u;
         for (uint8_t f = 0u; f < 90u && !got; f++) {
             WaitVsync(1u); UosAudioService();
             coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
@@ -1410,12 +1426,13 @@ static uint8_t emunet_fetch_roms(void) {
                         pos = (uint16_t)(pos + 21u);
                     }
                     start = (uint8_t)(start + cnt);
+                    page_cnt = cnt;
                     got = 1u;
                     break;
                 }
             }
         }
-        if (!got || start >= total) break;
+        if (!got || page_cnt == 0u || start >= total) break; /* empty page: no progress */
     }
     if (g_pub_sel >= g_pub_count) g_pub_sel = 0u;
     return 1u;
@@ -1497,6 +1514,7 @@ static uint8_t emunet_download_public_rom(uint8_t sel) {
                     d[1] == rom->idx && rd_le32(d + 2u) == off) {
                     uint16_t n = (uint16_t)(dl - 6u);
                     if (off + n > rom->size) n = (uint16_t)(rom->size - off);
+                    if (off == 0ul) { g_disc_size = 0ul; g_disc_crc32 = 0ul; } /* staged copy is being replaced */
                     UosSpiWrite(1u, (uint16_t)off, d + 6u, n);
                     crc = crc32_update(crc, d + 6u, n);
                     off += n;
@@ -1520,13 +1538,17 @@ static void enter_game_display(void) {
     g_prev_joy0 = ReadJoypad(0);
 }
 
-static void net_begin_match(uint8_t seat) {
+static uint8_t net_begin_match(uint8_t seat) {
+    /* Boot the shared disc first: a match must never start (or set running) on a failed load */
+    if (!load_bbc_from_spiram(g_disc_size, g_disc_crc32, g_disc_name)) {
+        emunet_leave_room();
+        return 0u;
+    }
     g_net_seat = seat;
     g_net_state = (seat == 0xFFu) ? NET_SPECTATING : NET_PLAYING;
     g_net_exec_step = 0u;
     g_net_send_step = 0u;
     memset(g_net_ring, 0, sizeof(g_net_ring));
-    (void)load_bbc_from_spiram(g_disc_size, g_disc_crc32, g_disc_name);
     if (g_net_state == NET_PLAYING) {
         for (uint8_t i = 0u; i < NET_LEAD_STEPS; i++) {
             uint8_t pkt[5];
@@ -1538,6 +1560,7 @@ static void net_begin_match(uint8_t seat) {
     }
     g_emu_running = 1u;
     enter_game_display();
+    return 1u;
 }
 
 static uint8_t emunet_host_room(void) {
@@ -1597,8 +1620,7 @@ static uint8_t emunet_host_room(void) {
                     draw_progress_bar(108u, roff + rlen, g_disc_size);
                 }
             } else if (d[0] == EN_S_MATCH_START && dl >= 6u) {
-                net_begin_match(d[1]);
-                return 1u;
+                return net_begin_match(d[1]);
             } else if (d[0] == EN_S_PEER_LEFT) {
                 fb_draw_text_row(90u, 8u, PSTR("WAITING FOR P2..."), COL_YELLOW, COL_BLACK, 1u, 1u);
             }
@@ -1665,8 +1687,7 @@ static uint8_t emunet_join_room(uint8_t list_pos) {
             }
         }
         if (!have_rom) { emunet_leave_room(); return 0u; }
-        net_begin_match(0xFFu);
-        return 1u;
+        return net_begin_match(0xFFu);
     }
 
     if (!have_rom) {
@@ -1688,6 +1709,7 @@ static uint8_t emunet_join_room(uint8_t list_pos) {
                 if (d[0] == EN_S_ROM_CHUNK && dl > 5u && rd_le32(d + 1u) == off) {
                     uint16_t n = (uint16_t)(dl - 5u);
                     if (off + n > rsize) n = (uint16_t)(rsize - off);
+                    if (off == 0ul) { g_disc_size = 0ul; g_disc_crc32 = 0ul; } /* staged copy is being replaced */
                     UosSpiWrite(1u, (uint16_t)off, d + 5u, n);
                     crc = crc32_update(crc, d + 5u, n);
                     off += n;
@@ -1722,8 +1744,7 @@ static uint8_t emunet_join_room(uint8_t list_pos) {
         coproc_rsp_umx_io_t rsp; const uint8_t *d = 0; uint16_t dl = 0u;
         while (emunet_poll(&rsp, &d, &dl) && rsp.ev_type) {
             if (rsp.ev_type == 0x03u && dl >= 6u && d[0] == EN_S_MATCH_START) {
-                net_begin_match(d[1]);
-                return 1u;
+                return net_begin_match(d[1]);
             }
             if (rsp.ev_type == 0x03u && dl >= 1u && d[0] == EN_S_PEER_LEFT) {
                 emunet_leave_room(); return 0u;
@@ -1883,6 +1904,7 @@ static void run_sd_browser(void) {
     uint8_t saved_running = g_emu_running;
     if (g_net_state != NET_OFF) emunet_leave_room();
     g_emu_running = 0u;
+    g_machine_lost = 0u;
     sd_scan_roms();
     if (g_sd_sel >= g_sd_count) g_sd_sel = 0u;
     if (!saved_running && g_sd_count == 0u) {
@@ -1998,7 +2020,7 @@ static void run_sd_browser(void) {
             }
         }
 
-        if ((pressed & BTN_B) && saved_running) {
+        if ((pressed & BTN_B) && saved_running && !g_machine_lost) {
             g_emu_running = 1u;
             enter_game_display();
             return;
