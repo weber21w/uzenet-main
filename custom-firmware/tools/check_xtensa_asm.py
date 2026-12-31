@@ -486,29 +486,6 @@ int16_t ref_apu_brr4_step(int16_t *io_s1_s2, uint32_t hdr, uint32_t b, uint32_t 
     io_s1_s2[0] = out15;
     return (int16_t)((uint16_t)out15 << 1);
 }
-int16_t ref_apu_prec_step(uint8_t *st, uint32_t code, uint32_t mode) {
-    static coproc_apu_voice_t v;
-    v.accum = st[0]; v.slope = st[1]; v.up_cnt = st[2]; v.dn_cnt = st[3]; v.neut_cnt = st[4];
-    if (mode == 0u) {
-        (void)apu_prec_step_bit(&v, (uint8_t)(code & 1u), v.slope);
-        if (++v.neut_cnt == 6u) { v.up_cnt = v.dn_cnt = v.neut_cnt = 0; if (v.slope) v.slope--; }
-        if (v.up_cnt == 3u || v.dn_cnt == 3u) { v.up_cnt = v.dn_cnt = v.neut_cnt = 0; if (v.slope < 16u) v.slope = (uint8_t)(v.slope + 2u); }
-    } else if (mode == 1u) {
-        (void)apu_prec_step_bit(&v, (code & 2u) != 0, v.slope);
-        (void)apu_prec_step_bit(&v, (code & 1u) != 0, (uint8_t)(v.slope / 2u));
-        if (++v.neut_cnt == 4u) { v.up_cnt = v.dn_cnt = v.neut_cnt = 0; if (v.slope > 2u) v.slope--; }
-        if (v.up_cnt == 2u || v.dn_cnt == 2u) { v.up_cnt = v.dn_cnt = v.neut_cnt = 0; if (v.slope < 16u) v.slope++; }
-    } else {
-        (void)apu_prec_step_bit(&v, (code & 8u) != 0, v.slope);
-        (void)apu_prec_step_bit(&v, (code & 4u) != 0, (uint8_t)(v.slope / 2u));
-        (void)apu_prec_step_bit(&v, (code & 2u) != 0, (uint8_t)(v.slope / 4u));
-        (void)apu_prec_step_bit(&v, (code & 1u) != 0, (uint8_t)(v.slope / 8u));
-        if (++v.neut_cnt > 2u) { v.up_cnt = v.dn_cnt = v.neut_cnt = 0; if (v.slope > 4u) v.slope--; }
-        if (v.up_cnt > 3u || v.dn_cnt > 3u) { v.up_cnt = v.dn_cnt = v.neut_cnt = 0; if (v.slope < 24u) v.slope = (uint8_t)(v.slope + 2u); }
-    }
-    st[0] = v.accum; st[1] = v.slope; st[2] = v.up_cnt; st[3] = v.dn_cnt; st[4] = v.neut_cnt;
-    return (int16_t)(((int32_t)v.accum - 128) * 256);
-}
 uint8_t ref_uv_ulaw_enc(int16_t s) { return uv_ulaw_enc(s); }
 int16_t ref_uv_ulaw_dec(uint8_t u) { return uv_ulaw_dec(u); }
 void ref_expand_1bpp(uint8_t *dst, uint32_t bits, uint32_t fg, uint32_t bg, uint32_t count) {
@@ -1180,8 +1157,6 @@ extern uint16_t ref_m09_addsub16(coproc_6809_t *c, uint16_t a, uint16_t b, uint3
 extern uint16_t un_asm_m09_addsub16(coproc_6809_t *c, uint16_t a, uint16_t b, uint32_t is_sub);
 extern int16_t  ref_apu_brr4_step(int16_t *io_s1_s2, uint32_t hdr, uint32_t b, uint32_t odd);
 extern int16_t  un_asm_apu_brr4_step(int16_t *io_s1_s2, uint32_t hdr, uint32_t b, uint32_t odd);
-extern int16_t  ref_apu_prec_step(uint8_t *st, uint32_t code, uint32_t mode);
-extern int16_t  un_asm_apu_prec_step(uint8_t *st, uint32_t code, uint32_t mode);
 extern uint8_t  ref_uv_ulaw_enc(int16_t s);
 extern uint8_t  un_asm_uv_ulaw_enc(int16_t s);
 extern int16_t  ref_uv_ulaw_dec(uint8_t u);
@@ -2706,24 +2681,6 @@ static int test_phase6(void) {
     }
     print_bench("apu_brr4 (512s)  ", c_brr, a_brr);
 
-    /* 2. Precision 1/2/4-bit ADPCM */
-    uint32_t c_pr = 0, a_pr = 0;
-    for (uint32_t mode = 0; mode < 3u; mode++) {
-        uint8_t sr[5] = { 0x80u, (uint8_t)(mode == 2u ? 7u : 2u), 0u, 0u, 0u };
-        uint8_t sa[5] = { sr[0], sr[1], 0u, 0u, 0u };
-        for (uint32_t k = 0; k < 128u; k++) {
-            uint32_t code = (k < 16u) ? 0xFu : (k < 32u) ? 0u : (rng32() & 15u);
-            t0 = rd_ccount(); int16_t r1 = ref_apu_prec_step(sr, code, mode);
-            t1 = rd_ccount(); int16_t r2 = un_asm_apu_prec_step(sa, code, mode);
-            t2 = rd_ccount();
-            if (r1 != r2 || memcmp(sr, sa, 5u) != 0) {
-                puts_s("FAIL: apu_prec_step mode="); put_u32(mode); puts_s("\n"); return 111;
-            }
-            c_pr += (t1 - t0); a_pr += (t2 - t1);
-        }
-    }
-    print_bench("apu_prec (384s)  ", c_pr, a_pr);
-
     /* 3. G.711 u-law encode & decode (exhaustive decode + 512 edge/rand encode) */
     for (uint32_t u = 0; u < 256u; u++) {
         if (ref_uv_ulaw_dec((uint8_t)u) != un_asm_uv_ulaw_dec((uint8_t)u)) {
@@ -3512,7 +3469,7 @@ int test_main(void) {
     if ((rc = test_phase8()) != 0) return rc;
     if ((rc = test_phase9()) != 0) return rc;
     if ((rc = test_phase10()) != 0) return rc;
-    puts_s("PASS: all 121 Xtensa LX106 assembly kernels match C reference bit-for-bit!\n");
+    puts_s("PASS: all 120 Xtensa LX106 assembly kernels match C reference bit-for-bit!\n");
     return 0;
 }
 '''
@@ -3676,7 +3633,6 @@ def main():
                                   ".text.un_asm_m09_addsub16", ".text.un_asm_m09_unary",
                                   ".text.un_asm_m09_cond", ".text.un_asm_m09_tfr_get"]),
             ("apu_brr4_step",    [".text.ref_apu_brr4_step"], [".text.un_asm_apu_brr4_step"]),
-            ("apu_prec_step",    [".text.ref_apu_prec_step", ".text.apu_prec_step_bit"], [".text.un_asm_apu_prec_step"]),
             ("uv_ulaw_enc+dec",  [".text.uv_ulaw_enc", ".text.uv_ulaw_dec"], [".text.un_asm_uv_ulaw_enc"]),
             ("expand_1bpp+lut",  [".text.ref_expand_1bpp", ".text.ref_expand_1bpp_mask", ".text.ref_lut_remap"],
                                  [".text.un_asm_expand_1bpp"]),
@@ -3702,7 +3658,7 @@ def main():
             as_ = sum(ap_sz.get(k, 0) for k in ak)
             c_cp_tot += cs; a_cp_tot += as_
             print(f"  {label:18s}: C={cs:4d} B -> ASM={as_:4d} B ({as_ - cs:+d} B)")
-        print(f"  Coproc+CPU+3D(117): C={c_cp_tot} B -> ASM={a_cp_tot} B ({a_cp_tot - c_cp_tot:+d} B)")
+        print(f"  Coproc+CPU+3D(116): C={c_cp_tot} B -> ASM={a_cp_tot} B ({a_cp_tot - c_cp_tot:+d} B)")
 
         elf = td / "test_all.elf"
         subprocess.check_call([

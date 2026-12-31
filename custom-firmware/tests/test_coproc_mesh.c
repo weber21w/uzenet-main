@@ -147,7 +147,13 @@ static coproc_fb_op_mesh_t mesh(uint8_t flags) {
     return m;
 }
 
-/* Unlit and unsorted must match XFORM_PROJECT followed by TRI_FLAT. */
+/* Unlit and unsorted must match an independent reference projection + TRI_FLAT. */
+static void ref_rot90(int32_t *a, int32_t *b, uint16_t ang) {
+    int32_t x = *a, y = *b;
+    if (ang == 0x4000u) { *a = -y; *b = x; }
+    else if (ang == 0x8000u) { *a = -x; *b = -y; }
+    else if (ang == 0xC000u) { *a = y; *b = -x; }
+}
 static int test_against_xform(void) {
     int shown = 0;
     for (int round = 0; round < 60; round++) {
@@ -167,34 +173,59 @@ static int test_against_xform(void) {
             screen(r, 80, 60, COPROC_FMT_8BPP, 0);
         }
         coproc_fb_op_mesh_t m = mesh((uint8_t)(COPROC_MESH_FLAG_NO_SORT | (round & 1)));
-        coproc_cmd_xform_project_t x;
-        memset(&x, 0, sizeof(x));
         /* Quarter turns are exact, so both roundings agree. */
         m.cam_yaw = (uint16_t)(rnd(0, 3) * 0x4000); m.cam_pitch = (uint16_t)(rnd(0, 3) * 0x4000);
         m.cam_x = (int16_t)rnd(-60, 60); m.cam_y = (int16_t)rnd(-60, 60); m.cam_z = (int16_t)rnd(-200, 60);
         m.prim_count = (uint16_t)rnd(0, 45);
-        x.vert_slot = 0; x.prim_slot = 1; x.flags = (uint8_t)(round & 1);
-        x.cam_x = m.cam_x; x.cam_y = m.cam_y; x.cam_z = m.cam_z;
-        x.yaw = (int16_t)m.cam_yaw; x.pitch = (int16_t)m.cam_pitch;
-        x.focal_q8 = m.focal; x.half_w = m.half_w; x.half_h = m.half_h; x.near_z = m.near_z;
-        x.prim_count = m.prim_count ? m.prim_count : 40u;
         draw(&A, &m, sizeof(m));
-        send_cmd(&B, COPROC_CMD_XFORM_PROJECT, &x, sizeof(x));
-        CHECK(B.op == COPROC_RSP_DRAW_LIST);
-        static uint8_t list[4096];
-        memcpy(list, B.data, sizeof(list));
-        int n = list[0] | (list[1] << 8);
-        for (int i = 0; i < n; i++) {
-            coproc_draw_tri_t d;
-            memcpy(&d, list + sizeof(coproc_rsp_draw_list_t) + (size_t)i * sizeof(d), sizeof(d));
-            coproc_fb_op_tri_t t;
-            memset(&t, 0, sizeof(t));
-            t.op = COPROC_FB_OP_TRI_FLAT; t.color = d.color;
-            t.x0 = d.x0; t.y0 = d.y0; t.x1 = d.x1; t.y1 = d.y1; t.x2 = d.x2; t.y2 = d.y2;
-            draw(&B, &t, sizeof(t));
+        int np = m.prim_count && m.prim_count < 40 ? m.prim_count : 40;
+        int32_t nz = m.near_z > 0 ? m.near_z : 1;
+        for (int i = 0; i < np; i++) {
+            if (p[i].v0 >= 40u || p[i].v1 >= 40u || p[i].v2 >= 40u) continue;
+            int32_t tv[3][3], cl[4][3];
+            uint16_t idx[3] = { p[i].v0, p[i].v1, p[i].v2 };
+            for (int k = 0; k < 3; k++) {
+                tv[k][0] = (int32_t)v[idx[k]].x - m.cam_x;
+                tv[k][1] = (int32_t)v[idx[k]].y - m.cam_y;
+                tv[k][2] = (int32_t)v[idx[k]].z - m.cam_z;
+                ref_rot90(&tv[k][0], &tv[k][2], m.cam_yaw);
+                ref_rot90(&tv[k][1], &tv[k][2], m.cam_pitch);
+            }
+            int nc = 0;
+            for (int k = 0; k < 3; k++) {
+                const int32_t *a = tv[k], *b = tv[(k + 1) % 3];
+                int ina = a[2] >= nz, inb = b[2] >= nz;
+                if (ina && nc < 4) { memcpy(cl[nc++], a, sizeof(cl[0])); }
+                if (ina != inb && nc < 4) {
+                    int64_t num = (int64_t)(nz - a[2]), den = (int64_t)(b[2] - a[2]);
+                    cl[nc][0] = a[0] + (int32_t)((int64_t)(b[0] - a[0]) * num / den);
+                    cl[nc][1] = a[1] + (int32_t)((int64_t)(b[1] - a[1]) * num / den);
+                    cl[nc][2] = nz;
+                    nc++;
+                }
+            }
+            for (int j = 0; j < (nc == 4 ? 2 : nc == 3 ? 1 : 0); j++) {
+                const int32_t *q[3] = { cl[0], cl[1 + j], cl[2 + j] };
+                int16_t sp[6];
+                for (int k = 0; k < 3; k++) {
+                    int32_t sx = (q[k][0] * m.focal) / q[k][2];
+                    int32_t sy = (q[k][1] * m.focal) / q[k][2];
+                    sx = sx < -8000 ? -8000 : sx > 8000 ? 8000 : sx;
+                    sy = sy < -8000 ? -8000 : sy > 8000 ? 8000 : sy;
+                    sp[2 * k] = (int16_t)(m.half_w + sx);
+                    sp[2 * k + 1] = (int16_t)(m.half_h - sy);
+                }
+                if ((round & 1) && (int32_t)(sp[2] - sp[0]) * (sp[5] - sp[1]) - (int32_t)(sp[3] - sp[1]) * (sp[4] - sp[0]) <= 0)
+                    continue;
+                coproc_fb_op_tri_t t;
+                memset(&t, 0, sizeof(t));
+                t.op = COPROC_FB_OP_TRI_FLAT; t.color = p[i].color;
+                t.x0 = sp[0]; t.y0 = sp[1]; t.x1 = sp[2]; t.y1 = sp[3]; t.x2 = sp[4]; t.y2 = sp[5];
+                draw(&B, &t, sizeof(t));
+                shown++;
+            }
         }
         same();
-        shown += n;
     }
     CHECK(shown > 500);
     return shown;
@@ -417,7 +448,7 @@ int main(void) {
     test_mixed_sort();
     test_mesh_fuzz();
     coproc_ctx_free(&A.ctx); coproc_ctx_free(&B.ctx);
-    printf("PASS: flat/Z triangles match per-pixel reference (%d), mesh op matches XFORM_PROJECT (%d), "
+    printf("PASS: flat/Z triangles match per-pixel reference (%d), mesh op matches reference projection (%d), "
            "quads match triangle pairs (%d), sort, cull, light, clip, errors, fuzz\n", t, x, q);
     return 0;
 }

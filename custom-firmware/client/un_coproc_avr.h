@@ -385,7 +385,9 @@ static inline uint16_t ucp_avr_decode_fb_lines(const coproc_rsp_fb_lines_t *rsp,
     }
 #endif
 
-    if (rsp->pack_mode == COPROC_FB_PACK_DIRTY_XOR) {
+    if (rsp->pack_mode == COPROC_FB_PACK_DIRTY_RLE ||
+        rsp->pack_mode == COPROC_FB_PACK_DIRTY_XOR) {
+        uint8_t xor_m = (rsp->pack_mode == COPROC_FB_PACK_DIRTY_XOR) ? 1u : 0u;
         uint16_t mask_bytes = (uint16_t)((lines + 7u) / 8u);
         if (mask_bytes > src_len) return 0;
         const uint8_t *dmask = src;
@@ -395,7 +397,7 @@ static inline uint16_t ucp_avr_decode_fb_lines(const coproc_rsp_fb_lines_t *rsp,
             uint16_t y = (uint16_t)(rsp->start_line + i * y_step);
             pos = (uint16_t)(pos + ucp_avr_decode_rle_line(
                 src + pos, (uint16_t)(src_len - pos),
-                dst + (uint32_t)y * stride, stride, 1u));
+                dst + (uint32_t)y * stride, stride, xor_m));
             updated++;
         }
         return updated;
