@@ -8,6 +8,7 @@ static const char *reply,*rx="";
 /* Binary clock: checks the exact request bytes, then answers like the firmware. */
 static u8 clock_tx[64],clock_reply[64];static unsigned clock_tx_len,clock_pos,clock_len,clock_polls;
 static u8 clock_silent,clock_mute,clock_flags=1,clock_op=0xD8;static u32 clock_utc=1792539721UL; /* 2026-10-20 23:42:01 */
+static s16 clock_tz_min=-360;
 static const u8 kOpen[15]={0xA5,1,0,0,8,0,0,0,0,0,0,4,5,0,0x5E},kClock[6]={0xA5,0x58,1,4,0,0},kExit[6]={0xA5,0xFF,2,4,0,0};
 static void clock_send(u8 op,const u8* p,u8 n){
  u8 h[6]={0xA5,op,0,0,n,0};clock_pos=0;memcpy(clock_reply,h,6);memcpy(clock_reply+6,p,n);clock_reply[6+n]=0;clock_len=7u+n;
@@ -15,11 +16,21 @@ static void clock_send(u8 op,const u8* p,u8 n){
 void EspUartPut(u8 c){
  assert(clock_tx_len<sizeof(clock_tx));clock_tx[clock_tx_len++]=c;
  if(clock_tx_len==15){assert(!memcmp(clock_tx,kOpen,15));clock_polls++;if(!clock_silent){u8 z[4]={0};clock_send(0x81,z,4);}}
- if(clock_tx_len==21&&!clock_silent){
-  assert(!memcmp(clock_tx+15,kClock,6));
-  /* Local time is deliberately different: UNTool must show UTC. */
-  u8 p[12]={(u8)clock_utc,(u8)(clock_utc>>8),(u8)(clock_utc>>16),(u8)(clock_utc>>24),0x98,0xFE,17,42,1,clock_flags,0,0};
-  if(!clock_mute)clock_send(clock_op,p,12);
+ if(clock_tx_len>=21&&!clock_silent){
+  u8 plen=clock_tx[19];
+  if(clock_tx_len==(unsigned)(21u+plen)){
+   assert(clock_tx[15]==0xA5 && clock_tx[16]==0x58);
+   if(plen==0){
+    assert(!memcmp(clock_tx+15,kClock,6));
+   }else{
+    assert(plen==4 && (clock_tx[21]&2u));
+    clock_tz_min=(s16)((u16)clock_tx[23]|((u16)clock_tx[24]<<8));
+   }
+   /* Local time is deliberately different: UNTool EspCoprocClock() returns UTC. */
+   u8 p[12]={(u8)clock_utc,(u8)(clock_utc>>8),(u8)(clock_utc>>16),(u8)(clock_utc>>24),
+             (u8)((u16)clock_tz_min&0xFFu),(u8)(((u16)clock_tz_min>>8)&0xFFu),17,42,1,clock_flags,0,0};
+   if(!clock_mute)clock_send(clock_op,p,12);
+  }
  }
 }
 static int clock_get(void){return clock_pos<clock_len?clock_reply[clock_pos++]:-1;}
@@ -92,7 +103,14 @@ int main(void){
  clock_silent=1;POLL();assert(!esp_time_utc[0]);                        /* no binary protocol */
  assert(clock_tx_len==17&&clock_tx[15]=='\r'&&clock_tx[16]=='\n');     /* AT line is ended */
  clock_silent=0;assert(!last_command[0]);
- puts("PASS: binary UTC clock, ten-second idle polls, unsynced/1970/error/silent replies and AT line recovery");
+ /* EspCoprocClockSetTz persists signed tz_min via COPROC_CLK_FLAG_SET_TZ. */
+ {
+  char utc_out[6]={0};s16 applied=0;
+  clock_tx_len=0;assert(EspCoprocClockSetTz(330,utc_out,&applied) && applied==330 && esp_coproc_tz_min==330 && !strcmp(utc_out,"23:42"));
+  clock_tx_len=0;assert(EspCoprocClockSetTz(-360,utc_out,&applied) && applied==-360 && esp_coproc_tz_min==-360);
+  clock_tx_len=0;assert(EspCoprocClockSetTz(0,utc_out,&applied) && applied==0 && esp_coproc_tz_min==0);
+ }
+ puts("PASS: binary UTC clock, timezone SET_TZ, ten-second idle polls, unsynced/1970/error/silent replies and AT line recovery");
  u16 ms=999;
  reply="+PING:23\r\nOK\r\n";assert(EspAtPing("uzenet.us",&ms)&&ms==23);
  assert(!strcmp(last_command,"AT+PING=\"uzenet.us\""));

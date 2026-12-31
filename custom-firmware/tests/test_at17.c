@@ -18,17 +18,64 @@ typedef struct {
 } esp_at_cmd_struct;
 typedef enum {ESP_AT_PARA_PARSE_RESULT_FAIL=-1,ESP_AT_PARA_PARSE_RESULT_OK,ESP_AT_PARA_PARSE_RESULT_OMITTED} esp_at_para_parse_result_type;
 enum {ESP_AT_RESULT_CODE_OK,ESP_AT_RESULT_CODE_ERROR,ESP_AT_RESULT_CODE_FAIL};
+#ifdef UN_AT17_USE_ASM
+#define AT17_MOCK_LINK
+#else
+#define AT17_MOCK_LINK static
+#endif
+#ifdef CONFIG_LWIP_IPV6
+typedef struct {
+    union {
+        struct { uint32_t addr[4]; uint8_t zone; } ip6;
+        struct { uint32_t addr; } ip4;
+    } u_addr;
+    uint8_t type;
+} ip_addr_t;
+_Static_assert(offsetof(ip_addr_t, type) == 20u, "IPv6 ip_addr_t layout");
+#define IPADDR_TYPE_V4 0u
+#define IPADDR_TYPE_V6 6u
+#define ip_addr_isany(p) ((p)->type == IPADDR_TYPE_V6 ? \
+    ((p)->u_addr.ip6.addr[0] == 0 && (p)->u_addr.ip6.addr[1] == 0 && \
+     (p)->u_addr.ip6.addr[2] == 0 && (p)->u_addr.ip6.addr[3] == 0) : \
+    ((p)->u_addr.ip4.addr == 0))
+#define DNS_SET_V4(idx, val) do { memset(&dns_server[idx], 0, sizeof(dns_server[idx])); dns_server[idx].u_addr.ip4.addr = (val); dns_server[idx].type = IPADDR_TYPE_V4; } while (0)
+#else
 typedef struct {uint32_t addr;} ip_addr_t;
 #define ip_addr_isany(p) ((p)->addr==0)
+#define DNS_SET_V4(idx, val) do { dns_server[idx].addr = (val); } while (0)
+#endif
 static ip_addr_t dns_server[2];
-static const ip_addr_t *dns_getserver(uint8_t i){assert(i<2);return dns_server+i;}
-static char *ipaddr_ntoa(const ip_addr_t *ip)
-{static char s[16];sprintf(s,"%u.%u.%u.%u",ip->addr>>24,(ip->addr>>16)&255,(ip->addr>>8)&255,ip->addr&255);return s;}
+AT17_MOCK_LINK const ip_addr_t *dns_getserver(uint8_t i){assert(i<2);return dns_server+i;}
+AT17_MOCK_LINK char *ipaddr_ntoa(const ip_addr_t *ip)
+{
+    static char s[40];
+#ifdef CONFIG_LWIP_IPV6
+    if(ip->type == IPADDR_TYPE_V6){
+        sprintf(s,"%x:%x:%x:%x",(unsigned)ip->u_addr.ip6.addr[0],(unsigned)ip->u_addr.ip6.addr[1],
+                (unsigned)ip->u_addr.ip6.addr[2],(unsigned)ip->u_addr.ip6.addr[3]);
+        return s;
+    }
+    uint32_t a = ip->u_addr.ip4.addr;
+#else
+    uint32_t a = ip->addr;
+#endif
+    sprintf(s,"%u.%u.%u.%u",(unsigned)(a>>24),(unsigned)((a>>16)&255),(unsigned)((a>>8)&255),(unsigned)(a&255));
+    return s;
+}
 static wifi_storage_t storage=WIFI_STORAGE_FLASH;
 static bool storage_fails;
-static esp_err_t esp_wifi_set_storage(wifi_storage_t v){if(storage_fails)return -1;storage=v;return ESP_OK;}
+AT17_MOCK_LINK esp_err_t esp_wifi_set_storage(wifi_storage_t v){if(storage_fails)return -1;storage=v;return ESP_OK;}
 wifi_storage_t un_wifi_storage(void){return storage;}
+#ifdef UN_AT17_USE_ASM
+extern const char *un_at17_name;
+extern bool __wrap_at_sys_store_mode_is_flash(void);
+extern bool __wrap_at_nvm_sys_msg_set(const void *record);
+extern esp_at_para_parse_result_type __wrap_esp_at_get_para_as_digit(int32_t index,int32_t *value);
+extern void __wrap_at_port_print(char *line);
+extern uint8_t __wrap_at_cmd_process(void *record,uint32_t length);
+#else
 #include "../src/un_at17.c"
+#endif
 
 static char current[32],out[512],args[8][80];
 static int arg_count;
@@ -192,8 +239,16 @@ int main(void)
     reply("+CWDHCPS_CUR?","+CWDHCPS_CUR:1\r\n");
 
     reply("+CIPDNS_CUR?","");
-    dns_server[0].addr=0xd043dcdcu;reply("+CIPDNS_CUR?","+CIPDNS_CUR:208.67.220.220\r\n");
-    dns_server[1].addr=0x08080808u;reply("+CIPDNS_DEF?","+CIPDNS_DEF:208.67.220.220\r\n+CIPDNS_DEF:8.8.8.8\r\n");
+    DNS_SET_V4(0, 0xd043dcdcu);reply("+CIPDNS_CUR?","+CIPDNS_CUR:208.67.220.220\r\n");
+    DNS_SET_V4(1, 0x08080808u);reply("+CIPDNS_DEF?","+CIPDNS_DEF:208.67.220.220\r\n+CIPDNS_DEF:8.8.8.8\r\n");
+#ifdef CONFIG_LWIP_IPV6
+    /* IPv6-any (all four words 0) skipped; non-zero IPv6 in upper word printed. */
+    memset(&dns_server[0], 0, sizeof(dns_server[0])); dns_server[0].type = IPADDR_TYPE_V6;
+    memset(&dns_server[1], 0, sizeof(dns_server[1])); dns_server[1].type = IPADDR_TYPE_V6;
+    reply("+CIPDNS_CUR?","");
+    dns_server[1].u_addr.ip6.addr[3] = 0x8888u;
+    reply("+CIPDNS_DEF?","+CIPDNS_DEF:0:0:0:8888\r\n");
+#endif
 
     assert(at("+CWCOUNTRY_CUR=0,1")==0 && !saved_nvm);
     assert(at("+CWCOUNTRY_DEF=0,1")==ESP_AT_RESULT_CODE_ERROR);

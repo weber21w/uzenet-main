@@ -101,10 +101,29 @@ u32 __attribute__((noinline)) EspCoprocFwBuild(void) {
     return (u32)rsp[0] | ((u32)rsp[1] << 8) | ((u32)rsp[2] << 16) | ((u32)rsp[3] << 24);
 }
 
-u8 __attribute__((noinline)) EspCoprocClock(char utc_hhmm[6]) {
-    u8 rsp[12], rlen = 0;
-    utc_hhmm[0] = 0;
-    if (!coproc_xact(0x58u, 0u, 0u, 0u, 0, 0u, 0xD8u, rsp, sizeof(rsp), &rlen) || rlen < sizeof(rsp)) {
+s16 esp_coproc_tz_min;
+char esp_coproc_local_hhmm[6];
+
+static void __attribute__((noinline)) fmt_hhmm(u8 hh, u8 mm, char out[6]) {
+    out[0] = (char)('0' + hh / 10u);
+    out[1] = (char)('0' + hh % 10u);
+    out[2] = ':';
+    out[3] = (char)('0' + mm / 10u);
+    out[4] = (char)('0' + mm % 10u);
+    out[5] = 0;
+}
+
+u8 __attribute__((noinline)) EspCoprocClockEx(u8 flags, s16 set_tz_min,
+                                              char utc_hhmm[6], s16 *tz_min_out) {
+    u8 req[4], rsp[12], rlen = 0;
+    if (utc_hhmm) utc_hhmm[0] = 0;
+    esp_coproc_local_hhmm[0] = 0;
+    req[0] = flags;
+    req[1] = 0u;
+    req[2] = (u8)((u16)set_tz_min & 0xFFu);
+    req[3] = (u8)(((u16)set_tz_min >> 8) & 0xFFu);
+    if (!coproc_xact(0x58u, 0u, 0u, 0u, flags ? req : 0, flags ? 4u : 0u,
+                     0xD8u, rsp, sizeof(rsp), &rlen) || rlen < sizeof(rsp)) {
         /* Firmware without the binary protocol leaves the request in its AT
          * line buffer. End that line so the next AT command is not spoiled. */
         EspUartPut('\r'); EspUartPut('\n');
@@ -112,18 +131,26 @@ u8 __attribute__((noinline)) EspCoprocClock(char utc_hhmm[6]) {
         EspUartFlushRx();
         return 0u;
     }
+    s16 tz = (s16)((u16)rsp[4] | ((u16)rsp[5] << 8));
+    if (tz >= -720 && tz <= 840) esp_coproc_tz_min = tz;
+    if (tz_min_out) *tz_min_out = esp_coproc_tz_min;
     /* Seconds since 1970 UTC, not the reply's local hour and minute. */
     u32 utc = (u32)rsp[0] | ((u32)rsp[1] << 8) | ((u32)rsp[2] << 16) | ((u32)rsp[3] << 24);
     if (!(rsp[9] & 1u) || utc < 1577836800UL) return 1u; /* not synced, or before 2020 */
     u16 minutes = (u16)((utc / 60u) % 1440u);
-    u8 hour = (u8)(minutes / 60u), minute = (u8)(minutes % 60u);
-    utc_hhmm[0] = (char)('0' + hour / 10u);
-    utc_hhmm[1] = (char)('0' + hour % 10u);
-    utc_hhmm[2] = ':';
-    utc_hhmm[3] = (char)('0' + minute / 10u);
-    utc_hhmm[4] = (char)('0' + minute % 10u);
-    utc_hhmm[5] = 0;
+    u8 uh = (u8)(minutes / 60u), um = (u8)(minutes % 60u);
+    if (utc_hhmm) fmt_hhmm(uh, um, utc_hhmm);
+    if (rsp[6] < 24u && rsp[7] < 60u) { uh = rsp[6]; um = rsp[7]; }
+    fmt_hhmm(uh, um, esp_coproc_local_hhmm);
     return 1u;
+}
+
+u8 __attribute__((noinline)) EspCoprocClock(char utc_hhmm[6]) {
+    return EspCoprocClockEx(0u, 0, utc_hhmm, 0);
+}
+
+u8 __attribute__((noinline)) EspCoprocClockSetTz(s16 tz_min, char utc_hhmm[6], s16 *applied_out) {
+    return EspCoprocClockEx(ESP_COPROC_CLK_SET_TZ, tz_min, utc_hhmm, applied_out);
 }
 
 u8 __attribute__((noinline)) EspCoprocSysCtl(u8 op, u8 flags, const void *req, u8 req_len,

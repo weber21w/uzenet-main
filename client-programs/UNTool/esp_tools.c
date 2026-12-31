@@ -39,11 +39,11 @@ static u8 resume_action(void){
     SpiRamReadInto(MARKER_BANK,MARKER_ADDR,h,sizeof(h));
     SpiRamWriteU8(MARKER_BANK,MARKER_ADDR,0); /* consume before any startup work */
     u8 a=h[5];
-    /* Bundled tools: the low single-purpose codes, then 128..145 in DIAG,
+    /* Bundled tools: powers of two 1..32, WiFi 64..68, and 128..146 in DIAG,
      * INSTALL, SDLOG and SSLIMP (DUMP only when SERIAL_DUMP=1). */
-    u8 known=a==ESP_TOOL_CONSOLE||a==ESP_TOOL_UPDATE||a==ESP_TOOL_RETURN||a==ESP_TOOL_ACCOUNT||a==ESP_TOOL_REGISTER||
-        a==ESP_TOOL_INVITE||(a>=ESP_TOOL_WIFI&&a<=ESP_TOOL_WIFI_IMPORT)||
-        (a>=ESP_TOOL_DIAG&&a<=ESP_TOOL_VALIDATE&&a!=130&&(UNTOOL_SERIAL_DUMP||a!=ESP_TOOL_DUMP));
+    u8 known=(a && a<=ESP_TOOL_INVITE && !(a&(u8)(a-1u)))||
+        (a>=ESP_TOOL_WIFI&&a<=ESP_TOOL_WIFI_IMPORT)||
+        (a>=ESP_TOOL_DIAG&&a<=ESP_TOOL_TIMEZONE&&a!=130&&(UNTOOL_SERIAL_DUMP||a!=ESP_TOOL_DUMP));
     if(memcmp_P(h,PSTR("ESPT"),4) || (h[4]&15)!=2 || !known || (u8)(h[6]^h[7])!=255) return 0;
     SpiRamReadInto(MARKER_BANK,MARKER_ADDR+8,&g_cfg,sizeof(g_cfg));
     if(checksum(h[5])!=h[6]) return 0;
@@ -79,6 +79,32 @@ void __attribute__((noinline)) RadioReturnLaunch(void){
     }
 }
 u8 EspToolResume(void){u8 action=resume_action();SerialDumpResume(action!=0);StackGuardStart();return action;}
+static u32 tool_offset(u8 action){
+    /* Slot N>0 maps to ESP_TOOL_OFFSET + (N-1)*65536; slot 0 maps to 0 (main). */
+    enum {
+        CHK_TERM = 1 / ((ESP_TOOL_OFFSET + (1UL << 16)) == ESP_TERMINAL_OFFSET),
+        CHK_WIFI = 1 / ((ESP_TOOL_OFFSET + (2UL << 16)) == ESP_WIFI_OFFSET),
+        CHK_DIAG = 1 / ((ESP_TOOL_OFFSET + (4UL << 16)) == ESP_DIAG_OFFSET),
+        CHK_ENRL = 1 / ((ESP_TOOL_OFFSET + (5UL << 16)) == ESP_ENROLL_OFFSET),
+        CHK_INST = 1 / ((ESP_TOOL_OFFSET + (6UL << 16)) == ESP_INSTALL_OFFSET),
+        CHK_DUMP = 1 / ((ESP_TOOL_OFFSET + (7UL << 16)) == ESP_DUMP_OFFSET),
+        CHK_SSLI = 1 / ((ESP_TOOL_OFFSET + (8UL << 16)) == ESP_SSL_IMPORT_OFFSET)
+    };
+    /* Packed nibbles for actions 128..146 (low nibble = even, high nibble = odd). */
+    static const u8 hi_slot[10] PROGMEM = {
+        0x55, 0x71, 0x55, 0x55, 0x87, 0x89, 0x55, 0x88, 0x77, 0x09
+    };
+    u8 slot = 1;
+    if(action == ESP_TOOL_RETURN || action == ESP_TOOL_HOME) return 0;
+    if(action >= ESP_TOOL_DIAG && action <= ESP_TOOL_TIMEZONE){
+        u8 idx = (u8)(action - ESP_TOOL_DIAG);
+        u8 b = pgm_read_byte(&hi_slot[idx >> 1]);
+        slot = (idx & 1u) ? (u8)(b >> 4) : (u8)(b & 0x0Fu);
+    }else if(action == ESP_TOOL_CONSOLE) slot = 2;
+    else if(action >= ESP_TOOL_WIFI && action <= ESP_TOOL_WIFI_IMPORT) slot = 3;
+    else if(action == ESP_TOOL_ACCOUNT || action == ESP_TOOL_REGISTER || action == ESP_TOOL_INVITE) slot = 6;
+    return ESP_TOOL_OFFSET + ((u32)(slot - 1u) << 16);
+}
 void __attribute__((noinline)) EspToolLaunch(u8 action){
     if(!EspToolLoaderAvailable()){
         UI_LOG_CLEAR("Bootloader 5 required");
@@ -86,7 +112,7 @@ void __attribute__((noinline)) EspToolLaunch(u8 action){
         UiLogWait(); return;
     }
     UI_LOG_CLEAR("Loading tool...");
-    if(!EspSdBootAt((action==ESP_TOOL_RETURN||action==ESP_TOOL_HOME)?0:(action==ESP_TOOL_INSTALL||action==ESP_TOOL_APP_UPDATE||action==ESP_TOOL_STOCK||action==ESP_TOOL_VALIDATE)?ESP_INSTALL_OFFSET:action==ESP_TOOL_SSL_IMPORT?ESP_SSL_IMPORT_OFFSET:(action==ESP_TOOL_DUMP||action==ESP_TOOL_DIAG_EXPORT||action==ESP_TOOL_FLASH_SAVE||action==ESP_TOOL_FLASH_RESTORE)?ESP_DUMP_OFFSET:action==ESP_TOOL_CONSOLE?ESP_TERMINAL_OFFSET:(action==ESP_TOOL_WIFI||action==ESP_TOOL_PING||action==ESP_TOOL_APPLY||action==ESP_TOOL_WIFI_IMPORT)?ESP_WIFI_OFFSET:(action==ESP_TOOL_ACCOUNT||action==ESP_TOOL_REGISTER||action==ESP_TOOL_INVITE)?ESP_ENROLL_OFFSET:(action==ESP_TOOL_DIAG||action==ESP_TOOL_HELP||action==ESP_TOOL_REPAIR||action==ESP_TOOL_DISPLAY||action==ESP_TOOL_SUMMARY||action==ESP_TOOL_RAM_TEST||action==ESP_TOOL_CONFIG||action==ESP_TOOL_ROM_INFO)?ESP_DIAG_OFFSET:ESP_TOOL_OFFSET,action)){
+    if(!EspSdBootAt(tool_offset(action),action)){
         UI_LOG_CLEAR("Tool load failed");
         UiLogAdd_P(EspSdBootErrorText_P());
         UI_LOG_ADD("Selected tool was not started");

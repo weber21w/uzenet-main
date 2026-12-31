@@ -396,7 +396,7 @@ host-test:
 
 .PHONY: clean
 clean:
-	-rm -f ssl_import_main.o ssl_import.o ssl_import_ui.o SSLIMP.elf SSLIMP.hex SSLIMP.uze SSLIMP.map
+	-rm -f ssl_import_main.o ssl_import.o ssl_import_ui.o timezone_ui.o SSLIMP.elf SSLIMP.hex SSLIMP.uze SSLIMP.map
 	-rm -f INSTALL.elf INSTALL.hex INSTALL.uze INSTALL.map installer_main.o installer.o esp_stock.o esp_flash_backup.o esp_backup_file.o md5.o
 	-rm -f $(PROJECT)-base.uze
 	-rm -rf $(OBJECTS) $(PROJECT).* serial_dump.o lan_debug.o esp_console_main.o esp_console.o update.o pff_write.o diskio_write.o uzenet_enroll_tools.o UARTCON.elf UARTCON.hex UARTCON.uze UARTCON.map dep/* TERMINAL.elf TERMINAL.hex TERMINAL.uze TERMINAL.map terminal_main.o console_history.o WIFI.elf WIFI.hex WIFI.uze WIFI.map wifi_main.o wifi_cfg_import.o diagnostics.o diagnostic_ui.o diagnostic_main.o remote_help.o DIAG.elf DIAG.hex DIAG.uze DIAG.map enroll_main.o serial_dump_ring.o esp_at_cmd_enroll.o ENROLL.elf ENROLL.hex ENROLL.uze ENROLL.map serial_dump_main.o serial_dump_files.o serial_dump_disk.o serial_dump_fatfs.o SDLOG.elf SDLOG.hex SDLOG.uze SDLOG.map diagnostic_export.o
@@ -513,7 +513,7 @@ network_ota.o: ../network_ota.c ../network_ota.h
 .PHONY: FORCE_NETWORK_OTA_CONFIG
 network_ota_build.flags: FORCE_NETWORK_OTA_CONFIG ../tools/build_mode_stamp.py
 	$(PYTHON) ../tools/build_mode_stamp.py $@ "$(NETWORK_OTA_TEST_DIR)" "$(SERIAL_DUMP)" "$(UI_TEXT_SHIFT)" "$(LAN_DEBUG)"
-$(OBJECTS) esp_console_main.o wifi_main.o diagnostic_main.o terminal_main.o installer_main.o enroll_main.o ssl_import_main.o ssl_import.o ssl_import_ui.o update.o uzenet_enroll_tools.o esp_at_cmd_enroll.o esp_flash_backup.o esp_backup_file.o diagnostic_export.o console_history.o esp_console.o diagnostics.o diagnostic_ui.o serial_dump_main.o serial_dump_disk.o: network_ota_build.flags ../untool_features.h ../ui_layout.h
+$(OBJECTS) esp_console_main.o wifi_main.o diagnostic_main.o terminal_main.o installer_main.o enroll_main.o ssl_import_main.o ssl_import.o ssl_import_ui.o timezone_ui.o update.o uzenet_enroll_tools.o esp_at_cmd_enroll.o esp_flash_backup.o esp_backup_file.o diagnostic_export.o console_history.o esp_console.o diagnostics.o diagnostic_ui.o serial_dump_main.o serial_dump_disk.o: network_ota_build.flags ../untool_features.h ../ui_layout.h
 
 remote_help.o: ../remote_help.c ../remote_help.h ../../../uzenet-common/remote_help.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
@@ -561,6 +561,8 @@ ssl_import.o: ../ssl_import.c ../ssl_import.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 ssl_import_ui.o: ../ssl_import_ui.c ../ssl_import.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
+timezone_ui.o: ../timezone_ui.c ../timezone_ui.h
+	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 serial_dump_files.o: ../serial_dump_files.c ../serial_dump.h ../third_party/fatfs/ff.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
 FATFS_NAMES = -Ddisk_initialize=ff_disk_initialize -Ddisk_status=ff_disk_status -Ddisk_read=ff_disk_read -Ddisk_write=ff_disk_write -Ddisk_ioctl=ff_disk_ioctl
@@ -582,9 +584,9 @@ SDLOG.uze: SDLOG.hex ../serial_dump.properties ../icon.raw
 	$(PYTHON) ../tools/verify_spiram_timing.py SDLOG.elf
 	$(PACKROM) $< $@ ../serial_dump.properties
 
-ssl_import_main.o: ../ssl_import_main.c ../ssl_import.h ../esp_tools.h
+ssl_import_main.o: ../ssl_import_main.c ../ssl_import.h ../timezone_ui.h ../esp_tools.h
 	$(CC) $(INCLUDES) $(CFLAGS) -c $< -o $@
-SSLIMP.elf: $(filter-out UNTool.o,$(OBJECTS)) ssl_import_main.o ssl_import.o ssl_import_ui.o diagnostics.o
+SSLIMP.elf: $(filter-out UNTool.o,$(OBJECTS)) ssl_import_main.o ssl_import.o ssl_import_ui.o timezone_ui.o diagnostics.o
 	$(CC) $(LDFLAGS) $^ -o $@
 	$(PYTHON) ../tools/verify_flash.py $@
 	$(PYTHON) ../tools/verify_sram.py $@ --reserve $(SRAM_RESERVE)

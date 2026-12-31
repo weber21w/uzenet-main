@@ -9,7 +9,7 @@ IDENTITY := ../uzenet-identity/uzenet-identity-client.c
 
 all: $(TARGET)
 
-test: test-remote-help test-radio-queue test-radio-batch test-tcp-liveness test-slot-reuse test-tls-handshake-deadline test-un-browser test-score-control test-output-rate test-browser-guests test-tls-error-queue test-doom-bots test-waiting-seats test-boot-stream test-boot-tunnel test-boot-exclusive test-install-request test-page-status
+test: test-remote-help test-radio-queue test-radio-batch test-tcp-liveness test-slot-reuse test-tls-handshake-deadline test-un-browser test-score-control test-output-rate test-browser-guests test-tls-error-queue test-doom-bots test-waiting-seats test-boot-stream test-boot-tunnel test-boot-exclusive test-install-request test-page-status test-account-timezone
 	python3 test_compact_protocol.py
 	python3 test_radio_keepalive_contract.py
 	python3 test_radio_tunnel_smoke.py
@@ -22,9 +22,12 @@ test: test-remote-help test-radio-queue test-radio-batch test-tcp-liveness test-
 	python3 test_megabomber_stateless_e2e.py
 
 .PHONY: test-boot-stream test-boot-tunnel test-boot-exclusive
-.PHONY: test-page-status
+.PHONY: test-page-status test-account-timezone
 test-page-status:
 	python3 tests/test_page_status.py
+
+test-account-timezone:
+	python3 tests/test_account_timezone.py
 
 test-install-request:
 	python3 tests/test_install_request.py
@@ -40,7 +43,7 @@ test-boot-exclusive:
 	/tmp/uzenet-boot-exclusive-test
 	rm -f /tmp/uzenet-boot-exclusive-test
 
-$(TARGET): uzenet-room-server.c uzenet-room-server.h ../uzenet-audit/native.c ../uzenet-audit/native.h
+$(TARGET): uzenet-room-server.c uzenet-room-server.h ../uzenet-audit/native.c ../uzenet-audit/native.h ../uzenet-common/uzenet-preferences.c ../uzenet-common/uzenet-preferences.h
 $(TARGET): ../custom-firmware/include/un_snapshot.h ../custom-firmware/include/un_relay.h ../custom-firmware/src/un_relay.c
 $(TARGET): ../custom-firmware/server/un_browser.inc
 $(TARGET): ../custom-firmware/server/un_room.inc ../custom-firmware/server/un_room_arena.inc ../custom-firmware/include/un_jnb_arena.h

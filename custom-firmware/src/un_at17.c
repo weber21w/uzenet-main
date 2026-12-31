@@ -17,7 +17,29 @@
 #ifdef ESP_PLATFORM
 #include "sdkconfig.h"
 #endif
-#if (defined(CONFIG_UN_ENABLE) && defined(CONFIG_IDF_TARGET_ESP8266)) || defined(UN_AT17_HOST_TEST)
+#if defined(CONFIG_UN_ENABLE) && defined(CONFIG_IDF_TARGET_ESP8266) && defined(__XTENSA__) && !defined(UN_AT17_HOST_TEST) && !defined(UN_AT17_C_REF)
+/* ESP8266 production builds link firmware/un_at17_xtensa.S to save flash while
+ * keeping this portable C reference intact. Guard every ABI constant used by
+ * the assembly at compile time (zero runtime bytes). */
+#include <stddef.h>
+#include "esp_at.h"
+#include "esp_wifi.h"
+#include "lwip/dns.h"
+_Static_assert(sizeof(char *) == 4u, "un_at17_xtensa.S assumes 32-bit pointers");
+_Static_assert(ESP_OK == 0, "un_at17_xtensa.S assumes ESP_OK == 0");
+_Static_assert(ESP_AT_RESULT_CODE_OK == 0 && ESP_AT_RESULT_CODE_ERROR == 1 &&
+               ESP_AT_RESULT_CODE_FAIL == 2, "un_at17_xtensa.S result code ABI");
+_Static_assert(ESP_AT_PARA_PARSE_RESULT_OK == 0, "un_at17_xtensa.S parse OK ABI");
+_Static_assert(WIFI_STORAGE_FLASH == 0 && WIFI_STORAGE_RAM == 1, "un_at17_xtensa.S wifi storage ABI");
+#ifdef CONFIG_LWIP_IPV6
+_Static_assert(IPADDR_TYPE_V6 == 6 && offsetof(ip_addr_t, type) == 20u &&
+               offsetof(ip_addr_t, u_addr.ip6.addr) == 0u &&
+               offsetof(ip_addr_t, u_addr.ip4.addr) == 0u,
+               "un_at17_xtensa.S IPv6 ip_addr_t layout");
+#else
+_Static_assert(offsetof(ip_addr_t, addr) == 0u, "un_at17_xtensa.S IPv4 ip_addr_t layout");
+#endif
+#elif (defined(CONFIG_UN_ENABLE) && defined(CONFIG_IDF_TARGET_ESP8266)) || defined(UN_AT17_HOST_TEST) || defined(UN_AT17_C_REF)
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>

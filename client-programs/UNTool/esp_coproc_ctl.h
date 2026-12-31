@@ -111,9 +111,18 @@ typedef struct {
     char ssid[32];
 } EspCoprocWifiInfo;
 
+#define ESP_COPROC_CLK_SET_TZ           2u
+#define ESP_COPROC_CLK_RESYNC           4u
+
+extern s16 esp_coproc_tz_min;
+extern char esp_coproc_local_hhmm[6];
+
 u32 EspCoprocFwBuild(void);
 /* UTC as "HH:MM", or empty while the ESP clock is not set. 0 = no reply. */
 u8  EspCoprocClock(char utc_hhmm[6]);
+/* Extended clock query / timezone persist (COPROC_CMD_CLOCK = 0x58). */
+u8  EspCoprocClockEx(u8 flags, s16 set_tz_min, char utc_hhmm[6], s16 *tz_min_out);
+u8  EspCoprocClockSetTz(s16 tz_min, char utc_hhmm[6], s16 *applied_out);
 u8  EspCoprocSysCtl(u8 op, u8 flags, const void *req, u8 req_len,
                     void *rsp, u8 rsp_cap, u8 *rsp_len);
 
