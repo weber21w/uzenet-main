@@ -14,7 +14,63 @@ u8 MT_GameStep(u8 p,u16 buttons,u8 credit) {
     return t%17u==0?2:0;
 }
 u16 MT_GameHash(u8 p) { return hashes[context][p]; }
-u8 MT_GameLost(u8 p) { return ticks[context][p]==4000; }
+static unsigned lost_at=4000;
+u8 MT_GameLost(u8 p) { return ticks[context][p]==lost_at; }
+#ifndef PACED
+#define PACED MT_NetplayPaced
+#endif
+/* Two owners running the game loop over a link that delays each record by
+ * `delay` frames and holds at most a firmware window (64) of them. Console 1
+ * stops during [stop,stop+length) and misses one frame in `slow`. */
+static struct { unsigned moved[2],during,lead,worst; } paced;
+static void pace_run(unsigned frames,unsigned delay,unsigned stop,unsigned length,unsigned slow) {
+    static struct { unsigned at;u8 data[MT_NET_PACKET]; } wire[2][64];
+    unsigned head[2]={0,0},tail[2]={0,0};MT_Netplay n[2];
+    memset(ticks,0,sizeof ticks);memset(hashes,0,sizeof hashes);memset(&paced,0,sizeof paced);
+    MT_NetplayInit(n,1);MT_NetplayInit(n+1,2);lost_at=~0u;
+    for(unsigned t=0;t<frames;t++) for(context=0;context<2;context++) {
+        MT_Netplay *p=n+context;unsigned other=context^1u;
+        u8 halted=(u8)(t-stop<length);
+        if(context && (halted || (slow && t%slow==0))) continue;
+        for(unsigned j=0;j<4u && head[other]!=tail[other] && wire[other][tail[other]&63u].at<=t;j++) {
+            u8 *in=wire[other][tail[other]++&63u].data;
+            assert(MT_NetplayReceive(p,in,MT_NET_PACKET));MT_NetplayRemote(p,in);
+        }
+        if(PACED(p,(u8)t) && MT_NetplayCaptureLocalInput(p,BTN_LEFT)) {
+            paced.moved[context]++;if(!context && halted)paced.during++;
+        }
+        while(head[context]-tail[context]<64u && MT_NetplayFlush(p,wire[context][head[context]&63u].data))
+            wire[context][head[context]++&63u].at=t+delay;
+        assert(!p->state);
+        if(!context){paced.lead=(u16)(p->local_tick-p->remote_tick);if(paced.lead>paced.worst)paced.worst=paced.lead;}
+    }
+    lost_at=4000;
+}
+static void test_pacing(void) {
+    /* Delay up to about 170 ms each way costs no speed at all. */
+    for(unsigned delay=0;delay<=10;delay++) {
+        pace_run(3000,delay,0,0,0);
+        assert(paced.moved[0]>=2999u && paced.moved[1]>=2999u);
+    }
+    /* A slower link may cost one frame in eight, never a standstill. */
+    for(unsigned delay=11;delay<=25;delay++) {
+        pace_run(3000,delay,0,0,0);
+        assert(paced.moved[0]>=3000u*7u/8u && paced.moved[1]>=3000u*7u/8u);
+    }
+    /* The other console stopping for a third of a second is hardly felt, and
+     * the lead it leaves behind drains away. */
+    pace_run(1000,2,300,20,0);
+    assert(paced.during>=18u && paced.worst>=18u && paced.lead<=MT_NET_LEAD);
+    /* A console losing one frame in fifty cannot build an unbounded queue. */
+    pace_run(4500,2,0,0,50);
+    assert(paced.worst<=MT_NET_LEAD+2u && paced.moved[0]-paced.moved[1]<=MT_NET_LEAD+2u);
+    /* The console that is behind never eases off: it plays every frame it has. */
+    assert(paced.moved[1]==4500u-4500u/50u);
+    /* A long outage fills the bounded queues, then recovers without a fault. */
+    pace_run(2000,2,300,300,0);
+    assert(paced.worst<=64u+MT_NET_QUEUE+4u && paced.lead<=MT_NET_LEAD);
+    puts("Pacing: full speed to 10 frames of delay, 7/8 beyond; pauses, drift and outages recover");
+}
 int main(void) {
     MT_Netplay n[2];u8 tx[2][MT_NET_PACKET],rx[2][MT_NET_PACKET],len[2]={0,0};
     MT_NetplayInit(n,1);MT_NetplayInit(n+1,2);
@@ -81,4 +137,5 @@ int main(void) {
     MT_NetplayInit(&malformed,2);bad[0]=1;assert(!MT_NetplayReceive(&malformed,bad,6));
     MT_NetplayInit(&malformed,2);bad[0]=0;bad[4]=2;assert(!MT_NetplayReceive(&malformed,bad,6));
     printf("Owner/replica timelines matched: %u/%u ticks; garbage credits %u/%u; final results and corrupt hash rejection passed\n",completed[0],completed[1],credits[0][0],credits[1][1]);
+    test_pacing();
 }

@@ -1,1 +1,1 @@
-#define MT_NET_COMPAT 0x3b89f0c6UL
+#define MT_NET_COMPAT 0xda42348bUL
