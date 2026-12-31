@@ -1,0 +1,30 @@
+{
+  "passed": true,
+  "cases": {
+    "1000": {
+      "passed": true,
+      "confirmed_packets": 500,
+      "original_fields": 1000,
+      "state_restorations": 1,
+      "compared_fields": 124,
+      "compared_bytes": 1562000,
+      "byte_mismatches": 0,
+      "model_fault": 0,
+      "timeout_reached": true
+    },
+    "999": {
+      "passed": true,
+      "confirmed_packets": 500,
+      "original_fields": 1000,
+      "state_restorations": 1,
+      "compared_fields": 124,
+      "compared_bytes": 1562000,
+      "byte_mismatches": 0,
+      "model_fault": 0,
+      "timeout_reached": true
+    }
+  },
+  "total_confirmed_packets": 1000,
+  "total_compared_bytes": 3124000,
+  "scope": "One restoration after original penalty-shot setup, then500 deployed confirmed packets spanning1000 original one-field updates with neutral controls. Both even1000 and odd999 initial timers reach the original timeout; all124 retained player, goalie, faceoff, penalty, statistics and RNG fields compared at packet boundaries. Replay-ring sfwrap excluded. No cadence or interrupt injection after restoration. Controlled penalty-shot segment, not whole-match equivalence."
+}

@@ -3,13 +3,13 @@ import hashlib,json
 from check import Emulator,OUT,skip_presentation,start_local
 from check_game import Game
 
-def measure(players,fields=600,start_tick=300,combat=False,stage=0,stress=False,mouse_ports=0,ambush=None):
+def measure(players,fields=600,start_tick=300,combat=False,stage=0,stress=False,mouse_ports=0,ambush=None,coproc=False):
     # A fresh console and the same source-tick interval for each player count.
     # Joining after the solo measurement compares different waves, not costs.
-    config=''
+    config=('SerialRoute="1"\nEspEmulationModel="1"\nEspAtFirmwareProfile="2"\nBaud="9600"\nUartProfile="1"\n' if coproc else '')
     for port in range(2):
         if mouse_ports&(1<<port):config+=f'TapSlotVdev{port}_0={port}\nVDevUsed{port}=1\nVDevType{port}=2\nVDevLow16{port}=33280\nVDevHigh16{port}=32768\n'
-    label=str(players)+(f'-mouse{mouse_ports}' if mouse_ports else '')
+    label=str(players)+(f'-mouse{mouse_ports}' if mouse_ports else '')+('-enhanced' if coproc else '')
     scene=str(stage)if ambush is None else f'ambush-{ambush}'
     e=Emulator(OUT/'performance'/scene/('endurance' if stress else 'combat' if combat else 'stationary')/label,config);a=e.api
     try:
@@ -27,6 +27,7 @@ def measure(players,fields=600,start_tick=300,combat=False,stage=0,stress=False,
             start_local(e,players,True);skip_presentation(e,True)
             a.frames(12)
         assert e.read('wolf_players')==players
+        if coproc:assert e.read('wolf_coproc_mode')==1,'Enhanced backend did not activate'
         while e.read('wolf_ticks',2)<start_tick:
             a.frames(min(32,max(1,start_tick-e.read('wolf_ticks',2))))
         actual_start=e.read('wolf_ticks',2)
@@ -68,6 +69,9 @@ def measure(players,fields=600,start_tick=300,combat=False,stage=0,stress=False,
         assert abs(delta['wolf_ticks']-delta['wolf_fields'])<=2,delta
         assert delta['wolf_audio_frames']==delta['wolf_fields'],('Audio missed a field',delta)
         assert e.read('wolf_audio_underruns')==audio_underruns,'Audio starvation during combat'
+        if coproc:
+            assert e.read('wolf_coproc_mode')==1,'Enhanced backend fell back during combat'
+            assert not e.read('uart_rx_faults'),'Enhanced UART fault'
         world_updates=(updates()-before_updates)&65535
         assert abs(2*world_updates-delta['wolf_fields'])<=2,(world_updates,delta)
         assert not e.read('video_misses') and not e.read('wolf_lost_inputs')
@@ -78,6 +82,7 @@ def measure(players,fields=600,start_tick=300,combat=False,stage=0,stress=False,
                 'nominal_pictures_per_second_at_60_hz':60*delta['wolf_presented']/delta['wolf_fields'],
                 'constant_30_met':delta['wolf_late_draws']==0 and abs(2*delta['wolf_presented']-delta['wolf_fields'])<=1,
                 'audio_frames_60_hz':delta['wolf_audio_frames'],'audio_underruns':0}
+        if coproc:window.update(enhanced_audio=True,synthesis_oversample=2)
         if ambush is not None:window['ambush_variant']=ambush
         if stress:window.update(workload='Combat endurance with test-only health/ammo refills',resource_refills_fixture=True,active_combat_fields=active_fields)
         if mouse_ports:window['physical_mouse_ports']=mouse_ports

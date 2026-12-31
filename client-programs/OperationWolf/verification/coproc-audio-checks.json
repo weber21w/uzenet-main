@@ -1,0 +1,34 @@
+{
+  "status": "passed",
+  "uze_sha256": "36e7d98dd9e32b739acf482e5123b9a9fe90751d63bd37ac2cd3aae4134e09e0",
+  "scope": "Linked packet/IRQ/math fixtures and actual AVR audio playback/fallback; combat timing measured separately",
+  "hardware_tested": false,
+  "irq_cases": 1728,
+  "packet_cases": 160,
+  "frontend_math_cases": 1200,
+  "playback": [
+    {
+      "device": "missing",
+      "backend": 2,
+      "title_fields": 180,
+      "sample_range": [
+        88,
+        229
+      ],
+      "local_intro_and_combat": true
+    },
+    {
+      "device": "capable",
+      "backend": 1,
+      "title_fields": 180,
+      "sample_range": [
+        67,
+        200
+      ],
+      "local_intro_and_combat": true,
+      "bootstrap_write_baud": 3579545,
+      "pcm_baud": 275350,
+      "dropped_reply_native_fallback": true
+    }
+  ]
+}

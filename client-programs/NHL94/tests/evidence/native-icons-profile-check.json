@@ -1,0 +1,22 @@
+{
+  "passes": 21000,
+  "state_mismatches": 0,
+  "ui_independent": true,
+  "maximum_vm_steps": 65535,
+  "average_vm_steps": 58677,
+  "paused_passes": 105,
+  "goals": 3,
+  "penalties": 1,
+  "period_transitions": 3,
+  "flash_reads": 90603263,
+  "host_seconds": 46.663,
+  "code_bytes": 148084,
+  "data_bytes": 9632,
+  "vm_stack_minimum_sp": 8924,
+  "vm_stack_margin_bytes": 831,
+  "native_arena_bytes": 8192,
+  "compiled_firmware_adapter": true,
+  "compact_and_full_snapshots": true,
+  "physical_performance_measured": false,
+  "icon_passing_enabled": true
+}

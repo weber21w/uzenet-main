@@ -56,6 +56,30 @@ row selection preserves eight-sprite SAT priority and complete footprints,
 saving composition work and 306 flash bytes across both sorting paths. Physical Hyperkin and SPI RX/CS
 electrical timing remain unqualified.
 
+v0.9.5 adds automatic enhanced audio for local play when the Uzenet module
+reports a compatible coprocessor APU. The same supplied NES cues drive four
+voices with 2x synthesis and filtering. Missing, unsupported or stalled modules
+fall back to Contra's DDS mixer; Uzenet always uses that native mixer and owns
+the UART exclusively. No extra files or hardware are required for fallback.
+
+Initialization verifies the full CRC-protected capability reply at 9600 baud,
+after releasing PA7, holding UART BREAK for 3 ms and allowing 6 ms recovery,
+then uses a write-only 3,579,545-bps UART burst (U2X0=1, UBRR0=0) to configure
+the APU and request the streaming rate. Both baud changes allow the measured
+15 ms ESP-12F switch latency. Continuous PCM uses 275,350 bps, at most two bytes
+per scanline. A continuous 3.58-Mbps reply would exceed that receiver; it needs
+a separately timed, PA7-gated burst receiver before it can be used for PCM.
+The register packet is prepared at the 60 Hz publication callback using only
+SRAM/ROM, without waiting in foreground game work or reading SPI in interrupts.
+The dormant network workspace and UART RX ring are reused only while offline.
+
+The initialized HUD page now shares the zeroed palette-alignment gap with the
+sprite cache, saving 85 flash bytes without added runtime work. Repeated native
+game instruction sequences share straight-line helpers; linked regression and
+combat-budget checks cover the extra call cost. Program size and SRAM are
+recorded in build/port/build.json. C files retain the original native reference;
+the optional backend and cartridge control paths are maintained in assembly.
+
 The release targets a fixed 30 pictures per second, with aiming and cursors
 at 60 Hz. Hash-matched reports in verification/ record the release's measured
 AVR-emulator budgets; build/port contains fresh local runs. Publication is
@@ -175,7 +199,7 @@ without increasing static SRAM. Presentation reuses the idle composition cache.
 Mission scripts and sprite descriptors remain in AVR flash for fast reads.
 Three active sprite forms occupy unused SPI row holes beside the HUD/borders.
 This holds the full campaign without putting six atlases in AVR flash. Program size, SRAM use and the embedded payload size are recorded in
-build/port/build.json. Audio occupies bank-one rows 80..107, loaded before play.
+build/port/build.json. Audio occupies bank-one rows 80..108, loaded before play.
 
 Controls
 --------
@@ -184,16 +208,17 @@ A mouse can point and click the desired choice. Each port independently
 accepts a SNES joypad or mouse, including mixed arrangements and two mice.
 LOCAL 1P uses the confirming controller; LOCAL 2P activates both ports.
 Cursor setup follows the choice: one local player for LOCAL 1P/UZENET,
-both players for LOCAL 2P. Adjust your own speed with A/right mouse or
-Select, then Start/fire continues. Setup waits for confirmation indefinitely.
+both players for LOCAL 2P. The screen shows SPEED 1..6 and a six-step meter.
+Select or right-click cycles your setting; Start/left-click confirms. Joypad A
+also remains an adjustment shortcut. Setup waits for confirmation indefinitely.
 
 Joypad: directions aim, B fires, A throws a grenade. Select during play cycles
-your own aim speed; holding it changes only once. A1 is the slower option,
-A2 is the unchanged default (the first/slowest original SMS profile), and
-A3..A6 are the other four original SMS profiles. Both players choose separately.
-The A number next to each player's resources shows their current setting.
-Mouse sensitivity changes with the same setting; A2 retains 1:1 motion and
-A1 preserves fractional motion at half sensitivity. Settings persist between
+your own aim speed; holding it changes only once. Speed 1 is the slower option,
+2 is the unchanged default (the first/slowest original SMS profile), and
+3..6 are the other four original SMS profiles. Both players choose separately.
+S1..S6 beside each player's resources shows the current sensitivity.
+Mouse sensitivity changes with the same setting; 2 retains 1:1 motion and
+1 preserves fractional motion at half sensitivity. Settings persist between
 missions in this session.
 Start pauses/resumes an active player's game. Either active player may resume,
 including over Uzenet. LOCAL 1P remains single-player.
@@ -388,6 +413,13 @@ original-quota clear suites against one immutable build, with separate logs
 under build/release-checks/<build>/. The staging gate independently validates
 the required hash-matched reports and clean source rebuild. Individual checks:
 
+    python3 tools/check_coproc_audio.py
+    python3 tools/check_coproc_performance.py
+    python3 tools/check_frame_intervals.py --fields 1200 --mouse-ports 2 --enhanced
+
+Enhanced checks require the current CUzeBoxEX coprocessor timing model (including
+ESP-12F baud settling and APU synthesis cost). Set CUZEBOX to that executable.
+
     python3 tools/check_input.py
     python3 tools/check_assembly_input.py
     python3 tools/check_assembly_clear.py
@@ -542,18 +574,18 @@ The native core now keeps short-lived arithmetic conditions in AVR status
 flags when the following branch is their only user. This reduces flash and
 execution work without changing source timers or adding work to interrupts.
 
-Gunsight setup (v0.9.3)
+Gunsight setup (v0.9.6)
 -----------------------
-The title offers LOCAL 1P, LOCAL 2P and UZENET. Confirmation opens CURSOR
+The title offers LOCAL 1P, LOCAL 2P and UZENET. Confirmation opens SENSITIVITY
 SETUP for the active local player(s). Each player cycles their own setting
 with A/right mouse or Select; holding a button changes it only once.
 Start/fire begins the intro for local play, or matchmaking for UZENET.
 Online players configure their own controller before connecting.
 
-The five original profiles and labels are retained as A2 SLOWEST, A3 SLOWER,
-A4 MEDIUM, A5 FASTER and A6 FASTEST. A1 EXTRA SLOW is the port's extra setting.
+The five original profiles remain settings 2..6. Setting 1 is the port's
+extra-slow option. The menu uses a plain SPEED number and six-step meter.
 The original SMS selector initially chooses MEDIUM. This port deliberately
-keeps its existing A2 default and each controller's current preference, so
+keeps its existing speed-2 default and each controller's current preference, so
 opening setup does not make aiming faster. Automatic joypad/mouse detection
 replaces the SMS's separate Light Phaser/second-port joypad selection.
 
@@ -638,6 +670,11 @@ Build a single-file graphics preview without replacing the default cartridge:
 
     python3 tools/build.py --graphics assets/graphics --output build/graphics-preview/OPWOLF.UZE
 
-Without --graphics, builds retain the original artwork. The editable sheet is
-never regenerated by a normal build. Edit it at native pixel size and retain
-manifest.json beside it. Only OPWOLF.UZE goes on the runtime SD card.
+Without --graphics, builds use the original backgrounds/presentation and the
+native enemy redraws in assets/graphics/redraw/. The shared rifleman PNG and
+21 remaining enemy atlases preserve original palettes, anchors and 4x8 piece
+footprints, including Jungle/Airport special CHR. Civilian/prisoner/animal
+pieces and shared protected pieces retain their original art. The full sheet
+also contains the packed enemy redraws. Neither path regenerates editable PNGs
+during a normal build. Edit at native pixel size and retain the corresponding
+manifest. Only OPWOLF.UZE goes on the runtime SD card.

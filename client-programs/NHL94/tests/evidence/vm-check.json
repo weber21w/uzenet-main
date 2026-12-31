@@ -1,0 +1,18 @@
+{
+  "passes": 21000,
+  "state_mismatches": 0,
+  "ui_independent": true,
+  "maximum_vm_steps": 65535,
+  "average_vm_steps": 58677,
+  "paused_passes": 105,
+  "goals": 3,
+  "penalties": 1,
+  "period_transitions": 3,
+  "flash_reads": 88271757,
+  "host_seconds": 44.179,
+  "code_bytes": 148084,
+  "data_bytes": 9632,
+  "vm_stack_minimum_sp": 8924,
+  "vm_stack_margin_bytes": 831,
+  "wide_fuel_steps_saturate": true
+}

@@ -1,0 +1,20 @@
+{
+  "input_bytes": 1049088,
+  "copier_header_bytes": 512,
+  "rom_bytes": 1048576,
+  "sha256": "5132e1c0d466963e6adc09e8a608ebd90619ab94f7fc908d626bbaf6a99dfa19",
+  "title": "NHL '94",
+  "map_mode": "0x30",
+  "mapping": "FastROM LoROM",
+  "cartridge_type": 0,
+  "cartridge_ram_bytes": 0,
+  "destination_code": 1,
+  "revision": 0,
+  "checksum": "0x9b52",
+  "checksum_verified": true,
+  "reset_vector": "0x801a",
+  "payload_bytes": 1049088,
+  "payload_header_bytes": 512,
+  "uze_dependency_offset": 61952,
+  "uze_rom_offset": 62464
+}

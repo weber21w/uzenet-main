@@ -3,6 +3,7 @@
 .section .text.wolf_video_api,"ax",@progbits
 .global InitializeVideoMode,DisplayLogo,ClearVram,VideoModeVsync
 InitializeVideoMode:
+    out _SFR_IO_ADDR(GPIOR0),r1
     /* Kernel defaults enable unused-pin pull-ups. Release the ESP's 3.3 V
      * PA7 line immediately, including throughout offline play. */
     cbi _SFR_IO_ADDR(DDRA),7

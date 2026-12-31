@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "uze_sha256": "a1f4e127aeb266fdca735d5c795c693fe162d6e227c7dc68e4d200e57705e5b2",
+  "uze_sha256": "36e7d98dd9e32b739acf482e5123b9a9fe90751d63bd37ac2cd3aae4134e09e0",
   "hardware_tested": false,
   "scope": "Actual AVR poller with synthetic serial packets during real loopback Uzenet gameplay; declared startup/resource fixtures; rendering and confirmed-input waits measured separately; not hardware qualification",
   "cases": [
@@ -11,8 +11,8 @@
       "entry_baud": 9600,
       "saved_link_profile": "UNTool-held",
       "identity": "real private test database",
-      "uze_sha256": "a1f4e127aeb266fdca735d5c795c693fe162d6e227c7dc68e4d200e57705e5b2",
-      "emulator_sha256": "02c6286b13147505e978c049d554db49fa3ec0f83bea1d5fe99fdf080f9e3be2",
+      "uze_sha256": "36e7d98dd9e32b739acf482e5123b9a9fe90751d63bd37ac2cd3aae4134e09e0",
+      "emulator_sha256": "c442345117a050469fd2e9448ca25338e54b85ec978dd0834acd75fc72caee07",
       "room": "real loopback TLS/authenticated UDP",
       "lossless_aim_and_buttons": [
         37,
@@ -24,14 +24,14 @@
         3,
         6
       ],
-      "gameplay_compatibility_checked": "7d47459d",
+      "gameplay_compatibility_checked": "5d952b30",
       "network_frames": [
-        193,
+        192,
         192
       ],
       "seats": [
-        1,
-        0
+        0,
+        1
       ],
       "controller_ports": [
         0,
@@ -41,7 +41,7 @@
         0,
         0
       ],
-      "completed_gameplay_states_compared": 63,
+      "completed_gameplay_states_compared": 64,
       "bytes_compared_per_game_state": 1449,
       "server": {
         "source": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/audit/server-source",
@@ -51,12 +51,12 @@
       "online_combat_render_windows": [
         {
           "wolf_fields": 65,
-          "wolf_presented": 33,
+          "wolf_presented": 32,
           "wolf_late_draws": 0
         },
         {
           "wolf_fields": 65,
-          "wolf_presented": 33,
+          "wolf_presented": 32,
           "wolf_late_draws": 0
         }
       ],
@@ -84,6 +84,223 @@
             "active_combat_fields": 600,
             "ending_damage": [
               0,
+              0
+            ],
+            "constant_30_render": true,
+            "network_wait_fields": 0,
+            "network_wait_states": {},
+            "input_advances_per_scanout": {
+              "1": 600
+            },
+            "confirmed_inputs_per_second_at_60_hz": 60.0,
+            "world_updates_per_second_at_60_hz": 30.0,
+            "audio_underruns": 0,
+            "raster_misses": 0,
+            "lost_input_fields": 0,
+            "uart_faults": 0,
+            "SD_reads": false
+          },
+          {
+            "console": 1,
+            "mouse_ports": 2,
+            "local_port": 1,
+            "deltas": {
+              "wolf_fields": 600,
+              "wolf_presented": 300,
+              "wolf_late_draws": 0,
+              "wolf_audio_frames": 600,
+              "wolf_net_frame": 600,
+              "wolf_ticks": 600,
+              "world_updates": 300
+            },
+            "visible_pictures": 300,
+            "interval_histogram_fields": {
+              "2": 299
+            },
+            "distinct_local_aim_positions": 24,
+            "active_combat_fields": 600,
+            "ending_damage": [
+              0,
+              0
+            ],
+            "constant_30_render": true,
+            "network_wait_fields": 0,
+            "network_wait_states": {},
+            "input_advances_per_scanout": {
+              "1": 600
+            },
+            "confirmed_inputs_per_second_at_60_hz": 60.0,
+            "world_updates_per_second_at_60_hz": 30.0,
+            "audio_underruns": 0,
+            "raster_misses": 0,
+            "lost_input_fields": 0,
+            "uart_faults": 0,
+            "SD_reads": false
+          }
+        ],
+        "post_workload_matching_game_states": 64,
+        "initial_absolute_input_and_debug_stage_entry": true,
+        "initial_resource_refill_fixture": true,
+        "simulation_memory_writes_during_measurement": false,
+        "hardware_tested": false,
+        "free_running_all_mouse_check": {
+          "windows": [
+            {
+              "console": 0,
+              "deltas": {
+                "wolf_fields": 303,
+                "wolf_presented": 151,
+                "wolf_late_draws": 0,
+                "wolf_audio_frames": 303,
+                "wolf_net_frame": 303,
+                "wolf_ticks": 302,
+                "emulator_frames": 303,
+                "cpu_cycles": 144482520
+              },
+              "confirmed_inputs_per_second_at_60_hz": 60.0
+            },
+            {
+              "console": 1,
+              "deltas": {
+                "wolf_fields": 303,
+                "wolf_presented": 152,
+                "wolf_late_draws": 0,
+                "wolf_audio_frames": 303,
+                "wolf_net_frame": 302,
+                "wolf_ticks": 302,
+                "emulator_frames": 303,
+                "cpu_cycles": 144482520
+              },
+              "confirmed_inputs_per_second_at_60_hz": 59.801980198019805
+            }
+          ],
+          "wall_seconds": 4.988898976998826,
+          "no_per_field_debugger_stops": true,
+          "initial_resource_refill_fixture": true,
+          "resume_clock_settle_fields_minimum": 60,
+          "resume_clock_settle_deltas": [
+            {
+              "wolf_fields": 62,
+              "wolf_presented": 32,
+              "wolf_late_draws": 0,
+              "wolf_audio_frames": 62,
+              "wolf_net_frame": 63,
+              "wolf_ticks": 62,
+              "emulator_frames": 63,
+              "cpu_cycles": 29571103
+            },
+            {
+              "wolf_fields": 61,
+              "wolf_presented": 31,
+              "wolf_late_draws": 0,
+              "wolf_audio_frames": 61,
+              "wolf_net_frame": 62,
+              "wolf_ticks": 60,
+              "emulator_frames": 62,
+              "cpu_cycles": 29094265
+            }
+          ],
+          "resume_clock_settle_wall_seconds": 1.0198989710006572,
+          "emulation_settings": [
+            {
+              "emulation_speed": 100,
+              "effective_emulation_speed": 100,
+              "frame_limiter": 1,
+              "render_path": 3,
+              "fast_flash": 1
+            },
+            {
+              "emulation_speed": 100,
+              "effective_emulation_speed": 100,
+              "frame_limiter": 1,
+              "render_path": 3,
+              "fast_flash": 1
+            }
+          ],
+          "synchronized_peer_boundaries": true
+        }
+      }
+    },
+    {
+      "status": "passed",
+      "scope": "Native online controller polling and visible cadence; initial absolute-input/debug and resource fixtures are declared in the workload",
+      "actual_avr_instances": 2,
+      "entry_baud": 9600,
+      "saved_link_profile": "UNTool-held",
+      "identity": "real private test database",
+      "uze_sha256": "36e7d98dd9e32b739acf482e5123b9a9fe90751d63bd37ac2cd3aae4134e09e0",
+      "emulator_sha256": "c442345117a050469fd2e9448ca25338e54b85ec978dd0834acd75fc72caee07",
+      "room": "real loopback TLS/authenticated UDP",
+      "lossless_aim_and_buttons": [
+        37,
+        23,
+        1,
+        2,
+        219,
+        111,
+        3,
+        6
+      ],
+      "gameplay_compatibility_checked": "5d952b30",
+      "network_frames": [
+        192,
+        193
+      ],
+      "seats": [
+        0,
+        1
+      ],
+      "controller_ports": [
+        1,
+        0
+      ],
+      "uart_faults": [
+        0,
+        0
+      ],
+      "completed_gameplay_states_compared": 63,
+      "bytes_compared_per_game_state": 1449,
+      "server": {
+        "source": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/audit/server-source",
+        "commit": "68aac37a20727ca1359b12779c7e404caea49979",
+        "udp_protocol": "UV3"
+      },
+      "online_combat_render_windows": [
+        {
+          "wolf_fields": 65,
+          "wolf_presented": 32,
+          "wolf_late_draws": 0
+        },
+        {
+          "wolf_fields": 65,
+          "wolf_presented": 32,
+          "wolf_late_draws": 0
+        }
+      ],
+      "physical_mouse_workload": {
+        "fields_per_console": 600,
+        "windows": [
+          {
+            "console": 0,
+            "mouse_ports": 2,
+            "local_port": 1,
+            "deltas": {
+              "wolf_fields": 600,
+              "wolf_presented": 300,
+              "wolf_late_draws": 0,
+              "wolf_audio_frames": 600,
+              "wolf_net_frame": 600,
+              "wolf_ticks": 600,
+              "world_updates": 300
+            },
+            "visible_pictures": 300,
+            "interval_histogram_fields": {
+              "2": 299
+            },
+            "distinct_local_aim_positions": 24,
+            "active_combat_fields": 600,
+            "ending_damage": [
+              2,
               0
             ],
             "constant_30_render": true,
@@ -106,223 +323,6 @@
           },
           {
             "console": 1,
-            "mouse_ports": 2,
-            "local_port": 1,
-            "deltas": {
-              "wolf_fields": 600,
-              "wolf_presented": 300,
-              "wolf_late_draws": 0,
-              "wolf_audio_frames": 600,
-              "wolf_net_frame": 600,
-              "wolf_ticks": 600,
-              "world_updates": 300
-            },
-            "visible_pictures": 300,
-            "interval_histogram_fields": {
-              "2": 299
-            },
-            "distinct_local_aim_positions": 24,
-            "active_combat_fields": 600,
-            "ending_damage": [
-              0,
-              0
-            ],
-            "constant_30_render": true,
-            "network_wait_fields": 0,
-            "network_wait_states": {},
-            "input_advances_per_scanout": {
-              "1": 600
-            },
-            "confirmed_inputs_per_second_at_60_hz": 60.0,
-            "world_updates_per_second_at_60_hz": 30.0,
-            "audio_underruns": 0,
-            "raster_misses": 0,
-            "lost_input_fields": 0,
-            "uart_faults": 0,
-            "SD_reads": false
-          }
-        ],
-        "post_workload_matching_game_states": 64,
-        "initial_absolute_input_and_debug_stage_entry": true,
-        "initial_resource_refill_fixture": true,
-        "simulation_memory_writes_during_measurement": false,
-        "hardware_tested": false,
-        "free_running_all_mouse_check": {
-          "windows": [
-            {
-              "console": 0,
-              "deltas": {
-                "wolf_fields": 301,
-                "wolf_presented": 150,
-                "wolf_late_draws": 0,
-                "wolf_audio_frames": 301,
-                "wolf_net_frame": 301,
-                "wolf_ticks": 302,
-                "emulator_frames": 301,
-                "cpu_cycles": 143528840
-              },
-              "confirmed_inputs_per_second_at_60_hz": 60.0
-            },
-            {
-              "console": 1,
-              "deltas": {
-                "wolf_fields": 301,
-                "wolf_presented": 151,
-                "wolf_late_draws": 0,
-                "wolf_audio_frames": 301,
-                "wolf_net_frame": 301,
-                "wolf_ticks": 300,
-                "emulator_frames": 301,
-                "cpu_cycles": 143528840
-              },
-              "confirmed_inputs_per_second_at_60_hz": 60.0
-            }
-          ],
-          "wall_seconds": 4.964374272998612,
-          "no_per_field_debugger_stops": true,
-          "initial_resource_refill_fixture": true,
-          "resume_clock_settle_fields_minimum": 60,
-          "resume_clock_settle_deltas": [
-            {
-              "wolf_fields": 61,
-              "wolf_presented": 31,
-              "wolf_late_draws": 0,
-              "wolf_audio_frames": 61,
-              "wolf_net_frame": 62,
-              "wolf_ticks": 60,
-              "emulator_frames": 62,
-              "cpu_cycles": 29093036
-            },
-            {
-              "wolf_fields": 62,
-              "wolf_presented": 31,
-              "wolf_late_draws": 0,
-              "wolf_audio_frames": 62,
-              "wolf_net_frame": 63,
-              "wolf_ticks": 62,
-              "emulator_frames": 63,
-              "cpu_cycles": 29565593
-            }
-          ],
-          "resume_clock_settle_wall_seconds": 1.0288923020016227,
-          "emulation_settings": [
-            {
-              "emulation_speed": 100,
-              "effective_emulation_speed": 100,
-              "frame_limiter": 1,
-              "render_path": 3,
-              "fast_flash": 1
-            },
-            {
-              "emulation_speed": 100,
-              "effective_emulation_speed": 100,
-              "frame_limiter": 1,
-              "render_path": 3,
-              "fast_flash": 1
-            }
-          ],
-          "synchronized_peer_boundaries": true
-        }
-      }
-    },
-    {
-      "status": "passed",
-      "scope": "Native online controller polling and visible cadence; initial absolute-input/debug and resource fixtures are declared in the workload",
-      "actual_avr_instances": 2,
-      "entry_baud": 9600,
-      "saved_link_profile": "UNTool-held",
-      "identity": "real private test database",
-      "uze_sha256": "a1f4e127aeb266fdca735d5c795c693fe162d6e227c7dc68e4d200e57705e5b2",
-      "emulator_sha256": "02c6286b13147505e978c049d554db49fa3ec0f83bea1d5fe99fdf080f9e3be2",
-      "room": "real loopback TLS/authenticated UDP",
-      "lossless_aim_and_buttons": [
-        37,
-        23,
-        1,
-        2,
-        219,
-        111,
-        3,
-        6
-      ],
-      "gameplay_compatibility_checked": "7d47459d",
-      "network_frames": [
-        192,
-        193
-      ],
-      "seats": [
-        0,
-        1
-      ],
-      "controller_ports": [
-        1,
-        0
-      ],
-      "uart_faults": [
-        0,
-        0
-      ],
-      "completed_gameplay_states_compared": 63,
-      "bytes_compared_per_game_state": 1449,
-      "server": {
-        "source": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/audit/server-source",
-        "commit": "68aac37a20727ca1359b12779c7e404caea49979",
-        "udp_protocol": "UV3"
-      },
-      "online_combat_render_windows": [
-        {
-          "wolf_fields": 65,
-          "wolf_presented": 33,
-          "wolf_late_draws": 0
-        },
-        {
-          "wolf_fields": 65,
-          "wolf_presented": 32,
-          "wolf_late_draws": 0
-        }
-      ],
-      "physical_mouse_workload": {
-        "fields_per_console": 600,
-        "windows": [
-          {
-            "console": 0,
-            "mouse_ports": 2,
-            "local_port": 1,
-            "deltas": {
-              "wolf_fields": 600,
-              "wolf_presented": 300,
-              "wolf_late_draws": 0,
-              "wolf_audio_frames": 600,
-              "wolf_net_frame": 600,
-              "wolf_ticks": 600,
-              "world_updates": 300
-            },
-            "visible_pictures": 300,
-            "interval_histogram_fields": {
-              "2": 299
-            },
-            "distinct_local_aim_positions": 24,
-            "active_combat_fields": 600,
-            "ending_damage": [
-              0,
-              0
-            ],
-            "constant_30_render": true,
-            "network_wait_fields": 0,
-            "network_wait_states": {},
-            "input_advances_per_scanout": {
-              "1": 600
-            },
-            "confirmed_inputs_per_second_at_60_hz": 60.0,
-            "world_updates_per_second_at_60_hz": 30.0,
-            "audio_underruns": 0,
-            "raster_misses": 0,
-            "lost_input_fields": 0,
-            "uart_faults": 0,
-            "SD_reads": false
-          },
-          {
-            "console": 1,
             "mouse_ports": 1,
             "local_port": 0,
             "deltas": {
@@ -341,7 +341,7 @@
             "distinct_local_aim_positions": 24,
             "active_combat_fields": 600,
             "ending_damage": [
-              0,
+              2,
               0
             ],
             "constant_30_render": true,
@@ -369,47 +369,37 @@
             {
               "console": 0,
               "deltas": {
-                "wolf_fields": 301,
+                "wolf_fields": 302,
                 "wolf_presented": 151,
                 "wolf_late_draws": 0,
-                "wolf_audio_frames": 301,
-                "wolf_net_frame": 300,
-                "wolf_ticks": 302,
-                "emulator_frames": 301,
-                "cpu_cycles": 143528840
+                "wolf_audio_frames": 302,
+                "wolf_net_frame": 301,
+                "wolf_ticks": 300,
+                "emulator_frames": 302,
+                "cpu_cycles": 144005680
               },
-              "confirmed_inputs_per_second_at_60_hz": 59.800664451827245
+              "confirmed_inputs_per_second_at_60_hz": 59.80132450331126
             },
             {
               "console": 1,
               "deltas": {
-                "wolf_fields": 301,
+                "wolf_fields": 302,
                 "wolf_presented": 151,
                 "wolf_late_draws": 0,
-                "wolf_audio_frames": 301,
-                "wolf_net_frame": 301,
+                "wolf_audio_frames": 302,
+                "wolf_net_frame": 302,
                 "wolf_ticks": 302,
-                "emulator_frames": 301,
-                "cpu_cycles": 143528840
+                "emulator_frames": 302,
+                "cpu_cycles": 144005680
               },
               "confirmed_inputs_per_second_at_60_hz": 60.0
             }
           ],
-          "wall_seconds": 4.9560007939999196,
+          "wall_seconds": 4.974955462999787,
           "no_per_field_debugger_stops": true,
           "initial_resource_refill_fixture": true,
           "resume_clock_settle_fields_minimum": 60,
           "resume_clock_settle_deltas": [
-            {
-              "wolf_fields": 62,
-              "wolf_presented": 30,
-              "wolf_late_draws": 0,
-              "wolf_audio_frames": 62,
-              "wolf_net_frame": 63,
-              "wolf_ticks": 62,
-              "emulator_frames": 63,
-              "cpu_cycles": 29570958
-            },
             {
               "wolf_fields": 62,
               "wolf_presented": 31,
@@ -418,10 +408,20 @@
               "wolf_net_frame": 63,
               "wolf_ticks": 62,
               "emulator_frames": 63,
-              "cpu_cycles": 29571119
+              "cpu_cycles": 29570947
+            },
+            {
+              "wolf_fields": 63,
+              "wolf_presented": 31,
+              "wolf_late_draws": 0,
+              "wolf_audio_frames": 63,
+              "wolf_net_frame": 64,
+              "wolf_ticks": 62,
+              "emulator_frames": 64,
+              "cpu_cycles": 30047828
             }
           ],
-          "resume_clock_settle_wall_seconds": 1.0280523439996614,
+          "resume_clock_settle_wall_seconds": 1.0499650009987818,
           "emulation_settings": [
             {
               "emulation_speed": 100,
@@ -449,8 +449,8 @@
       "entry_baud": 9600,
       "saved_link_profile": "UNTool-held",
       "identity": "real private test database",
-      "uze_sha256": "a1f4e127aeb266fdca735d5c795c693fe162d6e227c7dc68e4d200e57705e5b2",
-      "emulator_sha256": "02c6286b13147505e978c049d554db49fa3ec0f83bea1d5fe99fdf080f9e3be2",
+      "uze_sha256": "36e7d98dd9e32b739acf482e5123b9a9fe90751d63bd37ac2cd3aae4134e09e0",
+      "emulator_sha256": "c442345117a050469fd2e9448ca25338e54b85ec978dd0834acd75fc72caee07",
       "room": "real loopback TLS/authenticated UDP",
       "lossless_aim_and_buttons": [
         37,
@@ -462,7 +462,7 @@
         3,
         6
       ],
-      "gameplay_compatibility_checked": "7d47459d",
+      "gameplay_compatibility_checked": "5d952b30",
       "network_frames": [
         192,
         193
@@ -494,7 +494,7 @@
         },
         {
           "wolf_fields": 65,
-          "wolf_presented": 32,
+          "wolf_presented": 33,
           "wolf_late_draws": 0
         }
       ],
@@ -587,15 +587,15 @@
               "console": 0,
               "deltas": {
                 "wolf_fields": 303,
-                "wolf_presented": 151,
+                "wolf_presented": 152,
                 "wolf_late_draws": 0,
                 "wolf_audio_frames": 303,
-                "wolf_net_frame": 302,
+                "wolf_net_frame": 303,
                 "wolf_ticks": 304,
                 "emulator_frames": 303,
                 "cpu_cycles": 144482520
               },
-              "confirmed_inputs_per_second_at_60_hz": 59.801980198019805
+              "confirmed_inputs_per_second_at_60_hz": 60.0
             },
             {
               "console": 1,
@@ -605,14 +605,14 @@
                 "wolf_late_draws": 0,
                 "wolf_audio_frames": 303,
                 "wolf_net_frame": 303,
-                "wolf_ticks": 302,
+                "wolf_ticks": 304,
                 "emulator_frames": 303,
                 "cpu_cycles": 144482520
               },
               "confirmed_inputs_per_second_at_60_hz": 60.0
             }
           ],
-          "wall_seconds": 4.99028670000007,
+          "wall_seconds": 4.994675792000635,
           "no_per_field_debugger_stops": true,
           "initial_resource_refill_fixture": true,
           "resume_clock_settle_fields_minimum": 60,
@@ -625,20 +625,20 @@
               "wolf_net_frame": 62,
               "wolf_ticks": 60,
               "emulator_frames": 62,
-              "cpu_cycles": 29093172
+              "cpu_cycles": 29094218
             },
             {
-              "wolf_fields": 62,
+              "wolf_fields": 61,
               "wolf_presented": 31,
               "wolf_late_draws": 0,
-              "wolf_audio_frames": 62,
-              "wolf_net_frame": 63,
-              "wolf_ticks": 62,
-              "emulator_frames": 63,
-              "cpu_cycles": 29569116
+              "wolf_audio_frames": 61,
+              "wolf_net_frame": 62,
+              "wolf_ticks": 60,
+              "emulator_frames": 62,
+              "cpu_cycles": 29094218
             }
           ],
-          "resume_clock_settle_wall_seconds": 1.0249393350004539,
+          "resume_clock_settle_wall_seconds": 1.0177748610003619,
           "emulation_settings": [
             {
               "emulation_speed": 100,
@@ -660,5 +660,6 @@
       }
     }
   ],
-  "concurrent_cases": 1
+  "concurrent_cases": 1,
+  "reused_completed_cases": []
 }

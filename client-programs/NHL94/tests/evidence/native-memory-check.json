@@ -1,0 +1,37 @@
+{
+  "passed": true,
+  "sanitizers": [
+    "address",
+    "undefined"
+  ],
+  "cases": {
+    "assignment_recovery": {
+      "passed": true,
+      "ring_recovered": true,
+      "original_glitch_equivalence_claimed": false
+    },
+    "122": {
+      "seed": 122,
+      "pattern": 1,
+      "passes": 25000,
+      "model_fault": 0,
+      "period": 4,
+      "clock": 300,
+      "maximum_wait_fields": 30,
+      "packets_with_wait_credit": 326,
+      "field_accounting_mismatches": 0
+    },
+    "126": {
+      "seed": 126,
+      "pattern": 1,
+      "passes": 25000,
+      "model_fault": 0,
+      "period": 4,
+      "clock": 300,
+      "maximum_wait_fields": 30,
+      "packets_with_wait_credit": 324,
+      "field_accounting_mismatches": 0
+    }
+  },
+  "scope": "Captured corrupt assignment state plus50000 deployed native input packets, with packet field-accounting assertions. Leak checking excluded; these tests target invalid array access and undefined arithmetic/memory behavior, not original-game equivalence or hardware timing."
+}

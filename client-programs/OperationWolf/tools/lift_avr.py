@@ -339,6 +339,8 @@ def generate():
             if len(p)==2 and p[0] in ('call','jmp') and p[1] in offsets and abs(offsets[p[1]]-positions[n]-2)<3800:
                 text[n]=('rcall 'if p[0]=='call'else 'rjmp ')+p[1];changed+=1
         if not changed:break
+    from compact_native import compact
+    text=compact(text)
     (OUT/'game_avr.s').write_text('\n'.join(text)+'\n')
     api=['extern void WolfNativeAsm(uint8_t);']+[f'static void n_{pc:04x}(void){{WolfNativeAsm({i});}}' for i,pc in enumerate(PUBLIC)]
     (OUT/'game_api.inc').write_text('\n'.join(api)+'\n')

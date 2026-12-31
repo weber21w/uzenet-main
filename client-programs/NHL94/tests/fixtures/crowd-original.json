@@ -1,0 +1,29 @@
+{
+  "source": "User-supplied NHL94 SNES ROM; reference-only Snes9x repeated original showcrowd routine",
+  "routine_pc": "0x9b9faf",
+  "injection": "Fixed timestep 2, zeroed crowd state, RNG seed 0x5678:0x1234, high crowd level, hat-trick off. Linked-fans case selects team 19/slot 2; puck-window cases place a high puck in each trigger window.",
+  "state_restorations_per_case": 1,
+  "cases": {
+    "ordinary": {
+      "reference_case": 0,
+      "sha256": "50226c8bbf57b20d202794a1b1182b90c0442d7a8e0b8f0e6fbb9b724a6b93f0",
+      "calls": 512
+    },
+    "fans": {
+      "reference_case": 1,
+      "sha256": "eecbb7e447096e9befa9e63fac4921e96db25563e180247f95d94d70c3cfb10e",
+      "calls": 512
+    },
+    "upper-puck": {
+      "reference_case": 2,
+      "sha256": "d939cd3d39331421547d8fcb33fa28c398bb8ee0e8aea2625bdace870736470e",
+      "calls": 512
+    },
+    "lower-puck": {
+      "reference_case": 3,
+      "sha256": "d20f84a171e8d022eb573b745e118bf96464b4ee1e788513e9f4a415d4b070d1",
+      "calls": 512
+    }
+  },
+  "scope": "Uninterrupted isolated crowd/RNG routine. Draw commands execute only in the offline reference; native retains causal timers/conditions without drawing."
+}

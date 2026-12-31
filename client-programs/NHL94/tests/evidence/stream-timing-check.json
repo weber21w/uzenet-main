@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "consecutive_updates": 10270,
+  "state_restorations": 1,
+  "compared_fields": 238,
+  "compared_bytes": 45588530,
+  "byte_mismatches": 0,
+  "locked_interrupts": 18,
+  "arithmetic_interrupts": 500,
+  "call_boundaries": 22,
+  "controller_read_boundaries": 205380,
+  "controller_nmi_events": 18428,
+  "model_fault": 0,
+  "recorded_cadence_supplied": true,
+  "runtime_schedule_prediction": false,
+  "scope": "One initial restoration then10270 consecutive completed original updates, spanning the first period from600 to0 on the game clock. Recorded cadence, raw controller reads/NMI samples,457 resource-call clocks with main/NMI classification,18 locked interrupts,500 arithmetic boundaries and22 fade/control-start/stream-request clocks are supplied. No gameplay, derived input, RNG, slot-state or stream-counter restoration after initialization. No predictive runtime schedule, deployed whole-match or hardware claim."
+}

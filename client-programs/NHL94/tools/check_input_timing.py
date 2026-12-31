@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+"""Replay active original gameplay with observed controller reads, cadence and NMI boundaries."""
+import argparse,hashlib,json,subprocess,zlib
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+def main():
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--build',type=Path,required=True);p.add_argument('--source',type=Path,help='Optional historical C source for a negative control');p.add_argument('--fixture',type=Path,default=ROOT/'tests/fixtures/input-timing.zlib');p.add_argument('--provenance',type=Path,default=ROOT/'tests/fixtures/input-timing-reference.json');a=p.parse_args();out=a.build.resolve();out.mkdir(parents=True,exist_ok=True)
+ s=(a.source if a.source else ROOT/'src/native/game.c').read_text()
+ changes=[('    UpdateBenchCheer();periodicevents();updateplayers();','    nhl_replay_phase_enter();\n    UpdateBenchCheer();periodicevents();updateplayers();'),('    /* Preserve the original critical region for virtual interrupt scheduling. */\n    g.SoundLock[0]--;','    unsigned tick=nhl_replay_queue_before();\n    /* Preserve the original critical region for virtual interrupt scheduling. */\n    g.SoundLock[0]--;\n    nhl_replay_queue_locked(tick);'),('void hal_cost_mark(uint32_t a){}','void hal_cost_mark(uint32_t a){nhl_replay_cost(a);}'),('void forcefade(void) {','void forcefade(void) {nhl_replay_boundary(0);'),('void FadeIn(void) {','void FadeIn(void) {nhl_replay_boundary(1);'),('void MusicStart(uint32_t pointer){','void MusicStart(uint32_t pointer){nhl_replay_boundary(2);')]
+ changes.extend([
+ ('  SoundUpdate();UpdateStreamSfx();\n }', '  SoundUpdate();UpdateStreamSfx();nhl_replay_field_end();\n }'),
+ ('        g.paddir[i] = rom8(', '        nhl_replay_input(i);\n        g.paddir[i] = rom8('),
+ ('        g.padchange[i] = g.PadRaw1[i] ^ g.padlast1[i];', '        nhl_replay_input(5+2*i);\n        g.padchange[i] = g.PadRaw1[i] ^ g.padlast1[i];'),
+ ('        g.padnew1[i] = g.padchange[i] & g.PadRaw1[i];', '        nhl_replay_input(6+2*i);\n        g.padnew1[i] = g.padchange[i] & g.PadRaw1[i];'),
+ ('        g.padlast1[i] = g.PadRaw1[i];', '        nhl_replay_input(15+i);\n        g.padlast1[i] = g.PadRaw1[i];')])
+ for old,new in changes:assert s.count(old)==1,old;s=s.replace(old,new,1)
+ wrapper=out/'input-timing-host.c';wrapper.write_text('void nhl_replay_field_end(void);\nvoid nhl_replay_input(unsigned);\nvoid nhl_replay_phase_enter(void);\nunsigned nhl_replay_queue_before(void);\nvoid nhl_replay_queue_locked(unsigned);\nvoid nhl_replay_cost(unsigned);\nvoid nhl_replay_boundary(unsigned);\n#define main nhl_native_main\n'+s+'\nvoid nhl_replay_native_step(void){native_game_step(0);}\n')
+ binary=out/'check_input_timing';subprocess.run(['cc','-std=c11','-O1','-fwrapv','-I'+str(ROOT/'src/native'),str(ROOT/'tests/check_input_timing.c'),str(wrapper),'-lm','-o',str(binary)],check=True)
+ provenance=json.loads(a.provenance.read_text());packed=a.fixture.read_bytes();assert hashlib.sha256(packed).hexdigest()==provenance['fixture_sha256'];fixture=out/'input-timing.bin';fixture.write_bytes(zlib.decompress(packed))
+ r=subprocess.run([str(binary),str(ROOT/'assets/model-ro.bin'),str(fixture)],capture_output=True,text=True)
+ if r.stderr:print(r.stderr)
+ result=json.loads(r.stdout)if r.stdout else dict(passed=False,exit_code=r.returncode);result.update(recorded_cadence_supplied=True,runtime_schedule_prediction=False,scope=provenance['scope']);(out/'input-timing-check.json').write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result,indent=2));assert r.returncode==0 and result['passed']
+if __name__=='__main__':main()

@@ -1,0 +1,21 @@
+{
+  "passed": true,
+  "consecutive_updates": 1000,
+  "state_restorations": 1,
+  "compared_fields": 142,
+  "compared_bytes": 3941000,
+  "byte_mismatches": 0,
+  "recorded_locked_interrupts": 2,
+  "interrupts_applied": 2,
+  "model_fault": 0,
+  "recorded_cadence_supplied": true,
+  "runtime_schedule_prediction": false,
+  "scope": "Recorded clock samples, interrupt positions and controller samples drive a continuous model comparison; no gameplay/RNG state is restored after initialization. Excludes scratch registers, visual cache fields and most NMI-only state. Not a whole-match equivalence or timing-prediction claim.",
+  "historical_atomic_input_divergence": {
+    "relative_update": 1075,
+    "original_phase": 1077,
+    "reference_frame": 4618,
+    "cause": "Original NMI at PC9b8490 inside GetNewPresses updates raw input between new-press calculation and padlast copying. The current replay delivers that input atomically; RNG is still equal at this first player-animation difference."
+  },
+  "input_race_coverage": "Now covered by check_input_timing.py: observed controller read boundaries and NMI raw-pad samples, with derived controller fields compared. Runtime CPU/NMI prediction remains unproven."
+}

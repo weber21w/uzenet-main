@@ -1,0 +1,2055 @@
+{
+  "passed": true,
+  "model_calls": 3200000,
+  "runs": [
+    {
+      "seed": 1,
+      "returncode": 0,
+      "result": {
+        "seed": 1,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 312,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 2,
+      "returncode": 0,
+      "result": {
+        "seed": 2,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 255,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 3,
+      "returncode": 0,
+      "result": {
+        "seed": 3,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 227,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 4,
+      "returncode": 0,
+      "result": {
+        "seed": 4,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 355,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 5,
+      "returncode": 0,
+      "result": {
+        "seed": 5,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 157,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 6,
+      "returncode": 0,
+      "result": {
+        "seed": 6,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 227,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 7,
+      "returncode": 0,
+      "result": {
+        "seed": 7,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 339,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 8,
+      "returncode": 0,
+      "result": {
+        "seed": 8,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 368,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 9,
+      "returncode": 0,
+      "result": {
+        "seed": 9,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 170,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 10,
+      "returncode": 0,
+      "result": {
+        "seed": 10,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 284,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 11,
+      "returncode": 0,
+      "result": {
+        "seed": 11,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 325,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 12,
+      "returncode": 0,
+      "result": {
+        "seed": 12,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 241,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 13,
+      "returncode": 0,
+      "result": {
+        "seed": 13,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 339,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 14,
+      "returncode": 0,
+      "result": {
+        "seed": 14,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 382,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 15,
+      "returncode": 0,
+      "result": {
+        "seed": 15,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 256,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 16,
+      "returncode": 0,
+      "result": {
+        "seed": 16,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 312,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 17,
+      "returncode": 0,
+      "result": {
+        "seed": 17,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 283,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 18,
+      "returncode": 0,
+      "result": {
+        "seed": 18,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 213,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 19,
+      "returncode": 0,
+      "result": {
+        "seed": 19,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 339,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 20,
+      "returncode": 0,
+      "result": {
+        "seed": 20,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 395,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 21,
+      "returncode": 0,
+      "result": {
+        "seed": 21,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 185,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 22,
+      "returncode": 0,
+      "result": {
+        "seed": 22,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 296,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 23,
+      "returncode": 0,
+      "result": {
+        "seed": 23,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 285,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 24,
+      "returncode": 0,
+      "result": {
+        "seed": 24,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 296,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 25,
+      "returncode": 0,
+      "result": {
+        "seed": 25,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 311,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 26,
+      "returncode": 0,
+      "result": {
+        "seed": 26,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 240,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 27,
+      "returncode": 0,
+      "result": {
+        "seed": 27,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 326,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 28,
+      "returncode": 0,
+      "result": {
+        "seed": 28,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 367,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 29,
+      "returncode": 0,
+      "result": {
+        "seed": 29,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 325,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 30,
+      "returncode": 0,
+      "result": {
+        "seed": 30,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 269,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 31,
+      "returncode": 0,
+      "result": {
+        "seed": 31,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 198,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 32,
+      "returncode": 0,
+      "result": {
+        "seed": 32,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 297,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 33,
+      "returncode": 0,
+      "result": {
+        "seed": 33,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 311,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 34,
+      "returncode": 0,
+      "result": {
+        "seed": 34,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 298,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 35,
+      "returncode": 0,
+      "result": {
+        "seed": 35,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 327,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 36,
+      "returncode": 0,
+      "result": {
+        "seed": 36,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 240,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 37,
+      "returncode": 0,
+      "result": {
+        "seed": 37,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 326,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 38,
+      "returncode": 0,
+      "result": {
+        "seed": 38,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 310,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 39,
+      "returncode": 0,
+      "result": {
+        "seed": 39,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 325,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 40,
+      "returncode": 0,
+      "result": {
+        "seed": 40,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 228,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 41,
+      "returncode": 0,
+      "result": {
+        "seed": 41,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 325,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 42,
+      "returncode": 0,
+      "result": {
+        "seed": 42,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 311,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 43,
+      "returncode": 0,
+      "result": {
+        "seed": 43,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 269,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 44,
+      "returncode": 0,
+      "result": {
+        "seed": 44,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 296,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 45,
+      "returncode": 0,
+      "result": {
+        "seed": 45,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 269,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 46,
+      "returncode": 0,
+      "result": {
+        "seed": 46,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 297,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 47,
+      "returncode": 0,
+      "result": {
+        "seed": 47,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 297,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 48,
+      "returncode": 0,
+      "result": {
+        "seed": 48,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 214,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 49,
+      "returncode": 0,
+      "result": {
+        "seed": 49,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 352,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 50,
+      "returncode": 0,
+      "result": {
+        "seed": 50,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 268,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 51,
+      "returncode": 0,
+      "result": {
+        "seed": 51,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 282,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 52,
+      "returncode": 0,
+      "result": {
+        "seed": 52,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 228,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 53,
+      "returncode": 0,
+      "result": {
+        "seed": 53,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 227,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 54,
+      "returncode": 0,
+      "result": {
+        "seed": 54,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 396,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 55,
+      "returncode": 0,
+      "result": {
+        "seed": 55,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 311,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 56,
+      "returncode": 0,
+      "result": {
+        "seed": 56,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 353,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 57,
+      "returncode": 0,
+      "result": {
+        "seed": 57,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 257,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 58,
+      "returncode": 0,
+      "result": {
+        "seed": 58,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 339,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 59,
+      "returncode": 0,
+      "result": {
+        "seed": 59,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 338,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 60,
+      "returncode": 0,
+      "result": {
+        "seed": 60,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 310,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 61,
+      "returncode": 0,
+      "result": {
+        "seed": 61,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 212,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 62,
+      "returncode": 0,
+      "result": {
+        "seed": 62,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 438,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 63,
+      "returncode": 0,
+      "result": {
+        "seed": 63,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 423,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 64,
+      "returncode": 0,
+      "result": {
+        "seed": 64,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 268,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 65,
+      "returncode": 0,
+      "result": {
+        "seed": 65,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 199,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 66,
+      "returncode": 0,
+      "result": {
+        "seed": 66,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 367,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 67,
+      "returncode": 0,
+      "result": {
+        "seed": 67,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 311,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 68,
+      "returncode": 0,
+      "result": {
+        "seed": 68,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 352,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 69,
+      "returncode": 0,
+      "result": {
+        "seed": 69,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 170,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 70,
+      "returncode": 0,
+      "result": {
+        "seed": 70,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 452,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 71,
+      "returncode": 0,
+      "result": {
+        "seed": 71,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 352,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 72,
+      "returncode": 0,
+      "result": {
+        "seed": 72,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 283,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 73,
+      "returncode": 0,
+      "result": {
+        "seed": 73,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 282,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 74,
+      "returncode": 0,
+      "result": {
+        "seed": 74,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 327,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 75,
+      "returncode": 0,
+      "result": {
+        "seed": 75,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 240,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 76,
+      "returncode": 0,
+      "result": {
+        "seed": 76,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 299,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 77,
+      "returncode": 0,
+      "result": {
+        "seed": 77,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 311,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 78,
+      "returncode": 0,
+      "result": {
+        "seed": 78,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 243,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 79,
+      "returncode": 0,
+      "result": {
+        "seed": 79,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 339,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 80,
+      "returncode": 0,
+      "result": {
+        "seed": 80,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 298,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 81,
+      "returncode": 0,
+      "result": {
+        "seed": 81,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 269,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 82,
+      "returncode": 0,
+      "result": {
+        "seed": 82,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 241,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 83,
+      "returncode": 0,
+      "result": {
+        "seed": 83,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 200,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 84,
+      "returncode": 0,
+      "result": {
+        "seed": 84,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 367,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 85,
+      "returncode": 0,
+      "result": {
+        "seed": 85,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 256,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 86,
+      "returncode": 0,
+      "result": {
+        "seed": 86,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 367,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 87,
+      "returncode": 0,
+      "result": {
+        "seed": 87,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 256,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 88,
+      "returncode": 0,
+      "result": {
+        "seed": 88,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 257,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 89,
+      "returncode": 0,
+      "result": {
+        "seed": 89,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 283,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 90,
+      "returncode": 0,
+      "result": {
+        "seed": 90,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 397,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 91,
+      "returncode": 0,
+      "result": {
+        "seed": 91,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 352,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 92,
+      "returncode": 0,
+      "result": {
+        "seed": 92,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 413,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 93,
+      "returncode": 0,
+      "result": {
+        "seed": 93,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 297,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 94,
+      "returncode": 0,
+      "result": {
+        "seed": 94,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 229,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 95,
+      "returncode": 0,
+      "result": {
+        "seed": 95,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 310,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 96,
+      "returncode": 0,
+      "result": {
+        "seed": 96,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 283,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 97,
+      "returncode": 0,
+      "result": {
+        "seed": 97,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 241,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 98,
+      "returncode": 0,
+      "result": {
+        "seed": 98,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 227,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 99,
+      "returncode": 0,
+      "result": {
+        "seed": 99,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 369,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 100,
+      "returncode": 0,
+      "result": {
+        "seed": 100,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 282,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 101,
+      "returncode": 0,
+      "result": {
+        "seed": 101,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 254,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 102,
+      "returncode": 0,
+      "result": {
+        "seed": 102,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 340,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 103,
+      "returncode": 0,
+      "result": {
+        "seed": 103,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 383,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 104,
+      "returncode": 0,
+      "result": {
+        "seed": 104,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 338,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 105,
+      "returncode": 0,
+      "result": {
+        "seed": 105,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 437,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 106,
+      "returncode": 0,
+      "result": {
+        "seed": 106,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 311,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 107,
+      "returncode": 0,
+      "result": {
+        "seed": 107,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 383,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 108,
+      "returncode": 0,
+      "result": {
+        "seed": 108,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 311,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 109,
+      "returncode": 0,
+      "result": {
+        "seed": 109,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 383,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 110,
+      "returncode": 0,
+      "result": {
+        "seed": 110,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 268,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 111,
+      "returncode": 0,
+      "result": {
+        "seed": 111,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 270,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 112,
+      "returncode": 0,
+      "result": {
+        "seed": 112,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 268,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 113,
+      "returncode": 0,
+      "result": {
+        "seed": 113,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 299,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 114,
+      "returncode": 0,
+      "result": {
+        "seed": 114,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 311,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 115,
+      "returncode": 0,
+      "result": {
+        "seed": 115,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 241,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 116,
+      "returncode": 0,
+      "result": {
+        "seed": 116,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 269,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 117,
+      "returncode": 0,
+      "result": {
+        "seed": 117,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 269,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 118,
+      "returncode": 0,
+      "result": {
+        "seed": 118,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 370,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 119,
+      "returncode": 0,
+      "result": {
+        "seed": 119,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 270,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 120,
+      "returncode": 0,
+      "result": {
+        "seed": 120,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 324,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 121,
+      "returncode": 0,
+      "result": {
+        "seed": 121,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 312,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 122,
+      "returncode": 0,
+      "result": {
+        "seed": 122,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 326,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 123,
+      "returncode": 0,
+      "result": {
+        "seed": 123,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 368,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 124,
+      "returncode": 0,
+      "result": {
+        "seed": 124,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 325,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 125,
+      "returncode": 0,
+      "result": {
+        "seed": 125,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 297,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 126,
+      "returncode": 0,
+      "result": {
+        "seed": 126,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 324,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 127,
+      "returncode": 0,
+      "result": {
+        "seed": 127,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 296,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    },
+    {
+      "seed": 128,
+      "returncode": 0,
+      "result": {
+        "seed": 128,
+        "pattern": 1,
+        "passes": 25000,
+        "model_fault": 0,
+        "period": 4,
+        "clock": 300,
+        "maximum_wait_fields": 30,
+        "packets_with_wait_credit": 437,
+        "field_accounting_mismatches": 0
+      },
+      "error": ""
+    }
+  ],
+  "scope": "Native C model only; includes calls after match completion. No hardware timing or original-game equivalence claim."
+}

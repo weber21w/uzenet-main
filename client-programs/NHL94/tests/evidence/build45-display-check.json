@@ -1,0 +1,245 @@
+{
+  "before": {
+    "nhl_fields": 756,
+    "nhl_logic_ticks": 243,
+    "nhl_presented": 137,
+    "nhl_late_draws": 129,
+    "nhl_error": 0,
+    "nhl_rpc_op": 29,
+    "nhl_uart_faults": 0,
+    "video_misses": 0
+  },
+  "after": {
+    "nhl_fields": 996,
+    "nhl_logic_ticks": 363,
+    "nhl_presented": 191,
+    "nhl_late_draws": 183,
+    "nhl_error": 0,
+    "nhl_rpc_op": 29,
+    "nhl_uart_faults": 0,
+    "video_misses": 0
+  },
+  "before_view_flags": 0,
+  "after_view_flags": 0,
+  "emulator_frames": 240,
+  "field_delta": 240,
+  "logic_delta": 120,
+  "presented_delta": 54,
+  "unthrottled_host_seconds": 1.6131263129991567,
+  "avr_cycles": 114441600,
+  "samples": [
+    {
+      "frame": 1005,
+      "sampled_pixels": 140400,
+      "black_pixels": 34500,
+      "bright_pixels": 93574,
+      "colors": 15
+    },
+    {
+      "frame": 1006,
+      "sampled_pixels": 140400,
+      "black_pixels": 34784,
+      "bright_pixels": 92788,
+      "colors": 15
+    },
+    {
+      "frame": 1007,
+      "sampled_pixels": 1872,
+      "black_pixels": 80,
+      "bright_pixels": 1482,
+      "colors": 12
+    },
+    {
+      "frame": 1008,
+      "sampled_pixels": 1872,
+      "black_pixels": 80,
+      "bright_pixels": 1482,
+      "colors": 12
+    },
+    {
+      "frame": 1009,
+      "sampled_pixels": 1872,
+      "black_pixels": 80,
+      "bright_pixels": 1482,
+      "colors": 12
+    },
+    {
+      "frame": 1010,
+      "sampled_pixels": 1872,
+      "black_pixels": 80,
+      "bright_pixels": 1482,
+      "colors": 12
+    },
+    {
+      "frame": 1011,
+      "sampled_pixels": 1872,
+      "black_pixels": 80,
+      "bright_pixels": 1482,
+      "colors": 12
+    },
+    {
+      "frame": 1012,
+      "sampled_pixels": 1872,
+      "black_pixels": 100,
+      "bright_pixels": 1480,
+      "colors": 15
+    },
+    {
+      "frame": 1013,
+      "sampled_pixels": 1872,
+      "black_pixels": 100,
+      "bright_pixels": 1480,
+      "colors": 15
+    },
+    {
+      "frame": 1014,
+      "sampled_pixels": 1872,
+      "black_pixels": 100,
+      "bright_pixels": 1480,
+      "colors": 15
+    },
+    {
+      "frame": 1015,
+      "sampled_pixels": 1872,
+      "black_pixels": 100,
+      "bright_pixels": 1480,
+      "colors": 15
+    },
+    {
+      "frame": 1016,
+      "sampled_pixels": 1872,
+      "black_pixels": 100,
+      "bright_pixels": 1480,
+      "colors": 15
+    },
+    {
+      "frame": 1017,
+      "sampled_pixels": 1872,
+      "black_pixels": 71,
+      "bright_pixels": 1518,
+      "colors": 12
+    },
+    {
+      "frame": 1018,
+      "sampled_pixels": 1872,
+      "black_pixels": 71,
+      "bright_pixels": 1518,
+      "colors": 12
+    },
+    {
+      "frame": 1019,
+      "sampled_pixels": 1872,
+      "black_pixels": 71,
+      "bright_pixels": 1518,
+      "colors": 12
+    },
+    {
+      "frame": 1020,
+      "sampled_pixels": 1872,
+      "black_pixels": 71,
+      "bright_pixels": 1518,
+      "colors": 12
+    },
+    {
+      "frame": 1021,
+      "sampled_pixels": 1872,
+      "black_pixels": 71,
+      "bright_pixels": 1518,
+      "colors": 12
+    },
+    {
+      "frame": 1022,
+      "sampled_pixels": 1872,
+      "black_pixels": 76,
+      "bright_pixels": 1543,
+      "colors": 11
+    },
+    {
+      "frame": 1023,
+      "sampled_pixels": 1872,
+      "black_pixels": 76,
+      "bright_pixels": 1543,
+      "colors": 11
+    },
+    {
+      "frame": 1024,
+      "sampled_pixels": 1872,
+      "black_pixels": 76,
+      "bright_pixels": 1543,
+      "colors": 11
+    },
+    {
+      "frame": 1025,
+      "sampled_pixels": 1872,
+      "black_pixels": 76,
+      "bright_pixels": 1543,
+      "colors": 11
+    },
+    {
+      "frame": 1026,
+      "sampled_pixels": 1872,
+      "black_pixels": 76,
+      "bright_pixels": 1543,
+      "colors": 11
+    },
+    {
+      "frame": 1027,
+      "sampled_pixels": 1872,
+      "black_pixels": 76,
+      "bright_pixels": 1543,
+      "colors": 11
+    },
+    {
+      "frame": 1028,
+      "sampled_pixels": 1872,
+      "black_pixels": 67,
+      "bright_pixels": 1592,
+      "colors": 12
+    },
+    {
+      "frame": 1029,
+      "sampled_pixels": 1872,
+      "black_pixels": 67,
+      "bright_pixels": 1592,
+      "colors": 12
+    },
+    {
+      "frame": 1030,
+      "sampled_pixels": 1872,
+      "black_pixels": 67,
+      "bright_pixels": 1592,
+      "colors": 12
+    },
+    {
+      "frame": 1031,
+      "sampled_pixels": 1872,
+      "black_pixels": 67,
+      "bright_pixels": 1592,
+      "colors": 12
+    },
+    {
+      "frame": 1032,
+      "sampled_pixels": 1872,
+      "black_pixels": 67,
+      "bright_pixels": 1592,
+      "colors": 12
+    },
+    {
+      "frame": 1033,
+      "sampled_pixels": 1872,
+      "black_pixels": 76,
+      "bright_pixels": 1573,
+      "colors": 13
+    },
+    {
+      "frame": 1034,
+      "sampled_pixels": 1872,
+      "black_pixels": 76,
+      "bright_pixels": 1573,
+      "colors": 13
+    }
+  ],
+  "native_delay_us": 8000,
+  "black_frames": 0,
+  "passed": false
+}

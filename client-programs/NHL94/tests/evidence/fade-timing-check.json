@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "cases": 4,
+  "original_fields": 135,
+  "words_checked": 540,
+  "word_mismatches": 0,
+  "scope": "Pure field-tick comparison for two original fade-outs and two fade-ins. Delay counters run every field; brightness changes on alternate fields. The second-period fade-in has field phase opposite Vcount parity, covering the independent field phase across counter resets. Initial fade-out state follows the recorded forcefade call; subsequent words are original observations. No original audio content."
+}

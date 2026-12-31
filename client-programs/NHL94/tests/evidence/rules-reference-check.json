@@ -1,0 +1,56 @@
+{
+  "passed": true,
+  "cases": {
+    "shot-home": {
+      "passed": true,
+      "phases": 2332,
+      "compared_fields": 124,
+      "compared_bytes": 7285168,
+      "byte_mismatches": 0,
+      "model_fault": 0
+    },
+    "shot-away": {
+      "passed": true,
+      "phases": 2912,
+      "compared_fields": 124,
+      "compared_bytes": 9097088,
+      "byte_mismatches": 0,
+      "model_fault": 0
+    },
+    "fighting": {
+      "passed": true,
+      "phases": 2724,
+      "compared_fields": 124,
+      "compared_bytes": 8509776,
+      "byte_mismatches": 0,
+      "model_fault": 0
+    },
+    "double-minor": {
+      "passed": true,
+      "phases": 2358,
+      "compared_fields": 124,
+      "compared_bytes": 7366392,
+      "byte_mismatches": 0,
+      "model_fault": 0
+    },
+    "delayed": {
+      "passed": true,
+      "phases": 2373,
+      "compared_fields": 124,
+      "compared_bytes": 7413252,
+      "byte_mismatches": 0,
+      "model_fault": 0
+    },
+    "faceoff-four": {
+      "passed": true,
+      "phases": 2334,
+      "compared_fields": 124,
+      "compared_bytes": 7291416,
+      "byte_mismatches": 0,
+      "model_fault": 0
+    }
+  },
+  "total_phases": 15033,
+  "total_compared_bytes": 46963092,
+  "scope": "Each original phase restores state independently. Checks124 retained player, rule, goalie, faceoff, penalty-shot, timer, statistics and RNG fields with deployed sparse resources and no full-ROM fallback. Masks only omitted replay-ring sfwrap. These controlled event injections are not natural-event frequency measurements or continuous whole-match equivalence."
+}

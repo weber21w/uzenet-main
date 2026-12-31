@@ -184,9 +184,9 @@ def generate():
  add('uzenet-error',im,['NET ERROR','SELECT TO RETURN','CHECK NETWORK SETUP'],0,34)
  im=Image.new('RGB',(128,72));text(im,'WARNING!',16,(255,255,0));text(im,'THE ENEMY HAS',34);text(im,'LOCATED YOU!',46)
  add('ambush',im,['SURPRISE ATTACK','START OR FIRE TO CONTINUE'],1024,255,37)
- im=Image.new('RGB',(128,72));text(im,'CURSOR SETUP',12,(255,255,0))
- text(im,'A1 SLOW  A6 FAST',32);text(im,'A OR RIGHT MOUSE',44);text(im,'SELECT ALSO ADJUSTS',56)
- add('options',im,['P1 A2','P2 A2','START OR FIRE'],0,1)
+ im=Image.new('RGB',(128,72));text(im,'SENSITIVITY',18,(255,255,0))
+ text(im,'SELECT OR RIGHT CLICK',44)
+ add('options',im,['P1 SPEED 2','P2 SPEED 2','START'],0,1)
  attract=json.loads((REF/'attract/source.json').read_text())
  for panel,duration in enumerate(attract['panel_durations']):
   im=Image.open(REF/f'attract/panel-{panel}.png').convert('RGB').resize((128,84),Image.Resampling.NEAREST)

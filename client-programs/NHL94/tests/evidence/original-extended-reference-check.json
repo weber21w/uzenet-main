@@ -1,0 +1,39 @@
+{
+  "passed": true,
+  "cases": {
+    "baseline": {
+      "passed": true,
+      "phases": 1240,
+      "compared_fields": 124,
+      "compared_bytes": 3873760,
+      "byte_mismatches": 0,
+      "model_fault": 0
+    },
+    "rules-active": {
+      "passed": true,
+      "phases": 3281,
+      "compared_fields": 124,
+      "compared_bytes": 10249844,
+      "byte_mismatches": 0,
+      "model_fault": 0
+    },
+    "rules-full": {
+      "passed": true,
+      "phases": 10272,
+      "compared_fields": 124,
+      "compared_bytes": 32089728,
+      "byte_mismatches": 0,
+      "model_fault": 0
+    },
+    "penalty-case": {
+      "passed": true,
+      "phases": 2837,
+      "compared_fields": 124,
+      "compared_bytes": 8862788,
+      "byte_mismatches": 0,
+      "model_fault": 0
+    }
+  },
+  "total_phases": 17630,
+  "scope": "Fresh deployed-model execution against124 retained fields in four historical original-ROM corpora; one state restoration per phase. Not continuous match equivalence."
+}

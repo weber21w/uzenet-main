@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "team_stats": true,
+  "anonymous_roster": true,
+  "ratings": true,
+  "team_switch": true,
+  "manual_goalie_menu": true
+}

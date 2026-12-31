@@ -1,7 +1,8 @@
 /* Four-voice DDS synthesis adapted from Contra's 2a03_inline.s.
  * GPL-3.0-or-later. Noise is scheduled before SYNC to retain our fixed 66-cycle
- * UART service. HSYNC edge 127, return 208; pre/post EQ edge 60, return 145.
- * No SPI, SD, PCM ring, division, or register conversion in the scanline ISR.
+ * UART service. HSYNC edge 127, return 208; pre/post EQ edge 60, return 260.
+ * Native mode does no SPI, SD, division or register conversion here. The
+ * optional local backend substitutes a fixed-cost PCM ring consumer.
  */
 #include <avr/io.h>
 #include <defines.h>
@@ -62,11 +63,13 @@ update_sound_buffer_2:
 update_sound_buffer_fast:
  ret
 update_sound:
+ sbic _SFR_IO_ADDR(GPIOR0),0
+ rjmp WolfCoprocMix
  lds r0,ApuLastSample
  sts _SFR_MEM_ADDR(OCR2A),r0
  sbrs ZL,0
  rjmp .Lnormal
- WAIT_NOPS 54
+ WAIT_NOPS 52
  sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
 .Lnormal:
  /* Pre/equalization/post sync lines synthesize a sample and service the UART
@@ -76,7 +79,6 @@ update_sound:
  mov r18,ZL
  /* Measured with the cartridge's actual kernel and SPI scanout: one cycle
   * of padding gives the physical 136-cycle edge and 208-cycle call. */
- WAIT_NOPS 1
  lds ZL,ApuDac
 	/* Pulse 1: phase += step, output amp while phase < duty_limit. */
 	lds  ZH, ApuPulse1PhaseLo
@@ -162,7 +164,7 @@ update_sound:
 		breq 4f
 		sts  ApuNoiseDivider8, ZH
 		lds  r0, ApuNoiseLfsr
-		WAIT_NOPS 24
+		WAIT_NOPS 23
 		rjmp 5f
 	4:
 		lds  ZH, ApuNoiseReload8
@@ -171,22 +173,20 @@ update_sound:
 
 		/* Select bit1 or bit6 feedback tap.  Both tap paths are cycle-balanced. */
 		lds  ZH, ApuNoiseMode
-		tst  ZH
+		andi ZH,128
 		brne 6f
 		mov  ZH, r0
 		lsr  ZH
 		eor  ZH, r0
-		WAIT_NOPS 4
+		WAIT_NOPS 3
 		bst  ZH, 0
 		rjmp 7f
 	6:
 		mov  ZH, r0
+		swap ZH
 		lsr  ZH
 		lsr  ZH
-		lsr  ZH
-		lsr  ZH
-		lsr  ZH
-		lsr  ZH
+		WAIT_NOPS 2
 		eor  ZH, r0
 		bst  ZH, 0
 	7:
@@ -216,3 +216,5 @@ update_sound:
 .Luart:
 #include "uartFast.s"
  ret
+
+#include "coproc_mixer.inc"

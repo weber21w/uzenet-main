@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "compared_fields": 75,
+  "byte_mismatches": 0,
+  "model_fault": 0,
+  "away_power_play_chances": 1,
+  "scope": "One original-ROM penalty processing phase; 52 rule/stat fields and 23 player arrays. Uses deployed sparse numeric resources with no full-ROM fallback."
+}

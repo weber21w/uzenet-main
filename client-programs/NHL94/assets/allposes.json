@@ -1,0 +1,18 @@
+{
+  "frames": 976,
+  "frame_bytes": 312,
+  "width": 24,
+  "height": 24,
+  "stride": 13,
+  "format": "source 4bpp indexes with transparent guard byte",
+  "palettes": [
+    "home",
+    "away",
+    "net"
+  ],
+  "source_sha256": "5132e1c0d466963e6adc09e8a608ebd90619ab94f7fc908d626bbaf6a99dfa19",
+  "payload_sha256": "d0cce1b75c8b4f89badc5ccb4202301987582dc172a87739c6b79e473d1cf265",
+  "art_style": "A: part-aware native-grid reconstruction",
+  "alternate_art": "allposes-b.4bpp",
+  "scenery": "Native red goal frames and white net mesh at original anchors"
+}

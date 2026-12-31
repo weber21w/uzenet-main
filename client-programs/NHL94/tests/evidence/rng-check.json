@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "original_calls": 576,
+  "zero_seed_cases": 16,
+  "continuous_calls_after_initialization": 511,
+  "mismatches": 0,
+  "scope": "Original-ROM RandomWord seed transitions, return word and arithmetic carry. 64 independent edge combinations followed by 512 calls from a zero-seed initialization; state is not restored during that sequence."
+}

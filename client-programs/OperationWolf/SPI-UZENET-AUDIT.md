@@ -97,10 +97,11 @@ The UART also runs during all three vertical-sync sections. Previously only
 normal scanlines serviced RX; a reply crossing the vertical interval could
 overrun the AVR hardware FIFO (observed sticky DOR bit 0x08). The pre/post
 sync rising edge remains at instruction cycle 60, and normal HSYNC still
-returns in 208 cycles. UART work follows the fixed vertical edge: those calls
-now return in 145 cycles; the equalization path returns in 93 cycles, well
-before the independently scheduled compare-B edge. The common UART routine
-still takes 66 cycles. This adds no SPI accesses or audio sequencing to IRQs.
+returns in 208 cycles. Synthesis and UART work follow the fixed vertical edge,
+so all 262 lines of a field play a new sample; before, the voices froze for
+nine lines each field. Those calls now return in 260 cycles; the equalization
+path returns in 207 cycles, well before the independently scheduled compare-B
+edge. The common UART routine still takes 66 cycles. This adds no SPI accesses or audio sequencing to IRQs.
 
 The project-local `src/video/uartFast.s` variant restores the zero register
 `r1` on every RX, TX and ring-full path. The previous UART service left ring
@@ -338,3 +339,97 @@ refresh commit. Room/Identity server code is unchanged by this upstream refresh.
 This release tests the central Room path, not optional ready-lobby/LAN services.
 Upstream main was rechecked at `67a21468`; its changes are confined to
 Primal Rage build 5. The shared client, Room and Identity sources are unchanged.
+
+
+## v0.9.5 release: optional local APU and UART burst initialization
+
+Build 2026123001, SHA-256 `102cbf0fcc38e68949d1e074d97cd14ee19e1eb782c9ff47a07f6f2c93542e8b`, program
+61368 bytes, static SRAM 3328 bytes. The
+full 56-command final-artifact release qualification passes, including all
+19 enhanced combat windows, four enhanced visible-cadence cases, both local
+scene/retry handoffs and the existing native/two-peer release workloads.
+The source build is byte-identical. Prior v0.9.4 evidence above remains scoped
+to that earlier binary.
+
+Local play releases PA7, holds BREAK for 3 ms, allows at least 6 ms recovery,
+then probes with a CRC-verified binary PING_OPEN. Its
+full 27-byte capability response leaves at 9600 baud and is CRC-checked before
+using the requested 3,579,545-bps link (U2X0=1, UBRR0=0). A polled, write-only
+44-byte APU_CONFIG + SET_BAUD burst then restores 275,350 bps (U2X0=1, UBRR0=12).
+Both transitions wait at least the ESP-12F's 15 ms maximum handoff. The linked
+AVR startup trace must show a valid 27-byte reply, divider zero and 44 valid
+transmitted bytes. There is no fast-rate response to drain during that burst.
+
+Continuous PCM stays at two fixed 32-cycle scanline RX/TX slots. A continuous
+3.58-Mbps stream cannot fit that receiver and is not claimed supported. PA7
+is never driven high into the ESP; mode entry/exit retains open-drain behavior.
+Uzenet entry ends optional APU operation before returning the reused 76-byte
+network workspace and 128-byte RX ring to the transport. Warm entered sessions
+are preserved when audio is already suspended. Uzenet always uses native DDS.
+
+The same ordered NES cue frames are converted into APU registers in the
+60 Hz callback using SRAM/ROM only. This avoids a foreground UART wait that
+failed the 30 fps budget. Scanline audio has fixed HSYNC/EQ timings; the extra
+full-equalization path is 123 cycles. Native timing is 208/260/207 cycles.
+No audio SPI reads were added to interrupts. Noise period index bits are kept
+in the prepared frame; native mixing masks only the mode bit. Missing, late,
+malformed or dropped replies select native synthesis without stopping play.
+
+The initialized HUD page and sprite cache share disjoint parts of the zeroed
+palette-alignment gap, with linked bounds assertions. Straight-line native
+helpers and foreground short calls save flash; helpers preserve registers and
+SREG and add only call/return cycles. Full reference, quota and timing checks
+are required against this binary before publication. The generated audio file
+offset includes the UZE header/padding; the playback check compares every
+loaded audio byte in SPI RAM against the embedded source data.
+
+The new emulator qualification covers actual AVR audio output, automatic
+fallback, 19 enhanced combat windows (all missions solo/co-op, mice on either
+port and both, both ambushes), four enhanced visible-cadence cases, scene
+handoffs and retry. Resource refills and frozen pixel fixtures are explicit
+test aids. No physical Hyperkin, UART electrical or SPI receive/CS hardware
+qualification is claimed.
+
+The post-online local-start fixture now waits for the actual intro/video-ready
+boundary instead of assuming twelve fields covers optional module probing
+and SD loading. The paired presentation observer keeps both consoles running
+through confirmed-Start SD loads before resuming debugger state comparisons.
+Pausing the faster console there had starved the other console after warm
+rejoin; independent free-running warm rejoin and combat passed. State equality,
+network throughput and exact picture-cadence gates are retained. Interrupted
+release runs retain only completed cases for the identical ROM and emulator;
+partial combined mouse/network cases must be rerun.
+
+## v0.9.6 release: native enemy artwork and sensitivity setup
+
+Build 2026123101, SHA-256 `36e7d98dd9e32b739acf482e5123b9a9fe90751d63bd37ac2cd3aae4134e09e0`,
+program 61404 bytes, static SRAM 3328 bytes. All 57 release commands pass for
+this exact artifact, and a clean source rebuild is byte-identical. The prior
+v0.9.5 evidence above remains scoped to that earlier binary.
+
+The native art importer retains original palettes and complete 4x8 footprints.
+It matches the existing shared rifleman family, then imports explicitly masked
+military art from 21 normal/flipped/special atlases. The Jungle close-range and
+Airport aircraft CHR are handled separately. All 539 mirrored/fixed primitive
+pairs pass, and all 450 protected civilian/shared instances remain byte-identical.
+Only selected sprite bytes change. Wrong canvas dimensions and colors outside
+the mission palette are rejected. Native artwork adds no program bytes or SRAM.
+Backgrounds, HUD and presentation are not repainted by default art builds.
+
+Setup uses SPEED 1-6 and a meter, with independent player profiles. Right mouse
+and Select cycle setup sensitivity; Select cycles joypad sensitivity during
+play. Held buttons must not repeat. The compact HUD uses S1-S6. The DAC fixture
+now expects S2 and explicitly permits S only in the two sensitivity positions,
+while retaining the removed enemy-counter check and full scanline pixel oracle.
+The larger setup changes account for the 36-byte increase from v0.9.5.
+
+The existing SPI schedule, complete composition spans, cache bounds, 60 Hz
+input/cursor/audio publication and assembly no-work guard remain intact.
+Qualification includes all mission and ambush workloads, native and enhanced
+audio, either-port/both-port mouse polling, exact visible two-field intervals,
+scene/retry transitions, assisted original-quota clears and two-console online
+campaign/cancellation/rejoin. Resource refills, absolute input and frozen pixel
+scenes remain declared fixtures, not unassisted gameplay claims. No additional
+physical Hyperkin, UART electrical or SPI receive/CS margin qualification is
+claimed. Deployment requires only the padded OPWOLF.UZE containing its complete
+asset/data payload. Source packages exclude the supplied SMS/NES ROMs.

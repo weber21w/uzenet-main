@@ -1,0 +1,26 @@
+{
+  "passed": true,
+  "cases": {
+    "home": {
+      "passed": true,
+      "compared_fields": 94,
+      "byte_mismatches": 0,
+      "model_fault": 0,
+      "home_players_before": 5,
+      "home_players_after": 6,
+      "away_players_before": 6,
+      "away_players_after": 6
+    },
+    "away": {
+      "passed": true,
+      "compared_fields": 94,
+      "byte_mismatches": 0,
+      "model_fault": 0,
+      "home_players_before": 6,
+      "home_players_after": 6,
+      "away_players_before": 5,
+      "away_players_after": 6
+    }
+  },
+  "scope": "Controlled original-ROM final-second expiration on both teams. Checks 94 player/rule/stat fields, including box clocks/list, release, team strength and returning-player numeric attributes. Remaining penalty time and subsecond timer are forced in the reference. Uses deployed sparse numeric resources with no full-ROM fallback; not a continuous whole-match equivalence test."
+}

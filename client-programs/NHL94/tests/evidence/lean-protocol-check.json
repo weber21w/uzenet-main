@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "optional_profile": true,
+  "version_probe": true,
+  "arena_preserved_on_queries": true,
+  "deferred_result": true,
+  "bounded_flash_reads": true
+}

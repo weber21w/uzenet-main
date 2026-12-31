@@ -1,0 +1,55 @@
+{
+  "source": "User-supplied NHL94 SNES ROM; reference-only Snes9x",
+  "original_trace_sha256": "4dfc54cea4a3dc007e1f309bd02828440cce52aeedeacfdb31d0e88a9c5f1264",
+  "compared_fields": 124,
+  "state_restorations": 1,
+  "cases": {
+    "1000": {
+      "initial_timer": 1000,
+      "confirmed_packets": 500,
+      "original_fields": 1000,
+      "sha256": "65915e9084dd4674054b2e04048f0639feda54ca5f512ee7e0b2486ff348c8ee",
+      "compressed_bytes": 22776
+    },
+    "999": {
+      "initial_timer": 999,
+      "confirmed_packets": 500,
+      "original_fields": 1000,
+      "sha256": "8102410cce01f40cef5a392088727652b02d1a3bb5d859181bcc8d8dec290bed",
+      "compressed_bytes": 22763
+    }
+  },
+  "scope": "One restoration after original penalty-shot setup, then500 deployed confirmed packets spanning1000 original one-field updates with neutral controls. Both even1000 and odd999 initial timers reach the original timeout; all124 retained player, goalie, faceoff, penalty, statistics and RNG fields compared at packet boundaries. Replay-ring sfwrap excluded. No cadence or interrupt injection after restoration. Controlled penalty-shot segment, not whole-match equivalence.",
+  "previous_build_failures": {
+    "shot-even": {
+      "passed": false,
+      "confirmed_packets": 500,
+      "original_fields": 1000,
+      "state_restorations": 1,
+      "compared_fields": 124,
+      "compared_bytes": 1562000,
+      "byte_mismatches": 3054,
+      "model_fault": 0,
+      "timeout_reached": true
+    },
+    "shot-odd": {
+      "passed": false,
+      "confirmed_packets": 500,
+      "original_fields": 1000,
+      "state_restorations": 1,
+      "compared_fields": 124,
+      "compared_bytes": 1562000,
+      "byte_mismatches": 3015,
+      "model_fault": 0,
+      "timeout_reached": false
+    },
+    "goalie-catch": {
+      "passed": false,
+      "phases": 2724,
+      "compared_fields": 124,
+      "compared_bytes": 8509776,
+      "byte_mismatches": 9,
+      "model_fault": 0
+    }
+  }
+}

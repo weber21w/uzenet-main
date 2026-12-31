@@ -27,7 +27,7 @@ class UART(AVR):
 def main():
     sym={f[2]:int(f[0],16)&65535 for l in (OUT/'OPWOLF.sym').read_text().splitlines()if len(f:=l.split())==3}
     cases=[]
-    for phase,total,edge in ((1,262,60),(2,208,127),(4,207,None)):
+    for phase,total,edge in ((1,260,60),(2,208,127),(4,207,None)):
         for mode in (0,128):
             for divider in (1,2):
                 for receive,transmit,full in ((0,0,False),(0,1,False),(0,2,False),(1,0,False),(2,0,False),(2,0,True)):
@@ -38,6 +38,8 @@ def main():
                     c.mem[sym['ApuNoiseMode']]=mode
                     c.mem[sym['ApuNoiseDivider8']]=divider
                     c.mem[sym['ApuNoiseReload8']]=7
+                    c.mem[sym['ApuDac']]=96;c.mem[sym['ApuLastSample']]=77
+                    c.mem[sym['ApuPulse1StepHi']]=3
                     c.mem[sym['uart_rx_tail']]=37
                     c.mem[sym['uart_rx_head']]=36 if full else 37
                     c.mem[sym['uart_tx_tail']]=5
@@ -46,6 +48,9 @@ def main():
                     c.run(sym['update_sound'],-1)
                     assert c.cycles+4==total,(phase,receive,transmit,full,c.cycles+4)
                     assert c.sync_rises==([]if edge is None else [edge])
+                    # Every line plays the last sample and synthesizes the next one.
+                    assert c.mem[0xb3]==77 and c.mem[sym['ApuLastSample']]!=77,'Sample held during sync'
+                    assert c.mem[sym['ApuPulse1PhaseHi']]==3,'Oscillator stopped during sync'
                     assert c.r[18]==0xa5 and not c.rx,'Register save or RX slot regression'
                     assert c.r[1]==0,'UART scratch r1 leaked into scanout'
                     assert c.tx==list(b'\x36\x92'[:transmit])
@@ -57,7 +62,7 @@ def main():
                         assert c.mem[sym['uart_rx_buf']+37:sym['uart_rx_buf']+37+receive]==bytes(incoming)
                     cases.append([phase,mode,divider,receive,transmit,full])
     report={'status':'passed','uze_sha256':hashlib.sha256((OUT/'OPWOLF.UZE').read_bytes()).hexdigest(),
-            'cases':len(cases),'hsync_cycles':208,'pre_post_sync_cycles':262,'equalization_cycles':207,
+            'cases':len(cases),'hsync_cycles':208,'pre_post_sync_cycles':260,'equalization_cycles':207,
             'hsync_edge_cycle':127,'pre_post_sync_edge_cycle':60,
             'zero_register_preserved':True,'nonzero_ring_indices':True,
             'scope':'Linked AVR RX/TX/overflow and mixer-branch fixtures; hardware FIFO and complete networking tested separately'}

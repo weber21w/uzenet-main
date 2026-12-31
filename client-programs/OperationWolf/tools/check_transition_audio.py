@@ -3,6 +3,7 @@
 Nonzero stale audio is deliberately seeded to expose a held-note regression.
 These are presentation/audio fixtures, not gameplay or waveform emulation.
 """
+import argparse
 import hashlib
 import json
 import subprocess
@@ -12,7 +13,9 @@ from check_attract import card, put_elapsed
 
 
 def main():
-    e = Emulator(OUT / 'transition-audio-check')
+    p=argparse.ArgumentParser();p.add_argument('--enhanced',action='store_true');args=p.parse_args()
+    from check_coproc_audio import CONFIG
+    e = Emulator(OUT / ('transition-audio-enhanced'if args.enhanced else'transition-audio-check'),CONFIG if args.enhanced else'')
     a = e.api
     try:
         a.command('LOAD_ROM WAIT ' + str(e.folder / 'OPWOLF.UZE'))
@@ -81,6 +84,7 @@ def main():
             assert card(e) == expected and e.read('wolf_audio_underruns') == under
             a.frames(20)
             assert e.read('wolf_audio_underruns') == under
+            if args.enhanced:assert e.read('wolf_coproc_mode')==1 and not e.read('uart_rx_faults')
             checks.append({'card': expected, 'load_consumer_muted': True,
                            'muted_fields_observed': muted, 'quiet_frame_before_resume': True,
                            'audio_underruns': 0})
@@ -97,7 +101,8 @@ def main():
                   'scope': 'Actual chooser/setup/intro SD transitions with a deliberately stale audio fixture',
                   'checks': checks, 'cold_title_underruns': under,
                   'no_SPI_reads_added_to_interrupts': True, 'silence_uses_neutral_direct_DAC': 96}
-        (OUT / 'transition-audio-checks.json').write_text(json.dumps(report, indent=2) + '\n')
+        report['enhanced_audio']=args.enhanced
+        (OUT / ('transition-audio-enhanced-checks.json'if args.enhanced else'transition-audio-checks.json')).write_text(json.dumps(report, indent=2) + '\n')
         print(json.dumps(report, indent=2))
     finally:
         e.close()

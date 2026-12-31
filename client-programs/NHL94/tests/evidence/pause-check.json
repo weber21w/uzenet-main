@@ -1,0 +1,10 @@
+{
+  "pause_owner": true,
+  "idle_transfer": true,
+  "manual_goalie": true,
+  "defense_control": true,
+  "goalie_substitution_and_pull": true,
+  "timeout_count_and_energy": true,
+  "clock_and_rng_frozen": true,
+  "unmapped_accesses": 0
+}

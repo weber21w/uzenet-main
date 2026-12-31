@@ -41,9 +41,10 @@ def main():
    assert [tiles[28+col],tiles[56+col],tiles[32+col],tiles[60+col],tiles[35+col],tiles[63+col]]==[45,46,47,48,49,50]
   assert all(not any(font[c*64+56:c*64+64]) for c in tiles[56:84]),'Omitted HUD row is black'
   assert list(tiles[40:42])==[23,2],'Mission number fits the visible HUD'
-  assert list(tiles[38:40])==[11,3] and list(tiles[52:54])==[11,3],'Both aim speed indicators'
+  assert list(tiles[38:40])==[29,3] and list(tiles[52:54])==[29,3],'Both S2 aim speed indicators'
   assert all(not any(tiles[row*28+26:row*28+28]) for row in range(3)),'HUD content fits inside the playfield width'
-  assert all(c not in (18,29,32) for c in tiles),'Enemy S/H/V labels removed'
+  assert all(c not in (18,32) for c in tiles),'Enemy H/V labels removed'
+  assert [i for i,c in enumerate(tiles) if c==29]==[38,52],'S labels are sensitivity only, not enemy counters'
   score=[11+ord(c)-ord('A') for c in 'SCORE']
   assert not any(list(tiles[i:i+5])==score for i in range(80)),'Score hidden during combat'
   frame=a.memory('SPIRAM',e.read('video_bank')<<16,57344);camera=e.read('video_xbyte')

@@ -1,0 +1,39 @@
+{
+  "source": "User-supplied NHL94 SNES ROM; reference-only Snes9x execution",
+  "rom_sha256": "5132e1c0d466963e6adc09e8a608ebd90619ab94f7fc908d626bbaf6a99dfa19",
+  "phase_pc": "0x9f8625",
+  "injection": "Original pending roughing penalty, wait until live short-handed play, then set remaining box time to 1 and Penaltytimer to 0. Execute one original gameplay phase.",
+  "intermission_bypassed": false,
+  "compared_fields": 94,
+  "full_rom_fallback_in_check": false,
+  "cases": {
+    "home": {
+      "reference_frame": 3661,
+      "fixture_sha256": "a44112e2d956c14bcae92338aaa67f27e70feb55b3e1651131c52cc7a7f65f9d",
+      "reference_phase_sha256": "783cde9701cd612a52adfceff6e5c1a4caf5ded2ef108cd64c940ea4fe6a36ee",
+      "players_before": [
+        5,
+        6
+      ],
+      "players_after": [
+        6,
+        6
+      ]
+    },
+    "away": {
+      "reference_frame": 3650,
+      "fixture_sha256": "3bef050ceb2bf31541ff818dc0ca846a69d3f6378f55d9d3ba8d5a323d491e52",
+      "reference_phase_sha256": "2cd8b060a67e14f5e729e1b8cd06c0236bd1046e31efae21757dadb12dbcdb76",
+      "players_before": [
+        6,
+        5
+      ],
+      "players_after": [
+        6,
+        6
+      ]
+    }
+  },
+  "capture_source_sha256": "ed1ab94f995c40db98664c6fccc3457f8b3a10d85cc46e22bc1f6fa1e6550033",
+  "scope": "Final-second expiration boundaries with returning-player attributes. Not full-duration countdown or continuous match equivalence."
+}

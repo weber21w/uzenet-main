@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "consecutive_updates": 6640,
+  "state_restorations": 1,
+  "compared_fields": 152,
+  "compared_bytes": 26566640,
+  "byte_mismatches": 0,
+  "locked_interrupts": 12,
+  "arithmetic_interrupts": 314,
+  "call_boundaries": 6,
+  "controller_read_boundaries": 132780,
+  "controller_nmi_events": 12254,
+  "model_fault": 0,
+  "recorded_cadence_supplied": true,
+  "runtime_schedule_prediction": false,
+  "scope": "One initial gameplay restoration and continuous active-input updates with supplied cadence, raw controller read boundaries, locked/arithmetic interrupts and fade/control-start boundary clocks. Derived controller results are compared, never injected. Not original schedule prediction or deployed whole-match certification."
+}

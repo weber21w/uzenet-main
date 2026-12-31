@@ -1,9 +1,9 @@
 /* Three mission sprite forms occupy bank-zero row holes 80..111.
  * Only sprite pixels use SPI; source scripts/descriptors stay in AVR flash. */
 #include <avr/io.h>
-.section .data
-/* Occupy the existing gap before the aligned scanout palette. */
-wolf_sprite_cache: .space 128
+/* The linker clears the gap between initialized data and the aligned palette.
+ * Its first 128 bytes are the sprite cache; build.py verifies the bounds. */
+.set wolf_sprite_cache,__bss_start
 .section .bss.wolf_sprite_tags,"aw",@nobits
 wolf_sprite_tags: .space 16
 .section .text.wolf_asset_reads,"ax",@progbits

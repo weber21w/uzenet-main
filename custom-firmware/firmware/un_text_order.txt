@@ -69,7 +69,10 @@ apu_run_vm_tick_if_set
 # Tier 1c: 3D/2D rasterizer, VM, retro CPU (6502/HuC6280/Z80), inflate & voice ASM
 un_asm_fb_rows_fast
 un_asm_fb_edge_init
+un_asm_mesh_proj_batch
 un_asm_mesh_view
+un_asm_mat3_rot5
+un_asm_clip_tri_near
 un_asm_rot2_q14
 un_asm_raster_tex_col
 un_asm_raster_tex_span

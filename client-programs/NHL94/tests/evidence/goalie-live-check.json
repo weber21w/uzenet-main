@@ -1,0 +1,32 @@
+{
+  "passed": true,
+  "cases": {
+    "carry": {
+      "passed": true,
+      "phases": 1226,
+      "compared_fields": 124,
+      "compared_bytes": 3830024,
+      "byte_mismatches": 0,
+      "model_fault": 0
+    },
+    "catch-controlled": {
+      "passed": true,
+      "phases": 660,
+      "compared_fields": 124,
+      "compared_bytes": 2061840,
+      "byte_mismatches": 0,
+      "model_fault": 0
+    },
+    "catch-release": {
+      "passed": true,
+      "phases": 661,
+      "compared_fields": 124,
+      "compared_bytes": 2064964,
+      "byte_mismatches": 0,
+      "model_fault": 0
+    }
+  },
+  "total_phases": 2547,
+  "total_compared_bytes": 7956828,
+  "scope": "Restoration before each original phase, 124 retained fields. Controlled live goalie with puck; natural high-puck catch followed by held Right, and held Right for 40 display fields followed by release. Other skaters initially disabled. Not a continuous deployed-scheduler or whole-match comparison."
+}

@@ -1,10 +1,11 @@
 """Real continue route plus an independent post-retry sprite pixel fixture."""
-import hashlib,json
+import argparse,hashlib,json
 from check import Emulator,OUT
 from check_campaign_avr import enter_stage,put
 
-def case(stage):
-    e=Emulator(OUT/'retry-graphics'/str(stage));a=e.api
+def case(stage,enhanced=False):
+    from check_coproc_audio import CONFIG
+    e=Emulator(OUT/('retry-graphics-enhanced'if enhanced else'retry-graphics')/str(stage),CONFIG if enhanced else'');a=e.api
     def card():return 0 if e.read('wolf_scene')else a.memory('SRAM',e.sym['old_dirty'],1)[0]
     def press():
         e.write('wolf_test_inputs',[120,72,0,0,160,72,0,0]);a.frames(4)
@@ -52,13 +53,16 @@ def case(stage):
         diffs=[(i,x,y)for i,(x,y)in enumerate(zip(expected,actual))if x!=y]
         a.screenshot(e.folder/'after-retry.png')
         assert not diffs,('Post-retry normal sprite pixels',stage,diffs[:20])
+        if enhanced:assert e.read('wolf_coproc_mode')==1 and not e.read('uart_rx_faults')
         return {'stage':stage,'normal_pixels_after_retry':True,'source_flags_retained':True,'atlas_exact':True}
     finally:e.close()
 
 def main():
-    cases=[case(stage)for stage in (0,1)]
+    p=argparse.ArgumentParser();p.add_argument('--enhanced',action='store_true');args=p.parse_args()
+    cases=[case(stage,args.enhanced)for stage in (0,1)]
     report={'status':'passed','uze_sha256':hashlib.sha256((OUT/'OPWOLF.UZE').read_bytes()).hexdigest(),
             'scope':'Actual continue path followed by a frozen sprite pixel fixture, not an unassisted playthrough','cases':cases}
-    (OUT/'retry-graphics-checks.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
+    report['enhanced_audio']=args.enhanced
+    (OUT/('retry-graphics-enhanced-checks.json'if args.enhanced else'retry-graphics-checks.json')).write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
 
 if __name__=='__main__':main()

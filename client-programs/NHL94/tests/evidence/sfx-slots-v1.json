@@ -1,0 +1,218 @@
+{
+  "calls": 270,
+  "slot_mismatches": 0,
+  "errors": [],
+  "return_counts": {
+    "4": 60,
+    "8": 38,
+    "6": 57,
+    "10": 35,
+    "12": 33,
+    "14": 25,
+    "2": 5,
+    "3": 9,
+    "7": 5,
+    "5": 3
+  },
+  "goalie_contacts": [
+    {
+      "frame": 3188,
+      "return_slot": 4,
+      "fresh": true,
+      "selected_voice": 2
+    },
+    {
+      "frame": 4057,
+      "return_slot": 4,
+      "fresh": true,
+      "selected_voice": 2
+    },
+    {
+      "frame": 4631,
+      "return_slot": 4,
+      "fresh": true,
+      "selected_voice": 2
+    },
+    {
+      "frame": 4795,
+      "return_slot": 6,
+      "fresh": true,
+      "selected_voice": 3
+    },
+    {
+      "frame": 6601,
+      "return_slot": 6,
+      "fresh": true,
+      "selected_voice": 3
+    },
+    {
+      "frame": 7248,
+      "return_slot": 10,
+      "fresh": true,
+      "selected_voice": 5
+    },
+    {
+      "frame": 7349,
+      "return_slot": 6,
+      "fresh": true,
+      "selected_voice": 3
+    },
+    {
+      "frame": 7841,
+      "return_slot": 4,
+      "fresh": true,
+      "selected_voice": 2
+    },
+    {
+      "frame": 8361,
+      "return_slot": 8,
+      "fresh": true,
+      "selected_voice": 4
+    },
+    {
+      "frame": 8487,
+      "return_slot": 6,
+      "fresh": true,
+      "selected_voice": 3
+    },
+    {
+      "frame": 9741,
+      "return_slot": 6,
+      "fresh": true,
+      "selected_voice": 3
+    },
+    {
+      "frame": 9751,
+      "return_slot": 3,
+      "fresh": false,
+      "selected_voice": 3
+    },
+    {
+      "frame": 10869,
+      "return_slot": 8,
+      "fresh": true,
+      "selected_voice": 4
+    },
+    {
+      "frame": 10880,
+      "return_slot": 4,
+      "fresh": false,
+      "selected_voice": 4
+    },
+    {
+      "frame": 11555,
+      "return_slot": 12,
+      "fresh": true,
+      "selected_voice": 6
+    },
+    {
+      "frame": 12146,
+      "return_slot": 6,
+      "fresh": true,
+      "selected_voice": 3
+    },
+    {
+      "frame": 12665,
+      "return_slot": 6,
+      "fresh": true,
+      "selected_voice": 3
+    },
+    {
+      "frame": 12676,
+      "return_slot": 3,
+      "fresh": false,
+      "selected_voice": 3
+    },
+    {
+      "frame": 12923,
+      "return_slot": 6,
+      "fresh": true,
+      "selected_voice": 3
+    },
+    {
+      "frame": 13133,
+      "return_slot": 6,
+      "fresh": true,
+      "selected_voice": 3
+    },
+    {
+      "frame": 15710,
+      "return_slot": 12,
+      "fresh": true,
+      "selected_voice": 6
+    },
+    {
+      "frame": 15806,
+      "return_slot": 6,
+      "fresh": true,
+      "selected_voice": 3
+    },
+    {
+      "frame": 16174,
+      "return_slot": 10,
+      "fresh": true,
+      "selected_voice": 5
+    },
+    {
+      "frame": 16558,
+      "return_slot": 8,
+      "fresh": true,
+      "selected_voice": 4
+    },
+    {
+      "frame": 16568,
+      "return_slot": 4,
+      "fresh": false,
+      "selected_voice": 4
+    },
+    {
+      "frame": 16939,
+      "return_slot": 10,
+      "fresh": true,
+      "selected_voice": 5
+    },
+    {
+      "frame": 17246,
+      "return_slot": 8,
+      "fresh": true,
+      "selected_voice": 4
+    },
+    {
+      "frame": 18191,
+      "return_slot": 8,
+      "fresh": true,
+      "selected_voice": 4
+    },
+    {
+      "frame": 18368,
+      "return_slot": 14,
+      "fresh": true,
+      "selected_voice": 7
+    },
+    {
+      "frame": 18764,
+      "return_slot": 6,
+      "fresh": true,
+      "selected_voice": 3
+    },
+    {
+      "frame": 19086,
+      "return_slot": 6,
+      "fresh": true,
+      "selected_voice": 3
+    },
+    {
+      "frame": 19096,
+      "return_slot": 3,
+      "fresh": false,
+      "selected_voice": 3
+    },
+    {
+      "frame": 19487,
+      "return_slot": 12,
+      "fresh": true,
+      "selected_voice": 6
+    }
+  ],
+  "scope": "Per-call restored original slot state; not yet a continuous silent allocator model."
+}

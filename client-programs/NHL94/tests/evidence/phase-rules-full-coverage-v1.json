@@ -1,0 +1,64 @@
+{
+  "calls": 10272,
+  "phases_changing_fields": {
+    "tmscore": 1,
+    "tmPenalties": 0,
+    "tmPenmin": 0,
+    "tmchecks": 23,
+    "tmpasses": 42,
+    "tmPerShots": 19,
+    "tmline": 6,
+    "gsp": 0
+  },
+  "maxima": {
+    "tmscore": 1,
+    "tmPenalties": 0,
+    "tmPenmin": 0,
+    "tmchecks": 12,
+    "tmpasses": 30,
+    "tmPerShots": 19,
+    "tmline": 2,
+    "gsp": 0
+  },
+  "periods": [
+    0
+  ],
+  "goals": [
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      1
+    ]
+  ],
+  "penalties": [
+    [
+      0,
+      0
+    ]
+  ],
+  "lines": [
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      1
+    ],
+    [
+      0,
+      2
+    ],
+    [
+      1,
+      0
+    ],
+    [
+      2,
+      2
+    ]
+  ]
+}

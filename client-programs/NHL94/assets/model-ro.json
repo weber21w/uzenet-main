@@ -1,0 +1,27 @@
+{
+  "format": "NH94RO01",
+  "bytes": 260352,
+  "pages": 42,
+  "sprite_frames": 976,
+  "hotspot_bytes": 4096,
+  "silent_allocator_bytes": 83020,
+  "allocator_control_programs": 53,
+  "source_sha256": "5132e1c0d466963e6adc09e8a608ebd90619ab94f7fc908d626bbaf6a99dfa19",
+  "sha256": "8e6589d71819d6ce3ffe542a1df4b2066003e2499598313e46268c443d05416f",
+  "names_included": false,
+  "audio_samples_or_sequences": false,
+  "numeric_spans": [
+    [
+      884736,
+      1048576
+    ],
+    [
+      4935,
+      5449
+    ],
+    [
+      21284,
+      23830
+    ]
+  ]
+}

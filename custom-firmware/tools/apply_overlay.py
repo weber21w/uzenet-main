@@ -202,15 +202,16 @@ assert coriginal.count(anchor)==1
 cchanged=coriginal.replace(anchor,anchor+' "un"')+'\nif(CONFIG_UN_ENABLE)\nset_source_files_properties(un/un_wire.c PROPERTIES COMPILE_DEFINITIONS UN_WIRE_DIAGNOSTICS=1)\nendif()\n'
 if not c3:
     # Fewer registers spilled in loops: about 1 KiB smaller, and faster
-    cchanged+='set_source_files_properties(un/uzenet_coproc.c PROPERTIES COMPILE_OPTIONS "-fira-loop-pressure;-mtext-section-literals")\n'
-    cchanged+='set_source_files_properties(un/uzenet_coproc_cpu.c PROPERTIES COMPILE_OPTIONS "-fira-loop-pressure;-mtext-section-literals")\n'
-    cchanged+='set_source_files_properties(un/un_oob.c un/un_room_core.c un/un_voice_core.c PROPERTIES COMPILE_OPTIONS -fira-loop-pressure)\n'
-    cchanged+='if(CONFIG_ESPTOOLPY_FLASHSIZE_1MB)\nset_source_files_properties(un/uzenet_coproc.c PROPERTIES COMPILE_OPTIONS "-fira-loop-pressure;-fno-tree-loop-im;-mtext-section-literals")\nendif()\n'
+    cchanged+='set_source_files_properties(un/uzenet_coproc.c PROPERTIES COMPILE_OPTIONS "-fira-loop-pressure;-mtext-section-literals;-mno-target-align")\n'
+    cchanged+='set_source_files_properties(un/uzenet_coproc_cpu.c PROPERTIES COMPILE_OPTIONS "-fira-loop-pressure;-mtext-section-literals;-mno-target-align")\n'
+    cchanged+='set_source_files_properties(un/un_oob.c un/un_room_core.c un/un_voice_core.c PROPERTIES COMPILE_OPTIONS "-fira-loop-pressure;-mno-target-align")\n'
+    cchanged+='set_source_files_properties(un/un_boot6_host.c un/un_endpoint.c un/un_session.c un/un_direct.c un/un_pace.c un/un_game.c un/un_client.c un/un_relay.c un/un_scores.c un/un_wire.c un/un_boot_pace.c un/un_boot_stream.c un/un_services.c un/un_mux_core.c interface/uart/at_uart_task.c PROPERTIES COMPILE_OPTIONS "-mno-target-align")\n'
+    cchanged+='if(CONFIG_ESPTOOLPY_FLASHSIZE_1MB)\nset_source_files_properties(un/uzenet_coproc.c PROPERTIES COMPILE_OPTIONS "-fira-loop-pressure;-fno-tree-loop-im;-mtext-section-literals;-mno-target-align")\nendif()\n'
     cchanged=cchanged.replace('idf_component_register(SRCS ${srcs}',
         'if(CONFIG_UN_SMALL_ALLOC)\nlist(APPEND srcs un/un_small_alloc.cpp)\nendif()\nif(CONFIG_UN_UART0_FAST)\nlist(APPEND srcs un/un_uart0_fast.S)\nendif()\nlist(APPEND srcs un/un_coproc_asm_xtensa.S un/un_at17_xtensa.S)\nif(CONFIG_UN_COPROC)\nlist(APPEND srcs un/un_compact_crypto_xtensa.S)\nendif()\n\nidf_component_register(SRCS ${srcs}')
-    cchanged+='set_source_files_properties(un/un_coproc_asm_xtensa.S PROPERTIES COMPILE_OPTIONS "-Wa,--text-section-literals;-Wa,--longcalls")\n'
+    cchanged+='set_source_files_properties(un/un_coproc_asm_xtensa.S PROPERTIES COMPILE_OPTIONS "-Wa,--text-section-literals;-Wa,--longcalls;-Wa,--no-target-align")\n'
     cchanged+='set_source_files_properties(un/un_at17_xtensa.S PROPERTIES COMPILE_OPTIONS "-Wa,--text-section-literals;-Wa,--longcalls;-Wa,--no-target-align")\n'
-    cchanged+='if(CONFIG_UN_COPROC)\nset_source_files_properties(un/un_compact_crypto_xtensa.S PROPERTIES COMPILE_OPTIONS "-Wa,--text-section-literals;-Wa,--longcalls")\nendif()\n'
+    cchanged+='if(CONFIG_UN_COPROC)\nset_source_files_properties(un/un_compact_crypto_xtensa.S PROPERTIES COMPILE_OPTIONS "-Wa,--text-section-literals;-Wa,--longcalls;-Wa,--no-target-align")\nendif()\n'
     cchanged+='\nif(CONFIG_UN_SMALL_ALLOC)\ntarget_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,-u,un_small_alloc")\nendif()\n'
 if not c3:
     # at_cmd_parse(input,length,record) copies its input before returning.

@@ -1,0 +1,23 @@
+{
+  "source": "User-supplied NHL94 SNES ROM; original rules-full phase capture and observed NMI positions",
+  "initial_original_phase": 2,
+  "consecutive_updates": 1000,
+  "gameplay_state_restorations": 1,
+  "compared_fields": 142,
+  "compared_bytes_per_update": 3941,
+  "reference_first_frame": 2745,
+  "reference_last_frame": 4462,
+  "recorded_locked_interrupts": 2,
+  "uncompressed_bytes": 3980396,
+  "fixture_sha256": "0c74cd2f64f813ff1e2c0142e8757efca6c467a44879c527561d8bbaf5419393",
+  "recorded_cadence_supplied": true,
+  "runtime_schedule_prediction": false,
+  "scope": "Recorded clock samples, interrupt positions and controller samples drive a continuous model comparison; no gameplay/RNG state is restored after initialization. Excludes scratch registers, visual cache fields and most NMI-only state. Not a whole-match equivalence or timing-prediction claim.",
+  "historical_atomic_input_divergence": {
+    "relative_update": 1075,
+    "original_phase": 1077,
+    "reference_frame": 4618,
+    "cause": "Original NMI at PC9b8490 inside GetNewPresses updates raw input between new-press calculation and padlast copying. The current replay delivers that input atomically; RNG is still equal at this first player-animation difference."
+  },
+  "input_race_coverage": "Now covered by check_input_timing.py: observed controller read boundaries and NMI raw-pad samples, with derived controller fields compared. Runtime CPU/NMI prediction remains unproven."
+}

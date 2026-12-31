@@ -49,6 +49,8 @@ def main():
     scenes=(ROOT/'assets/presentation/scenes.bin').read_bytes()
     base_data=(OUT/'BASE.DAT').read_bytes()
     assert len(base_data)==base
+    import native_redraw
+    base_data,redraw_record=native_redraw.apply(base_data,record['game'])
     import graphics
     graphics.write_stage_atlases(base_data,record['game'])
     graphics_record=None
@@ -73,11 +75,12 @@ def main():
     assert intro<=0xa000 and cards*7680+((intro+63)//64)*64<=len(scenes),'Intro must fit below SPI audio'
     (OUT/'assets.h').write_text(header+f'#define OW_PRESENT_OFFSET {base}UL\n#define OW_PRESENT_CARDS {cards}\n#define OW_INTRO_BYTES {intro}\n')
     with (OUT/'audio_assets.h').open('a') as f:f.write(f'#define OW_AUDIO_OFFSET {base+len(scenes)}UL\n')
+    (OUT/'wolf_build.inc').write_text(f'#define WOLF_AUDIO_OFFSET {61952+base+len(scenes)}\n#define WOLF_AUDIO_END {40960+audio["payload_bytes"]}\n#define WOLF_UZE_BYTES {61952+len(payload)}\n')
     assembly=sorted((ROOT/'src/asm').glob('*.s'))
     compatible=['src/game.h','src/input.h','src/net/network.h',
                 'build/port/game_initial.h','build/port/game_stages.h','build/port/WOLF.DAT','build/port/game_native.inc','build/port/game_rom.inc',
-                'build/port/game_avr.s','build/port/game_avr_data.s','build/port/hud_data.s','src/video/scanout.s','src/video/hud_scanout.s','src/video/videoMode.def.h']
-    compatible += ['src/video/sync_uart.s','src/video/uartFast.s','build/port/audio_data.s']+[str(p.relative_to(ROOT)) for p in assembly]
+                'build/port/game_avr.s','build/port/game_avr_data.s','build/port/wolf_build.inc','build/port/hud_data.s','src/video/scanout.s','src/video/hud_scanout.s','src/video/videoMode.def.h']
+    compatible += ['src/video/sync_uart.s','src/video/uartFast.s','src/video/coproc_mixer.inc','build/port/audio_data.s']+[str(p.relative_to(ROOT)) for p in assembly]
     imported=json.loads((ROOT/'src/asm/reference_import.json').read_text())
     assert imported['api_sha256']==hashlib.sha256((OUT/'game_api.inc').read_bytes()).hexdigest(),'Update assembly world entry indices after changing the core API'
     compatibility=hashlib.sha256(b''.join((ROOT/name).read_bytes() for name in compatible)).digest()[:4]
@@ -93,7 +96,7 @@ def main():
     flags=['-mmcu=atmega644','-Os','-flto','-g','-fno-common','-ffunction-sections','-fdata-sections',
            '-DF_CPU=28636360UL','-DWOLF_ASM=1','-DVIDEO_MODE=0','-DVIDEO_MODE_PATH='+str(ROOT/'src/video'),
            '-DINTRO_LOGO=0','-DNO_EEPROM_FORMAT=1','-DSOUND_MIXER=2','-DNO_CHANNELS=1',
-           '-DAUDIO_OUT_HSYNC_CYCLES=208','-DAUDIO_OUT_VSYNC_CYCLES=262',
+           '-DAUDIO_OUT_HSYNC_CYCLES=208','-DAUDIO_OUT_VSYNC_CYCLES=260',
            '-DCUSTOM_SOUND_MIXER=1','-DUART=3','-DUART_RX_BUFFER_SIZE=128','-DUART_TX_BUFFER_SIZE=32',
            '-DCONTROLLERS_VSYNC_READ=0','-DSNES_MOUSE=0','-DPF_USE_LSEEK=1',
            '-I'+str(ROOT/'vendor/petitfatfs'),'-I'+str(KERNEL),'-I'+str(ROOT/'src'),'-I'+str(ROOT/'vendor/uzenet'),'-I'+str(OUT)]
@@ -137,6 +140,11 @@ def main():
         changed=relaxation.update(symbols)if attempt<4 else []
         if not changed:break
         for path in changed:run(foreground[path])
+    assert symbols['__bss_start']+128<=symbols['wolf_hud0'], 'Cache must precede HUD in the zeroed gap'
+    assert symbols['wolf_hud0']+85<=symbols['wolf_palette'], 'Cache and HUD must fit palette alignment gap'
+    assert symbols['uart_rx_buf']%256==0, 'PCM ring addressing requires its aligned page'
+    assert symbols['um_session_reusable']-symbols['wolf_cp_packet']==75, 'Offline packet must overlap only inactive online workspace'
+    assert audio['payload_bytes']<=16384, 'Audio must fit its SPI bank-one reserve'
     print('Foreground short calls',len(relaxation.short))
     (OUT/'OPWOLF.sym').write_text(run(['avr-nm','-n',elf]))
     for fmt,suffix in [('ihex','hex'),('binary','bin')]:run(['avr-objcopy','-O',fmt,'-R','.eeprom',elf,OUT/f'OPWOLF.{suffix}'])
@@ -172,11 +180,13 @@ def main():
             'runtime_language':'AVR assembly',
             'game_assembly_modules':[str(s.relative_to(ROOT)) for s in sources if s.suffix.lower()=='.s' and s.is_relative_to(ROOT)],
             'external_c_dependencies':[str(s) for s in sources if s.suffix=='.c'],
-            'audio':{'source':'Supplied NES ROM sound driver','embedded_spi_bytes':audio['payload_bytes'],'cue_count':len(audio['cues']),'sequencer_hz':60,'synthesis':'Contra four-voice DDS mixer plus direct DAC bias'},
-            'presentation':presentation,'graphics_import':graphics_record,
+            'audio':{'source':'Supplied NES ROM sound driver','embedded_spi_bytes':audio['payload_bytes'],'cue_count':len(audio['cues']),'sequencer_hz':60,
+                     'synthesis':'Local: optional 2x ESP APU with filtering; automatic Contra DDS fallback. Uzenet: Contra DDS plus direct DAC bias.',
+                     'coproc_bootstrap_baud':3579545,'coproc_pcm_baud':275350,'online_enhanced_audio':False},
+            'presentation':presentation,'graphics_import':graphics_record,'native_redraw':redraw_record,
             'status':'Assembly six-mission campaign with SMS presentation and NES-derived audio; see matching timing reports'}
     (OUT/'build.json').write_text(json.dumps(record,indent=2)+'\n');print(json.dumps(record,indent=2))
-    for name in ('checks.json','hybrid-video-checks.json','raster-checks.json','cursor-checks.json','sprite-checks.json',
+    for name in ('checks.json','native-redraw-checks.json','hybrid-video-checks.json','raster-checks.json','cursor-checks.json','sprite-checks.json',
                  'network-checks.json','game-avr-checks.json','assembly-coop-checks.json','assembly-input-checks.json','assembly-clear-checks.json',
                  'spi-timing-checks.json','controller-timing-checks.json','network-mouse-checks.json','network-mouse-0.json','network-mouse-1.json','network-mouse-2.json','mode-menu-checks.json','retry-graphics-checks.json','options-checks.json','vertical-uart-checks.json','network-lifecycle-checks.json','storage-checks.json',
                  'presentation-checks.json','pause-continue-checks.json','controls-checks.json','death-debug-checks.json','warning-reference-checks.json','performance.json','endurance-checks.json','mouse-performance.json','profile-current.json','campaign-avr-checks.json','campaign-rescue-avr-checks.json','campaign-sprite-checks.json','campaign-network-checks.json','campaign-performance.json','audio-checks.json','audio-timing-checks.json','audio-synthesis-checks.json','audio-combat-checks.json'):

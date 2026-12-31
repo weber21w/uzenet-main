@@ -1,0 +1,21 @@
+{
+  "source": "User-supplied NHL94 SNES ROM, reference-only Snes9x execution",
+  "rom_sha256": "5132e1c0d466963e6adc09e8a608ebd90619ab94f7fc908d626bbaf6a99dfa19",
+  "trace_sha256": "f6502650e76c58090c3516fc6d88ca875892bf2027f49078cc984dbf397edd54",
+  "clock_sha256": "e1e5f21bc3b98ed4ea593f31851f2791c7d9cca3e02e1e726e7d3d01894b1f26",
+  "call_trace_sha256": "b3ce3a4cfa8f054871bace18923ef82de70cd757491f7fc02d654f40d873ba35",
+  "capture_source_sha256": "233b5375a0289ccf83ef080ed7006d88d73b935e662874893c85bd8dcab4443d",
+  "fixture_sha256": "c14e0d73d15787844650164c3a793f99d698de45c7ed262381a02ee8cdd19b69",
+  "fixture_bytes": 1458557,
+  "uncompressed_bytes": 27079575,
+  "initial_original_phase": 2,
+  "consecutive_updates": 6805,
+  "compared_fields": 146,
+  "compared_bytes_per_update": 3949,
+  "first_reference_frame": 2745,
+  "last_reference_frame": 14229,
+  "locked_interrupts": 2,
+  "arithmetic_interrupts": 287,
+  "call_boundaries": 19,
+  "scope": "One initial gameplay restoration, then6805 continuous original updates with neutral live input. Recorded cadence, raw pads, locked QueueSound interrupts, marked arithmetic NMI positions and fade/control-start boundary clocks are supplied. Includes fade state, control counters, player/puck movement, rules, stats and RNG; replay-ring sfwrap excluded. This proves the fade correction with observed scheduling, not prediction of the original CPU/NMI schedule or a continuous deployed-packet whole match."
+}

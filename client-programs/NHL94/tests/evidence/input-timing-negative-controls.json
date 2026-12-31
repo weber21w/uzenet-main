@@ -1,0 +1,49 @@
+{
+  "passed": true,
+  "cases": [
+    {
+      "source": "build44",
+      "source_sha256": "dc62c93dd285ad56a9e169b3772695275dd3ab0f16bbadcecc4adfc2cc5f2a63",
+      "expected_failure_verified": true,
+      "result": {
+        "passed": false,
+        "consecutive_updates": 71,
+        "state_restorations": 1,
+        "compared_fields": 152,
+        "compared_bytes": 284071,
+        "byte_mismatches": 4,
+        "locked_interrupts": 0,
+        "arithmetic_interrupts": 2,
+        "call_boundaries": 0,
+        "controller_read_boundaries": 1400,
+        "controller_nmi_events": 87,
+        "model_fault": 0,
+        "recorded_cadence_supplied": true,
+        "runtime_schedule_prediction": false,
+        "scope": "One initial gameplay restoration and continuous active-input updates with supplied cadence, raw controller read boundaries, locked/arithmetic interrupts and fade/control-start boundary clocks. Derived controller results are compared, never injected. Not original schedule prediction or deployed whole-match certification."
+      }
+    },
+    {
+      "source": "order-only",
+      "source_sha256": "39ed8d6c4713967c173623987b6ab8b4aa977db9b484ba68af5594878d13520f",
+      "expected_failure_verified": true,
+      "result": {
+        "passed": false,
+        "consecutive_updates": 1680,
+        "state_restorations": 1,
+        "compared_fields": 152,
+        "compared_bytes": 6721680,
+        "byte_mismatches": 1,
+        "locked_interrupts": 2,
+        "arithmetic_interrupts": 67,
+        "call_boundaries": 2,
+        "controller_read_boundaries": 33580,
+        "controller_nmi_events": 3001,
+        "model_fault": 0,
+        "recorded_cadence_supplied": true,
+        "runtime_schedule_prediction": false,
+        "scope": "One initial gameplay restoration and continuous active-input updates with supplied cadence, raw controller read boundaries, locked/arithmetic interrupts and fade/control-start boundary clocks. Derived controller results are compared, never injected. Not original schedule prediction or deployed whole-match certification."
+      }
+    }
+  ]
+}

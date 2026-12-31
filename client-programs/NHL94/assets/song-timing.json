@@ -1,0 +1,431 @@
+{
+  "format": "NH94TIME01",
+  "source_sha256": "5132e1c0d466963e6adc09e8a608ebd90619ab94f7fc908d626bbaf6a99dfa19",
+  "audio_events_included": false,
+  "songs": [
+    {
+      "pointer": 8519237,
+      "initial_tempo": 95,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 708
+    },
+    {
+      "pointer": 9174644,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 817
+    },
+    {
+      "pointer": 9370923,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 1032
+    },
+    {
+      "pointer": 9864774,
+      "initial_tempo": 70,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 1332
+    },
+    {
+      "pointer": 9870345,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 1194
+    },
+    {
+      "pointer": 9875131,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 683
+    },
+    {
+      "pointer": 9877197,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 1628
+    },
+    {
+      "pointer": 9879205,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 948
+    },
+    {
+      "pointer": 9880165,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 882
+    },
+    {
+      "pointer": 9883854,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 952
+    },
+    {
+      "pointer": 9884738,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 940
+    },
+    {
+      "pointer": 9886478,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 980
+    },
+    {
+      "pointer": 9888169,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 923
+    },
+    {
+      "pointer": 9888985,
+      "initial_tempo": 80,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 753
+    },
+    {
+      "pointer": 9889789,
+      "initial_tempo": 78,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 750
+    },
+    {
+      "pointer": 9890593,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 714
+    },
+    {
+      "pointer": 9891397,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 1031
+    },
+    {
+      "pointer": 9892973,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 969
+    },
+    {
+      "pointer": 9893753,
+      "initial_tempo": 69,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 1136
+    },
+    {
+      "pointer": 9894525,
+      "initial_tempo": 77,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 1141
+    },
+    {
+      "pointer": 9928704,
+      "initial_tempo": 65,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 1237
+    },
+    {
+      "pointer": 9930224,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 974
+    },
+    {
+      "pointer": 9931707,
+      "initial_tempo": 74,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 1041
+    },
+    {
+      "pointer": 9933154,
+      "initial_tempo": 105,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 561
+    },
+    {
+      "pointer": 9934493,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 1083
+    },
+    {
+      "pointer": 9942285,
+      "initial_tempo": 77,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 900
+    },
+    {
+      "pointer": 9942925,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 682
+    },
+    {
+      "pointer": 9948025,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 679
+    },
+    {
+      "pointer": 9951809,
+      "initial_tempo": 75,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 908
+    },
+    {
+      "pointer": 9953691,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 520
+    },
+    {
+      "pointer": 9954938,
+      "initial_tempo": 77,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 385
+    },
+    {
+      "pointer": 9958641,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 884
+    },
+    {
+      "pointer": 9960481,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 829
+    },
+    {
+      "pointer": 9998512,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 1099
+    },
+    {
+      "pointer": 10001521,
+      "initial_tempo": 77,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 670
+    },
+    {
+      "pointer": 10012788,
+      "initial_tempo": 63,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 804
+    },
+    {
+      "pointer": 10018630,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 807
+    },
+    {
+      "pointer": 10066588,
+      "initial_tempo": 77,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 900
+    },
+    {
+      "pointer": 10067152,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 532
+    },
+    {
+      "pointer": 10075008,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 562
+    },
+    {
+      "pointer": 10078322,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 627
+    },
+    {
+      "pointer": 10078870,
+      "initial_tempo": 72,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 751
+    },
+    {
+      "pointer": 10079966,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 668
+    },
+    {
+      "pointer": 10082149,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 562
+    },
+    {
+      "pointer": 10130945,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 739
+    },
+    {
+      "pointer": 10131429,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 748
+    },
+    {
+      "pointer": 10132397,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 744
+    },
+    {
+      "pointer": 10133837,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 523
+    },
+    {
+      "pointer": 10136174,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 740
+    },
+    {
+      "pointer": 10137061,
+      "initial_tempo": 105,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 702
+    },
+    {
+      "pointer": 10137497,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 984
+    },
+    {
+      "pointer": 10138335,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 560
+    },
+    {
+      "pointer": 10139953,
+      "initial_tempo": 84,
+      "changes": [],
+      "loop_start": 0,
+      "loop_end": 0,
+      "stop_tick": 746
+    }
+  ]
+}

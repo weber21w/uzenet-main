@@ -40,12 +40,12 @@ def source_rules():
     assert not g.get(0xc040)and g.get(0xc060)==255
     g.call(0x33b7);assert g.get(0xc040)==1 and not(g.get(0xc060)|g.get(0xc061))
     return {'profiles':profiles,'source_default_index':2,'timeout_fields':2048,'start_has_priority':True,
-            'adaptations':'Preserve port default A2 and extra slow A1; automatic joypad/mouse detection; independent P1/P2 preferences'}
+            'adaptations':'Preserve port default speed 2 and extra slow speed 1; automatic joypad/mouse detection; independent P1/P2 preferences'}
 
 def main():
     (OUT/'options-check').mkdir(exist_ok=True)
     from check_mode_menu import pads,mouse
-    report={'status':'passed','uze_sha256':hashlib.sha256((ROOT/'default/OPWOLF.UZE').read_bytes()).hexdigest(),
+    report={'status':'passed','uze_sha256':hashlib.sha256((OUT/'OPWOLF.UZE').read_bytes()).hexdigest(),
             'scope':'Executed SMS options plus actual AVR physical-pad and raw 32-bit controller-packet setup tests; not gameplay or physical hardware qualification',
             'source':source_rules(),'pads':pads(),'mouse_cases':[mouse(p,0)for p in range(2)]}
     (OUT/'options-checks.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))

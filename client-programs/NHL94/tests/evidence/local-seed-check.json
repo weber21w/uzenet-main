@@ -1,0 +1,33 @@
+{
+  "passed": true,
+  "runs": [
+    {
+      "delay": 0,
+      "fields_before_start": 265,
+      "seed": 17499587,
+      "seed_field": 267,
+      "ready": 1,
+      "error": 0,
+      "uart_faults": 0
+    },
+    {
+      "delay": 40,
+      "fields_before_start": 305,
+      "seed": 20121027,
+      "seed_field": 307,
+      "ready": 1,
+      "error": 0,
+      "uart_faults": 0
+    },
+    {
+      "delay": 0,
+      "fields_before_start": 265,
+      "seed": 17499587,
+      "seed_field": 267,
+      "ready": 1,
+      "error": 0,
+      "uart_faults": 0
+    }
+  ],
+  "scope": "Three actual AVR Local starts from identical emulator cache. Equal input timing reproduces the seed; changed Start timing changes it. Omitted original menu timing is not reconstructed."
+}

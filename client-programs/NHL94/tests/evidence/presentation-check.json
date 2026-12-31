@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "four_seat_icon_passes": 16,
+  "normal_pass_preserved": true,
+  "ineligible_targets_excluded": true,
+  "locked_and_released_icons_hidden": true,
+  "faceoff_and_drop_frames": true,
+  "whistle_reasons": true,
+  "penalty_type_jersey_team_minutes": true,
+  "coincidental_major_penalties": true,
+  "penalty_pagination": true,
+  "airborne_shadow_height": true,
+  "presentation_does_not_change_physics_or_rng": true
+}

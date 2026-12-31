@@ -1,0 +1,30 @@
+{
+  "passed": true,
+  "cases": {
+    "ai": {
+      "passed": true,
+      "wall_fields": 240,
+      "confirmed_input_packets": 120,
+      "movement_words_checked": 720,
+      "movement_word_mismatches": 0,
+      "model_fault": 0
+    },
+    "human": {
+      "passed": true,
+      "wall_fields": 240,
+      "confirmed_input_packets": 120,
+      "movement_words_checked": 720,
+      "movement_word_mismatches": 0,
+      "model_fault": 0
+    },
+    "neutral": {
+      "passed": true,
+      "wall_fields": 240,
+      "confirmed_input_packets": 120,
+      "movement_words_checked": 720,
+      "movement_word_mismatches": 0,
+      "model_fault": 0
+    }
+  },
+  "scope": "One state restoration per case; continuous positions, fractions and velocities compared at two-field boundaries. Controlled original stopped-play fixtures; not whole-match equivalence."
+}

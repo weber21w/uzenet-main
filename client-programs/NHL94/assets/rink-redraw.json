@@ -1,0 +1,42 @@
+{
+  "world_width": 192,
+  "world_height": 340,
+  "packed_bytes": 32640,
+  "changed_pixels": 30442,
+  "reference_sha256": "9e290c920a2f8a57573ae161be1f20f8918e2f9c2ceb75c59baa625bb58a8d05",
+  "rink_sha256": "1a9a69ee00553e412e2e608748d715dda6764c68b8d1df12a9fc5c5bf1d15672",
+  "palette_sha256": "2046a20187407d7416a06fd77cb17c8d19b222f4f0d207f329a19d639105f342",
+  "geometry_source": "tools/redraw_rink.cpp",
+  "antialiasing": false,
+  "dithering": false,
+  "colors": {
+    "ice": 6,
+    "red": 4,
+    "blue": 9,
+    "crease": 3
+  },
+  "features": [
+    "seating rows and individual spectators",
+    "corner aisles and stairs",
+    "continuous boards and glass",
+    "home and visitor benches",
+    "penalty boxes and officials table",
+    "sparse connected skate cuts",
+    "generic crossed-stick center crest",
+    "goal lines",
+    "blue lines",
+    "center line",
+    "faceoff circles and hash marks",
+    "faceoff dots",
+    "center circle",
+    "goal creases",
+    "referee crease"
+  ],
+  "preserved": [
+    "shared sprite palette",
+    "world dimensions and gameplay geometry",
+    "bench and penalty-box locations",
+    "goal/zone/faceoff coordinates"
+  ],
+  "scope": "Complete native-grid arena interpretation: coherent spectators, seating, boards, benches, penalty boxes, clear ice and a generic hockey crest. The preserved downsample guides placement; no runtime drawing cost or physics changes."
+}

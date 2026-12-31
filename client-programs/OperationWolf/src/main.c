@@ -436,16 +436,19 @@ static void hud_weapons(uint8_t *map,uint8_t col,uint8_t ammo,uint8_t clips,uint
     map[35+col]=49;map[63+col]=50;map[64+col]=1+grenades;
 }
 static void hud_aim(uint8_t *map,uint8_t at,uint8_t player){
-    map[at]=11;map[at+1]=1+(wolf_inputs[player].reserved?wolf_inputs[player].reserved:2);
+    map[at]=29;map[at+1]=1+(wolf_inputs[player].reserved?wolf_inputs[player].reserved:2);
 }
 static void options_hud(void){
     uint8_t next=wolf_hud_front^1,*map=next?wolf_hud1:wolf_hud0;
     memset(map,0,84);
     for(uint8_t p=0;p<2;p++)if(wolf_players&_BV(p)){
         uint8_t at=(wolf_players==3?p:0)*28;
-        map[at]=26;map[at+1]=2+p;hud_aim(map,at+3,p);
+        hud_text(map,at,PSTR("P1 SPEED"));map[at+1]=2+p;
+        uint8_t speed=wolf_inputs[p].reserved?wolf_inputs[p].reserved:2;
+        map[at+9]=1+speed;
+        for(uint8_t i=0;i<6;i++)map[at+12+i]=i<speed?40:37;
     }
-    hud_text(map,56,PSTR("START OR FIRE"));wolf_hud_front=next;
+    hud_text(map,56,PSTR("START"));wolf_hud_front=next;
 }
 static void hud(void){
     uint8_t next=wolf_hud_front^1,*map=next?wolf_hud1:wolf_hud0;
