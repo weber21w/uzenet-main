@@ -22,8 +22,9 @@ Dependency header extensions (little-endian integers):
 
 All unused bytes stay FF. Original firmware length/CRC/SHA cover only firmware.
 The client validates the embedded PKI structure and streams it from this offset
-through named SYSFLASH writes. A nonempty external `/UZCA.BIN` takes precedence;
-malformed/empty overrides fail closed. These checks detect invalid packages;
+through named SYSFLASH writes. For `uzenet.us` online setup always uses the
+embedded roots (`UzenetCaValidateForHost`). For any other server a nonempty
+external `/UZCA.BIN` takes precedence; malformed/empty overrides fail closed. These checks detect invalid packages;
 they are not a signature system. Obtain the installer/trust override from a trusted
 source. No trust-on-first-use network download is performed.
 

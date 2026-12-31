@@ -1,10 +1,20 @@
 # UzeNet Tool v1.2
 
-Uzebox setup and diagnostics for ESP8266 UzeNet adapters. Source: `client-programs/UNTool`.
-The current public hardware-test release is **v1.2, build 2026121901**, with
-automatic firmware selection for 1, 2 and 4 MiB ESP8266 modules. Earlier
-development version labels have been retired. Setup for new users is described
-on [uzenet.us/getstarted.html](https://uzenet.us/getstarted.html).
+UNTool (`UN_TOOL.UZE`) sets up the ESP8266 Wi-Fi module in a Uzebox for UzeNet.
+It installs the firmware, joins Wi-Fi, registers the console and checks the link.
+
+**[Start here: the illustrated walkthrough](docs/FIRST_SETUP.md)** shows every
+step with screenshots. There is also a short version on
+[uzenet.us/getstarted.html](https://uzenet.us/getstarted.html).
+
+![The UNTool main screen after a finished setup](docs/images/untool-12-main-verified.png)
+
+The current release is
+[**v1.2, build 2026123004**](https://github.com/weber21w/uzenet-main/releases/tag/untool-2026123004),
+with automatic firmware selection for 1, 2 and 4 MiB ESP8266 modules. Source:
+`client-programs/UNTool`. Earlier development version labels have been retired.
+
+## Earlier builds
 
 Build **2026121901** bundles ESP8266 firmware built from main: room rejoin
 (`RJ01`) and the join gate for online games, the deferred saved link and the
@@ -65,11 +75,15 @@ bundles, whitespace normalization and verified saved SSL setup. Physical
 regression coverage remains listed separately below.
 Updating GitHub source does not replace the public download on uzenet.us.
 
-- [First-time setup: buttons at each step](docs/FIRST_SETUP.md)
+## Guides
+
+- [Illustrated walkthrough: setup, updates, backups and repairs](docs/FIRST_SETUP.md)
 - [Troubleshooting and Remote Help](docs/TROUBLESHOOTING.md)
 - [Optional SSL.CRT import from SD](docs/SSL_SD_IMPORT.md)
 - [Build, tests and release preparation](docs/DEVELOPMENT.md)
 - [Historical implementation and validation notes](docs/DEVELOPMENT_NOTES.md)
+
+## About the file
 
 Copy only **UN_TOOL.UZE** to the SD card root, keeping its filename.
 Firmware, trust roots and helper programs are embedded
