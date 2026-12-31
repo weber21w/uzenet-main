@@ -16,14 +16,15 @@ def main():
  assert b'UZROMID1'+meta['room_rom_id'].encode()+struct.pack('<I',meta['build']) in program
  suite=json.loads((ROOT/'build/release-checks'/str(meta['build'])/'checks.json').read_text())
  assert suite['status']=='passed' and suite['uze_sha256']==digest
- assert len(suite['checks'])>=48 and all(c['status']=='passed'for c in suite['checks'])
+ assert len(suite['checks'])>=56 and all(c['status']=='passed'for c in suite['checks'])
  source_rebuild=json.loads((ROOT/'build/presentation/source-rebuild.json').read_text())
  assert source_rebuild['status']=='passed' and source_rebuild['uze_sha256']==source_rebuild['source_uze_sha256']==digest
  assert source_rebuild['clean_assets_regenerated']
  assert not (args.source_tree/'assets/Operation Wolf (U) [!].sms').exists()
  reports={'release-suite.json':suite,'source-rebuild.json':source_rebuild}
  names=['network-mouse-checks','controller-timing-checks','mode-menu-checks','retry-graphics-checks','spi-timing-checks','vertical-uart-checks','network-lifecycle-checks','storage-checks','checks','hybrid-video-checks','raster-checks','cursor-checks','assembly-input-checks',
-        'campaign-sprite-checks','campaign-avr-checks','campaign-clear-avr-checks','network-checks','endurance-checks','mouse-performance','audio-checks','audio-timing-checks','audio-synthesis-checks','audio-combat-checks','transition-audio-checks','death-debug-checks','warning-reference-checks','presentation-checks','pause-continue-checks','controls-checks','options-checks','attract-checks','ambush-checks','ambush-performance']
+        'campaign-sprite-checks','campaign-avr-checks','campaign-clear-avr-checks','network-checks','endurance-checks','mouse-performance','audio-checks','audio-timing-checks','audio-synthesis-checks','audio-combat-checks','transition-audio-checks','death-debug-checks','warning-reference-checks','presentation-checks','pause-continue-checks','controls-checks','options-checks','attract-checks','ambush-checks','ambush-performance',
+        'coproc-audio-checks','coproc-performance','transition-audio-enhanced-checks','retry-graphics-enhanced-checks']
  for name in names:
   report=json.loads((OUT/(name+'.json')).read_text())
   assert report['uze_sha256']==digest and report['status']=='passed',name
@@ -105,6 +106,7 @@ def main():
  assert reports['controls-checks.json']['original_default_unchanged'] and reports['controls-checks.json']['fractional_mouse_motion_preserved']
  assert reports['controls-checks.json']['select_with_fire_ignores_sprite_history_menu_alias']
  assert reports['controls-checks.json']['sprite_history_alias_masks']==[36,37,40]
+ assert reports['controls-checks.json']['local_intro_load_completed']
  attract=reports['attract-checks.json']
  assert attract['source']['title_idle_calls']==1280 and attract['source']['attract_calls']==1025
  assert attract['no_automatic_attract'] and attract['chooser_hold_fields']>=1800
@@ -116,6 +118,7 @@ def main():
  assert options['source']['timeout_fields']==2048 and options['pads']['original_port_default_unchanged']
  assert options['pads']['all_six_settings']and len(options['mouse_cases'])==2
  network=reports['network-checks.json']
+ assert network['presentation_loads_advanced_with_both_peers_running']
  assert network['confirmed_pause_freezes_pending_state_and_other_seat_resumes']
  assert network['title_online_selection_and_speed_metadata'] and network['full_health_on_campaign_transitions']
  assert network['local_setup_before_matchmaking'] and network['network_profiles_agree_after_pairing']and network['options_settings_do_not_advance_world']
@@ -154,6 +157,24 @@ def main():
   assert cadence['physical_mouse_ports']==ports and set(cadence['interval_histogram_fields'])=={'2'}
   assert cadence['late_pictures']==0 and cadence['pictures']>=cadence['fields']//2-1
   reports[f'frame-intervals-ambush-{variant}.json']=cadence
+ enhanced=reports['coproc-performance.json']
+ cp=reports['coproc-audio-checks.json']
+ assert cp['irq_cases']==1728 and cp['packet_cases']==160 and cp['frontend_math_cases']==1200
+ assert [c['backend']for c in cp['playback']]==[2,1]
+ assert cp['playback'][1]['bootstrap_write_baud']==3579545 and cp['playback'][1]['pcm_baud']==275350
+ assert cp['playback'][1]['dropped_reply_native_fallback']
+ assert reports['transition-audio-enhanced-checks.json']['enhanced_audio']
+ assert len(reports['retry-graphics-enhanced-checks.json']['cases'])==2
+ assert len(enhanced['windows'])==19 and enhanced['observed_untouched_stack_margin_bytes']>=128
+ for w in enhanced['windows']:
+  assert w['enhanced_audio'] and w['constant_30_met'] and w['fields']==1800
+  assert not w['late_pictures'] and not w['audio_underruns'] and w['audio_frames_60_hz']==1800
+ for name in ('3-3','3-3-mouse2','3-3-mouse3','ambush-1-3-mouse2'):
+  cadence=json.loads((OUT/f'frame-intervals/{name}-enhanced/intervals.json').read_text())
+  assert cadence['uze_sha256']==digest and cadence['status']=='passed' and cadence['fields']>=1200
+  assert cadence['enhanced_audio'] and set(cadence['interval_histogram_fields'])=={'2'}
+  assert cadence['late_pictures']==0 and cadence['pictures']>=cadence['fields']//2-1
+  reports['frame-intervals-'+name+'-enhanced.json']=cadence
  for item in json.loads((ROOT/'src/asm/reference_import.json').read_text())['imported_controls']:
   assert hashlib.sha256((ROOT/item['reference']).read_bytes()).hexdigest()==item['reference_sha256']
  assert (args.source_tree/'default/OPWOLF.UZE').read_bytes()==uze,'Clean source build differs'
@@ -179,7 +200,9 @@ def main():
   'full_health_on_mission_start':True,'independent_aim_speeds':6,'default_aim_speed_unchanged':True,
   'gunsight_setup':'LOCAL 1P/LOCAL 2P/UZENET chooser; independent local pad/mouse setup before play or pairing; no timeout',
   'title_menu':'Clean chooser remains idle until confirmation; online game-over releases Room and returns local menus',
-  'audio':'NES-derived cues using Contra DDS synthesis','audio_cues':build['audio']['cue_count'],
+  'audio':build['audio']['synthesis'],'audio_cues':build['audio']['cue_count'],
+  'enhanced_local_combat_windows':19,'enhanced_visible_cadence_cases':4,
+  'coproc_bootstrap_baud':3579545,'coproc_pcm_baud':275350,'online_native_audio':True,
   'audio_muted_during_SD_presentation_loads':True,'quiet_frame_before_audio_resume':True,
   'checks':list(reports)}
  (release/'verification.json').write_text(json.dumps(summary,indent=2)+'\n')
@@ -207,7 +230,7 @@ def main():
 <p><a href="OPWOLF.UZE" download>Download OPWOLF.UZE</a> &middot; <a href="README.txt">Controls and release notes</a> &middot; <a href="source.tar.gz">Source and verification</a></p>
 <p>Copy only <code>OPWOLF.UZE</code> to the SD card root and keep its filename. All runtime assets are embedded. The 128 KiB SPI RAM expansion is required.</p>
 <p>30 fps is verified across the included AVR combat, endurance, ambush and mouse tests, with 60 Hz aiming, cursors and NES-derived audio through Contra&rsquo;s mixer. Select LOCAL 1P, LOCAL 2P or UZENET on the clean title, then set cursor speed for your local player(s). A/right mouse or Select adjusts; Start/fire confirms. Uzenet connects after local setup. LOCAL 1P stays single-player. Both players begin each mission at full life. Retry reloads normal sprite graphics while preserving original logical state. Controller settling uses required overlay clearing during latch-high; either port supports a joypad or mouse, including two mice. Physical Hyperkin and SPI receive/CS timing remain unqualified.</p>
-<p>v0.9.4 fixes uneven pictures during mouse/Uzenet play. All 48 release checks pass, including exact two-field pictures with mice in either or both ports during online play. Both online peers must update.</p>
+<p>v0.9.5 adds automatic enhanced sound for local play using the coprocessor APU, with 2x synthesis and filtering. It falls back to Contra&rsquo;s mixer when unavailable; Uzenet keeps native sound. Initialization uses a 3.58 Mbps write-only burst, with a scanline-safe rate for continuous PCM. All 56 release checks pass, including enhanced sound across every mission, scene transitions, mouse workloads and exact two-field pictures. Both online peers must update.</p>
 <p>Includes six missions, both surprise attacks, original continue limits, score/statistics, rescue endings, replay difficulty and online cancellation/rejoin. Online game-over closes the Room before returning to the local chooser. X refills life or bypasses presentation; Y advances stages for testing. All twelve original-quota AVR clears use explicit resource and absolute-aim fixtures; solo commits also match executed SMS instructions. These are assisted checks, not an unassisted playthrough.</p>
 <img src="presentation.png" alt="Original SMS intro, briefing, stage-clear portrait and ending running on the native port">
 <img src="gameplay.png" alt="Operation Wolf co-op gameplay with resource icons">

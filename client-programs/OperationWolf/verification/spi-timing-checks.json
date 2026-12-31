@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "uze_sha256": "a1f4e127aeb266fdca735d5c795c693fe162d6e227c7dc68e4d200e57705e5b2",
+  "uze_sha256": "102cbf0fcc38e68949d1e074d97cd14ee19e1eb782c9ff47a07f6f2c93542e8b",
   "cases": 97,
   "instruction_start_minimum_cycles": {
     "tx": 18,
@@ -22,9 +22,9 @@
   "polled_sd_write_minimum_cycles": 29,
   "stale_spif_handoff_checked": true,
   "interrupt_callback_instructions_without_spi": {
-    "field_tick": 939,
-    "WolfAudioTick": 46,
-    "hsync_pulse": 298
+    "field_tick": 1094,
+    "WolfAudioTick": 201,
+    "hsync_pulse": 507
   },
   "atomic_flow_guard_cases": 8192,
   "flow_entry_to_sreg_restore_max_cycles": 59,

@@ -83,7 +83,7 @@ def main():
         assert e.read('wolf_aim_speed')==17 and not e.read('wolf_net_state')
         a.screenshot(e.folder/'aim-settings.png')
         # Explicit online chooser -> local setup -> wait/error -> cancel.
-        from check import choose_mode,start_local
+        from check import choose_mode
         a.command('LOAD_ROM WAIT '+str(e.folder/'OPWOLF.UZE'));a.frames(500)
         press=choose_mode(e,2,physical=True);press(8);a.frames(90)
         card=lambda:a.memory('SRAM',e.sym['old_dirty'],1)[0]
@@ -92,7 +92,16 @@ def main():
         assert card()==34
         a.command('PACKET_INPUT 0 4 16');a.frames(90);a.command('PACKET_INPUT 0 OFF');a.frames(4)
         assert e.read('wolf_net_state')==0 and card()==0
-        start_local(e,2,True);assert card()==1 and e.read('wolf_players')==2
+        # Re-entering local mode probes the optional APU before loading the
+        # intro. Observe completion rather than assuming twelve fields is
+        # enough for probe timeout plus SD loading. Combat budgets are tested
+        # separately; the real button sequence and P2 ownership stay checked.
+        press=choose_mode(e,0,1,True);press(8)
+        for load_fields in range(120):
+            if card()==1 and e.read('video_ready'):break
+            a.frames(1)
+        else:raise AssertionError('Local intro did not finish loading after online cancel')
+        assert card()==1 and e.read('wolf_players')==2
         assert not e.read('video_misses')and not e.read('wolf_lost_inputs')and not e.read('wolf_error')
         report={'status':'passed','uze_sha256':hashlib.sha256((e.folder/'OPWOLF.UZE').read_bytes()).hexdigest(),
                 'scope':'Host gesture/scaling invariants and actual AVR physical controller routing; not hardware validation',
@@ -100,7 +109,8 @@ def main():
                 'independent_select_settings_and_hold_edges':True,'physical_speed_metadata_and_HUD':True,
                 'settings_retained_across_missions':True,'network_chord_separate_from_speed':True,
                 'select_with_fire_ignores_sprite_history_menu_alias':True,'sprite_history_alias_masks':[36,37,40],
-                'mode_online_setup_wait_error_cancel_and_local_solo':True}
+                'mode_online_setup_wait_error_cancel_and_local_solo':True,
+                'local_intro_load_completed':True,'local_intro_settle_fields':load_fields}
         (OUT/'controls-checks.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
     finally:e.close()
 

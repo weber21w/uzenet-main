@@ -8,6 +8,8 @@ import collections
 import concurrent.futures
 import hashlib
 import json
+import os
+from pathlib import Path
 import subprocess
 import sys
 import time
@@ -236,7 +238,9 @@ def run_window(emus, masks, fields, matched_steps, align_states):
 
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--fields',type=int,default=600)
-    parser.add_argument('--case',type=int,choices=(0,1,2));args=parser.parse_args()
+    parser.add_argument('--case',type=int,choices=(0,1,2))
+    parser.add_argument('--resume',action='store_true',help='Reuse complete cases only for the identical ROM, emulator and workload')
+    args=parser.parse_args()
     cases=(((1,2),(0,1)),((2,1),(1,0)),((3,3),(0,1)))
     reports=[];digest=hashlib.sha256((OUT/'OPWOLF.UZE').read_bytes()).hexdigest()
     summary=OUT/'network-mouse-checks.json'
@@ -246,12 +250,26 @@ def main():
     summary.write_text(json.dumps(report,indent=2)+'\n')
     indices=list(range(3)if args.case is None else [args.case])
     report['concurrent_cases']=1
+    report['reused_completed_cases']=[]
     def run_case(index):
         masks,ports=cases[index];name=f'network-mouse-{index}.json'
+        cached_path=OUT/name
+        if args.resume and cached_path.exists():
+            cached=json.loads(cached_path.read_text())
+            exe=Path(os.environ.get('CUZEBOX',str(ROOT/'build/emulator/cuzebox')))
+            workload=cached.get('physical_mouse_workload',{})
+            if (cached.get('status')=='passed'and cached.get('uze_sha256')==digest
+                and exe.exists()and cached.get('emulator_sha256')==hashlib.sha256(exe.read_bytes()).hexdigest()
+                and cached.get('controller_ports')==list(ports)
+                and workload.get('fields_per_console')==args.fields
+                and [w.get('mouse_ports')for w in workload.get('windows',[])]==list(masks)):
+                print('Reusing completed identical-ROM mouse/network case',index,flush=True)
+                report['reused_completed_cases'].append(index)
+                return cached
         command=[sys.executable,str(ROOT/'tools/check_network.py'),'--samples','64','--physical-fields',str(args.fields),
                  '--mouse-ports',*map(str,masks),'--local-ports',*map(str,ports),'--output',name]
         print('Running combined mouse/network case',index,masks,ports,flush=True)
-        (OUT/name).unlink(missing_ok=True)
+        cached_path.unlink(missing_ok=True)
         subprocess.run(command,cwd=ROOT,check=True)
         result=json.loads((OUT/name).read_text());assert result['uze_sha256']==digest and result['status']=='passed'
         return result

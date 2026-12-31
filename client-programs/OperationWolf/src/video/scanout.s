@@ -4,10 +4,10 @@
  */
 #include <avr/io.h>
 .section .data
-/* Reuse the palette-alignment gap for one HUD page. Initial zero bytes cost
- * 86 bytes of flash, saving an otherwise wasted SRAM alignment page. */
+/* Cache + HUD page occupy the zeroed palette-alignment gap. Neither needs
+ * an initialized flash copy; build.py checks that both fit completely. */
 .global wolf_hud0,wolf_hud1,wolf_hud_front
-wolf_hud0: .space 85
+.set wolf_hud0,wolf_palette-85
 wolf_hud_front: .byte 0
 .global wolf_graphics_started,wolf_menu_keys
 .set wolf_graphics_started,wolf_hud0+84

@@ -1,0 +1,20 @@
+{
+  "status": "passed",
+  "uze_sha256": "102cbf0fcc38e68949d1e074d97cd14ee19e1eb782c9ff47a07f6f2c93542e8b",
+  "scope": "Actual continue path followed by a frozen sprite pixel fixture, not an unassisted playthrough",
+  "cases": [
+    {
+      "stage": 0,
+      "normal_pixels_after_retry": true,
+      "source_flags_retained": true,
+      "atlas_exact": true
+    },
+    {
+      "stage": 1,
+      "normal_pixels_after_retry": true,
+      "source_flags_retained": true,
+      "atlas_exact": true
+    }
+  ],
+  "enhanced_audio": true
+}

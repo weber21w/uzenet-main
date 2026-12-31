@@ -18,7 +18,7 @@ def hot(r):
  v[10]=(255 if active&4 and r[8]&127 else 0)
  # Tri gate 255 is audible. 254 denotes a channel not claimed by this cue.
  if not(active&4):v[10]=254
- v[11]=r[12]&15 if active&(8|128)else 255;v[12]=NOISE[r[14]&15];v[13]=r[14]&128
+ v[11]=r[12]&15 if active&(8|128)else 255;v[12]=NOISE[r[14]&15];v[13]=r[14]&143
  v[14]=96+(r[17]>>1)if active&16 else 255
  v[15]=r[25]
  return bytes(v)

@@ -123,6 +123,7 @@ def main():
             time.sleep(.01)
         else:raise AssertionError(('No paired RUN grants',states))
         for e in emus:e.api.command('PAUSE')
+        assert all(e.read('wolf_coproc_mode')==4 for e in emus),'Uzenet must suspend enhanced audio'
         assert sorted(e.read('wolf_net_local') for e in emus)==[0,1]
         assert len(namespace_checked)==2,'Did not observe both connection namespaces'
         def card(e):return 0 if e.read('wolf_scene')else e.api.memory('SRAM',e.sym['old_dirty'],1)[0]
@@ -380,7 +381,22 @@ def main():
                 campaign_input(False);matched_steps(8)
                 seen.append([0 if e.read('wolf_scene')else e.api.memory('SRAM',e.sym['old_dirty'],1)[0]for e in emus])
                 print('Confirmed presentation',stage,seen[-1],flush=True)
-                campaign_input(True);matched_steps(8)
+                campaign_input(True)
+                # A confirmed Start can enter a blocking SD stage load.
+                # Keep both clocks running across it: stopping the faster
+                # peer at play_sample can exhaust the slower peer's grants
+                # before it can reach that debugger rendezvous. Rejoin can
+                # change their loader phases. This is an observer boundary,
+                # not a relaxation of state comparisons or picture budgets.
+                before=[e.read('wolf_net_frame',2)for e in emus]
+                for e in emus:e.api.command('RESUME')
+                deadline=time.monotonic()+60
+                while True:
+                    assert all(not e.read('wolf_net_error')and not e.read('uart_rx_faults')for e in emus),'Network error across presentation load'
+                    if all(((e.read('wolf_net_frame',2)-start)&65535)>=8 and e.read('video_ready')for e,start in zip(emus,before)):break
+                    assert time.monotonic()<deadline,'Both peers did not complete presentation loading'
+                    time.sleep(.005)
+                for e in emus:e.api.command('PAUSE')
                 if all(e.read('wolf_scene')and e.api.memory('SRAM',e.sym['wolf_game']+0x102,1)==bytes([stage])for e in emus):
                     campaign_input(False);matches=matched_steps(24,stage)
                     assert len(matches)>=8,('Too few matching states after presentation',stage)
@@ -492,6 +508,7 @@ def main():
         campaign_input(False);matched_steps(12);align_states()
         assert all(e.read('wolf_scene')for e in emus)
         terminal_chooser()
+        report['presentation_loads_advanced_with_both_peers_running']=True
         (OUT/args.output).write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
     except BaseException:
         for i,e in enumerate(emus):

@@ -483,6 +483,7 @@ WolfNetStop:
 .global	WolfNetStart
 	.type	WolfNetStart, @function
 WolfNetStart:
+	call WolfCoprocStop
 	push r28
 	push r29
 /* prologue: function */
@@ -1168,42 +1169,22 @@ wolf_net_error:
 	.size	wolf_net_state, 1
 wolf_net_state:
 	.zero	1
-	.section	.bss.connection,"aw",@nobits
-	.type	connection, @object
-	.size	connection, 1
-connection:
-	.zero	1
-	.section	.bss.requested,"aw",@nobits
-	.type	requested, @object
-	.size	requested, 2
-requested:
-	.zero	2
-	.section	.bss.since,"aw",@nobits
-	.type	since, @object
-	.size	since, 2
-since:
-	.zero	2
-	.section	.bss.request,"aw",@nobits
-	.type	request, @object
-	.size	request, 25
-request:
-	.zero	25
-	.section	.bss.pad,"aw",@nobits
-	.type	pad, @object
-	.size	pad, 3
-pad:
-	.zero	3
-.global	wolf_serial
-	.section	.bss.wolf_serial,"aw",@nobits
-	.type	wolf_serial, @object
-	.size	wolf_serial, 42
-wolf_serial:
-	.zero	42
-	.section	.bss.um_session_reusable,"aw",@nobits
-	.type	um_session_reusable, @object
-	.size	um_session_reusable, 1
-um_session_reusable:
-	.zero	1
+/* Mutually exclusive offline audio packet workspace / online transport.
+ * Keep all 76 bytes contiguous; enhanced audio is stopped before network entry. */
+.global wolf_cp_packet
+.section .bss.wolf_net_work,"aw",@nobits
+wolf_cp_packet:
+.global wolf_cp_tx_at,wolf_cp_skip
+.set wolf_cp_tx_at,wolf_cp_packet+74
+.set wolf_cp_skip,wolf_cp_packet+75
+connection: .space 1
+requested: .space 2
+since: .space 2
+request: .space 25
+pad: .space 3
+.global wolf_serial
+wolf_serial: .space 42
+um_session_reusable: .space 1
 	.ident	"GCC: (GNU) 5.4.0"
 .global __do_copy_data
 .global __do_clear_bss

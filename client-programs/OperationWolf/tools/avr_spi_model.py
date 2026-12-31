@@ -28,6 +28,7 @@ class AVR:
         self.r=[0]*32; self.mem=bytearray(65536); self.flash=bytearray(65536)
         self.pc=0; self.cycles=0; self.c=0; self.z=0; self.n=0; self.v=0; self.t=0
         self.stack=[]; self.calls=[]; self.outputs=[]; self.syncs=[]; self.sync_rises=[]; self.cli_times=[]
+    def io_read(self,port): return self.mem[port+32]
     def word(self,r): return self.r[r] | self.r[r+1]<<8
     def setword(self,r,v): self.r[r]=v&255; self.r[r+1]=(v>>8)&255
     def run(self,start,stop):

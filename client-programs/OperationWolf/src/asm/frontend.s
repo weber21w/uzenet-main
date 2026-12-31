@@ -1,3 +1,4 @@
+#include "wolf_build.inc"
 /* Initial assembly control-code import from src/main.c.
  * Kept as assembly in the cartridge; C remains the host behavior reference.
  * tools/import_reference_asm.py is a manual development utility, not a build step. */
@@ -27,49 +28,26 @@ clock_fields:
 	.section	.text.overlay_palette,"ax",@progbits
 	.type	overlay_palette, @function
 overlay_palette:
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 0 */
-.L__stack_usage = 0
-	ldi r30,lo8(wolf_palette+16)
-	ldi r31,hi8(wolf_palette+16)
-	ldi r24,lo8(16)
-	ldi r25,0
-.L7:
-	movw r18,r24
-	andi r18,192
-	clr r19
-	or r18,r19
-	brne .L8
-	movw r18,r24
-	andi r18,48
-	clr r19
-	or r18,r19
-	brne .L9
-	movw r18,r24
-	andi r18,15
-	clr r19
-	rjmp .L6
-.L8:
-	ldi r18,lo8(2)
-	ldi r19,0
-	rjmp .L6
-.L9:
-	ldi r18,lo8(1)
-	ldi r19,0
-.L6:
-	movw r26,r18
-	subi r26,lo8(-(wolf_palette))
-	sbci r27,hi8(-(wolf_palette))
-	ld r18,X
-	st Z+,r18
-	adiw r24,1
-	cp r24,__zero_reg__
-	ldi r18,1
-	cpc r25,r18
-	brne .L7
-/* epilogue start */
-	ret
+ ldi r30,16
+ ldi r31,hi8(wolf_palette)
+ ldi r27,hi8(wolf_palette)
+1:mov r24,r30
+ andi r24,192
+ breq 2f
+ lds r24,wolf_palette+2
+ rjmp 4f
+2:mov r24,r30
+ andi r24,48
+ breq 3f
+ lds r24,wolf_palette+1
+ rjmp 4f
+3:mov r26,r30
+ andi r26,15
+ ld r24,X
+4:st Z+,r24
+ tst r30
+ brne 1b
+ ret
 	.size	overlay_palette, .-overlay_palette
 	.section	.text.bus_wait,"ax",@progbits
 	.type	bus_wait, @function
@@ -148,97 +126,102 @@ score_bonus:
 	.section	.text.counter_value,"ax",@progbits
 	.type	counter_value, @function
 counter_value:
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 0 */
-.L__stack_usage = 0
-	movw r20,r24
-	subi r20,lo8(-(wolf_game))
-	sbci r21,hi8(-(wolf_game))
-	movw r30,r20
-	subi r31,-64
-	ld r19,Z
-	mov r25,r19
-	swap r25
-	andi r25,lo8(15)
-	adiw r30,1
-	ld r18,Z
-	andi r19,lo8(15)
-	ldi r22,lo8(10)
-	ldi r20,lo8(10)
-	mul r25,r20
-	movw r24,r0
-	clr __zero_reg__
-	add r24,r19
-	adc r25,__zero_reg__
-	mul r22,r24
-	movw r20,r0
-	mul r22,r25
-	add r21,r0
-	clr __zero_reg__
-	mov r24,r18
-	swap r24
-	andi r24,lo8(15)
-	add r20,r24
-	adc r21,__zero_reg__
-	mul r22,r20
-	movw r24,r0
-	mul r22,r21
-	add r25,r0
-	clr __zero_reg__
-	andi r18,lo8(15)
-	add r24,r18
-	adc r25,__zero_reg__
-	ret
+ movw r30,r24
+ subi r30,lo8(-(wolf_game+0x4000))
+ sbci r31,hi8(-(wolf_game+0x4000))
+ ld r19,Z+
+ ld r18,Z
+ ldi r22,10
+ mov r24,r19
+ swap r24
+ andi r24,15
+ mul r24,r22
+ andi r19,15
+ add r0,r19
+ mov r24,r0
+ mul r24,r22
+ movw r24,r0
+ mov r19,r18
+ swap r19
+ andi r19,15
+ clr r1
+ add r24,r19
+ adc r25,r1
+ mul r24,r22
+ movw r20,r0
+ mul r25,r22
+ add r21,r0
+ movw r24,r20
+ clr r1
+ andi r18,15
+ add r24,r18
+ adc r25,r1
+ ret
 	.size	counter_value, .-counter_value
+/* floor(100*hits/shots) modulo 100, exactly as the original HUD;
+ * hits is u16 r24:r25, nonzero shots is r10:r11. */
+.section .text.accuracy_percent,"ax",@progbits
+accuracy_percent:
+ ldi r18,100
+ mul r24,r18
+ movw r22,r0
+ mul r25,r18
+ mov r24,r1
+ clr r1
+ add r23,r0
+ adc r24,r1
+ clr r20
+ clr r21
+ clr r25
+ ldi r18,24
+1:lsl r25
+ lsl r22
+ rol r23
+ rol r24
+ rol r20
+ rol r21
+ brcs .Laccuracy_sub
+ cp r20,r10
+ cpc r21,r11
+ brlo 2f
+.Laccuracy_sub:
+ sub r20,r10
+ sbc r21,r11
+ inc r25
+2:cpi r25,100
+ brlo 3f
+ subi r25,100
+3:dec r18
+ brne 1b
+ mov r24,r25
+ clr r25
+ ret
 	.section	.text.hud_text,"ax",@progbits
 	.type	hud_text, @function
 hud_text:
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 0 */
-.L__stack_usage = 0
-	movw r18,r24
-.L30:
-	movw r30,r20
-/* #APP */
- ;  424 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/main.c" 1
-	lpm r25, Z
-	
- ;  0 "" 2
-/* #NOAPP */
-	tst r25
-	breq .L29
-	cpi r22,lo8(84)
-	brsh .L29
-	ldi r24,lo8(1)
-	add r24,r22
-	movw r30,r18
-	add r30,r22
-	adc r31,__zero_reg__
-	ldi r22,lo8(-48)
-	add r22,r25
-	cpi r22,lo8(10)
-	brsh .L31
-	subi r25,lo8(-(-47))
-	rjmp .L32
-.L31:
-	ldi r22,lo8(-65)
-	add r22,r25
-	cpi r22,lo8(26)
-	brsh .L35
-	subi r25,lo8(-(-54))
-	rjmp .L32
-.L35:
-	ldi r25,0
-.L32:
-	st Z,r25
-	subi r20,-1
-	sbci r21,-1
-	mov r22,r24
-	rjmp .L30
-.L29:
-	ret
+ movw r26,r24
+ add r26,r22
+ adc r27,r1
+ movw r30,r20
+1:cpi r22,84
+ brsh 5f
+ lpm r24,Z+
+ tst r24
+ breq 5f
+ subi r24,48
+ cpi r24,10
+ brlo 3f
+ subi r24,17
+ cpi r24,26
+ brsh 4f
+ subi r24,246
+3:inc r24
+ rjmp 6f
+4:clr r24
+6:st X+,r24
+ inc r22
+ rjmp 1b
+5:ret
 	.size	hud_text, .-hud_text
 	.section	.text.hud_bcd,"ax",@progbits
 	.type	hud_bcd, @function
@@ -803,7 +786,7 @@ net_poll:
 	clr __zero_reg__
 	call WolfNetPoll
 .L94:
-	ret
+	jmp WolfCoprocService
 	.size	net_poll, .-net_poll
 	.section	.text.load_picture,"ax",@progbits
 	.type	load_picture, @function
@@ -912,10 +895,10 @@ load_audio:
 .L__stack_usage = 3
 	sts wolf_audio_ready,__zero_reg__
 	sts wolf_audio_loaded,__zero_reg__
-	ldi r22,0
-	ldi r23,lo8(-74)
-	ldi r24,lo8(10)
-	ldi r25,0
+	ldi r22,lo8(WOLF_AUDIO_OFFSET)
+	ldi r23,hi8(WOLF_AUDIO_OFFSET)
+	ldi r24,hh8(WOLF_AUDIO_OFFSET)
+	ldi r25,hhi8(WOLF_AUDIO_OFFSET)
 	call pf_lseek
 	or r24,r25
 	brne .L110
@@ -938,8 +921,8 @@ load_audio:
 	call net_poll
 	subi r16,-64
 	sbci r17,-1
-	cp r16,__zero_reg__
-	ldi r24,-40
+	cpi r16,lo8(WOLF_AUDIO_END)
+	ldi r24,hi8(WOLF_AUDIO_END)
 	cpc r17,r24
 	brne .L109
 	call WolfAudioPrime
@@ -987,6 +970,11 @@ show_card:
 .L114:
 	sts video_ready,__zero_reg__
 	sts wolf_audio_loaded,__zero_reg__
+	ldi r24,1
+	cp r15,r24
+	brne 1f
+	call WolfCoprocInit
+1:
 	sts wolf_scene,__zero_reg__
 	ldi r24,lo8(-8)
 	add r24,r15
@@ -1174,22 +1162,7 @@ show_card:
 	ldi r24,lo8(-124)
 	ldi r25,lo8(-63)
 	call counter_value
-	movw r18,r24
-	ldi r26,lo8(100)
-	ldi r27,0
-	call __umulhisi3
-	movw r18,r10
-	ldi r20,0
-	ldi r21,0
-	call __udivmodsi4
-	movw r24,r20
-	movw r22,r18
-	ldi r18,lo8(100)
-	ldi r19,0
-	ldi r20,0
-	ldi r21,0
-	call __udivmodsi4
-	mov r24,r22
+	call accuracy_percent
 	rjmp .L132
 .L147:
 	ldi r24,0
@@ -1229,22 +1202,7 @@ show_card:
 	ldi r24,lo8(-118)
 	ldi r25,lo8(-63)
 	call counter_value
-	movw r18,r24
-	ldi r26,lo8(100)
-	ldi r27,0
-	call __umulhisi3
-	movw r18,r10
-	ldi r20,0
-	ldi r21,0
-	call __udivmodsi4
-	movw r24,r20
-	movw r22,r18
-	ldi r18,lo8(100)
-	ldi r19,0
-	ldi r20,0
-	ldi r21,0
-	call __udivmodsi4
-	mov r24,r22
+	call accuracy_percent
 	rjmp .L133
 .L148:
 	ldi r24,0
@@ -1976,9 +1934,12 @@ debug_action:
 	lds r24,wolf_game+258
 	ldi r25,0
 	adiw r24,1
-	ldi r22,lo8(6)
-	ldi r23,0
-	call __divmodhi4
+1:cpi r24,6
+ cpc r25,r1
+ brlo 2f
+ sbiw r24,6
+ rjmp 1b
+2:
 	mov r22,r24
 	rjmp .L253
 .L236:
@@ -4169,10 +4130,10 @@ main:
 	lds r25,filesystem+26+1
 	lds r26,filesystem+26+2
 	lds r27,filesystem+26+3
-	cp r24,__zero_reg__
-	sbci r25,-18
-	sbci r26,10
-	cpc r27,__zero_reg__
+	subi r24,lo8(WOLF_UZE_BYTES)
+	sbci r25,hi8(WOLF_UZE_BYTES)
+	sbci r26,hh8(WOLF_UZE_BYTES)
+	sbci r27,hhi8(WOLF_UZE_BYTES)
 	brne .L676
 	ldi r22,0
 	ldi r23,0
@@ -4183,6 +4144,7 @@ main:
 	call load_audio
 	cpse r24,__zero_reg__
 	rjmp .L659
+	call WolfCoprocInit
 	ldi r24,lo8(33)
 	call WolfAudioMusic
 	sts video_bank,__zero_reg__

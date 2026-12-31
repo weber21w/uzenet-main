@@ -44,9 +44,11 @@ def main():
         'check_mode_menu', 'check_retry_graphics', 'check_controller_timing',
         'check_transition_audio', 'check_graphics', 'check_spi_timing',
         'check_vertical_uart', 'check_network_lifecycle', 'check_storage',
+        'check_coproc_audio',
     ]
     lanes = {
-        'functional': [(name, []) for name in functional],
+        'functional': [(name, []) for name in functional]+[
+            ('check_transition_audio',['--enhanced']),('check_retry_graphics',['--enhanced'])],
         'timing': [
             ('check_performance', []), ('check_campaign_performance', []),
             ('check_endurance', ['--jobs', '2']), ('check_mouse_performance', []),
@@ -55,8 +57,13 @@ def main():
             ('check_frame_intervals', ['--fields', '1200', '--mouse-ports', '2']),
             ('check_frame_intervals', ['--fields', '1200', '--ambush', '0']),
             ('check_frame_intervals', ['--fields', '1200', '--ambush', '1', '--mouse-ports', '2']),
+            ('check_coproc_performance', []),
+            ('check_frame_intervals', ['--fields', '1200', '--enhanced']),
+            ('check_frame_intervals', ['--fields', '1200', '--mouse-ports', '2', '--enhanced']),
+            ('check_frame_intervals', ['--fields', '1200', '--mouse-ports', '3', '--enhanced']),
+            ('check_frame_intervals', ['--fields', '1200', '--ambush', '1', '--mouse-ports', '2', '--enhanced']),
         ],
-        'network': [('check_network', ['--samples', '512']), ('check_network_mouse', [])],
+        'network': [('check_network', ['--samples', '512']), ('check_network_mouse', ['--resume'])],
         'quota-clears': [('check_campaign_clear_avr', ['--jobs', '6'])],
     }
     report = {'status': 'running', 'uze_sha256': digest, 'checks': []}

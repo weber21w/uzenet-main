@@ -40,6 +40,8 @@ WolfAudioPrime:
  brne 1b
  ldi r24,96
  sts wolf_audio_frame+14,r24
+ rcall WolfCoprocFlush
+ rcall WolfCoprocFrame
  ldi r24,1
  sts wolf_audio_ready,r24
  sts wolf_audio_loaded,r24
@@ -87,13 +89,14 @@ WolfAudioTick:
  tst r24
  breq .Lmute
  lds r24,wolf_audio_ready
- tst r24
- brne .Ltick_copy
- lds r24,wolf_audio_underruns
+ cpi r24,1
+ breq .Ltick_copy
+1:lds r24,wolf_audio_underruns
  inc r24
  sts wolf_audio_underruns,r24
  ret
 .Lmute:
+ cbi _SFR_IO_ADDR(GPIOR0),1
  sts wolf_audio_hot+2,r1
  sts wolf_audio_hot+6,r1
  sts wolf_audio_hot+10,r1
@@ -119,6 +122,11 @@ WolfAudioTick:
  sts ApuPulse1PhaseLo+(\bit*2)+1,r1
 2:
  .endr
+ /* Register conversion uses SRAM/ROM only. Publish here, after the prior
+  * transmission has finished, rather than waiting in foreground game work.
+  * Nested HSYNC continues to run; no SPI access occurs in this callback. */
+ rcall WolfCoprocFrame
+ rcall WolfCoprocTick
  sts wolf_audio_ready,r1
  lds r24,wolf_audio_frames
  lds r25,wolf_audio_frames+1

@@ -1,0 +1,39 @@
+{
+  "status": "passed",
+  "uze_sha256": "102cbf0fcc38e68949d1e074d97cd14ee19e1eb782c9ff47a07f6f2c93542e8b",
+  "scope": "Actual chooser/setup/intro SD transitions with a deliberately stale audio fixture",
+  "checks": [
+    {
+      "card": 36,
+      "load_consumer_muted": true,
+      "muted_fields_observed": 1,
+      "quiet_frame_before_resume": true,
+      "audio_underruns": 0
+    },
+    {
+      "card": 0,
+      "load_consumer_muted": true,
+      "muted_fields_observed": 1,
+      "quiet_frame_before_resume": true,
+      "audio_underruns": 0
+    },
+    {
+      "card": 36,
+      "load_consumer_muted": true,
+      "muted_fields_observed": 1,
+      "quiet_frame_before_resume": true,
+      "audio_underruns": 0
+    },
+    {
+      "card": 1,
+      "load_consumer_muted": true,
+      "muted_fields_observed": 1,
+      "quiet_frame_before_resume": true,
+      "audio_underruns": 0
+    }
+  ],
+  "cold_title_underruns": 0,
+  "no_SPI_reads_added_to_interrupts": true,
+  "silence_uses_neutral_direct_DAC": 96,
+  "enhanced_audio": true
+}

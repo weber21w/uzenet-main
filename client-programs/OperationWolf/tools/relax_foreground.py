@@ -5,7 +5,7 @@ the final linked distances are checked again before packaging.
 """
 import re
 
-MODULES={'frontend','world','aim','network'}
+MODULES={'frontend','world','aim','network','game_avr'}
 
 class ForegroundRelaxation:
     def __init__(self,directory):
@@ -31,7 +31,7 @@ class ForegroundRelaxation:
         changed=[]
         for path,(_,sites)in self.modules.items():
             new={site for site,(_,op,target)in sites.items()if site not in self.short and
-                 site in symbols and target in symbols and abs(symbols[target]-symbols[site]-2)<3800}
+                 site in symbols and target in symbols and abs(symbols[target]-symbols[site]-2)<4090}
             if new:self.short.update(new);self.write(path);changed.append(path)
         return changed
     def verify(self,symbols):

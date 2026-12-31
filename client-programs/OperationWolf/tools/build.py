@@ -73,11 +73,12 @@ def main():
     assert intro<=0xa000 and cards*7680+((intro+63)//64)*64<=len(scenes),'Intro must fit below SPI audio'
     (OUT/'assets.h').write_text(header+f'#define OW_PRESENT_OFFSET {base}UL\n#define OW_PRESENT_CARDS {cards}\n#define OW_INTRO_BYTES {intro}\n')
     with (OUT/'audio_assets.h').open('a') as f:f.write(f'#define OW_AUDIO_OFFSET {base+len(scenes)}UL\n')
+    (OUT/'wolf_build.inc').write_text(f'#define WOLF_AUDIO_OFFSET {61952+base+len(scenes)}\n#define WOLF_AUDIO_END {40960+audio["payload_bytes"]}\n#define WOLF_UZE_BYTES {61952+len(payload)}\n')
     assembly=sorted((ROOT/'src/asm').glob('*.s'))
     compatible=['src/game.h','src/input.h','src/net/network.h',
                 'build/port/game_initial.h','build/port/game_stages.h','build/port/WOLF.DAT','build/port/game_native.inc','build/port/game_rom.inc',
-                'build/port/game_avr.s','build/port/game_avr_data.s','build/port/hud_data.s','src/video/scanout.s','src/video/hud_scanout.s','src/video/videoMode.def.h']
-    compatible += ['src/video/sync_uart.s','src/video/uartFast.s','build/port/audio_data.s']+[str(p.relative_to(ROOT)) for p in assembly]
+                'build/port/game_avr.s','build/port/game_avr_data.s','build/port/wolf_build.inc','build/port/hud_data.s','src/video/scanout.s','src/video/hud_scanout.s','src/video/videoMode.def.h']
+    compatible += ['src/video/sync_uart.s','src/video/uartFast.s','src/video/coproc_mixer.inc','build/port/audio_data.s']+[str(p.relative_to(ROOT)) for p in assembly]
     imported=json.loads((ROOT/'src/asm/reference_import.json').read_text())
     assert imported['api_sha256']==hashlib.sha256((OUT/'game_api.inc').read_bytes()).hexdigest(),'Update assembly world entry indices after changing the core API'
     compatibility=hashlib.sha256(b''.join((ROOT/name).read_bytes() for name in compatible)).digest()[:4]
@@ -137,6 +138,11 @@ def main():
         changed=relaxation.update(symbols)if attempt<4 else []
         if not changed:break
         for path in changed:run(foreground[path])
+    assert symbols['__bss_start']+128<=symbols['wolf_hud0'], 'Cache must precede HUD in the zeroed gap'
+    assert symbols['wolf_hud0']+85<=symbols['wolf_palette'], 'Cache and HUD must fit palette alignment gap'
+    assert symbols['uart_rx_buf']%256==0, 'PCM ring addressing requires its aligned page'
+    assert symbols['um_session_reusable']-symbols['wolf_cp_packet']==75, 'Offline packet must overlap only inactive online workspace'
+    assert audio['payload_bytes']<=16384, 'Audio must fit its SPI bank-one reserve'
     print('Foreground short calls',len(relaxation.short))
     (OUT/'OPWOLF.sym').write_text(run(['avr-nm','-n',elf]))
     for fmt,suffix in [('ihex','hex'),('binary','bin')]:run(['avr-objcopy','-O',fmt,'-R','.eeprom',elf,OUT/f'OPWOLF.{suffix}'])
@@ -172,7 +178,9 @@ def main():
             'runtime_language':'AVR assembly',
             'game_assembly_modules':[str(s.relative_to(ROOT)) for s in sources if s.suffix.lower()=='.s' and s.is_relative_to(ROOT)],
             'external_c_dependencies':[str(s) for s in sources if s.suffix=='.c'],
-            'audio':{'source':'Supplied NES ROM sound driver','embedded_spi_bytes':audio['payload_bytes'],'cue_count':len(audio['cues']),'sequencer_hz':60,'synthesis':'Contra four-voice DDS mixer plus direct DAC bias'},
+            'audio':{'source':'Supplied NES ROM sound driver','embedded_spi_bytes':audio['payload_bytes'],'cue_count':len(audio['cues']),'sequencer_hz':60,
+                     'synthesis':'Local: optional 2x ESP APU with filtering; automatic Contra DDS fallback. Uzenet: Contra DDS plus direct DAC bias.',
+                     'coproc_bootstrap_baud':3579545,'coproc_pcm_baud':275350,'online_enhanced_audio':False},
             'presentation':presentation,'graphics_import':graphics_record,
             'status':'Assembly six-mission campaign with SMS presentation and NES-derived audio; see matching timing reports'}
     (OUT/'build.json').write_text(json.dumps(record,indent=2)+'\n');print(json.dumps(record,indent=2))

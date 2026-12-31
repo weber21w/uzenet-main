@@ -56,6 +56,30 @@ row selection preserves eight-sprite SAT priority and complete footprints,
 saving composition work and 306 flash bytes across both sorting paths. Physical Hyperkin and SPI RX/CS
 electrical timing remain unqualified.
 
+v0.9.5 adds automatic enhanced audio for local play when the Uzenet module
+reports a compatible coprocessor APU. The same supplied NES cues drive four
+voices with 2x synthesis and filtering. Missing, unsupported or stalled modules
+fall back to Contra's DDS mixer; Uzenet always uses that native mixer and owns
+the UART exclusively. No extra files or hardware are required for fallback.
+
+Initialization verifies the full CRC-protected capability reply at 9600 baud,
+after releasing PA7, holding UART BREAK for 3 ms and allowing 6 ms recovery,
+then uses a write-only 3,579,545-bps UART burst (U2X0=1, UBRR0=0) to configure
+the APU and request the streaming rate. Both baud changes allow the measured
+15 ms ESP-12F switch latency. Continuous PCM uses 275,350 bps, at most two bytes
+per scanline. A continuous 3.58-Mbps reply would exceed that receiver; it needs
+a separately timed, PA7-gated burst receiver before it can be used for PCM.
+The register packet is prepared at the 60 Hz publication callback using only
+SRAM/ROM, without waiting in foreground game work or reading SPI in interrupts.
+The dormant network workspace and UART RX ring are reused only while offline.
+
+The initialized HUD page now shares the zeroed palette-alignment gap with the
+sprite cache, saving 85 flash bytes without added runtime work. Repeated native
+game instruction sequences share straight-line helpers; linked regression and
+combat-budget checks cover the extra call cost. Program size and SRAM are
+recorded in build/port/build.json. C files retain the original native reference;
+the optional backend and cartridge control paths are maintained in assembly.
+
 The release targets a fixed 30 pictures per second, with aiming and cursors
 at 60 Hz. Hash-matched reports in verification/ record the release's measured
 AVR-emulator budgets; build/port contains fresh local runs. Publication is
@@ -175,7 +199,7 @@ without increasing static SRAM. Presentation reuses the idle composition cache.
 Mission scripts and sprite descriptors remain in AVR flash for fast reads.
 Three active sprite forms occupy unused SPI row holes beside the HUD/borders.
 This holds the full campaign without putting six atlases in AVR flash. Program size, SRAM use and the embedded payload size are recorded in
-build/port/build.json. Audio occupies bank-one rows 80..107, loaded before play.
+build/port/build.json. Audio occupies bank-one rows 80..108, loaded before play.
 
 Controls
 --------
@@ -387,6 +411,13 @@ The release runner executes the complete functional, timing, two-peer and
 original-quota clear suites against one immutable build, with separate logs
 under build/release-checks/<build>/. The staging gate independently validates
 the required hash-matched reports and clean source rebuild. Individual checks:
+
+    python3 tools/check_coproc_audio.py
+    python3 tools/check_coproc_performance.py
+    python3 tools/check_frame_intervals.py --fields 1200 --mouse-ports 2 --enhanced
+
+Enhanced checks require the current CUzeBoxEX coprocessor timing model (including
+ESP-12F baud settling and APU synthesis cost). Set CUZEBOX to that executable.
 
     python3 tools/check_input.py
     python3 tools/check_assembly_input.py
