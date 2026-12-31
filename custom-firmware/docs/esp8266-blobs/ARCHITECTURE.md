@@ -12,7 +12,7 @@ Master reference for all **8 closed-source archives** (**65 linked objects**, **
 | [`librtc.a`](librtc.md) | 1 | 6 | 0 | 429 | 0 | 0 | 0 | `inline_literals` | Fully documented inline |
 | [`libcore.a`](libcore.md) | 7 | 45 | 208 | 3,728 | 228 | 0 | 12 | `inline_literals` | Fully documented inline |
 | [`libespnow.a`](libespnow.md) | 2 | 33 | 0 | 4,988 | 505 | 4 | 0 | `inline_literals` | Mapped + IRQ audited |
-| [`libpp.a`](libpp.md) | 8 | 200 | 0 | 43,041 | 2,974 | 387 | 3,073 | `inline_literals` | Mapped + IRQ/timer audited |
+| [`libpp.a`](libpp.md) | 8 | 200 | 0 | 43,041 | 2,974 | 387 | 3,073 | `inline_literals` | Every function read; behaviour documented |
 | [`libphy.a`](libphy.md) | 10 | 271 | 0 | 54,415 | 2,296 | 47 | 57 | `inline_literals` | Mapped + delay/vtable audited |
 | [`libnet80211.a`](libnet80211.md) | 25 | 395 | 46 | 73,223 | 4,754 | 142 | 1,374 | `inline_literals` | Mapped + API/state audited |
 | [`libesp8266_at_core.a`](libesp8266_at_core.md) | 10 | 161 | 190 | 78,241 | 7,908 | 81 | 3,075 | `separate_literals` | Mapped + overlay hooks |
@@ -59,6 +59,7 @@ Any code that masks Xtensa interrupts via `vPortETSIntrLock()`, `rsil aX, 3`, or
 | `libphy/phy_chip_v6.S` | `phy_wakeup_rf` | **1** | 0 | RF wakeup sequence. |
 | `libcore/ets_timer.S` | `ets_timer_setfn`, `disarm`, `arm_ms_us` | 0 | **3** | Walks singly-linked `s_timer_list` under `rsil 3`. |
 | `libcore/user_interface.S` | `esp_set_cpu_freq` | 0 | **1** | Short refcounted 80↔160 MHz toggle under `rsil 3`. |
+| `libcore/user_interface.S` | `esp_restart`, `system_deep_sleep_instant` | **1 each** | 0 | Only when restarting or entering deep sleep. |
 | `libespnow/espnow.S` | All 17 public `esp_now_*` functions | 0 | **17** | Wraps peer-table & TX operations under `rsil 3`. |
 | `libnet80211/ieee80211_api.S` | `esp_wifi_*` / `wifi_*` APIs | **1** | **34** | Short state/config guards; `esp_wifi_stop()` runs `esp_now_deinit`, `wifi_station_stop`, `wifi_softap_stop` under `rsil 3`. |
 

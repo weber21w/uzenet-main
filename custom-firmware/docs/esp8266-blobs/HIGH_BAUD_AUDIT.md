@@ -45,12 +45,12 @@ Verified directly against the linked `esp-at.elf` and `esp-idf/components/esp826
 - **Why it hits UART0**: Runs at **NMI priority** (`NMIIrqIsOn++`). UART0 IRQ 5 is completely blocked until `wDev_ProcessFiq` returns!
 - **What happens inside NMI**:
   - Multi-packet hardware RX loops (`L1873..2290`, `L2302..3083`, `L1959..3142`) drain queued RX descriptors in a single NMI entry.
-  - Calls **`heap_caps_get_dram_free_size()`**, **`_heap_caps_malloc()`**, **`memcpy()`** (copying full 802.11 frames!), **`esf_rx_buf_alloc()`**, **`lmacRxDone()`**, **`lmacProcessTxSuccess()`** (which calls `rcUpdateTxDone` / `rcGetSched` / `lmacTxFrame`!), **`pp_post()`**, and **`_heap_caps_free()`** — all in IRAM (`11,843 B` of blob code sits in IRAM specifically to support this NMI!).
+  - Calls **`heap_caps_get_dram_free_size()`**, **`_heap_caps_malloc()`**, **`memcpy()`** (copying full 802.11 frames!), **`esf_rx_buf_alloc()`**, **`lmacRxDone()`**, **`lmacProcessTxSuccess()`** (which calls `rcUpdateTxDone`, then `ppProcessTxQ` → `lmacTxFrame` to start the next frame!), **`pp_post()`**, and **`_heap_caps_free()`** — all in IRAM (`11,843 B` of blob code sits in IRAM specifically to support this NMI!).
 - **Note on `0x60000000` at L1363/L2652**: Verified to be the arithmetic constant `-0xA0000000` (`add.n a12, a12, a2` testing `(a7 & 0xA0000000) == 0xA0000000`), **not** a `UART0_FIFO` access.
 
 ### Stall #2 — Silent Temperature-Triggered Periodic Calibration Even in `WIFI_PS_NONE`!
 - **Call chain**:
-  1. `src/libpp/pp.S` (`ppTask` Event 4 TX-done, `L2378–2395`): Every N TX frames (counter `.L_s115_0`), calls **`tx_pwctrl_background(rate, 0)`**.
+  1. `src/libpp/pp.S` (`ppTask` Event 4 TX-done, `L2378–2395`): After 5 accumulated **retries** (1 in soft-AP mode; counter `.L_s115_0`; frames sent first time do not count), calls **`tx_pwctrl_background(rate, 0)`**.
   2. `src/libphy/phy_chip_v6_cal.S` (`tx_pwctrl_background`, `L2128–2198`): Runs `get_phy_target_power()`, `tx_pwctrl_cal()` (`844 B`), `tx_pwctrl_bg_init()`, then calls `g_phyFuns[0]` = `rom_abs_temp(chip6_sleep_params[94])`. **When temperature drift `>= 8`**, calls **`periodic_cal_top(0)`**!
   - `src/libphy/phy_chip_v6.S` (`periodic_cal_top`, `L4036–4076`): Alternates on `periodic_cal_flag` (runs every 2nd trigger), then calls:
      - `pm_set_sleep_mode(4)`
@@ -68,7 +68,7 @@ Verified directly against the linked `esp-at.elf` and `esp-idf/components/esp826
 - **Behavior**: Fires every **100 ms** via `ets_timer` → `ppTask` event `16`:
   1. Calls **`__wifi_task_suspend_all()`** (`vTaskSuspendAll()`) — **freezes `at_uart_task` and all other FreeRTOS tasks**!
   2. Runs `noise_check_loop(1, 1)` (calls `ram_start_noisefloor` / `ram_get_noisefloor` / `ram_set_noise_floor`), `RxNodeNum()` (takes `vPortETSIntrLock`), `TxNodeNum()`, `read_hw_noisefloor()`.
-  3. Every **2,000 ms** (`0x7D0 / 100 = 20` ticks): calls **`lmac_check_ac()`** while all other tasks are STILL suspended!
+  3. Every **2,100 ms** (when the tick count passes `0x7D0 / 100 = 20`): calls **`lmac_check_ac()`** while all other tasks are STILL suspended!
   4. Re-arms `os_timer_arm(..., 100 ms)` (`rsil 3`) and calls `__wifi_task_resume_all()`.
 
 ### Stall #4 — `lmac_check_ac` TX Stall Recovery (Nested Lockout + RF Wakeup + 34 µs Delay)
