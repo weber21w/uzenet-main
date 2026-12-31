@@ -1,5 +1,6 @@
 #include "un_endpoint.h"
 #include "un_snapshot.h"
+#include "uv3_packet.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -30,13 +31,21 @@ static void upload(unsigned who,unsigned car,unsigned tick,uint32_t now){
     ue_command(e+who,g+who,c+who,v,sizeof v,now);
     assert(e[who].reply[1]==UE_OK);
 }
-static int deliver(unsigned source,unsigned target,uint8_t *p,uint32_t now,int direct){
-    if(direct){uint8_t from[6];address(source,from);return ud_receive(c+target,p,UR_SIZE(p),from,now);}
-    uint8_t out[UR_PACKET_MAX];UrReplay check={0};
-    assert(ur_open(p,UR_SIZE(p),c[source].key,6,c[source].match,&check));
-    assert(ur_seal(out,c[target].key,7,c[target].match,target,UR_OOB_FROM,
-        ++relay_seq[target],ur_get32(p+18),(source<<4)|c[source].history.local,p[23],p+24));
-    return uc_receive(c+target,out,UR_SIZE(out),now);
+/* Decode what `source` sent, with the key of the route it used. */
+static UrV3Decoded sent_oob(unsigned source,unsigned target,const uint8_t *p,int n){
+    UrClient *s=c+source;int direct=p[0]&UV3_FLAG_DIRECT;
+    UrV3Decoded d=uv3_read(p,n,direct?s->peers[target].key:s->key,s->match,s->history.width);
+    assert(UR_IS_OOB(d.type) && d.peer==source);return d;
+}
+static int deliver(unsigned source,unsigned target,uint8_t *p,int n,uint32_t now,int direct){
+    assert(!direct==!(p[0]&UV3_FLAG_DIRECT));
+    if(direct){uint8_t from[6];address(source,from);return ud_receive(c+target,p,(size_t)n,from,now);}
+    uint8_t out[UV3_PACKET_MAX];UrReplay check={0};UrV3Decoded d;
+    assert(uv3_open(p,(size_t)n,c[source].key,UV3_FLAG_OOB,c[source].match,c[source].history.width,&check,&d));
+    assert(d.type==UR_OOB && d.peer==source && d.mask==1u<<target);
+    n=uv3_seal_fields(out,c[target].key,UV3_FLAG_OOB|UV3_FLAG_S2C,c[target].match,target,UR_OOB_FROM,
+        ++relay_seq[target],d.frame,(source<<4)|c[source].history.local,d.width,d.pads,NULL,0);
+    assert(n>0);return uc_receive(c+target,out,(size_t)n,now);
 }
 static void test(unsigned players,int direct){
     init(players,direct);unsigned sent=0,batches=0,lost=0;
@@ -49,13 +58,14 @@ static void test(unsigned players,int direct){
         }
         for(unsigned who=0;who<players;who++){
             for(unsigned j=0;j<players;j++)c[who].peers[j].last_ok=ms;
-            uint8_t p[UR_PACKET_MAX],dest[6];if(!uo_next(c+who,ms,p,dest))continue;
-            assert(p[29]==2);sent++;batches+=p[25]==22;
-            unsigned target=direct?dest[4]-10:0;
-            if(!direct)while(p[22]!=(1u<<target))target++;
+            uint8_t p[UV3_PACKET_MAX],dest[6];int n=uo_next(c+who,ms,p,dest);if(!n)continue;
+            unsigned target=direct?dest[4]-10:0;assert(target<players);
+            UrV3Decoded d=sent_oob(who,target,p,n);
+            assert(d.pads[5]==2);sent++;batches+=d.pads[1]==22;
+            if(!direct)while(target<players && d.mask!=(1u<<target))target++;
             assert(target<players && target!=who);
             if(sent%7==0){lost++;continue;}
-            assert(deliver(who,target,p,ms,direct));
+            assert(deliver(who,target,p,n,ms,direct));
             /* Receiver does not send any ACK or release/consume records. */
             assert(!c[target].oob.peer[who].ack_pending);
         }
@@ -73,13 +83,13 @@ static void test(unsigned players,int direct){
     printf("PASS: %u-player %s latest-state stream at 120 Hz, loss without ACKs, %u packets, %u two-car batches\n",players,direct?"direct":"relay",sent,batches);
 }
 static void isolation(void){
-    init(2,0);uint8_t a[UR_PACKET_MAX],b[UR_PACKET_MAX],dst[6];
-    upload(0,0,1,100);upload(0,2,1,100);assert(uo_next(c,100,a,dst));
-    upload(0,0,2,110);upload(0,2,2,110);assert(uo_next(c,110,b,dst));
-    assert(deliver(0,1,b,110,0));uint8_t newest[14];memcpy(newest,c[1].snapshots.data[0],14);
-    assert(deliver(0,1,a,120,0));assert(!memcmp(newest,c[1].snapshots.data[0],14));
+    init(2,0);uint8_t a[UV3_PACKET_MAX],b[UV3_PACKET_MAX],dst[6];int an,bn;
+    upload(0,0,1,100);upload(0,2,1,100);an=uo_next(c,100,a,dst);assert(an>0);
+    upload(0,0,2,110);upload(0,2,2,110);bn=uo_next(c,110,b,dst);assert(bn>0);
+    assert(deliver(0,1,b,bn,110,0));uint8_t newest[14];memcpy(newest,c[1].snapshots.data[0],14);
+    assert(deliver(0,1,a,an,120,0));assert(!memcmp(newest,c[1].snapshots.data[0],14));
     /* Wrong owner, epoch, profile, padding and ACK-tagged stream rejected. */
-    uint8_t payload[32];memcpy(payload,b+24,32);
+    uint8_t payload[32];memcpy(payload,sent_oob(0,1,b,bn).pads,32);
     payload[8]=1;assert(!uo_receive(c+1,0,1,0,100,payload,130));payload[8]=0;
     payload[2]=2;assert(!uo_receive(c+1,0,1,0,100,payload,130));payload[2]=1;
     c[1].protocol=UR_PROFILE;assert(!uo_receive(c+1,0,1,0,100,payload,130));c[1].protocol=UR_PROFILE_LOBBY;
@@ -89,7 +99,7 @@ static void isolation(void){
     /* A stalled reliable transaction cannot block the position stream. */
     c[0].oob.pending=2;c[0].oob.uploaded=c[0].oob.total=16;
     c[0].oob.peer[1].tx_sent=16;c[0].oob.peer[1].send_at=130;c[0].oob.peer[1].retry_ms=2000;
-    upload(0,0,3,140);assert(uo_next(c,140,b,dst));assert(b[29]==2 && c[0].oob.pending==2);
+    upload(0,0,3,140);bn=uo_next(c,140,b,dst);assert(sent_oob(0,1,b,bn).pads[5]==2 && c[0].oob.pending==2);
     puts("PASS: per-car reorder rejection, ownership/epoch/profile/padding isolation, and no reliable-ACK head-of-line blocking");
 }
 static void uart_batches(void){
