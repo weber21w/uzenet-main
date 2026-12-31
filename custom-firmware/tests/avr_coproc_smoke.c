@@ -159,17 +159,16 @@ int main(void) {
     if (!wait_coproc_rsp(COPROC_RSP_PONG, 2)) fail(5);
     mlo |= (1u << 3); MAILBOX[4] = mlo;
 
-    /* Stage 4: FB_CONFIG + FB_DRAW + DIRTY_XOR decode */
+    /* Stage 4: FB_CONFIG + FB_DRAW + DIRTY_RLE decode */
     coproc_cmd_fb_config_t cfg;
     memset(&cfg, 0, sizeof(cfg));
     cfg.width = 16; cfg.height = 8; cfg.out_fmt = COPROC_FMT_8BPP;
-    cfg.flags = COPROC_FB_FLAG_KEEP_PREV;
     ucp_avr_tx_frame(COPROC_CMD_FB_CONFIG, 3, COPROC_FLAG_NO_CRC, &cfg, sizeof(cfg), uart_put, 0);
     if (!wait_coproc_rsp(COPROC_RSP_ACK, 3)) fail(6);
     coproc_fb_op_rect_t rc = { COPROC_FB_OP_RECT, 0x5A, 2, 1, 6, 3 };
     ucp_avr_tx_frame(COPROC_CMD_FB_DRAW, 4, COPROC_FLAG_NO_CRC, &rc, sizeof(rc), uart_put, 0);
     if (!wait_coproc_rsp(COPROC_RSP_ACK, 4)) fail(7);
-    coproc_cmd_fb_read_lines_t rl = { 0, 8, COPROC_FB_PACK_DIRTY_XOR, 0 };
+    coproc_cmd_fb_read_lines_t rl = { 0, 8, COPROC_FB_PACK_DIRTY_RLE, 0 };
     ucp_avr_tx_frame(COPROC_CMD_FB_READ_LINES, 5, COPROC_FLAG_NO_CRC, &rl, sizeof(rl), uart_put, 0);
     if (!wait_coproc_rsp(COPROC_RSP_FB_LINES, 5)) fail(8);
     memset(g_fb, 0, sizeof(g_fb));

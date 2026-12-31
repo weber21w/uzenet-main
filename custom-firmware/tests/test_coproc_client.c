@@ -95,7 +95,7 @@ int main(void) {
     pump(&L);
     assert(L.avr_got && L.avr_rx.hdr.opcode == COPROC_RSP_ACK && L.ctx.pa7_mode == COPROC_PA7_TX_ARM);
 
-    /* 3. FB DIRTY_XOR decode round-trip (16x8 8bpp) */
+    /* 3. FB DIRTY_RLE decode round-trip (16x8 8bpp) */
     coproc_cmd_fb_config_t cfg; memset(&cfg, 0, sizeof(cfg));
     cfg.width = 16; cfg.height = 8; cfg.out_fmt = COPROC_FMT_8BPP;
     cfg.flags = COPROC_FB_FLAG_KEEP_PREV;
@@ -104,7 +104,7 @@ int main(void) {
     coproc_fb_op_rect_t rc = { COPROC_FB_OP_RECT, 0x5A, 2, 1, 6, 3 };
     ucp_avr_tx_frame(COPROC_CMD_FB_DRAW, 6, 0, &rc, sizeof(rc), avr_put, &L);
     pump(&L);
-    coproc_cmd_fb_read_lines_t rl = { 0, 8, COPROC_FB_PACK_DIRTY_XOR, 0 };
+    coproc_cmd_fb_read_lines_t rl = { 0, 8, COPROC_FB_PACK_DIRTY_RLE, 0 };
     ucp_avr_tx_frame(COPROC_CMD_FB_READ_LINES, 7, 0, &rl, sizeof(rl), avr_put, &L);
     pump(&L);
     assert(L.avr_got && L.avr_rx.hdr.opcode == COPROC_RSP_FB_LINES);

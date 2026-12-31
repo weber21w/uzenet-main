@@ -124,25 +124,16 @@ int main(void) {
         }
         assert(pos == g_len[0]);
 
-        /* changed rows only, by lines, stream and batch. The first read starts from a black
+        /* changed rows only, by lines and batch. The first read starts from a black
          * picture, as KEEP_PREV does: changes are against what this mode last sent. */
         memset(g_got, 0, sizeof(g_got));
         read_all(h, COPROC_FB_PACK_DIRTY_RUN4, g_got);
         assert(!memcmp(g_raw, g_got, (size_t)st * h));
-        for (unsigned way = 0; way < 3; way++) {
+        for (unsigned way = 0; way < 2; way++) {
             draw(w, h, 1u + rnd(3), 9);
             memcpy(g_raw, g_got, sizeof(g_raw));
             if (way == 0) {
                 read_all(h, COPROC_FB_PACK_DIRTY_RUN4, g_got);
-            } else if (way == 1) {
-                coproc_cmd_fb_read_stream_t rs; memset(&rs, 0, sizeof(rs));
-                rs.line_count = h; rs.chunk_rows = 16; rs.pack_mode = COPROC_FB_PACK_DIRTY_RUN4;
-                cmd(COPROC_CMD_FB_READ_STREAM, &rs, sizeof(rs));
-                for (uint16_t k = 0; k < g_n; k++) {
-                    memcpy(&r, g_rsp[k], sizeof(r));
-                    assert(g_op[k] == COPROC_RSP_FB_LINES && r.pack_mode == COPROC_FB_PACK_DIRTY_RUN4);
-                    ucp_avr_decode_fb_lines(&r, g_rsp[k] + sizeof(r), (uint16_t)(g_len[k] - sizeof(r)), g_got, 1);
-                }
             } else {
                 coproc_cmd_fb_read_dirty_batch_t br; memset(&br, 0, sizeof(br));
                 br.strip_lines = 8; br.pack_mode = COPROC_FB_PACK_DIRTY_RUN4; br.flags = COPROC_FB_BATCH_AUTO_DIRTY;

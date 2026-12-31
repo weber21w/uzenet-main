@@ -28,7 +28,6 @@ un_asm_apu_blep
 un_asm_apu_lfo_step
 un_asm_apu_adpcm_fast16_step
 un_asm_apu_brr4_step
-un_asm_apu_prec_step
 un_asm_apu_env_tick
 un_asm_sin_q14
 un_asm_ima4_dec_nib

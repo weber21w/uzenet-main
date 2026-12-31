@@ -317,24 +317,28 @@ static void test_vm_fb_prim_and_fast_rect(void) {
 
 static void test_cpu_fast_bus_edges(void) {
     static uint8_t mem[4096];
+    static coproc_mmio_log_entry_t lbuf[8];
     coproc_mmio_t mmio;
     coproc_cpu_ext_t ext;
     coproc_pager_t pg;
     memset(mem, 0, sizeof(mem));
     memset(&mmio, 0, sizeof(mmio));
     memset(&ext, 0, sizeof(ext));
-    coproc_pager_reset(&pg, COPROC_PAGER_OFF, 0, 0, 0, 0);
+    memset(&pg, 0, sizeof(pg));
 
-    /* Enable MMIO at 0x0800 and watch at 0x0400..0x0600 */
-    mmio.enabled = 1u;
-    mmio.base = 0x0800u;
-    mmio.pad0 = 0x1234u;
+    /* Enable MMIO_LOG read-trap at 0x0800..0x081F and watch at 0x0400..0x0600 */
+    mem[0x0800] = 0x34u;
+    mmio.log_enabled = 1u;
+    mmio.log_flags = COPROC_MMIO_LOG_TRAP_READS | COPROC_MMIO_LOG_PASS_THROUGH;
+    mmio.log_lo = 0x0800u;
+    mmio.log_hi = 0x081Fu;
+    mmio.log_buf = lbuf;
     ext.watch_enabled = 1u;
     ext.watch_lo = 0x0400u;
     ext.watch_hi = 0x0600u;
     ext.watch_shift = 5u;
 
-    /* 6502: LDA $0800 (MMIO pad0 lo = 0x34); STA $0410 (watched); STA $0050 (fast RAM); BRK/loop */
+    /* 6502: LDA $0800 (logged read = 0x34); STA $0410 (watched); STA $0050 (fast RAM); JMP */
     const uint8_t prog[] = {
         0xAD, 0x00, 0x08, /* LDA $0800 */
         0x8D, 0x10, 0x04, /* STA $0410 */
@@ -350,6 +354,7 @@ static void test_cpu_fast_bus_edges(void) {
     CHECK(bus.fast_rd_lim == 0x0800u);
     CHECK(bus.fast_wr_lim == 0x0400u);
     CHECK(cpu.a == 0x34u);
+    CHECK(mmio.log_count == 1u && lbuf[0].addr == 0x0800u && lbuf[0].val == 0x34u);
     CHECK(mem[0x0410] == 0x34u);
     CHECK(mem[0x0050] == 0x34u);
     CHECK(ext.watch_dirty_mask == 1u); /* bit 0 = offset 0x10 >> 5 */

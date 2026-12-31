@@ -401,17 +401,11 @@ int main(void) {
         assert(l0 == 20 && l1 == 10);
     }
 
-    /* 5. 3D Xform + Sort + Raycast + Collide + Math + Spatial SFX + Pathfind */
+    /* 5. Deprecated XFORM_PROJECT + Sort + Raycast + Collide + Math + Pathfind + Deprecated SPATIAL_SFX */
     {
-        coproc_vert3d_t verts[3] = { { -10, -10, 20, 0 }, { 10, -10, 20, 0 }, { 0, 10, 20, 0 } };
-        coproc_prim3d_t prims[1] = { { 0, 1, 2, 0x33, 0 } };
-        load_slot(&ctx, &env, 2, COPROC_BUF_VERTS_3D, verts, sizeof(verts));
-        load_slot(&ctx, &env, 3, COPROC_BUF_PRIMS_3D, prims, sizeof(prims));
         coproc_cmd_xform_project_t xf = { 2, 3, 0, 0, 0, 0, 0, 0, 0, 20, 80, 50, 1, 1 };
         dispatch_via_wire(&ctx, &env, COPROC_CMD_XFORM_PROJECT, 7, 0, &xf, sizeof(xf));
-        assert(env.last_op == COPROC_RSP_DRAW_LIST);
-        coproc_rsp_draw_list_t dl; memcpy(&dl, env.last_data, sizeof(dl));
-        assert(dl.count == 1);
+        assert(env.last_op == COPROC_RSP_ERROR && env.last_data[0] == COPROC_ERR_UNSUPPORTED);
     }
     {
         uint8_t sb[sizeof(coproc_cmd_sort_index_t) + 3 * sizeof(coproc_sort_entry_t)];
@@ -474,12 +468,10 @@ int main(void) {
         coproc_sfx_emitter_t em = { 50, 0, 0, 7, 100, 200, 0 };
         memcpy(sb, &sc, sizeof(sc)); memcpy(sb + sizeof(sc), &em, sizeof(em));
         dispatch_via_wire(&ctx, &env, COPROC_CMD_SPATIAL_SFX, 13, 0, sb, sizeof(sb));
-        assert(env.last_op == COPROC_RSP_SFX_TRIGGERS);
-        uint16_t cnt; memcpy(&cnt, env.last_data, 2);
-        assert(cnt == 1);
+        assert(env.last_op == COPROC_RSP_ERROR && env.last_data[0] == COPROC_ERR_UNSUPPORTED);
     }
 
-    /* 6. Internal FB + HAM4 + RLE + XOR_RLE */
+    /* 6. Internal FB + HAM4 + RLE + DIRTY_RLE (deprecated XOR_RLE rejected) */
     {
         coproc_cmd_fb_config_t cfg;
         memset(&cfg, 0, sizeof(cfg));
@@ -498,11 +490,14 @@ int main(void) {
         assert(env.last_op == COPROC_RSP_ACK);
         coproc_cmd_fb_read_lines_t rl = { 0, 16, COPROC_FB_PACK_XOR_RLE, 0 };
         dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_LINES, 16, 0, &rl, sizeof(rl));
+        assert(env.last_op == COPROC_RSP_ERROR && env.last_data[0] == COPROC_ERR_UNSUPPORTED);
+        rl.pack_mode = COPROC_FB_PACK_DIRTY_RLE;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_LINES, 16, 0, &rl, sizeof(rl));
         assert(env.last_op == COPROC_RSP_FB_LINES);
         uint16_t first_len = env.last_len;
-        /* Second unchanged XOR_RLE read should compress strictly smaller! */
+        /* Second unchanged DIRTY_RLE read emits only header + 2B zero dirty mask! */
         dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_LINES, 17, 0, &rl, sizeof(rl));
-        assert(env.last_len < first_len);
+        assert(env.last_op == COPROC_RSP_FB_LINES && env.last_len < first_len);
         /* HAM4 read */
         cfg.out_fmt = COPROC_FMT_HAM4;
         cfg.ham_base[0] = 0x00; cfg.ham_base[1] = 0x49; cfg.ham_base[2] = 0x92; cfg.ham_base[3] = 0xFF;
@@ -542,15 +537,14 @@ int main(void) {
         int32_t outv; memcpy(&outv, env.last_data + sizeof(vr), 4);
         assert(outv == 7);
 
+        /* Deprecated VM fiber commands return COPROC_ERR_UNSUPPORTED */
         coproc_cmd_vm_fiber_ctl_t fc = { COPROC_FIBER_SPAWN, 0, 6, 7, 0, 64 };
         dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_FIBER_CTL, 22, 0, &fc, sizeof(fc));
+        assert(env.last_op == COPROC_RSP_ERROR && env.last_data[0] == COPROC_ERR_UNSUPPORTED);
         coproc_cmd_vm_fiber_step_t fs = { 16, 4 };
         dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_FIBER_STEP, 23, 0, &fs, sizeof(fs));
-        assert(env.last_op == COPROC_RSP_VM_RESULT);
-        assert(ctx.engine_kind == COPROC_ENGINE_FIBERS && ctx.exec.fibers != NULL);
-        /* VM_STEP must reject while FIBERS owns the shared engine union */
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_VM_STEP, 23, 0, &vs, sizeof(vs));
-        assert(env.last_op == COPROC_RSP_ERROR);
+        assert(env.last_op == COPROC_RSP_ERROR && env.last_data[0] == COPROC_ERR_UNSUPPORTED);
+        assert(ctx.engine_kind == COPROC_ENGINE_VM);
 
         /* VM v1 extended ISA: V/C flags, ADDI, MUL/DIV/MOD, SXTB/ZXTH, EXT LD/ST, LDI32, BR16, CALL16 */
         assert(sizeof(coproc_vm_state_t) == 72u);
@@ -869,77 +863,25 @@ int main(void) {
         assert(cr.a == 42 && env.last_data[sizeof(cr)] == 0 && env.last_data[sizeof(cr) + 1] == 42);
     }
 
-    /* 12. 4 KiB Paged Memory (HOST miss -> PAGE_LOAD -> resume; FLASH auto-fault) */
+    /* 12. Deprecated CPU_PAGER & CPU_PAGE_LOAD return COPROC_ERR_UNSUPPORTED */
     {
-        /* Reset arena and reserve a 2-frame (8 KiB) CPU_MEM slot */
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 35, 0, NULL, 0);
-        coproc_cmd_arena_load_t al = { 0, COPROC_BUF_CPU_MEM, 0, 8192 };
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 36, 0, &al, sizeof(al));
-        assert(env.last_op == COPROC_RSP_ACK);
-        coproc_cmd_cpu_config_t cc = { COPROC_CPU_68000, 0, 0x2000, 0x0FF0, 1 };
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_CONFIG, 37, 0, &cc, sizeof(cc));
-        assert(env.last_op == COPROC_RSP_ACK);
-
-        /* 12a. HOST mode: PC=0x2000 is vpage 2 -> must return PAGE_MISS with fault_page=2 */
         coproc_cmd_cpu_pager_t pg = { COPROC_PAGER_HOST, 2, 4, 0, 0, 0 };
         dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_PAGER, 38, 0, &pg, sizeof(pg));
-        assert(env.last_op == COPROC_RSP_ACK);
-        coproc_cmd_cpu_step_t cs = { 100, 0, 0 };
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_STEP, 39, 0, &cs, sizeof(cs));
-        assert(env.last_op == COPROC_RSP_CPU_RESULT);
-        coproc_rsp_cpu_result_t cr; memcpy(&cr, env.last_data, sizeof(cr));
-        assert(cr.status == COPROC_CPU_STATUS_PAGE_MISS && cr.fault_page == 2);
-
-        /* Upload vpage 2: MOVEQ #42, D0; STOP #$2700 */
-        uint8_t plbuf[sizeof(coproc_cmd_cpu_page_load_t) + 6];
+        assert(env.last_op == COPROC_RSP_ERROR && env.last_data[0] == COPROC_ERR_UNSUPPORTED);
         coproc_cmd_cpu_page_load_t pl = { 2, 0 };
-        uint8_t pcode[] = { 0x70, 42, 0x4E, 0x72, 0x27, 0x00 };
-        memcpy(plbuf, &pl, sizeof(pl)); memcpy(plbuf + sizeof(pl), pcode, sizeof(pcode));
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_PAGE_LOAD, 40, 0, plbuf, sizeof(plbuf));
-        assert(env.last_op == COPROC_RSP_ACK);
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_STEP, 41, 0, &cs, sizeof(cs));
-        memcpy(&cr, env.last_data, sizeof(cr));
-        assert(cr.status == COPROC_CPU_STATUS_HALTED && cr.a == 42);
-
-        /* 12b. FLASH mode: auto-fault vpage 2 from mock flash (offset 0x2000) */
-        memset(env.flash, 0, sizeof(env.flash));
-        uint8_t fcode[] = { 0x70, 55, 0x4E, 0x72, 0x27, 0x00 }; /* MOVEQ #55, D0; STOP */
-        memcpy(env.flash + 0x2000, fcode, sizeof(fcode));
-        pg.mode = COPROC_PAGER_FLASH; pg.flash_base = 0;
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_PAGER, 42, 0, &pg, sizeof(pg));
-        assert(env.last_op == COPROC_RSP_ACK);
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_CONFIG, 43, 0, &cc, sizeof(cc));
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_STEP, 44, 0, &cs, sizeof(cs));
-        memcpy(&cr, env.last_data, sizeof(cr));
-        assert(cr.status == COPROC_CPU_STATUS_HALTED && cr.a == 55);
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_PAGE_LOAD, 40, 0, &pl, sizeof(pl));
+        assert(env.last_op == COPROC_RSP_ERROR && env.last_data[0] == COPROC_ERR_UNSUPPORTED);
     }
 
-    /* 13. Game enablers: near-plane clip, SPAN_WALLS, FLOW_FIELD, GRID_FOV,
+    /* 13. Game enablers: deprecated SPAN_WALLS check, FLOW_FIELD, GRID_FOV,
      *     CIRCLE crater + FB_SAMPLE probe, and Z-buffered TRI_Z. */
     {
         dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 45, 0, NULL, 0);
 
-        /* 13a. Near-plane clipping: 2 verts behind near_z=10? No, 1 behind -> 2 tris (quad) */
-        coproc_vert3d_t cv[3] = { { -10, 0, 20, 0 }, { 10, 0, 20, 0 }, { 0, 10, 0, 0 } };
-        coproc_prim3d_t cp[1] = { { 0, 1, 2, 0x77, 0 } };
-        load_slot(&ctx, &env, 0, COPROC_BUF_VERTS_3D, cv, sizeof(cv));
-        load_slot(&ctx, &env, 1, COPROC_BUF_PRIMS_3D, cp, sizeof(cp));
-        coproc_cmd_xform_project_t xf = { 0, 1, 0, 0, 0, 0, 0, 0, 0, 20, 80, 50, 10, 1 };
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_XFORM_PROJECT, 46, 0, &xf, sizeof(xf));
-        assert(env.last_op == COPROC_RSP_DRAW_LIST);
-        coproc_rsp_draw_list_t dl; memcpy(&dl, env.last_data, sizeof(dl));
-        assert(dl.count == 2);
-
-        /* 13b. Doom SPAN_WALLS */
-        coproc_seg2d_t ws[1] = { { 50, -40, 50, 40, 12, 1 } };
-        load_slot(&ctx, &env, 2, COPROC_BUF_SEGMENTS_2D, ws, sizeof(ws));
+        /* 13b. Deprecated SPAN_WALLS returns COPROC_ERR_UNSUPPORTED */
         coproc_cmd_span_walls_t sw = { 2, 0, 16, 0, 0, 0, 16, 50, 64, 4, 1 };
         dispatch_via_wire(&ctx, &env, COPROC_CMD_SPAN_WALLS, 47, 0, &sw, sizeof(sw));
-        assert(env.last_op == COPROC_RSP_SPAN_LIST);
-        uint16_t sp_cnt; memcpy(&sp_cnt, env.last_data, 2);
-        assert(sp_cnt > 0);
-        coproc_wall_span_t sp0; memcpy(&sp0, env.last_data + 2, sizeof(sp0));
-        assert(sp0.tex_tag == 12 && sp0.y1 > sp0.y0);
+        assert(env.last_op == COPROC_RSP_ERROR && env.last_data[0] == COPROC_ERR_UNSUPPORTED);
 
         /* 13c. AoE2 FLOW_FIELD + GRID_FOV */
         uint8_t nav[25]; memset(nav, 0, sizeof(nav));
@@ -1034,9 +976,9 @@ int main(void) {
         assert(ctx.pa7_irq_low == 0 && ctx.pa7_stage == NULL);
     }
 
-    /* 15. DIRTY_XOR + interlace, BTC4 + delta, Deflate INFLATE, CPU MMIO mailbox */
+    /* 15. DIRTY_RLE + interlace, BTC4 + delta, Deflate INFLATE, deprecated CPU_MMIO */
     {
-        /* 15a. DIRTY_XOR + interlace */
+        /* 15a. DIRTY_RLE + interlace (and deprecated DIRTY_XOR rejected) */
         coproc_cmd_fb_config_t cfg; memset(&cfg, 0, sizeof(cfg));
         cfg.width = 16; cfg.height = 16; cfg.out_fmt = COPROC_FMT_8BPP;
         cfg.flags = COPROC_FB_FLAG_KEEP_PREV;
@@ -1044,6 +986,9 @@ int main(void) {
         coproc_fb_op_rect_t rc = { COPROC_FB_OP_RECT, 0x33, 0, 0, 16, 4 };
         dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 62, 0, &rc, sizeof(rc));
         coproc_cmd_fb_read_lines_t rl = { 0, 8, COPROC_FB_PACK_DIRTY_XOR, COPROC_FB_READ_EVEN };
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_LINES, 63, 0, &rl, sizeof(rl));
+        assert(env.last_op == COPROC_RSP_ERROR && env.last_data[0] == COPROC_ERR_UNSUPPORTED);
+        rl.pack_mode = COPROC_FB_PACK_DIRTY_RLE;
         dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_LINES, 63, 0, &rl, sizeof(rl));
         assert(env.last_op == COPROC_RSP_FB_LINES);
         uint16_t first = env.last_len;
@@ -1104,34 +1049,11 @@ int main(void) {
             assert(memcmp(env.last_data, dstr, 256) == 0);
         }
 
-        /* 15d. CPU MMIO mailbox (6502 reads pad0, pushes SFX 7, plots pixel (3,4)=0xEE) */
+        /* 15d. Deprecated CPU_MMIO v1 mailbox returns COPROC_ERR_UNSUPPORTED */
         {
-            uint8_t mem[256]; memset(mem, 0, sizeof(mem));
-            uint8_t prog[] = {
-                0xA9, 3,    0x8D, 0x0C, 0xF0, /* fb_x = 3 */
-                0xA9, 4,    0x8D, 0x0D, 0xF0, /* fb_y = 4 */
-                0xA9, 0xEE, 0x8D, 0x0E, 0xF0, /* fb_color = 0xEE */
-                0xA9, 1,    0x8D, 0x10, 0xF0, /* fb_cmd = 1 (put_pixel) */
-                0xA9, 7,    0x8D, 0x08, 0xF0, /* sfx_push = 7 */
-                0xAD, 0x00, 0xF0,             /* LDA pad0_lo -> 0x12 */
-                0x02                          /* JAM */
-            };
-            memcpy(mem, prog, sizeof(prog));
-            dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 70, 0, NULL, 0);
-            load_slot(&ctx, &env, 0, COPROC_BUF_CPU_MEM, mem, sizeof(mem));
-            coproc_cmd_cpu_config_t cc = { COPROC_CPU_6502, 0, 0, 0xFD, 1 };
-            dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_CONFIG, 71, 0, &cc, sizeof(cc));
             coproc_cmd_cpu_mmio_t mm = { 1, 0, 0x0012, 0, 0xF000, 1234 };
             dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_MMIO, 72, 0, &mm, sizeof(mm));
-            assert(env.last_op == COPROC_RSP_ACK);
-            coproc_cmd_cpu_step_t cs = { 200, 0, 0 };
-            dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_STEP, 73, 0, &cs, sizeof(cs));
-            coproc_rsp_cpu_result_t cr; memcpy(&cr, env.last_data, sizeof(cr));
-            assert(cr.status == COPROC_CPU_STATUS_HALTED && cr.a == 0x12);
-            assert(ctx.fb_pixels[4 * 16 + 3] == 0xEE);
-            mm.clear_sfx = 1;
-            dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_MMIO, 74, 0, &mm, sizeof(mm));
-            assert(env.last_op == COPROC_RSP_DATA_BLOB && env.last_len == 1 && env.last_data[0] == 7);
+            assert(env.last_op == COPROC_RSP_ERROR && env.last_data[0] == COPROC_ERR_UNSUPPORTED);
         }
     }
 
@@ -1208,7 +1130,7 @@ int main(void) {
         assert(cr.status == COPROC_CPU_STATUS_HALTED && cr.a == 0x77 && ctx.exec.cpuz80.b == 0x83);
         assert(ctx.arena[0x0240] == 0x34 && ctx.arena[0x0241] == 0x12);
 
-        /* 16b. Declarative bank mapper (MBC1-style ZERO_IS_1 | SWALLOW_WR) */
+        /* 16b. Declarative bank mapper (MBC1-style ZERO_IS_1 | SWALLOW_WR) via CPU_MEM_MAP FLASH_RO */
         memset(env.flash, 0, sizeof(env.flash));
         uint8_t bprog[] = {
             0x3E, 0x00,             /* LD A, 0 */
@@ -1225,13 +1147,18 @@ int main(void) {
         env.flash[0x1000] = 0x42; /* bank 1 */
         env.flash[0x2000] = 0x99; /* bank 2 */
         dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 80, 0, NULL, 0);
-        coproc_cmd_arena_load_t al8 = { 0, COPROC_BUF_CPU_MEM, 0, 8192 };
+        coproc_cmd_arena_load_t al8 = { 0, COPROC_BUF_CPU_MEM, 0, 256 };
         dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 80, 0, &al8, sizeof(al8));
         assert(env.last_op == COPROC_RSP_ACK);
         cc.flags = COPROC_CPU_CFG_RESET | COPROC_CPU_CFG_SM83;
         dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_CONFIG, 81, 0, &cc, sizeof(cc));
-        coproc_cmd_cpu_pager_t pg = { COPROC_PAGER_FLASH, 2, 4, 0, 0, 0 };
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_PAGER, 82, 0, &pg, sizeof(pg));
+        struct { coproc_cmd_cpu_mem_map_t h; coproc_mem_region_t r[16]; } mm16;
+        memset(&mm16, 0, sizeof(mm16));
+        mm16.h.enabled = 1u; mm16.h.first_page = 0u; mm16.h.page_count = 16u;
+        mm16.r[0].kind = COPROC_MAP_FLASH_RO; mm16.r[0].slot_off = 0u;
+        mm16.r[4].kind = COPROC_MAP_FLASH_RO; mm16.r[4].slot_off = 0u;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_MEM_MAP, 82, 0, &mm16, sizeof(mm16));
+        assert(env.last_op == COPROC_RSP_ACK);
         uint8_t bbuf[sizeof(coproc_cmd_cpu_bank_map_t) + sizeof(coproc_bank_rule_t)];
         coproc_cmd_cpu_bank_map_t bm = { 1, {0, 0, 0} };
         coproc_bank_rule_t rule = {
@@ -1335,53 +1262,19 @@ int main(void) {
         assert(ctx.fb_pixels[0] == 0xAB);
     }
 
-    /* 17. Generic retro primitives: FB_BLIT_BITMAP (CELL8/APPLE_HGR/SPEC_192),
+    /* 17. Generic retro primitives: deprecated FB_BLIT_BITMAP rejected,
      *     FB_TILE_BLIT 1bpp/OBP1/x-clip, MMIO_LOG TRAP_READS & Z80 I/O ports */
     {
-        assert((coproc_ctx_capabilities(&ctx) & COPROC_CAP_BITMAP_BLIT) != 0);
+        assert((coproc_ctx_capabilities(&ctx) & COPROC_CAP_BITMAP_BLIT) == 0);
         dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 93, 0, NULL, 0);
 
         coproc_cmd_fb_config_t fbc; memset(&fbc, 0, sizeof(fbc));
         fbc.width = 16; fbc.height = 16; fbc.out_fmt = COPROC_FMT_8BPP;
         dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 94, 0, &fbc, sizeof(fbc));
 
-        /* 17a. CELL8 1bpp + HAS_ATTR (C64/BBC style: cell 0 row 0 = 0x80, attr fg=2, bg=1) */
-        uint8_t vram[256]; memset(vram, 0, sizeof(vram));
-        vram[0] = 0x80;   /* pixel (0,0) = 1, (1..7,0) = 0 */
-        vram[64] = 0x12;  /* bg=1, fg=2 */
-        load_slot(&ctx, &env, 0, COPROC_BUF_RAW, vram, sizeof(vram));
         coproc_cmd_fb_blit_bitmap_t bm; memset(&bm, 0, sizeof(bm));
-        bm.mem_slot = 0; bm.fmt = COPROC_BM_1BPP; bm.layout = COPROC_BM_LAYOUT_CELL8;
-        bm.flags = COPROC_BM_FLAG_HAS_ATTR | COPROC_BM_FLAG_CLEAR_FIRST;
-        bm.width = 16; bm.height = 8; bm.src_off = 0; bm.attr_off = 64;
-        bm.pal[1] = 0x11; bm.pal[2] = 0x22;
         dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_BLIT_BITMAP, 95, 0, &bm, sizeof(bm));
-        assert(env.last_op == COPROC_RSP_ACK);
-        assert(ctx.fb_pixels[0] == 0x22 && ctx.fb_pixels[1] == 0x11);
-
-        /* 17b. APPLE_HGR (7 px/byte, LSB-first, bit 7 = palette group, ARTIFACT) */
-        uint8_t hgr[128]; memset(hgr, 0, sizeof(hgr));
-        hgr[0] = 0x81; /* bit 7 set (group +4), pixel 0 = 1 (even -> pal[5]) */
-        load_slot(&ctx, &env, 1, COPROC_BUF_RAW, hgr, sizeof(hgr));
-        memset(&bm, 0, sizeof(bm));
-        bm.mem_slot = 1; bm.fmt = COPROC_BM_1BPP; bm.layout = COPROC_BM_LAYOUT_APPLE_HGR;
-        bm.flags = COPROC_BM_FLAG_ARTIFACT;
-        bm.width = 7; bm.height = 1; bm.pal[0] = 0x00; bm.pal[5] = 0xD5;
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_BLIT_BITMAP, 96, 0, &bm, sizeof(bm));
-        assert(ctx.fb_pixels[0] == 0xD5 && ctx.fb_pixels[1] == 0x00);
-
-        /* 17c. SPEC_192 + SPEC_ATTR (bright ink=3, paper=1 -> pal[11]/pal[9]) */
-        uint8_t sp[128]; memset(sp, 0, sizeof(sp));
-        sp[0] = 0x80;             /* (0,0) = 1 */
-        sp[64] = 0x40 | (1 << 3) | 3; /* BRIGHT | PAPER=1 | INK=3 */
-        load_slot(&ctx, &env, 2, COPROC_BUF_RAW, sp, sizeof(sp));
-        memset(&bm, 0, sizeof(bm));
-        bm.mem_slot = 2; bm.fmt = COPROC_BM_1BPP; bm.layout = COPROC_BM_LAYOUT_SPEC_192;
-        bm.flags = COPROC_BM_FLAG_SPEC_ATTR;
-        bm.width = 8; bm.height = 1; bm.src_off = 0; bm.attr_off = 64;
-        bm.pal[9] = 0x33; bm.pal[11] = 0xEE;
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_BLIT_BITMAP, 97, 0, &bm, sizeof(bm));
-        assert(ctx.fb_pixels[0] == 0xEE && ctx.fb_pixels[1] == 0x33);
+        assert(env.last_op == COPROC_RSP_ERROR && env.last_data[0] == COPROC_ERR_UNSUPPORTED);
 
         /* 17d. FB_TILE_BLIT 1bpp + x-clip & attr_off + SPR_PAL_B4 (OBP1) */
         uint8_t tv[128]; memset(tv, 0, sizeof(tv));
@@ -1848,19 +1741,16 @@ int main(void) {
         load_slot(&ctx, &env, 5, COPROC_BUF_APU_DATA, sbuf, sizeof(sbuf));
         load_slot(&ctx, &env, 6, COPROC_BUF_APU_DATA, brr, sizeof(brr));
 
-        struct { coproc_cmd_apu_sample_map_t h; coproc_apu_sample_entry_t e[6]; } sm;
+        struct { coproc_cmd_apu_sample_map_t h; coproc_apu_sample_entry_t e[3]; } sm;
         memset(&sm, 0, sizeof(sm));
-        sm.h.count = 6;
-        sm.e[0].sample_id = 0; sm.e[0].codec = COPROC_APU_SRC_ADPCM1_PREC; sm.e[0].flags = COPROC_APU_SAMP_LOOP; sm.e[0].slot = 5; sm.e[0].byte_len = 8;
-        sm.e[1].sample_id = 1; sm.e[1].codec = COPROC_APU_SRC_ADPCM2_PREC; sm.e[1].flags = COPROC_APU_SAMP_LOOP; sm.e[1].slot = 5; sm.e[1].byte_len = 8;
-        sm.e[2].sample_id = 2; sm.e[2].codec = COPROC_APU_SRC_ADPCM4_PREC; sm.e[2].flags = COPROC_APU_SAMP_LOOP; sm.e[2].slot = 5; sm.e[2].byte_len = 8;
-        sm.e[3].sample_id = 3; sm.e[3].codec = COPROC_APU_SRC_ADPCM4_FAST16; sm.e[3].flags = COPROC_APU_SAMP_LOOP; sm.e[3].slot = 5; sm.e[3].byte_len = 8;
-        sm.e[4].sample_id = 4; sm.e[4].codec = COPROC_APU_SRC_BRR4; sm.e[4].flags = COPROC_APU_SAMP_LOOP; sm.e[4].slot = 6; sm.e[4].byte_len = 9;
-        sm.e[5].sample_id = 5; sm.e[5].codec = COPROC_APU_SRC_WAVE; sm.e[5].flags = COPROC_APU_SAMP_WAVE_4BIT; sm.e[5].slot = 5; sm.e[5].byte_len = 16;
+        sm.h.count = 3;
+        sm.e[0].sample_id = 0; sm.e[0].codec = COPROC_APU_SRC_ADPCM4_FAST16; sm.e[0].flags = COPROC_APU_SAMP_LOOP; sm.e[0].slot = 5; sm.e[0].byte_len = 8;
+        sm.e[1].sample_id = 1; sm.e[1].codec = COPROC_APU_SRC_BRR4; sm.e[1].flags = COPROC_APU_SAMP_LOOP; sm.e[1].slot = 6; sm.e[1].byte_len = 9;
+        sm.e[2].sample_id = 2; sm.e[2].codec = COPROC_APU_SRC_WAVE; sm.e[2].flags = COPROC_APU_SAMP_WAVE_4BIT; sm.e[2].slot = 5; sm.e[2].byte_len = 16;
         dispatch_via_wire(&ctx, &env, COPROC_CMD_APU_SAMPLE_MAP, 210, 0, &sm, sizeof(sm));
         assert(env.last_op == COPROC_RSP_ACK);
 
-        for (uint8_t s = 0; s < 6u; s++) {
+        for (uint8_t s = 0; s < 3u; s++) {
             uint8_t codec = sm.e[s].codec;
             coproc_apu_op_trigger_t st;
             memset(&st, 0, sizeof(st));
@@ -2081,34 +1971,13 @@ int main(void) {
         assert(env.last_op == COPROC_RSP_LIGHTMAP && env.last_len == sizeof(coproc_rsp_lightmap_t) + 32u);
     }
 
-    /* 26. Generic VIC-II Helpers (BM_FLAG_ATTR2 + TILE_FMT_2BPP_PACKED) */
+    /* 26. Generic VIC-II Helper (TILE_FMT_2BPP_PACKED) */
     {
         dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 21, 0, NULL, 0);
         assert(env.last_op == COPROC_RSP_ACK);
         coproc_cmd_fb_config_t fbc; memset(&fbc, 0, sizeof(fbc));
         fbc.width = 16; fbc.height = 8; fbc.out_fmt = COPROC_FMT_8BPP;
         dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 22, 0, &fbc, sizeof(fbc));
-
-        /* 26a. CELL8 2bpp + ATTR2 (C64 multicolor bitmap: 4 px/byte -> 2 cells for w=8) */
-        uint8_t mc[128]; memset(mc, 0, sizeof(mc));
-        mc[0]  = 0x1B; /* cell 0 row 0: 00 01 10 11 */
-        mc[8]  = 0xE4; /* cell 1 row 0: 11 10 01 00 */
-        mc[32] = 0x25; /* attr cell 0: hi=2 (v=1), lo=5 (v=2) */
-        mc[33] = 0x67; /* attr cell 1: hi=6 (v=1), lo=7 (v=2) */
-        mc[48] = 0x09; /* color cell 0: lo=9 (v=3) */
-        mc[49] = 0x0A; /* color cell 1: lo=10 (v=3) */
-        load_slot(&ctx, &env, 0, COPROC_BUF_RAW, mc, sizeof(mc));
-        coproc_cmd_fb_blit_bitmap_t bm; memset(&bm, 0, sizeof(bm));
-        bm.mem_slot = 0; bm.fmt = COPROC_BM_2BPP; bm.layout = COPROC_BM_LAYOUT_CELL8;
-        bm.flags = COPROC_BM_FLAG_ATTR2 | COPROC_BM_FLAG_CLEAR_FIRST;
-        bm.width = 8; bm.height = 8; bm.src_off = 0; bm.attr_off = 32; bm.color_off = 48;
-        for (int i = 0; i < 16; i++) bm.pal[i] = (uint8_t)(0xA0u + i);
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_BLIT_BITMAP, 23, 0, &bm, sizeof(bm));
-        assert(env.last_op == COPROC_RSP_ACK);
-        assert(ctx.fb_pixels[0] == 0xA0u && ctx.fb_pixels[1] == 0xA2u &&
-               ctx.fb_pixels[2] == 0xA5u && ctx.fb_pixels[3] == 0xA9u);
-        assert(ctx.fb_pixels[4] == 0xAAu && ctx.fb_pixels[5] == 0xA7u &&
-               ctx.fb_pixels[6] == 0xA6u && ctx.fb_pixels[7] == 0xA0u);
 
         /* 26b. FB_TILE_BLIT 2bpp packed (BG + asymmetric XFLIP sprite) */
         uint8_t tv[128]; memset(tv, 0, sizeof(tv));
@@ -2265,7 +2134,7 @@ int main(void) {
         assert(ctx.fb_pixels[12 * 16 + 12] == 0x44 && ctx.fb_pixels[11 * 16 + 12] == 0x44 &&
                ctx.fb_pixels[11 * 16 + 11] == 0x00); /* corner excluded by circle mask */
 
-        /* 28c. Read-triggered ADDR_IDX bankswitching (Atari 2600 F8 style: $1FF8->b0, $1FF9->b1) */
+        /* 28c. Read-triggered ADDR_IDX bankswitching (Atari 2600 F8 style: $1FF8->b0, $1FF9->b1) via CPU_MEM_MAP */
         dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 39, 0, NULL, 0);
         static uint8_t f8_pages[2 * COPROC_PAGE_SIZE];
         memset(f8_pages, 0xEA, sizeof(f8_pages));
@@ -2275,31 +2144,29 @@ int main(void) {
         f8_pages[0x006] = 0x02; /* JAM/HALT */
         f8_pages[0xFF9] = 0x11; /* hotspot byte in bank 0 */
         f8_pages[COPROC_PAGE_SIZE + 0x100] = 0x77; /* bank 1 byte @ $1100 */
-        /* Reset vector at $FFFC -> $1000 (mirrors into bank 0 with page_count=2) */
+        /* Reset vector at $FFFC -> $1000 */
         f8_pages[0xFFC] = 0x00; f8_pages[0xFFD] = 0x10;
         f8_pages[COPROC_PAGE_SIZE + 0xFFC] = 0x00; f8_pages[COPROC_PAGE_SIZE + 0xFFD] = 0x10;
-        coproc_cmd_arena_load_t al8 = { 2, COPROC_BUF_CPU_MEM, 0, 8192 };
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 40, 0, &al8, sizeof(al8));
-        assert(env.last_op == COPROC_RSP_ACK);
+        memcpy(f8_pages + COPROC_PAGE_SIZE + 0x003, f8_pages + 0x003, 4);
+        for (uint16_t off = 0; off < sizeof(f8_pages); off += 1024u) {
+            uint8_t pl[sizeof(coproc_cmd_arena_load_t) + 1024u];
+            coproc_cmd_arena_load_t al8 = { 2, COPROC_BUF_CPU_MEM, off, sizeof(f8_pages) };
+            memcpy(pl, &al8, sizeof(al8));
+            memcpy(pl + sizeof(al8), f8_pages + off, 1024u);
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 40, 0, pl, sizeof(pl));
+            assert(env.last_op == COPROC_RSP_ACK);
+        }
         coproc_cmd_cpu_config_t cc; memset(&cc, 0, sizeof(cc));
         cc.cpu_kind = COPROC_CPU_6502; cc.mem_slot = 2; cc.flags = COPROC_CPU_CFG_RESET;
         cc.init_pc = 0x1000; cc.init_sp = 0xFD;
         dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_CONFIG, 41, 0, &cc, sizeof(cc));
-        coproc_cmd_cpu_pager_t pg; memset(&pg, 0, sizeof(pg));
-        pg.mode = COPROC_PAGER_HOST; pg.num_frames = 2;
-        pg.page_count = 2; pg.ram_pages = 0;
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_PAGER, 42, 0, &pg, sizeof(pg));
-        memcpy(f8_pages + COPROC_PAGE_SIZE + 0x003, f8_pages + 0x003, 4);
-        for (uint16_t p = 0; p < 2u; p++) {
-            for (uint16_t off = 0; off < COPROC_PAGE_SIZE; off += 1024u) {
-                uint8_t pl[sizeof(coproc_cmd_cpu_page_load_t) + 1024];
-                coproc_cmd_cpu_page_load_t ph = { p, off };
-                memcpy(pl, &ph, sizeof(ph));
-                memcpy(pl + sizeof(ph), f8_pages + p * COPROC_PAGE_SIZE + off, 1024u);
-                dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_PAGE_LOAD, 43, 0, pl, sizeof(pl));
-                assert(env.last_op == COPROC_RSP_ACK);
-            }
-        }
+        struct { coproc_cmd_cpu_mem_map_t h; coproc_mem_region_t r[16]; } mm28;
+        memset(&mm28, 0, sizeof(mm28));
+        mm28.h.enabled = 1u; mm28.h.first_page = 0u; mm28.h.page_count = 16u;
+        mm28.r[1].kind = COPROC_MAP_ARENA_RO; mm28.r[1].slot_id = 2; mm28.r[1].slot_off = 0;
+        mm28.r[15].kind = COPROC_MAP_ARENA_RO; mm28.r[15].slot_id = 2; mm28.r[15].slot_off = 0;
+        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_MEM_MAP, 42, 0, &mm28, sizeof(mm28));
+        assert(env.last_op == COPROC_RSP_ACK);
         struct { coproc_cmd_cpu_bank_map_t h; coproc_bank_rule_t r; } bm2;
         memset(&bm2, 0, sizeof(bm2));
         bm2.h.rule_count = 1;
@@ -2436,37 +2303,7 @@ int main(void) {
         assert(outb[0] == 0xC0 && outb[1] == 0x80 && outb[2] == 0x00); /* TIMINT set then cleared! */
     }
 
-    /* 30. BBC Micro Video ULA Bit-Interleaved 2bpp & 4bpp (COPROC_BM_FLAG_INTERLEAVE) */
-    {
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 65, 0, NULL, 0);
-        coproc_cmd_fb_config_t fbc; memset(&fbc, 0, sizeof(fbc));
-        fbc.width = 8; fbc.height = 8; fbc.out_fmt = COPROC_FMT_8BPP;
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_CONFIG, 66, 0, &fbc, sizeof(fbc));
-
-        /* 2bpp byte 0x35 = 0011_0101 -> p0={0,0}=0, p1={0,1}=1, p2={1,0}=2, p3={1,1}=3 */
-        /* 4bpp byte 0xB2 = 1011_0010 -> p0={b7,b5,b3,b1}={1,1,0,1}=13, p1={b6,b4,b2,b0}={0,1,0,0}=4 */
-        uint8_t vram[32]; memset(vram, 0, sizeof(vram));
-        vram[0] = 0x35;
-        vram[16] = 0xB2;
-        load_slot(&ctx, &env, 0, COPROC_BUF_RAW, vram, sizeof(vram));
-
-        coproc_cmd_fb_blit_bitmap_t bm; memset(&bm, 0, sizeof(bm));
-        bm.mem_slot = 0; bm.fmt = COPROC_BM_2BPP; bm.layout = COPROC_BM_LAYOUT_CELL8;
-        bm.flags = COPROC_BM_FLAG_INTERLEAVE | COPROC_BM_FLAG_CLEAR_FIRST;
-        bm.width = 4; bm.height = 8; bm.src_off = 0;
-        for (int i = 0; i < 16; i++) bm.pal[i] = (uint8_t)(0x40u + i);
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_BLIT_BITMAP, 67, 0, &bm, sizeof(bm));
-        assert(env.last_op == COPROC_RSP_ACK);
-        assert(ctx.fb_pixels[0] == 0x40 && ctx.fb_pixels[1] == 0x41 &&
-               ctx.fb_pixels[2] == 0x42 && ctx.fb_pixels[3] == 0x43);
-
-        bm.fmt = COPROC_BM_4BPP; bm.width = 2; bm.src_off = 16;
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_BLIT_BITMAP, 68, 0, &bm, sizeof(bm));
-        assert(env.last_op == COPROC_RSP_ACK);
-        assert(ctx.fb_pixels[0] == (0x40 + 13) && ctx.fb_pixels[1] == (0x40 + 4));
-    }
-
-    /* 31. BILLBOARD_Z (0x12), PAL_REMAP (0x13), FB_READ_HALF_X, BITPLANE, VM SYS_RAND/MATH */
+    /* 31. BILLBOARD_Z (0x12), PAL_REMAP (0x13), FB_READ_HALF_X, VM SYS_RAND/MATH */
     {
         dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 69, 0, NULL, 0);
         coproc_cmd_fb_config_t fbc; memset(&fbc, 0, sizeof(fbc));
@@ -2513,17 +2350,6 @@ int main(void) {
         assert(rsp.raw_stride == 8u && rsp.line_count == 1u);
         const uint8_t *rp = env.last_data + sizeof(rsp);
         assert(rp[0] == 0x10 && rp[1] == 0x12 && rp[2] == 0x14 && rp[7] == 0x1E);
-
-        /* 31d. BITPLANE 2bpp stacked planes (p0=0xAA, p1=0xCC -> 2,3,0,1,2,3,0,1) */
-        uint8_t bp[4] = { 0xAA, 0x00, 0xCC, 0x00 }; /* plane_stride = 2 */
-        load_slot(&ctx, &env, 2, COPROC_BUF_RAW, bp, sizeof(bp));
-        coproc_cmd_fb_blit_bitmap_t bm; memset(&bm, 0, sizeof(bm));
-        bm.mem_slot = 2; bm.fmt = COPROC_BM_2BPP; bm.layout = COPROC_BM_LAYOUT_BITPLANE;
-        bm.width = 8; bm.height = 1; bm.src_stride = 1; bm.color_off = 2;
-        bm.pal[0] = 0xB0; bm.pal[1] = 0xB1; bm.pal[2] = 0xB2; bm.pal[3] = 0xB3;
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_BLIT_BITMAP, 75, 0, &bm, sizeof(bm));
-        assert(ctx.fb_pixels[0] == 0xB3 && ctx.fb_pixels[1] == 0xB2 &&
-               ctx.fb_pixels[2] == 0xB1 && ctx.fb_pixels[3] == 0xB0);
 
         /* 31e. VM SYS_RAND & SYS_MATH (isqrt(144)=12, hypot(3,4)=5, sin_q14(16384)=16384) */
         uint8_t vdata[64]; memset(vdata, 0, sizeof(vdata));
@@ -4014,32 +3840,10 @@ int main(void) {
             p += 5u;
         }
 
-        /* 40g. FB_READ_STREAM: verify multi-packet emission & SKIP_CLEAN sentinel */
-        uint32_t prev_cnt = env.count;
+        /* 40g. Deprecated FB_READ_STREAM returns COPROC_ERR_UNSUPPORTED */
         coproc_cmd_fb_read_stream_t rstr = { 0, 32, 4, COPROC_FB_PACK_RAW, 0, 32, 0, 0 };
         dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_STREAM, 206, 0, &rstr, sizeof(rstr));
-        assert(env.count - prev_cnt == 8u); /* 32 / 4 = 8 consecutive packets */
-        coproc_rsp_fb_lines_t last_sh; memcpy(&last_sh, env.last_data, sizeof(last_sh));
-        assert(last_sh.start_line == 28 && last_sh.line_count == 4);
-
-        /* Mark only rows 4..7 dirty and stream with SKIP_CLEAN -> 1 data pkt + 1 sentinel */
-        coproc_fb_op_rect_t r47 = { COPROC_FB_OP_RECT, 2, 0, 4, 8, 4 };
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 207, 0, &r47, sizeof(r47));
-        prev_cnt = env.count;
-        coproc_cmd_fb_read_stream_t rstr_sc = {
-            0, 32, 4, COPROC_FB_PACK_DIRTY_RLE, 0, 32, COPROC_FB_RSTREAM_SKIP_CLEAN, 0
-        };
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_STREAM, 208, 0, &rstr_sc, sizeof(rstr_sc));
-        assert(env.count - prev_cnt == 2u); /* rows 4..7 chunk + end sentinel */
-        memcpy(&last_sh, env.last_data, sizeof(last_sh));
-        assert(last_sh.start_line == 32 && last_sh.line_count == 0);
-
-        /* Stream again when all clean -> exactly 1 sentinel packet */
-        prev_cnt = env.count;
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_STREAM, 209, 0, &rstr_sc, sizeof(rstr_sc));
-        assert(env.count - prev_cnt == 1u);
-        memcpy(&last_sh, env.last_data, sizeof(last_sh));
-        assert(last_sh.start_line == 32 && last_sh.line_count == 0);
+        assert(env.last_op == COPROC_RSP_ERROR && env.last_data[0] == COPROC_ERR_UNSUPPORTED);
 
         /* 40h. COPROC_BLEND_XOR in 4bpp & 8bpp */
         memset(&fbc, 0, sizeof(fbc));
@@ -4267,13 +4071,6 @@ int main(void) {
         dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_TILE_BLIT, 214, 0, &tb, sizeof(tb));
         assert(env.last_op == COPROC_RSP_ACK);
 
-        coproc_cmd_fb_blit_bitmap_t bm; memset(&bm, 0, sizeof(bm));
-        bm.mem_slot = 0; bm.width = 16; bm.height = 8; bm.fmt = COPROC_BM_1BPP;
-        bm.flags = COPROC_BM_FLAG_CLEAR_FIRST;
-        bm.pal[0] = 1; bm.pal[1] = 12;
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_BLIT_BITMAP, 215, 0, &bm, sizeof(bm));
-        assert(env.last_op == COPROC_RSP_ACK);
-
         /* TEX_COLUMNS exercises raster_put on 4bpp */
         struct { coproc_fb_op_tex_columns_t h; coproc_tex_column_t c; } tc;
         memset(&tc, 0, sizeof(tc));
@@ -4317,23 +4114,20 @@ int main(void) {
         dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_READ_LINES, 223, 0, &rl_oob, sizeof(rl_oob));
         assert(env.last_op == COPROC_RSP_FB_LINES);
 
-        /* 46d. CPU_CONFIG switching to smaller slot resets incompatible pager */
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_RESET, 224, 0, NULL, 0);
-        uint8_t big_init[sizeof(coproc_cmd_arena_load_t) + 16];
-        coproc_cmd_arena_load_t b0 = { 0, COPROC_BUF_CPU_MEM, 0, 8192u };
-        memset(big_init, 0, sizeof(big_init)); memcpy(big_init, &b0, sizeof(b0));
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 225, 0, big_init, sizeof(big_init));
-        coproc_cmd_arena_load_t b1 = { 1, COPROC_BUF_CPU_MEM, 0, 64u };
-        memcpy(big_init, &b1, sizeof(b1));
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_ARENA_LOAD, 226, 0, big_init, sizeof(big_init));
-        coproc_cmd_cpu_config_t cfg0 = { COPROC_CPU_6502, 0, 0x0000u, 0xFFu, COPROC_CPU_CFG_RESET };
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_CONFIG, 227, 0, &cfg0, sizeof(cfg0));
-        coproc_cmd_cpu_pager_t pg = { COPROC_PAGER_HOST, 2, 16, 0, 2, 0 };
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_PAGER, 228, 0, &pg, sizeof(pg));
-        assert(env.last_op == COPROC_RSP_ACK && ctx.pager.mode == COPROC_PAGER_HOST);
-        coproc_cmd_cpu_config_t cfg1 = { COPROC_CPU_6809, 1, 0x0000u, 0x30u, COPROC_CPU_CFG_RESET };
-        dispatch_via_wire(&ctx, &env, COPROC_CMD_CPU_CONFIG, 229, 0, &cfg1, sizeof(cfg1));
-        assert(env.last_op == COPROC_RSP_ACK && ctx.pager.mode == COPROC_PAGER_OFF);
+        /* 46d. Deprecated FB_OP_TILEMAP, FB_OP_MODE7 return BAD_OPCODE; VOICE_DIAL returns UNSUPPORTED */
+        {
+            coproc_fb_op_tilemap_t tm; memset(&tm, 0, sizeof(tm));
+            tm.op = COPROC_FB_OP_TILEMAP;
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 224, 0, &tm, sizeof(tm));
+            assert(env.last_op == COPROC_RSP_ERROR && env.last_data[0] == COPROC_ERR_BAD_OPCODE);
+            coproc_fb_op_mode7_t m7; memset(&m7, 0, sizeof(m7));
+            m7.op = COPROC_FB_OP_MODE7;
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_FB_DRAW, 225, 0, &m7, sizeof(m7));
+            assert(env.last_op == COPROC_RSP_ERROR && env.last_data[0] == COPROC_ERR_BAD_OPCODE);
+            coproc_cmd_voice_dial_t vd; memset(&vd, 0, sizeof(vd));
+            dispatch_via_wire(&ctx, &env, COPROC_CMD_VOICE_DIAL, 226, 0, &vd, sizeof(vd));
+            assert(env.last_op == COPROC_RSP_ERROR && env.last_data[0] == COPROC_ERR_UNSUPPORTED);
+        }
     }
 
     /* 47. Emulator CPU/APU audit regressions:
