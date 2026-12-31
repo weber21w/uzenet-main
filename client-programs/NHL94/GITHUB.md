@@ -1,5 +1,9 @@
 # Build46 source snapshot
 
+For the next gameplay agent, start with [the parity handoff](HANDOFF.md). It
+distinguishes recorded-schedule evidence from deployed timing, documents known
+divergences and user observations, and gives reproduction commands and next steps.
+
 This directory contains the matching Build46 source, frozen build inputs, numeric reference fixtures, validation evidence, and the single padded `NHL94.UZE` cartridge published at <https://uzenet.us/try/nhl94/>.
 
 Copy only `NHL94.UZE` to the SD card. Its packrom `dependency=` payload is included; no separate runtime data file is required. The ESP8266 must have the matching compiled native profile described in [docs/FIRMWARE.md](docs/FIRMWARE.md).
