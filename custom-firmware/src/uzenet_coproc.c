@@ -4588,10 +4588,17 @@ _Static_assert(sizeof(cp_v3_t) == 12 && offsetof(cp_v3_t, y) == 4 &&
 _Static_assert(sizeof(coproc_fb_op_camera_3d_t) == 28 &&
                sizeof(coproc_fb_op_heightfield_t) == 20 &&
                sizeof(coproc_fb_op_mesh_batch_t) == 8 &&
-               sizeof(coproc_mesh_inst_t) == 16 &&
+               sizeof(coproc_mesh_inst_t) == 18 &&
                sizeof(coproc_vm_xform_mat_t) == 18 &&
                sizeof(coproc_vm_xform_batch_t) == 20,
                "Phase 11 3D wire structs must remain naturally aligned with zero padding");
+#else
+typedef char coproc_sa_3d_structs_[
+    (sizeof(mesh_vtx_t) == 8 && offsetof(mesh_vtx_t, sy) == 2 && offsetof(mesh_vtx_t, z) == 4 &&
+     sizeof(cp_v3_t) == 12 && offsetof(cp_v3_t, y) == 4 && offsetof(cp_v3_t, z) == 8 &&
+     sizeof(coproc_fb_op_camera_3d_t) == 28 && sizeof(coproc_fb_op_heightfield_t) == 20 &&
+     sizeof(coproc_fb_op_mesh_batch_t) == 8 && sizeof(coproc_mesh_inst_t) == 18 &&
+     sizeof(coproc_vm_xform_mat_t) == 18 && sizeof(coproc_vm_xform_batch_t) == 20) ? 1 : -1];
 #endif
 
 static int16_t mesh_proj(int32_t v, int32_t focal, int32_t z) {

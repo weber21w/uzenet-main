@@ -1510,7 +1510,7 @@ typedef struct {           /* naturally aligned, no padding */
     uint8_t  prim_first;
     uint8_t  prim_count;   /* 0 => all remaining primitives */
     uint8_t  reserved;
-} coproc_mesh_inst_t;      /* 16 B */
+} coproc_mesh_inst_t;      /* 18 B */
 
 #define COPROC_POLY_FLAG_OUTLINE  (1u << 0) /* Stroke closed polygon outline only */
 
