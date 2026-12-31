@@ -168,7 +168,7 @@ Not used in matches (`WIFI_PS_NONE`), but it explains what the setting avoids.
 - **To send while asleep:** `pm_allow_tx` refuses, the frame goes to the wait queue, the radio starts, and the frame leaves after the access point acknowledges "awake".
 - **Wake-up time** is learned: from 100 beacon arrivals it takes the window that covers about 5% to 95%.
 - **With power save off** the driver still sends an empty frame if nothing was sent for 10 s, so the access point does not forget us.
-- `esp_wifi_ps_lock()` keeps the radio awake without changing the mode. Nothing calls it today.
+- `esp_wifi_ps_lock()` keeps the radio awake without changing the mode. The SDK's `tcpip_adapter` holds it while DHCP is running.
 
 ### 11. Assertions
 

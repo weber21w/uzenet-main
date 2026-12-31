@@ -29,7 +29,7 @@ Clean-room technical documentation of the **8 closed-source Espressif archives**
 | `libpp.a` | 8 | 200 | 43,041 | Every function read + key paths silicon-verified (`wDev_ProcessFiq <= 17.9 µs`) | [libpp.md](libpp.md), [WDEV_REGISTERS.md](WDEV_REGISTERS.md) |
 | `libphy.a` | 10 | 271 | 54,415 | Vtables, I2C overrides, cal/delay audited + `phy_wakeup_rf` lockout fixed | [libphy.md](libphy.md) |
 | `libespnow.a` | 2 | 33 | 4,988 | Mapped + `rsil 3` audited | [libespnow.md](libespnow.md) |
-| `libnet80211.a` | 25 | 395 | 73,269 | Mapped + Wi-Fi API/state audited | [libnet80211.md](libnet80211.md) |
+| `libnet80211.a` | 25 | 395 | 73,269 | Every function read; behaviour documented | [libnet80211.md](libnet80211.md) |
 | `libesp8266_at_core.a` | 10 | 161 | 78,431 | Mapped + `apply_overlay.py` hooks + `at_port`/`at_ipCmd` bugs & ping-pong fix | [libesp8266_at_core.md](libesp8266_at_core.md) |
 
 ## Reproducing the Facts

@@ -14,7 +14,7 @@ Master reference for all **8 closed-source archives** (**65 linked objects**, **
 | [`libespnow.a`](libespnow.md) | 2 | 33 | 0 | 4,988 | 505 | 4 | 0 | `inline_literals` | Mapped + IRQ audited |
 | [`libpp.a`](libpp.md) | 8 | 200 | 0 | 43,041 | 2,974 | 387 | 3,073 | `inline_literals` | Every function read; behaviour documented |
 | [`libphy.a`](libphy.md) | 10 | 271 | 0 | 54,415 | 2,296 | 47 | 57 | `inline_literals` | Mapped + delay/vtable audited |
-| [`libnet80211.a`](libnet80211.md) | 25 | 395 | 46 | 73,223 | 4,754 | 142 | 1,374 | `inline_literals` | Mapped + API/state audited |
+| [`libnet80211.a`](libnet80211.md) | 25 | 395 | 46 | 73,223 | 4,754 | 142 | 1,374 | `inline_literals` | Every function read; behaviour documented |
 | [`libesp8266_at_core.a`](libesp8266_at_core.md) | 10 | 161 | 190 | 78,241 | 7,908 | 81 | 3,075 | `separate_literals` | Mapped + overlay hooks |
 | **Total** | **65** | **1,115** | **444** | **258,102** | **18,665** | **661** | **7,591** | — | **65 / 65 1:1 Verified** |
 
