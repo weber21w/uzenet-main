@@ -320,6 +320,7 @@ un_compact_md5_block:
     .align 4
     .literal_position
 
+    .align 4
 .Laes_xtime4:
     movi    a12, 0x7f7f7f7f
     and     a11, a10, a12
@@ -334,6 +335,7 @@ un_compact_md5_block:
 
 /* Input: a10 = column [b0, b1, b2, b3]. Output: a10 = MixColumns(a10).
  * Clobbers: a8, a9, a11, a12, a13, a14. */
+    .align 4
 .Laes_mix_col:
     ssai    8
     src     a8, a10, a10       /* r1 = [b1, b2, b3, b0] */
@@ -351,6 +353,7 @@ un_compact_md5_block:
 
 /* XOR 16 bytes at a8 into aligned [a1..a1+15] (handles aligned & unaligned a8).
  * Clobbers: a8, a9, a10, a11, a12, a13. */
+    .align 4
 .Laes_xor16_stack:
     mov.n   a9, a1
     addi    a13, a1, 16
@@ -377,6 +380,7 @@ un_compact_md5_block:
 
 /* Copy 16 bytes from a8 (arbitrary alignment) to a9 (arbitrary alignment).
  * Clobbers: a8, a9, a10, a11. */
+    .align 4
 .Laes_copy16:
     addi    a11, a9, 16
     or      a10, a8, a9
@@ -403,6 +407,7 @@ un_compact_md5_block:
  *   into [a1+16..a1+31].
  *   Inputs: a6 = 4B-aligned sbox ptr, a7 = row_stride (5 or 13).
  *   Clobbers: a8..a15. */
+    .align 4
 .Laes_sub_shift:
     movi.n  a15, 0             /* col byte offset = 0, 4, 8, 12 */
 .Laes_ss_col:

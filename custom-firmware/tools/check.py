@@ -130,6 +130,12 @@ print(run(OUT/'test_coproc').strip())
 run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/uzenet_coproc.c','src/uzenet_coproc_cpu.c',
     'tests/test_coproc_mesh.c','-o',OUT/'test_coproc_mesh')
 print(run(OUT/'test_coproc_mesh').strip())
+run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-DCOPROC_MODEL_CYCLES=1','-Iinclude',
+    'src/uzenet_coproc.c','src/uzenet_coproc_cpu.c','tests/test_coproc_3d.c','-o',OUT/'test_coproc_3d')
+print(run(OUT/'test_coproc_3d').strip())
+run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-DCONFIG_ESPTOOLPY_FLASHSIZE_1MB=1','-Iinclude',
+    'src/uzenet_coproc.c','src/uzenet_coproc_cpu.c','tests/test_coproc_3d.c','-o',OUT/'test_coproc_3d_1m')
+print(run(OUT/'test_coproc_3d_1m').strip())
 run(cc,'-std=c99','-Os','-Wall','-Wextra','-Werror','-Iinclude','src/uzenet_coproc.c','src/uzenet_coproc_cpu.c',
     'tests/test_coproc_run4.c','-o',OUT/'test_coproc_run4')
 print(run(OUT/'test_coproc_run4').strip())

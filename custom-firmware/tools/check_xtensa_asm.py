@@ -287,6 +287,17 @@ void ref_mesh_view(const int32_t m[12], const int16_t v[3], int32_t out[3]) {
     mesh_view((const cp_v3_t *)(const void *)m, &mv, &o);
     out[0] = o.x; out[1] = o.y; out[2] = o.z;
 }
+void ref_mat3_rot5(int32_t m[15], const int32_t cs[10]) {
+    mat3_rot5((cp_v3_t *)(void *)m, cs);
+}
+int ref_clip_tri_near(const int32_t in[9], int32_t near_z, int32_t out[12]) {
+    return clip_tri_near((const cp_v3_t *)(const void *)in, near_z, (cp_v3_t *)(void *)out);
+}
+void ref_mesh_proj_batch(const int32_t m[12], const void *verts, uint32_t nv_stride,
+                         const int32_t proj[5], void *vt_out, int32_t zmm[2]) {
+    mesh_proj_batch((const cp_v3_t *)(const void *)m, verts, (uint16_t)(nv_stride & 0xFFFFu),
+                    (uint8_t)(nv_stride >> 16), proj, (mesh_vtx_t *)vt_out, zmm);
+}
 void ref_fb_edge_init(void *e, const int16_t *a, const int16_t *b, int32_t y) {
     fb_edge_init((fb_edge_t *)e, a, b, y);
 }
@@ -1125,6 +1136,12 @@ extern void     ref_rot2_q14(int32_t *a, int32_t *b, int32_t c, int32_t s);
 extern void     un_asm_rot2_q14(int32_t *a, int32_t *b, int32_t c, int32_t s);
 extern void     ref_mesh_view(const int32_t m[12], const int16_t v[3], int32_t out[3]);
 extern void     un_asm_mesh_view(const int32_t m[12], const int16_t v[3], int32_t out[3]);
+extern void     ref_mat3_rot5(int32_t m[15], const int32_t cs[10]);
+extern void     un_asm_mat3_rot5(int32_t m[15], const int32_t cs[10]);
+extern int      ref_clip_tri_near(const int32_t in[9], int32_t near_z, int32_t out[12]);
+extern int      un_asm_clip_tri_near(const int32_t in[9], int32_t near_z, int32_t out[12]);
+extern void     ref_mesh_proj_batch(const int32_t m[12], const void *verts, uint32_t nv_stride, const int32_t proj[5], void *vt_out, int32_t zmm[2]);
+extern void     un_asm_mesh_proj_batch(const int32_t m[12], const void *verts, uint32_t nv_stride, const int32_t proj[5], void *vt_out, int32_t zmm[2]);
 extern void     ref_fb_edge_init(void *e, const int16_t *a, const int16_t *b, int32_t y);
 extern void     un_asm_fb_edge_init(void *e, const int16_t *a, const int16_t *b, int32_t y);
 extern void     ref_fb_rows_fast(uint8_t *const ptrs[3], void *e, uint32_t y_end, uint32_t clip_x, uint32_t sm, uint32_t fcd);
@@ -2210,6 +2227,70 @@ static int test_phase4_3d(void) {
         c_mv += (t1 - t0); a_mv += (t2 - t1);
     }
     print_bench("mesh_view (128x) ", c_mv, a_mv);
+
+    /* 1b. mat3_rot5 (identity skips + full 5-angle rotations) */
+    uint32_t c_mr = 0, a_mr = 0;
+    for (int k = 0; k < 64; k++) {
+        int32_t mr[15], ma[15], cs[10];
+        for (int j = 0; j < 15; j++) mr[j] = ma[j] = (int32_t)(int16_t)rng32();
+        for (int j = 0; j < 5; j++) {
+            if ((k + j) % 3 == 0) { cs[2*j] = 16384; cs[2*j+1] = 0; }
+            else { cs[2*j] = (int16_t)(rng32() & 0x7FFFu) - 16384; cs[2*j+1] = (int16_t)(rng32() & 0x7FFFu) - 16384; }
+        }
+        t0 = rd_ccount(); ref_mat3_rot5(mr, cs);
+        t1 = rd_ccount(); un_asm_mat3_rot5(ma, cs);
+        t2 = rd_ccount();
+        if (memcmp(mr, ma, sizeof(mr)) != 0) { puts_s("FAIL: mat3_rot5\n"); return 88; }
+        c_mr += (t1 - t0); a_mr += (t2 - t1);
+    }
+    print_bench("mat3_rot5 (64x)  ", c_mr, a_mr);
+
+    /* 1c. clip_tri_near (all-in, all-out, 1-in, 2-in, extreme 64-bit borrow) */
+    uint32_t c_ct = 0, a_ct = 0;
+    for (int k = 0; k < 128; k++) {
+        int32_t in[9], out_r[12], out_a[12];
+        int32_t nz = (k & 1) ? 16 : 1;
+        for (int j = 0; j < 9; j++) {
+            if (k < 4) in[j] = (j % 3 == 2) ? ((j / 3 == (k & 1)) ? -0x40000000 : 0x40000000) : (int32_t)(int16_t)rng32() * 8;
+            else in[j] = (int32_t)(int16_t)rng32();
+        }
+        memset(out_r, 0xA5, sizeof(out_r));
+        memset(out_a, 0xA5, sizeof(out_a));
+        t0 = rd_ccount(); int nr = ref_clip_tri_near(in, nz, out_r);
+        t1 = rd_ccount(); int na = un_asm_clip_tri_near(in, nz, out_a);
+        t2 = rd_ccount();
+        if (nr != na || (nr > 0 && memcmp(out_r, out_a, (size_t)nr * 12u) != 0)) {
+            puts_s("FAIL: clip_tri_near k="); put_u32((uint32_t)k); puts_s("\n"); return 89;
+        }
+        c_ct += (t1 - t0); a_ct += (t2 - t1);
+    }
+    print_bench("clip_tri  (128x) ", c_ct, a_ct);
+
+    /* 1d. mesh_proj_batch (stride 6 & 8, scaled > 32768 axes, near-z mix, nv=0) */
+    uint32_t c_mp = 0, a_mp = 0;
+    int32_t m_big[12] = { 49152, -12000, 9000, -14000, 42000, -6000, 11000, 5000, -38000, 200, -100, 240 };
+    int32_t proj[5] = { 82, 82, 64, 40, 16 };
+    for (int st_i = 0; st_i < 2; st_i++) {
+        uint32_t stride = st_i ? 8u : 6u;
+        uint8_t vbuf[32 * 8];
+        uint32_t vr[32 * 2], va[32 * 2];
+        int32_t zmr[2], zma[2];
+        memset(vr, 0x5A, sizeof(vr)); memset(va, 0x5A, sizeof(va));
+        for (int j = 0; j < 32; j++) {
+            int16_t *p = (int16_t *)(void *)(vbuf + (uint32_t)j * stride);
+            p[0] = (int16_t)((int32_t)(rng32() % 500u) - 250);
+            p[1] = (int16_t)((int32_t)(rng32() % 500u) - 250);
+            p[2] = (int16_t)((int32_t)(rng32() % 600u) - 300);
+        }
+        t0 = rd_ccount(); ref_mesh_proj_batch(m_big, vbuf, 32u | (stride << 16), proj, vr, zmr);
+        t1 = rd_ccount(); un_asm_mesh_proj_batch(m_big, vbuf, 32u | (stride << 16), proj, va, zma);
+        t2 = rd_ccount();
+        if (zmr[0] != zma[0] || zmr[1] != zma[1] || memcmp(vr, va, sizeof(vr)) != 0) {
+            puts_s("FAIL: mesh_proj_batch st="); put_u32(stride); puts_s("\n"); return 90;
+        }
+        c_mp += (t1 - t0); a_mp += (t2 - t1);
+    }
+    print_bench("proj_bat  (64v)  ", c_mp, a_mp);
 
     /* 2. fb_edge_init (m==0 fast path + m>0 clipped top + pos/neg/zero slopes) */
     uint32_t c_ei = 0, a_ei = 0;
@@ -3431,7 +3512,7 @@ int test_main(void) {
     if ((rc = test_phase8()) != 0) return rc;
     if ((rc = test_phase9()) != 0) return rc;
     if ((rc = test_phase10()) != 0) return rc;
-    puts_s("PASS: all 118 Xtensa LX106 assembly kernels match C reference bit-for-bit!\n");
+    puts_s("PASS: all 121 Xtensa LX106 assembly kernels match C reference bit-for-bit!\n");
     return 0;
 }
 '''
@@ -3471,6 +3552,7 @@ def main():
         asm_crypto_o = td / "asm_crypto.o"
         subprocess.check_call([
             str(CC), "-Wa,--text-section-literals", "-Wa,--longcalls",
+            "-Wa,--no-target-align",
             "-c", str(ROOT / "firmware/un_compact_crypto_xtensa.S"), "-o", str(asm_crypto_o)
         ])
 
@@ -3489,6 +3571,7 @@ def main():
         asm_coproc_o = td / "asm_coproc.o"
         subprocess.check_call([
             str(CC), "-Wa,--text-section-literals", "-Wa,--longcalls",
+            "-Wa,--no-target-align",
             "-c", str(ROOT / "firmware/un_coproc_asm_xtensa.S"), "-o", str(asm_coproc_o)
         ])
 
@@ -3563,6 +3646,9 @@ def main():
             ("planar_px",        [".text.planar_px"], [".text.un_asm_planar_px"]),
             ("rot2_q14",         [".text.rot2_q14"], [".text.un_asm_rot2_q14"]),
             ("mesh_view",        [".text.mesh_view"], [".text.un_asm_mesh_view"]),
+            ("mat3_rot5",        [".text.mat3_rot5"], [".text.un_asm_mat3_rot5"]),
+            ("clip_tri_near",    [".text.clip_tri_near"], [".text.un_asm_clip_tri_near"]),
+            ("mesh_proj_batch",  [".text.mesh_proj_batch", ".text.mesh_point_p", ".text.mesh_proj"], [".text.un_asm_mesh_proj_batch"]),
             ("fb_edge_init",     [".text.fb_edge_init"], [".text.un_asm_fb_edge_init"]),
             ("fb_rows_fast+z",   [".text.fb_rows", ".text.fb_row_put"], [".text.un_asm_fb_rows_fast"]),
             ("raster_tex_col",   [".text.ref_raster_tex_col"], [".text.un_asm_raster_tex_col"]),
@@ -3616,7 +3702,7 @@ def main():
             as_ = sum(ap_sz.get(k, 0) for k in ak)
             c_cp_tot += cs; a_cp_tot += as_
             print(f"  {label:18s}: C={cs:4d} B -> ASM={as_:4d} B ({as_ - cs:+d} B)")
-        print(f"  Coproc+CPU+3D(114): C={c_cp_tot} B -> ASM={a_cp_tot} B ({a_cp_tot - c_cp_tot:+d} B)")
+        print(f"  Coproc+CPU+3D(117): C={c_cp_tot} B -> ASM={a_cp_tot} B ({a_cp_tot - c_cp_tot:+d} B)")
 
         elf = td / "test_all.elf"
         subprocess.check_call([

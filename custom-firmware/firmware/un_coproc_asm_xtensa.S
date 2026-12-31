@@ -1627,6 +1627,7 @@ un_asm_vm_run_fast:
     ret.n
 
 /* Local helper: materialize ADD flags for ua=[sp+0], ur=a12, ub=a12-ua. */
+    .align 4
 .Lvm_set_add_flags:
     l32i.n  a9, a1, 0          /* ua = fx */
     sub     a15, a12, a9       /* ub = fa - fx */
@@ -1648,6 +1649,7 @@ un_asm_vm_run_fast:
     ret.n
 
 /* Local helper: materialize SUB flags for ua=a12, ub=a13, ur=a12-a13. */
+    .align 4
 .Lvm_set_sub_flags:
     sub     a9, a12, a13
     movi.n  a14, 0
@@ -4211,14 +4213,14 @@ un_asm_mesh_view:
     l16si   a5, a3, 0          /* x */
     l16si   a6, a3, 2          /* y */
     l16si   a7, a3, 4          /* z */
-    /* out->x */
+    /* out->x (mull supports arbitrary 32-bit scaled axes m[0..2]) */
     l32i.n  a8, a2, 0
-    mul16s  a8, a5, a8
+    mull    a8, a5, a8
     l32i.n  a9, a2, 12
-    mul16s  a9, a6, a9
+    mull    a9, a6, a9
     add.n   a8, a8, a9
     l32i.n  a9, a2, 24
-    mul16s  a9, a7, a9
+    mull    a9, a7, a9
     add.n   a8, a8, a9
     srai    a8, a8, 14
     l32i.n  a9, a2, 36
@@ -4226,12 +4228,12 @@ un_asm_mesh_view:
     s32i.n  a8, a4, 0
     /* out->y */
     l32i.n  a8, a2, 4
-    mul16s  a8, a5, a8
+    mull    a8, a5, a8
     l32i.n  a9, a2, 16
-    mul16s  a9, a6, a9
+    mull    a9, a6, a9
     add.n   a8, a8, a9
     l32i.n  a9, a2, 28
-    mul16s  a9, a7, a9
+    mull    a9, a7, a9
     add.n   a8, a8, a9
     srai    a8, a8, 14
     l32i.n  a9, a2, 40
@@ -4239,12 +4241,12 @@ un_asm_mesh_view:
     s32i.n  a8, a4, 4
     /* out->z */
     l32i.n  a8, a2, 8
-    mul16s  a8, a5, a8
+    mull    a8, a5, a8
     l32i.n  a9, a2, 20
-    mul16s  a9, a6, a9
+    mull    a9, a6, a9
     add.n   a8, a8, a9
     l32i.n  a9, a2, 32
-    mul16s  a9, a7, a9
+    mull    a9, a7, a9
     add.n   a8, a8, a9
     srai    a8, a8, 14
     l32i.n  a9, a2, 44
@@ -4252,6 +4254,313 @@ un_asm_mesh_view:
     s32i.n  a8, a4, 8
     ret.n
     .size   un_asm_mesh_view, .-un_asm_mesh_view
+
+
+/* ----------------------------------------------------------------------------
+ * void un_asm_mat3_rot5(int32_t m[15], const int32_t cs[10])
+ *   a2 = m (cp_v3_t[5]), a3 = cs (5 x {cos_q14, sin_q14})
+ *   5-pass Q14 rotation: roll(0:x,y,3), pitch(1:y,z,3), yaw(2:x,z,3),
+ *   cam_yaw(3:x,z,5), cam_pitch(4:y,z,5). Zero-angle passes skip in 4 insns.
+ * ---------------------------------------------------------------------------- */
+    .section .text.un_asm_mat3_rot5, "ax"
+    .align 4
+    .literal_position
+    .global un_asm_mat3_rot5
+    .type   un_asm_mat3_rot5, @function
+un_asm_mat3_rot5:
+    addi    a1, a1, -16
+    s32i.n  a12, a1, 0
+    s32i.n  a13, a1, 4
+    movi.n  a4, 0              /* i = 0 */
+.Lmr5_pass:
+    l32i.n  a5, a3, 0          /* c */
+    l32i.n  a6, a3, 4          /* s */
+    addi.n  a3, a3, 8
+    bnez.n  a6, .Lmr5_run
+    movi.n  a7, 1
+    slli    a7, a7, 14         /* 16384 */
+    beq     a5, a7, .Lmr5_next
+.Lmr5_run:
+    movi.n  a7, 0              /* off_a = x */
+    movi.n  a8, 8              /* off_b = z */
+    movi.n  a9, 3              /* count = 3 */
+    bnez.n  a4, .Lmr5_not0
+    movi.n  a8, 4              /* i==0: (x, y), 3 */
+    j       .Lmr5_go
+.Lmr5_not0:
+    movi.n  a10, 1
+    beq     a4, a10, .Lmr5_sety /* i==1: (y, z), 3 */
+    movi.n  a10, 3
+    blt     a4, a10, .Lmr5_go   /* i==2: (x, z), 3 */
+    movi.n  a9, 5               /* i>=3: count = 5 */
+    beq     a4, a10, .Lmr5_go   /* i==3: (x, z), 5 */
+.Lmr5_sety:
+    movi.n  a7, 4               /* i==1 or 4: off_a = y */
+.Lmr5_go:
+    add.n   a7, a2, a7
+    add.n   a8, a2, a8
+.Lmr5_inner:
+    l32i.n  a10, a7, 0
+    l32i.n  a11, a8, 0
+    mull    a12, a10, a5
+    mull    a13, a11, a6
+    sub     a12, a12, a13
+    srai    a12, a12, 14
+    s32i.n  a12, a7, 0
+    mull    a12, a10, a6
+    mull    a13, a11, a5
+    add.n   a12, a12, a13
+    srai    a12, a12, 14
+    s32i.n  a12, a8, 0
+    addi.n  a7, a7, 12
+    addi.n  a8, a8, 12
+    addi.n  a9, a9, -1
+    bnez.n  a9, .Lmr5_inner
+.Lmr5_next:
+    addi.n  a4, a4, 1
+    movi.n  a10, 5
+    bne     a4, a10, .Lmr5_pass
+    l32i.n  a12, a1, 0
+    l32i.n  a13, a1, 4
+    addi    a1, a1, 16
+    ret.n
+    .size   un_asm_mat3_rot5, .-un_asm_mat3_rot5
+
+
+/* ----------------------------------------------------------------------------
+ * int un_asm_clip_tri_near(const int32_t in[9], int32_t near_z, int32_t out[12])
+ *   a2 = in (cp_v3_t[3]), a3 = near_z, a4 = out (cp_v3_t[4])
+ *   Bit-exact to C int64_t clip_tri_near(); returns n_out (0..4) in a2.
+ * ---------------------------------------------------------------------------- */
+    .section .text.un_asm_clip_tri_near, "ax"
+    .align 4
+    .literal_position
+    .global un_asm_clip_tri_near
+    .type   un_asm_clip_tri_near, @function
+un_asm_clip_tri_near:
+    addi    a1, a1, -64
+    s32i.n  a0,  a1, 0
+    s32i.n  a12, a1, 4
+    s32i.n  a13, a1, 8
+    s32i.n  a14, a1, 12
+    s32i.n  a15, a1, 16
+    mov.n   a12, a2            /* in base */
+    mov.n   a13, a3            /* near_z */
+    mov.n   a14, a4            /* out ptr */
+    movi.n  a2, 0
+    s32i.n  a2, a1, 20         /* i = 0 */
+    s32i.n  a2, a1, 24         /* n_out = 0 */
+.Lctn_edge:
+    l32i.n  a2, a1, 20         /* i */
+    addx2   a3, a2, a2         /* 3*i */
+    slli    a3, a3, 2          /* 12*i */
+    add.n   a3, a12, a3        /* pa */
+    s32i.n  a3, a1, 28
+    addi.n  a4, a2, 1          /* (i+1)%3 */
+    movi.n  a5, 3
+    bne     a4, a5, .Lctn_nb
+    movi.n  a4, 0
+.Lctn_nb:
+    addx2   a4, a4, a4         /* 3*next */
+    slli    a4, a4, 2          /* 12*next */
+    add.n   a4, a12, a4        /* pb */
+    s32i.n  a4, a1, 32
+    l32i.n  a5, a3, 8          /* az */
+    l32i.n  a6, a4, 8          /* bz */
+    movi.n  a7, 0
+    blt     a5, a13, .Lctn_ina0
+    movi.n  a7, 1              /* ina = 1 */
+    l32i.n  a8, a3, 0
+    l32i.n  a9, a3, 4
+    s32i.n  a8, a14, 0
+    s32i.n  a9, a14, 4
+    s32i.n  a5, a14, 8
+    addi.n  a14, a14, 12
+    l32i.n  a8, a1, 24
+    addi.n  a8, a8, 1
+    s32i.n  a8, a1, 24
+.Lctn_ina0:
+    movi.n  a8, 0
+    blt     a6, a13, .Lctn_inb0
+    movi.n  a8, 1
+.Lctn_inb0:
+    beq     a7, a8, .Lctn_next
+    /* Exact 64-bit dz = (int64_t)bz - (int64_t)az */
+    sub     a2, a6, a5
+    srai    a3, a6, 31
+    srai    a9, a5, 31
+    sub     a3, a3, a9
+    bgeu    a6, a5, .Lctn_dz_ok
+    addi.n  a3, a3, -1
+.Lctn_dz_ok:
+    s32i.n  a2, a1, 36         /* dz_lo */
+    s32i.n  a3, a1, 40         /* dz_hi */
+    /* Exact 64-bit num = (int64_t)near_z - (int64_t)az */
+    sub     a2, a13, a5
+    srai    a3, a13, 31
+    sub     a3, a3, a9
+    bgeu    a13, a5, .Lctn_nm_ok
+    addi.n  a3, a3, -1
+.Lctn_nm_ok:
+    s32i.n  a2, a1, 44         /* num_lo */
+    s32i.n  a3, a1, 48         /* num_hi */
+    movi.n  a15, 0             /* coord offset: 0 (x), then 4 (y) */
+.Lctn_xy:
+    l32i.n  a2, a1, 28         /* pa */
+    l32i.n  a3, a1, 32         /* pb */
+    add.n   a2, a2, a15
+    add.n   a3, a3, a15
+    l32i.n  a6, a2, 0          /* a.c */
+    l32i.n  a7, a3, 0          /* b.c */
+    sub     a2, a7, a6         /* (int32_t)(b.c - a.c) */
+    srai    a3, a2, 31         /* sign-extend to int64_t */
+    l32i.n  a4, a1, 44         /* num_lo */
+    l32i.n  a5, a1, 48         /* num_hi */
+    call0   __muldi3
+    l32i.n  a4, a1, 36         /* dz_lo */
+    l32i.n  a5, a1, 40         /* dz_hi */
+    call0   __divdi3
+    l32i.n  a6, a1, 28         /* pa */
+    add.n   a6, a6, a15
+    l32i.n  a6, a6, 0          /* a.c */
+    add.n   a2, a2, a6
+    add.n   a3, a14, a15
+    s32i.n  a2, a3, 0
+    addi.n  a15, a15, 4
+    movi.n  a4, 8
+    bne     a15, a4, .Lctn_xy
+    s32i.n  a13, a14, 8        /* iv.z = near_z */
+    addi.n  a14, a14, 12
+    l32i.n  a8, a1, 24
+    addi.n  a8, a8, 1
+    s32i.n  a8, a1, 24
+.Lctn_next:
+    l32i.n  a2, a1, 20
+    addi.n  a2, a2, 1
+    s32i.n  a2, a1, 20
+    movi.n  a3, 3
+    bne     a2, a3, .Lctn_edge
+    l32i.n  a2, a1, 24         /* return n_out */
+    l32i.n  a0,  a1, 0
+    l32i.n  a12, a1, 4
+    l32i.n  a13, a1, 8
+    l32i.n  a14, a1, 12
+    l32i.n  a15, a1, 16
+    addi    a1, a1, 64
+    ret.n
+    .size   un_asm_clip_tri_near, .-un_asm_clip_tri_near
+
+
+/* ----------------------------------------------------------------------------
+ * void un_asm_mesh_proj_batch(const int32_t m[12], const void *verts,
+ *                             uint32_t nv_stride, const int32_t proj[5],
+ *                             void *vt_out, int32_t zmm[2])
+ *   a2 = m, a3 = verts, a4 = nv|(stride<<16), a5 = proj{fx,fy,hw,hh,nz},
+ *   a6 = vt_out (mesh_vtx_t[nv]), a7 = zmm[2]{zmin,zmax}.
+ * ---------------------------------------------------------------------------- */
+    .section .text.un_asm_mesh_proj_batch, "ax"
+    .align 4
+    .literal_position
+    .global un_asm_mesh_proj_batch
+    .type   un_asm_mesh_proj_batch, @function
+un_asm_mesh_proj_batch:
+    addi    a1, a1, -64
+    s32i.n  a0,  a1, 0
+    s32i.n  a12, a1, 4
+    s32i.n  a13, a1, 8
+    s32i.n  a14, a1, 12
+    s32i.n  a15, a1, 16
+    s32i.n  a2,  a1, 20        /* m */
+    s32i.n  a5,  a1, 24        /* proj */
+    s32i.n  a7,  a1, 28        /* zmm */
+    mov.n   a12, a3            /* verts */
+    mov.n   a13, a6            /* vt_out */
+    extui   a14, a4, 0, 16     /* nv */
+    extui   a3,  a4, 16, 16    /* stride */
+    s32i.n  a3,  a1, 52        /* stride */
+    movi.n  a2, -1
+    srli    a2, a2, 1          /* INT32_MAX */
+    s32i.n  a2,  a1, 32        /* zmin */
+    movi.n  a3, 1
+    slli    a3, a3, 31         /* INT32_MIN */
+    s32i.n  a3,  a1, 36        /* zmax */
+    beqz.n  a14, .Lmpb_done
+.Lmpb_lp:
+    l32i.n  a2, a1, 20         /* m */
+    mov.n   a3, a12            /* v */
+    addi    a4, a1, 40         /* &p (px@40, py@44, pz@48) */
+    call0   un_asm_mesh_view
+    l32i.n  a15, a1, 48        /* pz */
+    s32i.n  a15, a13, 4        /* vt->z = pz */
+    l32i.n  a2, a1, 32         /* zmin */
+    bge     a15, a2, .Lmpb_nmin
+    s32i.n  a15, a1, 32
+.Lmpb_nmin:
+    l32i.n  a2, a1, 36         /* zmax */
+    bge     a2, a15, .Lmpb_nmax
+    s32i.n  a15, a1, 36
+.Lmpb_nmax:
+    l32i.n  a4, a1, 24         /* proj */
+    l32i.n  a5, a4, 16         /* near_z */
+    blt     a15, a5, .Lmpb_next
+    /* Project X: half_w + clamp((px * focal_x) / pz, -8000, 8000) */
+    l32i.n  a2, a1, 40         /* px */
+    l32i.n  a3, a4, 0          /* focal_x */
+    mull    a2, a2, a3
+    mov.n   a3, a15            /* pz */
+    call0   __divsi3
+    movi    a3, 125
+    slli    a3, a3, 6          /* 8000 */
+    blt     a2, a3, .Lmpb_xhi
+    mov.n   a2, a3
+.Lmpb_xhi:
+    neg     a3, a3             /* -8000 */
+    bge     a2, a3, .Lmpb_xlo
+    mov.n   a2, a3
+.Lmpb_xlo:
+    l32i.n  a4, a1, 24         /* proj */
+    l32i.n  a5, a4, 8          /* half_w */
+    add.n   a2, a5, a2
+    s16i    a2, a13, 0         /* vt->sx */
+    /* Project Y: half_h - clamp((py * focal_y) / pz, -8000, 8000) */
+    l32i.n  a2, a1, 44         /* py */
+    l32i.n  a3, a4, 4          /* focal_y */
+    mull    a2, a2, a3
+    mov.n   a3, a15            /* pz */
+    call0   __divsi3
+    movi    a3, 125
+    slli    a3, a3, 6          /* 8000 */
+    blt     a2, a3, .Lmpb_yhi
+    mov.n   a2, a3
+.Lmpb_yhi:
+    neg     a3, a3             /* -8000 */
+    bge     a2, a3, .Lmpb_ylo
+    mov.n   a2, a3
+.Lmpb_ylo:
+    l32i.n  a4, a1, 24         /* proj */
+    l32i.n  a5, a4, 12         /* half_h */
+    sub     a2, a5, a2
+    s16i    a2, a13, 2         /* vt->sy */
+.Lmpb_next:
+    l32i.n  a3, a1, 52         /* stride */
+    add.n   a12, a12, a3
+    addi.n  a13, a13, 8
+    addi.n  a14, a14, -1
+    bnez.n  a14, .Lmpb_lp
+.Lmpb_done:
+    l32i.n  a4, a1, 28         /* zmm */
+    l32i.n  a2, a1, 32         /* zmin */
+    l32i.n  a3, a1, 36         /* zmax */
+    s32i.n  a2, a4, 0
+    s32i.n  a3, a4, 4
+    l32i.n  a0,  a1, 0
+    l32i.n  a12, a1, 4
+    l32i.n  a13, a1, 8
+    l32i.n  a14, a1, 12
+    l32i.n  a15, a1, 16
+    addi    a1, a1, 64
+    ret.n
+    .size   un_asm_mesh_proj_batch, .-un_asm_mesh_proj_batch
 
 
 /* ----------------------------------------------------------------------------
@@ -8774,6 +9083,7 @@ un_asm_lz4_8_encode_lines:
     ret.n
 
 /* Local leaf helpers (clobber a3,a4,a10,a11; a0 is saved at [sp+0]) */
+    .align 4
 .Llz8_add_ext:
     movi.n  a11, 15
     bltu    a10, a11, .Llz8_ae_ret
@@ -8788,6 +9098,7 @@ un_asm_lz4_8_encode_lines:
 .Llz8_ae_ret:
     ret.n
 
+    .align 4
 .Llz8_put_ext:
     movi.n  a11, 15
     bltu    a3, a11, .Llz8_pe_ret
@@ -8805,6 +9116,7 @@ un_asm_lz4_8_encode_lines:
 .Llz8_pe_ret:
     ret.n
 
+    .align 4
 .Llz8_copy_a6:
     add.n   a4, a3, a6
 .Llz8_cp_lp:
