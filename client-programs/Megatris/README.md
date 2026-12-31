@@ -64,7 +64,9 @@ become available after the complete hash verifies. The authenticated ordered
 stream delivers each record once, preventing duplicate garbage credit. Cancellation uses
 only garbage already accepted by that well; it does not predict future attacks.
 Final records stop both owners and must
-verify before results are shown. A full retained-input buffer applies bounded
+verify before results are shown. An owner more than 12 ticks ahead of the other
+player skips one frame in eight until the lead shrinks, so delay or a paused
+peer never stops play outright. A full retained-input buffer applies bounded
 backpressure; a long outage can still pause play and eventually disconnect.
 This is independent simulation with delayed opponent replay, not rollback.
 A round is bounded to 65,535 owner ticks (about 18 minutes at 60 Hz); exhausting
