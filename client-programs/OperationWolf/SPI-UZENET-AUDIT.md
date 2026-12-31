@@ -432,3 +432,42 @@ scenes remain declared fixtures, not unassisted gameplay claims. No additional
 physical Hyperkin, UART electrical or SPI receive/CS margin qualification is
 claimed. Deployment requires only the padded OPWOLF.UZE containing its complete
 asset/data payload. Source packages exclude the supplied SMS/NES ROMs.
+
+## v0.9.7 release: title and art/results corrections
+
+Build 2026123102, SHA-256 `6c72a344a81287c77d6489d221809ae0b1a96ec7dff5338079d12fd7da38b304`,
+program 61404 bytes, static SRAM 3328 bytes, single padded UZE 716800 bytes.
+All 57 release commands pass for this exact artifact, and its clean source
+rebuild is byte-identical. Earlier evidence above remains scoped to its ROM.
+
+The 128x84 static title uses the supplied WOLF wordmark with native lettering
+and quiet green panels. Mode text remains at y=34,48,62, retaining joypad cursor
+and either-port mouse hit targets. Every emitted title DAC pixel (21376) and
+all 167 scanlines pass. Its palette retains cursor white/yellow. It adds no
+runtime code, SRAM, extra read, animation or timing work.
+
+Jungle/Airport walking and hit primitives now use the normal CHR's left/right
+slots; the previous adaptation swapped them. All twelve valid directional
+poses form one connected body. Vehicles/aircraft and the camp guard retain
+691 original reduced-detail piece instances byte-for-byte. Original flipped
+CHR retains its own 2:1 sampling phase rather than being forced to mirror the
+reduced normal art. All 450 protected civilian/shared instances remain intact.
+The original simplified helicopter authoring function has been removed.
+
+Tally and combat-statistics cards contain short headings, labels and numbers.
+Only cards 25/31 change; timing, transitions, cues and the intro stream retain
+their prior bytes. Nonzero counter fixtures verify 25 shots/13 hits => 52 and
+4 grenades/3 hits => 75 at the original numeric columns. Original source score,
+bonus and percentage arithmetic remains unchanged.
+
+The existing SPI schedule, complete composition spans, cache bounds, 60 Hz
+input/cursor/audio publication and assembly no-work guard remain intact.
+Qualification covers all missions/ambushes, native/enhanced sound, both-port
+mouse workloads, exact visible two-field pictures, scene/retry transitions,
+assisted original-quota clears and two-console campaign/cancel/rejoin. The two
+independent network workloads use separate emulator folders, services, ports
+and reports; no test coverage was removed. Resource refills, absolute input
+and frozen pixel scenes remain declared fixtures, not unassisted playthroughs.
+Physical Hyperkin, UART electrical and SPI receive/CS margins remain unqualified.
+Only OPWOLF.UZE is required on the runtime SD card. Source archives exclude the
+supplied SMS/NES ROMs.

@@ -159,8 +159,8 @@ def generate():
   ImageDraw.Draw(original).rectangle((min(xs),min(ys),max(xs),max(ys)),fill=background)
   im=original.resize((128,72),Image.Resampling.NEAREST)
   add(f'ending-{rescued}',im,ENDS[i],1024,25,38)
- im=Image.new('RGB',(128,72));text(im,'MISSION RESULTS',16,(255,255,0));text(im,'RESCUE BONUS',34);text(im,'SCORE BELOW',48)
- add('tally',im,['RESCUED 0 BONUS 000000','SCORE 0000000','START OR FIRE TO CONTINUE'],1024,254)
+ im=Image.new('RGB',(128,72));text(im,'RESULTS',48,(255,255,0))
+ add('tally',im,['RESCUED 0 BONUS 000000','SCORE 0000000'],1024,254)
  raw=(ROOT/'assets/death/scenes.bin').read_bytes()
  for i,caption in enumerate(('YOU HAVE SUSTAINED A LETHAL INJURY SORRY BUT YOU ARE FINISHED HERE','YOU HAVE NO AMMUNITION LEFT YOU MUST JOIN THE PRISONERS','ALL THE PRISONERS ARE DEAD')):
   block=raw[(i==1)*STRIDE:(i==1)*STRIDE+STRIDE]
@@ -174,8 +174,8 @@ def generate():
  add('supplies',im,['P1 CLIPS 0 GRENADES 0','P2 CLIPS 0 GRENADES 0','START OR FIRE TO CONTINUE'],1024,255)
  im=Image.new('RGB',(128,72));text(im,'CONTINUE PLAY?',14,(255,255,0));text(im,'BUTTON 1 YES',34);text(im,'BUTTON 2 NO',46)
  add('continue',im,['START OR FIRE TO CONTINUE','GRENADE TO END','SCORE RESETS ON CONTINUE'],512,250)
- im=Image.new('RGB',(128,72));text(im,'COMBAT RESULTS',16,(255,255,0));text(im,'GUNFIRE AND GRENADES',34);text(im,'ACCURACY IN PERCENT',46)
- add('statistics',im,['GUN 0000 HIT 0000 RATE 00','GRE 0000 HIT 0000 RATE 00','SCORE 0000000'],512,32)
+ im=Image.new('RGB',(128,72));text(im,'STATS',48,(255,255,0))
+ add('statistics',im,['GUN 0000 HIT 0000 ACC  00','GRE 0000 HIT 0000 ACC  00','SCORE 0000000'],512,32)
  im=Image.new('RGB',(128,72));text(im,'GAME OVER',28,(255,255,0))
  add('game-over',im,['START OR FIRE TO CONTINUE'],2048,0)
  im=Image.new('RGB',(128,72));text(im,'UZENET',16,(255,255,0));text(im,'CONNECTING',34);text(im,'AND WAITING FOR P2',46)

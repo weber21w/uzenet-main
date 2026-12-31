@@ -3,8 +3,8 @@
 This authoring step is explicit; ordinary builds never regenerate a PNG. The
 ROM's sprite descriptors identify military actors and shared civilian pieces.
 Small soldiers receive the approved rifleman clusters, adapted to their actual
-piece layouts. Larger soldiers/vehicles retain their silhouettes with flat
-material clusters, selective shadows and hard edges instead of point samples.
+piece layouts. Larger soldiers use flat material clusters and selective shadows.
+Vehicles and the camp guard retain their original reduced detail/proportions.
 """
 import argparse
 from collections import Counter
@@ -14,8 +14,8 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 from extract_assets import ROOT
-from graphics import FORMS, rgb, sprite_origin
-from native_redraw import piece, apply_rifleman, correspondence
+from graphics import FORMS, atlas_image, rgb, sprite_origin
+from native_redraw import piece, apply_rifleman
 
 COUNTS = (37, 36, 36, 34, 16, 16, 34)
 MILITARY = ((0, 1, 2, 3, 4, 6, 7), (0, 1, 2, 3, 4),
@@ -143,36 +143,6 @@ def reduce_piece(source, palette, vehicle=False):
     return result
 
 
-def helicopter_pieces(source, palette, indices):
-    """One readable 16x16 cabin, shared by every matching helicopter family."""
-    reference = Image.open(ROOT / 'assets/graphics/source/stage-0-normal.png').convert('RGBA')
-    halves = ('.....KKK', '....KOOO', '...KWWWK', '...KYWYK',
-              '..KWWWWK', '..KWWWWK', '..KOOOOO', '..KOOOKK',
-              '..KOOKKK', '..KOOOKK', '..KOOOOK', '..KOOOOK',
-              '.DKOOOOO', 'DKKOOOOO', 'DK.KOOOO', 'KK..KKKK')
-    colors = {'.': (0,0,0,0), 'K': (0,0,0,255), 'O': (170,85,0,255),
-              'W': (255,255,255,255), 'Y': (255,255,0,255), 'D': (85,85,85,255)}
-    cabin = Image.new('RGBA', (16,16))
-    for y, half in enumerate(halves):
-        for x, c in enumerate(half + half[::-1]):
-            cabin.putpixel((x,y), native_color(colors[c], palette, True))
-    found = []
-    for target in sorted(indices):
-        high = piece(source, target, 2)
-        candidates = [(n, flip) for n in range(8) for flip in (False, True)
-                      if correspondence(ImageOps.mirror(piece(reference, 85+n, 2)) if flip
-                                        else piece(reference, 85+n, 2), high) is not None]
-        if len(candidates) == 1:
-            found.append((target, *candidates[0]))
-    if {n for _, n, _ in found} != set(range(8)):
-        return {}
-    result = {}
-    for target, n, flip in found:
-        replacement = cabin.crop((n%4*4, n//4*8, n%4*4+4, n//4*8+8))
-        result[target] = ImageOps.mirror(replacement) if flip else replacement
-    return result
-
-
 def soldier_pieces(stage, palette):
     art = Image.open(ROOT / 'assets/graphics/redraw/rifleman.png').convert('RGBA')
     result = {}
@@ -184,17 +154,10 @@ def soldier_pieces(stage, palette):
             for x, c in enumerate(row):
                 torso.putpixel((x, y), COLORS[c])
         result[0] = torso
-        for target, reference in ((1, 3), (2, 2), (3, 5), (4, 4),
-                                  (5, 7), (6, 6), (7, 9), (8, 8)):
-            result[target] = piece(art, reference)
-    elif stage == 4:
-        result = {0: piece(art, 0), 1: piece(art, 1)}
-        legs = Image.new('RGBA', (4, 8))
-        for y, row in enumerate(('DGDK', 'DGGK', 'DGDK', 'D.DK', 'D.DK', 'K.KK', 'K.KK', 'K.KK')):
-            for x, c in enumerate(row):
-                legs.putpixel((x, y), COLORS[c])
-        result[2] = legs
-        for target, reference in ((3, 4), (4, 5), (5, 6), (6, 7), (7, 8), (8, 9)):
+        # The normal CHR uses frame 1's left/right slots; frame 0 uses
+        # individually mirrored pieces. Do not infer their order from frame 0.
+        for target, reference in ((1, 2), (2, 3), (3, 4), (4, 5),
+                                  (5, 6), (6, 7), (7, 8), (8, 9)):
             result[target] = piece(art, reference)
     for index, image in result.items():
         pixels = []
@@ -225,7 +188,6 @@ def generate(directory, replace=False):
         protected = used(rom, stage, PROTECTED[stage])
         source = Image.open(ROOT / f'assets/graphics/source/stage-{stage}-normal.png').convert('RGBA')
         canonical = {i: reduce_piece(piece(source, i, 2), palette, i in vehicles) for i in ordinary - protected}
-        canonical.update(helicopter_pieces(source, palette, vehicles - protected))
         for index, image in soldier_pieces(stage, palette).items():
             if index in canonical:
                 canonical[index] = image
@@ -234,6 +196,7 @@ def generate(directory, replace=False):
             original = Image.open(path).convert('RGBA')
             selected = set(ordinary)
             protected_here = set(protected)
+            preserve_detail = set(vehicles)
             if form == 'special' and stage in SPECIAL:
                 prefix = 84 if stage == 1 else 80
                 selected = {i for i in ordinary if i >= prefix} | used(rom, stage, SPECIAL[stage])
@@ -241,14 +204,26 @@ def generate(directory, replace=False):
                 # Protect phase-specific civilians, not their unused normal CHR.
                 phase_civilians = (9, 10) if stage == 1 else ()
                 protected_here = used(rom, stage, phase_civilians)
+                preserve_detail = {i for i in vehicles if i >= prefix}
+                if stage == 5:
+                    preserve_detail |= used(rom, stage, SPECIAL[stage])
+            if stage == 4:
+                # Preserve the guard's complete original family: its narrow
+                # head, torso and hit poses do not fit the shared rifleman art.
+                preserve_detail |= set(range(13))
             selected -= protected_here | existing.get((stage, form), set())
+            preserve_detail &= selected
+            at = offset + 35856 + FORMS.index(form) * 2048
+            native = atlas_image(base[at:at + 2048], palette)
             image = Image.new('RGBA', (64, 64))
             entries = []
             for index in sorted(selected):
                 high = piece(original, index, 2)
                 normal_high = piece(source, index, 2)
                 mirrored = form == 'flipped' and index < COUNTS[stage] * 2
-                if form == 'special' and high.tobytes() != normal_high.tobytes():
+                if index in preserve_detail:
+                    replacement = piece(native, index)
+                elif form == 'special' and high.tobytes() != normal_high.tobytes():
                     replacement = reduce_piece(high, palette, stage == 5)
                 else:
                     assert high.tobytes() == (ImageOps.mirror(normal_high) if mirrored else normal_high).tobytes(), ('Unexpected source form', stage, form, index)
@@ -262,9 +237,10 @@ def generate(directory, replace=False):
             regions.append({'stage': stage, 'form': form, 'asset': name,
                             'source_sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
                             'pieces': entries, 'protected_indices': sorted(protected_here),
+                            'original_detail_indices': sorted(preserve_detail),
                             'actor_kinds': list(SPECIAL[stage] if form == 'special' and stage in SPECIAL else MILITARY[stage])})
     manifest = {'format': 'opwolf-enemy-redraw-1', 'size': [64, 64],
-                'method': 'Native soldier adaptations and material-cluster retouch of remaining military sprites; original poses and palettes.',
+                'method': 'Native soldier adaptations with corrected shared-piece order; original reduced vehicle detail and camp-guard proportions retained.',
                 'source_rom_sha256': hashlib.sha256(rom).hexdigest(), 'regions': regions}
     (directory / 'enemies.json').write_text(json.dumps(manifest, indent=2) + '\n')
     print('Prepared', sum(len(r['pieces']) for r in regions), 'enemy pieces in', len(regions), 'editable atlases')

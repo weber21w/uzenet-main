@@ -5,7 +5,7 @@
   "entry_baud": 9600,
   "saved_link_profile": "UNTool-held",
   "identity": "real private test database",
-  "uze_sha256": "36e7d98dd9e32b739acf482e5123b9a9fe90751d63bd37ac2cd3aae4134e09e0",
+  "uze_sha256": "6c72a344a81287c77d6489d221809ae0b1a96ec7dff5338079d12fd7da38b304",
   "emulator_sha256": "c442345117a050469fd2e9448ca25338e54b85ec978dd0834acd75fc72caee07",
   "room": "real loopback TLS/authenticated UDP",
   "lossless_aim_and_buttons": [
@@ -18,10 +18,10 @@
     3,
     6
   ],
-  "gameplay_compatibility_checked": "5d952b30",
+  "gameplay_compatibility_checked": "c3b0241f",
   "network_frames": [
-    641,
-    640
+    640,
+    642
   ],
   "seats": [
     0,
@@ -35,7 +35,7 @@
     0,
     0
   ],
-  "completed_gameplay_states_compared": 511,
+  "completed_gameplay_states_compared": 510,
   "bytes_compared_per_game_state": 1449,
   "server": {
     "source": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/audit/server-source",
@@ -45,12 +45,12 @@
   "online_combat_render_windows": [
     {
       "wolf_fields": 513,
-      "wolf_presented": 257,
+      "wolf_presented": 256,
       "wolf_late_draws": 0
     },
     {
-      "wolf_fields": 513,
-      "wolf_presented": 256,
+      "wolf_fields": 515,
+      "wolf_presented": 257,
       "wolf_late_draws": 0
     }
   ],
@@ -58,12 +58,12 @@
     "fields_per_console": 240,
     "picture_intervals_fields": 2,
     "pictures_per_console": [
-      119,
+      120,
       120
     ]
   },
   "missing_remote_input_stalls_simulation": true,
-  "confirmed_restart_fixture_state_matches": 22,
+  "confirmed_restart_fixture_state_matches": 24,
   "confirmed_retry_presentation": [
     [
       26,
@@ -92,7 +92,7 @@
     {
       "from_stage": 0,
       "to_stage": 1,
-      "matching_states": 23,
+      "matching_states": 24,
       "presentation_cards": [
         [
           14,
@@ -119,7 +119,7 @@
     {
       "from_stage": 1,
       "to_stage": 2,
-      "matching_states": 23,
+      "matching_states": 24,
       "presentation_cards": [
         [
           14,
@@ -200,7 +200,7 @@
     {
       "from_stage": 4,
       "to_stage": 5,
-      "matching_states": 24,
+      "matching_states": 23,
       "presentation_cards": [
         [
           14,
@@ -240,7 +240,7 @@
     ]
   ],
   "full_health_on_campaign_transitions": true,
-  "completed_campaign_replay_state_matches": 22,
+  "completed_campaign_replay_state_matches": 24,
   "confirmed_ending_and_replay_presentation": [
     [
       14,
@@ -279,39 +279,6 @@
   "confirmed_ambush_variants": [
     {
       "variant": 0,
-      "matching_entry_states": 24,
-      "warning_cards": [
-        [
-          14,
-          14
-        ],
-        [
-          15,
-          15
-        ],
-        [
-          3,
-          3
-        ],
-        [
-          35,
-          35
-        ]
-      ],
-      "matching_return_states": 23,
-      "return_cards": [
-        [
-          9,
-          9
-        ],
-        [
-          29,
-          29
-        ]
-      ]
-    },
-    {
-      "variant": 1,
       "matching_entry_states": 23,
       "warning_cards": [
         [
@@ -331,7 +298,40 @@
           35
         ]
       ],
-      "matching_return_states": 23,
+      "matching_return_states": 24,
+      "return_cards": [
+        [
+          9,
+          9
+        ],
+        [
+          29,
+          29
+        ]
+      ]
+    },
+    {
+      "variant": 1,
+      "matching_entry_states": 24,
+      "warning_cards": [
+        [
+          14,
+          14
+        ],
+        [
+          15,
+          15
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          35,
+          35
+        ]
+      ],
+      "matching_return_states": 24,
       "return_cards": [
         [
           9,

@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "uze_sha256": "36e7d98dd9e32b739acf482e5123b9a9fe90751d63bd37ac2cd3aae4134e09e0",
+  "uze_sha256": "6c72a344a81287c77d6489d221809ae0b1a96ec7dff5338079d12fd7da38b304",
   "scope": "Native asset packing contract; no gameplay or timing claim",
   "deterministic": true,
   "only_selected_sprite_bytes_changed": true,
@@ -8,15 +8,90 @@
   "palettes_backgrounds_scripts_and_descriptors_unchanged": true,
   "complete_rifleman_families": 11,
   "enemy_atlases": 21,
-  "mirror_or_fixed_piece_pairs": 539,
+  "verified_mirror_fixed_or_source_variant_pairs": 539,
   "protected_civilian_and_shared_pieces": 450,
   "invalid_edits_rejected": [
     "resized enemy atlas",
     "color outside mission palette"
   ],
+  "original_vehicle_and_guard_piece_instances": 691,
+  "connected_walking_poses": [
+    {
+      "stage": 1,
+      "frame": 0,
+      "form": 1,
+      "connected_body_pixels": 60
+    },
+    {
+      "stage": 1,
+      "frame": 1,
+      "form": 0,
+      "connected_body_pixels": 60
+    },
+    {
+      "stage": 1,
+      "frame": 2,
+      "form": 1,
+      "connected_body_pixels": 56
+    },
+    {
+      "stage": 1,
+      "frame": 3,
+      "form": 0,
+      "connected_body_pixels": 56
+    },
+    {
+      "stage": 1,
+      "frame": 4,
+      "form": 1,
+      "connected_body_pixels": 80
+    },
+    {
+      "stage": 1,
+      "frame": 5,
+      "form": 0,
+      "connected_body_pixels": 80
+    },
+    {
+      "stage": 5,
+      "frame": 0,
+      "form": 1,
+      "connected_body_pixels": 60
+    },
+    {
+      "stage": 5,
+      "frame": 1,
+      "form": 0,
+      "connected_body_pixels": 60
+    },
+    {
+      "stage": 5,
+      "frame": 2,
+      "form": 1,
+      "connected_body_pixels": 56
+    },
+    {
+      "stage": 5,
+      "frame": 3,
+      "form": 0,
+      "connected_body_pixels": 56
+    },
+    {
+      "stage": 5,
+      "frame": 4,
+      "form": 1,
+      "connected_body_pixels": 80
+    },
+    {
+      "stage": 5,
+      "frame": 5,
+      "form": 0,
+      "connected_body_pixels": 80
+    }
+  ],
   "primitive_pixels": [
     4,
     8
   ],
-  "bytes_changed": 12530
+  "bytes_changed": 7300
 }

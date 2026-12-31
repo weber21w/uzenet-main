@@ -63,7 +63,9 @@ def main():
             ('check_frame_intervals', ['--fields', '1200', '--mouse-ports', '3', '--enhanced']),
             ('check_frame_intervals', ['--fields', '1200', '--ambush', '1', '--mouse-ports', '2', '--enhanced']),
         ],
-        'network': [('check_network', ['--samples', '512']), ('check_network_mouse', ['--resume'])],
+        # These use separate emulator folders, services, ports and reports.
+        'network': [('check_network', ['--samples', '512'])],
+        'network-mouse': [('check_network_mouse', ['--resume'])],
         'quota-clears': [('check_campaign_clear_avr', ['--jobs', '6'])],
     }
     report = {'status': 'running', 'uze_sha256': digest, 'checks': []}

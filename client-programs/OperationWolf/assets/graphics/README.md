@@ -86,6 +86,19 @@ new sheet and refuses to overwrite an existing `graphics.png`. Its explicit
 your edited copy before using it. `manifest.json` records the packing layout
 and original palette indices; keep it alongside the PNG.
 
+## Title chooser
+
+`tools/build_title.py` prepares the 128 × 84 native title bitmap. It uses the
+WOLF wordmark cropped from the supplied title reference, with native OPERATION
+and mode lettering, a red shaded logo, and quiet green menu panels. Its three
+text rows stay at y=34,48,62, matching the existing joypad cursor and mouse hit
+regions. The left gutter is reserved for the live selection crosshair.
+
+The title region and its palette in `graphics.png` remain editable. Title art
+is embedded in the UZE and adds no runtime code, RAM, SD dependency or animation
+work. The bitmap uses the existing static-title scanout path; it does not
+change the 30 Hz game simulation or 60 Hz aiming/cursors.
+
 ## Approved native rifleman redraw
 
 `redraw/rifleman.png` is a 32 × 16 RGBA bitmap containing fourteen 4 × 8
@@ -130,22 +143,33 @@ and special forms for each of the seven mission atlases. Each uses the same
 are imported; transparent unselected areas are intentionally unused. Paint
 with the corresponding mission's palette swatches in `graphics.png`, with
 fully transparent or fully opaque pixels. Preserve the canvas dimensions.
-Keep corresponding flipped pieces mirrored; the native checker verifies this.
+Keep corresponding redrawn pieces mirrored; the native checker verifies this.
+Original reduced CHR retains its own source sampling phase in flipped forms.
 
 This pass covers the remaining military families, including narrow walking
 soldiers, sentries, prone and close-range troops, gray ambush troops, boats,
 armored vehicles and helicopters. Small soldier heads, torsos and legs adapt
-the approved rifleman clusters to the actual descriptor layouts. Helicopters
-share a retouched 16 × 16 cabin with readable windows. Larger soldiers and
-other vehicles use flat material clusters and selective shadows, preserving
-their original source silhouettes. This is native pixel retouching, not a
-new AI image generation or a claim that every piece was hand-drawn.
+the approved rifleman clusters to the actual descriptor layouts. The Jungle
+and Airport walkers use the normal CHR's left/right piece order; their walking
+and hit poses are checked as complete connected bodies in both directions.
+Larger soldiers use flat material clusters and selective shadows. This is
+native pixel retouching, not new AI generation or a claim that every piece
+was hand-drawn.
+
+Vehicles, including special Airport aircraft, now retain their original
+reduced pixels, preserving windows, rotors, hulls and wheels. The camp guard's
+complete original family also retains its narrow head and original proportions.
+`original_detail_indices` records these choices, and the native checker compares
+them byte-for-byte with the original base atlas. An intentional future redraw
+must update that declaration and be reviewed as assembled animation poses.
 
 The Jungle close-range and Airport aircraft CHR are selected independently
 from their ordinary forms. Civilian/prisoner/animal pieces and military pieces
 shared with them are protected. The original rifleman PNG remains authoritative
 for its complete family; these atlases do not overwrite that first pass.
 Backgrounds, HUD and presentation are unaffected by default native-art builds.
+The separate presentation generator makes tally/statistics cards with only
+short headings, stat labels and numbers; explanatory paragraphs are omitted.
 
 Ordinary builds import these PNGs without regenerating them. The separate
 authoring tool can prepare another editable set from the supplied ROM and

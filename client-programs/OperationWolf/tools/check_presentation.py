@@ -77,7 +77,15 @@ def main():
    cases.append({'stage':stage,'map':3+stage,'briefing':9+stage,'players':e.read('wolf_players')})
   # Camp failure does not advance to the airport.
   finish(4,0);press();assert state()==28;card_exact(28);capture('no-rescue')
-  press();assert state()==31;card_exact(31);capture('statistics')
+  # Nonzero counters verify that the shorter labels retain numeric columns.
+  put(e,0x181,[0x00,0x25,0,0x00,0x13,0,0x00,0x04,0,0x00,0x03,0])
+  press();assert state()==31;card_exact(31)
+  page='wolf_hud1'if e.read('wolf_hud_front')else 'wolf_hud0'
+  stats=a.memory('SRAM',e.sym[page],84)
+  decode=lambda row:''.join(' 'if c==0 else str(c-1)if c<=10 else chr(c-11+65)for c in row).rstrip()
+  assert decode(stats[:26])=='GUN 0025 HIT 0013 ACC  52'
+  assert decode(stats[28:54])=='GRE 0004 HIT 0003 ACC  75'
+  capture('statistics')
   press();assert state()==32;card_exact(32);capture('game-over')
   press();assert state()==0 and not e.read('wolf_scene')
   outcomes=[]
@@ -94,6 +102,8 @@ def main():
    source.set(0xc14e,rescued);source.call(0x3e04)
    expected=bytes(source.sms.ram[0x190:0x193])
    press();assert state()==25;card_exact(25)
+   page='wolf_hud1'if e.read('wolf_hud_front')else 'wolf_hud0'
+   assert not any(a.memory('SRAM',e.sym[page]+56,28)),'Tally has names/numbers only, without an instruction footer'
    actual=a.memory('SRAM',e.sym['wolf_game']+0x190,3)
    assert actual==expected,('Original final bonus',rescued,list(expected),list(actual))
    capture(f'tally-{rescued}');difficulty=a.memory('SRAM',e.sym['wolf_game']+0x7b,1)[0];press()

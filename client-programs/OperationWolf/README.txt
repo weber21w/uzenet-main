@@ -678,3 +678,10 @@ pieces and shared protected pieces retain their original art. The full sheet
 also contains the packed enemy redraws. Neither path regenerates editable PNGs
 during a normal build. Edit at native pixel size and retain the corresponding
 manifest. Only OPWOLF.UZE goes on the runtime SD card.
+
+The native artwork retains original reduced vehicle/aircraft detail and
+the camp guard's original narrow head. Jungle/Airport walker pieces use the
+correct left/right slots, including hit poses. Final tally/statistics cards
+show labels and values without the explanatory text.
+The title combines the supplied WOLF wordmark with native mode lettering and
+framed rows. Joypad cursor positions and either-port mouse targets are retained.

@@ -5,6 +5,7 @@ ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'build/port'
 
 def main():
  p=argparse.ArgumentParser();p.add_argument('--source-tree',type=Path,required=True)
+ p.add_argument('--preview-dir',type=Path,default=ROOT/'build/title-preview')
  p.add_argument('--verify-only',action='store_true',help='Check evidence without rewriting a staged release');args=p.parse_args()
  uze=(ROOT/'default/OPWOLF.UZE').read_bytes();digest=hashlib.sha256(uze).hexdigest()
  meta=json.loads((ROOT/'official-rom.json').read_text());build=json.loads((OUT/'build.json').read_text())
@@ -49,6 +50,8 @@ def main():
  assert reports['native-redraw-checks.json']['enemy_atlases']==21
  assert reports['native-redraw-checks.json']['protected_civilian_and_shared_pieces']==450
  assert reports['native-redraw-checks.json']['built_native_payload_verified']
+ assert reports['native-redraw-checks.json']['original_vehicle_and_guard_piece_instances']==691
+ assert len(reports['native-redraw-checks.json']['connected_walking_poses'])==12
  sort=reports['campaign-sprite-checks.json']['native_sort']
  assert sort['status']=='passed' and sort['uze_sha256']==digest and sort['cases']>=780 and sort['extra_sram_bytes']==0
  combined=reports['network-mouse-checks.json']
@@ -202,12 +205,14 @@ def main():
   'pause_and_limited_continues':True,
   'full_health_on_mission_start':True,'independent_aim_speeds':6,'default_aim_speed_unchanged':True,
   'gunsight_setup':'LOCAL 1P/LOCAL 2P/UZENET chooser; independent local pad/mouse setup before play or pairing; no timeout',
-  'title_menu':'Clean chooser remains idle until confirmation; online game-over releases Room and returns local menus',
+  'title_menu':'Larger WOLF wordmark and framed native chooser; fixed input targets; idle until confirmation; online game-over returns local menus',
+  'results':'Short tally/statistics labels and numbers; numeric fields and presentation timing retained',
   'audio':build['audio']['synthesis'],'audio_cues':build['audio']['cue_count'],
   'enhanced_local_combat_windows':19,'enhanced_visible_cadence_cases':4,
   'coproc_bootstrap_baud':3579545,'coproc_pcm_baud':275350,'online_native_audio':True,
   'audio_muted_during_SD_presentation_loads':True,'quiet_frame_before_audio_resume':True,
   'native_enemy_atlases':21,'native_art_protected_piece_instances':450,
+  'original_vehicle_and_guard_piece_instances':691,'connected_walking_and_hit_poses':12,
   'sensitivity_setup':'SPEED 1..6 with meters; Select or right mouse adjusts; Start/fire confirms',
   'checks':list(reports)}
  (release/'verification.json').write_text(json.dumps(summary,indent=2)+'\n')
@@ -219,7 +224,8 @@ def main():
  shutil.copy2(OUT/'ambush-avr/1-3/combat.png',release/'ambush.png')
  shutil.copy2(OUT/'mode-menu/pads/local-2p-setup.png',release/'options.png')
  shutil.copy2(OUT/'mode-menu/pads/title.png',release/'title.png')
- art_preview=ROOT/'build/enemy-redraw'
+ shutil.copy2(OUT/'presentation-check/statistics.png',release/'statistics.png')
+ art_preview=args.preview_dir
  assert json.loads((art_preview/'verification.json').read_text())['uze_sha256']==digest
  shutil.copy2(art_preview/'enemy-preview.png',release/'enemies.png')
  from PIL import Image,ImageDraw
@@ -239,13 +245,14 @@ def main():
 <p>Copy only <code>OPWOLF.UZE</code> to the SD card root and keep its filename. All runtime assets are embedded. The 128 KiB SPI RAM expansion is required.</p>
 <p>30 fps is verified across the included AVR combat, endurance, ambush and mouse tests, with 60 Hz aiming, cursors and NES-derived audio through Contra&rsquo;s mixer. Select LOCAL 1P, LOCAL 2P or UZENET on the clean title, then set cursor speed for your local player(s). Select or right mouse adjusts; Start/fire confirms. Uzenet connects after local setup. LOCAL 1P stays single-player. Both players begin each mission at full life. Retry reloads normal sprite graphics while preserving original logical state. Controller settling uses required overlay clearing during latch-high; either port supports a joypad or mouse, including two mice. Physical Hyperkin and SPI receive/CS timing remain unqualified.</p>
 <p>Optional enhanced sound for local play uses the coprocessor APU, with 2x synthesis and filtering. It falls back to Contra&rsquo;s mixer when unavailable; Uzenet keeps native sound. Initialization uses a 3.58 Mbps write-only burst, with a scanline-safe rate for continuous PCM. All 57 release checks pass, including enhanced sound across every mission, scene transitions, mouse workloads and exact two-field pictures.</p>
-<p>v0.9.6 adds native enemy retouching across all missions and special CHR, while retaining the original palettes, 4&times;8 sprite footprints, animation descriptors and game rules. Shared civilian/prisoner/animal pieces are preserved. The setup now shows SPEED 1&ndash;6 with a meter; right mouse and Select cycle sensitivity. Select also cycles joypad sensitivity during play. Both online peers must update.</p>
+<p>v0.9.7 adds the larger WOLF title and framed mode chooser, corrects the shared walker pieces in Jungle/Airport, restores original reduced vehicle detail and the camp guard&rsquo;s head proportions, and simplifies the results to names and numbers. Source palettes, 4&times;8 footprints, animation descriptors and game rules remain intact. Setup shows SPEED 1&ndash;6 with a meter; right mouse or Select adjusts it. Select also changes joypad sensitivity during play. Both online peers must update.</p>
 <p>Includes six missions, both surprise attacks, original continue limits, score/statistics, rescue endings, replay difficulty and online cancellation/rejoin. Online game-over closes the Room before returning to the local chooser. X refills life or bypasses presentation; Y advances stages for testing. All twelve original-quota AVR clears use explicit resource and absolute-aim fixtures; solo commits also match executed SMS instructions. These are assisted checks, not an unassisted playthrough.</p>
 <img src="presentation.png" alt="Original SMS intro, briefing, stage-clear portrait and ending running on the native port">
 <img src="gameplay.png" alt="Operation Wolf co-op gameplay with resource icons">
 <img src="ambush.png" alt="Both players fighting soldiers on the stationary SMS surprise-attack backdrop">
 <img src="options.png" alt="Native gunsight setup showing independent player speed settings">
 <img src="title.png" alt="Clean LOCAL 1P, LOCAL 2P and UZENET mode chooser">
+<img src="statistics.png" alt="Compact statistics labels, counts, accuracy and score without explanatory paragraphs">
 <img src="enemies.png" alt="Assembled native enemy sprite artwork; an art preview, not a gameplay recording">
 <p>SHA-256: <code>'''+digest+'''</code></p><p><a href="verification.json">Verification summary</a> &middot; <a href="SPI-UZENET-AUDIT.md">SPI/UART audit</a> &middot; <a href="SHA256SUMS.txt">Checksums</a> &middot; <a href="https://github.com/weber21w/uzenet-main/tree/main/client-programs/OperationWolf">GitHub source</a> &middot; <a href="/roms.html">All downloads</a></p></html>''')
  with tarfile.open(release/'source.tar.gz','w:gz') as archive:
