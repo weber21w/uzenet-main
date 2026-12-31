@@ -1,0 +1,34 @@
+{
+  "source": "User-supplied NHL94 SNES ROM executed in reference-only Snes9x",
+  "rom_sha256": "5132e1c0d466963e6adc09e8a608ebd90619ab94f7fc908d626bbaf6a99dfa19",
+  "phase_pc": "0x9f8625",
+  "scope": "Restoration before each original phase, 124 retained fields. Controlled live goalie with puck; natural high-puck catch followed by held Right, and held Right for 40 display fields followed by release. Other skaters initially disabled. Not a continuous deployed-scheduler or whole-match comparison.",
+  "injections": {
+    "carry": "At first live phase: home goalie controlled by pad0, carrying at X0/Y-244, velocities0; other skaters inactive; no hold timer. Right held.",
+    "catch-controlled": "At first live phase: pad0 controls home goalie at X0/Y-244; puck loose at X0/Y-220, Yvel-8192, Z10, Zvel0; other skaters inactive. Neutral until natural catch, then Right held.",
+    "catch-release": "Same high-puck setup; Right held for 40 display fields after natural catch then released."
+  },
+  "cases": {
+    "carry": {
+      "calls": 1226,
+      "fixture_sha256": "b1142efe000ee306747ebaec9ccb2c590a98d969edffafbc6b58a2ee3b2079ea",
+      "fixture_bytes": 279939,
+      "original_trace_sha256": "19b4fdefd05e8eeaed0d351536bec5d99bb3901c51812ac6b6b87d058466b617",
+      "capture_source_sha256": "143ae22eb3b20f7b32c22d3878393aa08cd9c9895ca90900f2a472ca0c8d0371"
+    },
+    "catch-controlled": {
+      "calls": 660,
+      "fixture_sha256": "41d7398fcfc71a642ac6f4f4478ac6c896e3f2ebbdc53a9baf0df61106648034",
+      "fixture_bytes": 159888,
+      "original_trace_sha256": "f3bf543ff7bc98250ac07ca0057dd5f37c5b30f0c8adaea3e8ea19b605ef22f3",
+      "capture_source_sha256": "cdc9bc7ae7590a68bbdc2450d53d539a5b7ef9555e101b434f01ec646aab7f6a"
+    },
+    "catch-release": {
+      "calls": 661,
+      "fixture_sha256": "5a1e2995889478c8bf03d60990365b0c98adeadacc1a8c5c2a8adb85d7aaf318",
+      "fixture_bytes": 135841,
+      "original_trace_sha256": "3a42507ba93cf527ea8609bd96e5976d0ab45dde6cffd31f83dfa8af64d511b9",
+      "capture_source_sha256": "cdc9bc7ae7590a68bbdc2450d53d539a5b7ef9555e101b434f01ec646aab7f6a"
+    }
+  }
+}

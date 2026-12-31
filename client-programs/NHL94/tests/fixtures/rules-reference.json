@@ -1,0 +1,256 @@
+{
+  "source": "Original NHL94 SNES ROM supplied by the user; reference-only Snes9x execution",
+  "rom_sha256": "5132e1c0d466963e6adc09e8a608ebd90619ab94f7fc908d626bbaf6a99dfa19",
+  "capture_source_sha256": "7f7423ae3b307fec4b49d3260cf531009df6429424d213d9fadfe185b2e6f3db",
+  "phase_pc": "0x9f8625",
+  "injections": {
+    "shot-home": "Pending penalty-shot code36, home center selected as shooter.",
+    "shot-away": "Pending penalty-shot code36, visiting center selected as shooter.",
+    "fighting": "Pending opposing fighting codes42/44, original processing and five-minute assessments.",
+    "double-minor": "Two pending home minors, roughing20 and tripping34.",
+    "delayed": "Pending home roughing20 while the visiting center possesses the puck.",
+    "faceoff-four": "Original icing12 with two pads per team, a real emulated multitap, and controller-side assignments."
+  },
+  "cases": {
+    "shot-home": {
+      "original_trace_sha256": "0feb457472a471d0cea162477cd9341380939851e9e1dcb762ca5958288f5824",
+      "fixture_sha256": "f4484b7160f6d560c8dc2119d8ee55ca8c2b4f53756fe1d5f093a1eda00743d8",
+      "fixture_bytes": 1094989,
+      "calls": 2332,
+      "fields": 124,
+      "mismatches": 0,
+      "coverage": {
+        "faceoff_phases": 346,
+        "delayed_phases": 29,
+        "shot_phases": 61,
+        "pulled_goalie_0": 0,
+        "pulled_goalie_1": 0,
+        "home_strength": [
+          1,
+          6
+        ],
+        "away_strength": [
+          1,
+          6
+        ],
+        "home_penalties": 0,
+        "away_penalties": 0,
+        "home_penalty_minutes": 0,
+        "away_penalty_minutes": 0,
+        "goalie_values": [
+          [
+            0
+          ],
+          [
+            0
+          ]
+        ],
+        "home_faceoff_wins": 0,
+        "away_faceoff_wins": 2,
+        "home_penalty_shots": 1,
+        "away_penalty_shots": 0
+      }
+    },
+    "shot-away": {
+      "original_trace_sha256": "4bb39a06decec83acb134db15675080440514a53eec0899a917ef643510f66b4",
+      "fixture_sha256": "423aecb99641c45924355d1216d3d1231b8f2f21a3af63725a84a1b73c1a2248",
+      "fixture_bytes": 956573,
+      "calls": 2912,
+      "fields": 124,
+      "mismatches": 0,
+      "coverage": {
+        "faceoff_phases": 542,
+        "delayed_phases": 131,
+        "shot_phases": 1000,
+        "pulled_goalie_0": 0,
+        "pulled_goalie_1": 235,
+        "home_strength": [
+          1,
+          6
+        ],
+        "away_strength": [
+          1,
+          5,
+          6
+        ],
+        "home_penalties": 0,
+        "away_penalties": 1,
+        "home_penalty_minutes": 0,
+        "away_penalty_minutes": 2,
+        "goalie_values": [
+          [
+            0
+          ],
+          [
+            0,
+            65280
+          ]
+        ],
+        "home_faceoff_wins": 2,
+        "away_faceoff_wins": 2,
+        "home_penalty_shots": 0,
+        "away_penalty_shots": 1
+      }
+    },
+    "fighting": {
+      "original_trace_sha256": "9412a178d785282f0e601c2dc0e8b19938b83eeb7959e2fd8e4192e3df4ddf1a",
+      "fixture_sha256": "8d3f4959ed0dbf270e21f460ca4e7afe9079f8482912d8e0c39d14502368f086",
+      "fixture_bytes": 1057194,
+      "calls": 2724,
+      "fields": 124,
+      "mismatches": 0,
+      "coverage": {
+        "faceoff_phases": 359,
+        "delayed_phases": 1061,
+        "shot_phases": 0,
+        "pulled_goalie_0": 0,
+        "pulled_goalie_1": 0,
+        "home_strength": [
+          5,
+          6
+        ],
+        "away_strength": [
+          5,
+          6
+        ],
+        "home_penalties": 1,
+        "away_penalties": 1,
+        "home_penalty_minutes": 5,
+        "away_penalty_minutes": 5,
+        "goalie_values": [
+          [
+            0
+          ],
+          [
+            0
+          ]
+        ],
+        "home_faceoff_wins": 1,
+        "away_faceoff_wins": 2,
+        "home_penalty_shots": 0,
+        "away_penalty_shots": 0
+      }
+    },
+    "double-minor": {
+      "original_trace_sha256": "178d53cc8f9470b3e1562eaa516a9b98307f02bb6578bb21ccca7977dcbf06d1",
+      "fixture_sha256": "352c74549adc009f0b7a485e32ba5daf9a17ef83b0f4a2461e1abf8f975963c6",
+      "fixture_bytes": 1117976,
+      "calls": 2358,
+      "fields": 124,
+      "mismatches": 0,
+      "coverage": {
+        "faceoff_phases": 210,
+        "delayed_phases": 223,
+        "shot_phases": 0,
+        "pulled_goalie_0": 0,
+        "pulled_goalie_1": 350,
+        "home_strength": [
+          4,
+          5,
+          6
+        ],
+        "away_strength": [
+          6
+        ],
+        "home_penalties": 2,
+        "away_penalties": 0,
+        "home_penalty_minutes": 4,
+        "away_penalty_minutes": 0,
+        "goalie_values": [
+          [
+            0
+          ],
+          [
+            0,
+            65280
+          ]
+        ],
+        "home_faceoff_wins": 0,
+        "away_faceoff_wins": 2,
+        "home_penalty_shots": 0,
+        "away_penalty_shots": 0
+      }
+    },
+    "delayed": {
+      "original_trace_sha256": "4e32ecd527db9daa3af01713e3aa4f93f28a4a581043ca1b955fa7a15e11082c",
+      "fixture_sha256": "4a340cc6e4b8ea3fe49ea7958b66303a9f7733819cee2b886379eec4266ea117",
+      "fixture_bytes": 1034176,
+      "calls": 2373,
+      "fields": 124,
+      "mismatches": 0,
+      "coverage": {
+        "faceoff_phases": 396,
+        "delayed_phases": 373,
+        "shot_phases": 0,
+        "pulled_goalie_0": 0,
+        "pulled_goalie_1": 508,
+        "home_strength": [
+          5,
+          6
+        ],
+        "away_strength": [
+          6
+        ],
+        "home_penalties": 1,
+        "away_penalties": 0,
+        "home_penalty_minutes": 2,
+        "away_penalty_minutes": 0,
+        "goalie_values": [
+          [
+            0
+          ],
+          [
+            0,
+            65280
+          ]
+        ],
+        "home_faceoff_wins": 1,
+        "away_faceoff_wins": 2,
+        "home_penalty_shots": 0,
+        "away_penalty_shots": 0,
+        "visiting_goalie_pull_transitions": 1,
+        "visiting_goalie_return_transitions": 1
+      }
+    },
+    "faceoff-four": {
+      "original_trace_sha256": "35d58394c7df2d044094a456eab15fcbf605e9e0cef1cadfcda4ff4b7685b2b7",
+      "fixture_sha256": "5875c83556ff6d254a56fb7179aab9c26c7700fdc7a859527591e4b617f05392",
+      "fixture_bytes": 909179,
+      "calls": 2334,
+      "fields": 124,
+      "mismatches": 0,
+      "coverage": {
+        "faceoff_phases": 367,
+        "delayed_phases": 0,
+        "shot_phases": 0,
+        "pulled_goalie_0": 0,
+        "pulled_goalie_1": 0,
+        "home_strength": [
+          6
+        ],
+        "away_strength": [
+          6
+        ],
+        "home_penalties": 0,
+        "away_penalties": 0,
+        "home_penalty_minutes": 0,
+        "away_penalty_minutes": 0,
+        "goalie_values": [
+          [
+            0
+          ],
+          [
+            0
+          ]
+        ],
+        "home_faceoff_wins": 2,
+        "away_faceoff_wins": 1,
+        "home_penalty_shots": 0,
+        "away_penalty_shots": 0,
+        "four_assigned_during_faceoff": true,
+        "four_distinct_pad_faceoff_phases": 367
+      }
+    }
+  },
+  "scope": "Each original phase restores state independently. Checks124 retained player, rule, goalie, faceoff, penalty-shot, timer, statistics and RNG fields with deployed sparse resources and no full-ROM fallback. Masks only omitted replay-ring sfwrap. These controlled event injections are not natural-event frequency measurements or continuous whole-match equivalence."
+}

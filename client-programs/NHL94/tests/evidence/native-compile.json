@@ -1,0 +1,9 @@
+{
+  "compiled": true,
+  "architecture": "xtensa-lx106",
+  "archive": "libnhl94_native.a",
+  "symbols_prefixed": 425,
+  "lookup_constants_dram_bytes": 987,
+  "firmware_linked": false,
+  "hardware_tested": false
+}

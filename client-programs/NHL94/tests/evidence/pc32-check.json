@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "code_words": 70020,
+  "immediate_across_ffff": true,
+  "nested_far_calls": true,
+  "backwards_branch": true,
+  "legacy_abi": true,
+  "invalid_bindings_preserve_state": true,
+  "truncated_fetch_bounded": true
+}

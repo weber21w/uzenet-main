@@ -1,0 +1,31 @@
+# Runtime and package
+
+The AVR drives a 128x96, 16-color picture through 128 KiB SPI RAM. Each logical row is repeated on two physical scanlines. Packed 64-byte framebuffer rows replace the old 256-byte stride. Physics, AI, contacts, rules, numeric rosters and statistics execute as compiled C on the ESP8266. No SNES CPU or bytecode interpreter runs during play.
+
+All 976 poses are resident in SPI RAM. Their lossless crop index and pixels occupy 109468 bytes; every crop reconstructs the original 312-byte source pose exactly. Palette mapping and horizontal flip use aligned AVR flash lookup tables and transparent assembly blitters. Vertical flip selects the source row. Offscreen actors need no pose read. Rink rows use indexed 32-byte blocks in AVR flash, removing SPI background reads and variable-length run scanning. Uniform blocks store one byte; other blocks store the uncompressed 32 bytes. Identical blocks share storage; the complete rink representation occupies 27838 flash bytes. The build reconstructs all 340 rows byte-for-byte before linking.
+
+The rink markings are authored geometric strokes on the native 192x340 grid. `tools/redraw_rink.cpp` uses the preserved sampled artwork as a reference layer and bakes connected red/blue outlines, solid lines, faceoff dots and flat goal creases. Boards, crowd, ice texture outside marking bands and the center logo remain from the reference; the shared 16-color palette and all sprite pixels are unchanged. Redrawing happens during asset authoring, with no runtime geometry cost. `tools/redraw_rink.py` regenerates the packed artwork and preview, and ROM re-export invokes it automatically.
+
+| SPI address | Contents |
+| --- | --- |
+| 0x00000–0x017FF | Framebuffer 0, 6144 bytes |
+| 0x02000–0x037FF | Framebuffer 1, 6144 bytes |
+| 0x04000–0x1EB9B | All indexed crop data, 109468 bytes |
+
+The two framebuffer allocations reserve 8192 bytes each. The pose image ends at byte 125852, below the 131072-byte chip limit. Drawing needs no graphics UART transactions. The renderer restores only changed actor regions, tracks controller markers separately and publishes complete backbuffers. An independent software compositor checks the displayed pixels; beam tests check all 192 physical rows.
+
+The padded NHL94.UZE appends one packrom `dependency=` payload at byte 61952. It contains sparse numeric resources, anonymous resource-occupancy controls, all poses, the redrawn rink, palette and palette maps. The AVR loads the indexed pose image directly from that same cartridge file. A managed FLASH_SLOT caches 369820 bytes on ESP flash; the existing image also retains the pose data for package compatibility. No separate runtime data file belongs on the SD card. VM code/data are build-time reference artifacts and are not appended to the cartridge.
+
+The compiled profile keeps the 5964-byte gameplay state at the aligned start of the existing 8192-byte coprocessor arena. Other globals use 1199 bytes BSS and 1007 bytes initialized DRAM, including 987 bytes of lookup constants moved from flash to avoid byte-load exceptions. A 64-byte cache batches anonymous occupancy-program reads alongside the 256-byte numeric-resource cache. Instruction code executes from mapped flash. Real-device cycle counters expose the last and largest native-call duration; hardware performance has not been measured.
+
+NATIVE_MODEL (0x5B) selects a compiled model ID and a versioned compatibility checksum. A zero-input/output request probes availability without advancing gameplay. Each confirmed input packet takes 28 bytes. Live play returns 120 bytes: snapshot bytes 0–95 and 256–279. Reset and paused requests return all 280 bytes, preserving full statistics and settings. Internal model publication always computes the complete snapshot. No executable payload is accepted by this command.
+
+Confirmed input packets run at a nominal 30 Hz and span two virtual fields. Live play normally executes one game update with timestep 2. Stopped play executes two updates with timestep 1, preserving per-update goalie slowdown and controls. Input edges occur on the first substep; held inputs remain available on both. If a blocking fade has consumed the interval, the second substep is skipped. The packet/checkpoint counter still advances once per confirmed input packet. This is a deterministic scheduler, not a reconstruction of all original CPU/NMI timing. The silent QueueSound allocator retains its original balanced critical region. Reference tests inject observed interrupts into that region and between timestep sampling and gameplay; those test hooks and recorded schedules are excluded from the deployed model. Predicting those events, including interrupts during controller reads, remains open.
+
+Bulk UART responses begin in the regular-HSYNC top border while video interrupts remain enabled. UART register access uses brief critical sections away from sync edges. Initial blank-screen cache loading can use uninterrupted polling; its upload chunks reuse the 288-byte response buffer. Online result collection waits the full two-field computation budget. The SPI raster and every foreground SPI transaction share explicit bus ownership.
+
+Ready-start uses up to four two-byte seats, preserving all twelve SNES controller buttons. Simulation consumes confirmed inputs, and state checks run every 120 packets. Local statistics preferences and rendering state are excluded from the simulation hash. Membership is fixed during a match. The small firmware dispatcher retains profile, flash cache, async, bootstrap and diagnostics; unused generic engines return unsupported. The full core remains included for VM reference tests.
+
+The isolated firmware retains the original module TLS configuration and reduced AT service selection (MQTT/mDNS/WPS/SmartConfig command families omitted). Its 891632-byte application fits the 917504-byte slot with 25872 bytes left. It was linked, not run on an ESP8266. See FIRMWARE.md.
+
+Reference C revision: d8158266bfa5284c3d9ef35b9cf4804bf5670520. Disassembly revision: d6c31a78e8bd0d0b38012613a98337dab5ee3477. Tested server: uzenet-main-quickfixes 452451c7. ESP-AT: 795c42d8f3ddb90544ade142433cec788711270c; SDK: c965e03d2b7418b085c394dc98c6a0d3371c2abd. Snes9x is used only for offline original-ROM reference checks.

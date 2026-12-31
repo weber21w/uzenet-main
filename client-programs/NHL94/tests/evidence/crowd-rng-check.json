@@ -1,0 +1,42 @@
+{
+  "passed": true,
+  "cases": {
+    "ordinary": {
+      "passed": true,
+      "consecutive_calls": 512,
+      "state_restorations": 1,
+      "words_checked": 33280,
+      "word_mismatches": 0,
+      "first_mismatch_call": 512,
+      "model_fault": 0
+    },
+    "fans": {
+      "passed": true,
+      "consecutive_calls": 512,
+      "state_restorations": 1,
+      "words_checked": 33280,
+      "word_mismatches": 0,
+      "first_mismatch_call": 512,
+      "model_fault": 0
+    },
+    "upper-puck": {
+      "passed": true,
+      "consecutive_calls": 512,
+      "state_restorations": 1,
+      "words_checked": 33280,
+      "word_mismatches": 0,
+      "first_mismatch_call": 512,
+      "model_fault": 0
+    },
+    "lower-puck": {
+      "passed": true,
+      "consecutive_calls": 512,
+      "state_restorations": 1,
+      "words_checked": 33280,
+      "word_mismatches": 0,
+      "first_mismatch_call": 512,
+      "model_fault": 0
+    }
+  },
+  "scope": "Four original-ROM cases, 512 consecutive showcrowd calls each, one state restoration per case. Checks both RNG words and all crowd animation states/timers/steps, including linked fans and both puck windows. No graphics, NMI/cycle accuracy or whole-match equivalence claim."
+}

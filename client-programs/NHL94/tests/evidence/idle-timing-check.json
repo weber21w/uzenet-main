@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "consecutive_updates": 6805,
+  "state_restorations": 1,
+  "compared_fields": 146,
+  "compared_bytes": 26872945,
+  "byte_mismatches": 0,
+  "locked_interrupts": 2,
+  "arithmetic_interrupts": 287,
+  "call_boundaries": 19,
+  "model_fault": 0,
+  "recorded_cadence_supplied": true,
+  "runtime_schedule_prediction": false,
+  "scope": "One initial gameplay restoration, then6805 continuous original updates with neutral live input. Recorded cadence, raw pads, locked QueueSound interrupts, marked arithmetic NMI positions and fade/control-start boundary clocks are supplied. Includes fade state, control counters, player/puck movement, rules, stats and RNG; replay-ring sfwrap excluded. This proves the fade correction with observed scheduling, not prediction of the original CPU/NMI schedule or a continuous deployed-packet whole match."
+}

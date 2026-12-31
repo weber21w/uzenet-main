@@ -1,0 +1,26 @@
+{
+  "source": "User-supplied NHL94 SNES ROM; reference-only Snes9x execution",
+  "penalty": {
+    "injection": "One pending roughing penalty on a home skater, then original penalty processing",
+    "phase_case": 552,
+    "reference_frame": 3392,
+    "compared_fields": 75,
+    "previous_rule_stat_byte_mismatches": 1
+  },
+  "period": {
+    "injection": "Period end with BA_Sktr_SCnum=3; regulation, tied third period and non-tied third period",
+    "intermission_ui_bypassed": true,
+    "compared_fields": 82,
+    "previous_mismatches": {
+      "next": 2,
+      "overtime": 2,
+      "finished": 0
+    }
+  },
+  "hashes": {
+    "penalty-powerplay.bin": "673bf19e271d1b62cc6145521c3a1a01cd75ad00a279b19e0d6516f99169ac18",
+    "period-finished.bin": "b545794965e75f3ac59339a983e5431e6671744609705f8555f7d360261fc878",
+    "period-next.bin": "e2b4962bf841b2415aaf6f128b821a964e328a03b266746413d107be51439c67",
+    "period-overtime.bin": "e963c846cec59947f7bfc56e7e5890ac69f4a1415e5f8ee6d73970ea0579a871"
+  }
+}

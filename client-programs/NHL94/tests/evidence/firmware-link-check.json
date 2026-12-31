@@ -1,0 +1,16 @@
+{
+  "native_archive_matches_final": true,
+  "app_bytes": 893648,
+  "app_slot_bytes": 917504,
+  "app_margin_bytes": 23856,
+  "archive_sha256": "2832cae9d7b6052d203c5affd036a101a9c990af1394a31465082969ba9d2ebf",
+  "native_lookup_constants_dram_bytes": 999,
+  "hardware_tested": false,
+  "sdk_checkout_preexisting_changes": [
+    "M components/esp8266/driver/uart.c",
+    " M components/heap/src/esp_heap_caps.c",
+    " m components/lwip/lwip",
+    " M components/mdns/mdns.c"
+  ],
+  "scope": "Matching compiled native archive linked in the isolated ESP-AT app. No SDK/TLS/network configuration edits in this update; existing UART/heap/lwIP/mDNS modifications remain. No factory images, credentials or certificates distributed."
+}

@@ -1,0 +1,40 @@
+{
+  "default": "A",
+  "alternate": "B",
+  "treatments": {
+    "original-proportions": {
+      "changed_frames": 807,
+      "candidate_frames": 811,
+      "native_size": [
+        24,
+        24
+      ],
+      "anchor": [
+        12,
+        20
+      ],
+      "packed_sprite_bytes": 114168,
+      "spi_free_bytes": 520,
+      "source_sha256": "d0cce1b75c8b4f89badc5ccb4202301987582dc172a87739c6b79e473d1cf265",
+      "gameplay_modified": false
+    },
+    "chunkier": {
+      "changed_frames": 809,
+      "candidate_frames": 811,
+      "native_size": [
+        24,
+        24
+      ],
+      "anchor": [
+        12,
+        20
+      ],
+      "packed_sprite_bytes": 114136,
+      "spi_free_bytes": 552,
+      "source_sha256": "2e4b57c9a873d02534ad72c8d1e1de0db7e8ef56f7b09d982ef9ff7a462b8864",
+      "gameplay_modified": false
+    }
+  },
+  "faceoff": "faceoff.h contains the complete original faceoff centers/referee layer at native resolution; colors match the original piece palette attributes.",
+  "scenery_redraw": "nets-redraw.json"
+}

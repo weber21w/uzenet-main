@@ -1,0 +1,23 @@
+{
+  "passed": true,
+  "negative_control": "Build45 UpdateStreamSfx body substituted into the final model, retaining the new test ABI and all other logic.",
+  "source_sha256": "8455dca413694e90f5269a99ddd479f02879c64f2c81451444e68900d1e0b8d4",
+  "expected_failure_verified": true,
+  "result": {
+    "passed": false,
+    "consecutive_updates": 3316,
+    "state_restorations": 1,
+    "compared_fields": 238,
+    "compared_bytes": 14719724,
+    "byte_mismatches": 2,
+    "locked_interrupts": 7,
+    "arithmetic_interrupts": 147,
+    "call_boundaries": 5,
+    "controller_read_boundaries": 66300,
+    "controller_nmi_events": 6027,
+    "model_fault": 0,
+    "recorded_cadence_supplied": true,
+    "runtime_schedule_prediction": false,
+    "scope": "One initial restoration then10270 consecutive completed original updates, spanning the first period from600 to0 on the game clock. Recorded cadence, raw controller reads/NMI samples,457 resource-call clocks with main/NMI classification,18 locked interrupts,500 arithmetic boundaries and22 fade/control-start/stream-request clocks are supplied. No gameplay, derived input, RNG, slot-state or stream-counter restoration after initialization. No predictive runtime schedule, deployed whole-match or hardware claim."
+  }
+}

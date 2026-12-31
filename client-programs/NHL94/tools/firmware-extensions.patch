@@ -1,0 +1,349 @@
+--- a/custom-firmware/include/uzenet_coproc.h
++++ b/custom-firmware/include/uzenet_coproc.h
+@@ -200,6 +200,8 @@
+     COPROC_CMD_CLOCK         = 0x58, /* Firmware NTP/RTC UTC clock + local timezone offset */
+     COPROC_CMD_DIAG          = 0x59, /* Binary diagnostics page query (replaces AT+UNDIAG?) */
+     COPROC_CMD_SYS_CTL       = 0x5A, /* Binary system/admin control (replaces all AT+UN*) */
++    COPROC_CMD_NATIVE_MODEL  = 0x5B, /* Optional compiled application callback */
++    COPROC_CMD_FLASH_READ    = 0x5C, /* Bounded read through the existing flash backend */
+     COPROC_CMD_UMX_IO        = 0x60,
+     COPROC_CMD_VOICE_OPEN    = 0x70,
+     COPROC_CMD_VOICE_CLOSE   = 0x71,
+@@ -258,6 +260,7 @@
+     COPROC_RSP_FLASH_SLOT    = 0xD1,
+     COPROC_RSP_FLASH_KV      = 0xD2,
+     COPROC_RSP_NET_FETCH     = 0xD3,
++    COPROC_RSP_FLASH_DATA    = 0xD4,
+     COPROC_RSP_FW_INFO       = 0xD6,
+     COPROC_RSP_FW_OTA        = 0xD7,
+     COPROC_RSP_CLOCK         = 0xD8,
+@@ -1866,6 +1869,10 @@
+     uint16_t tick_pc;   /* Optional entry PC auto-stepped on COPROC_APU_RENDER_VM_TICK (0 = off) */
+ } coproc_cmd_vm_config_t;
+ 
++/* reserved = WIDE_FUEL: append u32 total budget AFTER the input bytes.
++ * The budget is 1..1048576 instructions. steps_run saturates at65535.
++ * Every other reserved value retains the existing input-patch semantics. */
++#define COPROC_VM_STEP_WIDE_FUEL 0x80u
+ typedef struct COPROC_PACKED {
+     uint16_t fuel_limit;
+     uint16_t in_offset;
+@@ -2380,6 +2387,8 @@
+     /* Followed by data bytes */
+ } coproc_cmd_flash_write_t;
+ 
++#define COPROC_FLOAD_FLAG_PC32 (1u << 5) /* wide XIP only; 32-bit call/return ABI */
++#define COPROC_FLOAD_FLAG_WIDE_XIP (1u << 6) /* byte_len=0, appended u32 extent; XIP only */
+ #define COPROC_FLOAD_FLAG_LZ4     (1u << 7) /* High bit of buf_type: LZ4-decompress from Flash */
+ #define COPROC_FLOAD_TYPE_MASK    0x3Fu
+ 
+@@ -2891,6 +2900,14 @@
+                                const uint8_t *data, uint16_t len);
+     int      (*flash_read_fn)(void *user, uint32_t offset,
+                               uint8_t *data, uint16_t len);
++    /* A compiled profile may implement a model ID/version. Query uses zero
++     * input/output; no callback means UNSUPPORTED. Return a COPROC_ERR code.
++     * The context argument permits the profile to use the existing arena. */
++    int      (*native_model_fn)(void *user, void *context,
++                               uint32_t model_id, uint32_t compatibility,
++                               const uint8_t *input, uint16_t input_len,
++                               uint8_t *output, uint16_t output_cap,
++                               uint16_t *output_len);
+     /* Optional fast UART baud switch (0 => restore saved baud). */
+     int      (*set_baud_fn)(void *user, uint32_t baud);
+     /* Optional framed UMX1 bridge while standalone AT+COPROC is active. */
+@@ -3250,6 +3267,7 @@
+     /* Lazily allocated 8x128 B (4-set x 2-way) Flash XIP instruction cache (0 B arena) */
+     uint32_t            vm_xip_base;
+     uint32_t            vm_xip_bytes;
++    uint8_t             vm_xip_pc32;
+     uint8_t            *vm_xip_cache;
+     uint32_t            vm_xip_tag[COPROC_VM_XIP_LINES];
+     uint16_t            vm_tick_pc; /* Auto-tick entry PC for COPROC_APU_RENDER_VM_TICK (0 = off) */
+@@ -4169,8 +4187,24 @@
+ void     coproc_cpu_bus_write(coproc_cpu_bus_t *bus, uint32_t addr, uint8_t val, int bypass_ro);
+ uint8_t  coproc_cpu_io_vm_invoke(coproc_cpu_ext_t *ext, uint32_t addr, uint8_t val, uint32_t op);
+ 
++/* NATIVE_MODEL follows this header with input_bytes; reply uses the existing
++ * VM_RESULT envelope with HALTED, zero instruction count and output_bytes.
++ * No executable payload is accepted: the firmware supplies the callback. */
++typedef struct COPROC_PACKED {
++    uint32_t model_id;
++    uint32_t compatibility;
++    uint16_t input_bytes;
++    uint16_t output_bytes;
++} coproc_cmd_native_model_t;
++typedef struct COPROC_PACKED {
++    uint32_t flash_offset;
++    uint16_t byte_len;
++    uint16_t reserved;
++} coproc_cmd_flash_read_t;
++
+ #ifdef __cplusplus
+ }
+ #endif
+ 
+ #endif /* UZENET_COPROC_H */
++
+--- a/custom-firmware/src/uzenet_coproc.c
++++ b/custom-firmware/src/uzenet_coproc.c
+@@ -236,7 +236,7 @@
+     ctx->arena_used = 0;
+     memset(ctx->slots, 0, sizeof(ctx->slots));
+     ctx->vm_xip_base = 0u;
+-    ctx->vm_xip_bytes = 0u;
++    ctx->vm_xip_bytes = 0u; ctx->vm_xip_pc32 = 0u;
+     ctx->vm_ro_flash_base = 0u;
+     ctx->vm_ro_flash_bytes = 0u;
+     coproc_vm_xip_invalidate(ctx);
+@@ -365,7 +365,7 @@
+     ctx->rl = NULL;
+     ctx->vm_xip_cache = NULL;
+     ctx->vm_xip_base = 0u;
+-    ctx->vm_xip_bytes = 0u;
++    ctx->vm_xip_bytes = 0u; ctx->vm_xip_pc32 = 0u;
+     ctx->vm_ro_flash_base = 0u;
+     ctx->vm_ro_flash_bytes = 0u;
+     ctx->lockstep = NULL;
+@@ -4779,7 +4779,7 @@
+ }
+ 
+ static inline int32_t vm_fetch_u16(coproc_ctx_t *ctx, const uint8_t *cb, int is_xip,
+-                                   uint16_t pc, void *plat_u,
++                                   uint32_t pc, void *plat_u,
+                                    uint32_t *cur_base, const uint8_t **cur_ptr) {
+     uint32_t boff = (uint32_t)pc << 1;
+     if (!is_xip) return (int32_t)rd_u16(cb + boff);
+@@ -4980,11 +4980,13 @@
+         if (!cb) { *out_fault = 10; return COPROC_VM_STATUS_FAULT; }
+         cwords = (uint32_t)(csz >> 1);
+     }
++    const uint32_t pc_mask = is_xip && ctx->vm_xip_pc32 ? UINT32_MAX : 0xFFFFu;
++    const uint32_t ret_bytes = is_xip && ctx->vm_xip_pc32 ? 4u : 2u;
+     uint16_t steps = 0;
+     uint8_t status = COPROC_VM_STATUS_NO_FUEL;
+     *out_fault = 0;
+     while (steps < fuel) {
+-        uint16_t pc = (uint16_t)vm->r[15];
++        uint32_t pc = (uint32_t)vm->r[15] & pc_mask;
+         if ((uint32_t)pc >= cwords) { status = COPROC_VM_STATUS_FAULT; *out_fault = 1; break; }
+         int32_t w0 = vm_fetch_u16(ctx, cb, is_xip, pc, plat_u, &cur_xip_base, &cur_xip_ptr);
+         if (w0 < 0) { status = COPROC_VM_STATUS_FAULT; *out_fault = 1; break; }
+@@ -5214,8 +5216,8 @@
+                 if (rd) { vm->r[rd] = (int8_t)imm8; vm_set_zn(vm, vm->r[rd]); }
+                 break;
+             case COPROC_VM_OP_LDI16: {
+-                if ((uint32_t)(uint16_t)vm->r[15] >= cwords) { status = COPROC_VM_STATUS_FAULT; *out_fault = 1; goto done; }
+-                int32_t w1 = vm_fetch_u16(ctx, cb, is_xip, (uint16_t)vm->r[15], plat_u, &cur_xip_base, &cur_xip_ptr);
++                if (((uint32_t)vm->r[15] & pc_mask) >= cwords) { status = COPROC_VM_STATUS_FAULT; *out_fault = 1; goto done; }
++                int32_t w1 = vm_fetch_u16(ctx, cb, is_xip, ((uint32_t)vm->r[15] & pc_mask), plat_u, &cur_xip_base, &cur_xip_ptr);
+                 if (w1 < 0) { status = COPROC_VM_STATUS_FAULT; *out_fault = 1; goto done; }
+                 if (rd) { vm->r[rd] = (int16_t)(uint16_t)w1; vm_set_zn(vm, vm->r[rd]); }
+                 vm->r[15]++;
+@@ -5355,19 +5357,20 @@
+             case COPROC_VM_OP_CALL: {
+                 if (rd == COPROC_VM_CALL_RET) { /* RET */
+                     uint32_t sp = (uint32_t)vm->r[13];
+-                    if (sp > dsz || (uint32_t)(dsz - sp) < 2u) { status = COPROC_VM_STATUS_FAULT; *out_fault = 5; goto done; }
+-                    vm->r[15] = rd_u16(data + sp);
+-                    vm->r[13] = (int32_t)(sp + 2u);
++                    if (sp > dsz || (uint32_t)(dsz - sp) < ret_bytes) { status = COPROC_VM_STATUS_FAULT; *out_fault = 5; goto done; }
++                    vm->r[15] = (int32_t)(ret_bytes == 4u ? rd_u32(data + sp) : rd_u16(data + sp));
++                    vm->r[13] = (int32_t)(sp + ret_bytes);
+                 } else if (rd == COPROC_VM_CALL_REL || rd == COPROC_VM_CALL_REG) {
+                     uint32_t sp = (uint32_t)vm->r[13];
+-                    if (sp < 2u || sp > dsz) { status = COPROC_VM_STATUS_FAULT; *out_fault = 5; goto done; }
+-                    sp -= 2u;
+-                    wr_u16(data + sp, (uint16_t)vm->r[15]);
++                    if (sp < ret_bytes || sp > dsz) { status = COPROC_VM_STATUS_FAULT; *out_fault = 5; goto done; }
++                    sp -= ret_bytes;
++                    if (ret_bytes == 4u) wr_u32(data + sp, (uint32_t)vm->r[15]);
++                    else wr_u16(data + sp, (uint16_t)vm->r[15]);
+                     vm->r[13] = (int32_t)sp;
+-                    vm->r[15] = (rd == COPROC_VM_CALL_REG) ? (uint16_t)vm->r[rb] : (int32_t)(vm->r[15] + (int8_t)imm8);
++                    vm->r[15] = (rd == COPROC_VM_CALL_REG) ? (int32_t)((uint32_t)vm->r[rb] & pc_mask) : (int32_t)(vm->r[15] + (int8_t)imm8);
+                 } else if (rd >= COPROC_VM_EXT_LD8 && rd <= COPROC_VM_EXT_LD16U) {
+-                    if ((uint32_t)(uint16_t)vm->r[15] >= cwords) { status = COPROC_VM_STATUS_FAULT; *out_fault = 1; goto done; }
+-                    int32_t wo = vm_fetch_u16(ctx, cb, is_xip, (uint16_t)vm->r[15], plat_u, &cur_xip_base, &cur_xip_ptr);
++                    if (((uint32_t)vm->r[15] & pc_mask) >= cwords) { status = COPROC_VM_STATUS_FAULT; *out_fault = 1; goto done; }
++                    int32_t wo = vm_fetch_u16(ctx, cb, is_xip, ((uint32_t)vm->r[15] & pc_mask), plat_u, &cur_xip_base, &cur_xip_ptr);
+                     if (wo < 0) { status = COPROC_VM_STATUS_FAULT; *out_fault = 1; goto done; }
+                     int16_t off = (int16_t)(uint16_t)wo;
+                     vm->r[15]++;
+@@ -5423,9 +5426,9 @@
+         default: break;
+                     }
+                 } else if (rd == COPROC_VM_EXT_LDI32) {
+-                    if ((uint32_t)(uint16_t)vm->r[15] + 2u > cwords) { status = COPROC_VM_STATUS_FAULT; *out_fault = 1; goto done; }
+-                    int32_t wlo = vm_fetch_u16(ctx, cb, is_xip, (uint16_t)vm->r[15], plat_u, &cur_xip_base, &cur_xip_ptr);
+-                    int32_t whi = vm_fetch_u16(ctx, cb, is_xip, (uint16_t)(vm->r[15] + 1), plat_u, &cur_xip_base, &cur_xip_ptr);
++                    if (((uint32_t)vm->r[15] & pc_mask) + 2u > cwords) { status = COPROC_VM_STATUS_FAULT; *out_fault = 1; goto done; }
++                    int32_t wlo = vm_fetch_u16(ctx, cb, is_xip, ((uint32_t)vm->r[15] & pc_mask), plat_u, &cur_xip_base, &cur_xip_ptr);
++                    int32_t whi = vm_fetch_u16(ctx, cb, is_xip, (((uint32_t)vm->r[15] + 1u) & pc_mask), plat_u, &cur_xip_base, &cur_xip_ptr);
+                     if (wlo < 0 || whi < 0) { status = COPROC_VM_STATUS_FAULT; *out_fault = 1; goto done; }
+                     uint16_t lo = (uint16_t)wlo;
+                     uint16_t hi = (uint16_t)whi;
+@@ -5434,30 +5437,33 @@
+                     if (rb) vm->r[rb] = val;
+                     vm_set_zn(vm, val);
+                 } else if (rd == COPROC_VM_EXT_BR16) {
+-                    if ((uint32_t)(uint16_t)vm->r[15] >= cwords) { status = COPROC_VM_STATUS_FAULT; *out_fault = 1; goto done; }
+-                    int32_t wr = vm_fetch_u16(ctx, cb, is_xip, (uint16_t)vm->r[15], plat_u, &cur_xip_base, &cur_xip_ptr);
++                    if (((uint32_t)vm->r[15] & pc_mask) >= cwords) { status = COPROC_VM_STATUS_FAULT; *out_fault = 1; goto done; }
++                    int32_t wr = vm_fetch_u16(ctx, cb, is_xip, ((uint32_t)vm->r[15] & pc_mask), plat_u, &cur_xip_base, &cur_xip_ptr);
+                     if (wr < 0) { status = COPROC_VM_STATUS_FAULT; *out_fault = 1; goto done; }
+                     int16_t rel = (int16_t)(uint16_t)wr;
+                     vm->r[15]++;
+                     if (vm_cond_true(vm, rb)) vm->r[15] += rel;
+                 } else if (rd == COPROC_VM_EXT_CALL16) {
+-                    if ((uint32_t)(uint16_t)vm->r[15] >= cwords) { status = COPROC_VM_STATUS_FAULT; *out_fault = 1; goto done; }
+-                    int32_t wr = vm_fetch_u16(ctx, cb, is_xip, (uint16_t)vm->r[15], plat_u, &cur_xip_base, &cur_xip_ptr);
++                    if (((uint32_t)vm->r[15] & pc_mask) >= cwords) { status = COPROC_VM_STATUS_FAULT; *out_fault = 1; goto done; }
++                    int32_t wr = vm_fetch_u16(ctx, cb, is_xip, ((uint32_t)vm->r[15] & pc_mask), plat_u, &cur_xip_base, &cur_xip_ptr);
+                     if (wr < 0) { status = COPROC_VM_STATUS_FAULT; *out_fault = 1; goto done; }
+                     int16_t rel = (int16_t)(uint16_t)wr;
+                     vm->r[15]++;
+                     uint32_t sp = (uint32_t)vm->r[13];
+-                    if (sp < 2u || sp > dsz) { status = COPROC_VM_STATUS_FAULT; *out_fault = 5; goto done; }
+-                    sp -= 2u;
+-                    wr_u16(data + sp, (uint16_t)vm->r[15]);
++                    if (sp < ret_bytes || sp > dsz) { status = COPROC_VM_STATUS_FAULT; *out_fault = 5; goto done; }
++                    sp -= ret_bytes;
++                    if (ret_bytes == 4u) wr_u32(data + sp, (uint32_t)vm->r[15]);
++                    else wr_u16(data + sp, (uint16_t)vm->r[15]);
+                     vm->r[13] = (int32_t)sp;
+                     vm->r[15] += rel;
+                 } else if (rd == COPROC_VM_EXT_JMP_REG) {
+-                    vm->r[15] = (uint16_t)vm->r[rb];
++                    vm->r[15] = (int32_t)((uint32_t)vm->r[rb] & pc_mask);
+                 } else if (rd == COPROC_VM_EXT_LD_CODE16) {
+-                    uint16_t widx = (uint16_t)vm->r[rb];
++                    uint32_t widx = (uint32_t)vm->r[rb] & pc_mask;
+                     if (widx >= cwords) { status = COPROC_VM_STATUS_FAULT; *out_fault = 1; goto done; }
+-                    if (ra) vm->r[ra] = (int32_t)rd_u16(cb + (size_t)widx * 2u);
++                    int32_t cw = vm_fetch_u16(ctx, cb, is_xip, widx, plat_u, &cur_xip_base, &cur_xip_ptr);
++                    if (cw < 0) { status = COPROC_VM_STATUS_FAULT; *out_fault = 1; goto done; }
++                    if (ra) vm->r[ra] = cw;
+                 }
+                 break;
+             }
+@@ -6584,6 +6590,16 @@
+             if (sizeof(step) + step.in_bytes > hdr->length) {
+                 send_err_hdr(send_fn, u, hdr, COPROC_ERR_BAD_LENGTH, step.in_bytes); return;
+             }
++            uint32_t fuel = step.fuel_limit;
++            if (step.reserved == COPROC_VM_STEP_WIDE_FUEL) {
++                if (hdr->length != sizeof(step) + step.in_bytes + 4u) {
++                    send_err_hdr(send_fn,u,hdr,COPROC_ERR_BAD_LENGTH,0);return;
++                }
++                fuel = rd_u32(payload + sizeof(step) + step.in_bytes);
++                if (!fuel || fuel > 1048576u) {
++                    send_err_hdr(send_fn,u,hdr,COPROC_ERR_BAD_LENGTH,0);return;
++                }
++            }
+             uint16_t dsz = 0;
+             uint8_t *data = slot_ptr(ctx, ctx->vm.data_slot, &dsz);
+             if (!data) { send_err_hdr(send_fn, u, hdr, COPROC_ERR_BAD_SLOT, ctx->vm.data_slot); return; }
+@@ -6609,7 +6625,16 @@
+             }
+             uint16_t steps_run = 0;
+             uint8_t fault = 0;
+-            uint8_t status = vm_run_core(ctx, &ctx->vm, step.fuel_limit, &steps_run, &fault, u);
++            uint8_t status = COPROC_VM_STATUS_NO_FUEL;
++            uint32_t used = 0;
++            do {
++                uint16_t chunk = fuel-used > 65535u ? 65535u : (uint16_t)(fuel-used);
++                uint16_t ran = 0;
++                status=vm_run_core(ctx,&ctx->vm,chunk,&ran,&fault,u);
++                used+=ran;
++                if (!ran) break;
++            } while (status==COPROC_VM_STATUS_NO_FUEL && used<fuel);
++            steps_run=used>65535u?65535u:(uint16_t)used;
+             if (!(hdr->flags & COPROC_FLAG_NO_ACK)) {
+                 uint16_t max_out = (uint16_t)(COPROC_MAX_PAYLOAD - sizeof(coproc_rsp_vm_result_t));
+                 uint16_t out_len = (step.out_bytes <= max_out && (uint32_t)step.out_offset + step.out_bytes <= dsz)
+@@ -7279,6 +7304,38 @@
+         }
+ #endif /* !CONFIG_ESPTOOLPY_FLASHSIZE_1MB */
+ 
++        case COPROC_CMD_NATIVE_MODEL: {
++            if (hdr->length < sizeof(coproc_cmd_native_model_t)) { send_err_len(send_fn,u,hdr);return; }
++            coproc_cmd_native_model_t req;memcpy(&req,payload,sizeof(req));
++            if (hdr->length != sizeof(req)+req.input_bytes ||
++                req.output_bytes > COPROC_MAX_PAYLOAD-sizeof(coproc_rsp_vm_result_t)) {
++                send_err_len(send_fn,u,hdr);return;
++            }
++            if (!ctx->plat.native_model_fn) { send_err_hdr(send_fn,u,hdr,COPROC_ERR_UNSUPPORTED,0);return; }
++            uint8_t *out=ensure_scratch(ctx,(uint32_t)sizeof(coproc_rsp_vm_result_t)+req.output_bytes);
++            if (!out) { send_err_hdr(send_fn,u,hdr,COPROC_ERR_ARENA_OOM,req.output_bytes);return; }
++            uint16_t produced=0;
++            int err=ctx->plat.native_model_fn(u,ctx,req.model_id,req.compatibility,
++                    payload+sizeof(req),req.input_bytes,out+sizeof(coproc_rsp_vm_result_t),req.output_bytes,&produced);
++            if (err || produced>req.output_bytes) { send_err_hdr(send_fn,u,hdr,err?(uint8_t)err:COPROC_ERR_BAD_LENGTH,produced);return; }
++            coproc_rsp_vm_result_t result={COPROC_VM_STATUS_HALTED,0,0,0,produced};
++            memcpy(out,&result,sizeof(result));send_fn(u,COPROC_RSP_VM_RESULT,seq,out,(uint16_t)(sizeof(result)+produced));
++            break;
++        }
++        case COPROC_CMD_FLASH_READ: {
++            if (hdr->length != sizeof(coproc_cmd_flash_read_t)) { send_err_len(send_fn,u,hdr);return; }
++            coproc_cmd_flash_read_t req;memcpy(&req,payload,sizeof(req));
++            if (req.reserved || req.byte_len>COPROC_MAX_PAYLOAD || req.flash_offset>UINT32_MAX-req.byte_len) {
++                send_err_len(send_fn,u,hdr);return;
++            }
++            if (!ctx->plat.flash_read_fn) { send_err_hdr(send_fn,u,hdr,COPROC_ERR_UNSUPPORTED,0);return; }
++            uint8_t *out=ensure_scratch(ctx,req.byte_len?req.byte_len:1u);
++            if (!out) { send_err_hdr(send_fn,u,hdr,COPROC_ERR_ARENA_OOM,req.byte_len);return; }
++            if (req.byte_len && ctx->plat.flash_read_fn(u,req.flash_offset,out,req.byte_len)) {
++                send_err_hdr(send_fn,u,hdr,COPROC_ERR_FLASH_RANGE,0);return;
++            }
++            send_fn(u,COPROC_RSP_FLASH_DATA,seq,out,req.byte_len);break;
++        }
+         case COPROC_CMD_FLASH_INFO: {
+             coproc_rsp_flash_info_t info; memset(&info, 0, sizeof(info));
+             if (!ctx->plat.flash_info_fn || ctx->plat.flash_info_fn(u, &info) != 0) {
+@@ -7425,6 +7482,36 @@
+             coproc_cmd_flash_load_t fl; memcpy(&fl, payload, sizeof(fl));
+             if (!ctx->plat.flash_read_fn) {
+                 send_err_hdr(send_fn, u, hdr, COPROC_ERR_UNSUPPORTED, 0); return;
++            }
++            /* Optional 32-bit XIP extent. Explicit flag keeps old firmware
++             * from silently accepting a truncated program. Arena loads remain
++             * 16-bit and legacy packets keep their original meaning. */
++            if ((fl.buf_type & COPROC_FLOAD_FLAG_PC32) && !(fl.buf_type & COPROC_FLOAD_FLAG_WIDE_XIP)) {
++                send_err_hdr(send_fn, u, hdr, COPROC_ERR_BAD_LENGTH, 0); return;
++            }
++            if (fl.buf_type & COPROC_FLOAD_FLAG_WIDE_XIP) {
++                if (hdr->length != sizeof(fl) + 4u ||
++                    fl.dst_slot != COPROC_SLOT_VM_XIP ||
++                    (fl.buf_type & (uint8_t)~COPROC_FLOAD_FLAG_PC32) != (COPROC_BUF_VM_CODE | COPROC_FLOAD_FLAG_WIDE_XIP) || fl.byte_len) {
++                    send_err_hdr(send_fn, u, hdr, COPROC_ERR_BAD_LENGTH, 0); return;
++                }
++                uint32_t extent = (uint32_t)rd_u16(payload + sizeof(fl)) |
++                    ((uint32_t)rd_u16(payload + sizeof(fl) + 2u) << 16);
++                if (extent < 2u || extent > ((fl.buf_type & COPROC_FLOAD_FLAG_PC32) ? 2097152u : 131070u) || (extent & 1u) ||
++                    fl.flash_offset > UINT32_MAX - (extent - 1u)) {
++                    send_err_hdr(send_fn, u, hdr, COPROC_ERR_FLASH_RANGE, 0); return;
++                }
++                uint8_t probe[2];
++                if (ctx->plat.flash_read_fn(u, fl.flash_offset, probe, 2u) != 0 ||
++                    ctx->plat.flash_read_fn(u, fl.flash_offset + extent - 2u, probe, 2u) != 0) {
++                    send_err_hdr(send_fn, u, hdr, COPROC_ERR_FLASH_RANGE, 0); return;
++                }
++                ctx->vm_xip_base = fl.flash_offset;
++                ctx->vm_xip_bytes = extent;
++                ctx->vm_xip_pc32 = !!(fl.buf_type & COPROC_FLOAD_FLAG_PC32);
++                coproc_vm_xip_invalidate(ctx);
++                if (!(hdr->flags & COPROC_FLAG_NO_ACK)) send_fn(u, COPROC_RSP_ACK, seq, NULL, 0);
++                break;
+             }
+             if (fl.buf_type & COPROC_FLOAD_FLAG_LZ4) {
+                 uint8_t btype = (uint8_t)(fl.buf_type & COPROC_FLOAD_TYPE_MASK);
+@@ -7497,7 +7584,7 @@
+                     send_err_hdr(send_fn, u, hdr, COPROC_ERR_FLASH_RANGE, fl.byte_len); return;
+                 }
+                 ctx->vm_xip_base = fl.flash_offset;
+-                ctx->vm_xip_bytes = fl.byte_len;
++                ctx->vm_xip_bytes = fl.byte_len; ctx->vm_xip_pc32 = 0u;
+                 coproc_vm_xip_invalidate(ctx);
+                 if (!(hdr->flags & COPROC_FLAG_NO_ACK)) send_fn(u, COPROC_RSP_ACK, seq, NULL, 0);
+             } else {

@@ -1,0 +1,27 @@
+{
+  "passed": true,
+  "cases": {
+    "next": {
+      "passed": true,
+      "compared_fields": 82,
+      "byte_mismatches": 0,
+      "model_fault": 0,
+      "away_power_play_chances": 0
+    },
+    "overtime": {
+      "passed": true,
+      "compared_fields": 82,
+      "byte_mismatches": 0,
+      "model_fault": 0,
+      "away_power_play_chances": 0
+    },
+    "finished": {
+      "passed": true,
+      "compared_fields": 82,
+      "byte_mismatches": 0,
+      "model_fault": 0,
+      "away_power_play_chances": 0
+    }
+  },
+  "scope": "Controlled original-ROM period handoffs with intermission UI bypassed. Checks 82 retained player/rule/stat fields and the finished flag, including next regulation period, tied overtime and non-tied game end. Not continuous whole-match timing equivalence."
+}

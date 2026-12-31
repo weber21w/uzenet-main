@@ -1,0 +1,22 @@
+{
+  "source_frames": [
+    423,
+    424,
+    425,
+    426,
+    427,
+    428,
+    429,
+    430,
+    431,
+    432
+  ],
+  "background_source": "Original FaceOffMap/BG1 capture, including referee torso and legs",
+  "background_rows": 40,
+  "width": 48,
+  "height": 40,
+  "shared_rows": 211,
+  "flash_bytes": 2686,
+  "data_bytes": 1806,
+  "encoding": "shared rows, palette nibble and run length minus one"
+}

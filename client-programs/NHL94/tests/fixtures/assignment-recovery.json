@@ -1,0 +1,11 @@
+{
+  "source": "Captured native held-input soak before invalid assignment-index recovery",
+  "seed": 122,
+  "pattern": 1,
+  "corrupting_packet": 5827,
+  "failing_packet": 5837,
+  "object": 8,
+  "invalid_index": "0x8100",
+  "fixture_sha256": "c76c596cd366135ba882309954b25aaac64bb71bcea41b1cece81219669b6b48",
+  "scope": "Port recovery regression for a stopped-play alias corrupting the eight-slot assignment index. Not an original-ROM gameplay-equivalence fixture."
+}

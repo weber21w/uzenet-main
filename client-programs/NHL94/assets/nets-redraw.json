@@ -1,0 +1,14 @@
+{
+  "frames": [
+    407,
+    408
+  ],
+  "canvas": [
+    24,
+    24
+  ],
+  "anchors_unchanged": true,
+  "physics_unchanged": true,
+  "source": "Preserved net-reference.4bpp guides native post/aperture bounds",
+  "palette": "Net-only source index15 maps to existing red slot4; other LUT rows unchanged"
+}

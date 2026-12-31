@@ -1,0 +1,13 @@
+{
+  "source": "User-supplied NHL94 SNES ROM; reference-only Snes9x execution at RandomWord entry/return",
+  "routine_pc": "0x808658",
+  "rom_sha256": "5132e1c0d466963e6adc09e8a608ebd90619ab94f7fc908d626bbaf6a99dfa19",
+  "fixture_sha256": "88b78d32ab6b23fd8249b7e356bfca43edcce0e232128fbf58e746feea7606ca",
+  "calls": 576,
+  "edge_combinations": 64,
+  "continuous_sequence_calls": 512,
+  "continuous_state_restorations": 1,
+  "zero_seed_calls": 16,
+  "previous_comparison_mismatches": 1038,
+  "scope": "Noncryptographic game RNG. Numeric seed transitions, arithmetic result and carry only; no musical material."
+}

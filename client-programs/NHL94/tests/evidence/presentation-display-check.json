@@ -1,0 +1,133 @@
+{
+  "passed": true,
+  "actual_avr_framebuffer": true,
+  "scenes": 12,
+  "flash_phases": 2,
+  "pixels_checked": 294912,
+  "pixel_mismatches": 0,
+  "incremental_transitions": true,
+  "resident_pose_bytes": 114168,
+  "results": [
+    {
+      "scene": "faceoff",
+      "phase": 0,
+      "pixel_mismatches": 0
+    },
+    {
+      "scene": "faceoff",
+      "phase": 1,
+      "pixel_mismatches": 0
+    },
+    {
+      "scene": "faceoff-drop",
+      "phase": 0,
+      "pixel_mismatches": 0
+    },
+    {
+      "scene": "faceoff-drop",
+      "phase": 1,
+      "pixel_mismatches": 0
+    },
+    {
+      "scene": "icon-passing",
+      "phase": 0,
+      "pixel_mismatches": 0
+    },
+    {
+      "scene": "icon-passing",
+      "phase": 1,
+      "pixel_mismatches": 0
+    },
+    {
+      "scene": "airborne-puck",
+      "phase": 0,
+      "pixel_mismatches": 0
+    },
+    {
+      "scene": "airborne-puck",
+      "phase": 1,
+      "pixel_mismatches": 0
+    },
+    {
+      "scene": "icing",
+      "phase": 0,
+      "pixel_mismatches": 0
+    },
+    {
+      "scene": "icing",
+      "phase": 1,
+      "pixel_mismatches": 0
+    },
+    {
+      "scene": "off-sides",
+      "phase": 0,
+      "pixel_mismatches": 0
+    },
+    {
+      "scene": "off-sides",
+      "phase": 1,
+      "pixel_mismatches": 0
+    },
+    {
+      "scene": "penalty-minor",
+      "phase": 0,
+      "pixel_mismatches": 0
+    },
+    {
+      "scene": "penalty-minor",
+      "phase": 1,
+      "pixel_mismatches": 0
+    },
+    {
+      "scene": "penalty-fighting",
+      "phase": 0,
+      "pixel_mismatches": 0
+    },
+    {
+      "scene": "penalty-fighting",
+      "phase": 1,
+      "pixel_mismatches": 0
+    },
+    {
+      "scene": "penalty-page1",
+      "phase": 0,
+      "pixel_mismatches": 0
+    },
+    {
+      "scene": "penalty-page1",
+      "phase": 1,
+      "pixel_mismatches": 0
+    },
+    {
+      "scene": "penalty-page2",
+      "phase": 0,
+      "pixel_mismatches": 0
+    },
+    {
+      "scene": "penalty-page2",
+      "phase": 1,
+      "pixel_mismatches": 0
+    },
+    {
+      "scene": "arena-north",
+      "phase": 0,
+      "pixel_mismatches": 0
+    },
+    {
+      "scene": "arena-north",
+      "phase": 1,
+      "pixel_mismatches": 0
+    },
+    {
+      "scene": "arena-south",
+      "phase": 0,
+      "pixel_mismatches": 0
+    },
+    {
+      "scene": "arena-south",
+      "phase": 1,
+      "pixel_mismatches": 0
+    }
+  ],
+  "hardware_tested": false
+}

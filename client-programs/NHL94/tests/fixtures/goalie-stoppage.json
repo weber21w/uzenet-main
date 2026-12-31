@@ -1,0 +1,40 @@
+{
+  "source": "Supplied NHL94 SNES ROM, executed in reference-only Snes9x",
+  "scope": "Controlled stopped-play fixture. Other skaters inactive; one home goalie moving outside the crease. Physical inputs held Right in the first two cases; neutral direction in the third. Initial compact state plus six movement words at each two-field boundary. No per-step gameplay-state restore.",
+  "cases": {
+    "ai": {
+      "control": "ai",
+      "original_phase_count": 240,
+      "wall_fields": 240,
+      "expected_pairs": 120,
+      "goalie_object": 5,
+      "initial_x": 97,
+      "initial_y": 65292,
+      "clock_stopped": true,
+      "fixture_sha256": "82a77bc84087cf7dbfad7adb7945483aeb1f57f63b7aa53eb40b076004e1c23d",
+      "previous_model_word_mismatches": 356
+    },
+    "human": {
+      "control": "human",
+      "original_phase_count": 240,
+      "wall_fields": 240,
+      "expected_pairs": 120,
+      "goalie_object": 5,
+      "initial_x": 97,
+      "initial_y": 65292,
+      "clock_stopped": true,
+      "fixture_sha256": "fc443202b0c60b6fb7f788d5f762c31a8d5548a773b54a0e8b410e25bf41a9bd",
+      "previous_model_word_mismatches": 628
+    },
+    "neutral": {
+      "control": "human, neutral direction",
+      "original_phase_count": 240,
+      "wall_fields": 240,
+      "expected_pairs": 120,
+      "goalie_object": 5,
+      "clock_stopped": true,
+      "fixture_sha256": "a3767218826a94082cce102ecfab8d395dcfd45e8c74450395ffc70efac873f2",
+      "previous_model_word_mismatches": 251
+    }
+  }
+}

@@ -1,0 +1,5 @@
+# Required frozen build inputs and numeric reference fixtures.
+!assets/*.bin
+!tests/fixtures/*.bin
+# Single padded release cartridge with its concatenated dependency payload.
+!/NHL94.UZE
