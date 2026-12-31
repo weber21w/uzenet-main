@@ -3,7 +3,8 @@
 Programs written for the old ESP8266 NONOS AT firmware (1.x) use `_CUR` and
 `_DEF` pairs for Wi-Fi and IP settings. Espressif removed them in ESP-AT 2.x,
 where one command plus `AT+SYSSTORE` replaces each pair. This firmware accepts
-both (ESP8266 build only; `src/un_at17.c`).
+both (ESP8266 build only; pure Xtensa LX106 assembly in
+`firmware/un_at17_xtensa.S`, portable C reference in `src/un_at17.c`).
 
 `_CUR` applies a setting without saving it and `_DEF` applies and saves it,
 whatever `AT+SYSSTORE` says. `AT+SYSSTORE` itself is not changed. The plain 2.x
@@ -40,12 +41,17 @@ startup reads the mark and clears it. The saved UzeNet link is still kept.
 
 ## Tests and cost
 
-`tools/check_at17.py` tests the names against a model of the AT core, and the
-restore baud across simulated restarts. It runs in every `tools/build_firmware.py` build.
+`tools/check_at17.py` tests the C reference against a model of the AT core
+(native `-Os` and ASan/UBSan, IPv4 and IPv6), verifies `firmware/un_at17_xtensa.S`
+against the exact same suite in `qemu-system-xtensa` (IPv4 and IPv6), and tests
+the restore baud across simulated restarts. It runs in every
+`tools/build_firmware.py` build. `src/un_at17.c` also compiles `_Static_assert`
+checks against the ESP8266 SDK headers so any ABI drift fails at build time.
 
-Cost: about 1.2 KB of flash and 8 bytes of RAM. With every option on
+Cost: 826 bytes of flash (`725 B` code/literals + `101 B` rodata, 0 bytes IRAM)
+and 8 bytes of RAM — 240 bytes smaller than the C reference (`1,068 B` flash)
+in both 1 MiB (`416 B` free) and 2 MiB (`1,184 B` free) full-feature builds
 (`--coproc --boot6 --lan-room --unmux --uart0-fast --deferred-link
---data-liveness`) the 1 MiB image has 48 bytes free, so the next addition to
-that build needs space freed first.
+--data-liveness`).
 
-Not yet run on hardware.
+Confirmed working on hardware with UzeboxPC.

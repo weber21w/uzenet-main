@@ -65,6 +65,7 @@ copies={
  'firmware/un_compact_crypto.c':'main/un/un_compact_crypto.c',
  'firmware/un_compact_crypto_xtensa.S':'main/un/un_compact_crypto_xtensa.S',
  'firmware/un_coproc_asm_xtensa.S':'main/un/un_coproc_asm_xtensa.S',
+ 'firmware/un_at17_xtensa.S':'main/un/un_at17_xtensa.S',
  'firmware/un_uart0_fast.S':'main/un/un_uart0_fast.S',
  'include/un_uart0_fast.h':'main/un/un_uart0_fast.h',
  'include/un_uart_handoff.h':'main/un/un_uart_handoff.h',
@@ -206,8 +207,9 @@ if not c3:
     cchanged+='set_source_files_properties(un/un_oob.c un/un_room_core.c un/un_voice_core.c PROPERTIES COMPILE_OPTIONS -fira-loop-pressure)\n'
     cchanged+='if(CONFIG_ESPTOOLPY_FLASHSIZE_1MB)\nset_source_files_properties(un/uzenet_coproc.c PROPERTIES COMPILE_OPTIONS "-fira-loop-pressure;-fno-tree-loop-im;-mtext-section-literals")\nendif()\n'
     cchanged=cchanged.replace('idf_component_register(SRCS ${srcs}',
-        'if(CONFIG_UN_SMALL_ALLOC)\nlist(APPEND srcs un/un_small_alloc.cpp)\nendif()\nif(CONFIG_UN_UART0_FAST)\nlist(APPEND srcs un/un_uart0_fast.S)\nendif()\nlist(APPEND srcs un/un_coproc_asm_xtensa.S)\nif(CONFIG_UN_COPROC)\nlist(APPEND srcs un/un_compact_crypto_xtensa.S)\nendif()\n\nidf_component_register(SRCS ${srcs}')
+        'if(CONFIG_UN_SMALL_ALLOC)\nlist(APPEND srcs un/un_small_alloc.cpp)\nendif()\nif(CONFIG_UN_UART0_FAST)\nlist(APPEND srcs un/un_uart0_fast.S)\nendif()\nlist(APPEND srcs un/un_coproc_asm_xtensa.S un/un_at17_xtensa.S)\nif(CONFIG_UN_COPROC)\nlist(APPEND srcs un/un_compact_crypto_xtensa.S)\nendif()\n\nidf_component_register(SRCS ${srcs}')
     cchanged+='set_source_files_properties(un/un_coproc_asm_xtensa.S PROPERTIES COMPILE_OPTIONS "-Wa,--text-section-literals;-Wa,--longcalls")\n'
+    cchanged+='set_source_files_properties(un/un_at17_xtensa.S PROPERTIES COMPILE_OPTIONS "-Wa,--text-section-literals;-Wa,--longcalls;-Wa,--no-target-align")\n'
     cchanged+='if(CONFIG_UN_COPROC)\nset_source_files_properties(un/un_compact_crypto_xtensa.S PROPERTIES COMPILE_OPTIONS "-Wa,--text-section-literals;-Wa,--longcalls")\nendif()\n'
     cchanged+='\nif(CONFIG_UN_SMALL_ALLOC)\ntarget_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,-u,un_small_alloc")\nendif()\n'
 if not c3:
