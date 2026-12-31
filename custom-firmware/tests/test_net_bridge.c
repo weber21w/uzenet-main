@@ -25,6 +25,7 @@ void esp_sleep_unlock(void){assert(power_locks>0);power_locks--;}
 #define main legacy_bridge_main
 #include "test_bridge.c"
 #undef main
+#include "uv3_packet.h"
 static void endpoint_cmd(uint8_t op,const uint8_t *p,unsigned n){
     uint8_t input[24];input[0]=un_endpoint.tag+1;input[1]=op;if(n)memcpy(input+2,p,n);
     un_tx_used=un_tx_pos=0;assert(un_session_extension(UE_REQUEST,input,n+2));
@@ -70,14 +71,16 @@ static void fresh_network_clock(void){
     assert(!fcntl(un_socket,F_SETFL,O_NONBLOCK));
     memcpy(un_client.endpoint,&source.sin_addr.s_addr,4);
     uint16_t port=ntohs(source.sin_port);un_client.endpoint[4]=port;un_client.endpoint[5]=port>>8;
-    uint8_t packet[48],payload[8]={1};
-    assert(ur_seal(packet,un_client.key,1,un_client.match,0,UR_PACE_FROM,1,0,0x12,2,payload));
-    assert(sendto(relay,packet,sizeof packet,0,(struct sockaddr*)&target,sizeof target)==sizeof packet);
+    uint8_t packet[UV3_PACKET_MAX],payload[8]={1};
+    int size=uv3_seal_fields(packet,un_client.key,UV3_FLAG_S2C,un_client.match,0,UR_PACE_FROM,1,0,0x12,2,payload,NULL,0);
+    assert(size>0 && sendto(relay,packet,(size_t)size,0,(struct sockaddr*)&target,sizeof target)==size);
     memset(&un_profile,0,sizeof un_profile);mock_profile_step=17;
     mock_tick_step=1;un_service();mock_tick_step=0;
     assert(un_client.pace.peer[1].mask==2 && un_client.pace.peer[1].seen_at>1000);
     assert(!un_client.failure.source && !un_client.services.end_code && un_client.state==UC_READY);
-    un_net_send_raw(packet,un_client.endpoint);
+    while(recv(relay,packet,sizeof packet,MSG_DONTWAIT)>0); /* the worker's own traffic */
+    const uint8_t raw[5]={9,8,7,6,5};un_net_send_raw(raw,sizeof raw,un_client.endpoint);
+    assert(recv(relay,packet,sizeof packet,MSG_DONTWAIT)==sizeof raw && !memcmp(packet,raw,sizeof raw));
     assert(un_profile.samples==1 && un_profile.receive>=un_profile.recv_call && un_profile.recv_call>=17);
     assert(un_profile.schedule>=17 && un_profile.mac>=17 && un_profile.send_call>=17 && un_profile.endpoint>=17);
     mock_profile_step=mock_profile_clock=0;
@@ -85,15 +88,16 @@ static void fresh_network_clock(void){
     puts("PASS: network receive across RTOS tick cannot trigger a false peer timeout in later UART service");
 }
 static unsigned worker_fetches(int relay,uint32_t first,uint32_t end,unsigned frame,uint32_t *last){
-    unsigned fetches=0;uint8_t packet[UR_PACKET_MAX];
+    unsigned fetches=0;uint8_t packet[UV3_PACKET_MAX];
     for(mock_ticks=first;mock_ticks<end;mock_ticks++){
         un_service();
         assert(un_tx_used==1 && !un_tx_pos && un_tx[0]==0x7e && !un_io_failed);
         assert(un_client.state==UC_READY && !un_endpoint.input_error);
         ssize_t n;
         while((n=recv(relay,packet,sizeof packet,MSG_DONTWAIT))>0){
-            if(packet[4]!=UR_FETCH)continue;
-            assert(n==48 && ur_get32(packet+18)==frame);
+            UrV3Decoded d=uv3_read(packet,(int)n,un_client.key,un_client.match,un_client.history.width);
+            if(d.type!=UR_FETCH)continue;
+            assert(n==32 && d.frame==frame);
             if(*last)assert(mock_ticks-*last>=40);
             *last=mock_ticks;fetches++;
         }
@@ -152,9 +156,10 @@ static void input_recovery_worker(void){
     puts("PASS: held-UART worker owns stream recovery, avoids premature fast-RTT FETCH, retains current-gap40ms retry, slow-RTT lookahead and legacy recovery");
 }
 int main(void) {
-    uint8_t tag[16],bad_key[32]={0},oversize[UR_PACKET_MAX]={0};
+    uint8_t tag[16],bad_key[32]={0},oversize[UN_MAC_MAX_BODY+1]={0};
+    assert(UN_MAC_MAX_BODY>=UV3_PACKET_MAX-UV3_MAC_SIZE);
     memset(tag,0xa7,sizeof tag);
-    assert(!ur_mac(bad_key,0,oversize,UR_PACKET_MAX-15,tag));
+    assert(!ur_mac(bad_key,0,oversize,sizeof oversize,tag));
     for(unsigned i=0;i<sizeof tag;i++)assert(tag[i]==0xa7);
     uint8_t name[24];
     assert(us_profile_read(2,name)==-1);

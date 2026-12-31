@@ -26,6 +26,12 @@ static void metrics(void){
     page=2;cmd(0,UE_PERFORMANCE,&page,1,401);assert(e[0].reply[1]==UE_ERROR);
     puts("PASS coherent performance pages, encoded UART counters, PA7 rollover, retry cache and independent reset");
 }
+/* Next relay packet of console 0, decoded; type 0 when none was due. */
+static UrV3Decoded next_sent(uint32_t now){
+    uint8_t p[UV3_PACKET_MAX];int n=uc_next(c,now,p);
+    if(!n)return (UrV3Decoded){0};
+    UrV3Decoded d=uv3_read(p,n,c[0].key,c[0].match,c[0].history.width);d.voice=NULL;return d;
+}
 static void input_init(unsigned width,unsigned local){
     init(2,0);c[0].protocol=UR_PROFILE;
     assert(ur_history_init(&c[0].history,15,local,width));
@@ -82,7 +88,7 @@ static void inputs(void){
     for(unsigned i=0;i<offered;i++)ur_frame(&c[0].history,i,0)->pending=0;
     ur_put32(p,offered);ue_input_write(e,c,p,n,103);
     assert(c[0].next==64 && e[0].frame==offered && c[0].released==offered);
-    uint8_t packet[UR_PACKET_MAX];assert(uc_next(c,104,packet));
+    assert(next_sent(104).type);
     assert(c[0].history.floor==offered);ue_input_write(e,c,p,n,105);assert(c[0].next==65);
     /* CANCEL is still out-of-band and clears all new modes/cursors. */
     capture=0;ue_cancel_control(e,g,c,106);assert(!e[0].input_duplex && !e[0].snapshot_stream && !c[0].next);
@@ -100,41 +106,41 @@ static void timed(int direct){
     for(unsigned i=0;i<2;i++){
         memcpy(c[i].config+12,"TS\1\0",4);on(i,UE_SNAPSHOT_STREAM,2,1);
     }
-    uint8_t packets[3][UR_PACKET_MAX],dst[6];
+    uint8_t packets[3][UV3_PACKET_MAX],dst[6];int size[3];
     for(unsigned i=0;i<3;i++){
-        timed_upload(0,0,UINT32_MAX-1+i,10+i*10);assert(uo_next(c,10+i*10,packets[i],dst));
-        assert(packets[i][25]==19 && packets[i][29]==2);
+        timed_upload(0,0,UINT32_MAX-1+i,10+i*10);size[i]=uo_next(c,10+i*10,packets[i],dst);
+        UrV3Decoded d=sent_oob(0,1,packets[i],size[i]);assert(d.pads[1]==19 && d.pads[5]==2);
     }
-    assert(deliver(0,1,packets[0],11,direct));assert(deliver(0,1,packets[2],31,direct));
+    assert(deliver(0,1,packets[0],size[0],11,direct));assert(deliver(0,1,packets[2],size[2],31,direct));
     assert(c[1].metrics.gaps==1 && c[1].snapshots.captured[0]==0);
-    assert(deliver(0,1,packets[1],32,direct));
+    assert(deliver(0,1,packets[1],size[1],32,direct));
     assert(!c[1].metrics.gaps && c[1].metrics.reordered==1 && c[1].snapshots.captured[0]==0);
     capture=1;uart_n=0;UnRx rx;assert(ue_service(e+1,g+1,c+1,51) && decode(&rx)==20);
     assert(rx.data[0]==UN_TIMED_FRAME && !ur_get32(rx.data+3) && rx.data[7]==20);
     uint32_t count=c[0].metrics.captures;timed_upload(0,0,0,52);assert(c[0].metrics.captures==count);
     capture=0;
     /* Match options isolate timestamps from the legacy two-car wire format. */
-    c[1].config[12]=0;assert(!deliver(0,1,packets[2],53,direct));
+    c[1].config[12]=0;assert(!deliver(0,1,packets[2],size[2],53,direct));
     printf("PASS %s capture timestamps: source tick wrap, local queue age, peer gap/reorder recovery, duplicate rejection and v1 isolation\n",direct?"direct":"relay");
 }
 static void priorities(void){
-    init(2,0);uint8_t msg[7]={1,0,2,7,1,0,42},packet[UR_PACKET_MAX],dst[6];
+    init(2,0);uint8_t msg[7]={1,0,2,7,1,0,42},packet[UV3_PACKET_MAX],dst[6];UrV3Decoded d;
     assert(uo_write(c,msg,sizeof msg,1)==1);
     for(unsigned i=0;i<24;i++){
-        upload(0,0,i,100+i*100);assert(uo_next(c,100+i*100,packet,dst));
-        if(i==7 || i==15 || i==23)assert(packet[29]==0);else assert(packet[29]==2);
+        upload(0,0,i,100+i*100);d=sent_oob(0,1,packet,uo_next(c,100+i*100,packet,dst));
+        if(i==7 || i==15 || i==23)assert(d.pads[5]==0);else assert(d.pads[5]==2);
     }
     assert(c[0].metrics.gameplay_packets==21 && c[0].metrics.background_packets==3);
     init(2,0);uint8_t setup[22]={1,0,2,0xce,16,0};
     assert(uo_write(c,setup,sizeof setup,1)==1);upload(0,0,1,100);
-    assert(uo_next(c,100,packet,dst) && packet[29]==0 && packet[24]==0xce);
+    d=sent_oob(0,1,packet,uo_next(c,100,packet,dst));assert(d.pads[5]==0 && d.pads[0]==0xce);
     assert(c[0].metrics.critical_packets==1);
     init(2,0);assert(uo_write(c,setup,sizeof setup,1)==1);
     UoPeer *peer=c[0].oob.peer+1;unsigned acks=0,data=0;
     peer->ack_id=77;peer->ack[0]=0xce;peer->ack[1]=peer->ack[2]=16;peer->ack[4]=2;
     for(unsigned i=0;i<4;i++){
-        peer->ack_pending=1;assert(uo_next(c,100+i*100,packet,dst));
-        if(packet[4]==UR_OOB_ACK)acks++;else if(packet[4]==UR_OOB)data++;
+        peer->ack_pending=1;d=sent_oob(0,1,packet,uo_next(c,100+i*100,packet,dst));
+        if(d.type==UR_OOB_ACK)acks++;else if(d.type==UR_OOB)data++;
     }
     assert(acks==2 && data==2);
     puts("PASS bidirectional critical setup: repeated incoming ACK work cannot starve the local upload");
@@ -145,31 +151,31 @@ static void priorities(void){
  * scan must not keep resetting that gap's existing40ms recovery timer. */
 static void input_fetch_pacing(void){
     input_init(1,1);on(0,UE_INPUT_STREAM,1,1);
-    uint8_t p[24],packet[UR_PACKET_MAX];unsigned n=input_batch(p,1,1,0,3,0);
+    uint8_t p[24];UrV3Decoded d;unsigned n=input_batch(p,1,1,0,3,0);
     ue_input_write(e,c,p,n,2);remote_inputs(1,1,0,2);
     for(unsigned f=0;f<3;f++)ur_frame(&c[0].history,f,0)->pending=0;
     c[0].last_rx=100;c[0].last_tx=90;
     unsigned fetches=0;
     for(unsigned now=100;now<140;now++){
         (void)ue_service(e,g,c,now);
-        if(uc_next(c,now,packet)){
-            assert(packet[4]==UR_FETCH && ur_get32(packet+18)==2);fetches++;
+        if((d=next_sent(now)).type){
+            assert(d.type==UR_FETCH && d.frame==2);fetches++;
         }
     }
     printf("stream gap recovery: %u FETCH packets in40ms (expected1)\n",fetches);fflush(stdout);
     assert(fetches==1 && c[0].fetch_at==100);
-    (void)ue_service(e,g,c,140);assert(uc_next(c,140,packet) && packet[4]==UR_FETCH && ur_get32(packet+18)==2);
+    (void)ue_service(e,g,c,140);d=next_sent(140);assert(d.type==UR_FETCH && d.frame==2);
     remote_inputs(1,1,2,3);(void)ue_service(e,g,c,150);
-    assert(!uc_next(c,150,packet)); /* No FETCH for not-yet-sampled local frame3. */
+    assert(!next_sent(150).type); /* No FETCH for not-yet-sampled local frame3. */
     n=input_batch(p,1,1,3,1,0);ue_input_write(e,c,p,n,151);
     ur_frame(&c[0].history,3,0)->pending=0;
     (void)ue_service(e,g,c,151);
-    assert(uc_next(c,151,packet) && packet[4]==UR_FETCH && ur_get32(packet+18)==3);
+    d=next_sent(151);assert(d.type==UR_FETCH && d.frame==3);
     /* Current-frame gap (no ready prefix) and repeated UART downloads remain bounded. */
     ur_put32(p,3);ue_input_write(e,c,p,n,152);
-    for(unsigned now=152;now<191;now++){(void)ue_service(e,g,c,now);assert(!uc_next(c,now,packet) || packet[4]!=UR_FETCH);}
-    (void)ue_service(e,g,c,191);assert(uc_next(c,191,packet) && packet[4]==UR_FETCH);
-    remote_inputs(1,1,3,4);(void)ue_service(e,g,c,192);assert(!uc_next(c,192,packet) || packet[4]!=UR_FETCH);
+    for(unsigned now=152;now<191;now++){(void)ue_service(e,g,c,now);assert(next_sent(now).type!=UR_FETCH);}
+    (void)ue_service(e,g,c,191);assert(next_sent(191).type==UR_FETCH);
+    remote_inputs(1,1,3,4);(void)ue_service(e,g,c,192);assert(next_sent(192).type!=UR_FETCH);
     puts("PASS stream recovery: ready prefix preserves gap retry timer, next gap fetched promptly, no speculative future FETCH");
 }
 
