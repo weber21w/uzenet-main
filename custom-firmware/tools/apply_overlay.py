@@ -63,6 +63,8 @@ target=tree/relative
 copies={
  'firmware/un_small_alloc.cpp':'main/un/un_small_alloc.cpp',
  'firmware/un_compact_crypto.c':'main/un/un_compact_crypto.c',
+ 'firmware/un_compact_crypto_xtensa.S':'main/un/un_compact_crypto_xtensa.S',
+ 'firmware/un_coproc_asm_xtensa.S':'main/un/un_coproc_asm_xtensa.S',
  'firmware/un_uart0_fast.S':'main/un/un_uart0_fast.S',
  'include/un_uart0_fast.h':'main/un/un_uart0_fast.h',
  'include/un_uart_handoff.h':'main/un/un_uart_handoff.h',
@@ -139,6 +141,7 @@ copies={
  'include/un_recovery.h':'main/un/un_recovery.h',
  'include/un_pace.h':'main/un/un_pace.h',
  'include/uzenet_coproc.h':'main/un/uzenet_coproc.h',
+ 'include/uzenet_coproc_timing.h':'main/un/uzenet_coproc_timing.h',
  'include/un_room_core.h':'main/un/un_room_core.h',
  'include/un_mux_core.h':'main/un/un_mux_core.h',
  'include/un_voice_core.h':'main/un/un_voice_core.h',
@@ -199,10 +202,13 @@ cchanged=coriginal.replace(anchor,anchor+' "un"')+'\nif(CONFIG_UN_ENABLE)\nset_s
 if not c3:
     # Fewer registers spilled in loops: about 1 KiB smaller, and faster
     cchanged+='set_source_files_properties(un/uzenet_coproc.c PROPERTIES COMPILE_OPTIONS "-fira-loop-pressure;-mtext-section-literals")\n'
-    cchanged+='set_source_files_properties(un/uzenet_coproc_cpu.c PROPERTIES COMPILE_OPTIONS -mtext-section-literals)\n'
+    cchanged+='set_source_files_properties(un/uzenet_coproc_cpu.c PROPERTIES COMPILE_OPTIONS "-fira-loop-pressure;-mtext-section-literals")\n'
+    cchanged+='set_source_files_properties(un/un_oob.c un/un_room_core.c un/un_voice_core.c PROPERTIES COMPILE_OPTIONS -fira-loop-pressure)\n'
     cchanged+='if(CONFIG_ESPTOOLPY_FLASHSIZE_1MB)\nset_source_files_properties(un/uzenet_coproc.c PROPERTIES COMPILE_OPTIONS "-fira-loop-pressure;-fno-tree-loop-im;-mtext-section-literals")\nendif()\n'
     cchanged=cchanged.replace('idf_component_register(SRCS ${srcs}',
-        'if(CONFIG_UN_SMALL_ALLOC)\nlist(APPEND srcs un/un_small_alloc.cpp)\nendif()\nif(CONFIG_UN_UART0_FAST)\nlist(APPEND srcs un/un_uart0_fast.S)\nendif()\n\nidf_component_register(SRCS ${srcs}')
+        'if(CONFIG_UN_SMALL_ALLOC)\nlist(APPEND srcs un/un_small_alloc.cpp)\nendif()\nif(CONFIG_UN_UART0_FAST)\nlist(APPEND srcs un/un_uart0_fast.S)\nendif()\nlist(APPEND srcs un/un_coproc_asm_xtensa.S)\nif(CONFIG_UN_COPROC)\nlist(APPEND srcs un/un_compact_crypto_xtensa.S)\nendif()\n\nidf_component_register(SRCS ${srcs}')
+    cchanged+='set_source_files_properties(un/un_coproc_asm_xtensa.S PROPERTIES COMPILE_OPTIONS "-Wa,--text-section-literals;-Wa,--longcalls")\n'
+    cchanged+='if(CONFIG_UN_COPROC)\nset_source_files_properties(un/un_compact_crypto_xtensa.S PROPERTIES COMPILE_OPTIONS "-Wa,--text-section-literals;-Wa,--longcalls")\nendif()\n'
     cchanged+='\nif(CONFIG_UN_SMALL_ALLOC)\ntarget_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,-u,un_small_alloc")\nendif()\n'
 if not c3:
     # at_cmd_parse(input,length,record) copies its input before returning.
