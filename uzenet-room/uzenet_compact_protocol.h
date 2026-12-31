@@ -22,6 +22,7 @@
 #define UN_EVT_LINK_PONG		0x38
 #define UN_CMD_CERT_ID		0x39 /* opt-in nonce[8] -> UZID1 + nonce + peer SPKI SHA256[32] */
 #define UN_CMD_TOOL_VER		0x3A /* opt-in target(0=UNTOOL00,1=UNTOOLC3) -> 'U','V' + build_le[4] */
+#define UN_CMD_ACCOUNT_TZ	0x3B /* opt-in [op:0=GET,1=SET][zlen][zone] -> UZTZ + status + off_le16 + zlen + zone */
 
 #define UN_CMD_PAD_DATA_SIMPLE		0x3C
 #define UN_CMD_PLAYER_DIED		0x3D

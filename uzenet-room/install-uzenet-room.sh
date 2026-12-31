@@ -13,6 +13,8 @@ install -d -m 755 /usr/local/lib/uzenet-boot
 install -m 644 boot/*.py /usr/local/lib/uzenet-boot/
 install -m 644 queue_boot.py /usr/local/lib/uzenet-boot/queue_boot.py
 install -d -o nobody -g nogroup -m 0700 /var/lib/uzenet/boot
+getent group uzenet-preferences >/dev/null || groupadd --system uzenet-preferences
+install -d -o root -g uzenet-preferences -m 2770 /var/lib/uzenet/preferences
 
 # Install systemd service
 cat <<EOF > "$SERVICE"
@@ -26,6 +28,7 @@ EnvironmentFile=-/etc/uzenet/unfs.env
 Restart=always
 User=nobody
 Group=nogroup
+SupplementaryGroups=uzenet-preferences
 
 [Install]
 WantedBy=multi-user.target

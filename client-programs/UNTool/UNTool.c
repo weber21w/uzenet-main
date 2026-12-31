@@ -37,9 +37,9 @@
 #ifdef UNTOOL_NETWORK_OTA_TEST
 #include "network_ota.h"
 #include "network_ota_test_config.h"
-#define TOOL_COUNT (33+UNTOOL_LAN_DEBUG)
+#define TOOL_COUNT (34+UNTOOL_LAN_DEBUG)
 #else
-#define TOOL_COUNT (32+UNTOOL_LAN_DEBUG)
+#define TOOL_COUNT (33+UNTOOL_LAN_DEBUG)
 #endif
 #include "tool_update_check.h"
 #include "bootloader.h"
@@ -86,11 +86,11 @@ static void __attribute__((noinline)) do_ping(void){
 static void do_ping(void){EspToolLaunch(ESP_TOOL_PING);}
 #endif
 
-static void __attribute__((noinline)) show_time(void){
+static void AFTER_M80_TABLES show_time(void){
     if(!esp_time_enabled) return;
-    UI_PRINT(46,1,"NTP TIME (UTC):");
-    UI_PRINT(62,1,"       ");
-    if(esp_time_utc[0]) UiPrint(62,1,esp_time_utc);
+    UI_PRINT(46,1,"NTP TIME (");
+    UiPrint_P(56,1,esp_coproc_tz_min?PSTR("LOC):       "):PSTR("UTC):       "));
+    if(esp_time_utc[0]) UiPrint(62,1,(esp_coproc_tz_min&&esp_coproc_local_hhmm[0])?esp_coproc_local_hhmm:esp_time_utc);
     else UI_PRINT(62,1,"waiting");
 }
 
@@ -130,7 +130,7 @@ static void pki_progress(const char* text,u16 current,u16 total){
 #else
 #define CAT_FW_COUNT 9
 #endif
-#define CAT_CON_COUNT (6+UNTOOL_LAN_DEBUG)
+#define CAT_CON_COUNT (7+UNTOOL_LAN_DEBUG)
 #define CAT_COUNT 6
 static const u8 cat_bounds[CAT_COUNT] PROGMEM={
     1,
@@ -183,6 +183,7 @@ static const char menu_labels[] PROGMEM=
         "Boot Normal\0"
         "Test SPI RAM\0"
         "Display calibration\0"
+        "Timezone / clock\0"
 #if UNTOOL_LAN_DEBUG
         "LAN Debug (:6060)\0"
 #endif
@@ -222,6 +223,7 @@ static const char menu_descriptions[] PROGMEM=
         "Reboot saved setup.\0"
         "Detect size; test saved samples.\0"
         "Adjust and save TV inset.\0"
+        "Set UTC/local timezone.\0"
 #if UNTOOL_LAN_DEBUG
         "Reuse BL6 :6060 screen/input.\0"
 #endif
@@ -1508,7 +1510,7 @@ int __attribute__((section(".text"))) main(void){
                 25,
 #endif
                 0,18,1,28,32,
-                11,6,12,13,31,29,
+                11,6,12,13,31,29,37,
 #if UNTOOL_LAN_DEBUG
                 27,
 #endif
@@ -1550,6 +1552,7 @@ int __attribute__((section(".text"))) main(void){
                 case 26: EspToolLaunch(ESP_TOOL_HELP); break;
                 case 28: EspToolLaunch(ESP_TOOL_REPAIR); break;
                 case 29: EspToolLaunch(ESP_TOOL_DISPLAY); break;
+                case 37: EspToolLaunch(ESP_TOOL_TIMEZONE); break;
                 case 30: EspToolLaunch(ESP_TOOL_SUMMARY); break;
                 case 31: EspToolLaunch(ESP_TOOL_RAM_TEST); break;
                 case 32: EspToolLaunch(ESP_TOOL_SSL_IMPORT); break;

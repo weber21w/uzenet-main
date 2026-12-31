@@ -8,6 +8,7 @@
 #include "uzenet_compact_protocol.h"
 #include "../uzenet-identity/uzenet-identity-client.h"
 #include "../uzenet-identity/uzenet-permissions.h"
+#include "../uzenet-common/uzenet-preferences.c"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -2508,6 +2509,173 @@ static int send_certificate_identity(client_t *c, const uint8_t nonce[8]){
     return send_data_all(c, reply, sizeof(reply));
 }
 
+static uint32_t tzif_be32(const uint8_t *p){
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
+           ((uint32_t)p[2] << 8) | (uint32_t)p[3];
+}
+
+static int64_t tzif_be64(const uint8_t *p){
+    uint64_t hi = tzif_be32(p), lo = tzif_be32(p + 4);
+    return (int64_t)((hi << 32) | lo);
+}
+
+/* Validate an IANA timezone name against the system TZif database and compute
+ * its live DST-adjusted UTC offset in minutes without mutating process TZ. */
+static int account_tz_resolve(const char *zone, time_t now, int16_t *offset_min_out){
+    if(offset_min_out) *offset_min_out = 0;
+    if(!zone) return 0;
+    size_t zlen = strlen(zone);
+    if(zlen == 0 || zlen > 64) return 0;
+    if(!strcmp(zone, "localtime") || !strcmp(zone, "posixrules")) return 0;
+    if(zone[0] == '/' || zone[0] == '.' || zone[0] == '-' || zone[0] == '+' || zone[zlen - 1] == '/') return 0;
+    for(size_t i = 0; i < zlen; i++){
+        unsigned char ch = (unsigned char)zone[i];
+        if(ch == '.' && i + 1 < zlen && zone[i + 1] == '.') return 0;
+        if(ch == '/' && i + 1 < zlen && zone[i + 1] == '/') return 0;
+        if(!((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') ||
+             (ch >= '0' && ch <= '9') || ch == '/' || ch == '_' ||
+             ch == '+' || ch == '-' || ch == ':')) return 0;
+    }
+    if(!strcmp(zone, "UTC")) return 1;
+
+    static const char kZoneRoot[] = "/usr/share/zoneinfo/";
+    char path[128], resolved[PATH_MAX];
+    if(snprintf(path, sizeof(path), "%s%s", kZoneRoot, zone) >= (int)sizeof(path)) return 0;
+    if(!realpath(path, resolved)) return 0;
+    if(strncmp(resolved, kZoneRoot, sizeof(kZoneRoot) - 1) != 0) return 0;
+
+    int fd = open(resolved, O_RDONLY);
+    if(fd < 0) return 0;
+    struct stat st;
+    if(fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size < 44 || st.st_size > 16384){
+        close(fd);
+        return 0;
+    }
+    uint8_t buf[16384];
+    ssize_t n = 0;
+    while(n < st.st_size){
+        ssize_t r = read(fd, buf + n, (size_t)(st.st_size - n));
+        if(r <= 0){ close(fd); return 0; }
+        n += r;
+    }
+    close(fd);
+    size_t len = (size_t)n;
+    if(len < 44 || memcmp(buf, "TZif", 4) != 0) return 0;
+
+    size_t off = 0;
+    int is_v2 = (buf[4] >= '2');
+    if(is_v2){
+        uint32_t v1_isut = tzif_be32(buf + 20), v1_isstd = tzif_be32(buf + 24);
+        uint32_t v1_leap = tzif_be32(buf + 28), v1_time  = tzif_be32(buf + 32);
+        uint32_t v1_type = tzif_be32(buf + 36), v1_char  = tzif_be32(buf + 40);
+        uint64_t skip = 44ULL + (uint64_t)v1_time * 5ULL + (uint64_t)v1_type * 6ULL +
+                        (uint64_t)v1_char + (uint64_t)v1_leap * 8ULL +
+                        (uint64_t)v1_isstd + (uint64_t)v1_isut;
+        if(skip + 44ULL > len || memcmp(buf + skip, "TZif", 4) != 0) return 0;
+        off = (size_t)skip;
+    }
+
+    uint32_t timecnt = tzif_be32(buf + off + 32);
+    uint32_t typecnt = tzif_be32(buf + off + 36);
+    if(typecnt == 0 || typecnt > 256 || timecnt > 2000) return 0;
+    size_t tsize = is_v2 ? 8u : 4u;
+    size_t trans_off = off + 44u;
+    size_t idx_off   = trans_off + (size_t)timecnt * tsize;
+    size_t tt_off    = idx_off + (size_t)timecnt;
+    if(tt_off + (size_t)typecnt * 6u > len) return 0;
+
+    uint8_t tidx = 0;
+    int64_t now64 = (int64_t)now;
+    int found = 0;
+    for(uint32_t i = 0; i < timecnt; i++){
+        int64_t t = is_v2 ? tzif_be64(buf + trans_off + i * 8u)
+                          : (int64_t)(int32_t)tzif_be32(buf + trans_off + i * 4u);
+        if(t <= now64){
+            tidx = buf[idx_off + i];
+            found = 1;
+        }else{
+            break;
+        }
+    }
+    if(!found){
+        /* Before first transition: prefer first standard-time entry, else 0. */
+        for(uint32_t i = 0; i < typecnt; i++){
+            if(buf[tt_off + i * 6u + 4u] == 0){ tidx = (uint8_t)i; break; }
+        }
+    }
+    if(tidx >= typecnt) return 0;
+    int32_t utoff = (int32_t)tzif_be32(buf + tt_off + (size_t)tidx * 6u);
+    int32_t mins = utoff / 60;
+    if(mins < -720) mins = -720;
+    if(mins > 840) mins = 840;
+    if(offset_min_out) *offset_min_out = (int16_t)mins;
+    return 1;
+}
+
+/* Authenticated per-UID timezone GET/SET (works for both registered accounts
+ * and persistent guest certificates; defaults to UTC). */
+static int handle_account_timezone(client_t *c, uint16_t uid, uint8_t op,
+                                   const uint8_t *zbytes, uint8_t zlen){
+    if(c->tcp_phase == ROOM_TCP_PHASE_GAMEPLAY) return 1;
+    uint8_t reply[8 + 64];
+    memcpy(reply, "UZTZ", 4);
+    reply[4] = 2u; /* unauthenticated */
+    reply[5] = 0u; reply[6] = 0u; reply[7] = 0u;
+
+    if(!c->has_client_certificate || uid == 0xffff){
+        return send_data_all(c, reply, 8u);
+    }
+
+    const char *prefs_root = getenv("UZENET_PREFERENCES_ROOT");
+    if(!prefs_root || !*prefs_root) prefs_root = "/var/lib/uzenet/preferences";
+    time_t now = time(NULL);
+    int16_t offset_min = 0;
+    char active_zone[65];
+
+    if(op == 0u){
+        strcpy(active_zone, "UTC");
+        uzenet_preferences_t prefs;
+        uzenet_preferences_init(&prefs);
+        if(uzenet_preferences_load(prefs_root, uid, &prefs) == 0){
+            const char *stored = uzenet_preferences_get(&prefs, "account.timezone");
+            if(stored && strlen(stored) <= 64u && account_tz_resolve(stored, now, &offset_min)){
+                strcpy(active_zone, stored);
+            }else{
+                offset_min = 0;
+            }
+        }
+        uzenet_preferences_free(&prefs);
+        reply[4] = 0u;
+    }else if(op == 1u){
+        if(zlen == 0u || zlen > 64u || !zbytes){
+            reply[4] = 1u;
+            return send_data_all(c, reply, 8u);
+        }
+        memcpy(active_zone, zbytes, zlen);
+        active_zone[zlen] = '\0';
+        if(!account_tz_resolve(active_zone, now, &offset_min)){
+            reply[4] = 1u;
+            return send_data_all(c, reply, 8u);
+        }
+        uzenet_preference_pair_t pair = { "account.timezone", active_zone };
+        if(uzenet_preferences_set_many(prefs_root, uid, &pair, 1u) != 0){
+            reply[4] = 3u;
+            return send_data_all(c, reply, 8u);
+        }
+        reply[4] = 0u;
+    }else{
+        reply[4] = 1u;
+        return send_data_all(c, reply, 8u);
+    }
+
+    uint8_t out_len = (uint8_t)strlen(active_zone);
+    reply[5] = (uint8_t)((uint16_t)offset_min & 0xffu);
+    reply[6] = (uint8_t)(((uint16_t)offset_min >> 8) & 0xffu);
+    reply[7] = out_len;
+    memcpy(reply + 8, active_zone, out_len);
+    return send_data_all(c, reply, (size_t)(8u + out_len));
+}
+
 static int send_tool_version(client_t *c, uint8_t target){
     if(c->tcp_phase == ROOM_TCP_PHASE_GAMEPLAY) return 1;
     uint32_t build = 0;
@@ -2729,17 +2897,26 @@ static int do_login_and_probe(client_t *c){
 	 * authenticated state, but its !I snapshot is sent only on explicit request.
 	 * SET_LOCAL_COUNT is a one-byte pre-ROM hint; clients that omit it remain a
 	 * single-seat device. */
-	while(first == UH_COMMAND || first == 'L' || first == '?' || first == UN_CMD_CERT_ID || first == UN_CMD_TOOL_VER || first == UN_CMD_LINK_PING || first == UN_CMD_INFO || first == UN_CMD_SET_LOCAL_COUNT || first == UR_OPEN || first == UR_CLOSE || first == UR_PEER_INFO || first == UR_BOT_LIST || first == UR_BOT_OPEN || first == 0x78){
+	while(first == UH_COMMAND || first == 'L' || first == '?' || first == UN_CMD_CERT_ID || first == UN_CMD_TOOL_VER || first == UN_CMD_ACCOUNT_TZ || first == UN_CMD_LINK_PING || first == UN_CMD_INFO || first == UN_CMD_SET_LOCAL_COUNT || first == UR_OPEN || first == UR_CLOSE || first == UR_PEER_INFO || first == UR_BOT_LIST || first == UR_BOT_OPEN || first == 0x78){
+		uint16_t tz_uid = uid;
 		if(!cert_authenticated){
 #ifdef UZENET_TEST_IDENTITY_UID
 			uid = (uint16_t)UZENET_TEST_IDENTITY_UID;
+			tz_uid = uid;
 			permissions = (uint32_t)UZENET_TEST_IDENTITY_PERMISSIONS;
 			cert_authenticated = 1;
 #else
+			uint32_t q_perms = 0;
 			if(!c->has_client_certificate ||
-			   !identity_query_certificate(c->client_pubkey_sha256, &uid, &permissions) ||
-			   uid == 0xffff || !(permissions & UZ_PERM_ROOM_USE)) goto fail;
-			cert_authenticated = 1;
+			   !identity_query_certificate(c->client_pubkey_sha256, &tz_uid, &q_perms) ||
+			   tz_uid == 0xffff) goto fail;
+			if(q_perms & UZ_PERM_ROOM_USE){
+				uid = tz_uid;
+				permissions = q_perms;
+				cert_authenticated = 1;
+			}else if(first != UN_CMD_ACCOUNT_TZ){
+				goto fail;
+			}
 #endif
 		}
         if(first == UH_COMMAND){
@@ -2804,6 +2981,12 @@ static int do_login_and_probe(client_t *c){
             uint8_t target = 0;
             if(!read_exact_deadline(c, &target, 1, now_us() + 500000ULL) ||
                !send_tool_version(c, target)) goto fail;
+        }else if(first == UN_CMD_ACCOUNT_TZ){
+            uint8_t hdr[2], zbuf[64];
+            if(!read_exact_deadline(c, hdr, sizeof(hdr), now_us() + 500000ULL) ||
+               hdr[1] > sizeof(zbuf) ||
+               (hdr[1] > 0u && !read_exact_deadline(c, zbuf, hdr[1], now_us() + 500000ULL)) ||
+               !handle_account_timezone(c, tz_uid, hdr[0], zbuf, hdr[1])) goto fail;
         }else if(first == UN_CMD_LINK_PING){
 			uint8_t pong = UN_EVT_LINK_PONG;
 			if(!send_data_all(c, &pong, 1)) goto fail;
@@ -2817,7 +3000,7 @@ static int do_login_and_probe(client_t *c){
 			if(n > UN_MAX_SLOTS) n = UN_MAX_SLOTS;
 			c->requested_local_players = n;
 		}
-		if(!wait_first_with_ready_beacon(c, &first, 1, 0)){
+		if(!wait_first_with_ready_beacon(c, &first, cert_authenticated, cert_authenticated ? 0ULL : (now_us() + 5000000ULL))){
 			/* The client was authenticated and its command answered; hanging up
 			 * now (for example after a bot discovery poll) is a normal close. */
 			c->control_closed = 1;
@@ -3229,6 +3412,14 @@ static int tcp_stash_parse(client_t *c, int client_index){
             if(p + 2 > c->rx_stash_len) break;
             if(!send_tool_version(c, c->rx_stash[p + 1])) return 0;
             p += 2; continue;
+        }
+        if(b == UN_CMD_ACCOUNT_TZ){
+            if(p + 3 > c->rx_stash_len) break;
+            uint8_t tz_op = c->rx_stash[p + 1], tz_len = c->rx_stash[p + 2];
+            if(tz_len > 64u) return 0;
+            if(p + 3 + (int)tz_len > c->rx_stash_len) break;
+            if(!handle_account_timezone(c, c->ident.user_id, tz_op, c->rx_stash + p + 3, tz_len)) return 0;
+            p += 3 + (int)tz_len; continue;
         }
 		if(b == UN_CMD_LINK_PING){
 			uint8_t pong = UN_EVT_LINK_PONG;
