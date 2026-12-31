@@ -1,10 +1,11 @@
 /* Authenticated relay with delay, reordering and loss for endpoint tests. */
+#include "uv3_packet.h"
 static UrClient remote_client;
 static UrHistory relay;
 static UrReplay relay_replay[2];
 static u32 relay_seq[2],released[2],remote_read;
 static unsigned delay_ms=15,jitter_ms=5,loss_every=19,wire_count,wire_lost;
-typedef struct { u8 data[UR_PACKET_MAX],source,target,used;unsigned due; } Flight;
+typedef struct { u8 data[UV3_PACKET_MAX],source,target,used;int n;unsigned due; } Flight;
 static Flight flights[2048];
 static void stream_init(u8 width) {
     uc_reset(&client);assert(ur_history_init(&client.history,3,1,width));
@@ -19,51 +20,52 @@ static void stream_init(u8 width) {
     memset(relay_replay,0,sizeof relay_replay);memset(relay_seq,0,sizeof relay_seq);
     memset(released,0,sizeof released);memset(flights,0,sizeof flights);remote_read=0;
 }
-static void schedule(const u8 *p,u8 source,u8 target) {
+static void schedule(const u8 *p,int n,u8 source,u8 target) {
     wire_count++;
     if(loss_every && wire_count%loss_every==0) { wire_lost++;return; }
     for(unsigned i=0;i<2048;i++) if(!flights[i].used) {
-        Flight *f=flights+i;memcpy(f->data,p,UR_SIZE(p));f->source=source;f->target=target;f->used=1;
+        Flight *f=flights+i;memcpy(f->data,p,(size_t)n);f->n=n;f->source=source;f->target=target;f->used=1;
         f->due=millis+delay_ms+(jitter_ms?(wire_count*13u)%(jitter_ms+1u):0);return;
     }
     assert(0);
 }
 static void relay_reply(u8 target,u8 kind,u32 frame,u8 mask,const u8 *pads) {
-    UrClient *c=target?&remote_client:&client;u8 p[UR_PACKET_MAX];
-    assert(ur_seal(p,c->key,1,c->match,target,kind,++relay_seq[target],frame,mask,client.history.width,pads));
-    schedule(p,2,target);
+    UrClient *c=target?&remote_client:&client;u8 p[UV3_PACKET_MAX];
+    int n=uv3_seal_fields(p,c->key,UV3_FLAG_S2C,c->match,target,kind,++relay_seq[target],frame,mask,client.history.width,pads,NULL,0);
+    assert(n>0);schedule(p,n,2,target);
 }
-static void relay_receive(u8 source,const u8 *p) {
-    UrClient *c=source?&remote_client:&client;u32 frame=ur_get32(p+18);
-    assert(ur_open(p,UR_SIZE(p),c->key,0,c->match,relay_replay+source));
-    if(p[4]==UR_INPUT) {
+static void relay_receive(u8 source,const u8 *p,int n) {
+    UrClient *c=source?&remote_client:&client;UrV3Decoded d;
+    assert(uv3_open(p,(size_t)n,c->key,0,c->match,relay.width,relay_replay+source,&d));
+    assert(d.peer==source);u32 frame=d.frame;
+    if(d.type==UR_INPUT) {
         if(frame<relay.floor || frame-relay.floor>=UR_WINDOW)return;
-        assert(ur_merge_packet(&relay,p));UrFrame *f=ur_frame(&relay,frame,0);
+        assert(d.mask==1u<<source && ur_merge_fields(&relay,frame,d.mask,d.width,d.pads));UrFrame *f=ur_frame(&relay,frame,0);
         for(u8 i=0;i<2;i++)relay_reply(i,UR_FRAME,frame,f->mask,f->pads);
         if(!source && !c->history.frames[frame&(UR_WINDOW-1)].transmitted)assert(0);
-    }else if(p[4]==UR_FETCH) {
+    }else if(d.type==UR_FETCH) {
         UrFrame *f=ur_frame(&relay,frame,0);if(f)relay_reply(source,UR_FRAME,frame,f->mask,f->pads);
-    }else if(p[4]==UR_RELEASE) {
+    }else if(d.type==UR_RELEASE) {
         if(frame>released[source])released[source]=frame;
         u32 floor=released[0]<released[1]?released[0]:released[1];
         if(floor>relay.floor)relay.floor=floor;
         relay_reply(source,UR_RELEASED,frame,0,0);
-    }else if(p[4]==UR_PING)relay_reply(source,UR_READY,0,0,0);
+    }else if(d.type==UR_PING)relay_reply(source,UR_READY,0,0,0);
     else assert(0);
 }
 static void stream_tick(void) {
     for(u8 i=0;i<2;i++) {
-        UrClient *c=i?&remote_client:&client;u8 p[UR_PACKET_MAX];
-        if(uc_next(c,millis,p)) {
-            schedule(p,i,2);
+        UrClient *c=i?&remote_client:&client;u8 p[UV3_PACKET_MAX];int n=uc_next(c,millis,p);
+        if(n) {
+            schedule(p,n,i,2);
         }
         if(c->state!=UC_READY)fprintf(stderr,"radio ms=%u peer=%u state=%u error=%u last_rx=%u next=%u floor=%u\n",millis,i,c->state,c->error,(unsigned)c->last_rx,(unsigned)c->next,(unsigned)c->history.floor);
         assert(c->state==UC_READY);
     }
     for(unsigned i=0;i<2048;i++)if(flights[i].used && flights[i].due<=millis) {
         Flight f=flights[i];flights[i].used=0;
-        if(f.target==2)relay_receive(f.source,f.data);
-        else (void)uc_receive(f.target?&remote_client:&client,f.data,UR_SIZE(f.data),millis);
+        if(f.target==2)relay_receive(f.source,f.data,f.n);
+        else (void)uc_receive(f.target?&remote_client:&client,f.data,(size_t)f.n,millis);
     }
 }
 static u8 stream_submit(const u8 *record) {
