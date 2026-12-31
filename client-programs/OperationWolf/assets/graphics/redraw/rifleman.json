@@ -1,0 +1,96 @@
+{
+  "format": "opwolf-native-redraw-1",
+  "asset": "rifleman.png",
+  "size": [
+    32,
+    16
+  ],
+  "primitives": 14,
+  "primitive_size": [
+    4,
+    8
+  ],
+  "reference_stage": 0,
+  "reference_form": "normal",
+  "style_reference": "style-reference.png",
+  "style_prompt": "style-prompt.txt",
+  "method": "Native pixel adaptation of the approved built-in imagegen study; shared top/legs and staggered falling pieces retain source descriptors.",
+  "families": [
+    {
+      "stage": 0,
+      "normal_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "stage": 1,
+      "normal_indices": [
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26
+      ]
+    },
+    {
+      "stage": 3,
+      "normal_indices": [
+        1,
+        0,
+        3,
+        2,
+        5,
+        4,
+        7,
+        6,
+        9,
+        8,
+        13,
+        11,
+        12,
+        10
+      ]
+    },
+    {
+      "stage": 6,
+      "normal_indices": [
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27
+      ]
+    }
+  ]
+}

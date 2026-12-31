@@ -44,7 +44,7 @@ def main():
         'check_mode_menu', 'check_retry_graphics', 'check_controller_timing',
         'check_transition_audio', 'check_graphics', 'check_spi_timing',
         'check_vertical_uart', 'check_network_lifecycle', 'check_storage',
-        'check_coproc_audio',
+        'check_coproc_audio', 'check_native_redraw',
     ]
     lanes = {
         'functional': [(name, []) for name in functional]+[

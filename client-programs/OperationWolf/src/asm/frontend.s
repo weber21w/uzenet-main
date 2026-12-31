@@ -254,7 +254,7 @@ hud_aim:
 	movw r30,r24
 	add r30,r22
 	adc r31,r23
-	ldi r18,lo8(11)
+	ldi r18,lo8(29)
 	st Z,r18
 	subi r22,-1
 	sbci r23,-1
@@ -282,89 +282,94 @@ hud_aim:
 	.section	.text.options_hud,"ax",@progbits
 	.type	options_hud, @function
 options_hud:
-	ldi r26,0
-	ldi r27,0
-	ldi r30,lo8(gs(1f))
-	ldi r31,hi8(gs(1f))
-	jmp __prologue_saves__+((18 - 7) * 2)
-1:
-/* prologue: function */
-/* frame size = 0 */
-/* stack size = 7 */
-.L__stack_usage = 7
-	lds r15,wolf_hud_front
-	ldi r24,lo8(1)
-	eor r15,r24
-	brne .L48
-	ldi r28,lo8(wolf_hud0)
-	ldi r29,hi8(wolf_hud0)
-	rjmp .L44
-.L48:
-	ldi r28,lo8(wolf_hud1)
-	ldi r29,hi8(wolf_hud1)
-.L44:
-	ldi r24,lo8(84)
-	movw r30,r28
-	0:
-	st Z+,__zero_reg__
-	dec r24
-	brne 0b
-	mov r14,__zero_reg__
-	ldi r16,0
-	ldi r17,0
-	ldi r24,lo8(26)
-	mov r13,r24
-.L47:
-	mov r20,r16
-	lds r24,wolf_players
-	ldi r25,0
-	mov r0,r16
-	rjmp 2f
-	1:
-	asr r25
-	ror r24
-	2:
-	dec r0
-	brpl 1b
-	sbrs r24,0
-	rjmp .L45
-	lds r24,wolf_players
-	cpi r24,lo8(3)
-	breq .L49
-	ldi r22,0
-	rjmp .L46
-.L49:
-	mov r22,r14
-.L46:
-	movw r30,r28
-	add r30,r22
-	adc r31,__zero_reg__
-	st Z,r13
-	ldi r24,lo8(2)
-	add r24,r20
-	std Z+1,r24
-	subi r22,lo8(-(3))
-	movw r24,r28
-	call hud_aim
-.L45:
-	subi r16,-1
-	sbci r17,-1
-	ldi r31,lo8(28)
-	add r14,r31
-	cpi r16,2
-	cpc r17,__zero_reg__
-	brne .L47
-	ldi r20,lo8(__c.2818)
-	ldi r21,hi8(__c.2818)
-	ldi r22,lo8(56)
-	movw r24,r28
-	call hud_text
-	sts wolf_hud_front,r15
-/* epilogue start */
-	in r28,__SP_L__
-	in r29,__SP_H__
-	ldi r30, lo8(7)
-	jmp __epilogue_restores__ + ((18 - 7) * 2)
+ push r16
+ push r17
+ push r28
+ push r29
+ lds r17,wolf_hud_front
+ ldi r24,1
+ eor r17,r24
+ ldi r28,lo8(wolf_hud0)
+ ldi r29,hi8(wolf_hud0)
+ tst r17
+ breq 1f
+ ldi r28,lo8(wolf_hud1)
+ ldi r29,hi8(wolf_hud1)
+1:movw r26,r28
+ ldi r24,84
+2:st X+,r1
+ dec r24
+ brne 2b
+ ldi r16,0
+.Lspeed_player:
+ lds r18,wolf_players
+ tst r16
+ breq 1f
+ lsr r18
+1:sbrs r18,0
+ rjmp .Lspeed_next
+ ldi r22,0
+ lds r18,wolf_players
+ cpi r18,3
+ brne 2f
+ tst r16
+ breq 2f
+ ldi r22,28
+2:movw r24,r28
+ ldi r20,lo8(.Lspeed_label)
+ ldi r21,hi8(.Lspeed_label)
+ call hud_text
+ movw r26,r28
+ tst r16
+ breq 3f
+ lds r18,wolf_players
+ cpi r18,3
+ brne 3f
+ adiw r26,28
+3:ldi r24,2
+ add r24,r16
+ adiw r26,1
+ st X,r24
+ adiw r26,8
+ mov r30,r16
+ lsl r30
+ lsl r30
+ ldi r31,0
+ subi r30,lo8(-(wolf_inputs+3))
+ sbci r31,hi8(-(wolf_inputs+3))
+ ld r18,Z
+ tst r18
+ brne 4f
+ ldi r18,2
+4:ldi r24,1
+ add r24,r18
+ st X,r24
+ adiw r26,3
+ ldi r19,0
+5:ldi r24,37
+ cp r19,r18
+ brsh 6f
+ ldi r24,40
+6:st X+,r24
+ inc r19
+ cpi r19,6
+ brne 5b
+.Lspeed_next:
+ inc r16
+ cpi r16,2
+ breq .+2
+ rjmp .Lspeed_player
+ movw r24,r28
+ ldi r22,56
+ ldi r20,lo8(__c.2818)
+ ldi r21,hi8(__c.2818)
+ call hud_text
+ sts wolf_hud_front,r17
+ pop r29
+ pop r28
+ pop r17
+ pop r16
+ ret
 	.size	options_hud, .-options_hud
 	.section	.text.field_tick,"ax",@progbits
 	.type	field_tick, @function
@@ -4291,9 +4296,9 @@ main:
 	.size	main, .-main
 	.section	.progmem.data.__c.2818,"a",@progbits
 	.type	__c.2818, @object
-	.size	__c.2818, 14
+	.size	__c.2818, 6
 __c.2818:
-	.string	"START OR FIRE"
+	.string	"START"
 	.section	.progmem.data.__c.2839,"a",@progbits
 	.type	__c.2839, @object
 	.size	__c.2839, 7
@@ -4636,3 +4641,6 @@ wolf_overlay:
 	.ident	"GCC: (GNU) 5.4.0"
 .global __do_copy_data
 .global __do_clear_bss
+
+.section .progmem.data.speed_label,"a",@progbits
+.Lspeed_label: .string "P1 SPEED"

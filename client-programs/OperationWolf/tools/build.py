@@ -49,6 +49,8 @@ def main():
     scenes=(ROOT/'assets/presentation/scenes.bin').read_bytes()
     base_data=(OUT/'BASE.DAT').read_bytes()
     assert len(base_data)==base
+    import native_redraw
+    base_data,redraw_record=native_redraw.apply(base_data,record['game'])
     import graphics
     graphics.write_stage_atlases(base_data,record['game'])
     graphics_record=None
@@ -181,10 +183,10 @@ def main():
             'audio':{'source':'Supplied NES ROM sound driver','embedded_spi_bytes':audio['payload_bytes'],'cue_count':len(audio['cues']),'sequencer_hz':60,
                      'synthesis':'Local: optional 2x ESP APU with filtering; automatic Contra DDS fallback. Uzenet: Contra DDS plus direct DAC bias.',
                      'coproc_bootstrap_baud':3579545,'coproc_pcm_baud':275350,'online_enhanced_audio':False},
-            'presentation':presentation,'graphics_import':graphics_record,
+            'presentation':presentation,'graphics_import':graphics_record,'native_redraw':redraw_record,
             'status':'Assembly six-mission campaign with SMS presentation and NES-derived audio; see matching timing reports'}
     (OUT/'build.json').write_text(json.dumps(record,indent=2)+'\n');print(json.dumps(record,indent=2))
-    for name in ('checks.json','hybrid-video-checks.json','raster-checks.json','cursor-checks.json','sprite-checks.json',
+    for name in ('checks.json','native-redraw-checks.json','hybrid-video-checks.json','raster-checks.json','cursor-checks.json','sprite-checks.json',
                  'network-checks.json','game-avr-checks.json','assembly-coop-checks.json','assembly-input-checks.json','assembly-clear-checks.json',
                  'spi-timing-checks.json','controller-timing-checks.json','network-mouse-checks.json','network-mouse-0.json','network-mouse-1.json','network-mouse-2.json','mode-menu-checks.json','retry-graphics-checks.json','options-checks.json','vertical-uart-checks.json','network-lifecycle-checks.json','storage-checks.json',
                  'presentation-checks.json','pause-continue-checks.json','controls-checks.json','death-debug-checks.json','warning-reference-checks.json','performance.json','endurance-checks.json','mouse-performance.json','profile-current.json','campaign-avr-checks.json','campaign-rescue-avr-checks.json','campaign-sprite-checks.json','campaign-network-checks.json','campaign-performance.json','audio-checks.json','audio-timing-checks.json','audio-synthesis-checks.json','audio-combat-checks.json'):

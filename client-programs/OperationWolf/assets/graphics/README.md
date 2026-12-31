@@ -55,7 +55,8 @@ on the SD card. The 128 KiB SPI RAM expansion is still required. Both Uzenet
 players need the same preview artwork/build.
 
 `--output` preserves `default/OPWOLF.UZE`. Omit `--output` when you want to
-replace it. A build without `--graphics` uses the original art. The converter
+replace it. A build without `--graphics` uses the original art plus the approved
+native enemy redraws described below. The converter
 retains a separate immutable base payload, so repeated preview/original
 builds do not accumulate edits.
 
@@ -84,3 +85,78 @@ new sheet and refuses to overwrite an existing `graphics.png`. Its explicit
 `--replace` switch regenerates the sheet and discards direct PNG edits; keep
 your edited copy before using it. `manifest.json` records the packing layout
 and original palette indices; keep it alongside the PNG.
+
+## Approved native rifleman redraw
+
+`redraw/rifleman.png` is a 32 × 16 RGBA bitmap containing fourteen 4 × 8
+sprite pieces. Edit it with a pencil at native resolution. Its layout follows
+`sprite_origin()` in `tools/graphics.py`: four consecutive pieces form an
+8 × 16 editing block. The first block is standing; the next block contains
+walking legs and the upper hit pose; the third contains the lower hit pose
+and falling limbs. The fourth finishes the falling body. These are shared
+pieces, not independent animation frames. Keep the final two unused pieces
+transparent.
+
+The redraw adapts the approved generated study in `redraw/style-reference.png`.
+`redraw/style-prompt.txt` records its original built-in imagegen prompt. The
+native bitmap simplifies helmet, face, rifle, uniform and boots into readable
+pixel clusters. Its colors are semantic source colors; the importer maps skin
+to skin colors and uniforms to the existing mission palette. Surprise-attack
+troops keep gray uniforms. No palette slots or runtime code are added.
+
+Normal builds use `tools/native_redraw.py` to replace the complete shared
+rifleman family in Communication Center, Jungle, Ammunition Dump and Surprise
+Attack. It verifies all original piece shapes before touching packed data,
+recolors mission variants, and mirrors each 4 × 8 piece individually. The
+remaining enemy families are imported separately as described below.
+Animation descriptors, anchor positions and collision boxes remain unchanged.
+
+`graphics.png` also contains the packed versions of these pieces. Explicit
+`--graphics assets/graphics` builds give that full editable sheet precedence;
+default builds use the native files in `redraw/` directly. Neither build path overwrites
+your editable PNGs or the original `baseline.png`.
+
+Validate the native replacement contract with:
+
+```sh
+PYTHONPATH=build/python python3 tools/check_native_redraw.py
+```
+
+## Remaining enemy atlases
+
+`redraw/enemies/` contains 21 editable 64 × 64 RGBA bitmaps: normal, flipped
+and special forms for each of the seven mission atlases. Each uses the same
+4 × 8 piece layout as the full sheet. `enemies.json` identifies which pieces
+are imported; transparent unselected areas are intentionally unused. Paint
+with the corresponding mission's palette swatches in `graphics.png`, with
+fully transparent or fully opaque pixels. Preserve the canvas dimensions.
+Keep corresponding flipped pieces mirrored; the native checker verifies this.
+
+This pass covers the remaining military families, including narrow walking
+soldiers, sentries, prone and close-range troops, gray ambush troops, boats,
+armored vehicles and helicopters. Small soldier heads, torsos and legs adapt
+the approved rifleman clusters to the actual descriptor layouts. Helicopters
+share a retouched 16 × 16 cabin with readable windows. Larger soldiers and
+other vehicles use flat material clusters and selective shadows, preserving
+their original source silhouettes. This is native pixel retouching, not a
+new AI image generation or a claim that every piece was hand-drawn.
+
+The Jungle close-range and Airport aircraft CHR are selected independently
+from their ordinary forms. Civilian/prisoner/animal pieces and military pieces
+shared with them are protected. The original rifleman PNG remains authoritative
+for its complete family; these atlases do not overwrite that first pass.
+Backgrounds, HUD and presentation are unaffected by default native-art builds.
+
+Ordinary builds import these PNGs without regenerating them. The separate
+authoring tool can prepare another editable set from the supplied ROM and
+source bitmaps:
+
+```sh
+PYTHONPATH=build/python python3 tools/prepare_enemy_redraw.py \
+  --output build/another-enemy-set
+```
+
+It refuses to overwrite an existing manifest without `--replace`. That switch
+discards edits in its selected output directory, so retain your painted PNGs.
+The full `graphics.png` also includes the packed redraws, and explicit
+`--graphics` builds continue to give that sheet precedence.

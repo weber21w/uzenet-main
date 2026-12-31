@@ -73,7 +73,7 @@ def main():
         assert values[3]==values[7]==3,('Physical packet speed metadata',list(values))
         page='wolf_hud1'if e.read('wolf_hud_front')else 'wolf_hud0'
         hud=a.memory('SRAM',e.sym[page],84)
-        assert hud[38:40]==hud[52:54]==bytes([11,4]),'Aim HUD did not show both settings'
+        assert hud[38:40]==hud[52:54]==bytes([29,4]),'Aim HUD did not show both settings'
         for _ in range(5):
             a.command('SET_INPUT 0 4 4');a.frames(4);a.command('SET_INPUT 0 0 4');a.frames(4)
         assert e.read('wolf_aim_speed')==17,'Six settings did not wrap independently'
@@ -81,6 +81,13 @@ def main():
         # acceleration to the selected profile, not a faster default.
         a.command('SET_INPUT 0 2 4');a.frames(120);a.command('SET_INPUT 0 0 4');a.frames(8)
         assert e.read('wolf_aim_speed')==17 and not e.read('wolf_net_state')
+        for port in (0,1):
+            before=e.read('wolf_aim_speed');setting=(before>>(port*3))&7
+            a.command(f'SET_INPUT {port} 4 32');a.frames(32)
+            a.command(f'SET_INPUT {port} 0 4');a.frames(4)
+            expected=(before&~(7<<(port*3)))|(((setting+1)%6)<<(port*3))
+            assert e.read('wolf_aim_speed')==expected,'BTN_SELECT must cycle once per press in combat'
+            assert e.read('wolf_net_state')==0,'Select must not enter matchmaking'
         a.screenshot(e.folder/'aim-settings.png')
         # Explicit online chooser -> local setup -> wait/error -> cancel.
         from check import choose_mode
@@ -110,7 +117,7 @@ def main():
                 'settings_retained_across_missions':True,'network_chord_separate_from_speed':True,
                 'select_with_fire_ignores_sprite_history_menu_alias':True,'sprite_history_alias_masks':[36,37,40],
                 'mode_online_setup_wait_error_cancel_and_local_solo':True,
-                'local_intro_load_completed':True,'local_intro_settle_fields':load_fields}
+                'both_joypads_select_cycle_once_in_combat':True,'local_intro_load_completed':True,'local_intro_settle_fields':load_fields}
         (OUT/'controls-checks.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
     finally:e.close()
 

@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "uze_sha256": "102cbf0fcc38e68949d1e074d97cd14ee19e1eb782c9ff47a07f6f2c93542e8b",
+  "uze_sha256": "36e7d98dd9e32b739acf482e5123b9a9fe90751d63bd37ac2cd3aae4134e09e0",
   "checks": [
     {
       "lane": "functional",
@@ -8,8 +8,8 @@
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-00-check_input.log",
-      "seconds": 0.61
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-00-check_input.log",
+      "seconds": 0.77
     },
     {
       "lane": "functional",
@@ -17,8 +17,8 @@
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-01-check_game.log",
-      "seconds": 13.4
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-01-check_game.log",
+      "seconds": 15.55
     },
     {
       "lane": "functional",
@@ -26,8 +26,8 @@
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-02-check_game_30.log",
-      "seconds": 13.92
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-02-check_game_30.log",
+      "seconds": 16.39
     },
     {
       "lane": "timing",
@@ -35,44 +35,8 @@
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/timing-00-check_performance.log",
-      "seconds": 33.2
-    },
-    {
-      "lane": "functional",
-      "name": "check_campaign",
-      "args": [],
-      "status": "passed",
-      "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-03-check_campaign.log",
-      "seconds": 39.43
-    },
-    {
-      "lane": "functional",
-      "name": "check_assembly_input",
-      "args": [],
-      "status": "passed",
-      "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-04-check_assembly_input.log",
-      "seconds": 3.82
-    },
-    {
-      "lane": "functional",
-      "name": "check_assembly_clear",
-      "args": [],
-      "status": "passed",
-      "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-05-check_assembly_clear.log",
-      "seconds": 27.19
-    },
-    {
-      "lane": "functional",
-      "name": "check_game_avr",
-      "args": [],
-      "status": "passed",
-      "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-06-check_game_avr.log",
-      "seconds": 30.88
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/timing-00-check_performance.log",
+      "seconds": 39.52
     },
     {
       "lane": "timing",
@@ -80,29 +44,44 @@
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/timing-01-check_campaign_performance.log",
-      "seconds": 99.21
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/timing-01-check_campaign_performance.log",
+      "seconds": 0.09
     },
     {
       "lane": "functional",
-      "name": "check_assembly_coop",
+      "name": "check_campaign",
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-07-check_assembly_coop.log",
-      "seconds": 12.77
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-03-check_campaign.log",
+      "seconds": 35.95
     },
     {
-      "lane": "quota-clears",
-      "name": "check_campaign_clear_avr",
-      "args": [
-        "--jobs",
-        "6"
-      ],
+      "lane": "functional",
+      "name": "check_assembly_input",
+      "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/quota-clears-00-check_campaign_clear_avr.log",
-      "seconds": 167.83
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-04-check_assembly_input.log",
+      "seconds": 4.74
+    },
+    {
+      "lane": "functional",
+      "name": "check_assembly_clear",
+      "args": [],
+      "status": "passed",
+      "returncode": 0,
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-05-check_assembly_clear.log",
+      "seconds": 44.76
+    },
+    {
+      "lane": "functional",
+      "name": "check_game_avr",
+      "args": [],
+      "status": "passed",
+      "returncode": 0,
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-06-check_game_avr.log",
+      "seconds": 38.0
     },
     {
       "lane": "timing",
@@ -113,17 +92,29 @@
       ],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/timing-02-check_endurance.log",
-      "seconds": 76.23
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/timing-02-check_endurance.log",
+      "seconds": 122.07
     },
     {
       "lane": "functional",
-      "name": "check_campaign_avr",
+      "name": "check_assembly_coop",
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-08-check_campaign_avr.log",
-      "seconds": 80.77
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-07-check_assembly_coop.log",
+      "seconds": 12.49
+    },
+    {
+      "lane": "quota-clears",
+      "name": "check_campaign_clear_avr",
+      "args": [
+        "--jobs",
+        "6"
+      ],
+      "status": "passed",
+      "returncode": 0,
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/quota-clears-00-check_campaign_clear_avr.log",
+      "seconds": 191.63
     },
     {
       "lane": "timing",
@@ -131,98 +122,17 @@
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/timing-03-check_mouse_performance.log",
-      "seconds": 34.08
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/timing-03-check_mouse_performance.log",
+      "seconds": 38.35
     },
     {
       "lane": "functional",
-      "name": "check_campaign_sprites",
+      "name": "check_campaign_avr",
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-09-check_campaign_sprites.log",
-      "seconds": 46.69
-    },
-    {
-      "lane": "functional",
-      "name": "check",
-      "args": [],
-      "status": "passed",
-      "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-10-check.log",
-      "seconds": 3.37
-    },
-    {
-      "lane": "functional",
-      "name": "check_hybrid_video",
-      "args": [],
-      "status": "passed",
-      "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-11-check_hybrid_video.log",
-      "seconds": 3.82
-    },
-    {
-      "lane": "functional",
-      "name": "check_raster",
-      "args": [],
-      "status": "passed",
-      "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-12-check_raster.log",
-      "seconds": 3.3
-    },
-    {
-      "lane": "functional",
-      "name": "check_cursor",
-      "args": [],
-      "status": "passed",
-      "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-13-check_cursor.log",
-      "seconds": 6.66
-    },
-    {
-      "lane": "functional",
-      "name": "check_sprites",
-      "args": [],
-      "status": "passed",
-      "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-14-check_sprites.log",
-      "seconds": 6.6
-    },
-    {
-      "lane": "functional",
-      "name": "check_audio",
-      "args": [],
-      "status": "passed",
-      "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-15-check_audio.log",
-      "seconds": 30.47
-    },
-    {
-      "lane": "functional",
-      "name": "check_audio_timing",
-      "args": [],
-      "status": "passed",
-      "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-16-check_audio_timing.log",
-      "seconds": 1.58
-    },
-    {
-      "lane": "functional",
-      "name": "check_audio_synthesis",
-      "args": [],
-      "status": "passed",
-      "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-17-check_audio_synthesis.log",
-      "seconds": 1.25
-    },
-    {
-      "lane": "functional",
-      "name": "check_audio_combat",
-      "args": [],
-      "status": "passed",
-      "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-18-check_audio_combat.log",
-      "seconds": 5.04
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-08-check_campaign_avr.log",
+      "seconds": 81.13
     },
     {
       "lane": "timing",
@@ -230,17 +140,8 @@
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/timing-04-check_ambush_performance.log",
-      "seconds": 90.99
-    },
-    {
-      "lane": "functional",
-      "name": "check_death_debug",
-      "args": [],
-      "status": "passed",
-      "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-19-check_death_debug.log",
-      "seconds": 14.98
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/timing-04-check_ambush_performance.log",
+      "seconds": 66.98
     },
     {
       "lane": "timing",
@@ -251,17 +152,8 @@
       ],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/timing-05-check_frame_intervals.log",
-      "seconds": 18.55
-    },
-    {
-      "lane": "functional",
-      "name": "check_warning_reference",
-      "args": [],
-      "status": "passed",
-      "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-20-check_warning_reference.log",
-      "seconds": 8.77
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/timing-05-check_frame_intervals.log",
+      "seconds": 10.24
     },
     {
       "lane": "timing",
@@ -274,8 +166,26 @@
       ],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/timing-06-check_frame_intervals.log",
-      "seconds": 19.43
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/timing-06-check_frame_intervals.log",
+      "seconds": 15.91
+    },
+    {
+      "lane": "functional",
+      "name": "check_campaign_sprites",
+      "args": [],
+      "status": "passed",
+      "returncode": 0,
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-09-check_campaign_sprites.log",
+      "seconds": 60.3
+    },
+    {
+      "lane": "functional",
+      "name": "check",
+      "args": [],
+      "status": "passed",
+      "returncode": 0,
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-10-check.log",
+      "seconds": 4.91
     },
     {
       "lane": "timing",
@@ -288,8 +198,35 @@
       ],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/timing-07-check_frame_intervals.log",
-      "seconds": 22.1
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/timing-07-check_frame_intervals.log",
+      "seconds": 24.21
+    },
+    {
+      "lane": "functional",
+      "name": "check_raster",
+      "args": [],
+      "status": "passed",
+      "returncode": 0,
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-12-check_raster.log",
+      "seconds": 2.77
+    },
+    {
+      "lane": "functional",
+      "name": "check_cursor",
+      "args": [],
+      "status": "passed",
+      "returncode": 0,
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-13-check_cursor.log",
+      "seconds": 6.4
+    },
+    {
+      "lane": "functional",
+      "name": "check_sprites",
+      "args": [],
+      "status": "passed",
+      "returncode": 0,
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-14-check_sprites.log",
+      "seconds": 4.71
     },
     {
       "lane": "timing",
@@ -304,8 +241,62 @@
       ],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/timing-08-check_frame_intervals.log",
-      "seconds": 22.3
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/timing-08-check_frame_intervals.log",
+      "seconds": 18.97
+    },
+    {
+      "lane": "functional",
+      "name": "check_audio",
+      "args": [],
+      "status": "passed",
+      "returncode": 0,
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-15-check_audio.log",
+      "seconds": 27.56
+    },
+    {
+      "lane": "functional",
+      "name": "check_audio_timing",
+      "args": [],
+      "status": "passed",
+      "returncode": 0,
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-16-check_audio_timing.log",
+      "seconds": 0.94
+    },
+    {
+      "lane": "functional",
+      "name": "check_audio_synthesis",
+      "args": [],
+      "status": "passed",
+      "returncode": 0,
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-17-check_audio_synthesis.log",
+      "seconds": 1.11
+    },
+    {
+      "lane": "functional",
+      "name": "check_audio_combat",
+      "args": [],
+      "status": "passed",
+      "returncode": 0,
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-18-check_audio_combat.log",
+      "seconds": 4.15
+    },
+    {
+      "lane": "functional",
+      "name": "check_death_debug",
+      "args": [],
+      "status": "passed",
+      "returncode": 0,
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-19-check_death_debug.log",
+      "seconds": 9.8
+    },
+    {
+      "lane": "functional",
+      "name": "check_warning_reference",
+      "args": [],
+      "status": "passed",
+      "returncode": 0,
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-20-check_warning_reference.log",
+      "seconds": 7.83
     },
     {
       "lane": "functional",
@@ -313,8 +304,8 @@
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-21-check_presentation.log",
-      "seconds": 61.33
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-21-check_presentation.log",
+      "seconds": 39.48
     },
     {
       "lane": "functional",
@@ -322,8 +313,17 @@
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-22-check_pause_continue.log",
-      "seconds": 23.97
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-22-check_pause_continue.log",
+      "seconds": 15.44
+    },
+    {
+      "lane": "functional",
+      "name": "check_controls",
+      "args": [],
+      "status": "passed",
+      "returncode": 0,
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-23-check_controls.log",
+      "seconds": 8.14
     },
     {
       "lane": "functional",
@@ -331,8 +331,8 @@
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-24-check_options.log",
-      "seconds": 17.69
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-24-check_options.log",
+      "seconds": 14.57
     },
     {
       "lane": "functional",
@@ -340,8 +340,8 @@
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-25-check_attract.log",
-      "seconds": 10.57
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-25-check_attract.log",
+      "seconds": 8.75
     },
     {
       "lane": "functional",
@@ -349,8 +349,8 @@
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-26-check_ambush.log",
-      "seconds": 53.18
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-26-check_ambush.log",
+      "seconds": 46.76
     },
     {
       "lane": "functional",
@@ -358,8 +358,8 @@
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-27-check_mode_menu.log",
-      "seconds": 19.04
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-27-check_mode_menu.log",
+      "seconds": 17.26
     },
     {
       "lane": "functional",
@@ -367,8 +367,8 @@
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-28-check_retry_graphics.log",
-      "seconds": 10.62
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-28-check_retry_graphics.log",
+      "seconds": 10.16
     },
     {
       "lane": "functional",
@@ -376,8 +376,8 @@
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-29-check_controller_timing.log",
-      "seconds": 0.8
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-29-check_controller_timing.log",
+      "seconds": 0.74
     },
     {
       "lane": "functional",
@@ -385,8 +385,8 @@
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-30-check_transition_audio.log",
-      "seconds": 2.95
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-30-check_transition_audio.log",
+      "seconds": 2.74
     },
     {
       "lane": "functional",
@@ -394,8 +394,8 @@
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-31-check_graphics.log",
-      "seconds": 5.49
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-31-check_graphics.log",
+      "seconds": 5.25
     },
     {
       "lane": "functional",
@@ -403,8 +403,8 @@
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-32-check_spi_timing.log",
-      "seconds": 3.61
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-32-check_spi_timing.log",
+      "seconds": 3.54
     },
     {
       "lane": "functional",
@@ -412,8 +412,8 @@
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-33-check_vertical_uart.log",
-      "seconds": 0.17
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-33-check_vertical_uart.log",
+      "seconds": 0.16
     },
     {
       "lane": "functional",
@@ -421,8 +421,8 @@
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-34-check_network_lifecycle.log",
-      "seconds": 0.34
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-34-check_network_lifecycle.log",
+      "seconds": 0.33
     },
     {
       "lane": "functional",
@@ -430,7 +430,7 @@
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-35-check_storage.log",
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-35-check_storage.log",
       "seconds": 0.19
     },
     {
@@ -439,8 +439,17 @@
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-36-check_coproc_audio.log",
-      "seconds": 7.71
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-36-check_coproc_audio.log",
+      "seconds": 7.48
+    },
+    {
+      "lane": "functional",
+      "name": "check_native_redraw",
+      "args": [],
+      "status": "passed",
+      "returncode": 0,
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-37-check_native_redraw.log",
+      "seconds": 1.38
     },
     {
       "lane": "functional",
@@ -450,8 +459,8 @@
       ],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-37-check_transition_audio.log",
-      "seconds": 3.7
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-38-check_transition_audio.log",
+      "seconds": 3.43
     },
     {
       "lane": "functional",
@@ -461,8 +470,8 @@
       ],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-38-check_retry_graphics.log",
-      "seconds": 14.48
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-39-check_retry_graphics.log",
+      "seconds": 12.95
     },
     {
       "lane": "timing",
@@ -470,8 +479,8 @@
       "args": [],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/timing-09-check_coproc_performance.log",
-      "seconds": 321.51
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/timing-09-check_coproc_performance.log",
+      "seconds": 298.72
     },
     {
       "lane": "timing",
@@ -483,8 +492,8 @@
       ],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/timing-10-check_frame_intervals.log",
-      "seconds": 12.39
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/timing-10-check_frame_intervals.log",
+      "seconds": 12.42
     },
     {
       "lane": "timing",
@@ -498,8 +507,8 @@
       ],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/timing-11-check_frame_intervals.log",
-      "seconds": 13.16
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/timing-11-check_frame_intervals.log",
+      "seconds": 12.22
     },
     {
       "lane": "timing",
@@ -513,8 +522,8 @@
       ],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/timing-12-check_frame_intervals.log",
-      "seconds": 12.45
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/timing-12-check_frame_intervals.log",
+      "seconds": 12.26
     },
     {
       "lane": "timing",
@@ -530,8 +539,8 @@
       ],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/timing-13-check_frame_intervals.log",
-      "seconds": 14.63
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/timing-13-check_frame_intervals.log",
+      "seconds": 16.04
     },
     {
       "lane": "network",
@@ -542,33 +551,8 @@
       ],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/network-00-check_network-retry-1798698264536079720.log",
-      "seconds": 1248.72,
-      "previous_runs": [
-        {
-          "status": "failed",
-          "returncode": 1,
-          "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/network-00-check_network.log",
-          "seconds": 1561.69
-        }
-      ]
-    },
-    {
-      "lane": "functional",
-      "name": "check_controls",
-      "args": [],
-      "status": "passed",
-      "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-23-check_controls-retry-1798699514148808018.log",
-      "seconds": 8.26,
-      "previous_runs": [
-        {
-          "status": "failed",
-          "returncode": 1,
-          "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/functional-23-check_controls.log",
-          "seconds": 10.76
-        }
-      ]
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/network-00-check_network.log",
+      "seconds": 1255.12
     },
     {
       "lane": "network",
@@ -578,8 +562,25 @@
       ],
       "status": "passed",
       "returncode": 0,
-      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123001/network-01-check_network_mouse-retry-1798699514116875419.log",
-      "seconds": 614.36
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/network-01-check_network_mouse.log",
+      "seconds": 928.42
+    },
+    {
+      "lane": "functional",
+      "name": "check_hybrid_video",
+      "args": [],
+      "status": "passed",
+      "returncode": 0,
+      "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-11-check_hybrid_video-retry-1798709129436700089.log",
+      "seconds": 3.97,
+      "previous_runs": [
+        {
+          "status": "failed",
+          "returncode": 1,
+          "log": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/release-checks/2026123101/functional-11-check_hybrid_video.log",
+          "seconds": 4.32
+        }
+      ]
     }
   ]
 }

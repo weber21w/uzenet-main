@@ -91,7 +91,8 @@ def main():
             for i,e in enumerate(emus):
                 local_input(i,0,profiles[i]);e.api.frames(8)
                 page='wolf_hud1'if e.read('wolf_hud_front')else 'wolf_hud0'
-                assert e.api.memory('SRAM',e.sym[page]+3,2)==bytes([11,1+profiles[i]])
+                assert e.api.memory('SRAM',e.sym[page]+3,5)==bytes([29,26,15,15,14])
+                assert e.api.memory('SRAM',e.sym[page]+9,1)==bytes([1+profiles[i]])
                 assert not e.read('wolf_ticks',2)and not e.read('wolf_net_state')
         for i,e in enumerate(emus):
             local_input(i,4,(4,3)[i]);e.api.frames(4);local_input(i,0,(4,3)[i])

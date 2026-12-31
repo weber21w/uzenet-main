@@ -1,0 +1,7 @@
+Mode: built-in image_gen edit; transparent background.
+Reference: assets/graphics/source/stage-0-normal.png
+
+Prompt:
+Use case: precise-object-edit. Asset type: low-resolution pixel-art game sprite redraw STUDY, preview only. Edit target: the supplied 128x128 Operation Wolf source sprite atlas. Redraw ONLY the eight enemy pose cells along its TOP ROW (each source cell is 16 pixels wide by 32 pixels tall). Preserve their left-to-right order, orientations, helmet/rifle shapes, crouches and body poses. Reinterpret each at a genuinely tiny 8x16 logical pixel budget, not a blurred reduction: emphasize a clear helmet silhouette, readable orange face, separate arms/rifle, legs and black boots. Remove isolated noisy pixels; use coherent connected clusters and selective outlines. Keep the reference green uniform, dark green shadow, orange skin, black, and small yellow highlights. Show the eight redrawn 8x16 sprites as a single evenly spaced horizontal strip, enlarged with exact nearest-neighbor square pixels for inspection. Every sprite must use only an 8-column by 16-row logical pixel grid. Flat hard-edged retro pixels, no antialiasing, gradients, extra colors, realistic shading, decorative effects, text, labels, or watermark. Transparent background. This is a visual proposal for deliberate native-resolution redraw, not a claim that the output is already wired into the game.
+
+Result status: visual concept only. Exact pixel grid, palette, pose/anchor and transparency still need validation before game import.

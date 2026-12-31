@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "uze_sha256": "102cbf0fcc38e68949d1e074d97cd14ee19e1eb782c9ff47a07f6f2c93542e8b",
+  "uze_sha256": "36e7d98dd9e32b739acf482e5123b9a9fe90751d63bd37ac2cd3aae4134e09e0",
   "scope": "Actual AVR original-quota clears; every consumed sample compared with C; solo commits also compared with executed SMS instructions",
   "unassisted_playthrough": false,
   "hardware_tested": false,
@@ -46,7 +46,7 @@
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 75.46
+      "elapsed_seconds": 85.25
     },
     {
       "stage": 0,
@@ -89,7 +89,7 @@
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 58.17
+      "elapsed_seconds": 61.62
     },
     {
       "stage": 1,
@@ -144,7 +144,7 @@
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 95.36
+      "elapsed_seconds": 113.02
     },
     {
       "stage": 1,
@@ -199,7 +199,7 @@
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 70.11
+      "elapsed_seconds": 72.0
     },
     {
       "stage": 2,
@@ -242,7 +242,7 @@
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 68.05
+      "elapsed_seconds": 76.2
     },
     {
       "stage": 2,
@@ -285,7 +285,7 @@
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 53.02
+      "elapsed_seconds": 57.2
     },
     {
       "stage": 3,
@@ -328,7 +328,7 @@
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 48.46
+      "elapsed_seconds": 64.7
     },
     {
       "stage": 3,
@@ -371,7 +371,7 @@
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 35.5
+      "elapsed_seconds": 51.2
     },
     {
       "stage": 4,
@@ -426,7 +426,7 @@
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 96.67
+      "elapsed_seconds": 114.84
     },
     {
       "stage": 4,
@@ -481,7 +481,7 @@
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 62.29
+      "elapsed_seconds": 82.81
     },
     {
       "stage": 5,
@@ -542,7 +542,7 @@
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 84.64
+      "elapsed_seconds": 97.42
     },
     {
       "stage": 5,
@@ -603,7 +603,7 @@
         "wolf_error": 0
       },
       "timing_scope": "First combat sample entry through final clear sample return; loading excluded; absolute input override bypasses physical polling",
-      "elapsed_seconds": 66.07
+      "elapsed_seconds": 69.83
     }
   ]
 }

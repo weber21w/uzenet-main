@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "uze_sha256": "102cbf0fcc38e68949d1e074d97cd14ee19e1eb782c9ff47a07f6f2c93542e8b",
+  "uze_sha256": "36e7d98dd9e32b739acf482e5123b9a9fe90751d63bd37ac2cd3aae4134e09e0",
   "scope": "Executed supplied NES critical-health caller and NMI cue consumer; exact logical-counter cadence, with video-field gaps reported separately because NES slowdown can stretch them; AVR suppression checked in death-debug-checks",
   "nes_rom_sha256": "d9a7069d2caa8687e517683279ab203826e06b6b72a958e2d0ef3c0feb43980e",
   "critical_warning_cue": 15,

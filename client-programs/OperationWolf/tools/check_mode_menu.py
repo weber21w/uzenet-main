@@ -11,7 +11,11 @@ def boot(e):
     for p in (0,1):e.api.command(f'PACKET_INPUT {p} OFF')
     e.api.command('LOAD_ROM WAIT '+str(e.folder/'OPWOLF.UZE'));e.api.frames(180)
     assert e.read('video_ready')and not e.read('wolf_error')and card(e)==0
-def profile(e,row=0):return hud(e)[row*28+4]-1
+def profile(e,row=0):
+    page=hud(e);at=row*28;n=page[at+9]-1
+    assert page[at+3:at+8]==bytes([29,26,15,15,14]),'Setup must label SPEED plainly'
+    assert page[at+12:at+18]==bytes([40]*n+[37]*(6-n)),'Speed meter does not match value'
+    return n
 def bypass(e):
     e.api.command('PACKET_INPUT 0 512 16');e.api.frames(120)
     e.api.command('PACKET_INPUT 0 0 16');e.api.frames(4)
@@ -73,7 +77,7 @@ def mouse(port,mode):
         players=3 if mode==1 else 1<<port
         assert card(e)==36 and e.read('wolf_players')==players
         assert e.read('wolf_mouse_ports')==(1<<port)
-        before=e.read('wolf_aim_speed');packet(256);packet(0)
+        before=e.read('wolf_aim_speed');packet(256);a.frames(30);packet(0)
         assert e.read('wolf_aim_speed')==before+(1<<(port*3))
         a.screenshot(e.folder/'setup.png')
         packet(512);packet(0)

@@ -398,3 +398,37 @@ rejoin; independent free-running warm rejoin and combat passed. State equality,
 network throughput and exact picture-cadence gates are retained. Interrupted
 release runs retain only completed cases for the identical ROM and emulator;
 partial combined mouse/network cases must be rerun.
+
+## v0.9.6 release: native enemy artwork and sensitivity setup
+
+Build 2026123101, SHA-256 `36e7d98dd9e32b739acf482e5123b9a9fe90751d63bd37ac2cd3aae4134e09e0`,
+program 61404 bytes, static SRAM 3328 bytes. All 57 release commands pass for
+this exact artifact, and a clean source rebuild is byte-identical. The prior
+v0.9.5 evidence above remains scoped to that earlier binary.
+
+The native art importer retains original palettes and complete 4x8 footprints.
+It matches the existing shared rifleman family, then imports explicitly masked
+military art from 21 normal/flipped/special atlases. The Jungle close-range and
+Airport aircraft CHR are handled separately. All 539 mirrored/fixed primitive
+pairs pass, and all 450 protected civilian/shared instances remain byte-identical.
+Only selected sprite bytes change. Wrong canvas dimensions and colors outside
+the mission palette are rejected. Native artwork adds no program bytes or SRAM.
+Backgrounds, HUD and presentation are not repainted by default art builds.
+
+Setup uses SPEED 1-6 and a meter, with independent player profiles. Right mouse
+and Select cycle setup sensitivity; Select cycles joypad sensitivity during
+play. Held buttons must not repeat. The compact HUD uses S1-S6. The DAC fixture
+now expects S2 and explicitly permits S only in the two sensitivity positions,
+while retaining the removed enemy-counter check and full scanline pixel oracle.
+The larger setup changes account for the 36-byte increase from v0.9.5.
+
+The existing SPI schedule, complete composition spans, cache bounds, 60 Hz
+input/cursor/audio publication and assembly no-work guard remain intact.
+Qualification includes all mission and ambush workloads, native and enhanced
+audio, either-port/both-port mouse polling, exact visible two-field intervals,
+scene/retry transitions, assisted original-quota clears and two-console online
+campaign/cancellation/rejoin. Resource refills, absolute input and frozen pixel
+scenes remain declared fixtures, not unassisted gameplay claims. No additional
+physical Hyperkin, UART electrical or SPI receive/CS margin qualification is
+claimed. Deployment requires only the padded OPWOLF.UZE containing its complete
+asset/data payload. Source packages exclude the supplied SMS/NES ROMs.
