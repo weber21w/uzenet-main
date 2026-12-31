@@ -96,13 +96,13 @@ WolfInputPoll:
     cbi _SFR_IO_ADDR(PORTA),2
     ldi r16,16
     mov r14,r16
-    /* 87 + the first DELAY 143, plus instructions: >8 us after latch fall. */
-    ldi r16,29
+    /* 93 + the first DELAY 137, plus instructions: >8 us after latch fall. */
+    ldi r16,31
 .Lfirst_clock:
     dec r16
     brne .Lfirst_clock
 .Lbuttons:
-    DELAY 143
+    DELAY 137
     cbi _SFR_IO_ADDR(PORTA),3
     lpm
     lpm
@@ -110,7 +110,7 @@ WolfInputPoll:
     READ_BIT 0,r18,r19
     READ_BIT 1,r20,r21
     sbi _SFR_IO_ADDR(PORTA),3
-    DELAY 83
+    DELAY 77
     dec r14
     brne .Lbuttons
     /* Raw up/down edges are only needed by the local mode chooser.
@@ -138,11 +138,11 @@ WolfInputPoll:
     sts wolf_mouse_ports,r16
     tst r16
     breq .Ldecode_ports
-    DELAY 203
+    DELAY 215
     ldi r16,16
     mov r14,r16
 .Lmotion:
-    DELAY 143
+    DELAY 137
     cbi _SFR_IO_ADDR(PORTA),3
     lpm
     lpm
@@ -156,7 +156,7 @@ WolfInputPoll:
     sbrs r15,1
     ori r24,1
     sbi _SFR_IO_ADDR(PORTA),3
-    DELAY 83
+    DELAY 77
     dec r14
     brne .Lmotion
 .Ldecode_ports:

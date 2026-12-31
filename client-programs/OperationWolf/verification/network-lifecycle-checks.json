@@ -1,7 +1,7 @@
 {
   "status": "passed",
   "scope": "Portable C reference lifecycle/wire fixtures, not native gameplay or board qualification",
-  "uze_sha256": "7f7fca451630aab34e5999d54757a70c6f57e7c9f5424a682371122f4d7e2061",
+  "uze_sha256": "a1f4e127aeb266fdca735d5c795c693fe162d6e227c7dc68e4d200e57705e5b2",
   "upstream_commit": "68aac37a20727ca1359b12779c7e404caea49979",
   "result": "Warm entry, negotiated baud, fragmented TX, fresh START after NOT_READY, confirmed inputs, busy cancellation, reuse, timeout and legacy/cold fallback passed"
 }

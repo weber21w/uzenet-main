@@ -132,6 +132,15 @@ static void retry_entry(uint16_t now){
     wolf_net_flow_pause=0;wolf_net_state=WNET_RESET;since=now;
 }
 void WolfNetPoll(uint16_t now){
+#ifdef __AVR__
+    /* RUN holds a complete reply until explicit consumption. Refresh the
+     * retry origin as ump_poll does, and retain READY servicing. */
+    if(wolf_net_state==WNET_PLAY&&pad.phase==UMP_RUN&&
+       !wolf_serial.length&&!faults()){
+        wolf_serial.since=now;flow();return;
+    }
+#endif
+
     if(wolf_net_state==WNET_OFF||wolf_net_state==WNET_FAILED)return;
     if(wolf_net_state==WNET_RESET){
         if((uint16_t)(now-since)<34)return;

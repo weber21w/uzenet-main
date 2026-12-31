@@ -523,6 +523,22 @@ WolfNetStart:
 .global	WolfNetPoll
 	.type	WolfNetPoll, @function
 WolfNetPoll:
+/* RUN holds a complete reply until explicit consumption. With TX empty,
+ * polling cannot progress it. Preserve timer refresh and READY servicing. */
+	lds r18,wolf_net_state
+	cpi r18,5
+	brne .Lpoll_full
+	lds r18,pad
+	cpi r18,5
+	brne .Lpoll_full
+	lds r18,wolf_serial+40
+	lds r19,uart_rx_faults
+	or r18,r19
+	brne .Lpoll_full
+	sts wolf_serial+32,r24
+	sts wolf_serial+33,r25
+	jmp flow
+.Lpoll_full:
 	push r14
 	push r15
 	push r16

@@ -7,6 +7,8 @@ from check import Emulator,OUT
 from check_campaign_avr import enter_stage,enter_ambush,put
 
 def main():
+    from check_sprite_sort import verify
+    native_sort=verify()
     cases=[];payload=(OUT/'WOLF.DAT').read_bytes();meta=json.loads((OUT/'assets.json').read_text())['game']
     for stage in range(7):
         e=Emulator(OUT/'campaign-sprites'/str(stage));a=e.api
@@ -57,6 +59,6 @@ def main():
             assert not e.read('video_misses') and not e.read('wolf_lost_inputs')
             print('Mission',stage+1,'sprite forms and pixels passed',flush=True)
         finally:e.close()
-    report={'status':'passed','uze_sha256':hashlib.sha256((OUT/'OPWOLF.UZE').read_bytes()).hexdigest(),'scope':'Frozen pixel fixtures, not gameplay','cases':cases}
+    report={'status':'passed','uze_sha256':hashlib.sha256((OUT/'OPWOLF.UZE').read_bytes()).hexdigest(),'scope':'Frozen pixel fixtures, not gameplay','native_sort':native_sort,'cases':cases}
     (OUT/'campaign-sprite-checks.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
 if __name__=='__main__':main()

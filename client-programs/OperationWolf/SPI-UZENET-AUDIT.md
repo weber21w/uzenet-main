@@ -245,3 +245,96 @@ CANCEL pumps WaitVsync, whose flag is set by completed scanout; blanking first
 would leave the close waiting indefinitely. The terminal-route regression
 exposes that ordering error. Physical Hyperkin and SPI RX/CS qualification
 remain pending. Quota-clear tests use explicit resource/absolute-aim fixtures.
+
+## v0.9.4 release: mouse/Uzenet picture scheduling
+
+Build 2026122703, SHA-256
+`a1f4e127aeb266fdca735d5c795c693fe162d6e227c7dc68e4d200e57705e5b2`,
+uses 61,130 flash bytes and 3,328 static SRAM bytes, retaining the 768-byte reserve.
+
+The combined mouse/Uzenet test exposed three-field/one-field picture pairs
+that an average 30 fps counter hid. Heavy simulation could run near the end
+of a picture's composition/publication window. The scheduler now accepts and
+acknowledges a confirmed second half immediately, but commits its heavy work
+after publication and before building the next picture. Heavy work cannot
+interrupt a picture's composition/publication window. The first half stays in the existing game buffer; the accepted second half stays in wolf_inputs;
+the following reply stays in the UART protocol buffer until the commit.
+Private high bits in edge-history bytes track building/pending phases and
+never enter wire inputs. No source-game RAM or extra SRAM is used. Input order and the one-accepted-grant-per-field
+guard remain intact; no input is fabricated.
+Shared output handoff preserves dead-cursor suppression and 60 Hz audio.
+
+A completed RUN reply with empty TX has no polling work until consumption.
+Its fast path retains READY flow service and the retry-origin refresh performed
+by the shared wrapper; other phases and faults use the full path. Local and
+online rendering retain fast row-mapped sprite caching. Full tile/form addresses
+plus a valid bit identify entries; every stage/retry/ambush atlas replacement
+is preceded by complete tag invalidation. Bounded slot and port scaling uses
+shifts/swaps instead of multiplication.
+
+Native row selection keeps the same eight-sprite SAT limit, priority order
+and complete-footprint coverage. Bounded byte indexing and insertion sorting
+replace repeated wide address arithmetic. All 35 frozen sprite-form/pixel
+fixtures pass; local and online timing checks exercise the same selector.
+The row selector saves 158 flash bytes. A stable native initial Y sort
+saves another 148 bytes and uses no additional SRAM. Its 780 linked cases
+cover every count 0..64, ties, reversed order and random complete records.
+The 64-record reverse case drops from 105,903 to 51,607 cycles, saving
+54,296 cycles (1.90 ms) before row composition. The final program leaves
+310 bytes below the bootloader boundary, 110 more than v0.9.3.
+
+Controller polling saves 366 cycles per 32-bit packet. Linked checks require
+48 port/profile/menu cases and minimum intervals of 652 AVR cycles latch-high
+(22.77 us), 234 before the first clock (8.17 us), 236 between reads (8.24 us),
+468 at the motion boundary (16.34 us), and eight clock setup cycles. Required
+overlay clearing remains useful work during latch-high.
+
+The original focused port/owner arrangements each pass 600 fields with
+300 pictures, 600 confirmed inputs, 300 world updates, 600 audio frames,
+zero late draws and exact two-field intervals. Local mouse masks 1/2/3 each
+pass 1,800 active fields with 900 pictures and zero late draws. All three final
+online port/owner arrangements pass the synchronized continuous measurements
+described below. With both mice attached, each console presents 300 pictures
+in 600 fields, accepts 600 confirmed inputs, advances 300 world updates and
+publishes 600 audio frames, with zero late draws and every visible interval
+exactly two fields. The subsequent continuous run covers 303 fields on each
+console with zero late draws and 302/303 confirmed inputs, respectively. Startup/resource
+refills are declared fixtures; no simulation memory writes occur in measured
+windows. These are not unassisted playthroughs or hardware qualification.
+
+The network harness completes post-step submission before pausing a console;
+its former first-entry breakpoint could strand a peer before sending input.
+Native state comparisons and campaign assertions remain unchanged.
+Continuous measurements allow 60 live fields for the emulator host pacers to
+settle after breakpoint-driven checks. CUzeBox retains up to 225 ms of
+pacing debt across debugger pauses. No guest pause or simulation write
+occurs at the measurement boundary. Zero late draws and error checks cover
+the settling interval too; the subsequent 300-plus-field run retains the
+same 95% confirmed-input throughput threshold. Both console diagnostics are
+saved before assertions, preventing stale second-peer evidence on failure.
+The two peers now receive resume, live counter-snapshot and pause requests
+concurrently. Serial API replies had left one peer running against a paused
+peer and produced unequal measurement windows. The final reports require
+synchronized boundaries, retain actual CPU-cycle/frame diagnostics, and
+keep the 95% throughput and zero-late gates unchanged. Independent cases
+use isolated services and files and run sequentially to keep emulator CPU
+load bounded; their aggregate is written in a fixed order by one parent.
+
+The NES warning reference test now probes the executed $D2DC caller and
+$94 logical counter as well as the later NMI cue consumer. The old test
+assumed a fixed 16 video-field gap; one full-suite capture observed 16/17/18
+fields as NES work stretched frames. The replacement verifies the caller's
+ROM bytes, every consecutive logical update, exact 16-update requests and
+one ordered cue publication per request. Actual video gaps and queue delays
+remain in the report. AVR warning suppression and all strict two-field
+picture gates are unchanged.
+
+All 48 final-artifact release checks pass, with an identical clean source rebuild. Physical Hyperkin hardware and SPI
+RX/CS electrical margins remain unqualified. Upstream was refreshed to
+`689078df`. Its shared-client specialization guards retain enabled defaults;
+the refreshed Operation Wolf vendor files produce the identical tested UZE
+in a clean assets/source rebuild. The snapshot records their exact hashes and
+refresh commit. Room/Identity server code is unchanged by this upstream refresh.
+This release tests the central Room path, not optional ready-lobby/LAN services.
+Upstream main was rechecked at `67a21468`; its changes are confined to
+Primal Rage build 5. The shared client, Room and Identity sources are unchanged.

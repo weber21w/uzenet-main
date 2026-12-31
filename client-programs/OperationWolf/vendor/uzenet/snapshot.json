@@ -4,14 +4,24 @@
   "protocol": "UART v4",
   "license": "GPL-3.0-or-later",
   "files": {
-    "un_minimal.h": "77a46a125c8133029e1711780d4ef69e6b671f255966523ce4bc12ceb1a6ffe2",
-    "un_minimal.c": "cedfbcc905f3e8452a4c57b0845e850a9dda5b2d2e0f81b54041c14e84cbfba1",
-    "un_minimal_avr.S": "c72c0107a8f97ab130c2acc97a8ca0af225a4a1e08a1bd1a824cfb098eef9c40",
+    "un_minimal.h": "3d5f41e860b185f3f59d543400721a07d37922c4ce614c7e956abd65b3f48549",
+    "un_minimal.c": "b60f09a7575ee37590b1b6e1625b1902a4c23fecf52e1186208692397babe9a3",
+    "un_minimal_avr.S": "5b9062fafa5d97fa38e94bd793d9556a0a5026683590e6d0d2de0af3b764a63a",
     "un_pad.c": "4be3fa39302aaa9d84dfec71397a1769048ead79fcd9e5ba132fd2cb00f94214",
     "un_pad.h": "fdc906dd6e66b8e1ef1d784a1307e8e762c94cdae898ea416342d7c0d551e50e",
     "un_cancel.h": "5c68736463e4e00fd22db73df091d42484958b724a5807b5cfd2802e997c9c75",
     "un_wire.h": "3a42ecc6a0e1ab0b2b3b530348afc84bafb8ab816765b7a45105244b67f19a99",
     "un_wire.c": "f0d49c00e9167a00d17d3644b6505d5f0faaff23f9e1b724379446051ba47840",
     "un_diagnostics.h": "5641a0deea9384a37f1facaa7124a455a342f49acc068bba8435795a35992e86"
+  },
+  "refresh": {
+    "commit": "689078df91d221d0bb9be5860ab2b700dd98a868",
+    "files": [
+      "un_minimal.c",
+      "un_minimal.h",
+      "un_minimal_avr.S"
+    ],
+    "note": "Upstream specialization guards remain enabled by default; the current optimized runtime is reproduced by the clean assets/source build.",
+    "uze_sha256": "a1f4e127aeb266fdca735d5c795c693fe162d6e227c7dc68e4d200e57705e5b2"
   }
 }

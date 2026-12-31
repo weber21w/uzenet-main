@@ -5,7 +5,7 @@
   "entry_baud": 9600,
   "saved_link_profile": "UNTool-held",
   "identity": "real private test database",
-  "uze_sha256": "7f7fca451630aab34e5999d54757a70c6f57e7c9f5424a682371122f4d7e2061",
+  "uze_sha256": "a1f4e127aeb266fdca735d5c795c693fe162d6e227c7dc68e4d200e57705e5b2",
   "emulator_sha256": "02c6286b13147505e978c049d554db49fa3ec0f83bea1d5fe99fdf080f9e3be2",
   "room": "real loopback TLS/authenticated UDP",
   "lossless_aim_and_buttons": [
@@ -18,9 +18,9 @@
     3,
     6
   ],
-  "gameplay_compatibility_checked": "24b226da",
+  "gameplay_compatibility_checked": "7d47459d",
   "network_frames": [
-    641,
+    640,
     640
   ],
   "seats": [
@@ -35,7 +35,7 @@
     0,
     0
   ],
-  "completed_gameplay_states_compared": 511,
+  "completed_gameplay_states_compared": 512,
   "bytes_compared_per_game_state": 1449,
   "server": {
     "source": "/home/datastream/dev/uzebox-master/demos/Operation Wolf/build/audit/server-source",
@@ -44,13 +44,13 @@
   },
   "online_combat_render_windows": [
     {
-      "wolf_fields": 517,
-      "wolf_presented": 259,
+      "wolf_fields": 513,
+      "wolf_presented": 257,
       "wolf_late_draws": 0
     },
     {
-      "wolf_fields": 516,
-      "wolf_presented": 258,
+      "wolf_fields": 513,
+      "wolf_presented": 257,
       "wolf_late_draws": 0
     }
   ],
@@ -58,8 +58,8 @@
     "fields_per_console": 240,
     "picture_intervals_fields": 2,
     "pictures_per_console": [
-      119,
-      119
+      120,
+      120
     ]
   },
   "missing_remote_input_stalls_simulation": true,

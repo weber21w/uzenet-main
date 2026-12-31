@@ -1,10 +1,44 @@
 {
   "status": "passed",
-  "uze_sha256": "7f7fca451630aab34e5999d54757a70c6f57e7c9f5424a682371122f4d7e2061",
-  "scope": "Actual supplied NES ROM cue callers under a forced critical-health fixture; AVR suppression checked separately in death-debug-checks",
+  "uze_sha256": "a1f4e127aeb266fdca735d5c795c693fe162d6e227c7dc68e4d200e57705e5b2",
+  "scope": "Executed supplied NES critical-health caller and NMI cue consumer; exact logical-counter cadence, with video-field gaps reported separately because NES slowdown can stretch them; AVR suppression checked in death-debug-checks",
   "nes_rom_sha256": "d9a7069d2caa8687e517683279ab203826e06b6b72a958e2d0ef3c0feb43980e",
   "critical_warning_cue": 15,
-  "critical_warning_source_fields": 16,
+  "critical_warning_logical_updates": 16,
+  "logical_counter_address": 148,
+  "caller_pc": 53980,
+  "logical_updates_observed": 52,
+  "request_counter_values": [
+    96,
+    112,
+    128
+  ],
+  "logical_intervals": [
+    16,
+    16
+  ],
+  "requests": [
+    {
+      "frame": 1810,
+      "counter": 96,
+      "health": 26
+    },
+    {
+      "frame": 1826,
+      "counter": 112,
+      "health": 26
+    },
+    {
+      "frame": 1842,
+      "counter": 128,
+      "health": 26
+    }
+  ],
+  "publication_delays_fields": [
+    0,
+    0,
+    0
+  ],
   "observed_frames": [
     1810,
     1826,

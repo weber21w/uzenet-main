@@ -7,7 +7,7 @@ hand-written AVR implementations and are never imported here.
 import argparse,hashlib,json,os,re,subprocess
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'build/port';KERNEL=Path(os.environ.get('UZEBOX_ROOT',str(ROOT.parents[1])))/'kernel'
-FRONTEND_GUARD='/* Most calls occur between raster rows with no new input or sound work.\n * Bypass the imported stack frame only when every producer is caught up.\n * Online polling always takes the full path. Scratch r24/r25 are call-clobbered. */\n\tlds r24,input_read\n\tlds r25,input_write\n\tcp r24,r25\n\tbrne .Lsample_work\n\tlds r24,wolf_net_state\n\ttst r24\n\tbrne .Lsample_work\n\tlds r24,wolf_audio_ready\n\ttst r24\n\tbreq .Lsample_work\n\tret\n.Lsample_work:\n'
+FRONTEND_GUARD="/* Skip stack setup only when input, this field's grant and audio are\n * caught up. Transport remains serviced by the caller's net_poll. */\n\tlds r24,input_read\n\tlds r25,input_write\n\tcp r24,r25\n\tbrne .Lsample_work\n\tlds r24,wolf_net_state\n\ttst r24\n\tbreq .Lsample_audio_guard\n\tcpi r24,5\n\tbrne .Lsample_work\n.Lsample_grant_guard:\n\tcall clock_fields\n\tlds r18,last_grant\n\tlds r19,last_grant+1\n\tcp r24,r18\n\tcpc r25,r19\n\tbrne .Lsample_work\n.Lsample_audio_guard:\n\tlds r24,wolf_audio_ready\n\ttst r24\n\tbreq .Lsample_work\n\tret\n.Lsample_work:\n"
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument('--only',choices=('frontend','world','aim','network'),help='Preserve other checked-in assembly modules')

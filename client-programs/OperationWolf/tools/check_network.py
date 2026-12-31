@@ -49,7 +49,7 @@ def main():
     pinned=ROOT/'build/audit/server-source'
     server=Path(os.environ.get('UZENET_SERVER_ROOT',str(pinned if pinned.is_dir() else
         sdk if (sdk/'uzenet-room').is_dir() else sdk.parent/'uzenet-main')))
-    ap=argparse.ArgumentParser();ap.add_argument('--game-over-only',action='store_true',help='Probe terminal cards and local menus after the initial combat/cadence checks');ap.add_argument('--samples',type=int,default=512);ap.add_argument('--transport-only',action='store_true',help='Check native combat grants, cadence, cancellation and rejoin without repeating campaign fixtures');ap.add_argument('--entry-baud',type=int,choices=(9600,115200),default=9600);ap.add_argument('--legacy-link',action='store_true',help='Test the earlier autoconnect passthrough profile instead of the current held UNTool link');ap.add_argument('--from-stage',type=int,default=0);ap.add_argument('--output',default='network-checks.json');ap.add_argument('--server-root',type=Path,
+    ap=argparse.ArgumentParser();ap.add_argument('--mouse-ports',type=int,nargs=2,default=(0,0),help='Virtual physical mouse mask on each console');ap.add_argument('--local-ports',type=int,nargs=2,default=(0,1),choices=(0,1));ap.add_argument('--physical-fields',type=int,default=0,help='Measure actual controller polling during online combat');ap.add_argument('--game-over-only',action='store_true',help='Probe terminal cards and local menus after the initial combat/cadence checks');ap.add_argument('--samples',type=int,default=512);ap.add_argument('--transport-only',action='store_true',help='Check native combat grants, cadence, cancellation and rejoin without repeating campaign fixtures');ap.add_argument('--entry-baud',type=int,choices=(9600,115200),default=9600);ap.add_argument('--legacy-link',action='store_true',help='Test the earlier autoconnect passthrough profile instead of the current held UNTool link');ap.add_argument('--from-stage',type=int,default=0);ap.add_argument('--output',default='network-checks.json');ap.add_argument('--server-root',type=Path,
         default=Path(os.environ.get('UZENET_SERVER_ROOT',str(server))));args=ap.parse_args()
     sys.path.insert(0,str(sdk/'tools/CUzeboxEX/tools'))
     from uzenet_local import LocalNetwork
@@ -69,6 +69,9 @@ def main():
                         'EspAtUzenetLinkHost':'localhost','EspAtUzenetLinkPort':network.room_port,
                         'EspAtUzenetLinkAuth':3,'EspAtUzenetLinkPki':index,'EspAtUzenetLinkCa':index}
                 settings+='\n'+''.join(f'{k}="{v}"\n'for k,v in values.items())
+            for port in range(2):
+                if args.mouse_ports[index]&(1<<port):
+                    settings+=f'\nTapSlotVdev{port}_0={port}\nVDevUsed{port}=1\nVDevType{port}=2\nVDevLow16{port}=32768\nVDevHigh16{port}=0\n'
             e=Emulator(config.parent,settings,realtime=True);emus.append(e)
             e.api.command('LOAD_ROM WAIT '+str(e.folder/'OPWOLF.UZE'));e.api.frames(180)
             assert e.read('video_ready') and not e.read('wolf_error'),'Network fixture assets not ready'
@@ -77,7 +80,7 @@ def main():
         # Select UZENET explicitly, then configure each local device before
         # either console opens its Room session. These are absolute fixtures.
         def local_input(index,button,profile=2):
-            values=[96,64,0,0,160,64,0,0];values[index*4+2]=button;values[index*4+3]=profile
+            values=[96,64,0,0,160,64,0,0];port=args.local_ports[index];values[port*4+2]=button;values[port*4+3]=profile
             emus[index].write('wolf_test_inputs',values)
         for i,e in enumerate(emus):
             for _ in range(2):
@@ -168,11 +171,18 @@ def main():
         entries=[e.sym['play_sample'] for e in emus]
         # A cutscene loader can tail-jump through shared AVR prologues. Stop
         # at the actual CALL return PC rather than a debugger stack heuristic.
-        returns=set()
+        returns=set();step_returns=set()
         for line in subprocess.check_output(['avr-objdump','-d',str(OUT/'OPWOLF.elf')],text=True).splitlines():
             if '<play_sample>'in line and ('\tcall\t'in line or '\trcall\t'in line):
                 address=int(line.split(':',1)[0],16);returns.add((address+(2 if '\trcall\t'in line else 4))//2)
-        assert returns
+            if '<WolfNetStep>'in line and ('\tcall\t'in line or '\trcall\t'in line):
+                address=int(line.split(':',1)[0],16);step_returns.add((address+(2 if '\trcall\t'in line else 4))//2)
+        assert returns and len(step_returns)==2, (returns,step_returns)
+        def called_return(e,valid):
+            sp=e.api.command('READ_REGS')['sp'];stack=e.api.memory('SRAM',sp+1,2)
+            target={int.from_bytes(stack,order)for order in ('big','little')}&valid
+            assert len(target)==1,('Call return PC',list(stack),valid)
+            return target.pop()
         def finish_sample(e):
             sp=e.api.command('READ_REGS')['sp'];stack=e.api.memory('SRAM',sp+1,2)
             candidates={int.from_bytes(stack,order)for order in ('big','little')}
@@ -184,6 +194,13 @@ def main():
                 # emulated UART/ESP before pausing this peer. The next
                 # WolfNetStep entry is still before the next game update.
                 e.api.command(f'RUN_TO {e.sym["WolfNetStep"]//2}');e.api.wait()
+                # The post-step submission call is now the first entry.
+                # Complete it, then stop at the ordinary next-field entry.
+                # Pausing before submission can strand the other peer.
+                if called_return(e,step_returns)==max(step_returns):
+                    e.api.command(f'RUN_TO {max(step_returns)}');e.api.wait()
+                    e.api.command(f'RUN_TO {e.sym["WolfNetStep"]//2}');e.api.wait()
+                    assert called_return(e,step_returns)==min(step_returns)
             except TimeoutError:
                 e.api.command('STEP_INTO');e.api.wait()
                 print('Timed-out grant diagnostic',e.api.command('GET_STATE'),e.api.command('READ_REGS'),
@@ -228,6 +245,41 @@ def main():
             assert delta['wolf_late_draws']==0,('Online render deadline',delta)
             assert abs(2*delta['wolf_presented']-delta['wolf_fields'])<=2,('Online 30 fps',delta)
         report['online_combat_render_windows']=render
+        def matched_steps(count,desired=None):
+            histories=[{},{}];matched=set()
+            for _ in range(count):
+                for i,e in enumerate(emus):e.api.command('STEP_INTO');e.api.command(f'RUN_TO {entries[i]//2}')
+                for i,e in enumerate(emus):
+                    e.api.wait();frame=e.read('wolf_net_frame',2);finish_sample(e)
+                    state=e.api.memory('SRAM',e.sym['wolf_game'],size)
+                    scene=e.read('wolf_scene');presentation=bytes([scene])+(e.api.memory('SRAM',e.sym['old_dirty'],8)if not scene else bytes(8))
+                    state+=presentation
+                    assert not e.read('wolf_net_error') and not e.read('uart_rx_faults'),('Network campaign error',desired)
+                    if desired is None or state[0x102]==desired:
+                        histories[i][frame]=state
+                        if frame in histories[1-i]:
+                            assert state==histories[1-i][frame],('Campaign desync',desired,frame,[(hex(j),x,y) for j,(x,y) in enumerate(zip(state,histories[1-i][frame])) if x!=y][:30])
+                            matched.add(frame)
+            return matched
+        def align_states():
+            for _ in range(16):
+                frames=[e.read('wolf_net_frame',2) for e in emus]
+                if frames[0]==frames[1]:
+                    states=[e.api.memory('SRAM',e.sym['wolf_game'],size) for e in emus]
+                    assert states[0]==states[1],('Unaligned campaign fixture state',frames)
+                    return
+                i=0 if frames[0]<frames[1] else 1;e=emus[i]
+                e.api.command('STEP_INTO');e.api.command(f'RUN_TO {entries[i]//2}');e.api.wait();finish_sample(e)
+            raise AssertionError('Could not align campaign fixture grants')
+        if args.physical_fields:
+            for e,entry in zip(emus,entries):
+                e.api.command('STEP_INTO');e.api.command(f'RUN_TO {entry//2}')
+            for e in emus:e.api.wait();finish_sample(e)
+            align_states()
+            from check_network_mouse import run_window
+            report['physical_mouse_workload']=run_window(emus,args.mouse_ports,args.physical_fields,matched_steps,align_states)
+            report['scope']='Native online controller polling and visible cadence; initial absolute-input/debug and resource fixtures are declared in the workload'
+            (OUT/args.output).write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2));return
         # Observe the bank latched for each actual display, rather than a
         # foreground flip counter sampled on either side of vertical blank.
         banks=[None,None];events=[[],[]]
@@ -266,32 +318,6 @@ def main():
             close_and_rejoin(emus,report)
             report['scope']='Native first-stage combat lockstep, visible cadence and session lifecycle; campaign transitions not exercised in this run'
             (OUT/args.output).write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2));return
-        def matched_steps(count,desired=None):
-            histories=[{},{}];matched=set()
-            for _ in range(count):
-                for i,e in enumerate(emus):e.api.command('STEP_INTO');e.api.command(f'RUN_TO {entries[i]//2}')
-                for i,e in enumerate(emus):
-                    e.api.wait();frame=e.read('wolf_net_frame',2);finish_sample(e)
-                    state=e.api.memory('SRAM',e.sym['wolf_game'],size)
-                    scene=e.read('wolf_scene');presentation=bytes([scene])+(e.api.memory('SRAM',e.sym['old_dirty'],8)if not scene else bytes(8))
-                    state+=presentation
-                    assert not e.read('wolf_net_error') and not e.read('uart_rx_faults'),('Network campaign error',desired)
-                    if desired is None or state[0x102]==desired:
-                        histories[i][frame]=state
-                        if frame in histories[1-i]:
-                            assert state==histories[1-i][frame],('Campaign desync',desired,frame,[(hex(j),x,y) for j,(x,y) in enumerate(zip(state,histories[1-i][frame])) if x!=y][:30])
-                            matched.add(frame)
-            return matched
-        def align_states():
-            for _ in range(16):
-                frames=[e.read('wolf_net_frame',2) for e in emus]
-                if frames[0]==frames[1]:
-                    states=[e.api.memory('SRAM',e.sym['wolf_game'],size) for e in emus]
-                    assert states[0]==states[1],('Unaligned campaign fixture state',frames)
-                    return
-                i=0 if frames[0]<frames[1] else 1;e=emus[i]
-                e.api.command('STEP_INTO');e.api.command(f'RUN_TO {entries[i]//2}');e.api.wait();finish_sample(e)
-            raise AssertionError('Could not align campaign fixture grants')
         def campaign_input(start):
             for e in emus:
                 values=bytearray([120,72,0,0,160,72,0,0]);port=e.read('wolf_net_port')

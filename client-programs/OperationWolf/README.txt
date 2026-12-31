@@ -46,6 +46,16 @@ local cursor setup, and uses required cursor-overlay clearing during mouse
 latch settling. Mouse and joypad are optional independently on either port.
 Online game-over closes the Room and returns both consoles to local menus.
 
+v0.9.4 keeps heavy online simulation away from picture publication. Confirmed
+inputs are copied and acknowledged promptly; late heavy pairs commit after
+publication and before the next picture is composed. Existing buffers hold
+pending inputs, preserving order without additional SRAM. Drawing stays at
+30 pictures/s while aiming, cursors and audio remain at 60 Hz. Controller
+polling is shorter while preserving audited mouse settling minima. Native
+row selection preserves eight-sprite SAT priority and complete footprints,
+saving composition work and 306 flash bytes across both sorting paths. Physical Hyperkin and SPI RX/CS
+electrical timing remain unqualified.
+
 The release targets a fixed 30 pictures per second, with aiming and cursors
 at 60 Hz. Hash-matched reports in verification/ record the release's measured
 AVR-emulator budgets; build/port contains fresh local runs. Publication is
@@ -342,8 +352,9 @@ The active selection is rebuilt only when the sorted eight-row tile window
 changes. The original eight-sprite line limit and SAT priority are retained.
 
 A 128-byte, eight-tile cache occupies the existing RAM alignment gap. Tags
-include the mission and sprite form; repeated scanlines use cached packed
-pixels. Native transfer setup handles the common background/framebuffer
+include the complete tile/form address; repeated scanlines use cached packed
+pixels. All tags are invalidated before replacing the stage, retry or ambush
+atlas. Native transfer setup handles the common background/framebuffer
 paths, retaining the general column-192 split path. The fast blender uses a
 page-aligned inverse opacity table and a precomputed work-buffer base. Its
 unclipped path relies on composition spans covering complete selected sprite

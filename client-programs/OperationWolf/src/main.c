@@ -622,6 +622,27 @@ static void local_sample(const WolfInput local[2]){
         play_sample(local,wolf_players,buttons);
     }
 }
+static void finish_outputs(void){
+    for(uint8_t p=0;p<2;p++)if(wolf_scene&&(wolf_game.ram[0x40]==2||
+        (wolf_game.coop?wolf_game.damage[p]>=27:wolf_game.ram[0x105]>=27)))wolf_cursor_y[p]=255;
+    WolfAudioPump();
+}
+/* Private high bits never enter the wire input: P0 marks picture building,
+ * P1 marks an accepted second half awaiting its heavy commit. */
+static void commit_confirmed(void){
+    uint8_t pressed=0;
+    for(uint8_t p=0;p<2;p++){
+        pressed|=wolf_inputs[p].buttons&~net_buttons[p];
+        net_buttons[p]=wolf_inputs[p].buttons|(net_buttons[p]&128);
+    }
+    if(!debug_action(pressed))play_sample(wolf_inputs,3,pressed);
+}
+static void commit_pending(void){
+    if(net_buttons[1]&128){
+        net_buttons[1]&=127;
+        if(wolf_net_state==WNET_PLAY){commit_confirmed();finish_outputs();}
+    }
+}
 static void sample_step(void){
     while(input_read!=input_write){
         if((uint8_t)(input_write-input_read)>4){input_read=input_write-4;wolf_lost_inputs++;}
@@ -632,7 +653,7 @@ static void sample_step(void){
         if(network_started&&presentation.id==32)show_card(0);
         else if(presentation.id==33)show_card(34);
     }
-    if(wolf_net_state!=WNET_OFF&&wolf_net_state!=WNET_FAILED){
+    if(wolf_net_state!=WNET_OFF&&wolf_net_state!=WNET_FAILED&&!(net_buttons[1]&128)){
         uint16_t frame=clock_fields();
         WolfInput local[2];memcpy(local,(const void*)samples[(uint8_t)(input_write-1)&3],sizeof local);
         if(frame!=last_grant&&WolfNetStep(local+wolf_net_port,wolf_inputs,now_ms())){
@@ -642,18 +663,13 @@ static void sample_step(void){
                 net_buttons[0]=wolf_inputs[0].buttons;net_buttons[1]=wolf_inputs[1].buttons;
                 return;
             }
-            uint8_t pressed=0;
-            for(uint8_t p=0;p<2;p++){
-                pressed|=wolf_inputs[p].buttons&~net_buttons[p];net_buttons[p]=wolf_inputs[p].buttons;
-            }
-            if(!debug_action(pressed)){
-                play_sample(wolf_inputs,3,pressed);
-            }
+            if((net_buttons[0]&128)&&wolf_scene&&wolf_game.first)
+                net_buttons[1]|=128; /* Copied second half waits for publication. */
+            else commit_confirmed();
+            WolfNetStep(local+wolf_net_port,wolf_inputs,now_ms());
         }
     }
-    for(uint8_t p=0;p<2;p++)if(wolf_scene&&(wolf_game.ram[0x40]==2||
-        (wolf_game.coop?wolf_game.damage[p]>=27:wolf_game.ram[0x105]>=27)))wolf_cursor_y[p]=255;
-    WolfAudioPump();
+    finish_outputs();
 }
 int main(void){
     memset(old_dirty,0,sizeof old_dirty);
@@ -662,8 +678,11 @@ int main(void){
     SetUserPostVsyncCallback(field_tick);
     uint16_t last_present=clock_fields();
     for(;;){
+        net_buttons[0]&=127; /* Private picture phase, not an input bit. */
+        commit_pending();
         sample_step();net_poll();
         if(schedule_reset){last_present=clock_fields();schedule_reset=0;}
+        net_buttons[0]|=128;
         compose();
         while((uint16_t)(clock_fields()-last_present)<2){sample_step();net_poll();}
         /* Publish in either blanking interval. Waiting through the safe

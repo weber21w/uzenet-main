@@ -36,7 +36,7 @@ WolfAtlasReset:
 WolfReadAtlas:
     /* Z is the atlas byte offset, r24 the position in the eight-sprite row
      * list. Cache a complete 4x8 tile for reuse over adjacent raster rows.
-     * Mission number occupies the otherwise zero low bits of each tag.
+     * The low bit marks validity; show_stage clears tags before atlas loading.
      * Preserve r18 (sprite X); other caller-saved registers are scratch. */
     push r18
     mov r18,r24
@@ -44,16 +44,8 @@ WolfReadAtlas:
     andi r25,15
     push r25
     andi r30,240
-    lds r24,wolf_game+0x5a
-    tst r24
-    breq .Lasset_normal_tag
-    ldi r24,6
-    rjmp .Lasset_tag
-.Lasset_normal_tag:
-    lds r24,wolf_game+0x102
-.Lasset_tag:
-    inc r24
-    or r30,r24
+    /* All atlas replacements are preceded by WolfAtlasReset. */
+    ori r30,1
     ldi r26,lo8(wolf_sprite_tags)
     ldi r27,hi8(wolf_sprite_tags)
     add r26,r18
@@ -89,11 +81,10 @@ WolfReadAtlas:
     adc r23,r1
     ldi r20,lo8(wolf_sprite_cache)
     ldi r21,hi8(wolf_sprite_cache)
-    ldi r24,16
-    mul r18,r24
-    add r20,r0
+    mov r24,r18
+    swap r24
+    add r20,r24
     adc r21,r1
-    clr r1
     rcall .Lasset_wait
     clr r24
     ldi r18,16
@@ -104,11 +95,10 @@ WolfReadAtlas:
 .Lcache_read:
     ldi r26,lo8(wolf_sprite_cache)
     ldi r27,hi8(wolf_sprite_cache)
-    ldi r24,16
-    mul r18,r24
-    add r26,r0
+    mov r24,r18
+    swap r24
+    add r26,r24
     adc r27,r1
-    clr r1
     pop r25
     add r26,r25
     adc r27,r1

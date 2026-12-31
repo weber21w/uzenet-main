@@ -2383,19 +2383,119 @@ play_sample:
 	pop r16
 	ret
 	.size	play_sample, .-play_sample
+	.section .text.finish_outputs,"ax",@progbits
+	.type finish_outputs,@function
+finish_outputs:
+	push r17
+	lds r24,wolf_game+64
+	lds r25,wolf_game+1430
+	lds r18,wolf_game+261
+	ldi r26,lo8(wolf_game+1426)
+	ldi r27,hi8(wolf_game+1426)
+	ldi r30,lo8(wolf_cursor_y)
+	ldi r31,hi8(wolf_cursor_y)
+	ldi r19,lo8(-1)
+.L375:
+	lds r20,wolf_scene
+	tst r20
+	breq .L372
+	cpi r24,lo8(2)
+	breq .L373
+	tst r25
+	breq .L374
+	ld r20,X
+	cpi r20,lo8(27)
+	brsh .L373
+	rjmp .L372
+.L374:
+	cpi r18,lo8(27)
+	brlo .L372
+.L373:
+	st Z,r19
+.L372:
+	adiw r26,1
+	adiw r30,1
+	ldi r17,hi8(wolf_cursor_y+2)
+	cpi r30,lo8(wolf_cursor_y+2)
+	cpc r31,r17
+	brne .L375
+	call WolfAudioPump
+	pop r17
+	ret
+	.size finish_outputs,.-finish_outputs
+	.section .text.commit_confirmed,"ax",@progbits
+	.type commit_confirmed,@function
+commit_confirmed:
+	push r17
+	lds r25,wolf_inputs+2
+	lds r17,net_buttons
+	mov r18,r17
+	andi r18,128
+	or r18,r25
+	sts net_buttons,r18
+	com r17
+	mov r24,r17
+	and r24,r25
+	lds r25,wolf_inputs+6
+	lds r17,net_buttons+1
+	mov r18,r17
+	andi r18,128
+	or r18,r25
+	sts net_buttons+1,r18
+	com r17
+	and r17,r25
+	or r17,r24
+	mov r24,r17
+	call debug_action
+	tst r24
+	brne .Lcommit_done
+	mov r20,r17
+	ldi r22,3
+	ldi r24,lo8(wolf_inputs)
+	ldi r25,hi8(wolf_inputs)
+	call play_sample
+.Lcommit_done:
+	pop r17
+	ret
+	.size commit_confirmed,.-commit_confirmed
+	.section .text.commit_pending,"ax",@progbits
+	.type commit_pending,@function
+commit_pending:
+	lds r24,net_buttons+1
+	sbrs r24,7
+	ret
+	andi r24,127
+	sts net_buttons+1,r24
+	lds r24,wolf_net_state
+	cpi r24,5
+	brne .Lpending_done
+	call commit_confirmed
+	jmp finish_outputs
+.Lpending_done:
+	ret
+	.size commit_pending,.-commit_pending
 	.section	.text.sample_step,"ax",@progbits
 	.type	sample_step, @function
 sample_step:
-/* Most calls occur between raster rows with no new input or sound work.
- * Bypass the imported stack frame only when every producer is caught up.
- * Online polling always takes the full path. Scratch r24/r25 are call-clobbered. */
+/* Skip stack setup only when input, this field's grant and audio are
+ * caught up. Transport remains serviced by the caller's net_poll. */
 	lds r24,input_read
 	lds r25,input_write
 	cp r24,r25
 	brne .Lsample_work
 	lds r24,wolf_net_state
 	tst r24
+	breq .Lsample_audio_guard
+	cpi r24,5
 	brne .Lsample_work
+.Lsample_grant_guard:
+	call clock_fields
+	lds r18,last_grant
+	lds r19,last_grant+1
+	cp r24,r18
+	cpc r25,r19
+	brne .Lsample_work
+.Lsample_audio_guard:
 	lds r24,wolf_audio_ready
 	tst r24
 	breq .Lsample_work
@@ -2862,6 +2962,9 @@ sample_step:
 	cpi r24,lo8(6)
 	brne .+2
 	rjmp .L365
+	lds r24,net_buttons+1
+	sbrc r24,7
+	rjmp .L365
 	call clock_fields
 	movw r16,r24
 	lds r30,input_write
@@ -2897,44 +3000,57 @@ sample_step:
 	clr __zero_reg__
 	ldi r22,lo8(wolf_inputs)
 	ldi r23,hi8(wolf_inputs)
-	ldi r24,lo8(1)
-	ldi r25,0
-	add r24,r28
-	adc r25,r29
-	ldi r30,lo8(4)
-	mul r18,r30
-	add r24,r0
+	movw r24,r28
+	adiw r24,1
+	lsl r18
+	lsl r18
+	add r24,r18
 	adc r25,r1
-	clr __zero_reg__
 	call WolfNetStep
 	tst r24
-	breq .L365
+	brne .+2
+	rjmp .L365
 	sts last_grant+1,r17
 	sts last_grant,r16
 	lds r24,network_started
 	tst r24
 	breq .L369
-	lds r25,wolf_inputs+2
-	lds r17,net_buttons
-	com r17
-	mov r24,r17
-	and r24,r25
-	sts net_buttons,r25
-	lds r25,wolf_inputs+6
-	lds r17,net_buttons+1
-	com r17
-	and r17,r25
-	or r17,r24
-	sts net_buttons+1,r25
-	mov r24,r17
-	call debug_action
-	cpse r24,__zero_reg__
-	rjmp .L365
-	mov r20,r17
-	ldi r22,lo8(3)
-	ldi r24,lo8(wolf_inputs)
-	ldi r25,hi8(wolf_inputs)
-	call play_sample
+/* Defer only the heavy pair. The accepted packet remains in wolf_inputs;
+ * it is acknowledged below so the next packet can arrive during drawing. */
+	lds r24,net_buttons
+	sbrs r24,7
+	rjmp .Lcommit_now
+	lds r24,wolf_scene
+	tst r24
+	breq .Lcommit_now
+	lds r24,wolf_game+1427
+	tst r24
+	breq .Lcommit_now
+	lds r24,net_buttons+1
+	ori r24,128
+	sts net_buttons+1,r24
+	rjmp .Lsend_next
+.Lcommit_now:
+	call commit_confirmed
+.Lsend_next:
+/* The validated input has been copied to wolf_inputs, even if its heavy
+ * commit is deferred. Submit the next local input without accepting a grant. */
+	call clock_fields
+	mul r11,r24
+	movw r20,r0
+	mul r11,r25
+	add r21,r0
+	clr r1
+	ldi r22,lo8(wolf_inputs)
+	ldi r23,hi8(wolf_inputs)
+	movw r24,r28
+	adiw r24,1
+	lds r18,wolf_net_port
+	lsl r18
+	lsl r18
+	add r24,r18
+	adc r25,r1
+	call WolfNetStep
 	rjmp .L365
 .L369:
 	ldi r24,lo8(wolf_game)
@@ -2952,39 +3068,7 @@ sample_step:
 	sts net_buttons+1,r24
 	rjmp .L321
 .L365:
-	lds r24,wolf_game+64
-	lds r25,wolf_game+1430
-	lds r18,wolf_game+261
-	ldi r26,lo8(wolf_game+1426)
-	ldi r27,hi8(wolf_game+1426)
-	ldi r30,lo8(wolf_cursor_y)
-	ldi r31,hi8(wolf_cursor_y)
-	ldi r19,lo8(-1)
-.L375:
-	lds r20,wolf_scene
-	tst r20
-	breq .L372
-	cpi r24,lo8(2)
-	breq .L373
-	tst r25
-	breq .L374
-	ld r20,X
-	cpi r20,lo8(27)
-	brsh .L373
-	rjmp .L372
-.L374:
-	cpi r18,lo8(27)
-	brlo .L372
-.L373:
-	st Z,r19
-.L372:
-	adiw r26,1
-	adiw r30,1
-	ldi r17,hi8(wolf_cursor_y+2)
-	cpi r30,lo8(wolf_cursor_y+2)
-	cpc r31,r17
-	brne .L375
-	call WolfAudioPump
+	call finish_outputs
 .L321:
 /* epilogue start */
 	adiw r28,10
@@ -3006,6 +3090,161 @@ sample_step:
 	pop r8
 	ret
 	.size	sample_step, .-sample_step
+/* Stable in-place sort of four-byte sprite records by unsigned top edge.
+ * X advances once per outer iteration; Z walks records without recomputing
+ * wide array indices. Preserve the caller's live gathered count in r18. */
+.section .text.sort_sprites,"ax",@progbits
+.type sort_sprites,@function
+sort_sprites:
+    push r18
+    mov r25,r24
+    cpi r25,2
+    brlo .Lsort_done
+    dec r25
+    ldi r26,lo8(sprites+4)
+    ldi r27,hi8(sprites+4)
+    ldi r23,hi8(sprites)
+.Lsort_outer:
+    ld r18,X+
+    ld r19,X+
+    ld r20,X+
+    ld r21,X+
+    movw r30,r26
+    sbiw r30,8
+.Lsort_previous:
+    ldd r22,Z+1
+    cp r19,r22
+    brsh .Lsort_after
+    std Z+5,r22
+    ld r22,Z
+    std Z+4,r22
+    ldd r22,Z+2
+    std Z+6,r22
+    ldd r22,Z+3
+    std Z+7,r22
+    cpi r30,lo8(sprites)
+    cpc r31,r23
+    breq .Lsort_insert
+    sbiw r30,4
+    rjmp .Lsort_previous
+.Lsort_after:
+    adiw r30,4
+.Lsort_insert:
+    st Z,r18
+    std Z+1,r19
+    std Z+2,r20
+    std Z+3,r21
+    dec r25
+    brne .Lsort_outer
+.Lsort_done:
+    pop r18
+    ret
+.size sort_sprites,.-sort_sprites
+/* Packed SAT slot dominates pattern ordering; the high byte alone is
+ * sufficient because every candidate has a distinct original SAT slot. */
+.section .text.select_row,"ax",@progbits
+.type select_row,@function
+select_row:
+    push r16
+    push r17
+    mov r16,r24
+    mov r17,r22
+    clr r23
+.Lselect_candidate:
+    cp r16,r17
+    brne .Lselect_priority
+    rjmp .Lselect_coverage
+.Lselect_priority:
+    mov r30,r16
+    lsl r30
+    lsl r30
+    ldi r31,0
+    subi r30,lo8(-(sprites))
+    sbci r31,hi8(-(sprites))
+    ldd r19,Z+3
+    mov r24,r23
+    ldi r26,lo8(row_sprites)
+    ldi r27,hi8(row_sprites)
+    add r26,r24
+    adc r27,r1
+.Lselect_insert:
+    tst r24
+    breq .Lselect_zero
+    ld r20,-X
+    mov r30,r20
+    lsl r30
+    lsl r30
+    ldi r31,0
+    subi r30,lo8(-(sprites))
+    sbci r31,hi8(-(sprites))
+    ldd r18,Z+3
+    cp r19,r18
+    brsh .Lselect_after
+    cpi r24,8
+    breq .Lselect_shifted
+    adiw r26,1
+    st X,r20
+    sbiw r26,1
+.Lselect_shifted:
+    dec r24
+    rjmp .Lselect_insert
+.Lselect_after:
+    cpi r24,8
+    breq .Lselect_next
+    adiw r26,1
+.Lselect_zero:
+    st X,r16
+.Lselect_next:
+    cpi r23,8
+    brsh .Lselect_full
+    inc r23
+.Lselect_full:
+    inc r16
+    rjmp .Lselect_candidate
+.Lselect_coverage:
+    sts row_count,r23
+    clr r24
+    clr r25
+    tst r23
+    breq .Lselect_done
+    ldi r26,lo8(row_sprites)
+    ldi r27,hi8(row_sprites)
+.Lselect_mask:
+    ld r30,X+
+    lsl r30
+    lsl r30
+    ldi r31,0
+    subi r30,lo8(-(sprites))
+    sbci r31,hi8(-(sprites))
+    ld r20,Z
+    mov r30,r20
+    lsr r30
+    lsr r30
+    andi r30,254
+    ldi r31,0
+    subi r30,lo8(-(sprite_bits))
+    sbci r31,hi8(-(sprite_bits))
+    lpm r18,Z+
+    lpm r19,Z
+    andi r20,7
+    cpi r20,5
+    brlo .Lselect_mask_ready
+    mov r21,r18
+    mov r22,r19
+    lsl r21
+    rol r22
+    or r18,r21
+    or r19,r22
+.Lselect_mask_ready:
+    or r24,r18
+    or r25,r19
+    dec r23
+    brne .Lselect_mask
+.Lselect_done:
+    pop r17
+    pop r16
+    ret
+.size select_row,.-select_row
 	.section	.text.compose,"ax",@progbits
 	.type	compose, @function
 compose:
@@ -3279,116 +3518,9 @@ compose:
 	cpse r26,__zero_reg__
 	rjmp .L643
 .L492:
-	cpi r18,lo8(2)
-	brsh .+2
+	mov r24,r18
+	call sort_sprites
 	rjmp .L493
-	ldi r17,lo8(2)
-	ldi r30,lo8(1)
-	std Y+2,r30
-.L494:
-	ldd r4,Y+2
-	mov r30,r4
-	ldi r31,0
-	movw r20,r30
-	lsl r20
-	rol r21
-	lsl r20
-	rol r21
-	movw r26,r20
-	subi r26,lo8(-(sprites))
-	sbci r27,hi8(-(sprites))
-	ld r16,X
-	adiw r26,1
-	ld r5,X
-	sbiw r26,1
-	std Y+1,r5
-	adiw r26,2
-	ld r22,X+
-	ld r23,X
-	sbiw r26,2+1
-	tst r4
-	brne .+2
-	rjmp .L495
-	movw r24,r30
-	sbiw r24,1
-	lsl r24
-	rol r25
-	lsl r24
-	rol r25
-	movw r30,r24
-	subi r30,lo8(-(sprites))
-	sbci r31,hi8(-(sprites))
-	ldd r19,Z+1
-	cp r5,r19
-	brsh .L496
-	mov r19,r4
-	rjmp .L497
-.L645:
-	mov r30,r19
-	ldi r31,0
-	movw r24,r30
-	sbiw r24,1
-	lsl r24
-	rol r25
-	lsl r24
-	rol r25
-	movw r26,r24
-	subi r26,lo8(-(sprites))
-	sbci r27,hi8(-(sprites))
-	adiw r26,1
-	ld r20,X
-	ldd r21,Y+1
-	cp r21,r20
-	brsh .L644
-	movw r20,r30
-	lsl r20
-	rol r21
-	lsl r20
-	rol r21
-.L497:
-	movw r30,r20
-	subi r30,lo8(-(sprites))
-	sbci r31,hi8(-(sprites))
-	movw r26,r24
-	subi r26,lo8(-(sprites))
-	sbci r27,hi8(-(sprites))
-	ld r24,X+
-	ld r25,X+
-	ld __tmp_reg__,X+
-	ld r27,X
-	mov r26,__tmp_reg__
-	st Z,r24
-	std Z+1,r25
-	std Z+2,r26
-	std Z+3,r27
-	subi r19,lo8(-(-1))
-	brne .L645
-	ldi r20,0
-	ldi r21,0
-.L496:
-	movw r30,r20
-	subi r30,lo8(-(sprites))
-	sbci r31,hi8(-(sprites))
-	st Z,r16
-	ldd r24,Y+1
-	std Z+1,r24
-	std Z+3,r23
-	std Z+2,r22
-	cp r17,r18
-	brsh .L493
-.L498:
-	subi r17,lo8(-(1))
-	ldd r31,Y+2
-	subi r31,lo8(-(1))
-	std Y+2,r31
-	rjmp .L494
-.L644:
-	movw r20,r30
-	lsl r20
-	rol r21
-	lsl r20
-	rol r21
-	rjmp .L496
 .L493:
 	lds r20,back_buffer
 	ldi r21,0
@@ -3490,150 +3622,12 @@ compose:
 	brne .+2
 	rjmp .L647
 .L506:
-	sts row_count,__zero_reg__
-	cp r14,r17
-	brlo .+2
-	rjmp .L508
-	mov r22,r14
-	mov r12,__zero_reg__
-	ldi r16,0
-	ldi r24,0
-.L514:
-	cpi r24,lo8(8)
-	brne .+2
-	rjmp .L648
-	ldi r16,lo8(1)
-	add r16,r24
-	tst r24
-	brne .+2
-	rjmp .L568
-	mov r30,r22
-	ldi r31,0
-	lsl r30
-	rol r31
-	lsl r30
-	rol r31
-	subi r30,lo8(-(sprites))
-	sbci r31,hi8(-(sprites))
-	ldd r18,Z+2
-	ldd r19,Z+3
-	mov r26,r24
-	ldi r27,0
-	movw r30,r26
-	sbiw r30,1
-	mov r23,r16
-	clr r12
-	inc r12
-.L511:
-	subi r30,lo8(-(row_sprites))
-	sbci r31,hi8(-(row_sprites))
-	ld r25,Z
-	mov r30,r25
-	ldi r31,0
-	lsl r30
-	rol r31
-	lsl r30
-	rol r31
-	subi r30,lo8(-(sprites))
-	sbci r31,hi8(-(sprites))
-	ldd r20,Z+2
-	ldd r21,Z+3
-	subi r26,lo8(-(row_sprites))
-	sbci r27,hi8(-(row_sprites))
-	cp r18,r20
-	cpc r19,r21
-	brlo .L513
-	rjmp .L512
-.L649:
-	mov r26,r24
-	ldi r27,0
-	subi r26,lo8(-(row_sprites))
-	sbci r27,hi8(-(row_sprites))
-	movw r30,r26
-	sbiw r30,1
-	ld r25,Z
-	mov r30,r25
-	ldi r31,0
-	lsl r30
-	rol r31
-	lsl r30
-	rol r31
-	subi r30,lo8(-(sprites))
-	sbci r31,hi8(-(sprites))
-	ldd r20,Z+2
-	ldd r21,Z+3
-	cp r18,r20
-	cpc r19,r21
-	brsh .L512
-.L513:
-	st X,r25
-	subi r24,lo8(-(-1))
-	brne .L649
-	ldi r26,lo8(row_sprites)
-	ldi r27,hi8(row_sprites)
-.L512:
-	st X,r22
-.L510:
-	subi r22,lo8(-(1))
-	mov r24,r23
-	cpse r22,r17
-	rjmp .L514
-	cpse r12,__zero_reg__
-	rjmp .L650
-.L515:
-	tst r23
-	brne .+2
-	rjmp .L516
-	ldi r26,lo8(row_sprites)
-	ldi r27,hi8(row_sprites)
-	subi r23,lo8(-(-1))
-	mov r24,r23
-	ldi r25,0
-	subi r24,lo8(-(row_sprites+1))
-	sbci r25,hi8(-(row_sprites+1))
-	mov r10,__zero_reg__
-	mov r11,__zero_reg__
-.L518:
-	ld r30,X+
-	ldi r31,0
-	lsl r30
-	rol r31
-	lsl r30
-	rol r31
-	subi r30,lo8(-(sprites))
-	sbci r31,hi8(-(sprites))
-	ld r20,Z
-	mov r30,r20
-	lsr r30
-	lsr r30
-	lsr r30
-	ldi r31,0
-	lsl r30
-	rol r31
-	subi r30,lo8(-(sprite_bits))
-	sbci r31,hi8(-(sprite_bits))
-/* #APP */
- ;  527 "/home/datastream/dev/uzebox-master/demos/Operation Wolf/src/main.c" 1
-	lpm r18, Z+
-	lpm r19, Z
-	
- ;  0 "" 2
-/* #NOAPP */
-	andi r20,lo8(7)
-	cpi r20,lo8(5)
-	brlo .L517
-	movw r20,r18
-	lsl r20
-	rol r21
-	or r18,r20
-	or r19,r21
-.L517:
-	or r10,r18
-	or r11,r19
-	cp r24,r26
-	cpc r25,r27
-	brne .L518
+	mov r24,r14
+	mov r22,r17
+	call select_row
+	movw r10,r24
 	mov r12,r17
+	rjmp .L507
 .L507:
 	lds r25,fx_radius
 	tst r25
@@ -3880,38 +3874,6 @@ compose:
 	lds r18,sprite_count
 	mov r19,r14
 	rjmp .L499
-.L648:
-	mov r30,r22
-	ldi r31,0
-	lsl r30
-	rol r31
-	lsl r30
-	rol r31
-	subi r30,lo8(-(sprites))
-	sbci r31,hi8(-(sprites))
-	ldd r18,Z+2
-	ldd r19,Z+3
-	lds r30,row_sprites+7
-	ldi r31,0
-	lsl r30
-	rol r31
-	lsl r30
-	rol r31
-	subi r30,lo8(-(sprites))
-	sbci r31,hi8(-(sprites))
-	ldd r24,Z+2
-	ldd r25,Z+3
-	ldi r23,lo8(8)
-	cp r18,r24
-	cpc r19,r25
-	brlo .+2
-	rjmp .L510
-	ldi r30,lo8(6)
-	ldi r31,0
-	ldi r26,lo8(7)
-	ldi r27,0
-	ldi r24,lo8(7)
-	rjmp .L511
 .L572:
 	std Y+1,r10
 	std Y+2,r11
@@ -3949,14 +3911,6 @@ compose:
 	ldi r24,lo8(-1)
 	ldi r25,lo8(-1)
 	rjmp .L524
-.L568:
-	clr r12
-	inc r12
-	ldi r16,lo8(1)
-	ldi r23,lo8(1)
-	ldi r26,lo8(row_sprites)
-	ldi r27,hi8(row_sprites)
-	rjmp .L512
 .L647:
 	cpse r17,r12
 	rjmp .L506
@@ -4009,13 +3963,6 @@ compose:
 .L473:
 	lds r24,wolf_game+258
 	rjmp .L474
-.L495:
-	sts sprites,r16
-	ldd r27,Y+1
-	sts sprites+1,r27
-	sts sprites+2+1,r23
-	sts sprites+2,r22
-	rjmp .L498
 .L558:
 	ldi r25,lo8(36)
 	rjmp .L478
@@ -4157,9 +4104,6 @@ compose:
 	mov r10,__zero_reg__
 	mov r11,__zero_reg__
 	rjmp .L555
-.L650:
-	sts row_count,r16
-	rjmp .L515
 .L643:
 	sts sprite_count,r19
 	rjmp .L492
@@ -4292,6 +4236,10 @@ main:
 	movw r28,r24
 	ldi r17,lo8(1)
 .L671:
+	lds r24,net_buttons
+	andi r24,127
+	sts net_buttons,r24
+	call commit_pending
 	call sample_step
 	call net_poll
 	lds r24,schedule_reset
@@ -4301,6 +4249,9 @@ main:
 	movw r28,r24
 	sts schedule_reset,__zero_reg__
 .L662:
+	lds r24,net_buttons
+	ori r24,128
+	sts net_buttons,r24
 	call compose
 .L663:
 	call clock_fields

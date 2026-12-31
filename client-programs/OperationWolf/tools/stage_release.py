@@ -16,13 +16,13 @@ def main():
  assert b'UZROMID1'+meta['room_rom_id'].encode()+struct.pack('<I',meta['build']) in program
  suite=json.loads((ROOT/'build/release-checks'/str(meta['build'])/'checks.json').read_text())
  assert suite['status']=='passed' and suite['uze_sha256']==digest
- assert len(suite['checks'])>=47 and all(c['status']=='passed'for c in suite['checks'])
+ assert len(suite['checks'])>=48 and all(c['status']=='passed'for c in suite['checks'])
  source_rebuild=json.loads((ROOT/'build/presentation/source-rebuild.json').read_text())
  assert source_rebuild['status']=='passed' and source_rebuild['uze_sha256']==source_rebuild['source_uze_sha256']==digest
  assert source_rebuild['clean_assets_regenerated']
  assert not (args.source_tree/'assets/Operation Wolf (U) [!].sms').exists()
  reports={'release-suite.json':suite,'source-rebuild.json':source_rebuild}
- names=['controller-timing-checks','mode-menu-checks','retry-graphics-checks','spi-timing-checks','vertical-uart-checks','network-lifecycle-checks','storage-checks','checks','hybrid-video-checks','raster-checks','cursor-checks','assembly-input-checks',
+ names=['network-mouse-checks','controller-timing-checks','mode-menu-checks','retry-graphics-checks','spi-timing-checks','vertical-uart-checks','network-lifecycle-checks','storage-checks','checks','hybrid-video-checks','raster-checks','cursor-checks','assembly-input-checks',
         'campaign-sprite-checks','campaign-avr-checks','campaign-clear-avr-checks','network-checks','endurance-checks','mouse-performance','audio-checks','audio-timing-checks','audio-synthesis-checks','audio-combat-checks','transition-audio-checks','death-debug-checks','warning-reference-checks','presentation-checks','pause-continue-checks','controls-checks','options-checks','attract-checks','ambush-checks','ambush-performance']
  for name in names:
   report=json.loads((OUT/(name+'.json')).read_text())
@@ -45,6 +45,40 @@ def main():
  assert all(w['active_combat_fields']==1800 for w in reports['endurance-checks.json']['windows'])
  assert {w['physical_mouse_ports'] for w in reports['mouse-performance.json']['windows']}=={1,2,3}
  assert len(reports['campaign-sprite-checks.json']['cases'])==35
+ sort=reports['campaign-sprite-checks.json']['native_sort']
+ assert sort['status']=='passed' and sort['uze_sha256']==digest and sort['cases']>=780 and sort['extra_sram_bytes']==0
+ combined=reports['network-mouse-checks.json']
+ assert len(combined['cases'])==3
+ expected=[((1,2),(0,1)),((2,1),(1,0)),((3,3),(0,1))]
+ for case,(masks,owners) in zip(combined['cases'],expected):
+  assert case['status']=='passed' and case['uze_sha256']==digest
+  workload=case['physical_mouse_workload'];assert workload['fields_per_console']>=600
+  running=workload['free_running_all_mouse_check'];assert running['no_per_field_debugger_stops']
+  assert running['synchronized_peer_boundaries']
+  assert len(running['windows'])==2
+  assert running['resume_clock_settle_fields_minimum']>=60
+  assert len(running['resume_clock_settle_deltas'])==2
+  assert all(d['wolf_fields']>=60 and d['wolf_late_draws']==0 for d in running['resume_clock_settle_deltas'])
+  for r in running['windows']:
+   d=r['deltas'];assert d['wolf_fields']>=300 and d['wolf_late_draws']==0
+   assert d['wolf_net_frame']>=d['wolf_fields']*19//20
+   assert abs(d['wolf_audio_frames']-d['wolf_fields'])<=1
+   assert abs(2*d['wolf_presented']-d['wolf_fields'])<=2
+  assert not workload['simulation_memory_writes_during_measurement']
+  assert workload['initial_resource_refill_fixture'] and workload['post_workload_matching_game_states']>=52
+  assert len(workload['windows'])==2
+  for i,w in enumerate(workload['windows']):
+   assert w['mouse_ports']==masks[i]and w['local_port']==owners[i]
+   assert w['active_combat_fields']==w['deltas']['wolf_fields']>=600
+   assert set(w['interval_histogram_fields'])=={'2'}and w['deltas']['wolf_late_draws']==0
+   assert w['visible_pictures']>=w['deltas']['wolf_fields']//2-1
+   assert w['deltas']['wolf_audio_frames']==w['deltas']['wolf_fields']
+   assert w['deltas']['wolf_net_frame']>=w['deltas']['wolf_fields']*19//20
+   assert not(w['audio_underruns']or w['raster_misses']or w['lost_input_fields']or w['uart_faults']or w['SD_reads'])
+ continuous=combined['cases'][2]['physical_mouse_workload']['free_running_all_mouse_check']
+ assert continuous['no_per_field_debugger_stops']and len(continuous['windows'])==2
+ assert all(w['deltas']['wolf_fields']>=300 and w['deltas']['wolf_late_draws']==0 for w in continuous['windows'])
+
  ambush=reports['ambush-checks.json']
  assert len(ambush['source_cases'])==2 and all(c['original_quota_clear']and c['return_to_same_mission']for c in ambush['source_cases'])
  assert len(ambush['avr_cases'])==4 and all(c['input_samples']>=400 and c['normal_atlas_restored']for c in ambush['avr_cases'])
@@ -133,6 +167,9 @@ def main():
  summary={'status':'passed','official_rom':meta,'uze_sha256':digest,'uze_bytes':len(uze),
   'constant_30_measured':True,'simulation_hz':30,'aim_and_cursor_hz':60,'source_build_byte_identical':True,
   'normal_combat_windows':12,'endurance_windows':12,'physical_mouse_windows':3,
+  'combined_mouse_uzenet_cases':3,'combined_mouse_uzenet_fields_per_console':600,
+  'combined_mouse_uzenet_exact_two_field_pictures':True,
+  'free_running_all_mouse_uzenet_fields_minimum':300,
   'avr_original_quota_clears':12,'full_clear_resource_and_absolute_input_fixtures':True,
   'ambush_combat_windows':5,'ambush_variants':2,'confirmed_online_ambushes':True,
   'endurance_refills_are_test_fixtures':True,'hardware_tested':False,
@@ -170,6 +207,7 @@ def main():
 <p><a href="OPWOLF.UZE" download>Download OPWOLF.UZE</a> &middot; <a href="README.txt">Controls and release notes</a> &middot; <a href="source.tar.gz">Source and verification</a></p>
 <p>Copy only <code>OPWOLF.UZE</code> to the SD card root and keep its filename. All runtime assets are embedded. The 128 KiB SPI RAM expansion is required.</p>
 <p>30 fps is verified across the included AVR combat, endurance, ambush and mouse tests, with 60 Hz aiming, cursors and NES-derived audio through Contra&rsquo;s mixer. Select LOCAL 1P, LOCAL 2P or UZENET on the clean title, then set cursor speed for your local player(s). A/right mouse or Select adjusts; Start/fire confirms. Uzenet connects after local setup. LOCAL 1P stays single-player. Both players begin each mission at full life. Retry reloads normal sprite graphics while preserving original logical state. Controller settling uses required overlay clearing during latch-high; either port supports a joypad or mouse, including two mice. Physical Hyperkin and SPI receive/CS timing remain unqualified.</p>
+<p>v0.9.4 fixes uneven pictures during mouse/Uzenet play. All 48 release checks pass, including exact two-field pictures with mice in either or both ports during online play. Both online peers must update.</p>
 <p>Includes six missions, both surprise attacks, original continue limits, score/statistics, rescue endings, replay difficulty and online cancellation/rejoin. Online game-over closes the Room before returning to the local chooser. X refills life or bypasses presentation; Y advances stages for testing. All twelve original-quota AVR clears use explicit resource and absolute-aim fixtures; solo commits also match executed SMS instructions. These are assisted checks, not an unassisted playthrough.</p>
 <img src="presentation.png" alt="Original SMS intro, briefing, stage-clear portrait and ending running on the native port">
 <img src="gameplay.png" alt="Operation Wolf co-op gameplay with resource icons">

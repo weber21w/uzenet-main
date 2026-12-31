@@ -8,8 +8,22 @@ def main():
 local root=ROOT
 local out=assert(io.open(root..'/apu.csv','w'));out:write('frame,address,value,pc,sp,caller\n')
 local frame=0
-local cues=assert(io.open(root..'/cues.csv','w'));cues:write('frame,cue\n')
-memory.registerexec(0xda46,function()cues:write(frame..','..memory.getregister('a')..'\n')end)
+local cues=assert(io.open(root..'/cues.csv','w'));cues:write('frame,cue,caller,health\n')
+-- Fixed-bank $D2DC tests health and $94; >=24 damage takes $94 & $0f.
+-- Log the executed warning caller, separately from its later NMI publication.
+local checks=assert(io.open(root..'/warning-checks.csv','w'));checks:write('frame,counter,health\n')
+local requests=assert(io.open(root..'/warning-requests.csv','w'));requests:write('frame,counter,health\n')
+local function warning_state(f)
+ f:write(string.format('%d,%d,%d\n',frame,memory.readbyte(0x94),memory.readbyte(0x31)))
+end
+memory.registerexec(0xd2dc,function()warning_state(checks)end)
+memory.registerexec(0xd2f0,function()warning_state(requests)end)
+
+memory.registerexec(0xda46,function()
+ local sp=memory.getregister('s')
+ local caller=memory.readbyte(0x100+(sp+1)%256)+256*memory.readbyte(0x100+(sp+2)%256)
+ cues:write(string.format('%d,%d,%d,%d\n',frame,memory.getregister('a'),caller,memory.readbyte(0x31)))
+end)
 memory.registerwrite(0x4000,0x18,function(a,n,v)
  if a<=0x4013 or a==0x4015 or a==0x4017 then
   local sp=memory.getregister('s');local pc=memory.getregister('pc')
@@ -29,7 +43,7 @@ for i=0,2399 do
   gui.savescreenshotas(root..'/screen-'..i..'.png')
  end
 end
-out:close();cues:close();local f=assert(io.open(root..'/done','w'));f:write('done');f:close();emu.pause()
+out:close();cues:close();checks:close();requests:close();local f=assert(io.open(root..'/done','w'));f:write('done');f:close();emu.pause()
 '''.replace('ROOT',json.dumps(str(OUT)))
  (OUT/'probe.lua').write_text(script);(OUT/'done').unlink(missing_ok=True)
  shim=Path('/tmp/opwolf-fceux-compat.so');subprocess.run(['cc','-shared','-fPIC','-O2',str(ROOT/'tools/fceux_path_compat.c'),'-o',str(shim)],check=True)
