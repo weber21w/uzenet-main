@@ -12,9 +12,9 @@ done
 cc -std=c99 -O2 -Wall -Wextra -Werror -Itests/stub -I. \
  mt_netplay.c tests/test_netplay.c -o default/tests/test_netplay
 default/tests/test_netplay
-cc -std=c99 -O2 -Wall -Wextra -Werror -Itests/stub -I. -I"$FIRMWARE/client" -I"$FIRMWARE/include" \
+cc -std=c99 -O2 -Wall -Wextra -Werror -DUN_MINIMAL_STREAM_EXTENSIONS=1 -Itests/stub -I. -I"$FIRMWARE/client" -I"$FIRMWARE/include" \
  mt_netplay.c "$FIRMWARE/client/un_minimal.c" "$FIRMWARE"/src/*.c \
  "$FIRMWARE/tests/relay_crypto.c" tests/test_network_endpoint.c -lcrypto -o default/tests/test_endpoint
 default/tests/test_endpoint
 
-default/tests/test_endpoint missing-names
+for names in missing-names no-name-0 no-name-1; do default/tests/test_endpoint "$names"; done

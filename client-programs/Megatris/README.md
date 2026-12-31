@@ -26,8 +26,8 @@ shown above the wells. Both screens keep the same board order. Account names
 appear beneath the wells (up to 12 characters, uppercase using the existing
 font). Names are drawn directly from the UART reply into row 27 after the
 playfield loads; no name buffer or additional static SRAM is allocated. The
-matchmaking-ready byte is reused as the name lookup seat. Each optional lookup
-times out after one second, so unavailable names do not block a match. CONTINUE
+matchmaking-ready byte is reused as the name lookup seat. The two optional
+lookups share one second, so unavailable names do not block a match. CONTINUE
 loads and fetches names again for the next opponent. Online rounds
 start at level 20, with ghost enabled, DAS 8 and APR 4 for both players. These
 rules are fixed so local options cannot create different simulations; local
