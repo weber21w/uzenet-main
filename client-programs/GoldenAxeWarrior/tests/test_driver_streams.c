@@ -27,7 +27,7 @@ int main(int argc,char **argv) {
                 return 1;
             }
             for(i=0;i<3;++i) if(p.attenuation[i]<15) {
-                assert(sms_step[i]==(482494UL+p.period[i]/2)/p.period[i]);
+                assert(sms_step[i]==(465920UL+p.period[i]/2)/p.period[i]);
                 assert(sms_amp[i]>0);
             }
             assert(sms_white==((p.noise&4)!=0));

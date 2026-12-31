@@ -71,9 +71,12 @@ static inline u8 SpiRamAdpcmWaitQuiescentBoundary(void){
 		 * whose index 0 is phase 7. Therefore epoch low bits 4 and 0 mean
 		 * phases 3 and 7 have just completed.  The old 3/7 test actually
 		 * returned after phases 2/6; phase 2 may have an SFX SPI transaction
-		 * open. */
-		if(((epoch & SPIRAM_ADPCM_PHASE_MASK) == 4U) ||
-		   ((epoch & SPIRAM_ADPCM_PHASE_MASK) == 0U))
+		 * open. The mixer also runs on VSYNC half-lines; accept only a
+		 * full-length line so the caller's critical section cannot delay
+		 * an equalizing or serration pulse. */
+		if((((epoch & SPIRAM_ADPCM_PHASE_MASK) == 4U) ||
+		    ((epoch & SPIRAM_ADPCM_PHASE_MASK) == 0U)) &&
+		   OCR1A == HDRIVE_CL)
 			return epoch;
 	}
 }

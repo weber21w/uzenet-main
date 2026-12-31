@@ -68,17 +68,12 @@ update_sound:
  rjmp .Lnormal
  WAIT_NOPS 54
  sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
-.Lvertical_uart:
- /* Service every full scanline through pre/equalization/post sync too.
-  * A 115200-baud reply can overrun the two-byte hardware FIFO if reception
-  * stops for the whole vertical interval. Save r18 as on the normal path;
-  * run after the fixed sync edge so its phase is unchanged. */
- push r18
- rjmp .Lpublish_uart
 .Lnormal:
- sbrs ZL,1
- rjmp .Lvertical_uart
+ /* Pre/equalization/post sync lines synthesize a sample and service the UART
+  * too, after their own fixed sync edge. Otherwise the voices freeze for nine
+  * lines each field, and a 115200-baud reply can overrun the two-byte FIFO. */
  push r18
+ mov r18,ZL
  /* Measured with the cartridge's actual kernel and SPI scanout: one cycle
   * of padding gives the physical 136-cycle edge and 208-cycle call. */
  WAIT_NOPS 1
@@ -212,8 +207,9 @@ update_sound:
 
 
  sts ApuLastSample,ZL
+ /* EQ already raised its edge; serration stays low until compare B. */
+ sbrc r18,1
  sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
-.Lpublish_uart:
  rcall .Luart
  pop r18
  ret

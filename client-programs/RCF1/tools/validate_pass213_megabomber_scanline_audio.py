@@ -42,8 +42,8 @@ need('wait_foreground_spi_slot' in main and 'spiram_adpcm_spi_transaction_open' 
      'blank-time foreground map reads handshake with audio SPI')
 need('M18AudioStartLoop();' in main and 'M18AudioTriggerSfx(M18_SFX_SKID_SHORT)' in main,
      'looping music and skid SFX runtime are enabled')
-need(re.search(r'#define M18_AUDIO_SAMPLE_RATE\s+15180U',ah) is not None,
-     'audio assets retain MegaBomber 15180 Hz rate')
+need(re.search(r'#define M18_AUDIO_SAMPLE_RATE\s+15720U',ah) is not None,
+     'audio assets retain MegaBomber 15720 Hz rate')
 need(ad[:8]==b'M18AD4L2' and ad[-8:]==b'M18AD4!2','scanline audio package magic/tail match runtime')
 need(len(ad)%512==0,'audio package remains sector aligned')
 need('RCPROAM_VM_RAM_TILES 36' in h or '#define RCPROAM_VM_RAM_TILES 36' in h,

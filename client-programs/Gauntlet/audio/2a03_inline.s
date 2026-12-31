@@ -258,14 +258,14 @@ update_sound:
 		rjmp 1f
 		APU_WAIT_CYCLES APU_PREEQ_SYNC_WAIT
 		sbi  _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN
-		ret
 
 	1:
-		/* Normal HSYNC path.  If this is not an HSYNC call, do not burn the
-		 * visible-line budget.
+		/* Every call synthesizes the next sample, so the voices keep running
+		 * through vertical sync instead of holding one level for nine lines.
+		 * T is set only on normal HSYNC, whose rising edge is raised below;
+		 * EQ has already raised its edge and serration must stay low.
 		 */
-		sbrs ZL, 1
-		rjmp 3f
+		bst  ZL, 1
 		PCM_DECODE
 		APU_WAIT_CYCLES (APU_HSYNC_FRONT_WAIT-45)
 
@@ -347,6 +347,7 @@ apu_mix_channels:
 	 * With the default 46-cycle front wait this SBI begins exactly 127 cycles
 	 * after update_sound entry.
 	 */
+	brtc .+2
 	sbi  _SFR_IO_ADDR(SYNC_PORT), SYNC_PIN
 
 #if APU_MIX_NOISE
@@ -478,9 +479,6 @@ apu_sample_done:
 	 * edge assertion remains true; do not move the SBI.
 	 */
 	APU_WAIT_CYCLES APU_HSYNC_MIX_WAIT
-	ret
-
-3:
 	ret
 
 /* Active Mode 14 lines overlap the SPI address with the mixer's existing

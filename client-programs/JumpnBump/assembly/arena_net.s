@@ -143,34 +143,16 @@ JnbNetRead:
 .global	JnbNetFree
 	.type	JnbNetFree, @function
 JnbNetFree:
-	push r28
 /* prologue: function */
 /* frame size = 0 */
-/* stack size = 1 */
-.L__stack_usage = 1
-	in r24,0x2b
-	cpse r24,__zero_reg__
-	rjmp .L6
+/* stack size = 0 */
+.L__stack_usage = 0
 	call UartUnreadCount
-	mov r28,r24
-	cpse r24,__zero_reg__
-	rjmp .L8
-	ldi r22,0
-	ldi r24,lo8(6)
-	call JnbAudioCoproc
-.L5:
-	mov r24,r28
+	ldi r25,lo8(63)
+	sub r25,r24
+	mov r24,r25
 /* epilogue start */
-	pop r28
 	ret
-.L6:
-	call UartUnreadCount
-	ldi r28,lo8(63)
-	sub r28,r24
-	rjmp .L5
-.L8:
-	ldi r28,0
-	rjmp .L5
 	.size	JnbNetFree, .-JnbNetFree
 	.section	.text.JnbNetSetBaud,"ax",@progbits
 .global	JnbNetSetBaud
@@ -194,26 +176,24 @@ JnbNetSetBaud:
 	ldi r24,lo8(1)
 	cpse r28,__zero_reg__
 	ldi r24,0
-.L10:
+.L7:
 	sts 197,r24
 	ldi r24,lo8(116)
 	cpse r28,__zero_reg__
 	mov r24,r28
-.L11:
+.L8:
 	sts 196,r24
 	ldi r24,lo8(6)
 	sts 194,r24
-	ldi r24,lo8(1)
-	cpi r28,lo8(1)
-	brne .L12
-	ldi r24,0
-.L12:
-	out 0x2b,r24
+	out 0x2b,__zero_reg__
+	ldi r25,lo8(-128)
+	sts jnb_tx_busy,r25
+	sts 184,r24
 	tst r28
-	breq .L9
+	breq .L6
 	ldi r24,lo8(24)
 	sts 193,r24
-.L9:
+.L6:
 /* epilogue start */
 	pop r28
 	ret
@@ -266,12 +246,12 @@ jnbZeroStats:
 	.size	jnbBaud, 13
 jnbBaud:
 	.byte	9
-	.byte	76
-	.byte	79
-	.byte	27
+	.byte	55
+	.byte	-115
+	.byte	4
 	.byte	0
-	.byte	12
-	.byte	27
+	.byte	30
+	.byte	39
 	.byte	9
 	.byte	0
 	.byte	-62
@@ -285,8 +265,7 @@ flow_free:
 /* frame size = 0 */
 /* stack size = 0 */
 .L__stack_usage = 0
-	rcall JnbNetFree
-	mov r22,r24
+	ldi r22,lo8(63)
 	ldi r24,lo8(rcproam_vm_ram_tiles)
 	ldi r25,hi8(rcproam_vm_ram_tiles)
 	call um_flow
@@ -337,35 +316,52 @@ leave_loaded:
 	sts rcproam_vm_ram_tiles+131,__zero_reg__
 	lds r24,rcproam_vm_ram_tiles+128
 	cpi r24,lo8(4)
-	brne .L26
+	brne .L22
 	lds r24,jnb_un_error
 	cpi r24,lo8(1)
-	brne .L27
-.L26:
+	brne .L23
+.L22:
 	ldi r24,lo8(7)
 	sts rcproam_vm_ram_tiles+34,r24
-.L27:
+.L23:
 	rcall net_save
 	call JnbUzeNet_Leave
 	lds r24,um_session_reusable
 	cpse r24,__zero_reg__
-	rjmp .L28
+	rjmp .L24
 	sts fast_ubrr,__zero_reg__
-.L28:
+.L24:
 	lds r22,fast_ubrr
 	cpse r24,__zero_reg__
-	rjmp .L30
+	rjmp .L26
 	ldi r24,lo8(5)
-.L29:
+.L25:
 	call JnbAudioCoproc
 	sts jnb_un_active,__zero_reg__
 	sts run,__zero_reg__
 /* epilogue start */
 	ret
-.L30:
+.L26:
 	ldi r24,lo8(4)
-	rjmp .L29
+	rjmp .L25
 	.size	leave_loaded, .-leave_loaded
+	.section	.text.JnbUzeNet_Quit,"ax",@progbits
+.global	JnbUzeNet_Quit
+	.type	JnbUzeNet_Quit, @function
+JnbUzeNet_Quit:
+/* prologue: function */
+/* frame size = 0 */
+/* stack size = 0 */
+.L__stack_usage = 0
+	lds r24,jnb_un_active
+	tst r24
+	breq .L27
+	rcall net_load
+	rcall leave_loaded
+.L27:
+/* epilogue start */
+	ret
+	.size	JnbUzeNet_Quit, .-JnbUzeNet_Quit
 	.section	.text.start_entry,"ax",@progbits
 	.type	start_entry, @function
 start_entry:
@@ -452,15 +448,15 @@ JnbUzeNet_Init:
 .L__stack_usage = 1
 	lds r28,um_session_reusable
 	tst r28
-	breq .L39
+	breq .L40
 	lds r28,fast_ubrr
 	sts um_session_reusable,__zero_reg__
 	ldi r24,lo8(3)
 	cpse r28,__zero_reg__
-	rjmp .L36
-.L39:
+	rjmp .L37
+.L40:
 	ldi r24,lo8(2)
-.L36:
+.L37:
 	mov r22,r28
 	call JnbAudioCoproc
 	ldi r20,lo8(-121)
@@ -479,12 +475,12 @@ JnbUzeNet_Init:
 	rcall JnbNetTime
 	rcall start_entry
 	tst r28
-	breq .L37
+	breq .L38
 	ldi r24,lo8(6)
 	sts rcproam_vm_ram_tiles+34,r24
 	ldi r24,lo8(4)
 	sts rcproam_vm_ram_tiles+128,r24
-.L37:
+.L38:
 	ldi r20,lo8(12)
 	ldi r21,0
 	ldi r22,lo8(jnbZeroStats)
@@ -493,14 +489,14 @@ JnbUzeNet_Init:
 	ldi r25,hi8(rcproam_vm_ram_tiles+42)
 	call memcpy_P
 	ldi r28,0
-.L38:
+.L39:
 	ldi r22,lo8(rcproam_vm_ram_tiles+42)
 	ldi r23,hi8(rcproam_vm_ram_tiles+42)
 	mov r24,r28
 	rcall stats_write
 	subi r28,lo8(-(1))
 	cpi r28,lo8(4)
-	brne .L38
+	brne .L39
 	sts jnb_net_tx_frames+1,__zero_reg__
 	sts jnb_net_tx_frames,__zero_reg__
 	ldi r20,lo8(8)
@@ -532,14 +528,14 @@ request:
 	ldi r25,hi8(rcproam_vm_ram_tiles)
 	call um_request
 	tst r24
-	breq .L45
+	breq .L46
 	sts rcproam_vm_ram_tiles+121,r28
 	rcall JnbNetTime
 	sts rcproam_vm_ram_tiles+32+1,r25
 	sts rcproam_vm_ram_tiles+32,r24
 	sts rcproam_vm_ram_tiles+112+1,r25
 	sts rcproam_vm_ram_tiles+112,r24
-.L45:
+.L46:
 /* epilogue start */
 	pop r28
 	ret
@@ -561,25 +557,25 @@ roster_p:
 	ldi r24,lo8(-1)
 	add r24,r22
 	cpi r24,lo8(15)
-	brsh .L51
+	brsh .L52
 	cpi r20,lo8(3)
-	brlo .L52
-.L51:
+	brlo .L53
+.L52:
 	ldi r24,lo8(2)
 	rcall fail_at
-.L50:
+.L51:
 /* epilogue start */
 	pop r29
 	pop r28
 	pop r17
 	pop r16
 	ret
-.L52:
+.L53:
 	ldd r24,Y+2
 	ldd r25,Y+3
 	cp r24,r18
 	cpc r25,r19
-	breq .L54
+	breq .L55
 	std Y+3,r19
 	std Y+2,r18
 	std Y+22,__zero_reg__
@@ -592,29 +588,29 @@ roster_p:
 	ldi r25,hi8(rcproam_vm_ram_tiles+104)
 	call memset
 	std Y+6,__zero_reg__
-.L54:
+.L55:
 	sts jnb_un_network_mask,r16
 	std Y+10,r17
 	cpi r17,lo8(2)
-	brne .L55
+	brne .L56
 	ldi r24,lo8(1)
 	std Y+12,r24
 	ldi r24,lo8(3)
-.L61:
+.L62:
 	sts jnb_un_stage,r24
-	rjmp .L50
-.L55:
+	rjmp .L51
+.L56:
 	cpi r17,lo8(1)
-	breq .L56
+	breq .L57
 	ldd r24,Y+12
 	tst r24
-	breq .L57
-.L56:
-	ldi r24,lo8(2)
-	rjmp .L61
+	breq .L58
 .L57:
+	ldi r24,lo8(2)
+	rjmp .L62
+.L58:
 	ldi r24,lo8(1)
-	rjmp .L61
+	rjmp .L62
 	.size	roster_p, .-roster_p
 	.section	.text.stream_frame_p,"ax",@progbits
 	.type	stream_frame_p, @function
@@ -634,66 +630,66 @@ stream_frame_p:
 	lds r18,rcproam_vm_ram_tiles+1
 	lds r19,rcproam_vm_ram_tiles+1+1
 	cpi r22,lo8(14)
-	brne .L63
+	brne .L64
 	lds r24,rcproam_vm_ram_tiles+3
 	cpi r24,lo8(-1)
-	brne .L63
+	brne .L64
 	lds r20,rcproam_vm_ram_tiles+6
 	lds r22,rcproam_vm_ram_tiles+4
 	movw r24,r28
 	rcall roster_p
 	lds r24,rcproam_vm_ram_tiles+5
 	std Y+11,r24
-.L62:
+.L63:
 /* epilogue start */
 	in r28,__SP_L__
 	in r29,__SP_H__
 	ldi r30, lo8(9)
 	jmp __epilogue_restores__ + ((18 - 9) * 2)
-.L63:
+.L64:
 	ldd r24,Y+6
 	tst r24
-	breq .L62
+	breq .L63
 	ldd r24,Y+2
 	ldd r25,Y+3
 	cp r24,r18
 	cpc r25,r19
-	brne .L62
+	brne .L63
 	cpi r17,lo8(17)
-	brne .L67
+	brne .L68
 	lds r24,rcproam_vm_ram_tiles+3
 	cpi r24,lo8(-2)
-	brne .L67
+	brne .L68
 	lds r24,rcproam_vm_ram_tiles+4
 	cpi r24,lo8(4)
-	brlo .L68
-.L71:
+	brlo .L69
+.L72:
 	ldi r24,lo8(2)
 	rcall fail_at
-	rjmp .L62
-.L68:
+	rjmp .L63
+.L69:
 	ldi r22,lo8(rcproam_vm_ram_tiles+5)
 	ldi r23,hi8(rcproam_vm_ram_tiles+5)
 	rcall stats_write
-	rjmp .L62
-.L67:
+	rjmp .L63
+.L68:
 	ldi r24,lo8(-3)
 	add r24,r17
 	cpi r24,lo8(2)
-	brlo .L69
+	brlo .L70
 	cpi r17,lo8(14)
-	breq .L79
+	breq .L80
 	cpi r17,lo8(25)
-	brne .L71
-.L79:
+	brne .L72
+.L80:
 	ldi r16,lo8(3)
 	clr r12
 	inc r12
 	mov r13,__zero_reg__
-	rjmp .L76
-.L69:
+	rjmp .L77
+.L70:
 	cpi r17,lo8(4)
-	brne .L79
+	brne .L80
 	std Y+6,__zero_reg__
 	rcall JnbNetTime
 	subi r24,-6
@@ -702,9 +698,9 @@ stream_frame_p:
 	std Y+4,r24
 	lds r24,rcproam_vm_ram_tiles+3
 	cpi r24,lo8(3)
-	breq .L62
-	rjmp .L71
-.L77:
+	breq .L63
+	rjmp .L72
+.L78:
 	mov r24,r16
 	ldi r25,0
 	movw r18,r24
@@ -715,7 +711,7 @@ stream_frame_p:
 	ld r11,Z
 	ldi r31,lo8(3)
 	cp r31,r11
-	brlo .L71
+	brlo .L72
 	mov r24,r11
 	lsl r24
 	lsl r24
@@ -726,7 +722,7 @@ stream_frame_p:
 	sbci r25,hi8(-(rcproam_vm_ram_tiles+72))
 	call JnbStreamUnpack
 	tst r24
-	breq .L71
+	breq .L72
 	ldd r24,Y+2
 	sts rcproam_vm_ram_tiles+68,r24
 	ldd r24,Y+3
@@ -758,10 +754,10 @@ stream_frame_p:
 	ldi r25,lo8(-2)
 	add r25,r24
 	cpi r25,lo8(2)
-	brsh .L74
+	brsh .L75
 	ldi r24,lo8(2)
 	rcall fail_at
-.L75:
+.L76:
 	movw r30,r14
 	lsl r30
 	rol r31
@@ -773,17 +769,17 @@ stream_frame_p:
 	std Z+1,r25
 	st Z,r24
 	subi r16,lo8(-(11))
-.L76:
+.L77:
 	cp r16,r17
 	brsh .+2
-	rjmp .L77
-	rjmp .L62
-.L74:
+	rjmp .L78
+	rjmp .L63
+.L75:
 	cpi r24,lo8(1)
-	brne .L75
+	brne .L76
 	sts rcproam_vm_ram_tiles+126,r24
 	sts rcproam_vm_ram_tiles+134,r24
-	rjmp .L75
+	rjmp .L76
 	.size	stream_frame_p, .-stream_frame_p
 	.section	.text.accept_p,"ax",@progbits
 	.type	accept_p, @function
@@ -801,14 +797,14 @@ accept_p:
 	mov r18,r25
 	andi r18,lo8(-3)
 	cpi r18,lo8(1)
-	brne .L84
-	cpi r24,lo8(-119)
 	brne .L85
+	cpi r24,lo8(-119)
+	brne .L86
 	cpi r22,lo8(6)
-	brne .L83
+	brne .L84
 	lds r24,rcproam_vm_ram_tiles+5
-	cpi r24,lo8(13)
-	brsh .L83
+	cpi r24,lo8(31)
+	brsh .L84
 	ldi r22,0
 	ldi r24,lo8(rcproam_vm_ram_tiles)
 	ldi r25,hi8(rcproam_vm_ram_tiles)
@@ -818,9 +814,9 @@ accept_p:
 	call WaitVsync
 	ldd r24,Y+16
 	cpi r24,lo8(1)
-	breq .L89
-	ldi r24,lo8(30)
-.L89:
+	brne .L116
+	ldi r24,lo8(11)
+.L90:
 	sts fast_ubrr,r24
 	rcall JnbNetSetBaud
 	ldi r24,lo8(4)
@@ -834,89 +830,92 @@ accept_p:
 	sbc r25,__zero_reg__
 	std Y+5,r25
 	std Y+4,r24
-.L83:
+.L84:
 /* epilogue start */
 	pop r29
 	pop r28
 	pop r17
 	ret
-.L85:
+.L116:
+	ldi r24,lo8(30)
+	rjmp .L90
+.L86:
 	cpi r24,lo8(127)
-	brne .L83
+	brne .L84
 	lds r24,rcproam_vm_ram_tiles+1
 	cpi r24,lo8(9)
-	brne .L90
+	brne .L91
 	cpi r25,lo8(1)
-	brne .L90
+	brne .L91
 	ldi r24,lo8(2)
 	std Y+16,r24
-	rjmp .L83
-.L90:
+	rjmp .L84
+.L91:
 	ldi r24,lo8(1)
-.L140:
+.L141:
 	rcall fail_at
-	rjmp .L83
-.L84:
+	rjmp .L84
+.L85:
 	cpi r24,lo8(-78)
-	brne .L91
+	brne .L92
 	movw r24,r28
 	rcall stream_frame_p
-	rjmp .L83
-.L91:
+	rjmp .L84
+.L92:
 	cpi r22,lo8(3)
-	brlo .L93
+	brlo .L94
 	cpi r24,lo8(-79)
-	breq .L138
-.L93:
+	breq .L139
+.L94:
 	ldi r24,lo8(2)
-	rjmp .L140
-.L138:
+	rjmp .L141
+.L139:
 	ldd r24,Y+9
 	lds r25,rcproam_vm_ram_tiles+2
 	mov r18,r25
 	andi r18,lo8(48)
 	std Y+9,__zero_reg__
 	tst r18
-	breq .L96
+	breq .L97
 	std Y+17,__zero_reg__
 	cpi r24,lo8(43)
-	brne .L97
+	brne .L98
 	ldd r24,Y+19
 	cpi r24,lo8(1)
-	breq .L98
+	breq .L99
 	std Y+19,__zero_reg__
 	ldi r24,lo8(1)
 	std Y+18,r24
-	rjmp .L83
-.L97:
+	rjmp .L84
+.L98:
 	ldd r24,Y+18
 	cpse r24,__zero_reg__
-	rjmp .L98
+	rjmp .L99
 	ldi r24,lo8(1)
 	std Y+19,r24
-	rjmp .L83
-.L98:
+	rjmp .L84
+.L99:
 	ldi r24,lo8(3)
-	rjmp .L140
-.L96:
+	rjmp .L141
+.L97:
 	sbrs r25,7
-	rjmp .L83
+	rjmp .L84
 	cpi r24,lo8(43)
 	breq .+2
-	rjmp .L99
+	rjmp .L100
 	cpi r22,lo8(7)
-	brsh .L100
-.L103:
+	brsh .L101
+.L104:
 	ldd r24,Y+19
 	cpi r24,lo8(1)
 	breq .+2
-	rjmp .L139
+	rjmp .L140
 	ldi r24,lo8(3)
 	rcall fail_at
-.L109:
+.L110:
 	ldd r20,Y+17
 	tst r20
-	breq .L110
+	breq .L111
 	lds r17,rcproam_vm+2
 	ldi r24,lo8(1)
 	sts rcproam_vm+2,r24
@@ -927,19 +926,19 @@ accept_p:
 	ldi r25,0
 	call jnb_text_row_n
 	sts rcproam_vm+2,r17
-.L110:
+.L111:
 	std Y+17,__zero_reg__
-	rjmp .L83
-.L100:
+	rjmp .L84
+.L101:
 	lds r30,rcproam_vm_ram_tiles+6
 	ldd r24,Y+17
 	cpse r30,r24
-	rjmp .L103
+	rjmp .L104
 	lds r25,rcproam_vm_ram_tiles+5
 	cpi r25,lo8(29)
-	brlo .L104
+	brlo .L105
 	ldi r25,lo8(28)
-.L104:
+.L105:
 	ldi r18,lo8(-7)
 	add r18,r22
 	ldi r31,0
@@ -947,66 +946,66 @@ accept_p:
 	sbci r31,hi8(-(rcproam_vm_ram_tiles+68))
 	ldi r26,lo8(rcproam_vm_ram_tiles+7)
 	ldi r27,hi8(rcproam_vm_ram_tiles+7)
-.L105:
+.L106:
 	subi r18,1
-	brcs .L107
+	brcs .L108
 	ldd r24,Y+17
 	cp r24,r25
-	brsh .L103
+	brsh .L104
 	ld r24,X+
 	cpi r24,lo8(10)
-	breq .L116
+	breq .L117
 	ldi r19,lo8(-97)
 	add r19,r24
 	cpi r19,lo8(26)
-	brsh .L106
+	brsh .L107
 	subi r24,lo8(-(-32))
-.L106:
+.L107:
 	st Z+,r24
 	ldd r24,Y+17
 	subi r24,lo8(-(1))
 	std Y+17,r24
-	rjmp .L105
-.L116:
-	ldi r24,lo8(32)
 	rjmp .L106
-.L107:
+.L117:
+	ldi r24,lo8(32)
+	rjmp .L107
+.L108:
 	cpi r22,lo8(7)
 	brne .+2
-	rjmp .L103
+	rjmp .L104
 	ldd r24,Y+17
 	cp r24,r25
 	brsh .+2
-	rjmp .L83
-	rjmp .L103
-.L139:
+	rjmp .L84
+	rjmp .L104
+.L140:
 	std Y+19,__zero_reg__
-	rjmp .L109
-.L99:
+	rjmp .L110
+.L100:
 	ldi r25,lo8(-1)
 	add r25,r24
 	cpi r25,lo8(2)
-	brsh .L111
+	brsh .L112
 	cpi r22,lo8(10)
 	breq .+2
-	rjmp .L93
+	rjmp .L94
 	lds r24,rcproam_vm_ram_tiles+3
 	tst r24
 	brne .+2
-	rjmp .L93
+	rjmp .L94
 	ldi r25,lo8(-1)
 	add r25,r24
 	and r25,r24
 	breq .+2
-	rjmp .L93
+	rjmp .L94
 	lds r25,rcproam_vm_ram_tiles+4
 	and r25,r24
 	brne .+2
-	rjmp .L93
+	rjmp .L94
 	lds r25,rcproam_vm_ram_tiles+5
 	cpi r25,lo8(1)
 	breq .+2
-	rjmp .L93
+	rjmp .L94
 	sts jnb_un_local_mask,r24
 	lds r24,rcproam_vm_ram_tiles+6
 	sts jnb_un_seed,r24
@@ -1021,21 +1020,21 @@ accept_p:
 	lds r22,rcproam_vm_ram_tiles+4
 	movw r24,r28
 	rcall roster_p
-	rjmp .L83
-.L111:
+	rjmp .L84
+.L112:
 	cpi r24,lo8(24)
-	brne .L112
+	brne .L113
 	cpi r22,lo8(9)
 	breq .+2
-	rjmp .L93
+	rjmp .L94
 	lds r24,rcproam_vm_ram_tiles+4
 	cpi r24,lo8(16)
 	brlo .+2
-	rjmp .L93
+	rjmp .L94
 	lds r22,rcproam_vm_ram_tiles+3
 	and r24,r22
 	breq .+2
-	rjmp .L93
+	rjmp .L94
 	lds r18,rcproam_vm_ram_tiles+7
 	lds r19,rcproam_vm_ram_tiles+7+1
 	lds r20,rcproam_vm_ram_tiles+5
@@ -1043,40 +1042,40 @@ accept_p:
 	rcall roster_p
 	lds r24,rcproam_vm_ram_tiles+4
 	std Y+11,r24
-	rjmp .L83
-.L112:
+	rjmp .L84
+.L113:
 	cpi r24,lo8(38)
-	brne .L113
+	brne .L114
 	lds r24,rcproam_vm_ram_tiles+45
 	std Y+6,r24
-	rjmp .L83
-.L113:
+	rjmp .L84
+.L114:
 	subi r24,lo8(-(-6))
 	cpi r24,lo8(2)
 	brlo .+2
-	rjmp .L93
+	rjmp .L94
 	cpi r22,lo8(3)
 	brne .+2
-	rjmp .L83
+	rjmp .L84
 	cpi r22,lo8(9)
 	brsh .+2
-	rjmp .L93
+	rjmp .L94
 	lds r24,rcproam_vm_ram_tiles+4
 	lds r25,jnb_un_local_mask
 	and r24,r25
 	brne .+2
-	rjmp .L93
+	rjmp .L94
 	lds r24,rcproam_vm_ram_tiles+5
 	cpse r24,__zero_reg__
-	rjmp .L114
+	rjmp .L115
 	mov r24,r22
 	call JnbChatReceive
-	rjmp .L83
-.L114:
+	rjmp .L84
+.L115:
 	lds r24,jnb_chat_flags
 	ori r24,lo8(64)
 	sts jnb_chat_flags,r24
-	rjmp .L83
+	rjmp .L84
 	.size	accept_p, .-accept_p
 	.section	.text.service_p,"ax",@progbits
 	.type	service_p, @function
@@ -1092,7 +1091,7 @@ service_p:
 .L__stack_usage = 5
 	lds r18,jnb_un_stage
 	cpi r18,lo8(4)
-	breq .L141
+	breq .L142
 	movw r28,r24
 	rcall JnbNetTime
 	movw r16,r24
@@ -1101,67 +1100,67 @@ service_p:
 	rcall poll_tx
 	lds r24,rcproam_vm_ram_tiles+34
 	cpi r24,lo8(7)
-	brne .L144
+	brne .L145
 	ldd r24,Y+16
 	cpse r24,__zero_reg__
-	rjmp .L145
+	rjmp .L146
 	ldd r24,Y+8
 	cpi r24,lo8(3)
-	brne .L145
+	brne .L146
 	ldd r24,Y+20
 	cpi r24,lo8(5)
-	brsh .L145
+	brsh .L146
 	subi r24,lo8(-(1))
 	std Y+20,r24
 	ldi r24,0
 	rcall JnbNetSetBaud
 	movw r24,r16
 	rcall start_entry
-.L141:
+.L142:
 /* epilogue start */
 	in r28,__SP_L__
 	in r29,__SP_H__
 	ldi r30, lo8(5)
 	jmp __epilogue_restores__ + ((18 - 5) * 2)
-.L145:
+.L146:
 	ldi r24,lo8(1)
 	rcall fail_at
-	rjmp .L141
-.L144:
+	rjmp .L142
+.L145:
 	lds r24,rcproam_vm_ram_tiles+34
 	std Y+8,r24
 	lds r24,rcproam_vm_ram_tiles+34
 	cpi r24,lo8(5)
-	brlo .L146
+	brlo .L147
 	ldi r24,lo8(24)
 	sts 193,r24
-.L146:
+.L147:
 	ldi r19,lo8(64)
 	mov r15,r19
-.L147:
+.L148:
 	dec r15
 	ldi r18,lo8(-1)
 	cp r15,r18
-	breq .L155
+	breq .L156
 	call UartReadChar
 	sbrs r25,7
-	rjmp .L148
-.L155:
+	rjmp .L149
+.L156:
 	rcall flow_free
 	lds r24,rcproam_vm_ram_tiles+39
 	cpse r24,__zero_reg__
-	rjmp .L149
+	rjmp .L150
 	lds r24,rcproam_vm_ram_tiles+40
 	cpse r24,__zero_reg__
-	rjmp .L141
+	rjmp .L142
 	lds r24,rcproam_vm_ram_tiles+34
 	cpi r24,lo8(6)
-	brne .L141
+	brne .L142
 	ldd r24,Y+19
 	andi r24,lo8(-3)
 	cpi r24,lo8(1)
 	breq .+2
-	rjmp .L156
+	rjmp .L157
 	ldi r24,lo8(28)
 	sts rcproam_vm_ram_tiles+45,r24
 	ldi r24,lo8(2)
@@ -1171,30 +1170,30 @@ service_p:
 	sts rcproam_vm_ram_tiles+48,r24
 	ldi r22,lo8(4)
 	ldi r24,lo8(43)
-.L185:
+.L188:
 	rcall request
-	rjmp .L141
-.L148:
+	rjmp .L142
+.L149:
 	mov r22,r24
 	ldi r24,lo8(rcproam_vm_ram_tiles)
 	ldi r25,hi8(rcproam_vm_ram_tiles)
 	call um_byte
 	tst r24
-	breq .L151
+	breq .L152
 	mov r22,r24
 	movw r24,r28
 	rcall accept_p
-.L151:
+.L152:
 	lds r24,jnb_un_stage
 	cpi r24,lo8(4)
 	brne .+2
-	rjmp .L141
+	rjmp .L142
 	mov r24,r15
 	andi r24,lo8(7)
-	brne .L147
+	brne .L148
 	rcall flow_free
-	rjmp .L147
-.L149:
+	rjmp .L148
+.L150:
 	ld r24,Y
 	ldd r25,Y+1
 	movw r18,r16
@@ -1204,7 +1203,7 @@ service_p:
 	cpi r24,-119
 	sbci r25,19
 	brlo .+2
-	rjmp .L145
+	rjmp .L146
 	lds r24,rcproam_vm_ram_tiles+32
 	lds r25,rcproam_vm_ram_tiles+32+1
 	movw r18,r16
@@ -1213,39 +1212,39 @@ service_p:
 	cpi r18,-6
 	cpc r19,__zero_reg__
 	brsh .+2
-	rjmp .L141
+	rjmp .L142
 	ldi r24,lo8(rcproam_vm_ram_tiles)
 	ldi r25,hi8(rcproam_vm_ram_tiles)
 	call um_retry
 	tst r24
 	brne .+2
-	rjmp .L141
+	rjmp .L142
 	sts rcproam_vm_ram_tiles+32+1,r17
 	sts rcproam_vm_ram_tiles+32,r16
-	rjmp .L141
-.L156:
+	rjmp .L142
+.L157:
 	lds r24,jnb_un_local_mask
 	cpse r24,__zero_reg__
-	rjmp .L157
+	rjmp .L158
 	ldd r24,Y+16
 	cpi r24,lo8(4)
-	breq .L158
+	breq .L159
 	ldi r18,lo8(7)
 	mov r15,r18
 	cpi r24,lo8(2)
-	brne .L159
+	brne .L160
 	ldi r25,lo8(6)
 	mov r15,r25
-.L159:
+.L160:
 	mov r20,r15
 	ldi r21,0
 	ldi r22,lo8(jnbBaud)
 	ldi r23,hi8(jnbBaud)
 	cpi r24,lo8(2)
-	brne .L160
+	brne .L161
 	ldi r22,lo8(jnbBaud+7)
 	ldi r23,hi8(jnbBaud+7)
-.L160:
+.L161:
 	ldi r24,lo8(rcproam_vm_ram_tiles+42)
 	ldi r25,hi8(rcproam_vm_ram_tiles+42)
 	call memcpy_P
@@ -1264,11 +1263,11 @@ service_p:
 	sts rcproam_vm_ram_tiles+32,r16
 	std Y+1,r17
 	st Y,r16
-	rjmp .L141
-.L158:
+	rjmp .L142
+.L159:
 	ldd r24,Y+21
 	cpse r24,__zero_reg__
-	rjmp .L161
+	rjmp .L162
 	ldi r20,lo8(21)
 	ldi r21,0
 	ldi r22,lo8(jnbStartCfg)
@@ -1283,8 +1282,8 @@ service_p:
 	std Y+21,r24
 	std Y+5,r17
 	std Y+4,r16
-	rjmp .L141
-.L161:
+	rjmp .L142
+.L162:
 	ldd r24,Y+4
 	ldd r25,Y+5
 	movw r18,r16
@@ -1293,34 +1292,34 @@ service_p:
 	cpi r18,100
 	cpc r19,__zero_reg__
 	brsh .+2
-	rjmp .L141
+	rjmp .L142
 	std Y+5,r17
 	std Y+4,r16
 	ldd r24,Y+18
 	cpse r24,__zero_reg__
-	rjmp .L162
+	rjmp .L163
 	ldd r24,Y+20
 	subi r24,lo8(-(1))
 	std Y+20,r24
 	andi r24,lo8(3)
-	brne .L162
+	brne .L163
 	std Y+17,__zero_reg__
 	ldi r24,lo8(3)
 	std Y+19,r24
-	rjmp .L141
-.L162:
+	rjmp .L142
+.L163:
 	ldi r22,0
 	ldi r24,lo8(2)
-	rjmp .L185
-.L157:
+	rjmp .L188
+.L158:
 	ldd r24,Y+10
 	tst r24
-	breq .L163
+	breq .L164
 	ldd r24,Y+2
 	ldd r25,Y+3
 	or r24,r25
-	brne .L164
-.L163:
+	brne .L165
+.L164:
 	ldd r24,Y+4
 	ldd r25,Y+5
 	movw r18,r16
@@ -1329,7 +1328,7 @@ service_p:
 	cpi r18,-6
 	cpc r19,__zero_reg__
 	brsh .+2
-	rjmp .L141
+	rjmp .L142
 	sts rcproam_vm_ram_tiles+45,__zero_reg__
 	ldd r24,Y+2
 	sts rcproam_vm_ram_tiles+46,r24
@@ -1339,24 +1338,24 @@ service_p:
 	std Y+4,r16
 	ldi r22,lo8(3)
 	ldi r24,lo8(24)
-	rjmp .L185
-.L164:
+	rjmp .L188
+.L165:
 	ldd r24,Y+6
 	cpse r24,__zero_reg__
-	rjmp .L165
+	rjmp .L166
 	ldi r24,lo8(1)
 	sts rcproam_vm_ram_tiles+45,r24
 	ldi r22,lo8(1)
 	ldi r24,lo8(38)
-	rjmp .L185
-.L165:
+	rjmp .L188
+.L166:
 	call JnbChatOp
 	ldi r22,0
 	cpse r24,__zero_reg__
-	rjmp .L185
+	rjmp .L188
 	lds r24,capture_pending
 	sbrs r24,0
-	rjmp .L167
+	rjmp .L142
 	andi r24,lo8(-2)
 	sts capture_pending,r24
 	ldi r20,lo8(11)
@@ -1382,19 +1381,10 @@ service_p:
 	ldi r24,lo8(rcproam_vm_ram_tiles)
 	ldi r25,hi8(rcproam_vm_ram_tiles)
 	call um_snapshot
-	rjmp .L141
+	rjmp .L142
 .L171:
 	ldi r24,lo8(3)
 	rjmp .L168
-.L167:
-	ldd r24,Y+16
-	cpi r24,lo8(4)
-	breq .+2
-	rjmp .L141
-	ldi r22,0
-	ldi r24,0
-	call JnbAudioCoproc
-	rjmp .L141
 	.size	service_p, .-service_p
 	.section	.text.sample,"ax",@progbits
 	.type	sample, @function
@@ -1412,13 +1402,13 @@ sample:
 	call JnbNetSample
 	lds r24,jnb_un_stage
 	cpi r24,lo8(3)
-	brne .L189
+	brne .L192
 	ldi r24,lo8(1)
 	lds r25,rcproam_vm_ram_tiles+123
 	cpse r25,__zero_reg__
-.L189:
+.L192:
 	ldi r24,0
-.L187:
+.L190:
 	sts run,r24
 	lds r24,changed
 	lds r25,rcproam_vm_ram_tiles+134
@@ -1452,59 +1442,54 @@ JnbUzeNet_Service:
 	lds r24,jnb_ui_menu
 	cpse r24,__zero_reg__
 	ldi r29,0
-.L194:
+.L197:
 	lds r24,jnb_un_stage
 	cpi r24,lo8(5)
-	brlo .L195
+	brlo .L198
 	sbrs r28,4
-	rjmp .L196
+	rjmp .L199
 	ldi r24,lo8(5)
 	sts jnb_un_stage,r24
-.L196:
+.L199:
 	sbrs r28,5
-	rjmp .L197
+	rjmp .L200
 	ldi r24,lo8(6)
 	sts jnb_un_stage,r24
-.L197:
+.L200:
 	sbrs r28,3
-	rjmp .L193
+	rjmp .L196
 	lds r24,jnb_un_stage
 	cpi r24,lo8(6)
-	brne .L200
-.L204:
+	brne .L203
+.L206:
 	rcall JnbUzeNet_Init
-.L193:
+.L196:
 /* epilogue start */
 	pop r29
 	pop r28
 	ret
-.L200:
+.L203:
 	ldi r24,lo8(3)
 	sts jnb_un_stage,r24
-	rjmp .L193
-.L195:
+	rjmp .L196
+.L198:
 	cpi r24,lo8(3)
-	breq .L201
+	breq .L204
 	sbrs r28,0
-	rjmp .L202
-	lds r24,jnb_un_active
-	tst r24
-	breq .L203
-	rcall net_load
-	rcall leave_loaded
-.L203:
+	rjmp .L205
+	rcall JnbUzeNet_Quit
 	rcall JnbUzeNet_Title
 	sts last_menu_pad,r29
-	rjmp .L193
-.L202:
+	rjmp .L196
+.L205:
 	cpi r24,lo8(4)
-	brne .L201
+	brne .L204
 	sbrc r28,3
-	rjmp .L204
-.L201:
+	rjmp .L206
+.L204:
 	lds r24,jnb_un_active
 	tst r24
-	breq .L193
+	breq .L196
 	rcall net_load
 	mov r24,r29
 	rcall sample
@@ -1513,34 +1498,34 @@ JnbUzeNet_Service:
 	rcall service_p
 	lds r24,rcproam_vm_ram_tiles+131
 	cpi r24,lo8(2)
-	brne .L206
+	brne .L208
 	rcall leave_loaded
-	rjmp .L193
-.L206:
+	rjmp .L196
+.L208:
 	lds r24,jnb_un_stage
 	cpi r24,lo8(4)
-	breq .L207
+	breq .L209
 	rcall JnbNetTime
 	rcall poll_tx
-.L207:
+.L209:
 	mov r24,r29
 	rcall sample
 	rcall net_save
 	lds r24,rcproam_vm_ram_tiles+40
 	ldi r25,lo8(1)
 	cpse r24,__zero_reg__
-	rjmp .L208
+	rjmp .L210
 	lds r24,rcproam_vm_ram_tiles+39
 	cpse r24,__zero_reg__
-	rjmp .L208
+	rjmp .L210
 	ldi r25,0
-.L208:
+.L210:
 	lds r24,capture_pending
 	andi r24,lo8(3)
 	ldi r18,0
 	cpse r25,__zero_reg__
 	ldi r18,lo8(4)
-.L210:
+.L212:
 	or r24,r18
 	sts capture_pending,r24
 	lds r18,rcproam_vm_ram_tiles+114
@@ -1550,20 +1535,20 @@ JnbUzeNet_Service:
 	lds r18,run
 	tst r18
 	brne .+2
-	rjmp .L193
+	rjmp .L196
 	lds r18,rcproam_vm_ram_tiles+118
 	tst r18
 	brne .+2
-	rjmp .L193
+	rjmp .L196
 	lds r18,rcproam_vm_ram_tiles+34
 	cpi r18,lo8(6)
 	breq .+2
-	rjmp .L193
+	rjmp .L196
 	cpse r25,__zero_reg__
-	rjmp .L193
+	rjmp .L196
 	ori r24,lo8(8)
 	sts capture_pending,r24
-	rjmp .L193
+	rjmp .L196
 	.size	JnbUzeNet_Service, .-JnbUzeNet_Service
 	.section	.text.JnbUzeNet_Field,"ax",@progbits
 .global	JnbUzeNet_Field
@@ -1577,16 +1562,16 @@ JnbUzeNet_Field:
 	lds r24,jnb_ui_menu
 	cpse r24,__zero_reg__
 	ldi r25,0
-.L241:
+.L240:
 	lds r24,run
 	tst r24
-	breq .L240
+	breq .L239
 	lds r24,capture_pending
 	mov r18,r24
 	ori r18,lo8(3)
 	sts capture_pending,r18
 	sbrs r24,3
-	rjmp .L244
+	rjmp .L243
 	lds r20,input_epoch
 	lds r21,input_epoch+1
 	mov r24,r25
@@ -1601,11 +1586,11 @@ JnbUzeNet_Field:
 	or r24,r25
 	call JnbQueueInput
 	tst r24
-	breq .L244
+	breq .L243
 	lds r24,capture_pending
 	andi r24,lo8(-2)
 	sts capture_pending,r24
-.L244:
+.L243:
 	lds r24,jnb_net_tx_frames
 	lds r25,jnb_net_tx_frames+1
 	adiw r24,1
@@ -1613,7 +1598,7 @@ JnbUzeNet_Field:
 	sts jnb_net_tx_frames,r24
 	lds r24,changed
 	sts changed,__zero_reg__
-.L240:
+.L239:
 /* epilogue start */
 	ret
 	.size	JnbUzeNet_Field, .-JnbUzeNet_Field
@@ -1631,29 +1616,24 @@ JnbUzeNet_Pump:
 	movw r28,r24
 	lds r24,jnb_un_active
 	cpse r24,__zero_reg__
-	rjmp .L254
+	rjmp .L253
 	lds r24,jnb_music_available
 	cpse r24,__zero_reg__
 	call JnbAudioService
-.L253:
+.L252:
 /* epilogue start */
 	pop r29
 	pop r28
 	pop r17
 	ret
-.L254:
+.L253:
 	lds r24,jnb_un_stage
 	cpi r24,lo8(3)
-	brne .L253
-	in r24,0x2b
-	cpse r24,__zero_reg__
-	rjmp .L258
-	rcall JnbNetFree
-.L258:
+	brne .L252
 	lds r24,capture_pending
 	andi r24,lo8(5)
-	breq .L259
-.L260:
+	breq .L257
+.L258:
 	lds r17,m18_loading_raster
 	ldi r24,lo8(1)
 	sts m18_loading_raster,r24
@@ -1677,12 +1657,12 @@ JnbUzeNet_Pump:
 	ldi r24,0
 	call SpiRamReadInto
 	sts m18_loading_raster,r17
-	rjmp .L253
-.L259:
+	rjmp .L252
+.L257:
 	call UartUnreadCount
 	cpse r24,__zero_reg__
-	rjmp .L260
-	rjmp .L253
+	rjmp .L258
+	rjmp .L252
 	.size	JnbUzeNet_Pump, .-JnbUzeNet_Pump
 .global __do_copy_data
 .global __do_clear_bss

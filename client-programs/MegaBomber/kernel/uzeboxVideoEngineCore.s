@@ -638,6 +638,15 @@ do_pre_eq:
 	sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN ;68
 	nop
 
+	; First half of each line: play that line's sample. The edge is done, so
+	; mode 4 (no sync edge) only mixes. OCR1A is still written well before 909.
+	lds ZL,sync_pulse
+	sbrc ZL,0
+	rjmp pre_eq_no_sample
+	ldi ZL,4
+	call update_sound
+pre_eq_no_sample:
+
 	ldi ZL,SYNC_PHASE_EQ
 	ldi ZH,SYNC_EQ_PULSES
 	rcall update_sync_phase
@@ -663,13 +672,19 @@ do_pre_eq:
 do_eq:
 	cbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN ; HDRIVE sync pulse low
 
+	; Both paths take 742 cycles. The first half of each line mixes one sample
+	; (mode 4: no sync edge, one cycle less than an HSYNC call).
+	lds ZL,sync_pulse
+	sbrs ZL,0
+	rjmp do_eq_sample
 	call update_sound_buffer_2 ; timing-only 62-cycle inline-mixer VSYNC stub
-
-	ldi ZL,181-9+4-7
-do_eq_delay:
-	nop
-	dec ZL
-	brne do_eq_delay ;135
+	WAIT ZL,670
+	rjmp do_eq_edge
+do_eq_sample:
+	ldi ZL,4
+	call update_sound
+	WAIT ZL,733-AUDIO_OUT_HSYNC_CYCLES
+do_eq_edge:
 
 	rjmp .
 	nop
@@ -705,6 +720,15 @@ do_post_eq:
 	sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN ;68
 
 	nop
+
+	; First half of each line: play that line's sample. The edge is done, so
+	; mode 4 (no sync edge) only mixes. OCR1A is still written well before 909.
+	lds ZL,sync_pulse
+	sbrc ZL,0
+	rjmp post_eq_no_sample
+	ldi ZL,4
+	call update_sound
+post_eq_no_sample:
 
 	ldi ZL,SYNC_PHASE_HSYNC
 	ldi ZH,SYNC_HSYNC_PULSES

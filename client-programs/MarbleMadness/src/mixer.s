@@ -1,6 +1,7 @@
 /* SMB3 2A03 oscillators adapted for Marble Madness Mode 13.
  * From demos/SpiRamTiles/audio/2a03_inline.s, 2026-10-30.
- * No SPI access or PCM. HSYNC contract: 135 cycles; EQ: 66 cycles.
+ * No SPI access or PCM. HSYNC contract: 135 cycles.
+ * All 262 line calls synthesize a sample, including those in vertical sync.
  */
 #include <avr/io.h>
 #include <defines.h>
@@ -169,23 +170,18 @@ update_sound:
 #endif
  WAIT_CYCLES 14
  sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
- ret
+ ldi ZL,0
 1:
- sbrs ZL,1
- rjmp 3f
- WAIT_CYCLES 3
+ /* Keep the sync mode: only a normal HSYNC raises its edge here. EQ already
+  * did, and serration stays low until compare B. */
+ push ZL
  TONAL
  NOISE
+ pop ZH
+ sbrc ZH,1
  sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
  sts ApuLastSample,ZL
 #ifdef MM_CAMPAIGN_NET
  MM_UART_SAVED
-#endif
- ret
-3:
-#ifdef MM_CAMPAIGN_NET
- MM_UART_SAVED
-#else
- WAIT_CYCLES 40
 #endif
  ret

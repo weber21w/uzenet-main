@@ -17,7 +17,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 # EngineInit and the Mode-1 title override the kernel's 0x6f default.
-RATE, FRAME, MASTER = 15180, 253, 128
+RATE, FRAME, MASTER = 15720, 262, 128
 
 
 def reference(name):

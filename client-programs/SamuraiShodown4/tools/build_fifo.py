@@ -75,7 +75,7 @@ def tool(name,*args):
     try:return subprocess.check_output([str(BIN/(name+('.exe' if os.name=='nt' else ''))),*map(str,args)],text=True,stderr=subprocess.STDOUT)
     except subprocess.CalledProcessError as e:print(e.output);raise
 # Keep aggregate arguments intact: AVR IPA scalar replacement exceeds the flash budget.
-flags=['-mmcu=atmega644','-Os','-flto','-finline-limit=2','-fno-ipa-sra','-mcall-prologues','-g','-ffunction-sections','-fdata-sections','-DF_CPU=28636360UL','-DVIDEO_MODE=0','-DSFA2_HEIGHT='+str(assets.HEIGHT),'-DSFA2_PLAYABLE='+os.environ.get('SFA2_PLAYABLE','1'),'-DVIDEO_MODE_PATH='+str(ROOT/'fifo_display').replace('\\','/'),'-DINTRO_LOGO=0','-DSOUND_MIXER=3','-DCUSTOM_SOUND_MIXER=1','-DNO_CHANNELS=1','-DAUDIO_OUT_HSYNC_CYCLES=240','-DAUDIO_OUT_VSYNC_CYCLES=62','-DSCROLLING=0','-DUART=0','-DENABLE_MIXER=0','-DPF_USE_LSEEK=1','-I'+str(KERNEL),'-I'+str(OUT)]
+flags=['-mmcu=atmega644','-Os','-flto','-finline-limit=2','-fno-ipa-sra','-mcall-prologues','-g','-ffunction-sections','-fdata-sections','-DF_CPU=28636360UL','-DVIDEO_MODE=0','-DSFA2_HEIGHT='+str(assets.HEIGHT),'-DSFA2_PLAYABLE='+os.environ.get('SFA2_PLAYABLE','1'),'-DVIDEO_MODE_PATH='+str(ROOT/'fifo_display').replace('\\','/'),'-DINTRO_LOGO=0','-DSOUND_MIXER=3','-DCUSTOM_SOUND_MIXER=1','-DNO_CHANNELS=1','-DAUDIO_OUT_HSYNC_CYCLES=240','-DAUDIO_OUT_VSYNC_CYCLES=240','-DSCROLLING=0','-DUART=0','-DENABLE_MIXER=0','-DPF_USE_LSEEK=1','-I'+str(KERNEL),'-I'+str(OUT)]
 samsho4=os.environ.get('SAMSHO4_BUILD')=='1'
 # SS4 needs every byte of program memory: these code-size options (measured on
 # the weapons, CPU and Rage builds) save about 1.8 KB. Override with SAMSHO4_SIZE_CFLAGS.

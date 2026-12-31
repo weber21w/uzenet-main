@@ -37,7 +37,7 @@ def recipes():
             if control&128:c-=1
             control&=15;volume&=15;freq&=31
             divisor=3 if control in (12,13,15) else 31 if control==6 else 93 if control==14 else 1
-            increment=max(1,min(127,round(265/((freq+1)*divisor))))
+            increment=max(1,min(127,round(256/((freq+1)*divisor))))
             noise=control in (1,2,3,7,8,9,10,11,15)
             rows.append((increment,(volume*3 if control else 0)|(128 if noise else 0)))
         result.append(rows)

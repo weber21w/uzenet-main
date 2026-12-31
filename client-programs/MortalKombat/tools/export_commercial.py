@@ -36,7 +36,7 @@ if not cache.exists():
   if i%75==0:print('commercial frame',i,flush=True)
  cache.write_bytes(converted)
 video=cache.read_bytes();assert len(video)==frames*movie_bytes
-raw=subprocess.check_output(['ffmpeg','-v','error','-i',str(source),'-t',str(end),'-map','0:a:0','-ac','1','-ar','15180','-f','u8','-'])
+raw=subprocess.check_output(['ffmpeg','-v','error','-i',str(source),'-t',str(end),'-map','0:a:0','-ac','1','-ar','15720','-f','u8','-'])
 raw=raw[:frames*1012].ljust(frames*1012,b'\x80')
 encoded=bytearray();segments=[];audio_slot=2949120
 for start in range(0,len(raw),240000):
@@ -65,7 +65,7 @@ with (O/'commercial_assets.h').open('a') as h:
  h.write(f'#define MK_COMMERCIAL_QUEUE {queue_frames}\n#define MK_COMMERCIAL_QUEUE_BASE {queue_base}UL\n')
  h.write(f'#define MK_COMMERCIAL_AUDIO_SLOT {audio_slot}UL\n#define MK_COMMERCIAL_SEGMENTS {len(segments)}\n')
  h.write('static const struct {u32 address;u16 quads;} mk_commercial_segments[] PROGMEM={'+','.join('{%dUL,%d}'%v for v in segments)+'};\n')
-meta=dict(source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),source_seconds=float(probe["format"]["duration"]),trim_end_seconds=end,frames=frames,fps=fps,playback_seconds=frames/fps,audio='ADPCM4 mono 15180 Hz',audio_bytes=len(encoded),audio_slot=audio_slot,audio_segments=segments,disk=disk,bytes=len(archive),frame_bytes=movie_bytes,packet_bytes=packet_bytes,resident_bytes=len(resident),interleaved_preload_bytes=pos,frontend_bytes=len(front),crop=[crop_x,0,crop_w,crop_h],width=160,height=128)
+meta=dict(source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),source_seconds=float(probe["format"]["duration"]),trim_end_seconds=end,frames=frames,fps=fps,playback_seconds=frames/fps,audio='ADPCM4 mono 15720 Hz',audio_bytes=len(encoded),audio_slot=audio_slot,audio_segments=segments,disk=disk,bytes=len(archive),frame_bytes=movie_bytes,packet_bytes=packet_bytes,resident_bytes=len(resident),interleaved_preload_bytes=pos,frontend_bytes=len(front),crop=[crop_x,0,crop_w,crop_h],width=160,height=128)
 meta['display_box']=[26,24,106,80]
 meta.update(queue_frames=queue_frames,queue_base=queue_base)
 (O/'commercial.json').write_text(json.dumps(meta,indent=2));print(json.dumps(meta,indent=2))

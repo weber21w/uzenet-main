@@ -10,7 +10,7 @@ from pathlib import Path
 from adpcm_codec import encode_precedent, decode_precedent
 
 ROOT = Path(__file__).resolve().parents[1]
-RATE = 15180
+RATE = 15720
 SOURCE = ROOT / 'audio/finish.mp3'
 
 

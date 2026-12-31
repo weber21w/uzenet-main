@@ -3,8 +3,8 @@
 from pathlib import Path
 import subprocess, tempfile
 
-RATE = 15180
-SAMPLES_PER_FRAME = 253
+RATE = 15720
+SAMPLES_PER_FRAME = 262
 SECTOR = 512
 SILENCE_THRESHOLD = 2
 ONESHOT_TAIL_SAMPLES = RATE // 50

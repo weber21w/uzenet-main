@@ -56,7 +56,7 @@ static void Read(u32 a,void *d,u16 n){AudioRead(a,d,n);}
  current=(R/'fifo_display/main.c').read_text()
  (d/'scene.c').write_text(header+'\n'.join(function(current if n in ('Poses','ScanRows','Present') else s,n)for n in FUNCTIONS)+'\n')
  (d/'fixture.S').write_text('.section .bss\n.global first_render_line,render_lines_count\nfirst_render_line: .space 1\nrender_lines_count: .space 1\n.section .text\n'+''.join('.global '+n+'\n'+n+': ret\n'for n in SERVICES))
- cc=R/'build/toolchains/avr/bin/avr-gcc';flags=['-mmcu=atmega644','-Os','-std=gnu99','-ffunction-sections','-fdata-sections','-DSFA2_HEIGHT=128','-DSFA2_PLAYABLE=1','-DSFA2_FULL_ROSTER=0','-DCUSTOM_SOUND_MIXER=1','-DAUDIO_OUT_HSYNC_CYCLES=240','-DAUDIO_OUT_VSYNC_CYCLES=62','-DVIDEO_MODE=0','-DVIDEO_MODE_PATH='+str(R/'fifo_display'),'-I'+str(R.parents[1]/'kernel'),'-I'+str(O),'-I'+str(R/'fifo_display')]
+ cc=R/'build/toolchains/avr/bin/avr-gcc';flags=['-mmcu=atmega644','-Os','-std=gnu99','-ffunction-sections','-fdata-sections','-DSFA2_HEIGHT=128','-DSFA2_PLAYABLE=1','-DSFA2_FULL_ROSTER=0','-DCUSTOM_SOUND_MIXER=1','-DAUDIO_OUT_HSYNC_CYCLES=240','-DAUDIO_OUT_VSYNC_CYCLES=240','-DVIDEO_MODE=0','-DVIDEO_MODE_PATH='+str(R/'fifo_display'),'-I'+str(R.parents[1]/'kernel'),'-I'+str(O),'-I'+str(R/'fifo_display')]
  link='-Wl,--gc-sections,-e,Poses'+''.join(',-u,'+n for n in FUNCTIONS)
  run=subprocess.run([str(cc),*flags,'-nostartfiles',link,str(d/'scene.c'),str(d/'fixture.S'),'-o',str(d/'SFA2-walk.elf')],capture_output=True,text=True);(d/'build.log').write_text(run.stdout+run.stderr);run.check_returncode()
  for cmd,name in [(['avr-objdump','-d','-z'],'SFA2-walk.lss'),(['avr-nm','-n','-S'],'SFA2-walk.sym')]: (d/name).write_text(subprocess.check_output(cmd+[str(d/'SFA2-walk.elf')],text=True))

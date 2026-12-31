@@ -71,16 +71,18 @@ update_sound:
  UART_SAFE
  PAD 2
  sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
- ret
+ ldi ZL,0
 .Lnormal:
- sbrs ZL,1
- rjmp .Lserration
+ /* EQ and serration lines synthesize too. T marks normal HSYNC, the only
+  * mode that raises its edge below; UART_SAFE leaves T alone. */
+ bst ZL,1
  ldi ZL,128
  TONE 0
  TONE 1
  TONE 2
  UART_SAFE
  PAD 8
+ brtc .+2
  sbi _SFR_IO_ADDR(SYNC_PORT),SYNC_PIN
  /* 40 cycles including either the LFSR clock or its balanced idle path. */
  lds ZH,sms_noise_phase
@@ -119,6 +121,4 @@ update_sound:
  add ZL,ZH
  sts sms_last,ZL
  PAD 35
- ret
-.Lserration:
  ret

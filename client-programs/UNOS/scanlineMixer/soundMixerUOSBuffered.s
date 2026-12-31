@@ -190,7 +190,7 @@ update_sound_buffer_2:
     lds  ZH,mix_pos+1                       /* 2 */
     ld   r16,Z                              /* 2 */
     sts  _SFR_MEM_ADDR(OCR2A),r16           /* 2 = 18 */
-    andi r18,1                              /* 1 */
+    clr  r1                                 /* 1: ISR leaves r1 non-zero */
     add  ZL,r18                             /* 1 */
     adc  ZH,r1                              /* 1 */
     ldi  r16,hi8(UOS_AUDIO_BUF_SAMPLES+mix_buf)

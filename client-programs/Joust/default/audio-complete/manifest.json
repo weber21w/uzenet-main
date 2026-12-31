@@ -1,11 +1,11 @@
 {
   "format_version": 3,
   "codec": "megabomber-adpcm4-fast16",
-  "sample_rate": 15180,
+  "sample_rate": 15720,
   "capacity": 131072,
-  "bytes": 123804,
-  "spare_bytes": 7268,
-  "sha256": "edad5010df75b4a4154c1646a4719c5ae785e690df1121f7a0ed0de1ea9113aa",
+  "bytes": 128205,
+  "spare_bytes": 2867,
+  "sha256": "a80515768092dc8102231d8fbee83fabdc43abc69a29bce17659292026d361e6",
   "samples": [
     {
       "index": 0,
@@ -26,10 +26,10 @@
       "loop_verified": false,
       "rms_error": 6.93230552673889,
       "offset": 336,
-      "bytes": 7624,
-      "samples": 15248,
-      "duration_seconds": 1.004479578392622,
-      "crc32": "12b07ace",
+      "bytes": 7896,
+      "samples": 15792,
+      "duration_seconds": 1.0045801526717557,
+      "crc32": "cae4302b",
       "optimization": {
         "index": 0,
         "name": "arcade-ptero-intro",
@@ -164,16 +164,18 @@
             "waveform_nmse": 0.06514584729398264
           }
         ]
-      }
+      },
+      "resampled_from": 15180,
+      "resample_rms_error": 5.568412596511218
     },
     {
       "index": 1,
       "name": "enemy-respawn",
-      "offset": 7960,
-      "bytes": 11773,
-      "samples": 23546,
-      "duration_seconds": 1.5511198945981555,
-      "crc32": "70481810",
+      "offset": 8232,
+      "bytes": 12192,
+      "samples": 24384,
+      "duration_seconds": 1.551145038167939,
+      "crc32": "e5dd29bc",
       "source_sha256": "97e23e5d224204242ecd867d85a2a1cd4800ca2a7cdedee050a554d17886af7f",
       "source_crop_seconds": null,
       "loop_verified": false,
@@ -312,16 +314,18 @@
             "waveform_nmse": 0.014096960276092212
           }
         ]
-      }
+      },
+      "resampled_from": 15180,
+      "resample_rms_error": 1.9518376663007995
     },
     {
       "index": 2,
       "name": "flap",
-      "offset": 19733,
-      "bytes": 1446,
-      "samples": 2892,
-      "duration_seconds": 0.19051383399209487,
-      "crc32": "51fafb5f",
+      "offset": 20424,
+      "bytes": 1498,
+      "samples": 2996,
+      "duration_seconds": 0.1905852417302799,
+      "crc32": "5c5b206c",
       "source_sha256": "2e61d64a58271dbd8d183fddb04a8ae778ede063294ab935790eb26793bc9000",
       "source_crop_seconds": null,
       "loop_verified": false,
@@ -460,7 +464,9 @@
             "waveform_nmse": 0.017988719314440006
           }
         ]
-      }
+      },
+      "resampled_from": 15180,
+      "resample_rms_error": 2.5162356651481232
     },
     {
       "index": 3,
@@ -480,11 +486,11 @@
       ],
       "loop_verified": false,
       "rms_error": 2.2009359943090723,
-      "offset": 21179,
-      "bytes": 22004,
-      "samples": 44008,
-      "duration_seconds": 2.8990777338603424,
-      "crc32": "74412ffd",
+      "offset": 21922,
+      "bytes": 22787,
+      "samples": 45574,
+      "duration_seconds": 2.8991094147582697,
+      "crc32": "196963ff",
       "optimization": {
         "index": 3,
         "name": "arcade-player-fade",
@@ -619,16 +625,18 @@
             "waveform_nmse": 0.009950118010183214
           }
         ]
-      }
+      },
+      "resampled_from": 15180,
+      "resample_rms_error": 2.11568587907801
     },
     {
       "index": 4,
       "name": "grabbed",
-      "offset": 43183,
-      "bytes": 3320,
-      "samples": 6640,
-      "duration_seconds": 0.43741765480895917,
-      "crc32": "6fdd4d9e",
+      "offset": 44709,
+      "bytes": 3439,
+      "samples": 6878,
+      "duration_seconds": 0.43753180661577606,
+      "crc32": "8b083fa6",
       "source_sha256": "c5b10cab5fe32528fb599a7b0157c2c04770f0ec8e7449706b586bf1209d43d4",
       "source_crop_seconds": null,
       "loop_verified": false,
@@ -767,16 +775,18 @@
             "waveform_nmse": 0.03274190027752658
           }
         ]
-      }
+      },
+      "resampled_from": 15180,
+      "resample_rms_error": 3.562653199391357
     },
     {
       "index": 5,
       "name": "hatch",
-      "offset": 46503,
-      "bytes": 9021,
-      "samples": 18042,
-      "duration_seconds": 1.1885375494071146,
-      "crc32": "0532650e",
+      "offset": 48148,
+      "bytes": 9342,
+      "samples": 18684,
+      "duration_seconds": 1.1885496183206108,
+      "crc32": "cd86f7fa",
       "source_sha256": "b843d4d870ca0f89de7608be30a3dc80f248f368b34a3b453ea392b96bcc2173",
       "source_crop_seconds": null,
       "loop_verified": false,
@@ -915,7 +925,9 @@
             "waveform_nmse": 0.024267273969805776
           }
         ]
-      }
+      },
+      "resampled_from": 15180,
+      "resample_rms_error": 3.0885299644070905
     },
     {
       "index": 6,
@@ -931,11 +943,11 @@
       ],
       "loop_verified": false,
       "rms_error": 4.354797346352392,
-      "offset": 55524,
-      "bytes": 4155,
-      "samples": 8310,
-      "duration_seconds": 0.5474308300395256,
-      "crc32": "2e773bbf",
+      "offset": 57490,
+      "bytes": 4303,
+      "samples": 8606,
+      "duration_seconds": 0.5474554707379135,
+      "crc32": "04cc0521",
       "optimization": {
         "index": 6,
         "name": "arcade-skid-release",
@@ -1070,7 +1082,9 @@
             "waveform_nmse": 0.06751045910609876
           }
         ]
-      }
+      },
+      "resampled_from": 15180,
+      "resample_rms_error": 4.098513813271072
     },
     {
       "index": 7,
@@ -1090,11 +1104,11 @@
       ],
       "loop_verified": false,
       "rms_error": 6.31226405853538,
-      "offset": 59679,
-      "bytes": 6435,
-      "samples": 12870,
-      "duration_seconds": 0.8478260869565217,
-      "crc32": "15f8c990",
+      "offset": 61793,
+      "bytes": 6664,
+      "samples": 13328,
+      "duration_seconds": 0.8478371501272265,
+      "crc32": "4c2fcd91",
       "optimization": {
         "index": 7,
         "name": "arcade-ptero-attack",
@@ -1229,7 +1243,9 @@
             "waveform_nmse": 0.05386391333135022
           }
         ]
-      }
+      },
+      "resampled_from": 15180,
+      "resample_rms_error": 5.69493177300305
     },
     {
       "index": 8,
@@ -1249,11 +1265,11 @@
       ],
       "loop_verified": false,
       "rms_error": 1.159290319889245,
-      "offset": 66114,
-      "bytes": 12099,
-      "samples": 24198,
-      "duration_seconds": 1.5940711462450592,
-      "crc32": "d4346231",
+      "offset": 68457,
+      "bytes": 12530,
+      "samples": 25060,
+      "duration_seconds": 1.594147582697201,
+      "crc32": "198a6bde",
       "optimization": {
         "index": 8,
         "name": "arcade-platform-dissolve",
@@ -1388,16 +1404,18 @@
             "waveform_nmse": 0.014517272969059369
           }
         ]
-      }
+      },
+      "resampled_from": 15180,
+      "resample_rms_error": 1.2377895237187675
     },
     {
       "index": 9,
       "name": "rescue",
-      "offset": 78213,
-      "bytes": 2953,
-      "samples": 5906,
-      "duration_seconds": 0.389064558629776,
-      "crc32": "9e60ed64",
+      "offset": 80987,
+      "bytes": 3059,
+      "samples": 6118,
+      "duration_seconds": 0.3891857506361323,
+      "crc32": "adfb2538",
       "source_sha256": "40f3f02c34d1b6556d8c50f75018085915ea5ca1f2e546d8a82ee7f88b6e17ea",
       "source_crop_seconds": null,
       "loop_verified": false,
@@ -1536,7 +1554,9 @@
             "waveform_nmse": 0.00634293309977392
           }
         ]
-      }
+      },
+      "resampled_from": 15180,
+      "resample_rms_error": 1.606775047810396
     },
     {
       "index": 10,
@@ -1552,11 +1572,11 @@
       ],
       "loop_verified": false,
       "rms_error": 4.5582270581448805,
-      "offset": 81166,
-      "bytes": 7755,
-      "samples": 15510,
-      "duration_seconds": 1.0217391304347827,
-      "crc32": "c452d4d3",
+      "offset": 84046,
+      "bytes": 8031,
+      "samples": 16062,
+      "duration_seconds": 1.0217557251908398,
+      "crc32": "5df0acde",
       "optimization": {
         "index": 10,
         "name": "arcade-skid-start",
@@ -1691,16 +1711,18 @@
             "waveform_nmse": 0.06595751612693035
           }
         ]
-      }
+      },
+      "resampled_from": 15180,
+      "resample_rms_error": 4.351315142466402
     },
     {
       "index": 11,
       "name": "start",
-      "offset": 88921,
-      "bytes": 13336,
-      "samples": 26672,
-      "duration_seconds": 1.757048748353096,
-      "crc32": "ea043b80",
+      "offset": 92077,
+      "bytes": 13811,
+      "samples": 27622,
+      "duration_seconds": 1.7571246819338422,
+      "crc32": "2c348487",
       "source_sha256": "b8c7faa09b040d7ad755a0e8d32ba438e961934877f20328a720285f3faa6b0a",
       "source_crop_seconds": null,
       "loop_verified": false,
@@ -1840,7 +1862,9 @@
             "waveform_nmse": 0.05826189971703945
           }
         ]
-      }
+      },
+      "resampled_from": 15180,
+      "resample_rms_error": 3.618665958684443
     },
     {
       "index": 12,
@@ -1856,11 +1880,11 @@
       ],
       "loop_verified": false,
       "rms_error": 1.7436860888561876,
-      "offset": 102257,
-      "bytes": 816,
-      "samples": 1632,
-      "duration_seconds": 0.1075098814229249,
-      "crc32": "5b43fac1",
+      "offset": 105888,
+      "bytes": 846,
+      "samples": 1692,
+      "duration_seconds": 0.10763358778625955,
+      "crc32": "3363cc34",
       "optimization": {
         "index": 12,
         "name": "arcade-footstep",
@@ -1995,7 +2019,9 @@
             "waveform_nmse": 0.08196844261112873
           }
         ]
-      }
+      },
+      "resampled_from": 15180,
+      "resample_rms_error": 1.927313935790482
     },
     {
       "index": 13,
@@ -2011,11 +2037,11 @@
       ],
       "loop_verified": false,
       "rms_error": 2.032295823390536,
-      "offset": 103073,
-      "bytes": 2607,
-      "samples": 5214,
-      "duration_seconds": 0.34347826086956523,
-      "crc32": "060e0bd2",
+      "offset": 106734,
+      "bytes": 2700,
+      "samples": 5400,
+      "duration_seconds": 0.3435114503816794,
+      "crc32": "ed341e50",
       "optimization": {
         "index": 13,
         "name": "arcade-rider-mount",
@@ -2150,16 +2176,18 @@
             "waveform_nmse": 0.010887367445083337
           }
         ]
-      }
+      },
+      "resampled_from": 15180,
+      "resample_rms_error": 1.8156215138297633
     },
     {
       "index": 14,
       "name": "bounce",
-      "offset": 105680,
-      "bytes": 1629,
-      "samples": 3258,
-      "duration_seconds": 0.21462450592885376,
-      "crc32": "a786de58",
+      "offset": 109434,
+      "bytes": 1687,
+      "samples": 3374,
+      "duration_seconds": 0.21463104325699744,
+      "crc32": "0247ef7d",
       "source_sha256": "c4ad5d66ebd3a43012905fb25ecc25908916ebb027c98d8e01137f4930de47e8",
       "source_crop_seconds": null,
       "loop_verified": false,
@@ -2298,16 +2326,18 @@
             "waveform_nmse": 0.02869446024499039
           }
         ]
-      }
+      },
+      "resampled_from": 15180,
+      "resample_rms_error": 4.12360878086093
     },
     {
       "index": 15,
       "name": "coin",
-      "offset": 107309,
-      "bytes": 4297,
-      "samples": 8594,
-      "duration_seconds": 0.5661396574440053,
-      "crc32": "823c6328",
+      "offset": 111121,
+      "bytes": 4450,
+      "samples": 8900,
+      "duration_seconds": 0.5661577608142494,
+      "crc32": "687cebfb",
       "source_sha256": "f0162b5d916b7dce4223c7a184d190f858cab8ed226be8358dca212178c8d6a1",
       "source_crop_seconds": null,
       "loop_verified": false,
@@ -2446,16 +2476,18 @@
             "waveform_nmse": 0.0015140818492223125
           }
         ]
-      }
+      },
+      "resampled_from": 15180,
+      "resample_rms_error": 0.7473548861435888
     },
     {
       "index": 16,
       "name": "death",
-      "offset": 111606,
-      "bytes": 5824,
-      "samples": 11648,
-      "duration_seconds": 0.7673254281949934,
-      "crc32": "4610753d",
+      "offset": 115571,
+      "bytes": 6032,
+      "samples": 12064,
+      "duration_seconds": 0.7674300254452926,
+      "crc32": "5befcc34",
       "source_sha256": "6697cd0141ce9bc09702131c0dbc90d63010d52e8b8dd5b02b02e9e809215b69",
       "source_crop_seconds": null,
       "loop_verified": false,
@@ -2594,16 +2626,18 @@
             "waveform_nmse": 0.03774483972062516
           }
         ]
-      }
+      },
+      "resampled_from": 15180,
+      "resample_rms_error": 4.778759092226607
     },
     {
       "index": 17,
       "name": "deflect",
-      "offset": 117430,
-      "bytes": 4195,
-      "samples": 8390,
-      "duration_seconds": 0.5527009222661396,
-      "crc32": "773df738",
+      "offset": 121603,
+      "bytes": 4345,
+      "samples": 8690,
+      "duration_seconds": 0.5527989821882952,
+      "crc32": "a8fb08c5",
       "source_sha256": "640b52304b786bc65edbbf202c2e35d5354190203fa404e668b3a233ca4982fd",
       "source_crop_seconds": null,
       "loop_verified": false,
@@ -2742,16 +2776,18 @@
             "waveform_nmse": 0.06609912758455146
           }
         ]
-      }
+      },
+      "resampled_from": 15180,
+      "resample_rms_error": 6.12537779770007
     },
     {
       "index": 18,
       "name": "egg-pickup",
-      "offset": 121625,
-      "bytes": 2179,
-      "samples": 4358,
-      "duration_seconds": 0.2870882740447958,
-      "crc32": "ca975028",
+      "offset": 125948,
+      "bytes": 2257,
+      "samples": 4514,
+      "duration_seconds": 0.2871501272264631,
+      "crc32": "7d2abfc1",
       "source_sha256": "1f85bdf2c013a652b7853c9c5ff25c71a2e4a8db665dddef276f6ffc05566768",
       "source_crop_seconds": null,
       "loop_verified": false,
@@ -2890,7 +2926,9 @@
             "waveform_nmse": 0.007725698610670607
           }
         ]
-      }
+      },
+      "resampled_from": 15180,
+      "resample_rms_error": 1.699318323543869
     }
   ],
   "note": "No 7800 recordings remain. Arcade player transporter fade replaces invulnerability; cliff destroyer replaces platform dissolve; rider mount replaces cheep. Fade capture stops at 2.8 seconds; cliff capture follows its original 90-tick allocation. Original 7800 scheduling remains; these are finite recordings, not soundboard emulation.",

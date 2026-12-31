@@ -27,7 +27,7 @@ class UART(AVR):
 def main():
     sym={f[2]:int(f[0],16)&65535 for l in (OUT/'OPWOLF.sym').read_text().splitlines()if len(f:=l.split())==3}
     cases=[]
-    for phase,total,edge in ((1,145,60),(2,208,127),(4,93,None)):
+    for phase,total,edge in ((1,262,60),(2,208,127),(4,207,None)):
         for mode in (0,128):
             for divider in (1,2):
                 for receive,transmit,full in ((0,0,False),(0,1,False),(0,2,False),(1,0,False),(2,0,False),(2,0,True)):
@@ -57,7 +57,7 @@ def main():
                         assert c.mem[sym['uart_rx_buf']+37:sym['uart_rx_buf']+37+receive]==bytes(incoming)
                     cases.append([phase,mode,divider,receive,transmit,full])
     report={'status':'passed','uze_sha256':hashlib.sha256((OUT/'OPWOLF.UZE').read_bytes()).hexdigest(),
-            'cases':len(cases),'hsync_cycles':208,'pre_post_sync_cycles':145,'equalization_cycles':93,
+            'cases':len(cases),'hsync_cycles':208,'pre_post_sync_cycles':262,'equalization_cycles':207,
             'hsync_edge_cycle':127,'pre_post_sync_edge_cycle':60,
             'zero_register_preserved':True,'nonzero_ring_indices':True,
             'scope':'Linked AVR RX/TX/overflow and mixer-branch fixtures; hardware FIFO and complete networking tested separately'}

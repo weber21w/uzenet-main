@@ -7,7 +7,7 @@ from psx_audio import SoundBank
 from source_audio import cd_segments,NATIVE_FIGHTERS
 
 ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'build/actors';BASE=ROOT.parent/'MortalKombat/build/actors'
-RATE=15180
+RATE=15720
 
 def main():
     sys.path.insert(0,str(ROOT.parent/'MortalKombat/tools'))

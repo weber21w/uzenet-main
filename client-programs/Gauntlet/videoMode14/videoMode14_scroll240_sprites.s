@@ -206,7 +206,7 @@ s240_render:
     sts s240_frames+1,r17
     /* Refill speech while the raster owns SPI and before its first HSYNC.
      * Include the normal HSYNC calls outside the visible raster: the full
-     * refill interval can consume 253 samples (seven samples per byte). */
+     * refill interval can consume 262 samples (seven samples per byte). */
     call SpeechRefill
 #if GAUNTLET_WRAP_RENDERER
     WAIT r16,1285-(SPEECH_REFILL_CYCLES+4)-13

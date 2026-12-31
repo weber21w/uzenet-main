@@ -136,7 +136,7 @@ def tool(name,*args):
         raise RuntimeError(r.stdout+r.stderr)
     return r.stdout
 
-flags=['-mmcu=atmega644','-Os','-flto','-fno-ipa-sra','-fno-move-loop-invariants','-fno-tree-loop-optimize','-fno-tree-forwprop','-finline-limit=2','-mcall-prologues',*SIZE_FLAGS,'-g','-ffunction-sections','-fdata-sections','-DF_CPU=28636360UL','-DVIDEO_MODE=0','-DSFA2_HEIGHT=128','-DVIDEO_MODE_PATH='+str(ROOT/'actor_video').replace('\\','/'),'-DINTRO_LOGO=0','-DSOUND_MIXER=3','-DCUSTOM_SOUND_MIXER=1','-DNO_CHANNELS=1','-DAUDIO_OUT_HSYNC_CYCLES=240','-DAUDIO_OUT_VSYNC_CYCLES=62','-DSCROLLING=0','-DUART=0','-DENABLE_MIXER=0','-DPF_USE_LSEEK=1','-I'+str(KERNEL),'-I'+str(OUT)]
+flags=['-mmcu=atmega644','-Os','-flto','-fno-ipa-sra','-fno-move-loop-invariants','-fno-tree-loop-optimize','-fno-tree-forwprop','-finline-limit=2','-mcall-prologues',*SIZE_FLAGS,'-g','-ffunction-sections','-fdata-sections','-DF_CPU=28636360UL','-DVIDEO_MODE=0','-DSFA2_HEIGHT=128','-DVIDEO_MODE_PATH='+str(ROOT/'actor_video').replace('\\','/'),'-DINTRO_LOGO=0','-DSOUND_MIXER=3','-DCUSTOM_SOUND_MIXER=1','-DNO_CHANNELS=1','-DAUDIO_OUT_HSYNC_CYCLES=240','-DAUDIO_OUT_VSYNC_CYCLES=240','-DSCROLLING=0','-DUART=0','-DENABLE_MIXER=0','-DPF_USE_LSEEK=1','-I'+str(KERNEL),'-I'+str(OUT)]
 network=os.environ.get('MK_NET','1')=='1'
 flags+=['-DMK_SFA_BACKGROUND='+str(int(options.sfa_background))]
 flags+=['-DMK_NET='+str(int(network))]

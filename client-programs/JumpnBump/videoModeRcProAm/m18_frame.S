@@ -187,6 +187,9 @@ M18ProcessSprites:
     movw r2,r20
 .Lframe_run:
     /* Feed audio before overwriting any row map, exactly as the C loop. */
+    in r18,_SFR_IO_ADDR(GPIOR2)
+    cpi r18,5 /* JNB_RX_NET: live music arrives by interrupt */
+    brsh .Lframe_audio_ready
     lds r18,jnb_audio_write
     in r19,_SFR_IO_ADDR(GPIOR0)
     sub r18,r19

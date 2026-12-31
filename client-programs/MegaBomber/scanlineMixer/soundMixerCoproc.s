@@ -283,6 +283,7 @@ cp_decode_sample:
     sts  cp_mix_tx_open, r1               /* 2 (16) */
     rcall cp_decode_sample                /* 47 (63): NEVER drops nibbles or clicks! */
     CP_PAD 33                             /* 33 (96 EXACT!) */
+    brts .+2                    /* serration: kernel raises SYNC */
     sbi  SYNC_IO, SYNC_PIN                /* 2 */
     rjmp .Lcp_finish_and_return
 
@@ -310,6 +311,7 @@ cp_phase0:
     ldi  r16, 1                           /* 1 (84) */
     sts  cp_mix_tx_open, r16              /* 2 (86) */
     CP_PAD 10                             /* 10 (96 EXACT!) */
+    brts .+2                    /* serration: kernel raises SYNC */
     sbi  SYNC_IO, SYNC_PIN                /* 2 (cycle 129 EXACT!) */
     lds  r17, cp_mix_rd                   /* 2 (131) */
     nop                                   /* 1 (132) */
@@ -336,11 +338,13 @@ cp_phase1:
     sts  cp_mix_fifo0, r16                /* 2 (28) */
     lds  r20, cp_mix_accum                /* 2 (30) */
     CP_PAD 66                             /* 66 (96 EXACT!) */
+    brts .+2                    /* serration: kernel raises SYNC */
     sbi  SYNC_IO, SYNC_PIN                /* 2 */
     rjmp .Lcp_finish_and_return
 .Lcp_p1_idle:
     lds  r20, cp_mix_accum                /* 2 (7): hold cleanly! */
     CP_PAD 89                             /* 89 (96 EXACT!) */
+    brts .+2                    /* serration: kernel raises SYNC */
     sbi  SYNC_IO, SYNC_PIN                /* 2 */
     rjmp .Lcp_finish_and_return
 
@@ -361,12 +365,14 @@ cp_phase2:
     ldi  r16, 2                           /* 1 (61) */
     sts  cp_mix_active, r16               /* 2 (63) */
     CP_PAD 33                             /* 33 (96 EXACT!) */
+    brts .+2                    /* serration: kernel raises SYNC */
     sbi  SYNC_IO, SYNC_PIN                /* 2 */
     rjmp .Lcp_finish_and_return
 .Lcp_p2_noreload1:
     CP_PAD 4                              /* 52 + 4 = 56 */
 .Lcp_p2_noreload2:
     CP_PAD 40                             /* 56 + 40 = 96 EXACT! */
+    brts .+2                    /* serration: kernel raises SYNC */
     sbi  SYNC_IO, SYNC_PIN                /* 2 */
     rjmp .Lcp_finish_and_return
 
@@ -411,6 +417,7 @@ cp_phase3:
     CP_PAD 14                             /* 14 (35) */
 .Lcp_uvc_done:
     CP_PAD 61                             /* 61 (96 EXACT!) */
+    brts .+2                    /* serration: kernel raises SYNC */
     sbi  SYNC_IO, SYNC_PIN                /* 2 */
     rjmp .Lcp_finish_and_return
 
@@ -428,10 +435,11 @@ update_sound:
     push r20                              /* 2 (10) */
     push r21                              /* 2 (12) */
     clr  r1                               /* 1 (13) */
-    sbrc ZL, 0                            /* 1 / 2 (14 on ZL=2) */
-    rjmp .Lcp_eq_path
-    sbrs ZL, 1                            /* 2 on ZL=2 (16) */
-    rjmp .Lcp_double_path
+    /* Every call plays a sample. T = ZL bit 2: a VSYNC line, whose sync edge
+     * belongs to the kernel. BST + RJMP here and the BRTS before each SBI
+     * replace the old four-cycle mode test, so HSYNC timing is unchanged. */
+    bst ZL,2
+    rjmp .
     in   r16, AUDIO_PHASE_IO              /* 1 (17) */
     inc  r16                              /* 1 (18) */
     andi r16, 3                           /* 1 (19) */
@@ -449,15 +457,5 @@ update_sound:
     add  ZL, r16                          /* 1 (24) */
     adc  ZH, r1                           /* 1 (25) */
     ijmp                                  /* 2 (27) + jmp(3) = 30! */
-.Lcp_eq_path:
-.Lcp_double_path:
-    clr  r1
-    pop  r21
-    pop  r20
-    pop  r19
-    pop  r18
-    pop  r17
-    pop  r16
-    ret
 
 #include "generated/spiram_adpcm4_music_lut.inc"

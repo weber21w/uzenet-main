@@ -40,7 +40,7 @@ def generate(out, meta):
     for c in new:
         paths=[R/c['source']]if c.get('source')else list((R/'assets/sfx'/c['fighter']).glob('*.wav'))
         source=next(p for p in paths if hashlib.sha256(p.read_bytes()).hexdigest()==c['source_sha256'])
-        raw=subprocess.check_output(['ffmpeg','-v','error','-i',str(source),'-ac','1','-ar','15180','-f','u8','-'])
+        raw=subprocess.check_output(['ffmpeg','-v','error','-i',str(source),'-ac','1','-ar','15720','-f','u8','-'])
         raw+=bytes([128])*(-len(raw)%8);packed=encode_precedent(raw,2)
         assert 2<=len(packed)//2<=32767
         encoded.append((c,source,raw,packed))
@@ -69,7 +69,7 @@ def generate(out, meta):
     for index,(c,source,raw,packed)in enumerate(encoded):
         clip=dict(c,id=len(clips),name=c['fighter'].lower()+'-'+str(c['number']),
             source=str(source.relative_to(R)),offset=addresses[index],bytes=len(packed),
-            pairs=len(packed)//2,first0=packed[0],first1=packed[1],samples=len(raw),seconds=len(raw)/15180)
+            pairs=len(packed)//2,first0=packed[0],first1=packed[1],samples=len(raw),seconds=len(raw)/15720)
         clips.append(clip)
         fighter=next(i for i,f in enumerate(roster) if f['name']==c['fighter'])
         for event in [v for v in [c['event'],*c.get('events',[])]if v is not None]:

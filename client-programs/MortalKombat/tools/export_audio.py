@@ -12,7 +12,7 @@ from PIL import Image,ImageDraw,ImageFont
 ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'build/actors'
 PRESERVE_EXISTING='--preserve-existing' in sys.argv
 # SPI reads carry across banks; 1 KiB alignment avoids wasting whole banks.
-RATE=15180;BASE=((max((OUT/'MK.DAT').stat().st_size,(OUT/'FRONT.DAT').stat().st_size)+1023)//1024)*1024
+RATE=15720;BASE=((max((OUT/'MK.DAT').stat().st_size,(OUT/'FRONT.DAT').stat().st_size)+1023)//1024)*1024
 cue=ROOT/'assets/music/segacd/Mortal Kombat (USA).cue'
 cd_tracks={};current=None
 for line in cue.read_text().splitlines():

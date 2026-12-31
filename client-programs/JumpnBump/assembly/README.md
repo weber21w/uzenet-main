@@ -67,7 +67,8 @@ compare complete ring/workspace/state output, callback order and arguments,
 requests and ABI against the original baseline over 4,096 cases with a real
 timer ISR. The test's SPI callbacks model memory and are not a real-bus benchmark.
 
-Checks: `tools/audit_assembly_link.py`, `tests/run_avr_audio_fill.py`, the
+Checks: `tools/audit_assembly_link.py`, `tests/run_stream_asm.py`,
+`make audio-test`, the
 existing render deadline sweeps and `tools/summarize_native_assembly.py`.
 The production migration does not itself repair the existing live-room E1 error.
 

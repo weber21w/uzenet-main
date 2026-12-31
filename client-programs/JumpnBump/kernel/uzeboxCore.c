@@ -29,6 +29,9 @@
 #include <util/atomic.h> 
 
 /* Video modes may redefine stack top to allocate workspace */
+#if JNB_AUDIO && !defined(UZEBOX_STACK_TOP)
+#define UZEBOX_STACK_TOP 0x0FFF /* the sample ring is above it */
+#endif
 #ifndef UZEBOX_STACK_TOP
 #define UZEBOX_STACK_TOP 0x10FF
 #endif

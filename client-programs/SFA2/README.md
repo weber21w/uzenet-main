@@ -1343,7 +1343,7 @@ transition, preventing a busy channel from cutting off the result.
 
 Ten calls and the complete 192-entry sound directory occupy 41,798 bytes
 at SPI 0x250000. They load once before the title and stay resident. Sources
-are resampled to mono 15,180 Hz, adjusted individually to -18 dBFS RMS with
+are resampled to mono 15,720 Hz, adjusted individually to -18 dBFS RMS with
 peak headroom, then encoded as 2-bit ADPCM. The quieter SNES FIGHT capture
 gets its own boost; the louder replacements are not given the old blanket
 11 dB boost. Source hashes, gain and unused files are recorded in
@@ -1522,7 +1522,7 @@ would spread prefetch, boundary handling and decoding across more lines,
 with an extra 128-byte compressed ring and eight PCM lookahead samples.
 The estimated total extra SRAM is 144-160 bytes before linker alignment.
 The existing 512-byte 2-bit lookup table can serve both auxiliary decoders.
-At the assets' nominal 15,180 Hz, the new channel needs 3,795 compressed
+At the assets' nominal 15,720 Hz, the new channel needs 3,930 compressed
 bytes/second. Its 126 usable ring bytes cover 33.20 ms. A 64-byte ring has
 only 62 usable bytes, or 16.34 ms, shorter than one video field with the
 current refill cadence. A larger buffer helps service gaps but does not
@@ -2357,7 +2357,7 @@ FIGHT remains visible and controls stay locked until its voice finishes
 
 Original SNES ROUND ONE/TWO/THREE, FIGHT and KO voices are extracted from the
 supplied ROM, with isolated SPC playback and BRR source matches recorded in
-assets/sfx/Announcer/sources.json. Five mono 15,180 Hz 2-bit ADPCM clips occupy
+assets/sfx/Announcer/sources.json. Five mono 15,720 Hz 2-bit ADPCM clips occupy
 30,022 SPI bytes plus 40 descriptor bytes. An 11 dB gain boost is applied
 before encoding; supplied source WAVs remain unchanged. Announcements queue behind any
 current fighter voice without resetting an in-flight SFX ring-buffer fetch.
@@ -3448,7 +3448,7 @@ field to prepare. Fighting mechanics and a CPU opponent are still pending.
 
 All **28 supplied WAVs** are included: Ryu 00–11 and Ken 00–15, totaling
 17.356 seconds. They are resampled from their declared 22,050/11,025 Hz rates
-to mono 15,180 Hz, then encoded into the existing **2-bit precedent ADPCM**
+to mono 15,720 Hz, then encoded into the existing **2-bit precedent ADPCM**
 effects lane. The complete effects bank occupies **65,890 bytes** of SPI RAM.
 Sources are untouched and SHA-256 hashes are recorded in
 `build/sfx/manifest.json`. Numeric IDs are retained; move/voice labels have
@@ -3523,7 +3523,7 @@ so eight columns are omitted to retain the output window and normal sync.
 This diagnostic crop is not a decision about the final game's dimensions.
 
 Music uses the supplied Saturn `S010.genh` intro followed by looping
-`S011.genh`, converted to mono MegaBomber 4-bit ADPCM at nominal 15,180 Hz.
+`S011.genh`, converted to mono MegaBomber 4-bit ADPCM at nominal 15,720 Hz.
 Their track identity is not inferred from the filenames. The effects lane
 uses a synthetic impact placeholder encoded with MegaBomber's 2-bit codec;
 it is triggered repeatedly to exercise both channels. All graphics and audio

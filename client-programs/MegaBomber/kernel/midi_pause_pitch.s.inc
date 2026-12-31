@@ -67,19 +67,6 @@ MidiPauseTick:
     clr r1
     st Z,r24
     std Z+1,r25
-    /* Advance the same nine missing phase steps as the approved audition. */
-    ldi r18,9
-    mul r24,r18
-    movw r20,r0
-    mul r25,r18
-    add r21,r0
-    clr r1
-    ldd r18,Z+2
-    ldd r19,Z+3
-    add r20,r18
-    adc r21,r19
-    std Z+2,r20
-    std Z+3,r21
     rjmp .Lpause_next
 .size MidiPauseTick,.-MidiPauseTick
 #include "../data/music/pause_pitch_steps.inc"

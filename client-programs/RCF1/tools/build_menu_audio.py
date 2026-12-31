@@ -10,7 +10,7 @@ from build_finish_jingle import source_pcm, encode_finish, compact_header
 from build_m18_fused_adpcm import align8, split_segments, write_wav
 
 ROOT = Path(__file__).resolve().parents[1]
-RATE = 15180
+RATE = 15720
 
 
 def encode_music(source):

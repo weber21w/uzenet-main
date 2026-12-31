@@ -1306,7 +1306,7 @@ is checked byte-for-byte against the bank. `MK3SND.H` names the sound events;
 PS1 ADPCM and CD audio. `tools/export_psx_audio.py` directly reuses
 MortalKombat's ADPCM encoders and the existing three-lane mixer ABI.
 
-The result is mono at 15,180 Hz: four-bit music and two-bit sound effects.
+The result is mono at 15,720 Hz: four-bit music and two-bit sound effects.
 PS1 reverb, ADSR and the original sound scheduler are not emulated. Clips for
 omitted, unreachable fighters remain inherited. Conversion metadata and
 reference samples are under `build/actors/audio.json` and `audio-reference/`.

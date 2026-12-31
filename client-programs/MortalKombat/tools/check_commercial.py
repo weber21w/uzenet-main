@@ -45,7 +45,7 @@ try:
    consumed=num('music_pos',4)-m['audio_slot']-(num('audio_music_head')-num('audio_music_tail'))%192
    ticks=(num('vsync_counter',2)-st['start'])&65535
    if mode!='pressure':
-    error=abs(consumed-ticks*253/2);max_sync_error=max(max_sync_error,error);assert error<254,('A/V clock',error,frame)
+    error=abs(consumed-ticks*262/2);max_sync_error=max(max_sync_error,error);assert error<263,('A/V clock',error,frame)
    samples+=1
   if frame==30:
    values=[e['value'] for e in api.command('AUDIO_DEBUG READ')['events']];audible=bool(values) and max(values)-min(values)>16;assert audible,'commercial PWM is silent'
