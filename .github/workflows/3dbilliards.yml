@@ -45,11 +45,16 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-22.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       contents: write
       actions: read
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: client-programs/ci_publish_release.py
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: 3dbilliards-${{ github.sha }}
@@ -62,13 +67,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          pub="$GITHUB_WORKSPACE/client-programs/ci_publish_release.py"
           cd release
           sha256sum --check SHA256SUMS.txt
           # Unrelated main changes do not suppress this game's download. Skip
           # only if newer game sources or workflow inputs superseded this build.
-          head=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)
-          current_tree=$(gh api "repos/$GH_REPO/contents/client-programs?ref=$head" --jq '.[] | select(.name == "3dBilliards") | .sha')
-          current_workflow=$(gh api "repos/$GH_REPO/contents/.github/workflows/3dbilliards.yml?ref=$head" --jq .sha)
+          head=$(python3 "$pub" read "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)
+          current_tree=$(python3 "$pub" read "repos/$GH_REPO/contents/client-programs?ref=$head" --jq '.[] | select(.name == "3dBilliards") | .sha')
+          current_workflow=$(python3 "$pub" read "repos/$GH_REPO/contents/.github/workflows/3dbilliards.yml?ref=$head" --jq .sha)
           export CURRENT_TREE="$current_tree" CURRENT_WORKFLOW="$current_workflow"
           python3 - <<'PY'
           import hashlib, json, os
@@ -90,17 +96,7 @@ jobs:
             exit 0
           fi
           tag=3dbilliards-latest
-          if gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
-            gh api --method PATCH "repos/$GH_REPO/git/refs/tags/$tag" -f sha="$SOURCE_COMMIT" -F force=true >/dev/null
-          else
-            gh api --method POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$SOURCE_COMMIT" >/dev/null
-          fi
-          if gh release view "$tag" --json id >/dev/null 2>&1; then
-            gh release upload "$tag" 3DBILLRD.UZE SHA256SUMS.txt build.json --clobber
-            gh release edit "$tag" --title '3dBilliards latest successful main build' --notes-file notes.md --latest=false
-          else
-            gh release create "$tag" 3DBILLRD.UZE SHA256SUMS.txt build.json --verify-tag \
-              --title '3dBilliards latest successful main build' --notes-file notes.md --prerelease --latest=false
-          fi
+          python3 "$pub" publish --tag "$tag" --title '3dBilliards latest successful main build' \
+            --notes-file notes.md --prerelease 3DBILLRD.UZE SHA256SUMS.txt build.json
           echo '### 3dBilliards download' >> "$GITHUB_STEP_SUMMARY"
           echo "[Download 3DBILLRD.UZE](https://github.com/$GH_REPO/releases/download/$tag/3DBILLRD.UZE)" >> "$GITHUB_STEP_SUMMARY"
