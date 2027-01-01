@@ -5,7 +5,7 @@
 #include "primalrage_commands_assets.h"
 /* Reuse pre-palette alignment space; clocks are still reset/rolled back. */
 static PrimalCommandState primal_commands[2][12] __attribute__((section(".bss.primal_state")))={{{0}}};
-static uint8_t PrimalSpecialChord(uint16_t input){return !!(input&(G_B|G_Y))&&!!(input&(G_A|G_X));}
+static __attribute__((noinline,noclone,pure)) uint8_t PrimalSpecialChord(uint16_t input){return !!(input&(G_B|G_Y))&&!!(input&(G_A|G_X));}
 /* All seven command banks occupy one SPI page. Keep loop offsets 16-bit;
  * widening happens only at the foreground SPI call boundary. */
 typedef char PrimalCommandPageFits[(PRIMAL_COMMAND_BASE&65535UL)==0&&7UL*PRIMAL_COMMAND_FIGHTER_BYTES<=65536UL?1:-1];
@@ -34,10 +34,10 @@ PRIMAL_PHASE_OPT static uint16_t PrimalCommandsUpdate(uint8_t i,uint16_t input,u
     for(uint8_t k=0;k<count;k++,address+=64){
         PRIMAL_AUDIO_SERVICE();AudioRead(PRIMAL_COMMAND_BASE+address,walk_cache,64);
         if(primal_finish[0]==PRIMAL_FINISH_WINDOW?(walk_cache[7]<50):(walk_cache[7]>=50))continue;
-        /* Native dispatch sees last field's ready command, after its final
-         * usable timer check. New matches become selectable next field. */
-        uint8_t ready=PrimalCommandStep(&primal_commands[i][k],(const PrimalCommandUnit *)(walk_cache+8),sample);
-        if(!pending&&ready)pending=k+1;
+        /* The native selector scans state8 after this field's matcher.
+         * Expiry has already run; a new completed pattern is usable now. */
+        PrimalCommandStep(&primal_commands[i][k],(const PrimalCommandUnit *)(walk_cache+8),sample);
+        if(!pending&&primal_commands[i][k].step==8)pending=k+1;
     }
     GAME_SLOT(game.motion,i).qcf.step=pending;
     return sample;

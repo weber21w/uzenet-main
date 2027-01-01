@@ -8,7 +8,7 @@
   "spi_transactions_equal": true,
   "sfa_preprocessed_assembly_unchanged": true,
   "compositor_source_sha256": "c464ff6d5e4147fae18287cb22101c68433a956ef6b9dabf01cfc50a212bdf84",
-  "firmware_sha256": "e8444b07fcdb1c0eda6eb42a757619e1739c534d08a9b0a6d6344a94a2641b8e",
+  "firmware_sha256": "f7990578f29bedfa0166cd0e6b2248fec4f00ca0733dd34a7199d4b93919ab58",
   "source_firmware_sha256": "9325a6df5b1a219081de5f2b19ff44c35606ba9215255809227a064201327a00",
   "payload_sha256": "7334f9aa608db24a3aee14256e0b4ad1d8e60a5d2fdc1c576f639ae29ee84177",
   "hardware_tested": false,

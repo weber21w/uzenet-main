@@ -123,7 +123,7 @@
   "discarded_retention_table": true,
   "host_logical_object_order_emitted": true,
   "full_host_struct_abi_interoperability_tested": false,
-  "firmware_sha256": "e8444b07fcdb1c0eda6eb42a757619e1739c534d08a9b0a6d6344a94a2641b8e",
+  "firmware_sha256": "f7990578f29bedfa0166cd0e6b2248fec4f00ca0733dd34a7199d4b93919ab58",
   "runtime_roundtrip_validated": false,
   "irq_validated": false,
   "hardware_tested": false,

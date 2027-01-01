@@ -1,10 +1,10 @@
 {
   "passed": true,
-  "rom_sha256": "9b14890e24d336014c11711033ace59cc0833d6410359a3057f19a44dfb3cf7b",
+  "rom_sha256": "37686af642a2cd5ed71d83af67eb3c3adacb8cac609cabaf794296500e674fea",
   "committed_cadence_wraps": [
     [
       [
-        5997,
+        5998,
         455,
         0,
         171
@@ -12,7 +12,7 @@
     ],
     [
       [
-        5996,
+        5998,
         455,
         0,
         171

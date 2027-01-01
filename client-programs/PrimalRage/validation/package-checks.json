@@ -3,11 +3,11 @@
   "experimental": true,
   "deployable": false,
   "published": false,
-  "rom_sha256": "9b14890e24d336014c11711033ace59cc0833d6410359a3057f19a44dfb3cf7b",
-  "firmware_sha256": "e8444b07fcdb1c0eda6eb42a757619e1739c534d08a9b0a6d6344a94a2641b8e",
+  "rom_sha256": "37686af642a2cd5ed71d83af67eb3c3adacb8cac609cabaf794296500e674fea",
+  "firmware_sha256": "f7990578f29bedfa0166cd0e6b2248fec4f00ca0733dd34a7199d4b93919ab58",
   "packer": "/home/datastream/dev/uzebox-master/tools/packrom/packrom",
   "file_bytes": 94512112,
-  "flash_bytes": 61438,
+  "flash_bytes": 61420,
   "dependency_offset": 61952,
   "dependency_bytes": 94450160,
   "unchanged_payload_sha256": null,
@@ -15,7 +15,7 @@
   "original_payload_prefix_preserved": false,
   "continuous_scanline_audio": true,
   "source_release_rom_sha256": "302bc471bea5139ad9c9e7eecd44f31bacebcd0224c9354eadd1419f7c35608e",
-  "checker_sha256": "b06519c78f6d2a3fe1ba98a1ac391c8b55697d2969f902025aa2bf930579b9c3",
+  "checker_sha256": "8540ced112ecedff2520015a230e6a16efd519a7abaa8182d82b058f563b71d0",
   "hardware_tested": false,
   "scope": "Package a fitting, component-checked status prototype for local emulator work.\n\nNever publish to default. The experimental game remains unapproved for release\nuntil native activation/interruption scheduling, rollback, audio and exact GPIO\nregressions pass. The test image is still one padded UZE with embedded assets.\n"
 }

@@ -1,7 +1,10 @@
 {
   "passed": true,
+  "rom_sha256": "37686af642a2cd5ed71d83af67eb3c3adacb8cac609cabaf794296500e674fea",
   "peers": [
     {
+      "slot": 0,
+      "trace": "cadence-uart/0/sync-edges.bin",
       "fields": 7901,
       "horizontal_pulses": 1998954,
       "horizontal_period_clocks": 1820,
@@ -10,22 +13,23 @@
       "vertical_low_clocks": [
         68,
         774
-      ],
-      "rom_sha256": "9b14890e24d336014c11711033ace59cc0833d6410359a3057f19a44dfb3cf7b"
+      ]
     },
     {
-      "fields": 8400,
-      "horizontal_pulses": 2125201,
+      "slot": 1,
+      "trace": "cadence-uart/1/sync-edges.bin",
+      "fields": 8395,
+      "horizontal_pulses": 2123936,
       "horizontal_period_clocks": 1820,
       "horizontal_low_clocks": 136,
       "vertical_period_clocks": 910,
       "vertical_low_clocks": [
         68,
         774
-      ],
-      "rom_sha256": "9b14890e24d336014c11711033ace59cc0833d6410359a3057f19a44dfb3cf7b"
+      ]
     }
   ],
-  "rom_sha256": "9b14890e24d336014c11711033ace59cc0833d6410359a3057f19a44dfb3cf7b",
+  "forced_pause_resume": true,
+  "cancel_disconnect": true,
   "hardware_tested": false
 }

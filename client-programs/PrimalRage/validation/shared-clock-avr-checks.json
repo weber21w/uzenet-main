@@ -1,7 +1,7 @@
 {
   "passed": true,
   "component_only": true,
-  "firmware_sha256": "e8444b07fcdb1c0eda6eb42a757619e1739c534d08a9b0a6d6344a94a2641b8e",
+  "firmware_sha256": "f7990578f29bedfa0166cd0e6b2248fec4f00ca0733dd34a7199d4b93919ab58",
   "phase_cases": 110,
   "round_preservation_cases": 110,
   "menu_cases": 1100,
@@ -43,6 +43,6 @@
   "full_timeout_sequence_verified": false,
   "hardware_tested": false,
   "published": false,
-  "checker_sha256": "bc919bf7774c6f26cc54d471a40479052757088a469bb310c3c5019c9883d2a5",
+  "checker_sha256": "c4b392215dbc8ada7a7c3b1be7e52d452813a12dbeb0a0c2fd520f7e212b2716",
   "scope": "Check the isolated linked round divider, menu ownership and timeout dispatch.\n\nNative episode-entry divider phases are supplied once. Actual Clock, Round,\nStepPrepare and timeout code execute. Input decoding/presentation are mocked;\nGameNativeTickPair's simulation callee is replaced with the verified clock\nentry only. This is not full gameplay, initial boot-phase or GPIO acceptance.\n"
 }

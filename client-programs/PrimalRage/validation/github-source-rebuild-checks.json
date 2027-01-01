@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "firmware_sha256": "e8444b07fcdb1c0eda6eb42a757619e1739c534d08a9b0a6d6344a94a2641b8e",
-  "rom_sha256": "9b14890e24d336014c11711033ace59cc0833d6410359a3057f19a44dfb3cf7b",
-  "flash_bytes": 61438
+  "firmware_sha256": "f7990578f29bedfa0166cd0e6b2248fec4f00ca0733dd34a7199d4b93919ab58",
+  "rom_sha256": "37686af642a2cd5ed71d83af67eb3c3adacb8cac609cabaf794296500e674fea",
+  "flash_bytes": 61420
 }

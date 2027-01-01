@@ -3,7 +3,7 @@
   "experimental": true,
   "production_integrated": false,
   "deployable": false,
-  "firmware_sha256": "e8444b07fcdb1c0eda6eb42a757619e1739c534d08a9b0a6d6344a94a2641b8e",
+  "firmware_sha256": "f7990578f29bedfa0166cd0e6b2248fec4f00ca0733dd34a7199d4b93919ab58",
   "tables": {
     "audio_music_delta": {
       "address": 1536,
@@ -39,7 +39,7 @@
   "uart_service_source_unchanged": true,
   "declared_room_identity_change": {
     "room_rom_id": "PRAGE001",
-    "build": 6
+    "build": 7
   },
   "fighter_enabled_equivalence_cases": 512,
   "hardware_tested": false,

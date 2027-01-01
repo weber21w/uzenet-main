@@ -3197,7 +3197,7 @@
   "controls": 152,
   "candidate_fields": 8944,
   "complete_selection_matrix": true,
-  "firmware_sha256": "e8444b07fcdb1c0eda6eb42a757619e1739c534d08a9b0a6d6344a94a2641b8e",
+  "firmware_sha256": "f7990578f29bedfa0166cd0e6b2248fec4f00ca0733dd34a7199d4b93919ab58",
   "payload_sha256": "7334f9aa608db24a3aee14256e0b4ad1d8e60a5d2fdc1c576f639ae29ee84177",
   "native_selection_report_sha256": "6d790c092f7e3b8d109558492bf071ab068d385e193808fa155bace7f1c13a98",
   "hardware_tested": false,

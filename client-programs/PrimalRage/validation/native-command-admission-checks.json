@@ -1,0 +1,477 @@
+{
+  "passed": true,
+  "controls": 14,
+  "fighters": 7,
+  "observations": [
+    {
+      "identity": 0,
+      "native_move": 36,
+      "slot": 0,
+      "admission": 1329,
+      "same_field_completion_and_consumption": true,
+      "changes": [
+        {
+          "field": 1329,
+          "pc": 267500,
+          "old": 2,
+          "new": 3
+        },
+        {
+          "field": 1329,
+          "pc": 268570,
+          "old": 3,
+          "new": 8
+        },
+        {
+          "field": 1329,
+          "pc": 267500,
+          "old": 8,
+          "new": 0
+        }
+      ],
+      "reference": "build/primalrage-native-projectile-pairs/0-36-vs-0-36-delay0-command-states-admission-only/reference.json",
+      "reference_sha256": "0d82bf92cc934639144da7a9681016357886ff44e1864429fc1a734eba4579f7"
+    },
+    {
+      "identity": 0,
+      "native_move": 36,
+      "slot": 1,
+      "admission": 1329,
+      "same_field_completion_and_consumption": true,
+      "changes": [
+        {
+          "field": 1329,
+          "pc": 267500,
+          "old": 2,
+          "new": 3
+        },
+        {
+          "field": 1329,
+          "pc": 268570,
+          "old": 3,
+          "new": 8
+        },
+        {
+          "field": 1329,
+          "pc": 267500,
+          "old": 8,
+          "new": 0
+        }
+      ],
+      "reference": "build/primalrage-native-projectile-pairs/0-36-vs-0-36-delay0-command-states-admission-only/reference.json",
+      "reference_sha256": "0d82bf92cc934639144da7a9681016357886ff44e1864429fc1a734eba4579f7"
+    },
+    {
+      "identity": 1,
+      "native_move": 32,
+      "slot": 0,
+      "admission": 1329,
+      "same_field_completion_and_consumption": true,
+      "changes": [
+        {
+          "field": 1329,
+          "pc": 267500,
+          "old": 2,
+          "new": 3
+        },
+        {
+          "field": 1329,
+          "pc": 268570,
+          "old": 3,
+          "new": 8
+        },
+        {
+          "field": 1329,
+          "pc": 267500,
+          "old": 8,
+          "new": 0
+        }
+      ],
+      "reference": "build/primalrage-native-projectile-pairs/1-32-vs-1-32-delay0-command-states-admission-only/reference.json",
+      "reference_sha256": "66d92f3230affb61fdb48212a7af475936386ddae35ed2c95931d44762ab3403"
+    },
+    {
+      "identity": 1,
+      "native_move": 32,
+      "slot": 1,
+      "admission": 1329,
+      "same_field_completion_and_consumption": true,
+      "changes": [
+        {
+          "field": 1329,
+          "pc": 267500,
+          "old": 2,
+          "new": 3
+        },
+        {
+          "field": 1329,
+          "pc": 268570,
+          "old": 3,
+          "new": 8
+        },
+        {
+          "field": 1329,
+          "pc": 267500,
+          "old": 8,
+          "new": 0
+        }
+      ],
+      "reference": "build/primalrage-native-projectile-pairs/1-32-vs-1-32-delay0-command-states-admission-only/reference.json",
+      "reference_sha256": "66d92f3230affb61fdb48212a7af475936386ddae35ed2c95931d44762ab3403"
+    },
+    {
+      "identity": 2,
+      "native_move": 32,
+      "slot": 0,
+      "admission": 1329,
+      "same_field_completion_and_consumption": true,
+      "changes": [
+        {
+          "field": 1329,
+          "pc": 267500,
+          "old": 2,
+          "new": 3
+        },
+        {
+          "field": 1329,
+          "pc": 268570,
+          "old": 3,
+          "new": 8
+        },
+        {
+          "field": 1329,
+          "pc": 267500,
+          "old": 8,
+          "new": 0
+        }
+      ],
+      "reference": "build/primalrage-native-projectile-pairs/2-32-vs-2-32-delay0-clash-grid-command-states/reference.json",
+      "reference_sha256": "4bd29a68c6b184d31f33c2a4ba6cb8f7b7fa5e52a3f7eb4dd0f64a04e73b85cd"
+    },
+    {
+      "identity": 2,
+      "native_move": 32,
+      "slot": 1,
+      "admission": 1329,
+      "same_field_completion_and_consumption": true,
+      "changes": [
+        {
+          "field": 1329,
+          "pc": 267500,
+          "old": 2,
+          "new": 3
+        },
+        {
+          "field": 1329,
+          "pc": 268570,
+          "old": 3,
+          "new": 8
+        },
+        {
+          "field": 1329,
+          "pc": 267500,
+          "old": 8,
+          "new": 0
+        }
+      ],
+      "reference": "build/primalrage-native-projectile-pairs/2-32-vs-2-32-delay0-clash-grid-command-states/reference.json",
+      "reference_sha256": "4bd29a68c6b184d31f33c2a4ba6cb8f7b7fa5e52a3f7eb4dd0f64a04e73b85cd"
+    },
+    {
+      "identity": 3,
+      "native_move": 42,
+      "slot": 0,
+      "admission": 1329,
+      "same_field_completion_and_consumption": true,
+      "changes": [
+        {
+          "field": 1329,
+          "pc": 267500,
+          "old": 2,
+          "new": 3
+        },
+        {
+          "field": 1329,
+          "pc": 268570,
+          "old": 3,
+          "new": 8
+        },
+        {
+          "field": 1329,
+          "pc": 267500,
+          "old": 8,
+          "new": 0
+        }
+      ],
+      "reference": "build/primalrage-native-projectile-pairs/3-42-vs-3-42-delay0-command-states-admission-only/reference.json",
+      "reference_sha256": "00b121044a0b4a30d7fd7e42f49ac0c9f9c4324065502fd6a8a1b3c269592551"
+    },
+    {
+      "identity": 3,
+      "native_move": 42,
+      "slot": 1,
+      "admission": 1329,
+      "same_field_completion_and_consumption": true,
+      "changes": [
+        {
+          "field": 1329,
+          "pc": 267500,
+          "old": 2,
+          "new": 3
+        },
+        {
+          "field": 1329,
+          "pc": 268570,
+          "old": 3,
+          "new": 8
+        },
+        {
+          "field": 1329,
+          "pc": 267500,
+          "old": 8,
+          "new": 0
+        }
+      ],
+      "reference": "build/primalrage-native-projectile-pairs/3-42-vs-3-42-delay0-command-states-admission-only/reference.json",
+      "reference_sha256": "00b121044a0b4a30d7fd7e42f49ac0c9f9c4324065502fd6a8a1b3c269592551"
+    },
+    {
+      "identity": 4,
+      "native_move": 37,
+      "slot": 0,
+      "admission": 1329,
+      "same_field_completion_and_consumption": true,
+      "changes": [
+        {
+          "field": 1329,
+          "pc": 267500,
+          "old": 2,
+          "new": 3
+        },
+        {
+          "field": 1329,
+          "pc": 268570,
+          "old": 3,
+          "new": 8
+        },
+        {
+          "field": 1329,
+          "pc": 267500,
+          "old": 8,
+          "new": 0
+        }
+      ],
+      "reference": "build/primalrage-native-projectile-pairs/4-37-vs-4-37-delay0-command-states-admission-only/reference.json",
+      "reference_sha256": "19ec5933c2593af4c859646002141418c3d030c8770551a7eb8caa8f926ce99c"
+    },
+    {
+      "identity": 4,
+      "native_move": 37,
+      "slot": 1,
+      "admission": 1329,
+      "same_field_completion_and_consumption": true,
+      "changes": [
+        {
+          "field": 1329,
+          "pc": 267500,
+          "old": 2,
+          "new": 3
+        },
+        {
+          "field": 1329,
+          "pc": 268570,
+          "old": 3,
+          "new": 8
+        },
+        {
+          "field": 1329,
+          "pc": 267500,
+          "old": 8,
+          "new": 0
+        }
+      ],
+      "reference": "build/primalrage-native-projectile-pairs/4-37-vs-4-37-delay0-command-states-admission-only/reference.json",
+      "reference_sha256": "19ec5933c2593af4c859646002141418c3d030c8770551a7eb8caa8f926ce99c"
+    },
+    {
+      "identity": 5,
+      "native_move": 35,
+      "slot": 0,
+      "admission": 1328,
+      "same_field_completion_and_consumption": true,
+      "changes": [
+        {
+          "field": 1328,
+          "pc": 267500,
+          "old": 2,
+          "new": 3
+        },
+        {
+          "field": 1328,
+          "pc": 268570,
+          "old": 3,
+          "new": 8
+        },
+        {
+          "field": 1328,
+          "pc": 267500,
+          "old": 8,
+          "new": 0
+        }
+      ],
+      "reference": "build/primalrage-native-projectile-pairs/5-35-vs-5-35-delay0-command-states-admission-only/reference.json",
+      "reference_sha256": "6758f96c2d0e5bea2387a07f1350a1dca93ecc06b8eef9cb5ef63192cdad45df"
+    },
+    {
+      "identity": 5,
+      "native_move": 35,
+      "slot": 1,
+      "admission": 1328,
+      "same_field_completion_and_consumption": true,
+      "changes": [
+        {
+          "field": 1328,
+          "pc": 267500,
+          "old": 2,
+          "new": 3
+        },
+        {
+          "field": 1328,
+          "pc": 268570,
+          "old": 3,
+          "new": 8
+        },
+        {
+          "field": 1328,
+          "pc": 267500,
+          "old": 8,
+          "new": 0
+        }
+      ],
+      "reference": "build/primalrage-native-projectile-pairs/5-35-vs-5-35-delay0-command-states-admission-only/reference.json",
+      "reference_sha256": "6758f96c2d0e5bea2387a07f1350a1dca93ecc06b8eef9cb5ef63192cdad45df"
+    },
+    {
+      "identity": 6,
+      "native_move": 37,
+      "slot": 0,
+      "admission": 1328,
+      "same_field_completion_and_consumption": true,
+      "changes": [
+        {
+          "field": 1328,
+          "pc": 267500,
+          "old": 2,
+          "new": 3
+        },
+        {
+          "field": 1328,
+          "pc": 268570,
+          "old": 3,
+          "new": 8
+        },
+        {
+          "field": 1328,
+          "pc": 267500,
+          "old": 8,
+          "new": 0
+        }
+      ],
+      "reference": "build/primalrage-native-projectile-pairs/6-37-vs-6-37-delay0-clash-grid-command-states/reference.json",
+      "reference_sha256": "4eb74e921f0fb02683589007dca4370565e40d180f6d6d3dc4bee27048fdfdd4"
+    },
+    {
+      "identity": 6,
+      "native_move": 37,
+      "slot": 1,
+      "admission": 1328,
+      "same_field_completion_and_consumption": true,
+      "changes": [
+        {
+          "field": 1328,
+          "pc": 267500,
+          "old": 2,
+          "new": 3
+        },
+        {
+          "field": 1328,
+          "pc": 268570,
+          "old": 3,
+          "new": 8
+        },
+        {
+          "field": 1328,
+          "pc": 267500,
+          "old": 8,
+          "new": 0
+        }
+      ],
+      "reference": "build/primalrage-native-projectile-pairs/6-37-vs-6-37-delay0-clash-grid-command-states/reference.json",
+      "reference_sha256": "4eb74e921f0fb02683589007dca4370565e40d180f6d6d3dc4bee27048fdfdd4"
+    }
+  ],
+  "references": [
+    {
+      "path": "build/primalrage-native-projectile-pairs/0-36-vs-0-36-delay0-command-states-admission-only/reference.json",
+      "sha256": "0d82bf92cc934639144da7a9681016357886ff44e1864429fc1a734eba4579f7",
+      "program_sha256": "547975ae3ae456c85c0601b52ebeda14d71d935fdf7514973de34b8a247416e7"
+    },
+    {
+      "path": "build/primalrage-native-projectile-pairs/1-32-vs-1-32-delay0-command-states-admission-only/reference.json",
+      "sha256": "66d92f3230affb61fdb48212a7af475936386ddae35ed2c95931d44762ab3403",
+      "program_sha256": "547975ae3ae456c85c0601b52ebeda14d71d935fdf7514973de34b8a247416e7"
+    },
+    {
+      "path": "build/primalrage-native-projectile-pairs/2-32-vs-2-32-delay0-clash-grid-command-states/reference.json",
+      "sha256": "4bd29a68c6b184d31f33c2a4ba6cb8f7b7fa5e52a3f7eb4dd0f64a04e73b85cd",
+      "program_sha256": "547975ae3ae456c85c0601b52ebeda14d71d935fdf7514973de34b8a247416e7"
+    },
+    {
+      "path": "build/primalrage-native-projectile-pairs/3-42-vs-3-42-delay0-command-states-admission-only/reference.json",
+      "sha256": "00b121044a0b4a30d7fd7e42f49ac0c9f9c4324065502fd6a8a1b3c269592551",
+      "program_sha256": "547975ae3ae456c85c0601b52ebeda14d71d935fdf7514973de34b8a247416e7"
+    },
+    {
+      "path": "build/primalrage-native-projectile-pairs/4-37-vs-4-37-delay0-command-states-admission-only/reference.json",
+      "sha256": "19ec5933c2593af4c859646002141418c3d030c8770551a7eb8caa8f926ce99c",
+      "program_sha256": "547975ae3ae456c85c0601b52ebeda14d71d935fdf7514973de34b8a247416e7"
+    },
+    {
+      "path": "build/primalrage-native-projectile-pairs/5-35-vs-5-35-delay0-command-states-admission-only/reference.json",
+      "sha256": "6758f96c2d0e5bea2387a07f1350a1dca93ecc06b8eef9cb5ef63192cdad45df",
+      "program_sha256": "547975ae3ae456c85c0601b52ebeda14d71d935fdf7514973de34b8a247416e7"
+    },
+    {
+      "path": "build/primalrage-native-projectile-pairs/6-37-vs-6-37-delay0-clash-grid-command-states/reference.json",
+      "sha256": "4eb74e921f0fb02683589007dca4370565e40d180f6d6d3dc4bee27048fdfdd4",
+      "program_sha256": "547975ae3ae456c85c0601b52ebeda14d71d935fdf7514973de34b8a247416e7"
+    }
+  ],
+  "passive_instrumentation_repeat_checks": [
+    {
+      "base": "6-36-vs-6-36-delay0",
+      "instrumented": "6-36-vs-6-36-delay0-clash-grid",
+      "identical_files": [
+        "contacts-frames.tsv",
+        "shots.tsv",
+        "damage-writes.tsv"
+      ]
+    },
+    {
+      "base": "6-37-vs-6-37-delay0",
+      "instrumented": "6-37-vs-6-37-delay0-clash-grid-command-states",
+      "identical_files": [
+        "contacts-frames.tsv",
+        "shots.tsv",
+        "damage-writes.tsv"
+      ]
+    }
+  ],
+  "current_ready_selector_address": "0x41a96",
+  "checker_sha256": "3b0dce4fde70f20bd60a908306860fad63cfa067f7b401418093ac5d7c12b7c4",
+  "avr_implemented": false,
+  "hardware_tested": false,
+  "all_regular_commands_verified": false,
+  "full_gameplay_parity": false,
+  "scope": "Audit physical native command completion/consumption observations.\n\nBind passive matcher writes to the field in which the actor starts its move.\nNo missing artwork, offsets, code or protection data are inferred or changed.\n"
+}

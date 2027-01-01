@@ -1631,7 +1631,7 @@ static __attribute__((noinline)) PRIMAL_PHASE_OPT void PrimalControl(uint8_t i,u
         return;
     }
     if(!ready&&move==255)return;
-    if(!power&&ready&&(input&G_UP)){
+    if(!power&&ready&&(input&G_UP)&&!PrimalSpecialChord(input)){
         move=!(input&(G_LEFT|G_RIGHT))?4:(input&(f->face?G_RIGHT:G_LEFT))?24:5;
         if(game.jump_dx[i])move=move==24?27:move+21;
     }

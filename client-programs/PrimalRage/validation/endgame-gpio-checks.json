@@ -1,14 +1,16 @@
 {
   "passed": true,
-  "fields": 15081,
-  "horizontal_pulses": 3815494,
-  "horizontal_period_clocks": 1820,
-  "horizontal_low_clocks": 136,
-  "vertical_period_clocks": 910,
-  "vertical_low_clocks": [
-    68,
-    774
-  ],
-  "rom_sha256": "9b14890e24d336014c11711033ace59cc0833d6410359a3057f19a44dfb3cf7b",
+  "rom_sha256": "37686af642a2cd5ed71d83af67eb3c3adacb8cac609cabaf794296500e674fea",
+  "gpio": {
+    "fields": 15081,
+    "horizontal_pulses": 3815494,
+    "horizontal_period_clocks": 1820,
+    "horizontal_low_clocks": 136,
+    "vertical_period_clocks": 910,
+    "vertical_low_clocks": [
+      68,
+      774
+    ]
+  },
   "hardware_tested": false
 }

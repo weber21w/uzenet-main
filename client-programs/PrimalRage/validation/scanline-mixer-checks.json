@@ -5,7 +5,7 @@
     {
       "mode": 1,
       "passed": true,
-      "firmware_sha256": "e8444b07fcdb1c0eda6eb42a757619e1739c534d08a9b0a6d6344a94a2641b8e",
+      "firmware_sha256": "f7990578f29bedfa0166cd0e6b2248fec4f00ca0733dd34a7199d4b93919ab58",
       "cases": 864,
       "channels": 3,
       "hsync_body_cycles": 240,
@@ -22,7 +22,7 @@
     {
       "mode": 2,
       "passed": true,
-      "firmware_sha256": "e8444b07fcdb1c0eda6eb42a757619e1739c534d08a9b0a6d6344a94a2641b8e",
+      "firmware_sha256": "f7990578f29bedfa0166cd0e6b2248fec4f00ca0733dd34a7199d4b93919ab58",
       "cases": 864,
       "channels": 3,
       "hsync_body_cycles": 240,
@@ -40,7 +40,7 @@
     {
       "mode": 4,
       "passed": true,
-      "firmware_sha256": "e8444b07fcdb1c0eda6eb42a757619e1739c534d08a9b0a6d6344a94a2641b8e",
+      "firmware_sha256": "f7990578f29bedfa0166cd0e6b2248fec4f00ca0733dd34a7199d4b93919ab58",
       "cases": 864,
       "channels": 3,
       "hsync_body_cycles": 240,
@@ -58,7 +58,7 @@
   "sample_rate_hz": 15734.263736263736,
   "all_90_aux_states": true,
   "c_reference_sha256": "70b0ccbc720a4ccaf06c2b0fc7a011bec13f94c47c496ad8b9b2427b49575515",
-  "firmware_sha256": "e8444b07fcdb1c0eda6eb42a757619e1739c534d08a9b0a6d6344a94a2641b8e",
+  "firmware_sha256": "f7990578f29bedfa0166cd0e6b2248fec4f00ca0733dd34a7199d4b93919ab58",
   "checker_sha256": "b515ff2941abc3fc575999491f1152cd2621d8fbcf2877b91cee4b3f914c8344",
   "hardware_tested": false,
   "scope": "Cross-check actual AVR decode/mix paths against the portable C reference.\n\nReuse the retained ring/reset/EOF/wrap fixture matrix. All three video modes\nmust advance the same three decoders and emit the same reference sample with\nthe same 240-cycle body. Sync edges remain mode-specific. No IRQ/SPI stubs\nreplace the actual mixer instructions; full-emulator GPIO is a separate gate.\n"

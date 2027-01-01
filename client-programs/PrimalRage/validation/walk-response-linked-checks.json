@@ -238,9 +238,9 @@
       "differences": []
     }
   ],
-  "firmware_sha256": "e8444b07fcdb1c0eda6eb42a757619e1739c534d08a9b0a6d6344a94a2641b8e",
+  "firmware_sha256": "f7990578f29bedfa0166cd0e6b2248fec4f00ca0733dd34a7199d4b93919ab58",
   "payload_sha256": "7334f9aa608db24a3aee14256e0b4ad1d8e60a5d2fdc1c576f639ae29ee84177",
-  "checker_sha256": "1354be9e3621e099fbb8190eb9ac41fdcbf09ef3221f208154132bbf4d822427",
+  "checker_sha256": "4ff5f798505db698794a08de8a6b4e20f4f7d511f7386fe1fd6326b6713d1b1d",
   "world_contacts_tested": false,
   "live_gpio_tested": false,
   "hardware_tested": false,

@@ -3,10 +3,10 @@
   "url": "https://uzenet.us/api/roms/139/download",
   "http_status": 200,
   "file_bytes": 94512112,
-  "rom_sha256": "9b14890e24d336014c11711033ace59cc0833d6410359a3057f19a44dfb3cf7b",
+  "rom_sha256": "37686af642a2cd5ed71d83af67eb3c3adacb8cac609cabaf794296500e674fea",
   "content_length": "94512112",
-  "etag": null,
+  "hardware_tested": false,
+  "verified_at": "2027-01-01T07:14:21.926327+00:00",
   "release_validation_verified": true,
-  "downloads_page_verified": true,
-  "hardware_tested": false
+  "downloads_page_verified": true
 }

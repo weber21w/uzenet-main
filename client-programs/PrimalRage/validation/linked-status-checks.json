@@ -4,7 +4,7 @@
   "production_integrated": false,
   "deployable": false,
   "packaged": false,
-  "firmware_sha256": "e8444b07fcdb1c0eda6eb42a757619e1739c534d08a9b0a6d6344a94a2641b8e",
+  "firmware_sha256": "f7990578f29bedfa0166cd0e6b2248fec4f00ca0733dd34a7199d4b93919ab58",
   "source_rom_sha256": "302bc471bea5139ad9c9e7eecd44f31bacebcd0224c9354eadd1419f7c35608e",
   "native_gate_cases": 544,
   "live_native_clock_fields": 3220,
@@ -31,7 +31,7 @@
   },
   "scope": "Check actual linked temporary-status prototype routines against native data.\n\nRun the isolated firmware's gate, two-actor tick, damage and life code with\ninstrumented SPI. Natural activation phases are supplied from the native\njournal; live AVR scheduler/callback placement and hardware are not verified.\nAn oversized experimental BIN is never packaged or deployed by this checker.\n",
   "checker_sha256": "44e4120f91e6836c9d4d368bde06d74cbca97e8f29bebfa90e8a3ac43b94e232",
-  "fit_report_sha256": "0d2a9f4d2b38c0672112f1690716a82b522accc76311a954c11399cbe0364cc6",
+  "fit_report_sha256": "b88b200ea8336a5a874aae1422ae1f89b9b1c0482701ae2a29e994264bd44b78",
   "hardware_tested": false,
   "limits": [
     "Activation phase supplied from native capture; real game scheduler and interruptions unverified.",
