@@ -18,7 +18,7 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-22.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: client-programs/BoneShakers
@@ -38,7 +38,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          head=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)
+          pub="$GITHUB_WORKSPACE/client-programs/ci_publish_release.py"
+          head=$(python3 "$pub" read "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)
           if [[ "$head" != "$GITHUB_SHA" ]]; then
             echo "A newer push superseded this build."
             exit 0
@@ -54,14 +55,5 @@ jobs:
           Disconnect/rejoin validation is recorded in client-programs/BoneShakers/README.md.
           EOF
           tag=boneshakers-latest
-          if gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
-            gh api --method PATCH "repos/$GH_REPO/git/refs/tags/$tag" -f sha="$GITHUB_SHA" -F force=true >/dev/null
-          else
-            gh api --method POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" >/dev/null
-          fi
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" dist/BONESHKR.UZE --clobber
-            gh release edit "$tag" --title 'BoneShakers latest build' --notes-file dist/release-notes.md --latest=false
-          else
-            gh release create "$tag" dist/BONESHKR.UZE --verify-tag --title 'BoneShakers latest build' --notes-file dist/release-notes.md --latest=false
-          fi
+          python3 "$pub" publish --tag "$tag" --commit "$GITHUB_SHA" --title 'BoneShakers latest build' \
+            --notes-file dist/release-notes.md dist/BONESHKR.UZE

@@ -11,9 +11,10 @@ on:
 permissions:
   contents: read
 
+# Finish a running publication, then build the latest queued source push.
 concurrency:
   group: minigolf-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -47,11 +48,16 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-22.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       contents: write
       actions: read
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: client-programs/ci_publish_release.py
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: minigolf-${{ github.sha }}
@@ -64,6 +70,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          pub="$GITHUB_WORKSPACE/client-programs/ci_publish_release.py"
           cd release
           sha256sum --check SHA256SUMS.txt
           python3 - <<'PY'
@@ -85,13 +92,7 @@ jobs:
           PY
           # This tag identifies the rolling download channel. build.json records
           # the exact source commit; no game tags or repository-wide latest move.
-          if ! gh release view minigolf-latest --json id >/dev/null 2>&1; then
-            gh release create minigolf-latest MINIGOLF.UZE SHA256SUMS.txt build.json \
-              --target "$SOURCE_COMMIT" --title 'MiniGolf latest successful main build' \
-              --notes-file notes.md --prerelease --latest=false
-          else
-            gh release upload minigolf-latest MINIGOLF.UZE SHA256SUMS.txt build.json --clobber
-            gh release edit minigolf-latest --title 'MiniGolf latest successful main build' --notes-file notes.md
-          fi
+          python3 "$pub" publish --tag minigolf-latest --title 'MiniGolf latest successful main build' \
+            --notes-file notes.md --prerelease --keep-tag MINIGOLF.UZE SHA256SUMS.txt build.json
           echo '### MiniGolf download' >> "$GITHUB_STEP_SUMMARY"
           echo "[Download MINIGOLF.UZE](https://github.com/$GH_REPO/releases/download/minigolf-latest/MINIGOLF.UZE)" >> "$GITHUB_STEP_SUMMARY"
