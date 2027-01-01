@@ -6,6 +6,8 @@
 - **Functions**: **395** exported, **441** with static ones. Every one has been read
 - **ASFLAGS**: `--text-section-literals --longcalls`
 
+**Looking up one function?** See [libnet80211_functions.md](libnet80211_functions.md): all 441, with callers and known bugs.
+
 ---
 
 ## Object Inventory (25 Objects)
@@ -72,12 +74,12 @@ Everything below was read from the release library. Items marked *(derived)* fol
 | Finding | Effect | Can we change it? |
 |---|---|---|
 | A dead access point is noticed after about **8.5 s** *(derived)*: 6 s without a beacon, then 5 probes 500 ms apart | A game sees silence, not an error, for that long | `esp_wifi_set_inactive_time()`, 3 s or more. Use a game-level timeout for anything faster |
-| The library **never reconnects** after losing the access point | Something else must call `esp_wifi_connect()` | The AT layer does (`AT+CWRECONNCFG`); our room code calls it itself |
+| The library **never connects by itself**, neither at start nor after losing the access point. `esp_wifi_set_auto_connect()` only stores a value that nothing acts on | Something else must call `esp_wifi_connect()` | The AT layer does (`AT+CWRECONNCFG`); our room code calls it itself |
 | A scan while connected leaves the channel for **120 ms at a time** (360 ms on channels 12-13), with 30 ms at home between | About 2.4 s of stutter for channels 1-13 *(derived)* | Do not scan during play, or scan one channel |
 | Each scan hop changes channel **with interrupts masked** | UART bytes can be lost at high baud during a scan. Not measured | Do not stream during a scan |
 | Setting a soft-AP password runs the full WPA2 key calculation (4,096 rounds) **with interrupts masked** | Nothing reads the UART until it ends. The LAN room host does this. Not measured | Keep the console quiet while a room is being created, or pass a ready-made 64-digit key |
 | Settings calls write flash **with interrupts masked** when storage is `FLASH` | Same UART risk, plus flash wear | `esp_wifi_set_storage(WIFI_STORAGE_RAM)` or `AT+SYSSTORE=0` |
-| The default protocol is **802.11b/g**, not 802.11n | 54 Mbps is the top rate unless `AT+CWSTAPROTO` or `esp_wifi_set_protocol()` turned 11n on | Yes, but the call restarts the station |
+| The default protocol is **802.11b/g**, not 802.11n | 54 Mbps is the top rate unless `AT+CWSTAPROTO` or `esp_wifi_set_protocol()` turned 11n on | Yes, but the call restarts the station. Asked for 11n on an interface that is not there, it [leaves Wi-Fi stopped](libnet80211_functions.md#bugs-and-surprises) |
 
 ### 6. Connecting
 
@@ -117,7 +119,7 @@ The inactive time is 6 s for a station and 300 s for soft-AP clients. It is set 
 | 207 | The access point needs a rate we do not support |
 
 - **Goodbye frames are not checked** unless protected management frames (PMF) are in use, so anyone nearby can disconnect us. PMF is negotiated when `pmf_cfg.capable` is set and the access point offers it.
-- **With PMF,** an unprotected goodbye makes the station ask the access point whether it is still connected. That can take 1 s, and every send fails meanwhile.
+- **With PMF,** an unprotected goodbye makes the station ask the access point whether it is still connected. That can take 1 s, and every send fails meanwhile. A *signed* goodbye to everyone is always dropped, because the library's signature check is wrong; the lost access point is then noticed by its missing beacons.
 - **Channel moves** announced by the access point are followed without disconnecting.
 - When no candidates are left, the radio is switched off until the next `esp_wifi_connect()`.
 
@@ -160,8 +162,9 @@ There are 39 settings, kept in RAM and loaded from flash at start. Out-of-range 
 
 - **When flash is written:** at the moment a value is set, if storage is `FLASH` and saving is compiled in. `wifi_nvs_commit()` writes nothing in this SDK: `nvs_commit()` is a placeholder.
 - **On every connection** the library saves the access point's address (unless one is fixed), its channel and the 700-byte saved-network list. The SDK skips values that have not changed, so joining the same access point writes nothing. Moving between access points of a mesh does write.
-- `wifi_nvs_sta_restore` and `wifi_nvs_ap_restore` are empty. `esp_wifi_restore()` is the one that works.
+- `wifi_nvs_sta_restore` and `wifi_nvs_ap_restore` are empty. `esp_wifi_restore()` is the one that works, but only while Wi-Fi is started; otherwise it returns `0x3002` and changes nothing.
 - `esp_wifi_set_bandwidth()` is empty too: this chip only has 20 MHz.
+- **Station and soft-AP share one protocol setting.** Changing it for one changes both.
 
 ### 11. Interrupts masked by API calls
 

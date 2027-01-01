@@ -40,8 +40,9 @@ the open `main/app_main.c`:
      reads 1 after the escape.
    - It returns early unless the mode is non-zero, `buf[1]==0`, a host is
      present (`buf+4`, 64 bytes) and the socket type (`buf[2]`) is known.
-   - It fills the static link record `s_plink`: type, host, port (u16 at 72),
-     keepalive (u16 at 76), the value at 68 and state 4. It prints
+   - It fills the static link record `s_plink`: type, host, remote port
+     (32-bit at 68), UDP local port (32-bit at 72), keepalive (u16 at 76) and
+     state 4. It prints
      "domain %s".
    - It calls `trans_config_reinit`. That posts message type 10 to
      `at_recv_cmd_queue` (the AT task enters passthrough, as a bare

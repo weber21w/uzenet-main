@@ -102,7 +102,7 @@ Each queue has a 24-byte block that grows **downwards**: subtract `0x18 * queue`
 | `0x3FF20C30/34`, mask `C40/44` | BSSID for soft-AP |
 | `0x3FF20C48/4C`, mask `C58/5C` | Our MAC address, station |
 | `0x3FF20C50/54`, mask `C60/64` | Our MAC address, soft-AP |
-| `0x3FF2006C` | Filter options; bits 0-2 set for sniffing and ESP-NOW |
+| `0x3FF2006C` | Filter options. Set bits hold frames back: 0-2 are cleared for sniffing, 2 and 10 for ESP-NOW. Bit 4 is set during scans |
 | `0x3FF2014C`-`158` minus `0x18 * slot` | Block-ack receive sessions, 8 slots |
 
 ## Encryption

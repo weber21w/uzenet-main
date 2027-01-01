@@ -6,6 +6,8 @@
 - **Functions**: **200** exported + **26** static = **226**, all read instruction by instruction
 - **ASFLAGS**: `--text-section-literals --longcalls`
 
+**Looking up one function?** See [libpp_functions.md](libpp_functions.md): all 226, with callers and known bugs.
+
 `libpp.a` is the real-time heart of the ESP8266 Wi-Fi driver: it owns `ppTask`, the hardware MAC (`0x3FF20000` WDEV registers), TX/RX DMA descriptor pools (`esf_buf`), EDCA/AC queues (`lmac`), rate control (`trc` + `rate_control`), and modem/light sleep state machine (`pm`).
 
 ---
@@ -71,7 +73,7 @@ Everything below was read from the release library. Registers are in [WDEV_REGIS
 | Finding | Effect | Can we change it? |
 |---|---|---|
 | With `CONFIG_ESP8266_WIFI_QOS_ENABLED` off (all our profiles), every data frame uses **queue 0**, the highest-priority one | Shortest wait for the air; also the only queue the hang detector watches | Keep QoS off. Turning it on moves normal traffic to queue 2 on access points that support it |
-| A frame that gets no ACK is retried up to **32 times** or for **1.04 s**, and nothing behind it in that queue moves | A bad moment on the air becomes one long stall, not one lost packet | Yes: `lmacSetRetryLimit(5..20)` or `esp_wifi_internal_set_tx_param()`. Nothing calls either today |
+| A frame that gets no ACK is retried up to **32 times** or for **1.04 s**, and nothing behind it in that queue moves | A bad moment on the air becomes one long stall, not one lost packet | Yes: `lmacSetRetryLimit(5..20)`. Nothing calls it today. `esp_wifi_internal_set_tx_param()` also works, but sets the RTS limit wrongly ([details](libpp_functions.md#bugs-and-surprises)) |
 | From the 8th try (the 5th on slower steps), retries go out at 5.5 Mbps or slower | Retries of long frames use much more air time | Shorter packets, or the retry limit |
 | Data frames are dropped when fewer than **5** receive buffers in a row are free | Limits us to 3 full-size packets in hand with 14 buffers *(derived)* | `CONFIG_ESP8266_WIFI_RX_BUFFER_NUM`, or read the socket sooner |
 | Background transmit-power calibration runs after **5 retries**, not after N frames | It runs more on a bad link, exactly when timing is already poor | `chip6_phy_init_ctrl[67]` bit 0 or 1, see [HIGH_BAUD_AUDIT.md](HIGH_BAUD_AUDIT.md) |
@@ -125,11 +127,12 @@ Each peer has a 72-byte record; there are 9. A "step" is one row below: which ra
 | 10 | 2, 1, 1, 1 | 45% | 1, 1, 1, 1 | n/a | | |
 | 11 | 1, 1, 1, 1 | n/a | | | | |
 
-- **Start:** `CONFIG_WIFI_TX_RATE_SEQUENCE_FROM_HIGH` is on in our profiles, so a station starts at the top (step 0, or step 1 without short guard interval). With it off, it would start at 1 Mbps.
+- **Start:** `CONFIG_WIFI_TX_RATE_SEQUENCE_FROM_HIGH` is on in our profiles, so an 802.11n link starts at step 2 (MCS6) and an 802.11g link at step 0 (54 Mbps). With it off, both would start at 1 Mbps.
 - **Review:** after 100 frames or 100 ms, whichever is first. Success is averaged half-and-half with the previous value. A strong signal lowers the bar.
 - **Up:** one step, at most every 500 ms.
 - **Quirk:** when a faster step fails, the driver doubles that wait (up to 8 s), but stepping back down resets it to 500 ms straight away. So a link at its limit tries the failing rate again about twice a second, at the cost of extra retries.
 - **Down:** one step, at most every 100 ms. Outside a trial, only every 4th review can step down.
+- **Bad streak:** 11 frames that each needed 6 or more retries, with no good frame (under 3) between them, drop a step at once.
 - **Floor:** above about -71 dBm, never below MCS0 (11n) or 6 Mbps (11g). Weaker links may fall to 1 Mbps.
 - **Fixed rates:** broadcast frames use 1 Mbps. Management frames use 6 Mbps on 11g/n links and 1 Mbps on 11b.
 - **Pinning:** `wifi_set_user_rate_limit(mode, interface, fastest, slowest)` limits the steps used. Nothing calls it today.
