@@ -321,6 +321,9 @@ static void fired_count(void){
         if(value<0xa0)break;
     }
 }
+#ifdef __AVR__
+extern void WolfSceneryShot(uint8_t radius);
+#endif
 static void weapon_event(void){
     if(!M(0xc1a1)){
         M(0xc1a1)=1;M(0xc1a2)=M(0xc1a4)=72;M(0xc1a3)=M(0xc1a5)=120;
@@ -351,6 +354,9 @@ static void weapon_event(void){
             else{M(0xc1b3)=1;fire=0;}
         }
         if(fire){
+#ifdef __AVR__
+            WolfSceneryShot(0);
+#endif
             M(0xc129)=1;M(0xc10a)=M(0xc10b)=16;M(0xc110)=1;
             fired_count();M(0xc1b0)=M(0xc1a8)?10:11;
         }
@@ -359,6 +365,9 @@ static void weapon_event(void){
     if((M(0xc089)&4)&&M(0xc119)){
         M(0xc119)--;M(0xc129)=M(0xc110)=M(0xc1b4)=M(0xc11a)=1;
         M(0xc11b)=0;M(0xc10a)=M(0xc10b)=17;
+#ifdef __AVR__
+        WolfSceneryShot(12);
+#endif
     }
 powerup_clock:
     if(M(0xc1a8)&&++M(0xc1a9)>=50){

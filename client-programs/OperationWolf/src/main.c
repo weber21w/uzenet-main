@@ -35,13 +35,14 @@ static volatile uint8_t input_write;
 static uint8_t input_read;
 static FATFS filesystem;
 DRAW_STATE uint8_t work[64];
-static uint8_t old_camera[2];
-static uint16_t old_dirty[2][72];
+DRAW_STATE uint8_t old_camera[2];
+DRAW_STATE uint16_t old_dirty[2][72];
 extern uint8_t wolf_hud0[85],wolf_hud1[85],wolf_hud_front;
 /* The two extra, unscanned HUD bytes are renderer/menu state, not game RAM. */
 extern uint8_t wolf_graphics_started;
 extern volatile uint8_t wolf_menu_keys;
 extern void WolfAtlasReset(void);
+extern void WolfSceneryReset(void),WolfSceneryDraw(void);
 static void hud(void);
 static void hud_bcd(uint8_t *map,uint8_t at,uint8_t value);
 static void options_hud(void);
@@ -49,7 +50,8 @@ DRAW_STATE uint8_t span_left,span_right;
 DRAW_STATE struct {uint8_t x,y;uint16_t pattern;} sprites[64];
 static uint8_t sprite_count;
 DRAW_STATE uint8_t row_count,row_sprites[8];
-static uint8_t back_buffer=1,old_buttons[2],network_started,schedule_reset;
+DRAW_STATE uint8_t back_buffer=1;
+static uint8_t old_buttons[2],network_started,schedule_reset;
 #define death_screen (wolf_game.ram[0x40]==2)
 /* Presentation reuses the dirty-span cache while battle composition is idle.
  * It never aliases source game RAM or adds to the SRAM/stack budget. */
@@ -114,7 +116,7 @@ static void overlay_palette(void){
     for(uint16_t i=16;i<256;i++)wolf_palette[i]=wolf_palette[i&0xc0?2:i&0x30?1:i&15];
 }
 static void net_poll(void){if(wolf_net_state!=WNET_OFF)WolfNetPoll(now_ms());}
-static void bus_wait(void){while(video_ready&&sync_phase&&sync_pulse>=37&&sync_pulse<=206){};}
+void bus_wait(void){while(video_ready&&sync_phase&&sync_pulse>=37&&sync_pulse<=206){};}
 static void read_spi(uint8_t bank,uint16_t address,uint16_t n){
     bus_wait();video_busy=1;SpiRamReadInto(bank,address,work,n);video_busy=0;
 }
@@ -174,7 +176,7 @@ static uint8_t load_assets(void){
 static void show_stage(uint8_t players){
     video_ready=0;
     /* SMS reloads normal CHR here even when C070/C1F9 retain old flags. */
-    wolf_graphics_started=0;WolfAtlasReset();
+    wolf_graphics_started=0;WolfSceneryReset();WolfAtlasReset();
     /* Requested balance option: each mission begins at full life. Keep
      * WolfGameContinue's original SMS recovery rules in the reference core. */
     wolf_game.ram[0x105]=wolf_game.ram[0x106]=wolf_game.damage[0]=wolf_game.damage[1]=0;
@@ -469,6 +471,7 @@ static void hud(void){
     wolf_hud_front=next;
 }
 static __attribute__((noinline,optimize("O2"))) void compose(void){
+    WolfSceneryDraw();
     if(!wolf_scene)return;
     uint8_t camera=ram(0xc103)>>2;camera|=(ram(0xc104)&3)<<6;
     fx_radius=0;fx_mask=0;

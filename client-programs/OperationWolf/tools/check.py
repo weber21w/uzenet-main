@@ -12,6 +12,11 @@ ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'build/port'
 def symbols():
     return {f[-1]:int(f[0],16) for l in (OUT/'OPWOLF.sym').read_text().splitlines() if len(f:=l.split())==3}
+def emulator_path():
+    sdk=Path(os.environ.get('UZEBOX_ROOT',str(ROOT.parents[1])))
+    candidates=(ROOT/'build/emulator-coproc/cuzebox',ROOT/'build/emulator/cuzebox',sdk/'tools/CUzeboxEX/cuzebox')
+    return Path(os.environ.get('CUZEBOX',str(next((p for p in candidates if p.exists()),candidates[-1]))))
+
 class Emulator:
     def __init__(self,folder,extra_config='',realtime=False):
         folder.mkdir(parents=True,exist_ok=True);self.folder=folder
@@ -20,7 +25,7 @@ class Emulator:
         (folder/'config.cfg').write_text(extra_config+f'\nApiServer=1\nApiServerPort={port}\nRenderPath=3\nFrameRateLimiter={1 if realtime else 0}\nSpiRamPagesMode=3\nResidentBootloader=0\n')
         local=ROOT/'build/emulator/cuzebox'
         sdk=Path(os.environ.get('UZEBOX_ROOT',str(ROOT.parents[1])))
-        exe=Path(os.environ.get('CUZEBOX',str(local if local.exists() else sdk/'tools/CUzeboxEX/cuzebox')))
+        exe=emulator_path()
         self.exe=exe
         self.log=(folder/'emulator.log').open('w')
         self.proc=subprocess.Popen([str(exe),'--config',str(folder/'config.cfg'),'--headless','--paused',*([]if realtime else ['--unthrottled']),'--api-port',str(port),

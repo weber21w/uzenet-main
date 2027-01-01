@@ -8,6 +8,7 @@ import hashlib
 import itertools
 import json
 import random
+import re
 import struct
 from avr_spi_model import AVR
 from check import Emulator, OUT, symbols, start_local, skip_presentation
@@ -147,12 +148,43 @@ def playback():
             if wanted==1:
                 a.command('SERIAL_TRACE ON')
                 a.command(f'RUN_TO {e.sym["WolfCoprocInit"]//2}');a.wait()
-                a.command('STEP_OUT');a.wait()
+                # Break before the AVR changes baud, after the firmware has
+                # consumed/validated the complete old-rate capability frame.
+                # The emulator trace samples current module baud at UDR read;
+                # its final buffered CRC byte can therefore be labeled BAD-BAUD
+                # after the module switches, despite a valid UART reception.
+                code=AVR(OUT/'OPWOLF.elf').code
+                switches=[]
+                for pc,(size,op,args,target) in sorted(code.items()):
+                    if not e.sym['WolfCoprocInit']<=pc<e.sym['WolfCoprocInit']+512:continue
+                    following=code.get(pc+size)
+                    if op=='ldi' and args.replace(' ','')=='r24,0x00' and following and following[1]=='ldi' and following[2].replace(' ','')=='r22,0x02':switches.append(pc)
+                assert len(switches)==1,switches
+                a.command(f'RUN_TO {switches[0]//2}');a.wait()
+                capability=a.memory('SRAM',e.sym['wolf_cp_packet'],27)
+                assert capability[:6]==bytes([165,129,1,0,20,0]) and capability[9]&2,capability.hex()
+                crc=0
+                for byte in capability:
+                    crc^=byte
+                    for _ in range(8):crc=(crc>>1)^(140 if crc&1 else 0)
+                assert crc==0 and not e.read('uart_rx_faults'),'Capability frame CRC/UART error'
+                probe_trace=a.command('SERIAL_TRACE READ 0 128')['lines']
+                rx=[(int(m[1]),line)for line in probe_trace if (m:=re.search(r'\bRX\s+(\d+)b',line))]
+                assert sum(n for n,line in rx)==27
+                bad=[(n,line)for n,line in rx if '[GOOD]'not in line]
+                assert not bad or (len(bad)==1 and bad[0][0]==1 and bad[0]==rx[-1] and '[BAD-BAUD]'in bad[0][1]),bad
+                (e.folder/'capability-before-baud.json').write_text(json.dumps({'packet_hex':capability.hex(),'crc':crc,'uart_faults':e.read('uart_rx_faults'),'buffered_crc_baud_label':bool(bad),'trace':probe_trace},indent=2)+'\n')
+                boot_returns=[pc+size for pc,(size,op,args,target)in code.items()
+                    if op in ('call','rcall') and target==e.sym['WolfCoprocInit']
+                    and code.get(pc+size,(0,'','',None))[1]=='ldi'
+                    and code[pc+size][2].replace(' ','')=='r24,0x21']
+                assert len(boot_returns)==1,boot_returns
+                # STEP_OUT expects the entry stack pointer; after inspecting
+                # inside the prologue, resume to the observed caller instead.
+                a.command(f'RUN_TO {boot_returns[0]//2}');a.wait()
                 trace=a.command('SERIAL_TRACE READ 0 128')['lines']
                 assert any('UBRR0L=0x00' in line for line in trace)
                 assert any('TX  44b' in line and '[GOOD]' in line for line in trace)
-                assert any('RX  27b' in line and '[GOOD]' in line for line in trace)
-                assert not any('RX ' in line and '[GOOD]' not in line for line in trace)
                 (e.folder/'bootstrap-trace.json').write_text(json.dumps(trace,indent=2)+'\n')
                 a.command('SERIAL_TRACE OFF')
             a.frames(180)
@@ -182,6 +214,7 @@ def playback():
                 before=e.read('wolf_audio_frames',2);a.frames(60)
                 assert (e.read('wolf_audio_frames',2)-before)&65535==60
                 result['dropped_reply_native_fallback']=True
+            if wanted==1:result['capability_frame_validated_before_baud_switch']=True
             results.append(result)
         finally:e.close()
     return results

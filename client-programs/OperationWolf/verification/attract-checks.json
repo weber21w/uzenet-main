@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "uze_sha256": "6c72a344a81287c77d6489d221809ae0b1a96ec7dff5338079d12fd7da38b304",
+  "uze_sha256": "b00d567e7f8239bf037136aef009b70007ba3c762f2bd00101acc18a09a41224",
   "scope": "Native chooser hold and input tests; historical SMS attract metadata only; not gameplay",
   "source": {
     "reference": "SMS $3249 title idle; $2d7f..$2ef8 attract loop",

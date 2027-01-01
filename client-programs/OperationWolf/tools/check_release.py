@@ -31,7 +31,18 @@ def main():
     assert hashlib.sha256(rom.read_bytes()).hexdigest() == digest
     directory = ROOT / 'build/release-checks' / str(build['official_rom']['build'])
     directory.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, OPWOLF_ROM=str(rom), PYTHONUNBUFFERED='1')
+    from check import emulator_path
+    emulator=emulator_path()
+    env = dict(os.environ, OPWOLF_ROM=str(rom), CUZEBOX=str(emulator), PYTHONUNBUFFERED='1')
+    emulator_digest=hashlib.sha256(emulator.read_bytes()).hexdigest()
+    previous_path=directory/'checks.json'
+    try:previous_emulator=json.loads(previous_path.read_text()).get('emulator_sha256')
+    except (OSError,json.JSONDecodeError):previous_emulator=None
+    if previous_emulator!=emulator_digest:
+        for cached in (ROOT/'build/port/performance').rglob('*.json'):
+            try:data=json.loads(cached.read_text())
+            except (OSError,json.JSONDecodeError):continue
+            if data.get('uze_sha256')==digest:cached.unlink()
     functional = [
         'check_input', 'check_game', 'check_game_30', 'check_campaign',
         'check_assembly_input', 'check_assembly_clear', 'check_game_avr',
@@ -44,7 +55,7 @@ def main():
         'check_mode_menu', 'check_retry_graphics', 'check_controller_timing',
         'check_transition_audio', 'check_graphics', 'check_spi_timing',
         'check_vertical_uart', 'check_network_lifecycle', 'check_storage',
-        'check_coproc_audio', 'check_native_redraw',
+        'check_coproc_audio', 'check_native_redraw', 'check_scenery', 'check_atlas_address', 'check_scenery_geometry',
     ]
     lanes = {
         'functional': [(name, []) for name in functional]+[
@@ -58,6 +69,7 @@ def main():
             ('check_frame_intervals', ['--fields', '1200', '--ambush', '0']),
             ('check_frame_intervals', ['--fields', '1200', '--ambush', '1', '--mouse-ports', '2']),
             ('check_coproc_performance', []),
+            ('check_frame_intervals', ['--fields', '1200', '--mouse-ports', '2', '--enhanced', '--scenery']),
             ('check_frame_intervals', ['--fields', '1200', '--enhanced']),
             ('check_frame_intervals', ['--fields', '1200', '--mouse-ports', '2', '--enhanced']),
             ('check_frame_intervals', ['--fields', '1200', '--mouse-ports', '3', '--enhanced']),
@@ -68,12 +80,16 @@ def main():
         'network-mouse': [('check_network_mouse', ['--resume'])],
         'quota-clears': [('check_campaign_clear_avr', ['--jobs', '6'])],
     }
-    report = {'status': 'running', 'uze_sha256': digest, 'checks': []}
+    report = {'status': 'running', 'uze_sha256': digest, 'emulator_sha256':emulator_digest, 'checks': []}
     if (args.retry_failed or selected) and (directory/'checks.json').exists():
         previous = json.loads((directory/'checks.json').read_text())
         assert previous['uze_sha256'] == digest, 'Cannot reuse checks from a different ROM'
         report['checks'] = previous['checks']
     lock = threading.Lock()
+    def save_report():
+        path=directory/'checks.json';temporary=directory/('checks.tmp-'+str(os.getpid()))
+        temporary.write_text(json.dumps(report,indent=2)+'\n')
+        os.replace(temporary,path)
     def key(item):
         return item['lane'], item['name'], tuple(item['args'])
 
@@ -95,7 +111,7 @@ def main():
                     {k: old[k] for k in ('status','returncode','log','seconds')}]
                 report['checks'].remove(old)
             report['checks'].append(item)
-            (directory / 'checks.json').write_text(json.dumps(report, indent=2) + '\n')
+            save_report()
             print(item['status'], item['lane'], item['name'], flush=True)
 
     def lane(name, cases):
@@ -117,13 +133,16 @@ def main():
                     'returncode': result.returncode, 'log': str(log),
                     'seconds': round(time.monotonic() - started, 2)})
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=len(lanes)) as pool:
-        futures = [pool.submit(lane, name, cases) for name, cases in lanes.items()]
+    # Real-time peer-clock throughput must not contend with unthrottled AVR
+    # reference/endurance jobs. Keep all original gates and coverage intact.
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(lanes)-1) as pool:
+        futures = [pool.submit(lane, name, cases) for name, cases in lanes.items() if name!='network-mouse']
         for future in futures:
             future.result()
+    lane('network-mouse',lanes['network-mouse'])
     complete = len(report['checks']) == sum(len(cases) for cases in lanes.values())
     report['status'] = 'passed' if complete and all(c['status'] == 'passed' for c in report['checks']) else 'failed'
-    (directory / 'checks.json').write_text(json.dumps(report, indent=2) + '\n')
+    save_report()
     raise SystemExit(0 if report['status'] == 'passed' else 1)
 
 

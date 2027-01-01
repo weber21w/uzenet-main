@@ -4,12 +4,12 @@
     {
       "reference": "src/game.c",
       "assembly": "src/asm/world.s",
-      "reference_sha256": "ff074f0dbb85aad26093cf0b181e0d3f24e7976799daa01b39670cd5ab060922"
+      "reference_sha256": "2dbced1c927ba6ef642526d7df1ec73c6955c937613c0f371e59ba30c3cae048"
     },
     {
       "reference": "src/main.c",
       "assembly": "src/asm/frontend.s",
-      "reference_sha256": "b6b5e1957bff995f2cb3612eb7b727cf14f2fafe05738087321024879c7b920f"
+      "reference_sha256": "006229f1cb144cd472ff7ce70ab523d76aea06a559437c56659b2a14ecd9f2a0"
     },
     {
       "reference": "src/input.c",
@@ -22,5 +22,6 @@
       "reference_sha256": "b4f215b78e6d45030fb863c2599dee11cf56a4fe5cf6c076ebe14df3eb0d687e"
     }
   ],
-  "api_sha256": "93323dcf3d42fb01596ff966b327f5b9d02f5eda634195c6c070c0bb7ea2fd58"
+  "api_sha256": "93323dcf3d42fb01596ff966b327f5b9d02f5eda634195c6c070c0bb7ea2fd58",
+  "scenery_hook_note": "Frontend and world assembly were maintained alongside their C references: scenery draw before composition, reset at mission loading, committed gun/grenade hooks, and exported buffer/wait state. No automatic control-code reimport was used."
 }

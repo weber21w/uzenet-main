@@ -1,0 +1,2 @@
+# AVR compiler output is included verbatim in the network compatibility hash.
+src/asm/scenery.s whitespace=-blank-at-eol

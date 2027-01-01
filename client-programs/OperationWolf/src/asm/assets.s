@@ -64,18 +64,31 @@ WolfReadAtlas:
     mov r25,r30
     andi r25,48
     push r25
+    /* Tile-group index = atlas offset / 64 (0..95). Divide by three
+     * exactly using floor(n*171/512), replacing the 192-byte address table.
+     * Each row has three 64-byte chunks at SPI columns 320,384,448.
+     */
     movw r22,r30
-    .rept 5
+    .rept 6
     lsr r23
     ror r22
     .endr
-    andi r22,254
-    ldi r30,lo8(wolf_atlas_pages)
-    ldi r31,hi8(wolf_atlas_pages)
-    add r30,r22
-    adc r31,r1
-    lpm r22,Z+
-    lpm r23,Z
+    mov r24,r22
+    ldi r25,171
+    mul r24,r25
+    mov r23,r1
+    clr r1
+    lsr r23
+    mov r25,r23
+    lsl r25
+    add r25,r23
+    sub r22,r25
+    swap r22
+    lsl r22
+    lsl r22
+    subi r22,-64
+    lsl r23
+    subi r23,-0xa1
     pop r25
     add r22,r25
     adc r23,r1
@@ -217,3 +230,13 @@ WolfWorldWrite:
     sts video_busy,r1
     ret
 .size WolfWorldWrite,.-WolfWorldWrite
+
+.section .text.WolfSceneryReset,"ax",@progbits
+.global WolfSceneryReset
+WolfSceneryReset:
+    sts wolf_scenery_pending,r1
+    sts wolf_scenery_pending+1,r1
+    sts wolf_scenery_pending+2,r1
+    sts wolf_scenery_pending+3,r1
+    sts wolf_scenery_phase,r1
+    ret

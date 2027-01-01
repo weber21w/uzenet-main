@@ -255,8 +255,10 @@ def main():
         masks,ports=cases[index];name=f'network-mouse-{index}.json'
         cached_path=OUT/name
         if args.resume and cached_path.exists():
-            cached=json.loads(cached_path.read_text())
-            exe=Path(os.environ.get('CUZEBOX',str(ROOT/'build/emulator/cuzebox')))
+            try:cached=json.loads(cached_path.read_text())
+            except (OSError,json.JSONDecodeError):cached={}  # Incomplete cache is a miss; rerun every gate.
+            from check import emulator_path
+            exe=emulator_path()
             workload=cached.get('physical_mouse_workload',{})
             if (cached.get('status')=='passed'and cached.get('uze_sha256')==digest
                 and exe.exists()and cached.get('emulator_sha256')==hashlib.sha256(exe.read_bytes()).hexdigest()

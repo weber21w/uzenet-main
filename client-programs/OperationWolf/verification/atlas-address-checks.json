@@ -1,0 +1,6 @@
+{
+  "status": "passed",
+  "cases": 3072,
+  "scope": "Linked AVR tile cache and computed address path; all atlas byte pairs and all eight cache slots.",
+  "uze_sha256": "b00d567e7f8239bf037136aef009b70007ba3c762f2bd00101acc18a09a41224"
+}

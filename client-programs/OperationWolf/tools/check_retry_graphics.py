@@ -23,13 +23,23 @@ def case(stage,enhanced=False):
         sprites();put(e,0x70,[1]);put(e,0x1f9,[0,0x70])
         if 'wolf_graphics_started'in e.sym:e.write('wolf_graphics_started',1)
         a.frames(24)
+        if stage==0:
+            e.write('wolf_scenery_pending',[1,0,0,0]);a.frames(24)
         put(e,0x5b,[1]);put(e,0x108,[0]);put(e,0x105,[27]);put(e,0x40,[2]);a.frames(40)
         assert card()==26
         for expected in (30,2+stage,8+stage,29):
             press();assert card()==expected,('Retry route',stage,expected,card())
         e.write('wolf_test_inputs',[120,72,4,0,160,72,0,0])
         a.command('STEP_INTO');a.command(f'RUN_TO {e.sym["show_stage"]//2}');a.wait()
+        e.write('wolf_scenery_pending',[255]*4);e.write('wolf_scenery_phase',64)
         a.command('STEP_OUT');a.wait()
+        assert not e.read('wolf_scenery_pending',4) and not e.read('wolf_scenery_phase'),'Retry retained queued scenery damage'
+        data=(OUT/'WOLF.DAT').read_bytes();meta=json.loads((OUT/'assets.json').read_text())['game']
+        base=meta['stages'][stage]['offset']
+        for row in range(8,80):
+            expected_bg=data[base+row*320:base+row*320+256]
+            actual_bg=a.memory('SPIRAM',(row<<9)+320,192)+a.memory('SPIRAM',65536+(row<<9)+320,64)
+            assert actual_bg==expected_bg,('Retry retained scenery damage',stage,row)
         assert e.read('wolf_scene')and not e.read('wolf_error')
         # These source flags deliberately survive retry. The renderer must
         # nevertheless show the freshly loaded normal CHR, just like SMS VRAM.
@@ -54,7 +64,7 @@ def case(stage,enhanced=False):
         a.screenshot(e.folder/'after-retry.png')
         assert not diffs,('Post-retry normal sprite pixels',stage,diffs[:20])
         if enhanced:assert e.read('wolf_coproc_mode')==1 and not e.read('uart_rx_faults')
-        return {'stage':stage,'normal_pixels_after_retry':True,'source_flags_retained':True,'atlas_exact':True}
+        return {'stage':stage,'normal_pixels_after_retry':True,'source_flags_retained':True,'atlas_exact':True,'scenery_reset':True}
     finally:e.close()
 
 def main():

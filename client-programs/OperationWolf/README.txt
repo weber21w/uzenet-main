@@ -273,6 +273,21 @@ state prevents incompatible builds from sharing a room. Four two-byte seats
 are grouped into two human shooters, preserving both complete coordinate pairs
 and their buttons. Online gameplay uses the same simulation as local co-op.
 
+Destructible scenery (v0.9.8)
+----------------------------------------
+Thirty-two authored glass and wooden-panel sites can be broken by gunfire or
+nearby grenade requests. These are cosmetic additions to the original combat:
+windows leave dark openings and wooden sections retain frame/sill fragments.
+Communication Center, Village, Ammunition Dump, Concentration Camp and Airport
+have damage sites. The Jungle and stationary ambush artwork stays intact.
+Both shooters contribute to the same damage queue, using committed simulation
+inputs locally and online. Damage survives scrolling and sprite restoration;
+Retry and new missions reload intact scenery. Updates are limited to one
+rectangle per picture, completing the second buffer after publication.
+Five damage-state bytes reuse the unused cache-alignment tail; no static SRAM
+is added. tools/scenery_regions.py lists editable source-coordinate rectangles.
+tools/import_scenery_asm.py is the manual assembly import for this feature.
+
 Original rules and co-op
 ------------------------
 Single-player uses the supplied Master System ROM's joypad combat path and
@@ -360,11 +375,11 @@ Video is derived from Contra's SPI mode: 72 doubled bitmap rows, then a
 a HUD tile takes 53 clocks, with pixel periods 7,7,6,7,7,6,6,7. All 167 active
 lines, including the bitmap/HUD boundary,
 retain the same horizontal sync cadence. Both SPI banks
-cache the scrolling world at a 512-byte row pitch. An immutable background
+cache the scrolling world at a 512-byte row pitch. A persistent background restoration
 copy uses the unused spaces between rows, split across the two SPI banks.
 Source wave/descriptor pages 8000..A9FF remain in AVR flash. This avoids
 putting SPI transactions on the simulation's table-read path. Three 2048-byte
-sprite forms use bank-zero holes at rows 80..111. Active pixels, immutable
+sprite forms use bank-zero holes at rows 80..111. Active pixels, restoration
 playfield copies, restoration metadata and atlases do not overlap. The clearer
 retains the source's two-pass write order, including its zero-count/256-entry
 overlap behavior.
@@ -418,7 +433,11 @@ the required hash-matched reports and clean source rebuild. Individual checks:
     python3 tools/check_frame_intervals.py --fields 1200 --mouse-ports 2 --enhanced
 
 Enhanced checks require the current CUzeBoxEX coprocessor timing model (including
-ESP-12F baud settling and APU synthesis cost). Set CUZEBOX to that executable.
+ESP-12F baud settling, APU synthesis cost and COPROC_DROP_TX_BYTES fault injection).
+Set CUZEBOX to that executable. When present, build/emulator-coproc/cuzebox is
+preferred over the older generic local build. The release runner records the
+emulator hash, invalidates timing caches when it changes, and runs free-running
+mouse/Uzenet checks after CPU-heavy jobs. Reports are saved atomically.
 
     python3 tools/check_input.py
     python3 tools/check_assembly_input.py

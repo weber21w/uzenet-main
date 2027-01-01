@@ -51,6 +51,7 @@ overlay_palette:
 	.size	overlay_palette, .-overlay_palette
 	.section	.text.bus_wait,"ax",@progbits
 	.type	bus_wait, @function
+.global bus_wait
 bus_wait:
 /* prologue: function */
 /* frame size = 0 */
@@ -1659,6 +1660,7 @@ show_stage:
 	mov r17,r24
 	sts video_ready,__zero_reg__
 	sts wolf_graphics_started,__zero_reg__
+	call WolfSceneryReset
 	call WolfAtlasReset
 	sts wolf_game+1427,__zero_reg__
 	sts wolf_game+1426,__zero_reg__
@@ -3214,6 +3216,7 @@ select_row:
 	.section	.text.compose,"ax",@progbits
 	.type	compose, @function
 compose:
+	call WolfSceneryDraw
 	ldi r26,lo8(10)
 	ldi r27,0
 	ldi r30,lo8(gs(1f))
@@ -4433,6 +4436,7 @@ old_buttons:
 	.section	.data.back_buffer,"aw",@progbits
 	.type	back_buffer, @object
 	.size	back_buffer, 1
+.global back_buffer
 back_buffer:
 	.byte	1
 .global	row_sprites
@@ -4473,11 +4477,13 @@ span_left:
 	.section	.bss.old_dirty,"aw",@nobits
 	.type	old_dirty, @object
 	.size	old_dirty, 288
+.global old_dirty
 old_dirty:
 	.zero	288
 	.section	.bss.old_camera,"aw",@nobits
 	.type	old_camera, @object
 	.size	old_camera, 2
+.global old_camera
 old_camera:
 	.zero	2
 .global	work

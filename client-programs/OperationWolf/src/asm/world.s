@@ -370,6 +370,8 @@ weapon_event:
 	ldi r24,lo8(17)
 	sts wolf_game+267,r24
 	sts wolf_game+266,r24
+	ldi r24,lo8(12)
+	call WolfSceneryShot
 .L24:
 	lds r24,wolf_game+424
 	tst r24
@@ -392,6 +394,8 @@ weapon_event:
 	sts wolf_game+424,__zero_reg__
 	ret
 .L28:
+	clr r24
+	call WolfSceneryShot
 	ldi r24,lo8(1)
 	sts wolf_game+297,r24
 	ldi r25,lo8(16)

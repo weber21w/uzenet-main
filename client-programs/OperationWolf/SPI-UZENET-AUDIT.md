@@ -471,3 +471,90 @@ and frozen pixel scenes remain declared fixtures, not unassisted playthroughs.
 Physical Hyperkin, UART electrical and SPI receive/CS margins remain unqualified.
 Only OPWOLF.UZE is required on the runtime SD card. Source archives exclude the
 supplied SMS/NES ROMs.
+
+## Destructible scenery development build (unpublished)
+
+The cartridge now has 32 authored glass and wooden-panel damage sites in
+Communication Center, Village, Ammunition Dump, Concentration Camp and Airport.
+Accepted gun and grenade events feed a shared cosmetic queue; ammunition, health,
+actor collision, quotas and score retain their existing logic. Stationary ambush
+scenes and Jungle use their original backgrounds.
+
+Damage updates the persistent restoration image and the framebuffer being
+composed. The other framebuffer is patched after publication; the displayed
+buffer is never changed early. Normal composition then restores/redraws complete
+sprite footprints. Five state bytes occupy the previously unused cache-alignment
+tail, with linked bounds checked before the HUD. Retry and mission loading reset
+both the queue and the in-progress buffer phase and reload intact scenery.
+
+The atlas address is calculated using exact division of its tile-group index,
+replacing a 192-byte lookup table. Foreground repeated-sequence pooling preserves
+skip boundaries and permits nested ordinary ABI helpers; it excludes video/IRQ
+code. The scheduler guard, 60 Hz audio publication and mouse timing code remain
+in place. Runtime game code is assembly; `src/scenery.c` is a development reference.
+
+The single padded UZE is 716,800 bytes, with 61,382 flash bytes and 3,328 static
+SRAM bytes (768-byte stack reserve). A repeat build was byte-identical. SHA-256:
+`a2cb8dd72744f30dd5f80ab0d0c0ae41b0c5f5632d8112fb02948bb908d3f019`.
+Hash-matched evidence is retained in `build/scenery-preview/verification/`:
+
+- 32 native damage pixel fixtures verify restoration data, framebuffer/wrap
+  copies, unchanged combat RAM and no displayed-buffer writes before publication.
+- Committed shots from either solo port and both co-op shooters, grenade requests
+  and empty-ammo behavior pass; native geometry covers 1,024 boundary/wrap cases.
+- All 3,072 atlas byte pairs pass the linked native cache/address path.
+- All twelve mission/solo-co-op AVR comparisons pass, including the existing
+  special-phase and prisoner fixtures. Twelve 600-field combat timing windows
+  each produce 300 pictures without late draws, missed raster lines, lost inputs
+  or audio underruns. These windows are not exhaustive late-wave qualification.
+- With enhanced local audio, a P2 physical-mouse workload and queued scenery
+  updates, all 299 observed picture intervals are exactly two fields; the queue
+  drains and audio advances on all 600 fields.
+- Actual retry routes restore pristine scenery and clear queue/phase state.
+  Private two-console Uzenet checks verify matching damaged pixels from confirmed
+  shots, matching simulation state, two-field visible cadence, missing-input
+  stalls, pause/resume and retry/presentation behavior.
+- The linked SPI timing audit passes its existing TX/RX/CS software-model bounds.
+
+This development build has not been published. The expanded release runner now
+requires 61 checks, including scenery, address/geometry and damage-cadence checks;
+the complete release suite was not run for this build. Physical SPI/Hyperkin
+qualification remains outside these emulator results.
+
+## v0.9.8 release: persistent cosmetic scenery damage
+
+Build 2026123103, SHA-256 `b00d567e7f8239bf037136aef009b70007ba3c762f2bd00101acc18a09a41224`,
+program 61382 bytes, static SRAM 3328 bytes, single padded UZE 716800 bytes.
+All 61 exact-artifact release commands pass and the clean source build is
+byte-identical. The validated coprocessor emulator is SHA-256
+`c442345117a050469fd2e9448ca25338e54b85ec978dd0834acd75fc72caee07`.
+The runner records the emulator hash, invalidates mismatched timing caches,
+saves reports atomically and isolates free-running peer-clock checks from
+CPU-heavy jobs. Capability validation captures the full 27-byte reply before
+the AVR baud switch and checks its CRC and UART fault flags; this also avoids
+misclassifying a buffered CRC byte using the emulator module's later baud label. The earlier development results remain scoped to their hashes.
+
+Thirty-two authored glass/wood regions in five missions respond to accepted
+weapon events. Damage is shared locally and online and resets on Retry and
+mission load. Actor collision, health, ammunition, score and quotas retain their
+existing logic. Geometry keeps original world coordinates independently of
+presentation; Jungle and stationary ambush backdrops retain their original art.
+
+The restoration image and buffer under composition are updated first. The
+companion buffer follows after publication. Native pixel fixtures check all
+32 regions, unchanged combat state and no early writes to the displayed buffer.
+Committed events cover either solo port, both co-op shooters, grenades and empty
+ammunition. Geometry covers 1024 boundary/wrap cases; native atlas address/cache
+coverage checks all 3072 byte pairs against the former lookup-table formula.
+Five state bytes use the verified alignment gap without increasing static SRAM.
+
+The suite includes all missions, ambush variants, native/enhanced audio, either
+mouse port, two mice, exact visible two-field intervals and queued-damage
+composition. Both actual Uzenet consoles produce matching damaged pixels from
+confirmed inputs and retain campaign, pause, retry, cancellation and rejoin
+behavior. Assisted quota clears, refills, absolute inputs and frozen pixel
+fixtures are explicitly identified tests, not unassisted playthroughs. Complete
+sprite footprints, the assembly no-work guard, 60 Hz aiming/cursors/audio and
+SPI-free interrupt audio remain intact. Physical mouse/UART/SPI margins remain
+unqualified. Runtime distribution requires only the single embedded-data UZE;
+source packages exclude the supplied SMS/NES ROMs.

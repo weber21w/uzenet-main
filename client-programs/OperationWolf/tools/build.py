@@ -127,12 +127,23 @@ def main():
         obj=OUT/f'{i}-{s.stem}.o';objects.append(obj)
         extra=['-x','assembler-with-cpp'] if s.suffix.lower()=='.s' else ['-std=gnu99','-Wall','-Wextra']
         if s.is_relative_to(ROOT/'src'):extra+=['-Werror']
-        prepared=relaxation.prepare(s)
+        # Share only straight-line foreground sequences; never scanout or IRQ code.
+        compact_source=s
+        if s.stem in ('frontend','world','scenery','aim','network'):
+            from compact_native import compact
+            compact_dir=OUT/'compact';compact_dir.mkdir(exist_ok=True)
+            compact_source=compact_dir/s.name
+            stamp=OUT/('compact-'+s.stem+'.sha256')
+            digest=hashlib.sha256(s.read_bytes()+(ROOT/'tools/compact_native.py').read_bytes()).hexdigest()
+            if not compact_source.exists() or not stamp.exists() or stamp.read_text()!=digest:
+                compact_source.write_text('\n'.join(compact(s.read_text().splitlines(),prefix='wolf_'+s.stem+'_shared',limit=128))+'\n')
+                stamp.write_text(digest)
+        prepared=relaxation.prepare(compact_source)
         command=['avr-gcc',*flags,*extra,'-c',prepared,'-o',obj]
         run(command)
         if prepared!=s:foreground[prepared]=command
     elf=OUT/'OPWOLF.elf'
-    link=['avr-gcc','-mmcu=atmega644','-Os','-flto','-Wl,--gc-sections,--undefined=wolf_rom_identity,-Map='+str(OUT/'OPWOLF.map'),*objects,'-o',elf]
+    link=['avr-gcc','-mmcu=atmega644','-Os','-flto','-Wl,--gc-sections,--undefined=wolf_rom_identity,--defsym=wolf_scenery_pending=__bss_start+128,--defsym=wolf_scenery_phase=__bss_start+132,-Map='+str(OUT/'OPWOLF.map'),*objects,'-o',elf]
     for attempt in range(5):
         run(link)
         symbols={p[2]:int(p[0],16)for line in run(['avr-nm','-n',elf]).splitlines()if len(p:=line.split())==3}
@@ -140,7 +151,7 @@ def main():
         changed=relaxation.update(symbols)if attempt<4 else []
         if not changed:break
         for path in changed:run(foreground[path])
-    assert symbols['__bss_start']+128<=symbols['wolf_hud0'], 'Cache must precede HUD in the zeroed gap'
+    assert symbols['__bss_start']+133<=symbols['wolf_hud0'], 'Cache must precede HUD in the zeroed gap'
     assert symbols['wolf_hud0']+85<=symbols['wolf_palette'], 'Cache and HUD must fit palette alignment gap'
     assert symbols['uart_rx_buf']%256==0, 'PCM ring addressing requires its aligned page'
     assert symbols['um_session_reusable']-symbols['wolf_cp_packet']==75, 'Offline packet must overlap only inactive online workspace'

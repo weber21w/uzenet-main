@@ -49,7 +49,7 @@ def main():
     pinned=ROOT/'build/audit/server-source'
     server=Path(os.environ.get('UZENET_SERVER_ROOT',str(pinned if pinned.is_dir() else
         sdk if (sdk/'uzenet-room').is_dir() else sdk.parent/'uzenet-main')))
-    ap=argparse.ArgumentParser();ap.add_argument('--mouse-ports',type=int,nargs=2,default=(0,0),help='Virtual physical mouse mask on each console');ap.add_argument('--local-ports',type=int,nargs=2,default=(0,1),choices=(0,1));ap.add_argument('--physical-fields',type=int,default=0,help='Measure actual controller polling during online combat');ap.add_argument('--game-over-only',action='store_true',help='Probe terminal cards and local menus after the initial combat/cadence checks');ap.add_argument('--samples',type=int,default=512);ap.add_argument('--transport-only',action='store_true',help='Check native combat grants, cadence, cancellation and rejoin without repeating campaign fixtures');ap.add_argument('--entry-baud',type=int,choices=(9600,115200),default=9600);ap.add_argument('--legacy-link',action='store_true',help='Test the earlier autoconnect passthrough profile instead of the current held UNTool link');ap.add_argument('--from-stage',type=int,default=0);ap.add_argument('--output',default='network-checks.json');ap.add_argument('--server-root',type=Path,
+    ap=argparse.ArgumentParser();ap.add_argument('--scenery-only',action='store_true');ap.add_argument('--mouse-ports',type=int,nargs=2,default=(0,0),help='Virtual physical mouse mask on each console');ap.add_argument('--local-ports',type=int,nargs=2,default=(0,1),choices=(0,1));ap.add_argument('--physical-fields',type=int,default=0,help='Measure actual controller polling during online combat');ap.add_argument('--game-over-only',action='store_true',help='Probe terminal cards and local menus after the initial combat/cadence checks');ap.add_argument('--samples',type=int,default=512);ap.add_argument('--transport-only',action='store_true',help='Check native combat grants, cadence, cancellation and rejoin without repeating campaign fixtures');ap.add_argument('--entry-baud',type=int,choices=(9600,115200),default=9600);ap.add_argument('--legacy-link',action='store_true',help='Test the earlier autoconnect passthrough profile instead of the current held UNTool link');ap.add_argument('--from-stage',type=int,default=0);ap.add_argument('--output',default='network-checks.json');ap.add_argument('--server-root',type=Path,
         default=Path(os.environ.get('UZENET_SERVER_ROOT',str(server))));args=ap.parse_args()
     sys.path.insert(0,str(sdk/'tools/CUzeboxEX/tools'))
     from uzenet_local import LocalNetwork
@@ -424,6 +424,25 @@ def main():
         seat_buttons(1,4);matched_steps(16)
         assert all(e.api.memory('SRAM',e.sym['wolf_game']+8,1)==b'\0'for e in emus),'Other peer could not resume'
         report['confirmed_pause_freezes_pending_state_and_other_seat_resumes']=True
+        # Cosmetic scenery uses the same admitted weapon events on both peers.
+        # Align a known glass pane under both sights, then use real confirmed
+        # fire inputs. Health/ammo seeds are an explicit controlled fixture.
+        campaign_input(False);matched_steps(12);align_states()
+        from check_campaign_avr import put
+        for e in emus:
+            put(e,0x103,(348).to_bytes(2,'little'));put(e,0x105,[0]);put(e,Game.damage.offset,[0,0])
+            put(e,0x116,[0x99,0,9]);put(e,Game.second_weapon.offset,[0x99,9,9])
+            values=[120,56,0,0,120,56,0,0];values[e.read('wolf_net_port')*4+2]=1
+            e.write('wolf_test_inputs',values)
+        assert len(matched_steps(96))>=80
+        campaign_input(False);matched_steps(12);align_states()
+        panes=[b''.join(e.api.memory('SPIRAM',(y<<9)+320+114,6)for y in range(32,40))for e in emus]
+        assert panes[0]==panes[1],'Confirmed shots produced unequal scenery'
+        assert all(panes[0][row*6+1:row*6+5]==bytes(4)for row in range(1,7)),'Confirmed shots did not break the glass'
+        report['confirmed_weapon_scenery_pixels_match']=True
+        if args.scenery_only:
+            report['scope']='Native online combat, synchronized scenery pixels, pause and actual retry route; other campaign checks run separately'
+            (OUT/args.output).write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2));return
         for stage in range(args.from_stage):
             campaign_input(False);matched_steps(8)
             for e in emus:
